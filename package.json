@@ -18,7 +18,9 @@
     "test:e2e": "playwright test",
     "validate:campus": "tsx scripts/validate-campus.ts",
     "build:navmesh": "tsx scripts/build-navmesh.ts",
-    "apply:site-plan": "tsx scripts/apply-site-plan.ts"
+    "apply:site-plan": "tsx scripts/apply-site-plan.ts",
+    "check:bundle": "tsx scripts/check-bundle.ts",
+    "test:soak": "node -e \"process.env.SOAK='1';require('node:child_process').execSync('npx playwright test tests/soak.spec.ts',{stdio:'inherit'})\""
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
