@@ -20,6 +20,13 @@ import {
   surfaceGeometry,
   wallGeometry,
 } from '../world/campus-meshes';
+import {
+  boxProjectUVs,
+  FACADE_TILE,
+  facadeMaterials,
+  SURFACE_SCALE,
+  surfaceTexture,
+} from '../world/materials';
 import { useDebugStore } from '../state/debug-store';
 import { usePlayerStore } from '../state/player-store';
 import { useClockStore } from '../state/clock-store';
@@ -67,10 +74,22 @@ const KIND_LAYER: Record<string, number> = {
   road: 0.1,
   plaza: 0.1,
 };
-const BUILDING_COLOR = '#c9c2b6';
 const WALL_COLOR = '#9b5a44';
 
 type Area = Campus['areas'][number];
+
+/** The facade feature of a block from campus data (brick_facade, …). */
+const featureOf = (campus: Campus, id: string) =>
+  campus.buildings
+    .find((b) => b.id === id)
+    ?.features?.find((f) => f.endsWith('_facade')) ?? 'plain';
+
+/** Box-projected world UVs (metres per tile), disposing the input if replaced. */
+const uvs = (g: BufferGeometry, tileU: number, tileV = tileU) => {
+  const out = boxProjectUVs(g, tileU, tileV);
+  if (out !== g) g.dispose();
+  return out;
+};
 
 export function CampusScene() {
   const { campus } = loadedCampus;
@@ -105,9 +124,9 @@ export function CampusScene() {
           ? [
               {
                 area,
-                geometry: surfaceGeometry(
-                  area.polygon,
-                  KIND_LAYER[area.kind] ?? 0.12,
+                geometry: uvs(
+                  surfaceGeometry(area.polygon, KIND_LAYER[area.kind] ?? 0.12),
+                  SURFACE_SCALE[area.surface ?? 'concrete'] ?? 2,
                 ),
               },
             ]
@@ -115,7 +134,10 @@ export function CampusScene() {
       ),
       buildings: masses.map((mass) => ({
         mass,
-        geometry: buildingGeometry(mass),
+        geometry: uvs(
+          buildingGeometry(mass),
+          ...(FACADE_TILE[featureOf(campus, mass.id)] ?? [3, 3]),
+        ),
       })),
       wall: wallGeometry(
         boundaryWallSegments(campus),
@@ -171,6 +193,49 @@ export function CampusScene() {
     }
     return m;
   };
+  const realistic = useMemo(() => {
+    const facades = facadeMaterials();
+    const surfaces = new Map<string, MeshStandardMaterial>();
+    for (const surface of new Set(
+      campus.areas.map((a) => a.surface ?? 'concrete'),
+    ))
+      surfaces.set(
+        surface,
+        new MeshStandardMaterial({
+          map: surfaceTexture(surface),
+          roughness: 0.95,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+        }),
+      );
+    return { facades, surfaces };
+  }, [campus]);
+  useEffect(
+    () => () => {
+      for (const m of [
+        ...Object.values(realistic.facades),
+        ...realistic.surfaces.values(),
+      ]) {
+        m.map?.dispose();
+        m.dispose();
+      }
+    },
+    [realistic],
+  );
+  const areaMaterial = (area: Area) =>
+    confidenceColors || !area.surface
+      ? material(areaColor(area), true)
+      : realistic.surfaces.get(area.surface)!;
+  const buildingMaterial = (mass: (typeof masses)[number]) => {
+    if (confidenceColors)
+      return material(
+        CONFIDENCE_COLORS[weakest(mass.confidence, mass.floorsConfidence)],
+      );
+    const feature = featureOf(campus, mass.id);
+    return feature === 'brick_facade' || feature === 'modern_facade'
+      ? realistic.facades[feature]
+      : realistic.facades.plain;
+  };
   const areaColor = (area: Area) =>
     confidenceColors
       ? CONFIDENCE_COLORS[area.confidence]
@@ -204,7 +269,7 @@ export function CampusScene() {
           key={area.id}
           name={`area:${area.id}`}
           geometry={g}
-          material={material(areaColor(area), true)}
+          material={areaMaterial(area)}
           receiveShadow
         />
       ))}
@@ -214,13 +279,7 @@ export function CampusScene() {
           name={`building:${mass.id}`}
           visible={insideBuilding !== mass.id}
           geometry={g}
-          material={material(
-            confidenceColors
-              ? CONFIDENCE_COLORS[
-                  weakest(mass.confidence, mass.floorsConfidence)
-                ]
-              : BUILDING_COLOR,
-          )}
+          material={buildingMaterial(mass)}
           castShadow
           receiveShadow
         />

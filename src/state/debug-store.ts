@@ -14,7 +14,8 @@ interface DebugState {
 // Debug views for the exterior greybox. Confidence colors are on by default so
 // placeholders stay visually obvious (AGENTS.md rule 2).
 export const useDebugStore = create<DebugState>((set) => ({
-  confidenceColors: true,
+  // On in development builds (placeholders visible); off in releases.
+  confidenceColors: import.meta.env.DEV,
   labels: true,
   colliders: false,
   navmesh: false,
