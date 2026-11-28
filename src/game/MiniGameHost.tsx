@@ -1,0 +1,142 @@
+import { useEffect, useMemo, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { Group } from 'three';
+import { MINIGAMES } from '../minigames/registry';
+import { MiniGameRunner } from '../minigames/runner';
+import { rng, hash } from '../systems/npc';
+import { gameClock } from '../state/clock-store';
+import { useAppStore } from '../state/app-store';
+import {
+  gameInput,
+  minigameData,
+  physicsRef,
+  useMiniGameStore,
+} from '../state/minigame-store';
+import { taskData, useTaskStore } from '../state/task-store';
+
+// M11: runs the active mini-game session inside the 3D scene. Sessions draw
+// under one group; the runner reports leaks (bodies, colliders, objects)
+// after every exit.
+
+const PAUSING = ['pause', 'settings'];
+
+export function MiniGameHost() {
+  const { camera } = useThree();
+  const root = useMemo(() => {
+    const g = new Group();
+    g.name = 'minigame';
+    return g;
+  }, []);
+  const runner = useMemo(
+    () => new MiniGameRunner(() => physicsRef.current?.world, root),
+    [root],
+  );
+  const hudTimer = useRef(0);
+
+  useEffect(
+    () => () => {
+      runner.stop();
+      useMiniGameStore.setState({
+        active: undefined,
+        hud: undefined,
+        request: undefined,
+      });
+    },
+    [runner],
+  );
+
+  useFrame((_, delta) => {
+    const store = useMiniGameStore.getState();
+    const request = store.request;
+    if (request === 'exit') {
+      const title = runner.def?.title ?? '';
+      const id = store.active?.id;
+      const leaks = runner.stop();
+      useMiniGameStore.setState({
+        request: undefined,
+        active: undefined,
+        hud: undefined,
+        ...(id
+          ? {
+              last: {
+                id,
+                title,
+                summary: 'Exited',
+                finished: false,
+                ...(leaks ? { leaks } : {}),
+              },
+            }
+          : {}),
+      });
+      return;
+    }
+    if (request && physicsRef.current) {
+      const def = MINIGAMES[request.id];
+      const { R, world, player } = physicsRef.current;
+      const shelves = taskData()
+        .fixtures.filter(
+          (f) =>
+            f.kind === 'shelf' && f.spaceId === request.venue.spaceId && f.code,
+        )
+        .map((f) => f.code!);
+      const session = runner.start(def, request.mode, {
+        R,
+        world,
+        camera,
+        input: gameInput,
+        player,
+        venue: request.venue,
+        random: rng(
+          hash(
+            `${request.id}:${gameClock.day}:${Math.floor(gameClock.minutes)}`,
+          ),
+        ),
+        data: minigameData(),
+        focus: () => {
+          const f = useTaskStore.getState().focus?.fixture;
+          return f ? { kind: f.kind, code: f.code, label: f.label } : undefined;
+        },
+        shelves,
+      });
+      useMiniGameStore.setState({
+        request: undefined,
+        active: {
+          id: request.id,
+          title: def.title,
+          mode: request.mode,
+          freeMovement: session.freeMovement,
+          ownsCamera: session.ownsCamera,
+        },
+      });
+    }
+    const session = runner.session;
+    if (!session) return;
+    const overlay = useAppStore.getState().overlay;
+    if (overlay && PAUSING.includes(overlay)) return;
+    session.update(Math.min(delta, 0.25));
+    const result = session.result();
+    if (result) {
+      const id = store.active!.id;
+      const leaks = runner.stop();
+      useMiniGameStore.setState({
+        active: undefined,
+        hud: undefined,
+        last: {
+          id,
+          title: MINIGAMES[id].title,
+          summary: result.summary,
+          finished: true,
+          ...(leaks ? { leaks } : {}),
+        },
+      });
+      return;
+    }
+    hudTimer.current += delta;
+    if (hudTimer.current >= 0.1) {
+      hudTimer.current = 0;
+      useMiniGameStore.setState({ hud: session.hud() });
+    }
+  });
+
+  return <primitive object={root} />;
+}

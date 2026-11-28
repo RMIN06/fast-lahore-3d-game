@@ -1,0 +1,93 @@
+import type RAPIER from '@dimforge/rapier3d-compat';
+import type { Camera, Group } from 'three';
+import type { InputState } from '../systems/input-map';
+import type { Rapier, World } from '../systems/physics';
+import type { Venue } from './venue';
+
+// M11 mini-game contract (GAMEPLAY_SPEC §7). Each mini-game is an isolated
+// module under src/minigames/<name>/: pure rules (unit tested) plus a session
+// that the host starts, updates every frame and disposes on exit. Scores are
+// session-only: nothing is saved (AGENTS.md rule 6).
+
+export type Vec3 = [number, number, number];
+
+/** What a session shows on the mini-game HUD. */
+export interface MiniGameHud {
+  /** Big line: "2 – 1", "34/1", "Score 6". */
+  score: string;
+  /** Small line: clock, ball count, question number. */
+  status: string;
+  /** Controls reminder. */
+  help: string;
+  /** Numbered choices (quiz, lab puzzle): 1–9 answer. */
+  question?: { text: string; options: string[] };
+  /** Charge meter 0..1 while holding the mouse. */
+  charge?: number;
+}
+
+export interface MiniGameResult {
+  /** One-line result: "You won 3–2", "Out for 23 (11 balls)". */
+  summary: string;
+  /** For tests and the result card. */
+  score: Record<string, number>;
+}
+
+export interface PlayerHandle {
+  feet(): Vec3;
+  teleport(feet: Vec3): void;
+  /** Camera/body yaw (three.js, 0 faces -Z). */
+  yaw(): number;
+  /** Look pitch (radians, up is positive). */
+  pitch(): number;
+  setYaw(yaw: number): void;
+  /** Request a one-shot body animation (kick, swing). */
+  action(action: 'kick' | 'swing'): void;
+  readonly collider: RAPIER.Collider;
+}
+
+export interface MiniGameContext {
+  R: Rapier;
+  world: World;
+  /** Parent for everything the session draws; emptied on exit. */
+  scene: Group;
+  camera: Camera;
+  input: InputState;
+  player: PlayerHandle;
+  venue: Venue;
+  /** Seeded random numbers (tests are deterministic). */
+  random: () => number;
+  /** Add a DOM listener that is removed (and counted) on exit. */
+  listen<K extends keyof WindowEventMap>(
+    target: Window | Document | HTMLElement,
+    type: K,
+    fn: (event: WindowEventMap[K]) => void,
+  ): void;
+  /** Mini-game options (e.g. a quiz's questions) from data/minigames.json. */
+  data: unknown;
+  /** The fixture the player is facing (shelves for the book hunt). */
+  focus():
+    { kind: string; code?: string | undefined; label: string } | undefined;
+  /** Shelf codes in the venue (book hunt). */
+  shelves: string[];
+}
+
+export interface Session {
+  /** Advance by dt real seconds (paused overlays stop updates). */
+  update(dt: number): void;
+  hud(): MiniGameHud;
+  /** Set once the game has finished on its own. */
+  result(): MiniGameResult | undefined;
+  /** Remove everything the session created (bodies, colliders, objects). */
+  dispose(): void;
+  /** The player moves freely (futsal, book hunt) or is placed (batting…). */
+  readonly freeMovement: boolean;
+  /** The session drives the camera this frame. */
+  readonly ownsCamera: boolean;
+}
+
+export interface MiniGameDef {
+  id: string;
+  title: string;
+  modes: { id: string; label: string }[];
+  start(ctx: MiniGameContext, mode: string): Session;
+}

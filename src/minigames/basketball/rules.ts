@@ -1,0 +1,94 @@
+// Basketball (GAMEPLAY_SPEC §7): free throws (10 attempts) and a 60-second
+// shootout. Pure logic: shot launch, through-the-hoop detection, scoring.
+
+export type Vec3 = [number, number, number];
+
+export const RIM_HEIGHT = 3.05;
+export const RIM_RADIUS = 0.23;
+export const BALL_RADIUS = 0.12;
+export const FREE_THROWS = 10;
+export const SHOOTOUT_SECONDS = 60;
+/** Free-throw line from the point under the rim (m). */
+export const FREE_THROW_DISTANCE = 4.2;
+
+/**
+ * Launch velocity from a charge (0..1) and the look direction: the shot
+ * leaves 12° above where you look; full charge is 11 m/s.
+ */
+export function launchVelocity(
+  charge: number,
+  yaw: number,
+  pitch: number,
+): Vec3 {
+  const speed = 5 + 6 * Math.max(0, Math.min(1, charge));
+  const up = pitch + (12 * Math.PI) / 180;
+  return [
+    -Math.sin(yaw) * Math.cos(up) * speed,
+    Math.sin(up) * speed,
+    -Math.cos(yaw) * Math.cos(up) * speed,
+  ];
+}
+
+/** The ball passed down through the hoop between two positions. */
+export function throughHoop(
+  prev: Vec3,
+  cur: Vec3,
+  rim: Vec3,
+  radius = RIM_RADIUS,
+): boolean {
+  if (!(prev[1] >= rim[1] && cur[1] < rim[1])) return false;
+  const t = (prev[1] - rim[1]) / (prev[1] - cur[1]);
+  const x = prev[0] + (cur[0] - prev[0]) * t,
+    z = prev[2] + (cur[2] - prev[2]) * t;
+  // The whole ball fits through: centre within rim minus a little.
+  return Math.hypot(x - rim[0], z - rim[2]) <= radius - BALL_RADIUS * 0.3;
+}
+
+/** Shootout spots: distance from the rim and angle (rad) around it. */
+export const SHOOTOUT_SPOTS: readonly [number, number][] = [
+  [FREE_THROW_DISTANCE, 0],
+  [5, 0.6],
+  [5, -0.6],
+  [6.75, 0],
+  [3, 1.1],
+  [3, -1.1],
+];
+
+/** Points for a made shot: three from beyond 6.75 m, otherwise two (free throw: one). */
+export const pointsFor = (distance: number, freeThrow: boolean) =>
+  freeThrow ? 1 : distance >= 6.75 ? 3 : 2;
+
+export interface ShootingState {
+  mode: 'freethrows' | 'shootout';
+  attempts: number;
+  made: number;
+  points: number;
+  /** Shootout seconds left. */
+  clock: number;
+  over: boolean;
+}
+
+export const newShooting = (mode: ShootingState['mode']): ShootingState => ({
+  mode,
+  attempts: 0,
+  made: 0,
+  points: 0,
+  clock: SHOOTOUT_SECONDS,
+  over: false,
+});
+
+export function recordShot(s: ShootingState, made: boolean, distance: number) {
+  if (s.over) return;
+  s.attempts += 1;
+  if (made) {
+    s.made += 1;
+    s.points += pointsFor(distance, s.mode === 'freethrows');
+  }
+  if (s.mode === 'freethrows' && s.attempts >= FREE_THROWS) s.over = true;
+}
+
+export function tickShooting(s: ShootingState, dt: number) {
+  if (s.mode !== 'shootout' || s.over) return;
+  s.clock = Math.max(0, s.clock - dt);
+  if (s.clock === 0) s.over = true;
+}

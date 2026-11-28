@@ -52,7 +52,9 @@ export const INPUT_MAP: Record<InputContext, Record<string, InputAction>> = {
   dialogue: { ...choices, Escape: 'pause' },
   minigame: {
     ...movement,
+    ...choices,
     Space: 'jump',
+    KeyE: 'interact',
     Mouse0: 'primary',
     Mouse2: 'secondary',
     Escape: 'pause',

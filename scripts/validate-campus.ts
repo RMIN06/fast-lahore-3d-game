@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { readdir } from 'node:fs/promises';
 import { validateCampus } from '../src/systems/campus-validation';
 import { validateTasks } from '../src/systems/task-validation';
+import { validateMinigames } from '../src/minigames/data';
 import { campusFixtures } from '../src/systems/fixtures';
 import { loadCampus } from '../src/world/campus-loader';
 import { interiorLayouts } from '../src/world/interiors';
@@ -117,6 +118,18 @@ try {
       `data/tasks.json + ${Object.keys(dialogues).length} dialogues: ${result.issues.length} errors (${result.doc?.tasks.length ?? 0} tasks, ${result.doc?.friends.length ?? 0} friends).`,
     );
     if (result.issues.length) process.exitCode = 1;
+    // M11: mini-game venues and question banks.
+    const games = validateMinigames(
+      campus,
+      layouts,
+      await readJson(new URL('data/minigames.json', root)),
+    );
+    for (const issue of games.issues)
+      console.error(`data/${issue.path}: error ${issue.message}`);
+    console.log(
+      `data/minigames.json: ${games.issues.length} errors (${games.data?.games.length ?? 0} games, ${games.data?.quiz.length ?? 0} quiz questions, ${games.data?.labdebug.length ?? 0} lab puzzles).`,
+    );
+    if (games.issues.length) process.exitCode = 1;
   }
 } catch (error) {
   console.error(

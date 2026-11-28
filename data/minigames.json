@@ -1,0 +1,177 @@
+{
+  "version": 1,
+  "games": [
+    { "id": "futsal", "title": "Futsal", "venue": { "area": "futsal" } },
+    {
+      "id": "cricket",
+      "title": "Cricket (batting)",
+      "venue": { "area": "cricket-ground" }
+    },
+    {
+      "id": "basketball",
+      "title": "Basketball",
+      "venue": { "area": "basketball" }
+    },
+    {
+      "id": "badminton",
+      "title": "Badminton",
+      "venue": { "area": "badminton" }
+    },
+    {
+      "id": "tabletennis",
+      "title": "Table tennis",
+      "venue": { "space": "C-B1-TABLETENNIS" }
+    },
+    {
+      "id": "bookhunt",
+      "title": "Library book hunt",
+      "venue": { "space": "E-G-LIBRARY" }
+    },
+    {
+      "id": "labdebug",
+      "title": "CS lab debugging puzzle",
+      "venue": { "spaceKind": "lab", "namePattern": "^CS (Lab|LAB)" }
+    },
+    {
+      "id": "quiz",
+      "title": "Class quiz",
+      "venue": { "spaceKind": "classroom" }
+    }
+  ],
+  "quiz": [
+    {
+      "text": "What is the derivative of x²?",
+      "options": ["x", "2x", "x²/2", "2"],
+      "answer": 1
+    },
+    {
+      "text": "Which of these is a prime number?",
+      "options": ["21", "27", "29", "33"],
+      "answer": 2
+    },
+    {
+      "text": "What is 15% of 200?",
+      "options": ["15", "30", "35", "45"],
+      "answer": 1
+    },
+    {
+      "text": "Which unit measures electrical resistance?",
+      "options": ["Volt", "Ampere", "Ohm", "Watt"],
+      "answer": 2
+    },
+    {
+      "text": "If a class starts at 08:30 and runs for 80 minutes, when does it end?",
+      "options": ["09:30", "09:50", "10:10", "10:20"],
+      "answer": 1
+    },
+    {
+      "text": "What is the binary form of the number 6?",
+      "options": ["101", "110", "111", "011"],
+      "answer": 1
+    },
+    {
+      "text": "Which gas do plants take in for photosynthesis?",
+      "options": ["Oxygen", "Nitrogen", "Carbon dioxide", "Hydrogen"],
+      "answer": 2
+    },
+    {
+      "text": "What is the sum of the angles in a triangle?",
+      "options": ["90°", "180°", "270°", "360°"],
+      "answer": 1
+    },
+    {
+      "text": "In accounting, assets equal liabilities plus…",
+      "options": ["Revenue", "Expenses", "Equity", "Cash"],
+      "answer": 2
+    },
+    {
+      "text": "What does SI stand for in physics units?",
+      "options": [
+        "Standard Index",
+        "International System of Units",
+        "Scientific Integer",
+        "Simple Interest"
+      ],
+      "answer": 1
+    },
+    {
+      "text": "Which data structure works first-in, first-out?",
+      "options": ["Stack", "Queue", "Tree", "Set"],
+      "answer": 1
+    },
+    {
+      "text": "What is the square root of 144?",
+      "options": ["11", "12", "13", "14"],
+      "answer": 1
+    }
+  ],
+  "labdebug": [
+    {
+      "code": "for (int i = 0; i <= n; i++) sum += a[i];",
+      "text": "This should add up the n numbers in a, but it crashes. What is the bug?",
+      "options": [
+        "sum is never initialised",
+        "It runs one step too far: use i < n",
+        "i should start at 1"
+      ],
+      "answer": 1,
+      "explain": "An array of n items has indexes 0 to n − 1."
+    },
+    {
+      "code": "if (x = 5) { print(\"five\"); }",
+      "text": "This always prints \"five\". Why?",
+      "options": [
+        "print is misspelled",
+        "= assigns; the comparison needs ==",
+        "5 should be in quotes"
+      ],
+      "answer": 1,
+      "explain": "x = 5 assigns 5 and is always true."
+    },
+    {
+      "code": "int avg = (a + b) / 2;   // a = 3, b = 4",
+      "text": "avg is 3, not 3.5. What is wrong?",
+      "options": [
+        "Integer division drops the fraction",
+        "a and b are swapped",
+        "The brackets are wrong"
+      ],
+      "answer": 0,
+      "explain": "Use a floating-point type, e.g. (a + b) / 2.0."
+    },
+    {
+      "code": "while (i < 10) { total += i; }",
+      "text": "This loop never ends. What is missing?",
+      "options": [
+        "A semicolon after the loop",
+        "Incrementing i inside the loop",
+        "Initialising total"
+      ],
+      "answer": 1,
+      "explain": "i never changes, so i < 10 stays true."
+    },
+    {
+      "code": "string s = \"FAST\"; char c = s[4];",
+      "text": "Reading s[4] fails. Why?",
+      "options": [
+        "Strings can't be indexed",
+        "Indexes go 0–3 for a 4-letter string",
+        "c should be a string"
+      ],
+      "answer": 1,
+      "explain": "The last index is length − 1."
+    },
+    {
+      "code": "def add(item, items=[]):\n    items.append(item)\n    return items",
+      "text": "Calling add(1) then add(2) returns [1, 2]. Why?",
+      "options": [
+        "append is wrong",
+        "The default list is shared between calls",
+        "return is in the wrong place"
+      ],
+      "answer": 1,
+      "explain": "Default values are created once; use items=None."
+    }
+  ],
+  "bookhunt": { "books": 3, "seconds": 150 }
+}

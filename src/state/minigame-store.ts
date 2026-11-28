@@ -1,0 +1,120 @@
+import { create } from 'zustand';
+import minigamesJson from '../../data/minigames.json';
+import { InputState } from '../systems/input-map';
+import type { Rapier, World } from '../systems/physics';
+import { matchesRoom, validateMinigames } from '../minigames/data';
+import { MINIGAMES } from '../minigames/registry';
+import type { LeakReport } from '../minigames/runner';
+import type { MiniGameId } from '../minigames/schema';
+import type { MiniGameHud, PlayerHandle } from '../minigames/types';
+import { venueOf } from '../minigames/venue';
+import type { Venue } from '../minigames/venue';
+import { pointInPolygon } from '../systems/campus-geometry';
+import { loadedCampus } from '../world/campus';
+import { interiorLayouts } from '../world/interiors';
+import { usePlayerStore } from './player-store';
+import { useWorldStore } from './world-store';
+
+// M11 mini-game state: which game runs, its HUD, and the last result with
+// its leak report. Scores live here for the session only (never saved).
+
+/** One keyboard/mouse state shared by the player rig and mini-games. */
+export const gameInput = new InputState();
+
+/** Physics world and player handle, registered by the player rig. */
+export const physicsRef: {
+  current?: { R: Rapier; world: World; player: PlayerHandle };
+} = {};
+
+const layouts = () => interiorLayouts(loadedCampus.campus);
+
+let data: ReturnType<typeof validateMinigames>['data'];
+export function minigameData() {
+  if (data) return data;
+  const result = validateMinigames(
+    loadedCampus.campus,
+    layouts(),
+    minigamesJson,
+  );
+  if (result.issues.length || !result.data)
+    throw new Error(
+      `Invalid data/minigames.json:\n${result.issues.map((i) => `${i.path}: ${i.message}`).join('\n')}`,
+    );
+  return (data = result.data);
+}
+
+/** The venue for a game where the player is now (or why not). */
+export function venueHere(id: MiniGameId): { venue?: Venue; why: string } {
+  const game = minigameData().games.find((g) => g.id === id)!;
+  const { campus } = loadedCampus;
+  const where = useWorldStore.getState().location;
+  const [x, , z] = usePlayerStore.getState().position;
+  const v = game.venue;
+  if (v.area) {
+    const area = campus.areas.find((a) => a.id === v.area)!;
+    const here =
+      !where.buildingId && area.polygon && pointInPolygon([x, z], area.polygon);
+    return here
+      ? {
+          venue: venueOf(campus, layouts(), { area: v.area })!,
+          why: area.label,
+        }
+      : { why: `Go to: ${area.label}` };
+  }
+  const room = layouts()
+    .flatMap((l) => l.floors.flatMap((f) => f.rooms))
+    .find((r) => r.spaceId === where.spaceId);
+  if (room && matchesRoom(v, room))
+    return {
+      venue: venueOf(campus, layouts(), { space: room.spaceId })!,
+      why: room.name,
+    };
+  const label = v.space
+    ? (layouts()
+        .flatMap((l) => l.floors.flatMap((f) => f.rooms))
+        .find((r) => r.spaceId === v.space)?.name ?? v.space)
+    : v.namePattern
+      ? 'a CS lab'
+      : `a ${v.spaceKind?.replace('_', ' ')}`;
+  return { why: `Go to: ${label}` };
+}
+
+interface MiniGameState {
+  active?: {
+    id: MiniGameId;
+    title: string;
+    mode: string;
+    freeMovement: boolean;
+    ownsCamera: boolean;
+  };
+  hud?: MiniGameHud;
+  /** Last finished or exited game. */
+  last?: {
+    id: MiniGameId;
+    title: string;
+    summary: string;
+    finished: boolean;
+    leaks?: LeakReport;
+  };
+  /** Set by the UI; the host starts or stops the session. */
+  request?: { id: MiniGameId; mode: string; venue: Venue } | 'exit';
+  start: (id: MiniGameId, mode: string) => string | undefined;
+  exit: () => void;
+  choose: (index: number) => void;
+}
+
+export const useMiniGameStore = create<MiniGameState>((set) => ({
+  start: (id, mode) => {
+    const { venue, why } = venueHere(id);
+    if (!venue) return why;
+    set({ request: { id, mode, venue }, last: undefined });
+    return undefined;
+  },
+  exit: () => set({ request: 'exit' }),
+  choose: (index) => {
+    gameInput.down(`Digit${index + 1}`);
+    gameInput.up(`Digit${index + 1}`);
+  },
+}));
+
+export const gameTitle = (id: MiniGameId) => MINIGAMES[id].title;
