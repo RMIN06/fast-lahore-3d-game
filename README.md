@@ -1,6 +1,6 @@
 # FAST Lahore Campus Game — Planning Pack
 
-## Run the app (M12 accepted: audio)
+## Run the app (M13: realism pass, owner review pending)
 
 Requires Node 20.19+ (or Node 22.12+ on the Node 22 line) and npm.
 
@@ -65,6 +65,11 @@ windows, stars and moon follow the time of day.
   slot, and a chime plays when the Masjid-side gate opens at Jummah. Everything
   is synthesised in the browser. Settings has master, ambience, effects and
   interface volumes.
+- The blocks have brick or modern-panel facades (from campus data) and the
+  ground is textured by surface. Each block has an entrance sign with its
+  name, plus a notice board, and trees grow on the lawns. Development builds
+  start with **Confidence colors** on, so placeholders stand out; turn it off
+  in the dev overlay to see the release look.
 - **T** opens the time panel: pause, speed (×0.5–×4), and set the day and time.
   At ×1, one real minute is one game hour.
 - Buildings, the boundary wall and the closed gates block you.
@@ -73,7 +78,8 @@ The development overlay shows FPS, draw calls and triangles, plus the player's
 camera mode, position and grounded state. It has toggles for **Confidence
 colors** (placeholders show in red), **Labels**, **Collision shapes** and **Free
 camera (orbit)**, which gives the M3 overview. Enable **Campus data** to list
-the validation warnings. See [M12 verification](docs/M12_VERIFICATION.md),
+the validation warnings. See [M13 status](docs/M13_VERIFICATION.md),
+[M12 verification](docs/M12_VERIFICATION.md),
 [M11 verification](docs/M11_VERIFICATION.md),
 [M10 verification](docs/M10_VERIFICATION.md),
 [M9 verification](docs/M9_VERIFICATION.md),
@@ -107,6 +113,7 @@ The browser tests cover:
 - the M3 overview (draw-call and triangle budgets, floor counts, debug toggles,
   orbiting);
 - the M4 player (walk, sprint, jump, the V camera switch, and the closed gate);
+- M13 realism pass (textured blocks and ground, signs, trees; budget);
 - M12 audio (ambience by place and time, footsteps by surface, the Jummah
   cue, the mixer);
 - M11 mini-games (each plays to its end, Esc exits every mode, no leaked

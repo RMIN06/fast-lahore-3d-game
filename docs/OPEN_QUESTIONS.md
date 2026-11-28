@@ -101,3 +101,7 @@ Items 1, 2 and 28–30 are now answered by imagery: orientation is a 180° rotat
 
 51. **Azaan and campus sounds.** At Jummah the game plays a gentle synthesised chime when the Masjid-side gate opens; it is not an Azaan. Can the owner provide a recording of the Azaan (and the class bell, campus ambience) that may be used, or should the chime stay? Is the Jummah opening time (12:45 in campus.json) right?
 
+## M13 realism pass — 2026-11-29
+
+52. **Photos and models for the realism pass.** Facades are generic brick (A–E) and modern panels (F) from the `features` in campus.json. Colours, window patterns, roofs, signage design, tree positions and species, notice-board locations and the furniture are all generated placeholders. Can the owner share photos of each block's facade, entrances and signage (or approve using specific reference photos as colour references only), and any hero models (gate, dome, cafe)? Is the side-by-side review against the Panora tour to be done by the owner?
+

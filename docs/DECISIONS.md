@@ -219,3 +219,14 @@
 - **Footsteps follow the ground.** The surface comes from the area underneath (grass/turf, paving/concrete, asphalt, clay), or indoors from the room (tile, the library's carpet), and stair shafts sound as stairs. A step plays per stride walked on the ground.
 - **Audio starts on the first click or key press** (browser autoplay rules). Indoors, effects get a generated reverb.
 - **Mixer:** master volume plus ambience, effects and interface buses in Settings. The new `settings.audio` field is optional, so older saves still load.
+
+## M13 — 2026-11-29
+
+- **Own-work generated materials** (`src/world/materials.ts`). Brick and modern-panel facades follow each block's `features` in campus.json. Ground textures follow each area's `surface` (grass, turf, paving, concrete, asphalt, clay). All textures are generated in code, so no image files ship. World-scale box-projected UVs keep a brick the same size on every block.
+- **Photo-informed tuning, hero models and baked AO are not done.** They need the owner's photos or models, and the Panora tour is private study material that must not be ripped (AGENTS.md rule 9). Material colours are generic for the material, not matched to the real campus (OPEN_QUESTIONS #52).
+- **Confidence colours are on by default only in development builds.** A release build shows the realistic materials, and the dev overlay toggle still flags placeholders (AGENTS.md rule 2). Furniture, trees and notice boards turn red with the toggle.
+- **Props from data:**
+  - Entrance signs use each block's id and label from campus.json, at its main entry.
+  - A freestanding notice board stands beside each entrance, with blank paper: no invented notices.
+  - Trees go on the lawns (a seeded grid, clear of benches, paths and buildings).
+  - Tree and board positions are placeholders. Each prop type is one or two instanced draw calls.
