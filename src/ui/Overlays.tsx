@@ -3,7 +3,7 @@ import { useAppStore } from '../state/app-store';
 import { SettingsPanel } from './SettingsPanel';
 import { CampusMap } from './CampusMap';
 import { loadedCampus } from '../world/campus';
-import { MessagesTab, TasksTab, TimetableTab } from './PhoneTabs';
+import { GamesTab, MessagesTab, TasksTab, TimetableTab } from './PhoneTabs';
 import { DialogueBox } from './DialogueBox';
 
 /** Pause menu (PRD §5): resume, save, settings, time controls, exit to title. */
@@ -34,7 +34,7 @@ function PauseMenu() {
   );
 }
 
-const TABS = ['Map', 'Timetable', 'Messages', 'Tasks'] as const;
+const TABS = ['Map', 'Timetable', 'Messages', 'Tasks', 'Games'] as const;
 
 /** Phone (GAMEPLAY_SPEC §5): map, timetable, messages, tasks, settings. */
 function Phone() {
@@ -67,6 +67,7 @@ function Phone() {
         )}
         {tab === 'Messages' && <MessagesTab />}
         {tab === 'Tasks' && <TasksTab />}
+        {tab === 'Games' && <GamesTab />}
       </div>
       <p className="panel__hint">P or Esc to close.</p>
     </section>

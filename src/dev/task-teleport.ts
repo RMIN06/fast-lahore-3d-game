@@ -6,7 +6,7 @@ import { approach } from '../systems/interaction';
 import type { Vec3 } from '../systems/fixtures';
 import { actorPoses, taskData, useTaskStore } from '../state/task-store';
 
-// Dev-only: resolve "fixture:<id>", "actor:<id>", "space:<id>", "area:<id>",
+// Dev-only: resolve "fixture:<id>", "shelf:<code>", "actor:<id>", "space:<id>", "area:<id>",
 // "building:<id>" or "gate:<id>" to a place to stand (and face), for the
 // task debug panel and the scripted task runs (M10).
 
@@ -20,6 +20,12 @@ export function taskTeleport(
   const rooms = interiorLayouts(campus).flatMap((l) =>
     l.floors.flatMap((f) => f.rooms.map((r) => ({ l, r }))),
   );
+  if (kind === 'shelf') {
+    const f = taskData().fixtures.find(
+      (x) => x.kind === 'shelf' && x.code === id,
+    );
+    return f ? approach(f) : undefined;
+  }
   if (kind === 'fixture') {
     const f = taskData().fixtures.find((x) => x.id === id);
     return f ? approach(f) : undefined;

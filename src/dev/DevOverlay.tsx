@@ -5,6 +5,7 @@ import { useMetricsStore } from './metrics-store';
 import { useNpcStore } from '../state/npc-store';
 import { useTaskStore } from '../state/task-store';
 import { taskTeleport } from './task-teleport';
+import { useMiniGameStore } from '../state/minigame-store';
 import { usePlayerStore } from '../state/player-store';
 import { useClockStore } from '../state/clock-store';
 import { loadedCampus } from '../world/campus';
@@ -41,6 +42,8 @@ export default function DevOverlay() {
   const focus = useTaskStore((s) => s.focus);
   const seated = useTaskStore((s) => s.seated);
   const hint = engine.hint();
+  const game = useMiniGameStore((s) => s.active);
+  const lastGame = useMiniGameStore((s) => s.last);
   const { campus, warnings } = loadedCampus;
 
   return (
@@ -226,6 +229,23 @@ export default function DevOverlay() {
         <dt>Last</dt>
         <dd data-testid="task-last">
           {engine.last ? `${engine.last.taskId}:${engine.last.result}` : ''}
+        </dd>
+        <dt>Game</dt>
+        <dd>
+          <span data-testid="mg-id">
+            {game ? `${game.id}:${game.mode}` : 'none'}
+          </span>{' '}
+          <span data-testid="mg-last">
+            {lastGame
+              ? `${lastGame.id}:${lastGame.finished ? 'finished' : 'exited'}`
+              : ''}
+          </span>
+        </dd>
+        <dt>Leaks</dt>
+        <dd data-testid="mg-leaks">
+          {lastGame?.leaks
+            ? `bodies ${lastGame.leaks.bodies} colliders ${lastGame.leaks.colliders} objects ${lastGame.leaks.objects}`
+            : ''}
         </dd>
         <dt>Done</dt>
         <dd data-testid="tasks-completed">{engine.completed.join(' ')}</dd>

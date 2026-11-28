@@ -13,7 +13,7 @@ test('renders the M3 campus greybox overview within budget without browser error
   // Outdoors, away from any streamed interior (this test is the M3 overview).
   await teleport(page, 'gate:origin');
   await expect(
-    page.getByRole('heading', { name: 'M10 · Interaction and tasks' }),
+    page.getByRole('heading', { name: 'M11 · Mini-games' }),
   ).toBeVisible();
   const canvas = page.locator('canvas');
   await expect(canvas).toBeVisible();

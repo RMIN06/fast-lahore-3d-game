@@ -20,7 +20,6 @@ import {
   playerConfigFor,
 } from '../systems/player-controller';
 import type { Vec3 } from '../systems/player-controller';
-import { InputState } from '../systems/input-map';
 import { DEFAULT_AVATAR } from '../systems/save';
 import { toggledMode, usePlayerStore } from '../state/player-store';
 import { useClockStore, gameClock } from '../state/clock-store';
@@ -37,6 +36,11 @@ import type { Interactable } from '../systems/interaction';
 import { SEATING } from '../systems/fixtures';
 import type { Fixture } from '../systems/fixtures';
 import { npcFeet } from '../state/npc-store';
+import {
+  gameInput,
+  physicsRef,
+  useMiniGameStore,
+} from '../state/minigame-store';
 
 // Player: Rapier kinematic capsule, pointer-lock mouse look, first/third
 // person (V), overlays (Esc pause, T time, P phone, M map). Logic lives in
@@ -132,7 +136,8 @@ function findFocus(s: Sim, feet: Vec3, yaw: number): Interactable | undefined {
 export function PlayerRig() {
   const { camera, gl } = useThree();
   const sim = useRef<Sim>();
-  const input = useMemo(() => new InputState(), []);
+  // Shared with mini-games (M11): one keyboard/mouse state.
+  const input = gameInput;
   // Up to 10 catch-up steps keeps the simulation real-time down to ~6 FPS.
   const stepper = useMemo(() => new FixedStepper(1 / 60, 10), []);
   const look = useRef({ yaw: 0, pitch: 0 });
@@ -165,9 +170,20 @@ export function PlayerRig() {
 
   // Overlays take the mouse and switch input to the menu layer; the pause
   // menu and settings also pause game time, restoring it afterwards.
+  const minigameActive = useMiniGameStore((s) => Boolean(s.active));
+  const minigameLast = useMiniGameStore((s) => s.last);
+  useEffect(() => {
+    if (minigameLast) releasePointer(intentionalUnlock);
+  }, [minigameLast]);
   useEffect(() => {
     input.setContext(
-      overlay === 'dialogue' ? 'dialogue' : overlay ? 'menu' : 'explore',
+      overlay === 'dialogue'
+        ? 'dialogue'
+        : overlay
+          ? 'menu'
+          : minigameActive
+            ? 'minigame'
+            : 'explore',
     );
     if (overlay) releasePointer(intentionalUnlock);
     const clock = useClockStore.getState();
@@ -178,7 +194,7 @@ export function PlayerRig() {
       clock.setPaused(pausedBefore.current);
       pausedBefore.current = undefined;
     }
-  }, [input, overlay]);
+  }, [input, overlay, minigameActive]);
 
   // Build the physics world from campus data once Rapier's WASM is loaded.
   useEffect(() => {
@@ -209,11 +225,31 @@ export function PlayerRig() {
       const player = new PlayerController(R, world, spawn.position, config);
       look.current = { yaw: spawn.yaw, pitch: 0 };
       sim.current = { R, world, player, colliders };
+      physicsRef.current = {
+        R,
+        world,
+        player: {
+          feet: () => player.feet(),
+          teleport: (feet) => {
+            player.teleport(feet);
+            lastFeet.current = undefined;
+          },
+          yaw: () => look.current.yaw,
+          pitch: () => look.current.pitch,
+          setYaw: (yaw) => {
+            look.current = { yaw, pitch: 0 };
+            bodyYaw.current = yaw;
+          },
+          action: (a) => usePlayerStore.getState().requestAction(a),
+          collider: player.collider,
+        },
+      };
       applyGates(colliders, useClockStore.getState().gatesOpen);
       usePlayerStore.getState().setReady(true);
     });
     return () => {
       disposed = true;
+      physicsRef.current = undefined;
       sim.current?.world.free();
       sim.current = undefined;
       usePlayerStore.getState().setReady(false);
@@ -273,6 +309,20 @@ export function PlayerRig() {
         Math.min(MAX_PITCH, l.pitch - event.movementY * LOOK_SPEED),
       );
     };
+    const press = (event: MouseEvent) => {
+      if (event.button === 0) input.down('Mouse0');
+      if (event.button === 2) input.down('Mouse2');
+    };
+    const release = (event: MouseEvent) => {
+      if (event.button === 0) input.up('Mouse0');
+      if (event.button === 2) input.up('Mouse2');
+    };
+    const menu = (event: MouseEvent) => {
+      if (input.context === 'minigame') event.preventDefault();
+    };
+    window.addEventListener('mousedown', press);
+    window.addEventListener('mouseup', release);
+    window.addEventListener('contextmenu', menu);
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     window.addEventListener('blur', blur);
@@ -280,6 +330,9 @@ export function PlayerRig() {
     document.addEventListener('pointerlockchange', lockChange);
     document.addEventListener('mousemove', move);
     return () => {
+      window.removeEventListener('mousedown', press);
+      window.removeEventListener('mouseup', release);
+      window.removeEventListener('contextmenu', menu);
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', blur);
@@ -315,8 +368,10 @@ export function PlayerRig() {
     const toggle = (o: Overlay) => app.setOverlay(app.overlay === o ? null : o);
     const tasks = useTaskStore.getState();
     // Esc in a conversation is handled by the dialogue box (walk away).
+    const game = useMiniGameStore.getState().active;
     if (input.consume('pause')) {
-      if (app.overlay !== 'dialogue')
+      if (!app.overlay && game) useMiniGameStore.getState().exit();
+      else if (app.overlay !== 'dialogue')
         app.setOverlay(app.overlay ? null : 'pause');
     } else if (input.consume('timePanel')) toggle('time');
     else if (input.consume('phone')) toggle('phone');
@@ -340,13 +395,14 @@ export function PlayerRig() {
       tasks.setSeated(undefined);
       jump = false;
     }
+    const still = Boolean(game && !game.freeMovement);
     if (current !== 'free' && !useTaskStore.getState().seated)
       for (let i = 0; i < steps; i += 1) {
         s.player.step(stepper.dt, {
-          forward,
-          right,
-          sprint,
-          jump,
+          forward: still ? 0 : forward,
+          right: still ? 0 : right,
+          sprint: !still && sprint,
+          jump: !still && jump,
           yaw: look.current.yaw,
         });
         jump = false;
@@ -385,7 +441,7 @@ export function PlayerRig() {
     // First person: hidden-body policy (no arms until real models).
     character.group.visible = current !== 'first';
 
-    if (current !== 'free') {
+    if (current !== 'free' && !game?.ownsCamera) {
       const { yaw, pitch } = look.current;
       camera.rotation.set(0, 0, 0);
       if (current === 'first') {
@@ -436,7 +492,7 @@ export function PlayerRig() {
           : findFocus(s, feet, look.current.yaw),
       );
     }
-    if (input.consume('interact') && current !== 'free') {
+    if (!game && current !== 'free' && input.consume('interact')) {
       const t = useTaskStore.getState();
       if (t.seated) t.setSeated(undefined);
       else if (t.focus) {

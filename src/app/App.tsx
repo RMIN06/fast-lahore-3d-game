@@ -5,6 +5,8 @@ import { PlayerRig } from '../game/PlayerRig';
 import { Npcs } from '../game/Npcs';
 import { Fixtures } from '../game/Fixtures';
 import { TaskDriver } from '../game/TaskDriver';
+import { MiniGameHost } from '../game/MiniGameHost';
+import { MiniGameHud } from '../ui/MiniGameHud';
 import { Environment } from '../game/Environment';
 import { Interiors } from '../game/Interiors';
 import { EntryFade } from '../ui/EntryFade';
@@ -59,7 +61,7 @@ function GameScreen() {
     <main>
       <header>
         <p>FAST LAHORE / DEVELOPMENT</p>
-        <h1>M10 · Interaction and tasks</h1>
+        <h1>M11 · Mini-games</h1>
         <p data-testid="controls-hint">
           {mode === 'free'
             ? 'Free camera: drag to orbit · scroll to zoom · right-drag to pan'
@@ -79,6 +81,7 @@ function GameScreen() {
         <Npcs />
         <Fixtures />
         <TaskDriver />
+        <MiniGameHost />
         {MetricsSampler && (
           <Suspense fallback={null}>
             <MetricsSampler />
@@ -89,6 +92,7 @@ function GameScreen() {
         <div className="crosshair" aria-hidden />
       )}
       <EntryFade />
+      <MiniGameHud />
       <Hud />
       <TimePanel />
       <Overlays />
