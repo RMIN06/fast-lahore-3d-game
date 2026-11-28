@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { presetOf } from '../systems/presets';
 import { useFrame, useThree } from '@react-three/fiber';
 import type { PerspectiveCamera } from 'three';
 import { CharacterRig } from '../world/character-mesh';
@@ -53,7 +54,7 @@ const ARM_LENGTH = 3.5;
 const SHOULDER = 0.35;
 const FOV = { first: 75, third: 65 } as const;
 /** Overlays that pause game time while open. */
-const PAUSING: Overlay[] = ['pause', 'settings'];
+const PAUSING: Overlay[] = ['pause', 'settings', 'controls'];
 
 interface Sim {
   R: Rapier;
@@ -162,6 +163,7 @@ export function PlayerRig() {
   );
   useEffect(() => () => character.dispose(), [character]);
   const config = useMemo(() => playerConfigFor(avatar.body), [avatar.body]);
+  const graphics = useAppStore((s) => s.settings.graphics);
   const gatesOpen = useClockStore((s) => s.gatesOpen);
 
   // Scheduled gates (e.g. Masjid-side at Jummah) stop blocking while open.
@@ -360,9 +362,10 @@ export function PlayerRig() {
     } else {
       lens.near = 0.1;
       lens.fov = FOV[mode];
+      lens.far = presetOf(graphics).viewDistance;
     }
     lens.updateProjectionMatrix();
-  }, [camera, mode]);
+  }, [camera, mode, graphics]);
 
   useFrame((_, delta) => {
     const s = sim.current;

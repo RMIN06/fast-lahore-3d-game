@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { presetOf } from '../systems/presets';
+import { useAppStore } from '../state/app-store';
 import { useFrame, useThree } from '@react-three/fiber';
 import {
   BoxGeometry,
@@ -175,7 +177,8 @@ export function Npcs() {
         }))
         .filter((x) => x.d <= ACTIVE_RADIUS)
         .sort((a, b) => a.d - b.d)
-        .slice(0, RENDER_CAP);
+        // Presets draw fewer NPCs on Low (the simulation is unchanged).
+        .slice(0, presetOf(useAppStore.getState().settings.graphics).npcCap);
       const keep = new Set(near.map((x) => x.npc.day.id));
       for (const [id, s] of shown.current)
         if (!keep.has(id)) {

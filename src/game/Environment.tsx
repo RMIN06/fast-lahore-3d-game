@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { presetOf } from '../systems/presets';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Sky, Stars } from '@react-three/drei';
 import {
@@ -63,12 +64,11 @@ export function Environment() {
   // Graphics preset (settings): resolution scale and sun shadow quality.
   useEffect(() => {
     const ratio = window.devicePixelRatio || 1;
-    setDpr(
-      graphics === 'low' ? 1 : Math.min(ratio, graphics === 'high' ? 2 : 1.5),
-    );
+    const preset = presetOf(graphics);
+    setDpr(Math.min(ratio, preset.dprMax));
     const light = sun.current;
     if (light) {
-      const size = graphics === 'high' ? 2048 : 1024;
+      const size = preset.shadowMapSize;
       light.shadow.mapSize.set(size, size);
       light.shadow.map?.dispose();
       light.shadow.map = null;
@@ -190,7 +190,7 @@ export function Environment() {
         sun.current.intensity = l.sunIntensity;
         sun.current.castShadow =
           l.sunIntensity > 0.05 &&
-          useAppStore.getState().settings.graphics !== 'low';
+          presetOf(useAppStore.getState().settings.graphics).shadows;
       }
       if (moonLight.current) moonLight.current.intensity = l.moonIntensity;
       if (moon.current) moon.current.visible = l.daylight < 0.5;
