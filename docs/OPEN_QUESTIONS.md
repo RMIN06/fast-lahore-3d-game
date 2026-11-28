@@ -97,3 +97,7 @@ Items 1, 2 and 28–30 are now answered by imagery: orientation is a 180° rotat
 49. **Furniture and fixtures.** Seats, lab PCs, lecterns, library shelves (codes A1–F6), the library issue desk, cafe counter and tables, office counters, benches, prayer spaces and parking bays are all placed by a generator. Room furniture layouts, the library's shelf layout and call-number scheme, and where counters and benches really are would replace them.
 50. **Access outside the wall.** The player can't leave through the gates. The Masjid is reachable only when its gate opens at Jummah, and Fresh Friez not at all. Is there a prayer room inside the campus, is the Masjid used for other prayers by students, and is Fresh Friez served through a window from inside Gate-5?
 
+## M12 audio — 2026-11-29
+
+51. **Azaan and campus sounds.** At Jummah the game plays a gentle synthesised chime when the Masjid-side gate opens; it is not an Azaan. Can the owner provide a recording of the Azaan (and the class bell, campus ambience) that may be used, or should the chime stay? Is the Jummah opening time (12:45 in campus.json) right?
+

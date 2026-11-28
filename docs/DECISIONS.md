@@ -204,3 +204,18 @@
 - **Quick modes** (45-second futsal halves, badminton to 7, table tennis to 5) exist next to the full rules (5-minute halves, 21 and 11), for short sessions and for the tests.
 - **The book hunt, lab puzzle and class quiz are now proper mini-games** (timed, scored per session). The M10 tasks keep their single-question versions.
 - **Mini-game scores are session-only**: nothing is saved or carried over (AGENTS.md rule 6).
+
+## M12 — 2026-11-29
+
+- **All audio is synthesised at runtime with Web Audio (own work); no audio files ship.**
+  - Recordings would need a licensed source, which needs owner approval.
+  - Synthesis keeps the audio payload at 0 MB (budget 40 MB).
+  - Layers: birds (scheduled chirps), crickets (pulsed tone), wind (filtered noise with a slow sweep), chatter and Highway murmur (band-passed noise with uneven swells), library hush, room tone, and court bounces.
+  - One-shots: footsteps per surface, kicks, swings, ball impacts, doors (creak and thunk), UI clicks, the class bell, and the Jummah chime.
+- **Pure logic, thin engine.** `src/systems/audio.ts` decides the mix (place × time of day × campus activity), the footstep surface and the cue events, and is unit tested. `src/world/audio-engine.ts` only renders.
+- **The Jummah cue follows the data.** It fires when the Masjid-side gate's `opens` rule in campus.json opens it (Fridays 12:45), as a gentle three-tone chime with a notice.
+  - A real Azaan would need a recording used with permission; synthesising a voice was rejected as inappropriate (OPEN_QUESTIONS #51).
+- **The class bell rings at each timetable slot start** (placeholder slots, OPEN_QUESTIONS #18) on teaching days.
+- **Footsteps follow the ground.** The surface comes from the area underneath (grass/turf, paving/concrete, asphalt, clay), or indoors from the room (tile, the library's carpet), and stair shafts sound as stairs. A step plays per stride walked on the ground.
+- **Audio starts on the first click or key press** (browser autoplay rules). Indoors, effects get a generated reverb.
+- **Mixer:** master volume plus ambience, effects and interface buses in Settings. The new `settings.audio` field is optional, so older saves still load.
