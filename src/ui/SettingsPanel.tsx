@@ -1,7 +1,13 @@
 import { useAppStore } from '../state/app-store';
-import { GRAPHICS } from '../systems/save';
+import { DEFAULT_MIX, GRAPHICS } from '../systems/save';
 
-/** Graphics preset and volume (PRD §5). Volume is stored now; audio arrives in M12. */
+const MIX = [
+  ['ambience', 'Ambience'],
+  ['effects', 'Effects'],
+  ['ui', 'Interface'],
+] as const;
+
+/** Graphics preset, master volume and the audio mixer (PRD §5, M12). */
 export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const settings = useAppStore((s) => s.settings);
   const setSettings = useAppStore((s) => s.setSettings);
@@ -40,7 +46,29 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           aria-label="Volume"
         />
       </label>
-      <p className="panel__hint">Campus audio arrives in M12.</p>
+      {MIX.map(([key, label]) => {
+        const mix = settings.audio ?? DEFAULT_MIX;
+        return (
+          <label key={key}>
+            {label} {Math.round(mix[key] * 100)}%
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={Math.round(mix[key] * 100)}
+              onChange={(event) =>
+                setSettings({
+                  audio: { ...mix, [key]: Number(event.target.value) / 100 },
+                })
+              }
+              aria-label={`${label} volume`}
+            />
+          </label>
+        );
+      })}
+      <p className="panel__hint">
+        All campus sounds are synthesised in the browser (no recordings).
+      </p>
       <button onClick={onClose}>Back</button>
     </section>
   );

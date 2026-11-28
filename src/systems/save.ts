@@ -42,8 +42,16 @@ export const profileSchema = z.strictObject({
 });
 export const settingsSchema = z.strictObject({
   graphics: z.enum(GRAPHICS),
-  /** 0..1, used from M12 (audio). */
+  /** Master volume 0..1 (M12 audio). */
   volume: z.number().min(0).max(1),
+  /** Mixer (M12): ambience, effects and UI buses, 0..1 each. Optional so older saves load. */
+  audio: z
+    .strictObject({
+      ambience: z.number().min(0).max(1),
+      effects: z.number().min(0).max(1),
+      ui: z.number().min(0).max(1),
+    })
+    .optional(),
 });
 const positionSchema = z.strictObject({
   x: z.number().finite(),
@@ -79,7 +87,12 @@ export type Avatar = Profile['avatar'];
 export type Settings = z.infer<typeof settingsSchema>;
 export type SaveGame = z.infer<typeof saveSchema>;
 
-export const DEFAULT_SETTINGS: Settings = { graphics: 'medium', volume: 0.8 };
+export const DEFAULT_MIX = { ambience: 0.8, effects: 0.9, ui: 0.6 };
+export const DEFAULT_SETTINGS: Settings = {
+  graphics: 'medium',
+  volume: 0.8,
+  audio: DEFAULT_MIX,
+};
 export const DEFAULT_AVATAR: Avatar = {
   body: 'male',
   skinTone: SKIN_TONES[1],
