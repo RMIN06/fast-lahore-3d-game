@@ -6,6 +6,7 @@ import { useNpcStore } from '../state/npc-store';
 import { useTaskStore } from '../state/task-store';
 import { taskTeleport } from './task-teleport';
 import { useMiniGameStore } from '../state/minigame-store';
+import { useAudioStore } from '../state/audio-store';
 import { usePlayerStore } from '../state/player-store';
 import { useClockStore } from '../state/clock-store';
 import { loadedCampus } from '../world/campus';
@@ -44,6 +45,7 @@ export default function DevOverlay() {
   const hint = engine.hint();
   const game = useMiniGameStore((s) => s.active);
   const lastGame = useMiniGameStore((s) => s.last);
+  const audio = useAudioStore();
   const { campus, warnings } = loadedCampus;
 
   return (
@@ -246,6 +248,15 @@ export default function DevOverlay() {
           {lastGame?.leaks
             ? `bodies ${lastGame.leaks.bodies} colliders ${lastGame.leaks.colliders} objects ${lastGame.leaks.objects}`
             : ''}
+        </dd>
+        <dt>Audio</dt>
+        <dd>
+          <span data-testid="audio-state">{audio.state}</span> ·{' '}
+          <span data-testid="audio-surface">{audio.surface}</span> · steps{' '}
+          <span data-testid="audio-steps">{audio.footsteps}</span> · cue{' '}
+          <span data-testid="audio-cue">{audio.lastCue}</span>
+          <br />
+          <span data-testid="audio-mix">{audio.mix}</span>
         </dd>
         <dt>Done</dt>
         <dd data-testid="tasks-completed">{engine.completed.join(' ')}</dd>

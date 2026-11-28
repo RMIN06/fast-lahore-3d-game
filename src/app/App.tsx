@@ -6,6 +6,7 @@ import { Npcs } from '../game/Npcs';
 import { Fixtures } from '../game/Fixtures';
 import { TaskDriver } from '../game/TaskDriver';
 import { MiniGameHost } from '../game/MiniGameHost';
+import { AudioDriver } from '../game/AudioDriver';
 import { MiniGameHud } from '../ui/MiniGameHud';
 import { Environment } from '../game/Environment';
 import { Interiors } from '../game/Interiors';
@@ -61,7 +62,7 @@ function GameScreen() {
     <main>
       <header>
         <p>FAST LAHORE / DEVELOPMENT</p>
-        <h1>M11 · Mini-games</h1>
+        <h1>M12 · Audio</h1>
         <p data-testid="controls-hint">
           {mode === 'free'
             ? 'Free camera: drag to orbit · scroll to zoom · right-drag to pan'
@@ -82,6 +83,7 @@ function GameScreen() {
         <Fixtures />
         <TaskDriver />
         <MiniGameHost />
+        <AudioDriver />
         {MetricsSampler && (
           <Suspense fallback={null}>
             <MetricsSampler />

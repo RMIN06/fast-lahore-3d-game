@@ -41,6 +41,7 @@ import {
   physicsRef,
   useMiniGameStore,
 } from '../state/minigame-store';
+import { sfx } from '../state/audio-store';
 
 // Player: Rapier kinematic capsule, pointer-lock mouse look, first/third
 // person (V), overlays (Esc pause, T time, P phone, M map). Logic lives in
@@ -240,7 +241,10 @@ export function PlayerRig() {
             look.current = { yaw, pitch: 0 };
             bodyYaw.current = yaw;
           },
-          action: (a) => usePlayerStore.getState().requestAction(a),
+          action: (a) => {
+            usePlayerStore.getState().requestAction(a);
+            sfx(a, player.feet());
+          },
           collider: player.collider,
         },
       };
@@ -365,7 +369,10 @@ export function PlayerRig() {
     if (!s) return;
     const state = usePlayerStore.getState();
     const app = useAppStore.getState();
-    const toggle = (o: Overlay) => app.setOverlay(app.overlay === o ? null : o);
+    const toggle = (o: Overlay) => {
+      sfx('click');
+      app.setOverlay(app.overlay === o ? null : o);
+    };
     const tasks = useTaskStore.getState();
     // Esc in a conversation is handled by the dialogue box (walk away).
     const game = useMiniGameStore.getState().active;
@@ -500,8 +507,10 @@ export function PlayerRig() {
         if (f.type === 'actor') {
           if (!t.engine.talk(f.id)) t.notify(`${f.label}: Not now, please.`);
           t.bump();
-        } else if (f.fixture!.kind === 'door') t.doors.toggle(f.id);
-        else if (t.engine.use(f.fixture!)) t.bump();
+        } else if (f.fixture!.kind === 'door') {
+          t.doors.toggle(f.id);
+          sfx('door', f.fixture!.position);
+        } else if (t.engine.use(f.fixture!)) t.bump();
         else if (SEATING.includes(f.fixture!.kind)) {
           const seatAt: Fixture = f.fixture!;
           s.player.teleport(seatAt.position);
