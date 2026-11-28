@@ -187,3 +187,20 @@
 - **Timetable slots, office hours and event days are placeholders:** classes at 08:30, 10:00, 11:30, 14:00 and 15:30, three or four a day; office hours 10:00–16:00; society talks Tue/Thu 14:00–16:00; seminar Wednesday 11:00–13:00 (OPEN_QUESTIONS #18, #48).
 - **Furniture streams with the interiors:** one instanced mesh per building and kind, visible only while that interior is active. Drawing all of it at once cost about 280k triangles from anywhere on campus.
 - **Furniture has no colliders yet.** You can walk through chairs and shelves until the M13 props pass. NPC routes are unchanged as a result.
+
+## M11 — 2026-11-29
+
+- **One contract for every mini-game.** Each is a module under `src/minigames/<name>/`. A session has `update(dt)`, `hud()`, `result()` and `dispose()`, and the pure rules live in their own files (`futsal/rules.ts`, `rally.ts`, `cricket/rules.ts`, `basketball/rules.ts`, `rounds.ts`), unit tested.
+- **Leaks are measured, not assumed.** `MiniGameRunner` counts physics bodies, colliders and scene objects before start and after exit, and the dev overlay shows the report. Sessions build everything through a `Kit` that removes it on dispose. The e2e tests also count every DOM listener on the page before and after.
+- **Input layer.** While a game runs, the `minigame` layer is active: movement, left/right mouse (now wired from mouse buttons), 1–9 and E. **Esc always exits the game** (never the pause menu), and pausing menus freeze the session.
+- **Held-still games still step physics** (the player is stepped with no movement), because the physics world advances with the player controller.
+- **Games start from the phone (Games tab) at their venue.** Venues are data (`data/minigames.json`): the futsal court, the cricket ground, the basketball and badminton courts, the C block table-tennis room, the library, any CS lab (lab puzzle) and any classroom (quiz). Validation checks every venue.
+- **Simplifications** (kept honest in the HUD and docs):
+  - **Futsal:** has boards around the court instead of kick-ins. NPC players are steering agents (not navmesh or physics bodies), and the ball and goals are Rapier physics.
+  - **Penalty shootout:** you shoot (mouse aim plus power) and keep goal for their kicks (A/D to dive). Saves are decided by the rules (keeper reach against aim), with the ball animating the result.
+  - **Cricket:** you bat only, and the delivery follows a scripted path.
+  - **Badminton and table tennis:** the shuttle and ball fly on scripted arcs between hit points, and the opponent's returns are seeded odds based on how hard your shot was.
+  - **Basketball:** real ball physics against a rim of small colliders and a backboard.
+- **Quick modes** (45-second futsal halves, badminton to 7, table tennis to 5) exist next to the full rules (5-minute halves, 21 and 11), for short sessions and for the tests.
+- **The book hunt, lab puzzle and class quiz are now proper mini-games** (timed, scored per session). The M10 tasks keep their single-question versions.
+- **Mini-game scores are session-only**: nothing is saved or carried over (AGENTS.md rule 6).

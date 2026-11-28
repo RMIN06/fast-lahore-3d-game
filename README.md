@@ -1,6 +1,6 @@
 # FAST Lahore Campus Game — Planning Pack
 
-## Run the app (M10 accepted: interaction and tasks)
+## Run the app (M11 accepted: mini-games)
 
 Requires Node 20.19+ (or Node 22.12+ on the Node 22 line) and npm.
 
@@ -48,6 +48,17 @@ windows, stars and moon follow the time of day.
   **P → Messages** has friends inviting you to meet, and **P → Timetable** shows
   your week. Finished tasks are ticked for the session only: nothing is saved
   or scored.
+- **P → Games** starts a mini-game where it is played:
+  - futsal (3v3, 5v5, quick, or a penalty shootout) on the futsal court;
+  - batting at the cricket ground;
+  - basketball free throws or a 60-second shootout;
+  - badminton on its court, and table tennis in the C block basement;
+  - the library book hunt, a CS lab debugging puzzle and a class quiz.
+
+  The left mouse kicks, swings or shoots (hold it for power), the right mouse
+  passes, 1–9 answers, and **Esc** always leaves the game. Scores last only for
+  the session.
+
 - **T** opens the time panel: pause, speed (×0.5–×4), and set the day and time.
   At ×1, one real minute is one game hour.
 - Buildings, the boundary wall and the closed gates block you.
@@ -56,7 +67,8 @@ The development overlay shows FPS, draw calls and triangles, plus the player's
 camera mode, position and grounded state. It has toggles for **Confidence
 colors** (placeholders show in red), **Labels**, **Collision shapes** and **Free
 camera (orbit)**, which gives the M3 overview. Enable **Campus data** to list
-the validation warnings. See [M10 verification](docs/M10_VERIFICATION.md),
+the validation warnings. See [M11 verification](docs/M11_VERIFICATION.md),
+[M10 verification](docs/M10_VERIFICATION.md),
 [M9 verification](docs/M9_VERIFICATION.md),
 [M8 verification](docs/M8_VERIFICATION.md),
 [M7 verification](docs/M7_VERIFICATION.md),
@@ -88,6 +100,8 @@ The browser tests cover:
 - the M3 overview (draw-call and triangle budgets, floor counts, debug toggles,
   orbiting);
 - the M4 player (walk, sprint, jump, the V camera switch, and the closed gate);
+- M11 mini-games (each plays to its end, Esc exits every mode, no leaked
+  listeners, bodies or objects);
 - M10 tasks (every task started from the phone and completed in game, a
   friend meetup from Messages, doors that block when shut, sit and stand);
 - M9 NPCs (lunch-peak budget in the cafe, at most 60 agents, guards only at
@@ -101,7 +115,7 @@ The browser tests cover:
   and the budget with shadows);
 - the tracer.
 
-Screenshots are saved to `test-results/m3-*.png`, `m4-*.png`, `m5-*.png`, `m6-*.png`, `m7-*.png`, `m8-*.png`, `m9-*.png` and `m10-*.png`.
+Screenshots are saved to `test-results/m3-*.png`, `m4-*.png`, `m5-*.png`, `m6-*.png`, `m7-*.png`, `m8-*.png`, `m9-*.png`, `m10-*.png` and `m11-*.png`.
 
 `validate:campus` runs Zod, ID/reference, polygon, containment, connector and area
 checks. The supplied seed allows explicit warnings for unfinished geometry and

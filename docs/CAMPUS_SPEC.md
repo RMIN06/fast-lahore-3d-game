@@ -124,3 +124,11 @@ Full detail is in `data/campus.seed.json`.
 - **Dialogue:** `id` (= file name), `start`, and `nodes` of `{speaker, text, options[1–9]}`. Each option has either `next` or `end` (an outcome such as `done`, `leave`, `bench` or `drink`).
 - **Fixtures** (seats, PCs, lecterns, shelves, counters, desks, benches, prayer spaces, bays, racks, doors) are generated from room and area geometry (`src/systems/fixtures.ts`). Tasks refer to them by kind and place.
 
+## 8. Mini-games data (M11)
+`data/minigames.json` (schema: `src/minigames/schema.ts`):
+- **games:** one entry per mini-game: `id`, `title`, and a `venue` with exactly one of `area`, `space` or `spaceKind` (+ `namePattern`).
+- **quiz** and **labdebug:** question banks of `{code?, text, options[2–9], answer, explain?}`.
+- **bookhunt:** `{books, seconds}`.
+
+The venue becomes an oriented rectangle from the area polygon or room rectangle, so there are no coordinates in the data. `validate:campus` checks every venue.
+
