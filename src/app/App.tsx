@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { CampusScene } from '../game/CampusScene';
 import { PlayerRig } from '../game/PlayerRig';
@@ -8,6 +8,12 @@ import { TaskDriver } from '../game/TaskDriver';
 import { MiniGameHost } from '../game/MiniGameHost';
 import { AudioDriver } from '../game/AudioDriver';
 import { Props } from '../game/Props';
+import {
+  GameErrorBoundary,
+  LoadingScreen,
+  NoWebGL,
+} from '../ui/ReleaseScreens';
+import { webglAvailable } from '../ui/release-helpers';
 import { MiniGameHud } from '../ui/MiniGameHud';
 import { Environment } from '../game/Environment';
 import { Interiors } from '../game/Interiors';
@@ -42,6 +48,7 @@ const AUTOSAVE_SECONDS = 60;
 function GameScreen() {
   const mode = usePlayerStore((s) => s.mode);
   const overlay = useAppStore((s) => s.overlay);
+  const [webgl] = useState(webglAvailable);
 
   // Autosave every minute and whenever the page is hidden or closed.
   useEffect(() => {
@@ -59,39 +66,48 @@ function GameScreen() {
     };
   }, []);
 
+  if (!webgl)
+    return (
+      <main className="app-shell">
+        <NoWebGL />
+      </main>
+    );
   return (
     <main>
       <header>
         <p>FAST LAHORE / DEVELOPMENT</p>
-        <h1>M13 · Realism pass</h1>
+        <h1>M14 · Release prep</h1>
         <p data-testid="controls-hint">
           {mode === 'free'
             ? 'Free camera: drag to orbit · scroll to zoom · right-drag to pan'
             : 'Click to look around · WASD move · Shift sprint · Space jump · V camera · T time · P phone · M map · Esc pause'}
         </p>
       </header>
-      <Canvas
-        camera={camera}
-        dpr={[1, 1.5]}
-        aria-label="3D campus greybox"
-        shadows
-      >
-        <Environment />
-        <CampusScene />
-        <Interiors />
-        <PlayerRig />
-        <Npcs />
-        <Fixtures />
-        <Props />
-        <TaskDriver />
-        <MiniGameHost />
-        <AudioDriver />
-        {MetricsSampler && (
-          <Suspense fallback={null}>
-            <MetricsSampler />
-          </Suspense>
-        )}
-      </Canvas>
+      <GameErrorBoundary>
+        <Canvas
+          camera={camera}
+          dpr={[1, 1.5]}
+          aria-label="3D campus greybox"
+          shadows
+        >
+          <Environment />
+          <CampusScene />
+          <Interiors />
+          <PlayerRig />
+          <Npcs />
+          <Fixtures />
+          <Props />
+          <TaskDriver />
+          <MiniGameHost />
+          <AudioDriver />
+          {MetricsSampler && (
+            <Suspense fallback={null}>
+              <MetricsSampler />
+            </Suspense>
+          )}
+        </Canvas>
+      </GameErrorBoundary>
+      <LoadingScreen />
       {mode === 'first' && !overlay && (
         <div className="crosshair" aria-hidden />
       )}

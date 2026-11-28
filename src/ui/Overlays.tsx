@@ -5,6 +5,7 @@ import { CampusMap } from './CampusMap';
 import { loadedCampus } from '../world/campus';
 import { GamesTab, MessagesTab, TasksTab, TimetableTab } from './PhoneTabs';
 import { DialogueBox } from './DialogueBox';
+import { ControlsPanel } from './ReleaseScreens';
 
 /** Pause menu (PRD §5): resume, save, settings, time controls, exit to title. */
 function PauseMenu() {
@@ -20,6 +21,7 @@ function PauseMenu() {
         <button onClick={() => saveNow()}>Save</button>
         <button onClick={() => setOverlay('settings')}>Settings</button>
         <button onClick={() => setOverlay('time')}>Time controls</button>
+        <button onClick={() => setOverlay('controls')}>Controls</button>
         <button onClick={() => exitToTitle()}>Exit to title</button>
       </div>
       {message && (
@@ -97,5 +99,7 @@ export function Overlays() {
   if (overlay === 'phone') return <Phone />;
   if (overlay === 'map') return <MapOverlay />;
   if (overlay === 'dialogue') return <DialogueBox />;
+  if (overlay === 'controls')
+    return <ControlsPanel onClose={() => setOverlay('pause')} />;
   return null;
 }

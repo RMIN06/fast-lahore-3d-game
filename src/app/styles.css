@@ -585,3 +585,62 @@ header h1 {
   gap: 6px;
   margin-top: 6px;
 }
+
+/* M14: loading screen, controls table, credits */
+.loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-content: center;
+  gap: 8px;
+  background: #0d1418f2;
+  text-align: center;
+}
+.loading-screen ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  color: #9fb2ba;
+}
+.loading-screen li.done {
+  color: #7fd6ab;
+}
+.controls-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+  font-size: 13px;
+}
+.controls-table caption {
+  text-align: left;
+  font-weight: 600;
+  color: #f0d58c;
+  padding: 4px 0;
+}
+.controls-table th {
+  text-align: left;
+  white-space: nowrap;
+  padding: 3px 10px 3px 0;
+  color: #f6efd9;
+}
+.controls-table td {
+  padding: 3px 0;
+  color: #c4d2d8;
+}
+.credits ul {
+  padding-left: 18px;
+  font-size: 13px;
+}
+.credits h3 {
+  margin: 10px 0 4px;
+  font-size: 14px;
+  color: #f0d58c;
+}
+.error-detail {
+  white-space: pre-wrap;
+  font-size: 12px;
+  background: #0b1115;
+  padding: 8px;
+  border-radius: 6px;
+}

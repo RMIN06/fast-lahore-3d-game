@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { clearSave, useAppStore } from '../state/app-store';
 import { SettingsPanel } from './SettingsPanel';
+import { ControlsPanel, CreditsPanel } from './ReleaseScreens';
 import { loadedCampus } from '../world/campus';
 import { DAYS, formatTime } from '../systems/time';
 
@@ -10,7 +11,8 @@ export function TitleScreen() {
   const continueGame = useAppStore((s) => s.continueGame);
   const peekSave = useAppStore((s) => s.peekSave);
   const message = useAppStore((s) => s.saveMessage);
-  const [showSettings, setShowSettings] = useState(false);
+  const [panel, setPanel] = useState<'settings' | 'controls' | 'credits'>();
+  const close = () => setPanel(undefined);
   const [, refresh] = useState(0);
   const save = peekSave();
   const saved = save?.ok ? save.save : undefined;
@@ -26,8 +28,12 @@ export function TitleScreen() {
         <p className="eyebrow">FAST NUCES · LAHORE</p>
         <h1>FAST Lahore Campus</h1>
         <p>A single-player walk through campus life. Development build.</p>
-        {showSettings ? (
-          <SettingsPanel onClose={() => setShowSettings(false)} />
+        {panel === 'settings' ? (
+          <SettingsPanel onClose={close} />
+        ) : panel === 'controls' ? (
+          <ControlsPanel onClose={close} />
+        ) : panel === 'credits' ? (
+          <CreditsPanel onClose={close} />
         ) : (
           <div className="menu">
             <button
@@ -51,7 +57,9 @@ export function TitleScreen() {
             {saved && (
               <p className="panel__hint">New game replaces your saved game.</p>
             )}
-            <button onClick={() => setShowSettings(true)}>Settings</button>
+            <button onClick={() => setPanel('settings')}>Settings</button>
+            <button onClick={() => setPanel('controls')}>Controls</button>
+            <button onClick={() => setPanel('credits')}>Credits</button>
             {saved && (
               <button
                 className="link"

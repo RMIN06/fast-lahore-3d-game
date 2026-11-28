@@ -22,7 +22,14 @@ import { usePlayerStore } from './player-store';
 
 export type Screen = 'title' | 'register' | 'game';
 export type Overlay =
-  'pause' | 'settings' | 'phone' | 'map' | 'time' | 'dialogue' | null;
+  | 'pause'
+  | 'settings'
+  | 'phone'
+  | 'map'
+  | 'time'
+  | 'dialogue'
+  | 'controls'
+  | null;
 
 export interface Spawn {
   position: [number, number, number];
