@@ -187,3 +187,9 @@
 - **Timetable slots, office hours and event days are placeholders:** classes at 08:30, 10:00, 11:30, 14:00 and 15:30, three or four a day; office hours 10:00–16:00; society talks Tue/Thu 14:00–16:00; seminar Wednesday 11:00–13:00 (OPEN_QUESTIONS #18, #48).
 - **Furniture streams with the interiors:** one instanced mesh per building and kind, visible only while that interior is active. Drawing all of it at once cost about 280k triangles from anywhere on campus.
 - **Furniture has no colliders yet.** You can walk through chairs and shelves until the M13 props pass. NPC routes are unchanged as a result.
+
+## Unreal planning — 2026-12-06
+
+- The game must be free for fellow FAST students and the project has a $0 spending limit.
+- The owner confirmed that students must be able to open the game directly in their browser. The existing web build is the release baseline. A local Unreal WebAssembly sample comes first, followed by an isolated Gate-5 prototype if the sample succeeds. See [UNREAL_MIGRATION.md](UNREAL_MIGRATION.md).
+- After the sample showed browser startup and missed the startup budgets, the owner requested a local playable Unreal MVP. Scope it to Gate-5, a route to Block B, and a fictional Eng Lab 1 check-in. Keep the existing release gates for any future migration.

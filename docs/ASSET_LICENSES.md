@@ -21,3 +21,10 @@ The M0 test ground and cube (own work, 2026-10-25) were removed in M3. No extern
 | ----------------------------------------------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ---------- |
 | Boundary; A, B and E outlines; badminton; Masjid; C/D outline (split); Highway centreline guide | data/campus.json | https://www.openstreetmap.org/ (ways 323166057, 841040144–841040147, 841040150, 561233052, 561233053) | ODbL 1.0 (attribution and share-alike for derived databases)                             | © OpenStreetMap contributors                                           | 2026-11-20 |
 | F outline, grounds, courts, parking, lawns, paths, gates (traced positions)                     | data/campus.json | https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer                          | Esri World Imagery terms of use; licence review required for tracing in a public release | Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community | 2026-11-20 |
+
+## Local Unreal MVP assets
+
+| Asset | Source and license | Credit |
+| --- | --- | --- |
+| Third-person student (`unreal/CampusMVP/Tools/Assets/CampusStudent.glb`) | [HumanForge MakeHuman and MPFB2 asset provenance](https://github.com/abdulrehman043/humanforge/blob/b629cbc9106f0565c909c4fa15cd91e5c98b38cf/LICENSE.ASSETS.md), CC0 1.0. Posed with the casual outfit and shoes, baked to a mesh with lightweight material colors. | MakeHuman community, MPFB2 and HumanForge contributors |
+| Gate-5 route and lab prototype geometry, signage and materials | Project-generated from `data/campus.json`. Own work for generated geometry and materials. Underlying site-plan sources are listed above. Unreal basic shapes and stock font are included with Unreal Engine and used under its license. | FAST Lahore Campus Game contributors and Epic Games |
