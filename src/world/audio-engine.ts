@@ -12,9 +12,10 @@ import { GROUPS, namesOf, SURFACES } from './audio-library';
 
 // The Web Audio side of the game's sound. All sounds are our own, synthesised
 // once by src/world/audio-library.ts (in a worker) and played from memory; only
-// footsteps are recordings (src/world/footstep-takes.ts). This file owns the mixing desk (buses, echo, limiter), the
-// pool of one-shot voices and the loops. WHAT plays where and when is decided
-// by src/world/audio-director.ts, which `start()` loads.
+// footsteps are recordings (src/world/footstep-takes.ts). This file owns the
+// mixing desk (buses, echo, limiter), the pool of one-shot voices and the
+// loops. WHAT plays where and when is decided by src/world/audio-director.ts,
+// which `start()` loads.
 //
 //   voice/loop -> [outside | inside] of a bus -> bus volume -> master -> limiter
 //                      \-> echo of the place (two convolvers, cross-faded)

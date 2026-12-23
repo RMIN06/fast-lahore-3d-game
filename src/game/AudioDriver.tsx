@@ -22,8 +22,9 @@ import { useTaskStore } from '../state/task-store';
 import { useWorldStore } from '../state/world-store';
 
 // M12: drives the synthesised audio from the game state: ambience by place
-// and time, footsteps by surface (rules in src/systems/footsteps.ts), the class bell and the Jummah cue (when
-// the Masjid-side gate opens, from campus data), and the listener position.
+// and time, footsteps by surface (rules in src/systems/footsteps.ts), the class
+// bell and the Jummah cue (when the Masjid-side gate opens, from campus data),
+// and the listener position.
 
 /** Which outdoor area kind wins where areas overlap (paths over lawns…). */
 const AREA_PRIORITY = [
