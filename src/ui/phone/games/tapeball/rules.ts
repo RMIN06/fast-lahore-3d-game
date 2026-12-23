@@ -222,10 +222,7 @@ export function resolve(
     if (c >= 0.7) return runs(2, 'Over the fielder, two runs.');
     if (random() < (c >= 0.5 ? 0.45 : 0.75) + tip)
       return out('In the air… and caught!', { hit, note });
-    return runs(
-      c >= 0.5 ? 1 : 0,
-      c >= 0.5 ? 'Dropped! One run.' : 'Dropped!',
-    );
+    return runs(c >= 0.5 ? 1 : 0, c >= 0.5 ? 'Dropped! One run.' : 'Dropped!');
   }
   if (c >= 0.93) return runs(4, 'Four! Straight past them.');
   if (c >= 0.8) return runs(2, 'Into the gap, two runs.');

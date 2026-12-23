@@ -883,6 +883,11 @@
   line-height: 1.3;
 }
 
+.buzz,
+.camera-view__help {
+  zoom: var(--ui);
+}
+
 /* --- Music ---------------------------------------------------------------- */
 .music__now {
   display: grid;
