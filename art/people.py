@@ -9,8 +9,9 @@ import pathlib, sys, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from human import *
-from people_data import PEOPLE
+from people_data import PEOPLE, RELAXED
 from people_wear import *
+from people_thin import collapse, corners, rebuild, settle, thin, triangles
 from bpy_extras.mesh_utils import mesh_linked_uv_islands
 
 ID, *REST_ARGS = sys.argv[sys.argv.index("--") + 1:]
@@ -182,6 +183,7 @@ class Mat:
         self.pos = self.n.new("ShaderNodeTexCoord").outputs["Object"]
         self.target = self.n.new("ShaderNodeTexImage")
         self.colour = self.alpha = self.normal = None
+        self.card = False  # hair, brows and lashes: pictures on see-through cards
 
     def image(self, im):
         t = self.n.new("ShaderNodeTexImage")
@@ -281,10 +283,10 @@ class Mat:
         else:
             if kind == "colour":
                 self.l.new(self.colour, self.emit.inputs[0])
-            elif self.alpha is None:
+            elif kind == "card" or self.alpha is None:
                 for k in list(self.emit.inputs[0].links):
                     self.l.remove(k)
-                self.emit.inputs[0].default_value = (1, 1, 1, 1)
+                self.emit.inputs[0].default_value = (*[float(kind == "alpha" or self.card)] * 3, 1)
             else:
                 self.l.new(self.alpha, self.emit.inputs[0])
             self.l.new(self.emit.outputs[0], self.out.inputs[0])
@@ -345,7 +347,7 @@ def cloth(name, colour=None, ao=None, normal=None, strength=1.0, folds=0.0, weav
 
 
 # ---------------------------------------------------------------- body
-body, rig = make_body(P["macro"], P.get("targets", {}))
+body, rig = make_body(P["macro"], {**P.get("targets", {}), **{k: v * P.get("mood", 1.0) for k, v in RELAXED.items()}})
 
 
 def asset(kind, folder, name=None):
@@ -636,7 +638,7 @@ if P.get("dupatta"):
     add_part("dupatta", dupatta(fit, P["dupatta"], seed=9), cloth("dupatta", P["scarf"], folds=0.001, occlusion=0.45), 0.88, 1050, 0.6)
 if P.get("cap"):
     white = P["cap"] == "topi"
-    add_part("cap", cap(fit, P["cap"]), cloth("cap", "#e9e4d8" if white else P["cap_colour"], folds=0.0008, weave=0.05), 0.88, 560, 0.8, layer=False)
+    add_part("cap", cap(fit, P["cap"]), cloth("cap", "#e9e4d8" if white else P["cap_colour"], folds=0.0008, weave=0.05), 0.88, 680, 0.8, layer=False)
 if P.get("glasses"):
     m = Mat("glasses")
     m.colour = m.rgb(lin("#1a1817"))
@@ -675,8 +677,9 @@ nrm = np.empty(len(body.data.vertices) * 3, np.float32)
 body.data.vertices.foreach_get("normal", nrm)
 nrm = nrm.reshape(-1, 3).astype(float)
 covered = np.zeros(len(BV))
+leg = BW[:, [INDEX[f"{b}_{s}"] for b in ("thigh", "calf") for s in "lr"]].sum(1) > 0.5  # shalwar stand far off the leg
 for i in range(13380):
-    hit = wear.ray_cast(Vector(BV[i] - nrm[i] * 0.006), Vector(nrm[i]), 0.05)
+    hit = wear.ray_cast(Vector(BV[i] - nrm[i] * 0.006), Vector(nrm[i]), 0.14 if leg[i] else 0.05)
     covered[i] = hit[0] is not None
 covered[:13380][is_head & (BV[:13380, 2] > chin_z)] = 0
 solid = covered.copy()
@@ -704,6 +707,7 @@ protect = np.maximum(protect, np.where(head_part, 0.5 * (1 - smooth(d_ear, 0.034
 # The mouth lining sits just under the cheeks: pull it in so thinning cannot push it through. Eye pockets are never seen.
 me = body.data
 pocket = np.zeros(len(me.polygons), bool)
+lining = np.zeros(len(V))
 for isl in mesh_linked_uv_islands(me):
     vs = np.unique([v for f in isl for v in me.polygons[f].vertices])
     c = V[vs].mean(0)
@@ -716,7 +720,9 @@ for isl in mesh_linked_uv_islands(me):
         mid = np.array([0, mouth[1] + 0.03, mouth[2]])
         V[vs] = V[vs] * (1 - rim) + (mid + (V[vs] - mid) * [0.55, 0.7, 0.55]) * rim
         protect[vs] = 0
+        lining[vs] = rim[:, 0]
 set_co(body, V)
+attribute(body, "lining", lining)
 set_dec(body, protect)
 keep_faces(body, ~pocket)
 V, W = co(body), weights(body)
@@ -772,7 +778,7 @@ def card(ob, folder, colour, rough, budget, density, sat=0.35):
     t = m.image(picture(png))
     avg = average(png)
     m.colour = m.mix(m.saturate(t.outputs[0], sat), np.array(colour) / max(avg.mean(), 0.004), 1.0, "MULTIPLY") if colour is not None else t.outputs[0]
-    m.alpha = t.outputs[1]
+    m.alpha, m.card = t.outputs[1], True
     dress(ob, m, rough, budget, density)
     return m
 
@@ -843,11 +849,25 @@ if hair:
 total = sum(min(tris(o), b) for o, b, _ in PARTS)
 LIMIT = 11800
 squeeze = min(1.0, LIMIT / total)
+CLOTH = ("top", "panels", "bottom", "suit", "collar", "shirt", "legs", "hood", "apron", "hijab", "dupatta", "backpack", "cap")
+OVER = ("hood", "apron", "hijab", "dupatta", "backpack")  # worn over the rest
 for o, b, _ in PARTS:
     if not o.get("plain"):
-        decimate(o, int(min(b, tris(o)) * (squeeze if b > 300 else 1)))
+        goal_tris = int(min(b, tris(o)) * (squeeze if b > 300 else 1))
+        if o["mat"] in CLOTH:
+            thin(o, goal_tris, W=weights(o))
+        else:
+            decimate(o, goal_tris)
     if not o.vertex_groups.get("dec"):
         set_dec(o, np.zeros(len(o.data.vertices)))
+# Thinner cloth has flatter faces: tuck what is underneath back in, or it shows through in spots.
+for over in [o for o, _, _ in PARTS if o["mat"] in OVER]:
+    for o in [o for o, _, _ in PARTS if o["mat"] in CLOTH[:7]]:
+        a = co(o)
+        V = np.vstack([a, co(over)])
+        n = settle(V, triangles(o)[0], triangles(over)[0] + len(a))
+        set_co(o, V[:len(a)])
+        say("tucked", n, "points of", o["mat"], "under", over["mat"])
 say("parts", {o.name.split(".")[-1]: tris(o) for o, _, _ in PARTS})
 
 tile = 0  # parts sit far apart before packing, so only true overlaps (mirrored hair cards) are merged
@@ -920,16 +940,38 @@ scene.cycles.use_denoising = False
 scene.render.bake.margin = 5
 scene.render.bake.use_clear = True
 baked = {}
-for kind, samples in (("alpha", 1), ("normal", 4), ("colour", 28)):
+# Shading takes every face as solid, also the clear parts of hair cards: they left hard brown patches on
+# the temples. So the colour is baked twice, without the cards and with the cards alone.
+slots = np.array([p.material_index for p in one.data.polygons])
+is_card = np.isin(slots, [i for i, m in enumerate(one.data.materials) if MATS[m.name].card])
+halves = {}
+for name, mask in (("colour", ~is_card), ("cards", is_card)):
+    h = one.copy()
+    h.data = one.data.copy()
+    scene.collection.objects.link(h)
+    keep_faces(h, mask)
+    halves[name] = h
+for kind, samples in (("alpha", 1), ("normal", 4), ("card", 1), ("colour", 28), ("cards", 1)):
+    for o in (one, *halves.values()):
+        now = o is halves.get(kind, one)
+        o.hide_render = not now
+        o.select_set(now)
+    bpy.context.view_layer.objects.active = halves.get(kind, one)
     im = bpy.data.images.new(kind, ATLAS, ATLAS, alpha=False, float_buffer=True)
-    im.colorspace_settings.name = "Non-Color" if kind != "colour" else "Linear Rec.709"
+    im.colorspace_settings.name = "Non-Color" if kind not in halves else "Linear Rec.709"
     for mt in MATS.values():
-        mt.mode(kind, im)
+        mt.mode("colour" if kind in halves else kind, im)
     scene.cycles.samples = samples
     bpy.ops.object.bake(type="NORMAL" if kind == "normal" else "EMIT", normal_space="TANGENT") if kind == "normal" else bpy.ops.object.bake(type="EMIT")
     a = np.empty(ATLAS * ATLAS * 4, np.float32)
     im.pixels.foreach_get(a)
     baked[kind] = a.reshape(ATLAS, ATLAS, 4)[..., :3].copy()
+baked["colour"] = np.where(baked["card"] > 0.5, baked["cards"], baked["colour"])
+for h in halves.values():
+    bpy.data.objects.remove(h)
+one.hide_render = False
+one.select_set(True)
+bpy.context.view_layer.objects.active = one
 say("baked")
 srgb = lambda c: np.where(c <= 0.0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - 0.055)
 alpha = baked["alpha"][..., 0]
@@ -989,41 +1031,116 @@ one.data.materials.append(mat)
 for p in one.data.polygons:
     p.material_index = 0
 one.data.uv_layers.remove(one.data.uv_layers["src"])
-for n in ("scalp", "beard", "stubble", "brow"):
+inside = np.empty(len(one.data.vertices), np.float32)
+one.data.attributes["lining"].data.foreach_get("value", inside)
+for n in ("scalp", "beard", "stubble", "brow", "lining"):
     if one.data.attributes.get(n):
         one.data.attributes.remove(one.data.attributes[n])
 
 
-def lower(name, target, drop):
+part = np.array([n.split(".")[0] if n.split(".")[0] in CLOTH else "hair" if P.get("hair") and P["hair"] in n else "brow" if "eyebrow" in n else n for n in names])[face_mat]
+one_normals = np.empty(len(one.data.vertices) * 3, np.float32)
+one.data.vertices.foreach_get("normal", one_normals)
+one_normals = one_normals.reshape(-1, 3)
+
+
+def weld(V, F, dist):
+    """Corner ids after joining points closer than dist; faces that vanish are masked out."""
+    kd = KDTree(len(V))
+    used = np.unique(F)
+    for i in used:
+        kd.insert(V[i], int(i))
+    kd.balance()
+    to = np.arange(len(V))
+    for i in used:
+        if to[i] == i:
+            for _, j, _ in kd.find_range(V[i], dist):
+                if j > i and to[j] == j:
+                    to[j] = i
+    G = to[F]
+    return G, (G[:, 0] != G[:, 1]) & (G[:, 1] != G[:, 2]) & (G[:, 2] != G[:, 0])
+
+
+def lower(name, target, drop, share, care, gap):
+    """A coarser copy. Hair is thinned on its own: only its loose cards may be stuck together, never sleeves or legs."""
+    V, UVs = co(one), corners(one)
+    F, L, S = triangles(one)
+    use = ~np.isin(face_mat[S], drop)
+    use &= inside[F].min(1) < 0.5  # nobody sees into a mouth from there, and coarser cheeks would let it through
+    F, L, S = F[use], L[use], S[use]
+    cloth = np.isin(part[S], CLOTH)
+    V[np.unique(F[cloth])] -= one_normals[np.unique(F[cloth])] * 0.002  # this level also casts the shadow: keep it off the fine cloth
+    if P.get("hijab"):  # a collar under a hijab is never seen; coarser, it would come through
+        h = F[part[S] == "hijab"]
+        ids, g = np.unique(h, return_inverse=True)
+        tree = BVHTree.FromPolygons(V[ids].tolist(), g.reshape(-1, 3).tolist())
+        top, face = np.isin(part[S], CLOTH[:7]), part[S] == "skin"
+        middle = V[ids].mean(0)
+        hid = np.zeros(len(V), bool)
+        for i in np.unique(F[top | face]):
+            if V[i, 2] > V[ids, 2].min():
+                out = V[i] - [0, middle[1], min(V[i, 2], eye[2])]  # not the normal: the inner side of a collar looks inward
+                out /= max(np.linalg.norm(out), 1e-9)
+                hid[i] = tree.ray_cast(Vector(V[i] - out * 0.004), Vector(out), 0.09)[0] is not None
+                if hid[i]:
+                    V[i] -= out * 0.006
+        use = ~((top | face) & hid[F].all(1))
+        F, L, S = F[use], L[use], S[use]
+    W = weights(one)
+    dec = one.vertex_groups["dec"].index
+    protect = np.array([1 - sum(g.weight for g in v.groups if g.group == dec) for v in one.data.vertices])
+    scale = 1 + care * protect ** 2
+    scale[F[part[S] == "shoes"]] *= 0.5
+    if target < 1000:  # coarse eyeballs would cut through the lids
+        V[np.unique(F[part[S] == "eyes"]), 1] += 0.002
+    hairy = part[S] == "hair"
+    left = [[], [], []]
+    if hairy.any():
+        goal_hair = int(min(target * share["hair"], hairy.sum() * (0.45 if target > 1000 else 0.1)))
+        for dist in (0, 0.004, 0.008, 0.014, 0.022, 0.03):  # many loose cards only thin once they are stuck together
+            G, ok = weld(V, F[hairy], dist) if dist else (F[hairy], np.ones(hairy.sum(), bool))
+            ids, g, l = collapse(V, G[ok], L[hairy][ok], UVs, goal_hair, W=W, lax=dist > 0)
+            if len(ids) <= goal_hair * 1.1:
+                break
+        left = [[g], [l], [S[hairy][ok][ids]]]
+        say(name, "hair", len(ids), "stuck at", dist)
+    # The face gets its own share, or the many triangles of the clothes would win against small eyes and lips.
+    rest = ~hairy
+    turn = 0.25 if target > 1000 else 0.12
+    for kind in ("skin", "eyes", "brow", "glasses", "cap", "hijab", "backpack", None):
+        m = rest & (part[S] == kind) if kind else rest
+        if not m.any():
+            continue
+        goal_part = int(target * share[kind]) if kind else target - sum(len(x) for x in left[2])
+        ids, g, l = collapse(V, F[m], L[m], UVs, goal_part, scale, W, turn)
+        for x, y in zip(left, (g, l, S[m][ids])):
+            x.append(y)
+        rest &= ~m
+    G, L2, S2 = np.vstack(left[0]), np.vstack(left[1]), np.concatenate(left[2])
+    kind = part[S2]
+    under = np.isin(kind, CLOTH[:7])
+    settle(V, G[kind == "skin"], G[under], gap / 2, 0.02)
+    for over in OVER:
+        settle(V, G[under], G[kind == over], gap, 0.03)
     ob = one.copy()
-    ob.data = one.data.copy()
     ob.name = name
     scene.collection.objects.link(ob)
-    if drop:
-        keep_faces(ob, ~np.isin(face_mat, drop))
-    g = ob.vertex_groups.get("dec")
-    if g and target < 1000:
-        ob.vertex_groups.remove(g)  # far away every part may give up detail
-        bm = bmesh.new()
-        bm.from_mesh(ob.data)
-        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.004)
-        bm.to_mesh(ob.data)
-        bm.free()
-    decimate(ob, target)
-    for dist in (0.008, 0.014, 0.022):  # hair made of many loose cards only thins once they are stuck together
-        if tris(ob) > target * 1.08:
-            bm = bmesh.new()
-            bm.from_mesh(ob.data)
-            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=dist)
-            bm.to_mesh(ob.data)
-            bm.free()
-            decimate(ob, target)
-    ob.data.shade_smooth()
+    # Cloth keeps the light of the fine shape. In a face the old normals turn into the eyes and lips and would
+    # smear dark over the larger triangles, so there the coarse shape gives its own.
+    N, g = one_normals.copy(), G[kind == "skin"]
+    own = np.zeros((len(V), 3))
+    n = np.cross(V[g[:, 1]] - V[g[:, 0]], V[g[:, 2]] - V[g[:, 0]])
+    for k in range(3):
+        np.add.at(own, g[:, k], n)
+    ids = np.unique(g)
+    N[ids] = own[ids] / np.maximum(np.linalg.norm(own[ids], axis=1, keepdims=True), 1e-12)
+    rebuild(ob, G, L2, S2, V, N)
+    say(name, {str(k): int((kind == k).sum()) for k in np.unique(kind)})
     return ob
 
 
-lod1 = lower("lod1", 3000, lash_ids)
-lod2 = lower("lod2", 700, [i for i, n in enumerate(names) if any(k in n for k in ("eyelashes", "eyebrow", "glasses", "phone"))])
+lod1 = lower("lod1", 3000, lash_ids, dict(hair=0.16, skin=0.45, eyes=0.02, brow=0.028, glasses=0.045, cap=0.07, hijab=0.14, backpack=0.11), 60.0, 0.005)
+lod2 = lower("lod2", P.get("far", 750), [i for i, n in enumerate(names) if any(k in n for k in ("eyelashes", "eyebrow", "glasses", "phone"))], dict(hair=0.13, skin=0.33, eyes=0.018, cap=0.09, hijab=0.15, backpack=0.17), 25.0, 0.007)
 LODS = [one, lod1, lod2]
 say("lods", [tris(o) for o in LODS])
 

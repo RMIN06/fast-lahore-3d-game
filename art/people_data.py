@@ -14,6 +14,11 @@ def woman(**k):
     return {**dict(gender=0.0, age=0.48, muscle=0.42, weight=0.48, proportions=0.6, height=0.52, cupsize=0.38, firmness=0.6, race=SOUTH_ASIAN), **k}
 
 
+# A friendly face at rest, on top of everybody's own features: inner brows eased up, corners of the mouth a little lifted.
+UNIT = "expression/units/caucasian/"
+RELAXED = {UNIT + "mouth-corner-puller": 0.38, UNIT + "eyebrows-left-inner-up": 0.7, UNIT + "eyebrows-right-inner-up": 0.7,
+           UNIT + "eyebrows-left-up": 0.25, UNIT + "eyebrows-right-up": 0.25, UNIT + "eye-left-slit": 0.12, UNIT + "eye-right-slit": 0.12}
+
 PEOPLE = {
     # Shirt and jeans, short hair.
     "student_m1": dict(arms=5, tall=1.76,
@@ -46,7 +51,7 @@ PEOPLE = {
         targets={"nose/nose-hump-incr": 0.2, "head/head-round": 0.3, "cheek/*-cheek-volume-incr": 0.25, "eyes/*-eye-height2-incr": 0.25, "mouth/mouth-lowerlip-volume-incr": 0.3},
         suit="male_casualsuit02", wear="kameez", length=-0.03, top="#6b4fa0", bottom="shalwar", dupatta="long", scarf="#e2d6c0", shoes="shoes04", tint=["#6b4fa0", "#b0506a", "#2c7a80", "#c77b3b", "#5b7f4d"]),
     # Shirt-kurti and jeans, ponytail, scarf over one shoulder, backpack.
-    "student_f3": dict(arms=2, tall=1.69,
+    "student_f3": dict(far=675, arms=2, tall=1.69,
         macro=woman(weight=0.42, height=0.6, muscle=0.5), skin="#9c6a47", texture="young_caucasian_female2", hair="ponytail01", brows="eyebrow005",
         targets={"nose/nose-point-up": 0.2, "head/head-triangular": 0.25, "cheek/*-cheek-bones-incr": 0.35, "eyes/*-eye-corner2-up": 0.25, "mouth/mouth-scale-horiz-incr": 0.2, "chin/chin-height-incr": 0.2},
         suit="male_casualsuit03", wear="tunic", length=0.26, top="#a5473a", bottom="women jeans", shoes="shoes05", backpack="#4a3540", tint=["#a5473a", "#3f6f8f", "#d9d4c7", "#53684a", "#8a5a83"]),

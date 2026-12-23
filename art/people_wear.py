@@ -93,16 +93,24 @@ def from_arrays(name, V, F, UV=None, W=None):
         layer.data.foreach_set("uv", flat.ravel())
     if W is not None:
         set_weights(ob, tidy(W))
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts if v.is_boundary], dist=1e-6)  # the back seam of closed goods
+    bm.to_mesh(me)
+    bm.free()
     me.shade_smooth()
     return ob
 
 
 def grid(R, closed=False, uv=1.0):
-    """Faces and UVs (in metres) for an array of rows x columns x 3."""
+    """Faces and UVs (in metres) for an array of rows x columns x 3. A closed one repeats its first column:
+    with a shared column the last strip would run back across the whole picture and print its shade over it."""
     R = np.asarray(R, float)
+    if closed:
+        R = np.concatenate([R, R[:, :1]], 1)
     r, c = R.shape[:2]
     V = R.reshape(-1, 3)
-    F = [(i * c + j, i * c + (j + 1) % c, (i + 1) * c + (j + 1) % c, (i + 1) * c + j) for i in range(r - 1) for j in range(c if closed else c - 1)]
+    F = [(i * c + j, i * c + j + 1, (i + 1) * c + j + 1, (i + 1) * c + j) for i in range(r - 1) for j in range(c - 1)]
     du = np.linalg.norm(np.diff(R, axis=1), axis=2).mean(0)
     dv = np.linalg.norm(np.diff(R, axis=0), axis=2).mean(1)
     u, v = np.concatenate([[0], np.cumsum(du)]), np.concatenate([[0], np.cumsum(dv)])
@@ -420,7 +428,7 @@ def hijab(fit, seed=0):
     D = np.zeros((nv, nu, 3))
     for i in range(nv):
         k = i / (nv - 1)
-        ang = edge + (np.pi * 0.985 - edge) * k
+        ang = edge + (np.pi * 0.9995 - edge) * k
         D[i] = np.stack([np.sin(ang) * side, -np.cos(ang), np.sin(ang) * up], 1)
         for j in range(nu):
             R[i, j] = min(fit.around(c, D[i, j], 0.5), 0.142)
@@ -431,6 +439,8 @@ def hijab(fit, seed=0):
     k = np.linspace(0, 1, nv)[:, None]
     R += 0.0035 * np.sin(5 * k * np.pi + 1.5 * np.sin(a + ph[0])[None]) * smooth(k, 0.1, 0.4) * smooth(1 - k, 0, 0.3)
     R += 0.004 * smooth(np.cos(a), 0.2, 1)[None] * smooth(1 - k, 0.6, 1)  # soft roll above the forehead
+    for i, t in ((-1, 1.0), (-2, 0.9), (-3, 0.6), (-4, 0.3)):  # the columns meet in one point at the back
+        R[i] += (R[-1].mean() - R[i]) * t
     tuck = c + D[0] * (R[0] - 0.013)[:, None]
     tuck2 = c + D[0] * (R[0] - 0.002)[:, None] + np.array([0, -0.004, 0])
     G = np.concatenate([tuck[None], tuck2[None], c + D * R[..., None]])
@@ -499,6 +509,12 @@ def hood(fit, seed=0):
     back = smooth(np.cos(a), -0.75, 0.85)
     t = np.linspace(0, 2 * np.pi, m, endpoint=False)
     G = np.zeros((n, m, 3))
+
+    def floor(p):
+        """Top of whatever lies near this spot: shoulders, and the straps of a bag. The neck itself does not count."""
+        hits = [fit.hit([p[0] + x, p[1] + y, nk[2] + 0.12], [0, 0, -1], body) for x, y in ((0, 0), (0.014, 0), (-0.014, 0), (0, 0.014), (0, -0.014))]
+        return max([h[2] + 0.006 for h in hits if h is not None and h[2] < p[2] + 0.022], default=-1.0)
+
     for j in range(n):
         d = np.array([np.sin(a[j]), np.cos(a[j]), 0])
         c = np.array([0, nk[1] + 0.016, nk[2] - 0.004 - 0.012 * (1 - back[j])])
@@ -509,10 +525,11 @@ def hood(fit, seed=0):
             wob = 1 + 0.09 * np.sin(3 * a[j] + 2 * t[i] + seed) * back[j]
             G[j, i] = c + d * (inner + rx + rx * np.cos(t[i]) * wob + low * 0.5 * (1 - np.sin(t[i]))) + np.array([0, 0, rz * np.sin(t[i]) * wob - low])
         for i in range(m):  # never inside the shoulders
-            h = fit.hit([G[j, i, 0], G[j, i, 1], nk[2] + 0.12], [0, 0, -1], body)
-            if h is not None:
-                G[j, i, 2] = max(G[j, i, 2], h[2] + 0.004)
+            G[j, i, 2] = max(G[j, i, 2], floor(G[j, i]))
     G = blur(G, 1, False, 0)
+    for j in range(n):
+        for i in range(m):
+            G[j, i, 2] = max(G[j, i, 2], floor(G[j, i]))
     V, F, UV = grid(G, True)
     W = fit.near(V, 8)
     W[:, [INDEX[k] for k in ("head", "jaw")]] = 0
@@ -536,12 +553,14 @@ def tube(points, radius, sides=6, closed=False):
 
 
 def join_arrays(parts):
-    V, F, UV, base = [], [], [], 0
+    """One piece of goods; each part gets its own place in the picture, or their shading prints onto each other."""
+    V, F, UV, base, off = [], [], [], 0, 0.0
     for v, f, uv in parts:
         V.append(v)
         F += [tuple(i + base for i in p) for p in f]
-        UV.append(uv)
+        UV.append(np.asarray(uv) + [off - np.min(np.asarray(uv)[:, 0]), 0])
         base += len(v)
+        off = UV[-1][:, 0].max() + 0.012
     return np.vstack(V), F, np.vstack(UV)
 
 
@@ -589,7 +608,7 @@ def cap(fit, kind="peak", drop=0.0):
         r = blur(r, 2) * max(shrink, 0.02)
         G.append(c + d * r[:, None] + np.stack([0 * z, 0 * z, z + (0.006 * (1 - shrink) if kind == "topi" else 0)], 1))
     G = np.array(G)
-    first = G[0] - d * 0.008 + [0, 0, 0.012]
+    first = G[0] - d * 0.013 + [0, 0, 0.012]
     parts = [grid(np.concatenate([first[None], G]), True)]
     if kind == "peak":
         m = np.linspace(-1, 1, 13)
@@ -602,7 +621,7 @@ def cap(fit, kind="peak", drop=0.0):
             depth = 0.066 * np.sqrt(np.maximum(0, 1 - np.abs(m) ** 2.6)) + 0.002
             rim.append(base + out * (depth * k)[:, None] + np.stack([0 * m, 0 * m, -0.016 * k * k - 0.010 * k * m * m + 0.003], 1))
         rim = np.array([rim[0] - np.stack([np.sin(m) * 0.35, -np.cos(m), 0 * m], 1) * 0.003 + [0, 0, 0.020]] + rim)  # the visor starts up inside the crown
-        parts += [grid(rim), grid(np.array(rim)[:, ::-1] - [0, 0, 0.003])]
+        parts += [grid(rim[:, ::-1]), grid(rim - [0, 0, 0.005])]
     V, F, UV = join_arrays(parts)
     W = np.zeros((len(V), len(NAMES)))
     W[:, INDEX["head"]] = 1
@@ -616,7 +635,7 @@ def backpack(fit, seed=0):
     zc, hz = (top + low) / 2, (top - low) / 2
     back = max(fit.hit([x, 0.6, z], [0, -1, 0])[1] for x in (-0.07, 0, 0.07) for z in np.linspace(low + 0.05, top - 0.08, 6))
     w, dep = 0.145, 0.075
-    n, m = 26, 13
+    n, m = 24, 12
     a = np.linspace(0, 2 * np.pi, n, endpoint=False)
     sup = lambda t, p: np.sign(t) * np.abs(t) ** p
     G = []
@@ -641,97 +660,99 @@ def backpack(fit, seed=0):
     k = smooth((bag[0][:, 2] - low) / (top - low))
     Wb[:, INDEX["spine_03"]], Wb[:, INDEX["spine_02"]] = 0.35 + 0.65 * k, 0.65 - 0.65 * k
     out, base = [bag], [Wb]
-    # Straps: over the shoulder and down the chest, then a thin webbing back under the arm to the bag.
+    # Straps: from behind the bag over the shoulder and down the chest, narrowing into a webbing that runs
+    # back under the arm. They lie on the cloth like a second skin: same weights, so no arm lifts the shirt over them.
     body = fit.torso(False)
-    spine = [INDEX[n] for n in ("spine_01", "spine_02", "spine_03", "clavicle_l", "clavicle_r")]
-    cy, zc, thick = sh[1], sh[2] - 0.055, 0.008
+    cy, zc = sh[1], sh[2] - 0.055
 
-    def band(rows, outs):
-        R, O = blur(np.array(rows), 1, False, 0), np.array(outs)
-        V, F, UV = grid(np.concatenate([R + O * 0.004, (R + O * (0.004 + thick))[:, ::-1]], 1), True)
-        W = np.zeros((len(V), len(NAMES)))
-        W[:, spine] = fit.near(V, 8)[:, spine] + 1e-6
-        for s, n in ((1, "l"), (-1, "r")):  # shoulders may lift a strap a little, arms never
-            W[:, INDEX[f"clavicle_{n}"]] *= 0.6
-        W /= W.sum(1, keepdims=True)
+    def band(O, D, reach, gap, thick):
+        """A closed band. O origins and D directions (rows x columns x 3), reach = how far the clothes stand out."""
+        far = np.maximum(reach, blur(reach, 1, False, 0))
+        P = O + D * far[..., None]
+        # No kinks between one row and the next, but no bridge over a hollow either.
+        P[1:-1] += np.clip((((P[:-2] + P[2:]) / 2 - P[1:-1]) * D[1:-1]).sum(2, keepdims=True), 0, 0.004) * D[1:-1]
+        inner = (P + D * gap)[:, [0, -1]]
+        ring = np.concatenate([P + D * (gap + thick), inner[:, ::-1]], 1)
+        V, F, UV = grid(ring, True)
         out.append((V, F, UV))
-        base.append(W)
+        base.append(fit.near_top(V, 8))
+
+    def reach(c0, d, across, spread):
+        """The outermost cloth within a little distance to both sides (collar tips, folds)."""
+        return max(fit.around(c0 + across * e, d, 0.35, body) for e in np.linspace(-spread, spread, 5))
 
     for s in (1.0, -1.0):
-        x0 = min(sh[0] * 0.62, 0.112)
+        x0 = min(sh[0] * 0.62, 0.104)
         v = np.linspace(-0.024, 0.024, 4)
-        rows, outs = [], []
-        for q in np.radians(np.linspace(150, 14, 13)):
+        O, D, far = [], [], []
+        X = np.array([1.0, 0, 0])
+        for q in np.radians(np.linspace(202, 12, 16)):
             d = np.array([0, -np.cos(q), np.sin(q)])
-            line = [np.array([s * (x0 + e), cy, zc]) for e in v]
-            rows.append([c0 + d * max(fit.around(c0, d, 0.35, body), 0.05) for c0 in line])
-            outs.append([d] * 4)
-        for t in np.linspace(0.1, 1, 9):
-            z = zc - 0.185 * t
-            line = []
-            for e in v:
-                x = s * (x0 + 0.030 * t * t + e)
-                h = fit.hit([x, cy - 0.6, z], [0, 1, 0], body)
-                line.append([x, h[1] if h is not None else rows[-1][0][1], z])
-            rows.append(line)
-            outs.append([[0, -1.0, 0]] * 4)
-        end = np.array(rows[-1]).mean(0)
-        band(rows, outs)
-        rows, outs = [], []
-        a0 = np.arctan2(end[0] * s, -(end[1] - 0.01))
-        for t in np.linspace(0, 1, 11):
-            q = a0 + (np.radians(158) - a0) * t
+            O.append([np.array([s * (x0 + e), cy, zc]) for e in v])
+            D.append([d] * 4)
+            far.append([max(reach(c0, d, X, 0.006), 0.05) for c0 in O[-1]])
+        front = np.array([0, -1.0, 0])
+        for t in np.linspace(0.12, 1, 9):
+            slim = 1 - 0.58 * smooth(t, 0.72, 1.0)
+            O.append([np.array([s * (x0 + 0.030 * t * t + e * slim), cy, zc - 0.185 * t]) for e in v])
+            D.append([front] * 4)
+            far.append([reach(c0, front, X, 0.005) or far[-1][k] for k, c0 in enumerate(O[-1])])
+        O, D, far = np.array(O), np.array(D), np.array(far)
+        end = (O[-1] + D[-1] * far[-1][:, None]).mean(0)
+        band(O, D, far, 0.005, 0.008)
+        a0 = np.arctan2(end[0] * s, -(end[1] - 0.01)) - 0.05
+        O, D, far = [], [], []
+        Z = np.array([0, 0, 1.0])
+        for t in np.linspace(0, 1, 12):
+            q = a0 + (np.radians(160) - a0) * t
             d = np.array([s * np.sin(q), -np.cos(q), 0])
-            z = end[2] + 0.004 - 0.05 * t
-            line = []
-            for e in (-0.009, 0.009):
-                c0 = np.array([0, 0.01, z + e])
-                line.append(c0 + d * max(fit.around(c0, d, 0.35, body), 0.07))
-            rows.append(line)
-            outs.append([d] * 2)
-        rows = np.array(rows)
-        for _ in range(2):  # pulled tight: straight where the body curves in
-            rows[1:-1] = np.maximum(np.linalg.norm(rows[1:-1, :, :2], axis=2), (np.linalg.norm(rows[:-2, :, :2], axis=2) + np.linalg.norm(rows[2:, :, :2], axis=2)) / 2)[..., None] * np.concatenate([np.array(outs)[1:-1, :, :2], np.zeros((9, 2, 1))], 2) + rows[1:-1] * [0, 0, 1]
-        band(rows, outs)
+            O.append([np.array([0, 0.01, end[2] + 0.010 - 0.055 * t + e]) for e in (0.009, -0.009)])
+            D.append([d] * 2)
+            far.append([max(reach(c0, d, Z, 0.006), 0.07) for c0 in O[-1]])
+        band(np.array(O), np.array(D), np.array(far), 0.005, 0.0035)
     V, F2, UV = join_arrays(out)
     return V, F2, UV, np.vstack(base)
 
 
 def apron(fit, seed=0):
-    """Bib apron: hangs from the chest to the knees, with waist ties."""
+    """Bib apron: hangs from the chest to the knees and wraps round the hips, with waist ties."""
     P = fit.at
     body = fit.torso(False)
     hipz, knee = P("thigh_l")[2], P("calf_l")[2]
     ztop = P("spine_03")[2] + 0.13
-    zs = np.linspace(ztop, knee + 0.10, 20)
+    zs = np.linspace(ztop, knee + 0.10, 24)
     waist = P("spine_01")[2] + 0.02
     r = np.random.default_rng(seed)
     ph = r.uniform(0, 6, 3)
-    R, deepest = [], None
-    for z in zs:
-        half = 0.105 + (0.215 - 0.105) * smooth((waist + 0.12 - z) / 0.14)
-        row = []
-        for u in np.linspace(-1, 1, 15):
-            x = u * half
-            # Wrap round the hips instead of floating off the sides.
-            h = fit.hit([x, -0.7, z], [0, 1, 0], body)
-            row.append([x, 0.06 if h is None else min(h[1], 0.06), z])
-        row = np.array(row)
-        row[:, 1] = np.minimum(blur(row[:, 1], 3, False), row[:, 1])  # smooth, never inside the clothes
-        if deepest is not None and z < hipz + 0.04:
-            row[:, 1] = np.minimum(row[:, 1], deepest)
-        deepest = row[:, 1].copy() if z > hipz - 0.02 else np.minimum(deepest, row[:, 1])
-        k = smooth((hipz - z) / 0.3)
-        row[:, 1] += 0.006 * k * np.sin(np.linspace(0, 9, 15) + ph[0]) - 0.013
-        R.append(row)
-    V, F, UV = grid(np.array(R)[:, ::-1])
-    W = fit.near(V, 8)
+    cy = P("pelvis")[1]
+    cols = 19
+    u = np.linspace(-1, 1, cols)
+    bib = np.arctan2(0.105, fit.around(np.array([0, cy, ztop - 0.02]), np.array([0, -1.0, 0]), 0.5, body))
+    A = np.array([u * (bib + (np.radians(97) - bib) * smooth((waist + 0.12 - z) / 0.14)) for z in zs])
+    D = np.stack([np.sin(A), -np.cos(A), 0 * A], 2)
+    # The outermost cloth close by, seen from the middle of the body: nothing may come through between the points.
+    far = np.zeros_like(A)
+    for i, z in enumerate(zs):
+        for j in range(cols):
+            for da in (-0.09, 0, 0.09):
+                for dz in (-0.015, 0, 0.015):
+                    d = np.array([np.sin(A[i, j] + da), -np.cos(A[i, j] + da), 0])
+                    far[i, j] = max(far[i, j], fit.around(np.array([0, cy, z + dz]), d, 0.5, body))
+    far = np.maximum(far, blur(far, 3, False))
+    for i in range(1, len(zs)):  # it hangs: straight down from the belly and the hips, only slowly inwards
+        far[i] = np.maximum(far[i], far[i - 1] - (0.006 if zs[i] > hipz else 0.0015) * smooth((waist + 0.10 - zs[i]) / 0.05) - 0.03 * (zs[i] > waist + 0.08))
+    k = smooth((hipz - zs) / 0.3)[:, None]
+    far = np.maximum(far, blur(far, 2, False, 0)) + 0.012 + 0.012 * k + 0.006 * k * (1 + np.sin(np.linspace(0, 9, cols) + ph[0]))
+    R = np.stack([D[..., 0] * far, cy + D[..., 1] * far, np.repeat(zs[:, None], cols, 1)], 2)
+    V, F, UV = grid(R[:, ::-1])
+    top = fit.near_top(V, 8)
+    W = top.copy()
     low = V[:, 2] < waist - 0.05
-    W[low] = hanging_weights(fit, V[low], waist - 0.05, W[low], 0.15)
+    W[low] = hanging_weights(fit, V[low], waist - 0.05, top[low], 0.15, 0.97)
     ring = []
     a = np.linspace(-0.2, np.pi + 0.2, 22)
     for dz in (0.012, -0.012):
-        ring.append([(lambda c, d: c + d * (fit.around(c, d, 0.5, body) + 0.004))(np.array([0, 0.0, waist + dz]), np.array([np.cos(t), np.sin(t), 0])) for t in a])
+        ring.append([(lambda c, d: c + d * (fit.around(c, d, 0.5, body) + 0.007))(np.array([0, 0.0, waist + dz]), np.array([np.cos(t), np.sin(t), 0])) for t in a])
     V2, F2, UV2 = grid(np.array(ring))
     neck = []
     sh = P("upperarm_l")
@@ -739,9 +760,9 @@ def apron(fit, seed=0):
     nk = P("neck_01")
     path = [(np.array([0.095, 0, ztop - 0.035]), Fr, X), (np.array([0.085, 0, ztop + 0.08]), Fr * 0.8 + Z * 0.4, X), (np.array([0.075, nk[1] + 0.02, nk[2] - 0.01]), Z + X * 0.5, X), (np.array([0.0, nk[1] + 0.075, nk[2] - 0.0]), B + Z * 0.5, Z),
             (np.array([-0.075, nk[1] + 0.02, nk[2] - 0.01]), Z - X * 0.5, -X), (np.array([-0.085, 0, ztop + 0.08]), Fr * 0.8 + Z * 0.4, -X), (np.array([-0.095, 0, ztop - 0.035]), Fr, -X)]
-    V3, F3, UV3 = strip(fit, path, 0.022, cols=2, rows=26, off=0.003, pleat=0.0, bvh=body)
+    V3, F3, UV3 = strip(fit, path, 0.022, cols=3, rows=26, off=0.005, pleat=0.0, bvh=body)
     V4, F4, UV4 = join_arrays([(V, F, UV), (V2, F2, UV2), (V3, F3, UV3)])
-    return V4, F4, UV4, np.vstack([W, fit.near(V2, 6), fit.near(V3, 6)])
+    return V4, F4, UV4, np.vstack([W, fit.near_top(V2, 6), fit.near_top(V3, 6)])
 
 
 def phone(fit):
