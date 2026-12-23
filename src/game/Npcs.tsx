@@ -31,7 +31,7 @@ import { hash, rng } from '../systems/npc';
 import type { Vec3 } from '../systems/npc';
 import { gameClock } from '../state/clock-store';
 import { usePlayerStore } from '../state/player-store';
-import { npcFeet, useNpcStore } from '../state/npc-store';
+import { npcCurtain, npcFeet, useNpcStore, walkMap } from '../state/npc-store';
 import { useSceneStore } from '../state/scene-store';
 import { isWet } from '../state/weather-store';
 import { useDebugStore } from '../state/debug-store';
@@ -160,12 +160,14 @@ export function Npcs() {
           ...sim,
           wire,
           destroy: () => {
+            walkMap.route = undefined;
             sim.crowd.destroy();
             navMesh.destroy();
             wire.dispose();
           },
         };
         setWorld(created);
+        walkMap.route = sim.sim.route;
         useNpcStore.setState({ status: 'ready' });
       } catch (error) {
         console.warn('NPCs unavailable:', error);
@@ -225,6 +227,7 @@ export function Npcs() {
           ),
         }))
         .filter((x) => x.d <= ACTIVE_RADIUS)
+        .filter((x) => !npcCurtain.current?.(x.npc.position))
         .sort((a, b) => a.d - b.d)
         // Presets draw fewer NPCs on Low (the simulation is unchanged).
         .slice(0, presetOf(useAppStore.getState().settings).npcCap);

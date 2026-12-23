@@ -1,16 +1,46 @@
-import { useEffect, useRef } from 'react';
+import { Suspense, lazy, useEffect, useRef } from 'react';
 import type { MouseEvent } from 'react';
 import type { BoardHud, MiniGameHud as Hud } from '../minigames/types';
 import { useMiniGameStore } from '../state/minigame-store';
+import { useTaskStore } from '../state/task-store';
 import './minigame-hud.css';
 
-/** Mini-game HUD (score, clock, controls, charge) and the result card. */
+const ClassHud = lazy(() => import('./ClassHud'));
+const SeatMenu = lazy(() => import('./SeatMenu'));
+
 export function MiniGameHud() {
+  const seated = useTaskStore((s) => Boolean(s.seated));
+  const playing = useMiniGameStore((s) => Boolean(s.active));
+  return (
+    <>
+      <GameHud />
+      {seated && !playing && (
+        <Suspense fallback={null}>
+          <SeatMenu />
+        </Suspense>
+      )}
+    </>
+  );
+}
+
+/** Mini-game HUD (score, clock, controls, charge) and the result card. */
+function GameHud() {
   const active = useMiniGameStore((s) => s.active);
   const hud = useMiniGameStore((s) => s.hud);
   const last = useMiniGameStore((s) => s.last);
   if (active && hud?.board)
     return <BoardPanel title={active.title} hud={hud} board={hud.board} />;
+  if (active && hud?.classroom)
+    return (
+      <Suspense fallback={null}>
+        <ClassHud
+          title={active.title}
+          score={hud.score}
+          status={hud.status}
+          hud={hud.classroom}
+        />
+      </Suspense>
+    );
   if (active)
     return (
       <section

@@ -4,6 +4,7 @@ import { level, seeded, tidy } from './audio-dsp';
 import type { Buf, Rng } from './audio-dsp';
 import * as games from './audio-synth-games';
 import * as nature from './audio-synth-nature';
+import * as room from './audio-synth-classroom';
 import * as places from './audio-synth-places';
 import { impulse, SPACES } from './audio-impulse';
 
@@ -89,6 +90,7 @@ export const GROUPS = [
   'cafe',
   'sports',
   'board',
+  'classroom',
 ] as const;
 export type Group = (typeof GROUPS)[number];
 
@@ -361,6 +363,29 @@ const HALF = { half: true };
       ]),
     ),
   );
+}
+
+{
+  const add = within('classroom');
+  add('marker-write', once(-37, 8, room.markerWrite));
+  add('marker-cap', once(-30, 2, room.markerCap));
+  add(
+    'cough-low',
+    once(-25, 3, (sr, r) => room.cough(sr, r, 105)),
+  );
+  add(
+    'cough-high',
+    once(-26, 2, (sr, r) => room.cough(sr, r, 190)),
+  );
+  add('whisper', once(-34, 4, room.whisper));
+  add('phone-tap', once(-34, 4, room.phoneTap));
+  add('phone-sizzle', once(-29, 3, room.phoneSizzle));
+  add('phone-miss', once(-30, 2, room.phoneMiss));
+  add('phone-buzz', once(-27, 2, room.phoneBuzz));
+  add('scold-sting', once(-26, 1, room.scoldSting));
+  add('paper-crumple', once(-30, 4, room.paperCrumple));
+  add('paper-hit', once(-34, 5, room.paperHit));
+  add('paper-bin', once(-28, 3, room.paperBin));
 }
 
 export const namesOf = (group: Group): readonly string[] => groups.get(group)!;

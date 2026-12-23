@@ -3,6 +3,7 @@ import type { Camera, Group, WebGLRenderer } from 'three';
 import type { GamesTable } from '../systems/fixtures';
 import type { InputState } from '../systems/input-map';
 import type { Rapier, World } from '../systems/physics';
+import type { ClassroomHud } from './classroom/hud';
 import type { Venue } from './venue';
 
 // M11 mini-game contract (GAMEPLAY_SPEC §7). Each mini-game is an isolated
@@ -26,6 +27,8 @@ export interface MiniGameHud {
   charge?: number;
   /** Table games: a panel beside the board instead of the sign above the play. */
   board?: BoardHud;
+  /** Classroom games: meters, captions and cards over the whole picture. */
+  classroom?: ClassroomHud;
 }
 
 /** What a table game (chess, ludo) shows beside the board. */

@@ -21,3 +21,18 @@ export const useNpcStore = create<NpcCounts>(() => ({
 
 /** Feet of the NPCs drawn this frame (doors open for them, M10). */
 export const npcFeet: [number, number, number][] = [];
+
+/** The way on foot between two places, once the walking map is there. */
+export const walkMap: {
+  route:
+    | ((
+        from: [number, number, number],
+        to: [number, number, number],
+      ) => [number, number, number][] | undefined)
+    | undefined;
+} = { route: undefined };
+
+/** A mini-game with its own people keeps the crowd out of a place meanwhile. */
+export const npcCurtain: {
+  current: ((at: readonly [number, number, number]) => boolean) | undefined;
+} = { current: undefined };
