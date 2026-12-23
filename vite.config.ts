@@ -1,8 +1,9 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { defineConfig } from 'vite';
-import type { Plugin } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
+import type { Connect, Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { GET as quran } from './api/quran';
 import { PACKED } from './src/world/packed';
 
 /** What the game loads from public/, for src/world/warm-up.ts. */
@@ -67,8 +68,42 @@ const physicsFile: Plugin = {
   },
 };
 
+/** /api/quran on this computer: the same function that Vercel runs. */
+const quranApi: Plugin = (() => {
+  const serve: Connect.NextHandleFunction = (req, res, next) => {
+    if (req.method !== 'GET' || !/^\/api\/quran(\?|$)/.test(req.url ?? ''))
+      return next();
+    void quran(new Request(new URL(req.url!, 'http://localhost'))).then(
+      async (reply) => {
+        res.statusCode = reply.status;
+        reply.headers.forEach((value, name) => res.setHeader(name, value));
+        res.end(await reply.text());
+      },
+      next,
+    );
+  };
+  const start = (server: {
+    config: { mode: string; root: string };
+    middlewares: Connect.Server;
+  }) => {
+    // From .env.local, for this server only: it never reaches the game's code.
+    const { UMMAH_API_KEY } = loadEnv(
+      server.config.mode,
+      server.config.root,
+      'UMMAH_',
+    );
+    if (UMMAH_API_KEY) process.env.UMMAH_API_KEY ??= UMMAH_API_KEY;
+    server.middlewares.use(serve);
+  };
+  return {
+    name: 'quran-api',
+    configureServer: start,
+    configurePreviewServer: start,
+  };
+})();
+
 export default defineConfig({
-  plugins: [react(), pack, physicsFile],
+  plugins: [react(), pack, physicsFile, quranApi],
   define: { __GAME_FILES__: JSON.stringify(gameFiles) },
   server: {
     // Test artefacts, private references and docs never reload the app
