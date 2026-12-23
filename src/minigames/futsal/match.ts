@@ -77,7 +77,11 @@ export interface Man {
   saving: boolean;
 }
 
-export function formation(n: number, team: Team, half: number): [number, number][] {
+export function formation(
+  n: number,
+  team: Team,
+  half: number,
+): [number, number][] {
   const s = team === 0 ? -1 : 1; // team 0 defends −u
   const spots: [number, number][] = [[s * (half - 0.8), 0]];
   const field: [number, number][] =
@@ -119,6 +123,8 @@ export class FutsalMatch implements Session {
   /** Who has the ball at the feet, and which keeper holds it. */
   private owner: Man | undefined;
   private holder: Man | undefined;
+  /** Who kicked the ball last. */
+  private kicker: Man | undefined;
   private holding = 0;
   private planning = 0;
   private dead = 0;
@@ -133,18 +139,36 @@ export class FutsalMatch implements Session {
     size: 3 | 5,
     halfSeconds: number,
   ) {
-    const stage = (this.stage = new Stage(ctx, futsalCourt(ctx.venue), 11, true));
+    const stage = (this.stage = new Stage(
+      ctx,
+      futsalCourt(ctx.venue),
+      11,
+      true,
+    ));
     this.pitch = new Pitch(stage);
     this.half = this.pitch.half;
     this.match = newMatch(halfSeconds);
     stage.hidePlayer();
+    stage.enclose();
     this.shown = stage.shop.ball('futsal');
     stage.root.add(this.shown);
     this.ball.floor = stage.court.y;
     this.ball.onGround = (speed) => {
       if (speed < 0.8) return;
-      stage.sound('ball-bounce', this.ball, { ball: 'futsal', surface: 'turf', strength: clamp(speed / 8, 0.08, 0.8) });
-      if (speed > 3) stage.dust.crumbs(this.ball.x, stage.court.y, this.ball.z, 0.25, RUBBER, ctx.random);
+      stage.sound('ball-bounce', this.ball, {
+        ball: 'futsal',
+        surface: 'turf',
+        strength: clamp(speed / 8, 0.08, 0.8),
+      });
+      if (speed > 3)
+        stage.dust.crumbs(
+          this.ball.x,
+          stage.court.y,
+          this.ball.z,
+          0.25,
+          RUBBER,
+          ctx.random,
+        );
     };
     this.path = new Path(this.ball);
     for (const team of [0, 1] as Team[])
@@ -155,7 +179,7 @@ export class FutsalMatch implements Session {
           you ? 'futsal-you' : `futsal-${team}-${i}`,
           keeper ? KEEPER_COLORS[team] : TEAM_COLORS[team],
           keeper ? KEEPER_READY : FUTSAL_READY,
-          you ? 'you' : keeper ? 'near' : 'far',
+          you ? 'you' : 'other',
         );
         this.men.push({
           who,
@@ -189,7 +213,8 @@ export class FutsalMatch implements Session {
     this.owner = this.holder = undefined;
     this.dead = this.planning = 0;
     // One player of the side that kicks off stands at the ball.
-    const taker = first === 0 ? this.you : this.men.filter((m) => m.team === 1).at(-1)!;
+    const taker =
+      first === 0 ? this.you : this.men.filter((m) => m.team === 1).at(-1)!;
     for (const m of this.men) {
       const a = m === taker ? (first === 0 ? -1.2 : 1.2) : m.home[0],
         b = m === taker ? 0 : m.home[1];
@@ -223,7 +248,15 @@ export class FutsalMatch implements Session {
   }
 
   /** Swing the foot; the ball leaves when it arrives. */
-  private swing(m: Man, motion: Motion, soon: number, dx: number, dz: number, speed: number, up: number) {
+  private swing(
+    m: Man,
+    motion: Motion,
+    soon: number,
+    dx: number,
+    dz: number,
+    speed: number,
+    up: number,
+  ) {
     const l = Math.hypot(dx, dz) || 1;
     m.kick.dx = dx / l;
     m.kick.dz = dz / l;
@@ -239,7 +272,8 @@ export class FutsalMatch implements Session {
     const { ball, stage } = this;
     m.kicking = false;
     m.cool = 0.5;
-    if (this.distance(m) > 1.45 || ball.y - stage.court.y > 1.1 || this.holder) return;
+    if (this.distance(m) > 1.45 || ball.y - stage.court.y > 1.1 || this.holder)
+      return;
     const { dx, dz, speed, up, shot } = m.kick;
     ball.rolling = false;
     // A clean instep shot dips a little, a side-foot pass rolls at once.
@@ -247,9 +281,18 @@ export class FutsalMatch implements Session {
     ball.launch(dx * speed, up, dz * speed, dz * spin, 0, -dx * spin);
     if (!shot) ball.rolling = up <= 0;
     if (this.owner === m) this.owner = undefined;
+    this.kicker = m;
     this.planning = 0;
     stage.sound('ball-kick', ball, { strength: clamp(speed / 15, 0.3, 1) });
-    if (shot) stage.dust.crumbs(ball.x, stage.court.y, ball.z, 0.6, RUBBER, this.ctx.random);
+    if (shot)
+      stage.dust.crumbs(
+        ball.x,
+        stage.court.y,
+        ball.z,
+        0.6,
+        RUBBER,
+        this.ctx.random,
+      );
   }
 
   /** Pass along the ground to a team-mate, a little ahead of the run. */
@@ -258,7 +301,15 @@ export class FutsalMatch implements Session {
     const far = Math.hypot(mate.who.at.x - ball.x, mate.who.at.z - ball.z);
     const speed = clamp(6 + far * 0.42, 7, 12);
     const t = far / speed + soon;
-    this.swing(m, PASS, soon, mate.who.at.x + mate.who.vx * t * 0.8 - ball.x, mate.who.at.z + mate.who.vz * t * 0.8 - ball.z, speed, 0);
+    this.swing(
+      m,
+      PASS,
+      soon,
+      mate.who.at.x + mate.who.vx * t * 0.8 - ball.x,
+      mate.who.at.z + mate.who.vz * t * 0.8 - ball.z,
+      speed,
+      0,
+    );
   }
 
   private controls(dt: number) {
@@ -270,10 +321,19 @@ export class FutsalMatch implements Session {
     const speed = Math.hypot(who.vx, who.vz);
     const fired = this.charger.update(dt, ctx.input.isHeld('primary'));
     const wantsPass = ctx.input.consume('secondary');
-    const near = this.distance(you) < KICK_REACH && !this.holder && !you.kicking;
+    const near =
+      this.distance(you) < KICK_REACH && !this.holder && !you.kicking;
     if (fired !== undefined && near) {
       const up = 1 + 3 * fired + Math.max(0, ctx.player.pitch()) * 6;
-      this.swing(you, SHOOT, 0.17, -Math.sin(yaw), -Math.cos(yaw), 6 + 10 * fired, up);
+      this.swing(
+        you,
+        SHOOT,
+        0.17,
+        -Math.sin(yaw),
+        -Math.cos(yaw),
+        6 + 10 * fired,
+        up,
+      );
     } else if (wantsPass && near) {
       // The mate you look at, or else the nearest one.
       let best: Man | undefined,
@@ -283,7 +343,9 @@ export class FutsalMatch implements Session {
         const dx = m.who.at.x - who.at.x,
           dz = m.who.at.z - who.at.z;
         const d = Math.hypot(dx, dz) || 1;
-        const off = Math.acos(clamp((-dx * Math.sin(yaw) - dz * Math.cos(yaw)) / d, -1, 1));
+        const off = Math.acos(
+          clamp((-dx * Math.sin(yaw) - dz * Math.cos(yaw)) / d, -1, 1),
+        );
         const s = d + off * 7;
         if (s < score) {
           score = s;
@@ -293,7 +355,8 @@ export class FutsalMatch implements Session {
       if (best) this.passTo(you, best, 0.13);
     }
     // The body turns where it runs; for a kick it turns where you look.
-    if (this.charger.value > 0 || you.kicking || speed < 0.8) this.heading = yaw;
+    if (this.charger.value > 0 || you.kicking || speed < 0.8)
+      this.heading = yaw;
     else this.heading = Math.atan2(-who.vx, -who.vz);
     who.face(dt, this.heading, 13);
     who.look.set(ball.x, ball.y, ball.z);
@@ -305,14 +368,25 @@ export class FutsalMatch implements Session {
   private settle(dt: number) {
     const { ball, men, stage } = this;
     const low = ball.y - stage.court.y < 0.55 && this.pitch.inside === 0;
-    if (this.owner && (!low || this.distance(this.owner) > 1.25 || this.owner.kicking)) this.owner = undefined;
+    if (
+      this.owner &&
+      (!low || this.distance(this.owner) > 1.25 || this.owner.kicking)
+    )
+      this.owner = undefined;
     let best: Man | undefined,
       least: number = CONTROL;
     for (const m of men) {
       if (m.cool > 0 || m.kicking || m.keeper) continue;
       const d = this.distance(m);
       const mine = this.owner ? this.distance(this.owner) : Infinity;
-      if (m !== this.owner && this.owner && m.team !== this.owner.team && d < 0.85 && d < mine + 0.12) m.near += dt;
+      if (
+        m !== this.owner &&
+        this.owner &&
+        m.team !== this.owner.team &&
+        d < 0.85 &&
+        d < mine + 0.12
+      )
+        m.near += dt;
       else m.near = Math.max(0, m.near - dt);
       if (d < least) {
         least = d;
@@ -402,7 +476,8 @@ export class FutsalMatch implements Session {
   private rival(m: Man, x: number, z: number) {
     let least = Infinity;
     for (const o of this.men)
-      if (o.team !== m.team) least = Math.min(least, Math.hypot(o.who.at.x - x, o.who.at.z - z));
+      if (o.team !== m.team)
+        least = Math.min(least, Math.hypot(o.who.at.x - x, o.who.at.z - z));
     return least;
   }
   /** Is the way from the ball to (x, z) free of the other side? */
@@ -430,7 +505,10 @@ export class FutsalMatch implements Session {
       b = stage.b(ball.x, ball.z);
     const to = half - a * s;
     const pressed = this.rival(m, m.who.at.x, m.who.at.z);
-    const angle = Math.atan2(FUTSAL_GOAL.width / 2, Math.hypot(to, Math.max(0, Math.abs(b) - 1.2)));
+    const angle = Math.atan2(
+      FUTSAL_GOAL.width / 2,
+      Math.hypot(to, Math.max(0, Math.abs(b) - 1.2)),
+    );
     if (to < 10.5 && angle > 0.13) {
       const side = (ctx.random() - 0.5) * 2.5;
       stage.p(s * half, side, 0, p);
@@ -440,7 +518,15 @@ export class FutsalMatch implements Session {
         const speed = 8.5 + ctx.random() * 4.5;
         const t = to / speed;
         const high = ctx.random() ** 1.6 * 1.7;
-        this.swing(m, SHOOT, 0.24, p.x - ball.x, p.z - ball.z, speed, (high + 4.9 * t * t) / Math.max(t, 0.2));
+        this.swing(
+          m,
+          SHOOT,
+          0.24,
+          p.x - ball.x,
+          p.z - ball.z,
+          speed,
+          (high + 4.9 * t * t) / Math.max(t, 0.2),
+        );
         return;
       }
     }
@@ -498,7 +584,8 @@ export class FutsalMatch implements Session {
     if (this.owner === m) {
       if (m.think <= 0) this.attack(m);
     } else if (m === first && !this.holder) {
-      const foe = this.owner && this.owner.team !== m.team ? this.owner : undefined;
+      const foe =
+        this.owner && this.owner.team !== m.team ? this.owner : undefined;
       if (foe) {
         // Stay between the ball and the own goal, then step in.
         const s = m.team === 0 ? -1 : 1;
@@ -512,9 +599,19 @@ export class FutsalMatch implements Session {
         }
         m.react -= dt;
         const off = m.react > 0 ? 0.1 : 1.1;
-        m.goal.set(ball.x + foe.who.vx * 0.2 + (dx / l) * off, 0, ball.z + foe.who.vz * 0.2 + (dz / l) * off);
+        m.goal.set(
+          ball.x + foe.who.vx * 0.2 + (dx / l) * off,
+          0,
+          ball.z + foe.who.vz * 0.2 + (dz / l) * off,
+        );
       } else {
-        const i = this.path.meet(who.at.x, who.at.z, 4.4, stage.court.y + 0.6, 0.05);
+        const i = this.path.meet(
+          who.at.x,
+          who.at.z,
+          4.4,
+          stage.court.y + 0.6,
+          0.05,
+        );
         m.goal.fromArray(this.path.at, i * 3);
       }
       m.top = m.team === 0 ? 4.4 : 4.2;
@@ -525,11 +622,23 @@ export class FutsalMatch implements Session {
         bb = stage.b(ball.x, ball.z);
       const s = m.team === 0 ? 1 : -1;
       const push = this.teamOf(m.team) ? 4.2 : -1.2;
-      const a = clamp(m.home[0] + clamp(ba * 0.55, -half * 0.45, half * 0.45) + s * push, -half + 2.5, half - 2.5);
-      let b = m.home[1] * (this.teamOf(m.team) ? 1.15 : 0.7) + bb * 0.3 + (ctx.random() - 0.5) * 1.6;
+      const a = clamp(
+        m.home[0] + clamp(ba * 0.55, -half * 0.45, half * 0.45) + s * push,
+        -half + 2.5,
+        half - 2.5,
+      );
+      let b =
+        m.home[1] * (this.teamOf(m.team) ? 1.15 : 0.7) +
+        bb * 0.3 +
+        (ctx.random() - 0.5) * 1.6;
       // Not on top of the player with the ball.
       if (Math.hypot(a - ba, b - bb) < 3) b += b > bb ? 2.4 : -2.4;
-      stage.p(a, clamp(b, -stage.court.width / 2 + 1, stage.court.width / 2 - 1), 0, m.goal);
+      stage.p(
+        a,
+        clamp(b, -stage.court.width / 2 + 1, stage.court.width / 2 - 1),
+        0,
+        m.goal,
+      );
       m.top = 3.6;
     }
     let gx = m.goal.x,
@@ -548,12 +657,11 @@ export class FutsalMatch implements Session {
     }
     const left = who.go(dt, gx, gz, m.kicking ? 1.6 : m.top, 11);
     const v2 = who.vx * who.vx + who.vz * who.vz;
-    const face =
-      m.kicking
-        ? Math.atan2(-m.kick.dx, -m.kick.dz)
-        : v2 > 1.4 && left > 0.4
-          ? Math.atan2(-who.vx, -who.vz)
-          : Math.atan2(-(ball.x - who.at.x), -(ball.z - who.at.z));
+    const face = m.kicking
+      ? Math.atan2(-m.kick.dx, -m.kick.dz)
+      : v2 > 1.4 && left > 0.4
+        ? Math.atan2(-who.vx, -who.vz)
+        : Math.atan2(-(ball.x - who.at.x), -(ball.z - who.at.z));
     who.face(dt, face, 9);
   }
 
@@ -593,7 +701,9 @@ export class FutsalMatch implements Session {
       this.holding -= dt;
       who.push(dt, 0, 0);
       const mate = this.outlet(m);
-      const to = mate ? Math.atan2(-(mate.who.at.x - who.at.x), -(mate.who.at.z - who.at.z)) : facing;
+      const to = mate
+        ? Math.atan2(-(mate.who.at.x - who.at.x), -(mate.who.at.z - who.at.z))
+        : facing;
       who.face(dt, to, 7);
       if (this.holding <= 0 && !who.busy) who.play(THROW);
       if (who.motion === THROW && who.untilContact <= 0) this.rollOut(m, mate);
@@ -602,7 +712,8 @@ export class FutsalMatch implements Session {
     const a = stage.a(ball.x, ball.z),
       b = stage.b(ball.x, ball.z);
     const out = half - a * s;
-    const coming = (ball.vx * stage.court.u[0] + ball.vz * stage.court.u[1]) * s;
+    const coming =
+      (ball.vx * stage.court.u[0] + ball.vz * stage.court.u[1]) * s;
     const keeperA = stage.a(who.at.x, who.at.z);
     if (m.saving) {
       who.push(dt, 0, 0, 6);
@@ -611,10 +722,21 @@ export class FutsalMatch implements Session {
     }
     if (coming > 4.5 && this.pitch.inside === 0 && a * s < keeperA * s) {
       stage.p(keeperA - s * 0.28, 0, 0, p);
-      const hit = meetPlane(ball, p.x, p.z, stage.court.u[0], stage.court.u[1], meeting, 1.2);
+      const hit = meetPlane(
+        ball,
+        p.x,
+        p.z,
+        stage.court.u[0],
+        stage.court.u[1],
+        meeting,
+        1.2,
+      );
       const cross = hit ? stage.b(hit.x, hit.z) : 9;
       // Where it would cross the goal line decides whether it is worth it.
-      const line = cross + ((stage.b(ball.x + ball.vx, ball.z + ball.vz) - b) / coming) * (half - keeperA * s);
+      const line =
+        cross +
+        ((stage.b(ball.x + ball.vx, ball.z + ball.vz) - b) / coming) *
+          (half - keeperA * s);
       if (hit && Math.abs(line) < 1.8 && hit.y - stage.court.y < 2.35) {
         if (m.react === 0) m.react = 0.24 + ctx.random() * 0.17;
         m.react -= dt;
@@ -637,12 +759,23 @@ export class FutsalMatch implements Session {
       }
     }
     m.react = 0;
-    const loose = m.cool === 0 && !this.owner && ball.speed < 5 && out < 3.6 && Math.abs(b) < 3 && this.pitch.inside === 0;
+    const loose =
+      m.cool === 0 &&
+      !this.owner &&
+      ball.speed < 5 &&
+      out < 3.6 &&
+      Math.abs(b) < 3 &&
+      this.pitch.inside === 0;
     if (loose) {
       // Comes out and picks it up.
       const d = this.distance(m);
       const k = Math.max(0, d - 0.45) / (d || 1);
-      who.go(dt, who.at.x + (ball.x - who.at.x) * k, who.at.z + (ball.z - who.at.z) * k, 4.6);
+      who.go(
+        dt,
+        who.at.x + (ball.x - who.at.x) * k,
+        who.at.z + (ball.z - who.at.z) * k,
+        4.6,
+      );
       who.face(dt, Math.atan2(-(ball.x - who.at.x), -(ball.z - who.at.z)), 10);
       if (d < 0.95 && !who.busy) {
         who.playFor(ball.y - stage.court.y < 0.6 ? PICK_UP : CATCH, 0.22);
@@ -675,14 +808,24 @@ export class FutsalMatch implements Session {
     const wide = Math.abs(right);
     // Near ones with a quick step, the others with a dive.
     const near = wide < 0.95;
-    const motion = near ? (h < 0.85 ? SAVE_LOW : CATCH) : right > 0 ? DIVE_RIGHT : DIVE_LEFT;
+    const motion = near
+      ? h < 0.85
+        ? SAVE_LOW
+        : CATCH
+      : right > 0
+        ? DIVE_RIGHT
+        : DIVE_LEFT;
     const time = Math.max(0.12, hit.time);
     who.playFor(motion, time);
     who.aiming = true;
     who.aim.set(hit.x, Math.max(hit.y, stage.court.y + 0.12), hit.z);
-    const extra = near ? Math.max(0, wide - 0.12) : clamp(wide - 1.5, -0.55, 0.45);
+    const extra = near
+      ? Math.max(0, wide - 0.12)
+      : clamp(wide - 1.5, -0.55, 0.45);
     // `push` slows this down with a grip of 6, so start faster.
-    const v0 = clamp((extra * 6) / (1 - Math.exp(-6 * time)), -3.4, 3.4) * Math.sign(right);
+    const v0 =
+      clamp((extra * 6) / (1 - Math.exp(-6 * time)), -3.4, 3.4) *
+      Math.sign(right);
     who.vx += c * v0;
     who.vz -= n * v0;
   }
@@ -691,12 +834,21 @@ export class FutsalMatch implements Session {
   private hands(m: Man) {
     const { ball, stage, ctx } = this;
     const { who } = m;
-    if (this.holder || m.cool > 0 || !who.busy || Math.abs(who.untilContact) > 0.24) return;
+    if (
+      this.holder ||
+      m.cool > 0 ||
+      !who.busy ||
+      Math.abs(who.untilContact) > 0.24
+    )
+      return;
     const r = ball.spec.radius + 0.15;
     let near = Infinity;
     for (const i of [0, 1] as const) {
       who.palm(i, p);
-      near = Math.min(near, Math.hypot(p.x - ball.x, p.y - ball.y, p.z - ball.z));
+      near = Math.min(
+        near,
+        Math.hypot(p.x - ball.x, p.y - ball.y, p.z - ball.z),
+      );
     }
     if (near > r) return;
     const speed = ball.speed;
@@ -709,7 +861,11 @@ export class FutsalMatch implements Session {
     const away = Math.sign(stage.b(ball.x, ball.z)) || 1;
     const along = -s * (1.5 + ctx.random() * 2),
       side = away * (3 + ctx.random() * 3);
-    ball.launch(u[0] * along + w[0] * side, 1 + ctx.random() * 2, u[1] * along + w[1] * side);
+    ball.launch(
+      u[0] * along + w[0] * side,
+      1 + ctx.random() * 2,
+      u[1] * along + w[1] * side,
+    );
     m.cool = 0.4;
     this.planning = 0;
     stage.sound('ball-catch', ball, { strength: 1 });
@@ -729,7 +885,9 @@ export class FutsalMatch implements Session {
     for (const o of this.men) {
       if (o.team !== m.team || o === m) continue;
       const d = this.distance(o, m.who.at.x, m.who.at.z);
-      const n = Math.min(5, this.rival(o, o.who.at.x, o.who.at.z)) - Math.abs(d - 7) * 0.2;
+      const n =
+        Math.min(5, this.rival(o, o.who.at.x, o.who.at.z)) -
+        Math.abs(d - 7) * 0.2;
       if (n > score) {
         score = n;
         best = o;
@@ -742,7 +900,12 @@ export class FutsalMatch implements Session {
     m.who.palm(1, p);
     ball.place(p.x, p.y, p.z);
     this.pitch.placed(ball);
-    if (mate) q.set(mate.who.at.x + mate.who.vx * 0.5, 0, mate.who.at.z + mate.who.vz * 0.5);
+    if (mate)
+      q.set(
+        mate.who.at.x + mate.who.vx * 0.5,
+        0,
+        mate.who.at.z + mate.who.vz * 0.5,
+      );
     else stage.p(0, 0, 0, q);
     const d = Math.hypot(q.x - p.x, q.z - p.z);
     const k = Math.max(0.3, (d - 2) / d);
@@ -777,7 +940,10 @@ export class FutsalMatch implements Session {
       ball.x = m.who.at.x + (dx / d) * r;
       ball.z = m.who.at.z + (dz / d) * r;
       const hit = ball.collide(dx / d, 0, dz / d, 0.3, 0.3);
-      if (hit > 3) stage.sound('ball-kick', ball, { strength: clamp(hit / 18, 0.15, 0.7) });
+      if (hit > 3)
+        stage.sound('ball-kick', ball, {
+          strength: clamp(hit / 18, 0.15, 0.7),
+        });
     }
   }
 
@@ -789,11 +955,17 @@ export class FutsalMatch implements Session {
       b = stage.b(ball.x, ball.z);
     const side = stage.court.width / 2;
     const off = Math.abs(a) > this.half + 0.2 || Math.abs(b) > side + 0.5;
-    if (off && !this.owner && !this.holder && pitch.inside === 0) this.dead += ball.speed < 1.2 ? dt : dt * 0.35;
+    if (off && !this.owner && !this.holder && pitch.inside === 0)
+      this.dead += ball.speed < 1.2 ? dt : dt * 0.35;
     else this.dead = 0;
     if (this.dead < 1.3) return;
     this.dead = 0;
-    stage.p(clamp(a, -this.half + 1, this.half - 1), clamp(b, -side + 0.4, side - 0.4), ball.spec.radius, p);
+    stage.p(
+      clamp(a, -this.half + 1, this.half - 1),
+      clamp(b, -side + 0.4, side - 0.4),
+      ball.spec.radius,
+      p,
+    );
     ball.place(p.x, p.y, p.z);
     ball.rolling = true;
     pitch.placed(ball);
@@ -803,7 +975,13 @@ export class FutsalMatch implements Session {
 
   private scored(team: Team) {
     if (!goal(this.match, team)) return;
-    this.say(team === 0 ? 'GOAL! You scored' : 'Goal for them');
+    this.say(
+      team === 1
+        ? 'Goal for them'
+        : this.kicker === this.you
+          ? 'GOAL! You scored'
+          : 'GOAL for your team!',
+    );
     const { stage, ctx } = this;
     this.owner = undefined;
     stage.sound('whistle', this.ball, { strength: 0.8 });
@@ -811,7 +989,8 @@ export class FutsalMatch implements Session {
     for (const m of this.men) {
       m.kicking = false;
       if (m.saving || m.who.busy) continue;
-      if (m.team === team) m.who.play(CHEER, ctx.random() * 0.15, 0.9 + ctx.random() * 0.2);
+      if (m.team === team)
+        m.who.play(CHEER, ctx.random() * 0.15, 0.9 + ctx.random() * 0.2);
       else if (ctx.random() < 0.6) m.who.play(DISMAY, 0, 0.9);
     }
   }
@@ -931,11 +1110,25 @@ export class FutsalMatch implements Session {
     const s = Math.sin(yaw),
       c = Math.cos(yaw);
     const { u, v: w } = stage.court;
-    const room = toEdge(stage.court, stage.a(x, z), stage.b(x, z), s * u[0] + c * u[1], s * w[0] + c * w[1]);
+    const room = toEdge(
+      stage.court,
+      stage.a(x, z),
+      stage.b(x, z),
+      s * u[0] + c * u[1],
+      s * w[0] + c * w[1],
+    );
     const back = clamp(room - 0.4, 1.4, 4.5);
     // A little to the right, so that the ball is not hidden behind you.
-    from.set(x + s * back + c * 0.55, y + 2.35 + (4.5 - back) * 0.22 - pitch * 1.1, z + c * back - s * 0.55);
-    to.set(x - s * 6 + c * 0.35, y + 0.75 + Math.tan(pitch) * 8, z - c * 6 - s * 0.35);
+    from.set(
+      x + s * back + c * 0.55,
+      y + 2.35 + (4.5 - back) * 0.22 - pitch * 1.1,
+      z + c * back - s * 0.55,
+    );
+    to.set(
+      x - s * 6 + c * 0.35,
+      y + 0.75 + Math.tan(pitch) * 8,
+      z - c * 6 - s * 0.35,
+    );
   }
 
   hud(): MiniGameHud {

@@ -41,17 +41,30 @@ export class Pitch {
       'south',
       ['goal_net'],
       [-1, 1].map((s) =>
-        stage.box(s * (this.half + D / 2), 0, court.y + H / 2, [D / 2 + 0.25, H / 2 + 0.25, SIDE + 0.25]),
+        stage.box(s * (this.half + D / 2), 0, court.y + H / 2, [
+          D / 2 + 0.25,
+          H / 2 + 0.25,
+          SIDE + 0.25,
+        ]),
       ),
       'futsal',
     );
-    const look = shop.material('goal-net', () => netLook('goal', 0.1, 0.0046, 0xe4e4de));
+    const look = shop.material('goal-net', () =>
+      netLook('goal', 0.1, 0.0046, 0xe4e4de),
+    );
     for (const s of [-1, 1] as const) this.goals.push(this.goal(s, look));
   }
 
   private goal(s: -1 | 1, look: Parameters<Stage['net']>[1]): Goal {
     const { stage, half } = this;
-    const put = (d: number, b: number, h: number, u: number, v: number, o: [number, number, number, number, number]) => {
+    const put = (
+      d: number,
+      b: number,
+      h: number,
+      u: number,
+      v: number,
+      o: [number, number, number, number, number],
+    ) => {
       stage.p(s * (half + d), b, h, p);
       o[0] = p.x;
       o[1] = p.y;
@@ -73,7 +86,8 @@ export class Pitch {
             const d = r < 3 ? (R * r) / 3 : R + (D - R) * k;
             put(d, b, H * (1 - k), b, r < 3 ? d : R + slope * k, o);
           },
-          held: (c, r) => (r === 0 || r === 3 || c === 0 || c === 20 ? 1 : r === 13 ? 0.86 : 0),
+          held: (c, r) =>
+            r === 0 || r === 3 || c === 0 || c === 20 ? 1 : r === 13 ? 0.86 : 0,
           ...soft,
         },
         look,
@@ -88,7 +102,8 @@ export class Pitch {
                 d = ((R + (D - R) * k) * c) / 7;
               put(d, e * SIDE, H * (1 - k), d, H * k, o);
             },
-            held: (c, r) => (c === 0 || c === 7 || r === 0 ? 1 : r === 10 ? 0.86 : 0),
+            held: (c, r) =>
+              c === 0 || c === 7 || r === 0 ? 1 : r === 10 ? 0.86 : 0,
             ...soft,
           },
           look,
@@ -96,7 +111,14 @@ export class Pitch {
       ),
     ];
     const { u, v } = stage.court;
-    const sheet = (d: number, b: number, h: number, along: number, up: number, across: number): Sheet => {
+    const sheet = (
+      d: number,
+      b: number,
+      h: number,
+      along: number,
+      up: number,
+      across: number,
+    ): Sheet => {
       stage.p(s * (half + d), b, h, p);
       return {
         x: p.x,
@@ -128,7 +150,11 @@ export class Pitch {
 
   /** Is this place over the fence or lost? */
   lost(ball: Flight) {
-    return ball.y > this.stage.court.y + 14 || Math.abs(this.a) > this.half + 7 || Math.abs(this.b) > this.stage.court.width / 2 + 7;
+    return (
+      ball.y > this.stage.court.y + 14 ||
+      Math.abs(this.a) > this.half + 7 ||
+      Math.abs(this.b) > this.stage.court.width / 2 + 7
+    );
   }
 
   /** Fence only: for looking ahead. */
@@ -149,7 +175,12 @@ export class Pitch {
     this.a = a;
     this.b = b;
     const knock = ball.hitFence(court.edge, FENCE, 0.42);
-    if (knock > 1.2) stage.sound('ball-bounce', ball, { ball: 'futsal', surface: 'wood', strength: clamp(knock / 14, 0.1, 0.7) });
+    if (knock > 1.2)
+      stage.sound('ball-bounce', ball, {
+        ball: 'futsal',
+        surface: 'wood',
+        strength: clamp(knock / 14, 0.1, 0.7),
+      });
     if (Math.abs(a) < half - 0.6) {
       this.inside = 0;
       return;
@@ -160,7 +191,19 @@ export class Pitch {
     let hard = 0;
     for (const e of [-1, 1]) {
       stage.p(s * half, e * (SIDE + POST), 0, p);
-      hard = Math.max(hard, ball.hitBar(p.x, court.y, p.z, p.x, court.y + H + POST, p.z, POST, 0.58));
+      hard = Math.max(
+        hard,
+        ball.hitBar(
+          p.x,
+          court.y,
+          p.z,
+          p.x,
+          court.y + H + POST,
+          p.z,
+          POST,
+          0.58,
+        ),
+      );
     }
     stage.p(s * half, -SIDE, H + POST, p);
     const x = p.x,
@@ -169,15 +212,37 @@ export class Pitch {
     hard = Math.max(hard, ball.hitBar(x, p.y, z, p.x, p.y, p.z, POST, 0.58));
     if (hard > 0.6) {
       stage.sound('goal-post', ball, { strength: clamp(hard / 13, 0.15, 1) });
-      for (const n of g.nets) n.shake(ball.x, ball.y, ball.z, 1.6, 0, hard * 0.05, 0);
+      for (const n of g.nets)
+        n.shake(ball.x, ball.y, ball.z, 1.6, 0, hard * 0.05, 0);
     }
     if (this.inside === 0) {
-      if (was * s <= half && a * s > half && Math.abs(b) < SIDE && h < H) this.inside = s;
+      if (was * s <= half && a * s > half && Math.abs(b) < SIDE && h < H)
+        this.inside = s;
       else if (a * s > half + r * 0.4) {
         // From outside the goal is a soft wall.
         stage.p(s * (half + 0.12 + (D - 0.12) / 2), 0, 0, p);
-        const soft = ball.hitBox(p.x, court.y + H / 2, p.z, u[0], u[1], (D - 0.12) / 2, H / 2, SIDE, 0.16);
-        if (soft > 1) for (const n of g.nets) n.shake(ball.x, ball.y, ball.z, 1, ball.vx * -0.5, 0, ball.vz * -0.5);
+        const soft = ball.hitBox(
+          p.x,
+          court.y + H / 2,
+          p.z,
+          u[0],
+          u[1],
+          (D - 0.12) / 2,
+          H / 2,
+          SIDE,
+          0.16,
+        );
+        if (soft > 1)
+          for (const n of g.nets)
+            n.shake(
+              ball.x,
+              ball.y,
+              ball.z,
+              1,
+              ball.vx * -0.5,
+              0,
+              ball.vz * -0.5,
+            );
       }
       return;
     }
@@ -188,11 +253,30 @@ export class Pitch {
     const speed = ball.speed;
     const deep = catchBall(ball, g.sheets, STEP);
     if (deep > 0.02) {
-      for (const n of g.nets) n.poke(ball.x, ball.y, ball.z, r + 0.05, ball.vx, ball.vy, ball.vz, 0.5);
+      for (const n of g.nets)
+        n.poke(
+          ball.x,
+          ball.y,
+          ball.z,
+          r + 0.05,
+          ball.vx,
+          ball.vy,
+          ball.vz,
+          0.5,
+        );
       if (speed > 3 && !this.rippled) {
         this.rippled = true;
         stage.sound('goal-net', ball, { strength: clamp(speed / 16, 0.25, 1) });
-        for (const n of g.nets) n.shake(ball.x, ball.y, ball.z, 1.5, ball.vx * 0.25, 0.6, ball.vz * 0.25);
+        for (const n of g.nets)
+          n.shake(
+            ball.x,
+            ball.y,
+            ball.z,
+            1.5,
+            ball.vx * 0.25,
+            0.6,
+            ball.vz * 0.25,
+          );
       }
     } else if (deep === 0) this.rippled = false;
   }

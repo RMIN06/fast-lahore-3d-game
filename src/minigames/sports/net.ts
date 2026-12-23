@@ -151,12 +151,19 @@ export class Net {
   }
 
   /** A knock spreading from a point (ball in the cord, post shaking). */
-  shake(x: number, y: number, z: number, r: number, vx: number, vy: number, vz: number) {
+  shake(
+    x: number,
+    y: number,
+    z: number,
+    r: number,
+    vx: number,
+    vy: number,
+    vz: number,
+  ) {
     const { before, p, free } = this;
     for (let i = 0; i < this.count; i += 1) {
       const k = i * 3;
-      const d2 =
-        (p[k]! - x) ** 2 + (p[k + 1]! - y) ** 2 + (p[k + 2]! - z) ** 2;
+      const d2 = (p[k]! - x) ** 2 + (p[k + 1]! - y) ** 2 + (p[k + 2]! - z) ** 2;
       if (d2 > r * r) continue;
       const w = free[i]! * (1 - Math.sqrt(d2) / r) * DT;
       before[k] = before[k]! - vx * w;

@@ -1,7 +1,5 @@
 import {
   Bone,
-  BufferAttribute,
-  BufferGeometry,
   Color,
   Group,
   Matrix4,
@@ -10,8 +8,13 @@ import {
   Sphere,
   Vector3,
 } from 'three';
-import type { Camera, Object3D } from 'three';
-import { LOD_DISTANCES, PEOPLE, loadClips, loadPerson } from '../../realism/people';
+import type { Camera, MeshStandardMaterial, Object3D } from 'three';
+import {
+  LOD_DISTANCES,
+  PEOPLE,
+  loadClips,
+  loadPerson,
+} from '../../realism/people';
 import type { PersonAsset, PersonId } from '../../realism/people';
 import type { ClipSet } from '../../realism/people-clips';
 import type { Body } from '../../systems/character';
@@ -19,6 +22,8 @@ import { hash } from '../../systems/npc';
 import { personFor } from '../../world/character-mesh';
 import type { Look } from '../../world/character-mesh';
 import { BodySolver, PEOPLE_JOINTS } from './body';
+import { cleanShirt, forSport } from './outfit';
+import type { Outfit } from './outfit';
 
 // THE ONLY PLACE where the sports know which characters the game uses.
 // Everything else works with a Figure: a group standing at its feet, facing
@@ -43,16 +48,11 @@ export interface PlayerSpec {
   body: Body;
   /** Shirt colour of the team. */
   shirt: string;
-  /** Seen closely from behind: somebody whose shirt has no strap marks. */
-  plain?: boolean | undefined;
   /** Look of the player's own avatar, when this is "you". */
   avatar?: Omit<Look, 'outfitColor'> | undefined;
 }
 
 const eye = new Vector3();
-
-/** Which characters are in use (stated in the report and in the tests). */
-export const CHARACTERS = 'people' as const;
 
 /**
  * Average joints of the people (m), so that a game can be played, and tested
@@ -123,95 +123,13 @@ function standIn(): Bone[] {
 const NO_FINGERS = { ...PEOPLE_JOINTS };
 delete NO_FINGERS.fingers;
 
-type Body3 = Pick<PersonAsset, 'geometry' | 'ranges'>;
-const bagless = new WeakMap<PersonAsset, Body3 & { users: number }>();
-
-/**
- * Some students carry a backpack. Nobody plays with one on, so sport uses a
- * copy of the body without it: the loose pieces behind the back and the two
- * straps are left out. People without a bag keep the shared geometry.
- */
-function withoutBag({ geometry, ranges }: PersonAsset): Body3 {
-  const pos = geometry.getAttribute('position'),
-    index = geometry.index!;
-  // Vertices at the same place belong together (seams double them).
-  const same = new Map<string, number>();
-  const root = new Int32Array(pos.count);
-  for (let i = 0; i < pos.count; i += 1) {
-    const key = `${Math.round(pos.getX(i) * 5000)},${Math.round(pos.getY(i) * 5000)},${Math.round(pos.getZ(i) * 5000)}`;
-    const first = same.get(key);
-    if (first === undefined) same.set(key, i);
-    root[i] = first ?? i;
-  }
-  const find = (i: number) => {
-    while (root[i] !== i) {
-      root[i] = root[root[i]!]!;
-      i = root[i]!;
-    }
-    return i;
-  };
-  const kept: number[] = [];
-  let bags = 0;
-  const cut = ranges.map(({ start, count }) => {
-    for (let i = start; i < start + count; i += 3) {
-      const a = find(index.getX(i));
-      root[find(index.getX(i + 1))] = a;
-      root[find(index.getX(i + 2))] = find(a);
-    }
-    const size = new Map<number, { n: number; lo: Vector3; hi: Vector3 }>();
-    for (let i = start; i < start + count; i += 1) {
-      const v = index.getX(i),
-        r = find(v);
-      let b = size.get(r);
-      if (!b)
-        size.set(
-          r,
-          (b = {
-            n: 0,
-            lo: new Vector3().setScalar(9),
-            hi: new Vector3().setScalar(-9),
-          }),
-        );
-      b.n += 1;
-      eye.fromBufferAttribute(pos, v);
-      b.lo.min(eye);
-      b.hi.max(eye);
-    }
-    const drop = new Set<number>();
-    for (const [r, { lo, hi }] of size)
-      if (lo.z > 0.05 && lo.y > 0.85 && hi.y < 1.55 && hi.x - lo.x > 0.15)
-        drop.add(r);
-    if (drop.size) {
-      bags += 1;
-      for (const [r, { n, lo, hi }] of size)
-        if (
-          n < 1200 &&
-          lo.y > 0.95 &&
-          lo.y < 1.2 &&
-          hi.y > 1.4 &&
-          Math.min(-lo.x, hi.x) < 0.13 &&
-          Math.max(-lo.x, hi.x) > 0.4
-        )
-          drop.add(r);
-    }
-    const from = kept.length;
-    for (let i = start; i < start + count; i += 3)
-      if (!drop.has(find(index.getX(i))))
-        kept.push(index.getX(i), index.getX(i + 1), index.getX(i + 2));
-    return { start: from, count: kept.length - from };
-  });
-  if (!bags) return { geometry, ranges };
-  const g = new BufferGeometry();
-  for (const [name, a] of Object.entries(geometry.attributes))
-    g.setAttribute(name, a.clone());
-  g.setIndex(
-    new BufferAttribute(
-      new (pos.count > 65535 ? Uint32Array : Uint16Array)(kept),
-      1,
-    ),
-  );
-  return { geometry: g, ranges: cut };
+interface Kit extends Outfit {
+  users: number;
+  /** Shirt without the shadow of the bag; undefined = the shared material. */
+  clean: MeshStandardMaterial | undefined;
 }
+/** Bodies made ready for sport, shared by everybody with the same face. */
+const kits = new WeakMap<PersonAsset, Kit>();
 
 /** A dive reaches further than somebody standing. */
 const BOUNDS = new Sphere(new Vector3(0, 0.9, 0), 1.9);
@@ -223,7 +141,7 @@ class PersonFigure implements Figure {
   readonly group = new Group();
   solver: BodySolver;
   private asset: PersonAsset | undefined;
-  private shape: (Body3 & { users: number }) | undefined;
+  private shape: Kit | undefined;
   private skeleton: Skeleton | undefined;
   private lids: Bone[] = [];
   private level = 1;
@@ -254,8 +172,16 @@ class PersonFigure implements Figure {
     const { joints } = asset;
     asset.users += 1;
     this.asset = asset;
-    let shape = bagless.get(asset);
-    if (!shape) bagless.set(asset, (shape = { ...withoutBag(asset), users: 0 }));
+    let shape = kits.get(asset);
+    if (!shape) {
+      const o = forSport(
+        asset,
+        (name, k) => joints[names.indexOf(name) * 3 + k]!,
+      );
+      const clean = o.bag ? cleanShirt(asset.material, asset) : undefined;
+      shape = { ...o, users: 0, clean };
+      kits.set(asset, shape);
+    }
     shape.users += 1;
     this.shape = shape;
     const bones = skeletonOf(
@@ -288,7 +214,7 @@ class PersonFigure implements Figure {
     // The phone in the right hand stays away during sport.
     bones.find((b) => b.name === 'prop_r')?.scale.setScalar(0);
 
-    const mesh = new SkinnedMesh(shape.geometry, asset.material);
+    const mesh = new SkinnedMesh(shape.geometry, shape.clean ?? asset.material);
     mesh.name = `person:${this.person}`;
     mesh.add(bones[0]!);
     mesh.bind(skeleton, new Matrix4());
@@ -339,8 +265,11 @@ class PersonFigure implements Figure {
     if (!asset) return;
     const shape = this.shape!;
     shape.users -= 1;
-    if (shape.users === 0 && shape.geometry !== asset.geometry)
-      shape.geometry.dispose();
+    if (shape.users === 0) {
+      if (shape.geometry !== asset.geometry) shape.geometry.dispose();
+      shape.clean?.map?.dispose();
+      shape.clean?.dispose();
+    }
     asset.users -= 1;
     if (asset.users > 0) return;
     // As PersonRig does: the files stay in memory, the graphics copies go.
@@ -350,9 +279,6 @@ class PersonFigure implements Figure {
     asset.material.dispose();
   }
 }
-
-/** Students drawn with a backpack; its straps leave marks on the shirt. */
-const WITH_BAG: readonly string[] = ['student_m2', 'student_m4', 'student_f3'];
 
 const students = (body: Body) =>
   (Object.keys(PEOPLE) as PersonId[]).filter((id) =>
@@ -374,9 +300,7 @@ export class Players {
     if (wanted && wanted in PEOPLE) person = wanted;
     else {
       // The face seen least so far; which one comes first depends on the name.
-      const all = students(body);
-      const plain = all.filter((x) => !WITH_BAG.includes(x));
-      const cast = spec.plain && plain.length ? plain : all;
+      const cast = students(body);
       const from = hash(spec.id) % cast.length;
       person = cast
         .map((_, i) => cast[(from + i) % cast.length]!)

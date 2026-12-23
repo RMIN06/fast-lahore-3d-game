@@ -46,7 +46,13 @@ export class Path {
    * is lower than `high`. Returns the index into the path (the last one when
    * nobody gets there in time).
    */
-  meet(x: number, z: number, speed: number, high: number, ready = 0.25): number {
+  meet(
+    x: number,
+    z: number,
+    speed: number,
+    high: number,
+    ready = 0.25,
+  ): number {
     const { at } = this;
     for (let i = 0; i < this.count; i += 1) {
       if (at[i * 3 + 1]! > high) continue;
@@ -58,11 +64,22 @@ export class Path {
 }
 
 /** Where to stand so that a motion's own meeting point is at (x, z). */
-export function standFor(who: Athlete, motion: Motion, x: number, z: number, yaw: number, out: Vector3) {
+export function standFor(
+  who: Athlete,
+  motion: Motion,
+  x: number,
+  z: number,
+  yaw: number,
+  out: Vector3,
+) {
   who.meetPoint(motion, local);
   const c = Math.cos(yaw),
     s = Math.sin(yaw);
-  return out.set(x - (c * local.x + s * local.z), who.at.y, z - (-s * local.x + c * local.z));
+  return out.set(
+    x - (c * local.x + s * local.z),
+    who.at.y,
+    z - (-s * local.x + c * local.z),
+  );
 }
 
 /** Catching motion for a ball at this height above the ground. */
@@ -110,7 +127,15 @@ export class Debris {
       i.o.rotation.set(...i.turn);
     }
   }
-  knock(k: number, vx: number, vy: number, vz: number, wx: number, wy: number, wz: number) {
+  knock(
+    k: number,
+    vx: number,
+    vy: number,
+    vz: number,
+    wx: number,
+    wy: number,
+    wz: number,
+  ) {
     const i = this.items[k];
     if (!i) return;
     i.live = true;

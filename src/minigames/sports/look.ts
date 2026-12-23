@@ -99,8 +99,11 @@ export const paintLook = () => {
 
 /** Red leather, raised cream stitches round the equator, one side shinier. */
 export const cricketBallLook = () =>
-  look('cricket-ball', { color: 0x7a0d10, roughness: 0.42 }, {
-    map: `
+  look(
+    'cricket-ball',
+    { color: 0x7a0d10, roughness: 0.42 },
+    {
+      map: `
     vec3 p = normalize(vO);
     float px = pixelSize() / 0.036, fine = 1.0 - smoothstep(0.012, 0.05, px);
     float lat = asin(clamp(p.y, -1.0, 1.0)), lon = atan(p.z, p.x);
@@ -121,16 +124,20 @@ export const cricketBallLook = () =>
     float q = abs(lat > 0.0 ? p.x : p.z);
     diffuseColor.rgb *= 1.0 - 0.45 * (1.0 - smoothstep(0.006, 0.014 + px, q)) * (1.0 - band);
     high = (band * 0.0006 + thread * band * 0.0006 + 0.00012 * n3(p * 60.0)) * fine;`,
-  });
+    },
+  );
 
 /** White synthetic panels with charcoal pentagons and glued seams, scuffed. */
 export const futsalBallLook = () =>
-  look('futsal-ball', { color: 0xe9e7e0, roughness: 0.48 }, {
-    head: `
+  look(
+    'futsal-ball',
+    { color: 0xe9e7e0, roughness: 0.48 },
+    {
+      head: `
     void panel(float d, float pent, inout vec3 best) {
       if (d > best.x) { best.y = best.x; best.x = d; best.z = pent; } else if (d > best.y) best.y = d;
     }`,
-    map: `
+      map: `
     vec3 p = normalize(vO), q = abs(p);
     float px = pixelSize() / 0.101;
     const float G = 1.618034;
@@ -149,12 +156,16 @@ export const futsalBallLook = () =>
     diffuseColor.rgb *= 1.0 - 0.55 * seam;
     rough = 0.4 + 0.3 * scuff;
     high = (smoothstep(0.0, 0.05, gap) * 0.0012 + n3(p * 90.0) * 0.00018) * (1.0 - smoothstep(0.02, 0.06, px));`,
-  });
+    },
+  );
 
 /** Orange composite leather with pebbles and eight panels between black lines. */
 export const basketballLook = () =>
-  look('basketball', { color: 0xb5521c, roughness: 0.62 }, {
-    map: `
+  look(
+    'basketball',
+    { color: 0xb5521c, roughness: 0.62 },
+    {
+      map: `
     vec3 p = normalize(vO);
     float px = pixelSize() / 0.12, fine = 1.0 - smoothstep(0.004, 0.011, px);
     float bow = abs(abs(p.z) - (0.42 + 0.36 * p.y * p.y));
@@ -168,21 +179,29 @@ export const basketballLook = () =>
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.018, 0.015, 0.014), ink);
     rough = mix(0.55 + 0.2 * wear, 0.75, ink);
     high = (pebble * 0.0005 * (1.0 - ink) + (1.0 - ink) * 0.0009) * fine;`,
-  });
+    },
+  );
 
 export const tableBallLook = () =>
-  look('table-ball', { color: 0xf3f1ea, roughness: 0.42 }, {
-    map: `
+  look(
+    'table-ball',
+    { color: 0xf3f1ea, roughness: 0.42 },
+    {
+      map: `
     vec3 p = normalize(vO);
     diffuseColor.rgb *= 1.0 - 0.14 * (1.0 - smoothstep(0.01, 0.03 + pixelSize() / 0.02, abs(p.y)));`,
-  });
+    },
+  );
 
 // ---------------------------------------------------------------- wood, feathers, strings
 
 /** Straight-grained pale willow with ball marks on the face and a dark splice. */
 export const willowLook = () =>
-  look('willow', { color: 0xd9bd8c, roughness: 0.5 }, {
-    map: `
+  look(
+    'willow',
+    { color: 0xd9bd8c, roughness: 0.5 },
+    {
+      map: `
     float fine = 1.0 - smoothstep(0.0015, 0.006, pixelSize());
     float grain = abs(fract(vO.x * 105.0 + nFbm(vec2(vO.y * 2.2, vO.x * 9.0)) * 1.1) - 0.5) * 2.0;
     diffuseColor.rgb *= 0.9 + 0.2 * nFbm(vec2(vO.x * 26.0, vO.y * 2.0));
@@ -202,17 +221,22 @@ export const willowLook = () =>
     diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.03, 0.12, 0.17), vec3(0.72, 0.12, 0.05), stripe), tape * 0.94);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.20, 0.12), smoothstep(0.78, 0.80, vO.y) * 0.5);
     rough = mix(0.5, 0.35, tape);`,
-  });
+    },
+  );
 
 /** Turned ash with varnish: stumps and bails. */
 export const ashLook = () =>
-  look('ash', { color: 0xd8b77c, roughness: 0.38 }, {
-    map: `
+  look(
+    'ash',
+    { color: 0xd8b77c, roughness: 0.38 },
+    {
+      map: `
     float a = atan(vO.z, vO.x);
     diffuseColor.rgb *= 0.84 + 0.3 * nFbm(vec2(a * 5.0, vO.y * 3.0)) ;
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.45, 0.29, 0.14), smoothstep(0.75, 1.0, abs(fract(a * 3.0 + vO.y * 0.7) - 0.5) * 2.0) * 0.25);
     rough = 0.34 + 0.2 * nFbm(vec2(a * 3.0, vO.y * 14.0));`,
-  });
+    },
+  );
 
 /** Racket strings: a woven bed on one flat piece. */
 export const stringLook = () => {
@@ -255,8 +279,14 @@ export const featherLook = () => {
   m.onBeforeCompile = (s, r) => {
     compile.call(m, s, r);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 card; varying vec2 vCard;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCard = card;');
+      .replace(
+        '#include <common>',
+        '#include <common>\nattribute vec2 card; varying vec2 vCard;',
+      )
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvCard = card;',
+      );
   };
   return m;
 };
@@ -304,8 +334,11 @@ export const netLook = (
 
 /** Painted table top: matt blue with white lines and a little chalky wear. */
 export const tableLook = () =>
-  look('table-top', { color: 0x123f74, roughness: 0.55 }, {
-    map: `
+  look(
+    'table-top',
+    { color: 0x123f74, roughness: 0.55 },
+    {
+      map: `
     vec2 h = vec2(1.37, 0.7625) - abs(vO.xz);
     float px = pixelSize();
     float edge = min(h.x, h.y);
@@ -314,20 +347,29 @@ export const tableLook = () =>
     diffuseColor.rgb *= 0.86 + 0.28 * wear;
     if (vOn.y > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.87, 0.86), line * 0.94);
     rough = 0.42 + 0.25 * wear;`,
-  });
+    },
+  );
 
 /** Pimpled rubber seen from the smooth side, printed with nothing. */
 export const rubberLook = () =>
-  look('rubber', { vertexColors: true, roughness: 0.5 }, {
-    map: `rough = 0.38 + 0.25 * nFbm(vO.xy * 45.0);
+  look(
+    'rubber',
+    { vertexColors: true, roughness: 0.5 },
+    {
+      map: `rough = 0.38 + 0.25 * nFbm(vO.xy * 45.0);
     diffuseColor.rgb *= 0.86 + 0.3 * nFbm(vO.xy * 28.0 + 3.0);`,
-  });
+    },
+  );
 
 /** White canvas over foam: batting pads and gloves. */
 export const canvasLook = () =>
-  look('canvas', { vertexColors: true, roughness: 0.82 }, {
-    map: `
+  look(
+    'canvas',
+    { vertexColors: true, roughness: 0.82 },
+    {
+      map: `
     float w = nFbm(vO.xy * 22.0) ;
     diffuseColor.rgb *= 0.84 + 0.26 * w;
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.30, 0.18), smoothstep(0.55, 0.85, w) * 0.18);`,
-  });
+    },
+  );

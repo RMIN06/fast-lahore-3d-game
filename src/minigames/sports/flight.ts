@@ -74,7 +74,12 @@ export const GRAVITY = 9.81;
 /** One physics step (s). */
 export const STEP = 1 / 240;
 
-export type Impact = (speed: number, nx: number, ny: number, nz: number) => void;
+export type Impact = (
+  speed: number,
+  nx: number,
+  ny: number,
+  nz: number,
+) => void;
 
 export class Flight {
   x = 0;
@@ -300,15 +305,7 @@ export class Flight {
       dy = this.y - ay - ey * t,
       dz = this.z - az - ez * t;
     const d = Math.hypot(dx, dy, dz);
-    return this.hit(
-      dx,
-      dy,
-      dz,
-      d,
-      radius + this.spec.radius,
-      bounce,
-      grip,
-    );
+    return this.hit(dx, dy, dz, d, radius + this.spec.radius, bounce, grip);
   }
 
   /** Level ring (the basket rim) of radius R and bar radius `bar`. */

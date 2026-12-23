@@ -143,7 +143,11 @@ class Shooting implements Session {
           const a = (c / 16) * Math.PI * 2,
             k = r / 7;
           // Straight at the top, narrow below, a little open at the end.
-          const R = RIM_RADIUS - 0.004 - 0.088 * Math.min(1, k * 1.25) ** 0.8 + 0.012 * k * k;
+          const R =
+            RIM_RADIUS -
+            0.004 -
+            0.088 * Math.min(1, k * 1.25) ** 0.8 +
+            0.012 * k * k;
           o[0] = this.rim[0] + Math.cos(a) * R;
           o[1] = this.rim[1] - 0.018 - NET_DEEP * k;
           o[2] = this.rim[2] + Math.sin(a) * R;
@@ -159,8 +163,13 @@ class Shooting implements Session {
         netLook('basket', 0.05, 0.0052, 0xe8e6df, { turned: true }),
       ),
     );
-    this.you = stage.athlete('basketball-you', stage.avatar.outfitColor, SHOT_READY, 'you');
-    this.friend = stage.athlete('basketball-friend', '#6f7f8c', EASY, 'near');
+    this.you = stage.athlete(
+      'basketball-you',
+      stage.avatar.outfitColor,
+      SHOT_READY,
+      'you',
+    );
+    this.friend = stage.athlete('basketball-friend', '#6f7f8c', EASY);
     for (const place of ['you', 'friend'] as const) {
       const f = new Flight(BALLS.basketball);
       f.floor = court.y;
@@ -190,7 +199,8 @@ class Shooting implements Session {
     this.distance = d;
     from = this.rimA - Math.cos(angle) * d;
     // Free throws: behind the line that is painted on the court.
-    if (this.state.mode === 'freethrows') from = hoopSpots(stage.court).freeThrow - 0.24;
+    if (this.state.mode === 'freethrows')
+      from = hoopSpots(stage.court).freeThrow - 0.24;
     this.side = angle > 0.2 ? -1 : 1;
     stage.p(from, Math.sin(angle) * d, 0, this.goal);
     const yaw = yawTo(this.goal.toArray(), this.rim);
@@ -199,8 +209,13 @@ class Shooting implements Session {
       ctx.player.teleport([this.goal.x, stage.court.y, this.goal.z]);
       ctx.player.setYaw(yaw);
       // You start out looking at the ring; the mouse moves on from there.
-      const far = Math.hypot(this.rim[0] - this.goal.x, this.rim[2] - this.goal.z);
-      this.lift = Math.atan2(this.rim[1] - stage.court.y - EYES, far) - ctx.player.pitch();
+      const far = Math.hypot(
+        this.rim[0] - this.goal.x,
+        this.rim[2] - this.goal.z,
+      );
+      this.lift =
+        Math.atan2(this.rim[1] - stage.court.y - EYES, far) -
+        ctx.player.pitch();
     }
   }
   private lift = 0;
@@ -211,8 +226,22 @@ class Shooting implements Session {
 
   private onGround(b: Ball, speed: number) {
     if (speed < 0.6) return;
-    this.stage.sound('ball-bounce', b.f, { ball: 'basketball', surface: 'concrete', strength: clamp(speed / 8, 0.1, 1) });
-    if (speed > 3) this.stage.dust.puff(b.f.x, this.stage.court.y, b.f.z, 0.12, 0x9a9184, 0, 0, this.ctx.random);
+    this.stage.sound('ball-bounce', b.f, {
+      ball: 'basketball',
+      surface: 'concrete',
+      strength: clamp(speed / 8, 0.1, 1),
+    });
+    if (speed > 3)
+      this.stage.dust.puff(
+        b.f.x,
+        this.stage.court.y,
+        b.f.z,
+        0.12,
+        0x9a9184,
+        0,
+        0,
+        this.ctx.random,
+      );
     if (b.place === 'shot') this.decide(0.15);
   }
 
@@ -284,23 +313,60 @@ class Shooting implements Session {
     f.step(STEP);
     const high = f.y - rim[1];
     if (high > -1.2 && Math.hypot(f.x - rim[0], f.z - rim[2]) < 1.8) {
-      const onRing = f.hitRing(rim[0], rim[1], rim[2], RIM_RADIUS, 0.0095, 0.5, 0.35);
+      const onRing = f.hitRing(
+        rim[0],
+        rim[1],
+        rim[2],
+        RIM_RADIUS,
+        0.0095,
+        0.5,
+        0.35,
+      );
       if (onRing > 0.25) {
         this.touched = true;
         stage.sound('basket-rim', f, { strength: clamp(onRing / 6, 0.12, 1) });
         this.flexing -= onRing * 0.32 * clamp((rim[1] - f.y) * -8, 0.2, 1);
-        this.net.shake(rim[0], rim[1] - 0.2, rim[2], 0.6, f.vx * 0.15, onRing * 0.3, f.vz * 0.15);
+        this.net.shake(
+          rim[0],
+          rim[1] - 0.2,
+          rim[2],
+          0.6,
+          f.vx * 0.15,
+          onRing * 0.3,
+          f.vz * 0.15,
+        );
       }
       // Board 1.8 × 1.05 m; its face is TO_BOARD behind the ring's middle.
       const a = TO_BOARD + 0.025;
-      const onBoard = f.hitBox(rim[0] + u[0] * a, rim[1] + 0.375, rim[2] + u[1] * a, u[0], u[1], 0.025, 0.525, 0.9, 0.62);
+      const onBoard = f.hitBox(
+        rim[0] + u[0] * a,
+        rim[1] + 0.375,
+        rim[2] + u[1] * a,
+        u[0],
+        u[1],
+        0.025,
+        0.525,
+        0.9,
+        0.62,
+      );
       if (onBoard > 0.25) {
         this.touched = true;
-        stage.sound('basket-board', f, { strength: clamp(onBoard / 7, 0.15, 1) });
+        stage.sound('basket-board', f, {
+          strength: clamp(onBoard / 7, 0.15, 1),
+        });
       }
       const flat = Math.hypot(f.x - rim[0], f.z - rim[2]);
       if (high < 0.06 && high > -NET_DEEP - 0.14 && flat < 0.34) {
-        this.net.poke(f.x, f.y, f.z, f.spec.radius + 0.012, f.vx, f.vy, f.vz, 0.55);
+        this.net.poke(
+          f.x,
+          f.y,
+          f.z,
+          f.spec.radius + 0.012,
+          f.vx,
+          f.vy,
+          f.vz,
+          0.55,
+        );
         if (flat < RIM_RADIUS && high < 0) {
           // Strings hold the ball a little and lead it to the middle.
           const k = 1 - 5.5 * STEP;
@@ -365,7 +431,12 @@ class Shooting implements Session {
       return;
     }
     const hit = f.hitFence(court.edge, FENCE, 0.4);
-    if (hit > 1.2) stage.sound('ball-bounce', f, { ball: 'basketball', surface: 'wood', strength: clamp(hit / 12, 0.1, 0.6) });
+    if (hit > 1.2)
+      stage.sound('ball-bounce', f, {
+        ball: 'basketball',
+        surface: 'wood',
+        strength: clamp(hit / 12, 0.1, 0.6),
+      });
   }
 
   // ----------------------------------------------------------------- people
@@ -401,14 +472,23 @@ class Shooting implements Session {
         far = Math.hypot(dx, dz);
       const stop = Math.max(0, far - 0.42) / (far || 1);
       friend.go(dt, friend.at.x + dx * stop, friend.at.z + dz * stop, 5.4);
-      friend.face(dt, Math.atan2(-(f.x - friend.at.x), -(f.z - friend.at.z)), 12);
+      friend.face(
+        dt,
+        Math.atan2(-(f.x - friend.at.x), -(f.z - friend.at.z)),
+        12,
+      );
       const h = f.y - stage.court.y;
       if (!friend.busy && d < 1 && h < 1.9) {
         friend.playFor(h < 0.6 ? PICK_UP : CATCH, 0.2);
         friend.aiming = true;
       }
       friend.aim.set(f.x, f.y, f.z);
-      if (friend.busy && friend.motion !== CHEST_PASS && friend.untilContact <= 0 && d < 1.3) {
+      if (
+        friend.busy &&
+        friend.motion !== CHEST_PASS &&
+        friend.untilContact <= 0 &&
+        d < 1.3
+      ) {
         loose.place = 'friend';
         stage.sound('ball-catch', f, { strength: 0.5 });
       }
@@ -420,9 +500,14 @@ class Shooting implements Session {
       else if (has || !air) friend.go(dt, p.x, p.z, 3.2);
       else friend.push(dt, 0, 0);
       const to = has ? you.at : friend.look;
-      friend.face(dt, Math.atan2(-(to.x - friend.at.x), -(to.z - friend.at.z)), 9);
+      friend.face(
+        dt,
+        Math.atan2(-(to.x - friend.at.x), -(to.z - friend.at.z)),
+        9,
+      );
       if (wants && !friend.busy && left < 1.6) friend.play(CHEST_PASS);
-      if (wants && friend.motion === CHEST_PASS && friend.untilContact <= 0) this.throwTo(has);
+      if (wants && friend.motion === CHEST_PASS && friend.untilContact <= 0)
+        this.throwTo(has);
     }
     friend.stand(has ? SHOT_READY : EASY);
   }
@@ -453,8 +538,12 @@ class Shooting implements Session {
     tickShooting(state, dt);
     const mine = this.ball('you');
     if (mine && this.fired === undefined && !state.over) {
-      const near = Math.hypot(you.at.x - this.goal.x, you.at.z - this.goal.z) < 0.25;
-      const fired = this.charger.update(dt, near && ctx.input.isHeld('primary'));
+      const near =
+        Math.hypot(you.at.x - this.goal.x, you.at.z - this.goal.z) < 0.25;
+      const fired = this.charger.update(
+        dt,
+        near && ctx.input.isHeld('primary'),
+      );
       if (fired !== undefined) {
         this.fired = fired;
         you.play(JUMP_SHOT, 0.1);
@@ -509,7 +598,10 @@ class Shooting implements Session {
     const k = clamp((you.t - 0.16) / 0.2, 0, 1);
     you.palm(1, q);
     const yaw = you.yaw;
-    p.lerp(q.set(q.x - Math.sin(yaw) * 0.05, q.y + 0.1, q.z - Math.cos(yaw) * 0.05), k);
+    p.lerp(
+      q.set(q.x - Math.sin(yaw) * 0.05, q.y + 0.1, q.z - Math.cos(yaw) * 0.05),
+      k,
+    );
     mine.f.place(p.x, p.y, p.z);
     if (you.untilContact <= 0) this.release(mine);
   }
@@ -518,7 +610,8 @@ class Shooting implements Session {
     const s = Math.min(dt, 0.05);
     this.flexing += (-this.flex * 900 - this.flexing * 14) * s;
     this.flex = clamp(this.flex + this.flexing * s, -0.09, 0.09);
-    if (Math.abs(this.flex) + Math.abs(this.flexing) < 1e-4) this.flex = this.flexing = 0;
+    if (Math.abs(this.flex) + Math.abs(this.flexing) < 1e-4)
+      this.flex = this.flexing = 0;
     this.ring.rotation.z = this.flex;
   }
 
@@ -540,14 +633,19 @@ class Shooting implements Session {
     const yaw = ctx.player.yaw(),
       s = Math.sin(yaw),
       c = Math.cos(yaw);
-    at.set(you.at.x + s * 3.1 + c * 0.74, you.at.y + 1.9, you.at.z + c * 3.1 - s * 0.74);
+    at.set(
+      you.at.x + s * 4.3 + c * 0.95,
+      you.at.y + 2.5,
+      you.at.z + c * 4.3 - s * 0.95,
+    );
     this.aimPoint(look);
-    stage.film(dt, at, look, 51, 7, 16);
+    stage.film(dt, at, look, 54, 7, 16);
   }
 
   private finish() {
     const s = this.state;
-    if (s.made >= 5) this.stage.sound('applause', this.friend.at, { strength: 0.5 });
+    if (s.made >= 5)
+      this.stage.sound('applause', this.friend.at, { strength: 0.5 });
     this.done = {
       summary:
         s.mode === 'freethrows'
@@ -560,11 +658,15 @@ class Shooting implements Session {
   hud(): MiniGameHud {
     const s = this.state;
     return {
-      score: s.mode === 'freethrows' ? `${s.made} / ${s.attempts}` : `${s.points} pts`,
+      score:
+        s.mode === 'freethrows'
+          ? `${s.made} / ${s.attempts}`
+          : `${s.points} pts`,
       status:
         (s.mode === 'freethrows'
           ? `Shot ${Math.min(s.attempts + 1, FREE_THROWS)} of ${FREE_THROWS}`
-          : `${Math.ceil(s.clock)} s left`) + (this.message ? ` · ${this.message}` : ''),
+          : `${Math.ceil(s.clock)} s left`) +
+        (this.message ? ` · ${this.message}` : ''),
       help: 'Mouse aims · hold left mouse for power, release to shoot · Esc exit',
       ...(this.charger.value > 0 ? { charge: this.charger.value } : {}),
     };

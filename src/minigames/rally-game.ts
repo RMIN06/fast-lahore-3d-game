@@ -165,7 +165,6 @@ export class RallyGame implements Session {
       `${sport.name}-opponent`,
       sport.opponent,
       sport.stance,
-      'near',
     );
     this.players = [you, them];
     you.holdThing(sport.racket(stage, 0));
@@ -184,7 +183,13 @@ export class RallyGame implements Session {
       const b = (s === server ? -g : g) * -odd * sport.serveAt[1];
       stage.p(a, b, 0, this.goal[s]);
       const m = this.players[s];
-      if (jump) m.place(this.goal[s].x, stage.court.y, this.goal[s].z, stage.yaw + (s ? Math.PI : 0));
+      if (jump)
+        m.place(
+          this.goal[s].x,
+          stage.court.y,
+          this.goal[s].z,
+          stage.yaw + (s ? Math.PI : 0),
+        );
       m.stand(sport.stance);
     }
     this.phase = server === 0 ? 'serve-you' : 'serve-them';
@@ -250,11 +255,7 @@ export class RallyGame implements Session {
       this.send(to, this.meet);
       if (to === 1) {
         const back = opponentReturns(this.pressure, sport.skill, this.random);
-        this.theirs = back
-          ? 'return'
-          : this.random() < 0.5
-            ? 'miss'
-            : 'out';
+        this.theirs = back ? 'return' : this.random() < 0.5 ? 'miss' : 'out';
       } else this.ctx.input.consume('primary');
     } else {
       sport.fault(this, side, after.b, after.kind, launch);
@@ -322,7 +323,11 @@ export class RallyGame implements Session {
     this.t += dt;
     this.since += dt;
     if (this.phase === 'serve-you') {
-      if (this.hitIn === Infinity && this.t > 0.45 && ctx.input.consume('primary')) {
+      if (
+        this.hitIn === Infinity &&
+        this.t > 0.45 &&
+        ctx.input.consume('primary')
+      ) {
         const { aim } = this;
         this.serve(0, 0.2 + Math.abs(aim) * 0.2, this.across(aim));
       }
@@ -373,11 +378,19 @@ export class RallyGame implements Session {
         this.stage.sound('swing', you.at, { strength: 0.35 });
         if (s.inPlay) {
           this.pressure = s.pressure;
-          this.after = { good: true, hard: s.pressure, b: this.across(this.aim) };
+          this.after = {
+            good: true,
+            hard: s.pressure,
+            b: this.across(this.aim),
+          };
           this.hitIn = wait;
         } else if (s.fault === 'miss') this.fall(1, 'missed it');
         else {
-          this.after = { good: false, kind: s.fault!, b: this.across(this.aim) };
+          this.after = {
+            good: false,
+            kind: s.fault!,
+            b: this.across(this.aim),
+          };
           this.hitIn = wait;
         }
       } else if (late > sport.window) {
@@ -427,7 +440,10 @@ export class RallyGame implements Session {
       m.face(dt, this.facing(s));
       const f = this.flight;
       m.look.set(f.x, this.held ? this.stage.court.y + 1.35 : f.y, f.z);
-      if (this.held) m.look.copy(this.players[s === 0 ? 1 : 0].at).setY(this.stage.court.y + 1.35);
+      if (this.held)
+        m.look
+          .copy(this.players[s === 0 ? 1 : 0].at)
+          .setY(this.stage.court.y + 1.35);
     }
   }
 
@@ -480,11 +496,26 @@ export class RallyGame implements Session {
       this.streak.clear();
     } else {
       stage.show(shown, f, sport.nosed ? { rate: 32, dt } : undefined);
-      this.streak.update(dt, shown.position.x, shown.position.y, shown.position.z, f.speed, this.ctx.camera);
+      this.streak.update(
+        dt,
+        shown.position.x,
+        shown.position.y,
+        shown.position.z,
+        f.speed,
+        this.ctx.camera,
+      );
     }
     stage.readable(shown, ...sport.readable);
     const { spots } = stage;
-    spots.put(0, f.x, f.floor, f.z, sport.ball.radius * 1.6, f.y - f.floor, 0.5);
+    spots.put(
+      0,
+      f.x,
+      f.floor,
+      f.z,
+      sport.ball.radius * 1.6,
+      f.y - f.floor,
+      0.5,
+    );
     for (const s of [0, 1] as const) {
       const m = this.players[s];
       spots.put(1 + s, m.at.x, stage.court.y, m.at.z, 0.34, m.hop, 0.32);

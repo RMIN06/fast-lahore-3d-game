@@ -15,6 +15,10 @@ export const futsal: MiniGameDef = {
   ],
   start(ctx, mode) {
     if (mode === 'penalties') return new Penalties(ctx);
-    return new FutsalMatch(ctx, mode === '5v5' ? 5 : 3, mode === 'quick' ? 45 : 300);
+    return new FutsalMatch(
+      ctx,
+      mode === '5v5' ? 5 : 3,
+      mode === 'quick' ? 45 : 300,
+    );
   },
 };

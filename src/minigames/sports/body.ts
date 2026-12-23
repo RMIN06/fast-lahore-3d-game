@@ -201,7 +201,8 @@ export class BodySolver {
     this.scale = height / 1.75;
     const bones = new Map<string, Bone>();
     root.traverse((o) => {
-      if ((o as Bone).isBone && !bones.has(o.name)) bones.set(o.name, o as Bone);
+      if ((o as Bone).isBone && !bones.has(o.name))
+        bones.set(o.name, o as Bone);
     });
     const joint = (name: string): Joint => {
       const known = this.joints.get(name);
@@ -301,8 +302,7 @@ export class BodySolver {
 
   private set(j: Joint) {
     j.bone.quaternion.copy(j.q);
-    if (j.parent)
-      j.bone.quaternion.premultiply(q2.copy(j.parent.q).invert());
+    if (j.parent) j.bone.quaternion.premultiply(q2.copy(j.parent.q).invert());
   }
 
   /** Two bones to a target; `pole` says where the elbow or knee points. */
@@ -360,7 +360,10 @@ export class BodySolver {
     // Head: towards the look direction as far as a neck goes.
     d.copy(look).applyQuaternion(q1.copy(chest.q).invert());
     const yaw = Math.max(-1.25, Math.min(1.25, Math.atan2(-d.x, -d.z))),
-      pitch = Math.max(-0.9, Math.min(0.8, Math.atan2(d.y, Math.hypot(d.x, d.z))));
+      pitch = Math.max(
+        -0.9,
+        Math.min(0.8, Math.atan2(d.y, Math.hypot(d.x, d.z))),
+      );
     b.set(-pitch + p.head.x, yaw + p.head.y, p.head.z);
     smallTurn(q0, b, 0.45);
     this.follow(this.neck);
@@ -406,9 +409,11 @@ export class BodySolver {
       this.set(foot);
       const toe = this.toes[s];
       if (toe) {
-        toe.q.copy(q0).multiply(
-          q1.setFromAxisAngle(a.set(1, 0, 0), -Math.min(0, pitchDown)),
-        );
+        toe.q
+          .copy(q0)
+          .multiply(
+            q1.setFromAxisAngle(a.set(1, 0, 0), -Math.min(0, pitchDown)),
+          );
         toe.at.copy(foot.at);
         this.set(toe);
       }
@@ -447,11 +452,18 @@ export class BodySolver {
       const gripQ = GRIPS[s];
       if (held > 0) {
         // Left hand below the right one on the same handle, palm turned round.
-        basis(gripQ, V2.copy(p.propDir), V3.copy(p.propFace).multiplyScalar(s ? 1 : -1));
+        basis(
+          gripQ,
+          V2.copy(p.propDir),
+          V3.copy(p.propFace).multiplyScalar(s ? 1 : -1),
+        );
         const two = p.both > 0.5;
         gripQ.multiply((two ? this.batRest : this.handRest)[s]);
         if (s === 0) {
-          V2.copy(p.propDir).normalize().multiplyScalar(-p.gap * k).add(this.propAt);
+          V2.copy(p.propDir)
+            .normalize()
+            .multiplyScalar(-p.gap * k)
+            .add(this.propAt);
           V4.copy(p.hands[0]).multiplyScalar(k).lerp(V2, p.both);
         } else V4.copy(this.propAt);
         if (two) {
@@ -465,7 +477,9 @@ export class BodySolver {
           const clear = Math.min(1, V5.length() / 0.35);
           const cos = V3.dot(V5),
             sin = V1.crossVectors(V3, V5).dot(V2);
-          gripQ.premultiply(q0.setFromAxisAngle(V2, Math.atan2(sin, cos) * clear));
+          gripQ.premultiply(
+            q0.setFromAxisAngle(V2, Math.atan2(sin, cos) * clear),
+          );
         }
         V4.addScaledVector(V3.copy(this.palm[s]).applyQuaternion(gripQ), -1);
       } else V4.copy(p.hands[s]).multiplyScalar(k);
@@ -480,8 +494,14 @@ export class BodySolver {
         // Half of the wrist's turning happens in the forearm, as in a real arm.
         q0.copy(l.b.q).invert().multiply(l.c.q);
         const ax = l.axis;
-        const twist = 2 * Math.atan2(q0.x * ax.x + q0.y * ax.y + q0.z * ax.z, q0.w);
-        const part = (twist > Math.PI ? twist - 2 * Math.PI : twist < -Math.PI ? twist + 2 * Math.PI : twist) * 0.55;
+        const twist =
+          2 * Math.atan2(q0.x * ax.x + q0.y * ax.y + q0.z * ax.z, q0.w);
+        const part =
+          (twist > Math.PI
+            ? twist - 2 * Math.PI
+            : twist < -Math.PI
+              ? twist + 2 * Math.PI
+              : twist) * 0.55;
         l.b.q.multiply(q0.setFromAxisAngle(ax, part));
         this.set(l.b);
       }

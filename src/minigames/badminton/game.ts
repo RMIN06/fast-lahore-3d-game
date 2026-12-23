@@ -193,7 +193,14 @@ const sport: RallySport = {
   struck(g, _side, hard) {
     g.stage.sound('racket-hit', g.flight, { strength: 0.45 + hard * 0.55 });
     if (hard > 0.75)
-      g.stage.dust.crumbs(g.flight.x, g.flight.y, g.flight.z, 0.25, 0xf2efe6, g.random);
+      g.stage.dust.crumbs(
+        g.flight.x,
+        g.flight.y,
+        g.flight.z,
+        0.25,
+        0xf2efe6,
+        g.random,
+      );
   },
   camera(g, dt) {
     const { stage } = g;

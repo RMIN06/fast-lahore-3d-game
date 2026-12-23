@@ -32,7 +32,9 @@ function areaFrame(id: string) {
   const polygon = campusJson.areas.find((a) => a.id === id)?.polygon as
     P[] | undefined;
   if (!polygon || polygon.length < 4)
-    throw new Error(`data/campus.json: area "${id}" needs a four-point polygon`);
+    throw new Error(
+      `data/campus.json: area "${id}" needs a four-point polygon`,
+    );
   const q = [...polygon].sort((a, b) => a[1] - b[1]);
   const [nw, ne] = q.slice(0, 2).sort((a, b) => a[0] - b[0]) as [P, P];
   const [sw, se] = q.slice(2, 4).sort((a, b) => a[0] - b[0]) as [P, P];
@@ -240,7 +242,11 @@ export function tableCourt(venue: Venue): Court {
     ),
   );
 }
-export const TABLE = { length: 2.74, width: 1.525, top: sports.tabletennis.top };
+export const TABLE = {
+  length: 2.74,
+  width: 1.525,
+  top: sports.tabletennis.top,
+};
 
 /** Is a place in the world inside the fence or field edge? */
 export function within(c: Court, x: number, z: number): boolean {

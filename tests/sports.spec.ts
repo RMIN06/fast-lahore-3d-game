@@ -62,7 +62,7 @@ const SPORTS: Sport[] = [
     score: /^\d+ \/ \d+$/,
     result: /of 10 free throws/,
     turn: async (page) => {
-      await press(page, 640);
+      await press(page, 600);
       await page.waitForTimeout(300);
     },
   },
@@ -74,7 +74,7 @@ const SPORTS: Sport[] = [
     score: /^\d+ pts$/,
     result: /points \(\d+ of \d+\) in 60 seconds/,
     turn: async (page) => {
-      await press(page, 660);
+      await press(page, 675);
       await page.waitForTimeout(300);
     },
   },
@@ -131,41 +131,53 @@ const SPORTS: Sport[] = [
     score: /^You \d+ – \d+ Them$/,
     result: /\d+–\d+/,
     turn: async (page, n) => {
-      await page.keyboard.down('KeyW');
+      // Up and down the middle, where the ball is most of the time.
+      const key = ['KeyW', 'KeyD', 'KeyW', 'KeyA', 'KeyS'][n % 5]!;
+      await page.keyboard.down(key);
       if (n % 3 === 2) await page.mouse.click(400, 260, { button: 'right' });
       await press(page, 500);
       await page.waitForTimeout(400);
-      await page.keyboard.up('KeyW');
+      await page.keyboard.up(key);
     },
   },
 ];
 
+/** A new game, standing in the dev view; returns the errors of the page. */
+async function begin(page: Page): Promise<string[]> {
+  // Files saved while a test runs must not reload its page.
+  await page.routeWebSocket(/.*/, () => {});
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await startNewGame(page, SHOTS ? { graphics: SHOTS } : {});
+  await page.getByRole('checkbox', { name: 'Labels' }).uncheck();
+  return errors;
+}
+
+/** Goes to the place and starts the sport from the phone, as a player does. */
+async function open(page: Page, area: string, id: string, mode: string) {
+  await page.getByLabel('Task target').fill(area);
+  await page.getByRole('button', { name: 'Go', exact: true }).click();
+  await page.evaluate(() =>
+    (document.activeElement as HTMLElement | null)?.blur(),
+  );
+  await page.waitForTimeout(700);
+  await page.keyboard.press('KeyP');
+  const phone = page.getByRole('dialog', { name: 'Phone' });
+  await phone.getByRole('tab', { name: 'Games' }).click();
+  const button = phone.getByTestId(`play-${id}-${mode}`);
+  await expect(button).toBeEnabled();
+  await button.click();
+  await expect(phone).toBeHidden();
+  await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
+  await expect(page.getByTestId('mg-status')).not.toHaveText('Starting…');
+}
+
 for (const s of SPORTS)
   test(`${s.id} (${s.mode}) from start to finish`, async ({ page }) => {
     test.setTimeout(s.limit + 90_000);
-    // Files saved while a test runs must not reload its page.
-    await page.routeWebSocket(/.*/, () => {});
-    const errors: string[] = [];
-    page.on('pageerror', (e) => errors.push(e.message));
-    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-    await startNewGame(page, SHOTS ? { graphics: SHOTS } : {});
-    await page.getByRole('checkbox', { name: 'Labels' }).uncheck();
-    await page.getByLabel('Task target').fill(s.area);
-    await page.getByRole('button', { name: 'Go', exact: true }).click();
-    await page.evaluate(() =>
-      (document.activeElement as HTMLElement | null)?.blur(),
-    );
-    await page.waitForTimeout(700);
-
-    await page.keyboard.press('KeyP');
-    const phone = page.getByRole('dialog', { name: 'Phone' });
-    await phone.getByRole('tab', { name: 'Games' }).click();
-    const button = phone.getByTestId(`play-${s.id}-${s.mode}`);
-    await expect(button).toBeEnabled();
-    await button.click();
-    await expect(phone).toBeHidden();
-    await expect(page.getByTestId('mg-id')).toHaveText(`${s.id}:${s.mode}`);
-    await expect(page.getByTestId('mg-status')).not.toHaveText('Starting…');
+    const errors = await begin(page);
+    await open(page, s.area, s.id, s.mode);
     await expect(page.getByTestId('mg-score')).toHaveText(s.score);
     if (SHOTS)
       await page.addStyleTag({
@@ -200,3 +212,50 @@ for (const s of SPORTS)
     );
     expect(errors).toEqual([]);
   });
+
+test('the long modes start, and Esc leaves nothing behind', async ({
+  page,
+}) => {
+  test.setTimeout(200_000);
+  const errors = await begin(page);
+  for (const [id, mode, area] of [
+    ['futsal', '3v3', 'area:futsal'],
+    ['futsal', '5v5', 'area:futsal'],
+    ['badminton', 'game', 'area:badminton'],
+    ['tabletennis', 'game', 'space:C-B1-TABLETENNIS'],
+  ] as const) {
+    // Frame rate at the court without the sport, to compare with.
+    await page.getByLabel('Task target').fill(area);
+    await page.getByRole('button', { name: 'Go', exact: true }).click();
+    await page.waitForTimeout(3500);
+    const empty = await text(page, 'fps');
+    await open(page, area, id, mode);
+    for (let n = 0; n < 4; n += 1) {
+      await press(page, 400);
+      await page.waitForTimeout(600);
+    }
+    test.info().annotations.push({
+      type: `${id} ${mode}`,
+      description: `${empty} frames per second before, ${await text(page, 'fps')} while playing`,
+    });
+    if (SHOTS) {
+      // Unseen, but its buttons are needed for the next sport.
+      await page.addStyleTag({ content: '.dev-overlay { opacity: 0; }' });
+      await page.screenshot({
+        path: `reference/shots/sports/long-${id}-${mode}.png`,
+      });
+    }
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('mg-last')).toHaveText(`${id}:exited`);
+    await expect(page.getByTestId('mg-leaks')).toHaveText(
+      'bodies 0 colliders 0 objects 0',
+    );
+    // The panel is back in its place for other games.
+    await expect(page.locator('html')).not.toHaveClass(/playing-/);
+    await page
+      .getByTestId('mg-result')
+      .getByRole('button', { name: 'Close' })
+      .click();
+  }
+  expect(errors).toEqual([]);
+});

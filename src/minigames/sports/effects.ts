@@ -47,7 +47,15 @@ export class Spots {
   }
 
   /** Spot i under something of radius r, `height` metres above the floor. */
-  put(i: number, x: number, floor: number, z: number, r: number, height: number, dark = 0.62) {
+  put(
+    i: number,
+    x: number,
+    floor: number,
+    z: number,
+    r: number,
+    height: number,
+    dark = 0.62,
+  ) {
     const m = this.list[i]!;
     const h = Math.max(0, height);
     const k = dark / (1 + (h / (r * 5)) ** 2);
@@ -90,13 +98,20 @@ export class Dust {
       ['look', this.look],
       ['tint', this.tint],
     ] as const)
-      g.setAttribute(name, new BufferAttribute(array, 3).setUsage(DynamicDrawUsage));
+      g.setAttribute(
+        name,
+        new BufferAttribute(array, 3).setUsage(DynamicDrawUsage),
+      );
     this.points = new Points(
       g,
       new ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        uniforms: { uHeight: { value: 720 }, uDay: air.uDay, uSunColor: air.uSunColor },
+        uniforms: {
+          uHeight: { value: 720 },
+          uDay: air.uDay,
+          uSunColor: air.uSunColor,
+        },
         vertexShader: `
           attribute vec3 look, tint; varying vec3 vTint; varying vec2 vLook; uniform float uHeight;
           void main(){ vTint = tint; vLook = look.yz; vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p;
@@ -117,7 +132,19 @@ export class Dust {
     parent.add(this.points);
   }
 
-  private one(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, grow: number, life: number, alpha: number, soft: number) {
+  private one(
+    x: number,
+    y: number,
+    z: number,
+    vx: number,
+    vy: number,
+    vz: number,
+    size: number,
+    grow: number,
+    life: number,
+    alpha: number,
+    soft: number,
+  ) {
     const i = this.next;
     this.next = (i + 1) % PUFFS;
     this.pos[i * 3] = x;
@@ -139,24 +166,63 @@ export class Dust {
   }
 
   /** A puff of dust where something hit loose ground; `dir` carries it along. */
-  puff(x: number, y: number, z: number, strength: number, color: number, dx = 0, dz = 0, random: () => number = Math.random) {
+  puff(
+    x: number,
+    y: number,
+    z: number,
+    strength: number,
+    color: number,
+    dx = 0,
+    dz = 0,
+    random: () => number = Math.random,
+  ) {
     this.color.set(color);
     const n = 3 + Math.round(strength * 6);
     for (let i = 0; i < n; i += 1) {
       const a = random() * Math.PI * 2,
         s = (0.25 + random() * 0.8) * strength;
-      this.one(x, y + 0.02, z, Math.cos(a) * s + dx * 0.25, 0.25 + random() * 0.7 * strength, Math.sin(a) * s + dz * 0.25,
-        0.05 + 0.08 * strength * random(), 0.35 + 0.5 * strength, 0.5 + random() * 0.6, 0.2 + 0.18 * strength, 1);
+      this.one(
+        x,
+        y + 0.02,
+        z,
+        Math.cos(a) * s + dx * 0.25,
+        0.25 + random() * 0.7 * strength,
+        Math.sin(a) * s + dz * 0.25,
+        0.05 + 0.08 * strength * random(),
+        0.35 + 0.5 * strength,
+        0.5 + random() * 0.6,
+        0.2 + 0.18 * strength,
+        1,
+      );
     }
   }
   /** Little solid bits: turf crumbs, sand, feather dust. */
-  crumbs(x: number, y: number, z: number, strength: number, color: number, random: () => number = Math.random) {
+  crumbs(
+    x: number,
+    y: number,
+    z: number,
+    strength: number,
+    color: number,
+    random: () => number = Math.random,
+  ) {
     this.color.set(color);
     const n = 4 + Math.round(strength * 7);
     for (let i = 0; i < n; i += 1) {
       const a = random() * Math.PI * 2,
         s = (0.5 + random() * 1.4) * strength;
-      this.one(x, y + 0.02, z, Math.cos(a) * s, 0.9 + random() * 1.8 * strength, Math.sin(a) * s, 0.009 + random() * 0.01, 0, 0.35 + random() * 0.35, 0.9, 0);
+      this.one(
+        x,
+        y + 0.02,
+        z,
+        Math.cos(a) * s,
+        0.9 + random() * 1.8 * strength,
+        Math.sin(a) * s,
+        0.009 + random() * 0.01,
+        0,
+        0.35 + random() * 0.35,
+        0.9,
+        0,
+      );
     }
   }
 
@@ -179,13 +245,18 @@ export class Dust {
       const k = i * 3;
       this.vel[k] = this.vel[k]! * slow;
       this.vel[k + 2] = this.vel[k + 2]! * slow;
-      this.vel[k + 1] = soft > 0.5 ? this.vel[k + 1]! * slow : this.vel[k + 1]! - 9.8 * dt;
+      this.vel[k + 1] =
+        soft > 0.5 ? this.vel[k + 1]! * slow : this.vel[k + 1]! - 9.8 * dt;
       this.pos[k] = this.pos[k]! + this.vel[k]! * dt;
       this.pos[k + 1] = this.pos[k + 1]! + this.vel[k + 1]! * dt;
       this.pos[k + 2] = this.pos[k + 2]! + this.vel[k + 2]! * dt;
       this.look[k] = this.look[k]! + this.grow[i]! * dt;
       const u = age / life;
-      this.look[k + 1] = this.dark[i]! * Math.min(1, age * 14) * (1 - u) * (soft > 0.5 ? 1 - u * 0.5 : 1);
+      this.look[k + 1] =
+        this.dark[i]! *
+        Math.min(1, age * 14) *
+        (1 - u) *
+        (soft > 0.5 ? 1 - u * 0.5 : 1);
     }
     const g = this.points.geometry;
     g.getAttribute('position').needsUpdate = true;
@@ -219,12 +290,16 @@ export class Streak {
     color = 0xffffff,
   ) {
     const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(this.pos, 3).setUsage(DynamicDrawUsage));
+    g.setAttribute(
+      'position',
+      new BufferAttribute(this.pos, 3).setUsage(DynamicDrawUsage),
+    );
     const fade = new Float32Array(N * 2);
     const index: number[] = [];
     for (let i = 0; i < N; i += 1) {
       fade[i * 2] = fade[i * 2 + 1] = 1 - i / (N - 1);
-      if (i) index.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2);
+      if (i)
+        index.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2);
     }
     g.setAttribute('fade', new BufferAttribute(fade, 1));
     g.setIndex(index);
@@ -234,7 +309,10 @@ export class Streak {
         transparent: true,
         depthWrite: false,
         side: DoubleSide,
-        uniforms: { uColor: { value: new Color(color) }, uStrength: { value: 0 } },
+        uniforms: {
+          uColor: { value: new Color(color) },
+          uStrength: { value: 0 },
+        },
         vertexShader: `attribute float fade; varying float vF; void main(){ vF = fade; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
         fragmentShader: `varying float vF; uniform vec3 uColor; uniform float uStrength; void main(){ gl_FragColor = vec4(uColor, vF * vF * uStrength); }`,
       }),
@@ -250,7 +328,14 @@ export class Streak {
     this.mesh.visible = false;
   }
 
-  update(dt: number, x: number, y: number, z: number, speed: number, camera: Camera) {
+  update(
+    dt: number,
+    x: number,
+    y: number,
+    z: number,
+    speed: number,
+    camera: Camera,
+  ) {
     const want = Math.max(0, Math.min(1, (speed - 7) / 18)) * this.strength;
     const u = this.mesh.material.uniforms.uStrength!;
     u.value += (want - (u.value as number)) * Math.min(1, dt * 10);
@@ -264,18 +349,29 @@ export class Streak {
     path[0] = x;
     path[1] = y;
     path[2] = z;
-    for (let i = this.filled; i < N; i += 1) path.copyWithin(i * 3, (this.filled - 1) * 3, this.filled * 3);
+    for (let i = this.filled; i < N; i += 1)
+      path.copyWithin(i * 3, (this.filled - 1) * 3, this.filled * 3);
     this.mesh.visible = (u.value as number) > 0.01;
     if (!this.mesh.visible) return;
     for (let i = 0; i < N; i += 1) {
       const a = Math.max(0, i - 1) * 3,
         b = Math.min(N - 1, i + 1) * 3,
         k = i * 3;
-      side.set(path[a]! - path[b]!, path[a + 1]! - path[b + 1]!, path[a + 2]! - path[b + 2]!);
-      to.set(path[k]! - camera.position.x, path[k + 1]! - camera.position.y, path[k + 2]! - camera.position.z);
+      side.set(
+        path[a]! - path[b]!,
+        path[a + 1]! - path[b + 1]!,
+        path[a + 2]! - path[b + 2]!,
+      );
+      to.set(
+        path[k]! - camera.position.x,
+        path[k + 1]! - camera.position.y,
+        path[k + 2]! - camera.position.z,
+      );
       side.cross(to);
       const l = side.length();
-      side.multiplyScalar(l > 1e-6 ? (this.radius * (1 - (i / N) * 0.75)) / l : 0);
+      side.multiplyScalar(
+        l > 1e-6 ? (this.radius * (1 - (i / N) * 0.75)) / l : 0,
+      );
       const o = i * 6;
       this.pos[o] = path[k]! + side.x;
       this.pos[o + 1] = path[k + 1]! + side.y;

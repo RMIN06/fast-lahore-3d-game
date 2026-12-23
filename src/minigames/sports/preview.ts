@@ -22,7 +22,7 @@ import type { Motion, Stance } from './athlete';
 import * as motions from './motion';
 import { Players } from './players';
 import { Workshop, trianglesOf } from './props';
-import type { Stage } from './stage';
+import { Stage } from './stage';
 
 const params = new URLSearchParams(location.search);
 installHaze();
@@ -38,11 +38,21 @@ renderer.setSize(innerWidth, innerHeight);
 document.body.append(renderer.domElement);
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0xccc4b8, 0.004);
-const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.02, 500);
+const camera = new THREE.PerspectiveCamera(
+  50,
+  innerWidth / innerHeight,
+  0.02,
+  500,
+);
 scene.add(makeSky());
 const sky = new THREE.Scene();
 sky.add(makeSky());
-scene.environment = new THREE.PMREMGenerator(renderer).fromScene(sky, 0, 0.1, 1000).texture;
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(
+  sky,
+  0,
+  0.1,
+  1000,
+).texture;
 scene.environmentIntensity = 0.75;
 const sun = new THREE.DirectionalLight(air.uSunColor.value, 5.2);
 sun.castShadow = true;
@@ -51,10 +61,20 @@ sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.02;
 scene.add(sun, sun.target);
 const light = (x: number, z: number, r: number) => {
-  Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 200 });
+  Object.assign(sun.shadow.camera, {
+    left: -r,
+    right: r,
+    top: r,
+    bottom: -r,
+    near: 1,
+    far: 200,
+  });
   sun.shadow.camera.updateProjectionMatrix();
   sun.target.position.set(x, 0, z);
-  sun.position.copy(air.uSunDir.value).multiplyScalar(80).add(sun.target.position);
+  sun.position
+    .copy(air.uSunDir.value)
+    .multiplyScalar(80)
+    .add(sun.target.position);
 };
 
 const api: Record<string, unknown> = { THREE, scene, camera, renderer };
@@ -63,7 +83,15 @@ api.draw = () => {
   renderer.render(scene, camera);
   return renderer.info.render.triangles;
 };
-api.cam = (x: number, y: number, z: number, tx: number, ty: number, tz: number, fov = 50) => {
+api.cam = (
+  x: number,
+  y: number,
+  z: number,
+  tx: number,
+  ty: number,
+  tz: number,
+  fov = 50,
+) => {
   camera.position.set(x, y, z);
   camera.fov = fov;
   camera.updateProjectionMatrix();
@@ -102,8 +130,18 @@ if (params.has('gear')) {
     table: shop.table(0.76),
   };
   api.items = items;
-  api.triangles = Object.fromEntries(Object.entries(items).map(([k, o]) => [k, trianglesOf(o)]));
-  const put = (k: string, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => {
+  api.triangles = Object.fromEntries(
+    Object.entries(items).map(([k, o]) => [k, trianglesOf(o)]),
+  );
+  const put = (
+    k: string,
+    x: number,
+    y: number,
+    z: number,
+    rx = 0,
+    ry = 0,
+    rz = 0,
+  ) => {
     items[k]!.position.set(x, y, z);
     items[k]!.rotation.set(rx, ry, rz);
     scene.add(items[k]!);
@@ -158,14 +196,23 @@ if (pose) {
   await players.ready;
   const held = params.get('hold') as 'racket' | 'paddle' | 'bat' | null;
   if (held)
-    a.holdThing(held === 'racket' ? shop.racket(0xb2202a, 0xe9e6df) : held === 'paddle' ? shop.paddle() : shop.bat(0x8c2a22));
+    a.holdThing(
+      held === 'racket'
+        ? shop.racket(0xb2202a, 0xe9e6df)
+        : held === 'paddle'
+          ? shop.paddle()
+          : shop.bat(0x8c2a22),
+    );
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(30, 30).rotateX(-Math.PI / 2),
     new THREE.MeshStandardMaterial({ color: 0x7f8577, roughness: 0.9 }),
   );
   floor.receiveShadow = true;
   scene.add(floor, a.root);
-  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.03), new THREE.MeshBasicMaterial({ color: 0xff00ff }));
+  const dot = new THREE.Mesh(
+    new THREE.SphereGeometry(0.03),
+    new THREE.MeshBasicMaterial({ color: 0xff00ff }),
+  );
   scene.add(dot);
   light(0, 0, 3);
   a.place(0, 0, 0, 0);
@@ -210,17 +257,27 @@ if (pose) {
 }
 // ?game=badminton&mode=quick&parts=cafe: a real session with scripted input.
 const game = params.get('game');
+// No walking player here, so no walls for them either.
+Stage.prototype.enclose = () => {};
 if (game) {
   const { campus } = loadCampus(campusJson, { mode: 'site-plan' });
   const layouts = interiorLayouts(campus);
   const def = minigamesJson.games.find((g) => g.id === game)!;
-  const venue = venueOf(campus, layouts, def.venue as { area?: string; space?: string })!;
+  const venue = venueOf(
+    campus,
+    layouts,
+    def.venue as { area?: string; space?: string },
+  )!;
   const holder = new THREE.Group();
   holder.name = 'minigame';
   scene.add(holder);
   const input = new InputState();
   input.setContext('minigame');
-  const me = { feet: [venue.center[0], venue.y, venue.center[1]] as Vec3, yaw: 0, pitch: 0 };
+  const me = {
+    feet: [venue.center[0], venue.y, venue.center[1]] as Vec3,
+    yaw: 0,
+    pitch: 0,
+  };
   if (!params.has('parts')) {
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2),
@@ -273,7 +330,13 @@ if (game) {
   };
   const at = new THREE.Vector3();
   /** n pictures, `every` seconds apart, in a grid. */
-  api.film = (n: number, cols: number, every: number, script?: Script, view?: number[]) => {
+  api.film = (
+    n: number,
+    cols: number,
+    every: number,
+    script?: Script,
+    view?: number[],
+  ) => {
     const rows = Math.ceil(n / cols),
       w = innerWidth / cols,
       h = innerHeight / rows;

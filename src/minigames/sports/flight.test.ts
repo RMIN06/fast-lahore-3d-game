@@ -55,12 +55,18 @@ describe('ball flight', () => {
   });
   test('topspin dips and kicks forward, backspin floats', () => {
     // Flying along +x: topspin turns about −z.
-    const top = new Flight(BALLS.tabletennis).place(0, 1, 0).launch(8, 1, 0, 0, 0, -250);
-    const back = new Flight(BALLS.tabletennis).place(0, 1, 0).launch(8, 1, 0, 0, 0, 250);
+    const top = new Flight(BALLS.tabletennis)
+      .place(0, 1, 0)
+      .launch(8, 1, 0, 0, 0, -250);
+    const back = new Flight(BALLS.tabletennis)
+      .place(0, 1, 0)
+      .launch(8, 1, 0, 0, 0, 250);
     run(top, 0.25);
     run(back, 0.25);
     expect(top.y).toBeLessThan(back.y - 0.1);
-    const a = new Flight(BALLS.tabletennis).place(0, 0.02, 0).launch(4, -2, 0, 0, 0, -400);
+    const a = new Flight(BALLS.tabletennis)
+      .place(0, 0.02, 0)
+      .launch(4, -2, 0, 0, 0, -400);
     a.collide(0, 1, 0, 0.9, 0.25);
     expect(a.vx).toBeGreaterThan(4);
   });
@@ -85,16 +91,26 @@ describe('ball flight', () => {
       [BALLS.cricket, [40, 0, 20], 3, [0, 0, 0]],
     ] as const) {
       const f = new Flight(spec).place(0, 1.6, 0);
-      solveLaunch(f, target as unknown as Vec3, time, v, spin as unknown as Vec3);
+      solveLaunch(
+        f,
+        target as unknown as Vec3,
+        time,
+        v,
+        spin as unknown as Vec3,
+      );
       f.launch(v[0], v[1], v[2], spin[0], spin[1], spin[2]);
       f.floor = -100;
       run(f, time);
-      expect(Math.hypot(f.x - target[0], f.y - target[1], f.z - target[2])).toBeLessThan(0.06);
+      expect(
+        Math.hypot(f.x - target[0], f.y - target[1], f.z - target[2]),
+      ).toBeLessThan(0.06);
     }
   });
   test('the same second of play is the same at 20, 60 and 144 frames', () => {
     const ends = [20, 60, 144].map((fps) => {
-      const f = new Flight(BALLS.basketball).place(0, 2, 0).launch(5, 4, 1, 0, 3, 9);
+      const f = new Flight(BALLS.basketball)
+        .place(0, 2, 0)
+        .launch(5, 4, 1, 0, 3, 9);
       const t = new Ticker();
       let steps = 0;
       for (let i = 0; i < fps * 2; i += 1)
@@ -119,17 +135,28 @@ describe('ball flight', () => {
 
 describe('courts stand where the campus draws them', () => {
   const venue: Venue = {
-    id: 't', label: 't', y: 0, center: [0, 0], u: [1, 0], v: [0, 1], length: 1, width: 1,
+    id: 't',
+    label: 't',
+    y: 0,
+    center: [0, 0],
+    u: [1, 0],
+    v: [0, 1],
+    length: 1,
+    width: 1,
   };
   const point = (c: Court, a: number, b: number) => [
     c.center[0] + c.u[0] * a + c.v[0] * b,
     c.center[1] + c.u[1] * a + c.v[1] * b,
   ];
-  const solids: { x: number; z: number; h: number }[] = [...south.solids, ...cafe.solids];
+  const solids: { x: number; z: number; h: number }[] = [
+    ...south.solids,
+    ...cafe.solids,
+  ];
   /** A solid the world was exported with: this height, within 6 cm of a point. */
   const drawn = (p: number[], h: number) =>
     solids.some(
-      (s) => Math.abs(s.h - h) < 0.01 && Math.hypot(s.x - p[0]!, s.z - p[1]!) < 0.06,
+      (s) =>
+        Math.abs(s.h - h) < 0.01 && Math.hypot(s.x - p[0]!, s.z - p[1]!) < 0.06,
     );
   test('stumps', () => {
     const c = cricketCourt(venue);
@@ -145,14 +172,21 @@ describe('courts stand where the campus draws them', () => {
   test('futsal goals', () => {
     const c = futsalCourt(venue);
     for (const s of [-1, 1])
-      expect(drawn(point(c, s * (c.length / 2 + FUTSAL_GOAL.depth), 0), FUTSAL_GOAL.height)).toBe(true);
+      expect(
+        drawn(
+          point(c, s * (c.length / 2 + FUTSAL_GOAL.depth), 0),
+          FUTSAL_GOAL.height,
+        ),
+      ).toBe(true);
   });
   test('basketball posts', () => {
     const c = basketballCourt(venue);
-    for (const s of [-1, 1]) expect(drawn(point(c, s * hoopSpots(c).post, 0), 3)).toBe(true);
+    for (const s of [-1, 1])
+      expect(drawn(point(c, s * hoopSpots(c).post, 0), 3)).toBe(true);
   });
   test('badminton posts', () => {
     const c = badmintonCourt(venue);
-    for (const s of [-1, 1]) expect(drawn(point(c, 0, s * BADMINTON_NET.half), 1.6)).toBe(true);
+    for (const s of [-1, 1])
+      expect(drawn(point(c, 0, s * BADMINTON_NET.half), 1.6)).toBe(true);
   });
 });

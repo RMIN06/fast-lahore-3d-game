@@ -1,14 +1,17 @@
 import { describe, expect, test } from 'vitest';
 import {
+  BoxGeometry,
   BufferAttribute,
   BufferGeometry,
   Group,
   Mesh,
   MeshBasicMaterial,
 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BALLS, Flight, STEP } from './flight';
 import { Path } from './keeping';
 import { Net, catchBall } from './net';
+import { forSport } from './outfit';
 import type { Sheet } from './net';
 import { Workshop, trianglesOf } from './props';
 import { cutWorld } from './worldcut';
@@ -38,7 +41,8 @@ const wall = (cols: number, rows: number) =>
 /** How far the net hangs from its rest place at most. */
 const bulge = (n: Net) => {
   let most = 0;
-  for (let i = 2; i < n.p.length; i += 3) most = Math.max(most, Math.abs(n.p[i]!));
+  for (let i = 2; i < n.p.length; i += 3)
+    most = Math.max(most, Math.abs(n.p[i]!));
   return most;
 };
 
@@ -136,9 +140,7 @@ describe('pieces the campus already shows', () => {
     part.name = 'part:south';
     part.add(new Mesh(g, material));
     world.add(part, game);
-    const boxes = [
-      { center: [0, 0, 0], u: [1, 0], half: [1, 1, 1] } as const,
-    ];
+    const boxes = [{ center: [0, 0, 0], u: [1, 0], half: [1, 1, 1] } as const];
     const cut = cutWorld(game, 'south', ['goal_net'], boxes, 'test');
     expect(cut.triangles).toBe(1);
     expect(Array.from(g.index!.array)).toEqual([3, 4, 5]);
@@ -161,5 +163,63 @@ describe('going after a ball', () => {
     const x = path.at[i * 3]!;
     expect(x).toBeGreaterThan(1.5);
     expect(Math.hypot(x - 4, 3) / 4).toBeLessThanOrEqual(i * path.gap);
+  });
+});
+
+describe('clothes for sport', () => {
+  /** A box from lo to hi; skin and shirt as the people's mask has them. */
+  const part = (lo: number[], hi: number[], skin = 0, shirt = 0) => {
+    const size = hi.map((h, i) => h - lo[i]!) as [number, number, number];
+    const g = new BoxGeometry(...size, 2, 8, 2);
+    g.translate(
+      ...(lo.map((l, i) => l + size[i]! / 2) as [number, number, number]),
+    );
+    const n = g.getAttribute('position').count;
+    const mask = new Float32Array(n * 4);
+    for (let i = 0; i < n; i += 1) mask.set([0.8, skin, shirt, 0], i * 4);
+    return g.setAttribute('mask', new BufferAttribute(mask, 4));
+  };
+  const body = (...parts: BufferGeometry[]) => {
+    const geometry = mergeGeometries(parts);
+    return { geometry, ranges: [{ start: 0, count: geometry.index!.count }] };
+  };
+  const joint = (name: string, k: number) =>
+    [
+      name.endsWith('_l') ? -0.12 : 0.12,
+      name.startsWith('calf') ? 0.5 : 0.94,
+      0,
+    ][k]!;
+  const shirt = part([-0.5, 0.92, -0.2], [0.5, 1.5, 0.05], 0, 1);
+  const trousers = part([-0.25, 0.05, -0.12], [0.25, 1.05, 0.1]);
+  const sack = part([-0.15, 1, 0.09], [0.15, 1.44, 0.26]);
+  const strap = part([0.09, 1.2, -0.16], [0.16, 1.54, 0.09]);
+
+  test('nobody plays with a backpack on', () => {
+    const plain = body(shirt, trousers);
+    // Nothing to change: the shared body itself is used.
+    expect(forSport(plain, joint).geometry).toBe(plain.geometry);
+    const loaded = body(shirt, trousers, sack, strap);
+    const { bag, ranges, geometry } = forSport(loaded, joint);
+    expect(bag).toBe(true);
+    expect(geometry).not.toBe(loaded.geometry);
+    expect(ranges[0]!.count).toBe(plain.ranges[0]!.count);
+  });
+
+  test('under a long kameez the trousers are slimmer, below the hem as before', () => {
+    const kameez = part([-0.5, 0.55, -0.2], [0.5, 1.5, 0.15], 0, 1);
+    const dressed = body(kameez, trousers);
+    const { bag, geometry, ranges } = forSport(dressed, joint);
+    expect(bag).toBe(false);
+    expect(ranges[0]!.count).toBeLessThan(dressed.ranges[0]!.count);
+    const was = dressed.geometry.getAttribute('position'),
+      now = geometry.getAttribute('position');
+    let slimmer = 0;
+    for (let i = kameez.getAttribute('position').count; i < now.count; i += 1) {
+      const moved = Math.abs(now.getZ(i) - was.getZ(i));
+      if (was.getY(i) < 0.5) expect(moved).toBe(0);
+      else if (was.getY(i) < 0.7 && Math.abs(was.getZ(i)) > 0.09)
+        slimmer = Math.max(slimmer, moved);
+    }
+    expect(slimmer).toBeGreaterThan(0.03);
   });
 });

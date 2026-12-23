@@ -58,7 +58,12 @@ const SPEED = 5.4;
 const CLAY = 0xb8a079;
 
 /** The outfield takes more out of the ball than the hard pitch. */
-const GRASS: BallSpec = { ...BALLS.cricket, bounce: 0.34, grip: 0.5, roll: 2.1 };
+const GRASS: BallSpec = {
+  ...BALLS.cricket,
+  bounce: 0.34,
+  grip: 0.5,
+  roll: 2.1,
+};
 
 /** Running between the wickets with the bat in one hand. */
 const RUN_WITH_BAT: Stance = {
@@ -79,8 +84,12 @@ const RUN_WITH_BAT: Stance = {
 function bowlerSpeed(t: number) {
   const gather = RUNUP - BOWL.contact;
   if (t < gather) return SPEED * Math.min(1, (t / 0.75) ** 0.8);
-  if (t < RUNUP) return SPEED + (2.0 - SPEED) * Math.min(1, (t - gather) / 0.42);
-  return Math.max(0, 2.6 * (1 - (t - RUNUP - 0.35) / 1.1)) * (t < RUNUP + 0.35 ? 0.75 : 1);
+  if (t < RUNUP)
+    return SPEED + (2.0 - SPEED) * Math.min(1, (t - gather) / 0.42);
+  return (
+    Math.max(0, 2.6 * (1 - (t - RUNUP - 0.35) / 1.1)) *
+    (t < RUNUP + 0.35 ? 0.75 : 1)
+  );
 }
 const RUN = (() => {
   let d = 0;
@@ -160,7 +169,9 @@ class Batting implements Session {
     stage.cut(
       'south',
       ['cream'],
-      [-1, 1].map((e) => stage.box(e * this.half, 0, court.y + 0.4, [0.14, 0.5, 0.24])),
+      [-1, 1].map((e) =>
+        stage.box(e * this.half, 0, court.y + 0.4, [0.14, 0.5, 0.24]),
+      ),
       'cricket',
     );
     for (const end of [-1, 1]) {
@@ -178,22 +189,40 @@ class Batting implements Session {
     this.streak = stage.streak(BALLS.cricket.radius, 0xffe9e0);
     this.streak.strength = 0.32;
 
-    this.you = stage.athlete('cricket-you', stage.avatar.outfitColor, BAT_READY, 'you');
+    this.you = stage.athlete(
+      'cricket-you',
+      stage.avatar.outfitColor,
+      BAT_READY,
+      'you',
+    );
     this.you.holdThing(shop.bat(0x8c2a22));
     this.pads(this.you);
-    this.you.wear(shop.helmet(0.104, 0x16324f), 'head', undefined, new Vector3(0, 0.062, -0.002));
-    this.partner = stage.athlete('cricket-partner', '#5f86a8', RUN_WITH_BAT, 'near');
-    this.partner.wear(shop.helmet(0.104, 0x16324f), 'head', undefined, new Vector3(0, 0.062, -0.002));
+    this.you.wear(
+      shop.helmet(0.104, 0x16324f),
+      'head',
+      undefined,
+      new Vector3(0, 0.062, -0.002),
+    );
+    this.partner = stage.athlete('cricket-partner', '#5f86a8', RUN_WITH_BAT);
+    this.partner.wear(
+      shop.helmet(0.104, 0x16324f),
+      'head',
+      undefined,
+      new Vector3(0, 0.062, -0.002),
+    );
     this.partner.holdThing(shop.bat(0x2a4a7a));
     this.pads(this.partner);
     const whites = '#e8e6dc';
     this.bowler = stage.athlete('cricket-bowler', whites, EASY);
-    this.keeper = stage.athlete('cricket-keeper', whites, CROUCH, 'near');
+    this.keeper = stage.athlete('cricket-keeper', whites, CROUCH);
     this.pads(this.keeper, true);
     this.umpire = stage.athlete('cricket-umpire', '#2b3138', EASY);
     CRICKET.fielders.list.forEach((f, i) => {
       // The first of the list is the keeper.
-      const who = i === 0 ? this.keeper : stage.athlete(`cricket-field-${i}`, whites, FIELD_READY);
+      const who =
+        i === 0
+          ? this.keeper
+          : stage.athlete(`cricket-field-${i}`, whites, FIELD_READY);
       const home = stage.p(this.half - f[0]!, -f[1]!);
       this.field.push(who);
       this.homes.push(home);
@@ -207,9 +236,16 @@ class Batting implements Session {
 
   private pads(who: Athlete, keeps = false) {
     const { shop } = this.stage;
-    for (const [s, k] of [['l', -1], ['r', 1]] as const) {
+    for (const [s, k] of [
+      ['l', -1],
+      ['r', 1],
+    ] as const) {
       who.wear(shop.pad(0.43, k), `calf_${s}`, `foot_${s}`);
-      who.wear(keeps ? shop.keeperGlove(k) : shop.glove(k), `hand_${s}`, `middle_01_${s}`);
+      who.wear(
+        keeps ? shop.keeperGlove(k) : shop.glove(k),
+        `hand_${s}`,
+        `middle_01_${s}`,
+      );
     }
   }
 
@@ -217,7 +253,13 @@ class Batting implements Session {
     const { stage, half, crease } = this;
     const away = stage.yaw,
       home = stage.yaw + Math.PI;
-    const put = (who: Athlete, a: number, b: number, yaw: number, stance: Stance) => {
+    const put = (
+      who: Athlete,
+      a: number,
+      b: number,
+      yaw: number,
+      stance: Stance,
+    ) => {
       stage.p(a, b, 0, p);
       who.stand(stance);
       who.place(p.x, stage.court.y, p.z, yaw);
@@ -228,7 +270,13 @@ class Batting implements Session {
     this.swingAt = undefined;
     this.hitAt = Infinity;
     this.outcome = undefined;
-    this.bounced = this.passed = this.straight = this.catching = this.thrown = this.crossed = false;
+    this.bounced =
+      this.passed =
+      this.straight =
+      this.catching =
+      this.thrown =
+      this.crossed =
+        false;
     this.chaser = -1;
     this.runs = this.leg = 0;
     this.ball.spec = BALLS.cricket;
@@ -242,7 +290,13 @@ class Batting implements Session {
       const h = this.homes[i]!;
       const a = stage.a(h.x, h.z),
         b = stage.b(h.x, h.z);
-      put(this.field[i]!, a, b, i === 0 ? home : stage.yawTo(a, b, crease, 0), i === 0 ? CROUCH : FIELD_READY);
+      put(
+        this.field[i]!,
+        a,
+        b,
+        i === 0 ? home : stage.yawTo(a, b, crease, 0),
+        i === 0 ? CROUCH : FIELD_READY,
+      );
       this.goals[i]!.copy(h);
     }
     this.goals.at(-1)!.copy(this.homes.at(-1)!);
@@ -276,7 +330,10 @@ class Batting implements Session {
     stage.p(this.meetA, 0, 0, q);
     const { u } = stage.court;
     // Pace so that it reaches the bat exactly when the rules say.
-    let time = CONTACT * ((this.meetA - length + this.crease) / (this.meetA + this.crease)) * 0.96;
+    let time =
+      CONTACT *
+      ((this.meetA - length + this.crease) / (this.meetA + this.crease)) *
+      0.96;
     for (let i = 0; i < 5; i += 1) {
       solveLaunch(ball, target, time, v);
       plan.spec = ball.spec;
@@ -297,14 +354,43 @@ class Batting implements Session {
   private onGround(speed: number) {
     const { stage, ball } = this;
     if (speed < 0.5) return;
-    const onPitch = Math.abs(stage.b(ball.x, ball.z)) < 1.4 && Math.abs(stage.a(ball.x, ball.z)) < this.half + 1;
-    stage.sound('ball-bounce', ball, { ball: 'cricket', surface: onPitch ? 'clay' : 'grass', strength: Math.min(1, speed / 9) });
-    if (onPitch) stage.dust.puff(ball.x, stage.court.y, ball.z, Math.min(0.8, speed / 9), CLAY, ball.vx * 0.12, ball.vz * 0.12, this.ctx.random);
-    else if (speed > 2.5) stage.dust.crumbs(ball.x, stage.court.y, ball.z, 0.35, 0x6f7a3c, this.ctx.random);
+    const onPitch =
+      Math.abs(stage.b(ball.x, ball.z)) < 1.4 &&
+      Math.abs(stage.a(ball.x, ball.z)) < this.half + 1;
+    stage.sound('ball-bounce', ball, {
+      ball: 'cricket',
+      surface: onPitch ? 'clay' : 'grass',
+      strength: Math.min(1, speed / 9),
+    });
+    if (onPitch)
+      stage.dust.puff(
+        ball.x,
+        stage.court.y,
+        ball.z,
+        Math.min(0.8, speed / 9),
+        CLAY,
+        ball.vx * 0.12,
+        ball.vz * 0.12,
+        this.ctx.random,
+      );
+    else if (speed > 2.5)
+      stage.dust.crumbs(
+        ball.x,
+        stage.court.y,
+        ball.z,
+        0.35,
+        0x6f7a3c,
+        this.ctx.random,
+      );
     if (this.phase !== 'delivery' || this.bounced) return;
     this.bounced = true;
     // Off the seam: on to the stumps or past the off stump.
-    if (this.swingAt !== undefined && this.swingAt - FLIGHT < -0.28 && this.luck < 0.5) this.straight = true;
+    if (
+      this.swingAt !== undefined &&
+      this.swingAt - FLIGHT < -0.28 &&
+      this.luck < 0.5
+    )
+      this.straight = true;
     const a = stage.a(ball.x, ball.z),
       b = stage.b(ball.x, ball.z);
     const { u, v: across } = stage.court;
@@ -329,7 +415,8 @@ class Batting implements Session {
     }
     const o = (this.outcome = battingOutcome(error, () => this.luck));
     let motion = BAT_DRIVE;
-    if (o.out === 'bowled' || o.label === 'Swing and a miss') this.kind = o.out ? 'bowled' : 'miss';
+    if (o.out === 'bowled' || o.label === 'Swing and a miss')
+      this.kind = o.out ? 'bowled' : 'miss';
     else if (o.out === 'caught') this.kind = error < 0 ? 'skied' : 'nick';
     else if (o.runs === 6) this.kind = 'six';
     else this.kind = 'ground';
@@ -342,8 +429,13 @@ class Batting implements Session {
     // A late one is met just in front of the stumps.
     const { u } = this.stage.court,
       { ball } = this;
-    const gone = (this.half - 0.06 - this.stage.a(ball.x, ball.z)) / Math.max(1, ball.vx * u[0] + ball.vz * u[1]);
-    this.hitAt = Math.max(CONTACT, this.t + Math.min(0.035, Math.max(0.004, gone)));
+    const gone =
+      (this.half - 0.06 - this.stage.a(ball.x, ball.z)) /
+      Math.max(1, ball.vx * u[0] + ball.vz * u[1]);
+    this.hitAt = Math.max(
+      CONTACT,
+      this.t + Math.min(0.035, Math.max(0.004, gone)),
+    );
     you.playFor(motion, this.hitAt - this.t);
     you.aiming = true;
   }
@@ -363,7 +455,9 @@ class Batting implements Session {
     plan.spec = GRASS;
     for (let i = 0; i < 12; i += 1) {
       const s = (low + high) / 2;
-      plan.copy(ball).launch(dx * s * Math.cos(up), s * Math.sin(up), dz * s * Math.cos(up));
+      plan
+        .copy(ball)
+        .launch(dx * s * Math.cos(up), s * Math.sin(up), dz * s * Math.cos(up));
       let d = 0;
       for (let n = 0; n < 900 && d < reach; n += 1) {
         plan.step(1 / 120);
@@ -374,7 +468,14 @@ class Batting implements Session {
       else low = s;
     }
     const s = high;
-    ball.launch(dx * s * Math.cos(up), s * Math.sin(up), dz * s * Math.cos(up), dz * 40, 0, -dx * 40);
+    ball.launch(
+      dx * s * Math.cos(up),
+      s * Math.sin(up),
+      dz * s * Math.cos(up),
+      dz * 40,
+      0,
+      -dx * 40,
+    );
   }
 
   /** Free of fielders: the best of a few directions. */
@@ -389,7 +490,8 @@ class Batting implements Session {
       let near = 9;
       for (let k = 1; k < this.field.length; k += 1) {
         const h = this.homes[k]!;
-        const d = Math.atan2(stage.b(h.x, h.z) - b0, a0 - stage.a(h.x, h.z)) - angle;
+        const d =
+          Math.atan2(stage.b(h.x, h.z) - b0, a0 - stage.a(h.x, h.z)) - angle;
         near = Math.min(near, Math.abs(Math.atan2(Math.sin(d), Math.cos(d))));
       }
       const s = gap ? near : -near;
@@ -411,7 +513,10 @@ class Batting implements Session {
     const where = { x: ball.x, y: ball.y, z: ball.z };
     if (this.kind === 'nick' || (this.kind === 'ground' && e > 0.18))
       stage.sound('cricket-edge', where, { strength: 0.8 });
-    else stage.sound('cricket-bat', where, { strength: clamp(1 - e * 2.4, 0.35, 1) });
+    else
+      stage.sound('cricket-bat', where, {
+        strength: clamp(1 - e * 2.4, 0.35, 1),
+      });
     ball.spec = GRASS;
     // Early goes to the leg side, late behind point.
     const lean = clamp(-error / 0.18, -1, 1);
@@ -435,8 +540,14 @@ class Batting implements Session {
     } else if (this.kind === 'nick') {
       // A touch: hardly turned, straight into the gloves.
       const w = this.homes[0]!;
-      stage.p(stage.a(w.x, w.z) - 0.45, stage.b(w.x, w.z) - 0.25, 0.8, p).toArray(target);
-      this.due = clamp(p.distanceTo(q.set(ball.x, ball.y, ball.z)) / 13, 0.18, 0.4);
+      stage
+        .p(stage.a(w.x, w.z) - 0.45, stage.b(w.x, w.z) - 0.25, 0.8, p)
+        .toArray(target);
+      this.due = clamp(
+        p.distanceTo(q.set(ball.x, ball.y, ball.z)) / 13,
+        0.18,
+        0.4,
+      );
       solveLaunch(ball, target, this.due, v);
       ball.launch(...v);
       this.toKeeper();
@@ -446,7 +557,12 @@ class Batting implements Session {
     } else if (o.runs > 0) {
       const angle = this.gap(-1 + lean * 0.9, 1 + lean * 0.9, true);
       const d = this.edge(angle);
-      this.along(angle, d * (o.runs === 2 ? 0.86 : 0.66), 0.4, 0.06 + ctx.random() * 0.12);
+      this.along(
+        angle,
+        d * (o.runs === 2 ? 0.86 : 0.66),
+        0.4,
+        0.06 + ctx.random() * 0.12,
+      );
     } else {
       const angle = this.gap(-0.7 + lean * 0.5, 0.7 + lean * 0.5, false);
       this.along(angle, 9 + ctx.random() * 6, 0.4, 0.05);
@@ -461,11 +577,24 @@ class Batting implements Session {
   /** Metres to the edge of the field, seen from the bat. */
   private edge(angle: number) {
     const { stage, ball } = this;
-    return toEdge(stage.court, stage.a(ball.x, ball.z), stage.b(ball.x, ball.z), -Math.cos(angle), Math.sin(angle));
+    return toEdge(
+      stage.court,
+      stage.a(ball.x, ball.z),
+      stage.b(ball.x, ball.z),
+      -Math.cos(angle),
+      Math.sin(angle),
+    );
   }
   private to(angle: number, d: number, h: number, time: number) {
     const { stage, ball } = this;
-    stage.p(stage.a(ball.x, ball.z) - Math.cos(angle) * d, stage.b(ball.x, ball.z) + Math.sin(angle) * d, h, p).toArray(target);
+    stage
+      .p(
+        stage.a(ball.x, ball.z) - Math.cos(angle) * d,
+        stage.b(ball.x, ball.z) + Math.sin(angle) * d,
+        h,
+        p,
+      )
+      .toArray(target);
     solveLaunch(ball, target, time, v);
     ball.launch(...v, 30, 0, 15);
   }
@@ -475,7 +604,13 @@ class Batting implements Session {
     let best = Infinity;
     for (let k = 1; k < this.field.length; k += 1) {
       const f = this.field[k]!;
-      const i = this.path.meet(f.at.x, f.at.z, k === this.field.length - 1 ? 4.6 : 6.2, 1.1, 0.3);
+      const i = this.path.meet(
+        f.at.x,
+        f.at.z,
+        k === this.field.length - 1 ? 4.6 : 6.2,
+        1.1,
+        0.3,
+      );
       if (i < best) {
         best = i;
         this.chaser = k;
@@ -496,7 +631,21 @@ class Batting implements Session {
     this.phase = 'result';
     this.t = 0;
     this.wait =
-      o.out === 'caught' ? (this.kind === 'nick' ? 2.6 : 3.9) : o.out ? 2.6 : o.runs === 6 ? 3.6 : o.runs === 4 ? 3.2 : o.runs === 2 ? 5.4 : o.runs === 1 ? 3.3 : 2;
+      o.out === 'caught'
+        ? this.kind === 'nick'
+          ? 2.6
+          : 3.9
+        : o.out
+          ? 2.6
+          : o.runs === 6
+            ? 3.6
+            : o.runs === 4
+              ? 3.2
+              : o.runs === 2
+                ? 5.4
+                : o.runs === 1
+                  ? 3.3
+                  : 2;
   }
 
   private bowl() {
@@ -533,7 +682,9 @@ class Batting implements Session {
       }
       if (!this.passed && a > this.half - 0.03) {
         this.passed = true;
-        const hits = this.outcome ? this.outcome.out === 'bowled' : this.straight;
+        const hits = this.outcome
+          ? this.outcome.out === 'bowled'
+          : this.straight;
         if (hits) {
           this.outcome ??= battingOutcome(undefined, () => this.luck);
           this.kind = 'bowled';
@@ -550,7 +701,8 @@ class Batting implements Session {
         // The rope stops what runs over it.
         const hit = ball.hitFence(stage.court.edge, 0.6, 0.15);
         if (hit > 0 && !this.crossed) this.over();
-      } else if (this.kind === 'six' && !this.crossed && this.outside()) this.over();
+      } else if (this.kind === 'six' && !this.crossed && this.outside())
+        this.over();
     }
   }
   private outside() {
@@ -565,7 +717,9 @@ class Batting implements Session {
     const { stage } = this;
     this.crossed = true;
     if (!this.last || this.last.runs < 4) return;
-    stage.sound('applause', this.you.at, { strength: this.last.runs === 6 ? 0.9 : 0.6 });
+    stage.sound('applause', this.you.at, {
+      strength: this.last.runs === 6 ? 0.9 : 0.6,
+    });
     this.umpire.play(this.last.runs === 6 ? SIGNAL_SIX : SIGNAL_FOUR);
     this.partner.play(CHEER);
   }
@@ -590,7 +744,11 @@ class Batting implements Session {
     for (const who of stage.athletes) who.look.set(eye.x, height, eye.z);
 
     // The bowler runs in, gathers, bowls and follows through.
-    if (this.phase === 'runup' || (this.kind !== 'ground' && !this.last) || this.phase === 'delivery') {
+    if (
+      this.phase === 'runup' ||
+      (this.kind !== 'ground' && !this.last) ||
+      this.phase === 'delivery'
+    ) {
       const t = this.phase === 'runup' ? this.t : RUNUP + this.t;
       const s = bowlerSpeed(t);
       const off = t > RUNUP + 0.3 ? -0.5 * Math.min(1, s) : 0;
@@ -598,14 +756,32 @@ class Batting implements Session {
       bowler.face(dt, away);
       if (this.phase === 'runup') {
         stage.p(this.crease, 0, 1, bowler.look);
-        if (!bowler.busy && t >= RUNUP - BOWL.contact) bowler.play(BOWL, t - (RUNUP - BOWL.contact));
+        if (!bowler.busy && t >= RUNUP - BOWL.contact)
+          bowler.play(BOWL, t - (RUNUP - BOWL.contact));
       }
-      if (bowler.footfall > 1.4 && t > 0.8) stage.dust.puff(bowler.at.x, stage.court.y, bowler.at.z, 0.16, CLAY, 0, 0, this.ctx.random);
+      if (bowler.footfall > 1.4 && t > 0.8)
+        stage.dust.puff(
+          bowler.at.x,
+          stage.court.y,
+          bowler.at.z,
+          0.16,
+          CLAY,
+          0,
+          0,
+          this.ctx.random,
+        );
     }
 
     if (this.phase !== 'result') {
       // Backlift as the bowler lets go; the partner backs up.
-      if (this.phase === 'delivery' && !you.busy && this.swingAt === undefined && this.t > 0.2 && !this.passed) you.windUp(BAT_DRIVE, 0.15);
+      if (
+        this.phase === 'delivery' &&
+        !you.busy &&
+        this.swingAt === undefined &&
+        this.t > 0.2 &&
+        !this.passed
+      )
+        you.windUp(BAT_DRIVE, 0.15);
       if (this.passed) you.relax();
       if (this.phase === 'delivery') {
         stage.p(-this.crease + 0.7, 1.5, 0, p);
@@ -615,7 +791,14 @@ class Batting implements Session {
       you.push(dt, 0, 0);
       if (you.aiming && this.hitAt < Infinity) {
         const left = this.hitAt - this.t;
-        you.aim.set(ball.x + ball.vx * left, Math.max(stage.court.y + 0.1, ball.y + ball.vy * left - 4.9 * left * left), ball.z + ball.vz * left);
+        you.aim.set(
+          ball.x + ball.vx * left,
+          Math.max(
+            stage.court.y + 0.1,
+            ball.y + ball.vy * left - 4.9 * left * left,
+          ),
+          ball.z + ball.vz * left,
+        );
       }
     } else this.running(dt);
 
@@ -643,7 +826,8 @@ class Batting implements Session {
       const to = this.leg % 2 === 1 ? first : -first;
       stage.p(this.leg > runs ? -to : to, b, 0, p);
       const left = who.go(dt, p.x, p.z, 7.2, 11);
-      if (left > 0.5) who.face(dt, Math.atan2(-(p.x - who.at.x), -(p.z - who.at.z)), 11);
+      if (left > 0.5)
+        who.face(dt, Math.atan2(-(p.x - who.at.x), -(p.z - who.at.z)), 11);
       return left;
     };
     const left = goal(you, -this.crease - 0.1, 0.95);
@@ -673,18 +857,34 @@ class Batting implements Session {
     if (k === this.chaser && !this.holder) {
       const left = this.due - this.t;
       if (this.catching) {
-        const height = k === 0 ? clamp(ball.y + ball.vy * left - 4.9 * left * left - stage.court.y, 0.15, 1.6) : 1.5;
+        const height =
+          k === 0
+            ? clamp(
+                ball.y + ball.vy * left - 4.9 * left * left - stage.court.y,
+                0.15,
+                1.6,
+              )
+            : 1.5;
         const motion = k === 0 ? catchFor(height) : CATCH;
         const yaw = k === 0 ? stage.yaw + Math.PI : facing;
         p.set(ball.x + ball.vx * left, 0, ball.z + ball.vz * left);
-        if (k !== 0) p.fromArray(this.path.at, Math.min(59, Math.round(this.due / this.path.gap)) * 3);
+        if (k !== 0)
+          p.fromArray(
+            this.path.at,
+            Math.min(59, Math.round(this.due / this.path.gap)) * 3,
+          );
         standFor(who, motion, p.x, p.z, yaw, q);
         if (k === 0) q.lerp(who.at, 0.35);
         who.go(dt, q.x, q.z, 6);
         who.face(dt, yaw);
-        if (!who.busy && left < motion.contact) who.playFor(motion, Math.max(0.05, left));
+        if (!who.busy && left < motion.contact)
+          who.playFor(motion, Math.max(0.05, left));
         who.aiming = true;
-        who.aim.set(ball.x + ball.vx * left, ball.y + ball.vy * left - 4.9 * left * left, ball.z + ball.vz * left);
+        who.aim.set(
+          ball.x + ball.vx * left,
+          ball.y + ball.vy * left - 4.9 * left * left,
+          ball.z + ball.vz * left,
+        );
         if (left <= 0) this.taken(who, true);
         return;
       }
@@ -694,9 +894,19 @@ class Batting implements Session {
         who.go(dt, goal.x, goal.z, this.crossed ? 2 : 6.4);
       } else {
         const still = ball.rolling && ball.speed < 1.5;
-        who.go(dt, still ? ball.x : goal.x, still ? ball.z : goal.z, near < 1.4 ? 3.4 : 6.4);
+        who.go(
+          dt,
+          still ? ball.x : goal.x,
+          still ? ball.z : goal.z,
+          near < 1.4 ? 3.4 : 6.4,
+        );
       }
-      who.face(dt, near > 1.2 && who.vx * who.vx + who.vz * who.vz > 1 ? Math.atan2(-who.vx, -who.vz) : facing);
+      who.face(
+        dt,
+        near > 1.2 && who.vx * who.vx + who.vz * who.vz > 1
+          ? Math.atan2(-who.vx, -who.vz)
+          : facing,
+      );
       const low = ball.y - stage.court.y < 0.5;
       if (!who.busy && low && near < 1.15) {
         who.play(PICK_UP);
@@ -725,14 +935,20 @@ class Batting implements Session {
     if (this.phase === 'delivery') {
       // Past everything and into the gloves.
       const o = (this.outcome ??= battingOutcome(undefined, () => this.luck));
-      this.score(this.swingAt !== undefined && o.label === 'Left alone' ? { runs: 0, label: 'Swing and a miss' } : o);
+      this.score(
+        this.swingAt !== undefined && o.label === 'Left alone'
+          ? { runs: 0, label: 'Swing and a miss' }
+          : o,
+      );
       return;
     }
     if (this.last?.out === 'caught') this.joy();
   }
 
   private joy() {
-    for (const f of this.field) if (f !== this.holder?.who && !f.busy) f.play(CHEER, this.ctx.random() * 0.2);
+    for (const f of this.field)
+      if (f !== this.holder?.who && !f.busy)
+        f.play(CHEER, this.ctx.random() * 0.2);
     this.umpire.play(SIGNAL_OUT);
     if (!this.you.busy) this.you.play(DISMAY, 0, 0.9);
     this.stage.sound('applause', this.bowler.at, { strength: 0.45 });
@@ -770,7 +986,12 @@ class Batting implements Session {
       }
       stage.ticker.due(dt);
     } else {
-      if (this.phase === 'delivery' && this.swingAt === undefined && ctx.input.consume('primary')) this.swing();
+      if (
+        this.phase === 'delivery' &&
+        this.swingAt === undefined &&
+        ctx.input.consume('primary')
+      )
+        this.swing();
       const n = stage.ticker.due(dt);
       for (let i = 0; i < n; i += 1) this.step();
       if (this.phase === 'result' && this.t > this.wait) {
@@ -792,11 +1013,28 @@ class Batting implements Session {
     stage.show(shown, ball);
     stage.readable(shown, 6, 2.4);
     if (this.holder) this.streak.clear();
-    else this.streak.update(dt, shown.position.x, shown.position.y, shown.position.z, ball.speed, this.ctx.camera);
-    stage.spots.put(0, ball.x, stage.court.y, ball.z, 0.06, ball.y - stage.court.y, 0.55);
+    else
+      this.streak.update(
+        dt,
+        shown.position.x,
+        shown.position.y,
+        shown.position.z,
+        ball.speed,
+        this.ctx.camera,
+      );
+    stage.spots.put(
+      0,
+      ball.x,
+      stage.court.y,
+      ball.z,
+      0.06,
+      ball.y - stage.court.y,
+      0.55,
+    );
     for (let i = 0; i < 8; i += 1) {
       const m = stage.athletes[i];
-      if (m) stage.spots.put(i + 1, m.at.x, stage.court.y, m.at.z, 0.34, 0, 0.32);
+      if (m)
+        stage.spots.put(i + 1, m.at.x, stage.court.y, m.at.z, 0.34, 0, 0.32);
     }
   }
 
@@ -815,15 +1053,25 @@ class Batting implements Session {
         rate = 2.4;
       } else if (this.kind !== 'miss' && this.kind !== 'nick') {
         const f = this.holder?.who.at ?? ball;
-        look.set(f.x, this.holder ? stage.court.y + 1.2 : Math.max(ball.y, stage.court.y + 0.4), f.z);
+        look.set(
+          f.x,
+          this.holder
+            ? stage.court.y + 1.2
+            : Math.max(ball.y, stage.court.y + 0.4),
+          f.z,
+        );
         const d = look.distanceTo(at);
         fov = clamp(52 - d * 0.75, this.holder ? 22 : 27, 44);
         rate = 5.5;
         stage.p(this.half + 5.3, 0.78, 3.2, at);
         // A high ball stays in the upper half: the ground is never lost.
         const flat = Math.hypot(look.x - at.x, look.z - at.z);
-        if (this.kind === 'six' || this.kind === 'skied') fov = Math.max(fov, 40);
-        look.y = Math.min(look.y, at.y + flat * Math.tan(((fov / 2 - 5) * Math.PI) / 180));
+        if (this.kind === 'six' || this.kind === 'skied')
+          fov = Math.max(fov, 40);
+        look.y = Math.min(
+          look.y,
+          at.y + flat * Math.tan(((fov / 2 - 5) * Math.PI) / 180),
+        );
       }
     }
     stage.film(dt, at, look, fov, 3, rate);

@@ -101,7 +101,8 @@ const sport: RallySport = {
           o[3] = b + 10;
           o[4] = y;
         },
-        held: (c, r) => (c === 0 || c === 28 ? 1 : r === 0 ? 0.985 : r === 3 ? 0.9 : 0.3),
+        held: (c, r) =>
+          c === 0 || c === 28 ? 1 : r === 0 ? 0.985 : r === 3 ? 0.9 : 0.3,
         pull: 260,
         calm: 5,
         tight: 0.8,
@@ -131,7 +132,14 @@ const sport: RallySport = {
       let best = Infinity;
       for (let i = 0; i < 5; i += 1)
         for (let j = 0; j < 5; j += 1) {
-          stage.p(-s * (0.55 + i * 0.14), b * 0.2 + stage.b(flight.x, flight.z) * 0.6, TOP + 0.02, at).toArray(target);
+          stage
+            .p(
+              -s * (0.55 + i * 0.14),
+              b * 0.2 + stage.b(flight.x, flight.z) * 0.6,
+              TOP + 0.02,
+              at,
+            )
+            .toArray(target);
           solveLaunch(flight, target, 0.13 + j * 0.03, v, out.spin);
           plan.copy(flight).launch(...v, ...out.spin);
           plan.floor = stage.court.y + TOP;
@@ -143,7 +151,8 @@ const sport: RallySport = {
             const was = stage.a(plan.x, plan.z);
             plan.step();
             const now = stage.a(plan.x, plan.z);
-            if (was * now <= 0 && was !== now) clear = plan.y - stage.court.y - NET_TOP;
+            if (was * now <= 0 && was !== now)
+              clear = plan.y - stage.court.y - NET_TOP;
             if (falling && plan.vy > 0) {
               bounces += 1;
               second = now * s;
@@ -152,7 +161,8 @@ const sport: RallySport = {
             if (plan.vy < 0) falling = true;
           }
           const cost =
-            Math.abs(second - 0.85) + (clear < 0.04 ? 3 + (0.04 - clear) * 20 : clear * 0.9);
+            Math.abs(second - 0.85) +
+            (clear < 0.04 ? 3 + (0.04 - clear) * 20 : clear * 0.9);
           if (bounces === 2 && cost < best) {
             best = cost;
             out.v[0] = v[0];
@@ -189,7 +199,9 @@ const sport: RallySport = {
     const { stage } = g;
     topspin(g, s, 20, out.spin);
     if (kind === 'net') {
-      stage.p(0, across * 0.4, TOP + 0.07 + g.random() * 0.05, at).toArray(target);
+      stage
+        .p(0, across * 0.4, TOP + 0.07 + g.random() * 0.05, at)
+        .toArray(target);
       solveLaunch(g.flight, target, 0.26, out.v, out.spin);
     } else {
       stage.p(s * (L + 0.5), across * 0.7, TOP, at).toArray(target);
@@ -202,12 +214,17 @@ const sport: RallySport = {
     const a = stage.a(f.x, f.z),
       b = stage.b(f.x, f.z);
     const onTable = Math.abs(a) < L + 0.01 && Math.abs(b) < W + 0.01;
-    f.floor =
-      onTable && f.y > court.y + TOP - 0.02 ? court.y + TOP : court.y;
+    f.floor = onTable && f.y > court.y + TOP - 0.02 ? court.y + TOP : court.y;
     if (f.rolling && !onTable && f.floor > court.y) f.rolling = false;
     const was = stage.a(f.px, f.pz);
     const h = f.y - court.y;
-    if (was * a <= 0 && was !== a && Math.abs(b) < 0.915 && h < NET_TOP + 0.012 && h > TOP) {
+    if (
+      was * a <= 0 &&
+      was !== a &&
+      Math.abs(b) < 0.915 &&
+      h < NET_TOP + 0.012 &&
+      h > TOP
+    ) {
       const speed = f.speed;
       net.shake(f.x, f.y, f.z, 0.22, f.vx * 1.6, 0, f.vz * 1.6);
       const back = was < 0 ? -1 : 1;

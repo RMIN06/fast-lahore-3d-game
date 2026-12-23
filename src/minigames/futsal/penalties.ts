@@ -75,14 +75,20 @@ export class Penalties implements Session {
   /** Side of the dive, −1 … 1 as the kicker sees it. */
   private dive = 0;
   private hands = false;
-  private message = 'Your kick: aim with the mouse, hold left mouse and release';
+  private message =
+    'Your kick: aim with the mouse, hold left mouse and release';
   private done: MiniGameResult | undefined;
   private readonly half: number;
   /** The penalty mark on the court. */
   private readonly mark: number;
 
   constructor(private readonly ctx: MiniGameContext) {
-    const stage = (this.stage = new Stage(ctx, futsalCourt(ctx.venue), 4, true));
+    const stage = (this.stage = new Stage(
+      ctx,
+      futsalCourt(ctx.venue),
+      4,
+      true,
+    ));
     this.pitch = new Pitch(stage);
     this.half = this.pitch.half;
     this.mark = this.half - 6;
@@ -91,10 +97,15 @@ export class Penalties implements Session {
     stage.root.add(this.shown);
     this.ball.floor = stage.court.y;
     this.ball.onGround = (speed) => {
-      if (speed > 0.8) stage.sound('ball-bounce', this.ball, { ball: 'futsal', surface: 'turf', strength: clamp(speed / 8, 0.1, 0.8) });
+      if (speed > 0.8)
+        stage.sound('ball-bounce', this.ball, {
+          ball: 'futsal',
+          surface: 'turf',
+          strength: clamp(speed / 8, 0.1, 0.8),
+        });
     };
     this.you = stage.athlete('futsal-you', TEAM_COLORS[0], FUTSAL_READY, 'you');
-    this.keeper = stage.athlete('pen-keeper', KEEPER_COLORS[1], KEEPER_READY, 'near');
+    this.keeper = stage.athlete('pen-keeper', KEEPER_COLORS[1], KEEPER_READY);
     this.shooter = stage.athlete('pen-shooter', TEAM_COLORS[1], FUTSAL_READY);
     this.yourKick();
   }
@@ -208,13 +219,23 @@ export class Penalties implements Session {
     // Goals go inside the posts, wide ones clearly past them.
     const wide = Math.abs(this.aim) > 1;
     const b = wide
-      ? Math.sign(this.aim) * clamp(SIDE + 0.3 + (Math.abs(this.aim) - 1) * SIDE, 0, 3.4)
+      ? Math.sign(this.aim) *
+        clamp(SIDE + 0.3 + (Math.abs(this.aim) - 1) * SIDE, 0, 3.4)
       : this.aim * (SIDE - 0.17);
     stage.p(half + 0.05, b, this.high, p).toArray(target);
     solveLaunch(ball, target, AIR, v);
     ball.launch(...v, 6, 0, 6);
-    stage.sound('ball-kick', ball, { strength: clamp(0.5 + power * 0.5, 0, 1) });
-    stage.dust.crumbs(ball.x, stage.court.y, ball.z, 0.7, 0x24241f, this.ctx.random);
+    stage.sound('ball-kick', ball, {
+      strength: clamp(0.5 + power * 0.5, 0, 1),
+    });
+    stage.dust.crumbs(
+      ball.x,
+      stage.court.y,
+      ball.z,
+      0.7,
+      0x24241f,
+      this.ctx.random,
+    );
   }
 
   /** The keeper goes: to the ball when it is saved, else to the guess. */
@@ -235,7 +256,14 @@ export class Penalties implements Session {
     const right = -(b - stage.b(who.at.x, who.at.z));
     const wide = Math.abs(right);
     if (!saved && wide < 0.4) return;
-    const motion = wide < 0.42 ? (h < 0.85 ? SAVE_LOW : CATCH) : right > 0 ? DIVE_RIGHT : DIVE_LEFT;
+    const motion =
+      wide < 0.42
+        ? h < 0.85
+          ? SAVE_LOW
+          : CATCH
+        : right > 0
+          ? DIVE_RIGHT
+          : DIVE_LEFT;
     who.playFor(motion, Math.max(0.14, hit?.time ?? AIR));
     who.aiming = true;
     stage.p(a - 0.3, b, Math.max(0.14, h), who.aim);
@@ -261,7 +289,11 @@ export class Penalties implements Session {
     const away = Math.sign(stage.b(ball.x, ball.z)) || 1;
     const back = -(1.6 + this.ctx.random() * 2),
       side = away * (1.4 + this.ctx.random() * 2.4);
-    ball.launch(u[0] * back + w[0] * side, 0.8 + this.ctx.random() * 1.8, u[1] * back + w[1] * side);
+    ball.launch(
+      u[0] * back + w[0] * side,
+      0.8 + this.ctx.random() * 1.8,
+      u[1] * back + w[1] * side,
+    );
     stage.sound('ball-catch', ball, { strength: 1 });
   }
 
@@ -273,7 +305,8 @@ export class Penalties implements Session {
     for (let i = 0; i < n; i += 1) if (this.struck) this.fly();
     for (const who of stage.athletes) {
       who.look.set(ball.x, ball.y, ball.z);
-      if (this.struck || who !== (this.phase === 'flight' ? you : shooter)) who.push(dt, 0, 0, 7);
+      if (this.struck || who !== (this.phase === 'flight' ? you : shooter))
+        who.push(dt, 0, 0, 7);
     }
 
     if (this.phase === 'aim') {
@@ -285,11 +318,20 @@ export class Penalties implements Session {
         const outcome = penaltyOutcome(aim, dive, 0.6 - 0.3 * fired);
         this.pending = {
           scored: outcome === 'goal',
-          label: outcome === 'goal' ? 'GOAL!' : outcome === 'saved' ? 'Saved!' : 'Wide!',
+          label:
+            outcome === 'goal'
+              ? 'GOAL!'
+              : outcome === 'saved'
+                ? 'Saved!'
+                : 'Wide!',
         };
         this.aim = aim;
         this.dive = dive;
-        this.high = clamp(0.2 + fired * 0.7 + Math.max(0, ctx.player.pitch()) * 2.4, 0.15, 1.75);
+        this.high = clamp(
+          0.2 + fired * 0.7 + Math.max(0, ctx.player.pitch()) * 2.4,
+          0.15,
+          1.75,
+        );
         this.power = fired;
         this.phase = 'flight';
         this.timer = RUN_UP + 1.6;
@@ -314,7 +356,12 @@ export class Penalties implements Session {
         const outcome = penaltyOutcome(-aim, this.dive, 0.5);
         this.pending = {
           scored: outcome === 'goal',
-          label: outcome === 'goal' ? 'They scored' : outcome === 'saved' ? 'You saved it!' : 'They missed',
+          label:
+            outcome === 'goal'
+              ? 'They scored'
+              : outcome === 'saved'
+                ? 'You saved it!'
+                : 'They missed',
         };
         this.aim = aim;
         this.high = 0.3 + ctx.random() * 0.9;
@@ -360,7 +407,10 @@ export class Penalties implements Session {
       const you = goalsOf(this.shootout, 0),
         them = goalsOf(this.shootout, 1);
       this.done = {
-        summary: winner === 0 ? `You won the shootout ${you}–${them}` : `You lost the shootout ${you}–${them}`,
+        summary:
+          winner === 0
+            ? `You won the shootout ${you}–${them}`
+            : `You lost the shootout ${you}–${them}`,
         score: { you, them },
       };
       this.phase = 'over';
@@ -384,7 +434,14 @@ export class Penalties implements Session {
       stage.spots.put(i + 1, m.x, y, m.z, 0.34, 0, 0.32);
     }
     this.view(at, look);
-    stage.film(dt, at, look, this.phase === 'aim' || this.phase === 'flight' ? 46 : 60, 6, 10);
+    stage.film(
+      dt,
+      at,
+      look,
+      this.phase === 'aim' || this.phase === 'flight' ? 46 : 60,
+      6,
+      10,
+    );
   }
 
   /** Behind you: over the shoulder at the ball, or behind the goal net. */
@@ -395,7 +452,8 @@ export class Penalties implements Session {
       const turn = clamp(Math.atan2(Math.sin(yaw), Math.cos(yaw)), -0.7, 0.7);
       // The middle of the picture is the place on the goal line you aim at.
       const across = -Math.tan(turn) * (half - mark);
-      const h = 0.95 + Math.tan(clamp(ctx.player.pitch(), -0.25, 0.4)) * (half - mark);
+      const h =
+        0.95 + Math.tan(clamp(ctx.player.pitch(), -0.25, 0.4)) * (half - mark);
       stage.p(half, across, h, to);
       stage.p(mark - 4.3, 0.75 - across * 0.12, 1.95, from);
     } else {

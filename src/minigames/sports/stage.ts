@@ -38,8 +38,7 @@ export class Stage {
   readonly dust: Dust;
   readonly spots: Spots;
   /** The player's own look. */
-  readonly avatar =
-    useAppStore.getState().profile?.avatar ?? DEFAULT_AVATAR;
+  readonly avatar = useAppStore.getState().profile?.avatar ?? DEFAULT_AVATAR;
   /** three.js yaw looking along +u. */
   readonly yaw: number;
   readonly athletes: Athlete[] = [];
@@ -105,12 +104,12 @@ export class Stage {
 
   // ------------------------------------------------------------------ people
 
-  /** A player; 'you' has the look the player chose, 'near' is seen from close by. */
+  /** Somebody who plays; 'you' has the look the player chose. */
   athlete(
     id: string,
     shirt: string,
     stance: Stance,
-    role: 'you' | 'near' | 'far' = 'far',
+    role: 'you' | 'other' = 'other',
   ): Athlete {
     const you = role === 'you';
     const a = new Athlete(
@@ -119,7 +118,6 @@ export class Stage {
         body: you ? this.avatar.body : 'male',
         shirt,
         avatar: you ? this.avatar : undefined,
-        plain: role === 'near',
       }),
       stance,
     );
@@ -157,6 +155,37 @@ export class Stage {
     const { restore } = cutWorld(this.ctx.scene, part, materials, boxes, key);
     this.undo.push(restore);
     return restore;
+  }
+  /**
+   * Keeps the walking player on the court while the game runs: invisible
+   * walls along its edge, because the fence has open gates.
+   */
+  enclose(height = 3) {
+    const { R, world } = this.ctx;
+    const { edge, y } = this.court;
+    const mx = edge.reduce((n, p) => n + p[0], 0) / edge.length,
+      mz = edge.reduce((n, p) => n + p[1], 0) / edge.length;
+    const walls = edge.map((p, i) => {
+      const q = edge[(i + 1) % edge.length]!;
+      const dx = q[0] - p[0],
+        dz = q[1] - p[1],
+        l = Math.hypot(dx, dz);
+      const x = (p[0] + q[0]) / 2,
+        z = (p[1] + q[1]) / 2;
+      // The inner face stands on the edge.
+      const out = (x - mx) * dz - (z - mz) * dx > 0 ? 0.15 : -0.15;
+      const turn = Math.atan2(-dz, dx) / 2;
+      return world.createCollider(
+        R.ColliderDesc.cuboid(l / 2, height / 2, 0.15)
+          .setTranslation(
+            x + (dz / l) * out,
+            y + height / 2,
+            z - (dx / l) * out,
+          )
+          .setRotation({ x: 0, y: Math.sin(turn), z: 0, w: Math.cos(turn) }),
+      );
+    });
+    this.undo.push(() => walls.forEach((w) => world.removeCollider(w, false)));
   }
   box(
     a: number,

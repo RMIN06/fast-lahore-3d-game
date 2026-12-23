@@ -38,7 +38,10 @@ export interface Motion {
   /** Seconds to blend in and out. */
   fade?: [number, number];
   /** What meets the ball: a point on the held thing, a foot or the hands. */
-  meet?: { with: 'prop' | 'footR' | 'footL' | 'hands' | 'handR'; along?: number };
+  meet?: {
+    with: 'prop' | 'footR' | 'footL' | 'hands' | 'handR';
+    along?: number;
+  };
   tracks: Tracks;
 }
 
@@ -89,13 +92,18 @@ const mixTo = (v: Vector3, rows: number[][], t: number, w: number) => {
   v.y += (sample(rows, t, 2) - v.y) * w;
   v.z += (sample(rows, t, 3) - v.z) * w;
 };
-const pairTo = (p: [number, number], rows: number[][], t: number, w: number) => {
+const pairTo = (
+  p: [number, number],
+  rows: number[][],
+  t: number,
+  w: number,
+) => {
   p[0] += (sample(rows, t, 1) - p[0]) * w;
   p[1] += (sample(rows, t, 2) - p[1]) * w;
 };
 
 /** Moves posture `p` towards a motion at time t with weight w. */
-export function applyMotion(p: Posture, tracks: Tracks, t: number, w: number) {
+function applyMotion(p: Posture, tracks: Tracks, t: number, w: number) {
   for (let i = 0; i < VEC.length; i += 1) {
     const [key, of] = VEC[i]!;
     const rows = tracks[key];
@@ -199,21 +207,32 @@ export class Steps implements Feet {
     const cos = Math.cos(yaw),
       sin = Math.sin(yaw);
     this.landed = 0;
-    this.run += (smooth(clamp((speed - 1.9) / 1.9, 0, 1)) - this.run) * Math.min(1, dt * 8);
+    this.run +=
+      (smooth(clamp((speed - 1.9) / 1.9, 0, 1)) - this.run) *
+      Math.min(1, dt * 8);
     const moving = speed > 0.22;
-    this.effort += ((moving ? Math.min(1, speed / 1.5) : 0) - this.effort) * Math.min(1, dt * 7);
-    const cycle = (speed < 2 ? 1.12 - 0.12 * speed : 0.88 - 0.065 * (speed - 2)) * Math.sqrt(this.scale);
+    this.effort +=
+      ((moving ? Math.min(1, speed / 1.5) : 0) - this.effort) *
+      Math.min(1, dt * 7);
+    const cycle =
+      (speed < 2 ? 1.12 - 0.12 * speed : 0.88 - 0.065 * (speed - 2)) *
+      Math.sqrt(this.scale);
     const T = Math.max(0.54, cycle);
     const duty = 0.6 - 0.33 * this.run;
     if (moving && !this.going) {
       // Set off with the foot that is further behind.
-      const behind = (i: 0 | 1) => (this.x[i] - px) * vx + (this.z[i] - pz) * vz;
+      const behind = (i: 0 | 1) =>
+        (this.x[i] - px) * vx + (this.z[i] - pz) * vz;
       const s = behind(1) < behind(0) ? 1 : 0;
       this.phase = (duty - s * 0.5 + 1) % 1;
     }
     this.going = moving;
     if (moving) this.phase = (this.phase + dt / T) % 1;
-    const narrow = moving ? 1 - 0.55 * Math.min(1, speed / 3) * Math.abs(-vx * sin - vz * cos) / Math.max(speed, 0.01) : 1;
+    const narrow = moving
+      ? 1 -
+        (0.55 * Math.min(1, speed / 3) * Math.abs(-vx * sin - vz * cos)) /
+          Math.max(speed, 0.01)
+      : 1;
     for (const s of [0, 1] as const) {
       const o = s ? 1 : -1;
       const dx = o * width * narrow * this.scale,
@@ -241,9 +260,15 @@ export class Steps implements Feet {
           this.x[s] = this.fx[s] + (hx + vx * left - this.fx[s]) * k;
           this.z[s] = this.fz[s] + (hz + vz * left - this.fz[s]) * k;
           this.turn[s] = this.ft[s] + (want - this.ft[s]) * k;
-          this.h[s] = Math.sin(Math.PI * u) * (0.07 + 0.2 * this.run) * this.scale * Math.min(1, speed);
+          this.h[s] =
+            Math.sin(Math.PI * u) *
+            (0.07 + 0.2 * this.run) *
+            this.scale *
+            Math.min(1, speed);
           const forward = -(vx * sin + vz * cos) / speed;
-          this.pitch[s] = (1 - u) * (1 - u) * (0.6 + 0.5 * this.run) - u * u * 0.22 * (1 - this.run) * Math.max(0, forward);
+          this.pitch[s] =
+            (1 - u) * (1 - u) * (0.6 + 0.5 * this.run) -
+            u * u * 0.22 * (1 - this.run) * Math.max(0, forward);
         }
       } else {
         const other = (1 - s) as 0 | 1;
@@ -264,7 +289,11 @@ export class Steps implements Feet {
           this.h[s] = 0;
           this.pitch[s] *= 1 - Math.min(1, dt * 12);
           const far = Math.hypot(this.x[s] - hx, this.z[s] - hz) / this.scale;
-          if (this.idle[other] === 1 && !this.up[other] && (far > 0.075 || Math.abs(this.turn[s] - want) > 0.3)) {
+          if (
+            this.idle[other] === 1 &&
+            !this.up[other] &&
+            (far > 0.075 || Math.abs(this.turn[s] - want) > 0.3)
+          ) {
             this.begin(s);
             this.idle[s] = 0;
           }
@@ -276,7 +305,10 @@ export class Steps implements Feet {
       this.yaw[s] = this.turn[s] - yaw;
     }
     this.swing = Math.sin(this.phase * Math.PI * 2 + 0.55) * this.effort;
-    this.bob = Math.cos(this.phase * Math.PI * 4 + 0.6) * (0.012 + 0.024 * this.run) * this.effort;
+    this.bob =
+      Math.cos(this.phase * Math.PI * 4 + 0.6) *
+      (0.012 + 0.024 * this.run) *
+      this.effort;
   }
 
   private begin(s: 0 | 1) {
@@ -402,7 +434,14 @@ export class Athlete {
    */
   wear(o: Object3D, joint: string, to?: string, offset?: Vector3) {
     o.visible = false;
-    this.worn.push({ o, joint, to, offset, turn: new Quaternion(), fits: undefined });
+    this.worn.push({
+      o,
+      joint,
+      to,
+      offset,
+      turn: new Quaternion(),
+      fits: undefined,
+    });
     this.root.add(o);
   }
 
@@ -435,7 +474,11 @@ export class Athlete {
     if (this.pause < Infinity && this.motion?.contact === motion.contact) {
       // Already wound up: only the swing itself is left.
       this.motion = motion;
-      this.rate = clamp((motion.contact - this.t) / Math.max(seconds, 0.03), 0.6, 3.2);
+      this.rate = clamp(
+        (motion.contact - this.t) / Math.max(seconds, 0.03),
+        0.6,
+        3.2,
+      );
       this.pause = Infinity;
       return;
     }
@@ -456,7 +499,10 @@ export class Athlete {
   relax() {
     if (!this.waiting) return;
     this.pause = Infinity;
-    this.t = Math.max(this.t, this.motion!.seconds - (this.motion!.fade?.[1] ?? 0.25));
+    this.t = Math.max(
+      this.t,
+      this.motion!.seconds - (this.motion!.fade?.[1] ?? 0.25),
+    );
   }
 
   /** Walk or run towards a place, braking to stop there. Returns the distance left. */
@@ -464,8 +510,17 @@ export class Athlete {
     const dx = x - this.at.x,
       dz = z - this.at.z;
     const d = Math.hypot(dx, dz);
-    const v = Math.min(top, Math.sqrt(2 * grip * 0.45 * d), d / Math.max(dt, 1e-3));
-    this.push(dt, d > 1e-4 ? (dx / d) * v : 0, d > 1e-4 ? (dz / d) * v : 0, grip);
+    const v = Math.min(
+      top,
+      Math.sqrt(2 * grip * 0.45 * d),
+      d / Math.max(dt, 1e-3),
+    );
+    this.push(
+      dt,
+      d > 1e-4 ? (dx / d) * v : 0,
+      d > 1e-4 ? (dz / d) * v : 0,
+      grip,
+    );
     return d;
   }
   /** Steer towards a wanted speed; feet can only push so hard. */
@@ -527,7 +582,10 @@ export class Athlete {
   }
   /** Where the held thing's point `along` metres from the grip is now. */
   tip(along: number, out: Vector3): Vector3 {
-    tmp2.set(0, along, 0).applyQuaternion(this.solver.propTurn).add(this.solver.propAt);
+    tmp2
+      .set(0, along, 0)
+      .applyQuaternion(this.solver.propTurn)
+      .add(this.solver.propAt);
     return this.world(tmp2, out);
   }
   palm(s: 0 | 1, out: Vector3): Vector3 {
@@ -539,17 +597,34 @@ export class Athlete {
     const k = this.solver.scale;
     const { tracks: tr, contact: t, meet } = m;
     const row = (r: number[][] | undefined, d: Vector3) =>
-      r ? out.set(sample(r, t, 1), sample(r, t, 2), sample(r, t, 3)) : out.copy(d);
-    if (meet?.with === 'footR') return row(tr.footR, this.base.feet[1]).multiplyScalar(k).add(way.set(0, 0.09, -0.16));
-    if (meet?.with === 'footL') return row(tr.footL, this.base.feet[0]).multiplyScalar(k).add(way.set(0, 0.09, -0.16));
+      r
+        ? out.set(sample(r, t, 1), sample(r, t, 2), sample(r, t, 3))
+        : out.copy(d);
+    if (meet?.with === 'footR')
+      return row(tr.footR, this.base.feet[1])
+        .multiplyScalar(k)
+        .add(way.set(0, 0.09, -0.16));
+    if (meet?.with === 'footL')
+      return row(tr.footL, this.base.feet[0])
+        .multiplyScalar(k)
+        .add(way.set(0, 0.09, -0.16));
     row(tr.handR, this.base.hands[1]).multiplyScalar(k);
     if (meet?.with === 'hands') {
       const l = tr.handL;
-      if (l) out.multiplyScalar(0.5).add(way.set(sample(l, t, 1), sample(l, t, 2), sample(l, t, 3)).multiplyScalar(0.5 * k));
+      if (l)
+        out
+          .multiplyScalar(0.5)
+          .add(
+            way
+              .set(sample(l, t, 1), sample(l, t, 2), sample(l, t, 3))
+              .multiplyScalar(0.5 * k),
+          );
       return out;
     }
     if (meet?.with === 'prop' && meet.along && tr.dir) {
-      way.set(sample(tr.dir, t, 1), sample(tr.dir, t, 2), sample(tr.dir, t, 3)).normalize();
+      way
+        .set(sample(tr.dir, t, 1), sample(tr.dir, t, 2), sample(tr.dir, t, 3))
+        .normalize();
       out.addScaledVector(way, meet.along);
     }
     return out;
@@ -559,7 +634,7 @@ export class Athlete {
     const b = this.base,
       s = this.stance;
     applyMotion(b, s.tracks, 0, e);
-    b.hold += ((s.hold ?? this.hold > 0 ? 1 : 0) - b.hold) * e;
+    b.hold += (((s.hold ?? this.hold > 0) ? 1 : 0) - b.hold) * e;
     if (!s.tracks.both) b.both *= 1 - e;
     if (!s.tracks.step) {
       b.step[0] *= 1 - e;
@@ -586,24 +661,32 @@ export class Athlete {
     if (m) {
       this.t = Math.min(this.t + dt * this.rate, Math.max(this.pause, this.t));
       // After the hit the arm swings out at its normal speed again.
-      if (this.t > m.contact) this.rate += (1 - this.rate) * Math.min(1, dt * 14);
+      if (this.t > m.contact)
+        this.rate += (1 - this.rate) * Math.min(1, dt * 14);
       const fin = m.fade ? m.fade[0] : 0.1,
         fout = m.fade ? m.fade[1] : 0.25;
-      w = smooth(clamp(this.t / fin, 0, 1)) * smooth(clamp((m.seconds - this.t) / fout, 0, 1));
+      w =
+        smooth(clamp(this.t / fin, 0, 1)) *
+        smooth(clamp((m.seconds - this.t) / fout, 0, 1));
       // A motion that starts late (short warning) still blends in quickly.
       this.weight = Math.min(w, this.weight + dt / 0.07);
       w = this.weight;
       applyMotion(p, m.tracks, this.t, w);
       if (this.aiming && m.meet) {
         const near = Math.abs(this.t - m.contact);
-        const g = smooth(clamp(1 - near / (this.t < m.contact ? 0.22 : 0.16), 0, 1)) * w;
+        const g =
+          smooth(clamp(1 - near / (this.t < m.contact ? 0.22 : 0.16), 0, 1)) *
+          w;
         if (g > 0) {
           this.local(this.aim, tmp2);
           const x = tmp2.x,
             y = tmp2.y,
             z = tmp2.z;
           this.meetPoint(m, tmp);
-          tmp.set(x - tmp.x, y - tmp.y, z - tmp.z).clampLength(0, 0.55).multiplyScalar(g / k);
+          tmp
+            .set(x - tmp.x, y - tmp.y, z - tmp.z)
+            .clampLength(0, 0.55)
+            .multiplyScalar(g / k);
           if (m.meet.with === 'footR') p.feet[1].add(tmp);
           else if (m.meet.with === 'footL') p.feet[0].add(tmp);
           else {
@@ -617,7 +700,17 @@ export class Athlete {
         this.weight = 0;
       }
     }
-    steps.update(dt, this.at.x, this.at.z, this.yaw, this.vx, this.vz, stance.width, stance.stagger, stance.splay ?? 0.12);
+    steps.update(
+      dt,
+      this.at.x,
+      this.at.z,
+      this.yaw,
+      this.vx,
+      this.vz,
+      stance.width,
+      stance.stagger,
+      stance.splay ?? 0.12,
+    );
     this.footfall = this.hop > 0.02 ? 0 : steps.landed;
     // Body sways with the walk, leans into speed and breathes.
     const c = Math.cos(this.yaw),
@@ -637,14 +730,24 @@ export class Athlete {
     const legs = this.solver.standing;
     let low = 0;
     for (const i of [0, 1] as const) {
-      const f = p.step[i] > 0.5 ? tmp.copy(p.feet[i]).multiplyScalar(k) : tmp.copy(steps.at[i]);
+      const f =
+        p.step[i] > 0.5
+          ? tmp.copy(p.feet[i]).multiplyScalar(k)
+          : tmp.copy(steps.at[i]);
       const placed = p.step[i] > 0.5;
       const down = Math.max(0, placed ? p.toeDown[i] : steps.pitch[i]);
       const dx = f.x - (i ? 1 : -1) * this.solver.hipWidth - p.hip.x * k,
         dz = f.z - (1 - Math.cos(down)) * 0.15 * k - p.hip.z * k;
       const L = legs - this.solver.ankleHeight;
-      const reach = Math.sqrt(Math.max(0.05, L * L - dx * dx - dz * dz)) + f.y + this.solver.ankleHeight + Math.sin(down) * 0.15 * k;
-      low = Math.max(low, Math.min(legs - 0.01 - reach, placed ? 0.6 : 0.13 * k));
+      const reach =
+        Math.sqrt(Math.max(0.05, L * L - dx * dx - dz * dz)) +
+        f.y +
+        this.solver.ankleHeight +
+        Math.sin(down) * 0.15 * k;
+      low = Math.max(
+        low,
+        Math.min(legs - 0.01 - reach, placed ? 0.6 : 0.13 * k),
+      );
     }
     // A jump or a dive leaves the ground: the legs trail instead.
     p.hip.y = Math.min(p.hip.y, -low / k);
@@ -666,7 +769,10 @@ export class Athlete {
       const j = this.solver.joints.get(w.joint);
       if (!j) continue;
       w.o.position.copy(j.at);
-      if (w.offset) w.o.position.add(tmp.copy(w.offset).multiplyScalar(k).applyQuaternion(j.q));
+      if (w.offset)
+        w.o.position.add(
+          tmp.copy(w.offset).multiplyScalar(k).applyQuaternion(j.q),
+        );
       w.o.quaternion.copy(j.q).multiply(w.turn);
     }
     this.figure.tick?.(dt);
