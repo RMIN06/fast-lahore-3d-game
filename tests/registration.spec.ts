@@ -124,7 +124,7 @@ test('save, reload and Continue restore position, time and settings; menus work'
   await pause.getByRole('button', { name: 'Settings' }).click();
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await settings.getByRole('radio', { name: 'High' }).check();
-  await settings.getByLabel('Volume').fill('30');
+  await settings.getByLabel('Volume', { exact: true }).fill('30');
   await settings.getByRole('button', { name: 'Back' }).click();
   await pause.getByRole('button', { name: 'Save' }).click();
   // Time is frozen while paused, so the save holds exactly the HUD time.
@@ -165,7 +165,7 @@ test('save, reload and Continue restore position, time and settings; menus work'
     .getByRole('button', { name: 'Settings' })
     .click();
   await expect(page.getByRole('radio', { name: 'High' })).toBeChecked();
-  await expect(page.getByLabel('Volume')).toHaveValue('30');
+  await expect(page.getByLabel('Volume', { exact: true })).toHaveValue('30');
   await page.screenshot({ path: 'test-results/m6-continue.png' });
   expect(errors).toEqual([]);
 });
