@@ -212,24 +212,24 @@ export function resolve(
   });
   const tip = rule.id === 'tip' ? 0.25 : 0;
   if (air) {
-    if (c >= 0.7 && rule.id === 'aunty' && rule.side === side)
+    if (c >= 0.77 && rule.id === 'aunty' && rule.side === side)
       return out('Into Aunty’s house! Out, and you get the ball.', {
         hit,
         note,
       });
-    if (c >= 0.85) return runs(6, 'SIX! Over the wall!');
-    if (c >= 0.72) return runs(4, 'Four! One bounce, into the wall.');
-    if (c >= 0.6) return runs(2, 'Over the fielder, two runs.');
-    if (random() < (c >= 0.45 ? 0.5 : 0.75) + tip)
+    if (c >= 0.91) return runs(6, 'SIX! Over the wall!');
+    if (c >= 0.8) return runs(4, 'Four! One bounce, into the wall.');
+    if (c >= 0.7) return runs(2, 'Over the fielder, two runs.');
+    if (random() < (c >= 0.5 ? 0.45 : 0.75) + tip)
       return out('In the air… and caught!', { hit, note });
     return runs(
-      c >= 0.45 ? 1 : 0,
-      c >= 0.45 ? 'Dropped! One run.' : 'Dropped!',
+      c >= 0.5 ? 1 : 0,
+      c >= 0.5 ? 'Dropped! One run.' : 'Dropped!',
     );
   }
-  if (c >= 0.85) return runs(4, 'Four! Straight past them.');
-  if (c >= 0.7) return runs(2, 'Into the gap, two runs.');
-  if (c >= 0.52) return runs(1, 'Pushed for one.');
+  if (c >= 0.93) return runs(4, 'Four! Straight past them.');
+  if (c >= 0.8) return runs(2, 'Into the gap, two runs.');
+  if (c >= 0.55) return runs(1, 'Pushed for one.');
   if (c >= 0.36) return runs(0, 'Straight to the fielder.');
   return random() < 0.3 + tip
     ? out(
@@ -293,7 +293,7 @@ export const newMatch = (
   random: () => number = Math.random,
 ): Match => ({
   number,
-  target: 20 + number * 5 + Math.floor(random() * 5),
+  target: 20 + number * 7 + Math.floor(random() * 5),
   runs: 0,
   wickets: 0,
   balls: 0,
