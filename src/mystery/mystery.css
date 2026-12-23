@@ -1,0 +1,469 @@
+/* The mystery: old paper and brass on the campus's blue enamel. */
+.mystery-paper {
+  margin: 10px 0 14px;
+  padding: 16px 18px 18px;
+  border-radius: 3px;
+  background:
+    radial-gradient(120% 100% at 50% 50%, transparent 55%, #7a521f3d),
+    linear-gradient(174deg, #f4ead0, #e6d7b0);
+  box-shadow:
+    0 1px 0 #fff8e0 inset,
+    0 8px 18px #0006;
+  color: #33261a;
+  font:
+    italic 500 17px/1.5 Georgia,
+    'Times New Roman',
+    serif;
+  white-space: pre-line;
+}
+.mystery-medal {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px #0003 inset,
+    0 2px 5px #0007;
+  color: #fff9;
+  font: 700 17px/1 var(--sign);
+  text-shadow: 0 1px 0 #0005;
+  vertical-align: middle;
+}
+.mystery-medal[data-badge='gold'] {
+  background: linear-gradient(145deg, #ffe08a, #c8871f);
+}
+.mystery-medal[data-badge='silver'] {
+  background: linear-gradient(145deg, #f1f4f8, #8d97a6);
+}
+.mystery-medal[data-badge='bronze'] {
+  background: linear-gradient(145deg, #e6a878, #8a4a22);
+}
+.mystery-pips {
+  display: inline-flex;
+  gap: 5px;
+}
+.mystery-pips i {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 25px;
+  border-radius: 4px;
+  background: #060a22b3;
+  box-shadow: 0 0 0 1px #f3eee42e inset;
+  color: #6c78b4;
+  font: 700 14px/1 var(--sign);
+}
+.mystery-pips i[data-done='true'] {
+  background: linear-gradient(#f4dda0, #c39134);
+  color: #35230a;
+}
+.mystery-pips i[data-now='true'] {
+  box-shadow: 0 0 0 2px var(--sun) inset;
+  color: var(--sun);
+}
+
+/* --- The riddle in the corner ----------------------------------------------- */
+.mystery-hud {
+  position: fixed;
+  bottom: 20px;
+  left: 20px;
+  z-index: 12;
+  width: min(350px, calc(var(--screen-w) - 40px));
+  padding: 12px 14px 10px;
+  border: 1px solid #f3eee42e;
+  border-left: 4px solid var(--sun);
+  border-radius: 8px;
+  background: linear-gradient(#141c4aeb, #0b1031eb);
+  box-shadow: 0 12px 28px #0007;
+  color: var(--marble);
+  font-size: 15px;
+  pointer-events: none;
+}
+.mystery-hud header,
+.mystery-hud footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+.mystery-hud header strong {
+  font: 700 16px/1.2 var(--sign);
+}
+.mystery-hud__riddle {
+  margin: 9px 0;
+  font:
+    italic 500 16px/1.42 Georgia,
+    'Times New Roman',
+    serif;
+  white-space: pre-line;
+}
+.mystery-hud__easy {
+  margin: 6px 0;
+  color: var(--glaze-light);
+}
+.mystery-hud__picture {
+  display: block;
+  width: 100%;
+  height: 150px;
+  margin: 6px 0;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.mystery-hud__how {
+  position: relative;
+  overflow: hidden;
+  margin: 8px 0;
+  padding: 7px 10px 9px;
+  border-radius: 5px;
+  background: #ffc97826;
+  color: var(--sun);
+  font-weight: 600;
+}
+.mystery-hud__how i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 4px;
+  background: var(--sun);
+  transform-origin: 0 50%;
+}
+.mystery-hud footer {
+  padding-top: 8px;
+  border-top: 1px solid #f3eee422;
+  color: var(--marble-dim);
+  font-size: 13px;
+}
+.mystery-hud [data-ready='true'] {
+  color: var(--sun);
+}
+.mystery-hud kbd {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #f3eee4;
+  color: #151d4a;
+  font: 700 12px/1.3 var(--sign);
+}
+.mystery-hud__warm {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.mystery-hud__warm i {
+  width: 9px;
+  height: 13px;
+  border-radius: 2px;
+  background: #ffffff1f;
+}
+.mystery-hud__warm i[data-on='true'] {
+  background: linear-gradient(#ffd27a, #ec6a2c);
+}
+.mystery-hud__warm b {
+  margin-left: 5px;
+  color: var(--marble);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mystery-hud:not([data-warm='0']) .mystery-hud__warm {
+    animation: mystery-buzz 0.26s linear;
+  }
+}
+@keyframes mystery-buzz {
+  20%,
+  60% {
+    transform: translateX(-2px);
+  }
+  40%,
+  80% {
+    transform: translateX(2px);
+  }
+}
+
+/* --- Panels ------------------------------------------------------------------- */
+.mystery-panel--wide {
+  width: min(560px, calc(var(--screen-w) - 32px));
+}
+.mystery-panel--box {
+  width: min(600px, calc(var(--screen-w) - 32px));
+}
+/* The box must stand straight, or the wheels cannot be read. */
+.panel.mystery-panel--box[role='dialog'] {
+  left: 50%;
+  transform: translate(-50%, -50%);
+  animation: none;
+}
+.mystery-digit {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 12px 0;
+}
+.mystery-digit b {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 58px;
+  height: 64px;
+  border-radius: 8px;
+  background: linear-gradient(#f6e3ae, #bf8b2e);
+  box-shadow:
+    0 0 0 2px #7a521f inset,
+    0 5px 12px #0007;
+  color: #33210a;
+  font:
+    700 40px/1 Georgia,
+    serif;
+}
+.mystery-numbers {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 6px;
+}
+.mystery-numbers button {
+  min-width: 0;
+  padding-inline: 0;
+}
+.mystery-view {
+  height: 230px;
+  margin: 8px 0;
+  border-radius: 10px;
+  background: radial-gradient(70% 80% at 50% 45%, #36459a, #0c1238);
+  cursor: grab;
+}
+.mystery-view--box {
+  height: 270px;
+  background: radial-gradient(70% 80% at 50% 40%, #5a4420, #12101f);
+  cursor: default;
+}
+.mystery-wheels {
+  display: grid;
+  grid-template-columns: repeat(4, 58px);
+  justify-content: center;
+  gap: 10px;
+  margin: 10px 0;
+}
+.mystery-wheels > div {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 8px;
+}
+.mystery-wheels > div[data-chosen='true'] {
+  background: #ffc97833;
+  box-shadow: 0 0 0 2px var(--sun);
+}
+.mystery-wheels button {
+  width: 100%;
+  min-height: 28px;
+  padding: 2px 0;
+}
+.mystery-wheels b {
+  font:
+    700 24px/1.1 Georgia,
+    serif;
+}
+.mystery-yours {
+  text-align: center;
+}
+.mystery-yours b {
+  color: var(--sun);
+  white-space: nowrap;
+}
+.mystery-story {
+  font-size: 16px;
+  line-height: 1.45;
+}
+.mystery-count {
+  color: var(--glaze-light);
+}
+.mystery-badge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+.mystery-photo {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  border: 7px solid #f7f3e8;
+  border-bottom-width: 20px;
+  box-sizing: border-box;
+  box-shadow: 0 6px 14px #0007;
+}
+.mystery-noted {
+  margin-left: auto;
+  color: var(--glaze-light);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* --- The phone app -------------------------------------------------------------- */
+.mystery-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-bottom: 12px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #070b26b3;
+}
+.phone__app .mystery-tabs button {
+  min-height: 32px;
+  padding: 4px 2px;
+  border: 0;
+  border-image: none;
+  border-radius: 8px;
+  background: none;
+  box-shadow: none;
+  color: var(--marble-dim);
+  font-size: 14px;
+  text-shadow: none;
+}
+.phone__app .mystery-tabs button[aria-selected='true'] {
+  background: linear-gradient(#f0cf85, #c08d33);
+  color: #2b1a05;
+}
+.mystery-title {
+  margin: 0 0 8px;
+  font: 700 19px/1.2 var(--sign);
+}
+.mystery-sub {
+  margin: 16px 0 6px;
+  color: var(--glaze-light);
+  font: 600 15px/1.2 var(--sign);
+}
+.mystery-card {
+  margin-bottom: 12px;
+  padding: 12px 13px 14px;
+  border: 1px solid #f3eee41f;
+  border-radius: 12px;
+  background: #0a0f33b3;
+}
+.mystery-card--first {
+  border-color: var(--sun);
+}
+.mystery-how {
+  margin: 10px 0;
+}
+.mystery-how summary {
+  color: var(--glaze-light);
+  cursor: pointer;
+}
+.mystery-how ul {
+  padding-left: 18px;
+}
+.mystery-how li {
+  margin: 6px 0;
+}
+.mystery-shelf {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Four things to a board. */
+.mystery-shelf li {
+  padding: 8px 0 5px;
+  border-bottom: 7px solid #7b4d28;
+  box-shadow: 0 3px 0 #4b2c14;
+  margin-bottom: 8px;
+}
+.phone__app .mystery-shelf button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 66px;
+  padding: 0;
+  border: 1px dashed #f3eee433;
+  border-image: none;
+  border-radius: 8px;
+  background: none;
+  box-shadow: none;
+  color: var(--marble-dim);
+  font-size: 22px;
+}
+.phone__app .mystery-shelf button[data-found='true'] {
+  border-color: transparent;
+}
+.phone__app .mystery-shelf button[data-chosen='true'] {
+  border: 2px solid var(--sun);
+}
+.mystery-shelf img {
+  width: 64px;
+  height: 64px;
+}
+.mystery-people,
+.mystery-notes,
+.mystery-diary {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mystery-people li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: #0a0f3399;
+}
+.mystery-people li[data-done='true'] b::after {
+  content: ' ✓';
+  color: var(--glaze-light);
+}
+.mystery-people small {
+  color: var(--marble-dim);
+  text-align: right;
+}
+.phone__app .mystery-notes button {
+  display: block;
+  width: 100%;
+  padding: 9px 11px;
+  border: 2px solid transparent;
+  border-image: none;
+  border-radius: 3px;
+  background: linear-gradient(174deg, #f4ead0, #e6d7b0);
+  box-shadow: 0 3px 7px #0006;
+  color: #33261a;
+  font:
+    italic 500 15px/1.4 Georgia,
+    serif;
+  text-align: left;
+  text-shadow: none;
+}
+.mystery-notes button b {
+  display: block;
+  font: 700 13px/1.4 var(--sign);
+}
+.phone__app .mystery-notes button[aria-pressed='true'] {
+  border-color: #c02a1c;
+  background: linear-gradient(174deg, #ffe3b8, #f5c98a);
+}
+.phone__app .mystery-notes button:disabled {
+  opacity: 0.8;
+}
+.mystery-suspects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.phone__app .mystery-suspects button[aria-pressed='true'] {
+  outline: 3px solid var(--sun);
+}
+
+/* --- Search areas on the map ------------------------------------------------------ */
+.map-circle {
+  fill: #ffc97840;
+  stroke: #ffc978;
+  stroke-width: 1.4;
+  stroke-dasharray: 4 2.6;
+}

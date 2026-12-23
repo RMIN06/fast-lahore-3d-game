@@ -15,6 +15,8 @@ export interface Interactable {
   label: string;
   verb: string;
   fixture?: Fixture;
+  /** What E does; for things that are neither fixtures nor task actors. */
+  use?: () => void;
 }
 
 export const REACH = 2.2;

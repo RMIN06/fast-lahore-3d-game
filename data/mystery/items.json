@@ -1,0 +1,279 @@
+{
+  "note": "Twenty things to find. `when` says when a thing can be seen. Stories are invented.",
+  "items": [
+    {
+      "id": "old-id-card",
+      "name": "Old ID card",
+      "when": "any",
+      "at": {
+        "plan": "north",
+        "path": "furniture.benches.2",
+        "up": 0.5
+      },
+      "area": "Love Garden",
+      "whisper": "On a garden bench, somebody forgot who they are.",
+      "story": "First batch. The photo has faded until only a smile is left. On the back, in blue pen: \"If found, please do not laugh at my hair.\""
+    },
+    {
+      "id": "cassette",
+      "name": "Mix cassette",
+      "when": "any",
+      "at": {
+        "fixture": "bench:lawns-central:16",
+        "up": 0.5
+      },
+      "area": "Campus road",
+      "whisper": "Side A is on the bench by the main road. So is side B.",
+      "story": "Label: \"Bus songs, 6:40 a.m.\" Eleven friends recorded one song each, all of them badly. The tape is worn out at the place where everybody laughs."
+    },
+    {
+      "id": "lost-usb",
+      "name": "Lost USB",
+      "when": "any",
+      "at": {
+        "item": "C/1",
+        "model": "bench_steel",
+        "n": 1,
+        "up": 0.47
+      },
+      "area": "Block {C}, first floor",
+      "whisper": "It was never ejected safely. It sits on steel near the computers.",
+      "story": "One folder: final. Inside: final_2, final_final, final_REAL, and use_this_one. The last file is empty."
+    },
+    {
+      "id": "golden-samosa",
+      "name": "Golden samosa",
+      "when": "any",
+      "at": {
+        "plan": "cafe",
+        "path": "tables.2",
+        "up": 0.77
+      },
+      "area": "Open Cafe",
+      "whisper": "Never eat this one. It waits under an umbrella.",
+      "story": "The cafe staff once gave a prize to the student who ate the most samosas in exam week. The record is secret. The winner still cannot look at potatoes."
+    },
+    {
+      "id": "chess-king",
+      "name": "Chess king",
+      "when": "any",
+      "at": {
+        "item": "A-G-STUDENTCENTRE",
+        "model": "table_games",
+        "n": 1,
+        "right": 0.28,
+        "up": 0.78
+      },
+      "area": "Student Centre",
+      "whisper": "He lost the war but kept his crown.",
+      "story": "The black king from the first chess set of the Student Centre. For years they played with a pen cap in his place. The pen cap won more often."
+    },
+    {
+      "id": "brass-whistle",
+      "name": "Coach's whistle",
+      "when": "any",
+      "at": {
+        "fixture": "bench:cricket-ground:3",
+        "up": 0.5
+      },
+      "area": "F-Block ground",
+      "whisper": "Silent now, on a bench at the big ground.",
+      "story": "Blown three times in one match: once for the start, once for a goat, and once for the end."
+    },
+    {
+      "id": "exam-pen",
+      "name": "The lucky pen",
+      "when": "any",
+      "at": {
+        "item": "F-2-NB207",
+        "model": "desk_teacher",
+        "n": 0,
+        "up": 0.78
+      },
+      "area": "Block {F}, room F207",
+      "whisper": "It has never failed. Its owner did, twice. Teacher's desk.",
+      "story": "It went from friend to friend through four years of exams. The ink ran out in the second week. Nobody told the others."
+    },
+    {
+      "id": "bus-ticket",
+      "name": "Bus ticket",
+      "when": "any",
+      "at": {
+        "plan": "north",
+        "path": "furniture.bins.2",
+        "right": 0.55,
+        "up": 0.02
+      },
+      "area": "Gate-5",
+      "whisper": "It came through Gate-5 and nearly landed in the bin.",
+      "story": "The first ticket somebody ever bought to come here. They sat in the wrong bus for forty minutes and arrived with a new friend."
+    },
+    {
+      "id": "shuttle",
+      "name": "Golden shuttlecock",
+      "when": "any",
+      "at": {
+        "plan": "cafe",
+        "path": "benches.6",
+        "up": 0.5
+      },
+      "area": "Badminton courts",
+      "whisper": "It flew for years. Now it rests beside the court.",
+      "story": "From a final that lasted two hours. At 29 all, both players were so tired that they agreed to share the trophy. It was a water bottle."
+    },
+    {
+      "id": "tea-glass",
+      "name": "The unpaid glass",
+      "when": "any",
+      "at": {
+        "fixture": "counter:new-cafe:1",
+        "right": 0.6,
+        "up": 1.12
+      },
+      "area": "Open Cafe",
+      "whisper": "Seventy rupees are still missing. Look on the counter.",
+      "story": "\"I will pay tomorrow,\" said a student of the first batch. The glass was kept as proof. Tomorrow has not come yet."
+    },
+    {
+      "id": "circuit-heart",
+      "name": "Circuit heart",
+      "when": "any",
+      "at": {
+        "item": "D-1-EMBEDDEDLAB",
+        "model": "rostrum",
+        "n": 0,
+        "right": 0.7,
+        "up": 0.02
+      },
+      "area": "Block {D}, first floor",
+      "whisper": "It blinks for somebody. Embedded Lab.",
+      "story": "A red light on a small green board. A project for the course, says the report. A gift for somebody, says everybody else."
+    },
+    {
+      "id": "paper-boat",
+      "name": "Paper boat",
+      "when": "rain",
+      "at": {
+        "plan": "courtyard",
+        "path": "pool.jets.0",
+        "right": -3.1,
+        "out": 0.4,
+        "up": 0.02
+      },
+      "area": "CBD gardens",
+      "whisper": "It only sails in the rain, next to the three bowls.",
+      "story": "Folded from a quiz with two marks out of ten. It crossed the whole garden in one storm. The best thing that quiz ever did."
+    },
+    {
+      "id": "yellow-umbrella",
+      "name": "Little yellow umbrella",
+      "when": "rain",
+      "at": {
+        "plan": "cafe",
+        "path": "shelter",
+        "right": 1.2,
+        "out": 0.6,
+        "up": 0.02
+      },
+      "area": "Open Cafe",
+      "whisper": "When it rains, it stands under the round roof and waits.",
+      "story": "Six people walked under one umbrella to the exam. All six arrived wet, and all six arrived together."
+    },
+    {
+      "id": "green-frog",
+      "name": "Clay frog",
+      "when": "rain",
+      "at": {
+        "plan": "north",
+        "path": "birdhouse_tree.tap",
+        "right": 0.6,
+        "up": 0.02
+      },
+      "area": "Love Garden",
+      "whisper": "He loves wet days. He sits by the tap below the birdhouse.",
+      "story": "Somebody made him in a pottery class and called him Professor. When it rains, they say, he takes attendance."
+    },
+    {
+      "id": "torch",
+      "name": "Night guard's torch",
+      "when": "night",
+      "at": {
+        "plan": "north",
+        "path": "gates.cabin",
+        "right": -1.6,
+        "out": 0.9,
+        "up": 0.02
+      },
+      "area": "Gate-5",
+      "whisper": "It comes on duty when the sun goes off. Ask at the smallest office.",
+      "story": "It walked around the campus every night for eleven years. It knows every cat by name."
+    },
+    {
+      "id": "star-map",
+      "name": "Star map",
+      "when": "night",
+      "at": {
+        "plan": "courtyard",
+        "path": "terraces.B.stars.4",
+        "up": 0.02
+      },
+      "area": "Terrace at Block {A}",
+      "whisper": "When the sky has stars, the floor has one more thing on it.",
+      "story": "Four friends lay on this terrace after a late lab and gave new names to the stars. One is called Deadline, because it is always closer than you think."
+    },
+    {
+      "id": "moon-lamp",
+      "name": "Paper moon lamp",
+      "when": "night",
+      "at": {
+        "plan": "south",
+        "path": "lanterns.uv.2",
+        "right": 0.6,
+        "up": 0.02
+      },
+      "area": "Lawn west of {F} Block",
+      "whisper": "A fourth light on the lawn of the black lanterns, only after dark.",
+      "story": "Made for the first farewell from a balloon and old lecture notes. If you look closely, the moon still explains derivatives."
+    },
+    {
+      "id": "lost-glove",
+      "name": "One warm glove",
+      "when": "fog",
+      "at": {
+        "plan": "north",
+        "path": "shortcut.benches.1",
+        "up": 0.5
+      },
+      "area": "Brick path behind the garden",
+      "whisper": "In the fog it waits on the shaded path for its brother.",
+      "story": "In the foggiest January two friends shared one pair of gloves: one each. Both of them say that they got the warm one."
+    },
+    {
+      "id": "fog-bell",
+      "name": "Bicycle bell",
+      "when": "fog",
+      "at": {
+        "plan": "extras",
+        "path": "signposts.list.0.at",
+        "right": 0.7,
+        "out": 0.5,
+        "up": 0.02
+      },
+      "area": "Campus road",
+      "whisper": "Ting. Nobody could see the bicycle, only hear it. Near the post with many arms.",
+      "story": "In fog the owner rang it at every step, even when walking without the bicycle."
+    },
+    {
+      "id": "first-photo",
+      "name": "Unfinished photo",
+      "when": "fog",
+      "at": {
+        "fixture": "bench:lawns-central:9",
+        "up": 0.5
+      },
+      "area": "CBD gardens",
+      "whisper": "A picture of the first batch, taken in fog. It lies in the gardens near the library.",
+      "story": "Everybody is in it. Nobody can be seen. On the back somebody wrote all the names, and one line: \"We were here. Trust us.\""
+    }
+  ]
+}

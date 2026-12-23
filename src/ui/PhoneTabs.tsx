@@ -8,6 +8,8 @@ import {
 import { useClockStore, gameClock } from '../state/clock-store';
 import { useAppStore } from '../state/app-store';
 import { useTaskStore } from '../state/task-store';
+import { useExtrasStore } from '../state/extras-store';
+import { usePhoneStore } from '../state/phone-store';
 import { friendMessages, placeLabel, whereIs } from '../systems/tasks';
 import { clock, currentClass } from '../systems/timetable';
 import { DAYS } from '../systems/time';
@@ -174,7 +176,8 @@ export function MessagesTab() {
   const messages = friendMessages(engine.doc, day, roll).filter(
     (m) => m.sentAt <= minutes,
   );
-  if (!messages.length)
+  const others = useExtrasStore((s) => s.messages);
+  if (!messages.length && !others.length)
     return (
       <p className="phone__lead">
         No messages yet today. Friends write when they have time to meet.
@@ -182,6 +185,25 @@ export function MessagesTab() {
     );
   return (
     <ul className="messages">
+      {others.map((m) => (
+        <li key={m.id} data-testid={`message-${m.id}`}>
+          <i className="messages__face" aria-hidden>
+            ?
+          </i>
+          <strong>{m.from}</strong>
+          <p className="bubble">{m.text}</p>
+          {m.app && (
+            <div className="messages__reply">
+              <button
+                className="primary"
+                onClick={() => usePhoneStore.getState().openApp(m.app)}
+              >
+                Open
+              </button>
+            </div>
+          )}
+        </li>
+      ))}
       {messages.map((m) => {
         const id = `${day}:${m.friendId}`;
         const place = placeLabel(engine.world, m.meet);

@@ -1,0 +1,293 @@
+{
+  "note": "Where the small campus cat can be, one place a day, and what it writes in its diary.",
+  "name": "Biskut",
+  "places": [
+    {
+      "id": "garden-bench",
+      "at": {
+        "plan": "north",
+        "path": "furniture.benches.8",
+        "out": 0.9,
+        "right": 0.5
+      },
+      "area": "Love Garden",
+      "pose": "sit",
+      "diary": "I inspected the garden. One flower was rude. I sat next to it anyway."
+    },
+    {
+      "id": "log",
+      "at": {
+        "plan": "north",
+        "path": "furniture.stone_bench",
+        "out": 0.8
+      },
+      "area": "Love Garden",
+      "pose": "lie",
+      "diary": "There is a tree here that lies down. I respect that. I lay down too."
+    },
+    {
+      "id": "gate",
+      "at": {
+        "plan": "north",
+        "path": "gates.cabin",
+        "right": -1.8,
+        "out": -0.6
+      },
+      "area": "Gate-5",
+      "pose": "sit",
+      "diary": "I checked every student at the gate. Nobody had fish. I let them in, but I will remember."
+    },
+    {
+      "id": "arches",
+      "at": {
+        "plan": "north",
+        "path": "furniture.arch_lamp",
+        "right": -1.0,
+        "out": 0.7
+      },
+      "area": "Love Garden steps",
+      "pose": "sit",
+      "diary": "Two green doors. I walked through both, many times. I am very well travelled."
+    },
+    {
+      "id": "shade",
+      "at": {
+        "plan": "north",
+        "path": "shortcut.benches.0",
+        "out": 0.8
+      },
+      "area": "Brick path behind the garden",
+      "pose": "lie",
+      "diary": "The sun cannot find this path. I can. I am better than the sun."
+    },
+    {
+      "id": "barrow",
+      "at": {
+        "plan": "courtyard",
+        "path": "barrow",
+        "right": 1.1,
+        "out": -0.3
+      },
+      "area": "CBD gardens",
+      "pose": "sit",
+      "diary": "The gardener has a car with one wheel. He did not offer me a ride."
+    },
+    {
+      "id": "fountain",
+      "at": {
+        "plan": "courtyard",
+        "path": "pool.jets.0",
+        "right": 3.4,
+        "out": 0.8
+      },
+      "area": "CBD gardens",
+      "pose": "sit",
+      "diary": "The water falls up here. I watched for one hour. It never made a mistake."
+    },
+    {
+      "id": "star-floor",
+      "at": {
+        "plan": "courtyard",
+        "path": "terraces.D.stars.1"
+      },
+      "area": "Terrace at Block {D}",
+      "pose": "lie",
+      "diary": "I found a star on the floor and lay on it. That makes me the sky."
+    },
+    {
+      "id": "terrace",
+      "at": {
+        "plan": "courtyard",
+        "path": "terraces.B.stars.2"
+      },
+      "area": "Terrace at Block {A}",
+      "pose": "sit",
+      "diary": "People come out of this door with sad faces. I showed them my belly. It helped."
+    },
+    {
+      "id": "pines",
+      "at": {
+        "plan": "courtyard",
+        "path": "stoneBench",
+        "out": 0.9,
+        "right": 0.4
+      },
+      "area": "CBD gardens",
+      "pose": "lie",
+      "diary": "Three pine trees, one cat. We held a meeting. I won."
+    },
+    {
+      "id": "board",
+      "at": {
+        "plan": "courtyard",
+        "path": "board",
+        "out": 1.1,
+        "right": 0.5
+      },
+      "area": "Library steps",
+      "pose": "sit",
+      "diary": "This board tells everybody where to go. I sat in front of it, so today they must ask me."
+    },
+    {
+      "id": "cafe-table",
+      "at": {
+        "plan": "cafe",
+        "path": "tables.1",
+        "right": 1.3,
+        "out": 0.6
+      },
+      "area": "Open Cafe",
+      "pose": "sit",
+      "diary": "A student dropped a piece of chicken roll. It was not an accident. We are friends now."
+    },
+    {
+      "id": "shelter",
+      "at": {
+        "plan": "cafe",
+        "path": "shelter",
+        "right": 0.6,
+        "out": 0.4
+      },
+      "area": "Open Cafe",
+      "pose": "lie",
+      "diary": "If the rain comes, I am already here. That is called planning."
+    },
+    {
+      "id": "court",
+      "at": {
+        "plan": "cafe",
+        "path": "benches.6",
+        "out": 0.8,
+        "right": 0.5
+      },
+      "area": "Badminton courts",
+      "pose": "sit",
+      "diary": "They hit a small bird again and again. It has no body, only feathers. I have questions."
+    },
+    {
+      "id": "cricket",
+      "at": {
+        "fixture": "bench:cricket-ground:2",
+        "out": 0.9
+      },
+      "area": "F-Block ground",
+      "pose": "sit",
+      "diary": "A man shouted: out! So I went out. Then he shouted at somebody else."
+    },
+    {
+      "id": "bricks",
+      "at": {
+        "plan": "south",
+        "path": "cricket.bricks.0",
+        "right": 0.8,
+        "out": 0.3
+      },
+      "area": "F-Block ground",
+      "pose": "lie",
+      "diary": "I sat on the wickets. The match stopped for nine minutes. My best score."
+    },
+    {
+      "id": "lantern",
+      "at": {
+        "plan": "south",
+        "path": "lanterns.uv.1",
+        "right": 0.8
+      },
+      "area": "Lawn west of {F} Block",
+      "pose": "sit",
+      "diary": "The black pole wears a hat. I waited for it to say hello. It is shy."
+    },
+    {
+      "id": "tin-roof",
+      "at": {
+        "fixture": "bench:car-parking:6",
+        "out": 0.9
+      },
+      "area": "Gate-3 road",
+      "pose": "lie",
+      "diary": "Small house, tin roof, no mice. I left a bad review."
+    },
+    {
+      "id": "photocopy",
+      "at": {
+        "fixture": "counter:book-photocopy:0",
+        "out": 1.0,
+        "right": 0.8
+      },
+      "area": "Books and Photocopy",
+      "pose": "sit",
+      "diary": "I asked for one hundred copies of me. The man said the machine is not ready for that."
+    },
+    {
+      "id": "hall",
+      "at": {
+        "room": "A/G/hall",
+        "u": 0.35,
+        "v": 0.6
+      },
+      "area": "Hall of Block {A}",
+      "pose": "lie",
+      "diary": "The floor is cold and shiny. There is another cat in it, upside down. Very handsome."
+    },
+    {
+      "id": "student-centre",
+      "at": {
+        "item": "A-G-STUDENTCENTRE",
+        "model": "table_coffee",
+        "n": 1,
+        "out": 0.9
+      },
+      "area": "Student Centre",
+      "pose": "sit",
+      "diary": "They play a game with small horses. I moved one with my paw. Now I am banned until Friday."
+    },
+    {
+      "id": "benches",
+      "at": {
+        "item": "D-G-BENCHES",
+        "model": "bench_wood",
+        "n": 9,
+        "out": 0.8
+      },
+      "area": "Block {D}, ground floor",
+      "pose": "lie",
+      "diary": "Forty students, all writing. I slept on nobody's notes. I was very polite today."
+    },
+    {
+      "id": "library",
+      "at": {
+        "item": "E-G-LIBRARY",
+        "model": "carrel",
+        "n": 2,
+        "out": 1.2
+      },
+      "area": "Library",
+      "pose": "sit",
+      "diary": "Here everybody whispers. I have been doing this my whole life."
+    },
+    {
+      "id": "cafe-hall",
+      "at": {
+        "item": "F-G-CAFE",
+        "model": "plant_palm_box",
+        "n": 0,
+        "out": 0.9
+      },
+      "area": "Cafe hall of Block {F}",
+      "pose": "sit",
+      "diary": "Four hundred chairs, and the whole floor smells of biryani. I am moving in."
+    },
+    {
+      "id": "top-floor",
+      "at": {
+        "item": "F/3",
+        "model": "bench_steel",
+        "n": 3,
+        "out": 0.8
+      },
+      "area": "Block {F}, third floor",
+      "pose": "lie",
+      "diary": "I climbed all the stairs. Then I forgot why. The bench said: stay."
+    }
+  ]
+}

@@ -32,6 +32,9 @@ import { useSceneStore } from '../state/scene-store';
 import { loadedCampus } from '../world/campus';
 import { campusCamera } from '../systems/campus-geometry';
 
+const Mystery = lazy(() => import('../mystery/MysteryScene'));
+const MysteryHud = lazy(() => import('../mystery/MysteryHud'));
+
 const DevOverlay = import.meta.env.DEV
   ? lazy(() => import('../dev/DevOverlay'))
   : null;
@@ -48,6 +51,8 @@ export function GameScreen() {
   const overlay = useAppStore((s) => s.overlay);
   const placeholders = useDebugStore((s) => s.confidenceColors);
   const scale = useSceneStore((s) => s.scale);
+  // What loads later must not slow the way into the campus.
+  const worldReady = useSceneStore((s) => s.worldReady);
   const [webgl] = useState(webglAvailable);
 
   // Autosave every minute and whenever the page is hidden or closed.
@@ -103,6 +108,11 @@ export function GameScreen() {
           <TaskDriver />
           <MiniGameHost />
           <AudioDriver />
+          {worldReady && (
+            <Suspense fallback={null}>
+              <Mystery />
+            </Suspense>
+          )}
           {MetricsSampler && (
             <Suspense fallback={null}>
               <MetricsSampler />
@@ -119,6 +129,11 @@ export function GameScreen() {
       <MiniGameHud />
       <Hud />
       <InviteCard />
+      {worldReady && (
+        <Suspense fallback={null}>
+          <MysteryHud />
+        </Suspense>
+      )}
       <FpsMeter />
       <TimePanel />
       <Overlays />

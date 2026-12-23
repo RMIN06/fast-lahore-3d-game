@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useAppStore } from '../state/app-store';
 import { SettingsPanel } from './SettingsPanel';
 import { CampusMap, MapLegend } from './CampusMap';
@@ -7,10 +7,13 @@ import { GamesTab, MessagesTab, TasksTab, TimetableTab } from './PhoneTabs';
 import { DialogueBox } from './DialogueBox';
 import { ControlsPanel } from './ReleaseScreens';
 import { useClockStore } from '../state/clock-store';
+import { usePhoneStore } from '../state/phone-store';
 import { useTilt } from './motion';
 import { PhoneIcon } from './PhoneIcon';
 import { AppsTab } from './phone/AppsTab';
 import './phone/apps.css';
+
+const MysteryPanel = lazy(() => import('../mystery/MysteryPanel'));
 
 /** Pause menu (PRD §5): resume, save, settings, time controls, exit to title. */
 function PauseMenu() {
@@ -56,7 +59,12 @@ const TABS = [
 
 /** Phone (GAMEPLAY_SPEC §5): map, timetable, messages, tasks, settings. */
 function Phone() {
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Map');
+  // With an app open the phone comes out of the pocket at that app.
+  const app = usePhoneStore((s) => s.app);
+  const [tab, setTab] = useState<(typeof TABS)[number]>(app ? 'Apps' : 'Map');
+  useEffect(() => {
+    if (app) setTab('Apps');
+  }, [app]);
   const setOverlay = useAppStore((s) => s.setOverlay);
   const profile = useAppStore((s) => s.profile);
   const department = loadedCampus.campus.departments.find(
@@ -144,5 +152,11 @@ export function Overlays() {
   if (overlay === 'dialogue') return <DialogueBox />;
   if (overlay === 'controls')
     return <ControlsPanel onClose={() => setOverlay('pause')} />;
+  if (overlay === 'mystery')
+    return (
+      <Suspense fallback={null}>
+        <MysteryPanel />
+      </Suspense>
+    );
   return null;
 }

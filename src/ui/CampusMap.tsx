@@ -4,6 +4,7 @@ import { loadedCampus } from '../world/campus';
 import { centroid } from '../systems/geometry-utils';
 import { usePlayerStore } from '../state/player-store';
 import { useTaskStore } from '../state/task-store';
+import { useExtrasStore } from '../state/extras-store';
 import type { Campus, Vec2 } from '../types/campus';
 import { mapBlocks, mapFrame, mapGoals } from './map-model';
 import { plainNames } from './plain-names';
@@ -83,6 +84,7 @@ export function CampusMap({ large = false }: { large?: boolean }) {
   const yaw = usePlayerStore((s) => s.yaw);
   useTaskStore((s) => s.rev);
   const hint = useTaskStore((s) => s.engine).hint();
+  const circles = useExtrasStore((s) => s.circles);
   const text = large ? 6.2 : 8.4;
   // A pin that would cover a block letter stands on top of its plate instead.
   const goals = mapGoals(campus, hint?.places ?? []).map(([gx, gz]) => {
@@ -212,6 +214,16 @@ export function CampusMap({ large = false }: { large?: boolean }) {
           </g>
         );
       })}
+      {circles.map((c) => (
+        <circle
+          key={`${c.x}:${c.z}`}
+          className="map-circle"
+          data-testid="map-circle"
+          cx={c.x}
+          cy={c.z}
+          r={c.r}
+        />
+      ))}
       {goals.map(([gx, gz]) => (
         <g
           key={`${gx}:${gz}`}
