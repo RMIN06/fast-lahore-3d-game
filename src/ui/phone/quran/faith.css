@@ -1,0 +1,443 @@
+/* The Quran, prayer, dua and tasbeeh apps: still, plain, nothing that blinks. */
+@font-face {
+  font-family: 'Amiri Quran';
+  src: url('./font/amiri-quran.woff') format('woff');
+  font-display: block;
+}
+.faith {
+  --ink: var(--marble);
+  --soft: var(--marble-dim);
+  --line: #f3eee424;
+  --card: #0a0f33b3;
+  --leaf: #8fd3b8;
+  --arabic: 27px;
+  --words: 15px;
+  display: grid;
+  gap: 12px;
+  color: var(--ink);
+}
+.faith > *,
+.reader > * {
+  min-width: 0;
+  margin: 0;
+}
+.faith p {
+  margin: 0;
+  color: var(--soft);
+}
+.faith small {
+  color: var(--leaf);
+  font-size: 13px;
+}
+.faith strong {
+  font: 600 17px/1.25 var(--sign);
+}
+.faith a {
+  color: var(--leaf);
+}
+.faith button,
+.faith select,
+.faith__search {
+  min-height: 34px;
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-image: none;
+  border-radius: 9px;
+  background: var(--card);
+  box-shadow: none;
+  color: var(--ink);
+  font: 500 14px/1.3 inherit;
+  font-family: inherit;
+  text-align: center;
+  text-shadow: none;
+  transform: none;
+  cursor: pointer;
+}
+.faith__search {
+  width: 100%;
+  cursor: text;
+}
+.faith button:hover:not(:disabled) {
+  border-color: var(--leaf);
+  background: #16204f;
+}
+.faith button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.faith__row,
+.reader__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.faith__row--middle {
+  justify-content: center;
+}
+.reader__bar {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+}
+.reader__bar select {
+  flex: 1;
+  min-width: 0;
+}
+.faith__wait {
+  padding: 24px 0;
+  text-align: center;
+}
+.faith__offline {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+.faith .faith__credit {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+}
+.faith__choice {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  gap: 10px;
+  align-items: start;
+  font-size: 14px;
+  cursor: pointer;
+}
+.faith__choice input {
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--leaf);
+}
+.faith__choice small {
+  display: block;
+  color: var(--soft);
+}
+.faith__tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.faith__tabs [aria-selected='true'] {
+  border-color: var(--leaf);
+  background: #1c4a47;
+}
+
+/* --- Lists ------------------------------------------------------------------ */
+.quran-card {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+.quran-card > .arabic,
+.quran-card > .translation,
+.quran-card > .reader__bar {
+  width: 100%;
+}
+.faith .quran-card--go {
+  gap: 2px;
+  padding: 10px 14px;
+  text-align: left;
+}
+.surahs,
+.juz-list,
+.dua-kinds,
+.prayer-times {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.juz-list {
+  grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+}
+.juz-list button,
+.dua-kinds button {
+  width: 100%;
+}
+.faith .dua-kinds button {
+  display: flex;
+  justify-content: space-between;
+}
+.faith .surahs button {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 12px 7px 8px;
+  text-align: left;
+}
+.surahs button > :only-child {
+  grid-column: 1 / -1;
+}
+.surahs i {
+  color: var(--leaf);
+  font: 600 14px var(--sign);
+  text-align: center;
+}
+.surahs strong,
+.surahs small {
+  display: block;
+}
+.surahs small {
+  color: var(--soft);
+}
+.surahs b {
+  font:
+    400 21px/1.8 'Amiri Quran',
+    serif;
+}
+
+/* --- The text --------------------------------------------------------------- */
+.arabic {
+  direction: rtl;
+  text-align: right;
+}
+.faith .arabic {
+  color: var(--ink);
+  /* Marks stand high above and far below the letters. */
+  font:
+    400 var(--arabic) / 2.35 'Amiri Quran',
+    serif;
+  overflow-wrap: normal;
+}
+.faith .translation {
+  color: var(--ink);
+  font-size: var(--words);
+  line-height: 1.6;
+  text-align: left;
+  opacity: 0.88;
+}
+.faith .translation--ur {
+  font-family:
+    'Noto Nastaliq Urdu', 'Urdu Typesetting', 'Jameel Noori Nastaleeq',
+    'Noto Naskh Arabic', 'Segoe UI', Tahoma, sans-serif;
+  font-size: calc(var(--words) * 1.15);
+  line-height: 2;
+  text-align: right;
+}
+.reader {
+  display: grid;
+  gap: 12px;
+}
+.reader[data-size='0'] {
+  --arabic: 21px;
+  --words: 13px;
+}
+.reader[data-size='1'] {
+  --arabic: 24px;
+  --words: 14px;
+}
+.reader[data-size='3'] {
+  --arabic: 31px;
+  --words: 17px;
+}
+.reader[data-size='4'] {
+  --arabic: 36px;
+  --words: 19px;
+}
+.reader[data-size='5'] {
+  --arabic: 43px;
+  --words: 22px;
+}
+.ayah {
+  padding: 8px 6px 12px;
+  border-bottom: 1px solid var(--line);
+  scroll-margin-top: 8px;
+}
+.faith .ayah__end {
+  display: inline;
+  min-height: 0;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--leaf);
+  font: inherit;
+}
+.faith .ayah__end[aria-pressed='true'] {
+  background: #c79a3d;
+  color: #14100a;
+}
+.ayah--heard {
+  background: #8fd3b81f;
+}
+/* Arabic only: the ayahs follow one another as on a printed page. */
+.ayahs--page .ayah,
+.ayahs--page .ayah > .arabic {
+  display: inline;
+  padding: 0;
+  border: 0;
+}
+.surah-head {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 10px 6px 14px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+}
+.surah-head:not(:first-child) {
+  margin-top: 26px;
+  border-top: 1px solid var(--line);
+}
+.faith .surah-head h3 {
+  font:
+    400 30px/1.9 'Amiri Quran',
+    serif;
+}
+.faith .basmalah {
+  text-align: center;
+}
+
+/* The large page: warm paper over the whole view. */
+.quran-large {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden auto;
+  background: #0b1026e6;
+  scrollbar-color: #8a7c5c transparent;
+}
+.quran-large .faith {
+  --ink: #221d14;
+  --soft: #5b5140;
+  --line: #22180a2e;
+  --card: #fffaf0;
+  --leaf: #17604c;
+  --arabic: 34px;
+  --words: 18px;
+  align-content: start;
+  gap: 16px;
+  width: min(860px, calc(100vw - 40px));
+  min-height: calc(100vh - 48px);
+  margin: 24px auto;
+  padding: 26px clamp(18px, 5vw, 60px) 34px;
+  border-radius: 10px;
+  background: #f6efdf;
+  box-shadow: 0 20px 60px #0008;
+}
+.quran-large .faith button:hover:not(:disabled) {
+  background: #e9f1e6;
+}
+.quran-large .faith .faith__tabs [aria-selected='true'] {
+  background: #d5e7dc;
+}
+.quran-large [data-size='0'] {
+  --arabic: 26px;
+  --words: 15px;
+}
+.quran-large [data-size='1'] {
+  --arabic: 30px;
+  --words: 16px;
+}
+.quran-large [data-size='3'] {
+  --arabic: 40px;
+  --words: 20px;
+}
+.quran-large [data-size='4'] {
+  --arabic: 48px;
+  --words: 23px;
+}
+.quran-large [data-size='5'] {
+  --arabic: 58px;
+  --words: 27px;
+}
+.quran-large .faith .ayah__end[aria-pressed='true'] {
+  background: #e3b858;
+}
+
+/* --- Prayer times ------------------------------------------------------------ */
+.prayer-next {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 14px;
+  border-radius: 14px;
+  background: linear-gradient(#1f5660, #14354f);
+  text-align: center;
+}
+.faith .prayer-next strong {
+  font-size: 30px;
+}
+.faith .prayer-next small {
+  color: #bfe9dc;
+}
+.prayer-times li {
+  display: flex;
+  justify-content: space-between;
+  padding: 7px 14px;
+  border-radius: 9px;
+  background: var(--card);
+}
+.prayer-times b {
+  font: 600 17px var(--sign);
+  font-variant-numeric: tabular-nums;
+}
+.prayer-times .sun {
+  background: none;
+  color: var(--soft);
+}
+.prayer-times .now {
+  background: #1c4a47;
+}
+.ramadan-times {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+}
+.qibla {
+  display: grid;
+  grid-template-columns: 118px 1fr;
+  align-items: center;
+  gap: 14px;
+}
+.qibla circle {
+  fill: #0a0f33;
+  stroke: var(--line);
+  stroke-width: 2;
+}
+.qibla text {
+  fill: var(--soft);
+  font: 600 11px var(--sign);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.qibla__arrow {
+  fill: var(--leaf);
+}
+.qibla__ahead {
+  fill: var(--sun);
+}
+
+/* --- Tasbeeh, duas ------------------------------------------------------------ */
+.faith .tasbeeh {
+  justify-self: center;
+  width: 210px;
+  height: 210px;
+  margin-top: 26px;
+  border-width: 2px;
+  border-radius: 50%;
+  font: 600 58px var(--sign);
+  font-variant-numeric: tabular-nums;
+}
+.faith .tasbeeh__hint {
+  text-align: center;
+}
+.faith .dua-note {
+  padding-left: 10px;
+  border-left: 3px solid var(--sun);
+  font-size: 13px;
+}

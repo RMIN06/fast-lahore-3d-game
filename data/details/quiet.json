@@ -1,0 +1,7 @@
+{
+  "note": "Quiet spot: the benches the garden already has under the crown of the big tree (its trunk is in courtyard.json, prayerPlace). Named by the area around the tree, so nothing new stands there. The prayer mats themselves are not part of it.",
+  "confidence": "placeholder",
+  "area": "prayer-tree",
+  "kind": "bench",
+  "within": 8.5
+}

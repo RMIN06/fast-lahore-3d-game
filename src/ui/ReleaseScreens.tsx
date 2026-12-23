@@ -67,6 +67,18 @@ export function CreditsPanel({ onClose }: { onClose: () => void }) {
           place of the campus is asked for, never yours.
         </li>
         <li>
+          Quran text:{' '}
+          <a href="https://tanzil.net" target="_blank" rel="noreferrer">
+            Tanzil.net
+          </a>{' '}
+          (CC BY 3.0), shown unchanged. Translations via quran.com. Both, and
+          the duas, through{' '}
+          <a href="https://ummahapi.com" target="_blank" rel="noreferrer">
+            UmmahAPI
+          </a>
+          . Arabic typeface: Amiri Quran (SIL Open Font License 1.1).
+        </li>
+        <li>
           Buildings, gardens and signs follow photos shared by the campus
           community. Floor plans, room interiors, timetables and opening hours
           are realistic guesses.
