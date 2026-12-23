@@ -238,7 +238,7 @@
       "roomCodePrefix": "CS LAB",
       "confidence": "traced",
       "source": "OpenStreetMap way 841040146 (© OpenStreetMap contributors, ODbL 1.0), checked against Esri World Imagery z19 (traced 2026-11-20)",
-      "notes": "map note: all listed rooms are on the ground floor; upper floors unknown One vertex moved 0.5 m to remove a sliver overlap with the C Block outline."
+      "notes": "map note: all listed rooms are on the ground floor; upper floors unknown One vertex moved 0.5 m to remove a sliver overlap with the C Block outline. The entrance hall is two storeys high with a stair to a gallery, seen in the owner's video of 23 December; its sizes are estimates in data/details/interiors.json (OPEN_QUESTIONS #61)."
     },
     {
       "id": "B",
@@ -1796,19 +1796,18 @@
       "label": "Badminton Court",
       "kind": "court",
       "polygon": [
-        [-21.543451117969024, 95.41260332795844],
-        [-15.566224420539605, 93.37780275011012],
-        [-19.86474064124416, 82.51705466584474],
-        [-20.27170075681383, 80.40594906632712],
-        [-14.04012398715337, 77.86244834401674],
-        [-18.491250251196554, 67.30692034642861],
-        [-30.318528609939875, 71.37652150212524]
+        [-36.6, 68.3],
+        [-22.03, 63.29],
+        [-16.93, 78.14],
+        [-23.46, 80.38],
+        [-18.32, 95.32],
+        [-26.36, 98.09]
       ],
       "schematicBoxPx": [995, 632, 65, 55],
       "surface": "concrete",
       "confidence": "estimated",
       "source": "OpenStreetMap way 561233052 (© OpenStreetMap contributors, ODbL 1.0), checked against Esri World Imagery z19 (traced 2026-11-20)",
-      "notes": "Court surface is not clearly visible under the tree cover."
+      "notes": "Court surface is not clearly visible under the tree cover. Outline set on 2026-12-23 to the paved ground of the three courts as drawn (data/details/cafe.json, courts.surround), a few metres west of the traced way."
     },
     {
       "id": "new-cafe",

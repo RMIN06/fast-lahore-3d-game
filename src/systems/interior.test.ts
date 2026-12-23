@@ -134,11 +134,13 @@ describe('generated interiors (all blocks)', () => {
       expect(d.vestibule.u0).toBeGreaterThanOrEqual(a.hall.u0);
       expect(d.vestibule.u1).toBeLessThanOrEqual(a.hall.u1);
     }
-    // Opposite sides, and no wall or rail stands in the hall between them.
+    // Opposite sides, and no wall or rail stands on the hall floor between them;
+    // the stair leaves a way past on both sides (grand-stair.test.ts).
     const [p, q] = a.doors.map((d) => d.vestibule) as [Rect, Rect];
     expect(Math.min(p.v1, q.v1)).toBeCloseTo(a.hall.v0, 6);
     expect(Math.max(p.v0, q.v0)).toBeCloseTo(a.hall.v1, 6);
     for (const w of a.walls) {
+      if (w.y0 > a.ground + 2) continue;
       const u = (w.a[0] + w.b[0]) / 2,
         v = (w.a[1] + w.b[1]) / 2;
       const inHall =

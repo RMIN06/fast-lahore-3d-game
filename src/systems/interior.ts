@@ -1,6 +1,14 @@
 import type { Building, Campus, Confidence, Vec2 } from '../types/campus';
 import { edgeOutward, floorStack, pointInPolygon } from './campus-geometry';
 import type { StaticCollider } from './campus-geometry';
+import {
+  onGrandStair,
+  grandStair,
+  grandStairParts,
+  grandStairSlopes,
+  slopeBox,
+} from './grand-stair';
+import type { GrandStair, GrandStairSpec } from './grand-stair';
 
 // M7 interior generator (ARCHITECTURE §4): per floor, a corridor spine with
 // rooms on its sides, an entrance hall with a stair shaft linking all floors,
@@ -132,6 +140,8 @@ export interface InteriorLayout {
   columns: (Slab & { floorId: string })[];
   /** Glass fronts between an open room and the hall. They block walking. */
   screens: (Wall & { floorId: string })[];
+  /** Stair and gallery of a two-storey entrance hall, if the block has one. */
+  grand?: GrandStair;
   /** Outdoor steps up to a raised door (empty when the door is at ground level). */
   steps: Slab[];
   /** Everything here is generated: layout confidence is placeholder. */
@@ -446,6 +456,7 @@ const slots = (a: number, b: number, n: number) =>
  * so its ground floor sits that many metres above the site ground. Every
  * ground-floor entry (`main` or `side`) with a position becomes a door; the one
  * with id `main` decides where the hall lies. `atriums` names floors whose hall opens to the floor below (rails all round).
+ * `stair` gives a one-storey block a two-storey hall with a stair up to a gallery.
  *
  * @example
  * const layout = generateInterior(building, campus.meta.defaults, 0.45);
@@ -457,6 +468,7 @@ export function generateInterior(
   ground = 0,
   atriums: readonly string[] = [],
   structure?: HallStructure,
+  stair?: GrandStairSpec,
 ): InteriorLayout {
   const footprint = building.footprint;
   if (!footprint) throw new Error(`${building.id} has no footprint`);
@@ -515,6 +527,11 @@ export function generateInterior(
   const ramps: Ramp[] = [];
   const floors: FloorLayout[] = [];
   const voids: InteriorLayout['voids'] = [];
+  if (stair && (stack.length > 1 || stack[0]!.floorId !== stair.floor))
+    throw new Error(
+      `${building.id}: the stair of a two-storey hall needs a block with only floor ${stair.floor}`,
+    );
+  const grand = stair && grandStair(stair, hall, lowest.base);
 
   // Further ground-floor doors open into the same hall, or into the end of the
   // corridor. Anything else would break into a room or the stairs.
@@ -601,8 +618,10 @@ export function generateInterior(
     ];
     for (const r of subtractAll(interior, holes))
       slabs.push({ rect: r, top: slab.base, thickness: SLAB });
+    // Roof; a two-storey hall stands through it and has its own.
     if (isHighest)
-      slabs.push({ rect: interior, top: slab.top, thickness: SLAB }); // roof
+      for (const r of grand ? subtractAll(interior, [hall]) : [interior])
+        slabs.push({ rect: r, top: slab.top, thickness: SLAB });
     if (slab.level === 0)
       for (const e of entrances)
         slabs.push({ rect: e.vestibule, top: ground, thickness: SLAB });
@@ -920,6 +939,11 @@ export function generateInterior(
     });
   });
 
+  if (grand) {
+    const parts = grandStairParts(grand, hall, lowest.base);
+    slabs.push(...parts.slabs);
+    walls.push(...parts.walls);
+  }
   const steps = entrances.flatMap((e) => outdoorSteps(e, ground));
   const { columns, screens } = hallStructure(
     structure,
@@ -960,6 +984,7 @@ export function generateInterior(
     voids,
     columns,
     screens,
+    ...(grand ? { grand } : {}),
     steps,
     layoutConfidence: 'placeholder',
   };
@@ -1076,6 +1101,17 @@ export function floorAt(layout: InteriorLayout, y: number): FloorLayout {
   return current;
 }
 
+/** Whether feet at local (u, v) and height y are on a stair of this building. */
+export const onStairs = (
+  layout: Pick<InteriorLayout, 'shaft' | 'grand'>,
+  u: number,
+  v: number,
+  y: number,
+): boolean =>
+  layout.grand
+    ? onGrandStair(layout.grand, u, v, y)
+    : inRect(layout.shaft, u, v);
+
 /** True when a world point is inside the interior (or vestibule) of the building. */
 export function insideInterior(layout: InteriorLayout, point: Vec2): boolean {
   const [u, v] = toLocal(layout.frame, point);
@@ -1171,6 +1207,14 @@ export function interiorColliders(layout: InteriorLayout): StaticCollider[] {
       tiltZ: angle,
     });
   });
+  if (layout.grand)
+    grandStairSlopes(layout.grand).forEach((s, i) =>
+      out.push(
+        slopeBox(s, `interior:${layout.buildingId}:stair:${i}`, (u, v) =>
+          toWorld(f, u, v),
+        ),
+      ),
+    );
   return out;
 }
 

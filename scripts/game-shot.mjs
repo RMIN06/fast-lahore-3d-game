@@ -1,6 +1,6 @@
 // Screenshots of the real game (dev server on port 5173):
 //   node scripts/game-shot.mjs <out folder> <name>@<place>@<minutes> ...
-// place = "x,z,yaw" (metres, degrees) or a dev-overlay target (gate:gate-5, area:..., space:...). minutes = time of day.
+// place = "x,z,yaw" or "x,z,yaw,y" (metres, degrees; y = height of the feet) or a dev-overlay target (gate:gate-5, area:..., space:...). minutes = time of day.
 // Add GRAPHICS=low|medium|high|auto, KEYS="KeyV" (pressed before each shot), WAIT=ms.
 import { chromium } from '@playwright/test';
 
@@ -58,9 +58,9 @@ for (const shot of shots) {
       const [time, day] = (m ?? '').split('/').map(Number);
       if (m) useClockStore.getState().setTime(time, day);
       // "x,z,yaw" in metres and degrees, or a dev-overlay target such as area:lawns-central.
-      const [x, z, yaw] = p.split(',').map(Number);
+      const [x, z, yaw, y] = p.split(',').map(Number);
       const to = Number.isFinite(x)
-        ? { position: [x, 0.5, z], yaw: ((yaw || 0) * Math.PI) / 180 }
+        ? { position: [x, y || 0.5, z], yaw: ((yaw || 0) * Math.PI) / 180 }
         : taskTeleport(p);
       if (to) usePlayerStore.getState().requestTeleport(to);
       else console.warn('unknown place', p);

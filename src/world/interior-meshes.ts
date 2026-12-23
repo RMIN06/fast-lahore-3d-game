@@ -8,6 +8,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Confidence } from '../types/campus';
+import { grandStairSlopes, slopeBox } from '../systems/grand-stair';
 import { toWorld } from '../systems/interior';
 import type { InteriorLayout, RoomLayout } from '../systems/interior';
 
@@ -80,7 +81,18 @@ export function interiorSlabGeometry(layout: InteriorLayout) {
     box.translate(c[0], (r.y0 + r.y1) / 2 - Math.cos(angle) * (t / 2), c[1]);
     return box;
   });
-  return merge([...slabs, ...ramps]);
+  const stair = layout.grand ? grandStairSlopes(layout.grand) : [];
+  const slopes = stair.map((s) => {
+    const { center, halfExtents, rotationY, tiltZ } = slopeBox(s, '', (u, v) =>
+      toWorld(f, u, v),
+    );
+    const box = new BoxGeometry(...halfExtents.map((h) => h * 2));
+    box.rotateZ(tiltZ ?? 0);
+    box.rotateY(rotationY);
+    box.translate(...center);
+    return box;
+  });
+  return merge([...slabs, ...ramps, ...slopes]);
 }
 
 /** Thin floor overlays per room, grouped by the room's data confidence. */

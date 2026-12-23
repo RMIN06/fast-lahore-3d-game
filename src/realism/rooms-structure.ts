@@ -71,7 +71,7 @@ const mine = <T extends { floorId: string }>(b: Builder, list: readonly T[]) =>
   list.filter((x) => x.floorId === b.floor.floorId);
 
 /** Soft dark rim on the floor round something that stands on it. */
-function shade(b: Builder, r: Rect, y: number, reach = 0.55): void {
+export function shade(b: Builder, r: Rect, y: number, reach = 0.55): void {
   const m = b.mesh('core', 'shade'),
     u0 = r.u0 - reach,
     u1 = r.u1 + reach,

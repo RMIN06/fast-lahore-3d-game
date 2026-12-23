@@ -9,7 +9,7 @@ import {
 } from '../systems/audio';
 import type { AudioPlace } from '../systems/audio';
 import { pointInPolygon } from '../systems/campus-geometry';
-import { inRect, toLocal } from '../systems/interior';
+import { onStairs, toLocal } from '../systems/interior';
 import { DEFAULT_MIX } from '../systems/save';
 import { loadedCampus } from '../world/campus';
 import { interiorLayouts } from '../world/interiors';
@@ -43,7 +43,7 @@ const MIX_EVERY = 0.25;
 function audioPlace(): AudioPlace {
   const { campus } = loadedCampus;
   const where = useWorldStore.getState().location;
-  const [x, , z] = usePlayerStore.getState().position;
+  const [x, y, z] = usePlayerStore.getState().position;
   if (where.buildingId) {
     const layout = interiorLayouts(campus).find(
       (l) => l.buildingId === where.buildingId,
@@ -56,7 +56,7 @@ function audioPlace(): AudioPlace {
       indoors: true,
       roomKind: room?.kind,
       spaceId: where.spaceId,
-      onStairs: Boolean(layout && inRect(layout.shaft, u, v)),
+      onStairs: Boolean(layout && onStairs(layout, u, v, y)),
     };
   }
   const here = campus.areas.filter(

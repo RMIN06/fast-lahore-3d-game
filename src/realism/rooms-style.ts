@@ -65,6 +65,8 @@ const windowStyle = z.strictObject({
   frame: hex.default('#222222'),
   /** Height of a pointed top, 0 = square. */
   arch: z.number().default(0),
+  /** Round instead of pointed top, with bars like a fan. */
+  round: z.boolean().default(false),
   frosted: z.boolean().default(false),
 });
 const cellFields = z.strictObject({
@@ -151,12 +153,30 @@ const reception = z.strictObject({
   /** Door mat: along the door and into the room. */
   mat: pair,
 });
+/** Stair and gallery of a two-storey entrance hall; the fields are explained in src/systems/grand-stair.ts. */
+const stair = z.strictObject({
+  note: z.string(),
+  confidence: z.literal('estimated'),
+  floor: z.string(),
+  side: z.enum(['v0', 'v1']),
+  width: z.number().min(1.4),
+  tread: z.number().min(0.25).max(0.4),
+  risers: z.tuple([z.number().int().min(3), z.number().int().min(2)]),
+  landing: pair,
+  sideRun: z.number().positive(),
+  bridge: pair,
+  front: z.number().min(1),
+  corner: z.number().min(0),
+  /** Window styles over the landing and behind the gallery; sill and head count from there. */
+  windows: z.strictObject({ landing: z.string(), gallery: z.string() }),
+});
 const schema = z.strictObject({
   note: z.string(),
   confidence: z.literal('placeholder'),
   atriums: z.record(z.string(), z.array(z.string())),
   structures: z.record(z.string(), structure).default({}),
   receptions: z.record(z.string(), reception).default({}),
+  stairs: z.record(z.string(), stair).default({}),
   floors: z.record(z.string(), floorStyle),
   walls: z.record(z.string(), wallStyle),
   lights: z.record(z.string(), lightStyle),
@@ -211,6 +231,9 @@ export function parseRoomStyles(input: unknown): RoomStyles {
     );
     known(s.lights, h.light, `structures.${id}.light`);
   }
+  for (const [id, h] of Object.entries(s.stairs))
+    for (const [k, w] of Object.entries(h.windows))
+      known(s.windows, w, `stairs.${id}.windows.${k}`);
   for (const [id, b] of Object.entries(s.buildings)) {
     known(s.windows, b.window, `buildings.${id}.window`);
     for (const [k, c] of Object.entries(b))

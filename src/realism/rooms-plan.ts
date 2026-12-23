@@ -1,3 +1,4 @@
+import type { Flight, GrandStair } from '../systems/grand-stair';
 import { hasDoorLeaf } from '../systems/interior';
 import type {
   FloorLayout,
@@ -38,6 +39,8 @@ export interface Opening {
   y0: number;
   y1: number;
   room?: RoomLayout;
+  /** A window of its own kind instead of the space's. */
+  style?: WindowStyle;
 }
 export interface Side {
   name: SideName;
@@ -199,7 +202,8 @@ export function glazingSpans(
   return out;
 }
 
-const NAMES: Record<SideName, SideName> = {
+/** The side a side looks at. */
+export const FACING: Record<SideName, SideName> = {
   u0: 'u1',
   u1: 'u0',
   v0: 'v1',
@@ -248,11 +252,13 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
         open: isOpen,
         openings: [],
         regular: false,
-        front: Boolean(doorSide && name === NAMES[doorSide]),
+        front: Boolean(doorSide && name === FACING[doorSide]),
       };
       if (isOpen) continue;
       sides[name].at += (name === 'u0' || name === 'v0' ? 1 : -1) * FACE;
       for (const [a, b] of gaps) {
+        // The landing of a hall stair is lower than a portal under it.
+        const under = kind === 'hall' && underLanding(layout, name, a, b);
         const door = floor.rooms.find(
           (r) =>
             near(alongU(name) ? r.door.v : r.door.u, line) &&
@@ -265,7 +271,7 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
           a,
           b,
           y0: 0,
-          y1: leaf ? DOOR_TOP : PORTAL_TOP,
+          y1: leaf ? DOOR_TOP : under || PORTAL_TOP,
           ...(door ? { room: door } : {}),
         });
       }
@@ -327,6 +333,8 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
         ]);
         if (stairs && alongU(name) && near(shaft[name], interior[name]))
           blocked.push([shaft.u0 - 0.2, shaft.u1 + 0.2]);
+        if (layout.grand?.side === name)
+          blocked.push(belowFlights(layout.grand, floor.base + window.head));
         for (const [a, b] of freeSpans(s.from, s.to, blocked)) {
           const all = windowCentres(b - a, 0, window);
           const single = b - a > window.width + 0.8 ? [(b - a) / 2] : [];
@@ -460,7 +468,7 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
         const s = c.sides[name];
         s.exterior = false;
         // The street end has no wall of its own: it is the facade opening.
-        if (s.open && !near(door.vestibule[name], interior[NAMES[name]]))
+        if (s.open && !near(door.vestibule[name], interior[FACING[name]]))
           s.openings.push({
             kind: 'entrance',
             a: s.from,
@@ -471,6 +479,30 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
       }
     }
   return cells;
+}
+
+/** Height of the way through below the landing of a hall stair, 0 where there is none. */
+export function underLanding(
+  layout: InteriorLayout,
+  side: SideName,
+  a: number,
+  b: number,
+): number {
+  const { grand } = layout;
+  if (grand?.side !== side) return 0;
+  const { rect, top, thickness } = grand.landing;
+  return rect.u0 < b && rect.u1 > a ? top - thickness - grand.flights[0].y0 : 0;
+}
+
+/** Part of the landing wall where the side flights pass lower than `head`. */
+function belowFlights(grand: GrandStair, head: number): [number, number] {
+  const [, low, high] = grand.flights;
+  const at = (f: Flight) => {
+    const free = head + 0.1 + grand.thickness * 1.15,
+      t = Math.min(1, Math.max(0, (free - f.y0) / (f.y1 - f.y0)));
+    return f.from[0] + (f.to[0] - f.from[0]) * t;
+  };
+  return [at(low), at(high)];
 }
 
 function doorSideOf(room: RoomLayout): SideName {

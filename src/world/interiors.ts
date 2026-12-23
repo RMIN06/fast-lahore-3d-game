@@ -1,7 +1,8 @@
 import levels from '../../data/details/levels.json';
 import outdoor from '../../data/details/outdoor.json';
 import type { Campus } from '../types/campus';
-import { ROOM_STYLES } from '../realism/rooms-style';
+import { cellStyleOf, ROOM_STYLES } from '../realism/rooms-style';
+import type { GrandStairSpec } from '../systems/grand-stair';
 import { generateInterior } from '../systems/interior';
 import type { InteriorLayout } from '../systems/interior';
 import { staticColliders } from '../systems/campus-geometry';
@@ -36,6 +37,14 @@ export function groundLevel(buildingId: string): number {
   return level;
 }
 
+/** Stair settings of a two-storey entrance hall; its heights are those of the hall's finish. */
+export function grandStairOf(buildingId: string): GrandStairSpec | undefined {
+  const stair = ROOM_STYLES.stairs[buildingId];
+  if (!stair) return undefined;
+  const { gallery, height } = cellStyleOf(buildingId, 'hall');
+  return { ...stair, gallery, ceiling: height };
+}
+
 const cache = new WeakMap<Campus, InteriorLayout[]>();
 
 /** Generated interior layouts for the enabled blocks (cached per campus). */
@@ -51,6 +60,7 @@ export function interiorLayouts(campus: Campus): InteriorLayout[] {
         groundLevel(id),
         ROOM_STYLES.atriums[id],
         ROOM_STYLES.structures[id],
+        grandStairOf(id),
       );
     });
     cache.set(campus, layouts);

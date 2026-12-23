@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { RAIL_HEIGHT } from '../systems/interior';
 import type { FloorLayout, InteriorLayout, Rect } from '../systems/interior';
 import { boxOf, barOf, finish, PATTERN, RoomMesh } from './rooms-mesh';
 import type { Finish, LightSource, V3, V4 } from './rooms-mesh';
@@ -17,17 +16,20 @@ import {
   clipTo,
   cut,
   FACE,
+  FACING,
   freeSpans,
   planFloor,
   PORTAL_TOP,
   railsOf,
   SIDES,
+  underLanding,
   windowCentres,
   windowWidth,
 } from './rooms-plan';
 import type { Cell, Opening, Side, SideName } from './rooms-plan';
 import { SIGN_SIZE } from './rooms-signs';
 import type { SignSheet } from './rooms-signs';
+import { balustrade, clockSpot, newel, stairHallOf } from './rooms-stairs';
 import {
   balconyOf,
   beamLines,
@@ -36,7 +38,7 @@ import {
   structureOf,
   zoneRects,
 } from './rooms-structure';
-import { blockStyle, ROOM_STYLES } from './rooms-style';
+import { blockStyle, cellStyleOf, ROOM_STYLES } from './rooms-style';
 
 /**
  * Builds the visible shell of one floor: floors, walls with real openings, ceilings,
@@ -66,8 +68,7 @@ export interface FloorModel {
 
 const STEP = 1.1;
 const TRAY_DROP = 0.2,
-  TRAY_WIDTH = 0.62,
-  GALLERY_DEPTH = 1.25;
+  TRAY_WIDTH = 0.62;
 const BLACK = finish('#17181a', 0.55),
   STEEL = finish('#9a9da0', 1, PATTERN.metal),
   WHITE = finish('#e9e8e2', 0.12),
@@ -75,8 +76,7 @@ const BLACK = finish('#17181a', 0.55),
 const GRILLE = finish('#3a3d40'),
   STONE = finish('#cfc6b4', 0.55, PATTERN.stone),
   NOSING = finish('#3c332b', 0.4);
-const COVE = finish('#ffe2b4', 0, PATTERN.glow, 0.42),
-  SPOT = finish('#fff1da', 0, PATTERN.glow);
+const COVE = finish('#ffe2b4', 0, PATTERN.glow, 0.42);
 
 /** Height of a pointed arch over its springing line, q = 0 at the side .. 1 in the middle. */
 const pointed = (q: number) => 0.62 * Math.sqrt(1 - (1 - q) ** 2) + 0.38 * q;
@@ -93,6 +93,8 @@ export class Builder {
   readonly wood: Finish;
   readonly doorWood: Finish;
   readonly stairs: boolean;
+  /** Plain floor of the entrance passages. */
+  readonly lobbyFloor: string;
   constructor(
     readonly layout: InteriorLayout,
     readonly floor: FloorLayout,
@@ -105,6 +107,7 @@ export class Builder {
     this.wood = finish(block.wood, 0.62, PATTERN.wood);
     this.doorWood = finish(block.door, 0.42, PATTERN.wood);
     this.stairs = layout.ramps.length > 0;
+    this.lobbyFloor = cellStyleOf(layout.buildingId, 'vestibule').floor;
   }
 
   mesh(part: Part, material: string): RoomMesh {
@@ -296,7 +299,7 @@ export function buildFloor(
     if (cell.style.dome) domeCeiling(b, cell);
     else ceilingOf(b, cell);
     for (const name of SIDES) sideOf(b, cell, cell.sides[name]);
-    if (cell.style.gallery) galleryOf(b, cell);
+    if (cell.kind === 'hall' && layout.grand) stairHallOf(b, cell);
     if (cell.kind === 'hall') receptionOf(b, cell);
     airCon(b, cell);
   }
@@ -361,6 +364,17 @@ function floorOf(b: Builder, c: Cell): void {
       mesh: b.mesh(partOf(c), `floor:${z.floor}`),
     })),
   ];
+  const { grand } = b.layout;
+  if (c.kind === 'hall' && grand) {
+    // The inlaid star lies in the open part before the stair, plain marble beside it.
+    const foot = grand.flights[0].from[1],
+      far = FACING[grand.side];
+    const open: Rect = { ...c.rect, [grand.side]: foot },
+      beside: Rect = { ...c.rect, [far]: foot };
+    marble(b, c, open, c.style.floor, grand.side);
+    marble(b, c, beside, b.lobbyFloor, far);
+    return;
+  }
   for (const { r, mesh } of areas) {
     const du = r.u1 - r.u0,
       dv = r.v1 - r.v0;
@@ -376,6 +390,29 @@ function floorOf(b: Builder, c: Cell): void {
       light,
     );
   }
+}
+
+/** Floor of one part of a hall, with its own inlay; `open` is the side where the hall goes on. */
+function marble(
+  b: Builder,
+  c: Cell,
+  r: Rect,
+  floor: string,
+  open: SideName,
+): void {
+  const du = r.u1 - r.u0,
+    dv = r.v1 - r.v0;
+  b.mesh(partOf(c), `floor:${floor}`).grid(
+    [r.u0, c.y0, r.v0],
+    [du, 0, 0],
+    [0, 0, dv],
+    [0, 1, 0],
+    STEP,
+    (x, y) => [du * x, dv * y, du, dv],
+    [0, 0, lightIndex(c.style.light), wallIndex(c.style.wall)],
+    [c.y1 - c.y0, 0, 0, 2 ** SIDES.indexOf(open)],
+    b.lights.get(c)!,
+  );
 }
 
 function ceilingOf(b: Builder, c: Cell): void {
@@ -540,7 +577,7 @@ function sideOf(b: Builder, c: Cell, side: Side): void {
       board.u ? [0, 0, s1 - s0] : [s1 - s0, 0, 0],
       [0, h1 - h0, 0],
       board.normal,
-      STEP,
+      c.style.gallery ? STEP / 2 : STEP,
       (x, y) => [s0 + (s1 - s0) * x - side.from, h0 + (h1 - h0) * y, L, H],
       [row, seed, 0, 0],
       [0, 0, 0, 0],
@@ -567,7 +604,8 @@ function sideOf(b: Builder, c: Cell, side: Side): void {
       ? Math.min(...sharing.map((x) => x.y1)) - c.y0
       : side.openings.some((o) => o.kind === 'entrance')
         ? H
-        : PORTAL_TOP;
+        : underLanding(b.layout, FACING[side.name], side.from, side.to) ||
+          PORTAL_TOP;
     if (H - soffit > 0.01)
       wall(b.mesh(part, 'wall'), side.from, side.to, soffit, H, SOFFIT);
     for (const o of side.openings)
@@ -584,7 +622,7 @@ function sideOf(b: Builder, c: Cell, side: Side): void {
   const material = stairWall && c.style.feature === 'brick' ? 'brick' : 'wall';
   const gallery = c.style.gallery;
   const openings = [...side.openings];
-  if (gallery && side.exterior) openings.push(...upperWindows(c, side));
+  if (gallery && side.exterior) openings.push(...upperWindows(b, c, side));
   for (const [s0, s1, h0, h1] of wallParts(
     side.from,
     side.to,
@@ -626,22 +664,45 @@ const lineOf = (c: Cell, n: SideName) => c.sides[n].at;
 const overlap = (c: Cell, n: SideName, side: Side) =>
   c.sides[n].from < side.to - 0.05 && c.sides[n].to > side.from + 0.05;
 
-/** Tall pointed windows over a gallery. */
-function upperWindows(c: Cell, side: Side): Opening[] {
+/** Tall pointed windows over a gallery; over a landing a low band and a round fan window. */
+function upperWindows(b: Builder, c: Cell, side: Side): Opening[] {
   const g = c.style.gallery,
     L = side.to - side.from,
     w = c.window;
   if (w.width <= 0) return [];
-  return windowCentres(L, 0, w).map((m) => {
+  const all = windowCentres(L, 0, w).map((m): Opening => {
     const half = windowWidth(L, 0, w) / 2;
     return {
-      kind: 'window' as const,
+      kind: 'window',
       a: side.from + m - half,
       b: side.from + m + half,
       y0: g + 0.95,
       y1: g + 2.95,
     };
   });
+  const { grand } = b.layout,
+    names = ROOM_STYLES.stairs[b.layout.buildingId]?.windows;
+  if (!names || grand?.side !== side.name) return all;
+  const { rect, top } = grand.landing,
+    mid = (rect.u0 + rect.u1) / 2;
+  const own = [
+    [names.landing, top - c.y0],
+    [names.gallery, g],
+  ].map(([name, y]): Opening => {
+    const style = ROOM_STYLES.windows[name as string]!;
+    return {
+      kind: 'window',
+      a: mid - style.width / 2,
+      b: mid + style.width / 2,
+      y0: (y as number) + style.sill,
+      y1: (y as number) + style.head,
+      style,
+    };
+  });
+  const free = all.filter((o) =>
+    own.every((x) => o.b < x.a - 0.2 || o.a > x.b + 0.2),
+  );
+  return [...free, ...own];
 }
 
 function windowOf(
@@ -652,7 +713,7 @@ function windowOf(
   light: LightSource,
   seed: number,
 ): void {
-  const w = c.window,
+  const w = o.style ?? c.window,
     part: Part =
       c.style.gallery && o.y0 > c.style.gallery ? 'upper' : partOf(c);
   const trim = b.mesh(part, 'trim'),
@@ -717,15 +778,16 @@ function windowOf(
   const mid = (o.a + o.b) / 2,
     half = width / 2;
   if (w.arch > 0) {
-    // Pointed top: the wall fills the corners, the soffit follows the curve.
-    const N = 7,
+    // Pointed or round top: the wall fills the corners, the soffit follows the curve.
+    const N = w.round ? 14 : 7,
+      shape = w.round ? round : pointed,
       wallMesh = b.mesh(part, 'wall'),
       L = board.side.to - board.side.from,
       H = c.y1 - c.y0;
     const info: V4 = [wallIndex(c.style.wall), seed, 0, 0];
     const curve = Array.from(
       { length: N + 1 },
-      (_, i) => [1 - i / N, spring + w.arch * pointed(i / N)] as const,
+      (_, i) => [1 - i / N, spring + w.arch * shape(i / N)] as const,
     );
     for (const dir of [-1, 1]) {
       const s = (i: number) => mid + dir * half * curve[i]![0];
@@ -846,13 +908,15 @@ function windowOf(
       s - 0.03,
       s + 0.03,
       o.y0,
-      w.arch > 0 ? (w.bars % 2 ? spring : o.y1 - 0.03) : o.y1,
+      w.arch > 0 ? (w.bars % 2 || w.round ? spring : o.y1 - 0.03) : o.y1,
       f0,
       f1 + 0.012,
       frame,
       light,
     );
   }
+  if (w.round)
+    fanBars(trim, board, mid, spring, half, w.arch, f0 + 0.03, frame);
   const pane = b.mesh(part, 'pane'),
     g = -depth + 0.02;
   pane.quad(
@@ -872,6 +936,45 @@ function windowOf(
     [w.frosted ? 1 : 0, hash(o.a) * 5, 0, 0],
     light,
   );
+}
+
+/** Height of a round arch at `t` = 0 (side) to 1 (middle). */
+const round = (t: number): number => Math.sqrt(1 - (1 - t) ** 2);
+
+/** Glazing bars of a round window: rays from its middle and an arc across them. */
+function fanBars(
+  m: RoomMesh,
+  board: Board,
+  mid: number,
+  spring: number,
+  half: number,
+  arch: number,
+  d: number,
+  frame: Finish,
+): void {
+  const at = (angle: number, r: number): V3 =>
+    board.at(
+      mid + Math.cos(angle) * half * r,
+      spring + Math.sin(angle) * arch * r,
+      d,
+    );
+  const rays = 6,
+    arc = 12;
+  for (let i = 1; i < rays; i += 1) {
+    const a = (Math.PI * i) / rays;
+    barOf(m, at(a, 0.3), at(a, 0.98), 0.05, 0.05, frame, [0.25, 0.5]);
+  }
+  for (const r of [0.3, 0.66])
+    for (let i = 0; i < arc; i += 1)
+      barOf(
+        m,
+        at((Math.PI * i) / arc, r),
+        at((Math.PI * (i + 1)) / arc, r),
+        0.045,
+        0.045,
+        frame,
+        [0.25, 0.5],
+      );
 }
 
 /** Floor under an opening up to the middle of the wall. */
@@ -1282,12 +1385,18 @@ function fittings(b: Builder, c: Cell, board: Board, light: LightSource): void {
         );
       if (o.kind !== 'open' || w < 1.6) continue;
       if (out) {
+        // Over the door; left of it where the landing of a stair is in the way (its arrow points right).
+        const low = o.y1 < PORTAL_TOP,
+          left =
+            (board.u ? -board.sign : board.sign) > 0 ? o.a - 0.45 : o.b + 0.45,
+          s = low ? left : mid,
+          h = low ? 1.98 : 2.835;
         board.box(
           trim,
-          mid - 0.23,
-          mid + 0.23,
-          2.745,
-          2.925,
+          s - 0.23,
+          s + 0.23,
+          h - 0.09,
+          h + 0.09,
           0,
           0.05,
           BLACK,
@@ -1295,8 +1404,8 @@ function fittings(b: Builder, c: Cell, board: Board, light: LightSource): void {
         );
         board.sign2(
           sign,
-          mid,
-          2.835,
+          s,
+          h,
           SIGN_SIZE.exit,
           b.sheet.places.get('exit')!,
           light,
@@ -1690,87 +1799,6 @@ const AROUND = [
   [0, 0, 1],
   [0, 0, -1],
 ] as const;
-function newel(
-  b: Builder,
-  u: number,
-  v: number,
-  y: number,
-  h: number,
-  light: LightSource,
-): void {
-  const m = b.mesh('core', 'trim'),
-    w = 0.055;
-  boxOf(m, u - w, u + w, y, y + h, v - w, v + w, b.wood, light, 'y');
-  boxOf(
-    m,
-    u - w - 0.018,
-    u + w + 0.018,
-    y + h,
-    y + h + 0.03,
-    v - w - 0.018,
-    v + w + 0.018,
-    b.wood,
-    light,
-  );
-  boxOf(
-    m,
-    u - w * 0.8,
-    u + w * 0.8,
-    y + h + 0.03,
-    y + h + 0.09,
-    v - w * 0.8,
-    v + w * 0.8,
-    b.wood,
-    light,
-    'y',
-  );
-}
-
-/** Level balustrade between two points. */
-function balustrade(
-  b: Builder,
-  a: [number, number],
-  z: [number, number],
-  y: number,
-  light: RoomLight,
-  height = RAIL_HEIGHT,
-): void {
-  const L = Math.hypot(z[0] - a[0], z[1] - a[1]);
-  if (L < 0.3) return;
-  const m = b.mesh('core', 'trim'),
-    at = (t: number, h: number): V3 => [
-      a[0] + (z[0] - a[0]) * t,
-      y + h,
-      a[1] + (z[1] - a[1]) * t,
-    ];
-  barOf(
-    m,
-    at(0, height - 0.03),
-    at(1, height - 0.03),
-    0.085,
-    0.06,
-    b.wood,
-    light,
-  );
-  barOf(m, at(0, 0.11), at(1, 0.11), 0.06, 0.05, b.wood, light);
-  barOf(m, at(0, 0.03), at(1, 0.03), 0.16, 0.06, STONE, light);
-  const posts = Math.max(1, Math.round(L / 3.2));
-  for (let i = 0; i <= posts; i += 1) {
-    const p = at(i / posts, 0);
-    newel(b, p[0], p[2], y, height + 0.02, light);
-  }
-  const n = Math.round(L / 0.157);
-  for (let i = 1; i < n; i += 1) {
-    if (
-      Math.abs(((i / n) * posts) % 1) * (L / posts) < 0.1 ||
-      (1 - (((i / n) * posts) % 1)) * (L / posts) < 0.1
-    )
-      continue;
-    const p = at(i / n, 0.13);
-    b.baluster(p[0], p[1], p[2], height - 0.19, light);
-  }
-}
-
 function railingsOf(b: Builder): void {
   const hall = b.cells.find((c) => c.kind === 'hall')!,
     light = b.lights.get(hall)!;
@@ -1805,8 +1833,13 @@ function domeCeiling(b: Builder, c: Cell): void {
   const plate = b.mesh('upper', `ceiling:${c.style.ceilingColor}`),
     m = b.mesh('upper', 'trim'),
     pane = b.mesh('upper', 'pane');
+  // The dome sits over the open part of a hall with a stair, still on the lines of its coffers.
+  const { grand } = b.layout,
+    axis = (r.v0 + r.v1) / 2,
+    step = c.light.pitch[0],
+    open = grand && (grand.openings[0].v0 + grand.openings[0].v1) / 2;
   const cu = (r.u0 + r.u1) / 2,
-    cv = (r.v0 + r.v1) / 2,
+    cv = axis + (open ? Math.round((open - axis) / step) * step : 0),
     W = r.u1 - r.u0,
     D = r.v1 - r.v0;
   const info: V4 = [0, 0, lightIndex(c.style.light), 0],
@@ -1890,7 +1923,7 @@ function domeCeiling(b: Builder, c: Cell): void {
     }
   };
   for (const [along, mid, half] of [
-    ['u', cv, D / 2],
+    ['u', axis, D / 2],
     ['v', cu, W / 2],
   ] as const)
     for (let k = pitch / 2; k < half - 0.05; k += pitch)
@@ -2032,106 +2065,6 @@ function domeCeiling(b: Builder, c: Cell): void {
 }
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 
-/** Wooden-railed gallery round a tall hall. It is out of reach: nothing leads up there yet. */
-function galleryOf(b: Builder, c: Cell): void {
-  const { rect: r } = c,
-    g = c.y0 + c.style.gallery,
-    depth = GALLERY_DEPTH,
-    light = b.lights.get(c)!,
-    m = b.mesh('core', 'trim');
-  const white = finish(ROOM_STYLES.walls[c.style.wall]!.upper, 0.08),
-    i: Rect = {
-      u0: r.u0 + depth,
-      u1: r.u1 - depth,
-      v0: r.v0 + depth,
-      v1: r.v1 - depth,
-    };
-  for (const q of cut(r, [i]))
-    boxOf(m, q.u0, q.u1, g - 0.16, g + 0.1, q.v0, q.v1, white, light, 'xXzZ');
-  // Tall plain edge with a small cap, then the balustrade.
-  for (const [out2, h0, h1] of [
-    [0, -0.5, 0.1],
-    [0.05, -0.02, 0.12],
-  ] as const) {
-    boxOf(
-      m,
-      i.u0 - 0.12,
-      i.u1 + 0.12,
-      g + h0,
-      g + h1,
-      i.v0 - 0.12,
-      i.v0 + out2,
-      white,
-      light,
-    );
-    boxOf(
-      m,
-      i.u0 - 0.12,
-      i.u1 + 0.12,
-      g + h0,
-      g + h1,
-      i.v1 - out2,
-      i.v1 + 0.12,
-      white,
-      light,
-    );
-    boxOf(
-      m,
-      i.u0 - 0.12,
-      i.u0 + out2,
-      g + h0,
-      g + h1,
-      i.v0,
-      i.v1,
-      white,
-      light,
-    );
-    boxOf(
-      m,
-      i.u1 - out2,
-      i.u1 + 0.12,
-      g + h0,
-      g + h1,
-      i.v0,
-      i.v1,
-      white,
-      light,
-    );
-  }
-  const y = g + 0.12,
-    k = 0.06;
-  balustrade(b, [i.u0 - k, i.v0 - k], [i.u1 + k, i.v0 - k], y, light, 1);
-  balustrade(b, [i.u0 - k, i.v1 + k], [i.u1 + k, i.v1 + k], y, light, 1);
-  balustrade(b, [i.u0 - k, i.v0 - k], [i.u0 - k, i.v1 + k], y, light, 1);
-  balustrade(b, [i.u1 + k, i.v0 - k], [i.u1 + k, i.v1 + k], y, light, 1);
-  // Small spots in the flat soffit.
-  const spots = (from: number, to: number, put: (s: number) => void) => {
-    const n = Math.round((to - from) / 2.1);
-    for (let j = 0; j < n; j += 1) put(from + ((to - from) * (j + 0.5)) / n);
-  };
-  const spot = (u: number, v: number) =>
-    boxOf(
-      m,
-      u - 0.07,
-      u + 0.07,
-      g - 0.166,
-      g - 0.16,
-      v - 0.07,
-      v + 0.07,
-      SPOT,
-      light,
-      'Y',
-    );
-  spots(r.u0, r.u1, (u) => {
-    spot(u, r.v0 + depth / 2);
-    spot(u, r.v1 - depth / 2);
-  });
-  spots(i.v0, i.v1, (v) => {
-    spot(r.u0 + depth / 2, v);
-    spot(r.u1 - depth / 2, v);
-  });
-}
-
 /**
  * Entrance hall details that lie flat, so nobody can bump into them: a panelled reception front
  * with windows, the round clock on the gallery edge and a mat inside every entrance door.
@@ -2247,11 +2180,11 @@ function receptionOf(b: Builder, c: Cell): void {
       );
   }
   // Wall clock on the gallery edge: rim, face, twelve marks and two hands.
-  if (c.style.gallery) {
+  if (c.style.gallery && b.layout.grand) {
     const over = new Board(c, c.sides[look.clock]),
       mid = (over.side.from + over.side.to) / 2,
       h = c.style.gallery - 0.22,
-      d = GALLERY_DEPTH + 0.012,
+      d = clockSpot(b.layout, over.side),
       N = 28;
     const disc = (radius: number, out: number, f: Finish) => {
       const at = (k: number): V3 =>

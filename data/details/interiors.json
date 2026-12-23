@@ -54,6 +54,23 @@
       "mat": [1.9, 1.25]
     }
   },
+  "stairs": {
+    "A": {
+      "note": "Two-storey entrance hall of the block signed Block B, after the owner's video of 23 December: a straight flight of about 15 steps to a landing at the courtyard wall, a flight left and right, a gallery round the hall. Counted and judged by eye from the video, never measured (OPEN_QUESTIONS #61). Metres; distances run from the courtyard wall. Nothing is known behind the gallery, so its walls are plain.",
+      "confidence": "estimated",
+      "floor": "G",
+      "side": "v0",
+      "width": 2.4,
+      "tread": 0.29,
+      "risers": [15, 7],
+      "landing": [3, 1.7],
+      "sideRun": 2,
+      "bridge": [3.9, 5.3],
+      "front": 1.25,
+      "corner": 1.2,
+      "windows": { "landing": "stair_band", "gallery": "stair_fan" }
+    }
+  },
   "floors": {
     "cream_inlay": {
       "type": "tile",
@@ -159,8 +176,8 @@
       "dark": 0.09,
       "darkColor": "#b4936c",
       "lines": [0.4, 0.09, 0, 0],
-      "star": 2.3,
-      "steps": 1.25
+      "star": 1.35,
+      "steps": 0.95
     },
     "marble_diamond": {
       "type": "tile",
@@ -360,6 +377,26 @@
       "frame": "#1d1511",
       "arch": 0.62
     },
+    "stair_band": {
+      "pitch": 3,
+      "width": 2.9,
+      "sill": 1,
+      "head": 1.8,
+      "bars": 7,
+      "depth": 0.3,
+      "frame": "#1d1511"
+    },
+    "stair_fan": {
+      "pitch": 3.2,
+      "width": 2.9,
+      "sill": 1.05,
+      "head": 2.7,
+      "bars": 4,
+      "depth": 0.3,
+      "frame": "#1d1511",
+      "arch": 1.45,
+      "round": true
+    },
     "slim_pointed": {
       "pitch": 2.2,
       "width": 0.78,
@@ -535,7 +572,7 @@
         "height": 6.9,
         "light": "hall_spots",
         "dome": 3.1,
-        "gallery": 3.3,
+        "gallery": 3.5,
         "feature": "none"
       },
       "corridor": {

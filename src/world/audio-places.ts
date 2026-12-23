@@ -4,7 +4,13 @@ import outdoor from '../../data/details/outdoor.json';
 import { cellStyleOf } from '../realism/rooms-style';
 import type { Manifest } from '../realism/manifest';
 import { edgeOutward, pointInPolygon } from '../systems/campus-geometry';
-import { floorAt, inRect, toLocal, toWorld } from '../systems/interior';
+import {
+  floorAt,
+  inRect,
+  onStairs,
+  toLocal,
+  toWorld,
+} from '../systems/interior';
 import type { InteriorLayout, RoomLayout } from '../systems/interior';
 import type { Campus, Vec2 } from '../types/campus';
 import { LAWN_HEIGHT } from './outdoor';
@@ -377,7 +383,7 @@ export function whereIs(
   into.level = floor.level;
   into.room = floor.rooms.find((r) => inRect(r.rect, u, v));
   if (into.room) return into;
-  if (inRect(layout.shaft, u, v)) into.part = 'stairs';
+  if (onStairs(layout, u, v, y)) into.part = 'stairs';
   // An opening in a floor is heard on both floors it joins.
   else if (
     layout.voids.some((o) => {
