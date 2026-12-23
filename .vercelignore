@@ -1,0 +1,7 @@
+# Not needed to build the game: planning, private references and source art.
+# (tests/ stays: the type check of the build reads a fixture from it.)
+/art
+/docs
+/reference
+/unreal
+/test-results

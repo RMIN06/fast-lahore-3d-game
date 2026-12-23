@@ -32,7 +32,7 @@ Tick each item before a public release. Items marked **owner** need the project 
 
 - [ ] **owner:** Sign in to Vercel (`npx vercel login`) and link the project (`npx vercel link`). The project owner's account is needed; the repository holds no credentials
 - [ ] `npx vercel deploy` (preview), then check the preview URL: title screen, new game, the 3D campus loads (WASM: Rapier, recast), and the navmesh is fetched from `/navmesh/campus.bin`
-- [ ] `npx vercel deploy --prod` once the preview is checked
+- [ ] `npx vercel deploy --prod` once the preview is checked. Deploy from a clean copy of the pushed commit (`git archive HEAD`), not from a folder with unfinished work
 - [ ] `vercel.json` provides SPA rewrites (asset and navmesh paths excluded), long caching for hashed assets, and basic security headers
 
 ## Product checks
