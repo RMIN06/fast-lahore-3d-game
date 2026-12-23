@@ -147,7 +147,8 @@ for (const task of doc.tasks.filter((t) => !t.viaMessages)) {
   }) => {
     test.setTimeout(180_000);
     const errors = await setup(page);
-    let { day, time } = windowStart(task);
+    const { day, time: startTime } = windowStart(task);
+    let time = startTime;
     if (task.window === 'timetable') {
       // Read the next class from the phone, then arrive ten minutes early.
       await timePanel(page, 'Mon', '07:00', '×1');

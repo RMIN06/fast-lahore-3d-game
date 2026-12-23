@@ -13,3 +13,12 @@ coverage/
 !/reference/maps/student-map.png
 /data/campus.json.backup
 /data/campus.json.tmp
+
+# Unreal-generated local files
+/unreal/*/Binaries/
+/unreal/*/DerivedDataCache/
+/unreal/*/Intermediate/
+/unreal/*/Saved/
+/unreal/*/Build/*/FileOpenOrder/
+/unreal/*/Tools/__pycache__/
+/unreal/*/*.sln

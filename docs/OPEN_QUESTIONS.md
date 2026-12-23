@@ -1,5 +1,9 @@
 # OPEN_QUESTIONS
 
+## Unreal Gate-5 prototype
+
+- Verify the exact Block B entrance and the location, doorway, dimensions, and fittings of ENG LAB-1. The student map associates the room with the ground floor. The Unreal room, entrance, prototype trail, and boundary wall dimensions are flagged placeholders. The Civil Engineering notice lists real program courses independently of any room or timetable assignment.
+
 Codex: do not guess these. Use placeholders (`confidence: "placeholder"`), add the item to the relevant milestone notes, and keep going. Owner: answer in this file.
 
 ## Blockers for spatial accuracy

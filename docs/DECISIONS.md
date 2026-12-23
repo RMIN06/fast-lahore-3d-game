@@ -230,3 +230,9 @@
   - A freestanding notice board stands beside each entrance, with blank paper: no invented notices.
   - Trees go on the lawns (a seeded grid, clear of benches, paths and buildings).
   - Tree and board positions are placeholders. Each prop type is one or two instanced draw calls.
+
+## Unreal planning — 2026-12-06
+
+- The game must be free for fellow FAST students and the project has a $0 spending limit.
+- The owner confirmed that students must be able to open the game directly in their browser. The existing web build is the release baseline. A local Unreal WebAssembly sample comes first, followed by an isolated Gate-5 prototype if the sample succeeds. See [UNREAL_MIGRATION.md](UNREAL_MIGRATION.md).
+- After the sample showed browser startup and missed the startup budgets, the owner requested a local playable Unreal MVP. Scope it to Gate-5, a route to Block B, and a fictional Eng Lab 1 check-in. Keep the existing release gates for any future migration.

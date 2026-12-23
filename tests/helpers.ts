@@ -22,7 +22,10 @@ export async function startNewGame(page: Page, options: NewGame = {}) {
   if (options.body)
     await page.getByRole('radio', { name: options.body }).check();
   await page.getByRole('button', { name: 'Start' }).click();
-  await expect(page.getByTestId('player-mode')).toHaveText('first');
+  // Software WebGL can delay the lazy dev overlay on a cold start.
+  await expect(page.getByTestId('player-mode')).toHaveText('first', {
+    timeout: 30_000,
+  });
   await expect
     .poll(async () => page.getByTestId('player-grounded').textContent())
     .toBe('true');
