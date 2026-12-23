@@ -599,7 +599,8 @@ function library(ctx: Ctx) {
   const edge = width / 2 - WALL_FACE;
   // Reading hall: long table lines on both sides of the way in.
   for (const w of [-4.7, 3.9])
-    for (const i of range(4)) readingTable(ctx, 4.1 + i * 1.82, w, true, seat);
+    // The last one ends well before the first shelves: people stand there.
+    for (const i of range(4)) readingTable(ctx, 3.45 + i * 1.82, w, true, seat);
   // Carrels under the windows on the left; sofas on the right.
   for (const i of range(8)) {
     put(ctx, 'carrel', 3.6 + i * 1.03, -(edge - 0.86), 'left');

@@ -65,6 +65,16 @@ export async function teleport(page: Page, target: string) {
   await page.waitForTimeout(400);
 }
 
+/** Dev overlay task target, e.g. 'area:new-cafe' or 'space:F-G-CAFE'. */
+export async function goToPlace(page: Page, target: string) {
+  await page.getByLabel('Task target').fill(target);
+  await page.getByRole('button', { name: 'Go', exact: true }).click();
+  await page.evaluate(() =>
+    (document.activeElement as HTMLElement | null)?.blur(),
+  );
+  await page.waitForTimeout(500);
+}
+
 export const playerPosition = async (page: Page) =>
   Promise.all(
     ['x', 'y', 'z'].map(async (axis) =>

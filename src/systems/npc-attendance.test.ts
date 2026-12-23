@@ -106,3 +106,23 @@ test(
     expect(sim.stats.stuck).toBe(0);
   },
 );
+
+test('after a change of time people are where they belong at that hour', () => {
+  const { sim, crowd } = createNpcSim(navMesh, campus);
+  const cafe = counters(campus).cafe!.position;
+  const observer: Vec3 = [3.8, 0, 103.3];
+  const eating = () =>
+    sim.present.filter((n) => sim.sitting(n) && gap(n.position, cafe) < 30)
+      .length;
+  // Morning, then lunch: nobody has to walk over from the classrooms first.
+  for (let step = 0; step < 50; step += 1)
+    sim.update(0.1, { day: 0, minutes: 480 + step * 0.1 }, observer);
+  expect(eating()).toBe(0);
+  sim.update(0.1, { day: 0, minutes: 770 }, observer);
+  expect(eating()).toBeGreaterThanOrEqual(10);
+  // And back again.
+  sim.update(0.1, { day: 0, minutes: 640 }, observer);
+  expect(eating()).toBe(0);
+  crowd.destroy();
+  expect(sim.stats.pathFailures).toBe(0);
+});

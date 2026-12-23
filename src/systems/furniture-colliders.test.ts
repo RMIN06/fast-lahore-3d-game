@@ -478,6 +478,23 @@ describe('every room stays usable', { timeout: 300_000 }, () => {
     expect(failed).toEqual([]);
   });
 
+  test('no furniture stands where people use a shelf or counter', () => {
+    const blocked: string[] = [];
+    for (const f of fixtures) {
+      if (!f.spaceId || (f.kind !== 'shelf' && f.kind !== 'counter')) continue;
+      // Players and the task teleport stand one metre in front.
+      const x = f.position[0] - Math.sin(f.yaw),
+        z = f.position[2] - Math.cos(f.yaw);
+      for (const b of boxes)
+        if (
+          Math.abs(b.center[1] - b.halfExtents[1] - f.position[1]) < 1.5 &&
+          gap(b, x, z) < DEFAULT_PLAYER.radius
+        )
+          blocked.push(`${f.label}: ${b.id}`);
+    }
+    expect(blocked).toEqual([]);
+  });
+
   test('nobody walks through a desk, shelf, counter, sofa or seat row', () => {
     const through: string[] = [];
     const tried = new Set<string>();

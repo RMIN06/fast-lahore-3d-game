@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { canvasOnly, startNewGame, teleport } from './helpers';
+import { canvasOnly, goToPlace, startNewGame, teleport } from './helpers';
 
 const minutesOf = async (page: Page) => {
   const text = (await page.getByTestId('hud-clock').textContent()) ?? '';
@@ -122,7 +122,7 @@ test('time panel, day/night lighting, weekday gate schedule and budget', async (
   expect(night.mean).toBeLessThan(noon.mean); // it really is night
   // Lamps and windows are too small in the overview: stand in the courtyard.
   await page.getByRole('checkbox', { name: 'Free camera (orbit)' }).uncheck();
-  await teleport(page, 'area:lawns-central');
+  await goToPlace(page, 'area:lawns-central');
   await page.waitForTimeout(1500);
   const court = await brightness(page, canvas);
   await page.screenshot({ path: 'test-results/m5-night.png' });

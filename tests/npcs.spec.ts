@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { startNewGame, teleport } from './helpers';
+import { goToPlace, startNewGame, teleport } from './helpers';
 
 // Software-rendered WebGL in CI: a smaller viewport keeps frames fast.
 test.use({ viewport: { width: 800, height: 450 } });
@@ -33,9 +33,19 @@ test('NPCs: lunch-time peak in the cafe stays within the performance budget', as
   });
   await page.getByRole('checkbox', { name: 'Labels' }).uncheck();
 
-  // Monday 12:40: students are at lunch in F block's cafe (busiest place).
-  await setTime(page, 'Mon', '12:40');
+  // Monday 12:55: lunch. F block's cafe has people at the tables.
+  await setTime(page, 'Mon', '12:55');
   await teleport(page, 'room:F-G-CAFE');
+  await expect
+    .poll(() => count(page, 'npc-rendered'), { timeout: 20_000 })
+    .toBeGreaterThan(24);
+  await page.waitForTimeout(2000);
+  expect(await count(page, 'draw-calls')).toBeLessThanOrEqual(400);
+  expect(await count(page, 'triangles')).toBeLessThanOrEqual(1_500_000);
+  await page.screenshot({ path: 'test-results/m9-cafe-f.png' });
+  // The busiest place is the New Cafe between the blocks: most students are
+  // too far from F block to eat there and be back in class.
+  await goToPlace(page, 'area:new-cafe');
   await expect
     .poll(() => count(page, 'npc-present'), { timeout: 20_000 })
     .toBeGreaterThan(80);

@@ -76,6 +76,8 @@ Each task: id, title, description, location anchor(s), time window, steps, compl
 - **Basketball** (court): free-throw and 60-second shootout.
 - **Badminton** (court): 1v1 vs NPC rally, simple timing/aim.
 - **Table tennis** (C Block basement): 1v1 vs NPC.
+- **Chess** (Student Centre, place not confirmed): against the computer, three strengths, all rules including threefold repetition and fifty moves. Hint, take-back, draw offer, resign. Mouse or keyboard alone; C switches between the seat and the top view.
+- **Ludo** (Student Centre, place not confirmed): 2 to 4 players, you against the computer, or a quick game with two tokens each. A six brings a token out; a six, a capture or a token home gives another roll; the third six in a row ends the turn; home needs the exact number.
 - **Library book hunt**, **CS lab debugging puzzle**, **class quiz**: described under tasks.
 Each mini-game is an isolated module under `src/minigames/<name>/` with a start/stop interface, its own input layer, and its own tests for rule logic.
 

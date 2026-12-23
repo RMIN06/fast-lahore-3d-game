@@ -45,6 +45,7 @@ export function MiniGameHost() {
         active: undefined,
         hud: undefined,
         request: undefined,
+        last: undefined, // no old result card in the next new game
       });
     },
     [runner],

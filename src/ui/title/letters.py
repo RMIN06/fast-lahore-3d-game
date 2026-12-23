@@ -61,6 +61,11 @@ def line(text, y, size):
         o = bpy.data.objects.new(name, c)
         scene.collection.objects.link(o)
         o.location = (0, y, z)
+        # True right edge of the line, measured before the letters are thickened.
+        c.offset, c.bevel_depth = 0, 0
+        bpy.context.view_layer.update()
+        o['edge'] = max(v[0] for v in o.bound_box) + offset + bevel
+        c.offset, c.bevel_depth = offset, bevel
         parts.append(o)
     return parts
 
@@ -71,6 +76,10 @@ for o in list(scene.objects):
     o.select_set(True)
     bpy.context.view_layer.objects.active = o
 bpy.ops.object.convert(target='MESH')
+# Thickening pushes a corner of the last e out through its side: hold it back.
+for o in scene.objects:
+    for v in o.data.vertices:
+        v.co.x = min(v.co.x, o['edge'])
 bpy.ops.object.shade_smooth_by_angle(angle=math.radians(40))
 bpy.context.view_layer.update()
 right = max((o.matrix_world @ Vector(c)).x for o in scene.objects for c in o.bound_box)

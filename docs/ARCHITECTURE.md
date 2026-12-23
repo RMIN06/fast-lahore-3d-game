@@ -31,7 +31,7 @@ No backend. Persistence is `localStorage`.
   world/          loaders and builders (campus loader, footprint->mesh, interior generator, props, terrain)
   systems/        pure TS logic: time, npc-schedule, tasks, interaction, save, input-map, audio-zones
   game/           R3F components: Player, CameraRig, Campus, Interiors, Npcs, Sky, MiniGames
-  minigames/      one folder per mini-game (futsal, cricket, basketball, badminton, tabletennis, bookhunt, labdebug, quiz)
+  minigames/      one folder per mini-game (futsal, cricket, basketball, badminton, tabletennis, bookhunt, labdebug, quiz, chess, ludo); board/ is the shared table, light and seat of chess and ludo
   ui/             HUD, Phone, Pause, Registration, Dialogue, Prompts
   dev/            debug overlay, tracer tool, confidence view, navmesh viewer
   state/          zustand stores

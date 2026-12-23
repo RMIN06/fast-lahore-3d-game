@@ -173,6 +173,8 @@ for (const task of doc.tasks.filter((t) => !t.viaMessages)) {
       `✓ ${task.title}`,
     );
     await page.keyboard.press('KeyP');
+    // A key pressed in the same frame as the change of screen is dropped.
+    await expect(after).toBeHidden();
     // Nothing about tasks reaches the save.
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Save' }).click();

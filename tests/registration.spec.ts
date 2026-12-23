@@ -97,6 +97,7 @@ test('save, reload and Continue restore position, time and settings; menus work'
   await timePanel.getByLabel('Time', { exact: true }).fill('19:45');
   await timePanel.getByRole('button', { name: 'Set time' }).click();
   await page.keyboard.press('KeyT');
+  await expect(timePanel).toBeHidden(); // a key in the same frame is dropped
 
   // Phone (P) with map tab and player marker; full map (M).
   await page.keyboard.press('KeyP');

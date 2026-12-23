@@ -37,6 +37,9 @@ const HALF_EXTENTS = { x: 2, y: 1.5, z: 2 };
 // Targets snap within the same floor only: a wider vertical search can land on
 // furniture tops (walkable islands on counters and tables).
 const SNAP_EXTENTS = { x: 2, y: 0.4, z: 2 };
+// Straight above or below someone on the way: abstract walking only knows the
+// height at the corners of a path, so a raised floor between them is missed.
+const COLUMN_EXTENTS = { x: 0.3, y: 1.2, z: 0.3 };
 
 type Status = 'off' | 'travel' | 'queue' | 'dwell' | 'gone';
 
@@ -96,6 +99,8 @@ export class NpcSim {
   private readonly queues = new Map<'cafe' | 'library', string[]>();
   private readonly walks = new Map<string, number>();
   private observerAgent?: CrowdAgent;
+  /** Clock at the last update, to notice when the time is changed. */
+  private lastMinutes?: number;
 
   constructor(
     private readonly query: NavMeshQuery,
@@ -112,6 +117,7 @@ export class NpcSim {
   setDay(day: number) {
     for (const npc of this.npcs) this.deactivate(npc);
     this.day = day;
+    this.lastMinutes = undefined;
     this.queues.clear();
     this.npcs = planDay({ ...this.info, travel: this.travel }, day).map(
       (plan) => ({
@@ -362,7 +368,16 @@ export class NpcSim {
 
   private activate(npc: NpcState) {
     if (npc.agent) return;
-    npc.agent = this.crowd.addAgent(xyz(this.snap(npc.position)), {
+    const floor =
+      npc.status === 'travel' &&
+      this.query.findClosestPoint(xyz(npc.position), {
+        halfExtents: COLUMN_EXTENTS,
+      });
+    const at =
+      floor && floor.success && dist2(v3(floor.point), npc.position) < 0.3
+        ? v3(floor.point)
+        : this.snap(npc.position);
+    npc.agent = this.crowd.addAgent(xyz(at), {
       radius: 0.28,
       height: 1.75,
       maxAcceleration: 6,
@@ -388,9 +403,15 @@ export class NpcSim {
   }
 
   update(dt: number, clock: { day: number; minutes: number }, observer: Vec3) {
-    if (clock.day !== this.day) this.setDay(clock.day);
-    this.elapsed += dt;
     const minutes = clock.minutes;
+    // The time was changed (a loaded save, the time panel): put everyone where
+    // they are at that hour. Nobody could walk there in one step.
+    const jumped =
+      this.lastMinutes !== undefined &&
+      Math.abs(minutes - this.lastMinutes) > WARM_START_MINUTES;
+    if (clock.day !== this.day || jumped) this.setDay(clock.day);
+    this.lastMinutes = minutes;
+    this.elapsed += dt;
 
     for (const npc of this.npcs) {
       const plan = npc.day;
