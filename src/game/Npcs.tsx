@@ -31,7 +31,8 @@ import { hash, rng } from '../systems/npc';
 import type { Vec3 } from '../systems/npc';
 import { gameClock } from '../state/clock-store';
 import { usePlayerStore } from '../state/player-store';
-import { npcFeet, useNpcStore } from '../state/npc-store';
+import { npcFeet, useNpcStore, walkMap } from '../state/npc-store';
+import { pretend } from '../state/pretend';
 import { useSceneStore } from '../state/scene-store';
 import { isWet } from '../state/weather-store';
 import { useDebugStore } from '../state/debug-store';
@@ -165,6 +166,7 @@ export function Npcs() {
             wire.dispose();
           },
         };
+        walkMap.query = sim.query;
         setWorld(created);
         useNpcStore.setState({ status: 'ready' });
       } catch (error) {
@@ -174,6 +176,7 @@ export function Npcs() {
     })();
     return () => {
       disposed = true;
+      walkMap.query = undefined;
       created?.destroy();
     };
   }, []);
@@ -194,6 +197,11 @@ export function Npcs() {
 
   useFrame((_, delta) => {
     if (!world) return;
+    root.visible = !pretend.empty;
+    if (pretend.empty) {
+      npcFeet.length = 0;
+      return;
+    }
     const { sim } = world;
     const dt = Math.min(delta, 0.1);
     const player = usePlayerStore.getState();

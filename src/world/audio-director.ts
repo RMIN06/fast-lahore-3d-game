@@ -1,6 +1,7 @@
 import { useAppStore } from '../state/app-store';
 import type { Overlay } from '../state/app-store';
 import { gameClock } from '../state/clock-store';
+import { skyMinutes } from '../state/pretend';
 import {
   gameInput,
   physicsRef,
@@ -26,6 +27,7 @@ import {
 import type { Bird, Muffle } from '../systems/audio-scene';
 import { cellStyleOf, ROOM_STYLES } from '../realism/rooms-style';
 import type { Manifest } from '../realism/manifest';
+import { WORLD_GAMES } from '../minigames/schema';
 import { hasDoorLeaf } from '../systems/interior';
 import type { RoomLayout } from '../systems/interior';
 import { loadedCampus } from './campus';
@@ -301,7 +303,7 @@ class CampusDirector implements Director {
     this.nextPlace = now + 0.25;
     const { x, y, z } = this.feet;
     this.day = gameClock.day;
-    this.minutes = gameClock.minutes;
+    this.minutes = skyMinutes();
     this.light = daylight(this.minutes);
     this.busy = busyness(this.day, this.minutes);
     birdCalls(this.minutes, this.rates);
@@ -364,7 +366,14 @@ class CampusDirector implements Director {
     const game = useMiniGameStore.getState();
     const id = game.active?.id ?? (game.request as { id?: string })?.id;
     if (id)
-      bank.want(id === 'chess' || id === 'ludo' ? 'board' : 'sports', true);
+      bank.want(
+        WORLD_GAMES.has(id)
+          ? 'world'
+          : id === 'chess' || id === 'ludo'
+            ? 'board'
+            : 'sports',
+        true,
+      );
     if (inside) bank.want('indoor');
     if (
       this.crowds.some(

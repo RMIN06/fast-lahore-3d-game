@@ -5,6 +5,7 @@ import type { Buf, Rng } from './audio-dsp';
 import * as games from './audio-synth-games';
 import * as nature from './audio-synth-nature';
 import * as places from './audio-synth-places';
+import * as campus from './audio-synth-world';
 import { impulse, SPACES } from './audio-impulse';
 
 // The list of every sound buffer the game renders at start (in a worker), with
@@ -89,6 +90,7 @@ export const GROUPS = [
   'cafe',
   'sports',
   'board',
+  'world',
 ] as const;
 export type Group = (typeof GROUPS)[number];
 
@@ -361,6 +363,70 @@ const HALF = { half: true };
       ]),
     ),
   );
+}
+
+{
+  // The games around the campus (src/minigames/world).
+  const add = within('world');
+  add('puddle', once(-29, 5, campus.splash));
+  add('paper-wet', once(-32, 3, campus.paperWet));
+  add('shutter', once(-29, 3, campus.shutter));
+  add('call-friend', once(-22, 4, campus.callFriend, { out: 0.1 }));
+  add('call-deep', once(-23, 3, campus.callDeep, { out: 0.1 }));
+  add('call-seller', once(-23, 3, campus.callSeller, { out: 0.1 }));
+  add('call-high', once(-24, 3, campus.callHigh, { out: 0.1 }));
+  add('call-you', once(-29, 3, campus.callYou, { out: 0.1 }));
+  add('tune-friend', once(-26, 3, campus.tuneFriend, { out: 0.1 }));
+  add('tune-other', once(-26, 3, campus.tuneOther, { out: 0.1 }));
+  add('go-tick', once(-31, 1, campus.goTick));
+  const tones = (
+    lufs: number,
+    long: number,
+    list: Parameters<typeof games.tones>[2],
+  ) => once(lufs, 1, (sr) => games.tones(sr, long, list));
+  add('go-start', tones(-28, 0.7, [[0.004, 1318.5, 1, 0.4]]));
+  add(
+    'checkpoint',
+    tones(-30, 0.7, [
+      [0.004, 1046.5, 0.8, 0.3],
+      [0.07, 1568, 0.8, 0.4],
+    ]),
+  );
+  add(
+    'fanfare',
+    tones(-27, 1.8, [
+      [0.004, 523.3, 0.8, 0.4],
+      [0.13, 659.3, 0.8, 0.4],
+      [0.26, 784, 0.8, 0.5],
+      [0.42, 1046.5, 1, 1],
+    ]),
+  );
+  add(
+    'too-bad',
+    tones(-30, 1.1, [
+      [0.004, 392, 0.8, 0.35],
+      [0.2, 329.6, 0.8, 0.4],
+      [0.4, 261.6, 0.9, 0.6],
+    ]),
+  );
+  add('kite-flutter', loop(-34, campus.kiteFlutter, true));
+  add('reel', once(-33, 4, campus.reel));
+  add('line-rub', once(-30, 4, campus.lineRub));
+  add('line-cut', once(-26, 3, campus.lineCut));
+  add('dhol', once(-25, 2, campus.dhol, { out: 0.2 }));
+  add('power-down', once(-25, 1, campus.powerDown, { out: 0.2 }));
+  add('power-up', once(-25, 2, campus.powerUp, { out: 0.2 }));
+  add('breaker', once(-28, 4, campus.breaker));
+  add('sparks', once(-30, 2, campus.sparks, { out: 0.05 }));
+  add('meow', once(-28, 4, campus.meow, { out: 0.1 }));
+  add('rattle', once(-27, 3, campus.rattle, { out: 0.2 }));
+  add('owl', once(-28, 3, campus.owl, { out: 0.2 }));
+  add(
+    'follow-step',
+    once(-30, 5, (sr, r) => places.step(sr, r, 'paving', false)),
+  );
+  add('keyring', once(-34, 5, campus.keyring));
+  add('bin', once(-26, 2, campus.bin, { out: 0.2 }));
 }
 
 export const namesOf = (group: Group): readonly string[] => groups.get(group)!;

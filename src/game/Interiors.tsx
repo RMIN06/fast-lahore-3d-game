@@ -27,7 +27,7 @@ import type { Levels } from '../realism/rooms-light';
 import { roomUniforms, setRoomLevels } from '../realism/rooms-materials';
 import { hallDoors, seesHall, setHallSeen } from '../realism/rooms-doors';
 import { BlockView } from '../realism/rooms-view';
-import { gameClock } from '../state/clock-store';
+import { pretend, skyMinutes } from '../state/pretend';
 import { npcFeet } from '../state/npc-store';
 import { usePlayerStore } from '../state/player-store';
 import { useSceneStore } from '../state/scene-store';
@@ -274,10 +274,17 @@ export function Interiors() {
     const s = state.current;
     const [x, y, z] = usePlayerStore.getState().position;
     // Lamps and daylight follow the clock.
-    const quarter = Math.floor(gameClock.minutes * 4);
+    // Rooms get their light back when every part of the campus has power.
+    const power = Math.min(1, ...pretend.power.map((p) => p.on));
+    const quarter = Math.floor(skyMinutes() * 4) + power / 2;
     if (quarter !== s.quarter) {
       s.quarter = quarter;
-      s.levels = roomLevels(gameClock.minutes);
+      s.levels = roomLevels(skyMinutes());
+      if (power < 1) {
+        s.levels.panel *= 0.05 + 0.95 * power;
+        s.levels.emit *= power;
+        s.levels.fill *= 0.08 + 0.92 * power;
+      }
       setRoomLevels(s.levels);
     }
     const eye = camera.position;

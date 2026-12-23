@@ -19,7 +19,8 @@ import { useSceneStore } from '../state/scene-store';
 import { useWorldStore } from '../state/world-store';
 import { presetOf } from '../systems/presets';
 import { skyAt } from '../systems/sky';
-import { gameClock, useClockStore } from '../state/clock-store';
+import { useClockStore } from '../state/clock-store';
+import { powerAt, pretend, skyMinutes } from '../state/pretend';
 import { air } from '../realism/atmosphere';
 import { nearestLamps } from '../realism/lamps';
 import { time } from '../realism/materials';
@@ -154,9 +155,11 @@ export function RealWorld({ visible }: { visible: boolean }) {
     if (timer.lamps > 0) return;
     timer.lamps = 0.25;
     nearestLamps(
-      world.lamps,
+      pretend.power.length
+        ? world.lamps.filter((l) => powerAt(l[0], l[2]) > 0.5)
+        : world.lamps,
       camera.position,
-      skyAt(gameClock.minutes).lamps,
+      skyAt(skyMinutes()).lamps,
       air.uLamps.value,
     );
   });

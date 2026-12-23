@@ -8,6 +8,14 @@ import { labdebug } from './labdebug/game';
 import { ludo } from './ludo/game';
 import { quiz } from './quiz/game';
 import { tabletennis } from './tabletennis/game';
+import {
+  afterdark,
+  fogfriend,
+  ghostrace,
+  kites,
+  photohunt,
+  raindash,
+} from './world/defs';
 import type { MiniGameId } from './schema';
 import type { MiniGameDef } from './types';
 
@@ -23,4 +31,10 @@ export const MINIGAMES: Record<MiniGameId, MiniGameDef> = {
   quiz,
   chess,
   ludo,
+  raindash,
+  photohunt,
+  fogfriend,
+  ghostrace,
+  kites,
+  afterdark,
 };

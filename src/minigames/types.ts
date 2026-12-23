@@ -26,6 +26,58 @@ export interface MiniGameHud {
   charge?: number;
   /** Table games: a panel beside the board instead of the sign above the play. */
   board?: BoardHud;
+  /** Games around the campus: a bigger screen of their own (src/ui/world). */
+  world?: WorldHud;
+}
+
+/** What a game around the campus (src/minigames/world) shows besides score and status. */
+export interface WorldHud {
+  /** How to play, until the player starts. */
+  brief?: {
+    goal: string;
+    steps: readonly string[];
+    keys: readonly (readonly [key: string, what: string])[];
+    /** Best result so far, in words. */
+    best?: string;
+  };
+  meters?: {
+    label: string;
+    /** 0..1 */
+    value: number;
+    tone: 'good' | 'warn' | 'bad' | 'plain';
+    note?: string;
+  }[];
+  /** Small marks in a row: dry pages, checkpoints, breakers. */
+  marks?: { label: string; state: 'on' | 'off' | 'now' | 'next' }[];
+  /** Points to the goal: radians from where one looks, positive to the right. */
+  arrow?: { angle: number; text: string };
+  /** One line in the middle for a moment. */
+  flash?: { text: string; tone: 'good' | 'bad' | 'plain'; key: number };
+  /** Somebody speaks, or a sound in words. */
+  captions?: { key: number; who?: string; text: string; angle?: number }[];
+  /** 0..1: rain on the glass at the edges of the screen. */
+  wet?: number;
+  /** Photo hunt: the picture to match and the frame of the camera. */
+  photo?: {
+    src: string;
+    title: string;
+    /** The camera is up: show its frame. */
+    frame: boolean;
+    zoom: string;
+    /** Rises with every picture taken: the shutter closes for a moment. */
+    shutter: number;
+  };
+  /** A panel to work on with the number keys (breaker boxes). */
+  panel?: {
+    title: string;
+    text: string;
+    options: { label: string; state?: 'on' | 'off' | 'bad' | 'lit' }[];
+    /** A needle over a scale, with the part to stop in. */
+    needle?: { at: number; from: number; to: number };
+    foot: string;
+  };
+  /** Exact state for tests. */
+  state: string;
 }
 
 /** What a table game (chess, ludo) shows beside the board. */
@@ -62,6 +114,8 @@ export interface MiniGameResult {
   summary: string;
   /** For tests and the result card. */
   score: Record<string, number>;
+  /** More lines for the result card, which then also offers another round. */
+  details?: string[];
 }
 
 export interface PlayerHandle {

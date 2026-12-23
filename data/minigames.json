@@ -46,6 +46,36 @@
       "id": "ludo",
       "title": "Ludo",
       "venue": { "space": "A-G-STUDENTCENTRE", "confidence": "placeholder" }
+    },
+    {
+      "id": "raindash",
+      "title": "Rain dash",
+      "venue": { "anywhere": "campus" }
+    },
+    {
+      "id": "photohunt",
+      "title": "Photo hunt",
+      "venue": { "anywhere": "campus" }
+    },
+    {
+      "id": "fogfriend",
+      "title": "Lost in the fog",
+      "venue": { "anywhere": "campus" }
+    },
+    {
+      "id": "ghostrace",
+      "title": "Ghost race",
+      "venue": { "anywhere": "campus" }
+    },
+    {
+      "id": "kites",
+      "title": "Kites (Basant)",
+      "venue": { "area": "cricket-ground" }
+    },
+    {
+      "id": "afterdark",
+      "title": "Campus after dark",
+      "venue": { "anywhere": "campus" }
     }
   ],
   "quiz": [

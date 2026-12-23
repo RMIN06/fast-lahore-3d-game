@@ -20,6 +20,7 @@ import { skyAt } from '../systems/sky';
 import { FAIR, underWeather } from '../systems/weather';
 import type { WeatherLook } from '../systems/weather';
 import { gameClock, useClockStore } from '../state/clock-store';
+import { pretend, skyMinutes } from '../state/pretend';
 import { usePlayerStore } from '../state/player-store';
 import { useAppStore } from '../state/app-store';
 import { useSceneStore } from '../state/scene-store';
@@ -59,7 +60,7 @@ export function Environment() {
     since: 0,
     /** Fill light without lightning. */
     fill: 0.35,
-    look: underWeather(skyAt(gameClock.minutes), FAIR) as WeatherLook,
+    look: underWeather(skyAt(skyMinutes()), FAIR) as WeatherLook,
     /** The weather this look was made for. */
     under: '',
     ahead: new Vector3(),
@@ -120,7 +121,7 @@ export function Environment() {
   useFrame(({ camera }, delta) => {
     const s = state.current;
     // The day waits behind the loading screen.
-    if (useSceneStore.getState().worldReady)
+    if (useSceneStore.getState().worldReady && !pretend.hold)
       gameClock.advance(Math.min(delta, 0.25));
     advanceWeather(Math.min(delta, 0.25));
     const w = weatherLook;
@@ -141,13 +142,13 @@ export function Environment() {
         s.fill + lightning * (inside ? 0.8 : 3.2) * (1 - 0.5 * s.look.day);
 
     // The sky only changes when game time moves by a quarter minute, or the weather does.
-    const quarter = Math.floor(gameClock.minutes * 4) + (inside ? 0.5 : 0);
+    const quarter = Math.floor(skyMinutes() * 4) + (inside ? 0.5 : 0);
     const under = `${w.cloud.toFixed(2)} ${w.dark.toFixed(2)} ${(200 / w.sight).toFixed(2)} ${w.wet.toFixed(2)} ${w.mist.toFixed(2)}`;
     if (quarter !== s.quarter || under !== s.under) {
       s.quarter = quarter;
       if (under !== s.under && s.under) s.stale = true;
       s.under = under;
-      const l = (s.look = underWeather(skyAt(gameClock.minutes), w));
+      const l = (s.look = underWeather(skyAt(skyMinutes()), w));
       air.uCloud.value.z = w.cloud > 0.97 ? 1.3 : w.cloud;
       air.uCloud.value.w = Math.max(w.dark, 0.35 * l.soft);
       air.uWeather.value.x = l.fog;
@@ -203,12 +204,12 @@ export function Environment() {
           : 0;
         sun.current.shadow.intensity = s.shade;
       }
-      const moved = Math.abs(gameClock.minutes - s.reflected);
+      const moved = Math.abs(skyMinutes() - s.reflected);
       s.since += 1;
       if (moved > REFLECTION_MINUTES || (s.stale && s.since > 12)) {
         s.stale = false;
         s.since = 0;
-        s.reflected = gameClock.minutes;
+        s.reflected = skyMinutes();
         reflect.refresh();
       }
     }

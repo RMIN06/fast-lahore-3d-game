@@ -1,8 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import type { MouseEvent } from 'react';
 import type { BoardHud, MiniGameHud as Hud } from '../minigames/types';
 import { useMiniGameStore } from '../state/minigame-store';
 import './minigame-hud.css';
+
+/** The screen of the games around the campus, fetched with the first of them. */
+const WorldHud = lazy(() => import('./world/WorldHud'));
 
 /** Mini-game HUD (score, clock, controls, charge) and the result card. */
 export function MiniGameHud() {
@@ -11,6 +14,12 @@ export function MiniGameHud() {
   const last = useMiniGameStore((s) => s.last);
   if (active && hud?.board)
     return <BoardPanel title={active.title} hud={hud} board={hud.board} />;
+  if (active && hud?.world)
+    return (
+      <Suspense fallback={null}>
+        <WorldHud title={active.title} hud={hud} world={hud.world} />
+      </Suspense>
+    );
   if (active)
     return (
       <section
@@ -39,9 +48,22 @@ export function MiniGameHud() {
     >
       <h2>{last.title}</h2>
       <strong>{last.finished ? last.summary : 'You left the game.'}</strong>
-      <p className="panel__hint">
-        Scores are for this session only: nothing is kept.
-      </p>
+      {last.details?.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+      {!last.details && (
+        <p className="panel__hint">
+          Scores are for this session only: nothing is kept.
+        </p>
+      )}
+      {last.mode !== undefined && (
+        <button
+          data-testid="mg-again"
+          onClick={() => useMiniGameStore.getState().start(last.id, last.mode!)}
+        >
+          Play again
+        </button>
+      )}{' '}
       <button onClick={() => useMiniGameStore.setState({ last: undefined })}>
         Close
       </button>

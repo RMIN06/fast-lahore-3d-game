@@ -47,6 +47,13 @@ export const air = {
   uWeather: { value: new THREE.Vector4(0, 0.11, 0, 0) },
   /** The nearest garden lamps: x, y, z, brightness. All zero by day. */
   uLamps: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
+  /** A torch in the hand: x, y, z, strength (0 off), and where it points with the cosine of its edge. */
+  uTorch: { value: new THREE.Vector4(0, -1000, 0, 0) },
+  uTorchDir: { value: new THREE.Vector4(0, 0, -1, 0.9) },
+  /** Parts of the campus with their own fuse box: x, z, power 0..1, in use. */
+  uPower: {
+    value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 1, 0)),
+  },
 };
 
 export const NOISE_GLSL = /* glsl */ `
@@ -97,6 +104,8 @@ export function installHaze(): void {
   uniform vec3 uSunColor;
   uniform float uDay;
   uniform vec4 uLamps[8];
+  uniform vec4 uTorch;
+  uniform vec4 uTorchDir;
   uniform vec4 uWeather;
 #endif`;
   // Rain darkens what faces the sky and leaves a film of water, with puddles where the ground is low.
@@ -137,6 +146,15 @@ export function installHaze(): void {
       lampSum += uLamps[i].w * lampFade * lampFade / (lampD2 + 1.2) * max(dot(lampN, toLamp * inversesqrt(lampD2 + 1e-4)) * 0.85 + 0.15, 0.0);
     }
     reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * lampSum * 9.0;
+    if (uTorch.w > 0.0) {
+      vec3 toTorch = uTorch.xyz - vFogWorld;
+      float torchD2 = dot(toTorch, toTorch);
+      vec3 torchL = toTorch * inversesqrt(torchD2 + 1e-4);
+      float torchAim = dot(-torchL, uTorchDir.xyz);
+      // A bright middle, a softer ring and a little spill, as from a phone.
+      float torchCone = smoothstep(uTorchDir.w, uTorchDir.w + 0.09, torchAim) * 0.75 + smoothstep(0.955, 0.992, torchAim) * 0.6 + smoothstep(0.2, 0.9, torchAim) * 0.05;
+      reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.92, 0.97, 1.0) * uTorch.w * torchCone * max(dot(lampN, torchL) * 0.9 + 0.1, 0.0) / (1.0 + torchD2 * 0.028);
+    }
   }
 #endif`;
   THREE.ShaderChunk.fog_fragment = `

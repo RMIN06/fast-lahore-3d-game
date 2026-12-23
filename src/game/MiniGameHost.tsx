@@ -143,13 +143,18 @@ export function MiniGameHost() {
           title: MINIGAMES[id].title,
           summary: result.summary,
           finished: true,
+          ...(result.details
+            ? { details: result.details, mode: store.active!.mode }
+            : {}),
           ...(leaks ? { leaks } : {}),
         },
       });
       return;
     }
     hudTimer.current += delta;
-    if (hudTimer.current >= 0.1) {
+    // A needle one has to stop must not lag behind.
+    const quick = store.hud?.world?.panel?.needle;
+    if (hudTimer.current >= (quick ? 0.03 : 0.1)) {
       hudTimer.current = 0;
       useMiniGameStore.setState({ hud: session.hud() });
     }

@@ -99,6 +99,10 @@ const RANGES: readonly [RegExp, number, number][] = [
   [/^bell/, 9, 210],
   [/^jummah/, 22, 380],
   [/^(piece|token|dice)-/, 1.2, 16],
+  [/^(call|tune)-/, 7, 170],
+  [/^(follow-step|keyring)$/, 4.5, 40],
+  [/^(meow|rattle|owl|bin)$/, 6, 120],
+  [/^(line-|dhol)/, 12, 200],
 ];
 const ranges = new Map<string, readonly [number, number]>();
 const rangeOf = (name: string) => {
@@ -113,7 +117,8 @@ const rangeOf = (name: string) => {
 /** Sounds at the player's ear, on the interface volume. */
 const INTERFACE = /^(ui|phone|map|talk)-|^notice$|^board-chime$/;
 /** Sounds where `strength` also makes the hit brighter. */
-const STEADY = /^(ui|phone|map|talk|whistle|bell|jummah|notice|board-chime)/;
+const STEADY =
+  /^(ui|phone|map|talk|whistle|bell|jummah|notice|board-chime|call-|tune-|go-|checkpoint|fanfare|too-bad|power-|dhol)/;
 
 /** Overall loudness of each group on the way out (see reference/shots/sound). */
 const DESK = { ambience: 2.4, effects: 1.7, ui: 1.7, echo: 1 };
