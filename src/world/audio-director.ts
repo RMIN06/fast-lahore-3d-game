@@ -268,7 +268,7 @@ class CampusDirector implements Director {
       const since = Math.min(0.5, now - this.lastEvents);
       this.nextEvents = now + 0.1;
       this.lastEvents = now;
-      this.happen(now, since);
+      this.happen(since);
     }
   }
 
@@ -553,7 +553,7 @@ class CampusDirector implements Director {
 
   // ---- ten times a second: things that happen ----
 
-  private happen(now: number, dt: number) {
+  private happen(dt: number) {
     const { here } = this;
     const inside = Boolean(here.layout);
     const cellar = here.level < 0;

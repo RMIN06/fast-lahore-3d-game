@@ -1,5 +1,6 @@
 import type { Surface } from '../systems/audio';
 import { level } from './audio-dsp';
+import type { Buf } from './audio-dsp';
 import { STEP_LEVEL } from './audio-library';
 import sheet from './footstep-sheet.json';
 
@@ -25,14 +26,14 @@ const LEAD = 0.002;
  * front, differently in each browser, so each take is found by its own start.
  */
 export function cutTakes(
-  data: Float32Array,
+  data: Buf,
   rate: number,
   { cell, takes }: Pick<Sheet, 'cell' | 'takes'>,
-): Map<string, Float32Array[]> {
-  const out = new Map<string, Float32Array[]>();
+): Map<string, Buf[]> {
+  const out = new Map<string, Buf[]>();
   let at = 0;
   for (const [surface, count] of takes) {
-    const list: Float32Array[] = [];
+    const list: Buf[] = [];
     for (let i = 0; i < count; i += 1, at += 1) {
       const from = Math.round(at * cell * rate);
       const to = Math.min(data.length, Math.round((at + 1) * cell * rate));
@@ -78,7 +79,7 @@ export async function loadFootsteps(
           numberOfChannels: 1,
           sampleRate: rate,
         });
-        buffer.copyToChannel(take as Float32Array<ArrayBuffer>, 0);
+        buffer.copyToChannel(take, 0);
         return buffer;
       }),
     );
