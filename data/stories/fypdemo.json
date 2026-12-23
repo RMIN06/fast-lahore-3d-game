@@ -1,0 +1,508 @@
+{
+  "version": 1,
+  "hall": "D-G-BENCHES",
+  "hallLabel": "Block D, ground floor",
+  "seconds": { "table": 46, "wrong": 6 },
+  "people": {
+    "team": [
+      {
+        "id": "zoya",
+        "name": "Zoya",
+        "body": "female",
+        "about": "your team: hardware, snacks"
+      },
+      {
+        "id": "hamza",
+        "name": "Hamza",
+        "body": "male",
+        "about": "your team: slides, worry"
+      }
+    ],
+    "rivals": [
+      {
+        "id": "mahnoor",
+        "name": "Mahnoor",
+        "body": "female",
+        "about": "next table"
+      },
+      {
+        "id": "daniyal",
+        "name": "Daniyal",
+        "body": "male",
+        "about": "next table"
+      },
+      { "id": "saad", "name": "Saad", "body": "male", "about": "last table" },
+      { "id": "anum", "name": "Anum", "body": "female", "about": "last table" }
+    ],
+    "judges": [
+      {
+        "id": "nasreen",
+        "name": "Dr. Nasreen",
+        "body": "female",
+        "role": "faculty",
+        "about": "judge, asks why"
+      },
+      {
+        "id": "waqar",
+        "name": "Sir Waqar",
+        "body": "male",
+        "role": "faculty",
+        "about": "judge, asks how much"
+      },
+      {
+        "id": "tahira",
+        "name": "Ms. Tahira",
+        "body": "female",
+        "role": "faculty",
+        "about": "guest judge from industry"
+      }
+    ]
+  },
+  "intro": {
+    "card": "Thursday, five past ten. Three tables, three judges, one extension board. Somebody has printed the poster twice, to be safe.",
+    "arrive": "There you are! We have a table, a poster and electricity. By the standards of this hall, that is already an A.",
+    "worry": "The demo worked perfectly last night. Then I changed one small thing at 3 a.m. Actually, three small things.",
+    "plan": "The judges take the other two tables first. Look at the screen, find what is wrong, fix the line. I will stand here and look confident."
+  },
+  "quips": {
+    "fixed": [
+      "It works! Nobody touch it. Nobody breathe near it.",
+      "One line. Three weeks of my life, and it was one line.",
+      "I am writing the date on the wall. Hamza's bug, found.",
+      "See? I always said it was that line. Quietly. In my head."
+    ],
+    "healthy": [
+      "That part is fine. Please do not repair the only thing that works.",
+      "No, that one I tested on my grandmother. It is correct."
+    ],
+    "line": [
+      "That line is innocent. Look at the screen again.",
+      "Hmm, no. Changing that would give us a second bug to keep the first one company."
+    ],
+    "ready": [
+      "All three found! Quick, everybody look relaxed.",
+      "That was the last one. I can feel my shoulders again."
+    ]
+  },
+  "neighbour": {
+    "who": "mahnoor",
+    "text": "Sorry, one second? Our extension board has died and the judges come to us next. Do you have a spare socket?",
+    "options": [
+      "Take ours, we have battery (8 seconds)",
+      "We are drowning too. Try Saad's table?"
+    ],
+    "yes": "You are a legend! By the way: we watched your screen from here. \"{part}\" looks strange to us.",
+    "no": "Fair enough. Good luck! We will all need it."
+  },
+  "overheard": [
+    [
+      "Dr. Nasreen, at the first table: \"And why does the app need my location to add two numbers?\"",
+      "Mahnoor, at the first table: \"That is version two, ma'am. Version two solves everything.\""
+    ],
+    [
+      "Sir Waqar, at the last table: \"What happens when the light goes?\" Saad: \"We also go home, sir.\"",
+      "Ms. Tahira, at the last table: \"I like it. Does it always make that sound?\" Anum: \"Only since this morning.\""
+    ]
+  ],
+  "coming": "They are walking over here. Hands out of the wires, everybody!",
+  "projects": [
+    {
+      "id": "chai",
+      "title": "Chai Kab?",
+      "line": "It counts the queue at the canteen and tells you when to go.",
+      "poster": [
+        "Is the queue long?",
+        "Is there time before class?",
+        "Go now, or go hungry."
+      ],
+      "rivals": [
+        "Kitab Khoj: finds lost library books",
+        "Cooler Watch: which water cooler is cold"
+      ],
+      "openings": [
+        {
+          "text": "\"You have ten minutes between classes. Chai Kab tells you if ten minutes are enough.\"",
+          "score": 2,
+          "reply": "Ten minutes. I know that problem personally. Go on."
+        },
+        {
+          "text": "\"It uses a camera, a database, a cloud, a second cloud, and React.\"",
+          "score": 0,
+          "reply": "I heard five nouns. What does it do for a hungry person?"
+        },
+        {
+          "text": "\"It is a small app, but the queue it measures is very big.\"",
+          "score": 1,
+          "reply": "Ha. All right. Show me the big queue."
+        }
+      ],
+      "questions": [
+        {
+          "text": "Why would anybody use this instead of simply looking at the queue?",
+          "options": [
+            {
+              "text": "From the third floor you cannot see the queue. That is where the decision is made.",
+              "score": 2,
+              "reply": "Good. You thought about where the person is standing."
+            },
+            {
+              "text": "Because it is an app, ma'am.",
+              "score": 0,
+              "reply": "So is my alarm clock, and I do not trust it either."
+            },
+            {
+              "text": "Honestly, some people will still look. It helps the ones who are far away.",
+              "score": 2,
+              "reply": "I like that you know who it is not for."
+            }
+          ]
+        },
+        {
+          "text": "How much does it cost to run for one month?",
+          "options": [
+            {
+              "text": "Nearly nothing: one old phone for the camera, and the university's own server.",
+              "score": 2,
+              "reply": "An old phone. Finally somebody with an old phone."
+            },
+            {
+              "text": "It is priceless, sir.",
+              "score": 0,
+              "reply": "Then we cannot afford it."
+            },
+            {
+              "text": "We have not calculated it yet. I would start with the camera and the server.",
+              "score": 1,
+              "reply": "Not calculated, but you know where to begin. Fine."
+            }
+          ]
+        },
+        {
+          "text": "The camera sees students' faces. What do you do with that?",
+          "options": [
+            {
+              "text": "We only keep the number of people. The picture is thrown away on the phone.",
+              "score": 2,
+              "reply": "Good answer, and the right one. Write it on the poster, in large letters."
+            },
+            {
+              "text": "We blur them. Mostly.",
+              "score": 0,
+              "reply": "\"Mostly\" is a word you will regret in this job."
+            },
+            {
+              "text": "We thought of that late, and then changed it: now it saves only the count.",
+              "score": 2,
+              "reply": "Late is normal. Never is the problem. Well done."
+            }
+          ]
+        },
+        {
+          "text": "What was the hardest part?",
+          "options": [
+            {
+              "text": "Two people standing close together looked like one very wide person.",
+              "score": 2,
+              "reply": "And I am sure you tested it on friends. Very good."
+            },
+            {
+              "text": "Everything.",
+              "score": 1,
+              "reply": "An honest word. Next time, bring me a smaller one."
+            },
+            {
+              "text": "Waking Hamza up.",
+              "score": 1,
+              "reply": "I can see that. He is waking up now."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bus",
+      "title": "Bus Kahan Hai?",
+      "line": "It shows where the campus bus is, and if you should run.",
+      "poster": [
+        "Where is the bus?",
+        "When is it here?",
+        "Walk, run, or sit down again."
+      ],
+      "rivals": [
+        "Parchi: every form in one place",
+        "Neend: an alarm that checks your timetable"
+      ],
+      "openings": [
+        {
+          "text": "\"Every morning, two hundred people ask one question in one group chat. We answer it.\"",
+          "score": 2,
+          "reply": "I am in such a group. My phone dies by nine. Please continue."
+        },
+        {
+          "text": "\"It is like the big taxi apps, only for buses, and it works less.\"",
+          "score": 0,
+          "reply": "You were very close to a good sentence."
+        },
+        {
+          "text": "\"Our driver, Chacha Rafiq, tested it for three weeks. He says it is all right.\"",
+          "score": 2,
+          "reply": "A real tester with a real bus. I am listening."
+        }
+      ],
+      "questions": [
+        {
+          "text": "What if there is no signal on the road?",
+          "options": [
+            {
+              "text": "We show the last place we know and how old it is. Old news is marked as old.",
+              "score": 2,
+              "reply": "\"How old it is.\" Many companies forget exactly that."
+            },
+            {
+              "text": "Then the bus is lost, sir.",
+              "score": 0,
+              "reply": "The bus is fine. Your user is lost."
+            },
+            {
+              "text": "Right now it stands still. We want to show the age of the last signal next.",
+              "score": 1,
+              "reply": "You know the hole and the patch. Reasonable."
+            }
+          ]
+        },
+        {
+          "text": "Who has to do extra work so that this runs?",
+          "options": [
+            {
+              "text": "The driver, one tap in the morning. We made sure it is one tap and not two.",
+              "score": 2,
+              "reply": "One tap. You have met drivers. Very good."
+            },
+            {
+              "text": "Nobody, it is fully automatic.",
+              "score": 0,
+              "reply": "Something is never automatic. Ask who switches it on."
+            },
+            {
+              "text": "Chacha Rafiq. We bring him chai.",
+              "score": 1,
+              "reply": "An unusual business model. I have seen worse."
+            }
+          ]
+        },
+        {
+          "text": "How do you know the arrival time is right?",
+          "options": [
+            {
+              "text": "We wrote down real arrivals for three weeks. Most days we are within four minutes.",
+              "score": 2,
+              "reply": "Numbers from the real road. Thank you."
+            },
+            {
+              "text": "It feels right.",
+              "score": 0,
+              "reply": "So did my parking today, and look."
+            },
+            {
+              "text": "In rain we are wrong, and we say so in the app.",
+              "score": 2,
+              "reply": "In rain, the whole of Lahore is wrong. Good that you say it."
+            }
+          ]
+        },
+        {
+          "text": "Would this work for another university?",
+          "options": [
+            {
+              "text": "Yes: the stops are a list. Change the list, and it is their bus.",
+              "score": 2,
+              "reply": "Data in a list, not in the code. Somebody taught you well."
+            },
+            {
+              "text": "They should find their own bus.",
+              "score": 0,
+              "reply": "Loyal, but not a plan."
+            },
+            {
+              "text": "Probably. We only tried one route, so I do not want to promise.",
+              "score": 1,
+              "reply": "Careful. I respect careful."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plant",
+      "title": "Paani Bot",
+      "line": "It waters the plants when everybody has gone home for the holidays.",
+      "poster": [
+        "It feels the soil.",
+        "It opens the tap.",
+        "It knows when to stop. (New.)"
+      ],
+      "rivals": [
+        "Light Off: switches off forgotten fans",
+        "Dhobi: whose shirt is this?"
+      ],
+      "openings": [
+        {
+          "text": "\"In the last holidays, eleven plants in our corridor died. This is Paani Bot, and that is Gulabo, who lived.\"",
+          "score": 2,
+          "reply": "I am sorry for the eleven. Hello, Gulabo."
+        },
+        {
+          "text": "\"It is an IoT smart green solution for the future.\"",
+          "score": 0,
+          "reply": "Which of those words is the plant?"
+        },
+        {
+          "text": "\"It is a tap with an opinion.\"",
+          "score": 2,
+          "reply": "Ha! I will steal that. What is its opinion?"
+        }
+      ],
+      "questions": [
+        {
+          "text": "What happens when it breaks while everybody is away?",
+          "options": [
+            {
+              "text": "The tap is closed when it has no power. A dry plant is better than a wet building.",
+              "score": 2,
+              "reply": "You chose how it fails. That is engineering."
+            },
+            {
+              "text": "Then we hope for rain. Indoors.",
+              "score": 0,
+              "reply": "Kind of you. Now tell me about the tap."
+            },
+            {
+              "text": "It sends a message. If that fails too, the tank holds only two litres.",
+              "score": 2,
+              "reply": "A small tank as a safety idea. Simple. Good."
+            }
+          ]
+        },
+        {
+          "text": "What does one of these cost?",
+          "options": [
+            {
+              "text": "Less than a good lunch for four. The pump is from an old fountain.",
+              "score": 2,
+              "reply": "I will not ask which fountain."
+            },
+            {
+              "text": "Our pocket money, sir. All of it.",
+              "score": 1,
+              "reply": "That is a feeling, not a number. But I felt it."
+            },
+            {
+              "text": "We did not count the parts we burned.",
+              "score": 1,
+              "reply": "Nobody does. You should. Next time bring the list."
+            }
+          ]
+        },
+        {
+          "text": "Not every plant wants the same water. How does it know?",
+          "options": [
+            {
+              "text": "Each pot has its own number for \"dry\". You set it once with a small wheel.",
+              "score": 2,
+              "reply": "Good. The cactus thanks you."
+            },
+            {
+              "text": "All plants like water.",
+              "score": 0,
+              "reply": "I had a cactus once. It did not agree."
+            },
+            {
+              "text": "For now they are all the same kind. Different kinds are the next step.",
+              "score": 1,
+              "reply": "A small honest world. All right."
+            }
+          ]
+        },
+        {
+          "text": "Which part did you make yourselves?",
+          "options": [
+            {
+              "text": "The box, the wiring and the program. The sensor is bought, and here is what it gets wrong.",
+              "score": 2,
+              "reply": "You know the faults of a part you bought. Excellent."
+            },
+            {
+              "text": "Zoya made the good parts.",
+              "score": 1,
+              "reply": "Then I will ask Zoya. But thank you for being fair."
+            },
+            {
+              "text": "All of it, from sand.",
+              "score": 0,
+              "reply": "From sand. I will write that down, exactly like that."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "show": {
+    "ask": "May I see one thing live? Show me \"{part}\".",
+    "good": [
+      "It simply works. Do you know how rare that is on demo day?",
+      "Smooth. I tried to surprise it and it was not surprised."
+    ],
+    "broken": "Hm. {wrong} Is that supposed to happen?",
+    "options": [
+      {
+        "text": "\"No. That is a bug. I know roughly where it is, and I can explain it.\"",
+        "score": 1,
+        "reply": "Good. A person who can point at the fault can also mend it."
+      },
+      {
+        "text": "\"That is a feature.\"",
+        "score": 0,
+        "reply": "I have been teaching for a long time. It is never a feature."
+      },
+      {
+        "text": "Change to the slides, quickly",
+        "score": 0,
+        "reply": "Nice slides. I would still like to see it."
+      }
+    ]
+  },
+  "endings": {
+    "wait": "The judges stand together near the stairs and whisper. Somebody has brought samosas. For the first time in a week, nobody is typing.",
+    "tiers": [
+      {
+        "from": 15,
+        "title": "Best project of the day",
+        "text": "\"And the best project of the day…\" Dr. Nasreen looks at her paper much longer than needed. It is yours. Hamza claps before he understands. Zoya has already taken a photo of the exact line that was wrong.",
+        "summary": "Best project of the day"
+      },
+      {
+        "from": 11,
+        "title": "Best live demo",
+        "text": "You win \"best live demo\". There is a certificate, and your name on it is spelled almost correctly. Ms. Tahira leaves her card on the table and says: \"Call me when you can sleep again.\"",
+        "summary": "Best live demo"
+      },
+      {
+        "from": 7,
+        "title": "A solid day",
+        "text": "No prize, but Sir Waqar comes back alone, without his paper, and asks to see it once more. \"For myself,\" he says. That is not nothing. That is quite a lot, actually.",
+        "summary": "No prize, but a judge came back for a second look"
+      },
+      {
+        "from": 0,
+        "title": "It ran, for a moment",
+        "text": "It crashed, you laughed, and you explained why it crashed. On the way out, Mahnoor says: \"Ours did that yesterday, only nobody was watching.\" Tomorrow you will fix it in ten minutes. Everybody always does.",
+        "summary": "The demo crashed with dignity"
+      }
+    ],
+    "kind": "And Mahnoor's team, with your extension board, waves from the first table.",
+    "friends": [
+      "Zoya: \"We are keeping the poster. My mother wants it.\"",
+      "Hamza: \"I will delete the 3 a.m. version now. Slowly. With ceremony.\""
+    ]
+  }
+}

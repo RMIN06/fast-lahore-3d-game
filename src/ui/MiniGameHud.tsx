@@ -1,8 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import type { MouseEvent } from 'react';
 import type { BoardHud, MiniGameHud as Hud } from '../minigames/types';
 import { useMiniGameStore } from '../state/minigame-store';
 import './minigame-hud.css';
+
+const StoryPanel = lazy(() => import('../stories/ui/StoryPanel'));
 
 /** Mini-game HUD (score, clock, controls, charge) and the result card. */
 export function MiniGameHud() {
@@ -11,6 +13,12 @@ export function MiniGameHud() {
   const last = useMiniGameStore((s) => s.last);
   if (active && hud?.board)
     return <BoardPanel title={active.title} hud={hud} board={hud.board} />;
+  if (active && hud?.story)
+    return (
+      <Suspense fallback={null}>
+        <StoryPanel title={active.title} story={hud.story} />
+      </Suspense>
+    );
   if (active)
     return (
       <section

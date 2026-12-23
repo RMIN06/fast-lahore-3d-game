@@ -1,0 +1,1191 @@
+{
+  "version": 1,
+  "people": [
+    {
+      "id": "sana",
+      "name": "Sana",
+      "body": "female",
+      "about": "always in a hurry",
+      "place": {
+        "label": "the fountain-side lawn",
+        "area": "lawns-central",
+        "kind": "bench",
+        "pick": 0.1
+      },
+      "openers": [
+        "Okay, quickly, I have class.",
+        "Walk with me. No? Fine, listen."
+      ]
+    },
+    {
+      "id": "omer",
+      "name": "Omer",
+      "body": "male",
+      "about": "plays futsal, badly and with joy",
+      "place": {
+        "label": "the sports side",
+        "area": "basketball"
+      },
+      "openers": [
+        "You will not believe this.",
+        "So. Sit down first. No, stand. Okay."
+      ]
+    },
+    {
+      "id": "iqra",
+      "name": "Iqra",
+      "body": "female",
+      "about": "knows every shelf",
+      "place": {
+        "label": "the library",
+        "space": "E-G-LIBRARY",
+        "kind": "seat",
+        "pick": 0.35
+      },
+      "openers": [
+        "Psst. Quietly. This is a library.",
+        "I do not gossip. I only repeat, very exactly."
+      ]
+    },
+    {
+      "id": "taha",
+      "name": "Taha",
+      "body": "male",
+      "about": "is always eating",
+      "place": {
+        "label": "the F Block cafe",
+        "space": "F-G-CAFE",
+        "kind": "seat",
+        "pick": 0.35
+      },
+      "openers": ["Mmf. Wait. Now.", "I tell you, but you hold my plate."]
+    },
+    {
+      "id": "noor",
+      "name": "Noor",
+      "body": "female",
+      "about": "draws in every notebook",
+      "place": {
+        "label": "the south lawn",
+        "area": "lawns-south",
+        "kind": "bench",
+        "pick": 0.6
+      },
+      "openers": [
+        "I have drawn it. Look. That is the scene.",
+        "I was only sitting here, and it came to me."
+      ]
+    },
+    {
+      "id": "faizan",
+      "name": "Faizan",
+      "body": "male",
+      "about": "member of eight societies",
+      "place": {
+        "label": "the student centre",
+        "space": "A-G-STUDENTCENTRE",
+        "kind": "bench",
+        "pick": 0.3
+      },
+      "openers": [
+        "This is confidential. I told only the whole committee.",
+        "As a man of eight societies, I must inform you."
+      ]
+    },
+    {
+      "id": "mina",
+      "name": "Mina",
+      "body": "female",
+      "about": "asks one more question, always",
+      "place": {
+        "label": "Block D",
+        "space": "D-G-BENCHES",
+        "kind": "bench",
+        "pick": 0.6
+      },
+      "openers": [
+        "First: who sent you? Second: never mind.",
+        "I have questions about this story, but here it is."
+      ]
+    },
+    {
+      "id": "rafay",
+      "name": "Rafay",
+      "body": "male",
+      "about": "calls everybody \"boss\"",
+      "place": {
+        "label": "the open cafe",
+        "area": "new-cafe",
+        "kind": "seat",
+        "pick": 0.2
+      },
+      "openers": [
+        "Boss. Boss! Listen.",
+        "Boss, on my mother's biryani, this is true."
+      ]
+    }
+  ],
+  "scene": {
+    "day": 2,
+    "time": "11:20"
+  },
+  "texts": {
+    "intro": "Something is going round. Everybody tells it, everybody swears to it, and no two people tell it the same.",
+    "rule": "I love this. You know how it works, yes? Everybody who passes it on changes exactly ONE thing. Never two. It is like a law of nature.",
+    "goal": "So go and ask. Write down what each one says and who told them. Whoever began it will name somebody too, but their story will not fit that person's story.",
+    "source": [
+      "{name} told me.",
+      "I have it from {name}. Directly.",
+      "Who? {name}, of course.",
+      "{name} said it, with that face, you know the face."
+    ],
+    "told": [
+      "And I told it to {names}.",
+      "I only told {names}. Only.",
+      "Now {names} knows too. Oops."
+    ],
+    "toldNobody": [
+      "I have told nobody. Yet. The day is young.",
+      "I wanted to tell somebody, but then you came."
+    ],
+    "next": "Whom do you ask next?",
+    "known": "I know who began it",
+    "accuse": "Who began it?",
+    "back": "Not yet",
+    "confront": "\"You say {source} told you,\" you begin. \"But {count} things in your story are different from {source}'s. Nobody changes {count}.\"",
+    "same": "\"You say {source} told you,\" you begin. \"But look at the two stories.\"",
+    "innocent": "Me? No, no. Put my story next to {source}'s. One thing is different, and that one I… improved. The one who began it cannot have that.",
+    "caught": "…You wrote it all DOWN?",
+    "missed": "The day ends, and the rumour goes home with everybody. At the gate {name} catches up with you, laughing: \"You asked everybody, and you believed ME?\""
+  },
+  "endings": [
+    {
+      "id": "sharp",
+      "title": "Case closed",
+      "text": "First try. They look at your notebook as if it were a weapon.",
+      "summary": "Traced it at the first try"
+    },
+    {
+      "id": "good",
+      "title": "Found, after all",
+      "text": "Second try, and there it is. {wrong} has already forgiven you, for the price of one tea.",
+      "summary": "Traced it at the second try"
+    },
+    {
+      "id": "missed",
+      "title": "It got away",
+      "text": "No harm done. Tomorrow there will be another one. There is always another one.",
+      "summary": "The rumour got away this time"
+    }
+  ],
+  "rumours": [
+    {
+      "id": "goat",
+      "title": "The goat in section B",
+      "who": [
+        {
+          "say": "a goat",
+          "note": "a goat"
+        },
+        {
+          "say": "two goats",
+          "note": "two goats"
+        },
+        {
+          "say": "a small horse",
+          "note": "a small horse"
+        },
+        {
+          "say": "a very calm sheep",
+          "note": "a calm sheep"
+        }
+      ],
+      "what": [
+        {
+          "say": "was given a student card",
+          "note": "student card"
+        },
+        {
+          "say": "was made class representative",
+          "note": "class rep"
+        },
+        {
+          "say": "got full attendance",
+          "note": "full attendance"
+        },
+        {
+          "say": "passed the entry test",
+          "note": "entry test"
+        }
+      ],
+      "where": [
+        {
+          "say": "in the library",
+          "note": "library"
+        },
+        {
+          "say": "in the computer lab",
+          "note": "computer lab"
+        },
+        {
+          "say": "at the photocopy shop",
+          "note": "photocopy shop"
+        },
+        {
+          "say": "in the car park",
+          "note": "car park"
+        }
+      ],
+      "when": [
+        {
+          "say": "on Monday",
+          "note": "Monday"
+        },
+        {
+          "say": "last night",
+          "note": "last night"
+        },
+        {
+          "say": "before the first class",
+          "note": "before class"
+        },
+        {
+          "say": "during the power cut",
+          "note": "power cut"
+        }
+      ],
+      "after": [
+        "Honestly, better attendance than mine.",
+        "And nobody asked if it had paid the fees.",
+        "I only want to know what it wrote under \"hobbies\".",
+        "My cousin says it has a higher GPA than him. I believe my cousin."
+      ],
+      "truth": "All right, all right! A goat looked in through the gate for one minute, and the guard said: \"Card, please.\" That was the whole thing! I told it with a bit more… goat.",
+      "moral": "The guard has been asked for the goat's roll number eleven times today. He now gives one."
+    },
+    {
+      "id": "wifi",
+      "title": "The secret Wi-Fi",
+      "who": [
+        {
+          "say": "the old gardener",
+          "note": "the gardener"
+        },
+        {
+          "say": "a first-year",
+          "note": "a first-year"
+        },
+        {
+          "say": "the photocopy man",
+          "note": "photocopy man"
+        },
+        {
+          "say": "somebody's grandmother",
+          "note": "a grandmother"
+        }
+      ],
+      "what": [
+        {
+          "say": "found a Wi-Fi that never stops",
+          "note": "endless Wi-Fi"
+        },
+        {
+          "say": "found the password on a leaf",
+          "note": "password on a leaf"
+        },
+        {
+          "say": "downloaded the whole internet",
+          "note": "whole internet"
+        },
+        {
+          "say": "gets a signal with a steel spoon",
+          "note": "steel spoon"
+        }
+      ],
+      "where": [
+        {
+          "say": "behind the big tree",
+          "note": "big tree"
+        },
+        {
+          "say": "on the cricket ground",
+          "note": "cricket ground"
+        },
+        {
+          "say": "under the stairs",
+          "note": "under the stairs"
+        },
+        {
+          "say": "on the roof",
+          "note": "the roof"
+        }
+      ],
+      "when": [
+        {
+          "say": "at sunrise",
+          "note": "sunrise"
+        },
+        {
+          "say": "every Thursday",
+          "note": "Thursdays"
+        },
+        {
+          "say": "when it rains",
+          "note": "when it rains"
+        },
+        {
+          "say": "exactly at noon",
+          "note": "noon"
+        }
+      ],
+      "after": [
+        "I went there. I stood on one leg. One bar. ONE BAR!",
+        "I have borrowed a spoon, just in case.",
+        "If it is true, I will never go home again.",
+        "Do not tell the final-years. They will move in."
+      ],
+      "truth": "Fine, it was me. My phone connected by itself, and I was so happy that I told people. It was my own hotspot. I had connected to myself.",
+      "moral": "Four people still stand there every day. They say the air is good."
+    },
+    {
+      "id": "teacher",
+      "title": "The teacher who sings",
+      "who": [
+        {
+          "say": "a very serious professor",
+          "note": "serious professor"
+        },
+        {
+          "say": "the head of the exam hall",
+          "note": "exam head"
+        },
+        {
+          "say": "a quiet lab assistant",
+          "note": "lab assistant"
+        },
+        {
+          "say": "the librarian",
+          "note": "librarian"
+        }
+      ],
+      "what": [
+        {
+          "say": "sings old film songs",
+          "note": "film songs"
+        },
+        {
+          "say": "practises the drums on a desk",
+          "note": "drums on desk"
+        },
+        {
+          "say": "dances with a broom",
+          "note": "dance with broom"
+        },
+        {
+          "say": "does bird voices",
+          "note": "bird voices"
+        }
+      ],
+      "where": [
+        {
+          "say": "in the empty auditorium",
+          "note": "auditorium"
+        },
+        {
+          "say": "in the lift",
+          "note": "lift"
+        },
+        {
+          "say": "in the last classroom",
+          "note": "last classroom"
+        },
+        {
+          "say": "in the parking basement",
+          "note": "basement"
+        }
+      ],
+      "when": [
+        {
+          "say": "after five",
+          "note": "after five"
+        },
+        {
+          "say": "every lunch break",
+          "note": "lunch break"
+        },
+        {
+          "say": "early on Fridays",
+          "note": "early Fridays"
+        },
+        {
+          "say": "before each exam",
+          "note": "before exams"
+        }
+      ],
+      "after": [
+        "And it is GOOD. That is the frightening part.",
+        "I will never be able to look serious in that class again.",
+        "I brought earphones. Then I took them out. It is that good.",
+        "Somebody should book them for the annual dinner."
+      ],
+      "truth": "It was me who began it, sorry! I heard singing behind a door and ran to tell everybody. Then I went back and opened the door. It was a radio. The cleaner's radio. He offered me tea.",
+      "moral": "The professor heard it too, and hummed all through the next lecture. So now it is true."
+    },
+    {
+      "id": "samosa",
+      "title": "The golden samosa",
+      "who": [
+        {
+          "say": "the canteen uncle",
+          "note": "canteen uncle"
+        },
+        {
+          "say": "a student from Civil",
+          "note": "Civil student"
+        },
+        {
+          "say": "the new cook",
+          "note": "new cook"
+        },
+        {
+          "say": "a boy with a red bag",
+          "note": "boy, red bag"
+        }
+      ],
+      "what": [
+        {
+          "say": "hid a coin in one samosa",
+          "note": "coin in samosa"
+        },
+        {
+          "say": "made a samosa as big as a cushion",
+          "note": "giant samosa"
+        },
+        {
+          "say": "gives free samosas for a joke",
+          "note": "joke = samosa"
+        },
+        {
+          "say": "sold a samosa with nothing inside",
+          "note": "empty samosa"
+        }
+      ],
+      "where": [
+        {
+          "say": "at the open cafe",
+          "note": "open cafe"
+        },
+        {
+          "say": "at the F Block cafe",
+          "note": "F Block cafe"
+        },
+        {
+          "say": "outside the exam room",
+          "note": "exam room"
+        },
+        {
+          "say": "next to the basketball court",
+          "note": "basketball"
+        }
+      ],
+      "when": [
+        {
+          "say": "yesterday",
+          "note": "yesterday"
+        },
+        {
+          "say": "this morning",
+          "note": "this morning"
+        },
+        {
+          "say": "on the first of the month",
+          "note": "first of month"
+        },
+        {
+          "say": "just before closing",
+          "note": "closing time"
+        }
+      ],
+      "after": [
+        "I have eaten six today. For research.",
+        "I bit into mine like it was made of glass.",
+        "My joke got me half a samosa. Half! It was a good joke!",
+        "Ali has stopped chewing. He only swallows now. For safety."
+      ],
+      "truth": "Guilty. I found a button in my samosa, my OWN shirt button, and I shouted \"I won!\" before I looked down at my shirt.",
+      "moral": "The canteen uncle has sold more samosas today than in the whole week. He sends his thanks."
+    },
+    {
+      "id": "cat",
+      "title": "The cat with an office",
+      "who": [
+        {
+          "say": "the grey cat",
+          "note": "grey cat"
+        },
+        {
+          "say": "three kittens",
+          "note": "three kittens"
+        },
+        {
+          "say": "a cat in a sweater",
+          "note": "cat in sweater"
+        },
+        {
+          "say": "a cat nobody has seen before",
+          "note": "unknown cat"
+        }
+      ],
+      "what": [
+        {
+          "say": "has its own office",
+          "note": "own office"
+        },
+        {
+          "say": "signs the leave forms",
+          "note": "signs forms"
+        },
+        {
+          "say": "sleeps on the answer papers",
+          "note": "on the papers"
+        },
+        {
+          "say": "decides who gets a seat",
+          "note": "gives out seats"
+        }
+      ],
+      "where": [
+        {
+          "say": "on the ground floor of Block A",
+          "note": "Block A"
+        },
+        {
+          "say": "behind the library counter",
+          "note": "library counter"
+        },
+        {
+          "say": "in the teachers' room",
+          "note": "teachers' room"
+        },
+        {
+          "say": "in a drawer of the lab",
+          "note": "lab drawer"
+        }
+      ],
+      "when": [
+        {
+          "say": "since last week",
+          "note": "last week"
+        },
+        {
+          "say": "only on Tuesdays",
+          "note": "Tuesdays"
+        },
+        {
+          "say": "until four o'clock",
+          "note": "until four"
+        },
+        {
+          "say": "during the mid-terms",
+          "note": "mid-terms"
+        }
+      ],
+      "after": [
+        "My leave was refused. With a paw print. I am not even angry.",
+        "I brought fish. It is not a bribe. It is a gift with timing.",
+        "It looked at my marks and looked away. I felt that.",
+        "At least it answers. The office never picks up the phone."
+      ],
+      "truth": "Me. I taped a paper to a cardboard box: \"OFFICE. PLEASE KNOCK.\" For the cat! For one photo! And then somebody knocked.",
+      "moral": "The box is still there. There is a queue."
+    },
+    {
+      "id": "exam",
+      "title": "The exam with one question",
+      "who": [
+        {
+          "say": "a teacher from another city",
+          "note": "guest teacher"
+        },
+        {
+          "say": "a retired professor",
+          "note": "retired professor"
+        },
+        {
+          "say": "somebody from the head office",
+          "note": "head office"
+        },
+        {
+          "say": "the youngest lecturer",
+          "note": "young lecturer"
+        }
+      ],
+      "what": [
+        {
+          "say": "set a paper with one question",
+          "note": "one question"
+        },
+        {
+          "say": "gives marks for handwriting only",
+          "note": "handwriting"
+        },
+        {
+          "say": "lets you bring one friend",
+          "note": "bring a friend"
+        },
+        {
+          "say": "accepts answers as drawings",
+          "note": "drawings"
+        }
+      ],
+      "where": [
+        {
+          "say": "in the big hall",
+          "note": "big hall"
+        },
+        {
+          "say": "in the seminar room",
+          "note": "seminar room"
+        },
+        {
+          "say": "on the lawn",
+          "note": "the lawn"
+        },
+        {
+          "say": "on the bus",
+          "note": "the bus"
+        }
+      ],
+      "when": [
+        {
+          "say": "next Wednesday",
+          "note": "Wednesday"
+        },
+        {
+          "say": "in the last week",
+          "note": "last week of term"
+        },
+        {
+          "say": "at seven in the morning",
+          "note": "seven a.m."
+        },
+        {
+          "say": "without telling anybody",
+          "note": "unannounced"
+        }
+      ],
+      "after": [
+        "I have practised drawing. I can do a house. And a sun.",
+        "Which friend, though? This will end friendships.",
+        "My handwriting looks like a spider with a deadline. I am finished.",
+        "One question! But what if it is the one from chapter nine?"
+      ],
+      "truth": "Yes, it was me. I dreamed it. I woke up, and it was so clear that I wrote it in the group: \"ONE QUESTION!!\" I forgot to write \"I dreamed\".",
+      "moral": "Half of the class has studied for the dream exam. The teacher is delighted and will not say anything."
+    },
+    {
+      "id": "statue",
+      "title": "The statue",
+      "who": [
+        {
+          "say": "a rich old student",
+          "note": "rich old student"
+        },
+        {
+          "say": "the football team",
+          "note": "football team"
+        },
+        {
+          "say": "an artist from Karachi",
+          "note": "Karachi artist"
+        },
+        {
+          "say": "the class of last year",
+          "note": "last year's class"
+        }
+      ],
+      "what": [
+        {
+          "say": "will put up a statue of a cup of tea",
+          "note": "tea statue"
+        },
+        {
+          "say": "will paint everything yellow",
+          "note": "all in yellow"
+        },
+        {
+          "say": "will build a slide from the third floor",
+          "note": "a slide"
+        },
+        {
+          "say": "will give every bench a name",
+          "note": "bench names"
+        }
+      ],
+      "where": [
+        {
+          "say": "in the middle of the lawn",
+          "note": "middle of lawn"
+        },
+        {
+          "say": "by the main gate",
+          "note": "main gate"
+        },
+        {
+          "say": "next to the fountain",
+          "note": "fountain"
+        },
+        {
+          "say": "in front of Block C",
+          "note": "Block C"
+        }
+      ],
+      "when": [
+        {
+          "say": "before winter",
+          "note": "before winter"
+        },
+        {
+          "say": "tomorrow at ten",
+          "note": "tomorrow at ten"
+        },
+        {
+          "say": "as soon as the paint dries",
+          "note": "when paint dries"
+        },
+        {
+          "say": "on the last day of term",
+          "note": "last day"
+        }
+      ],
+      "after": [
+        "Finally art that I understand.",
+        "I have already told my mother. She wants a photo with it.",
+        "I hope they do not name a bench after me. It will be the broken one.",
+        "A slide! I would never miss a class again. I would be early to go down."
+      ],
+      "truth": "It was me. I only said there SHOULD be one. By lunch, there WAS one. By two o'clock somebody had seen the plans!",
+      "moral": "On the lawn now stands one real cup of tea, with a card: \"Statue, small version\". Nobody touches it."
+    },
+    {
+      "id": "bus",
+      "title": "The bus to the mountains",
+      "who": [
+        {
+          "say": "Chacha the driver",
+          "note": "Chacha the driver"
+        },
+        {
+          "say": "a new driver with a hat",
+          "note": "driver with hat"
+        },
+        {
+          "say": "the sports teacher",
+          "note": "sports teacher"
+        },
+        {
+          "say": "two final-years",
+          "note": "two final-years"
+        }
+      ],
+      "what": [
+        {
+          "say": "takes a bus to the mountains",
+          "note": "to the mountains"
+        },
+        {
+          "say": "lets students choose the songs",
+          "note": "song choice"
+        },
+        {
+          "say": "drives the long way for the view",
+          "note": "long way round"
+        },
+        {
+          "say": "serves tea on the bus",
+          "note": "tea on board"
+        }
+      ],
+      "where": [
+        {
+          "say": "from gate three",
+          "note": "gate three"
+        },
+        {
+          "say": "from the parking",
+          "note": "the parking"
+        },
+        {
+          "say": "from behind Block F",
+          "note": "behind F"
+        },
+        {
+          "say": "from the sports ground",
+          "note": "sports ground"
+        }
+      ],
+      "when": [
+        {
+          "say": "at five in the morning",
+          "note": "five a.m."
+        },
+        {
+          "say": "on every full moon",
+          "note": "full moon"
+        },
+        {
+          "say": "when class is cancelled",
+          "note": "class cancelled"
+        },
+        {
+          "say": "on the day after results",
+          "note": "after results"
+        }
+      ],
+      "after": [
+        "I have packed. I have only packed snacks, but I have packed.",
+        "I asked him. He only smiled. That is a yes!",
+        "If it is true, I will be sick on every turn, and happy.",
+        "Bring a jacket. And do not tell the ones who sing badly."
+      ],
+      "truth": "It was me… I saw \"MURREE\" on a bus at our gate. I did not see that it was an advertisement. For biscuits. On the back of the bus.",
+      "moral": "Chacha has asked how many would come. He wrote it down. He looked serious. Pack a jacket."
+    },
+    {
+      "id": "ghost",
+      "title": "The knocking on the third floor",
+      "who": [
+        {
+          "say": "something heavy",
+          "note": "something heavy"
+        },
+        {
+          "say": "a student from 2011",
+          "note": "student of 2011"
+        },
+        {
+          "say": "a chair with one short leg",
+          "note": "a chair"
+        },
+        {
+          "say": "somebody in slippers",
+          "note": "someone in slippers"
+        }
+      ],
+      "what": [
+        {
+          "say": "knocks three times",
+          "note": "three knocks"
+        },
+        {
+          "say": "corrects the whiteboard",
+          "note": "corrects board"
+        },
+        {
+          "say": "switches the fans on",
+          "note": "fans on"
+        },
+        {
+          "say": "asks for a pen",
+          "note": "asks for pen"
+        }
+      ],
+      "where": [
+        {
+          "say": "on the third floor",
+          "note": "third floor"
+        },
+        {
+          "say": "in the empty lab",
+          "note": "empty lab"
+        },
+        {
+          "say": "at the end of the corridor",
+          "note": "end of corridor"
+        },
+        {
+          "say": "under the last row",
+          "note": "last row"
+        }
+      ],
+      "when": [
+        {
+          "say": "when the lights go",
+          "note": "lights out"
+        },
+        {
+          "say": "at half past four",
+          "note": "half past four"
+        },
+        {
+          "say": "in the quiet week",
+          "note": "quiet week"
+        },
+        {
+          "say": "just before the bell",
+          "note": "before the bell"
+        }
+      ],
+      "after": [
+        "It corrected MY spelling. I am more hurt than scared.",
+        "I left a pen there. Next day: gone. So it is a student.",
+        "I am not afraid. I just take the other stairs now. All the time.",
+        "Anybody who switches the fans on is a friend of mine."
+      ],
+      "truth": "Sorry, that was me. A door knocked in the wind, and I ran down three floors and arrived with a whole story. The running made it bigger.",
+      "moral": "Somebody has put a folded paper under the door now. It is quiet. A few people miss it."
+    },
+    {
+      "id": "bell",
+      "title": "The bell that is late",
+      "who": [
+        {
+          "say": "the guard with the moustache",
+          "note": "guard, moustache"
+        },
+        {
+          "say": "the man from the workshop",
+          "note": "workshop man"
+        },
+        {
+          "say": "a sleepy sparrow",
+          "note": "a sparrow"
+        },
+        {
+          "say": "the exam office",
+          "note": "exam office"
+        }
+      ],
+      "what": [
+        {
+          "say": "sets the bell five minutes late",
+          "note": "bell late"
+        },
+        {
+          "say": "eats lunch by the wrong clock",
+          "note": "wrong clock"
+        },
+        {
+          "say": "rings twice for good luck",
+          "note": "rings twice"
+        },
+        {
+          "say": "has lost the only key",
+          "note": "lost the key"
+        }
+      ],
+      "where": [
+        {
+          "say": "in the tower",
+          "note": "tower"
+        },
+        {
+          "say": "in the control room",
+          "note": "control room"
+        },
+        {
+          "say": "at the back gate",
+          "note": "back gate"
+        },
+        {
+          "say": "in Block E",
+          "note": "Block E"
+        }
+      ],
+      "when": [
+        {
+          "say": "on cold mornings",
+          "note": "cold mornings"
+        },
+        {
+          "say": "since the holidays",
+          "note": "since holidays"
+        },
+        {
+          "say": "after his second tea",
+          "note": "after 2nd tea"
+        },
+        {
+          "say": "every other day",
+          "note": "every other day"
+        }
+      ],
+      "after": [
+        "So I was never late. I was EARLY on another clock.",
+        "I want my five minutes back. All of them. With interest.",
+        "I told my teacher. He looked at his watch, and then at me, for a long time.",
+        "Whoever it is, please, do not repair it."
+      ],
+      "truth": "I said it! I was late, I needed a reason, and \"the bell is wrong\" came out of my mouth. The teacher believed me. Then he told the others!",
+      "moral": "The bell was checked this afternoon. It was right to the second. It has never been looked at with so much love."
+    },
+    {
+      "id": "rain",
+      "title": "The class that floats",
+      "who": [
+        {
+          "say": "the ladies from Architecture",
+          "note": "architects"
+        },
+        {
+          "say": "the robotics club",
+          "note": "robotics club"
+        },
+        {
+          "say": "one very bored engineer",
+          "note": "bored engineer"
+        },
+        {
+          "say": "the first-years",
+          "note": "first-years"
+        }
+      ],
+      "what": [
+        {
+          "say": "built a boat from chairs",
+          "note": "boat of chairs"
+        },
+        {
+          "say": "planted rice",
+          "note": "planted rice"
+        },
+        {
+          "say": "keep a duck",
+          "note": "a duck"
+        },
+        {
+          "say": "opened a swimming school",
+          "note": "swim school"
+        }
+      ],
+      "where": [
+        {
+          "say": "in the car park",
+          "note": "car park"
+        },
+        {
+          "say": "behind the gym",
+          "note": "behind the gym"
+        },
+        {
+          "say": "on the futsal court",
+          "note": "futsal court"
+        },
+        {
+          "say": "in the lower corridor",
+          "note": "lower corridor"
+        }
+      ],
+      "when": [
+        {
+          "say": "after the big rain",
+          "note": "after big rain"
+        },
+        {
+          "say": "on Sunday",
+          "note": "Sunday"
+        },
+        {
+          "say": "for a bet",
+          "note": "for a bet"
+        },
+        {
+          "say": "for three marks",
+          "note": "for 3 marks"
+        }
+      ],
+      "after": [
+        "The duck is called Professor. That part I believe.",
+        "I asked for a ticket. They said it is only for members.",
+        "If there is rice, there will be biryani. I can wait.",
+        "They are more organised than my whole department."
+      ],
+      "truth": "It was me. There was ONE puddle, and in it swam ONE slipper. I said \"look, a boat\". That is all I said. I swear on my slipper. It was my slipper.",
+      "moral": "The puddle has dried. Somebody has drawn a small anchor on the ground."
+    },
+    {
+      "id": "chair",
+      "title": "The lucky chair",
+      "who": [
+        {
+          "say": "a girl with the best marks",
+          "note": "top girl"
+        },
+        {
+          "say": "a boy who never studied",
+          "note": "boy, no study"
+        },
+        {
+          "say": "a teacher as a student",
+          "note": "teacher, long ago"
+        },
+        {
+          "say": "a cricketer",
+          "note": "a cricketer"
+        }
+      ],
+      "what": [
+        {
+          "say": "sat on the lucky chair",
+          "note": "lucky chair"
+        },
+        {
+          "say": "left all the answers under a chair",
+          "note": "answers under it"
+        },
+        {
+          "say": "carved a formula into a chair",
+          "note": "carved formula"
+        },
+        {
+          "say": "fell asleep on a chair and passed",
+          "note": "slept and passed"
+        }
+      ],
+      "where": [
+        {
+          "say": "in room CS-1",
+          "note": "room CS-1"
+        },
+        {
+          "say": "in the library corner",
+          "note": "library corner"
+        },
+        {
+          "say": "in the seminar hall",
+          "note": "seminar hall"
+        },
+        {
+          "say": "in the old store",
+          "note": "old store"
+        }
+      ],
+      "when": [
+        {
+          "say": "in the last finals",
+          "note": "last finals"
+        },
+        {
+          "say": "ten years ago",
+          "note": "ten years ago"
+        },
+        {
+          "say": "on a Friday",
+          "note": "a Friday"
+        },
+        {
+          "say": "with a fever",
+          "note": "with a fever"
+        }
+      ],
+      "after": [
+        "I have tried forty chairs since morning. My back hurts. No formula yet.",
+        "It squeaks when you are wrong. That is how you know it.",
+        "I do not believe in it. I only sat on it for a minute. Or an hour.",
+        "If you find it, save it for me. I will save you a samosa."
+      ],
+      "truth": "Yes, me. I wanted ONE chair by the window. So I told ONE person that the chair by the wall was lucky. Now both are taken, and so is mine!",
+      "moral": "All the chairs were moved for cleaning tonight. From tomorrow, every chair may be the lucky one."
+    }
+  ]
+}

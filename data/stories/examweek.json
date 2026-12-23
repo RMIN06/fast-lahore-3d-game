@@ -1,0 +1,1174 @@
+{
+  "version": 1,
+  "people": [
+    {
+      "id": "ali",
+      "name": "Ali",
+      "body": "male",
+      "about": "has notes, cannot read them"
+    },
+    {
+      "id": "hira",
+      "name": "Hira",
+      "body": "female",
+      "about": "made a colour plan for the week"
+    },
+    {
+      "id": "usman",
+      "name": "Usman",
+      "body": "male",
+      "about": "calm, for no reason"
+    },
+    {
+      "id": "ayesha",
+      "name": "Ayesha",
+      "body": "female",
+      "about": "knows where the good chai is"
+    },
+    {
+      "id": "bilal",
+      "name": "Bilal",
+      "body": "male",
+      "about": "has been awake since Sunday"
+    }
+  ],
+  "intro": {
+    "title": "Exam week",
+    "text": "Three days, three papers, one of you. Sleep, study, chai, friends: there is time for some of it."
+  },
+  "exam": {
+    "place": {
+      "label": "the exam room",
+      "space": "C-1-CS1",
+      "kind": "seat",
+      "pick": 0.4
+    },
+    "before": [
+      "Bags to the front, phones off, hearts slowly, please. You may begin.",
+      "Same rules as yesterday. The clock on the wall is right this time.",
+      "Last one. I am as happy about it as you are. Begin."
+    ],
+    "tired": "The letters swim a little. Reading takes longer when you are tired.",
+    "helped": "You have seen this in your notes: {n} of the wrong answers you can cross out at once.",
+    "after": {
+      "good": "You put the pen down before the bell. That has not happened since school.",
+      "fair": "Some of it was right. Some of it was at least your own handwriting.",
+      "poor": "You filled the page. The page did not ask for that, but you filled it."
+    }
+  },
+  "subjects": [
+    {
+      "name": "Calculus",
+      "questions": [
+        {
+          "text": "What is the derivative of x³?",
+          "options": ["3x²", "x²", "3x", "x⁴/4"],
+          "answer": 0
+        },
+        {
+          "text": "What is the derivative of a constant?",
+          "options": ["1", "The constant", "0", "x"],
+          "answer": 2
+        },
+        {
+          "text": "The integral of 2x is…",
+          "options": ["2", "x² + C", "2x² + C", "x + C"],
+          "answer": 1
+        },
+        {
+          "text": "Where a smooth curve has its top, the slope is…",
+          "options": ["1", "very large", "0", "negative"],
+          "answer": 2
+        },
+        {
+          "text": "What does sin x become when you take its derivative?",
+          "options": ["cos x", "−cos x", "tan x", "−sin x"],
+          "answer": 0
+        },
+        {
+          "text": "As x grows for ever, 1/x goes to…",
+          "options": ["1", "0", "x", "infinity"],
+          "answer": 1
+        },
+        {
+          "text": "You forgot + C. What is lost?",
+          "options": [
+            "Nothing",
+            "A constant, and one mark",
+            "The variable",
+            "The teacher's trust only"
+          ],
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "name": "Data Structures",
+      "questions": [
+        {
+          "text": "Which one serves the first to come first?",
+          "options": ["Stack", "Queue", "Tree", "Heap"],
+          "answer": 1
+        },
+        {
+          "text": "A pile of plates in the canteen is a…",
+          "options": ["Queue", "Graph", "Stack", "List of lists"],
+          "answer": 2
+        },
+        {
+          "text": "Binary search needs the data to be…",
+          "options": ["sorted", "short", "numbers", "in a tree"],
+          "answer": 0
+        },
+        {
+          "text": "In a binary tree, one node has at most how many children?",
+          "options": ["1", "2", "3", "As many as it likes"],
+          "answer": 1
+        },
+        {
+          "text": "Looking through n things one after the other takes…",
+          "options": ["O(1)", "O(log n)", "O(n)", "O(n²)"],
+          "answer": 2
+        },
+        {
+          "text": "A function that calls itself is…",
+          "options": ["recursive", "parallel", "broken", "private"],
+          "answer": 0
+        },
+        {
+          "text": "The first index of an array in C is…",
+          "options": ["1", "−1", "0", "whatever you choose"],
+          "answer": 2
+        }
+      ]
+    },
+    {
+      "name": "Communication Skills",
+      "questions": [
+        {
+          "text": "The subject line of an email should be…",
+          "options": ["empty", "short and clear", "\"URGENT!!!\"", "a poem"],
+          "answer": 1
+        },
+        {
+          "text": "Active listening means…",
+          "options": [
+            "waiting for your turn",
+            "nodding fast",
+            "asking about what was said",
+            "taking notes only"
+          ],
+          "answer": 2
+        },
+        {
+          "text": "Which sentence is correct?",
+          "options": [
+            "He don't know.",
+            "He doesn't knows.",
+            "He doesn't know.",
+            "He not know."
+          ],
+          "answer": 2
+        },
+        {
+          "text": "A good slide has…",
+          "options": ["one idea", "all your text", "six fonts", "no title"],
+          "answer": 0
+        },
+        {
+          "text": "\"Their\", \"there\" and \"they're\" are…",
+          "options": [
+            "the same word",
+            "three different words",
+            "all wrong",
+            "only for poets"
+          ],
+          "answer": 1
+        },
+        {
+          "text": "You disagree in a meeting. Best start?",
+          "options": [
+            "\"No.\"",
+            "\"I see it differently, because…\"",
+            "A long sigh",
+            "\"As everybody knows…\""
+          ],
+          "answer": 1
+        },
+        {
+          "text": "The summary of a report comes…",
+          "options": [
+            "on a separate chat",
+            "never",
+            "at the beginning",
+            "after the marks"
+          ],
+          "answer": 2
+        }
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "when": "Day 1, morning",
+      "day": 0,
+      "time": "09:30",
+      "text": "Calculus is at two. That is four and a half hours, or one very good nap.",
+      "options": [
+        {
+          "id": "library",
+          "label": "The library, alone with the notes",
+          "do": "library",
+          "place": {
+            "label": "the library",
+            "space": "E-G-LIBRARY",
+            "kind": "seat",
+            "pick": 0.3
+          },
+          "with": "hira",
+          "lines": [
+            "Shh. I have a plan with colours. Green is what I know. There is one green box, and it says \"name and roll number\".",
+            "Two books are missing from my pile. If you find them on the shelves, you may read them first."
+          ],
+          "ask": {
+            "text": "You have an hour. How do you use it?",
+            "options": [
+              {
+                "text": "Old papers first, theory later",
+                "reply": "Clever. The old papers are the exam in a different shirt.",
+                "give": { "know": 5 }
+              },
+              {
+                "text": "Chapter one, page one, from the start",
+                "reply": "Brave. See you at chapter two, next year.",
+                "give": { "know": 2, "calm": 4 }
+              }
+            ]
+          }
+        },
+        {
+          "id": "group",
+          "label": "Study group in the cafe",
+          "do": "group",
+          "place": {
+            "label": "the F Block cafe",
+            "space": "F-G-CAFE",
+            "kind": "seat",
+            "pick": 0.45
+          },
+          "with": "ali",
+          "lines": [
+            "Welcome to the group. We have eleven people, one book and nine opinions about the book.",
+            "I explain integration, you explain my explanation. Deal?"
+          ],
+          "ask": {
+            "text": "Ali has drawn a curve on a paper napkin. It is upside down.",
+            "options": [
+              {
+                "text": "Turn the napkin round and explain it to all",
+                "reply": "Oh. OH. So the hill was a hill the whole time.",
+                "give": { "know": 3, "friends": 4 }
+              },
+              {
+                "text": "Let it be. It is a beautiful curve",
+                "reply": "Thank you. Nobody ever says that.",
+                "give": { "friends": 6, "know": -2 }
+              }
+            ]
+          }
+        },
+        {
+          "id": "chai",
+          "label": "Chai first. Everything else after chai",
+          "do": "chai",
+          "place": {
+            "label": "the open cafe",
+            "area": "new-cafe",
+            "kind": "seat",
+            "pick": 0.3
+          },
+          "with": "ayesha",
+          "lines": [
+            "Sit. You look like a person who has read the word \"limit\" forty times.",
+            "My rule for exam week: one cup, no phones, and nobody says the C-word. The C-word is Calculus."
+          ],
+          "ask": {
+            "text": "She pushes the second paratha to your side of the table.",
+            "options": [
+              {
+                "text": "Eat it slowly and watch people panic",
+                "reply": "See that one? He is reading while walking. He will meet the pole. There.",
+                "give": { "calm": 6, "energy": 3 }
+              },
+              {
+                "text": "Say the C-word anyway",
+                "reply": "You owe me a cup. But fine: it is only slopes. You go up, you go down. Like this week.",
+                "give": { "know": 5, "calm": -2 }
+              }
+            ]
+          }
+        },
+        {
+          "id": "nap",
+          "label": "A bench in the sun, eyes closed",
+          "do": "rest",
+          "place": {
+            "label": "the central lawns",
+            "area": "lawns-central",
+            "kind": "bench",
+            "pick": 0.5
+          },
+          "with": "usman",
+          "lines": [
+            "Also studying? I am letting the knowledge sink in. It sinks better when you lie flat.",
+            "I put an alarm for twelve. And one for five past. And I told the gardener."
+          ],
+          "ask": {
+            "text": "The bench is warm. The notes are in the bag, being heavy.",
+            "options": [
+              {
+                "text": "Sleep properly, forty minutes",
+                "reply": "You snore in a very mathematical way. Even numbers only.",
+                "give": { "energy": 8 }
+              },
+              {
+                "text": "Lie there and go through the formulas in your head",
+                "reply": "I can see your lips move. Mine are not moving at all. Look how relaxed I am.",
+                "give": { "know": 6, "energy": -3 }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "when": "Day 1, evening",
+      "day": 0,
+      "time": "17:15",
+      "text": "One down. Nobody compares answers. Everybody compares answers. Tomorrow: Data Structures.",
+      "options": [
+        {
+          "id": "library",
+          "label": "Back to the library before it fills up",
+          "do": "library",
+          "place": {
+            "label": "the library",
+            "space": "E-G-LIBRARY",
+            "kind": "seat",
+            "pick": 0.7
+          },
+          "with": "bilal",
+          "lines": [
+            "I came at noon to find a seat. Now I live here. That chair is my kitchen.",
+            "The book for tomorrow is on the wrong shelf again. Somebody is hiding it from the rest of us. Find it, and we both read."
+          ],
+          "ask": {
+            "text": "Bilal's page has been the same page for twenty minutes.",
+            "options": [
+              {
+                "text": "Draw a tree together, node by node",
+                "reply": "Wait, so the root is on top? Who planted this?",
+                "give": { "know": 4, "friends": 4 }
+              },
+              {
+                "text": "Send him home to sleep",
+                "reply": "…Yes. Yes, that is the correct algorithm. Good night. It is five o'clock, but good night.",
+                "give": { "friends": 7 }
+              }
+            ]
+          }
+        },
+        {
+          "id": "group",
+          "label": "The group meets under the stairs in Block D",
+          "do": "group",
+          "place": {
+            "label": "Block D, open seating",
+            "space": "D-G-BENCHES",
+            "kind": "bench",
+            "pick": 0.3
+          },
+          "with": "hira",
+          "lines": [
+            "Everybody takes one topic and teaches it. I did the list. You have linked lists. Ha. List.",
+            "If you cannot explain it to Ali, you do not know it. If you can explain it to Ali, you may be a professor."
+          ],
+          "ask": {
+            "text": "It is your turn. All of them look at you, and Ali has a pencil ready.",
+            "options": [
+              {
+                "text": "Use the canteen queue as the example",
+                "reply": "And the one who pushes in is a bug! I understand everything now.",
+                "give": { "know": 4, "friends": 3 }
+              },
+              {
+                "text": "Read the slide aloud, with feeling",
+                "reply": "It was moving. I learned nothing, but I was moved.",
+                "give": { "friends": 4, "calm": 2 }
+              }
+            ]
+          }
+        },
+        {
+          "id": "chai",
+          "label": "Fries, chai, and a long complaint",
+          "do": "chai",
+          "place": {
+            "label": "the open cafe",
+            "area": "new-cafe",
+            "kind": "seat",
+            "pick": 0.7
+          },
+          "with": "ayesha",
+          "lines": [
+            "Question four. Say nothing. Eat this. Now you may say something about question four.",
+            "I decided it is gone. It lives in the past now, with my school photos."
+          ],
+          "ask": {
+            "text": "The sky over the lawn turns the colour of the chai.",
+            "options": [
+              {
+                "text": "Tell her the truth: you are a bit scared of tomorrow",
+                "reply": "Me too. Good. Now there are two of us, and that is already half as scary.",
+                "give": { "calm": 8, "friends": 5 }
+              },
+              {
+                "text": "Do an impression of the invigilator",
+                "reply": "\"Hearts slowly, please!\" Stop, I have chai in my nose.",
+                "give": { "friends": 7, "calm": 4 }
+              }
+            ]
+          }
+        },
+        {
+          "id": "walk",
+          "label": "A slow walk round the cricket ground",
+          "do": "rest",
+          "place": {
+            "label": "the cricket ground",
+            "area": "cricket-ground",
+            "kind": "bench",
+            "pick": 0.5
+          },
+          "with": "usman",
+          "lines": [
+            "One round for each chapter I did not read. So this is a marathon.",
+            "Look, they play with a tape ball and a chair for a wicket. That is what I call a data structure."
+          ],
+          "ask": {
+            "text": "The ball rolls to your feet. Eleven boys look at you with hope.",
+            "options": [
+              {
+                "text": "Throw it back, straight and high",
+                "reply": "Did you see that? They clapped. For you. In exam week!",
+                "give": { "calm": 8, "energy": -2 }
+              },
+              {
+                "text": "Sit down on the grass and breathe",
+                "reply": "In four, hold four, out four. My uncle does it before he opens the electricity bill.",
+                "give": { "calm": 5, "energy": 5 }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "when": "Day 1, night",
+      "day": 0,
+      "time": "20:15",
+      "text": "The lamps are on, the last vans are leaving. What will the night be?",
+      "options": [
+        {
+          "id": "sleep",
+          "label": "Go home, eat something, sleep",
+          "do": "sleep",
+          "place": { "label": "the gate", "gate": "G5" },
+          "with": "hira",
+          "lines": [
+            "Going home? At eight? In exam week? You are either very wise or already finished.",
+            "I read that the brain sorts everything while you sleep. Mine has a lot of boxes to move tonight."
+          ],
+          "ask": {
+            "text": "The van is warm and half asleep already.",
+            "options": [
+              {
+                "text": "Put the phone in the bag, deep",
+                "reply": "Respect. Mine is in my hand. It is always in my hand. I think it grew there.",
+                "give": { "energy": 6 }
+              },
+              {
+                "text": "One look at the formulas, then lights out",
+                "reply": "One look. I also said that yesterday. Then I met the morning.",
+                "give": { "know": 5, "energy": -3 }
+              }
+            ]
+          }
+        },
+        {
+          "id": "late",
+          "label": "Study until midnight, then sleep a little",
+          "do": "late",
+          "place": {
+            "label": "Block D, open seating",
+            "space": "D-G-BENCHES",
+            "kind": "bench",
+            "pick": 0.7
+          },
+          "with": "ali",
+          "lines": [
+            "The guard says we may stay until he has finished his round. He walks slowly for us. Good man.",
+            "Then we go on by phone. If I stop answering, call my mother, not me."
+          ],
+          "ask": {
+            "text": "Nine o'clock. The hall is quiet, and somehow the pointers make sense.",
+            "options": [
+              {
+                "text": "Do one more hard question",
+                "reply": "It worked! Why does it only work at night?",
+                "give": { "know": 4, "energy": -3 }
+              },
+              {
+                "text": "Write a one-page summary and stop",
+                "reply": "One page. If the exam asks for page two, we never met.",
+                "give": { "know": 2, "calm": 5 }
+              }
+            ]
+          }
+        },
+        {
+          "id": "all",
+          "label": "All night. Who needs sleep?",
+          "do": "allnight",
+          "place": {
+            "label": "an empty classroom in Block C",
+            "space": "C-1-CS2",
+            "kind": "seat",
+            "pick": 0.6
+          },
+          "with": "bilal",
+          "lines": [
+            "Welcome to the night shift. I have three thermos flasks and no fear. The fear comes at four.",
+            "At two you feel like a genius. At four you discover what you wrote at two."
+          ],
+          "ask": {
+            "text": "03:40 on the phone. Bilal has sent you a photo of his ceiling.",
+            "options": [
+              {
+                "text": "Go on to the last chapter",
+                "reply": "Chapter nine!! There is a chapter nine?!",
+                "give": { "know": 6, "calm": -6 }
+              },
+              {
+                "text": "Lie down \"for five minutes\"",
+                "reply": "Hello? Hello. All right. Sleep, my friend. I will hold the line.",
+                "give": { "energy": 9, "know": -3 }
+              }
+            ]
+          }
+        },
+        {
+          "id": "call",
+          "label": "Usman wrote \"are you awake?\" Call him",
+          "do": "friend",
+          "place": {
+            "label": "the south lawns",
+            "area": "lawns-south",
+            "kind": "bench",
+            "pick": 0.5
+          },
+          "with": "usman",
+          "lines": [
+            "You came yourself! I only wanted to ask something. It is nothing. It is a bit of something.",
+            "Everybody thinks I am calm. I am not calm. I am just slow at being nervous. It has arrived now."
+          ],
+          "ask": {
+            "text": "The lamp over the bench hums. He turns his pen round and round.",
+            "options": [
+              {
+                "text": "Listen. Say very little",
+                "reply": "Thanks. You did not say one clever thing. That was exactly right.",
+                "give": { "friends": 8, "calm": 4 }
+              },
+              {
+                "text": "Go through the hard chapter with him, step by step",
+                "reply": "So it is only a list that knows its neighbour. Why did nobody say it like that?",
+                "give": { "friends": 4, "know": 6 }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "when": "Day 2, morning",
+      "day": 1,
+      "time": "09:30",
+      "text": "Data Structures at two. Somebody has written \"free()\" on the board and nothing else.",
+      "options": [
+        {
+          "id": "library",
+          "label": "The library, corner table",
+          "do": "library",
+          "place": {
+            "label": "the library",
+            "space": "E-G-LIBRARY",
+            "kind": "seat",
+            "pick": 0.55
+          },
+          "with": "hira",
+          "lines": [
+            "My plan has a new colour. Red. Red means \"believe in yourself\".",
+            "I put a book back on the wrong shelf last night, out of tiredness. If you find it, nobody ever has to know."
+          ],
+          "ask": {
+            "text": "She slides her summary over. It is beautiful. It has a legend.",
+            "options": [
+              {
+                "text": "Test each other, five quick questions",
+                "reply": "Four of five! And the fifth was my mistake. Red box.",
+                "give": { "know": 5, "friends": 2 }
+              },
+              {
+                "text": "Copy only the page about trees",
+                "reply": "Take it. The little leaves are not needed. But they helped me.",
+                "give": { "know": 4, "calm": 2 }
+              }
+            ]
+          }
+        },
+        {
+          "id": "group",
+          "label": "The group, now with samosas",
+          "do": "group",
+          "place": {
+            "label": "the F Block cafe",
+            "space": "F-G-CAFE",
+            "kind": "seat",
+            "pick": 0.6
+          },
+          "with": "ali",
+          "lines": [
+            "New system. Right answer: one samosa. Wrong answer: also a samosa, but you must look sorry.",
+            "I have eaten nine. I do not want to talk about how many were right."
+          ],
+          "ask": {
+            "text": "The last samosa. The last question: what is the root of the tree?",
+            "options": [
+              {
+                "text": "Answer, and share the samosa in two",
+                "reply": "\"Divide and conquer.\" You are a poet. An oily poet.",
+                "give": { "friends": 5, "know": 3 }
+              },
+              {
+                "text": "Let the quiet boy at the end answer",
+                "reply": "He knew it! He has known everything the whole time! Where have you been?",
+                "give": { "friends": 7 }
+              }
+            ]
+          }
+        },
+        {
+          "id": "chai",
+          "label": "Just one chai. A real one",
+          "do": "chai",
+          "place": {
+            "label": "the open cafe",
+            "area": "new-cafe",
+            "kind": "seat",
+            "pick": 0.5
+          },
+          "with": "bilal",
+          "lines": [
+            "Two sugars. No, four. I need something in me that is awake.",
+            "A girl at the counter asked how I am. I said \"O of n squared\". She understood."
+          ],
+          "ask": {
+            "text": "The chai man looks at both of you and quietly makes it stronger.",
+            "options": [
+              {
+                "text": "Thank him properly",
+                "reply": "\"Beta, my son had exams too. Drink.\" I nearly cried. Did you see?",
+                "give": { "calm": 8, "friends": 3 }
+              },
+              {
+                "text": "Drink fast and look at the notes",
+                "reply": "Hot! Hot. But look: \"the leaves have no children\". Poor leaves.",
+                "give": { "know": 5, "energy": 3 }
+              }
+            ]
+          }
+        },
+        {
+          "id": "nap",
+          "label": "Twenty minutes on a bench. Maybe forty",
+          "do": "rest",
+          "place": {
+            "label": "the south lawns",
+            "area": "lawns-south",
+            "kind": "bench",
+            "pick": 0.2
+          },
+          "with": "usman",
+          "lines": [
+            "You are late. The good shade is taken. By a cat.",
+            "It has no exam today. It had none yesterday. I think about that a lot."
+          ],
+          "ask": {
+            "text": "The cat looks at your notes, and then sits down on them.",
+            "options": [
+              {
+                "text": "Accept the decision of the cat",
+                "reply": "The management has spoken. Close your eyes.",
+                "give": { "energy": 7, "calm": 4 }
+              },
+              {
+                "text": "Read the half that is not under the cat",
+                "reply": "Half a stack is better than none. Is that a joke? I am too tired to know.",
+                "give": { "know": 6, "energy": -2 }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "when": "Day 2, evening",
+      "day": 1,
+      "time": "17:15",
+      "text": "Two down. Tomorrow is Communication Skills, and nobody is answering their messages.",
+      "options": [
+        {
+          "id": "library",
+          "label": "One quiet hour in the library",
+          "do": "library",
+          "place": {
+            "label": "the library",
+            "space": "E-G-LIBRARY",
+            "kind": "seat",
+            "pick": 0.85
+          },
+          "with": "ayesha",
+          "lines": [
+            "Do not tell anyone you saw me here. I have a reputation at the cafe.",
+            "I need a book on writing letters. It is somewhere on these shelves. Help me look and I will never mention it again."
+          ],
+          "ask": {
+            "text": "The first page says: \"Dear reader, be brief.\" The book has 600 pages.",
+            "options": [
+              {
+                "text": "Write a practice letter to the dean",
+                "reply": "\"Dear Sir, I am brief. Regards.\" Perfect. Send it.",
+                "give": { "know": 6 }
+              },
+              {
+                "text": "Write a real letter to somebody at home",
+                "reply": "Oh. That is nicer than anything in this book. Post it.",
+                "give": { "know": 3, "calm": 6 }
+              }
+            ]
+          }
+        },
+        {
+          "id": "group",
+          "label": "Practise presenting, in front of everyone",
+          "do": "group",
+          "place": {
+            "label": "the student centre",
+            "space": "A-G-STUDENTCENTRE",
+            "kind": "bench",
+            "pick": 0.5
+          },
+          "with": "hira",
+          "lines": [
+            "Everybody gets one minute about any topic. Ali has chosen \"Why my fan makes that noise\".",
+            "He is at four minutes. It is honestly the best talk I have heard this year."
+          ],
+          "ask": {
+            "text": "Your minute. The topic on your paper: \"potatoes\".",
+            "options": [
+              {
+                "text": "Speak from the heart about fries",
+                "reply": "Standing ovation! Well, they were standing already. But still.",
+                "give": { "friends": 6, "calm": 3 }
+              },
+              {
+                "text": "Structure: beginning, middle, potato",
+                "reply": "\"In conclusion: potato.\" That is a full mark, if you ask me.",
+                "give": { "know": 5, "friends": 2 }
+              }
+            ]
+          }
+        },
+        {
+          "id": "chai",
+          "label": "The long table, all five of you",
+          "do": "chai",
+          "place": {
+            "label": "the F Block cafe",
+            "space": "F-G-CAFE",
+            "kind": "seat",
+            "pick": 0.3
+          },
+          "with": "ali",
+          "lines": [
+            "All five! When were we last all five? Monday? It feels like the first semester.",
+            "Rule: whoever says \"exam\" pays. Whoever says \"paper\" also pays. Bilal has paid four times."
+          ],
+          "ask": {
+            "text": "The bill comes. Everybody becomes very interested in the ceiling.",
+            "options": [
+              {
+                "text": "Pay it. Today it is you",
+                "reply": "Legend. I will tell my children. I will tell Bilal's children.",
+                "give": { "friends": 9 }
+              },
+              {
+                "text": "Suggest a tournament: loser pays",
+                "reply": "Paper, scissors… I said \"paper\". I pay. I walked into it.",
+                "give": { "friends": 5, "calm": 5 }
+              }
+            ]
+          }
+        },
+        {
+          "id": "walk",
+          "label": "Shoes on. Watch the badminton",
+          "do": "rest",
+          "place": {
+            "label": "the badminton courts",
+            "area": "badminton",
+            "kind": "bench",
+            "pick": 0.4
+          },
+          "with": "bilal",
+          "lines": [
+            "I slept for eleven hours. I am a new person. I have no idea what day it is.",
+            "They need one more for the next game. They always need one more. Look away."
+          ],
+          "ask": {
+            "text": "Somebody waves at both of you with a racket.",
+            "options": [
+              {
+                "text": "One game. Only one",
+                "reply": "We lost 21 to 4, and I have not laughed like that for a week.",
+                "give": { "calm": 9, "energy": -5 }
+              },
+              {
+                "text": "Wave back and stay on the bench",
+                "reply": "Wise. My knees thank you. Your knees too, I think.",
+                "give": { "energy": 5, "calm": 3 }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "when": "Day 2, night",
+      "day": 1,
+      "time": "20:15",
+      "text": "The last night. The group chat is silent, and that has never been a good sign.",
+      "options": [
+        {
+          "id": "sleep",
+          "label": "Go home while the roads are kind",
+          "do": "sleep",
+          "place": { "label": "the gate", "gate": "G5" },
+          "with": "ali",
+          "lines": [
+            "Home? Me too. My mother has cooked. She says the exam can wait, the daal cannot.",
+            "One more day. Then I will sleep until the results come. Then maybe longer."
+          ],
+          "ask": {
+            "text": "The guard at the gate asks how many are left.",
+            "options": [
+              {
+                "text": "\"One, chacha. Only one.\"",
+                "reply": "\"Then go and sleep, beta. I will watch the university.\" What a man.",
+                "give": { "energy": 5, "calm": 4 }
+              },
+              {
+                "text": "Ask him how his day was",
+                "reply": "He said nobody has asked him that all week. I feel terrible. And nice. Mostly nice.",
+                "give": { "calm": 7, "friends": 3 }
+              }
+            ]
+          }
+        },
+        {
+          "id": "late",
+          "label": "Two more chapters, then bed",
+          "do": "late",
+          "place": {
+            "label": "Block D, open seating",
+            "space": "D-G-BENCHES",
+            "kind": "bench",
+            "pick": 0.5
+          },
+          "with": "hira",
+          "lines": [
+            "My plan ends tonight. Look: the last box. I made it gold.",
+            "I do not know what I will do on Thursday without a plan. Should I plan Thursday?"
+          ],
+          "ask": {
+            "text": "She holds the gold pen out to you.",
+            "options": [
+              {
+                "text": "Fill in the last box together",
+                "reply": "There. Done. It looks like a very stressed rainbow.",
+                "give": { "friends": 5, "know": 2 }
+              },
+              {
+                "text": "Learn the ten hard words by heart",
+                "reply": "\"Acknowledge.\" Who put a d there? What does it do all day?",
+                "give": { "know": 5 }
+              }
+            ]
+          }
+        },
+        {
+          "id": "all",
+          "label": "One last all-nighter, for the story",
+          "do": "allnight",
+          "place": {
+            "label": "an empty classroom in Block C",
+            "space": "C-1-CS2",
+            "kind": "seat",
+            "pick": 0.3
+          },
+          "with": "bilal",
+          "lines": [
+            "You? Again? I slept, you know. I have seen the other side. It is soft there.",
+            "All right. I sit here until you stop. Somebody has to tell the others how it ended."
+          ],
+          "ask": {
+            "text": "05:10. Birds. The bad kind of birds: the morning kind.",
+            "options": [
+              {
+                "text": "Watch the sun come up over the notes",
+                "reply": "It is pretty. I hate it. It is really pretty.",
+                "give": { "calm": 5, "friends": 3 }
+              },
+              {
+                "text": "Read the last page a third time",
+                "reply": "You are reading it upside down. You have been for a while. I did not want to disturb.",
+                "give": { "know": 5, "energy": -4 }
+              }
+            ]
+          }
+        },
+        {
+          "id": "call",
+          "label": "Ayesha has gone quiet. Look for her",
+          "do": "friend",
+          "place": {
+            "label": "the central lawns",
+            "area": "lawns-central",
+            "kind": "bench",
+            "pick": 0.2
+          },
+          "with": "ayesha",
+          "lines": [
+            "How did you find me? Ah. The chai cup. I leave traces.",
+            "I always tell everybody it will be fine. Tonight I wanted somebody to say it to me. Silly, no?"
+          ],
+          "ask": {
+            "text": "Two cups stand on the bench. One of them is still full.",
+            "options": [
+              {
+                "text": "\"It will be fine. Yaar, I promise.\"",
+                "reply": "You cannot promise that. But say it again anyway.",
+                "give": { "friends": 9, "calm": 5 }
+              },
+              {
+                "text": "Drink the full one and tell her about your worst day",
+                "reply": "You called the dean \"Ammi\"? In front of ALL of them? Oh, I am completely healed.",
+                "give": { "friends": 7, "calm": 7 }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "when": "Day 3, morning",
+      "day": 2,
+      "time": "09:30",
+      "text": "The last paper is at two. The campus already smells of holidays and photocopies.",
+      "options": [
+        {
+          "id": "library",
+          "label": "One last look at the books",
+          "do": "library",
+          "place": {
+            "label": "the library",
+            "space": "E-G-LIBRARY",
+            "kind": "seat",
+            "pick": 0.15
+          },
+          "with": "bilal",
+          "lines": [
+            "I am returning everything today. The librarian smiled at me. I did not know that she could.",
+            "Two are still on the shelves with my bookmark in them. It is a bus ticket. Help me save the ticket?"
+          ],
+          "ask": {
+            "text": "In one of the books somebody has written, years ago: \"you will pass\".",
+            "options": [
+              {
+                "text": "Write under it: \"so will you\"",
+                "reply": "In pencil. Good. The next one will need it.",
+                "give": { "calm": 7, "friends": 3 }
+              },
+              {
+                "text": "Read the chapter it stands in",
+                "reply": "Of course it is on the exam. Of course. Thank you, stranger.",
+                "give": { "know": 6 }
+              }
+            ]
+          }
+        },
+        {
+          "id": "group",
+          "label": "The last meeting of the group",
+          "do": "group",
+          "place": {
+            "label": "Block D, open seating",
+            "space": "D-G-BENCHES",
+            "kind": "bench",
+            "pick": 0.4
+          },
+          "with": "ali",
+          "lines": [
+            "Last meeting. We should have minutes. Point one: nobody knows anything. Point two: we came anyway.",
+            "I also want to say, for the record, that I understood pointers on Tuesday at 21:40. It lasted ten minutes."
+          ],
+          "ask": {
+            "text": "Everybody has one question left. Ali's is: \"What is Communication?\"",
+            "options": [
+              {
+                "text": "\"This. What we did all week.\"",
+                "reply": "…I am writing that in the exam. Word for word. With your name.",
+                "give": { "friends": 6, "know": 4 }
+              },
+              {
+                "text": "Read the definition from the book",
+                "reply": "\"The exchange of meaning.\" Fine. But yours would have been better, I feel it.",
+                "give": { "know": 5 }
+              }
+            ]
+          }
+        },
+        {
+          "id": "chai",
+          "label": "Chai. The last one before freedom",
+          "do": "chai",
+          "place": {
+            "label": "the open cafe",
+            "area": "new-cafe",
+            "kind": "seat",
+            "pick": 0.1
+          },
+          "with": "ayesha",
+          "lines": [
+            "Three days, and this table still stands. We carved nothing into it. I am proud of us.",
+            "After the paper we meet here. All of us. I have already told the chai man. He is bringing the big kettle."
+          ],
+          "ask": {
+            "text": "She lifts her cup and waits for you to say something.",
+            "options": [
+              {
+                "text": "\"To question four.\"",
+                "reply": "May it never find us. Cheers.",
+                "give": { "calm": 6, "friends": 5 }
+              },
+              {
+                "text": "\"To sleeping tomorrow.\"",
+                "reply": "To sleeping! Until the afternoon! Until spring!",
+                "give": { "calm": 5, "energy": 5 }
+              }
+            ]
+          }
+        },
+        {
+          "id": "nap",
+          "label": "Sleep now, shine later",
+          "do": "rest",
+          "place": {
+            "label": "the central lawns",
+            "area": "lawns-central",
+            "kind": "bench",
+            "pick": 0.8
+          },
+          "with": "usman",
+          "lines": [
+            "I kept your half of the bench free. A professor wanted it. I said \"reserved\". My voice shook.",
+            "Listen. Birds, one mower, nobody shouting \"DEADLINE\". Remember this sound."
+          ],
+          "ask": {
+            "text": "You have not lain in the grass with nothing to do since Sunday.",
+            "options": [
+              {
+                "text": "Close your eyes until the alarm",
+                "reply": "Alarm's in fifty minutes. The gardener knows. We have a system.",
+                "give": { "energy": 9 }
+              },
+              {
+                "text": "Talk about what you will do in the holidays",
+                "reply": "Northern areas! All five of us! We say it every year. This year I will buy a tent.",
+                "give": { "friends": 6, "calm": 5 }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "results": {
+    "place": {
+      "label": "the open cafe",
+      "area": "new-cafe",
+      "kind": "seat",
+      "pick": 0.5
+    },
+    "text": "The last bell. Ayesha's table, the big kettle, and all five of them with nothing in their hands but cups."
+  },
+  "endings": [
+    {
+      "id": "balance",
+      "title": "You walked the whole rope",
+      "text": "Good marks, clear eyes, and four friends arguing over who saves you a chair. \"How did you do all of it?\" asks Hira, and she takes out the gold pen. Honestly? You left some things out. You just chose the right things.",
+      "summary": "Good marks, good friends, and awake"
+    },
+    {
+      "id": "topper",
+      "title": "Top of the list",
+      "text": "Your name stands first on the board. You look around for somebody to tell. They are at the table, laughing about something from Tuesday that you did not see. Then Ali sees you and pulls up a chair: \"Genius! Come, sit. We will explain the joke.\"",
+      "summary": "Top of the list, and a joke to catch up on"
+    },
+    {
+      "id": "friends",
+      "title": "The heart of the table",
+      "text": "Your marks are all right. They are really only all right. But when you come, all of them move over at the same time, and there is already a cup in front of the empty place. In ten years nobody will ask for the marks.",
+      "summary": "Fair marks, and everybody saved you a seat"
+    },
+    {
+      "id": "asleep",
+      "title": "Zzz",
+      "text": "You sit down, say \"finally\", and are asleep before the cup arrives. There is a photo: five friends, one kettle, and you with your cheek on the table and a sugar packet on your nose. It is the best photo of the year.",
+      "summary": "Slept through the party. There is a photo"
+    },
+    {
+      "id": "steady",
+      "title": "Done is done",
+      "text": "It is behind you. Not perfect, not a drama. Usman lifts his cup: \"To the middle of the list, where the view is best on both sides.\"",
+      "summary": "Passed all three, and still standing"
+    },
+    {
+      "id": "again",
+      "title": "Once more, with sleep",
+      "text": "One of the papers wants to see you again in summer. It is quiet for a moment, and then four people start talking at once: Hira about a plan, Ali about samosas, Bilal about his flasks. You will not be sitting there alone.",
+      "summary": "One paper again in summer, but not alone"
+    }
+  ]
+}

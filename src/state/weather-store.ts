@@ -46,8 +46,12 @@ function usualNow(): Weather {
   return usual;
 }
 
+/** The weather a story shows for a while instead. */
+export const heldWeather: { current?: Weather | undefined } = {};
+
 /** The weather to draw now. */
 export function weatherNow(): Weather {
+  if (heldWeather.current) return heldWeather.current;
   const { report, picked } = useWeatherStore.getState();
   if (useClockStore.getState().live) return report ?? usualNow();
   return picked === 'fair' ? usualNow() : WEATHERS[picked];

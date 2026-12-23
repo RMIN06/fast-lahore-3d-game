@@ -46,6 +46,36 @@
       "id": "ludo",
       "title": "Ludo",
       "venue": { "space": "A-G-STUDENTCENTRE", "confidence": "placeholder" }
+    },
+    {
+      "id": "fypdemo",
+      "title": "Final-year project demo",
+      "venue": { "anywhere": "campus" }
+    },
+    {
+      "id": "examweek",
+      "title": "Exam week",
+      "venue": { "anywhere": "campus" }
+    },
+    {
+      "id": "rumours",
+      "title": "Campus rumours",
+      "venue": { "anywhere": "campus" }
+    },
+    {
+      "id": "radio",
+      "title": "Campus radio",
+      "venue": { "anywhere": "campus" }
+    },
+    {
+      "id": "farewell",
+      "title": "Farewell day",
+      "venue": { "anywhere": "campus" }
+    },
+    {
+      "id": "societyweek",
+      "title": "Society week",
+      "venue": { "anywhere": "campus" }
     }
   ],
   "quiz": [
