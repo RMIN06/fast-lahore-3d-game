@@ -159,6 +159,12 @@ export function HomeScreen() {
   );
 }
 
+/** x, y, size: spread evenly without looking even. */
+const STARS = Array.from({ length: 34 }, (_, i): [number, number, number] => [
+  (i * 97.3) % 332,
+  12 + ((i * 61.7) % 330),
+  0.6 + ((i * 7) % 5) * 0.16,
+]);
 /** The campus arches under the sky of this hour (own drawing). */
 function Wallpaper() {
   const sky = skyPicture(gameClock.minutes);
@@ -183,6 +189,23 @@ function Wallpaper() {
         </linearGradient>
       </defs>
       <rect width="332" height="640" fill="url(#home-sky)" />
+      {STARS.map(([x, y, r]) => (
+        <circle
+          key={x}
+          cx={x}
+          cy={y}
+          r={r}
+          fill="#fff"
+          opacity={sky.stars * 0.8}
+        />
+      ))}
+      <circle
+        cx={30 + sky.disc.x * 272}
+        cy={400 - sky.disc.y * 330}
+        r={sky.disc.moon ? 13 : 20}
+        fill={sky.disc.moon ? '#e9edf7' : '#fff0c4'}
+        opacity={0.9}
+      />
       <g fill={night ? '#23121d' : '#7d3a2a'}>
         <path d="M0 640 V452 h22 v-10 h18 v10 h28 v-28 q22 -40 44 0 v28 h108 v-28 q22 -40 44 0 v28 h28 v-10 h18 v10 h22 V640 Z" />
       </g>
