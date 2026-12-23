@@ -19,7 +19,7 @@ import {
 import type { Thing } from './models';
 import type { At, Clue } from './schema';
 import { chime } from './sounds';
-import { spotAt, spotOf } from './spots';
+import { lookHeight, spotAt, spotOf } from './spots';
 import type { Spot } from './places';
 import { targetNow, today, useMysteryStore, whenNow } from './store';
 
@@ -195,8 +195,6 @@ export class MysteryWorld {
       });
     const shine = (spot: Spot, up: number) =>
       this.shining.push({ at: spot.position, up });
-    const high = (spot: Spot) =>
-      Math.max(0.15, spot.position[1] - spot.floor + 0.12);
 
     // The thing the hunt looks for now.
     const target = targetNow(s.hunt);
@@ -217,7 +215,7 @@ export class MysteryWorld {
             () => buildBox(inside),
             things,
           );
-          offer(id, spot, high(spot), 'Open', 'A brass box', () =>
+          offer(id, spot, lookHeight(spot), 'Open', 'A brass box', () =>
             s.show({ kind: 'box' }),
           );
           shine(spot, 0.2);
@@ -248,7 +246,9 @@ export class MysteryWorld {
       if (!inReach(id, item.at) || !whenNow(item.when)) continue;
       const spot = spotAt(item.at);
       this.keep(id, item.at, () => buildItem(item.id), things);
-      offer(id, spot, high(spot), 'Pick up', item.name, () => s.find(item.id));
+      offer(id, spot, lookHeight(spot), 'Pick up', item.name, () =>
+        s.find(item.id),
+      );
       shine(spot, 0.14);
     }
     // The open case.
@@ -259,7 +259,7 @@ export class MysteryWorld {
         if (!inReach(id, f.at)) continue;
         const spot = spotAt(f.at);
         this.keep(id, f.at, () => buildClue('note'), things);
-        offer(id, spot, high(spot), 'Look', f.title, () =>
+        offer(id, spot, lookHeight(spot), 'Look', f.title, () =>
           s.show({ kind: 'fact', id: f.id }),
         );
         if (!s.cases[c.id]?.notes.includes(f.id)) shine(spot, 0.1);
@@ -280,11 +280,18 @@ export class MysteryWorld {
       catSpot,
     );
     if (this.kitten.ready)
-      offer('mystery:cat', catSpot, high(catSpot), 'Pat', CAT.name, () => {
-        this.kitten.pat();
-        useMysteryStore.getState().meetCat(place.id);
-        s.show({ kind: 'cat' });
-      });
+      offer(
+        'mystery:cat',
+        catSpot,
+        lookHeight(catSpot),
+        'Pat',
+        CAT.name,
+        () => {
+          this.kitten.pat();
+          useMysteryStore.getState().meetCat(place.id);
+          s.show({ kind: 'cat' });
+        },
+      );
 
     for (const [id, t] of this.things)
       if (!things.has(id)) {
@@ -318,14 +325,14 @@ export class MysteryWorld {
     ) => void,
   ) {
     const s = useMysteryStore.getState();
-    const height = clue.show === 'chair' ? 0.5 : spot.position[1] - spot.floor;
+    const height = clue.show === 'chair' ? 0.6 : lookHeight(spot);
     if (clue.do === 'take')
-      offer(id, spot, height + 0.1, 'Take', 'Something is here', s.solve);
+      offer(id, spot, height, 'Take', 'Something is here', s.solve);
     else if (clue.do === 'knock')
       offer(
         `${id}:${knocks}`,
         spot,
-        height + 0.1,
+        height,
         knocks ? 'Knock again' : 'Knock',
         ['Somebody at home?', 'Hm…', 'That sounds hollow'][knocks] ?? '',
         () => {
@@ -334,7 +341,7 @@ export class MysteryWorld {
         },
       );
     else if (clue.do === 'count')
-      offer(id, spot, height + 0.1, 'Read', 'A question', () =>
+      offer(id, spot, height, 'Read', 'A question', () =>
         s.show({ kind: 'count' }),
       );
   }

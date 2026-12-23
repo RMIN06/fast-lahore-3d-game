@@ -10,7 +10,7 @@ import { createPhysicsWorld, initRapier } from '../systems/physics';
 import type { Rapier, World } from '../systems/physics';
 import { REACH } from '../systems/interaction';
 import { BOXES, CASES, CAT, CLUES, ITEMS, STORY } from './data';
-import { spotAt } from './spots';
+import { lookHeight, spotAt } from './spots';
 import type { At } from './schema';
 
 const { campus } = loadedCampus;
@@ -84,34 +84,76 @@ describe.each(all.map((p) => [p.id, p] as const))('%s', (_, p) => {
         ).toBeGreaterThan(4);
   });
 
-  test('can be reached on foot from Gate-5, and is seen from there', () => {
+  test('can be reached on foot from Gate-5, and used from there', () => {
     const spot = spotAt(p.at),
-      [x, y, z] = spot.position;
-    const near = query.findClosestPoint(
-      { x, y: spot.floor + 0.1, z },
-      { halfExtents: { x: 1.9, y: 1, z: 1.9 } },
-    );
-    expect(near.success).toBe(true);
-    const away = Math.hypot(near.point.x - x, near.point.z - z);
-    expect(away).toBeLessThan(p.person ? 1 : REACH - 0.4);
+      [x, , z] = spot.position;
     const from = query.findClosestPoint({ x: gate[0]!, y: 0, z: gate[1]! + 6 });
-    const { path } = query.computePath(from.point, near.point, {
-      maxPathPolys: 4096,
-      maxStraightPathPoints: 4096,
+    /** A free place to stand at (px, pz) that one can walk to. */
+    const standing = (px: number, pz: number) => {
+      const near = query.findClosestPoint(
+        { x: px, y: spot.floor + 0.1, z: pz },
+        { halfExtents: { x: 0.4, y: 0.8, z: 0.4 } },
+      );
+      if (
+        !near.success ||
+        Math.hypot(near.point.x - px, near.point.z - pz) > 0.35
+      )
+        return undefined;
+      const end = query
+        .computePath(from.point, near.point, {
+          maxPathPolys: 4096,
+          maxStraightPathPoints: 4096,
+        })
+        .path.at(-1);
+      return end && Math.hypot(end.x - near.point.x, end.z - near.point.z) < 0.3
+        ? near.point
+        : undefined;
+    };
+    const clue = CLUES.find((c) => c.id === p.id);
+    if (clue?.do === 'circle') {
+      // Nothing to use: the whole way around has to be free.
+      for (let i = 0; i < 16; i += 1) {
+        const a = (i * Math.PI) / 8;
+        const free = [0.95, 0.85, 0.75, 0.65, 0.55].some((k) =>
+          standing(
+            x + Math.cos(a) * clue.radius! * k,
+            z + Math.sin(a) * clue.radius! * k,
+          ),
+        );
+        expect(free, `${i} of 16`).toBe(true);
+      }
+      return;
+    }
+    // Deeds without a key are done on the spot itself.
+    const onSpot = clue?.do === 'look' || clue?.do === 'still';
+    const places = (onSpot ? [0, 0.5, 0.9] : [0.7, 1.2, 1.7, 2]).flatMap((r) =>
+      Array.from({ length: 16 }, (_, i) => [
+        x + Math.cos((i * Math.PI) / 8) * r,
+        z + Math.sin((i * Math.PI) / 8) * r,
+      ]),
+    );
+    const usable = places.some(([px, pz]) => {
+      const feet = standing(px!, pz!);
+      if (!feet || Math.hypot(feet.x - x, feet.z - z) > REACH) return false;
+      if (onSpot) return true;
+      // The same look as in the game: eyes at 1.5 m, only walls in the way.
+      const to = {
+          x: x - feet.x,
+          // People are looked in the face, things where they lie.
+          y: p.person ? 0 : lookHeight(spot) - 1.5,
+          z: z - feet.z,
+        },
+        d = Math.hypot(to.x, to.y, to.z);
+      const hit = world.castRay(
+        new R.Ray(
+          { x: feet.x, y: spot.floor + 1.5, z: feet.z },
+          { x: to.x / d, y: to.y / d, z: to.z / d },
+        ),
+        d,
+        true,
+      );
+      return !hit || hit.timeOfImpact > d - 0.35;
     });
-    const end = path.at(-1)!;
-    expect(Math.hypot(end.x - near.point.x, end.z - near.point.z)).toBeLessThan(
-      1.5,
-    );
-    // Nothing solid between the eyes and the thing.
-    const eye = { x: near.point.x, y: spot.floor + 1.5, z: near.point.z },
-      to = { x: x - eye.x, y: y + 0.12 - eye.y, z: z - eye.z },
-      d = Math.hypot(to.x, to.y, to.z);
-    const hit = world.castRay(
-      new R.Ray(eye, { x: to.x / d, y: to.y / d, z: to.z / d }),
-      d,
-      true,
-    );
-    expect(!hit || hit.timeOfImpact > d - 0.35).toBe(true);
+    expect(usable).toBe(true);
   });
 });

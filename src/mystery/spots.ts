@@ -46,3 +46,12 @@ export function whereIsAt(at: At): string {
   const floor = FLOOR_WORDS[floorId ?? 'G'] ?? 'upstairs';
   return `Block ${signLetter(buildingId)}, ${floor}`;
 }
+
+/**
+ * Height above the floor at which one looks at a thing to use it. A bench is one
+ * solid block up to its backrest, so what lies on it is looked at from above.
+ */
+export const lookHeight = (spot: Spot): number => {
+  const up = spot.position[1] - spot.floor;
+  return up > 0.3 ? up + 0.4 : Math.max(0.15, up + 0.12);
+};
