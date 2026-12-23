@@ -4,13 +4,15 @@ import { onSound } from '../systems/audio-events';
 import type { SoundId, SoundOptions } from '../systems/audio-events';
 import { airCutoff, hitCutoff, hitGain, reach } from '../systems/audio-scene';
 import type { SpaceKind } from '../systems/audio-scene';
+import { nextTake, stepSound } from '../systems/footsteps';
+import type { Gait } from '../systems/footsteps';
 import { SoundBank } from './audio-bank';
 import type { GroupId } from './audio-bank';
-import { GROUPS, namesOf } from './audio-library';
+import { GROUPS, namesOf, SURFACES } from './audio-library';
 
 // The Web Audio side of the game's sound. All sounds are our own, synthesised
-// once by src/world/audio-library.ts (in a worker) and played from memory; no
-// audio files ship. This file owns the mixing desk (buses, echo, limiter), the
+// once by src/world/audio-library.ts (in a worker) and played from memory; only
+// footsteps are recordings (src/world/footstep-takes.ts). This file owns the mixing desk (buses, echo, limiter), the
 // pool of one-shot voices and the loops. WHAT plays where and when is decided
 // by src/world/audio-director.ts, which `start()` loads.
 //
@@ -27,9 +29,11 @@ export interface Volumes {
   master: number;
   ambience: number;
   effects: number;
+  /** Everybody's footsteps, clothes and landings. */
+  steps: number;
   ui: number;
 }
-export type BusId = 'ambience' | 'effects' | 'ui';
+export type BusId = 'ambience' | 'effects' | 'steps' | 'ui';
 
 /** What walls do to one source. */
 export interface SoundPath {
@@ -58,6 +62,10 @@ export interface PlayOptions {
   move?: readonly [number, number];
   /** Distance does not change its loudness (the recording already swells). */
   even?: boolean;
+  /** Full loudness up to the first distance (m), silent from the second. */
+  range?: readonly [number, number];
+  /** Who makes the sound: each remembers its own last take. */
+  by?: string;
 }
 
 /** Decides what is heard; the campus one is src/world/audio-director.ts. */
@@ -82,9 +90,8 @@ const RANGES: readonly [RegExp, number, number][] = [
   [/^kite/, 32, 240],
   [/^flutter/, 2.5, 25],
   [/^(car|bike|rickshaw|horn)$/, 14, 320],
-  [/^(step|run)-/, 1.6, 17],
+  [/^(step|run|foot)-/, 1.6, 17],
   [/^(cloth|jump|sit|stand)/, 1.5, 8],
-  [/^land/, 2, 20],
   [/^door-/, 2.2, 32],
   [/^(cup|spoon|plates|tray|chair)$/, 2.2, 32],
   [/^(page|book|keys|creak)$/, 1.6, 16],
@@ -116,7 +123,10 @@ const INTERFACE = /^(ui|phone|map|talk)-|^notice$|^board-chime$/;
 const STEADY = /^(ui|phone|map|talk|whistle|bell|jummah|notice|board-chime)/;
 
 /** Overall loudness of each group on the way out (see reference/shots/sound). */
-const DESK = { ambience: 2.4, effects: 1.7, ui: 1.7, echo: 1 };
+const DESK = { ambience: 2.4, effects: 1.7, steps: 1.7, ui: 1.7, echo: 1 };
+/** Steps: nothing below this (Hz), so no thump; and only a hint of the room. */
+const STEP_FLOOR = 130;
+const STEP_ECHO = 0.35;
 const LIMIT = { threshold: -7, ratio: 20 };
 /** A compressor node adds this much gain by itself (Web Audio spec 1.19.4). */
 const MAKEUP = Math.pow(
@@ -124,6 +134,14 @@ const MAKEUP = Math.pow(
   (0.6 * -LIMIT.threshold * (1 - 1 / LIMIT.ratio)) / 20,
 );
 
+const UNSET: Volumes = {
+  master: -1,
+  ambience: -1,
+  effects: -1,
+  steps: -1,
+  ui: -1,
+};
+const BUSES = ['ambience', 'effects', 'steps', 'ui'] as const;
 const VOICES = 30;
 const KEPT_BACK = 6;
 const SILENT = 0.0015;
@@ -222,7 +240,8 @@ export class AudioEngine {
   private director?: Director | undefined;
   private lastTake = new Map<string, number>();
   private lastTime = new Map<string, number>();
-  private volumes: Volumes = { master: -1, ambience: -1, effects: -1, ui: -1 };
+  private volumes: Volumes = { ...UNSET };
+  private readonly shade = { gain: 1, rate: 1, cutoff: 20000 };
   private targets: Mix = Object.fromEntries(LAYERS.map((l) => [l, 0])) as Mix;
   private asleep = true;
   private unsubscribe?: () => void;
@@ -267,6 +286,15 @@ export class AudioEngine {
     void import('./audio-director').then((m) => {
       if (this.ctx === ctx) this.direct(m.createDirector(this));
     });
+    // The recordings are not worth a moment of loading time: until they are
+    // here, computed steps are heard at the same loudness.
+    setTimeout(() => {
+      if (this.ctx !== ctx) return;
+      void import('./footstep-takes')
+        .then((m) => m.loadFootsteps(ctx))
+        .then((takes) => this.bank?.add(takes))
+        .catch((e: unknown) => console.warn('No recorded footsteps:', e));
+    }, 1500);
     return true;
   }
 
@@ -323,6 +351,7 @@ export class AudioEngine {
     this.buses = {
       ambience: this.bus(ctx, this.world, sends),
       effects: this.bus(ctx, this.world, sends),
+      steps: this.bus(ctx, this.world, sends, STEP_FLOOR),
       ui: this.bus(ctx, this.master),
     };
     for (let i = 0; i < VOICES; i += 1) this.voices.push(newVoice(ctx));
@@ -340,18 +369,17 @@ export class AudioEngine {
     const was = this.volumes;
     if (v.master !== was.master)
       this.master.gain.setTargetAtTime(v.master, t, 0.05);
-    for (const id of ['ambience', 'effects', 'ui'] as const) {
+    for (const id of BUSES) {
       if (v[id] === was[id]) continue;
       const bus = this.buses[id];
       bus.volume.gain.setTargetAtTime(v[id] * DESK[id], t, 0.05);
-      bus.send.gain.setTargetAtTime(v[id] * DESK[id], t, 0.05);
+      bus.send.gain.setTargetAtTime(
+        v[id] * DESK[id] * (id === 'steps' ? STEP_ECHO : 1),
+        t,
+        0.05,
+      );
     }
-    this.volumes = {
-      master: v.master,
-      ambience: v.ambience,
-      effects: v.effects,
-      ui: v.ui,
-    };
+    Object.assign(this.volumes, v);
   }
 
   /**
@@ -412,27 +440,81 @@ export class AudioEngine {
     }
   }
 
-  footstep(surface: Surface, gain = 0.5) {
+  /** The player's own foot comes down. */
+  footstep(surface: Surface, gait: Gait) {
     if (!this.out) return;
     this.stats.footsteps += 1;
     this.stats.lastSurface = surface;
     const real = this.director?.surface(surface) ?? surface;
-    const runs = gain > 0.65;
+    const { gain, rate, cutoff } = stepSound(gait, Math.random, this.shade);
     this.foot = -this.foot;
-    this.play(`${runs ? 'run' : 'step'}-${real}`, {
-      gain: 0.8 + Math.random() * 0.4,
-      rate: 0.95 + Math.random() * 0.1,
-      cutoff: 9000 + Math.random() * 9000,
+    this.play(this.stepName(real, gait), {
+      bus: 'steps',
+      by: 'own-steps',
+      gain,
+      rate,
+      cutoff,
       pan: this.foot * 0.09,
       vital: true,
     });
-    if (runs || Math.random() < 0.45)
-      this.play('cloth', {
-        gain: (runs ? 1.3 : 0.7) * (0.6 + Math.random() * 0.6),
-        rate: 0.9 + Math.random() * 0.25,
-        delay: 0.05 + Math.random() * 0.12,
-        pan: -this.foot * 0.12,
+    if (gait === 'run' || Math.random() < 0.4)
+      this.rustle(gait === 'run' ? 0.6 : 0.35, 0.05 + Math.random() * 0.12);
+  }
+
+  /** Both feet come down after a jump or a fall; `hard` is 0..1. */
+  landing(surface: Surface, hard: number) {
+    const real = this.director?.surface(surface) ?? surface;
+    for (const delay of [0, 0.03 + Math.random() * 0.03]) {
+      const s = stepSound('land', Math.random, this.shade);
+      this.foot = -this.foot;
+      this.play(this.stepName(real, 'run'), {
+        bus: 'steps',
+        by: 'own-steps',
+        gain: s.gain * (0.7 + 0.5 * hard) * (delay ? 0.8 : 1),
+        rate: s.rate,
+        cutoff: s.cutoff,
+        delay,
+        pan: this.foot * 0.12,
+        vital: true,
       });
+    }
+    this.rustle(0.5 + 0.4 * hard, 0.02);
+  }
+
+  /** Somebody else's foot, on the ground they walk on. */
+  otherStep(
+    surface: Surface,
+    gait: Gait,
+    at: readonly [number, number, number],
+    range: readonly [number, number],
+  ) {
+    const s = stepSound(gait, Math.random, this.shade);
+    this.play(this.stepName(surface, gait), {
+      bus: 'steps',
+      by: 'other-steps',
+      at,
+      range,
+      gain: s.gain * 0.7,
+      rate: s.rate,
+      cutoff: s.cutoff,
+    });
+  }
+
+  private rustle(gain: number, delay: number) {
+    this.play('cloth', {
+      bus: 'steps',
+      gain: gain * (0.6 + Math.random() * 0.6),
+      rate: 0.9 + Math.random() * 0.25,
+      delay,
+      pan: -this.foot * 0.12,
+    });
+  }
+
+  /** The recording, or the computed step while it is not there yet. */
+  private stepName(surface: Surface, gait: Gait) {
+    const real = RECORDED[surface];
+    if (this.bank?.get(real)) return real;
+    return gait === 'run' ? RUNS[surface] : WALKS[surface];
   }
 
   oneShot(kind: OneShot, at?: Vec3) {
@@ -476,8 +558,9 @@ export class AudioEngine {
     const now = ctx.currentTime;
     const starts = now + (o.delay ?? 0);
     // The same hit reported twice by physics is one hit.
-    if (starts - (this.lastTime.get(name) ?? -1) < 0.028) return false;
-    const [ref, far] = rangeOf(name);
+    const who = o.by ?? name;
+    if (starts - (this.lastTime.get(who) ?? -1) < 0.028) return false;
+    const [ref, far] = o.range ?? rangeOf(name);
     const bus = o.bus ?? 'effects';
     const level = o.gain ?? 1;
 
@@ -510,14 +593,16 @@ export class AudioEngine {
       // Too far to be heard: do not spend a voice on it.
       if (g < SILENT && !voice.vx && !voice.vz) return false;
     }
-    this.lastTime.set(name, starts);
+    this.lastTime.set(who, starts);
     this.recent[this.played % this.recent.length] = name;
     this.played += 1;
 
-    let take = Math.floor(Math.random() * takes.length);
-    if (takes.length > 1 && take === this.lastTake.get(name))
-      take = (take + 1) % takes.length;
-    this.lastTake.set(name, take);
+    const take = nextTake(
+      takes.length,
+      this.lastTake.get(who) ?? -1,
+      Math.random(),
+    );
+    this.lastTake.set(who, take);
     const buffer = takes[take];
     if (!buffer) return false;
 
@@ -557,7 +642,8 @@ export class AudioEngine {
   setWalls(cutoff: number, gain: number, seconds = 0.12) {
     const t = this.out?.currentTime;
     if (t === undefined || !this.buses) return;
-    for (const id of ['ambience', 'effects'] as const) {
+    for (const id of BUSES) {
+      if (id === 'ui') continue;
       const b = this.buses[id];
       b.wall.frequency.setTargetAtTime(cutoff, t, seconds);
       b.wallGain.gain.setTargetAtTime(gain, t, seconds);
@@ -625,7 +711,7 @@ export class AudioEngine {
     this.loops = [];
     this.echoes = [];
     this.space = undefined as never;
-    this.volumes = { master: -1, ambience: -1, effects: -1, ui: -1 };
+    this.volumes = { ...UNSET };
   }
 
   // ---- inside ----
@@ -716,7 +802,22 @@ export class AudioEngine {
     return undefined;
   }
 
-  private bus(ctx: BaseAudioContext, to: AudioNode, sends?: AudioNode): Bus {
+  private bus(
+    ctx: BaseAudioContext,
+    to: AudioNode,
+    sends?: AudioNode,
+    floor = 0,
+  ): Bus {
+    /** Cuts everything below `floor` on the way to a node. */
+    const above = (next: AudioNode): AudioNode => {
+      if (!floor) return next;
+      const high = ctx.createBiquadFilter();
+      high.type = 'highpass';
+      high.Q.value = -3;
+      high.frequency.value = floor;
+      high.connect(next);
+      return high;
+    };
     const g = () => ctx.createGain();
     const wall = ctx.createBiquadFilter();
     wall.type = 'lowpass';
@@ -741,11 +842,11 @@ export class AudioEngine {
     wall.connect(b.wallGain).connect(b.volume);
     b.inside.connect(b.volume);
     b.insideBed.connect(b.volume);
-    b.volume.connect(to);
+    b.volume.connect(above(to));
     if (sends) {
       b.inside.connect(b.send);
       b.outside.connect(b.outsideSend).connect(b.send);
-      b.send.connect(sends);
+      b.send.connect(above(sends));
     }
     return b;
   }
@@ -757,6 +858,15 @@ export class AudioEngine {
     else void this.ctx.resume();
   };
 }
+
+const named = (how: string) =>
+  Object.fromEntries(SURFACES.map((s) => [s, `${how}-${s}`])) as Record<
+    Surface,
+    string
+  >;
+const RECORDED = named('foot');
+const WALKS = named('step');
+const RUNS = named('run');
 
 const SAME: Record<OneShot, SoundId> = {
   kick: 'ball-kick',

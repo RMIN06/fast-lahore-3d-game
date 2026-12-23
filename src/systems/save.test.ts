@@ -81,6 +81,21 @@ test('migration: a v1 save (ARCHITECTURE §6 shape) upgrades to v2 and is rewrit
   expect(parseSave(storage.getItem(SAVE_KEY)!)).toMatchObject({ ok: true });
 });
 
+test('a save from before the footsteps volume still loads, and one with it too', () => {
+  const mix = { ambience: 0.6, effects: 0.7, ui: 0.5 };
+  for (const audio of [mix, { ...mix, footsteps: 0.2 }]) {
+    const settings = { ...save.settings, audio };
+    expect(parseSave(JSON.stringify({ ...save, settings }))).toMatchObject({
+      ok: true,
+      save: { settings: { audio } },
+    });
+  }
+  const loud = { ...save.settings, audio: { ...mix, footsteps: 3 } };
+  expect(parseSave(JSON.stringify({ ...save, settings: loud }))).toMatchObject({
+    ok: false,
+  });
+});
+
 test('corrupt, unversioned, future or malformed saves fail safely', () => {
   expect(parseSave('{oops')).toEqual({
     ok: false,

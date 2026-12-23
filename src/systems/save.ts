@@ -71,12 +71,16 @@ export const settingsSchema = z.strictObject({
   clock: z.enum(CLOCKS).optional(),
   /** Master volume 0..1 (M12 audio). */
   volume: z.number().min(0).max(1),
-  /** Mixer (M12): ambience, effects and UI buses, 0..1 each. Optional so older saves load. */
+  /**
+   * Mixer (M12): ambience, effects and UI buses, 0..1 each. Optional so older
+   * saves load; footsteps came later and are optional for the same reason.
+   */
   audio: z
     .strictObject({
       ambience: z.number().min(0).max(1),
       effects: z.number().min(0).max(1),
       ui: z.number().min(0).max(1),
+      footsteps: z.number().min(0).max(1).optional(),
     })
     .optional(),
 });
@@ -115,7 +119,12 @@ export type Settings = z.infer<typeof settingsSchema>;
 export type Detail = NonNullable<Settings['detail']>;
 export type SaveGame = z.infer<typeof saveSchema>;
 
-export const DEFAULT_MIX = { ambience: 0.8, effects: 0.9, ui: 0.6 };
+export const DEFAULT_MIX = {
+  ambience: 0.8,
+  effects: 0.9,
+  ui: 0.6,
+  footsteps: 0.5,
+};
 export const DEFAULT_SETTINGS: Settings = {
   graphics: 'auto',
   clock: 'lahore',

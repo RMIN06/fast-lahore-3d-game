@@ -10,6 +10,7 @@ import { useFps } from './use-fps';
 const MIX = [
   ['ambience', 'Ambience'],
   ['effects', 'Effects'],
+  ['footsteps', 'Footsteps'],
   ['ui', 'Interface'],
 ] as const;
 
@@ -152,7 +153,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         />
       </label>
       {MIX.map(([key, label]) => {
-        const mix = settings.audio ?? DEFAULT_MIX;
+        const mix = { ...DEFAULT_MIX, ...settings.audio };
         return (
           <label key={key}>
             {label} {Math.round(mix[key] * 100)}%
@@ -172,7 +173,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         );
       })}
       <p className="panel__hint">
-        The game makes all its sounds itself; there are no recordings.
+        The game makes its sounds itself; only the footsteps are recordings.
       </p>
       <button onClick={onClose}>Back</button>
     </section>

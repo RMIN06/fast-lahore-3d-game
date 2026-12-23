@@ -41,6 +41,11 @@ export class SoundBank {
     return this.arrived.has(group);
   }
 
+  /** Sounds that were not computed here (recordings). */
+  add(sounds: ReadonlyMap<string, AudioBuffer[]>) {
+    for (const [name, takes] of sounds) this.buffers.set(name, takes);
+  }
+
   /** All takes of a sound that have arrived. */
   get(name: string): readonly AudioBuffer[] | undefined {
     return this.buffers.get(name);

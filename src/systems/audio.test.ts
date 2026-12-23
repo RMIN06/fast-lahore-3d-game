@@ -129,7 +129,7 @@ test('mixer buses multiply and clamp', () => {
   expect(busGain(2, 1)).toBe(1);
 });
 
-test('audio payload: no audio files ship (budget 40 MB)', async () => {
+test('audio payload: the footsteps are the only recording (budget 300 KB)', async () => {
   const { readdirSync, statSync } = await import('node:fs');
   const { join } = await import('node:path');
   const walk = (dir: string): string[] =>
@@ -140,6 +140,7 @@ test('audio payload: no audio files ship (budget 40 MB)', async () => {
     /\.(mp3|ogg|wav|m4a|aac|flac|opus|webm)$/i.test(f),
   );
   const bytes = audio.reduce((sum, f) => sum + statSync(f).size, 0);
-  expect(bytes).toBeLessThan(40 * 1024 * 1024);
-  expect(audio).toEqual([]); // everything is synthesised at runtime
+  expect(bytes).toBeLessThan(300 * 1024);
+  // Everything else is synthesised at runtime.
+  expect(audio).toEqual([join('public', 'audio', 'footsteps.mp3')]);
 });

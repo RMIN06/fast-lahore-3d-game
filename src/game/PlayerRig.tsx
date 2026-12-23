@@ -45,6 +45,7 @@ import type { Interactable } from '../systems/interaction';
 import { SEATING } from '../systems/fixtures';
 import type { Fixture } from '../systems/fixtures';
 import { npcFeet } from '../state/npc-store';
+import { playerMove } from '../state/steps-store';
 import {
   gameInput,
   physicsRef,
@@ -503,6 +504,23 @@ export function PlayerRig() {
     motion.distance = moved;
     motion.dt = dt;
     character.move(motion);
+    // For the footsteps: what the keys asked for and what came of it.
+    const push = still || seat || current === 'free' ? 0 : steps * stepper.dt;
+    const length = Math.hypot(forward, right);
+    const asked =
+      length > 0 ? push * (sprint ? config.sprintSpeed : config.walkSpeed) : 0;
+    const sin = Math.sin(look.current.yaw),
+      cos = Math.cos(look.current.yaw);
+    playerMove.moved = moved;
+    playerMove.asked = asked;
+    playerMove.made = asked
+      ? (dx * (-sin * forward + cos * right) -
+          dz * (cos * forward + sin * right)) /
+        length
+      : 0;
+    playerMove.grounded = s.player.grounded;
+    playerMove.phase =
+      current === 'first' ? undefined : character.motion?.phase;
     character.group.position.set(feet[0], feet[1], feet[2]);
     character.group.rotation.y = bodyYaw.current;
     // First person: hidden-body policy.

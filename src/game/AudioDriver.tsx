@@ -1,13 +1,13 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import {
   ambienceMix,
   cuesBetween,
   footstepSurface,
   LAYERS,
-  strideFor,
 } from '../systems/audio';
 import type { AudioPlace } from '../systems/audio';
+import { OwnSteps } from '../systems/footsteps';
 import { pointInPolygon } from '../systems/campus-geometry';
 import { onStairs, toLocal } from '../systems/interior';
 import { DEFAULT_MIX } from '../systems/save';
@@ -16,13 +16,13 @@ import { interiorLayouts } from '../world/interiors';
 import { useAppStore } from '../state/app-store';
 import { audioEngine, useAudioStore } from '../state/audio-store';
 import { gameClock } from '../state/clock-store';
-import { physicsRef } from '../state/minigame-store';
 import { usePlayerStore } from '../state/player-store';
+import { playerMove } from '../state/steps-store';
 import { useTaskStore } from '../state/task-store';
 import { useWorldStore } from '../state/world-store';
 
 // M12: drives the synthesised audio from the game state: ambience by place
-// and time, footsteps by surface, the class bell and the Jummah cue (when
+// and time, footsteps by surface (rules in src/systems/footsteps.ts), the class bell and the Jummah cue (when
 // the Masjid-side gate opens, from campus data), and the listener position.
 
 /** Which outdoor area kind wins where areas overlap (paths over lawns…). */
@@ -77,12 +77,16 @@ export function AudioDriver() {
   const { camera } = useThree();
   const state = useRef({
     mix: 0,
-    walked: 0,
-    last: undefined as [number, number, number] | undefined,
+    own: new OwnSteps(),
+    move: { ...playerMove, dt: 0, seated: false },
     clock: undefined as { day: number; minutes: number } | undefined,
     surface: 'paving' as ReturnType<typeof footstepSurface>,
   });
   const settings = useAppStore((s) => s.settings);
+  const volumes = useMemo(() => {
+    const { footsteps: steps, ...rest } = { ...DEFAULT_MIX, ...settings.audio };
+    return { master: settings.volume, steps, ...rest };
+  }, [settings]);
 
   // Browsers only allow audio after a user gesture.
   useEffect(() => {
@@ -102,9 +106,8 @@ export function AudioDriver() {
   }, []);
 
   useEffect(() => {
-    const mix = settings.audio ?? DEFAULT_MIX;
-    audioEngine.setVolumes({ master: settings.volume, ...mix });
-  }, [settings]);
+    audioEngine.setVolumes(volumes);
+  }, [volumes]);
 
   // Silence (but keep) the context while the game screen is gone.
   useEffect(
@@ -119,8 +122,7 @@ export function AudioDriver() {
   useFrame((_, delta) => {
     const s = state.current;
     if (!audioEngine.ctx) return;
-    const mix = settings.audio ?? DEFAULT_MIX;
-    audioEngine.setVolumes({ master: settings.volume, ...mix });
+    audioEngine.setVolumes(volumes);
     const yaw = usePlayerStore.getState().yaw;
     audioEngine.setListener(
       [camera.position.x, camera.position.y, camera.position.z],
@@ -152,26 +154,13 @@ export function AudioDriver() {
       });
     }
 
-    // Footsteps: one per stride walked on the ground (not while seated).
-    const player = physicsRef.current?.player;
-    if (player) {
-      const feet = player.feet();
-      const prev = s.last ?? feet;
-      const d = Math.hypot(feet[0] - prev[0], feet[2] - prev[2]);
-      s.last = feet;
-      const speed = d / Math.max(delta, 1e-3);
-      if (
-        d < 2 &&
-        usePlayerStore.getState().grounded &&
-        !useTaskStore.getState().seated
-      ) {
-        s.walked += d;
-        if (s.walked >= strideFor(speed)) {
-          s.walked = 0;
-          audioEngine.footstep(s.surface, speed > 3 ? 0.8 : 0.5);
-        }
-      }
-    }
+    // Footsteps: each on the moment a foot touches the ground.
+    const { own, move } = s;
+    Object.assign(move, playerMove);
+    move.dt = delta;
+    move.seated = Boolean(useTaskStore.getState().seated);
+    const gait = own.update(move);
+    if (gait) audioEngine.footstep(s.surface, gait);
 
     // Cues between the last clock reading and now (time jumps play nothing).
     const now = { day: gameClock.day, minutes: gameClock.minutes };

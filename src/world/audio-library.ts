@@ -45,15 +45,18 @@ export const SURFACES: readonly Surface[] = [
   'asphalt',
   'clay',
 ];
-/** Loudness of a walking step. */
-const STEP: Record<Surface, number> = {
-  grass: -37,
-  paving: -33.5,
-  tile: -33,
-  stairs: -32.5,
-  carpet: -39,
-  asphalt: -34.5,
-  clay: -36.5,
+/**
+ * Loudness of a walking step, recorded or computed: a detail under birds,
+ * voices and even the open air, never the main sound.
+ */
+export const STEP_LEVEL: Record<Surface, number> = {
+  grass: -45,
+  paving: -43,
+  tile: -43,
+  stairs: -42.5,
+  carpet: -48,
+  asphalt: -43.5,
+  clay: -45,
 };
 export const BALLS: readonly BallKind[] = [
   'cricket',
@@ -107,7 +110,7 @@ const HALF = { half: true };
   for (const s of SURFACES)
     add(
       `step-${s}`,
-      once(STEP[s], 6, (sr, r) => places.step(sr, r, s, false)),
+      once(STEP_LEVEL[s], 6, (sr, r) => places.step(sr, r, s, false)),
     );
   add(
     'ui-click',
@@ -122,13 +125,12 @@ const HALF = { half: true };
   for (const s of SURFACES)
     add(
       `run-${s}`,
-      once(STEP[s] + 5, 5, (sr, r) => places.step(sr, r, s, true)),
+      once(STEP_LEVEL[s], 5, (sr, r) => places.step(sr, r, s, true)),
     );
   add(
     'cloth',
     once(-46, 5, (sr, r) => places.cloth(sr, r, false)),
   );
-  add('land', once(-29, 3, places.landing));
   add(
     'jump',
     once(-38, 3, (sr, r) => places.cloth(sr, r, true)),

@@ -7,6 +7,7 @@ import {
   useMiniGameStore,
 } from '../state/minigame-store';
 import { npcFeet } from '../state/npc-store';
+import { walkers } from '../state/steps-store';
 import { usePlayerStore } from '../state/player-store';
 import { useTaskStore } from '../state/task-store';
 import { weatherLook } from '../state/weather-store';
@@ -24,6 +25,7 @@ import {
   trafficRate,
 } from '../systems/audio-scene';
 import type { Bird, Muffle } from '../systems/audio-scene';
+import { nearestFew, OTHERS_FROM, OTHERS_TO } from '../systems/footsteps';
 import { cellStyleOf, ROOM_STYLES } from '../realism/rooms-style';
 import type { Manifest } from '../realism/manifest';
 import { hasDoorLeaf } from '../systems/interior';
@@ -63,7 +65,7 @@ import type {
 /** Outdoor parts that have pools in their manifest. */
 const WATER_PARTS = ['north', 'courtyard'];
 const WATER_KINDS = ['fountain', 'jets'] as const;
-const STEP_LENGTH = 0.74;
+const OTHERS_RANGE = [OTHERS_FROM, OTHERS_TO] as const;
 /** Rooms where a class can be heard through the door. */
 const TEACHING = new Set(['classroom', 'lab', 'seminar_hall', 'auditorium']);
 
@@ -89,14 +91,6 @@ const RANK: Partial<Record<SoundId, number>> = {
   'ui-confirm': 4,
   'ui-error': 5,
 };
-
-interface Walker {
-  x: number;
-  y: number;
-  z: number;
-  walked: number;
-  seen: number;
-}
 
 export function createDirector(engine: AudioEngine): Director {
   const { campus } = loadedCampus;
@@ -162,13 +156,8 @@ class CampusDirector implements Director {
   private gustTo = 0.5;
 
   private readonly air = new AirWatch();
-  private readonly walkers: Walker[] = Array.from({ length: 6 }, () => ({
-    x: 0,
-    y: 0,
-    z: 0,
-    walked: 0,
-    seen: -1,
-  }));
+  /** The people whose steps are heard now: indexes into `walkers`. */
+  private readonly close = [0, 0, 0];
   private readonly held = new Map<string, boolean>();
   private wanted: SoundId | undefined;
   private lastSlide = 0;
@@ -257,7 +246,11 @@ class CampusDirector implements Director {
         ? undefined
         : this.air.update(p[1], dt, gameInput.isHeld('jump'));
       if (move === 'jump')
-        this.engine.play('jump', { gain: between(0.8, 1.2), vital: true });
+        this.engine.play('jump', {
+          bus: 'steps',
+          gain: between(0.4, 0.6),
+          vital: true,
+        });
       else if (move === 'land') this.landed(this.air.drop);
     } else {
       const p = usePlayerStore.getState().position;
@@ -265,6 +258,7 @@ class CampusDirector implements Director {
       this.feet.y = p[1];
       this.feet.z = p[2];
     }
+    this.steps();
     if (now >= this.nextPlace) this.look(now);
     if (now >= this.nextLoops) {
       this.nextLoops = now + 0.1;
@@ -279,20 +273,10 @@ class CampusDirector implements Director {
   }
 
   private landed(drop: number) {
-    const hard = Math.min(1, drop / 1.4);
-    this.engine.play('land', {
-      gain: 0.45 + 0.8 * hard,
-      cutoff: 3500 + 9000 * hard,
-      rate: between(0.94, 1.06),
-      vital: true,
-    });
-    const surface = this.surface(this.engine.stats.lastSurface as Surface);
-    this.engine.play(`run-${surface || 'paving'}`, {
-      gain: 0.9 + 0.5 * hard,
-      rate: between(0.9, 0.98),
-      delay: 0.012,
-      vital: true,
-    });
+    this.engine.landing(
+      (this.engine.stats.lastSurface as Surface) || 'paving',
+      Math.min(1, drop / 1.4),
+    );
   }
 
   // ---- four times a second: where are we? ----
@@ -580,7 +564,7 @@ class CampusDirector implements Director {
     if (crowd?.kind === 'cafe') this.crockery(crowd, dt);
     if (inside) this.indoors(dt);
     else this.games(dt);
-    this.passers(now);
+    this.count();
     this.doors();
   }
 
@@ -742,7 +726,7 @@ class CampusDirector implements Director {
   }
 
   private indoors(dt: number) {
-    const { room, layout, part } = this.here;
+    const { room, layout } = this.here;
     const around = (r1: number, r2: number, y: number): Vec3 => {
       const a = Math.random() * Math.PI * 2,
         r = between(r1, r2);
@@ -788,7 +772,7 @@ class CampusDirector implements Director {
       if (room.kind === 'office')
         play('keys', 5 * work, 0.8, () => around(2, 5, 0.8));
     } else if (!room && layout) {
-      // Doors and steps somewhere down the building.
+      // Doors somewhere down the building.
       const floor = layout.floors.find((f) => f.floorId === this.here.floorId);
       const rooms = floor?.rooms.filter(hasDoorLeaf) ?? [];
       const away = (): Vec3 => {
@@ -804,8 +788,6 @@ class CampusDirector implements Director {
         1800,
       );
       play('chair', 2.4 * work, 0.4, away, 1500);
-      if (part === 'stairs' || part === 'atrium')
-        play('step-stairs', 3 * work, 0.6, () => around(6, 14, 3), 2500);
     }
   }
 
@@ -883,42 +865,31 @@ class CampusDirector implements Director {
     }
   }
 
-  /** Footsteps of the people walking past. */
-  private passers(now: number) {
+  /** People close by, for how full a room sounds. */
+  private count() {
     const { x, y, z } = this.feet;
     this.company = 0;
-    for (const [nx, ny, nz] of npcFeet) {
-      if (Math.abs(ny - y) > 2) continue;
-      const d = Math.hypot(nx - x, nz - z);
-      if (d > 12) continue;
-      this.company += 1;
-      let slot: Walker | undefined, free: Walker | undefined;
-      for (const w of this.walkers) {
-        if (now - w.seen > 0.35) free ??= w;
-        else if (Math.hypot(w.x - nx, w.z - nz) < 0.5) {
-          slot = w;
-          break;
-        }
-      }
-      if (!slot) {
-        if (!free) continue;
-        slot = free;
-        slot.walked = Math.random() * STEP_LENGTH;
-      } else slot.walked += Math.hypot(slot.x - nx, slot.z - nz);
-      slot.x = nx;
-      slot.y = ny;
-      slot.z = nz;
-      slot.seen = now;
-      if (slot.walked < STEP_LENGTH) continue;
-      slot.walked -= STEP_LENGTH;
-      this.engine.play(`step-${this.under(nx, ny, nz)}`, {
-        at: [nx, ny + 0.05, nz],
-        gain: between(0.7, 1.05),
-        rate: between(0.93, 1.07),
-        cutoff: 11000,
-      });
+    for (const [nx, ny, nz] of npcFeet)
+      if (Math.abs(ny - y) <= 2 && Math.hypot(nx - x, nz - z) <= 12)
+        this.company += 1;
+  }
+
+  /** Every frame: footsteps of the nearest few people who walk past. */
+  private steps() {
+    const { close } = this;
+    const n = nearestFew(walkers.length, this.away, close);
+    for (let i = 0; i < n; i += 1) {
+      const w = walkers[close[i]!]!;
+      if (!w.fell) continue;
+      const [x, y, z] = w.at;
+      this.engine.otherStep(this.under(x, y, z), w.gait, w.at, OTHERS_RANGE);
     }
   }
+  private readonly away = (i: number) => {
+    const [x, y, z] = walkers[i]!.at;
+    if (Math.abs(y - this.feet.y) > 2) return Infinity;
+    return Math.hypot(x - this.feet.x, z - this.feet.z);
+  };
 
   /** Doors that open for others and swing shut behind them. */
   private doors() {

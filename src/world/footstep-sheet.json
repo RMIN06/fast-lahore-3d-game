@@ -1,0 +1,8 @@
+{
+  "file": "audio/footsteps.mp3",
+  "cell": 0.5,
+  "takes": [
+    ["grass", 6],
+    ["paving", 6]
+  ]
+}

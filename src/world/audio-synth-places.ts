@@ -28,7 +28,7 @@ import type { Buf, Mode, Rng } from './audio-dsp';
 import type { Surface } from '../systems/audio';
 
 // Indoor places, the cafe, and everything the player's own body does:
-// footsteps by surface, cloth, landing. All synthesised (own work).
+// footsteps by surface (until the recordings are there), cloth. All synthesised (own work).
 
 // ---- people far enough away to be only a murmur ----
 
@@ -693,33 +693,6 @@ export function cloth(sr: number, r: Rng, long: boolean): Buf {
     length: [0.001, 0.004],
     gain: 0.12,
   });
-}
-
-/** Both feet down after a jump. The surface step is played on top of it. */
-export function landing(sr: number, r: Rng): Buf {
-  const out = buf(seconds(sr, 0.5));
-  for (const [at, g] of [
-    [0.004, 1],
-    [range(r, 0.02, 0.045), 0.75],
-  ] as const)
-    strike(
-      out,
-      sr,
-      at,
-      vary(
-        [
-          [54, 1, 0.16],
-          [88, 0.8, 0.11],
-          [160, 0.4, 0.06],
-        ],
-        r,
-      ),
-      g,
-      0.009,
-    );
-  burst(out, sr, r, 0.003, 0.08, 'low', 600, 0.7, 0.35, 0.002);
-  mix(out, cloth(sr, r, true), 0.03 * sr, 0.3);
-  return out;
 }
 
 /** Weight settles on a chair or bench. */

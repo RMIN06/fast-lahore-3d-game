@@ -32,6 +32,9 @@ import type { Vec3 } from '../systems/npc';
 import { gameClock } from '../state/clock-store';
 import { usePlayerStore } from '../state/player-store';
 import { npcFeet, useNpcStore } from '../state/npc-store';
+import { walkers } from '../state/steps-store';
+import type { Walker } from '../state/steps-store';
+import { PhaseSteps } from '../systems/footsteps';
 import { useSceneStore } from '../state/scene-store';
 import { isWet } from '../state/weather-store';
 import { useDebugStore } from '../state/debug-store';
@@ -69,6 +72,9 @@ interface Shown {
   speed: number;
   /** Reused every frame. */
   motion: MotionInput;
+  /** Their footsteps. */
+  steps: PhaseSteps;
+  walker: Walker;
 }
 
 /** A plain wooden stool: round seat, four legs. */
@@ -251,6 +257,8 @@ export function Npcs() {
             company: false,
             speed: 0,
             motion: { state: 'idle', distance: 0, dt: 0 },
+            steps: new PhaseSteps(),
+            walker: { at: npc.position, gait: 'walk', fell: false },
           };
           shown.current.set(npc.day.id, s);
         }
@@ -272,6 +280,7 @@ export function Npcs() {
 
     let seated = 0;
     npcFeet.length = 0;
+    walkers.length = 0;
     scratch.eyes.set(observer[0], observer[1] + EYES, observer[2]);
     for (const s of shown.current.values()) {
       npcFeet.push(s.npc.position);
@@ -309,6 +318,18 @@ export function Npcs() {
       s.motion.turning = dt > 0 ? turn / dt : 0;
       s.motion.activity = activityOf(s, t.clock);
       s.rig.move(s.motion);
+      // Their steps are heard when the drawn foot comes down.
+      const { state } = s.motion;
+      const walks = state === 'walk' || state === 'run';
+      if (walks) s.walker.gait = state;
+      s.walker.fell = s.steps.update(
+        walks ? s.rig.motion?.phase : undefined,
+        s.walker.gait,
+      );
+      if (walks) {
+        s.walker.at = p;
+        walkers.push(s.walker);
+      }
       // A stool for everybody who does not sit on a chair of the room.
       if (
         s.motion.state === 'sit' &&

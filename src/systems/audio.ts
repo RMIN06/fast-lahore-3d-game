@@ -163,9 +163,6 @@ export function cuesBetween(
   return out;
 }
 
-/** Step length (m) per footstep at a speed (walking vs running cadence). */
-export const strideFor = (speed: number) => (speed > 3 ? 1.6 : 0.75);
-
 /** Final gain of a bus: master × group (settings, 0..1 each). */
 export const busGain = (master: number, group: number) =>
   Math.max(0, Math.min(1, master * group));

@@ -15,7 +15,7 @@ Register a student, step out onto the campus and live one day of student life: c
 - **People:** students, teachers, guards and staff who follow a daily schedule, keep to the paths and go indoors when it rains. All of them are invented.
 - **Tasks:** attend a class, borrow a book, submit an assignment, eat at a cafe, meet a friend and more. Finished tasks are not saved and there are no points or levels.
 - **Mini-games:** futsal, cricket (batting), basketball, badminton, table tennis, chess, ludo, a library book hunt, a lab debugging puzzle and a class quiz.
-- **Sound:** made in the browser by code. There are no recordings.
+- **Sound:** made in the browser by code. Only the footsteps are recordings (CC0).
 
 ### How close is it to the real campus?
 
@@ -181,7 +181,7 @@ More to read: [architecture](docs/ARCHITECTURE.md), [gameplay](docs/GAMEPLAY_SPE
 - **Photo textures of ground, wood and stone:** Poly Haven (CC0).
 - **Sign lettering:** Inter by The Inter Project Authors (SIL Open Font License 1.1).
 - **Code libraries:** three.js, React Three Fiber, drei, React, Zustand, Zod, Vite and recast-navigation (MIT), Rapier and Draco (Apache 2.0).
-- **Buildings, gardens, vehicles, furniture and sounds:** made for this game.
+- **Buildings, gardens, vehicles, furniture and sounds:** made for this game, except the footsteps (CC0 recordings).
 
 The full list with sources and licences is in [docs/ASSET_LICENSES.md](docs/ASSET_LICENSES.md).
 FAST NUCES and its name belong to their owners.
