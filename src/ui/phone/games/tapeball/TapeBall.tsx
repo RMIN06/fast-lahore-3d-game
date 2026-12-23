@@ -80,7 +80,7 @@ function flight(o: Outcome): Hit | undefined {
   const base = o.runs >= 4 || (o.out && /house/.test(o.text));
   const over = air && base && !/Four/.test(o.text);
   if (/behind|Edged/.test(o.text))
-    return { side, air: o.out, far: 3, high: 0.8, x: 1.6, caught: false };
+    return { side, air: o.out, far: -2, high: 0.5, x: 0.9, caught: false };
   const far = over ? 34 : base ? 26.6 : 3 + power * 17;
   return {
     side,

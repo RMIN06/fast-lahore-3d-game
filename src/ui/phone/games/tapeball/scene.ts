@@ -650,7 +650,7 @@ export function draw(v: View, back: CanvasImageSource, scene: Scene): void {
   const order = [...FIELD.keys()].sort((a, b) => FIELD[b]![1] - FIELD[a]![1]);
   const field = (i: number) => {
     const [x, z] = FIELD[i]!;
-    const goes = i === runner && hit && hit.far < FAR;
+    const goes = i === runner && hit && hit.far < FAR && hit.far > 1;
     const k = goes ? ease(flown) * (hit.caught ? 1 : 0.8) : 0;
     const up = goes && hit.caught && flown > 0.6;
     person(
@@ -709,6 +709,8 @@ export function draw(v: View, back: CanvasImageSource, scene: Scene): void {
     const y = hit.air
       ? 0.7 * (1 - k) + 4 * hit.high * k * (1 - k) + (hit.caught ? 1.9 * k : 0)
       : 0.05 + 0.3 * Math.abs(Math.sin(k * 15)) * (1 - k);
+    // Behind a roof or the end wall it is gone.
+    if (Math.abs(x) > HALF ? y < 7 : z > FAR && y < 4.4) return;
     if (Math.abs(x) < HALF && z < FAR) shadow(v, x, z, 0.09, 0.4);
     const p = at(v, x, y, z);
     if (p.x > -20 && p.x < v.w + 20)
