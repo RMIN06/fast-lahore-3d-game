@@ -47,9 +47,12 @@ import type { Fixture } from '../systems/fixtures';
 import { npcFeet } from '../state/npc-store';
 import {
   gameInput,
+  gameSpotsHere,
   physicsRef,
   useMiniGameStore,
 } from '../state/minigame-store';
+import { ASK } from '../minigames/lazy';
+import type { MiniGameId } from '../minigames/schema';
 import { sfx } from '../state/audio-store';
 
 // Player: Rapier kinematic capsule, pointer-lock mouse look, first/third
@@ -120,6 +123,17 @@ function findFocus(s: Sim, feet: Vec3, yaw: number): Interactable | undefined {
       fixture: f,
     });
   }
+  // Games that start where they are played (E).
+  if (!useMiniGameStore.getState().active)
+    for (const g of gameSpotsHere(fixtures))
+      near.push({
+        id: `game:${g.id}`,
+        type: 'game',
+        position: g.position,
+        height: g.height,
+        label: g.label,
+        verb: g.verb,
+      });
   for (const a of actorPoses(useTaskStore.getState().engine))
     near.push({
       id: a.id,
@@ -570,6 +584,13 @@ export function PlayerRig() {
         if (f.type === 'actor') {
           if (!t.engine.talk(f.id)) t.notify(`${f.label}: Not now, please.`);
           t.bump();
+        } else if (f.type === 'game') {
+          // The game asks how to play; choosing needs the mouse or a number.
+          releasePointer(intentionalUnlock);
+          const why = useMiniGameStore
+            .getState()
+            .start(f.id.slice('game:'.length) as MiniGameId, ASK);
+          if (why) t.notify(why);
         } else if (f.fixture!.kind === 'door') {
           t.doors.toggle(f.id);
           sfx('door', f.fixture!.position);

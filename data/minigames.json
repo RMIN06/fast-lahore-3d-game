@@ -40,12 +40,42 @@
     {
       "id": "chess",
       "title": "Chess",
-      "venue": { "space": "A-G-STUDENTCENTRE", "confidence": "placeholder" }
+      "venue": {
+        "space": "A-G-STUDENTCENTRE",
+        "confidence": "placeholder",
+        "spot": { "label": "Chess", "table": 0 }
+      }
     },
     {
       "id": "ludo",
       "title": "Ludo",
-      "venue": { "space": "A-G-STUDENTCENTRE", "confidence": "placeholder" }
+      "venue": {
+        "space": "A-G-STUDENTCENTRE",
+        "confidence": "placeholder",
+        "spot": { "label": "Ludo", "table": 1 }
+      }
+    },
+    {
+      "id": "carrom",
+      "title": "Carrom",
+      "venue": {
+        "space": "A-G-STUDENTCENTRE",
+        "confidence": "placeholder",
+        "spot": { "label": "Carrom", "table": 2 }
+      }
+    },
+    {
+      "id": "chairush",
+      "title": "Chai rush",
+      "venue": {
+        "space": "F-G-CAFE",
+        "spot": {
+          "label": "Chai rush at the counter",
+          "verb": "Help out",
+          "counter": 0,
+          "beside": 3.6
+        }
+      }
     }
   ],
   "quiz": [

@@ -9,6 +9,7 @@ import { gameClock } from '../state/clock-store';
 import { useAppStore } from '../state/app-store';
 import {
   gameInput,
+  gameSpotsHere,
   minigameData,
   physicsRef,
   sessionRef,
@@ -80,6 +81,9 @@ export function MiniGameHost() {
     if (request && physicsRef.current) {
       const def = MINIGAMES[request.id];
       const { R, world, player } = physicsRef.current;
+      const spot = gameSpotsHere(taskData().fixtures).find(
+        (s) => s.id === request.id,
+      );
       const shelves = taskData()
         .fixtures.filter(
           (f) =>
@@ -112,6 +116,7 @@ export function MiniGameHost() {
             ).filter((t) => t.spaceId === request.venue.spaceId)
           : [],
         renderer: gl,
+        ...(spot ? { spot } : {}),
       });
       sessionRef.current = session;
       useMiniGameStore.setState({
@@ -130,6 +135,20 @@ export function MiniGameHost() {
     const overlay = useAppStore.getState().overlay;
     if (overlay && PAUSING.includes(overlay)) return;
     session.update(Math.min(delta, 0.25));
+    // A game that had to be downloaded first takes the camera only now.
+    const now = useMiniGameStore.getState().active;
+    if (
+      now &&
+      (now.ownsCamera !== session.ownsCamera ||
+        now.freeMovement !== session.freeMovement)
+    )
+      useMiniGameStore.setState({
+        active: {
+          ...now,
+          freeMovement: session.freeMovement,
+          ownsCamera: session.ownsCamera,
+        },
+      });
     const result = session.result();
     if (result) {
       const id = store.active!.id;

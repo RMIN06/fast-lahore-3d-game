@@ -28,6 +28,7 @@ import { cellStyleOf, ROOM_STYLES } from '../realism/rooms-style';
 import type { Manifest } from '../realism/manifest';
 import { hasDoorLeaf } from '../systems/interior';
 import type { RoomLayout } from '../systems/interior';
+import type { Group } from './audio-library';
 import { loadedCampus } from './campus';
 import { interiorLayouts } from './interiors';
 import {
@@ -97,6 +98,16 @@ interface Walker {
   walked: number;
   seen: number;
 }
+
+/** Sounds a game needs at once; every other game is a sport. */
+const GAME_SOUNDS: Record<string, readonly Group[]> = {
+  chess: ['board'],
+  ludo: ['board'],
+  carrom: ['carrom', 'board', 'sports'],
+  chairush: ['counter', 'cafe'],
+  parkingpuzzle: ['moto'],
+  bikerepair: ['moto'],
+};
 
 export function createDirector(engine: AudioEngine): Director {
   const { campus } = loadedCampus;
@@ -364,7 +375,8 @@ class CampusDirector implements Director {
     const game = useMiniGameStore.getState();
     const id = game.active?.id ?? (game.request as { id?: string })?.id;
     if (id)
-      bank.want(id === 'chess' || id === 'ludo' ? 'board' : 'sports', true);
+      for (const group of GAME_SOUNDS[id] ?? (['sports'] as const))
+        bank.want(group, true);
     if (inside) bank.want('indoor');
     if (
       this.crowds.some(

@@ -7,9 +7,14 @@ import { MINIGAMES } from '../minigames/registry';
 import type { LeakReport } from '../minigames/runner';
 import type { MiniGameId } from '../minigames/schema';
 import type { MiniGameHud, PlayerHandle, Session } from '../minigames/types';
+import { nearPlace, placeOf } from '../minigames/places';
+import { gameSpots } from '../minigames/spots';
+import type { GameSpot } from '../minigames/spots';
 import { venueAround, venueOf } from '../minigames/venue';
 import type { Venue } from '../minigames/venue';
 import { pointInPolygon } from '../systems/campus-geometry';
+import { gamesTables } from '../systems/fixtures';
+import type { Fixture } from '../systems/fixtures';
 import { loadedCampus } from '../world/campus';
 import { interiorLayouts } from '../world/interiors';
 import { usePlayerStore } from './player-store';
@@ -46,6 +51,15 @@ export function minigameData() {
   return (data = result.data);
 }
 
+let spots: GameSpot[] | undefined;
+/** Where pressing E starts a game. */
+export const gameSpotsHere = (fixtures: readonly Fixture[]): GameSpot[] =>
+  (spots ??= gameSpots(
+    minigameData(),
+    fixtures,
+    gamesTables(loadedCampus.campus, layouts()),
+  ));
+
 /** The venue for a game where the player is now (or why not). */
 export function venueHere(id: MiniGameId): { venue?: Venue; why: string } {
   const game = minigameData().games.find((g) => g.id === id)!;
@@ -58,6 +72,12 @@ export function venueHere(id: MiniGameId): { venue?: Venue; why: string } {
     return v.anywhere === 'outdoors' && where.buildingId
       ? { why: 'Go outside' }
       : { venue: venueAround(position), why: 'anywhere' };
+  if (v.place) {
+    const place = placeOf(v.place);
+    return !where.buildingId && nearPlace(v.place, x, z)
+      ? { venue: place, why: place.label }
+      : { why: `Go to: ${place.label}` };
+  }
   if (v.area) {
     const area = campus.areas.find((a) => a.id === v.area)!;
     const here =

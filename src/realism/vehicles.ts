@@ -184,6 +184,31 @@ function packLook(g: THREE.BufferGeometry): THREE.BufferGeometry {
   return g;
 }
 
+/**
+ * One vehicle on its own (a mini-game that moves it): nose along +X, wheels on
+ * the ground. The caller owns and disposes both parts. Colour it with
+ * InstancedMesh.setColorAt.
+ */
+export async function loadVehicle(kind: VehicleKind) {
+  const draco = new DRACOLoader().setDecoderPath('/draco/');
+  try {
+    const { scene } = await new GLTFLoader()
+      .setDRACOLoader(draco)
+      .loadAsync('/world/vehicles.glb');
+    const source = scene.getObjectByName(kind);
+    let mine: THREE.BufferGeometry | undefined;
+    scene.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      if (o === source) mine = packLook(o.geometry as THREE.BufferGeometry);
+      else (o.geometry as THREE.BufferGeometry).dispose();
+    });
+    if (!mine) throw new Error(`vehicles.glb has no mesh "${kind}"`);
+    return { geometry: mine, material: bodyMaterial() };
+  } finally {
+    draco.dispose();
+  }
+}
+
 interface Row {
   limit: number;
   /** x, z of every instance. */

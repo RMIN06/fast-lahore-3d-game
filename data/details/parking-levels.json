@@ -1,0 +1,4 @@
+{
+  "note": "Yards of the parking puzzle, six rows of six squares. Made and counted by src/minigames/parkingpuzzle/make.ts.",
+  "levels": [{ "yard": "............AAB.....B.................", "moves": 2 }]
+}

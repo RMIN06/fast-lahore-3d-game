@@ -1,0 +1,632 @@
+import * as THREE from 'three';
+import levelsJson from '../../../data/details/parking-levels.json';
+import { playSound } from '../../systems/audio-events';
+import type { SoundId } from '../../systems/audio-events';
+import { Pointing } from '../free/pointing';
+import type { Shot } from '../free/pointing';
+import { FONT, hideBody, Puffs, Tag } from '../free/tag';
+import { rounded } from '../free/shapes';
+import type {
+  BoardHud,
+  MiniGameContext,
+  MiniGameDef,
+  MiniGameHud,
+  MiniGameResult,
+  Session,
+} from '../types';
+import { Parking } from './rules';
+import type { Move } from './rules';
+import { HALF, Yard } from './yard';
+
+// Free your motorbike: the others rolled theirs in after you. Drag bikes and
+// carts, or choose one and push it with the arrow keys. The rules, the solver
+// and the levels' makers are in rules.ts.
+
+export interface Level {
+  yard: string;
+  /** The fewest moves that free the bike (counted by the solver). */
+  moves: number;
+}
+export const LEVELS: readonly Level[] = levelsJson.levels;
+export const STARTS = { first: 0, middle: 9, hard: 19 } as const;
+export type ParkingMode = keyof typeof STARTS;
+
+type Phase = 'play' | 'leaving' | 'won' | 'done';
+
+const VIEW = {
+  at: new THREE.Vector3(1.1, 7.6, 6.1),
+  look: new THREE.Vector3(1.1, 0, 0.35),
+  fov: 48,
+};
+/** Seconds for one square when the keys or a hint roll something. */
+const ROLL = 0.16;
+
+const p3 = new THREE.Vector3();
+const ground = new THREE.Plane();
+const smoke = new THREE.Color(0.11, 0.11, 0.12);
+
+export class ParkingSession implements Session {
+  readonly freeMovement = false;
+  readonly ownsCamera = true;
+  phase: Phase = 'play';
+  level: number;
+  game!: Parking;
+  readonly solved = new Map<number, number>();
+  private hints = 0;
+  private readonly root = new THREE.Group();
+  private readonly yard = new Yard();
+  private readonly pointing: Pointing;
+  private readonly undoBody: () => void;
+  private readonly back = new THREE.Matrix4();
+  /** Where every vehicle is drawn, in squares; follows the game. */
+  private drawn: number[] = [];
+  private selected = 0;
+  private hover = -1;
+  private drag:
+    { k: number; grip: number; at: number; hit: boolean } | undefined;
+  private advice: Move | undefined;
+  private readonly plate: THREE.Mesh;
+  private readonly plateLook: THREE.MeshBasicMaterial;
+  private readonly arrows: THREE.Mesh[] = [];
+  private readonly arrowLook: THREE.MeshBasicMaterial;
+  private readonly owned: THREE.BufferGeometry[] = [];
+  private readonly yours = new Tag(220, 64, 0.95, 30);
+  private readonly puffs = new Puffs(24, 0.5);
+  private readonly shot: Shot = {
+    at: new THREE.Vector3(),
+    look: new THREE.Vector3(),
+    fov: VIEW.fov,
+  };
+  private t = 0;
+  private time = 0;
+  private rolling = 0;
+  private message = '';
+  private out = 0;
+
+  constructor(
+    private readonly ctx: MiniGameContext,
+    mode: ParkingMode,
+  ) {
+    const spot = ctx.spot ?? {
+      position: [
+        ctx.venue.center[0],
+        ctx.venue.y,
+        ctx.venue.center[1],
+      ] as const,
+      yaw: 0,
+    };
+    this.root.name = 'parking-puzzle';
+    this.root.position.set(...spot.position);
+    this.root.rotation.y = spot.yaw;
+    this.root.updateMatrixWorld(true);
+    this.back.copy(this.root.matrixWorld).invert();
+    ctx.scene.add(this.root);
+    this.undoBody = hideBody(ctx.scene);
+    this.root.add(this.yard.root, this.yours.sprite, this.puffs.points);
+    const flat = (color: string, opacity: number) =>
+      new THREE.MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity,
+        depthWrite: false,
+        toneMapped: false,
+      });
+    this.plateLook = flat('#ffc978', 0.4);
+    this.arrowLook = flat('#ffffff', 0.95);
+    this.plate = new THREE.Mesh(
+      this.own(rounded(1, 1, 0.12).rotateX(-Math.PI / 2)),
+      this.plateLook,
+    );
+    this.plate.renderOrder = 2;
+    this.root.add(this.plate);
+    const s = new THREE.Shape();
+    s.moveTo(-0.12, 0.2);
+    s.lineTo(0.16, 0);
+    s.lineTo(-0.12, -0.2);
+    s.closePath();
+    const arrow = this.own(new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2));
+    for (let i = 0; i < 2; i += 1) {
+      const m = new THREE.Mesh(arrow, this.arrowLook);
+      m.renderOrder = 3;
+      this.arrows.push(m);
+      this.root.add(m);
+    }
+    this.yours.draw('yours', (c) => {
+      c.beginPath();
+      c.roundRect(3, 3, 214, 46, 14);
+      c.fillStyle = '#b8191c';
+      c.fill();
+      c.lineWidth = 3;
+      c.strokeStyle = '#fff3d6';
+      c.stroke();
+      c.beginPath();
+      c.moveTo(98, 49);
+      c.lineTo(122, 49);
+      c.lineTo(110, 62);
+      c.fillStyle = '#fff3d6';
+      c.fill();
+      c.font = `800 30px ${FONT}`;
+      c.fillStyle = '#fff';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('YOUR BIKE', 110, 28);
+    });
+    this.pointing = new Pointing(ctx, {
+      move: (ray) => this.move(ray),
+      press: (ray) => this.press(ray),
+      release: () => this.release(),
+      key: (code) => this.key(code),
+    });
+    this.level = Math.min(STARTS[mode], LEVELS.length - 1);
+    this.load(this.level);
+    this.film(0);
+  }
+
+  private own<T extends THREE.BufferGeometry>(g: T): T {
+    this.owned.push(g);
+    return g;
+  }
+
+  // ----------------------------------------------------------------- playing
+
+  load(level: number) {
+    this.level = (level + LEVELS.length) % LEVELS.length;
+    this.game = new Parking(LEVELS[this.level]!.yard);
+    this.drawn = [...this.game.at];
+    this.yard.set(this.game.puzzle, this.level);
+    this.selected = 0;
+    this.hints = 0;
+    this.advice = this.drag = undefined;
+    this.out = 0;
+    this.message = this.level
+      ? ''
+      : 'Your bike is the red one. Clear the way to the right.';
+    this.phase = 'play';
+  }
+  private get vehicles() {
+    return this.game.puzzle.vehicles;
+  }
+
+  /** Pushes one square; the arrow keys and the tests use it. */
+  push(k: number, by: number): boolean {
+    if (this.phase !== 'play') return false;
+    const at = this.game.at[k]!;
+    if (!this.game.roll(k, at + by)) {
+      this.sound('moto-clunk', k, 0.5);
+      this.message = 'No room there.';
+      return false;
+    }
+    this.rolled(k);
+    return true;
+  }
+  private rolled(k: number) {
+    this.sound('moto-roll', k, 0.6);
+    this.message = '';
+    if (this.advice?.vehicle === k) this.advice = undefined;
+    if (!this.game.done) return;
+    this.phase = 'leaving';
+    this.t = 0;
+    this.drag = undefined;
+    this.sound('moto-start', 0, 1);
+  }
+  takeBack() {
+    if (this.phase !== 'play') return;
+    const k = this.game.undo();
+    if (k === undefined) this.message = 'Nothing to take back.';
+    else {
+      this.selected = k;
+      this.sound('moto-roll', k, 0.4);
+    }
+    this.advice = undefined;
+  }
+  help() {
+    if (this.phase !== 'play') return;
+    const m = this.game.hint();
+    if (!m) return;
+    this.hints += 1;
+    this.advice = m;
+    this.selected = m.vehicle;
+    const v = this.vehicles[m.vehicle]!;
+    const by = m.to - this.game.at[m.vehicle]!;
+    const what =
+      m.vehicle === 0
+        ? 'your bike'
+        : v.length === 3
+          ? 'this cart'
+          : 'this bike';
+    const way = v.flat ? (by > 0 ? 'right' : 'left') : by > 0 ? 'down' : 'up';
+    const n = Math.abs(by);
+    this.message = `Roll ${what} ${n} ${n === 1 ? 'square' : 'squares'} ${way}.`;
+    playSound('ui-confirm', { strength: 0.4 });
+  }
+  private again() {
+    this.game.reset();
+    this.advice = undefined;
+    this.message = 'Everything is back where it was.';
+  }
+
+  // ------------------------------------------------------------------- mouse
+
+  private point(ray: THREE.Ray) {
+    // Hands take hold at the height of the seat.
+    const local = ray.applyMatrix4(this.back);
+    ground.set(new THREE.Vector3(0, 1, 0), -0.55);
+    return local.intersectPlane(ground, p3);
+  }
+  private under(p: THREE.Vector3): number {
+    let best = -1,
+      near = 0.62;
+    this.vehicles.forEach((v, k) => {
+      const along = this.middle(k);
+      const across = v.lane - HALF + 0.5;
+      const dx = Math.max(
+          0,
+          Math.abs((v.flat ? p.x : p.z) - along) - v.length / 2 + 0.35,
+        ),
+        dz = Math.abs((v.flat ? p.z : p.x) - across);
+      const d = Math.hypot(dx, dz);
+      if (d < near) {
+        near = d;
+        best = k;
+      }
+    });
+    return best;
+  }
+  private middle(k: number) {
+    return this.drawn[k]! - HALF + this.vehicles[k]!.length / 2;
+  }
+  private press(ray: THREE.Ray) {
+    if (this.phase !== 'play') return;
+    const p = this.point(ray);
+    const k = p ? this.under(p) : -1;
+    if (!p || k < 0) return;
+    this.selected = k;
+    const v = this.vehicles[k]!;
+    this.drag = {
+      k,
+      grip: (v.flat ? p.x : p.z) - this.drawn[k]!,
+      at: this.drawn[k]!,
+      hit: false,
+    };
+    this.sound('moto-lever', k, 0.4);
+  }
+  private move(ray: THREE.Ray) {
+    const p = this.point(ray);
+    if (!p || this.phase !== 'play') return;
+    const { drag } = this;
+    if (!drag) {
+      this.hover = this.under(p);
+      return;
+    }
+    const v = this.vehicles[drag.k]!;
+    const [lo, hi] = this.game.range(drag.k);
+    const want = (v.flat ? p.x : p.z) - drag.grip;
+    drag.at = Math.min(hi, Math.max(lo, want));
+    const hit = Math.abs(want - drag.at) > 0.12;
+    if (hit && !drag.hit) this.sound('moto-clunk', drag.k, 0.5);
+    drag.hit = hit;
+  }
+  private release() {
+    const { drag } = this;
+    this.drag = undefined;
+    if (!drag || this.phase !== 'play') return;
+    if (this.game.roll(drag.k, Math.round(drag.at))) this.rolled(drag.k);
+  }
+
+  // -------------------------------------------------------------------- keys
+
+  private key(code: string): boolean {
+    if (this.phase !== 'play') return false;
+    const step =
+      {
+        ArrowRight: [1, 0],
+        KeyD: [1, 0],
+        ArrowLeft: [-1, 0],
+        KeyA: [-1, 0],
+        ArrowDown: [0, 1],
+        KeyS: [0, 1],
+        ArrowUp: [0, -1],
+        KeyW: [0, -1],
+      }[code] ?? undefined;
+    if (step) {
+      this.go(step[0]!, step[1]!);
+      return true;
+    }
+    const n = this.vehicles.length;
+    if (code === 'Tab' || code === 'KeyE') this.choose(1, n);
+    else if (code === 'KeyQ') this.choose(-1, n);
+    else if (code === 'KeyU' || code === 'Backspace') this.takeBack();
+    else if (code === 'KeyH') this.help();
+    else if (code === 'KeyR') this.again();
+    else if (code === 'KeyN') this.load(this.level + 1);
+    else if (code === 'KeyB') this.load(this.level - 1);
+    else return false;
+    return true;
+  }
+  private choose(by: number, n: number) {
+    this.selected = (this.selected + by + n) % n;
+    playSound('ui-toggle', { strength: 0.4 });
+  }
+  /** Along its lane a vehicle rolls; across it, the next one is chosen. */
+  private go(x: number, z: number) {
+    const k = this.selected,
+      v = this.vehicles[k]!;
+    if (v.flat ? x : z) {
+      this.push(k, x + z);
+      return;
+    }
+    const place = (i: number) => {
+      const w = this.vehicles[i]!,
+        across = w.lane - HALF + 0.5;
+      return w.flat ? [this.middle(i), across] : [across, this.middle(i)];
+    };
+    const [ax, az] = place(k) as [number, number];
+    let best = k,
+      least = Infinity;
+    this.vehicles.forEach((_, i) => {
+      if (i === k) return;
+      const [bx, bz] = place(i) as [number, number];
+      const ahead = (bx - ax) * x + (bz - az) * z,
+        side = Math.abs((bx - ax) * z) + Math.abs((bz - az) * x);
+      if (ahead < 0.4) return;
+      const d = ahead + side * 1.6;
+      if (d < least) {
+        least = d;
+        best = i;
+      }
+    });
+    this.selected = best;
+    playSound('ui-toggle', { strength: 0.4 });
+  }
+
+  act(id: string) {
+    if (id === 'undo') this.takeBack();
+    else if (id === 'hint') this.help();
+    else if (id === 'again' && this.phase === 'play') this.again();
+    else if (id === 'next') this.load(this.level + 1);
+    else if (id === 'back') this.load(this.level - 1);
+  }
+
+  // ------------------------------------------------------------- every frame
+
+  private sound(id: SoundId, k: number, strength: number) {
+    const v = this.vehicles[k]!,
+      a = this.middle(k),
+      b = v.lane - HALF + 0.5;
+    p3.set(v.flat ? a : b, 0.5, v.flat ? b : a).applyMatrix4(
+      this.root.matrixWorld,
+    );
+    playSound(id, { at: [p3.x, p3.y, p3.z], strength });
+  }
+
+  update(dt: number) {
+    const { input } = this.ctx;
+    this.time += dt;
+    this.t += dt;
+    if (this.phase === 'won') {
+      if (input.consume('choice1')) this.load(this.level + 1);
+      else if (input.consume('choice2')) this.load(this.level);
+      else if (input.consume('choice3')) this.phase = 'done';
+    } else
+      for (const k of ['choice1', 'choice2', 'choice3'] as const)
+        input.consume(k);
+    if (this.phase === 'leaving') this.leave(dt);
+    this.draw(dt);
+    this.film(dt);
+    this.puffs.update(dt);
+  }
+  private leave(dt: number) {
+    // The engine catches, then it rolls out with a proud little cloud.
+    const t = this.t;
+    if (t < 1.1) {
+      this.rolling -= dt;
+      if (this.rolling <= 0 && t > 0.5) {
+        this.rolling = 0.09;
+        this.puffs.add(
+          this.middle(0) - 0.95,
+          0.34,
+          -0.36,
+          smoke,
+          1.1,
+          0.25,
+          0.5,
+        );
+      }
+      return;
+    }
+    const s = t - 1.1;
+    this.out = Math.min(4.6, 0.9 * s * s + 0.5 * s);
+    if (t < 3.1) return;
+    const best = LEVELS[this.level]!.moves;
+    this.solved.set(
+      this.level,
+      Math.min(this.solved.get(this.level) ?? Infinity, this.game.moves),
+    );
+    this.phase = 'won';
+    playSound(this.game.moves <= best ? 'applause' : 'ui-confirm', {
+      strength: 0.6,
+    });
+  }
+
+  private draw(dt: number) {
+    const { game, drag, yard } = this;
+    const quick = this.pointing.still;
+    this.vehicles.forEach((v, k) => {
+      const want = drag?.k === k ? drag.at : game.at[k]!,
+        now = this.drawn[k]!;
+      const left = want - now;
+      const most = (dt / ROLL) * Math.max(1, Math.abs(left) * 1.4);
+      this.drawn[k] =
+        quick || drag?.k === k
+          ? now + left * (quick ? 1 : 1 - Math.exp(-dt * 26))
+          : now + Math.max(-most, Math.min(most, left));
+      const a = this.middle(k) + (k === 0 ? this.out : 0),
+        b = v.lane - HALF + 0.5;
+      const held =
+        drag?.k === k ||
+        Math.abs(left) > 0.02 ||
+        (k === 0 && this.phase !== 'play');
+      yard.place(k, v.flat ? a : b, v.flat ? b : a, held, dt);
+    });
+    // What is chosen, and where it can go.
+    const k = this.drag?.k ?? (this.hover >= 0 ? this.hover : this.selected);
+    const v = this.vehicles[k]!,
+      play = this.phase === 'play';
+    const a = this.middle(k),
+      b = v.lane - HALF + 0.5;
+    this.plate.visible = play;
+    this.plate.position.set(v.flat ? a : b, 0.012, v.flat ? b : a);
+    this.plate.scale.set(
+      v.flat ? v.length - 0.06 : 0.92,
+      1,
+      v.flat ? 0.92 : v.length - 0.06,
+    );
+    this.plateLook.color.set(k === this.selected ? '#ffc978' : '#ffffff');
+    const [lo, hi] = game.range(k);
+    this.arrows.forEach((m, i) => {
+      const s = i ? 1 : -1;
+      const tip = this.advice?.vehicle === k ? this.advice.to - game.at[k]! : 0;
+      m.visible =
+        play &&
+        !this.drag &&
+        (tip ? Math.sign(tip) === s : i ? hi > game.at[k]! : lo < game.at[k]!);
+      const beat = quick ? 0 : 0.05 * Math.sin(this.time * 5);
+      const c = a + s * (v.length / 2 + 0.22 + beat);
+      m.position.set(v.flat ? c : b, 0.02, v.flat ? b : c);
+      m.rotation.y = (v.flat ? 0 : -Math.PI / 2) + (i ? 0 : Math.PI);
+      m.scale.setScalar(tip ? 1.5 : 1);
+    });
+    this.arrowLook.color.set(
+      this.advice?.vehicle === k ? '#7dff9b' : '#ffffff',
+    );
+    this.yours.sprite.position.set(
+      this.middle(0) + this.out,
+      1.42 + (quick ? 0 : 0.04 * Math.sin(this.time * 2.4)),
+      -0.5,
+    );
+    this.pointing.cursor(
+      !play ? '' : this.drag ? 'grabbing' : this.hover >= 0 ? 'grab' : '',
+    );
+  }
+
+  private film(dt: number) {
+    this.shot.at.copy(VIEW.at).applyMatrix4(this.root.matrixWorld);
+    this.shot.look.copy(VIEW.look).applyMatrix4(this.root.matrixWorld);
+    this.pointing.film(dt, this.shot, 4, 0.72);
+  }
+
+  // ----------------------------------------------------------------- reading
+
+  private praise() {
+    const best = LEVELS[this.level]!.moves,
+      { moves } = this.game;
+    if (this.hints)
+      return `Out in ${moves} moves, with ${this.hints} ${this.hints === 1 ? 'hint' : 'hints'}. ${best} is the shortest way.`;
+    if (moves <= best)
+      return `Out in ${moves} moves. Nobody can do it in fewer!`;
+    return `Out in ${moves} moves. The shortest way needs ${best}.`;
+  }
+
+  hud(): MiniGameHud {
+    const { game, level } = this,
+      best = LEVELS[level]!.moves;
+    const last = level === LEVELS.length - 1;
+    return {
+      score: `Yard ${level + 1} of ${LEVELS.length}`,
+      status:
+        this.phase === 'leaving'
+          ? 'Chal pari! It runs.'
+          : this.message || 'Bikes and carts roll only forwards and backwards.',
+      help: 'Drag a bike with the mouse. Or: arrows (WASD) push the chosen one, arrows across it or Q E choose another. U takes back, H helps, R starts again. Esc leaves.',
+      ...(this.phase === 'won'
+        ? {
+            question: {
+              text: this.praise(),
+              options: [
+                last ? 'Back to the first yard' : 'Next yard',
+                'This one again',
+                'Enough for today',
+              ],
+            },
+          }
+        : {}),
+      board: this.panel(best, game.moves),
+    };
+  }
+  private panel(best: number, moves: number): BoardHud {
+    const mine = this.solved.get(this.level);
+    const play = this.phase === 'play';
+    return {
+      players: [
+        {
+          name: `${moves} ${moves === 1 ? 'move' : 'moves'}`,
+          note: `shortest way ${best}`,
+          color: '#b8191c',
+          active: play,
+        },
+        {
+          name: `${this.solved.size} freed`,
+          note: mine ? `your best here ${mine}` : 'this one not yet',
+          color: '#3d9950',
+          active: false,
+        },
+      ],
+      actions: [
+        { id: 'undo', label: 'Take back', key: 'U', disabled: !play || !moves },
+        { id: 'hint', label: 'Hint', key: 'H', disabled: !play },
+        {
+          id: 'again',
+          label: 'Start again',
+          key: 'R',
+          disabled: !play || !moves,
+        },
+        { id: 'back', label: 'Yard before', key: 'B' },
+        { id: 'next', label: 'Next yard', key: 'N' },
+      ],
+      say: this.message,
+      state: [
+        this.phase,
+        this.level,
+        moves,
+        this.game.at.join(''),
+        this.selected,
+      ].join('|'),
+    };
+  }
+
+  result(): MiniGameResult | undefined {
+    if (this.phase !== 'done') return undefined;
+    const n = this.solved.size;
+    const perfect = [...this.solved].filter(
+      ([k, m]) => m <= LEVELS[k]!.moves,
+    ).length;
+    return {
+      summary: `You freed the bike ${n === 1 ? 'once' : `from ${n} yards`}${perfect ? `, ${perfect === n ? 'always' : `${perfect} times`} in the fewest moves` : ''}`,
+      score: { solved: n, perfect },
+    };
+  }
+
+  dispose() {
+    this.pointing.dispose();
+    this.undoBody();
+    this.yours.dispose();
+    this.puffs.dispose();
+    this.yard.dispose();
+    this.plateLook.dispose();
+    this.arrowLook.dispose();
+    this.owned.forEach((g) => g.dispose());
+    this.root.removeFromParent();
+  }
+}
+
+export const parkingpuzzle: MiniGameDef = {
+  id: 'parkingpuzzle',
+  title: 'Free your motorbike',
+  modes: [
+    { id: 'first', label: 'From the first yard' },
+    { id: 'middle', label: 'Full yards' },
+    { id: 'hard', label: 'Friday evening' },
+  ],
+  start: (ctx, mode) =>
+    new ParkingSession(ctx, mode in STARTS ? (mode as ParkingMode) : 'first'),
+};

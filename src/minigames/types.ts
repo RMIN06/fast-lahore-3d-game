@@ -104,6 +104,8 @@ export interface MiniGameContext {
   shelves: string[];
   /** Games tables standing in the venue (chess, ludo). */
   tables?: GamesTable[];
+  /** Where E starts this game (counter, bike yard), if it has such a place. */
+  spot?: { position: Vec3; yaw: number };
   /** Draws the scene; table games use it for close-up shadows. */
   renderer?: WebGLRenderer;
 }

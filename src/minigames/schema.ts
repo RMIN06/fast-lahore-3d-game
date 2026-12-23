@@ -24,6 +24,8 @@ export const MINIGAME_IDS = [
   'quiz',
   'chess',
   'ludo',
+  'carrom',
+  'chairush',
 ] as const;
 export type MiniGameId = (typeof MINIGAME_IDS)[number];
 
@@ -44,12 +46,29 @@ export const minigamesSchema = z.strictObject({
             anywhere: z.enum(['campus', 'outdoors']).optional(),
             /** The real place is not known yet (docs/OPEN_QUESTIONS.md). */
             confidence: z.literal('placeholder').optional(),
+            /** A spot of its own in data/details (src/minigames/places.ts). */
+            place: z.enum(['lane', 'bike-yard']).optional(),
+            /** Pressing E here starts the game. */
+            spot: z
+              .strictObject({
+                label: z.string().min(1),
+                verb: z.string().min(1).default('Play'),
+                /** Which of the room's games tables, counting from 0. */
+                table: z.number().int().min(0).optional(),
+                /** Which counter of the room or area, and how far beside it (m). */
+                counter: z.number().int().min(0).optional(),
+                beside: z.number().default(0),
+                /** In a place: metres along and across. */
+                at: z.tuple([z.number(), z.number()]).optional(),
+              })
+              .optional(),
           })
           .refine(
             (v) =>
-              [v.area, v.space, v.spaceKind, v.anywhere].filter(Boolean)
-                .length === 1,
-            'A venue names exactly one of area, space, spaceKind or anywhere',
+              [v.area, v.space, v.spaceKind, v.anywhere, v.place].filter(
+                Boolean,
+              ).length === 1,
+            'A venue names exactly one of area, space, spaceKind, anywhere or place',
           ),
       }),
     )

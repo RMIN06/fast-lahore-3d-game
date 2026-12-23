@@ -45,6 +45,9 @@ export class Seat {
   private pending: THREE.Material[] = [];
   private draw?: (renderer: THREE.WebGLRenderer, first: boolean) => boolean;
   private turning = false;
+  /** 0 at the player's side of the table, 1 across from it; and where it goes. */
+  private side = 0;
+  private across = 0;
   /** The mouse is in use (not the keyboard). */
   mouse = false;
 
@@ -155,7 +158,17 @@ export class Seat {
   }
 
   private zoom(by: number) {
-    this.goal.far = THREE.MathUtils.clamp(this.goal.far + by, 0.42, 1.15);
+    this.goal.far = THREE.MathUtils.clamp(
+      this.goal.far + by,
+      0.42,
+      Math.max(1.15, this.home.far + 0.25),
+    );
+  }
+
+  /** Two players at one computer: look from the other side of the table. */
+  swap(across: boolean, atOnce = false) {
+    this.across = across ? 1 : 0;
+    if (atOnce) this.side = this.across;
   }
 
   private look(code: string): boolean {
@@ -182,6 +195,11 @@ export class Seat {
     this.camera.updateMatrixWorld();
     this.ray.setFromCamera(this.pointer, this.camera);
     return this.ray.ray.applyMatrix4(this.toTable);
+  }
+
+  /** The view stands still after changing sides. */
+  get settled() {
+    return Math.abs(this.across - this.side) < 0.02;
   }
 
   /** Mouse pointer over the board. */
@@ -230,15 +248,21 @@ export class Seat {
     const fov = 40,
       aspect = camera.aspect || 1.6,
       far = view.far * Math.max(1, 1.36 / aspect);
+    this.side += (this.across - this.side) * (1 - Math.exp(-dt * 4));
+    if (Math.abs(this.across - this.side) < 0.0005) this.side = this.across;
+    const round = this.side * Math.PI,
+      yaw = view.yaw + round;
+    const middle = this.middle.clone();
+    if (round) middle.applyAxisAngle(camera.up.set(0, 1, 0), round);
     const eye = new THREE.Vector3(
-      Math.sin(view.yaw) * Math.cos(view.pitch),
+      Math.sin(yaw) * Math.cos(view.pitch),
       Math.sin(view.pitch),
-      Math.cos(view.yaw) * Math.cos(view.pitch),
+      Math.cos(yaw) * Math.cos(view.pitch),
     )
       .multiplyScalar(far)
-      .add(this.middle)
+      .add(middle)
       .applyMatrix4(this.root.matrixWorld);
-    const at = this.middle.clone().applyMatrix4(this.root.matrixWorld);
+    const at = middle.applyMatrix4(this.root.matrixWorld);
     camera.up.set(0, 1, 0);
     camera.position.copy(eye);
     camera.lookAt(at);

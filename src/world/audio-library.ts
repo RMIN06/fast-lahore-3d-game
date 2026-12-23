@@ -3,6 +3,7 @@ import type { BallKind, BounceSurface } from '../systems/audio-events';
 import { level, seeded, tidy } from './audio-dsp';
 import type { Buf, Rng } from './audio-dsp';
 import * as games from './audio-synth-games';
+import * as life from './audio-synth-life';
 import * as nature from './audio-synth-nature';
 import * as places from './audio-synth-places';
 import { impulse, SPACES } from './audio-impulse';
@@ -89,6 +90,9 @@ export const GROUPS = [
   'cafe',
   'sports',
   'board',
+  'carrom',
+  'counter',
+  'moto',
 ] as const;
 export type Group = (typeof GROUPS)[number];
 
@@ -361,6 +365,37 @@ const HALF = { half: true };
       ]),
     ),
   );
+}
+{
+  const add = within('carrom');
+  add('carrom-flick', once(-29, 4, life.carromFlick));
+  add('carrom-hit', once(-28, 7, life.carromHit));
+  add('carrom-cushion', once(-28, 5, life.carromCushion));
+  add('carrom-pocket', once(-26, 4, life.carromPocket));
+}
+{
+  const add = within('counter');
+  add('tea-pour', once(-32, 3, life.pour));
+  add('tea-boil', once(-34, 3, life.boil));
+  add('tea-flame', once(-32, 2, life.flame));
+  add('tea-fry', once(-32, 3, life.fry));
+  add('tea-bottle', once(-31, 3, life.bottle));
+  add('tea-coins', once(-31, 4, life.coins));
+  add('tea-till', once(-29, 2, life.till));
+}
+{
+  const add = within('moto');
+  add('moto-kick', once(-28, 4, life.kick));
+  add('moto-cough', once(-26, 3, life.cough));
+  add('moto-start', once(-23, 2, life.start, { out: 0.2 }));
+  add('moto-idle', once(-27, 3, life.idle, { out: 0.2 }));
+  add('moto-fuel', once(-33, 2, life.fuel));
+  add('moto-lever', once(-32, 3, life.lever));
+  add('moto-spanner', once(-30, 3, life.spanner));
+  add('moto-spark', once(-31, 3, life.spark));
+  add('moto-chain', once(-30, 3, life.chainRattle));
+  add('moto-roll', once(-32, 4, life.roll));
+  add('moto-clunk', once(-28, 4, life.clunk));
 }
 
 export const namesOf = (group: Group): readonly string[] => groups.get(group)!;

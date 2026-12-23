@@ -1081,6 +1081,8 @@ function lounge(ctx: Ctx) {
     }
     gamesTable(ctx, 1.5, 3.4, 2);
     gamesTable(ctx, 1.5, -3.4, 4);
+    // The third table is the carrom table (data/minigames.json).
+    if (width > 14) gamesTable(ctx, 1.5, 6.1, 2);
   } else {
     // Two facing pairs of sofas, game tables at the far end.
     range(4).forEach((c) => {

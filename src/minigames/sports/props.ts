@@ -44,7 +44,7 @@ import { BALLS } from './flight';
 // hit with the +Z side.
 
 type RGB = number;
-const rot = (x = 0, y = 0, z = 0) =>
+export const rot = (x = 0, y = 0, z = 0) =>
   new Matrix4()
     .makeRotationX(x)
     .premultiply(new Matrix4().makeRotationY(y))
@@ -77,7 +77,7 @@ export function piece(
   return flat;
 }
 
-const fuse = (parts: BufferGeometry[]): BufferGeometry => {
+export const fuse = (parts: BufferGeometry[]): BufferGeometry => {
   const g = mergeGeometries(parts);
   parts.forEach((p) => p.dispose());
   if (!g) throw new Error('Sports equipment could not be merged');
@@ -120,13 +120,16 @@ export function loft(rings: Vector3[][], crease = 0.6): BufferGeometry {
   return soft;
 }
 
-const lathe = (rows: readonly (readonly [number, number])[], around = 12) =>
+export const lathe = (
+  rows: readonly (readonly [number, number])[],
+  around = 12,
+) =>
   new LatheGeometry(
     rows.map(([r, y]) => new Vector2(r, y)),
     around,
   );
 
-const tube = (
+export const tube = (
   points: readonly (readonly [number, number, number])[],
   r: number,
   closed = false,
@@ -145,7 +148,7 @@ const tube = (
   );
 
 /** Straight bar between two points. */
-function rod(
+export function rod(
   a: readonly [number, number, number],
   b: readonly [number, number, number],
   r: number,
