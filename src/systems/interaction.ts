@@ -58,7 +58,7 @@ export function approach(
   const fx = -Math.sin(f.yaw),
     fz = -Math.cos(f.yaw);
   const behind =
-    f.kind && ['seat', 'pc', 'bench', 'prayer', 'bay', 'rack'].includes(f.kind);
+    f.kind && ['seat', 'pc', 'prayer', 'bay', 'rack'].includes(f.kind);
   const s = behind ? -distance : distance;
   const position: Vec3 = [
     f.position[0] + fx * s,

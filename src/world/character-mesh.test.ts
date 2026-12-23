@@ -1,76 +1,137 @@
-import { expect, test } from 'vitest';
-import { Box3, Vector3 } from 'three';
+import { beforeAll, expect, test } from 'vitest';
+import type { SkinnedMesh } from 'three';
+import { Vector3 } from 'three';
 import {
   CharacterRig,
-  characterGeometry,
+  personFor,
+  readPose,
   triangleCount,
 } from './character-mesh';
+import type { Reading } from './character-mesh';
 import { DEFAULT_AVATAR, HAIR_STYLES } from '../systems/save';
-import { CharacterAnimator, proportions } from '../systems/character';
+import {
+  ANIMATIONS,
+  CharacterAnimator,
+  gaits,
+  locomotionPose,
+  proportions,
+  statePose,
+} from '../systems/character';
+import { PEOPLE } from '../realism/people';
+import { realClips, standIn, useStandIns } from '../realism/people-fixture';
+import type { ClipSet } from '../realism/people-clips';
+
+let clips: ClipSet;
+beforeAll(() => {
+  clips = realClips();
+  useStandIns(clips);
+});
 
 test.each(['male', 'female'] as const)(
-  '%s: three LODs with decreasing detail',
+  '%s: three LODs with decreasing detail, known before loading',
   (body) => {
-    const counts = ([0, 1, 2] as const).map((l) =>
-      triangleCount(characterGeometry(body, DEFAULT_AVATAR, l)),
-    );
+    const rig = new CharacterRig(body, { ...DEFAULT_AVATAR });
+    const counts = rig.levels.map((l) => triangleCount(l.geometry));
+    expect(counts).toHaveLength(3);
     expect(counts[0]).toBeGreaterThan(counts[1]!);
     expect(counts[1]).toBeGreaterThan(counts[2]!);
-    expect(counts[0]).toBeLessThan(25_000); // ASSET_PIPELINE: 15–25k for full models
-    const rig = new CharacterRig(body, DEFAULT_AVATAR);
-    expect(rig.lod.levels.map((l) => l.distance)).toEqual([0, 12, 35]);
-    // One skinned mesh (one draw call) per level, all sharing one skeleton.
-    expect(new Set(rig.levels.map((m) => m.skeleton))).toHaveProperty(
-      'size',
-      1,
-    );
+    expect(counts[0]).toBeLessThanOrEqual(12_000);
+    expect(rig.lod.levels.map((l) => l.distance)).toEqual([0, 7, 22]);
+    // Hiding all but one level pins it; showing them all frees it again.
+    rig.levels.forEach((l, i) => (l.visible = i === 1));
+    expect(rig.forceLevel).toBe(1);
+    rig.levels.forEach((l) => (l.visible = true));
+    expect(rig.forceLevel).toBeUndefined();
     rig.dispose();
   },
 );
+
+test('every saved avatar has a person: hair and body choose, heights fit', () => {
+  const used = new Set<string>();
+  for (const body of ['male', 'female'] as const)
+    for (const hair of HAIR_STYLES) {
+      const id = personFor(body, { ...DEFAULT_AVATAR, hair });
+      used.add(id);
+      expect(id.startsWith(body === 'male' ? 'student_m' : 'student_f')).toBe(
+        true,
+      );
+      expect(
+        Math.abs(PEOPLE[id].height - proportions(body).height),
+      ).toBeLessThan(0.09);
+    }
+  expect(used.size).toBe(8);
+});
+
+test('outfit and skin tone travel in the bone texture', () => {
+  const tints = (look: Partial<typeof DEFAULT_AVATAR>) => {
+    const rig = new CharacterRig('female', { ...DEFAULT_AVATAR, ...look });
+    rig.attach(standIn(clips), clips);
+    const mesh = rig.group.children[0] as SkinnedMesh;
+    const data = mesh.skeleton.boneTexture!.image.data as unknown as number[];
+    const out = Array.from(data.slice(15 * 64, 15 * 64 + 8));
+    rig.dispose();
+    return out;
+  };
+  const base = tints({});
+  const outfit = tints({ outfitColor: '#a5473a' });
+  const skin = tints({ skinTone: '#7a4e33' });
+  expect(outfit.slice(0, 3)).not.toEqual(base.slice(0, 3));
+  expect(outfit.slice(4)).toEqual(base.slice(4));
+  expect(skin.slice(0, 4)).toEqual(base.slice(0, 4));
+  // Darker than the default tone in every channel.
+  for (let k = 4; k < 7; k += 1) expect(skin[k]).toBeLessThan(base[k]!);
+});
+
+test('computed poses are read back as the state that made them', () => {
+  const out: Reading = { state: 'idle', phase: 0 };
+  for (const body of ['male', 'female'] as const) {
+    const p = proportions(body);
+    for (const state of ANIMATIONS.filter((s) => s !== 'walk' && s !== 'run'))
+      for (const t of [0.2, 0.35, 0.5, 0.65])
+        // A kick is only recognisable once the leg swings forward.
+        if (state !== 'kick' || t > 0.35)
+          expect(readPose(statePose(p, state, t), out).state).toBe(state);
+    for (const gait of ['walk', 'run'] as const)
+      for (let phase = 0.02; phase < 1; phase += 0.07) {
+        readPose(locomotionPose(p, gaits(p)[gait], phase), out);
+        expect(out.state).toBe(gait);
+        const off = Math.abs(out.phase - phase);
+        expect(Math.min(off, 1 - off)).toBeLessThan(0.15);
+      }
+  }
+});
 
 test.each(['male', 'female'] as const)(
-  '%s: rest height matches the avatar and posing moves the skinned mesh',
+  '%s: a rig driven by poses sits down like one driven by states',
   (body) => {
-    const geometry = characterGeometry(body, DEFAULT_AVATAR, 0);
-    geometry.computeBoundingBox();
-    const height = geometry.boundingBox!.max.y;
-    expect(Math.abs(height - proportions(body).height)).toBeLessThan(0.05);
-    expect(geometry.boundingBox!.min.y).toBeCloseTo(0, 2);
-    const rig = new CharacterRig(body, DEFAULT_AVATAR);
+    const rig = new CharacterRig(body, { ...DEFAULT_AVATAR });
+    rig.attach(standIn(clips), clips);
+    const head = new Vector3();
+    rig.joint('head', head);
+    const standing = head.y;
     const animator = new CharacterAnimator(proportions(body));
-    rig.applyPose(
-      animator.update({ distance: 0, dt: 0.1, grounded: true, action: 'sit' }),
-    );
-    for (let i = 0; i < 30; i += 1)
-      rig.applyPose(
-        animator.update({
-          distance: 0,
-          dt: 0.05,
-          grounded: true,
-          action: 'sit',
-        }),
-      );
-    rig.group.updateMatrixWorld(true);
-    const box = new Box3().setFromObject(rig.levels[0]!, true);
-    // Sitting lowers the head well below standing height.
-    expect(box.max.y).toBeLessThan(proportions(body).height - 0.3);
-    expect(box.getSize(new Vector3()).y).toBeGreaterThan(0.8);
+    const now = performance.now.bind(performance);
+    let clock = 1000;
+    performance.now = () => clock;
+    try {
+      for (let i = 0; i < 80; i += 1) {
+        clock += 50;
+        rig.level = 0;
+        rig.applyPose(
+          animator.update({
+            distance: 0,
+            dt: 0.05,
+            grounded: true,
+            action: 'sit',
+          }),
+        );
+      }
+    } finally {
+      performance.now = now;
+    }
+    rig.joint('head', head);
+    expect(head.y).toBeLessThan(standing - 0.3);
+    expect(head.y).toBeGreaterThan(0.9);
     rig.dispose();
   },
 );
-
-test('hair options change the geometry; outfit and skin change vertex colours', () => {
-  const base = characterGeometry('female', DEFAULT_AVATAR, 0);
-  for (const hair of HAIR_STYLES.filter((h) => h !== DEFAULT_AVATAR.hair)) {
-    const g = characterGeometry('female', { ...DEFAULT_AVATAR, hair }, 0);
-    expect(triangleCount(g)).not.toBe(triangleCount(base));
-  }
-  const recoloured = characterGeometry(
-    'female',
-    { ...DEFAULT_AVATAR, outfitColor: '#a5473a', skinTone: '#7a4e33' },
-    0,
-  );
-  const a = base.getAttribute('color').array,
-    b = recoloured.getAttribute('color').array;
-  expect([...a].some((v, i) => Math.abs(v - b[i]!) > 0.05)).toBe(true);
-});

@@ -1,0 +1,567 @@
+{
+  "note": "Exterior details of the six blocks. Heights and widths are read off the owner's photos by eye (door = about 2.1 m), so they are estimates, not survey data. Positions marked placeholder are guesses.",
+  "confidence": "estimated",
+  "source": "owner photos in reference/user-photos and reference/maps-gallery-notes.md",
+  "styles": {
+    "hall": {
+      "top": 9.3,
+      "plinth": 0.6,
+      "pitch": 1.62,
+      "bands": [2.56, 6.34],
+      "parapet": "scallop",
+      "scallop": 0.75,
+      "stubs": 0,
+      "registers": [
+        {
+          "z": [0.6, 8.1],
+          "recess": 1.26,
+          "rows": [
+            { "kind": "rect", "w": 0.86, "sill": 1.35, "head": 3.05 },
+            {
+              "kind": "arch",
+              "w": 0.84,
+              "sill": 4.95,
+              "head": 6.2,
+              "rise": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    "teaching": {
+      "top": 12.2,
+      "plinth": 0.6,
+      "pitch": 1.95,
+      "bands": [2.45, 6.3, 9.75],
+      "parapet": "plain",
+      "stubs": 3.6,
+      "registers": [
+        {
+          "z": [0.6, 7.5],
+          "recess": 1.5,
+          "rows": [
+            { "kind": "rect", "w": 1.02, "sill": 0.9, "head": 3.0 },
+            { "kind": "arch", "w": 1.0, "sill": 4.75, "head": 6.1, "rise": 0.6 }
+          ]
+        },
+        {
+          "z": [8.4, 11.1],
+          "recess": 1.62,
+          "group": 6,
+          "rows": [
+            {
+              "kind": "jali",
+              "w": 0.86,
+              "sill": 8.75,
+              "head": 10.0,
+              "rise": 0.55
+            }
+          ]
+        }
+      ]
+    },
+    "civil": {
+      "top": 11.2,
+      "plinth": 0.6,
+      "pitch": 2.05,
+      "bands": [2.3, 5.9, 9.3],
+      "parapet": "plain",
+      "stubs": 7.5,
+      "registers": [
+        {
+          "z": [0.6, 6.9],
+          "recess": 1.55,
+          "rows": [
+            { "kind": "rect", "w": 1.05, "sill": 1.0, "head": 2.9 },
+            { "kind": "rect", "w": 1.05, "sill": 4.5, "head": 6.4 }
+          ]
+        },
+        {
+          "z": [7.6, 10.4],
+          "recess": 1.55,
+          "rows": [{ "kind": "rect", "w": 1.05, "sill": 7.95, "head": 9.95 }]
+        }
+      ]
+    },
+    "modern": {
+      "top": 15.6,
+      "bands": [2.9, 6.8, 10.7],
+      "parapet": "plain",
+      "stubs": 0,
+      "pitch": 6,
+      "plinth": 0.45,
+      "registers": []
+    }
+  },
+  "blocks": {
+    "A": {
+      "style": "hall",
+      "sign": "BLOCK B",
+      "portals": [
+        {
+          "id": "gate5",
+          "kind": "gate",
+          "whole": true,
+          "edge": [
+            [22.31, 56.98],
+            [12.72, 60.21]
+          ],
+          "half": 4.45,
+          "height": 10.5,
+          "sign": "BLOCK B",
+          "signSide": 1,
+          "steps": true,
+          "door": 1.9,
+          "confidence": "traced"
+        },
+        {
+          "id": "courtyard",
+          "entry": "main",
+          "kind": "court",
+          "whole": true,
+          "edge": [
+            [16.84, 77.18],
+            [27.65, 73.49]
+          ],
+          "half": 4.75,
+          "height": 10.5,
+          "sign": "BLOCK B",
+          "signSide": -1,
+          "steps": false,
+          "door": 1.9,
+          "confidence": "traced"
+        }
+      ],
+      "turrets": [
+        [44.38, 50.7],
+        [-11.01, 69.9],
+        [-19.86, 82.52],
+        [-13.63, 99.79],
+        [-1.58, 96.05],
+        [53.46, 76.67],
+        [65.01, 72.75]
+      ],
+      "axisDomes": {
+        "portal": "courtyard",
+        "confidence": "estimated",
+        "note": "Symmetric about the courtyard portal axis as in the rain photos; the satellite positions were about 4 m further east.",
+        "list": [
+          { "across": 0, "back": 8.9, "r": 4.05, "top": 17.6 },
+          { "across": -6.0, "back": 5.0, "r": 2.15, "top": 14.3 },
+          { "across": 6.0, "back": 5.0, "r": 2.15, "top": 14.3 },
+          { "across": -6.0, "back": 12.8, "r": 2.15, "top": 14.3 },
+          { "across": 6.0, "back": 12.8, "r": 2.15, "top": 14.3 }
+        ]
+      },
+      "domes": [
+        {
+          "at": [-6.6, 75.6],
+          "r": 2.2,
+          "top": 13.4,
+          "confidence": "placeholder"
+        },
+        {
+          "at": [53.98, 54.09],
+          "r": 1.95,
+          "top": 13.2,
+          "confidence": "placeholder"
+        }
+      ],
+      "features": [
+        {
+          "kind": "archglass",
+          "edge": [
+            [45.63, 54.36],
+            [48.99, 53.22]
+          ],
+          "confidence": "placeholder"
+        },
+        {
+          "kind": "screen",
+          "edge": [
+            [44.38, 50.7],
+            [45.63, 54.36]
+          ],
+          "confidence": "placeholder"
+        },
+        {
+          "kind": "niche",
+          "edge": [
+            [-11.01, 69.9],
+            [-9.41, 74.61]
+          ],
+          "confidence": "placeholder"
+        }
+      ],
+      "lowArches": [
+        [
+          [-19.86, 82.52],
+          [-13.63, 99.79]
+        ]
+      ],
+      "portico": {
+        "back": [
+          [50.56, 57.85],
+          [58.98, 54.97]
+        ],
+        "depth": 4.9,
+        "floor": 0.3,
+        "confidence": "placeholder",
+        "note": "Covered twin spiral stair. Seen in photos beside the library and this block; the exact place is a guess."
+      },
+      "acRuns": [
+        {
+          "edge": [
+            [22.66, 58.05],
+            [44.38, 50.7]
+          ],
+          "from": 4.0,
+          "to": 18.0,
+          "n": 4,
+          "confidence": "placeholder"
+        },
+        {
+          "edge": [
+            [-11.01, 69.9],
+            [13.23, 61.69]
+          ],
+          "from": 6.0,
+          "to": 20.0,
+          "n": 3,
+          "confidence": "placeholder"
+        }
+      ],
+      "tanks": [
+        [36.0, 60.5],
+        [38.4, 59.7],
+        [2.0, 71.5]
+      ],
+      "canopies": [],
+      "huts": []
+    },
+    "B": {
+      "style": "civil",
+      "sign": "BLOCK A",
+      "portals": [
+        {
+          "id": "west",
+          "entry": "main",
+          "kind": "cream",
+          "edge": [
+            [49.27, -17.82],
+            [68.09, 45.0]
+          ],
+          "half": 4.2,
+          "height": 12.4,
+          "shoulder": 4.4,
+          "sign": "BLOCK A",
+          "signSide": 1,
+          "balcony": "ledge",
+          "doorKind": "wood",
+          "door": 2.2,
+          "niche": true,
+          "confidence": "estimated"
+        }
+      ],
+      "plain": [
+        [
+          [76.33, 49.1],
+          [94.97, 43.45]
+        ]
+      ],
+      "turrets": [],
+      "domes": [],
+      "features": [],
+      "lowArches": [],
+      "acRuns": [
+        {
+          "edge": [
+            [94.97, 43.45],
+            [74.83, -21.18]
+          ],
+          "from": 6,
+          "to": 50,
+          "n": 10,
+          "confidence": "placeholder"
+        }
+      ],
+      "tanks": [
+        [72, 0],
+        [74.2, 7]
+      ],
+      "canopies": [],
+      "huts": [
+        { "at": [66, -8], "size": [5, 4, 2.6] },
+        { "at": [82, 30], "size": [6, 4, 2.6] }
+      ]
+    },
+    "C": {
+      "style": "teaching",
+      "sign": "BLOCK C",
+      "portals": [
+        {
+          "id": "courtyard",
+          "entry": "main",
+          "kind": "cream",
+          "edge": [
+            [6.66, 122.42],
+            [-1.58, 96.05]
+          ],
+          "half": 4.2,
+          "height": 13.4,
+          "shoulder": 2.6,
+          "sign": "BLOCK C",
+          "signSide": 1,
+          "balcony": "ledge",
+          "medallion": true,
+          "doorKind": "wood",
+          "door": 2.0,
+          "confidence": "estimated",
+          "note": "Stands at the entry in campus.json: where the courtyard path axis meets this wall, as in the photos."
+        }
+      ],
+      "skip": [
+        [
+          [6.66, 122.42],
+          [14.05, 146.07]
+        ]
+      ],
+      "turrets": [],
+      "domes": [],
+      "features": [],
+      "lowArches": [],
+      "acRuns": [
+        {
+          "edge": [
+            [6.66, 122.42],
+            [-1.58, 96.05]
+          ],
+          "from": 1.2,
+          "to": 10.6,
+          "n": 7,
+          "confidence": "estimated"
+        }
+      ],
+      "tanks": [
+        [-17, 150],
+        [-14.5, 149.2]
+      ],
+      "canopies": [
+        {
+          "a": [-16, 105.5],
+          "b": [-6, 134],
+          "width": 8.5,
+          "confidence": "estimated"
+        },
+        {
+          "a": [-12, 150],
+          "b": [8, 143],
+          "width": 7,
+          "confidence": "estimated"
+        }
+      ],
+      "huts": [{ "at": [1, 128], "size": [5, 4, 2.6] }]
+    },
+    "D": {
+      "style": "teaching",
+      "sign": "BLOCK D",
+      "portals": [
+        {
+          "id": "courtyard",
+          "entry": "main",
+          "kind": "cream",
+          "whole": true,
+          "edge": [
+            [37.57, 110.01],
+            [27.8, 113.4]
+          ],
+          "half": 4.3,
+          "height": 13.4,
+          "shoulder": 0,
+          "sign": "BLOCK D",
+          "signSide": 1,
+          "balcony": "ledge",
+          "doorKind": "glass",
+          "door": 2.0,
+          "confidence": "traced"
+        }
+      ],
+      "skip": [
+        [
+          [6.66, 122.42],
+          [14.05, 146.07]
+        ]
+      ],
+      "turrets": [],
+      "domes": [],
+      "features": [],
+      "lowArches": [],
+      "acRuns": [
+        {
+          "edge": [
+            [37.69, 111.33],
+            [68.22, 100.6]
+          ],
+          "from": 3.5,
+          "to": 26,
+          "n": 10,
+          "confidence": "estimated"
+        },
+        {
+          "edge": [
+            [28.33, 114.92],
+            [6.66, 122.42]
+          ],
+          "from": 4,
+          "to": 19,
+          "n": 6,
+          "confidence": "estimated"
+        }
+      ],
+      "tanks": [
+        [33, 131],
+        [35.4, 130.2]
+      ],
+      "canopies": [
+        {
+          "a": [44, 121.5],
+          "b": [70, 112.4],
+          "width": 10,
+          "confidence": "estimated"
+        },
+        {
+          "a": [12, 131.5],
+          "b": [28, 126],
+          "width": 9,
+          "confidence": "estimated"
+        }
+      ],
+      "huts": [{ "at": [36.5, 121], "size": [6, 5, 2.6] }]
+    },
+    "E": {
+      "style": "hall",
+      "sign": "BLOCK E",
+      "portals": [
+        {
+          "id": "library",
+          "entry": "main",
+          "kind": "library",
+          "edge": [
+            [76.79, 72.67],
+            [77.45, 76.26]
+          ],
+          "half": 3.9,
+          "height": 9.3,
+          "depth": 3.4,
+          "sign": "BLOCK E",
+          "signSide": 1,
+          "letters": "LIBRARY",
+          "door": 1.9,
+          "confidence": "estimated",
+          "note": "Flat front standing on the rounded west bulge of the traced outline."
+        }
+      ],
+      "plain": [
+        [
+          [95.61, 44.72],
+          [81.98, 49.45]
+        ],
+        [
+          [78.21, 69.49],
+          [76.79, 72.67]
+        ],
+        [
+          [77.45, 76.26],
+          [79.18, 78.75]
+        ]
+      ],
+      "turrets": [
+        [80.37, 58.53],
+        [81.65, 68.3],
+        [90.8, 94.17],
+        [110.92, 88.72]
+      ],
+      "domes": [
+        {
+          "at": [84.6, 72.8],
+          "r": 2.65,
+          "top": 14.4,
+          "confidence": "estimated"
+        }
+      ],
+      "features": [],
+      "lowArches": [],
+      "acRuns": [
+        {
+          "edge": [
+            [95.61, 44.72],
+            [110.92, 88.72]
+          ],
+          "from": 6,
+          "to": 38,
+          "n": 8,
+          "confidence": "placeholder"
+        }
+      ],
+      "tanks": [
+        [99, 80],
+        [101.3, 79.3]
+      ],
+      "canopies": [],
+      "huts": []
+    },
+    "F": {
+      "style": "modern",
+      "sign": "BLOCK F",
+      "portals": [
+        {
+          "id": "west",
+          "kind": "modern",
+          "edge": [
+            [101.49, 185.02],
+            [106.57, 201.73]
+          ],
+          "half": 8.6,
+          "height": 18.6,
+          "sign": "BLOCK F",
+          "signSide": -1,
+          "door": 3.0,
+          "confidence": "estimated",
+          "note": "The big brick portal seen from the car park and the ground."
+        },
+        {
+          "id": "north",
+          "entry": "main",
+          "kind": "side",
+          "edge": [
+            [134.37, 149.95],
+            [106.57, 155.41]
+          ],
+          "door": 2.4,
+          "confidence": "placeholder"
+        }
+      ],
+      "turrets": [],
+      "domes": [],
+      "features": [],
+      "lowArches": [],
+      "acRuns": [],
+      "balconySides": [
+        [
+          [153.45, 214.45],
+          [134.37, 149.95]
+        ]
+      ],
+      "tanks": [
+        [128, 180],
+        [130.6, 179.2],
+        [133, 178.4]
+      ],
+      "canopies": [],
+      "huts": [
+        { "at": [118, 172], "size": [9, 6, 3] },
+        { "at": [128, 205], "size": [9, 6, 3] }
+      ]
+    }
+  }
+}

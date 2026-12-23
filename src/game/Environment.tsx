@@ -1,251 +1,215 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { presetOf } from '../systems/presets';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Sky, Stars } from '@react-three/drei';
 import {
-  AdditiveBlending,
-  CircleGeometry,
   Color,
-  CylinderGeometry,
-  DirectionalLight,
-  Fog,
-  Group,
-  HemisphereLight,
-  InstancedMesh,
-  Matrix4,
-  Mesh,
-  MeshBasicMaterial,
-  MeshStandardMaterial,
+  FogExp2,
   Object3D,
-  SphereGeometry,
+  PMREMGenerator,
+  Scene,
+  Vector3,
 } from 'three';
-import type { ShaderMaterial } from 'three';
-import type { Sky as SkyMesh } from 'three-stdlib';
+import type {
+  DirectionalLight,
+  HemisphereLight,
+  WebGLRenderTarget,
+} from 'three';
 import { loadedCampus } from '../world/campus';
-import {
-  buildingMasses,
-  campusBounds,
-  lampPositions,
-  windowBands,
-} from '../systems/campus-geometry';
-import { windowBandGeometry, windowPaneTexture } from '../world/campus-meshes';
-import { lightingAt } from '../systems/time';
-import type { Lighting } from '../systems/time';
+import { campusBounds } from '../systems/campus-geometry';
+import { presetOf } from '../systems/presets';
+import { skyAt } from '../systems/sky';
+import type { SkyLook } from '../systems/sky';
 import { gameClock, useClockStore } from '../state/clock-store';
 import { usePlayerStore } from '../state/player-store';
 import { useAppStore } from '../state/app-store';
+import { useSceneStore } from '../state/scene-store';
 import { useWorldStore } from '../state/world-store';
+import { air, installHaze, makeSky } from '../realism/atmosphere';
+import { sharedMaterial } from '../realism/world';
 
-// M5 time of day: sky, sun (with shadows), moon, stars, fog, exposure, lamp
-// posts and window glow, all driven by the game clock.
+// Time of day: sky, sun or moon with shadows, haze, reflections and exposure,
+// all driven by the game clock. Shaders read the shared `air` values.
 
-const SHADOW_EXTENT = 80;
-const LAMP_HEIGHT = 4.2;
-const GLASS = new Color('#26313a');
-const WARM = new Color('#ffd27a');
-const LAMP_OFF = new Color('#5c5a52');
+installHaze();
+
+const SHADOW_EXTENT = 55;
+const LAMP_COLOR = new Color(1, 0.62, 0.28);
+/** Game minutes between two refreshes of the reflection image. */
+const REFLECTION_MINUTES = 12;
 
 export function Environment() {
-  const { campus } = loadedCampus;
   const { gl, scene } = useThree();
-  const setDpr = useThree((s) => s.setDpr);
   const graphics = useAppStore((s) => s.settings.graphics);
-  const { center, size } = useMemo(() => campusBounds(campus), [campus]);
+  const step = useSceneStore((s) => s.step);
+  const center = useMemo(() => campusBounds(loadedCampus.campus).center, []);
   const sun = useRef<DirectionalLight>(null);
-  const moonLight = useRef<DirectionalLight>(null);
   const hemisphere = useRef<HemisphereLight>(null);
-  const sky = useRef<SkyMesh>(null);
-  const stars = useRef<Group>(null);
-  const moon = useRef<Mesh>(null);
-  const lastQuarter = useRef(-1);
-  const publishTimer = useRef(0);
-  const lighting = useRef<Lighting>(lightingAt(gameClock.minutes));
-
-  // Graphics preset (settings): resolution scale and sun shadow quality.
-  useEffect(() => {
-    const ratio = window.devicePixelRatio || 1;
-    const preset = presetOf(graphics);
-    setDpr(Math.min(ratio, preset.dprMax));
-    const light = sun.current;
-    if (light) {
-      const size = preset.shadowMapSize;
-      light.shadow.mapSize.set(size, size);
-      light.shadow.map?.dispose();
-      light.shadow.map = null;
-    }
-    lastQuarter.current = -1; // re-apply lighting (shadows on/off)
-  }, [graphics, setDpr]);
-
+  const state = useRef({
+    quarter: -1,
+    publish: 0,
+    frame: 0,
+    /** How strong the sun's shadows are, 0..1. */
+    shade: 0,
+    reflected: -999,
+    look: skyAt(gameClock.minutes) as SkyLook,
+    ahead: new Vector3(),
+  });
   const target = useMemo(() => new Object3D(), []);
-  const fog = useMemo(() => new Fog('#b9d2e6', 120, size * 3), [size]);
+  const fog = useMemo(() => new FogExp2('#ccc4b8', 0.004), []);
+  const sky = useMemo(makeSky, []);
+
   useEffect(() => {
     scene.fog = fog;
     scene.add(target);
+    // The sky is drawn last and leaves keep the alpha they find: start from an opaque picture.
+    gl.setClearAlpha(1);
     return () => {
       scene.fog = null;
       scene.remove(target);
     };
-  }, [scene, fog, target]);
+  }, [gl, scene, fog, target]);
 
-  // Window bands and lamp posts are built once from campus data.
-  const windows = useMemo(() => {
-    const geometry = windowBandGeometry(windowBands(buildingMasses(campus)));
-    const material = new MeshBasicMaterial({
-      color: GLASS.clone(),
-      alphaMap: windowPaneTexture(),
-      transparent: true,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-    });
-    return { geometry, material };
-  }, [campus]);
-  const lamps = useMemo(() => {
-    const points = lampPositions(campus);
-    const pole = new InstancedMesh(
-      new CylinderGeometry(0.06, 0.08, LAMP_HEIGHT, 6),
-      new MeshStandardMaterial({ color: '#2f3338', roughness: 0.7 }),
-      points.length,
-    );
-    const head = new InstancedMesh(
-      new SphereGeometry(0.28, 10, 8),
-      new MeshBasicMaterial({ color: LAMP_OFF.clone() }),
-      points.length,
-    );
-    const pool = new InstancedMesh(
-      new CircleGeometry(6, 24).rotateX(-Math.PI / 2),
-      new MeshBasicMaterial({
-        color: WARM.clone(),
-        transparent: true,
-        opacity: 0,
-        blending: AdditiveBlending,
-        depthWrite: false,
-      }),
-      points.length,
-    );
-    const m = new Matrix4();
-    points.forEach(([x, z], i) => {
-      pole.setMatrixAt(i, m.makeTranslation(x, LAMP_HEIGHT / 2, z));
-      head.setMatrixAt(i, m.makeTranslation(x, LAMP_HEIGHT + 0.2, z));
-      pool.setMatrixAt(i, m.makeTranslation(x, 0.14, z));
-    });
-    pole.castShadow = true;
-    pole.name = 'lamp-poles';
-    head.name = 'lamp-heads';
-    pool.name = 'lamp-pools';
-    return { pole, head, pool, count: points.length };
-  }, [campus]);
-  useEffect(
-    () => () => {
-      windows.geometry.dispose();
-      windows.material.alphaMap?.dispose();
-      windows.material.dispose();
-      for (const mesh of [lamps.pole, lamps.head, lamps.pool]) {
-        mesh.geometry.dispose();
-        (mesh.material as MeshBasicMaterial).dispose();
-        mesh.dispose();
-      }
-    },
-    [windows, lamps],
-  );
+  // Reflections and soft sky light come from the same sky shader.
+  const reflect = useMemo(() => {
+    const generator = new PMREMGenerator(gl);
+    const room = new Scene();
+    room.add(makeSky());
+    let image: WebGLRenderTarget | undefined;
+    return {
+      refresh() {
+        const next = generator.fromScene(room, 0, 0.1, 1000);
+        scene.environment = next.texture;
+        image?.dispose();
+        image = next;
+      },
+      dispose() {
+        scene.environment = null;
+        image?.dispose();
+        generator.dispose();
+      },
+    };
+  }, [gl, scene]);
+  useEffect(() => () => reflect.dispose(), [reflect]);
 
-  useFrame((_, delta) => {
-    gameClock.advance(Math.min(delta, 0.25));
-    publishTimer.current += delta;
-    if (publishTimer.current >= 0.25) {
-      publishTimer.current = 0;
+  useEffect(() => {
+    const light = sun.current;
+    const size = presetOf(graphics).shadowMapSize;
+    if (light && light.shadow.mapSize.x !== size) {
+      light.shadow.mapSize.set(size, size);
+      light.shadow.map?.dispose();
+      light.shadow.map = null;
+    }
+    gl.shadowMap.autoUpdate = false;
+    gl.shadowMap.needsUpdate = true;
+    state.current.quarter = -1; // apply shadows on or off again
+    return () => {
+      gl.shadowMap.autoUpdate = true;
+    };
+  }, [gl, graphics, step]);
+
+  useFrame(({ camera }, delta) => {
+    const s = state.current;
+    // The day waits behind the loading screen.
+    if (useSceneStore.getState().worldReady)
+      gameClock.advance(Math.min(delta, 0.25));
+    s.publish += delta;
+    if (s.publish >= 0.25) {
+      s.publish = 0;
       useClockStore.getState().publish();
     }
+    const quality = presetOf(graphics);
+    const inside = Boolean(useWorldStore.getState().location.buildingId);
 
-    // Recompute lighting only when game time moves by a quarter minute.
-    const quarter =
-      Math.floor(gameClock.minutes * 4) +
-      (useWorldStore.getState().location.buildingId ? 0.5 : 0);
-    if (quarter !== lastQuarter.current) {
-      lastQuarter.current = quarter;
-      lighting.current = lightingAt(gameClock.minutes);
-      const l = lighting.current;
-      const d = l.sun.direction;
-      if (hemisphere.current) {
-        // Interiors keep consistent artificial lighting (GAMEPLAY_SPEC §4).
-        const inside = Boolean(useWorldStore.getState().location.buildingId);
-        hemisphere.current.color.set(inside ? '#fff4e0' : l.ambientColor);
-        hemisphere.current.groundColor.set(inside ? '#cfc6b4' : l.groundColor);
-        hemisphere.current.intensity = inside
-          ? Math.max(1.5, l.ambientIntensity)
-          : l.ambientIntensity;
-      }
-      fog.color.set(l.fogColor);
+    // The sky only changes when game time moves by a quarter minute.
+    const quarter = Math.floor(gameClock.minutes * 4) + (inside ? 0.5 : 0);
+    if (quarter !== s.quarter) {
+      s.quarter = quarter;
+      const l = (s.look = skyAt(gameClock.minutes));
+      air.uHorizon.value.setRGB(...l.horizon);
+      air.uMiddle.value.setRGB(...l.middle);
+      air.uZenith.value.setRGB(...l.zenith);
+      air.uSunColor.value.setRGB(...l.light);
+      air.uSunDir.value.set(...l.direction);
+      air.uDay.value = l.day;
+      air.uStars.value = l.stars;
+      fog.color.setRGB(...l.horizon);
+      fog.density = Math.max(l.haze, 1.9 / quality.viewDistance);
       gl.toneMappingExposure = l.exposure;
-      const skyMaterial = sky.current?.material as ShaderMaterial | undefined;
-      skyMaterial?.uniforms.sunPosition?.value.set(d[0], d[1], d[2]);
-      if (stars.current) stars.current.visible = l.starOpacity > 0.05;
-      windows.material.color.copy(GLASS).lerp(WARM, l.windowGlow);
-      windows.material.opacity = 0.75 + 0.25 * l.windowGlow;
-      (lamps.head.material as MeshBasicMaterial).color.copy(
-        l.lampsOn ? WARM : LAMP_OFF,
-      );
-      (lamps.pool.material as MeshBasicMaterial).opacity = l.lampsOn ? 0.2 : 0;
-      lamps.pool.visible = l.lampsOn;
-      if (sun.current) {
-        sun.current.intensity = l.sunIntensity;
-        sun.current.castShadow =
-          l.sunIntensity > 0.05 &&
-          presetOf(useAppStore.getState().settings.graphics).shadows;
+      scene.environmentIntensity = 0.75;
+      const lamp = sharedMaterial('lamp', 4);
+      lamp.emissive.copy(LAMP_COLOR);
+      lamp.emissiveIntensity = 0.15 + 5 * l.lamps;
+      const lit = sharedMaterial('glass_lit', 4);
+      lit.emissive.setRGB(1, 0.72, 0.4);
+      lit.emissiveIntensity = 1.1 * l.lamps;
+      if (hemisphere.current) {
+        // A little fill so shade never goes black; rooms bring their own light.
+        hemisphere.current.color.setRGB(...l.middle);
+        hemisphere.current.groundColor.setRGB(0.2, 0.17, 0.13);
+        hemisphere.current.intensity = inside ? 1.2 : 0.35 + 0.25 * l.lamps;
       }
-      if (moonLight.current) moonLight.current.intensity = l.moonIntensity;
-      if (moon.current) moon.current.visible = l.daylight < 0.5;
+      if (sun.current) {
+        sun.current.color.setRGB(...l.light);
+        sun.current.intensity = l.strength;
+        // Fade shadows, never switch castShadow: that rebuilds every shader and
+        // freezes the game for seconds, each dusk and dawn.
+        s.shade = quality.shadows
+          ? Math.min(1, Math.max(0, (l.strength - 0.05) * 10))
+          : 0;
+        sun.current.shadow.intensity = s.shade;
+      }
+      const moved = Math.abs(gameClock.minutes - s.reflected);
+      if (moved > REFLECTION_MINUTES) {
+        s.reflected = gameClock.minutes;
+        reflect.refresh();
+      }
     }
 
-    // Shadows follow the player (or the campus centre in the free camera),
-    // snapped to a grid so the shadow map does not shimmer while walking.
+    // Shadows cover the area in front of the camera, snapped to a grid so they
+    // do not shimmer, and are redrawn only every few frames on weaker chips.
     const player = usePlayerStore.getState();
-    const fx = player.mode === 'free' ? center[0] : player.position[0];
-    const fz = player.mode === 'free' ? center[1] : player.position[2];
-    const sx = Math.round(fx / 8) * 8,
-      sz = Math.round(fz / 8) * 8;
-    target.position.set(sx, 0, sz);
-    target.updateMatrixWorld();
-    const d = lighting.current.sun.direction;
-    sun.current?.position.set(sx + d[0] * 200, d[1] * 200, sz + d[2] * 200);
-    const my = Math.max(0.3, -d[1]);
-    moonLight.current?.position.set(sx - d[0] * 200, my * 200, sz - d[2] * 200);
-    moon.current?.position.set(sx - d[0] * 700, my * 700, sz - d[2] * 700);
+    const free = player.mode === 'free';
+    camera
+      .getWorldDirection(s.ahead)
+      .setY(0)
+      .normalize()
+      .multiplyScalar(free ? 0 : 34);
+    const x =
+      Math.round(((free ? center[0] : player.position[0]) + s.ahead.x) / 4) * 4;
+    const z =
+      Math.round(((free ? center[1] : player.position[2]) + s.ahead.z) / 4) * 4;
+    const jumped = target.position.x !== x || target.position.z !== z;
+    if (jumped) {
+      target.position.set(x, 0, z);
+      target.updateMatrixWorld();
+    }
+    const [dx, dy, dz] = s.look.direction;
+    sun.current?.position.set(x + dx * 160, dy * 160, z + dz * 160);
+    s.frame += 1;
+    // Indoors only people seen through the windows still move in the sun.
+    if (
+      s.shade > 0 &&
+      (jumped || s.frame % (quality.shadowEvery * (inside ? 3 : 1)) === 0)
+    )
+      gl.shadowMap.needsUpdate = true;
   });
 
   return (
     <>
-      <Sky ref={sky} distance={1500} turbidity={6} rayleigh={1.2} />
-      <group ref={stars}>
-        <Stars radius={650} depth={60} count={2500} factor={5} fade />
-      </group>
-      <mesh ref={moon} name="moon">
-        <sphereGeometry args={[14, 16, 12]} />
-        <meshBasicMaterial color="#e8eef8" fog={false} />
-      </mesh>
-      <hemisphereLight ref={hemisphere} args={['#e4f1ff', '#3d4a3a', 1.6]} />
+      <primitive object={sky} />
+      <hemisphereLight ref={hemisphere} args={['#9fb4cc', '#332b21', 0.35]} />
       <directionalLight
         ref={sun}
+        castShadow
         target={target}
-        color="#fff3df"
-        shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-SHADOW_EXTENT}
         shadow-camera-right={SHADOW_EXTENT}
         shadow-camera-top={SHADOW_EXTENT}
         shadow-camera-bottom={-SHADOW_EXTENT}
-        shadow-camera-near={1}
-        shadow-camera-far={500}
+        shadow-camera-near={10}
+        shadow-camera-far={340}
         shadow-bias={-0.0004}
-        shadow-normalBias={0.03}
+        shadow-normalBias={0.05}
       />
-      <directionalLight ref={moonLight} target={target} color="#9fb6e6" />
-      <mesh
-        name="windows"
-        geometry={windows.geometry}
-        material={windows.material}
-      />
-      <primitive object={lamps.pole} />
-      <primitive object={lamps.head} />
-      <primitive object={lamps.pool} />
     </>
   );
 }

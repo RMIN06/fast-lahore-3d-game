@@ -1,9 +1,11 @@
 import { badminton } from './badminton/game';
 import { basketball } from './basketball/game';
 import { bookhunt } from './bookhunt/game';
+import { chess } from './chess/game';
 import { cricket } from './cricket/game';
 import { futsal } from './futsal/game';
 import { labdebug } from './labdebug/game';
+import { ludo } from './ludo/game';
 import { quiz } from './quiz/game';
 import { tabletennis } from './tabletennis/game';
 import type { MiniGameId } from './schema';
@@ -19,4 +21,6 @@ export const MINIGAMES: Record<MiniGameId, MiniGameDef> = {
   bookhunt,
   labdebug,
   quiz,
+  chess,
+  ludo,
 };

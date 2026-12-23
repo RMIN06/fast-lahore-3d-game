@@ -1,13 +1,14 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { CampusScene } from '../game/CampusScene';
+import { QualityDriver } from '../game/QualityDriver';
+import { RealWorld } from '../game/RealWorld';
 import { PlayerRig } from '../game/PlayerRig';
 import { Npcs } from '../game/Npcs';
 import { Fixtures } from '../game/Fixtures';
 import { TaskDriver } from '../game/TaskDriver';
 import { MiniGameHost } from '../game/MiniGameHost';
 import { AudioDriver } from '../game/AudioDriver';
-import { Props } from '../game/Props';
 import {
   GameErrorBoundary,
   LoadingScreen,
@@ -25,6 +26,8 @@ import { TitleScreen } from '../ui/TitleScreen';
 import { RegisterScreen } from '../ui/RegisterScreen';
 import { usePlayerStore } from '../state/player-store';
 import { useAppStore } from '../state/app-store';
+import { useDebugStore } from '../state/debug-store';
+import { useSceneStore } from '../state/scene-store';
 import { loadedCampus } from '../world/campus';
 import { campusCamera } from '../systems/campus-geometry';
 
@@ -48,6 +51,8 @@ const AUTOSAVE_SECONDS = 60;
 function GameScreen() {
   const mode = usePlayerStore((s) => s.mode);
   const overlay = useAppStore((s) => s.overlay);
+  const placeholders = useDebugStore((s) => s.confidenceColors);
+  const scale = useSceneStore((s) => s.scale);
   const [webgl] = useState(webglAvailable);
 
   // Autosave every minute and whenever the page is hidden or closed.
@@ -74,29 +79,22 @@ function GameScreen() {
     );
   return (
     <main>
-      <header>
-        <p>FAST LAHORE / DEVELOPMENT</p>
-        <h1>M14 · Release prep</h1>
-        <p data-testid="controls-hint">
-          {mode === 'free'
-            ? 'Free camera: drag to orbit · scroll to zoom · right-drag to pan'
-            : 'Click to look around · WASD move · Shift sprint · Space jump · V camera · T time · P phone · M map · Esc pause'}
-        </p>
-      </header>
       <GameErrorBoundary>
         <Canvas
           camera={camera}
-          dpr={[1, 1.5]}
-          aria-label="3D campus greybox"
+          dpr={scale}
+          gl={{ powerPreference: 'high-performance' }}
+          aria-label="FAST Lahore campus in 3D"
           shadows
         >
           <Environment />
+          <QualityDriver />
+          <RealWorld visible={!placeholders} />
           <CampusScene />
           <Interiors />
           <PlayerRig />
           <Npcs />
           <Fixtures />
-          <Props />
           <TaskDriver />
           <MiniGameHost />
           <AudioDriver />
@@ -106,8 +104,9 @@ function GameScreen() {
             </Suspense>
           )}
         </Canvas>
+        {/* Inside: after a crash it must not cover the error message. */}
+        <LoadingScreen />
       </GameErrorBoundary>
-      <LoadingScreen />
       {mode === 'first' && !overlay && (
         <div className="crosshair" aria-hidden />
       )}
@@ -121,11 +120,6 @@ function GameScreen() {
           <DevOverlay />
         </Suspense>
       )}
-      <footer>
-        Greybox from data/campus.json (M2 site plan). Not to final appearance;
-        colors show data confidence. Map data © OpenStreetMap contributors;
-        imagery-traced geometry: Esri World Imagery.
-      </footer>
     </main>
   );
 }

@@ -3,9 +3,10 @@ import { isGateOpen, SUNRISE, SUNSET } from './time';
 import { SLOTS } from './timetable';
 
 // M12 audio logic (GAMEPLAY_SPEC §9), pure and testable: which ambience
-// layers play where and when, which surface footsteps sound on, and when cue
-// events (Jummah, class bells) fire. The Web Audio engine
-// (src/world/audio-engine.ts) only renders what this decides.
+// layers belong where and when, which surface footsteps sound on, and when cue
+// events (Jummah, class bells) fire. The engine takes silence (all zeros) from
+// this mix and shows it in the dev overlay; how loud each source really is, it
+// works out from positions (src/world/audio-director.ts, audio-scene.ts).
 
 export const LAYERS = [
   'birds',

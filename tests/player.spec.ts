@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { startNewGame, teleport } from './helpers';
+import { canvasOnly, startNewGame, teleport } from './helpers';
 
 const position = async (page: Page) =>
   Promise.all(
@@ -14,6 +14,8 @@ const distance = (a: number[], b: number[]) =>
 test('player walks, sprints, jumps, switches camera and cannot leave through a gate', async ({
   page,
 }) => {
+  // Loading the realistic campus takes a good part of the default 90 s.
+  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
@@ -59,15 +61,14 @@ test('player walks, sprints, jumps, switches camera and cannot leave through a g
     .poll(async () => page.getByTestId('player-grounded').textContent())
     .toBe('true');
 
-  // V switches to third person instantly (capsule visible, no crosshair) and back.
-  const hide = { style: '.dev-overlay, .world-label { visibility: hidden; }' };
+  // V switches to third person instantly (character visible, no crosshair) and back.
   const canvas = page.locator('canvas');
-  const firstPerson = await canvas.screenshot(hide);
+  const firstPerson = await canvas.screenshot(canvasOnly);
   await page.keyboard.press('KeyV');
   await expect(page.getByTestId('player-mode')).toHaveText('third');
   await expect(page.locator('.crosshair')).toHaveCount(0);
   await expect
-    .poll(async () => (await canvas.screenshot(hide)).equals(firstPerson))
+    .poll(async () => (await canvas.screenshot(canvasOnly)).equals(firstPerson))
     .toBe(false);
   await page.screenshot({ path: 'test-results/m4-third-person.png' });
   await page.keyboard.press('KeyV');

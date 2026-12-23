@@ -26,7 +26,7 @@
         "N-S baseline (great-circle distance from the Web Mercator tile georeference, Esri World Imagery z19, as a map ruler measures it): 1100,560 -> 1100,1800 px = 315.394 m",
         "Diagonal baseline (great-circle distance from the Web Mercator tile georeference, Esri World Imagery z19, as a map ruler measures it): 700,600 -> 1500,1800 px = 366.829 m"
       ],
-      "residualPct": 0.00002905690700526619,
+      "residualPct": 2.905690700526619e-5,
       "date": "2026-11-20"
     },
     "defaults": {
@@ -153,12 +153,21 @@
       "entries": [
         {
           "id": "main",
-          "position": [5.46, 80.46],
+          "position": [22.2, 75.35],
           "floor": "G",
           "kind": "main",
           "label": "Main entrance",
-          "confidence": "placeholder",
-          "notes": "PLACEHOLDER: midpoint of the longest facade on the south side, facing the A/C/D courtyard, the side the student map marks with entry points. Exact door position unknown (OPEN_QUESTIONS #39)."
+          "confidence": "estimated",
+          "notes": "Courtyard-side portal of the block signed BLOCK B, seen in owner photos (blockb-courtyard-portal-rain, blockb-portal-closeup) and placed on the facade edge it belongs to; not measured (OPEN_QUESTIONS #39)."
+        },
+        {
+          "id": "gate-side",
+          "position": [17.5, 58.6],
+          "floor": "G",
+          "kind": "main",
+          "label": "Gate-5 side entrance",
+          "confidence": "estimated",
+          "notes": "Seen in owner photos (blockb-portal-day-path); not measured (OPEN_QUESTIONS #39)."
         }
       ],
       "floors": [
@@ -543,12 +552,12 @@
       "entries": [
         {
           "id": "main",
-          "position": [2.54, 109.24],
+          "position": [0.98, 104.22],
           "floor": "G",
           "kind": "main",
           "label": "Main entrance",
-          "confidence": "placeholder",
-          "notes": "PLACEHOLDER: midpoint of the longest facade on the east side, facing the A/C/D courtyard, the side the student map marks with entry points. Exact door position unknown (OPEN_QUESTIONS #39)."
+          "confidence": "estimated",
+          "notes": "Portal centred on the courtyard path axis, seen in owner photos (cbd-from-above, cbd-through-arched-window); the point where the axis meets the wall is worked out from the site plan, not measured (OPEN_QUESTIONS #39)."
         }
       ],
       "floors": [
@@ -832,12 +841,12 @@
       "entries": [
         {
           "id": "main",
-          "position": [52.96, 105.97],
+          "position": [32.7, 111.7],
           "floor": "G",
           "kind": "main",
           "label": "Main entrance",
-          "confidence": "placeholder",
-          "notes": "PLACEHOLDER: midpoint of the longest facade on the north side, facing the A/C/D courtyard, the side the student map marks with entry points. Exact door position unknown (OPEN_QUESTIONS #39)."
+          "confidence": "estimated",
+          "notes": "Portal at the end of the central garden axis, seen in owner photos (cbd-facing-d-block); not measured (OPEN_QUESTIONS #39)."
         }
       ],
       "floors": [
@@ -1189,12 +1198,12 @@
       "entries": [
         {
           "id": "main",
-          "position": [88.17, 86.65],
+          "position": [77.1, 74.5],
           "floor": "G",
           "kind": "main",
           "label": "Main entrance",
-          "confidence": "placeholder",
-          "notes": "PLACEHOLDER: midpoint of the longest facade on the west side, facing the Highway, the side the student map marks with entry points. Exact door position unknown (OPEN_QUESTIONS #39)."
+          "confidence": "estimated",
+          "notes": "Library entrance on the rounded west end, seen in owner photos (library-front-and-pines, cbd-middle-library-block-e); not measured (OPEN_QUESTIONS #39)."
         }
       ],
       "floors": [
@@ -1973,7 +1982,7 @@
     {
       "id": "spawn.cs",
       "kind": "spawn",
-      "position": [5.4, 0, 108.35],
+      "position": [3.84, 0, 103.33],
       "refs": ["C"],
       "heading": 252.65,
       "confidence": "placeholder",
@@ -1991,20 +2000,20 @@
     {
       "id": "spawn.ee",
       "kind": "spawn",
-      "position": [51.96, 0, 103.14],
+      "position": [31.7, 0, 108.85],
       "refs": ["D"],
-      "heading": 160.62,
+      "heading": 160.9,
       "confidence": "placeholder",
-      "notes": "PLACEHOLDER: 3 m outside block D's placeholder main entrance, facing it (OPEN_QUESTIONS #39). Heading is a compass bearing."
+      "notes": "3 m outside block D's garden portal, facing it (OPEN_QUESTIONS #39). Heading is a compass bearing."
     },
     {
       "id": "spawn.mgmt",
       "kind": "spawn",
-      "position": [51.96, 0, 103.14],
+      "position": [31.7, 0, 108.85],
       "refs": ["D"],
-      "heading": 160.62,
+      "heading": 160.9,
       "confidence": "placeholder",
-      "notes": "PLACEHOLDER: 3 m outside block D's placeholder main entrance, facing it (OPEN_QUESTIONS #39). Heading is a compass bearing."
+      "notes": "3 m outside block D's garden portal, facing it (OPEN_QUESTIONS #39). Heading is a compass bearing."
     }
   ]
 }

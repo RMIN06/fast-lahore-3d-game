@@ -1,10 +1,23 @@
+import type { Mix, Surface } from '../systems/audio';
 import { LAYERS } from '../systems/audio';
-import type { Layer, Mix, Surface } from '../systems/audio';
+import { onSound } from '../systems/audio-events';
+import type { SoundId, SoundOptions } from '../systems/audio-events';
+import { airCutoff, hitCutoff, hitGain, reach } from '../systems/audio-scene';
+import type { SpaceKind } from '../systems/audio-scene';
+import { SoundBank } from './audio-bank';
+import type { GroupId } from './audio-bank';
+import { GROUPS, namesOf } from './audio-library';
 
-// M12 Web Audio engine: every sound is synthesised at runtime (own work, no
-// audio files ship). Ambience layers loop and cross-fade to the mix that
-// src/systems/audio.ts decides; one-shots (footsteps, kicks, doors, bells,
-// the Jummah chime) are short synthesised events, positional where given.
+// The Web Audio side of the game's sound. All sounds are our own, synthesised
+// once by src/world/audio-library.ts (in a worker) and played from memory; no
+// audio files ship. This file owns the mixing desk (buses, echo, limiter), the
+// pool of one-shot voices and the loops. WHAT plays where and when is decided
+// by src/world/audio-director.ts, which `start()` loads.
+//
+//   voice/loop -> [outside | inside] of a bus -> bus volume -> master -> limiter
+//                      \-> echo of the place (two convolvers, cross-faded)
+//
+// "Outside" goes through one filter per bus that walls close when you go in.
 
 export type OneShot =
   'kick' | 'impact' | 'door' | 'bell' | 'jummah' | 'click' | 'swing';
@@ -16,27 +29,226 @@ export interface Volumes {
   effects: number;
   ui: number;
 }
+export type BusId = 'ambience' | 'effects' | 'ui';
 
-const FADE = 0.6; // seconds to cross-fade ambience
+/** What walls do to one source. */
+export interface SoundPath {
+  /** The source stands outdoors (then it also goes through `setWalls`). */
+  outside: boolean;
+  /** Low-pass (Hz) and loudness on top of that. */
+  cutoff: number;
+  gain: number;
+}
+
+export interface PlayOptions {
+  bus?: BusId;
+  at?: readonly [number, number, number] | undefined;
+  /** 1 = the library level at the reference distance. */
+  gain?: number;
+  /** Upper limit of brightness (Hz). */
+  cutoff?: number;
+  rate?: number;
+  /** Seconds from now. */
+  delay?: number;
+  /** -1..1 for sounds without a position. */
+  pan?: number;
+  /** Must be heard: may use the voices kept back. */
+  vital?: boolean;
+  /** Movement (m/s) along x and z while it plays. */
+  move?: readonly [number, number];
+  /** Distance does not change its loudness (the recording already swells). */
+  even?: boolean;
+}
+
+/** Decides what is heard; the campus one is src/world/audio-director.ts. */
+export interface Director {
+  tick(now: number): void;
+  surface(surface: Surface): Surface;
+  /** True when the director plays this one itself. */
+  oneShot(kind: OneShot, at?: Vec3): boolean;
+  path(x: number, y: number, z: number, out: SoundPath): void;
+  /** The game screen is gone or back. */
+  sleep(asleep: boolean): void;
+  dispose(): void;
+}
+
+/** Full loudness up to the first distance (m), silent from the second. */
+const RANGES: readonly [RegExp, number, number][] = [
+  // Birds carry far: they must be heard over the fountain and the street.
+  [/^sparrow|^bulbul|^dove/, 11, 110],
+  [/^myna|^parakeet/, 12, 150],
+  [/^crow/, 15, 200],
+  [/^kite/, 32, 240],
+  [/^flutter/, 2.5, 25],
+  [/^(car|bike|rickshaw|horn)$/, 14, 320],
+  [/^(step|run)-/, 1.6, 17],
+  [/^(cloth|jump|sit|stand)/, 1.5, 8],
+  [/^land/, 2, 20],
+  [/^door-/, 2.2, 32],
+  [/^(cup|spoon|plates|tray|chair)$/, 2.2, 32],
+  [/^(page|book|keys|creak)$/, 1.6, 16],
+  [/^cricket-/, 6, 190],
+  [/^ball-|^goal-/, 4.5, 130],
+  [/^bounce-tabletennis|^paddle/, 2.5, 45],
+  [/^bounce-/, 3.5, 100],
+  [/^basket-/, 4.5, 120],
+  [/^(racket|shuttle|swing)/, 3, 75],
+  [/^whistle/, 9, 260],
+  [/^applause/, 6, 140],
+  [/^bell/, 9, 210],
+  [/^jummah/, 22, 380],
+  [/^(piece|token|dice)-/, 1.2, 16],
+];
+const ranges = new Map<string, readonly [number, number]>();
+const rangeOf = (name: string) => {
+  let r = ranges.get(name);
+  if (!r) {
+    const hit = RANGES.find(([test]) => test.test(name));
+    ranges.set(name, (r = hit ? [hit[1], hit[2]] : [2, 45]));
+  }
+  return r;
+};
+
+/** Sounds at the player's ear, on the interface volume. */
+const INTERFACE = /^(ui|phone|map|talk)-|^notice$|^board-chime$/;
+/** Sounds where `strength` also makes the hit brighter. */
+const STEADY = /^(ui|phone|map|talk|whistle|bell|jummah|notice|board-chime)/;
+
+/** Overall loudness of each group on the way out (see reference/shots/sound). */
+const DESK = { ambience: 2.4, effects: 1.7, ui: 1.7, echo: 1 };
+const LIMIT = { threshold: -7, ratio: 20 };
+/** A compressor node adds this much gain by itself (Web Audio spec 1.19.4). */
+const MAKEUP = Math.pow(
+  10,
+  (0.6 * -LIMIT.threshold * (1 - 1 / LIMIT.ratio)) / 20,
+);
+
+const VOICES = 30;
+const KEPT_BACK = 6;
+const SILENT = 0.0015;
+
+const put = (p: AudioParam, v: number, t: number) => {
+  p.cancelScheduledValues(0);
+  p.setValueAtTime(v, t);
+};
+const slow = (p: AudioParam) => {
+  // Filters recompute 375 times a second instead of 48000: same sound, less CPU.
+  try {
+    p.automationRate = 'k-rate';
+  } catch {
+    // Fixed in this browser.
+  }
+};
+
+interface Bus {
+  volume: GainNode;
+  /** With echo. */
+  outside: GainNode;
+  inside: GainNode;
+  /** Without echo: loops. */
+  outsideBed: GainNode;
+  insideBed: GainNode;
+  wall: BiquadFilterNode;
+  wallGain: GainNode;
+  /** To the echo, scaled like the volume. */
+  send: GainNode;
+  outsideSend: GainNode;
+}
+
+interface Voice {
+  low: BiquadFilterNode;
+  gain: GainNode;
+  pan: StereoPannerNode;
+  port?: AudioNode | undefined;
+  source?: AudioBufferSourceNode | undefined;
+  ends: number;
+  starts: number;
+  placed: boolean;
+  even: boolean;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vz: number;
+  ref: number;
+  far: number;
+  level: number;
+  limit: number;
+  path: SoundPath;
+  /** Last values sent to the nodes. */
+  g: number;
+  p: number;
+  c: number;
+}
+
+/** One looping sound that can be faded, moved and dulled. */
+export interface Loop {
+  /** Wide bed: 0..1 loudness, brightness. */
+  bed(level: number, cutoff?: number): void;
+  /**
+   * From a point: loudness at `ref` metres, silent at `far`. `line` sources
+   * (a street) fade more slowly; `around` (-1..1) keeps it to one side of the
+   * ear, for a crowd the player stands in.
+   */
+  point(
+    x: number,
+    y: number,
+    z: number,
+    level: number,
+    ref: number,
+    far: number,
+    options?: { line?: boolean; around?: number },
+  ): void;
+  readonly playing: boolean;
+}
 
 export class AudioEngine {
-  ctx?: AudioContext;
+  ctx?: AudioContext | undefined;
+  bank?: SoundBank | undefined;
+  private out?: BaseAudioContext | undefined;
   private master?: GainNode;
-  private buses?: { ambience: GainNode; effects: GainNode; ui: GainNode };
-  private layers = new Map<Layer, GainNode>();
-  private noise?: AudioBuffer;
-  private reverb?: ConvolverNode;
-  private reverbSend?: GainNode;
+  private world?: GainNode;
+  private buses?: Record<BusId, Bus>;
+  private echoes: { node: ConvolverNode; gain: GainNode }[] = [];
+  private sends?: GainNode;
+  /** The echo that has faded out but is still being computed. */
+  private spent?: ConvolverNode | undefined;
+  private echo = 0;
+  private space?: SpaceKind;
+  private echoReady = 0;
+  private voices: Voice[] = [];
+  private loops: LoopVoice[] = [];
+  private director?: Director | undefined;
+  private lastTake = new Map<string, number>();
+  private lastTime = new Map<string, number>();
+  private volumes: Volumes = { master: -1, ambience: -1, effects: -1, ui: -1 };
   private targets: Mix = Object.fromEntries(LAYERS.map((l) => [l, 0])) as Mix;
-  private nextChirp = 0;
-  private nextBounce = 0;
+  private asleep = true;
+  private unsubscribe?: () => void;
+  private nextPlacing = 0;
+  private foot = 1;
+  private readonly heard = { gain: 0, pan: 0, cutoff: 0 };
+  /** Camera position and direction. */
+  readonly ear = { x: 0, y: 0, z: 0, yaw: 0, rx: 1, rz: 0 };
+  indoors = false;
   /** Counters for the dev overlay and tests. */
-  readonly stats = { footsteps: 0, oneShots: 0, lastSurface: '', lastCue: '' };
+  readonly stats = {
+    footsteps: 0,
+    oneShots: 0,
+    lastSurface: '',
+    lastCue: '',
+    /** Most voices playing at once, and sounds dropped because all were busy. */
+    voices: 0,
+    dropped: 0,
+  };
+  private readonly recent: string[] = Array.from({ length: 40 }, () => '');
+  private played = 0;
 
   /** Create the context (must follow a user gesture: autoplay rules). */
   start(): boolean {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      if (this.ctx.state === 'suspended' && !document.hidden)
+        void this.ctx.resume();
       return true;
     }
     const Ctor =
@@ -44,24 +256,16 @@ export class AudioEngine {
       (window as unknown as { webkitAudioContext?: typeof AudioContext })
         .webkitAudioContext;
     if (!Ctor) return false;
-    const ctx = new Ctor();
+    const ctx = new Ctor({ latencyHint: 'interactive' });
     this.ctx = ctx;
-    this.master = ctx.createGain();
-    this.master.connect(ctx.destination);
-    this.buses = {
-      ambience: ctx.createGain(),
-      effects: ctx.createGain(),
-      ui: ctx.createGain(),
-    };
-    for (const bus of Object.values(this.buses)) bus.connect(this.master);
-    this.noise = this.makeNoise(2);
-    // Indoor reverb for effects (corridor feel): a generated decaying impulse.
-    this.reverb = ctx.createConvolver();
-    this.reverb.buffer = this.makeImpulse(1.4);
-    this.reverbSend = ctx.createGain();
-    this.reverbSend.gain.value = 0;
-    this.reverbSend.connect(this.reverb).connect(this.buses.effects);
-    for (const layer of LAYERS) this.layers.set(layer, this.buildLayer(layer));
+    this.attach(ctx);
+    document.addEventListener('visibilitychange', this.onVisibility);
+    // For the browser tests: `campusSound()` tells what is playing.
+    if (import.meta.env.DEV)
+      Object.assign(window, { campusSound: () => this.report() });
+    void import('./audio-director').then((m) => {
+      if (this.ctx === ctx) this.direct(m.createDirector(this));
+    });
     return true;
   }
 
@@ -69,23 +273,105 @@ export class AudioEngine {
     return this.ctx?.state === 'running';
   }
 
-  setVolumes(v: Volumes) {
-    if (!this.ctx || !this.master || !this.buses) return;
-    const t = this.ctx.currentTime;
-    this.master.gain.setTargetAtTime(v.master, t, 0.05);
-    this.buses.ambience.gain.setTargetAtTime(v.ambience, t, 0.05);
-    this.buses.effects.gain.setTargetAtTime(v.effects, t, 0.05);
-    this.buses.ui.gain.setTargetAtTime(v.ui, t, 0.05);
+  /** Build the desk on a context (an offline one for measurements). */
+  attach(ctx: BaseAudioContext, bank = new SoundBank(ctx.sampleRate)) {
+    this.out = ctx;
+    this.bank = bank;
+    for (const g of ['start', 'space', 'ui'] as GroupId[]) bank.want(g);
+
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = LIMIT.threshold;
+    limiter.knee.value = 0;
+    limiter.ratio.value = LIMIT.ratio;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.16;
+    const trim = ctx.createGain();
+    trim.gain.value = 1 / MAKEUP;
+    // Whatever still slips through is rounded off instead of cut.
+    const clip = ctx.createWaveShaper();
+    const curve = new Float32Array(2049);
+    for (let i = 0; i < curve.length; i += 1) {
+      const x = i / 1024 - 1,
+        a = Math.abs(x);
+      curve[i] =
+        a < 0.7 ? x : Math.sign(x) * (0.7 + 0.26 * Math.tanh((a - 0.7) / 0.26));
+    }
+    clip.curve = curve;
+    this.master = ctx.createGain();
+    this.master.gain.value = 0;
+    this.master
+      .connect(limiter)
+      .connect(trim)
+      .connect(clip)
+      .connect(ctx.destination);
+
+    // Everything but the interface: quieter while the game is paused.
+    this.world = ctx.createGain();
+    this.world.connect(this.master);
+    const sends = ctx.createGain();
+    sends.gain.value = DESK.echo;
+    for (let i = 0; i < 2; i += 1) {
+      const node = ctx.createConvolver();
+      node.normalize = false;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      node.connect(gain).connect(this.world);
+      this.echoes.push({ node, gain });
+    }
+    this.sends = sends;
+    this.buses = {
+      ambience: this.bus(ctx, this.world, sends),
+      effects: this.bus(ctx, this.world, sends),
+      ui: this.bus(ctx, this.master),
+    };
+    for (let i = 0; i < VOICES; i += 1) this.voices.push(newVoice(ctx));
+    this.unsubscribe = onSound((id, o) => this.sound(id, o));
   }
 
-  /** Cross-fade ambience toward a mix; indoors adds reverb to effects. */
+  direct(director: Director | undefined) {
+    this.director = director;
+    director?.sleep(this.asleep);
+  }
+
+  setVolumes(v: Volumes) {
+    const t = this.out?.currentTime;
+    if (t === undefined || !this.master || !this.buses) return;
+    const was = this.volumes;
+    if (v.master !== was.master)
+      this.master.gain.setTargetAtTime(v.master, t, 0.05);
+    for (const id of ['ambience', 'effects', 'ui'] as const) {
+      if (v[id] === was[id]) continue;
+      const bus = this.buses[id];
+      bus.volume.gain.setTargetAtTime(v[id] * DESK[id], t, 0.05);
+      bus.send.gain.setTargetAtTime(v[id] * DESK[id], t, 0.05);
+    }
+    this.volumes = {
+      master: v.master,
+      ambience: v.ambience,
+      effects: v.effects,
+      ui: v.ui,
+    };
+  }
+
+  /**
+   * What the rules in src/systems/audio.ts say about this place (shown in the
+   * dev overlay). The director mixes the exact sounds from positions; an empty
+   * mix means the game screen is gone, and everything falls silent.
+   */
   setMix(mix: Mix, indoors: boolean) {
-    if (!this.ctx) return;
     this.targets = mix;
-    const t = this.ctx.currentTime;
-    for (const [layer, gain] of this.layers)
-      gain.gain.setTargetAtTime(mix[layer], t, FADE / 3);
-    this.reverbSend?.gain.setTargetAtTime(indoors ? 0.35 : 0, t, 0.2);
+    this.indoors = indoors;
+    const asleep = LAYERS.every((l) => !(mix[l] > 0));
+    if (asleep === this.asleep) return;
+    this.asleep = asleep;
+    this.director?.sleep(asleep);
+    if (!asleep) return;
+    for (const loop of this.loops) loop.bed(0);
+    setTimeout(() => {
+      const t = this.out?.currentTime;
+      if (this.asleep && t !== undefined)
+        for (const loop of this.loops) loop.rest(t);
+    }, 3200);
   }
 
   get mix(): Mix {
@@ -94,347 +380,584 @@ export class AudioEngine {
 
   /** Listener at the camera. */
   setListener(p: Vec3, yaw: number) {
-    const l = this.ctx?.listener;
-    if (!l || !this.ctx) return;
-    const t = this.ctx.currentTime;
-    if (l.positionX) {
-      l.positionX.setValueAtTime(p[0], t);
-      l.positionY.setValueAtTime(p[1], t);
-      l.positionZ.setValueAtTime(p[2], t);
-      l.forwardX.setValueAtTime(-Math.sin(yaw), t);
-      l.forwardY.setValueAtTime(0, t);
-      l.forwardZ.setValueAtTime(-Math.cos(yaw), t);
-    } else l.setPosition(p[0], p[1], p[2]);
+    const e = this.ear;
+    e.x = p[0];
+    e.y = p[1];
+    e.z = p[2];
+    if (yaw === e.yaw) return;
+    e.yaw = yaw;
+    e.rx = Math.cos(yaw);
+    e.rz = -Math.sin(yaw);
   }
 
-  /** Scheduled ambience events (bird chirps, distant ball bounces). */
+  /** Once a frame: scene logic, then sources that move against the ear. */
   tick(now: number) {
-    if (!this.ctx || !this.buses) return;
-    if (this.targets.birds > 0.05 && now >= this.nextChirp) {
-      this.birdSong(this.targets.birds);
-      this.nextChirp =
-        now + 1.5 + (Math.random() * 5) / (0.5 + this.targets.birds);
+    if (!this.out || this.asleep) return;
+    this.director?.tick(now);
+    if (now < this.nextPlacing) return;
+    this.nextPlacing = now + 0.06;
+    let busy = 0;
+    for (const v of this.voices) {
+      if (!v.source || v.ends <= now) continue;
+      busy += 1;
+      if (v.placed && v.ends - v.starts > 0.35 && v.starts <= now)
+        this.follow(v, now);
     }
-    if (this.targets.court > 0.05 && now >= this.nextBounce) {
-      this.thump(
-        this.buses.ambience,
-        0.25 * this.targets.court,
-        110 + Math.random() * 40,
-      );
-      this.nextBounce =
-        now + 0.4 + (Math.random() * 2.5) / (0.3 + this.targets.court);
+    this.stats.voices = Math.max(this.stats.voices, busy);
+    for (const loop of this.loops) loop.rest(now);
+    if (this.spent && now > this.echoReady) {
+      this.sends?.disconnect(this.spent);
+      this.spent = undefined;
     }
   }
 
   footstep(surface: Surface, gain = 0.5) {
-    if (!this.ctx || !this.buses || !this.noise) return;
+    if (!this.out) return;
     this.stats.footsteps += 1;
     this.stats.lastSurface = surface;
-    const f: Record<Surface, [BiquadFilterType, number, number, number]> = {
-      // filter type, frequency, length (s), loudness
-      grass: ['lowpass', 1300, 0.12, 0.55],
-      paving: ['bandpass', 1900, 0.06, 0.7],
-      tile: ['highpass', 1500, 0.05, 0.6],
-      stairs: ['bandpass', 650, 0.09, 0.8],
-      carpet: ['lowpass', 500, 0.08, 0.35],
-      asphalt: ['bandpass', 1200, 0.07, 0.6],
-      clay: ['lowpass', 900, 0.1, 0.5],
-    };
-    const [type, freq, length, loud] = f[surface];
-    this.noiseBurst(
-      this.buses.effects,
-      type,
-      freq * (0.9 + Math.random() * 0.2),
-      length,
-      loud * gain,
-      true,
-    );
+    const real = this.director?.surface(surface) ?? surface;
+    const runs = gain > 0.65;
+    this.foot = -this.foot;
+    this.play(`${runs ? 'run' : 'step'}-${real}`, {
+      gain: 0.8 + Math.random() * 0.4,
+      rate: 0.95 + Math.random() * 0.1,
+      cutoff: 9000 + Math.random() * 9000,
+      pan: this.foot * 0.09,
+      vital: true,
+    });
+    if (runs || Math.random() < 0.45)
+      this.play('cloth', {
+        gain: (runs ? 1.3 : 0.7) * (0.6 + Math.random() * 0.6),
+        rate: 0.9 + Math.random() * 0.25,
+        delay: 0.05 + Math.random() * 0.12,
+        pan: -this.foot * 0.12,
+      });
   }
 
   oneShot(kind: OneShot, at?: Vec3) {
-    if (!this.ctx || !this.buses) return;
+    if (!this.out) return;
     this.stats.oneShots += 1;
     if (kind === 'bell' || kind === 'jummah') this.stats.lastCue = kind;
-    const out = at
-      ? this.panner(at, kind === 'bell' || kind === 'jummah' ? 60 : 25)
-      : this.buses.effects;
-    switch (kind) {
-      case 'kick':
-        this.thump(out, 0.8, 80);
-        this.noiseBurst(out, 'highpass', 2500, 0.03, 0.3);
-        break;
-      case 'impact':
-        this.thump(out, 0.5, 130);
-        break;
-      case 'swing':
-        this.noiseBurst(out, 'bandpass', 900, 0.25, 0.25);
-        break;
-      case 'door':
-        this.creak(out);
-        break;
-      case 'click':
-        this.tone(this.buses.ui, 1800, 0.04, 0.15, 'square');
-        break;
-      case 'bell':
-        // Electric class bell: a bright inharmonic ring, three pulses.
-        for (let i = 0; i < 3; i += 1)
-          this.bellTone(out, 880, 0.45, i * 0.55, 0.9);
-        break;
-      case 'jummah':
-        // A gentle, respectful chime (not a voice): three low tones.
-        [392, 330, 294].forEach((hz, i) =>
-          this.bellTone(out, hz, 0.35, i * 1.1, 3.5),
-        );
-        break;
+    if (this.director?.oneShot(kind, at)) return;
+    this.sound(SAME[kind], at ? { at } : {});
+  }
+
+  /** A sound of the game's own API (src/systems/audio-events.ts). */
+  sound(id: SoundId, o: SoundOptions = {}) {
+    const strength = o.strength ?? 0.7;
+    if (strength < 0.02 || !this.out) return;
+    const name =
+      id === 'ball-bounce'
+        ? `bounce-${o.ball ?? 'football'}-${o.surface ?? 'concrete'}`
+        : id;
+    const steady = STEADY.test(id);
+    this.play(name, {
+      bus: INTERFACE.test(id) ? 'ui' : 'effects',
+      at: o.at,
+      gain: hitGain(strength),
+      cutoff: steady ? 20000 : hitCutoff(strength),
+      rate: steady ? 1 : 0.97 + Math.random() * 0.06,
+      delay: o.delay ?? 0,
+      vital: true,
+    });
+  }
+
+  /** Play one take of a library sound. False when it cannot (yet). */
+  play(name: string, o: PlayOptions = {}): boolean {
+    const ctx = this.out;
+    if (!ctx || !this.buses || !this.bank) return false;
+    const takes = this.bank.get(name);
+    if (!takes) {
+      const group = groupOf(name);
+      if (group) this.bank.want(group, true);
+      return false;
     }
+    const now = ctx.currentTime;
+    const starts = now + (o.delay ?? 0);
+    // The same hit reported twice by physics is one hit.
+    if (starts - (this.lastTime.get(name) ?? -1) < 0.028) return false;
+    const [ref, far] = rangeOf(name);
+    const bus = o.bus ?? 'effects';
+    const level = o.gain ?? 1;
+
+    const voice = this.freeVoice(now, o.vital ?? false);
+    if (!voice) {
+      this.stats.dropped += 1;
+      return false;
+    }
+    voice.placed = Boolean(o.at);
+    voice.even = o.even ?? false;
+    voice.level = level;
+    voice.limit = o.cutoff ?? 20000;
+    voice.ref = ref;
+    voice.far = far;
+    voice.vx = o.move?.[0] ?? 0;
+    voice.vz = o.move?.[1] ?? 0;
+    voice.path.outside = !this.indoors;
+    voice.path.gain = 1;
+    voice.path.cutoff = 20000;
+    let g = level,
+      p = o.pan ?? 0,
+      c = voice.limit;
+    if (o.at) {
+      [voice.x, voice.y, voice.z] = o.at;
+      this.director?.path(voice.x, voice.y, voice.z, voice.path);
+      const h = this.hear(voice);
+      g = h.gain;
+      p = h.pan;
+      c = h.cutoff;
+      // Too far to be heard: do not spend a voice on it.
+      if (g < SILENT && !voice.vx && !voice.vz) return false;
+    }
+    this.lastTime.set(name, starts);
+    this.recent[this.played % this.recent.length] = name;
+    this.played += 1;
+
+    let take = Math.floor(Math.random() * takes.length);
+    if (takes.length > 1 && take === this.lastTake.get(name))
+      take = (take + 1) % takes.length;
+    this.lastTake.set(name, take);
+    const buffer = takes[take];
+    if (!buffer) return false;
+
+    const b = this.buses[bus];
+    const port = voice.path.outside && bus !== 'ui' ? b.outside : b.inside;
+    if (voice.port !== port) {
+      if (voice.port) voice.pan.disconnect();
+      voice.pan.connect(port);
+      voice.port = port;
+    }
+    put(voice.gain.gain, g, now);
+    put(voice.pan.pan, p, now);
+    put(voice.low.frequency, c, now);
+    voice.g = g;
+    voice.p = p;
+    voice.c = c;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    const rate = o.rate ?? 1;
+    source.playbackRate.value = rate;
+    source.connect(voice.low);
+    source.start(starts);
+    voice.source = source;
+    voice.starts = starts;
+    voice.ends = starts + buffer.duration / rate + 0.03;
+    return true;
+  }
+
+  /** A loop of the library on a bus; silent until it gets a level. */
+  loop(name: string, take = 0, bus: BusId = 'ambience'): Loop {
+    const loop = new LoopVoice(this, name, take, bus);
+    this.loops.push(loop);
+    return loop;
+  }
+
+  /** How walls dull everything on the "outside" inputs. */
+  setWalls(cutoff: number, gain: number, seconds = 0.12) {
+    const t = this.out?.currentTime;
+    if (t === undefined || !this.buses) return;
+    for (const id of ['ambience', 'effects'] as const) {
+      const b = this.buses[id];
+      b.wall.frequency.setTargetAtTime(cutoff, t, seconds);
+      b.wallGain.gain.setTargetAtTime(gain, t, seconds);
+      // A muffled outside does not excite the room.
+      b.outsideSend.gain.setTargetAtTime(cutoff > 15000 ? 1 : 0, t, seconds);
+    }
+  }
+
+  /** Cross-fade to the echo of another kind of place. */
+  setSpace(space: SpaceKind) {
+    const ctx = this.out;
+    if (!ctx || space === this.space || ctx.currentTime < this.echoReady)
+      return;
+    const buffer = this.bank?.get(`space-${space}`)?.[0];
+    if (!buffer) return;
+    const t = ctx.currentTime;
+    const old = this.echoes[this.echo]!;
+    this.echo = 1 - this.echo;
+    const now = this.echoes[this.echo]!;
+    now.node.buffer = buffer;
+    this.sends?.connect(now.node);
+    this.spent = this.space ? old.node : undefined;
+    put(old.gain.gain, old.gain.gain.value, t);
+    old.gain.gain.setTargetAtTime(0, t, 0.14);
+    put(now.gain.gain, now.gain.gain.value, t);
+    now.gain.gain.setTargetAtTime(1, t, 0.14);
+    this.space = space;
+    this.echoReady = t + 0.9; // the old one is silent by then
+  }
+
+  /** What is playing, for tests and the dev overlay. */
+  report() {
+    const n = this.recent.length;
+    return {
+      loops: this.loops.filter((l) => l.playing).map((l) => l.id),
+      /** The last single sounds, oldest first. */
+      recent: Array.from(
+        { length: Math.min(n, this.played) },
+        (_, i) => this.recent[(Math.max(0, this.played - n) + i) % n]!,
+      ),
+      voices: this.stats.voices,
+      dropped: this.stats.dropped,
+      megabytes: Math.round(this.bank?.size ?? 0),
+      echo: this.space,
+    };
+  }
+
+  /** Quieter world while a menu is open (interface sounds stay). */
+  setDuck(gain: number) {
+    const t = this.out?.currentTime;
+    if (t !== undefined) this.world?.gain.setTargetAtTime(gain, t, 0.18);
   }
 
   dispose() {
+    document.removeEventListener('visibilitychange', this.onVisibility);
+    this.unsubscribe?.();
+    this.director?.dispose();
+    this.director = undefined;
+    this.bank?.dispose();
+    this.bank = undefined;
     void this.ctx?.close();
     this.ctx = undefined;
-    this.layers.clear();
+    this.out = undefined;
+    this.voices = [];
+    this.loops = [];
+    this.echoes = [];
+    this.space = undefined as never;
+    this.volumes = { master: -1, ambience: -1, effects: -1, ui: -1 };
   }
 
-  // ---- synthesis helpers ----
+  // ---- inside ----
 
-  private makeNoise(seconds: number) {
-    const ctx = this.ctx!;
-    const buffer = ctx.createBuffer(
-      1,
-      ctx.sampleRate * seconds,
-      ctx.sampleRate,
-    );
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
-    return buffer;
+  /** Used by loops. */
+  port(bus: BusId, outside: boolean): AudioNode | undefined {
+    const b = this.buses?.[bus];
+    return outside ? b?.outsideBed : b?.insideBed;
+  }
+  get context() {
+    return this.out;
+  }
+  pathOf(x: number, y: number, z: number, out: SoundPath) {
+    out.outside = !this.indoors;
+    out.cutoff = 20000;
+    out.gain = 1;
+    this.director?.path(x, y, z, out);
   }
 
-  private makeImpulse(seconds: number) {
-    const ctx = this.ctx!;
-    const buffer = ctx.createBuffer(
-      2,
-      ctx.sampleRate * seconds,
-      ctx.sampleRate,
+  /** Loudness, side and brightness of a source from where the camera is. */
+  hear(s: {
+    x: number;
+    y: number;
+    z: number;
+    ref: number;
+    far: number;
+    level: number;
+    limit: number;
+    even: boolean;
+    path: SoundPath;
+    line?: boolean;
+  }) {
+    const e = this.ear;
+    const dx = s.x - e.x,
+      dy = s.y - e.y,
+      dz = s.z - e.z;
+    const flat = Math.hypot(dx, dz);
+    const d = Math.hypot(flat, dy);
+    const near = s.ref / Math.max(d, s.ref);
+    const side = flat > 0.01 ? (dx * e.rx + dz * e.rz) / flat : 0;
+    // Forward is (rz, -rx) turned a quarter: behind the head it is duller.
+    const front = flat > 0.01 ? (dx * e.rz - dz * e.rx) / flat : 1;
+    const wide = flat / (flat + 0.7);
+    const h = this.heard;
+    h.gain =
+      s.level *
+      s.path.gain *
+      (s.even ? 1 : (s.line ? Math.sqrt(near) : near) * reach(d, s.far));
+    h.pan = side * wide * 0.9;
+    h.cutoff = Math.min(
+      s.limit,
+      s.path.cutoff,
+      airCutoff(d) * (1 - 0.4 * wide * Math.max(0, -front)),
     );
-    for (let c = 0; c < 2; c += 1) {
-      const d = buffer.getChannelData(c);
-      for (let i = 0; i < d.length; i += 1)
-        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+    return h;
+  }
+
+  private follow(v: Voice, now: number) {
+    if (v.vx || v.vz) {
+      v.x += v.vx * 0.06;
+      v.z += v.vz * 0.06;
     }
-    return buffer;
-  }
-
-  private loopNoise() {
-    const src = this.ctx!.createBufferSource();
-    src.buffer = this.noise!;
-    src.loop = true;
-    src.start();
-    return src;
-  }
-
-  private lfo(rate: number, depth: number, target: AudioParam) {
-    const ctx = this.ctx!;
-    const osc = ctx.createOscillator();
-    osc.frequency.value = rate;
-    const g = ctx.createGain();
-    g.gain.value = depth;
-    osc.connect(g).connect(target);
-    osc.start();
-  }
-
-  /** A looping ambience layer, silent until its gain is raised. */
-  private buildLayer(layer: Layer): GainNode {
-    const ctx = this.ctx!;
-    const out = ctx.createGain();
-    out.gain.value = 0;
-    out.connect(this.buses!.ambience);
-    const filter = ctx.createBiquadFilter();
-    const shape = ctx.createGain();
-    shape.gain.value = 1;
-    switch (layer) {
-      case 'wind':
-        filter.type = 'lowpass';
-        filter.frequency.value = 400;
-        this.lfo(0.08, 250, filter.frequency);
-        this.loopNoise().connect(filter).connect(shape).connect(out);
-        shape.gain.value = 0.6;
-        break;
-      case 'room':
-        filter.type = 'lowpass';
-        filter.frequency.value = 180;
-        this.loopNoise().connect(filter).connect(shape).connect(out);
-        shape.gain.value = 0.5;
-        break;
-      case 'hush':
-        filter.type = 'bandpass';
-        filter.frequency.value = 700;
-        filter.Q.value = 0.4;
-        this.loopNoise().connect(filter).connect(shape).connect(out);
-        shape.gain.value = 0.25;
-        break;
-      case 'traffic':
-      case 'chatter': {
-        // Murmur: band-passed noise (speech-like formants) with uneven swells.
-        filter.type = 'bandpass';
-        filter.frequency.value = layer === 'chatter' ? 600 : 350;
-        filter.Q.value = 0.8;
-        const second = ctx.createBiquadFilter();
-        second.type = 'bandpass';
-        second.frequency.value = layer === 'chatter' ? 1700 : 900;
-        const src = this.loopNoise();
-        src.connect(filter).connect(shape);
-        src.connect(second).connect(shape);
-        shape.gain.value = 0.5;
-        this.lfo(layer === 'chatter' ? 3.1 : 0.7, 0.25, shape.gain);
-        this.lfo(layer === 'chatter' ? 4.7 : 1.3, 0.15, shape.gain);
-        shape.connect(out);
-        break;
-      }
-      case 'crickets': {
-        // A high tone pulsed fast, gated by a slower chirp rhythm.
-        const osc = ctx.createOscillator();
-        osc.frequency.value = 4600;
-        const pulse = ctx.createGain();
-        pulse.gain.value = 0;
-        osc.connect(pulse).connect(shape).connect(out);
-        this.lfo(28, 0.5, pulse.gain);
-        shape.gain.value = 0.12;
-        this.lfo(0.9, 0.12, shape.gain);
-        osc.start();
-        break;
-      }
-      case 'birds':
-      case 'court':
-        // Event-driven (see tick); the layer gain scales them.
-        shape.connect(out);
-        break;
+    if (v.ends - v.starts > 3) this.director?.path(v.x, v.y, v.z, v.path);
+    const h = this.hear(v);
+    if (Math.abs(h.gain - v.g) > 0.02 * Math.max(v.g, 0.01)) {
+      v.g = h.gain;
+      v.gain.gain.setTargetAtTime(h.gain, now, 0.03);
     }
-    return out;
-  }
-
-  private panner(at: Vec3, distance: number) {
-    const ctx = this.ctx!;
-    const p = ctx.createPanner();
-    p.panningModel = 'equalpower';
-    p.distanceModel = 'inverse';
-    p.refDistance = 2;
-    p.maxDistance = distance;
-    p.rolloffFactor = 1;
-    if (p.positionX) {
-      p.positionX.value = at[0];
-      p.positionY.value = at[1];
-      p.positionZ.value = at[2];
-    } else p.setPosition(at[0], at[1], at[2]);
-    p.connect(this.buses!.effects);
-    if (this.reverbSend) p.connect(this.reverbSend);
-    return p;
-  }
-
-  private envelope(gain: GainNode, peak: number, length: number, delay = 0) {
-    const t = this.ctx!.currentTime + delay;
-    gain.gain.setValueAtTime(0, t);
-    gain.gain.linearRampToValueAtTime(peak, t + 0.005);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
-    return t;
-  }
-
-  private noiseBurst(
-    out: AudioNode,
-    type: BiquadFilterType,
-    freq: number,
-    length: number,
-    peak: number,
-    reverb = false,
-  ) {
-    const ctx = this.ctx!;
-    const src = ctx.createBufferSource();
-    src.buffer = this.noise!;
-    const f = ctx.createBiquadFilter();
-    f.type = type;
-    f.frequency.value = freq;
-    const g = ctx.createGain();
-    src.connect(f).connect(g).connect(out);
-    if (reverb && this.reverbSend) g.connect(this.reverbSend);
-    const t = this.envelope(g, peak, length);
-    src.start(t, Math.random());
-    src.stop(t + length + 0.05);
-  }
-
-  private tone(
-    out: AudioNode,
-    hz: number,
-    length: number,
-    peak: number,
-    type: OscillatorType = 'sine',
-    delay = 0,
-  ) {
-    const ctx = this.ctx!;
-    const osc = ctx.createOscillator();
-    osc.type = type;
-    osc.frequency.value = hz;
-    const g = ctx.createGain();
-    osc.connect(g).connect(out);
-    const t = this.envelope(g, peak, length, delay);
-    osc.start(t);
-    osc.stop(t + length + 0.05);
-    return osc;
-  }
-
-  private thump(out: AudioNode, peak: number, hz: number) {
-    const osc = this.tone(out, hz, 0.18, peak);
-    osc.frequency.exponentialRampToValueAtTime(
-      hz * 0.5,
-      this.ctx!.currentTime + 0.15,
-    );
-  }
-
-  private bellTone(
-    out: AudioNode,
-    hz: number,
-    peak: number,
-    delay: number,
-    length: number,
-  ) {
-    // Inharmonic partials of a struck bell.
-    [1, 2.76, 5.4].forEach((k, i) =>
-      this.tone(out, hz * k, length / (i + 1), peak / (i + 1.5), 'sine', delay),
-    );
-  }
-
-  private creak(out: AudioNode) {
-    const ctx = this.ctx!;
-    const osc = ctx.createOscillator();
-    osc.type = 'sawtooth';
-    const f = ctx.createBiquadFilter();
-    f.type = 'bandpass';
-    f.frequency.value = 900;
-    f.Q.value = 6;
-    const g = ctx.createGain();
-    osc.connect(f).connect(g).connect(out);
-    const t = this.envelope(g, 0.12, 0.45);
-    osc.frequency.setValueAtTime(190, t);
-    osc.frequency.linearRampToValueAtTime(120, t + 0.4);
-    osc.start(t);
-    osc.stop(t + 0.5);
-    this.thump(out, 0.4, 70);
-  }
-
-  private birdSong(level: number) {
-    const ctx = this.ctx!;
-    const notes = 2 + Math.floor(Math.random() * 4);
-    const base = 2600 + Math.random() * 2000;
-    for (let i = 0; i < notes; i += 1) {
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.connect(g).connect(this.layers.get('birds')!);
-      const t = this.envelope(g, 0.18 * level + 0.05, 0.12, i * 0.16);
-      osc.frequency.setValueAtTime(base, t);
-      osc.frequency.exponentialRampToValueAtTime(
-        base * (1.3 + Math.random() * 0.4),
-        t + 0.09,
-      );
-      osc.start(t);
-      osc.stop(t + 0.15);
+    if (Math.abs(h.pan - v.p) > 0.01) {
+      v.p = h.pan;
+      v.pan.pan.setTargetAtTime(h.pan, now, 0.03);
     }
+    if (Math.abs(h.cutoff - v.c) > 0.04 * v.c) {
+      v.c = h.cutoff;
+      v.low.frequency.setTargetAtTime(h.cutoff, now, 0.04);
+    }
+  }
+
+  private freeVoice(now: number, vital: boolean): Voice | undefined {
+    const n = vital ? VOICES : VOICES - KEPT_BACK;
+    for (let i = 0; i < n; i += 1) {
+      const v = this.voices[i]!;
+      if (v.ends > now) continue;
+      v.source?.disconnect();
+      v.source = undefined;
+      return v;
+    }
+    return undefined;
+  }
+
+  private bus(ctx: BaseAudioContext, to: AudioNode, sends?: AudioNode): Bus {
+    const g = () => ctx.createGain();
+    const wall = ctx.createBiquadFilter();
+    wall.type = 'lowpass';
+    wall.Q.value = -3; // dB: no bump at the edge
+    wall.frequency.value = 20000;
+    slow(wall.frequency);
+    const b: Bus = {
+      volume: g(),
+      outside: g(),
+      inside: g(),
+      outsideBed: g(),
+      insideBed: g(),
+      wall,
+      wallGain: g(),
+      send: g(),
+      outsideSend: g(),
+    };
+    b.volume.gain.value = 0;
+    b.send.gain.value = 0;
+    b.outside.connect(wall);
+    b.outsideBed.connect(wall);
+    wall.connect(b.wallGain).connect(b.volume);
+    b.inside.connect(b.volume);
+    b.insideBed.connect(b.volume);
+    b.volume.connect(to);
+    if (sends) {
+      b.inside.connect(b.send);
+      b.outside.connect(b.outsideSend).connect(b.send);
+      b.send.connect(sends);
+    }
+    return b;
+  }
+
+  private onVisibility = () => {
+    if (!this.ctx) return;
+    // Nothing to hear from a tab in the background, and no CPU for it.
+    if (document.hidden) void this.ctx.suspend();
+    else void this.ctx.resume();
+  };
+}
+
+const SAME: Record<OneShot, SoundId> = {
+  kick: 'ball-kick',
+  impact: 'ball-bounce',
+  door: 'door-open',
+  bell: 'bell',
+  jummah: 'jummah',
+  click: 'ui-click',
+  swing: 'swing',
+};
+
+let groupIndex: Map<string, GroupId> | undefined;
+function groupOf(name: string): GroupId | undefined {
+  groupIndex ??= new Map(
+    GROUPS.flatMap((g) => namesOf(g).map((n) => [n, g] as const)),
+  );
+  return groupIndex.get(name);
+}
+
+function newVoice(ctx: BaseAudioContext): Voice {
+  const low = ctx.createBiquadFilter();
+  low.type = 'lowpass';
+  low.Q.value = -3;
+  slow(low.frequency);
+  const gain = ctx.createGain();
+  const pan = ctx.createStereoPanner();
+  low.connect(gain).connect(pan);
+  return {
+    low,
+    gain,
+    pan,
+    ends: -1,
+    starts: -1,
+    placed: false,
+    even: false,
+    x: 0,
+    y: 0,
+    z: 0,
+    vx: 0,
+    vz: 0,
+    ref: 1,
+    far: 1,
+    level: 1,
+    limit: 20000,
+    path: { outside: true, cutoff: 20000, gain: 1 },
+    g: 0,
+    p: 0,
+    c: 20000,
+  };
+}
+
+class LoopVoice implements Loop {
+  private low?: BiquadFilterNode;
+  private gain?: GainNode;
+  private pan?: StereoPannerNode;
+  private source?: AudioBufferSourceNode | undefined;
+  private port?: AudioNode | undefined;
+  private quietSince = Infinity;
+  private g = 0;
+  private p = 0;
+  private c = 20000;
+  private readonly spot = {
+    x: 0,
+    y: 0,
+    z: 0,
+    ref: 1,
+    far: 1,
+    level: 0,
+    limit: 20000,
+    even: false,
+    line: false,
+    path: { outside: true, cutoff: 20000, gain: 1 } as SoundPath,
+  };
+
+  constructor(
+    private readonly engine: AudioEngine,
+    readonly id: string,
+    private readonly take: number,
+    private readonly bus: BusId,
+  ) {}
+
+  get playing() {
+    return Boolean(this.source);
+  }
+
+  bed(level: number, cutoff = 20000) {
+    this.set(level, 0, cutoff, true, !INSIDE.test(this.id));
+  }
+
+  point(
+    x: number,
+    y: number,
+    z: number,
+    level: number,
+    ref: number,
+    far: number,
+    options?: { line?: boolean; around?: number },
+  ) {
+    const s = this.spot;
+    s.x = x;
+    s.y = y;
+    s.z = z;
+    s.level = level;
+    s.ref = ref;
+    s.far = far;
+    s.line = options?.line ?? false;
+    if (!(level > 0)) return this.set(0, this.p, this.c, false, true);
+    this.engine.pathOf(x, y, z, s.path);
+    const h = this.engine.hear(s);
+    const turn = options?.around ?? 0;
+    const pan = h.pan * (1 - Math.abs(turn)) + turn;
+    this.set(h.gain, pan, h.cutoff, false, s.path.outside);
+  }
+
+  /** Stop the source some time after it has faded out. */
+  rest(now: number) {
+    if (!this.source || now - this.quietSince < 2.5) return;
+    this.source.stop();
+    this.source.disconnect();
+    this.source = undefined;
+    this.pan?.disconnect();
+    this.gain?.disconnect();
+    this.port = undefined;
+  }
+
+  private set(
+    level: number,
+    pan: number,
+    cutoff: number,
+    bed: boolean,
+    outside: boolean,
+  ) {
+    const ctx = this.engine.context;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    // Not worth a voice below this; the gap stops it from flickering.
+    if (level < (this.quietSince === Infinity && this.source ? 0.008 : 0.014)) {
+      if (!this.source || this.quietSince < Infinity) return;
+      this.quietSince = t;
+      this.g = 0;
+      this.gain!.gain.setTargetAtTime(0, t, 0.35);
+      return;
+    }
+    // No echo for loops: they already fill their place, and an echo that
+    // never rests is the most expensive thing on this desk.
+    const port = this.engine.port(this.bus, outside);
+    if (!port) return;
+    if (!this.source && !this.begin(ctx, t, bed)) return;
+    this.quietSince = Infinity;
+    if (port !== this.port) {
+      const last = this.last(bed);
+      if (this.port) last.disconnect();
+      last.connect(port);
+      this.port = port;
+    }
+    if (Math.abs(level - this.g) > 0.015 * Math.max(this.g, 0.02)) {
+      this.g = level;
+      this.gain!.gain.setTargetAtTime(level, t, 0.22);
+    }
+    if (!bed && Math.abs(pan - this.p) > 0.008) {
+      this.p = pan;
+      this.pan!.pan.setTargetAtTime(pan, t, 0.06);
+    }
+    if (Math.abs(cutoff - this.c) > 0.03 * this.c) {
+      this.c = cutoff;
+      this.low!.frequency.setTargetAtTime(cutoff, t, 0.12);
+    }
+  }
+
+  private last(bed: boolean): AudioNode {
+    return bed ? this.gain! : this.pan!;
+  }
+
+  private begin(ctx: BaseAudioContext, t: number, bed: boolean): boolean {
+    const buffer = this.engine.bank?.get(this.id)?.[this.take];
+    if (!buffer) {
+      const group = groupOf(this.id);
+      if (group) this.engine.bank?.want(group);
+      return false;
+    }
+    if (!this.low) {
+      this.low = ctx.createBiquadFilter();
+      this.low.type = 'lowpass';
+      this.low.Q.value = -3;
+      this.low.frequency.value = this.c; // a new filter starts at 350 Hz
+      slow(this.low.frequency);
+      this.gain = ctx.createGain();
+      this.pan = ctx.createStereoPanner();
+      this.low.connect(this.gain);
+    }
+    if (!bed) this.gain!.connect(this.pan!);
+    put(this.gain!.gain, 0, t);
+    this.g = 0;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.connect(this.low);
+    source.start(t, Math.random() * buffer.duration);
+    this.source = source;
+    return true;
   }
 }
+
+/** Beds that belong to a room; every other bed is outdoors. */
+const INSIDE = /^(room|corridor|hush|fans|ceiling-fan)$/;

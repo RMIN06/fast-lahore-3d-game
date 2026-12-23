@@ -1,0 +1,66 @@
+import { pointInPolygon } from '../systems/campus-geometry';
+import type { StaticCollider } from '../systems/campus-geometry';
+import { floorAt, insideInterior } from '../systems/interior';
+import type { Campus } from '../types/campus';
+import { campusPhysics, interiorLayouts, outdoorGroundAt } from './interiors';
+
+type Spot = [number, number, number];
+type Box = Extract<StaticCollider, { kind: 'box' }>;
+
+/** Slightly slimmer than the player, so standing against a wall is fine. */
+const RADIUS = 0.22;
+const STEP = 0.35;
+const HEAD = 1.6;
+
+const blocks = (b: Box, [x, y, z]: Spot) => {
+  if (b.center[1] + b.halfExtents[1] < y + STEP) return false;
+  if (b.center[1] - b.halfExtents[1] > y + HEAD) return false;
+  const dx = x - b.center[0],
+    dz = z - b.center[2];
+  const c = Math.cos(b.rotationY),
+    s = Math.sin(b.rotationY);
+  return (
+    Math.abs(dx * c - dz * s) < b.halfExtents[0] + RADIUS &&
+    Math.abs(dx * s + dz * c) < b.halfExtents[2] + RADIUS
+  );
+};
+
+/**
+ * A saved position made safe for today's campus: on the floor or ground, not
+ * inside a tree, wall or desk that was added since. Undefined when nothing
+ * within three metres is free.
+ */
+export function standingSpot(campus: Campus, saved: Spot): Spot | undefined {
+  const layouts = interiorLayouts(campus);
+  const inside = (x: number, z: number) =>
+    layouts.find((l) => insideInterior(l, [x, z]));
+  const [x0, y0, z0] = saved;
+  const home = inside(x0, z0);
+  // Stairs lie between two floors: only ever lift, never lower.
+  const on = (x: number, z: number): Spot => [
+    x,
+    Math.max(y0, home ? floorAt(home, y0).base : outdoorGroundAt(x, z)),
+    z,
+  ];
+  const first = on(x0, z0);
+  const near = campusPhysics(campus).colliders.filter(
+    (c): c is Box =>
+      c.kind === 'box' &&
+      !c.tiltZ && // stair ramps are for walking on
+      Math.hypot(c.center[0] - x0, c.center[2] - z0) <
+        4 + Math.hypot(c.halfExtents[0], c.halfExtents[2]),
+  );
+  const polygon = campus.boundary.polygon ?? [];
+  const free = (spot: Spot) =>
+    inside(spot[0], spot[2]) === home &&
+    pointInPolygon([spot[0], spot[2]], polygon) &&
+    !near.some((b) => blocks(b, spot));
+  if (free(first)) return first;
+  for (let r = 0.3; r <= 3; r += 0.3)
+    for (let i = 0; i < 16; i++) {
+      const a = (i * Math.PI) / 8;
+      const spot = on(x0 + Math.cos(a) * r, z0 + Math.sin(a) * r);
+      if (free(spot)) return spot;
+    }
+  return undefined;
+}

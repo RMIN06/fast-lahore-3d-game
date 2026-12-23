@@ -6,7 +6,7 @@ import { matchesRoom, validateMinigames } from '../minigames/data';
 import { MINIGAMES } from '../minigames/registry';
 import type { LeakReport } from '../minigames/runner';
 import type { MiniGameId } from '../minigames/schema';
-import type { MiniGameHud, PlayerHandle } from '../minigames/types';
+import type { MiniGameHud, PlayerHandle, Session } from '../minigames/types';
 import { venueOf } from '../minigames/venue';
 import type { Venue } from '../minigames/venue';
 import { pointInPolygon } from '../systems/campus-geometry';
@@ -25,6 +25,9 @@ export const gameInput = new InputState();
 export const physicsRef: {
   current?: { R: Rapier; world: World; player: PlayerHandle };
 } = {};
+
+/** The running session, for the buttons of the board games' panel. */
+export const sessionRef: { current?: Session | undefined } = {};
 
 const layouts = () => interiorLayouts(loadedCampus.campus);
 
@@ -101,6 +104,8 @@ interface MiniGameState {
   start: (id: MiniGameId, mode: string) => string | undefined;
   exit: () => void;
   choose: (index: number) => void;
+  /** A button of the board panel (`BoardHud.actions`). */
+  act: (id: string) => void;
 }
 
 export const useMiniGameStore = create<MiniGameState>((set) => ({
@@ -114,6 +119,11 @@ export const useMiniGameStore = create<MiniGameState>((set) => ({
   choose: (index) => {
     gameInput.down(`Digit${index + 1}`);
     gameInput.up(`Digit${index + 1}`);
+  },
+  act: (id) => {
+    const session = sessionRef.current;
+    session?.act?.(id);
+    if (session) set({ hud: session.hud() });
   },
 }));
 

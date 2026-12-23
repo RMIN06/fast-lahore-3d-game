@@ -1,20 +1,16 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { startNewGame, teleport } from './helpers';
+import { canvasOnly, startNewGame, teleport } from './helpers';
 
 const minutesOf = async (page: Page) => {
   const text = (await page.getByTestId('hud-clock').textContent()) ?? '';
   const [, hh, mm] = /(\d\d):(\d\d)/.exec(text) ?? [];
   return Number(hh) * 60 + Number(mm);
 };
-const hide = {
-  style:
-    '.dev-overlay, .world-label, header, .hud-clock { visibility: hidden; }',
-};
 
 /** Mean luminance (0..1) and share of bright pixels of a canvas screenshot. */
 const brightness = async (page: Page, canvas: Locator) => {
-  const png = (await canvas.screenshot(hide)).toString('base64');
+  const png = (await canvas.screenshot(canvasOnly)).toString('base64');
   return page.evaluate(async (data) => {
     const image = new Image();
     image.src = `data:image/png;base64,${data}`;
@@ -44,6 +40,8 @@ const brightness = async (page: Page, canvas: Locator) => {
 test('time panel, day/night lighting, weekday gate schedule and budget', async ({
   page,
 }) => {
+  // Loading the realistic campus takes a good part of the default 90 s.
+  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
@@ -121,11 +119,16 @@ test('time panel, day/night lighting, weekday gate schedule and budget', async (
   await page.keyboard.press('KeyT');
   await page.waitForTimeout(1500);
   const night = await brightness(page, canvas);
-  await page.screenshot({ path: 'test-results/m5-night.png' });
   expect(night.mean).toBeLessThan(noon.mean); // it really is night
-  expect(night.mean).toBeGreaterThan(0.04); // but not black: readable
-  expect(night.bright).toBeGreaterThan(0.0005); // lit windows and lamps
+  // Lamps and windows are too small in the overview: stand in the courtyard.
+  await page.getByRole('checkbox', { name: 'Free camera (orbit)' }).uncheck();
+  await teleport(page, 'area:lawns-central');
+  await page.waitForTimeout(1500);
+  const court = await brightness(page, canvas);
+  await page.screenshot({ path: 'test-results/m5-night.png' });
+  expect(court.mean).toBeGreaterThan(0.04); // not black: readable
+  expect(court.bright).toBeGreaterThan(0.0005); // lit windows and lamps
 
-  console.log('M5 brightness', { noon, night, calls });
+  console.log('M5 brightness', { noon, night, court, calls });
   expect(errors).toEqual([]);
 });

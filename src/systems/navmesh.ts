@@ -2,6 +2,7 @@ import { ShapeUtils, Vector2 } from 'three';
 import type { Campus, Vec2 } from '../types/campus';
 import type { StaticCollider } from './campus-geometry';
 import { inwardOf, pointInPolygon } from './campus-geometry';
+import { isFurnitureId } from './furniture-colliders';
 import { prismSides } from './physics';
 
 // M9 navmesh input (ARCHITECTURE §4): built offline by scripts/build-navmesh.ts
@@ -161,6 +162,7 @@ export function navMeshInput(
   for (const c of colliders) {
     // Gates and room doors open and close; NPCs path through them.
     if (c.id.startsWith('gate:') || c.id.startsWith('door:')) continue;
+    if (isFurnitureId(c.id)) continue; // blocks the player only
     if (c.kind === 'box') boxTriangles(soup, c);
     else {
       const { vertices, indices } = prismSides(c);

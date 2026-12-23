@@ -36,10 +36,15 @@ export function TasksTab() {
   return (
     <div className="phone-tasks">
       {active ? (
-        <section aria-label="Active task" data-testid="active-task">
+        <section
+          className="active-task"
+          aria-label="Active task"
+          data-testid="active-task"
+        >
           <h3>{active.task.title}</h3>
           <p data-testid="active-task-step">{hint?.text}</p>
           <button
+            className="leave"
             onClick={() => {
               engine.abandon();
               bump();
@@ -49,14 +54,20 @@ export function TasksTab() {
           </button>
         </section>
       ) : (
-        <p>No active task. Pick one below; you can only do one at a time.</p>
+        <p className="phone__lead">
+          No active task. Pick one below; you can only do one at a time.
+        </p>
       )}
       <ul className="task-list">
         {tasks.map((task) => {
           const a = engine.availability(task, { ...now(), timetable });
           const done = engine.completed.includes(task.id);
           return (
-            <li key={task.id} data-testid={`task-${task.id}`}>
+            <li
+              key={task.id}
+              data-testid={`task-${task.id}`}
+              className={a.ok ? undefined : 'closed'}
+            >
               <strong>
                 {done ? '✓ ' : ''}
                 {task.title}
@@ -66,6 +77,7 @@ export function TasksTab() {
               </small>
               <p>{task.description}</p>
               <button
+                className={a.ok ? 'primary' : undefined}
                 data-testid={`start-${task.id}`}
                 disabled={!a.ok || active?.task.id === task.id}
                 onClick={() => {
@@ -98,38 +110,51 @@ export function TimetableTab({ department }: { department: string }) {
   const timetable = useTaskStore((s) => s.timetable);
   const { day, minutes } = now();
   const next = currentClass(timetable, day, minutes);
+  const days = [...new Set(timetable.map((c) => c.day))].sort(
+    // Today first, then the days that follow it.
+    (a, b) => ((a - day + 7) % 7) - ((b - day + 7) % 7),
+  );
   return (
     <div className="phone-timetable">
-      <p>
-        {department} · generated placeholder timetable (OPEN_QUESTIONS #18).
+      <p className="phone__lead">
+        {department}. A sample timetable, not your real classes.
       </p>
       <table>
-        <thead>
+        <thead className="gone">
           <tr>
-            <th>Day</th>
             <th>Time</th>
             <th>Course</th>
             <th>Room</th>
           </tr>
         </thead>
-        <tbody>
-          {timetable.map((c) => (
-            <tr
-              key={`${c.day}:${c.from}`}
-              className={c === next ? 'now' : c.day === day ? 'today' : ''}
-              data-testid={c.day === day ? 'timetable-today' : undefined}
-            >
-              <td>{DAYS[c.day]}</td>
-              <td>
-                {clock(c.from)}–{clock(c.to)}
-              </td>
-              <td>
-                {c.courseCode} {c.course}
-              </td>
-              <td>{c.room}</td>
+        {days.map((d) => (
+          <tbody key={d} className={d === day ? 'today' : undefined}>
+            <tr>
+              <th colSpan={3} scope="rowgroup">
+                {DAYS[d]}
+                {d === day && <small> today</small>}
+              </th>
             </tr>
-          ))}
-        </tbody>
+            {timetable
+              .filter((c) => c.day === d)
+              .map((c) => (
+                <tr
+                  key={c.from}
+                  className={c === next ? 'now' : undefined}
+                  data-testid={d === day ? 'timetable-today' : undefined}
+                >
+                  <td>
+                    {clock(c.from)}
+                    <small>–{clock(c.to)}</small>
+                  </td>
+                  <td>
+                    {c.course} <small>{c.courseCode}</small>
+                  </td>
+                  <td>{c.room}</td>
+                </tr>
+              ))}
+          </tbody>
+        ))}
       </table>
     </div>
   );
@@ -145,7 +170,12 @@ export function MessagesTab() {
   const messages = friendMessages(engine.doc, day, roll).filter(
     (m) => m.sentAt <= minutes,
   );
-  if (!messages.length) return <p>No messages yet today.</p>;
+  if (!messages.length)
+    return (
+      <p className="phone__lead">
+        No messages yet today. Friends write when they have time to meet.
+      </p>
+    );
   return (
     <ul className="messages">
       {messages.map((m) => {
@@ -154,17 +184,21 @@ export function MessagesTab() {
         const answer = replied[id];
         return (
           <li key={id} data-testid={`message-${m.friendId}`}>
+            <i className="messages__face" aria-hidden>
+              {m.name[0]}
+            </i>
             <strong>{m.name}</strong> <small>{clock(m.sentAt)}</small>
-            <p>
+            <p className="bubble">
               Free at {m.time}? Meet me at {place}.
             </p>
             {answer ? (
-              <small>
+              <p className="bubble bubble--mine">
                 {answer === 'accepted' ? 'You said yes.' : 'You said no.'}
-              </small>
+              </p>
             ) : (
-              <>
+              <div className="messages__reply">
                 <button
+                  className="primary"
                   data-testid={`accept-${m.friendId}`}
                   onClick={() => {
                     if (
@@ -190,7 +224,7 @@ export function MessagesTab() {
                 <button onClick={() => reply(id, 'declined')}>
                   Can't today
                 </button>
-              </>
+              </div>
             )}
           </li>
         );
@@ -212,13 +246,18 @@ export function GamesTab() {
           const here = venueHere(g.id);
           const def = MINIGAMES[g.id];
           return (
-            <li key={g.id} data-testid={`game-${g.id}`}>
+            <li
+              key={g.id}
+              data-testid={`game-${g.id}`}
+              className={here.venue ? undefined : 'closed'}
+            >
               <strong>{g.title}</strong>{' '}
               <small>{here.venue ? `Here: ${here.why}` : here.why}</small>
               <div className="phone__modes">
                 {def.modes.map((m) => (
                   <button
                     key={m.id}
+                    className={here.venue ? 'primary' : undefined}
                     data-testid={`play-${g.id}-${m.id}`}
                     disabled={!here.venue}
                     onClick={() => {

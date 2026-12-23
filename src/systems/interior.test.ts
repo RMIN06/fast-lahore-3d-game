@@ -1,7 +1,11 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import campusJson from '../../data/campus.json';
 import { loadCampus } from '../world/campus-loader';
-import { INTERIOR_BLOCKS } from '../world/interiors';
+import {
+  groundLevel,
+  INTERIOR_BLOCKS,
+  interiorLayouts,
+} from '../world/interiors';
 import type { Vec2 } from '../types/campus';
 import {
   edgeOutward,
@@ -13,21 +17,19 @@ import {
   floorAt,
   generateInterior,
   insideInterior,
+  interiorColliders,
   roomAt,
   toLocal,
   toWorld,
 } from './interior';
 import type { InteriorLayout, Rect, RoomLayout } from './interior';
-import { createPhysicsWorld, initRapier } from './physics';
+import { createPhysicsWorld, initRapier, prismSides } from './physics';
 import type { Rapier } from './physics';
 import { PlayerController } from './player-controller';
 
 const campus = loadCampus(campusJson, { mode: 'site-plan' }).campus;
 const layouts = Object.fromEntries(
-  campus.buildings.map((b) => [
-    b.id,
-    generateInterior(b, campus.meta.defaults),
-  ]),
+  interiorLayouts(campus).map((l) => [l.buildingId, l]),
 ) as Record<string, InteriorLayout>;
 const overlaps = (a: Rect, b: Rect) =>
   Math.min(a.u1, b.u1) - Math.max(a.u0, b.u0) > 0.05 &&
@@ -111,6 +113,210 @@ describe('generated interiors (all blocks)', () => {
     expect(floorAt(f, -6.8).floorId).toBe('B2');
     expect(floorAt(f, 0).floorId).toBe('G');
     expect(floorAt(f, 7.3).floorId).toBe('2');
+    // D's ground floor is raised: the same height is still its basement stair.
+    const d = layouts.D!;
+    expect(floorAt(d, 0.45).floorId).toBe('G');
+    expect(floorAt(d, -0.3).floorId).toBe('B1');
+  });
+
+  test('Block A has two portals with one clear hall between them', () => {
+    const a = layouts.A!;
+    expect(a.doors.map((d) => d.id)).toEqual(['main', 'gate-side']);
+    expect(a.doors[0]!.position).toEqual(a.door.position);
+    const entries = campus.buildings.find((b) => b.id === 'A')!.entries;
+    for (const d of a.doors) {
+      const at = entries.find((e) => e.id === d.id)!.position!;
+      expect(
+        Math.hypot(d.position[0] - at[0], d.position[1] - at[1]),
+      ).toBeLessThan(0.2);
+      expect(insideInterior(a, d.position)).toBe(true);
+      // The passage ends in the hall.
+      expect(d.vestibule.u0).toBeGreaterThanOrEqual(a.hall.u0);
+      expect(d.vestibule.u1).toBeLessThanOrEqual(a.hall.u1);
+    }
+    // Opposite sides, and no wall or rail stands in the hall between them.
+    const [p, q] = a.doors.map((d) => d.vestibule) as [Rect, Rect];
+    expect(Math.min(p.v1, q.v1)).toBeCloseTo(a.hall.v0, 6);
+    expect(Math.max(p.v0, q.v0)).toBeCloseTo(a.hall.v1, 6);
+    for (const w of a.walls) {
+      const u = (w.a[0] + w.b[0]) / 2,
+        v = (w.a[1] + w.b[1]) / 2;
+      const inHall =
+        u > a.hall.u0 + 0.2 &&
+        u < a.hall.u1 - 0.2 &&
+        v > a.hall.v0 + 0.2 &&
+        v < a.hall.v1 - 0.2;
+      expect(inHall).toBe(false);
+    }
+  });
+
+  test('a door that would open into a room or the stairs is refused by name', () => {
+    const f = structuredClone(campus.buildings.find((b) => b.id === 'C')!);
+    const c = layouts.C!;
+    const add = (u: number, v: number) => {
+      const building = structuredClone(f);
+      building.entries.push({
+        id: 'extra',
+        position: toWorld(c.frame, u, v),
+        floor: 'G',
+        kind: 'side',
+      });
+      return () => generateInterior(building, campus.meta.defaults);
+    };
+    const room = c.floors.find((x) => x.level === 0)!.rooms[0]!;
+    const low = (room.rect.u0 + room.rect.u1) / 2;
+    expect(add(low, c.interior.v0 - 1.5)).toThrow(/C: entry extra .*a room/);
+    const stairs = (c.shaft.u0 + c.shaft.u1) / 2;
+    expect(add(stairs, c.interior.v1 + 0.7)).toThrow(
+      /C: entry extra .*the stairs/,
+    );
+  });
+
+  test('ground levels follow data/details/levels.json', () => {
+    for (const building of campus.buildings) {
+      const layout = layouts[building.id]!;
+      const ground = layout.floors.find((f) => f.level === 0)!;
+      expect(layout.ground).toBe(groundLevel(building.id));
+      expect(ground.base).toBe(groundLevel(building.id));
+      for (const floor of layout.floors)
+        for (const room of floor.rooms) expect(room.anchor[1]).toBe(floor.base);
+    }
+    expect(() => groundLevel('nowhere')).toThrow(/levels\.json/);
+  });
+
+  test('a ground level lifts every height of a building, basements too', () => {
+    const lift = 0.45;
+    for (const building of campus.buildings) {
+      const flat = generateInterior(building, campus.meta.defaults);
+      const raised = generateInterior(building, campus.meta.defaults, lift);
+      const heights = (l: InteriorLayout) => [
+        ...l.floors.flatMap((f) => [f.base, f.top]),
+        ...l.floors.flatMap((f) => f.rooms.map((r) => r.anchor[1])),
+        ...l.walls.flatMap((w) => [w.y0, w.y1]),
+        ...l.slabs.map((s) => s.top),
+        ...l.ramps.flatMap((r) => [r.y0, r.y1]),
+        ...interiorColliders({ ...l, steps: [] }).map((c) =>
+          c.kind === 'box' ? c.center[1] : NaN,
+        ),
+      ];
+      const before = heights(flat);
+      const after = heights(raised);
+      expect(after.length).toBe(before.length);
+      after.forEach((y, i) => expect(y - before[i]!).toBeCloseTo(lift, 9));
+      // Plan positions do not move.
+      expect(raised.walls.map((w) => [w.a, w.b])).toEqual(
+        flat.walls.map((w) => [w.a, w.b]),
+      );
+      expect(raised.door).toEqual(flat.door);
+    }
+  });
+
+  test('raised doors get climbable outdoor steps; level doors get none', () => {
+    for (const layout of Object.values(layouts)) {
+      if (!layout.ground) {
+        expect(layout.steps).toEqual([]);
+        continue;
+      }
+      // From the threshold down to the site ground, no rise above 0.17 m.
+      const each = layout.steps.length / layout.doors.length;
+      layout.doors.forEach((_, d) => {
+        const mine = layout.steps.slice(d * each, (d + 1) * each);
+        const tops = [layout.ground, ...mine.map((s) => s.top), 0];
+        tops
+          .slice(1)
+          .forEach((y, i) => expect(tops[i]! - y).toBeLessThanOrEqual(0.1701));
+      });
+      for (const s of layout.steps) {
+        const centre = toWorld(
+          layout.frame,
+          (s.rect.u0 + s.rect.u1) / 2,
+          (s.rect.v0 + s.rect.v1) / 2,
+        );
+        expect(insideInterior(layout, centre)).toBe(false);
+        const nearest = Math.min(
+          ...layout.doors.map((d) =>
+            Math.hypot(centre[0] - d.position[0], centre[1] - d.position[1]),
+          ),
+        );
+        expect(nearest).toBeLessThan(1);
+      }
+    }
+  });
+
+  test('atriums: a railed hole in the floor, clear of stairs, corridor and rooms', () => {
+    const f = layouts.F!;
+    expect(f.voids.map((v) => v.floorId)).toEqual(['1', '1']);
+    const floor = f.floors.find((x) => x.floorId === '1')!;
+    for (const { rect } of f.voids) {
+      for (const other of [
+        f.shaft,
+        floor.corridor!,
+        ...floor.rooms.map((r) => r.rect),
+      ])
+        expect(overlaps(rect, other)).toBe(false);
+      // No slab of that floor reaches into the opening.
+      for (const slab of f.slabs.filter((s) => s.top === floor.base))
+        expect(overlaps(rect, slab.rect)).toBe(false);
+      // Every open edge has a rail.
+      const rails = f.walls.filter(
+        (w) => w.y0 === floor.base && w.y1 - w.y0 < 1.2,
+      );
+      const railed = (a: [number, number], b: [number, number]) =>
+        rails.some(
+          (w) =>
+            Math.hypot(w.a[0] - a[0], w.a[1] - a[1]) < 0.01 &&
+            Math.hypot(w.b[0] - b[0], w.b[1] - b[1]) < 0.01,
+        );
+      expect(railed([rect.u0, rect.v0], [rect.u0, rect.v1])).toBe(true);
+    }
+    // Without atriums the layout is the plain one.
+    const building = campus.buildings.find((b) => b.id === 'F')!;
+    const plain = generateInterior(
+      building,
+      campus.meta.defaults,
+      groundLevel('F'),
+    );
+    expect(plain.voids).toEqual([]);
+    expect(plain.floors).toEqual(f.floors);
+  });
+
+  test('the facade opening of a raised door starts at its threshold', () => {
+    const { colliders } = campusPhysicsInput(
+      campus,
+      Object.values(layouts),
+      staticColliders,
+    );
+    for (const layout of Object.values(layouts)) {
+      const prism = colliders.find(
+        (c) => c.id === `building:${layout.buildingId}`,
+      )!;
+      if (prism.kind !== 'prism') throw new Error('expected a prism');
+      // Heights of the facade panels right at the door.
+      const { vertices, indices } = prismSides(prism);
+      expect(prism.openings).toHaveLength(layout.doors.length);
+      for (const door of layout.doors) {
+        const [x, z] = door.position;
+        const spans: [number, number][] = [];
+        for (let i = 0; i < indices.length; i += 6) {
+          const p = [0, 1, 2].map((k) => {
+            const j = indices[i + k]! * 3;
+            return [vertices[j]!, vertices[j + 1]!, vertices[j + 2]!] as const;
+          });
+          const [a, b, c] = [p[0]!, p[1]!, p[2]!];
+          const length = Math.hypot(b[0] - a[0], b[2] - a[2]);
+          const away =
+            Math.hypot(x - a[0], z - a[2]) + Math.hypot(x - b[0], z - b[2]);
+          if (away - length < 0.03) spans.push([a[1], c[1]]);
+        }
+        spans.sort((p, q) => p[0] - q[0]);
+        const lintel = spans.at(-1)!;
+        expect(lintel[0]).toBeCloseTo(layout.ground + door.height, 4);
+        if (layout.ground) {
+          expect(spans[0]![0]).toBeCloseTo(0, 4);
+          expect(spans[0]![1]).toBeCloseTo(layout.ground, 4);
+        } else expect(spans).toHaveLength(1);
+      }
+    }
   });
 });
 
@@ -123,16 +329,20 @@ beforeAll(async () => {
 });
 
 /** Waypoints (local u, v, expected floor index) from outside to a room. */
-function route(layout: InteriorLayout, room: RoomLayout): [number, number][] {
+function route(
+  layout: InteriorLayout,
+  room: RoomLayout,
+  door = layout.doors[0]!,
+): [number, number][] {
   const L = layout;
   const s = L.shaft;
   const sv = (s.v0 + s.v1) / 2;
   const ground = L.floors.findIndex((f) => f.level === 0);
   const target = L.floors.findIndex((f) => f.floorId === room.floorId);
-  const [du, dv] = toLocal(L.frame, L.door.position);
+  const [du, dv] = toLocal(L.frame, door.position);
   const vc = {
-    u: (L.vestibule.u0 + L.vestibule.u1) / 2,
-    v: (L.vestibule.v0 + L.vestibule.v1) / 2,
+    u: (door.vestibule.u0 + door.vestibule.u1) / 2,
+    v: (door.vestibule.v0 + door.vestibule.v1) / 2,
   };
   const pts: [number, number][] = [];
   // From the door through the vestibule to the near landing of the stairs.
@@ -185,64 +395,66 @@ describe(
   'walk from outside the main door to every room (enabled blocks)',
   { timeout: 120_000 },
   () => {
-    for (const id of INTERIOR_BLOCKS) {
-      test(`${id}: every floor and room is reachable on foot via the stairs`, () => {
-        const layout = layouts[id]!;
-        const physics = campusPhysicsInput(campus, [layout], staticColliders);
-        const building = campus.buildings.find((b) => b.id === id)!;
-        const outward = edgeOutward(building.footprint!, layout.door.edge);
-        const start: Vec2 = [
-          layout.door.position[0] + outward[0] * 2.5,
-          layout.door.position[1] + outward[1] * 2.5,
-        ];
-        const lowest = layout.floors[0]!.base;
-        const failures: string[] = [];
-        for (const floor of layout.floors)
-          for (const room of floor.rooms) {
-            const world = createPhysicsWorld(R, physics.colliders, {
-              groundCenter: start,
-              groundHalfSize: 400,
-              groundHoles: physics.groundHoles,
-            });
-            const player = new PlayerController(R, world, [
-              start[0],
-              0,
-              start[1],
-            ]);
-            const path = route(layout, room).map(([u, v]) =>
-              toWorld(layout.frame, u, v),
-            );
-            let i = 0;
-            for (let t = 0; t < 120 && i < path.length; t += DT) {
-              const [x, y, z] = player.feet();
-              if (y < lowest - 0.5) break;
-              const p = path[i]!;
-              const dx = p[0] - x,
-                dz = p[1] - z;
-              if (Math.hypot(dx, dz) < 0.45) {
-                i += 1;
-                continue;
-              }
-              player.step(DT, {
-                forward: 1,
-                right: 0,
-                sprint: false,
-                jump: false,
-                yaw: Math.atan2(-dx, -dz),
+    for (const id of INTERIOR_BLOCKS)
+      layouts[id]!.doors.forEach((door) => {
+        test(`${id}: every floor and room is reachable on foot from door ${door.id} via the stairs`, () => {
+          const layout = layouts[id]!;
+          const physics = campusPhysicsInput(campus, [layout], staticColliders);
+          const building = campus.buildings.find((b) => b.id === id)!;
+          const outward = edgeOutward(building.footprint!, door.edge);
+          const start: Vec2 = [
+            door.position[0] + outward[0] * 2.5,
+            door.position[1] + outward[1] * 2.5,
+          ];
+          // The walk starts outdoors at y = 0, below a raised ground floor.
+          const lowest = Math.min(0, layout.floors[0]!.base);
+          const failures: string[] = [];
+          for (const floor of layout.floors)
+            for (const room of floor.rooms) {
+              const world = createPhysicsWorld(R, physics.colliders, {
+                groundCenter: start,
+                groundHalfSize: 400,
+                groundHoles: physics.groundHoles,
               });
-            }
-            const [x, y, z] = player.feet();
-            const ok =
-              Math.hypot(x - room.anchor[0], z - room.anchor[2]) < 1.2 &&
-              Math.abs(y - room.anchor[1]) < 0.4;
-            if (!ok)
-              failures.push(
-                `${room.spaceId}: ended at waypoint ${i}/${path.length} (${x.toFixed(1)}, ${y.toFixed(2)}, ${z.toFixed(1)}) vs anchor (${room.anchor.map((n) => n.toFixed(1)).join(', ')})`,
+              const player = new PlayerController(R, world, [
+                start[0],
+                0,
+                start[1],
+              ]);
+              const path = route(layout, room, door).map(([u, v]) =>
+                toWorld(layout.frame, u, v),
               );
-            world.free();
-          }
-        expect(failures).toEqual([]);
+              let i = 0;
+              for (let t = 0; t < 120 && i < path.length; t += DT) {
+                const [x, y, z] = player.feet();
+                if (y < lowest - 0.5) break;
+                const p = path[i]!;
+                const dx = p[0] - x,
+                  dz = p[1] - z;
+                if (Math.hypot(dx, dz) < 0.45) {
+                  i += 1;
+                  continue;
+                }
+                player.step(DT, {
+                  forward: 1,
+                  right: 0,
+                  sprint: false,
+                  jump: false,
+                  yaw: Math.atan2(-dx, -dz),
+                });
+              }
+              const [x, y, z] = player.feet();
+              const ok =
+                Math.hypot(x - room.anchor[0], z - room.anchor[2]) < 1.2 &&
+                Math.abs(y - room.anchor[1]) < 0.4;
+              if (!ok)
+                failures.push(
+                  `${room.spaceId}: ended at waypoint ${i}/${path.length} (${x.toFixed(1)}, ${y.toFixed(2)}, ${z.toFixed(1)}) vs anchor (${room.anchor.map((n) => n.toFixed(1)).join(', ')})`,
+                );
+              world.free();
+            }
+          expect(failures).toEqual([]);
+        });
       });
-    }
   },
 );

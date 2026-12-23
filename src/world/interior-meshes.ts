@@ -174,24 +174,26 @@ export function doorPlates(layout: InteriorLayout): {
 /** Dark doorway quads on the facades so entrances are visible from outside. */
 export function doorwayGeometry(layouts: InteriorLayout[]) {
   return merge(
-    layouts.map((l) => {
-      const plane = new PlaneGeometry(l.door.width, l.door.height);
-      const [cu, cv] = [
-        (l.vestibule.u0 + l.vestibule.u1) / 2,
-        (l.vestibule.v0 + l.vestibule.v1) / 2,
-      ];
-      const centre = toWorld(l.frame, cu, cv);
-      // Face outward: from the vestibule centre toward the door.
-      const dx = l.door.position[0] - centre[0],
-        dz = l.door.position[1] - centre[1];
-      const len = Math.hypot(dx, dz) || 1;
-      plane.rotateY(Math.atan2(dx, dz));
-      plane.translate(
-        l.door.position[0] + (dx / len) * 0.08,
-        l.door.height / 2,
-        l.door.position[1] + (dz / len) * 0.08,
-      );
-      return plane;
-    }),
+    layouts.flatMap((l) =>
+      l.doors.map((door) => {
+        const plane = new PlaneGeometry(door.width, door.height);
+        const [cu, cv] = [
+          (door.vestibule.u0 + door.vestibule.u1) / 2,
+          (door.vestibule.v0 + door.vestibule.v1) / 2,
+        ];
+        const centre = toWorld(l.frame, cu, cv);
+        // Face outward: from the vestibule centre toward the door.
+        const dx = door.position[0] - centre[0],
+          dz = door.position[1] - centre[1];
+        const len = Math.hypot(dx, dz) || 1;
+        plane.rotateY(Math.atan2(dx, dz));
+        plane.translate(
+          door.position[0] + (dx / len) * 0.08,
+          l.ground + door.height / 2,
+          door.position[1] + (dz / len) * 0.08,
+        );
+        return plane;
+      }),
+    ),
   );
 }

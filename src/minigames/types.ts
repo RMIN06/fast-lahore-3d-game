@@ -1,5 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import type { Camera, Group } from 'three';
+import type { Camera, Group, WebGLRenderer } from 'three';
+import type { GamesTable } from '../systems/fixtures';
 import type { InputState } from '../systems/input-map';
 import type { Rapier, World } from '../systems/physics';
 import type { Venue } from './venue';
@@ -23,6 +24,37 @@ export interface MiniGameHud {
   question?: { text: string; options: string[] };
   /** Charge meter 0..1 while holding the mouse. */
   charge?: number;
+  /** Table games: a panel beside the board instead of the sign above the play. */
+  board?: BoardHud;
+}
+
+/** What a table game (chess, ludo) shows beside the board. */
+export interface BoardHud {
+  players: {
+    name: string;
+    /** Short detail: "thinking…", "2 home". */
+    note: string;
+    /** Colour of their pieces, '#rrggbb'. */
+    color: string;
+    /** It is their turn. */
+    active: boolean;
+  }[];
+  /** Moves so far, one line per pair (chess). */
+  moves?: string[];
+  /** Buttons; the session's `act` gets the id. */
+  actions: {
+    id: string;
+    label: string;
+    /** Key that does the same. */
+    key: string;
+    disabled?: boolean;
+    /** Switched on (view, speed). */
+    on?: boolean;
+  }[];
+  /** Read out by screen readers when it changes. */
+  say: string;
+  /** Exact state for tests (chess: FEN and phase). */
+  state: string;
 }
 
 export interface MiniGameResult {
@@ -61,6 +93,7 @@ export interface MiniGameContext {
     target: Window | Document | HTMLElement,
     type: K,
     fn: (event: WindowEventMap[K]) => void,
+    options?: AddEventListenerOptions,
   ): void;
   /** Mini-game options (e.g. a quiz's questions) from data/minigames.json. */
   data: unknown;
@@ -69,6 +102,10 @@ export interface MiniGameContext {
     { kind: string; code?: string | undefined; label: string } | undefined;
   /** Shelf codes in the venue (book hunt). */
   shelves: string[];
+  /** Games tables standing in the venue (chess, ludo). */
+  tables?: GamesTable[];
+  /** Draws the scene; table games use it for close-up shadows. */
+  renderer?: WebGLRenderer;
 }
 
 export interface Session {
@@ -77,6 +114,8 @@ export interface Session {
   hud(): MiniGameHud;
   /** Set once the game has finished on its own. */
   result(): MiniGameResult | undefined;
+  /** A button of the board panel was pressed (`BoardHud.actions`). */
+  act?(id: string): void;
   /** Remove everything the session created (bodies, colliders, objects). */
   dispose(): void;
   /** The player moves freely (futsal, book hunt) or is placed (batting…). */

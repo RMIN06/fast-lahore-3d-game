@@ -31,6 +31,21 @@ async function setTime(page: Page, day: string, time: string, speed?: string) {
   await expect(panel).toBeHidden();
 }
 
+interface Report {
+  loops: string[];
+  recent: string[];
+  voices: number;
+  dropped: number;
+  megabytes: number;
+  echo: string;
+}
+
+/** What the engine really plays (dev builds only). */
+const playing = (page: Page) =>
+  page.evaluate(() =>
+    (window as unknown as { campusSound: () => Report }).campusSound(),
+  );
+
 test('ambience follows place and time; footsteps by surface; the Jummah cue', async ({
   page,
 }) => {
@@ -95,5 +110,66 @@ test('ambience follows place and time; footsteps by surface; the Jummah cue', as
   await expect(page.getByLabel('Ambience volume')).toBeVisible();
   await expect(page.getByLabel('Effects volume')).toBeVisible();
   await expect(page.getByLabel('Interface volume')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('each place really plays its own sounds, with steps, clicks and echo', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await startNewGame(page);
+  await page.mouse.click(400, 260);
+  await expect(page.getByTestId('audio-state')).toHaveText('running');
+  const loops = async () => (await playing(page)).loops.join(' ');
+  const slow = { timeout: 30_000 };
+
+  // The garden in the morning: air, birds, and a step on grass.
+  await setTime(page, 'Mon', '08:00');
+  await goTo(page, 'area:lawns-central');
+  await expect.poll(loops, slow).toMatch(/air/);
+  await expect
+    .poll(async () => (await playing(page)).recent.join(' '), slow)
+    .toMatch(/sparrow|myna|crow|bulbul|dove|kite|parakeet/);
+  expect((await playing(page)).echo).toBe('garden');
+  await page.keyboard.down('KeyW');
+  await expect
+    .poll(async () => (await playing(page)).recent.join(' '), slow)
+    .toMatch(/step-/);
+  await page.keyboard.up('KeyW');
+
+  // Night: crickets take over.
+  await setTime(page, 'Mon', '22:30');
+  await expect.poll(loops, slow).toMatch(/crickets/);
+
+  // Lunch in the F-Block cafe: talk, plates, and a room echo.
+  await setTime(page, 'Mon', '13:00');
+  await goTo(page, 'space:F-G-CAFE');
+  await expect.poll(loops, slow).toMatch(/murmur/);
+  await expect
+    .poll(async () => (await playing(page)).recent.join(' '), slow)
+    .toMatch(/cup|spoon|plates/);
+  // They fade out for a few seconds after the jump from night to noon.
+  await expect.poll(loops, slow).not.toMatch(/cricket/);
+  expect((await playing(page)).echo).not.toBe('garden');
+
+  // The library: only the hush.
+  await goTo(page, 'space:E-G-LIBRARY');
+  await expect.poll(loops, slow).toMatch(/hush/);
+  await expect.poll(loops, slow).not.toMatch(/murmur/);
+
+  // Buttons click, and silence means silence.
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect
+    .poll(async () => (await playing(page)).recent.join(' '))
+    .toMatch(/ui-/);
+
+  const end = await playing(page);
+  expect(end.dropped).toBe(0);
+  expect(end.voices).toBeLessThanOrEqual(30);
+  expect(end.megabytes).toBeLessThan(120);
   expect(errors).toEqual([]);
 });

@@ -1,0 +1,140 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, test } from 'vitest';
+import type { Manifest, Solid, VehicleKind, VehicleSpot } from './manifest';
+import { splitByDistance } from './vehicles';
+
+const south = JSON.parse(
+  readFileSync('public/world/south.json', 'utf8'),
+) as Manifest;
+const campus = JSON.parse(readFileSync('data/campus.json', 'utf8')) as {
+  boundary: { polygon: [number, number][] };
+  buildings: {
+    id: string;
+    footprint?: [number, number][];
+    polygon?: [number, number][];
+  }[];
+};
+const cars = south.vehicles!.filter((v) => v.kind !== 'bike');
+const SIZE: Record<VehicleKind, [number, number]> = {
+  hatch: [3.62, 1.62],
+  sedan: [4.56, 1.74],
+  van: [3.4, 1.48],
+  suv: [4.36, 1.82],
+  bike: [1.9, 0.75],
+};
+
+type P = [number, number];
+const corners = (x: number, z: number, w: number, d: number, r: number): P[] =>
+  (
+    [
+      [1, 1],
+      [1, -1],
+      [-1, -1],
+      [-1, 1],
+    ] as P[]
+  ).map(([a, b]) => {
+    const u = (a * w) / 2,
+      v = (b * d) / 2;
+    return [
+      x + u * Math.cos(r) + v * Math.sin(r),
+      z - u * Math.sin(r) + v * Math.cos(r),
+    ];
+  });
+const box = (v: VehicleSpot) => corners(v.x, v.z, ...SIZE[v.kind], v.r);
+const inside = ([x, z]: P, poly: P[]) => {
+  let hit = false;
+  poly.forEach((a, i) => {
+    const b = poly[(i + 1) % poly.length]!;
+    if (
+      a[1] > z !== b[1] > z &&
+      x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]
+    )
+      hit = !hit;
+  });
+  return hit;
+};
+/** Separating axis test for two convex quads. */
+const overlap = (p: P[], q: P[]) => {
+  for (const poly of [p, q])
+    for (let i = 0; i < 4; i++) {
+      const a = poly[i]!,
+        b = poly[(i + 1) % 4]!,
+        n: P = [b[1] - a[1], a[0] - b[0]];
+      const span = (s: P[]) => s.map((c) => c[0] * n[0] + c[1] * n[1]);
+      const u = span(p),
+        v = span(q);
+      if (Math.max(...u) < Math.min(...v) || Math.max(...v) < Math.min(...u))
+        return false;
+    }
+  return true;
+};
+
+describe('near and far lists', () => {
+  test('every instance is in exactly one list', () => {
+    const at = new Float32Array([0, 0, 10, 0, 40, 0, 0, 33, 0, 35]);
+    const near = new Uint16Array(5),
+      far = new Uint16Array(5);
+    const n = splitByDistance(at, 0, 0, 34, near, far);
+    expect([...near.slice(0, n)]).toEqual([0, 1, 3]);
+    expect([...far.slice(0, 5 - n)]).toEqual([2, 4]);
+  });
+});
+
+describe('parked vehicles', () => {
+  test('about 70 cars and 150 bikes', () => {
+    expect(cars.length).toBeGreaterThan(60);
+    expect(cars.length).toBeLessThan(85);
+    expect(south.vehicles!.length - cars.length).toBeGreaterThan(135);
+    expect(south.vehicles!.length - cars.length).toBeLessThan(170);
+  });
+  test('cars do not touch each other', () => {
+    const hits: string[] = [];
+    cars.forEach((a, i) =>
+      cars
+        .slice(i + 1)
+        .forEach(
+          (b) =>
+            overlap(box(a), box(b)) &&
+            hits.push(`${a.x},${a.z} / ${b.x},${b.z}`),
+        ),
+    );
+    expect(hits).toEqual([]);
+  });
+  test('everything stands inside the wall and outside the blocks', () => {
+    const blocks = campus.buildings.map(
+      (b) => (b.footprint ?? b.polygon ?? []) as P[],
+    );
+    for (const v of south.vehicles!)
+      for (const c of box(v)) {
+        expect(
+          inside(c, campus.boundary.polygon),
+          `${v.kind} at ${v.x},${v.z}`,
+        ).toBe(true);
+        expect(
+          blocks.some((b) => inside(c, b)),
+          `${v.kind} at ${v.x},${v.z}`,
+        ).toBe(false);
+      }
+  });
+  test('cars stand clear of fences, posts and trunks', () => {
+    const others = south.solids.filter(
+      (s: Solid) =>
+        !cars.some(
+          (v) => Math.abs(v.x - s.x) < 0.02 && Math.abs(v.z - s.z) < 0.02,
+        ),
+    );
+    const hits = cars.flatMap((v) => [
+      ...others
+        .filter((s) => overlap(box(v), corners(s.x, s.z, s.w, s.d, s.r)))
+        .map((s) => `${v.x},${v.z} / solid ${s.x},${s.z}`),
+      ...south.plants
+        .filter(
+          (p) =>
+            p.kind !== 'hedge' &&
+            overlap(box(v), corners(p.x, p.z, 0.5, 0.5, 0)),
+        )
+        .map((p) => `${v.x},${v.z} / ${p.kind} ${p.x},${p.z}`),
+    ]);
+    expect(hits).toEqual([]);
+  });
+});

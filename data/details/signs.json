@@ -1,0 +1,6 @@
+{
+  "note": "Letter on the real sign of each building. The student map and campus.json call the building facing Gate-5 'A' and the one along the road 'B'; the owner and the signs in the photos say the opposite. Ids stay, only the shown letter changes.",
+  "source": "owner's message; owner photos blockb-portal-closeup, blocka-front-from-garden",
+  "confidence": "traced",
+  "letters": { "A": "B", "B": "A", "C": "C", "D": "D", "E": "E", "F": "F" }
+}

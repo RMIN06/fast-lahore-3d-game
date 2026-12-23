@@ -36,6 +36,16 @@
       "id": "quiz",
       "title": "Class quiz",
       "venue": { "spaceKind": "classroom" }
+    },
+    {
+      "id": "chess",
+      "title": "Chess",
+      "venue": { "space": "A-G-STUDENTCENTRE", "confidence": "placeholder" }
+    },
+    {
+      "id": "ludo",
+      "title": "Ludo",
+      "venue": { "space": "A-G-STUDENTCENTRE", "confidence": "placeholder" }
     }
   ],
   "quiz": [

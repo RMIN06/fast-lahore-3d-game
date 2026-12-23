@@ -1,11 +1,16 @@
+import { useEffect, useRef } from 'react';
+import type { MouseEvent } from 'react';
+import type { BoardHud, MiniGameHud as Hud } from '../minigames/types';
 import { useMiniGameStore } from '../state/minigame-store';
+import './minigame-hud.css';
 
 /** Mini-game HUD (score, clock, controls, charge) and the result card. */
 export function MiniGameHud() {
   const active = useMiniGameStore((s) => s.active);
   const hud = useMiniGameStore((s) => s.hud);
   const last = useMiniGameStore((s) => s.last);
-  const choose = useMiniGameStore((s) => s.choose);
+  if (active && hud?.board)
+    return <BoardPanel title={active.title} hud={hud} board={hud.board} />;
   if (active)
     return (
       <section
@@ -21,23 +26,7 @@ export function MiniGameHud() {
             <span style={{ width: `${Math.round(hud.charge * 100)}%` }} />
           </div>
         )}
-        {hud?.question && (
-          <div className="minigame-hud__question">
-            <pre data-testid="mg-question">{hud.question.text}</pre>
-            <ol>
-              {hud.question.options.map((o, i) => (
-                <li key={`${hud.question!.text}:${i}`}>
-                  <button
-                    data-testid={`mg-option-${i + 1}`}
-                    onClick={() => choose(i)}
-                  >
-                    <kbd>{i + 1}</kbd> {o}
-                  </button>
-                </li>
-              ))}
-            </ol>
-          </div>
-        )}
+        {hud?.question && <Question question={hud.question} />}
         <p className="panel__hint">{hud?.help}</p>
       </section>
     );
@@ -56,6 +45,107 @@ export function MiniGameHud() {
       <button onClick={() => useMiniGameStore.setState({ last: undefined })}>
         Close
       </button>
+    </section>
+  );
+}
+
+function Question({ question }: { question: NonNullable<Hud['question']> }) {
+  const choose = useMiniGameStore((s) => s.choose);
+  return (
+    <div className="minigame-hud__question">
+      <pre data-testid="mg-question">{question.text}</pre>
+      <ol>
+        {question.options.map((o, i) => (
+          <li key={`${question.text}:${i}`}>
+            <button
+              data-testid={`mg-option-${i + 1}`}
+              onClick={() => choose(i)}
+            >
+              <kbd>{i + 1}</kbd> {o}
+            </button>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/** Beside the board: who plays, what happened, and the buttons. */
+function BoardPanel({
+  title,
+  hud,
+  board,
+}: {
+  title: string;
+  hud: Hud;
+  board: BoardHud;
+}) {
+  const act = useMiniGameStore((s) => s.act);
+  const moves = useRef<HTMLOListElement>(null);
+  const count = board.moves?.join().length ?? 0;
+  useEffect(() => {
+    const list = moves.current;
+    if (list) list.scrollTop = list.scrollHeight;
+  }, [count]);
+  // The keyboard goes back to the board after a click on a button.
+  const press = (e: MouseEvent<HTMLButtonElement>, id: string) => {
+    if (e.detail > 0) e.currentTarget.blur();
+    act(id);
+  };
+  return (
+    <section
+      className="board-panel"
+      aria-label={title}
+      data-testid="minigame-hud"
+      data-state={board.state}
+    >
+      <h2>{title}</h2>
+      {board.players.length > 0 && (
+        <ul className="board-panel__players">
+          {board.players.map((p) => (
+            <li
+              key={p.name}
+              className={p.active ? 'is-active' : undefined}
+              aria-current={p.active || undefined}
+            >
+              <span style={{ background: p.color }} aria-hidden />
+              <b>{p.name}</b>
+              <small>{p.note}</small>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="board-panel__now">
+        <strong data-testid="mg-score">{hud.score}</strong>
+        <p data-testid="mg-status">{hud.status}</p>
+      </div>
+      {hud.question && <Question question={hud.question} />}
+      {board.moves && board.moves.length > 0 && (
+        <ol ref={moves} className="board-panel__moves" data-testid="mg-moves">
+          {board.moves.map((m) => (
+            <li key={m.split(' ', 1)[0]}>{m}</li>
+          ))}
+        </ol>
+      )}
+      {board.actions.length > 0 && (
+        <div className="board-panel__actions">
+          {board.actions.map((a) => (
+            <button
+              key={a.id}
+              data-testid={`mg-act-${a.id}`}
+              disabled={a.disabled}
+              aria-pressed={a.on}
+              onClick={(e) => press(e, a.id)}
+            >
+              {a.label} <kbd>{a.key}</kbd>
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="board-panel__help">{hud.help}</p>
+      <p className="gone" role="status" aria-live="polite">
+        {board.say}
+      </p>
     </section>
   );
 }

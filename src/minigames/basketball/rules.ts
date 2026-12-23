@@ -11,17 +11,21 @@ export const SHOOTOUT_SECONDS = 60;
 /** Free-throw line from the point under the rim (m). */
 export const FREE_THROW_DISTANCE = 4.2;
 
+/** A shot leaves this far above where you look (rad): the arc of a set shot. */
+export const SHOT_ARC = (33 * Math.PI) / 180;
+
 /**
- * Launch velocity from a charge (0..1) and the look direction: the shot
- * leaves 12° above where you look; full charge is 11 m/s.
+ * Launch velocity from a charge (0..1) and the look direction. Looking at the
+ * ring, a free throw wants a bit under two thirds of the power; full charge
+ * is 9.5 m/s.
  */
 export function launchVelocity(
   charge: number,
   yaw: number,
   pitch: number,
 ): Vec3 {
-  const speed = 5 + 6 * Math.max(0, Math.min(1, charge));
-  const up = pitch + (12 * Math.PI) / 180;
+  const speed = 4.2 + 5.3 * Math.max(0, Math.min(1, charge));
+  const up = Math.min(1.35, pitch + SHOT_ARC);
   return [
     -Math.sin(yaw) * Math.cos(up) * speed,
     Math.sin(up) * speed,

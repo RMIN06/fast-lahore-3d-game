@@ -70,22 +70,70 @@ export interface FloorLayout {
   rooms: RoomLayout[];
   corridor?: Rect;
 }
+/** One way in from outside: the facade opening and the passage behind it. */
+export interface Entrance {
+  /** Entry id in campus data (`main` is always first). */
+  id: string;
+  /** Centre of the facade opening, world [x, z]. */
+  position: Vec2;
+  /** Footprint edge it cuts through. */
+  edge: number;
+  width: number;
+  height: number;
+  vestibule: Rect;
+}
+/**
+ * Columns and a glass front that divide a big open hall. Distances are measured
+ * from the middle of the open room, along u and v, so they stay regular and free of
+ * the furniture rows whatever the footprint does.
+ */
+export interface HallStructure {
+  /** Floors that get it. */
+  floors: readonly string[];
+  /** Side of a square column (m). */
+  size: number;
+  /** Grid lines; a column stands on every crossing that is free. */
+  u: readonly number[];
+  v: readonly number[];
+  /** Single columns off the grid. */
+  extra?: readonly (readonly [number, number])[];
+  /** Glass front between room and hall, open where people pass. */
+  front?: {
+    /** Middle and width of each opening; the room's own door hangs at 0. */
+    openings: readonly (readonly [number, number])[];
+    height: number;
+  };
+}
 export interface InteriorLayout {
   buildingId: string;
+  /** Height of the indoor ground floor above the site ground (m). */
+  ground: number;
   frame: Frame;
   /** Usable interior rectangle (local). */
   interior: Rect;
+  /** Passage behind the main door (same as `doors[0].vestibule`). */
   vestibule: Rect;
   hall: Rect;
+  /** Stair shaft in the hall; only marks the spot when there is one floor. */
   shaft: Rect;
   /** v of the walking lane beside the shaft. */
   lane: number;
   /** Main door on the facade: world centre, footprint edge index, width, height. */
   door: { position: Vec2; edge: number; width: number; height: number };
+  /** Every ground-floor door, the main one first. */
+  doors: Entrance[];
   floors: FloorLayout[];
   walls: Wall[];
   slabs: Slab[];
   ramps: Ramp[];
+  /** Railed openings in a floor (atriums), beside the stair shaft. */
+  voids: { floorId: string; rect: Rect }[];
+  /** Square columns, floor to slab. They block walking. */
+  columns: (Slab & { floorId: string })[];
+  /** Glass fronts between an open room and the hall. They block walking. */
+  screens: (Wall & { floorId: string })[];
+  /** Outdoor steps up to a raised door (empty when the door is at ground level). */
+  steps: Slab[];
   /** Everything here is generated: layout confidence is placeholder. */
   layoutConfidence: 'placeholder';
 }
@@ -104,7 +152,14 @@ const SHAFT_WIDTH = 2.4;
 const SHAFT_LENGTH = 6.6;
 const LANDING = 2;
 const MIN_ROOM_DEPTH = 4;
-const RAIL_HEIGHT = 1.1;
+export const RAIL_HEIGHT = 1.1;
+/** An atrium keeps this much gallery along the corridor and the stairs. */
+const GALLERY = 1.4;
+/** Smallest atrium opening worth cutting (m). */
+const MIN_VOID = 3;
+/** Outdoor entrance steps: highest rise and depth of each tread. */
+const STEP_RISE = 0.17;
+const STEP_DEPTH = 0.32;
 
 export const toWorld = (f: Frame, u: number, v: number): Vec2 => [
   f.origin[0] + f.u[0] * u + f.v[0] * v,
@@ -266,27 +321,40 @@ const subtract = (r: Rect, h: Rect): Rect[] =>
     { u0: h.u0, u1: h.u1, v0: h.v1, v1: r.v1 },
   ].filter((x) => x.u1 - x.u0 > 0.05 && x.v1 - x.v0 > 0.05);
 
+const subtractAll = (r: Rect, holes: Rect[]): Rect[] =>
+  holes.reduce<Rect[]>(
+    (parts, hole) =>
+      parts.flatMap((part) => {
+        const h = {
+          u0: Math.max(part.u0, hole.u0),
+          u1: Math.min(part.u1, hole.u1),
+          v0: Math.max(part.v0, hole.v0),
+          v1: Math.min(part.v1, hole.v1),
+        };
+        return h.u1 - h.u0 > 0.001 && h.v1 - h.v0 > 0.001
+          ? subtract(part, h)
+          : [part];
+      }),
+    [r],
+  );
+
 type Space = Building['floors'][number]['spaces'][number];
 
-/** Divide [a, b] into n equal slots. */
-const slots = (a: number, b: number, n: number) =>
-  Array.from({ length: n }, (_, i) => [
-    a + ((b - a) * i) / n,
-    a + ((b - a) * (i + 1)) / n,
-  ]) as [number, number][];
+interface EntrancePlan extends Entrance {
+  /** The passage runs along u (else along v). */
+  alongU: boolean;
+  /** Local direction from the door into the building. */
+  inwardLocal: [number, number];
+}
 
-export function generateInterior(
-  building: Building,
-  defaults: Campus['meta']['defaults'],
-): InteriorLayout {
-  const footprint = building.footprint;
-  if (!footprint) throw new Error(`${building.id} has no footprint`);
-  const entry = building.entries.find((e) => e.id === 'main')?.position;
-  if (!entry) throw new Error(`${building.id} has no main entrance position`);
-  const frame = buildingFrame(footprint);
-  const interior = largestInnerRect(footprint, frame);
-  const corridorWidth = defaults.corridorWidth;
-
+/** Passage from the facade nearest `entry` straight into the interior rectangle. */
+function entranceAt(
+  id: string,
+  entry: Vec2,
+  footprint: Vec2[],
+  frame: Frame,
+  interior: Rect,
+): EntrancePlan {
   // Door: the facade edge nearest the entrance point.
   let edge = 0,
     edgeDistance = Infinity;
@@ -300,7 +368,7 @@ export function generateInterior(
     -outward[1],
   ]);
   const [eu, ev] = toLocal(frame, entry);
-  // Vestibule from the door straight into the interior rectangle (snapped to an axis).
+  // Snapped to an axis of the building.
   const alongU = Math.abs(inwardLocal[0]) > Math.abs(inwardLocal[1]);
   const half = ENTRY_WIDTH / 2;
   let vestibule: Rect;
@@ -321,6 +389,85 @@ export function generateInterior(
     [vestibule.u0, vestibule.u1] = [vestibule.u1, vestibule.u0];
   if (vestibule.v1 < vestibule.v0)
     [vestibule.v0, vestibule.v1] = [vestibule.v1, vestibule.v0];
+  return {
+    id,
+    // Centre of the passage's facade end (aligned with the opening).
+    position: alongU
+      ? toWorld(
+          frame,
+          inwardLocal[0] > 0 ? vestibule.u0 : vestibule.u1,
+          (vestibule.v0 + vestibule.v1) / 2,
+        )
+      : toWorld(
+          frame,
+          (vestibule.u0 + vestibule.u1) / 2,
+          inwardLocal[1] > 0 ? vestibule.v0 : vestibule.v1,
+        ),
+    edge,
+    width: ENTRY_WIDTH,
+    height: ENTRY_HEIGHT,
+    vestibule,
+    alongU,
+    inwardLocal,
+  };
+}
+
+/**
+ * Steps outside a raised door, so it can be reached where no terrace is
+ * modelled; a terrace level with the threshold simply covers them.
+ */
+function outdoorSteps(entrance: EntrancePlan, ground: number): Slab[] {
+  const { vestibule, alongU, inwardLocal } = entrance;
+  const risers = Math.ceil(ground / STEP_RISE - 1e-6);
+  return Array.from({ length: Math.max(0, risers - 1) }, (_, i): Slab => {
+    const near = i * STEP_DEPTH,
+      far = near + STEP_DEPTH;
+    const top = (ground * (risers - 1 - i)) / risers;
+    const rect = alongU
+      ? inwardLocal[0] > 0
+        ? { ...vestibule, u0: vestibule.u0 - far, u1: vestibule.u0 - near }
+        : { ...vestibule, u0: vestibule.u1 + near, u1: vestibule.u1 + far }
+      : inwardLocal[1] > 0
+        ? { ...vestibule, v0: vestibule.v0 - far, v1: vestibule.v0 - near }
+        : { ...vestibule, v0: vestibule.v1 + near, v1: vestibule.v1 + far };
+    return { rect, top, thickness: top };
+  });
+}
+
+/** Divide [a, b] into n equal slots. */
+const slots = (a: number, b: number, n: number) =>
+  Array.from({ length: n }, (_, i) => [
+    a + ((b - a) * i) / n,
+    a + ((b - a) * (i + 1)) / n,
+  ]) as [number, number][];
+
+/**
+ * Interior of one building. `ground` lifts the whole building (basements too)
+ * so its ground floor sits that many metres above the site ground. Every
+ * ground-floor entry (`main` or `side`) with a position becomes a door; the one
+ * with id `main` decides where the hall lies. `atriums` names floors whose hall opens to the floor below (rails all round).
+ *
+ * @example
+ * const layout = generateInterior(building, campus.meta.defaults, 0.45);
+ * layout.floors.find((f) => f.level === 0)!.base; // 0.45
+ */
+export function generateInterior(
+  building: Building,
+  defaults: Campus['meta']['defaults'],
+  ground = 0,
+  atriums: readonly string[] = [],
+  structure?: HallStructure,
+): InteriorLayout {
+  const footprint = building.footprint;
+  if (!footprint) throw new Error(`${building.id} has no footprint`);
+  const entry = building.entries.find((e) => e.id === 'main')?.position;
+  if (!entry) throw new Error(`${building.id} has no main entrance position`);
+  const frame = buildingFrame(footprint);
+  const interior = largestInnerRect(footprint, frame);
+  const corridorWidth = defaults.corridorWidth;
+
+  const main = entranceAt('main', entry, footprint, frame, interior);
+  const { vestibule, alongU, inwardLocal } = main;
 
   // Entrance hall: a band across the interior at the vestibule, holding the shaft.
   const hallLength = SHAFT_LENGTH + LANDING * 2;
@@ -356,13 +503,47 @@ export function generateInterior(
       };
   const lane = shaftOnHighV ? shaft.v0 - 1.2 : shaft.v1 + 1.2;
 
-  const stack = floorStack(building, defaults);
+  const stack = floorStack(building, defaults).map((s) => ({
+    ...s,
+    base: s.base + ground,
+    top: s.top + ground,
+  }));
   const lowest = stack[0]!,
     highest = stack.at(-1)!;
   const walls: Wall[] = [];
   const slabs: Slab[] = [];
   const ramps: Ramp[] = [];
   const floors: FloorLayout[] = [];
+  const voids: InteriorLayout['voids'] = [];
+
+  // Further ground-floor doors open into the same hall, or into the end of the
+  // corridor. Anything else would break into a room or the stairs.
+  const groundFloor = building.floors.find((f) => f.level === 0)?.id;
+  const entrances: EntrancePlan[] = [main];
+  for (const e of building.entries) {
+    if (e.id === 'main' || !e.position || e.floor !== groundFloor) continue;
+    if (e.kind !== 'main' && e.kind !== 'side') continue;
+    const other = entranceAt(e.id, e.position, footprint, frame, interior);
+    const { vestibule: v } = other;
+    const middle = (interior.v0 + interior.v1) / 2;
+    const clear = other.alongU
+      ? (v.u1 <= hall.u0 + 0.01
+          ? hall.u0 - interior.u0
+          : interior.u1 - hall.u1) < 3
+      : v.u0 >= hall.u0 + 0.2 && v.u1 <= hall.u1 - 0.2;
+    const corridorEnd =
+      other.alongU && Math.abs((v.v0 + v.v1) / 2 - middle) < corridorWidth / 2;
+    const stairs =
+      stack.length > 1 &&
+      v.u0 < shaft.u1 &&
+      v.u1 > shaft.u0 &&
+      (shaftOnHighV ? v.v0 >= interior.v1 - 0.01 : v.v1 <= interior.v0 + 0.01);
+    if ((!clear && !corridorEnd) || stairs)
+      throw new Error(
+        `${building.id}: entry ${e.id} would open into ${stairs ? 'the stairs' : 'a room'}, not the hall`,
+      );
+    entrances.push(other);
+  }
 
   // Segments of the interior outside the hall, where corridors and rooms go.
   const segments = [
@@ -380,113 +561,139 @@ export function generateInterior(
       isHighest = slab === highest;
     const rooms: RoomLayout[] = [];
 
+    // Atrium: the hall on both sides of the corridor opens to the floor below.
+    // A gallery stays along the rooms, the corridor (a bridge) and the stairs.
+    const openings: Rect[] = [];
+    if (!isLowest && atriums.includes(slab.floorId) && doubleLoaded) {
+      const mid = (interior.v0 + interior.v1) / 2;
+      const roomsLow = hall.u0 - interior.u0 >= interior.u1 - hall.u1;
+      const span = roomsLow
+        ? { u0: hall.u0 + GALLERY + 0.4, u1: hall.u1 }
+        : { u0: hall.u0, u1: hall.u1 - GALLERY - 0.4 };
+      const stairs = shaftOnHighV ? lane - GALLERY : lane + GALLERY;
+      const near = mid - corridorWidth / 2 - GALLERY,
+        far = mid + corridorWidth / 2 + GALLERY;
+      openings.push(
+        { ...span, v0: shaftOnHighV ? interior.v0 : stairs, v1: near },
+        { ...span, v0: far, v1: shaftOnHighV ? stairs : interior.v1 },
+      );
+    }
+    for (const rect of openings.filter(
+      (o) => o.u1 - o.u0 >= MIN_VOID && o.v1 - o.v0 >= MIN_VOID,
+    )) {
+      voids.push({ floorId: slab.floorId, rect });
+      const rail = (a: [number, number], b: [number, number]) =>
+        walls.push(wallSeg(a, b, y0, y0 + RAIL_HEIGHT, 0.12));
+      const inside = (x: number, low: number, high: number) =>
+        x > low + 0.05 && x < high - 0.05;
+      for (const u of [rect.u0, rect.u1])
+        if (inside(u, interior.u0, interior.u1))
+          rail([u, rect.v0], [u, rect.v1]);
+      for (const v of [rect.v0, rect.v1])
+        if (inside(v, interior.v0, interior.v1))
+          rail([rect.u0, v], [rect.u1, v]);
+    }
+
     // Floor slab: whole interior on the lowest floor, minus the shaft above it.
-    for (const r of isLowest ? [interior] : subtract(interior, shaft))
+    const holes = [
+      ...(isLowest ? [] : [shaft]),
+      ...voids.filter((o) => o.floorId === slab.floorId).map((o) => o.rect),
+    ];
+    for (const r of subtractAll(interior, holes))
       slabs.push({ rect: r, top: slab.base, thickness: SLAB });
     if (isHighest)
       slabs.push({ rect: interior, top: slab.top, thickness: SLAB }); // roof
     if (slab.level === 0)
-      slabs.push({ rect: vestibule, top: 0, thickness: SLAB });
+      for (const e of entrances)
+        slabs.push({ rect: e.vestibule, top: ground, thickness: SLAB });
 
-    // Perimeter walls (opening into the vestibule on the ground floor).
-    const vestibuleOpening = (axis: 'u' | 'v'): [number, number][] =>
-      slab.level === 0
-        ? [
-            axis === 'u'
-              ? [vestibule.u0, vestibule.u1]
-              : [vestibule.v0, vestibule.v1],
-          ]
-        : [];
-    const touches = (side: 'u0' | 'u1' | 'v0' | 'v1') =>
-      slab.level === 0 &&
-      (side === 'u0'
-        ? Math.abs(vestibule.u1 - interior.u0) < 0.01
-        : side === 'u1'
-          ? Math.abs(vestibule.u0 - interior.u1) < 0.01
-          : side === 'v0'
-            ? Math.abs(vestibule.v1 - interior.v0) < 0.01
-            : Math.abs(vestibule.v0 - interior.v1) < 0.01);
-    walls.push(
-      ...wallAlongU(
-        interior.v0,
-        interior.u0,
-        interior.u1,
-        y0,
-        y1,
-        touches('v0') ? vestibuleOpening('u') : [],
-      ),
-      ...wallAlongU(
-        interior.v1,
-        interior.u0,
-        interior.u1,
-        y0,
-        y1,
-        touches('v1') ? vestibuleOpening('u') : [],
-      ),
-      ...wallAlongV(
-        interior.u0,
-        interior.v0,
-        interior.v1,
-        y0,
-        y1,
-        touches('u0') ? vestibuleOpening('v') : [],
-      ),
-      ...wallAlongV(
-        interior.u1,
-        interior.v0,
-        interior.v1,
-        y0,
-        y1,
-        touches('u1') ? vestibuleOpening('v') : [],
-      ),
-    );
-    if (slab.level === 0) {
-      // Vestibule side walls up to the facade.
-      if (alongU) {
-        walls.push(
-          wallSeg(
-            [vestibule.u0, vestibule.v0],
-            [vestibule.u1, vestibule.v0],
-            0,
-            y1,
-          ),
-          wallSeg(
-            [vestibule.u0, vestibule.v1],
-            [vestibule.u1, vestibule.v1],
-            0,
-            y1,
-          ),
-        );
-      } else {
-        walls.push(
-          wallSeg(
-            [vestibule.u0, vestibule.v0],
-            [vestibule.u0, vestibule.v1],
-            0,
-            y1,
-          ),
-          wallSeg(
-            [vestibule.u1, vestibule.v0],
-            [vestibule.u1, vestibule.v1],
-            0,
-            y1,
-          ),
-        );
+    // Perimeter walls (opening into the vestibules on the ground floor).
+    const doorways = (side: 'u0' | 'u1' | 'v0' | 'v1'): [number, number][] =>
+      slab.level !== 0
+        ? []
+        : entrances.flatMap(({ vestibule: v }): [number, number][] => {
+            const at = {
+              u0: v.u1 - interior.u0,
+              u1: v.u0 - interior.u1,
+              v0: v.v1 - interior.v0,
+              v1: v.v0 - interior.v1,
+            }[side];
+            if (Math.abs(at) >= 0.01) return [];
+            return [
+              side === 'v0' || side === 'v1' ? [v.u0, v.u1] : [v.v0, v.v1],
+            ];
+          });
+    for (const side of ['v0', 'v1'] as const)
+      walls.push(
+        ...wallAlongU(
+          interior[side],
+          interior.u0,
+          interior.u1,
+          y0,
+          y1,
+          doorways(side),
+        ),
+      );
+    for (const side of ['u0', 'u1'] as const)
+      walls.push(
+        ...wallAlongV(
+          interior[side],
+          interior.v0,
+          interior.v1,
+          y0,
+          y1,
+          doorways(side),
+        ),
+      );
+    if (slab.level === 0)
+      for (const e of entrances) {
+        // Vestibule side walls up to the facade.
+        const v = e.vestibule;
+        const sides: [[number, number], [number, number]][] = e.alongU
+          ? [
+              [
+                [v.u0, v.v0],
+                [v.u1, v.v0],
+              ],
+              [
+                [v.u0, v.v1],
+                [v.u1, v.v1],
+              ],
+            ]
+          : [
+              [
+                [v.u0, v.v0],
+                [v.u0, v.v1],
+              ],
+              [
+                [v.u1, v.v0],
+                [v.u1, v.v1],
+              ],
+            ];
+        walls.push(...sides.map(([a, b]) => wallSeg(a, b, ground, y1)));
+        slabs.push({
+          rect: v,
+          top: ground + ENTRY_HEIGHT + SLAB,
+          thickness: SLAB,
+        });
       }
-      slabs.push({
-        rect: vestibule,
-        top: ENTRY_HEIGHT + SLAB,
-        thickness: SLAB,
-      });
-    }
 
     // Shaft rails: along the hall side always; across the near end on the top
     // floor (drop) and across the far end on the lowest floor (low headroom).
+    // A single-storey block has no stairs and keeps its hall clear.
+    const stairs = stack.length > 1;
     const railV = shaftOnHighV ? shaft.v0 : shaft.v1;
-    walls.push(
-      wallSeg([shaft.u0, railV], [shaft.u1, railV], y0, y0 + RAIL_HEIGHT, 0.12),
-    );
-    if (isHighest)
+    if (stairs)
+      walls.push(
+        wallSeg(
+          [shaft.u0, railV],
+          [shaft.u1, railV],
+          y0,
+          y0 + RAIL_HEIGHT,
+          0.12,
+        ),
+      );
+    if (stairs && isHighest)
       walls.push(
         wallSeg(
           [shaft.u0, shaft.v0],
@@ -496,7 +703,7 @@ export function generateInterior(
           0.12,
         ),
       );
-    if (isLowest)
+    if (stairs && isLowest)
       walls.push(
         wallSeg(
           [shaft.u1, shaft.v0],
@@ -713,8 +920,17 @@ export function generateInterior(
     });
   });
 
+  const steps = entrances.flatMap((e) => outdoorSteps(e, ground));
+  const { columns, screens } = hallStructure(
+    structure,
+    floors,
+    { interior, hall, shaft, voids, entrances },
+    ramps.length > 0,
+  );
+
   return {
     buildingId: building.id,
+    ground,
     frame,
     interior,
     vestibule,
@@ -722,28 +938,97 @@ export function generateInterior(
     shaft,
     lane,
     door: {
-      // Centre of the vestibule's facade end (aligned with the opening).
-      position: alongU
-        ? toWorld(
-            frame,
-            inwardLocal[0] > 0 ? vestibule.u0 : vestibule.u1,
-            (vestibule.v0 + vestibule.v1) / 2,
-          )
-        : toWorld(
-            frame,
-            (vestibule.u0 + vestibule.u1) / 2,
-            inwardLocal[1] > 0 ? vestibule.v0 : vestibule.v1,
-          ),
-      edge,
-      width: ENTRY_WIDTH,
-      height: ENTRY_HEIGHT,
+      position: main.position,
+      edge: main.edge,
+      width: main.width,
+      height: main.height,
     },
+    doors: entrances.map(
+      ({ id, position, edge, width, height, vestibule }) => ({
+        id,
+        position,
+        edge,
+        width,
+        height,
+        vestibule,
+      }),
+    ),
     floors,
     walls,
     slabs,
     ramps,
+    voids,
+    columns,
+    screens,
+    steps,
     layoutConfidence: 'placeholder',
   };
+}
+
+/** Columns and glass front of the open floors named in `spec`. */
+function hallStructure(
+  spec: HallStructure | undefined,
+  floors: FloorLayout[],
+  at: Pick<InteriorLayout, 'interior' | 'hall' | 'shaft' | 'voids'> & {
+    entrances: EntrancePlan[];
+  },
+  stairs: boolean,
+): Pick<InteriorLayout, 'columns' | 'screens'> {
+  const columns: InteriorLayout['columns'] = [],
+    screens: InteriorLayout['screens'] = [];
+  for (const floorId of spec?.floors ?? []) {
+    const index = floors.findIndex((f) => f.floorId === floorId);
+    const floor = floors[index],
+      room = floor?.rooms[0];
+    if (!spec || !floor || !room || floor.corridor)
+      throw new Error(`Hall structure: ${floorId} is not an open floor`);
+    const cu = (room.rect.u0 + room.rect.u1) / 2,
+      cv = (room.rect.v0 + room.rect.v1) / 2;
+    // The stairs, the atrium above and the way in from every door stay free.
+    const keep: Rect[] = [
+      ...(stairs ? [at.shaft] : []),
+      ...at.voids
+        .filter((o) => o.floorId === floors[index + 1]?.floorId)
+        .map((o) => o.rect),
+      ...(floor.level === 0
+        ? at.entrances.map(({ vestibule: v, alongU }) =>
+            alongU
+              ? { ...v, u0: at.interior.u0, u1: at.interior.u1 }
+              : { ...v, v0: at.interior.v0, v1: at.interior.v1 },
+          )
+        : []),
+    ];
+    const half = spec.size / 2;
+    const spots = [
+      ...spec.u.flatMap((u) => spec.v.map((v) => [u, v] as const)),
+      ...(spec.extra ?? []),
+    ];
+    for (const [du, dv] of spots) {
+      const u = cu + du,
+        v = cv + dv;
+      if (!inRect(at.interior, u, v, -half - 0.3)) continue;
+      if (keep.some((r) => inRect(r, u, v, half + 0.02))) continue;
+      columns.push({
+        floorId,
+        rect: { u0: u - half, u1: u + half, v0: v - half, v1: v + half },
+        top: floor.top - SLAB,
+        thickness: floor.top - SLAB - floor.base,
+      });
+    }
+    if (!spec.front) continue;
+    const { openings, height } = spec.front;
+    const line = room.door.u;
+    for (const w of wallAlongV(
+      line,
+      at.interior.v0,
+      at.interior.v1,
+      floor.base,
+      floor.base + height,
+      openings.map(([o, width]) => [cv + o - width / 2, cv + o + width / 2]),
+    ))
+      screens.push({ ...w, thickness: 0.1, floorId });
+  }
+  return { columns, screens };
 }
 
 function roomOf(
@@ -794,7 +1079,10 @@ export function floorAt(layout: InteriorLayout, y: number): FloorLayout {
 /** True when a world point is inside the interior (or vestibule) of the building. */
 export function insideInterior(layout: InteriorLayout, point: Vec2): boolean {
   const [u, v] = toLocal(layout.frame, point);
-  return inRect(layout.interior, u, v) || inRect(layout.vestibule, u, v, 0.05);
+  return (
+    inRect(layout.interior, u, v) ||
+    layout.doors.some((d) => inRect(d.vestibule, u, v, 0.05))
+  );
 }
 
 // ---- Colliders (simplified boxes; never from render meshes) ----
@@ -806,7 +1094,7 @@ export function interiorColliders(layout: InteriorLayout): StaticCollider[] {
   const f = layout.frame;
   const yaw = yawOf(f);
   const out: StaticCollider[] = [];
-  layout.walls.forEach((w, i) => {
+  [...layout.walls, ...layout.screens].forEach((w, i) => {
     const a = toWorld(f, w.a[0], w.a[1]),
       b = toWorld(f, w.b[0], w.b[1]);
     const dx = b[0] - a[0],
@@ -824,7 +1112,7 @@ export function interiorColliders(layout: InteriorLayout): StaticCollider[] {
       rotationY: Math.atan2(-dz, dx),
     });
   });
-  layout.slabs.forEach((s, i) => {
+  const flat = (s: Slab, id: string) => {
     const c = toWorld(
       f,
       (s.rect.u0 + s.rect.u1) / 2,
@@ -832,7 +1120,7 @@ export function interiorColliders(layout: InteriorLayout): StaticCollider[] {
     );
     out.push({
       kind: 'box',
-      id: `interior:${layout.buildingId}:slab:${i}`,
+      id: `interior:${layout.buildingId}:${id}`,
       center: [c[0], s.top - s.thickness / 2, c[1]],
       halfExtents: [
         (s.rect.u1 - s.rect.u0) / 2,
@@ -841,7 +1129,10 @@ export function interiorColliders(layout: InteriorLayout): StaticCollider[] {
       ],
       rotationY: yaw,
     });
-  });
+  };
+  layout.slabs.forEach((s, i) => flat(s, `slab:${i}`));
+  layout.steps.forEach((s, i) => flat(s, `step:${i}`));
+  layout.columns.forEach((s, i) => flat(s, `column:${i}`));
   // M10 room doors: one leaf per doorway. Physics enables the collider only
   // while the door is shut; the navmesh ignores "door:" colliders.
   for (const floor of layout.floors)
@@ -891,19 +1182,26 @@ export function campusPhysicsInput(
     campus: Campus,
     doors: Record<
       string,
-      { edge: number; center: Vec2; width: number; height: number }
+      {
+        edge: number;
+        center: Vec2;
+        width: number;
+        height: number;
+        bottom?: number;
+      }[]
     >,
   ) => StaticCollider[],
 ) {
   const doors = Object.fromEntries(
     layouts.map((l) => [
       l.buildingId,
-      {
-        edge: l.door.edge,
-        center: l.door.position,
-        width: l.door.width,
-        height: l.door.height,
-      },
+      l.doors.map((d) => ({
+        edge: d.edge,
+        center: d.position,
+        width: d.width,
+        height: d.height,
+        ...(l.ground ? { bottom: l.ground } : {}),
+      })),
     ]),
   );
   return {

@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { ShapeUtils, Vector2 } from 'three';
 import type { Vec2 } from '../types/campus';
 import type { StaticCollider } from './campus-geometry';
+import { isFurnitureId } from './furniture-colliders';
 
 // Rapier physics world built from simplified static colliders (never from
 // render meshes). Pure TypeScript so it runs in Node unit tests and the browser.
@@ -28,7 +29,7 @@ const rotation = (rotationY: number, tiltZ = 0) => {
 
 type Prism = Extract<StaticCollider, { kind: 'prism' }>;
 
-/** Vertical side walls of a footprint prism, leaving door openings. */
+/** Vertical side walls of a footprint prism, leaving door openings, and its top if walkable. */
 export function prismSides(prism: Prism) {
   const vertices: number[] = [];
   const indices: number[] = [];
@@ -53,26 +54,51 @@ export function prismSides(prism: Prism) {
   const { polygon, minY, maxY } = prism;
   polygon.forEach((a, i) => {
     const b = polygon[(i + 1) % polygon.length]!;
-    const opening = prism.openings?.find((o) => o.edge === i);
-    if (!opening) {
+    const openings = (prism.openings ?? []).filter((o) => o.edge === i);
+    if (!openings.length) {
       quad(a, b, minY, maxY);
       return;
     }
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const along =
-      ((opening.center[0] - a[0]) * (b[0] - a[0]) +
-        (opening.center[1] - a[1]) * (b[1] - a[1])) /
-      length;
     const at = (d: number): Vec2 => [
       a[0] + ((b[0] - a[0]) * d) / length,
       a[1] + ((b[1] - a[1]) * d) / length,
     ];
-    const g0 = Math.max(0, along - opening.width / 2),
-      g1 = Math.min(length, along + opening.width / 2);
-    if (g0 > 0.01) quad(a, at(g0), minY, maxY);
-    quad(at(g0), at(g1), Math.min(maxY, minY + opening.height), maxY); // lintel
-    if (length - g1 > 0.01) quad(at(g1), b, minY, maxY);
+    const doors = openings
+      .map((opening) => ({
+        opening,
+        along:
+          ((opening.center[0] - a[0]) * (b[0] - a[0]) +
+            (opening.center[1] - a[1]) * (b[1] - a[1])) /
+          length,
+      }))
+      .sort((p, q) => p.along - q.along);
+    let cursor = 0;
+    for (const { opening, along } of doors) {
+      const g0 = Math.max(cursor, along - opening.width / 2),
+        g1 = Math.min(length, along + opening.width / 2);
+      if (g0 - cursor > 0.01) quad(at(cursor), at(g0), minY, maxY);
+      const sill = minY + (opening.bottom ?? 0);
+      if (sill > minY) quad(at(g0), at(g1), minY, sill); // below a raised door
+      quad(at(g0), at(g1), Math.min(maxY, sill + opening.height), maxY); // lintel
+      cursor = g1;
+    }
+    if (length - cursor > 0.01) quad(at(cursor), b, minY, maxY);
   });
+  if (prism.top) {
+    const contour = polygon.map(([x, z]) => new Vector2(x, z));
+    const base = vertices.length / 3;
+    vertices.push(...polygon.flatMap(([x, z]) => [x, maxY, z]));
+    for (const [a, b, c] of ShapeUtils.triangulateShape(contour, [])) {
+      const p = polygon[a!]!,
+        q = polygon[b!]!,
+        r = polygon[c!]!;
+      const up =
+        (q[1] - p[1]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[1] - p[1]) > 0;
+      // Faces up, which is what the navmesh counts as walkable.
+      indices.push(base + a!, base + (up ? b! : c!), base + (up ? c! : b!));
+    }
+  }
   return {
     vertices: new Float32Array(vertices),
     indices: new Uint32Array(indices),
@@ -111,6 +137,7 @@ function groundWithHoles(
 /**
  * Build the world. `registry`, when given, receives each static collider by id
  * (e.g. `gate:G-MASJID`) so gameplay can enable or disable it later.
+ * Furniture is left out: see FurnitureSwitch in furniture-colliders.ts.
  */
 export function createPhysicsWorld(
   R: Rapier,
@@ -138,6 +165,7 @@ export function createPhysicsWorld(
       fixed,
     );
   for (const collider of colliders) {
+    if (isFurnitureId(collider.id)) continue; // FurnitureSwitch adds these
     if (collider.kind === 'box') {
       const [hx, hy, hz] = collider.halfExtents;
       const created = world.createCollider(
@@ -151,10 +179,11 @@ export function createPhysicsWorld(
       registry?.set(collider.id, created);
     } else {
       const { vertices, indices } = prismSides(collider);
-      registry?.set(
-        collider.id,
-        world.createCollider(R.ColliderDesc.trimesh(vertices, indices), fixed),
+      const created = world.createCollider(
+        R.ColliderDesc.trimesh(vertices, indices),
+        fixed,
       );
+      registry?.set(collider.id, created);
     }
   }
   return world;

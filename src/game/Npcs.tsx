@@ -3,8 +3,8 @@ import { presetOf } from '../systems/presets';
 import { useAppStore } from '../state/app-store';
 import { useFrame, useThree } from '@react-three/fiber';
 import {
-  BoxGeometry,
   BufferGeometry,
+  CylinderGeometry,
   Float32BufferAttribute,
   Group,
   InstancedMesh,
@@ -12,6 +12,7 @@ import {
   Object3D,
   Vector3,
 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   getNavMeshPositionsAndIndices,
   importNavMesh,
@@ -21,9 +22,11 @@ import { CharacterRig } from '../world/character-mesh';
 import { NpcGeometryCache, npcLook } from '../world/npc-meshes';
 import { createNpcSim } from '../world/npc-world';
 import { loadedCampus } from '../world/campus';
-import { CharacterAnimator, proportions } from '../systems/character';
+import type { Activity, MotionInput } from '../realism/people-motion';
+import { RUN_FROM, WALK_FROM } from '../systems/character';
 import { ACTIVE_CAP, ACTIVE_RADIUS } from '../systems/npc-sim';
 import type { NpcState } from '../systems/npc-sim';
+import { hash, rng } from '../systems/npc';
 import type { Vec3 } from '../systems/npc';
 import { gameClock } from '../state/clock-store';
 import { usePlayerStore } from '../state/player-store';
@@ -31,21 +34,61 @@ import { npcFeet, useNpcStore } from '../state/npc-store';
 import { useDebugStore } from '../state/debug-store';
 
 // M9 NPCs: loads the baked campus navmesh, runs the schedule/crowd simulation
-// (src/systems/npc-sim.ts) and draws the nearest NPCs with the M8 character.
+// (src/systems/npc-sim.ts) and draws the nearest NPCs as realistic people.
 
+/** Where people look when they notice the player (m above the feet). */
+const EYES = 1.55;
 /** Never draw more NPCs than can be crowd agents. */
 const RENDER_CAP = ACTIVE_CAP;
 const CHOOSE_EVERY = 0.25;
 const PUBLISH_EVERY = 0.5;
-/** Plain stool under seated NPCs until furniture exists (seat top 0.42 m). */
-const STOOL = 0.42;
+/** Stool under seated NPCs, who sit anywhere in a room (seat top 0.45 m). */
+const STOOL = 0.45;
+/** The nearest few get every triangle, the next ones the middle level. */
+const FULL_DETAIL = 5;
+const MIDDLE_DETAIL = 19;
+/** Only this many cast a shadow (a second draw call each). */
+const SHADOWS = 10;
+/** People notice the player from this close (m). */
+const NOTICE = 4.5;
+/** Standing this close to someone means talking to them (m). */
+const TALK = 1.7;
 
 interface Shown {
   npc: NpcState;
   rig: CharacterRig;
-  animator: CharacterAnimator;
   last: Vec3;
   yaw: number;
+  /** 0..1, fixed per person: offsets habits so that nobody acts in step. */
+  habit: number;
+  company: boolean;
+  /** Smoothed ground speed (m/s). */
+  speed: number;
+  /** Reused every frame. */
+  motion: MotionInput;
+}
+
+/** A plain wooden stool: round seat, four legs. */
+function stoolGeometry() {
+  const seat = new CylinderGeometry(0.17, 0.165, 0.035, 20);
+  seat.translate(0, STOOL - 0.0175, 0);
+  const parts: BufferGeometry[] = [seat];
+  for (let i = 0; i < 4; i += 1) {
+    const leg = new CylinderGeometry(0.016, 0.013, STOOL - 0.03, 6);
+    leg.rotateX(-0.12);
+    leg.translate(0, (STOOL - 0.03) / 2, 0.115);
+    leg.rotateY((Math.PI / 2) * i + Math.PI / 4);
+    parts.push(leg);
+  }
+  const merged = mergeGeometries(parts);
+  parts.forEach((p) => p.dispose());
+  return merged;
+}
+
+/** Someone alone checks a phone now and then; two people standing close talk. */
+function activityOf(s: Shown, clock: number): Activity {
+  if (s.company) return 'talk';
+  return Math.sin(clock * 0.09 + s.habit * 40) > 0.55 ? 'phone' : 'none';
 }
 
 type World = ReturnType<typeof createNpcSim> & {
@@ -83,7 +126,7 @@ export function Npcs() {
   const shown = useRef(new Map<string, Shown>());
   const stools = useMemo(() => {
     const mesh = new InstancedMesh(
-      new BoxGeometry(STOOL, STOOL, STOOL),
+      stoolGeometry(),
       new MeshStandardMaterial({ color: '#6b5a46', roughness: 0.9 }),
       RENDER_CAP,
     );
@@ -94,10 +137,10 @@ export function Npcs() {
     return mesh;
   }, [root]);
   const scratch = useMemo(
-    () => ({ dummy: new Object3D(), hips: new Vector3() }),
+    () => ({ dummy: new Object3D(), hips: new Vector3(), eyes: new Vector3() }),
     [],
   );
-  const timers = useRef({ choose: 0, publish: 0 });
+  const timers = useRef({ choose: 0, publish: 0, clock: 0 });
 
   useEffect(() => {
     let disposed = false;
@@ -139,7 +182,10 @@ export function Npcs() {
   useEffect(() => {
     const map = shown.current;
     return () => {
-      map.forEach((s) => root.remove(s.rig.group));
+      map.forEach((s) => {
+        root.remove(s.rig.group);
+        s.rig.dispose();
+      });
       map.clear();
       cache.dispose();
       stools.geometry.dispose();
@@ -164,6 +210,7 @@ export function Npcs() {
       );
 
     const t = timers.current;
+    t.clock += dt;
     t.choose += delta;
     if (t.choose >= CHOOSE_EVERY) {
       t.choose = 0;
@@ -183,28 +230,47 @@ export function Npcs() {
       for (const [id, s] of shown.current)
         if (!keep.has(id)) {
           root.remove(s.rig.group);
+          s.rig.dispose();
           shown.current.delete(id);
         }
-      for (const { npc } of near) {
-        if (shown.current.has(npc.day.id)) continue;
-        const { body, look, key } = npcLook(npc.day);
-        const rig = new CharacterRig(body, look, cache.get(body, look, key));
-        rig.group.name = `npc:${npc.day.id}`;
-        // Only the closest level casts shadows: keeps the shadow pass cheap.
-        rig.levels.forEach((m, level) => (m.castShadow = level === 0));
-        root.add(rig.group);
-        shown.current.set(npc.day.id, {
-          npc,
-          rig,
-          animator: new CharacterAnimator(proportions(body)),
-          last: npc.position,
-          yaw: npc.heading,
-        });
-      }
+      near.forEach(({ npc }, rank) => {
+        let s = shown.current.get(npc.day.id);
+        if (!s) {
+          const { body, look, key } = npcLook(npc.day);
+          const rig = new CharacterRig(body, look, cache.get(body, look, key));
+          rig.group.name = `npc:${npc.day.id}`;
+          root.add(rig.group);
+          s = {
+            npc,
+            rig,
+            last: npc.position,
+            yaw: npc.heading,
+            habit: rng(hash(`habit:${npc.day.id}`))(),
+            company: false,
+            speed: 0,
+            motion: { state: 'idle', distance: 0, dt: 0 },
+          };
+          shown.current.set(npc.day.id, s);
+        }
+        s.rig.minLevel = rank < FULL_DETAIL ? 0 : rank < MIDDLE_DETAIL ? 1 : 2;
+        s.rig.castShadow = rank < SHADOWS;
+        s.company =
+          s.motion.state !== 'walk' &&
+          near.some(
+            ({ npc: other }) =>
+              other !== npc &&
+              Math.abs(other.position[1] - npc.position[1]) < 1 &&
+              Math.hypot(
+                other.position[0] - npc.position[0],
+                other.position[2] - npc.position[2],
+              ) < TALK,
+          );
+      });
     }
 
     let seated = 0;
     npcFeet.length = 0;
+    scratch.eyes.set(observer[0], observer[1] + EYES, observer[2]);
     for (const s of shown.current.values()) {
       npcFeet.push(s.npc.position);
       const p = s.npc.position;
@@ -215,21 +281,35 @@ export function Npcs() {
         Math.sin(s.npc.heading - s.yaw),
         Math.cos(s.npc.heading - s.yaw),
       );
-      s.yaw += diff * Math.min(1, dt * 8);
-      const pose = s.animator.update({
-        distance: moved,
-        dt,
-        grounded: true,
-        ...(sim.sitting(s.npc) ? { action: 'sit' as const } : {}),
-      });
-      s.rig.applyPose(pose);
+      const turn = diff * Math.min(1, dt * 8);
+      s.yaw += turn;
+      if (dt > 0) s.speed += (moved / dt - s.speed) * Math.min(1, dt * 10);
       s.rig.group.position.set(p[0], p[1], p[2]);
       s.rig.group.rotation.y = s.yaw;
-      if (s.animator.state === 'sit') {
-        s.rig.group.updateMatrixWorld(true);
-        s.rig.bones.get('hips')!.getWorldPosition(scratch.hips);
+      // A glance when the player comes close, not a stare.
+      const close =
+        Math.abs(p[0] - observer[0]) < NOTICE &&
+        Math.abs(p[2] - observer[2]) < NOTICE &&
+        Math.abs(p[1] - observer[1]) < 2;
+      s.rig.lookAt =
+        close && Math.sin(t.clock * 0.7 + s.habit * 60) > -0.35
+          ? scratch.eyes
+          : undefined;
+      s.motion.state = sim.sitting(s.npc)
+        ? 'sit'
+        : s.speed > RUN_FROM
+          ? 'run'
+          : s.speed > WALK_FROM
+            ? 'walk'
+            : 'idle';
+      s.motion.distance = moved;
+      s.motion.dt = dt;
+      s.motion.turning = dt > 0 ? turn / dt : 0;
+      s.motion.activity = activityOf(s, t.clock);
+      s.rig.move(s.motion);
+      if (s.motion.state === 'sit' && s.rig.joint('pelvis', scratch.hips)) {
         const d = scratch.dummy;
-        d.position.set(scratch.hips.x, p[1] + STOOL / 2, scratch.hips.z);
+        d.position.set(scratch.hips.x, p[1], scratch.hips.z);
         d.rotation.set(0, s.yaw, 0);
         d.updateMatrix();
         stools.setMatrixAt(seated, d.matrix);

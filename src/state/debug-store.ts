@@ -11,12 +11,11 @@ interface DebugState {
   setToggle: (toggle: DebugToggle, value: boolean) => void;
 }
 
-// Debug views for the exterior greybox. Confidence colors are on by default so
-// placeholders stay visually obvious (AGENTS.md rule 2).
+// Debug views. `confidenceColors` swaps the realistic campus for the plain
+// data blocks, coloured by how sure each measurement is (AGENTS.md rule 2).
 export const useDebugStore = create<DebugState>((set) => ({
-  // On in development builds (placeholders visible); off in releases.
-  confidenceColors: import.meta.env.DEV,
-  labels: true,
+  confidenceColors: false,
+  labels: false,
   colliders: false,
   navmesh: false,
   setToggle: (toggle, value) => set({ [toggle]: value }),

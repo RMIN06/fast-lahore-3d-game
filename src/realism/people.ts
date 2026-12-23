@@ -1,0 +1,770 @@
+import {
+  BufferAttribute,
+  BufferGeometry,
+  DataTexture,
+  DetachedBindMode,
+  DoubleSide,
+  FloatType,
+  Group,
+  MeshStandardMaterial,
+  RGBAFormat,
+  Skeleton,
+  SkinnedMesh,
+  Sphere,
+  Vector3,
+} from 'three';
+import type { Camera, Color, Object3D, Texture } from 'three';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { patch } from './materials';
+import { createPose, parseClips } from './people-clips';
+import type { ClipSet, PoseBuffer } from './people-clips';
+import { PersonMotion } from './people-motion';
+import type { MotionInput } from './people-motion';
+import manifest from './people.json';
+
+// Realistic people (art/people.py). One skinned draw call per person: the three
+// levels of detail are ranges of one geometry, picked while drawing. Bones are
+// numbers in a small texture, not scene objects, and are refreshed less often
+// the further away someone is. Everything invented, no real person.
+
+export type PersonId =
+  | 'student_m1'
+  | 'student_m2'
+  | 'student_m3'
+  | 'student_m4'
+  | 'student_f1'
+  | 'student_f2'
+  | 'student_f3'
+  | 'student_f4'
+  | 'teacher'
+  | 'guard'
+  | 'cafe'
+  | 'gardener';
+export interface PersonInfo {
+  /** Standing height without shoes' extra (m). */
+  height: number;
+  /** Average face colour, linear: what a chosen skin tone is measured against. */
+  skin: number[];
+  /** Triangles per level of detail. */
+  triangles: number[];
+  bytes: number;
+  /** Everyday colours for the tinted cloth. */
+  tint: string[];
+  /** Degrees the arms hang closer to the body than in the clips. */
+  arms: number;
+}
+export const PEOPLE = manifest as Record<PersonId, PersonInfo>;
+const ANYONE: PersonInfo = {
+  height: 1.7,
+  skin: [0.42, 0.21, 0.11],
+  triangles: [12_000, 3_000, 700],
+  bytes: 0,
+  tint: ['#7d8a78'],
+  arms: 0,
+};
+/**
+ * Facts about a person. The table is written person by person by art/people.py:
+ * an entry that is missing or older than this code falls back to plain values,
+ * so one unfinished person never takes the others down.
+ */
+export const personInfo = (id: PersonId): PersonInfo => ({
+  ...ANYONE,
+  ...(PEOPLE as Partial<Record<PersonId, Partial<PersonInfo>>>)[id],
+});
+/** Has this person been built? */
+export const isBuilt = (id: PersonId): boolean => id in PEOPLE;
+export type Level = 0 | 1 | 2;
+
+/** Distances (m) where LOD1 and LOD2 take over. */
+export const LOD_DISTANCES = [0, 7, 22] as const;
+/** Seconds between pose updates per level: every frame, 15 Hz, 8 Hz. */
+export const POSE_EVERY = [0, 1 / 15, 1 / 8] as const;
+const BONE_TEXELS = 16; // 16 x 16: 59 bones x 4 texels, then the two tints
+const TINT_AT = 15 * BONE_TEXELS * 4;
+/** The grey that tinted cloth was baked in (art/people.py NEUTRAL). */
+const NEUTRAL = 0.72;
+
+export interface PersonAsset {
+  geometry: BufferGeometry;
+  material: MeshStandardMaterial;
+  ranges: readonly { start: number; count: number }[];
+  /** Joint positions of this body (59 x 3). */
+  joints: Float32Array;
+  /** Rigs using it; at zero the graphics memory is given back. */
+  users: number;
+}
+
+// ---------------------------------------------------------------- loading
+
+const base = import.meta.env.BASE_URL;
+let loader: GLTFLoader | undefined;
+const files = {
+  clips: async (): Promise<ClipSet> => {
+    const response = await fetch(`${base}world/people/clips.glb`);
+    if (!response.ok) throw new Error(`clips ${response.status}`);
+    return parseClips(await response.arrayBuffer());
+  },
+  person: async (id: PersonId, clips: ClipSet): Promise<PersonAsset> => {
+    loader ??= new GLTFLoader().setDRACOLoader(
+      new DRACOLoader().setDecoderPath(`${base}draco/`),
+    );
+    const { scene } = await loader.loadAsync(`${base}world/people/${id}.glb`);
+    return readPerson(scene, clips);
+  },
+};
+/** Where people come from; tests replace this. */
+export const peopleSource = { ...files };
+
+let clipSet: Promise<ClipSet> | undefined;
+const assets = new Map<PersonId, Promise<PersonAsset>>();
+let warned = false;
+
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+/** Load with two more tries: a dropped connection should not leave someone invisible. */
+async function patiently<T>(load: () => Promise<T>): Promise<T> {
+  for (const pause of [1500, 6000]) {
+    try {
+      return await load();
+    } catch {
+      await wait(pause);
+    }
+  }
+  return load();
+}
+
+export const loadClips = (): Promise<ClipSet> =>
+  (clipSet ??= patiently(peopleSource.clips).catch((error: unknown) => {
+    clipSet = undefined;
+    throw error;
+  }));
+
+export function loadPerson(id: PersonId): Promise<PersonAsset> {
+  let asset = assets.get(id);
+  if (!asset) {
+    asset = loadClips()
+      .then((clips) => patiently(() => peopleSource.person(id, clips)))
+      .catch((error: unknown) => {
+        assets.delete(id);
+        throw error;
+      });
+    assets.set(id, asset);
+  }
+  return asset;
+}
+
+/** Merge the three levels into one geometry and read the joints. */
+function readPerson(scene: Object3D, clips: ClipSet): PersonAsset {
+  scene.updateMatrixWorld(true);
+  const meshes: SkinnedMesh[] = [];
+  scene.traverse((o) => {
+    if ((o as SkinnedMesh).isSkinnedMesh) meshes.push(o as SkinnedMesh);
+  });
+  meshes.sort((a, b) => a.name.localeCompare(b.name));
+  const { names } = clips.skeleton;
+  const joints = new Float32Array(names.length * 3);
+  const at = new Vector3();
+  const bones = meshes[0]!.skeleton.bones;
+  const order = bones.map((bone) => {
+    const i = names.indexOf(bone.name);
+    if (i >= 0) bone.getWorldPosition(at).toArray(joints, i * 3);
+    return i;
+  });
+  const { geometry, ranges } = mergeLevels(
+    meshes.map((m) => m.geometry),
+    order,
+  );
+  const source = meshes[0]!.material as MeshStandardMaterial;
+  meshes.forEach((m) => m.geometry.dispose());
+  return {
+    geometry,
+    ranges,
+    joints,
+    material: personSurface(source.map, source.normalMap),
+    users: 0,
+  };
+}
+
+/** One geometry out of the levels; the vertex colour becomes the `mask` attribute. */
+export function mergeLevels(
+  parts: readonly BufferGeometry[],
+  order: readonly number[],
+): Pick<PersonAsset, 'geometry' | 'ranges'> {
+  const vertices = parts.reduce(
+    (n, g) => n + g.getAttribute('position').count,
+    0,
+  );
+  const indices = parts.reduce((n, g) => n + g.getIndex()!.count, 0);
+  const position = new Float32Array(vertices * 3);
+  const normal = new Int8Array(vertices * 4);
+  const uv = new Uint16Array(vertices * 2);
+  const mask = new Uint8Array(vertices * 4);
+  const skinIndex = new Uint8Array(vertices * 4);
+  const skinWeight = new Uint8Array(vertices * 4);
+  const index = new (vertices > 65535 ? Uint32Array : Uint16Array)(indices);
+  const ranges: { start: number; count: number }[] = [];
+  let v0 = 0;
+  let i0 = 0;
+  for (const g of parts) {
+    const p = g.getAttribute('position');
+    const n = g.getAttribute('normal');
+    const t = g.getAttribute('uv');
+    const c = g.getAttribute('color');
+    const si = g.getAttribute('skinIndex');
+    const sw = g.getAttribute('skinWeight');
+    for (let i = 0; i < p.count; i += 1) {
+      const v = v0 + i;
+      for (let k = 0; k < 3; k += 1) {
+        position[v * 3 + k] = p.getComponent(i, k);
+        normal[v * 4 + k] = Math.round(n.getComponent(i, k) * 127);
+        mask[v * 4 + k] = Math.round(c.getComponent(i, k) * 255);
+      }
+      for (let k = 0; k < 2; k += 1)
+        uv[v * 2 + k] = Math.round(
+          Math.min(Math.max(t.getComponent(i, k), 0), 1) * 65535,
+        );
+      // Rounded weights must still add up to exactly one.
+      let rest = 255;
+      let heaviest = 0;
+      for (let k = 0; k < 4; k += 1) {
+        const w = Math.round(sw.getComponent(i, k) * 255);
+        skinIndex[v * 4 + k] = Math.max(order[si.getComponent(i, k)] ?? 0, 0);
+        skinWeight[v * 4 + k] = w;
+        rest -= w;
+        if (w > skinWeight[v * 4 + heaviest]!) heaviest = k;
+      }
+      skinWeight[v * 4 + heaviest]! += rest;
+    }
+    const source = g.getIndex()!;
+    for (let i = 0; i < source.count; i += 1)
+      index[i0 + i] = source.getX(i) + v0;
+    ranges.push({ start: i0, count: source.count });
+    v0 += p.count;
+    i0 += source.count;
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(position, 3));
+  geometry.setAttribute('normal', new BufferAttribute(normal, 4, true));
+  geometry.setAttribute('uv', new BufferAttribute(uv, 2, true));
+  geometry.setAttribute('mask', new BufferAttribute(mask, 4, true));
+  geometry.setAttribute('skinIndex', new BufferAttribute(skinIndex, 4));
+  geometry.setAttribute('skinWeight', new BufferAttribute(skinWeight, 4, true));
+  geometry.setIndex(new BufferAttribute(index, 1));
+  return { geometry, ranges };
+}
+
+/**
+ * Skin, cloth and hair in one material. The mask says what a vertex is
+ * (r roughness, g skin, b tinted cloth); the two tints travel in the bone
+ * texture, so people in different colours still share one material.
+ */
+export function personSurface(
+  map: Texture | null,
+  normalMap: Texture | null,
+): MeshStandardMaterial {
+  const m = new MeshStandardMaterial({
+    name: 'person',
+    map,
+    normalMap,
+    roughness: 1,
+    side: DoubleSide,
+    alphaTest: 0.42,
+    alphaToCoverage: true,
+    envMapIntensity: 0.85,
+  });
+  if (map) map.anisotropy = 4;
+  patch(m, 'person', (s) => {
+    s.vertexShader = s.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        attribute vec4 mask; varying vec3 vMask; varying vec3 vCloth; varying vec3 vSkinTone;`,
+      )
+      .replace(
+        '#include <skinning_vertex>',
+        `#include <skinning_vertex>
+        vMask = mask.rgb; vCloth = vec3(1.0); vSkinTone = vec3(1.0);
+        #ifdef USE_SKINNING
+          vCloth = texelFetch(boneTexture, ivec2(0, 15), 0).rgb;
+          vSkinTone = texelFetch(boneTexture, ivec2(1, 15), 0).rgb;
+        #endif`,
+      );
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vMask; varying vec3 vCloth; varying vec3 vSkinTone;`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        diffuseColor.rgb *= mix(vec3(1.0), vCloth, vMask.b) * mix(vec3(1.0), vSkinTone, vMask.g);`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `float roughnessFactor = vMask.r;`,
+      )
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+        { // Light bleeds a little past the shadow line on skin, tinted by what is under it.
+          float ndl = dot(normal, directionalLights[0].direction);
+          float wrap = saturate((ndl + 0.45) / 1.45) - saturate(ndl);
+          reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * vec3(0.16, 0.055, 0.03) * wrap * vMask.g;
+        }
+        #endif`,
+      );
+  });
+  return m;
+}
+
+// ---------------------------------------------------------------- one person
+
+/** The bone matrices as a texture; three only asks for it to be current. */
+class PoseTexture extends Skeleton {
+  readonly data = new Float32Array(BONE_TEXELS * BONE_TEXELS * 4);
+  constructor() {
+    super([], []);
+    this.boneMatrices = this.data;
+    this.boneTexture = new DataTexture(
+      this.data,
+      BONE_TEXELS,
+      BONE_TEXELS,
+      RGBAFormat,
+      FloatType,
+    );
+    this.boneTexture.needsUpdate = true;
+  }
+  /** Filled by PersonRig, not from scene objects. */
+  override update(): void {}
+}
+
+/** What the game may set per level (kept from the first character rig). */
+export interface LevelHandle {
+  visible: boolean;
+  readonly geometry: BufferGeometry;
+}
+
+const SPHERE = new Sphere(new Vector3(0, 0.9, 0), 1.2);
+const eye = new Vector3();
+let births = 0;
+
+const damp = (from: number, to: number, rate: number, dt: number) =>
+  from + (to - from) * Math.min(1, rate * dt);
+
+export class PersonRig {
+  readonly group = new Group();
+  /** Closest level this person may use; crowds raise it for all but the nearest. */
+  minLevel: Level = 0;
+  /** Level drawn last. */
+  level: Level = 2;
+  /** Set to look at someone (world space); undefined looks where the clip looks. */
+  lookAt: Vector3 | undefined;
+  /** Only for tools: show this level whatever the distance. */
+  forceLevel: Level | undefined;
+  motion: PersonMotion | undefined;
+
+  private mesh: SkinnedMesh | undefined;
+  private asset: PersonAsset | undefined;
+  private clips: ClipSet | undefined;
+  private readonly bones = new PoseTexture();
+  private pose: PoseBuffer | undefined;
+  /** Joint offsets from their parent, and the current joints and rotations in rig space. */
+  private offsets = new Float32Array(0);
+  private points = new Float32Array(0);
+  private turns = new Float32Array(0);
+  private legScale = 1;
+  /** Sine of half the angle the arms are brought closer to the body. */
+  private tuck = 0;
+  private hipDrop = [0, 0, 0, 0];
+  private ids = {
+    neck: 0,
+    armL: 0,
+    armR: 0,
+    head: 0,
+    jaw: 0,
+    lidL: 0,
+    lidR: 0,
+    prop: 0,
+    eyeL: 0,
+    eyeR: 0,
+  };
+  private readonly seed: number;
+  private disposed = false;
+  private readonly pending: MotionInput = { state: 'idle', distance: 0, dt: 0 };
+  private yaw = 0;
+  private pitch = 0;
+  private blink = 0;
+  private nextBlink: number;
+  private talk = 0;
+  private clock: number;
+
+  constructor(
+    readonly person: PersonId,
+    seed = 0,
+  ) {
+    births += 1;
+    this.seed = seed || (births * 0.618034) % 1;
+    this.nextBlink = 1 + this.seed * 4;
+    this.clock = this.seed * 50;
+    this.bones.data.fill(1, TINT_AT);
+    this.pending.dt = this.seed * POSE_EVERY[2];
+    void this.load();
+  }
+
+  /** False until the model is there; the group is simply empty before that. */
+  get ready(): boolean {
+    return this.mesh !== undefined;
+  }
+
+  private async load(): Promise<void> {
+    try {
+      const clips = await loadClips();
+      const asset = await loadPerson(this.person);
+      if (!this.disposed && !this.mesh) this.attach(asset, clips);
+    } catch (error) {
+      if (!warned) console.warn('People could not be loaded:', error);
+      warned = true;
+    }
+  }
+
+  /** Show a loaded body (called by load; public for tests). */
+  attach(asset: PersonAsset, clips: ClipSet): void {
+    const { names, parents, joints: ref } = clips.skeleton;
+    const n = names.length;
+    asset.users += 1;
+    this.asset = asset;
+    this.clips = clips;
+    this.pose = createPose(n);
+    this.points = new Float32Array(n * 3);
+    this.turns = new Float32Array(n * 4);
+    this.offsets = new Float32Array(n * 3);
+    this.tuck = Math.sin((personInfo(this.person).arms * Math.PI) / 360);
+    for (let i = 0; i < n * 3; i += 1) {
+      const p = parents[Math.floor(i / 3)]!;
+      this.offsets[i] =
+        asset.joints[i]! - (p < 0 ? 0 : asset.joints[p * 3 + (i % 3)]!);
+    }
+    const id = (name: string) => names.indexOf(name);
+    this.ids = {
+      neck: id('neck_01'),
+      armL: id('upperarm_l'),
+      armR: id('upperarm_r'),
+      head: id('head'),
+      jaw: id('jaw'),
+      lidL: id('lid_l'),
+      lidR: id('lid_r'),
+      prop: id('prop_r'),
+      eyeL: id('eye_l'),
+      eyeR: id('eye_r'),
+    };
+    // Legs differ in length: scale hip travel by it, but not the part below the
+    // ankle or between pelvis and hip joint, so soles stay on the ground.
+    const y = (j: Float32Array, name: string) => j[id(name) * 3 + 1]!;
+    const span = (j: Float32Array, a: string, b: string) =>
+      Math.hypot(
+        ...[0, 1, 2].map((k) => j[id(a) * 3 + k]! - j[id(b) * 3 + k]!),
+      );
+    const leg = (j: Float32Array) =>
+      span(j, 'thigh_l', 'calf_l') + span(j, 'calf_l', 'foot_l');
+    this.legScale = leg(asset.joints) / leg(ref);
+    this.hipDrop = [ref, asset.joints].flatMap((j) => [
+      y(j, 'pelvis') - y(j, 'thigh_l'),
+      y(j, 'foot_l'),
+    ]);
+    this.motion = new PersonMotion(clips, this.legScale, this.seed);
+
+    const mesh = new SkinnedMesh(asset.geometry, asset.material);
+    mesh.name = `person:${this.person}`;
+    mesh.bindMode = DetachedBindMode;
+    mesh.skeleton = this.bones;
+    mesh.boundingSphere = SPHERE;
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.onBeforeRender = (_r, _s, camera) => this.choose(camera);
+    mesh.onBeforeShadow = (_r, _o, camera) => {
+      this.choose(camera);
+      // A shadow never needs the pores.
+      this.range(Math.max(this.level, 1) as Level);
+    };
+    this.mesh = mesh;
+    this.group.add(mesh);
+    this.advance();
+  }
+
+  private range(level: Level): void {
+    const { start, count } = this.asset!.ranges[level]!;
+    this.asset!.geometry.setDrawRange(start, count);
+  }
+
+  /** Pick the level for this camera, with a little stickiness at the borders. */
+  private choose(camera: Camera): void {
+    if (this.forceLevel === undefined) {
+      eye.setFromMatrixPosition(camera.matrixWorld);
+      const e = this.group.matrixWorld.elements;
+      const d = Math.hypot(eye.x - e[12]!, eye.y - e[13]! - 1, eye.z - e[14]!);
+      const near = LOD_DISTANCES[1] * (this.level === 0 ? 1.08 : 1);
+      const far = LOD_DISTANCES[2] * (this.level <= 1 ? 1.08 : 1);
+      const wanted = d < near ? 0 : d < far ? 1 : 2;
+      this.level = Math.max(wanted, this.minLevel) as Level;
+    } else this.level = this.forceLevel;
+    this.range(this.level);
+  }
+
+  /** Colours: `outfit` for the tinted cloth, `skin` as a tone; `amount` how far skin moves to it. */
+  tint(outfit: Color, skin: Color, amount = 1): void {
+    const { data } = this.bones;
+    const own = personInfo(this.person).skin;
+    [outfit.r, outfit.g, outfit.b].forEach((v, k) => {
+      data[TINT_AT + k] = v / NEUTRAL;
+    });
+    [skin.r, skin.g, skin.b].forEach((v, k) => {
+      data[TINT_AT + 4 + k] = 1 + (v / own[k]! - 1) * amount;
+    });
+    this.bones.boneTexture!.needsUpdate = true;
+  }
+
+  /** Casting shadows costs a second draw call. */
+  set castShadow(on: boolean) {
+    if (this.mesh) this.mesh.castShadow = on;
+  }
+
+  /** Advance the animation. Cheap when called every frame: far people update rarely. */
+  move(input: MotionInput): void {
+    if (this.disposed) {
+      // React runs effects twice in development: a rig that is used again comes back.
+      this.disposed = false;
+      void this.load();
+    }
+    const p = this.pending;
+    p.state = input.state;
+    p.distance += input.distance;
+    p.dt += input.dt;
+    p.activity = input.activity ?? 'none';
+    p.turning = input.turning ?? 0;
+    if (!this.motion || p.dt < POSE_EVERY[this.level]) return;
+    this.advance();
+  }
+
+  private advance(): void {
+    const p = this.pending;
+    this.motion!.update(p);
+    this.live(p.dt, p.activity === 'talk');
+    this.motion!.pose(this.pose!);
+    this.solve();
+    p.distance = 0;
+    p.dt = 0;
+  }
+
+  /** Blinks, glances and speech: small things on top of the clip. */
+  private live(dt: number, talking: boolean): void {
+    this.clock += dt;
+    this.nextBlink -= dt;
+    if (this.nextBlink <= 0)
+      // Uneven gaps of 2 to 6 s, now and then a double blink.
+      this.nextBlink =
+        (this.clock * 7.31) % 1 < 0.15 ? 0.3 : 2 + ((this.clock * 3.7) % 1) * 4;
+    const shut = 0.16;
+    this.blink =
+      this.nextBlink < shut ? Math.sin((Math.PI * this.nextBlink) / shut) : 0;
+    this.talk = damp(this.talk, talking ? 1 : 0, 4, dt);
+    let yaw = 0;
+    let pitch = 0;
+    if (this.lookAt) {
+      const g = this.group;
+      const dx = this.lookAt.x - g.position.x;
+      const dz = this.lookAt.z - g.position.z;
+      const s = Math.sin(g.rotation.y);
+      const c = Math.cos(g.rotation.y);
+      const x = dx * c - dz * s;
+      const z = dx * s + dz * c;
+      const turn = Math.atan2(-x, -z);
+      if (Math.abs(turn) < 1.75) {
+        const head = g.position.y + this.points[this.ids.head * 3 + 1]! + 0.08;
+        yaw = Math.min(Math.max(turn, -1.05), 1.05);
+        pitch = Math.min(
+          Math.max(Math.atan2(this.lookAt.y - head, Math.hypot(x, z)), -0.45),
+          0.4,
+        );
+      }
+    }
+    this.yaw = damp(this.yaw, yaw, 4.5, dt);
+    this.pitch = damp(this.pitch, pitch, 4.5, dt);
+  }
+
+  /** Forward kinematics straight into the bone texture. */
+  private solve(): void {
+    const { parents } = this.clips!.skeleton;
+    const { rotations, pelvis } = this.pose!;
+    const { ids, offsets, points, turns, legScale } = this;
+    const joints = this.asset!.joints;
+    const out = this.bones.data;
+    const [refDrop, refAnkle, drop, ankle] = this.hipDrop as [
+      number,
+      number,
+      number,
+      number,
+    ];
+    for (let i = 0; i < parents.length; i += 1) {
+      const q = i * 4;
+      const v = i * 3;
+      let x = rotations[q]!;
+      let y = rotations[q + 1]!;
+      let z = rotations[q + 2]!;
+      let w = rotations[q + 3]!;
+      const p = parents[i]!;
+      if (p < 0) {
+        points[v] = points[v + 1] = points[v + 2] = 0;
+      } else {
+        const px = turns[p * 4]!;
+        const py = turns[p * 4 + 1]!;
+        const pz = turns[p * 4 + 2]!;
+        const pw = turns[p * 4 + 3]!;
+        let ox = offsets[v]!;
+        let oy = offsets[v + 1]!;
+        let oz = offsets[v + 2]!;
+        if (i === 1) {
+          ox = pelvis[0]! * legScale;
+          oy = (pelvis[1]! - refDrop - refAnkle) * legScale + drop + ankle;
+          oz = pelvis[2]! * legScale;
+        }
+        // point = parent point + parent turn * offset
+        const tx = 2 * (py * oz - pz * oy);
+        const ty = 2 * (pz * ox - px * oz);
+        const tz = 2 * (px * oy - py * ox);
+        points[v] = points[p * 3]! + ox + pw * tx + py * tz - pz * ty;
+        points[v + 1] = points[p * 3 + 1]! + oy + pw * ty + pz * tx - px * tz;
+        points[v + 2] = points[p * 3 + 2]! + oz + pw * tz + px * ty - py * tx;
+        if (i === ids.lidL || i === ids.lidR) x -= 0.045 + 0.255 * this.blink; // lids rest a little lowered
+        if (i === ids.jaw)
+          x -=
+            0.028 *
+            this.talk *
+            (0.5 +
+              0.5 * Math.sin(this.clock * 17) * Math.sin(this.clock * 5.3));
+        const rx = pw * x + px * w + py * z - pz * y;
+        const ry = pw * y - px * z + py * w + pz * x;
+        const rz = pw * z + px * y - py * x + pz * w;
+        const rw = pw * w - px * x - py * y - pz * z;
+        x = rx;
+        y = ry;
+        z = rz;
+        w = rw;
+        if (i === ids.armL || i === ids.armR) {
+          // Slim people hold their arms closer: a turn about the forward axis.
+          const s = i === ids.armL ? this.tuck : -this.tuck;
+          const c = Math.sqrt(1 - s * s);
+          const ax = c * x - s * y;
+          const ay = c * y + s * x;
+          const az = c * z + s * w;
+          const aw = c * w - s * z;
+          x = ax;
+          y = ay;
+          z = az;
+          w = aw;
+        }
+        if (
+          i === ids.neck ||
+          i === ids.head ||
+          i === ids.eyeL ||
+          i === ids.eyeR
+        ) {
+          // Glance: yaw about the vertical, then pitch, shared by neck, head and eyes.
+          const share = i === ids.neck ? 0.35 : i === ids.head ? 0.45 : 0.2;
+          const a = (this.yaw * share) / 2;
+          const b = (this.pitch * share) / 2;
+          const sa = Math.sin(a);
+          const ca = Math.cos(a);
+          const sb = Math.sin(b);
+          const cb = Math.cos(b);
+          const gx = ca * sb;
+          const gy = sa * cb;
+          const gz = -sa * sb;
+          const gw = ca * cb;
+          const hx = gw * x + gx * w + gy * z - gz * y;
+          const hy = gw * y - gx * z + gy * w + gz * x;
+          const hz = gw * z + gx * y - gy * x + gz * w;
+          const hw = gw * w - gx * x - gy * y - gz * z;
+          x = hx;
+          y = hy;
+          z = hz;
+          w = hw;
+        }
+        const n = 1 / Math.sqrt(x * x + y * y + z * z + w * w);
+        x *= n;
+        y *= n;
+        z *= n;
+        w *= n;
+      }
+      turns[q] = x;
+      turns[q + 1] = y;
+      turns[q + 2] = z;
+      turns[q + 3] = w;
+
+      const m = i * 16;
+      // The phone is only there while it is used.
+      const s = i === ids.prop ? (this.motion!.phone > 0.5 ? 1 : 0) : 1;
+      const m0 = s * (1 - 2 * (y * y + z * z));
+      const m1 = s * 2 * (x * y + w * z);
+      const m2 = s * 2 * (x * z - w * y);
+      const m4 = s * 2 * (x * y - w * z);
+      const m5 = s * (1 - 2 * (x * x + z * z));
+      const m6 = s * 2 * (y * z + w * x);
+      const m8 = s * 2 * (x * z + w * y);
+      const m9 = s * 2 * (y * z - w * x);
+      const m10 = s * (1 - 2 * (x * x + y * y));
+      const jx = joints[v]!;
+      const jy = joints[v + 1]!;
+      const jz = joints[v + 2]!;
+      out[m] = m0;
+      out[m + 1] = m1;
+      out[m + 2] = m2;
+      out[m + 3] = 0;
+      out[m + 4] = m4;
+      out[m + 5] = m5;
+      out[m + 6] = m6;
+      out[m + 7] = 0;
+      out[m + 8] = m8;
+      out[m + 9] = m9;
+      out[m + 10] = m10;
+      out[m + 11] = 0;
+      out[m + 12] = points[v]! - (m0 * jx + m4 * jy + m8 * jz);
+      out[m + 13] = points[v + 1]! - (m1 * jx + m5 * jy + m9 * jz);
+      out[m + 14] = points[v + 2]! - (m2 * jx + m6 * jy + m10 * jz);
+      out[m + 15] = 1;
+    }
+    this.bones.boneTexture!.needsUpdate = true;
+  }
+
+  /** World position of a joint after the last pose update; false while loading. */
+  joint(name: string, out: Vector3): boolean {
+    if (!this.clips) return false;
+    const i = this.clips.skeleton.names.indexOf(name) * 3;
+    if (i < 0) return false;
+    this.group.updateWorldMatrix(true, false);
+    out
+      .set(this.points[i]!, this.points[i + 1]!, this.points[i + 2]!)
+      .applyMatrix4(this.group.matrixWorld);
+    return true;
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    if (this.mesh) this.group.remove(this.mesh);
+    this.mesh = undefined;
+    this.motion = undefined;
+    this.bones.boneTexture!.dispose();
+    const { asset } = this;
+    this.asset = undefined;
+    if (!asset) return;
+    asset.users -= 1;
+    if (asset.users > 0) return;
+    // The files stay in memory; only the graphics card's copies go.
+    asset.geometry.dispose();
+    asset.material.map?.dispose();
+    asset.material.normalMap?.dispose();
+    asset.material.dispose();
+  }
+}

@@ -1,0 +1,30 @@
+/*
+ * While a sport is played the pitch needs the middle of the picture: the score
+ * stands at the left under the clock, and compass, place sign and task line
+ * wait until the game is over. The colours stay those of app/styles.css.
+ */
+.playing-sport .minigame-hud {
+  top: 104px;
+  left: 20px;
+  width: 232px;
+  padding: 10px 14px 12px;
+  transform: none;
+  zoom: var(--ui, 1);
+  text-align: left;
+}
+.playing-sport .minigame-hud .panel__hint {
+  margin-top: 8px;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.playing-sport .minigame-hud__meter {
+  width: 100%;
+  margin: 8px 0;
+}
+.playing-sport :is(.hud-heading, .hud-location, .hud-task) {
+  display: none;
+}
+/* Only the games in which the mouse aims need the mark in the middle. */
+.playing-sport:not(.playing-aimed) .crosshair {
+  display: none;
+}

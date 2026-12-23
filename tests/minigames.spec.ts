@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { chooseMove } from '../src/minigames/chess/engine';
 import { startNewGame } from './helpers';
 
 // M11 acceptance: each mini-game starts, plays, ends and exits cleanly; Esc
@@ -21,6 +22,8 @@ const text = async (page: Page, id: string) =>
   ((await page.getByTestId(id).textContent()) ?? '').trim();
 
 async function setup(page: Page) {
+  // Files saved while a test runs must not reload its page.
+  await page.routeWebSocket(/.*/, () => {});
   await page.addInitScript(() => {
     localStorage.setItem(
       'fast-lahore.settings.v1',
@@ -74,13 +77,14 @@ const listeners = (page: Page) =>
   );
 
 async function play(page: Page, id: string, mode: string) {
+  // Counted before the phone opens: the open phone listens too.
+  const count = await listeners(page);
   await page.keyboard.press('KeyP');
   const phone = page.getByRole('dialog', { name: 'Phone' });
   await phone.getByRole('tab', { name: 'Games' }).click();
   const button = phone.getByTestId(`play-${id}-${mode}`);
   await expect(button).toBeEnabled();
   await page.waitForTimeout(300);
-  const count = await listeners(page);
   await button.click();
   await expect(phone).toBeHidden();
   await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
@@ -119,6 +123,8 @@ const VENUES: Record<string, string> = {
   bookhunt: 'space:E-G-LIBRARY',
   labdebug: 'space:A-G-CSLAB1',
   quiz: 'space:C-1-CS1',
+  chess: 'space:A-G-STUDENTCENTRE',
+  ludo: 'space:A-G-STUDENTCENTRE',
 };
 
 test.describe('each mini-game plays to the end and exits cleanly', () => {
@@ -217,6 +223,134 @@ test.describe('each mini-game plays to the end and exits cleanly', () => {
     });
 });
 
+/**
+ * The dev readout lies over the board games' panel: let clicks through. Not
+ * with addStyleTag, which brings listeners of its own into the count.
+ */
+const uncover = (page: Page) =>
+  page.evaluate(() => {
+    const style = document.createElement('style');
+    style.textContent = '.dev-overlay { pointer-events: none; opacity: 0; }';
+    document.head.append(style);
+  });
+
+/** Chess says `phase|player's colour|moving or still|FEN`, ludo `phase|whose turn|roll|tokens`. */
+const board = async (page: Page) =>
+  (
+    (await page.getByTestId('minigame-hud').getAttribute('data-state')) ?? ''
+  ).split('|');
+
+test('chess: a whole game against the computer, with mouse and keyboard', async ({
+  page,
+}) => {
+  test.setTimeout(420_000);
+  const errors = await setup(page);
+  await goTo(page, VENUES.chess!);
+  const before = await play(page, 'chess', 'easy');
+  await uncover(page);
+  await page.getByTestId('mg-option-1').click(); // White
+  const myTurn = async () => {
+    await expect
+      .poll(
+        async () => {
+          const [phase, , moving, fen] = await board(page);
+          return phase !== 'play' || (moving === 'still' && / w /.test(fen!));
+        },
+        { timeout: 30_000, intervals: [60] },
+      )
+      .toBe(true);
+    return board(page);
+  };
+  await myTurn();
+  await expect(page.getByTestId('mg-status')).toHaveText('Move 1');
+  // First move with the mouse: e2 to e4.
+  await page.mouse.click(328, 279);
+  await page.waitForTimeout(200);
+  await page.mouse.click(337, 222);
+  await expect
+    .poll(async () => (await board(page))[3], { timeout: 10_000 })
+    .toContain('/4P3/');
+  await expect(page.getByTestId('mg-moves')).toContainText('1. e4');
+  await page.screenshot({ path: 'test-results/m11-chess.png' });
+  // The rest with the keyboard, as our own engine advises.
+  await page.keyboard.press('Enter'); // shows the cursor, on e4
+  let at: [file: number, rank: number] = [4, 3];
+  const walk = async (square: string) => {
+    const goal: [number, number] = [
+      'abcdefgh'.indexOf(square[0]!),
+      Number(square[1]) - 1,
+    ];
+    for (const [axis, plus, minus] of [
+      [0, 'ArrowRight', 'ArrowLeft'],
+      [1, 'ArrowUp', 'ArrowDown'],
+    ] as const)
+      for (
+        ;
+        at[axis] !== goal[axis];
+        at[axis] += Math.sign(goal[axis] - at[axis])
+      )
+        await page.keyboard.press(goal[axis] > at[axis] ? plus : minus);
+    at = goal;
+    await page.keyboard.press('Enter');
+  };
+  for (let n = 0; n < 90; n += 1) {
+    const [phase, , , fen] = await myTurn();
+    if (phase !== 'play') break;
+    const { move } = chooseMove(
+      { fen: fen!, moves: [], level: 'hard', seed: n + 1 },
+      { ms: 250 },
+    )!;
+    await walk(move.slice(0, 2));
+    await walk(move.slice(2, 4));
+    if (move.length > 4) await page.keyboard.press('Digit1');
+    await expect
+      .poll(async () => (await board(page))[3], { timeout: 10_000 })
+      .not.toBe(fen);
+  }
+  await expect(page.getByTestId('mg-score')).toHaveText('Checkmate: you won');
+  await page.screenshot({ path: 'test-results/m11-chess-mate.png' });
+  await page.getByRole('button', { name: 'Leave the table' }).click();
+  await expectClean(page, 'chess', 'finished', before);
+  await expect(page.getByTestId('mg-result')).toContainText('you won');
+  expect(errors).toEqual([]);
+});
+
+test('ludo: a whole quick game to its result', async ({ page }) => {
+  test.setTimeout(420_000);
+  const errors = await setup(page);
+  await goTo(page, VENUES.ludo!);
+  const before = await play(page, 'ludo', 'quick');
+  await uncover(page);
+  await page.keyboard.press('KeyF'); // faster
+  await expect(page.getByTestId('mg-act-fast')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  const started = Date.now();
+  let rolls = 0;
+  for (;;) {
+    const [phase, colour] = await board(page);
+    if (phase === 'over') break;
+    expect(Date.now() - started, 'the game comes to an end').toBeLessThan(
+      330_000,
+    );
+    if (phase === 'roll' && colour === 'red') {
+      if (rolls === 0) await page.getByTestId('mg-act-roll').click();
+      else await page.keyboard.press('Space');
+      rolls += 1;
+      if (rolls === 3)
+        await page.screenshot({ path: 'test-results/m11-ludo.png' });
+    } else if (phase === 'choose') await page.keyboard.press('Enter');
+    await page.waitForTimeout(80);
+  }
+  expect(rolls).toBeGreaterThan(5);
+  await expect(page.getByTestId('mg-question')).toHaveText('Another game?');
+  await page.keyboard.press('Digit2');
+  await expectClean(page, 'ludo', 'finished', before);
+  await expect(page.getByTestId('mg-result')).toContainText('won');
+  expect(errors).toEqual([]);
+});
+
 test('Esc always exits, from every game and mode, leaving nothing behind', async ({
   page,
 }) => {
@@ -232,6 +366,8 @@ test('Esc always exits, from every game and mode, leaving nothing behind', async
     ['quiz', 'five'],
     ['labdebug', 'four'],
     ['bookhunt', 'timed'],
+    ['chess', 'hard'],
+    ['ludo', 'four'],
   ] as const) {
     await goTo(page, VENUES[id]!);
     const before = await play(page, id, mode);

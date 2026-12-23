@@ -1,0 +1,115 @@
+// The game's sound API. Anything that wants a sound calls `playSound`; it is a
+// tiny event bus with no Web Audio in it, so mini-games, rules and unit tests
+// can import it freely (nothing plays, and nothing breaks, when no audio engine
+// is listening). The engine (src/world/audio-engine.ts) subscribes once.
+//
+//   import { playSound } from '../systems/audio-events';
+//   playSound('ball-bounce', { ball: 'cricket', surface: 'turf', at, strength });
+//
+// `at` is the world position in metres; leave it out for sounds at the player's
+// ear (interface). `strength` is 0..1 (default 0.7): how hard the hit was. It
+// changes loudness AND brightness, so pass the real impact speed scaled to 0..1.
+
+export type Vec3 = readonly [number, number, number];
+
+/** Every sound the game can ask for, with what it is. */
+export const SOUNDS = {
+  // Balls and bats
+  'cricket-bat': 'cricket ball hit with the middle of the bat',
+  'cricket-edge': 'thin edge off the bat',
+  'cricket-stumps': 'ball breaks the wicket: stumps and bails',
+  'racket-hit': 'badminton racket strings on the shuttle',
+  'shuttle-land': 'shuttle drops on the court',
+  'paddle-hit': 'table tennis bat on the ball',
+  'ball-bounce': 'a ball meets the ground, a table or a wall (ball, surface)',
+  'ball-kick': 'football kicked',
+  'ball-catch': 'ball caught in hands or gloves',
+  'goal-post': 'ball hits a metal goal post',
+  'goal-net': 'ball runs into a goal net',
+  'basket-rim': 'basketball on the metal rim',
+  'basket-board': 'basketball on the backboard',
+  'basket-net': 'clean basket: the net swishes',
+  swing: 'racket, bat or arm swung through the air',
+  whistle: 'referee: one short whistle (foul, start)',
+  'whistle-long': 'referee: long whistle (half or full time)',
+  applause: 'a few people clap (no voices)',
+  // Chess and ludo
+  'piece-lift': 'wooden piece picked up',
+  'piece-place': 'wooden piece with felt set down',
+  'piece-slide': 'wooden piece slid across the board',
+  'piece-capture': 'one wooden piece knocks another',
+  'piece-topple': 'king laid down (resign, mate)',
+  'token-step': 'ludo token taps one square on',
+  'token-home': 'ludo token reaches home',
+  'dice-shake': 'die rattles in the cup (about half a second)',
+  'dice-roll': 'die thrown, bounces and settles on the board',
+  'board-chime': 'soft two-note cue: check, your turn',
+  // The player and the world
+  jump: 'push off the ground',
+  land: 'landing after a jump or a drop',
+  sit: 'sit down on a chair or bench',
+  stand: 'stand up',
+  'door-open': 'room door opens: handle, hinge',
+  'door-close': 'room door shuts: swing, thud, latch',
+  bell: 'electric class bell',
+  jummah: 'gentle three-tone chime when the Masjid-side gate opens',
+  // Phone, menus, conversation
+  'ui-click': 'button pressed',
+  'ui-toggle': 'switch, checkbox, tab or slider step',
+  'ui-confirm': 'main action accepted',
+  'ui-back': 'close, cancel, go back',
+  'ui-error': 'not possible',
+  'phone-open': 'phone taken out',
+  'phone-close': 'phone put away',
+  'phone-message': 'new message',
+  'map-open': 'paper map unfolded',
+  'map-close': 'paper map folded',
+  notice: 'on-screen notice',
+  'talk-open': 'conversation starts',
+  'talk-next': 'next line of the conversation',
+  'talk-close': 'conversation ends',
+} as const;
+export type SoundId = keyof typeof SOUNDS;
+
+export type BallKind =
+  'cricket' | 'football' | 'futsal' | 'basketball' | 'tabletennis' | 'tape';
+/** What a ball lands on. */
+export type BounceSurface =
+  'turf' | 'grass' | 'clay' | 'concrete' | 'tile' | 'wood' | 'table';
+
+export interface SoundOptions {
+  /** World position (m). Without it the sound is at the listener. */
+  at?: Vec3 | undefined;
+  /** How hard, 0..1 (default 0.7). Under 0.02 nothing plays. */
+  strength?: number | undefined;
+  /** For `ball-bounce` (default football). */
+  ball?: BallKind | undefined;
+  /** For `ball-bounce` (default concrete). */
+  surface?: BounceSurface | undefined;
+  /** Seconds from now (default 0). */
+  delay?: number | undefined;
+}
+
+type Listener = (id: SoundId, options: SoundOptions) => void;
+const listeners = new Set<Listener>();
+const NONE: SoundOptions = {};
+
+/** Play a sound once. Safe to call from anywhere, any time. */
+export function playSound(id: SoundId, options: SoundOptions = NONE): void {
+  for (const l of listeners) l(id, options);
+}
+
+/** The engine (or a test) listens here; returns the unsubscribe function. */
+export function onSound(listener: Listener): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
+/**
+ * Impact speed (m/s) to `strength`: 0 below `rest` (so a ball that has settled
+ * is silent), 1 at `full`.
+ */
+export const impactStrength = (speed: number, full = 14, rest = 0.35) =>
+  speed <= rest
+    ? 0
+    : Math.min(1, Math.sqrt((speed - rest) / Math.max(1e-3, full - rest)));

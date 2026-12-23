@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { presetOf } from '../systems/presets';
 import { useFrame, useThree } from '@react-three/fiber';
 import type { PerspectiveCamera } from 'three';
+import type { MotionInput } from '../realism/people-motion';
 import { CharacterRig } from '../world/character-mesh';
 import { CharacterAnimator, proportions } from '../systems/character';
 import type RAPIER from '@dimforge/rapier3d-compat';
@@ -11,7 +12,7 @@ import {
   campusCamera,
   gateSpawn,
 } from '../systems/campus-geometry';
-import { campusPhysics } from '../world/interiors';
+import { campusPhysics, interiorLayouts } from '../world/interiors';
 import { createPhysicsWorld, initRapier } from '../systems/physics';
 import type { Rapier, World } from '../systems/physics';
 import {
@@ -21,6 +22,11 @@ import {
   playerConfigFor,
 } from '../systems/player-controller';
 import type { Vec3 } from '../systems/player-controller';
+import {
+  freeFeet,
+  FurnitureSwitch,
+  PAST_FURNITURE,
+} from '../systems/furniture-colliders';
 import { DEFAULT_AVATAR } from '../systems/save';
 import { toggledMode, usePlayerStore } from '../state/player-store';
 import { useClockStore, gameClock } from '../state/clock-store';
@@ -61,6 +67,7 @@ interface Sim {
   world: World;
   player: PlayerController;
   colliders: Map<string, RAPIER.Collider>;
+  furniture: FurnitureSwitch;
 }
 
 /** Release the mouse, remembering it was us (so it does not open the pause menu). */
@@ -78,6 +85,16 @@ const applyGates = (
   for (const [id, isOpen] of Object.entries(open))
     colliders.get(`gate:${id}`)?.setEnabled(!isOpen);
 };
+
+/** Furniture blocks walking: step out of the sofa, seat row or desk the player is in. */
+function standClear(
+  { R, world, player }: Pick<Sim, 'R' | 'world' | 'player'>,
+  yaw: number,
+) {
+  const feet = player.feet();
+  const free = freeFeet(R, world, feet, yaw, player.config, player.collider);
+  if (free !== feet) player.teleport(free);
+}
 
 /** Interactables near the feet: fixtures and task actors (M10). */
 function findFocus(s: Sim, feet: Vec3, yaw: number): Interactable | undefined {
@@ -127,7 +144,7 @@ function findFocus(s: Sim, feet: Vec3, yaw: number): Interactable | undefined {
       d,
       true,
       undefined,
-      undefined,
+      PAST_FURNITURE,
       s.player.collider,
     );
     // A wall in between (a shut door being looked at is the target itself).
@@ -152,7 +169,7 @@ export function PlayerRig() {
   const mode = usePlayerStore((s) => s.mode);
   const overlay = useAppStore((s) => s.overlay);
   const avatar = useAppStore((s) => s.profile?.avatar ?? DEFAULT_AVATAR);
-  // M8 procedural character (replaces the capsule) and its animator.
+  // The avatar as a realistic person, and the state machine that drives it.
   const character = useMemo(
     () => new CharacterRig(avatar.body, avatar),
     [avatar],
@@ -160,6 +177,10 @@ export function PlayerRig() {
   const animator = useMemo(
     () => new CharacterAnimator(proportions(avatar.body)),
     [avatar.body],
+  );
+  const motion = useMemo<MotionInput>(
+    () => ({ state: 'idle', distance: 0, dt: 0 }),
+    [],
   );
   useEffect(() => () => character.dispose(), [character]);
   const config = useMemo(() => playerConfigFor(avatar.body), [avatar.body]);
@@ -199,60 +220,75 @@ export function PlayerRig() {
     }
   }, [input, overlay, minigameActive]);
 
+  const [failure, setFailure] = useState<unknown>();
+  if (failure) throw failure; // shown by GameErrorBoundary
+
   // Build the physics world from campus data once Rapier's WASM is loaded.
   useEffect(() => {
     let disposed = false;
     const { campus } = loadedCampus;
-    void initRapier().then((R) => {
-      if (disposed) return;
-      const bounds = campusBounds(campus);
-      const colliders = new Map<string, RAPIER.Collider>();
-      // Buildings, walls, gates and walkable interiors (M7) with basement holes.
-      const physics = campusPhysics(campus);
-      const world = createPhysicsWorld(
-        R,
-        physics.colliders,
-        {
-          groundCenter: bounds.center,
-          groundHalfSize: bounds.size,
-          groundHoles: physics.groundHoles,
-        },
-        colliders,
-      );
-      // Department spawn or saved position from the app; Gate-5 as a fallback.
-      const fallback = gateSpawn(campus);
-      const spawn = useAppStore.getState().spawn ?? {
-        position: [fallback.position[0], 0, fallback.position[1]] as Vec3,
-        yaw: fallback.yaw,
-      };
-      const player = new PlayerController(R, world, spawn.position, config);
-      look.current = { yaw: spawn.yaw, pitch: 0 };
-      sim.current = { R, world, player, colliders };
-      physicsRef.current = {
-        R,
-        world,
-        player: {
-          feet: () => player.feet(),
-          teleport: (feet) => {
-            player.teleport(feet);
-            lastFeet.current = undefined;
+    void initRapier()
+      .then((R) => {
+        if (disposed) return;
+        const bounds = campusBounds(campus);
+        const colliders = new Map<string, RAPIER.Collider>();
+        // Buildings, walls, gates and walkable interiors (M7) with basement holes.
+        const physics = campusPhysics(campus);
+        const world = createPhysicsWorld(
+          R,
+          physics.colliders,
+          {
+            groundCenter: bounds.center,
+            groundHalfSize: bounds.size,
+            groundHoles: physics.groundHoles,
           },
-          yaw: () => look.current.yaw,
-          pitch: () => look.current.pitch,
-          setYaw: (yaw) => {
-            look.current = { yaw, pitch: 0 };
-            bodyYaw.current = yaw;
+          colliders,
+        );
+        // Department spawn or saved position from the app; Gate-5 as a fallback.
+        const fallback = gateSpawn(campus);
+        const spawn = useAppStore.getState().spawn ?? {
+          position: [fallback.position[0], 0, fallback.position[1]] as Vec3,
+          yaw: fallback.yaw,
+        };
+        const furniture = new FurnitureSwitch(
+          R,
+          world,
+          physics.colliders,
+          interiorLayouts(campus),
+        );
+        furniture.update(spawn.position);
+        const player = new PlayerController(R, world, spawn.position, config);
+        standClear({ R, world, player }, spawn.yaw);
+        look.current = { yaw: spawn.yaw, pitch: 0 };
+        sim.current = { R, world, player, colliders, furniture };
+        physicsRef.current = {
+          R,
+          world,
+          player: {
+            feet: () => player.feet(),
+            teleport: (feet) => {
+              player.teleport(feet);
+              lastFeet.current = undefined;
+            },
+            yaw: () => look.current.yaw,
+            pitch: () => look.current.pitch,
+            setYaw: (yaw) => {
+              look.current = { yaw, pitch: 0 };
+              bodyYaw.current = yaw;
+            },
+            action: (a) => {
+              usePlayerStore.getState().requestAction(a);
+              sfx(a, player.feet());
+            },
+            collider: player.collider,
           },
-          action: (a) => {
-            usePlayerStore.getState().requestAction(a);
-            sfx(a, player.feet());
-          },
-          collider: player.collider,
-        },
-      };
-      applyGates(colliders, useClockStore.getState().gatesOpen);
-      usePlayerStore.getState().setReady(true);
-    });
+        };
+        applyGates(colliders, useClockStore.getState().gatesOpen);
+        usePlayerStore.getState().setReady(true);
+      })
+      .catch((error: unknown) => {
+        if (!disposed) setFailure(error);
+      });
     return () => {
       disposed = true;
       physicsRef.current = undefined;
@@ -389,7 +425,9 @@ export function PlayerRig() {
     if (input.consume('toggleCamera')) state.setMode(toggledMode(state.mode));
     if (state.teleport) {
       if (tasks.seated) tasks.setSeated(undefined);
+      s.furniture.update(state.teleport.position);
       s.player.teleport(state.teleport.position);
+      standClear(s, state.teleport.yaw);
       look.current = { yaw: state.teleport.yaw, pitch: 0 };
       state.requestTeleport(undefined);
     }
@@ -402,6 +440,8 @@ export function PlayerRig() {
     const sprint = input.isHeld('sprint');
     // Seated: any movement key (or jump) stands up; otherwise stay put.
     if (tasks.seated && (forward !== 0 || right !== 0 || jump)) {
+      standClear(s, tasks.seated.yaw);
+      lastFeet.current = undefined;
       tasks.setSeated(undefined);
       jump = false;
     }
@@ -439,16 +479,20 @@ export function PlayerRig() {
     if (seat) bodyYaw.current = seat.yaw;
     const action = seat ? 'sit' : state.animAction;
     if (action === 'kick' || action === 'swing') state.requestAction(undefined);
-    const pose = animator.update({
+    const dt = Math.min(delta, 0.1);
+    animator.update({
       distance: moved,
-      dt: Math.min(delta, 0.1),
+      dt,
       grounded: s.player.grounded,
       ...(action ? { action } : {}),
     });
-    character.applyPose(pose);
+    motion.state = animator.state;
+    motion.distance = moved;
+    motion.dt = dt;
+    character.move(motion);
     character.group.position.set(feet[0], feet[1], feet[2]);
     character.group.rotation.y = bodyYaw.current;
-    // First person: hidden-body policy (no arms until real models).
+    // First person: hidden-body policy.
     character.group.visible = current !== 'first';
 
     if (current !== 'free' && !game?.ownsCamera) {
@@ -504,8 +548,11 @@ export function PlayerRig() {
     }
     if (!game && current !== 'free' && input.consume('interact')) {
       const t = useTaskStore.getState();
-      if (t.seated) t.setSeated(undefined);
-      else if (t.focus) {
+      if (t.seated) {
+        standClear(s, t.seated.yaw);
+        lastFeet.current = undefined;
+        t.setSeated(undefined);
+      } else if (t.focus) {
         const f = t.focus;
         if (f.type === 'actor') {
           if (!t.engine.talk(f.id)) t.notify(`${f.label}: Not now, please.`);
@@ -536,6 +583,7 @@ export function PlayerRig() {
     publishTimer.current += delta;
     if (publishTimer.current >= 0.1) {
       publishTimer.current = 0;
+      s.furniture.update(feet);
       state.publish({
         position: feet,
         yaw: look.current.yaw,

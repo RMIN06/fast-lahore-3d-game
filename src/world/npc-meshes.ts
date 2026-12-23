@@ -1,13 +1,15 @@
-import type { BufferGeometry } from 'three';
-import { characterGeometry, characterMaterial } from './character-mesh';
+import { personFor } from './character-mesh';
 import type { Look, SharedCharacter } from './character-mesh';
 import type { Body } from '../systems/character';
 import { hash, rng } from '../systems/npc';
 import type { Archetype, NpcDay } from '../systems/npc';
-import { OUTFIT_COLORS, SKIN_TONES } from '../systems/save';
+import { HAIR_STYLES, SKIN_TONES } from '../systems/save';
+import { isBuilt, personInfo } from '../realism/people';
+import type { PersonId } from '../realism/people';
 
-// M9 NPC looks: students wear the avatar outfit colours; staff wear a colour
-// per role so they read at a glance (own work, no real uniforms implied).
+// Who an NPC is: one of the invented people, in one of that person's everyday
+// colours. Staff wear a colour per role so they read at a glance (own work, no
+// real uniforms implied).
 
 const UNIFORMS: Partial<Record<Archetype, readonly string[]>> = {
   guard: ['#27324a'],
@@ -18,35 +20,57 @@ const UNIFORMS: Partial<Record<Archetype, readonly string[]>> = {
   shopkeeper: ['#8a6d4b', '#5f6b4a'],
 };
 
-/** Deterministic body, skin, hair and outfit for an NPC. */
+/** Which people can have a role; students are any of the eight. */
+const CAST: Record<Body, Partial<Record<Archetype, readonly PersonId[]>>> = {
+  male: {
+    guard: ['guard'],
+    cafe_staff: ['cafe'],
+    medical: ['teacher'],
+    librarian: ['teacher', 'gardener'],
+    faculty: ['teacher'],
+    shopkeeper: ['gardener'],
+    student: ['student_m1', 'student_m2', 'student_m3', 'student_m4'],
+  },
+  female: {
+    student: ['student_f1', 'student_f2', 'student_f3', 'student_f4'],
+  },
+};
+/** Women on the staff dress like the two students in shalwar kameez. */
+const STAFF_WOMEN: readonly PersonId[] = ['student_f4', 'student_f2'];
+
+/** Deterministic person, skin and outfit for an NPC. */
 export function npcLook(npc: NpcDay): { body: Body; look: Look; key: string } {
   const r = rng(hash(`look:${npc.id}`));
   const pick = <T>(list: readonly T[]) => list[Math.floor(r() * list.length)]!;
+  const { body } = npc;
   const skinTone = pick(SKIN_TONES);
+  const cast =
+    CAST[body][npc.archetype] ??
+    (body === 'female' ? STAFF_WOMEN : CAST.male.student!);
+  const built = cast.filter(isBuilt);
+  const person = built.length
+    ? pick(built)
+    : personFor(body, { skinTone, hair: pick(HAIR_STYLES), outfitColor: '' });
+  const outfitColor = pick(UNIFORMS[npc.archetype] ?? personInfo(person).tint);
   const hair =
-    npc.body === 'male'
-      ? 'short'
-      : pick(['long', 'tied', 'covered', 'covered'] as const);
-  const outfitColor = pick(UNIFORMS[npc.archetype] ?? OUTFIT_COLORS);
+    HAIR_STYLES.find(
+      (h) => personFor(body, { skinTone, hair: h, outfitColor }) === person,
+    ) ?? 'short';
   return {
-    body: npc.body,
-    look: { skinTone, hair, outfitColor },
-    key: `${npc.body}|${skinTone}|${hair}|${outfitColor}`,
+    body,
+    look: { skinTone, hair, outfitColor, person },
+    key: `${person}|${skinTone}|${outfitColor}`,
   };
 }
 
-/** One set of LOD geometries per look, shared by every NPC wearing it. */
+/** The rigs of one crowd, by look; `dispose` frees all of them. */
 export class NpcGeometryCache {
   private readonly entries = new Map<string, SharedCharacter>();
-  private readonly material = characterMaterial();
 
   get(body: Body, look: Look, key: string): SharedCharacter {
     let entry = this.entries.get(key);
     if (!entry) {
-      const geometries = ([0, 1, 2] as const).map((level) =>
-        characterGeometry(body, look, level),
-      ) as [BufferGeometry, BufferGeometry, BufferGeometry];
-      entry = { geometries, material: this.material };
+      entry = { person: personFor(body, look), rigs: new Set() };
       this.entries.set(key, entry);
     }
     return entry;
@@ -57,8 +81,8 @@ export class NpcGeometryCache {
   }
 
   dispose() {
-    this.entries.forEach((e) => e.geometries.forEach((g) => g.dispose()));
+    for (const { rigs } of this.entries.values())
+      for (const rig of rigs) rig.dispose();
     this.entries.clear();
-    this.material.dispose();
   }
 }

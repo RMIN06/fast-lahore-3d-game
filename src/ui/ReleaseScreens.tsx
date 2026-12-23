@@ -4,6 +4,7 @@ import { controlsTable } from './release-helpers';
 import { useAppStore } from '../state/app-store';
 import { useNpcStore } from '../state/npc-store';
 import { usePlayerStore } from '../state/player-store';
+import { useSceneStore } from '../state/scene-store';
 
 // M14 release screens: loading (with steps and the measured load time),
 // error handling, credits and the controls help (built from the one input
@@ -58,8 +59,9 @@ export function CreditsPanel({ onClose }: { onClose: () => void }) {
           Earthstar Geographics, and the GIS User Community.
         </li>
         <li>
-          Floor plans, furniture, timetables and opening hours are placeholders
-          until real data is available.
+          Buildings, gardens and signs follow photos shared by the campus
+          community. Floor plans, room interiors, timetables and opening hours
+          are realistic guesses.
         </li>
       </ul>
       <h3>Made with</h3>
@@ -70,10 +72,16 @@ export function CreditsPanel({ onClose }: { onClose: () => void }) {
       </ul>
       <h3>Art and sound</h3>
       <p>
-        Characters, animations, buildings, interiors, furniture, textures and
-        all audio are procedural (own work, generated in code). See
-        docs/ASSET_LICENSES.md.
+        Buildings, gardens, vehicles and furniture were modelled for this game
+        in Blender. All sound is made in code. Everyone on campus is invented:
+        no real student was photographed or copied.
       </p>
+      <ul>
+        <li>People: MakeHuman and MPFB (CC0)</li>
+        <li>Movement: Quaternius Universal Animation Library (CC0)</li>
+        <li>Ground, wood and stone photo textures: Poly Haven (CC0)</li>
+        <li>Model compression: Draco (Apache-2.0)</li>
+      </ul>
       <button onClick={onClose}>Back</button>
     </section>
   );
@@ -137,13 +145,15 @@ export class GameErrorBoundary extends Component<
   }
 }
 
-/** Loading screen until physics, the navmesh and NPCs are ready. */
+/** Loading screen until the campus, physics, the navmesh and NPCs are ready. */
 export function LoadingScreen() {
   const ready = usePlayerStore((s) => s.ready);
   const npcs = useNpcStore((s) => s.status);
+  const world = useSceneStore((s) => s.worldReady);
+  const built = useSceneStore((s) => Math.round((100 * s.loaded) / s.total));
   const [started] = useState(() => performance.now());
   const [loadMs, setLoadMs] = useState<number>();
-  const done = ready && npcs !== 'loading';
+  const done = ready && world && npcs !== 'loading';
   useEffect(() => {
     if (done && loadMs === undefined) {
       const ms = Math.round(performance.now() - started);
@@ -158,9 +168,9 @@ export function LoadingScreen() {
       </span>
     ) : null;
   const steps = [
-    ['Campus and buildings', true],
-    ['Physics', ready],
-    ['Paths and people', npcs !== 'loading'],
+    [`Buildings and gardens ${world ? '' : `${built}%`}`, world],
+    ['Ground and doors', ready],
+    ['People and their day', npcs !== 'loading'],
   ] as const;
   return (
     <section

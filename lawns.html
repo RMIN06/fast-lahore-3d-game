@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:," />
+    <title>Campus world viewer</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #ccc4b8;
+      }
+      canvas {
+        display: block;
+        touch-action: none;
+      }
+      #hint {
+        position: fixed;
+        left: 16px;
+        bottom: 14px;
+        font: 14px system-ui;
+        color: #fff;
+        text-shadow: 0 1px 3px #000;
+      }
+      #stats {
+        position: fixed;
+        right: 16px;
+        top: 12px;
+        font:
+          12px ui-monospace,
+          monospace;
+        color: #fff;
+        text-shadow: 0 1px 3px #000;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="hint">W A S D to fly, Q E down and up, drag to look</div>
+    <div id="stats"></div>
+    <script type="module" src="/src/realism/main.ts"></script>
+  </body>
+</html>

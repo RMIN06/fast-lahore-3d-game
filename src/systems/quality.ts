@@ -1,0 +1,283 @@
+/**
+ * Automatic picture quality. The game measures how long frames really take on
+ * this computer and moves up or down one step at a time, so a weak laptop stays
+ * smooth and a strong PC gets the full picture. Pure logic: no rendering here.
+ */
+
+export interface Quality {
+  /** Render resolution as a share of CSS pixels (never above the screen's own). */
+  scale: number;
+  shadows: boolean;
+  shadowMapSize: number;
+  /** Sun shadows are redrawn every n-th frame; the world itself hardly moves. */
+  shadowEvery: number;
+  /** NPCs drawn at once (the simulation still runs up to 60 agents). */
+  npcCap: number;
+  /** Camera far plane while walking (m). */
+  viewDistance: number;
+  /** Plant density and detail distance, 0..1. */
+  plants: number;
+  /** Grass blades around the camera. */
+  grass: number;
+  /** Size of the pool reflection image, 0 = cheap sky reflection. */
+  mirror: number;
+  /** Bloom and film pass. */
+  post: boolean;
+  /** Ambient occlusion in the corners. */
+  ao: boolean;
+  /** Anti-aliasing samples in the film pass. */
+  msaa: number;
+}
+
+/** Cheapest first. Neighbours differ by roughly a quarter of the frame cost. */
+export const STEPS: readonly Quality[] = [
+  {
+    scale: 0.6,
+    shadows: false,
+    shadowMapSize: 512,
+    shadowEvery: 8,
+    npcCap: 18,
+    viewDistance: 260,
+    plants: 0.35,
+    grass: 0,
+    mirror: 0,
+    post: false,
+    ao: false,
+    msaa: 0,
+  },
+  {
+    scale: 0.75,
+    shadows: true,
+    shadowMapSize: 1024,
+    shadowEvery: 6,
+    npcCap: 24,
+    viewDistance: 320,
+    plants: 0.45,
+    grass: 6_000,
+    mirror: 0,
+    post: false,
+    ao: false,
+    msaa: 0,
+  },
+  {
+    scale: 0.85,
+    shadows: true,
+    shadowMapSize: 1024,
+    shadowEvery: 4,
+    npcCap: 32,
+    viewDistance: 420,
+    plants: 0.6,
+    grass: 14_000,
+    mirror: 0,
+    post: false,
+    ao: false,
+    msaa: 0,
+  },
+  {
+    scale: 1,
+    shadows: true,
+    shadowMapSize: 2048,
+    shadowEvery: 3,
+    npcCap: 40,
+    viewDistance: 520,
+    plants: 0.75,
+    grass: 28_000,
+    mirror: 0,
+    post: false,
+    ao: false,
+    msaa: 0,
+  },
+  {
+    scale: 1,
+    shadows: true,
+    shadowMapSize: 2048,
+    shadowEvery: 2,
+    npcCap: 45,
+    viewDistance: 600,
+    plants: 0.85,
+    grass: 45_000,
+    mirror: 256,
+    post: true,
+    ao: false,
+    msaa: 2,
+  },
+  {
+    scale: 1.25,
+    shadows: true,
+    shadowMapSize: 3072,
+    shadowEvery: 1,
+    npcCap: 52,
+    viewDistance: 750,
+    plants: 1,
+    grass: 80_000,
+    mirror: 512,
+    post: true,
+    ao: false,
+    msaa: 4,
+  },
+  {
+    scale: 1.75,
+    shadows: true,
+    shadowMapSize: 4096,
+    shadowEvery: 1,
+    npcCap: 60,
+    viewDistance: 900,
+    plants: 1,
+    grass: 130_000,
+    mirror: 1024,
+    post: true,
+    ao: true,
+    msaa: 4,
+  },
+];
+
+/** Fixed steps behind the Low, Medium and High choices. */
+export const FIXED = { low: 1, medium: 3, high: 5 } as const;
+
+export const clampStep = (step: number) =>
+  Math.max(0, Math.min(STEPS.length - 1, Math.round(step)));
+
+/** First guess from the graphics chip's name; measuring corrects it within seconds. */
+export function guessStep(gpu: string): number {
+  const name = gpu.toLowerCase();
+  if (/swiftshader|llvmpipe|software|basic render|warp/.test(name)) return 0;
+  if (/rtx (4|5)0[789]0|rx (7[89]|90)00|m[3-9] (max|ultra)/.test(name))
+    return 6;
+  if (/rtx|rx [5-9]\d00|gtx 1[06][678]0|arc a7|apple m\d/.test(name)) return 5;
+  if (/gtx|geforce mx[3-5]|quadro|arc/.test(name)) return 4;
+  if (/iris|vega|radeon.*graphics|adreno/.test(name)) return 2;
+  if (/hd graphics|uhd/.test(name)) return 1;
+  return 2;
+}
+
+const WINDOW_MS = 1500;
+/** Slower than this (median) steps down: 42 FPS, before it feels rough. */
+const SLOW_MS = 24;
+/** Slower than this steps down two at once: under 25 FPS. */
+const VERY_SLOW_MS = 40;
+/** Steady frames at or under this may try a better picture. */
+const FAST_MS = 18;
+const CALM_MS = 7000;
+const SETTLE_MS = 1200;
+
+export interface GovernorOptions {
+  step: number;
+  /** Highest step this computer already failed at (remembered between visits). */
+  ceiling?: number;
+}
+
+/**
+ * Feed it every frame's duration. `sample` answers with the new step when it
+ * changes. A step that proved too slow is not tried again for a while, and the
+ * wait doubles each time, so the picture never flickers between two settings.
+ */
+export class QualityGovernor {
+  step: number;
+  ceiling: number;
+  private frames: number[] = [];
+  private spent = 0;
+  private settle = SETTLE_MS;
+  private calm = 0;
+  private stuck = 0;
+  private tried = 0;
+  private wait = 60_000;
+  private sinceFail = 0;
+
+  constructor({ step, ceiling = STEPS.length }: GovernorOptions) {
+    this.step = clampStep(step);
+    this.ceiling = Math.max(1, ceiling);
+  }
+
+  /** Ignore frames for a moment (loading, a menu, a hidden tab). */
+  pause(ms = SETTLE_MS): void {
+    this.settle = Math.max(this.settle, ms);
+    this.frames.length = 0;
+    this.spent = 0;
+  }
+
+  sample(ms: number): number | undefined {
+    this.sinceFail += ms;
+    if (this.settle > 0) {
+      this.settle -= ms;
+      return undefined;
+    }
+    // One long frame is loading or another program; several in a row are not.
+    if (ms > 250) {
+      this.stuck += 1;
+      if (this.stuck < 4 || this.step === 0) return undefined;
+      this.stuck = 0;
+      return this.move(this.step - 2);
+    }
+    this.stuck = 0;
+    this.frames.push(ms);
+    this.spent += ms;
+    if (this.spent < WINDOW_MS || this.frames.length < 12) return undefined;
+    const sorted = this.frames.sort((a, b) => a - b);
+    const median = sorted[sorted.length >> 1]!;
+    const late = sorted[Math.floor(sorted.length * 0.9)]!;
+    const span = this.spent;
+    this.frames = [];
+    this.spent = 0;
+
+    if (median > SLOW_MS && this.step > 0) {
+      if (this.tried === this.step) {
+        this.ceiling = this.step;
+        this.sinceFail = 0;
+        this.wait *= 2;
+      }
+      return this.move(this.step - (median > VERY_SLOW_MS ? 2 : 1));
+    }
+    this.calm = median <= FAST_MS && late <= SLOW_MS ? this.calm + span : 0;
+    if (this.sinceFail > this.wait && this.ceiling < STEPS.length)
+      this.ceiling += 1;
+    if (
+      this.calm >= CALM_MS &&
+      this.step < STEPS.length - 1 &&
+      this.step + 1 < this.ceiling
+    ) {
+      this.tried = this.step + 1;
+      return this.move(this.step + 1);
+    }
+    return undefined;
+  }
+
+  private move(to: number): number {
+    this.step = clampStep(to);
+    this.calm = 0;
+    this.settle = SETTLE_MS;
+    return this.step;
+  }
+}
+
+export const QUALITY_KEY = 'fast-lahore.quality.v1';
+interface Remembered {
+  gpu: string;
+  step: number;
+  ceiling: number;
+}
+
+/** Last good step for this graphics chip, or a guess on the first visit. */
+export function startingPoint(
+  gpu: string,
+  stored: string | null,
+): GovernorOptions {
+  try {
+    const data = JSON.parse(stored ?? 'null') as Partial<Remembered> | null;
+    if (
+      data?.gpu === gpu &&
+      Number.isInteger(data.step) &&
+      Number.isInteger(data.ceiling)
+    )
+      return { step: clampStep(data.step!), ceiling: data.ceiling! };
+  } catch {
+    // Damaged note: measure again.
+  }
+  return { step: guessStep(gpu) };
+}
+
+export const remember = (gpu: string, g: QualityGovernor): string =>
+  JSON.stringify({
+    gpu,
+    step: g.step,
+    ceiling: g.ceiling,
+  } satisfies Remembered);

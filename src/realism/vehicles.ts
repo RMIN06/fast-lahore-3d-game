@@ -1,0 +1,356 @@
+import * as THREE from 'three';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { patch } from './materials';
+import {
+  VEHICLE_KINDS,
+  type VehicleColour,
+  type VehicleKind,
+  type VehicleSpot,
+} from './manifest';
+
+/** Paint as seen on dusty cars, not showroom ones. */
+const PAINT: Record<VehicleColour, number> = {
+  white: 0xd9d8d3,
+  silver: 0xa3a6a8,
+  black: 0x14151a,
+  maroon: 0x4c141b,
+  grey: 0x5a5e63,
+  blue: 0x24406e,
+  red: 0x9c1a1c,
+};
+/** Beyond this many metres the light model is drawn. */
+const FAR: Record<VehicleKind, number> = {
+  hatch: 34,
+  sedan: 34,
+  van: 34,
+  suv: 34,
+  bike: 20,
+};
+/** Length and width of the soft shade under each kind. */
+const SHADE: Record<VehicleKind, [number, number]> = {
+  hatch: [4.0, 2.0],
+  sedan: [4.95, 2.1],
+  van: [3.8, 1.85],
+  suv: [4.75, 2.2],
+  bike: [1.9, 0.6],
+};
+/** The lists are sorted again after the camera has moved this far. */
+const STEP = 1.5;
+
+/**
+ * Sorts instances into near and far lists. `spots` holds x, z pairs; indices are
+ * written into `near` and `far`. Returns how many are near. No allocations.
+ */
+export function splitByDistance(
+  spots: Float32Array,
+  x: number,
+  z: number,
+  limit: number,
+  near: Uint16Array,
+  far: Uint16Array,
+): number {
+  let n = 0,
+    f = 0;
+  for (let i = 0; i < spots.length / 2; i++) {
+    const dx = spots[i * 2]! - x,
+      dz = spots[i * 2 + 1]! - z;
+    if (dx * dx + dz * dz < limit * limit) near[n++] = i;
+    else far[f++] = i;
+  }
+  return n;
+}
+
+/** Longest half length of a vehicle (m), with some room for its shadow's soft edge. */
+const REACH = 3;
+
+/**
+ * How many of the first `count` instances are needed so that every one inside the view is among them.
+ * The lists run from near to far, so a shadow box around the viewer needs only their beginning.
+ */
+export function lastInside(
+  matrices: ArrayLike<number>,
+  count: number,
+  view: THREE.Frustum,
+  ball: THREE.Sphere,
+): number {
+  ball.radius = REACH;
+  for (let i = count - 1; i >= 0; i--) {
+    ball.center.set(
+      matrices[i * 16 + 12]!,
+      matrices[i * 16 + 13]!,
+      matrices[i * 16 + 14]!,
+    );
+    if (view.intersectsSphere(ball)) return i + 1;
+  }
+  return 0;
+}
+
+/** One material for every vehicle: colour, gloss and "takes the paint" come from the vertices. */
+function bodyMaterial(): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({
+    name: 'vehicle',
+    vertexColors: true,
+    roughness: 1,
+    metalness: 1,
+    envMapIntensity: 1.15,
+  });
+  patch(m, 'vehicle', (s) => {
+    s.vertexShader = s.vertexShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nattribute vec3 aLook; varying vec4 vLook;',
+      )
+      .replace(
+        '#include <color_vertex>',
+        `
+        vColor = vec4(1.0);
+        vColor.rgb = color.rgb;
+        #ifdef USE_INSTANCING_COLOR
+          vColor.rgb *= mix(vec3(1.0), instanceColor.rgb, aLook.z);
+        #endif
+        vLook = vec4(aLook, position.y);`,
+      );
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec4 vLook; float vDust;',
+      )
+      // Lahore dust: thick on the sills, a thin film on everything that faces up.
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        vDust = smoothstep(0.55, 0.1, vLook.w) * (0.05 + 0.27 * nFbm(vW.xz * 3.0 + vW.y * 5.0)) + 0.02;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.30, 0.235), vDust);`,
+      )
+      // Lacquer over the paint mirrors more sky than bare plastic.
+      .replace(
+        '#include <lights_physical_fragment>',
+        `#include <lights_physical_fragment>
+        material.specularColor = max(material.specularColor, vec3(0.085 * vLook.z));`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        'float roughnessFactor = mix(vLook.x, 0.95, min(1.0, vDust * 1.5));',
+      )
+      .replace(
+        '#include <metalnessmap_fragment>',
+        'float metalnessFactor = vLook.y * (1.0 - vDust);',
+      );
+  });
+  return m;
+}
+
+/** Soft dark patch on the ground, so parked cars do not float in open shade. */
+function shadeMaterial(): THREE.MeshBasicMaterial {
+  const m = new THREE.MeshBasicMaterial({
+    name: 'vehicle-shade',
+    color: 0x000000,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  m.defines = { USE_UV: '' };
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <map_fragment>',
+        `
+      vec2 q = abs(vUv * 2.0 - 1.0);
+      diffuseColor.a = 0.72 * smoothstep(1.0, 0.45, q.x) * smoothstep(1.0, 0.3, q.y);`,
+      )
+      // Dark stays dark: fade out with distance instead of turning into pale haze.
+      .replace(
+        '#include <fog_fragment>',
+        'gl_FragColor.a *= smoothstep(160.0, 60.0, 1.0 / gl_FragCoord.w);',
+      );
+  };
+  m.fog = false;
+  return m;
+}
+
+/** glTF carries (roughness, metalness) and (paint, -) as two uv sets; pack them into one attribute. */
+function packLook(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const a = g.getAttribute('uv'),
+    b = g.getAttribute('uv1'),
+    look = new Float32Array(a.count * 3);
+  for (let i = 0; i < a.count; i++)
+    look.set([a.getX(i), 1 - a.getY(i), b.getX(i)], i * 3);
+  g.setAttribute('aLook', new THREE.BufferAttribute(look, 3));
+  g.deleteAttribute('uv');
+  g.deleteAttribute('uv1');
+  return g;
+}
+
+interface Row {
+  limit: number;
+  /** x, z of every instance. */
+  at: Float32Array;
+  matrices: Float32Array;
+  colours: Float32Array;
+  near: THREE.InstancedMesh;
+  far: THREE.InstancedMesh;
+  nearIds: Uint16Array;
+  farIds: Uint16Array;
+}
+
+export interface VehicleField {
+  group: THREE.Group;
+  /** Resolves when the models are in the scene. */
+  ready: Promise<void>;
+  update: (camera: THREE.Camera) => void;
+}
+
+/** Parked cars and motorbikes: 2 draw calls per kind (near and far) plus one for the shade under them. */
+export function makeVehicles(
+  spots: readonly VehicleSpot[],
+  aniso: number,
+): VehicleField {
+  const group = new THREE.Group();
+  group.name = 'vehicles';
+  const rows: Row[] = [];
+  const last = new THREE.Vector3(1e9, 0, 0),
+    eye = new THREE.Vector3();
+  if (!spots.length)
+    return { group, ready: Promise.resolve(), update: () => {} };
+
+  // Everything shares one bounding sphere, so culling stays right while the lists change.
+  const box = new THREE.Box3();
+  for (const s of spots) box.expandByPoint(new THREE.Vector3(s.x, 0, s.z));
+  const sphere = box.expandByScalar(3).getBoundingSphere(new THREE.Sphere());
+  const o = new THREE.Object3D(),
+    tint = new THREE.Color(),
+    view = new THREE.Frustum(),
+    lensView = new THREE.Matrix4(),
+    ball = new THREE.Sphere();
+
+  const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const shade = new THREE.InstancedMesh(flat, shadeMaterial(), spots.length);
+  spots.forEach((s, i) => {
+    o.position.set(s.x, (s.y ?? 0.05) + 0.012, s.z);
+    o.rotation.set(0, s.r, 0);
+    o.scale.set(SHADE[s.kind][0], 1, SHADE[s.kind][1]);
+    o.updateMatrix();
+    shade.setMatrixAt(i, o.matrix);
+  });
+  shade.boundingSphere = sphere;
+  shade.matrixAutoUpdate = false;
+  shade.name = 'vehicle-shade';
+  group.add(shade);
+  o.scale.setScalar(1);
+
+  const draw = (
+    mesh: THREE.InstancedMesh,
+    ids: Uint16Array,
+    count: number,
+    row: Row,
+  ) => {
+    const m = mesh.instanceMatrix.array,
+      c = mesh.instanceColor!.array;
+    for (let i = 0; i < count; i++) {
+      const k = ids[i]!;
+      for (let j = 0; j < 16; j++) m[i * 16 + j] = row.matrices[k * 16 + j]!;
+      for (let j = 0; j < 3; j++) c[i * 3 + j] = row.colours[k * 3 + j]!;
+    }
+    mesh.count = count;
+    mesh.visible = count > 0;
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceColor!.needsUpdate = true;
+  };
+
+  const update = (camera: THREE.Camera) => {
+    if (!rows.length) return;
+    camera.getWorldPosition(eye);
+    if (eye.distanceToSquared(last) < STEP * STEP) return;
+    last.copy(eye);
+    for (const row of rows) {
+      const n = splitByDistance(
+        row.at,
+        eye.x,
+        eye.z,
+        row.limit,
+        row.nearIds,
+        row.farIds,
+      );
+      const f = row.at.length / 2 - n,
+        away = (i: number) =>
+          (row.at[i * 2]! - eye.x) ** 2 + (row.at[i * 2 + 1]! - eye.z) ** 2;
+      row.farIds.subarray(0, f).sort((a, b) => away(a) - away(b));
+      draw(row.near, row.nearIds, n, row);
+      draw(row.far, row.farIds, f, row);
+    }
+  };
+
+  const draco = new DRACOLoader().setDecoderPath('/draco/');
+  const ready = new GLTFLoader()
+    .setDRACOLoader(draco)
+    .loadAsync('/world/vehicles.glb')
+    .then((gltf) => {
+      const material = bodyMaterial();
+      material.userData.aniso = aniso; // no textures here; kept so quality changes can see what was asked for
+      for (const kind of VEHICLE_KINDS) {
+        const mine = spots.filter((s) => s.kind === kind);
+        if (!mine.length) continue;
+        const mesh = (name: string) => {
+          const source = gltf.scene.getObjectByName(name);
+          if (!(source instanceof THREE.Mesh))
+            throw new Error(`vehicles.glb has no mesh "${name}"`);
+          const m = new THREE.InstancedMesh(
+            packLook(source.geometry as THREE.BufferGeometry),
+            material,
+            mine.length,
+          );
+          m.instanceColor = new THREE.InstancedBufferAttribute(
+            new Float32Array(mine.length * 3),
+            3,
+          );
+          m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+          m.name = name;
+          m.castShadow = m.receiveShadow = true;
+          m.matrixAutoUpdate = false;
+          m.boundingSphere = sphere;
+          // The shared sphere spans every car park: ask again per vehicle in the shadow pass.
+          let all = 0;
+          m.onBeforeShadow = (_r, _o, _c, lens) => {
+            all = m.count;
+            view.setFromProjectionMatrix(
+              lensView.multiplyMatrices(
+                lens.projectionMatrix,
+                lens.matrixWorldInverse,
+              ),
+            );
+            m.count = lastInside(m.instanceMatrix.array, all, view, ball);
+          };
+          m.onAfterShadow = () => {
+            m.count = all;
+          };
+          group.add(m);
+          return m;
+        };
+        const row: Row = {
+          limit: FAR[kind],
+          at: new Float32Array(mine.flatMap((s) => [s.x, s.z])),
+          matrices: new Float32Array(mine.length * 16),
+          colours: new Float32Array(mine.length * 3),
+          near: mesh(kind),
+          far: mesh(`${kind}_far`),
+          nearIds: new Uint16Array(mine.length),
+          farIds: new Uint16Array(mine.length),
+        };
+        mine.forEach((s, i) => {
+          o.position.set(s.x, s.y ?? 0.05, s.z);
+          o.rotation.set(0, s.r, 0);
+          o.updateMatrix();
+          o.matrix.toArray(row.matrices, i * 16);
+          tint.setHex(PAINT[s.colour]).toArray(row.colours, i * 3);
+        });
+        rows.push(row);
+      }
+      last.x = 1e9;
+      draco.dispose();
+    });
+  ready.catch((e: unknown) => console.warn('Vehicles are not available', e));
+  return { group, ready, update };
+}

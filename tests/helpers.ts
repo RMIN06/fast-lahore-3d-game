@@ -6,10 +6,39 @@ export interface NewGame {
   department?: string;
   name?: string;
   body?: 'Male' | 'Female';
+  /** Picture quality; tests use the light one so they stay quick. */
+  graphics?: 'auto' | 'low' | 'medium' | 'high';
+}
+
+/**
+ * Screenshot style that leaves only the 3D view: the clock, compass, key hints
+ * and dev overlay change by themselves and would count as a changed picture.
+ */
+export const canvasOnly = {
+  style:
+    'body * { visibility: hidden !important; } body canvas { visibility: visible !important; }',
+};
+
+/** Wait until the campus is loaded and the player stands in it. */
+export async function waitForGame(page: Page) {
+  // The realistic campus has to arrive first.
+  await expect(page.getByTestId('load-ms')).toBeAttached({ timeout: 60_000 });
+  // Software WebGL can delay the lazy dev overlay on a cold start.
+  await expect(page.getByTestId('player-mode')).toHaveText('first', {
+    timeout: 30_000,
+  });
+  await expect
+    .poll(async () => page.getByTestId('player-grounded').textContent())
+    .toBe('true');
 }
 
 /** Title → New game → Register → in game (fresh browser storage per test). */
 export async function startNewGame(page: Page, options: NewGame = {}) {
+  await page.addInitScript((graphics) => {
+    const key = 'fast-lahore.settings.v1';
+    if (!localStorage.getItem(key))
+      localStorage.setItem(key, JSON.stringify({ graphics, volume: 0.8 }));
+  }, options.graphics ?? 'low');
   if (!(await page.getByRole('button', { name: 'New game' }).isVisible()))
     await page.goto('/');
   await page.getByRole('button', { name: 'New game' }).click();
@@ -22,13 +51,7 @@ export async function startNewGame(page: Page, options: NewGame = {}) {
   if (options.body)
     await page.getByRole('radio', { name: options.body }).check();
   await page.getByRole('button', { name: 'Start' }).click();
-  // Software WebGL can delay the lazy dev overlay on a cold start.
-  await expect(page.getByTestId('player-mode')).toHaveText('first', {
-    timeout: 30_000,
-  });
-  await expect
-    .poll(async () => page.getByTestId('player-grounded').textContent())
-    .toBe('true');
+  await waitForGame(page);
 }
 
 /** Dev overlay teleport (e.g. 'gate:origin' or a spawn anchor id). */

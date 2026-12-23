@@ -1,27 +1,52 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
-import { MeshBasicMaterial, MeshStandardMaterial } from 'three';
+import { lazy, Suspense, useEffect, useMemo, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import {
+  Frustum,
+  Group,
+  InstancedMesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  Matrix4,
+  Mesh,
+  PlaneGeometry,
+  Vector3,
+} from 'three';
+import type { HemisphereLight, Material, Object3D } from 'three';
 import { loadedCampus } from '../world/campus';
-import { interiorLayouts } from '../world/interiors';
+import { INTERIOR_BLOCKS, interiorLayouts } from '../world/interiors';
 import {
   doorPlates,
-  doorwayGeometry,
   interiorSlabGeometry,
   interiorWallGeometry,
   roomFloorGeometry,
 } from '../world/interior-meshes';
 import { floorAt, insideInterior, roomAt } from '../systems/interior';
 import type { InteriorLayout } from '../systems/interior';
+import { roomLevels } from '../realism/rooms-light';
+import type { Levels } from '../realism/rooms-light';
+import { roomUniforms, setRoomLevels } from '../realism/rooms-materials';
+import { hallDoors, seesHall, setHallSeen } from '../realism/rooms-doors';
+import { BlockView } from '../realism/rooms-view';
+import { gameClock } from '../state/clock-store';
+import { npcFeet } from '../state/npc-store';
 import { usePlayerStore } from '../state/player-store';
+import { useSceneStore } from '../state/scene-store';
 import { useWorldStore } from '../state/world-store';
 import { useDebugStore } from '../state/debug-store';
 import type { Confidence } from '../types/campus';
 
-// M7 interiors: streamed per building (load within 25 m of its door or when
-// inside; unload beyond 60 m), plus the location used by the HUD.
+// The inside of the blocks: streamed per building (load within 40 m of a door or
+// when inside; unload beyond 70 m), plus the location used by the HUD. The look
+// comes from src/realism/rooms-*.ts; the confidence view keeps the plain boxes.
 
-const LOAD_DISTANCE = 25;
-const UNLOAD_DISTANCE = 60;
+// Dev only: /?dev=room&id=... opens the game inside a room (see src/dev/room-start.ts).
+if (import.meta.env.DEV) void import('../dev/room-start');
+const RoomCamera = import.meta.env.DEV
+  ? lazy(() => import('../dev/RoomCamera'))
+  : null;
+
+const LOAD_DISTANCE = 40;
+const UNLOAD_DISTANCE = 70;
 const CONFIDENCE: Record<Confidence, string> = {
   measured: '#7fd6ab',
   traced: '#82bbec',
@@ -29,8 +54,8 @@ const CONFIDENCE: Record<Confidence, string> = {
   placeholder: '#ee6f6f',
 };
 
-function InteriorChunk({ layout }: { layout: InteriorLayout }) {
-  const confidenceColors = useDebugStore((s) => s.confidenceColors);
+/** Debug view: rooms as boxes coloured by how sure the data is. */
+function ConfidenceChunk({ layout }: { layout: InteriorLayout }) {
   const parts = useMemo(
     () => ({
       walls: interiorWallGeometry(layout),
@@ -42,12 +67,8 @@ function InteriorChunk({ layout }: { layout: InteriorLayout }) {
   );
   const materials = useMemo(
     () => ({
-      wall: new MeshStandardMaterial({ color: '#d8d2c4', roughness: 0.9 }),
-      // Generated layout = placeholder: walls tinted in the confidence view.
-      wallPlaceholder: new MeshStandardMaterial({
-        color: '#e9a3a3',
-        roughness: 0.9,
-      }),
+      // Generated layout = placeholder: walls tinted.
+      wall: new MeshStandardMaterial({ color: '#e9a3a3', roughness: 0.9 }),
       slab: new MeshStandardMaterial({ color: '#9b958a', roughness: 0.95 }),
       plate: parts.plates
         ? new MeshBasicMaterial({ map: parts.plates.texture })
@@ -63,12 +84,6 @@ function InteriorChunk({ layout }: { layout: InteriorLayout }) {
           }),
         ]),
       ),
-      floorNeutral: new MeshStandardMaterial({
-        color: '#b9b2a4',
-        roughness: 0.9,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-      }),
     }),
     [parts],
   );
@@ -80,44 +95,21 @@ function InteriorChunk({ layout }: { layout: InteriorLayout }) {
       parts.plates?.geometry.dispose();
       parts.plates?.texture.dispose();
       materials.wall.dispose();
-      materials.wallPlaceholder.dispose();
       materials.slab.dispose();
       materials.plate?.dispose();
       materials.floors.forEach((m) => m.dispose());
-      materials.floorNeutral.dispose();
     },
     [parts, materials],
   );
   return (
     <group name={`interior:${layout.buildingId}`}>
-      {parts.walls && (
-        <mesh
-          geometry={parts.walls}
-          material={
-            confidenceColors ? materials.wallPlaceholder : materials.wall
-          }
-          castShadow
-          receiveShadow
-        />
-      )}
-      {parts.slabs && (
-        <mesh
-          geometry={parts.slabs}
-          material={materials.slab}
-          castShadow
-          receiveShadow
-        />
-      )}
+      {parts.walls && <mesh geometry={parts.walls} material={materials.wall} />}
+      {parts.slabs && <mesh geometry={parts.slabs} material={materials.slab} />}
       {parts.floors.map(({ confidence, geometry }) => (
         <mesh
           key={confidence}
           geometry={geometry}
-          material={
-            confidenceColors
-              ? materials.floors.get(confidence)!
-              : materials.floorNeutral
-          }
-          receiveShadow
+          material={materials.floors.get(confidence)!}
         />
       ))}
       {parts.plates && materials.plate && (
@@ -131,29 +123,192 @@ function InteriorChunk({ layout }: { layout: InteriorLayout }) {
   );
 }
 
+/** Dark panels in far doorways, where the rooms behind are not loaded. */
+function makeDoorways(layouts: readonly InteriorLayout[]) {
+  const doors = layouts.flatMap((l) =>
+    l.doors.map((door) => ({ id: l.buildingId, ground: l.ground, door, l })),
+  );
+  const mesh = new InstancedMesh(
+    new PlaneGeometry(1, 1),
+    new MeshBasicMaterial({ color: '#0b0d0e' }),
+    doors.length,
+  );
+  mesh.name = 'doorways';
+  mesh.frustumCulled = false;
+  const matrix = new Matrix4(),
+    size = new Vector3();
+  return {
+    mesh,
+    /** Leaves out the doors of loaded blocks. */
+    update(loaded: ReadonlySet<string>) {
+      mesh.count = 0;
+      for (const { id, ground, door, l } of doors) {
+        if (loaded.has(id)) continue;
+        // Just behind the facade opening, facing out.
+        const { u0, u1, v0, v1 } = door.vestibule;
+        const f = l.frame;
+        const cu = (u0 + u1) / 2,
+          cv = (v0 + v1) / 2;
+        const ix = f.origin[0] + f.u[0] * cu + f.v[0] * cv - door.position[0],
+          iz = f.origin[1] + f.u[1] * cu + f.v[1] * cv - door.position[1];
+        const len = Math.hypot(ix, iz) || 1;
+        matrix
+          .makeRotationY(Math.atan2(-ix, -iz))
+          .scale(size.set(door.width, door.height, 1))
+          .setPosition(
+            door.position[0] + (ix / len) * 0.05,
+            ground + door.height / 2,
+            door.position[1] + (iz / len) * 0.05,
+          );
+        mesh.setMatrixAt(mesh.count, matrix);
+        mesh.count += 1;
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+    },
+    dispose() {
+      mesh.geometry.dispose();
+      (mesh.material as MeshBasicMaterial).dispose();
+      mesh.dispose();
+    },
+  };
+}
+
+/**
+ * The block models close their open doors with a dark box (material `doorway`).
+ * It goes away while the real hall behind it is loaded.
+ */
+function openDoors(scene: Object3D, loaded: readonly string[]): void {
+  for (const id of INTERIOR_BLOCKS)
+    scene.getObjectByName(`part:block-${id}`)?.traverse((o) => {
+      if (o instanceof Mesh && (o.material as Material).name === 'doorway')
+        o.visible = !loaded.includes(id);
+    });
+}
+
+/** Soft shadows on the floor under the player and the nearest people. */
+function placeFeet(x: number, y: number, z: number): void {
+  const feet = roomUniforms.uFeet.value;
+  feet.forEach((f) => f.set(0, -1000, 0, 0));
+  feet[0]!.set(x, y, z, 1);
+  for (const [nx, ny, nz] of npcFeet) {
+    const d = (nx - x) ** 2 + (nz - z) ** 2;
+    if (Math.abs(ny - y) > 1 || d > 400) continue;
+    // The furthest slot makes room for somebody closer.
+    let slot = 1;
+    for (let i = 1; i < feet.length; i += 1) {
+      const f = feet[i]!,
+        s = feet[slot]!;
+      const far = (q: typeof f) =>
+        q.w ? (q.x - x) ** 2 + (q.z - z) ** 2 : Infinity;
+      if (far(f) > far(s)) slot = i;
+    }
+    const s = feet[slot]!;
+    if (!s.w || (s.x - x) ** 2 + (s.z - z) ** 2 > d) s.set(nx, ny, nz, 1);
+  }
+}
+
 export function Interiors() {
   const { campus } = loadedCampus;
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const worldReady = useSceneStore((s) => s.worldReady);
   const layouts = useMemo(() => interiorLayouts(campus), [campus]);
   const active = useWorldStore((s) => s.activeInteriors);
-  const timer = useRef(0);
-  const doorway = useMemo(() => doorwayGeometry(layouts), [layouts]);
-  const doorwayMaterial = useMemo(
-    () => new MeshBasicMaterial({ color: '#111518' }),
-    [],
+  const confidence = useDebugStore((s) => s.confidenceColors);
+  const root = useMemo(() => new Group(), []);
+  const views = useMemo(() => new Map<string, BlockView>(), []);
+  const doorways = useMemo(() => makeDoorways(layouts), [layouts]);
+  const fill = useRef<HemisphereLight>(null);
+  const sight = useMemo(
+    () => ({
+      doors: new Map(layouts.map((l) => [l.buildingId, hallDoors(l)])),
+      view: new Frustum(),
+      lens: new Matrix4(),
+    }),
+    [layouts],
   );
+  const state = useRef({
+    timer: 1,
+    quarter: -1,
+    levels: undefined as Levels | undefined,
+  });
+
+  useEffect(() => () => doorways.dispose(), [doorways]);
+  // Blocks close to the player are in memory, others are freed.
+  useEffect(() => {
+    const keep = new Set(confidence ? [] : active);
+    for (const [id, view] of views)
+      if (!keep.has(id)) {
+        view.dispose();
+        views.delete(id);
+      }
+    const aniso = Math.min(8, gl.capabilities.getMaxAnisotropy());
+    for (const id of keep) {
+      if (views.has(id)) continue;
+      const view = new BlockView(
+        layouts.find((l) => l.buildingId === id)!,
+        aniso,
+      );
+      views.set(id, view);
+      root.add(view.group);
+    }
+    doorways.update(new Set(active));
+  }, [active, confidence, views, layouts, root, gl, doorways]);
   useEffect(
     () => () => {
-      doorway?.dispose();
-      doorwayMaterial.dispose();
+      views.forEach((v) => v.dispose());
+      views.clear();
     },
-    [doorway, doorwayMaterial],
+    [views],
   );
 
-  useFrame((_, delta) => {
-    timer.current += delta;
-    if (timer.current < 0.15) return;
-    timer.current = 0;
+  // After the frame in which the outdoor world joined the scene.
+  useEffect(() => {
+    if (!worldReady) return;
+    const loaded = confidence ? [] : active;
+    const frame = requestAnimationFrame(() => openDoors(scene, loaded));
+    return () => cancelAnimationFrame(frame);
+  }, [worldReady, active, confidence, scene]);
+
+  useFrame(({ camera }, delta) => {
+    const s = state.current;
     const [x, y, z] = usePlayerStore.getState().position;
+    // Lamps and daylight follow the clock.
+    const quarter = Math.floor(gameClock.minutes * 4);
+    if (quarter !== s.quarter) {
+      s.quarter = quarter;
+      s.levels = roomLevels(gameClock.minutes);
+      setRoomLevels(s.levels);
+    }
+    const eye = camera.position;
+    let indoors = false;
+    sight.view.setFromProjectionMatrix(
+      sight.lens.multiplyMatrices(
+        camera.projectionMatrix,
+        camera.matrixWorldInverse,
+      ),
+    );
+    for (const view of views.values()) {
+      const l = view.layout;
+      const inside =
+        insideInterior(l, [eye.x, eye.z]) &&
+        eye.y > l.floors[0]!.base &&
+        eye.y < l.floors.at(-1)!.top + 4;
+      indoors ||= inside;
+      view.update(eye, inside);
+      const seen =
+        inside || seesHall(sight.doors.get(l.buildingId)!, eye, sight.view);
+      view.group.visible = seen;
+      setHallSeen(l.buildingId, seen);
+    }
+    // Lamp light for people; the rooms themselves carry their own.
+    if (fill.current)
+      fill.current.intensity = indoors && s.levels ? s.levels.fill : 0;
+    if (indoors) placeFeet(x, y, z);
+
+    s.timer += delta;
+    if (s.timer < 0.15) return;
+    s.timer = 0;
     const world = useWorldStore.getState();
     const current = new Set(world.activeInteriors);
     let location = {};
@@ -162,9 +317,10 @@ export function Interiors() {
         insideInterior(layout, [x, z]) &&
         y > layout.floors[0]!.base - 1 &&
         y < layout.floors.at(-1)!.top + 1;
-      const distance = Math.hypot(
-        x - layout.door.position[0],
-        z - layout.door.position[1],
+      const distance = Math.min(
+        ...layout.doors.map((d) =>
+          Math.hypot(x - d.position[0], z - d.position[1]),
+        ),
       );
       if (inside || distance < LOAD_DISTANCE) current.add(layout.buildingId);
       else if (distance > UNLOAD_DISTANCE) current.delete(layout.buildingId);
@@ -197,14 +353,20 @@ export function Interiors() {
 
   return (
     <>
-      {doorway && (
-        <mesh name="doorways" geometry={doorway} material={doorwayMaterial} />
+      <primitive object={doorways.mesh} />
+      <primitive object={root} />
+      <hemisphereLight ref={fill} args={['#fff4e2', '#8d8377', 0]} />
+      {confidence &&
+        layouts
+          .filter((l) => active.includes(l.buildingId))
+          .map((layout) => (
+            <ConfidenceChunk key={layout.buildingId} layout={layout} />
+          ))}
+      {RoomCamera && (
+        <Suspense fallback={null}>
+          <RoomCamera />
+        </Suspense>
       )}
-      {layouts
-        .filter((l) => active.includes(l.buildingId))
-        .map((layout) => (
-          <InteriorChunk key={layout.buildingId} layout={layout} />
-        ))}
     </>
   );
 }

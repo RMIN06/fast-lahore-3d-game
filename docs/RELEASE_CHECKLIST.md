@@ -24,7 +24,7 @@ Tick each item before a public release. Items marked **owner** need the project 
 - [ ] **owner:** The student map author agrees to its use as a design input (OPEN_QUESTIONS #17). They are credited on the Credits screen
 - [ ] **owner:** Licence review of Esri World Imagery tracing for a public release (OPEN_QUESTIONS #36). Esri and OpenStreetMap attribution is shown in game (scene footer and Credits)
 - [ ] OpenStreetMap ODbL attribution present (Credits, scene footer)
-- [ ] Every shipped asset is in `docs/ASSET_LICENSES.md`. All are currently own work: procedural meshes, textures and audio. No third-party media ships
+- [ ] Every shipped asset is in `docs/ASSET_LICENSES.md`. Models, sounds and most textures are own work; the rest is CC0 (Poly Haven, MakeHuman and MPFB, Quaternius) or Apache 2.0 (Draco decoder). No reference photo, video or map ships
 - [ ] Nothing from `reference/` is in `public/` or the build (`git ls-files reference` shows only the student map; the build does not import it)
 - [ ] **owner:** Jummah/Azaan cue: a licensed recording, or keep the procedural chime (OPEN_QUESTIONS #51)
 

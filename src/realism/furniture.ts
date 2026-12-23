@@ -1,0 +1,969 @@
+import * as THREE from 'three';
+import details from '../../data/details/furniture.json';
+import type { FurnitureItem, FurnitureKind } from '../systems/fixtures';
+import { loadOnce } from '../systems/load-once';
+import { gltfLoader } from './world';
+
+/**
+ * Furniture drawn from public/world/furniture.glb (made by art/furniture.py).
+ * All surfaces of one model are merged into one mesh: colour and baked corner
+ * shading sit in the vertex colours, roughness, metal and the fine pattern
+ * (wood grain, weave, book spines, screens…) in a second attribute. So a kind
+ * costs one draw call per detail level, two if it has leaves.
+ */
+
+export type Lod = 'near' | 'far';
+export interface FurniturePart {
+  geometry: THREE.BufferGeometry;
+  /** Leaves are seen from both sides. */
+  leaf: boolean;
+}
+
+interface Surface {
+  color: string;
+  rough: number;
+  metal: number;
+  tint?: number;
+  detail?: string;
+  leaf?: boolean;
+}
+const SURFACES = details.surfaces as Record<string, Surface>;
+/** Pattern numbers used by the shader below. */
+const DETAIL = [
+  'none',
+  'grain',
+  'speckle',
+  'brushed',
+  'weave',
+  'holes',
+  'book',
+  'book_row',
+  'screen',
+  'keys',
+  'print',
+  'mat',
+  'glow',
+  'spin',
+  'mirror',
+];
+
+const models = new Map<string, FurniturePart[]>();
+/** Shadow size on the floor per model: centre x, z and width, depth. */
+const footprints = new Map<string, [number, number, number, number]>();
+
+/** Joins the surfaces of one model; `leaf` picks leaves or everything else. */
+function merge(meshes: THREE.Mesh[], spin: boolean): THREE.BufferGeometry {
+  let count = 0,
+    indices = 0;
+  for (const m of meshes) {
+    count += m.geometry.getAttribute('position').count;
+    indices += m.geometry.index!.count;
+  }
+  const position = new Float32Array(count * 3),
+    normal = new Float32Array(count * 3),
+    uv = new Float32Array(count * 2),
+    color = new Float32Array(count * 3),
+    surf = new Uint8Array(count * 4),
+    index = new (count > 65535 ? Uint32Array : Uint16Array)(indices);
+  const base = new THREE.Color();
+  let v = 0,
+    i = 0;
+  for (const m of meshes) {
+    const name = (m.material as THREE.Material).name;
+    const s = SURFACES[name];
+    if (!s) throw new Error(`furniture.glb uses unknown surface "${name}"`);
+    base.set(s.color);
+    const g = m.geometry;
+    const p = g.getAttribute('position'),
+      n = g.getAttribute('normal'),
+      t = g.getAttribute('uv'),
+      c = g.getAttribute('color');
+    const look = [
+      s.rough * 255,
+      s.metal * 255,
+      DETAIL.indexOf(spin ? 'spin' : (s.detail ?? 'none')),
+      (s.tint ?? 0) * 255,
+    ];
+    for (let k = 0; k < g.index!.count; k += 1)
+      index[i++] = g.index!.getX(k) + v;
+    for (let k = 0; k < p.count; k += 1, v += 1) {
+      position.set([p.getX(k), p.getY(k), p.getZ(k)], v * 3);
+      normal.set([n.getX(k), n.getY(k), n.getZ(k)], v * 3);
+      uv.set([t.getX(k), t.getY(k)], v * 2);
+      color.set(
+        [c.getX(k) * base.r, c.getY(k) * base.g, c.getZ(k) * base.b],
+        v * 3,
+      );
+      surf.set(look, v * 4);
+    }
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  out.setAttribute('color', new THREE.BufferAttribute(color, 3));
+  out.setAttribute('surf', new THREE.BufferAttribute(surf, 4, true));
+  out.setIndex(new THREE.BufferAttribute(index, 1));
+  return out;
+}
+
+/** Shadow box of a model: what stands on the floor. */
+function setFootprint(name: string, parts: FurniturePart[]): void {
+  const box = new THREE.Box3().makeEmpty(),
+    p = new THREE.Vector3();
+  for (const { geometry, leaf } of parts) {
+    const at = geometry.getAttribute('position');
+    for (let k = 0; !leaf && k < at.count; k += 1)
+      if (at.getY(k) < 0.6 && at.getY(k) > -0.3)
+        box.expandByPoint(p.fromBufferAttribute(at, k));
+  }
+  if (!box.isEmpty() && box.min.y < 0.12)
+    footprints.set(name, [
+      (box.min.x + box.max.x) / 2,
+      (box.min.z + box.max.z) / 2,
+      box.max.x - box.min.x,
+      box.max.z - box.min.z,
+    ]);
+}
+
+/** Names in vehicles.glb of the vehicles parked indoors. */
+const VEHICLES: Partial<Record<FurnitureKind, string>> = {
+  car_hatch: 'hatch',
+  car_sedan: 'sedan',
+  car_van: 'van',
+  car_suv: 'suv',
+  bike: 'bike',
+};
+const isVehicle = (kind: FurnitureKind) => kind in VEHICLES;
+
+/**
+ * A model of vehicles.glb as furniture: nose along -Z like everything here.
+ * Its uv sets hold roughness, metalness and how much a corner takes the paint.
+ */
+function vehiclePart(source: THREE.BufferGeometry): THREE.BufferGeometry {
+  const uv = source.getAttribute('uv'),
+    paint = source.getAttribute('uv1'),
+    from = source.getAttribute('color'),
+    n = uv.count;
+  const surf = new Uint8Array(n * 4),
+    color = new Float32Array(n * 3);
+  for (let i = 0; i < n; i += 1) {
+    surf.set(
+      [uv.getX(i) * 255, (1 - uv.getY(i)) * 255, 0, paint.getX(i) * 255],
+      i * 4,
+    );
+    color.set([from.getX(i), from.getY(i), from.getZ(i)], i * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal', 'uv'])
+    g.setAttribute(name, source.getAttribute(name));
+  g.setAttribute('color', new THREE.BufferAttribute(color, 3));
+  g.setAttribute('surf', new THREE.BufferAttribute(surf, 4, true));
+  g.setIndex(source.index);
+  return g.rotateY(Math.PI / 2);
+}
+
+/** The outdoor world loads the same file, so this costs no extra download. */
+const loadVehicles = loadOnce(async () => {
+  const found = new Map<string, FurniturePart[]>();
+  const { scene } = await gltfLoader.loadAsync('/world/vehicles.glb');
+  for (const [kind, name] of Object.entries(VEHICLES))
+    for (const end of ['', '_far']) {
+      const mesh = scene.getObjectByName(name + end);
+      if (!(mesh instanceof THREE.Mesh))
+        throw new Error(`vehicles.glb has no mesh "${name}${end}"`);
+      const parts = [
+        {
+          leaf: false,
+          geometry: vehiclePart(mesh.geometry as THREE.BufferGeometry),
+        },
+      ];
+      found.set(kind + end, parts);
+    }
+  // All or nothing, so a car never has only one of its two models.
+  for (const [name, parts] of found) {
+    models.set(name, parts);
+    if (!name.endsWith('_far')) setFootprint(name, parts);
+  }
+});
+
+/**
+ * Loads the models; calls share one download. Rejects when furniture.glb fails
+ * twice, and the next call tries again. Without vehicles.glb only the parked
+ * vehicles are missing.
+ */
+export async function loadFurniture(): Promise<void> {
+  await Promise.all([
+    loadCatalogue(),
+    loadVehicles().catch((e: unknown) =>
+      console.warn('Parked vehicles are not available', e),
+    ),
+  ]);
+}
+
+const loadCatalogue = loadOnce(() =>
+  gltfLoader.loadAsync('/world/furniture.glb').then((gltf) => {
+    for (const node of gltf.scene.children) {
+      const meshes: THREE.Mesh[] = [];
+      node.traverse((o) => o instanceof THREE.Mesh && meshes.push(o));
+      const isLeaf = (m: THREE.Mesh) =>
+        Boolean(SURFACES[(m.material as THREE.Material).name]?.leaf);
+      const parts: FurniturePart[] = [];
+      for (const leaf of [false, true]) {
+        const mine = meshes.filter((m) => isLeaf(m) === leaf);
+        if (mine.length)
+          parts.push({
+            leaf,
+            geometry: merge(mine, node.name.startsWith('fan_ceiling')),
+          });
+      }
+      models.set(node.name, parts);
+      if (!node.name.endsWith('_far')) setFootprint(node.name, parts);
+      meshes.forEach((m) => m.geometry.dispose());
+    }
+  }),
+);
+
+/**
+ * Geometry of one model (after loadFurniture). `far` has under about 150 triangles.
+ * @example for (const { geometry } of furnitureParts('chair_bent', 'near')) …
+ */
+export function furnitureParts(kind: FurnitureKind, lod: Lod): FurniturePart[] {
+  const parts = models.get(lod === 'far' ? `${kind}_far` : kind);
+  if (!parts) throw new Error(`furniture.glb has no model "${kind}" (${lod})`);
+  return parts;
+}
+
+// ---------------------------------------------------------------- material
+
+/** One small tiling image: r wood grain, g cloth weave, b speckle, a brushed metal. */
+function detailTexture(): THREE.DataTexture {
+  const N = 512,
+    data = new Uint8Array(N * N * 4);
+  const table = new Float32Array(4096);
+  let seed = 7;
+  for (let i = 0; i < table.length; i += 1)
+    table[i] = (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const noise = (x: number, y: number, px: number, py: number, o: number) => {
+    const i = Math.floor(x),
+      j = Math.floor(y);
+    const a = x - i,
+      b = y - j,
+      u = a * a * (3 - 2 * a),
+      w = b * b * (3 - 2 * b);
+    const h = (p: number, q: number) =>
+      table[((p % px) * 57 + (q % py) * 131 + o * 977) & 4095]!;
+    return (
+      (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - w) +
+      (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * w
+    );
+  };
+  for (let y = 0, k = 0; y < N; y += 1)
+    for (let x = 0; x < N; x += 1, k += 4) {
+      const u = x / N,
+        v = y / N;
+      // Grain: growth rings bent by slow noise, with fine pores along the length.
+      const bend =
+        noise(u * 3, v * 5, 3, 5, 1) * 0.6 +
+        noise(u * 6, v * 16, 6, 16, 2) * 0.25;
+      const ring = 0.5 + 0.5 * Math.sin((v * 9 + bend * 2.2) * Math.PI * 2);
+      const pore = noise(u * 14, v * 170, 14, 170, 3);
+      const fine = noise(u * 30, v * 256, 30, 256, 4);
+      const grain =
+        0.5 + (ring - 0.5) * 0.34 + (pore - 0.5) * 0.4 + (fine - 0.5) * 0.24;
+      // Weave: over and under threads, 32 per tile.
+      const tx = u * 32,
+        ty = v * 32;
+      const over = (Math.floor(tx) + Math.floor(ty)) % 2 === 0;
+      const across = Math.sin((over ? tx : ty) * Math.PI) ** 2,
+        along = Math.sin((over ? ty : tx) * Math.PI) ** 2;
+      const weave =
+        0.32 +
+        0.5 * Math.abs(across) ** 0.5 * (0.6 + 0.4 * along) +
+        (noise(u * 128, v * 128, 128, 128, 5) - 0.5) * 0.25;
+      const speck =
+        noise(u * 24, v * 24, 24, 24, 6) * 0.4 +
+        noise(u * 90, v * 90, 90, 90, 7) * 0.35 +
+        noise(u * 256, v * 256, 256, 256, 8) * 0.25;
+      const brush =
+        noise(u * 5, v * 256, 5, 256, 9) * 0.6 +
+        noise(u * 12, v * 128, 12, 128, 10) * 0.4;
+      data[k] = grain * 255;
+      data[k + 1] = Math.min(1, weave) * 255;
+      data[k + 2] = speck * 255;
+      data[k + 3] = brush * 255;
+    }
+  const t = new THREE.DataTexture(data, N, N);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  return t;
+}
+
+const shared = {
+  uDetail: { value: undefined as THREE.Texture | undefined },
+  uClock: { value: 0 },
+};
+/** Seconds, for ceiling fans. */
+export const furnitureClock = shared.uClock;
+
+const VERTEX_HEAD = /* glsl */ `
+#include <common>
+attribute vec4 surf;
+uniform float uClock;
+varying vec2 vFuv;
+flat varying vec4 vSurf;
+flat varying float vSeed;
+float fSeed() {
+  #ifdef USE_INSTANCING
+    return fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 437.585);
+  #else
+    return 0.5;
+  #endif
+}
+vec3 fSpin(vec3 p) {
+  if (int(surf.z * 255.0 + 0.5) != 13) return p;
+  float a = uClock * 9.0 + fSeed() * 6.28, c = cos(a), s = sin(a);
+  return vec3(p.x * c - p.z * s, p.y, p.x * s + p.z * c);
+}`;
+
+const VERTEX_COLOR = /* glsl */ `
+vColor = color;
+vFuv = uv; vSurf = surf; vSeed = fSeed();
+#ifdef USE_INSTANCING_COLOR
+  vColor *= mix(vec3(0.93 + 0.14 * vSeed), instanceColor.xyz, surf.w);
+#endif`;
+
+const FRAGMENT_HEAD = /* glsl */ `
+#include <common>
+uniform sampler2D uDetail;
+varying vec2 vFuv;
+flat varying vec4 vSurf;
+flat varying float vSeed;
+/** What a wall mirror shows: the light map fitted into a room in front of it, so it slides past as you walk. */
+vec3 fMirrorRay(vec3 at, vec3 n, vec3 r) {
+  vec3 side = normalize(vec3(n.z, 0.0, -n.x));
+  vec3 d = vec3(dot(r, side), r.y, max(dot(r, n), 0.02));
+  // 5 m deep, 2.9 m high; along the wall the room repeats, folded so there is no seam.
+  float up = d.y > 0.0 ? 1.4 / max(d.y, 1e-3) : 1.5 / max(-d.y, 1e-3);
+  vec3 hit = d * min(5.0 / d.z, up);
+  float s = (dot(at, side) + hit.x) / 9.0;
+  hit.x = (abs(fract(s) - 0.5) * 2.0 - 0.5) * 4.5;
+  hit.z -= 2.5;
+  return normalize(side * hit.x + n * hit.z + vec3(0.0, hit.y, 0.0));
+}
+float fHash(float n) { return fract(sin(n * 91.345) * 47453.545); }`;
+
+const FRAGMENT_DETAIL = /* glsl */ `
+#include <color_fragment>
+float fRough = vSurf.x;
+vec3 fGlow = vec3(0.0);
+{
+  int id = int(vSurf.z * 255.0 + 0.5);
+  vec2 k = id == 1 ? vec2(1.1, 1.9) : id == 3 ? vec2(1.0, 3.0) : id == 4 ? vec2(6.5) : id == 11 ? vec2(3.0) : vec2(3.2);
+  vec4 t = texture2D(uDetail, vFuv * k + vSeed * 3.7);
+  if (id == 1) { float g = t.r; diffuseColor.rgb *= mix(vec3(0.66, 0.6, 0.54), vec3(1.26, 1.28, 1.3), g); fRough += (0.5 - g) * 0.22; }
+  else if (id == 2) { diffuseColor.rgb *= 0.86 + 0.28 * t.b; fRough += (t.b - 0.5) * 0.18; }
+  else if (id == 3) { diffuseColor.rgb *= 0.88 + 0.24 * t.a; fRough += (t.a - 0.5) * 0.2; }
+  else if (id == 4) { diffuseColor.rgb *= 0.62 + 0.62 * t.g; }
+  else if (id == 11) { diffuseColor.rgb *= 0.7 + 0.6 * t.b; }
+  else if (id == 5) {
+    vec2 c = vFuv / 0.0125; c.x += 0.5 * mod(floor(c.y), 2.0);
+    float hole = smoothstep(0.31, 0.25, length(fract(c) - 0.5));
+    float px = max(fwidth(c.x), fwidth(c.y));
+    diffuseColor.rgb *= 1.0 - 0.82 * mix(hole, 0.23, smoothstep(0.35, 0.9, px));
+  } else if (id == 6) {
+    float s = vFuv.x, y = vFuv.y, e = fwidth(y) + 0.004;
+    float band = 0.0;
+    if (s < 0.4) band = smoothstep(e, 0.0, abs(abs(y - 0.5) - 0.36) - 0.008) + smoothstep(e, 0.0, abs(abs(y - 0.5) - 0.31) - 0.004);
+    else if (s < 0.75) band = 0.75 * smoothstep(e, 0.0, abs(y - 0.66) - 0.13) * (0.75 + 0.25 * step(0.4, fHash(floor(y * 60.0) + s)));
+    else band = 0.6 * smoothstep(e, 0.0, abs(y - 0.55) - 0.24) * step(0.45, fHash(floor(y * 46.0) + s * 3.0));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.54, 0.36) * (0.35 + dot(vColor, vec3(0.6))), clamp(band, 0.0, 1.0) * 0.7);
+    diffuseColor.rgb *= 0.9 + 0.2 * t.b;
+  } else if (id == 7) {
+    // Far bookshelves: stripes stand for books.
+    float b = vFuv.x / 0.036 + vSeed * 40.0, n = floor(b), h = fHash(n + floor(vSeed * 97.0));
+    float g = floor(n / 6.0), q = fHash(g * 3.1 + vSeed);
+    float tone = fHash(n * 1.7) < 0.6 ? q : h;
+    vec3 col = tone < 0.16 ? vec3(0.15, 0.02, 0.025) : tone < 0.32 ? vec3(0.018, 0.045, 0.11) : tone < 0.46 ? vec3(0.035, 0.09, 0.045)
+      : tone < 0.6 ? vec3(0.2, 0.11, 0.035) : tone < 0.72 ? vec3(0.02, 0.02, 0.025) : tone < 0.86 ? vec3(0.33, 0.3, 0.23) : vec3(0.25, 0.05, 0.02);
+    float top = 0.68 + 0.27 * fHash(g + 5.0) + 0.05 * h;
+    float lit = step(vFuv.y, top) * (0.55 + 0.45 * smoothstep(0.0, 0.25, fract(b)) * smoothstep(1.0, 0.75, fract(b))) * step(0.08, fHash(g * 7.7 + vSeed));
+    vec3 row = mix(vec3(0.05, 0.035, 0.02), col * (0.8 + 0.5 * h), lit);
+    float px = smoothstep(0.35, 1.2, fwidth(b));
+    diffuseColor.rgb = vColor * mix(row, vec3(0.085, 0.065, 0.05), px);
+  } else if (id == 8) {
+    // Computer screens: an editor, a page or a wallpaper; some are asleep.
+    vec2 u = vFuv; vec3 c = vec3(0.004, 0.005, 0.007);
+    if (vSeed < 0.3) {
+      c = vec3(0.012, 0.014, 0.02);
+      vec2 g = vec2(u.x * 46.0, (1.0 - u.y) * 24.0); float line = floor(g.y);
+      float ind = floor(fHash(line + vSeed * 9.0) * 4.0) * 2.0 + 5.0, len = ind + 5.0 + 24.0 * fHash(line * 2.3 + vSeed);
+      float on = step(ind, g.x) * step(g.x, len) * step(0.3, fract(g.y)) * step(fract(g.y), 0.72) * step(0.22, fHash(line * 5.1)) * step(0.25, fHash(floor(g.x / 3.0) + line));
+      c += on * mix(vec3(0.12, 0.35, 0.6), mix(vec3(0.55, 0.3, 0.12), vec3(0.4, 0.42, 0.4), step(0.6, fHash(floor(g.x / 5.0) + line * 3.0))), step(0.4, fHash(floor(g.x / 5.0) - line)));
+      c = mix(c, vec3(0.03, 0.035, 0.05), step(u.x, 0.09)); c = mix(c, vec3(0.02, 0.12, 0.3), step(u.y, 0.045));
+    } else if (vSeed < 0.55) {
+      c = vec3(0.62, 0.64, 0.66);
+      c = mix(c, vec3(0.04, 0.1, 0.24), step(0.86, u.y));
+      float row = floor((u.y) * 26.0);
+      c = mix(c, vec3(0.12), step(0.3, fract(u.y * 26.0)) * step(fract(u.y * 26.0), 0.65) * step(0.12, u.x) * step(u.x, 0.45 + 0.4 * fHash(row)) * step(u.y, 0.78) * 0.8);
+      c = mix(c, vec3(0.2, 0.33, 0.45), step(0.68, u.x) * step(u.x, 0.9) * step(0.5, u.y) * step(u.y, 0.76));
+    } else if (vSeed < 0.85) {
+      c = mix(vec3(0.01, 0.05, 0.16), vec3(0.06, 0.26, 0.46), u.y) + vec3(0.1, 0.2, 0.26) * smoothstep(0.5, 0.0, length(u - vec2(0.62, 0.45)));
+      c = mix(c, vec3(0.015, 0.02, 0.03), step(u.y, 0.055));
+      vec2 ic = fract(u * vec2(14.0, 8.0)) - 0.5; c = mix(c, vec3(0.5, 0.5, 0.42), step(max(abs(ic.x), abs(ic.y)), 0.22) * step(u.x, 0.072) * step(0.4, u.y));
+    }
+    fGlow = c * 0.9;
+  } else if (id == 9) {
+    vec2 g = vFuv * vec2(19.0, 5.6), f = abs(fract(g) - 0.5);
+    float key = smoothstep(0.47, 0.4, max(f.x, f.y)); float px = smoothstep(0.3, 0.8, max(fwidth(g.x), fwidth(g.y)));
+    diffuseColor.rgb *= mix(mix(0.25, 1.5, key), 1.0, px);
+  } else if (id == 10) {
+    vec2 u = vFuv; float row = floor(u.y * 17.0), n = fHash(row + floor(vColor.r * 40.0) + floor(vColor.b * 90.0));
+    float on = step(0.35, fract(u.y * 17.0)) * step(fract(u.y * 17.0), 0.7) * step(0.12, u.x) * step(u.x, 0.5 + 0.38 * n) * step(0.08, u.y) * step(u.y, 0.74);
+    float head = step(0.8, u.y) * step(u.y, 0.91) * step(0.18, u.x) * step(u.x, 0.82);
+    float px = smoothstep(0.35, 1.0, fwidth(u.y * 17.0));
+    diffuseColor.rgb *= 1.0 - 0.62 * mix(on, 0.16, px) - 0.75 * head;
+  } else if (id == 12) fGlow = diffuseColor.rgb * 2.2;
+}`;
+
+/** Mirrors take their picture from the environment map again; no extra render pass. */
+const FRAGMENT_MIRROR = /* glsl */ `
+#include <lights_fragment_maps>
+#if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV ) && defined( RE_IndirectSpecular )
+if (int(vSurf.z * 255.0 + 0.5) == 14) {
+  vec3 out3 = inverseTransformDirection(geometryNormal, viewMatrix);
+  vec3 at3 = cameraPosition - (vec4(vViewPosition, 0.0) * viewMatrix).xyz;
+  // Ground edge: a 14 mm bevel bends the picture.
+  vec2 e = abs(vFuv) - vec2(0.376, 0.416);
+  vec2 bevel = step(vec2(0.0), e) * sign(vFuv) * 0.24;
+  vec3 ray = fMirrorRay(at3, out3, inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix));
+  ray = normalize(ray + normalize(vec3(out3.z, 0.0, -out3.x)) * bevel.x + vec3(0.0, bevel.y, 0.0));
+  radiance = textureCubeUV(envMap, envMapRotation * ray, 0.0).rgb * envMapIntensity * 1.7;
+}
+#endif`;
+
+export interface FurnitureMaterials {
+  /** Index 0 solid, 1 leaves. */
+  list: [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial];
+  dispose: () => void;
+}
+
+/** The two materials that draw all furniture; give rooms their own reflections with `envMap`. */
+export function furnitureMaterials(
+  envMap: THREE.Texture | null = null,
+): FurnitureMaterials {
+  shared.uDetail.value ??= detailTexture();
+  const make = (leaf: boolean) => {
+    const m = new THREE.MeshStandardMaterial({
+      name: leaf ? 'furniture-leaf' : 'furniture',
+      vertexColors: true,
+      envMap,
+      side: leaf ? THREE.DoubleSide : THREE.FrontSide,
+    });
+    // Keep the shared sun and haze values of the default hook (atmosphere.ts).
+    const base = THREE.Material.prototype.onBeforeCompile;
+    m.onBeforeCompile = (s, renderer) => {
+      base.call(m, s, renderer);
+      Object.assign(s.uniforms, shared);
+      s.vertexShader = s.vertexShader
+        .replace('#include <common>', VERTEX_HEAD)
+        .replace('#include <color_vertex>', VERTEX_COLOR)
+        .replace(
+          '#include <beginnormal_vertex>',
+          '#include <beginnormal_vertex>\nobjectNormal = fSpin(objectNormal);',
+        )
+        .replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\ntransformed = fSpin(transformed);',
+        );
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', FRAGMENT_HEAD)
+        .replace('#include <color_fragment>', FRAGMENT_DETAIL)
+        .replace(
+          '#include <roughnessmap_fragment>',
+          'float roughnessFactor = clamp(fRough, 0.03, 1.0);',
+        )
+        .replace(
+          '#include <metalnessmap_fragment>',
+          'float metalnessFactor = vSurf.y;',
+        )
+        .replace('#include <lights_fragment_maps>', FRAGMENT_MIRROR)
+        .replace(
+          '#include <emissivemap_fragment>',
+          '#include <emissivemap_fragment>\ntotalEmissiveRadiance += fGlow;',
+        );
+    };
+    m.customProgramCacheKey = () => 'furniture';
+    return m;
+  };
+  const list: FurnitureMaterials['list'] = [make(false), make(true)];
+  return { list, dispose: () => list.forEach((m) => m.dispose()) };
+}
+
+function shadowMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    name: 'furniture-shadow',
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+    vertexShader: `varying vec2 vP; varying vec2 vS;
+      void main() { vP = position.xz * 2.0; vS = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[2].xyz));
+        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `varying vec2 vP; varying vec2 vS;
+      void main() { vec2 e = (1.0 - abs(vP)) * vS * 0.5; vec2 k = smoothstep(vec2(0.0), vec2(0.34), e);
+        gl_FragColor = vec4(0.03, 0.025, 0.02, k.x * k.y * 0.5); }`,
+  });
+}
+
+// ---------------------------------------------------------------- drawing
+
+/** Where the picture is taken from. */
+export interface Viewpoint {
+  x: number;
+  y: number;
+  z: number;
+  /** Set when inside a block. */
+  buildingId?: string | undefined;
+  floorId?: string | undefined;
+  spaceId?: string | undefined;
+}
+export interface RoomDoor {
+  spaceId: string;
+  x: number;
+  z: number;
+}
+
+const OUTDOOR = 'outdoor';
+const LARGE = new Set<FurnitureKind>([
+  'bookshelf',
+  'counter_library',
+  'reception',
+  'counter_office',
+  'counter_cafe',
+  'fridge',
+  'cabinet_medical',
+  'table_tennis',
+  'plant_palm_box',
+  'plant_palm_drum',
+  'plant_palm_pot',
+  'plant_pothos_drum',
+  'plant_pothos_pot',
+  'notice_board',
+  'table_stage',
+  'bench_park',
+]);
+/** No soft shadow: flat on the floor, or its own floor-to-wall box. */
+const NO_SHADOW = new Set<FurnitureKind>([
+  'mat_prayer',
+  'bay_lines',
+  'door_leaf',
+  'cubicle',
+  'panel_office',
+]);
+const SHADOW_REACH = 16;
+const {
+  near: NEAR,
+  nearLarge: NEAR_LARGE,
+  nearVehicle: NEAR_VEHICLE,
+  far: FAR,
+  farVehicle: FAR_VEHICLE,
+  door: DOOR,
+} = details.lod;
+
+interface Pool {
+  meshes: THREE.InstancedMesh[];
+  matrix: THREE.InstancedBufferAttribute;
+  color: THREE.InstancedBufferAttribute;
+  used: number;
+}
+
+/**
+ * Draws the furniture around the viewer: the floor they are on, their own room
+ * in full, other rooms through nearby doorways. Instance lists are rebuilt a few
+ * times per second at most, into buffers made once.
+ */
+export class FurnitureField {
+  readonly group = new THREE.Group();
+  private readonly pools = new Map<FurnitureKind, Record<Lod, Pool>>();
+  private readonly scopes = new Map<string, { from: number; to: number }>();
+  private readonly items: FurnitureItem[];
+  private readonly matrices: Float32Array;
+  private readonly colors: Float32Array;
+  private readonly shadows: THREE.InstancedMesh;
+  private readonly shadowMatrices: Float32Array;
+  private readonly doors: Map<string, RoomDoor>;
+  private readonly last = { x: NaN, y: NaN, z: NaN, key: '' };
+  private readonly hidden = new Set<FurnitureKind>();
+  private dirty = true;
+  /** For the report and tests: what was drawn last. */
+  readonly stats = { calls: 0, triangles: 0, items: 0 };
+
+  constructor(
+    items: readonly FurnitureItem[],
+    doors: readonly RoomDoor[],
+    private readonly indoor: FurnitureMaterials,
+    private readonly outdoor: FurnitureMaterials,
+  ) {
+    this.group.name = 'furniture';
+    this.doors = new Map(doors.map((d) => [d.spaceId, d]));
+    const scopeOf = (i: FurnitureItem) =>
+      i.buildingId ? `${i.buildingId}:${i.floorId}` : OUTDOOR;
+    this.items = items
+      .filter((i) => !isVehicle(i.model) || models.has(i.model))
+      .sort((a, b) => scopeOf(a).localeCompare(scopeOf(b)));
+    const n = this.items.length;
+    this.matrices = new Float32Array(n * 16);
+    this.colors = new Float32Array(n * 3).fill(1);
+    this.shadowMatrices = new Float32Array(n * 16);
+    const m = new THREE.Matrix4(),
+      c = new THREE.Color(),
+      q = new THREE.Quaternion(),
+      p = new THREE.Vector3(),
+      s = new THREE.Vector3(1, 1, 1),
+      up = new THREE.Vector3(0, 1, 0);
+    const most = new Map<FurnitureKind, number>();
+    let count = new Map<FurnitureKind, number>();
+    this.items.forEach((item, i) => {
+      const key = scopeOf(item);
+      const scope = this.scopes.get(key);
+      if (scope) scope.to = i + 1;
+      else {
+        this.scopes.set(key, { from: i, to: i + 1 });
+        count = new Map();
+      }
+      count.set(item.model, (count.get(item.model) ?? 0) + 1);
+      most.set(
+        item.model,
+        Math.max(most.get(item.model) ?? 0, count.get(item.model)!),
+      );
+      q.setFromAxisAngle(up, item.yaw);
+      m.compose(p.set(...item.position), q, s).toArray(this.matrices, i * 16);
+      // A little lighter or darker each, so rows do not look copied.
+      const tone =
+        0.92 + 0.16 * (Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1);
+      if (item.tint)
+        c.set(item.tint)
+          .multiplyScalar(tone)
+          .toArray(this.colors, i * 3);
+      const foot = footprints.get(item.model);
+      if (foot && item.buildingId && !NO_SHADOW.has(item.model)) {
+        const [cx, cz, w, d] = foot;
+        const cos = Math.cos(item.yaw),
+          sin = Math.sin(item.yaw);
+        p.set(
+          item.position[0] + cx * cos + cz * sin,
+          item.position[1] + 0.022,
+          item.position[2] - cx * sin + cz * cos,
+        );
+        m.compose(p, q, new THREE.Vector3(w + 0.34, 1, d + 0.34)).toArray(
+          this.shadowMatrices,
+          i * 16,
+        );
+      }
+    });
+    for (const [kind, max] of most) {
+      const outside =
+        kind === 'bench_park' || kind === 'rack_bike' || kind === 'mat_prayer';
+      const material = outside ? this.outdoor : this.indoor;
+      // Two buildings can be in view from outside, hence the head room.
+      this.pools.set(kind, {
+        near: this.pool(kind, 'near', Math.min(max + 8, 220), material),
+        far: this.pool(kind, 'far', max + Math.min(max, 60), material),
+      });
+    }
+    this.shadows = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+      shadowMaterial(),
+      700,
+    );
+    this.shadows.name = 'furniture:shadows';
+    this.shadows.frustumCulled = false;
+    this.shadows.count = 0;
+    this.group.add(this.shadows);
+  }
+
+  private pool(
+    kind: FurnitureKind,
+    lod: Lod,
+    size: number,
+    material: FurnitureMaterials,
+  ): Pool {
+    const matrix = new THREE.InstancedBufferAttribute(
+        new Float32Array(size * 16),
+        16,
+      ),
+      color = new THREE.InstancedBufferAttribute(new Float32Array(size * 3), 3);
+    matrix.setUsage(THREE.DynamicDrawUsage);
+    color.setUsage(THREE.DynamicDrawUsage);
+    const outside = material === this.outdoor;
+    const meshes = furnitureParts(kind, lod).map(({ geometry, leaf }) => {
+      const mesh = new THREE.InstancedMesh(
+        geometry,
+        material.list[leaf ? 1 : 0],
+        0,
+      );
+      mesh.instanceMatrix = matrix;
+      mesh.instanceColor = color;
+      mesh.name = `furniture:${kind}:${lod}`;
+      mesh.frustumCulled = false;
+      mesh.receiveShadow = true;
+      mesh.castShadow = outside && kind !== 'mat_prayer';
+      mesh.visible = false;
+      this.group.add(mesh);
+      return mesh;
+    });
+    return { meshes, matrix, color, used: 0 };
+  }
+
+  /** Leaves one kind out, e.g. while a mini-game brings its own table. */
+  hide(kind: FurnitureKind, hide: boolean): void {
+    if (this.hidden.has(kind) === hide) return;
+    if (hide) this.hidden.add(kind);
+    else this.hidden.delete(kind);
+    this.dirty = true;
+  }
+
+  private push(i: number, lod: Lod): boolean {
+    const pool = this.pools.get(this.items[i]!.model)![lod];
+    if (pool.used >= pool.matrix.count) return false;
+    const m = pool.matrix.array,
+      c = pool.color.array;
+    for (let k = 0, a = pool.used * 16, b = i * 16; k < 16; k += 1)
+      m[a + k] = this.matrices[b + k]!;
+    for (let k = 0, a = pool.used * 3, b = i * 3; k < 3; k += 1)
+      c[a + k] = this.colors[b + k]!;
+    pool.used += 1;
+    return true;
+  }
+
+  private scan(key: string, view: Viewpoint, indoors: boolean): void {
+    const scope = this.scopes.get(key);
+    if (!scope) return;
+    const shade = this.shadows.instanceMatrix.array;
+    for (let i = scope.from; i < scope.to; i += 1) {
+      const item = this.items[i]!;
+      if (this.hidden.has(item.model)) continue;
+      const d = Math.hypot(
+        item.position[0] - view.x,
+        item.position[2] - view.z,
+      );
+      const own = item.spaceId === view.spaceId;
+      const vehicle = isVehicle(item.model);
+      let near = vehicle
+        ? NEAR_VEHICLE
+        : LARGE.has(item.model)
+          ? NEAR_LARGE
+          : NEAR;
+      if (key === OUTDOOR) {
+        if (d > FAR) continue;
+      } else if (own) {
+        // Parking floors are long and open: cars and bay lines show to the end.
+        if (d > (vehicle || item.model === 'bay_lines' ? FAR_VEHICLE : FAR))
+          continue;
+      } else if (item.spaceId) {
+        // Another room: seen only through its doorway.
+        const door = this.doors.get(item.spaceId);
+        const reach = view.spaceId ? DOOR / 2 : DOOR;
+        if (!door || Math.hypot(door.x - view.x, door.z - view.z) > reach)
+          continue;
+        near = Math.min(near, 5);
+      } else {
+        // Hall or corridor, looked at from a room.
+        if (d > (indoors && view.spaceId ? DOOR : FAR)) continue;
+      }
+      if (!(d < near && this.push(i, 'near'))) this.push(i, 'far');
+      if (
+        d < SHADOW_REACH &&
+        this.shadows.count < this.shadows.instanceMatrix.count &&
+        this.shadowMatrices[i * 16 + 15]
+      ) {
+        for (let k = 0, a = this.shadows.count * 16, b = i * 16; k < 16; k += 1)
+          shade[a + k] = this.shadowMatrices[b + k]!;
+        this.shadows.count += 1;
+      }
+    }
+  }
+
+  /** Call every frame; does nothing until the viewer has moved half a metre or changed room. */
+  update(view: Viewpoint, nearby: readonly string[]): void {
+    const key = view.buildingId
+      ? `${view.buildingId}:${view.floorId}:${view.spaceId ?? ''}`
+      : nearby.join();
+    const { last } = this;
+    if (
+      !this.dirty &&
+      key === last.key &&
+      Math.abs(view.x - last.x) +
+        Math.abs(view.z - last.z) +
+        Math.abs(view.y - last.y) <
+        0.5
+    )
+      return;
+    this.dirty = false;
+    Object.assign(last, { x: view.x, y: view.y, z: view.z, key });
+    for (const pool of this.pools.values()) pool.near.used = pool.far.used = 0;
+    this.shadows.count = 0;
+    if (view.buildingId)
+      this.scan(`${view.buildingId}:${view.floorId}`, view, true);
+    else {
+      for (const scope of nearby) this.scan(scope, view, false);
+      this.scan(OUTDOOR, view, false);
+    }
+    this.shadows.instanceMatrix.needsUpdate = true;
+    this.shadows.visible = this.shadows.count > 0;
+    const { stats } = this;
+    stats.calls = this.shadows.visible ? 1 : 0;
+    stats.triangles = this.shadows.count * 2;
+    stats.items = 0;
+    for (const lods of this.pools.values())
+      for (const pool of [lods.near, lods.far]) {
+        for (const mesh of pool.meshes) {
+          mesh.count = pool.used;
+          mesh.visible = pool.used > 0;
+          if (!pool.used) continue;
+          stats.calls += 1;
+          stats.triangles += (mesh.geometry.index!.count / 3) * pool.used;
+        }
+        if (!pool.used) continue;
+        stats.items += pool.used;
+        pool.matrix.clearUpdateRanges();
+        pool.matrix.addUpdateRange(0, pool.used * 16);
+        pool.matrix.needsUpdate = true;
+        pool.color.clearUpdateRanges();
+        pool.color.addUpdateRange(0, pool.used * 3);
+        pool.color.needsUpdate = true;
+      }
+  }
+
+  dispose(): void {
+    this.shadows.geometry.dispose();
+    (this.shadows.material as THREE.Material).dispose();
+    this.group.traverse((o) => o instanceof THREE.InstancedMesh && o.dispose());
+  }
+}
+
+export interface DoorSpot {
+  id: string;
+  position: readonly [number, number, number];
+  yaw: number;
+  buildingId: string;
+  floorId: string;
+}
+
+/** Double doors with swinging leaves, on the viewer's floor only. */
+export class DoorField {
+  readonly group = new THREE.Group();
+  private readonly meshes: Record<Lod, THREE.InstancedMesh>;
+  private readonly shown: DoorSpot[] = [];
+  private readonly openness: Float32Array;
+  private readonly last = { x: NaN, z: NaN, key: '' };
+  private readonly a = new THREE.Matrix4();
+  private readonly b = new THREE.Matrix4();
+
+  constructor(
+    private readonly doors: readonly DoorSpot[],
+    private readonly width: number,
+    height: number,
+    material: FurnitureMaterials,
+  ) {
+    this.group.name = 'doors';
+    this.openness = new Float32Array(doors.length).fill(-1);
+    // The model is a 0.69 x 2.1 m leaf; fit it to the real opening.
+    this.scale = new THREE.Matrix4().makeScale(
+      (width / 2 - 0.004) / 0.69,
+      height / 2.1,
+      1,
+    );
+    const make = (lod: Lod) => {
+      const mesh = new THREE.InstancedMesh(
+        furnitureParts('door_leaf', lod)[0]!.geometry,
+        material.list[0],
+        120,
+      );
+      mesh.name = `doors:${lod}`;
+      mesh.count = 0;
+      mesh.frustumCulled = false;
+      mesh.receiveShadow = true;
+      this.group.add(mesh);
+      return mesh;
+    };
+    this.meshes = { near: make('near'), far: make('far') };
+  }
+  private readonly scale: THREE.Matrix4;
+
+  update(
+    view: Viewpoint,
+    nearby: readonly string[],
+    openOf: (id: string) => number,
+  ): void {
+    const { last, shown } = this;
+    const key = view.buildingId
+      ? `${view.buildingId}:${view.floorId}`
+      : nearby.join();
+    let dirty = false;
+    if (
+      key !== last.key ||
+      Math.abs(view.x - last.x) + Math.abs(view.z - last.z) > 1
+    ) {
+      Object.assign(last, { x: view.x, z: view.z, key });
+      shown.length = 0;
+      for (const d of this.doors) {
+        const here = view.buildingId
+          ? d.buildingId === view.buildingId && d.floorId === view.floorId
+          : nearby.includes(`${d.buildingId}:${d.floorId}`);
+        if (
+          here &&
+          shown.length < 60 &&
+          Math.hypot(d.position[0] - view.x, d.position[2] - view.z) < FAR
+        )
+          shown.push(d);
+      }
+      dirty = true;
+    }
+    for (let i = 0; i < shown.length; i += 1) {
+      const open = openOf(shown[i]!.id);
+      if (this.openness[i] !== open) dirty = true;
+      this.openness[i] = open;
+    }
+    if (!dirty) return;
+    const { near, far } = this.meshes;
+    near.count = far.count = 0;
+    for (let i = 0; i < shown.length; i += 1) {
+      const d = shown[i]!;
+      const mesh =
+        Math.hypot(d.position[0] - view.x, d.position[2] - view.z) < 9
+          ? near
+          : far;
+      for (const side of [-1, 1]) {
+        // Frame, hinge at one side, swing into the room (+Z of the frame).
+        this.a
+          .makeRotationY(d.yaw)
+          .setPosition(d.position[0], d.position[1], d.position[2]);
+        this.a.multiply(this.b.makeTranslation((side * this.width) / 2, 0, 0));
+        this.a.multiply(
+          this.b.makeRotationY(
+            (side * Math.PI * this.openness[i]!) / 2 + (side > 0 ? Math.PI : 0),
+          ),
+        );
+        this.a.multiply(this.scale);
+        mesh.setMatrixAt(mesh.count, this.a);
+        mesh.count += 1;
+      }
+    }
+    for (const mesh of [near, far]) {
+      mesh.visible = mesh.count > 0;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  dispose(): void {
+    this.meshes.near.dispose();
+    this.meshes.far.dispose();
+  }
+}

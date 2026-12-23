@@ -1,11 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { startNewGame, teleport } from './helpers';
+import { canvasOnly, startNewGame, teleport } from './helpers';
 
 const ANIMATIONS = ['idle', 'walk', 'run', 'jump', 'sit', 'kick', 'swing'];
-const hide = {
-  style:
-    '.dev-overlay, header, .hud-clock, .world-label { visibility: hidden; }',
-};
 
 test.use({ viewport: { width: 960, height: 540 } });
 
@@ -20,19 +16,19 @@ test('character preview: both avatars play every animation; three LODs', async (
   const canvas = page.locator('canvas');
   await expect(page.getByTestId('preview-animation')).toHaveText('idle');
   await page.waitForTimeout(800);
-  const idle = await canvas.screenshot(hide);
+  const idle = await canvas.screenshot(canvasOnly);
   for (const anim of ANIMATIONS.slice(1)) {
     await page.getByRole('button', { name: anim, exact: true }).click();
     await expect(page.getByTestId('preview-animation')).toHaveText(anim);
     // The pose differs from idle; looping and one-shot animations keep moving
     // (sit and jump settle into a held pose, so they are not re-checked).
     await expect
-      .poll(async () => (await canvas.screenshot(hide)).equals(idle))
+      .poll(async () => (await canvas.screenshot(canvasOnly)).equals(idle))
       .toBe(false);
     if (['walk', 'run', 'kick', 'swing'].includes(anim)) {
-      const a = await canvas.screenshot(hide);
+      const a = await canvas.screenshot(canvasOnly);
       await expect
-        .poll(async () => (await canvas.screenshot(hide)).equals(a), {
+        .poll(async () => (await canvas.screenshot(canvasOnly)).equals(a), {
           intervals: [150],
         })
         .toBe(false);
@@ -72,11 +68,11 @@ test('in game the player character walks, runs, jumps, sits, kicks and swings', 
 
   // First person hides the body; third person shows the character.
   const canvas = page.locator('canvas');
-  const first = await canvas.screenshot(hide);
+  const first = await canvas.screenshot(canvasOnly);
   await page.keyboard.press('KeyV');
   await expect(page.getByTestId('player-mode')).toHaveText('third');
   await expect
-    .poll(async () => (await canvas.screenshot(hide)).equals(first))
+    .poll(async () => (await canvas.screenshot(canvasOnly)).equals(first))
     .toBe(false);
 
   await page.keyboard.down('KeyW');

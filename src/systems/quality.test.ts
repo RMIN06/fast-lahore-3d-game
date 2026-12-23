@@ -1,0 +1,98 @@
+import { expect, test } from 'vitest';
+import {
+  FIXED,
+  guessStep,
+  QualityGovernor,
+  remember,
+  startingPoint,
+  STEPS,
+} from './quality';
+
+/** A pretend computer: frame time for each step, never faster than the screen. */
+const play = (
+  g: QualityGovernor,
+  cost: (step: number) => number,
+  seconds: number,
+) => {
+  const seen = [g.step];
+  for (let t = 0; t < seconds * 1000;) {
+    const ms = Math.max(1000 / 60, cost(g.step));
+    t += ms;
+    const next = g.sample(ms);
+    if (next !== undefined) seen.push(next);
+  }
+  return seen;
+};
+
+test('every step costs more than the one below it', () => {
+  STEPS.slice(1).forEach((s, i) => {
+    const below = STEPS[i]!;
+    for (const key of [
+      'scale',
+      'shadowMapSize',
+      'npcCap',
+      'viewDistance',
+      'plants',
+      'grass',
+      'mirror',
+      'msaa',
+    ] as const)
+      expect(s[key]).toBeGreaterThanOrEqual(below[key]);
+    expect(s.shadowEvery).toBeLessThanOrEqual(below.shadowEvery);
+  });
+  expect(FIXED.low).toBeLessThan(FIXED.medium);
+  expect(FIXED.medium).toBeLessThan(FIXED.high);
+});
+
+test('a weak laptop settles on a smooth step and stays there', () => {
+  const g = new QualityGovernor({ step: 4 });
+  const cost = (s: number) => 9 + s * 6; // 60 FPS only at step 0 or 1
+  play(g, cost, 60);
+  expect(cost(g.step)).toBeLessThan(24);
+  const later = play(g, cost, 50);
+  expect(later.length).toBeLessThanOrEqual(3); // at most one more try
+});
+
+test('a strong PC climbs to the full picture', () => {
+  const g = new QualityGovernor({ step: 2 });
+  play(g, () => 6, 60);
+  expect(g.step).toBe(STEPS.length - 1);
+});
+
+test('a step that failed is not tried again at once', () => {
+  const g = new QualityGovernor({ step: 2 });
+  const seen = play(g, (s) => (s >= 4 ? 30 : 12), 100);
+  expect(g.step).toBe(3);
+  expect(seen.filter((s) => s === 4).length).toBeLessThanOrEqual(2);
+});
+
+test('single long frames and pauses do not lower the picture', () => {
+  const g = new QualityGovernor({ step: 3, ceiling: 4 });
+  for (let i = 0; i < 2000; i += 1)
+    expect(g.sample(i % 90 === 0 ? 400 : 16.7)).toBeUndefined();
+  g.pause(5000);
+  for (let i = 0; i < 60; i += 1) expect(g.sample(80)).toBeUndefined();
+  expect(g.step).toBe(3);
+});
+
+test('graphics chip names give a sensible first guess', () => {
+  expect(guessStep('ANGLE (Google, Vulkan 1.3 (SwiftShader Device))')).toBe(0);
+  expect(guessStep('ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11)')).toBe(
+    1,
+  );
+  expect(
+    guessStep('ANGLE (Intel, Intel(R) Iris(R) Xe Graphics Direct3D11)'),
+  ).toBe(2);
+  expect(guessStep('ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11)')).toBe(
+    5,
+  );
+  expect(guessStep('')).toBe(2);
+});
+
+test('the last good step is remembered for the same chip only', () => {
+  const g = new QualityGovernor({ step: 3, ceiling: 5 });
+  const note = remember('Iris Xe', g);
+  expect(startingPoint('Iris Xe', note)).toEqual({ step: 3, ceiling: 5 });
+  expect(startingPoint('RTX 4060', note)).toEqual({ step: 5 });
+  expect(startingPoint('Iris Xe', '{broken')).toEqual({ step: 2 });
+});

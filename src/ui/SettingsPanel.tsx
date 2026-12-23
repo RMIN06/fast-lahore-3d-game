@@ -25,13 +25,15 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
               checked={settings.graphics === preset}
               onChange={() => setSettings({ graphics: preset })}
             />
-            {preset[0]!.toUpperCase() + preset.slice(1)}
+            {preset === 'auto'
+              ? 'Automatic (recommended)'
+              : preset[0]!.toUpperCase() + preset.slice(1)}
           </label>
         ))}
       </fieldset>
       <p className="panel__hint">
-        Low: no sun shadows, native resolution. Medium: 1024 shadows. High: 2048
-        shadows, sharper image.
+        Automatic measures your computer while you play and keeps the best
+        picture that still runs smoothly. The other choices stay fixed.
       </p>
       <label>
         Volume {Math.round(settings.volume * 100)}%

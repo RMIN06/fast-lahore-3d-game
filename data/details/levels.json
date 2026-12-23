@@ -1,0 +1,13 @@
+{
+  "note": "Height in metres of the indoor ground floor above the site ground. A, D and E: 3 to 5 steps at the portals in photos. B, C and F: one doorstep, which also keeps outdoor ground (up to 0.10) below the indoor floor. Not measured.",
+  "confidence": "estimated",
+  "source": "owner photos (blockb-courtyard-portal-rain-close, blockb-portal-closeup)",
+  "ground": {
+    "A": 0.45,
+    "B": 0.15,
+    "C": 0.15,
+    "D": 0.45,
+    "E": 0.45,
+    "F": 0.15
+  }
+}

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { FIXED, STEPS } from '../src/systems/quality';
 import { startNewGame } from './helpers';
 
 // M14: loading screen and load time, credits and controls, presets, the
@@ -42,14 +43,19 @@ test('loading screen, load time within budget, presets, controls in the pause me
   await page.getByRole('button', { name: 'Start' }).click();
   // The loading screen shows its steps, then gets out of the way.
   await expect(page.getByTestId('loading')).toBeVisible();
-  await expect(page.getByTestId('loading')).toContainText('Physics');
+  for (const step of [
+    'Buildings and gardens',
+    'Ground and doors',
+    'People and their day',
+  ])
+    await expect(page.getByTestId('loading')).toContainText(step);
   await expect(page.getByTestId('loading')).toBeHidden({ timeout: 60_000 });
   const loadMs = Number(await page.getByTestId('load-ms').textContent());
   console.log('M14 load time (ms, software WebGL)', loadMs);
   // Budget: in the game within 20 s even on the slow CI renderer.
   expect(loadMs).toBeLessThan(20_000);
 
-  // Presets: Low draws at most 30 NPCs and no sun shadows.
+  // Presets: Low draws only as many people as its quality step allows.
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('radio', { name: 'Low' }).check();
@@ -80,7 +86,7 @@ test('loading screen, load time within budget, presets, controls in the pause me
   await page.waitForTimeout(1500);
   expect(
     Number(await page.getByTestId('npc-rendered').textContent()),
-  ).toBeLessThanOrEqual(30);
+  ).toBeLessThanOrEqual(STEPS[FIXED.low]!.npcCap);
   expect(errors).toEqual([]);
 });
 

@@ -1,19 +1,25 @@
 import { expect, test } from 'vitest';
-import { PRESETS, presetOf } from './presets';
+import { presetOf, setAutomaticStep } from './presets';
+import { STEPS } from './quality';
 import { ACTIVE_CAP } from './npc-sim';
 
-test('presets scale cost down from High to Low; Low has no shadows', () => {
-  expect(presetOf('low').shadows).toBe(false);
-  expect(presetOf('medium').shadows).toBe(true);
+test('Low, Medium and High grow in cost; Automatic follows the measured step', () => {
+  const [low, medium, high] = (['low', 'medium', 'high'] as const).map(
+    presetOf,
+  );
   for (const key of [
-    'dprMax',
+    'scale',
     'shadowMapSize',
     'npcCap',
     'viewDistance',
   ] as const) {
-    expect(PRESETS.low[key]).toBeLessThan(PRESETS.medium[key]);
-    expect(PRESETS.medium[key]).toBeLessThan(PRESETS.high[key]);
+    expect(low![key]).toBeLessThan(medium![key]);
+    expect(medium![key]).toBeLessThan(high![key]);
   }
+  // The cheapest automatic step still runs without shadows for very weak chips.
+  expect(STEPS[0]!.shadows).toBe(false);
+  setAutomaticStep(6);
+  expect(presetOf('auto')).toBe(STEPS[6]);
   // Never more NPCs drawn than crowd agents.
-  expect(PRESETS.high.npcCap).toBeLessThanOrEqual(ACTIVE_CAP);
+  expect(STEPS.at(-1)!.npcCap).toBeLessThanOrEqual(ACTIVE_CAP);
 });

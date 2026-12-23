@@ -13,6 +13,8 @@ import type {
   Settings,
 } from '../systems/save';
 import { departmentSpawn } from '../systems/campus-geometry';
+import { outdoorGroundAt } from '../world/interiors';
+import { standingSpot } from '../world/standing-spot';
 import { START } from '../systems/time';
 import { loadedCampus } from '../world/campus';
 import { gameClock, useClockStore } from './clock-store';
@@ -46,6 +48,13 @@ export const browserStorage = (): SaveStorage | undefined => {
 };
 
 const SETTINGS_KEY = 'fast-lahore.settings.v1';
+const hasStoredSettings = () => {
+  try {
+    return Boolean(browserStorage()?.getItem(SETTINGS_KEY));
+  } catch {
+    return false;
+  }
+};
 const loadSettings = (): Settings => {
   try {
     const text = browserStorage()?.getItem(SETTINGS_KEY);
@@ -83,7 +92,7 @@ const snapshotSave = (profile: Profile, settings: Settings): SaveGame => {
     profile,
     position: {
       x: player.position[0],
-      y: Math.max(0, player.position[1]),
+      y: player.position[1], // below 0 in basements
       z: player.position[2],
       yaw: player.yaw,
     },
@@ -115,13 +124,18 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
   startNewGame: (profile) => {
     const spawn = departmentSpawn(loadedCampus.campus, profile.departmentId);
+    const position: [number, number, number] = [
+      spawn.position[0],
+      outdoorGroundAt(...spawn.position),
+      spawn.position[1],
+    ];
     gameClock.setDay(START.day);
     gameClock.setTime(START.minutes);
     gameClock.setSpeed(1);
     gameClock.paused = false;
     useClockStore.getState().publish();
     usePlayerStore.getState().publish({
-      position: [spawn.position[0], 0, spawn.position[1]],
+      position,
       yaw: spawn.yaw,
       grounded: false,
       sprinting: false,
@@ -130,7 +144,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     set((s) => ({
       profile,
       spawn: {
-        position: [spawn.position[0], 0, spawn.position[1]],
+        position,
         yaw: spawn.yaw,
       },
       screen: 'game',
@@ -150,10 +164,16 @@ export const useAppStore = create<AppState>((set, get) => ({
     gameClock.setTime(save.time.minutes);
     gameClock.paused = false;
     useClockStore.getState().publish();
-    const position: [number, number, number] = [
-      save.position.x,
-      save.position.y,
-      save.position.z,
+    const { x, y, z } = save.position;
+    const start = departmentSpawn(
+      loadedCampus.campus,
+      save.profile.departmentId,
+    ).position;
+    // The campus may have changed since the save was written.
+    const position = standingSpot(loadedCampus.campus, [x, y, z]) ?? [
+      start[0],
+      outdoorGroundAt(...start),
+      start[1],
     ];
     usePlayerStore.getState().publish({
       position,
@@ -162,7 +182,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       sprinting: false,
     });
     usePlayerStore.getState().setMode('first');
-    get().setSettings(save.settings);
+    // Settings changed on the title screen are newer than the ones in the save.
+    if (!hasStoredSettings()) get().setSettings(save.settings);
     set((s) => ({
       profile: save.profile,
       spawn: { position, yaw: save.position.yaw },

@@ -1,8 +1,15 @@
+import levels from '../../data/details/levels.json';
+import outdoor from '../../data/details/outdoor.json';
 import type { Campus } from '../types/campus';
+import { ROOM_STYLES } from '../realism/rooms-style';
 import { generateInterior } from '../systems/interior';
 import type { InteriorLayout } from '../systems/interior';
 import { staticColliders } from '../systems/campus-geometry';
 import { campusPhysicsInput } from '../systems/interior';
+import { campusFurniture } from '../systems/fixtures';
+import { furnitureColliders } from '../systems/furniture-colliders';
+import { groundHeightAt, outdoorColliders } from './outdoor';
+import type { OutdoorData } from './outdoor';
 
 /**
  * Blocks with walkable interiors, in the M7 delivery order
@@ -17,6 +24,18 @@ export const INTERIOR_BLOCKS: readonly string[] = [
   'E',
 ];
 
+/** Height of a block's indoor ground floor (data/details/levels.json). */
+export function groundLevel(buildingId: string): number {
+  const level = (levels.ground as Record<string, number | undefined>)[
+    buildingId
+  ];
+  if (level === undefined || !Number.isFinite(level))
+    throw new Error(
+      `data/details/levels.json: no ground level for ${buildingId}`,
+    );
+  return level;
+}
+
 const cache = new WeakMap<Campus, InteriorLayout[]>();
 
 /** Generated interior layouts for the enabled blocks (cached per campus). */
@@ -26,13 +45,37 @@ export function interiorLayouts(campus: Campus): InteriorLayout[] {
     layouts = INTERIOR_BLOCKS.map((id) => {
       const building = campus.buildings.find((b) => b.id === id);
       if (!building) throw new Error(`Unknown interior block ${id}`);
-      return generateInterior(building, campus.meta.defaults);
+      return generateInterior(
+        building,
+        campus.meta.defaults,
+        groundLevel(id),
+        ROOM_STYLES.atriums[id],
+        ROOM_STYLES.structures[id],
+      );
     });
     cache.set(campus, layouts);
   }
   return layouts;
 }
 
-/** Colliders and ground holes for the whole campus including interiors. */
-export const campusPhysics = (campus: Campus) =>
-  campusPhysicsInput(campus, interiorLayouts(campus), staticColliders);
+/** Height of the outdoor surface people stand on (terrace, step, lawn or 0). */
+export const outdoorGroundAt = (x: number, z: number) =>
+  groundHeightAt(outdoor as unknown as OutdoorData, x, z);
+
+/** Colliders and ground holes for the whole campus, indoors and outdoors. */
+export function campusPhysics(campus: Campus) {
+  const physics = campusPhysicsInput(
+    campus,
+    interiorLayouts(campus),
+    staticColliders,
+  );
+  return {
+    ...physics,
+    colliders: [
+      ...physics.colliders,
+      ...outdoorColliders(outdoor as unknown as OutdoorData),
+      // Player only: navMeshInput leaves these out.
+      ...furnitureColliders(campusFurniture(campus, interiorLayouts(campus))),
+    ],
+  };
+}

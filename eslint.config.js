@@ -17,6 +17,7 @@ export default tseslint.config(
       'unreal/*/Saved/**',
       'unreal/*/Binaries/**',
       'unreal/*/Intermediate/**',
+      'public/draco',
     ],
   },
   js.configs.recommended,

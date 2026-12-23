@@ -1,0 +1,522 @@
+import { hasDoorLeaf } from '../systems/interior';
+import type {
+  FloorLayout,
+  InteriorLayout,
+  Rect,
+  RoomLayout,
+} from '../systems/interior';
+import { cellStyleOf, ROOM_STYLES } from './rooms-style';
+import type { CellStyle, LightStyle, WindowStyle } from './rooms-style';
+
+/**
+ * Turns a generated layout into "cells": rooms, corridor pieces, hall and entrance,
+ * each with four wall sides and every opening in them. The openings are read from the
+ * layout's own collision walls, so what you see is always what you can walk through.
+ * Pure maths in the building's local (u, v) frame; no three.js.
+ *
+ * @example
+ * const cells = planFloor(layout, layout.floors[0]!);
+ * cells.find((c) => c.kind === 'hall')!.sides.v0.openings;
+ */
+
+/** Half a wall: visible faces sit this far from the wall's centre line. */
+export const FACE = 0.1;
+/** Top of a door including the small window over the leaf. */
+export const DOOR_TOP = 2.5;
+export const PORTAL_TOP = 2.62;
+export const GLAZING = { from: 0.06, to: 2.62 };
+
+export const SIDES = ['u0', 'u1', 'v0', 'v1'] as const;
+export type SideName = (typeof SIDES)[number];
+export type OpeningKind = 'door' | 'open' | 'window' | 'glazing' | 'entrance';
+
+/** a..b along the wall (absolute u or v), y0..y1 above the floor. */
+export interface Opening {
+  kind: OpeningKind;
+  a: number;
+  b: number;
+  y0: number;
+  y1: number;
+  room?: RoomLayout;
+}
+export interface Side {
+  name: SideName;
+  /** Position of the visible face, and its ends along the wall. */
+  at: number;
+  from: number;
+  to: number;
+  /** On the outside of the building. */
+  exterior: boolean;
+  /** No wall at all: the space continues. */
+  open: boolean;
+  openings: Opening[];
+  /** Front wall of the room (opposite the door), where the board hangs. */
+  front: boolean;
+  /** Windows follow the regular pattern of `windowCentres` (used for sun patches). */
+  regular: boolean;
+}
+export type Zone = 'core' | 'rooms';
+export interface Cell {
+  id: string;
+  kind: string;
+  style: CellStyle;
+  window: WindowStyle;
+  light: LightStyle;
+  room?: RoomLayout;
+  zone: Zone;
+  level: number;
+  /** Visible floor area between wall faces. */
+  rect: Rect;
+  /** The whole space this cell is part of: open rooms share it with the hall. */
+  box: Rect;
+  y0: number;
+  y1: number;
+  sides: Record<SideName, Side>;
+  floorHoles: Rect[];
+  ceilingHoles: Rect[];
+}
+
+const near = (a: number, b: number) => Math.abs(a - b) < 0.01;
+const alongU = (side: SideName) => side === 'v0' || side === 'v1';
+
+/** Parts of [from, to] on the line u = at (or v = at) without a full-height wall. */
+export function wallGaps(
+  layout: InteriorLayout,
+  base: number,
+  side: SideName,
+  at: number,
+  from: number,
+  to: number,
+): [number, number][] {
+  const fixed = alongU(side) ? 1 : 0,
+    run = 1 - fixed;
+  const solid = layout.walls
+    .filter(
+      (w) =>
+        near(w.y0, base) &&
+        w.y1 - w.y0 > 1.5 &&
+        near(w.a[fixed]!, at) &&
+        near(w.b[fixed]!, at),
+    )
+    .map((w): [number, number] => [
+      Math.min(w.a[run]!, w.b[run]!),
+      Math.max(w.a[run]!, w.b[run]!),
+    ])
+    .sort((p, q) => p[0] - q[0]);
+  const gaps: [number, number][] = [];
+  let cursor = from;
+  for (const [a, b] of solid) {
+    if (b <= cursor) continue;
+    if (a >= to) break;
+    if (a > cursor + 0.2) gaps.push([cursor, a]);
+    cursor = Math.max(cursor, b);
+  }
+  if (to > cursor + 0.2) gaps.push([cursor, to]);
+  return gaps;
+}
+
+/**
+ * Window centres along a wall of length L, mirrored about its middle, leaving `clear`
+ * metres free in the centre. The floor shader repeats exactly this rule for sun patches.
+ */
+export function windowCentres(
+  L: number,
+  clear: number,
+  w: WindowStyle,
+): number[] {
+  const zone = (L - clear) / 2;
+  if (windowWidth(L, clear, w) <= 0) return [];
+  const n = Math.max(1, Math.floor(zone / w.pitch)),
+    seg = zone / n;
+  const half = Array.from({ length: n }, (_, i) => (i + 0.5) * seg);
+  return [...half, ...half.map((c) => L - c).reverse()];
+}
+
+/** Windows get narrower where the wall beside the board is short; 0 = no room for one. */
+export function windowWidth(L: number, clear: number, w: WindowStyle): number {
+  const width = Math.min(w.width, (L - clear) / 2 - 0.4);
+  return width < 0.6 ? 0 : width;
+}
+/** Wall kept free for the board, less in narrow rooms. */
+export const boardClear = (L: number, board: number): number =>
+  Math.max(0, Math.min(board, L - 2.6));
+
+/** Centres of the ceiling lights along one axis of length L (same rule as the shader). */
+export function lightCentres(
+  L: number,
+  pitch: number,
+  half: number,
+  offset: number,
+): number[] {
+  const out: number[] = [];
+  const k0 = Math.ceil((-L / 2 - offset) / pitch),
+    k1 = Math.floor((L / 2 - offset) / pitch);
+  for (let k = k0; k <= k1; k += 1) {
+    const c = offset + k * pitch;
+    if (Math.abs(c) + half < L / 2 - 0.2) out.push(c + L / 2);
+  }
+  return out;
+}
+
+const spread = (
+  from: number,
+  to: number,
+  centres: number[],
+  w: WindowStyle,
+  width: number,
+): Opening[] =>
+  centres
+    .map((c) => ({
+      kind: 'window' as const,
+      a: from + c - width / 2,
+      b: from + c + width / 2,
+      y0: w.sill,
+      y1: w.head,
+    }))
+    .filter((o) => o.a > from + 0.1 && o.b < to - 0.1);
+
+/** Glass fronts beside a door: panes between plastered piers. */
+export function glazingSpans(
+  from: number,
+  to: number,
+  door: [number, number],
+): [number, number][] {
+  const out: [number, number][] = [];
+  for (const [a, b] of [
+    [from + 0.5, door[0] - 0.12],
+    [door[1] + 0.12, to - 0.5],
+  ] as const) {
+    const L = b - a;
+    if (L < 1.5) continue;
+    const n = Math.max(1, Math.round(L / 6.4)),
+      seg = L / n;
+    for (let i = 0; i < n; i += 1)
+      out.push([
+        a + i * seg + (i ? 0.3 : 0),
+        a + (i + 1) * seg - (i < n - 1 ? 0.3 : 0),
+      ]);
+  }
+  return out;
+}
+
+const NAMES: Record<SideName, SideName> = {
+  u0: 'u1',
+  u1: 'u0',
+  v0: 'v1',
+  v1: 'v0',
+};
+
+export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
+  const { interior, hall, shaft } = layout;
+  const stairs = layout.ramps.length > 0,
+    structure = ROOM_STYLES.structures[layout.buildingId];
+  const index = layout.floors.indexOf(floor);
+  const above = layout.floors[index + 1];
+  const open = !floor.corridor;
+  const cells: Cell[] = [];
+
+  const add = (
+    id: string,
+    kind: string,
+    area: Rect,
+    zone: Zone,
+    extra: { room?: RoomLayout; box?: Rect },
+  ): Cell => {
+    // A hall with columns has its lamps between the beams.
+    const hallLights =
+      kind === 'vestibule' || !structure?.floors.includes(floor.floorId)
+        ? undefined
+        : structure.light;
+    const own = cellStyleOf(layout.buildingId, kind),
+      style = hallLights ? { ...own, light: hallLights } : own;
+    const below = floor.level < 0;
+    const window = ROOM_STYLES.windows[below ? 'none' : style.window]!;
+    const doorSide = extra.room && doorSideOf(extra.room);
+    const sides = {} as Record<SideName, Side>;
+    for (const name of SIDES) {
+      const line = area[name];
+      const [from, to] = alongU(name) ? [area.u0, area.u1] : [area.v0, area.v1];
+      const gaps = wallGaps(layout, floor.base, name, line, from, to);
+      const isOpen =
+        gaps.length === 1 && gaps[0]![1] - gaps[0]![0] > to - from - 0.25;
+      sides[name] = {
+        name,
+        at: line,
+        from,
+        to,
+        exterior: near(line, interior[name]),
+        open: isOpen,
+        openings: [],
+        regular: false,
+        front: Boolean(doorSide && name === NAMES[doorSide]),
+      };
+      if (isOpen) continue;
+      sides[name].at += (name === 'u0' || name === 'v0' ? 1 : -1) * FACE;
+      for (const [a, b] of gaps) {
+        const door = floor.rooms.find(
+          (r) =>
+            near(alongU(name) ? r.door.v : r.door.u, line) &&
+            (alongU(name) ? r.door.u : r.door.v) > a &&
+            (alongU(name) ? r.door.u : r.door.v) < b,
+        );
+        const leaf = door && hasDoorLeaf(door);
+        sides[name].openings.push({
+          kind: leaf ? 'door' : 'open',
+          a,
+          b,
+          y0: 0,
+          y1: leaf ? DOOR_TOP : PORTAL_TOP,
+          ...(door ? { room: door } : {}),
+        });
+      }
+    }
+    // Ends of each side follow the faces of the walls they meet.
+    const rect: Rect = {
+      u0: sides.u0.at,
+      u1: sides.u1.at,
+      v0: sides.v0.at,
+      v1: sides.v1.at,
+    };
+    for (const name of SIDES)
+      [sides[name].from, sides[name].to] = alongU(name)
+        ? [rect.u0, rect.u1]
+        : [rect.v0, rect.v1];
+    // Glass fronts towards the corridor, seen from both sides.
+    for (const name of SIDES)
+      for (const o of [...sides[name].openings]) {
+        if (
+          o.kind !== 'door' ||
+          !o.room ||
+          cellStyleOf(layout.buildingId, o.room.kind).front !== 'glazing'
+        )
+          continue;
+        const span = alongU(name)
+          ? [o.room.rect.u0, o.room.rect.u1]
+          : [o.room.rect.v0, o.room.rect.v1];
+        for (const [a, b] of glazingSpans(span[0]!, span[1]!, [o.a, o.b]))
+          sides[name].openings.push({
+            kind: 'glazing',
+            a,
+            b,
+            y0: GLAZING.from,
+            y1: GLAZING.to,
+          });
+      }
+    // Windows on outside walls.
+    for (const name of SIDES) {
+      const s = sides[name];
+      if (!s.exterior || s.open || window.width <= 0 || kind === 'vestibule')
+        continue;
+      const L = s.to - s.from;
+      if (kind === 'corridor') {
+        if (alongU(name)) continue;
+        s.openings.push(
+          ...spread(
+            s.from,
+            s.to,
+            [L / 2],
+            window,
+            Math.min(window.width, L - 0.7),
+          ),
+        );
+      } else if (kind === 'hall') {
+        // Between the entrance and the corners; the stair wall stays closed.
+        const blocked = s.openings.map((o): [number, number] => [
+          o.a - 0.3,
+          o.b + 0.3,
+        ]);
+        if (stairs && alongU(name) && near(shaft[name], interior[name]))
+          blocked.push([shaft.u0 - 0.2, shaft.u1 + 0.2]);
+        for (const [a, b] of freeSpans(s.from, s.to, blocked)) {
+          const all = windowCentres(b - a, 0, window);
+          const single = b - a > window.width + 0.8 ? [(b - a) / 2] : [];
+          s.openings.push(
+            ...spread(
+              a,
+              b,
+              all.length ? all : single,
+              window,
+              all.length ? windowWidth(b - a, 0, window) : window.width,
+            ),
+          );
+        }
+      } else {
+        const clear = s.front ? boardClear(L, style.board) : 0;
+        s.openings.push(
+          ...spread(
+            s.from,
+            s.to,
+            windowCentres(L, clear, window),
+            window,
+            windowWidth(L, clear, window),
+          ),
+        );
+        s.regular = true;
+      }
+      s.openings.sort((p, q) => p.a - q.a);
+    }
+    for (const name of SIDES) sides[name].openings.sort((p, q) => p.a - q.a);
+    const cell: Cell = {
+      id,
+      kind,
+      style,
+      window,
+      light: ROOM_STYLES.lights[style.light]!,
+      zone,
+      level: floor.level,
+      rect,
+      box: extra.box ?? rect,
+      y0: floor.base,
+      y1: floor.base + style.height,
+      sides,
+      floorHoles: [],
+      ceilingHoles: [],
+      ...(extra.room ? { room: extra.room } : {}),
+    };
+    cells.push(cell);
+    return cell;
+  };
+
+  // Open floors: the hall takes whatever the open room leaves over.
+  const hallArea: Rect = { ...hall };
+  if (open) {
+    const right = floor.rooms.some((r) => r.rect.u0 >= hall.u1 - 0.01);
+    const left = floor.rooms.some((r) => r.rect.u1 <= hall.u0 + 0.01);
+    if (!left) hallArea.u0 = interior.u0;
+    if (!right) hallArea.u1 = interior.u1;
+  } else {
+    if (hall.u0 - interior.u0 < 3) hallArea.u0 = interior.u0;
+    if (interior.u1 - hall.u1 < 3) hallArea.u1 = interior.u1;
+  }
+  const shared =
+    open && floor.rooms.length === 1
+      ? {
+          u0: interior.u0 + FACE,
+          u1: interior.u1 - FACE,
+          v0: interior.v0 + FACE,
+          v1: interior.v1 - FACE,
+        }
+      : undefined;
+  const own = floor.rooms.filter(
+    (r) => !(r.rect.u0 < hall.u1 - 0.1 && r.rect.u1 > hall.u0 + 0.1),
+  );
+  for (const room of own)
+    add(room.spaceId, room.kind, room.rect, open ? 'core' : 'rooms', {
+      room,
+      ...(shared ? { box: shared } : {}),
+    });
+
+  const h = add(
+    `${floor.floorId}:hall`,
+    'hall',
+    hallArea,
+    'core',
+    shared ? { box: shared } : {},
+  );
+  h.floorHoles = [
+    ...(index > 0 ? [shaft] : []),
+    ...layout.voids
+      .filter((v) => v.floorId === floor.floorId)
+      .map((v) => v.rect),
+  ];
+  h.ceilingHoles = above
+    ? [
+        shaft,
+        ...layout.voids
+          .filter((v) => v.floorId === above.floorId)
+          .map((v) => v.rect),
+      ]
+    : [];
+
+  if (floor.corridor) {
+    const { v0, v1 } = floor.corridor;
+    if (hallArea.u0 > interior.u0 + 0.1)
+      add(
+        `${floor.floorId}:corridor0`,
+        'corridor',
+        { u0: interior.u0, u1: hallArea.u0, v0, v1 },
+        'core',
+        {},
+      );
+    if (hallArea.u1 < interior.u1 - 0.1)
+      add(
+        `${floor.floorId}:corridor1`,
+        'corridor',
+        { u0: hallArea.u1, u1: interior.u1, v0, v1 },
+        'core',
+        {},
+      );
+  }
+  if (floor.level === 0)
+    for (const door of layout.doors) {
+      const c = add(
+        `entrance:${door.id}`,
+        'vestibule',
+        door.vestibule,
+        'core',
+        {},
+      );
+      for (const name of SIDES) {
+        const s = c.sides[name];
+        s.exterior = false;
+        // The street end has no wall of its own: it is the facade opening.
+        if (s.open && !near(door.vestibule[name], interior[NAMES[name]]))
+          s.openings.push({
+            kind: 'entrance',
+            a: s.from,
+            b: s.to,
+            y0: 0,
+            y1: door.height,
+          });
+      }
+    }
+  return cells;
+}
+
+function doorSideOf(room: RoomLayout): SideName {
+  if (room.doorFacing.u) return room.doorFacing.u > 0 ? 'u1' : 'u0';
+  return room.doorFacing.v > 0 ? 'v1' : 'v0';
+}
+
+/** [from, to] without the blocked parts. */
+export function freeSpans(
+  from: number,
+  to: number,
+  blocked: [number, number][],
+): [number, number][] {
+  const out: [number, number][] = [];
+  let cursor = from;
+  for (const [a, b] of [...blocked].sort((p, q) => p[0] - q[0])) {
+    if (a > cursor + 0.05) out.push([cursor, Math.min(a, to)]);
+    cursor = Math.max(cursor, b);
+  }
+  if (to > cursor + 0.05) out.push([cursor, to]);
+  return out;
+}
+
+/** Low rails (balustrades) of one floor, from the collision walls. */
+export const railsOf = (layout: InteriorLayout, floor: FloorLayout) =>
+  layout.walls.filter((w) => near(w.y0, floor.base) && w.y1 - w.y0 < 1.5);
+
+export const clipTo = (r: Rect, to: Rect): Rect => ({
+  u0: Math.max(r.u0, to.u0),
+  u1: Math.min(r.u1, to.u1),
+  v0: Math.max(r.v0, to.v0),
+  v1: Math.min(r.v1, to.v1),
+});
+/** `r` without the holes, as rectangles. */
+export function cut(r: Rect, holes: readonly Rect[]): Rect[] {
+  let parts = [r];
+  for (const hole of holes)
+    parts = parts.flatMap((p) => {
+      const h = clipTo(hole, p);
+      if (h.u1 - h.u0 < 0.002 || h.v1 - h.v0 < 0.002) return [p];
+      return [
+        { ...p, u1: h.u0 },
+        { ...p, u0: h.u1 },
+        { u0: h.u0, u1: h.u1, v0: p.v0, v1: h.v0 },
+        { u0: h.u0, u1: h.u1, v0: h.v1, v1: p.v1 },
+      ].filter((x) => x.u1 - x.u0 > 0.002 && x.v1 - x.v0 > 0.002);
+    });
+  return parts;
+}

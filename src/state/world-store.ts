@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { signLetter } from '../world/signs';
 
 export interface Location {
   buildingId?: string;
@@ -41,7 +42,7 @@ export const locationLabel = (l: Location) =>
   !l.buildingId
     ? 'Outdoors'
     : [
-        `${l.buildingId} · ${l.buildingLabel}`,
+        `Block ${signLetter(l.buildingId)} · ${l.buildingLabel}`,
         l.floorLabel,
         l.roomCode
           ? `${l.roomCode} ${l.roomName !== l.roomCode ? l.roomName : ''}`.trim()

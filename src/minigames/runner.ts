@@ -25,6 +25,7 @@ type Listener = {
   target: Window | Document | HTMLElement;
   type: string;
   fn: EventListener;
+  capture: boolean;
 };
 
 export class MiniGameRunner {
@@ -46,10 +47,15 @@ export class MiniGameRunner {
   }
 
   /** Context helpers bound to this run (listen is tracked). */
-  listen: MiniGameContext['listen'] = (target, type, fn) => {
+  listen: MiniGameContext['listen'] = (target, type, fn, options) => {
     const listener = fn as EventListener;
-    target.addEventListener(type, listener);
-    this.listeners.push({ target, type, fn: listener });
+    target.addEventListener(type, listener, options);
+    this.listeners.push({
+      target,
+      type,
+      fn: listener,
+      capture: options?.capture ?? false,
+    });
   };
 
   start(
@@ -82,7 +88,8 @@ export class MiniGameRunner {
     this.lastResult = session.result();
     session.dispose();
     const listenersRemoved = this.listeners.length;
-    for (const l of this.listeners) l.target.removeEventListener(l.type, l.fn);
+    for (const l of this.listeners)
+      l.target.removeEventListener(l.type, l.fn, l.capture);
     this.listeners = [];
     const world = this.world();
     const base = this.baseline!;

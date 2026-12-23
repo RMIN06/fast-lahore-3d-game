@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, test } from 'vitest';
-import { importNavMesh, init, NavMeshQuery } from 'recast-navigation';
+import { importNavMesh, init } from 'recast-navigation';
 import type { NavMesh } from 'recast-navigation';
 import campusJson from '../../data/campus.json';
 import navMeta from '../../public/navmesh/campus.json';
@@ -34,24 +34,28 @@ test('the committed navmesh matches the current campus geometry (run npm run bui
 });
 
 test('navmesh reaches every room on every floor and the Masjid from Gate-5', () => {
-  const query = new NavMeshQuery(navMesh);
+  // The game's own query: its search limits must cover the whole campus.
+  const { query, crowd } = createNpcSim(navMesh, campus);
   const he = { halfExtents: { x: 2, y: 1.5, z: 2 } };
   const start = { x: 2, y: 0, z: 3.5 };
   const rooms = interiorLayouts(campus).flatMap((l) =>
     l.floors.flatMap((f) => f.rooms),
   );
   expect(rooms.length).toBe(106);
-  for (const room of rooms) {
+  // List every room that fails, not only the first one.
+  const unreachable = rooms.flatMap((room) => {
     const end = { x: room.anchor[0], y: room.anchor[1], z: room.anchor[2] };
     const r = query.computePath(start, end, he);
-    const last = r.path.at(-1)!;
-    expect(r.success, room.spaceId).toBe(true);
-    expect(
-      Math.hypot(last.x - end.x, last.z - end.z),
-      room.spaceId,
-    ).toBeLessThan(1);
-    expect(Math.abs(last.y - end.y), room.spaceId).toBeLessThan(0.5);
-  }
+    const last = r.path.at(-1);
+    const arrived =
+      r.success &&
+      last !== undefined &&
+      Math.hypot(last.x - end.x, last.z - end.z) < 1 &&
+      Math.abs(last.y - end.y) < 0.5;
+    return arrived ? [] : [room.spaceId];
+  });
+  crowd.destroy();
+  expect(unreachable).toEqual([]);
 });
 
 describe('daily plans (archetypes, schedules, density)', () => {
@@ -109,7 +113,9 @@ test(
       activeRadius: Infinity,
     });
     const observer: [number, number, number] = [40, 0, 95];
-    const dt = 0.25;
+    // The longest step the game ever takes (Npcs.tsx caps it). The crowd plans
+    // a fixed amount per step, so coarser steps starve it of route planning.
+    const dt = 0.1;
     let presentAt3 = 0,
       presentAt11 = 0;
     // At ×1 one game minute is one real second: 1440 s is a full day.

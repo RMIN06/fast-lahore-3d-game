@@ -1,5 +1,5 @@
 import type { Crowd, CrowdAgent, NavMeshQuery } from 'recast-navigation';
-import { planDay } from './npc';
+import { planDay, WALK_SPEED } from './npc';
 import type { Activity, NpcDay, NpcWorldInfo, Vec3 } from './npc';
 
 // M9 NPC simulation. The nearest NPCs (≤ ACTIVE_CAP) are DetourCrowd agents
@@ -8,7 +8,7 @@ import type { Activity, NpcDay, NpcWorldInfo, Vec3 } from './npc';
 
 export const ACTIVE_CAP = 60;
 export const ACTIVE_RADIUS = 90;
-export const WALK_SPEED = 1.3;
+export { WALK_SPEED };
 /** Counter service per person, in game minutes (two staff, a quick order). */
 const SERVICE_MINUTES = 0.5;
 /** Queues fold into rows of this many people beside the counter. */
@@ -23,6 +23,16 @@ const YIELD_SECONDS = 3;
 const CURFEW = 23 * 60 + 30;
 /** Spawning this late (loaded save, time jump): start at the current activity. */
 const WARM_START_MINUTES = 15;
+/** Aim to be in class this long before it starts (doors, stairs, crowds). */
+const EARLY_MINUTES = 25;
+/** A walk across the campus crosses more polygons than the default 256. */
+const MAX_PATH = 1024;
+/** Brisk walk (m/s) of someone who would otherwise be late for class. */
+const HURRY_SPEED = 1.8;
+/** Hurry when the walk would end less than this before the start (minutes). */
+const HURRY_MARGIN = 12;
+/** Queue places are closer together than ARRIVE_DISTANCE allows for. */
+const QUEUE_ARRIVE_DISTANCE = 0.25;
 const HALF_EXTENTS = { x: 2, y: 1.5, z: 2 };
 // Targets snap within the same floor only: a wider vertical search can land on
 // furniture tops (walkable islands on counters and tables).
@@ -45,6 +55,12 @@ export interface NpcState {
   speed: number;
   queue?: { counter: 'cafe' | 'library'; slotTarget: Vec3 };
   servedAt?: number;
+  /** When to set off for the next activity (set on arrival). */
+  departAt: number;
+  /** Walking speed now, when the leg is due, and path length per straight metre. */
+  pace: number;
+  dueAt?: number;
+  detour: number;
   /** Where the NPC was when it last made real progress (stuck detection). */
   anchor: Vec3;
   noProgress: number;
@@ -65,6 +81,11 @@ export interface Counter {
 
 const dist2 = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 const v3 = (p: { x: number; y: number; z: number }): Vec3 => [p.x, p.y, p.z];
+const pathLength = (path: Vec3[]) =>
+  path.reduce((sum, p, i) => {
+    const q = path[i - 1] ?? p;
+    return sum + Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+  }, 0);
 const xyz = (p: Vec3) => ({ x: p[0], y: p[1], z: p[2] });
 
 export class NpcSim {
@@ -73,6 +94,7 @@ export class NpcSim {
   elapsed = 0;
   readonly stats = { stuck: 0, pathFailures: 0, maxActive: 0, yields: 0 };
   private readonly queues = new Map<'cafe' | 'library', string[]>();
+  private readonly walks = new Map<string, number>();
   private observerAgent?: CrowdAgent;
 
   constructor(
@@ -91,23 +113,28 @@ export class NpcSim {
     for (const npc of this.npcs) this.deactivate(npc);
     this.day = day;
     this.queues.clear();
-    this.npcs = planDay(this.info, day).map((plan) => ({
-      day: plan,
-      status: 'off',
-      index: -1,
-      position: plan.spawn,
-      target: plan.spawn,
-      path: [],
-      pathIndex: 0,
-      heading: 0,
-      speed: 0,
-      anchor: plan.spawn,
-      noProgress: 0,
-      yieldUntil: 0,
-      stalled: 0,
-      offMesh: false,
-      arrivals: [],
-    }));
+    this.npcs = planDay({ ...this.info, travel: this.travel }, day).map(
+      (plan) => ({
+        day: plan,
+        status: 'off',
+        index: -1,
+        position: plan.spawn,
+        target: plan.spawn,
+        path: [],
+        pathIndex: 0,
+        heading: 0,
+        speed: 0,
+        anchor: plan.spawn,
+        noProgress: 0,
+        yieldUntil: 0,
+        departAt: 0,
+        pace: WALK_SPEED,
+        detour: 1,
+        stalled: 0,
+        offMesh: false,
+        arrivals: [],
+      }),
+    );
   }
 
   get present() {
@@ -125,6 +152,31 @@ export class NpcSim {
     return r.success ? v3(r.point) : p;
   }
 
+  /** Navmesh path between two points, or undefined if the target is cut off. */
+  private findPath(from: Vec3, to: Vec3): Vec3[] | undefined {
+    const result = this.query.computePath(xyz(from), xyz(to), {
+      halfExtents: HALF_EXTENTS,
+      maxPathPolys: MAX_PATH,
+      maxStraightPathPoints: MAX_PATH,
+    });
+    const end = result.path?.at(-1);
+    return result.success && end && dist2(v3(end), to) <= 1.5
+      ? result.path.map(v3)
+      : undefined;
+  }
+
+  /** Walking time between two places (rooms, gates), remembered per pair. */
+  private readonly travel = (from: Vec3, to: Vec3): number => {
+    const key = `${from.join()}|${to.join()}`;
+    let minutes = this.walks.get(key);
+    if (minutes === undefined) {
+      const path = this.findPath(this.snap(from), this.snap(to));
+      minutes = path ? pathLength(path) / WALK_SPEED : Infinity;
+      this.walks.set(key, minutes);
+    }
+    return minutes;
+  };
+
   private startLeg(npc: NpcState, target: Vec3) {
     npc.target = npc.offMesh ? target : this.snap(target);
     npc.anchor = npc.position;
@@ -138,28 +190,53 @@ export class NpcSim {
       npc.agent?.requestMoveTarget(xyz(npc.target));
       return;
     }
-    const result = this.query.computePath(xyz(npc.position), xyz(npc.target), {
-      halfExtents: HALF_EXTENTS,
-    });
-    const end = result.path?.at(-1);
-    if (!result.success || !end || dist2(v3(end), npc.target) > 1.5) {
-      this.stats.pathFailures += 1;
-      npc.path = [npc.position, npc.target];
-    } else npc.path = result.path.map(v3);
+    const path = this.findPath(npc.position, npc.target);
+    if (!path) this.stats.pathFailures += 1;
+    npc.path = path ?? [npc.position, npc.target];
+    npc.detour =
+      pathLength(npc.path) / Math.max(1, dist2(npc.position, npc.target));
     npc.pathIndex = 0;
     npc.status = 'travel';
     npc.agent?.requestMoveTarget(xyz(npc.target));
   }
 
-  private nextActivity(npc: NpcState, minutes: number) {
+  /** First stop of an activity: the end of the queue, or the place itself. */
+  private entry(activity: Activity): Vec3 {
+    const { queue } = activity;
+    return queue && this.counters[queue]
+      ? this.slot(queue, this.queues.get(queue)?.length ?? 0)
+      : activity.position;
+  }
+
+  /** Leave when the activity ends, or sooner if the walk to class needs it. */
+  private planDeparture(npc: NpcState) {
+    const activity = npc.day.activities[npc.index]!;
+    const next = npc.day.activities[npc.index + 1];
+    npc.departAt = activity.until;
+    if (npc.offMesh || (next?.kind !== 'class' && next?.kind !== 'prayer'))
+      return;
+    const path = this.findPath(npc.position, this.snap(next.position));
+    if (path)
+      npc.departAt = Math.min(
+        activity.until,
+        next.from - pathLength(path) / WALK_SPEED - EARLY_MINUTES,
+      );
+  }
+
+  private nextActivity(npc: NpcState) {
     npc.index += 1;
     const activity = npc.day.activities[npc.index];
-    if (!activity) {
+    // Someone off the navmesh closes up rather than walking through walls.
+    if (!activity || (npc.offMesh && activity.kind === 'leave')) {
       this.leave(npc);
       return;
     }
-    this.startLeg(npc, activity.position);
-    void minutes;
+    npc.servedAt = undefined;
+    npc.dueAt =
+      activity.kind === 'class' || activity.kind === 'prayer'
+        ? activity.from
+        : undefined;
+    this.startLeg(npc, this.entry(activity));
   }
 
   private leave(npc: NpcState) {
@@ -213,15 +290,48 @@ export class NpcSim {
         counter: activity.queue,
         slotTarget: this.slot(activity.queue, line.length - 1),
       };
+      this.planDeparture(npc);
       this.startLeg(npc, npc.queue.slotTarget);
       return;
     }
+    this.planDeparture(npc);
     npc.status = 'dwell';
+  }
+
+  /** Step out of the line; everyone behind moves up one slot. */
+  private leaveQueue(npc: NpcState) {
+    if (!npc.queue) return;
+    const { counter } = npc.queue;
+    const line = this.queues.get(counter) ?? [];
+    const place = line.indexOf(npc.day.id);
+    npc.queue = undefined;
+    if (place < 0) return;
+    line.splice(place, 1);
+    line.forEach((id, i) => {
+      if (i < place) return;
+      const other = this.npcs.find((n) => n.day.id === id);
+      if (other?.queue) {
+        other.queue.slotTarget = this.slot(counter, i);
+        this.startLeg(other, other.queue.slotTarget);
+      }
+    });
+  }
+
+  /** Hurry only while the rest of the way takes longer than the time left. */
+  private setPace(npc: NpcState, minutes: number) {
+    const left = dist2(npc.position, npc.target) * npc.detour;
+    const late =
+      npc.dueAt !== undefined &&
+      minutes + left / WALK_SPEED > npc.dueAt - HURRY_MARGIN;
+    const pace = late ? HURRY_SPEED : WALK_SPEED;
+    if (pace === npc.pace) return;
+    npc.pace = pace;
+    if (npc.agent) npc.agent.maxSpeed = pace;
   }
 
   /** Advance along the abstract path at walking speed. */
   private walkAbstract(npc: NpcState, dt: number) {
-    let budget = WALK_SPEED * dt;
+    let budget = npc.pace * dt;
     while (budget > 0 && npc.pathIndex < npc.path.length) {
       const next = npc.path[npc.pathIndex]!;
       const d = Math.hypot(
@@ -247,7 +357,7 @@ export class NpcSim {
         budget = 0;
       }
     }
-    npc.speed = WALK_SPEED;
+    npc.speed = npc.pace;
   }
 
   private activate(npc: NpcState) {
@@ -256,7 +366,7 @@ export class NpcSim {
       radius: 0.28,
       height: 1.75,
       maxAcceleration: 6,
-      maxSpeed: WALK_SPEED,
+      maxSpeed: npc.pace,
       collisionQueryRange: 2.5,
       pathOptimizationRange: 15,
       separationWeight: 0.6,
@@ -291,10 +401,14 @@ export class NpcSim {
             halfExtents: SNAP_EXTENTS,
           });
           npc.offMesh = !r.success || dist2(v3(r.point), plan.spawn) > 0.5;
+          // A keeper inside a closed kiosk has floor, but no way out of it.
+          const way = plan.activities.at(-1)!.position;
+          if (plan.archetype === 'shopkeeper' && !npc.offMesh)
+            npc.offMesh = !this.findPath(v3(r.point), this.snap(way));
           npc.position = npc.offMesh ? plan.spawn : v3(r.point);
           if (minutes - plan.spawnAt > WARM_START_MINUTES)
             this.warmStart(npc, minutes);
-          else this.nextActivity(npc, minutes);
+          else this.nextActivity(npc);
         }
         continue;
       }
@@ -303,6 +417,7 @@ export class NpcSim {
         continue;
       }
       if (npc.status === 'travel') {
+        this.setPace(npc, minutes);
         if (npc.agent) {
           const p = v3(npc.agent.position());
           const v = npc.agent.velocity();
@@ -320,8 +435,9 @@ export class NpcSim {
             npc.stalled += dt;
           }
           // Crowded at a shared spot: close enough counts as arrived.
-          const settled = d < 2.5 && npc.noProgress > 3;
-          if (d < ARRIVE_DISTANCE || settled) {
+          const settled = !npc.queue && d < 2.5 && npc.noProgress > 3;
+          const near = npc.queue ? QUEUE_ARRIVE_DISTANCE : ARRIVE_DISTANCE;
+          if (d < near || settled) {
             npc.agent.resetMoveTarget();
             this.arrived(npc, minutes);
           } else if (npc.stalled > STUCK_SECONDS) {
@@ -349,29 +465,19 @@ export class NpcSim {
         if (place === 0) {
           npc.servedAt ??= minutes;
           if (minutes - npc.servedAt >= SERVICE_MINUTES) {
-            line.shift();
-            const counter = npc.queue.counter;
-            npc.queue = undefined;
-            // Everyone behind moves up one slot.
-            line.forEach((id, i) => {
-              const other = this.npcs.find((n) => n.day.id === id);
-              if (other?.queue) {
-                other.queue.slotTarget = this.slot(counter, i);
-                this.startLeg(other, other.queue.slotTarget);
-              }
-            });
+            this.leaveQueue(npc);
             // Served: go to a place in the room to sit.
             this.startLeg(npc, plan.activities[npc.index]!.position);
           }
+        } else if (minutes >= npc.departAt) {
+          // The line is too long: go, or the next class starts without them.
+          this.leaveQueue(npc);
+          this.nextActivity(npc);
         }
         continue;
       }
       if (npc.status === 'dwell') {
-        const activity = plan.activities[npc.index]!;
-        if (minutes >= activity.until) {
-          npc.servedAt = undefined;
-          this.nextActivity(npc, minutes);
-        }
+        if (minutes >= npc.departAt) this.nextActivity(npc);
       }
     }
 
@@ -407,6 +513,12 @@ export class NpcSim {
   /** Place an NPC straight into the activity it should be doing now. */
   private warmStart(npc: NpcState, minutes: number) {
     const activities = npc.day.activities;
+    if (activities[0] && minutes < activities[0].from) {
+      // Still on the way in: somewhere along the walk from the gate.
+      this.nextActivity(npc);
+      this.walkAbstract(npc, minutes - npc.day.spawnAt);
+      return;
+    }
     let index = 0;
     activities.forEach((a, i) => {
       if (a.from <= minutes) index = i;
@@ -416,20 +528,43 @@ export class NpcSim {
       npc.status = 'gone';
       return;
     }
-    npc.index = index;
-    npc.position = npc.offMesh
-      ? activity.position
-      : this.snap(activity.position);
+    this.place(npc, index);
+    if (minutes >= npc.departAt) {
+      const next = activities[index + 1];
+      if (next?.kind === 'lunch') {
+        // Between class and lunch: part of the way there.
+        npc.arrivals.push({
+          kind: activity.kind,
+          ...(activity.spaceId ? { spaceId: activity.spaceId } : {}),
+          at: minutes,
+        });
+        const walked = minutes - npc.departAt;
+        this.nextActivity(npc);
+        this.walkAbstract(npc, walked);
+        return;
+      }
+      // Too late to walk to the next class in time: already there.
+      if (next && next.kind !== 'leave') this.place(npc, index + 1);
+    }
+    const now = activities[npc.index]!;
     npc.target = npc.position;
     npc.path = [];
     npc.pathIndex = 0;
     npc.servedAt = minutes; // already served: no queue
     npc.arrivals.push({
-      kind: activity.kind,
-      ...(activity.spaceId ? { spaceId: activity.spaceId } : {}),
+      kind: now.kind,
+      ...(now.spaceId ? { spaceId: now.spaceId } : {}),
       at: minutes,
     });
     npc.status = 'dwell';
+  }
+
+  /** Stand an NPC at the place of one of its activities. */
+  private place(npc: NpcState, index: number) {
+    const { position } = npc.day.activities[index]!;
+    npc.index = index;
+    npc.position = npc.offMesh ? position : this.snap(position);
+    this.planDeparture(npc);
   }
 
   /** Is the NPC sitting (dwelling at a seated activity)? */

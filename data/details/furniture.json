@@ -1,0 +1,192 @@
+{
+  "note": "Furniture catalogue and room styles. Models and layouts are our own. Which style each block uses is judged from photos where noted; everything else is a placeholder.",
+  "confidence": "placeholder",
+  "sources": "owner photos library-reading-hall, library-conference-room, auditorium-from-seats, atrium-spiral-stair, blockb-hall-dome, fblock-atrium; written notes in reference/maps-gallery-notes.md",
+  "surfaces": {
+    "oak": { "color": "#c78f4e", "rough": 0.42, "metal": 0, "detail": "grain" },
+    "wood": {
+      "color": "#7d4e30",
+      "rough": 0.42,
+      "metal": 0,
+      "detail": "grain"
+    },
+    "wood_dark": {
+      "color": "#4a2516",
+      "rough": 0.34,
+      "metal": 0,
+      "detail": "grain"
+    },
+    "laminate": {
+      "color": "#cfc8b8",
+      "rough": 0.42,
+      "metal": 0,
+      "detail": "speckle"
+    },
+    "painted": { "color": "#dcd8cb", "rough": 0.45, "metal": 0 },
+    "grey_paint": { "color": "#8b9093", "rough": 0.5, "metal": 0.1 },
+    "chrome": { "color": "#c9cdd0", "rough": 0.2, "metal": 0.95 },
+    "steel": {
+      "color": "#a9aeb2",
+      "rough": 0.36,
+      "metal": 0.85,
+      "detail": "brushed"
+    },
+    "steel_perf": {
+      "color": "#a7acb1",
+      "rough": 0.34,
+      "metal": 0.8,
+      "detail": "holes"
+    },
+    "black": { "color": "#1c1d1f", "rough": 0.5, "metal": 0 },
+    "black_gloss": { "color": "#0f1111", "rough": 0.16, "metal": 0 },
+    "rubber": { "color": "#151517", "rough": 0.85, "metal": 0 },
+    "plastic": {
+      "color": "#ffffff",
+      "rough": 0.38,
+      "metal": 0,
+      "tint": 1,
+      "detail": "speckle"
+    },
+    "cloth": {
+      "color": "#ffffff",
+      "rough": 0.94,
+      "metal": 0,
+      "tint": 1,
+      "detail": "weave"
+    },
+    "vinyl": {
+      "color": "#ffffff",
+      "rough": 0.4,
+      "metal": 0,
+      "tint": 1,
+      "detail": "speckle"
+    },
+    "linen": {
+      "color": "#ebe8e0",
+      "rough": 0.95,
+      "metal": 0,
+      "detail": "weave"
+    },
+    "glass_top": { "color": "#17302f", "rough": 0.05, "metal": 0.25 },
+    "glass_dark": { "color": "#101a1d", "rough": 0.05, "metal": 0.35 },
+    "frosted": { "color": "#cdd8d8", "rough": 0.3, "metal": 0 },
+    "mirror": {
+      "color": "#eef3f2",
+      "rough": 0.02,
+      "metal": 1,
+      "detail": "mirror"
+    },
+    "screen": {
+      "color": "#0a0d12",
+      "rough": 0.18,
+      "metal": 0,
+      "detail": "screen"
+    },
+    "keys": { "color": "#232426", "rough": 0.55, "metal": 0, "detail": "keys" },
+    "board": { "color": "#f3f4f2", "rough": 0.16, "metal": 0 },
+    "projection": { "color": "#eeeeea", "rough": 0.9, "metal": 0 },
+    "felt": {
+      "color": "#24523f",
+      "rough": 0.96,
+      "metal": 0,
+      "detail": "weave"
+    },
+    "paper": { "color": "#ffffff", "rough": 0.9, "metal": 0 },
+    "print": {
+      "color": "#ffffff",
+      "rough": 0.9,
+      "metal": 0,
+      "detail": "print"
+    },
+    "book": { "color": "#ffffff", "rough": 0.62, "metal": 0, "detail": "book" },
+    "book_row": {
+      "color": "#ffffff",
+      "rough": 0.65,
+      "metal": 0,
+      "detail": "book_row"
+    },
+    "red_paint": { "color": "#b5121a", "rough": 0.28, "metal": 0 },
+    "blue_plastic": {
+      "color": "#164a9c",
+      "rough": 0.42,
+      "metal": 0,
+      "detail": "speckle"
+    },
+    "ceramic": { "color": "#f2f2ee", "rough": 0.09, "metal": 0 },
+    "marble_top": {
+      "color": "#cfc9bd",
+      "rough": 0.14,
+      "metal": 0,
+      "detail": "speckle"
+    },
+    "maroon": { "color": "#551820", "rough": 0.35, "metal": 0 },
+    "soil": { "color": "#2a1e15", "rough": 1, "metal": 0, "detail": "speckle" },
+    "coir": { "color": "#6b4a2c", "rough": 1, "metal": 0, "detail": "weave" },
+    "leaf": { "color": "#3f7a33", "rough": 0.46, "metal": 0, "leaf": true },
+    "table_blue": { "color": "#12407c", "rough": 0.5, "metal": 0 },
+    "teal_wood": {
+      "color": "#2c6a5e",
+      "rough": 0.55,
+      "metal": 0,
+      "detail": "grain"
+    },
+    "concrete": {
+      "color": "#a39d92",
+      "rough": 0.95,
+      "metal": 0,
+      "detail": "speckle"
+    },
+    "carpet": {
+      "color": "#ffffff",
+      "rough": 1,
+      "metal": 0,
+      "tint": 1,
+      "detail": "mat"
+    },
+    "line_paint": { "color": "#d9d4c7", "rough": 0.8, "metal": 0 },
+    "glow": { "color": "#dff1ff", "rough": 0.5, "metal": 0, "detail": "glow" }
+  },
+  "parking": {
+    "confidence": "placeholder",
+    "note": "Basement parking: share of bays with a car, and share with three motorbikes, per floor. Invented.",
+    "cars": 0.55,
+    "bikes": { "F-B1-FACULTYPARK": 0.06, "F-B2-STUDENTPARK": 0.22 }
+  },
+  "tints": {
+    "car_hatch": ["#d9d8d3", "#d9d8d3", "#a3a6a8", "#4c141b", "#24406e"],
+    "car_sedan": ["#d9d8d3", "#a3a6a8", "#14151a", "#5a5e63"],
+    "car_van": ["#d9d8d3", "#a3a6a8", "#5a5e63"],
+    "car_suv": ["#d9d8d3", "#14151a", "#5a5e63"],
+    "bike": ["#9c1a1c", "#9c1a1c", "#14151a", "#24406e"],
+    "chair_tablet": ["#1f4c93", "#1f4c93", "#23519b"],
+    "chair_shell": ["#4a3f86", "#2a4f96"],
+    "chair_swivel": ["#b01020", "#b01020", "#a90f1e"],
+    "chair_office": ["#22252b", "#2a2f3a"],
+    "chair_bent": ["#0f4038", "#11463d"],
+    "aud_seat": ["#b9a48c", "#2c5f86"],
+    "chair_cafe": ["#b3262c", "#e3e0d6", "#2e8b74"],
+    "sofa_two": ["#0e3f3a", "#0d3b36"],
+    "sofa_one": ["#0e3f3a"],
+    "sofa_cream": ["#8a3f35", "#8d6f52"],
+    "panel_office": ["#5f7f93"],
+    "stool_low": ["#8a3f35", "#2e6f7a", "#b28a3a"],
+    "mat_prayer": ["#8a2733", "#1f5a46", "#23477a"],
+    "bed_medical": ["#3f6f86"]
+  },
+  "styles": {
+    "A": { "class": "desks" },
+    "B": { "class": "desks" },
+    "C": { "class": "desks" },
+    "D": { "class": "tablet" },
+    "E": { "class": "desks" },
+    "F": { "class": "tablet" }
+  },
+  "lod": {
+    "near": 6.5,
+    "nearLarge": 10,
+    "nearVehicle": 15,
+    "far": 45,
+    "farVehicle": 70,
+    "door": 16
+  }
+}

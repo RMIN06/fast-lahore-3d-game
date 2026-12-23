@@ -34,12 +34,16 @@ export type StaticCollider =
       polygon: Vec2[];
       minY: number;
       maxY: number;
+      /** A flat top people can stand on (terraces, steps, lawns). */
+      top?: boolean;
       /** Door openings in the facade (M7): edge index, centre, width, height. */
       openings?: {
         edge: number;
         center: Vec2;
         width: number;
         height: number;
+        /** Threshold height above minY (raised ground floors); default 0. */
+        bottom?: number;
       }[];
     }
   | {
@@ -217,7 +221,13 @@ export function staticColliders(
   campus: Campus,
   doors: Record<
     string,
-    { edge: number; center: Vec2; width: number; height: number }
+    {
+      edge: number;
+      center: Vec2;
+      width: number;
+      height: number;
+      bottom?: number;
+    }[]
   > = {},
 ): StaticCollider[] {
   const wallHeight = campus.meta.defaults.boundaryWallHeight ?? 0;
@@ -229,7 +239,7 @@ export function staticColliders(
     polygon: mass.footprint,
     minY: 0,
     maxY: mass.height,
-    ...(doors[mass.id] ? { openings: [doors[mass.id]!] } : {}),
+    ...(doors[mass.id]?.length ? { openings: doors[mass.id]! } : {}),
   }));
   if (wallHeight <= 0) return buildings;
   const walls = boundaryWallSegments(campus).map((segment, i) =>

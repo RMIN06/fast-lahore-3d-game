@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { useAppStore } from '../state/app-store';
 import { SettingsPanel } from './SettingsPanel';
-import { CampusMap } from './CampusMap';
+import { CampusMap, MapLegend } from './CampusMap';
 import { loadedCampus } from '../world/campus';
 import { GamesTab, MessagesTab, TasksTab, TimetableTab } from './PhoneTabs';
 import { DialogueBox } from './DialogueBox';
 import { ControlsPanel } from './ReleaseScreens';
+import { useClockStore } from '../state/clock-store';
+import { useTilt } from './motion';
+import { PhoneIcon } from './PhoneIcon';
 
 /** Pause menu (PRD §5): resume, save, settings, time controls, exit to title. */
 function PauseMenu() {
@@ -14,15 +17,19 @@ function PauseMenu() {
   const exitToTitle = useAppStore((s) => s.exitToTitle);
   const message = useAppStore((s) => s.saveMessage);
   return (
-    <section className="panel" role="dialog" aria-label="Pause menu">
+    <section className="panel pause" role="dialog" aria-label="Pause menu">
       <h2>Paused</h2>
       <div className="menu">
-        <button onClick={() => setOverlay(null)}>Resume</button>
+        <button className="primary" onClick={() => setOverlay(null)}>
+          Resume
+        </button>
         <button onClick={() => saveNow()}>Save</button>
         <button onClick={() => setOverlay('settings')}>Settings</button>
         <button onClick={() => setOverlay('time')}>Time controls</button>
         <button onClick={() => setOverlay('controls')}>Controls</button>
-        <button onClick={() => exitToTitle()}>Exit to title</button>
+        <button className="leave" onClick={() => exitToTitle()}>
+          Exit to title
+        </button>
       </div>
       {message && (
         <p className="panel__hint" role="status" data-testid="save-message">
@@ -46,32 +53,55 @@ function Phone() {
   const department = loadedCampus.campus.departments.find(
     (d) => d.id === profile?.departmentId,
   );
+  const tilt = useTilt<HTMLElement>();
+  const [day, time] = useClockStore((s) => s.label).split(' ');
   return (
-    <section className="panel phone" role="dialog" aria-label="Phone">
-      <h2>Phone</h2>
-      <div role="tablist" className="phone__tabs">
-        {TABS.map((t) => (
-          <button
-            key={t}
-            role="tab"
-            aria-selected={tab === t}
-            onClick={() => setTab(t)}
-          >
-            {t}
+    <section className="phone" role="dialog" aria-label="Phone" ref={tilt}>
+      <div className="phone__back" aria-hidden />
+      <div className="phone__body">
+        <p className="phone__status" aria-hidden>
+          <span>{time}</span>
+          <i />
+          <span>{day}</span>
+        </p>
+        <h2>
+          <span className="gone">Phone</span>
+          <span aria-hidden>{tab}</span>
+        </h2>
+        <div
+          role="tabpanel"
+          aria-label={tab}
+          className={`phone__app phone__app--${tab.toLowerCase()}`}
+          key={tab}
+        >
+          {tab === 'Map' && <CampusMap />}
+          {tab === 'Timetable' && (
+            <TimetableTab department={department?.name ?? 'Your department'} />
+          )}
+          {tab === 'Messages' && <MessagesTab />}
+          {tab === 'Tasks' && <TasksTab />}
+          {tab === 'Games' && <GamesTab />}
+        </div>
+        <div role="tablist" className="phone__tabs">
+          {TABS.map((t) => (
+            <button
+              key={t}
+              role="tab"
+              aria-selected={tab === t}
+              onClick={() => setTab(t)}
+            >
+              <PhoneIcon name={t} />
+              {t}
+            </button>
+          ))}
+          <button onClick={() => setOverlay('settings')}>
+            <PhoneIcon name="Settings" />
+            Settings
           </button>
-        ))}
-        <button onClick={() => setOverlay('settings')}>Settings</button>
+        </div>
+        <p className="phone__close">P or Esc to close.</p>
       </div>
-      <div role="tabpanel" aria-label={tab} className="phone__body">
-        {tab === 'Map' && <CampusMap />}
-        {tab === 'Timetable' && (
-          <TimetableTab department={department?.name ?? 'Your department'} />
-        )}
-        {tab === 'Messages' && <MessagesTab />}
-        {tab === 'Tasks' && <TasksTab />}
-        {tab === 'Games' && <GamesTab />}
-      </div>
-      <p className="panel__hint">P or Esc to close.</p>
+      <div className="phone__shine" aria-hidden />
     </section>
   );
 }
@@ -85,7 +115,10 @@ function MapOverlay() {
       aria-label="Campus map overlay"
     >
       <CampusMap large />
-      <p className="panel__hint">M or Esc to close.</p>
+      <div className="map-overlay__side">
+        <MapLegend />
+        <p className="panel__hint">M or Esc to close.</p>
+      </div>
     </section>
   );
 }

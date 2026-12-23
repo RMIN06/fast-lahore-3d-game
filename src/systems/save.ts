@@ -26,7 +26,8 @@ export const OUTFIT_COLORS = [
   '#d9d4c7',
   '#2d2f33',
 ] as const;
-export const GRAPHICS = ['low', 'medium', 'high'] as const;
+/** Automatic measures the computer and adjusts itself (src/systems/quality.ts). */
+export const GRAPHICS = ['auto', 'low', 'medium', 'high'] as const;
 
 const avatarSchema = z.strictObject({
   body: z.enum(BODIES),
@@ -89,7 +90,7 @@ export type SaveGame = z.infer<typeof saveSchema>;
 
 export const DEFAULT_MIX = { ambience: 0.8, effects: 0.9, ui: 0.6 };
 export const DEFAULT_SETTINGS: Settings = {
-  graphics: 'medium',
+  graphics: 'auto',
   volume: 0.8,
   audio: DEFAULT_MIX,
 };

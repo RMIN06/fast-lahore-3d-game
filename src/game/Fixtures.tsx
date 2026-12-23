@@ -1,124 +1,130 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
 import {
   Group,
   InstancedMesh,
-  Matrix4,
   MeshStandardMaterial,
   Object3D,
+  PMREMGenerator,
 } from 'three';
-import { CharacterRig } from '../world/character-mesh';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
-  doorLeaf,
-  fixtureGeometry,
-  markerGeometry,
-} from '../world/fixture-meshes';
+  DoorField,
+  FurnitureField,
+  furnitureClock,
+  furnitureMaterials,
+  loadFurniture,
+} from '../realism/furniture';
+import type { DoorSpot, Viewpoint } from '../realism/furniture';
+import { halls } from '../realism/rooms-doors';
+import { CharacterRig } from '../world/character-mesh';
+import { loadedCampus } from '../world/campus';
+import { markerGeometry } from '../world/fixture-meshes';
+import { interiorLayouts } from '../world/interiors';
 import { NpcGeometryCache, npcLook } from '../world/npc-meshes';
 import { CharacterAnimator, proportions } from '../systems/character';
-import type { Fixture, FixtureKind } from '../systems/fixtures';
+import { campusFurniture } from '../systems/fixtures';
+import type { Fixture } from '../systems/fixtures';
 import { DOOR_LEAF_HEIGHT, DOOR_WIDTH } from '../systems/interior';
 import type { Archetype } from '../systems/npc';
 import { useDebugStore } from '../state/debug-store';
+import { useMiniGameStore } from '../state/minigame-store';
 import { usePlayerStore } from '../state/player-store';
 import { useWorldStore } from '../state/world-store';
 import { actorPoses, taskData, useTaskStore } from '../state/task-store';
 
-// M10 world furniture, doors, task actors and target markers. Thin: shapes
-// come from src/world/fixture-meshes.ts, state from the task store.
-// Furniture streams with the interiors: one instanced mesh per building and
-// kind, shown only while that building's interior is active (outdoor
-// fixtures always). Drawing every block's furniture at once cost ~280k
-// triangles from anywhere on campus.
+// Furniture, doors, task actors and target markers. Thin: where things stand
+// comes from src/systems/fixtures.ts, how they are drawn from
+// src/realism/furniture.ts, door and task state from the task store.
+// Only the viewer's floor is drawn (ground floors of nearby blocks from
+// outside), with simpler models further away.
 
-const KINDS: Exclude<FixtureKind, 'door'>[] = [
-  'seat',
-  'pc',
-  'lectern',
-  'shelf',
-  'counter',
-  'desk',
-  'bench',
-  'prayer',
-  'bay',
-  'rack',
-];
 const PLACEHOLDER = '#ee6f6f';
 const MAX_MARKERS = 8;
+/** Strength of the neutral room light in reflections. */
+const ROOM_LIGHT = 0.55;
 
-const OUTDOOR = 'outdoor';
-const groupOf = (f: Fixture) => f.buildingId ?? OUTDOOR;
+/** Furniture and doors, once furniture.glb is in memory. */
+function makeFields(gl: Parameters<typeof roomLight>[0]) {
+  const { campus } = loadedCampus;
+  const layouts = interiorLayouts(campus);
+  const light = roomLight(gl);
+  const indoor = furnitureMaterials(light.texture);
+  indoor.list.forEach((m) => (m.envMapIntensity = ROOM_LIGHT));
+  const outdoor = furnitureMaterials();
+  const { fixtures } = taskData();
+  const doors = fixtures.filter(
+    (f): f is Fixture & DoorSpot => f.kind === 'door' && Boolean(f.buildingId),
+  );
+  const furniture = new FurnitureField(
+    campusFurniture(campus, layouts),
+    doors.map((d) => ({
+      spaceId: d.spaceId!,
+      x: d.position[0],
+      z: d.position[2],
+    })),
+    indoor,
+    outdoor,
+  );
+  const doorways = new DoorField(doors, DOOR_WIDTH, DOOR_LEAF_HEIGHT, indoor);
+  return {
+    furniture,
+    doorways,
+    materials: [...indoor.list, ...outdoor.list],
+    /** "building:ground floor" of each block, drawn from outside. */
+    ground: new Map(
+      layouts.map((l) => [
+        l.buildingId,
+        `${l.buildingId}:${(l.floors.find((f) => f.level === 0) ?? l.floors[0]!).floorId}`,
+      ]),
+    ),
+    dispose() {
+      furniture.dispose();
+      doorways.dispose();
+      indoor.dispose();
+      outdoor.dispose();
+      light.dispose();
+    },
+  };
+}
 
-interface DoorGroup {
-  list: Fixture[];
-  mesh: InstancedMesh;
-  shown: Float32Array;
+/** Soft ceiling-lit reflections, so rooms do not mirror the open sky. */
+function roomLight(gl: ConstructorParameters<typeof PMREMGenerator>[0]) {
+  const generator = new PMREMGenerator(gl);
+  const room = new RoomEnvironment();
+  const target = generator.fromScene(room, 0.04);
+  room.dispose();
+  generator.dispose();
+  return target;
 }
 
 export function Fixtures() {
+  const gl = useThree((s) => s.gl);
   const confidenceColors = useDebugStore((s) => s.confidenceColors);
-  const activeInteriors = useWorldStore((s) => s.activeInteriors);
   const root = useMemo(() => new Group(), []);
-  const material = useMemo(
-    () => new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }),
-    [],
-  );
+  const [fields, setFields] = useState<ReturnType<typeof makeFields>>();
 
-  // Geometry once per kind; instanced meshes per (building or outdoor, kind).
-  const geometries = useMemo(
-    () => new Map(KINDS.map((k) => [k, fixtureGeometry(k)])),
-    [],
-  );
-  const leaf = useMemo(() => doorLeaf(DOOR_WIDTH, DOOR_LEAF_HEIGHT), []);
-  const groups = useMemo(() => {
-    const { fixtures } = taskData();
-    const dummy = new Object3D();
-    const out = new Map<string, { root: Group; doors?: DoorGroup }>();
-    const keys = [...new Set(fixtures.map(groupOf))];
-    for (const key of keys) {
-      const root = new Group();
-      root.name = `fixtures:${key}`;
-      const mine = fixtures.filter((f) => groupOf(f) === key);
-      for (const kind of KINDS) {
-        const list = mine.filter((f) => f.kind === kind);
-        if (!list.length) continue;
-        const mesh = new InstancedMesh(
-          geometries.get(kind)!,
-          material,
-          list.length,
-        );
-        mesh.name = `fixtures:${key}:${kind}`;
-        list.forEach((f, i) => {
-          dummy.position.set(...f.position);
-          dummy.rotation.set(0, f.yaw, 0);
-          dummy.updateMatrix();
-          mesh.setMatrixAt(i, dummy.matrix);
-        });
-        mesh.receiveShadow = true;
-        root.add(mesh);
-      }
-      // Doors: hinge-animated leaves, updated only while they move.
-      const doorList = mine.filter((f) => f.kind === 'door');
-      let doors: DoorGroup | undefined;
-      if (doorList.length) {
-        const mesh = new InstancedMesh(leaf, material, doorList.length);
-        mesh.name = `doors:${key}`;
-        root.add(mesh);
-        doors = {
-          list: doorList,
-          mesh,
-          shown: new Float32Array(doorList.length).fill(-1),
-        };
-      }
-      out.set(key, { root, ...(doors ? { doors } : {}) });
-    }
-    return out;
-  }, [geometries, leaf, material]);
-
-  // Show a building's furniture only while its interior is streamed in.
   useEffect(() => {
-    for (const [key, g] of groups)
-      g.root.visible = key === OUTDOOR || activeInteriors.includes(key);
-  }, [groups, activeInteriors]);
+    let live = true;
+    let made: ReturnType<typeof makeFields> | undefined;
+    loadFurniture()
+      .then(() => {
+        if (!live) return;
+        made = makeFields(gl);
+        root.add(made.furniture.group, made.doorways.group);
+        setFields(made);
+      })
+      .catch((e: unknown) =>
+        // The next game tries again (loadFurniture forgets a failed download).
+        console.warn('Furniture and doors are not available', e),
+      );
+    return () => {
+      live = false;
+      if (!made) return;
+      root.remove(made.furniture.group, made.doorways.group);
+      made.dispose();
+    };
+  }, [gl, root]);
 
   // Markers over the current task's targets (one draw call).
   const markers = useMemo(() => {
@@ -138,61 +144,69 @@ export function Fixtures() {
   }, []);
 
   useEffect(() => {
-    groups.forEach((g) => root.add(g.root));
     root.add(markers);
     return () => {
-      groups.forEach((g) => root.remove(g.root));
       root.remove(markers);
-      geometries.forEach((g) => g.dispose());
-      leaf.dispose();
       markers.geometry.dispose();
       (markers.material as MeshStandardMaterial).dispose();
-      material.dispose();
     };
-  }, [groups, geometries, leaf, markers, root, material]);
+  }, [markers, root]);
 
   // Placeholders stay visually obvious in debug mode (AGENTS.md rule 2).
   useEffect(() => {
-    material.color.set(confidenceColors ? PLACEHOLDER : '#ffffff');
-  }, [confidenceColors, material]);
+    fields?.materials.forEach((m) =>
+      m.color.set(confidenceColors ? PLACEHOLDER : '#ffffff'),
+    );
+  }, [confidenceColors, fields]);
 
-  const scratch = useMemo(
-    () => ({
-      a: new Matrix4(),
-      b: new Matrix4(),
-      c: new Matrix4(),
-      dummy: new Object3D(),
-    }),
-    [],
-  );
+  const dummy = useMemo(() => new Object3D(), []);
   const clock = useRef(0);
   const byId = useMemo(
     () => new Map(taskData().fixtures.map((f) => [f.id, f])),
     [],
   );
   const targets = useRef({ list: [] as [number, number, number][], age: 1 });
+  const view = useRef<Viewpoint>({ x: 0, y: 0, z: 0 });
+  const nearby = useRef<{ of?: string[]; seen: number; keys: string[] }>({
+    seen: -1,
+    keys: [],
+  });
+  const openOf = useMemo(
+    () => (id: string) =>
+      useTaskStore.getState().doors.doors.get(id)?.openness ?? 1,
+    [],
+  );
 
-  useFrame((_, delta) => {
+  useFrame(({ camera }, delta) => {
     clock.current += delta;
-    const { doors: system, engine } = useTaskStore.getState();
-    // Doors (visible buildings only).
-    for (const g of groups.values()) {
-      const doors = g.doors;
-      if (!doors || !g.root.visible) continue;
-      let changed = false;
-      doors.list.forEach((f, i) => {
-        const open = system.doors.get(f.id)?.openness ?? 1;
-        if (doors.shown[i] === open) return;
-        doors.shown[i] = open;
-        const { a, b, c } = scratch;
-        // Door frame → hinge at one side → swing into the room (+Z local).
-        a.makeRotationY(f.yaw).setPosition(...f.position);
-        b.makeTranslation(-DOOR_WIDTH / 2, 0, 0);
-        c.makeRotationY((-Math.PI / 2) * open);
-        doors.mesh.setMatrixAt(i, a.multiply(b).multiply(c));
-        changed = true;
-      });
-      if (changed) doors.mesh.instanceMatrix.needsUpdate = true;
+    furnitureClock.value = clock.current;
+    const { engine } = useTaskStore.getState();
+
+    if (fields) {
+      const { location, activeInteriors } = useWorldStore.getState();
+      const near = nearby.current;
+      if (near.of !== activeInteriors || near.seen !== halls.version) {
+        near.of = activeInteriors;
+        near.seen = halls.version;
+        // Furniture of a hall whose doors are out of sight cannot be seen.
+        near.keys = activeInteriors
+          .filter((id) => halls.seen.has(id))
+          .map((id) => fields.ground.get(id)!);
+      }
+      const v = view.current;
+      v.x = camera.position.x;
+      v.y = camera.position.y;
+      v.z = camera.position.z;
+      v.buildingId = location.buildingId;
+      v.floorId = location.floorId;
+      v.spaceId = location.spaceId;
+      // The table tennis game brings its own table.
+      fields.furniture.hide(
+        'table_tennis',
+        useMiniGameStore.getState().active?.id === 'tabletennis',
+      );
+      fields.furniture.update(v, near.keys);
+      fields.doorways.update(v, near.keys, openOf);
     }
 
     // Markers: nearest targets of the current step (4 Hz), bobbing.
@@ -221,16 +235,18 @@ export function Fixtures() {
         }
       }
     }
-    const targetList = t.list;
+    const shown = Math.min(MAX_MARKERS, t.list.length);
     const bob = Math.sin(clock.current * 3) * 0.08;
-    targetList.slice(0, MAX_MARKERS).forEach((m, i) => {
-      scratch.dummy.position.set(m[0], m[1] + bob, m[2]);
-      scratch.dummy.rotation.set(0, clock.current, 0);
-      scratch.dummy.updateMatrix();
-      markers.setMatrixAt(i, scratch.dummy.matrix);
-    });
-    markers.count = Math.min(MAX_MARKERS, targetList.length);
-    markers.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < shown; i += 1) {
+      const m = t.list[i]!;
+      dummy.position.set(m[0], m[1] + bob, m[2]);
+      dummy.rotation.set(0, clock.current, 0);
+      dummy.updateMatrix();
+      markers.setMatrixAt(i, dummy.matrix);
+    }
+    markers.count = shown;
+    markers.visible = shown > 0;
+    if (shown) markers.instanceMatrix.needsUpdate = true;
   });
 
   return (
@@ -272,6 +288,7 @@ function TaskActors() {
     for (const [key, r] of rigs.current)
       if (!keep.has(key)) {
         root.remove(r.rig.group);
+        r.rig.dispose();
         rigs.current.delete(key);
       }
     for (const p of poses) {

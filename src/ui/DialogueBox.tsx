@@ -33,20 +33,25 @@ export function DialogueBox() {
       data-testid="dialogue"
       data-dialogue={dialogue.tree.id}
     >
-      <strong data-testid="dialogue-speaker">{speaker}</strong>
-      <p data-testid="dialogue-text">{text}</p>
-      <ol>
-        {options.map((o, i) => (
-          <li key={`${dialogue.step}:${i}`}>
-            <button
-              data-testid={`dialogue-option-${i + 1}`}
-              onClick={() => choose(i)}
-            >
-              <kbd>{i + 1}</kbd> {o}
-            </button>
-          </li>
-        ))}
-      </ol>
+      <strong className="dialogue__name" data-testid="dialogue-speaker">
+        {speaker}
+      </strong>
+      {/* The key restarts the short reveal for each new line. */}
+      <div className="dialogue__line" key={dialogue.step}>
+        <p data-testid="dialogue-text">{text}</p>
+        <ol>
+          {options.map((o, i) => (
+            <li key={`${dialogue.step}:${i}`}>
+              <button
+                data-testid={`dialogue-option-${i + 1}`}
+                onClick={() => choose(i)}
+              >
+                <kbd>{i + 1}</kbd> <span>{o}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </div>
       <p className="panel__hint">1–9 to answer · Esc to walk away</p>
     </section>
   );

@@ -1,38 +1,36 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { startNewGame, teleport } from './helpers';
+import { canvasOnly, startNewGame, teleport } from './helpers';
 
-// M13: the realism pass (generated facade and ground materials, entrance
-// signs, notice boards, lawn trees) keeps the budget, and placeholders still
-// show in the debug view.
+// The realistic campus (docs/REALISM.md) keeps the outdoor budget at every
+// fixed quality level, and the data view can still replace it.
 
 test.use({ viewport: { width: 960, height: 540 } });
 
 const count = async (page: Page, id: string) =>
   Number(await page.getByTestId(id).textContent());
 
-test('realism pass: textured blocks and ground, signs, trees; budget holds', async ({
+test('realistic campus at medium quality: budget holds from every side', async ({
   page,
 }) => {
   test.setTimeout(240_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await startNewGame(page);
+  await startNewGame(page, { graphics: 'medium' });
   await page.getByRole('checkbox', { name: 'Labels' }).uncheck();
-  const hide = {
-    style: '.dev-overlay, header, .hud-clock { visibility: hidden; }',
-  };
   const canvas = page.locator('canvas');
 
   // Department spawn (outside C block) in third person, at noon.
   await page.keyboard.press('KeyV');
   await page.waitForTimeout(2500);
-  const flagged = await canvas.screenshot(hide);
-  // Release look: real materials instead of confidence colours.
+  await page.getByRole('checkbox', { name: 'Confidence colors' }).check();
+  await page.waitForTimeout(800);
+  const flagged = await canvas.screenshot(canvasOnly);
+  // Back to the realistic campus instead of the confidence colours.
   await page.getByRole('checkbox', { name: 'Confidence colors' }).uncheck();
   await expect
-    .poll(async () => (await canvas.screenshot(hide)).equals(flagged), {
+    .poll(async () => (await canvas.screenshot(canvasOnly)).equals(flagged), {
       timeout: 20_000,
     })
     .toBe(false);

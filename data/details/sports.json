@@ -1,0 +1,53 @@
+{
+  "note": "Where the sports are played and how big the equipment is. Court positions are NOT repeated here: src/minigames/sports/courts.ts works them out from campus.json, south.json and cafe.json, the same files art/south.py and art/cafe.py draw from. The 'drawn' blocks repeat fixed sizes written inside those two scripts, so the moving nets, hoops and stumps land exactly on the drawn ones. A unit test compares the result with the solids in public/world/south.json and cafe.json.",
+  "source": "own measurements of art/south.py and art/cafe.py; equipment sizes from the public rules of each sport",
+  "cricket": {
+    "surface": 0.182,
+    "batAt": 1,
+    "crease": { "popping": 1.22, "confidence": "rules" },
+    "drawn": {
+      "stumpGap": 0.1,
+      "bailTop": 0.9,
+      "note": "art/south.py draws three 0.71 m stumps 0.10 m apart with one bar as the bails"
+    },
+    "fielders": {
+      "confidence": "placeholder",
+      "note": "Metres from the striker's wicket: first towards the bowler, second towards the off side of a right-handed batter.",
+      "list": [
+        [-2.1, 0.35],
+        [15, 13],
+        [17, -12],
+        [27, 4.5]
+      ]
+    }
+  },
+  "futsal": {
+    "surface": 0.088,
+    "drawn": {
+      "margin": 0.45,
+      "post": 0.045,
+      "roof": 0.35,
+      "penalty": 7.2,
+      "note": "lines sit 0.45 m inside the traced quad; the goal net goes back 0.35 m at the bar and 1.05 m at the ground"
+    }
+  },
+  "basketball": {
+    "surface": 0.075,
+    "shootAt": -1,
+    "drawn": {
+      "post": 0.75,
+      "reach": 1.615,
+      "board": 1.24,
+      "rim": 3.05,
+      "freeThrow": 5.6,
+      "note": "hoop post 0.75 m outside the base line, ring centre 1.615 m in front of it, free-throw line 5.6 m from the base line"
+    }
+  },
+  "badminton": {
+    "court": 2,
+    "surface": 0.058,
+    "youAt": -1,
+    "drawn": { "ground": 0.05, "postOut": 0.22, "netTop": 1.53 }
+  },
+  "tabletennis": { "youAt": -1, "top": 0.76 }
+}

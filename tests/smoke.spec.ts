@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { startNewGame, teleport } from './helpers';
+import { canvasOnly, startNewGame, teleport } from './helpers';
 
-test('renders the M3 campus greybox overview within budget without browser errors', async ({
+test('realistic campus and the data view behind it stay within budget without browser errors', async ({
   page,
 }) => {
+  // Loading the realistic campus takes a good part of the default 90 s.
+  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
@@ -12,9 +14,8 @@ test('renders the M3 campus greybox overview within budget without browser error
   await startNewGame(page);
   // Outdoors, away from any streamed interior (this test is the M3 overview).
   await teleport(page, 'gate:origin');
-  await expect(
-    page.getByRole('heading', { name: 'M14 · Release prep' }),
-  ).toBeVisible();
+  await expect(page.getByTestId('hud-clock')).toBeVisible();
+  await expect(page.getByTestId('hud-location')).toHaveText('Gate-5');
   const canvas = page.locator('canvas');
   await expect(canvas).toBeVisible();
   // The M3 overview is the free debug camera from M4 onwards.
@@ -41,6 +42,9 @@ test('renders the M3 campus greybox overview within budget without browser error
     Number(await page.getByTestId('triangles').textContent()),
   ).toBeLessThanOrEqual(1_500_000);
 
+  // The data view: plain blocks coloured by how sure each measurement is.
+  await page.getByRole('checkbox', { name: 'Confidence colors' }).check();
+  await page.getByRole('checkbox', { name: 'Labels' }).check();
   // M3 acceptance: floor counts per block, unknown counts flagged as placeholder.
   const floors = {
     A: '1 above ground · floors unknown (placeholder)',
@@ -52,30 +56,31 @@ test('renders the M3 campus greybox overview within budget without browser error
   };
   for (const [id, text] of Object.entries(floors))
     await expect(page.getByTestId(`floors-${id}`)).toHaveText(text);
-  await expect(page.getByText('Gate-5', { exact: true })).toBeVisible();
+  await expect(
+    page.locator('.world-label--gate').filter({ hasText: /^Gate-5$/ }),
+  ).toBeVisible();
   await page.screenshot({ path: 'test-results/m3-greybox.png' });
 
   // Debug toggles change the rendered image; labels can be hidden.
-  const hide = { style: '.dev-overlay, .world-label { visibility: hidden; }' };
-  const coloured = await canvas.screenshot(hide);
+  const coloured = await canvas.screenshot(canvasOnly);
   await page.getByRole('checkbox', { name: 'Confidence colors' }).uncheck();
   await expect
-    .poll(async () => (await canvas.screenshot(hide)).equals(coloured), {
+    .poll(async () => (await canvas.screenshot(canvasOnly)).equals(coloured), {
       // Software WebGL on a busy machine can drop to 2–3 FPS.
       timeout: 20_000,
     })
     .toBe(false);
-  const neutral = await canvas.screenshot(hide);
+  const neutral = await canvas.screenshot(canvasOnly);
   await page.getByRole('checkbox', { name: 'Collision shapes' }).check();
   await expect
-    .poll(async () => (await canvas.screenshot(hide)).equals(neutral))
+    .poll(async () => (await canvas.screenshot(canvasOnly)).equals(neutral))
     .toBe(false);
   await page.getByRole('checkbox', { name: 'Labels' }).uncheck();
   await expect(page.getByTestId('floors-A')).toHaveCount(0);
   await page.screenshot({ path: 'test-results/m3-neutral-colliders.png' });
 
   // Orbit camera responds to dragging.
-  const before = await canvas.screenshot(hide);
+  const before = await canvas.screenshot(canvasOnly);
   const box = (await canvas.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
@@ -84,7 +89,7 @@ test('renders the M3 campus greybox overview within budget without browser error
   });
   await page.mouse.up();
   await expect
-    .poll(async () => (await canvas.screenshot(hide)).equals(before))
+    .poll(async () => (await canvas.screenshot(canvasOnly)).equals(before))
     .toBe(false);
 
   await page

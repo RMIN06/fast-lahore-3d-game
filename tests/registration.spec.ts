@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { playerPosition, startNewGame } from './helpers';
+import { playerPosition, startNewGame, waitForGame } from './helpers';
 
 interface CampusData {
   departments: { id: string; spawnAnchor: string }[];
@@ -54,7 +54,7 @@ test('registration warns on roll number without blocking, and each department sp
   await expect(page.getByRole('button', { name: 'Start' })).toBeEnabled();
   await page.screenshot({ path: 'test-results/m6-register.png' });
   await page.getByRole('button', { name: 'Start' }).click();
-  await expect(page.getByTestId('player-mode')).toHaveText('first');
+  await waitForGame(page);
   await expect(page.locator('.hud-task')).toContainText('1234');
 
   for (const department of ['civil', 'cs', 'ee', 'mgmt']) {
@@ -141,7 +141,7 @@ test('save, reload and Continue restore position, time and settings; menus work'
     `Ayesha · Computer Science · ${frozen}`,
   );
   await page.getByTestId('continue').click();
-  await expect(page.getByTestId('player-mode')).toHaveText('first');
+  await waitForGame(page);
   await expect
     .poll(async () => {
       const [x, , z] = await playerPosition(page);

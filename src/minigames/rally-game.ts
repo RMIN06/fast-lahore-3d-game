@@ -1,9 +1,14 @@
-import { Vector3 } from 'three';
-import { Kit } from './kit';
-import type { Actor, Ball } from './kit';
+import { Quaternion, Vector3 } from 'three';
+import type { Object3D } from 'three';
 import { newRally, opponentReturns, point, stroke, winnerOf } from './rally';
 import type { Rally, RallyRules } from './rally';
-import { venueAxisYaw, venuePoint, venueYaw } from './venue';
+import type { Athlete, Motion, Stance } from './sports/athlete';
+import type { Court } from './sports/courts';
+import { Flight, STEP } from './sports/flight';
+import type { BallSpec } from './sports/flight';
+import type { Net } from './sports/net';
+import { Stage, clamp } from './sports/stage';
+import type { Streak } from './sports/effects';
 import type {
   MiniGameContext,
   MiniGameHud,
@@ -12,118 +17,298 @@ import type {
   Vec3,
 } from './types';
 
-// A 1v1 rally against an NPC, shared by badminton and table tennis. The
-// shuttle or ball flies on scripted arcs; you hit with the left mouse as it
-// reaches you (timing), aiming with A/D. Scoring rules come from rally.ts.
+// A 1v1 rally against another student, shared by badminton and table tennis.
+// The rules are those of rally.ts: you hit with the left mouse as the shuttle
+// or ball reaches you (timing) and aim with A/D. What a stroke comes to is then
+// played out for real: every shot is launched so that it flies through the air
+// to where it has to go, over the net, into it or out.
 
-export interface RallyConfig {
+/** 0 is you (at −a), 1 the opponent (at +a). */
+export type Side = 0 | 1;
+export const signOf = (s: Side) => (s === 0 ? -1 : 1);
+
+/** Where and how a shot will be met by the one it goes to. */
+export interface Meet {
+  motion: Motion;
+  /** Court place of the meeting and its height above the court. */
+  a: number;
+  b: number;
+  h: number;
+  /** Seconds from the launch. */
+  time: number;
+}
+
+export interface Launch {
+  v: Vec3;
+  spin: Vec3;
+}
+
+export interface RallySport {
+  name: string;
   rules: RallyRules;
-  /** Your hitting point and theirs, along the venue (m from centre). */
-  reach: number;
-  /** Seconds the shuttle/ball takes between players. */
-  flight: number;
-  /** Arc height above the hit height (m). */
-  arc: number;
-  hitHeight: number;
-  /** Half-width of where shots land (m). */
-  spread: number;
   /** Timing window (± seconds) and opponent skill (0..1). */
   window: number;
   skill: number;
-  ballRadius: number;
-  ballColor: string;
-  /** Builds the court, table or net (venue-aligned). */
-  build(kit: Kit, ctx: MiniGameContext): void;
-  /** Camera: distance behind you and height. */
-  camera: [number, number];
-  name: string;
+  ball: BallSpec;
+  court(ctx: MiniGameContext): Court;
+  /** Table and net, and the thing that flies. */
+  build(stage: Stage): { ball: Object3D; net: Net };
+  racket(stage: Stage, side: Side): Object3D;
+  stance: Stance;
+  /** Shirt of the opponent; it has to stand out from the place. */
+  opponent: string;
+  serve: Motion;
+  /** Serving place, and the place between strokes (metres from the net). */
+  serveAt: readonly [number, number];
+  home: number;
+  run: number;
+  /** A good shot to `side`, landing around `b`; hard 0..1. */
+  shot(
+    game: RallyGame,
+    to: Side,
+    b: number,
+    hard: number,
+    serve: boolean,
+    out: Launch,
+  ): Meet;
+  /** A bad one: into the net or out. */
+  fault(
+    game: RallyGame,
+    from: Side,
+    b: number,
+    kind: 'net' | 'out',
+    out: Launch,
+  ): void;
+  /** What the ball touched in the last physics step. */
+  touch(game: RallyGame, f: Flight): void;
+  /** It has bounced on the table or the ground. */
+  bounced(game: RallyGame, f: Flight, speed: number): void;
+  /** After the ball or shuttle has been hit. */
+  struck(game: RallyGame, side: Side, hard: number): void;
+  camera(game: RallyGame, dt: number): void;
+  /** The shuttle turns its nose; a ball spins. */
+  nosed: boolean;
+  /** Drawn at real size up to this distance, then larger, up to `most`. */
+  readable: readonly [number, number];
 }
 
 type Phase = 'serve-you' | 'serve-them' | 'to-them' | 'to-you' | 'point';
 
+const local = new Vector3(),
+  spot = new Vector3(),
+  hand = new Vector3(),
+  still = new Quaternion();
+
 export class RallyGame implements Session {
   readonly freeMovement = false;
   readonly ownsCamera = true;
-  private kit: Kit;
-  private ball: Ball;
-  private them: Actor;
-  private rally: Rally = newRally();
-  private phase: Phase = 'serve-you';
+  readonly stage: Stage;
+  readonly flight: Flight;
+  readonly players: [Athlete, Athlete];
+  readonly net: Net;
+  readonly random: () => number;
+  /** Everything needed again each point. */
+  phase: Phase = 'serve-you';
+  /** Set by `touch` when the ball or shuttle has come down. */
+  landed = false;
+  private readonly rules: RallyRules;
+  private readonly rally: Rally = newRally();
+  private readonly shown: Object3D;
+  private readonly streak: Streak;
+  private readonly launch: Launch = { v: [0, 0, 0], spin: [0, 0, 0] };
   private t = 0;
-  private from: Vec3 = [0, 0, 0];
-  private to: Vec3 = [0, 0, 0];
+  /** Seconds since the last stroke. */
+  private since = 0;
+  private meet: Meet | undefined;
+  /** Ball held in the hand before a serve. */
+  private held = true;
+  /** Counts down to the moment the racket meets the ball. */
+  private hitIn = Infinity;
+  private after:
+    | { good: true; hard: number; b: number }
+    | { good: false; kind: 'net' | 'out'; b: number }
+    | undefined;
   private pressure = 0;
-  private swing?: number;
+  private swung = false;
+  /** Decided when you hit: will the opponent get it back? */
+  private theirs: 'return' | 'miss' | 'out' = 'return';
+  private fallen: { winner: Side; why: string; wait: number } | undefined;
   private message = '';
-  private done?: MiniGameResult;
-  private look = new Vector3();
+  private done: MiniGameResult | undefined;
+  /** Where each player is going. */
+  private readonly goal: [Vector3, Vector3] = [new Vector3(), new Vector3()];
 
   constructor(
-    private ctx: MiniGameContext,
-    private cfg: RallyConfig,
+    readonly ctx: MiniGameContext,
+    readonly sport: RallySport,
     target: number,
   ) {
-    this.cfg = { ...cfg, rules: { ...cfg.rules, target } };
-    this.kit = new Kit(ctx);
-    cfg.build(this.kit, ctx);
-    const v = ctx.venue;
-    this.ball = this.kit.ball(
-      cfg.ballRadius,
-      venuePoint(v, -cfg.reach, 0, cfg.hitHeight),
-      { color: cfg.ballColor, mass: 0.01 },
+    this.rules = { ...sport.rules, target };
+    this.random = ctx.random;
+    const stage = (this.stage = new Stage(ctx, sport.court(ctx), 3));
+    stage.hidePlayer();
+    const { ball, net } = sport.build(stage);
+    this.shown = ball;
+    stage.root.add(ball);
+    this.net = net;
+    this.flight = new Flight(sport.ball);
+    this.flight.onGround = (speed) => sport.bounced(this, this.flight, speed);
+    this.streak = stage.streak(sport.ball.radius);
+    this.streak.strength = 0.3;
+    const you = stage.athlete(
+      `${sport.name}-you`,
+      stage.avatar.outfitColor,
+      sport.stance,
+      'you',
     );
-    this.ball.body.setGravityScale(0, true);
-    this.them = this.kit.actor(
-      `${cfg.name}-opponent`,
-      'student',
-      'male',
-      venuePoint(v, cfg.reach + 0.5, 0),
-      venueYaw(v, -1),
-      '#7a3fa0',
+    const them = stage.athlete(
+      `${sport.name}-opponent`,
+      sport.opponent,
+      sport.stance,
+      'near',
     );
-    this.servePosition();
+    this.players = [you, them];
+    you.holdThing(sport.racket(stage, 0));
+    them.holdThing(sport.racket(stage, 1));
+    this.toServe(true);
   }
 
-  private servePosition() {
-    const v = this.ctx.venue;
-    this.ctx.player.teleport(venuePoint(v, -this.cfg.reach - 0.5, 0));
-    this.ctx.player.setYaw(venueYaw(v));
-    this.them.position = venuePoint(v, this.cfg.reach + 0.5, 0);
-    this.phase = this.rally.server === 0 ? 'serve-you' : 'serve-them';
+  private toServe(jump: boolean) {
+    const { sport, stage } = this;
+    const server = this.rally.server;
+    // Even points from the right side, odd ones from the left, as in both games.
+    const odd = this.rally.score[server] % 2 === 1 ? -1 : 1;
+    for (const s of [0, 1] as const) {
+      const g = signOf(s);
+      const a = g * (s === server ? sport.serveAt[0] : sport.home);
+      const b = (s === server ? -g : g) * -odd * sport.serveAt[1];
+      stage.p(a, b, 0, this.goal[s]);
+      const m = this.players[s];
+      if (jump) m.place(this.goal[s].x, stage.court.y, this.goal[s].z, stage.yaw + (s ? Math.PI : 0));
+      m.stand(sport.stance);
+    }
+    this.phase = server === 0 ? 'serve-you' : 'serve-them';
     this.t = 0;
-    this.ball.place(
-      venuePoint(
-        v,
-        (this.rally.server === 0 ? -1 : 1) * this.cfg.reach,
-        0.3,
-        this.cfg.hitHeight,
-      ),
+    this.held = true;
+    this.landed = false;
+    this.meet = undefined;
+    this.hitIn = Infinity;
+    this.after = undefined;
+    this.fallen = undefined;
+    this.streak.clear();
+    this.ctx.input.consume('primary');
+    this.keepPlayerNear();
+  }
+
+  /** The walking player waits where you stand, so leaving the game is smooth. */
+  private keepPlayerNear() {
+    const { stage } = this;
+    const at = this.goal[0];
+    this.ctx.player.teleport([at.x, stage.court.y, at.z]);
+    this.ctx.player.setYaw(stage.yaw);
+  }
+
+  /** Aim across the court from the keys: −1 left, +1 right. */
+  private get aim() {
+    return (
+      (this.ctx.input.isHeld('moveRight') ? 1 : 0) -
+      (this.ctx.input.isHeld('moveLeft') ? 1 : 0)
     );
   }
 
-  private fly(toward: 'you' | 'them') {
-    const v = this.ctx.venue;
-    this.from = this.ball.position();
-    const b = (this.ctx.random() * 2 - 1) * this.cfg.spread;
-    const a = (toward === 'you' ? -1 : 1) * this.cfg.reach;
-    this.to = venuePoint(v, a, b, this.cfg.hitHeight);
-    this.phase = toward === 'you' ? 'to-you' : 'to-them';
-    this.t = 0;
-    this.swing = undefined;
-    // You step across to meet it; so do they.
-    if (toward === 'you')
-      this.ctx.player.teleport(venuePoint(v, a - 0.5, b - 0.3));
-    else this.them.position = venuePoint(v, a + 0.5, b + 0.3);
+  private get server(): Side {
+    return this.rally.server;
   }
 
-  private award(side: 0 | 1, why: string) {
-    point(this.rally, this.cfg.rules, side);
-    this.message = `${side === 0 ? 'Your point' : 'Their point'} (${why})`;
+  /** Begin a serve: the ball leaves the hand and is hit at contact. */
+  private serve(side: Side, hard: number, b: number) {
+    const m = this.players[side];
+    m.play(this.sport.serve);
+    this.hitIn = this.sport.serve.contact;
+    this.after = { good: true, hard, b };
+    this.pressure = hard;
+  }
+
+  /** The ball is met: it gets a new path. */
+  private strike(side: Side) {
+    const { sport, flight: f, stage, launch } = this;
+    const { after } = this;
+    this.after = undefined;
+    this.hitIn = Infinity;
+    if (!after) return;
+    const serve = this.held;
+    this.held = false;
+    const to = (side === 0 ? 1 : 0) as Side;
+    this.since = 0;
+    this.meet = undefined;
+    this.landed = false;
+    if (after.good) {
+      this.meet = sport.shot(this, to, after.b, after.hard, serve, launch);
+      this.phase = to === 0 ? 'to-you' : 'to-them';
+      this.t = 0;
+      this.swung = false;
+      this.send(to, this.meet);
+      if (to === 1) {
+        const back = opponentReturns(this.pressure, sport.skill, this.random);
+        this.theirs = back
+          ? 'return'
+          : this.random() < 0.5
+            ? 'miss'
+            : 'out';
+      } else this.ctx.input.consume('primary');
+    } else {
+      sport.fault(this, side, after.b, after.kind, launch);
+      this.fall(
+        to,
+        side === 0
+          ? after.kind === 'net'
+            ? 'into the net'
+            : 'out'
+          : 'they hit it out',
+      );
+    }
+    f.launch(...launch.v, ...launch.spin);
+    sport.struck(this, side, after.good ? after.hard : 0.4);
+    // The one who has hit goes back to the middle.
+    const g = signOf(side);
+    stage.p(g * sport.home, 0, 0, this.goal[side]);
+  }
+
+  /** Somebody has to get to where the ball will be. */
+  private send(side: Side, meet: Meet) {
+    const { stage } = this;
+    const m = this.players[side];
+    const yaw = this.facing(side);
+    // Stand so that the motion's own meeting point lies on the ball's path.
+    m.meetPoint(meet.motion, local);
+    const c = Math.cos(yaw),
+      s = Math.sin(yaw);
+    stage.p(meet.a, meet.b, 0, spot);
+    this.goal[side].set(
+      spot.x - (c * local.x + s * local.z),
+      0,
+      spot.z - (-s * local.x + c * local.z),
+    );
+  }
+
+  private facing(side: Side) {
+    return this.stage.yaw + (side ? Math.PI : 0);
+  }
+
+  /** The rally is decided; the point counts once the ball is down. */
+  private fall(winner: Side, why: string) {
+    this.fallen = { winner, why, wait: 1.5 };
+  }
+
+  private award(winner: Side, why: string) {
+    point(this.rally, this.rules, winner);
+    this.message = `${winner === 0 ? 'Your point' : 'Their point'} (${why})`;
     this.phase = 'point';
     this.t = 0;
     if (this.rally.over) {
-      const w = winnerOf(this.rally, this.cfg.rules);
+      const w = winnerOf(this.rally, this.rules);
       const [a, b] = this.rally.score;
+      this.stage.sound('applause', this.players[w ?? 0].at, { strength: 0.7 });
       this.done = {
         summary: w === 0 ? `You won ${a}–${b}` : `You lost ${a}–${b}`,
         score: { you: a, them: b },
@@ -133,83 +318,184 @@ export class RallyGame implements Session {
 
   update(dt: number) {
     if (this.done) return;
-    const { ctx, cfg } = this;
-    const v = ctx.venue;
+    const { sport, ctx } = this;
     this.t += dt;
-    const aim =
-      (ctx.input.isHeld('moveRight') ? 1 : 0) -
-      (ctx.input.isHeld('moveLeft') ? 1 : 0);
+    this.since += dt;
     if (this.phase === 'serve-you') {
-      if (ctx.input.consume('primary')) {
-        ctx.player.action('swing');
-        this.pressure = 0.2 + Math.abs(aim) * 0.2;
-        this.fly('them');
+      if (this.hitIn === Infinity && this.t > 0.45 && ctx.input.consume('primary')) {
+        const { aim } = this;
+        this.serve(0, 0.2 + Math.abs(aim) * 0.2, this.across(aim));
       }
     } else if (this.phase === 'serve-them') {
-      if (this.t > 1.2) {
-        this.them.animate(dt, 0, 'swing');
-        this.fly('you');
-      }
-    } else if (this.phase === 'to-them' || this.phase === 'to-you') {
-      const k = Math.min(1, this.t / cfg.flight);
-      const p: Vec3 = [
-        this.from[0] + (this.to[0] - this.from[0]) * k,
-        this.from[1] +
-          (this.to[1] - this.from[1]) * k +
-          Math.sin(k * Math.PI) * cfg.arc,
-        this.from[2] + (this.to[2] - this.from[2]) * k,
-      ];
-      this.ball.place(p);
-      if (this.phase === 'to-you') {
-        if (this.swing === undefined && ctx.input.consume('primary')) {
-          this.swing = this.t - cfg.flight;
-          ctx.player.action('swing');
-        }
-        const late = this.t - cfg.flight;
-        if (this.swing !== undefined || late > cfg.window) {
-          const s = stroke(this.swing, aim, cfg.window);
-          if (!s.inPlay)
-            this.award(
-              1,
-              s.fault === 'miss'
-                ? 'missed it'
-                : s.fault === 'net'
-                  ? 'into the net'
-                  : 'out',
-            );
-          else {
-            this.pressure = s.pressure;
-            this.fly('them');
-          }
-        }
-      } else if (k >= 1) {
-        if (opponentReturns(this.pressure, cfg.skill, ctx.random)) {
-          this.them.animate(dt, 0, 'swing');
-          this.fly('you');
-        } else
-          this.award(0, ctx.random() < 0.5 ? 'they missed' : 'they hit it out');
-      }
-    } else if (this.phase === 'point' && this.t > 1.4) this.servePosition();
+      if (this.hitIn === Infinity && this.t > 1.2)
+        this.serve(1, 0.3, (this.random() * 2 - 1) * 0.7);
+    } else if (this.phase === 'to-you' && !this.fallen) this.yourTurn();
+    else if (this.phase === 'to-them' && !this.fallen) this.theirTurn();
+    else if (this.phase === 'point' && this.t > 1.4) this.toServe(false);
 
-    this.them.animate(dt, 0);
-    // Camera behind you, looking across the net.
-    const me = ctx.player.feet();
-    const back = venuePoint(v, -cfg.reach - cfg.camera[0], 0, cfg.camera[1]);
-    ctx.camera.position.set(
-      back[0] + (me[0] - venuePoint(v, -cfg.reach, 0)[0]) * 0.5,
-      back[1],
-      back[2] + (me[2] - venuePoint(v, -cfg.reach, 0)[2]) * 0.5,
-    );
-    ctx.camera.lookAt(
-      this.look.set(...venuePoint(v, cfg.reach, 0, cfg.hitHeight * 0.6)),
-    );
+    this.move(dt);
+    this.fly(dt);
+    if (this.fallen) {
+      const f = this.fallen;
+      f.wait -= dt;
+      if (this.landed) f.wait = Math.min(f.wait, 0.25);
+      if (f.wait <= 0) {
+        this.fallen = undefined;
+        this.award(f.winner, f.why);
+      }
+    }
+    this.stage.update(dt);
+    this.drawBall(dt);
+    sport.camera(this, dt);
+  }
+
+  /** Where a shot aimed with the keys goes, in half court widths. */
+  private across(aim: number) {
+    return clamp(aim * 0.75 + (this.random() - 0.5) * 0.45, -1, 1);
+  }
+
+  private yourTurn() {
+    const { meet, ctx, sport } = this;
+    if (!meet) return;
+    const late = this.t - meet.time;
+    const you = this.players[0];
+    if (!this.swung) {
+      const ready = meet.motion.contact + 0.12;
+      if (!you.busy && late > -ready && late < 0) you.windUp(meet.motion, 0.15);
+      // Clicks from before the shuttle has crossed are left over: not a stroke.
+      const pressed = ctx.input.consume('primary');
+      if (pressed && this.t > meet.time * 0.35) {
+        this.swung = true;
+        const s = stroke(late, this.aim, sport.window);
+        this.ctx.player.setYaw(this.stage.yaw);
+        const wait = Math.max(-late, 0.06);
+        you.playFor(meet.motion, late < -sport.window ? 0.16 : wait);
+        this.stage.sound('swing', you.at, { strength: 0.35 });
+        if (s.inPlay) {
+          this.pressure = s.pressure;
+          this.after = { good: true, hard: s.pressure, b: this.across(this.aim) };
+          this.hitIn = wait;
+        } else if (s.fault === 'miss') this.fall(1, 'missed it');
+        else {
+          this.after = { good: false, kind: s.fault!, b: this.across(this.aim) };
+          this.hitIn = wait;
+        }
+      } else if (late > sport.window) {
+        you.relax();
+        this.fall(1, 'missed it');
+      }
+    }
+  }
+
+  private theirTurn() {
+    const { meet } = this;
+    if (!meet || this.swung) return;
+    const left = meet.time - this.t;
+    const them = this.players[1];
+    // Too late: the racket comes through behind the ball.
+    const start = meet.motion.contact - (this.theirs === 'miss' ? 0.17 : 0);
+    if (left > start) return;
+    this.swung = true;
+    them.playFor(meet.motion, left + (this.theirs === 'miss' ? 0.17 : 0));
+    if (this.theirs === 'miss') {
+      this.fall(0, 'they missed');
+      return;
+    }
+    const b = this.random() * 2 - 1;
+    this.after =
+      this.theirs === 'return'
+        ? { good: true, hard: 0.25 + this.random() * 0.45, b: b * 0.85 }
+        : {
+            good: false,
+            kind: this.random() < 0.45 ? 'net' : 'out',
+            b: b * 0.8,
+          };
+    this.hitIn = left;
+  }
+
+  private move(dt: number) {
+    const { sport } = this;
+    for (const s of [0, 1] as const) {
+      const m = this.players[s],
+        g = this.goal[s];
+      const receiving =
+        this.meet && this.phase === (s === 0 ? 'to-you' : 'to-them');
+      // Slow when nothing is at stake, quick feet when the shuttle comes.
+      const top = receiving ? sport.run : sport.run * 0.6;
+      if (this.held && this.server === s && m.busy) m.push(dt, 0, 0);
+      else m.go(dt, g.x, g.z, this.phase === 'point' ? 1.6 : top);
+      m.face(dt, this.facing(s));
+      const f = this.flight;
+      m.look.set(f.x, this.held ? this.stage.court.y + 1.35 : f.y, f.z);
+      if (this.held) m.look.copy(this.players[s === 0 ? 1 : 0].at).setY(this.stage.court.y + 1.35);
+    }
+  }
+
+  private fly(dt: number) {
+    const { flight: f, stage, sport } = this;
+    const server = this.players[this.server];
+    if (this.held) {
+      stage.ticker.due(dt);
+      this.hitIn -= dt;
+      server.palm(0, hand);
+      const leave = 0.14;
+      if (this.hitIn < leave || !server.busy) {
+        // Out of the hand and down (or up) to the racket.
+        server.world(server.meetPoint(sport.serve, local), spot);
+        if (server.busy) {
+          const k = clamp(1 - this.hitIn / leave, 0, 1);
+          hand.lerp(spot, k);
+        }
+      }
+      f.place(hand.x, hand.y + sport.ball.radius + 0.012, hand.z);
+      if (server.busy && this.hitIn <= 0) {
+        f.place(spot.x, spot.y, spot.z);
+        this.strike(this.server);
+      }
+      return;
+    }
+    const n = stage.ticker.due(dt);
+    for (let i = 0; i < n; i += 1) {
+      this.hitIn -= STEP;
+      if (this.hitIn <= 0) this.strike(this.phase === 'to-you' ? 0 : 1);
+      f.step(STEP);
+      sport.touch(this, f);
+    }
+    // The racket goes to where the ball will be when they meet.
+    const side = this.phase === 'to-you' ? 0 : 1;
+    const m = this.players[side];
+    if (this.meet && m.busy && this.after) {
+      m.aiming = true;
+      const wait = Math.max(0, this.hitIn);
+      m.aim.set(f.x + f.vx * wait, f.y + f.vy * wait, f.z + f.vz * wait);
+      if (wait > 0.05) stage.p(this.meet.a, this.meet.b, this.meet.h, m.aim);
+    }
+  }
+
+  private drawBall(dt: number) {
+    const { stage, flight: f, shown, sport } = this;
+    if (this.held) {
+      shown.position.set(f.x, f.y, f.z);
+      if (sport.nosed) shown.quaternion.slerp(still.set(1, 0, 0, 0), 0.3);
+      this.streak.clear();
+    } else {
+      stage.show(shown, f, sport.nosed ? { rate: 32, dt } : undefined);
+      this.streak.update(dt, shown.position.x, shown.position.y, shown.position.z, f.speed, this.ctx.camera);
+    }
+    stage.readable(shown, ...sport.readable);
+    const { spots } = stage;
+    spots.put(0, f.x, f.floor, f.z, sport.ball.radius * 1.6, f.y - f.floor, 0.5);
+    for (const s of [0, 1] as const) {
+      const m = this.players[s];
+      spots.put(1 + s, m.at.x, stage.court.y, m.at.z, 0.34, m.hop, 0.32);
+    }
   }
 
   hud(): MiniGameHud {
     const [a, b] = this.rally.score;
     const incoming =
-      this.phase === 'to-you'
-        ? Math.min(1, this.t / this.cfg.flight)
+      this.phase === 'to-you' && this.meet && !this.fallen
+        ? Math.min(1, this.t / this.meet.time)
         : undefined;
     return {
       score: `You ${a} – ${b} Them`,
@@ -218,7 +504,7 @@ export class RallyGame implements Session {
           ? 'Your serve: left mouse'
           : this.phase === 'serve-them'
             ? 'Their serve…'
-            : this.phase === 'to-you'
+            : this.phase === 'to-you' && !this.fallen
               ? 'Hit it as it reaches you!'
               : this.phase === 'point'
                 ? this.message
@@ -233,32 +519,6 @@ export class RallyGame implements Session {
   }
 
   dispose() {
-    this.kit.dispose();
+    this.stage.dispose();
   }
-}
-
-/** Badminton court markings and net, venue-aligned (13.4 × 6.1 m). */
-export function buildBadmintonCourt(kit: Kit, ctx: MiniGameContext) {
-  const v = ctx.venue,
-    yaw = venueAxisYaw(v);
-  kit.box(
-    [13.4, 0.01, 6.1],
-    '#2f7a5a',
-    venuePoint(v, 0, 0, 0.13),
-    yaw,
-  ).receiveShadow = true;
-  kit.box([0.04, 0.76, 6.1], '#f2f2f2', venuePoint(v, 0, 0, 1.17), yaw);
-  for (const s of [-1, 1])
-    kit.cylinder(0.03, 1.55, '#4a4f55', venuePoint(v, 0, s * 3.1, 0.775));
-}
-
-/** Table tennis table and net (2.74 × 1.525 m, 0.76 m high). */
-export function buildTable(kit: Kit, ctx: MiniGameContext) {
-  const v = ctx.venue,
-    yaw = venueAxisYaw(v);
-  kit.box([2.74, 0.05, 1.525], '#1d4f8a', venuePoint(v, 0, 0, 0.74), yaw);
-  kit.box([0.02, 0.15, 1.7], '#f2f2f2', venuePoint(v, 0, 0, 0.84), yaw);
-  for (const a of [-1.1, 1.1])
-    for (const b of [-0.6, 0.6])
-      kit.box([0.06, 0.72, 0.06], '#2b2f33', venuePoint(v, a, b, 0.36), yaw);
 }

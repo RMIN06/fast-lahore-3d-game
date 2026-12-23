@@ -1,0 +1,612 @@
+{
+  "note": "How the inside of each block looks. Styles follow owner photos (F atrium, spiral-stair atrium, Block id A hall, library, auditorium) and docs/REALISM.md; which exact room has which finish is not known. Lengths in metres, heights above the room floor.",
+  "confidence": "placeholder",
+  "atriums": {
+    "F": ["1"]
+  },
+  "structures": {
+    "F": {
+      "note": "Columns, glass front, stepped ceiling and carved balcony follow owner photo fblock-atrium; spacing and exact places are guesses, set between the cafe tables. Metres from the middle of the cafe.",
+      "floors": ["G"],
+      "size": 0.6,
+      "u": [-22.1, -14.3, -6.5, 6.5, 14.3, 22.1, 29.4],
+      "v": [-12.25, -4.75, 4.75, 12.25],
+      "extra": [
+        [0, -12.25],
+        [0, 12.25]
+      ],
+      "front": {
+        "openings": [
+          [-9.6, 3],
+          [0, 1.4],
+          [6.72, 3]
+        ],
+        "height": 2.9
+      },
+      "beam": [0.5, 0.34],
+      "light": "bay_spots",
+      "zones": [
+        {
+          "u": [4.15, 19.55],
+          "v": [2.3, 14.9],
+          "floor": "cafe_warm"
+        }
+      ],
+      "canopy": {
+        "size": [3.2, 12.4],
+        "height": 2.5
+      },
+      "balcony": true
+    }
+  },
+  "receptions": {
+    "A": {
+      "note": "Panelled reception front with windows, clock and door mats, after the owner's video of 23 December; metres from the low end of the wall.",
+      "floor": "G",
+      "side": "u1",
+      "panel": [7.75, 3.45],
+      "height": 2.45,
+      "windows": [
+        [1.25, 1.7],
+        [2.8, 0.75]
+      ],
+      "clock": "v0",
+      "mat": [1.9, 1.25]
+    }
+  },
+  "floors": {
+    "cream_inlay": {
+      "type": "tile",
+      "size": 0.8,
+      "color": "#d3cec1",
+      "joint": "#a39d90",
+      "gloss": 1,
+      "lines": [0.95, 0.055, 1.14, 0.055],
+      "lineColor": "#131417",
+      "strip": [0.36, 0.34],
+      "stripColor": "#7d4531"
+    },
+    "cafe_warm": {
+      "type": "tile",
+      "size": 0.6,
+      "color": "#b2967a",
+      "joint": "#7f6751",
+      "gloss": 0.7
+    },
+    "cream_plain": {
+      "type": "tile",
+      "size": 0.6,
+      "color": "#cec8ba",
+      "joint": "#968f82",
+      "gloss": 0.75
+    },
+    "pale_diagonal": {
+      "type": "tile",
+      "size": 0.6,
+      "angle": 45,
+      "color": "#d6d1c5",
+      "joint": "#9f998c",
+      "gloss": 0.95
+    },
+    "lab_tile": {
+      "type": "tile",
+      "size": 0.6,
+      "color": "#c4c3bd",
+      "joint": "#8e8d87",
+      "gloss": 0.6
+    },
+    "washroom_tile": {
+      "type": "tile",
+      "size": 0.3,
+      "color": "#a9a69d",
+      "joint": "#77746c",
+      "gloss": 0.55
+    },
+    "terrazzo_inlay": {
+      "type": "terrazzo",
+      "size": 1.2,
+      "color": "#ffffff",
+      "joint": "#8c857a",
+      "gloss": 0.62,
+      "lines": [0.42, 0.05, 0.66, 0.05],
+      "lineColor": "#26342f"
+    },
+    "terrazzo_star": {
+      "type": "terrazzo",
+      "size": 1.2,
+      "color": "#ffffff",
+      "joint": "#8c857a",
+      "gloss": 0.72,
+      "lines": [0.5, 0.06, 0.78, 0.06],
+      "lineColor": "#1f2a27",
+      "star": 2.5
+    },
+    "terrazzo_plain": {
+      "type": "terrazzo",
+      "size": 1,
+      "color": "#f3f0ea",
+      "joint": "#8c857a",
+      "gloss": 0.42
+    },
+    "carpet_red": {
+      "type": "carpet",
+      "size": 1,
+      "color": "#8a1c22",
+      "joint": "#8a1c22",
+      "gloss": 0
+    },
+    "carpet_blue": {
+      "type": "carpet",
+      "size": 1,
+      "color": "#2b3f63",
+      "joint": "#2b3f63",
+      "gloss": 0
+    },
+    "concrete": {
+      "type": "concrete",
+      "size": 4,
+      "color": "#8b8a86",
+      "joint": "#5c5b58",
+      "gloss": 0.18
+    },
+    "marble_star": {
+      "type": "tile",
+      "size": 0.6,
+      "color": "#dcc7a4",
+      "joint": "#c4ae8c",
+      "gloss": 1,
+      "lineColor": "#4b4846",
+      "dark": 0.09,
+      "darkColor": "#b4936c",
+      "lines": [0.4, 0.09, 0, 0],
+      "star": 2.3,
+      "steps": 1.25
+    },
+    "marble_diamond": {
+      "type": "tile",
+      "size": 0.6,
+      "color": "#dcc7a4",
+      "joint": "#c4ae8c",
+      "gloss": 1,
+      "lineColor": "#4b4846",
+      "dark": 0.09,
+      "darkColor": "#b4936c",
+      "lines": [0.3, 0.07, 0, 0],
+      "diamonds": 3
+    },
+    "marble_plain": {
+      "type": "tile",
+      "size": 0.6,
+      "color": "#dcc7a4",
+      "joint": "#c4ae8c",
+      "gloss": 1,
+      "lineColor": "#4b4846",
+      "dark": 0.09,
+      "darkColor": "#b4936c"
+    }
+  },
+  "walls": {
+    "cream_brown": {
+      "type": "paint",
+      "upper": "#e6dfcd",
+      "lower": "#6f4a37",
+      "dado": 1.05,
+      "skirting": "#5b3b2c"
+    },
+    "cream_grey": {
+      "type": "paint",
+      "upper": "#e4ddcc",
+      "lower": "#a09384",
+      "dado": 1.15,
+      "skirting": "#6e665b"
+    },
+    "white_blue": {
+      "type": "paint",
+      "upper": "#e6e5df",
+      "lower": "#93a3ad",
+      "dado": 1.1,
+      "skirting": "#4d565c"
+    },
+    "white_green": {
+      "type": "paint",
+      "upper": "#e7e8e2",
+      "lower": "#a9bcae",
+      "dado": 1.2,
+      "skirting": "#5f6b63"
+    },
+    "white_plain": {
+      "type": "paint",
+      "upper": "#e8e6df",
+      "lower": "#e8e6df",
+      "dado": 0,
+      "skirting": "#b9b3a6"
+    },
+    "cream_plain": {
+      "type": "paint",
+      "upper": "#e7dfcc",
+      "lower": "#e7dfcc",
+      "dado": 0,
+      "skirting": "#8c8374"
+    },
+    "ceramic": {
+      "type": "ceramic",
+      "upper": "#dfe2e0",
+      "lower": "#b7c3c6",
+      "dado": 1.3,
+      "skirting": "#8c8f8d"
+    },
+    "teal_fabric": {
+      "type": "fabric",
+      "upper": "#17786f",
+      "lower": "#a2673a",
+      "dado": 1,
+      "skirting": "#5a3119"
+    },
+    "garage": {
+      "type": "paint",
+      "upper": "#c9c7c0",
+      "lower": "#d8b21c",
+      "dado": 0.9,
+      "skirting": "#3a3a3a"
+    },
+    "cream_hall": {
+      "type": "paint",
+      "upper": "#efe3c8",
+      "lower": "#efe3c8",
+      "dado": 0,
+      "skirting": "#41372f"
+    },
+    "white_cream": {
+      "type": "paint",
+      "upper": "#efede6",
+      "lower": "#e8dab9",
+      "dado": 1.3,
+      "skirting": "#41372f"
+    }
+  },
+  "lights": {
+    "led_pairs": {
+      "pitch": [2.4, 2.4],
+      "half": [0.3, 0.3],
+      "offset": [0.3, 0.3],
+      "level": 0.62,
+      "tint": "#fff8ee"
+    },
+    "led_long": {
+      "pitch": [2.4, 3],
+      "half": [0.3, 0.6],
+      "offset": [0.3, 0],
+      "level": 0.66,
+      "tint": "#fff9f1"
+    },
+    "clusters": {
+      "pitch": [3.6, 3.6],
+      "half": [0.6, 0.6],
+      "offset": [0, 0],
+      "level": 0.66,
+      "tint": "#f7fbff"
+    },
+    "corridor": {
+      "pitch": [3, 3],
+      "half": [0.3, 0.3],
+      "offset": [0.3, 0],
+      "level": 0.5,
+      "tint": "#fff6ea"
+    },
+    "downlights": {
+      "pitch": [1.8, 1.8],
+      "half": [0.075, 0.075],
+      "offset": [0.9, 0.9],
+      "level": 0.6,
+      "tint": "#fff2dc",
+      "round": true
+    },
+    "bay_spots": {
+      "pitch": [2.6, 2.5],
+      "half": [0.1, 0.1],
+      "offset": [2.55, 1.25],
+      "level": 0.62,
+      "tint": "#fff2dc",
+      "round": true
+    },
+    "hall_spots": {
+      "pitch": [2.4, 2.4],
+      "half": [0.09, 0.09],
+      "offset": [0, 0],
+      "level": 0.5,
+      "tint": "#fff0d8",
+      "round": true
+    },
+    "tubes": {
+      "pitch": [4.8, 3],
+      "half": [0.06, 0.62],
+      "offset": [2.4, 0],
+      "level": 0.34,
+      "tint": "#eef6ff"
+    }
+  },
+  "windows": {
+    "none": {
+      "pitch": 3,
+      "width": 0,
+      "sill": 1,
+      "head": 2
+    },
+    "sliding": {
+      "pitch": 2.6,
+      "width": 1.7,
+      "sill": 0.95,
+      "head": 2.45,
+      "bars": 2,
+      "depth": 0.3,
+      "frame": "#3b2a1e"
+    },
+    "wide": {
+      "pitch": 3.2,
+      "width": 2.4,
+      "sill": 0.6,
+      "head": 2.6,
+      "bars": 3,
+      "depth": 0.34,
+      "frame": "#141517"
+    },
+    "pointed": {
+      "pitch": 2.6,
+      "width": 1.25,
+      "sill": 0.9,
+      "head": 2.72,
+      "bars": 2,
+      "depth": 0.42,
+      "frame": "#1d1511",
+      "arch": 0.62
+    },
+    "slim_pointed": {
+      "pitch": 2.2,
+      "width": 0.78,
+      "sill": 0.75,
+      "head": 2.72,
+      "bars": 1,
+      "depth": 0.4,
+      "frame": "#1b1613",
+      "arch": 0.5
+    },
+    "high": {
+      "pitch": 2.4,
+      "width": 1.1,
+      "sill": 2,
+      "head": 2.6,
+      "bars": 2,
+      "depth": 0.3,
+      "frame": "#4a4d4f",
+      "frosted": true
+    }
+  },
+  "kinds": {
+    "hall": {
+      "floor": "terrazzo_inlay",
+      "wall": "cream_grey",
+      "ceiling": "tiles",
+      "height": 3.1,
+      "light": "led_pairs",
+      "feature": "brick"
+    },
+    "corridor": {
+      "floor": "terrazzo_inlay",
+      "wall": "cream_grey",
+      "ceiling": "tiles",
+      "height": 2.95,
+      "light": "corridor"
+    },
+    "vestibule": {
+      "floor": "terrazzo_inlay",
+      "wall": "cream_grey",
+      "ceiling": "gypsum",
+      "height": 2.68,
+      "light": "hall_spots"
+    },
+    "classroom": {
+      "floor": "terrazzo_plain",
+      "wall": "cream_grey",
+      "ceiling": "tiles",
+      "height": 3,
+      "light": "led_long",
+      "board": 4.4,
+      "ac": 1
+    },
+    "lab": {
+      "floor": "lab_tile",
+      "wall": "white_blue",
+      "ceiling": "tiles",
+      "height": 3,
+      "light": "led_pairs",
+      "board": 4.4,
+      "ac": 2
+    },
+    "auditorium": {
+      "floor": "carpet_red",
+      "wall": "teal_fabric",
+      "ceiling": "gypsum",
+      "height": 3.1,
+      "light": "downlights",
+      "window": "none",
+      "board": 5,
+      "ac": 2,
+      "ceilingColor": "#dcc6bf"
+    },
+    "seminar_hall": {
+      "floor": "carpet_blue",
+      "wall": "teal_fabric",
+      "ceiling": "gypsum",
+      "height": 3.1,
+      "light": "downlights",
+      "window": "none",
+      "board": 5,
+      "ac": 2
+    },
+    "library": {
+      "floor": "pale_diagonal",
+      "wall": "white_plain",
+      "ceiling": "tiles",
+      "height": 3.05,
+      "light": "clusters",
+      "ac": 6
+    },
+    "cafe": {
+      "floor": "cream_inlay",
+      "wall": "cream_brown",
+      "ceiling": "gypsum",
+      "height": 3.25,
+      "light": "downlights",
+      "ac": 8
+    },
+    "office": {
+      "floor": "pale_diagonal",
+      "wall": "cream_plain",
+      "ceiling": "tiles",
+      "height": 2.95,
+      "light": "led_pairs",
+      "ac": 4,
+      "front": "glazing"
+    },
+    "medical": {
+      "floor": "lab_tile",
+      "wall": "white_green",
+      "ceiling": "tiles",
+      "height": 3,
+      "light": "led_pairs",
+      "ac": 1
+    },
+    "washroom": {
+      "floor": "washroom_tile",
+      "wall": "ceramic",
+      "ceiling": "tiles",
+      "height": 2.85,
+      "light": "led_pairs",
+      "window": "high"
+    },
+    "common_room": {
+      "floor": "pale_diagonal",
+      "wall": "cream_plain",
+      "ceiling": "tiles",
+      "height": 3,
+      "light": "led_pairs",
+      "ac": 2
+    },
+    "student_centre": {
+      "floor": "terrazzo_plain",
+      "wall": "cream_grey",
+      "ceiling": "tiles",
+      "height": 3,
+      "light": "led_pairs",
+      "ac": 1
+    },
+    "recreation": {
+      "floor": "terrazzo_plain",
+      "wall": "cream_grey",
+      "ceiling": "tiles",
+      "height": 3,
+      "light": "led_pairs"
+    },
+    "open_seating": {
+      "floor": "terrazzo_inlay",
+      "wall": "cream_grey",
+      "ceiling": "tiles",
+      "height": 3.1,
+      "light": "led_pairs"
+    },
+    "parking": {
+      "floor": "concrete",
+      "wall": "garage",
+      "ceiling": "slab",
+      "height": 3.15,
+      "light": "tubes",
+      "window": "none"
+    }
+  },
+  "buildings": {
+    "A": {
+      "window": "pointed",
+      "wood": "#4a1d14",
+      "door": "#5c3320",
+      "hall": {
+        "floor": "marble_star",
+        "wall": "cream_hall",
+        "ceiling": "coffers",
+        "height": 6.9,
+        "light": "hall_spots",
+        "dome": 3.1,
+        "gallery": 3.3,
+        "feature": "none"
+      },
+      "corridor": {
+        "wall": "white_cream",
+        "floor": "marble_diamond"
+      },
+      "vestibule": {
+        "wall": "cream_hall",
+        "floor": "marble_plain"
+      }
+    },
+    "B": {
+      "window": "sliding",
+      "wood": "#54291a",
+      "door": "#6b4128"
+    },
+    "C": {
+      "window": "sliding",
+      "wood": "#5a2b1a",
+      "door": "#6b4128"
+    },
+    "D": {
+      "window": "sliding",
+      "wood": "#5a2b1a",
+      "door": "#5f3a26"
+    },
+    "E": {
+      "window": "slim_pointed",
+      "wood": "#5a2b1a",
+      "door": "#7a4a2a",
+      "hall": {
+        "floor": "pale_diagonal",
+        "wall": "white_plain",
+        "light": "clusters",
+        "height": 3.05,
+        "feature": "none"
+      },
+      "vestibule": {
+        "floor": "pale_diagonal",
+        "wall": "white_plain"
+      }
+    },
+    "F": {
+      "window": "wide",
+      "wood": "#3d1f14",
+      "door": "#4b2c1d",
+      "frieze": true,
+      "hall": {
+        "floor": "cream_inlay",
+        "wall": "cream_brown",
+        "ceiling": "gypsum",
+        "height": 3.25,
+        "light": "downlights",
+        "feature": "none"
+      },
+      "corridor": {
+        "floor": "cream_inlay",
+        "wall": "cream_brown"
+      },
+      "vestibule": {
+        "floor": "cream_inlay",
+        "wall": "cream_brown"
+      },
+      "classroom": {
+        "floor": "cream_plain",
+        "wall": "cream_brown"
+      },
+      "lab": {
+        "floor": "cream_plain",
+        "wall": "cream_brown"
+      }
+    }
+  }
+}

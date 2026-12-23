@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { Group } from 'three';
 import { MINIGAMES } from '../minigames/registry';
 import { MiniGameRunner } from '../minigames/runner';
+import { gamesTables } from '../systems/fixtures';
 import { rng, hash } from '../systems/npc';
 import { gameClock } from '../state/clock-store';
 import { useAppStore } from '../state/app-store';
@@ -10,9 +11,12 @@ import {
   gameInput,
   minigameData,
   physicsRef,
+  sessionRef,
   useMiniGameStore,
 } from '../state/minigame-store';
 import { taskData, useTaskStore } from '../state/task-store';
+import { loadedCampus } from '../world/campus';
+import { interiorLayouts } from '../world/interiors';
 
 // M11: runs the active mini-game session inside the 3D scene. Sessions draw
 // under one group; the runner reports leaks (bodies, colliders, objects)
@@ -21,7 +25,7 @@ import { taskData, useTaskStore } from '../state/task-store';
 const PAUSING = ['pause', 'settings'];
 
 export function MiniGameHost() {
-  const { camera } = useThree();
+  const { camera, gl } = useThree();
   const root = useMemo(() => {
     const g = new Group();
     g.name = 'minigame';
@@ -35,6 +39,7 @@ export function MiniGameHost() {
 
   useEffect(
     () => () => {
+      sessionRef.current = undefined;
       runner.stop();
       useMiniGameStore.setState({
         active: undefined,
@@ -51,6 +56,7 @@ export function MiniGameHost() {
     if (request === 'exit') {
       const title = runner.def?.title ?? '';
       const id = store.active?.id;
+      sessionRef.current = undefined;
       const leaks = runner.stop();
       useMiniGameStore.setState({
         request: undefined,
@@ -97,7 +103,16 @@ export function MiniGameHost() {
           return f ? { kind: f.kind, code: f.code, label: f.label } : undefined;
         },
         shelves,
+        // Only table games look at these; other venues have none.
+        tables: request.venue.spaceId
+          ? gamesTables(
+              loadedCampus.campus,
+              interiorLayouts(loadedCampus.campus),
+            ).filter((t) => t.spaceId === request.venue.spaceId)
+          : [],
+        renderer: gl,
       });
+      sessionRef.current = session;
       useMiniGameStore.setState({
         request: undefined,
         active: {
@@ -117,6 +132,7 @@ export function MiniGameHost() {
     const result = session.result();
     if (result) {
       const id = store.active!.id;
+      sessionRef.current = undefined;
       const leaks = runner.stop();
       useMiniGameStore.setState({
         active: undefined,

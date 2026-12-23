@@ -1,0 +1,211 @@
+import * as THREE from 'three';
+import { floorAt, inRect, toLocal } from '../systems/interior';
+import type { FloorLayout, InteriorLayout } from '../systems/interior';
+import { balusterGeometry, buildFloor } from './rooms-build';
+import type { FloorModel, Part } from './rooms-build';
+import { roomMaterials } from './rooms-materials';
+import { planFloor } from './rooms-plan';
+import { signSheet } from './rooms-signs';
+import type { SignSheet } from './rooms-signs';
+import { blockStyle } from './rooms-style';
+
+/**
+ * The inside of one block in the scene. Floors are built when first needed and only the
+ * ones that can be seen from the camera are drawn. Main thread only.
+ *
+ * @example
+ * const view = new BlockView(layout, 8);
+ * scene.add(view.group);
+ * view.update(camera.position, true); // every frame, cheap when nothing changes
+ * view.dispose();
+ */
+interface FloorView {
+  model: FloorModel;
+  parts: Record<Part, THREE.Group>;
+  posts?: THREE.InstancedMesh;
+}
+
+/** What of one floor is drawn. */
+export type Shown = { core: boolean; rooms: boolean; upper: boolean };
+
+/**
+ * Decides which floors a viewer can see. From outside only the ground-floor hall shows
+ * through the door; in a room only that floor; in halls and corridors also the floors
+ * above and below, which are open to each other at the stairs and atriums.
+ */
+export function shownFloors(
+  layout: InteriorLayout,
+  eye: { x: number; y: number; z: number },
+  inside: boolean,
+): Map<string, Shown> {
+  const out = new Map<string, Shown>();
+  if (!inside) {
+    const ground = layout.floors.find((f) => f.level === 0);
+    if (!ground) return out;
+    out.set(ground.floorId, { core: true, rooms: false, upper: false });
+    // An atrium shows its upper floor through the door as well.
+    const above = layout.floors[layout.floors.indexOf(ground) + 1];
+    if (above && layout.voids.some((o) => o.floorId === above.floorId))
+      out.set(above.floorId, { core: true, rooms: false, upper: false });
+    return out;
+  }
+  const floor = floorAt(layout, eye.y - 0.4),
+    i = layout.floors.indexOf(floor);
+  out.set(floor.floorId, { core: true, rooms: true, upper: true });
+  const [u, v] = toLocal(layout.frame, [eye.x, eye.z]);
+  const room = floor.corridor && floor.rooms.find((r) => inRect(r.rect, u, v));
+  if (!room)
+    for (const near of [layout.floors[i - 1], layout.floors[i + 1]])
+      if (near) {
+        // Through an atrium the glass fronts of the next floor show as well.
+        const linked = layout.voids.some(
+          (o) => o.floorId === near.floorId || o.floorId === floor.floorId,
+        );
+        out.set(near.floorId, {
+          core: true,
+          rooms: linked && Boolean(near.corridor),
+          upper: true,
+        });
+      }
+  return out;
+}
+
+export class BlockView {
+  readonly group = new THREE.Group();
+  private readonly floors = new Map<string, FloorView>();
+  private readonly sheet: SignSheet;
+  private posts?: THREE.BufferGeometry;
+  /** Time spent building the last floor (ms), for the dev view. */
+  buildMs = 0;
+
+  constructor(
+    readonly layout: InteriorLayout,
+    private readonly aniso: number,
+  ) {
+    this.group.name = `interior:${layout.buildingId}`;
+    const f = layout.frame;
+    this.group.position.set(f.origin[0], 0, f.origin[1]);
+    this.group.rotation.y = Math.atan2(-f.u[1], f.u[0]);
+    this.group.updateMatrixWorld(true);
+    this.sheet = signSheet(layout);
+  }
+
+  private build(floor: FloorLayout): FloorView {
+    const start = performance.now();
+    const model = buildFloor(this.layout, floor, this.sheet),
+      materials = roomMaterials(this.aniso);
+    const parts = {
+      core: new THREE.Group(),
+      rooms: new THREE.Group(),
+      upper: new THREE.Group(),
+    };
+    for (const { part, material, geometry } of model.pieces) {
+      const [kind, style] = material.split(':') as [string, string | undefined];
+      const mesh = new THREE.Mesh(
+        geometry,
+        kind === 'floor'
+          ? materials.floor(style!)
+          : kind === 'ceiling'
+            ? materials.ceiling(style!)
+            : kind === 'sign'
+              ? materials.sign(this.sheet.texture)
+              : materials[
+                  kind as
+                    | 'wall'
+                    | 'brick'
+                    | 'trim'
+                    | 'pane'
+                    | 'glass'
+                    | 'inlay'
+                    | 'shade'
+                ],
+      );
+      mesh.name = `${floor.floorId}:${part}:${material}`;
+      // Glass last, so the room behind it is already there.
+      if (kind === 'glass') mesh.renderOrder = 2;
+      if (kind === 'shade') mesh.renderOrder = 1;
+      mesh.matrixAutoUpdate = false;
+      parts[part].add(mesh);
+    }
+    const view: FloorView = { model, parts };
+    const n = model.balusters.length / 6;
+    if (n) {
+      this.posts ??= balusterGeometry(blockStyle(this.layout.buildingId).wood);
+      const geometry = this.posts.clone(),
+        light = new Float32Array(n * 2);
+      const posts = new THREE.InstancedMesh(geometry, materials.trim, n),
+        m = new THREE.Matrix4();
+      for (let i = 0; i < n; i += 1) {
+        const [x, y, z, h, lamp, day] = model.balusters.subarray(
+          i * 6,
+          i * 6 + 6,
+        ) as unknown as [number, number, number, number, number, number];
+        posts.setMatrixAt(i, m.makeScale(1, h, 1).setPosition(x, y, z));
+        light.set([lamp, day], i * 2);
+      }
+      geometry.setAttribute(
+        'aLight',
+        new THREE.InstancedBufferAttribute(light, 2),
+      );
+      posts.name = `${floor.floorId}:balusters`;
+      posts.computeBoundingSphere();
+      parts.core.add(posts);
+      view.posts = posts;
+    }
+    for (const [name, g] of Object.entries(parts)) {
+      g.name = name;
+      g.visible = false;
+      this.group.add(g);
+    }
+    this.floors.set(floor.floorId, view);
+    this.buildMs = performance.now() - start;
+    return view;
+  }
+
+  /**
+   * Shows what the camera can see; builds at most one missing floor per call, the
+   * viewer's own first, so walking upstairs never stalls for long.
+   */
+  update(eye: { x: number; y: number; z: number }, inside: boolean): void {
+    const shown = shownFloors(this.layout, eye, inside);
+    let built = false;
+    for (const id of shown.keys()) {
+      if (built || this.floors.has(id)) continue;
+      this.build(this.layout.floors.find((f) => f.floorId === id)!);
+      built = true;
+    }
+    for (const [id, view] of this.floors) {
+      const s = shown.get(id);
+      view.parts.core.visible = Boolean(s?.core);
+      view.parts.rooms.visible = Boolean(s?.rooms);
+      view.parts.upper.visible = Boolean(s?.upper);
+    }
+  }
+
+  dispose(): void {
+    this.group.removeFromParent();
+    for (const { model, posts } of this.floors.values()) {
+      model.dispose();
+      posts?.geometry.dispose();
+      posts?.dispose();
+    }
+    this.floors.clear();
+    this.posts?.dispose();
+    this.sheet.dispose();
+  }
+}
+
+/** A viewpoint inside a room or hall, for the dev view: id is a space id or "F/G/hall". */
+export function findCell(layouts: readonly InteriorLayout[], id: string) {
+  const [building, floorId, name] = id.split('/');
+  for (const layout of layouts)
+    for (const floor of layout.floors) {
+      if (name && (layout.buildingId !== building || floor.floorId !== floorId))
+        continue;
+      const cell = planFloor(layout, floor).find((c) =>
+        name ? c.id === `${floorId}:${name}` || c.id === name : c.id === id,
+      );
+      if (cell) return { layout, floor, cell };
+    }
+  return undefined;
+}

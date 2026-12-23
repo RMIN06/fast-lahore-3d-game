@@ -1,41 +1,51 @@
-import { useEffect, useState } from 'react';
-import { useClockStore } from '../state/clock-store';
+import { useEffect, useRef, useState } from 'react';
+import { gameClock, useClockStore } from '../state/clock-store';
 import { usePlayerStore } from '../state/player-store';
 import { useAppStore } from '../state/app-store';
 import { useTaskStore } from '../state/task-store';
 import { locationLabel, useWorldStore } from '../state/world-store';
+import { placeName } from '../world/places';
+import { SkyWindow } from './SkyWindow';
 
 const DAY_TYPE = {
-  weekday: 'classes',
-  saturday: 'light activity',
-  sunday: 'campus quiet',
+  weekday: 'Class day',
+  saturday: 'Light day',
+  sunday: 'Quiet campus',
 } as const;
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
+/** Marks round the compass drum, one every 15 degrees. */
+const MARKS = Array.from({ length: 24 }, (_, i) => i * 15);
 const NOTICE_MS = 4500;
+const HINT_MS = 14_000;
 
 /** Compass bearing (degrees) the camera faces, from its yaw. */
 const bearingOf = (yaw: number) =>
   ((((-yaw * 180) / Math.PI) % 360) + 360) % 360;
 
-/** Interaction prompt under the crosshair: "E · Sit — Cafe table". */
+/** Interaction prompt under the crosshair, read as "E · Sit — Cafe table". */
 function Prompt() {
   const focus = useTaskStore((s) => s.focus);
   const seated = useTaskStore((s) => s.seated);
   const overlay = useAppStore((s) => s.overlay);
   if (overlay) return null;
-  const text = seated
-    ? `E · Stand up (${seated.label})`
+  const [verb, label] = seated
+    ? ['Stand up', seated.label]
     : focus
-      ? `E · ${focus.verb} — ${focus.label}`
-      : undefined;
-  if (!text) return null;
+      ? [focus.verb, focus.label]
+      : [];
+  if (!verb) return null;
   return (
     <p
       className="interact-prompt"
       data-testid="interact-prompt"
       data-focus={focus?.id ?? ''}
+      key={`${verb}${label}`}
     >
-      {text}
+      <kbd>E</kbd>
+      <span className="gone"> · </span>
+      <strong>{verb}</strong>
+      <span className="gone"> — </span>
+      <span>{label}</span>
     </p>
   );
 }
@@ -52,43 +62,165 @@ function Notice() {
   }, [notice]);
   if (!notice || shown !== notice.id) return null;
   return (
-    <p className="task-notice" role="status" data-testid="task-notice">
+    <p
+      className="task-notice"
+      role="status"
+      data-testid="task-notice"
+      key={notice.id}
+    >
       {notice.text}
     </p>
+  );
+}
+
+const KEYS = [
+  ['W A S D', 'walk'],
+  ['Shift', 'run'],
+  ['E', 'use'],
+  ['P', 'phone'],
+  ['M', 'map'],
+  ['Esc', 'menu'],
+] as const;
+
+/** The controls, shown for the first seconds only; Esc lists them again. */
+function ControlsHint() {
+  const mode = usePlayerStore((s) => s.mode);
+  const ready = usePlayerStore((s) => s.ready);
+  const [shown, setShown] = useState(true);
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setTimeout(() => setShown(false), HINT_MS);
+    return () => clearTimeout(timer);
+  }, [ready]);
+  if (!shown || !ready) return null;
+  return (
+    <p className="controls-hint" data-testid="controls-hint">
+      {mode === 'free' ? (
+        'Drag to orbit · scroll to zoom · right-drag to pan'
+      ) : (
+        <>
+          <span className="controls-hint__look">Click to look around</span>
+          {KEYS.map(([keys, does]) => (
+            <span key={keys}>
+              {keys.split(' ').map((k) => (
+                <kbd key={k}>{k}</kbd>
+              ))}{' '}
+              {does}
+            </span>
+          ))}
+        </>
+      )}
+    </p>
+  );
+}
+
+/** A turning drum with the eight directions, seen from the front. */
+function Compass() {
+  const bearing = usePlayerStore((s) => Math.round(bearingOf(s.yaw) * 2) / 2);
+  // Keep turning the short way round instead of spinning back at north.
+  const turned = useRef(bearing);
+  turned.current += ((bearing - turned.current + 540) % 360) - 180;
+  return (
+    <div className="hud-heading">
+      <div className="compass" aria-hidden>
+        <div
+          className="compass__drum"
+          style={{
+            transform: `translateZ(-150px) rotateY(${-turned.current}deg)`,
+          }}
+        >
+          {MARKS.map((at) => (
+            <i
+              key={at}
+              className={
+                at % 90 === 0 ? 'main' : at % 45 === 0 ? 'half' : undefined
+              }
+              style={{ transform: `rotateY(${at}deg) translateZ(150px)` }}
+            >
+              {at % 45 === 0 ? COMPASS[at / 45] : ''}
+            </i>
+          ))}
+        </div>
+      </div>
+      <span data-testid="hud-compass" className="hud-compass">
+        {COMPASS[Math.round(bearing / 45) % 8]} {Math.round(bearing)}°
+      </span>
+    </div>
+  );
+}
+
+/** The blue enamel sign of the place you are in. It swings when you walk on. */
+function PlaceSign() {
+  const location = useWorldStore((s) => s.location);
+  // The selector returns text, so this redraws only when the place changes.
+  const outdoors = usePlayerStore((s) =>
+    placeName(s.position[0], s.position[2]),
+  );
+  const name = location.buildingId ? locationLabel(location) : outdoors;
+  // "Block C · CS Dept · Ground floor · …": the block is the headline.
+  const [place, ...rest] = name.split(' · ');
+  return (
+    <span data-testid="hud-location" className="hud-location">
+      <span key={place} className="place-sign">
+        <b>{place}</b>
+        {rest.length > 0 && (
+          <>
+            <span className="gone"> · </span>
+            <small>{rest.join(' · ')}</small>
+          </>
+        )}
+      </span>
+    </span>
   );
 }
 
 /** HUD (GAMEPLAY_SPEC §5): time and weekday, compass, active task line. */
 export function Hud() {
   const { label, speed, paused, dayType } = useClockStore();
-  const yaw = usePlayerStore((s) => s.yaw);
-  const profile = useAppStore((s) => s.profile);
-  const bearing = bearingOf(yaw);
-  const location = useWorldStore((s) => s.location);
   useTaskStore((s) => s.rev);
+  const overlay = useAppStore((s) => s.overlay);
+  const player = useAppStore(
+    (s) => s.profile?.displayName ?? s.profile?.rollNumber,
+  );
   const engine = useTaskStore((s) => s.engine);
   const hint = engine.hint();
+  const [day, time] = label.split(' ');
   return (
     <>
-      <div className="hud-clock" aria-label="Game time">
-        <strong data-testid="hud-clock">{label}</strong>
-        <span>
-          {paused ? 'paused' : `×${speed}`} · {DAY_TYPE[dayType]}
-        </span>
-        <span data-testid="hud-compass" className="hud-compass">
-          {COMPASS[Math.round(bearing / 45) % 8]} {Math.round(bearing)}°
-        </span>
-        <span data-testid="hud-location" className="hud-location">
-          {locationLabel(location)}
-        </span>
-        <span className="hud-task" data-testid="task-line">
-          {profile?.displayName || profile?.rollNumber} ·{' '}
-          {engine.active && hint
-            ? `${engine.active.task.title}: ${hint.text}`
-            : 'no active task (P → Tasks)'}
-        </span>
-        <span>E use · Esc pause · T time · P phone · M map</span>
+      <div
+        className={`hud-clock${overlay && overlay !== 'time' ? ' hud-clock--back' : ''}`}
+        aria-label="Game time"
+      >
+        <div className="hud-time">
+          <SkyWindow minutes={gameClock.minutes} />
+          <div>
+            <strong data-testid="hud-clock">
+              <span>{day}</span> {time}
+            </strong>
+            <span className="hud-day">
+              {paused ? 'Clock paused' : DAY_TYPE[dayType]}
+              {!paused && speed !== 1 && ` · time ×${speed}`}
+            </span>
+          </div>
+        </div>
+        <Compass />
+        <PlaceSign />
+        <p className="hud-task" data-testid="task-line">
+          {engine.active && hint ? (
+            <>
+              <b>{engine.active.task.title}</b>
+              <span className="gone">: </span>
+              <span>{hint.text}</span>
+            </>
+          ) : (
+            <span>
+              Free time{player ? `, ${player}` : ''}. Open your phone (P) for
+              tasks.
+            </span>
+          )}
+        </p>
       </div>
+      <ControlsHint />
       <Prompt />
       <Notice />
     </>

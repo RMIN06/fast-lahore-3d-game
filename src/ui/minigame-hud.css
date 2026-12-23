@@ -1,0 +1,188 @@
+/*
+ * Panel beside the board for chess and ludo. It keeps to the right edge so the
+ * table stays free, and uses the colours of the campus signs (app/styles.css).
+ */
+.board-panel {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 268px;
+  max-height: calc(var(--screen-h, 100vh) - 40px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  zoom: var(--ui, 1);
+  padding: 14px 16px 12px;
+  border: 1px solid var(--keyline, #f3eee459);
+  border-radius: 10px;
+  background: #0c1130ed;
+  color: var(--marble, #f3eee4);
+}
+.board-panel h2 {
+  font-size: 20px;
+}
+.board-panel p {
+  margin: 0;
+}
+.board-panel ul,
+.board-panel ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.board-panel__players {
+  display: grid;
+  gap: 2px;
+}
+.board-panel__players li {
+  display: grid;
+  grid-template-columns: 14px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  color: var(--marble-dim, #b9bfdc);
+}
+.board-panel__players li span {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px #ffffff59;
+}
+.board-panel__players b {
+  font: 600 16px/1.2 var(--sign, sans-serif);
+}
+.board-panel__players small {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.board-panel__players li.is-active {
+  background: var(--cobalt, #2a3f9e);
+  color: var(--marble, #f3eee4);
+}
+.board-panel__now strong {
+  display: block;
+  font: 600 23px/1.15 var(--sign, sans-serif);
+  color: var(--sun, #ffc978);
+  text-wrap: balance;
+}
+.board-panel__now p {
+  /* Two lines are kept free, so nothing jumps when the text changes. */
+  min-height: 2.9em;
+  margin-top: 3px;
+}
+.board-panel__moves {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  flex: 0 1 auto;
+  min-height: 48px;
+  max-height: calc(5 * 1.65em + 6px); /* whole lines only */
+  overflow-y: auto;
+  padding: 6px 10px !important;
+  border-radius: 6px;
+  background: #060a24;
+  font: 14px/1.65 var(--sign, sans-serif);
+  font-variant-numeric: tabular-nums;
+  scrollbar-width: thin;
+}
+.board-panel__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.board-panel button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 9px;
+  border: 1px solid #5a68b8;
+  border-radius: 6px;
+  background: var(--enamel, #151d4a);
+  color: inherit;
+  font: 600 14px/1.15 var(--sign, sans-serif);
+  text-align: left;
+  cursor: pointer;
+}
+.board-panel button:hover:enabled {
+  background: var(--cobalt, #2a3f9e);
+}
+.board-panel button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.board-panel button[aria-pressed='true'] {
+  border-color: var(--glaze-light, #7fe3e0);
+  background: #0e5b66;
+}
+.board-panel button:first-child:nth-last-child(odd) {
+  /* An odd number of buttons: the first, most used one gets a whole row. */
+  grid-column: 1 / -1;
+}
+.board-panel kbd {
+  flex: none;
+  min-width: 1.6em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #ffffff1f;
+  font: 600 12px/1.4 var(--sign, sans-serif);
+  text-align: center;
+}
+.board-panel .minigame-hud__question pre {
+  margin: 0 0 8px;
+  padding: 0;
+  background: none;
+  font: 15px/1.4 inherit;
+  font-family: inherit;
+  font-size: 15px;
+}
+.board-panel .minigame-hud__question button {
+  justify-content: flex-start;
+}
+.board-panel__help {
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+/* At the table the mouse is free, and nothing may cover the board. */
+:root:has(.board-panel)
+  :is(.crosshair, .hud-heading, .hud-location, .hud-task) {
+  display: none;
+}
+@media (max-height: 620px), (max-width: 900px) {
+  .board-panel {
+    top: 10px;
+    right: 10px;
+    width: 216px;
+    max-height: calc(var(--screen-h, 100vh) - 20px);
+    gap: 6px;
+    padding: 8px 10px;
+  }
+  .board-panel h2,
+  .board-panel__help {
+    display: none;
+  }
+  .board-panel__now strong {
+    font-size: 18px;
+  }
+  .board-panel__now p {
+    font-size: 13px;
+  }
+  .board-panel button {
+    min-height: 30px;
+    padding: 3px 7px;
+    font-size: 13px;
+  }
+  .board-panel__moves {
+    max-height: calc(3 * 1.65em + 6px);
+    font-size: 13px;
+  }
+  /* While a question waits, its answers matter more than the other buttons. */
+  .board-panel .minigame-hud__question ~ .board-panel__actions {
+    display: none;
+  }
+}

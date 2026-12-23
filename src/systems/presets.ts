@@ -1,43 +1,20 @@
 import type { Settings } from './save';
+import { FIXED, STEPS } from './quality';
+import type { Quality } from './quality';
 
-// M14 graphics presets (ARCHITECTURE §7): one table drives resolution,
-// shadows, how many NPCs are drawn and how far the camera sees. Low aims for
-// 30 FPS on modest laptops, Medium for 60 FPS on the reference laptop.
+// Graphics choice (ARCHITECTURE §7): Low, Medium and High are fixed steps of the
+// quality table; Automatic follows the step the governor measured as smooth.
 
-export interface Preset {
-  /** Maximum device-pixel ratio (1 = native CSS pixels). */
-  dprMax: number;
-  shadows: boolean;
-  shadowMapSize: number;
-  /** NPCs drawn at once (the simulation still runs up to 60 agents). */
-  npcCap: number;
-  /** Camera far plane while walking (m). */
-  viewDistance: number;
-}
+export type Preset = Quality;
 
-export const PRESETS: Record<Settings['graphics'], Preset> = {
-  low: {
-    dprMax: 1,
-    shadows: false,
-    shadowMapSize: 512,
-    npcCap: 30,
-    viewDistance: 350,
-  },
-  medium: {
-    dprMax: 1.5,
-    shadows: true,
-    shadowMapSize: 1024,
-    npcCap: 45,
-    viewDistance: 600,
-  },
-  high: {
-    dprMax: 2,
-    shadows: true,
-    shadowMapSize: 2048,
-    npcCap: 60,
-    viewDistance: 900,
-  },
+let automatic = 2;
+/** Called by QualityDriver whenever the measured step changes. */
+export const setAutomaticStep = (step: number): void => {
+  automatic = step;
 };
 
+export const stepOf = (graphics: Settings['graphics']): number =>
+  graphics === 'auto' ? automatic : FIXED[graphics];
+
 export const presetOf = (graphics: Settings['graphics']): Preset =>
-  PRESETS[graphics];
+  STEPS[stepOf(graphics)]!;

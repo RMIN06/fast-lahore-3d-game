@@ -1,0 +1,394 @@
+{
+  "placeholders": {
+    "confidence": "placeholder",
+    "note": "exact positions and sizes of these groups are guesses made to match the photos",
+    "keys": [
+      "wings",
+      "tanks",
+      "tables",
+      "umbrellas",
+      "benches",
+      "poles",
+      "strings",
+      "cables",
+      "bins",
+      "fridges",
+      "boards",
+      "pits",
+      "lawns",
+      "bare",
+      "planting",
+      "signs"
+    ]
+  },
+  "note": "Open cafe, its yard, the three badminton courts and the small lawns beside the block signed BLOCK B. Local metres: a runs parallel to the front of Block B (west is negative), b from Gate-5 towards Block C, measured from Gate-5. Court positions and the bench, AC and wall sides come from badminton-courts-from-above.webp; the cafe itself follows the owner's words and the gallery notes, its exact plan is a guess.",
+  "frame": {
+    "origin": [0, 0],
+    "axis": [0.946, -0.325],
+    "confidence": "estimated"
+  },
+  "levels": { "ground": 0.05, "path": 0.06, "terrace": 0.45 },
+  "ground": [
+    [-53.2, 34.2, -42.3, 50.9],
+    [-58.9, 47.5, -53.2, 50.9],
+    [-58.9, 50.9, -33.3, 57.0],
+    [-42.6, 43.0, -36.4, 50.9],
+    [-58.9, 57.0, -41.5, 71.6],
+    [-41.5, 61.9, -33.0, 71.6],
+    [-58.9, 71.6, -45.4, 89.6],
+    [-60.0, 29.0, -53.0, 47.6],
+    [-53.2, 29.0, -41.0, 34.3]
+  ],
+  "bands": [
+    [-53.2, 39.6, -42.3, 40.3],
+    [-53.2, 45.6, -42.3, 46.3],
+    [-58.9, 50.9, -33.3, 51.6],
+    [-58.9, 56.9, -41.5, 57.6],
+    [-41.5, 61.9, -38.9, 62.6],
+    [-48.1, 34.2, -47.4, 50.9],
+    [-42.3, 43.0, -36.4, 43.5],
+    [-58.9, 68.9, -57.4, 69.6],
+    [-47.6, 71.6, -45.4, 72.3],
+    [-47.6, 87.0, -45.4, 87.7]
+  ],
+  "paths": {
+    "rects": [[-42.3, 33.5, -31.3, 35.9]],
+    "note": "joins the west arm of the garden cross path"
+  },
+  "beds": [
+    [-42.3, 35.9, -31.6, 43.0],
+    [-36.4, 43.0, -31.6, 50.9],
+    [-41.5, 57.0, -33.3, 61.9]
+  ],
+  "lawns": [
+    [-41.7, 36.6, -32.3, 42.5],
+    [-35.9, 42.5, -32.3, 50.4],
+    [-40.7, 57.6, -34.0, 61.3]
+  ],
+  "bare": [
+    [-38.6, 39.0, 1.5, 0.9],
+    [-34.4, 41.2, 1.1, 0.8],
+    [-34.0, 47.6, 0.9, 1.4],
+    [-37.2, 59.6, 1.6, 0.7]
+  ],
+  "courts": {
+    "surround": [
+      [-56.8, 52.7, -41.4, 68.4],
+      [-56.8, 68.4, -48.3, 84.2]
+    ],
+    "list": [
+      { "a": -52.55, "b": 60.6, "lines": "line" },
+      { "a": -45.45, "b": 60.6, "lines": "line" },
+      {
+        "a": -52.55,
+        "b": 76.3,
+        "lines": "line_red",
+        "note": "the single court beside the block, the one used by the badminton game"
+      }
+    ],
+    "size": [6.1, 13.4],
+    "confidence": "estimated"
+  },
+  "plinth": {
+    "note": "low marble plinth at the west end of the block; same level as its hall. Uses a frame turned by 90 degrees: along b, then towards the west.",
+    "rects": [
+      [62.6, 33.0, 67.6, 38.2],
+      [67.6, 35.7, 69.4, 38.2]
+    ],
+    "walk": [[62.6, 33.0, 69.4, 38.2]],
+    "side": 35.7,
+    "front": {
+      "a0": 62.6,
+      "a1": 69.4,
+      "b": 38.2,
+      "dir": 1,
+      "risers": 3,
+      "tread": 0.36
+    },
+    "inlay": [
+      {
+        "line": [
+          [63.0, 33.2],
+          [63.0, 37.8],
+          [69.0, 37.8],
+          [69.0, 35.9]
+        ],
+        "width": 0.08
+      }
+    ],
+    "confidence": "placeholder"
+  },
+  "wings": [
+    {
+      "id": "counters",
+      "origin": [-53.2, 47.5],
+      "turn": 90,
+      "length": 17.8,
+      "depth": 5.3,
+      "ends": [true, false],
+      "bays": [
+        { "kind": "counter", "sign": "shop1", "menu": "menu1", "gable": true },
+        { "kind": "counter", "sign": "shop2", "menu": "menu2" },
+        { "kind": "counter", "sign": "shop3", "menu": "menu3", "gable": true },
+        { "kind": "door", "notice": "notice1" }
+      ]
+    },
+    {
+      "id": "hall",
+      "origin": [-53.2, 34.2],
+      "turn": 0,
+      "length": 12.0,
+      "depth": 4.5,
+      "ends": [false, true],
+      "bays": [
+        { "kind": "window" },
+        { "kind": "counter", "sign": "shop4", "menu": "menu4", "gable": true },
+        { "kind": "door", "ac": true }
+      ]
+    }
+  ],
+  "tanks": [
+    [3.0, 3.4],
+    [12.5, 3.2]
+  ],
+  "wall": {
+    "height": 3.55,
+    "gable": 0.62,
+    "band": 2.02,
+    "confidence": "estimated"
+  },
+  "tables": [
+    [-50.6, 37.4, 0.2],
+    [-46.0, 36.9, 0.5],
+    [-50.4, 42.3, 0.9],
+    [-45.6, 42.6, 0.1],
+    [-50.7, 48.2, 0.4],
+    [-44.6, 47.9, 0.7],
+    [-49.0, 44.9, 1.2],
+    [-44.4, 39.0, 1.0],
+    [-55.6, 49.2, 0.3],
+    [-38.0, 53.8, 0.6]
+  ],
+  "umbrellas": [
+    [-50.4, 42.3, "canopy"],
+    [-46.0, 36.9, "maroon"],
+    [-50.7, 48.2, "cloth"],
+    [-44.6, 47.9, "canopy"],
+    [-38.0, 53.8, "maroon"]
+  ],
+  "shelter": { "at": [-39.4, 47.2], "radius": 2.5, "confidence": "estimated" },
+  "benches": [
+    { "at": [-58.1, 59.8], "yaw": 90 },
+    { "at": [-58.1, 61.7], "yaw": 90 },
+    { "at": [-58.0, 69.9], "yaw": 84 },
+    { "at": [-58.1, 71.8], "yaw": 90 },
+    { "at": [-58.1, 77.6], "yaw": 92 },
+    { "at": [-47.3, 76.2], "yaw": -90 },
+    { "at": [-47.4, 79.6], "yaw": -86 },
+    { "at": [-47.9, 86.3], "yaw": 180 },
+    { "at": [-49.6, 86.4], "yaw": 180 },
+    { "at": [-54.6, 51.7], "yaw": 0 },
+    { "at": [-52.7, 51.7], "yaw": 0 },
+    { "at": [-46.6, 51.9], "yaw": 0 },
+    { "at": [-42.4, 52.1], "yaw": 0 },
+    { "at": [-39.4, 49.1], "yaw": 180 },
+    { "at": [-41.0, 46.4], "yaw": 60 },
+    { "at": [-37.8, 46.4], "yaw": -60 },
+    { "at": [-39.9, 63.8], "yaw": 90 },
+    { "at": [-39.9, 68.0], "yaw": 90 }
+  ],
+  "acs": [
+    [-46.05, 73.6],
+    [-46.05, 75.0],
+    [-46.05, 76.5],
+    [-46.05, 78.1],
+    [-46.05, 79.6],
+    [-46.05, 81.2],
+    [-46.05, 82.8],
+    [-46.05, 84.4]
+  ],
+  "poles": [
+    { "at": [-42.9, 52.3], "h": 6.6, "lean": [0.05, 0.02], "flood": true },
+    { "at": [-57.7, 68.6], "h": 6.8, "lean": [-0.03, 0.03], "flood": true },
+    { "at": [-42.9, 35.6], "h": 5.0, "lean": [0.0, 0.0] },
+    { "at": [-42.9, 44.2], "h": 5.0, "lean": [0.02, 0.0] },
+    { "at": [-47.0, 71.0], "h": 6.8, "lean": [0.02, -0.02], "flood": true }
+  ],
+  "strings": [
+    { "from": [-53.2, 3.9, 36.2], "to": [-42.9, 4.7, 35.6] },
+    { "from": [-53.2, 3.9, 39.8], "to": [-42.9, 4.7, 44.2] },
+    { "from": [-53.2, 3.9, 44.4], "to": [-42.9, 4.8, 44.2] },
+    { "from": [-42.9, 4.7, 35.6], "to": [-42.9, 4.7, 44.2] },
+    { "from": [-53.2, 3.9, 47.2], "to": [-42.7, 5.2, 52.3] },
+    { "from": [-42.9, 4.7, 44.2], "to": [-42.7, 5.2, 52.3] }
+  ],
+  "cables": [
+    { "from": [-42.6, 6.4, 52.4], "to": [-47.0, 6.6, 71.0] },
+    { "from": [-57.9, 6.6, 68.8], "to": [-47.0, 6.6, 71.0] },
+    { "from": [-47.0, 6.6, 71.0], "to": [-45.6, 7.4, 80.0] }
+  ],
+  "bins": [
+    [-52.6, 34.9, 10],
+    [-43.0, 50.2, 80],
+    [-42.4, 50.3, 95],
+    [-57.8, 57.6, 90]
+  ],
+  "fridges": [
+    { "at": [-52.75, 38.55], "yaw": 90, "mat": "line_red" },
+    { "at": [-52.75, 42.95], "yaw": 90, "mat": "blue" },
+    { "at": [-46.9, 34.7], "yaw": 0, "mat": "white" }
+  ],
+  "boards": [
+    { "at": [-51.4, 40.9], "yaw": 70, "menu": "menu2" },
+    { "at": [-43.6, 37.6], "yaw": 60, "menu": "menu1" }
+  ],
+  "pits": [
+    [-48.9, 51.9],
+    [-55.9, 52.0],
+    [-45.2, 45.1],
+    [-49.1, 40.0],
+    [-57.6, 65.2],
+    [-57.9, 55.4],
+    [-41.0, 56.2]
+  ],
+  "planting": {
+    "hedges": [
+      {
+        "kind": "hedge",
+        "from": [-41.2, 57.5],
+        "to": [-41.2, 61.4],
+        "s": 0.65
+      },
+      { "kind": "hedge", "from": [-41.8, 36.4], "to": [-32.4, 36.4], "s": 0.6 },
+      { "kind": "hedge", "from": [-42.0, 37.0], "to": [-42.0, 42.6], "s": 0.6 },
+      { "kind": "hedge", "from": [-36.1, 43.6], "to": [-36.1, 45.4], "s": 0.6 }
+    ],
+    "rows": [
+      {
+        "kinds": ["marigold", "rose", "petunia"],
+        "from": [-40.6, 57.35],
+        "to": [-34.0, 57.35],
+        "step": 0.6
+      },
+      {
+        "kinds": ["rose", "magenta"],
+        "from": [-36.0, 49.0],
+        "to": [-36.0, 50.6],
+        "step": 0.6
+      }
+    ],
+    "trees": [
+      { "kind": "shade", "at": [-48.9, 51.9], "s": 0.95 },
+      { "kind": "mango", "at": [-55.9, 52.0] },
+      { "kind": "shade", "at": [-45.2, 45.1], "s": 0.8 },
+      { "kind": "mango", "at": [-49.1, 40.0], "s": 0.85 },
+      { "kind": "shade", "at": [-57.6, 65.2] },
+      { "kind": "eucalyptus", "at": [-57.9, 55.4] },
+      { "kind": "shade", "at": [-41.0, 56.2], "s": 0.75 },
+      { "kind": "mango", "at": [-36.6, 40.0] },
+      { "kind": "shade", "at": [-33.8, 47.6], "s": 0.85 },
+      { "kind": "eucalyptus", "at": [-34.0, 37.6], "s": 0.9 },
+      { "kind": "ladypalm", "at": [-40.0, 60.8], "s": 1.3 },
+      { "kind": "fanpalm", "at": [-34.7, 58.6], "s": 0.6 },
+      { "kind": "cycad", "at": [-34.6, 44.2], "s": 0.8 },
+      { "kind": "banana", "at": [-41.4, 41.8], "s": 0.8 },
+      { "kind": "pot", "at": [-52.8, 36.6] },
+      { "kind": "pot", "at": [-41.9, 34.9] },
+      { "kind": "pot", "at": [-37.8, 62.9], "y": 0.45 },
+      { "kind": "pot", "at": [-37.8, 69.1], "y": 0.45 }
+    ]
+  },
+  "signs": {
+    "note": "Invented generic text only. art/cafe_signs.py draws these cells into public/world/tex/cafe-signs-c.webp.",
+    "size": [2048, 1024],
+    "cells": {
+      "directions": [8, 8, 496, 960],
+      "menu1": [520, 8, 360, 488],
+      "menu2": [896, 8, 360, 488],
+      "menu3": [1272, 8, 360, 488],
+      "menu4": [1648, 8, 360, 488],
+      "shop1": [520, 510, 744, 120],
+      "shop2": [1280, 510, 744, 120],
+      "shop3": [520, 640, 744, 120],
+      "shop4": [1280, 640, 744, 120],
+      "notice1": [520, 772, 360, 240],
+      "notice2": [896, 772, 360, 240],
+      "notice3": [1272, 772, 360, 240]
+    },
+    "directions": {
+      "head": "FIND YOUR WAY",
+      "rows": [
+        ["LIBRARY", "Block E", "L"],
+        ["BLOCK D", "Engineering, Management", "R"],
+        ["BLOCK C", "Computing", "D"],
+        ["BLOCK B", "Offices, Hall", "L"],
+        ["CAFE", "Garden side", "L"]
+      ]
+    },
+    "menus": {
+      "menu1": {
+        "title": "GRILL",
+        "ink": "#f4ead2",
+        "paper": "#5b1f1c",
+        "rows": [
+          ["Chicken roll", 180],
+          ["Seekh roll", 200],
+          ["Zinger burger", 320],
+          ["Club sandwich", 280],
+          ["Fries, small", 120],
+          ["Fries, large", 190]
+        ]
+      },
+      "menu2": {
+        "title": "TEA & SNACKS",
+        "ink": "#23352c",
+        "paper": "#ece2c8",
+        "rows": [
+          ["Doodh patti", 70],
+          ["Green tea", 50],
+          ["Coffee", 130],
+          ["Samosa", 40],
+          ["Aloo paratha", 120],
+          ["Anda paratha", 150]
+        ]
+      },
+      "menu3": {
+        "title": "JUICE CORNER",
+        "ink": "#fff6df",
+        "paper": "#235a3f",
+        "rows": [
+          ["Orange", 180],
+          ["Apple", 170],
+          ["Mango shake", 200],
+          ["Banana shake", 160],
+          ["Lemon soda", 90],
+          ["Water", 60]
+        ]
+      },
+      "menu4": {
+        "title": "RICE & CURRY",
+        "ink": "#1d2b44",
+        "paper": "#f0e6cf",
+        "rows": [
+          ["Chicken biryani", 260],
+          ["Daal chawal", 170],
+          ["Chana pulao", 180],
+          ["Karahi, half", 650],
+          ["Roti", 20],
+          ["Raita", 40]
+        ]
+      }
+    },
+    "shops": {
+      "shop1": ["CAMPUS GRILL", "#6d1f1b", "#f7e9c8"],
+      "shop2": ["CHAI & SNACKS", "#1f4d3a", "#f7efd8"],
+      "shop3": ["FRESH JUICE CORNER", "#b8611e", "#fff4dc"],
+      "shop4": ["RICE & CURRY", "#20355c", "#f3ead2"]
+    },
+    "notices": {
+      "notice1": ["STAFF ONLY", "Please keep this door closed"],
+      "notice2": ["KEEP IT CLEAN", "Use the bins, return your tray"],
+      "notice3": ["COURT RULES", "Sports shoes only"]
+    }
+  }
+}

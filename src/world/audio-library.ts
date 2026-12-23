@@ -1,0 +1,399 @@
+import type { Surface } from '../systems/audio';
+import type { BallKind, BounceSurface } from '../systems/audio-events';
+import { level, seeded, tidy } from './audio-dsp';
+import type { Buf, Rng } from './audio-dsp';
+import * as games from './audio-synth-games';
+import * as nature from './audio-synth-nature';
+import * as places from './audio-synth-places';
+import { impulse, SPACES } from './audio-impulse';
+
+// The list of every sound buffer the game renders at start (in a worker), with
+// the loudness it is brought to. `lufs` IS the mix: how loud the sound is at
+// its reference distance with all volumes at 1 (one-shots: loudest 400 ms).
+
+interface Recipe {
+  lufs: number;
+  /** Different takes; the engine never plays the same one twice in a row. */
+  takes: number;
+  loop?: boolean;
+  /** Dull sounds are stored at half the sample rate. */
+  half?: boolean;
+  /** Fade to zero at the end of a one-shot (s). */
+  out?: number;
+  make: (sr: number, r: Rng, take: number) => Buf | Buf[];
+}
+
+const once = (
+  lufs: number,
+  takes: number,
+  make: Recipe['make'],
+  more: Partial<Recipe> = {},
+): Recipe => ({ lufs, takes, make, ...more });
+const loop = (
+  lufs: number,
+  make: Recipe['make'],
+  half = false,
+  takes = 1,
+): Recipe => ({ lufs, takes, make, loop: true, half });
+
+export const SURFACES: readonly Surface[] = [
+  'grass',
+  'paving',
+  'tile',
+  'stairs',
+  'carpet',
+  'asphalt',
+  'clay',
+];
+/** Loudness of a walking step. */
+const STEP: Record<Surface, number> = {
+  grass: -37,
+  paving: -33.5,
+  tile: -33,
+  stairs: -32.5,
+  carpet: -39,
+  asphalt: -34.5,
+  clay: -36.5,
+};
+export const BALLS: readonly BallKind[] = [
+  'cricket',
+  'tape',
+  'football',
+  'futsal',
+  'basketball',
+  'tabletennis',
+];
+export const FLOORS: readonly BounceSurface[] = [
+  'turf',
+  'grass',
+  'clay',
+  'concrete',
+  'tile',
+  'wood',
+  'table',
+];
+
+/**
+ * Sounds are rendered a group at a time, when the player gets near a place
+ * that needs them, so nothing is computed or kept in memory for no reason.
+ */
+export const GROUPS = [
+  'start',
+  'ui',
+  'street',
+  'birds',
+  'night',
+  'water',
+  'indoor',
+  'cafe',
+  'sports',
+  'board',
+] as const;
+export type Group = (typeof GROUPS)[number];
+
+const recipes = new Map<string, Recipe>();
+const groups = new Map<Group, string[]>(GROUPS.map((g) => [g, []]));
+const within =
+  (group: Group) =>
+  (name: string, recipe: Recipe): void => {
+    recipes.set(name, recipe);
+    groups.get(group)!.push(name);
+  };
+const HALF = { half: true };
+
+{
+  const add = within('start');
+  for (const s of SURFACES)
+    add(
+      `step-${s}`,
+      once(STEP[s], 6, (sr, r) => places.step(sr, r, s, false)),
+    );
+  add(
+    'ui-click',
+    once(-33, 3, (sr, r) => games.tap(sr, r, 1150)),
+  );
+  add(
+    'ui-toggle',
+    once(-35, 3, (sr, r) => games.tap(sr, r, 1650, 0.0008)),
+  );
+  add('air', loop(-38.5, nature.openAir, true));
+  add('leaves', loop(-38, nature.leaves));
+  for (const s of SURFACES)
+    add(
+      `run-${s}`,
+      once(STEP[s] + 5, 5, (sr, r) => places.step(sr, r, s, true)),
+    );
+  add(
+    'cloth',
+    once(-46, 5, (sr, r) => places.cloth(sr, r, false)),
+  );
+  add('land', once(-29, 3, places.landing));
+  add(
+    'jump',
+    once(-38, 3, (sr, r) => places.cloth(sr, r, true)),
+  );
+  add('door-open', once(-30, 3, places.doorOpen));
+  add('door-close', once(-27, 3, places.doorClose, { out: 0.05 }));
+  add('sit', once(-33, 2, places.sit));
+  add(
+    'stand',
+    once(-38, 2, (sr, r) => places.cloth(sr, r, true)),
+  );
+}
+{
+  const add = within('ui');
+  const chime = (
+    lufs: number,
+    length: number,
+    list: Parameters<typeof games.tones>[2],
+  ) => once(lufs, 1, (sr) => games.tones(sr, length, list));
+  add(
+    'ui-confirm',
+    chime(-31, 0.7, [
+      [0.004, 587.3, 0.7, 0.3],
+      [0.085, 880, 1, 0.45],
+    ]),
+  );
+  add(
+    'ui-back',
+    chime(-34, 0.5, [
+      [0.004, 587.3, 0.8, 0.22],
+      [0.07, 440, 0.8, 0.28],
+    ]),
+  );
+  add(
+    'ui-error',
+    chime(-32, 0.5, [
+      [0.004, 220, 1, 0.14],
+      [0.11, 207.7, 1, 0.2],
+    ]),
+  );
+  add(
+    'phone-open',
+    once(-31, 2, (sr, r) => games.phone(sr, r, true)),
+  );
+  add(
+    'phone-close',
+    once(-32, 2, (sr, r) => games.phone(sr, r, false)),
+  );
+  add('phone-message', once(-28, 1, games.message));
+  add(
+    'map-open',
+    once(-31, 2, (sr, r) => games.paper(sr, r, true)),
+  );
+  add(
+    'map-close',
+    once(-33, 2, (sr, r) => games.paper(sr, r, false)),
+  );
+  add(
+    'notice',
+    chime(-31, 1, [
+      [0.004, 698.5, 0.8, 0.5],
+      [0.11, 1046.5, 0.6, 0.6],
+    ]),
+  );
+  add(
+    'talk-open',
+    chime(-33, 0.6, [
+      [0.004, 392, 0.8, 0.25],
+      [0.07, 523.3, 0.8, 0.3],
+    ]),
+  );
+  add(
+    'talk-next',
+    once(-37, 3, (sr, r) => games.tap(sr, r, 820, 0.0018)),
+  );
+  add(
+    'talk-close',
+    chime(-34, 0.5, [
+      [0.004, 523.3, 0.7, 0.2],
+      [0.07, 392, 0.8, 0.28],
+    ]),
+  );
+  add('bell', once(-25, 1, places.classBell, { out: 0.4, half: true }));
+  add('jummah', once(-25, 1, places.jummahChime, { out: 1, half: true }));
+}
+{
+  const add = within('street');
+  add(
+    'traffic',
+    loop(-34, (sr, r, t) => nature.trafficBed(sr, r, t ? 23 : 17), true, 2),
+  );
+  const by =
+    (kind: nature.Vehicle): Recipe['make'] =>
+    (sr, r) =>
+      nature.vehicle(sr, r, kind);
+  add('car', once(-31, 3, by('car'), { half: true, out: 0.1 }));
+  add('bike', once(-31, 3, by('bike'), { half: true, out: 0.1 }));
+  add('rickshaw', once(-32, 2, by('rickshaw'), { half: true, out: 0.1 }));
+  add('horn', once(-35, 5, nature.horn, { half: true, out: 0.1 }));
+}
+{
+  const add = within('birds');
+  add('sparrow', once(-31, 6, nature.sparrow));
+  add('myna', once(-28.5, 6, nature.myna, HALF));
+  add('crow', once(-26.5, 5, nature.crow, HALF));
+  add('bulbul', once(-30.5, 5, nature.bulbul, HALF));
+  add('dove', once(-33, 4, nature.dove, HALF));
+  add('kite', once(-32, 3, nature.kite, HALF));
+  add('parakeet', once(-30, 3, nature.parakeet));
+  add('flutter', once(-39, 3, nature.flutter));
+}
+{
+  const add = within('night');
+  add('crickets', loop(-38, nature.nightBed, true));
+  add(
+    'cricket-near',
+    loop(
+      -36,
+      (sr, r, t) => nature.cricket(sr, r, 7.3 + 1.9 * t, t === 2),
+      true,
+      3,
+    ),
+  );
+}
+{
+  const add = within('water');
+  add(
+    'fountain',
+    loop(-32, (sr, r) => nature.fountain(sr, r, 9.7, true)),
+  );
+  add(
+    'jets',
+    loop(-36, (sr, r) => nature.fountain(sr, r, 7.9, false)),
+  );
+}
+{
+  const add = within('indoor');
+  add(
+    'room',
+    loop(-40, (sr, r) => places.roomTone(sr, r, 0.15), true),
+  );
+  add(
+    'corridor',
+    loop(-39, (sr, r) => places.roomTone(sr, r, 0.7), true),
+  );
+  add('hush', loop(-40, places.hushTone, true));
+  add('fans', loop(-35.5, places.labFans, true));
+  add('ceiling-fan', loop(-39, places.ceilingFan, true));
+  add('ac', loop(-38, places.acUnit, true));
+  add('page', once(-39, 5, places.page));
+  add('book', once(-36, 3, places.book));
+  add('keys', once(-38, 5, places.keys));
+  add('creak', once(-40, 4, places.creak));
+  add('chair', once(-34, 4, places.chair));
+}
+{
+  const add = within('cafe');
+  add(
+    'murmur',
+    loop(
+      -30,
+      (sr, r, t) => places.murmur(sr, r, 13 + 4 * t, 18 - 5 * t, 1),
+      true,
+      2,
+    ),
+  );
+  add('cup', once(-33, 6, places.cup));
+  add('spoon', once(-37, 4, places.spoon));
+  add('plates', once(-32, 4, places.plates));
+  add('tray', once(-33, 3, places.tray));
+  add('sizzle', loop(-36, places.sizzle));
+}
+{
+  const add = within('sports');
+  add('cricket-bat', once(-24, 4, games.bat));
+  add('cricket-edge', once(-29, 3, games.edge));
+  add('cricket-stumps', once(-24, 3, games.stumps));
+  add('racket-hit', once(-25, 5, games.racket));
+  add('shuttle-land', once(-34, 3, games.shuttleLand));
+  add('paddle-hit', once(-28, 5, games.paddle));
+  add('ball-kick', once(-24, 5, games.kick));
+  add('ball-catch', once(-28, 3, games.catchBall));
+  add('goal-post', once(-24, 3, games.goalPost));
+  add('goal-net', once(-28, 3, games.goalNet));
+  add('basket-rim', once(-25, 4, games.rim));
+  add('basket-board', once(-25, 3, games.backboard));
+  add('basket-net', once(-28, 3, games.basketNet));
+  add('swing', once(-31, 4, games.swing));
+  add(
+    'whistle',
+    once(-26, 2, (sr, r) => games.whistle(sr, r, 0.38)),
+  );
+  add(
+    'whistle-long',
+    once(-26, 2, (sr, r) => games.whistle(sr, r, 1.15)),
+  );
+  add('applause', once(-27, 3, games.applause, { out: 0.2 }));
+  for (const b of BALLS)
+    for (const s of FLOORS)
+      add(
+        `bounce-${b}-${s}`,
+        once(b === 'tabletennis' ? -30 : -26, 2, (sr, r) =>
+          games.bounce(sr, r, b, s),
+        ),
+      );
+}
+{
+  const add = within('board');
+  add('piece-place', once(-29, 5, games.piecePlace));
+  add('piece-lift', once(-38, 3, games.pieceLift));
+  add('piece-slide', once(-35, 3, games.pieceSlide));
+  add('piece-capture', once(-27, 3, games.pieceCapture));
+  add('piece-topple', once(-29, 2, games.pieceTopple));
+  add('token-step', once(-30, 4, games.tokenStep));
+  add('token-home', once(-28, 1, games.tokenHome));
+  add('dice-shake', once(-29, 3, games.diceShake));
+  add('dice-roll', once(-27, 4, games.diceRoll));
+  add(
+    'board-chime',
+    once(-30, 1, (sr) =>
+      games.tones(sr, 1, [
+        [0.004, 784, 0.8, 0.45],
+        [0.12, 1046.5, 0.9, 0.6],
+      ]),
+    ),
+  );
+}
+
+export const namesOf = (group: Group): readonly string[] => groups.get(group)!;
+export const SOUND_NAMES: readonly string[] = [...recipes.keys()];
+export const recipeOf = (name: string) => recipes.get(name);
+export const isLoop = (name: string) => Boolean(recipes.get(name)?.loop);
+
+export interface Rendered {
+  name: string;
+  take: number;
+  rate: number;
+  channels: Buf[];
+}
+
+/** Render one take of a library sound, levelled and free of clicks. */
+export function render(
+  name: string,
+  take: number,
+  sampleRate: number,
+): Rendered {
+  const recipe = recipes.get(name);
+  if (!recipe) throw new Error(`Unknown sound ${name}`);
+  const rate = recipe.half ? sampleRate / 2 : sampleRate;
+  const made = recipe.make(rate, seeded(`${name}/${take}`), take);
+  const channels = Array.isArray(made) ? made : [made];
+  if (!recipe.loop)
+    for (const c of channels) tidy(c, rate, 0.0008, recipe.out ?? 0.015);
+  level(channels, rate, recipe.lufs, recipe.loop);
+  return { name, take, rate, channels };
+}
+
+/** Echo of a kind of place (see audio-impulse.ts). */
+export const renderSpace = (space: string, sampleRate: number): Rendered => ({
+  name: `space-${space}`,
+  take: 0,
+  rate: sampleRate,
+  channels: impulse(
+    sampleRate,
+    seeded(`space/${space}`),
+    space as (typeof SPACES)[number],
+  ),
+});
+export { SPACES };

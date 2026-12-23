@@ -22,3 +22,12 @@ coverage/
 /unreal/*/Build/*/FileOpenOrder/
 /unreal/*/Tools/__pycache__/
 /unreal/*/*.sln
+
+# Local tools and private notes
+__pycache__/
+.claude/
+*.log
+*.blend
+*.blend1
+PROJECT_VISION_AND_PROGRESS.md
+*.tsbuildinfo

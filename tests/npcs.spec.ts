@@ -26,7 +26,8 @@ test('NPCs: lunch-time peak in the cafe stays within the performance budget', as
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await startNewGame(page);
+  // Medium: Low draws fewer people than this peak needs.
+  await startNewGame(page, { graphics: 'medium' });
   await expect(page.getByTestId('npc-status')).toHaveText('ready', {
     timeout: 30_000,
   });

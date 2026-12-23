@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { startNewGame, teleport } from './helpers';
+import { canvasOnly, startNewGame, teleport } from './helpers';
 
 interface Space {
   id: string;
@@ -16,6 +16,11 @@ interface CampusData {
 const campus = JSON.parse(
   readFileSync(new URL('../data/campus.json', import.meta.url), 'utf8'),
 ) as CampusData;
+// The letter on each building's real sign (ids A and B are swapped on site).
+// Read as text: Playwright cannot load app modules that import JSON.
+const { letters } = JSON.parse(
+  readFileSync(new URL('../data/details/signs.json', import.meta.url), 'utf8'),
+) as { letters: Record<string, string> };
 // Blocks with interiors so far (M7 delivers F, D, C, B, A, E in that order).
 const enabled = [
   .../INTERIOR_BLOCKS: readonly string\[\] = \[([^\]]*)\]/
@@ -59,7 +64,7 @@ for (const id of enabled) {
         await teleport(page, `room:${space.id}`);
         // HUD location: block, floor label and the room's code (or name).
         await expect(page.getByTestId('hud-location')).toContainText(
-          `${id} · `,
+          `Block ${letters[id]} · `,
         );
         await expect(page.getByTestId('hud-location')).toContainText(
           floor.label,
@@ -83,13 +88,12 @@ for (const id of enabled) {
     // Placeholders are flagged in the debug view: the generated layout (walls)
     // changes colour with the confidence toggle.
     const canvas = page.locator('canvas');
-    const hide = {
-      style: '.dev-overlay, header, .hud-clock { visibility: hidden; }',
-    };
-    const flagged = await canvas.screenshot(hide);
+    await page.getByRole('checkbox', { name: 'Confidence colors' }).check();
+    await page.waitForTimeout(500);
+    const flagged = await canvas.screenshot(canvasOnly);
     await page.getByRole('checkbox', { name: 'Confidence colors' }).uncheck();
     await expect
-      .poll(async () => (await canvas.screenshot(hide)).equals(flagged), {
+      .poll(async () => (await canvas.screenshot(canvasOnly)).equals(flagged), {
         // Software WebGL on a busy machine can drop to 2–3 FPS.
         timeout: 20_000,
       })

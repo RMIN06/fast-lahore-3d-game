@@ -22,6 +22,8 @@ export const MINIGAME_IDS = [
   'bookhunt',
   'labdebug',
   'quiz',
+  'chess',
+  'ludo',
 ] as const;
 export type MiniGameId = (typeof MINIGAME_IDS)[number];
 
@@ -38,6 +40,8 @@ export const minigamesSchema = z.strictObject({
             space: z.string().optional(),
             spaceKind: z.string().optional(),
             namePattern: z.string().optional(),
+            /** The real place is not known yet (docs/OPEN_QUESTIONS.md). */
+            confidence: z.literal('placeholder').optional(),
           })
           .refine(
             (v) => [v.area, v.space, v.spaceKind].filter(Boolean).length === 1,
