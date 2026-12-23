@@ -10,7 +10,11 @@ export function AppsTab() {
   const App = useMemo(() => app && lazy(app.load), [app]);
   if (app && App)
     return (
-      <div className="phone-app" data-testid={`app-${app.id}`}>
+      <div
+        className="phone-app"
+        data-testid={`app-${app.id}`}
+        data-arrows="start"
+      >
         <button className="phone-app__back" onClick={() => openApp(undefined)}>
           ‹ Apps
         </button>

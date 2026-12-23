@@ -4,6 +4,7 @@ import { TitleScreen } from '../ui/TitleScreen';
 import { RegisterScreen } from '../ui/RegisterScreen';
 import { useAppStore } from '../state/app-store';
 import { warmUp } from '../world/warm-up';
+import { listenForArrows } from '../ui/arrow-focus';
 
 // The title and registration pages open at once; the game itself (graphics and
 // physics, most of the program) arrives behind them.
@@ -27,6 +28,7 @@ export function App() {
     () => (import.meta.env.PROD && !playing ? warmUp() : undefined),
     [playing],
   );
+  useEffect(() => listenForArrows(), []);
   useEffect(() => {
     // A failure here is not shown: "Start" asks again and has its own message.
     loadGame()

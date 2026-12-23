@@ -56,3 +56,52 @@ test('changing context clears held keys so nothing leaks between layers', () => 
   expect(input.isHeld('moveForward')).toBe(false);
   expect(input.down('KeyW')).toBeUndefined();
 });
+
+test('arrow keys do the same as W A S D, on campus and in mini-games', () => {
+  const pairs = [
+    ['ArrowUp', 'KeyW'],
+    ['ArrowDown', 'KeyS'],
+    ['ArrowLeft', 'KeyA'],
+    ['ArrowRight', 'KeyD'],
+  ] as const;
+  for (const layer of ['explore', 'minigame'] as const)
+    for (const [arrow, letter] of pairs)
+      expect(resolveInput(layer, arrow)).toBe(resolveInput(layer, letter));
+  expect(resolveInput('menu', 'ArrowUp')).toBeUndefined();
+  expect(resolveInput('dialogue', 'ArrowUp')).toBeUndefined();
+});
+
+test('letters and arrows mix: letting one go keeps walking', () => {
+  const input = new InputState();
+  input.down('KeyW');
+  input.down('ArrowUp');
+  input.down('ShiftLeft');
+  input.up('KeyW');
+  expect(input.axes().forward).toBe(1);
+  expect(input.isHeld('sprint')).toBe(true);
+  input.down('KeyD');
+  expect(input.axes()).toEqual({ forward: 1, right: 1 });
+  input.up('ArrowUp');
+  expect(input.axes()).toEqual({ forward: 0, right: 1 });
+  input.clear(); // the window lost the focus
+  expect(input.axes()).toEqual({ forward: 0, right: 0 });
+});
+
+test('"Arrow keys turn": Left and Right turn, A and D still step sideways', () => {
+  const input = new InputState();
+  input.down('ArrowLeft');
+  expect(input.axes().right).toBe(-1);
+  expect(input.turn()).toBe(0);
+  input.arrowsTurn = true; // also for a key that is already down
+  expect(input.axes().right).toBe(0);
+  expect(input.turn()).toBe(1);
+  input.down('ArrowRight');
+  expect(input.turn()).toBe(0);
+  input.up('ArrowLeft');
+  expect(input.turn()).toBe(-1);
+  input.down('KeyA');
+  input.down('ArrowUp');
+  expect(input.axes()).toEqual({ forward: 1, right: -1 });
+  input.setContext('menu');
+  expect(input.down('ArrowLeft')).toBeUndefined();
+});

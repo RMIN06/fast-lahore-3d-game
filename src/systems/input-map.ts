@@ -8,6 +8,8 @@ export type InputAction =
   | 'moveBack'
   | 'moveLeft'
   | 'moveRight'
+  | 'turnLeft'
+  | 'turnRight'
   | 'sprint'
   | 'jump'
   | 'toggleCamera'
@@ -27,6 +29,10 @@ const movement: Record<string, InputAction> = {
   KeyS: 'moveBack',
   KeyA: 'moveLeft',
   KeyD: 'moveRight',
+  ArrowUp: 'moveForward',
+  ArrowDown: 'moveBack',
+  ArrowLeft: 'moveLeft',
+  ArrowRight: 'moveRight',
   ShiftLeft: 'sprint',
   ShiftRight: 'sprint',
 };
@@ -69,11 +75,22 @@ export const INPUT_MAP: Record<InputContext, Record<string, InputAction>> = {
   },
 };
 
+/** With the setting "Arrow keys turn", these replace the side steps. */
+export const TURN_KEYS: Record<string, InputAction> = {
+  ArrowLeft: 'turnLeft',
+  ArrowRight: 'turnRight',
+};
+
 /** Map a physical input to an action in the active context, or undefined. */
 export function resolveInput(
   context: InputContext,
   code: string,
+  arrowsTurn = false,
 ): InputAction | undefined {
+  if (arrowsTurn && (context === 'explore' || context === 'minigame')) {
+    const turn = TURN_KEYS[code];
+    if (turn) return turn;
+  }
   return INPUT_MAP[context][code];
 }
 
@@ -83,9 +100,11 @@ export class InputState {
   private keys = new Set<string>();
   private pressed = new Set<InputAction>();
   context: InputContext = 'explore';
+  /** Left and Right arrow turn instead of stepping sideways. */
+  arrowsTurn = false;
 
   down(code: string): InputAction | undefined {
-    const action = resolveInput(this.context, code);
+    const action = resolveInput(this.context, code, this.arrowsTurn);
     if (!action) return undefined;
     if (!this.keys.has(code) && !this.isHeld(action)) this.pressed.add(action);
     this.keys.add(code);
@@ -98,7 +117,8 @@ export class InputState {
 
   isHeld(action: InputAction): boolean {
     for (const code of this.keys)
-      if (resolveInput(this.context, code) === action) return true;
+      if (resolveInput(this.context, code, this.arrowsTurn) === action)
+        return true;
     return false;
   }
 
@@ -116,6 +136,11 @@ export class InputState {
     const r =
       Number(this.isHeld('moveRight')) - Number(this.isHeld('moveLeft'));
     return { forward: f, right: r };
+  }
+
+  /** Turning with the keys: +1 left, -1 right (yaw grows to the left). */
+  turn(): number {
+    return Number(this.isHeld('turnLeft')) - Number(this.isHeld('turnRight'));
   }
 
   setContext(context: InputContext): void {

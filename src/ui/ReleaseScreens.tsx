@@ -11,6 +11,7 @@ import { useSceneStore } from '../state/scene-store';
 // map, so it never drifts from the real bindings).
 
 export function ControlsPanel({ onClose }: { onClose: () => void }) {
+  const arrowsTurn = useAppStore((s) => s.settings.arrowKeysTurn ?? false);
   return (
     <section className="panel" role="dialog" aria-label="Controls">
       <h2>Controls</h2>
@@ -20,7 +21,7 @@ export function ControlsPanel({ onClose }: { onClose: () => void }) {
             {context === 'explore' ? 'On campus' : 'In a mini-game'}
           </caption>
           <tbody>
-            {controlsTable(context).map((row) => (
+            {controlsTable(context, arrowsTurn).map((row) => (
               <tr key={row.action}>
                 <th>{row.keys}</th>
                 <td>{row.action}</td>
@@ -32,6 +33,11 @@ export function ControlsPanel({ onClose }: { onClose: () => void }) {
       <p className="panel__hint">
         Mouse looks around (click the view to capture it). 1–9 answer in
         conversations, quizzes and menus.
+      </p>
+      <p className="panel__hint">
+        In the phone and in menus the arrows move from button to button and
+        Enter presses it. On a slider, a list or a text field the arrows change
+        its value; Tab moves on.
       </p>
       <button onClick={onClose}>Back</button>
     </section>

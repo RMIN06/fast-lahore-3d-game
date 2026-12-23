@@ -12,7 +12,7 @@ Fields: **Roll number** (required), **Display name** (optional), **Department** 
 ## 2. Controls (desktop)
 | Input | Action |
 |---|---|
-| W A S D | Move |
+| WASD or arrows | Move. Both sets work together. With the setting "Arrow keys turn" (off at first), Left and Right turn the player while exploring and in games with free movement; A and D still step sideways |
 | Mouse | Look (pointer lock) |
 | Shift | Sprint (hold) |
 | Space | Jump (small, disabled indoors) / context action where a mini-game says so |
@@ -27,6 +27,7 @@ Fields: **Roll number** (required), **Display name** (optional), **Department** 
 | T | Time panel (pause, speed, set time) |
 | Esc | Pause menu / release pointer lock / exit mini-game |
 | 1-9 | Dialogue options / menu choices |
+| Arrow keys, Enter (phone, menus, talks) | Move between buttons, tabs and choices; press the chosen one. Text fields, lists and sliders keep their own arrow keys (Tab moves on), and so does anything inside `data-arrows="own"` |
 Controls live in one table in `src/systems/input-map.ts`, layered by context (explore, dialogue, minigame, menu); inputs never conflict across layers. Rebinding is a stretch goal.
 
 ## 3. Cameras

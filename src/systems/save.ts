@@ -69,6 +69,8 @@ export const settingsSchema = z.strictObject({
   showFps: z.boolean().optional(),
   /** Which clock the campus follows; missing (older saves) means Lahore time. */
   clock: z.enum(CLOCKS).optional(),
+  /** Left and Right arrow turn the player; missing means they step sideways. */
+  arrowKeysTurn: z.boolean().optional(),
   /** Master volume 0..1 (M12 audio). */
   volume: z.number().min(0).max(1),
   /** Mixer (M12): ambience, effects and UI buses, 0..1 each. Optional so older saves load. */

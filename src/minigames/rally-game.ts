@@ -540,7 +540,7 @@ export class RallyGame implements Session {
               : this.phase === 'point'
                 ? this.message
                 : 'Rally…',
-      help: 'Left mouse to hit (timing) · hold A / D to aim · Esc exit',
+      help: 'Left mouse to hit (timing) · hold A / D or arrows to aim · Esc exit',
       ...(incoming !== undefined ? { charge: incoming } : {}),
     };
   }

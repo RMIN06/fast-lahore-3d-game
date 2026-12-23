@@ -76,6 +76,8 @@ p {
 :focus-visible {
   outline: 3px solid var(--sun);
   outline-offset: 2px;
+  /* Room for the ring when the arrow keys scroll a panel to it. */
+  scroll-margin: 14px;
 }
 
 /* --- Glazed tiles you can press, marble keys, fields ---------------------- */

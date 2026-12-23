@@ -1144,7 +1144,7 @@ export class FutsalMatch implements Session {
             : m.phase === 'halftime'
               ? 'Half-time'
               : 'Kick-off',
-      help: 'WASD move · Shift sprint · hold left mouse to shoot · right mouse pass · Esc exit',
+      help: 'WASD or arrows move · Shift sprint · hold left mouse to shoot · right mouse pass · Esc exit',
       ...(this.charger.value > 0 ? { charge: this.charger.value } : {}),
     };
   }
