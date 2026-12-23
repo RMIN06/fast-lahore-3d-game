@@ -149,7 +149,7 @@ function RamadanCard({ times }: { times: PrayerTimes }) {
       </div>
       <p>
         The month begins with the sighting of the moon, so the day can differ in
-        Pakistan. Stop a few minutes before the end of sehri.
+        Pakistan. For your fast, follow the timetable of your mosque.
       </p>
     </div>
   );
