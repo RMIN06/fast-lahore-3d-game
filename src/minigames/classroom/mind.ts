@@ -155,11 +155,11 @@ export function tickWatch(
 
 /** The longer the phone stays out without a break, the more each point counts. */
 export const NERVE_STEP = 3.2,
-  NERVE_TOP = 5;
+  NERVE_TOP = 4;
 export const nerve = (secondsOut: number) =>
   Math.min(NERVE_TOP, 1 + Math.floor(secondsOut / NERVE_STEP));
 /** Share of the points of this class that stays after being caught. */
-export const KEPT = 0.75;
+export const KEPT = 0.5;
 export const LIVES = 3;
 
 export const starsFor = (

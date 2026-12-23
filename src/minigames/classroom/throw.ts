@@ -7,13 +7,16 @@ import type { Box, Classroom, Seat } from './room';
 export const RADIUS = 0.036;
 const G = 9.81;
 /** Falls at this speed at most (m/s). */
-export const TERMINAL_SPEED = 7.2;
+export const TERMINAL_SPEED = 8.4;
 const BOUNCE = 0.34,
   RUB = 0.62;
 const STEP = 1 / 240;
-export const SPEED = { least: 3.6, most: 10.6 };
-/** Looking straight at the bin throws a nice arc over the desks. */
-export const LOFT = 0.62;
+export const SPEED = { least: 3.4, most: 16 };
+/**
+ * Looking straight at the bin throws a nice arc over the desks. A hard throw is
+ * flatter, or it would end at the ceiling.
+ */
+export const loft = (power: number) => 0.64 - 0.34 * power;
 
 export interface Bin {
   x: number;
@@ -107,7 +110,7 @@ export function toss(
   power: number,
 ): Ball {
   const v = SPEED.least + (SPEED.most - SPEED.least) * power;
-  const up = Math.min(1.35, pitch + LOFT);
+  const up = Math.min(1.35, pitch + loft(power));
   return {
     x,
     y,
@@ -303,15 +306,18 @@ export const EYES = 1.44;
 /** The bin stands at the front beside the teacher, clear of the screen. */
 export function binPlace(room: Classroom): Bin {
   const x = room.board.x0 - 1.15;
-  return { x, z: 0.62, r: 0.165, h: 0.4 };
+  return { x, z: 0.62, r: 0.205, h: 0.42 };
 }
+
+/** From further away no paper ball arrives (m). */
+const REACH = 7.4;
 
 /** The seats of the game, each further from the bin than the one before. */
 export function throwSeats(room: Classroom, bin: Bin, count = 5): Seat[] {
   const far = (s: Seat) => Math.hypot(s.x - bin.x, s.z - bin.z);
   const seen = room.seats.filter(
     (s) =>
-      s.z < 10 &&
+      far(s) < REACH &&
       Math.abs(s.x) < 5 &&
       clearLine(
         room,
@@ -319,7 +325,10 @@ export function throwSeats(room: Classroom, bin: Bin, count = 5): Seat[] {
         { x: bin.x, y: bin.h + 0.02, z: bin.z },
       ),
   );
-  const list = seen.length >= count ? seen : [...room.seats];
+  const list =
+    seen.length >= count
+      ? seen
+      : [...room.seats].sort((a, b) => far(a) - far(b)).slice(0, count * 2);
   list.sort((a, b) => far(a) - far(b));
   const near = far(list[0]!),
     end = far(list[list.length - 1]!);

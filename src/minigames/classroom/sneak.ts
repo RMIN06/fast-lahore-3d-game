@@ -307,7 +307,8 @@ export class SneakGame implements Session {
       caught,
       best,
       taken,
-      stars: starsFor(points, GOALS[teacher.who.id]!),
+      // Nobody gets a good mark for a class they were sent out of.
+      stars: Math.min(taken ? 1 : 3, starsFor(points, GOALS[teacher.who.id]!)),
     };
     this.take(false);
     this.ring = -1;

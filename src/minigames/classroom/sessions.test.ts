@@ -128,7 +128,8 @@ describe('presentation', () => {
       fair = play(1, 0.7, true),
       blind = play(1, 0.7, false),
       bad = play(1, 1.6, false);
-    console.log(JSON.stringify({ best, fair, blind, bad }));
+    if (process.env.SHOW)
+      console.log(JSON.stringify({ best, fair, blind, bad }));
     expect(best.stars).toBe(3);
     expect(fair.points).toBeGreaterThan(blind.points!);
     expect(fair.stars).toBeGreaterThanOrEqual(1);
@@ -148,6 +149,11 @@ describe('attendance rush', () => {
     const ctx = roomContext('C-1-CS1', seed);
     const game = new AttendanceRush(ctx, 'arrows');
     const press = presser(ctx);
+    let feet: [number, number, number] = [0, 0, 0];
+    ctx.player.feet = () => feet;
+    ctx.player.teleport = (to) => {
+      feet = [to[0], to[1], to[2]];
+    };
     let people = 0;
     for (let i = 0; i < 30 * 400 && !game.result(); i += 1) {
       const phase = game.hud().classroom.state.split('|')[0];
@@ -170,7 +176,7 @@ describe('attendance rush', () => {
     const { score } = game.result()!;
     game.dispose();
     expect(ctx.scene.children.length).toBe(0);
-    return { ...score, people };
+    return { present: score.present!, stars: score.stars!, people };
   }
   test('a runner arrives in time, a walker does not', () => {
     for (const seed of [1, 2, 3]) {

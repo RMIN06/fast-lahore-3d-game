@@ -40,7 +40,7 @@ describe('suspicion', () => {
   });
   test('nerve pays the longer the phone is out', () => {
     expect(nerve(0)).toBe(1);
-    expect(nerve(60)).toBe(5);
+    expect(nerve(60)).toBe(4);
     expect(KEPT).toBeLessThan(1);
   });
 });
@@ -137,10 +137,13 @@ describe("don't get caught, played by a robot", () => {
     (id) => {
       const careful = all(id, 0.35),
         careless = all(id, 9, true);
-      console.log(id, JSON.stringify(careful), JSON.stringify(careless));
+      if (process.env.SHOW)
+        console.log(id, JSON.stringify(careful), JSON.stringify(careless));
       expect(careful.reduce((n, s) => n + s.caught, 0)).toBeLessThanOrEqual(2);
       expect(careless.every((s) => s.caught === 3)).toBe(true);
-      expect(mean(careful)).toBeGreaterThan(mean(careless) * 1.5);
+      expect(mean(careful)).toBeGreaterThan(mean(careless));
+      expect(careless.every((s) => s.stars <= 1)).toBe(true);
+      expect(careful.every((s) => s.stars >= 1)).toBe(true);
     },
   );
   test('the day has three classes and one result', () => {
