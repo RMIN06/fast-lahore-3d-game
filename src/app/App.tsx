@@ -29,6 +29,7 @@ import { useAppStore } from '../state/app-store';
 import { useDebugStore } from '../state/debug-store';
 import { useSceneStore } from '../state/scene-store';
 import { loadedCampus } from '../world/campus';
+import { warmUp } from '../world/warm-up';
 import { campusCamera } from '../systems/campus-geometry';
 
 const DevOverlay = import.meta.env.DEV
@@ -127,6 +128,11 @@ function GameScreen() {
 export function App() {
   const screen = useAppStore((s) => s.screen);
   const session = useAppStore((s) => s.session);
+  const playing = screen === 'game';
+  useEffect(
+    () => (import.meta.env.PROD && !playing ? warmUp() : undefined),
+    [playing],
+  );
   if (Tracer && window.location.pathname === '/dev/tracer')
     return (
       <Suspense fallback={<p>Loading tracer…</p>}>

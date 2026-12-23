@@ -4,7 +4,10 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/((?!assets/|navmesh/).*)", "destination": "/index.html" }
+    {
+      "source": "/((?!assets/|navmesh/|world/|draco/).*)",
+      "destination": "/index.html"
+    }
   ],
   "headers": [
     {
@@ -17,11 +20,11 @@
       ]
     },
     {
-      "source": "/navmesh/(.*)",
+      "source": "/(navmesh|world|draco)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "public, max-age=0, must-revalidate"
+          "value": "public, max-age=300, must-revalidate"
         }
       ]
     },
