@@ -22,6 +22,7 @@ import { Interiors } from '../game/Interiors';
 import { EntryFade } from '../ui/EntryFade';
 import { FpsMeter } from '../ui/FpsMeter';
 import { Hud } from '../ui/Hud';
+import { InviteCard } from '../ui/InviteCard';
 import { TimePanel } from '../ui/TimePanel';
 import { Overlays } from '../ui/Overlays';
 import { usePlayerStore } from '../state/player-store';
@@ -117,6 +118,7 @@ export function GameScreen() {
       <EntryFade />
       <MiniGameHud />
       <Hud />
+      <InviteCard />
       <FpsMeter />
       <TimePanel />
       <Overlays />

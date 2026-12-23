@@ -9,6 +9,8 @@ import { ControlsPanel } from './ReleaseScreens';
 import { useClockStore } from '../state/clock-store';
 import { useTilt } from './motion';
 import { PhoneIcon } from './PhoneIcon';
+import { AppsTab } from './phone/AppsTab';
+import './phone/apps.css';
 
 /** Pause menu (PRD §5): resume, save, settings, time controls, exit to title. */
 function PauseMenu() {
@@ -43,7 +45,14 @@ function PauseMenu() {
   );
 }
 
-const TABS = ['Map', 'Timetable', 'Messages', 'Tasks', 'Games'] as const;
+const TABS = [
+  'Map',
+  'Timetable',
+  'Messages',
+  'Tasks',
+  'Games',
+  'Apps',
+] as const;
 
 /** Phone (GAMEPLAY_SPEC §5): map, timetable, messages, tasks, settings. */
 function Phone() {
@@ -81,6 +90,7 @@ function Phone() {
           {tab === 'Messages' && <MessagesTab />}
           {tab === 'Tasks' && <TasksTab />}
           {tab === 'Games' && <GamesTab />}
+          {tab === 'Apps' && <AppsTab />}
         </div>
         <div role="tablist" className="phone__tabs">
           {TABS.map((t) => (

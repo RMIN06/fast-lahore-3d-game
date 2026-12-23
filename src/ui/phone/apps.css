@@ -1,0 +1,48 @@
+.phone-apps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px 8px;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+}
+.phone-apps button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 6px 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+.phone-apps svg {
+  width: 52px;
+  height: 52px;
+  padding: 12px;
+  box-sizing: border-box;
+  border-radius: 15px;
+}
+.phone-apps small {
+  opacity: 0.75;
+}
+.phone-app__back {
+  margin-bottom: 8px;
+}
+.invite {
+  position: fixed;
+  top: 84px;
+  right: 20px;
+  z-index: 20;
+  max-width: 300px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgb(16 24 56 / 92%);
+  color: #fff;
+  pointer-events: none;
+}
+.invite p {
+  margin: 4px 0 0;
+}

@@ -40,12 +40,16 @@ export const minigamesSchema = z.strictObject({
             space: z.string().optional(),
             spaceKind: z.string().optional(),
             namePattern: z.string().optional(),
+            /** Starts where the player stands. */
+            anywhere: z.enum(['campus', 'outdoors']).optional(),
             /** The real place is not known yet (docs/OPEN_QUESTIONS.md). */
             confidence: z.literal('placeholder').optional(),
           })
           .refine(
-            (v) => [v.area, v.space, v.spaceKind].filter(Boolean).length === 1,
-            'A venue names exactly one of area, space or spaceKind',
+            (v) =>
+              [v.area, v.space, v.spaceKind, v.anywhere].filter(Boolean)
+                .length === 1,
+            'A venue names exactly one of area, space, spaceKind or anywhere',
           ),
       }),
     )

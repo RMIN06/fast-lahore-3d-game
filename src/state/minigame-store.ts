@@ -7,7 +7,7 @@ import { MINIGAMES } from '../minigames/registry';
 import type { LeakReport } from '../minigames/runner';
 import type { MiniGameId } from '../minigames/schema';
 import type { MiniGameHud, PlayerHandle, Session } from '../minigames/types';
-import { venueOf } from '../minigames/venue';
+import { venueAround, venueOf } from '../minigames/venue';
 import type { Venue } from '../minigames/venue';
 import { pointInPolygon } from '../systems/campus-geometry';
 import { loadedCampus } from '../world/campus';
@@ -51,8 +51,13 @@ export function venueHere(id: MiniGameId): { venue?: Venue; why: string } {
   const game = minigameData().games.find((g) => g.id === id)!;
   const { campus } = loadedCampus;
   const where = useWorldStore.getState().location;
-  const [x, , z] = usePlayerStore.getState().position;
+  const { position } = usePlayerStore.getState();
+  const [x, , z] = position;
   const v = game.venue;
+  if (v.anywhere)
+    return v.anywhere === 'outdoors' && where.buildingId
+      ? { why: 'Go outside' }
+      : { venue: venueAround(position), why: 'anywhere' };
   if (v.area) {
     const area = campus.areas.find((a) => a.id === v.area)!;
     const here =

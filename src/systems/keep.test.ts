@@ -1,0 +1,41 @@
+import { beforeEach, expect, test, vi } from 'vitest';
+import { z } from 'zod';
+import { QUIET_MS, resetInvites, useInviteStore } from '../state/invite-store';
+import { readKept, writeKept } from './keep';
+import type { SaveStorage } from './save';
+
+const memory = (): SaveStorage => {
+  const m = new Map<string, string>();
+  return {
+    getItem: (k) => m.get(k) ?? null,
+    setItem: (k, v) => void m.set(k, v),
+    removeItem: (k) => void m.delete(k),
+  };
+};
+const schema = z.strictObject({ found: z.array(z.string()) });
+
+test('kept things come back; damaged ones give the start value', () => {
+  const s = memory();
+  expect(readKept('a', schema, { found: [] }, s)).toEqual({ found: [] });
+  expect(writeKept('a', { found: ['cassette'] }, s)).toBe(true);
+  expect(readKept('a', schema, { found: [] }, s).found).toEqual(['cassette']);
+  writeKept('a', { found: 3 }, s);
+  expect(readKept('a', schema, { found: [] }, s)).toEqual({ found: [] });
+  s.setItem('fast-lahore.keep.a.v1', '{');
+  expect(readKept('a', schema, { found: [] }, s)).toEqual({ found: [] });
+});
+
+beforeEach(resetInvites);
+test('one offer at a time, and an ignored one stays quiet for a while', () => {
+  const accept = vi.fn();
+  const rain = { id: 'rain', title: 'Rain', text: 'Dash?', accept };
+  const { offer, dismiss } = useInviteStore.getState();
+  expect(offer(rain, 0)).toBe(true);
+  expect(offer({ ...rain, id: 'fog' }, 0)).toBe(false);
+  dismiss();
+  expect(offer(rain, QUIET_MS - 1)).toBe(false);
+  expect(offer(rain, QUIET_MS)).toBe(true);
+  useInviteStore.getState().accept();
+  expect(accept).toHaveBeenCalledOnce();
+  expect(useInviteStore.getState().invite).toBeUndefined();
+});

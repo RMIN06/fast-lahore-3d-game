@@ -106,6 +106,22 @@ export function venueOf(
   return undefined;
 }
 
+/** A square around the player, for games that start anywhere. */
+export const venueAround = (
+  [x, y, z]: readonly [number, number, number],
+  label = 'Where you are',
+  size = 60,
+): Venue => ({
+  id: 'here',
+  label,
+  y,
+  center: [x, z],
+  u: [1, 0],
+  v: [0, 1],
+  length: size,
+  width: size,
+});
+
 /** Yaw that turns a box's local X axis along the venue's u (length). */
 export const venueAxisYaw = (venue: Venue) =>
   Math.atan2(-venue.u[1], venue.u[0]);
