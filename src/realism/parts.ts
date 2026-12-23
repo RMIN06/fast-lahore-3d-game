@@ -4,6 +4,7 @@ export const PARTS = [
   'cafe',
   'north',
   'south',
+  'extras',
   'block-A',
   'block-B',
   'block-C',

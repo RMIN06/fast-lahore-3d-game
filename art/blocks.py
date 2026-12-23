@@ -294,7 +294,10 @@ def cream_portal(w, p, st, edge, block):
             top = low + 0.35
             y = -0.62
             f = q.at(0, y - OUTER)
-            plain_zone(f, -a, a, 0, top, bands, slit=s * (a - 0.8))
+            if p.get("grille"):
+                tall_grille(f, 0, -a, a, 0, top, bands)
+            else:
+                plain_zone(f, -a, a, 0, top, bands, slit=s * (a - 0.8))
             for d_ in (-1, 1):
                 q.side(B, d_ * a, y, 3.0, 0, top, d_)
             q.front(B, -a, a, low - 0.6, top, 3.0, back=True); q.front("paint", -a, a, 0, top - 0.3, 0.42, tint("dark"))
@@ -374,7 +377,24 @@ def library_portal(w, p, st, edge, block):
     block_sign(w, p["signSide"] * (hw + rx) / 2, 2.95, y0, p["sign"])
 
 
-# ---------------------------------------------------------------- the modern block
+# ---------------------------------------------------------------- the modern block (id F)
+# Everything painted lands in `wall_f`, glazing in `glass_green` with uv counted in panes (the shader draws the
+# bars), rails in `steel_f`. Storeys are 3.9 m, read off the photos with the teal bands as the ruler.
+CREAM, SHADE, SOFFIT = tint("cream_f"), tint("cream_f", 0.7), tint("cream_f", 0.52)
+BAR, TEAL, SKIRT = tint("frame", 0.9), tint("teal_f"), tint("skirt_f")
+
+
+def glaze(w, pts, y, nx, nz, mat="glass_green"):
+    """Glass polygon (x, z) divided into nx by nz panes."""
+    xs, zs = [p[0] for p in pts], [p[1] for p in pts]
+    x0, z0, sx, sz, k = min(xs), min(zs), max(xs) - min(xs), max(zs) - min(zs), RNG.randrange(40) * 8
+    put(mat, w.m, [(x, y, z) for x, z in pts], (0, -1, 0), 1.0, [((x - x0) / sx * nx + k, (z - z0) / sz * nz) for x, z in pts])
+
+
+def box_glass(w, x0, x1, z0, z1, y, nx, nz):
+    glaze(w, [(x0, z0), (x1, z0), (x1, z1), (x0, z1)], y, nx, nz)
+
+
 def holed(w, mat, x0, x1, z0, z1, y, rects, col):
     """Wall face minus rectangles (x0, x1, z0, z1)."""
     cuts = sorted({z0, z1, *[min(max(v, z0), z1) for q in rects for v in q[2:]]})
@@ -385,205 +405,629 @@ def holed(w, mat, x0, x1, z0, z1, y, rects, col):
         w.front(mat, x, x1, a, b, y, col)
 
 
-BAR = tint("frame", 0.9)
-
-
 def teal(w, x0, x1, z, y):
-    """Thin dark teal band of the modern block."""
-    w.tiles(TURQ, x0, x1, z - 0.1, z + 0.1, y - 0.012, 0.36)
+    """Dark teal tile band of the modern block; the shader draws its pattern."""
+    w.front("paint", x0, x1, z - 0.11, z + 0.11, y - 0.012, TEAL)
 
 
-def stepped_arch(w, mat, pts, z0, y, dx, dy, end, col, dark, n=3):
-    """Arch frame that steps inwards n times. Returns the opening left for the glass."""
-    zs = pts[0][1]
+def teal_side(w, x, y0, y1, z, d):
+    w.side("paint", x + 0.012 * d, y0 - 0.012, y1, z - 0.11, z + 0.11, d, TEAL)
+
+
+def stepped(w, mat, pts, sill, y, dx, dy, end, n, col, dark, foot=0.0, bands=()):
+    """Frame of an opening that steps inwards n times: pts runs from the right springing over the head to the left
+    one. Outer steps reach `foot` lower each, as at the real sills. Returns the opening left for the glass."""
+    zs, floor = pts[0][1], sill - foot * n
     for i in range(n + 1):
-        yy = y + i * dy
+        yy, z = y + i * dy, sill - foot * (n - i)
         to = end if i == n else yy + dy
         reveal(w, mat, pts, yy, to, dark)
-        for s in (-1, 1):
-            w.side(mat, pts[0 if s > 0 else -1][0], yy, to, z0, zs, -s, dark)
+        inner = grow(pts, -dx)
+        for s, k in ((1, 0), (-1, -1)):
+            x = pts[k][0]
+            w.side(mat, x, yy, to, z, zs, -s, dark)
+            for b in bands:
+                if b < zs:
+                    teal_side(w, x, yy, to, b, -s)
+            if i == n:
+                continue
+            a, b_ = sorted((inner[k][0], x))
+            w.front(mat, a, b_, z, zs, to, col)
+            for b in bands:
+                if b < zs:
+                    teal(w, a, b_, b, to)
+            if foot:
+                w.flat(mat, a, b_, y, to, z, 1, col); w.front(mat, a, b_, floor, z, y, col)
+                w.side(mat, inner[k][0], y, to, z, z + foot, s, dark)
         if i < n:
-            inner = grow(pts, -dx)
             strip(w, mat, inner, pts, to, col)
-            for s in (0, -1):
-                w.front(mat, *sorted((inner[s][0], pts[s][0])), z0, zs, to, col)
             pts = inner
+    w.flat(mat, pts[-1][0], pts[0][0], y, end, sill, 1, col)
+    if foot:
+        w.front(mat, pts[-1][0], pts[0][0], floor, sill, y, col)
     return pts
 
 
-def stepped_rect(w, x0, x1, z0, z1, y, dx, dy, end, n=3):
-    """The same for a square window: steps at the sides and the top."""
-    col, dark = tint("cream", 0.95), tint("cream", 0.66)
-    w.flat("paint", x0, x1, y, end, z0, 1, tint("cream", 0.9))
-    for i in range(n + 1):
-        yy = y + i * dy
-        to = end if i == n else yy + dy
-        w.side("paint", x0, yy, to, z0, z1, 1, dark); w.side("paint", x1, yy, to, z0, z1, -1, dark)
-        w.flat("paint", x0, x1, yy, to, z1, -1, tint("cream", 0.5))
-        if i < n:
-            w.front("paint", x0, x0 + dx, z0, z1, to, col); w.front("paint", x1 - dx, x1, z0, z1, to, col)
-            w.front("paint", x0 + dx, x1 - dx, z1 - dx, z1, to, col)
-            x0, x1, z1 = x0 + dx, x1 - dx, z1 - dx
-    return x0, x1, z0, z1
+def frame_of(x0, x1, z1):
+    """Outline of a square opening for `stepped`."""
+    return [(x1, z1 - 0.6), (x1, z1), (x0, z1), (x0, z1 - 0.6)]
 
 
-def window_wall(w, x0, x1, z0, z1, y, nx, nz, lit=0.2):
-    """Big dark glazing with thin bars, one pane per storey so some can light up."""
-    for j in range(nz):
-        pane(w, [(x0, z0 + (z1 - z0) * j / nz), (x1, z0 + (z1 - z0) * j / nz), (x1, z0 + (z1 - z0) * (j + 1) / nz), (x0, z0 + (z1 - z0) * (j + 1) / nz)], y, lit, "glass_green")
-    for i in range(nx + 1):
-        x = x0 + (x1 - x0) * i / nx
-        w.front("paint", max(x0, x - 0.03), min(x1, x + 0.03), z0, z1, y - 0.03, BAR)
-    for j in range(nz * 2 + 1):
-        z = z0 + (z1 - z0) * j / nz / 2
-        w.front("paint", x0, x1, max(z0, z - 0.03), min(z1, z + 0.03), y - 0.026, BAR)
+def hollow(w, x0, x1, z0, z1, y0, y1, col="cream_f"):
+    """Sides, top and floor of a recess."""
+    w.side("paint", x0, y0, y1, z0, z1, 1, tint(col, 0.72)); w.side("paint", x1, y0, y1, z0, z1, -1, tint(col, 0.72))
+    w.flat("paint", x0, x1, y0, y1, z1, -1, tint(col, 0.5)); w.flat("paint", x0, x1, y0, y1, z0, 1, tint(col, 0.9))
 
 
-def cream_reveal(w, x0, x1, z0, z1, y0, y1, col="cream", mat="paint"):
-    c = (lambda k: tint(col, k)) if mat == "paint" else (lambda k: k)
-    w.side(mat, x0, y0, y1, z0, z1, 1, c(0.72)); w.side(mat, x1, y0, y1, z0, z1, -1, c(0.72))
-    w.flat(mat, x0, x1, y0, y1, z1, -1, c(0.5)); w.flat(mat, x0, x1, y0, y1, z0, 1, c(0.9))
+def tube(w, mat, pts, r, n, col=1.0):
+    """Round bar along points, shaded smoothly, open at both ends."""
+    g, rows = smooth_group(), []
+    for i, p in enumerate(pts):
+        d = [(Vector(b) - Vector(a)).normalized() for a, b in zip(pts[max(0, i - 1):i + 1], pts[max(0, i - 1) + 1:i + 2])]
+        t = (d[0] + d[-1]).normalized()
+        side = t.cross(Vector((0, 0, 1)))
+        side = side.normalized() if side.length > 1e-4 else Vector((1, 0, 0))
+        up, k = side.cross(t), 1 / max(0.5, t.dot(d[0]))
+        rows.append([(Vector(p) + side * (r * k * math.cos(math.tau * j / n)) + up * (r * math.sin(math.tau * j / n)), side * math.cos(math.tau * (j + 0.5) / n) + up * math.sin(math.tau * (j + 0.5) / n)) for j in range(n)])
+    for a, b in zip(rows, rows[1:]):
+        for j in range(n):
+            k = (j + 1) % n
+            put(mat, w.m, [a[j][0], a[k][0], b[k][0], b[j][0]], tuple(a[j][1]), col, smooth=g)
 
 
-def modern_wall(w, st, balcony, plan, span=None):
-    top, y, cream = st["top"], OUTER, tint("cream")
-    z0, z1 = st["plinth"], top - 0.55
-    s0, s1 = span or (0.0, w.L)
-    if s0 == 0:  # strips along the whole edge, once
-        w.ledge(top - 0.55, top - 0.2, 1.0, "paint", cream, header=False, under=0.55)
-        w.full(top - 0.2, top, 0.32, "paint", cream)
-        w.front("paint", 0, w.L, top - 0.6, top, 0.05, cream, back=True)
-    a0, a1 = (-0.34 * w.t0 if s0 == 0 else s0), (w.L + 0.34 * w.t1 if s1 == w.L else s1)
-    w.front("paint", a0, a1, 0, z0, -0.34, tint("concrete", 0.8)); w.flat("paint", a0, a1, -0.34, OUTER, z0, 1, tint("concrete"))
-    if not plan:
-        w.front("paint", a0, a1, z0, z1, y, cream)
+def rail(w, pts, h=0.9, every=1.3, bars=4, balls=(), solid_from=None):
+    """Steel rail on a base line of (x, y, z) points: round top bar, thin bars and posts; `balls` = ends with a tall
+    post and a ball. solid_from = height its collider starts at (None: no collider)."""
+    lift = lambda k: [(x, y, z + k) for x, y, z in pts]
+    tube(w, "steel_f", lift(h), 0.028, 6)
+    for i in range(bars):
+        tube(w, "steel_f", lift(0.12 + (h - 0.24) * i / max(1, bars - 1)), 0.009, 3)
+    for k, (a, b) in enumerate(zip(pts, pts[1:])):
+        L = math.dist(a, b)
+        n = max(1, round(L / every))
+        for i in range(n + (k == len(pts) - 2)):
+            x, y, z = (Vector(a).lerp(Vector(b), i / n))
+            end = (k == 0 and i == 0 and 0 in balls) or (i == n and 1 in balls)
+            tube(w, "steel_f", [(x, y, z - 0.03), (x, y, z + h + (0.14 if end else 0))], 0.024 if end else 0.017, 4)
+            if end:
+                lathe(w.at(x, y, z + h + 0.12), "steel_f", [(0.0, 0), (0.042, 0.03), (0.042, 0.06), (0, 0.095)], 6, 1.0, smooth_group())
+        if solid_from is not None:
+            x, z = w.world((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            turn_ = w.at(0, 0, 0, math.atan2(b[1] - a[1], b[0] - a[0]))
+            MAN["solids"].append(solid(x, z, math.dist(a[:2], b[:2]), 0.08, max(a[2], b[2]) + h - solid_from, yaw_of(turn_), solid_from))
+
+
+def cornice(w, st, x0, x1, t0=0.0, t1=0.0, caps=(False, False), base=None):
+    """Two small mouldings, a sloping plaster band that leans out, and a thin lip."""
+    top = base or st["wall"]
+    prof = [(0.30, top - 0.3), (0.37, top - 0.3), (0.37, top - 0.14), (0.44, top - 0.14), (0.44, top), (0.40, top), (1.12, top + 1.2), (1.2, top + 1.2), (1.2, top + 1.45), (-0.05, top + 1.45)]
+    for i, ((a, za), (b, zb)) in enumerate(zip(prof, prof[1:])):
+        col = tint("plaster_f") if i == 5 else SOFFIT if zb == za and b > a else CREAM
+        put("paint", w.m, [(x0 - a * t0, -a, za), (x1 + a * t1, -a, za), (x1 + b * t1, -b, zb), (x0 - b * t0, -b, zb)], (0, -(zb - za), a - b), col)
+    for on, x, d in ((caps[0], x0, -1), (caps[1], x1, 1)):
+        if on:
+            put("paint", w.m, [(x, -o, z) for o, z in prof], (d, 0, 0), tint("plaster_f", 0.85))
+
+
+def plinth(w, st, a0, a1, windows=()):
+    """Black skirting, cream base and small basement windows with bars."""
+    y, z1 = OUTER, st["plinth"]
+    w.front("paint", a0, a1, 0, 0.14, y - 0.03, SKIRT); w.flat("paint", a0, a1, y - 0.03, y, 0.14, 1, SKIRT)
+    holes = [(x - 0.75, x + 0.75, 0.32, 0.9) for x in windows]
+    holed(w, "paint", a0, a1, 0.14, z1, y, holes, CREAM)
+    for a, b, c, d in holes:
+        hollow(w, a, b, c, d, y, y + 0.45); w.front("paint", a, b, c, d, y + 0.45, tint("dark", 0.5))
+        for k in (0.35, 0.7):
+            w.front("steel_f", a, b, c + (d - c) * k - 0.012, c + (d - c) * k + 0.012, y + 0.1)
+
+
+def arch_bay(c, a, st, fine=True, end=0.25, sill=None, door=False):
+    """Tall pointed glass wall in a stepped frame, centred on c, half width a (or left and right half widths)."""
+    al, ar = a if isinstance(a, tuple) else (a, a)
+    z0, zs, rise, y, n = st["plinth"], st["spring"], st["rise"], OUTER, 3 if fine else 2
+    r = min(al, ar) - st["pier"]
+    pts = arc(0, zs, r, rise, 7 if fine else 5, 0.35)
+    cap = zs + rise + 0.3
+    c.front("paint", r, ar, z0, zs, y, CREAM); c.front("paint", -al, -r, z0, zs, y, CREAM)
+    spandrel(c, "paint", -r, r, cap, pts, y, lambda *_: CREAM)
+    c.front("paint", r, ar, zs, cap, y, CREAM); c.front("paint", -al, -r, zs, cap, y, CREAM)
+    c.front("paint", -al, ar, cap, st["wall"], y, CREAM)
+    for z in st["bands"]:
+        teal(c, r, ar, z, y); teal(c, -al, -r, z, y)
+    foot = 0.0 if sill or not fine else 0.16
+    sill = sill or st["sill"]
+    dy = (end - y) / (n + 1)
+    pts = stepped(c, "paint", pts, sill, y, 0.17, dy, end, n, CREAM, SHADE, foot, st["bands"] if fine else ())
+    c.front("paint", -r, r, z0, sill - foot * n, y, CREAM)
+    q = pts[0][0]
+    if not door:
+        glaze(c, [(-q, sill), (q, sill), *pts], end, 5, 9)
         return
-    unit = {"arch": 5.8, "bay": 6.4}
-    margin = 1.2 if s1 - s0 > 15 else 0.6
-    k = (s1 - s0 - 2 * margin) / sum(unit[e] for e in plan)
-    x = s0 + margin
-    w.front("paint", a0, x, z0, z1, y, cream); w.front("paint", s1 - margin, a1, z0, z1, y, cream)
+    # The same glass wall with a walk-through door in the middle.
+    zt, nx, nz, H = sill + OPEN_H + 0.09, 5, 9, max(p[1] for p in pts) - sill
+    uv = lambda x, z: ((x + q) / (2 * q) * nx, (z - sill) / H * nz)
+    for poly in ([(-q, sill), (-OPEN - 0.1, sill), (-OPEN - 0.1, zt), (-q, zt)], [(OPEN + 0.1, sill), (q, sill), (q, zt), (OPEN + 0.1, zt)], [(-q, zt), (q, zt), *pts]):
+        put("glass_green", c.m, [(x, end, z) for x, z in poly], (0, -1, 0), 1.0, [uv(*p) for p in poly])
+
+
+def loggia_bay(c, a, st, fine=True):
+    """Four small windows, an open balcony and a big square window, from the top down."""
+    z0, z1, y, q = st["plinth"], st["wall"], OUTER, a - 0.28
+    b0, b1 = st["balcony"]
+    small = [(-q + 0.15 + (2 * q - 0.3 - 1.0) * i / 3, -q + 0.15 + (2 * q - 0.3 - 1.0) * i / 3 + 1.0, z1 - 3.0, z1 - 1.3) for i in range(4)]
+    mid, sill, head = (-q, q, b1 - 0.15, b1 + 1.8), st["sill"], b0 - 1.0
+    n, foot = (3, 0.16) if fine else (2, 0.0)
+    holed(c, "paint", -a, a, z0, z1, y, [*small, mid, (-q, q, sill - foot * n, head)], CREAM)
+    for h in small:
+        hollow(c, *h, y, 0.0); box_glass(c, *h, 0.0, 1, 1)
+    hollow(c, *mid, y, 0.85); box_glass(c, *mid, 0.85, 6, 1)
+    c.box("paint", -q, q, y - 0.06, y, mid[3], mid[3] + 0.16, CREAM, skip="K")
+    pts = stepped(c, "paint", frame_of(-q, q, head), sill, y, 0.16, 0.11, 0.16, n, CREAM, SHADE, foot, st["bands"][:2] if fine else ())
+    glaze(c, [(pts[-1][0], sill), (pts[0][0], sill), (pts[1][0], pts[1][1]), (pts[2][0], pts[2][1])], 0.16, 6, 5)
+    c.box("paint", -a + 0.04, a - 0.04, -1.25, y, b0, b1, CREAM, skip="K")
+    rail(c, [(-a + 0.1, y, b1), (-a + 0.1, -1.18, b1), (a - 0.1, -1.18, b1), (a - 0.1, y, b1)] if fine else [(-a + 0.1, -1.18, b1), (a - 0.1, -1.18, b1)], 0.8, 1.5 if fine else 2.6, 4 if fine else 2)
+    for z in st["bands"]:
+        teal(c, -a, -q, z, y); teal(c, q, a, z, y)
+
+
+PLAN = {"arch": 6.0, "bay": 6.6}
+
+
+def plan_of(e, west):
+    """Order of arches (a) and loggia bays (b) on a side, and whether it was photographed (next to the brick portal)."""
+    for s in (0, 1):
+        if any(math.dist(e[s], q) < 0.1 for q in west):
+            return ["arch", "arch", "bay"][:: 1 if s else -1], s
+    L = math.dist(*e)
+    return ["bay"] + ["arch", "bay"] * round((L - 7.6) / 12.6), None
+
+
+def modern_wall(w, st, plan, side):
+    """A whole side of arches and loggia bays. side = the end that touches the brick portal (None: neither)."""
+    fine, a0, a1 = side is not None, -0.30 * w.t0, w.L + 0.30 * w.t1
+    g0, g1 = (1.1, 0) if side == 0 else (0, 1.1) if side == 1 else (0, 0)       # the cornice stops short of the brick
+    cornice(w, st, g0, w.L - g1, w.t0 * (g0 == 0), w.t1 * (g1 == 0), (g0 > 0, g1 > 0))
+    w.front("paint", 0, g0, st["wall"], st["top"], OUTER, CREAM); w.front("paint", w.L - g1, w.L, st["wall"], st["top"], OUTER, CREAM)
+    w.front("paint", 0, w.L, st["top"] - 0.6, st["top"], 0.05, CREAM, back=True)
+    margin = 0.5
+    k = (w.L - 2 * margin) / sum(PLAN[e] for e in plan)
+    plinth(w, st, a0, a1, [(i + 0.5) * 3.1 for i in range(int(w.L / 3.1))] if fine else [])
+    w.front("paint", a0, margin, st["plinth"], st["wall"], OUTER, CREAM); w.front("paint", w.L - margin, a1, st["plinth"], st["wall"], OUTER, CREAM)
+    for z in st["bands"]:
+        teal(w, a0, margin, z, OUTER); teal(w, w.L - margin, a1, z, OUTER)
+    backing(w, st, 0, w.L)
+    x = margin
     for e in plan:
-        W = unit[e] * k
-        c = w.at(x + W / 2)
+        W = PLAN[e] * k
+        (arch_bay if e == "arch" else loggia_bay)(w.at(x + W / 2), W / 2, st, fine)
         x += W
-        a = W / 2
-        if e == "arch":
-            r, zs, rise = a - 0.55, 8.4, min(3.8, a * 1.25)
-            pts = arc(0, zs, r, rise, 9, 0.35)
-            for s in (-1, 1):
-                p, q = sorted((s * r, s * a))
-                c.front("paint", p, q, z0, zs, y, cream)
-                for z in st["bands"]:
-                    if z < zs:
-                        teal(c, p, q, z, y)
-            spandrel(c, "paint", -a, a, zs + rise + 0.2, pts, y, lambda *_: cream)
-            c.front("paint", -a, a, zs + rise + 0.2, z1, y, cream)
-            for z in st["bands"]:  # above the springing the pier is what the arch leaves free
-                if zs <= z < zs + rise:
-                    h = max(q[0] for q in pts if q[1] >= z - 0.35) + 0.12
-                    teal(c, h, a, z, y); teal(c, -a, -h, z, y)
-            pts = stepped_arch(c, "paint", pts, 0.1, y, 0.16, 0.16, 0.25, tint("cream", 0.95), tint("cream", 0.64))
-            r, rise = pts[0][0], max(q[1] for q in pts) - zs
-            window_wall(c, -r, r, 0.1, zs, 0.25, 4, 4, 0.12)
-            pane(c, pts, 0.25, 0.0, "glass_green")
-            c.front("paint", -0.03, 0.03, zs, zs + rise * 0.98, 0.22, BAR)
-            for s in (-1, 1):
-                c.front("paint", *sorted((s * r * 0.5 - 0.03, s * r * 0.5 + 0.03)), zs, zs + rise * 0.72, 0.22, BAR)
-        else:
-            q = a - 0.45
-            small = [(-q + i * (2 * q - 0.9) / 3, -q + i * (2 * q - 0.9) / 3 + 0.9, 11.2, 13.2) for i in range(4)]
-            mid, big = (-q, q, 7.35, 10.0), (-q, q, 0.9, 5.3)
-            holed(c, "paint", -a, a, z0, z1, y, [*small, mid, big], cream)
-            for h in small:
-                cream_reveal(c, *h, y, -0.05); window_wall(c, *h, -0.05, 1, 1, 0.35)
-            cream_reveal(c, *mid, y, 0.9); window_wall(c, mid[0], mid[1], 7.35, 10.0, 0.9, 5, 1, 0.35)
-            window_wall(c, *stepped_rect(c, *big, y, 0.15, 0.14, 0.16), 0.16, 4, 2, 0.35)
-            out = -1.3 if balcony else -1.1
-            c.box("paint", -q - 0.1, q + 0.1, out, y, 7.1, 7.38, cream, skip="K")
-            c.box("paint", -q - 0.1, q + 0.1, out, out + 0.1, 7.38, 7.85, tint("cream", 0.95), skip="B")
-            for i in range(6):
-                px = -q + 0.02 + (2 * q - 0.04) * i / 5
-                c.box("paint", px - 0.02, px + 0.02, out + 0.03, out + 0.07, 7.85, 8.25, tint("steel"), skip="KTB")
-            for z in (8.05, 8.25):
-                c.box("paint", -q - 0.1, q + 0.1, out + 0.03, out + 0.07, z, z + 0.04, tint("steel"), skip="KLR")
-            if balcony:
-                c.box("paint", -q * 0.5, q * 0.5, -0.9, y, 3.2, 5.6, cream, skip="K")
-            for z in st["bands"]:
-                teal(c, -a, -q, z, y); teal(c, q, a, z, y)
+
+
+def backing(w, st, x0, x1, z0=0.0):
+    """Sheet behind everything, so hairline cracks between the wall parts never show the sky."""
+    w.front("paint", x0, x1, z0, st["top"] - 0.6, 0.95, CREAM)
+
+
+def corner_panel(w, st, x0, x1, side):
+    """Plain wall with one column of windows inside a stepped frame; the windows stand at the `side` end."""
+    z0, z1, y, bands = st["plinth"], st["wall"], OUTER, st["bands"]
+    f0, f1, head, end = x0 + 0.9, x1 - 0.75, z1 - 0.55, OUTER + 0.24
+    w.front("paint", x0, f0, z0, z1, y, CREAM); w.front("paint", f1, x1, z0, z1, y, CREAM); w.front("paint", f0, f1, head, z1, y, CREAM)
+    pts = stepped(w, "paint", frame_of(f0, f1, head), z0, y, 0.16, 0.08, end, 2, CREAM, SHADE, 0.0, bands)
+    a, b = pts[-1][0], pts[0][0]
+    wa, wb = (b - 1.35, b - 0.05) if side > 0 else (a + 0.05, a + 1.35)
+    rows = [(wa, wb, z - 1.05, z + 1.1) for z in bands] + [(wa, wb, st["wall"] - 2.5, st["wall"] - 0.85)]
+    holed(w, "paint", a, b, z0, pts[1][1], end, rows, CREAM)
+    for h in rows:
+        hollow(w, *h, end, end + 0.14); box_glass(w, *h, end + 0.14, 1, 2)
+    for z in bands:
+        teal(w, x0, f0, z, y); teal(w, f1, x1, z, y); teal(w, a, wa, z, end); teal(w, wb, b, z, end)
+
+
+def corbel(w, x, z, y):
+    """Stepped bracket under a balcony."""
+    for i, (d, h) in enumerate(((1.0, 0.22), (0.68, 0.2), (0.36, 0.2))):
+        w.box("paint", x - 0.19, x + 0.19, y - d, y, z - 0.21 * i - h, z - 0.21 * i, tint("cream_f", 0.86), skip="KT")
+
+
+def balcony_centre(w, st, x0, x1, F):
+    """The middle of the balcony side: two stacked balconies, a strip window above and windows on the terrace."""
+    y, S, top, mid = OUTER, st["storey"], st["top"], (x0 + x1) / 2
+    pts = stepped(w, "paint", frame_of(x0 + 0.35, x1 - 0.35, st["wall"] - 0.1), st["plinth"], y, 0.17, 0.1, 0.05, 2, CREAM, SHADE, 0.0, st["bands"])
+    w.front("paint", x0, x0 + 0.35, st["plinth"], top, y, CREAM); w.front("paint", x1 - 0.35, x1, st["plinth"], top, y, CREAM)
+    w.front("paint", x0 + 0.35, x1 - 0.35, st["wall"] - 0.1, top, y, CREAM)
+    w.box("paint", x0, x1, y - 0.07, 0.05, top - 0.16, top, CREAM, skip="B")
+    w.front("paint", x0, x1, top - 0.6, top, 0.05, CREAM, back=True)
+    for z in st["bands"]:
+        teal(w, x0, x0 + 0.35, z, y); teal(w, x1 - 0.35, x1, z, y)
+    a, b, yb = pts[-1][0], pts[0][0], 0.05
+    f1, f2 = F + S, F + 2 * S
+    # Terrace storey: two wide windows between piers.
+    gap = (b - a - 2 * 3.5) / 3
+    low = [(a + gap, a + gap + 3.5, F + 0.75, F + 3.05), (b - gap - 3.5, b - gap, F + 0.75, F + 3.05)]
+    holed(w, "paint", a, b, st["plinth"], f1 - 0.35, yb, low, CREAM)
+    for h in low:
+        hollow(w, *h, yb, yb + 0.3); box_glass(w, *h, yb + 0.3, 4, 1)
+        rail(w, [(h[0], yb + 0.06, h[2] - 0.05), (h[1], yb + 0.06, h[2] - 0.05)], 0.5, 1.75, 2)
+    for z in st["bands"][:1]:
+        teal(w, a, low[0][0], z, yb); teal(w, low[0][1], low[1][0], z, yb); teal(w, low[1][1], b, z, yb)
+    # Two open storeys behind the balconies.
+    deep = 0.85
+    for f, head in ((f1, f1 + 3.05), (f2, f2 + 2.95)):
+        hollow(w, a, b, f, head, yb, deep)
+        w.front("paint", a, b, f, f + 0.25, deep - 0.01, CREAM); box_glass(w, a + 0.5, b - 0.5, f + 0.05, head - 0.35, deep - 0.02, 8, 1)
+        w.front("paint", a, b, head - 0.35, head, deep - 0.01, SHADE)
+        for x in (a + 0.25, mid, b - 0.25):
+            w.box("paint", x - 0.25, x + 0.25, deep - 0.4, deep, f, head, tint("cream_f", 0.9), skip="KTB")
+    w.front("paint", a, b, f1 + 3.05, f2, yb, CREAM)
+    z2, z3 = f2 + 2.95, st["wall"] - 0.4
+    s0, s1 = z3 - 2.35, pts[1][1] - 0.1
+    holed(w, "paint", a, b, z2, pts[1][1], yb, [(a + 0.12, b - 0.12, s0, s1)], CREAM)
+    hollow(w, a + 0.12, b - 0.12, s0, s1, yb, yb + 0.15); box_glass(w, a + 0.12, b - 0.12, s0, s1, yb + 0.15, 12, 1)
+    for f, wide in ((f1, 0.95), (f2, 0.8)):
+        p, q, out, lo, hi = x0 - wide, x1 + 0.25, -1.75, f - 0.38, f + 0.62
+        w.box("paint", p, q, out, y, lo, hi, CREAM, skip="B"); w.flat("paint", p, q, out, yb, lo, -1, SOFFIT)
+        w.flat("paint", p, q, y, yb, hi - 0.6, 1, CREAM)
+        for x in (x0 - wide + 0.35, mid, x1 - 0.1):
+            corbel(w, x, lo, y)
+        rail(w, [(p + 0.08, y, hi), (p + 0.08, out + 0.08, hi), (q - 0.08, out + 0.08, hi), (q - 0.08, y, hi)], 0.85, 1.3, 5)
+
+
+def balcony_side(block, st):
+    """The side towards the main road (photo set3-24): corner panel, arch with the door, balconies, arch, corner panel."""
+    d, F = block["balconySide"], block["floor"]
+    e, g = orient(d["edge"]), orient(d["wing"])
+    i, j = EDGES.index(e), EDGES.index(g)
+    m, L = wall_matrix(*e)
+    w = Wall(m, L, turn(i), 0.0)
+    m, K = wall_matrix(*g)
+    v = Wall(m, K, 0.0, turn((j + 1) % len(EDGES)))
+    p = next(q for q in block["portals"] if q["id"] == d["portal"])
+    c, a, x1 = centre(p, e, "F"), d["arch"] / 2, d["centre"]
+    left = c - a
+    arch_bay(w.at(c), (a, x1 - c), st, True, -0.02, F + 0.02, True); open_doorway(w.at(c), F, -0.02); threshold(w.at(c), OPEN + 0.3, OUTER - 0.05, F)
+    lx, lz = w.world(c, OUTER - 1.2)
+    MAN["lamps"].append([round(lx, 2), round(F + 3.1, 2), round(lz, 2)])
+    corner_panel(w, st, 0, left, 1); balcony_centre(w, st, x1, L, F)
+    plinth(w, st, -0.30 * w.t0, L, [2.4]); w.front("paint", -0.30 * w.t0, 0, st["plinth"], st["wall"], OUTER, CREAM)
+    cornice(w, st, 0, x1, w.t0, 0.0, (False, True)); w.front("paint", 0, x1, st["top"] - 0.6, st["top"], 0.05, CREAM, back=True)
+    # West part, a little further back: the return wall of the jog, the second arch and the other corner panel.
+    b = d["arch"] / 2 + 0.1
+    q = v.m.inverted() @ w.m @ Vector((L, OUTER, 0))
+    for z0, z1, o, col in ((0, st["top"], 0, tint("cream_f", 0.92)), *((z - 0.11, z + 0.11, 0.012, TEAL) for z in st["bands"])):
+        v.quad("paint", [(q.x + o, q.y - o, z0), (o, OUTER, z0), (o, OUTER, z1), (q.x + o, q.y - o, z1)], (1, 0, 0), col, [(q.y, z0), (OUTER, z0), (OUTER, z1), (q.y, z1)])
+    arch_bay(v.at(b), b, st, True, 0.1, F + 0.02)
+    double_door(v.at(b), 0, F + 0.02, 1.7, 2.35, 0.05)
+    corner_panel(v, st, 2 * b, K, -1)
+    plinth(v, st, 0, K + 0.30 * v.t1, [2 * b + 2.6, 2 * b + 4.9]); v.front("paint", K, K + 0.30 * v.t1, st["plinth"], st["wall"], OUTER, CREAM)
+    cornice(v, st, 0, K, 0.0, v.t1, (True, False)); v.front("paint", 0, K, st["top"] - 0.6, st["top"], 0.05, CREAM, back=True)
+    for z in st["bands"]:
+        teal(w, -0.30 * w.t0, 0, z, OUTER); teal(v, K, K + 0.30 * v.t1, z, OUTER)
+    for s, x in ((w, left - 0.38), (v, 2 * b + 0.42)):
+        block_sign(s, x, F + 2.35, OUTER, block["sign"])
+        camera_notice(s, x, F + 2.8, OUTER)
+    backing(w, st, 0, c - 2.6); backing(w, st, c + 2.6, L); backing(w, st, c - 2.6, c + 2.6, F + 3.4); backing(v, st, 0, K)
+    terrace(w, v, block, st)
+
+
+def surface(w, mat, pts, col=1.0, up=1):
+    put(mat, w.m, pts, (0, 0, up), col)
+
+
+def walkable(w, pts, y):
+    MAN["walk"].append({"polygon": [[round(v, 3) for v in w.world(*p[:2])] for p in pts], "y": round(y, 3)})
+
+
+def low_wall(w, pts, t, z0=0.0, base=0.0, col=None, closed=(True, True)):
+    """Cream wall of thickness t along (x, y, top) points; its outside is on the right of the direction of travel."""
+    col, up = col or CREAM, Vector((0, 0, 1))
+    dirs = [(Vector(b) - Vector(a)).to_2d().normalized() for a, b in zip(pts, pts[1:])]
+    inner = []
+    for i, p in enumerate(pts):
+        a, b = dirs[max(0, i - 1)], dirs[min(i, len(dirs) - 1)]
+        m = (a + b).normalized()
+        m = Vector((-m.y, m.x)) * (t / max(0.4, m.dot(a)))
+        inner.append((p[0] + m.x, p[1] + m.y, p[2]))
+    for i, d in enumerate(dirs):
+        a, b, p, q = pts[i], pts[i + 1], inner[i], inner[i + 1]
+        n = (d.y, -d.x, 0)
+        put("paint", w.m, [(*a[:2], z0), (*b[:2], z0), b, a], n, col); put("paint", w.m, [(*p[:2], z0), (*q[:2], z0), q, p], (-n[0], -n[1], 0), col)
+        put("paint", w.m, [a, b, q, p], (0, 0, 1), tint("cream_f", 1.04))
+        k = Vector((n[0], n[1])) * 0.02
+        put("paint", w.m, [(a[0] + k.x, a[1] + k.y, z0), (b[0] + k.x, b[1] + k.y, z0), (b[0] + k.x, b[1] + k.y, z0 + 0.14), (a[0] + k.x, a[1] + k.y, z0 + 0.14)], n, SKIRT)
+        x, z = w.world((a[0] + q[0]) / 2, (a[1] + q[1]) / 2)
+        MAN["solids"].append(solid(x, z, math.dist(a[:2], b[:2]), t, max(a[2], b[2]) - base, yaw_of(w.at(0, 0, 0, math.atan2(d.y, d.x))), base))
+    for on, k, s in ((closed[0], 0, -1), (closed[1], -1, 1)):
+        if on:
+            a, b, d = pts[k], inner[k], dirs[k] * s
+            put("paint", w.m, [(*a[:2], z0), (*b[:2], z0), b, a], (d.x, d.y, 0), col)
+    return inner
+
+
+def ramp_floor(w, left, right, F, foot, steps=0.05):
+    """Sloping floor between two plan lines, high at the start; flat strips for the feet. left/right: ((x, y), (x, y))."""
+    (a, b), (p, q) = left, right
+    surface(w, "marble", [(*a, F), (*p, F), (*q, foot), (*b, foot)], 0.8)
+    n = max(1, math.ceil((F - foot) / steps))
+    at = lambda s, t, k: (s[0] + (t[0] - s[0]) * k, s[1] + (t[1] - s[1]) * k)
+    for i in range(n):
+        k0, k1 = i / n, (i + 1) / n
+        walkable(w, [at(a, b, k0), at(p, q, k0), at(p, q, k1), at(a, b, k1)], F + (foot - F) * (i + 0.5) / n)
+
+
+def flight(w, x0, y0, y1, F, foot, n, tread, d=1, sides=(True, True)):
+    """n equal steps down from height F at x0 along x (d = direction), y0 < y1; black zigzag skirting on the free sides."""
+    rise = (F - foot) / n
+    for i in range(n):
+        x, z = x0 + d * tread * i, F - rise * (i + 1)
+        w.side("marble", x, y0, y1, z, z + rise, d, 0.8)
+        w.side("marble", x + d * 0.025, y0, y1, z + rise - 0.04, z + rise, d, 1.0); w.flat("marble", *sorted((x, x + d * 0.025)), y0, y1, z + rise, 1, 1.0)
+        if i == n - 1:
+            break
+        a, b = sorted((x, x + d * tread))
+        w.flat("marble", a, b, y0, y1, z, 1, 1.0)
+        walkable(w, [(a, y0), (b, y0), (b, y1), (a, y1)], z)
+        for on, y, s in ((sides[0], y0, -1), (sides[1], y1, 1)):
+            if on:
+                w.front("paint", a, b, 0, z, y, CREAM, back=s > 0)
+                w.front("paint", a, b, max(0, z - rise - 0.02), z, y + s * 0.012, SKIRT, back=s > 0)
+    return x0 + d * tread * (n - 1)
+
+
+def terrace(w, v, block, st):
+    """Raised terraces before the two arches (photo set3-24): the long ramp comes up behind a low curved wall, wide
+    steps stand at both ends and the middle stays open down to the yard. x along the wall w."""
+    d, F = block["terrace"], block["floor"]
+    yard, depth, kerb, wt = d["yard"], d["depth"], 0.12, 0.2
+    x0, (n0, n1), s1 = d["from"], d["gap"], d["to"]
+    into = w.m.inverted() @ v.m
+    loc = lambda x, y: tuple((into @ Vector((x, y, 0))).to_2d())      # a point of the west wall seen from w
+    yo = (v.m.inverted() @ w.m @ Vector((loc(s1, 0)[0], -depth, 0))).y
+    end_in, end_out = loc(s1, OUTER), loc(s1, yo)
+    top_x, foot_x, out = d["rampTop"], d["rampFoot"], depth + d["lane"]
+    floors = [[(x0, -depth), (n0, -depth), (n0, OUTER), (x0, OUTER)], [(n1, -depth), end_out, end_in, loc(0, OUTER), (n1, OUTER)],
+              [(x0, -out), (top_x, -out), (top_x, -depth), (x0, -depth)]]
+    for t in floors:
+        surface(w, "marble", [(x, y, F + 0.003) for x, y in t]); walkable(w, t, F)
+    # Front walls with a kerb and small basement windows, and a rail along every edge.
+    for line in ([(top_x, -depth), (n0, -depth), (n0, OUTER)], [(n1, OUTER), (n1, -depth), end_out]):
+        for a, b in zip(line, line[1:]):
+            q, S = w.at(*a, 0, math.atan2(b[1] - a[1], b[0] - a[0])), math.dist(a, b)
+            holes = [(S * k - 0.7, S * k + 0.7, 0.42, 0.85) for k in ((0.25, 0.5, 0.75) if S > 9 else (0.3, 0.7) if S > 4 else ())]
+            holed(q, "paint", 0, S, 0, F, 0, holes, CREAM)
+            for h in holes:
+                hollow(q, *h, 0, 0.4); q.front("paint", *h, 0.4, tint("dark", 0.5))
+            q.box("paint", 0, S, -0.03, 0.14, F, F + kerb, CREAM, skip="B"); q.flat("paint", 0, S, -0.03, 0, F, -1, SOFFIT)
+        side = [(0, 0.055) if a[0] != b[0] else (-0.055 if a[0] == n0 else 0.055, 0) for a, b in zip(line, line[1:])]
+        off = [side[0], (side[0][0] + side[1][0], side[0][1] + side[1][1]), side[1]]
+        rail(w, [(x + o[0], y + o[1], F + kerb) for (x, y), o in zip(line, off)], 0.8, 1.35, 4, (0, 1), F)
+    # Long ramp, its rail, and the floor of the lane and of the open middle.
+    ramp_floor(w, ((top_x, -out), (foot_x, -out)), ((top_x, -depth), (foot_x, -depth)), F, yard)
+    level = lambda x: F + (yard - F) * min(1.0, max(0.0, (x - top_x) / (foot_x - top_x)))
+    put("paint", w.m, [(n0, -depth, 0), (foot_x, -depth, 0), (foot_x, -depth, yard), (n0, -depth, level(n0))], (0, 1, 0), CREAM)
+    rail(w, [(top_x + 0.1, -depth - 0.09, level(top_x)), (foot_x, -depth - 0.09, yard)], 0.85, 1.35, 4, (0, 1), 0.0)
+    end = loc(d["laneEnd"], yo)
+    surface(w, "marble", [(foot_x, -out, yard + 0.012), (end[0], -out, yard + 0.012), (end[0], -depth, yard + 0.012), (foot_x, -depth, yard + 0.012)])
+    surface(w, "marble", [(n0, -depth, yard + 0.008), (n1, -depth, yard + 0.008), (n1, OUTER, yard + 0.008), (n0, OUTER, yard + 0.008)])
+    # Outer wall: level along the lane, higher beside the landing, curved towards the steps at its end.
+    low, r, oy, bend = d["wallTop"], d["curve"], -out - wt, end[0]
+    meet = top_x + (F + kerb - low) / (F - yard) * (foot_x - top_x)
+    wall = [(x0, oy, F + kerb), (top_x, oy, F + kerb), (meet, oy, low),
+            *[(bend + r * math.sin(t), oy + r - r * math.cos(t), low) for t in (math.radians(d["curveTurn"]) * i / 7 for i in range(8))]]
+    low_wall(w, wall, wt)
+    rail(w, [(x + (0.06 if i == 0 else 0), y + 0.1, z) for i, (x, y, z) in enumerate(wall)], 0.85, 1.35, 4, (0, 1), 0.0)
+    # Steps at both ends and the short ramp down along the wall.
+    n, tread, ramp = d["steps"], d["tread"], d["sideRamp"]
+    ye = OUTER - 0.3
+    yi = ye - ramp["width"]
+    flight(w, x0, -out, OUTER, F, yard, n, tread, -1, (True, False))
+    rail(w, [(x0 - tread * (n - 1), OUTER - 0.12, yard + 0.15), (x0 - 0.05, OUTER - 0.12, F)], 0.85, 1.05, 3, (0, 1))
+    foot = flight(v, s1, yo, yi - 0.12, F, yard, n, tread, 1, (True, False))
+    rail(v, [(s1 + 0.05, yo + 0.07, F), (foot, yo + 0.07, yard + 0.15)], 0.85, 1.05, 3, (0, 1), 0.0)
+    far_x = ramp["foot"]
+    ramp_floor(v, ((s1, yi), (far_x, yi)), ((s1, ye), (far_x, ye)), F, yard)
+    sides(v, s1, far_x, yi - 0.12, yi, F, yard)
+    v.quad("paint", [(s1, ye, 0), (far_x, ye, 0), (far_x, ye, yard), (s1, ye, F)], (0, 1, 0), CREAM)
+    v.quad("marble", [(s1, ye, F), (far_x, ye, yard), (far_x, OUTER, yard), (s1, OUTER, F)], (0, 0, 1))
+    rail(v, [(s1, yi - 0.06, F + 0.06), (far_x, yi - 0.06, yard + 0.06)], 0.85, 1.2, 4, (0, 1), 0.0)
+    rail(v, [(s1, ye - 0.04, F), (far_x, ye - 0.04, yard)], 0.85, 1.2, 4, (0, 1), 0.0)
+    # Planter with a small palm beside the steps.
+    px, py = d["planter"]
+    q, h = w.at(px, -py), 0.42
+    q.box("block_brick", -0.8, 0.8, -0.8, 0.8, 0, h, 0.9, skip="TB"); q.flat("paint", -0.8, 0.8, -0.8, 0.8, h, 1, tint("dark", 1.6))
+    x, z = q.world(0, 0)
+    MAN["solids"].append(solid(x, z, 1.6, 1.6, 1.0, yaw_of(q)))
+    MAN["plants"] += [{"kind": k, "x": round(x + dx, 2), "z": round(z, 2), "y": h, "s": s} for k, dx, s in (("cycad", 0, 1.0), ("ladypalm", 0.35, 0.5))]
+
+
+def sides(w, x0, x1, y0, y1, F, foot):
+    """Sloping cream wall (y0 to y1 thick) beside a ramp that runs from F at x0 to `foot` at x1."""
+    hi, lo, d = F + 0.06, foot + 0.06, 1 if x1 > x0 else -1
+    w.quad("paint", [(x0, y0, 0), (x1, y0, 0), (x1, y0, lo), (x0, y0, hi)], (0, -1, 0), CREAM)
+    w.quad("paint", [(x0, y0, hi), (x1, y0, lo), (x1, y1, lo), (x0, y1, hi)], (0, 0, 1), CREAM)
+    w.quad("paint", [(x0, y1, 0), (x1, y1, 0), (x1, y1, lo), (x0, y1, hi)], (0, 1, 0), CREAM)
+    w.quad("paint", [(x0, y0 - 0.02, 0), (x1, y0 - 0.02, 0), (x1, y0 - 0.02, 0.1), (x0, y0 - 0.02, 0.14)], (0, -1, 0), SKIRT)
+    w.side("paint", x1, y0, y1, 0, lo, d, CREAM)
+
+
+def entrance_steps(w, block, d):
+    """Platform before the brick portal with wide steps and a ramp down along the front on each side."""
+    F, half, (y0, y1) = block["floor"], d["half"], d["platform"]
+    yard, n, tread, (rw, rl) = d["yard"], d["steps"], d["tread"], d["ramp"]
+    w.flat("marble", -half, half, y1, y0, F + 0.003)
+    walkable(w, [(-half, y1), (half, y1), (half, y0), (-half, y0)], F)
+    foot = flight(w.at(0, y1, 0, -math.pi / 2), 0, -half, half, F, yard, n, tread)
+    yi, yo = y1 + 0.16 + rw, y1 + 0.16
+    for s in (-1, 1):
+        rail(w, [(s * (half - 0.07), y1 - 0.02, F), (s * (half - 0.07), y1 - foot, yard + 0.15)], 0.85, 1.05, 3, (0, 1), 0.0)
+        a, b = s * half, s * (half + rl)
+        ramp_floor(w, ((a, yo), (b, yo)), ((a, yi), (b, yi)), F, yard)
+        for y in (y1, yi):
+            sides(w, a, b, y, y + 0.16, F, yard)
+            rail(w, [(a, y + 0.08, F + 0.06), (b, y + 0.08, yard + 0.06)], 0.85, 1.15, 4, (0, 1), 0.0)
 
 
 def modern_portal(w, p, st, edge, block):
     """Red brick mass with a segmental glass arch and nested square frames."""
-    H, hw, y0 = p["height"], p["half"], -1.15
-    r, zs, rise = hw - 1.45, 11.2, 4.7
-    pts = [(r * math.cos(math.pi * i / 24), zs + rise * math.sin(math.pi * i / 24) ** 0.86) for i in range(25)]
+    H, hw, y0, F = p["height"], p["half"], -1.15, block["floor"]
+    r, zs, rise = hw - 1.45, p["spring"], p["rise"]
+    pts = [(r * math.cos(math.pi * i / 20), zs + rise * math.sin(math.pi * i / 20) ** 0.86) for i in range(21)]
+    bands = st["bands"]
     for s in (-1, 1):
         a, b = sorted((s * r, s * hw))
         w.front(B, a, b, 0, zs, y0); w.side(B, s * hw, y0, 5.0, 0, H, s)
-        for z in st["bands"]:
-            teal(w, a, b, z, y0); w.tiles_side(TURQ, s * (hw + 0.012), y0, 1.0, z - 0.1, z + 0.1, s, 0.36)
+        for z in bands:
+            teal(w, a, b, z, y0); teal_side(w, s * hw, y0, 1.0, z, s)
     spandrel(w, B, -hw, hw, H - 0.6, pts, y0)
     strip(w, B, pts, grow(pts, 2 * HEADER), y0 - 0.02, 0.92)
-    pts = stepped_arch(w, B, pts, 0, y0, 0.2, 0.3, 0.3, 0.9, 0.58)
-    r, rise = pts[0][0], pts[12][1] - zs
+    sill = F + 0.4
+    pts, deep = stepped(w, B, pts, F - 0.1, y0, 0.2, 0.3, 0.45, 3, 0.9, 0.58, 0.0, bands), 0.45
+    r = pts[0][0]
     w.front(B, -hw, hw, H - 0.6, H, y0 - 0.08, 0.95, header=H - 0.6); w.flat(B, -hw, hw, y0 - 0.08, y0, H - 0.6, -1, 0.5)
     w.front(B, -hw, hw, st["top"] - 1, H, 5.0, back=True); w.flat("paint", -hw, hw, y0 - 0.08, 5.0, H, 1, tint("roof"))
-    put("glass_green", w.m, [(x, 0.3, z) for x, z in [(-r, 0), (r, 0), *pts]], (0, -1, 0))
-    for i in range(-6, 7):
-        x = r * i / 6.5
-        w.front("paint", x - 0.03, x + 0.03, 0, zs + rise * max(0.05, 1 - (x / r) ** 2) ** 0.43 - 0.05, 0.27, BAR)
-    for z in (13.6, 14.7):
-        h = min((abs(q[0]) for q in pts if q[1] <= z), default=r)
-        w.front("paint", -h, h, z - 0.03, z + 0.03, 0.274, BAR)
-    # Inner brick block with stepped square frames.
-    h1, t1, yb = r - 0.45, 13.0, y0 + 0.25
-    frames = [(h1, t1), (h1 - 1.0, t1 - 0.95), (h1 - 1.9, t1 - 1.9), (3.1, 8.9)]
-    w.side(B, -h1, yb, 0.3, 0, t1, -1, 0.7); w.side(B, h1, yb, 0.3, 0, t1, 1, 0.7); w.flat(B, -h1, h1, yb, 0.3, t1, 1)
+    w.front(B, -r, r, F - 0.1, sill, deep - 0.02, 0.85)
+    glaze(w, [(-r, sill), (r, sill), *pts], deep, 12, 11)
+    # Inner brick block with stepped square frames round the loggia and the doors.
+    t1, yb, (lo, hi) = p["inner"], y0 + 0.25, p["loggia"]
+    h1 = r - 0.45
+    frames = [(h1, t1), (h1 - 1.0, t1 - 1.0), (h1 - 1.9, t1 - 1.95), (3.1, hi)]
+    w.side(B, -h1, yb, deep, 0, t1, -1, 0.7); w.side(B, h1, yb, deep, 0, t1, 1, 0.7); w.flat(B, -h1, h1, yb, deep, t1, 1)
+    for s in (-1, 1):
+        for z in bands:
+            teal_side(w, s * h1, yb, deep, z, s)
     for i, ((h, t), (h2, t2)) in enumerate(zip(frames, frames[1:])):
-        yk = yb + i * 0.3
-        col = 1.0 - 0.09 * i
+        yk, col = yb + i * 0.3, 1.0 - 0.07 * i
         w.front(B, -h, -h2, 0, t2, yk, col); w.front(B, h2, h, 0, t2, yk, col)
         w.front(B, -h, h, t2, t2 + 2 * HEADER, yk, col, header=t2); w.front(B, -h, h, t2 + 2 * HEADER, t, yk, col)
-        for z in st["bands"]:
+        yn = yk + (0.3 if i < 2 else 0.6)
+        for z in bands:
             if z < t2:
-                teal(w, -h, -h2, z, yk); teal(w, h2, h, z, yk)
-        yn = yk + (0.3 if i < 2 else 0.9)
+                teal(w, -h, -h2, z, yk); teal(w, h2, h, z, yk); teal_side(w, -h2, yk, yn, z, 1); teal_side(w, h2, yk, yn, z, -1)
         for s in (-1, 1):
             w.side(B, s * h2, yk, yn, 0, t2, -s, 0.6)
         w.flat(B, -h2, h2, yk, yn, t2, -1, 0.42)
-    yk = yb + 0.6
-    yg = yk + 0.9
-    window_wall(w, -3.1, 3.1, 6.1, 8.9, yg, 4, 1, 0.6)
-    w.box("paint", -3.1, 3.1, yk + 0.05, yg, 5.6, 6.1, tint("cream"), skip="KLR")
-    for z in (6.35, 6.6, 6.85, 7.05):
-        w.box("paint", -3.1, 3.1, yk + 0.1, yk + 0.14, z, z + 0.045, tint("steel"), skip="KLR")
-    for i in range(7):
-        x = -3.05 + 6.1 * i / 6
-        w.box("paint", x - 0.025, x + 0.025, yk + 0.09, yk + 0.14, 6.1, 7.08, tint("steel"), skip="KTB")
-    d = p["door"]
-    window_wall(w, -3.1, -d / 2 - 0.07, 0, 2.5, yg, 2, 1, 0.5); window_wall(w, d / 2 + 0.07, 3.1, 0, 2.5, yg, 2, 1, 0.5)
-    window_wall(w, -3.1, 3.1, 2.5, 5.6, yg, 5, 1, 0.5)
-    double_door(w, 0, 0, d, 2.43, yg - 0.04)
-    block_sign(w, p["signSide"] * (h1 - 0.5), 3.1, yb, p["sign"])
-    MAN["lamps"] += [lantern(w, s * (h1 - 0.5), 3.9, yb) for s in (-1, 1)]
+    yk, yg = yb + 0.6, yb + 1.2
+    box_glass(w, -3.1, 3.1, lo, hi, yg, 6, 1)
+    for x in (-1.55, 1.55):
+        w.box("paint", x - 0.16, x + 0.16, yg - 0.3, yg, lo, hi, tint("maroon_f"), skip="KTB")
+    w.box("paint", -3.1, 3.1, yk + 0.05, yg, lo - 0.55, lo, tint("maroon_f"), skip="KLR")
+    rail(w, [(-3.08, yk + 0.12, lo), (3.08, yk + 0.12, lo)], 0.95, 1.2, 4)
+    d, zt = p["door"], F + 2.5
+    box_glass(w, -3.1, -d / 2 - 0.07, F, zt, yg, 2, 1); box_glass(w, d / 2 + 0.07, 3.1, F, zt, yg, 2, 1)
+    box_glass(w, -3.1, 3.1, zt, lo - 0.55, yg, 6, 3)
+    double_door(w, 0, F, d, 2.43, yg - 0.04)
+    w.flat("marble", -3.1, 3.1, yk - 0.6, yg, F + 0.004)
+    block_sign(w, p["signSide"] * (h1 - 0.5), F + 2.3, yb, p["sign"])
+    MAN["lamps"] += [lantern(w, s * (h1 - 0.5), F + 3.2, yb) for s in (-1, 1)]
+    entrance_steps(w, block, block["entrance"])
 
 
-def side_door(w, p, F):
-    """Plain glazed entrance with a flat canopy; the wall leaves x within +-2.2 free for it."""
-    y, z1, t = OUTER - 0.05, F + OPEN_H + 0.09, F + 3.3
-    for s in (-1, 1):
-        w.box("paint", *sorted((s * (OPEN + 0.1), s * 2.2)), y, -0.02, 0, t, tint("trim"), skip="KB")
-    w.front("paint", -OPEN - 0.1, OPEN + 0.1, z1, t, y, tint("trim")); w.flat("paint", -OPEN - 0.1, OPEN + 0.1, y, -0.02, z1, -1, tint("trim", 0.6))
-    open_doorway(w, F, -0.02)
-    threshold(w, OPEN + 0.3, y, F)
-    w.box("paint", -2.6, 2.6, y - 1.7, y, t, t + 0.25, tint("trim"), skip="K")
-    lx, lz = w.world(0, y - 0.8)
-    MAN["lamps"].append([round(lx, 2), round(F + 3.1, 2), round(lz, 2)])
+def top_storey(block, st, coarse=False):
+    """Set-back storey on the roof behind the balcony side, with its own cornice."""
+    d = block["topStorey"]
+    m, L = wall_matrix(*orient(block["balconySide"]["edge"]))
+    base, (x0, x1), (y0, y1) = st["top"] - 0.6, d["along"], d["back"]
+    wall, W, D = d["wall"], x1 - x0, y1 - y0
+    f = Wall(m, L).at(x0, y0)
+    for k, (S, x, y) in enumerate(((W, 0, 0), (D, W, 0), (W, W, D), (D, 0, D))):
+        q = f.at(x, y, 0, k * math.pi / 2)
+        q.L = S
+        windows = [] if k == 2 else [S * (i + 0.5) / d["windows"][k % 2] for i in range(d["windows"][k % 2])]
+        rows = [(x - 0.8, x + 0.8, wall - 2.3, wall - 0.75) for x in windows]
+        if coarse:
+            q.front("paint", 0, S, base, wall, 0, CREAM)
+            for h in rows:
+                box_glass(q, *h, -0.03, 2, 1)
+        else:
+            holed(q, "paint", 0, S, base, wall, 0, rows, CREAM)
+            for h in rows:
+                hollow(q, *h, 0, 0.15); box_glass(q, *h, 0.15, 2, 1)
+        prof = [(0, wall), (0.75, wall + 0.9), (0.82, wall + 1.1)] if coarse else [(0, wall - 0.12), (0.12, wall - 0.12), (0.12, wall), (0.75, wall + 0.9), (0.82, wall + 0.9), (0.82, wall + 1.1)]
+        for i, ((a, za), (b, zb)) in enumerate(zip(prof, prof[1:])):
+            put("paint", q.m, [(-a, -a, za), (S + a, -a, za), (S + b, -b, zb), (-b, -b, zb)], (0, -(zb - za), a - b), tint("plaster_f") if b - a > 0.5 else CREAM)
+    f.flat("paint", -0.82, W + 0.82, -0.82, D + 0.82, wall + 1.1, 1, tint("roof"))
+
+
+def finish_modern():
+    """The modern block's own materials: painted parts get the plaster look of `wall_f`."""
+    STORE["wall_f"] = STORE.pop("paint")
+    if "door" in STORE:  # the exporter turns v upside down, the door shader measures it from the floor
+        STORE["door"].uvs = [(u, 1 - v) for u, v in STORE["door"].uvs]
+
+
+def build_modern(block, st):
+    d = block["balconySide"]
+    own = [orient(d[k]) for k in ("edge", "wing", "jog")]
+    west = next(p for p in block["portals"] if p["kind"] == "modern")
+    front = orient(west["edge"])
+    for i, e in enumerate(EDGES):
+        m, L = wall_matrix(*e)
+        w = Wall(m, L, turn(i), turn((i + 1) % len(EDGES)))
+        if e == front:
+            modern_portal(w.at(L / 2), west, st, L, block)
+            for a, b in ((0, L / 2 - west["half"]), (L / 2 + west["half"], L)):
+                w.front("paint", a, b, 0, st["top"], OUTER, CREAM)
+        elif e not in own:
+            modern_wall(w, st, *plan_of(e, front))
+    balcony_side(block, st)
+
+
+def far_modern(block, st):
+    """The modern block from far away: wall, sloping cornice, glass shapes, brick portal, terrace and top storey."""
+    top, wall, d, F = st["top"], st["wall"], block["balconySide"], block["floor"]
+    portal = next(p for p in block["portals"] if p["kind"] == "modern")
+    own, bay = orient(d["edge"]), orient(d["wing"])
+    arch = lambda w, c, r, z0, n=3: put("glass_green", w.m, [(c + x, -0.34, z) for x, z in [(-r, z0), (r, z0), *arc(0, st["spring"], r, st["rise"], n)]], (0, -1, 0), 1.0, [((x + r) / r * 2.5, (z - z0) / 1.4) for x, z in [(-r, z0), (r, z0), *arc(0, st["spring"], r, st["rise"], n)]])
+    glass = lambda w, *q: box_glass(w, *q, -0.34, max(1, round((q[1] - q[0]) / 1.1)), max(1, round((q[3] - q[2]) / 1.5)))
+    for i, e in enumerate(EDGES):
+        m, L = wall_matrix(*e)
+        w = Wall(m, L, turn(i), turn((i + 1) % len(EDGES)))
+        w.full(0, top, 0.30, "paint", CREAM); w.front("paint", 0, L, top - 0.6, top, 0.05, CREAM, back=True)
+        for z in st["bands"]:
+            w.full(z - 0.11, z + 0.11, 0.32, "paint", TEAL)
+        if e == orient(portal["edge"]):
+            far_portal(w.at(L / 2), portal, st, block)
+            continue
+        c0, c1 = 0.0, d["centre"] if e == own else L
+        if L < 9:
+            continue
+        for (a, za, b, zb, col) in ((0.3, wall, 1.12, wall + 1.2, tint("plaster_f")), (1.12, wall + 1.2, 1.2, wall + 1.45, CREAM), (1.2, wall + 1.45, -0.05, wall + 1.45, CREAM)):
+            put("paint", w.m, [(c0 - a * w.t0, -a, za), (c1 + a * w.t1, -a, za), (c1 + b * w.t1, -b, zb), (c0 - b * w.t0, -b, zb)], (0, za - zb, a - b), col)
+        if e == own:
+            c = centre(next(p for p in block["portals"] if p["id"] == d["portal"]), e, "F")
+            arch(w, c, d["arch"] / 2 - 1.1, F)
+            for z in st["bands"]:
+                glass(w, c - 5.3, c - 4.0, z - 1.05, z + 1.1)
+            a, b = d["centre"] + 0.8, L - 0.8
+            glass(w, a, b, wall - 2.7, wall - 0.4)
+            for f in (F + st["storey"], F + 2 * st["storey"]):
+                glass(w, a + 0.4, b - 0.4, f + 0.62, f + 2.7); w.box("paint", a - 1.5, b + 0.9, -1.75, -0.3, f - 0.38, f + 0.62, CREAM, skip="K")
+            glass(w, a + 0.4, a + 3.9, F + 0.75, F + 3.05); glass(w, b - 3.9, b - 0.4, F + 0.75, F + 3.05)
+            t = block["terrace"]
+            w.box("paint", t["from"], t["gap"][0], -t["depth"], -0.3, 0, F, CREAM, skip="KB")
+            w.box("paint", t["gap"][1], L + t["to"], -t["depth"], 1.4, 0, F, CREAM, skip="KB")
+            w.box("paint", t["from"], L + t["laneEnd"], -t["depth"] - t["lane"] - 0.2, -t["depth"] - t["lane"], 0, t["wallTop"], CREAM, skip="B")
+        elif e == bay:
+            arch(w, d["arch"] / 2 + 0.1, d["arch"] / 2 - 1.1, F)
+            for z in st["bands"]:
+                glass(w, d["arch"] + 1.4, d["arch"] + 2.7, z - 1.05, z + 1.1)
+        else:
+            plan, x = plan_of(e, orient(portal["edge"]))[0], 0.5
+            k = (L - 1.0) / sum(PLAN[q] for q in plan)
+            for q in plan:
+                W, a = PLAN[q] * k, PLAN[q] * k / 2 - 1.05
+                x += W
+                if q == "arch":
+                    arch(w, x - W / 2, a, st["sill"])
+                    continue
+                c, (b0, b1) = x - W / 2, st["balcony"]
+                glass(w, c - a, c + a, st["sill"], b0 - 1.0); glass(w, c - a, c + a, b1, b1 + 1.7); glass(w, c - a, c + a, wall - 3.0, wall - 1.3)
+                w.box("paint", c - a - 0.4, c + a + 0.4, -1.25, -0.3, b0, b1, CREAM, skip="K")
+    top_storey(block, st, True)
 
 
 def porch_door(w, p, st, edge, block):
-    """Plain wooden doorway in a brick wall below a porch roof: no canopy of its own, one step up."""
+    """Plain wooden doorway in a brick wall below a porch roof: no canopy of its own, a few steps up."""
     F, half, top = block["floor"], p["half"], st["registers"][-1]["z"][1]
     z = F + OPEN_H + 0.09
     for s in (-1, 1):
@@ -598,6 +1042,13 @@ def porch_door(w, p, st, edge, block):
         w.side("marble", s * half, front, 0.05, 0, F, s, 0.85)
     w.flat("marble", -half, half, front, 0.05, F + 0.003)
     MAN["walk"].append({"polygon": [[round(v, 3) for v in w.world(x, y)] for x, y in ((-half, front), (half, front), (half, 0.05), (-half, 0.05))], "y": F})
+    for i in range(1, round(F / 0.15) if p.get("steps", True) else 1):  # marble steps up to the landing: nobody climbs 45 cm at once
+        z, y = F - 0.15 * i, front - 0.32 * i
+        w.front("marble", -half, half, 0, z, y, 0.85)
+        for s in (-1, 1):
+            w.side("marble", s * half, y, y + 0.32, 0, z, s, 0.85)
+        w.flat("marble", -half, half, y, y + 0.32, z + 0.003)
+        MAN["walk"].append({"polygon": [[round(v, 3) for v in w.world(x, v_)] for x, v_ in ((-half, y), (half, y), (half, y + 0.32), (-half, y + 0.32))], "y": round(z, 3)})
     lx, lz = w.world(0, OUTER - 0.5)
     MAN["lamps"].append([round(lx, 2), round(F + 3.0, 2), round(lz, 2)])
 
@@ -714,6 +1165,11 @@ def portico(p, st):
         x, z = w.world(c, -2.45)
         MAN["solids"].append(solid(x, z, 2.7, 2.7, 3.0, yaw_of(w), F))
     camera_notice(f, pier / 2, 3.0, 0)
+    if p.get("sign"):  # white board with a blue frame on the middle pier
+        c, h = L / 2, 2.45
+        f.box("paint", c - 0.46, c + 0.46, -0.04, 0, h - 0.27, h + 0.27, tint("navy"), skip="K")
+        f.front("paint", c - 0.42, c + 0.42, h - 0.23, h + 0.23, -0.046, tint("white"))
+        letters(f, p["sign"], c, -0.052, h - 0.07, 0.19, tint("navy"))
     for x0, x1 in ((0, pier), (pier + 2 * r, 2 * pier + 2 * r), (L - pier, L)):
         x, z = w.world((x0 + x1) / 2, yf + T / 2)
         MAN["solids"].append(solid(x, z, x1 - x0, T, 6, yaw_of(w)))
@@ -769,15 +1225,30 @@ def wing(w, st, x0, x1, slit0, slit1, plain=False, low_arch=False, lit=0.3):
     last = 0.0
     regs = st["registers"]
     zlow, zhigh = st["plinth"], regs[-1]["z"][1]
+    pink = regs[-1].get("every")                      # wide grilled windows below a pink band (block D)
+    if pink:
+        zhigh += PINK
     if n == 0:
         w.front(B, a0, a1, st["plinth"], zhigh, OUTER)
         for zb in bands:
             w.band(a0, a1, zb, OUTER)
+        if pink:
+            pink_band(w, x0, x1, zhigh - PINK)
     else:
-        pitch = (L - sum(z)) / n
-        plain_zone(w, a0, x0 + z[0], zlow, zhigh, bands, x0 + z[0] * 0.5 if slit0 else None)
-        plain_zone(w, x1 - z[1], a1, zlow, zhigh, bands, x1 - z[1] * 0.5 if slit1 else None)
+        pitch, top_ = (L - sum(z)) / n, zhigh
+        if pink:
+            zhigh = regs[-1]["z"][0] - STRING
+        low = [b for b in bands if b < zhigh]
+        plain_zone(w, a0, x0 + z[0], zlow, zhigh, low, x0 + z[0] * 0.5 if slit0 else None)
+        plain_zone(w, x1 - z[1], a1, zlow, zhigh, low, x1 - z[1] * 0.5 if slit1 else None)
         for i, reg in enumerate(regs):
+            if reg.get("every"):
+                a = regs[i - 1]["z"][1]
+                w.front(B, x0 + z[0], x1 - z[1], a, a + 2 * HEADER, OUTER, 0.97, header=a)
+                w.front(B, x0 + z[0], x1 - z[1], a + 2 * HEADER, zhigh, OUTER)
+                grille_row(w, x0, x1, reg, bands, st["pitch"], 0.95 if slit0 else 0.5, 0.95 if slit1 else 0.5)
+                zhigh = top_
+                continue
             register(w, x0 + z[0], n, pitch, reg, bands, lit, low_arch)
             if i:  # brick between two rows of recesses, with a stepped cornice
                 a, b = regs[i - 1]["z"][1], reg["z"][0]
@@ -792,8 +1263,9 @@ def wing(w, st, x0, x1, slit0, slit1, plain=False, low_arch=False, lit=0.3):
 def crown(w, st, a0, a1, zhigh, base, towers=(False, False)):
     """Everything above the bays: lintels, string course, parapet."""
     top = st["top"]
-    w.front(B, a0, a1, zhigh, zhigh + 2 * HEADER, OUTER, 0.97, header=zhigh)
-    w.front(B, a0, a1, zhigh + 2 * HEADER, top - 0.28, OUTER)
+    lintel = 0 if st["registers"][-1].get("every") else 2 * HEADER
+    w.front(B, a0, a1, zhigh, zhigh + lintel, OUTER, 0.97, header=zhigh)
+    w.front(B, a0, a1, zhigh + lintel, top - 0.28, OUTER)
     w.front(B, a0, a1, top - 0.28, top - 0.14, OUTER, 0.9, header=top - 0.28)
     w.front(B, a0, a1, top - 0.14, top, OUTER - 0.05, 0.98, header=top - 0.14); w.flat(B, a0, a1, OUTER - 0.05, OUTER, top - 0.14, -1, 0.5)
     w.flat("paint" if st["parapet"] == "plain" else B, a0, a1, OUTER - 0.05, 0.05, top, 1, tint("coping") if st["parapet"] == "plain" else 0.95)
@@ -809,7 +1281,7 @@ def crown(w, st, a0, a1, zhigh, base, towers=(False, False)):
         n = max(1, round((a1 - a0) / st["stubs"]))
         for i in range(n):
             x = a0 + (i + 0.5) * (a1 - a0) / n
-            w.box(B, x - 0.24, x + 0.24, OUTER + 0.02, 0.2, top, top + 0.75, 1.0, skip="B")
+            w.box("paint" if st.get("stubColour") else B, x - 0.24, x + 0.24, OUTER + 0.02, 0.2, top, top + 0.75, tint(st["stubColour"]) if st.get("stubColour") else 1.0, skip="B")
 
 
 def archglass(w, st):
@@ -877,6 +1349,10 @@ def build(bid):
     MAN.clear(); MAN.update({"lamps": [], "plants": [], "solids": [], "walk": []})
     load(bid)
     base = st["top"] - 0.55
+    if block["style"] == "modern":
+        build_modern(block, st); roofs(bid, block, st, base); top_storey(block, st); finish_modern()
+        export(f"block-{bid}", {**MAN, "far": True})
+        return
     portals = {orient(p["edge"]): p for p in block["portals"]}
     n = len(EDGES)
     towers = {min(range(n), key=lambda k: math.dist(FP[k], q)) for q in block["turrets"]}
@@ -895,24 +1371,6 @@ def build(bid):
         p = portals.get(e)
         plain = same(e, block.get("plain", []))
         feature = next((f["kind"] for f in block["features"] if orient(f["edge"]) == e), None)
-        if block["style"] == "modern":
-            if p and p["kind"] == "modern":
-                PORTALS["modern"](w.at(L / 2), p, st, L, block)
-                for a, b in ((0, L / 2 - p["half"]), (L / 2 + p["half"], L)):
-                    w.front("paint", a, b, 0, st["top"], OUTER, tint("cream"))
-                continue
-            side_west = any(math.dist(e[k], q) < 0.1 for k in (0, 1) for o in portals if portals[o]["kind"] == "modern" for q in o)
-            plan = [] if L < 9 else ["arch", "arch", "bay"] if side_west else ["bay"] + ["arch", "bay"] * round((L - 8.8) / 12.2)
-            if side_west and any(math.dist(e[0], q) < 0.1 for o in portals if portals[o]["kind"] == "modern" for q in o):
-                plan = plan[::-1]
-            if p:  # a door with a plain bay and an arch on each side
-                c = centre(p, e, bid)
-                modern_wall(w, st, False, ["arch", "bay"], (0.0, c - 2.2)); modern_wall(w, st, False, ["bay", "arch"], (c + 2.2, L))
-                w.front("paint", c - 2.2, c + 2.2, block["floor"] + 3.3, st["top"] - 0.55, OUTER, tint("cream"))
-                side_door(w.at(c), p, block["floor"])
-                continue
-            modern_wall(w, st, same(e, block.get("balconySides", [])), plan)
-            continue
         if p and (p.get("whole") or p["kind"] == "library"):
             PORTALS[p["kind"]](w.at(centre(p, e, bid)), p, st, L, block)
             continue
@@ -990,8 +1448,11 @@ def far(bid):
     block = DATA["blocks"][bid]
     st = DATA["styles"][block["style"]]
     RNG.seed(ord(bid)); load(bid)
-    top, modern = st["top"], block["style"] == "modern"
-    base, wallmat, col = top - 0.55, "paint" if modern else B, tint("cream") if modern else 1.0
+    top = st["top"]
+    base, wallmat, col = top - 0.55, B, 1.0
+    if block["style"] == "modern":
+        far_modern(block, st); roofs(bid, {**block, "tanks": [], "huts": []}, st, base); finish_modern(); export(f"block-{bid}-far")
+        return
     portals = {orient(p["edge"]): p for p in block["portals"]}
     for i, e in enumerate(EDGES):
         if same(e, block.get("skip", [])):
@@ -1002,8 +1463,9 @@ def far(bid):
         w.front(wallmat, 0, L, base, top, 0.05, col, back=True)
         p = portals.get(e)
         c = centre(p, e, bid) if p else L / 2
-        gap = (c - p["half"] - p.get("shoulder", 0), c + p["half"] + p.get("shoulder", 0)) if p and p["kind"] != "side" else None
-        if p and p["kind"] != "side":
+        small = p and p["kind"] in ("side", "porch")  # a plain door does not show from far away
+        gap = (c - p["half"] - p.get("shoulder", 0), c + p["half"] + p.get("shoulder", 0)) if p and not small else None
+        if p and not small:
             far_portal(w.at(c), p, st, block)
         if st["parapet"] == "scallop":
             k = max(1, round(L / (st["scallop"] * 2)))
@@ -1011,19 +1473,12 @@ def far(bid):
                 x, q = (j + 0.5) * L / k, L / k / 2
                 put(B, m, [(x - q, OUTER, top), (x + q, OUTER, top), (x + q * 0.55, OUTER, top + 0.58), (x - q * 0.55, OUTER, top + 0.58)], (0, -1, 0), 0.85)
         for z in st["bands"]:
-            w.tiles(TURQ if modern else BAND, 0, L, z - 0.1, z + 0.1, OUTER - 0.03)
+            w.tiles(BAND, 0, L, z - 0.1, z + 0.1, OUTER - 0.03)
+        wide = st["registers"][-1] if st["registers"][-1].get("every") else None
+        if wide:
+            for a, b in ((0, gap[0]), (gap[1], L)) if gap else ((0, L),):
+                w.front("paint", a, b, wide["z"][1] - 0.1, wide["z"][1] + PINK, OUTER - 0.08, tint("pink", 0.9))
         if L < 4 or same(e, block.get("plain", [])):
-            continue
-        if modern:
-            n = max(1, round(L / 6))
-            for j in range(n):
-                x, a = (j + 0.5) * L / n, L / n * 0.4
-                if gap and gap[0] < x < gap[1]:
-                    continue
-                if j % 3 == 1:
-                    w.front("glass_green", x - a, x + a, 0.9, 5.3, -0.34); w.front("glass_green", x - a, x + a, 7.4, 10, -0.34); w.front("glass_green", x - a, x + a, 11.2, 13.2, -0.34)
-                else:
-                    put("glass_green", m, [(x + q, -0.34, z) for q, z in [(-a, 0.1), (a, 0.1), *arc(0, 8.4, a, 3.4, 3)]], (0, -1, 0))
             continue
         n = max(1, round((L - 1.4) / st["pitch"] / (1 if L < 30 else 1.0)))
         for j in range(n):
@@ -1031,11 +1486,25 @@ def far(bid):
             if gap and gap[0] - 0.4 < x < gap[1] + 0.4:
                 continue
             for reg in st["registers"]:
+                if reg is wide:
+                    continue
                 hw = reg["recess"] / 2
                 w.front(B, x - hw, x + hw, *reg["z"], OUTER - 0.012, 0.8)
                 for r in reg["rows"]:
                     zt = r["head"] + r.get("rise", 0) * 0.7
+                    if r["kind"] == "grille":
+                        w.grille(LACE, x, r["sill"], r["w"], zt - r["sill"], OUTER - 0.05)
+                        continue
                     w.front("glass_lit" if RNG.random() < 0.3 else "glass", x - r["w"] / 2, x + r["w"] / 2, r["sill"], zt, OUTER - 0.05)
+        if wide:  # the top storey of block D has one wide window over two lower ones
+            r = wide["rows"][0]
+            for a, b in ((0.95, gap[0] - 0.95), (gap[1] + 0.95, L - 0.5)) if gap else ((0.5, L - 0.5),):
+                k = round((b - a) / (st["pitch"] * wide["every"]))
+                for j in range(k):
+                    P = (b - a) / k
+                    x, q = a + (j + 0.5) * P, (P - wide["pier"]) / 2
+                    w.front(B, x - q, x + q, wide["z"][0], wide["z"][1] - 0.1, OUTER - 0.012, 0.75)
+                    w.grille(GRILLE, x, wide["z"][0], r["w"], r["head"] - wide["z"][0], OUTER - 0.05)
     put("paint", Matrix(), [(x, -z, base) for x, z in FP], (0, 0, 1), tint("roof"))
     for d in dome_list(block):
         dome(d[0], d[1], base, d[2], d[3], coarse=True)
@@ -1051,9 +1520,11 @@ def far_portal(w, p, st, block):
     H, hw, y = p["height"], p["half"], -0.45
     w.box(B, -hw, hw, y, 3.0, 0, H, 1.0, skip="B")
     if p["kind"] == "modern":
-        r = hw - 1.45
-        put("glass_green", w.m, [(x, y - 0.04, z) for x, z in [(-r, 0), (r, 0), *arc(0, 11.2, r, 4.7, 5, 0)]], (0, -1, 0))
-        w.front(B, -r + 1, r - 1, 0, 13, y - 0.08); w.front("glass_lit", -3.1, 3.1, 0, 8.9, y - 0.12)
+        r, i, F = hw - 1.8, p["inner"], block["floor"]
+        pts = [(-r, F), (r, F), *arc(0, p["spring"], r, p["rise"] - 0.4, 5, 0)]
+        put("glass_green", w.m, [(x, y - 0.04, z) for x, z in pts], (0, -1, 0), 1.0, [((x + r) / 1.1, z / 1.5) for x, z in pts])
+        w.front(B, -r + 0.7, r - 0.7, 0, i, y - 0.08); box_glass(w, -3.1, 3.1, F, p["loggia"][1], y - 0.12, 6, 6)
+        w.front("paint", -3.1, 3.1, p["loggia"][0] - 0.55, p["loggia"][0], y - 0.15, tint("maroon_f"))
         return
     cream = p["kind"] == "cream"
     k = H / 12.4 if cream else H / 10.5

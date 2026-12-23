@@ -3,6 +3,7 @@ import details from '../../data/details/furniture.json';
 import type { FurnitureItem, FurnitureKind } from '../systems/fixtures';
 import { loadOnce } from '../systems/load-once';
 import { gltfLoader } from './world';
+import { loadFile } from '../world/packed';
 
 /**
  * Furniture drawn from public/world/furniture.glb (made by art/furniture.py).
@@ -202,26 +203,28 @@ export async function loadFurniture(): Promise<void> {
 }
 
 const loadCatalogue = loadOnce(() =>
-  gltfLoader.loadAsync('/world/furniture.glb').then((gltf) => {
-    for (const node of gltf.scene.children) {
-      const meshes: THREE.Mesh[] = [];
-      node.traverse((o) => o instanceof THREE.Mesh && meshes.push(o));
-      const isLeaf = (m: THREE.Mesh) =>
-        Boolean(SURFACES[(m.material as THREE.Material).name]?.leaf);
-      const parts: FurniturePart[] = [];
-      for (const leaf of [false, true]) {
-        const mine = meshes.filter((m) => isLeaf(m) === leaf);
-        if (mine.length)
-          parts.push({
-            leaf,
-            geometry: merge(mine, node.name.startsWith('fan_ceiling')),
-          });
+  loadFile('world/furniture.glb')
+    .then((data) => gltfLoader.parseAsync(data, ''))
+    .then((gltf) => {
+      for (const node of gltf.scene.children) {
+        const meshes: THREE.Mesh[] = [];
+        node.traverse((o) => o instanceof THREE.Mesh && meshes.push(o));
+        const isLeaf = (m: THREE.Mesh) =>
+          Boolean(SURFACES[(m.material as THREE.Material).name]?.leaf);
+        const parts: FurniturePart[] = [];
+        for (const leaf of [false, true]) {
+          const mine = meshes.filter((m) => isLeaf(m) === leaf);
+          if (mine.length)
+            parts.push({
+              leaf,
+              geometry: merge(mine, node.name.startsWith('fan_ceiling')),
+            });
+        }
+        models.set(node.name, parts);
+        if (!node.name.endsWith('_far')) setFootprint(node.name, parts);
+        meshes.forEach((m) => m.geometry.dispose());
       }
-      models.set(node.name, parts);
-      if (!node.name.endsWith('_far')) setFootprint(node.name, parts);
-      meshes.forEach((m) => m.geometry.dispose());
-    }
-  }),
+    }),
 );
 
 /**
@@ -546,6 +549,9 @@ const LARGE = new Set<FurnitureKind>([
   'reception',
   'counter_office',
   'counter_cafe',
+  'counter_food',
+  'screen_wood',
+  'stall_wood',
   'fridge',
   'cabinet_medical',
   'table_tennis',
@@ -564,6 +570,7 @@ const NO_SHADOW = new Set<FurnitureKind>([
   'bay_lines',
   'door_leaf',
   'cubicle',
+  'stall_wood',
   'panel_office',
 ]);
 const SHADOW_REACH = 16;
@@ -766,6 +773,10 @@ export class FurnitureField {
         // Parking floors are long and open: cars and bay lines show to the end.
         if (d > (vehicle || item.model === 'bay_lines' ? FAR_VEHICLE : FAR))
           continue;
+      } else if (item.open && indoors) {
+        // A room without a front wall is seen from the whole hall.
+        const far = vehicle || item.model === 'bay_lines' ? FAR_VEHICLE : FAR;
+        if (d > (view.spaceId ? DOOR : far)) continue;
       } else if (item.spaceId) {
         // Another room: seen only through its doorway.
         const door = this.doors.get(item.spaceId);

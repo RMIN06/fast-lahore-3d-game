@@ -22,7 +22,7 @@ page.on(
 await page.addInitScript(() =>
   localStorage.setItem(
     'fast-lahore.settings.v1',
-    JSON.stringify({ graphics: 'low', volume: 0 }),
+    JSON.stringify({ graphics: 'low', volume: 0, clock: 'fast' }),
   ),
 );
 await page.goto(`http://127.0.0.1:${process.env.PORT ?? 5173}/`);

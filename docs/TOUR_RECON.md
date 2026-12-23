@@ -6,7 +6,7 @@ Tour page: https://www.panora.com.pk/work/fast-lahore
 Tour viewer: https://tours.panoraproperties.com/FAST-LHR/index.htm
 
 ## Note
-Panora's project page contains no spatial or department data (marketing text and the viewer link only), so the inventory must come from the tour viewer itself. Panora contact for permission questions: contact@panora.com.pk.
+Panora's project page contains no spatial or department data (marketing text and the viewer link only), so the inventory must come from the tour viewer itself.
 
 ## Rules
 - Private reference only. Output goes to `reference/tour/` (gitignored). Never copy panoramas, thumbnails or tour assets into `public/` or the app.

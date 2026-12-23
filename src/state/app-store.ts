@@ -81,6 +81,8 @@ interface AppState {
   peekSave: () => LoadResult | undefined;
   startNewGame: (profile: Profile) => void;
   continueGame: () => boolean;
+  /** Builds the 3D world again around the player, who stays where they are. */
+  rebuildWorld: () => void;
   saveNow: () => boolean;
   exitToTitle: () => void;
 }
@@ -102,6 +104,13 @@ const snapshotSave = (profile: Profile, settings: Settings): SaveGame => {
   };
 };
 
+/** Menus that stop the game time while they are open. */
+export const PAUSING: Overlay[] = ['pause', 'settings', 'controls'];
+
+/** The clock the player chose; everything but the fast day shows Lahore time. */
+const applyClock = (settings: Settings) =>
+  useClockStore.getState().setLive(settings.clock !== 'fast');
+
 export const useAppStore = create<AppState>((set, get) => ({
   screen: 'title',
   overlay: null,
@@ -111,7 +120,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   setOverlay: (overlay) => set({ overlay }),
   setSettings: (partial) => {
     const settings = { ...get().settings, ...partial };
+    const clock = settings.clock !== get().settings.clock;
     set({ settings });
+    // In the game a fast day goes on from the hour it is.
+    if (clock && get().screen === 'game') applyClock(settings);
     try {
       browserStorage()?.setItem(SETTINGS_KEY, JSON.stringify(settings));
     } catch {
@@ -133,7 +145,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     gameClock.setTime(START.minutes);
     gameClock.setSpeed(1);
     gameClock.paused = false;
-    useClockStore.getState().publish();
+    applyClock(get().settings);
     usePlayerStore.getState().publish({
       position,
       yaw: spawn.yaw,
@@ -163,7 +175,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     gameClock.setDay(save.time.day);
     gameClock.setTime(save.time.minutes);
     gameClock.paused = false;
-    useClockStore.getState().publish();
+    // Settings changed on the title screen are newer than the ones in the save.
+    if (!hasStoredSettings()) get().setSettings(save.settings);
+    applyClock(get().settings);
     const { x, y, z } = save.position;
     const start = departmentSpawn(
       loadedCampus.campus,
@@ -182,8 +196,6 @@ export const useAppStore = create<AppState>((set, get) => ({
       sprinting: false,
     });
     usePlayerStore.getState().setMode('first');
-    // Settings changed on the title screen are newer than the ones in the save.
-    if (!hasStoredSettings()) get().setSettings(save.settings);
     set((s) => ({
       profile: save.profile,
       spawn: { position, yaw: save.position.yaw },
@@ -193,6 +205,18 @@ export const useAppStore = create<AppState>((set, get) => ({
       session: s.session + 1,
     }));
     return true;
+  },
+  rebuildWorld: () => {
+    const { position, yaw } = usePlayerStore.getState();
+    // The new world knows nothing of an open menu or talk: close it, and let the
+    // clock go on if it was the menu that had stopped it.
+    if (PAUSING.includes(get().overlay))
+      useClockStore.getState().setPaused(false);
+    set((s) => ({
+      spawn: { position, yaw },
+      overlay: null,
+      session: s.session + 1,
+    }));
   },
   saveNow: () => {
     const { profile, settings, screen } = get();

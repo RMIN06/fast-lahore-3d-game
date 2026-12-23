@@ -1,3 +1,5 @@
+import places from '../../data/details/places.json';
+import signs from '../../data/details/signs.json';
 import type { Campus } from '../types/campus';
 import type { Fixture } from './fixtures';
 import type { InteriorLayout, RoomLayout } from './interior';
@@ -80,21 +82,54 @@ const roomsOf = (w: TaskWorld) =>
     l.floors.flatMap((f) => f.rooms.map((r) => ({ layout: l, room: r }))),
   );
 
+/** The letter on a block's sign: ids A and B are swapped on site. */
+const blockOf = (spaceId: string) => {
+  const id = spaceId.split('-')[0]!;
+  return `${(signs.letters as Record<string, string | undefined>)[id] ?? id} block`;
+};
+/** Map notes in brackets, "Open seating (benches only)", are not for players. */
+const plain = (name: string) => name.replace(/ *\([^)]*\)/g, '');
+
+/** Where a room is: "F block, 2nd floor". */
+export function whereIs(world: TaskWorld, spaceId: string): string {
+  const floor = world.layouts
+    .flatMap((l) => l.floors)
+    .find((f) => f.rooms.some((r) => r.spaceId === spaceId));
+  const name = floor ? plain(floor.label).toLowerCase() : '';
+  // The library's only floor is called "Library": that would say it twice.
+  return /floor|basement/.test(name)
+    ? `${blockOf(spaceId)}, ${name}`
+    : blockOf(spaceId);
+}
+
 /** Display name of a place key. */
 export function placeLabel(world: TaskWorld, key: string): string {
   const [kind, id] = key.split(':') as [string, string];
   if (kind === 'space') {
     const r = roomsOf(world).find((x) => x.room.spaceId === id)?.room;
-    return r ? `${r.code ?? r.name} (${id.split('-')[0]} block)` : id;
+    return r ? `${r.code ?? plain(r.name)} (${blockOf(id)})` : id;
   }
   if (kind === 'area')
-    return world.campus.areas.find((a) => a.id === id)?.label ?? id;
+    // The name on the place sign and the map, not the one in the map data.
+    return (
+      (places.areas as Record<string, string | undefined>)[id] ??
+      world.campus.areas.find((a) => a.id === id)?.label ??
+      id
+    );
   if (kind === 'building')
     return world.campus.buildings.find((b) => b.id === id)?.label ?? id;
   if (kind === 'gate')
     return world.campus.gates.find((g) => g.id === id)?.label ?? id;
   return id;
 }
+
+/** "Mon–Fri" for days in a row, otherwise "Tue, Thu". */
+const daysText = (days: readonly string[]) => {
+  const at = days.map((d) => DAYS.indexOf(d as (typeof DAYS)[number]));
+  return at.length > 2 && at.every((d, i) => d === at[0]! + i)
+    ? `${days[0]}–${days.at(-1)}`
+    : days.join(', ');
+};
 
 const list = (p: Place | Place[] | undefined): Place[] =>
   p ? (Array.isArray(p) ? p : [p]) : [];
@@ -163,7 +198,7 @@ export class TaskEngine {
       to = toMinutes(w.to);
     const dayOk = !w.days || w.days.includes(DAYS[ctx.day]!);
     const timeOk = ctx.minutes >= from && ctx.minutes < to;
-    const when = `${w.days ? w.days.join(', ') + ' ' : ''}${w.from}–${w.to}`;
+    const when = `${w.days ? daysText(w.days) + ' ' : ''}${w.from}–${w.to}`;
     return { ok: dayOk && timeOk, why: when };
   }
 
@@ -184,6 +219,7 @@ export class TaskEngine {
         params.class = `space:${c.spaceId}`;
         Object.assign(vars, {
           room: c.room,
+          where: whereIs(this.world, c.spaceId),
           course: c.course,
           time: clock(c.from),
         });

@@ -21,6 +21,7 @@ import {
 import { CharacterRig } from '../world/character-mesh';
 import { NpcGeometryCache, npcLook } from '../world/npc-meshes';
 import { createNpcSim } from '../world/npc-world';
+import { loadFile } from '../world/packed';
 import { loadedCampus } from '../world/campus';
 import type { Activity, MotionInput } from '../realism/people-motion';
 import { RUN_FROM, WALK_FROM } from '../systems/character';
@@ -31,6 +32,8 @@ import type { Vec3 } from '../systems/npc';
 import { gameClock } from '../state/clock-store';
 import { usePlayerStore } from '../state/player-store';
 import { npcFeet, useNpcStore } from '../state/npc-store';
+import { useSceneStore } from '../state/scene-store';
+import { isWet } from '../state/weather-store';
 import { useDebugStore } from '../state/debug-store';
 
 // M9 NPCs: loads the baked campus navmesh, runs the schedule/crowd simulation
@@ -148,11 +151,7 @@ export function Npcs() {
     void (async () => {
       try {
         await init();
-        const response = await fetch(
-          `${import.meta.env.BASE_URL}navmesh/campus.bin`,
-        );
-        if (!response.ok) throw new Error(`navmesh ${response.status}`);
-        const bytes = new Uint8Array(await response.arrayBuffer());
+        const bytes = new Uint8Array(await loadFile('navmesh/campus.bin'));
         if (disposed) return;
         const { navMesh } = importNavMesh(bytes);
         const sim = createNpcSim(navMesh, loadedCampus.campus);
@@ -202,6 +201,8 @@ export function Npcs() {
       player.mode === 'free'
         ? [camera.position.x, 0, camera.position.z]
         : player.position;
+    sim.setMinute(gameClock.minuteSeconds);
+    sim.setRain(isWet());
     if (!gameClock.paused)
       sim.update(
         dt,
@@ -212,7 +213,8 @@ export function Npcs() {
     const t = timers.current;
     t.clock += dt;
     t.choose += delta;
-    if (t.choose >= CHOOSE_EVERY) {
+    // Bodies are downloaded after the campus: buildings must not wait for them.
+    if (t.choose >= CHOOSE_EVERY && useSceneStore.getState().worldReady) {
       t.choose = 0;
       const near = sim.present
         .map((npc) => ({
@@ -307,7 +309,12 @@ export function Npcs() {
       s.motion.turning = dt > 0 ? turn / dt : 0;
       s.motion.activity = activityOf(s, t.clock);
       s.rig.move(s.motion);
-      if (s.motion.state === 'sit' && s.rig.joint('pelvis', scratch.hips)) {
+      // A stool for everybody who does not sit on a chair of the room.
+      if (
+        s.motion.state === 'sit' &&
+        !sim.onChair(s.npc) &&
+        s.rig.joint('pelvis', scratch.hips)
+      ) {
         const d = scratch.dummy;
         d.position.set(scratch.hips.x, p[1], scratch.hips.z);
         d.rotation.set(0, s.yaw, 0);

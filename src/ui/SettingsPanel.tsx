@@ -4,6 +4,7 @@ import { DEFAULT_MIX, DETAIL_LEVELS, DETAILS, GRAPHICS } from '../systems/save';
 import type { Detail, Settings } from '../systems/save';
 import { advice, STEP_NAMES, TARGETS } from '../systems/quality';
 import { stepOf } from '../systems/presets';
+import { ClockChoice } from './ClockChoice';
 import { useFps } from './use-fps';
 
 const MIX = [
@@ -132,6 +133,11 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           Reset fine-tuning
         </button>
       </details>
+      <ClockChoice name="clock-settings" />
+      <p className="panel__hint">
+        Lahore time shows the hour, the sun and the crowd of the real campus
+        right now. A fast day lasts 24 minutes: one minute is one hour.
+      </p>
       <label>
         Volume {Math.round(settings.volume * 100)}%
         <input
@@ -166,7 +172,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         );
       })}
       <p className="panel__hint">
-        All campus sounds are synthesised in the browser (no recordings).
+        The game makes all its sounds itself; there are no recordings.
       </p>
       <button onClick={onClose}>Back</button>
     </section>

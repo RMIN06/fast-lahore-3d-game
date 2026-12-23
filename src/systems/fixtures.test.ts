@@ -17,8 +17,11 @@ import {
 } from './fixtures';
 import type { FixtureKind } from './fixtures';
 import { pointInPolygon } from './campus-geometry';
+import { SOLID } from './furniture-colliders';
 import { hasDoorLeaf, toLocal, toWorld } from './interior';
-import { planFloor } from '../realism/rooms-plan';
+import type { InteriorLayout, Rect } from './interior';
+import { picturesOn, planFloor } from '../realism/rooms-plan';
+import { ROOM_STYLES } from '../realism/rooms-style';
 
 const campus = loadCampus(campusJson, { mode: 'site-plan' }).campus;
 const layouts = interiorLayouts(campus);
@@ -104,6 +107,12 @@ describe('generated fixtures', () => {
         );
       if (area.kind === 'masjid')
         expect(of('prayer', { areaId: area.id }).length).toBeGreaterThan(0);
+      if (area.kind === 'prayer') {
+        // One row, everybody facing west.
+        const row = of('prayer', { areaId: area.id });
+        expect(row.length).toBeGreaterThanOrEqual(6);
+        for (const f of row) expect(Math.sin(f.yaw)).toBeGreaterThan(0.95);
+      }
     }
   });
   test('outdoor seats and counters are the drawn ones (run art/seats.py after moving them)', () => {
@@ -112,6 +121,8 @@ describe('generated fixtures', () => {
       cafeJson.benches.length +
       courtyardJson.benches.length +
       northJson.furniture.benches.length +
+      northJson.shortcut.benches.length +
+      northJson.walkways.benches.length +
       southJson.furniture.benches.length +
       2; // stone benches
     // Up to three stand with a hedge at the knees.
@@ -331,6 +342,308 @@ describe('drawn furniture', () => {
           5,
         );
       }
+    }
+  });
+});
+
+describe('room for everything', () => {
+  /** Things without a collision box: half width, front, back (m), measured from furniture.glb. */
+  const LOOSE: Record<string, readonly [number, number, number]> = {
+    chair_shell: [0.23, -0.25, 0.28],
+    chair_tablet: [0.23, -0.25, 0.28],
+    chair_swivel: [0.3, -0.31, 0.33],
+    chair_office: [0.32, -0.31, 0.37],
+    chair_bent: [0.27, -0.29, 0.34],
+    chair_cafe: [0.25, -0.26, 0.3],
+    stool_low: [0.17, -0.17, 0.17],
+    bin_blue: [0.255, -0.29, 0.3],
+    bin_small: [0.15, -0.15, 0.15],
+    // Pots only: leaves may touch things.
+    plant_palm_pot: [0.24, -0.24, 0.24],
+    plant_palm_drum: [0.24, -0.24, 0.24],
+    plant_palm_box: [0.25, -0.25, 0.25],
+    plant_pothos_pot: [0.24, -0.24, 0.24],
+    plant_pothos_drum: [0.22, -0.24, 0.24],
+    aud_seat: [0.29, -0.27, 0.34],
+    whiteboard: [1.52, -0.1, 0],
+    notice_board: [0.77, -0.035, 0],
+    mirror: [0.42, -0.025, 0],
+    extinguisher: [0.1, -0.19, 0],
+  };
+  /** Bottom and top of hanging things; everything else stands on the floor. */
+  const HANGS: Record<string, readonly [number, number]> = {
+    whiteboard: [0.88, 2.11],
+    notice_board: [1.04, 2.06],
+    mirror: [1.07, 1.97],
+    extinguisher: [0.62, 1.53],
+  };
+  interface Box {
+    x: number;
+    z: number;
+    /** Half sizes along the two axes. */
+    a: number;
+    b: number;
+    cos: number;
+    sin: number;
+    low: number;
+    high: number;
+    name: string;
+  }
+  const items = campusFurniture(campus, layouts).flatMap((i) => {
+    const big = SOLID[i.model],
+      [half, front, back] = LOOSE[i.model] ??
+        (big && [big[0] / 2, big[1], big[2]]) ?? [0, 0, 0];
+    // Parked bikes stand handlebar to handlebar.
+    if (!half || !i.buildingId || i.model === 'bike') return [];
+    const cos = Math.cos(i.yaw),
+      sin = Math.sin(i.yaw),
+      ahead = (front + back) / 2,
+      [low, high] = HANGS[i.model] ?? [0, big?.[3] ?? 0.85];
+    const box: Box = {
+      x: i.position[0] + sin * ahead,
+      z: i.position[2] + cos * ahead,
+      a: half,
+      b: (back - front) / 2,
+      cos,
+      sin,
+      low,
+      high,
+      name: i.model,
+    };
+    return [{ ...i, box }];
+  });
+  /** How deep two turned boxes are in each other (m); 0 = apart. */
+  const overlap = (p: Box, q: Box) => {
+    if (p.low >= q.high || q.low >= p.high) return 0;
+    const dx = q.x - p.x,
+      dz = q.z - p.z;
+    if (Math.hypot(dx, dz) > Math.hypot(p.a, p.b) + Math.hypot(q.a, q.b))
+      return 0;
+    const reach = (o: Box, x: number, z: number) =>
+      o.a * Math.abs(o.cos * x - o.sin * z) +
+      o.b * Math.abs(o.sin * x + o.cos * z);
+    let least = Infinity;
+    for (const [x, z] of [
+      [p.cos, -p.sin],
+      [p.sin, p.cos],
+      [q.cos, -q.sin],
+      [q.sin, q.cos],
+    ] as const)
+      least = Math.min(
+        least,
+        reach(p, x, z) + reach(q, x, z) - Math.abs(dx * x + dz * z),
+      );
+    return Math.max(0, least);
+  };
+  const boxOf = (l: InteriorLayout, r: Rect, name: string): Box => {
+    const [x, z] = toWorld(l.frame, (r.u0 + r.u1) / 2, (r.v0 + r.v1) / 2);
+    const [cos, down] = l.frame.u;
+    return {
+      x,
+      z,
+      a: (r.u1 - r.u0) / 2,
+      b: (r.v1 - r.v0) / 2,
+      cos,
+      sin: -down,
+      low: 0,
+      high: 2.1,
+      name,
+    };
+  };
+  const onFloor = (building: string, floor: string) =>
+    items.filter((i) => i.buildingId === building && i.floorId === floor);
+  const floors = layouts.flatMap((l) => l.floors.map((f) => [l, f] as const));
+
+  test('no two pieces of furniture stand in each other', () => {
+    // Chairs are pushed a little under their table.
+    const under = (p: string, q: string) =>
+      p.startsWith('chair') && /^(desk|table|lab_bench|carrel)/.test(q);
+    const bad: string[] = [];
+    for (const [l, f] of floors) {
+      const here = onFloor(l.buildingId, f.floorId);
+      here.forEach((p, k) => {
+        for (const q of here.slice(k + 1)) {
+          if (p.spaceId !== q.spaceId) continue;
+          const [m, n] = [p.model, q.model];
+          const most = under(m, n) || under(n, m) ? 0.2 : 0.06;
+          const deep = overlap(p.box, q.box);
+          if (deep > most)
+            bad.push(
+              `${p.spaceId ?? f.label}: ${m} in ${n}, ${deep.toFixed(2)}`,
+            );
+        }
+      });
+    }
+    expect(bad).toEqual([]);
+  });
+
+  test('nothing stands in a wall, a column, the stairs or an opening in the floor', () => {
+    const bad: string[] = [];
+    for (const [l, f] of floors) {
+      const wall = (w: InteriorLayout['walls'][number]): Rect => {
+        const alongU = Math.abs(w.a[1] - w.b[1]) < 0.01,
+          t = w.thickness / 2;
+        return {
+          u0: Math.min(w.a[0], w.b[0]) - (alongU ? 0 : t),
+          u1: Math.max(w.a[0], w.b[0]) + (alongU ? 0 : t),
+          v0: Math.min(w.a[1], w.b[1]) - (alongU ? t : 0),
+          v1: Math.max(w.a[1], w.b[1]) + (alongU ? t : 0),
+        };
+      };
+      const mine = (x: { floorId: string }) => x.floorId === f.floorId;
+      const solid = [
+        ...l.walls
+          .filter((w) => w.y0 < f.base + 0.5 && w.y1 > f.base + 0.5)
+          .map((w) => boxOf(l, wall(w), 'wall')),
+        ...l.screens.filter(mine).map((w) => boxOf(l, wall(w), 'glass')),
+        ...l.columns.filter(mine).map((c) => boxOf(l, c.rect, 'column')),
+        ...l.voids.filter(mine).map((o) => boxOf(l, o.rect, 'opening')),
+        ...(l.ramps.length ? [boxOf(l, l.shaft, 'stairs')] : []),
+      ];
+      for (const i of onFloor(l.buildingId, f.floorId))
+        for (const s of solid)
+          if (overlap(i.box, s) > 0.04)
+            bad.push(`${i.spaceId ?? f.label}: ${i.model} in ${s.name}`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  test('doors open freely and the way in is clear', () => {
+    const bad: string[] = [];
+    for (const [l, f] of floors) {
+      const here = onFloor(l.buildingId, f.floorId);
+      for (const r of f.rooms.filter(hasDoorLeaf)) {
+        const { u, v } = r.door,
+          side = r.doorFacing;
+        // 1.2 m in the corridor; in the room the open leaves (0.7 m) and one step more.
+        for (const [half, out, into] of [
+          [0.76, 1.2, 0.75],
+          [0.6, 0, 1.3],
+        ] as const) {
+          const along = (at: number, dir: number): [number, number] => {
+            const ends = [at + dir * out, at - dir * into];
+            return dir
+              ? [Math.min(...ends), Math.max(...ends)]
+              : [at - half, at + half];
+          };
+          const [u0, u1] = along(u, side.u),
+            [v0, v1] = along(v, side.v);
+          const free = boxOf(l, { u0, u1, v0, v1 }, 'door');
+          for (const i of here)
+            if (overlap(i.box, free) > 0.03)
+              bad.push(`${r.spaceId}: ${i.model} at the door`);
+        }
+      }
+      if (f.level === 0)
+        for (const d of l.doors) {
+          const way = boxOf(l, d.vestibule, 'entrance');
+          for (const i of here)
+            if (overlap(i.box, way) > 0.03)
+              bad.push(`${l.buildingId} ${d.id}: ${i.model} in the entrance`);
+        }
+    }
+    expect(bad).toEqual([]);
+  });
+});
+
+describe('rooms open to the hall', () => {
+  const items = campusFurniture(campus, layouts);
+
+  test('wall things and doors always have a wall or a glass front', () => {
+    const wall = new Set([
+      'notice_board',
+      'wall_clock',
+      'whiteboard',
+      'extinguisher',
+      'mirror',
+    ]);
+    const bad: string[] = [];
+    for (const layout of layouts)
+      for (const floor of layout.floors) {
+        const sides = planFloor(layout, floor).flatMap((c) =>
+          Object.values(c.sides).filter((s) => !s.open),
+        );
+        const backed = ([x, , z]: readonly number[]) => {
+          const [u, v] = toLocal(layout.frame, [x!, z!]);
+          return sides.some((s) => {
+            const [at, t] = s.name[0] === 'u' ? [u, v] : [v, u];
+            return Math.abs(at - s.at) < 0.3 && t > s.from && t < s.to;
+          });
+        };
+        const here = (f: { buildingId?: string; floorId?: string }) =>
+          f.buildingId === layout.buildingId && f.floorId === floor.floorId;
+        for (const i of items)
+          if (wall.has(i.model) && here(i) && !backed(i.position))
+            bad.push(`${i.spaceId ?? floor.label}: ${i.model}`);
+        for (const f of fixtures)
+          if (f.kind === 'door' && here(f) && !backed(f.position))
+            // The door of the cafe stands in its glass front.
+            if (!layout.screens.some((w) => w.floorId === floor.floorId))
+              bad.push(f.id);
+      }
+    expect(bad).toEqual([]);
+  });
+
+  test('their furniture is marked, so it is drawn for people in the hall', () => {
+    const open = rooms.filter((r) => r.open).map((r) => r.spaceId);
+    expect(open).toEqual(
+      expect.arrayContaining([
+        'F-B2-STUDENTPARK',
+        'D-G-BENCHES',
+        'E-G-LIBRARY',
+      ]),
+    );
+    for (const i of items)
+      expect(Boolean(i.open)).toBe(open.includes(i.spaceId ?? ''));
+  });
+});
+
+describe('wall pictures', () => {
+  const furniture = campusFurniture(campus, layouts);
+  test('hang on free wall, clear of doors, the reception front and hung furniture', () => {
+    for (const [id, wanted] of Object.entries(ROOM_STYLES.pictures)) {
+      const layout = layouts.find((l) => l.buildingId === id)!;
+      let hung = 0;
+      for (const floor of layout.floors)
+        for (const cell of planFloor(layout, floor))
+          for (const name of ['u0', 'u1', 'v0', 'v1'] as const) {
+            const side = cell.sides[name];
+            const front = ROOM_STYLES.receptions[id];
+            for (const p of picturesOn(id, floor.floorId, cell, name)) {
+              hung += 1;
+              const where = `${id} ${p.show} at ${p.s}`;
+              const meets = (a: number, b: number, y0: number, y1: number) =>
+                a < p.b && b > p.a && y0 < p.y1 && y1 > p.y0;
+              expect(
+                side.openings.filter((o) => meets(o.a, o.b, o.y0, o.y1)),
+                where,
+              ).toEqual([]);
+              if (cell.kind === 'hall' && front?.side === name) {
+                const from = side.from + front.panel[0];
+                expect(
+                  meets(from, from + front.panel[1], 0, front.height + 0.07),
+                  where,
+                ).toBe(false);
+              }
+              for (const item of furniture) {
+                const half = { notice_board: 0.8, extinguisher: 0.16 }[
+                  item.model as string
+                ];
+                if (!half || item.buildingId !== id) continue;
+                if (item.floorId !== floor.floorId || item.spaceId) continue;
+                const [u, v] = toLocal(layout.frame, [
+                  item.position[0],
+                  item.position[2],
+                ]);
+                const [at, t] = name[0] === 'u' ? [u, v] : [v, u];
+                if (Math.abs(at - side.at) < 0.2)
+                  expect(meets(t - half, t + half, 0.6, 2.06), where).toBe(
+                    false,
+                  );
+              }
+            }
+          }
+      expect(hung).toBe(wanted.reduce((n, p) => n + p.at.length, 0));
     }
   });
 });

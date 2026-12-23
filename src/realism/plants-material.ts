@@ -119,11 +119,13 @@ const LEAF_LIGHT = /* glsl */ `
       float into = saturate(dot(-normalize(vViewPosition), leafL)), thru = saturate(-dot(normal, leafL)) * 0.35 + pow(into, 4.0) * 0.55 + 0.06;
       // Bent normals would mirror the sun from the shaded side: no gloss when looking into the light.
       reflectedLight.directSpecular *= mix(1.0, 1.0 - 0.95 * smoothstep(0.2, 0.7, into), leafy);
-      reflectedLight.directDiffuse += diffuseColor.rgb * throughTint * directLight.color * (thru * leafy * occ * RECIPROCAL_PI * 1.6);
+      reflectedLight.directDiffuse += diffuseColor.rgb * throughTint * directLight.color * (thru * leafy * occ * RECIPROCAL_PI * 2.5);
+      // Light handed on from leaf to leaf: the underside of a crown glows a little by day instead of going black.
+      reflectedLight.directDiffuse += diffuseColor.rgb * throughTint * directionalLights[0].color * (mix(0.08, 0.24, hollow) * leafy * RECIPROCAL_PI);
     #endif
   }`;
 const LEAF_AMBIENT = /* glsl */ `
-  reflectedLight.indirectDiffuse *= mix(0.25, 1.0, hollow);
+  reflectedLight.indirectDiffuse *= mix(0.4, 1.0, hollow);
   reflectedLight.indirectSpecular *= hollow * hollow * mix(0.8, 0.4, leafy);`;
 
 const add = (src: string, chunk: string, code: string) =>

@@ -11,6 +11,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { air, installHaze, makeSky } from '../../realism/atmosphere';
 import { nearestLamps } from '../../realism/lamps';
 import { sharedMaterial, loadWorld } from '../../realism/world';
+import { coloursReady, loadDetails } from '../../realism/pictures';
 import { skyAt } from '../../systems/sky';
 
 export interface Shot {
@@ -73,6 +74,8 @@ const world = await loadWorld(
   { plants: 1, grass: 120_000, mirror: 512, aniso: 8 },
   undefined,
 );
+await coloursReady();
+await loadDetails(renderer);
 scene.add(world.group);
 // Plants and flowers arrive a little after the buildings.
 await new Promise((done) => setTimeout(done, 2500));
@@ -96,6 +99,7 @@ function draw(shot: Shot): string[] {
   air.uZenith.value.setRGB(...look.zenith);
   air.uDay.value = look.day;
   air.uStars.value = look.stars;
+  air.uGlow.value.set(...look.sun, look.glow);
   nearestLamps(world.lamps, camera.position, look.lamps, air.uLamps.value);
   const lamp = sharedMaterial('lamp', 8);
   lamp.emissive.setRGB(1, 0.62, 0.28);

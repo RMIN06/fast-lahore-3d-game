@@ -5,10 +5,10 @@
     {
       "kind": "bench",
       "area": "badminton",
-      "x": -15.48,
+      "x": -16.124,
       "y": 0.05,
-      "z": 77.219,
-      "yaw": -1.2399
+      "z": 80.792,
+      "yaw": -2.8107
     },
     {
       "kind": "bench",
@@ -17,22 +17,6 @@
       "y": 0.05,
       "z": 87.489,
       "yaw": 1.9017
-    },
-    {
-      "kind": "bench",
-      "area": "badminton",
-      "x": -16.845,
-      "y": 0.05,
-      "z": 73.247,
-      "yaw": -1.2399
-    },
-    {
-      "kind": "bench",
-      "area": "badminton",
-      "x": -19.122,
-      "y": 0.05,
-      "z": 90.748,
-      "yaw": 1.9715
     },
     {
       "kind": "bench",
@@ -53,10 +37,18 @@
     {
       "kind": "bench",
       "area": "badminton",
-      "x": -29.576,
+      "x": -16.845,
       "y": 0.05,
-      "z": 92.206,
-      "yaw": -1.205
+      "z": 73.247,
+      "yaw": -1.2399
+    },
+    {
+      "kind": "bench",
+      "area": "badminton",
+      "x": -19.122,
+      "y": 0.05,
+      "z": 90.748,
+      "yaw": 1.9715
     },
     {
       "kind": "bench",
@@ -69,14 +61,6 @@
     {
       "kind": "bench",
       "area": "badminton",
-      "x": -17.316,
-      "y": 0.05,
-      "z": 97.02,
-      "yaw": 0.3309
-    },
-    {
-      "kind": "bench",
-      "area": "badminton",
       "x": -35.357,
       "y": 0.05,
       "z": 75.378,
@@ -85,10 +69,74 @@
     {
       "kind": "bench",
       "area": "badminton",
+      "x": -29.576,
+      "y": 0.05,
+      "z": 92.206,
+      "yaw": -1.205
+    },
+    {
+      "kind": "bench",
+      "area": "badminton",
+      "x": -27.154,
+      "y": 0.05,
+      "z": 64.386,
+      "yaw": -2.8107
+    },
+    {
+      "kind": "bench",
+      "area": "badminton",
+      "x": -32.988,
+      "y": 0.05,
+      "z": 66.179,
+      "yaw": -2.8107
+    },
+    {
+      "kind": "bench",
+      "area": "badminton",
+      "x": -23.116,
+      "y": 0.05,
+      "z": 63.21,
+      "yaw": -2.8107
+    },
+    {
+      "kind": "bench",
+      "area": "badminton",
+      "x": -34.784,
+      "y": 0.05,
+      "z": 66.796,
+      "yaw": -2.8107
+    },
+    {
+      "kind": "bench",
+      "area": "badminton",
+      "x": -17.316,
+      "y": 0.05,
+      "z": 97.02,
+      "yaw": 0.3309
+    },
+    {
+      "kind": "bench",
+      "area": "badminton",
       "x": -18.892,
       "y": 0.05,
       "z": 97.667,
       "yaw": 0.3309
+    },
+    {
+      "kind": "bench",
+      "area": "badminton",
+      "x": -21.364,
+      "y": 0.05,
+      "z": 59.077,
+      "yaw": 0.3309
+    },
+    {
+      "kind": "bench",
+      "area": "badminton",
+      "x": -20.785,
+      "y": 0.05,
+      "z": 56.292,
+      "yaw": 2.4253
     },
     {
       "kind": "counter",
@@ -141,18 +189,18 @@
     {
       "kind": "bench",
       "area": "car-parking",
-      "x": 88.836,
+      "x": 98.805,
       "y": 0.17,
-      "z": 170.629,
-      "yaw": -1.3955
+      "z": 131.315,
+      "yaw": 1.9272
     },
     {
       "kind": "bench",
       "area": "car-parking",
-      "x": 64.904,
-      "y": 0.17,
-      "z": 132.63,
-      "yaw": 0.1753
+      "x": 116.866,
+      "y": 0.055,
+      "z": 128.673,
+      "yaw": -2.8179
     },
     {
       "kind": "bench",
@@ -237,10 +285,34 @@
     {
       "kind": "bench",
       "area": "lawns-central",
+      "x": 42.097,
+      "y": 0.03,
+      "z": 69.865,
+      "yaw": -2.8107
+    },
+    {
+      "kind": "bench",
+      "area": "lawns-central",
       "x": 10.292,
       "y": 0.03,
       "z": 88.087,
       "yaw": -2.8107
+    },
+    {
+      "kind": "bench",
+      "area": "lawns-central",
+      "x": 48.803,
+      "y": 0.03,
+      "z": 72.363,
+      "yaw": 1.9725
+    },
+    {
+      "kind": "bench",
+      "area": "lawns-central",
+      "x": 44.469,
+      "y": 0.03,
+      "z": 69.049,
+      "yaw": -2.7607
     },
     {
       "kind": "bench",
@@ -289,6 +361,54 @@
       "y": 0.03,
       "z": 96.018,
       "yaw": 1.6725
+    },
+    {
+      "kind": "bench",
+      "area": "lawns-central",
+      "x": 77.169,
+      "y": 0.17,
+      "z": 106.481,
+      "yaw": -1.1903
+    },
+    {
+      "kind": "bench",
+      "area": "lawns-central",
+      "x": 82.677,
+      "y": 0.17,
+      "z": 89.025,
+      "yaw": 1.8896
+    },
+    {
+      "kind": "bench",
+      "area": "lawns-central",
+      "x": 72.972,
+      "y": 0.17,
+      "z": 58.079,
+      "yaw": 1.7983
+    },
+    {
+      "kind": "bench",
+      "area": "lawns-central",
+      "x": 80.929,
+      "y": 0.17,
+      "z": 115.881,
+      "yaw": -1.1903
+    },
+    {
+      "kind": "bench",
+      "area": "lawns-central",
+      "x": 82.849,
+      "y": 0.17,
+      "z": 120.681,
+      "yaw": -1.1903
+    },
+    {
+      "kind": "bench",
+      "area": "lawns-central",
+      "x": 89.516,
+      "y": 0.17,
+      "z": 107.445,
+      "yaw": 1.9513
     },
     {
       "kind": "bench",
@@ -405,50 +525,18 @@
     {
       "kind": "bench",
       "area": "new-cafe",
-      "x": -27.154,
-      "y": 0.05,
-      "z": 64.386,
-      "yaw": -2.8107
+      "x": -28.086,
+      "y": 0.17,
+      "z": 35.394,
+      "yaw": 1.8963
     },
     {
       "kind": "bench",
       "area": "new-cafe",
-      "x": -32.988,
-      "y": 0.05,
-      "z": 66.179,
-      "yaw": -2.8107
-    },
-    {
-      "kind": "bench",
-      "area": "new-cafe",
-      "x": -34.784,
-      "y": 0.05,
-      "z": 66.796,
-      "yaw": -2.8107
-    },
-    {
-      "kind": "bench",
-      "area": "new-cafe",
-      "x": -21.364,
-      "y": 0.05,
-      "z": 59.077,
-      "yaw": 0.3309
-    },
-    {
-      "kind": "bench",
-      "area": "new-cafe",
-      "x": -20.785,
-      "y": 0.05,
-      "z": 56.292,
-      "yaw": 2.4253
-    },
-    {
-      "kind": "bench",
-      "area": "new-cafe",
-      "x": -23.116,
-      "y": 0.05,
-      "z": 63.21,
-      "yaw": -2.8107
+      "x": -26.565,
+      "y": 0.17,
+      "z": 21.612,
+      "yaw": 0.8142
     },
     {
       "kind": "counter",
@@ -801,6 +889,126 @@
       "y": 0.05,
       "z": 63.601,
       "yaw": 0.8855
+    },
+    {
+      "kind": "prayer",
+      "area": "prayer-tree",
+      "x": 38.42,
+      "y": 0.09,
+      "z": 77.597,
+      "yaw": 1.5708
+    },
+    {
+      "kind": "prayer",
+      "area": "prayer-tree",
+      "x": 38.42,
+      "y": 0.09,
+      "z": 76.937,
+      "yaw": 1.5708
+    },
+    {
+      "kind": "prayer",
+      "area": "prayer-tree",
+      "x": 38.42,
+      "y": 0.09,
+      "z": 78.257,
+      "yaw": 1.5708
+    },
+    {
+      "kind": "prayer",
+      "area": "prayer-tree",
+      "x": 38.42,
+      "y": 0.09,
+      "z": 76.277,
+      "yaw": 1.5708
+    },
+    {
+      "kind": "prayer",
+      "area": "prayer-tree",
+      "x": 38.42,
+      "y": 0.09,
+      "z": 78.917,
+      "yaw": 1.5708
+    },
+    {
+      "kind": "prayer",
+      "area": "prayer-tree",
+      "x": 38.42,
+      "y": 0.09,
+      "z": 75.447,
+      "yaw": 1.5708
+    },
+    {
+      "kind": "prayer",
+      "area": "prayer-tree",
+      "x": 38.42,
+      "y": 0.09,
+      "z": 79.727,
+      "yaw": 1.5708
+    },
+    {
+      "kind": "prayer",
+      "area": "prayer-tree",
+      "x": 38.42,
+      "y": 0.09,
+      "z": 74.787,
+      "yaw": 1.5708
+    },
+    {
+      "kind": "prayer",
+      "area": "prayer-tree",
+      "x": 38.42,
+      "y": 0.09,
+      "z": 80.387,
+      "yaw": 1.5708
+    },
+    {
+      "kind": "prayer",
+      "area": "prayer-tree",
+      "x": 38.42,
+      "y": 0.09,
+      "z": 74.127,
+      "yaw": 1.5708
+    },
+    {
+      "kind": "prayer",
+      "area": "prayer-tree",
+      "x": 38.42,
+      "y": 0.09,
+      "z": 81.047,
+      "yaw": 1.5708
+    },
+    {
+      "kind": "prayer",
+      "area": "prayer-tree",
+      "x": 38.42,
+      "y": 0.09,
+      "z": 73.467,
+      "yaw": 1.5708
+    },
+    {
+      "kind": "prayer",
+      "area": "prayer-tree",
+      "x": 38.42,
+      "y": 0.09,
+      "z": 81.707,
+      "yaw": 1.5708
+    },
+    {
+      "kind": "prayer",
+      "area": "prayer-tree",
+      "x": 38.42,
+      "y": 0.09,
+      "z": 72.807,
+      "yaw": 1.5708
+    },
+    {
+      "kind": "prayer",
+      "area": "prayer-tree",
+      "x": 38.42,
+      "y": 0.09,
+      "z": 82.367,
+      "yaw": 1.5708
     }
   ]
 }

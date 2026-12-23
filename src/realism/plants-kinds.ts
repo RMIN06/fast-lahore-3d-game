@@ -887,11 +887,27 @@ export const SPECIES: Record<PlantKind, Species> = {
     crown: [0.6, 0.22],
     views: 8,
     pixels: 208,
-    build(m, lod) {
+    build(m, lod, variant) {
       const c = v3(0, 6.7, 0),
         r = v3(4.7, 4.7, 4.7),
-        axis = trunk(m, 4.2, 0.27, 0.03, bark([0.85, 0.82, 0.78]), lod ? 6 : 9),
+        slim = bark([0.85, 0.82, 0.78]),
+        axis = trunk(m, 4.2, variant ? 0.17 : 0.2, 0.03, slim, lod ? 6 : 9),
         dark = crownShade(c, r, 0, 0.3);
+      // Many of these trees on campus stand on two slim stems.
+      if (variant)
+        m.tube(
+          [
+            v3(0.2, -0.15, 0.1),
+            v3(0.3, 0.6, 0.16),
+            v3(0.42, 2.2, 0.2),
+            v3(0.75, 4.6, 0.34),
+          ],
+          [0.22, 0.15, 0.13, 0.09],
+          lod ? 6 : 8,
+          slim,
+          2,
+          0.5,
+        );
       const clumps = dome(m, 70, c, r, 0.74, [0.9, 1.25], [0.6, 0.94], 0.08);
       limbs(
         m,
@@ -928,7 +944,7 @@ export const SPECIES: Record<PlantKind, Species> = {
     build(m, lod) {
       const c = v3(0, 4.9, 0),
         r = v3(4.7, 3.7, 4.7),
-        axis = trunk(m, 2.7, 0.3, 0.06, bark([0.72, 0.66, 0.6]), lod ? 6 : 9),
+        axis = trunk(m, 2.7, 0.25, 0.06, bark([0.72, 0.66, 0.6]), lod ? 6 : 9),
         dark = crownShade(c, r, 0, 0.3);
       const clumps = dome(m, 64, c, r, 0.68, [0.9, 1.25], [0.64, 0.95], 0.09);
       limbs(
@@ -1860,6 +1876,133 @@ export const SPECIES: Record<PlantKind, Species> = {
       }
     },
   },
+  // Dahlias: leafy knee-high stems, wide open flowers held above the leaves.
+  dahlia: {
+    variants: 2,
+    near: 19,
+    mid: 0,
+    gone: 120,
+    size: [0.85, 1.15],
+    crown: [0.6, 0],
+    views: 4,
+    pixels: 96,
+    build(m, _lod, variant) {
+      const c = v3(0, 0.45, 0),
+        sh = crownShade(c, v3(0.45, 0.5, 0.45), 0.4, 0.4),
+        stem: Look = {
+          layer: layer('plain'),
+          tint: [0.12, 0.2, 0.06],
+          kind: WOOD,
+          sway: 0.02,
+        },
+        cells = variant
+          ? [BLOOM.magenta, BLOOM.mossRed, BLOOM.magenta, BLOOM.mossWhite]
+          : [BLOOM.mossYellow, BLOOM.mossYellow, BLOOM.mossWhite];
+      for (let i = 0; i < 11; i++) {
+        const a = i * 2.39996,
+          o = 0.1 + 0.3 * Math.sqrt(i / 11),
+          h = m.span(0.72, 1.05) - o * 0.4,
+          top = v3(Math.cos(a) * o * 1.25, h, Math.sin(a) * o * 1.25);
+        m.tube(
+          [v3(Math.cos(a) * o * 0.5, -0.04, Math.sin(a) * o * 0.5), top],
+          [0.007, 0.004],
+          3,
+          stem,
+          1,
+          1,
+          flat(0, 0.6, 0.4),
+        );
+        if (i % 4 < 3)
+          m.bloom(
+            top,
+            v3(top.x * 1.6, 0.7, top.z * 1.6).addScaledVector(m.dir(), 0.25),
+            m.span(0.05, 0.075),
+            cells[i % cells.length]!,
+            WHITE,
+            0.03,
+          );
+      }
+      for (let i = 0; i < 70; i++) {
+        const a = m.span(0, TAU),
+          y = m.span(0.08, 0.78),
+          o = 0.4 * Math.sqrt(m.rnd()) * mix(1.1, 0.75, y),
+          g = v3(Math.cos(a), m.span(0.5, 1.4), Math.sin(a)).normalize(),
+          up = UP.clone()
+            .addScaledVector(g, -g.y)
+            .normalize()
+            .applyAxisAngle(g, m.span(-1.4, 1.4)),
+          s = m.span(0.12, 0.18),
+          k = m.span(0.6, 0.95);
+        m.card(
+          v3(Math.cos(a) * o, y, Math.sin(a) * o),
+          v3().crossVectors(up, g).multiplyScalar(s),
+          up.multiplyScalar(s),
+          L('rose', [k * 0.8, k, k * 0.75], 0.02),
+          { normal: (q) => sh.normal(q).add(g).normalize(), open: sh.open },
+        );
+      }
+    },
+  },
+  // Young gulmohar: thin leaning stems under a flat, feathery umbrella.
+  umbrella: {
+    variants: 1,
+    near: 26,
+    mid: 60,
+    gone: 900,
+    size: [0.9, 1.1],
+    crown: [0.85, 0.66],
+    views: 8,
+    pixels: 176,
+    build(m, lod) {
+      const c = v3(0, 2.35, 0),
+        r = v3(2.3, 0.5, 2.3),
+        wood = bark([0.62, 0.56, 0.5]),
+        clumps: Clump[] = [];
+      for (let i = 0; i < 26; i++) {
+        const a = i * 2.39996,
+          o = 2.1 * Math.sqrt((i + 0.4) / 26);
+        clumps.push({
+          c: v3(
+            Math.cos(a) * o,
+            2.62 - 0.11 * o * o + m.span(-0.07, 0.07),
+            Math.sin(a) * o,
+          ),
+          r: m.span(0.42, 0.62),
+        });
+      }
+      for (let i = 0; i < 3; i++) {
+        const a = i * 2.1 + 0.4,
+          axis = [0, 0.45, 1].map((t) =>
+            v3(
+              Math.cos(a) * (0.06 + 0.5 * t * t),
+              -0.1 + 1.9 * t,
+              Math.sin(a) * (0.06 + 0.5 * t * t),
+            ),
+          );
+        m.tube(axis, [0.06, 0.045, 0.036], lod ? 4 : 6, wood, 1, 0.6);
+        limbs(
+          m,
+          axis,
+          0.05,
+          clumps.filter((_, k) => k % 3 === i),
+          3,
+          wood,
+          lod,
+          () => 0.6,
+        );
+      }
+      foliage(m, clumps, {
+        look: L('pinnate', [0.62, 0.8, 0.6], 0.07),
+        count: lod ? 90 : 300,
+        size: lod ? [1.2, 1.5] : [0.75, 1.05],
+        squash: 0.3,
+        hang: 0.15,
+        centre: c,
+        rad: r,
+        core: 0.5,
+      });
+    },
+  },
   marigold: {
     variants: 2,
     near: 16,
@@ -1904,10 +2047,10 @@ export const SPECIES: Record<PlantKind, Species> = {
         22,
         [
           BLOOM.petunia,
-          BLOOM.petunia,
-          BLOOM.petunia,
+          BLOOM.petuniaPink,
           BLOOM.petunia,
           BLOOM.petuniaPink,
+          BLOOM.mossWhite,
         ],
         [0.032, 0.045],
       ),
@@ -2511,6 +2654,79 @@ export const SPECIES: Record<PlantKind, Species> = {
             open: (q) => sh.open(q),
           },
           (j) => [0.99, 0.82, 0.45, 0.02][j]!,
+        );
+      }
+    },
+  },
+  // Egg-shaped conifer (it looks like an oriental thuja): upright sprays, dense down to the ground, a soft point.
+  thuja: {
+    variants: 1,
+    near: 22,
+    mid: 0,
+    gone: 240,
+    size: [0.9, 1.1],
+    crown: [0.42, 0],
+    views: 5,
+    pixels: 112,
+    build(m) {
+      const H = 1.34,
+        R = 0.5,
+        belly = 0.34,
+        /** Share of the full radius at a share of the height. */
+        wide = (t: number) =>
+          t < belly
+            ? mix(0.7, 1, Math.sin((t / belly) * (Math.PI / 2)))
+            : (1 - ((t - belly) / (1 - belly)) ** 1.9) ** 0.8,
+        out = (t: number, a: number) =>
+          v3(Math.cos(a), mix(-0.1, 0.95, t ** 1.4), Math.sin(a)).normalize(),
+        open = (y: number) => mix(0.3, 1, smooth(-0.05, H * 0.62, y));
+      m.grid(
+        [0, 0.17, 0.36, 0.58, 0.78, 0.93, 1].map((t) =>
+          Array.from({ length: 11 }, (_, k) => {
+            const a = -(k / 10) * TAU,
+              r = wide(t) * R * 0.86;
+            return {
+              p: v3(Math.cos(a) * r, t * H * 0.93, Math.sin(a) * r),
+              n: out(t, a),
+              u: (k / 10) * 3,
+              v: t * H,
+              open: open(t * H) * 0.8,
+            };
+          }),
+        ),
+        L('cypresswall', [1.25, 1.3, 1.1], 0.004, SHELL),
+      );
+      const n = 420;
+      for (let i = 0; i < n; i++) {
+        // Even over the skin: high up the rings are short and take fewer sprays.
+        let t = m.rnd();
+        while (m.rnd() > wide(t) + 0.12) t = m.rnd();
+        const a = i * 2.39996 + m.span(-0.2, 0.2),
+          o = out(t, a),
+          s = m.span(0.15, 0.21) * mix(1, 0.8, t),
+          k = m.span(0.82, 1.2) * mix(0.9, 1.25, smooth(0.35, 1, t));
+        // The spray stands up and leans out a little; its foot is in the shade of its neighbours.
+        const up = UP.clone()
+            .addScaledVector(o, m.span(0.05, 0.42) * (1 - t * 0.7))
+            .addScaledVector(m.dir(), 0.12)
+            .normalize(),
+          g = o
+            .clone()
+            .addScaledVector(up, -o.dot(up))
+            .normalize()
+            .applyAxisAngle(up, m.span(-0.95, 0.95)),
+          r = wide(t) * R * m.span(0.88, 1),
+          p = v3(Math.cos(a) * r, t * (H - 0.12) + 0.03, Math.sin(a) * r);
+        m.card(
+          p,
+          v3().crossVectors(up, g).multiplyScalar(s),
+          up.multiplyScalar(s),
+          L('cypress', [k * 1.5, k * 1.5, k * 1.15], 0.012),
+          {
+            normal: () => g.clone().multiplyScalar(0.5).add(o).normalize(),
+            open: (q) =>
+              open(q.y) * mix(0.5, 1, smooth(-0.8, 0.7, (q.y - p.y) / s)),
+          },
         );
       }
     },

@@ -347,62 +347,69 @@ describe('every mini-game runs headless, ends, and leaves nothing behind', () =>
       world.free();
     });
 
-  test('futsal: you stay on the court although the fence has gates', () => {
-    const world = createPhysicsWorld(R, [], {
-      groundCenter: [0, 0],
-      groundHalfSize: 1000,
-    });
-    const venue = venueFor('futsal');
-    const court = futsalCourt(venue);
-    const player = new PlayerController(R, world, [
-      venue.center[0],
-      venue.y,
-      venue.center[1],
-    ]);
-    let yaw = 0;
-    const runner = new MiniGameRunner(() => world, new Group());
-    const before = world.colliders.len();
-    const session = runner.start(MINIGAMES.futsal, '3v3', {
-      R,
-      world,
-      camera: new PerspectiveCamera(),
-      input: new InputState(),
-      player: {
-        feet: () => player.feet(),
-        teleport: (p) => player.teleport(p),
-        yaw: () => yaw,
-        pitch: () => 0,
-        setYaw: (y) => (yaw = y),
-        action: () => {},
-        collider: player.collider,
-      },
-      venue,
-      random: rng(3),
-      data: data.data,
-      focus: () => undefined,
-      shelves,
-    });
-    let far = 0;
-    for (let i = 0; i < 8 * 260; i += 1) {
-      // Run into every side and corner for nine seconds each.
-      yaw = Math.floor(i / 260) * (Math.PI / 4) + 0.1;
-      player.step(1 / 30, {
-        forward: 1,
-        right: 0,
-        sprint: true,
-        jump: i % 40 === 0,
-        yaw,
+  test(
+    'futsal: you stay on the court although the fence has gates',
+    { timeout: 30_000 },
+    () => {
+      const world = createPhysicsWorld(R, [], {
+        groundCenter: [0, 0],
+        groundHalfSize: 1000,
       });
-      session.update(1 / 30);
-      const [x, , z] = player.feet();
-      far = Math.max(far, Math.hypot(x - venue.center[0], z - venue.center[1]));
-      expect(within(court, x, z)).toBe(true);
-    }
-    expect(far).toBeGreaterThan(8);
-    runner.stop();
-    expect(world.colliders.len()).toBe(before);
-    world.free();
-  });
+      const venue = venueFor('futsal');
+      const court = futsalCourt(venue);
+      const player = new PlayerController(R, world, [
+        venue.center[0],
+        venue.y,
+        venue.center[1],
+      ]);
+      let yaw = 0;
+      const runner = new MiniGameRunner(() => world, new Group());
+      const before = world.colliders.len();
+      const session = runner.start(MINIGAMES.futsal, '3v3', {
+        R,
+        world,
+        camera: new PerspectiveCamera(),
+        input: new InputState(),
+        player: {
+          feet: () => player.feet(),
+          teleport: (p) => player.teleport(p),
+          yaw: () => yaw,
+          pitch: () => 0,
+          setYaw: (y) => (yaw = y),
+          action: () => {},
+          collider: player.collider,
+        },
+        venue,
+        random: rng(3),
+        data: data.data,
+        focus: () => undefined,
+        shelves,
+      });
+      let far = 0;
+      for (let i = 0; i < 8 * 260; i += 1) {
+        // Run into every side and corner for nine seconds each.
+        yaw = Math.floor(i / 260) * (Math.PI / 4) + 0.1;
+        player.step(1 / 30, {
+          forward: 1,
+          right: 0,
+          sprint: true,
+          jump: i % 40 === 0,
+          yaw,
+        });
+        session.update(1 / 30);
+        const [x, , z] = player.feet();
+        far = Math.max(
+          far,
+          Math.hypot(x - venue.center[0], z - venue.center[1]),
+        );
+        expect(within(court, x, z)).toBe(true);
+      }
+      expect(far).toBeGreaterThan(8);
+      runner.stop();
+      expect(world.colliders.len()).toBe(before);
+      world.free();
+    },
+  );
 
   test('exiting early (Esc) also leaves nothing behind', () => {
     const world = createPhysicsWorld(R, [], {

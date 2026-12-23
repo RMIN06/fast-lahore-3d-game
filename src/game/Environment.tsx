@@ -17,11 +17,13 @@ import { loadedCampus } from '../world/campus';
 import { campusBounds } from '../systems/campus-geometry';
 import { presetOf } from '../systems/presets';
 import { skyAt } from '../systems/sky';
-import type { SkyLook } from '../systems/sky';
+import { FAIR, underWeather } from '../systems/weather';
+import type { WeatherLook } from '../systems/weather';
 import { gameClock, useClockStore } from '../state/clock-store';
 import { usePlayerStore } from '../state/player-store';
 import { useAppStore } from '../state/app-store';
 import { useSceneStore } from '../state/scene-store';
+import { advanceWeather, flash, weatherLook } from '../state/weather-store';
 import { useWorldStore } from '../state/world-store';
 import { air, installHaze, makeSky } from '../realism/atmosphere';
 import { sharedMaterial } from '../realism/world';
@@ -32,6 +34,8 @@ import { sharedMaterial } from '../realism/world';
 installHaze();
 
 const SHADOW_EXTENT = 55;
+/** How far a wind of 1 m/s moves the clouds, in cloud widths per second. */
+const DRIFT = 0.0011;
 const LAMP_COLOR = new Color(1, 0.62, 0.28);
 /** Game minutes between two refreshes of the reflection image. */
 const REFLECTION_MINUTES = 12;
@@ -50,7 +54,14 @@ export function Environment() {
     /** How strong the sun's shadows are, 0..1. */
     shade: 0,
     reflected: -999,
-    look: skyAt(gameClock.minutes) as SkyLook,
+    /** The weather changed after the last reflection image; sky updates since then. */
+    stale: false,
+    since: 0,
+    /** Fill light without lightning. */
+    fill: 0.35,
+    look: underWeather(skyAt(gameClock.minutes), FAIR) as WeatherLook,
+    /** The weather this look was made for. */
+    under: '',
     ahead: new Vector3(),
   });
   const target = useMemo(() => new Object3D(), []);
@@ -111,6 +122,10 @@ export function Environment() {
     // The day waits behind the loading screen.
     if (useSceneStore.getState().worldReady)
       gameClock.advance(Math.min(delta, 0.25));
+    advanceWeather(Math.min(delta, 0.25));
+    const w = weatherLook;
+    air.uCloud.value.x -= w.wind[0] * DRIFT * Math.min(delta, 0.25);
+    air.uCloud.value.y -= w.wind[1] * DRIFT * Math.min(delta, 0.25);
     s.publish += delta;
     if (s.publish >= 0.25) {
       s.publish = 0;
@@ -119,22 +134,40 @@ export function Environment() {
     const quality = presetOf(settings);
     const inside = Boolean(useWorldStore.getState().location.buildingId);
 
-    // The sky only changes when game time moves by a quarter minute.
+    const lightning = flash();
+    air.uWeather.value.w = lightning * (1 - 0.5 * s.look.day);
+    if (hemisphere.current)
+      hemisphere.current.intensity =
+        s.fill + lightning * (inside ? 0.8 : 3.2) * (1 - 0.5 * s.look.day);
+
+    // The sky only changes when game time moves by a quarter minute, or the weather does.
     const quarter = Math.floor(gameClock.minutes * 4) + (inside ? 0.5 : 0);
-    if (quarter !== s.quarter) {
+    const under = `${w.cloud.toFixed(2)} ${w.dark.toFixed(2)} ${(200 / w.sight).toFixed(2)} ${w.wet.toFixed(2)} ${w.mist.toFixed(2)}`;
+    if (quarter !== s.quarter || under !== s.under) {
       s.quarter = quarter;
-      const l = (s.look = skyAt(gameClock.minutes));
+      if (under !== s.under && s.under) s.stale = true;
+      s.under = under;
+      const l = (s.look = underWeather(skyAt(gameClock.minutes), w));
+      air.uCloud.value.z = w.cloud > 0.97 ? 1.3 : w.cloud;
+      air.uCloud.value.w = Math.max(w.dark, 0.35 * l.soft);
+      air.uWeather.value.x = l.fog;
+      // Fog stands higher than the everyday haze over the ground.
+      air.uWeather.value.y = 0.11 - 0.08 * Math.min(1, l.fog / 0.003);
+      // Rooms stay dry; what one sees of the garden through a window hardly shows it.
+      air.uWeather.value.z = inside ? 0 : w.wet;
       air.uHorizon.value.setRGB(...l.horizon);
       air.uMiddle.value.setRGB(...l.middle);
       air.uZenith.value.setRGB(...l.zenith);
-      air.uSunColor.value.setRGB(...l.light);
+      air.uSunColor.value.setRGB(...l.light).multiplyScalar(1 - 0.6 * l.soft);
       air.uSunDir.value.set(...l.direction);
       air.uDay.value = l.day;
       air.uStars.value = l.stars;
+      air.uGlow.value.set(...l.sun, l.glow);
       fog.color.setRGB(...l.horizon);
       fog.density = Math.max(l.haze, 1.9 / quality.viewDistance);
       gl.toneMappingExposure = l.exposure;
-      scene.environmentIntensity = 0.75;
+      // A blue sky gives less light than a white one; walls and ground throw the rest into the shade.
+      scene.environmentIntensity = 0.75 + (0.55 + 0.45 * l.soft) * l.day;
       const lamp = sharedMaterial('lamp', 4);
       lamp.emissive.copy(LAMP_COLOR);
       lamp.emissiveIntensity = 0.15 + 5 * l.lamps;
@@ -143,9 +176,22 @@ export function Environment() {
       lit.emissiveIntensity = 1.1 * l.lamps;
       if (hemisphere.current) {
         // A little fill so shade never goes black; rooms bring their own light.
-        hemisphere.current.color.setRGB(...l.middle);
+        // By day it is mostly light thrown back by walls and ground: hardly blue.
+        const [r, g, b] = l.middle,
+          grey = 0.21 * r + 0.72 * g + 0.07 * b,
+          k = 0.6 * l.day;
+        hemisphere.current.color.setRGB(
+          r + (grey * 1.05 - r) * k,
+          g + (grey - g) * k,
+          b + (grey * 0.92 - b) * k,
+        );
         hemisphere.current.groundColor.setRGB(0.2, 0.17, 0.13);
-        hemisphere.current.intensity = inside ? 1.2 : 0.35 + 0.25 * l.lamps;
+        s.fill = inside
+          ? 1.2
+          : 0.35 +
+            0.25 * l.lamps +
+            (0.5 + 0.35 * l.soft) * l.day * (1 - l.lamps);
+        hemisphere.current.intensity = s.fill;
       }
       if (sun.current) {
         sun.current.color.setRGB(...l.light);
@@ -158,7 +204,10 @@ export function Environment() {
         sun.current.shadow.intensity = s.shade;
       }
       const moved = Math.abs(gameClock.minutes - s.reflected);
-      if (moved > REFLECTION_MINUTES) {
+      s.since += 1;
+      if (moved > REFLECTION_MINUTES || (s.stale && s.since > 12)) {
+        s.stale = false;
+        s.since = 0;
         s.reflected = gameClock.minutes;
         reflect.refresh();
       }

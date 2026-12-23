@@ -93,7 +93,7 @@ test('save, reload and Continue restore position, time and settings; menus work'
   // Set Wednesday 19:45 in the time panel.
   await page.keyboard.press('KeyT');
   const timePanel = page.getByRole('dialog', { name: 'Time panel' });
-  await timePanel.getByLabel('Day').selectOption('Wed');
+  await timePanel.getByRole('combobox', { name: 'Day' }).selectOption('Wed');
   await timePanel.getByLabel('Time', { exact: true }).fill('19:45');
   await timePanel.getByRole('button', { name: 'Set time' }).click();
   await page.keyboard.press('KeyT');

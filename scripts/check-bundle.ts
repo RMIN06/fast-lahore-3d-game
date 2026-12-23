@@ -11,7 +11,11 @@ const walk = (dir: string): string[] =>
   );
 
 try {
-  const files = walk('dist').map((f) => ({ f, bytes: statSync(f).size }));
+  const all = walk('dist');
+  // Browsers fetch the packed copy or the plain file, never both.
+  const files = all
+    .filter((f) => !all.includes(`${f}.gz`))
+    .map((f) => ({ f, bytes: statSync(f).size }));
   const total = files.reduce((s, x) => s + x.bytes, 0);
   for (const { f, bytes } of files
     .sort((a, b) => b.bytes - a.bytes)

@@ -39,6 +39,12 @@ export const air = {
   /** 1 in full daylight, 0 at night. */
   uDay: { value: 1 },
   uStars: { value: 0 },
+  /** Clouds: how far the wind has moved them (x, z), share of the sky they cover, how grey they are. */
+  uCloud: { value: new THREE.Vector4(0, 0, 0.38, 0) },
+  /** The sun itself, also below the horizon, and how strongly it colours the sky around it. */
+  uGlow: { value: new THREE.Vector4(-0.62, 0.52, 0.6, 0) },
+  /** Weather: fog that fills the air up to the clouds (per metre), how fast haze thins with height, how wet the ground is, lightning. */
+  uWeather: { value: new THREE.Vector4(0, 0.11, 0, 0) },
   /** The nearest garden lamps: x, y, z, brightness. All zero by day. */
   uLamps: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
 };
@@ -91,7 +97,33 @@ export function installHaze(): void {
   uniform vec3 uSunColor;
   uniform float uDay;
   uniform vec4 uLamps[8];
+  uniform vec4 uWeather;
 #endif`;
+  // Rain darkens what faces the sky and leaves a film of water, with puddles where the ground is low.
+  THREE.ShaderChunk.lights_physical_fragment =
+    `
+#if defined(USE_FOG) && !defined(STAYS_DRY)
+  if (uWeather.z > 0.0) {
+    float wetUp = smoothstep(0.6, 0.96, inverseTransformDirection(normal, viewMatrix).y) * uWeather.z;
+    vec2 wetAt = vFogWorld.xz;
+    float wetPool = sin(wetAt.x * 0.83 + 1.7 * sin(wetAt.y * 0.47)) * sin(wetAt.y * 0.71 + 1.3 * sin(wetAt.x * 0.59)) + 0.35 * sin(wetAt.x * 2.9 + wetAt.y * 1.7) * sin(wetAt.y * 3.3 - wetAt.x);
+    // Water stands on the ground, not on leaves and benches.
+    wetPool = smoothstep(0.32, 0.6, wetPool) * wetUp * smoothstep(0.24, 0.14, vFogWorld.y);
+    diffuseColor.rgb *= 1.0 - 0.5 * wetUp - 0.18 * wetPool;
+    roughnessFactor = mix(roughnessFactor, mix(0.34, 0.04, wetPool), wetUp * 0.85);
+    normal = normalize(mix(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, wetPool * 0.9));
+  }
+#endif
+` + THREE.ShaderChunk.lights_physical_fragment;
+  // Walls, paving and leaves throw warm light into the shade, so it is far less
+  // blue than the sky itself; reflections keep the blue.
+  THREE.ShaderChunk.envmap_physical_pars_fragment =
+    THREE.ShaderChunk.envmap_physical_pars_fragment.replace(
+      'return PI * envMapColor.rgb * envMapIntensity;',
+      `float skyGrey = dot(envMapColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+			float skyBlue = smoothstep(0.1, 0.5, (envMapColor.b - envMapColor.r) / max(skyGrey, 1e-4));
+			return PI * mix(envMapColor.rgb, skyGrey * vec3(1.05, 1.0, 0.92), 0.6 * skyBlue) * envMapIntensity;`,
+    );
   // Warm pools of light under the lamps, only computed after sunset.
   THREE.ShaderChunk.lights_fragment_end += `
 #ifdef USE_FOG
@@ -112,16 +144,16 @@ export function installHaze(): void {
   vec3 hazeRay = vFogWorld - cameraPosition;
   float hazeLen = length(hazeRay);
   vec3 hazeDir = hazeRay / max(hazeLen, 1e-3);
-  float hazeK = 0.11 * hazeRay.y;
+  float hazeK = uWeather.y * hazeRay.y;
   float hazeH = abs(hazeK) < 1e-3 ? 1.0 : (1.0 - exp(-hazeK)) / hazeK;
-  float hazeAmount = 1.0 - exp(-fogDensity * hazeLen * exp(-0.11 * max(cameraPosition.y, 0.0)) * hazeH);
+  float hazeAmount = 1.0 - exp(-fogDensity * hazeLen * exp(-uWeather.y * max(cameraPosition.y, 0.0)) * hazeH);
   float hazeSun = pow(max(dot(hazeDir, uSunDir), 0.0), 6.0) * uDay;
   vec3 hazeColor = mix(fogColor, uSunColor * 1.6, hazeSun * 0.75);
   gl_FragColor.rgb = mix(gl_FragColor.rgb, hazeColor, clamp(hazeAmount, 0.0, 0.94));
 #endif`;
 }
 
-/** Sky dome with procedural cloud streaks, coloured by `air`. */
+/** Sky dome: blue air, heap clouds lit by the sun, the glow after sunset, stars and moon. Coloured by `air`. */
 export function makeSky(): THREE.Mesh {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -130,30 +162,61 @@ export function makeSky(): THREE.Mesh {
     vertexShader: `varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }`,
     fragmentShader: `
 varying vec3 vDir;
-uniform vec3 uSunDir, uSunColor, uHorizon, uMiddle, uZenith; uniform float uDay, uStars;
+uniform vec3 uSunDir, uSunColor, uHorizon, uMiddle, uZenith; uniform float uDay, uStars; uniform vec4 uCloud, uGlow, uWeather;
 ${FAST_NOISE_GLSL}
+// Round heaps: folded noise makes bulges with creases between them, smooth noise the large shapes.
+const mat2 TURN = mat2(0.8, 0.6, -0.6, 0.8);
+float heap(vec2 p){ return abs(2.0 * nValue(p) - 1.0); }
+float cloudShape(vec2 p){ return 0.6 * nValue(p * 0.75) + 0.3 * nValue(TURN * p * 1.6 + 17.1); }
 void main(){
   vec3 d = normalize(vDir);
   float h = max(d.y, 0.0);
   float s = max(dot(d, uSunDir), 0.0);
-  vec3 col = mix(uHorizon, uMiddle, smoothstep(0.0, 0.28, h));
-  col = mix(col, uZenith, smoothstep(0.18, 0.9, h));
-  col += uSunColor * vec3(1.0, 0.87, 0.71) * (pow(s, 5.0) * 0.4 + pow(s, 60.0) * 1.2) * uDay;
-  vec2 uv = d.xz / (d.y + 0.16);
-  float c = nFbm(uv * vec2(0.9, 2.1) + nFbm(uv * 1.7) * 0.8);
-  c = smoothstep(0.42, 0.78, c) * smoothstep(0.015, 0.2, d.y);
-  vec3 cloud = mix(vec3(0.92, 0.88, 0.86), vec3(1.5, 1.3, 1.1), pow(s, 2.0)) * mix(0.05, 1.0, uDay);
+  vec3 col = mix(uHorizon, uMiddle, smoothstep(0.0, 0.3, h));
+  col = mix(col, uZenith, smoothstep(0.12, 0.85, h));
+  // White haze round the sun by day; a warm band along the horizon where it rises or sets.
+  col += uSunColor * vec3(1.0, 0.9, 0.78) * (pow(s, 6.0) * 0.22 + pow(s, 60.0) * 0.9) * uDay;
+  float toGlow = max(dot(normalize(d.xz + 1e-4), normalize(uGlow.xz + 1e-4)) * 0.5 + 0.5, 0.0);
+  float band = exp(-h * mix(9.0, 3.5, pow(toGlow, 6.0))) * pow(toGlow, 5.0) * uGlow.w;
+  col = mix(col, vec3(1.0, 0.5, 0.19) * (0.3 + 0.75 * uDay), band * 0.7);
   if (uStars > 0.01) {
     vec2 st = vec2(atan(d.z, d.x) * 90.0, asin(clamp(d.y, -1.0, 1.0)) * 120.0);
     float seed = nHash(floor(st));
     float spark = smoothstep(0.32, 0.0, length(fract(st) - 0.5 - (vec2(nHash(floor(st) + 7.0), seed * 9.0 - floor(seed * 9.0)) - 0.5) * 0.5));
     col += vec3(0.8, 0.88, 1.0) * spark * step(0.972, seed) * (0.25 + 1.2 * nHash(floor(st) + 3.0)) * uStars * smoothstep(0.03, 0.25, d.y);
   }
-  // Clouds take the colour of the sky behind them once the sun is low.
-  cloud = mix(uHorizon * 1.15 + uMiddle * 0.2, cloud, smoothstep(0.75, 1.0, uDay));
-  col = mix(col, cloud, c * 0.72);
-  col += mix(vec3(1.6, 1.7, 1.8) * smoothstep(0.99965, 0.99975, s), uSunColor * vec3(20.0, 15.0, 10.0) * smoothstep(0.9993, 0.9997, s), step(0.3, uDay));
-  if (d.y < 0.0) col = mix(col, vec3(0.20, 0.19, 0.14) * mix(0.08, 1.0, uDay), smoothstep(0.0, -0.12, d.y));
+  // The moon is a disc; the sun a small core in a glare without an edge. Both behind the clouds.
+  float closed = clamp((uCloud.z - 1.0) / 0.3, 0.0, 1.0);
+  col += (1.0 - closed) * mix(vec3(1.6, 1.7, 1.8) * smoothstep(0.99965, 0.99975, s), uSunColor * vec3(1.0, 0.93, 0.8) * (14.0 * exp((s - 1.0) * 26000.0) + 1.5 * exp((s - 1.0) * 3000.0) + 0.55 * exp((s - 1.0) * 420.0)), step(0.3, uDay));
+  if (d.y > 0.02 && uCloud.z > 0.0) {
+    vec2 p = d.xz / (d.y + 0.1) * 1.25 + uCloud.xy;
+    // Far clouds are small on the screen: leave out what would only flicker.
+    float near = smoothstep(0.03, 0.3, d.y);
+    vec2 q = TURN * p;
+    float bulge = 0.2 * heap(q * 3.1 + 3.0) + near * (0.11 * heap(p * 6.7 + 9.0) + 0.06 * heap(q * 14.0 + 1.0) + 0.035 * nValue(p * 31.0)) + (1.0 - near) * 0.09;
+    // Over 1: a closed cover without gaps.
+    float edge = mix(0.88, 0.3, min(uCloud.z, 1.0)) - max(uCloud.z - 1.0, 0.0);
+    float thick = cloudShape(p) + bulge - edge;
+    float cover = smoothstep(0.0, 0.09, thick) * smoothstep(0.02, 0.14, d.y);
+    cover = max(cover, closed);
+    // Bright rims and tops towards the sun, grey bases where the cloud is thick.
+    vec2 toSun = uSunDir.xz / (abs(uSunDir.y) + 0.4) * 0.16;
+    float ahead = cloudShape(p + toSun) + 0.2 * heap(q * 3.1 + 3.0 + TURN * toSun * 3.1) + 0.09 - edge;
+    float shade = clamp(smoothstep(0.05, 0.34, thick) * 0.95 + (ahead - thick) * 2.6, 0.0, 1.0);
+    // A closed cover shows only its own soft folds.
+    shade = mix(shade, 0.35 + 0.9 * nFbm(p * vec2(0.55, 0.9)), closed);
+    vec3 bright = uSunColor * (1.15 + 0.6 * pow(s, 4.0)) + uMiddle * 0.3;
+    vec3 grey = mix(uHorizon, uMiddle, 0.5) * mix(0.62, 0.4, uCloud.w);
+    vec3 cloud = mix(bright, grey, clamp(shade + uCloud.w * 0.5, 0.0, 1.0));
+    // After sunset clouds only show against the sky, a little darker, and red towards the glow.
+    vec3 late = mix(mix(uHorizon, uMiddle, 0.6) * 0.84, vec3(0.95, 0.42, 0.26) * (0.25 + 0.6 * uDay), band * 0.7 + 0.06 * uGlow.w);
+    cloud = mix(late, cloud, smoothstep(0.55, 1.0, uDay));
+    col = mix(col, cloud, cover * max(closed, mix(0.55, 0.96, smoothstep(0.0, 0.3, thick))));
+  }
+  col += vec3(0.75, 0.82, 1.0) * uWeather.w * (0.35 + 0.65 * h);
+  // Fog: the lower one looks, the more of it lies in between.
+  col = mix(col, uHorizon, 1.0 - exp(-uWeather.x * 60.0 / max(h, 0.02)));
+  if (d.y < 0.0 && uWeather.x <= 0.0) col = mix(col, vec3(0.20, 0.19, 0.14) * mix(0.08, 1.0, uDay), smoothstep(0.0, -0.12, d.y));
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

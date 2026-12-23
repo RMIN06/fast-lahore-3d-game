@@ -51,12 +51,20 @@ export function CreditsPanel({ onClose }: { onClose: () => void }) {
       <ul>
         <li>
           Student campus map by <strong>Abdul Moiez</strong> (FAST CS&apos;22),
-          used as a design input for the site plan.
+          used to lay out the campus.
         </li>
         <li>Map data © OpenStreetMap contributors (ODbL 1.0).</li>
         <li>
           Building and ground outlines traced from imagery. Source: Esri, Maxar,
           Earthstar Geographics, and the GIS User Community.
+        </li>
+        <li>
+          Real weather:{' '}
+          <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+            Weather data by Open-Meteo.com
+          </a>{' '}
+          (CC BY 4.0), turned into clouds, fog and rain by the game. Only the
+          place of the campus is asked for, never yours.
         </li>
         <li>
           Buildings, gardens and signs follow photos shared by the campus
@@ -145,6 +153,33 @@ export class GameErrorBoundary extends Component<
   }
 }
 
+/** The first pictures of a new place come in jerks: they stay behind the loading screen. */
+const SMOOTH_FRAMES = 6,
+  SMOOTH_MS = 45,
+  SETTLE_AT_MOST_MS = 2500;
+
+/** True once the game has drawn a few frames in a row without a jerk. */
+function useSettled(ready: boolean) {
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    if (!ready || settled) return;
+    const from = performance.now();
+    let last = from,
+      smooth = 0,
+      frame = 0;
+    const look = (now: number) => {
+      smooth = now - last < SMOOTH_MS ? smooth + 1 : 0;
+      last = now;
+      if (smooth >= SMOOTH_FRAMES || now - from > SETTLE_AT_MOST_MS)
+        setSettled(true);
+      else frame = requestAnimationFrame(look);
+    };
+    frame = requestAnimationFrame(look);
+    return () => cancelAnimationFrame(frame);
+  }, [ready, settled]);
+  return settled;
+}
+
 /** Loading screen until the campus, physics, the navmesh and NPCs are ready. */
 export function LoadingScreen() {
   const ready = usePlayerStore((s) => s.ready);
@@ -153,7 +188,7 @@ export function LoadingScreen() {
   const built = useSceneStore((s) => Math.round((100 * s.loaded) / s.total));
   const [started] = useState(() => performance.now());
   const [loadMs, setLoadMs] = useState<number>();
-  const done = ready && world && npcs !== 'loading';
+  const done = useSettled(ready && world && npcs !== 'loading');
   useEffect(() => {
     if (done && loadMs === undefined) {
       const ms = Math.round(performance.now() - started);

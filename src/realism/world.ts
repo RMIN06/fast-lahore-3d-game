@@ -1,10 +1,13 @@
 import * as THREE from 'three';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { makeBirds } from './birds';
+import { makeCat } from './cat';
 import type { Manifest } from './manifest';
 import { PARTS } from './parts';
 import { mergeLamps, type LampPoint } from './lamps';
 import { worldMaterial } from './materials';
+import { download, loadFile } from '../world/packed';
 import { makeGrass, makePlants, type PlantField } from './plants';
 import { makeVehicles } from './vehicles';
 import { makePools, type Pools } from './water';
@@ -116,7 +119,10 @@ const FAR_AT = 115,
   NEAR_AT = 105;
 
 async function loadModel(name: string, aniso: number): Promise<THREE.Group> {
-  const { scene } = await gltfLoader.loadAsync(`/world/${name}.glb`);
+  const { scene } = await gltfLoader.parseAsync(
+    await loadFile(`world/${name}.glb`),
+    '',
+  );
   scene.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     const key = (o.material as THREE.Material).name;
@@ -135,10 +141,11 @@ export async function loadPart(
   aniso: number,
 ): Promise<Part | undefined> {
   try {
-    const res = await fetch(`/world/${name}.json`);
-    if (!res.headers.get('content-type')?.includes('json'))
-      throw new Error('not built yet');
-    const manifest = (await res.json()) as Manifest;
+    const manifest = await download(`/world/${name}.json`, async (res) => {
+      if (!res.headers.get('content-type')?.includes('json'))
+        throw new Error('not built yet');
+      return (await res.json()) as Manifest;
+    });
     const [near, far] = await Promise.all([
       loadModel(name, aniso),
       manifest.far ? loadModel(`${name}-far`, aniso) : undefined,
@@ -261,12 +268,19 @@ export async function loadWorld(
   grass.layers.set(1); // left out of the water mirror
   const pools = makePools(all('pools'), q.mirror);
   const vehicles = makeVehicles(all('vehicles'), q.aniso);
+  const cat = makeCat(
+    loaded.map((p) => p.manifest),
+    async () =>
+      (await gltfLoader.parseAsync(await loadFile('world/cat.glb'), '')).scene,
+  );
   group.add(
     ...loaded.map((p) => p.group),
     plants.group,
     grass,
     pools.group,
     vehicles.group,
+    makeBirds(),
+    cat.group,
   );
   const world: World = {
     group,
@@ -279,6 +293,7 @@ export async function loadWorld(
     update: (camera) => {
       plants.update(camera);
       vehicles.update(camera);
+      cat.update(camera);
       for (const { lod } of loaded) {
         if (!lod) continue;
         const d =
@@ -314,6 +329,7 @@ export async function loadWorld(
   await Promise.all([
     plants.ready?.catch(missing('plants')),
     vehicles.ready?.catch(missing('vehicles')),
+    cat.ready.catch(missing('the cat')),
   ]);
   return world;
 }

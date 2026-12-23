@@ -25,10 +25,12 @@ import { NpcGeometryCache, npcLook } from '../world/npc-meshes';
 import { CharacterAnimator, proportions } from '../systems/character';
 import { campusFurniture } from '../systems/fixtures';
 import type { Fixture } from '../systems/fixtures';
+import { freeOnes } from '../systems/interaction';
 import { DOOR_LEAF_HEIGHT, DOOR_WIDTH } from '../systems/interior';
 import type { Archetype } from '../systems/npc';
 import { useDebugStore } from '../state/debug-store';
 import { useMiniGameStore } from '../state/minigame-store';
+import { npcFeet } from '../state/npc-store';
 import { usePlayerStore } from '../state/player-store';
 import { useWorldStore } from '../state/world-store';
 import { actorPoses, taskData, useTaskStore } from '../state/task-store';
@@ -218,9 +220,12 @@ export function Fixtures() {
       const hint = engine.hint();
       const feet = usePlayerStore.getState().position;
       if (hint) {
-        const list = hint.fixtures
-          .map((id) => byId.get(id))
-          .filter((f): f is Fixture => Boolean(f));
+        const list = freeOnes(
+          hint.fixtures
+            .map((id) => byId.get(id))
+            .filter((f): f is Fixture => Boolean(f)),
+          npcFeet,
+        );
         list.sort((p, q) => dist(p.position, feet) - dist(q.position, feet));
         for (const f of list.slice(0, MAX_MARKERS))
           t.list.push([f.position[0], f.position[1] + 1.6, f.position[2]]);

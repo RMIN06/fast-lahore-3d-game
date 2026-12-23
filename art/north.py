@@ -190,11 +190,26 @@ def prism(mat, pts, y0, y1, top=None):
         add(top, v[n:], [tuple(range(n))])
 
 
+def smooth_line(pts, k=5):
+    """Catmull-Rom curve through campus points."""
+    p = [Vector(q) for q in pts]
+    p = [p[0] * 2 - p[1], *p, p[-1] * 2 - p[-2]]
+    out = []
+    for a, b, c, d in zip(p, p[1:], p[2:], p[3:]):
+        for i in range(k):
+            t = i / k
+            out.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    return out + [p[-2]]
+
+
 # ---------------------------------------------------------------- 1. soil, street, beds
 boundary = [tuple(p) for p in campus["boundary"]["polygon"]]
 gates = {g["id"]: g for g in campus["gates"]}
 O = D["outside"]
 ground("soil", offset(boundary, O["reach"]), -0.04)
+MW = O["masjid_way"]  # paved strip from the street to the Masjid, laid before the street, which cuts its slanted end
+a, b = MW["polygon"][0], MW["polygon"][3]
+ground("zigzag", [tuple(q) for q in MW["polygon"]], -0.02, ((a[0], -a[1]), yaw_of(a, b), 2.0))
 ground("asphalt", offset(boundary, O["street"][1]), -0.02)
 ground("soil", offset(boundary, O["street"][0]), -0.04)
 ground("soil", D["ground"]["campus"], 0.0)
@@ -207,6 +222,15 @@ for b in D["beds"]["list"]:
     ground("soil", rect_g(*b["rect"]), D["beds"]["y"])
 
 # ---------------------------------------------------------------- 2. paths
+SC = D["shortcut"]  # laid first, so the garden paths lie over it where they meet
+SHORT = smooth_line([G(*p) for p in SC["line"]], 6)
+sides = [[], []]
+for i, q in enumerate(SHORT):
+    d = (SHORT[min(i + 1, len(SHORT) - 1)] - SHORT[max(i - 1, 0)]).normalized()
+    for k, s in enumerate((1, -1)):
+        sides[k].append(tuple(q + Vector((-d.y, d.x)) * s * SC["w"] / 2))
+for a, b, c, d in zip(sides[0], sides[0][1:], sides[1][1:], sides[1]):
+    ground("path", [a, b, c, d], SC["y"], ((0, 0), 0.6, 1.3))
 P = D["paths"]
 PY, BW = P["y"], P["border"]
 BRICK = ((0, 0), ACROSS + math.pi / 4, P["tile"])
@@ -265,6 +289,137 @@ for a, b in zip(west, west[1:]):
             p, q = (Vector(a).lerp(Vector(b), (t - va) / (vb - va)) for t in (lo, hi))
             n = Vector((-(q - p).y, (q - p).x)).normalized() * 0.2
             prism("brick", [tuple(p), tuple(q), tuple(q - n), tuple(p - n)], 0, H["y"] + H["kerb"])
+
+# ---------------------------------------------------------------- 3b. raised walkways beside the Highway
+WW = D["walkways"]
+WY, KW = WW["y"], WW["kerb"]
+EDGES = {"west": [Vector(p) for p in west], "east": [Vector(p) for p in east]}
+
+
+def edge_at(side, z):
+    """Point of the road edge at campus z."""
+    line = EDGES[side]
+    for a, b in zip(line, line[1:]):
+        if z <= b.y:
+            break
+    return a.lerp(b, (z - a.y) / (b.y - a.y))
+
+
+def beside(side, z, out):
+    """Point `out` metres away from the road, measured across it, and the direction away from the road."""
+    d = (edge_at(side, z + 2.5) - edge_at(side, z - 2.5)).normalized()
+    n = Vector((-d.y, d.x)) * (1 if side == "west" else -1)
+    return edge_at(side, z) + n * out, n
+
+
+def flat_up(mat, pts, y, uv=None):
+    """Face that looks up, whatever the order of its campus points."""
+    if sum(p[0] * -q[1] + q[0] * p[1] for p, q in zip(pts, pts[1:] + pts[:1])) < 0:
+        pts, uv = pts[::-1], uv and uv[::-1]
+    add(mat, [(x, -z, y) for x, z in pts], [tuple(range(len(pts)))], uv=uv)
+
+
+def upright(mat, a, b, y0, y1, out):
+    """Vertical face from a to b that looks towards campus direction `out`."""
+    if (b[0] - a[0]) * -out[1] - -(b[1] - a[1]) * out[0] > 0:
+        a, b = b, a
+    add(mat, [(a[0], -a[1], y0), (b[0], -b[1], y0), (b[0], -b[1], y1), (a[0], -a[1], y1)], [(0, 1, 2, 3)])
+
+
+for r in WW["runs"]:
+    side, (z0, z1), (w0, w1) = r["side"], r["z"], r["w"]
+    cuts = sorted({z0, z1, *(p.y for p in EDGES[side] if z0 + 1 < p.y < z1 - 1), *(z0 + (z1 - z0) * i / 6 for i in range(7))})
+    rows, run = [], 0.0
+    for z in cuts:
+        w = w0 + (w1 - w0) * (z - z0) / (z1 - z0)
+        a, n = beside(side, z, 0)
+        run += (a - rows[-1][0]).length if rows else 0
+        rows.append((a, a + n * KW, a + n * w, n, run, w))
+    for (a, b, c, n, s0, wa), (a1, b1, c1, n1, s1, wb) in zip(rows, rows[1:]):
+        upright("brick", a, a1, 0, WY, -n)
+        flat_up("path_edge", [a, a1, b1, b], WY, [(s0, 0), (s1, 0), (s1, KW), (s0, KW)])
+        flat_up("concrete_pale", [b, b1, c1, c], WY, [(s0, KW), (s1, KW), (s1, wb), (s0, wa)])
+        upright("cement", c, c1, 0, WY, n)
+        walks.append({"polygon": [[round(q.x, 3), round(q.y, 3)] for q in (a, a1, c1, c)], "y": WY})
+    for (a, _, c, n, *_), s in ((rows[0], -1), (rows[-1], 1)):
+        upright("brick", a, c, 0, WY, Vector((-n.y, n.x)) * s * (-1 if side == "west" else 1))
+for e in WW["soil"]:  # trodden earth and fallen leaves under the trees behind the walkway
+    zs = [e["z"][0] + (e["z"][1] - e["z"][0]) * i / 8 for i in range(9)]
+    for za, zb in zip(zs, zs[1:]):
+        flat_up("soil", [beside(e["side"], z, o)[0] for z, o in ((za, e["out"][0]), (zb, e["out"][0]), (zb, e["out"][1]), (za, e["out"][1]))], 0.045)
+
+
+def stations(e):
+    """Even spacing between both ends of a row."""
+    n = max(1, round((e["z"][1] - e["z"][0]) / e["step"]))
+    return [e["z"][0] + (e["z"][1] - e["z"][0]) * i / n for i in range(n + 1)]
+
+
+POST = [(0, 0), (.17, 0), (.17, .1), (.12, .14), (.11, .42), (.075, .5), (.06, .56), (.045, .62), (.04, 1.5), (.055, 1.52), (.055, 1.56), (.036, 1.6), (.032, 2.72), (.055, 2.75), (.055, 2.8), (.03, 2.84)]
+
+
+def lantern(x, z, y):
+    """Single lantern on a black cast post."""
+    q = at(x, z, y)
+    lathe("iron", POST, 8, q)
+    lathe("lamp", [(0, 2.84), (.075, 2.85), (.125, 2.98), (.135, 3.12), (.1, 3.24), (0, 3.25)], 10, q)
+    lathe("iron", [(.15, 3.2), (.15, 3.23), (.07, 3.32), (.025, 3.36), (.02, 3.44), (0, 3.46)], 10, q)
+    lamps.append([round(x, 2), round(y + 3.05, 2), round(z, 2)])
+    solids.append(solid(x, z, 0.34, 0.34, 3.2))
+
+
+for e in WW["lamps"]:  # close to the kerb
+    for z in stations(e):
+        p, n = beside(e["side"], z, 0.52)
+        lantern(p.x, p.y, WY)
+for g in SC["lamps"]:  # the shortcut is pitch dark at night without them
+    lantern(*G(*g), 0.0)
+for side, z in WW["pots"]["at"]:
+    p, n = beside(side, z, WW["pots"]["out"])
+    lathe("terracotta", [(.2, 0), (.29, .46), (.33, .47), (.33, .56), (.28, .56), (.27, .5), (0, .5)], 12, at(p.x, p.y, WY))
+    solids.append(solid(p.x, p.y, 0.6, 0.6, 0.9))
+for e in WW["benches"]:
+    p, n = beside(e["side"], e["z"], e["out"])
+    turn = math.atan2(n.x, n.y)  # back away from the road
+    start = len(GROUPS.get("stone", []))
+    bench(p.x, p.y, turn + math.pi)
+    GROUPS.setdefault("cement", []).extend(GROUPS["stone"][start:])
+    del GROUPS["stone"][start:]
+    solids.append(solid(p.x, p.y, 1.55, 0.6, 0.9, turn))
+for side, z, out in WW["bins"]:  # round grey-blue bin with a dome lid
+    p, n = beside(side, z, out)
+    q = at(p.x, p.y, WY)
+    with colour("#3a4a5c"):
+        lathe("paint", [(0, .02), (.2, .02), (.25, .74), (.27, .76), (.27, .8), (.25, .82), (.22, .96), (.12, 1.04), (0, 1.06)], 14, q)
+    solids.append(solid(p.x, p.y, 0.55, 0.55, 1.0))
+C = WW["canopy"]
+p, n = beside(C["side"], C["z"], sum(C["out"]) / 2)
+q = at(p.x, p.y, WY, math.atan2(n.x, n.y))  # local x along the road, y across it
+half_w, half_l = (C["out"][1] - C["out"][0]) / 2, C["length"] / 2
+curve = [(-half_w * math.cos(math.pi * i / 10), C["eave"] + C["rise"] * math.sin(math.pi * i / 10)) for i in range(11)]
+with colour(C["colour"]):
+    for (y0, h0), (y1, h1) in zip(curve, curve[1:]):
+        v = [(-half_l, y0, h0), (half_l, y0, h0), (half_l, y1, h1), (-half_l, y1, h1)]
+        add("paint", v, [(0, 1, 2, 3)], q)
+        add("paint", [(a, b, c - 0.012) for a, b, c in v], [(3, 2, 1, 0)], q)
+    for s in (-1, 1):  # scalloped edge all round
+        count = round(C["length"] / 0.3)
+        for i in range(count):
+            x0, x1 = -half_l + C["length"] * i / count, -half_l + C["length"] * (i + 1) / count
+            tip = [(x1 + (x0 - x1) * k / 4, s * half_w, C["eave"] - 0.1 - 0.12 * math.sin(math.pi * k / 4)) for k in range(5)]
+            v = [(x0, s * half_w, C["eave"] + 0.02), (x1, s * half_w, C["eave"] + 0.02), *tip]
+            add("paint", v, [tuple(range(7))], q)
+            add("paint", v, [tuple(range(7))[::-1]], q)
+        end = [(s * half_l, y, h) for y, h in curve]
+        for (a, b) in zip(end, end[1:]):
+            m_ = ((a[1] + b[1]) / 2, (a[2] + b[2]) / 2 - 0.26)
+            v = [a, b, (s * half_l, b[1], b[2] - 0.16), (s * half_l, *m_), (s * half_l, a[1], a[2] - 0.16)]
+            add("paint", v, [tuple(range(5))], q)
+            add("paint", v, [tuple(range(5))[::-1]], q)
+        for t in (-1, 1):
+            tube("paint", q @ Vector((s * (half_l - 0.12), t * (half_w - 0.06), 0)), q @ Vector((s * (half_l - 0.12), t * (half_w - 0.06), C["eave"] + 0.1)), 0.035, 8)
+            foot = q @ Vector((s * (half_l - 0.12), t * (half_w - 0.06), 0))
+            solids.append(solid(foot.x, -foot.y, 0.14, 0.14, 2.4))
 
 # ---------------------------------------------------------------- 4. lawns
 for lawn in D["lawns"]["list"]:
@@ -401,7 +556,7 @@ def wall_run(a, b):
     q, t = at(c.x, c.y, 0, yaw), WALL["thickness"] / 2
     for s in (-1, 1):
         x = length / 2 * s
-        add("cement", [(-x, -t * s, 0.35), (x, -t * s, 0.35), (x, -t * s, hgt), (-x, -t * s, hgt)], [(0, 1, 2, 3)], q)
+        add("old_wall", [(-x, -t * s, 0.35), (x, -t * s, 0.35), (x, -t * s, hgt), (-x, -t * s, hgt)], [(0, 1, 2, 3)], q)
         add("brick", [(-x, -t * s * 1.35, -0.1), (x, -t * s * 1.35, -0.1), (x, -t * s * 1.35, 0.38), (-x, -t * s * 1.35, 0.38)], [(0, 1, 2, 3)], q)
         add("brick", [(-x, -t * s * 1.35, 0.38), (x, -t * s * 1.35, 0.38), (x, -t * s, 0.38), (-x, -t * s, 0.38)], [(0, 1, 2, 3)], q)
     box("cement", (length, WALL["thickness"] + 0.12, 0.08), (0, 0, hgt + 0.04), q)
@@ -413,6 +568,11 @@ def wall_run(a, b):
             add("brick", [(x + e * 0.19, d, h) for h in (-0.1, hgt) for e, d in ((-s, s * t), (-s, y), (s, y), (s, s * t))],
                 [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6)], q)
     solids.append(solid(c.x, c.y, length, 0.4, hgt, yaw))
+    if any((Vector(p) - c).length < 6 for p in WALL["wires"]["on"]):  # cables hung from pier to pier on the campus side
+        side = 1 if inside(tuple(c + Vector((-(b - a).y, (b - a).x)).normalized() * 2), boundary) else -1
+        for k, z in enumerate(WALL["wires"]["heights"]):
+            line = [(-length / 2 + length * i / (n * 4), -side * (t + 0.16 + 0.03 * k), z - 0.17 * (1 + 0.6 * math.sin(i * 1.7 + k)) * math.sin(math.pi * (i % 4) / 4)) for i in range(n * 4 + 1)]
+            pipe("iron", line, 0.011, 3, q)
 
 
 MOVING = {}  # gate id -> leaf name -> (hinge, parts by material, open angle)
@@ -564,7 +724,7 @@ for u, v, along in F["lamps"]:
 x, z = G(*F["arch_lamp"])
 lamps += lamp_post(x, z, ALONG, top)
 solids.append(solid(x, z, 0.36, 0.36, 3.6))
-for u, v, turn in F["benches"]:
+for u, v, turn in [*F["benches"], *SC["benches"]]:
     x, z = G(u, v)
     bench(x, z, ACROSS + math.radians(turn))
     legs = GROUPS["stone"]  # concrete legs, as in the garden photos
@@ -666,18 +826,6 @@ for i, (u, v) in enumerate(F["pots"]):
     solids.append(solid(x, z, 0.5, 0.5, 0.8))
 
 
-def smooth_line(pts, k=5):
-    """Catmull-Rom curve through campus points."""
-    p = [Vector(q) for q in pts]
-    p = [p[0] * 2 - p[1], *p, p[-1] * 2 - p[-2]]
-    out = []
-    for a, b, c, d in zip(p, p[1:], p[2:], p[3:]):
-        for i in range(k):
-            t = i / k
-            out.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
-    return out + [p[-2]]
-
-
 HOSE = "#2f62ad"
 for hose in F["hoses"]:
     line = smooth_line([G(*p) for p in hose["at"]], 6)
@@ -686,21 +834,21 @@ for hose in F["hoses"]:
 
 # ---------------------------------------------------------------- 9. birdhouse tree
 B = D["birdhouse_tree"]
-tree = at_g(*B["at"], 0.17)           # x along u, -y towards the building; the viewer stands at +y
-limb = lambda pts, r0, r1: pipe("cement", pts, [r0 + (r1 - r0) * i / (len(pts) - 1) for i in range(len(pts))], 8 if r0 > .08 else 5, tree)
+tree = at_g(*B["at"], 0.17) @ Matrix.Diagonal((1.06, 1.1, 1.2, 1))           # x along u, -y towards the building; the viewer stands at +y
+limb = lambda pts, r0, r1: pipe("deadwood", pts, [r0 + (r1 - r0) * i / (len(pts) - 1) for i in range(len(pts))], 8 if r0 > .08 else 5, tree)
 trunk = [(-.12, 0, -.1), (-.07, .02, .35), (.0, 0, .75), (.08, .02, 1.15), (.1, 0, 1.35)]
 left = [(.1, 0, 1.3), (.32, -.05, 1.9), (.62, .02, 2.6), (1.0, .1, 3.25), (1.45, .05, 3.85), (2.0, .15, 4.3), (2.9, .2, 4.75)]
 mid_ = [(.06, 0, 1.3), (-.02, -.12, 1.95), (-.25, -.2, 2.7), (-.45, -.25, 3.5), (-.62, -.2, 4.35)]
 right = [(.02, 0, 1.25), (-.25, .1, 1.75), (-.7, .2, 2.2), (-1.35, .25, 2.6), (-1.75, .2, 3.1), (-2.05, .3, 3.8), (-2.5, .25, 4.3)]
 limb(trunk, .19, .15)
-limb(left, .11, .025)
-limb(mid_, .085, .03)
-limb(right, .11, .025)
+limb(left, .125, .032)
+limb(mid_, .1, .036)
+limb(right, .13, .034)
 twigs = [[(1.25, .1, 3.6), (1.2, .3, 4.3), (1.45, .4, 5.0), (1.4, .3, 5.6)], [(1.0, .1, 3.25), (.6, -.1, 3.8), (.1, -.2, 4.45), (-.7, -.1, 4.75)],
          [(1.45, .05, 3.85), (1.55, -.3, 4.6), (1.95, -.4, 5.4)], [(-.62, -.2, 4.35), (-.9, 0, 4.7), (-1.3, .1, 4.8)], [(-.62, -.2, 4.35), (-.5, -.4, 4.9), (-.3, -.4, 5.3)],
          [(-1.55, .22, 2.85), (-1.95, .4, 3.05), (-2.3, .5, 3.35)], [(-2.05, .3, 3.8), (-1.9, .5, 4.4), (-2.05, .6, 4.9)], [(2.0, .15, 4.3), (2.3, 0, 4.9), (2.25, -.1, 5.5)]]
 for t in twigs:
-    limb(t, .028, .008)
+    limb(t, .034, .011)
 
 
 def on(path, t):
@@ -854,6 +1002,13 @@ for a, b in zip(ring_, ring_[1:] + ring_[:1]):
         face = yaw_of((0, 0), out) - math.pi / 2  # front (-y) looks at the campus
         house(at(p.x, p.y, 0, face), hr.uniform(9.5, 13.5), hr.uniform(10, 14), hr.choice([2, 2, 2, 3]))
 
+for e in O["near_houses"]["list"]:  # bright houses right behind the wall at the badminton courts
+    hr = random.Random(e["seed"])
+    WALLS = [e["colour"]]
+    p = Vector(e["at"])
+    house(at(p.x, p.y, 0, math.radians(e["yaw"])), *e["size"], e["floors"])
+    solids.append(solid(p.x, p.y, e["size"][0], e["size"][1], 9, math.radians(e["yaw"])))
+
 a, b = Vector(kiosk[0]), Vector(kiosk[1])
 c = sum((Vector(p) for p in kiosk), Vector((0, 0))) / 4
 q = at(c.x, c.y, 0, yaw_of(b, a))
@@ -967,9 +1122,116 @@ for s in PL["outside"]:
                 continue
             plant(rng.choices(kinds, weights)[0], p.x, p.y, rng.uniform(*s["s"]), -.03)
 
+# Trees, shrubs and pots of the walkways; their own numbers, so the rest of the garden stays as it was.
+wr = random.Random(WW["seed"])
+for e in WW["trees"]:
+    for i, z in enumerate(stations(e)):
+        p, n = beside(e["side"], z + wr.uniform(-0.5, 0.5), e["out"] + wr.uniform(-0.15, 0.2))
+        if any(inside(p, f) for f in FOOT):
+            continue
+        y = WY if e.get("pit") else 0.03
+        if e.get("pit"):
+            flat_up("soil", [(p.x + 0.55 * math.cos(math.tau * k / 12), p.y + 0.55 * math.sin(math.tau * k / 12)) for k in range(12)], WY + 0.02)
+        plant(e["kinds"][i % len(e["kinds"])], p.x, p.y, wr.uniform(*e["s"]), round(y, 2), wr.uniform(0, math.tau))
+WALLS_NEAR = [offset(f, 0.5) for f in FOOT] + [[tuple(p) for p in k] for k in D["keep_out"]["polygons"]]
+for e in WW["shrubs"]:
+    for z in stations(e):
+        p, n = beside(e["side"], z + wr.uniform(-0.6, 0.6), wr.uniform(*e["out"]))
+        kind, s, turn = wr.choice(e["kinds"]), wr.uniform(*e["s"]), wr.uniform(0, math.tau)
+        if not any(inside(p, f) for f in WALLS_NEAR):  # the strip gets narrow at the library
+            plant(kind, p.x, p.y, s, 0.03, turn)
+for i, (side, z) in enumerate(WW["pots"]["at"]):
+    p, n = beside(side, z, WW["pots"]["out"])
+    plant("ladypalm" if i % 3 else "cycad", p.x, p.y, 0.7, round(WY + 0.48, 2), wr.uniform(0, math.tau))
+
+# The shortcut: plants that stood in its way move aside, then trees and wild plants line both edges.
+sr = random.Random(SC["seed"])
+TREES = ("shade", "mango", "eucalyptus", "ashoka", "palm", "pine", "blossom")
+
+
+def from_short(p):
+    """Distance to the shortcut's middle line and the direction away from it."""
+    best = None
+    for a, b in zip(SHORT, SHORT[1:]):
+        t = max(0, min(1, (p - a).dot(b - a) / (b - a).length_squared))
+        v = p - a.lerp(b, t)
+        if best is None or v.length < best[0]:
+            n = Vector((-(b - a).y, (b - a).x)).normalized()
+            best = (v.length, v.normalized() if v.length > 0.05 else n)
+    return best
+
+
+for e in plants:
+    p = Vector((e["x"], e["z"]))
+    if not inside(p, boundary) or e["kind"] in ("hedge", "column"):
+        continue
+    (dist, n), need = from_short(p), SC["w"] / 2 + (0.7 if e["kind"] in TREES else 0.55 * e["s"])
+    if dist < need:
+        q = p + n * (need - dist)
+        if not inside(q, offset(boundary, -0.8)):  # no room at the wall: over to the garden side
+            q = p - n * (need + dist)
+        e["x"], e["z"] = round(q.x, 2), round(q.y, 2)
+PAVED = [q[1] if isinstance(q[0], str) else q for q in inner]
+HEDGES = [Vector((e["x"], e["z"])) for e in plants if e["kind"] in ("hedge", "column")]
+
+
+def tree_fits(p, others):
+    """A trunk stands clear of every path, wall, hedge and other trunk."""
+    return (inside(p, offset(boundary, -0.6)) and from_short(p)[0] >= SC["w"] / 2 + 0.6 and not any(inside(p, k) for k in WALLS_NEAR)
+            and not any(inside(p, k) for k in TRUNK_FREE) and min((p - q).length for q in HEDGES) > 0.8 and min((p - q).length for q in others) > 1.8)
+
+
+TRUNK_FREE = [offset(q, BW + 0.35) for q in PAVED] + [[tuple(p) for p in l] for l in LAWN_TOPS]
+for e in [e for e in plants if e["kind"] in TREES and e["y"] == 0 and any(inside((e["x"], e["z"]), offset(q, BW + 0.1)) for q in PAVED)]:
+    p, others = Vector((e["x"], e["z"])), [Vector((o["x"], o["z"])) for o in plants if o["kind"] in TREES and o is not e]
+    spots = (p + Vector((math.cos(math.tau * k / 16), math.sin(math.tau * k / 16))) * r * 0.25 for r in range(1, 17) for k in range(16))
+    q = next((q for q in spots if tree_fits(q, others)), None)
+    print("ON A PATH", e["kind"], e["x"], e["z"], "->", q and (round(q.x, 2), round(q.y, 2)))
+    if q:
+        e["x"], e["z"] = round(q.x, 2), round(q.y, 2)
+    else:
+        plants.remove(e)
+SHORT_KEEP = [(Vector(G(*g)), 0.9) for g in SC["lamps"]] + [(Vector(G(u, v)), 1.35) for u, v, _ in SC["benches"]]  # nothing grows through a lamp or a bench
+
+
+def beside_seats(p, tree):
+    return all((p - q).length > r + (0.4 if tree else 0) for q, r in SHORT_KEEP)
+
+
+plants = [e for e in plants if e["kind"] in ("hedge", "column") or beside_seats(Vector((e["x"], e["z"])), e["kind"] in TREES)]
+SHRUB_FREE = [offset(q, BW) for q in PAVED]
+taken = [Vector((e["x"], e["z"])) for e in plants if e["kind"] in TREES]
+for spec, clear in ((SC["trees"], True), (SC["shrubs"], False)):
+    length = sum((b - a).length for a, b in zip(SHORT, SHORT[1:]))
+    for i in range(int(length / spec["step"]) * 2):
+        want, k = (i // 2 + (0.5 if i % 2 else 0.1) + sr.uniform(-0.2, 0.2)) * spec["step"], 0
+        while k < len(SHORT) - 2 and want > (SHORT[k + 1] - SHORT[k]).length:
+            want -= (SHORT[k + 1] - SHORT[k]).length
+            k += 1
+        d = (SHORT[k + 1] - SHORT[k]).normalized()
+        p = SHORT[k] + d * want + Vector((-d.y, d.x)) * (1 if i % 2 else -1) * sr.uniform(*spec["out"])
+        kind, s = spec["kinds"][sr.randrange(len(spec["kinds"]))], sr.uniform(*spec["s"])
+        room = min(math.hypot(*(p - q)) for q in taken) > (spec["gap"] if clear else 0.7)
+        inner_ground = inside(p, offset(boundary, -0.5)) and not any(inside(p, f) for f in FOOT) and not any(inside(p, k) for k in WALLS_NEAR[len(FOOT):])
+        on_path = any(inside(p, k) for k in (TRUNK_FREE if clear else SHRUB_FREE)) or inside(p, poly_g(D["forecourt"]["polygon"]))
+        room = room and beside_seats(p, clear)
+        if room and inner_ground and not on_path and from_short(p)[0] > SC["w"] / 2 + 0.3:
+            plant(kind, p.x, p.y, s, 0.0, sr.uniform(0, math.tau))
+            if clear:
+                taken.append(p)
+
 # Nothing grows where a moving gate leaf swings.
 SWEEP = [(hinge, campus["meta"]["defaults"]["gateWidth"] / 2 + 0.6) for leaves in MOVING.values() for hinge, *_ in leaves.values()]
-cut = [p for p in plants if any((Vector((p["x"], p["z"])) - h).length < r for h, r in SWEEP)]
+# Nor on the way that people walk from the gate to the middle of the Masjid (navMeshInput in src/systems/navmesh.ts).
+way0, way1 = Vector(gates["G-MASJID"]["position"]), sum((Vector(p) for p in AREAS["masjid"]), Vector((0, 0))) / len(AREAS["masjid"])
+
+
+def off_way(p):
+    t = max(0, min(1, (p - way0).dot(way1 - way0) / (way1 - way0).length_squared))
+    return (p - way0.lerp(way1, t)).length
+
+
+cut = [p for p in plants if any((Vector((p["x"], p["z"])) - h).length < r for h, r in SWEEP) or off_way(Vector((p["x"], p["z"]))) < MW["clear"]]
 plants = [p for p in plants if p not in cut]
 print("SWING cleared", [(p["kind"], p["x"], p["z"]) for p in cut])
 
@@ -978,6 +1240,7 @@ for f in FOOT:  # nothing under the blocks: basements and stairs stay open
     ground(None, f)
 for p in json.loads((ROOT / "public/world/courtyard.json").read_text(encoding="utf-8"))["pools"]:  # the courtyard pool is below ground
     ground(None, [tuple(q) for q in p["polygon"]])
+ground(None, [tuple(q) for q in details("south")["car_ramp"]["soil_hole"]])  # so is the car ramp of block F (art/south.py)
 lay_ground()
 paint_mesh()
 count = {}

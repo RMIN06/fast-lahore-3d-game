@@ -502,6 +502,95 @@ export function fountain(
   );
 }
 
+// ---- rain and thunder ----
+
+/** Steady rain on leaves, paving and puddles: a soft hiss made of thousands of drops (stereo loop). */
+export function rain(sr: number, r: Rng): Buf[] {
+  const length = 13;
+  const n = seconds(sr, length);
+  const swell = drift(n, sr, 0.35, r);
+  const side = (): Buf => {
+    const out = high(pink(n, r, true), sr, 420, 0.5, true);
+    low(out, sr, 7800, 0.5, true);
+    shape(out, (i) => 0.5 * (0.75 + 0.4 * swell[i]!));
+    grains(
+      out,
+      sr,
+      r,
+      0,
+      length,
+      () => 900,
+      { f: [900, 6800], length: [0.0012, 0.007], q: 1.3, gain: 0.5 },
+      true,
+    );
+    // Heavier drops from the edges of roofs and leaves.
+    grains(
+      out,
+      sr,
+      r,
+      0,
+      length,
+      () => 26,
+      { f: [420, 1500], length: [0.004, 0.016], q: 3, gain: 1.1 },
+      true,
+    );
+    return out;
+  };
+  return [side(), side()];
+}
+
+/** Rain on the roof above: a dull drumming (loop, half rate). */
+export function rainRoof(sr: number, r: Rng): Buf {
+  const length = 11;
+  const n = seconds(sr, length);
+  const out = band(pink(n, r, true), sr, 420, 0.4, true);
+  low(out, sr, 1400, 0.6, true);
+  scale(out, 0.55);
+  grains(
+    out,
+    sr,
+    r,
+    0,
+    length,
+    () => 240,
+    { f: [180, 900], length: [0.004, 0.02], q: 1.6, gain: 0.6 },
+    true,
+  );
+  return out;
+}
+
+/** Far thunder: a crack that is already dull, then rolls from cloud to cloud. */
+export function thunder(sr: number, r: Rng): Buf {
+  const length = range(r, 6.5, 9);
+  const n = seconds(sr, length);
+  const out = buf(n);
+  const rolls = 4 + Math.floor(r() * 4);
+  for (let k = 0; k < rolls; k += 1) {
+    const at = k === 0 ? 0.02 : range(r, 0.2, length * 0.6);
+    const m = Math.min(
+      n - seconds(sr, at) - 1,
+      seconds(sr, range(r, 1.6, 3.6)),
+    );
+    if (m < 100) continue;
+    const roll = pink(m, r);
+    low(roll, sr, k === 0 ? range(r, 300, 520) : range(r, 110, 260), 0.6);
+    high(roll, sr, 34, 0.7);
+    const grumble = drift(m, sr, 7, r),
+      rise = k === 0 ? 0.02 : 0.25;
+    shape(roll, (i) => {
+      const t = i / m;
+      return (
+        Math.min(1, t / rise) *
+        Math.pow(1 - t, 1.8) *
+        (0.35 + 1.1 * grumble[i]!) *
+        (k === 0 ? 1.2 : 0.9)
+      );
+    });
+    mix(out, roll, seconds(sr, at));
+  }
+  return out;
+}
+
 // ---- the city behind the wall ----
 
 /** Steady far-off traffic: rumble and blurred passes, no single vehicle. */

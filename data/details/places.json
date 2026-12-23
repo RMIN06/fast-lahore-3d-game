@@ -14,6 +14,24 @@
       "x": 9.5,
       "z": 32,
       "r": 21
+    },
+    {
+      "name": "Snack kiosk",
+      "x": -12.2,
+      "z": 1.2,
+      "r": 4
+    },
+    {
+      "name": "Books and Photocopy",
+      "x": 140.4,
+      "z": 156.5,
+      "r": 6.5
+    },
+    {
+      "name": "F Block · Doors on the Gate-3 side",
+      "x": 104,
+      "z": 193.4,
+      "r": 9
     }
   ],
   "yards": [
@@ -55,12 +73,13 @@
     "car-parking": "Car parking",
     "badminton": "Badminton courts",
     "new-cafe": "Open Cafe",
-    "fresh-friez": "Fresh Friez",
-    "book-photocopy": "Books and photocopies",
+    "fresh-friez": "Snack kiosk",
+    "book-photocopy": "Books and Photocopy",
     "masjid": "Masjid",
-    "lawns-central": "Central gardens",
+    "lawns-central": "CBD gardens",
     "lawns-south": "Love Garden",
-    "fountain-1": "Central gardens",
+    "prayer-tree": "Prayer Area",
+    "fountain-1": "CBD gardens",
     "fountain-2": "Love Garden"
   }
 }

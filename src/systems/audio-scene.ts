@@ -1,5 +1,5 @@
 import type { Vec2 } from '../types/campus';
-import { SUNRISE, SUNSET } from './time';
+import { sunTimes } from './time';
 
 // Rules of the soundscape, pure and tested: which birds call at which hour,
 // how a wall or a closed room dulls the outside, what echo a place has.
@@ -33,9 +33,10 @@ export function birdCalls(
   minutes: number,
   into: Record<Bird, number>,
 ): Record<Bird, number> {
-  const dawn = bump(minutes, SUNRISE - 55, SUNRISE + 5, SUNRISE + 120);
-  const day = plateau(minutes, SUNRISE, SUNSET, 60);
-  const dusk = bump(minutes, SUNSET - 150, SUNSET - 20, SUNSET + 35);
+  const { rise, set } = sunTimes();
+  const dawn = bump(minutes, rise - 55, rise + 5, rise + 120);
+  const day = plateau(minutes, rise, set, 60);
+  const dusk = bump(minutes, set - 150, set - 20, set + 35);
   into.sparrow = 13 * dawn + 4.5 * day + 3 * dusk;
   into.bulbul = 9 * dawn + 1.8 * day + 1.5 * dusk;
   into.myna = 6 * dawn + 2.6 * day + 11 * dusk;

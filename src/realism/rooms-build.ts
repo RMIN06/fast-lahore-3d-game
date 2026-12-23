@@ -25,6 +25,8 @@ import {
   underLanding,
   windowCentres,
   windowWidth,
+  PICTURE_FRAME,
+  picturesOn,
 } from './rooms-plan';
 import type { Cell, Opening, Side, SideName } from './rooms-plan';
 import { SIGN_SIZE } from './rooms-signs';
@@ -38,7 +40,12 @@ import {
   structureOf,
   zoneRects,
 } from './rooms-structure';
-import { blockStyle, cellStyleOf, ROOM_STYLES } from './rooms-style';
+import {
+  blockStyle,
+  cellStyleOf,
+  PICTURE_SIZE,
+  ROOM_STYLES,
+} from './rooms-style';
 
 /**
  * Builds the visible shell of one floor: floors, walls with real openings, ceilings,
@@ -301,6 +308,7 @@ export function buildFloor(
     for (const name of SIDES) sideOf(b, cell, cell.sides[name]);
     if (cell.kind === 'hall' && layout.grand) stairHallOf(b, cell);
     if (cell.kind === 'hall') receptionOf(b, cell);
+    for (const name of SIDES) picturesOf(b, cell, name);
     airCon(b, cell);
   }
   holesOf(b);
@@ -920,6 +928,34 @@ function windowOf(
   }
   if (w.round)
     fanBars(trim, board, mid, spring, half, w.arch, f0 + 0.03, frame);
+  if (w.blind) {
+    const k = (Math.abs(hash(o.a * 3.1 + seed)) * 7) % 1,
+      low = spring - (spring - o.y0) * w.blind * (0.55 + 0.45 * k),
+      cloth = finish('#d8c9a8', 0.05),
+      d = f1 + 0.05;
+    board.box(
+      trim,
+      o.a + 0.03,
+      o.b - 0.03,
+      low,
+      spring,
+      d,
+      d + 0.006,
+      cloth,
+      [0.5, 0.95],
+    );
+    board.box(
+      trim,
+      o.a + 0.03,
+      o.b - 0.03,
+      spring - 0.03,
+      spring + 0.03,
+      d - 0.02,
+      d + 0.045,
+      cloth,
+      light,
+    );
+  }
   const pane = b.mesh(part, 'pane'),
     g = -depth + 0.02;
   pane.quad(
@@ -1310,23 +1346,41 @@ function fittings(b: Builder, c: Cell, board: Board, light: LightSource): void {
     // Right of the door as seen from inside this cell.
     const right = board.u ? -board.sign : board.sign,
       latch = right > 0 ? o.b : o.a;
-    if (c.room) switches(latch + right * 0.34);
+    // An open room (the cafe) also shows the doors of the rooms behind it.
+    if (c.room && (!o.room || o.room === c.room))
+      switches(latch + right * 0.34);
     else if (o.room) {
       const place = b.sheet.places.get(`room:${o.room.spaceId}`);
-      const s = latch + right * 0.36;
-      if (place && free(s, 0.18, 1.4, 1.8)) {
+      // Beside a glass front the plate is screwed to the first post, not to the wall.
+      const glass = side.openings.some(
+          (g) =>
+            g.kind === 'glazing' &&
+            Math.abs((right > 0 ? g.a : g.b) - latch) < 0.2,
+        ),
+        s = latch + right * (glass ? 0.31 : 0.36),
+        off = glass ? 0.006 : 0;
+      if (place && (glass || free(s, 0.18, 1.4, 1.8))) {
         board.box(
           trim,
           s - 0.18,
           s + 0.18,
           1.585,
           1.735,
-          0,
-          0.01,
+          off,
+          off + 0.01,
           BLACK,
           light,
         );
-        board.sign2(sign, s, 1.66, SIGN_SIZE.plate, place, light, 0, 0.013);
+        board.sign2(
+          sign,
+          s,
+          1.66,
+          SIGN_SIZE.plate,
+          place,
+          light,
+          0,
+          off + 0.013,
+        );
       }
       // A notice next to some doors.
       const n = hash(o.a * 1.7 + side.at + c.y0),
@@ -2068,6 +2122,33 @@ function domeCeiling(b: Builder, c: Cell): void {
   }
 }
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+
+/** Framed pictures and plaques; they share the sign sheet, so they cost no extra draw call. */
+function picturesOf(b: Builder, c: Cell, name: SideName): void {
+  const hung = picturesOn(b.layout.buildingId, b.floor.floorId, c, name);
+  if (!hung.length) return;
+  const light = b.lights.get(c)!,
+    board = new Board(c, c.sides[name]),
+    trim = b.mesh('core', 'trim'),
+    sign = b.mesh('core', 'sign');
+  for (const p of hung) {
+    const metal = p.show === 'plaque',
+      rim = finish(metal ? '#6d5426' : '#3b2014', metal ? 0.8 : 0.5);
+    const { a, b: z, y0, y1 } = p,
+      f = PICTURE_FRAME;
+    board.box(trim, a, z, y0, y1, 0, 0.018, rim, light);
+    for (const [s0, s1, h0, h1] of [
+      [a, z, y0, y0 + f],
+      [a, z, y1 - f, y1],
+      [a, a + f, y0 + f, y1 - f],
+      [z - f, z, y0 + f, y1 - f],
+    ] as const)
+      board.box(trim, s0, s1, h0, h1, 0.018, metal ? 0.024 : 0.036, rim, light);
+    const place = b.sheet.places.get(`picture:${p.show}`);
+    if (place)
+      board.sign2(sign, p.s, p.h, PICTURE_SIZE[p.show], place, light, 0, 0.021);
+  }
+}
 
 /**
  * Entrance hall details that lie flat, so nobody can bump into them: a panelled reception front

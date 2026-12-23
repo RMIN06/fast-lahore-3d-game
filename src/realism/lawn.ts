@@ -10,6 +10,6 @@ vec3 lawnState(vec2 p) {
   float bare = smoothstep(0.655, 0.72, b * 0.62 + a * 0.24 + c * 0.16);
   return vec3(dry, bare, 0.80 + 0.42 * (b * 0.6 + c * 0.4));
 }
-const vec3 LAWN_DRY = vec3(1.62, 1.12, 1.35);
-const vec3 LAWN_SOIL = vec3(0.30, 0.215, 0.125);
+const vec3 LAWN_DRY = vec3(2.1, 1.42, 2.5); // pale straw
+const vec3 LAWN_SOIL = vec3(0.272, 0.216, 0.14); // dusty grey-brown
 const vec3 LAWN_MEAN = vec3(0.118, 0.163, 0.036);`;

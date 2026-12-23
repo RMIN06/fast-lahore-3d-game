@@ -11,9 +11,14 @@ export type Rapier = typeof RAPIER;
 export type World = RAPIER.World;
 
 let ready: Promise<Rapier> | undefined;
-/** Load the Rapier WASM module once. */
+/** Load the Rapier WASM module once; after a failed download, try again. */
 export function initRapier(): Promise<Rapier> {
-  ready ??= RAPIER.init().then(() => RAPIER);
+  ready ??= RAPIER.init()
+    .then(() => RAPIER)
+    .catch((error: unknown) => {
+      ready = undefined;
+      throw error;
+    });
   return ready;
 }
 
@@ -54,7 +59,25 @@ export function prismSides(prism: Prism) {
   const { polygon, minY, maxY } = prism;
   polygon.forEach((a, i) => {
     const b = polygon[(i + 1) % polygon.length]!;
-    const openings = (prism.openings ?? []).filter((o) => o.edge === i);
+    const n = polygon.length;
+    // A door may reach past the corner of its edge where the wall runs straight on.
+    const straightOn = (j: number) => {
+      const [p, q] = [polygon[j]!, polygon[(j + 1) % n]!];
+      const cross =
+        (b[0] - a[0]) * (q[1] - p[1]) - (b[1] - a[1]) * (q[0] - p[0]);
+      return (
+        Math.abs(cross) <
+        0.05 *
+          Math.hypot(b[0] - a[0], b[1] - a[1]) *
+          Math.hypot(q[0] - p[0], q[1] - p[1])
+      );
+    };
+    const openings = (prism.openings ?? []).filter(
+      (o) =>
+        o.edge === i ||
+        ((o.edge === (i + n - 1) % n || o.edge === (i + 1) % n) &&
+          straightOn(o.edge)),
+    );
     if (!openings.length) {
       quad(a, b, minY, maxY);
       return;
@@ -72,6 +95,12 @@ export function prismSides(prism: Prism) {
             (opening.center[1] - a[1]) * (b[1] - a[1])) /
           length,
       }))
+      .filter(
+        ({ opening, along }) =>
+          opening.edge === i ||
+          (along + opening.width / 2 > 0.01 &&
+            along - opening.width / 2 < length - 0.01),
+      )
       .sort((p, q) => p.along - q.along);
     let cursor = 0;
     for (const { opening, along } of doors) {

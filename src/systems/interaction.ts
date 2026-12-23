@@ -1,3 +1,4 @@
+import { SEATING } from './fixtures';
 import type { Fixture, FixtureKind, Vec3 } from './fixtures';
 
 // M10 interaction (GAMEPLAY_SPEC §2: E interacts). Pure picking: the thing
@@ -107,6 +108,24 @@ export function pickFocus(
     }
   }
   return best;
+}
+
+/** Somebody already sits on this chair, bench place or mat. */
+export const sitsHere = (f: Fixture, people: readonly Vec3[]): boolean =>
+  SEATING.includes(f.kind) &&
+  people.some(
+    (p) =>
+      Math.hypot(p[0] - f.position[0], p[2] - f.position[2]) < 0.45 &&
+      Math.abs(p[1] - f.position[1]) < 1,
+  );
+
+/** The chairs nobody sits on; other things, and all of them when none is free, stay. */
+export function freeOnes(
+  fixtures: Fixture[],
+  people: readonly Vec3[],
+): Fixture[] {
+  const free = fixtures.filter((f) => !sitsHere(f, people));
+  return free.length ? free : fixtures;
 }
 
 /** What using a fixture does outside a task: a short line, or a dialogue. */

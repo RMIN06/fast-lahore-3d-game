@@ -35,11 +35,14 @@ Controls live in one table in `src/systems/input-map.ts`, layered by context (ex
 - Switch is instant, preserves facing. Indoors the third-person arm shortens to avoid clipping walls.
 
 ## 4. Time and day/night
-- 24 in-game hours = 24 real minutes by default (1 real minute = 1 in-game hour). Adjustable in the time panel (pause, x0.5, x1, x2, x4, set time).
-- Sunrise ~06:00, sunset ~18:30 (adjustable by season setting, stretch). Dusk/dawn transitions, stars/moon at night.
+- By default the campus shows the real time and weekday in Lahore, wherever the player is.
+- A "Fast day" can be chosen instead: 24 in-game hours = 24 real minutes (1 real minute = 1 in-game hour), adjustable in the time panel (pause, x0.5, x1, x2, x4, set time).
+- With Lahore time comes the real weather in Lahore (clouds, fog, rain, wind); on the fast day the player picks it in the time panel. In the rain people wait indoors.
+- Winter mornings (December to February, about 6:00 to 9:30) have a soft ground mist that thins out as the sun climbs: on the fast day when the weather is "fair", and on Lahore time only while the real weather could not be loaded. Real weather alone decides when there is any.
+- Sunrise, sunset and the height of the sun are those of Lahore on today's date. Dusk/dawn transitions, stars/moon at night.
 - Lights: lamp posts, corridor lights and window glow switch on at dusk; interiors keep consistent artificial lighting.
 - Weekdays matter: Monday-Friday classes; Saturday light activity; Sunday campus quiet (guards only).
-- **Jummah:** Fridays around 13:10 (per the campus map) the gate by the Masjid opens, the Azaan plays, and NPCs flow toward the Masjid. At other times that gate is closed.
+- **Jummah:** Fridays around 13:10 (per the campus map) the gate by the Masjid opens, the Azaan plays, and NPCs flow toward the Masjid. They reach the gate after it opens and are back before it closes; on the fast day they eat afterwards. At other times that gate is closed.
 - Night: very few NPCs (guards, a few late students), cafes closed.
 
 ## 5. HUD and phone
@@ -56,14 +59,14 @@ Each task: id, title, description, location anchor(s), time window, steps, compl
 - CS lab session: sit at a lab PC, solve a short debugging puzzle.
 - Submit an assignment at the Academic Office (F Block, 1st floor).
 - Visit a faculty office (F Block, 1st floor) during office hours.
-- Print/photocopy notes at the Book PhotoCopy shop.
+- Print/photocopy notes at the books and photocopy stall.
 - Medical Centre visit (C Block, ground floor) - short scripted interaction.
 - Attend a society event or talk in the Auditorium (C Block, ground floor).
 - Seminar hall session (C Block, 2nd floor).
 
 **Social / fun**
 - Meet a friend: a friend NPC messages a time and place; show up and chat (dialogue tree), optional hangout actions (sit on lawn bench, grab a drink).
-- Eat/drink: order at the F Block cafe, the New Cafe, or Fresh Friez (Gate-5 side); sit and eat.
+- Eat/drink: order at the F Block cafe, the open cafe, or Fresh Friez (Gate-5 side); sit and eat.
 - Play mini-games at the courts and grounds (below).
 - Pray at the Masjid; attend Jummah on Fridays.
 - Relax on lawn benches, wander the Highway path, people-watch.
@@ -86,6 +89,7 @@ Each mini-game is an isolated module under `src/minigames/<name>/` with a start/
 - Schedules derive from the timetable and campus hours: arrive via gates, walk between blocks via the Highway and paths, attend classes, eat, hang out, play, pray, leave.
 - Density by time: peak between classes (10:00-13:00), light at early morning/evening, minimal at night.
 - Behavior near the player: avoid collisions, queue at the cafe/library desk, idle animations (talking groups, phone use, sitting).
+- The F Block cafe is full from about 12:30 to 14:00: guests come one after the other, some stand in the line at the counter, friends sit at the same table on its real chairs, and people walk round the tables. A fixed share of the students of the day eats there, the others go to the open cafe and the lawns. Times and shares are placeholders (OPEN_QUESTIONS #46). On the fast day a step takes a minute, so guests have their classes in Block F then and half of them skip the line.
 - Dialogue is scripted JSON trees; no live AI dependency in v1.
 
 ## 9. Audio

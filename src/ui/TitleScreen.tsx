@@ -20,6 +20,7 @@ export function TitleScreen() {
   const continueGame = useAppStore((s) => s.continueGame);
   const peekSave = useAppStore((s) => s.peekSave);
   const message = useAppStore((s) => s.saveMessage);
+  const clock = useAppStore((s) => s.settings.clock);
   const [panel, setPanel] = useState<(typeof PANELS)[number][0]>();
   const close = () => setPanel(undefined);
   const [, refresh] = useState(0);
@@ -52,6 +53,9 @@ export function TitleScreen() {
           <img src={letters} alt="FAST Lahore Campus" draggable={false} />
         </h1>
         <p className="title-lead">A walk through one day of campus life.</p>
+        <p className="title-lead title-touch">
+          You need a keyboard and a mouse: please open it on a computer.
+        </p>
         <div className="menu title-menu">
           <button
             className={saved ? 'primary' : undefined}
@@ -65,7 +69,9 @@ export function TitleScreen() {
             <p className="title-save" data-testid="save-summary">
               {saved.profile.displayName || saved.profile.rollNumber} ·{' '}
               {department ?? saved.profile.departmentId} ·{' '}
-              {DAYS[saved.time.day]} {formatTime(saved.time.minutes)}
+              {clock === 'fast'
+                ? `${DAYS[saved.time.day]} ${formatTime(saved.time.minutes)}`
+                : 'Lahore time'}
             </p>
           )}
           {save && !save.ok && (

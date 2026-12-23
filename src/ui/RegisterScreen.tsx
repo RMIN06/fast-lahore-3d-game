@@ -13,6 +13,7 @@ import {
 import type { Avatar } from '../systems/save';
 import { playerConfigFor } from '../systems/player-controller';
 import { AvatarView } from './AvatarView';
+import { ClockChoice } from './ClockChoice';
 import { useTilt } from './motion';
 import { Backdrop } from './title/Backdrop';
 
@@ -164,6 +165,7 @@ export function RegisterScreen() {
               </div>
             </div>
           </fieldset>
+          <ClockChoice name="clock-register" />
           <div className="menu menu--row">
             <button type="button" onClick={() => setScreen('title')}>
               Back

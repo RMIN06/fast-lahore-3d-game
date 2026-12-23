@@ -3,7 +3,10 @@ import type { NavMesh } from 'recast-navigation';
 import type { Campus } from '../types/campus';
 import { interiorLayouts } from './interiors';
 import { ACTIVE_CAP, ACTIVE_RADIUS, NpcSim } from '../systems/npc-sim';
+import { entryGates } from '../systems/npc';
+import type { Vec3 } from '../systems/npc';
 import type { Counter } from '../systems/npc-sim';
+import { PATH_AREA, preferPaths } from '../systems/navmesh';
 
 /** Counters with queues: the cafe counter and the library desk (rooms from data). */
 export function counters(
@@ -35,16 +38,43 @@ export function createNpcSim(
   { activeCap = ACTIVE_CAP, activeRadius = ACTIVE_RADIUS } = {},
 ) {
   // The default search limit (2048 nodes) misses about 30 of the 120 rooms.
-  const query = new NavMeshQuery(navMesh, { maxNodes: 8192 });
+  const query = new NavMeshQuery(navMesh, { maxNodes: 16384 });
   // +1 agent slot for the player obstacle.
   const crowd = new Crowd(navMesh, {
     maxAgents: activeCap + 1,
     maxAgentRadius: 0.6,
   });
+  // Planned routes and the crowd's own routes both keep to the paths.
+  preferPaths(query.defaultFilter);
+  preferPaths(crowd.getFilter(0));
+  const nearest = ([x, y, z]: Vec3) =>
+    query.findNearestPoly(
+      { x, y, z },
+      { halfExtents: { x: 0.3, y: 0.6, z: 0.3 } },
+    );
+  const onPath = (poly: number) => navMesh.getPolyArea(poly).area === PATH_AREA;
+  const start = nearest(entryGates(campus)[0]!.position);
+  /** Paved, and so is the whole way there: a slab in a lawn is no picnic place. */
+  const paved = (spot: Vec3) => {
+    const near = nearest(spot);
+    if (!near.success || !near.nearestRef || !onPath(near.nearestRef))
+      return false;
+    const { success, polys } = query.findPath(
+      start.nearestRef,
+      near.nearestRef,
+      start.nearestPoint,
+      near.nearestPoint,
+      { maxPathPolys: 1024 },
+    );
+    if (!success) return false;
+    for (let i = 0; i < polys.size; i += 1)
+      if (!onPath(polys.get(i))) return false;
+    return true;
+  };
   const sim = new NpcSim(
     query,
     crowd,
-    { campus, layouts: interiorLayouts(campus) },
+    { campus, layouts: interiorLayouts(campus), paved },
     counters(campus),
     { activeCap, activeRadius },
   );

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { InteriorLayout } from '../systems/interior';
 import type { Rect } from '../systems/interior';
+import { PICTURE_SIZE, ROOM_STYLES } from './rooms-style';
+import type { PictureId } from './rooms-style';
 
 /**
  * Everything printed inside one block, drawn on a single canvas: room plates with the
@@ -76,7 +78,22 @@ export function signSheet(layout: InteriorLayout): SignSheet {
   // Menu boards only where there is a cafe.
   const cafe = rooms.find((r) => r.kind === 'cafe'),
     menuTop = plateRows * PLATE[1] + POSTER[1] + 110;
-  const height = menuTop + (cafe ? 440 : 0);
+  // Wall pictures only in the blocks that hang them, packed row by row.
+  const pictures = new Map<PictureId, [number, number, number, number]>();
+  let px = 0,
+    height = menuTop + (cafe ? 440 : 0),
+    rowEnd = height;
+  for (const { show } of ROOM_STYLES.pictures[layout.buildingId] ?? []) {
+    if (pictures.has(show)) continue;
+    const [w, h] = PICTURE_SIZE[show].map((m) =>
+      Math.round(m * PICTURE_DETAIL[show]),
+    ) as [number, number];
+    if (px + w > WIDTH) [px, height] = [0, rowEnd];
+    pictures.set(show, [px, height, w, h]);
+    px += w + 2;
+    rowEnd = Math.max(rowEnd, height + h + 2);
+  }
+  height = rowEnd;
   const canvas = document.createElement('canvas');
   canvas.width = WIDTH;
   canvas.height = height;
@@ -233,10 +250,195 @@ export function signSheet(layout: InteriorLayout): SignSheet {
     });
   }
 
+  for (const [show, [x, top, w, h]] of pictures)
+    place(`picture:${show}`, x, top, w, h, () => {
+      if (show === 'plaque') {
+        const brass = g.createLinearGradient(0, 0, w, h);
+        brass.addColorStop(0, '#b8924a');
+        brass.addColorStop(0.45, '#d9bb78');
+        brass.addColorStop(1, '#a37d38');
+        g.fillStyle = brass;
+        g.fillRect(0, 0, w, h);
+        g.strokeStyle = g.fillStyle = '#4a3512';
+        g.lineWidth = 2;
+        g.strokeRect(12, 12, w - 24, h - 24);
+        write('WELCOME', w / 2, h * 0.32, w - 90, 50, 700);
+        write('to all who come', w / 2, h * 0.59, w - 90, 29, 600);
+        write('here to learn', w / 2, h * 0.77, w - 90, 29, 600);
+        for (const [sx, sy] of [
+          [22, 22],
+          [w - 22, 22],
+          [22, h - 22],
+          [w - 22, h - 22],
+        ] as const) {
+          g.beginPath();
+          g.arc(sx, sy, 4, 0, 7);
+          g.fill();
+        }
+      } else drawPicture(g, show, w, h);
+    });
+
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
   return { texture, places, dispose: () => texture.dispose() };
+}
+
+/** Pixels per metre of each picture on the sheet. */
+const PICTURE_DETAIL: Record<PictureId, number> = {
+  plaque: 380,
+  hills: 320,
+  valley: 260,
+  star: 330,
+  waves: 330,
+  leaves: 330,
+  arches: 330,
+};
+
+/** Invented pictures: two plain landscapes and four abstract prints. Nobody and no real place is shown. */
+function drawPicture(
+  g: CanvasRenderingContext2D,
+  show: Exclude<PictureId, 'plaque'>,
+  w: number,
+  h: number,
+): void {
+  /** A smooth range of hills from `y` down to the bottom edge. */
+  const range = (y: number, rise: number, turns: number, at: number) => {
+    g.beginPath();
+    g.moveTo(0, h);
+    for (let x = 0; x <= w; x += 4) {
+      const t = (x / w) * Math.PI * 2 * turns + at;
+      g.lineTo(x, y - rise * (Math.sin(t) + 0.45 * Math.sin(t * 2.3 + at)));
+    }
+    g.lineTo(w, h);
+    g.fill();
+  };
+  const sky = (top: string, low: string) => {
+    const s = g.createLinearGradient(0, 0, 0, h * 0.6);
+    s.addColorStop(0, top);
+    s.addColorStop(1, low);
+    g.fillStyle = s;
+    g.fillRect(0, 0, w, h);
+  };
+  if (show === 'hills' || show === 'valley') {
+    const warm = show === 'valley';
+    sky(warm ? '#7fa3bd' : '#8db4cf', warm ? '#f2d3a2' : '#e9eedf');
+    g.fillStyle = warm ? '#fbe6b8' : '#fbf7e6';
+    g.beginPath();
+    g.arc(w * (warm ? 0.7 : 0.25), h * 0.33, h * 0.07, 0, 7);
+    g.fill();
+    const tones = warm
+      ? ['#8c98ab', '#6f7f86', '#6c7f5a', '#55683f']
+      : ['#93a9b5', '#7b968c', '#6f8f5c', '#567a43'];
+    tones.forEach((tone, i) => {
+      g.fillStyle = tone;
+      range(h * (0.5 + i * 0.11), h * (0.07 - i * 0.012), 1.2 + i * 0.4, i * 2);
+    });
+    if (warm) {
+      // A river winding towards the viewer.
+      g.fillStyle = '#c9d8dc';
+      g.beginPath();
+      g.moveTo(w * 0.52, h * 0.74);
+      g.bezierCurveTo(w * 0.38, h * 0.82, w * 0.66, h * 0.86, w * 0.4, h);
+      g.lineTo(w * 0.62, h);
+      g.bezierCurveTo(
+        w * 0.78,
+        h * 0.86,
+        w * 0.46,
+        h * 0.82,
+        w * 0.535,
+        h * 0.74,
+      );
+      g.fill();
+    }
+    // A few round trees in front.
+    for (let i = 0; i < 9; i += 1) {
+      const x = w * ((i * 0.37 + 0.06) % 1),
+        y = h * (0.84 + ((i * 0.29) % 1) * 0.1),
+        r = h * (0.035 + ((i * 0.53) % 1) * 0.025);
+      if (warm && x > w * 0.36 && x < w * 0.72) continue;
+      g.fillStyle = '#4b3a26';
+      g.fillRect(x - 1.5, y, 3, r * 1.6);
+      g.fillStyle = i % 2 ? '#3c5a2e' : '#4a6b36';
+      g.beginPath();
+      g.arc(x, y - r * 0.4, r, 0, 7);
+      g.fill();
+    }
+    return;
+  }
+  // Abstract prints on a pale mount.
+  g.fillStyle = '#f0ebdf';
+  g.fillRect(0, 0, w, h);
+  const m = w * 0.13;
+  g.beginPath();
+  g.rect(m, m, w - m * 2, h - m * 2);
+  g.clip();
+  g.fillStyle = {
+    star: '#1f4e6b',
+    waves: '#e3c58a',
+    leaves: '#dfe5d2',
+    arches: '#a4482f',
+  }[show];
+  g.fillRect(0, 0, w, h);
+  if (show === 'star') {
+    // Eight-pointed stars: two squares, one turned by 45 degrees.
+    const step = (w - m * 2) / 2;
+    for (let row = 0; row < 4; row += 1)
+      for (let col = 0; col < 3; col += 1) {
+        g.save();
+        g.translate(m + col * step, m + row * step);
+        for (const [size, tone] of [
+          [0.36, '#7fc4c2'],
+          [0.2, '#f0ebdf'],
+        ] as const) {
+          g.fillStyle = tone;
+          for (let k = 0; k < 2; k += 1) {
+            g.fillRect(
+              -step * size,
+              -step * size,
+              step * size * 2,
+              step * size * 2,
+            );
+            g.rotate(Math.PI / 4);
+          }
+          g.rotate(-Math.PI / 2);
+        }
+        g.restore();
+      }
+  } else if (show === 'waves') {
+    ['#d98f4e', '#b5573a', '#6f3b45', '#33405c'].forEach((tone, i) => {
+      g.fillStyle = tone;
+      range(h * (0.38 + i * 0.15), h * 0.045, 1.1, i * 1.4);
+    });
+  } else if (show === 'leaves') {
+    for (let i = 0; i < 9; i += 1) {
+      const side = i % 2 ? 1 : -1,
+        y = h * 0.8 - i * h * 0.068;
+      g.fillStyle = i % 3 ? '#4f7350' : '#7f9b62';
+      g.beginPath();
+      g.moveTo(w / 2, y);
+      g.quadraticCurveTo(
+        w / 2 + side * w * 0.12,
+        y - h * 0.13,
+        w / 2 + side * w * 0.3,
+        y - h * 0.1,
+      );
+      g.quadraticCurveTo(w / 2 + side * w * 0.24, y + h * 0.01, w / 2, y);
+      g.fill();
+    }
+    g.fillStyle = '#3d5a3f';
+    g.fillRect(w / 2 - 1.5, h * 0.2, 3, h * 0.7);
+  } else {
+    ['#d98b5f', '#f0dcb4', '#2f5561'].forEach((tone, i) => {
+      const r = w * (0.31 - i * 0.09);
+      g.fillStyle = tone;
+      g.beginPath();
+      g.arc(w / 2, h * 0.46, r, Math.PI, 0);
+      g.lineTo(w / 2 + r, h);
+      g.lineTo(w / 2 - r, h);
+      g.fill();
+    });
+  }
 }
 
 function drawArt(

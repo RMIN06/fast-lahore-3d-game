@@ -23,7 +23,7 @@
         {
           "id": "go",
           "kind": "go",
-          "text": "Go to {room} for {course} ({time})",
+          "text": "Go to {room} ({where}) for {course} at {time}",
           "at": { "param": "class" }
         },
         {
@@ -127,7 +127,7 @@
       "id": "cs-lab",
       "title": "CS lab session",
       "category": "learning",
-      "description": "Sit at a PC in any CS lab and fix the bug the lab instructor gives you.",
+      "description": "Sit at a PC in any CS lab, for example on the 3rd floor of F block, and fix the bug the lab instructor gives you.",
       "window": {
         "days": ["Mon", "Tue", "Wed", "Thu", "Fri"],
         "from": "08:30",
@@ -147,7 +147,7 @@
         {
           "id": "go",
           "kind": "go",
-          "text": "Go to a CS lab",
+          "text": "Go to a CS lab, for example on the 3rd floor of F block",
           "at": { "spaceKind": "lab", "namePattern": "^CS (Lab|LAB)" }
         },
         {
@@ -208,7 +208,7 @@
         {
           "id": "professor",
           "role": "faculty",
-          "name": "Dr. Saima (office hours)",
+          "name": "Professor (office hours)",
           "body": "female",
           "at": { "space": "F-1-FACULTYOFFICES" },
           "fixture": "desk"
@@ -234,7 +234,7 @@
       "id": "photocopy",
       "title": "Print or photocopy notes",
       "category": "daily",
-      "description": "Get your notes photocopied at the Book PhotoCopy shop.",
+      "description": "Get your notes photocopied at the Books and Photocopy shop.",
       "window": {
         "days": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
         "from": "08:00",
@@ -242,15 +242,9 @@
       },
       "steps": [
         {
-          "id": "go",
-          "kind": "go",
-          "text": "Go to the Book PhotoCopy shop",
-          "at": { "area": "book-photocopy" }
-        },
-        {
           "id": "copy",
           "kind": "use",
-          "text": "Ask at the counter",
+          "text": "Ask at the counter of the Books and Photocopy shop",
           "at": { "area": "book-photocopy" },
           "fixture": "counter",
           "dialogue": "photocopy"
@@ -439,7 +433,7 @@
       "id": "eat",
       "title": "Eat or drink",
       "category": "daily",
-      "description": "Order at the F block cafe or the New (open) Cafe, then sit and eat.",
+      "description": "Order at the F block cafe or the Open Cafe, then sit and eat.",
       "window": {
         "days": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
         "from": "08:00",
@@ -449,7 +443,7 @@
         {
           "id": "order",
           "kind": "use",
-          "text": "Order at the F block cafe or the New Cafe",
+          "text": "Order at the F block cafe or the Open Cafe",
           "at": [{ "space": "F-G-CAFE" }, { "area": "new-cafe" }],
           "fixture": "counter",
           "dialogue": "order"
@@ -497,12 +491,12 @@
       "id": "relax",
       "title": "Relax and people-watch",
       "category": "daily",
-      "description": "Wander along the Highway, then sit on a bench and watch campus life go by.",
+      "description": "Walk along the campus road, called the Highway, then sit on a bench and watch campus life go by.",
       "steps": [
         {
           "id": "walk",
           "kind": "go",
-          "text": "Walk along the Highway",
+          "text": "Walk along the campus road (the Highway)",
           "at": { "area": "highway" }
         },
         {
@@ -517,9 +511,9 @@
     },
     {
       "id": "park",
-      "title": "Arrive by car or bike",
+      "title": "Find a parking place",
       "category": "daily",
-      "description": "Come in through Gate-3 and park in the Basement-2 student car parking or the bike parking.",
+      "description": "Come in through Gate-3 on foot and find a free place: a car bay in Basement 2 of F block or a rack at the bike parking.",
       "steps": [
         {
           "id": "gate",
@@ -530,7 +524,7 @@
         {
           "id": "park",
           "kind": "use",
-          "text": "Park in Basement-2 (F block) or the bike parking",
+          "text": "Find a free bay in Basement 2 (F block) or a rack at the bike parking",
           "at": [{ "space": "F-B2-STUDENTPARK" }, { "area": "bike-parking" }],
           "fixture": ["bay", "rack"]
         }
@@ -540,12 +534,12 @@
       "id": "explorer",
       "title": "Campus explorer",
       "category": "explore",
-      "description": "Visit the named landmarks. Just a checklist: no rewards.",
+      "description": "Visit all six blocks, the campus road, the CBD gardens, the Open Cafe, the F-Block ground and the futsal, basketball and badminton courts. Just a checklist: no rewards.",
       "steps": [
         {
           "id": "visit",
           "kind": "visit",
-          "text": "Visit campus landmarks",
+          "text": "Visit the places marked on your map",
           "places": [
             { "building": "A" },
             { "building": "B" },

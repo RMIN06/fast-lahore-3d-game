@@ -8,6 +8,7 @@ import { CharacterAnimator, proportions } from '../systems/character';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { loadedCampus } from '../world/campus';
 import {
+  backInside,
   campusBounds,
   campusCamera,
   gateSpawn,
@@ -30,13 +31,14 @@ import {
 import { DEFAULT_AVATAR } from '../systems/save';
 import { toggledMode, usePlayerStore } from '../state/player-store';
 import { useClockStore, gameClock } from '../state/clock-store';
-import { useAppStore } from '../state/app-store';
+import { PAUSING, useAppStore } from '../state/app-store';
 import type { Overlay } from '../state/app-store';
 import { actorPoses, taskData, useTaskStore } from '../state/task-store';
 import {
   ambientLine,
   FOCUS_HEIGHT,
   pickFocus,
+  sitsHere,
   VERB,
 } from '../systems/interaction';
 import type { Interactable } from '../systems/interaction';
@@ -60,7 +62,6 @@ const ARM_LENGTH = 3.5;
 const SHOULDER = 0.35;
 const FOV = { first: 75, third: 65 } as const;
 /** Overlays that pause game time while open. */
-const PAUSING: Overlay[] = ['pause', 'settings', 'controls'];
 
 interface Sim {
   R: Rapier;
@@ -103,7 +104,7 @@ function findFocus(s: Sim, feet: Vec3, yaw: number): Interactable | undefined {
   const taken = useTaskStore.getState().engine.occupied();
   const near: Interactable[] = [];
   for (const f of fixtures) {
-    if (taken.has(f.id)) continue;
+    if (taken.has(f.id) || sitsHere(f, npcFeet)) continue;
     if (
       Math.abs(f.position[0] - feet[0]) > 3 ||
       Math.abs(f.position[2] - feet[2]) > 3
@@ -189,7 +190,17 @@ export function PlayerRig() {
 
   // Scheduled gates (e.g. Masjid-side at Jummah) stop blocking while open.
   useEffect(() => {
-    if (sim.current) applyGates(sim.current.colliders, gatesOpen);
+    if (!sim.current) return;
+    applyGates(sim.current.colliders, gatesOpen);
+    // Nobody is locked out when the last gate shuts after the prayer.
+    if (Object.values(gatesOpen).includes(true)) return;
+    const [x, , z] = sim.current.player.feet();
+    const back = backInside(loadedCampus.campus, [x, z]);
+    if (!back) return;
+    usePlayerStore.getState().requestTeleport(back);
+    useTaskStore
+      .getState()
+      .notify('The guard is closing the gate. You are back on the campus.');
   }, [gatesOpen]);
 
   // Overlays take the mouse and switch input to the menu layer; the pause
@@ -215,10 +226,12 @@ export function PlayerRig() {
       pausedBefore.current ??= gameClock.paused;
       clock.setPaused(true);
     } else if (pausedBefore.current !== undefined) {
-      clock.setPaused(pausedBefore.current);
+      // The menu may have changed to Lahore time, which never stands still.
+      clock.setPaused(pausedBefore.current && !gameClock.live);
       pausedBefore.current = undefined;
     }
-  }, [input, overlay, minigameActive]);
+    // Another clock chosen in the settings would let the time run behind the menu.
+  }, [input, overlay, minigameActive, settings.clock]);
 
   const [failure, setFailure] = useState<unknown>();
   if (failure) throw failure; // shown by GameErrorBoundary

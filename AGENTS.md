@@ -17,7 +17,7 @@ Project: **FAST Lahore 3D Campus Game** — a single-player, realistic, browser-
 4. **One milestone at a time.** Stop when a milestone's acceptance checks pass. Do not start the next milestone unprompted.
 5. **Before finishing any task run:** `npm run typecheck && npm run lint && npm test && npm run validate:campus`. Fix failures; do not disable checks.
 6. **No progression systems.** No XP, levels, unlocks, achievements or persistent scores. Mini-game scores exist only within a session.
-7. **No multiplayer, no backend, no accounts.** Registration is fictional and stored in `localStorage` only.
+7. **No multiplayer, no backend, no accounts.** Registration is fictional and stored in `localStorage` only. The one exception is `api/weather.ts`: it hands out the current weather and gets nothing about the player.
 8. **Desktop only.** Keyboard + mouse. Do not spend time on touch or gamepad.
 9. **Third-party content.** Everything under `reference/` is private study material: it is gitignored (except `reference/maps/student-map.png`, which is the project's own site-plan input), must never be imported by the app, and must never be copied into `public/`. Every asset that ships must be logged in `docs/ASSET_LICENSES.md` with source and license (CC0 / CC-BY / own work). No ripping the Panora panoramas into the build.
 10. **Performance budget is a requirement**, not a nice-to-have (see ARCHITECTURE.md). Check FPS and draw calls in the dev overlay after each rendering change.

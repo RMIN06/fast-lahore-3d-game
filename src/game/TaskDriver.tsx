@@ -29,6 +29,8 @@ export function TaskDriver() {
       lastClock.current === undefined ? 0 : now - lastClock.current;
     if (gameMinutes < 0 || gameMinutes > 30) gameMinutes = 0;
     lastClock.current = now;
+    // Nobody has to sit still for ten real minutes: tasks keep the fast pace.
+    if (gameClock.live) gameMinutes = gameClock.paused ? 0 : dt;
     engine.tick(gameClock.paused ? 0 : dt, gameMinutes);
 
     const t = timers.current;

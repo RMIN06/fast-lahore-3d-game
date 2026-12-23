@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import campusJson from '../../data/campus.json';
 import { loadCampus } from '../world/campus-loader';
 import {
+  backInside,
   boundaryWallSegments,
   buildingMasses,
   campusBounds,
@@ -177,4 +178,25 @@ test('each department spawns at its anchor, outside its block entrance and on ca
     expect(view[0]! * toDoor[0]! + view[1]! * toDoor[1]!).toBeGreaterThan(2.5);
   }
   expect(() => departmentSpawn(campus, 'nope')).toThrow();
+});
+
+test('whoever is outside when the Masjid gate shuts comes back inside it', () => {
+  const polygon = campus.boundary.polygon!;
+  const gate = campus.gates.find((g) => g.opens)!;
+  const masjid = campus.areas.find((a) => a.id === 'masjid')!;
+  const at = gate.position!;
+  const outside: [number, number][] = [masjid.polygon![0]!, at];
+  for (const p of outside) {
+    const back = backInside(campus, p)!;
+    const [x, , z] = back.position;
+    expect(pointInPolygon([x, z], polygon)).toBe(true);
+    expect(Math.hypot(x - at[0], z - at[1])).toBeCloseTo(3, 5);
+    // Facing the campus.
+    const ahead: [number, number] = [
+      x - Math.sin(back.yaw),
+      z - Math.cos(back.yaw),
+    ];
+    expect(Math.hypot(ahead[0] - at[0], ahead[1] - at[1])).toBeGreaterThan(3.9);
+  }
+  expect(backInside(campus, [0, 30])).toBeUndefined();
 });

@@ -286,7 +286,10 @@ def sign(site, cell, w, h, m, atlas):
 # Plain colours that share one vertex-coloured "paint" mesh, so a part costs one draw call for all of them.
 PLAIN = {"maroon": "#6e2028", "blue": "#1b4fb0", "cloth": "#e4dccb", "terracotta": "#b4603f", "white": "#e9e8e2", "line_red": "#b03c36", "cream": "#eae2cf",
          "wood": "#6e4a32", "rubber": "#1c1c1f", "net": "#e6e6e2", "line": "#dddcd2", "bench": "#2f6a5e", "canopy": "#2b6a55", "rust": "#7d4a30", "frame": "#231e1b",
-         "cement": "#8f8b83", "cast": "#4f504c", "window": "#5c4a36"}
+         "cement": "#8f8b83", "cast": "#4f504c", "window": "#5c4a36",
+         # courtyard.py: prayer mats, dry leaves, flag
+         "mat_rose": "#9c6a70", "mat_sage": "#5d7a66", "mat_plum": "#6f6685", "mat_pale": "#d3c7b2", "leaf_tan": "#93733f",
+         "leaf_brown": "#5f4229", "leaf_olive": "#77733a", "flag_green": "#0d5a35"}
 
 
 def merge_plain():

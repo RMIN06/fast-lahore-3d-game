@@ -86,7 +86,12 @@ export function timetable(
     .filter((r) => r.kind === 'classroom' || r.kind === 'lab');
   if (!rooms.length) return [];
   const classrooms = rooms.filter((r) => r.kind === 'classroom');
-  const labs = rooms.filter((r) => r.kind === 'lab');
+  // No marketing course in the Physics Lab: these departments use the PC labs.
+  const pcLabsOnly = departmentId === 'cs' || departmentId === 'mgmt';
+  const labs = rooms.filter(
+    (r) =>
+      r.kind === 'lab' && (!pcLabsOnly || /^CS LAB/i.test(r.code ?? r.name)),
+  );
   const courses = COURSES[departmentId] ?? FALLBACK;
   const out: ClassSlot[] = [];
   for (let day = 0; day < 5; day += 1) {

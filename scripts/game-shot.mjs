@@ -25,7 +25,7 @@ await page.addInitScript(
   (g) =>
     localStorage.setItem(
       'fast-lahore.settings.v1',
-      JSON.stringify({ graphics: g, volume: 0 }),
+      JSON.stringify({ graphics: g, volume: 0, clock: 'fast' }),
     ),
   process.env.GRAPHICS ?? 'medium',
 );

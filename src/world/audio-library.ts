@@ -84,6 +84,7 @@ export const GROUPS = [
   'birds',
   'night',
   'water',
+  'rain',
   'indoor',
   'cafe',
   'sports',
@@ -251,6 +252,12 @@ const HALF = { half: true };
       3,
     ),
   );
+}
+{
+  const add = within('rain');
+  add('rain', loop(-30, nature.rain));
+  add('room-rain', loop(-36, nature.rainRoof, true));
+  add('thunder', once(-25, 3, nature.thunder, { out: 1.2, ...HALF }));
 }
 {
   const add = within('water');

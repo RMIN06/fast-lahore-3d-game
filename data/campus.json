@@ -134,8 +134,7 @@
         [13.226203756014034, 61.685783750122646],
         [-11.013358127603983, 69.9012910831852],
         [-9.410952672548447, 74.60676741945942],
-        [-11.954453394858838, 75.47155766504495],
-        [-12.539458560990218, 77.81157832957052],
+        [-13.18, 75.89],
         [-11.878148373189537, 79.7192038713033],
         [-19.86474064124416, 82.51705466584474],
         [-13.633163871583703, 99.78742457033232],
@@ -177,6 +176,24 @@
           "label": "Left side exit",
           "confidence": "estimated",
           "notes": "Owner: this block can also be left on its left side. Placed where the ground-floor corridor meets the covered porch with the twin stair (OPEN_QUESTIONS #61)."
+        },
+        {
+          "id": "washroom-side",
+          "position": [47.09, 65.02],
+          "floor": "G",
+          "kind": "side",
+          "label": "Washroom exit",
+          "confidence": "estimated",
+          "notes": "Owner, 23 December: a little before the left end of the corridor turn right, past the washrooms, and you come out beside the big tree and the prayer place in the CBD garden. Exact spot estimated (OPEN_QUESTIONS #61)."
+        },
+        {
+          "id": "right-side",
+          "position": [-12.53, 77.72],
+          "floor": "G",
+          "kind": "side",
+          "label": "Badminton exit",
+          "confidence": "estimated",
+          "notes": "Owner, 23 December: turning right from the Gate-5 entrance and going straight on leads out to the badminton court. Placed at the small bay of the traced outline at the corridor's end (OPEN_QUESTIONS #61)."
         }
       ],
       "floors": [
@@ -187,34 +204,23 @@
           "layout": "corridor_spine",
           "spaces": [
             {
-              "id": "A-G-PRAYER",
-              "name": "Prayer Area",
-              "kind": "prayer_room",
-              "side": "right",
-              "order": 0,
-              "share": 1.7,
-              "confidence": "estimated",
-              "source": "owner description 2026-12-23",
-              "notes": "Owner: on the left when coming from Gate-5, part of this block."
-            },
-            {
               "id": "A-G-BOYSWASH",
               "name": "Boys Washroom",
               "kind": "washroom",
-              "side": "right",
-              "order": 1,
-              "share": 0.8,
+              "side": "left",
+              "order": 0,
+              "share": 1,
               "confidence": "estimated",
               "source": "owner description 2026-12-23",
-              "notes": "Owner: washroom beside the prayer area; the split into two rooms is a placeholder."
+              "notes": "Owner: the washrooms lie on the right just before the left end of the corridor, beside the exit to the garden; the split into two rooms is a placeholder."
             },
             {
               "id": "A-G-STUDENTCENTRE",
               "name": "Student Centre",
               "kind": "student_centre",
               "side": "right",
-              "order": 2,
-              "share": 1.7,
+              "order": 0,
+              "share": 2,
               "confidence": "estimated",
               "source": "student_map"
             },
@@ -223,7 +229,7 @@
               "name": "Admin Office",
               "kind": "office",
               "side": "right",
-              "order": 3,
+              "order": 1,
               "share": 1,
               "confidence": "estimated",
               "source": "owner description 2026-12-23"
@@ -233,7 +239,7 @@
               "name": "Eng Lab",
               "kind": "lab",
               "side": "right",
-              "order": 4,
+              "order": 2,
               "share": 1,
               "confidence": "estimated",
               "source": "student_map"
@@ -244,8 +250,8 @@
               "name": "CS Lab 1",
               "kind": "lab",
               "side": "left",
-              "order": 0,
-              "share": 1.7,
+              "order": 4,
+              "share": 1.8,
               "confidence": "estimated",
               "source": "student_map"
             },
@@ -255,10 +261,10 @@
               "kind": "washroom",
               "side": "left",
               "order": 1,
-              "share": 0.8,
+              "share": 1,
               "confidence": "estimated",
               "source": "owner description 2026-12-23",
-              "notes": "Owner: washroom beside the prayer area; the split into two rooms is a placeholder."
+              "notes": "Owner: the washrooms lie on the right just before the left end of the corridor, beside the exit to the garden; the split into two rooms is a placeholder."
             },
             {
               "id": "A-G-CSLAB2",
@@ -286,7 +292,7 @@
               "name": "CS Lab 4",
               "kind": "lab",
               "side": "left",
-              "order": 4,
+              "order": 5,
               "confidence": "estimated",
               "source": "student_map"
             }
@@ -425,7 +431,7 @@
       "roomCodePrefix": "CS LAB",
       "confidence": "traced",
       "source": "OpenStreetMap way 841040146 (© OpenStreetMap contributors, ODbL 1.0), checked against Esri World Imagery z19 (traced 2026-11-20)",
-      "notes": "map note: the rooms on the student map are on the ground floor. The first floor and the rooms without a map source come from the owner's description of 23 December. One vertex moved 0.5 m to remove a sliver overlap with the C Block outline. The entrance hall is two storeys high with a stair to a gallery, seen in the owner's video of 23 December; its sizes are estimates in data/details/interiors.json (OPEN_QUESTIONS #61)."
+      "notes": "map note: the rooms on the student map are on the ground floor. The first floor and the rooms without a map source come from the owner's description of 23 December. One vertex moved 0.5 m to remove a sliver overlap with the C Block outline. The small bay at the end towards the badminton court is squared (one vertex moved 1.3 m): the owner's exit to badminton is there. The entrance hall is two storeys high with a stair to a gallery, seen in the owner's video of 23 December; its sizes are estimates in data/details/interiors.json (OPEN_QUESTIONS #61)."
     },
     {
       "id": "B",
@@ -1118,7 +1124,7 @@
           "spaces": [
             {
               "id": "D-G-BENCHES",
-              "name": "Open seating (benches only)",
+              "name": "Open seating",
               "kind": "open_seating",
               "confidence": "estimated",
               "source": "student_map"
@@ -1397,7 +1403,7 @@
         {
           "id": "G",
           "level": 0,
-          "label": "Library (floors unknown)",
+          "label": "Ground Floor",
           "layout": "custom",
           "spaces": [
             {
@@ -1426,7 +1432,7 @@
     },
     {
       "id": "F",
-      "label": "New Building",
+      "label": "F Block",
       "aliases": ["F-Block", "NB", "New Building"],
       "footprint": [
         [101.4856788201846, 185.0201337749535],
@@ -1510,6 +1516,38 @@
               "kind": "cafe",
               "confidence": "estimated",
               "source": "student_map"
+            },
+            {
+              "id": "F-G-BOYSWASH",
+              "name": "Boys Washroom",
+              "kind": "washroom",
+              "side": "back",
+              "order": 0,
+              "share": 3,
+              "confidence": "placeholder",
+              "source": "owner",
+              "notes": "The owner says every floor of F has washrooms; where they are on this floor is a guess."
+            },
+            {
+              "id": "F-G-KITCHEN",
+              "name": "Cafe Kitchen",
+              "kind": "other",
+              "side": "back",
+              "order": 1,
+              "share": 4,
+              "confidence": "placeholder",
+              "notes": "PLACEHOLDER: a cafe of this size has a kitchen; place and size are guesses."
+            },
+            {
+              "id": "F-G-GIRLSWASH",
+              "name": "Girls Washroom",
+              "kind": "washroom",
+              "side": "back",
+              "order": 2,
+              "share": 3,
+              "confidence": "placeholder",
+              "source": "owner",
+              "notes": "The owner says every floor of F has washrooms; where they are on this floor is a guess."
             }
           ],
           "connectors": [
@@ -1525,21 +1563,156 @@
           "id": "1",
           "level": 1,
           "label": "1st Floor",
-          "layout": "corridor_spine",
+          "layout": "corridor_ring",
           "spaces": [
             {
               "id": "F-1-FACULTYOFFICES",
               "name": "Faculty Offices",
               "kind": "office",
+              "side": "right",
+              "order": 0,
+              "share": 2,
               "confidence": "estimated",
               "source": "student_map"
+            },
+            {
+              "id": "F-1-CSOFFICE",
+              "name": "CS Department Office",
+              "kind": "office",
+              "side": "right",
+              "order": 1,
+              "share": 1.2,
+              "confidence": "estimated",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: on this floor; the exact place is a guess."
             },
             {
               "id": "F-1-ACADEMICOFFICE",
               "name": "Academic Office",
               "kind": "office",
+              "side": "right",
+              "order": 2,
+              "share": 1.2,
               "confidence": "estimated",
               "source": "student_map"
+            },
+            {
+              "id": "F-1-FACULTY2",
+              "name": "Faculty Offices 2",
+              "kind": "office",
+              "side": "left",
+              "order": 0,
+              "share": 1.6,
+              "confidence": "placeholder",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: this floor has the faculty offices; how many rooms and where is a guess."
+            },
+            {
+              "id": "F-1-FACULTY3",
+              "name": "Faculty Offices 3",
+              "kind": "office",
+              "side": "left",
+              "order": 1,
+              "share": 1.6,
+              "confidence": "placeholder",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: this floor has the faculty offices; how many rooms and where is a guess."
+            },
+            {
+              "id": "F-1-PRAYER",
+              "name": "Prayer Area",
+              "kind": "prayer_room",
+              "side": "left",
+              "order": 2,
+              "share": 1.2,
+              "confidence": "estimated",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: one prayer area on this floor; the exact place is a guess."
+            },
+            {
+              "id": "F-1-FACULTY4",
+              "name": "Faculty Offices 4",
+              "kind": "office",
+              "side": "middle",
+              "order": 0,
+              "share": 1.2,
+              "confidence": "placeholder",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: this floor has the faculty offices; how many rooms and where is a guess."
+            },
+            {
+              "id": "F-1-FACULTY5",
+              "name": "Faculty Offices 5",
+              "kind": "office",
+              "side": "middle",
+              "order": 0,
+              "confidence": "placeholder",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: this floor has the faculty offices; how many rooms and where is a guess."
+            },
+            {
+              "id": "F-1-FACULTY6",
+              "name": "Faculty Offices 6",
+              "kind": "office",
+              "side": "middle",
+              "order": 1,
+              "share": 1.2,
+              "confidence": "placeholder",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: this floor has the faculty offices; how many rooms and where is a guess."
+            },
+            {
+              "id": "F-1-FACULTY7",
+              "name": "Faculty Offices 7",
+              "kind": "office",
+              "side": "middle",
+              "order": 1,
+              "confidence": "placeholder",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: this floor has the faculty offices; how many rooms and where is a guess."
+            },
+            {
+              "id": "F-1-FACULTY8",
+              "name": "Faculty Offices 8",
+              "kind": "office",
+              "side": "middle",
+              "order": 2,
+              "share": 1,
+              "confidence": "placeholder",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: this floor has the faculty offices; how many rooms and where is a guess."
+            },
+            {
+              "id": "F-1-FACULTY9",
+              "name": "Faculty Offices 9",
+              "kind": "office",
+              "side": "middle",
+              "order": 2,
+              "confidence": "placeholder",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: this floor has the faculty offices; how many rooms and where is a guess."
+            },
+            {
+              "id": "F-1-BOYSWASH",
+              "name": "Boys Washroom",
+              "kind": "washroom",
+              "side": "middle",
+              "order": 3,
+              "share": 0.8,
+              "confidence": "placeholder",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: washrooms on every floor; the exact place is a guess."
+            },
+            {
+              "id": "F-1-GIRLSWASH",
+              "name": "Girls Washroom",
+              "kind": "washroom",
+              "side": "middle",
+              "order": 3,
+              "share": 0.8,
+              "confidence": "placeholder",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: washrooms on every floor; the exact place is a guess."
             }
           ],
           "connectors": [
@@ -1555,107 +1728,155 @@
           "id": "2",
           "level": 2,
           "label": "2nd Floor",
-          "layout": "corridor_spine",
+          "layout": "corridor_ring",
           "spaces": [
             {
               "id": "F-2-NB201",
-              "code": "NB-201",
-              "name": "NB-201",
+              "code": "F201",
+              "name": "F201",
               "kind": "classroom",
               "side": "right",
               "order": 0,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map, numbers from the owner 2026-12-23"
             },
             {
               "id": "F-2-NB202",
-              "code": "NB-202",
-              "name": "NB-202",
+              "code": "F202",
+              "name": "F202",
               "kind": "classroom",
               "side": "right",
               "order": 1,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map, numbers from the owner 2026-12-23"
             },
             {
               "id": "F-2-NB203",
-              "code": "NB-203",
-              "name": "NB-203",
+              "code": "F203",
+              "name": "F203",
               "kind": "classroom",
               "side": "right",
               "order": 2,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map, numbers from the owner 2026-12-23"
             },
             {
               "id": "F-2-NB204",
-              "code": "NB-204",
-              "name": "NB-204",
+              "code": "F204",
+              "name": "F204",
               "kind": "classroom",
               "side": "right",
               "order": 3,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map, numbers from the owner 2026-12-23"
             },
             {
               "id": "F-2-NB205",
-              "code": "NB-205",
-              "name": "NB-205",
+              "code": "F205",
+              "name": "F205",
               "kind": "classroom",
               "side": "right",
               "order": 4,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map, numbers from the owner 2026-12-23"
             },
             {
               "id": "F-2-NB206",
-              "code": "NB-206",
-              "name": "NB-206",
+              "code": "F206",
+              "name": "F206",
               "kind": "classroom",
               "side": "right",
               "order": 5,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map, numbers from the owner 2026-12-23"
             },
             {
               "id": "F-2-NB207",
-              "code": "NB-207",
-              "name": "NB-207",
+              "code": "F207",
+              "name": "F207",
               "kind": "classroom",
               "side": "middle",
               "order": 0,
+              "share": 1.2,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map, numbers from the owner 2026-12-23"
             },
             {
               "id": "F-2-NB208",
-              "code": "NB-208",
-              "name": "NB-208",
+              "code": "F208",
+              "name": "F208",
               "kind": "classroom",
               "side": "middle",
               "order": 1,
+              "share": 1.2,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map, numbers from the owner 2026-12-23"
+            },
+            {
+              "id": "F-2-GIRLSPRAYER",
+              "name": "Girls Prayer Area",
+              "kind": "prayer_room",
+              "side": "middle",
+              "order": 2,
+              "share": 1,
+              "confidence": "estimated",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: behind brown wooden screens on this floor; the exact place is a guess."
+            },
+            {
+              "id": "F-2-BOYSWASH",
+              "name": "Boys Washroom",
+              "kind": "washroom",
+              "side": "middle",
+              "order": 3,
+              "share": 0.8,
+              "confidence": "placeholder",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: washrooms on every floor; the exact place is a guess."
+            },
+            {
+              "id": "F-2-GIRLSWASH",
+              "name": "Girls Washroom",
+              "kind": "washroom",
+              "side": "middle",
+              "order": 3,
+              "share": 0.8,
+              "confidence": "placeholder",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: washrooms on every floor; the exact place is a guess."
             },
             {
               "id": "F-2-NB209",
-              "code": "NB-209",
-              "name": "NB-209",
+              "code": "F209",
+              "name": "F209",
               "kind": "classroom",
               "side": "left",
               "order": 0,
+              "share": 1.3,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map, numbers from the owner 2026-12-23"
             },
             {
               "id": "F-2-NB210",
-              "code": "NB-210",
-              "name": "NB-210",
+              "code": "F210",
+              "name": "F210",
               "kind": "classroom",
               "side": "left",
               "order": 1,
+              "share": 1.3,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map, numbers from the owner 2026-12-23"
+            },
+            {
+              "id": "F-2-BOYSPRAYER",
+              "name": "Boys Prayer Area",
+              "kind": "prayer_room",
+              "side": "left",
+              "order": 2,
+              "share": 1.4,
+              "confidence": "estimated",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: beside the window wall with the terrace on this floor; the exact place is a guess."
             }
           ],
           "connectors": [
@@ -1671,87 +1892,134 @@
           "id": "3",
           "level": 3,
           "label": "3rd Floor",
-          "layout": "corridor_spine",
+          "layout": "corridor_ring",
           "spaces": [
             {
               "id": "F-3-NB301",
-              "code": "NB-301",
-              "name": "NB-301",
+              "code": "F301",
+              "name": "F301",
               "kind": "classroom",
               "side": "right",
               "order": 0,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map, numbers from the owner 2026-12-23"
             },
             {
               "id": "F-3-NB302",
-              "code": "NB-302",
-              "name": "NB-302",
+              "code": "F302",
+              "name": "F302",
               "kind": "classroom",
               "side": "right",
               "order": 1,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map, numbers from the owner 2026-12-23"
             },
             {
               "id": "F-3-NB303",
-              "code": "NB-303",
-              "name": "NB-303",
+              "code": "F303",
+              "name": "F303",
               "kind": "classroom",
               "side": "right",
               "order": 2,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map, numbers from the owner 2026-12-23"
             },
             {
               "id": "F-3-NB304",
-              "code": "NB-304",
-              "name": "NB-304",
+              "code": "F304",
+              "name": "F304",
               "kind": "classroom",
               "side": "right",
               "order": 3,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map, numbers from the owner 2026-12-23"
             },
             {
               "id": "F-3-NB305",
-              "code": "NB-305",
-              "name": "NB-305",
+              "code": "F305",
+              "name": "F305",
               "kind": "classroom",
               "side": "right",
               "order": 4,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map, numbers from the owner 2026-12-23"
             },
             {
               "id": "F-3-NB306",
-              "code": "NB-306",
-              "name": "NB-306",
+              "code": "F306",
+              "name": "F306",
               "kind": "classroom",
               "side": "right",
               "order": 5,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map, numbers from the owner 2026-12-23"
             },
             {
               "id": "F-3-NB307",
-              "code": "NB-307",
-              "name": "NB-307",
+              "code": "F307",
+              "name": "F307",
               "kind": "classroom",
               "side": "middle",
               "order": 0,
+              "share": 1.2,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map, numbers from the owner 2026-12-23"
             },
             {
               "id": "F-3-NB308",
-              "code": "NB-308",
-              "name": "NB-308",
+              "code": "F308",
+              "name": "F308",
               "kind": "classroom",
               "side": "middle",
               "order": 1,
+              "share": 1.2,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map, numbers from the owner 2026-12-23"
+            },
+            {
+              "id": "F-3-CSLAB17",
+              "code": "CS LAB-17",
+              "name": "CS LAB-17",
+              "kind": "lab",
+              "side": "middle",
+              "order": 2,
+              "share": 1,
+              "confidence": "estimated",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: labs 13 to 18 on this floor; the exact place is a guess."
+            },
+            {
+              "id": "F-3-CSLAB18",
+              "code": "CS LAB-18",
+              "name": "CS LAB-18",
+              "kind": "lab",
+              "side": "middle",
+              "order": 2,
+              "confidence": "estimated",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: labs 13 to 18 on this floor; the exact place is a guess."
+            },
+            {
+              "id": "F-3-BOYSWASH",
+              "name": "Boys Washroom",
+              "kind": "washroom",
+              "side": "middle",
+              "order": 3,
+              "share": 0.8,
+              "confidence": "placeholder",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: washrooms on every floor; the exact place is a guess."
+            },
+            {
+              "id": "F-3-GIRLSWASH",
+              "name": "Girls Washroom",
+              "kind": "washroom",
+              "side": "middle",
+              "order": 3,
+              "share": 0.8,
+              "confidence": "placeholder",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: washrooms on every floor; the exact place is a guess."
             },
             {
               "id": "F-3-CSLAB13",
@@ -1795,43 +2063,23 @@
             },
             {
               "id": "F-3-NB309",
-              "code": "NB-309",
-              "name": "NB-309",
+              "code": "F309",
+              "name": "F309",
               "kind": "classroom",
               "side": "left",
               "order": 4,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map, numbers from the owner 2026-12-23"
             },
             {
               "id": "F-3-NB310",
-              "code": "NB-310",
-              "name": "NB-310",
+              "code": "F310",
+              "name": "F310",
               "kind": "classroom",
               "side": "left",
               "order": 5,
               "confidence": "estimated",
-              "source": "student_map"
-            },
-            {
-              "id": "F-3-NB311",
-              "code": "NB-311",
-              "name": "NB-311",
-              "kind": "classroom",
-              "side": "left",
-              "order": 6,
-              "confidence": "estimated",
-              "source": "student_map"
-            },
-            {
-              "id": "F-3-NB312",
-              "code": "NB-312",
-              "name": "NB-312",
-              "kind": "classroom",
-              "side": "left",
-              "order": 7,
-              "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map, numbers from the owner 2026-12-23"
             }
           ],
           "connectors": [
@@ -2091,6 +2339,21 @@
       "confidence": "traced",
       "source": "Esri World Imagery z19 (traced 2026-11-20); the \"Love Garden\" in OpenStreetMap way 561233054",
       "notes": "The label is relative to the student map: this lawn is actually NORTH of Block A."
+    },
+    {
+      "id": "prayer-tree",
+      "label": "Prayer Area (under the big tree)",
+      "kind": "prayer",
+      "surface": "clay",
+      "polygon": [
+        [37.05, 71.9],
+        [52.5, 71.9],
+        [52.5, 82.9],
+        [37.05, 82.9]
+      ],
+      "confidence": "estimated",
+      "source": "owner description 2026-12-23 and owner video prayer-places-tour (22-24 s)",
+      "notes": "Owner: outside this block's washroom exit, on its right, inside one of the four garden quadrants. Bare earth under one huge tree, mats on a paved strip. The mats are drawn by art/courtyard.py (prayerPlace); people stand on them (art/seats.py). Size and exact place estimated (OPEN_QUESTIONS #61)."
     },
     {
       "id": "fountain-1",

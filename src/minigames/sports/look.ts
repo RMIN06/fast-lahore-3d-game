@@ -295,14 +295,14 @@ export const featherLook = () => {
 
 /**
  * Net on a sheet with picture coordinates in metres. `turned` nets hang as
- * diamonds. `tape` is a white band along the top (v from 0 downwards).
+ * diamonds. `tape` is a band along the top (v from 0 downwards), white unless `tapeColor` says otherwise.
  */
 export const netLook = (
   key: string,
   cell: number,
   wire: number,
   color: number,
-  { turned = false, tape = 0 } = {},
+  { turned = false, tape = 0, tapeColor = 'vec3(0.86, 0.85, 0.81)' } = {},
 ) => {
   const m = look(
     `net-${key}`,
@@ -322,7 +322,7 @@ export const netLook = (
         tape
           ? `float edge = 1.0 - smoothstep(${tape.toFixed(3)} - fwidth(vUv.y), ${tape.toFixed(3)} + fwidth(vUv.y), vUv.y);
       diffuseColor.a = max(diffuseColor.a, edge);
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.85, 0.81) * (0.92 + 0.16 * nValue(vUv * 40.0)), edge);`
+      diffuseColor.rgb = mix(diffuseColor.rgb, ${tapeColor} * (0.92 + 0.16 * nValue(vUv * 40.0)), edge);`
           : ''
       }`,
     },

@@ -77,6 +77,7 @@ const RANGES: readonly [RegExp, number, number][] = [
   // Birds carry far: they must be heard over the fountain and the street.
   [/^sparrow|^bulbul|^dove/, 11, 110],
   [/^myna|^parakeet/, 12, 150],
+  [/^thunder/, 900, 6000],
   [/^crow/, 15, 200],
   [/^kite/, 32, 240],
   [/^flutter/, 2.5, 25],
@@ -960,4 +961,4 @@ class LoopVoice implements Loop {
 }
 
 /** Beds that belong to a room; every other bed is outdoors. */
-const INSIDE = /^(room|corridor|hush|fans|ceiling-fan)$/;
+const INSIDE = /^(room|room-rain|corridor|hush|fans|ceiling-fan)$/;

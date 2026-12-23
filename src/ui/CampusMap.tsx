@@ -6,6 +6,7 @@ import { usePlayerStore } from '../state/player-store';
 import { useTaskStore } from '../state/task-store';
 import type { Campus, Vec2 } from '../types/campus';
 import { mapBlocks, mapFrame, mapGoals } from './map-model';
+import { plainNames } from './plain-names';
 
 const AREA_FILL: Record<string, string> = {
   lawn: '#5f8a4a',
@@ -16,6 +17,7 @@ const AREA_FILL: Record<string, string> = {
   cafe: '#e0b070',
   shop: '#e0b070',
   masjid: '#e9e2d6',
+  prayer: '#a98f6d',
   water_feature: '#2f56c8',
 };
 const points = (polygon: Vec2[]) => polygon.map((p) => p.join(',')).join(' ');
@@ -31,11 +33,17 @@ type Area = Campus['areas'][number] & { polygon: Vec2[] };
 function AreaName({ area }: { area: Area }) {
   const size = 5.2;
   const [cx, cz] = centroid(area.polygon);
-  const words = area.label.replace(/ *\([^)]*\)/g, '').split(' ');
+  const words = plainNames(area.label).split(' ');
   const xs = area.polygon.map((p) => p[0]);
   const wide = Math.max(...xs) - Math.min(...xs);
   // Small stalls are named beside their spot instead of on it.
   const side = area.kind === 'shop' || area.kind === 'cafe';
+  // The stall at Gate-5 stands west of the gate, where its name is free of the marks.
+  const left =
+    side &&
+    loadedCampus.campus.gates.some(
+      ({ position: at }) => at && Math.hypot(at[0] - cx, at[1] - cz) < 12,
+    );
   const lines =
     side || words.join(' ').length * size * 0.52 > wide - 2
       ? words
@@ -44,11 +52,12 @@ function AreaName({ area }: { area: Area }) {
     <text
       className={side ? 'map-area map-area--side' : 'map-area'}
       fontSize={size}
+      style={left ? { textAnchor: 'end' } : undefined}
     >
       {lines.map((line, i) => (
         <tspan
           key={line}
-          x={side ? cx + 6 : cx}
+          x={left ? cx - 6 : side ? cx + 6 : cx}
           y={cz + (side ? 8 : 0) + (i - (lines.length - 1) / 2) * size * 1.05}
         >
           {line}

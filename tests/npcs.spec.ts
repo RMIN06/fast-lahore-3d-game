@@ -12,7 +12,7 @@ async function setTime(page: Page, day: string, time: string) {
   await page.keyboard.press('KeyT');
   const panel = page.getByRole('dialog', { name: 'Time panel' });
   await expect(panel).toBeVisible();
-  await panel.getByLabel('Day').selectOption(day);
+  await panel.getByRole('combobox', { name: 'Day' }).selectOption(day);
   await panel.getByLabel('Time', { exact: true }).fill(time);
   await panel.getByRole('button', { name: 'Set time' }).click();
   await page.keyboard.press('KeyT');

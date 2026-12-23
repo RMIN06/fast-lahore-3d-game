@@ -2,7 +2,11 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { gameClock, useClockStore } from '../state/clock-store';
 import { useAppStore } from '../state/app-store';
+import { useWeatherStore } from '../state/weather-store';
+import { WEATHERS } from '../systems/weather';
+import type { WeatherName } from '../systems/weather';
 import { DAYS, SPEEDS, formatTime, parseTime } from '../systems/time';
+import { ClockChoice } from './ClockChoice';
 import { SkyWindow } from './SkyWindow';
 
 /** Minutes of a half-typed time, or undefined. */
@@ -21,8 +25,45 @@ export function TimePanel() {
   return panelOpen ? <TimePanelBody /> : null;
 }
 
+/** Lahore's weather now, or the player's choice for the fast day. */
+function WeatherLine({ live }: { live: boolean }) {
+  const { report, picked, pick } = useWeatherStore();
+  if (!live)
+    return (
+      <label className="time-panel__weather">
+        Weather
+        <select
+          value={picked}
+          onChange={(e) => pick(e.target.value as WeatherName)}
+        >
+          {Object.entries(WEATHERS).map(([id, w]) => (
+            <option key={id} value={id}>
+              {w.name}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  if (!report)
+    return (
+      <p className="panel__hint" data-testid="weather">
+        The real weather has not arrived; you see a usual day of the season.
+      </p>
+    );
+  return (
+    <p data-testid="weather">
+      {report.name}, {report.temperature} °C in Lahore{' '}
+      <small>
+        <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+          Weather data by Open-Meteo.com
+        </a>
+      </small>
+    </p>
+  );
+}
+
 function TimePanelBody() {
-  const { label, speed, paused, setSpeed, setPaused, setTime } =
+  const { label, speed, paused, live, setSpeed, setPaused, setTime } =
     useClockStore();
   const setOverlay = useAppStore((s) => s.setOverlay);
   const [time, setTimeText] = useState(() => formatTime(gameClock.minutes));
@@ -42,60 +83,75 @@ function TimePanelBody() {
   return (
     <section className="time-panel" role="dialog" aria-label="Time panel">
       {/* The window shows the sky of the time you are choosing. */}
-      <SkyWindow minutes={minutesOf(time) ?? gameClock.minutes} />
+      <SkyWindow
+        minutes={
+          live ? gameClock.minutes : (minutesOf(time) ?? gameClock.minutes)
+        }
+      />
       <div className="time-panel__controls">
         <h2>
           Time <span className="gone">· </span>
           <b>{label}</b>
         </h2>
-        <div className="time-panel__row" role="group" aria-label="Speed">
-          <button aria-pressed={paused} onClick={() => setPaused(!paused)}>
-            {paused ? 'Resume' : 'Pause'}
-          </button>
-          {SPEEDS.map((s) => (
-            <button
-              key={s}
-              aria-pressed={!paused && speed === s}
-              onClick={() => {
-                setSpeed(s);
-                setPaused(false);
-              }}
-            >
-              ×{s}
-            </button>
-          ))}
-        </div>
-        <form className="time-panel__row" onSubmit={apply}>
-          <label>
-            Day
-            <select
-              value={day}
-              onChange={(event) => setDay(Number(event.target.value))}
-            >
-              {DAYS.map((name, i) => (
-                <option key={name} value={i}>
-                  {name}
-                </option>
+        <ClockChoice name="clock-panel" />
+        <WeatherLine live={live} />
+        {live ? (
+          <p className="panel__hint">
+            It is this time in Lahore right now. For another hour, choose the
+            fast day. Press T or Esc to close.
+          </p>
+        ) : (
+          <>
+            <div className="time-panel__row" role="group" aria-label="Speed">
+              <button aria-pressed={paused} onClick={() => setPaused(!paused)}>
+                {paused ? 'Resume' : 'Pause'}
+              </button>
+              {SPEEDS.map((s) => (
+                <button
+                  key={s}
+                  aria-pressed={!paused && speed === s}
+                  onClick={() => {
+                    setSpeed(s);
+                    setPaused(false);
+                  }}
+                >
+                  ×{s}
+                </button>
               ))}
-            </select>
-          </label>
-          <label>
-            Time
-            <input
-              type="time"
-              value={time}
-              onChange={(event) => setTimeText(event.target.value)}
-              required
-            />
-          </label>
-          <button type="submit" className="primary">
-            Set time
-          </button>
-        </form>
-        {error && <p role="alert">{error}</p>}
-        <p className="panel__hint">
-          1 real minute = 1 game hour at ×1. Press T or Esc to close.
-        </p>
+            </div>
+            <form className="time-panel__row" onSubmit={apply}>
+              <label>
+                Day
+                <select
+                  value={day}
+                  onChange={(event) => setDay(Number(event.target.value))}
+                >
+                  {DAYS.map((name, i) => (
+                    <option key={name} value={i}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Time
+                <input
+                  type="time"
+                  value={time}
+                  onChange={(event) => setTimeText(event.target.value)}
+                  required
+                />
+              </label>
+              <button type="submit" className="primary">
+                Set time
+              </button>
+            </form>
+            {error && <p role="alert">{error}</p>}
+            <p className="panel__hint">
+              1 real minute = 1 game hour at ×1. Press T or Esc to close.
+            </p>
+          </>
+        )}
         <button onClick={() => setOverlay(null)}>Close</button>
       </div>
     </section>

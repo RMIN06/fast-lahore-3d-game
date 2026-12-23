@@ -23,7 +23,7 @@ async function goTo(page: Page, target: string) {
 async function setTime(page: Page, day: string, time: string, speed?: string) {
   await page.keyboard.press('KeyT');
   const panel = page.getByRole('dialog', { name: 'Time panel' });
-  await panel.getByLabel('Day').selectOption(day);
+  await panel.getByRole('combobox', { name: 'Day' }).selectOption(day);
   await panel.getByLabel('Time', { exact: true }).fill(time);
   await panel.getByRole('button', { name: 'Set time' }).click();
   if (speed) await panel.getByRole('button', { name: speed }).click();
@@ -53,7 +53,7 @@ test('ambience follows place and time; footsteps by surface; the Jummah cue', as
   await page.addInitScript(() =>
     localStorage.setItem(
       'fast-lahore.settings.v1',
-      JSON.stringify({ graphics: 'low', volume: 0.8 }),
+      JSON.stringify({ graphics: 'low', volume: 0.8, clock: 'fast' }),
     ),
   );
   const errors: string[] = [];
@@ -97,12 +97,17 @@ test('ambience follows place and time; footsteps by surface; the Jummah cue', as
   // Jummah: on Friday at 12:45 (campus data) the Masjid-side gate opens and
   // the cue plays.
   await goTo(page, 'gate:G-MASJID');
-  await setTime(page, 'Fri', '12:43', '×4');
+  // The notice stays for a few seconds only, so watch for it from the start.
+  await Promise.all([
+    expect(page.getByTestId('task-notice')).toContainText('Jummah', {
+      timeout: 60_000,
+    }),
+    setTime(page, 'Fri', '12:43', '×4'),
+  ]);
   await expect(page.getByTestId('audio-cue')).toHaveText('jummah', {
     timeout: 60_000,
   });
   await expect(page.getByTestId('gates-open')).toHaveText('G-MASJID');
-  await expect(page.getByTestId('task-notice')).toContainText('Jummah');
 
   // The mixer is in Settings.
   await page.keyboard.press('Escape');

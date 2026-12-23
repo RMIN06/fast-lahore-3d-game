@@ -23,8 +23,8 @@ test('asks for every file once, a few at a time', async () => {
   const { asked, answer } = slowFetch();
   warmUp(files, 0);
   await settle();
-  expect(asked).toHaveLength(4);
-  for (let i = 0; i < 4; i += 1) {
+  expect(asked).toHaveLength(6);
+  for (let i = 0; i < 3; i += 1) {
     answer();
     await settle();
   }
@@ -38,7 +38,7 @@ test('stops when the game starts', async () => {
   stop();
   answer();
   await settle();
-  expect(asked).toHaveLength(4);
+  expect(asked).toHaveLength(6);
 });
 
 test('leaves the data of people with data saver alone', async () => {

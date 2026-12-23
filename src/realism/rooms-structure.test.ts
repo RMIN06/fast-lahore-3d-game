@@ -100,7 +100,8 @@ test('ceiling lights hang between the beams', () => {
     half = ROOM_STYLES.structures.F!.beam[0] / 2;
   const l = cafe.light,
     lines = beamLines(f.columns),
-    middle = (cafe.rect.u0 + cafe.rect.u1) / 2;
+    middle =
+      (cafe.rect.u0 + cafe.rect.u1) / 2 + ROOM_STYLES.structures.F!.shift;
   const us = lightCentres(
     cafe.box.u1 - cafe.box.u0,
     l.pitch[0],

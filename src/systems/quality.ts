@@ -105,7 +105,7 @@ export const STEPS: readonly Quality[] = [
     scale: 1.25,
     shadows: true,
     shadowMapSize: 3072,
-    shadowEvery: 1,
+    shadowEvery: 2,
     npcCap: 52,
     viewDistance: 750,
     plants: 1,
@@ -113,7 +113,7 @@ export const STEPS: readonly Quality[] = [
     mirror: 512,
     post: true,
     ao: false,
-    msaa: 4,
+    msaa: 2,
   },
   {
     scale: 1.75,

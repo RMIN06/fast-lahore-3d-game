@@ -77,7 +77,7 @@ test('trees, courts and machines are on the campus', () => {
 
 test('whereIs tells rooms, corridors, stairs and the open air apart', () => {
   for (const l of layouts) {
-    const f = l.floors.find((x) => x.corridor && x.rooms.length);
+    const f = l.floors.find((x) => x.corridors && x.rooms.length);
     if (!f) continue;
     const r = f.rooms[0]!;
     const w = whereIs(

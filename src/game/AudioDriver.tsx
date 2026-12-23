@@ -35,6 +35,7 @@ const AREA_PRIORITY = [
   'cafe',
   'shop',
   'masjid',
+  'prayer',
   'parking',
   'lawn',
 ];
@@ -89,6 +90,9 @@ export function AudioDriver() {
       if (!audioEngine.start())
         useAudioStore.setState({ state: 'unsupported' });
     };
+    // The click on Start or Continue already was one. Opening the sound card
+    // takes a tenth of a second: better behind the loading screen.
+    if (navigator.userActivation?.hasBeenActive) start();
     window.addEventListener('pointerdown', start);
     window.addEventListener('keydown', start);
     return () => {

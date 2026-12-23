@@ -8,6 +8,7 @@ import {
   daylight,
   footstepSurface,
 } from './audio';
+import { sunTimes } from './time';
 
 const campus = loadCampus(campusJson, { mode: 'site-plan' }).campus;
 const outdoors = { indoors: false, areaKind: 'lawn', areaSurface: 'grass' };
@@ -19,7 +20,7 @@ test('ambience changes with time: birds by day, crickets at night', () => {
   expect(noon.crickets).toBe(0);
   expect(night.birds).toBe(0);
   expect(night.crickets).toBeGreaterThan(0.4);
-  expect(daylight(6 * 60)).toBeCloseTo(0.5);
+  expect(daylight(sunTimes().rise)).toBeCloseTo(0.5);
 });
 
 test('ambience changes with place: cafe chatter, library hush, courts, the Highway', () => {

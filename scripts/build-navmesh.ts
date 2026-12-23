@@ -1,17 +1,19 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { exportNavMesh, init } from 'recast-navigation';
-import { generateSoloNavMesh } from 'recast-navigation/generators';
 import { loadCampus } from '../src/world/campus-loader';
+import type { GroundMap } from '../src/world/ground-map';
 import { campusPhysics } from '../src/world/interiors';
 import {
   NAVMESH_CONFIG,
   navMeshInput,
   navMeshInputHash,
 } from '../src/systems/navmesh';
+import { buildCampusNavMesh } from '../src/systems/navmesh-build';
 
 // Offline navmesh build (ARCHITECTURE §4, M9): one multi-level navmesh for the
-// campus from the same collider geometry the player walks on.
+// campus from the same collider geometry the player walks on, with the kind of
+// ground (path, lawn, plants) from data/details/ground.json.
 
 const root = new URL('../', import.meta.url);
 const out = new URL('public/navmesh/', root);
@@ -24,16 +26,12 @@ try {
   ).campus;
   const physics = campusPhysics(campus);
   const input = navMeshInput(campus, physics.colliders, physics.groundHoles);
-  const inputHash = navMeshInputHash(input.positions, input.indices);
+  const ground = JSON.parse(
+    await readFile(new URL('data/details/ground.json', root), 'utf8'),
+  ) as GroundMap;
+  const inputHash = navMeshInputHash(input.positions, input.indices, ground);
   const started = Date.now();
-  const result = generateSoloNavMesh(
-    input.positions,
-    input.indices,
-    NAVMESH_CONFIG,
-  );
-  if (!result.success)
-    throw new Error(`Navmesh generation failed: ${result.error}`);
-  const data = exportNavMesh(result.navMesh);
+  const data = exportNavMesh(buildCampusNavMesh(input, ground));
   await mkdir(out, { recursive: true });
   await writeFile(new URL('campus.bin', out), data);
   const meta = {

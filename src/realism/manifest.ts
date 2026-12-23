@@ -30,6 +30,9 @@ export const PLANT_KINDS = [
   'mossrose',
   'poinsettia',
   'weeping',
+  'dahlia',
+  'umbrella',
+  'thuja',
 ] as const;
 export type PlantKind = (typeof PLANT_KINDS)[number];
 

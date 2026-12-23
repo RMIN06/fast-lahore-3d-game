@@ -7,7 +7,6 @@
     "u": [0.98468, -0.17437],
     "confidence": "traced"
   },
-
   "base": {
     "y": 0.02,
     "confidence": "traced",
@@ -32,8 +31,18 @@
       [-16, 155.5]
     ]
   },
-
   "pavers": {
+    "bands": {
+      "confidence": "placeholder",
+      "note": "Reddish rows across the yard, seen in set3-03 and set3-24; number and places are guesses.",
+      "uv": [
+        [31.2, -19.0, 31.6, 0.4],
+        [44.2, -20.0, 44.6, 8.0],
+        [22.0, -2.6, 45.0, -2.2],
+        [22.0, 9.6, 45.4, 10.0],
+        [36.0, 10.0, 36.4, 34.0]
+      ]
+    },
     "y": 0.05,
     "confidence": "estimated",
     "areas": [
@@ -103,6 +112,17 @@
         "confidence": "placeholder"
       },
       {
+        "id": "f-north-yard",
+        "note": "Open paved yard up to the terrace of F, as in set3-24.",
+        "campus": [
+          [98.8, 150.55],
+          [134.8, 140.6],
+          [134.6, 150.0],
+          [101.4, 156.5]
+        ],
+        "confidence": "estimated"
+      },
+      {
         "id": "kiosk-yard",
         "campus": [
           [134.8, 140.7],
@@ -140,20 +160,9 @@
           [-36.2, 73.0],
           [-38.6, 73.0]
         ]
-      },
-      {
-        "id": "path-to-f-north-door",
-        "campus": [
-          [117.57, 146.75],
-          [120.86, 145.84],
-          [122.14, 152.35],
-          [118.8, 153.01]
-        ],
-        "confidence": "placeholder"
       }
     ]
   },
-
   "zigzag_walks": {
     "y": 0.07,
     "confidence": "placeholder",
@@ -170,7 +179,6 @@
       }
     ]
   },
-
   "lawns": {
     "confidence": "estimated",
     "note": "Raised grass at 0.17. The cricket ground follows the traced outline, cut back on the south for the path to the courts.",
@@ -193,48 +201,6 @@
           [0.2, -23.6],
           [-10.8, -22.0]
         ]
-      },
-      {
-        "id": "strip-d-west",
-        "uv": [
-          [2.4, -21.5],
-          [11.0, -22.3],
-          [20.2, -23.5],
-          [20.2, -27.6],
-          [12.3, -26.3],
-          [11.2, -24.4],
-          [2.4, -24.6]
-        ]
-      },
-      {
-        "id": "strip-d-east",
-        "uv": [
-          [23.2, -23.8],
-          [42.6, -26.6],
-          [42.3, -30.9],
-          [23.2, -28.1]
-        ]
-      },
-      {
-        "id": "f-north-west",
-        "campus": [
-          [102.2, 151.0],
-          [117.57, 146.75],
-          [118.54, 151.66],
-          [106.4, 154.0],
-          [102.4, 155.4]
-        ],
-        "confidence": "placeholder"
-      },
-      {
-        "id": "f-north-east",
-        "campus": [
-          [120.86, 145.84],
-          [134.0, 142.2],
-          [132.8, 148.9],
-          [121.87, 151.01]
-        ],
-        "confidence": "placeholder"
       },
       {
         "id": "f-west",
@@ -285,7 +251,6 @@
       "skirt": 0.55
     }
   },
-
   "cricket": {
     "confidence": "placeholder",
     "note": "Pitch line taken from the pale strip in f-ground-near-cricket-pitch; its exact place on the ground is a guess.",
@@ -313,7 +278,6 @@
     ],
     "volleyball": { "uv": [-31, 9.5], "w": 8.6, "h": 2.35 }
   },
-
   "futsal": {
     "area": "futsal",
     "confidence": "traced",
@@ -360,10 +324,11 @@
       "to": [0.92, 0.4],
       "deep": 4.6,
       "h": 2.55,
+      "lights": [0.25, 0.75],
+      "lights_note": "Placeholder: no photo shows this yard at night. Shares of the length of the shade.",
       "confidence": "placeholder"
     }
   },
-
   "fences": {
     "confidence": "estimated",
     "runs": [
@@ -423,7 +388,6 @@
       "open": [72, 98]
     }
   },
-
   "kerbs": {
     "confidence": "estimated",
     "w": 0.14,
@@ -450,24 +414,6 @@
         [0.3, -23.6]
       ],
       [
-        [2.4, -21.4],
-        [11.0, -22.2],
-        [20.2, -23.4]
-      ],
-      [
-        [23.2, -23.7],
-        [42.6, -26.5],
-        [42.4, -30.9]
-      ],
-      [
-        [20.3, -23.4],
-        [20.3, -27.6]
-      ],
-      [
-        [23.1, -23.7],
-        [23.1, -28.1]
-      ],
-      [
         [45.9, 10],
         [48.9, 10],
         [52.45, 34],
@@ -476,10 +422,6 @@
       ]
     ],
     "campus": [
-      [
-        [102.0, 150.9],
-        [134.1, 142.1]
-      ],
       [
         [70.3, 237.2],
         [107.5, 230.2],
@@ -501,7 +443,6 @@
       ]
     ]
   },
-
   "cars": {
     "confidence": "estimated",
     "note": "Loose double rows as seen from F Block. Colours, kinds and gaps are random (seeded).",
@@ -585,7 +526,7 @@
       }
     ],
     "single": [
-      { "uv": [47.5, 58.0], "yaw": 80, "kind": "van", "colour": "white" },
+      { "uv": [17.4, 57.0], "yaw": 80, "kind": "van", "colour": "white" },
       { "uv": [-8.6, -4.6], "yaw": 178, "kind": "sedan", "colour": "black" }
     ]
   },
@@ -627,7 +568,6 @@
       }
     ]
   },
-
   "furniture": {
     "confidence": "estimated",
     "floodlights": [
@@ -641,6 +581,7 @@
       { "uv": [-3.0, 65.4], "yaw": 135 }
     ],
     "floodlight_h": 9.6,
+    "floodlight_light": 5.2,
     "bins": [
       { "uv": [-14.4, 66.5], "yaw": 0 },
       { "uv": [-13.7, 66.5], "yaw": 8 },
@@ -661,7 +602,6 @@
       { "uv": [-6.4, -12.2], "yaw": 180 },
       { "uv": [-19.0, -12.2], "yaw": 180 },
       { "uv": [-33.0, -12.2], "yaw": 180 },
-      { "uv": [30.0, -26.0], "yaw": 180 },
       { "uv": [46.75, 15.4], "yaw": 90 },
       { "uv": [46.75, 17.3], "yaw": 90 },
       { "uv": [46.75, 26.2], "yaw": 90 },
@@ -680,6 +620,38 @@
       [6.6, 47.0, 80]
     ]
   },
+  "rope_line": {
+    "note": "Steel posts in round cast feet with two sagging ropes between the car park and the west lawn of F, going on into the yard before the entrance, as in fblock-lawn-benches-and-kites and fblock-lawn-red-grey-paving. The gaps let people through at the lane behind the second row of cars and before the wide steps. Ends, gaps and the number of posts are guesses.",
+    "confidence": "placeholder",
+    "h": 1.12,
+    "post": 2.4,
+    "ropes": [1.02, 0.6],
+    "sag": 0.13,
+    "runs": [
+      [
+        [45.55, 11.2],
+        [45.55, 18.4]
+      ],
+      [
+        [45.55, 23.0],
+        [45.55, 37.4]
+      ],
+      [
+        [45.55, 43.4],
+        [45.55, 45.8]
+      ]
+    ]
+  },
+  "lanterns": {
+    "note": "Single black lantern posts on the west lawn of F (carpark-sunset-from-lawn: two along the car park; fblock-lawn-red-grey-paving: one beside the walk). Exact places are guesses.",
+    "confidence": "placeholder",
+    "y": 0.17,
+    "uv": [
+      [46.4, 13.4],
+      [46.4, 29.9],
+      [50.2, 21.7]
+    ]
+  },
   "kiosk": {
     "area": "book-photocopy",
     "confidence": "placeholder",
@@ -694,7 +666,6 @@
     "confidence": "placeholder",
     "note": "A white minaret outside the wall is visible in two photos; place and height are guesses."
   },
-
   "plants": {
     "confidence": "estimated",
     "seed": 5,
@@ -718,19 +689,6 @@
         "kind": "mango",
         "s": [1.0, 1.08],
         "uv": [[-2.6, -12.4]]
-      },
-      {
-        "id": "along-d",
-        "kind": "mango",
-        "s": [0.9, 1.1],
-        "uv": [
-          [4.6, -23.0],
-          [12.4, -23.9],
-          [18.6, -25.2],
-          [25.4, -25.9],
-          [32.4, -26.9],
-          [38.8, -27.9]
-        ]
       },
       {
         "id": "yard-c",
@@ -794,16 +752,6 @@
         ]
       },
       {
-        "id": "f-north",
-        "kind": "shade",
-        "s": [0.65, 0.85],
-        "campus": [
-          [109.0, 151.0],
-          [114.2, 149.7],
-          [128.4, 146.0]
-        ]
-      },
-      {
         "id": "beside-highway",
         "kind": "shade",
         "s": [0.8, 1.1],
@@ -830,6 +778,13 @@
         ]
       },
       {
+        "id": "f-west-big",
+        "note": "The big tree beside the brick entrance in set3-10.",
+        "kind": "shade",
+        "s": [1.3, 1.4],
+        "uv": [[47.4, 16.0]]
+      },
+      {
         "id": "f-west-yellow",
         "kind": "lollipop",
         "s": [0.85, 1.1],
@@ -845,23 +800,141 @@
       },
       {
         "id": "f-west-cones",
-        "kind": "column",
-        "s": [0.58, 0.68],
+        "kind": "thuja",
+        "s": [0.9, 1.1],
         "y": 0.17,
-        "clump": [6, 0.2],
-        "middle": ["ashoka", 0.155],
+        "solid": [0.8, 1.2],
         "uv": [
           [46.75, 11.4],
           [46.75, 20.4],
           [46.75, 23.4],
           [46.75, 31.4]
         ],
-        "note": "A tiny pointed ashoka in a ring of cypress columns stands in for the cone-shaped shrub."
+        "note": "Egg-shaped conifers along the rope line. Size from carpark-sunset-from-lawn, where they stand as high as the sedan beside them (about 1.4 m high, 1.1 m wide)."
+      },
+      {
+        "id": "f-west-ladypalm",
+        "kind": "ladypalm",
+        "s": [0.88, 0.92],
+        "y": -0.2,
+        "solid": [0.9, 1.2],
+        "uv": [[48.6, 15.4]],
+        "note": "The dark clump at the edge of the walk in fblock-entrance-ramp-and-palm. Exact place is a guess. Set a little into the ground, because its leaves reach the grass. The foxtail palm beside it waits for a kind of its own."
       }
     ],
-    "hedges": [
-      { "a": [103.4, 151.4], "b": [116.98, 147.6], "campus": true },
-      { "a": [121.7, 146.28], "b": [133.4, 143.0], "campus": true }
+    "hedges": []
+  },
+  "car_ramp": {
+    "note": "Curved car ramp down to the two parking basements of block F, after photo set3-22 (seen from above: two lanes with yellow studs and an arrow, steel rails, a light well with leaning concrete fins, warm light on the lower turn). PLACE IS A GUESS: the free corner of the car park beside the south-west wing of F; the owner has not said where the ramp stands. The numbers fit block F: one turn falls one basement storey, so the ramp passes B1 (-2.2) and B2 (-5.6) on the side that faces F. Radii are metres from the centre of the well, angles run from west over south to east, anticlockwise on the map. Nobody can walk in: a lowered barrier and solids close it.",
+    "confidence": "placeholder",
+    "uv": [43.2, 59.6],
+    "radius": { "well": 4.55, "inner": 6, "outer": 11.4 },
+    "taper": 0.5,
+    "soil_hole": [
+      [79.22, 204.98],
+      [81.3, 216.85],
+      [81.66, 218.34],
+      [82.22, 219.78],
+      [82.96, 221.12],
+      [83.87, 222.36],
+      [84.93, 223.47],
+      [86.13, 224.43],
+      [87.44, 225.23],
+      [88.85, 225.84],
+      [90.33, 226.27],
+      [91.85, 226.51],
+      [93.38, 226.54],
+      [94.91, 226.37],
+      [96.4, 226.0],
+      [97.83, 225.45],
+      [99.18, 224.71],
+      [100.42, 223.8],
+      [101.53, 222.73],
+      [102.49, 221.53],
+      [103.28, 220.22],
+      [103.9, 218.81],
+      [104.33, 217.34],
+      [104.56, 215.82],
+      [104.59, 214.28],
+      [104.43, 212.76],
+      [104.06, 211.26],
+      [103.5, 209.83],
+      [102.76, 208.49],
+      [101.85, 207.25],
+      [100.79, 206.14],
+      [99.59, 205.18],
+      [98.28, 204.38],
+      [96.87, 203.76],
+      [95.39, 203.34],
+      [93.88, 203.1],
+      [92.34, 203.07],
+      [90.81, 203.24],
+      [89.32, 203.61],
+      [87.89, 204.16],
+      [86.54, 204.9],
+      [85.68, 205.54],
+      [85.39, 203.89]
+    ],
+    "approach": 12,
+    "levels": {
+      "start": 0.055,
+      "turn": -0.5,
+      "b1": -2.2,
+      "b2": -5.6,
+      "well": -6.5
+    },
+    "gallery": 262,
+    "fins": { "first": 22, "every": 30, "w": 0.88, "d": 0.56 },
+    "rail": { "h": 0.92, "post": 1.05, "bars": [0.32, 0.5, 0.68] },
+    "wall": 0.3,
+    "studs": 0.42,
+    "arrows": [-6.4, 118],
+    "door": { "w": 5, "deep": 4.7, "head": -0.14 },
+    "barrier": -10.6,
+    "sign": "BASEMENT  PARKING",
+    "lamps": { "below": [28, 82, 136, 200], "above": [62, 232] }
+  },
+  "lane_d": {
+    "note": "Pale concrete lane along the south side of the block signed for the CS courtyard (id D), as in set3-04: AC units and a row of motorbikes at the wall, chain-link with a sea-green pipe frame towards the parked cars, round bushes and mango trees in holes in the concrete. Numbers and exact places are guesses.",
+    "confidence": "placeholder",
+    "y": 0.08,
+    "wide": 4.4,
+    "wall": [
+      [76.58, 124.33],
+      [45.88, 135.14],
+      [45.88, 136.59],
+      [38.23, 139.26]
+    ],
+    "fence": {
+      "at": 4.28,
+      "h": 1.95,
+      "rails": [0.98],
+      "post": 2.4,
+      "curb": 0.1,
+      "runs": [
+        [1.0, 17.6],
+        [22.4, 32.0],
+        [33.2, 40.6]
+      ]
+    },
+    "frame": { "at": 4.12, "h": 2.62, "post": 4.9, "colour": "#2f8f8a" },
+    "bikes": [
+      [2.2, 8.6],
+      [11.4, 16.6],
+      [24.5, 30.1]
+    ],
+    "lights": [9.3, 27.2],
+    "acs": [9.6, 10.7, 17.9, 23.4, 31.12, 32.07, 35.2, 36.4],
+    "pits": [
+      ["mango", 3.6, 3.35, 1.0],
+      ["hedge_ball", 7.4, 3.5, 1.35],
+      ["mango", 12.6, 3.3, 1.12],
+      ["hedge_ball", 15.6, 3.55, 1.15],
+      ["mango", 24.8, 3.4, 1.05],
+      ["hedge_ball", 28.4, 3.55, 1.3],
+      ["mango", 31.2, 3.45, 0.95],
+      ["mango", 37.0, 3.3, 1.05],
+      ["hedge_ball", 39.6, 3.5, 1.1]
     ]
   }
 }

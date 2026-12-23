@@ -21,6 +21,7 @@ import { createPose, parseClips } from './people-clips';
 import type { ClipSet, PoseBuffer } from './people-clips';
 import { PersonMotion } from './people-motion';
 import type { MotionInput } from './people-motion';
+import { loadFile } from '../world/packed';
 import manifest from './people.json';
 
 // Realistic people (art/people.py). One skinned draw call per person: the three
@@ -101,9 +102,7 @@ const base = import.meta.env.BASE_URL;
 let loader: GLTFLoader | undefined;
 const files = {
   clips: async (): Promise<ClipSet> => {
-    const response = await fetch(`${base}world/people/clips.glb`);
-    if (!response.ok) throw new Error(`clips ${response.status}`);
-    return parseClips(await response.arrayBuffer());
+    return parseClips(await loadFile('world/people/clips.glb'));
   },
   person: async (id: PersonId, clips: ClipSet): Promise<PersonAsset> => {
     loader ??= new GLTFLoader().setDRACOLoader(

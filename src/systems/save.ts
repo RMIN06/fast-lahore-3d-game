@@ -35,6 +35,8 @@ export const GRAPHICS = [
   'high',
   'ultra',
 ] as const;
+/** Real time in Lahore, or a whole day in 24 minutes. */
+export const CLOCKS = ['lahore', 'fast'] as const;
 /** Parts of the picture a player can set apart from the picture level. */
 export const DETAILS = [
   'sharpness',
@@ -65,6 +67,8 @@ export const settingsSchema = z.strictObject({
   /** Frame rate Automatic aims for. */
   targetFps: z.union([z.literal(30), z.literal(45), z.literal(60)]).optional(),
   showFps: z.boolean().optional(),
+  /** Which clock the campus follows; missing (older saves) means Lahore time. */
+  clock: z.enum(CLOCKS).optional(),
   /** Master volume 0..1 (M12 audio). */
   volume: z.number().min(0).max(1),
   /** Mixer (M12): ambience, effects and UI buses, 0..1 each. Optional so older saves load. */
@@ -114,6 +118,7 @@ export type SaveGame = z.infer<typeof saveSchema>;
 export const DEFAULT_MIX = { ambience: 0.8, effects: 0.9, ui: 0.6 };
 export const DEFAULT_SETTINGS: Settings = {
   graphics: 'auto',
+  clock: 'lahore',
   volume: 0.8,
   audio: DEFAULT_MIX,
 };

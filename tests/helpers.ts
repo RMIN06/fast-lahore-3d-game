@@ -8,6 +8,8 @@ export interface NewGame {
   body?: 'Male' | 'Female';
   /** Picture quality; tests use the light one so they stay quick. */
   graphics?: 'auto' | 'low' | 'medium' | 'high';
+  /** Tests set the hour themselves, so they play on the fast day. */
+  clock?: 'lahore' | 'fast';
 }
 
 /**
@@ -27,18 +29,24 @@ export async function waitForGame(page: Page) {
   await expect(page.getByTestId('player-mode')).toHaveText('first', {
     timeout: 30_000,
   });
+  // While the first pictures are drawn, one answer alone can take five seconds.
   await expect
-    .poll(async () => page.getByTestId('player-grounded').textContent())
+    .poll(async () => page.getByTestId('player-grounded').textContent(), {
+      timeout: 30_000,
+    })
     .toBe('true');
 }
 
 /** Title → New game → Register → in game (fresh browser storage per test). */
 export async function startNewGame(page: Page, options: NewGame = {}) {
-  await page.addInitScript((graphics) => {
-    const key = 'fast-lahore.settings.v1';
-    if (!localStorage.getItem(key))
-      localStorage.setItem(key, JSON.stringify({ graphics, volume: 0.8 }));
-  }, options.graphics ?? 'low');
+  await page.addInitScript(
+    (settings) => {
+      const key = 'fast-lahore.settings.v1';
+      if (!localStorage.getItem(key))
+        localStorage.setItem(key, JSON.stringify({ ...settings, volume: 0.8 }));
+    },
+    { graphics: options.graphics ?? 'low', clock: options.clock ?? 'fast' },
+  );
   if (!(await page.getByRole('button', { name: 'New game' }).isVisible()))
     await page.goto('/');
   await page.getByRole('button', { name: 'New game' }).click();

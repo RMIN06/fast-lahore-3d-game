@@ -47,6 +47,36 @@ test('an old save on a ground floor is lifted to today’s floor', () => {
   }
 });
 
+test('a save from any floor of the lower F Block of before loads on the same floor', () => {
+  // The whole block went up by 1.05 m on 23 December.
+  const { frame, interior, floors } = layout('F');
+  const lost: string[] = [];
+  for (const { base } of floors)
+    for (let u = interior.u0 + 1; u < interior.u1; u += 4.3)
+      for (let v = interior.v0 + 1; v < interior.v1; v += 4.3) {
+        const [x, z] = toWorld(frame, u, v);
+        const spot = standingSpot(campus, [x, base - 1.05, z]);
+        if (!spot || Math.abs(spot[1] - base) > 0.1)
+          lost.push(`${u.toFixed(1)}, ${v.toFixed(1)}, ${base}: ${spot}`);
+      }
+  expect(lost).toEqual([]);
+}, 60_000);
+
+test('a save from the stairs of the lower F Block of before is not under a step', () => {
+  const { frame, ramps } = layout('F');
+  const under: string[] = [];
+  for (const { rect, y0, y1 } of ramps)
+    for (const k of [0.1, 0.35, 0.6, 0.85]) {
+      const step = y0 + (y1 - y0) * k;
+      const u = rect.u0 + (rect.u1 - rect.u0) * k;
+      const [x, z] = toWorld(frame, u, (rect.v0 + rect.v1) / 2);
+      const spot = standingSpot(campus, [x, step - 1.05, z]);
+      if (spot && spot[0] === x && spot[1] < step - 0.05)
+        under.push(`${u.toFixed(1)}, ${step.toFixed(2)}: ${spot[1]}`);
+    }
+  expect(under).toEqual([]);
+});
+
 test('a save from anywhere in the older Block B loads on a free spot of the same floor', () => {
   // Its rooms were divided differently until 23 December; hall and gallery stay.
   const { frame, interior, grand, ground } = layout('A');

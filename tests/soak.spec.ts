@@ -37,7 +37,7 @@ test(`soak: ${MINUTES} minutes of play without console errors`, async ({
   await page.addInitScript(() =>
     localStorage.setItem(
       'fast-lahore.settings.v1',
-      JSON.stringify({ graphics: 'low', volume: 0.8 }),
+      JSON.stringify({ graphics: 'low', volume: 0.8, clock: 'fast' }),
     ),
   );
   const errors: string[] = [];

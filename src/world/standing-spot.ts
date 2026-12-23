@@ -1,6 +1,6 @@
 import { pointInPolygon } from '../systems/campus-geometry';
 import type { StaticCollider } from '../systems/campus-geometry';
-import { floorAt, insideInterior } from '../systems/interior';
+import { floorAt, inRect, insideInterior, toLocal } from '../systems/interior';
 import type { Campus } from '../types/campus';
 import { campusPhysics, interiorLayouts, outdoorGroundAt } from './interiors';
 
@@ -34,8 +34,27 @@ export function standingSpot(campus: Campus, saved: Spot): Spot | undefined {
   const layouts = interiorLayouts(campus);
   const inside = (x: number, z: number) =>
     layouts.find((l) => insideInterior(l, [x, z]));
-  const [x0, y0, z0] = saved;
+  const [x0, savedY, z0] = saved;
   const home = inside(x0, z0);
+  // A floor may lie higher today than when the game was saved: the whole
+  // F Block went up by a metre on 23 December.
+  const raised = home?.floors.find(
+    (f) => f.base > savedY + 0.05 && f.base < savedY + 1.2,
+  );
+  // The same for a step of the stairs.
+  const [u, v] = home ? toLocal(home.frame, [x0, z0]) : [0, 0];
+  const steps = (home?.ramps ?? [])
+    .filter(({ rect }) => inRect(rect, u, v))
+    .map(
+      ({ rect, y0: a, y1: b }) =>
+        a + ((u - rect.u0) / (rect.u1 - rect.u0)) * (b - a),
+    )
+    .filter((step) => step > savedY && step < savedY + 1.2);
+  const y0 = Math.max(
+    raised?.base ??
+      (home && savedY > -0.3 && savedY < home.ground ? home.ground : savedY),
+    ...steps,
+  );
   // Stairs lie between two floors: only ever lift, never lower.
   const on = (x: number, z: number): Spot => [
     x,

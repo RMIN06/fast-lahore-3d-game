@@ -872,6 +872,53 @@ def counter_cafe():
 
 
 @model
+def counter_food():
+    """3.6 m of the long food counter in the cafe of block F, after the owner's photo: steel body, pans of
+    food behind slanted glass, a wide glass shelf where plates wait, three tray rails; customers at +Y."""
+    w = 3.6
+    rbox("steel", (w, .05, .80), (0, .36, .47), .006)
+    for s in (-1, 1):
+        rbox("steel", (.05, .76, .80), (s * (w / 2 - .025), 0, .47), .006)
+    rbox("steel", (w, .84, .03), (0, 0, .885), .006)
+    box("black", (w - .04, .7, .06), (0, 0, .03), drop="td")
+    # Posts, the glass shelf on top and the slanted glass towards the customers.
+    glass = col("#c9dcd6")
+    for k in range(4):
+        x = -w / 2 + .05 + k * (w - .1) / 3
+        tube("steel", [(x, -.22, .9), (x, -.22, 1.30)], .014, caps=True)
+        tube("steel", [(x, .40, .9), (x, .16, 1.30)], .012, caps=True)
+    rbox("frosted", (w, .52, .014), (0, -.06, 1.315), .003, c=glass)
+    rbox("steel", (w, .02, .02), (0, .405, .935), .004)
+    # Tray rails on brackets.
+    for i, y in enumerate((.52, .61, .70)):
+        tube("chrome", [(-w / 2, y, .83), (w / 2, y, .83)], .016, n=8, caps=True)
+    for k in range(4):
+        x = -w / 2 + .2 + k * (w - .4) / 3
+        rbox("steel", (.03, .36, .03), (x, .55, .79), .004)
+    if FAR:
+        for i in range(6):
+            box("paper", (.50, .46, .02), (-w / 2 + .33 + i * .588, .05, .905), c=col(("#c98a35", "#8a3b1e", "#d9b56b", "#6e7a2e", "#b5622a", "#d8c48a")[i]), drop="d")
+        return
+    for i in range(6):
+        x, food = -w / 2 + .33 + i * .588, col(("#c98a35", "#8a3b1e", "#d9b56b", "#6e7a2e", "#b5622a", "#d8c48a")[i])
+        for sx, sy, px, py in ((.52, .02, 0, .27), (.52, .02, 0, -.17), (.02, .44, .26, .05), (.02, .44, -.26, .05)):
+            rbox("chrome", (sx, sy, .045), (x + px, .0 + py, .92), .004)
+        box("paper", (.50, .42, .012), (x, .05, .912), c=food, drop="d")
+        for k in range(9):
+            a, r = RND.random() * tau, .06 + .13 * RND.random()
+            lathe("paper", [(.05, 0), (.045, .018), (.02, .032), (0, .034)], 7, T(x + r * cos(a), .05 + r * .8 * sin(a), .915), tuple(v * (.75 + .5 * RND.random()) for v in food[:3]))
+        tube("steel", [(x + .12, .10, .94), (x + .2, -.26, .985)], .007, n=5)
+    # Plates of rice waiting on the shelf, a carton of plastic spoons at one end.
+    for i in range(5):
+        x = -.95 + i * .34 + .05 * RND.random()
+        lathe("ceramic", [(.05, 0), (.11, .012), (.13, .022), (.10, .016), (0, .012)], 16, T(x, -.10, 1.323))
+        lathe("paper", [(.085, .012), (.07, .035), (.035, .052), (0, .056)], 9, T(x, -.10, 1.325), col("#e2b84a" if i % 2 else "#e8dcae"))
+    rbox("paper", (.24, .18, .20), (1.45, -.10, 1.42), .004, c=col("#b98d5c"))
+    for i in range(8):
+        tube("paper", [(1.38 + .02 * i, -.14 + .02 * (i % 4), 1.50), (1.36 + .024 * i, -.15 + .03 * (i % 4), 1.60)], .005, n=4, c=col("#eef2f2"))
+
+
+@model
 def fridge():
     """Glass-door drinks fridge, front at +Y."""
     w, d, h = .66, .62, 1.92
@@ -896,11 +943,10 @@ def fridge():
 
 @model
 def table_cafe():
-    rbox("laminate", (.82, .82, .028), (0, 0, .74), .008)
-    rbox("black", (.86, .86, .014), (0, 0, .726), .006)
-    lathe("black", [(.0, .71), (.03, .705), (.032, .06), (.05, .045), (.05, .03)][::-1], 10)
-    for k in range(4):
-        rbox("black", (.36, .06, .03), (.18, 0, .025), .008, T(rz=45 + k * 90))
+    """Wooden top on a thick steel post with a flat foot (owner's photo of the F Block cafe)."""
+    rbox("oak", (.86, .86, .034), (0, 0, .738), .006)
+    lathe("chrome", [(.0, .72), (.048, .715), (.048, .03), (.06, .02)][::-1], 14)
+    rbox("steel", (.46, .46, .016), (0, 0, .01), .005)
     if not FAR:
         rbox("steel", (.34, .34, .01), (0, 0, .714), .003)
         rbox("chrome", (.11, .08, .10), (.05, .02, .805), .006)
@@ -911,9 +957,11 @@ def table_cafe():
 
 @model
 def chair_cafe():
-    """One-piece plastic chair on chrome legs."""
+    """One-piece plastic shell on a bent wire frame that runs along the floor (owner's photo of the F Block cafe)."""
     for s in (-1, 1):
-        tube("chrome", rnd([(s * .21, .23, .01), (s * .17, .13, .42), (s * .17, -.12, .42), (s * .21, -.27, .01)], .05), .011)
+        tube("chrome", rnd([(s * .17, -.02, .425), (s * .19, .17, .42), (s * .24, .26, .012), (s * .24, -.27, .012), (s * .19, -.16, .425), (s * .17, .0, .425)], .04), .0085)
+    if not FAR:
+        tube("chrome", [(-.24, .245, .012), (.24, .245, .012)], .0085)
     V, UV, nx, prof = [], [], 6 if not FAR else 2, None
     side = [(.225, .425, .40), (.20, .447, .43), (.05, .438, .455), (-.12, .432, .455), (-.19, .46, .45), (-.225, .55, .45), (-.25, .68, .455), (-.275, .80, .43), (-.285, .85, .34)]
     if FAR:
@@ -1260,6 +1308,76 @@ def cubicle():
         rbox("chrome", (.05, .012, .07), (.27, d + .022, 1.12), .003)
         for z in (.4, 1.7):
             rbox("chrome", (.02, .012, .08), (-.33, d + .022, z), .003)
+
+
+@model
+def stall_wood():
+    """1 m of the toilet row in block F, after the owner's photo: a tiled front with a brown panel door in its
+    frame, blue-striped tiles below, a blue flower border; back wall at y = 0, door at +Y."""
+    d, top, dado = 1.45, 2.42, 1.42
+    white, low, blue = col("#eef0ee"), col("#a9b6c4"), col("#3d63b0")
+    for s in (-1, 1):
+        box("ceramic", (.03, d, top), (s * .485, d / 2, top / 2), c=white, drop="d" if not FAR else "db")
+        # Front beside the door, in three bands.
+        box("ceramic", (.12, .05, top - dado - .1), (s * .44, d, (top + dado + .1) / 2), c=white, drop="d")
+        box("ceramic", (.12, .05, dado), (s * .44, d, dado / 2), c=low, drop="dt")
+        box("ceramic", (.12, .056, .1), (s * .44, d, dado + .05), c=blue, drop="dt")
+        rbox("wood", (.06, .075, 2.16), (s * .35, d, 1.08), .006)
+        if not FAR:
+            for k in range(5):
+                box("ceramic", (.12, .054, .05), (s * .44, d, .16 + k * .27), c=col("#7f90a4"), drop="dt")
+            for k in range(2):
+                lathe("ceramic", [(.018, 0), (.02, .003), (0, .004)][::-1], 6, T(s * .44 - .03 + .06 * k, d + .029, dado + .05, -90), white)
+    rbox("wood", (.76, .075, .06), (0, d, 2.17), .006)
+    box("ceramic", (.76, .05, top - 2.2), (0, d, (top + 2.2) / 2), c=white, drop="d")
+    rbox("wood", (.64, .04, 2.12), (0, d - .005, 1.08), .004)
+    if FAR:
+        return
+    face = Matrix(((-1, 0, 0, 0), (0, 0, 1, d + .016), (0, 1, 0, 0), (0, 0, 0, 1)))
+    # Raised panels: two arched ones above, a wide one in the middle, two below.
+    for s in (-1, 1):
+        x0, x1 = sorted((s * .04, s * .26))
+        arch = [(x0, 1.22), (x1, 1.22), *((x1 + (x0 - x1) * t, (1.86 if s * (x1 + (x0 - x1) * t) > .15 else 1.86) + .07 * (1 - (s * (x1 + (x0 - x1) * t) - .04) / .22)) for t in (0, .25, .5, .75, 1))]
+        plate("wood", arch, .016, face, c=(1.12, 1.1, 1.08), back=False)
+        plate("wood", [(x0, .16), (x1, .16), (x1, .84), (x0, .84)], .016, face, c=(1.12, 1.1, 1.08), back=False)
+    plate("wood", [(-.26, .92), (.26, .92), (.26, 1.13), (-.26, 1.13)], .016, face, c=(1.12, 1.1, 1.08), back=False)
+    rbox("steel", (.045, .012, .20), (.27, d + .022, 1.03), .003)
+    tube("steel", rnd([(.27, d + .02, 1.06), (.27, d + .065, 1.06), (.16, d + .065, 1.06)], .012, 3), .009, n=8, caps=True)
+
+
+@model
+def screen_wood():
+    """1.4 m of the screens round the girls' prayer area in block F, after the owner's video: a plain red-brown
+    board between pale posts on small three-cornered feet, open at the bottom; along x at y = 0."""
+    w, pale = 1.4, col("#b99a6d")
+    rbox("wood", (w - .04, .022, 1.86), (0, 0, 1.05), .003, c=(1.05, .92, .86))
+    for s in (-1, 1):
+        rbox("paper", (.035, .045, 1.98), (s * (w / 2 - .0175), 0, .99), .003, c=pale)
+    for z in (.12, 1.985):
+        rbox("paper", (w, .04, .03), (0, 0, z), .003, c=pale)
+    if FAR:
+        return
+    side = Matrix(((0, 0, 1, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
+    for s in (-1, 1):
+        plate("paper", [(-.24, 0), (.24, 0), (.24, .035), (.025, .26), (-.025, .26), (-.24, .035)], .022, Matrix.Translation((s * (w / 2 - .02), 0, 0)) @ side, c=pale)
+
+
+@model
+def shoes():
+    """Three pairs of shoes left beside a prayer mat; toes to +Y."""
+    for i, (x, y, turn, c) in enumerate(((-.36, .02, 6, "#1b1b1d"), (0, -.05, -9, "#5a3a24"), (.37, .03, 3, "#2c3440"))):
+        for s in (-1, 1):
+            m = T(x + s * .058, y + s * .015, 0, 0, 0, turn + s * 4)
+            if FAR:
+                box("black", (.085, .26, .05), (0, 0, .025), m, col(c), "d")
+                continue
+            loop = [(-.038, -.125), (.038, -.125), (.044, .02), (.034, .115), (0, .14), (-.034, .115), (-.044, .02)]
+            plate("rubber", loop, .016, m @ T(0, 0, .008), c=col("#26262a"), back=False)
+            if i == 1:
+                strip("paper", rnd([(-.045, .03, .02), (-.03, .035, .062), (.03, .035, .062), (.045, .03, .02)], .02), .055, .006, m, side=(0, 1, 0), c=col(c))
+            else:
+                lathe("paper", [(.047, .014), (.046, .04), (.036, .062), (0, .07)], 9, m @ Matrix.Translation((0, .055, 0)) @ Matrix.Diagonal((.92, 1.65, .9, 1)), col(c))
+                rbox("paper", (.075, .12, .075), (0, -.065, .052), .018, m, c=col(c))
 
 
 # ---- offices and clinic

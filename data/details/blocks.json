@@ -30,35 +30,89 @@
     },
     "teaching": {
       "top": 12.2,
-      "plinth": 0.6,
+      "plinth": 0.3,
       "pitch": 1.95,
       "bands": [2.45, 6.3, 9.75],
       "parapet": "plain",
       "stubs": 3.6,
       "registers": [
         {
-          "z": [0.6, 7.5],
+          "z": [0.3, 7.5],
           "recess": 1.5,
           "rows": [
-            { "kind": "rect", "w": 1.02, "sill": 0.9, "head": 3.0 },
-            { "kind": "arch", "w": 1.0, "sill": 4.75, "head": 6.1, "rise": 0.6 }
+            {
+              "kind": "rect",
+              "w": 1.02,
+              "sill": 0.32,
+              "head": 3.0,
+              "blinds": 0.12,
+              "frame": "dark"
+            },
+            {
+              "kind": "arch",
+              "w": 1.0,
+              "sill": 4.75,
+              "head": 6.1,
+              "rise": 0.6,
+              "blinds": 0.12,
+              "frame": "dark"
+            }
           ]
         },
         {
           "z": [8.4, 11.1],
           "recess": 1.62,
           "group": 6,
+          "rows": [{ "kind": "grille", "w": 1.14, "sill": 8.85, "head": 10.3 }],
+          "confidence": "placeholder",
+          "note": "Photographed only on the courtyard side of block C; the other sides repeat it."
+        }
+      ],
+      "stubColour": "pink",
+      "note": "Ground windows reach almost to the ground and have dark frames (photo cbd-facing-d-block). Top storey: one narrow pale grille per bay, seen beside the portal of block C in the owner's courtyard video.",
+      "confidence": "estimated"
+    },
+    "teaching_wide": {
+      "top": 12.2,
+      "plinth": 0.3,
+      "pitch": 1.95,
+      "bands": [2.45, 6.3, 9.75],
+      "parapet": "plain",
+      "stubs": 3.6,
+      "registers": [
+        {
+          "z": [0.3, 7.5],
+          "recess": 1.5,
           "rows": [
             {
-              "kind": "jali",
-              "w": 0.86,
-              "sill": 8.75,
-              "head": 10.0,
-              "rise": 0.55
+              "kind": "rect",
+              "w": 1.02,
+              "sill": 0.32,
+              "head": 3.0,
+              "blinds": 0.12,
+              "frame": "dark"
+            },
+            {
+              "kind": "arch",
+              "w": 1.0,
+              "sill": 4.75,
+              "head": 6.1,
+              "rise": 0.6,
+              "blinds": 0.12,
+              "frame": "dark"
             }
           ]
+        },
+        {
+          "z": [8.4, 10.95],
+          "every": 2,
+          "pier": 0.38,
+          "rows": [{ "kind": "grille", "w": 2.4, "sill": 8.4, "head": 10.38 }]
         }
-      ]
+      ],
+      "stubColour": "pink",
+      "note": "Block D: as teaching, but the top storey has wide grilled windows (one over two lower bays) on a string course, stepped pilasters and a pink concrete band above, from photo set3-17 and the courtyard video.",
+      "confidence": "estimated"
     },
     "civil": {
       "top": 11.2,
@@ -69,27 +123,57 @@
       "stubs": 7.5,
       "registers": [
         {
-          "z": [0.6, 6.9],
+          "z": [0.6, 7.2],
           "recess": 1.55,
           "rows": [
-            { "kind": "rect", "w": 1.05, "sill": 1.0, "head": 2.9 },
-            { "kind": "rect", "w": 1.05, "sill": 4.5, "head": 6.4 }
+            {
+              "kind": "rect",
+              "w": 1.05,
+              "sill": 1.0,
+              "head": 2.9,
+              "blinds": 0.25,
+              "frame": "dark"
+            },
+            {
+              "kind": "rect",
+              "w": 1.05,
+              "sill": 4.4,
+              "head": 6.35,
+              "blinds": 0.25,
+              "frame": "dark"
+            }
           ]
         },
         {
-          "z": [7.6, 10.4],
+          "z": [7.75, 10.6],
           "recess": 1.55,
-          "rows": [{ "kind": "rect", "w": 1.05, "sill": 7.95, "head": 9.95 }]
+          "rows": [
+            {
+              "kind": "rect",
+              "w": 1.05,
+              "sill": 8.0,
+              "head": 9.8,
+              "blinds": 0.25,
+              "frame": "dark"
+            }
+          ]
         }
-      ]
+      ],
+      "note": "Brick panel above each upper window and the band below its head as in photo set3-05."
     },
     "modern": {
-      "top": 15.6,
+      "top": 17.0,
+      "wall": 15.55,
+      "storey": 3.9,
       "bands": [2.9, 6.8, 10.7],
+      "sill": 1.6,
+      "spring": 10.9,
+      "rise": 3.3,
+      "pier": 0.55,
+      "balcony": [8.8, 9.7],
+      "plinth": 1.05,
       "parapet": "plain",
       "stubs": 0,
-      "pitch": 6,
-      "plinth": 0.45,
       "registers": []
     }
   },
@@ -125,7 +209,34 @@
           "half": 1.5,
           "shoulder": 0,
           "confidence": "estimated",
-          "note": "Side exit under the covered twin stair, from the owner's description."
+          "steps": false,
+          "note": "Side exit under the covered twin stair (its platform has the steps), from the owner's description."
+        },
+        {
+          "id": "washroom-side",
+          "entry": "washroom-side",
+          "kind": "porch",
+          "edge": [
+            [27.06, 71.81],
+            [49.27, 64.28]
+          ],
+          "half": 1.5,
+          "shoulder": 0.3,
+          "confidence": "estimated",
+          "note": "Exit beside the washrooms to the garden with the big tree, from the owner's description."
+        },
+        {
+          "id": "right-side",
+          "entry": "right-side",
+          "kind": "porch",
+          "edge": [
+            [-13.18, 75.89],
+            [-11.88, 79.72]
+          ],
+          "half": 1.5,
+          "shoulder": 0,
+          "confidence": "estimated",
+          "note": "Exit towards the badminton court, from the owner's description."
         },
         {
           "id": "courtyard",
@@ -157,13 +268,13 @@
       "axisDomes": {
         "portal": "courtyard",
         "confidence": "estimated",
-        "note": "Symmetric about the courtyard portal axis as in the rain photos; the satellite positions were about 4 m further east.",
+        "note": "Symmetric about the courtyard portal axis as in the rain photos. Sizes from set3-13 (seen from Gate-5): the large dome is about 0.65 of the gate portal's width, the small ones 0.4.",
         "list": [
-          { "across": 0, "back": 8.9, "r": 4.05, "top": 17.6 },
-          { "across": -6.0, "back": 5.0, "r": 2.15, "top": 14.3 },
-          { "across": 6.0, "back": 5.0, "r": 2.15, "top": 14.3 },
-          { "across": -6.0, "back": 12.8, "r": 2.15, "top": 14.3 },
-          { "across": 6.0, "back": 12.8, "r": 2.15, "top": 14.3 }
+          { "across": 0, "back": 8.9, "r": 4.95, "top": 18.9 },
+          { "across": -7.3, "back": 4.9, "r": 2.75, "top": 15.4 },
+          { "across": 7.3, "back": 4.9, "r": 2.75, "top": 15.4 },
+          { "across": -7.3, "back": 12.9, "r": 2.75, "top": 15.4 },
+          { "across": 7.3, "back": 12.9, "r": 2.75, "top": 15.4 }
         ]
       },
       "domes": [
@@ -219,6 +330,7 @@
         ],
         "depth": 4.9,
         "floor": 0.3,
+        "sign": "LIBRARY",
         "confidence": "placeholder",
         "note": "Covered twin spiral stair. Seen in photos beside the library and this block; the exact place is a guess."
       },
@@ -330,7 +442,10 @@
           "doorKind": "wood",
           "door": 2.0,
           "confidence": "estimated",
-          "note": "Stands at the entry in campus.json: where the courtyard path axis meets this wall, as in the photos."
+          "note": "Stands at the entry in campus.json: where the courtyard path axis meets this wall, as in the photos.",
+          "grille": true,
+          "grilleNote": "Tall grille over two storeys on the left shoulder is in the courtyard video; the right shoulder is a mirror copy (not photographed).",
+          "grilleConfidence": "placeholder"
         }
       ],
       "skip": [
@@ -376,7 +491,7 @@
       "huts": [{ "at": [1, 128], "size": [5, 4, 2.6] }]
     },
     "D": {
-      "style": "teaching",
+      "style": "teaching_wide",
       "sign": "BLOCK D",
       "portals": [
         {
@@ -535,7 +650,11 @@
             [106.57, 201.73]
           ],
           "half": 8.6,
-          "height": 18.6,
+          "height": 20.0,
+          "spring": 11.6,
+          "rise": 5.6,
+          "inner": 13.9,
+          "loggia": [8.3, 10.7],
           "sign": "BLOCK F",
           "signSide": -1,
           "door": 3.0,
@@ -554,17 +673,68 @@
           "confidence": "placeholder"
         }
       ],
+      "entrance": {
+        "half": 6.9,
+        "platform": [0.43, -2.6],
+        "steps": 8,
+        "tread": 0.3,
+        "ramp": [1.4, 9.0],
+        "yard": 0.05,
+        "confidence": "estimated",
+        "note": "Wide steps and the ramp along the wall before the brick portal, read off photo set3-08. The ramp on the other side is a mirror copy (not photographed)."
+      },
+      "balconySide": {
+        "portal": "north",
+        "edge": [
+          [134.37, 149.95],
+          [106.57, 155.41]
+        ],
+        "jog": [
+          [106.57, 155.41],
+          [106.57, 157.22]
+        ],
+        "wing": [
+          [106.57, 157.22],
+          [92.94, 160.86]
+        ],
+        "arch": 6.5,
+        "centre": 17.4,
+        "confidence": "placeholder",
+        "note": "Photo set3-24: two stacked balconies between two arched glass walls. Its place on the north side is the most likely one, not confirmed (docs/OPEN_QUESTIONS.md)."
+      },
+      "terrace": {
+        "from": 1.2,
+        "to": 6.3,
+        "gap": [17.4, 28.33],
+        "depth": 3.4,
+        "lane": 2.2,
+        "rampTop": 3.8,
+        "rampFoot": 22.5,
+        "laneEnd": 5.0,
+        "wallTop": 0.85,
+        "curve": 1.6,
+        "curveTurn": 72,
+        "steps": 8,
+        "tread": 0.3,
+        "sideRamp": { "width": 1.4, "foot": 13.7 },
+        "planter": [38.4, 4.6],
+        "yard": 0.05,
+        "confidence": "estimated",
+        "note": "Metres along the balcony side from its north-east corner. Long ramp, curved wall and west steps from photos set3-24, set3-03 and the prayer-places video; the steps at the east end are a guess."
+      },
+      "topStorey": {
+        "along": [3.0, 29.0],
+        "back": [4.0, 18.0],
+        "wall": 20.0,
+        "windows": [3, 2],
+        "confidence": "placeholder",
+        "note": "Set-back storey seen in photo set3-24; its depth and back are a guess."
+      },
       "turrets": [],
       "domes": [],
       "features": [],
       "lowArches": [],
       "acRuns": [],
-      "balconySides": [
-        [
-          [153.45, 214.45],
-          [134.37, 149.95]
-        ]
-      ],
       "tanks": [
         [128, 180],
         [130.6, 179.2],
@@ -572,7 +742,7 @@
       ],
       "canopies": [],
       "huts": [
-        { "at": [118, 172], "size": [9, 6, 3] },
+        { "at": [119.5, 180], "size": [9, 6, 3] },
         { "at": [128, 205], "size": [9, 6, 3] }
       ]
     }

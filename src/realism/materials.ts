@@ -2,26 +2,9 @@ import * as THREE from 'three';
 import { air, FAST_NOISE_GLSL } from './atmosphere';
 import { facadeMaterial } from './facade-materials';
 import { LAWN_GLSL } from './lawn';
+import { picture } from './pictures';
 
 export const time = { value: 0 };
-const loader = new THREE.TextureLoader();
-/** Materials that use the same texture set share one copy on the graphics card. */
-const loadedTextures = new Map<string, THREE.Texture>();
-
-function tex(
-  name: string,
-  kind: 'c' | 'n' | 'm',
-  aniso: number,
-): THREE.Texture {
-  const known = loadedTextures.get(`${name}-${kind}`);
-  if (known) return known;
-  const t = loader.load(`/world/tex/${name}-${kind}.webp`);
-  loadedTextures.set(`${name}-${kind}`, t);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = aniso;
-  if (kind === 'c') t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 
 type Patch = (s: THREE.WebGLProgramParametersWithUniforms) => void;
 
@@ -91,34 +74,44 @@ const SETS: Record<string, Row> = {
   soil: ['forrest_ground_01', 0xc8b098, 0.4, false, 1],
   stone: ['concrete_pavers_02', 0xe8dccb, 0.4, false, 0.8],
   paver: ['concrete_pavers_02', 0x9d9d99, 0.6, false, 1],
-  path: ['herringbone', 0xffffff, 0.4, false, 1],
+  path: ['herringbone', 0xeadac8, 0.35, false, 1],
   tile_path: ['path_tiles', 0xffffff, 0.35, false, 0.6],
-  zigzag: ['zigzag_pavers', 0xffffff, 0.4, false, 1],
-  zigzag_red: ['zigzag_pavers', 0xffc1bb, 0.4, false, 1],
+  zigzag: ['zigzag_pavers', 0xfff0df, 0.22, false, 0.6],
+  zigzag_red: ['zigzag_pavers', 0xf2bfae, 0.3, false, 0.6],
   bark: ['bark_brown_02', 0xffffff, 0.3, true, 1],
-  path_edge: ['brick_rows', 0xffffff, 0.4, false, 1],
-  path_blocks: ['path_blocks', 0xffffff, 0.4, false, 1],
+  deadwood: ['bark_brown_02', 0xffeedd, 0.35, false, 0.8],
+  path_edge: ['brick_rows', 0xdcc6b4, 0.3, false, 0.8],
+  path_blocks: ['path_blocks', 0xdcc6b4, 0.3, false, 0.9],
   cement: ['white_plaster_02', 0xb9b4aa, 0.5, true, 0.7],
+  old_wall: ['white_plaster_02', 0xb3ada2, 0.45, true, 0.9],
   terrace: ['white_plaster_02', 0xffffff, 0.12, false, 0.12],
   concrete: ['white_plaster_02', 0xb4b1aa, 0.75, false, 0.7],
   bare: ['forrest_ground_01', 0xe6d2b4, 0.3, false, 0.8],
   grass_dry: ['forrest_ground_01', 0xffffff, 0.35, false, 1],
-  carpark: ['concrete_pavers_02', 0xd6cfcc, 0.6, false, 0.9],
+  carpark: ['zigzag_pavers', 0xfff0df, 0.28, false, 0.6],
   clay: ['white_plaster_02', 0xe6d2b4, 0.4, false, 0.6],
   concrete_pale: ['white_plaster_02', 0xe6dcc9, 0.5, false, 0.7],
 };
 
 /** Extra looks on top of a texture set. `vMapUv` is in metres / tile, turned with the site. */
 const EXTRA: Record<string, string> = {
+  // The 2.5 m grey boundary wall: top courses of old brick gone black, dark runs down the plaster below them.
+  old_wall: `
+    float ol = vW.x * 0.75 + vW.z * 0.66, od = nFbm(vec2(ol * 4.0, vW.y * 0.5)), os = nFbm(vec2(ol * 0.7, vW.y * 1.1 + 4.0));
+    vec2 ob = vec2(ol / 0.23, vW.y / 0.085); ob.x += 0.5 * mod(floor(ob.y), 2.0);
+    vec2 oj = abs(fract(ob) - 0.5), ow = fwidth(ob) + 0.02;
+    float joint = max(smoothstep(0.46 - ow.x, 0.47, oj.x), smoothstep(0.42 - ow.y, 0.45, oj.y));
+    vec3 oc = mix(vec3(0.125, 0.098, 0.08) * (0.6 + 0.8 * nHash(floor(ob))), vec3(0.17, 0.155, 0.14), joint * 0.5);
+    float top = smoothstep(1.72, 1.86, vW.y + (os - 0.5) * 0.5);
+    diffuseColor.rgb *= 1.0 - 0.55 * smoothstep(0.42, 0.75, od) * smoothstep(0.5, 1.8, vW.y);
+    diffuseColor.rgb = mix(diffuseColor.rgb, oc, top);`,
   // Mown lawn (art/lawn.py): dry patches and trodden soil in the same places as the grass blades (plants-grass.ts).
   grass: `
     vec3 lawn = lawnState(vW.xz);
     diffuseColor.rgb *= mix(vec3(1.0), LAWN_DRY, lawn.x) * lawn.z;
     diffuseColor.rgb = mix(diffuseColor.rgb, LAWN_SOIL * (0.7 + 0.6 * lawn.z * diffuseColor.g / 0.163), lawn.y);`,
-  // Brown-grey pavers, bleached by sun, with darker tyre lanes and oil spots where cars stand.
+  // Zigzag pavers like the road, with oil spots where cars stand.
   carpark: `
-    float cl = dot(diffuseColor.rgb, vec3(0.33));
-    diffuseColor.rgb = mix(diffuseColor.rgb, cl * vec3(1.09, 1.0, 0.93), 0.72);
     float co = nFbm(vW.xz * 1.15 + 31.0);
     diffuseColor.rgb *= 1.0 - 0.3 * smoothstep(0.66, 0.82, co);`,
   // Swept yard concrete: casting joints every 3 m and soft stains.
@@ -134,7 +127,7 @@ const EXTRA: Record<string, string> = {
     vec3 lush = mix(diffuseColor.rgb, gl * vec3(0.78, 1.22, 0.36), 0.72);
     vec3 straw = mix(diffuseColor.rgb, gl * vec3(1.3, 1.12, 0.6), 0.8);
     diffuseColor.rgb = mix(lush, straw, smoothstep(0.4, 0.55, gp));
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.225, 0.145) * (0.7 + 0.9 * gl), smoothstep(0.57, 0.68, gp) * 0.7);`,
+    diffuseColor.rgb = mix(diffuseColor.rgb, LAWN_SOIL * (0.7 + 0.9 * gl), smoothstep(0.57, 0.68, gp) * 0.7);`,
   // Large cream, beige and tan marble tiles (0.62 m, every other row shifted) with thin joints.
   terrace: `
     vec2 tt = vMapUv / 0.62; float tw = max(fwidth(tt.x), fwidth(tt.y)); tt.x += 0.5 * mod(floor(tt.y), 2.0);
@@ -148,26 +141,39 @@ const EXTRA: Record<string, string> = {
     tc *= 1.0 - vec3(0.12, 0.15, 0.19) * smoothstep(0.014, 0.0, ridge) * step(0.45, tv) - vec3(0.07, 0.09, 0.11) * smoothstep(0.16, 0.0, ridge) - 0.07 * smoothstep(0.02, 0.0, fine);
     tc *= 0.93 + 0.14 * nFbm(vMapUv * 7.0);
     diffuseColor.rgb = tc * mix(1.0, mix(0.6, 1.0, smoothstep(0.002, 0.009 + tw, min(te.x, te.y))), smoothstep(0.35, 0.05, tw));`,
-  // Pink-buff square tiles laid diagonally, on the lattice of the texture's bump map; no tile repeats.
+  // Sand-grey square tiles laid diagonally, on the lattice of the texture's bump map; no tile repeats.
   tile_path: `
     vec2 pt = vec2(vMapUv.x + vMapUv.y, vMapUv.x - vMapUv.y) * 5.0;
     vec2 pi = floor(pt), pe = 0.5 - abs(fract(pt) - 0.5); float ph = nHash(pi + 0.5), pk = nHash(pi + 7.5);
-    vec3 pc = mix(vec3(0.57, 0.31, 0.205), vec3(0.70, 0.45, 0.32), ph);
-    pc = mix(pc, vec3(0.50, 0.245, 0.15), smoothstep(0.72, 1.0, pk) * 0.8);
+    vec3 pc = mix(vec3(0.44, 0.315, 0.215), vec3(0.56, 0.425, 0.305), ph);
+    pc = mix(pc, vec3(0.37, 0.245, 0.16), smoothstep(0.72, 1.0, pk) * 0.8);
     pc *= 0.84 + 0.3 * nFbm(vW.xz * 5.0) + 0.05 * (nHash(floor(vW.xz * 130.0)) - 0.5);
     float pw = max(fwidth(pt.x), fwidth(pt.y));
     diffuseColor.rgb = pc * mix(1.0, mix(0.58, 1.0, smoothstep(0.006, 0.022 + pw, min(pe.x, pe.y))), smoothstep(0.5, 0.06, pw));`,
+  // The brick of the garden behind Gate-5: a dusty pink, paler where feet pass.
+  path_blocks: `
+    float pb = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
+    diffuseColor.rgb = mix(diffuseColor.rgb, pb * vec3(1.34, 0.98, 0.84), 0.62) * (1.26 + 0.22 * nFbm(vW.xz * 0.8 + 3.0));`,
+  // The straight row at the edge of paths and kerbs: a little redder than the path.
+  path_edge: `
+    float pe2 = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
+    diffuseColor.rgb = mix(diffuseColor.rgb, pe2 * vec3(1.42, 0.95, 0.8), 0.45) * 1.16;`,
+  // The shortcut to the open cafe: grey-beige, darker in the damp shade.
+  path: `
+    float pg = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
+    diffuseColor.rgb = mix(diffuseColor.rgb, pg * vec3(1.23, 1.06, 0.81), 0.8) * (1.05 + 0.35 * nFbm(vW.xz * 0.6 + 9.0));`,
   // Old poured concrete: panel joints every 3 m, dark stains and pale worn spots.
   concrete: `
     vec2 cj = 0.5 - abs(fract(vMapUv) - 0.5);
     diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(0.0015, 0.005, min(cj.x, cj.y)));
     float cs = nFbm(vW.xz * 0.9 + 7.0);
     diffuseColor.rgb *= mix(vec3(1.06, 1.04, 1.0), vec3(0.72, 0.71, 0.70), smoothstep(0.5, 0.78, cs));`,
-  // Worn patch in a lawn: uv is the offset from its centre in radii, the rim is ragged.
+  // Worn patch in a lawn: uv is the offset from its centre in radii, the rim is ragged. Dusty grey-brown like LAWN_SOIL.
   bare: `
     float be = length(vMapUv) + (nFbm(vW.xz * 2.3) - 0.5) * 1.3 + (nHash(floor(vW.xz * 70.0)) - 0.5) * 0.35;
     if (be > 0.72) discard;
-    diffuseColor.rgb = texture2D(map, vW.xz / 2.5).rgb * diffuse * (0.85 + 0.35 * nFbm(vW.xz * 3.0));`,
+    vec3 bt = texture2D(map, vW.xz / 2.5).rgb * diffuse;
+    diffuseColor.rgb = mix(bt, dot(bt, vec3(0.3, 0.55, 0.15)) * vec3(1.23, 0.97, 0.66), 0.8) * (0.85 + 0.35 * nFbm(vW.xz * 3.0));`,
 };
 
 /** Brightens sets whose photos were shot darker than the campus surfaces. */
@@ -178,10 +184,10 @@ const GAIN: Record<string, number> = {
   plaster: 1.5,
   stone: 1.5,
   paver: 1.2,
-  carpark: 1.75,
   clay: 1.6,
   concrete_pale: 1.45,
   cement: 1.6,
+  deadwood: 3,
   zigzag_red: 1.15,
 };
 
@@ -299,9 +305,9 @@ export function worldMaterial(
     const [set, tint, amount, wall, n] = row;
     const m = new THREE.MeshStandardMaterial({
       name,
-      map: tex(set, 'c', aniso),
-      normalMap: tex(set, 'n', aniso),
-      roughnessMap: tex(set, 'm', aniso),
+      map: picture(set, 'c', aniso),
+      normalMap: picture(set, 'n', aniso),
+      roughnessMap: picture(set, 'm', aniso),
       color: new THREE.Color(tint).multiplyScalar(GAIN[name] ?? 1),
       normalScale: new THREE.Vector2(n, n),
     });
@@ -359,7 +365,7 @@ export function worldMaterial(
     // Sun-bleached court paint, rubbed through to the concrete where people play.
     const m = new THREE.MeshStandardMaterial({
       name,
-      color: name === 'court_green' ? 0x3c5c4b : 0x566a8e,
+      color: name === 'court_green' ? 0x2f6a68 : 0x3f78c4,
       roughness: 0.82,
     });
     patch(m, 'court-paint', (s) =>
@@ -376,7 +382,7 @@ export function worldMaterial(
     return m;
   }
   if (name === 'signs') {
-    const map = tex('cafe-signs', 'c', aniso);
+    const map = picture('cafe-signs', 'c', aniso);
     map.flipY = false; // real picture, glTF UVs
     return new THREE.MeshStandardMaterial({ name, map, roughness: 0.55 });
   }
@@ -476,6 +482,9 @@ export function worldMaterial(
     cloth: [0xe4dccb, 0.9, 0],
     yellow: [0xd9a514, 0.6, 0],
     galv: [0xb6babc, 0.5, 0.35],
+    pipe_teal: [0x2f8f8a, 0.55, 0.1],
+    net_green: [0x27a552, 0.7, 0],
+    net_orange: [0xd98a3a, 0.8, 0],
     rubber: [0x17171a, 0.85, 0],
     asphalt: [0x5a5a5c, 0.95, 0],
     wood: [0x6e4a32, 0.5, 0],

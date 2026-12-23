@@ -48,9 +48,9 @@ describe('room styles', () => {
 });
 
 describe('cells', () => {
-  test('all 120 rooms, one hall per floor and one entrance per door', () => {
+  test('all 140 rooms, one hall per floor and one entrance per door', () => {
     const all = floors.flatMap((f) => f.cells);
-    expect(all.filter((c) => c.room)).toHaveLength(120);
+    expect(all.filter((c) => c.room)).toHaveLength(140);
     expect(all.filter((c) => c.kind === 'hall')).toHaveLength(
       floors.length - 1, // the hall of the block signed B reaches through both floors
     );
@@ -73,19 +73,20 @@ describe('cells', () => {
         expect(o.b - o.a).toBeCloseTo(1.4, 3);
       }
   });
-  test('the corridor sees the same doors as the rooms do', () => {
+  test('the corridor (or open hall) sees the same doors as the rooms do', () => {
     for (const { cells } of floors) {
       const rooms = cells
         .filter((c) => c.zone === 'rooms')
         .map((c) => c.id)
         .sort();
       const seen = cells
-        .filter((c) => c.kind === 'corridor')
+        .filter((c) => c.zone === 'core')
         .flatMap((c) =>
           SIDES.flatMap((s) =>
             c.sides[s].openings
               .filter((o) => o.kind === 'door')
-              .map((o) => o.room!.spaceId),
+              .map((o) => o.room!.spaceId)
+              .filter((id) => id !== c.id),
           ),
         );
       expect(seen.sort()).toEqual(rooms);
@@ -124,15 +125,24 @@ describe('cells', () => {
     const bright = classrooms.filter((c) =>
       SIDES.some((s) => c.sides[s].openings.some((o) => o.kind === 'window')),
     );
-    expect(bright.length).toBe(classrooms.length);
+    // The rooms between the two corridors of F have none.
+    const inner = classrooms.filter((c) => !bright.includes(c));
+    expect(inner.map((c) => c.room!.name).sort()).toEqual([
+      'F207',
+      'F208',
+      'F307',
+      'F308',
+    ]);
   });
   test('wall gaps are the parts without a full-height wall (rails do not count)', () => {
     const f = layouts.find((l) => l.buildingId === 'F')!;
     const first = f.floors.find((x) => x.floorId === '1')!;
     const gaps = wallGaps(f, first.base, 'u0', f.hall.u0, f.hall.v0, f.hall.v1);
-    expect(gaps).toHaveLength(1);
-    expect(gaps[0]![0]).toBeCloseTo(first.corridor!.v0, 3);
-    expect(gaps[0]![1]).toBeCloseTo(first.corridor!.v1, 3);
+    expect(gaps).toHaveLength(2);
+    gaps.forEach((gap, i) => {
+      expect(gap[0]).toBeCloseTo(first.corridors![i]!.v0, 3);
+      expect(gap[1]).toBeCloseTo(first.corridors![i]!.v1, 3);
+    });
   });
 });
 

@@ -2,9 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { gameClock, useClockStore } from '../state/clock-store';
 import { usePlayerStore } from '../state/player-store';
 import { useAppStore } from '../state/app-store';
+import { useNpcStore } from '../state/npc-store';
+import { useSceneStore } from '../state/scene-store';
 import { useTaskStore } from '../state/task-store';
 import { locationLabel, useWorldStore } from '../state/world-store';
 import { placeName } from '../world/places';
+import { plainNames } from './plain-names';
 import { SkyWindow } from './SkyWindow';
 
 const DAY_TYPE = {
@@ -45,7 +48,7 @@ function Prompt() {
       <span className="gone"> · </span>
       <strong>{verb}</strong>
       <span className="gone"> — </span>
-      <span>{label}</span>
+      <span>{plainNames(label ?? '')}</span>
     </p>
   );
 }
@@ -68,7 +71,7 @@ function Notice() {
       data-testid="task-notice"
       key={notice.id}
     >
-      {notice.text}
+      {plainNames(notice.text)}
     </p>
   );
 }
@@ -85,7 +88,11 @@ const KEYS = [
 /** The controls, shown for the first seconds only; Esc lists them again. */
 function ControlsHint() {
   const mode = usePlayerStore((s) => s.mode);
-  const ready = usePlayerStore((s) => s.ready);
+  // Like the loading screen: on a slow line the hint would pass behind it.
+  const standing = usePlayerStore((s) => s.ready);
+  const world = useSceneStore((s) => s.worldReady);
+  const people = useNpcStore((s) => s.status !== 'loading');
+  const ready = standing && world && people;
   const [shown, setShown] = useState(true);
   useEffect(() => {
     if (!ready) return;
@@ -176,7 +183,7 @@ function PlaceSign() {
 
 /** HUD (GAMEPLAY_SPEC §5): time and weekday, compass, active task line. */
 export function Hud() {
-  const { label, speed, paused, dayType } = useClockStore();
+  const { label, speed, paused, dayType, live } = useClockStore();
   useTaskStore((s) => s.rev);
   const overlay = useAppStore((s) => s.overlay);
   const player = useAppStore(
@@ -199,6 +206,7 @@ export function Hud() {
             </strong>
             <span className="hud-day">
               {paused ? 'Clock paused' : DAY_TYPE[dayType]}
+              {!paused && live && ' · Lahore time'}
               {!paused && speed !== 1 && ` · time ×${speed}`}
             </span>
           </div>

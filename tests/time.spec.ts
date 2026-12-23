@@ -85,7 +85,7 @@ test('time panel, day/night lighting, weekday gate schedule and budget', async (
 
   // Set time and day: the Masjid-side gate opens only for Friday Jummah.
   const setTime = async (day: string, time: string) => {
-    await panel.getByLabel('Day').selectOption(day);
+    await panel.getByRole('combobox', { name: 'Day' }).selectOption(day);
     await panel.getByLabel('Time', { exact: true }).fill(time);
     await panel.getByRole('button', { name: 'Set time' }).click();
   };
@@ -131,4 +131,67 @@ test('time panel, day/night lighting, weekday gate schedule and budget', async (
 
   console.log('M5 brightness', { noon, night, court, calls });
   expect(errors).toEqual([]);
+});
+
+test.describe('for a player in another country', () => {
+  test.use({ timezoneId: 'America/New_York' });
+
+  test('the campus shows the real time in Lahore until a fast day is chosen', async ({
+    page,
+  }) => {
+    test.setTimeout(150_000);
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    // Launch day, 11:15 in Lahore and 01:15 in New York.
+    await page.clock.setFixedTime('2026-12-25T06:15:00Z');
+    // The weather address of the site, with an answer as the service gives it.
+    await page.route('**/api/weather', (route) =>
+      route.fulfill({
+        json: {
+          time: Date.UTC(2026, 11, 25, 6, 0) / 1000,
+          interval: 900,
+          temperature_2m: 9.2,
+          weather_code: 45,
+          cloud_cover: 70,
+          visibility: 260,
+          precipitation: 0,
+          wind_speed_10m: 0.8,
+          wind_direction_10m: 300,
+        },
+      }),
+    );
+    await startNewGame(page, { clock: 'lahore' });
+    const clock = page.getByTestId('hud-clock');
+    await expect(clock).toHaveText('Fri 11:15');
+    await expect(page.locator('.hud-day')).toContainText('Lahore time');
+    await page.clock.setFixedTime('2026-12-25T06:47:30Z');
+    await expect(clock).toHaveText('Fri 11:47');
+
+    await page.keyboard.press('KeyT');
+    const panel = page.getByRole('dialog', { name: 'Time panel' });
+    await expect(
+      panel.getByRole('radio', { name: 'Real Lahore time' }),
+    ).toBeChecked();
+    await expect(panel.getByRole('button', { name: 'Set time' })).toBeHidden();
+    // Real weather, with the credit its licence asks for next to it.
+    await expect(panel.getByTestId('weather')).toContainText(
+      'Fog, 9 °C in Lahore',
+    );
+    await expect(
+      panel.getByRole('link', { name: 'Weather data by Open-Meteo.com' }),
+    ).toHaveAttribute('href', 'https://open-meteo.com/');
+    await page.screenshot({ path: 'test-results/lahore-time.png' });
+    await panel.getByRole('radio', { name: 'Fast day' }).check();
+    await panel.getByLabel('Time', { exact: true }).fill('14:00');
+    await panel.getByRole('button', { name: 'Set time' }).click();
+    await expect(clock).toHaveText(/^Fri 14:0\d$/);
+    // On the fast day the weather is the player's choice too.
+    await panel.getByRole('combobox', { name: 'Weather' }).selectOption('Rain');
+    await page.screenshot({ path: 'test-results/fast-day.png' });
+    // Back to real time at once.
+    await panel.getByRole('radio', { name: 'Real Lahore time' }).check();
+    await expect(clock).toHaveText('Fri 11:47');
+    expect(errors).toEqual([]);
+  });
 });

@@ -75,7 +75,7 @@ export const stepSchema: z.ZodType<StepShape> = z.lazy(() =>
     .strictObject({
       id: z.string().min(1),
       kind: z.enum(['go', 'use', 'sit', 'talk', 'visit']),
-      /** HUD line; {room}, {book}, {friend}, {time}, {place} are filled in. */
+      /** HUD line; {room}, {where}, {book}, {friend}, {time}, {place} are filled in. */
       text: z.string().min(1),
       at: places.optional(),
       /** Fixture kind(s) that complete a use/sit step. */

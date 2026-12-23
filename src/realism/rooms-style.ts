@@ -6,6 +6,19 @@ import table from '../../data/details/interiors.json';
  * and checked at load time. Pure data, no three.js. Not tied to one thread.
  */
 const hex = z.string().regex(/^#[0-9a-f]{6}$/i);
+/** Printed size in metres of every picture that can hang on a wall. */
+export const PICTURE_SIZE = {
+  plaque: [0.9, 0.45],
+  hills: [0.95, 0.5],
+  valley: [1.35, 0.85],
+  star: [0.42, 0.6],
+  waves: [0.42, 0.6],
+  leaves: [0.42, 0.6],
+  arches: [0.42, 0.6],
+} as const;
+export type PictureId = keyof typeof PICTURE_SIZE;
+const PICTURE_IDS = Object.keys(PICTURE_SIZE) as [PictureId, ...PictureId[]];
+
 const pair = z.tuple([z.number(), z.number()]);
 
 const floorStyle = z.strictObject({
@@ -37,7 +50,8 @@ const floorStyle = z.strictObject({
   diamonds: z.number().min(0).default(0),
 });
 const wallStyle = z.strictObject({
-  type: z.enum(['paint', 'ceramic', 'fabric']),
+  /** `flowers` = white tiles over blue-striped ones, with a blue flower border. */
+  type: z.enum(['paint', 'ceramic', 'fabric', 'flowers']),
   upper: hex,
   lower: hex,
   /** Height of the lower colour, 0 = none. */
@@ -68,6 +82,8 @@ const windowStyle = z.strictObject({
   /** Round instead of pointed top, with bars like a fan. */
   round: z.boolean().default(false),
   frosted: z.boolean().default(false),
+  /** Cream roller blind under the arch: how far down it may hang, as a share of the window; each hangs a little differently. */
+  blind: z.number().min(0).max(1).default(0),
 });
 const cellFields = z.strictObject({
   floor: z.string(),
@@ -115,6 +131,8 @@ const building = z
 const structure = z.strictObject({
   note: z.string().optional(),
   floors: z.array(z.string()).min(1),
+  /** Middle of columns, counter and canopy, from the middle of the room along u. */
+  shift: z.number().default(0),
   size: z.number().min(0.3).max(1.2),
   u: z.array(z.number()),
   v: z.array(z.number()),
@@ -153,6 +171,16 @@ const reception = z.strictObject({
   /** Door mat: along the door and into the room. */
   mat: pair,
 });
+/** A framed picture or plaque on a wall of a hall or corridor. All are invented and drawn in rooms-signs.ts. */
+const picture = z.strictObject({
+  floor: z.string(),
+  side: z.enum(['u0', 'u1', 'v0', 'v1']),
+  room: z.enum(['hall', 'corridor']),
+  show: z.enum(PICTURE_IDS),
+  /** Middle of each copy along the wall, in the building's own frame, and above the floor (m). */
+  at: z.array(z.number()).min(1),
+  height: z.number().positive(),
+});
 /** Stair and gallery of a two-storey entrance hall; the fields are explained in src/systems/grand-stair.ts. */
 const stair = z.strictObject({
   note: z.string(),
@@ -176,6 +204,7 @@ const schema = z.strictObject({
   atriums: z.record(z.string(), z.array(z.string())),
   structures: z.record(z.string(), structure).default({}),
   receptions: z.record(z.string(), reception).default({}),
+  pictures: z.record(z.string(), z.array(picture)).default({}),
   stairs: z.record(z.string(), stair).default({}),
   floors: z.record(z.string(), floorStyle),
   walls: z.record(z.string(), wallStyle),

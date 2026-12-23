@@ -313,6 +313,29 @@ export function campusCamera(campus: Campus) {
   };
 }
 
+/**
+ * Where someone goes when the gate they went out by shuts: just inside it.
+ * Undefined for everyone who is on the campus and clear of the gate.
+ */
+export function backInside(
+  campus: Campus,
+  [x, z]: Vec2,
+): { position: [number, number, number]; yaw: number } | undefined {
+  const polygon = campus.boundary.polygon as Vec2[] | undefined;
+  const away = (g: Campus['gates'][number]) =>
+    Math.hypot(g.position![0] - x, g.position![1] - z);
+  const gate = campus.gates
+    .filter((g) => g.opens && g.position && g.heading !== undefined)
+    .sort((a, b) => away(a) - away(b))[0];
+  if (!polygon || !gate) return undefined;
+  if (pointInPolygon([x, z], polygon) && away(gate) > 1.5) return undefined;
+  const [ix, iz] = inwardOf(gate.heading!);
+  return {
+    position: [gate.position![0] + ix * 3, 0, gate.position![1] + iz * 3],
+    yaw: (-gate.heading! * Math.PI) / 180,
+  };
+}
+
 /** Axis-aligned bounds of the boundary for camera framing. */
 export function campusBounds(campus: Campus) {
   const points = campus.boundary.polygon ?? [];

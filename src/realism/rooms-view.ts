@@ -53,7 +53,9 @@ export function shownFloors(
     i = layout.floors.indexOf(floor);
   out.set(floor.floorId, { core: true, rooms: true, upper: true });
   const [u, v] = toLocal(layout.frame, [eye.x, eye.z]);
-  const room = floor.corridor && floor.rooms.find((r) => inRect(r.rect, u, v));
+  const room = floor.rooms.find(
+    (r) => (floor.corridors || r.closed) && inRect(r.rect, u, v),
+  );
   if (!room)
     for (const near of [layout.floors[i - 1], layout.floors[i + 1]])
       if (near) {
@@ -66,7 +68,7 @@ export function shownFloors(
           );
         out.set(near.floorId, {
           core: true,
-          rooms: linked && Boolean(near.corridor),
+          rooms: linked && Boolean(near.corridors),
           upper: true,
         });
       }

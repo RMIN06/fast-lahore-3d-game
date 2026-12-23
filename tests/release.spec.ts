@@ -73,7 +73,9 @@ test('loading screen, load time within budget, presets, controls in the pause me
   await page.getByRole('button', { name: 'Teleport' }).click();
   await page.keyboard.press('KeyT');
   const panel = page.getByRole('dialog', { name: 'Time panel' });
-  await panel.getByLabel('Day').selectOption('Mon');
+  // A new game starts on Lahore time; hours can only be set on the fast day.
+  await panel.getByRole('radio', { name: /Fast day/ }).check();
+  await panel.getByRole('combobox', { name: 'Day' }).selectOption('Mon');
   await panel.getByLabel('Time', { exact: true }).fill('12:40');
   await panel.getByRole('button', { name: 'Set time' }).click();
   await page.keyboard.press('KeyT');

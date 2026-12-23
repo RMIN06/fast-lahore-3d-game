@@ -1,4 +1,4 @@
-"""Where people sit and order outdoors: the benches, cafe chairs and counters that the outdoor parts really draw.
+"""Where people sit, pray and order outdoors: the benches, cafe chairs, prayer mats and counters that the outdoor parts really draw.
 Plain Python, no Blender. Reads the same data/details files as cafe.py, courtyard.py, north.py and south.py and
 repeats their placement maths, so a seat is exactly where its chair is drawn. Run after changing any of them (and after build:outdoor):
   python art/seats.py      -> data/details/seats.json (read by src/systems/fixtures.ts)
@@ -78,14 +78,38 @@ for b in D["benches"]:
     spot("bench", *S.p(*b["at"]), b.get("base", 0.03), S.r + b["yaw"], SEAT_SITE)
 a, b, _ = D["stoneBench"]
 spot("bench", *S.p(a, b), 0.05, S.r + math.copysign(math.pi / 2, -a))  # no back: look at the fountain
+# One place per niche of the long mats under the big tree; the head of a mat is its local +y.
+P = D["prayerPlace"]
+R, turn = P["strip"], -math.radians(P["strip"]["faces"])
+cx, cz = S.p(*R["at"])
+for q in P["mats"]:
+    for i in range(q["places"]):
+        x, y = q["from"] + (i + 0.5) * P["place"], R["size"][1] / 2 - 0.12 - P["matDepth"] / 2
+        spot("prayer", cx + x * math.cos(turn) - y * math.sin(turn), cz - x * math.sin(turn) - y * math.cos(turn), D["levels"]["apron"], turn + math.pi, 0, "prayer-tree")
 
 # ---------------------------------------------------------------- north garden
 D = part("north")
 F, FR = D["furniture"], D["frame"]
 G = lambda u, v: (FR["origin"][0] + u * FR["u"][0] + v * FR["v"][0], FR["origin"][1] + u * FR["u"][1] + v * FR["v"][1])
 across = math.atan2(-FR["u"][1], FR["u"][0])
-for u, v, turn in F["benches"]:
+for u, v, turn in [*F["benches"], *D["shortcut"]["benches"]]:
     spot("bench", *G(u, v), 0.17, across + math.radians(turn), SEAT_KIT)
+road = AREAS["highway"]["polygon"]
+EDGE = {"west": road[:8], "east": road[8:][::-1]}  # as in north.py
+
+
+def road_edge(side, z):
+    for (ax, az), (bx, bz) in zip(EDGE[side], EDGE[side][1:]):
+        if z <= bz:
+            break
+    return ax + (bx - ax) * (z - az) / (bz - az), z
+
+
+for e in D["walkways"]["benches"]:
+    (ax, az), (bx, bz), (x, z) = road_edge(e["side"], e["z"] - 2.5), road_edge(e["side"], e["z"] + 2.5), road_edge(e["side"], e["z"])
+    s = (1 if e["side"] == "west" else -1) / math.dist((ax, az), (bx, bz))
+    nx, nz = -(bz - az) * s, (bx - ax) * s
+    spot("bench", x + nx * e["out"], z + nz * e["out"], 0.17, math.atan2(nx, nz) + math.pi, SEAT_KIT)
 u, v, turn = F["stone_bench"]
 spot("bench", *G(u, v), 0.17, across + math.radians(turn) + math.pi)
 # Fresh Friez: drawn a little along the wall from its place in campus.json.
@@ -111,6 +135,11 @@ back = sorted(K[2:])
 turn, w, d, (cx, cz) = math.atan2(-(bz - az), bx - ax), math.dist(K[0], K[1]), math.dist(back[0], (ax, az)), middle(K)
 mid = (-w / 2 + 0.5 + 0.7) / 2  # middle of the opening; local +y is the front here
 spot("counter", cx + mid * math.cos(turn), cz - mid * math.sin(turn), 0.14, turn + math.pi, d / 2 + 0.05, "book-photocopy")
+
+# ---------------------------------------------------------------- low brick building by the Gate-3 road
+D = part("extras")["building"]
+(ox, oz), (ux, uz), (a, b) = D["at"], D["along"], D["bench"]
+spot("bench", ox + a * ux + b * uz, oz + a * uz - b * ux, D["apron"]["y"], math.atan2(-uz, ux), 0.165)
 
 # A bench with a hedge or wall where the knees go is only for looking at.
 OUT = part("outdoor")

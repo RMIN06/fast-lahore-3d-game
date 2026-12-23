@@ -1,6 +1,6 @@
 import { skyAt } from '../systems/sky';
 import type { Rgb } from '../systems/sky';
-import { sunAt } from '../systems/time';
+import { MINUTES_PER_DAY, sunAt, sunTimes } from '../systems/time';
 
 // The little sky in the clock window: the same colours as the sky outside.
 
@@ -27,10 +27,12 @@ export function skyPicture(minutes: number): SkyPicture {
   const look = skyAt(minutes);
   const sun = sunAt(minutes);
   const moon = sun.elevationDeg < 0;
-  // East (rising) is on the left; the moon is drawn opposite the sun.
+  // East (rising) is on the left; the moon crosses while the sun is away.
+  const { rise, set } = sunTimes();
   const along = moon
-    ? ((sun.azimuthDeg + 90) % 360) / 180
-    : (sun.azimuthDeg - 90) / 180;
+    ? ((minutes - set + MINUTES_PER_DAY) % MINUTES_PER_DAY) /
+      (rise - set + MINUTES_PER_DAY)
+    : (minutes - rise) / (set - rise);
   return {
     horizon: cssColor(look.horizon),
     middle: cssColor(look.middle),

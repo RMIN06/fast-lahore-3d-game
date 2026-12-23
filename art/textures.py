@@ -1,4 +1,5 @@
-"""Make the web textures: python art/textures.py <CC0 source dir>. Brick and paving are drawn here from scratch.
+"""Make the web textures: python art/textures.py <CC0 source dir> [names]. Brick and paving are drawn here from scratch.
+With names (e.g. zigzag_pavers) only those drawn sets are made again.
 
 Writes public/world/tex/<set>-{c,n,m}.webp : colour, normal, and AO/roughness/metal.
 """
@@ -132,7 +133,7 @@ def path_tiles(n=2048):
 
 
 def zigzag_pavers(n=2048, rows=20, cols=10):
-    """Road: grey interlocking zig-zag concrete pavers. 2 m square."""
+    """Road and yards: warm grey-brown interlocking zig-zag concrete pavers, as in the owner's photos. 2 m square."""
     rng = np.random.default_rng(14)
     fine, mid, wide = noises(rng, n, 512, 90, 8)
     y, x = np.mgrid[0:n, 0:n].astype(np.float32) / n
@@ -144,9 +145,9 @@ def zigzag_pavers(n=2048, rows=20, cols=10):
     fu, fv = u % 1, v % 1
     edge = np.minimum(np.minimum(fu, 1 - fu) * (2 / cols), np.minimum(fv, 1 - fv) * (2 / rows))
     face = np.clip((edge - 0.004) / 0.005, 0, 1)
-    col = paint(rng, r * cols + c, [[150, 148, 143], [138, 137, 133], [162, 159, 152]], [3, 2, 2], 0.06)
-    col = col * (1 + fine[..., None] * 0.3 + mid[..., None] * 0.18 + wide[..., None] * 0.35)
-    joint = np.array([92, 88, 80], np.float32)
+    col = paint(rng, r * cols + c, [[153, 140, 125], [141, 129, 115], [164, 151, 135], [146, 128, 112]], [4, 3, 2, 1], 0.07)
+    col = col * (1 + fine[..., None] * 0.3 + mid[..., None] * 0.16 + wide[..., None] * 0.14)
+    joint = np.array([102, 90, 76], np.float32)
     save("zigzag_pavers", joint * (1 - face[..., None]) + col * face[..., None], face * 0.6 + fine * 0.14 + mid * 0.14, face, 1.8)
 
 
@@ -155,9 +156,9 @@ def brick_rows(n=1024):
     rng = np.random.default_rng(21)
     fine, mid, wide = noises(rng, n, 400, 60, 6)
     ids, face = blocks(n, 0.8, (44, [(x * 4, y * 22, 4, 22) for x in range(11) for y in range(2)]), 0.0035)
-    col = paint(rng, ids, [[172, 118, 101], [156, 103, 88], [182, 130, 111], [142, 96, 84]], [4, 3, 3, 1], 0.09)
+    col = paint(rng, ids, [[156, 108, 88], [141, 94, 77], [167, 120, 98], [128, 87, 73]], [4, 3, 3, 1], 0.1)
     col = col * (1 + fine[..., None] * 0.3 + mid[..., None] * 0.25 + wide[..., None] * 0.2)
-    joint = np.array([150, 124, 106], np.float32) * (1 + fine[..., None] * 0.4)  # pale mortar, unlike the open joints of the path
+    joint = np.array([138, 117, 99], np.float32) * (1 + fine[..., None] * 0.4)  # pale mortar, unlike the open joints of the path
     save("brick_rows", joint * (1 - face[..., None]) + col * face[..., None], face * 0.5 + fine * 0.12 + mid * 0.2, face, 1.8, sizes=(1024, 512))
 
 
@@ -172,14 +173,17 @@ def path_blocks(n=1536):
             for i in (0, 2, 4):
                 tiles |= {(x % 36, (y + i) % 36, 9, 2), ((x + 9 + i) % 36, (y - 3) % 36, 2, 9)}
     ids, face = blocks(n, 1.3, (36, sorted(tiles)), 0.0035)
-    col = paint(rng, ids, [[170, 118, 102], [156, 104, 90], [178, 128, 110], [140, 108, 98], [146, 96, 84]], [4, 3, 3, 2, 1], 0.09)
+    col = paint(rng, ids, [[152, 106, 86], [138, 94, 76], [162, 118, 97], [126, 98, 84], [130, 86, 70]], [4, 3, 3, 2, 1], 0.1)
     col = col * (1 + fine[..., None] * 0.3 + mid[..., None] * 0.25 + wide[..., None] * 0.25)
     joint = np.array([74, 58, 49], np.float32) * (1 + fine[..., None] * 0.4)
     save("path_blocks", joint * (1 - face[..., None]) + col * face[..., None], face * 0.5 + fine * 0.12 + mid * 0.2, face, 1.8, sizes=(1024, 512))
 
 
 for make in (campus_brick, herringbone, path_tiles, zigzag_pavers, brick_rows, path_blocks):
-    make()
+    if len(sys.argv) < 3 or make.__name__ in sys.argv[2:]:
+        make()
+if len(sys.argv) > 2:
+    sys.exit()
 for old in OUT.glob("red_brick_03-*.webp"):
     old.unlink()
 jobs = [(n, f, k, q) for n in USED for f, k, q in

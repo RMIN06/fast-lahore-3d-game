@@ -1,20 +1,21 @@
 # Release checklist (M14)
 
-Tick each item before a public release. Items marked **owner** need the project owner. They can't be completed by code or tests.
+Tick each item before a public release. Items marked **owner** need the project owner. They can't be completed by code or tests. What was built for this version, and the results of the checks, are in `docs/M14_VERIFICATION.md`.
 
 ## Build and quality gates
 
 - [ ] `npm ci` on a clean checkout
 - [ ] `npm run typecheck`, `npm run lint`, `npm test`, `npm run validate:campus`
-- [ ] `npm run build:navmesh`: the bake must match the committed file (the unit test fails otherwise)
-- [ ] `npm run build` (the initial download stays under 40 MB: see `docs/M14_VERIFICATION.md`)
-- [ ] `npm run test:e2e`: the full Playwright suite, including the 30-minute soak (`tests/soak.spec.ts`, run with `SOAK=1`)
-- [ ] No console errors in the browser during a manual play-through of every milestone feature
+- [ ] `npm run build:outdoor`, then `npm run build:navmesh`, both after the last change to a model or the campus plan: the bake must match the committed file (the unit test fails otherwise)
+- [ ] `npm run build`, then `npm run check:bundle`: the initial download stays under 40 MB
+- [ ] `npm run test:e2e`: the full Playwright suite, including the 30-minute soak (`tests/soak.spec.ts`, run with `npm run test:soak`)
+- [ ] No console errors in the browser during a manual play-through of every milestone feature, once on real Lahore time and once on the fast day
 
 ## Performance (ARCHITECTURE §7)
 
 - [ ] **owner:** 60 FPS at Medium on the reference laptop (CI measures software rendering only)
 - [ ] **owner:** 30 FPS or more at Low on the reference laptop
+- [ ] FPS measured at Smooth, Low, Medium, High and Ultra in the garden, the central gardens, the F cafe at lunch and the badminton courts, also in rain
 - [ ] The dev overlay budgets hold outdoors (≤ 400 draw calls, ≤ 1.5M triangles) and indoors (≤ 250, ≤ 800k): see the e2e budget tests
 - [ ] Load time to the title screen and into the game is within budget on a typical connection (see M14 verification)
 
@@ -24,7 +25,9 @@ Tick each item before a public release. Items marked **owner** need the project 
 - [ ] **owner:** The student map author agrees to its use as a design input (OPEN_QUESTIONS #17). They are credited on the Credits screen
 - [ ] **owner:** Licence review of Esri World Imagery tracing for a public release (OPEN_QUESTIONS #36). Esri and OpenStreetMap attribution is shown in game (scene footer and Credits)
 - [ ] OpenStreetMap ODbL attribution present (Credits, scene footer)
+- [ ] Weather credit present (Credits, time panel): Open-Meteo, CC BY 4.0. Its free service is for non-commercial use, so the game stays without adverts and subscriptions
 - [ ] Every shipped asset is in `docs/ASSET_LICENSES.md`. Models, sounds and most textures are own work; the rest is CC0 (Poly Haven, MakeHuman and MPFB, Quaternius) or Apache 2.0 (Draco decoder). No reference photo, video or map ships
+- [ ] No real person, name, number plate, brand, advert or event text can be seen in the game: signs, menus, posters and banners are plain or invented
 - [ ] Nothing from `reference/` is in `public/` or the build (`git ls-files reference` shows only the student map; the build does not import it)
 - [ ] **owner:** Jummah/Azaan cue: a licensed recording, or keep the procedural chime (OPEN_QUESTIONS #51)
 
@@ -32,12 +35,18 @@ Tick each item before a public release. Items marked **owner** need the project 
 
 - [ ] **owner:** Sign in to Vercel (`npx vercel login`) and link the project (`npx vercel link`). The project owner's account is needed; the repository holds no credentials
 - [ ] `npx vercel deploy` (preview), then check the preview URL: title screen, new game, the 3D campus loads (WASM: Rapier, recast), and the navmesh is fetched from `/navmesh/campus.bin`
+- [ ] On the preview, `/api/weather` answers with the current weather, the time panel names it, and the game still starts when it does not answer. The function needs no key and no setting
 - [ ] `npx vercel deploy --prod` once the preview is checked. Deploy from a clean copy of the pushed commit (`git archive HEAD`), not from a folder with unfinished work
-- [ ] `vercel.json` provides SPA rewrites (asset and navmesh paths excluded), long caching for hashed assets, and basic security headers
+- [ ] `vercel.json` provides SPA rewrites (asset, navmesh and `/api/` paths excluded), long caching for hashed assets, and basic security headers
 
 ## Product checks
 
 - [ ] No progression anywhere: no XP, levels, unlocks, achievements or persistent scores (unit and e2e tests check the save)
-- [ ] No backend, accounts or network calls besides the static files
+- [ ] No accounts and no player data on a server. The only network calls are the static files and `/api/weather`, which asks for the weather at the campus and gets nothing about the player
+- [ ] Real Lahore time is the setting at the start; a fast day can be chosen on the registration page, in Settings and in the time panel (T)
+- [ ] The five weathers of the fast day (fine, cloudy, fog, rain, thunderstorm) look and sound right, outdoors and indoors
+- [ ] People keep to the paths, and leave open places when it rains
+- [ ] Settings: every picture quality, the frame rate aim, fine-tuning, "Show FPS while playing" and the volumes work and are kept after a reload
 - [ ] Credits and Controls screens reachable from the title screen
 - [ ] Placeholders are documented (`docs/OPEN_QUESTIONS.md`) and visible with Confidence colours in the dev build
+- [ ] **owner:** A walk through the places that are still guesses (OPEN_QUESTIONS #61 to #69), or a decision to publish with them

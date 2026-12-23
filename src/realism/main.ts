@@ -9,6 +9,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { air, installHaze, makeSky } from './atmosphere';
 import { time } from './materials';
+import { coloursReady, loadDetails } from './pictures';
 import { loadWorld, PARTS } from './world';
 
 const LEVELS = {
@@ -91,6 +92,8 @@ const world = await loadWorld(
   { plants: q.plants, grass: q.grass, mirror: q.mirror, aniso: 8 },
   names,
 );
+await coloursReady();
+await loadDetails(renderer);
 scene.add(world.group);
 
 camera.position.set(cam[0]!, cam[1]!, cam[2]!);

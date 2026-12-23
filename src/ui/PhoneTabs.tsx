@@ -8,9 +8,10 @@ import {
 import { useClockStore, gameClock } from '../state/clock-store';
 import { useAppStore } from '../state/app-store';
 import { useTaskStore } from '../state/task-store';
-import { friendMessages, placeLabel } from '../systems/tasks';
+import { friendMessages, placeLabel, whereIs } from '../systems/tasks';
 import { clock, currentClass } from '../systems/timetable';
 import { DAYS } from '../systems/time';
+import { plainNames } from './plain-names';
 
 // M10 phone tabs (GAMEPLAY_SPEC §5): Tasks, Timetable, Messages. Everything
 // here is session state: finished tasks are not saved (no progression).
@@ -27,6 +28,7 @@ const now = () => ({ day: gameClock.day, minutes: gameClock.minutes });
 
 export function TasksTab() {
   useClockStore((s) => s.label); // re-render as time passes
+  const live = useClockStore((s) => s.live);
   useTaskStore((s) => s.rev);
   const { engine, timetable, bump } = useTaskStore.getState();
   const setOverlay = useAppStore((s) => s.setOverlay);
@@ -98,6 +100,8 @@ export function TasksTab() {
         })}
       </ul>
       <p className="panel__hint">
+        {live &&
+          'It is Lahore time now. To do something at another hour, press T and choose the fast day. '}
         Finished tasks are ticked for this session only; nothing is kept or
         scored.
       </p>
@@ -239,6 +243,7 @@ export function GamesTab() {
   const setOverlay = useAppStore((s) => s.setOverlay);
   const [message, setMessage] = useState<string>();
   const games = minigameData().games;
+  const world = useTaskStore((s) => s.engine).world;
   return (
     <div>
       <ul className="task-list">
@@ -252,7 +257,12 @@ export function GamesTab() {
               className={here.venue ? undefined : 'closed'}
             >
               <strong>{g.title}</strong>{' '}
-              <small>{here.venue ? `Here: ${here.why}` : here.why}</small>
+              <small>
+                {plainNames(here.venue ? `Here: ${here.why}` : here.why)}
+                {!here.venue &&
+                  g.venue.space &&
+                  ` (${whereIs(world, g.venue.space)})`}
+              </small>
               <div className="phone__modes">
                 {def.modes.map((m) => (
                   <button

@@ -28,14 +28,17 @@ Standard check set: `npm run typecheck && npm run lint && npm test && npm run va
 ## M5 — Time, sky, lighting
 **Do:** time system; sky, sun/moon, fog, exposure; lamp posts and window glow at dusk; time panel (T); weekday logic.
 **Accept:** a full cycle runs in 24 real minutes at x1; pause/speed/set-time work; night is readable with lights; frame budget holds with shadows.
+**Changed later (2026-12-23):** the campus shows the real time and weekday in Lahore, with the sun of today's date. The day of 24 minutes stays as a choice ("Fast day"), and the acceptance check above is run on it. Real weather in Lahore goes with real time. See DECISIONS.md.
 
 ## M6 — Registration, save, spawn, HUD shell
 **Do:** Title -> Register (roll no soft validation, name, department, avatar male/female + customization UI using placeholder body); spawn at department anchor; save/continue; HUD, pause menu, phone shell (map, timetable stub, tasks stub); settings (graphics preset, volume).
 **Accept:** each department spawns at its anchor; reload + Continue restores position/time/settings; roll number format warning appears for invalid input without blocking; schema-versioned save with a migration test.
+**Changed later:** settings also have Smooth, Ultra and Automatic, single details, an FPS counter and the clock.
 
 ## M7 — Interiors (block by block)
 **Do:** interior generator from floor specs; stairs/lifts; door plates; room labels; interior streaming; entry transitions. Order: **F, D, C, B, A, E (Library last, hero treatment)**. Each block is its own commit.
 **Accept (per block):** every room in the seed exists with the right code and floor; every floor is reachable by stairs from the entrance; placeholders flagged in debug view; interior budget holds; Playwright test teleports to each room anchor and verifies the label.
+**Changed later (2026-12-23):** room numbers and floors of F follow the owner's list: F201 to F210, F301 to F310, labs 13 to 18, offices on floor 1, prayer areas on floors 1 and 2, washrooms on every floor above the parking.
 
 ## M8 — Characters and animation
 **Do:** integrate male/female models and the animation set; outfit/hair/skin variants; first-person arms or hidden body policy; swap capsule placeholder; animation state machine (idle/walk/run/jump/sit/kick/swing).
@@ -45,6 +48,7 @@ Standard check set: `npm run typecheck && npm run lint && npm test && npm run va
 ## M9 — Navmesh and NPCs
 **Do:** `build:navmesh` outdoors + per floor with door/stair links; NPC agents with archetypes and schedules; abstract far simulation; density by time; collision avoidance; queues at cafe/library desk; guard/shopkeeper/staff NPCs.
 **Accept:** NPCs walk gate -> block -> class -> cafe without getting stuck over a simulated 24 h run (headless test); <= 60 active agents; frame budget holds at peak density.
+**Changed later (2026-12-23):** people keep to the paths and out of the plants, they leave open places when it rains, and the cafe in F fills up at lunch.
 
 ## M10 — Interaction and tasks
 **Do:** interaction raycast and prompts; doors, sit/stand, dialogue UI; task engine and `tasks.json` with all tasks in GAMEPLAY_SPEC section 6; phone Tasks/Timetable/Messages; friend NPC meetups.
@@ -53,6 +57,7 @@ Standard check set: `npm run typecheck && npm run lint && npm test && npm run va
 ## M11 — Mini-games
 **Do:** futsal/football (3v3/5v5 and penalties), cricket, basketball, badminton, table tennis, plus book hunt, lab puzzle, class quiz. Each isolated module with its own input layer.
 **Accept:** each mini-game starts, plays, ends and exits cleanly; rule logic unit tested; Esc always exits; no leaked listeners or physics bodies after exit.
+**Changed later:** chess and ludo were added.
 
 ## M12 — Audio
 **Do:** zone ambiences by time, footsteps by surface, positional one-shots, Jummah/Azaan cue at Friday Jummah time with the Masjid gate opening, mixer and volume settings.
@@ -61,7 +66,9 @@ Standard check set: `npm run typecheck && npm run lint && npm test && npm run va
 ## M13 — Realism pass
 **Do:** photo-informed facades and signage, shared PBR material sets, hero model swaps, props density, baked AO for hero spaces, decals (notice boards, posters), replace as many `placeholder` items as the owner's data allows.
 **Accept:** side-by-side review with the Panora tour for each block; placeholder list reduced and documented; budget still holds.
+**Status (2026-12-23):** the campus was remade with realistic models, and then compared with the owner's photos place by place. `docs/M13_VERIFICATION.md` describes the first pass of November; the later work is in `docs/M14_VERIFICATION.md`. Open: the owner's review, and the guesses in OPEN_QUESTIONS.md.
 
 ## M14 — Performance, polish, release prep
 **Do:** low/medium/high presets; LOD and streaming tuning; loading screen; error handling; credits (including map author); controls help screen; deployment to Vercel; release checklist.
 **Accept:** 60 FPS target on the reference laptop at medium; 30 FPS at low; load time within budget; no console errors in a 30-minute soak; legal checklist (permissions, licenses, attributions) completed.
+**Status (2026-12-24):** built, all automatic checks passed; loading time and fixed Medium in busy places are still being improved. The list of what was built and the table of checks are in `docs/M14_VERIFICATION.md`; the steps before a public release are in `docs/RELEASE_CHECKLIST.md`.

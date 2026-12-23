@@ -1,5 +1,5 @@
 import type { Campus } from '../types/campus';
-import { isGateOpen, SUNRISE, SUNSET } from './time';
+import { isGateOpen, sunTimes } from './time';
 import { SLOTS } from './timetable';
 
 // M12 audio logic (GAMEPLAY_SPEC §9), pure and testable: which ambience
@@ -49,12 +49,11 @@ const silent = (): Mix => ({
 
 /** 0 at night → 1 in full day, with ~45-minute dawn and dusk ramps. */
 export function daylight(minutes: number): number {
-  const ramp = 45;
-  if (minutes < SUNRISE - ramp || minutes > SUNSET + ramp) return 0;
-  if (minutes < SUNRISE + ramp)
-    return (minutes - (SUNRISE - ramp)) / (2 * ramp);
-  if (minutes > SUNSET - ramp)
-    return 1 - (minutes - (SUNSET - ramp)) / (2 * ramp);
+  const ramp = 45,
+    { rise, set } = sunTimes();
+  if (minutes < rise - ramp || minutes > set + ramp) return 0;
+  if (minutes < rise + ramp) return (minutes - (rise - ramp)) / (2 * ramp);
+  if (minutes > set - ramp) return 1 - (minutes - (set - ramp)) / (2 * ramp);
   return 1;
 }
 

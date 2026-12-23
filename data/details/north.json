@@ -8,11 +8,10 @@
     "v": [0.2857, 0.9594],
     "confidence": "estimated"
   },
-
   "paths": {
     "y": 0.06,
     "border": 0.4,
-    "tile": 1.3,
+    "tile": 1.0,
     "confidence": "estimated",
     "lines": [
       {
@@ -107,7 +106,6 @@
     ],
     "confidence": "placeholder"
   },
-
   "pools": {
     "confidence": "estimated",
     "depth": 0.5,
@@ -122,7 +120,6 @@
     },
     "arms": { "from": 5.6, "to": 12.0, "half": 0.42, "jets": 5, "plume": 0.4 }
   },
-
   "lawns": {
     "confidence": "estimated",
     "list": [
@@ -241,7 +238,6 @@
       { "id": "road-steps-side", "rect": [39.2, -4.4, 43.2, 4.4] }
     ]
   },
-
   "steps": {
     "note": "Two flights up from the garden to a paved landing with the ivy arches, then down to the road opposite the portal of the block signed BLOCK A.",
     "confidence": "estimated",
@@ -264,7 +260,6 @@
     "height": 2.69,
     "depth": 0.5
   },
-
   "highway": {
     "y": 0.08,
     "line": 0.4,
@@ -277,7 +272,214 @@
     "kerb_to": 58,
     "confidence": "estimated"
   },
-
+  "walkways": {
+    "note": "Raised concrete walkways with trees standing in them on both sides of the Highway, from the side wing of the block signed BLOCK B down to the Gate-3 road, as in the owner's road photos (set3-06, 14, 21). `z` is where a run starts and ends along the road edge, `w` its width at both ends, `out` metres from the road edge. Widths, numbers and exact places are guesses.",
+    "confidence": "placeholder",
+    "seed": 41,
+    "y": 0.24,
+    "kerb": 0.24,
+    "runs": [
+      { "id": "west-wing", "side": "west", "z": [48.6, 70.4], "w": [2.9, 2.5] },
+      { "id": "west-cbd", "side": "west", "z": [98.2, 123.6], "w": [6.2, 7.6] },
+      {
+        "id": "east-library",
+        "side": "east",
+        "z": [49.0, 70.2],
+        "w": [3.2, 2.6]
+      },
+      { "id": "east-open", "side": "east", "z": [82.0, 142.6], "w": [3.9, 4.3] }
+    ],
+    "soil": [
+      { "side": "east", "z": [83.0, 141.0], "out": [4.2, 11.5] },
+      { "side": "east", "z": [50.0, 66.0], "out": [3.1, 5.4] }
+    ],
+    "trees": [
+      {
+        "side": "west",
+        "z": [50.5, 69.0],
+        "out": 1.15,
+        "step": 5.4,
+        "s": [0.78, 0.9],
+        "kinds": ["shade", "mango"],
+        "pit": true
+      },
+      {
+        "side": "east",
+        "z": [52.0, 68.5],
+        "out": 1.2,
+        "step": 5.6,
+        "s": [0.82, 0.95],
+        "kinds": ["mango", "shade"],
+        "pit": true
+      },
+      {
+        "side": "west",
+        "z": [100.2, 122.4],
+        "out": 1.25,
+        "step": 4.7,
+        "s": [1.12, 1.4],
+        "kinds": ["shade", "shade", "mango"],
+        "pit": true
+      },
+      {
+        "side": "west",
+        "z": [103.0, 121.5],
+        "out": 5.0,
+        "step": 6.4,
+        "s": [0.76, 0.86],
+        "kinds": ["mango", "shade"],
+        "pit": true
+      },
+      {
+        "side": "east",
+        "z": [84.2, 141.0],
+        "out": 1.3,
+        "step": 4.9,
+        "s": [1.1, 1.42],
+        "kinds": ["shade", "mango", "shade"],
+        "pit": true
+      },
+      {
+        "side": "east",
+        "z": [87.0, 139.0],
+        "out": 6.6,
+        "step": 5.6,
+        "s": [1.0, 1.3],
+        "kinds": ["shade", "mango", "eucalyptus", "shade"]
+      }
+    ],
+    "shrubs": [
+      {
+        "side": "east",
+        "z": [84.5, 140.0],
+        "out": [4.9, 5.7],
+        "step": 2.1,
+        "s": [0.8, 1.25],
+        "kinds": [
+          "ladypalm",
+          "cycad",
+          "ladypalm",
+          "ball",
+          "yucca",
+          "poinsettia"
+        ]
+      },
+      {
+        "side": "east",
+        "z": [86.0, 139.0],
+        "out": [8.2, 10.6],
+        "step": 3.4,
+        "s": [0.9, 1.4],
+        "kinds": ["ladypalm", "banana", "cycad", "fanpalm"]
+      },
+      {
+        "side": "east",
+        "z": [51.0, 65.0],
+        "out": [3.7, 4.7],
+        "step": 1.9,
+        "s": [0.7, 1.1],
+        "kinds": ["ladypalm", "cycad", "ball"]
+      }
+    ],
+    "lamps": [
+      { "side": "west", "z": [51.6, 69.6], "step": 9.0 },
+      { "side": "east", "z": [56.4, 66.0], "step": 9.0 },
+      { "side": "west", "z": [100.0, 122.6], "step": 9.2 },
+      { "side": "east", "z": [84.6, 140.6], "step": 9.6 }
+    ],
+    "pots": {
+      "at": [
+        ["west", 98.9],
+        ["west", 104.6],
+        ["west", 107.4],
+        ["west", 112.6],
+        ["west", 117.9],
+        ["east", 86.3],
+        ["east", 91.2],
+        ["east", 96.4],
+        ["east", 101.6],
+        ["east", 128.6]
+      ],
+      "out": 0.62
+    },
+    "benches": [
+      { "side": "west", "z": 105.4, "out": 3.1 },
+      { "side": "west", "z": 114.8, "out": 3.1 },
+      { "side": "west", "z": 119.6, "out": 3.1 },
+      { "side": "east", "z": 90.0, "out": 3.3 },
+      { "side": "east", "z": 108.6, "out": 3.3 },
+      { "side": "east", "z": 132.4, "out": 3.3 },
+      { "side": "east", "z": 58.6, "out": 2.5 }
+    ],
+    "bins": [
+      ["east", 111.4, 0.75],
+      ["west", 109.6, 0.8],
+      ["east", 94.0, 0.75],
+      ["west", 60.2, 0.7]
+    ],
+    "canopy": {
+      "side": "east",
+      "z": 119.4,
+      "out": [1.9, 3.7],
+      "length": 3.0,
+      "eave": 2.35,
+      "rise": 0.75,
+      "colour": "#74b3a7",
+      "note": "Green scalloped roof on poles in set3-06; what it shelters is not visible."
+    }
+  },
+  "shortcut": {
+    "note": "Narrow herringbone brick path in deep shade from Gate-5 along the old grey wall to the open cafe (owner's words and set3-12). The line, width and plants are guesses.",
+    "confidence": "placeholder",
+    "line": [
+      [-5.9, -29.0],
+      [-9.5, -28.4],
+      [-15.0, -27.1],
+      [-21.0, -25.6],
+      [-26.5, -24.2],
+      [-31.0, -22.6],
+      [-35.0, -19.6],
+      [-37.6, -15.2],
+      [-38.6, -9.6],
+      [-38.3, -4.0],
+      [-38.2, 1.0]
+    ],
+    "w": 1.9,
+    "y": 0.055,
+    "seed": 12,
+    "trees": {
+      "step": 5.6,
+      "out": [1.75, 2.3],
+      "gap": 2.6,
+      "s": [0.85, 1.15],
+      "kinds": ["shade", "mango", "shade", "eucalyptus"]
+    },
+    "shrubs": {
+      "step": 1.7,
+      "out": [1.35, 2.2],
+      "s": [0.6, 1.15],
+      "kinds": [
+        "yucca",
+        "ladypalm",
+        "yucca",
+        "cycad",
+        "ladypalm",
+        "banana",
+        "poinsettia",
+        "fanpalm"
+      ]
+    },
+    "lamps": [
+      [-18.6, -24.75],
+      [-32.3, -23.3],
+      [-36.8, -11.8]
+    ],
+    "lamps_note": "Same lantern as on the walkways; number and places are guesses, the middle of the path was black at night.",
+    "benches": [
+      [-31.6, -20.6, 208],
+      [-36.9, -8.2, 270]
+    ]
+  },
   "gates": {
     "confidence": "placeholder",
     "note": "Gate leaves, piers and gantry are generic; only the positions come from campus.json.",
@@ -294,8 +496,20 @@
     "hinge_gap": 0.1,
     "cabin": { "at": [9.6, -31.6], "size": [2.4, 2.2, 2.6] }
   },
-  "wall": { "confidence": "estimated", "thickness": 0.23, "pier_every": 4.2 },
-
+  "wall": {
+    "confidence": "estimated",
+    "thickness": 0.23,
+    "pier_every": 4.2,
+    "wires": {
+      "confidence": "placeholder",
+      "note": "Loose cables along the old wall, seen in set3-12 and set3-25.",
+      "on": [
+        [-39.1, 68.4],
+        [-26.1, 110.4]
+      ],
+      "heights": [2.28, 2.02]
+    }
+  },
   "furniture": {
     "confidence": "estimated",
     "lamps": [
@@ -378,7 +592,7 @@
       [5.9, 24.6],
       [44.3, -3.7],
       [44.3, 3.7],
-      [-5.9, -29.6],
+      [-5.9, -30.45],
       [5.9, -31.6]
     ],
     "hoses": [
@@ -409,18 +623,16 @@
     ]
   },
   "birdhouse_tree": {
-    "at": [30.5, 30.4],
+    "at": [31.0, 30.4],
     "tap": [29.4, 28.9],
     "coil": [31.7, 28.8],
     "confidence": "estimated"
   },
-
   "masts": {
     "confidence": "placeholder",
     "guyed": { "campus": [97, 112], "height": 46, "guys": 15 },
     "tower": { "campus": [-88, 74], "height": 44 }
   },
-
   "plants": {
     "confidence": "estimated",
     "rows": [
@@ -428,101 +640,100 @@
         "kind": "column",
         "a": [3.95, 5.8],
         "b": [3.95, 18.6],
-        "step": 2.13,
+        "step": 4.3,
         "s": [0.95, 1.05]
       },
       {
         "kind": "column",
         "a": [-3.95, 5.8],
         "b": [-3.95, 18.6],
-        "step": 2.13,
+        "step": 4.3,
         "s": [0.95, 1.05]
       },
       {
         "kind": "column",
         "a": [3.95, -21.2],
         "b": [3.95, -5.8],
-        "step": 2.2,
+        "step": 4.3,
         "s": [0.95, 1.05]
       },
       {
         "kind": "column",
         "a": [-3.95, -21.2],
         "b": [-3.95, -5.8],
-        "step": 2.2,
+        "step": 4.3,
         "s": [0.95, 1.05]
       },
       {
         "kind": "rose",
-        "a": [3.6, 6.8],
-        "b": [3.6, 18.6],
-        "step": 1.06,
+        "a": [4.15, 6.8],
+        "b": [4.15, 18.6],
+        "step": 1.5,
         "s": [0.7, 1.0],
         "wobble": 0.12
       },
       {
         "kind": "rose",
-        "a": [-3.6, 6.8],
-        "b": [-3.6, 18.6],
-        "step": 1.06,
+        "a": [-4.15, 6.8],
+        "b": [-4.15, 18.6],
+        "step": 1.5,
         "s": [0.7, 1.0],
         "wobble": 0.12
       },
       {
         "kind": "rose",
-        "a": [3.6, -21.0],
-        "b": [3.6, -6.8],
-        "step": 1.1,
+        "a": [4.15, -21.0],
+        "b": [4.15, -6.8],
+        "step": 1.5,
         "s": [0.7, 1.0],
         "wobble": 0.12
       },
       {
         "kind": "rose",
-        "a": [-3.6, -21.0],
-        "b": [-3.6, -6.8],
-        "step": 1.1,
+        "a": [-4.15, -21.0],
+        "b": [-4.15, -6.8],
+        "step": 1.5,
         "s": [0.7, 1.0],
         "wobble": 0.12
       },
       {
-        "kind": "marigold",
-        "a": [3.3, 5.4],
-        "b": [3.3, 18.9],
-        "step": 0.7,
-        "s": [0.7, 1.1],
-        "wobble": 0.08
+        "kind": "hedge",
+        "a": [3.5, 5.2],
+        "b": [3.5, 19.099999999999998],
+        "step": 0.62,
+        "s": [0.6, 0.68],
+        "solid": [0.5, 0.75]
       },
       {
-        "kind": "marigold",
-        "a": [-3.3, 5.4],
-        "b": [-3.3, 18.9],
-        "step": 0.7,
-        "s": [0.7, 1.1],
-        "wobble": 0.08
+        "kind": "hedge",
+        "a": [-3.5, 5.2],
+        "b": [-3.5, 19.099999999999998],
+        "step": 0.62,
+        "s": [0.6, 0.68],
+        "solid": [0.5, 0.75]
       },
       {
-        "kind": "marigold",
-        "a": [3.3, -21.6],
-        "b": [3.3, -5.4],
-        "step": 0.7,
-        "s": [0.7, 1.1],
-        "wobble": 0.08
+        "kind": "hedge",
+        "a": [3.5, -21.8],
+        "b": [3.5, -5.2],
+        "step": 0.62,
+        "s": [0.6, 0.68],
+        "solid": [0.5, 0.75]
       },
       {
-        "kind": "marigold",
-        "a": [-3.3, -21.6],
-        "b": [-3.3, -5.4],
-        "step": 0.7,
-        "s": [0.7, 1.1],
-        "wobble": 0.08
+        "kind": "hedge",
+        "a": [-3.5, -21.8],
+        "b": [-3.5, -5.2],
+        "step": 0.62,
+        "s": [0.6, 0.68],
+        "solid": [0.5, 0.75]
       },
-
       {
-        "kind": "marigold",
+        "kind": "petunia",
         "a": [-0.3, 12.7],
         "b": [-0.3, 19.0],
-        "step": 0.55,
-        "s": [0.8, 1.15],
+        "step": 0.5,
+        "s": [0.95, 1.35],
         "wobble": 0.06
       },
       {
@@ -530,23 +741,23 @@
         "a": [0.35, 12.7],
         "b": [0.35, 19.0],
         "step": 0.5,
-        "s": [0.8, 1.15],
+        "s": [0.95, 1.35],
         "wobble": 0.06
       },
       {
-        "kind": "marigold",
+        "kind": "petunia",
         "a": [-0.3, -21.8],
         "b": [-0.3, -12.7],
-        "step": 0.55,
-        "s": [0.8, 1.15],
+        "step": 0.5,
+        "s": [0.95, 1.35],
         "wobble": 0.06
       },
       {
-        "kind": "magenta",
+        "kind": "petunia",
         "a": [0.35, -21.8],
         "b": [0.35, -12.7],
-        "step": 0.55,
-        "s": [0.8, 1.15],
+        "step": 0.5,
+        "s": [0.95, 1.35],
         "wobble": 0.06
       },
       {
@@ -581,7 +792,6 @@
         "s": [0.8, 1.15],
         "wobble": 0.06
       },
-
       {
         "kind": "hedge",
         "a": [6.0, -3.6],
@@ -662,7 +872,8 @@
         "b": [39.6, 7.2],
         "step": 0.8,
         "s": [0.8, 0.8],
-        "solid": [0.6, 0.95]
+        "solid": [0.6, 0.95],
+        "y": 0.17
       },
       {
         "kind": "hedge",
@@ -684,14 +895,13 @@
       },
       {
         "kind": "hedge",
-        "a": [-26.2, -25.0],
+        "a": [-15.6, -25.0],
         "b": [-7.2, -25.0],
         "step": 1.0,
         "s": [1.0, 1.0],
         "solid": [0.8, 1.2],
         "confidence": "placeholder"
       },
-
       {
         "kind": "rose",
         "a": [7.0, 22.5],
@@ -733,7 +943,6 @@
         "wobble": 0.15,
         "y": 0.17
       },
-
       {
         "kind": "palm",
         "a": [8.5, -5.3],
@@ -790,7 +999,6 @@
         "s": [1.0, 1.3],
         "confidence": "placeholder"
       },
-
       {
         "kind": "shade",
         "a": [-30.0, 7.8],
@@ -812,6 +1020,56 @@
         "b": [45.0, -10.5],
         "step": 6.3,
         "s": [0.7, 1.05]
+      },
+      {
+        "kind": "topiary",
+        "a": [11.15, -4.75],
+        "b": [32.4, -4.75],
+        "step": 5.3,
+        "s": [1.25, 1.45],
+        "y": 0.17
+      },
+      {
+        "kind": "topiary",
+        "a": [14.25, 4.75],
+        "b": [27.4, 4.75],
+        "step": 6.5,
+        "s": [1.25, 1.45],
+        "y": 0.17
+      },
+      {
+        "kind": "topiary",
+        "a": [-22.25, -4.75],
+        "b": [-11.2, -4.75],
+        "step": 5.5,
+        "s": [1.25, 1.45],
+        "y": 0.17
+      },
+      {
+        "kind": "topiary",
+        "a": [-22.25, 4.75],
+        "b": [-11.2, 4.75],
+        "step": 5.5,
+        "s": [1.25, 1.45],
+        "y": 0.17
+      },
+      {
+        "kind": "dahlia",
+        "a": [7.4, 23.25],
+        "b": [23.0, 23.25],
+        "step": 0.95,
+        "s": [0.9, 1.25],
+        "wobble": 0.15,
+        "y": 0.17
+      },
+      {
+        "kind": "dahlia",
+        "a": [-23.0, 23.25],
+        "b": [-7.4, 23.25],
+        "step": 0.95,
+        "s": [0.9, 1.25],
+        "wobble": 0.15,
+        "y": 0.17
       }
     ],
     "spots": [
@@ -864,7 +1122,6 @@
       { "kind": "rose", "at": [36.0, 5.2], "s": 1.0 },
       { "kind": "rose", "at": [33.4, 7.4], "s": 0.95 },
       { "kind": "rose", "at": [36.1, 9.2], "s": 1.05 },
-      { "kind": "ladypalm", "at": [35.2, 30.2], "s": 0.75, "y": 0.17 },
       { "kind": "fanpalm", "at": [29.0, 32.7], "s": 0.4, "y": 0.45 },
       { "kind": "pot", "at": [30.6, 32.8], "s": 1.0 },
       { "kind": "pot", "at": [31.5, 32.7], "s": 0.9 },
@@ -875,6 +1132,41 @@
         "s": 0.85,
         "y": 0.17,
         "confidence": "placeholder"
+      },
+      {
+        "kind": "cycad",
+        "at": [33.7, 30.5],
+        "s": 0.95,
+        "y": 0.17,
+        "confidence": "estimated"
+      },
+      {
+        "kind": "cycad",
+        "at": [35.7, 30.7],
+        "s": 0.85,
+        "y": 0.17,
+        "confidence": "estimated"
+      },
+      {
+        "kind": "cycad",
+        "at": [40.9, 28.4],
+        "s": 0.95,
+        "y": 0.17,
+        "confidence": "estimated"
+      },
+      {
+        "kind": "umbrella",
+        "at": [20.5, -13.0],
+        "s": 1.05,
+        "y": 0.17,
+        "confidence": "estimated"
+      },
+      {
+        "kind": "umbrella",
+        "at": [-18.0, 12.6],
+        "s": 1.05,
+        "y": 0.17,
+        "confidence": "estimated"
       }
     ],
     "rings": [
@@ -883,6 +1175,22 @@
         "r": 1.75,
         "count": 16,
         "kinds": ["magenta", "petunia"],
+        "s": [0.8, 1.1],
+        "y": 0.17
+      },
+      {
+        "at": [20.5, -13.0],
+        "r": 1.15,
+        "count": 11,
+        "kinds": ["marigold", "dahlia", "petunia"],
+        "s": [0.8, 1.1],
+        "y": 0.17
+      },
+      {
+        "at": [-18.0, 12.6],
+        "r": 1.15,
+        "count": 11,
+        "kinds": ["marigold", "dahlia", "petunia"],
         "s": [0.8, 1.1],
         "y": 0.17
       }
@@ -1006,7 +1314,6 @@
       }
     ]
   },
-
   "outside": {
     "confidence": "placeholder",
     "note": "Invented neighbourhood; only hides the horizon.",
@@ -1015,7 +1322,68 @@
     "houses": { "offset": [25, 34], "step": 19, "chance": 0.7, "seed": 12 },
     "kiosk_shift": [-9.2, 5.9],
     "kiosk_note": "Fresh Friez: campus.json marks its place as a placeholder right in front of the gate opening; drawn about 11 m further west along the wall so the gate stays clear.",
-    "masjid": { "height": 5.2, "dome": 4.2, "minaret": 19 }
+    "masjid_way": {
+      "note": "Campus x,z of the paved strip between the street and the Masjid; `clear` = metres kept free of plants on both sides of the straight line from the gate G-MASJID to the middle of the Masjid.",
+      "confidence": "placeholder",
+      "polygon": [
+        [42.79, -41.68],
+        [45.76, -41.26],
+        [47.95, -56.6],
+        [44.98, -57.03]
+      ],
+      "clear": 2.9
+    },
+    "masjid": { "height": 5.2, "dome": 4.2, "minaret": 19 },
+    "near_houses": {
+      "confidence": "placeholder",
+      "note": "Orange and patterned houses stand close behind the wall at the courts in set3-25; these are plain invented houses in similar colours.",
+      "list": [
+        {
+          "at": [-47.7, 68.6],
+          "yaw": -71.4,
+          "size": [10.5, 9],
+          "floors": 2,
+          "colour": "#d9b28a",
+          "seed": 3
+        },
+        {
+          "at": [-42.9, 80.4],
+          "yaw": -71.4,
+          "size": [11, 9.5],
+          "floors": 3,
+          "colour": "#e0913a",
+          "seed": 4
+        },
+        {
+          "at": [-39.3, 92.5],
+          "yaw": -71.4,
+          "size": [9.5, 9],
+          "floors": 3,
+          "colour": "#c9765a",
+          "seed": 5
+        },
+        {
+          "at": [-36.4, 103.7],
+          "yaw": -71.4,
+          "size": [10, 9],
+          "floors": 2,
+          "colour": "#e6d3b2",
+          "seed": 6
+        }
+      ]
+    }
+  },
+  "keep_out": {
+    "note": "Campus x,z outlines where no walkway or shortcut plant may stand: the hall wing of the open cafe with a small margin (data/details/cafe.json, wings).",
+    "polygons": [
+      [
+        [-40.84, 44.91],
+        [-29.01, 40.85],
+        [-27.22, 46.05],
+        [-39.05, 50.12]
+      ]
+    ],
+    "confidence": "estimated"
   },
   "ground": {
     "note": "Campus x,z outline of the soil this part lays between beds, up to the cafe and courtyard zones of the other agents.",

@@ -224,7 +224,10 @@ export function grandStair(
   };
 }
 
-/** The bottom steps are wider than the flight: extra width per side of the first two. */
+/**
+ * The bottom steps are wider than the flight: extra width per side of the first two.
+ * Only drawn: their edges would stop whoever walks up close to the rail.
+ */
 export const WIDE_STEPS = [0.34, 0.17] as const;
 
 /**
@@ -254,9 +257,6 @@ export function grandStairParts(
     slope = slopeOf(main),
     toe = main.from[1],
     mid = main.from[0];
-  const run = Math.abs(main.to[1] - toe),
-    tread = run / main.risers,
-    rise = (main.y1 - main.y0) / main.risers;
   /** Part of the straight flight between two distances from its foot. */
   const across = (d0: number, d1: number, half: number): Rect => ({
     u0: mid - half,
@@ -268,14 +268,6 @@ export function grandStairParts(
     ...g.decks.map((rect) => ({ rect, top: g.top, thickness: g.thickness })),
     g.landing,
     { rect: hall, top: g.ceiling + 0.2, thickness: 0.2 }, // roof of the hall
-    ...WIDE_STEPS.map((extra, i): Slab => {
-      const top = (i + 1) * rise;
-      return {
-        rect: across((i + 0.5) * tread, 2.6 * tread, main.width / 2 + extra),
-        top: base + top,
-        thickness: top,
-      };
-    }),
   ];
   // Solid below the straight flight, in blocks that stay under its slope.
   const closed = Math.abs(g.closedTo - toe),

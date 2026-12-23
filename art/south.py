@@ -6,6 +6,8 @@ Positions come from campus.json and data/details/south.json. Vehicles are only l
 import pathlib, random, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from kit import *
+from mathutils.bvhtree import BVHTree
+from mathutils.geometry import tessellate_polygon
 
 D = details("south")
 O = Vector(D["frame"]["origin"])
@@ -32,14 +34,32 @@ def place(p, yaw=0.0, y=0.0):
     return Matrix.Translation((p[0], -p[1], y)) @ Matrix.Rotation(yaw, 4, "Z")
 
 
-def flat(mat, pts, y, scale=None):
+def flat(mat, pts, y, scale=None, hole=None):
     """Horizontal surface. `scale` = metres along the car park's u and v that one texture tile covers."""
     pts = [Vector(p) for p in pts]
     area = sum(a.x * b.y - b.x * a.y for a, b in zip(pts, pts[1:] + pts[:1]))
     if area > 0:  # campus z runs down in Blender's top view
         pts.reverse()
+    faces = [tuple(range(len(pts)))]
+    if hole:
+        loops = [[Vector((p.x, -p.y, 0)) for p in loop] for loop in (pts, hole)]
+        pts = pts + list(hole)
+        up = lambda f: (pts[f[1]] - pts[f[0]]).cross(pts[f[2]] - pts[f[0]]) < 0
+        faces = [tuple(f) if up(f) else tuple(f)[::-1] for f in tessellate_polygon(loops)]
     uv = [((p - O).dot(UX) / scale[0], (p - O).dot(VX) / scale[1]) for p in pts] if scale else None
-    add(mat, [(p.x, -p.y, y) for p in pts], [tuple(range(len(pts)))], uv=uv)
+    add(mat, [(p.x, -p.y, y) for p in pts], faces, uv=uv)
+
+
+def letters(mat, text, size, m):
+    """Flat sign lettering, centred, in the local x-y plane of `m`."""
+    cu = bpy.data.curves.new("t", "FONT")
+    cu.body, cu.size, cu.align_x, cu.resolution_u = text, size, "CENTER", 3
+    ob = bpy.data.objects.new("t", cu)
+    scene.collection.objects.link(ob)
+    me = ob.to_mesh()
+    add(mat, [v.co for v in me.vertices], [tuple(p.vertices) for p in me.polygons], m)
+    ob.to_mesh_clear()
+    bpy.data.objects.remove(ob)
 
 
 def inside(p, poly_):
@@ -216,10 +236,29 @@ def court_shelters(quad, spec):
         shelter(q, yaw_of(d) if place((0, 0), yaw_of(d)).to_3x3() @ Vector((0, -1, 0)) @ Vector((n.x, -n.y, 0)) > 0 else yaw_of(-d))
 
 
+# ---------------------------------------------------------------- 0. where the curved car ramp opens the ground (built in 12)
+CR = D["car_ramp"]
+RC, RR, RL = W(CR["uv"]), CR["radius"], CR["levels"]
+
+
+def ramp_at(r, s):
+    """Campus point r metres from the middle of the light well. The place along the ramp, s, counts metres before the
+    turn while it is negative, then degrees round the well, starting in the west and going over south."""
+    a = math.radians(max(s, 0))
+    return RC + (VX * math.sin(a) - UX * math.cos(a)) * r + VX * min(s, 0)
+
+
+EDGE = RR["outer"] + 0.2, RR["inner"] - 0.4  # the ground stops under the copings
+MOUTH = 360 - math.degrees(math.acos(EDGE[1] / EDGE[0]))  # where the circle meets the inner side of the way in
+ramp_hole = [ramp_at(EDGE[0], s) for s in (-CR["approach"], *range(0, int(MOUTH), 5), MOUTH)] + [ramp_at(EDGE[1], -CR["approach"])]
+assert all(inside(p, CR["soil_hole"]) for p in ramp_hole), "car_ramp.soil_hole (used by art/north.py) is smaller than the ramp"
+
 # ---------------------------------------------------------------- 1. open ground, pavers, lawns
-flat("grass_dry", D["base"]["campus"], D["base"]["y"])
+flat("grass_dry", D["base"]["campus"], D["base"]["y"], hole=ramp_hole)
 for e in D["pavers"]["areas"]:
-    flat("carpark", pts_of(e), e.get("y", D["pavers"]["y"]), (2.3, 1.25))
+    flat("carpark", pts_of(e), e.get("y", D["pavers"]["y"]), (1, 1), ramp_hole if e["id"] == "car-park" else None)
+for u0, v0, u1, v1 in D["pavers"]["bands"]["uv"]:  # reddish rows that divide the yard
+    flat("zigzag_red", [W(p) for p in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))], D["pavers"]["y"] + 0.012, (1, 1))
 for e in D["concrete"]["areas"]:
     flat("concrete_pale", pts_of(e), D["concrete"]["y"])
 for e in D["lawns"]["list"]:
@@ -458,6 +497,12 @@ for i in range(n):
     solids.append(solid(p.x, -p.y, 0.12, 0.12, h, 0))
 for t in (-0.92, 0, 0.92):
     tube("galv", m @ Vector((-length / 2 - 0.2, t * deep, h + 0.25 + 0.2 * t)), m @ Vector((length / 2 + 0.2, t * deep, h + 0.25 + 0.2 * t)), 0.025, 5)
+for t in S["lights"]:  # small lights under the middle pipe
+    x = -length / 2 + length * t
+    box("frame", (0.62, 0.14, 0.06), (x, 0, h + 0.2), m)
+    box("lamp", (0.54, 0.09, 0.04), (x, 0, h + 0.155), m)
+    p = m @ Vector((x, 0.5, 0))
+    lamps.append([round(p.x, 2), h, round(-p.y, 2)])
 ribs = int(length / 0.36)
 rows = [[(-length / 2 - 0.3 + (length + 0.6) * i / ribs, t * (deep + 0.15), h + 0.3 + 0.2 * t + (0.022 if i % 2 else 0)) for i in range(ribs + 1)] for t in (-1, 1)]
 k = ribs + 1
@@ -486,6 +531,47 @@ for (u, v), angle, s in zip(G["hinges"], G["open"], (1, -1)):
     wall_solid(a, b, 0.12, h)
     box("cement", (0.42, 0.42, 0.6), (0, 0, 0.3), place(a, yaw_of(UX)))
 
+# ---------------------------------------------------------------- 6b. concrete lane along the south side of block D
+LD = D["lane_d"]
+wall_ = [Vector(p) for p in LD["wall"]]
+LX = (wall_[1] - wall_[0]).normalized()  # along the wall, away from the road
+LN = Vector((-LX.y, LX.x)) * (1 if Vector((-LX.y, LX.x)).y > 0 else -1)  # away from the wall
+lane = lambda t, out: wall_[0] + LX * t + LN * out
+end = (wall_[-1] - wall_[0]).dot(LX)
+rim = [lane(end, LD["wide"]), lane(0, LD["wide"])]
+flat("concrete_pale", [*wall_, *rim], LD["y"])
+for a, b in ((rim[0], rim[1]), (wall_[-1], rim[0]), (rim[1], wall_[0])):
+    bar("cement", a, b, 0.12, 0, LD["y"] + 0.012)
+walk.append({"polygon": [[round(p.x, 3), round(p.y, 3)] for p in [*wall_, *rim]], "y": LD["y"]})
+FE, FR = LD["fence"], LD["frame"]
+for t0, t1 in FE["runs"]:
+    fence([lane(t0, FE["at"]), lane(t1, FE["at"])], FE)
+    n = max(1, round((t1 - t0) / FR["post"]))
+    posts = [lane(t0 + (t1 - t0) * i / n, FR["at"]) for i in range(n + 1)]
+    for p in posts:
+        tube("pipe_teal", (p.x, -p.y, 0), (p.x, -p.y, FR["h"]), 0.034, 7)
+    tube("pipe_teal", (posts[0].x, -posts[0].y, FR["h"]), (posts[-1].x, -posts[-1].y, FR["h"]), 0.034, 7)
+for t in LD["lights"]:  # small lights under the top pipe of the frame: the lane is black at night without them
+    p = lane(t, FR["at"] - 0.05)
+    m = place(p, yaw_of(LX), FR["h"])
+    box("frame", (0.5, 0.14, 0.05), (0, 0, -0.055), m)
+    box("lamp", (0.42, 0.08, 0.04), (0, 0, -0.1), m)
+    p = lane(t, FR["at"] - 0.7)
+    lamps.append([round(p.x, 2), FR["h"], round(p.y, 2)])
+for t in LD["acs"]:
+    FU_ = lane(t, 0.36)
+    D["furniture"]["ac_units"].append({"campus": [FU_.x, FU_.y], "yaw": math.degrees(yaw_of(-LX) - yaw_of(UX))})
+lane_plants = []
+for kind, t, out, s in LD["pits"]:
+    p = lane(t, out)
+    flat("soil", [p + Vector((math.cos(math.tau * k / 14), math.sin(math.tau * k / 14))) * (0.62 if kind == "mango" else 0.55 * s) for k in range(14)], LD["y"] + 0.006)
+    for k in range(1 if kind == "mango" else 3):  # a round bush is three balls grown together
+        q = p + (LX * (0.34 * (k - 1)) + LN * (0.12 if k == 1 else -0.1)) * s if kind != "mango" else p
+        lane_plants.append({"kind": "mango" if kind == "mango" else "ball", "x": round(q.x, 2), "z": round(q.y, 2), "y": round(LD["y"] - (0 if kind == "mango" else 0.22), 2), "s": round(s * (1 if k != 1 else 1.12), 2), "r": round(t * 1.7 + k * 2.1, 2)})
+    if kind != "mango":
+        solids.append(solid(p.x, p.y, 1.1 * s, 0.8 * s, 1.2, yaw_of(LX), 0))
+plants += lane_plants
+
 # ---------------------------------------------------------------- 7. floodlights, bins, AC units, benches, kerb blocks
 FU = D["furniture"]
 for e in FU["floodlights"]:
@@ -501,8 +587,8 @@ for e in FU["floodlights"]:
             t = m @ Matrix.Translation((0.14, y_, z)) @ Matrix.Rotation(math.radians(38), 4, "Y")
             box("frame", (0.2, 0.52, 0.38), (0, 0, 0), t)
             v = [(0.105, a * 0.23, b * 0.16) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-            add("white", v, [(0, 1, 2, 3)], t)
-    q = m @ Vector((0.3, 0, h - 0.15))
+            add("lamp", v, [(0, 1, 2, 3)], t)
+    q = m @ Vector((1.6, 0, FU["floodlight_light"]))  # in the beam, not at the head: from 9 m nothing would reach the grass
     lamps.append([round(q.x, 2), round(q.z, 2), round(-q.y, 2)])
     solids.append(solid(p.x, p.y, 0.6, 0.6, 3, math.radians(e["yaw"])))
 
@@ -544,6 +630,31 @@ for u, v, a in FU["yellow_blocks"]:
         box("yellow" if i % 2 else "frame", (0.45, 0.2, 0.22), (-0.675 + 0.45 * i, 0, 0.11), m)
     solids.append(solid(*W((u, v)), 1.8, 0.2, 0.25, yaw_of(UX) + math.radians(a)))
 
+# ---------------------------------------------------------------- 7b. rope line between car park and lawn, lanterns on the lawn
+RP = D["rope_line"]
+for a, b in RP["runs"]:
+    a, b = W(a), W(b)
+    n = max(1, round((b - a).length / RP["post"]))
+    posts = [a.lerp(b, i / n) for i in range(n + 1)]
+    for p in posts:
+        lathe("cement", [(0.19, 0), (0.19, 0.05), (0.12, 0.11), (0.03, 0.13)], 10, place(p, 0, 0.05))
+        for z0, z1, mat in ((0.12, 0.62, "frame"), (0.62, RP["h"], "yellow")):
+            tube(mat, (p.x, -p.y, z0 + 0.05), (p.x, -p.y, z1 + 0.05), 0.024, 7)
+    for p, q in zip(posts, posts[1:]):
+        for h in RP["ropes"]:
+            pipe("cream", [(p.x + (q.x - p.x) * t, -(p.y + (q.y - p.y) * t), 0.05 + h - RP["sag"] * 4 * t * (1 - t)) for t in (k / 6 for k in range(7))], 0.013, 4)
+    d = (b - a).normalized() * 0.15
+    wall_solid(a - d, b + d, 0.3, RP["h"])
+LT = D["lanterns"]
+for e in LT["uv"]:  # the same post as the kerb lanterns of the main road (art/north.py)
+    p = W(e)
+    m = place(p, 0, LT["y"])
+    lathe("iron", [(0, 0), (.17, 0), (.17, .1), (.12, .14), (.11, .42), (.075, .5), (.06, .56), (.045, .62), (.04, 1.5), (.055, 1.52), (.055, 1.56), (.036, 1.6), (.032, 2.72), (.055, 2.75), (.055, 2.8), (.03, 2.84)], 8, m)
+    lathe("lamp", [(0, 2.84), (.075, 2.85), (.125, 2.98), (.135, 3.12), (.1, 3.24), (0, 3.25)], 10, m)
+    lathe("iron", [(.15, 3.2), (.15, 3.23), (.07, 3.32), (.025, 3.36), (.02, 3.44), (0, 3.46)], 10, m)
+    lamps.append([round(p.x, 2), round(LT["y"] + 3.05, 2), round(p.y, 2)])
+    solids.append(solid(p.x, p.y, 0.34, 0.34, 3.2, 0, LT["y"]))
+
 # ---------------------------------------------------------------- 8. book and photocopy shop
 K = D["kiosk"]
 k0, k1, k2, k3 = (Vector(p) for p in sorted(AREAS[K["area"]], key=lambda p: p[1]))
@@ -580,14 +691,7 @@ for row in range(3):
 box("white", (0.62, 0.5, 0.42), (ox0 + 0.6, fy - 0.42, 1.24), m)
 box("frame", (0.62, 0.46, 0.05), (ox0 + 0.6, fy - 0.42, 1.48), m)
 box("sign", (w - 0.5, 0.06, 0.6), (0, fy + 0.02, 2.85), m)
-cu = bpy.data.curves.new("t", "FONT")
-cu.body, cu.size, cu.align_x, cu.resolution_u = K["sign"], 0.34, "CENTER", 1
-ob = bpy.data.objects.new("t", cu)
-scene.collection.objects.link(ob)
-me = ob.to_mesh()
-add("white", [v.co for v in me.vertices], [tuple(p.vertices) for p in me.polygons], m @ Matrix.Translation((0, fy + 0.06, 2.73)) @ Matrix.Rotation(math.pi, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "X"))
-ob.to_mesh_clear()
-bpy.data.objects.remove(ob)
+letters("white", K["sign"], 0.34, m @ Matrix.Translation((0, fy + 0.06, 2.73)) @ Matrix.Rotation(math.pi, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "X"))
 box("cement", (w + 0.4, 1.1, 0.14), (0, fy + 0.55, 0.07), m)
 q = [m @ Vector(p) for p in ((-w / 2 - 0.2, fy, 0), (w / 2 + 0.2, fy, 0), (w / 2 + 0.2, fy + 1.1, 0), (-w / 2 - 0.2, fy + 1.1, 0))]
 walk.append({"polygon": [[round(p.x, 2), round(-p.y, 2)] for p in q], "y": 0.14})
@@ -627,8 +731,10 @@ for g in P["groups"]:
     for i, p in enumerate(spots):
         plants.append({"kind": g["kind"], "x": round(p.x, 2), "z": round(p.y, 2), "s": round(pr.uniform(*g["s"]), 2), "r": round(pr.uniform(0, 6.28), 2), **({"y": g["y"]} if "y" in g else {})})
         if "clump" in g and i % g["clump"][0] == 0:
-            plants[-1]["kind"], plants[-1]["s"] = g.get("middle", (g["kind"], round(g["s"][1] * 1.2, 2)))
+            plants[-1]["s"] = round(g["s"][1] * 1.2, 2)
             solids.append(solid(p.x, p.y, 0.6, 0.6, 1.2, 0, 0.17))
+        if "solid" in g:  # a dense shrub: [width, height] of the box nobody walks through
+            solids.append(solid(p.x, p.y, g["solid"][0], g["solid"][0], g["solid"][1], 0, max(g.get("y", 0), 0)))
         trunks.append(p)
         if g.get("pit"):
             # Small kerbed pit in the pavers.
@@ -702,6 +808,400 @@ for row in D["bikes"]["rows"]:
         part = run[k:k + 14]
         s = (pb - pa).normalized() * 0.3
         wall_solid(part[0] - s, part[-1] + s, 1.85, 1.1)
+
+lr = random.Random(LD.get("seed", 4))
+for t0, t1 in LD["bikes"]:  # noses to the wall of block D, leaning the same way
+    n = int((t1 - t0) / 0.72)
+    for i in range(n + 1):
+        if lr.random() < 0.86:
+            park("bike", lr.choices(list(D["bikes"]["colours"]), list(D["bikes"]["colours"].values()))[0], lane(t0 + (t1 - t0) * i / n, 1.12 + lr.uniform(-0.1, 0.1)), yaw_of(-LN) + 0.3 + lr.gauss(0, 0.06), LD["y"])
+    wall_solid(lane(t0 - 0.3, 1.12), lane(t1 + 0.3, 1.12), 1.85, 1.1)
+
+# ---------------------------------------------------------------- 12. curved car ramp to the basements of block F
+# Walls, decks and copings carry baked light in their vertices: sky light that finds its way down, plus the warm lamps of
+# the lower turn. The materials are the ones block F uses (src/realism/facade-materials.ts).
+SPEC["wall_f"] = (None, 1, (0.7, 0.6, 0.46), 0.86, 0.0)
+SPEC["steel_f"] = (None, 1, (0.6, 0.6, 0.6), 0.3, 1.0)
+SMOOTH.add("steel_f")
+STAGE = {}  # material -> [verts, faces, uv per vert, own colour per vert]
+R_IN, R_OUT, SLAB, BEAM, LEDGE = RR["inner"], RR["outer"], 0.42, 1.3, 0.42
+
+
+def lin(code):
+    c = [int(code[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    return Vector([v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c])
+
+
+CREAM_, LEDGE_, COPING_, KERB_, FLOOR_, SOFFIT_ = (lin(c) for c in ("d6c9b3", "9a9284", "b5ac9c", "dfdbcd", "a59d8b", "cfc4ae"))
+
+
+def grain(x, y, seed=0):
+    """Smooth value noise, 0..1."""
+    def h(i, j):
+        n = math.sin(i * 127.1 + j * 311.7 + seed * 74.7) * 43758.5453
+        return n - math.floor(n)
+    i, j = math.floor(x), math.floor(y)
+    f, g = x - i, y - j
+    f, g = f * f * (3 - 2 * f), g * g * (3 - 2 * g)
+    return (h(i, j) * (1 - f) + h(i + 1, j) * f) * (1 - g) + (h(i, j + 1) * (1 - f) + h(i + 1, j + 1) * f) * g
+
+
+def stains(x, y, seed=0):
+    return sum(grain(x * k, y * k, seed + k) * w for k, w in ((0.55, 0.45), (1.6, 0.3), (4.3, 0.25)))
+
+
+def lane_colour(p, off):
+    """Trowelled concrete, green-grey: soft stains, darker where wheels run and oil drips. off = metres from the studs."""
+    k = stains(p.x, p.y, 1)
+    c = lin("6c675a").lerp(lin("979080"), min(1, max(0, (k - 0.3) * 2.2)))
+    wheels = max(math.exp(-((abs(abs(off) - 1.35) - 0.72) / 0.2) ** 2) * 0.2, math.exp(-((abs(off) - 1.35) / 0.3) ** 2) * 0.12)
+    dust = max(0, abs(off) - 2.2) * 0.35  # swept to both sides
+    return (c * (1 - wheels * (0.5 + grain(p.x * 0.4, p.y * 0.4, 7)))).lerp(lin("a8a294"), min(0.5, dust))
+
+
+def sheet(mat, rows, colour, uv, flip=False):
+    """Grid of Blender points that shades smoothly. colour and uv: one value or a function of (row, column)."""
+    v, f, t, c = STAGE.setdefault(mat, [[], [], [], []])
+    base, n = len(v), len(rows[0])
+    for i, row in enumerate(rows):
+        for j, p in enumerate(row):
+            v.append(Vector(p))
+            t.append(uv(i, j))
+            c.append(colour(i, j) if callable(colour) else colour)
+    for i in range(len(rows) - 1):
+        for j in range(n - 1):
+            q = [base + i * n + j, base + i * n + j + 1, base + (i + 1) * n + j + 1, base + (i + 1) * n + j]
+            f.append(q[::-1] if flip else q)
+
+
+GRADE = (RL["b1"] - RL["b2"]) / (math.tau * (R_IN + R_OUT) / 2)  # one turn = one basement storey
+BEND = 2 * (-CR["barrier"] - (RL["start"] - RL["turn"]) / GRADE)  # metres from level ground to the full slope
+
+
+def ramp_y(s):
+    if s < 0:
+        t = max(0, s - CR["barrier"])
+        return RL["start"] - GRADE * (t * t / 2 / BEND if t < BEND else t - BEND / 2)
+    return max(RL["b2"], RL["turn"] - (RL["b1"] - RL["b2"]) * s / 360)
+
+
+ramp_in = lambda s: R_IN - CR["taper"] * min(1, max(0, s - 180) / 180)
+ledge_at = lambda s: 0.75 - 0.25 * min(1, max(0, s - 180) / 180)
+run = lambda s: s if s < 0 else math.radians(s) * (R_IN + R_OUT) / 2  # metres along the middle of the lanes
+at3 = lambda r, s, y: Vector((ramp_at(r, s).x, -ramp_at(r, s).y, y))
+
+
+def stops(s0, s1, fine=1):
+    """Cross-sections between two places: every 0.8 m on the straight, every 5 degrees in the turn (or `fine` times as many)."""
+    out = [s0]
+    if s0 < 0:
+        end = min(s1, 0)
+        k = max(1, round((end - s0) / 0.8 * fine))
+        out += [s0 + (end - s0) * i / k for i in range(1, k + 1)]
+    if s1 > 0:
+        a = max(s0, 0)
+        k = max(1, math.ceil((s1 - a) / 5 * fine - 1e-6))
+        out += [a + (s1 - a) * i / k for i in range(1, k + 1)]
+    return out
+
+
+def sweep(s0, s1, profile, looks):
+    """Pulls a cross-section along the ramp. profile(s) lists (radius, height); looking along the line drawn, the solid lies
+    to its right. looks: (material, colour) per piece, None leaves it open."""
+    places = stops(s0, s1)
+    lines = [profile(s) for s in places]
+    along = 0.0
+    for k, look in enumerate(looks):
+        size = max(math.dist(l[k], l[k + 1]) for l in lines)
+        if look:
+            n = max(1, math.ceil(size / (0.28 if size < 1.1 else 0.7)))
+            rows = [[at3(l[k][0] + (l[k + 1][0] - l[k][0]) * j / n, s, l[k][1] + (l[k + 1][1] - l[k][1]) * j / n) for j in range(n + 1)] for s, l in zip(places, lines)]
+            mat, colour = look  # rough render: strokes along the fall of the wall
+            sheet(mat, rows, colour, lambda i, j: (run(places[i]) * lines[i][k][0] / 8.7, (along + size * j / n) * 0.42))
+        along += size
+
+
+W_ = "wall_f"
+TOP = CR["wall"]
+
+
+def edge_beam(s):
+    """Inner edge of a deck: beam, ledge and coping, drawn from below up to the lane."""
+    r, y, d = ramp_in(s), ramp_y(s), ledge_at(s)
+    return [(r - 0.5 - LEDGE, y - d), (r - 0.5, y - d), (r - 0.5, y + 0.05), (r - 0.54, y + 0.05), (r - 0.54, y + 0.12), (r, y + 0.12), (r, y)]
+
+
+EDGE_LOOK = [(W_, LEDGE_), (W_, CREAM_), (W_, COPING_), (W_, COPING_), (W_, COPING_), (W_, COPING_)]
+under = lambda s: [(R_OUT, ramp_y(s) - SLAB), (ramp_in(s) - 0.4, ramp_y(s) - SLAB), (ramp_in(s) - 0.4, ramp_y(s) - BEAM), (ramp_in(s) - 0.5 - LEDGE, ramp_y(s) - BEAM)]
+G0, WELL = CR["gallery"], RL["well"]
+sweep(CR["barrier"], G0, lambda s: under(s) + edge_beam(s), [(W_, SOFFIT_), (W_, SOFFIT_), (W_, SOFFIT_), (W_, CREAM_), *EDGE_LOOK])
+sweep(-CR["approach"], CR["barrier"], edge_beam, EDGE_LOOK)
+down = lambda s: [(ramp_in(s) - 0.5 - LEDGE, WELL)] + edge_beam(s)
+sweep(G0, 360, down, [(W_, CREAM_), *EDGE_LOOK])
+
+
+def lanes(s0, s1, fine):
+    """The two lanes with a casting joint across them every 4.5 m."""
+    places, mid = stops(s0, s1, fine), (R_IN + R_OUT) / 2
+    n = 9 * fine
+    r_at = lambda s, j: ramp_in(s) + (R_OUT - ramp_in(s)) * j / n
+    rows = [[at3(r_at(s, j), s, ramp_y(s)) for j in range(n + 1)] for s in places]
+    sheet(W_, rows, lambda i, j: lane_colour(rows[i][j], r_at(places[i], j) - mid), lambda i, j: rows[i][j].xy)
+    for k in range(int(run(s0) // 4.5) + 1, int(run(s1) // 4.5) + 1):
+        s = k * 4.5 if k < 0 else math.degrees(k * 4.5 / mid)
+        t = s + (0.014 if s < 0 else math.degrees(0.014 / mid))
+        sheet(W_, [[at3(r_at(q, j), q, ramp_y(q) + 0.006) for j in range(n + 1)] for q in (s, t)], lin("57534a"), lambda i, j: (i, j))
+
+
+lanes(-CR["approach"], 360, 2)
+
+# Outer wall with a painted kerb at its foot; above ground it ends in a low parapet. Open where the ramp passes B1.
+half = math.degrees(math.asin(CR["door"]["w"] / 2 / R_OUT))
+kerb_ = lambda s: [(R_OUT - 0.18, ramp_y(s)), (R_OUT - 0.18, ramp_y(s) + 0.07), (R_OUT, ramp_y(s) + 0.07)]
+KERB_LOOK = [(W_, KERB_), (W_, KERB_)]
+parapet = [(R_OUT, TOP - 0.08), (R_OUT - 0.03, TOP - 0.08), (R_OUT - 0.03, TOP), (R_OUT + 0.38, TOP), (R_OUT + 0.38, TOP - 0.08), (R_OUT + 0.34, TOP - 0.08), (R_OUT + 0.34, 0)]
+PARAPET_LOOK = [(W_, COPING_)] * 5 + [(W_, CREAM_)]
+for a, b in ((-CR["approach"], 180 - half), (180 + half, MOUTH)):
+    sweep(a, b, lambda s: kerb_(s) + parapet, [*KERB_LOOK, (W_, CREAM_), *PARAPET_LOOK])
+head = CR["door"]["head"]
+sweep(180 - half, 180 + half, lambda s: [(R_OUT + 0.3, head), (R_OUT, head)] + parapet, [(W_, SOFFIT_), (W_, CREAM_), *PARAPET_LOOK])
+bridge = lambda s: ramp_y(min(0, max(-CR["approach"], R_OUT * math.sin(math.radians(s))))) - SLAB
+sweep(MOUTH, 360, lambda s: kerb_(s) + [(R_OUT, bridge(s))], [*KERB_LOOK, (W_, CREAM_)])
+
+# Lower turn: under the first one down to B2, then level behind the well.
+END = 360 + G0
+sweep(360, END, lambda s: down(s) + [(R_OUT, ramp_y(s)), (R_OUT, ramp_y(s - 360) - SLAB)], [(W_, CREAM_), *EDGE_LOOK, None, (W_, SOFFIT_)])
+lanes(360, END, 1)
+zs = [RL["b2"] + (ramp_y(G0) - SLAB - RL["b2"]) * j / 3 for j in range(4)]
+rs = [ramp_in(END) - 0.5 + (R_OUT - ramp_in(END) + 0.5) * i / 8 for i in range(9)]
+sheet(W_, [[at3(r, G0, z) for z in zs] for r in rs], SOFFIT_, lambda i, j: (rs[i], zs[j] * 0.42), True)
+
+# Way into B1: a short tunnel under the paving with a roller shutter at its end.
+DR = CR["door"]
+qs = [-DR["w"] / 2 + DR["w"] * i / 6 for i in range(7)]
+
+
+def tunnel(q, d, y=None):
+    """d metres behind the outer wall, q metres to the side. Without y: a point of the floor."""
+    a = 180 - math.degrees(math.asin(q / R_OUT))
+    out = -R_OUT * math.cos(math.radians(a))
+    p = RC + UX * (out + d * (R_OUT + DR["deep"] - out) / DR["deep"]) + VX * q
+    return Vector((p.x, -p.y, y if y is not None else ramp_y(a) + (RL["b1"] - ramp_y(a)) * min(1, d / 2)))
+
+
+ds = [DR["deep"] * i / 5 for i in range(6)]
+sheet(W_, [[tunnel(q, d) for d in ds] for q in qs], FLOOR_, lambda i, j: (qs[i], ds[j]), True)
+sheet(W_, [[tunnel(q, d, head) for d in ds] for q in qs], SOFFIT_, lambda i, j: (qs[i], ds[j]))
+for q, side in ((qs[0], False), (qs[-1], True)):
+    sheet(W_, [[tunnel(q, d).lerp(tunnel(q, d, head), k / 3) for k in range(4)] for d in ds], CREAM_, lambda i, j: (ds[i], j * 0.29), side)
+rib = [(RL["b1"] + (head - RL["b1"]) * k / 26, 0.03 * (k % 2)) for k in range(27)]
+sheet(W_, [[tunnel(q, DR["deep"] - 0.15 - o, z) for z, o in rib] for q in (qs[0], 0, qs[-1])], lin("8b9094"), lambda i, j: (i, j), True)
+
+# Concrete fins that lean into the well, from the coping of the first turn down to its floor.
+FN = CR["fins"]
+foot = RR["well"] - 0.35
+fin_places = [FN["first"] + FN["every"] * i for i in range(int(360 / FN["every"]))]
+for s in fin_places:
+    y1, r1 = ramp_y(s) + 0.115, ramp_in(s) - 0.54
+    a = math.radians(s)
+    out, side = VX * math.sin(a) - UX * math.cos(a), VX * math.cos(a) + UX * math.sin(a)
+    P3 = lambda r, w, y: Vector(((RC + out * r + side * w).x, -(RC + out * r + side * w).y, y))
+    n = 8
+    front = lambda t: foot + (r1 - FN["d"] - foot) * t
+    back = lambda t: RR["well"] + 0.12 + (r1 + 0.02 - RR["well"] - 0.12) * t
+    high = [WELL + (y1 - WELL) * k / n for k in range(n + 1)]
+    w = FN["w"] / 2
+    sheet(W_, [[P3(front(k / n), q, high[k]) for q in (-w, 0, w)] for k in range(n + 1)], CREAM_, lambda i, j: (s + j * 0.45, high[i] * 0.42), True)
+    sheet(W_, [[P3(back(k / n), q, high[k]) for q in (-w, w)] for k in range(n + 1)], SOFFIT_, lambda i, j: (s + j * 0.9, high[i] * 0.42))
+    for q, turned in ((-w, False), (w, True)):
+        sheet(W_, [[P3(f(k / n), q, high[k]) for f in (front, back)] for k in range(n + 1)], CREAM_, lambda i, j: (s + j * 0.55, high[i] * 0.42), turned)
+    sheet(W_, [[P3(f(1), q, y1) for f in (front, back)] for q in (-w, w)], LEDGE_, lambda i, j: (i, j))
+
+# Floor of the light well: old damp concrete with pale scum, and a white line round its edge.
+cells = [RR["well"] * 1.05 * (i / 20 - 1) for i in range(41)]
+
+
+def well_colour(i, j):
+    x, y = cells[i], cells[j]
+    k = stains(x * 2.1 + 9, y * 2.1, 3) * 0.75 + 0.25 * grain(x * 5, y * 5, 4)
+    pale = min(1, max(0, (k - 0.4) * 4.5))
+    rim = min(1, max(0, math.hypot(x, y) / RR["well"] - 0.78) * 4.5)  # dirt gathers along the wall
+    return lin("7a756a").lerp(lin("b4ae9f"), pale) * (1 - 0.35 * rim * (0.4 + 0.6 * grain(x * 2, y * 2, 6)))
+
+
+sheet(W_, [[Vector((RC.x + x, -RC.y + y, WELL)) for y in cells] for x in cells], well_colour, lambda i, j: (cells[i], cells[j]), True)
+sheet(W_, [[at3(r, j * 5, WELL + 0.012) for j in range(73)] for r in (RR["well"] - 0.07, RR["well"] + 0.05)], lin("e4e2da"), lambda i, j: (i, j), True)
+
+# Light: rays towards the sky and to the warm lamps under the first turn.
+BELOW = [(at3(8.4, s, ramp_y(s) - SLAB - 0.12), 1.0) for s in range(8, G0, 24)]
+BELOW += [(tunnel(0, DR["deep"] - 1.2, head - 0.1), 0.5)]
+tree_v, tree_f = [], []
+for v, f, _, _ in STAGE.values():
+    tree_f += [[i + len(tree_v) for i in q] for q in f]
+    tree_v += v
+k = len(tree_v)
+tree_v += [Vector((p.x, -p.y, 0.05)) for p in ramp_hole] + [Vector((p.x, -p.y, 0.05)) for p in grown(ramp_hole, 9)]
+m = len(ramp_hole)
+tree_f += [[k + i, k + (i + 1) % m, k + m + (i + 1) % m, k + m + i] for i in range(m)]
+tree = BVHTree.FromPolygons(tree_v, tree_f)
+RAYS = []
+for i in range(56):  # evenly spread over a half sphere, more towards the normal
+    r, a = math.sqrt((i + 0.5) / 56), i * 2.399963
+    RAYS.append((r * math.cos(a), r * math.sin(a), math.sqrt(1 - r * r)))
+
+
+def bake(v, f, own):
+    normals = [Vector() for _ in v]
+    for q in f:
+        n = (v[q[1]] - v[q[0]]).cross(v[q[2]] - v[q[0]]) + (v[q[2]] - v[q[0]]).cross(v[q[3]] - v[q[0]])
+        for i in q:
+            normals[i] += n
+    out = []
+    for p, n, c in zip(v, normals, own):
+        n = n.normalized()
+        x = n.orthogonal().normalized()
+        y, o = n.cross(x), p + n * 0.03
+        sky = near = 0.0
+        for a, b, h in RAYS:
+            d = x * a + y * b + n * h
+            hit = tree.ray_cast(o, d, 30)
+            if hit[0] is None:
+                sky += 1 if d.z > -0.05 else 0.35
+            else:
+                near += min(1, hit[3] / 5)  # light that comes back from walls
+        light = 0.1 + 0.9 * ((sky + 0.38 * near) / len(RAYS)) ** 0.85
+        warm = 0.0
+        for q, power in BELOW:
+            d = q - o
+            far = d.length
+            if far < 9 and d.dot(n) > 0 and tree.ray_cast(o, d / far, far - 0.1)[0] is None:
+                warm += power * d.dot(n) / far / (far * far + 0.8)
+        warm = min(2.2, warm * 9)
+        out.append((min(1, c.x * (light + warm)), min(1, c.y * (light + warm * 0.7)), min(1, c.z * (light + warm * 0.22))))
+    return out
+
+
+for name, (v, f, t, own) in STAGE.items():
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([tuple(p) for p in v], [], f)
+    me.uv_layers.new(name="UVMap").data.foreach_set("uv", [c for q in me.loops for c in t[q.vertex_index]])
+    light = me.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
+    light.data.foreach_set("color", [c for q in bake(v, f, own) for c in (*q, 1.0)])
+    look = material(name)
+    nodes = look.node_tree.nodes  # the exporter keeps vertex colours that a material uses
+    read = nodes.new("ShaderNodeVertexColor")
+    read.layer_name = "Color"
+    look.node_tree.links.new(read.outputs[0], next(n for n in nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"])
+    me.shade_smooth()
+    me.materials.append(look)
+    scene.collection.objects.link(bpy.data.objects.new(name, me))
+
+
+# Steel rails: along the inner coping all the way down, and on the parapet round the opening.
+def rail(s0, s1, radius, base):
+    RA = CR["rail"]
+    line = stops(s0, s1)
+    for h, r, n in ((RA["h"], 0.026, 6), *((b, 0.0085, 4) for b in RA["bars"])):
+        pipe("steel_f", [at3(radius(s), s, base(s) + h) for s in line], r, n)
+    s = s0 + 0.05
+    while s < s1:
+        p = at3(radius(s), s, base(s))
+        tube("steel_f", p, p + Vector((0, 0, RA["h"])), 0.021, 6)
+        ring("steel_f", p, 0, 0.055, 0, 0.018, 8)
+        left = RA["post"] - (min(RA["post"], -s) if s < 0 else 0)
+        s = (s + RA["post"] if s < 0 and not left else max(s, 0) + math.degrees(left / radius(s)))
+
+
+rail(-CR["approach"] + 0.35, END - 3, lambda s: ramp_in(s) - 0.25, lambda s: ramp_y(s) + 0.12)
+rail(-CR["approach"] + 0.35, MOUTH - 1, lambda s: R_OUT + 0.17, lambda s: TOP)
+
+
+# Paint and studs on the lanes.
+def on_lane(mat, shape, s, r, y=0.012):
+    """Paint given in metres (along the ramp, to the outside) round one place."""
+    turn = lambda a: s + (a if s < 0 else math.degrees(a / r))
+    add(mat, [at3(r + b, turn(a), ramp_y(turn(a)) + y) for a, b in shape], [tuple(range(len(shape)))])
+
+
+MID = (R_IN + R_OUT) / 2
+s = CR["barrier"] + 0.9
+while s < 330:
+    f = CR["studs"] if s < 0 else math.degrees(CR["studs"] / MID)
+    a = math.radians(max(0, s))
+    p, m = at3(MID, s, ramp_y(s)), Matrix.Rotation(-math.atan2((VX * math.cos(a) + UX * math.sin(a)).y, (VX * math.cos(a) + UX * math.sin(a)).x), 4, "Z")
+    v = [(x * k, y * k, z) for z, k in ((0, 1), (0.026, 0.6)) for x, y in ((-0.055, -0.06), (0.055, -0.06), (0.055, 0.06), (-0.055, 0.06))]
+    add("yellow", v, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)], Matrix.Translation(p) @ m)
+    s += f
+for s in CR["arrows"]:
+    for k in range(4):
+        on_lane("yellow", [(-1.2 + k * 0.36, -0.1), (-1.2 + k * 0.36, 0.1), (-0.84 + k * 0.36, 0.1), (-0.84 + k * 0.36, -0.1)], s, (R_IN + MID) / 2)
+    on_lane("yellow", [(0.24, -0.34), (0.24, 0.34), (1.1, 0.0)], s, (R_IN + MID) / 2)
+on_lane("line", [(-0.12, -2.5), (-0.12, 2.5), (0.12, 2.5), (0.12, -2.5)], CR["barrier"] - 0.6, MID)
+
+
+# Way in: striped piers, a lowered barrier, a sign and a height bar over the door to B1.
+def on_ramp(r, s, y, turn=0.0):
+    p = at3(r, s, y)
+    return Matrix.Translation(p) @ Matrix.Rotation(yaw_of(UX) + turn, 4, "Z")
+
+
+for r in (R_IN - 0.25, R_OUT + 0.17):
+    m = on_ramp(r, -CR["approach"], 0)
+    for k in range(5):
+        box("yellow" if k % 2 else "frame", (0.44, 0.44, 0.16), (0, 0, 0.08 + 0.16 * k), m)
+    box("cream", (0.44, 0.44, 0.46), (0, 0, 1.03), m)
+    box("galv", (0.54, 0.54, 0.07), (0, 0, 1.295), m)
+gate = CR["barrier"]
+m = on_ramp(R_OUT - 0.36, gate, ramp_y(gate))
+box("yellow", (0.34, 0.4, 0.98), (0, 0, 0.49), m)
+box("frame", (0.38, 0.44, 0.06), (0, 0, 1.01), m)
+box("frame", (0.3, 0.012, 0.3), (0, 0.205, 0.62), m)
+length = R_OUT - 0.36 - R_IN - 0.18
+for k in range(9):
+    box("maroon" if k % 2 == 0 else "white", (length / 9, 0.05, 0.1), (0.2 + length * (k + 0.5) / 9, 0.27, 0.86), m)
+box("frame", (0.5, 0.05, 0.2), (-0.12, 0.27, 0.86), m)
+for k in (0.33, 0.66):  # hanging reflectors under the boom
+    box("white", (0.05, 0.02, 0.42), (0.2 + length * k, 0.27, 0.62), m)
+tube("galv", m @ Vector((length + 0.12, 0.27, 0)), m @ Vector((length + 0.12, 0.27, 0.82)), 0.035, 7)
+m = on_ramp(R_OUT + 0.9, -CR["approach"] - 0.1, 0)
+for x in (-0.55, 0.55):
+    tube("galv", m @ Vector((x, 0, 0)), m @ Vector((x, 0, 2.5)), 0.035, 7)
+box("sign", (1.5, 0.05, 0.86), (0, 0.05, 2.05), m)
+turned = m @ Matrix.Translation((0, 0.08, 0)) @ Matrix.Rotation(math.pi, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "X")
+letters("white", "P", 0.62, turned @ Matrix.Translation((0, 2.02, 0)))
+letters("white", CR["sign"], 0.15, turned @ Matrix.Translation((0, 1.74, 0)))
+box("frame", (1.3, 0.24, 0.05), (0, 0.12, 2.62), m)  # light over the sign: without it the way in is black at night
+box("lamp", (1.1, 0.1, 0.05), (0, 0.17, 2.575), m)
+q = m @ Vector((0, 0.9, 2.75))
+lamps.append([round(q.x, 2), round(q.z, 2), round(-q.y, 2)])
+for k in range(10):
+    p, q = (at3(R_OUT - 0.1, 180 + half * (0.2 * (k + d) - 1) * 0.96, head - 0.12) for d in (0, 1))
+    tube("yellow" if k % 2 else "frame", p, q, 0.05, 7)
+
+# Lamps: battens under the first turn, small wall lights along the upper lane.
+for q, power in BELOW:
+    a = yaw_of(VX) if power < 1 else math.atan2(-(RC - Vector((q.x, -q.y))).y, (RC - Vector((q.x, -q.y))).x) + math.pi / 2
+    box("lamp", (1.2, 0.11, 0.06), (0, 0, 0.05), Matrix.Translation(q) @ Matrix.Rotation(a, 4, "Z"))
+for s in (20, 62, 104, 146, 214, 256):
+    a = math.radians(s)
+    m = Matrix.Translation(at3(R_OUT - 0.05, s, -0.12)) @ Matrix.Rotation(yaw_of(VX * math.sin(a) - UX * math.cos(a)), 4, "Z")
+    box("frame", (0.1, 0.3, 0.16), (0, 0, 0), m)
+    box("lamp", (0.03, 0.24, 0.1), (-0.06, 0, 0), m)
+lamps += [[round(p.x, 2), round(p.z, 2), round(-p.y, 2)] for p in
+          [at3(8, s + 360, ramp_y(s) - SLAB - 0.5) for s in CR["lamps"]["below"]] + [at3(R_OUT - 0.6, s, -0.15) for s in CR["lamps"]["above"]]]
+
+# Nobody walks in or falls in: boxes fill the whole opening (ten strips through the middle make a round shape).
+far = R_OUT + 0.42
+for k in range(10):
+    solids.append(solid(RC.x, RC.y, 2 * far, 2 * far * math.tan(math.pi / 20), 2.3, yaw_of(UX) + math.pi * k / 10))
+wide = R_IN - 0.55
+c = ramp_at((far + wide) / 2, gate / 2)
+solids.append(solid(c.x, c.y, far - wide, -gate, 2.3, yaw_of(UX)))
+for r in (R_IN - 0.25, R_OUT + 0.17):
+    wall_solid(ramp_at(r, -CR["approach"] - 0.25), ramp_at(r, gate), 0.54, 1.35)
+c = ramp_at(R_OUT + 0.9, -CR["approach"] - 0.1)
+solids.append(solid(c.x, c.y, 1.3, 0.2, 2.5, yaw_of(UX)))
+print("RESULT ramp", sum(len(f) * 2 for _, f, _, _ in STAGE.values()), "triangles in walls and decks; middle", round(RC.x, 2), round(RC.y, 2), "opening", [[round(p.x, 1), round(p.y, 1)] for p in ramp_hole[::6]])
 
 bikes = sum(v["kind"] == "bike" for v in vehicles)
 print("RESULT vehicles", len(vehicles) - bikes, "cars", bikes, "bikes", len(plants), "plants", len(solids), "solids", len(walk), "walk")

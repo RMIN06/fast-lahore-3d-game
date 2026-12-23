@@ -9,9 +9,10 @@ Register a student, step out onto the campus and live one day of student life: c
 ## What is in the game
 
 - **The campus outdoors:** the garden by Gate-5, the central gardens, the open cafe, the sports ground, the parking and six blocks, with trees, flowers, grass, pools and lamps.
-- **Inside the blocks:** corridors, stairs, classrooms, labs, the library, the auditorium and other rooms, with furniture and doors you can use.
-- **Day and night:** the sun, sky, shadows and lamps follow the game clock. One real minute is one game hour at normal speed.
-- **People:** students, teachers, guards and staff who follow a daily schedule. All of them are invented.
+- **Inside the blocks:** corridors, stairs, classrooms, labs, offices, prayer areas, washrooms, the library, the auditorium and the large cafe of the F block, with furniture and doors you can use.
+- **Real time:** the campus shows the time and weekday it is in Lahore right now, wherever you are. The sun, sky, shadows and lamps follow it. You can also choose a fast day of 24 minutes.
+- **Real weather:** with real time comes the real weather in Lahore: clouds, fog, rain, thunder and wind. On the fast day you choose the weather.
+- **People:** students, teachers, guards and staff who follow a daily schedule, keep to the paths and go indoors when it rains. All of them are invented.
 - **Tasks:** attend a class, borrow a book, submit an assignment, eat at a cafe, meet a friend and more. Finished tasks are not saved and there are no points or levels.
 - **Mini-games:** futsal, cricket (batting), basketball, badminton, table tennis, chess, ludo, a library book hunt, a lab debugging puzzle and a class quiz.
 - **Sound:** made in the browser by code. There are no recordings.
@@ -19,20 +20,28 @@ Register a student, step out onto the campus and live one day of student life: c
 ### How close is it to the real campus?
 
 The site plan is traced from OpenStreetMap and Esri satellite imagery. The buildings and gardens were modelled in Blender while looking at photos.
-Many details are guesses: room layouts, furniture, heights, timetables, opening hours, shop signs and menus.
+Many details are guesses: room layouts, furniture, heights, timetables, opening hours, shop signs, menus and the place of a few outdoor things, such as the car ramp.
 Open points are listed in [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md).
+
+## What you need to play
+
+- A desktop or laptop computer with a keyboard and a mouse. Phones, tablets and gamepads are not supported.
+- An up-to-date Chrome, Edge or Firefox with WebGL 2 and hardware acceleration turned on. If 3D graphics cannot start, the game says so.
+- An internet connection for the first download (under 40 MB) and for the real weather. Without weather news the campus shows a usual day of the season.
+
+You need no account. Your student, your place on campus and your settings stay in your own browser.
 
 ## Run it on your computer
 
-You need [Node.js](https://nodejs.org) 20.19 or newer (on version 22: 22.12 or newer), and a browser with WebGL and hardware acceleration turned on.
+You need [Node.js](https://nodejs.org) 20.19 or newer (on version 22: 22.12 or newer), and a browser that can run the game (see [What you need to play](#what-you-need-to-play)).
 
 ```sh
 npm install
 npm run dev
 ```
 
-Open the address that appears in the terminal, choose **New game**, fill in the form and press **Start**.
-**Continue** loads your last save. The game saves every minute and when you leave the page.
+Open the address that appears in the terminal.
+The real weather comes from a small function that runs only on the published site (`api/weather.ts`), so on your own computer you always see a usual day of the season.
 
 To make and try the final version:
 
@@ -41,9 +50,17 @@ npm run build
 npm run preview
 ```
 
+## How to play
+
+1. Choose **New game**, fill in the form, choose real Lahore time or a fast day, and press **Start**. You begin at the door of your department.
+2. Walk where you like. A hint appears when you can use something: press **E**.
+3. Press **P** for the phone. It has the map, your timetable, messages, tasks and games.
+4. Press **T** to see the time and the weather, or to change to a fast day.
+5. **Continue** on the title screen loads your last save. The game saves every minute and when you leave the page.
+
 ## Controls
 
-The game needs a keyboard and a mouse. Click the view to look around.
+Click the view to look around with the mouse.
 
 | Key          | What it does                                                    |
 | ------------ | --------------------------------------------------------------- |
@@ -56,7 +73,7 @@ The game needs a keyboard and a mouse. Click the view to look around.
 | 1 to 9       | Choose an answer in talks, quizzes and menus                    |
 | P            | Phone: map, timetable, messages, tasks, games                   |
 | M            | Campus map                                                      |
-| T            | Time panel: pause, speed, day and time                          |
+| T            | Time panel: real Lahore time, or a fast day with speed and hour |
 | Esc          | Pause menu (save, settings, controls, exit). Leaves a mini-game |
 
 Start a mini-game from **P → Games**. The keys for each game are shown on screen while you play:
@@ -73,19 +90,39 @@ Start a mini-game from **P → Games**. The keys for each game are shown on scre
 | Book hunt               | Walk along the shelves, E searches the one you face                                            |
 | Quiz, lab puzzle        | 1 to 9 or a click                                                                              |
 
-## Graphics settings
+## Time and weather
+
+| Choice                | Time                                                                                               | Weather                                                               |
+| --------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Real Lahore time      | The hour and weekday in Lahore now, with the sun of today's date. This is the setting at the start | The real weather in Lahore, renewed every 15 minutes                  |
+| Fast day (24 minutes) | One real minute is one game hour. In the time panel you can pause, change the speed and set a time | You choose in the time panel: fine, cloudy, fog, rain or thunderstorm |
+
+Choose on the registration page, in **Settings** or in the time panel (**T**).
+At night in Lahore the campus is dark and almost empty. Choose the fast day to see it in daylight.
+On a fine day in winter (December to February) the fast day begins with some mist on the ground.
+
+The game asks only for the weather at the campus. It never asks where you are.
+
+## Settings
 
 Open **Settings** from the title screen, the pause menu or the phone.
 
-| Choice                  | What it means                                                                                                                            |
+| Picture quality         | What it means                                                                                                                            |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | Automatic (recommended) | Measures your computer while you play, then raises or lowers the picture in small steps to stay smooth. This is the setting at the start |
+| Smooth                  | The lightest picture, without sun shadows, for slow computers                                                                            |
 | Low                     | Lower resolution, simple shadows, fewer plants and people, shorter view                                                                  |
 | Medium                  | Full resolution, better shadows, more plants, grass and people                                                                           |
-| High                    | Extra sharp, longest view of the three, pool reflections, soft glow and the most plants and people                                       |
+| High                    | Extra sharp, long view, pool reflections, soft glow and many plants and people                                                           |
+| Ultra                   | The best picture, for computers with a strong graphics card                                                                              |
 
-If the game is slow, choose **Low** and close other programs.
-The same panel has sliders for master, ambience, effects and interface volume.
+- **Automatic aims for** 30, 45 or 60 frames per second.
+- **Show FPS while playing** puts a small counter in the corner. During a game, Settings also shows the speed you have now.
+- **Fine-tune the picture** sets one thing apart from the rest: sharpness, shadows, trees and grass, people, view distance, or glow and reflections.
+- **Time on campus** is real Lahore time or a fast day.
+- **Volume** has a main slider and one each for ambience, effects and interface.
+
+If the game is slow, choose **Automatic** or **Smooth** and close other programs.
 
 ## For developers
 
@@ -94,6 +131,7 @@ The game uses TypeScript, React, three.js (React Three Fiber), Rapier physics an
 | Folder     | What is inside                                                              |
 | ---------- | --------------------------------------------------------------------------- |
 | `src/`     | The game                                                                    |
+| `api/`     | One small function for the published site: the weather over the campus      |
 | `data/`    | Campus plan, details of each area, tasks, talks and mini-game data          |
 | `public/`  | Models, textures and the walking map that players download                  |
 | `art/`     | Blender and Python scripts that make the models and textures                |
@@ -111,7 +149,7 @@ npm run build:outdoor   # after a model in public/world/ was made again
 npm run build:navmesh   # after build:outdoor, or after a change to the campus plan or the rooms
 ```
 
-- `build:outdoor` collects everything solid outdoors (walls, steps, terraces, tree trunks) into `data/details/outdoor.json`.
+- `build:outdoor` collects everything solid outdoors (walls, steps, terraces, tree trunks) into `data/details/outdoor.json`, and notes what is paved, grass or planted in `data/details/ground.json`.
 - `build:navmesh` makes the map that people use to find their way, in `public/navmesh/`.
 
 The models come from Blender 5.3 scripts in `art/`. Some of these scripts also need free (CC0) source files that are not in this repository. See [docs/REALISM.md](docs/REALISM.md).
@@ -138,6 +176,7 @@ More to read: [architecture](docs/ARCHITECTURE.md), [gameplay](docs/GAMEPLAY_SPE
 
 - **Map data:** © OpenStreetMap contributors (ODbL 1.0). Outlines also traced from Esri World Imagery (Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community).
 - **Campus layout:** a map drawn by a FAST student was used as a starting point. The author is named on the Credits screen in the game.
+- **Weather:** [Weather data by Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0), turned into clouds, fog and rain by the game.
 - **People:** MakeHuman and MPFB (CC0). **Movement:** Quaternius, Universal Animation Library (CC0).
 - **Photo textures of ground, wood and stone:** Poly Haven (CC0).
 - **Sign lettering:** Inter by The Inter Project Authors (SIL Open Font License 1.1).

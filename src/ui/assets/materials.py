@@ -7,6 +7,7 @@ Brick texture: Poly Haven red_brick_03 (CC0), already logged for the campus wall
 """
 import math
 import sys
+import pathlib
 import time
 
 import bpy
@@ -14,7 +15,8 @@ import numpy as np
 
 args = sys.argv[sys.argv.index('--') + 1:]
 OUT, ONLY = args[0], set(args[1].split(',')) if len(args) > 1 else None
-TEX = 'C:/fast 3d game/assets-src/textures/'
+# The raw pictures lie beside the repository: ../assets-src/textures/
+TEX = str(pathlib.Path(__file__).resolve().parents[4] / 'assets-src' / 'textures') + '/'
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene

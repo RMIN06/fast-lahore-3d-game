@@ -1,6 +1,9 @@
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { defineConfig } from 'vite';
+import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { PACKED } from './src/world/packed';
 
 /** What the game loads from public/, for src/world/warm-up.ts. */
 const gameFiles = ['draco', 'world', 'navmesh'].flatMap((folder) =>
@@ -18,8 +21,54 @@ const gameFiles = ['draco', 'world', 'navmesh'].flatMap((folder) =>
     ),
 );
 
+/** What the campus cannot start without comes first, then its fine detail, then the people. */
+const turn = (file: string) =>
+  file.startsWith('world/people/')
+    ? 3
+    : /-[nm]\.webp$/.test(file)
+      ? 2
+      : file.startsWith('draco/')
+        ? 0
+        : 1;
+gameFiles.sort((a, b) => turn(a) - turn(b));
+
+/** Writes the packed copies that src/world/packed.ts asks for. */
+const pack: Plugin = {
+  name: 'pack-game-files',
+  apply: 'build',
+  closeBundle() {
+    for (const file of gameFiles.filter((f) => PACKED.test(f)))
+      if (existsSync(`dist/${file}`))
+        writeFileSync(
+          `dist/${file}.gz`,
+          gzipSync(readFileSync(`dist/${file}`), { level: 9 }),
+        );
+  },
+};
+
+/** The physics library carries its machine code as text; as a file of its own it is a third smaller and starts sooner. */
+const physicsFile: Plugin = {
+  name: 'physics-file',
+  apply: 'build',
+  transform(code, id) {
+    if (!id.includes('rapier3d-compat')) return null;
+    return {
+      code: code.replace(
+        /\w+\.toByteArray\("(AGFz[^"]+)"\)\.buffer/,
+        (_, text: string) =>
+          `fetch(import.meta.ROLLUP_FILE_URL_${this.emitFile({
+            type: 'asset',
+            name: 'physics.wasm',
+            source: Buffer.from(text, 'base64'),
+          })})`,
+      ),
+      map: null,
+    };
+  },
+};
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), pack, physicsFile],
   define: { __GAME_FILES__: JSON.stringify(gameFiles) },
   server: {
     // Test artefacts, private references and docs never reload the app

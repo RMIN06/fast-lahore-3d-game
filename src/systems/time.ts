@@ -11,23 +11,67 @@ export const SPEEDS = [0.5, 1, 2, 4] as const;
 export type Speed = (typeof SPEEDS)[number];
 /** Default start for new players (OPEN_QUESTIONS #20): Monday 08:30. */
 export const START = { day: 0, minutes: 8 * 60 + 30 };
-/** Spec: sunrise ~06:00, sunset ~18:30. */
-export const SUNRISE = 6 * 60;
-export const SUNSET = 18 * 60 + 30;
-/** Noon sun elevation near the equinox at Lahore (lat ~31.5° N). */
-export const MAX_SUN_ELEVATION = 58;
+/** The campus on the globe, and Pakistan's clock (no summer time). */
+const LATITUDE = 31.482,
+  LONGITUDE = 74.303,
+  UTC_OFFSET = 5 * 60;
 
 export type DayType = 'weekday' | 'saturday' | 'sunday';
+
+/** What the clocks in Lahore show, wherever the player is. */
+export function lahoreTime(now: number): {
+  day: number;
+  minutes: number;
+  /** 1 = 1 January. */
+  dayOfYear: number;
+} {
+  const local = now + UTC_OFFSET * 60_000;
+  const date = new Date(local);
+  const midnight = Date.UTC(
+    date.getUTCFullYear(),
+    date.getUTCMonth(),
+    date.getUTCDate(),
+  );
+  return {
+    day: (date.getUTCDay() + 6) % 7,
+    minutes: (local - midnight) / 60_000,
+    dayOfYear:
+      1 + (midnight - Date.UTC(date.getUTCFullYear(), 0, 1)) / 86_400_000,
+  };
+}
 
 export class GameClock {
   day = START.day;
   minutes = START.minutes;
   speed: Speed = 1;
   paused = false;
+  /** Shows the real time in Lahore instead of a day of 24 minutes. */
+  live = false;
+  /** The computer's clock; tests set their own. */
+  now = () => Date.now();
+
+  /** Real seconds in one game minute. */
+  get minuteSeconds(): number {
+    return this.live ? 60 : REAL_SECONDS_PER_GAME_DAY / MINUTES_PER_DAY;
+  }
+
+  setLive(live: boolean): void {
+    this.live = live;
+    const real = lahoreTime(this.now());
+    season.day = real.dayOfYear;
+    if (!live) return;
+    this.speed = 1;
+    this.day = real.day;
+    this.minutes = real.minutes;
+  }
 
   /** Advance by real elapsed seconds. */
   advance(realSeconds: number): void {
     if (this.paused || realSeconds <= 0) return;
+    if (this.live) {
+      this.setLive(true);
+      return;
+    }
     this.minutes +=
       realSeconds * this.speed * (MINUTES_PER_DAY / REAL_SECONDS_PER_GAME_DAY);
     while (this.minutes >= MINUTES_PER_DAY) {
@@ -38,6 +82,7 @@ export class GameClock {
 
   setTime(minutes: number): void {
     if (!Number.isFinite(minutes)) throw new Error('Invalid time');
+    this.live = false; // a chosen time is never the real one
     this.minutes =
       ((minutes % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
   }
@@ -45,6 +90,7 @@ export class GameClock {
   setDay(day: number): void {
     if (!Number.isInteger(day) || day < 0 || day > 6)
       throw new Error('Day must be 0 (Mon) to 6 (Sun)');
+    this.live = false;
     this.day = day;
   }
 
@@ -96,6 +142,26 @@ export function isGateOpen(
   return minutes >= from && minutes < to;
 }
 
+/** So long before and after its hours the guard still lets people through a gate (minutes). */
+const HELD = 10;
+/** People this close walk through it (m). */
+const AT_GATE = 4;
+
+/** The guard holds a gate for somebody who comes a little early or late. */
+export function isGateHeld(
+  gate: Campus['gates'][number],
+  day: number,
+  minutes: number,
+  people: readonly (readonly [number, number, number])[],
+): boolean {
+  const near =
+    isGateOpen(gate, day, minutes + HELD) ||
+    isGateOpen(gate, day, minutes - HELD);
+  if (!near || !gate.position) return false;
+  const [gx, gz] = gate.position;
+  return people.some(([x, , z]) => Math.hypot(x - gx, z - gz) < AT_GATE);
+}
+
 export interface SunState {
   elevationDeg: number;
   /** Compass bearing, degrees clockwise from north. */
@@ -104,87 +170,71 @@ export interface SunState {
   direction: [number, number, number];
 }
 
-/** Simple sun path: rises in the east at SUNRISE, due south at midday, sets west. */
-export function sunAt(minutes: number): SunState {
-  const day = (minutes - SUNRISE) / (SUNSET - SUNRISE);
-  let elevation: number, azimuth: number;
-  if (day >= 0 && day <= 1) {
-    elevation = MAX_SUN_ELEVATION * Math.sin(Math.PI * day);
-    azimuth = 90 + 180 * day;
-  } else {
-    const nightLength = MINUTES_PER_DAY - (SUNSET - SUNRISE);
-    const since = (minutes - SUNSET + MINUTES_PER_DAY) % MINUTES_PER_DAY;
-    const night = since / nightLength;
-    elevation = -40 * Math.sin(Math.PI * night);
-    azimuth = (270 + 180 * night) % 360;
-  }
-  const el = (elevation * Math.PI) / 180,
-    az = (azimuth * Math.PI) / 180;
+/** The date the sun follows, as a day of the year. Spring until the game reads the real one. */
+export const season = { day: 80 };
+
+const RAD = Math.PI / 180;
+/** Upper edge of the sun on the horizon, bent light included. */
+const RISING = -0.833;
+
+/** Tilt of the sun (radians) and its highest moment (minutes after midnight in Lahore): Spencer's series. */
+function solarDay(day: number): { tilt: number; noon: number } {
+  const g = (2 * Math.PI * (day - 0.5)) / 365;
+  const c = (n: number) => Math.cos(n * g),
+    s = (n: number) => Math.sin(n * g);
+  const equation =
+    229.18 *
+    (0.000075 +
+      0.001868 * c(1) -
+      0.032077 * s(1) -
+      0.014615 * c(2) -
+      0.040849 * s(2));
   return {
-    elevationDeg: elevation,
-    azimuthDeg: azimuth,
-    direction: [
-      Math.sin(az) * Math.cos(el),
-      Math.sin(el),
-      -Math.cos(az) * Math.cos(el),
-    ],
+    tilt:
+      0.006918 -
+      0.399912 * c(1) +
+      0.070257 * s(1) -
+      0.006758 * c(2) +
+      0.000907 * s(2) -
+      0.002697 * c(3) +
+      0.00148 * s(3),
+    noon: 12 * 60 - equation - 4 * (LONGITUDE - UTC_OFFSET / 4),
   };
 }
 
-const smoothstep = (a: number, b: number, x: number) => {
-  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-const mixColor = (a: string, b: string, t: number) => {
-  const pa = parseInt(a.slice(1), 16),
-    pb = parseInt(b.slice(1), 16);
-  const channel = (shift: number) =>
-    Math.round(mix((pa >> shift) & 255, (pb >> shift) & 255, t));
-  return `#${[16, 8, 0].map((s) => channel(s).toString(16).padStart(2, '0')).join('')}`;
-};
-
-export interface Lighting {
-  sun: SunState;
-  /** 0 = night, 1 = full day (twilight blends between). */
-  daylight: number;
-  sunIntensity: number;
-  moonIntensity: number;
-  ambientIntensity: number;
-  /** Hemisphere (ambient) sky colour: moonlit blue at night. */
-  ambientColor: string;
-  skyColor: string;
-  groundColor: string;
-  fogColor: string;
-  exposure: number;
-  lampsOn: boolean;
-  /** 0..1 window emission. */
-  windowGlow: number;
-  starOpacity: number;
+/** Sunrise and sunset in Lahore, minutes after midnight. */
+export function sunTimes(day = season.day): { rise: number; set: number } {
+  const { tilt, noon } = solarDay(day);
+  const phi = LATITUDE * RAD;
+  const half =
+    Math.acos(
+      (Math.sin(RISING * RAD) - Math.sin(phi) * Math.sin(tilt)) /
+        (Math.cos(phi) * Math.cos(tilt)),
+    ) / RAD;
+  return { rise: noon - half * 4, set: noon + half * 4 };
 }
 
-/** All time-of-day lighting parameters for the renderer. */
-export function lightingAt(minutes: number): Lighting {
-  const sun = sunAt(minutes);
-  const el = sun.elevationDeg;
-  const daylight = smoothstep(-6, 8, el);
-  const dusk = 1 - smoothstep(0, 12, Math.abs(el));
-  const night = '#0b1424',
-    day = '#b9d2e6',
-    sunset = '#e39a63';
+/**
+ * Where the sun really stands over the campus.
+ *
+ * @example
+ * sunAt(12 * 60, 359).elevationDeg; // about 35: a low sun at Christmas
+ */
+export function sunAt(minutes: number, day = season.day): SunState {
+  const { tilt, noon } = solarDay(day);
+  const phi = LATITUDE * RAD,
+    hour = ((minutes - noon) / 4) * RAD;
+  // East, up and south parts of the unit vector towards the sun.
+  const direction: SunState['direction'] = [
+    -Math.cos(tilt) * Math.sin(hour),
+    Math.sin(phi) * Math.sin(tilt) +
+      Math.cos(phi) * Math.cos(tilt) * Math.cos(hour),
+    Math.sin(phi) * Math.cos(tilt) * Math.cos(hour) -
+      Math.cos(phi) * Math.sin(tilt),
+  ];
   return {
-    sun,
-    daylight,
-    sunIntensity: 2.6 * smoothstep(-1, 12, el),
-    moonIntensity: 0.8 * (1 - daylight),
-    ambientIntensity: mix(1.1, 1.6, daylight),
-    ambientColor: mixColor('#4a5f8c', '#e4f1ff', daylight),
-    skyColor: mixColor(mixColor(night, day, daylight), sunset, dusk * 0.6),
-    groundColor: mixColor('#1c2420', '#3d4a3a', daylight),
-    fogColor: mixColor(mixColor(night, day, daylight), sunset, dusk * 0.5),
-    exposure: mix(1.15, 0.95, daylight),
-    lampsOn: el < 3,
-    windowGlow: 1 - smoothstep(-4, 6, el),
-    starOpacity: 1 - smoothstep(-12, -2, el),
+    elevationDeg: Math.asin(direction[1]) / RAD,
+    azimuthDeg: (Math.atan2(direction[0], -direction[2]) / RAD + 360) % 360,
+    direction,
   };
 }

@@ -32,8 +32,8 @@ export const PAST_FURNITURE = 0xfffffffd;
 
 /** Boxes are this much smaller than the model on every side (m). */
 export const INSET = 0.04;
-/** Lowest box: higher than a jump (0.66 m), so nobody ends up on a table. */
-const MIN_HEIGHT = 0.9;
+/** Lowest box: higher than a jump and a step together (0.96 m), so nobody ends up on a table. */
+const MIN_HEIGHT = 1;
 
 /**
  * Model size on the floor (m), measured from public/world/furniture.glb:
@@ -62,6 +62,8 @@ export const SOLID: Partial<
   counter_library: [3.06, -0.44, 0.39, 1.24],
   counter_office: [2.46, -0.41, 0.32, 1.24],
   counter_cafe: [3.66, -0.42, 0.42, 1.42],
+  // With the tray rails.
+  counter_food: [3.6, -0.72, 0.42, 1.33],
   reception: [2.5, -0.45, 0.41, 1.24],
   fridge: [0.66, -0.37, 0.31, 1.92],
   cabinet_file: [0.46, -0.33, 0.3, 1.32],
@@ -78,6 +80,8 @@ export const SOLID: Partial<
   aud_seat: [0.58, 0.1, 0.34, 1.02],
   basin: [0.9, -0.56, 0, 1.04],
   cubicle: [1, -1.5, 0, 2.07],
+  stall_wood: [1, -1.5, 0, 2.42],
+  screen_wood: [1.4, -0.03, 0.03, 2],
   // Parked in the basements (vehicles.glb), without the mirrors.
   car_hatch: [1.74, -1.83, 1.82, 1.54],
   car_sedan: [1.84, -2.3, 2.3, 1.52],

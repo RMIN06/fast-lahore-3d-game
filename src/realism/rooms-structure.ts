@@ -4,7 +4,7 @@ import type { Builder } from './rooms-build';
 import type { RoomLight } from './rooms-light';
 import { FRIEZE, wallIndex } from './rooms-materials';
 import { barOf, boxOf, finish, PATTERN } from './rooms-mesh';
-import type { V3, V4 } from './rooms-mesh';
+import type { Finish, V3, V4 } from './rooms-mesh';
 import { cut } from './rooms-plan';
 import type { Cell } from './rooms-plan';
 import { ROOM_STYLES } from './rooms-style';
@@ -39,7 +39,7 @@ export function zoneRects(
   look: HallLook,
   room: Rect,
 ): { rect: Rect; floor: string }[] {
-  const cu = (room.u0 + room.u1) / 2,
+  const cu = (room.u0 + room.u1) / 2 + look.shift,
     cv = (room.v0 + room.v1) / 2;
   return look.zones.flatMap((z) =>
     [-1, 1].flatMap((a) =>
@@ -58,13 +58,18 @@ export function zoneRects(
 export function structureOf(b: Builder, look: HallLook): void {
   const room = b.floor.rooms[0]!.rect;
   const hall = b.cells.find((c) => c.kind === 'hall')!,
-    open = b.cells.filter((c) => c.kind === 'hall' || c.room);
+    // Rooms behind walls (washrooms, kitchen) keep their own plain ceiling.
+    open = b.cells.filter(
+      (c) => c.kind === 'hall' || (c.room && !c.room.closed),
+    );
   const light = b.lights.get(hall)!;
-  columnsOf(b, hall, light);
+  columnsOf(b, hall, room, open.find((c) => c.room) ?? hall, light);
+  medallionOf(b, room, light);
   for (const c of open) beamsOf(b, c, look);
   frontOf(b, light);
   for (const z of zoneRects(look, room)) inlayOf(b, z.rect, light);
-  if (look.canopy) canopyOf(b, look.canopy, room, light);
+  if (look.canopy)
+    canopyOf(b, look.canopy, (room.u0 + room.u1) / 2 + look.shift, room, light);
 }
 
 const mine = <T extends { floorId: string }>(b: Builder, list: readonly T[]) =>
@@ -99,15 +104,23 @@ export function shade(b: Builder, r: Rect, y: number, reach = 0.55): void {
   );
 }
 
-/** Plastered square columns with the dark lower part of the walls. */
-function columnsOf(b: Builder, hall: Cell, light: RoomLight): void {
+/** Plastered square columns, painted like the walls of the hall or of the open room they stand in. */
+function columnsOf(
+  b: Builder,
+  hall: Cell,
+  area: Rect,
+  room: Cell,
+  light: RoomLight,
+): void {
   const wall = b.mesh('core', 'wall'),
     trim = b.mesh('core', 'trim');
-  const row = wallIndex(hall.style.wall),
-    base = finish(ROOM_STYLES.walls[hall.style.wall]!.skirting, 0.4);
   const y = hall.y0,
     H = hall.y1 - y;
   for (const { rect: r } of mine(b, b.layout.columns)) {
+    const inside = r.u0 > area.u0 && r.u1 < area.u1,
+      paint = (inside ? room : hall).style.wall,
+      row = wallIndex(paint),
+      base = finish(ROOM_STYLES.walls[paint]!.skirting, 0.4);
     const info: V4 = [row, r.u0 * 1.3 + r.v0, 0, 0],
       more: V4 = [1, 0, 0, 0];
     // Far from any corner in the wall shader: outer corners do not darken.
@@ -196,7 +209,7 @@ function beamsOf(b: Builder, c: Cell, look: HallLook): void {
     white = finish(c.style.ceilingColor, 0.06);
   const all = beamLines(mine(b, b.layout.columns)),
     room = b.floor.rooms[0]!.rect,
-    middle = (room.u0 + room.u1) / 2;
+    middle = (room.u0 + room.u1) / 2 + look.shift;
   // No beam across the counter: its canopy hangs there.
   const at = { u: all.u.filter((u) => Math.abs(u - middle) > 1), v: all.v };
   for (const [half, h] of [
@@ -288,7 +301,7 @@ function frontOf(b: Builder, light: RoomLight): void {
         [L, h, L, h],
         [0, h, L, h],
       ],
-      [0, 0, 0, 0],
+      [3, 0, 0, 0],
       light,
     );
     shade(b, { u0: u - d, u1: u + d, v0, v1 }, y, 0.3);
@@ -380,18 +393,87 @@ function inlayOf(b: Builder, r: Rect, light: RoomLight): void {
   }
 }
 
+/** Square stone picture in the floor under the atrium: thin frames, corner frets and a black star of eight petals. */
+function medallionOf(b: Builder, room: Rect, light: RoomLight): void {
+  const above = b.layout.floors[b.layout.floors.indexOf(b.floor) + 1],
+    half = 1.35;
+  const spot = b.layout.voids
+    .filter((v) => v.floorId === above?.floorId)
+    .map((v) => v.rect)
+    .filter(
+      (r) =>
+        Math.min(r.u1 - r.u0, r.v1 - r.v0) > half * 2 &&
+        ((r.u0 + r.u1) / 2 + half < room.u0 ||
+          (r.u0 + r.u1) / 2 - half > room.u1),
+    )
+    .sort(
+      (p, q) => (q.u1 - q.u0) * (q.v1 - q.v0) - (p.u1 - p.u0) * (p.v1 - p.v0),
+    )[0];
+  if (!spot) return;
+  const m = b.mesh('core', 'inlay'),
+    base = b.floor.base + 0.002,
+    cu = (spot.u0 + spot.u1) / 2,
+    cv = (spot.v0 + spot.v1) / 2;
+  type P = [number, number];
+  let y0 = 0;
+  const tile = (f: Finish, p: P, q: P, r: P, s: P) => {
+    const at = ([a, c]: P): V3 => [cu + a, base + y0, cv + c],
+      uv = ([a, c]: P): V4 => [a, c, f.gloss, f.pattern];
+    m.quad(
+      [at(p), at(q), at(r), at(s)],
+      [0, 1, 0],
+      [uv(p), uv(q), uv(r), uv(s)],
+      [...f.color, 0],
+      light,
+    );
+  };
+  const frame = (f: Finish, a: number, c: number, r: number, w: number) => {
+    const i = r - w;
+    tile(f, [a - r, c - r], [a + r, c - r], [a + r, c - i], [a - r, c - i]);
+    tile(f, [a - r, c + i], [a + r, c + i], [a + r, c + r], [a - r, c + r]);
+    tile(f, [a - r, c - i], [a - i, c - i], [a - i, c + i], [a - r, c + i]);
+    tile(f, [a + i, c - i], [a + r, c - i], [a + r, c + i], [a + i, c + i]);
+  };
+  frame(LINE, 0, 0, half, 0.05);
+  frame(STRIP, 0, 0, half - 0.07, 0.05);
+  for (const s of [-1, 1])
+    for (const t of [-1, 1]) {
+      frame(STRIP, s * (half - 0.29), t * (half - 0.29), 0.15, 0.035);
+      frame(LINE, s * (half - 0.4), t * (half - 0.4), 0.13, 0.03);
+    }
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i * Math.PI) / 4,
+      at = (r: number, d: number): P => [
+        Math.cos(a + d) * r,
+        Math.sin(a + d) * r,
+      ];
+    const petal = (f: Finish, r0: number, r1: number, w: number) =>
+      tile(
+        f,
+        at(r0, 0),
+        at((r0 + r1) * 0.56, -w),
+        at(r1, 0),
+        at((r0 + r1) * 0.56, w),
+      );
+    petal(STRIP, 0.03, 0.74, 0.39);
+    y0 = 0.001;
+    petal(LINE, 0.09, 0.68, 0.33);
+    y0 = 0;
+  }
+}
+
 /** Timber-clad canopy over the counter; menu boards on both long faces. */
 function canopyOf(
   b: Builder,
   canopy: NonNullable<HallLook['canopy']>,
+  cu: number,
   room: Rect,
   light: RoomLight,
 ): void {
   const m = b.mesh('core', 'trim'),
     sign = b.mesh('core', 'sign'),
     hall = b.cells.find((c) => c.kind === 'hall')!;
-  const cu = (room.u0 + room.u1) / 2,
-    cv = (room.v0 + room.v1) / 2,
+  const cv = (room.v0 + room.v1) / 2,
     [du, dv] = canopy.size.map((s) => s / 2) as [number, number];
   const low = b.floor.base + canopy.height,
     top = hall.y1,
@@ -470,27 +552,44 @@ function canopyOf(
       'zyY',
     );
   });
-  // Lamps in the underside.
-  slats(
-    v0 + 0.8,
-    v1 - 0.8,
-    (v) =>
-      Math.abs((v - cv) % 1.6) < 0.09 &&
-      [u0 + 0.5, cu, u1 - 0.5].forEach((u) =>
-        boxOf(
-          m,
-          u - 0.07,
-          u + 0.07,
-          low - 0.056,
-          low - 0.05,
-          v - 0.07,
-          v + 0.07,
-          LAMP,
-          light,
-          'Y',
-        ),
-      ),
-  );
+  // Underside: boards of the same timber between the black edges, seen from behind the counter.
+  const boards = Math.round((u1 - u0) / 0.2),
+    wide = (u1 - u0) / boards;
+  for (let i = 0; i < boards; i += 1)
+    boxOf(
+      m,
+      u0 + i * wide + 0.004,
+      u0 + (i + 1) * wide - 0.004,
+      low - 0.062,
+      low - 0.05,
+      v0,
+      v1,
+      wood,
+      light,
+      'Y',
+    );
+  // A row of small round lamps along each counter front; they only shine, they are no real lights.
+  const disc = (u: number, v: number, radius: number, y: number, f: Finish) => {
+    const N = 14,
+      down: V3 = [0, -1, 0],
+      box: V4 = [0, 0, f.gloss, f.pattern],
+      info: V4 = [...f.color, 0],
+      none: V4 = [0, 0, 0, 0];
+    const mid = m.vertex([u, y, v], down, box, info, none, light),
+      rim = Array.from({ length: N + 1 }, (_, k) => {
+        const a = (k / N) * Math.PI * 2;
+        const at: V3 = [u + Math.cos(a) * radius, y, v + Math.sin(a) * radius];
+        return m.vertex(at, down, box, info, none, light);
+      });
+    for (let k = 0; k < N; k += 1) m.triangle(mid, rim[k]!, rim[k + 1]!, false);
+  };
+  const lamps = Math.floor((v1 - v0 - 0.8) / 0.85);
+  for (let i = 0; i <= lamps; i += 1)
+    for (const u of [u0 + 0.4, u1 - 0.4]) {
+      const v = cv + (i - lamps / 2) * 0.85;
+      disc(u, v, 0.085, low - 0.064, WHITE);
+      disc(u, v, 0.066, low - 0.067, LAMP);
+    }
   // Four boards and the name on each side; readable from where people queue.
   const board = (dir: 1 | -1, v: number, w: number, h: number, id: string) => {
     const p = b.sheet.places.get(id);

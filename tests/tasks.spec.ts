@@ -29,7 +29,7 @@ async function timePanel(page: Page, day: string, time: string, speed = '×4') {
   await page.keyboard.press('KeyT');
   const panel = page.getByRole('dialog', { name: 'Time panel' });
   await expect(panel).toBeVisible();
-  await panel.getByLabel('Day').selectOption(day);
+  await panel.getByRole('combobox', { name: 'Day' }).selectOption(day);
   await panel.getByLabel('Time', { exact: true }).fill(time);
   await panel.getByRole('button', { name: 'Set time' }).click();
   await panel.getByRole('button', { name: speed }).click();
@@ -83,10 +83,15 @@ async function play(page: Page, taskId: string) {
     if (kind === 'go' || kind === 'visit') {
       await goTo(page, (await text(page, 'task-places')).split(' ')[0]!);
     } else if (kind === 'use' || kind === 'sit') {
-      const target = (await text(page, 'task-targets')).split(' ')[0]!;
-      expect(target, `${taskId}: a ${kind} target`).not.toBe('');
-      await goTo(page, `fixture:${target}`);
-      await expect.poll(() => text(page, 'focus-id')).toBe(target);
+      // Somebody may sit down on the chair first: then the next free one is the target.
+      await expect(async () => {
+        const target = (await text(page, 'task-targets')).split(' ')[0]!;
+        expect(target, `${taskId}: a ${kind} target`).not.toBe('');
+        await goTo(page, `fixture:${target}`);
+        await expect
+          .poll(() => text(page, 'focus-id'), { timeout: 3000 })
+          .toBe(target);
+      }).toPass({ timeout: 20_000 });
       await page.keyboard.press('KeyE');
     } else if (kind === 'talk') {
       const actor = await text(page, 'task-actor');
@@ -130,7 +135,7 @@ async function setup(page: Page) {
   await page.addInitScript(() =>
     localStorage.setItem(
       'fast-lahore.settings.v1',
-      JSON.stringify({ graphics: 'low', volume: 0.8 }),
+      JSON.stringify({ graphics: 'low', volume: 0.8, clock: 'fast' }),
     ),
   );
   const errors: string[] = [];

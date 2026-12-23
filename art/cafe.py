@@ -38,6 +38,7 @@ for a, b in D["pits"]:  # round tree pits with a raised brick ring
         p, q, u, v = ring_at(r0, i), ring_at(r1, i), ring_at(r1, i + 1), ring_at(r0, i + 1)
         add("edging", [(*p, h), (*q, h), (*u, h), (*v, h)], [(3, 2, 1, 0)], S.m, [(0, s0), (1, s0), (1, s1), (0, s1)])
         add("edging", [(*q, h), (*q, GY), (*u, GY), (*u, h)], [(3, 2, 1, 0)], S.m, [(0.2, s0), (0.8, s0), (0.8, s1), (0.2, s1)])
+        add("edging", [(*p, h), (*p, GY), (*v, GY), (*v, h)], [(0, 1, 2, 3)], S.m, [(0.2, s0), (0.8, s0), (0.8, s1), (0.2, s1)])  # inner side
     S.solid(a, b, 0.5, 0.5, 2.5)
 
 
@@ -61,15 +62,15 @@ def court(c):
         for yaw in (0.5, 0.5 + math.pi / 2):
             box("wood", (0.72, 0.11, 0.09), (0, 0, 0.05 if yaw < 1 else 0.12), m @ Matrix.Translation((x, 0, 0)) @ Matrix.Rotation(yaw, 4, "Z"))
         S.solid(a + x, b, 0.5, 0.5, 1.6)
-    # Net: one see-through sheet with a white tape, sagging a little between the posts.
+    # Net: one see-through sheet with a green tape and an orange rope below, sagging a little between the posts (set3-25).
     sag = lambda x: 1.53 - 0.03 * (1 - (2 * x / (w + 0.44)) ** 2)
     xs = [(i / 8 - 0.5) * (w + 0.4) for i in range(9)]
     for x0, x1 in zip(xs, xs[1:]):
         q = [(x0, 0, sag(x0) - 0.76), (x1, 0, sag(x1) - 0.76), (x1, 0, sag(x1)), (x0, 0, sag(x0))]
         add("goal_net", q, [(0, 1, 2, 3)], m, [(p[0] * 2, p[2] * 2) for p in q])
         for y, f in ((-0.004, (0, 1, 2, 3)), (0.004, (3, 2, 1, 0))):
-            add("white", [(x0, y, sag(x0) - 0.035), (x1, y, sag(x1) - 0.035), (x1, y, sag(x1) + 0.035), (x0, y, sag(x0) + 0.035)], [f], m)
-            add("net", [(x0, y, sag(x0) - 0.768), (x1, y, sag(x1) - 0.768), (x1, y, sag(x1) - 0.755), (x0, y, sag(x0) - 0.755)], [f], m)
+            add("net_green", [(x0, y, sag(x0) - 0.035), (x1, y, sag(x1) - 0.035), (x1, y, sag(x1) + 0.035), (x0, y, sag(x0) + 0.035)], [f], m)
+            add("net_orange", [(x0, y, sag(x0) - 0.775), (x1, y, sag(x1) - 0.775), (x1, y, sag(x1) - 0.752), (x0, y, sag(x0) - 0.752)], [f], m)
 
 
 for r in D["courts"]["surround"]:
@@ -353,8 +354,9 @@ for p in D["poles"]:
             q = m @ Matrix.Translation((top[0] + s * 0.42, top[1] - 0.12, h - 0.1)) @ Matrix.Rotation(-0.7, 4, "X")
             box("frame", (0.36, 0.1, 0.27), (0, 0, 0), q)
             box("lamp", (0.3, 0.01, 0.21), (0, -0.055, 0), q)
-        w = S.p(a, b)
-        S.out["lamps"].append([w[0], h, w[1]])
+        for spot in p["lights"]:  # where the beam falls: the shader has round pools only, so they hang lower, over the courts
+            w = S.p(*spot)
+            S.out["lamps"].append([w[0], 4.4, w[1]])
     S.solid(a, b, 0.3, 0.3, 3.0)
 
 

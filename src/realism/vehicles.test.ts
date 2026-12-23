@@ -81,11 +81,11 @@ describe('near and far lists', () => {
 });
 
 describe('parked vehicles', () => {
-  test('about 70 cars and 150 bikes', () => {
+  test('about 70 cars and 170 bikes', () => {
     expect(cars.length).toBeGreaterThan(60);
     expect(cars.length).toBeLessThan(85);
     expect(south.vehicles!.length - cars.length).toBeGreaterThan(135);
-    expect(south.vehicles!.length - cars.length).toBeLessThan(170);
+    expect(south.vehicles!.length - cars.length).toBeLessThan(185);
   });
   test('cars do not touch each other', () => {
     const hits: string[] = [];

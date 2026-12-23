@@ -3,11 +3,15 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { importNavMesh, init } from 'recast-navigation';
 import type { NavMesh } from 'recast-navigation';
 import campusJson from '../../data/campus.json';
+import groundJson from '../../data/details/ground.json';
 import navMeta from '../../public/navmesh/campus.json';
 import { loadCampus } from '../world/campus-loader';
 import { campusPhysics, interiorLayouts } from '../world/interiors';
+import { groundTypeAt, PLANTED, SOFT } from '../world/ground-map';
+import type { GroundMap } from '../world/ground-map';
 import { createNpcSim } from '../world/npc-world';
 import { navMeshInput, navMeshInputHash } from './navmesh';
+import { centroid } from './geometry-utils';
 import { planDay, STUDENT_POOL } from './npc';
 import type { NpcDay } from './npc';
 import { ACTIVE_CAP } from './npc-sim';
@@ -28,7 +32,7 @@ beforeAll(async () => {
 test('the committed navmesh matches the current campus geometry (run npm run build:navmesh)', () => {
   const physics = campusPhysics(campus);
   const input = navMeshInput(campus, physics.colliders, physics.groundHoles);
-  expect(navMeshInputHash(input.positions, input.indices)).toBe(
+  expect(navMeshInputHash(input.positions, input.indices, groundJson)).toBe(
     navMeta.inputHash,
   );
 });
@@ -41,10 +45,17 @@ test('navmesh reaches every room on every floor and the Masjid from Gate-5', () 
   const rooms = interiorLayouts(campus).flatMap((l) =>
     l.floors.flatMap((f) => f.rooms),
   );
-  expect(rooms.length).toBe(120);
+  expect(rooms.length).toBe(140);
   // List every room that fails, not only the first one.
-  const unreachable = rooms.flatMap((room) => {
-    const end = { x: room.anchor[0], y: room.anchor[1], z: room.anchor[2] };
+  const masjid = centroid(
+    campus.areas.find((a) => a.kind === 'masjid')!.polygon!,
+  );
+  const goals = [
+    ...rooms.map(({ spaceId, anchor }) => ({ id: spaceId, anchor })),
+    { id: 'masjid', anchor: [masjid[0], 0, masjid[1]] as const },
+  ];
+  const unreachable = goals.flatMap(({ id, anchor }) => {
+    const end = { x: anchor[0], y: anchor[1], z: anchor[2] };
     const r = query.computePath(start, end, he);
     const last = r.path.at(-1);
     const arrived =
@@ -52,11 +63,43 @@ test('navmesh reaches every room on every floor and the Masjid from Gate-5', () 
       last !== undefined &&
       Math.hypot(last.x - end.x, last.z - end.z) < 1 &&
       Math.abs(last.y - end.y) < 0.5;
-    return arrived ? [] : [room.spaceId];
+    return arrived ? [] : [id];
   });
   crowd.destroy();
   expect(unreachable).toEqual([]);
 });
+
+test(
+  'people keep to the paths and never walk through hedges or flower beds',
+  { timeout: 60_000 },
+  () => {
+    const ground = groundJson as GroundMap;
+    const { sim, crowd } = createNpcSim(navMesh, campus);
+    const steps = { all: 0, soft: 0, planted: 0 };
+    // The morning walk to class and the way to lunch, seen from the courtyard.
+    for (const [from, to] of [
+      [440, 520],
+      [700, 760],
+    ] as const) {
+      sim.setDay(0);
+      for (let step = 0; step < (to - from) / 0.1; step += 1) {
+        sim.update(0.1, { day: 0, minutes: from + step * 0.1 }, [40, 0, 95]);
+        if (step % 5) continue;
+        for (const npc of sim.present) {
+          if (npc.status !== 'travel' || npc.position[1] > 0.9) continue;
+          const type = groundTypeAt(ground, npc.position[0], npc.position[2]);
+          steps.all += 1;
+          if (type === SOFT) steps.soft += 1;
+          if (type === PLANTED) steps.planted += 1;
+        }
+      }
+    }
+    crowd.destroy();
+    expect(steps.all).toBeGreaterThan(1000);
+    expect(steps.planted / steps.all).toBeLessThan(0.005);
+    expect(steps.soft / steps.all).toBeLessThan(0.03);
+  },
+);
 
 describe('daily plans (archetypes, schedules, density)', () => {
   const count = (plans: NpcDay[], a: string) =>

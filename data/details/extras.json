@@ -1,0 +1,216 @@
+{
+  "note": "Small things beside the roads: the low brick building with a tin roof near the F Block road (set3-07), direction posts (set3-14), traffic cones (set3-03), small flags on garden lamps (set3-20) and blank banners on the road lamps (set3-06, set3-14). Points called campus are campus x,z. Words are generic; nothing from the real signs, banners or logos is copied.",
+  "source": "owner's photos set3-03, 06, 07, 14, 20; campus.json traces",
+  "confidence": "placeholder",
+  "building": {
+    "confidence": "placeholder",
+    "note": "PLACE IS A GUESS, to be confirmed by the owner. It stands on the south wall line of the unlabelled building between the library and the Gate-3 road (OpenStreetMap way 841040148 'Cafeteria', an orange box on the student map, OPEN_QUESTIONS #35), in the gap between the trees. set3-07 fits: parking stones in front, wire fence and green canopy towards the main road on the left, a brick block behind. Sizes are read off the photo by eye height.",
+    "at": [114.5, 128.85],
+    "along": [0.948, -0.318],
+    "main": {
+      "size": [6.2, 6.0, 3.72],
+      "piers": [
+        [0, 0.55],
+        [4.4, 4.85],
+        [5.65, 6.2]
+      ],
+      "pier_out": 0.12,
+      "window": [2.2, 2.95, 0.82, 1.8],
+      "side_window": [2.6, 3.5, 1.1, 1.95]
+    },
+    "wing": {
+      "length": 6.6,
+      "front": 0.36,
+      "back": 4.7,
+      "eave": [3.36, 2.84],
+      "door": [-1.05, -0.25, 0.0, 2.05],
+      "window": [-4.6, -3.7, 0.95, 1.85],
+      "piers": [
+        [-2.75, -2.35],
+        [-6.6, -6.15]
+      ],
+      "overhang": 0.38,
+      "sheet": 0.15
+    },
+    "band": 1.37,
+    "bench": [2.3, -0.42],
+    "lights": [
+      [4.625, -0.12, 2.75],
+      [-0.65, 0.36, 2.5]
+    ],
+    "fence": {
+      "y": -0.3,
+      "x": [-0.12, -8.5],
+      "h": 2.35,
+      "post": 2.05
+    },
+    "canopy": {
+      "at": [-7.75, 1.3],
+      "size": [2.2, 1.7],
+      "eave": 2.28,
+      "rise": 0.42
+    },
+    "apron": {
+      "y": 0.055,
+      "left": -5.3,
+      "right": 7.9,
+      "corner": -0.95,
+      "red": [-1.75, -1.55],
+      "road": "gate-3-road"
+    },
+    "pit": {
+      "tree": [114.0, 132.8],
+      "half": 0.55
+    },
+    "cars": [
+      {
+        "kind": "hatch",
+        "colour": "silver",
+        "at": [5.55, -1.62],
+        "yaw": 184
+      },
+      {
+        "kind": "van",
+        "colour": "grey",
+        "at": [-3.35, -2.75],
+        "yaw": -92
+      },
+      {
+        "kind": "sedan",
+        "colour": "black",
+        "at": [0.3, -7.7],
+        "yaw": 181
+      }
+    ]
+  },
+  "signposts": {
+    "confidence": "placeholder",
+    "note": "`to` is the place, or the next bend of the way to it, that the arrow points at. An arrow turns at most `swing` degrees out of the post's plane so that it stays readable. {\"block\": id} takes the letter of the real sign from signs.json.",
+    "height": 3.05,
+    "swing": 55,
+    "plate": [0.7, 0.17],
+    "list": [
+      {
+        "id": "courtyard-mouth",
+        "note": "West kerb of the main road at the courtyard path, as in set3-14.",
+        "at": [70.4, 84.5],
+        "across": [0.6, -0.8],
+        "plates": [
+          { "text": "GATE 5", "colour": "navy", "to": [60, 52] },
+          { "block": "C", "to": [57, 87] },
+          { "block": "D", "to": [57, 88.5] },
+          { "text": "LIBRARY", "to": [77, 77] },
+          { "block": "A", "to": [57, 83] },
+          { "block": "F", "to": [80, 104] },
+          { "text": "PARKING", "colour": "navy", "to": [80, 105] }
+        ]
+      },
+      {
+        "id": "gate-3-junction",
+        "at": [101.7, 142.55],
+        "across": [0.75, 0.66],
+        "plates": [
+          { "text": "GATE 3", "colour": "navy", "to": [138, 137] },
+          { "block": "F", "to": [101, 154] },
+          { "text": "CAFE", "colour": "navy", "to": [102, 155] },
+          { "text": "LIBRARY", "to": [91, 120] },
+          { "block": "D", "to": [90, 126] },
+          { "text": "PARKING", "colour": "navy", "to": [80, 160] }
+        ]
+      },
+      {
+        "id": "gate-5",
+        "at": [-1.5, 11.55],
+        "across": [0.9475, -0.3198],
+        "plates": [
+          { "block": "A", "to": [5, 24] },
+          { "block": "B", "to": [30, 2] },
+          { "text": "CAFE", "colour": "navy", "to": [-25, 48] },
+          { "text": "LIBRARY", "to": [31, 1] },
+          { "text": "GATE 5", "colour": "navy", "to": [0, 0] }
+        ]
+      },
+      {
+        "id": "garden-steps",
+        "at": [54.45, 22.45],
+        "across": [0.97, 0.24],
+        "plates": [
+          { "block": "B", "to": [58, 15] },
+          { "block": "A", "to": [40, 24] },
+          { "text": "GATE 5", "colour": "navy", "to": [40, 21] },
+          { "text": "LIBRARY", "to": [66, 58] },
+          { "block": "F", "to": [66, 60] }
+        ]
+      }
+    ]
+  },
+  "cones": {
+    "confidence": "placeholder",
+    "note": "A pair at the foot of a lamp pole in the big yard and a single one beside the gate of the ground fence, as in set3-03; the others mark the mouth of the small parking place and Gate-3.",
+    "at": [
+      [57.4, 211.2],
+      [136.1, 135.5],
+      [137.0, 139.3]
+    ],
+    "by_building": [
+      [7.3, -11.2],
+      [-4.75, -11.6]
+    ]
+  },
+  "poles": {
+    "confidence": "placeholder",
+    "note": "Slim lamp pole of set3-03 with a cone on each side. It stands at the edge of the lane behind the second row of cars, between two parking places. Place from the angles in the photo. The poles without cones along the road behind block F are pure placeholders so that people see the way at night: no photo shows that side.",
+    "height": 5.4,
+    "light": 4.4,
+    "at": [
+      { "campus": [75.1, 183.95], "faces": [58, 214], "cones": 0.46 },
+      { "campus": [161.1, 208.0], "faces": [151.5, 210.8], "y": 0.17 },
+      { "campus": [157.5, 195.5], "faces": [147.9, 198.3], "y": 0.17 },
+      { "campus": [153.9, 183.0], "faces": [144.3, 185.8], "y": 0.17 },
+      { "campus": [150.3, 170.5], "faces": [140.7, 173.3], "y": 0.17 }
+    ]
+  },
+  "flags": {
+    "confidence": "estimated",
+    "note": "Small national flag on a stick at the head of a twin garden lamp (set3-20 shows two or three in a row). Points are the lamp posts; each is moved onto the nearest post of the finished parts.",
+    "stick": 0.62,
+    "size": [0.36, 0.52],
+    "at": [
+      { "lamp": [16.15, 99.0], "side": 1 },
+      { "lamp": [24.57, 96.1], "side": 1 },
+      { "lamp": [33.1, 93.2], "side": 1 },
+      { "lamp": [41.5, 90.3], "side": 1 },
+      { "lamp": [50.0, 87.4], "side": 1 },
+      { "lamp": [58.5, 84.45], "side": 1 },
+      { "lamp": [13.2, 44.25], "side": -1 },
+      { "lamp": [5.57, 18.55], "side": -1 },
+      { "lamp": [3.5, 11.65], "side": -1 }
+    ]
+  },
+  "banners": {
+    "confidence": "placeholder",
+    "note": "Upright board round a road lamp, blank: plain colours, no words or marks. Which lamp has which is a guess.",
+    "size": [0.42, 1.6, 0.135],
+    "below": 0.33,
+    "at": [
+      { "lamp": [65.46, 60.72], "look": "navy" },
+      { "lamp": [67.55, 69.72], "look": "navy" },
+      { "lamp": [72.94, 65.88], "look": "navy" },
+      { "lamp": [78.44, 84.44], "look": "navy" },
+      { "lamp": [77.22, 100.18], "look": "plain" },
+      { "lamp": [81.52, 93.77], "look": "green" },
+      { "lamp": [81.75, 111.49], "look": "navy" },
+      { "lamp": [84.98, 103.07], "look": "navy" },
+      { "lamp": [86.27, 122.79], "look": "maroon" },
+      { "lamp": [88.71, 112.41], "look": "plain" },
+      { "lamp": [92.45, 121.74], "look": "navy" },
+      { "lamp": [95.96, 131.09], "look": "maroon" }
+    ],
+    "looks": {
+      "navy": ["#1d2350", "#e9e6dc", "#c79a35", "#33407c"],
+      "maroon": ["#6d1c2a", "#e9e6dc", "#c79a35", "#8d3543"],
+      "green": ["#12503a", "#e9e6dc", "#c79a35", "#2a7355"],
+      "plain": ["#a7b1b6", "#a7b1b6", "#a7b1b6", "#a7b1b6"]
+    }
+  }
+}

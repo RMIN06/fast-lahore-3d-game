@@ -97,18 +97,23 @@ SPEC = {
     "signs": (None, 1, (0.5, 0.5, 0.5), 0.5, 0.0),
     "line_red": (None, 1, (0.45, 0.06, 0.05), 0.6, 0.0),
     "path_edge": ("brick_rows", 0.8, (1, 1, 1), 1, 0),  # straight brick border: one row of bricks per 0.4 m, along u
-    "path_blocks": ("path_blocks", 1.3, (1, 1, 1), 1, 0),  # garden path: blocks of three bricks at right angles
+    "path_blocks": ("path_blocks", 1.0, (1, 1, 1), 1, 0),  # garden path: blocks of three bricks at right angles
+    "old_wall": ("white_plaster_02", 3.0, (0.5, 0.48, 0.44), 1, 0),  # the grey boundary wall, black along the top
     "cement": ("white_plaster_02", 3.0, (0.62, 0.60, 0.56), 1, 0),
+    "deadwood": ("bark_brown_02", 0.9, (0.72, 0.62, 0.50), 1, 0),
     "bark": ("bark_brown_02", 1.2, (1, 1, 1), 1, 0),
     "iron": (None, 1, (0.012, 0.012, 0.013), 0.32, 0.3),
     # South ground. "fence" and "goal_net" are see-through wire patterns drawn in the shader, uv in metres.
     "fence": (None, 1, (0.45, 0.46, 0.47), 0.5, 0.6),
     "goal_net": (None, 1, (0.85, 0.85, 0.83), 0.8, 0.0),
+    "net_green": (None, 1, (0.02, 0.45, 0.13), 0.7, 0.0),
+    "net_orange": (None, 1, (0.75, 0.25, 0.03), 0.8, 0.0),
     "grass_dry": ("forrest_ground_01", 2.6, (0.80, 0.86, 0.52), 1, 0),
-    "carpark": ("concrete_pavers_02", 1.0, (0.80, 0.77, 0.76), 1, 0),  # uv from south.py: long pavers in the car park's own frame
+    "carpark": ("zigzag_pavers", 2.0, (1, 1, 1), 1, 0),  # uv from south.py: zigzag pavers in the car park's own frame
     "concrete_pale": ("white_plaster_02", 3.0, (0.86, 0.82, 0.74), 1, 0),
     "clay": ("white_plaster_02", 3.0, (0.78, 0.66, 0.50), 1, 0),
     "galv": (None, 1, (0.46, 0.48, 0.49), 0.5, 0.35),
+    "pipe_teal": (None, 1, (0.03, 0.27, 0.25), 0.55, 0.1),
     "yellow": (None, 1, (0.75, 0.48, 0.03), 0.6, 0.0),
 }
 # Materials the dome, lamps and round things should shade smoothly.

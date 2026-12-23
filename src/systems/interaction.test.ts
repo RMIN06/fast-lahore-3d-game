@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { approach, pickFocus } from './interaction';
+import { approach, freeOnes, pickFocus, sitsHere } from './interaction';
+import type { Fixture } from './fixtures';
 import type { Interactable } from './interaction';
 import { DoorSystem, NPC_HOLD_SECONDS } from './doors';
 
@@ -68,4 +69,25 @@ test('doors: open by default, E closes (blocks), NPCs open it and it shuts again
   expect(t).toBeCloseTo(NPC_HOLD_SECONDS, 0);
   expect(doors.toggle('door:X')).toBe(false);
   expect(doors.blocking('door:X')).toBe(false);
+});
+
+test('a chair somebody sits on is not offered to the player', () => {
+  const chair: Fixture = {
+    id: 'chair',
+    kind: 'seat',
+    label: 'Seat',
+    position: [10, 1, 5],
+    yaw: 0,
+  };
+  expect(sitsHere(chair, [])).toBe(false);
+  expect(sitsHere(chair, [[10.1, 1, 5.2]])).toBe(true);
+  // At the next chair, or on the floor above.
+  expect(sitsHere(chair, [[10.7, 1, 5]])).toBe(false);
+  expect(sitsHere(chair, [[10, 4.5, 5]])).toBe(false);
+  // Someone at a counter does not close the counter.
+  expect(sitsHere({ ...chair, kind: 'counter' }, [[10, 1, 5]])).toBe(false);
+  // A task points at the free chair, or at any when all are taken.
+  const next: Fixture = { ...chair, id: 'next', position: [11, 1, 5] };
+  expect(freeOnes([chair, next], [[10, 1, 5]])).toEqual([next]);
+  expect(freeOnes([chair], [[10, 1, 5]])).toEqual([chair]);
 });

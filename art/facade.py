@@ -2,12 +2,14 @@
 
 Everything is made of single outward faces (nothing nobody can see) and lands in
 few materials, because each material of a block is one draw call:
-  block_brick  campus brick, vertex colour = baked shade in recesses
+  block_brick  campus brick, vertex colour = baked shade in recesses (less blue = edge bricks, see `Wall.quoin`)
   paint        every plain coloured part, colour in the vertices
   pattern      tiles, lattices and blinds drawn by the shader (src/realism/facade-materials.ts);
                vertex colour = (pattern id / 16, shade, variant), UV in metres
+               window grilles (GRILLE, LACE): (id and a random number, width / 4, height / 4), UV from the middle of the sill
   door         door leaves, vertex colour = (width / 4, height / 4, 0 glass or 1 wood)
   glass, glass_lit, window, marble, dome_stone
+  wall_f, steel_f, glass_green  block F only: cream plaster (colour in the vertices), handrails, glazing with UV in panes
 Local axes of a Wall: x along it, y into the building (so -y faces the viewer), z up.
 """
 import pathlib, random, sys
@@ -18,7 +20,9 @@ OUTER, STEP, PANEL = -0.30, -0.15, 0.0   # wall plane, step of the recess, reces
 BAND_H = 0.2
 HEADER = 2.9 / 22                          # half a brick: height of a course of bricks standing up
 UVTILE = {"block_brick": (2.9, 3.6), "marble": (1.5, 1.5)}  # metres per texture, along and up
-BAND, AQUA, MOSAIC, STAR, CHECK, COBALT, LATTICE, STEEL, JALI, SOLAR, BLIND, TURQ = range(12)
+BAND, AQUA, MOSAIC, STAR, CHECK, COBALT, LATTICE, STEEL, JALI, SOLAR, BLIND, TURQ, GRILLE, LACE = range(14)
+TAN = lambda v: (v, v, v * 0.35)           # brick colour for a course of mostly tan bricks (sills, string courses)
+QUOIN = 0.12                               # width of one step of a brick frame: the end of a brick
 B = "block_brick"
 
 
@@ -30,7 +34,11 @@ def lin(code):
 PAINT = {k: lin(v) for k, v in {
     "white": "eceae3", "trim": "f3f1ea", "cream": "e9dfcd", "panel": "c6cbbf", "dark": "1d1b1a", "steel": "a9adb0", "grey": "7f8386",
     "navy": "1a1a70", "yellow": "e6c61c", "pipe": "8a4033", "pvc": "c9c8c2", "rail": "5b251c", "roof": "b7ada0", "concrete": "a9a49a",
-    "sand": "b5654e", "tank": "e2e5e6", "tankblue": "2c5a94", "inlay": "2c3338", "coping": "8e5a48", "frame": "2a2522"}.items()}
+    "sand": "b5654e", "tank": "e2e5e6", "tankblue": "2c5a94", "inlay": "2c3338", "coping": "8e5a48", "frame": "2a2522",
+    "pink": "bd7f6c", "lintel": "c79a85",
+    "cream_f": "e1cca7", "plaster_f": "ac9a7d", "teal_f": "1d5350", "skirt_f": "26221f", "maroon_f": "5a2a26"}.items()}   # *_f: block F only
+SPEC["wall_f"] = (None, 1, (0.8, 0.68, 0.48), 0.85, 0.0)     # painted plaster of block F
+SPEC["steel_f"] = (None, 1, (0.6, 0.6, 0.6), 0.3, 1.0)       # its polished handrails
 
 
 def tint(name, k=1.0):
@@ -111,7 +119,7 @@ def export(part, manifest=None):
         me = bpy.data.meshes.new(mat)
         me.from_pydata(s.verts, [], s.faces)
         me.uv_layers.new(name="UVMap").data.foreach_set("uv", [c for uv in s.uvs for c in uv])
-        if mat in ("block_brick", "paint", "pattern", "door"):
+        if mat in ("block_brick", "paint", "pattern", "door", "wall_f"):
             layer = me.color_attributes.new("Color", "FLOAT_COLOR", "CORNER")
             layer.data.foreach_set("color", [c for col in s.cols for c in (*col, 1.0)])
             me.color_attributes.active_color = layer
@@ -155,6 +163,16 @@ class Wall:
             c = [col[0], col[0], col[1], col[1]] if isinstance(col, list) else col
             put(mat, self.m, [(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)], (0, 1 if back else -1, 0), c, None, header)
 
+    def quoin(self, x0, x1, z0, z1, y, col=1.0):
+        """Edge of a brick frame, one brick end wide. The shader (block_brick) makes some of these bricks tan, as in
+        the photos; the texture is shifted so that no upright joint falls inside."""
+        if x1 - x0 > 1e-3 and z1 - z0 > 1e-3:
+            lo, hi = col if isinstance(col, list) else (col, col)
+            (t, h), k = UVTILE[B], 0.006
+            c = [(v, v, v * 0.6) for v in (lo, lo, hi, hi)]
+            put(B, self.m, [(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)], (0, -1, 0), c,
+                [(k / t, z0 / h), ((k + x1 - x0) / t, z0 / h), ((k + x1 - x0) / t, z1 / h), (k / t, z1 / h)])
+
     def side(self, mat, x, y0, y1, z0, z1, d, col=1.0, header=None):
         if y1 - y0 > 1e-3 and z1 - z0 > 1e-3:
             c = [col[0], col[0], col[1], col[1]] if isinstance(col, list) else col
@@ -188,11 +206,16 @@ class Wall:
     def tile_poly(self, kind, pts, y, ao=1.0, var=0.0, origin=(0, 0)):
         put("pattern", self.m, [(x, y, z) for x, z in pts], (0, -1, 0), (kind / 16, ao, var), [(x - origin[0], z - origin[1]) for x, z in pts])
 
+    def grille(self, kind, cx, z0, W, H, y, blank=False):
+        """Metal grille in front of a window: mesh, bars, arch and the room behind are all drawn by the shader."""
+        put("pattern", self.m, [(cx - W / 2, y, z0), (cx + W / 2, y, z0), (cx + W / 2, y, z0 + H), (cx - W / 2, y, z0 + H)], (0, -1, 0),
+            ((kind + RNG.uniform(-0.4, 0.4)) / 16, W / 4 + (0.5 if blank else 0), H / 4), [(-W / 2, 0), (W / 2, 0), (W / 2, H), (-W / 2, H)])
+
     def band(self, x0, x1, z, y):
         self.tiles(BAND, x0, x1, z - BAND_H / 2, z + BAND_H / 2, y - 0.012, origin=(math.floor(x0 / 0.2) * 0.2, z - BAND_H / 2))
 
     def band_side(self, x, y0, y1, z, d):
-        self.tiles_side(BAND, x + d * 0.012, y0 - 0.012, y1, z - BAND_H / 2, z + BAND_H / 2, d)
+        self.tiles_side(BAND, x + d * 0.012, y0 - 0.012, y1, z - BAND_H / 2, z + BAND_H / 2, d, var=1)  # var: duller, or these slivers mirror the sky white
 
     # -------- full-length strips that meet the neighbour walls at the corners
     def full(self, z0, z1, off=0.30, mat=B, col=1.0, header=None):
@@ -206,6 +229,20 @@ class Wall:
         put(mat, self.m, [(x0, -off, z0), (x1, -off, z0), (a1, -inner, z0), (a0, -inner, z0)], (0, 0, -1), k)
         if top:
             put(mat, self.m, [(x0, -off, z1), (x1, -off, z1), (a1, -inner, z1), (a0, -inner, z1)], (0, 0, 1), col)
+
+
+def run_ledge(w, a, b, z0, z1, off, mat=B, col=1.0, inner=0.30, header=None, under=0.55, top=True):
+    """`Wall.ledge` for a part of a wall: mitred only where it reaches the end of the wall."""
+    ends = lambda o: (-o * w.t0 if a <= 0 else a, w.L + o * w.t1 if b >= w.L else b)
+    (x0, x1), (i0, i1) = ends(off), ends(inner)
+    dark = tuple(c * under for c in col) if isinstance(col, tuple) else col * under
+    w.front(mat, x0, x1, z0, z1, -off, col, header)
+    put(mat, w.m, [(x0, -off, z0), (x1, -off, z0), (i1, -inner, z0), (i0, -inner, z0)], (0, 0, -1), dark)
+    if top:
+        put(mat, w.m, [(x0, -off, z1), (x1, -off, z1), (i1, -inner, z1), (i0, -inner, z1)], (0, 0, 1), col)
+    for x, i, on, d in ((x0, i0, a > 0, -1), (x1, i1, b < w.L, 1)):
+        if on:
+            w.side(mat, x, -off, -inner, z0, z1, d, col)
 
 
 def wall_matrix(p0, p1):
@@ -327,8 +364,13 @@ def pane(w, pts, y, lit=0.3, mat="glass"):
     put("glass_lit" if RNG.random() < lit else mat, w.m, [(x, y, z) for x, z in pts], (0, -1, 0))
 
 
-def rect_window(w, cx, sill, W, head, y, blinds=0.4):
-    """Glass (some with blinds) in a brown aluminium frame."""
+def frame_bar(w, x0, x1, z0, z1, y, dark):
+    """Piece of a window frame: brown aluminium, or nearly black where the photos show that."""
+    w.front("paint" if dark else "window", x0, x1, z0, z1, y, tint("frame") if dark else 1.0)
+
+
+def rect_window(w, cx, sill, W, head, y, blinds=0.4, dark=False):
+    """Glass (some with blinds) in an aluminium frame: a fixed light above two sliding ones."""
     x0, x1, mid = cx - W / 2, cx + W / 2, sill + (head - sill) * 0.7
     if RNG.random() < blinds:
         w.tiles(BLIND, x0, x1, sill, mid, y, var=RNG.choice((0.0, 0.0, 0.5, 1.0)))
@@ -337,12 +379,12 @@ def rect_window(w, cx, sill, W, head, y, blinds=0.4):
         pane(w, rect(cx, sill, W, head - sill), y)
     f = y - 0.03
     for a, b in ((x0, x0 + 0.05), (cx - 0.03, cx + 0.03), (x1 - 0.05, x1)):
-        w.front("window", a, b, sill, head, f)
+        frame_bar(w, a, b, sill, head if a != cx - 0.03 else mid, f, dark)
     for a, b in ((sill, sill + 0.05), (mid - 0.03, mid + 0.03), (head - 0.05, head)):
-        w.front("window", x0 + 0.05, x1 - 0.05, a, b, f + 0.004)
+        frame_bar(w, x0 + 0.05, x1 - 0.05, a, b, f + 0.004, dark)
 
 
-def arch_window(w, pts, sill, y, blinds=0.35, bars=True):
+def arch_window(w, pts, sill, y, blinds=0.35, bars=True, dark=False):
     r, cx, zs = (pts[0][0] - pts[-1][0]) / 2, (pts[0][0] + pts[-1][0]) / 2, pts[0][1]
     if RNG.random() < blinds:
         w.tiles(BLIND, cx - r, cx + r, sill, zs, y, var=RNG.choice((0.5, 0.5, 1.0, 0.0)))
@@ -350,25 +392,27 @@ def arch_window(w, pts, sill, y, blinds=0.35, bars=True):
     else:
         pane(w, [(cx - r, sill), (cx + r, sill), *pts], y)
     f = y - 0.03
-    strip(w, "window", grow(pts, -0.05), pts, f)
+    mat, col = ("paint", tint("frame")) if dark else ("window", 1.0)
+    strip(w, mat, grow(pts, -0.05), pts, f, col)
     for a, b in ((cx - r, cx - r + 0.05), (cx - 0.03, cx + 0.03), (cx + r - 0.05, cx + r)):
-        w.front("window", a, b, sill, zs, f)
-    w.front("window", cx - r, cx + r, sill, sill + 0.05, f + 0.004)
-    w.front("window", cx - r + 0.05, cx + r - 0.05, zs - 0.03, zs + 0.03, f + 0.004)
+        w.front(mat, a, b, sill, zs, f, col)
+    w.front(mat, cx - r, cx + r, sill, sill + 0.05, f + 0.004, col)
+    w.front(mat, cx - r + 0.05, cx + r - 0.05, zs - 0.03, zs + 0.03, f + 0.004, col)
     if bars:
-        tracery(w, "window", pts, [0.0], f, 0.018)
+        tracery(w, mat, pts, [0.0], f, 0.018, col)
 
 
 def sill_course(w, cx, W, z, y0, y1):
     a, b = cx - W / 2 - 0.05, cx + W / 2 + 0.05
-    w.box(B, a, b, y0, y1, z - 0.08, z, 0.95, skip="KB")
+    w.box(B, a, b, y0, y1, z - 0.09, z, TAN(0.95), skip="KBF")
+    w.front(B, a, b, z - 0.09, z, y0, TAN(1.0), header=z - 0.09)
 
 
 # ---------------------------------------------------------------- repeating bays
 def register(w, xs, n, pitch, reg, bands, lit=0.3, low_arch=False):
     """One row of recessed bays from z0 to z1 between xs and xs + n * pitch."""
     z0, z1 = reg["z"]
-    hw, s1 = reg["recess"] / 2, 0.10
+    hw, s1 = reg["recess"] / 2, QUOIN
     zi = z1 - HEADER
     bands = [z for z in bands if z0 < z < z1]
     deep = 0.16 if reg.get("group") else 0.0
@@ -387,16 +431,16 @@ def register(w, xs, n, pitch, reg, bands, lit=0.3, low_arch=False):
         for s, x in ((1, a), (-1, b)):            # double-stepped sides
             w.side(B, x, OUTER, STEP, z0, z1, s, [0.86, 0.66])
             x2 = x + s * s1
-            w.front(B, min(x, x2), max(x, x2), z0, z1, STEP, [0.95, 0.74])
+            w.quoin(min(x, x2), max(x, x2), z0, z1, STEP, [1.0, 0.78])
             w.side(B, x2, STEP, yp, z0, zi, s, [0.78, 0.56])
             for z in bands:
                 w.band_side(x, OUTER, STEP, z, s)
                 w.band(min(x, x2), max(x, x2), z, STEP)
                 w.band_side(x2, STEP, yp, z, s)
         a2, b2 = a + s1, b - s1
-        w.front(B, a2, b2, zi, z1, STEP, 0.72, header=zi)
-        w.flat(B, a, b, OUTER, STEP, z1, -1, 0.42)
-        w.flat(B, a2, b2, STEP, yp, zi, -1, 0.38)
+        w.front(B, a2, b2, zi, z1, STEP, (0.8, 0.8, 0.48), header=zi)
+        w.flat(B, a, b, OUTER, STEP, z1, -1, 0.62)
+        w.flat(B, a2, b2, STEP, yp, zi, -1, 0.58)
         bay_panel(w, a2, b2, z0, zi, yp, reg["rows"], cx, bands, lit, low_arch)
 
 
@@ -408,20 +452,18 @@ def bay_panel(w, a, b, z0, z1, y, rows, cx, bands, lit, low_arch):
         W, sill, head = r["w"], r["sill"], r["head"]
         x0, x1, g = cx - W / 2, cx + W / 2, y + 0.17
         kind = "arch" if low_arch and r["kind"] == "rect" else r["kind"]
-        if kind == "jali":  # steel lattice behind, small pointed window in front of it
-            w.tiles(STEEL, a, b, z0, z1, y, ao=0.8)
-            pts = arc(cx, head, W / 2, r["rise"], 4)
-            arch_window(w, pts, sill, y - 0.04, 0.0, bars=False)
-            for z in bands:
-                w.band(a, x0, z, y - 0.03); w.band(x1, b, z, y - 0.03)
-            return
+        dark = r.get("frame") == "dark"
         w.front(B, a, b, prev, sill, y, [top(prev), top(sill)])
-        if kind == "rect":
+        if kind == "grille":
+            g = y + 0.08
+            grille_window(w, a, b, cx, W, sill, head, y, g, LACE, base)
+            prev = head
+        elif kind == "rect":
             w.front(B, a, x0, sill, head, y, base); w.front(B, x1, b, sill, head, y, base)
             w.side(B, x0, y, g, sill, head, 1, 0.6); w.side(B, x1, y, g, sill, head, -1, 0.6)
             w.flat(B, x0, x1, y, g, head, -1, 0.4)
             w.front(B, a, b, head, head + HEADER, y - 0.012, 0.9, header=head)
-            rect_window(w, cx, sill, W, head, g)
+            rect_window(w, cx, sill, W, head, g, r.get("blinds", 0.4), dark)
             prev = head
         else:
             rise = r.get("rise", W * 0.55)
@@ -433,19 +475,122 @@ def bay_panel(w, a, b, z0, z1, y, rows, cx, bands, lit, low_arch):
             spandrel(w, B, a, b, cap, pts, y, lambda x, z: top(z))
             reveal(w, B, pts, y, g, 0.5)
             strip(w, B, pts, grow(pts, HEADER), y - 0.012, 0.96)
-            arch_window(w, pts, sill, g)
+            arch_window(w, pts, sill, g, r.get("blinds", 0.35), dark=dark)
             prev = cap
         sill_course(w, cx, W, sill, y - 0.07, g)
         for z in bands:
             if sill < z < prev:
                 h = W / 2
-                if kind != "rect" and z > zs:
+                if kind == "arch" and z > zs:
                     h = max(0, min(abs(p[0] - cx) for p in pts if p[1] <= z)) + HEADER
                 w.band(a, cx - h, z, y); w.band(cx + h, b, z, y)
     w.front(B, a, b, prev, z1, y, [top(prev), top(z1)])
     for z in bands:
         if not any(r["sill"] < z < r["head"] + r.get("rise", 0) for r in rows):
             w.band(a, b, z, y)
+
+
+def grille_window(w, a, b, cx, W, sill, head, y, g, kind, shade, z1=None):
+    """Brick between a and b with a grilled opening under a pale concrete lintel."""
+    x0, x1 = cx - W / 2, cx + W / 2
+    lo, hi = shade if isinstance(shade, list) else (shade, shade)
+    w.front(B, a, x0, sill, head, y, [lo, hi]); w.front(B, x1, b, sill, head, y, [lo, hi])
+    w.side(B, x0, y, g, sill, head, 1, 0.55); w.side(B, x1, y, g, sill, head, -1, 0.55)
+    w.flat("paint", x0, x1, y - 0.025, g, head, -1, tint("lintel", 0.45))
+    w.front("paint", x0 - 0.06, x1 + 0.06, head, head + 0.11, y - 0.025, tint("lintel", 0.85 if hi > 0.8 else 0.7))
+    w.grille(kind, cx, sill, W, head - sill, g)
+
+
+STRING, PINK = 0.11, 0.28                    # heights of the tan string course and of the pink concrete band
+
+
+def pink_band(w, a, b, z, recess=None):
+    """Concrete ring beam in two steps, lying over the recessed top storey between the x of `recess`."""
+    c = tint("pink")
+    run_ledge(w, a, b, z, z + PINK, 0.38, "paint", c, 0.32)
+    run_ledge(w, a, b, z - 0.1, z, 0.32, "paint", tint("pink", 0.72), 0.30, top=False)
+    if recess:
+        w.flat("paint", *recess, OUTER, PANEL, z - 0.1, -1, tint("pink", 0.75))
+
+
+def grille_row(w, x0, x1, reg, bands, pitch, e0, e1):
+    """Top storey of block D (photo set3-17): wide grilled windows on a string course between stepped pilasters,
+    under the pink band. e0, e1 = plain brick at the ends."""
+    r, (z0, z1) = reg["rows"][0], reg["z"]
+    a0, a1 = (-0.30 * w.t0 if x0 <= 0 else x0), (w.L + 0.30 * w.t1 if x1 >= w.L else x1)
+    xa, xb, zt, k = x0 + e0, x1 - e1, z1 - 0.1, 2
+    n = max(1, round((xb - xa) / (pitch * reg["every"])))
+    P, dy = (xb - xa) / n, (PANEL - OUTER) / (k + 1)
+    bands = [z for z in bands if z0 < z < z1]
+    g, prev = PANEL + 0.09, a0
+    for i in range(n + 1):
+        cx = xa + (i + 0.5) * P
+        half = (P - reg["pier"]) / 2
+        end = a1 if i == n else cx - half
+        w.front(B, prev, end, z0, zt, OUTER, [1.0, 0.86])
+        for z in bands:
+            w.band(prev, end, z, OUTER)
+        if i == n:
+            break
+        prev = cx + half
+        for s, x in ((1, cx - half), (-1, cx + half)):
+            for j in range(k + 1):               # steps from the pilaster back to the wall panel
+                y, f = OUTER + j * dy, 1 - 0.07 * j
+                w.side(B, x, y, y + dy, z0, zt, s, [0.84 * f, 0.5 * f])
+                for z in bands:
+                    w.band_side(x, y, y + dy, z, s)
+                if j < k:
+                    lo, hi = sorted((x, x + s * QUOIN))
+                    w.quoin(lo, hi, z0, zt, y + dy, [f, 0.66 * f])
+                    for z in bands:
+                        w.band(lo, hi, z, y + dy)
+                    x += s * QUOIN
+        a, b = cx - half + k * QUOIN, cx + half - k * QUOIN
+        W, head = min(r["w"], b - a - 0.3), r["head"]
+        shade = lambda z: 0.86 - 0.3 * max(0.0, z - zt + 1.3) / 1.3
+        grille_window(w, a, b, cx, W, z0, head, PANEL, g, GRILLE, [shade(z0), shade(head)])
+        w.front(B, a, b, head, zt, PANEL, [shade(head), shade(zt)])
+        for z in bands:
+            w.band(a, cx - W / 2, z, PANEL); w.band(cx + W / 2, b, z, PANEL)
+    run_ledge(w, x0, x1, z0 - STRING, z0, 0.37, B, TAN(1.0), 0.30, header=z0 - STRING)
+    w.flat(B, xa, xb, OUTER, g, z0, 1, 0.85)
+    pink_band(w, x0 if e0 < 0.8 else xa, x1 if e1 < 0.8 else xb, z1, (xa, xb))
+    for a, b, e in ((a0, xa, e0), (xb, a1, e1)):  # beside a portal the band stops at the plain brick
+        if e >= 0.8:
+            w.front(B, a, b, zt, z1 + PINK, OUTER)
+
+
+def tall_grille(w, cx, a, b, z0, z1, bands):
+    """Brick pier with a grille over two storeys, seen beside the portal of block C (video still)."""
+    hw, zb, zh, k = 0.66, 4.75, 10.5, QUOIN
+    w.front(B, a, b, zh + 2 * HEADER, z1, OUTER); w.front(B, a, b, zh, zh + 2 * HEADER, OUTER, 0.97, header=zh)
+    w.front(B, a, cx - hw, z0, zh, OUTER); w.front(B, cx + hw, b, z0, zh, OUTER)
+    for z in bands:
+        for q in ((a, cx - hw), (cx + hw, b)) if zb < z < zh else ((a, b),):
+            w.band(*q, z, OUTER)
+    for s, x in ((1, cx - hw), (-1, cx + hw)):
+        w.side(B, x, OUTER, STEP, zb, zh, s, [0.84, 0.6]); w.side(B, x + s * k, STEP, PANEL, zb, zh - HEADER, s, [0.76, 0.5])
+        w.quoin(*sorted((x, x + s * k)), zb, zh, STEP, [1.0, 0.74])
+        for z in bands:
+            if zb < z < zh:
+                w.band_side(x, OUTER, STEP, z, s); w.band(*sorted((x, x + s * k)), z, STEP)
+    w.front(B, cx - hw + k, cx + hw - k, zh - HEADER, zh, STEP, 0.7, header=zh - HEADER)
+    w.flat(B, cx - hw, cx + hw, OUTER, STEP, zh, -1, 0.42); w.flat(B, cx - hw + k, cx + hw - k, STEP, PANEL, zh - HEADER, -1, 0.38)
+    w.flat(B, cx - hw, cx + hw, OUTER, PANEL, zb, 1, 0.85)
+    q, W = hw - k, 2 * (hw - k) - 0.06
+    for lo, hi, blank in ((zb + 0.02, 6.55, False), (6.55, 8.35, True), (8.35, 10.05, False)):
+        w.grille(LACE, cx, lo, W, hi - lo, PANEL - 0.03, blank)
+    w.front(B, cx - q, cx + q, 10.05, zh - HEADER, PANEL, [0.7, 0.55]); w.front(B, cx - q, cx + q, zb, 10.05, PANEL, 0.6)
+    # Two small openings with a diamond hole above each, near the ground.
+    s0, s1, x, r = 2.75, 3.45, 0.3, 0.12
+    w.front(B, cx - hw, cx + hw, z0, s0, OUTER); w.front(B, cx - hw, cx + hw, s1, zb, OUTER)
+    for lo, hi in ((-hw, -x - r), (-x + r, x - r), (x + r, hw)):
+        w.front(B, cx + lo, cx + hi, s0, s1, OUTER)
+    for c in (cx - x, cx + x):
+        w.side(B, c - r, OUTER, OUTER + 0.14, s0, s1, 1, 0.55); w.side(B, c + r, OUTER, OUTER + 0.14, s0, s1, -1, 0.55)
+        w.flat(B, c - r, c + r, OUTER, OUTER + 0.14, s0, 1, 0.8); w.flat(B, c - r, c + r, OUTER, OUTER + 0.14, s1, -1, 0.4)
+        pane(w, rect(c, s0, 2 * r, s1 - s0), OUTER + 0.14, 0.15)
+        put("paint", w.m, [(c - r, OUTER - 0.012, s1 + 0.32), (c, OUTER - 0.012, s1 + 0.32 - r), (c + r, OUTER - 0.012, s1 + 0.32), (c, OUTER - 0.012, s1 + 0.32 + r)], (0, -1, 0), tint("dark"))
 
 
 def plain_zone(w, x0, x1, z0, z1, bands, slit=None, vent=True):
@@ -637,9 +782,9 @@ def dome(x, z, base, R, top, coarse=False):
     """Stone-clad dome: round drum of flat courses, then large flat facets with a flat top."""
     m = Matrix.Translation((x, -z, 0)) @ Matrix.Rotation(0.2, 4, "Z")
     H = top - base
-    ring = top - R * 0.86                                   # where the facets start
+    ring = top - R * 0.77                                   # where the facets start (shape measured on set3-13)
     n = 12 if coarse else 24
-    prof = [(R, base), (R, ring - R * 0.6), (R * 0.97, ring - R * 0.3), (R * 0.9, ring)]
+    prof = [(R, base), (R, ring - R * 0.18), (R * 0.95, ring - R * 0.16), (R * 0.93, ring)]
     if coarse:
         prof = [prof[0], prof[1], prof[3]]
 
@@ -657,9 +802,9 @@ def dome(x, z, base, R, top, coarse=False):
     for (r0, z0), (r1, z1) in zip(prof, prof[1:]):
         for k in range(n):
             slab([at(r0, k, n, z0), at(r0, k + 1, n, z0), at(r1, k + 1, n, z1), at(r1, k, n, z1)], math.tau * R * k / n, z0)
-    r2, z2, r3 = R * 0.72, ring + R * 0.5, R * 0.34
+    r2, z2, r3 = R * 0.8, ring + R * 0.43, R * 0.36
     for k in range(6):
-        a, b, c = at(R * 0.9, 2 * k, 12, ring), at(R * 0.9, 2 * k + 1, 12, ring), at(R * 0.9, 2 * k + 2, 12, ring)
+        a, b, c = at(R * 0.93, 2 * k, 12, ring), at(R * 0.93, 2 * k + 1, 12, ring), at(R * 0.93, 2 * k + 2, 12, ring)
         p, q = at(r2, k, 6, z2, 0.5), at(r2, k + 1, 6, z2, 0.5)
         t0, t1 = at(r3, k, 6, top), at(r3, k + 1, 6, top)
         for tri in ((a, b, p), (b, c, p), (c, q, p), (t0, p, t1), (p, q, t1)):

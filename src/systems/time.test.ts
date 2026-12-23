@@ -6,10 +6,13 @@ import {
   MINUTES_PER_DAY,
   REAL_SECONDS_PER_GAME_DAY,
   formatTime,
+  isGateHeld,
   isGateOpen,
-  lightingAt,
+  lahoreTime,
   parseTime,
+  season,
   sunAt,
+  sunTimes,
 } from './time';
 
 const campus = loadCampus(campusJson, { mode: 'site-plan' }).campus;
@@ -66,44 +69,107 @@ test('Masjid-side gate opens only for Friday Jummah (campus data); others stay c
   expect(isGateOpen(gate5, 4, parseTime('13:10'))).toBe(false);
 });
 
-test('sun rises in the east at 06:00, is due south and highest at midday, sets west', () => {
-  expect(sunAt(parseTime('06:00')).elevationDeg).toBeCloseTo(0);
-  expect(sunAt(parseTime('18:30')).elevationDeg).toBeCloseTo(0);
-  const morning = sunAt(parseTime('08:00'));
-  expect(morning.direction[0]).toBeGreaterThan(0); // +X is east
-  const noon = sunAt((parseTime('06:00') + parseTime('18:30')) / 2);
-  expect(noon.azimuthDeg).toBeCloseTo(180);
-  expect(noon.direction[2]).toBeGreaterThan(0); // +Z is south
-  expect(sunAt(parseTime('17:00')).direction[0]).toBeLessThan(0);
-  expect(sunAt(parseTime('00:00')).elevationDeg).toBeLessThan(-30);
-  const d = noon.direction;
-  expect(Math.hypot(...d)).toBeCloseTo(1);
+test('the guard holds the gate for the last people, not for long and for nobody else', () => {
+  const gate = campus.gates.find((g) => g.id === 'G-MASJID')!;
+  const [x, z] = gate.position!;
+  const held = (time: string, day = 4, at = x + 2) =>
+    isGateHeld(gate, day, parseTime(time), [[at, 0, z]]);
+  expect(held('14:03')).toBe(true);
+  expect(held('12:40')).toBe(true);
+  expect(held('14:15')).toBe(false);
+  expect(held('14:03', 3)).toBe(false);
+  expect(held('14:03', 4, x + 9)).toBe(false);
+  expect(isGateHeld(gate, 4, parseTime('14:03'), [])).toBe(false);
 });
 
-test('lighting: bright day, readable night with lamps, windows and stars', () => {
-  const noon = lightingAt(parseTime('12:00'));
-  const night = lightingAt(parseTime('22:00'));
-  expect(noon.daylight).toBeCloseTo(1);
-  expect(noon.lampsOn).toBe(false);
-  expect(noon.windowGlow).toBe(0);
-  expect(night.daylight).toBe(0);
-  expect(night.lampsOn).toBe(true);
-  expect(night.windowGlow).toBe(1);
-  expect(night.starOpacity).toBe(1);
-  expect(night.sunIntensity).toBe(0);
-  // Night is never black: moonlight and ambient keep it readable.
-  expect(night.moonIntensity + night.ambientIntensity).toBeGreaterThan(0.8);
-  // Lamps switch on around dusk (just before sunset), off after dawn.
-  expect(lightingAt(parseTime('18:20')).lampsOn).toBe(true);
-  expect(lightingAt(parseTime('07:00')).lampsOn).toBe(false);
+const DAY_OF_YEAR = { spring: 80, june: 172, launch: 359 }; // 21 March, 21 June, 25 December
+
+test('Lahore time is right wherever the player is: UTC+5 all year, also over midnight', () => {
+  const at = (iso: string) => lahoreTime(Date.parse(iso));
+  expect(at('2026-12-25T03:30:00Z')).toEqual({
+    day: 4, // a Friday
+    minutes: 8 * 60 + 30,
+    dayOfYear: 359,
+  });
+  expect(at('2026-12-31T19:30:30Z')).toEqual({
+    day: 4,
+    minutes: 30.5,
+    dayOfYear: 1,
+  });
+  // Written with another offset it is still the same moment.
+  expect(at('2026-07-05T23:15:00-04:00')).toEqual({
+    day: 0,
+    minutes: 8 * 60 + 15,
+    dayOfYear: 187,
+  });
 });
 
-test('lighting changes smoothly through dusk (no jumps)', () => {
-  let previous = lightingAt(parseTime('17:00')).daylight;
-  for (let m = parseTime('17:00'); m <= parseTime('20:00'); m += 1) {
-    const now = lightingAt(m).daylight;
-    expect(now).toBeLessThanOrEqual(previous + 1e-9);
-    expect(previous - now).toBeLessThan(0.05);
-    previous = now;
+test('the real clock follows Lahore, stops with the game, and ends when a time is chosen', () => {
+  const clock = new GameClock();
+  let now = Date.parse('2026-12-25T07:00:00Z');
+  clock.now = () => now;
+  clock.setSpeed(4);
+  clock.setLive(true);
+  expect(clock.label()).toBe('Fri 12:00');
+  expect(clock.speed).toBe(1);
+  expect(clock.minuteSeconds).toBe(60);
+  expect(season.day).toBe(DAY_OF_YEAR.launch);
+  now += 90_000;
+  clock.advance(0.016); // one frame: the time comes from Lahore, not from frames
+  expect(clock.minutes).toBeCloseTo(12 * 60 + 1.5);
+  clock.paused = true;
+  now += 600_000;
+  clock.advance(0.016);
+  expect(clock.minutes).toBeCloseTo(12 * 60 + 1.5);
+  clock.paused = false;
+  clock.advance(0.016);
+  expect(clock.minutes).toBeCloseTo(12 * 60 + 11.5);
+  // A fast day goes on from here.
+  clock.setLive(false);
+  clock.advance(1);
+  expect(clock.minutes).toBeCloseTo(12 * 60 + 12.5);
+  expect(clock.minuteSeconds).toBe(1);
+  clock.setLive(true);
+  clock.setTime(600);
+  expect(clock.live).toBe(false);
+  season.day = DAY_OF_YEAR.spring;
+});
+
+test('sunrise and sunset are those published for Lahore, within two minutes', () => {
+  // sunrisesunsettime.org (1 January, 31 March), sunrisesunset.io (30 June, 4 December).
+  for (const [day, rise, set] of [
+    [1, '07:03', '17:10'],
+    [90, '05:54', '18:21'],
+    [181, undefined, '19:12'],
+    [338, undefined, '17:00'],
+  ] as const) {
+    const sun = sunTimes(day);
+    if (rise)
+      expect(Math.abs(sun.rise - parseTime(rise)), `${day}`).toBeLessThan(2);
+    expect(Math.abs(sun.set - parseTime(set)), `${day}`).toBeLessThan(2);
+    expect(sunAt(sun.rise, day).elevationDeg).toBeCloseTo(-0.833);
+    expect(sunAt(sun.set, day).elevationDeg).toBeCloseTo(-0.833);
   }
+});
+
+test('the sun rises in the east, is due south and highest at midday, sets in the west', () => {
+  for (const [day, height] of [
+    [DAY_OF_YEAR.launch, 35.1],
+    [DAY_OF_YEAR.june, 82],
+    [DAY_OF_YEAR.spring, 58.3],
+  ] as const) {
+    const { rise, set } = sunTimes(day);
+    expect(sunAt(rise + 60, day).direction[0]).toBeGreaterThan(0); // +X is east
+    expect(sunAt(set - 60, day).direction[0]).toBeLessThan(0);
+    const noon = sunAt((rise + set) / 2, day);
+    expect(noon.azimuthDeg).toBeCloseTo(180);
+    expect(noon.direction[2]).toBeGreaterThan(0); // +Z is south
+    expect(Math.abs(noon.elevationDeg - height)).toBeLessThan(0.7);
+    expect(sunAt(0, day).elevationDeg).toBeLessThan(-30);
+    for (let m = 0; m < MINUTES_PER_DAY; m += 60)
+      expect(Math.hypot(...sunAt(m, day).direction)).toBeCloseTo(1);
+  }
+  // In winter it rises south of east.
+  const { rise } = sunTimes(DAY_OF_YEAR.launch);
+  expect(sunAt(rise, DAY_OF_YEAR.launch).azimuthDeg).toBeGreaterThan(110);
 });

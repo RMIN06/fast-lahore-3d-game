@@ -5,7 +5,7 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/((?!assets/|navmesh/|world/|draco/).*)",
+      "source": "/((?!api/|assets/|navmesh/|world/|draco/).*)",
       "destination": "/index.html"
     }
   ],

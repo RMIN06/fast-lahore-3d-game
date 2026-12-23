@@ -33,7 +33,7 @@ async function setup(page: Page) {
   await page.addInitScript(() => {
     localStorage.setItem(
       'fast-lahore.settings.v1',
-      JSON.stringify({ graphics: 'low', volume: 0.8 }),
+      JSON.stringify({ graphics: 'low', volume: 0.8, clock: 'fast' }),
     );
     // Count every DOM listener on the page (net adds minus removes).
     const w = window as unknown as { __listeners: number };

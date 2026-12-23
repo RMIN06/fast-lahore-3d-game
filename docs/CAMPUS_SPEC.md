@@ -50,7 +50,7 @@ interface Building {
   entries: Entry[];
   floors: Floor[];
   floorsConfidence?: Confidence; // confidence in the floor count itself (M3)
-  roomCodePrefix?: string;    // e.g. "NB", "CE", "E&M", "CS"
+  roomCodePrefix?: string;    // e.g. "F", "CE", "E&M", "CS"
   confidence: Confidence;
 }
 
@@ -61,7 +61,7 @@ interface Floor {
   level: number;             // -2,-1,0,1,2,3
   height?: number;
   label: string;             // "Basement", "Ground Floor", "1st Floor", "2nd Floor (Management Floor)"
-  layout: "corridor_spine" | "open_hall" | "parking" | "custom";
+  layout: "corridor_spine" | "corridor_ring" | "open_hall" | "parking" | "custom";
   spaces: Space[];
   connectors: Connector[];   // stairs/lifts to other floors
   glb?: string;              // optional hand-modeled override
@@ -69,7 +69,7 @@ interface Floor {
 
 interface Space {
   id: string;                // "F-2-NB201"
-  code?: string;             // "NB-201"
+  code?: string;             // "F201"
   name: string;
   kind: "classroom" | "lab" | "office" | "common_room" | "washroom" | "prayer_room" | "library" | "cafe" | "auditorium" | "seminar_hall" | "medical" | "recreation" | "parking" | "open_seating" | "student_centre" | "stairs" | "other";
   side?: "left" | "right" | "front" | "middle";  // relative to arrival from the main stair/entry (see notes)
@@ -83,7 +83,7 @@ interface Space {
 
 interface Connector { id: string; kind: "stairs" | "lift"; position: Vec2 | null; connects: string[] }  // floor ids
 
-interface Area { id: string; label: string; kind: "lawn"|"ground"|"court"|"parking"|"path"|"road"|"plaza"|"shop"|"cafe"|"masjid"|"water_feature"|"other"; polygon: Vec2[] | null; schematicBoxPx?: [number,number,number,number]; surface?: "grass"|"asphalt"|"paving"|"clay"|"turf"|"concrete"; notes?: string; confidence: Confidence }
+interface Area { id: string; label: string; kind: "lawn"|"ground"|"court"|"parking"|"path"|"road"|"plaza"|"shop"|"cafe"|"masjid"|"prayer"|"water_feature"|"other"; polygon: Vec2[] | null; schematicBoxPx?: [number,number,number,number]; surface?: "grass"|"asphalt"|"paving"|"clay"|"turf"|"concrete"; notes?: string; confidence: Confidence }
 
 interface Department { id: string; name: string; buildingIds: string[]; spawnAnchor: string; aliases: string[] }
 interface Anchor { id: string; kind: "spawn"|"seat"|"interact"|"npc_wp"|"camera"; position: Vec3 | null; heading?: number; refs?: string[]; confidence?: Confidence; notes?: string }  // heading: compass bearing faced
@@ -94,7 +94,7 @@ Notes:
 
 ## 4. ID conventions
 - Buildings: `A`..`F`. Floors: `B2,B1,G,1,2,3`. Spaces: `<building>-<floor>-<code-without-spaces>` e.g. `F-2-NB201`, `D-B1-EM3`, `C-G-AUDITORIUM`. Anchors: `spawn.<dept>`, `seat.library.12`, `npc.cafe.counter`.
-- Room code naming from the source map: F `NB-###`, B `CE-##`, D `E&M-##`, C `CS-##`, CS labs `CS LAB-##`, Eng labs `ENG LAB-#`.
+- Room code naming from the source map: F `F###` (the owner, 23 December; the student map says `NB-###`), B `CE-##`, D `E&M-##`, C `CS-##`, CS labs `CS LAB-##`, Eng labs `ENG LAB-#`.
 
 ## 5. Validation (`npm run validate:campus`)
 Fails on: schema errors, duplicate IDs, unresolved references (tasks, NPCs, departments, anchors), polygons that self-intersect, footprints overlapping each other or the boundary exterior, spaces outside their building, missing floor connectors between adjacent floors, boundary area outside 12.5 acres +/-20%.
@@ -108,7 +108,7 @@ Warns on: `null` footprints, `placeholder` confidence, rooms without polygons.
 | C | CS Dept | Basement to 2nd floor; auditorium, medical centre, seminar hall, table tennis. |
 | D | Electrical & Management | Basement to 2nd floor (Management floor), full room list. |
 | E | Library | Footprint and label only. Floors/interior unknown. |
-| F | New Building | Basement 2 to 3rd floor, parking, cafe, offices, classrooms. |
+| F | F Block | Basement 2 to 3rd floor, parking, cafe, offices, classrooms. |
 Full detail is in `data/campus.seed.json`.
 
 ## 7. Tasks and dialogue data (M10)

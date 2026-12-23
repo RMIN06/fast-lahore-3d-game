@@ -1,9 +1,9 @@
 import details from '../../data/details/furniture.json';
 import outdoor from '../../data/details/outdoor.json';
 import drawn from '../../data/details/seats.json';
-import { freeSpans, planFloor } from '../realism/rooms-plan';
+import { freeSpans, picturesOn, planFloor } from '../realism/rooms-plan';
 import type { SideName } from '../realism/rooms-plan';
-import { cellStyleOf } from '../realism/rooms-style';
+import { cellStyleOf, ROOM_STYLES } from '../realism/rooms-style';
 import type { Campus, Vec2 } from '../types/campus';
 import { pointInPolygon } from './campus-geometry';
 import { centroid } from './geometry-utils';
@@ -88,6 +88,7 @@ export const FURNITURE = [
   'reception',
   'counter_office',
   'counter_cafe',
+  'counter_food',
   'fridge',
   'table_cafe',
   'chair_cafe',
@@ -107,6 +108,9 @@ export const FURNITURE = [
   'basin',
   'mirror',
   'cubicle',
+  'stall_wood',
+  'screen_wood',
+  'shoes',
   'desk_office',
   'panel_office',
   'cabinet_file',
@@ -145,6 +149,8 @@ export interface FurnitureItem {
   floorId?: string;
   /** Missing in corridors and halls. */
   spaceId?: string;
+  /** In a room without a wall towards the hall, so it is seen from there. */
+  open?: true;
 }
 
 const TINTS = details.tints as Record<string, string[] | undefined>;
@@ -448,9 +454,11 @@ function lab(ctx: Ctx) {
   const { depth, width } = roomAxes(ctx.room);
   const shallow = depth < 6.5,
     narrow = width < 8.5;
-  const cols = narrow
-    ? centreBlock(width, 1.2, 1)
-    : seatColumns(width, 1.2, 4, { side: shallow ? 1.4 : 0.5 });
+  // A small lab has its first row right behind the door, so the middle stays free there too.
+  const cols =
+    narrow && !shallow
+      ? centreBlock(width, 1.2, 1)
+      : seatColumns(width, 1.2, 4, { side: shallow && !narrow ? 1.4 : 0.5 });
   let n = 0;
   for (const d of seatRows(
     depth,
@@ -467,7 +475,7 @@ function lab(ctx: Ctx) {
   teachingWall(
     ctx,
     shallow
-      ? { d: depth - 1, w: width / 2 - 0.75 }
+      ? { d: depth - 1, w: width / 2 - (narrow ? 0.5 : 0.75) }
       : { d: depth - 1.45, w: Math.min(2.75, width / 2 - 1) },
     !shallow,
   );
@@ -503,9 +511,9 @@ function hallSeats(ctx: Ctx) {
     const w = (i - (tables - 1) / 2) * 2.1 - 0.3;
     put(ctx, 'table_stage', depth - 1.75, w, 'back');
     for (const s of [-0.46, 0.46])
-      put(ctx, 'chair_swivel', depth - 1, w + s, 'back', {
-        turn: 0.5,
-        slide: 0.06,
+      put(ctx, 'chair_swivel', depth - 0.84, w + s, 'back', {
+        turn: 0.35,
+        slide: 0.03,
       });
   }
   put(ctx, 'screen_pull', depth - WALL_FACE, 0, 'back', { y: ctx.ceiling });
@@ -549,7 +557,7 @@ function readingTable(
         ww,
         face,
         seat(),
-        [['chair_bent', 0, 0, 0.12, 0.05]],
+        [['chair_bent', 0, 0, 0.08, 0.02]],
         { label: 'Study desk' },
       );
     }
@@ -641,14 +649,16 @@ function library(ctx: Ctx) {
 
 function cafe(ctx: Ctx) {
   const { depth, width } = roomAxes(ctx.room);
-  const mid = depth / 2,
+  const shift = ROOM_STYLES.structures[ctx.layout.buildingId]?.shift ?? 0;
+  // Along the way in, so against u where the door is at the high end.
+  const mid = depth / 2 - shift * ctx.room.doorFacing.u,
     q = queueSide(ctx.room);
   const customers: Face = q > 0 ? 'front' : 'back',
     kitchen: Face = q > 0 ? 'back' : 'front';
-  place(ctx, 'counter', mid, 0, customers, 0, [['counter_cafe']], {
+  place(ctx, 'counter', mid, 0, customers, 0, [['counter_food']], {
     label: 'Cafe counter',
   });
-  for (const s of [-1, 1]) put(ctx, 'counter_cafe', mid, s * 3.66, customers);
+  for (const s of [-1, 1]) put(ctx, 'counter_food', mid, s * 3.6, customers);
   // Drinks fridges behind the counter, and a second row for the other half.
   for (const i of range(8)) {
     put(ctx, 'fridge', mid - q * 2.0, (i - 3.5) * 0.7, customers);
@@ -727,7 +737,7 @@ function smallOffice(ctx: Ctx) {
     back = depth - WALL_FACE;
   if (ctx.room.spaceId.endsWith('MEETING')) {
     // One long table with chairs all round.
-    for (const w of [-0.8, 0.8])
+    for (const w of [-0.905, 0.905])
       put(ctx, 'table_library', depth / 2 + 0.4, w, 'front');
     for (const w of [-1.8, -0.6, 0.6, 1.8])
       for (const [s, face] of [
@@ -750,7 +760,7 @@ function smallOffice(ctx: Ctx) {
       ['desk_office'],
       ['chair_office', -0.72, 0, 0.25, 0.04],
     ];
-    place(ctx, 'desk', back - 1.75, w, 'back', i, parts, {
+    place(ctx, 'desk', back - 1.83, w, 'back', i, parts, {
       label: `${ctx.room.name} desk`,
     });
     for (const s of [-0.45, 0.45])
@@ -769,69 +779,181 @@ function smallOffice(ctx: Ctx) {
   put(ctx, 'bin_small', back - 1.4, edge - 0.3, 'back');
 }
 
-/** One carpet throughout; dark, because mats are lit like the ones outdoors. */
-const PRAYER_CARPET = '#4a1019';
+/** Long mats by the row; dark, because mats are lit like the ones outdoors. */
+const PRAYER_MATS = {
+  F: ['#6e4a3d', '#4a1019'],
+  B: ['#23511c', '#8a7a22'],
+} as Record<string, string[]>;
 
-/** Rows of mats towards the qibla, with the way in and a strip to take shoes off left free. */
+/** Rows of mats towards the qibla, with a strip to take shoes off and the way in left free. */
 function prayerRoom(ctx: Ctx) {
   const { depth, width } = roomAxes(ctx.room);
-  const edge = width / 2 - WALL_FACE;
+  const edge = width / 2 - WALL_FACE,
+    tints = PRAYER_MATS[ctx.layout.buildingId] ?? PRAYER_MATS.F!;
   // Qibla from Lahore is roughly west; west is -x (map geo.rotationDeg 0).
   const west = (face: Face) => Math.sin(spot(ctx, 1, 0, face)?.yaw ?? 0);
-  const qibla: Face = west('left') > west('right') ? 'left' : 'right';
-  const ahead = qibla === 'right' ? 1 : -1;
-  const across = Math.floor((depth - 1.5) / 0.76),
-    rows = Math.floor((width - 3.4) / 1.32);
-  let n = 0;
-  for (const r of range(rows))
-    for (const i of range(across))
-      place(
-        ctx,
-        'prayer',
-        depth - 0.52 - i * 0.76,
-        ahead * (edge - 1.3 - r * 1.32),
-        qibla,
-        n++,
-        [['mat_prayer', 0, 0, 0.015]],
-        { label: 'Prayer space' },
-        PRAYER_CARPET,
-      );
-  put(ctx, 'bench_wood', 0.42, -ahead * 2.6, 'front');
-  put(ctx, 'notice_board', WALL_FACE, ahead * 2.6, 'front');
-  put(
-    ctx,
-    'wall_clock',
-    depth / 2,
-    ahead * edge,
-    qibla === 'right' ? 'left' : 'right',
+  const [qibla] = (['front', 'back', 'left', 'right'] as Face[]).sort(
+    (a, b) => west(b) - west(a),
   );
-  put(ctx, 'water_cooler', 0.42, -ahead * (edge - 0.6), 'front');
+  // Women pray behind plain boards; people come in round their open end.
+  const screened = /girls/i.test(ctx.room.name),
+    first = screened ? 3.1 : 2.6;
+  let n = 0;
+  const mat = (d: number, w: number, row: number) =>
+    place(
+      ctx,
+      'prayer',
+      d,
+      w,
+      qibla!,
+      n++,
+      [['mat_prayer', 0, 0, 0.012]],
+      { label: 'Prayer space' },
+      tints[row % tints.length]!,
+    );
+  if (qibla === 'front' || qibla === 'back') {
+    const across = Math.min(18, Math.floor((width - 1.6) / 0.76)),
+      rows = Math.min(
+        screened ? 6 : 4,
+        Math.floor((depth - first - 0.9) / 1.34),
+      );
+    for (const r of range(rows))
+      for (const i of range(across))
+        mat(
+          qibla === 'front'
+            ? depth - 1.15 - r * 1.34
+            : first + 0.7 + (rows - 1 - r) * 1.34,
+          (i - (across - 1) / 2) * 0.76,
+          r,
+        );
+    const behind = qibla === 'front' ? depth - 0.75 - rows * 1.34 : first;
+    if (!screened)
+      for (const w of [-across * 0.3, -across * 0.2, across * 0.24])
+        put(ctx, 'shoes', behind, w, 'front', { turn: 0.25, slide: 0.05 });
+  } else {
+    const ahead = qibla === 'right' ? 1 : -1,
+      across = Math.floor((depth - first) / 0.76),
+      rows = Math.min(8, Math.floor((width - 3.4) / 1.34));
+    for (const r of range(rows))
+      for (const i of range(across))
+        mat(depth - 0.52 - i * 0.76, ahead * (edge - 1.3 - r * 1.34), r);
+  }
+  if (screened)
+    for (const i of range(Math.floor((width - 1.7) / 1.4)))
+      put(ctx, 'screen_wood', 2.3, edge - 0.72 - i * 1.4, 'front');
+  put(ctx, 'bench_wood', 0.42, -2.6, 'front');
+  put(ctx, 'notice_board', WALL_FACE, 2.6, 'front');
+  put(ctx, 'wall_clock', WALL_FACE, 4.2, 'front');
+  put(ctx, 'water_cooler', 0.42, -(edge - 0.6), 'front');
+}
+
+/** Mats in a hall upstairs, on the side away from the stairs: `row` of them towards the qibla. */
+const LANDING_PRAYER = {
+  B: { floorId: '1', name: 'Boys Prayer Area 1', row: 12, rows: 2 },
+} as Record<
+  string,
+  { floorId: string; name: string; row: number; rows: number } | undefined
+>;
+
+/** The part of a hall that mats take up, clear of the corridor. */
+function landingMats(layout: InteriorLayout, floor: FloorLayout) {
+  const plan = LANDING_PRAYER[layout.buildingId];
+  if (!plan || plan.floorId !== floor.floorId) return undefined;
+  const { hall, shaft } = layout,
+    // Mats lie along the hall's outside wall, the one opposite the stairs.
+    low = shaft.v0 > (hall.v0 + hall.v1) / 2,
+    deep = 0.6 + plan.rows * 1.34;
+  const middle = (hall.u0 + hall.u1) / 2,
+    half = (plan.row * 0.76) / 2;
+  const rect: Rect = {
+    u0: middle - half,
+    u1: middle + half,
+    v0: low ? hall.v0 : hall.v1 - deep,
+    v1: low ? hall.v0 + deep : hall.v1,
+  };
+  return { plan, rect, low };
+}
+
+function landingPrayer(
+  layout: InteriorLayout,
+  floor: FloorLayout,
+  out: Fixture[],
+  items: FurnitureItem[],
+) {
+  const at = landingMats(layout, floor);
+  if (!at) return;
+  const { plan, rect, low } = at,
+    tints = PRAYER_MATS[layout.buildingId]!,
+    yaw = worldYaw(layout, 0, low ? -1 : 1);
+  const where = { buildingId: layout.buildingId, floorId: floor.floorId };
+  const add = (u: number, v: number): Vec3 => {
+    const [x, z] = toWorld(layout.frame, u, v);
+    return [x, floor.base, z];
+  };
+  for (const r of range(plan.rows))
+    for (const i of range(plan.row)) {
+      const position = add(
+        rect.u0 + (i + 0.5) * 0.76,
+        low ? rect.v0 + 1.25 + r * 1.34 : rect.v1 - 1.25 - r * 1.34,
+      );
+      out.push({
+        id: `prayer:${layout.buildingId}:${floor.floorId}:${r * plan.row + i}`,
+        kind: 'prayer',
+        position,
+        yaw,
+        label: plan.name,
+        ...where,
+      });
+      items.push({
+        model: 'mat_prayer',
+        position,
+        yaw,
+        tint: tints[r % tints.length]!,
+        ...where,
+      });
+    }
+  for (const u of [rect.u0 + 0.9, rect.u0 + 2.2, rect.u1 - 1.4])
+    items.push({
+      model: 'shoes',
+      position: add(u, low ? rect.v1 + 0.35 : rect.v0 - 0.35),
+      yaw,
+      ...where,
+    });
 }
 
 function office(ctx: Ctx) {
   const { room } = ctx;
   const { depth, width } = roomAxes(room);
   if (depth < 8) return smallOffice(ctx);
-  const faculty = room.spaceId.endsWith('FACULTYOFFICES');
+  const faculty = room.spaceId.startsWith('F-1-FACULTY'),
+    edge = width / 2 - WALL_FACE;
+  // Only the first of the faculty rooms has a counter; the others are desks from the door on.
+  const front = !faculty || room.spaceId === 'F-1-FACULTYOFFICES';
   const staff: Part[] = [
     ['counter_office'],
     ['chair_office', -0.85, -0.4, 0.4],
   ];
-  place(ctx, 'counter', 3.6, 0, 'back', 0, staff, {
-    label: `${room.name} counter`,
-  });
-  for (const s of [-1, 1]) put(ctx, 'counter_office', 3.6, s * 2.47, 'back');
-  waiting(ctx, [3.7, 5.6, -3.7, -5.6]);
-  put(ctx, 'water_cooler', 0.42, 7.2, 'front');
-  put(ctx, 'bin_blue', 0.5, -7, 'front');
-  put(ctx, 'extinguisher', WALL_FACE, 7.9, 'front');
+  if (front) {
+    place(ctx, 'counter', 3.6, 0, 'back', 0, staff, {
+      label: `${room.name} counter`,
+    });
+    for (const s of [-1, 1]) put(ctx, 'counter_office', 3.6, s * 2.47, 'back');
+    waiting(
+      ctx,
+      [3.7, 5.6, -3.7, -5.6].filter((w) => Math.abs(w) + 0.85 < edge),
+    );
+  }
+  put(ctx, 'water_cooler', 0.42, Math.min(7.2, edge - 0.4), 'front');
+  put(ctx, 'bin_blue', 0.5, -Math.min(7, edge - 0.4), 'front');
+  put(ctx, 'extinguisher', WALL_FACE, -Math.min(7.9, edge - 1), 'front');
   // Rows of screened desks. The faculty desks nearest the door are the usable ones.
   const pitch = 2.92,
     each = Math.floor((width / 2 - 1.6) / pitch);
-  const rows = Math.max(1, Math.floor((depth - 9.2) / 3.1) + 1);
+  const first = front ? 7.1 : 3.1,
+    rows = Math.max(1, Math.floor((depth - first - 1.7) / 3.1) + 1);
   let n = 0;
   for (const r of range(rows)) {
-    const d = 7.1 + r * 3.1;
+    const d = first + r * 3.1;
     for (const k of range(each))
       for (const s of [-1, 1]) {
         const w = s * (1.1 + pitch * (k + 0.5));
@@ -867,6 +989,8 @@ function office(ctx: Ctx) {
       }
   }
   const back = depth - WALL_FACE - 0.31;
+  // No room for cabinets behind the last row in the shallow offices.
+  if (back - 0.33 < first + (rows - 1) * 3.1 + 1.55) return;
   for (const i of range(Math.min(22, Math.floor((width - 4) / 0.96)))) {
     const w = (i % 2 ? 1 : -1) * (0.6 + Math.floor(i / 2) * 0.96);
     put(ctx, i % 6 < 4 ? 'cabinet_file' : 'plant_pothos_pot', back, w, 'back');
@@ -976,7 +1100,8 @@ function lounge(ctx: Ctx) {
     });
     gamesTable(ctx, depth - 2.2, -(edge - 2), 4);
     gamesTable(ctx, depth - 2.2, 0, 2);
-    gamesTable(ctx, depth - 2.2, edge - 2, 2);
+    if (/girls/i.test(ctx.room.name)) prayerCorner(ctx, depth, edge);
+    else gamesTable(ctx, depth - 2.2, edge - 2, 2);
     put(ctx, 'mirror', depth / 2, -edge, 'right');
     for (const d of [2.4, 4.3, 6.2])
       put(ctx, 'sofa_one', d, edge - 0.5, 'left', { turn: 0.06 });
@@ -986,6 +1111,28 @@ function lounge(ctx: Ctx) {
   put(ctx, 'plant_pothos_pot', 0.6, edge - 0.5, 'front', { turn: 3 });
   put(ctx, 'water_cooler', 0.42, -1.9, 'front');
   put(ctx, 'bin_blue', 0.5, -2.7, 'front');
+}
+
+/** Girls prayer area 1: two short rows of mats behind boards in a corner of their common room. */
+function prayerCorner(ctx: Ctx, depth: number, edge: number) {
+  const west = (face: Face) => Math.sin(spot(ctx, 1, 0, face)?.yaw ?? 0);
+  const qibla: Face = west('back') > west('front') ? 'back' : 'front';
+  for (const r of range(2))
+    for (const i of range(4))
+      place(
+        ctx,
+        'prayer',
+        depth - 0.85 - r * 1.34,
+        edge - 0.45 - i * 0.76,
+        qibla,
+        r * 4 + i,
+        [['mat_prayer', 0, 0, 0.012]],
+        { label: 'Prayer space' },
+        PRAYER_MATS.B![r]!,
+      );
+  for (const i of range(2))
+    put(ctx, 'screen_wood', depth - 3.05, edge - 0.72 - i * 1.4, 'front');
+  put(ctx, 'shoes', depth - 1.6, edge - 3.6, 'left', { turn: 0.2 });
 }
 
 function openSeating(ctx: Ctx) {
@@ -1068,25 +1215,57 @@ function recreation(ctx: Ctx) {
   put(ctx, 'wall_clock', depth - WALL_FACE, 0, 'back');
 }
 
+/** Blocks whose toilets have tiled fronts and wooden doors, as in the owner's photo of F. */
+const WOODEN_STALLS: readonly string[] = ['F'];
+
 function washroom(ctx: Ctx) {
+  const stall = WOODEN_STALLS.includes(ctx.layout.buildingId)
+    ? 'stall_wood'
+    : 'cubicle';
   const { depth, width } = roomAxes(ctx.room);
   const edge = width / 2 - WALL_FACE,
     back = depth - WALL_FACE;
   const shallow = depth < 6.5,
     first = shallow ? 0.95 : 2;
-  const basins = shallow ? 3 : Math.min(8, Math.floor((depth - 4.2) / 0.9));
-  for (const i of range(basins)) {
-    put(ctx, 'basin', first + i * 0.9, -edge, 'right');
-    put(ctx, 'mirror', first + i * 0.9, -edge, 'right');
+  if (stall === 'stall_wood') {
+    // One long counter with mirrors that face the wooden doors (owner's photo).
+    const row = Math.min(5, Math.floor((edge - 1.5) / 0.9));
+    for (const i of range(row))
+      for (const model of ['basin', 'mirror'] as const)
+        put(ctx, model, WALL_FACE, -(1.75 + 0.45 + i * 0.9), 'front');
+  } else {
+    const basins = shallow ? 3 : Math.min(8, Math.floor((depth - 4.2) / 0.9));
+    for (const i of range(basins)) {
+      put(ctx, 'basin', first + i * 0.9, -edge, 'right');
+      put(ctx, 'mirror', first + i * 0.9, -edge, 'right');
+    }
   }
   const stalls = Math.min(14, Math.floor((width - 1) / 1));
   for (const i of range(stalls))
-    put(ctx, 'cubicle', back, (i - (stalls - 1) / 2) * 1, 'back');
+    put(ctx, stall, back, (i - (stalls - 1) / 2) * 1, 'back');
   if (width > 14)
     for (const i of range(Math.min(5, Math.floor((depth - 5) / 1))))
-      put(ctx, 'cubicle', 2.2 + i, edge, 'left');
+      put(ctx, stall, 2.2 + i, edge, 'left');
   put(ctx, 'bin_small', shallow ? 0.35 : 1.2, -(edge - 0.3), 'front');
   put(ctx, 'bin_blue', 0.5, 2, 'front');
+}
+
+/** Cold store along the back, two work benches in the middle, dry goods beside them. */
+function kitchen(ctx: Ctx) {
+  const { depth, width } = roomAxes(ctx.room);
+  const edge = width / 2 - WALL_FACE,
+    back = depth - WALL_FACE;
+  for (const i of range(6))
+    put(ctx, 'fridge', back - 0.38, (i - 2.5) * 0.72, 'back');
+  for (const s of [-1, 1]) {
+    put(ctx, 'counter_cafe', depth / 2 + 0.2, s * 3.6, 'back');
+    for (const i of range(3))
+      put(ctx, 'cabinet_file', back - 0.31, s * (3 + i * 0.5), 'back');
+    put(ctx, 'bin_blue', 0.5, s * 2.4, 'front');
+  }
+  put(ctx, 'basin', 2.2, edge, 'left');
+  put(ctx, 'basin', 3.1, edge, 'left');
+  put(ctx, 'extinguisher', WALL_FACE, 1.7, 'front');
 }
 
 const CARS: readonly FurnitureKind[] = [
@@ -1196,6 +1375,7 @@ function roomFixtures(ctx: Ctx) {
       parking(ctx);
       break;
     default:
+      if (room.spaceId.endsWith('KITCHEN')) kitchen(ctx);
       break;
   }
   // Every room with a doorway gets a door leaf (open by default).
@@ -1241,10 +1421,7 @@ function passages(
 ) {
   // Beside the opening of a hall stair there is only the gallery: keep it clear.
   const overHall = Boolean(layout.grand) && floor !== layout.floors[0];
-  const { hall, shaft, vestibule, corridor } = {
-    ...layout,
-    corridor: floor.corridor,
-  };
+  const { hall, shaft, doors } = layout;
   const random = rng(hash(`passages:${layout.buildingId}:${floor.floorId}`));
   const add = (
     model: FurnitureKind,
@@ -1265,11 +1442,14 @@ function passages(
       floorId: floor.floorId,
     });
   };
+  const mats = landingMats(layout, floor)?.rect;
   const blocked = (u: number, v: number, pad: number) =>
     inRect(shaft, u, v, pad + 0.6) ||
-    (floor.level === 0 && inRect(vestibule, u, v, pad + 0.5)) ||
+    (mats && inRect(mats, u, v, pad)) ||
+    (floor.level === 0 &&
+      doors.some((d) => inRect(d.vestibule, u, v, pad + 0.5))) ||
     layout.voids.some(
-      (o) => o.floorId === floor.floorId && inRect(o.rect, u, v, 0.2),
+      (o) => o.floorId === floor.floorId && inRect(o.rect, u, v, pad + 0.1),
     );
   const near = (a: number, b: number) => Math.abs(a - b) < 0.02;
   /** Things already standing here: u, v, half size. Keeps corners from filling twice. */
@@ -1342,12 +1522,10 @@ function passages(
       }
     }
     // Corridor walls: only flat things, so the way stays clear.
-    if (
-      corridor &&
+    const corridor =
       alongU &&
-      (near(line, corridor.v0) || near(line, corridor.v1)) &&
-      hi - lo > 2.6
-    ) {
+      floor.corridors?.find((r) => near(line, r.v0) || near(line, r.v1));
+    if (corridor && hi - lo > 2.6) {
       const n = near(line, corridor.v0) ? 1 : -1;
       const c = (lo + hi) / 2;
       if (c > hall.u0 && c < hall.u1) continue;
@@ -1361,10 +1539,13 @@ function passages(
       }
     }
   }
-  // A cluster of slatted planters in the open middle of a big ground-floor hall.
-  if (floor.level === 0) {
+  // A cluster of slatted planters in the open middle of a big ground-floor hall;
+  // under an atrium the floor stays clear for the star in it.
+  const above = layout.floors[layout.floors.indexOf(floor) + 1];
+  const atrium = layout.voids.some((o) => o.floorId === above?.floorId);
+  if (floor.level === 0 && !atrium) {
     const low = shaft.v0 > (hall.v0 + hall.v1) / 2;
-    const band = corridor ?? {
+    const band = floor.corridors?.[0] ?? {
       v0: (hall.v0 + hall.v1) / 2 - 1.2,
       v1: (hall.v0 + hall.v1) / 2 + 1.2,
     };
@@ -1444,7 +1625,7 @@ const groundAt = (p: Vec2) =>
       .map((w) => w.y),
   );
 
-/** Benches, chairs and counters the outdoor models already show (art/seats.py), nearest to the middle of their area first. */
+/** Benches, chairs, prayer mats and counters the outdoor models already show (art/seats.py), nearest to the middle of their area first. */
 interface DrawnSpot {
   kind: string;
   area: string;
@@ -1456,6 +1637,7 @@ interface DrawnSpot {
 const DRAWN_NAMES: Partial<Record<FixtureKind, string>> = {
   bench: 'Bench',
   seat: 'Chair',
+  prayer: 'Prayer space',
 };
 
 /** Fixtures exactly on those models; nothing extra is drawn. Returns how many were made. */
@@ -1482,7 +1664,6 @@ function drawnFixtures(area: Campus['areas'][number], out: Fixture[]) {
 const OUTDOOR_MODELS: Partial<Record<FixtureKind, FurnitureKind>> = {
   bench: 'bench_park',
   counter: 'counter_cafe',
-  prayer: 'mat_prayer',
   bay: 'bay_lines',
   rack: 'rack_bike',
 };
@@ -1600,7 +1781,13 @@ function clearWalls(
       return !s.open && Math.abs(s.at - at) < 0.2 && t > s.from && t < s.to;
     });
     // Mirrors over washbasins belong where the basins are.
-    if (!cell || cell.kind === 'washroom') return true;
+    if (!cell)
+      // Nothing hangs in the air where a room is open to the hall.
+      return !cells.some(({ sides }) => {
+        const s = sides[name];
+        return s.open && Math.abs(s.at - at) < 0.3 && t > s.from && t < s.to;
+      });
+    if (cell.kind === 'washroom') return true;
     const side = cell.sides[name];
     const beside = item.spaceId ? SWITCHES : SIGNS;
     const own = taken.get(side) ?? [];
@@ -1610,8 +1797,21 @@ function clearWalls(
         const pad = o.kind === 'window' ? 0.12 : beside;
         return [o.a - pad, o.b + pad];
       });
+    // Nobody can stand below a board that hangs over an atrium or the stairs.
+    const drops = cell.floorHoles
+      .filter((h) =>
+        alongU
+          ? at > h.v0 - 0.3 && at < h.v1 + 0.3
+          : at > h.u0 - 0.3 && at < h.u1 + 0.3,
+      )
+      .map((h): [number, number] => (alongU ? [h.u0, h.u1] : [h.v0, h.v1]));
+    const pictures = picturesOn(layout.buildingId, floor.floorId, cell, name)
+      .filter((p) => p.y0 < high && p.y1 > low)
+      .map((p): [number, number] => [p.a - 0.1, p.b + 0.1]);
     const places = freeSpans(side.from + 0.1, side.to - 0.1, [
       ...blocked,
+      ...pictures,
+      ...drops,
       ...own,
     ])
       .filter(([a, b]) => b - a > half * 2)
@@ -1642,7 +1842,8 @@ function furnish(campus: Campus, layouts: InteriorLayout[]): Furnishing {
       undefined;
     for (const floor of layout.floors) {
       const items: FurnitureItem[] = [];
-      for (const room of floor.rooms)
+      for (const room of floor.rooms) {
+        const first = items.length;
         roomFixtures({
           layout,
           room,
@@ -1655,6 +1856,9 @@ function furnish(campus: Campus, layouts: InteriorLayout[]): Furnishing {
             floor.top - floor.base - 0.2,
           ),
         });
+        if (room.open) for (const item of items.slice(first)) item.open = true;
+      }
+      landingPrayer(layout, floor, all.fixtures, items);
       passages(layout, floor, items);
       all.items.push(...clearWalls(layout, floor, items));
     }

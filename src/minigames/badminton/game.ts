@@ -58,7 +58,10 @@ function buildNet(stage: Stage) {
       tight: 0.7,
     },
     stage.shop.material('badminton-net', () =>
-      netLook('badminton', 0.019, 0.0013, 0x2c2622, { tape: 0.036 }),
+      netLook('badminton', 0.019, 0.0013, 0x2c2622, {
+        tape: 0.036,
+        tapeColor: 'vec3(0.03, 0.4, 0.1)', // green, as on the campus courts
+      }),
     ),
   );
   return { ball: stage.shop.shuttle(), net };

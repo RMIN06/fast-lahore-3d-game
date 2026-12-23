@@ -1,3 +1,4 @@
+import { ROOM_STYLES } from '../realism/rooms-style';
 import { beforeAll, describe, expect, test } from 'vitest';
 import campusJson from '../../data/campus.json';
 import { loadCampus } from '../world/campus-loader';
@@ -113,21 +114,23 @@ describe('generated interiors (all blocks)', () => {
 
   test('floor lookup by height', () => {
     const f = layouts.F!;
-    expect(floorAt(f, -6.8).floorId).toBe('B2');
-    expect(floorAt(f, 0).floorId).toBe('G');
-    expect(floorAt(f, 7.3).floorId).toBe('2');
+    expect(floorAt(f, f.ground - 6.8).floorId).toBe('B2');
+    expect(floorAt(f, f.ground).floorId).toBe('G');
+    expect(floorAt(f, f.ground + 7.3).floorId).toBe('2');
     // D's ground floor is raised: the same height is still its basement stair.
     const d = layouts.D!;
     expect(floorAt(d, 0.45).floorId).toBe('G');
     expect(floorAt(d, -0.3).floorId).toBe('B1');
   });
 
-  test('Block A has two portals with one clear hall between them', () => {
+  test('Block A has two portals with one clear hall between them, and three more exits', () => {
     const a = layouts.A!;
     expect(a.doors.map((d) => d.id)).toEqual([
       'main',
       'gate-side',
       'left-side',
+      'washroom-side',
+      'right-side',
     ]);
     expect(a.doors[0]!.position).toEqual(a.door.position);
     const entries = campus.buildings.find((b) => b.id === 'A')!.entries;
@@ -137,10 +140,28 @@ describe('generated interiors (all blocks)', () => {
         Math.hypot(d.position[0] - at[0], d.position[1] - at[1]),
       ).toBeLessThan(0.2);
       expect(insideInterior(a, d.position)).toBe(true);
-      if (d.id === 'left-side') {
-        // The side exit continues the corridor.
-        const { v0, v1 } = a.floors[0]!.corridor!;
-        expect(d.vestibule.u1).toBeCloseTo(a.interior.u0, 6);
+      const { v0, v1 } = a.floors[0]!.corridors![0]!;
+      if (d.id === 'washroom-side') {
+        // A passage past the washrooms, from the corridor to the garden.
+        expect(d.through).toBe(true);
+        expect(d.vestibule.v1).toBeCloseTo(v0, 6);
+        expect(d.vestibule.v0).toBeLessThan(a.interior.v0);
+        const next = a.floors[0]!.rooms.filter(
+          (r) => Math.abs(r.rect.u0 - d.vestibule.u1) < 0.01 && r.rect.v1 <= v0,
+        );
+        expect(next.map((r) => r.kind)).toEqual(['washroom']);
+        for (const r of a.floors[0]!.rooms)
+          expect(
+            r.rect.u0 < d.vestibule.u1 - 0.01 &&
+              r.rect.v0 < d.vestibule.v1 - 0.01,
+          ).toBe(false);
+        continue;
+      }
+      if (d.id !== 'main' && d.id !== 'gate-side') {
+        // The exits at both ends continue the corridor.
+        if (d.id === 'left-side')
+          expect(d.vestibule.u1).toBeCloseTo(a.interior.u0, 6);
+        else expect(d.vestibule.u0).toBeCloseTo(a.interior.u1, 6);
         expect(d.vestibule.v0).toBeLessThan(v1 - 1.5);
         expect(d.vestibule.v1).toBeGreaterThan(v0 + 1.5);
         continue;
@@ -264,7 +285,8 @@ describe('generated interiors (all blocks)', () => {
             Math.hypot(centre[0] - d.position[0], centre[1] - d.position[1]),
           ),
         );
-        expect(nearest).toBeLessThan(1);
+        // One tread for every 0.17 m of height (block F: under its terrace).
+        expect(nearest).toBeLessThan(0.7 + (layout.ground / 0.17) * 0.32);
       }
     }
   });
@@ -276,7 +298,7 @@ describe('generated interiors (all blocks)', () => {
     for (const { rect } of f.voids) {
       for (const other of [
         f.shaft,
-        floor.corridor!,
+        ...floor.corridors!,
         ...floor.rooms.map((r) => r.rect),
       ])
         expect(overlaps(rect, other)).toBe(false);
@@ -301,9 +323,59 @@ describe('generated interiors (all blocks)', () => {
       building,
       campus.meta.defaults,
       groundLevel('F'),
+      [],
+      // Same glass front: it carries the door of the cafe.
+      ROOM_STYLES.structures['F'],
     );
     expect(plain.voids).toEqual([]);
     expect(plain.floors).toEqual(f.floors);
+  });
+
+  test('two corridors: every room opens to one of them, and they join at the far end', () => {
+    const f = layouts.F!;
+    for (const floor of f.floors.filter((x) => x.level > 0)) {
+      const [low, high, cross] = floor.corridors!;
+      expect(floor.corridors).toHaveLength(3);
+      for (const room of floor.rooms) {
+        const at: [number, number] = [
+          room.door.u,
+          room.door.v + room.doorFacing.v * 0.5,
+        ];
+        expect(
+          [low!, high!].some(
+            (c) => at[0] > c.u0 && at[0] < c.u1 && at[1] > c.v0 && at[1] < c.v1,
+          ),
+          room.spaceId,
+        ).toBe(true);
+        for (const c of floor.corridors!)
+          expect(overlaps(room.rect, c), room.spaceId).toBe(false);
+        // No more tunnels: a room is at most twice as deep as wide.
+        const [w, d] = [
+          room.rect.u1 - room.rect.u0,
+          room.rect.v1 - room.rect.v0,
+        ];
+        expect(d / w, room.spaceId).toBeLessThan(2);
+      }
+      expect(cross!.v0).toBeCloseTo(low!.v1, 9);
+      expect(cross!.v1).toBeCloseTo(high!.v0, 9);
+    }
+    // Owner, 23 December 2026.
+    const names = (id: string) =>
+      f.floors.find((x) => x.floorId === id)!.rooms.map((r) => r.name);
+    const count = (n: number) =>
+      Array.from({ length: 10 }, (_, i) => `F${n * 100 + i + 1}`);
+    expect(names('2')).toEqual(expect.arrayContaining(count(2)));
+    expect(names('3')).toEqual(
+      expect.arrayContaining([
+        ...count(3),
+        ...[13, 14, 15, 16, 17, 18].map((n) => `CS LAB-${n}`),
+      ]),
+    );
+    expect(names('1')).toContain('CS Department Office');
+    for (const id of ['1', '2', '3'])
+      expect(names(id)).toEqual(
+        expect.arrayContaining(['Boys Washroom', 'Girls Washroom']),
+      );
   });
 
   test('the facade opening of a raised door starts at its threshold', () => {
@@ -362,7 +434,7 @@ function grandRoute(
 ): [number, number][] {
   const g = L.grand!,
     [foot, top] = [g.flights[0].from, g.flights[0].to],
-    corridor = L.floors[0]!.corridor!;
+    corridor = L.floors[0]!.corridors![0]!;
   const way = (corridor.v0 + corridor.v1) / 2,
     back = L.interior[g.side] + g.inward * 0.9,
     gallery = 4.4;
@@ -378,10 +450,10 @@ function grandRoute(
   const edge = west < 0 ? L.hall.u0 - 0.6 : L.hall.u1 + 0.6;
   const front: [number, number] = [foot[0], foot[1] + g.inward * 1.3];
   const upstairs = room.floorId !== L.floors[0]!.floorId;
-  const side = vc[0] < L.interior.u0;
-  if (side) pts.push([L.interior.u0 + 1, way]);
+  const side = vc[0] < L.hall.u0;
+  if (side) pts.push([Math.max(vc[0], L.interior.u0 + 1), way]);
   // Behind the stair the way out runs below the landing.
-  if (Math.abs(vc[1] - L.interior[g.side]) < 3)
+  if (!side && Math.abs(vc[1] - L.interior[g.side]) < 3)
     pts.push([foot[0], back], [foot[0] + west * 2.6, back]);
   if (!side || west > 0 || upstairs) {
     if (side) pts.push([L.hall.u0 + 0.8, front[1]]);
@@ -447,16 +519,17 @@ function route(
   }
   // Across the hall to the room's door, then inside.
   const floor = L.floors[target]!;
-  const corridorV = floor.corridor
-    ? (floor.corridor.v0 + floor.corridor.v1) / 2
-    : room.door.v;
+  // Along the corridor the door opens to.
+  const corridor = floor.corridors?.find(
+    (c) =>
+      c.u1 - c.u0 > 3 &&
+      Math.abs(room.door.v + room.doorFacing.v * 1.2 - (c.v0 + c.v1) / 2) < 0.3,
+  );
+  const corridorV = corridor ? (corridor.v0 + corridor.v1) / 2 : room.door.v;
   const hallEdge =
     room.rect.u1 <= L.hall.u0 + 0.01 ? L.hall.u0 + 0.6 : L.hall.u1 - 0.6;
-  pts.push([
-    hallEdge,
-    floor.corridor ? corridorV : (L.hall.v0 + L.hall.v1) / 2,
-  ]);
-  if (floor.corridor) pts.push([room.door.u, corridorV]);
+  pts.push([hallEdge, corridor ? corridorV : (L.hall.v0 + L.hall.v1) / 2]);
+  if (corridor) pts.push([room.door.u, corridorV]);
   pts.push([
     room.door.u + room.doorFacing.u * 1,
     room.door.v + room.doorFacing.v * 1,

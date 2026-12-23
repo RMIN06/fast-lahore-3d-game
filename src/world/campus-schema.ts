@@ -41,7 +41,7 @@ export const spaceSchema = z.strictObject({
     'stairs',
     'other',
   ]),
-  side: z.enum(['left', 'right', 'front', 'middle']).optional(),
+  side: z.enum(['left', 'right', 'front', 'middle', 'back']).optional(),
   order: number.int().nonnegative().optional(),
   /** Length along the corridor compared with its neighbours (default 1). */
   share: positive.optional(),
@@ -61,7 +61,20 @@ export const floorSchema = z.strictObject({
   level: number.int(),
   height: positive.optional(),
   label: text,
-  layout: z.enum(['corridor_spine', 'open_hall', 'parking', 'custom']),
+  /**
+   * `corridor_spine`: one corridor with rooms on both sides. `corridor_ring`: two
+   * corridors joined at the far end; `left` and `right` rooms at the windows, `middle`
+   * ones between them (two with the same `order` stand back to back, the first one
+   * opens to the right). In an `open_hall`, `back` rooms stand behind a wall in a row
+   * across the end away from the entrance; the first of the others fills the rest.
+   */
+  layout: z.enum([
+    'corridor_spine',
+    'corridor_ring',
+    'open_hall',
+    'parking',
+    'custom',
+  ]),
   spaces: z.array(spaceSchema),
   connectors: z.array(connectorSchema),
   glb: text
@@ -196,6 +209,7 @@ export const campusSchema = z.strictObject({
         'shop',
         'cafe',
         'masjid',
+        'prayer',
         'water_feature',
         'other',
       ]),

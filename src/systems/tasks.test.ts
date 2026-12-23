@@ -5,7 +5,13 @@ import { loadCampus } from '../world/campus-loader';
 import { loadTasks } from '../world/tasks-data';
 import { DialogueRunner, solveDialogue } from './dialogue';
 import { validateTasks } from './task-validation';
-import { friendMessages, TaskEngine, toMinutes } from './tasks';
+import {
+  friendMessages,
+  placeLabel,
+  TaskEngine,
+  toMinutes,
+  whereIs,
+} from './tasks';
 import type { Loc } from './tasks';
 import type { TaskDef } from './task-schema';
 import { currentClass, SLOTS, timetable } from './timetable';
@@ -107,7 +113,7 @@ describe('task and dialogue data', () => {
     };
     (broken.tasks[1]!.steps[2] as { dialogue: string }).dialogue =
       'missing-tree';
-    (broken.tasks[6]!.steps[1] as { fixture: string }).fixture = 'shelf';
+    (broken.tasks[6]!.steps[0] as { fixture: string }).fixture = 'shelf';
     broken.friends[0]!.departmentId = 'physics';
     const files = Object.fromEntries(
       [...dialogues].map(([id, t]) => [`${id}.json`, t]),
@@ -149,6 +155,66 @@ describe('task and dialogue data', () => {
   });
 });
 
+describe('names of places', () => {
+  const world = { campus, layouts, fixtures };
+
+  test('rooms are found by the letter on the sign, their floor and their new code', () => {
+    expect(whereIs(world, 'F-2-NB201')).toBe('F block, 2nd floor');
+    expect(placeLabel(world, 'space:F-2-NB201')).toBe('F201 (F block)');
+    // Id A is signed Block B.
+    expect(whereIs(world, 'A-G-STUDENTCENTRE')).toBe('B block, ground floor');
+    expect(whereIs(world, 'D-2-EM15')).toBe('D block, 2nd floor');
+    expect(whereIs(world, 'E-G-LIBRARY')).toBe('E block, ground floor');
+    expect(placeLabel(world, 'area:lawns-south')).toBe('Love Garden');
+    const engine = new TaskEngine(doc, world);
+    const c = tt[0]!;
+    engine.start('attend-class', {
+      day: c.day,
+      minutes: c.from,
+      timetable: tt,
+    });
+    expect(engine.hint()!.text).toContain(
+      `${c.room} (${whereIs(world, c.spaceId)})`,
+    );
+  });
+
+  test('every block and floor in a task text is the real one of its room', () => {
+    let checked = 0;
+    for (const task of doc.tasks)
+      for (const step of task.steps) {
+        const at = [step.at ?? []].flat();
+        if (at.length !== 1 || !at[0]!.space) continue;
+        for (const text of [step.text, task.description]) {
+          const said = /\(([A-F] block[^)]*)\)/.exec(text)?.[1];
+          if (!said) continue;
+          checked += 1;
+          expect(whereIs(world, at[0]!.space)).toContain(said);
+        }
+      }
+    expect(checked).toBeGreaterThan(8);
+    const words = JSON.stringify([doc, [...dialogues.values()]]);
+    expect(words).not.toMatch(/\bNB-?\d|New Cafe|PhotoCopy/);
+  });
+
+  test('no task asks you to stand inside a stall: it is a solid box', () => {
+    for (const task of doc.tasks)
+      for (const step of task.steps.filter((s) => s.kind === 'go'))
+        for (const p of [step.at!].flat())
+          expect(
+            campus.areas.find((a) => a.id === p.area)?.kind,
+            task.id,
+          ).not.toBe('shop');
+  });
+
+  test('friends name places without notes of the map makers', () => {
+    for (const f of doc.friends)
+      for (const s of f.spots)
+        expect(
+          placeLabel(world, s.area ? `area:${s.area}` : `space:${s.space}`),
+        ).not.toMatch(/between|below|only|New \(/);
+  });
+});
+
 describe('timetable (placeholder template)', () => {
   test('3–4 classes a weekday in the department blocks, deterministic per roll number', () => {
     expect(timetable(campus, layouts, 'cs', '23L-1234')).toEqual(tt);
@@ -165,6 +231,17 @@ describe('timetable (placeholder template)', () => {
     }
     expect(currentClass(tt, tt[0]!.day, tt[0]!.from - 20)).toEqual(tt[0]);
     expect(currentClass(tt, tt[0]!.day, tt[0]!.from + 30)).toBeUndefined();
+  });
+
+  test('every class of every department is in a room that exists, in a fitting lab', () => {
+    for (const { id } of campus.departments)
+      for (let roll = 1000; roll < 1060; roll += 1)
+        for (const s of timetable(campus, layouts, id, `23L-${roll}`)) {
+          const { r } = rooms.find((y) => y.r.spaceId === s.spaceId)!;
+          expect(s.room).toBe(r.code ?? r.name);
+          if (s.lab && (id === 'cs' || id === 'mgmt'))
+            expect(s.room).toMatch(/^CS LAB/);
+        }
   });
 });
 
@@ -212,6 +289,12 @@ describe('task engine', () => {
   test('tasks outside their window cannot start; the book hunt fails when time runs out', () => {
     const engine = new TaskEngine(doc, { campus, layouts, fixtures });
     const jummah = engine.task('jummah')!;
+    const lab = engine.availability(engine.task('cs-lab')!, {
+      day: 6,
+      minutes: 13 * 60,
+      timetable: tt,
+    });
+    expect(lab).toEqual({ ok: false, why: 'Mon–Fri 08:30–17:00' });
     expect(
       engine.availability(jummah, { day: 0, minutes: 13 * 60, timetable: tt })
         .ok,

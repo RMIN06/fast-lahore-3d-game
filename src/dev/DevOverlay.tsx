@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { useDebugStore } from '../state/debug-store';
 import type { DebugToggle } from '../state/debug-store';
 import { useMetricsStore } from './metrics-store';
-import { useNpcStore } from '../state/npc-store';
-import { useTaskStore } from '../state/task-store';
+import { npcFeet, useNpcStore } from '../state/npc-store';
+import { taskData, useTaskStore } from '../state/task-store';
+import { freeOnes } from '../systems/interaction';
 import { taskTeleport } from './task-teleport';
 import { useMiniGameStore } from '../state/minigame-store';
 import { useAudioStore } from '../state/audio-store';
@@ -43,6 +44,13 @@ export default function DevOverlay() {
   const focus = useTaskStore((s) => s.focus);
   const seated = useTaskStore((s) => s.seated);
   const hint = engine.hint();
+  const wanted = new Set(hint?.fixtures);
+  const targets = wanted.size
+    ? freeOnes(
+        taskData().fixtures.filter((f) => wanted.has(f.id)),
+        npcFeet,
+      )
+    : [];
   const game = useMiniGameStore((s) => s.active);
   const lastGame = useMiniGameStore((s) => s.last);
   const audio = useAudioStore();
@@ -214,7 +222,10 @@ export default function DevOverlay() {
         <dt>Targets</dt>
         <dd>
           <span data-testid="task-targets">
-            {hint?.fixtures.slice(0, 4).join(' ')}
+            {targets
+              .slice(0, 4)
+              .map((f) => f.id)
+              .join(' ')}
           </span>
           <span data-testid="task-places">
             {hint?.places.slice(0, 3).join(' ')}

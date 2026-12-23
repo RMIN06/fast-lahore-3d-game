@@ -6,8 +6,13 @@ import type {
   Rect,
   RoomLayout,
 } from '../systems/interior';
-import { cellStyleOf, ROOM_STYLES } from './rooms-style';
-import type { CellStyle, LightStyle, WindowStyle } from './rooms-style';
+import { cellStyleOf, PICTURE_SIZE, ROOM_STYLES } from './rooms-style';
+import type {
+  CellStyle,
+  LightStyle,
+  PictureId,
+  WindowStyle,
+} from './rooms-style';
 
 /**
  * Turns a generated layout into "cells": rooms, corridor pieces, hall and entrance,
@@ -216,7 +221,7 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
     structure = ROOM_STYLES.structures[layout.buildingId];
   const index = layout.floors.indexOf(floor);
   const above = layout.floors[index + 1];
-  const open = !floor.corridor;
+  const open = !floor.corridors;
   const cells: Cell[] = [];
 
   const add = (
@@ -228,7 +233,9 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
   ): Cell => {
     // A hall with columns has its lamps between the beams.
     const hallLights =
-      kind === 'vestibule' || !structure?.floors.includes(floor.floorId)
+      kind === 'vestibule' ||
+      extra.room?.closed ||
+      !structure?.floors.includes(floor.floorId)
         ? undefined
         : structure.light;
     const own = cellStyleOf(layout.buildingId, kind),
@@ -317,12 +324,13 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
       if (kind === 'corridor') {
         if (alongU(name)) continue;
         s.openings.push(
+          // One window at the end of a corridor, a row where one runs along the wall.
           ...spread(
             s.from,
             s.to,
-            [L / 2],
+            L > 6 ? windowCentres(L, 0, window) : [L / 2],
             window,
-            Math.min(window.width, L - 0.7),
+            L > 6 ? windowWidth(L, 0, window) : Math.min(window.width, L - 0.7),
           ),
         );
       } else if (kind === 'hall') {
@@ -398,11 +406,13 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
     if (hall.u0 - interior.u0 < 3) hallArea.u0 = interior.u0;
     if (interior.u1 - hall.u1 < 3) hallArea.u1 = interior.u1;
   }
+  const mains = floor.rooms.filter((r) => !r.closed);
+  const back = floor.rooms.find((r) => r.closed)?.rect;
   const shared =
-    open && floor.rooms.length === 1
+    open && mains.length === 1
       ? {
-          u0: interior.u0 + FACE,
-          u1: interior.u1 - FACE,
+          u0: (back && back.u1 < hall.u0 ? back.u1 : interior.u0) + FACE,
+          u1: (back && back.u0 > hall.u1 ? back.u0 : interior.u1) - FACE,
           v0: interior.v0 + FACE,
           v1: interior.v1 - FACE,
         }
@@ -411,10 +421,16 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
     (r) => !(r.rect.u0 < hall.u1 - 0.1 && r.rect.u1 > hall.u0 + 0.1),
   );
   for (const room of own)
-    add(room.spaceId, room.kind, room.rect, open ? 'core' : 'rooms', {
-      room,
-      ...(shared ? { box: shared } : {}),
-    });
+    add(
+      room.spaceId,
+      room.kind,
+      room.rect,
+      open && !room.closed ? 'core' : 'rooms',
+      {
+        room,
+        ...(shared && !room.closed ? { box: shared } : {}),
+      },
+    );
 
   if (!overHall) {
     const h = add(
@@ -440,8 +456,12 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
       ];
   }
 
-  if (floor.corridor) {
-    const { v0, v1 } = floor.corridor;
+  if (floor.corridors && floor.corridors.length > 1)
+    floor.corridors.forEach((rect, i) =>
+      add(`${floor.floorId}:corridor${i}`, 'corridor', rect, 'core', {}),
+    );
+  else if (floor.corridors) {
+    const { v0, v1 } = floor.corridors[0]!;
     if (hallArea.u0 > interior.u0 + 0.1)
       add(
         `${floor.floorId}:corridor0`,
@@ -472,7 +492,8 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
         const s = c.sides[name];
         s.exterior = false;
         // The street end has no wall of its own: it is the facade opening.
-        if (s.open && !near(door.vestibule[name], interior[FACING[name]]))
+        const inner = door.through ? floor.corridors?.[0] : interior;
+        if (s.open && !near(door.vestibule[name], inner![FACING[name]]))
           s.openings.push({
             kind: 'entrance',
             a: s.from,
@@ -491,7 +512,8 @@ function galleryWays(
   above: FloorLayout,
   hall: Cell,
 ): void {
-  if (!above.corridor) return;
+  const way = above.corridors?.[0];
+  if (!way) return;
   const y0 = above.base - hall.y0;
   for (const name of ['u0', 'u1'] as const) {
     const s = hall.sides[name];
@@ -500,8 +522,8 @@ function galleryWays(
       above.base,
       name,
       layout.hall[name],
-      above.corridor.v0,
-      above.corridor.v1,
+      way.v0,
+      way.v1,
     ))
       s.openings.push({ kind: 'open', a, b, y0, y1: y0 + PORTAL_TOP });
   }
@@ -580,4 +602,46 @@ export function cut(r: Rect, holes: readonly Rect[]): Rect[] {
       ].filter((x) => x.u1 - x.u0 > 0.002 && x.v1 - x.v0 > 0.002);
     });
   return parts;
+}
+
+export interface WallPicture {
+  show: PictureId;
+  /** Middle, ends along the wall, bottom and top above the floor, all with the frame (m). */
+  s: number;
+  a: number;
+  b: number;
+  h: number;
+  y0: number;
+  y1: number;
+}
+/** Width of a picture's frame (m). */
+export const PICTURE_FRAME = 0.045;
+
+/** Framed pictures and plaques on one wall (`pictures` in data/details/interiors.json). */
+export function picturesOn(
+  buildingId: string,
+  floorId: string,
+  cell: Pick<Cell, 'kind' | 'sides'>,
+  name: SideName,
+): WallPicture[] {
+  const { from, to } = cell.sides[name];
+  return (ROOM_STYLES.pictures[buildingId] ?? [])
+    .filter((p) => p.floor === floorId && p.room === cell.kind)
+    .filter((p) => p.side === name)
+    .flatMap((p) => {
+      const [w, t] = PICTURE_SIZE[p.show],
+        half = w / 2 + PICTURE_FRAME,
+        up = t / 2 + PICTURE_FRAME;
+      return p.at
+        .filter((s) => s - half > from && s + half < to)
+        .map((s) => ({
+          show: p.show,
+          s,
+          a: s - half,
+          b: s + half,
+          h: p.height,
+          y0: p.height - up,
+          y1: p.height + up,
+        }));
+    });
 }

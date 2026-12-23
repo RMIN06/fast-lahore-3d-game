@@ -23,6 +23,7 @@ import { gameClock, useClockStore } from '../state/clock-store';
 import { air } from '../realism/atmosphere';
 import { nearestLamps } from '../realism/lamps';
 import { time } from '../realism/materials';
+import { coloursReady, loadDetails } from '../realism/pictures';
 import { prepare } from '../realism/prepare';
 import { setRoom } from '../realism/plants-material';
 import { loadWorld, swingGate } from '../realism/world';
@@ -37,6 +38,10 @@ import { interiorLayouts } from '../world/interiors';
 /** Draws nothing but still throws shadows: a block seen from inside. */
 const ghost = new MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+const restOf = () => (useSceneStore.getState().worldReady ? 50 : 0);
+
 /** Everything the player can meet is on the graphics chip before play starts. */
 async function ready(
   gl: WebGLRenderer,
@@ -45,6 +50,9 @@ async function ready(
   world: World,
 ): Promise<void> {
   const { post } = presetOf(useAppStore.getState().settings);
+  await Promise.race([coloursReady(), wait(20_000)]);
+  // Already downloaded on most visits; otherwise the bumps follow during play.
+  await Promise.race([loadDetails(gl, restOf), wait(1500)]);
   const rooms = roomSamples(Math.min(8, gl.capabilities.getMaxAnisotropy()));
   await prepare(gl, scene, camera, world.group, post);
   await prepare(gl, scene, camera, rooms, post);

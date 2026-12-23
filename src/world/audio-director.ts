@@ -9,6 +9,7 @@ import {
 import { npcFeet } from '../state/npc-store';
 import { usePlayerStore } from '../state/player-store';
 import { useTaskStore } from '../state/task-store';
+import { weatherLook } from '../state/weather-store';
 import { busyness, daylight } from '../systems/audio';
 import type { Surface } from '../systems/audio';
 import type { BallKind, SoundId } from '../systems/audio-events';
@@ -109,6 +110,8 @@ class CampusDirector implements Director {
     | 'air'
     | 'leaves'
     | 'crickets'
+    | 'rain'
+    | 'roof'
     | 'room'
     | 'corridor'
     | 'hush'
@@ -170,6 +173,7 @@ class CampusDirector implements Director {
   private wanted: SoundId | undefined;
   private lastSlide = 0;
   private lastCue = -9;
+  private lastFlash = weatherLook.flashAt;
 
   constructor(
     private readonly engine: AudioEngine,
@@ -181,6 +185,8 @@ class CampusDirector implements Director {
       air: bed('air'),
       leaves: bed('leaves'),
       crickets: bed('crickets'),
+      rain: bed('rain'),
+      roof: bed('room-rain'),
       room: bed('room'),
       corridor: bed('corridor'),
       hush: bed('hush'),
@@ -299,6 +305,8 @@ class CampusDirector implements Director {
     this.light = daylight(this.minutes);
     this.busy = busyness(this.day, this.minutes);
     birdCalls(this.minutes, this.rates);
+    // In the rain birds sit still.
+    for (const bird of BIRDS) this.rates[bird] *= 1 - 0.85 * weatherLook.rain;
 
     const here = whereIs(this.places, this.layouts, x, y + 0.2, z, this.here);
     const inside = Boolean(here.layout);
@@ -366,6 +374,7 @@ class CampusDirector implements Director {
       bank.want('cafe');
     if (this.light > 0) bank.want('birds');
     if (this.light < 0.6) bank.want('night');
+    if (weatherLook.rain > 0) bank.want('rain');
     bank.want('street');
     const { x, z } = this.feet;
     if (this.places.waters.some((w) => Math.hypot(w.x - x, w.z - z) < 90))
@@ -391,8 +400,16 @@ class CampusDirector implements Director {
     // Wind comes and goes over tens of seconds, never on a fixed beat.
     this.gust += (this.gustTo - this.gust) * 0.02;
     if (Math.random() < 0.012) this.gustTo = Math.pow(Math.random(), 1.4);
-    loops.air.bed(0.75 + 0.5 * this.gust);
-    loops.leaves.bed((0.25 + 0.75 * this.leafy) * (0.22 + 0.95 * this.gust));
+    const { rain, wind } = weatherLook;
+    const blow = Math.min(1.8, 0.55 + Math.hypot(...wind) / 7);
+    loops.air.bed((0.75 + 0.5 * this.gust) * blow);
+    loops.leaves.bed(
+      (0.25 + 0.75 * this.leafy) * (0.22 + 0.95 * this.gust) * blow,
+    );
+    const wet = Math.pow(rain, 0.6);
+    loops.rain.bed(here.level < 0 ? 0 : wet);
+    // Only the top floor hears the roof itself.
+    loops.roof.bed(inside && here.level >= 0 ? 0.6 * wet : 0);
 
     // The street is a line: the two nearest stretches of it, left and right.
     const { from, to } = this.places.road;
@@ -558,12 +575,32 @@ class CampusDirector implements Director {
     const cellar = here.level < 0;
     if (!cellar) this.birds(dt, inside);
     if (!cellar) this.street(dt);
+    this.storm();
     const crowd = this.crowds[0];
     if (crowd?.kind === 'cafe') this.crockery(crowd, dt);
     if (inside) this.indoors(dt);
     else this.games(dt);
     this.passers(now);
     this.doors();
+  }
+
+  /** Every flash of lightning is followed by its thunder, later when it is far. */
+  private storm() {
+    const { flashAt, flashFar } = weatherLook;
+    if (flashAt === this.lastFlash) return;
+    this.lastFlash = flashAt;
+    const angle = Math.random() * Math.PI * 2;
+    this.engine.play('thunder', {
+      bus: 'ambience',
+      at: [
+        this.feet.x + Math.cos(angle) * flashFar,
+        300,
+        this.feet.z + Math.sin(angle) * flashFar,
+      ],
+      gain: between(0.8, 1.15),
+      rate: between(0.88, 1.08),
+      delay: flashFar / 340,
+    });
   }
 
   private birds(dt: number, inside: boolean) {

@@ -1,7 +1,7 @@
 import { ShapeUtils, Vector2 } from 'three';
 import type { Campus, Vec2 } from '../types/campus';
 import type { StaticCollider } from './campus-geometry';
-import { inwardOf, pointInPolygon } from './campus-geometry';
+import { pointInPolygon } from './campus-geometry';
 import { isFurnitureId } from './furniture-colliders';
 import { prismSides } from './physics';
 
@@ -26,6 +26,20 @@ export const NAVMESH_CONFIG = {
   detailSampleDist: 6,
   detailSampleMaxError: 1,
 } as const;
+
+/** Ground kinds in the finished navmesh (Detour areas). */
+export const PATH_AREA = 0;
+export const SOFT_AREA = 1;
+/** A step on lawn or soil counts as this many on a path. */
+const SOFT_COST = 8;
+
+/** People take roads and paths, and cross a lawn only when nothing else leads there. */
+export function preferPaths(filter: {
+  setAreaCost: (area: number, cost: number) => void;
+}) {
+  filter.setAreaCost(PATH_AREA, 1);
+  filter.setAreaCost(SOFT_AREA, SOFT_COST);
+}
 
 export interface TriangleSoup {
   positions: number[];
@@ -129,17 +143,18 @@ export function navMeshInput(
   flatPolygon(soup, boundary, groundHoles);
   const masjid = campus.areas.find((a) => a.kind === 'masjid')?.polygon;
   const gate = campus.gates.find((g) => g.opens);
-  if (masjid && gate?.position && gate.heading !== undefined) {
+  if (masjid && gate?.position) {
     flatPolygon(soup, masjid);
-    const out = inwardOf(gate.heading).map((v) => -v) as Vec2;
-    const side: Vec2 = [-out[1], out[0]];
     const target = masjid.reduce<Vec2>(
       (s, p) => [s[0] + p[0] / masjid.length, s[1] + p[1] / masjid.length],
       [0, 0],
     );
-    const reach =
-      Math.hypot(target[0] - gate.position[0], target[1] - gate.position[1]) +
-      2;
+    // The way goes to the Masjid, which is not straight ahead of the gate.
+    const dx = target[0] - gate.position[0],
+      dz = target[1] - gate.position[1];
+    const reach = Math.hypot(dx, dz);
+    const out: Vec2 = [dx / reach, dz / reach];
+    const side: Vec2 = [-out[1], out[0]];
     const from: Vec2 = [
       gate.position[0] - out[0] * 1.5,
       gate.position[1] - out[1] * 1.5,
@@ -186,6 +201,7 @@ export const onCampus = (campus: Campus, p: Vec2) =>
 export function navMeshInputHash(
   positions: Float32Array,
   indices: Uint32Array,
+  ground: unknown,
 ) {
   let h1 = 0x811c9dc5,
     h2 = 0x01000193;
@@ -203,6 +219,6 @@ export function navMeshInputHash(
     ),
   );
   feed(new Uint8Array(indices.buffer, indices.byteOffset, indices.byteLength));
-  feed(new TextEncoder().encode(JSON.stringify(NAVMESH_CONFIG)));
+  feed(new TextEncoder().encode(JSON.stringify([NAVMESH_CONFIG, ground])));
   return `${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
 }

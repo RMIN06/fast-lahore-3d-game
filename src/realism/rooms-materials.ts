@@ -55,7 +55,7 @@ export const windowIndex = (name: string) => rowOf(windowRow, name);
 export const FRIEZE = wallRow.size;
 export const SOFFIT = wallRow.size + 1;
 
-const WALL_TYPES = { paint: 0, ceramic: 1, fabric: 2 } as const;
+const WALL_TYPES = { paint: 0, ceramic: 1, fabric: 2, flowers: 4 } as const;
 const rgb = (hex: string, w = 0) => {
   const c = new THREE.Color(hex);
   return new THREE.Vector4(c.r, c.g, c.b, w);
@@ -440,13 +440,35 @@ void main() {
       col = low.rgb * grain * grain * (1.0 - 0.6 * falling(0.004, 0.004 + px, 0.6 - d) * (1.0 - rail)) * (1.0 - 0.45 * falling(0.004, 0.01 + px, abs(h - low.w + 0.055)));
       gloss = 0.55;
     }
+  } else if (up.w > 3.5) {
+    // Glazed tiles 0.6 x 0.3 m: white above, blue-grey stripes below, a flower border at the dado and on top.
+    vec2 q = vec2(s / 0.6, h / 0.3), f = fract(q), e = min(f, 1.0 - f) * vec2(0.6, 0.3);
+    float fine = texture2D(uGrunge, vec2(s * 0.09 + floor(q.x) * 0.37, h * 3.1)).r, wide = texture2D(uGrunge, vec2(s * 0.05, h * 1.3)).g;
+    float below = step(h, low.w), detail = falling(0.01, 0.05, px);
+    col = mix(up.rgb * (0.97 + 0.05 * wide), low.rgb * (0.62 + 0.62 * mix(0.5, fine, 0.35 + 0.65 * detail) + 0.18 * wide), below);
+    float line = min(abs(h - low.w), abs(h - (H - 0.16)));
+    if (line < 0.055) {
+      float y = (abs(h - low.w) < 0.055 ? h - low.w : h - H + 0.16) / 0.055, x = s / 0.2;
+      float vine = falling(0.12, 0.2 + px * 14.0, abs(y - 0.45 * sin(x * 6.2832)));
+      vec2 petal = vec2(fract(x) - 0.5, (y + 0.1) * 0.275) * vec2(0.2, 0.2);
+      float flower = falling(0.016, 0.02 + px, length(petal) * (1.0 + 0.25 * cos(5.0 * atan(petal.y, petal.x))));
+      vec3 tile = mix(vec3(0.86, 0.89, 0.92), vec3(0.16, 0.36, 0.72), vine * 0.8 * detail + 0.3 * (1.0 - detail));
+      col = mix(tile, vec3(0.05, 0.1, 0.42), flower * detail);
+      col = mix(col, vec3(0.2, 0.42, 0.75), smoothstep(0.86, 0.94, abs(y)));
+    }
+    col = mix(col, vec3(0.66, 0.68, 0.68), falling(0.0012, 0.0012 + px, min(e.x, e.y)) * falling(0.08, 0.3, px / 0.3) * 0.8);
+    gloss = 0.9;
   } else {
     // Turquoise frieze: pointed niches in a row, dark blue behind.
-    float w = 0.16, c = abs(fract(s / w) - 0.5) * w, y = h / H;
+    // On a high edge it is a thin band near the top, the rest is cream plaster.
+    float high = step(0.3, H), T = mix(H, 0.18, high), y = (h - high * (H - 0.27)) / T;
+    float w = 0.13, c = abs(fract(s / w) - 0.5) * w;
     float niche = falling(0.0, 0.004 + px, c - 0.052 * sqrt(clamp((0.8 - y) / 0.5, 0.0, 1.0))) * step(0.18, y);
     col = mix(up.rgb, low.rgb, niche * falling(0.06, 0.2, px / w * 0.5));
     col = mix(col, vec3(0.08, 0.32, 0.42), step(y, 0.08) + step(0.92, y));
-    gloss = 0.7; shade = 1.0;
+    float plain = 1.0 - step(0.0, y) * step(y, 1.0);
+    col = mix(col, vec3(0.79, 0.74, 0.62), plain);
+    gloss = 0.7 * (1.0 - plain); shade = 1.0;
   }
   vec3 outc = col * lit() * shade;
   if (gloss > 0.0) {
@@ -556,10 +578,15 @@ void main() {
   float f = 0.045 + 0.8 * grazing(c);
   float frost = kind == 1 ? 1.0 : smoothstep(0.62 - px, 0.62 + px, h) * falling(1.5 - px, 1.5 + px, h);
   // Thin clear lines cut into the frosted film.
-  if (kind == 0) frost *= 1.0 - falling(0.006, 0.006 + px, abs(h - 1.4)) - falling(0.006, 0.006 + px, abs(h - 0.72));
+  if (kind == 0 || kind == 3) frost *= 1.0 - falling(0.006, 0.006 + px, abs(h - 1.4)) - falling(0.006, 0.006 + px, abs(h - 0.72));
   vec3 mirror = uPanel * 0.65 + uDayL * 0.3;
   vec3 film = vec3(0.74, 0.78, 0.77) * lit() * 1.05;
   float a = clamp(max(f, frost * 0.78) + 0.05, 0.0, 1.0);
+  if (kind == 3) { // dark tinted front
+    mirror = mix(vec3(0.02, 0.028, 0.03), mirror, f);
+    film *= 0.42;
+    a = max(a, 0.5);
+  }
   gl_FragColor = vec4(mix(mirror, film, frost), a);
   ${TAIL}
 }`;

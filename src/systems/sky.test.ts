@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { skyAt } from './sky';
+import { sunTimes } from './time';
 
 const sum = (c: readonly number[]) => c.reduce((a, b) => a + b, 0);
 
@@ -15,12 +16,22 @@ test('noon is bright, midnight is dark but lit by the moon, lamps and stars', ()
   expect(sum(night.horizon)).toBeLessThan(sum(noon.horizon) / 8);
 });
 
-test('sunset is warmer than noon', () => {
-  const dusk = skyAt(18 * 60 + 10),
-    noon = skyAt(12 * 60);
-  expect(dusk.horizon[0] / dusk.horizon[2]).toBeGreaterThan(
+test('low sun warms the horizon, and the sky glows where the sun sets', () => {
+  const { set } = sunTimes();
+  const late = skyAt(set - 25),
+    noon = skyAt(12 * 60),
+    dusk = skyAt(set + 15);
+  expect(late.horizon[0] / late.horizon[2]).toBeGreaterThan(
     1.6 * (noon.horizon[0] / noon.horizon[2]),
   );
+  expect(noon.horizon[2]).toBeGreaterThan(noon.horizon[0]); // blue haze, not grey
+  expect(late.glow).toBeGreaterThan(0.8);
+  expect(dusk.glow).toBeGreaterThan(0.8);
+  // The glow stays in the west after sunset, while the light comes from the moon.
+  expect(dusk.sun[0]).toBeLessThan(-0.9);
+  expect(dusk.direction[0]).toBeGreaterThan(0);
+  expect(noon.glow).toBe(0);
+  expect(skyAt(0).glow).toBe(0);
 });
 
 test('the sky never jumps, and the light swaps only while it is off', () => {

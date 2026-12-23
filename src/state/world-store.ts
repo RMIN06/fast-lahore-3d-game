@@ -37,7 +37,7 @@ export const useWorldStore = create<WorldState>((set, get) => ({
   },
 }));
 
-/** "F · 2nd Floor · NB-201" style text for the HUD. */
+/** "F · 2nd Floor · F201" style text for the HUD. */
 export const locationLabel = (l: Location) =>
   !l.buildingId
     ? 'Outdoors'

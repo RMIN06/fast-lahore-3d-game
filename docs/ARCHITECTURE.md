@@ -16,7 +16,7 @@
 | Tests | Vitest (unit), Playwright (smoke + screenshot) |
 | Hosting | Vercel (static) |
 
-No backend. Persistence is `localStorage`.
+No backend, except `api/weather.ts`, which hands out the current weather and gets nothing about the player. Persistence is `localStorage`.
 
 ## 2. Repo layout
 ```
@@ -45,7 +45,7 @@ Gameplay data (`tasks.json`, `npcs.json`, `dialogue/`) references campus IDs (an
 ## 4. World construction
 - **Terrain:** flat ground plane with grass/paved/road zones from polygons in the spec. Real campus is near-flat; elevation is 0 except basement ramps.
 - **Buildings (exterior):** footprint polygon extruded by `floors x floorHeight`, facade material by building, window/door placement from `entries` and generated rhythm, parapet/domes added where the spec says (`features: ["marble_dome"]`). Hero upgrades via glTF override per building.
-- **Interiors:** generated per floor from the floor spec: a corridor spine plus rooms on `left/right/front/middle` sides. Stairs and lifts connect floors at spec'd anchors. Room labels are real signage meshes (`NB-201`). A glTF override per floor is allowed.
+- **Interiors:** generated per floor from the floor spec: a corridor spine (or, on the upper floors of F, a ring of corridors round a core of rooms) plus rooms on `left/right/front/middle` sides. Stairs and lifts connect floors at spec'd anchors. Room labels are real signage meshes (`NB-201`). A glTF override per floor is allowed.
 - **Interior streaming:** interiors are separate chunks. Load a building's interior when the player is within 25 m of an entry or inside; unload when 60 m away. Only the player's building (and the floor above/below) is fully active.
 - **Props:** benches, trees, lamp posts, bike racks, signage via instanced meshes from a placement list in the spec.
 - **Collision:** simplified static colliders generated from footprints, walls and room partitions (never from render meshes). Trimesh only for hero models and only when necessary.
