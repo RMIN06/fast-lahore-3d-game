@@ -122,6 +122,7 @@ export default function TapeBall() {
   const waiting = manual.reading || paused || Boolean(card);
 
   const next = (m: Match) => {
+    setSaid(undefined);
     live.current = nextBall(m);
     live.current.aim = run.current.aim;
     run.current.outcome = undefined;
@@ -134,13 +135,11 @@ export default function TapeBall() {
       keep(m);
       next(m);
       setRecord(false);
-      setSaid(undefined);
       setCard('over');
       return;
     }
     if (card === 'over') {
       setCard(undefined);
-      setSaid(undefined);
       next(match);
       return;
     }
@@ -211,23 +210,50 @@ export default function TapeBall() {
       });
     } else if (o.out)
       tone(247, { at: s.hit ? 1.2 : 0.2, length: 0.5, to: 110, gain: 0.1 });
-    r.said += 1;
-    setSaid({ id: r.said, o });
-    // The book at once, so nothing is lost when the phone closes now.
+    // Counted at once, told when the ball has come down.
     const m = { ...match, over: [...match.over], overs: [...match.overs] };
     const over = count(m, o);
-    keep(m);
-    book.current = { m, over };
+    const due = !s.hit
+      ? 0.1
+      : s.hit.caught || /Dropped/.test(o.text)
+        ? 1.2
+        : o.runs >= 4
+          ? 0.55
+          : 0.4;
+    book.current = { m, o, over, due, told: false };
+  };
+  const tell = () => {
+    const b = book.current;
+    if (!b || b.told) return;
+    b.told = true;
+    run.current.said += 1;
+    setSaid({ id: run.current.said, o: b.o });
+    keep(b.m);
+    const won = b.m.number + (b.m.state === 'won' ? 1 : 0);
     const best = useBest
       .getState()
       .report(
         'tapeball',
-        m.total,
-        `${m.total} runs${m.number + (m.state === 'won' ? 1 : 0) ? `, ${m.number + (m.state === 'won' ? 1 : 0)} won` : ''}`,
+        b.m.total,
+        `${b.m.total} runs${won ? `, ${won} won` : ''}`,
       );
     if (best) setRecord(true);
   };
-  const book = useRef<{ m: Match; over: boolean }>();
+  const book = useRef<{
+    m: Match;
+    o: Outcome;
+    over: boolean;
+    /** Seconds after the ball met the bat (or did not). */
+    due: number;
+    told: boolean;
+  }>();
+  // The phone goes away while the ball is in the air: it counts all the same.
+  useEffect(
+    () => () => {
+      if (book.current && !book.current.told) keep(book.current.m);
+    },
+    [keep],
+  );
 
   useFrames((_, dt) => {
     const s = live.current!,
@@ -272,7 +298,8 @@ export default function TapeBall() {
             s,
             resolve(ball, s.shot, error, ruleOf(match), match.balls % BALLS),
           );
-      } else if (s.phase === 'after' && s.t > (s.hit ? 1.75 : 1.25)) {
+      } else if (s.phase === 'after' && s.t > (book.current?.due ?? 0)) tell();
+      if (s.phase === 'after' && s.t > (s.hit ? 2.2 : 1.35)) {
         const { m, over } = book.current ?? { m: match, over: false };
         book.current = undefined;
         if (m.state !== 'on') {
@@ -327,8 +354,10 @@ export default function TapeBall() {
       how={HOW}
       keys={
         <>
-          <kbd>A</kbd> <kbd>D</kbd> ground · <kbd>Q</kbd> <kbd>W</kbd>{' '}
-          <kbd>E</kbd> air · <kbd>S</kbd> block
+          <kbd>A</kbd>
+          <kbd>D</kbd> ground <kbd>Q</kbd>
+          <kbd>W</kbd>
+          <kbd>E</kbd> air <kbd>S</kbd> block
         </>
       }
       cover={

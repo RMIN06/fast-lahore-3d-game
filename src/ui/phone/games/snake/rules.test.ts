@@ -1,12 +1,14 @@
 import { expect, test } from 'vitest';
-import { CHAI_EVERY, COLS, newSnake, pace, step, turn } from './rules';
+import { CHAI_EVERY, COLS, newSnake, ROWS, pace, step, turn } from './rules';
 import type { Cell } from './rules';
 
 const first = () => 0;
+/** The row in which it starts. */
+const Y = Math.floor(ROWS / 2);
 
 test('it walks, eats and grows by one', () => {
   const s = newSnake(first);
-  s.food = [7, 8];
+  s.food = [7, Y];
   expect(step(s, first)).toBe('moved');
   expect(step(s, first)).toBe('ate');
   expect(s.body).toHaveLength(3);
@@ -54,11 +56,11 @@ test('walls and the own body end it; the tail makes room', () => {
 test('chai comes, is worth more when hot, and goes cold', () => {
   const s = newSnake(first);
   s.eaten = CHAI_EVERY - 1;
-  s.food = [6, 8];
+  s.food = [6, Y];
   step(s, first);
   expect(s.chai).toBeDefined();
-  s.food = [0, 16];
-  s.chai = { at: [7, 8], steps: 40 };
+  s.food = [0, ROWS - 1];
+  s.chai = { at: [7, Y], steps: 40 };
   expect(step(s, first)).toBe('chai');
   expect(s.score).toBe(1 + 3 + 5);
   s.chai = { at: [0, 0], steps: 1 };

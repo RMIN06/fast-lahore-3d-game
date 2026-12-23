@@ -88,7 +88,7 @@ function Today() {
     ? report && `${Math.round(report.temperature)}° ${report.name}`
     : WEATHERS[picked].name;
   return (
-    <div className="today">
+    <div className="home-today">
       <strong>{time}</strong>
       <p>
         {LONG_DAY[day] ?? DAYS[gameClock.day]}

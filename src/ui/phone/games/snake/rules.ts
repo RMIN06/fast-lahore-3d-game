@@ -1,7 +1,7 @@
 // Snake: a grid, a snake, a samosa. Pure rules; the picture is Snake.tsx.
 
 export const COLS = 15,
-  ROWS = 17;
+  ROWS = 20;
 export type Cell = readonly [number, number];
 export type Way = 'up' | 'down' | 'left' | 'right';
 const STEP: Record<Way, Cell> = {

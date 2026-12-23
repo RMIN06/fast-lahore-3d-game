@@ -55,7 +55,7 @@ export interface View {
 }
 /** Screen point and pixels per metre. */
 function at(v: View, x: number, y: number, z: number) {
-  const s = (v.w * 0.98) / (z - CAMERA.z);
+  const s = Math.max(v.w * 0.98, v.h * 0.82) / (z - CAMERA.z);
   return {
     x: v.w / 2 + x * s,
     y: v.h * (0.5 - CAMERA.look) + (CAMERA.y - y) * s,
@@ -402,7 +402,7 @@ function ballDot(
   spin: number,
 ) {
   const { pen } = v;
-  r = Math.max(2.2, r);
+  r = Math.max(3, r * 1.35);
   pen.save();
   pen.translate(x, y);
   pen.fillStyle = '#fbf7ee';

@@ -153,23 +153,23 @@
 .home > :not(.home__wall) {
   position: relative;
 }
-.today {
+.home-today {
   padding: 18px 12px 14px;
   color: #fff;
   text-align: center;
   text-shadow: 0 1px 8px #0a0f3399;
 }
-.today strong {
+.home-today strong {
   display: block;
   font: 600 58px/1 var(--sign);
   font-variant-numeric: tabular-nums;
 }
-.today p {
+.home-today p {
   margin: 4px 0 0;
   color: inherit;
   font-size: 15px;
 }
-.today .today__next {
+.home-today .today__next {
   width: fit-content;
   max-width: 100%;
   margin: 10px auto 0;
@@ -266,7 +266,7 @@
   color: var(--glaze-light);
   font: 600 14px var(--sign);
 }
-.games h3:first-child {
+.games > h3:first-child {
   margin-top: 2px;
 }
 .games ul,
@@ -404,7 +404,7 @@
 }
 .phone-game__board > canvas:not(.tapeball) {
   /* As large as its own shape allows. */
-  width: min(100cqw, calc(100cqh * 15 / 17));
+  width: min(100cqw, calc(100cqh * 15 / 20));
 }
 .phone-game__cover {
   position: absolute;
@@ -487,8 +487,13 @@
   white-space: nowrap;
 }
 .phone-game kbd {
-  padding: 1px 6px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px 2px;
   font-size: 12px;
+}
+.phone-game button kbd {
+  margin-left: 4px;
 }
 
 /* 2048 */
@@ -618,8 +623,10 @@
   opacity: 0.42;
 }
 .jaali__ghost.is-bad {
-  opacity: 0.4;
-  filter: saturate(0.2) brightness(0.8) sepia(1) hue-rotate(-50deg) saturate(5);
+  opacity: 0.6;
+}
+.jaali__ghost.is-bad rect {
+  fill: #d8403a;
 }
 .jaali__light {
   fill: #fff3c8;
@@ -1181,13 +1188,13 @@ button.camera-view__shutter {
 
 /* Low windows (a laptop with the browser zoomed in): tighter, and it scrolls. */
 @media (max-height: 640px) {
-  .today {
+  .home-today {
     padding: 4px 12px 8px;
   }
-  .today strong {
+  .home-today strong {
     font-size: 34px;
   }
-  .today .today__next {
+  .home-today .today__next {
     margin-top: 4px;
   }
   .phone__close {
