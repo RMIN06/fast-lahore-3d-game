@@ -1,10 +1,12 @@
 import { expect, test } from 'vitest';
 import {
+  advice,
   FIXED,
   guessStep,
   QualityGovernor,
   remember,
   startingPoint,
+  STEP_NAMES,
   STEPS,
 } from './quality';
 
@@ -95,4 +97,35 @@ test('the last good step is remembered for the same chip only', () => {
   expect(startingPoint('Iris Xe', note)).toEqual({ step: 3, ceiling: 5 });
   expect(startingPoint('RTX 4060', note)).toEqual({ step: 5 });
   expect(startingPoint('Iris Xe', '{broken')).toEqual({ step: 2 });
+});
+
+test('one slow moment caused by another program does not lower the picture', () => {
+  const g = new QualityGovernor({ step: 3, ceiling: 4 });
+  play(g, () => 16.7, 6);
+  play(g, () => 30, 1.4);
+  play(g, () => 16.7, 6);
+  expect(g.step).toBe(3);
+  play(g, () => 30, 6);
+  expect(g.step).toBeLessThan(3);
+});
+
+test('a 30 FPS target keeps a better picture than a 60 FPS target', () => {
+  const cost = (s: number) => 10 + s * 4;
+  const settle = (target: 30 | 60) => {
+    const g = new QualityGovernor({ step: 2, target });
+    play(g, cost, 50);
+    return g.step;
+  };
+  expect(settle(30)).toBeGreaterThan(settle(60));
+  // Changing the target while playing gives failed steps a new chance.
+  const g = new QualityGovernor({ step: 1, ceiling: 2 });
+  g.aim(30);
+  play(g, cost, 50);
+  expect(g.step).toBeGreaterThan(2);
+});
+
+test('every step has a name and every speed has advice', () => {
+  expect(STEP_NAMES).toHaveLength(STEPS.length);
+  expect(advice(15, false)).toContain('lower picture');
+  expect(advice(60, false)).toContain('better picture');
 });

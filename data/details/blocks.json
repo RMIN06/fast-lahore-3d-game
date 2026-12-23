@@ -115,6 +115,19 @@
           "confidence": "traced"
         },
         {
+          "id": "left-side",
+          "entry": "left-side",
+          "kind": "porch",
+          "edge": [
+            [50.56, 57.85],
+            [48.99, 53.22]
+          ],
+          "half": 1.5,
+          "shoulder": 0,
+          "confidence": "estimated",
+          "note": "Side exit under the covered twin stair, from the owner's description."
+        },
+        {
           "id": "courtyard",
           "entry": "main",
           "kind": "court",

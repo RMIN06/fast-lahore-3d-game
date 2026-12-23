@@ -18,8 +18,14 @@ const bank = JSON.parse(
 
 test.use({ viewport: { width: 800, height: 450 } });
 
+/** Empty when it is gone: a game may end between two looks. */
 const text = async (page: Page, id: string) =>
-  ((await page.getByTestId(id).textContent()) ?? '').trim();
+  (
+    (await page
+      .getByTestId(id)
+      .textContent({ timeout: 5000 })
+      .catch(() => '')) ?? ''
+  ).trim();
 
 async function setup(page: Page) {
   // Files saved while a test runs must not reload its page.

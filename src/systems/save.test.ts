@@ -99,7 +99,7 @@ test('corrupt, unversioned, future or malformed saves fail safely', () => {
   ).toMatchObject({ ok: false });
   expect(
     parseSave(
-      JSON.stringify({ ...save, settings: { graphics: 'ultra', volume: 2 } }),
+      JSON.stringify({ ...save, settings: { graphics: 'cinema', volume: 2 } }),
     ),
   ).toMatchObject({ ok: false });
   expect(() =>

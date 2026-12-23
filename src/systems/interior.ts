@@ -444,19 +444,22 @@ function outdoorSteps(entrance: EntrancePlan, ground: number): Slab[] {
   });
 }
 
-/** Divide [a, b] into n equal slots. */
-const slots = (a: number, b: number, n: number) =>
-  Array.from({ length: n }, (_, i) => [
-    a + ((b - a) * i) / n,
-    a + ((b - a) * (i + 1)) / n,
-  ]) as [number, number][];
+/** Divide [a, b] into n slots, equal unless `shares` says otherwise. */
+const slots = (a: number, b: number, n: number, shares: number[] = []) => {
+  const part = Array.from({ length: n }, (_, i) => shares[i] ?? 1);
+  const total = part.reduce((t, s) => t + s, 0);
+  const upTo = (i: number) =>
+    a + ((b - a) * part.slice(0, i).reduce((t, s) => t + s, 0)) / total;
+  return part.map((_, i): [number, number] => [upTo(i), upTo(i + 1)]);
+};
 
 /**
  * Interior of one building. `ground` lifts the whole building (basements too)
  * so its ground floor sits that many metres above the site ground. Every
  * ground-floor entry (`main` or `side`) with a position becomes a door; the one
  * with id `main` decides where the hall lies. `atriums` names floors whose hall opens to the floor below (rails all round).
- * `stair` gives a one-storey block a two-storey hall with a stair up to a gallery.
+ * `stair` gives a block a two-storey hall with a stair up to a gallery; a first floor
+ * level with that gallery opens onto it with its corridor.
  *
  * @example
  * const layout = generateInterior(building, campus.meta.defaults, 0.45);
@@ -527,11 +530,19 @@ export function generateInterior(
   const ramps: Ramp[] = [];
   const floors: FloorLayout[] = [];
   const voids: InteriorLayout['voids'] = [];
-  if (stair && (stack.length > 1 || stack[0]!.floorId !== stair.floor))
-    throw new Error(
-      `${building.id}: the stair of a two-storey hall needs a block with only floor ${stair.floor}`,
-    );
   const grand = stair && grandStair(stair, hall, lowest.base);
+  const upstairs = stack[1];
+  if (
+    grand &&
+    (stack.length > 2 ||
+      lowest.floorId !== stair.floor ||
+      (upstairs && Math.abs(upstairs.base - grand.top) > 0.02))
+  )
+    throw new Error(
+      `${building.id}: the hall stair needs floor ${stair.floor} and at most one floor level with its gallery`,
+    );
+  /** Plain stairs in the shaft; a hall with a big stair needs none. */
+  const shafted = stack.length > 1 && !grand;
 
   // Further ground-floor doors open into the same hall, or into the end of the
   // corridor. Anything else would break into a room or the stairs.
@@ -551,7 +562,7 @@ export function generateInterior(
     const corridorEnd =
       other.alongU && Math.abs((v.v0 + v.v1) / 2 - middle) < corridorWidth / 2;
     const stairs =
-      stack.length > 1 &&
+      shafted &&
       v.u0 < shaft.u1 &&
       v.u1 > shaft.u0 &&
       (shaftOnHighV ? v.v0 >= interior.v1 - 0.01 : v.v1 <= interior.v0 + 0.01);
@@ -613,7 +624,7 @@ export function generateInterior(
 
     // Floor slab: whole interior on the lowest floor, minus the shaft above it.
     const holes = [
-      ...(isLowest ? [] : [shaft]),
+      ...(isLowest ? [] : [grand ? hall : shaft]),
       ...voids.filter((o) => o.floorId === slab.floorId).map((o) => o.rect),
     ];
     for (const r of subtractAll(interior, holes))
@@ -700,7 +711,7 @@ export function generateInterior(
     // Shaft rails: along the hall side always; across the near end on the top
     // floor (drop) and across the far end on the lowest floor (low headroom).
     // A single-storey block has no stairs and keeps its hall clear.
-    const stairs = stack.length > 1;
+    const stairs = shafted;
     const railV = shaftOnHighV ? shaft.v0 : shaft.v1;
     if (stairs)
       walls.push(
@@ -733,7 +744,7 @@ export function generateInterior(
         ),
       );
     const next = stack[index + 1];
-    if (next)
+    if (next && shafted)
       ramps.push({
         rect: shaft,
         y0: slab.base,
@@ -853,36 +864,39 @@ export function generateInterior(
         const outerEdge =
           strip.side === 'right' ? strip.rect.v1 : strip.rect.v0;
         const doors: [number, number][] = [];
-        slots(strip.rect.u0, strip.rect.u1, Math.max(list.length, 1)).forEach(
-          ([a, b], i) => {
-            const space = list[i];
-            if (i > 0)
-              walls.push(
-                ...wallAlongV(
-                  a,
-                  Math.min(corridorEdge, outerEdge),
-                  Math.max(corridorEdge, outerEdge),
-                  y0,
-                  y1,
-                ),
-              );
-            if (!space) return;
-            const r = { u0: a, u1: b, v0: strip.rect.v0, v1: strip.rect.v1 };
-            const mid = (a + b) / 2;
-            doors.push([mid - DOOR_WIDTH / 2, mid + DOOR_WIDTH / 2]);
-            rooms.push(
-              roomOf(
-                space,
-                floor,
-                slab.base,
-                r,
-                { u: mid, v: corridorEdge },
-                { u: 0, v: facing },
-                frame,
+        slots(
+          strip.rect.u0,
+          strip.rect.u1,
+          Math.max(list.length, 1),
+          list.map((x) => x.share ?? 1),
+        ).forEach(([a, b], i) => {
+          const space = list[i];
+          if (i > 0)
+            walls.push(
+              ...wallAlongV(
+                a,
+                Math.min(corridorEdge, outerEdge),
+                Math.max(corridorEdge, outerEdge),
+                y0,
+                y1,
               ),
             );
-          },
-        );
+          if (!space) return;
+          const r = { u0: a, u1: b, v0: strip.rect.v0, v1: strip.rect.v1 };
+          const mid = (a + b) / 2;
+          doors.push([mid - DOOR_WIDTH / 2, mid + DOOR_WIDTH / 2]);
+          rooms.push(
+            roomOf(
+              space,
+              floor,
+              slab.base,
+              r,
+              { u: mid, v: corridorEdge },
+              { u: 0, v: facing },
+              frame,
+            ),
+          );
+        });
         walls.push(
           ...wallAlongU(
             corridorEdge,
@@ -940,7 +954,12 @@ export function generateInterior(
   });
 
   if (grand) {
-    const parts = grandStairParts(grand, hall, lowest.base);
+    const parts = grandStairParts(
+      grand,
+      hall,
+      lowest.base,
+      upstairs && floors[1]?.corridor,
+    );
     slabs.push(...parts.slabs);
     walls.push(...parts.walls);
   }

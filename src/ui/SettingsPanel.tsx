@@ -1,5 +1,10 @@
 import { useAppStore } from '../state/app-store';
-import { DEFAULT_MIX, GRAPHICS } from '../systems/save';
+import { useSceneStore } from '../state/scene-store';
+import { DEFAULT_MIX, DETAIL_LEVELS, DETAILS, GRAPHICS } from '../systems/save';
+import type { Detail, Settings } from '../systems/save';
+import { advice, STEP_NAMES, TARGETS } from '../systems/quality';
+import { stepOf } from '../systems/presets';
+import { useFps } from './use-fps';
 
 const MIX = [
   ['ambience', 'Ambience'],
@@ -7,15 +12,58 @@ const MIX = [
   ['ui', 'Interface'],
 ] as const;
 
+const QUALITY_LABELS: Record<Settings['graphics'], string> = {
+  auto: 'Automatic (recommended)',
+  smooth: 'Smooth',
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  ultra: 'Ultra',
+};
+const DETAIL_LABELS: Record<(typeof DETAILS)[number], string> = {
+  sharpness: 'Sharpness',
+  shadows: 'Shadows',
+  plants: 'Trees and grass',
+  people: 'People',
+  distance: 'View distance',
+  effects: 'Glow and reflections',
+};
+const LEVEL_LABELS: Record<(typeof DETAIL_LEVELS)[number], string> = {
+  smooth: 'Lowest',
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+};
+
+/** What the game runs at right now, so the player can judge a choice at once. */
+function LiveSpeed({ graphics }: { graphics: Settings['graphics'] }) {
+  useSceneStore((s) => s.step); // Automatic moves while the menu is open
+  const fps = useFps();
+  return (
+    <p className="speed" data-testid="speed">
+      <b>{fps ?? '–'} FPS</b> {STEP_NAMES[stepOf(graphics)]} picture.{' '}
+      {fps !== undefined && advice(fps, graphics === 'auto')}
+    </p>
+  );
+}
+
 /** Graphics preset, master volume and the audio mixer (PRD §5, M12). */
 export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const settings = useAppStore((s) => s.settings);
   const setSettings = useAppStore((s) => s.setSettings);
+  const playing = useAppStore((s) => s.screen === 'game');
+  const detail = settings.detail ?? {};
+  const setDetail = (key: keyof Detail, level: string) => {
+    const next = { ...detail };
+    if (level) next[key] = level as NonNullable<Detail[typeof key]>;
+    else delete next[key];
+    setSettings({ detail: Object.keys(next).length ? next : undefined });
+  };
   return (
     <section className="panel" role="dialog" aria-label="Settings">
       <h2>Settings</h2>
       <fieldset>
-        <legend>Graphics preset</legend>
+        <legend>Picture quality</legend>
         {GRAPHICS.map((preset) => (
           <label key={preset}>
             <input
@@ -25,9 +73,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
               checked={settings.graphics === preset}
               onChange={() => setSettings({ graphics: preset })}
             />
-            {preset === 'auto'
-              ? 'Automatic (recommended)'
-              : preset[0]!.toUpperCase() + preset.slice(1)}
+            {QUALITY_LABELS[preset]}
           </label>
         ))}
       </fieldset>
@@ -35,6 +81,57 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         Automatic measures your computer while you play and keeps the best
         picture that still runs smoothly. The other choices stay fixed.
       </p>
+      {playing && <LiveSpeed graphics={settings.graphics} />}
+      {settings.graphics === 'auto' && (
+        <fieldset>
+          <legend>Automatic aims for</legend>
+          {TARGETS.map((fps) => (
+            <label key={fps}>
+              <input
+                type="radio"
+                name="target-fps"
+                value={fps}
+                checked={(settings.targetFps ?? 60) === fps}
+                onChange={() => setSettings({ targetFps: fps })}
+              />
+              {fps} FPS
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={settings.showFps ?? false}
+          onChange={(event) => setSettings({ showFps: event.target.checked })}
+        />
+        Show FPS while playing
+      </label>
+      <details className="fine-tune">
+        <summary>Fine-tune the picture</summary>
+        {DETAILS.map((key) => (
+          <label key={key}>
+            {DETAIL_LABELS[key]}
+            <select
+              value={detail[key] ?? ''}
+              onChange={(event) => setDetail(key, event.target.value)}
+            >
+              <option value="">Follow picture quality</option>
+              {DETAIL_LEVELS.map((level) => (
+                <option key={level} value={level}>
+                  {LEVEL_LABELS[level]}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+        <button
+          disabled={!settings.detail}
+          onClick={() => setSettings({ detail: undefined })}
+        >
+          Reset fine-tuning
+        </button>
+      </details>
       <label>
         Volume {Math.round(settings.volume * 100)}%
         <input

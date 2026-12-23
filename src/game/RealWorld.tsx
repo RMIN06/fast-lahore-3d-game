@@ -8,6 +8,7 @@ import {
   Vector2,
   WebGLRenderTarget,
 } from 'three';
+import type { Camera, Scene, WebGLRenderer } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -22,9 +23,12 @@ import { gameClock, useClockStore } from '../state/clock-store';
 import { air } from '../realism/atmosphere';
 import { nearestLamps } from '../realism/lamps';
 import { time } from '../realism/materials';
+import { prepare } from '../realism/prepare';
 import { setRoom } from '../realism/plants-material';
 import { loadWorld, swingGate } from '../realism/world';
 import type { World } from '../realism/world';
+import { loadFurniture } from '../realism/furniture';
+import { roomSamples } from '../realism/rooms-materials';
 import { loadedCampus } from '../world/campus';
 import { interiorLayouts } from '../world/interiors';
 
@@ -33,15 +37,31 @@ import { interiorLayouts } from '../world/interiors';
 /** Draws nothing but still throws shadows: a block seen from inside. */
 const ghost = new MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 
+/** Everything the player can meet is on the graphics chip before play starts. */
+async function ready(
+  gl: WebGLRenderer,
+  scene: Scene,
+  camera: Camera,
+  world: World,
+): Promise<void> {
+  const { post } = presetOf(useAppStore.getState().settings);
+  const rooms = roomSamples(Math.min(8, gl.capabilities.getMaxAnisotropy()));
+  await prepare(gl, scene, camera, world.group, post);
+  await prepare(gl, scene, camera, rooms, post);
+  // Furniture and doors join the scene by themselves (Fixtures).
+  await loadFurniture().catch(() => undefined);
+  await prepare(gl, scene, camera, scene, post);
+}
+
 export function RealWorld({ visible }: { visible: boolean }) {
-  const { gl, camera } = useThree();
-  const graphics = useAppStore((s) => s.settings.graphics);
+  const { gl, scene, camera } = useThree();
+  const settings = useAppStore((s) => s.settings);
   const step = useSceneStore((s) => s.step);
   const inside = useWorldStore((s) => s.location.buildingId);
   const [world, setWorld] = useState<World>();
   const [failure, setFailure] = useState<unknown>();
   if (failure) throw failure; // shown by GameErrorBoundary
-  const quality = presetOf(graphics);
+  const quality = presetOf(settings);
   // Once on, the film pass stays for this visit (without its glow): taking it
   // away would need yet another version of every shader.
   const [film, setFilm] = useState(quality.post);
@@ -53,13 +73,18 @@ export function RealWorld({ visible }: { visible: boolean }) {
     useSceneStore.setState({ worldReady: false, loaded: 0 });
     void loadWorld(
       {
-        ...presetOf(useAppStore.getState().settings.graphics),
+        ...presetOf(useAppStore.getState().settings),
         aniso: Math.min(8, gl.capabilities.getMaxAnisotropy()),
       },
       undefined,
       (loaded, total) => live && useSceneStore.setState({ loaded, total }),
     )
-      .then((w) => {
+      .then(async (w) => {
+        // Not fatal: without it things are only prepared when first seen.
+        if (live)
+          await ready(gl, scene, camera, w).catch((error) =>
+            console.warn('Campus not prepared', error),
+          );
         if (!live) return w.dispose();
         camera.layers.enable(1); // grass, which the pool mirror leaves out
         setWorld(w);
@@ -73,7 +98,7 @@ export function RealWorld({ visible }: { visible: boolean }) {
     return () => {
       live = false;
     };
-  }, [gl, camera]);
+  }, [gl, scene, camera]);
   useEffect(() => () => world?.dispose(), [world]);
 
   // `step` changes what presetOf returns in Automatic.

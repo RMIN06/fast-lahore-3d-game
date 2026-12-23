@@ -384,6 +384,8 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
     cells.push(cell);
     return cell;
   };
+  // A big hall stair rises through the floor above, which has no hall of its own there.
+  const overHall = Boolean(layout.grand) && index > 0;
 
   // Open floors: the hall takes whatever the open room leaves over.
   const hallArea: Rect = { ...hall };
@@ -414,27 +416,29 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
       ...(shared ? { box: shared } : {}),
     });
 
-  const h = add(
-    `${floor.floorId}:hall`,
-    'hall',
-    hallArea,
-    'core',
-    shared ? { box: shared } : {},
-  );
-  h.floorHoles = [
-    ...(index > 0 ? [shaft] : []),
-    ...layout.voids
-      .filter((v) => v.floorId === floor.floorId)
-      .map((v) => v.rect),
-  ];
-  h.ceilingHoles = above
-    ? [
+  if (!overHall) {
+    const h = add(
+      `${floor.floorId}:hall`,
+      'hall',
+      hallArea,
+      'core',
+      shared ? { box: shared } : {},
+    );
+    h.floorHoles = [
+      ...(index > 0 ? [shaft] : []),
+      ...layout.voids
+        .filter((v) => v.floorId === floor.floorId)
+        .map((v) => v.rect),
+    ];
+    if (above && layout.grand) galleryWays(layout, above, h);
+    else if (above)
+      h.ceilingHoles = [
         shaft,
         ...layout.voids
           .filter((v) => v.floorId === above.floorId)
           .map((v) => v.rect),
-      ]
-    : [];
+      ];
+  }
 
   if (floor.corridor) {
     const { v0, v1 } = floor.corridor;
@@ -479,6 +483,28 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
       }
     }
   return cells;
+}
+
+/** Ways from the gallery of a two-storey hall into the corridor of the floor beside it. */
+function galleryWays(
+  layout: InteriorLayout,
+  above: FloorLayout,
+  hall: Cell,
+): void {
+  if (!above.corridor) return;
+  const y0 = above.base - hall.y0;
+  for (const name of ['u0', 'u1'] as const) {
+    const s = hall.sides[name];
+    for (const [a, b] of wallGaps(
+      layout,
+      above.base,
+      name,
+      layout.hall[name],
+      above.corridor.v0,
+      above.corridor.v1,
+    ))
+      s.openings.push({ kind: 'open', a, b, y0, y1: y0 + PORTAL_TOP });
+  }
 }
 
 /** Height of the way through below the landing of a hall stair, 0 where there is none. */
@@ -528,7 +554,10 @@ export function freeSpans(
 
 /** Low rails (balustrades) of one floor, from the collision walls. */
 export const railsOf = (layout: InteriorLayout, floor: FloorLayout) =>
-  layout.walls.filter((w) => near(w.y0, floor.base) && w.y1 - w.y0 < 1.5);
+  // The rails of a hall stair and its gallery are drawn with the hall.
+  layout.grand && floor !== layout.floors[0]
+    ? []
+    : layout.walls.filter((w) => near(w.y0, floor.base) && w.y1 - w.y0 < 1.5);
 
 export const clipTo = (r: Rect, to: Rect): Rect => ({
   u0: Math.max(r.u0, to.u0),

@@ -41,7 +41,7 @@ test('navmesh reaches every room on every floor and the Masjid from Gate-5', () 
   const rooms = interiorLayouts(campus).flatMap((l) =>
     l.floors.flatMap((f) => f.rooms),
   );
-  expect(rooms.length).toBe(106);
+  expect(rooms.length).toBe(120);
   // List every room that fails, not only the first one.
   const unreachable = rooms.flatMap((room) => {
     const end = { x: room.anchor[0], y: room.anchor[1], z: room.anchor[2] };

@@ -56,7 +56,7 @@
   },
   "stairs": {
     "A": {
-      "note": "Two-storey entrance hall of the block signed Block B, after the owner's video of 23 December: a straight flight of about 15 steps to a landing at the courtyard wall, a flight left and right, a gallery round the hall. Counted and judged by eye from the video, never measured (OPEN_QUESTIONS #61). Metres; distances run from the courtyard wall. Nothing is known behind the gallery, so its walls are plain.",
+      "note": "Two-storey entrance hall of the block signed Block B, after the owner's video of 23 December: a straight flight of about 15 steps to a landing at the courtyard wall, a flight left and right, a gallery round the hall. Counted and judged by eye from the video, never measured (OPEN_QUESTIONS #61). Metres; distances run from the courtyard wall. The gallery leads to the upstairs offices the owner described; their order is a guess.",
       "confidence": "estimated",
       "floor": "G",
       "side": "v0",
@@ -520,6 +520,14 @@
       "height": 2.85,
       "light": "led_pairs",
       "window": "high"
+    },
+    "prayer_room": {
+      "floor": "pale_diagonal",
+      "wall": "white_plain",
+      "ceiling": "tiles",
+      "height": 3,
+      "light": "led_pairs",
+      "ac": 2
     },
     "common_room": {
       "floor": "pale_diagonal",

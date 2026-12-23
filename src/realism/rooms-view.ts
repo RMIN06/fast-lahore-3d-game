@@ -58,9 +58,12 @@ export function shownFloors(
     for (const near of [layout.floors[i - 1], layout.floors[i + 1]])
       if (near) {
         // Through an atrium the glass fronts of the next floor show as well.
-        const linked = layout.voids.some(
-          (o) => o.floorId === near.floorId || o.floorId === floor.floorId,
-        );
+        // So do the rooms beside the gallery of a two-storey hall.
+        const linked =
+          Boolean(layout.grand) ||
+          layout.voids.some(
+            (o) => o.floorId === near.floorId || o.floorId === floor.floorId,
+          );
         out.set(near.floorId, {
           core: true,
           rooms: linked && Boolean(near.corridor),

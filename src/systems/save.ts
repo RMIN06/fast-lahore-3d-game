@@ -27,7 +27,24 @@ export const OUTFIT_COLORS = [
   '#2d2f33',
 ] as const;
 /** Automatic measures the computer and adjusts itself (src/systems/quality.ts). */
-export const GRAPHICS = ['auto', 'low', 'medium', 'high'] as const;
+export const GRAPHICS = [
+  'auto',
+  'smooth',
+  'low',
+  'medium',
+  'high',
+  'ultra',
+] as const;
+/** Parts of the picture a player can set apart from the picture level. */
+export const DETAILS = [
+  'sharpness',
+  'shadows',
+  'plants',
+  'people',
+  'distance',
+  'effects',
+] as const;
+export const DETAIL_LEVELS = ['smooth', 'low', 'medium', 'high'] as const;
 
 const avatarSchema = z.strictObject({
   body: z.enum(BODIES),
@@ -43,6 +60,11 @@ export const profileSchema = z.strictObject({
 });
 export const settingsSchema = z.strictObject({
   graphics: z.enum(GRAPHICS),
+  /** Own level for single parts; a missing part follows `graphics`. */
+  detail: z.partialRecord(z.enum(DETAILS), z.enum(DETAIL_LEVELS)).optional(),
+  /** Frame rate Automatic aims for. */
+  targetFps: z.union([z.literal(30), z.literal(45), z.literal(60)]).optional(),
+  showFps: z.boolean().optional(),
   /** Master volume 0..1 (M12 audio). */
   volume: z.number().min(0).max(1),
   /** Mixer (M12): ambience, effects and UI buses, 0..1 each. Optional so older saves load. */
@@ -86,6 +108,7 @@ export const saveSchema = z.strictObject({
 export type Profile = z.infer<typeof profileSchema>;
 export type Avatar = Profile['avatar'];
 export type Settings = z.infer<typeof settingsSchema>;
+export type Detail = NonNullable<Settings['detail']>;
 export type SaveGame = z.infer<typeof saveSchema>;
 
 export const DEFAULT_MIX = { ambience: 0.8, effects: 0.9, ui: 0.6 };

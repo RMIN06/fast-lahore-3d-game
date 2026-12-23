@@ -28,7 +28,7 @@ test('each block has the M3 floor count from campus data', () => {
     [...masses].map(([id, m]) => [id, [m.aboveGround, m.basements]]),
   );
   expect(counts).toEqual({
-    A: [1, 0],
+    A: [2, 0],
     B: [3, 1],
     C: [3, 1],
     D: [3, 1],

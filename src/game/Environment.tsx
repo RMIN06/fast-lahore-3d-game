@@ -38,7 +38,7 @@ const REFLECTION_MINUTES = 12;
 
 export function Environment() {
   const { gl, scene } = useThree();
-  const graphics = useAppStore((s) => s.settings.graphics);
+  const settings = useAppStore((s) => s.settings);
   const step = useSceneStore((s) => s.step);
   const center = useMemo(() => campusBounds(loadedCampus.campus).center, []);
   const sun = useRef<DirectionalLight>(null);
@@ -92,7 +92,7 @@ export function Environment() {
 
   useEffect(() => {
     const light = sun.current;
-    const size = presetOf(graphics).shadowMapSize;
+    const size = presetOf(settings).shadowMapSize;
     if (light && light.shadow.mapSize.x !== size) {
       light.shadow.mapSize.set(size, size);
       light.shadow.map?.dispose();
@@ -104,7 +104,7 @@ export function Environment() {
     return () => {
       gl.shadowMap.autoUpdate = true;
     };
-  }, [gl, graphics, step]);
+  }, [gl, settings, step]);
 
   useFrame(({ camera }, delta) => {
     const s = state.current;
@@ -116,7 +116,7 @@ export function Environment() {
       s.publish = 0;
       useClockStore.getState().publish();
     }
-    const quality = presetOf(graphics);
+    const quality = presetOf(settings);
     const inside = Boolean(useWorldStore.getState().location.buildingId);
 
     // The sky only changes when game time moves by a quarter minute.

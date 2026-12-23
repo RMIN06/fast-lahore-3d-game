@@ -582,6 +582,26 @@ def side_door(w, p, F):
     MAN["lamps"].append([round(lx, 2), round(F + 3.1, 2), round(lz, 2)])
 
 
+def porch_door(w, p, st, edge, block):
+    """Plain wooden doorway in a brick wall below a porch roof: no canopy of its own, one step up."""
+    F, half, top = block["floor"], p["half"], st["registers"][-1]["z"][1]
+    z = F + OPEN_H + 0.09
+    for s in (-1, 1):
+        w.front(B, *sorted((s * (OPEN + 0.12), s * half)), 0, z, OUTER)
+        w.side(B, s * (OPEN + 0.12), OUTER, -0.02, F, z, -s, 0.8)
+    w.front(B, -half, half, z, top, OUTER)
+    w.flat("paint", -OPEN - 0.12, OPEN + 0.12, OUTER, -0.02, z, -1, tint("trim", 0.7))
+    open_doorway(w, F, -0.02, True)
+    front = OUTER - 0.3
+    w.front("marble", -half, half, 0, F, front, 0.85)
+    for s in (-1, 1):
+        w.side("marble", s * half, front, 0.05, 0, F, s, 0.85)
+    w.flat("marble", -half, half, front, 0.05, F + 0.003)
+    MAN["walk"].append({"polygon": [[round(v, 3) for v in w.world(x, y)] for x, y in ((-half, front), (half, front), (half, 0.05), (-half, 0.05))], "y": F})
+    lx, lz = w.world(0, OUTER - 0.5)
+    MAN["lamps"].append([round(lx, 2), round(F + 3.0, 2), round(lz, 2)])
+
+
 # ---------------------------------------------------------------- covered twin spiral stair
 def baluster(w, x, y, z, h):
     n = 6
@@ -843,7 +863,7 @@ def niche_wall(w, st):
 
 
 FEATURES = {"archglass": archglass, "screen": screen, "niche": niche_wall}
-PORTALS = {"gate": hall_portal, "court": hall_portal, "cream": cream_portal, "library": library_portal, "modern": modern_portal}
+PORTALS = {"gate": hall_portal, "court": hall_portal, "cream": cream_portal, "library": library_portal, "modern": modern_portal, "porch": porch_door}
 
 
 def same(e, edges):

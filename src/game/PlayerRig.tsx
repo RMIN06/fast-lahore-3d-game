@@ -184,7 +184,7 @@ export function PlayerRig() {
   );
   useEffect(() => () => character.dispose(), [character]);
   const config = useMemo(() => playerConfigFor(avatar.body), [avatar.body]);
-  const graphics = useAppStore((s) => s.settings.graphics);
+  const settings = useAppStore((s) => s.settings);
   const gatesOpen = useClockStore((s) => s.gatesOpen);
 
   // Scheduled gates (e.g. Masjid-side at Jummah) stop blocking while open.
@@ -398,10 +398,10 @@ export function PlayerRig() {
     } else {
       lens.near = 0.1;
       lens.fov = FOV[mode];
-      lens.far = presetOf(graphics).viewDistance;
+      lens.far = presetOf(settings).viewDistance;
     }
     lens.updateProjectionMatrix();
-  }, [camera, mode, graphics]);
+  }, [camera, mode, settings]);
 
   useFrame((_, delta) => {
     const s = sim.current;

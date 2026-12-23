@@ -47,7 +47,7 @@ test('realistic campus and the data view behind it stay within budget without br
   await page.getByRole('checkbox', { name: 'Labels' }).check();
   // M3 acceptance: floor counts per block, unknown counts flagged as placeholder.
   const floors = {
-    A: '1 above ground · floors unknown (placeholder)',
+    A: '2 above ground · floors unknown (placeholder)',
     B: '3 above ground + 1 basement',
     C: '3 above ground + 1 basement',
     D: '3 above ground + 1 basement',

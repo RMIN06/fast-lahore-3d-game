@@ -29,7 +29,10 @@ describe('stair and gallery of the two-storey hall', () => {
     expect(layouts.filter((l) => l.grand).map((l) => l.buildingId)).toEqual([
       'A',
     ]);
-    expect(A.floors).toHaveLength(1);
+    // The first floor is level with the gallery and opens onto it.
+    expect(A.floors.map((f) => f.floorId)).toEqual(['G', '1']);
+    expect(A.floors[1]!.base).toBeCloseTo(g.top, 6);
+    expect(A.ramps).toEqual([]);
   });
 
   test('steps are ones people can climb', () => {
@@ -258,7 +261,11 @@ describe(
           const down = Math.abs(u - mid) < g.flights[0].width / 2; // the straight flight
           if (
             (fy < g.top - 0.15 && !onFlight && !(down && y < g.top)) ||
-            !inRect(A.hall, u, v)
+            // Out of the hall only by the upstairs corridor.
+            !(
+              inRect(A.hall, u, v) ||
+              (inRect(A.interior, u, v) && Math.abs(fy - g.top) < 0.4)
+            )
           )
             bad.push(
               `${p.map((n) => n.toFixed(1))} heading ${k}: ${u.toFixed(2)}, ${v.toFixed(2)}, y ${fy.toFixed(2)}`,

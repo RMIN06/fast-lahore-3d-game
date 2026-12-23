@@ -131,8 +131,25 @@ export const STEPS: readonly Quality[] = [
   },
 ];
 
-/** Fixed steps behind the Low, Medium and High choices. */
-export const FIXED = { low: 1, medium: 3, high: 5 } as const;
+/** Fixed steps behind the choices a player can make. */
+export const FIXED = {
+  smooth: 0,
+  low: 1,
+  medium: 3,
+  high: 5,
+  ultra: 6,
+} as const;
+
+/** What the player reads for each step, cheapest first. */
+export const STEP_NAMES = [
+  'Smooth',
+  'Low',
+  'Low plus',
+  'Medium',
+  'Medium plus',
+  'High',
+  'Ultra',
+] as const;
 
 export const clampStep = (step: number) =>
   Math.max(0, Math.min(STEPS.length - 1, Math.round(step)));
@@ -151,12 +168,23 @@ export function guessStep(gpu: string): number {
 }
 
 const WINDOW_MS = 1500;
-/** Slower than this (median) steps down: 42 FPS, before it feels rough. */
-const SLOW_MS = 24;
-/** Slower than this steps down two at once: under 25 FPS. */
-const VERY_SLOW_MS = 40;
-/** Steady frames at or under this may try a better picture. */
-const FAST_MS = 18;
+/** Frame rates Automatic can aim for. */
+export const TARGETS = [30, 45, 60] as const;
+export type TargetFps = (typeof TARGETS)[number];
+/**
+ * Frame times (ms) per target. A median over `slow` steps down, over `rough`
+ * two steps at once; steady frames at or under `fast` may try a better picture.
+ */
+export const PACE: Record<
+  TargetFps,
+  { fast: number; slow: number; rough: number }
+> = {
+  60: { fast: 18, slow: 24, rough: 40 },
+  45: { fast: 20, slow: 28, rough: 46 },
+  30: { fast: 26, slow: 38, rough: 60 },
+};
+/** A slow spell has to last this many windows: other programs cause short ones. */
+const SLOW_WINDOWS = 2;
 const CALM_MS = 7000;
 const SETTLE_MS = 1200;
 
@@ -164,6 +192,7 @@ export interface GovernorOptions {
   step: number;
   /** Highest step this computer already failed at (remembered between visits). */
   ceiling?: number;
+  target?: TargetFps;
 }
 
 /**
@@ -182,10 +211,21 @@ export class QualityGovernor {
   private tried = 0;
   private wait = 60_000;
   private sinceFail = 0;
+  private slowWindows = 0;
+  private target: TargetFps;
 
-  constructor({ step, ceiling = STEPS.length }: GovernorOptions) {
+  constructor({ step, ceiling = STEPS.length, target = 60 }: GovernorOptions) {
+    this.target = target;
     this.step = clampStep(step);
     this.ceiling = Math.max(1, ceiling);
+  }
+
+  /** Aim for another frame rate; steps that were too slow before may fit now. */
+  aim(target: TargetFps): void {
+    if (target === this.target) return;
+    if (target < this.target) this.ceiling = STEPS.length;
+    this.target = target;
+    this.pause();
   }
 
   /** Ignore frames for a moment (loading, a menu, a hidden tab). */
@@ -193,6 +233,8 @@ export class QualityGovernor {
     this.settle = Math.max(this.settle, ms);
     this.frames.length = 0;
     this.spent = 0;
+    this.slowWindows = 0;
+    this.stuck = 0;
   }
 
   sample(ms: number): number | undefined {
@@ -219,15 +261,18 @@ export class QualityGovernor {
     this.frames = [];
     this.spent = 0;
 
-    if (median > SLOW_MS && this.step > 0) {
+    const pace = PACE[this.target];
+    const rough = median > pace.rough;
+    this.slowWindows = median > pace.slow ? this.slowWindows + 1 : 0;
+    if (this.step > 0 && (rough || this.slowWindows >= SLOW_WINDOWS)) {
       if (this.tried === this.step) {
         this.ceiling = this.step;
         this.sinceFail = 0;
         this.wait *= 2;
       }
-      return this.move(this.step - (median > VERY_SLOW_MS ? 2 : 1));
+      return this.move(this.step - (rough ? 2 : 1));
     }
-    this.calm = median <= FAST_MS && late <= SLOW_MS ? this.calm + span : 0;
+    this.calm = median <= pace.fast && late <= pace.slow ? this.calm + span : 0;
     if (this.sinceFail > this.wait && this.ceiling < STEPS.length)
       this.ceiling += 1;
     if (
@@ -244,12 +289,14 @@ export class QualityGovernor {
   private move(to: number): number {
     this.step = clampStep(to);
     this.calm = 0;
+    this.slowWindows = 0;
     this.settle = SETTLE_MS;
     return this.step;
   }
 }
 
-export const QUALITY_KEY = 'fast-lahore.quality.v1';
+/** v2: notes from v1 could hold a covered window's frame times. */
+export const QUALITY_KEY = 'fast-lahore.quality.v2';
 interface Remembered {
   gpu: string;
   step: number;
@@ -281,3 +328,18 @@ export const remember = (gpu: string, g: QualityGovernor): string =>
     step: g.step,
     ceiling: g.ceiling,
   } satisfies Remembered);
+
+/** Frames per second in plain words, with what to do about it. */
+export function advice(fps: number, automatic: boolean): string {
+  if (fps < 25)
+    return automatic
+      ? 'Slow. Automatic is lowering the picture.'
+      : 'Slow. Choose a lower picture, or Automatic.';
+  if (fps < 45)
+    return automatic
+      ? 'Playable. Automatic keeps looking for the best balance.'
+      : 'Playable. A lower picture would feel smoother.';
+  return automatic
+    ? 'Smooth. Automatic tries a better picture when there is room.'
+    : 'Smooth. You can try a better picture.';
+}

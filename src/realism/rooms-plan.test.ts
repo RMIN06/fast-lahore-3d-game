@@ -48,10 +48,12 @@ describe('room styles', () => {
 });
 
 describe('cells', () => {
-  test('all 106 rooms, one hall per floor and one entrance per door', () => {
+  test('all 120 rooms, one hall per floor and one entrance per door', () => {
     const all = floors.flatMap((f) => f.cells);
-    expect(all.filter((c) => c.room)).toHaveLength(106);
-    expect(all.filter((c) => c.kind === 'hall')).toHaveLength(floors.length);
+    expect(all.filter((c) => c.room)).toHaveLength(120);
+    expect(all.filter((c) => c.kind === 'hall')).toHaveLength(
+      floors.length - 1, // the hall of the block signed B reaches through both floors
+    );
     expect(all.filter((c) => c.kind === 'vestibule')).toHaveLength(
       layouts.flatMap((l) => l.doors).length,
     );
@@ -100,7 +102,10 @@ describe('cells', () => {
               side.from - 0.11,
             );
             expect(o.b, `${c.id} ${s}`).toBeLessThanOrEqual(side.to + 0.11);
-            const next = side.openings[i + 1];
+            // Ways off a gallery lie above the ones on the floor.
+            const next = side.openings
+              .slice(i + 1)
+              .find((x) => x.y0 < o.y1 && x.y1 > o.y0);
             if (next) expect(next.a, `${c.id} ${s}`).toBeGreaterThan(o.b);
           });
         }

@@ -351,6 +351,59 @@ input[type='range']::-moz-range-thumb {
   color: var(--marble-dim);
   font-size: 13px;
 }
+/* Settings: live speed, tick box and the folded fine-tuning list. */
+.speed {
+  margin: 10px 0;
+  padding: 8px 12px;
+  border-radius: 7px;
+  background: #080c26;
+  font-size: 14px;
+}
+.speed b {
+  margin-right: 6px;
+  color: var(--glaze-light);
+  font: 700 17px var(--sign);
+}
+.panel label.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  cursor: pointer;
+}
+.check input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--glaze);
+}
+.fine-tune {
+  margin: 8px 0 14px;
+}
+.fine-tune summary {
+  padding: 6px 0;
+  color: var(--glaze-light);
+  font: 600 16px var(--sign);
+  cursor: pointer;
+}
+.panel .fine-tune label {
+  grid-template-columns: 1fr 1.25fr;
+  align-items: center;
+  margin: 6px 0;
+}
+.fps-meter {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 15;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: #080c26cc;
+  color: var(--marble);
+  font: 700 14px var(--sign);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
 .controls-table {
   width: 100%;
   margin: 12px 0 0;

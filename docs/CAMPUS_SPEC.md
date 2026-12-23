@@ -71,9 +71,10 @@ interface Space {
   id: string;                // "F-2-NB201"
   code?: string;             // "NB-201"
   name: string;
-  kind: "classroom" | "lab" | "office" | "common_room" | "washroom" | "library" | "cafe" | "auditorium" | "seminar_hall" | "medical" | "recreation" | "parking" | "open_seating" | "student_centre" | "stairs" | "other";
+  kind: "classroom" | "lab" | "office" | "common_room" | "washroom" | "prayer_room" | "library" | "cafe" | "auditorium" | "seminar_hall" | "medical" | "recreation" | "parking" | "open_seating" | "student_centre" | "stairs" | "other";
   side?: "left" | "right" | "front" | "middle";  // relative to arrival from the main stair/entry (see notes)
   order?: number;            // order along the corridor within the side
+  share?: number;            // length along the corridor against its neighbours, default 1
   polygon?: Vec2[];          // when known
   capacity?: number;
   notes?: string;

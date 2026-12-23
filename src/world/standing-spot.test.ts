@@ -46,3 +46,28 @@ test('an old save on a ground floor is lifted to today’s floor', () => {
     expect(standingSpot(campus, [x, 0, z])![1]).toBeCloseTo(ground);
   }
 });
+
+test('a save from anywhere in the older Block B loads on a free spot of the same floor', () => {
+  // Its rooms were divided differently until 23 December; hall and gallery stay.
+  const { frame, interior, grand, ground } = layout('A');
+  const places: [number, number, number][] = [];
+  for (let u = interior.u0 + 0.5; u < interior.u1; u += 2.1)
+    for (let v = interior.v0 + 0.5; v < interior.v1; v += 2.1)
+      places.push([u, ground, v]);
+  for (const d of grand!.decks)
+    places.push([(d.u0 + d.u1) / 2, grand!.top, (d.v0 + d.v1) / 2]);
+  const lost: string[] = [];
+  for (const [u, y, v] of places) {
+    const [x, z] = toWorld(frame, u, v);
+    const spot = standingSpot(campus, [x, y + 0.02, z]);
+    // Free means that loading once more changes nothing.
+    if (
+      !spot ||
+      Math.abs(spot[1] - y) > 0.1 ||
+      String(standingSpot(campus, spot)) !== String(spot)
+    )
+      lost.push(`${u.toFixed(1)}, ${v.toFixed(1)}, ${y}: ${spot}`);
+  }
+  expect(places.length).toBeGreaterThan(150);
+  expect(lost).toEqual([]);
+}, 60_000);

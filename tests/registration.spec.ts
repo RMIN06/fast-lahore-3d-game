@@ -114,6 +114,9 @@ test('save, reload and Continue restore position, time and settings; menus work'
     page.getByRole('dialog', { name: 'Campus map overlay' }),
   ).toBeVisible();
   await page.keyboard.press('KeyM');
+  await expect(
+    page.getByRole('dialog', { name: 'Campus map overlay' }),
+  ).toBeHidden(); // a key in the same frame is dropped
 
   // Pause menu pauses time; change settings; save.
   await page.keyboard.press('Escape');

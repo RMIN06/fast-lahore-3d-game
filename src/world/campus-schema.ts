@@ -28,6 +28,7 @@ export const spaceSchema = z.strictObject({
     'office',
     'common_room',
     'washroom',
+    'prayer_room',
     'library',
     'cafe',
     'auditorium',
@@ -42,6 +43,8 @@ export const spaceSchema = z.strictObject({
   ]),
   side: z.enum(['left', 'right', 'front', 'middle']).optional(),
   order: number.int().nonnegative().optional(),
+  /** Length along the corridor compared with its neighbours (default 1). */
+  share: positive.optional(),
   polygon: polygonSchema.optional(),
   capacity: number.int().nonnegative().optional(),
   confidence: confidenceSchema,

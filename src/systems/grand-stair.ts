@@ -227,11 +227,15 @@ export function grandStair(
 /** The bottom steps are wider than the flight: extra width per side of the first two. */
 export const WIDE_STEPS = [0.34, 0.17] as const;
 
-/** Floors and walls of the stair and gallery that stand level. */
+/**
+ * Floors and walls of the stair and gallery that stand level. `corridor` is the way
+ * from the gallery to rooms on both sides of the hall, where the block has them.
+ */
 export function grandStairParts(
   g: GrandStair,
   hall: Rect,
   base: number,
+  corridor?: Pick<Rect, 'v0' | 'v1'>,
 ): { slabs: Slab[]; walls: Wall[] } {
   const wall = (
     a: Point,
@@ -290,9 +294,18 @@ export function grandStairParts(
   const walls: Wall[] = [
     wall([hall.u0, hall.v0], [hall.u1, hall.v0], lintel, g.ceiling),
     wall([hall.u0, hall.v1], [hall.u1, hall.v1], lintel, g.ceiling),
-    wall([hall.u0, hall.v0], [hall.u0, hall.v1], lintel, g.ceiling),
-    wall([hall.u1, hall.v0], [hall.u1, hall.v1], lintel, g.ceiling),
   ];
+  for (const u of [hall.u0, hall.u1])
+    if (corridor) {
+      const { v0, v1 } = corridor,
+        under = g.top - g.thickness;
+      walls.push(
+        wall([u, hall.v0], [u, v0], lintel, g.ceiling),
+        wall([u, v0], [u, v1], lintel, under),
+        wall([u, v0], [u, v1], g.top + LINTEL, g.ceiling),
+        wall([u, v1], [u, hall.v1], lintel, g.ceiling),
+      );
+    } else walls.push(wall([u, hall.v0], [u, hall.v1], lintel, g.ceiling));
   const under = g.landing.top - g.landing.thickness;
   if (under < lintel)
     walls.push(

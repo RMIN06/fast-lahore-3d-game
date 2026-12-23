@@ -5,6 +5,7 @@ import {
   groundLevel,
   INTERIOR_BLOCKS,
   interiorLayouts,
+  grandStairOf,
 } from '../world/interiors';
 import type { Vec2 } from '../types/campus';
 import {
@@ -76,6 +77,8 @@ describe('generated interiors (all blocks)', () => {
 
   test('a stair ramp links every pair of adjacent floors (≤ 32°)', () => {
     for (const layout of Object.values(layouts)) {
+      // A big hall stair links the floors instead (grand-stair.test.ts).
+      if (layout.grand) continue;
       expect(layout.ramps.length).toBe(layout.floors.length - 1);
       layout.ramps.forEach((r, i) => {
         expect(r.fromFloor).toBe(layout.floors[i]!.floorId);
@@ -121,7 +124,11 @@ describe('generated interiors (all blocks)', () => {
 
   test('Block A has two portals with one clear hall between them', () => {
     const a = layouts.A!;
-    expect(a.doors.map((d) => d.id)).toEqual(['main', 'gate-side']);
+    expect(a.doors.map((d) => d.id)).toEqual([
+      'main',
+      'gate-side',
+      'left-side',
+    ]);
     expect(a.doors[0]!.position).toEqual(a.door.position);
     const entries = campus.buildings.find((b) => b.id === 'A')!.entries;
     for (const d of a.doors) {
@@ -130,6 +137,14 @@ describe('generated interiors (all blocks)', () => {
         Math.hypot(d.position[0] - at[0], d.position[1] - at[1]),
       ).toBeLessThan(0.2);
       expect(insideInterior(a, d.position)).toBe(true);
+      if (d.id === 'left-side') {
+        // The side exit continues the corridor.
+        const { v0, v1 } = a.floors[0]!.corridor!;
+        expect(d.vestibule.u1).toBeCloseTo(a.interior.u0, 6);
+        expect(d.vestibule.v0).toBeLessThan(v1 - 1.5);
+        expect(d.vestibule.v1).toBeGreaterThan(v0 + 1.5);
+        continue;
+      }
       // The passage ends in the hall.
       expect(d.vestibule.u0).toBeGreaterThanOrEqual(a.hall.u0);
       expect(d.vestibule.u1).toBeLessThanOrEqual(a.hall.u1);
@@ -189,8 +204,17 @@ describe('generated interiors (all blocks)', () => {
   test('a ground level lifts every height of a building, basements too', () => {
     const lift = 0.45;
     for (const building of campus.buildings) {
-      const flat = generateInterior(building, campus.meta.defaults);
-      const raised = generateInterior(building, campus.meta.defaults, lift);
+      const make = (ground: number) =>
+        generateInterior(
+          building,
+          campus.meta.defaults,
+          ground,
+          undefined,
+          undefined,
+          grandStairOf(building.id),
+        );
+      const flat = make(0),
+        raised = make(lift);
       const heights = (l: InteriorLayout) => [
         ...l.floors.flatMap((f) => [f.base, f.top]),
         ...l.floors.flatMap((f) => f.rooms.map((r) => r.anchor[1])),
@@ -330,6 +354,60 @@ beforeAll(async () => {
   R = await initRapier();
 });
 
+/** The same for a block with a big hall stair: up the flight, along the gallery. */
+function grandRoute(
+  L: InteriorLayout,
+  room: RoomLayout,
+  door: InteriorLayout['doors'][number],
+): [number, number][] {
+  const g = L.grand!,
+    [foot, top] = [g.flights[0].from, g.flights[0].to],
+    corridor = L.floors[0]!.corridor!;
+  const way = (corridor.v0 + corridor.v1) / 2,
+    back = L.interior[g.side] + g.inward * 0.9,
+    gallery = 4.4;
+  const mid = (v: { u0: number; u1: number; v0: number; v1: number }) =>
+    [(v.u0 + v.u1) / 2, (v.v0 + v.v1) / 2] as [number, number];
+  const [du, dv] = toLocal(L.frame, door.position),
+    vc = mid(door.vestibule);
+  const pts: [number, number][] = [
+    [du + (vc[0] - du) * 0.2, dv + (vc[1] - dv) * 0.2],
+    vc,
+  ];
+  const west = room.rect.u1 <= L.hall.u0 + 0.01 ? -1 : 1;
+  const edge = west < 0 ? L.hall.u0 - 0.6 : L.hall.u1 + 0.6;
+  const front: [number, number] = [foot[0], foot[1] + g.inward * 1.3];
+  const upstairs = room.floorId !== L.floors[0]!.floorId;
+  const side = vc[0] < L.interior.u0;
+  if (side) pts.push([L.interior.u0 + 1, way]);
+  // Behind the stair the way out runs below the landing.
+  if (Math.abs(vc[1] - L.interior[g.side]) < 3)
+    pts.push([foot[0], back], [foot[0] + west * 2.6, back]);
+  if (!side || west > 0 || upstairs) {
+    if (side) pts.push([L.hall.u0 + 0.8, front[1]]);
+    if (upstairs)
+      pts.push(
+        ...(side ? [] : [[foot[0] + west * 2.6, front[1]] as [number, number]]),
+        front,
+        [top[0], back],
+        [foot[0] + west * gallery, back],
+        [foot[0] + west * gallery, way],
+      );
+    else if (side) pts.push(front);
+    if (!upstairs) pts.push([foot[0] + west * gallery, front[1]]);
+    pts.push([edge, way]);
+  }
+  pts.push(
+    [room.door.u, way],
+    [
+      room.door.u - room.doorFacing.u * 1.2,
+      room.door.v - room.doorFacing.v * 1.2,
+    ],
+    mid(room.rect),
+  );
+  return pts;
+}
+
 /** Waypoints (local u, v, expected floor index) from outside to a room. */
 function route(
   layout: InteriorLayout,
@@ -337,6 +415,7 @@ function route(
   door = layout.doors[0]!,
 ): [number, number][] {
   const L = layout;
+  if (L.grand) return grandRoute(L, room, door);
   const s = L.shaft;
   const sv = (s.v0 + s.v1) / 2;
   const ground = L.floors.findIndex((f) => f.level === 0);

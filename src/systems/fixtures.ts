@@ -720,9 +720,98 @@ function waiting(ctx: Ctx, benches: number[], extras = true) {
   put(ctx, 'plant_palm_drum', 0.65, -1.7, 'front', { turn: 3 });
 }
 
+/** One room for one or two people: desk facing the door, visitors' chairs, files, a sofa. */
+function smallOffice(ctx: Ctx) {
+  const { depth, width } = roomAxes(ctx.room);
+  const edge = width / 2 - WALL_FACE,
+    back = depth - WALL_FACE;
+  if (ctx.room.spaceId.endsWith('MEETING')) {
+    // One long table with chairs all round.
+    for (const w of [-0.8, 0.8])
+      put(ctx, 'table_library', depth / 2 + 0.4, w, 'front');
+    for (const w of [-1.8, -0.6, 0.6, 1.8])
+      for (const [s, face] of [
+        [-1, 'front'],
+        [1, 'back'],
+      ] as const)
+        put(ctx, 'chair_office', depth / 2 + 0.4 + s * 1.05, w, face, {
+          turn: 0.2,
+          slide: 0.05,
+        });
+    put(ctx, 'whiteboard', depth / 2, edge, 'left');
+    put(ctx, 'plant_palm_pot', back - 0.6, -(edge - 0.65), 'back', { turn: 3 });
+    put(ctx, 'water_cooler', 0.42, edge - 0.6, 'front');
+    put(ctx, 'wall_clock', WALL_FACE, -2, 'front');
+    return;
+  }
+  const desks = width > 9 ? [-width / 4, width / 4] : [0.6];
+  desks.forEach((w, i) => {
+    const parts: Part[] = [
+      ['desk_office'],
+      ['chair_office', -0.72, 0, 0.25, 0.04],
+    ];
+    place(ctx, 'desk', back - 1.75, w, 'back', i, parts, {
+      label: `${ctx.room.name} desk`,
+    });
+    for (const s of [-0.45, 0.45])
+      put(ctx, 'chair_shell', back - 2.85, w + s, 'front', { turn: 0.12 });
+    for (const k of [-1, 0, 1])
+      put(ctx, 'cabinet_file', back - 0.31, w + k * 0.96, 'back');
+  });
+  place(ctx, 'bench', 2.1, -(edge - 0.5), 'right', 0, [['sofa_two']], {
+    label: `Sofa (${ctx.room.name})`,
+  });
+  put(ctx, 'plant_palm_pot', 0.7, -(edge - 0.65), 'front', { turn: 3 });
+  put(ctx, 'plant_pothos_pot', back - 0.4, edge - 0.4, 'back', { turn: 3 });
+  put(ctx, 'water_cooler', 0.42, edge - 0.6, 'front');
+  put(ctx, 'notice_board', WALL_FACE, 1.9, 'front');
+  put(ctx, 'wall_clock', back, -1.8, 'back');
+  put(ctx, 'bin_small', back - 1.4, edge - 0.3, 'back');
+}
+
+/** One carpet throughout; dark, because mats are lit like the ones outdoors. */
+const PRAYER_CARPET = '#4a1019';
+
+/** Rows of mats towards the qibla, with the way in and a strip to take shoes off left free. */
+function prayerRoom(ctx: Ctx) {
+  const { depth, width } = roomAxes(ctx.room);
+  const edge = width / 2 - WALL_FACE;
+  // Qibla from Lahore is roughly west; west is -x (map geo.rotationDeg 0).
+  const west = (face: Face) => Math.sin(spot(ctx, 1, 0, face)?.yaw ?? 0);
+  const qibla: Face = west('left') > west('right') ? 'left' : 'right';
+  const ahead = qibla === 'right' ? 1 : -1;
+  const across = Math.floor((depth - 1.5) / 0.76),
+    rows = Math.floor((width - 3.4) / 1.32);
+  let n = 0;
+  for (const r of range(rows))
+    for (const i of range(across))
+      place(
+        ctx,
+        'prayer',
+        depth - 0.52 - i * 0.76,
+        ahead * (edge - 1.3 - r * 1.32),
+        qibla,
+        n++,
+        [['mat_prayer', 0, 0, 0.015]],
+        { label: 'Prayer space' },
+        PRAYER_CARPET,
+      );
+  put(ctx, 'bench_wood', 0.42, -ahead * 2.6, 'front');
+  put(ctx, 'notice_board', WALL_FACE, ahead * 2.6, 'front');
+  put(
+    ctx,
+    'wall_clock',
+    depth / 2,
+    ahead * edge,
+    qibla === 'right' ? 'left' : 'right',
+  );
+  put(ctx, 'water_cooler', 0.42, -ahead * (edge - 0.6), 'front');
+}
+
 function office(ctx: Ctx) {
   const { room } = ctx;
   const { depth, width } = roomAxes(room);
+  if (depth < 8) return smallOffice(ctx);
   const faculty = room.spaceId.endsWith('FACULTYOFFICES');
   const staff: Part[] = [
     ['counter_office'],
@@ -862,7 +951,7 @@ function lounge(ctx: Ctx) {
     // Shallow room: sofas along the far wall, games by the door.
     const back = depth - WALL_FACE - 0.5;
     for (const c of range(4)) {
-      const w = (c - 1.5) * 3;
+      const w = (c - 1.5) * Math.min(3, (width - 0.7) / 4);
       place(ctx, 'bench', back, w, 'back', c, [['sofa_cream']], label);
       put(ctx, 'table_coffee', back - 1.25, w, 'back', { turn: 0.05 });
     }
@@ -983,10 +1072,12 @@ function washroom(ctx: Ctx) {
   const { depth, width } = roomAxes(ctx.room);
   const edge = width / 2 - WALL_FACE,
     back = depth - WALL_FACE;
-  const basins = Math.min(8, Math.floor((depth - 4.2) / 0.9));
+  const shallow = depth < 6.5,
+    first = shallow ? 0.95 : 2;
+  const basins = shallow ? 3 : Math.min(8, Math.floor((depth - 4.2) / 0.9));
   for (const i of range(basins)) {
-    put(ctx, 'basin', 2 + i * 0.9, -edge, 'right');
-    put(ctx, 'mirror', 2 + i * 0.9, -edge, 'right');
+    put(ctx, 'basin', first + i * 0.9, -edge, 'right');
+    put(ctx, 'mirror', first + i * 0.9, -edge, 'right');
   }
   const stalls = Math.min(14, Math.floor((width - 1) / 1));
   for (const i of range(stalls))
@@ -994,7 +1085,7 @@ function washroom(ctx: Ctx) {
   if (width > 14)
     for (const i of range(Math.min(5, Math.floor((depth - 5) / 1))))
       put(ctx, 'cubicle', 2.2 + i, edge, 'left');
-  put(ctx, 'bin_small', 1.2, -(edge - 0.3), 'front');
+  put(ctx, 'bin_small', shallow ? 0.35 : 1.2, -(edge - 0.3), 'front');
   put(ctx, 'bin_blue', 0.5, 2, 'front');
 }
 
@@ -1095,6 +1186,9 @@ function roomFixtures(ctx: Ctx) {
     case 'recreation':
       recreation(ctx);
       break;
+    case 'prayer_room':
+      prayerRoom(ctx);
+      break;
     case 'washroom':
       washroom(ctx);
       break;
@@ -1145,6 +1239,8 @@ function passages(
   floor: FloorLayout,
   items: FurnitureItem[],
 ) {
+  // Beside the opening of a hall stair there is only the gallery: keep it clear.
+  const overHall = Boolean(layout.grand) && floor !== layout.floors[0];
   const { hall, shaft, vestibule, corridor } = {
     ...layout,
     corridor: floor.corridor,
@@ -1208,7 +1304,7 @@ function passages(
     const [h0, h1, a, b]: [number, number, number, number] = alongU
       ? [hall.v0, hall.v1, Math.max(lo, hall.u0), Math.min(hi, hall.u1)]
       : [hall.u0, hall.u1, Math.max(lo, hall.v0), Math.min(hi, hall.v1)];
-    if ((near(line, h0) || near(line, h1)) && b - a > 1.6) {
+    if (!overHall && (near(line, h0) || near(line, h1)) && b - a > 1.6) {
       const n = near(line, h0) ? 1 : -1;
       let t = a + 0.5;
       if (!desk && b - a > 5) {

@@ -694,3 +694,28 @@ export function roomMaterials(aniso: number): RoomMaterials {
   };
   return made;
 }
+
+/**
+ * One small object per kind of room shader, never drawn: compiled behind the
+ * loading screen, so the first building the player walks up to is ready.
+ */
+export function roomSamples(aniso: number): THREE.Group {
+  const m = roomMaterials(aniso);
+  const group = new THREE.Group(),
+    shape = new THREE.BufferGeometry();
+  for (const material of [
+    m.floor(Object.keys(ROOM_STYLES.floors)[0]!),
+    m.ceiling('#ffffff'),
+    m.sign(new THREE.Texture()),
+    m.wall,
+    m.brick,
+    m.trim,
+    m.pane,
+    m.glass,
+    m.inlay,
+    m.shade,
+  ])
+    group.add(new THREE.Mesh(shape, material));
+  group.add(new THREE.InstancedMesh(shape, m.trim, 1)); // balusters
+  return group;
+}

@@ -225,7 +225,7 @@ export function Npcs() {
         .filter((x) => x.d <= ACTIVE_RADIUS)
         .sort((a, b) => a.d - b.d)
         // Presets draw fewer NPCs on Low (the simulation is unchanged).
-        .slice(0, presetOf(useAppStore.getState().settings.graphics).npcCap);
+        .slice(0, presetOf(useAppStore.getState().settings).npcCap);
       const keep = new Set(near.map((x) => x.npc.day.id));
       for (const [id, s] of shown.current)
         if (!keep.has(id)) {

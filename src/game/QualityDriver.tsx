@@ -25,7 +25,9 @@ const stored = () => {
 /** Watches real frame times and keeps the picture as good as stays smooth. */
 export function QualityDriver() {
   const { gl, camera } = useThree();
-  const graphics = useAppStore((s) => s.settings.graphics);
+  const settings = useAppStore((s) => s.settings);
+  const { graphics, targetFps = 60 } = settings;
+  const quality = presetOf(settings);
   const step = useSceneStore((s) => s.step);
   const free = usePlayerStore((s) => s.mode === 'free');
   const { governor, gpu } = useMemo(() => {
@@ -41,11 +43,14 @@ export function QualityDriver() {
     return { governor, gpu };
   }, [gl]);
 
+  useEffect(() => governor.aim(targetFps), [governor, targetFps]);
+
   useEffect(() => {
     useSceneStore.setState({ step: governor.step });
     governor.pause(4000);
     const pause = () => governor.pause(2500);
     document.addEventListener('visibilitychange', pause);
+    window.addEventListener('focus', pause);
     // Entering a building or opening a menu streams things in: wait, then measure.
     const stops = [
       useWorldStore.subscribe((s, p) => {
@@ -57,27 +62,30 @@ export function QualityDriver() {
     ];
     return () => {
       document.removeEventListener('visibilitychange', pause);
+      window.removeEventListener('focus', pause);
       stops.forEach((stop) => stop());
     };
   }, [governor]);
 
   useEffect(() => {
-    const q = presetOf(graphics);
     // The canvas takes it as a prop: set only here, a menu would reset it.
-    const scale = Math.min(window.devicePixelRatio || 1, q.scale);
+    const scale = Math.min(window.devicePixelRatio || 1, quality.scale);
     useSceneStore.setState({ scale });
     const lens = camera as PerspectiveCamera;
-    lens.far = free ? 2000 : q.viewDistance; // the overview shows the whole campus
+    lens.far = free ? 2000 : quality.viewDistance; // the overview shows the whole campus
     lens.updateProjectionMatrix();
-  }, [graphics, step, camera, free]);
+  }, [quality, step, camera, free]);
 
   useFrame((_, delta) => {
-    if (graphics !== 'auto' || document.hidden) return;
+    if (graphics !== 'auto') return;
+    // Browsers slow a covered or unfocused window down to about 2 FPS. That says
+    // nothing about this computer.
+    if (document.hidden || !document.hasFocus()) return governor.pause(2500);
     if (!useSceneStore.getState().worldReady) return governor.pause(3000);
     const next = governor.sample(delta * 1000);
     if (next === undefined) return;
     // The film's shaders are built in the background: measure after that.
-    if (presetOf(graphics).post !== STEPS[next]!.post) governor.pause(8000);
+    if (quality.post !== STEPS[next]!.post) governor.pause(8000);
     setAutomaticStep(next);
     useSceneStore.setState({ step: next });
     try {

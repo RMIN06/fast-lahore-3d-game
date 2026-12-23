@@ -318,6 +318,9 @@ export function buildFloor(
 const openMask = (c: Cell) =>
   SIDES.reduce((m, n, i) => m + (c.sides[n].open ? 2 ** i : 0), 0);
 const partOf = (c: Cell): Part => c.zone;
+/** Ways off a gallery belong to the upper part of the hall. */
+const openPart = (c: Cell, o: Opening): Part =>
+  c.style.gallery && o.y0 >= c.style.gallery - 0.1 ? 'upper' : partOf(c);
 
 function floorOf(b: Builder, c: Cell): void {
   const { box } = c,
@@ -986,14 +989,14 @@ function threshold(
   light: LightSource,
   f: Finish,
 ): void {
-  const m = b.mesh(partOf(c), 'trim'),
+  const m = b.mesh(openPart(c, o), 'trim'),
     w = o.b - o.a;
   m.quad(
     [
-      board.at(o.a, 0, 0),
-      board.at(o.b, 0, 0),
-      board.at(o.b, 0, -FACE - 0.001),
-      board.at(o.a, 0, -FACE - 0.001),
+      board.at(o.a, o.y0, 0),
+      board.at(o.b, o.y0, 0),
+      board.at(o.b, o.y0, -FACE - 0.001),
+      board.at(o.a, o.y0, -FACE - 0.001),
     ],
     [0, 1, 0],
     [
@@ -1111,7 +1114,7 @@ function portal(
   o: Opening,
   light: LightSource,
 ): void {
-  const part = partOf(c),
+  const part = openPart(c, o),
     wall = b.mesh(part, 'wall'),
     H = c.y1 - c.y0;
   threshold(b, c, board, o, light, STONE);
@@ -1123,15 +1126,15 @@ function portal(
     const n: V3 = board.u ? [0, 0, dir] : [dir, 0, 0];
     wall.quad(
       [
-        board.at(s, 0, 0),
-        board.at(s, 0, -FACE - 0.001),
+        board.at(s, o.y0, 0),
+        board.at(s, o.y0, -FACE - 0.001),
         board.at(s, o.y1, -FACE - 0.001),
         board.at(s, o.y1, 0),
       ],
       n,
       [
-        [1, 0, 2, H],
-        [1 + FACE, 0, 2, H],
+        [1, o.y0, 2, H],
+        [1 + FACE, o.y0, 2, H],
         [1 + FACE, o.y1, 2, H],
         [1, o.y1, 2, H],
       ],
@@ -1164,15 +1167,15 @@ function portal(
   ] as const)
     wall.quad(
       [
-        board.at(s0, 0, -FACE),
-        board.at(s1, 0, -FACE),
+        board.at(s0, o.y0, -FACE),
+        board.at(s1, o.y0, -FACE),
         board.at(s1, o.y1, -FACE),
         board.at(s0, o.y1, -FACE),
       ],
       board.normal,
       [
-        [1, 0, 3, H],
-        [1 + FACE, 0, 3, H],
+        [1, o.y0, 3, H],
+        [1 + FACE, o.y0, 3, H],
         [1 + FACE, o.y1, 3, H],
         [1, o.y1, 3, H],
       ],
@@ -1183,8 +1186,8 @@ function portal(
   // Main openings carry a dark wooden architrave.
   const trim = b.mesh(part, 'trim'),
     w = 0.09;
-  board.box(trim, o.a - w, o.a, 0, o.y1 + w, 0, 0.02, b.wood, light);
-  board.box(trim, o.b, o.b + w, 0, o.y1 + w, 0, 0.02, b.wood, light);
+  board.box(trim, o.a - w, o.a, o.y0, o.y1 + w, 0, 0.02, b.wood, light);
+  board.box(trim, o.b, o.b + w, o.y0, o.y1 + w, 0, 0.02, b.wood, light);
   board.box(trim, o.a, o.b, o.y1, o.y1 + w, 0, 0.02, b.wood, light);
 }
 
@@ -1368,7 +1371,7 @@ function fittings(b: Builder, c: Cell, board: Board, light: LightSource): void {
         );
     }
   if (c.kind === 'hall')
-    for (const o of side.openings) {
+    for (const o of side.openings.filter((x) => x.y0 < 0.1)) {
       const w = o.b - o.a,
         mid = (o.a + o.b) / 2;
       const out =
@@ -1553,8 +1556,8 @@ function airCon(b: Builder, c: Cell): void {
 
 /** Closes the edge of every hole in the ceiling up to the floor above. */
 function holesOf(b: Builder): void {
-  const hall = b.cells.find((c) => c.kind === 'hall')!;
-  if (!hall.ceilingHoles.length) return;
+  const hall = b.cells.find((c) => c.kind === 'hall');
+  if (!hall?.ceilingHoles.length) return;
   const above = b.layout.floors[b.layout.floors.indexOf(b.floor) + 1]!;
   const light = b.lights.get(hall)!,
     wall = b.mesh('core', 'wall'),
@@ -1800,8 +1803,9 @@ const AROUND = [
   [0, 0, -1],
 ] as const;
 function railingsOf(b: Builder): void {
-  const hall = b.cells.find((c) => c.kind === 'hall')!,
-    light = b.lights.get(hall)!;
+  const hall = b.cells.find((c) => c.kind === 'hall');
+  if (!hall) return;
+  const light = b.lights.get(hall)!;
   const { shaft } = b.layout,
     lowest = b.layout.floors[0] === b.floor;
   const up = b.layout.ramps.some((r) => r.fromFloor === b.floor.floorId);

@@ -168,6 +168,15 @@
           "label": "Gate-5 side entrance",
           "confidence": "estimated",
           "notes": "Seen in owner photos (blockb-portal-day-path); not measured (OPEN_QUESTIONS #39)."
+        },
+        {
+          "id": "left-side",
+          "position": [50.01, 56.21],
+          "floor": "G",
+          "kind": "side",
+          "label": "Left side exit",
+          "confidence": "estimated",
+          "notes": "Owner: this block can also be left on its left side. Placed where the ground-floor corridor meets the covered porch with the twin stair (OPEN_QUESTIONS #61)."
         }
       ],
       "floors": [
@@ -178,18 +187,86 @@
           "layout": "corridor_spine",
           "spaces": [
             {
+              "id": "A-G-PRAYER",
+              "name": "Prayer Area",
+              "kind": "prayer_room",
+              "side": "right",
+              "order": 0,
+              "share": 1.7,
+              "confidence": "estimated",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: on the left when coming from Gate-5, part of this block."
+            },
+            {
+              "id": "A-G-BOYSWASH",
+              "name": "Boys Washroom",
+              "kind": "washroom",
+              "side": "right",
+              "order": 1,
+              "share": 0.8,
+              "confidence": "estimated",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: washroom beside the prayer area; the split into two rooms is a placeholder."
+            },
+            {
+              "id": "A-G-STUDENTCENTRE",
+              "name": "Student Centre",
+              "kind": "student_centre",
+              "side": "right",
+              "order": 2,
+              "share": 1.7,
+              "confidence": "estimated",
+              "source": "student_map"
+            },
+            {
+              "id": "A-G-ADMINOFFICE",
+              "name": "Admin Office",
+              "kind": "office",
+              "side": "right",
+              "order": 3,
+              "share": 1,
+              "confidence": "estimated",
+              "source": "owner description 2026-12-23"
+            },
+            {
+              "id": "A-G-ENGLAB",
+              "name": "Eng Lab",
+              "kind": "lab",
+              "side": "right",
+              "order": 4,
+              "share": 1,
+              "confidence": "estimated",
+              "source": "student_map"
+            },
+            {
               "id": "A-G-CSLAB1",
               "code": "CS LAB-1",
               "name": "CS Lab 1",
               "kind": "lab",
+              "side": "left",
+              "order": 0,
+              "share": 1.7,
               "confidence": "estimated",
               "source": "student_map"
+            },
+            {
+              "id": "A-G-GIRLSWASH",
+              "name": "Girls Washroom",
+              "kind": "washroom",
+              "side": "left",
+              "order": 1,
+              "share": 0.8,
+              "confidence": "estimated",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: washroom beside the prayer area; the split into two rooms is a placeholder."
             },
             {
               "id": "A-G-CSLAB2",
               "code": "CS LAB-2",
               "name": "CS Lab 2",
               "kind": "lab",
+              "side": "left",
+              "order": 2,
               "confidence": "estimated",
               "source": "student_map"
             },
@@ -198,6 +275,8 @@
               "code": "CS LAB-3",
               "name": "CS Lab 3",
               "kind": "lab",
+              "side": "left",
+              "order": 3,
               "confidence": "estimated",
               "source": "student_map"
             },
@@ -206,20 +285,8 @@
               "code": "CS LAB-4",
               "name": "CS Lab 4",
               "kind": "lab",
-              "confidence": "estimated",
-              "source": "student_map"
-            },
-            {
-              "id": "A-G-ENGLAB",
-              "name": "Eng Lab",
-              "kind": "lab",
-              "confidence": "estimated",
-              "source": "student_map"
-            },
-            {
-              "id": "A-G-STUDENTCENTRE",
-              "name": "Student Centre",
-              "kind": "student_centre",
+              "side": "left",
+              "order": 4,
               "confidence": "estimated",
               "source": "student_map"
             }
@@ -229,7 +296,127 @@
               "id": "stairs-G",
               "kind": "stairs",
               "position": null,
-              "connects": ["G"]
+              "connects": ["G", "1"]
+            }
+          ],
+          "height": 3.5
+        },
+        {
+          "id": "1",
+          "level": 1,
+          "label": "1st Floor",
+          "height": 3.4,
+          "layout": "corridor_spine",
+          "spaces": [
+            {
+              "id": "A-1-ADMISSION",
+              "name": "Admission Office",
+              "kind": "office",
+              "side": "right",
+              "order": 0,
+              "share": 1.3,
+              "confidence": "estimated",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: upstairs in this block; the exact place is a guess."
+            },
+            {
+              "id": "A-1-MEETING",
+              "name": "Meeting Room",
+              "kind": "office",
+              "side": "right",
+              "order": 1,
+              "confidence": "placeholder",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: many other offices upstairs; name and place are placeholders."
+            },
+            {
+              "id": "A-1-HEAD",
+              "name": "Head's Office",
+              "kind": "office",
+              "side": "right",
+              "order": 2,
+              "share": 1.2,
+              "confidence": "estimated",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: a senior office upstairs. Named by role only, never after a real person."
+            },
+            {
+              "id": "A-1-STAFF1",
+              "name": "Staff Office 1",
+              "kind": "office",
+              "side": "right",
+              "order": 3,
+              "confidence": "placeholder",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: many other offices upstairs; name and place are placeholders."
+            },
+            {
+              "id": "A-1-STAFF2",
+              "name": "Staff Office 2",
+              "kind": "office",
+              "side": "right",
+              "order": 4,
+              "confidence": "placeholder",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: many other offices upstairs; name and place are placeholders."
+            },
+            {
+              "id": "A-1-STAFF3",
+              "name": "Staff Office 3",
+              "kind": "office",
+              "side": "left",
+              "order": 0,
+              "confidence": "placeholder",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: many other offices upstairs; name and place are placeholders."
+            },
+            {
+              "id": "A-1-STAFF4",
+              "name": "Staff Office 4",
+              "kind": "office",
+              "side": "left",
+              "order": 1,
+              "confidence": "placeholder",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: many other offices upstairs; name and place are placeholders."
+            },
+            {
+              "id": "A-1-STAFF5",
+              "name": "Staff Office 5",
+              "kind": "office",
+              "side": "left",
+              "order": 2,
+              "confidence": "placeholder",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: many other offices upstairs; name and place are placeholders."
+            },
+            {
+              "id": "A-1-STAFF6",
+              "name": "Staff Office 6",
+              "kind": "office",
+              "side": "left",
+              "order": 3,
+              "confidence": "placeholder",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: many other offices upstairs; name and place are placeholders."
+            },
+            {
+              "id": "A-1-STAFF7",
+              "name": "Staff Office 7",
+              "kind": "office",
+              "side": "left",
+              "order": 4,
+              "confidence": "placeholder",
+              "source": "owner description 2026-12-23",
+              "notes": "Owner: many other offices upstairs; name and place are placeholders."
+            }
+          ],
+          "connectors": [
+            {
+              "id": "stairs-1",
+              "kind": "stairs",
+              "position": null,
+              "connects": ["G", "1"]
             }
           ]
         }
@@ -238,7 +425,7 @@
       "roomCodePrefix": "CS LAB",
       "confidence": "traced",
       "source": "OpenStreetMap way 841040146 (© OpenStreetMap contributors, ODbL 1.0), checked against Esri World Imagery z19 (traced 2026-11-20)",
-      "notes": "map note: all listed rooms are on the ground floor; upper floors unknown One vertex moved 0.5 m to remove a sliver overlap with the C Block outline. The entrance hall is two storeys high with a stair to a gallery, seen in the owner's video of 23 December; its sizes are estimates in data/details/interiors.json (OPEN_QUESTIONS #61)."
+      "notes": "map note: the rooms on the student map are on the ground floor. The first floor and the rooms without a map source come from the owner's description of 23 December. One vertex moved 0.5 m to remove a sliver overlap with the C Block outline. The entrance hall is two storeys high with a stair to a gallery, seen in the owner's video of 23 December; its sizes are estimates in data/details/interiors.json (OPEN_QUESTIONS #61)."
     },
     {
       "id": "B",

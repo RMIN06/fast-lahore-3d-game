@@ -78,6 +78,8 @@ Gameplay data (`tasks.json`, `npcs.json`, `dialogue/`) references campus IDs (an
 | JS heap | < 800 MB |
 | Initial download | < 40 MB; total streamed < 300 MB |
 
+Picture quality adapts to the computer or is chosen by the player: `src/systems/quality.ts` (measuring, Automatic) and `src/systems/presets.ts` (levels and fine-tuning). `src/realism/prepare.ts` compiles shaders and uploads textures behind the loading screen.
+
 A dev overlay shows FPS, draw calls, triangles, memory and active chunk list. Regressions against the budget fail the milestone.
 
 ## 8. Dev tools (under `src/dev/`)

@@ -19,6 +19,7 @@ import { MiniGameHud } from '../ui/MiniGameHud';
 import { Environment } from '../game/Environment';
 import { Interiors } from '../game/Interiors';
 import { EntryFade } from '../ui/EntryFade';
+import { FpsMeter } from '../ui/FpsMeter';
 import { Hud } from '../ui/Hud';
 import { TimePanel } from '../ui/TimePanel';
 import { Overlays } from '../ui/Overlays';
@@ -85,6 +86,10 @@ function GameScreen() {
           camera={camera}
           dpr={scale}
           gl={{ powerPreference: 'high-performance' }}
+          onCreated={({ gl }) => {
+            // Asking for each shader's error log makes the game wait for it.
+            gl.debug.checkShaderErrors = import.meta.env.DEV;
+          }}
           aria-label="FAST Lahore campus in 3D"
           shadows
         >
@@ -114,6 +119,7 @@ function GameScreen() {
       <EntryFade />
       <MiniGameHud />
       <Hud />
+      <FpsMeter />
       <TimePanel />
       <Overlays />
       {DevOverlay && (

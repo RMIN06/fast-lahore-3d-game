@@ -34,7 +34,7 @@ export function createNpcSim(
   campus: Campus,
   { activeCap = ACTIVE_CAP, activeRadius = ACTIVE_RADIUS } = {},
 ) {
-  // The default search limit (2048 nodes) misses about 30 of the 106 rooms.
+  // The default search limit (2048 nodes) misses about 30 of the 120 rooms.
   const query = new NavMeshQuery(navMesh, { maxNodes: 8192 });
   // +1 agent slot for the player obstacle.
   const crowd = new Crowd(navMesh, {
