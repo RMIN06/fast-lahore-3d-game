@@ -63,6 +63,9 @@ test(`soak: ${MINUTES} minutes of play without console errors`, async ({
     await page.waitForTimeout(3000);
     await page.keyboard.up('KeyW');
     await page.keyboard.press('KeyE');
+    // At a venue with several games or modes E asks which one.
+    if (await page.getByTestId('game-chooser').isVisible())
+      await page.keyboard.press('Escape');
     // Every few rounds: a mini-game started and left, the phone and the map.
     if (place === 'area:futsal' || place === 'area:basketball') {
       await page.keyboard.press('KeyP');
@@ -73,7 +76,8 @@ test(`soak: ${MINUTES} minutes of play without console errors`, async ({
           ? 'play-futsal-quick'
           : 'play-basketball-shootout',
       );
-      if (await play.isEnabled()) {
+      // The button is only there while the player stands at the venue.
+      if (await play.isVisible()) {
         await play.click();
         await page.waitForTimeout(8000);
         await page.keyboard.press('Escape');

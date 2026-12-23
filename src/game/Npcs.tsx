@@ -20,7 +20,7 @@ import {
 } from 'recast-navigation';
 import { CharacterRig } from '../world/character-mesh';
 import { NpcGeometryCache, npcLook } from '../world/npc-meshes';
-import { createNpcSim } from '../world/npc-world';
+import { createNpcSim, wayBetween } from '../world/npc-world';
 import { loadFile } from '../world/packed';
 import { loadedCampus } from '../world/campus';
 import type { Activity, MotionInput } from '../realism/people-motion';
@@ -32,6 +32,7 @@ import type { Vec3 } from '../systems/npc';
 import { gameClock } from '../state/clock-store';
 import { usePlayerStore } from '../state/player-store';
 import { npcFeet, useNpcStore } from '../state/npc-store';
+import { walkRef } from '../state/guide-store';
 import { useSceneStore } from '../state/scene-store';
 import { isWet } from '../state/weather-store';
 import { useDebugStore } from '../state/debug-store';
@@ -166,6 +167,7 @@ export function Npcs() {
           },
         };
         setWorld(created);
+        walkRef.find = (from, to) => wayBetween(sim.query, from, to);
         useNpcStore.setState({ status: 'ready' });
       } catch (error) {
         console.warn('NPCs unavailable:', error);
@@ -174,6 +176,7 @@ export function Npcs() {
     })();
     return () => {
       disposed = true;
+      walkRef.find = undefined;
       created?.destroy();
     };
   }, []);

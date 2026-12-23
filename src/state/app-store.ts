@@ -31,6 +31,7 @@ export type Overlay =
   | 'time'
   | 'dialogue'
   | 'controls'
+  | 'play'
   | null;
 
 export interface Spawn {

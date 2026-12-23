@@ -1,0 +1,215 @@
+import { useEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import {
+  AdditiveBlending,
+  BufferGeometry,
+  Color,
+  Float32BufferAttribute,
+  Group,
+  InstancedMesh,
+  Mesh,
+  MeshBasicMaterial,
+  Object3D,
+  TorusGeometry,
+} from 'three';
+import { marksAhead, metresLeft } from '../systems/guide';
+import type { Point } from '../systems/guide';
+import { PAST_FURNITURE } from '../systems/furniture-colliders';
+import {
+  arrived,
+  gamesHere,
+  useGuideStore,
+  walkRef,
+} from '../state/guide-store';
+import {
+  physicsRef,
+  useMiniGameStore,
+  venueHere,
+} from '../state/minigame-store';
+import { usePlayerStore } from '../state/player-store';
+
+// "Show the way": small lit arrowheads on the ground lead to the place, and a
+// ring marks it. They are hidden by walls like real things, so they never cover
+// the view. The way comes from the walking map the people of the campus use.
+
+const MARKS = 14;
+/** How often the way is looked up again (s), and the marks are laid (s). */
+const LOOK_AGAIN = 1.2,
+  LAY = 0.12;
+const NEAR = 2.2;
+
+/** An arrowhead lying flat, pointing to −Z, about 40 cm long. */
+function arrowhead() {
+  const g = new BufferGeometry();
+  const p = [
+    [0, -0.2],
+    [0.2, 0.12],
+    [0, 0.03],
+    [-0.2, 0.12],
+  ] as const;
+  g.setAttribute(
+    'position',
+    new Float32BufferAttribute(
+      p.flatMap(([x, z]) => [x, 0, z]),
+      3,
+    ),
+  );
+  g.setIndex([0, 2, 1, 0, 3, 2]);
+  return g;
+}
+
+const still = () =>
+  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+export function Guide() {
+  const parts = useMemo(() => {
+    const root = new Group();
+    root.name = 'guide';
+    root.visible = false;
+    const lit = (opacity: number) =>
+      new MeshBasicMaterial({
+        color: new Color('#59e6e0'),
+        transparent: true,
+        opacity,
+        depthWrite: false,
+        blending: AdditiveBlending,
+        fog: false,
+      });
+    const marks = new InstancedMesh(arrowhead(), lit(0.75), MARKS);
+    marks.frustumCulled = false;
+    marks.count = 0;
+    const ring = new Mesh(new TorusGeometry(0.55, 0.035, 6, 40), lit(0.9));
+    ring.rotation.x = -Math.PI / 2;
+    root.add(marks, ring);
+    return {
+      root,
+      marks,
+      ring,
+      places: new Float32Array(MARKS * 4),
+      dummy: new Object3D(),
+      still: still(),
+    };
+  }, []);
+  useEffect(
+    () => () => {
+      for (const m of [parts.marks, parts.ring]) {
+        m.geometry.dispose();
+        (m.material as MeshBasicMaterial).dispose();
+      }
+      parts.marks.dispose();
+      useGuideStore.setState({ goal: undefined, here: [], dark: false });
+    },
+    [parts],
+  );
+  const state = useRef({
+    here: 0,
+    look: 0,
+    lay: 0,
+    clock: 0,
+    way: undefined as Point[] | undefined,
+    goal: undefined as unknown,
+  });
+
+  useFrame((_, delta) => {
+    const s = state.current;
+    s.clock += delta;
+    // What can be played here, for the prompt.
+    s.here -= delta;
+    if (s.here <= 0) {
+      s.here = 0.4;
+      const now = useMiniGameStore.getState().active ? [] : gamesHere();
+      const was = useGuideStore.getState().here;
+      if (now.length !== was.length || now.some((id, i) => id !== was[i]))
+        useGuideStore.setState({ here: now });
+    }
+
+    const { goal } = useGuideStore.getState();
+    const { root, marks, ring, places, dummy } = parts;
+    if (goal !== s.goal) {
+      s.goal = goal;
+      s.look = 0;
+      s.lay = 0;
+      s.way = undefined;
+      root.visible = false;
+      if (goal)
+        ring.position.set(
+          goal.position[0],
+          goal.position[1] + 0.05,
+          goal.position[2],
+        );
+    }
+    if (!goal || useMiniGameStore.getState().active) {
+      root.visible = false;
+      return;
+    }
+    const player = physicsRef.current;
+    if (!player) return;
+    s.look -= delta;
+    s.lay -= delta;
+    if (s.lay > 0) return;
+    s.lay = LAY;
+    const feet = player.player.feet();
+    if (s.look <= 0) {
+      s.look = LOOK_AGAIN;
+      s.way = walkRef.find?.(feet, goal.position);
+    }
+    const flat = Math.hypot(
+      goal.position[0] - feet[0],
+      goal.position[2] - feet[2],
+    );
+    const level = Math.abs(goal.position[1] - feet[1]) < 1.6;
+    if (level && (flat < NEAR || (flat < 9 && venueHere(goal.game).venue))) {
+      useGuideStore.getState().stop();
+      arrived(goal.game);
+      return;
+    }
+    const count = s.way
+      ? marksAhead(s.way, feet, places, {
+          shift: parts.still ? 0 : (s.clock * 0.9) % 1,
+        })
+      : 0;
+    const { R, world, player: body } = player;
+    for (let i = 0; i < count; i += 1) {
+      const x = places[i * 4]!,
+        y = places[i * 4 + 1]!,
+        z = places[i * 4 + 2]!;
+      // The way only knows its corners: ask the ground for the height between.
+      const down = world.castRay(
+        new R.Ray({ x, y: y + 1.1, z }, { x: 0, y: -1, z: 0 }),
+        2.4,
+        true,
+        undefined,
+        PAST_FURNITURE,
+        body.collider,
+      );
+      const ground = down ? y + 1.1 - down.timeOfImpact : y;
+      dummy.position.set(x, ground + 0.05, z);
+      dummy.rotation.set(0, places[i * 4 + 3]!, 0);
+      // Small at both ends: they fade in and out instead of popping.
+      dummy.scale.setScalar(
+        Math.min(1, (i + 0.4) / 1.5, (count - i) / 4 + 0.15),
+      );
+      dummy.updateMatrix();
+      marks.setMatrixAt(i, dummy.matrix);
+    }
+    marks.count = count;
+    marks.instanceMatrix.needsUpdate = true;
+    ring.scale.setScalar(parts.still ? 1 : 1 + 0.12 * Math.sin(s.clock * 3));
+    root.visible = true;
+
+    // The card: metres, and which way to turn towards the next few steps.
+    const ahead = count > 2 ? 2 : -1;
+    const tx = ahead < 0 ? goal.position[0] : places[ahead * 4]!,
+      tz = ahead < 0 ? goal.position[2] : places[ahead * 4 + 2]!;
+    const yaw = usePlayerStore.getState().yaw;
+    const to = Math.atan2(-(tx - feet[0]), -(tz - feet[2]));
+    const turn =
+      Math.round(Math.atan2(Math.sin(yaw - to), Math.cos(yaw - to)) * 12) / 12;
+    const metres = Math.round(s.way ? metresLeft(s.way, feet) : flat);
+    const was = useGuideStore.getState();
+    if (was.metres !== metres || was.turn !== turn)
+      useGuideStore.setState({ metres, turn });
+  });
+
+  return <primitive object={parts.root} />;
+}

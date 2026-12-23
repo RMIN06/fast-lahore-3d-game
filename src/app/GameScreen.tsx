@@ -8,6 +8,8 @@ import { Npcs } from '../game/Npcs';
 import { Fixtures } from '../game/Fixtures';
 import { TaskDriver } from '../game/TaskDriver';
 import { MiniGameHost } from '../game/MiniGameHost';
+import { Guide } from '../game/Guide';
+import { PhoneCamera } from '../game/PhoneCamera';
 import { AudioDriver } from '../game/AudioDriver';
 import {
   GameErrorBoundary,
@@ -23,6 +25,8 @@ import { EntryFade } from '../ui/EntryFade';
 import { FpsMeter } from '../ui/FpsMeter';
 import { Hud } from '../ui/Hud';
 import { InviteCard } from '../ui/InviteCard';
+import { GuideCard, PlayPrompt, TravelFade } from '../ui/GuideCard';
+import { PhoneExtras } from '../ui/phone/PhoneExtras';
 import { TimePanel } from '../ui/TimePanel';
 import { Overlays } from '../ui/Overlays';
 import { usePlayerStore } from '../state/player-store';
@@ -102,6 +106,8 @@ export function GameScreen() {
           <Fixtures />
           <TaskDriver />
           <MiniGameHost />
+          <Guide />
+          <PhoneCamera />
           <AudioDriver />
           {MetricsSampler && (
             <Suspense fallback={null}>
@@ -119,6 +125,10 @@ export function GameScreen() {
       <MiniGameHud />
       <Hud />
       <InviteCard />
+      <PlayPrompt />
+      <GuideCard />
+      <TravelFade />
+      <PhoneExtras />
       <FpsMeter />
       <TimePanel />
       <Overlays />
