@@ -843,7 +843,9 @@ export class NpcSim {
             : chair
               ? SEAT_ARRIVE_DISTANCE
               : ARRIVE_DISTANCE;
-          if (d < near || settled) {
+          // In one long step (a slow computer) one would walk past a post for ever.
+          const stride = chair ? WALK_SPEED * dt : 0;
+          if (d < Math.max(near, stride) || settled) {
             npc.agent.resetMoveTarget();
             this.arrived(npc, minutes);
           } else if (npc.stalled > STUCK_SECONDS) {

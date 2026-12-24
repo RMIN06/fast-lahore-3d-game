@@ -50,6 +50,10 @@ export function studyRooms({
       l.floors.flatMap((f) => f.rooms.map((r) => [r.spaceId, r.kind] as const)),
     ),
   );
+  const furniture = campusFurniture(campus, layouts);
+  const tablets = new Set(
+    furniture.filter((f) => f.model === 'chair_tablet').map((f) => f.spaceId),
+  );
   const rooms = new Map<string, StudyRoom>();
   const roomOf = (spaceId: string | undefined) => {
     const kind = spaceId && kinds.get(spaceId);
@@ -66,14 +70,21 @@ export function studyRooms({
     if (kind !== 'seat' && kind !== 'pc' && kind !== 'lectern') continue;
     const room = roomOf(spaceId);
     if (!room) continue;
-    const seat = { position, yaw };
+    const seat: Seat = { position, yaw };
     if (kind === 'lectern') room.lectern = beside(seat, -BEHIND_LECTERN, 0);
-    else room.seats.push(seat);
+    else {
+      seat.desk =
+        kind === 'pc'
+          ? 'pc'
+          : kinds.get(spaceId!) === 'library'
+            ? 'table'
+            : tablets.has(spaceId!)
+              ? 'tablet'
+              : 'desk';
+      room.seats.push(seat);
+    }
   }
-  for (const { model, spaceId, position, yaw } of campusFurniture(
-    campus,
-    layouts,
-  )) {
+  for (const { model, spaceId, position, yaw } of furniture) {
     if (model !== 'whiteboard') continue;
     const room = roomOf(spaceId);
     if (!room) continue;

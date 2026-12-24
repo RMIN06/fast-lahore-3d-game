@@ -60,12 +60,18 @@ export interface Activity {
   dry?: { position: Vec3; spaceId: string; sit: boolean; yaw?: number };
   /** Where a teacher stands in the room now. */
   post?: 'lectern' | 'board' | 'front';
+  /** What stands before the chair. */
+  desk?: Desk;
 }
+
+/** A desk of a classroom, a chair with a small plate to write on, a computer, a reading table. */
+export type Desk = 'desk' | 'tablet' | 'pc' | 'table';
 
 /** A place to sit or stand at, and the way one looks there. */
 export interface Seat {
   position: Vec3;
   yaw: number;
+  desk?: Desk;
 }
 
 /** What stands in the F-Block cafe, as far as guests and staff need to know. */
@@ -196,11 +202,14 @@ const CAFE_SHARE = 0.44,
 /** On a fast day a step takes a minute, so a line for all would never end: this share
  * queues, the others go straight to the table (their friends bring the food). */
 const LINE_SHARE = 0.5;
+/** After a class some stay on their chair until it is time to go (min), after the last one perhaps till night. */
+const STAYS = 60,
+  NIGHT = 24 * 60;
 /** Its rush (placeholder times, OPEN_QUESTIONS #46): guests come one after the other, and
  * those without a class at 14:00 leave one after the other. */
 const RUSH = {
   from: 12 * 60,
-  full: 13 * 60,
+  full: 12 * 60 + 50,
   thins: 14 * 60 + 5,
   over: 14 * 60 + 50,
 };
@@ -1035,7 +1044,7 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
       last: string | undefined;
     while (at < until) {
       const other = posts.filter((p) => p.post !== last);
-      const { post, position, yaw } = pick(dice, other);
+      const { post, position, yaw } = pick(dice, other.length ? other : posts);
       let end = at + between(dice, least, most);
       if (until - end < least || posts.length === 1) end = until;
       out.push({
@@ -1332,7 +1341,8 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
       {
         kind: 'class',
         label: `Class in ${first.room.code ?? first.room.name}`,
-        ...sitDown(first, `student-${i}`, start, leave, r),
+        // Who has time before lunch stays in the room.
+        ...sitDown(first, `student-${i}`, start, leave + STAYS, r),
         from: start,
         until: leave,
         sit: true,
@@ -1345,11 +1355,16 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
     let until = meals.at(-1)!.until;
     if (next !== undefined) {
       until = next + between(r, 60, 120);
-      if (studies && library)
+      // Whoever finds the library full goes to class.
+      const chair =
+        studies && library
+          ? deskIn(library.room, `student-${i}`, next, NIGHT)
+          : undefined;
+      if (chair && library)
         activities.push({
           kind: 'library',
           label: 'Library',
-          ...sitDown(library, `student-${i}`, next, until, r),
+          ...chair,
           from: next,
           until,
           queue: 'library',
@@ -1360,7 +1375,7 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
         activities.push({
           kind: 'class',
           label: `Class in ${second.room.code ?? second.room.name}`,
-          ...sitDown(second, `student-${i}`, next, until, r),
+          ...sitDown(second, `student-${i}`, next, NIGHT, r),
           from: next,
           until,
           sit: true,
@@ -1372,7 +1387,7 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
     if (evening && leaveAt - until > EVENING_MIN) {
       const spot =
         library && evening.spaceId === library.room.spaceId
-          ? sitDown(library, `evening-${i}`, until, leaveAt, r)
+          ? sitDown(library, `evening-${i}`, until, NIGHT, r)
           : settle(evening, chairs.evening, r);
       activities.push({
         kind: 'evening',
