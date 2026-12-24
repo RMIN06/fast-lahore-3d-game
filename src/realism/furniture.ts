@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import details from '../../data/details/furniture.json';
+import { ROOM_STYLES } from './rooms-style';
 import type { FurnitureItem, FurnitureKind } from '../systems/fixtures';
 import { loadOnce } from '../systems/load-once';
 import { gltfLoader } from './world';
@@ -906,6 +907,115 @@ export interface DoorSpot {
   yaw: number;
   buildingId: string;
   floorId: string;
+  spaceId?: string;
+}
+
+/** A plain box of a door leaf made in code, turned by `turn` round its middle. */
+function leafBox(
+  [x0, x1]: [number, number],
+  [y0, y1]: [number, number],
+  [z0, z1]: [number, number],
+  tone: string,
+  surf: readonly [number, number, (typeof DETAIL)[number]],
+  turn = 0,
+): THREE.BufferGeometry {
+  const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0);
+  if (turn) g.rotateZ(turn);
+  g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  const n = g.getAttribute('position').count,
+    color = new THREE.Color(tone);
+  const colors = new Float32Array(n * 3),
+    look = new Uint8Array(n * 4);
+  for (let i = 0; i < n; i += 1) {
+    color.toArray(colors, i * 3);
+    look.set([surf[0], surf[1], DETAIL.indexOf(surf[2]), 0], i * 4);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  g.setAttribute('surf', new THREE.BufferAttribute(look, 4, true));
+  return g;
+}
+
+/** Carved wooden leaf: a lattice of diamonds above, two panels with a diamond in a raised frame below. Sized like `door_leaf`. */
+function carvedLeaf(): THREE.BufferGeometry {
+  const w = 0.69,
+    h = 2.1,
+    dark = '#4a2413',
+    wood = '#7a4322',
+    pale = '#96592f';
+  const grain = [120, 0, 'grain'] as const;
+  const parts = [
+    leafBox([0.003, w], [0.008, h - 0.006], [-0.018, 0.018], dark, grain),
+  ];
+  for (const s of [-1, 1]) {
+    const z = (d: number): [number, number] =>
+      s > 0 ? [0.018, 0.018 + d] : [-0.018 - d, -0.018];
+    const add = (
+      x: [number, number],
+      y: [number, number],
+      d: number,
+      tone: string,
+      turn = 0,
+    ) => parts.push(leafBox(x, y, z(d), tone, grain, turn));
+    const frame = (
+      [x0, x1]: [number, number],
+      [y0, y1]: [number, number],
+      t: number,
+      d: number,
+      tone: string,
+    ) => {
+      add([x0, x0 + t], [y0, y1], d, tone);
+      add([x1 - t, x1], [y0, y1], d, tone);
+      add([x0 + t, x1 - t], [y0, y0 + t], d, tone);
+      add([x0 + t, x1 - t], [y1 - t, y1], d, tone);
+    };
+    frame([0.003, w], [0.008, h - 0.006], 0.085, 0.014, wood);
+    add([0.088, w - 0.085], [0.56, 0.62], 0.014, wood);
+    add([0.088, w - 0.085], [1.12, 1.18], 0.014, wood);
+    const mid = 0.346;
+    // Lattice: crossed bars, all inside the frame.
+    for (let i = 0; i < 4; i += 1)
+      for (const turn of [-1, 1])
+        for (const x of [mid - 0.125, mid + 0.125]) {
+          const y = 1.305 + i * 0.205;
+          add(
+            [x - 0.156, x + 0.156],
+            [y - 0.011, y + 0.011],
+            0.01,
+            pale,
+            turn * 0.68,
+          );
+        }
+    for (const [y0, y1] of [
+      [0.125, 0.53],
+      [0.65, 1.09],
+    ] as const) {
+      frame([0.115, w - 0.112], [y0, y1], 0.022, 0.011, pale);
+      const y = (y0 + y1) / 2;
+      add([mid - 0.12, mid + 0.12], [y - 0.12, y + 0.12], 0.007, wood, 0.785);
+      add([mid - 0.075, mid + 0.075], [y - 0.075, y + 0.075], 0.013, pale);
+      add(
+        [mid - 0.045, mid + 0.045],
+        [y - 0.045, y + 0.045],
+        0.019,
+        wood,
+        0.785,
+      );
+    }
+    // Handle.
+    const at = s * 0.05;
+    parts.push(
+      leafBox(
+        [w - 0.052, w - 0.03],
+        [0.86, 1.1],
+        [at - 0.01, at + 0.01],
+        '#b08a4a',
+        [80, 255, 'brushed'],
+      ),
+    );
+  }
+  const all = mergeGeometries(parts);
+  parts.forEach((g) => g.dispose());
+  return all;
 }
 
 /** Black-framed glass leaf, placed and sized like the model `door_leaf`: hinge at the origin, 0.69 x 2.1 m along +X. */
@@ -983,6 +1093,9 @@ export class DoorField {
   /** Doors in a glass front: frames and their see-through panes. */
   private readonly glazed:
     Record<'frame' | 'pane', THREE.InstancedMesh> | undefined;
+  /** The carved doors of `carvedDoors` in data/details/interiors.json. */
+  private readonly carved: THREE.InstancedMesh | undefined;
+  private readonly carvedIds: ReadonlySet<string>;
   private readonly shown: DoorSpot[] = [];
   private readonly openness: Float32Array;
   private readonly last = { x: NaN, z: NaN, key: '' };
@@ -1019,6 +1132,29 @@ export class DoorField {
       return mesh;
     };
     this.meshes = { near: make('near'), far: make('far') };
+    this.carvedIds = new Set(
+      doors
+        .filter(
+          (d) =>
+            d.spaceId &&
+            ROOM_STYLES.carvedDoors[d.buildingId]?.space === d.spaceId,
+        )
+        .map((d) => d.id),
+    );
+    if (this.carvedIds.size) {
+      const mesh = new THREE.InstancedMesh(
+        carvedLeaf(),
+        material.list[0],
+        this.carvedIds.size * 2,
+      );
+      mesh.name = 'doors:carved';
+      mesh.count = 0;
+      mesh.visible = false;
+      mesh.frustumCulled = false;
+      mesh.receiveShadow = true;
+      this.group.add(mesh);
+      this.carved = mesh;
+    }
     if (!glass.size) return;
     const { frame, pane } = glassLeaf(),
       solid = material.list[0];
@@ -1098,8 +1234,9 @@ export class DoorField {
     }
     if (!dirty) return;
     const { near, far } = this.meshes,
-      { glazed } = this;
+      { glazed, carved } = this;
     near.count = far.count = 0;
+    if (carved) carved.count = 0;
     if (glazed) glazed.frame.count = glazed.pane.count = 0;
     for (let i = 0; i < shown.length; i += 1) {
       const d = shown[i]!;
@@ -1107,9 +1244,11 @@ export class DoorField {
       const mesh =
         pane && glazed
           ? glazed.frame
-          : Math.hypot(d.position[0] - view.x, d.position[2] - view.z) < 9
-            ? near
-            : far;
+          : carved && this.carvedIds.has(d.id)
+            ? carved
+            : Math.hypot(d.position[0] - view.x, d.position[2] - view.z) < 9
+              ? near
+              : far;
       for (const side of [-1, 1]) {
         // Frame, hinge at one side, swing into the room (+Z of the frame).
         this.a
@@ -1129,7 +1268,7 @@ export class DoorField {
         pane.count += 1;
       }
     }
-    for (const mesh of [near, far, glazed?.frame, glazed?.pane]) {
+    for (const mesh of [near, far, carved, glazed?.frame, glazed?.pane]) {
       if (!mesh) continue;
       mesh.visible = mesh.count > 0;
       mesh.instanceMatrix.needsUpdate = true;
@@ -1139,6 +1278,8 @@ export class DoorField {
   dispose(): void {
     this.meshes.near.dispose();
     this.meshes.far.dispose();
+    this.carved?.geometry.dispose();
+    this.carved?.dispose();
     if (!this.glazed) return;
     const { frame, pane } = this.glazed;
     for (const mesh of [frame, pane]) {

@@ -882,6 +882,10 @@
       "vestibule": {
         "floor": "terrazzo_plain",
         "wall": "cream_brown_pale"
+      },
+      "auditorium": {
+        "floor": "terrazzo_plain",
+        "wall": "cream_brown_pale"
       }
     },
     "E": {
@@ -951,6 +955,14 @@
       "at": [-31.9, 3.2],
       "depth": 0.42,
       "height": 1.95
+    }
+  },
+  "carvedDoors": {
+    "C": {
+      "note": "Big carved wooden double door with a red mat; the owner says it leads to the auditorium (video of 24 December). The pattern is our own.",
+      "space": "C-G-AUDITORIUM",
+      "mat": [2, 1.2],
+      "color": "#8e1f22"
     }
   }
 }

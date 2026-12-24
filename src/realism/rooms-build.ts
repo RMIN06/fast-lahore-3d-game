@@ -328,7 +328,13 @@ export function buildFloor(
   if (look) structureOf(b, look);
   if (layout.voids.some((v) => v.floorId === floor.floorId)) {
     // Glass over the opening, or a plaster rosette with its chain.
-    if (!skylightsOf(b)) rosettesOf(b);
+    // Nothing hangs where the next floor is open as well.
+    const above = layout.floors.find((f) => f.level === floor.level + 1);
+    if (
+      !skylightsOf(b) &&
+      !layout.voids.some((v) => v.floorId === above?.floorId)
+    )
+      rosettesOf(b);
     if (ROOM_STYLES.structures[layout.buildingId]?.balcony) balconyOf(b);
   }
   if (b.stairs) stairsOf(b);
@@ -1077,6 +1083,64 @@ function doorFrame(
     w = 0.07,
     out = 0.016;
   threshold(b, c, board, o, light, STONE);
+  const carved = ROOM_STYLES.carvedDoors[b.layout.buildingId];
+  if (carved && o.room?.spaceId === carved.space && c.zone !== 'rooms') {
+    // Wide carved surround, a cornice over it, and the mat before the door.
+    const mid = (o.a + o.b) / 2,
+      [wide, deep] = carved.mat,
+      dark = finish('#4a2413', 0.4, PATTERN.wood),
+      red = finish(carved.color);
+    for (const [s0, s1] of [
+      [o.a - 0.27, o.a - w],
+      [o.b + w, o.b + 0.27],
+    ] as const) {
+      board.box(trim, s0, s1, 0, o.y1 + w, 0, 0.035, f, light);
+      board.box(
+        trim,
+        s0 + 0.05,
+        s1 - 0.05,
+        0.2,
+        o.y1 - 0.1,
+        0.035,
+        0.045,
+        dark,
+        light,
+      );
+    }
+    board.box(
+      trim,
+      o.a - 0.27,
+      o.b + 0.27,
+      o.y1 + w,
+      o.y1 + 0.24,
+      0,
+      0.045,
+      f,
+      light,
+    );
+    board.box(
+      trim,
+      o.a - 0.32,
+      o.b + 0.32,
+      o.y1 + 0.24,
+      o.y1 + 0.29,
+      0,
+      0.08,
+      dark,
+      light,
+    );
+    board.box(
+      trim,
+      mid - wide / 2,
+      mid + wide / 2,
+      0.001,
+      0.012,
+      0.12,
+      0.12 + deep,
+      red,
+      light,
+    );
+  }
   // Architrave on the wall and lining through it, half from each side.
   board.box(trim, o.a - w, o.a, 0, o.y1 + w, 0, out, f, light);
   board.box(trim, o.b, o.b + w, 0, o.y1 + w, 0, out, f, light);

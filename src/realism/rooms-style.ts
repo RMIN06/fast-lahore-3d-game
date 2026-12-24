@@ -203,6 +203,14 @@ const reception = z.strictObject({
   /** Door mat: along the door and into the room. */
   mat: pair,
 });
+/** The one room of a block with a carved double door and a mat before it. */
+const carvedDoor = z.strictObject({
+  note: z.string().optional(),
+  space: z.string(),
+  /** Mat along the wall and away from it (m), and its colour. */
+  mat: pair,
+  color: z.string(),
+});
 /** Row of wooden lockers flat against a corridor wall. */
 const lockers = z.strictObject({
   note: z.string().optional(),
@@ -260,6 +268,7 @@ const schema = z.strictObject({
   skylights: z.record(z.string(), skylight).default({}),
   receptions: z.record(z.string(), reception).default({}),
   lockers: z.record(z.string(), lockers).default({}),
+  carvedDoors: z.record(z.string(), carvedDoor).default({}),
   pictures: z.record(z.string(), z.array(picture)).default({}),
   prints: z.record(z.string(), prints).default({}),
   stairs: z.record(z.string(), stair).default({}),
