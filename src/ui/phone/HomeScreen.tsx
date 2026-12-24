@@ -3,6 +3,7 @@ import { gameClock, useClockStore } from '../../state/clock-store';
 import { useChatStore } from '../../state/chat-store';
 import { usePhoneStore } from '../../state/phone-store';
 import { useAppStore } from '../../state/app-store';
+import { useExtrasStore } from '../../state/extras-store';
 import { useTaskStore } from '../../state/task-store';
 import { useWeatherStore } from '../../state/weather-store';
 import { friendMessages } from '../../systems/tasks';
@@ -105,17 +106,19 @@ function Today() {
   );
 }
 
-/** Invitations of friends that have not been answered. */
+/** Invitations of friends that have not been answered, and other messages. */
 function useUnanswered(): number {
   useClockStore((s) => s.label);
   useTaskStore((s) => s.rev);
   const roll = useAppStore((s) => s.profile?.rollNumber ?? '');
+  const others = useExtrasStore((s) => s.messages.length);
   const { engine, replied } = useTaskStore.getState();
-  return friendMessages(engine.doc, gameClock.day, roll).filter(
+  const friends = friendMessages(engine.doc, gameClock.day, roll).filter(
     (m) =>
       m.sentAt <= gameClock.minutes &&
       !replied[`${gameClock.day}:${m.friendId}`],
-  ).length;
+  );
+  return friends.length + others;
 }
 
 export function HomeScreen() {

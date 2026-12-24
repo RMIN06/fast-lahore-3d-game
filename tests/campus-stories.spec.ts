@@ -107,7 +107,6 @@ test('a radio show with the keyboard, from the phone app to the last card', asyn
   await page.waitForTimeout(2500);
   await page.keyboard.press('KeyP');
   const phone = page.getByRole('dialog', { name: 'Phone' });
-  await phone.getByRole('tab', { name: 'Apps' }).click();
   await phone.getByTestId('open-radio').click();
   const piece = phone.getByTestId('radio-chai');
   await piece.click();

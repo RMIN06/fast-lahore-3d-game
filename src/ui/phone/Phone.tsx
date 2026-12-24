@@ -147,6 +147,7 @@ export function Phone() {
                 role: 'tabpanel',
                 'aria-label': title,
                 'data-testid': `app-${open}`,
+                'data-arrows': 'start',
                 style: {
                   '--from-x': `${from.x * 100}%`,
                   '--from-y': `${from.y * 100}%`,

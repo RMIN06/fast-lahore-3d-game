@@ -221,34 +221,38 @@ test('walking, turning, menus, the phone and talks', async ({ page }) => {
     const tab = (name: string) => phone.getByRole('tab', { name });
     await expect(phone).toBeVisible();
     await press(page, 'ArrowDown');
-    await expect(tab('Map')).toBeFocused();
+    await expect(phone.locator('.home__apps .tile').first()).toBeFocused();
     await page.waitForTimeout(600); // the phone comes up
     await page.screenshot({ path: 'test-results/controls-phone.png' });
-    for (const name of ['Tasks', 'Apps']) {
-      await reach(page, 'ArrowRight', tab(name), 6);
-      await expect(tab(name)).toBeFocused();
-      await press(page, 'Enter');
-      await expect(tab(name)).toHaveAttribute('aria-selected', 'true');
-      if (name === 'Apps') break;
-      // Into the list, down it, and the focused button is always in sight.
-      await press(page, 'ArrowUp');
-      const start = phone.locator('.task-list button:focus');
-      await expect(start).toBeInViewport();
-      const list = phone.locator('.phone__app');
-      const before = await list.evaluate((el) => el.scrollTop);
-      expect(before).toBeLessThan(700); // near the top, not at the end
-      await press(page, 'ArrowDown', 'ArrowDown', 'ArrowDown');
-      expect(await list.evaluate((el) => el.scrollTop)).toBeGreaterThan(before);
-      await page.screenshot({ path: 'test-results/controls-tasks.png' });
-      await pageStill(page, 'after the arrows in the phone');
-      await tab('Map').evaluate((el) => el.focus({ preventScroll: true }));
-    }
-    await press(page, 'ArrowUp');
-    await expect(phone.locator('.phone-apps button:focus')).toBeVisible();
+    // Down past all apps to the dock, then along it.
+    await reach(page, 'ArrowDown', tab('Map'), 8);
+    await reach(page, 'ArrowRight', tab('Tasks'), 4);
+    await press(page, 'Enter');
+    await expect(phone.getByTestId('app-tasks')).toBeVisible();
+    // Into the list, down it, and the focused button is always in sight.
+    await press(page, 'ArrowDown');
+    const start = phone.locator('.task-list button:focus');
+    await expect(start).toBeInViewport();
+    const list = phone.locator('.phone__app');
+    const before = await list.evaluate((el) => el.scrollTop);
+    expect(before).toBeLessThan(700); // near the top, not at the end
+    await press(page, 'ArrowDown', 'ArrowDown', 'ArrowDown');
+    expect(await list.evaluate((el) => el.scrollTop)).toBeGreaterThan(before);
+    await page.screenshot({ path: 'test-results/controls-tasks.png' });
+    await pageStill(page, 'after the arrows in the phone');
+    await press(page, 'Home');
+    await phone.getByTestId('open-one').focus();
+    await press(page, 'ArrowRight');
+    await expect(phone.getByTestId('open-two')).toBeFocused();
+    await press(page, 'ArrowLeft');
+    await expect(phone.getByTestId('open-one')).toBeFocused();
     await page.screenshot({ path: 'test-results/controls-apps.png' });
     await press(page, 'Enter');
+    await expect(phone.getByTestId('app-one')).toBeVisible();
     await press(page, 'ArrowDown'); // the tile has gone: begin in the app
-    expect(await focused(page)).toBe('‹ Apps');
+    await expect(
+      phone.getByRole('button', { name: 'Back to the home screen' }),
+    ).toBeFocused();
 
     await pageStill(page, 'after opening an app');
 

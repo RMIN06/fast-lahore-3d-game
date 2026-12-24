@@ -55,9 +55,9 @@ async function goTo(page: Page, kind: Kind, id: string, verb: string) {
 async function openApp(page: Page, tab: string) {
   await page.keyboard.press('KeyP');
   if (!(await page.getByTestId('mystery-app').isVisible())) {
-    await page.getByRole('tab', { name: 'Apps' }).click();
-    if (!(await page.getByTestId('mystery-app').isVisible()))
-      await page.getByTestId('open-mystery').click();
+    const home = page.getByTestId('phone-home');
+    if (await home.isEnabled()) await home.click();
+    await page.getByTestId('open-mystery').click();
   }
   await page.getByTestId(`mystery-tab-${tab}`).click();
 }
