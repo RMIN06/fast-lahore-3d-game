@@ -1,0 +1,160 @@
+import { AWAY_MS, REFUSALS, serverMessage } from '../protocol';
+import type { ClientMessage, ServerMessage } from '../protocol';
+
+// One line to the room server that comes back by itself after a loss.
+
+type Hello = Extract<ClientMessage, { t: 'create' | 'join' }>;
+
+export interface LineEars {
+  message: (m: ServerMessage) => void;
+  /** First byte: the speaker (speakerByte). */
+  voice: (packet: Uint8Array) => void;
+  /** The connection is gone; it is being made again. */
+  lost: () => void;
+  /** It is over for good, and why in words for the player. */
+  ended: (problem?: string) => void;
+}
+
+const NO_ANSWER = 'The rooms cannot be reached. Try again later.';
+const GONE = 'The connection was lost for too long.';
+/** A server that is there answers sooner. */
+const ANSWER_MS = 10_000;
+const waitMs = (tries: number) => Math.min(8000, 500 * 2 ** tries);
+
+export class RoomLine {
+  private socket?: WebSocket | undefined;
+  private timer?: ReturnType<typeof setTimeout> | undefined;
+  private lostAt?: number | undefined;
+  private tries = 0;
+  /** Welcomed once: from then on a loss is repaired. */
+  private inside = false;
+  private over = false;
+
+  constructor(
+    private readonly url: string,
+    /** After the welcome it becomes the way back to the own place. */
+    private hello: Hello,
+    private readonly ears: LineEars,
+  ) {
+    // A dead network closes a socket only after minutes.
+    globalThis.addEventListener?.('offline', this.offline);
+    globalThis.addEventListener?.('online', this.online);
+    this.open();
+  }
+
+  /** False when it cannot be sent now. */
+  send(m: ClientMessage): boolean {
+    if (!this.ready()) return false;
+    this.socket!.send(JSON.stringify(m));
+    return true;
+  }
+
+  sendBytes(sound: Uint8Array<ArrayBuffer>) {
+    if (this.ready()) this.socket!.send(sound);
+  }
+
+  /** Bytes that wait to go out. */
+  waiting = () => this.socket?.bufferedAmount ?? 0;
+
+  close() {
+    this.send({ t: 'leave' });
+    this.stop();
+  }
+
+  private ready = () =>
+    this.inside &&
+    this.lostAt === undefined &&
+    this.socket?.readyState === WebSocket.OPEN;
+
+  private open() {
+    const { hello } = this;
+    clearTimeout(this.timer);
+    let socket: WebSocket;
+    try {
+      socket = new WebSocket(
+        `${this.url}/${hello.t === 'create' ? 'new' : `room/${hello.code}`}`,
+      );
+    } catch {
+      return this.end(NO_ANSWER);
+    }
+    this.socket = socket;
+    socket.binaryType = 'arraybuffer';
+    this.timer = setTimeout(() => this.failed(socket), ANSWER_MS);
+    socket.onopen = () => socket.send(JSON.stringify(hello));
+    socket.onmessage = (e: MessageEvent<unknown>) => {
+      if (socket === this.socket) this.hear(e.data);
+    };
+    socket.onclose = () => this.failed(socket);
+  }
+
+  private hear(data: unknown) {
+    if (data instanceof ArrayBuffer) {
+      if (data.byteLength > 1) this.ears.voice(new Uint8Array(data));
+      return;
+    }
+    const m = read(data);
+    if (!m) return;
+    if (m.t === 'welcome') {
+      clearTimeout(this.timer);
+      this.inside = true;
+      this.lostAt = undefined;
+      this.tries = 0;
+      const { v, name, look } = this.hello;
+      this.hello = { t: 'join', v, name, look, code: m.code, token: m.token };
+    }
+    if (m.t === 'refused' && m.end) return this.end(REFUSALS[m.why]);
+    this.ears.message(m);
+  }
+
+  private failed(socket: WebSocket) {
+    if (socket !== this.socket || this.over) return;
+    this.drop();
+    if (!this.inside) return this.end(NO_ANSWER);
+    if (this.lostAt === undefined) {
+      this.lostAt = Date.now();
+      this.ears.lost();
+    }
+    if (Date.now() - this.lostAt >= AWAY_MS) return this.end(GONE);
+    this.timer = setTimeout(() => this.open(), waitMs(this.tries));
+    this.tries += 1;
+  }
+
+  private offline = () => {
+    if (this.socket) this.failed(this.socket);
+  };
+  private online = () => {
+    if (this.lostAt !== undefined && !this.over) {
+      this.drop();
+      this.open();
+    }
+  };
+
+  private drop() {
+    const old = this.socket;
+    this.socket = undefined;
+    clearTimeout(this.timer);
+    old?.close();
+  }
+
+  /** For the store too: the room let the player go. */
+  end(problem?: string) {
+    if (this.over) return;
+    this.stop();
+    this.ears.ended(problem);
+  }
+
+  private stop() {
+    this.over = true;
+    this.drop();
+    globalThis.removeEventListener?.('offline', this.offline);
+    globalThis.removeEventListener?.('online', this.online);
+  }
+}
+
+function read(data: unknown): ServerMessage | undefined {
+  try {
+    return serverMessage.safeParse(JSON.parse(String(data))).data;
+  } catch {
+    return undefined;
+  }
+}
