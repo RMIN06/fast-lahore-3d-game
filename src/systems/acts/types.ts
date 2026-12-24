@@ -70,6 +70,8 @@ export interface ActContext {
 export interface ActWish {
   /** Without an act they talk, look at the phone or idle, but turn as wished. */
   act?: ActName;
+  /** No talking with the hands and no phone while there is no act: they listen. */
+  quiet?: boolean;
   /**
    * When it began or will begin, on the clock of the context. Two people who move
    * together need the same number; a new number plays a one-shot again.

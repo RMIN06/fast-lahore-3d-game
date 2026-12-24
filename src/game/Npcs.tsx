@@ -511,7 +511,11 @@ export function Npcs() {
       s.motion.distance = moved;
       s.motion.dt = dt;
       s.motion.turning = dt > 0 ? turn / dt : 0;
-      s.motion.activity = prayer ? 'pray' : activityOf(s, t.clock);
+      s.motion.activity = prayer
+        ? 'pray'
+        : wish?.quiet
+          ? 'none'
+          : activityOf(s, t.clock);
       // Nobody stands on a mat with shoes on.
       s.rig.shoesOff = prayer !== undefined;
       if (prayer) {

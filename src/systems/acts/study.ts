@@ -86,7 +86,7 @@ function listening({ npc, chair }: ActContext): ActWish {
     y + EYES_AT,
     z - Math.cos(yaw) * AHEAD,
   ];
-  return { eyes };
+  return { eyes, quiet: true };
 }
 
 function inClass(ctx: ActContext, desk: Desk | undefined): ActWish {

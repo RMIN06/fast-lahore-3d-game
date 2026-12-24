@@ -277,3 +277,14 @@ test('nobody studies where the player cannot see it, so the clips are not fetche
   expect(study(someone({ desk: 'desk', playerDistance: 60 }))).toBeUndefined();
   expect(study(someone({ desk: 'desk', playerDistance: 5 }))).toBeDefined();
 });
+
+test('whoever listens to the teacher does not talk with the hands', () => {
+  let listens = 0;
+  for (let clock = 0; clock < 1200; clock += 4) {
+    const wish = study(someone({ desk: 'desk', playerDistance: 5, clock }));
+    if (wish?.act) continue;
+    listens += 1;
+    expect(wish?.quiet).toBe(true);
+  }
+  expect(listens).toBeGreaterThan(10);
+});
