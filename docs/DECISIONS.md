@@ -474,7 +474,7 @@
 
 ## M17 CBD, library, glass doors — 2026-12-25
 
-- **Glass main doors open for whoever is within 3.2 m and never block.** `src/systems/entrance-doors.ts` (state), `src/realism/glass-doors.ts` (one draw call for all of them, none when out of view). The blocks are listed in `swingDoors` of `data/details/interiors.json`; `art/blocks.py` reads the same list and leaves out its fixed leaves there. F Block keeps fixed open leaves until it is added to the list and exported again.
+- **Glass main doors open for whoever is within 3.2 m and never block.** `src/systems/entrance-doors.ts` (state), `src/realism/glass-doors.ts` (one draw call for all of them, none when out of view). The blocks are listed in `swingDoors` of `data/details/interiors.json`; `art/blocks.py` reads the same list and leaves out its fixed leaves there. All six blocks are in it; a block that is added must be exported again.
 - **`hallAt` in `campus.json`** keeps the entrance hall of the library behind its old facade, so nothing inside moved when the door did.
 - **The courtyard is not lowered.** Steps go up 39 cm, then a ramp goes down to the road (OPEN_QUESTIONS #79).
 
