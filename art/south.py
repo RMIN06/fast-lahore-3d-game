@@ -35,15 +35,16 @@ def place(p, yaw=0.0, y=0.0):
 
 
 def flat(mat, pts, y, scale=None, hole=None):
-    """Horizontal surface. `scale` = metres along the car park's u and v that one texture tile covers."""
+    """Horizontal surface. `scale` = metres along the car park's u and v that one texture tile covers. `hole`: one or more loops."""
     pts = [Vector(p) for p in pts]
     area = sum(a.x * b.y - b.x * a.y for a, b in zip(pts, pts[1:] + pts[:1]))
     if area > 0:  # campus z runs down in Blender's top view
         pts.reverse()
     faces = [tuple(range(len(pts)))]
     if hole:
-        loops = [[Vector((p.x, -p.y, 0)) for p in loop] for loop in (pts, hole)]
-        pts = pts + list(hole)
+        holes = hole if isinstance(hole[0], list) else [hole]
+        loops = [[Vector((p.x, -p.y, 0)) for p in loop] for loop in (pts, *holes)]
+        pts = pts + [p for h in holes for p in h]
         up = lambda f: (pts[f[1]] - pts[f[0]]).cross(pts[f[2]] - pts[f[0]]) < 0
         faces = [tuple(f) if up(f) else tuple(f)[::-1] for f in tessellate_polygon(loops)]
     uv = [((p - O).dot(UX) / scale[0], (p - O).dot(VX) / scale[1]) for p in pts] if scale else None
@@ -254,7 +255,8 @@ ramp_hole = [ramp_at(EDGE[0], s) for s in (-CR["approach"], *range(0, int(MOUTH)
 assert all(inside(p, CR["soil_hole"]) for p in ramp_hole), "car_ramp.soil_hole (used by art/north.py) is smaller than the ramp"
 
 # ---------------------------------------------------------------- 1. open ground, pavers, lawns
-flat("grass_dry", D["base"]["campus"], D["base"]["y"], hole=ramp_hole)
+indoors = [Vector(p) for p in D["base"]["indoors"]["F"]]  # the stairs of F Block go down through the ground
+flat("grass_dry", D["base"]["campus"], D["base"]["y"], hole=[ramp_hole, indoors])
 for e in D["pavers"]["areas"]:
     flat("carpark", pts_of(e), e.get("y", D["pavers"]["y"]), (1, 1), ramp_hole if e["id"] == "car-park" else None)
 for u0, v0, u1, v1 in D["pavers"]["bands"]["uv"]:  # reddish rows that divide the yard
@@ -323,7 +325,7 @@ for piece in ([(edge_u(v0, 1), v0), (edge_u(v0, 0), v0), (edge_u(v1, 0), v1), (e
     lawns.append([[round(c, 2) for c in W(p)] for p in piece])
 rng = random.Random(3)
 ragged = [(pu + s * pl * (i / 9) if t else pu + s * pl, pv + t * (pw + rng.uniform(-0.06, 0.1))) for s, t, ks in ((-1, -1, range(9, 0, -1)), (1, -1, range(0, 10)), (1, 1, range(9, 0, -1)), (-1, 1, range(0, 10))) for i in ks]
-flat("clay", [W(p) for p in ragged], 0.182)
+flat("concrete_pale", [W(p) for p in ragged], 0.182)
 walk.append({"polygon": [[round(c, 2) for c in W(p)] for p in ((pu - pl, v1), (pu + pl, v1), (pu + pl, v2), (pu - pl, v2))], "y": 0.18})
 half = C["pitch"]["stumps"] / 2
 for s in (-1, 1):
@@ -331,6 +333,13 @@ for s in (-1, 1):
     for a, b in (((x, pv - 1.32), (x, pv + 1.32)), ((x - s * 1.22, pv - 1.45), (x - s * 1.22, pv + 1.45)),
                  ((x + s * 1.0, pv - 1.32), (x - s * 1.22, pv - 1.32)), ((x + s * 1.0, pv + 1.32), (x - s * 1.22, pv + 1.32))):
         stripe("line", W(a), W(b), 0.05, 0.187)
+    if s == C["block"]["end"]:
+        # A concrete block is the wicket here. The mini-game leaves block and stumps out of the picture while it
+        # shows its own (src/minigames/cricket/game.ts cuts "cream" and "cement"): keep it within 0.24 m of (x, pv).
+        bw, bd, bh = C["block"]["size"]
+        box("cement", (bw, bd, bh), (0, 0, 0.16 + bh / 2), place(W((x, pv)), yaw_of(UX) + 0.06))
+        solids.append(solid(*W((x, pv)), bw, bd, bh, yaw_of(UX), 0.17))
+        continue
     for k in (-1, 0, 1):
         p = W((x, pv + k * 0.1))
         tube("cream", (p.x, -p.y, 0.17), (p.x, -p.y, 0.88), 0.019, 6)
@@ -354,8 +363,6 @@ for i in range(4):
 for a, b in zip(loop, loop[1:] + loop[:1]):
     if (b - a).length > 0.05:
         stripe("line", a, b, C["boundary"]["width"], 0.18)
-p = W(C["marker"])
-box("cement", (0.24, 0.3, 0.75), (0, 0, 0.5), place(p, 0.3))
 for u, v, a in C["bricks"]:
     box("terracotta", (0.23, 0.11, 0.075), (0, 0, 0.21), place(W((u, v)), math.radians(a)))
 for g in C["rusty_goals"]:
@@ -722,8 +729,9 @@ lathe("solar", [(1.3, h * 0.89), (1.42, h * 0.905), (1.1, h * 0.94), (0.35, h * 
 # ---------------------------------------------------------------- 10. trees
 P = D["plants"]
 pr = random.Random(P["seed"])
-trunks = []
+trunks, first = [], {}
 for g in P["groups"]:
+    first[g["id"]] = len(plants)
     spots = pts_of(g)
     if "clump" in g:  # several small plants grown together: one in the middle, the rest round it
         n, r = g["clump"]
@@ -742,6 +750,11 @@ for g in P["groups"]:
             flat("soil", e, 0.075)
             for a, b in zip(e, e[1:] + e[:1]):
                 bar("cement", a, b, 0.1, 0, 0.1)
+# A plant takes the place of another in the list. This draws no random number and keeps number and order,
+# so every other plant, here and in the browser, stays as it was.
+for e in P["swaps"]["list"]:
+    p = W(e["uv"])
+    plants[first[e["group"]] + e["nth"]] = {"kind": e["kind"], "x": round(p.x, 2), "z": round(p.y, 2), "s": e["s"], "r": e["r"], "y": e["y"]}
 for e in P["hedges"]:
     a, b = Vector(e["a"]), Vector(e["b"])
     n = int((b - a).length / 0.95)

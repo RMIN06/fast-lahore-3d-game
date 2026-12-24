@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { warmUp } from './warm-up';
+import { mayStartEarly, warmUp } from './warm-up';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -47,4 +47,15 @@ test('leaves the data of people with data saver alone', async () => {
   warmUp(files, 0);
   await settle();
   expect(asked).toEqual([]);
+});
+
+test('the campus gets ready early on computers only, and not with data saver', () => {
+  const device = (touch: boolean, saveData: boolean) => {
+    vi.stubGlobal('window', { matchMedia: () => ({ matches: touch }) });
+    vi.stubGlobal('navigator', { connection: { saveData } });
+    return mayStartEarly();
+  };
+  expect(device(false, false)).toBe(true);
+  expect(device(true, false)).toBe(false);
+  expect(device(false, true)).toBe(false);
 });

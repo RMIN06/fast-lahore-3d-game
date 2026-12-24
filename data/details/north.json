@@ -79,11 +79,18 @@
         "confidence": "placeholder"
       }
     ],
+    "fills": {
+      "note": "Paving where the ends of two paths leave a corner open.",
+      "rects": [
+        [36.3, 30.55, 38.1, 31.35],
+        [39.15, 28.9, 39.85, 29.45]
+      ]
+    },
     "plaza": [-4.75, -4.75, 4.75, 4.75],
     "portal_pad": [-6.4, 21.3, 6.4, 28.3],
     "road_mouth": [45.55, -3.4, 46.6, 3.4],
     "extra_pads": [
-      { "id": "steps-apron", "rect": [38.6, -3.0, 40.9, 3.0] },
+      { "id": "steps-apron", "rect": [38.6, -3.0, 43.68, 3.0] },
       {
         "id": "stair-portico-foot",
         "rect": [31.6, 31.3, 41.4, 32.4],
@@ -239,22 +246,21 @@
     ]
   },
   "steps": {
-    "note": "Two flights up from the garden to a paved landing with the ivy arches, then down to the road opposite the portal of the block signed BLOCK A.",
+    "note": "Low paved landing with the ivy arches right behind one brick kerb at the road, opposite the portal of the block signed BLOCK A (set3-15), and one low step down to the garden. The real garden lies three steps lower; here it is level with the road, so the landing is only as high as the kerb.",
     "confidence": "estimated",
-    "top": 0.45,
+    "top": 0.18,
     "tread": 0.32,
-    "garden_edge": 40.9,
-    "landing": [41.54, 44.9],
+    "garden_edge": 43.68,
+    "landing": [44.0, 45.3],
     "road_edge": 45.54,
     "half": 3.0,
-    "middle": 0.85,
     "cheek": 0.35
   },
   "arches": {
     "confidence": "estimated",
     "at": [
-      [42.6, -1.86],
-      [42.6, 1.86]
+      [44.9, -1.86],
+      [44.9, 1.86]
     ],
     "span": 2.28,
     "height": 2.69,
@@ -301,7 +307,8 @@
         "step": 5.4,
         "s": [0.78, 0.9],
         "kinds": ["shade", "mango"],
-        "pit": true
+        "pit": true,
+        "tall": true
       },
       {
         "side": "east",
@@ -310,7 +317,8 @@
         "step": 5.6,
         "s": [0.82, 0.95],
         "kinds": ["mango", "shade"],
-        "pit": true
+        "pit": true,
+        "tall": true
       },
       {
         "side": "west",
@@ -319,7 +327,8 @@
         "step": 4.7,
         "s": [1.12, 1.4],
         "kinds": ["shade", "shade", "mango"],
-        "pit": true
+        "pit": true,
+        "tall": true
       },
       {
         "side": "west",
@@ -337,7 +346,8 @@
         "step": 4.9,
         "s": [1.1, 1.42],
         "kinds": ["shade", "mango", "shade"],
-        "pit": true
+        "pit": true,
+        "tall": true
       },
       {
         "side": "east",
@@ -530,7 +540,7 @@
       [39.9, -13.0, 0],
       [39.9, 26.8, 0]
     ],
-    "arch_lamp": [42.6, 0],
+    "arch_lamp": [44.9, 0],
     "benches": [
       [10.5, -20.9, 0],
       [12.4, -20.9, 0],
@@ -630,7 +640,17 @@
   },
   "masts": {
     "confidence": "placeholder",
-    "guyed": { "campus": [97, 112], "height": 46, "guys": 15 },
+    "guyed": {
+      "campus": [108.3, 67.0],
+      "height": 36,
+      "feet": [
+        [112.1, 78.2, 0],
+        [104.5, 56.0, 0],
+        [100.1, 69.8, 8.7]
+      ],
+      "confidence": "estimated",
+      "note": "On the garden axis behind the library, as in cbd-from-above and cbd-through-arched-window. Direction is sure; the strip between library and east wall and the height (36 m, from its angle over the horizon) are guesses. feet = x, z, height of the guy wires' ends: two along the strip, one on the library roof."
+    },
     "tower": { "campus": [-88, 74], "height": 44 }
   },
   "plants": {
@@ -697,36 +717,49 @@
         "wobble": 0.12
       },
       {
-        "kind": "hedge",
-        "a": [3.5, 5.2],
-        "b": [3.5, 19.099999999999998],
-        "step": 0.62,
-        "s": [0.6, 0.68],
-        "solid": [0.5, 0.75]
+        "kind": "rose",
+        "a": [3.6, 5.5],
+        "b": [3.6, 18.6],
+        "step": 0.6,
+        "s": [0.85, 1.15],
+        "wobble": 0.15,
+        "solid": [0.5, 0.75],
+        "seed": 61,
+        "held": 66,
+        "note": "Loose rose bushes on open soil beside the main path (set3-13, blockb-front-domes-and-pool), where box hedges stood. `seed`: own random numbers. `held`: random numbers the hedges used; still drawn, so that every later plant stays where it was."
       },
       {
-        "kind": "hedge",
-        "a": [-3.5, 5.2],
-        "b": [-3.5, 19.099999999999998],
-        "step": 0.62,
-        "s": [0.6, 0.68],
-        "solid": [0.5, 0.75]
+        "kind": "rose",
+        "a": [-3.6, 5.5],
+        "b": [-3.6, 18.6],
+        "step": 0.6,
+        "s": [0.85, 1.15],
+        "wobble": 0.15,
+        "solid": [0.5, 0.75],
+        "seed": 62,
+        "held": 66
       },
       {
-        "kind": "hedge",
-        "a": [3.5, -21.8],
-        "b": [3.5, -5.2],
-        "step": 0.62,
-        "s": [0.6, 0.68],
-        "solid": [0.5, 0.75]
+        "kind": "rose",
+        "a": [3.6, -21.4],
+        "b": [3.6, -5.5],
+        "step": 0.6,
+        "s": [0.85, 1.15],
+        "wobble": 0.15,
+        "solid": [0.5, 0.75],
+        "seed": 63,
+        "held": 81
       },
       {
-        "kind": "hedge",
-        "a": [-3.5, -21.8],
-        "b": [-3.5, -5.2],
-        "step": 0.62,
-        "s": [0.6, 0.68],
-        "solid": [0.5, 0.75]
+        "kind": "rose",
+        "a": [-3.6, -21.4],
+        "b": [-3.6, -5.5],
+        "step": 0.6,
+        "s": [0.85, 1.15],
+        "wobble": 0.15,
+        "solid": [0.5, 0.75],
+        "seed": 64,
+        "held": 81
       },
       {
         "kind": "petunia",
@@ -1082,7 +1115,7 @@
       { "kind": "blossom", "at": [-8.6, -10.4], "s": 0.8, "y": 0.17 },
       { "kind": "banana", "at": [5.6, 5.6], "s": 0.8, "y": 0.17 },
       { "kind": "banana", "at": [-5.6, 5.6], "s": 0.75, "y": 0.17 },
-      { "kind": "banana", "at": [5.7, -5.7], "s": 0.8, "y": 0.17 },
+      { "kind": "banana", "at": [5.7, -5.7], "s": 0.95, "y": 0.17 },
       { "kind": "topiary", "at": [35.4, 17.9], "s": 1.1, "y": 0.17 },
       { "kind": "topiary", "at": [35.6, 11.8], "s": 1.0, "y": 0.17 },
       { "kind": "topiary", "at": [35.6, -5.3], "s": 1.1, "y": 0.17 },
@@ -1167,7 +1200,17 @@
         "s": 1.05,
         "y": 0.17,
         "confidence": "estimated"
-      }
+      },
+      {
+        "kind": "banana",
+        "at": [6.9, -6.7],
+        "s": 0.9,
+        "y": 0.17,
+        "r": 1.9,
+        "note": "With the one at [5.7, -5.7] a dense clump at the pools (blockb-front-domes-and-pool). `r`: a fixed turn, so no later plant moves."
+      },
+      { "kind": "banana", "at": [5.6, -7.4], "s": 0.8, "y": 0.17, "r": 4.1 },
+      { "kind": "banana", "at": [7.1, -5.2], "s": 0.7, "y": 0.17, "r": 0.6 }
     ],
     "rings": [
       {
@@ -1336,7 +1379,15 @@
     "masjid": { "height": 5.2, "dome": 4.2, "minaret": 19 },
     "near_houses": {
       "confidence": "placeholder",
-      "note": "Orange and patterned houses stand close behind the wall at the courts in set3-25; these are plain invented houses in similar colours.",
+      "note": "Orange and patterned houses stand close behind the wall at the courts in set3-25; these are plain invented houses in similar colours. `look` holds for all of them: `tower` = share of the front under the higher part, `setback` = depth of the terrace beside it. `check` gives a house a chequered front in this second colour.",
+      "look": {
+        "tower": 0.42,
+        "setback": 2.2,
+        "trim": "#efeae0",
+        "rail": "#e4e2da",
+        "glass": "#5f7078",
+        "tank": "#3e6fb0"
+      },
       "list": [
         {
           "at": [-47.7, 68.6],
@@ -1344,6 +1395,7 @@
           "size": [10.5, 9],
           "floors": 2,
           "colour": "#d9b28a",
+          "second": "#e3c6a4",
           "seed": 3
         },
         {
@@ -1351,7 +1403,11 @@
           "yaw": -71.4,
           "size": [11, 9.5],
           "floors": 3,
-          "colour": "#e0913a",
+          "colour": "#d9813a",
+          "second": "#d9813a",
+          "check": "#efe3d0",
+          "rail": "#5b8f7c",
+          "tower": 0.36,
           "seed": 4
         },
         {
@@ -1359,7 +1415,9 @@
           "yaw": -71.4,
           "size": [9.5, 9],
           "floors": 3,
-          "colour": "#c9765a",
+          "colour": "#e0a040",
+          "second": "#e8b566",
+          "tower": 0.46,
           "seed": 5
         },
         {
@@ -1368,6 +1426,8 @@
           "size": [10, 9],
           "floors": 2,
           "colour": "#e6d3b2",
+          "second": "#efe2c8",
+          "tank": "#20242a",
           "seed": 6
         }
       ]

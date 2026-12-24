@@ -131,6 +131,25 @@ export const STEPS: readonly Quality[] = [
   },
 ];
 
+/** Below this strength of the main light (moon 0.55, rain 0.3, a clear noon 5.6) its shadows are faint. */
+const FAINT_LIGHT = 1;
+
+/**
+ * Frames from one redraw of the shadows to the next. Between them only the shadows of people lag behind:
+ * by moonlight or under rain clouds, and outside the windows of a room, nobody sees that.
+ */
+export const shadowFrames = (
+  every: number,
+  strength: number,
+  inside: boolean,
+): number => {
+  if (inside) return every * 3;
+  // Never more than 8: the shadow would fall too far behind a walking person.
+  return strength < FAINT_LIGHT
+    ? Math.max(every, Math.min(8, every * 2))
+    : every;
+};
+
 /** Fixed steps behind the choices a player can make. */
 export const FIXED = {
   smooth: 0,

@@ -5,7 +5,7 @@ import type { InteriorLayout, Rect } from '../systems/interior';
 import type { Builder } from './rooms-build';
 import type { RoomLight } from './rooms-light';
 import { lightIndex, wallIndex } from './rooms-materials';
-import { barOf, boxOf, finish, PATTERN } from './rooms-mesh';
+import { ballOf, barOf, boxOf, finish, PATTERN, tubeOf } from './rooms-mesh';
 import type { Finish, LightSource, V3, V4 } from './rooms-mesh';
 import type { Cell, Side } from './rooms-plan';
 import { ROOM_STYLES } from './rooms-style';
@@ -24,7 +24,8 @@ const STONE = finish('#cfc6b4', 0.55, PATTERN.stone),
   RISER = finish('#c3b396', 0.4, PATTERN.stone),
   NOSING = finish('#8d7c66', 0.45, PATTERN.stone),
   PEACH = finish('#c99f78', 0.12),
-  SPOT = finish('#fff1da', 0, PATTERN.glow);
+  SPOT = finish('#fff1da', 0, PATTERN.glow),
+  STEEL = finish('#b9bcbf', 1, PATTERN.metal);
 /** Kerb under the balustrade of the gallery, and how far its front hangs down. */
 const KERB = 0.1,
   APRON = 0.5;
@@ -112,6 +113,88 @@ export function balustrade(
       continue;
     const p = at(i / n, 0.13);
     b.baluster(p[0], p[1], p[2], height - 0.19, light);
+  }
+}
+
+/**
+ * Stainless steel rail: a round hand rail and four thin bars between round posts with ball
+ * tops. `a` and `z` lie on the floor or on the foot line of the steps.
+ */
+export function steelRail(
+  b: Builder,
+  a: V3,
+  z: V3,
+  light: RoomLight,
+  height = RAIL_HEIGHT,
+): void {
+  const L = Math.hypot(z[0] - a[0], z[2] - a[2]);
+  if (L < 0.3) return;
+  const m = b.mesh('core', 'trim'),
+    at = (t: number, h: number): V3 => [
+      a[0] + (z[0] - a[0]) * t,
+      a[1] + (z[1] - a[1]) * t + h,
+      a[2] + (z[2] - a[2]) * t,
+    ];
+  tubeOf(m, at(0, height), at(1, height), 0.025, STEEL, light);
+  for (const q of [0.2, 0.4, 0.6, 0.8])
+    tubeOf(m, at(0, q * height), at(1, q * height), 0.008, STEEL, light, 5);
+  const posts = Math.max(1, Math.round(L / 1.2));
+  for (let i = 0; i <= posts; i += 1) {
+    const end = i === 0 || i === posts;
+    // Posts reach a little into the step or floor below them.
+    tubeOf(
+      m,
+      at(i / posts, -0.1),
+      at(i / posts, height + (end ? 0.05 : 0)),
+      0.02,
+      STEEL,
+      light,
+    );
+    if (end) ballOf(m, at(i / posts, height + 0.075), 0.036, STEEL, light);
+  }
+}
+
+/**
+ * Steel hand rail between `a` and `z`, on brackets from the wall `gap` metres beside it.
+ * Both ends turn back into the wall, and everything that meets the wall has a plate there.
+ */
+export function steelWallRail(
+  b: Builder,
+  a: V3,
+  z: V3,
+  gap: number,
+  light: RoomLight,
+): void {
+  const m = b.mesh('core', 'trim'),
+    n = Math.max(1, Math.round(Math.abs(z[0] - a[0]) / 1.1)),
+    // Stops just before the wall face, so nothing shows on the wall's other side.
+    wall = a[2] + gap - Math.sign(gap) * 0.003,
+    front = wall - Math.sign(gap) * 0.008;
+  const plate = (x: number, y: number, half: number) =>
+    boxOf(
+      m,
+      x - half,
+      x + half,
+      y - half,
+      y + half,
+      Math.min(wall, front),
+      Math.max(wall, front),
+      STEEL,
+      light,
+    );
+  tubeOf(m, a, z, 0.022, STEEL, light);
+  for (const end of [a, z]) {
+    ballOf(m, end, 0.022, STEEL, light);
+    tubeOf(m, end, [end[0], end[1], wall], 0.022, STEEL, light);
+    plate(end[0], end[1], 0.038);
+  }
+  for (let i = 1; i < n; i += 1) {
+    const x = a[0] + ((z[0] - a[0]) * i) / n,
+      y = a[1] + ((z[1] - a[1]) * i) / n,
+      foot = y - 0.075;
+    tubeOf(m, [x, y - 0.01, a[2]], [x, foot, a[2]], 0.009, STEEL, light, 6);
+    tubeOf(m, [x, foot, a[2]], [x, foot, wall], 0.009, STEEL, light, 6);
+    plate(x, foot, 0.032);
   }
 }
 
