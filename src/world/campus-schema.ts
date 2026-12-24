@@ -38,6 +38,7 @@ export const spaceSchema = z.strictObject({
     'parking',
     'open_seating',
     'student_centre',
+    'shop',
     'stairs',
     'other',
   ]),
@@ -46,6 +47,8 @@ export const spaceSchema = z.strictObject({
   order: number.int().nonnegative().optional(),
   /** Length along the corridor compared with its neighbours (default 1). */
   share: positive.optional(),
+  /** Middle of the door along a `back` room's front, 0 to 1 (default 0.5). */
+  doorAt: number.min(0.1).max(0.9).optional(),
   polygon: polygonSchema.optional(),
   capacity: number.int().nonnegative().optional(),
   confidence: confidenceSchema,

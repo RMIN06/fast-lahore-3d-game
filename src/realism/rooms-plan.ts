@@ -46,6 +46,8 @@ export interface Opening {
   room?: RoomLayout;
   /** A window of its own kind instead of the space's. */
   style?: WindowStyle;
+  /** Which glass front (only of kind `glazing`). */
+  front?: CellStyle['front'];
 }
 export interface Side {
   name: SideName;
@@ -299,12 +301,9 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
     // Glass fronts towards the corridor, seen from both sides.
     for (const name of SIDES)
       for (const o of [...sides[name].openings]) {
-        if (
-          o.kind !== 'door' ||
-          !o.room ||
-          cellStyleOf(layout.buildingId, o.room.kind).front !== 'glazing'
-        )
-          continue;
+        if (o.kind !== 'door' || !o.room) continue;
+        const { front } = cellStyleOf(layout.buildingId, o.room.kind);
+        if (front === 'wall') continue;
         const span = alongU(name)
           ? [o.room.rect.u0, o.room.rect.u1]
           : [o.room.rect.v0, o.room.rect.v1];
@@ -315,6 +314,7 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
             b,
             y0: GLAZING.from,
             y1: GLAZING.to,
+            front,
           });
       }
     // Windows on outside walls.

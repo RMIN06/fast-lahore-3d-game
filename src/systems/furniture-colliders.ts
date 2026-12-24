@@ -64,6 +64,10 @@ export const SOLID: Partial<
   counter_cafe: [3.66, -0.42, 0.42, 1.42],
   // With the tray rails.
   counter_food: [3.6, -0.72, 0.42, 1.33],
+  counter_books: [1.7, -0.27, 0.27, 1.05],
+  desk_fastfood: [1.7, -0.31, 0.31, 1.11],
+  freezer_ice: [1.25, -0.32, 0.32, 0.92],
+  copier: [0.62, -0.35, 0.31, 1.17],
   reception: [2.5, -0.45, 0.41, 1.24],
   fridge: [0.66, -0.37, 0.31, 1.92],
   cabinet_file: [0.46, -0.33, 0.3, 1.32],

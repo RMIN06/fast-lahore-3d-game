@@ -47,15 +47,21 @@ export function seesHall(
   return false;
 }
 
-/** Ids of the doors that hang in a glass front (`front` of a hall structure); their leaves are glass too. */
+/** Ids of the doors that hang in a glass front (`front` of a hall structure, or of a shop); their leaves are glass too. */
 export const glassDoors = (
   layouts: readonly Pick<InteriorLayout, 'floors' | 'screens'>[],
 ): Set<string> =>
   new Set(
     layouts.flatMap((l) =>
-      l.floors
-        .filter((f) => l.screens.some((s) => s.floorId === f.floorId))
-        .flatMap((f) => f.rooms.slice(0, 1).map((r) => `door:${r.spaceId}`)),
+      l.floors.flatMap((f) =>
+        f.rooms
+          .filter(
+            (r, i) =>
+              r.kind === 'shop' ||
+              (i === 0 && l.screens.some((s) => s.floorId === f.floorId)),
+          )
+          .map((r) => `door:${r.spaceId}`),
+      ),
     ),
   );
 

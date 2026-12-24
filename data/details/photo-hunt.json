@@ -173,16 +173,16 @@
       "zoom": 1
     },
     {
-      "id": "book-shop",
-      "title": "Book shop",
+      "id": "f-block-brick",
+      "title": "Brick gate of F Block",
       "stand": {
-        "ref": "area:book-photocopy",
-        "aside": [-3, -7.5]
+        "ref": "entry:F/west",
+        "aside": [-13, 3]
       },
       "look": {
-        "ref": "area:book-photocopy"
+        "ref": "entry:F/west"
       },
-      "height": 1.8,
+      "height": 4,
       "zoom": 1
     }
   ]

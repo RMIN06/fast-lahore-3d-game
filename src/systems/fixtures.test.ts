@@ -586,12 +586,16 @@ describe('rooms open to the hall', () => {
   });
 
   test('their furniture is marked, so it is drawn for people in the hall', () => {
-    const open = rooms.filter((r) => r.open).map((r) => r.spaceId);
+    // The shop is seen through its window.
+    const open = rooms
+      .filter((r) => r.open || r.kind === 'shop')
+      .map((r) => r.spaceId);
     expect(open).toEqual(
       expect.arrayContaining([
         'F-B2-STUDENTPARK',
         'D-G-BENCHES',
         'E-G-LIBRARY',
+        'F-G-BOOKSHOP',
       ]),
     );
     for (const i of items)

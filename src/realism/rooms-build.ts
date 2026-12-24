@@ -87,7 +87,9 @@ const TRAY_DROP = 0.2,
 const BLACK = finish('#17181a', 0.55),
   STEEL = finish('#9a9da0', 1, PATTERN.metal),
   WHITE = finish('#e9e8e2', 0.12),
-  PLASTIC = finish('#dcdad2', 0.35);
+  PLASTIC = finish('#dcdad2', 0.35),
+  TILE = finish('#f1f0eb', 0.75),
+  JOINT = finish('#b9b7af', 0.1);
 const GRILLE = finish('#3a3d40'),
   STONE = finish('#cfc6b4', 0.55, PATTERN.stone),
   NOSING = finish('#3c332b', 0.4);
@@ -682,7 +684,8 @@ function sideOf(b: Builder, c: Cell, side: Side): void {
   for (const o of openings) {
     if (o.kind === 'window') windowOf(b, c, board, o, light, seed);
     else if (o.kind === 'door') doorFrame(b, c, board, o, light);
-    else if (o.kind === 'glazing') shopfront(b, c, board, o, light);
+    else if (o.kind === 'glazing')
+      (o.front === 'counter' ? shopWindow : shopfront)(b, c, board, o, light);
     else portal(b, c, board, o, light);
   }
   fittings(b, c, board, light);
@@ -1072,7 +1075,9 @@ function doorFrame(
 ): void {
   const part = partOf(c),
     trim = b.mesh(part, 'trim'),
-    f = b.doorWood,
+    // In a shop window the frame is black like its bars.
+    shop = o.room && cellStyleOf(b.layout.buildingId, o.room.kind).front,
+    f = shop === 'counter' ? BLACK : b.doorWood,
     w = 0.07,
     out = 0.016;
   threshold(b, c, board, o, light, STONE);
@@ -1157,6 +1162,53 @@ function shopfront(
   }
   if (c.zone === 'rooms')
     glassPane(b, part, board, o.a, o.b, o.y0, o.y1, -FACE, light, 0);
+}
+
+/** Window of the book shop: low wall of white tiles, clear panes in black bars above, crossbars at both sides. */
+function shopWindow(
+  b: Builder,
+  c: Cell,
+  board: Board,
+  o: Opening,
+  light: LightSource,
+): void {
+  const part = partOf(c),
+    trim = b.mesh(part, 'trim'),
+    sill = 0.86,
+    t = 0.05,
+    L = o.b - o.a;
+  // Tiles stand a few millimetres proud of their joints.
+  board.box(trim, o.a, o.b, 0, sill, -FACE, 0.002, JOINT, light);
+  const cols = Math.max(1, Math.round(L / 0.6)),
+    rows = 3,
+    w = L / cols,
+    h = sill / rows;
+  for (let i = 0; i < cols; i += 1)
+    for (let j = 0; j < rows; j += 1)
+      board.box(
+        trim,
+        o.a + i * w + 0.003,
+        o.a + (i + 1) * w - 0.003,
+        j * h + 0.003,
+        (j + 1) * h - 0.003,
+        0.002,
+        0.007,
+        TILE,
+        light,
+      );
+  const bar = (s0: number, s1: number, h0: number, h1: number) =>
+    board.box(trim, s0, s1, h0, h1, -FACE, 0.014, BLACK, light);
+  bar(o.a, o.b, sill, sill + t);
+  bar(o.a, o.b, o.y1 - t, o.y1);
+  const posts = [0, 0.25, 0.75, 1].map((q) =>
+    Math.min(Math.max(o.a + q * L, o.a + t / 2), o.b - t / 2),
+  );
+  for (const s of posts) bar(s - t / 2, s + t / 2, sill, o.y1);
+  const cross = sill + (o.y1 - sill) * 0.55;
+  bar(posts[0]!, posts[1]!, cross, cross + t);
+  bar(posts[2]!, posts[3]!, cross, cross + t);
+  if (c.zone === 'rooms')
+    glassPane(b, part, board, o.a, o.b, sill, o.y1, -FACE, light, 5);
 }
 
 /** Opening without a door: plastered edges with a stone sill. */

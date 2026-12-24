@@ -1532,7 +1532,18 @@
               "kind": "washroom",
               "side": "back",
               "order": 0,
-              "share": 3,
+              "share": 2.35,
+              "confidence": "placeholder",
+              "source": "owner",
+              "notes": "The owner says every floor of F has washrooms; where they are on this floor is a guess."
+            },
+            {
+              "id": "F-G-GIRLSWASH",
+              "name": "Girls Washroom",
+              "kind": "washroom",
+              "side": "back",
+              "order": 1,
+              "share": 2.35,
               "confidence": "placeholder",
               "source": "owner",
               "notes": "The owner says every floor of F has washrooms; where they are on this floor is a guess."
@@ -1542,21 +1553,22 @@
               "name": "Cafe Kitchen",
               "kind": "other",
               "side": "back",
-              "order": 1,
-              "share": 4,
+              "order": 2,
+              "share": 3,
               "confidence": "placeholder",
               "notes": "PLACEHOLDER: a cafe of this size has a kitchen; place and size are guesses."
             },
             {
-              "id": "F-G-GIRLSWASH",
-              "name": "Girls Washroom",
-              "kind": "washroom",
+              "id": "F-G-BOOKSHOP",
+              "name": "Books and Photocopy",
+              "kind": "shop",
               "side": "back",
-              "order": 2,
-              "share": 3,
-              "confidence": "placeholder",
+              "order": 3,
+              "share": 2.3,
+              "doorAt": 0.885,
+              "confidence": "estimated",
               "source": "owner",
-              "notes": "The owner says every floor of F has washrooms; where they are on this floor is a guess."
+              "notes": "In the far left corner of the cafe behind a glass front, seen in the owner's video; size and furniture are estimates (OPEN_QUESTIONS #68)."
             }
           ],
           "connectors": [

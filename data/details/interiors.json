@@ -732,6 +732,15 @@
       "height": 3.1,
       "light": "led_pairs"
     },
+    "shop": {
+      "floor": "cafe_pale",
+      "wall": "cream_even",
+      "ceiling": "tiles",
+      "height": 3.05,
+      "light": "led_pairs",
+      "ac": 1,
+      "front": "counter"
+    },
     "parking": {
       "floor": "concrete",
       "wall": "garage",

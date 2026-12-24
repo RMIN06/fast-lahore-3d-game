@@ -89,6 +89,10 @@ export const FURNITURE = [
   'counter_office',
   'counter_cafe',
   'counter_food',
+  'counter_books',
+  'desk_fastfood',
+  'freezer_ice',
+  'copier',
   'fridge',
   'table_cafe',
   'chair_cafe',
@@ -149,7 +153,7 @@ export interface FurnitureItem {
   floorId?: string;
   /** Missing in corridors and halls. */
   spaceId?: string;
-  /** In a room without a wall towards the hall, so it is seen from there. */
+  /** In a room without a wall towards the hall, or behind a shop window, so it is seen from there. */
   open?: true;
 }
 
@@ -707,6 +711,9 @@ function cafe(ctx: Ctx) {
   field(mid + 5.2, depth - 3);
   field(mid - 5.2, 3.5);
   const edge = width / 2 - WALL_FACE;
+  // At the far wall beside the book shop: ice cream freezer, then the fast food desk.
+  put(ctx, 'freezer_ice', depth - 0.5, 10.05 - width / 2, 'back');
+  put(ctx, 'desk_fastfood', depth - 1.25, 12.4 - width / 2, 'back');
   for (const s of [-1, 1])
     for (const d of [4, depth * 0.33, depth * 0.66, depth - 4]) {
       put(
@@ -1297,7 +1304,13 @@ function kitchen(ctx: Ctx) {
   for (const i of range(6))
     put(ctx, 'fridge', back - 0.38, (i - 2.5) * 0.72, 'back');
   for (const s of [-1, 1]) {
-    put(ctx, 'counter_cafe', depth / 2 + 0.2, s * 3.6, 'back');
+    put(
+      ctx,
+      'counter_cafe',
+      depth / 2 + 0.2,
+      s * Math.min(3.6, edge - 2.46),
+      'back',
+    );
     for (const i of range(3))
       put(ctx, 'cabinet_file', back - 0.31, s * (3 + i * 0.5), 'back');
     put(ctx, 'bin_blue', 0.5, s * 2.4, 'front');
@@ -1305,6 +1318,34 @@ function kitchen(ctx: Ctx) {
   put(ctx, 'basin', 2.2, edge, 'left');
   put(ctx, 'basin', 3.1, edge, 'left');
   put(ctx, 'extinguisher', WALL_FACE, 1.7, 'front');
+}
+
+/** Book and photocopy shop: glass counters behind the window, copier at their end, shelves round the walls. */
+function bookshop(ctx: Ctx) {
+  const { depth, width } = roomAxes(ctx.room);
+  const edge = width / 2 - WALL_FACE,
+    back = depth - WALL_FACE,
+    // Counters from the copier to the way through at the door's end.
+    middle = edge - 3.4;
+  place(ctx, 'counter', 2.6, middle, 'back', 0, [['counter_books']], {
+    label: `${ctx.room.name} counter`,
+  });
+  for (const s of [-1, 1])
+    put(ctx, 'counter_books', 2.6, middle + s * 1.7, 'back');
+  put(ctx, 'copier', 1.35, edge - 0.34, 'left');
+  put(ctx, 'bin_small', 0.6, edge - 0.3, 'left');
+  for (const d of [back - 3.4, back - 1.15])
+    put(ctx, 'bookshelf', d, -edge + 0.22, 'right');
+  put(ctx, 'bookshelf', back - 1.15, edge - 0.22, 'left');
+  // Printing: two computers and a second copier under the windows.
+  for (const i of [0, 1]) {
+    const w = edge - 1.6 - i * 1.5;
+    put(ctx, 'desk_office', back - 1.1, w, 'front');
+    put(ctx, 'chair_office', back - 1.75, w, 'front', { turn: 0.3 });
+  }
+  put(ctx, 'copier', back - 0.36, edge - 4.2, 'back');
+  put(ctx, 'cabinet_file', back - 0.31, edge - 4.9, 'back');
+  put(ctx, 'cabinet_file', back - 0.31, edge - 5.4, 'back');
 }
 
 const CARS: readonly FurnitureKind[] = [
@@ -1413,6 +1454,9 @@ function roomFixtures(ctx: Ctx) {
       break;
     case 'parking':
       parking(ctx);
+      break;
+    case 'shop':
+      bookshop(ctx);
       break;
     default:
       if (room.spaceId.endsWith('KITCHEN')) kitchen(ctx);
@@ -1922,7 +1966,8 @@ function furnish(campus: Campus, layouts: InteriorLayout[]): Furnishing {
             floor.top - floor.base - 0.2,
           ),
         });
-        if (room.open) for (const item of items.slice(first)) item.open = true;
+        if (room.open || room.kind === 'shop')
+          for (const item of items.slice(first)) item.open = true;
       }
       landingPrayer(layout, floor, all.fixtures, items);
       passages(layout, floor, items);

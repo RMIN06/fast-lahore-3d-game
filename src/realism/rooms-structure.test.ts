@@ -123,8 +123,11 @@ test('piers of the glass front leave room for the open leaves beside every way t
   expect(FRONT.deep).toBeLessThan(0.2);
 });
 
-test('only the door in the glass front of the cafe has glass leaves', () => {
-  expect([...glassDoors(layouts)]).toEqual(['door:F-G-CAFE']);
+test('only the doors in the glass fronts of the cafe and the book shop have glass leaves', () => {
+  expect([...glassDoors(layouts)]).toEqual([
+    'door:F-G-CAFE',
+    'door:F-G-BOOKSHOP',
+  ]);
 });
 
 /** Middles of the ceiling lights of a space, along u and along v. */

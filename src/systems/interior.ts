@@ -1076,7 +1076,7 @@ export function generateInterior(
           back.length,
           back.map((s) => s.share ?? 1),
         ).forEach(([v0, v1], i) => {
-          const v = (v0 + v1) / 2;
+          const v = v0 + (v1 - v0) * (back[i]!.doorAt ?? 0.5);
           if (i > 0) walls.push(...wallAlongU(v0, strip.u0, strip.u1, y0, y1));
           doors.push([v - DOOR_WIDTH / 2, v + DOOR_WIDTH / 2]);
           addRoom(
