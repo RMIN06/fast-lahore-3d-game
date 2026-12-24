@@ -5,6 +5,7 @@ import type { InteriorLayout, RoomLayout } from './interior';
 import { toWorld } from './interior';
 import { addPrayers, jummahRows } from './npc-prayer';
 import type { PrayerPlace } from './npc-prayer';
+import { JUMMAH_BEGINS } from './prayer-times';
 import { DAYS, parseTime } from './time';
 
 // M9 NPC population and daily plans (GAMEPLAY_SPEC §8). Pure and seeded:
@@ -222,7 +223,7 @@ const JUMMAH = {
   latest: 13 * 60 + 15,
   until: 13 * 60 + 40,
   /** The prayer itself on Lahore time; before it people sit and listen. */
-  begins: 13 * 60 + 10,
+  begins: JUMMAH_BEGINS,
   ends: 13 * 60 + 22,
 };
 /** They come one after the other within this time, and stay this long at least (minutes). */

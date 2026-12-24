@@ -12,6 +12,7 @@ import { MiniGameHost } from '../game/MiniGameHost';
 import { Guide } from '../game/Guide';
 import { PhoneCamera } from '../game/PhoneCamera';
 import { AudioDriver } from '../game/AudioDriver';
+import { QuietSpot } from '../game/QuietSpot';
 import {
   GameErrorBoundary,
   LoadingScreen,
@@ -25,6 +26,7 @@ import { Interiors } from '../game/Interiors';
 import { EntryFade } from '../ui/EntryFade';
 import { FpsMeter } from '../ui/FpsMeter';
 import { Hud } from '../ui/Hud';
+import { FaithNotes } from '../ui/FaithNotes';
 import { InviteCard } from '../ui/InviteCard';
 import { GuideCard, PlayPrompt, TravelFade } from '../ui/GuideCard';
 import { PhoneExtras } from '../ui/phone/PhoneExtras';
@@ -126,6 +128,7 @@ export function GameScreen() {
               <Guide />
               <PhoneCamera />
               <AudioDriver />
+              <QuietSpot />
             </>
           )}
           {MetricsSampler && (
@@ -159,6 +162,7 @@ function Screens() {
       <GuideCard />
       <TravelFade />
       <PhoneExtras />
+      <FaithNotes />
       <FpsMeter />
       <TimePanel />
       <Overlays />

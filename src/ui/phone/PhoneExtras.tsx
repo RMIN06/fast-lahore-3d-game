@@ -13,7 +13,7 @@ import { onSound } from '../../systems/audio-events';
 import { CLASSMATES } from '../../systems/class-chat';
 import type { Moment } from '../../systems/class-chat';
 import { duckMusic, holdMusic } from '../../systems/music-control';
-import { prayerTimes } from '../../systems/npc-prayer';
+import { PRAYERS, prayerTimes } from '../../systems/prayer-times';
 import { placeName } from '../../world/places';
 import { isPrayerPlace } from '../../world/quiet-places';
 import { CameraView } from './CameraView';
@@ -54,10 +54,13 @@ const praying = () => {
   return isPrayerPlace(useWorldStore.getState().location.spaceId, x, z);
 };
 
-/** Minutes the music stays soft when a prayer begins on campus. */
+/** Minutes the music stays soft after the time of a prayer has begun. */
 const PRAYER_MINUTES = 15;
 /** When the prayers of today begin (minutes after midnight). */
-const prayersToday = () => Object.values(prayerTimes());
+const prayersToday = () => {
+  const times = prayerTimes();
+  return PRAYERS.map((p) => times[p]);
+};
 
 function useChatDriver() {
   useEffect(() => {

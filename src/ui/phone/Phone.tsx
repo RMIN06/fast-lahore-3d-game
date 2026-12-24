@@ -3,6 +3,7 @@ import type { ComponentType, CSSProperties } from 'react';
 import { useAppStore } from '../../state/app-store';
 import { useClockStore } from '../../state/clock-store';
 import { usePhoneStore } from '../../state/phone-store';
+import { holdMusic } from '../../systems/music-control';
 import { loadedCampus } from '../../world/campus';
 import { CampusMap } from '../CampusMap';
 import { useTilt } from '../motion';
@@ -17,6 +18,7 @@ import './apps.css';
 import './phone.css';
 
 const GAME_IDS = PHONE_GAMES.map((g) => g.id);
+const FAITH_APPS = ['quran', 'prayer', 'duas', 'tasbeeh'];
 
 // Map, tasks and the like begin at the home screen next time; a game or a
 // chat is still open when the phone comes out of the pocket again.
@@ -80,6 +82,10 @@ export function Phone() {
   const game = Boolean(open && GAME_IDS.includes(open));
   const up = parentOf(open, GAME_IDS);
   const back = () => openApp(up);
+
+  // No music while the Quran, the prayer times, a dua or the tasbeeh is open.
+  const quiet = Boolean(open && FAITH_APPS.includes(open));
+  useEffect(() => (quiet ? holdMusic('quran') : undefined), [quiet]);
 
   // Home key and Backspace go back, except while writing.
   useEffect(() => {

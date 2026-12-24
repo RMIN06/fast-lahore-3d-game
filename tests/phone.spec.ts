@@ -68,6 +68,10 @@ test('home screen: tiles, time, and the way back', async ({ page }) => {
     'Camera',
     'Class group',
     'Music',
+    'Quran',
+    'Prayer',
+    'Duas',
+    'Tasbeeh',
   ])
     await expect(phone.getByRole('tab', { name })).toBeVisible();
   await expect(phone.getByTestId('phone-time')).toHaveText(/\d\d:\d\d/);
@@ -260,6 +264,17 @@ test('the class group writes and answers; music plays on', async ({ page }) => {
   await phone.getByRole('button', { name: 'Next piece' }).click();
   await expect(phone.getByRole('heading', { name: 'Last' })).toBeVisible();
   await expect(time).toHaveText(/^0:0[2-9]/, { timeout: 30_000 });
+  // With the Quran open it is silent, and afterwards it goes on where it was.
+  const seconds = async () => Number((await time.textContent())!.slice(2, 4));
+  const before = await seconds();
+  await page.keyboard.press('Home');
+  await phone.getByTestId('open-quran').click();
+  await expect(phone.getByTestId('app-quran')).toBeVisible();
+  await page.waitForTimeout(10_000);
+  await page.keyboard.press('Home');
+  await phone.getByTestId('open-music').click();
+  expect((await seconds()) - before).toBeLessThan(8);
+  await expect(phone.getByRole('button', { name: 'Pause' })).toBeVisible();
   await closePhone(page);
 
   await expect(page.getByTestId('chat-buzz')).toBeVisible({ timeout: 90_000 });

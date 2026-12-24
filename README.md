@@ -41,7 +41,7 @@ npm run dev
 ```
 
 Open the address that appears in the terminal.
-The real weather comes from a small function that runs only on the published site (`api/weather.ts`), so on your own computer you always see a usual day of the season.
+The real weather comes from a small function that runs only on the published site (`api/weather.ts`), so on your own computer you always see a usual day of the season. The Quran app works on your own computer too; its key is optional (`UMMAH_API_KEY` in `.env.local`).
 
 To make and try the final version:
 
@@ -131,7 +131,7 @@ The game uses TypeScript, React, three.js (React Three Fiber), Rapier physics an
 | Folder     | What is inside                                                              |
 | ---------- | --------------------------------------------------------------------------- |
 | `src/`     | The game                                                                    |
-| `api/`     | One small function for the published site: the weather over the campus      |
+| `api/`     | Two small functions for the published site: the weather, and the Quran text |
 | `data/`    | Campus plan, details of each area, tasks, talks and mini-game data          |
 | `public/`  | Models, textures and the walking map that players download                  |
 | `art/`     | Blender and Python scripts that make the models and textures                |
@@ -178,6 +178,7 @@ More to read: [architecture](docs/ARCHITECTURE.md), [gameplay](docs/GAMEPLAY_SPE
 - **Map data:** © OpenStreetMap contributors (ODbL 1.0). Outlines also traced from Esri World Imagery (Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community).
 - **Campus layout:** a map drawn by a FAST student was used as a starting point. The author is named on the Credits screen in the game.
 - **Weather:** [Weather data by Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0), turned into clouds, fog and rain by the game.
+- **Quran:** text from [Tanzil.net](https://tanzil.net) (CC BY 3.0), translations via [quran.com](https://quran.com), both through [UmmahAPI](https://ummahapi.com). **Arabic typeface:** Amiri Quran (SIL Open Font License 1.1).
 - **People:** MakeHuman and MPFB (CC0). **Movement:** Quaternius, Universal Animation Library (CC0).
 - **Photo textures of ground, wood and stone:** Poly Haven (CC0).
 - **Sign lettering:** Inter by The Inter Project Authors (SIL Open Font License 1.1).

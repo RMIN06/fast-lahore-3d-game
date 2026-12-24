@@ -12,7 +12,7 @@ export type Speed = (typeof SPEEDS)[number];
 /** Default start for new players (OPEN_QUESTIONS #20): Monday 08:30. */
 export const START = { day: 0, minutes: 8 * 60 + 30 };
 /** The campus on the globe, and Pakistan's clock (no summer time). */
-const LATITUDE = 31.482,
+export const LATITUDE = 31.482,
   LONGITUDE = 74.303,
   UTC_OFFSET = 5 * 60;
 
@@ -178,7 +178,7 @@ const RAD = Math.PI / 180;
 const RISING = -0.833;
 
 /** Tilt of the sun (radians) and its highest moment (minutes after midnight in Lahore): Spencer's series. */
-function solarDay(day: number): { tilt: number; noon: number } {
+export function solarDay(day: number): { tilt: number; noon: number } {
   const g = (2 * Math.PI * (day - 0.5)) / 365;
   const c = (n: number) => Math.cos(n * g),
     s = (n: number) => Math.sin(n * g);

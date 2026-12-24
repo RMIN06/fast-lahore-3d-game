@@ -26,6 +26,9 @@ Tick each item before a public release. Items marked **owner** need the project 
 - [ ] **owner:** Licence review of Esri World Imagery tracing for a public release (OPEN_QUESTIONS #36). Esri and OpenStreetMap attribution is shown in game (scene footer and Credits)
 - [ ] OpenStreetMap ODbL attribution present (Credits, scene footer)
 - [ ] Weather credit present (Credits, time panel): Open-Meteo, CC BY 4.0. Its free service is for non-commercial use, so the game stays without adverts and subscriptions
+- [ ] Quran credit present under every text (Tanzil.net with link, quran.com, UmmahAPI)
+- [ ] **owner:** Written answer from UmmahAPI about the translations (which Urdu one, and the rights to it and to Sahih International) and the recitations. The player stays off until then (`RECITATION_ON`)
+- [ ] **owner:** Someone who knows the Quran well has read several surahs in the app, and `npm run check:quran -- <file from tanzil.net>` finds no difference
 - [ ] Every shipped asset is in `docs/ASSET_LICENSES.md`. Models, sounds and most textures are own work; the rest is CC0 (Poly Haven, MakeHuman and MPFB, Quaternius) or Apache 2.0 (Draco decoder). No reference photo, video or map ships
 - [ ] The licences of the bundled libraries ship in `public/licences.txt` (link on the Credits screen). After a change of the libraries: `npm run build:licences`; the unit test compares it with the installed versions, but a library that is new in the build has to be added to the list in `scripts/build-licences.ts`
 - [ ] No real person, name, number plate, brand, advert or event text can be seen in the game: signs, menus, posters and banners are plain or invented
@@ -37,13 +40,14 @@ Tick each item before a public release. Items marked **owner** need the project 
 - [ ] **owner:** Sign in to Vercel (`npx vercel login`) and link the project (`npx vercel link`). The project owner's account is needed; the repository holds no credentials
 - [ ] `npx vercel deploy` (preview), then check the preview URL: title screen, new game, the 3D campus loads (WASM: Rapier, recast), and the navmesh is fetched from `/navmesh/campus.bin`
 - [ ] On the preview, `/api/weather` answers with the current weather, the time panel names it, and the game still starts when it does not answer. The function needs no key and no setting
+- [ ] **owner:** Vercel, Settings, Environment Variables: add `UMMAH_API_KEY` (Sensitive, Production and Preview), then redeploy. On the preview `/api/quran?surah=112&translation=urdu` answers with 4 ayahs. It also answers without the key, with a lower limit
 - [ ] `npx vercel deploy --prod` once the preview is checked. Deploy from a clean copy of the pushed commit (`git archive HEAD`), not from a folder with unfinished work
 - [ ] `vercel.json` provides SPA rewrites (asset, navmesh and `/api/` paths excluded), long caching for hashed assets, and basic security headers
 
 ## Product checks
 
 - [ ] No progression anywhere: no XP, levels, unlocks, achievements or persistent scores (unit and e2e tests check the save)
-- [ ] No accounts and no player data on a server. The only network calls are the static files and `/api/weather`, which asks for the weather at the campus and gets nothing about the player
+- [ ] No accounts and no player data on a server. The only network calls are the static files, `/api/weather` and `/api/quran`; both ask their service for the same things for everybody and pass on nothing about the player
 - [ ] Real Lahore time is the setting at the start; a fast day can be chosen on the registration page, in Settings and in the time panel (T)
 - [ ] The five weathers of the fast day (fine, cloudy, fog, rain, thunderstorm) look and sound right, outdoors and indoors
 - [ ] People keep to the paths, and leave open places when it rains
