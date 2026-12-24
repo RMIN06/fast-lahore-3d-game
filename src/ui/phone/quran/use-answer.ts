@@ -35,16 +35,22 @@ export function useAnswer<T>(
   };
 }
 
+/** The typeface when it came with a second request. */
+let second: FontFace | undefined;
+
 /**
  * The Arabic typeface; a text in a stand-in could lose its marks, so the apps wait for
  * it. The browser asks only once for a typeface of the style sheet, so after a failed
  * download it is asked for here.
  */
 export const arabicFont = async () => {
+  // The failed one stays in the browser's list and would be reported again and again.
+  if (second && document.fonts.has(second)) return;
   const wanted = () => document.fonts.load('24px "Amiri Quran"', '\u0628');
   const faces = await wanted().catch(() => []);
   if (faces.some((f) => f.status === 'loaded')) return;
   const again = new FontFace('Amiri Quran', `url(${fontFile})`);
   await again.load();
   document.fonts.add(again);
+  second = again;
 };

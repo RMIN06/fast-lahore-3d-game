@@ -17,11 +17,11 @@ function browser(...answers: boolean[]) {
       // Like a browser: the face of the style sheet is fetched once.
       load: async () => {
         sheet ??= { status: fetchFont() ? 'loaded' : 'error' };
-        if (kept.length) return kept;
         if (sheet.status === 'error') throw new Error('network');
         return [sheet];
       },
       add: (face: { status: string }) => kept.push(face),
+      has: (face: { status: string }) => kept.includes(face),
     },
   });
   vi.stubGlobal(
