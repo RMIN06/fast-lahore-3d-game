@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { defineConfig } from 'vite';
 import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { stripNotes } from './scripts/strip-notes';
 import { PACKED } from './src/world/packed';
 
 /** What the game loads from public/, for src/world/warm-up.ts. */
@@ -31,6 +33,19 @@ const turn = (file: string) =>
         ? 0
         : 1;
 gameFiles.sort((a, b) => turn(a) - turn(b));
+
+/** A mark of each file's content for its address (src/world/packed.ts). The decoder never changes and is loaded by its plain name. */
+const marks = Object.fromEntries(
+  gameFiles.map((file) => [
+    file,
+    file.startsWith('draco/')
+      ? ''
+      : createHash('sha256')
+          .update(readFileSync(`public/${file}`))
+          .digest('hex')
+          .slice(0, 8),
+  ]),
+);
 
 /** Writes the packed copies that src/world/packed.ts asks for. */
 const pack: Plugin = {
@@ -67,9 +82,20 @@ const physicsFile: Plugin = {
   },
 };
 
+/** The notes in data/ name private photos; players get the data without them. (The workers are built without these plugins; they read no data.) */
+const privateNotes: Plugin = {
+  name: 'private-notes',
+  apply: 'build',
+  enforce: 'pre', // while it is still JSON
+  transform: (code, id) =>
+    /\/data\/.*\.json$/.test(id) && !id.includes('/node_modules/')
+      ? { code: stripNotes(code), map: null }
+      : null,
+};
+
 export default defineConfig({
-  plugins: [react(), pack, physicsFile],
-  define: { __GAME_FILES__: JSON.stringify(gameFiles) },
+  plugins: [react(), pack, physicsFile, privateNotes],
+  define: { __GAME_FILES__: JSON.stringify(marks) },
   server: {
     // Test artefacts, private references and docs never reload the app
     // (a reload mid-run sent long e2e tests back to the title screen).

@@ -6,6 +6,9 @@ import {
   TextureLoader,
 } from 'three';
 import type { WebGLRenderer } from 'three';
+import { breathe } from '../systems/slices';
+import { fileUrl } from '../world/packed';
+import { upload } from './prepare';
 
 // Surface pictures. Colours belong to the first sight of the campus; bumps and
 // gloss are two thirds as much data again and may follow a moment later.
@@ -24,7 +27,7 @@ export function picture(
   kind: 'c' | 'n' | 'm',
   aniso: number,
 ): Texture {
-  const url = `/world/tex/${name}-${kind}.webp`;
+  const url = fileUrl(`world/tex/${name}-${kind}.webp`);
   let t = known.get(url);
   if (t) return t;
   if (kind === 'c')
@@ -60,22 +63,21 @@ export async function loadDetails(
 ): Promise<void> {
   const waiting = details.splice(0).map(({ texture, url }) => {
     const image = new Image();
+    const ready = new Promise<boolean>((done) => {
+      image.onload = () => done(true);
+      image.onerror = () => done(false);
+    });
     image.src = url;
-    return {
-      texture,
-      image,
-      ready: image.decode().then(
-        () => true,
-        () => false,
-      ),
-    };
+    return { texture, image, ready };
   });
-  for (const { texture, image, ready } of waiting) {
-    if (!(await ready)) continue; // stays flat
-    texture.dispose(); // the stand-in has another size
-    texture.image = image;
-    texture.needsUpdate = true;
-    gl.initTexture(texture);
-    await pause(rest());
-  }
+  const work = async (first: boolean) => {
+    for (let next = waiting.shift(); next; next = waiting.shift()) {
+      const { texture, image, ready } = next;
+      if (await ready) await upload(gl, texture, image); // else it stays flat
+      if (!rest()) await breathe();
+      else if (first) await pause(rest());
+      else return; // during play one at a time is enough
+    }
+  };
+  await Promise.all([work(true), work(false), work(false)]);
 }

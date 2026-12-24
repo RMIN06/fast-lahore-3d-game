@@ -5,10 +5,12 @@ import { makeBirds } from './birds';
 import { makeCat } from './cat';
 import type { Manifest } from './manifest';
 import { PARTS } from './parts';
+import { makeLampGlow } from './lamp-glow';
 import { mergeLamps, type LampPoint } from './lamps';
 import { worldMaterial } from './materials';
-import { download, loadFile } from '../world/packed';
-import { makeGrass, makePlants, type PlantField } from './plants';
+import { breathe } from '../systems/slices';
+import { download, fileUrl, loadFile } from '../world/packed';
+import { growModels, makeGrass, makePlants, type PlantField } from './plants';
 import { makeVehicles } from './vehicles';
 import { makePools, type Pools } from './water';
 
@@ -141,11 +143,14 @@ export async function loadPart(
   aniso: number,
 ): Promise<Part | undefined> {
   try {
-    const manifest = await download(`/world/${name}.json`, async (res) => {
-      if (!res.headers.get('content-type')?.includes('json'))
-        throw new Error('not built yet');
-      return (await res.json()) as Manifest;
-    });
+    const manifest = await download(
+      fileUrl(`world/${name}.json`),
+      async (res) => {
+        if (!res.headers.get('content-type')?.includes('json'))
+          throw new Error('not built yet');
+        return (await res.json()) as Manifest;
+      },
+    );
     const [near, far] = await Promise.all([
       loadModel(name, aniso),
       manifest.far ? loadModel(`${name}-far`, aniso) : undefined,
@@ -225,13 +230,16 @@ const MAX_GRASS = 130_000;
 export async function loadWorld(
   q: WorldQuality & { aniso: number },
   names: readonly string[] = PARTS,
-  onPart?: (loaded: number, total: number) => void,
+  onPart?: (loaded: number, total: number, part?: Part) => void,
 ): Promise<World> {
   let count = 0;
   const loaded = (
     await Promise.all(
       names.map((n) =>
-        loadPart(n, q.aniso).finally(() => onPart?.(++count, names.length)),
+        loadPart(n, q.aniso).then((part) => {
+          onPart?.(++count, names.length, part);
+          return part;
+        }),
       ),
     )
   ).filter((p) => p !== undefined);
@@ -259,15 +267,20 @@ export async function loadWorld(
     )
   ).filter((g) => g !== undefined);
   for (const gate of gates) group.add(gate.group);
+  await growModels(all('plants'));
   const plants: PlantField & { setDetail?: (n: number) => void } = makePlants(
     all('plants'),
     sharedMaterial('bark', q.aniso),
     q.plants,
   );
+  await breathe();
   const grass = makeGrass(all('lawns'), MAX_GRASS);
   grass.layers.set(1); // left out of the water mirror
+  await breathe();
   const pools = makePools(all('pools'), q.mirror);
+  await breathe();
   const vehicles = makeVehicles(all('vehicles'), q.aniso);
+  await breathe();
   const cat = makeCat(
     loaded.map((p) => p.manifest),
     async () =>
@@ -282,6 +295,11 @@ export async function loadWorld(
     makeBirds(),
     cat.group,
   );
+  // Lamps of the cafe hang under its roofs: no glow there.
+  const outside = loaded
+    .filter((p) => p.name !== 'cafe')
+    .flatMap((p) => p.manifest.lamps ?? []);
+  group.add(makeLampGlow(outside, mergeLamps(outside)));
   const world: World = {
     group,
     parts: new Map(loaded.map((p) => [p.name, p])),

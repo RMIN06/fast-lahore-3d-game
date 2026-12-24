@@ -11,17 +11,21 @@ import {
   Skeleton,
   SkinnedMesh,
   Sphere,
+  Texture,
   Vector3,
 } from 'three';
-import type { Camera, Color, Object3D, Texture } from 'three';
+import type { Camera, Color, Object3D } from 'three';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { patch } from './materials';
 import { createPose, parseClips } from './people-clips';
-import type { ClipSet, PoseBuffer } from './people-clips';
+import type { Clip, ClipSet, PoseBuffer } from './people-clips';
 import { PersonMotion } from './people-motion';
 import type { MotionInput } from './people-motion';
-import { loadFile } from '../world/packed';
+import { prayerClip } from './people-prayer';
+import { parseSocks, withoutShoes } from './people-socks';
+import type { Body, SockSet } from './people-socks';
+import { fileUrl, loadFile } from '../world/packed';
 import manifest from './people.json';
 
 // Realistic people (art/people.py). One skinned draw call per person: the three
@@ -94,6 +98,10 @@ export interface PersonAsset {
   joints: Float32Array;
   /** Rigs using it; at zero the graphics memory is given back. */
   users: number;
+  /** The prayer of this body, made when somebody first prays. */
+  prayer?: Clip;
+  /** The same body in socks, made when somebody first takes the shoes off. */
+  barefoot?: Body;
 }
 
 // ---------------------------------------------------------------- loading
@@ -108,14 +116,17 @@ const files = {
     loader ??= new GLTFLoader().setDRACOLoader(
       new DRACOLoader().setDecoderPath(`${base}draco/`),
     );
-    const { scene } = await loader.loadAsync(`${base}world/people/${id}.glb`);
+    const { scene } = await loader.loadAsync(fileUrl(`world/people/${id}.glb`));
     return readPerson(scene, clips);
   },
+  socks: async (clips: ClipSet): Promise<SockSet> =>
+    parseSocks(await loadFile('world/people/socks.glb'), clips.skeleton.names),
 };
 /** Where people come from; tests replace this. */
 export const peopleSource = { ...files };
 
 let clipSet: Promise<ClipSet> | undefined;
+let sockSet: Promise<SockSet> | undefined;
 const assets = new Map<PersonId, Promise<PersonAsset>>();
 let warned = false;
 
@@ -138,6 +149,15 @@ export const loadClips = (): Promise<ClipSet> =>
     clipSet = undefined;
     throw error;
   }));
+
+/** Socks of everybody who prays, one small file; asked for when the first shoes come off. */
+const loadSocks = (): Promise<SockSet> =>
+  (sockSet ??= loadClips()
+    .then((clips) => patiently(() => peopleSource.socks(clips)))
+    .catch((error: unknown) => {
+      sockSet = undefined;
+      throw error;
+    }));
 
 export function loadPerson(id: PersonId): Promise<PersonAsset> {
   let asset = assets.get(id);
@@ -253,9 +273,12 @@ export function mergeLevels(
   return { geometry, ranges };
 }
 
+/** Plain charcoal socks (linear). */
+const SOCK = 'vec3(0.045, 0.047, 0.055)';
+
 /**
  * Skin, cloth and hair in one material. The mask says what a vertex is
- * (r roughness, g skin, b tinted cloth); the two tints travel in the bone
+ * (r roughness, g skin, b tinted cloth, a sock); the two tints travel in the bone
  * texture, so people in different colours still share one material.
  */
 export function personSurface(
@@ -278,12 +301,12 @@ export function personSurface(
       .replace(
         '#include <common>',
         `#include <common>
-        attribute vec4 mask; varying vec3 vMask; varying vec3 vCloth; varying vec3 vSkinTone;`,
+        attribute vec4 mask; varying vec4 vMask; varying vec3 vCloth; varying vec3 vSkinTone;`,
       )
       .replace(
         '#include <skinning_vertex>',
         `#include <skinning_vertex>
-        vMask = mask.rgb; vCloth = vec3(1.0); vSkinTone = vec3(1.0);
+        vMask = mask; vCloth = vec3(1.0); vSkinTone = vec3(1.0);
         #ifdef USE_SKINNING
           vCloth = texelFetch(boneTexture, ivec2(0, 15), 0).rgb;
           vSkinTone = texelFetch(boneTexture, ivec2(1, 15), 0).rgb;
@@ -293,12 +316,13 @@ export function personSurface(
       .replace(
         '#include <common>',
         `#include <common>
-        varying vec3 vMask; varying vec3 vCloth; varying vec3 vSkinTone;`,
+        varying vec4 vMask; varying vec3 vCloth; varying vec3 vSkinTone;`,
       )
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
-        diffuseColor.rgb *= mix(vec3(1.0), vCloth, vMask.b) * mix(vec3(1.0), vSkinTone, vMask.g);`,
+        diffuseColor.rgb *= mix(vec3(1.0), vCloth, vMask.b) * mix(vec3(1.0), vSkinTone, vMask.g);
+        diffuseColor = mix(diffuseColor, vec4(${SOCK}, 1.0), vMask.a);`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
@@ -318,6 +342,13 @@ export function personSurface(
   });
   return m;
 }
+
+/** Has the shader of every person, before anybody is loaded (see prepare.ts). */
+export const personSample = (): SkinnedMesh =>
+  new SkinnedMesh(
+    new BufferGeometry(),
+    personSurface(new Texture(), new Texture()),
+  );
 
 // ---------------------------------------------------------------- one person
 
@@ -346,7 +377,7 @@ export interface LevelHandle {
   readonly geometry: BufferGeometry;
 }
 
-const SPHERE = new Sphere(new Vector3(0, 0.9, 0), 1.2);
+const SPHERE = new Sphere(new Vector3(0, 0.9, 0), 1.35);
 const eye = new Vector3();
 let births = 0;
 
@@ -367,6 +398,9 @@ export class PersonRig {
 
   private mesh: SkinnedMesh | undefined;
   private asset: PersonAsset | undefined;
+  /** What is drawn: the body with shoes or the one in socks. */
+  private shown: Body | undefined;
+  private socksOn = false;
   private clips: ClipSet | undefined;
   private readonly bones = new PoseTexture();
   private pose: PoseBuffer | undefined;
@@ -434,7 +468,7 @@ export class PersonRig {
     const { names, parents, joints: ref } = clips.skeleton;
     const n = names.length;
     asset.users += 1;
-    this.asset = asset;
+    this.asset = this.shown = asset;
     this.clips = clips;
     this.pose = createPose(n);
     this.points = new Float32Array(n * 3);
@@ -473,7 +507,12 @@ export class PersonRig {
       y(j, 'pelvis') - y(j, 'thigh_l'),
       y(j, 'foot_l'),
     ]);
-    this.motion = new PersonMotion(clips, this.legScale, this.seed);
+    this.motion = new PersonMotion(
+      clips,
+      this.legScale,
+      this.seed,
+      this.prayer,
+    );
 
     const mesh = new SkinnedMesh(asset.geometry, asset.material);
     mesh.name = `person:${this.person}`;
@@ -490,11 +529,79 @@ export class PersonRig {
     this.mesh = mesh;
     this.group.add(mesh);
     this.advance();
+    if (this.socksOn) this.change();
   }
 
+  /**
+   * Socks instead of shoes, for as long as somebody prays. May be set every frame.
+   * The shoes stay on until the socks are loaded, and on people who have none.
+   */
+  set shoesOff(on: boolean) {
+    if (on === this.socksOn) return;
+    this.socksOn = on;
+    this.change();
+  }
+  get shoesOff(): boolean {
+    return this.shown !== undefined && this.shown !== this.asset;
+  }
+
+  private change(): void {
+    const { asset } = this;
+    if (!asset || !this.mesh) return; // attach() comes back to it
+    if (this.socksOn && !asset.barefoot) {
+      void this.fetchSocks(asset);
+      return;
+    }
+    this.shown = this.socksOn ? asset.barefoot! : asset;
+    this.mesh.geometry = this.shown.geometry;
+  }
+
+  private async fetchSocks(asset: PersonAsset): Promise<void> {
+    try {
+      const socks = (await loadSocks()).get(this.person);
+      if (!socks) return;
+      asset.barefoot ??= withoutShoes(asset, socks);
+      // Meanwhile the prayer may be over, or this person gone.
+      if (this.asset === asset) this.change();
+    } catch (error) {
+      if (!warned) console.warn('People could not be loaded:', error);
+      warned = true;
+    }
+  }
+
+  /** The prayer is made once per body and shared by everyone who has it. */
+  readonly prayer = (): Clip => {
+    const asset = this.asset!;
+    if (!asset.prayer) {
+      const { position, skinIndex, skinWeight } = asset.geometry.attributes;
+      asset.prayer = prayerClip(this.clips!.skeleton, {
+        joints: asset.joints,
+        surface: {
+          position: position!.array,
+          bone: (v) => {
+            let most = 0;
+            for (let k = 1; k < 4; k += 1)
+              if (
+                skinWeight!.getComponent(v, k) >
+                skinWeight!.getComponent(v, most)
+              )
+                most = k;
+            return skinIndex!.getComponent(v, most);
+          },
+        },
+        female: this.person.startsWith('student_f'),
+        legScale: this.legScale,
+        hipDrop: this.hipDrop,
+        tuck: this.tuck,
+      });
+    }
+    return asset.prayer;
+  };
+
   private range(level: Level): void {
-    const { start, count } = this.asset!.ranges[level]!;
-    this.asset!.geometry.setDrawRange(start, count);
+    const { geometry, ranges } = this.shown!;
+    const { start, count } = ranges[level]!;
+    geometry.setDrawRange(start, count);
   }
 
   /** Pick the level for this camera, with a little stickiness at the borders. */
@@ -542,6 +649,8 @@ export class PersonRig {
     p.dt += input.dt;
     p.activity = input.activity ?? 'none';
     p.turning = input.turning ?? 0;
+    p.prayed = input.prayed ?? 0;
+    p.prayer = input.prayer ?? 0;
     if (!this.motion || p.dt < POSE_EVERY[this.level]) return;
     this.advance();
   }
@@ -756,12 +865,13 @@ export class PersonRig {
     this.motion = undefined;
     this.bones.boneTexture!.dispose();
     const { asset } = this;
-    this.asset = undefined;
+    this.asset = this.shown = undefined;
     if (!asset) return;
     asset.users -= 1;
     if (asset.users > 0) return;
     // The files stay in memory; only the graphics card's copies go.
     asset.geometry.dispose();
+    asset.barefoot?.geometry.dispose();
     asset.material.map?.dispose();
     asset.material.normalMap?.dispose();
     asset.material.dispose();

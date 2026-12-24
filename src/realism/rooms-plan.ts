@@ -231,13 +231,15 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
     zone: Zone,
     extra: { room?: RoomLayout; box?: Rect },
   ): Cell => {
-    // A hall with columns has its lamps between the beams.
+    // A hall with columns has its lamps between the beams, the open room its own rows.
     const hallLights =
       kind === 'vestibule' ||
       extra.room?.closed ||
       !structure?.floors.includes(floor.floorId)
         ? undefined
-        : structure.light;
+        : kind === 'hall'
+          ? (structure.hallLight ?? structure.light)
+          : structure.light;
     const own = cellStyleOf(layout.buildingId, kind),
       style = hallLights ? { ...own, light: hallLights } : own;
     const below = floor.level < 0;
@@ -357,7 +359,9 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
           );
         }
       } else {
-        const clear = s.front ? boardClear(L, style.board) : 0;
+        const clear = s.front ? boardClear(L, style.board) : 0,
+          // An outside door takes the place of the windows it meets.
+          doors = [...s.openings];
         s.openings.push(
           ...spread(
             s.from,
@@ -365,6 +369,8 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
             windowCentres(L, clear, window),
             window,
             windowWidth(L, clear, window),
+          ).filter((o) =>
+            doors.every((d) => o.b < d.a - 0.2 || o.a > d.b + 0.2),
           ),
         );
         s.regular = true;
@@ -617,31 +623,59 @@ export interface WallPicture {
 /** Width of a picture's frame (m). */
 export const PICTURE_FRAME = 0.045;
 
-/** Framed pictures and plaques on one wall (`pictures` in data/details/interiors.json). */
+/** Free wall that a row of prints leaves beside a way through (door plates and posters hang there) and beside glass (m). */
+const PRINT_GAP = { way: 1.25, glass: 0.2 };
+
+/**
+ * Framed pictures and plaques on one wall: single ones (`pictures`) and rows of prints
+ * (`prints` in data/details/interiors.json), which only fill the wall between the openings.
+ */
 export function picturesOn(
   buildingId: string,
   floorId: string,
   cell: Pick<Cell, 'kind' | 'sides'>,
   name: SideName,
 ): WallPicture[] {
-  const { from, to } = cell.sides[name];
-  return (ROOM_STYLES.pictures[buildingId] ?? [])
+  const { from, to, open, openings } = cell.sides[name];
+  const hang = (show: PictureId, s: number, h: number): WallPicture => {
+    const [w, t] = PICTURE_SIZE[show],
+      half = w / 2 + PICTURE_FRAME,
+      up = t / 2 + PICTURE_FRAME;
+    return { show, s, a: s - half, b: s + half, h, y0: h - up, y1: h + up };
+  };
+  const single = (ROOM_STYLES.pictures[buildingId] ?? [])
     .filter((p) => p.floor === floorId && p.room === cell.kind)
     .filter((p) => p.side === name)
-    .flatMap((p) => {
-      const [w, t] = PICTURE_SIZE[p.show],
-        half = w / 2 + PICTURE_FRAME,
-        up = t / 2 + PICTURE_FRAME;
-      return p.at
-        .filter((s) => s - half > from && s + half < to)
-        .map((s) => ({
-          show: p.show,
-          s,
-          a: s - half,
-          b: s + half,
-          h: p.height,
-          y0: p.height - up,
-          y1: p.height + up,
-        }));
-    });
+    .flatMap((p) => p.at.map((s) => hang(p.show, s, p.height)))
+    .filter((p) => p.a > from && p.b < to);
+  const row = ROOM_STYLES.prints[buildingId];
+  if (
+    !row ||
+    open ||
+    row.room !== cell.kind ||
+    !row.floors.includes(floorId) ||
+    !row.sides.includes(name)
+  )
+    return single;
+  const wide = Math.max(
+    ...row.shows.map((show) => PICTURE_SIZE[show][0] + PICTURE_FRAME * 2),
+  );
+  const blocked = openings.map((o): [number, number] => {
+    const gap =
+      o.kind === 'window' || o.kind === 'glazing'
+        ? PRINT_GAP.glass
+        : PRINT_GAP.way;
+    return [o.a - gap, o.b + gap];
+  });
+  const spots = freeSpans(from + 0.2, to - 0.2, blocked).flatMap(([a, b]) => {
+    const n = Math.max(0, Math.floor((b - a - wide) / row.every) + 1),
+      first = (a + b) / 2 - ((n - 1) * row.every) / 2;
+    return Array.from({ length: n }, (_, i) => first + i * row.every);
+  });
+  return [
+    ...single,
+    ...spots.map((s, i) =>
+      hang(row.shows[i % row.shows.length]!, s, row.height),
+    ),
+  ];
 }

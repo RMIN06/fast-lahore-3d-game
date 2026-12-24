@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { installShadowReads } from './shadow-reads';
 
 /** Side of the noise lattice; the pattern repeats after this many cells. */
 const LATTICE = 256;
@@ -76,6 +77,7 @@ let installed = false;
 export function installHaze(): void {
   if (installed) return;
   installed = true;
+  installShadowReads();
   // Every material that keeps the default hook gets the live sun values.
   THREE.Material.prototype.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, air);
@@ -105,13 +107,18 @@ export function installHaze(): void {
 #if defined(USE_FOG) && !defined(STAYS_DRY)
   if (uWeather.z > 0.0) {
     float wetUp = smoothstep(0.6, 0.96, inverseTransformDirection(normal, viewMatrix).y) * uWeather.z;
-    vec2 wetAt = vFogWorld.xz;
-    float wetPool = sin(wetAt.x * 0.83 + 1.7 * sin(wetAt.y * 0.47)) * sin(wetAt.y * 0.71 + 1.3 * sin(wetAt.x * 0.59)) + 0.35 * sin(wetAt.x * 2.9 + wetAt.y * 1.7) * sin(wetAt.y * 3.3 - wetAt.x);
-    // Water stands on the ground, not on leaves and benches.
-    wetPool = smoothstep(0.32, 0.6, wetPool) * wetUp * smoothstep(0.24, 0.14, vFogWorld.y);
-    diffuseColor.rgb *= 1.0 - 0.5 * wetUp - 0.18 * wetPool;
-    roughnessFactor = mix(roughnessFactor, mix(0.34, 0.04, wetPool), wetUp * 0.85);
-    normal = normalize(mix(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, wetPool * 0.9));
+    // Water stands on the ground, not on leaves and benches: nothing to work out there, nor on walls.
+    if (wetUp > 0.0) {
+      float wetPool = 0.0;
+      if (vFogWorld.y < 0.24) {
+        vec2 wetAt = vFogWorld.xz;
+        wetPool = sin(wetAt.x * 0.83 + 1.7 * sin(wetAt.y * 0.47)) * sin(wetAt.y * 0.71 + 1.3 * sin(wetAt.x * 0.59)) + 0.35 * sin(wetAt.x * 2.9 + wetAt.y * 1.7) * sin(wetAt.y * 3.3 - wetAt.x);
+        wetPool = smoothstep(0.32, 0.6, wetPool) * wetUp * smoothstep(0.24, 0.14, vFogWorld.y);
+        normal = normalize(mix(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, wetPool * 0.9));
+      }
+      diffuseColor.rgb *= 1.0 - 0.5 * wetUp - 0.18 * wetPool;
+      roughnessFactor = mix(roughnessFactor, mix(0.34, 0.04, wetPool), wetUp * 0.85);
+    }
   }
 #endif
 ` + THREE.ShaderChunk.lights_physical_fragment;
@@ -131,12 +138,19 @@ export function installHaze(): void {
     vec3 lampN = inverseTransformDirection(normal, viewMatrix);
     vec3 lampSum = vec3(0.0);
     for (int i = 0; i < 8; i++) {
+      if (uLamps[i].w <= 0.0) break; // nearestLamps fills the slots from the front
       vec3 toLamp = uLamps[i].xyz - vFogWorld;
       float lampD2 = dot(toLamp, toLamp);
-      float lampFade = max(1.0 - lampD2 / 324.0, 0.0);
-      lampSum += uLamps[i].w * lampFade * lampFade / (lampD2 + 1.2) * max(dot(lampN, toLamp * inversesqrt(lampD2 + 1e-4)) * 0.85 + 0.15, 0.0);
+      if (lampD2 >= 196.0) continue; // its light ends at 14 m
+      float lampFade = 1.0 - lampD2 / 196.0, lampR = inversesqrt(lampD2 + 1e-4);
+      // The hood of the lantern keeps its light off what is above it.
+      lampFade *= mix(0.3, 1.0, smoothstep(-0.75, -0.05, toLamp.y * lampR));
+      lampSum += uLamps[i].w * lampFade * lampFade / (lampD2 + 1.2) * max(dot(lampN, toLamp * lampR) * 0.85 + 0.15, 0.0);
     }
-    reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * lampSum * 9.0;
+    #ifdef LAMP_SHARE
+      lampSum *= LAMP_SHARE; // plants-material.ts: little of it gets into a crown
+    #endif
+    reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.72, 0.43) * lampSum * 6.5;
   }
 #endif`;
   THREE.ShaderChunk.fog_fragment = `

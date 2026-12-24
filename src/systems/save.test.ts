@@ -9,6 +9,7 @@ import {
   parseSave,
   readSave,
   rollNumberWarning,
+  SAMPLE_ROLL_NUMBER,
   writeSave,
 } from './save';
 import type { SaveGame, SaveStorage } from './save';
@@ -39,6 +40,7 @@ const save: SaveGame = {
 
 test('roll number check warns but never blocks', () => {
   expect(rollNumberWarning('23L-1234')).toBeUndefined();
+  expect(rollNumberWarning(SAMPLE_ROLL_NUMBER)).toBeUndefined();
   expect(rollNumberWarning(' 21L-0007 ')).toBeUndefined();
   expect(rollNumberWarning('231234')).toMatch(/can still continue/);
   expect(rollNumberWarning('23l-1234')).toBeDefined();
