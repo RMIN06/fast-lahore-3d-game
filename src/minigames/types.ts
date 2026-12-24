@@ -121,11 +121,11 @@ export interface WorldHud {
   state: string;
 }
 
-/** What a table game (chess, ludo) shows beside the board. */
+/** What a table game (chess, carrom) shows beside the board. */
 export interface BoardHud {
   players: {
     name: string;
-    /** Short detail: "thinking…", "2 home". */
+    /** Short detail: "thinking…", "5 coins left". */
     note: string;
     /** Colour of their pieces, '#rrggbb'. */
     color: string;
@@ -199,9 +199,9 @@ export interface MiniGameContext {
     { kind: string; code?: string | undefined; label: string } | undefined;
   /** Shelf codes in the venue (book hunt). */
   shelves: string[];
-  /** Games tables standing in the venue (chess, ludo). */
+  /** Games tables standing in the venue (chess, carrom). */
   tables?: GamesTable[];
-  /** Where E starts this game (counter, bike yard), if it has such a place. */
+  /** Where E starts this game (table, counter, bike yard), if it has such a place. */
   spot?: { position: Vec3; yaw: number };
   /** Draws the scene; table games use it for close-up shadows. */
   renderer?: WebGLRenderer;

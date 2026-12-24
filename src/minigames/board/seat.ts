@@ -281,7 +281,7 @@ export class Seat {
   }
 }
 
-/** Where a ray meets a standing cylinder (piece, token); distance along the ray. */
+/** Where a ray meets a standing cylinder (a chess piece); distance along the ray. */
 export function hitUpright(
   ray: THREE.Ray,
   x: number,

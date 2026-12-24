@@ -43,6 +43,38 @@ describe('carrom session', () => {
     expect(ctx.scene.children).toHaveLength(0);
   });
 
+  test('the board stands on the table it was started at', () => {
+    const table = (x: number, seats: number) => ({
+      id: `t${x}`,
+      spaceId: 'room',
+      position: [x, 1, 20] as [number, number, number],
+      yaw: 0,
+      top: 0.729,
+      size: 0.78,
+      seats: Array.from({ length: seats }, (_, i) => ({
+        position: [x, 1, 20 + (i % 2 ? -0.68 : 0.68)] as [
+          number,
+          number,
+          number,
+        ],
+        yaw: i % 2 ? Math.PI : 0,
+      })),
+    });
+    const tables = [table(8, 2), table(10, 4), table(12, 2)];
+    for (const [spot, x] of [
+      [{ position: tables[1]!.position, yaw: 0 }, 10],
+      [{ position: tables[2]!.position, yaw: 0 }, 12],
+      [undefined, 12],
+    ] as const) {
+      const s = new CarromSession(
+        { ...bareContext(3), tables, ...(spot ? { spot } : {}) },
+        'easy',
+      );
+      expect(s.chair.root.position.x).toBeCloseTo(x);
+      s.dispose();
+    }
+  });
+
   test('the computer answers within a few seconds', () => {
     const s = new CarromSession(bareContext(8), 'easy');
     let answered = 0;

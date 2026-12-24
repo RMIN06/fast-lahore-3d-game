@@ -1085,7 +1085,7 @@ function medical(ctx: Ctx) {
 const GAMES_TABLE = { top: 0.729, size: 0.78, seat: 0.68 };
 
 /**
- * An empty table for board games with 2 or 4 stools. The chess and ludo
+ * An empty table for board games with 2 or 4 stools. The chess and carrom
  * mini-games bring their own boards and pieces (see gamesTables).
  */
 function gamesTable(ctx: Ctx, d: number, w: number, seats: 2 | 4) {
