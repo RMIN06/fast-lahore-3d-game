@@ -243,7 +243,7 @@ export function boats(
     new MeshBasicMaterial({
       color: '#dfe8ee',
       transparent: true,
-      opacity: 0.6,
+      opacity: 0.36,
       depthWrite: false,
     }),
     DROPS,
