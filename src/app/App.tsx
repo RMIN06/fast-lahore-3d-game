@@ -3,7 +3,6 @@ import { GameErrorBoundary } from '../ui/ReleaseScreens';
 import { TitleScreen } from '../ui/TitleScreen';
 import { RegisterScreen } from '../ui/RegisterScreen';
 import { useAppStore } from '../state/app-store';
-import { useSceneStore } from '../state/scene-store';
 import { mayStartEarly, warmUp } from '../world/warm-up';
 import { listenForArrows } from '../ui/arrow-focus';
 
@@ -30,7 +29,9 @@ const CharacterPreview = import.meta.env.DEV
   : null;
 
 /** The title page has come to rest after this. */
-const HEAD_START_AFTER_MS = 900;
+const HEAD_START_AFTER_MS = 300;
+/** On a slow line the program is not waited for longer than this. */
+const WARM_UP_AFTER_MS = 1500;
 const TRY_AGAIN_MS = 5000;
 
 /** Not on the test server, where every test would build the campus twice. */
@@ -67,13 +68,22 @@ export function App() {
   const session = useAppStore((s) => s.session);
   const playing = screen === 'game';
   const early = useHeadStart();
-  // People and games come last: the campus getting ready asks for its own files, and
-  // two requests for one file on its way would hold each other up.
-  const quiet = useSceneStore((s) => s.worldReady) || !headStart;
-  useEffect(
-    () => (import.meta.env.PROD && !playing && quiet ? warmUp() : undefined),
-    [playing, quiet],
-  );
+  // The title page and the program come first, then everything else in its turn.
+  useEffect(() => {
+    if (!import.meta.env.PROD || playing) return;
+    let stop: (() => void) | undefined,
+      live = true;
+    const go = () => {
+      if (live) stop ??= warmUp();
+    };
+    void loadGame().then(go, go);
+    const timer = setTimeout(go, WARM_UP_AFTER_MS);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      stop?.();
+    };
+  }, [playing]);
   useEffect(() => listenForArrows(), []);
   useEffect(() => {
     // A failure here is not shown: "Start" asks again and has its own message.

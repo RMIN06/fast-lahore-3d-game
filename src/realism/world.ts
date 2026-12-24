@@ -9,8 +9,9 @@ import { makeLampGlow } from './lamp-glow';
 import { mergeLamps, type LampPoint } from './lamps';
 import { worldMaterial } from './materials';
 import { breathe } from '../systems/slices';
-import { download, fileUrl, loadFile } from '../world/packed';
+import { loadFile } from '../world/downloads';
 import { growModels, makeGrass, makePlants, type PlantField } from './plants';
+import { leafSheets } from './plants-material';
 import { makeVehicles } from './vehicles';
 import { makePools, type Pools } from './water';
 
@@ -108,12 +109,15 @@ export interface Part {
   manifest: Manifest;
   /** Buildings swap between full detail and a very light model by distance. */
   lod?: {
-    near: THREE.Object3D;
+    /** Missing while the light model stands in for a building that is still on its way. */
+    near?: THREE.Object3D;
     far: THREE.Object3D;
     x: number;
     z: number;
     r: number;
   };
+  /** The full model of a building that play did not wait for. */
+  later?: Promise<THREE.Group>;
 }
 
 /** Metres from the wall at which a building switches; the gap stops flicker. */
@@ -138,43 +142,56 @@ async function loadModel(name: string, aniso: number): Promise<THREE.Group> {
   return scene;
 }
 
-export async function loadPart(
+const loadManifest = async (name: string): Promise<Manifest> =>
+  JSON.parse(
+    new TextDecoder().decode(await loadFile(`world/${name}.json`)),
+  ) as Manifest;
+
+const unavailable = (name: string) => (error: unknown) => {
+  console.warn(`World part "${name}" is not available`, error);
+  return undefined;
+};
+
+/** Loads the models of a part. With `wait` false its light model is enough for now. */
+async function loadModels(
+  name: string,
+  manifest: Manifest,
+  aniso: number,
+  wait: boolean,
+): Promise<Part> {
+  const full = loadModel(name, aniso);
+  const group = new THREE.Group();
+  group.name = `part:${name}`;
+  if (!manifest.far) {
+    group.add(await full);
+    return { name, group, manifest };
+  }
+  full.catch(() => undefined); // looked at below, or by `World.rest`
+  const far = await loadModel(`${name}-far`, aniso);
+  const near = wait ? await full : undefined;
+  if (near) group.add(near);
+  far.visible = !near;
+  group.add(far);
+  const ball = new THREE.Box3()
+    .setFromObject(near ?? far)
+    .getBoundingSphere(new THREE.Sphere());
+  const { x, z } = ball.center;
+  return {
+    name,
+    group,
+    manifest,
+    lod: { ...(near && { near }), far, x, z, r: ball.radius },
+    ...(near ? {} : { later: full }),
+  };
+}
+
+export const loadPart = (
   name: string,
   aniso: number,
-): Promise<Part | undefined> {
-  try {
-    const manifest = await download(
-      fileUrl(`world/${name}.json`),
-      async (res) => {
-        if (!res.headers.get('content-type')?.includes('json'))
-          throw new Error('not built yet');
-        return (await res.json()) as Manifest;
-      },
-    );
-    const [near, far] = await Promise.all([
-      loadModel(name, aniso),
-      manifest.far ? loadModel(`${name}-far`, aniso) : undefined,
-    ]);
-    const group = new THREE.Group();
-    group.name = `part:${name}`;
-    group.add(near);
-    if (!far) return { name, group, manifest };
-    far.visible = false;
-    group.add(far);
-    const ball = new THREE.Box3()
-      .setFromObject(near)
-      .getBoundingSphere(new THREE.Sphere());
-    return {
-      name,
-      group,
-      manifest,
-      lod: { near, far, x: ball.center.x, z: ball.center.z, r: ball.radius },
-    };
-  } catch (e) {
-    console.warn(`World part "${name}" is not available`, e);
-    return undefined;
-  }
-}
+): Promise<Part | undefined> =>
+  loadManifest(name)
+    .then((manifest) => loadModels(name, manifest, aniso, true))
+    .catch(unavailable(name));
 
 export interface Gate {
   id: string;
@@ -220,53 +237,79 @@ export interface World {
   update: (camera: THREE.Camera) => void;
   /** Change the amount of detail while the game runs. */
   apply: (q: WorldQuality) => void;
+  /**
+   * Brings in what play did not wait for: buildings some way off and the cat.
+   * `prepare` gets each ready for the graphics chip before it shows.
+   */
+  rest: (prepare: (root: THREE.Object3D) => Promise<void>) => Promise<void>;
   dispose: () => void;
 }
+
+/** Gives back the memory of the shapes below `root`. */
+const free = (root: THREE.Object3D): void =>
+  root.traverse((o) => {
+    if (o instanceof THREE.Mesh || o instanceof THREE.Points)
+      (o.geometry as THREE.BufferGeometry).dispose();
+    if (o instanceof THREE.InstancedMesh) o.dispose();
+  });
 
 /** Most grass blades any quality step asks for; lower steps draw fewer of them. */
 const MAX_GRASS = 130_000;
 
-/** Loads the parts and grows plants, grass and water from their manifests. */
+/**
+ * Loads the parts and grows plants, grass and water from their manifests, side by side.
+ * Parts that are not in `inFull` may come with their light model first (see `World.rest`).
+ */
 export async function loadWorld(
   q: WorldQuality & { aniso: number },
   names: readonly string[] = PARTS,
   onPart?: (loaded: number, total: number, part?: Part) => void,
+  inFull: ReadonlySet<string> = new Set(names),
 ): Promise<World> {
   let count = 0;
-  const loaded = (
-    await Promise.all(
-      names.map((n) =>
-        loadPart(n, q.aniso).then((part) => {
-          onPart?.(++count, names.length, part);
-          return part;
-        }),
+  leafSheets(); // on their way meanwhile
+  const found = await Promise.all(
+    names.map((name) =>
+      loadManifest(name).then(
+        (manifest) => ({ name, manifest }),
+        unavailable(name),
       ),
-    )
-  ).filter((p) => p !== undefined);
+    ),
+  );
+  const described = found.filter((p) => p !== undefined);
+  const models = Promise.all(
+    names.map(async (name) => {
+      const manifest = described.find((p) => p.name === name)?.manifest;
+      const part =
+        manifest &&
+        (await loadModels(name, manifest, q.aniso, inFull.has(name)).catch(
+          unavailable(name),
+        ));
+      onPart?.(++count, names.length, part);
+      return part;
+    }),
+  );
   const group = new THREE.Group();
   group.name = 'realistic-world';
   const all = <K extends 'plants' | 'pools' | 'lawns' | 'lamps' | 'vehicles'>(
     k: K,
   ) =>
-    loaded.flatMap(
+    described.flatMap(
       (p) => (p.manifest[k] ?? []) as NonNullable<Manifest[K]>[number][],
     );
   // One file that fails to load must not keep the loading screen up.
   const missing = (what: string) => (error: unknown) =>
     console.warn(`Campus without ${what}:`, error);
-  const gates = (
-    await Promise.all(
-      loaded
-        .flatMap((p) => p.manifest.gates ?? [])
-        .map((g) =>
-          loadModel(`gate-${g.id}`, q.aniso).then(
-            (model): Gate => ({ ...g, group: model }),
-            missing(`gate ${g.id}`),
-          ),
+  const leaves = Promise.all(
+    described
+      .flatMap((p) => p.manifest.gates ?? [])
+      .map((g) =>
+        loadModel(`gate-${g.id}`, q.aniso).then(
+          (model): Gate => ({ ...g, group: model }),
+          missing(`gate ${g.id}`),
         ),
-    )
-  ).filter((g) => g !== undefined);
-  for (const gate of gates) group.add(gate.group);
+      ),
+  );
   await growModels(all('plants'));
   const plants: PlantField & { setDetail?: (n: number) => void } = makePlants(
     all('plants'),
@@ -282,12 +325,15 @@ export async function loadWorld(
   const vehicles = makeVehicles(all('vehicles'), q.aniso);
   await breathe();
   const cat = makeCat(
-    loaded.map((p) => p.manifest),
+    described.map((p) => p.manifest),
     async () =>
       (await gltfLoader.parseAsync(await loadFile('world/cat.glb'), '')).scene,
   );
+  const loaded = (await models).filter((p) => p !== undefined);
+  const gates = (await leaves).filter((g) => g !== undefined);
   group.add(
     ...loaded.map((p) => p.group),
+    ...gates.map((g) => g.group),
     plants.group,
     grass,
     pools.group,
@@ -296,10 +342,11 @@ export async function loadWorld(
     cat.group,
   );
   // Lamps of the cafe hang under its roofs: no glow there.
-  const outside = loaded
+  const outside = described
     .filter((p) => p.name !== 'cafe')
     .flatMap((p) => p.manifest.lamps ?? []);
   group.add(makeLampGlow(outside, mergeLamps(outside)));
+  let gone = false;
   const world: World = {
     group,
     parts: new Map(loaded.map((p) => [p.name, p])),
@@ -313,7 +360,7 @@ export async function loadWorld(
       vehicles.update(camera);
       cat.update(camera);
       for (const { lod } of loaded) {
-        if (!lod) continue;
+        if (!lod?.near) continue;
         const d =
           Math.hypot(camera.position.x - lod.x, camera.position.z - lod.z) -
           lod.r;
@@ -330,24 +377,35 @@ export async function loadWorld(
       grass.visible = n.grass > 0;
       (grass.geometry as THREE.InstancedBufferGeometry).instanceCount = n.grass;
     },
+    rest: async (prepare) => {
+      const add = async (part: Part) => {
+        const near = await part.later!;
+        await prepare(near);
+        if (gone) return free(near);
+        near.visible = false; // `update` swaps the two
+        part.group.add(near);
+        part.lod!.near = near;
+        delete part.later;
+      };
+      await Promise.all([
+        ...loaded.map((p) => p.later && add(p).catch(missing(p.name))),
+        cat.ready.then(() => prepare(cat.group)).catch(missing('the cat')),
+      ]);
+    },
     // Shared materials and textures stay cached: the next game reuses them.
     dispose: () => {
+      gone = true;
       pools.setMirror(0);
       plants.dispose();
-      group.traverse((o) => {
-        if (o instanceof THREE.Mesh || o instanceof THREE.Points)
-          (o.geometry as THREE.BufferGeometry).dispose();
-        if (o instanceof THREE.InstancedMesh) o.dispose();
-      });
+      free(group);
       group.removeFromParent();
     },
   };
   world.apply(q);
   // Plants and vehicles stay invisible until their own files are in: keep the loading screen up for them.
   await Promise.all([
-    plants.ready?.catch(missing('plants')),
-    vehicles.ready?.catch(missing('vehicles')),
-    cat.ready.catch(missing('the cat')),
+    plants.ready.catch(missing('plants')),
+    vehicles.ready.catch(missing('vehicles')),
   ]);
   return world;
 }

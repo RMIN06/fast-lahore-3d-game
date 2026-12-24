@@ -1,0 +1,200 @@
+import { download, fileUrl, GAME_BYTES, unpack } from './packed';
+import { LATER, partsAtStart, rankOf } from './start-files';
+import type { StartPlace } from './start-files';
+
+// One line for everything the campus downloads, the most needed first. Without it a slow
+// connection is shared by dozens of files at once, and the walls outside the window wait
+// for the chairs of a room nobody has entered.
+
+/** Few at a time: enough to fill the line, and what comes next can still be chosen. */
+const AT_ONCE = 6;
+
+interface Job {
+  file: string;
+  /** Somebody waits for it; else it is only fetched for later. */
+  wanted: boolean;
+  running: boolean;
+  data: Promise<ArrayBuffer>;
+  start: () => void;
+  give: (data: Promise<ArrayBuffer>) => void;
+}
+
+const jobs = new Map<string, Job>();
+/** Bytes that have arrived of every file, also of those still on their way. */
+const arrived = new Map<string, number>();
+const complete = new Set<string>();
+let running = 0;
+let parts: ReadonlySet<string> = partsAtStart([]);
+/** For the speed of the line: bytes, and the time in which anything was on its way (ms). */
+const line = { bytes: 0, busy: 0, since: 0 };
+
+const rank = (file: string) => rankOf(file, parts);
+let favourite = '';
+/** What somebody waits for goes before what is only fetched ahead at the same rank. */
+const turnOf = ({ file, wanted }: Job) =>
+  wanted && favourite && file.startsWith(favourite)
+    ? -1
+    : rank(file) + (wanted ? 0 : 0.5);
+
+/**
+ * Files of this folder that somebody waits for go before everything else, until the
+ * returned function is called: the player's figure on the registration page.
+ */
+export function favour(folder: string): () => void {
+  favourite = folder;
+  return () => {
+    favourite = '';
+  };
+}
+
+/** Tells where play will begin; files still waiting are put in order again. */
+export function startAt(places: readonly StartPlace[]): void {
+  parts = partsAtStart(places);
+}
+
+/** Reads an answer and counts its bytes as they come. */
+async function read(file: string, response: Response): Promise<ArrayBuffer> {
+  if (!response.ok) throw new Error(`${file}: ${response.status}`);
+  const count = (bytes: number) => {
+    if (!complete.has(file)) line.bytes += bytes; // else the browser had it stored
+    arrived.set(file, (arrived.get(file) ?? 0) + bytes);
+  };
+  arrived.set(file, 0);
+  const reader = response.body?.getReader();
+  if (!reader) {
+    const data = await response.arrayBuffer();
+    count(data.byteLength);
+    return data;
+  }
+  const pieces: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    pieces.push(value);
+    size += value.byteLength;
+    count(value.byteLength);
+  }
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (const piece of pieces) {
+    all.set(piece, at);
+    at += piece.byteLength;
+  }
+  return all.buffer;
+}
+
+function next(): void {
+  while (running < AT_ONCE) {
+    let best: Job | undefined,
+      turn = Infinity;
+    for (const job of jobs.values()) {
+      if (job.running) continue;
+      const mine = turnOf(job);
+      if (mine < turn) [best, turn] = [job, mine];
+    }
+    if (!best) return;
+    best.start();
+  }
+}
+
+function add(file: string, wanted: boolean): Job {
+  let give!: Job['give'];
+  const data = new Promise<ArrayBuffer>((done) => (give = done));
+  data.catch(() => undefined); // whoever asked hears of it
+  const job: Job = {
+    file,
+    wanted,
+    running: false,
+    data,
+    give,
+    start: () => {
+      job.running = true;
+      if (!running++) line.since = performance.now();
+      const work = download(fileUrl(file), (response) => read(file, response));
+      job.give(work);
+      work
+        .then(
+          () => {
+            complete.add(file);
+            // Kept until somebody asks only if that is soon; the browser stores the rest.
+            if (job.wanted || rank(file) >= LATER) jobs.delete(file);
+          },
+          () => jobs.delete(file),
+        )
+        .finally(() => {
+          if (!--running) line.busy += performance.now() - line.since;
+          next();
+        });
+    },
+  };
+  jobs.set(file, job);
+  return job;
+}
+
+/**
+ * A file from public/ as it is served, in its turn. Everybody who asks while it is on its
+ * way gets the same one.
+ * @example const picture = new Blob([await fetched('world/tex/lawn-c.webp')]);
+ */
+export function fetched(file: string): Promise<ArrayBuffer> {
+  const job = jobs.get(file) ?? add(file, true);
+  job.wanted = true;
+  if (complete.has(file) && job.running) jobs.delete(file); // it was kept for this
+  next();
+  return job.data;
+}
+
+/**
+ * Loads a file from public/, unpacked.
+ * @example const model = await gltfLoader.parseAsync(await loadFile('world/north.glb'), '');
+ */
+export const loadFile = async (file: string): Promise<ArrayBuffer> =>
+  unpack(await fetched(file));
+
+/** Fetches files before anybody asks. The returned function gives up those that wait. */
+export function fetchAhead(files: readonly string[]): () => void {
+  const mine = files.filter((f) => !jobs.has(f) && !complete.has(f));
+  for (const file of mine) add(file, false);
+  next();
+  return () => {
+    for (const file of mine) {
+      const job = jobs.get(file);
+      if (job && !job.wanted && !job.running) jobs.delete(file);
+    }
+  };
+}
+
+/** Has this file been downloaded in this visit? */
+export const hasArrived = (file: string): boolean => complete.has(file);
+
+const needed = (sizes: Readonly<Record<string, number>>) =>
+  Object.keys(sizes).filter((file) => rank(file) < LATER);
+
+/** Share of what play needs that has arrived, 0 to 1; undefined where sizes are not known. */
+export function shareArrived(
+  sizes: Readonly<Record<string, number>> = GAME_BYTES,
+): number | undefined {
+  let all = 0,
+    here = 0;
+  for (const file of needed(sizes)) {
+    all += sizes[file]!;
+    here += complete.has(file)
+      ? sizes[file]!
+      : Math.min(sizes[file]!, arrived.get(file) ?? 0);
+  }
+  return all ? here / all : undefined;
+}
+
+/** How long the rest of these files will take at the speed measured so far (s). */
+export function secondsLeft(
+  files: readonly string[],
+  sizes: Readonly<Record<string, number>> = GAME_BYTES,
+): number {
+  const busy = line.busy + (running ? performance.now() - line.since : 0);
+  let bytes = 0;
+  for (const file of files)
+    if (!complete.has(file))
+      bytes += (sizes[file] ?? 0) - (arrived.get(file) ?? 0);
+  return bytes <= 0 ? 0 : line.bytes ? (bytes * busy) / line.bytes / 1000 : 60;
+}

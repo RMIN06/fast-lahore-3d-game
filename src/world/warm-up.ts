@@ -1,13 +1,9 @@
-// Downloads what the game needs while the player is still on the title screen. Where the
-// campus itself gets ready there, that is the rest (people, games) afterwards. It only
-// fills the browser's cache: the game asks for the same files itself and does not
-// depend on this.
+// Downloads what the game needs while the player is still on the title page: first what
+// play cannot begin without (src/world/start-files.ts), then the rest of the campus, then
+// the people. The game asks for the same files itself and does not depend on this.
 
-import { fileUrl, GAME_FILES } from './packed';
-
-/** Few at a time, so the title screen itself is never held up. */
-const AT_ONCE = 6;
-const START_AFTER_MS = 600;
+import { fetchAhead } from './downloads';
+import { GAME_FILES } from './packed';
 
 /** The browser's data-saver mode: nothing is loaded before it is needed. */
 export const savesData = (): boolean =>
@@ -23,35 +19,21 @@ export const mayStartEarly = (): boolean =>
   !savesData() &&
   !window.matchMedia('(hover: none) and (pointer: coarse)').matches;
 
+const isPeople = (file: string) => file.startsWith('world/people/');
+const campus = Object.keys(GAME_FILES).filter((f) => !isPeople(f)),
+  people = Object.keys(GAME_FILES).filter(isPeople);
+
 /**
- * Starts the downloads; the returned function stops asking for more (files on
- * their way still arrive). Does nothing in the browser's data-saver mode.
+ * Starts the downloads; does nothing in the browser's data-saver mode. The returned
+ * function is for the start of play: the campus goes on arriving, but of the people only
+ * those who are met.
  * @example useEffect(() => (playing ? undefined : warmUp()), [playing]);
  */
 export function warmUp(
-  files: readonly string[] = Object.keys(GAME_FILES),
-  startAfter = START_AFTER_MS,
+  rest: readonly string[] = campus,
+  untilPlay: readonly string[] = people,
 ): () => void {
   if (savesData()) return () => {};
-  const waiting = [...files];
-  let stopped = false;
-  const work = async () => {
-    for (;;) {
-      const file = stopped ? undefined : waiting.shift();
-      if (!file) return;
-      try {
-        const response = await fetch(fileUrl(file), { priority: 'low' });
-        await response.arrayBuffer(); // only a finished file is cached
-      } catch {
-        return; // offline or blocked: the game shows its own message
-      }
-    }
-  };
-  const timer = setTimeout(() => {
-    for (let i = 0; i < AT_ONCE; i += 1) void work();
-  }, startAfter);
-  return () => {
-    stopped = true;
-    clearTimeout(timer);
-  };
+  fetchAhead(rest);
+  return fetchAhead(untilPlay);
 }

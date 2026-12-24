@@ -217,6 +217,7 @@ export function Interiors() {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const worldReady = useSceneStore((s) => s.worldReady);
+  const joined = useSceneStore((s) => s.joined);
   const layouts = useMemo(() => interiorLayouts(campus), [campus]);
   const active = useWorldStore((s) => s.activeInteriors);
   const confidence = useDebugStore((s) => s.confidenceColors);
@@ -274,7 +275,7 @@ export function Interiors() {
     const loaded = confidence ? [] : active;
     const frame = requestAnimationFrame(() => openDoors(scene, loaded));
     return () => cancelAnimationFrame(frame);
-  }, [worldReady, active, confidence, scene]);
+  }, [worldReady, joined, active, confidence, scene]);
 
   useFrame(({ camera }, delta) => {
     const s = state.current;

@@ -4,7 +4,7 @@ import details from '../../data/details/furniture.json';
 import type { FurnitureItem, FurnitureKind } from '../systems/fixtures';
 import { loadOnce } from '../systems/load-once';
 import { gltfLoader } from './world';
-import { fileUrl, loadFile } from '../world/packed';
+import { loadFile } from '../world/downloads';
 
 /**
  * Furniture drawn from public/world/furniture.glb (made by art/furniture.py).
@@ -168,7 +168,10 @@ function vehiclePart(source: THREE.BufferGeometry): THREE.BufferGeometry {
 /** The outdoor world loads the same file, so this costs no extra download. */
 const loadVehicles = loadOnce(async () => {
   const found = new Map<string, FurniturePart[]>();
-  const { scene } = await gltfLoader.loadAsync(fileUrl('world/vehicles.glb'));
+  const { scene } = await gltfLoader.parseAsync(
+    await loadFile('world/vehicles.glb'),
+    '',
+  );
   for (const [kind, name] of Object.entries(VEHICLES))
     for (const end of ['', '_far']) {
       const mesh = scene.getObjectByName(name + end);
