@@ -1,5 +1,5 @@
 /**
- * Photo hunt: how well a photograph matches the picture. Place, direction and
+ * Picture hunt: how well a photograph matches the picture. Place, direction and
  * zoom count; direction and zoom only once one stands near the right place.
  * Pure rules.
  */

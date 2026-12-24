@@ -76,7 +76,7 @@ export const OFFERS: readonly Offer[] = [
     id: 'photohunt',
     mode: 'round',
     title: 'Do you know this place?',
-    text: 'Photo hunt: five pictures of the campus. Find where they were taken.',
+    text: 'Picture hunt: five pictures of the campus. Find where they were taken.',
     when: (m) => m.place === 'Love Garden' && !m.raining && m.dark < 0.2,
   },
 ];

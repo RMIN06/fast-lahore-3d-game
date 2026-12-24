@@ -12,7 +12,7 @@ export const raindash = lazyGame({
 });
 export const photohunt = lazyGame({
   id: 'photohunt',
-  title: 'Photo hunt',
+  title: 'Picture hunt',
   modes: [{ id: 'round', label: 'Five pictures' }],
   load: () => import('./photo/game'),
 });

@@ -59,7 +59,7 @@ export interface WorldHud {
   captions?: { key: number; who?: string; text: string; angle?: number }[];
   /** 0..1: rain on the glass at the edges of the screen. */
   wet?: number;
-  /** Photo hunt: the picture to match and the frame of the camera. */
+  /** Picture hunt: the picture to match and the frame of the camera. */
   photo?: {
     src: string;
     title: string;
