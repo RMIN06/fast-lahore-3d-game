@@ -15,18 +15,22 @@ export const playerTalkedTo = (id: string): void => {
 
 /** People this close to the player are the ones spoken to (m). */
 export const SPOKEN_TO = 2.8;
-/** A conversation begins with the player here: whoever is drawn nearest answers it. */
-export function playerTalksAt([x, y, z]: readonly [
-  number,
-  number,
-  number,
-]): void {
+/**
+ * A conversation begins with the player here, looking this way: the nearest one in
+ * front answers it, not somebody who waits beside or behind the player.
+ */
+export function playerTalksAt(
+  [x, y, z]: readonly [number, number, number],
+  yaw: number,
+): void {
   let near: DrawnPerson | undefined;
   let least = SPOKEN_TO;
   for (const p of drawnPeople.list()) {
     const [px, py, pz] = p.position;
     const d = Math.hypot(px - x, pz - z);
-    if (d < least && Math.abs(py - y) < 1.5) [near, least] = [p, d];
+    const ahead = -(px - x) * Math.sin(yaw) - (pz - z) * Math.cos(yaw);
+    if (d < least && ahead > d * 0.6 && d > 0.3 && Math.abs(py - y) < 1.5)
+      [near, least] = [p, d];
   }
   if (near) playerTalkedTo(near.id);
 }

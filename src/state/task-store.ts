@@ -129,7 +129,8 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       },
     });
     // They answer the salam that opens every conversation (acts/social.ts).
-    playerTalksAt(usePlayerStore.getState().position);
+    const { position, yaw } = usePlayerStore.getState();
+    playerTalksAt(position, yaw);
     useAppStore.getState().setOverlay('dialogue');
   },
   choose: (index) => {

@@ -66,7 +66,7 @@ export const social: Picker = (ctx) => {
 - `start` is on `ctx.clock`. Give people who turn first (`yaw`) about a second. Without `start` each one runs on their own time, not in step with others.
 - `yaw` turns only people who stand; `yaw` alone, without an act, is fine. `eyes: null` leaves the head to the clip (reading, writing); `eyes: [x, y, z]` looks there.
 - Pickers are plain functions: no state, no `Math.random`; vary with `ctx.habit`, `ctx.clock`, `momentOf(...).chance`.
-- `ctx.sinceTalk` is set by `playerTalkedTo(id)` of `src/state/acts-store.ts`; every dialogue calls it for whoever stands nearest (`playerTalksAt`).
+- `ctx.sinceTalk` is set by `playerTalkedTo(id)` of `src/state/acts-store.ts`; every dialogue calls it for whoever stands nearest in front of the player (`playerTalksAt`).
 
 ## 4. A thing in the hand
 
