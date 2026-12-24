@@ -366,9 +366,29 @@ function fit(w: Worn, s: BodySolver) {
   );
 }
 
+/**
+ * A match begins when everybody can be seen, at most `left` seconds late. Unit
+ * tests have no canvas and no bodies: they do not wait.
+ */
+export class Arrival {
+  private left = 15;
+  get over(): boolean {
+    return this.left <= 0;
+  }
+
+  waits(dt: number, all: readonly Athlete[], canvas: unknown): boolean {
+    if (this.left <= 0) return false;
+    this.left -= dt;
+    if (!canvas || all.every((who) => who.here)) this.left = 0;
+    return this.left > 0;
+  }
+}
+
 export class Athlete {
   /** Stands at the feet, turned with the body; everything worn is inside. */
   readonly root = new Group();
+  /** Bat, gloves, helmet: drawn only when the body is there to wear them. */
+  private readonly gear = new Group();
   readonly at = new Vector3();
   yaw = 0;
   vx = 0;
@@ -407,7 +427,7 @@ export class Athlete {
     public figure: Figure,
     stance: Stance,
   ) {
-    this.root.add(figure.group);
+    this.root.add(figure.group, this.gear);
     this.stance = stance;
     this.steps = new Steps(figure.solver.scale);
     this.toStance(1);
@@ -417,6 +437,11 @@ export class Athlete {
     return this.figure.solver;
   }
 
+  /** The body has been loaded. */
+  get here(): boolean {
+    return this.figure.ready !== false;
+  }
+
   stand(stance: Stance) {
     this.stance = stance;
   }
@@ -424,7 +449,7 @@ export class Athlete {
   /** Something in the right hand: tip along +Y, front face +Z. */
   holdThing(o: Object3D) {
     this.held.push(o);
-    this.root.add(o);
+    this.gear.add(o);
     this.hold = 1;
   }
   /**
@@ -442,7 +467,7 @@ export class Athlete {
       turn: new Quaternion(),
       fits: undefined,
     });
-    this.root.add(o);
+    this.gear.add(o);
   }
 
   place(x: number, y: number, z: number, yaw: number) {
@@ -758,6 +783,7 @@ export class Athlete {
     this.solver.solve(p, steps, this.lookNow, steps.swing, steps.run);
     this.root.position.set(this.at.x, this.at.y + this.hop, this.at.z);
     this.root.rotation.y = this.yaw;
+    this.gear.visible = this.here;
     for (let i = 0; i < this.held.length; i += 1) {
       const o = this.held[i]!;
       o.position.copy(this.solver.propAt);

@@ -16,6 +16,7 @@ import type {
   MiniGameResult,
   Session,
 } from '../types';
+import { Arrival } from '../sports/athlete';
 import type { Athlete, Motion, Stance } from '../sports/athlete';
 import { CRICKET, cricketCourt } from '../sports/courts';
 import { BALLS, STEP } from '../sports/flight';
@@ -243,6 +244,8 @@ export class Cricket implements Session {
   private readonly umpire: Athlete;
   /** In the order of `play.men`, and of `play.runners`. */
   private men: Athlete[] = [];
+  private readonly arrival = new Arrival();
+  private coming = false;
   private pair: Athlete[] = [];
   private readonly gear: Object3D[] = [];
   private geared = true;
@@ -710,7 +713,10 @@ export class Cricket implements Session {
     const slow = this.phase === 'replay' ? SLOW : 1;
     const d = dt * slow;
     this.steer(dt);
-    this.wait -= dt;
+    this.coming =
+      this.phase === 'ready' &&
+      this.arrival.waits(dt, this.men, this.ctx.renderer);
+    if (!this.coming) this.wait -= dt;
     switch (this.phase) {
       case 'menu':
         this.choose();
@@ -1592,11 +1598,13 @@ export class Cricket implements Session {
     screen.word(
       this.word ||
         (this.phase === 'ready'
-          ? this.batting
-            ? `${this.bowlerNow.name} bowls: ${this.bowlerNow.note}`
-            : this.wait < 0
-              ? 'Set the mark, then hold the left button'
-              : ''
+          ? this.coming
+            ? 'The players are coming…'
+            : this.batting
+              ? `${this.bowlerNow.name} bowls: ${this.bowlerNow.note}`
+              : this.wait < 0
+                ? 'Set the mark, then hold the left button'
+                : ''
           : ''),
     );
     screen.bar(this.bar());

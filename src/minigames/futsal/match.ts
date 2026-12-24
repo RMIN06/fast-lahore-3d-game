@@ -10,6 +10,7 @@ import type {
   Session,
   Vec3,
 } from '../types';
+import { Arrival } from '../sports/athlete';
 import type { Athlete, Motion } from '../sports/athlete';
 import { futsalCourt, toEdge } from '../sports/courts';
 import { BALLS, Flight, STEP, meetPlane, solveLaunch } from '../sports/flight';
@@ -192,6 +193,8 @@ export class FutsalMatch implements Session {
   readonly pitch: Pitch;
   readonly ball = new Flight(BALLS.futsal);
   readonly men: Man[] = [];
+  private readonly arrival = new Arrival();
+  private coming = false;
   readonly match: Match;
   /** The one you are now (E changes it). */
   you!: Man;
@@ -1901,8 +1904,16 @@ export class FutsalMatch implements Session {
     const { match, ball, men, pitch, stage } = this;
     this.messageTime -= dt;
     this.sense();
-    if (this.asking) {
-      this.setup();
+    this.coming =
+      !this.asking &&
+      !this.arrival.over &&
+      this.arrival.waits(
+        dt,
+        men.map((m) => m.who),
+        this.ctx.renderer,
+      );
+    if (this.asking || this.coming) {
+      if (this.asking) this.setup();
       this.controls(dt);
       this.rest(dt, true);
       return;
@@ -2220,7 +2231,9 @@ export class FutsalMatch implements Session {
             : '';
     return {
       score,
-      status: text || `${half} · ${clock}`,
+      status: this.coming
+        ? 'The players are coming…'
+        : text || `${half} · ${clock}`,
       help: HELP,
       match: {
         you: m.score[0],

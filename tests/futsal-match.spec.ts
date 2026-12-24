@@ -79,7 +79,7 @@ const robot = async (page: Page) =>
 test('a whole quick match with kick-in, corner and final whistle', async ({
   page,
 }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(720_000);
   await page.routeWebSocket(/.*/, () => {});
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -109,7 +109,7 @@ test('a whole quick match with kick-in, corner and final whistle', async ({
   const board = page.getByTestId('match-board');
   const began = Date.now();
   let cornered = false;
-  while (Date.now() - began < 330_000) {
+  while (Date.now() - began < 600_000) {
     if (await page.getByTestId('mg-result').isVisible()) break;
     if (!(await board.isVisible())) {
       // Penalties after a draw: one shot after the other, dive to one side.
