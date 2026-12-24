@@ -104,8 +104,8 @@ function over(
 const sport: RallySport = {
   name: 'badminton',
   rules: BADMINTON,
-  window: 0.32,
-  skill: 0.82,
+  window: 0.26,
+  skill: 0.94,
   ball: BALLS.shuttle,
   court: (ctx) => badmintonCourt(ctx.venue),
   build: buildNet,
@@ -121,6 +121,7 @@ const sport: RallySport = {
   run: 5.6,
   nosed: true,
   readable: [4.2, 2.6],
+  mark: [4.2, HALF_WIDTH * 0.86, 0, 0.3],
   shot(g, to, across, hard, serve, out): Meet {
     const s = signOf(to),
       r = g.random;
