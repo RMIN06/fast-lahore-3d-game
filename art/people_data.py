@@ -1,6 +1,7 @@
 """The cast: invented adults only. Sliders, clothes and colours; no one here is modelled on a real person.
 
 tall: standing height in metres, shoes included. arms: degrees closer to the body than in the clips. skin: target average face colour (sRGB). top: default outfit colour (the game can change it).
+shoes: only the plain leather pairs 01, 03 and 04. The trainers 05 and 06 of the MakeHuman set carry the marks of real brands and 02 looks like one too: never use them. shoe_colour: the leather dyed in another colour.
 Targets are MakeHuman slider files; "*" means both the left and the right one.
 """
 SOUTH_ASIAN = dict(asian=0.24, caucasian=0.62, african=0.14)
@@ -24,12 +25,12 @@ PEOPLE = {
     "student_m1": dict(arms=5, tall=1.76,
         macro=man(weight=0.47, muscle=0.54), skin="#bd8a66", texture="young_caucasian_male2", hair="short02", volume=0.6, brows="eyebrow002", stubble=0.35,
         targets={"nose/nose-hump-incr": 0.35, "nose/nose-scale-vert-incr": 0.25, "chin/chin-width-incr": 0.3, "head/head-oval": 0.35, "eyes/*-eye-scale-incr": 0.15, "mouth/mouth-lowerlip-volume-incr": 0.25},
-        suit="male_casualsuit03", wear="shirt", top="#3a6ea5", bottom="jeans", shoes="shoes05", tint=["#3a6ea5", "#8a3b34", "#4d6b57", "#c9c4b8", "#2f3a4d"]),
+        suit="male_casualsuit03", wear="shirt", top="#3a6ea5", bottom="jeans", shoes="shoes01", shoe_colour="#9a7650", tint=["#3a6ea5", "#8a3b34", "#4d6b57", "#c9c4b8", "#2f3a4d"]),
     # Hoodie, glasses, short beard, backpack.
     "student_m2": dict(arms=1, tall=1.71,
         macro=man(weight=0.56, muscle=0.44, height=0.5), skin="#a9764f", texture="young_caucasian_male", hair="short01", brows="eyebrow003", beard=0.8, glasses=True,
         targets={"nose/nose-width2-incr": 0.35, "head/head-round": 0.45, "cheek/*-cheek-volume-incr": 0.35, "eyes/*-eye-scale-decr": 0.1, "forehead/forehead-scale-vert-incr": 0.2, "chin/chin-prominent-decr": 0.2},
-        suit="male_casualsuit02", wear="hoodie", top="#5b5f66", bottom="dark jeans", shoes="shoes06", backpack="#23272e", tint=["#5b5f66", "#2f4a3c", "#5a2b30", "#33415c", "#8c7a5e"]),
+        suit="male_casualsuit02", wear="hoodie", top="#5b5f66", bottom="dark jeans", shoes="shoes01", shoe_colour="#33363d", backpack="#23272e", tint=["#5b5f66", "#2f4a3c", "#5a2b30", "#33415c", "#8c7a5e"]),
     # Shalwar kameez, prayer cap, full short beard.
     "student_m3": dict(arms=2, tall=1.8,
         macro=man(weight=0.43, height=0.6, muscle=0.46), skin="#c69473", texture="young_asian_male", hair="short01", brows="eyebrow001", beard=1.0, cap="topi",
@@ -39,12 +40,12 @@ PEOPLE = {
     "student_m4": dict(arms=5, tall=1.78,
         macro=man(weight=0.42, muscle=0.6, height=0.62), skin="#8f5f3f", texture="young_caucasian_male2", hair="short04", bun=True, brows="eyebrow004", stubble=0.75,
         targets={"nose/nose-width3-incr": 0.4, "mouth/mouth-upperlip-volume-incr": 0.35, "mouth/mouth-lowerlip-volume-incr": 0.35, "head/head-diamond": 0.3, "chin/chin-triangle": 0.35, "eyes/*-eye-trans-out": 0.15},
-        suit="male_casualsuit06", wear="tee", top="#a5473a", bottom="black jeans", shoes="shoes05", backpack="#3a4a3a", tint=["#a5473a", "#e4e0d6", "#2f4f6b", "#6b7a4a", "#2d2f33"]),
+        suit="male_casualsuit06", wear="tee", top="#a5473a", bottom="black jeans", shoes="shoes01", shoe_colour="#66635a", backpack="#3a4a3a", tint=["#a5473a", "#e4e0d6", "#2f4f6b", "#6b7a4a", "#2d2f33"]),
     # Long tunic with jeans, chin-length hair.
     "student_f1": dict(arms=2, tall=1.64,
         macro=woman(weight=0.46), skin="#c89a78", texture="young_caucasian_female2", hair="bob02", trim=True, brows="eyebrow010",
         targets={"nose/nose-scale-horiz-decr": 0.25, "head/head-oval": 0.4, "eyes/*-eye-scale-incr": 0.3, "mouth/mouth-upperlip-volume-incr": 0.2, "chin/chin-width-decr": 0.2},
-        suit="male_casualsuit02", wear="tunic", length=0.20, top="#2f7d5b", bottom="women jeans", shoes="shoes06", tint=["#2f7d5b", "#a34d62", "#4b5f8a", "#c08a3e", "#d8d2c4"]),
+        suit="male_casualsuit02", wear="tunic", length=0.20, top="#2f7d5b", bottom="women jeans", shoes="shoes01", shoe_colour="#6b343b", tint=["#2f7d5b", "#a34d62", "#4b5f8a", "#c08a3e", "#d8d2c4"]),
     # Shalwar kameez with a dupatta over one shoulder, long hair.
     "student_f2": dict(arms=1, tall=1.6,
         macro=woman(weight=0.5, height=0.48), skin="#b98760", texture="young_caucasian_female", hair="long01", brows="eyebrow006",
@@ -54,7 +55,7 @@ PEOPLE = {
     "student_f3": dict(far=675, arms=2, tall=1.69,
         macro=woman(weight=0.42, height=0.6, muscle=0.5), skin="#9c6a47", texture="young_caucasian_female2", hair="ponytail01", brows="eyebrow005",
         targets={"nose/nose-point-up": 0.2, "head/head-triangular": 0.25, "cheek/*-cheek-bones-incr": 0.35, "eyes/*-eye-corner2-up": 0.25, "mouth/mouth-scale-horiz-incr": 0.2, "chin/chin-height-incr": 0.2},
-        suit="male_casualsuit03", wear="tunic", length=0.26, top="#a5473a", bottom="women jeans", shoes="shoes05", backpack="#4a3540", tint=["#a5473a", "#3f6f8f", "#d9d4c7", "#53684a", "#8a5a83"]),
+        suit="male_casualsuit03", wear="tunic", length=0.26, top="#a5473a", bottom="women jeans", shoes="shoes01", shoe_colour="#c4b8a2", backpack="#4a3540", tint=["#a5473a", "#3f6f8f", "#d9d4c7", "#53684a", "#8a5a83"]),
     # Long loose kameez with a hijab, glasses.
     "student_f4": dict(arms=0, tall=1.63,
         macro=woman(weight=0.52, height=0.5), skin="#c4926d", texture="young_asian_female", hair=None, brows="eyebrow011", glasses=True, hijab="#d9cbb8",
@@ -70,11 +71,11 @@ PEOPLE = {
         macro=man(age=0.6, weight=0.56, muscle=0.6, height=0.62), skin="#96653f", texture="middleage_caucasian_male", hair="short04", brows="eyebrow002", moustache=1.0, stubble=0.45, cap="peak", cap_colour="#1f2a40",
         targets={"nose/nose-scale-vert-incr": 0.3, "nose/nose-width3-incr": 0.3, "head/head-rectangular": 0.45, "chin/chin-width-incr": 0.4, "cheek/*-cheek-bones-incr": 0.2},
         suit="male_casualsuit01", wear="uniform", top="#7d93b0", trousers="#222b3d", shoes="shoes03", tint=["#7d93b0"]),
-    # Cafe worker: white T-shirt, apron, cap.
+    # Cafe worker: navy shirt, cap and apron, no lettering.
     "cafe": dict(arms=4, tall=1.69,
-        macro=man(age=0.52, weight=0.52, height=0.48), skin="#a8744c", texture="young_caucasian_male", hair="short01", brows="eyebrow001", stubble=0.55, cap="peak", cap_colour="#5a2a2a", apron="#5a2a2a",
+        macro=man(age=0.52, weight=0.52, height=0.48), skin="#a8744c", texture="young_caucasian_male", hair="short01", brows="eyebrow001", stubble=0.55, cap="peak", cap_colour="#1f2a44", apron="#1c263e",
         targets={"nose/nose-point-down": 0.25, "head/head-round": 0.25, "chin/chin-prominent-incr": 0.2, "eyes/*-eye-scale-decr": 0.12, "mouth/mouth-scale-horiz-decr": 0.15},
-        suit="male_casualsuit06", wear="tee", top="#e6e3da", bottom="black jeans", shoes="shoes04", tint=["#e6e3da", "#c9cfd4"]),
+        suit="male_casualsuit06", wear="tee", top="#1f2a44", bottom="black jeans", shoes="shoes04", tint=["#1f2a44"]),
     # Gardener: worn shalwar kameez, white beard, topi, cloth on the shoulder.
     "gardener": dict(arms=2, tall=1.66,
         macro=man(age=0.78, weight=0.4, muscle=0.45, height=0.46), skin="#85573a", texture="old_caucasian_male", hair="short04", hair_colour=(0.42, 0.41, 0.39), beard=1.0, beard_colour=(0.42, 0.41, 0.39), brows="eyebrow003", cap="topi",

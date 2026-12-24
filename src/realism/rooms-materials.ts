@@ -3,6 +3,7 @@ import { air, NOISE_GLSL } from './atmosphere';
 import { sharedMaterial } from './world';
 import { ROOM_STYLES } from './rooms-style';
 import type { Levels } from './rooms-light';
+import { fileUrl } from '../world/packed';
 
 /**
  * Shaders of the room shells. They carry their own light (baked per vertex, see
@@ -28,11 +29,13 @@ export const roomUniforms = {
 };
 const FEET = roomUniforms.uFeet.value.length;
 
-export function setRoomLevels(l: Levels): void {
-  roomUniforms.uPanel.value.setRGB(1, 0.985, 0.955).multiplyScalar(l.panel);
-  roomUniforms.uDayL.value.setRGB(...l.day);
-  roomUniforms.uSunL.value.setRGB(...l.sun);
-  roomUniforms.uEmit.value = l.emit;
+/** `seen` = share of the light that reaches the viewer's eye, see `seenFromOutside`. */
+export function setRoomLevels(l: Levels, seen = 1): void {
+  const lamps = l.panel * seen;
+  roomUniforms.uPanel.value.setRGB(1, 0.985, 0.955).multiplyScalar(lamps);
+  roomUniforms.uDayL.value.setRGB(...l.day).multiplyScalar(seen);
+  roomUniforms.uSunL.value.setRGB(...l.sun).multiplyScalar(seen);
+  roomUniforms.uEmit.value = l.emit * seen;
   roomUniforms.uOutside.value = l.outside;
 }
 
@@ -167,7 +170,7 @@ const textures = new Map<string, THREE.Texture>();
 function texture(name: string, colour: boolean, aniso: number): THREE.Texture {
   let t = textures.get(name);
   if (!t) {
-    t = loader.load(`/world/tex/room-${name}.webp`);
+    t = loader.load(fileUrl(`world/tex/room-${name}.webp`));
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = aniso;
     if (colour) t.colorSpace = THREE.SRGBColorSpace;
@@ -261,10 +264,13 @@ void main() {
   // Sides without a wall (a corridor running into the hall) have no edge to darken.
   vec4 edge = vec4(p.x, size.x - p.x, p.y, size.y - p.y);
   for (int i = 0; i < 4; i++) if (hasSide(vMore.w, i)) edge[i] += 50.0;
+  // A hall behind a glass front: the glass is an edge too. It stands clear metres from the start of the shared space.
+  if (front == 0 && clear > 0.0) edge.x = p.x - clear;
   d = min(min(edge.x, edge.y), min(edge.z, edge.w));
   if (uLines.y > 0.0) {
-    line = falling(uLines.y * 0.5, uLines.y * 0.5 + fine, abs(d - uLines.x)) + falling(uLines.w * 0.5, uLines.w * 0.5 + fine, abs(d - uLines.z));
-    float strip = falling(uStrip.y * 0.5, uStrip.y * 0.5 + fine, abs(d - uStrip.x));
+    // A width of 0 means no second line or no strip, not a hairline at the wall.
+    line = falling(uLines.y * 0.5, uLines.y * 0.5 + fine, abs(d - uLines.x)) + falling(uLines.w * 0.5, uLines.w * 0.5 + fine, abs(d - uLines.z)) * step(0.001, uLines.w);
+    float strip = falling(uStrip.y * 0.5, uStrip.y * 0.5 + fine, abs(d - uStrip.x)) * step(0.001, uStrip.y);
     col = mix(col, uStripColor * (0.9 + 0.2 * g.g), strip);
   }
   if (uStar > 0.0) {
@@ -445,7 +451,12 @@ void main() {
     vec2 q = vec2(s / 0.6, h / 0.3), f = fract(q), e = min(f, 1.0 - f) * vec2(0.6, 0.3);
     float fine = texture2D(uGrunge, vec2(s * 0.09 + floor(q.x) * 0.37, h * 3.1)).r, wide = texture2D(uGrunge, vec2(s * 0.05, h * 1.3)).g;
     float below = step(h, low.w), detail = falling(0.01, 0.05, px);
-    col = mix(up.rgb * (0.97 + 0.05 * wide), low.rgb * (0.62 + 0.62 * mix(0.5, fine, 0.35 + 0.65 * detail) + 0.18 * wide), below);
+    // Stripes 1 to 4 cm high, each with its own blue; far away only their average is left.
+    float r = h * 50.0 + 0.2 * sin(h * 131.0), k = floor(r), soft = clamp(px * 75.0, 0.12, 1.0);
+    float tone = mix(nHash(vec2(k, 7.0)), nHash(vec2(k + 1.0, 7.0)), smoothstep(1.0 - soft, 1.0, r - k));
+    tone = mix(0.5, clamp(tone + 0.3 * (fine - 0.5), 0.0, 1.0), falling(0.006, 0.022, px));
+    vec3 stripes = low.rgb * mix(vec3(0.31, 0.445, 0.737), vec3(1.45), tone);
+    col = mix(up.rgb * (0.94 + 0.05 * wide + 0.06 * mix(0.5, fine, detail)), stripes, below);
     float line = min(abs(h - low.w), abs(h - (H - 0.16)));
     if (line < 0.055) {
       float y = (abs(h - low.w) < 0.055 ? h - low.w : h - H + 0.16) / 0.055, x = s / 0.2;
@@ -456,7 +467,7 @@ void main() {
       col = mix(tile, vec3(0.05, 0.1, 0.42), flower * detail);
       col = mix(col, vec3(0.2, 0.42, 0.75), smoothstep(0.86, 0.94, abs(y)));
     }
-    col = mix(col, vec3(0.66, 0.68, 0.68), falling(0.0012, 0.0012 + px, min(e.x, e.y)) * falling(0.08, 0.3, px / 0.3) * 0.8);
+    col = mix(col, vec3(0.66, 0.68, 0.68), falling(0.0012, 0.0012 + px, min(e.x, e.y)) * falling(0.08, 0.3, px / 0.3) * 0.35);
     gloss = 0.9;
   } else {
     // Turquoise frieze: pointed niches in a row, dark blue behind.
@@ -568,7 +579,7 @@ void main() {
   ${TAIL}
 }`;
 
-/** Clear glass with a frosted band; aBox = across, height, width, height; drawn see-through. */
+/** Clear glass with a frosted band; aBox = across, height, width, height; aInfo.x 1 all frosted, 3 tinted front, 4 the same without the band; drawn see-through. */
 const GLASS = `
 uniform sampler2D uGrunge;
 ${HEAD}
@@ -576,16 +587,17 @@ void main() {
   float h = vBox.y, px = fwidth(h) + 0.001; int kind = int(vInfo.x + 0.5);
   float c = abs(dot(normalize(vP - vEye), normalize(vN)));
   float f = 0.045 + 0.8 * grazing(c);
-  float frost = kind == 1 ? 1.0 : smoothstep(0.62 - px, 0.62 + px, h) * falling(1.5 - px, 1.5 + px, h);
+  float lo = kind == 3 ? 0.5 : 0.62, hi = kind == 3 ? 1.42 : 1.5;
+  float frost = kind == 1 ? 1.0 : kind == 4 ? 0.0 : smoothstep(lo - px, lo + px, h) * falling(hi - px, hi + px, h);
   // Thin clear lines cut into the frosted film.
-  if (kind == 0 || kind == 3) frost *= 1.0 - falling(0.006, 0.006 + px, abs(h - 1.4)) - falling(0.006, 0.006 + px, abs(h - 0.72));
+  if (kind == 0) frost *= 1.0 - falling(0.006, 0.006 + px, abs(h - 1.4)) - falling(0.006, 0.006 + px, abs(h - 0.72));
   vec3 mirror = uPanel * 0.65 + uDayL * 0.3;
   vec3 film = vec3(0.74, 0.78, 0.77) * lit() * 1.05;
   float a = clamp(max(f, frost * 0.78) + 0.05, 0.0, 1.0);
-  if (kind == 3) { // dark tinted front
+  if (kind > 2) { // slightly tinted front with large grey panels
     mirror = mix(vec3(0.02, 0.028, 0.03), mirror, f);
-    film *= 0.42;
-    a = max(a, 0.5);
+    film *= 0.62;
+    a = max(max(f, 0.34), frost * 0.93);
   }
   gl_FragColor = vec4(mix(mirror, film, frost), a);
   ${TAIL}
@@ -731,7 +743,7 @@ export function roomSamples(aniso: number): THREE.Group {
   const group = new THREE.Group(),
     shape = new THREE.BufferGeometry();
   for (const material of [
-    m.floor(Object.keys(ROOM_STYLES.floors)[0]!),
+    ...Object.keys(ROOM_STYLES.floors).map(m.floor),
     m.ceiling('#ffffff'),
     m.sign(new THREE.Texture()),
     m.wall,

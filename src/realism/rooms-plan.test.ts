@@ -5,6 +5,7 @@ import { loadCampus } from '../world/campus-loader';
 import { interiorLayouts } from '../world/interiors';
 import {
   lightCentres,
+  picturesOn,
   planFloor,
   SIDES,
   wallGaps,
@@ -48,9 +49,10 @@ describe('room styles', () => {
 });
 
 describe('cells', () => {
-  test('all 140 rooms, one hall per floor and one entrance per door', () => {
+  test('all 139 rooms with walls, one hall per floor and one entrance per door', () => {
     const all = floors.flatMap((f) => f.cells);
-    expect(all.filter((c) => c.room)).toHaveLength(140);
+    // The 140th is only a corner of a hall behind boards.
+    expect(all.filter((c) => c.room)).toHaveLength(139);
     expect(all.filter((c) => c.kind === 'hall')).toHaveLength(
       floors.length - 1, // the hall of the block signed B reaches through both floors
     );
@@ -144,6 +146,52 @@ describe('cells', () => {
       expect(gap[1]).toBeCloseTo(first.corridors![i]!.v1, 3);
     });
   });
+});
+
+test('rows of prints fill the free corridor walls and leave room for door plates', () => {
+  const row = ROOM_STYLES.prints.F!;
+  for (const floorId of row.floors) {
+    const { layout, floor, cells } = floors.find(
+      (f) => f.layout.buildingId === 'F' && f.floor.floorId === floorId,
+    )!;
+    const corridors = cells.filter((c) => c.kind === 'corridor');
+    let count = 0;
+    for (const c of corridors)
+      for (const name of SIDES) {
+        const hung = picturesOn(layout.buildingId, floor.floorId, c, name);
+        count += hung.length;
+        if (!row.sides.includes(name) || c.sides[name].open)
+          expect(hung).toEqual([]);
+        hung.forEach((p, i) => {
+          if (i) expect(p.a, `${c.id} ${name}`).toBeGreaterThan(hung[i - 1]!.b);
+          for (const o of c.sides[name].openings)
+            expect(
+              o.kind === 'glazing' || o.kind === 'window'
+                ? o.a > p.b || o.b < p.a
+                : o.a > p.b + 1.2 || o.b < p.a - 1.2,
+              `${c.id} ${name} at ${p.s}`,
+            ).toBe(true);
+        });
+      }
+    expect(count, floorId).toBeGreaterThan(5);
+  }
+});
+
+test('an inlay line or strip that is not wanted has zeros, and the others fit the corridor', () => {
+  for (const [name, f] of Object.entries(ROOM_STYLES.floors)) {
+    // Distance and width come together; the first line switches all of them on.
+    if (!f.lines[1])
+      expect([...f.lines, ...f.strip], name).toEqual([0, 0, 0, 0, 0, 0]);
+    if (!f.lines[3]) expect(f.lines[2], name).toBe(0);
+    if (!f.strip[1]) expect(f.strip[0], name).toBe(0);
+  }
+  const { lines, strip } =
+    ROOM_STYLES.floors[cellStyleOf('F', 'corridor').floor]!;
+  expect(lines[3]).toBe(0);
+  expect(strip[1]).toBe(0);
+  expect(lines[0] + lines[1]).toBeLessThan(
+    campus.meta.defaults.corridorWidth / 4,
+  );
 });
 
 test('window and light rows are symmetric and keep clear of the board', () => {

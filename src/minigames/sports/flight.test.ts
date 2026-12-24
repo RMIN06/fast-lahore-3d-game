@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import cafe from '../../../public/world/cafe.json';
 import south from '../../../public/world/south.json';
+import southDetails from '../../../data/details/south.json';
 import type { Venue } from '../venue';
 import type { Vec3 } from '../types';
 import { BALLS, Flight, STEP, Ticker, meetHeight, solveLaunch } from './flight';
@@ -160,8 +161,11 @@ describe('courts stand where the campus draws them', () => {
     );
   test('stumps', () => {
     const c = cricketCourt(venue);
-    expect(drawn(point(c, c.length / 2, 0), 0.9)).toBe(true);
-    expect(drawn(point(c, -c.length / 2, 0), 0.9)).toBe(true);
+    // Stumps at one end; at the other a concrete block is the wicket.
+    const ends = [1, -1].map((s) => point(c, (s * c.length) / 2, 0));
+    expect(ends.filter((p) => drawn(p, 0.9))).toHaveLength(1);
+    const block = southDetails.cricket.block.size[2]!;
+    expect(ends.filter((p) => drawn(p, block))).toHaveLength(1);
     // Every direction has a boundary, none silly.
     for (let a = 0; a < 6.3; a += 0.4) {
       const d = toEdge(c, c.length / 2, 0, Math.cos(a), Math.sin(a));

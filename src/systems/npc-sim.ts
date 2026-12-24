@@ -1,7 +1,9 @@
 import type { Crowd, CrowdAgent, NavMeshQuery } from 'recast-navigation';
 import { cafeFloor } from './npc-cafe';
 import type { CafeFloor } from './npc-cafe';
-import { entryGates, planDay, WALK_SPEED } from './npc';
+import { prayerPlaces } from './npc-prayer';
+import type { PrayerPlace } from './npc-prayer';
+import { entryGates, lunchSpots, planDay, WALK_SPEED } from './npc';
 import type { Activity, NpcDay, NpcWorldInfo, Vec3 } from './npc';
 
 // M9 NPC simulation. The nearest NPCs (≤ ACTIVE_CAP) are DetourCrowd agents
@@ -66,6 +68,10 @@ const STRETCH = 18;
 const STRETCH_LEFT = 6;
 /** For less than this one does not walk to a prayer any more (minutes). */
 const SHORT_PRAYER = 4;
+/** A mat with the player this near to where one stands on it is taken (m) … */
+const MAT_TAKEN = 0.6,
+  /** … which someone on the way there sees from here. */
+  MAT_SEEN = 4;
 /** A corner between two tables is passed this closely (m). */
 const TURN_LEFT = 0.55;
 const HALF_EXTENTS = { x: 2, y: 1.5, z: 2 };
@@ -137,11 +143,18 @@ export class NpcSim {
   elapsed = 0;
   readonly stats = { stuck: 0, pathFailures: 0, maxActive: 0, yields: 0 };
   private readonly queues = new Map<'cafe' | 'library', string[]>();
+  /** Length of the way between two places (m); Infinity where there is none. */
   private readonly walks = new Map<string, number>();
+  private readonly pavedAt = new Map<string, boolean>();
   private observerAgent?: CrowdAgent;
   private cafe?: CafeFloor | undefined;
+  /** The queue already begins at the cafe's own counter. */
+  private counted = false;
+  private mats?: PrayerPlace[];
   /** Clock at the last update, to notice when the time is changed. */
   private lastMinutes?: number;
+  /** Where the player is. */
+  private observer?: Vec3;
 
   constructor(
     private readonly query: NavMeshQuery,
@@ -172,6 +185,27 @@ export class NpcSim {
     });
   }
 
+  /** The prayer places whose mats have a way from the gate to them and back. */
+  private findMats(): PrayerPlace[] {
+    const gate = entryGates(this.info.campus)[0]?.position;
+    if (!gate) return [];
+    // One long way per place; from its first mat to the others it is not far.
+    let known: Vec3 | undefined;
+    return prayerPlaces(this.info, (feet) => {
+      const floor = this.snap(feet);
+      if (dist2(floor, feet) > CHAIR_OFF_FLOOR) return false;
+      const close =
+        known &&
+        Math.abs(known[1] - floor[1]) < 0.5 &&
+        dist2(known, floor) < 20;
+      const from = close ? known! : this.snap(gate);
+      if (!this.findPath(from, floor) || !this.findPath(floor, from))
+        return false;
+      known = floor;
+      return true;
+    });
+  }
+
   /** Real seconds in one game minute: 1 on a fast day, 60 on Lahore time. */
   private minute = 1;
   private raining = false;
@@ -180,7 +214,6 @@ export class NpcSim {
   setMinute(seconds: number) {
     if (seconds === this.minute) return;
     this.minute = seconds;
-    this.walks.clear();
     this.day = -1;
   }
   private get walkPerMinute() {
@@ -190,15 +223,39 @@ export class NpcSim {
     return this.minute > 10;
   }
 
+  /**
+   * The first plan of a day needs some 2,000 ways across the campus: seconds of work.
+   * This finds them in small steps beforehand, and plans the day `now` tells.
+   */
+  *prepare(
+    now: () => { day: number; minuteSeconds: number },
+  ): Generator<undefined, void> {
+    const gate = entryGates(this.info.campus)[0]?.position;
+    for (const spot of gate ? lunchSpots(this.info.campus) : []) {
+      if (Number.isFinite(this.travel(gate!, spot))) this.travel(spot, gate!);
+      yield;
+      this.paved(spot);
+      yield;
+    }
+    this.cafe ??= this.findCafe();
+    yield;
+    this.mats ??= this.findMats();
+    yield;
+    const { day, minuteSeconds } = now();
+    this.setMinute(minuteSeconds);
+    if (day !== this.day) this.setDay(day);
+  }
+
   /** Start a new day's plans (also called at midnight). */
   setDay(day: number) {
     for (const npc of this.npcs) this.deactivate(npc);
     this.day = day;
     this.lastMinutes = undefined;
     this.queues.clear();
-    if (!this.cafe) {
-      this.cafe = this.findCafe();
+    if (!this.counted) {
+      this.cafe ??= this.findCafe();
       if (this.cafe) {
+        this.counted = true;
         // The counter does not stand in the middle of the room.
         const { position, yaw } = this.cafe.counter;
         const cafe: Counter = {
@@ -208,12 +265,15 @@ export class NpcSim {
         this.counters = { ...this.counters, cafe };
       }
     }
+    this.mats ??= this.findMats();
     this.npcs = planDay(
       {
         ...this.info,
         travel: this.travel,
+        paved: this.paved,
         minute: this.minute,
         cafe: this.cafe,
+        prayerPlaces: this.mats,
       },
       day,
     ).map((plan) => ({
@@ -271,13 +331,24 @@ export class NpcSim {
   /** Walking time between two places (rooms, gates), remembered per pair. */
   private readonly travel = (from: Vec3, to: Vec3): number => {
     const key = `${from.join()}|${to.join()}`;
-    let minutes = this.walks.get(key);
-    if (minutes === undefined) {
+    let metres = this.walks.get(key);
+    if (metres === undefined) {
       const path = this.findPath(this.snap(from), this.snap(to));
-      minutes = path ? pathLength(path) / this.walkPerMinute : Infinity;
-      this.walks.set(key, minutes);
+      metres = path ? pathLength(path) : Infinity;
+      this.walks.set(key, metres);
     }
-    return minutes;
+    return metres / this.walkPerMinute;
+  };
+
+  /** Is this spot on a path or terrace? Remembered as well. */
+  private readonly paved = (at: Vec3): boolean => {
+    const key = at.join();
+    let paved = this.pavedAt.get(key);
+    if (paved === undefined) {
+      paved = this.info.paved?.(at) ?? false;
+      this.pavedAt.set(key, paved);
+    }
+    return paved;
   };
 
   private startLeg(npc: NpcState, target: Vec3) {
@@ -363,20 +434,30 @@ export class NpcSim {
   /** What someone does at this point of the day, under a roof when it rains. */
   private activity(npc: NpcState, index = npc.index): Activity | undefined {
     const a = npc.day.activities[index];
-    return a?.dry && this.raining ? { ...a, ...a.dry } : a;
+    if (!a?.dry || !this.raining) return a;
+    // Nobody looks the way of a mat or chair that is out in the rain.
+    return { ...a, yaw: undefined, ...a.dry };
   }
 
   /** Rain sends everybody under the open sky to a room, and lets them out again afterwards. */
   setRain(raining: boolean) {
     if (raining === this.raining) return;
     this.raining = raining;
-    for (const npc of this.npcs)
-      if (
-        (npc.status === 'dwell' || npc.status === 'travel') &&
-        npc.day.activities[npc.index]?.dry &&
-        !npc.queue
-      )
-        this.startLeg(npc, this.activity(npc)!.position);
+    const minutes = this.lastMinutes ?? -Infinity;
+    for (const npc of this.npcs) {
+      if ((npc.status !== 'dwell' && npc.status !== 'travel') || npc.queue)
+        continue;
+      const { activities } = npc.day;
+      const now = activities[npc.index];
+      if (now?.dry) {
+        // For the last minute of a prayer nobody walks out to the mats.
+        if (now.prayer && !raining && this.missed(npc, now, minutes))
+          this.nextActivity(npc, minutes);
+        else this.startLeg(npc, this.activity(npc)!.position);
+      } else if (npc.status === 'dwell' && activities[npc.index + 1]?.dry)
+        // The way to what comes next is another one now.
+        this.planDeparture(npc, minutes);
+    }
   }
 
   /** First stop of an activity: the end of the queue, or the place itself. */
@@ -387,8 +468,21 @@ export class NpcSim {
       : activity.position;
   }
 
-  /** Would the prayer be over, or nearly, by the time one gets there? */
+  /** Does the player stand on the mat of this prayer? */
+  private taken(prayer: Activity) {
+    const at = this.observer;
+    return (
+      at !== undefined &&
+      prayer.prayer !== undefined &&
+      !(prayer.dry && this.raining) &&
+      Math.abs(at[1] - prayer.position[1]) < 1 &&
+      dist2(at, prayer.position) < MAT_TAKEN
+    );
+  }
+
+  /** Is the mat taken, or the prayer over, or nearly, by the time one gets there? */
   private missed(npc: NpcState, prayer: Activity, minutes: number) {
+    if (this.taken(prayer)) return true;
     const path = this.findPath(npc.position, this.snap(prayer.position));
     return (
       path !== undefined &&
@@ -631,6 +725,7 @@ export class NpcSim {
       Math.abs(minutes - this.lastMinutes) > WARM_START_MINUTES;
     if (clock.day !== this.day || jumped) this.setDay(clock.day);
     this.lastMinutes = minutes;
+    this.observer = observer;
     this.elapsed += dt;
 
     for (const npc of this.npcs) {
@@ -662,6 +757,16 @@ export class NpcSim {
         npc.queue && this.queues.get(npc.queue.counter)?.[0] === plan.id;
       if (first) npc.servedAt ??= minutes;
       if (npc.status === 'travel') {
+        const goal = plan.activities[npc.index];
+        if (
+          goal?.prayer &&
+          dist2(npc.position, goal.position) < MAT_SEEN &&
+          this.taken(goal)
+        ) {
+          // The player was quicker: leave the mat to them.
+          this.nextActivity(npc, minutes);
+          continue;
+        }
         this.setPace(npc, minutes);
         if (npc.agent) {
           const p = v3(npc.agent.position());
@@ -848,6 +953,13 @@ export class NpcSim {
   /** Does the NPC sit on a chair of the room, so that no stool has to be drawn? */
   onChair(npc: NpcState) {
     return this.sitting(npc) && this.activity(npc)?.yaw !== undefined;
+  }
+
+  /** The prayer someone takes part in, on a mat and not sheltering from the rain. */
+  praying(npc: NpcState): Activity['prayer'] {
+    if (npc.status !== 'dwell') return undefined;
+    const activity = npc.day.activities[npc.index];
+    return activity?.dry && this.raining ? undefined : activity?.prayer;
   }
 
   /** Is the NPC sitting (dwelling at a seated activity)? */

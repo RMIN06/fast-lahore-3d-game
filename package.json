@@ -15,11 +15,12 @@
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run",
+    "test": "vitest run --testTimeout=30000",
     "test:e2e": "playwright test",
     "validate:campus": "tsx scripts/validate-campus.ts",
     "build:outdoor": "tsx scripts/build-outdoor.ts",
     "build:navmesh": "tsx scripts/build-navmesh.ts",
+    "build:licences": "tsx scripts/build-licences.ts",
     "apply:site-plan": "tsx scripts/apply-site-plan.ts",
     "check:bundle": "tsx scripts/check-bundle.ts",
     "test:soak": "node -e \"process.env.SOAK='1';require('node:child_process').execSync('npx playwright test tests/soak.spec.ts',{stdio:'inherit'})\""

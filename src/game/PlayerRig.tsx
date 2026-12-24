@@ -3,6 +3,7 @@ import { presetOf } from '../systems/presets';
 import { useFrame, useThree } from '@react-three/fiber';
 import type { PerspectiveCamera } from 'three';
 import type { MotionInput } from '../realism/people-motion';
+import { OPEN_END } from '../realism/people-prayer';
 import { CharacterRig } from '../world/character-mesh';
 import { CharacterAnimator, proportions } from '../systems/character';
 import type RAPIER from '@dimforge/rapier3d-compat';
@@ -44,6 +45,7 @@ import {
 import type { Interactable } from '../systems/interaction';
 import { SEATING } from '../systems/fixtures';
 import type { Fixture } from '../systems/fixtures';
+import { feetOnMat } from '../systems/npc-prayer';
 import { npcFeet } from '../state/npc-store';
 import { extras } from '../state/extras-store';
 import {
@@ -497,7 +499,8 @@ export function PlayerRig() {
     } else if (current === 'first') bodyYaw.current = look.current.yaw;
     const seat = useTaskStore.getState().seated;
     if (seat) bodyYaw.current = seat.yaw;
-    const action = seat ? 'sit' : state.animAction;
+    const praying = seat?.kind === 'prayer';
+    const action = praying ? undefined : seat ? 'sit' : state.animAction;
     if (action === 'kick' || action === 'swing') state.requestAction(undefined);
     const dt = Math.min(delta, 0.1);
     animator.update({
@@ -509,6 +512,10 @@ export function PlayerRig() {
     motion.state = animator.state;
     motion.distance = moved;
     motion.dt = dt;
+    motion.activity = praying ? 'pray' : 'none';
+    motion.prayed = praying ? (motion.prayed ?? 0) + dt : 0;
+    motion.prayer = OPEN_END;
+    character.shoesOff = praying;
     character.move(motion);
     character.group.position.set(feet[0], feet[1], feet[2]);
     character.group.rotation.y = bodyYaw.current;
@@ -584,7 +591,9 @@ export function PlayerRig() {
         } else if (t.engine.use(f.fixture!)) t.bump();
         else if (SEATING.includes(f.fixture!.kind)) {
           const seatAt: Fixture = f.fixture!;
-          s.player.teleport(seatAt.position);
+          s.player.teleport(
+            seatAt.kind === 'prayer' ? feetOnMat(seatAt) : seatAt.position,
+          );
           look.current = { yaw: seatAt.yaw, pitch: look.current.pitch };
           bodyYaw.current = seatAt.yaw;
           lastFeet.current = undefined;

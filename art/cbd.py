@@ -258,7 +258,9 @@ class Site:
         """Hedges, rows and single plants listed in a details file."""
         for h in spec.get("hedges", ()):
             self.hedge(h["kind"], h["from"], h["to"], h.get("s", 1.0), h=h.get("h", 0.9))
+        self.rows = []  # place in the plant list where each row starts
         for h in spec.get("rows", ()):
+            self.rows.append(len(self.out["plants"]))
             self.row(h["kinds"], h["from"], h["to"], h["step"], h.get("jitter", 0.15), h.get("s", (0.85, 1.2)), h.get("y", 0.03))
         for h in spec.get("trees", ()):
             self.plant(h["kind"], *h["at"], h.get("s"), h.get("r"), h.get("y", 0.0))
@@ -287,9 +289,9 @@ def sign(site, cell, w, h, m, atlas):
 PLAIN = {"maroon": "#6e2028", "blue": "#1b4fb0", "cloth": "#e4dccb", "terracotta": "#b4603f", "white": "#e9e8e2", "line_red": "#b03c36", "cream": "#eae2cf",
          "wood": "#6e4a32", "rubber": "#1c1c1f", "net": "#e6e6e2", "line": "#dddcd2", "bench": "#2f6a5e", "canopy": "#2b6a55", "rust": "#7d4a30", "frame": "#231e1b",
          "cement": "#8f8b83", "cast": "#4f504c", "window": "#5c4a36",
-         # courtyard.py: prayer mats, dry leaves, flag
+         # courtyard.py: prayer mats, dry leaves
          "mat_rose": "#9c6a70", "mat_sage": "#5d7a66", "mat_plum": "#6f6685", "mat_pale": "#d3c7b2", "leaf_tan": "#93733f",
-         "leaf_brown": "#5f4229", "leaf_olive": "#77733a", "flag_green": "#0d5a35"}
+         "leaf_brown": "#5f4229", "leaf_olive": "#77733a"}
 
 
 def merge_plain():
