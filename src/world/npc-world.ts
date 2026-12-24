@@ -59,6 +59,15 @@ export function createNpcSim(
     const near = nearest(spot);
     if (!near.success || !near.nearestRef || !onPath(near.nearestRef))
       return false;
+    // Asked thousands of times for the plan of a day, about the same few slabs.
+    const known = reached.get(near.nearestRef);
+    if (known !== undefined) return known;
+    const answer = pavedAllTheWay(near);
+    reached.set(near.nearestRef, answer);
+    return answer;
+  };
+  const reached = new Map<number, boolean>();
+  const pavedAllTheWay = (near: ReturnType<typeof nearest>) => {
     const { success, polys } = query.findPath(
       start.nearestRef,
       near.nearestRef,

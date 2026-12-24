@@ -202,7 +202,13 @@ function meet(ctx: ActContext): ActWish | undefined {
   const heard = greetedAt.get(ctx.id);
   const called =
     heard && ctx.clock - heard.at < 1.5
-      ? ctx.neighbours.find((n) => n.id === heard.with && standing(n))
+      ? ctx.neighbours.find(
+          (n) =>
+            n.id === heard.with &&
+            standing(n) &&
+            // Not while they greet somebody else: nobody would take the hand.
+            (!ONCE.includes(n.act ?? '') || metBefore(ctx.id, n.id, ctx.clock)),
+        )
       : undefined;
   const id = called?.id ?? greets(ctx.id, peopleOf(ctx), ctx.clock);
   const friend = ctx.neighbours.find((n) => n.id === id);

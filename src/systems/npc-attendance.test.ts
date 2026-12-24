@@ -260,9 +260,12 @@ test(
       sim.update(0.1, { day: 0, minutes }, far);
       return sim.present.filter((n) => n.day.archetype === 'student').length;
     };
-    const lunch = sim.npcs.flatMap((n) =>
-      n.day.activities.filter((a) => a.kind === 'lunch').map((a) => a.label),
-    );
+    // People, not stays: friends visit each other and come back to their own circle.
+    const lunch = sim.npcs.flatMap((n) => [
+      ...new Set(
+        n.day.activities.filter((a) => a.kind === 'lunch').map((a) => a.label),
+      ),
+    ]);
     const places = new Map<string, number>();
     lunch.forEach((l) => places.set(l, (places.get(l) ?? 0) + 1));
     // The main cafe is the favourite, and nowhere takes everybody.

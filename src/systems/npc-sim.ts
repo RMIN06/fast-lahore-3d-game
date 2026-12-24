@@ -15,6 +15,8 @@ export const ACTIVE_CAP = 60;
 export const ACTIVE_RADIUS = 90;
 export { WALK_SPEED };
 /** Counter service per person, in game minutes (two staff, a quick order). */
+/** The mesh lies at most this far above the floor people sit or stand on (m). */
+const FLOOR_GAP = 0.15;
 const SERVICE_MINUTES = 0.5; // half a minute on Lahore time as well
 /**
  * In the cafe food has to be warmed and paid for. The staff take their time while
@@ -650,7 +652,9 @@ export class NpcSim {
     const { position } = activity;
     const d = dist2(npc.position, position);
     // The walking mesh is a few centimetres off the floor: too much for hands on a table.
-    const rise = position[1] - npc.position[1];
+    // More than that is a place planned on flat ground: a terrace stays under their feet.
+    const gap = position[1] - npc.position[1];
+    const rise = Math.abs(gap) < FLOOR_GAP ? gap : 0;
     if (d < 0.001 && Math.abs(rise) < 0.001) return;
     const k = Math.min(1, (WALK_SPEED * dt) / Math.max(d, Math.abs(rise)));
     npc.position = [
@@ -682,7 +686,8 @@ export class NpcSim {
   /** Hurry only while the rest of the way takes longer than the time left. */
   private setPace(npc: NpcState, minutes: number) {
     const left = dist2(npc.position, npc.target) * npc.detour;
-    const brisk = npc.brisk ?? 1;
+    // On a fast day the plans have no room for people who stroll.
+    const brisk = this.real ? (npc.brisk ?? 1) : 1;
     const late =
       npc.dueAt !== undefined &&
       minutes + left / (this.walkPerMinute * brisk) >

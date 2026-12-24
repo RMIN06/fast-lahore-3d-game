@@ -258,7 +258,9 @@ const BREAKS = [
   ] as const,
   /** Whoever begins at 10:00 comes this much earlier, first and last (minutes). */
   BEFORE_CLASS = [11, 22] as const,
-  BEFORE_CLASS_SHARE = 0.85;
+  BEFORE_CLASS_SHARE = 0.85,
+  /** Nobody goes out for less than this (minutes, with the way back into the class). */
+  SHORTEST_BREAK = 8;
 const JUMMAH = {
   from: 12 * 60 + 52,
   latest: 13 * 60 + 15,
@@ -1303,7 +1305,7 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
   ): Pick<Activity, 'position' | 'yaw'> => {
     const chair = place.spaceId === cafe.room.spaceId && list.shift();
     if (chair) return chair;
-    const position = free(() => place.spot(r));
+    const position = free(() => place.spot(r), friday ? 60 : 12);
     if (alone || place.sit || place.spaceId) return { position };
     // Lunch and evening have circles of their own.
     const when = list === chairs.lunch ? 'lunch' : 'evening';
@@ -1390,6 +1392,11 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
         if (k < 0 || dice() > share || (day === FRIDAY && from > 11 * 60))
           continue;
         const lesson = npc.activities[k]!;
+        // Not worth the way there and back.
+        const way = Math.max(
+          ...near.map((p) => walkMinutes(info, lesson.position, p.at)),
+        );
+        if (until - out - 2 * way < SHORTEST_BREAK) continue;
         const meeting = friends(`${until}`, out, until);
         if (meeting)
           npc.activities.splice(k, 1, { ...lesson, until: out }, meeting, {
@@ -1452,7 +1459,7 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
       if (ready + walkMinutes(info, place.at, second.room.anchor) < late)
         next = late;
       studies = false;
-      const position = free(() => place.spot(r));
+      const position = free(() => place.spot(r), friday ? 60 : 12);
       const until = from + between(r, 25, 60);
       meals.push({
         kind: 'lunch',
