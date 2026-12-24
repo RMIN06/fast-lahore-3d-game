@@ -995,6 +995,13 @@ export class NpcSim {
     return this.sitting(npc) && this.activity(npc)?.yaw !== undefined;
   }
 
+  /** What an NPC is busy with now, there where it is; undefined on the way. */
+  doing(npc: NpcState): Activity | undefined {
+    return npc.status === 'dwell' || npc.status === 'queue'
+      ? this.activity(npc)
+      : undefined;
+  }
+
   /** The prayer someone takes part in, on a mat and not sheltering from the rain. */
   praying(npc: NpcState): Activity['prayer'] {
     if (npc.status !== 'dwell') return undefined;
