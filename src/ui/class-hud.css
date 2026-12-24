@@ -14,7 +14,7 @@
   ) {
   display: none;
 }
-.playing-rush :is(.hud-task, .controls-hint) {
+.playing-rush :is(.hud-task, .controls-hint, .interact-prompt) {
   display: none;
 }
 /* Below the sign with the name of the place. */
