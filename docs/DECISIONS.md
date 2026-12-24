@@ -421,3 +421,12 @@
 - **On the fast day (one second per minute) only the prayer tree fills at Zuhr.** The way to the prayer rooms takes 65 to 280 game minutes there; nobody could have lunch as well. On Lahore time, the normal clock, the rooms have their rows.
 - **Prayer mats are 1.28 m long, like a real one for these bodies**, and every mat, also under the tree, is placed by a point 0.3 m from its foot end. Heels, knees, palms and forehead are on it; only the fingertips of the men reach 6 cm past it. Rows stay 1.34 m apart.
 - **From inside a block only its walls and roof are hidden** (`src/realism/shell.ts`). Porches, arcades, winding stairs and wings without rooms stay in the view through its doors; before, they jumped up when one stepped out.
+
+## M17 exact clicks — 2026-12-25
+
+- **A click counts at its own moment, not at the next picture.** `InputState` keeps the event's time stamp and the view; `frame()` puts both on the clock of the game. `take(action, keep)` gives `ago`, `yaw` and `pitch`, `released(action, keep)` also `held`. A game that goes from t to t + dt judges the press at t + dt - ago. `consume` and `isHeld` work as before.
+- **An early press may wait** (`keep`): the game asks only while it could use the press. An older press is dropped, so nothing from the run-up plays the ball.
+- **`Charger.fire` replaces `Charger.update`** game by game; the old one goes when the last game has moved over.
+- **Space belongs to the game when it places the player.** One it did not use is no jump afterwards.
+- **A game may set the player's speeds** (`Session.pace`, walking and Shift). Without it the campus speeds hold.
+- **`src/minigames/sports/robot.ts` plays games in unit tests** through the real input, with reaction time and errors that are the same at every frame rate. It is not in the published game.

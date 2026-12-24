@@ -38,6 +38,22 @@ export const DEFAULT_PLAYER: PlayerConfig = {
   snapDistance: 0,
 };
 
+/** Speeds a game gives the player (m/s). */
+export interface Pace {
+  walk: number;
+  sprint: number;
+}
+
+/** Speed the keys ask for: the game's own, else that of the campus. */
+export const speedOf = (
+  config: Pick<PlayerConfig, 'walkSpeed' | 'sprintSpeed'>,
+  sprint: boolean,
+  pace?: Pace,
+) =>
+  sprint
+    ? (pace?.sprint ?? config.sprintSpeed)
+    : (pace?.walk ?? config.walkSpeed);
+
 export interface MoveInput {
   /** -1..1 forward/back and right/left in the camera's frame. */
   forward: number;
@@ -46,6 +62,8 @@ export interface MoveInput {
   jump: boolean;
   /** Camera yaw: rotation about +Y; 0 faces -Z (north). */
   yaw: number;
+  /** Other speeds than those of the campus (a game). */
+  pace?: Pace | undefined;
 }
 
 export type Vec3 = [number, number, number];
@@ -118,7 +136,7 @@ export class PlayerController {
   step(dt: number, input: MoveInput): void {
     const c = this.config;
     const length = Math.hypot(input.forward, input.right);
-    const speed = input.sprint ? c.sprintSpeed : c.walkSpeed;
+    const speed = speedOf(c, input.sprint, input.pace);
     const f = length > 0 ? input.forward / length : 0,
       r = length > 0 ? input.right / length : 0;
     const sin = Math.sin(input.yaw),

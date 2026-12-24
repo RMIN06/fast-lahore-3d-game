@@ -2,6 +2,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import type { Camera, Group, WebGLRenderer } from 'three';
 import type { GamesTable } from '../systems/fixtures';
 import type { InputState } from '../systems/input-map';
+import type { Pace } from '../systems/player-controller';
 import type { Rapier, World } from '../systems/physics';
 import type { ClassroomHud } from './classroom/hud';
 import type { Venue } from './venue';
@@ -221,6 +222,11 @@ export interface Session {
   readonly freeMovement: boolean;
   /** The session drives the camera this frame. */
   readonly ownsCamera: boolean;
+  /**
+   * How fast the player runs in this game (m/s): without a key and with Shift.
+   * Left out: the walking and running speed of the campus.
+   */
+  readonly pace?: Pace | undefined;
 }
 
 export interface MiniGameDef {

@@ -330,6 +330,7 @@ describe('every mini-game runs headless, ends, and leaves nothing behind', () =>
           jump: false,
           yaw,
         });
+        input.frame((t + dt) * 1000, dt, { yaw, pitch: 0.35 });
         session.update(dt);
         statuses.add(hud.score);
       }

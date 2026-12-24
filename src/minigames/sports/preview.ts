@@ -323,6 +323,7 @@ if (game) {
   api.step = (seconds: number, script?: Script, dt = 1 / 60) => {
     for (let left = seconds; left > 1e-6; left -= dt) {
       script?.(session, input, t);
+      input.frame((t + Math.min(dt, left)) * 1000, Math.min(dt, left), me);
       session.update(Math.min(dt, left));
       t += Math.min(dt, left);
     }

@@ -135,6 +135,7 @@ export function MiniGameHost() {
           mode: request.mode,
           freeMovement: session.freeMovement,
           ownsCamera: session.ownsCamera,
+          pace: session.pace,
         },
       });
     }
@@ -148,13 +149,16 @@ export function MiniGameHost() {
     if (
       now &&
       (now.ownsCamera !== session.ownsCamera ||
-        now.freeMovement !== session.freeMovement)
+        now.freeMovement !== session.freeMovement ||
+        now.pace?.walk !== session.pace?.walk ||
+        now.pace?.sprint !== session.pace?.sprint)
     )
       useMiniGameStore.setState({
         active: {
           ...now,
           freeMovement: session.freeMovement,
           ownsCamera: session.ownsCamera,
+          pace: session.pace,
         },
       });
     const result = session.result();
