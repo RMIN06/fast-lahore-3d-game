@@ -25,13 +25,12 @@ export interface PrayerPlace {
 }
 
 /**
- * Where the feet stand, seen from the point a mat is placed by (m): the toes on its
- * edge, so that the forehead, 1.07 to 1.23 m ahead, comes down at the other end. Near
- * enough for sitsHere: the player does not get a taken mat.
+ * Where the feet stand, seen from the point a mat is placed by (m): the heels on its
+ * edge, 0.3 m behind that point, so that the forehead, 1.07 to 1.23 m ahead of the feet,
+ * comes down on the other end. Near enough for sitsHere: the player does not get a
+ * taken mat.
  */
 const FEET = 0.26;
-/** The mats under the tree are placed by their middle. */
-const FEET_TREE = 0.43;
 const TREE = 'prayer-tree';
 /** Mats in one row are this level with each other (m). */
 const SAME_ROW = 0.3;
@@ -52,8 +51,7 @@ const along = ({ position: [x, , z], yaw }: Seat): Vec2 => [
 ];
 
 /** Where someone who prays on this mat stands. */
-export const feetOnMat = (mat: Seat & { areaId?: string }): Vec3 =>
-  step(mat, -(mat.areaId === TREE ? FEET_TREE : FEET));
+export const feetOnMat = (mat: Seat): Vec3 => step(mat, -FEET);
 
 /** Whose place a mat is in. One that is not marked for women is used by men here (a guess for the one in F-1). */
 export function matFor(

@@ -817,7 +817,7 @@ function boardedCorner(ctx: Ctx) {
       place(
         ctx,
         'prayer',
-        depth - 1.15 - r * 1.34,
+        depth - 1.22 - r * 1.34,
         (i - (across - 1) / 2) * 0.76,
         'front',
         r * across + i,
@@ -860,7 +860,7 @@ function prayerRoom(ctx: Ctx) {
       for (const i of range(across))
         mat(
           qibla === 'front'
-            ? depth - 1.15 - r * 1.34
+            ? depth - 1.22 - r * 1.34
             : first + 0.7 + (rows - 1 - r) * 1.34,
           (i - (across - 1) / 2) * 0.76,
           r,
@@ -1161,7 +1161,7 @@ function prayerCorner(ctx: Ctx, depth: number, edge: number) {
       place(
         ctx,
         'prayer',
-        depth - 0.85 - r * 1.34,
+        depth - 0.62 - r * 1.34,
         edge - 0.45 - i * 0.76,
         qibla,
         r * 4 + i,
@@ -1170,7 +1170,7 @@ function prayerCorner(ctx: Ctx, depth: number, edge: number) {
         PRAYER_MATS.B![r]!,
       );
   for (const i of range(2))
-    put(ctx, 'screen_wood', depth - 3.05, edge - 0.72 - i * 1.4, 'front');
+    put(ctx, 'screen_wood', depth - 3.25, edge - 0.72 - i * 1.4, 'front');
   put(ctx, 'shoes', depth - 1.6, edge - 3.6, 'left', { turn: 0.2 });
 }
 
