@@ -135,6 +135,8 @@
 /* --- Lists ------------------------------------------------------------------ */
 .quran-card {
   display: grid;
+  /* A long name in it never makes the card wider than the phone. */
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: 8px;
   padding: 12px 14px;
