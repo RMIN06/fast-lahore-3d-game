@@ -159,9 +159,13 @@ test('walking, turning, menus, the phone and talks', async ({ page }) => {
     await reach(page, 'ArrowDown', turn);
     await expect(turn).toBeFocused();
     // In sight, not behind "Back", which stays at the lower edge.
-    const at = (await turn.boundingBox())!;
     const back = settings.getByRole('button', { name: 'Back' });
-    expect(at.y + at.height).toBeLessThan((await back.boundingBox())!.y);
+    await expect
+      .poll(async () => {
+        const at = (await turn.boundingBox())!;
+        return (await back.boundingBox())!.y - at.y - at.height;
+      })
+      .toBeGreaterThan(0);
     await press(page, 'Enter');
     await expect(turn).toBeChecked();
     await pageStill(page, 'after the arrows in the menus');
