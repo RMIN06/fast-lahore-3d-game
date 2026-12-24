@@ -267,6 +267,28 @@ for e in D["lawns"]["list"]:
     grass(pts_of(e))
 
 
+def slope_at_gate(e):
+    """Small concrete slope one goes up behind a gate: rows of (metres from the wall line into the campus, height)."""
+    g = next(g for g in campus["gates"] if g["id"] == e["gate"])
+    h = math.radians(g["heading"])
+    n, c = Vector((math.sin(h), -math.cos(h))), Vector(g["position"])
+    r, w = Vector((-n.y, n.x)), e["w"] / 2
+    at_ = lambda s, d: c + r * s + n * d
+    rows = [(d, y, [at_(s, d) for s in (-w, w)]) for d, y in e["rows"]]
+    for (d0, y0, (a, b)), (d1, y1, (f, q)) in zip(rows, rows[1:]):
+        v = [(p.x, -p.y, y) for p, y in ((a, y0), (b, y0), (q, y1), (f, y1))] + [(p.x, -p.y, -0.03) for p in (a, b, q, f)]
+        add("concrete_pale", v, [(3, 2, 1, 0) if (Vector(v[1]) - Vector(v[0])).cross(Vector(v[3]) - Vector(v[0])).z < 0 else (0, 1, 2, 3)])
+        add("concrete_pale", v, [(5, 6, 2, 1), (7, 4, 0, 3)])
+        k = max(1, math.ceil(abs(y1 - y0) / 0.02))
+        for i in range(k):  # flat strips to walk on, each as high as its middle
+            d, f_ = d0 + (d1 - d0) * i / k, d0 + (d1 - d0) * (i + 1) / k
+            if f_ > 0:
+                walk.append({"polygon": [[round(p.x, 2), round(p.y, 2)] for p in (at_(-w, d), at_(w, d), at_(w, f_), at_(-w, f_))], "y": round(y0 + (y1 - y0) * (i + 0.5) / k, 3)})
+
+
+slope_at_gate(D["slope"])
+
+
 def zigzag_walk(a, b, grey, red, y):
     """Two-colour walk. The joint follows whole pavers of the texture (0.2 x 0.1 m, every second course shifted by half)."""
     d = (b - a).normalized()

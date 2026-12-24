@@ -71,7 +71,7 @@ Each task: id, title, description, location anchor(s), time window, steps, compl
 - Play mini-games at the courts and grounds (below).
 - Pray at the Masjid; attend Jummah on Fridays.
 - Relax on lawn benches, wander the Highway path, people-watch.
-- Arrive by bike/car: enter via Gate-3 and park (Basement-2 student car parking, bike parking).
+- Arrive by bike/car: enter via Gate-3 (motorbikes) or Gate 2 (cars) and park (Basement-2 student car parking, bike parking).
 - Campus explorer: visit named landmarks (no rewards, just a checklist in the phone).
 
 ## 7. Mini-games (all session-only scoring)

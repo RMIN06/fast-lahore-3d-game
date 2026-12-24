@@ -279,7 +279,7 @@
     "confidence": "estimated"
   },
   "walkways": {
-    "note": "Raised concrete walkways with trees standing in them on both sides of the Highway, from the side wing of the block signed BLOCK B down to the Gate-3 road, as in the owner's road photos (set3-06, 14, 21). `z` is where a run starts and ends along the road edge, `w` its width at both ends, `out` metres from the road edge. Widths, numbers and exact places are guesses.",
+    "note": "Raised concrete walkways with trees standing in them on both sides of the Highway, from the side wing of the block signed BLOCK B down to the Gate 2 road, as in the owner's road photos (set3-06, 14, 21). `z` is where a run starts and ends along the road edge, `w` its width at both ends, `out` metres from the road edge. Widths, numbers and exact places are guesses.",
     "confidence": "placeholder",
     "seed": 41,
     "y": 0.24,
@@ -497,14 +497,24 @@
     "pier_height": 3.3,
     "leaf_height": 2.6,
     "signs": { "G5": "GATE 5", "G3": "GATE 3", "G2": "GATE 2" },
-    "open": [],
+    "open": ["G2"],
+    "open_note": "Leaves stand open and a striped barrier closes the way instead: Gate 2, for cars and faculty.",
     "moving": {
       "ids": ["G-MASJID"],
       "degrees": 95,
       "note": "exported as gate-<id>.glb so the game can swing the leaves"
     },
     "hinge_gap": 0.1,
-    "cabin": { "at": [9.6, -31.6], "size": [2.4, 2.2, 2.6] }
+    "cabin": { "at": [9.6, -31.6], "size": [2.4, 2.2, 2.6] },
+    "booths": [
+      {
+        "gate": "G2",
+        "note": "The satellite picture shows a small booth beside this gate; side and look are guesses. Metres along the wall (right of someone who comes in) and into the campus.",
+        "along": 5.5,
+        "in": 3.0,
+        "size": [1.9, 1.7, 2.45]
+      }
+    ]
   },
   "wall": {
     "confidence": "estimated",

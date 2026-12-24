@@ -96,7 +96,7 @@ test('realistic campus and the data view behind it stay within budget without br
     .getByRole('checkbox', { name: 'Campus data', exact: true })
     .check();
   await expect(page.getByTestId('campus-validation-status')).toHaveText(
-    /Site plan loaded · 6 blocks · 4 gates · 18 areas · \d+ warnings/,
+    /Site plan loaded · 6 blocks · 4 gates · 19 areas · \d+ warnings/,
   );
   console.log(
     'M3 renderer metrics:',

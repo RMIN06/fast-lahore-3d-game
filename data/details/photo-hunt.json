@@ -138,7 +138,7 @@
       "title": "Gate-3",
       "stand": {
         "ref": "gate:G3",
-        "aside": [-16, 4]
+        "aside": [-5.8, -8.8]
       },
       "look": {
         "ref": "gate:G3"

@@ -10,6 +10,12 @@
       "r": 11
     },
     {
+      "name": "Gate 2",
+      "x": 137.4,
+      "z": 137.5,
+      "r": 5
+    },
+    {
       "name": "Love Garden",
       "x": 9.5,
       "z": 32,
@@ -65,7 +71,8 @@
   ],
   "areas": {
     "highway": "Campus road",
-    "gate3-path": "Gate-3 path",
+    "gate2-road": "Gate 2 road",
+    "gate3-road": "Gate-3",
     "cricket-ground": "F-Block ground",
     "futsal": "Futsal court",
     "basketball": "Basketball court",

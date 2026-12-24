@@ -83,7 +83,7 @@ test('static colliders: one prism per footprint, oriented boxes along walls', ()
   );
   expect(
     colliders.filter((c) => c.id.startsWith('gate:')).map((c) => c.id),
-  ).toEqual(['gate:G3', 'gate:G5', 'gate:G-MASJID', 'gate:G2']);
+  ).toEqual(['gate:G2', 'gate:G5', 'gate:G-MASJID', 'gate:G3']);
   expect(prisms.map((p) => p.id)).toEqual(
     ['A', 'B', 'C', 'D', 'E', 'F'].map((id) => `building:${id}`),
   );

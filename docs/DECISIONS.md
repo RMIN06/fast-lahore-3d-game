@@ -426,3 +426,8 @@
 
 - **Arm wrestling is a game of beats** (`src/minigames/armwrestling`): one click when a ring closes round the hands pushes, holding the right button (or F) stops the other one's push and costs strength. After 35 seconds every push counts more, so that a round always ends. Robots in `rules.test.ts` keep the three opponents apart. Men wrestle with men, women with women, and nothing is at stake.
 - **The volleyball net is cut out of the picture during a cricket match** (`VOLLEYBALL_NET` in `sports/courts.ts`), like the drawn wicket; nothing has to be built twice.
+
+## M17 gates and shops — 2026-12-25
+
+- **Gate 2 and Gate-3 changed places** in `data/campus.json`, in the order of the list: Gate 2 comes first, because people's ways start from the first gate. The road from Gate 2 to the Highway has the id `gate2-road` now, the way in from Gate-3 is the new area `gate3-road`. Clock and saved games name neither.
+- **Gate 2 has a barrier instead of closed leaves** (`gates.open` in `data/details/north.json`); its leaves stand open on the street side, where nobody can walk into them. The player still cannot leave through it.

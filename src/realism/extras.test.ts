@@ -106,7 +106,7 @@ describe('things beside the roads', () => {
   });
 
   test('signs name blocks by their real letter and use plain words', () => {
-    const words = ['LIBRARY', 'CAFE', 'PARKING', 'GATE 3', 'GATE 5'];
+    const words = ['LIBRARY', 'CAFE', 'PARKING', 'GATE 2', 'GATE 3', 'GATE 5'];
     for (const post of details.signposts.list) {
       expect(
         extras.solids.some((s) => s.x === post.at[0] && s.z === post.at[1]),
