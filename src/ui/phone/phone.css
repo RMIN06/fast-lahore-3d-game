@@ -266,7 +266,19 @@
   color: var(--glaze-light);
   font: 600 14px var(--sign);
 }
-.games > h3:first-child {
+.games__jump {
+  display: flex;
+  gap: 6px;
+  margin: 2px 0 12px;
+}
+.phone .games__jump button {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  padding: 4px 2px;
+  font-size: 13px;
+}
+.games__jump + h3 {
   margin-top: 2px;
 }
 .games ul,

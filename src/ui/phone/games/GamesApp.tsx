@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { MINIGAMES } from '../../../minigames/registry';
 import type { MiniGameId, MiniGamesData } from '../../../minigames/schema';
 import { useAppStore } from '../../../state/app-store';
@@ -155,35 +155,51 @@ export function GamesApp() {
   useClockStore((s) => s.label); // the player may be somewhere else by now
   const { games } = minigameData();
   const mystery = PHONE_APPS.filter((a) => groupOf({ id: a.id }) === 'mystery');
+  const list = useRef<HTMLDivElement>(null);
+  const groups = GROUPS.map((group) => ({
+    ...group,
+    mine: games.filter((g) => groupOf(g) === group.id),
+    apps: group.id === 'mystery' ? mystery : [],
+  })).filter((g) => g.mine.length || g.apps.length);
+  const jump = (id: string) => {
+    const all = list.current,
+      to = all?.querySelector<HTMLElement>(`[data-group="${id}"]`),
+      view = all?.closest('.phone__app');
+    if (all && to && view) view.scrollTop = to.offsetTop - all.offsetTop;
+  };
   return (
-    <div className="games">
+    <div className="games" ref={list}>
+      <nav className="games__jump" aria-label="Kinds of games">
+        {groups.map((g) => (
+          <button
+            key={g.id}
+            data-testid={`jump-${g.id}`}
+            onClick={() => jump(g.id)}
+          >
+            {g.short}
+          </button>
+        ))}
+      </nav>
       <h3>On the phone</h3>
       <ul>
         {PHONE_GAMES.map((g) => (
           <OnPhone key={g.id} {...g} />
         ))}
       </ul>
-      {GROUPS.map((group) => {
-        const mine = games.filter((g) => groupOf(g) === group.id);
-        const apps = group.id === 'mystery' ? mystery : [];
-        if (!mine.length && !apps.length) return null;
-        return (
-          <section key={group.id} aria-label={group.title}>
-            <h3>{group.title}</h3>
-            <ul>
-              {apps.map((a) => (
-                <OnPhone key={a.id} {...a} />
-              ))}
-              {mine.map((g) => (
-                <PlaceGame key={g.id} game={g} />
-              ))}
-            </ul>
-          </section>
-        );
-      })}
-      <p className="panel__hint">
-        Esc leaves a game at any time. Results last for this visit only.
-      </p>
+      {groups.map((group) => (
+        <section key={group.id} aria-label={group.title} data-group={group.id}>
+          <h3>{group.title}</h3>
+          <ul>
+            {group.apps.map((a) => (
+              <OnPhone key={a.id} {...a} />
+            ))}
+            {group.mine.map((g) => (
+              <PlaceGame key={g.id} game={g} />
+            ))}
+          </ul>
+        </section>
+      ))}
+      <p className="panel__hint">Esc leaves a game at any time.</p>
     </div>
   );
 }
