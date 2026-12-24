@@ -6,8 +6,11 @@ import type { StartPlace } from './start-files';
 // connection is shared by dozens of files at once, and the walls outside the window wait
 // for the chairs of a room nobody has entered.
 
-/** Few at a time: enough to fill the line, and what comes next can still be chosen. */
-const AT_ONCE = 6;
+/**
+ * Few at a time, so that what comes next can still be chosen. With six the line stood still
+ * for seconds while the busy page took in what had arrived.
+ */
+const AT_ONCE = 12;
 
 interface Job {
   file: string;
