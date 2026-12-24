@@ -66,7 +66,7 @@ def fingers(c, side, curls, thumb=(20, 30), spread={}):
                 q = qmul(qmul(qaxis(across, np.full(n, sign * np.radians(thumb[0]) * j / 2)), qaxis(along, np.full(n, sign * np.radians(thumb[1])))), hand)
             else:
                 bend = np.radians(sum(curls[f][:j]))
-                q = qmul(qaxis(across, np.full(n, sign * bend)), hand)
+                q = qmul(qaxis(across, np.full(n, -sign * bend)), hand)  # into the palm
                 q = qmul(qaxis(out, np.full(n, np.radians(spread.get(f, 0)))), q)
             c.D[:, I[f"{f}_0{j}_{side}"]] = q
 

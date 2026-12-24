@@ -203,7 +203,43 @@ test('A whole group photo in the garden', async ({ page }) => {
     'selfie',
   );
   await take(page, '11-selfie');
-  console.log(`group photo: ${await fps(page)} FPS in the selfie`);
+  // The same view with and without them, by turns; then what their code takes.
+  await phase(page, 'ready');
+  const show = (visible: boolean) =>
+    page.evaluate((v) => {
+      const world = window.__groupPhoto as unknown as {
+        cast: { group: { visible: boolean } };
+      };
+      world.cast.group.visible = v;
+    }, visible);
+  const seen: string[] = [],
+    unseen: string[] = [];
+  for (let i = 0; i < 2; i += 1) {
+    await show(false);
+    unseen.push(await fps(page));
+    await show(true);
+    seen.push(await fps(page));
+  }
+  const spent = await page.evaluate(async () => {
+    const world = window.__groupPhoto as unknown as {
+      update: (...args: unknown[]) => void;
+    };
+    const { update } = world;
+    let sum = 0,
+      frames = 0;
+    world.update = (...args) => {
+      const t = performance.now();
+      update.apply(world, args);
+      sum += performance.now() - t;
+      frames += 1;
+    };
+    await new Promise((done) => setTimeout(done, 2000));
+    world.update = update;
+    return sum / frames;
+  });
+  console.log(
+    `group photo: selfie ${seen.join(', ')} FPS, without the friends ${unseen.join(', ')}; ${spent.toFixed(2)} ms a frame for their code`,
+  );
   await page.keyboard.press('KeyE');
   await expect(look).toBeVisible({ timeout: 15_000 });
   await page.keyboard.press('Digit4');
