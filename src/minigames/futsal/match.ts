@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import type { Mesh } from 'three';
 import type { Look } from '../../systems/input-map';
+import { aimWithMouse } from '../../state/mouse-lock';
 import { Charger } from '../kit';
 import type {
   MiniGameContext,
@@ -1872,6 +1873,7 @@ export class FutsalMatch implements Session {
         this.asking = undefined;
       }
       if (!this.asking) {
+        aimWithMouse(ctx);
         this.charger.reset(ctx.input);
         this.tally.kickoff = 0;
         this.lineUp();
