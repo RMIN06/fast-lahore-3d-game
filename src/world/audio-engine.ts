@@ -96,6 +96,7 @@ const RANGES: readonly [RegExp, number, number][] = [
   [/^door-/, 2.2, 32],
   [/^(cup|spoon|plates|tray|chair)$/, 2.2, 32],
   [/^(page|book|keys|creak)$/, 1.6, 16],
+  [/^(sip|blow)$/, 1.2, 9],
   [/^cricket-/, 6, 190],
   [/^ball-|^goal-/, 4.5, 130],
   [/^bounce-tabletennis|^paddle/, 2.5, 45],
