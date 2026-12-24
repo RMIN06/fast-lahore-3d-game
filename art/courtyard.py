@@ -116,6 +116,29 @@ S.line("stone_dark", [(E["edge"] + 0.3, E["b0"] + 0.25), (E["edge"] + 0.3, E["b1
 for q in E["walk"]:
     S.out["walk"].append({"polygon": [S.p(*p) for p in q], "y": LV["terrace"]})
 
+
+def road_steps(h):
+    """Steps from the path up to a short landing, then a ramp down to the road. Walking uses flat strips of the ramp."""
+    n, b, y0 = h["risers"], h["half"], LV["path"]
+    top, edge = y0 + n * h["rise"], h["from"]
+    for k in range(n):
+        a, y = edge + k * h["tread"], y0 + (k + 1) * h["rise"]
+        end = a + (h["tread"] if k < n - 1 else h["landing"])
+        S.flat("terrace", (a - 0.025, -b, end, b), y)
+        S.walk((a, -b, end, b), y)
+        for x, hi, lo in ((a - 0.025, y, y - 0.035), (a, y - 0.035, y - h["rise"])):  # nosing, then the riser
+            add("terrace", [(x, b, hi), (x, -b, hi), (x, -b, lo), (x, b, lo)], [(3, 2, 1, 0)], S.m, [(-b, hi * 3), (b, hi * 3), (b, lo * 3), (-b, lo * 3)])
+    a0 = edge + (n - 1) * h["tread"] + h["landing"]
+    a1 = a0 + h["ramp"]
+    S.line("stone_dark", [(a0 - 0.12, -b + 0.05), (a0 - 0.12, b - 0.05)], 0.07, top + 0.004)
+    add("zigzag", [(a0, b, top), (a0, -b, top), (a1, -b, y0), (a1, b, y0)], [(0, 1, 2, 3)], S.m, [(a0, b), (a0, -b), (a1, -b), (a1, b)])
+    parts = max(1, math.ceil((top - y0) / 0.05))
+    for i in range(parts):
+        S.walk((a0 + (a1 - a0) * i / parts, -b, a0 + (a1 - a0) * (i + 1) / parts, b), top + (y0 - top) * (i + 0.5) / parts)
+
+
+road_steps(D["highwaySteps"])
+
 # Low brick kerb walls at the path mouths, topped with standing bricks.
 for kerb in D["kerbs"]:
     pts = [Vector(p) for p in kerb["line"]]
