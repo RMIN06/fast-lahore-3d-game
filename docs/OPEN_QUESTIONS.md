@@ -164,3 +164,9 @@ Items 1, 2 and 28–30 are now answered by imagery: orientation is a 180° rotat
 ## Block signed B inside — 2026-12-25
 
 79. **Rooms of the block signed B.** The Student Centre is at the badminton end on the courtyard side, the other labs follow the student map, and the plates LAB-05 (left) and LAB-03 (right) at the badminton door follow the owner's video. The map has a lab 5 in the basement of Block D too, so both exist in the game. Guessed: widths, the Admin Office behind the reception, CS LAB-1 in the corridor instead of its closed wing.
+
+## Blocks C and D inside — 2026-12-25
+
+80. **Which door the new rooms have.** Known: the Seminar Hall (130 people, benches) comes after a teacher's office on the left upstairs in C; the old auditorium with wooden chairs is on the left before the Highway exit of D; the carved door leads to the auditorium of C; signs name an Executive Center (2nd floor) and the Electrical Engineering department in D. Guessed: the exact doors, widths, furniture and wall colours of all of them, and that the wood-panelled faculty offices are on the 2nd floor of D.
+81. **Washrooms of C and D.** One was seen at the end of the upper corridor of C. The split into two rooms, and those in the basement of D, are guesses.
+82. **Halls of C and D.** The wall of the academic office window in C, the length and place of the lockers in D, the posters (invented pictures) and the shape of the railed opening and its skylight in D (really eight-sided with a lattice) are guesses.

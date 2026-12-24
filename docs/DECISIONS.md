@@ -421,3 +421,9 @@
 - **On the fast day (one second per minute) only the prayer tree fills at Zuhr.** The way to the prayer rooms takes 65 to 280 game minutes there; nobody could have lunch as well. On Lahore time, the normal clock, the rooms have their rows.
 - **Prayer mats are 1.28 m long, like a real one for these bodies**, and every mat, also under the tree, is placed by a point 0.3 m from its foot end. Heels, knees, palms and forehead are on it; only the fingertips of the men reach 6 cm past it. Rows stay 1.34 m apart.
 - **From inside a block only its walls and roof are hidden** (`src/realism/shell.ts`). Porches, arcades, winding stairs and wings without rooms stay in the view through its doors; before, they jumped up when one stepped out.
+
+## M17 rooms of the blocks signed B, C and D — 2026-12-25
+
+- **Rooms keep their ids when they move.** Stories, tasks, clues and saves name rooms by id, so only `side`, `half`, `order` and `share` changed. New keys of a room are in docs/CAMPUS_SPEC.md.
+- **Lockers, service window, carved door and mat are data** (`lockers`, `receptions`, `carvedDoors` in `data/details/interiors.json`). Lockers are drawn with the wall, so they cost no draw call, and have one box in the player physics.
+- **Block D has a simple open atrium** through two floors with wooden rails and a skylight, not the eight-sided one with a lattice; the stairs stay straight.
