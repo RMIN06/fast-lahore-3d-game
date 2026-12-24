@@ -21,4 +21,13 @@ export interface PhoneApp {
 }
 
 /** In the order they stand on the phone; one line per app keeps merges simple. */
-export const PHONE_APPS: readonly PhoneApp[] = [];
+export const PHONE_APPS: readonly PhoneApp[] = [
+  {
+    id: 'radio',
+    title: 'Campus radio',
+    about: 'Five small pieces, and a microphone for you.',
+    icon: 'M4 9 h16 v11 h-16 Z M7 9 L17 4 M8.500 14.500 m-2 0 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0 M13.500 12.500 h4 M13.500 15 h4 M13.500 17.500 h4',
+    color: '#b8372c',
+    load: () => import('./radio/RadioApp'),
+  },
+];

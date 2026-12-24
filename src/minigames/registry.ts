@@ -9,6 +9,14 @@ import { labdebug } from './labdebug/game';
 import { ludo } from './ludo/game';
 import { quiz } from './quiz/game';
 import { tabletennis } from './tabletennis/game';
+import {
+  examweek,
+  fypdemo,
+  rumours,
+  radio,
+  farewell,
+  societyweek,
+} from '../stories/defs';
 import type { MiniGameId } from './schema';
 import type { MiniGameDef } from './types';
 
@@ -80,4 +88,10 @@ export const MINIGAMES: Record<MiniGameId, MiniGameDef> = {
     ],
     load: () => import('./bikerepair/game').then((m) => m.bikerepair),
   }),
+  fypdemo,
+  examweek,
+  rumours,
+  radio,
+  farewell,
+  societyweek,
 };

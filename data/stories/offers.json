@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "offers": [
+    {
+      "game": "fypdemo",
+      "mode": "chai",
+      "at": { "label": "Block D", "space": "D-G-BENCHES" },
+      "from": "09:00",
+      "to": "15:00",
+      "days": [0, 1, 2, 3, 4],
+      "title": "Demo day in Block D",
+      "text": "Zoya and Hamza have a table, a poster and three bugs. The judges come soon. Help them?"
+    },
+    {
+      "game": "examweek",
+      "mode": "go",
+      "at": { "label": "the library", "space": "E-G-LIBRARY" },
+      "from": "08:00",
+      "to": "20:00",
+      "days": [0, 1, 2, 3, 4, 5],
+      "title": "Exam week",
+      "text": "Three days, three papers, one of you. Live through a week of exams?"
+    },
+    {
+      "game": "rumours",
+      "mode": "today",
+      "at": { "label": "the central lawns", "area": "lawns-central" },
+      "from": "09:00",
+      "to": "18:00",
+      "days": [0, 1, 2, 3, 4, 5],
+      "title": "Have you heard?",
+      "text": "Something is going round the campus today, and nobody tells it the same. Find out who began it?"
+    },
+    {
+      "game": "radio",
+      "mode": "show",
+      "at": { "label": "the F Block cafe", "space": "F-G-CAFE" },
+      "from": "10:00",
+      "to": "17:00",
+      "days": [0, 1, 2, 3, 4],
+      "title": "The red lamp is on",
+      "text": "The campus radio needs a voice. Sit down at the microphone?"
+    },
+    {
+      "game": "societyweek",
+      "mode": "planes",
+      "at": { "label": "the south lawns", "area": "lawns-south" },
+      "from": "09:00",
+      "to": "17:00",
+      "days": [0, 1, 2, 3, 4],
+      "title": "Society week",
+      "text": "Nimra has a cash box and an idea about paper planes. Found a society with her?"
+    },
+    {
+      "game": "farewell",
+      "mode": "walk",
+      "at": { "label": "the cricket ground", "area": "cricket-ground" },
+      "from": "15:00",
+      "to": "19:00",
+      "days": [0, 1, 2, 3, 4, 5, 6],
+      "title": "The last day",
+      "text": "Imagine it is your last day here. One slow walk with three friends, about eight minutes?"
+    }
+  ]
+}

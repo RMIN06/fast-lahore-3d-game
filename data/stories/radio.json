@@ -1,0 +1,323 @@
+{
+  "version": 1,
+  "studio": {
+    "label": "the studio table in the F Block cafe",
+    "space": "F-G-CAFE"
+  },
+  "scene": {
+    "day": 1,
+    "time": "12:40"
+  },
+  "people": {
+    "producer": {
+      "id": "zara",
+      "name": "Zara",
+      "body": "female",
+      "about": "producer, one headphone always on"
+    },
+    "listeners": [
+      {
+        "id": "jibran",
+        "name": "Jibran",
+        "body": "male",
+        "about": "came for the socket, stayed for the show"
+      },
+      {
+        "id": "maryam",
+        "name": "Maryam",
+        "body": "female",
+        "about": "should be in class"
+      },
+      {
+        "id": "hadi",
+        "name": "Hadi",
+        "body": "male",
+        "about": "hums without knowing it"
+      },
+      {
+        "id": "rabia",
+        "name": "Rabia",
+        "body": "female",
+        "about": "serious, until now"
+      }
+    ]
+  },
+  "pieces": [
+    {
+      "id": "chai",
+      "about": "A small waltz with a biscuit in it"
+    },
+    {
+      "id": "eve",
+      "about": "Slow, a bit sad, very late at night"
+    },
+    {
+      "id": "rickshaw",
+      "about": "Fast, bumpy, no brakes"
+    },
+    {
+      "id": "lullaby",
+      "about": "Soft, for when the fan stops"
+    },
+    {
+      "id": "stairs",
+      "about": "Climbs, stops for breath, climbs"
+    }
+  ],
+  "intro": [
+    "You are the new voice? Wonderful. The old voice has a lab until May.",
+    "It is easy. People write to us, you choose the music, and you read the cards. If something goes wrong, keep talking. Something always goes wrong.",
+    "Four, three, two… and that red lamp means everybody can hear you. Yes. Also that."
+  ],
+  "hello": {
+    "text": "The lamp is red. The campus is listening. Your first words?",
+    "options": [
+      {
+        "text": "\"Good afternoon, campus. If you can hear this, you are not in class. We will not tell.\"",
+        "score": 2,
+        "reply": "Maryam just sat down lower. Perfect start."
+      },
+      {
+        "text": "\"Hello? Is it on? Hello? Zara, is it on?\"",
+        "score": 1,
+        "reply": "It is on. It has been on. They like you already, I think."
+      },
+      {
+        "text": "\"Welcome to the show with the best music and the only microphone.\"",
+        "score": 2,
+        "reply": "True, and true. Go on!"
+      }
+    ]
+  },
+  "requests": [
+    {
+      "from": "Somebody on the third floor",
+      "text": "I have carried a projector up the stairs, and the class is on the ground floor. Please play something for my legs.",
+      "love": ["stairs"],
+      "like": ["lullaby", "rickshaw"]
+    },
+    {
+      "from": "A tired person in the library",
+      "text": "Paper tomorrow. Eleven chapters. I am not asking for hope, only for company.",
+      "love": ["eve"],
+      "like": ["lullaby", "chai"]
+    },
+    {
+      "from": "The back row of the 8:30",
+      "text": "We are ten, we are awake, and nobody knows why. Give us something with NO BRAKES.",
+      "love": ["rickshaw"],
+      "like": ["stairs"]
+    },
+    {
+      "from": "Two friends at the cafe",
+      "text": "We had a fight about a charger. We are now sharing one plate of fries and not speaking. Help.",
+      "love": ["chai"],
+      "like": ["lullaby"]
+    },
+    {
+      "from": "A person under a fan that has stopped",
+      "text": "The light went. It is quiet. It is actually nice. Can you play something that does not wake it up again?",
+      "love": ["lullaby"],
+      "like": ["eve", "chai"]
+    },
+    {
+      "from": "A first-year",
+      "text": "It is my first week and I ate alone today. It was all right. But a song would be good.",
+      "love": ["chai", "lullaby"],
+      "like": ["stairs", "rickshaw"]
+    }
+  ],
+  "reactions": {
+    "love": [
+      "Oh! OH! This one!",
+      "My foot is moving. I did not ask it to.",
+      "Turn it up! …Please.",
+      "Who chose this? I want to be their friend.",
+      "I am not crying. It is the onions in the roll.",
+      "Hmm-hmm, hmm-hm-hmmm…"
+    ],
+    "like": [
+      "Nice. Yes. Nice.",
+      "My mother would like this.",
+      "I can study to this. I will not, but I could.",
+      "It grows on you, no?"
+    ],
+    "odd": [
+      "Is this… for that message?",
+      "Brave choice. Very brave.",
+      "The poor person who wrote that.",
+      "I think the radio has fallen asleep on a button."
+    ]
+  },
+  "after": {
+    "love": "They wrote back! It says: \"HOW DID YOU KNOW.\" In capitals. With one tear.",
+    "like": "They wrote back: \"Not what I expected. Thank you. I needed not what I expected.\"",
+    "odd": "They wrote back. It only says: \"…ok.\" We move on. We are professionals."
+  },
+  "cards": [
+    {
+      "text": "FOUND: one left shoe, size nine, near the cricket ground.",
+      "options": [
+        {
+          "text": "Read it like a love letter",
+          "reaction": "\"To whoever is walking in circles tonight…\" I am holding my own shoe now.",
+          "score": 2
+        },
+        {
+          "text": "Read it like the evening news",
+          "reaction": "\"The right shoe has not made a statement.\" Ha!",
+          "score": 2
+        },
+        {
+          "text": "Read it exactly as it is",
+          "reaction": "…That is my shoe. That is MY SHOE! Thank you!",
+          "score": 1
+        }
+      ]
+    },
+    {
+      "text": "The canteen says: from today, one samosa is one samosa. No more \"I will pay for the other half\".",
+      "options": [
+        {
+          "text": "Read it very sadly, with a pause",
+          "reaction": "A minute of silence for the half samosa. I felt that.",
+          "score": 2
+        },
+        {
+          "text": "Add: \"The samosa could not be reached for comment\"",
+          "reaction": "I have to sit down. I AM sitting down.",
+          "score": 2
+        },
+        {
+          "text": "Read it fast and blush",
+          "reaction": "It is you, isn't it? You are the half-samosa person.",
+          "score": 1
+        }
+      ]
+    },
+    {
+      "text": "Whoever borrowed the long ladder on Monday: the man on the roof says hello.",
+      "options": [
+        {
+          "text": "Greet the man on the roof directly",
+          "reaction": "He waved! I can see him from here! He WAVED!",
+          "score": 2
+        },
+        {
+          "text": "Read it like a weather report",
+          "reaction": "\"On the roof: one man, partly cloudy.\" Stop it, I have a presentation.",
+          "score": 2
+        },
+        {
+          "text": "Ask Zara if this is real",
+          "reaction": "The sound of paper… \"It is real.\" Best moment of the show.",
+          "score": 1
+        }
+      ]
+    },
+    {
+      "text": "The Chess Society meets today at four. The Chess Society would like to say: please come. There are two of us.",
+      "options": [
+        {
+          "text": "Say it warmly, and say it twice",
+          "reaction": "Two of them. All right. ALL RIGHT. I am going.",
+          "score": 2
+        },
+        {
+          "text": "\"One more, and they can have a queue.\"",
+          "reaction": "A queue! At chess! I will bring a chair.",
+          "score": 2
+        },
+        {
+          "text": "Whisper it, as if chess were asleep",
+          "reaction": "Why are we whispering? I like it. Why?",
+          "score": 1
+        }
+      ]
+    }
+  ],
+  "trouble": [
+    {
+      "who": "zara",
+      "text": "(The lamp is red. Zara thinks it is off.) \"…and then I told them I had read the book. I have not even seen the FILM.\"",
+      "options": [
+        {
+          "text": "\"Dear listeners, that was today's radio play. Part one.\"",
+          "score": 2,
+          "reply": "…It was on? It was ON? \"Part one\"! You are my hero for life."
+        },
+        {
+          "text": "Turn the music up quickly",
+          "score": 1,
+          "reply": "Quick fingers. They heard only half. The worse half, but half."
+        },
+        {
+          "text": "\"Zara. The lamp.\"",
+          "score": 1,
+          "reply": "Hello, campus. The book is on my list. Good night. It is noon. Good night."
+        }
+      ]
+    },
+    {
+      "who": "zara",
+      "text": "(Behind you a chair falls, then a second one, then something that sounds like a tray of cups.)",
+      "options": [
+        {
+          "text": "\"And that was our drummer.\"",
+          "score": 2,
+          "reply": "They are clapping! For a TRAY! Never change."
+        },
+        {
+          "text": "\"Is everybody all right over there?\"",
+          "score": 2,
+          "reply": "Two thumbs up from the floor. That was kind. People like kind."
+        },
+        {
+          "text": "Say nothing for five seconds",
+          "score": 0,
+          "reply": "Five seconds is very long on the radio. My aunt called to ask if I was alive."
+        }
+      ]
+    }
+  ],
+  "bye": {
+    "text": "One minute left. The lamp blinks. How do you end it?",
+    "options": [
+      {
+        "text": "\"Go back to class. Slowly. The long way, past somebody you like.\"",
+        "score": 2,
+        "reply": "…All right, that was good. I am taking the long way too."
+      },
+      {
+        "text": "\"That was all. If you liked it, it was me. If not, it was Zara.\"",
+        "score": 2,
+        "reply": "HEY. …Fine. That was funny. Hey, though."
+      },
+      {
+        "text": "\"How do I turn this off? Zara? Is it off?\"",
+        "score": 1,
+        "reply": "And we end as we began. It is a circle. It is art."
+      }
+    ]
+  },
+  "endings": [
+    {
+      "from": 17,
+      "title": "They stay after the last song",
+      "text": "The lamp goes dark, and nobody leaves. Somebody at the back says \"one more?\", quietly, and then not quietly. Zara writes your name on the timetable, in pen.",
+      "summary": "{n} listeners, and they wanted one more"
+    },
+    {
+      "from": 11,
+      "title": "A good show",
+      "text": "Two people hum on the stairs and do not know what they are humming. Tomorrow somebody will ask who that was on the radio. You may say it, or only smile.",
+      "summary": "{n} listeners, two of them humming"
+    },
+    {
+      "from": 0,
+      "title": "It was live",
+      "text": "It was crooked, it was brave, and it was live. Zara counts on her fingers: \"The first show of the old voice had one listener. It was his brother. He was in the wrong room.\"",
+      "summary": "{n} listeners, which is more than one brother"
+    }
+  ]
+}

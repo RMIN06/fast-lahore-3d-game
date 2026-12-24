@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { currentLoc } from '../world/task-location';
-import { gameClock } from '../state/clock-store';
+import { gameClock, heldTime } from '../state/clock-store';
 import { usePlayerStore } from '../state/player-store';
 import { useTaskStore } from '../state/task-store';
 
@@ -20,6 +20,8 @@ export function TaskDriver() {
   }, []);
 
   useFrame((_, delta) => {
+    // A story shows another hour: the player's own task waits until it is over.
+    if (heldTime.current) return;
     const store = useTaskStore.getState();
     const { engine } = store;
     const dt = Math.min(delta, 0.25);

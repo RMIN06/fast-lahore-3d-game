@@ -29,6 +29,12 @@ export const MINIGAME_IDS = [
   'parkingpuzzle',
   'streetcricket',
   'bikerepair',
+  'fypdemo',
+  'examweek',
+  'rumours',
+  'radio',
+  'farewell',
+  'societyweek',
 ] as const;
 export type MiniGameId = (typeof MINIGAME_IDS)[number];
 

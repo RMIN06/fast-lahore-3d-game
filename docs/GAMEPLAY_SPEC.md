@@ -87,6 +87,7 @@ Each task: id, title, description, location anchor(s), time window, steps, compl
 - **Street cricket** (bike parking, place not confirmed): tape ball in three short rounds with house rules: on the full to a wall is out, one hand after one bounce is out, a lost ball counts three.
 - **The bike won't start** (bike parking, place not confirmed): find the fault of a friend's motorbike by looking, listening and testing.
 - **Library book hunt**, **CS lab debugging puzzle**, **class quiz**: described under tasks.
+- **Campus stories** (phone, Games; or the offer at the place): final-year demo in Block D, exam week (three days, goes on later), rumours (a new one each day), campus radio in the F Block cafe (also in the phone), society week, farewell day. Each holds its own hour and weather and puts the player's back at the end or at Esc. All people, societies and events are invented.
 Each mini-game is an isolated module under `src/minigames/<name>/` with a start/stop interface, its own input layer, and its own tests for rule logic.
 
 ## 8. NPCs

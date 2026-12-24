@@ -26,6 +26,42 @@ export interface MiniGameHud {
   charge?: number;
   /** Table games: a panel beside the board instead of the sign above the play. */
   board?: BoardHud;
+  /** Stories: goal, conversation, notebook (src/stories/ui/StoryPanel.tsx). */
+  story?: StoryHud;
+}
+
+/** What a story shows on the screen. Every part is optional but the goal. */
+export interface StoryHud {
+  /** Small line over the goal: "Day 2 · Evening". */
+  kicker: string;
+  goal: string;
+  /** Distance to the goal and its direction (radians clockwise from ahead). */
+  way?: { metres: number; turn: number };
+  /** What a key does now: ["E", "Talk to Zoya"]. */
+  prompts: [key: string, does: string][];
+  meters?: { label: string; value: number; word: string }[];
+  /** Checklist or notes. */
+  notes?: { title: string; lines: { text: string; done?: boolean }[] };
+  /** Notebook with columns (rumours). */
+  table?: { title: string; head: string[]; rows: string[][] };
+  talk?: {
+    /** New for every line, so its small entrance plays again. */
+    id: number;
+    speaker: string;
+    about?: string;
+    text: string;
+    /** Empty: any of the continue keys goes on. */
+    options: string[];
+    /** A screen to look at, redrawn by the story. */
+    picture?: HTMLCanvasElement;
+    /** The answers are lines of a program. */
+    mono?: boolean;
+    /** Numbers (0 first) of answers that are crossed out. */
+    struck?: number[];
+  };
+  toast?: { id: number; text: string };
+  /** The whole screen between two scenes. */
+  veil?: { title: string; text: string; open: boolean; flash?: boolean };
 }
 
 /** What a table game (chess, ludo) shows beside the board. */
