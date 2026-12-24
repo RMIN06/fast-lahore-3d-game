@@ -272,3 +272,8 @@ test('small helpers', () => {
   expect(sideOf(Math.PI, { bearing: Math.PI / 2 })).toBe('R');
   expect(sideOf(0, { bearing: 0.2 })).toBeUndefined();
 });
+
+test('nobody studies where the player cannot see it, so the clips are not fetched at the gate', () => {
+  expect(study(someone({ desk: 'desk', playerDistance: 60 }))).toBeUndefined();
+  expect(study(someone({ desk: 'desk', playerDistance: 5 }))).toBeDefined();
+});

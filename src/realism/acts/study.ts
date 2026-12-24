@@ -16,8 +16,8 @@ const notebook: HeldSpec = {
 const pen: HeldSpec = {
   thing: 'study.pen',
   hand: 'r',
-  at: [0.0474, 0.0412, 0.0266],
-  turn: [-44.8, -8, 98],
+  at: [-0.0018, 0.0289, -0.063],
+  turn: [84.1, 46.4, 10.1],
 };
 
 /** The leaf goes over in these seconds of the clip `Page`. */
@@ -66,8 +66,8 @@ export const STUDY_ACTS: ActRecord<'study'> = {
     held: {
       thing: 'study.bookUp',
       hand: 'r',
-      at: [0.0644, -0.0417, -0.085],
-      turn: [-124.4, -7, -112.9],
+      at: [0.063, 0.0497, -0.0856],
+      turn: [-86.5, -7, -112.9],
     },
   }),
   'study.finger': sit('Finger', { reach: 'lr', held: book }),
@@ -98,8 +98,8 @@ export const STUDY_ACTS: ActRecord<'study'> = {
     held: {
       thing: 'study.marker',
       hand: 'r',
-      at: [0.0474, 0.0412, 0.0266],
-      turn: [-22.7, -4.4, 100.4],
+      at: [-0.0018, 0.0289, -0.063],
+      turn: [72.4, 69.5, 20.3],
     },
   }),
   'study.explain': stand('Explain', { talk: true }),

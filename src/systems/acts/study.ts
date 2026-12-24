@@ -199,7 +199,11 @@ function teaching(ctx: ActContext, post: Activity['post']): ActWish {
 }
 
 /** Who does an act of the pack `study`, and when. */
+/** Metres to the player: farther away nobody can tell a pen, and at the gate the clips are not fetched. */
+const SEEN = 30;
+
 export const study: Picker = (ctx) => {
+  if (ctx.playerDistance > SEEN) return undefined;
   const { kind } = ctx.place;
   if (kind !== 'classroom' && kind !== 'lab' && kind !== 'library')
     return undefined;

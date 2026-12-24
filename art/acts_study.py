@@ -83,9 +83,17 @@ def lids(c, shut):
         turn(c, f"lid_{s}", qaxis(LEFT, np.radians(30) * np.broadcast_to(shut, (len(c),))))
 
 
+kit_pose = finger_pose
+
+
+def finger_pose(c, side, curls, thumb=(0, 0, 0), k=1.0):
+    """The kit counts the curls away from the palm; here they close the hand. The thumb stays as in the kit."""
+    kit_pose(c, side, [-a for a in curls], thumb, k)
+
+
 def curl(c, side, names, curls):
     """Like finger_pose, for some fingers only."""
-    hand, F, sign = c.D[:, I[f"hand_{side}"]], palm(REF, side), -1 if side == "r" else 1
+    hand, F, sign = c.D[:, I[f"hand_{side}"]], palm(REF, side), 1 if side == "r" else -1
     for f in names:
         for j in (1, 2, 3):
             ang = np.radians(sum(np.broadcast_to(x, (len(c),)) for x in curls[:j]))
@@ -98,7 +106,7 @@ LONG = ("index", "middle", "ring", "pinky")
 def tap(c, side, finger, degrees):
     """Press one finger down from its knuckle, on top of its pose."""
     axis = qrot(c.D[:, I[f"hand_{side}"]], palm(REF, side)[:, 1])
-    turn(c, f"{finger}_01_{side}", qaxis(axis, (-1 if side == "r" else 1) * np.radians(degrees)))
+    turn(c, f"{finger}_01_{side}", qaxis(axis, (1 if side == "r" else -1) * np.radians(degrees)))
 
 
 def tip(c, side, finger):
@@ -115,11 +123,14 @@ def bring(c, side, point, target, elbow, frame):
         arm_ik(c, side, wrist() + target - point(c), elbow, frame)
 
 
-def rest(c, side, wrist, fingers, facing=(0, 0, -1), elbow=None, curls=(8, 12, 6), thumb=(6, 10, 0)):
-    """Lay a hand somewhere."""
+def rest(c, side, wrist, fingers, facing=(0, 0, -1), elbow=None, curls=(4, 9, 5), thumb=(12, 10, 0), on=0.012):
+    """Lay a hand on the table: the wrist goes up or down until the lowest fingertip is `on` above it."""
     out = 1 if side == "l" else -1
-    arm_ik(c, side, np.broadcast_to(np.asarray(wrist, float), (len(c), 3)), elbow or (0.42 * out, 0.45, -0.8), hand_frame(side, fingers, facing))
-    finger_pose(c, side, curls, thumb)
+    wrist = np.broadcast_to(np.asarray(wrist, float), (len(c), 3)).copy()
+    for _ in range(3):
+        arm_ik(c, side, wrist, elbow or (0.42 * out, 0.45, -0.8), hand_frame(side, fingers, facing))
+        finger_pose(c, side, curls, thumb)
+        wrist[:, 2] += DESK + on - np.min([tip(c, side, f)[:, 2] for f in LONG], 0)
 
 
 def on_elbow(c, side, elbow, palm_at, fingers, facing, curls, thumb=(0, 0, 0)):
@@ -193,8 +204,8 @@ def say_held(name, c, side, origin, x, y, frame=0):
 
 
 # ---------------------------------------------------------------- a pen in the right hand
-PEN_CURLS = {"index": (42, 38, 14), "middle": (52, 48, 18), "ring": (60, 55, 25), "pinky": (62, 55, 25)}
-PEN_THUMB = (22, 34, 0)
+PEN_CURLS = {"index": (38, 32, 10), "middle": (48, 40, 16), "ring": (58, 52, 25), "pinky": (62, 55, 25)}
+PEN_THUMB = (-16, 50, 0)
 PEN_UP, PEN_DOWN = 0.105, 0.036  # from the fingertips to the end and to the point
 
 
@@ -246,13 +257,13 @@ def script(n, lines, width, height, cycles, seed, size=0.0035):
 
 
 def holds_paper(c):
-    rest(c, "l", (0.045, -0.315, DESK + 0.034), (-0.62, -0.78, -0.05), (0, 0, -1), curls=(6, 14, 8), thumb=(10, 6, 0))
+    rest(c, "l", (0.045, -0.315, DESK + 0.034), (-0.62, -0.78, -0.05), (0, 0, -1))
 
 
 # ---------------------------------------------------------------- the library
 def book_hand(c, side, wrist=None):
     out = 1 if side == "l" else -1
-    rest(c, side, wrist if wrist is not None else (0.185 * out, -0.36, DESK + 0.036), (-0.30 * out, -0.95, -0.02), (-0.12 * out, 0, -1), curls=(8, 16, 8), thumb=(8, 4, 0))
+    rest(c, side, wrist if wrist is not None else (0.185 * out, -0.36, DESK + 0.036), (-0.30 * out, -0.95, -0.02), (-0.12 * out, 0, -1))
 
 
 def reading(n, seed, lines=5):
@@ -292,7 +303,7 @@ def read_head(lean):
     look(c, reading(len(c), 2))
     turn(c, "neck_01", qaxis(FWD, np.full(len(c), np.radians(-7))))
     turn(c, "head", qaxis(FWD, np.full(len(c), np.radians(-9))))
-    miss = on_elbow(c, "l", (0.155, -0.40, DESK + 0.035), cheek(c, "l", -0.045), (-0.22, 0.35, 1), (-1, 0.12, 0.05), (18, 30, 14), (0, 6, 0))
+    miss = on_elbow(c, "l", (0.155, -0.40, DESK + 0.035), cheek(c, "l", -0.045), (-0.22, 0.35, 1), (-1, 0.12, 0.05), (10, 16, 8), (0, 6, 0))
     book_hand(c, "r", (-0.19, -0.37, DESK + 0.036))
     return c, miss
 
@@ -304,7 +315,7 @@ def worry(lean):
     turn(c, "head", qaxis(UP, np.radians(4) * np.sin(2 * np.pi * 5 * t) * np.sin(np.pi * smooth(t, 0.35, 0.75)) ** 2))
     miss = 0
     for side, out in (("l", 1), ("r", -1)):
-        miss = max(miss, on_elbow(c, side, (0.165 * out, -0.41, DESK + 0.035), cheek(c, side, 0.035, 0.08, 0.05), (-0.32 * out, 0.7, 1), (-1 * out, 0.10, 0.1), (18, 30, 16), (0, 10, 0)))
+        miss = max(miss, on_elbow(c, side, (0.165 * out, -0.41, DESK + 0.035), cheek(c, side, 0.035, 0.08, 0.05), (-0.32 * out, 0.7, 1), (-1 * out, 0.10, 0.1), (10, 16, 10), (0, 10, 0)))
     return c, miss
 
 
@@ -318,9 +329,9 @@ page_up, page_out = np.array([0, -np.cos(TILT), np.sin(TILT)]), np.array([0, np.
 sway = row(waves(len(c), 42, 0.004), waves(len(c), 43, 0.004), waves(len(c), 44, 0.005))
 look(c, UPRIGHT + row(0.05 * np.sin(2 * np.pi * 2 * time(c)), 0, 0.03 * np.sin(2 * np.pi * time(c))))
 for side, out in (("l", 1), ("r", -1)):
-    wrist = UPRIGHT + sway + np.array([0.175 * out, 0, 0]) - page_up * 0.11 - page_out * 0.01
-    arm_ik(c, side, wrist, (0.6 * out, 0.3, -0.9), hand_frame(side, page_up * 0.9 + np.array([-0.38 * out, 0, 0]) - page_out * 0.12, np.array([-0.85 * out, 0, 0]) + page_out * 0.5))
-    finger_pose(c, side, (22, 26, 14), (10, 26, 0))
+    wrist = UPRIGHT + sway + np.array([0.175 * out, 0, 0]) - page_up * 0.11 - page_out * 0.022
+    arm_ik(c, side, wrist, (0.6 * out, 0.3, -0.9), hand_frame(side, page_up * 0.9 + np.array([-0.38 * out, 0, 0]) - page_out * 0.12, np.array([-0.95 * out, 0, 0]) - page_out * 0.1))
+    finger_pose(c, side, (22, 26, 14), (-10, 30, 0))
 CLIPS["ReadUp"] = c
 say_held("study.bookup", c, "r", UPRIGHT + sway[0], (-1, 0, 0), page_up)
 
@@ -395,8 +406,8 @@ turn(c, "neck_01", qaxis(LEFT, np.full(len(c), np.radians(12))))
 turn(c, "head", qaxis(UP, np.full(len(c), np.radians(38))))
 turn(c, "head", qaxis(FWD, np.full(len(c), np.radians(34))))
 lids(c, np.full(len(c), 0.95))
-rest(c, "r", (0.11, -0.47, DESK + 0.05), (0.95, -0.12, 0.0), (0, 0, -1), elbow=(-0.9, -0.5, -0.4), curls=(10, 16, 8))
-rest(c, "l", (-0.06, -0.55, DESK + 0.045), (-0.97, -0.05, 0), (0, 0, -1), elbow=(0.9, -0.5, -0.4), curls=(12, 18, 8))
+rest(c, "r", (0.11, -0.47, DESK + 0.05), (0.95, -0.12, 0.0), (0, 0, -1), elbow=(-0.9, -0.5, -0.4))
+rest(c, "l", (-0.06, -0.55, DESK + 0.045), (-0.97, -0.05, 0), (0, 0, -1), elbow=(0.9, -0.5, -0.4))
 X = c.joints()
 print("RESULT   head down: head", np.round(X[0, I["head"]], 3), "elbows", np.round(X[0, I["lowerarm_l"]], 3), np.round(X[0, I["lowerarm_r"]], 3))
 CLIPS["HeadDown"] = c
@@ -419,7 +430,7 @@ c = seat(5, 111, lean=5, loop=False)
 t = time(c)
 look(c, (0.2, -4.0, 1.5))
 holds_paper(c)
-rest(c, "r", (-0.20, -0.34, DESK + 0.036), (0.35, -0.93, 0), curls=(10, 16, 8))
+rest(c, "r", (-0.20, -0.34, DESK + 0.036), (0.35, -0.93, 0))
 up = c.copy()
 turn(up, "clavicle_r", qaxis(FWD, np.full(len(up), np.radians(14))))
 turn(up, "spine_02", qaxis(FWD, np.full(len(up), np.radians(-5))))
@@ -439,7 +450,7 @@ mouth = X[:, I["head"]] + qrot(c.D[:, I["head"]], np.array([0.045, -0.155, -0.04
 F = hand_frame("l", (-0.42, -0.30, 1), (-0.8, 0.8, 0.1))
 arm_ik(c, "l", mouth - F[:, 0] * 0.12, (0.5, -0.25, -0.9), F)
 finger_pose(c, "l", (8, 14, 8), (0, 12, 0))
-rest(c, "r", (-0.24, -0.33, DESK + 0.036), (0.45, -0.88, 0), curls=(10, 16, 8))
+rest(c, "r", (-0.24, -0.33, DESK + 0.036), (0.45, -0.88, 0))
 CLIPS["WhisperR"], CLIPS["WhisperL"] = c, mirror(c)
 
 c = seat(5, 131, lean=7, roll=11, yaw=6)
@@ -449,15 +460,18 @@ turn(c, "head", qaxis(FWD, np.full(len(c), np.radians(9))))
 nod = np.sin(np.pi * smooth(t, 0.45, 0.8)) ** 2 * np.sin(2 * np.pi * 8 * t)
 turn(c, "head", qaxis(LEFT, np.radians(3.5) * nod))
 holds_paper(c)
-rest(c, "r", (-0.17, -0.34, DESK + 0.036), (0.55, -0.82, 0), curls=(12, 18, 8))
+rest(c, "r", (-0.17, -0.34, DESK + 0.036), (0.55, -0.82, 0))
 CLIPS["ListenR"], CLIPS["ListenL"] = c, mirror(c)
 
 
 # ---------------------------------------------------------------- the labs
-def key_hand(c, side, wrist, curls=(24, 38, 20)):
+def key_hand(c, side, middle, curls=(16, 28, 16)):
+    """Round fingers over the home row: the tip of the middle finger is at `middle`."""
     out = 1 if side == "l" else -1
-    arm_ik(c, side, wrist, (0.7 * out, 0.5, -0.55), hand_frame(side, (-0.16 * out, -0.97, -0.10), (0.05 * out, 0, -1)))
+    frame = hand_frame(side, (-0.16 * out, -0.97, -0.10), (-0.28 * out, 0, -1))
+    arm_ik(c, side, middle + np.array([0, 0.14, 0.05]), (0.7 * out, 0.5, -0.55), frame)
     finger_pose(c, side, curls, (14, 16, 0))
+    bring(c, side, lambda c: tip(c, side, "middle"), middle, (0.7 * out, 0.5, -0.55), frame)
 
 
 c = seat(5, 141, lean=4)
@@ -478,10 +492,10 @@ while frame < n - 6:  # bursts of keys, the hands in turn, a breath between two 
 stroke = np.array([0.15, 0.6, 1.0, 0.55, 0.12])
 for side, out in (("l", 1), ("r", -1)):
     reach = sum(np.convolve(press[(side, f)], np.hanning(15), "same") * k for f, k in (("index", 0.012), ("pinky", -0.010)))
-    key_hand(c, side, KEYS + row(0.088 * out - reach * out + waves(n, 142 + out, 0.003), 0.112 + waves(n, 145 + out, 0.004), 0.034 + waves(n, 148 + out, 0.0015)))
+    key_hand(c, side, KEYS + row(0.088 * out - reach * out + waves(n, 142 + out, 0.003), waves(n, 145 + out, 0.004), 0.010 + waves(n, 148 + out, 0.0015)))
 for (side, f), hits in press.items():
     down = np.convolve(hits, stroke, "same")
-    tap(c, side, f, -7 * np.convolve(hits, np.hanning(9), "same") + (20 if f != "thumb" else 10) * down)
+    tap(c, side, f, -7 * np.convolve(hits, np.hanning(9), "same") + (14 if f != "thumb" else 8) * down)
 CLIPS["Type"] = c
 
 
@@ -533,19 +547,19 @@ glance = sum(smooth(t, a, a + 0.03) - smooth(t, a + 0.08, a + 0.12) for a in (0.
 spot = KEYS + path * np.array([1, 1, 0])
 look(c, spot * (1 - glance[:, None]) + SCREEN * glance[:, None])
 one_finger(c, "r", KEYS + path)
-rest(c, "l", (0.20, -0.36, DESK + 0.036), (-0.35, -0.93, 0), curls=(14, 20, 10))
+rest(c, "l", (0.20, -0.36, DESK + 0.036), (-0.35, -0.93, 0))
 CLIPS["TypeOne"] = c
 
 c = seat(6, 171, lean=3, roll=2)
 n, t = len(c), time(c)
 slide = row(0.028 * np.sin(2 * np.pi * t) + 0.014 * np.sin(2 * np.pi * 3 * t + 1), 0.020 * np.sin(2 * np.pi * 2 * t), 0)
 look(c, SCREEN + row(slide[:, 0] * 5, 0, -slide[:, 1] * 4))
-arm_ik(c, "r", MOUSE + slide + np.array([0.0, 0.105, 0.034]), (-0.7, 0.5, -0.5), hand_frame("r", (0.05, -0.99, 0.10), (0.06, 0, -1)))
-finger_pose(c, "r", (16, 22, 12), (16, 14, 0))
+arm_ik(c, "r", MOUSE + slide + np.array([0.0, 0.105, 0.064]), (-0.7, 0.5, -0.5), hand_frame("r", (0.05, -0.99, 0.10), (0.06, 0, -1)))
+finger_pose(c, "r", (4, 10, 8), (16, 14, 0))
 clicks = np.zeros(n)
 clicks[[int(n * k) for k in (0.31, 0.62, 0.66)]] = 1
-tap(c, "r", "index", 9 * np.convolve(clicks, stroke, "same"))
-rest(c, "l", (0.17, -0.34, DESK + 0.036), (-0.45, -0.89, 0), curls=(12, 18, 8))
+tap(c, "r", "index", 6 * np.convolve(clicks, stroke, "same"))
+rest(c, "l", (0.17, -0.34, DESK + 0.036), (-0.45, -0.89, 0))
 CLIPS["Mouse"] = c
 
 c = seat(8, 181, lean=-13)
@@ -562,11 +576,11 @@ CLIPS["LeanBack"] = c
 c = seat(5, 191, lean=3, loop=False)
 t = time(c)
 look(c, SCREEN)
-rest(c, "l", (0.17, -0.34, DESK + 0.036), (-0.45, -0.89, 0), curls=(12, 18, 8))
-rest(c, "r", (-0.17, -0.34, DESK + 0.036), (0.45, -0.89, 0), curls=(12, 18, 8))
+rest(c, "l", (0.17, -0.34, DESK + 0.036), (-0.45, -0.89, 0))
+rest(c, "r", (-0.17, -0.34, DESK + 0.036), (0.45, -0.89, 0))
 call = seat(5, 191, lean=2, yaw=-24, roll=5, loop=False)
 look(call, (-1.15, -0.05, 1.2), neck=0.45, head=0.6)
-rest(call, "l", (0.17, -0.34, DESK + 0.036), (-0.45, -0.89, 0), curls=(12, 18, 8))
+rest(call, "l", (0.17, -0.34, DESK + 0.036), (-0.45, -0.89, 0))
 beckon = np.sin(2 * np.pi * 7 * t)
 arm_ik(call, "r", call.joints()[:, I["upperarm_r"]] + row(-0.20 + 0.02 * beckon, -0.27, 0.02 + 0.015 * beckon), (-0.7, 0.2, -0.8), hand_frame("r", (-0.45, -0.45, 0.75), (1, 0.5, 0.1)))
 finger_pose(call, "r", (14, 18, 10), (4, 8, 0))
@@ -574,15 +588,15 @@ for f in LONG:
     tap(call, "r", f, 16 + 16 * beckon)
 show = seat(5, 191, lean=8, yaw=-6, loop=False)
 look(show, SCREEN * 0.75 + np.array([-1.1, -0.05, 1.2]) * 0.25)
-rest(show, "l", (0.17, -0.34, DESK + 0.036), (-0.45, -0.89, 0), curls=(12, 18, 8))
+rest(show, "l", (0.17, -0.34, DESK + 0.036), (-0.45, -0.89, 0))
 curl(show, "r", ("middle", "ring", "pinky"), (62, 66, 32))
 curl(show, "r", ("index",), (4, 5, 3))
 bring(show, "r", lambda c: tip(c, "r", "index"), row(-0.06 + 0.03 * np.sin(2 * np.pi * 2 * t), -0.655, 1.03 + 0.03 * np.sin(2 * np.pi * 2 * t + 1)), (-0.8, 0.2, -0.6), hand_frame("r", (0.22, -0.95, 0.12), (0.6, 0, -0.8)))
 c = blend(blend(c, call, smooth(t, 0.02, 0.18)), show, smooth(t, 0.42, 0.56))
 back = seat(5, 191, lean=3, loop=False)
 look(back, SCREEN)
-rest(back, "l", (0.17, -0.34, DESK + 0.036), (-0.45, -0.89, 0), curls=(12, 18, 8))
-rest(back, "r", (-0.17, -0.34, DESK + 0.036), (0.45, -0.89, 0), curls=(12, 18, 8))
+rest(back, "l", (0.17, -0.34, DESK + 0.036), (-0.45, -0.89, 0))
+rest(back, "r", (-0.17, -0.34, DESK + 0.036), (0.45, -0.89, 0))
 CLIPS["CallR"] = blend(c, back, smooth(t, 0.84, 0.99))
 CLIPS["CallL"] = mirror(CLIPS["CallR"])
 
@@ -590,8 +604,8 @@ c = seat(5, 201, lean=9, yaw=-14, roll=15)
 t = time(c)
 look(c, row(-1.10 + 0.05 * np.sin(2 * np.pi * t), -0.71, 1.04), neck=0.42, head=0.6)
 turn(c, "head", qaxis(LEFT, np.radians(3) * np.sin(np.pi * smooth(t, 0.5, 0.85)) ** 2 * np.sin(2 * np.pi * 8 * t)))
-rest(c, "r", (-0.25, -0.35, DESK + 0.036), (0.25, -0.96, 0), curls=(12, 18, 8))
-rest(c, "l", (0.10, -0.33, DESK + 0.036), (-0.55, -0.83, 0), curls=(12, 18, 8))
+rest(c, "r", (-0.25, -0.35, DESK + 0.036), (0.25, -0.96, 0))
+rest(c, "l", (0.10, -0.33, DESK + 0.036), (-0.55, -0.83, 0))
 CLIPS["PeekR"], CLIPS["PeekL"] = c, mirror(c)
 
 
@@ -716,6 +730,11 @@ def slim(path):
     js += b" " * (-len(js) % 4)
     path.write_bytes(struct.pack("<4sII", b"glTF", 2, 28 + len(js) + len(out)) + struct.pack("<I4s", len(js), b"JSON") + js + struct.pack("<I4s", len(out), b"BIN\0") + out)
     print("RESULT slim", path.name, path.stat().st_size, "bytes")
+
+
+for k in ("Read", "Write", "Type", "TypeTwo", "TypeOne", "Mouse", "Finger", "HeadDown"):
+    low = {f"{f}_{s}": round(float(tip(CLIPS[k], s, f)[:, 2].min() - DESK), 3) for s in "lr" for f in LONG + ("thumb",)}
+    print("RESULT lowest fingertips over the table", k, low)
 
 
 KEYS_A_SECOND = {"Type": 15, "TypeTwo": 12, "TypeOne": 10, "Raise": 10, "CallR": 10, "CallL": 10, "PointBoard": 10}
