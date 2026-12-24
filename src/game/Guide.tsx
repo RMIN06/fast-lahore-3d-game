@@ -44,7 +44,7 @@ const NEAR = 2.2;
 const LIFT = 0.12;
 /** The cricket ground is drawn higher still. */
 const pitch = loadedCampus.campus.areas.find(
-  (a) => a.id === 'cricket',
+  (a) => a.id === 'cricket-ground',
 )?.polygon;
 const liftAt = (x: number, z: number) =>
   pitch && pointInPolygon([x, z], pitch) ? sports.cricket.surface + 0.05 : LIFT;
