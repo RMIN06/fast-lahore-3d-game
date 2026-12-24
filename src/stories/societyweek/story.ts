@@ -1,7 +1,8 @@
 import type { StoryStart } from '../defs';
 import type { Vec3 } from '../../minigames/types';
 import { yawTo } from '../../minigames/kit';
-import { parseTime, sunTimes } from '../../systems/time';
+import { AFTER_MAGHRIB, prayerTimes } from '../../systems/prayer-times';
+import { parseTime } from '../../systems/time';
 import { WEATHERS } from '../../systems/weather';
 import { clearNear, groundAt, openPlace } from '../kit/ground';
 import { film } from '../kit/photo';
@@ -284,7 +285,7 @@ class SocietyWeek {
         g.font = `500 ${h * 0.052}px ${TEXT}`;
         paragraph(
           g,
-          `Friday, ${society.place.label}. Come as you are.`,
+          `Friday${society.time === 'after-maghrib' ? ' after Maghrib' : ''}, ${society.place.label}. Come as you are.`,
           w * 0.08,
           y + h * 0.02,
           w * 0.84,
@@ -313,7 +314,9 @@ class SocietyWeek {
       s.cast.clear();
       s.at(
         FRIDAY,
-        society.time === 'dusk' ? sunTimes().set + 6 : parseTime(society.time),
+        society.time === 'after-maghrib'
+          ? prayerTimes().maghrib + AFTER_MAGHRIB
+          : parseTime(society.time),
         WEATHERS[society.weather],
       );
       scene = this.scene(n);

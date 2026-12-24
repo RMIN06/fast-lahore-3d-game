@@ -240,12 +240,12 @@
             "keep": "Usman now knows that the notes he brought you one day were never only notes."
           },
           {
-            "text": "Put an arm around his shoulder",
+            "text": "Pour him the last chai from the flask",
             "reply": [
               "ali",
-              "Group hug! No? Group hug! I am coming in, I cannot stop!"
+              "There was CHAI? All this time? Wait, I have cups. I have carried four cups in this bag since the second year!"
             ],
-            "keep": "There was a group hug on the lawn, started by accident, ended by nobody."
+            "keep": "On the lawn the last chai went into four small cups, and nobody was in a hurry to finish it."
           }
         ]
       }
@@ -299,7 +299,11 @@
     "count": "Nobody move!",
     "caption": "The last day",
     "look": ["hira", "Oh. All four. Look, all four."],
-    "text": "The screen is small and the light is going. Four heads over one phone."
+    "text": "The screen is small and the light is going. Hira holds it up for everybody."
+  },
+  "maghrib": {
+    "title": "Maghrib",
+    "text": "The sun is gone, and the adhan comes over the grounds. The day stops for the prayer. Afterwards you find each other again, under the lamps."
   },
   "end": {
     "goal": "Walk to the gate, slowly",
@@ -307,7 +311,7 @@
       "label": "the gate",
       "gate": "G5"
     },
-    "after": 9,
+    "after": 28,
     "guard": [
       ["rafiq", "Cards, please."],
       ["ali", "Chacha! After all these years?"],
@@ -338,12 +342,12 @@
           "keep": "You went first. You did not turn round until the corner. All three were still standing there, and all three were waving."
         },
         {
-          "text": "Walk out together, all four at once",
+          "text": "Hold the gate open for the others",
           "reply": [
             "hira",
-            "It is too narrow! Ali, your bag! On three. One, two…"
+            "After you. No, after YOU. Ali, your bag! We will still be standing here tomorrow…"
           ],
-          "keep": "The gate is made for one person at a time. Four went through it at once. It took a while, and nobody minded."
+          "keep": "You held the gate open for the other three, and each of them held it open again. It took a while, and nobody minded."
         }
       ]
     }

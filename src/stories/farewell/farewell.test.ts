@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { heldTime } from '../../state/clock-store';
+import { gameClock, heldTime } from '../../state/clock-store';
 import { heldWeather } from '../../state/weather-store';
+import { AFTER_MAGHRIB, prayerTimes } from '../../systems/prayer-times';
+import { season } from '../../systems/time';
 import { spotOf } from '../kit/places';
 import { badTexts, playThrough } from '../kit/testing';
 import { farewellData } from './data';
@@ -40,6 +42,31 @@ describe('the last day', () => {
       expect(played.left).toEqual({ bodies: 0, objects: 0 });
       expect(heldTime.current).toBeUndefined();
       expect(heldWeather.current).toBeUndefined();
+    },
+  );
+
+  test.each([172, 358])(
+    'day %i of the year: nothing goes on while it is time for Maghrib',
+    (day) => {
+      const today = season.day;
+      season.day = day;
+      try {
+        const { maghrib } = prayerTimes();
+        const hours: number[] = [];
+        const { texts } = playThrough(start, 'walk', () => {
+          hours.push(gameClock.minutes);
+          return 0;
+        });
+        expect(hours.some((m) => m < maghrib)).toBe(true);
+        expect(hours.some((m) => m > maghrib)).toBe(true);
+        for (const m of hours)
+          expect(m < maghrib || m >= maghrib + AFTER_MAGHRIB, `${m}`).toBe(
+            true,
+          );
+        expect(texts).toContain(`${data.maghrib.title}: ${data.maghrib.text}`);
+      } finally {
+        season.day = today;
+      }
     },
   );
 
