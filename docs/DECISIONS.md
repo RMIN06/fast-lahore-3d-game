@@ -334,3 +334,9 @@
 - **The owner's rule: no instrumental music in the game and no option for it; only the duff is allowed.** `src/systems/sound-rule.test.ts` lists every allowed sound and fails when a tune, scale or instrument comes back.
 - What a sound may be: a real thing (whistle, bicycle bell, class bell, birds), a voice or clap, one short click or knock, or a plain frame drum without bells (`src/world/audio-synth-duff.ts`). The Jummah cue at the Masjid-side gate stays as it was.
 - Settings that no longer exist fall away when a save is read, so older saves still load.
+
+## M16 no ludo — 2026-12-24
+
+- **The owner's rule: no ludo and no other game of dice,** because many scholars do not allow them. `src/minigames/dice-rule.test.ts` fails when one comes back.
+- The table where ludo was played has a carrom board now: `also` in a `spot` of `data/minigames.json` names further tables with the same game, and the game starts at the one the player is next to.
+- What a case of the mystery no longer has falls out of the kept notes when they are read; everything else in the record stays.

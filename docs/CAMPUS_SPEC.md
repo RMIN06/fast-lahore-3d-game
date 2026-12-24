@@ -127,7 +127,7 @@ Full detail is in `data/campus.seed.json`.
 
 ## 8. Mini-games data (M11)
 `data/minigames.json` (schema: `src/minigames/schema.ts`):
-- **games:** one entry per mini-game: `id`, `title`, and a `venue` with exactly one of `area`, `space` or `spaceKind` (+ `namePattern`). A venue that is a guess carries `"confidence": "placeholder"` (chess and ludo).
+- **games:** one entry per mini-game: `id`, `title`, and a `venue` with exactly one of `area`, `space` or `spaceKind` (+ `namePattern`). A venue that is a guess carries `"confidence": "placeholder"` (chess and carrom).
 - **quiz** and **labdebug:** question banks of `{code?, text, options[2–9], answer, explain?}`.
 - **bookhunt:** `{books, seconds}`.
 

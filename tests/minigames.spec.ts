@@ -130,7 +130,6 @@ const VENUES: Record<string, string> = {
   labdebug: 'space:A-G-CSLAB1',
   quiz: 'space:C-1-CS1',
   chess: 'space:A-G-STUDENTCENTRE',
-  ludo: 'space:A-G-STUDENTCENTRE',
 };
 
 test.describe('each mini-game plays to the end and exits cleanly', () => {
@@ -240,7 +239,7 @@ const uncover = (page: Page) =>
     document.head.append(style);
   });
 
-/** Chess says `phase|player's colour|moving or still|FEN`, ludo `phase|whose turn|roll|tokens`. */
+/** Chess says `phase|player's colour|moving or still|FEN`. */
 const board = async (page: Page) =>
   (
     (await page.getByTestId('minigame-hud').getAttribute('data-state')) ?? ''
@@ -321,42 +320,6 @@ test('chess: a whole game against the computer, with mouse and keyboard', async 
   expect(errors).toEqual([]);
 });
 
-test('ludo: a whole quick game to its result', async ({ page }) => {
-  test.setTimeout(420_000);
-  const errors = await setup(page);
-  await goTo(page, VENUES.ludo!);
-  const before = await play(page, 'ludo', 'quick');
-  await uncover(page);
-  await page.keyboard.press('KeyF'); // faster
-  await expect(page.getByTestId('mg-act-fast')).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  const started = Date.now();
-  let rolls = 0;
-  for (;;) {
-    const [phase, colour] = await board(page);
-    if (phase === 'over') break;
-    expect(Date.now() - started, 'the game comes to an end').toBeLessThan(
-      330_000,
-    );
-    if (phase === 'roll' && colour === 'red') {
-      if (rolls === 0) await page.getByTestId('mg-act-roll').click();
-      else await page.keyboard.press('Space');
-      rolls += 1;
-      if (rolls === 3)
-        await page.screenshot({ path: 'test-results/m11-ludo.png' });
-    } else if (phase === 'choose') await page.keyboard.press('Enter');
-    await page.waitForTimeout(80);
-  }
-  expect(rolls).toBeGreaterThan(5);
-  await expect(page.getByTestId('mg-question')).toHaveText('Another game?');
-  await page.keyboard.press('Digit2');
-  await expectClean(page, 'ludo', 'finished', before);
-  await expect(page.getByTestId('mg-result')).toContainText('won');
-  expect(errors).toEqual([]);
-});
-
 test('Esc always exits, from every game and mode, leaving nothing behind', async ({
   page,
 }) => {
@@ -373,7 +336,6 @@ test('Esc always exits, from every game and mode, leaving nothing behind', async
     ['labdebug', 'four'],
     ['bookhunt', 'timed'],
     ['chess', 'hard'],
-    ['ludo', 'four'],
   ] as const) {
     await goTo(page, VENUES[id]!);
     const before = await play(page, id, mode);

@@ -81,8 +81,7 @@ Each task: id, title, description, location anchor(s), time window, steps, compl
 - **Badminton** (court): 1v1 vs NPC rally, simple timing/aim.
 - **Table tennis** (C Block basement): 1v1 vs NPC.
 - **Chess** (Student Centre, place not confirmed): against the computer, three strengths, all rules including threefold repetition and fifty moves. Hint, take-back, draw offer, resign. Mouse or keyboard alone; C switches between the seat and the top view.
-- **Ludo** (Student Centre, place not confirmed): 2 to 4 players, you against the computer, or a quick game with two tokens each. A six brings a token out; a six, a capture or a token home gives another roll; the third six in a row ends the turn; home needs the exact number.
-- **Carrom** (Student Centre, place not confirmed): against the computer at three levels or two players on one computer. White or black coins, the queen with its cover, fouls with due coins.
+- **Carrom** (Student Centre, at two of its tables, place not confirmed): against the computer at three levels or two players on one computer. White or black coins, the queen with its cover, fouls with due coins.
 - **Chai rush** (F Block cafe, behind the counter): tea, samosas, parathas and cold drinks for people who lose patience, with exact change; a week of faster days, a Friday rush, or calm practice.
 - **Free your motorbike** (bike parking, place not confirmed): a sliding puzzle with bikes and carts, each yard with a known shortest solution, undo and hints.
 - **Street cricket** (bike parking, place not confirmed): tape ball in three short rounds with house rules: on the full to a wall is out, one hand after one bounce is out, a lost ball counts three.

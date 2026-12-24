@@ -14,7 +14,7 @@ Register a student, step out onto the campus and live one day of student life: c
 - **Real weather:** with real time comes the real weather in Lahore: clouds, fog, rain, thunder and wind. On the fast day you choose the weather.
 - **People:** students, teachers, guards and staff who follow a daily schedule, keep to the paths and go indoors when it rains. All of them are invented.
 - **Tasks:** attend a class, borrow a book, submit an assignment, eat at a cafe, meet a friend and more. Finished tasks are not saved and there are no points or levels.
-- **Mini-games:** futsal, cricket (batting), basketball, badminton, table tennis, chess, ludo, a library book hunt, a lab debugging puzzle and a class quiz.
+- **Mini-games:** futsal, cricket (batting), basketball, badminton, table tennis, chess, carrom, a library book hunt, a lab debugging puzzle and a class quiz.
 - **Sound:** made in the browser by code. Only the footsteps are recordings (CC0).
 
 ### How close is it to the real campus?
@@ -89,7 +89,7 @@ Start a mini-game from **P → Games**. The keys for each game are shown on scre
 | Cricket                 | Left mouse swings the bat as the ball reaches you                                                          |
 | Badminton, table tennis | Left mouse hits (timing matters), hold A or D or an arrow key to aim                                       |
 | Chess                   | Click or drag a piece, or use the arrow keys and Enter. Right drag turns the view, wheel zooms             |
-| Ludo                    | Space or a click on the tray rolls, then click a token. Right drag turns the view, wheel zooms             |
+| Carrom                  | Aim with the mouse or the keys, hold left mouse or Space for power, let go to flick                        |
 | Book hunt               | Walk along the shelves, E searches the one you face                                                        |
 | Quiz, lab puzzle        | 1 to 9 or a click                                                                                          |
 
