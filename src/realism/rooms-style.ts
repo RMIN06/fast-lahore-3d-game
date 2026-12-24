@@ -242,6 +242,9 @@ const schema = z.strictObject({
   note: z.string(),
   confidence: z.literal('placeholder'),
   atriums: z.record(z.string(), z.array(z.string())),
+  swingDoors: z
+    .strictObject({ note: z.string(), blocks: z.array(z.string()) })
+    .default({ note: '', blocks: [] }),
   structures: z.record(z.string(), structure).default({}),
   skylights: z.record(z.string(), skylight).default({}),
   receptions: z.record(z.string(), reception).default({}),

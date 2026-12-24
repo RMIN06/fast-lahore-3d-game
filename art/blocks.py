@@ -8,6 +8,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from facade import *
 
 DATA = details("blocks")
+SWING = details("interiors")["swingDoors"]["blocks"]  # their leaves move, so the game draws them (glass-doors.ts)
+NOW = [None]                                          # id of the block that is being built
 for _id, _y in details("levels")["ground"].items():  # door thresholds follow the indoor floors
     DATA["blocks"][_id]["floor"] = _y
 MAN = {}
@@ -86,13 +88,14 @@ OPEN, OPEN_H = 1.25, 2.65   # half width and height of every walk-through door
 def open_doorway(w, F, y, wood=False, out=False):
     """A real opening: two leaves folded inwards against the sides and a dark box behind it.
     The box has its own material (`doorway`) so the game can hide it while the interior is shown.
-    `out`: the leaves stand folded back flat on the outside, where the passage behind is too short for them."""
+    `out`: the leaves stand folded back flat on the outside, where the passage behind is too short for them.
+    Blocks in SWING get no leaves here: the game hangs moving ones."""
     for s in (-1, 1):
         if out:
             a, b = sorted((s * (OPEN + 0.14), s * (2 * OPEN + 0.11)))
             w.box("window", a, b, y - 0.11, y - 0.06, F + 0.01, F + OPEN_H - 0.04, skip="FKB")
             door_leaf(w, a, b, F + 0.01, F + OPEN_H - 0.04, y - 0.11, wood, flip=s > 0)
-        for x, d in () if out else ((s * (OPEN - 0.02), -s), (s * (OPEN + 0.02), s)):
+        for x, d in () if out or NOW[0] in SWING else ((s * (OPEN - 0.02), -s), (s * (OPEN + 0.02), s)):
             W, H, a, b = OPEN - 0.03, OPEN_H - 0.05, y + 0.04, y + 0.01 + OPEN
             put("door", w.m, [(x, a, F + 0.01), (x, b, F + 0.01), (x, b, F + 0.01 + H), (x, a, F + 0.01 + H)], (d, 0, 0), (W / 4, H / 4, 1.0 if wood else 0.0), [(0, 0), (W, 0), (W, H), (0, H)])
         w.box("window", *sorted((s * (OPEN + 0.03), s * (OPEN + 0.12))), y - 0.05, y + 0.1, F, F + OPEN_H + 0.09, skip="KB")
@@ -1347,6 +1350,7 @@ def orient(edge):
 
 def load(bid):
     global FP
+    NOW[0] = bid
     FP = [tuple(p) for p in BUILDINGS[bid]["footprint"]]
     if sum(FP[i][0] * FP[(i + 1) % len(FP)][1] - FP[(i + 1) % len(FP)][0] * FP[i][1] for i in range(len(FP))) > 0:
         FP = FP[::-1]

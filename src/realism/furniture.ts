@@ -909,9 +909,10 @@ export interface DoorSpot {
 }
 
 /** Black-framed glass leaf, placed and sized like the model `door_leaf`: hinge at the origin, 0.69 x 2.1 m along +X. */
-function glassLeaf(): Record<'frame' | 'pane', THREE.BufferGeometry> {
-  const w = 0.69,
-    h = 2.1;
+export function glassLeaf(
+  w = 0.69,
+  h = 2.1,
+): Record<'frame' | 'pane', THREE.BufferGeometry> {
   const part = (
     [x0, x1]: [number, number],
     [y0, y1]: [number, number],

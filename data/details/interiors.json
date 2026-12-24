@@ -5,6 +5,10 @@
     "F": ["1"],
     "B": ["1/stairs"]
   },
+  "swingDoors": {
+    "note": "Blocks whose main and side entrances have two glass leaves that open in the middle when somebody comes near (owner, 24 December). art/blocks.py leaves out the fixed leaves of these blocks, so export a block again after changing this list. F Block still has its fixed open leaves.",
+    "blocks": ["A", "B", "C", "D", "E"]
+  },
   "structures": {
     "F": {
       "note": "Columns, glass front, stepped ceiling and carved balcony follow owner photo fblock-atrium; spacing and exact places are guesses, set between the cafe tables; the piers in the glass front are placed by piersOf in rooms-structure.ts. Metres from the middle of the cafe. Even pale floor, plain cream columns, the flat tiled ceiling and its rows of light panels follow the owner photo of the cafe at lunch; only the hall has beams. Over the counter hang one thin dark menu board and a row of small round lamps, their places judged by eye.",
