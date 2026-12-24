@@ -189,6 +189,38 @@ describe('generated interiors (all blocks)', () => {
     }
   });
 
+  test('the block signed A opens on four sides, block D also to the Highway', () => {
+    const b = layouts.B!,
+      d = layouts.D!;
+    expect(b.doors.map((x) => x.id)).toEqual([
+      'main',
+      'gate-side',
+      'library-side',
+      'highway-side',
+    ]);
+    expect(d.doors.map((x) => x.id)).toEqual(['main', 'highway']);
+    const { v0, v1 } = b.floors.find((f) => f.level === 0)!.corridors![0]!;
+    // A door at the end of a corridor is no wider than the corridor: no gap into the rooms beside it.
+    for (const u of [b.interior.u0, b.interior.u1]) {
+      const wall = b.walls
+        .filter(
+          (w) =>
+            w.y0 === b.ground &&
+            w.y1 - w.y0 > 2 &&
+            Math.abs(w.a[0] - u) < 0.01 &&
+            Math.abs(w.b[0] - u) < 0.01,
+        )
+        .flatMap((w) => [w.a[1], w.b[1]])
+        .filter((v) => v > b.interior.v0 + 0.1 && v < b.interior.v1 - 0.1);
+      expect(Math.min(...wall)).toBeGreaterThanOrEqual(v0 - 0.01);
+      expect(Math.max(...wall)).toBeLessThanOrEqual(v1 + 0.01);
+      expect(Math.max(...wall) - Math.min(...wall)).toBeGreaterThan(2);
+    }
+    // The hall of D has a gap for its new door.
+    const way = d.doors[1]!.vestibule;
+    expect(way.u0).toBeCloseTo(d.interior.u1, 6);
+  });
+
   test('the brick portal of block F leads straight into the big open cafe', () => {
     const f = layouts.F!,
       ground = f.floors.find((x) => x.level === 0)!,
@@ -612,6 +644,15 @@ function route(
       [across, L.lane - 1.6],
     );
   }
+  const way = L.floors[ground]!.corridors?.[0];
+  if (way && (vc.u < L.hall.u0 || vc.u > L.hall.u1)) {
+    // From an end of the block along the corridor into the hall.
+    const v = (way.v0 + way.v1) / 2;
+    pts.push(
+      [innerU, v],
+      [vc.u < L.hall.u0 ? L.hall.u0 + 0.6 : L.hall.u1 - 0.6, v],
+    );
+  }
   const nearLanding: [number, number] = [s.u0 - 1, L.lane];
   const farLanding: [number, number] = [s.u1 + 1, L.lane];
   pts.push(nearLanding);
@@ -702,10 +743,16 @@ describe(
           const physics = campusPhysicsInput(campus, [layout], staticColliders);
           const building = campus.buildings.find((b) => b.id === id)!;
           const outward = edgeOutward(building.footprint!, door.edge);
-          const start: Vec2 = [
-            door.position[0] + outward[0] * 2.5,
-            door.position[1] + outward[1] * 2.5,
+          const before = (m: number): Vec2 => [
+            door.position[0] + outward[0] * m,
+            door.position[1] + outward[1] * m,
           ];
+          // The way between two blocks may be narrower than that.
+          const start = campus.buildings.some(
+            (b) => b.footprint && pointInPolygon(before(2.8), b.footprint),
+          )
+            ? before(1.3)
+            : before(2.5);
           // The walk starts outdoors at y = 0, below a raised ground floor.
           const lowest = Math.min(0, layout.floors[0]!.base);
           const failures: string[] = [];

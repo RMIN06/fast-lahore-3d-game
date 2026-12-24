@@ -1067,6 +1067,15 @@
           "label": "Main entrance",
           "confidence": "estimated",
           "notes": "Portal at the end of the central garden axis, seen in owner photos (cbd-facing-d-block); not measured (OPEN_QUESTIONS #39)."
+        },
+        {
+          "id": "highway",
+          "position": [72.73, 113.39],
+          "floor": "G",
+          "kind": "side",
+          "label": "Highway exit",
+          "confidence": "placeholder",
+          "notes": "Glass door to the Highway from the owner's video (unnamed-1). Its place on the end wall is a guess (OPEN_QUESTIONS #83)."
         }
       ],
       "floors": [
