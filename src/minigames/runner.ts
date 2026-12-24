@@ -40,7 +40,22 @@ export class MiniGameRunner {
   constructor(
     private readonly world: () => World | undefined,
     readonly scene: Group,
+    /**
+     * Furniture boxes of the player's floor. They change when a game leads to
+     * another floor, and are not the game's.
+     */
+    private readonly furniture: () => number = () => 0,
   ) {}
+
+  private count() {
+    const world = this.world();
+    const boxes = this.furniture();
+    return {
+      bodies: (world?.bodies.len() ?? 0) - Number(boxes > 0),
+      colliders: (world?.colliders.len() ?? 0) - boxes,
+      objects: this.scene.children.length,
+    };
+  }
 
   get active() {
     return Boolean(this.session);
@@ -64,12 +79,7 @@ export class MiniGameRunner {
     ctx: Omit<MiniGameContext, 'scene' | 'listen'>,
   ): Session {
     if (this.session) this.stop();
-    const world = this.world();
-    this.baseline = {
-      bodies: world?.bodies.len() ?? 0,
-      colliders: world?.colliders.len() ?? 0,
-      objects: this.scene.children.length,
-    };
+    this.baseline = this.count();
     this.lastLeaks = undefined;
     this.lastResult = undefined;
     this.def = def;
@@ -91,12 +101,12 @@ export class MiniGameRunner {
     for (const l of this.listeners)
       l.target.removeEventListener(l.type, l.fn, l.capture);
     this.listeners = [];
-    const world = this.world();
-    const base = this.baseline!;
+    const base = this.baseline!,
+      now = this.count();
     this.lastLeaks = {
-      bodies: (world?.bodies.len() ?? 0) - base.bodies,
-      colliders: (world?.colliders.len() ?? 0) - base.colliders,
-      objects: this.scene.children.length - base.objects,
+      bodies: now.bodies - base.bodies,
+      colliders: now.colliders - base.colliders,
+      objects: now.objects - base.objects,
       listenersRemoved,
     };
     this.session = undefined;

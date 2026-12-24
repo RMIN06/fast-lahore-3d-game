@@ -50,6 +50,8 @@ export interface PlayerSpec {
   shirt: string;
   /** Look of the player's own avatar, when this is "you". */
   avatar?: Omit<Look, 'outfitColor'> | undefined;
+  /** Somebody in particular instead of a student (a teacher). */
+  person?: PersonId;
 }
 
 const eye = new Vector3();
@@ -297,7 +299,8 @@ export class Players {
     let person: PersonId;
     const wanted =
       avatar && personFor(body, { ...avatar, outfitColor: spec.shirt });
-    if (wanted && wanted in PEOPLE) person = wanted;
+    if (spec.person && spec.person in PEOPLE) person = spec.person;
+    else if (wanted && wanted in PEOPLE) person = wanted;
     else {
       // The face seen least so far; which one comes first depends on the name.
       const cast = students(body);

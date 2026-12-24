@@ -315,6 +315,10 @@ export class NpcSim {
     return r.success ? v3(r.point) : p;
   }
 
+  /** The way on foot between two places, for games that send the player there. */
+  readonly route = (from: Vec3, to: Vec3): Vec3[] | undefined =>
+    this.findPath(this.snap(from), this.snap(to));
+
   /** Navmesh path between two points, or undefined if the target is cut off. */
   private findPath(from: Vec3, to: Vec3): Vec3[] | undefined {
     const result = this.query.computePath(xyz(from), xyz(to), {

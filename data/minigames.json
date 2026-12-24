@@ -46,6 +46,26 @@
       "id": "ludo",
       "title": "Ludo",
       "venue": { "space": "A-G-STUDENTCENTRE", "confidence": "placeholder" }
+    },
+    {
+      "id": "sneakphone",
+      "title": "Don't get caught",
+      "venue": { "spaceKind": "classroom" }
+    },
+    {
+      "id": "paperthrow",
+      "title": "Paper throw",
+      "venue": { "spaceKind": "classroom" }
+    },
+    {
+      "id": "attendance",
+      "title": "Attendance rush",
+      "venue": { "anywhere": "campus" }
+    },
+    {
+      "id": "presentation",
+      "title": "Presentation day",
+      "venue": { "spaceKind": "classroom" }
     }
   ],
   "quiz": [

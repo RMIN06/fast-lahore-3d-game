@@ -6,6 +6,7 @@ import {
   physicsRef,
   useMiniGameStore,
 } from '../state/minigame-store';
+import { CLASSROOM_GAMES } from '../minigames/classroom/games';
 import { npcFeet } from '../state/npc-store';
 import { walkers } from '../state/steps-store';
 import { usePlayerStore } from '../state/player-store';
@@ -347,7 +348,14 @@ class CampusDirector implements Director {
     const game = useMiniGameStore.getState();
     const id = game.active?.id ?? (game.request as { id?: string })?.id;
     if (id)
-      bank.want(id === 'chess' || id === 'ludo' ? 'board' : 'sports', true);
+      bank.want(
+        id === 'chess' || id === 'ludo'
+          ? 'board'
+          : CLASSROOM_GAMES.includes(id)
+            ? 'classroom'
+            : 'sports',
+        true,
+      );
     if (inside) bank.want('indoor');
     if (
       this.crowds.some(

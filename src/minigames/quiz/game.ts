@@ -1,3 +1,4 @@
+import { surprise } from '../classroom/games';
 import { QuestionGame } from '../rounds-game';
 import type { Question } from '../rounds';
 import type { MiniGameDef } from '../types';
@@ -8,13 +9,15 @@ import type { MiniGameDef } from '../types';
 export const quiz: MiniGameDef = {
   id: 'quiz',
   title: 'Class quiz',
-  modes: [{ id: 'five', label: 'Five questions' }],
-  start: (ctx) =>
-    new QuestionGame(
-      ctx,
-      (ctx.data as { quiz: Question[] }).quiz,
-      5,
-      20,
-      'answers',
-    ),
+  modes: [{ id: 'five', label: 'Five questions' }, ...surprise.modes],
+  start: (ctx, mode) =>
+    mode === 'surprise'
+      ? surprise.start(ctx, mode)
+      : new QuestionGame(
+          ctx,
+          (ctx.data as { quiz: Question[] }).quiz,
+          5,
+          20,
+          'answers',
+        ),
 };

@@ -1,0 +1,492 @@
+{
+  "version": 1,
+  "questions": [
+    {
+      "department": "all",
+      "text": "What is 25% of 360?",
+      "options": ["80", "90", "100", "120"],
+      "answer": 1,
+      "explain": "A quarter of 360 is 90.",
+      "check": "360*0.25"
+    },
+    {
+      "department": "all",
+      "text": "A bag costs Rs 2,000 and is 15% off. What do you pay?",
+      "options": ["Rs 1,700", "Rs 1,850", "Rs 1,500", "Rs 1,985"],
+      "answer": 0,
+      "explain": "15% of 2,000 is 300.",
+      "check": "2000*0.85"
+    },
+    {
+      "department": "all",
+      "text": "What is the next number: 2, 6, 12, 20, …?",
+      "options": ["26", "28", "30", "32"],
+      "answer": 2,
+      "explain": "The steps grow: +4, +6, +8, +10.",
+      "check": "20+10"
+    },
+    {
+      "department": "all",
+      "text": "Seven friends shake hands once with each other. How many handshakes?",
+      "options": ["14", "21", "42", "49"],
+      "answer": 1,
+      "explain": "7 × 6 ÷ 2 = 21.",
+      "check": "7*6/2"
+    },
+    {
+      "department": "all",
+      "text": "A test has 40 questions. You get 34 right. What is your score in per cent?",
+      "options": ["80%", "82%", "85%", "88%"],
+      "answer": 2,
+      "explain": "34 ÷ 40 = 0.85.",
+      "check": "34/40*100"
+    },
+    {
+      "department": "all",
+      "text": "Which planet is the largest in our solar system?",
+      "options": ["Saturn", "Jupiter", "Neptune", "Earth"],
+      "answer": 1,
+      "explain": "Jupiter is larger than all other planets together."
+    },
+    {
+      "department": "all",
+      "text": "What is the chemical sign for gold?",
+      "options": ["Go", "Gd", "Ag", "Au"],
+      "answer": 3,
+      "explain": "Au comes from the Latin word aurum. Ag is silver."
+    },
+    {
+      "department": "all",
+      "text": "At sea level, water boils at …",
+      "options": ["90 °C", "100 °C", "110 °C", "120 °C"],
+      "answer": 1,
+      "explain": "100 °C at normal air pressure."
+    },
+    {
+      "department": "all",
+      "text": "Which of these words is a noun?",
+      "options": ["quickly", "happiness", "beautiful", "run away"],
+      "answer": 1,
+      "explain": "Happiness is a thing; quickly tells how."
+    },
+    {
+      "department": "all",
+      "text": "What is the opposite of \"expand\"?",
+      "options": ["extend", "contract", "explain", "expose"],
+      "answer": 1,
+      "explain": "To contract is to become smaller."
+    },
+    {
+      "department": "all",
+      "text": "How many minutes are in one day?",
+      "options": ["1240", "1440", "1640", "2400"],
+      "answer": 1,
+      "explain": "24 × 60 = 1,440.",
+      "check": "24*60"
+    },
+    {
+      "department": "all",
+      "text": "The mean of 4, 8 and 12 is …",
+      "options": ["6", "7", "8", "9"],
+      "answer": 2,
+      "explain": "24 ÷ 3 = 8.",
+      "check": "(4+8+12)/3"
+    },
+    {
+      "department": "cs",
+      "text": "What is the binary number 1011 in decimal?",
+      "options": ["9", "10", "11", "13"],
+      "answer": 2,
+      "explain": "8 + 0 + 2 + 1 = 11.",
+      "check": "0b1011"
+    },
+    {
+      "department": "cs",
+      "text": "What does 17 % 5 give in C++?",
+      "options": ["2", "3", "3.4", "5"],
+      "answer": 0,
+      "explain": "% is what is left over: 17 = 3 × 5 + 2.",
+      "check": "17%5"
+    },
+    {
+      "department": "cs",
+      "text": "Which data structure works \"last in, first out\"?",
+      "options": ["Queue", "Stack", "Tree", "Array"],
+      "answer": 1,
+      "explain": "Like a stack of plates: the last one on is the first one off."
+    },
+    {
+      "department": "cs",
+      "text": "Binary search needs a list that is …",
+      "options": ["short", "sorted", "full of numbers", "linked"],
+      "answer": 1,
+      "explain": "It throws away half of the list each time, so order matters."
+    },
+    {
+      "department": "cs",
+      "text": "What is the index of the first element of an array in C++?",
+      "options": ["-1", "0", "1", "2"],
+      "answer": 1,
+      "explain": "Counting starts at zero."
+    },
+    {
+      "department": "cs",
+      "text": "How many times does this run?  for (int i = 0; i < 10; i += 2)",
+      "options": ["4", "5", "6", "10"],
+      "answer": 1,
+      "explain": "i is 0, 2, 4, 6, 8.",
+      "check": "10/2"
+    },
+    {
+      "department": "cs",
+      "text": "What does SQL \"SELECT\" do?",
+      "options": [
+        "deletes rows",
+        "reads rows",
+        "makes a table",
+        "locks a table"
+      ],
+      "answer": 1,
+      "explain": "SELECT only reads; it changes nothing."
+    },
+    {
+      "department": "cs",
+      "text": "Which one is NOT an operating system?",
+      "options": ["Linux", "Windows", "Python", "Android"],
+      "answer": 2,
+      "explain": "Python is a programming language."
+    },
+    {
+      "department": "cs",
+      "text": "What is hexadecimal FF in decimal?",
+      "options": ["15", "16", "255", "256"],
+      "answer": 2,
+      "explain": "15 × 16 + 15 = 255.",
+      "check": "0xFF"
+    },
+    {
+      "department": "cs",
+      "text": "In C++, what is the value of 7 / 2 with two ints?",
+      "options": ["3", "3.5", "4", "1"],
+      "answer": 0,
+      "explain": "Integers drop the part after the point.",
+      "check": "Math.trunc(7/2)"
+    },
+    {
+      "department": "cs",
+      "text": "A function that calls itself is called …",
+      "options": ["recursive", "static", "virtual", "public"],
+      "answer": 0,
+      "explain": "And it needs a case where it stops."
+    },
+    {
+      "department": "cs",
+      "text": "How many different values can 8 bits hold?",
+      "options": ["8", "64", "128", "256"],
+      "answer": 3,
+      "explain": "2 to the power of 8.",
+      "check": "2**8"
+    },
+    {
+      "department": "cs",
+      "text": "Which sorting method compares neighbours and swaps them again and again?",
+      "options": ["Merge sort", "Bubble sort", "Quick sort", "Heap sort"],
+      "answer": 1,
+      "explain": "Large values rise like bubbles."
+    },
+    {
+      "department": "cs",
+      "text": "What does \"HTTP\" mostly carry?",
+      "options": ["web pages", "electric power", "radio", "printed text"],
+      "answer": 0,
+      "explain": "HyperText Transfer Protocol."
+    },
+    {
+      "department": "ee",
+      "text": "A resistor of 10 Ω has 2 A flowing. What is the voltage?",
+      "options": ["5 V", "12 V", "20 V", "40 V"],
+      "answer": 2,
+      "explain": "Ohm's law: V = I × R.",
+      "check": "2*10"
+    },
+    {
+      "department": "ee",
+      "text": "Two resistors of 6 Ω in parallel give …",
+      "options": ["3 Ω", "6 Ω", "12 Ω", "36 Ω"],
+      "answer": 0,
+      "explain": "Two equal ones in parallel: half.",
+      "check": "(6*6)/(6+6)"
+    },
+    {
+      "department": "ee",
+      "text": "A 100 W bulb is on for 10 hours. How much energy is that?",
+      "options": ["0.1 kWh", "1 kWh", "10 kWh", "100 kWh"],
+      "answer": 1,
+      "explain": "100 W × 10 h = 1,000 Wh.",
+      "check": "100*10/1000"
+    },
+    {
+      "department": "ee",
+      "text": "What is the unit of capacitance?",
+      "options": ["Henry", "Farad", "Ohm", "Tesla"],
+      "answer": 1,
+      "explain": "Henry is for inductance."
+    },
+    {
+      "department": "ee",
+      "text": "Which gate gives 1 only when both inputs are 1?",
+      "options": ["OR", "XOR", "AND", "NOR"],
+      "answer": 2,
+      "explain": "AND needs both."
+    },
+    {
+      "department": "ee",
+      "text": "A diode lets current pass …",
+      "options": [
+        "in one direction",
+        "in both directions",
+        "only at night",
+        "never"
+      ],
+      "answer": 0,
+      "explain": "Like a valve for current."
+    },
+    {
+      "department": "ee",
+      "text": "The mains frequency in Pakistan is …",
+      "options": ["40 Hz", "50 Hz", "60 Hz", "100 Hz"],
+      "answer": 1,
+      "explain": "50 cycles each second."
+    },
+    {
+      "department": "ee",
+      "text": "Resistors of 2 Ω, 3 Ω and 5 Ω in series give …",
+      "options": ["1 Ω", "5 Ω", "10 Ω", "30 Ω"],
+      "answer": 2,
+      "explain": "In series they add up.",
+      "check": "2+3+5"
+    },
+    {
+      "department": "ee",
+      "text": "A 12 V battery drives 3 A. What is the power?",
+      "options": ["4 W", "15 W", "36 W", "9 W"],
+      "answer": 2,
+      "explain": "P = V × I.",
+      "check": "12*3"
+    },
+    {
+      "department": "ee",
+      "text": "What does a transformer change?",
+      "options": [
+        "DC into AC",
+        "the voltage of AC",
+        "heat into light",
+        "the frequency"
+      ],
+      "answer": 1,
+      "explain": "It needs alternating current to work."
+    },
+    {
+      "department": "ee",
+      "text": "What is NOT (A AND B) the same as?",
+      "options": ["NOT A AND NOT B", "NOT A OR NOT B", "A OR B", "A AND B"],
+      "answer": 1,
+      "explain": "De Morgan: break the bar, change the sign."
+    },
+    {
+      "department": "ee",
+      "text": "A wave repeats every 0.02 seconds. What is its frequency?",
+      "options": ["20 Hz", "50 Hz", "200 Hz", "500 Hz"],
+      "answer": 1,
+      "explain": "1 ÷ 0.02 = 50.",
+      "check": "1/0.02"
+    },
+    {
+      "department": "civil",
+      "text": "Concrete is strong when it is …",
+      "options": ["pulled", "pressed", "twisted", "bent"],
+      "answer": 1,
+      "explain": "That is why steel bars take the pull."
+    },
+    {
+      "department": "civil",
+      "text": "Why do we put steel bars into concrete?",
+      "options": [
+        "to make it lighter",
+        "to carry the pull",
+        "for the colour",
+        "to dry it faster"
+      ],
+      "answer": 1,
+      "explain": "Concrete is weak in tension."
+    },
+    {
+      "department": "civil",
+      "text": "A room is 6 m by 4 m. How much floor is that?",
+      "options": ["10 m²", "20 m²", "24 m²", "48 m²"],
+      "answer": 2,
+      "explain": "6 × 4 = 24.",
+      "check": "6*4"
+    },
+    {
+      "department": "civil",
+      "text": "What volume has a slab of 5 m × 4 m × 0.15 m?",
+      "options": ["3 m³", "6 m³", "9 m³", "30 m³"],
+      "answer": 0,
+      "explain": "20 m² × 0.15 m = 3 m³.",
+      "check": "5*4*0.15"
+    },
+    {
+      "department": "civil",
+      "text": "Which part carries the building's load into the ground?",
+      "options": ["Lintel", "Foundation", "Parapet", "Plaster"],
+      "answer": 1,
+      "explain": "It spreads the load over the soil."
+    },
+    {
+      "department": "civil",
+      "text": "A beam held at one end only is called a …",
+      "options": ["cantilever", "truss", "column", "arch"],
+      "answer": 0,
+      "explain": "Like a balcony."
+    },
+    {
+      "department": "civil",
+      "text": "What keeps concrete damp while it gets strong?",
+      "options": ["Curing", "Painting", "Welding", "Grading"],
+      "answer": 0,
+      "explain": "Without water it cracks and stays weak."
+    },
+    {
+      "department": "civil",
+      "text": "A road climbs 3 m over 100 m. What is its slope?",
+      "options": ["0.3%", "3%", "30%", "33%"],
+      "answer": 1,
+      "explain": "3 ÷ 100.",
+      "check": "3/100*100"
+    },
+    {
+      "department": "civil",
+      "text": "What does a surveyor measure with a level?",
+      "options": ["Temperature", "Heights", "Weight", "Sound"],
+      "answer": 1,
+      "explain": "Differences in height between points."
+    },
+    {
+      "department": "civil",
+      "text": "A load of 20 kN presses on 0.5 m². What is the pressure?",
+      "options": ["10 kPa", "20 kPa", "40 kPa", "100 kPa"],
+      "answer": 2,
+      "explain": "20 ÷ 0.5 = 40 kN/m².",
+      "check": "20/0.5"
+    },
+    {
+      "department": "civil",
+      "text": "The horizontal beam over a door is a …",
+      "options": ["lintel", "sill", "footing", "purlin"],
+      "answer": 0,
+      "explain": "It carries the wall above the opening."
+    },
+    {
+      "department": "civil",
+      "text": "Which shape cannot be pushed out of shape without bending a side?",
+      "options": ["Square", "Triangle", "Rectangle", "Rhombus"],
+      "answer": 1,
+      "explain": "That is why trusses are made of triangles."
+    },
+    {
+      "department": "mgmt",
+      "text": "You buy at Rs 80 and sell at Rs 100. What is the profit on the cost?",
+      "options": ["20%", "25%", "80%", "125%"],
+      "answer": 1,
+      "explain": "20 ÷ 80 = 25%.",
+      "check": "(100-80)/80*100"
+    },
+    {
+      "department": "mgmt",
+      "text": "Assets are Rs 500,000 and liabilities Rs 200,000. What is the equity?",
+      "options": ["Rs 200,000", "Rs 300,000", "Rs 500,000", "Rs 700,000"],
+      "answer": 1,
+      "explain": "Assets − liabilities.",
+      "check": "500000-200000"
+    },
+    {
+      "department": "mgmt",
+      "text": "When the price goes up, the quantity people want usually …",
+      "options": ["goes up", "goes down", "stays the same", "doubles"],
+      "answer": 1,
+      "explain": "The law of demand."
+    },
+    {
+      "department": "mgmt",
+      "text": "In SWOT, the \"W\" stands for …",
+      "options": ["Work", "Weaknesses", "Wages", "Wealth"],
+      "answer": 1,
+      "explain": "Strengths, Weaknesses, Opportunities, Threats."
+    },
+    {
+      "department": "mgmt",
+      "text": "Fixed costs are Rs 10,000. Each item earns Rs 50 above its own cost. How many break even?",
+      "options": ["100", "200", "500", "2000"],
+      "answer": 1,
+      "explain": "10,000 ÷ 50 = 200.",
+      "check": "10000/50"
+    },
+    {
+      "department": "mgmt",
+      "text": "Rent for a shop is usually a …",
+      "options": ["fixed cost", "variable cost", "profit", "tax"],
+      "answer": 0,
+      "explain": "It is the same whether you sell or not."
+    },
+    {
+      "department": "mgmt",
+      "text": "Simple interest: Rs 10,000 at 10% for 2 years earns …",
+      "options": ["Rs 1,000", "Rs 2,000", "Rs 2,100", "Rs 12,000"],
+      "answer": 1,
+      "explain": "10,000 × 0.10 × 2.",
+      "check": "10000*0.1*2"
+    },
+    {
+      "department": "mgmt",
+      "text": "A market with only one seller is a …",
+      "options": ["monopoly", "partnership", "budget", "franchise"],
+      "answer": 0,
+      "explain": "\"Mono\" means one."
+    },
+    {
+      "department": "mgmt",
+      "text": "Which of the four Ps of marketing is missing: product, price, place, …?",
+      "options": ["people", "promotion", "profit", "paper"],
+      "answer": 1,
+      "explain": "Promotion: how people hear about it."
+    },
+    {
+      "department": "mgmt",
+      "text": "An asset that can quickly become cash is …",
+      "options": ["liquid", "fixed", "fragile", "virtual"],
+      "answer": 0,
+      "explain": "Cash itself is the most liquid."
+    },
+    {
+      "department": "mgmt",
+      "text": "A shop sells 30 cups at Rs 60 each. What is the revenue?",
+      "options": ["Rs 90", "Rs 1,200", "Rs 1,800", "Rs 3,600"],
+      "answer": 2,
+      "explain": "30 × 60 = 1,800.",
+      "check": "30*60"
+    },
+    {
+      "department": "mgmt",
+      "text": "A Gantt chart shows …",
+      "options": [
+        "tasks over time",
+        "money over time",
+        "who is the boss",
+        "customers by age"
+      ],
+      "answer": 0,
+      "explain": "Every bar is a task with its start and end."
+    }
+  ]
+}

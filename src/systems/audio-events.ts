@@ -67,6 +67,21 @@ export const SOUNDS = {
   'talk-open': 'conversation starts',
   'talk-next': 'next line of the conversation',
   'talk-close': 'conversation ends',
+  // Classroom games
+  'step-tile': 'one walking step on tiles (the teacher)',
+  'marker-write': 'one stroke of a marker on a whiteboard',
+  'marker-cap': 'cap pushed onto a marker',
+  'cough-low': 'teacher coughs twice, low voice',
+  'cough-high': 'teacher coughs twice, high voice',
+  whisper: 'somebody whispers (no words)',
+  'phone-tap': 'phone game: a piece lands',
+  'phone-sizzle': 'phone game: a perfect landing',
+  'phone-miss': 'phone game: missed',
+  'phone-buzz': 'phone vibrates once',
+  'scold-sting': 'caught: a short comic sting',
+  'paper-crumple': 'a sheet of paper is crumpled into a ball',
+  'paper-hit': 'paper ball hits something',
+  'paper-bin': 'paper ball drops into the bin',
 } as const;
 export type SoundId = keyof typeof SOUNDS;
 

@@ -1,0 +1,82 @@
+/* The card for somebody who sits in a classroom: a page torn from a register. */
+.seat-menu {
+  position: fixed;
+  right: 20px;
+  bottom: 96px;
+  z-index: 7;
+  width: 340px;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--keyline);
+  border-radius: 12px;
+  background: #0c1130e6;
+  zoom: var(--ui, 1);
+  animation: seat-menu-in 0.35s ease-out;
+}
+@keyframes seat-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+.seat-menu h2 {
+  margin: 0 0 8px;
+  color: var(--glaze-light);
+  font: 600 19px/1.2 var(--sign);
+}
+.seat-menu ol {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.seat-menu button {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  column-gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.seat-menu button:is(:hover, :focus-visible) {
+  background: #ffffff1c;
+}
+.seat-menu button kbd {
+  grid-row: span 2;
+}
+.seat-menu kbd {
+  display: inline-block;
+  min-width: 26px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--marble);
+  box-shadow: 0 2px 0 #8d8a99;
+  color: #10163c;
+  font: 600 15px/1.35 var(--sign);
+  text-align: center;
+}
+.seat-menu strong {
+  font: 600 17px/1.2 var(--sign);
+}
+.seat-menu span {
+  color: var(--marble-dim);
+  font-size: 13.5px;
+  line-height: 1.3;
+}
+.seat-menu > p {
+  margin: 8px 0 0 8px;
+  color: var(--marble-dim);
+  font-size: 14px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .seat-menu {
+    animation: none;
+  }
+}

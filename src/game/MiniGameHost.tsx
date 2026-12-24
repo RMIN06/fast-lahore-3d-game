@@ -32,7 +32,12 @@ export function MiniGameHost() {
     return g;
   }, []);
   const runner = useMemo(
-    () => new MiniGameRunner(() => physicsRef.current?.world, root),
+    () =>
+      new MiniGameRunner(
+        () => physicsRef.current?.world,
+        root,
+        () => physicsRef.current?.furniture?.() ?? 0,
+      ),
     [root],
   );
   const hudTimer = useRef(0);

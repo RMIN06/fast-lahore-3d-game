@@ -2,6 +2,12 @@ import { badminton } from './badminton/game';
 import { basketball } from './basketball/game';
 import { bookhunt } from './bookhunt/game';
 import { chess } from './chess/game';
+import {
+  attendance,
+  paperthrow,
+  presentation,
+  sneakphone,
+} from './classroom/games';
 import { cricket } from './cricket/game';
 import { futsal } from './futsal/game';
 import { labdebug } from './labdebug/game';
@@ -23,4 +29,8 @@ export const MINIGAMES: Record<MiniGameId, MiniGameDef> = {
   quiz,
   chess,
   ludo,
+  sneakphone,
+  paperthrow,
+  attendance,
+  presentation,
 };
