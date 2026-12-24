@@ -185,6 +185,19 @@
       ]
     }
   },
+  "curves": {
+    "F": {
+      "note": "Curved dark wooden stair with a green carpet from the entrance hall to the gallery, after the owner's video of 24 December (stairs upwards): it starts free in the hall, turns by about a quarter and runs up along the outer wall. That it exists and how it looks is sure; its corner, the way it turns, the number of steps and all sizes are judged by eye (OPEN_QUESTIONS #68).",
+      "confidence": "estimated",
+      "floor": "G",
+      "width": 1.5,
+      "risers": 21,
+      "tread": 0.31,
+      "radius": 2.2,
+      "straight": 2.5,
+      "gap": 0.12
+    }
+  },
   "floors": {
     "cream_inlay": {
       "type": "tile",

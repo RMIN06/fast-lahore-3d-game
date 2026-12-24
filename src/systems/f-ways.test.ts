@@ -3,13 +3,14 @@ import campusJson from '../../data/campus.json';
 import { loadCampus } from '../world/campus-loader';
 import { interiorLayouts } from '../world/interiors';
 import { staticColliders } from './campus-geometry';
-import { campusPhysicsInput, toLocal, toWorld } from './interior';
+import { curveAt, curveHeight, onCurve } from './curved-stair';
+import { campusPhysicsInput, onStairs, toLocal, toWorld } from './interior';
 import { createPhysicsWorld, initRapier } from './physics';
 import type { Rapier } from './physics';
 import { PlayerController } from './player-controller';
 import { onFacade, onTerrace } from './terrace';
 
-// The new ways of block F: the two terraces upstairs.
+// The new ways of block F: the curved stair of the hall and the two terraces upstairs.
 const { campus } = loadCampus(campusJson, { mode: 'site-plan' });
 const F = interiorLayouts(campus).find((l) => l.buildingId === 'F')!;
 const input = campusPhysicsInput(campus, [F], staticColliders);
@@ -58,6 +59,96 @@ function walk(
 }
 
 const base = (id: string) => F.floors.find((f) => f.floorId === id)!.base;
+
+describe('curved stair', () => {
+  const line = () => {
+    const c = F.curve!;
+    const steps = Array.from({ length: 14 }, (_, i): Spot =>
+      curveAt(c, (c.length * i) / 13, 0),
+    );
+    const [u, v] = curveAt(c, 0, 0),
+      [u2, v2] = curveAt(c, 0.3, 0);
+    const before: Spot = [u + (u - u2) * 5, v + (v - v2) * 5],
+      after: Spot = [steps.at(-1)![0] - 1, steps.at(-1)![1]];
+    return { before, after, way: [...steps, after] as Spot[] };
+  };
+
+  test('leads from the hall floor to the gallery', () => {
+    const c = F.curve!;
+    expect([c.y0, c.y1]).toEqual([base('G'), base('1')]);
+    const [hole] = F.voids.filter((o) => o.floorId === '1');
+    expect(c.rect.u0).toBeCloseTo(hole!.rect.u0, 2);
+    expect(c.rect.u1).toBeLessThan(hole!.rect.u1 - 1);
+    expect(c.rect.v1).toBeLessThan(hole!.rect.v1);
+    // Easy to climb: no steeper than the other stairs of the game.
+    expect((c.y1 - c.y0) / c.length).toBeLessThan(
+      Math.tan((32 * Math.PI) / 180),
+    );
+    const [u, v] = curveAt(c, 2, 0.3);
+    expect(onCurve(c, u, v, curveHeight(c, 2))).toBe(true);
+    expect(onStairs(F, u, v, curveHeight(c, 2))).toBe(true);
+    expect(onStairs(F, u, v, base('G') + 5)).toBe(false);
+  });
+
+  for (const rate of [20, 60])
+    for (const sprint of [false, true])
+      test(`up and down at ${rate} pictures a second${sprint ? ', running' : ''}`, () => {
+        const { before, after, way } = line();
+        const up = walk(before, base('G'), way, rate, { sprint });
+        expect(up.reached).toBe(true);
+        expect(up.end[2]).toBeCloseTo(base('1'), 1);
+        const down = walk(
+          after,
+          base('1'),
+          [...way].reverse().slice(1).concat([before]),
+          rate,
+          { sprint },
+        );
+        expect(down.reached).toBe(true);
+        expect(down.end[2]).toBeCloseTo(base('G'), 1);
+      });
+
+  test('nobody gets over or through its rails, or under its low part', () => {
+    const c = F.curve!,
+      bad: string[] = [];
+    for (const s of [0.6, 1.5, 2.5, 3.5, 4.5, 5.6])
+      for (const side of [-1, 1])
+        for (const jump of [false, true]) {
+          const { path } = walk(
+            curveAt(c, s, 0),
+            curveHeight(c, s) + 0.1,
+            [curveAt(c, s, side * 2.1)],
+            20,
+            { jump, seconds: 1.5 },
+          );
+          for (const [u, v, y] of path)
+            if (y < curveHeight(c, 0) - 0.1) bad.push(`fell at ${s} ${side}`);
+            else if (
+              s > 1 &&
+              !onCurve(
+                { ...c, spec: { ...c.spec, width: 1.7 } },
+                u,
+                v,
+                curveHeight(c, s),
+              ) &&
+              y < curveHeight(c, s) - 0.6
+            )
+              bad.push(`left at ${s} ${side} ${jump}`);
+        }
+    for (const s of [1.5, 2.5, 3.5]) {
+      const { end } = walk(
+        curveAt(c, s, -1.6),
+        base('G'),
+        [curveAt(c, s, 0)],
+        20,
+        { seconds: 2 },
+      );
+      const [u, v] = curveAt(c, s, -0.5);
+      if (Math.hypot(end[0] - u, end[1] - v) < 0.2) bad.push(`under at ${s}`);
+    }
+    expect([...new Set(bad)]).toEqual([]);
+  });
+});
 
 describe('terraces', () => {
   test('lie at the height of their floors, one above the other', () => {

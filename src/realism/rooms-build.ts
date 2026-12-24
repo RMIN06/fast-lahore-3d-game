@@ -36,6 +36,7 @@ import {
   balustrade,
   clockSpot,
   newel,
+  curvedStairOf,
   stairHallOf,
   steelRail,
   steelWallRail,
@@ -320,6 +321,8 @@ export function buildFloor(
     else ceilingOf(b, cell);
     for (const name of SIDES) sideOf(b, cell, cell.sides[name]);
     if (cell.kind === 'hall' && layout.grand) stairHallOf(b, cell);
+    if (cell.kind === 'hall' && layout.curve?.floorId === floor.floorId)
+      curvedStairOf(b, b.lights.get(cell)!);
     if (cell.kind === 'hall') receptionOf(b, cell);
     for (const name of SIDES) picturesOf(b, cell, name);
     airCon(b, cell);

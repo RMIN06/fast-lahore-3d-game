@@ -9,6 +9,8 @@ import {
   slopeBox,
 } from './grand-stair';
 import type { GrandStair, GrandStairSpec } from './grand-stair';
+import { curvedStair, curveSlopes, onCurve } from './curved-stair';
+import type { CurvedStair, CurvedStairSpec } from './curved-stair';
 import { terraceColliders, terraceOf } from './terrace';
 import type { Terrace, TerraceSpec } from './terrace';
 
@@ -165,6 +167,8 @@ export interface InteriorLayout {
   boards: (Wall & { floorId: string })[];
   /** Stair and gallery of a two-storey entrance hall, if the block has one. */
   grand?: GrandStair;
+  /** Curved stair in an opening of the hall, if the block has one. */
+  curve?: CurvedStair;
   /** Open terraces of the upper floors, each with the passage that leads out to it. */
   terraces: (Terrace & { passage: Rect })[];
   /** Outdoor steps up to a raised door (empty when the door is at ground level). */
@@ -515,7 +519,8 @@ const slots = (a: number, b: number, n: number, shares: number[] = []) => {
  * `1/stairs` opens floor 1 only on the side of the stairs.
  * `stair` gives a block a two-storey hall with a stair up to a gallery; a first floor
  * level with that gallery opens onto it with its corridor. `terrace` lets the hall of
- * some upper floors open onto a terrace in the facade.
+ * some upper floors open onto a terrace in the facade. `curve` puts a curved stair into
+ * the first opening of the floor above it.
  *
  * @example
  * const layout = generateInterior(building, campus.meta.defaults, 0.45);
@@ -529,6 +534,7 @@ export function generateInterior(
   structure?: HallStructure,
   stair?: GrandStairSpec,
   terrace?: TerraceSpec,
+  curve?: CurvedStairSpec,
 ): InteriorLayout {
   const footprint = building.footprint;
   if (!footprint) throw new Error(`${building.id} has no footprint`);
@@ -588,6 +594,7 @@ export function generateInterior(
   const floors: FloorLayout[] = [];
   const voids: InteriorLayout['voids'] = [];
   const boards: InteriorLayout['boards'] = [];
+  let curved: CurvedStair | undefined;
   const grand = stair && grandStair(stair, hall, lowest.base);
   const upstairs = stack[1];
   if (
@@ -714,13 +721,22 @@ export function generateInterior(
       (o) => o.u1 - o.u0 >= MIN_VOID && o.v1 - o.v0 >= MIN_VOID,
     )) {
       voids.push({ floorId: slab.floorId, rect });
+      const below = stack[index - 1];
+      const mine =
+        curve && !curved && below?.floorId === curve.floor
+          ? (curved = curvedStair(curve, rect, slab.floorId, below.base, y0))
+          : undefined;
       const rail = (a: [number, number], b: [number, number]) =>
         walls.push(wallSeg(a, b, y0, y0 + RAIL_HEIGHT, 0.12));
       const inside = (x: number, low: number, high: number) =>
         x > low + 0.05 && x < high - 0.05;
       for (const u of [rect.u0, rect.u1])
         if (inside(u, interior.u0, interior.u1))
-          rail([u, rect.v0], [u, rect.v1]);
+          // The stair arrives through a gap in the rail.
+          rail(
+            [u, mine && u === rect.u0 ? mine.arrive : rect.v0],
+            [u, rect.v1],
+          );
       for (const v of [rect.v0, rect.v1])
         if (inside(v, interior.v0, interior.v1))
           rail([rect.u0, v], [rect.u1, v]);
@@ -1249,6 +1265,10 @@ export function generateInterior(
     slabs.push(...parts.slabs);
     walls.push(...parts.walls);
   }
+  if (curve && !curved)
+    throw new Error(
+      `${building.id}: no opening over floor ${curve.floor} for the curved stair`,
+    );
   const steps = entrances.flatMap((e) => outdoorSteps(e, ground));
   const { columns, screens } = hallStructure(
     structure,
@@ -1293,6 +1313,7 @@ export function generateInterior(
     screens,
     boards,
     ...(grand ? { grand } : {}),
+    ...(curved ? { curve: curved } : {}),
     terraces,
     steps,
     layoutConfidence: 'placeholder',
@@ -1417,14 +1438,15 @@ export function floorAt(layout: InteriorLayout, y: number): FloorLayout {
 
 /** Whether feet at local (u, v) and height y are on a stair of this building. */
 export const onStairs = (
-  layout: Pick<InteriorLayout, 'shaft' | 'grand'>,
+  layout: Pick<InteriorLayout, 'shaft' | 'grand' | 'curve'>,
   u: number,
   v: number,
   y: number,
 ): boolean =>
   layout.grand
     ? onGrandStair(layout.grand, u, v, y)
-    : inRect(layout.shaft, u, v);
+    : inRect(layout.shaft, u, v) ||
+      Boolean(layout.curve && onCurve(layout.curve, u, v, y));
 
 /** True when a world point is inside the interior (or vestibule) of the building. */
 export function insideInterior(layout: InteriorLayout, point: Vec2): boolean {
@@ -1542,6 +1564,14 @@ export function interiorColliders(layout: InteriorLayout): StaticCollider[] {
       ),
     );
   });
+  if (layout.curve)
+    curveSlopes(layout.curve).forEach((s, i) =>
+      out.push(
+        slopeBox(s, `interior:${layout.buildingId}:curve:${i}`, (u, v) =>
+          toWorld(f, u, v),
+        ),
+      ),
+    );
   for (const t of layout.terraces)
     out.push(...terraceColliders(t, layout.buildingId));
   if (layout.grand)

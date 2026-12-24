@@ -261,6 +261,24 @@ const terrace = z
     pots: z.array(place),
   })
   .refine((t) => t.balcony.length === t.floors.length, 'one balcony a floor');
+/** Curved stair in an opening of the hall; the fields are explained in src/systems/curved-stair.ts. */
+const curve = z
+  .strictObject({
+    note: z.string(),
+    confidence: z.literal('estimated'),
+    floor: z.string(),
+    width: z.number().min(1.2),
+    risers: z.number().int().min(8),
+    tread: z.number().min(0.25).max(0.4),
+    radius: z.number().positive(),
+    straight: z.number().min(0),
+    gap: z.number().min(0),
+  })
+  .refine((c) => c.radius > c.width, 'the inner side needs steps too')
+  .refine(
+    (c) => c.risers * c.tread - c.straight < c.radius * 2.4,
+    'the arc turns too far',
+  );
 const schema = z.strictObject({
   note: z.string(),
   confidence: z.literal('placeholder'),
@@ -272,6 +290,7 @@ const schema = z.strictObject({
   prints: z.record(z.string(), prints).default({}),
   stairs: z.record(z.string(), stair).default({}),
   terraces: z.record(z.string(), terrace).default({}),
+  curves: z.record(z.string(), curve).default({}),
   floors: z.record(z.string(), floorStyle),
   walls: z.record(z.string(), wallStyle),
   lights: z.record(z.string(), lightStyle),

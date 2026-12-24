@@ -366,7 +366,15 @@ describe('generated interiors (all blocks)', () => {
             Math.hypot(w.a[0] - a[0], w.a[1] - a[1]) < 0.01 &&
             Math.hypot(w.b[0] - b[0], w.b[1] - b[1]) < 0.01,
         );
-      expect(railed([rect.u0, rect.v0], [rect.u0, rect.v1])).toBe(true);
+      // Only the curved stair comes through one of them, and it fills the gap.
+      const c = f.curve!,
+        arrives = c.rect.v0 < rect.v1 && c.rect.v1 > rect.v0;
+      const from = arrives ? c.arrive : rect.v0;
+      if (arrives) {
+        expect(c.arrive - rect.v0).toBeCloseTo(c.spec.gap + c.spec.width);
+        expect(c.spec.gap).toBeLessThan(0.2);
+      }
+      expect(railed([rect.u0, from], [rect.u0, rect.v1])).toBe(true);
     }
     // Without atriums the layout is the plain one.
     const building = campus.buildings.find((b) => b.id === 'F')!;
