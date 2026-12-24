@@ -34,17 +34,14 @@ import {
   shadersReady,
   uploadPictures,
 } from '../realism/prepare';
-import { setRoom } from '../realism/plants-material';
 import { loadWorld, swingGate } from '../realism/world';
 import type { World } from '../realism/world';
 import { loadFurniture } from '../realism/furniture';
 import { roomSamples } from '../realism/rooms-materials';
-import { loadedCampus } from '../world/campus';
 import { secondsLeft, startAt } from '../world/downloads';
 import { GAME_FILES } from '../world/packed';
 import { partsAtStart } from '../world/start-files';
 import { startPlaces } from '../state/start-places';
-import { interiorLayouts } from '../world/interiors';
 
 // The realistic campus built in Blender (docs/REALISM.md), in the game.
 
@@ -206,22 +203,6 @@ export function RealWorld({ visible }: { visible: boolean }) {
     return () =>
       swapped.forEach(([mesh, material]) => (mesh.material = material));
   }, [world, inside, joined]);
-
-  // Trees stand close to the walls: their branches must not reach into the rooms.
-  useEffect(() => {
-    const layout = interiorLayouts(loadedCampus.campus).find(
-      (l) => l.buildingId === inside,
-    );
-    if (!layout) return;
-    const { frame, interior: r } = layout,
-      wall = 0.35;
-    setRoom({
-      origin: frame.origin,
-      u: frame.u,
-      size: [r.u0 - wall, r.u1 + wall, r.v0 - wall, r.v1 + wall],
-    });
-    return () => setRoom();
-  }, [inside]);
 
   useFrame((_, delta) => {
     time.value += Math.min(delta, 0.05);

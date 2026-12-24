@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { air } from './atmosphere';
+import type { LeafCut } from './leaves-out';
 import { patch } from './materials';
 import info from './plants-layers.json';
 import { breathe } from '../systems/slices';
@@ -214,26 +215,24 @@ const leafUniforms = () => {
   };
 };
 
-/** The inside of the building the player is in, on the ground plan: branches that reach into it are not drawn. */
+/** The inside of the building the player is in or looks into: branches that reach into it are not drawn. */
 export const room = {
   uRoomAt: { value: new THREE.Vector4() }, // corner x, z and the direction of u
   uRoomSize: { value: new THREE.Vector4(1, -1, 1, -1) }, // u0, u1, v0, v1; nothing is inside this one
+  uRoomTop: { value: 0 },
 };
 
-/** Sets that rectangle (u and v in metres from the corner), or clears it. */
-export function setRoom(r?: {
-  origin: readonly [number, number];
-  u: readonly [number, number];
-  size: readonly [number, number, number, number];
-}): void {
+/** Sets that box, or clears it. */
+export function setRoom(r?: LeafCut): void {
   if (r) room.uRoomAt.value.set(...r.origin, ...r.u);
   room.uRoomSize.value.set(...(r?.size ?? ([1, -1, 1, -1] as const)));
+  room.uRoomTop.value = r?.top ?? 0;
 }
 
 export const ROOM_CUT = `
 {
   vec2 q = vW.xz - uRoomAt.xy; q = vec2(dot(q, uRoomAt.zw), dot(q, vec2(-uRoomAt.w, uRoomAt.z)));
-  if (q.x > uRoomSize.x && q.x < uRoomSize.y && q.y > uRoomSize.z && q.y < uRoomSize.w) discard;
+  if (vW.y < uRoomTop && q.x > uRoomSize.x && q.x < uRoomSize.y && q.y > uRoomSize.z && q.y < uRoomSize.w) discard;
 }`;
 
 let plantMat: THREE.MeshStandardMaterial | undefined;
@@ -275,7 +274,7 @@ vPuv = uv; vTint = vec4(tint.rgb * 2.0, tint.a); vPart = aux.xz;
     let f = add(
       s.fragmentShader,
       'common',
-      `${LEAF_AT}\nvarying vec2 vPuv; varying vec4 vTint; varying vec2 vPart; uniform vec4 uRoomAt, uRoomSize;`,
+      `${LEAF_AT}\nvarying vec2 vPuv; varying vec4 vTint; varying vec2 vPart; uniform vec4 uRoomAt, uRoomSize; uniform float uRoomTop;`,
     );
     f = f.replace(
       '#include <map_fragment>',
