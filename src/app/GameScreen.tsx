@@ -43,12 +43,16 @@ import { useSceneStore } from '../state/scene-store';
 import { loadedCampus } from '../world/campus';
 import { campusCamera } from '../systems/campus-geometry';
 import { workBeside } from '../systems/slices';
+import { FriendsButton, useFriendsStore } from '../multiplayer/open';
 
 // Asked for after the campus stands, so the way into the game stays as short.
 const Mystery = lazy(() => import('../mystery/MysteryScene'));
 const MysteryHud = lazy(() => import('../mystery/MysteryHud'));
 const GroupPhoto = lazy(() => import('../group-photo/GroupPhotoScene'));
 const GroupPhotoHud = lazy(() => import('../group-photo/GroupPhotoHud'));
+// Only once the player opens it: playing alone asks for nothing of it.
+const MultiplayerScene = lazy(() => import('../multiplayer/MultiplayerScene'));
+const MultiplayerHud = lazy(() => import('../multiplayer/MultiplayerHud'));
 
 const DevOverlay = import.meta.env.DEV
   ? lazy(() => import('../dev/DevOverlay'))
@@ -70,6 +74,7 @@ export function GameScreen() {
   const placeholders = useDebugStore((s) => s.confidenceColors);
   const scale = useSceneStore((s) => s.scale);
   const worldReady = useSceneStore((s) => s.worldReady);
+  const friends = useFriendsStore((s) => s.on);
   const [webgl] = useState(webglAvailable);
 
   // Before the start everything waits for the page in front.
@@ -147,6 +152,11 @@ export function GameScreen() {
                   <GroupPhoto />
                 </Suspense>
               )}
+              {worldReady && friends && (
+                <Suspense fallback={null}>
+                  <MultiplayerScene />
+                </Suspense>
+              )}
             </>
           )}
           {MetricsSampler && (
@@ -168,6 +178,7 @@ function Screens() {
   const mode = usePlayerStore((s) => s.mode);
   const worldReady = useSceneStore((s) => s.worldReady);
   const overlay = useAppStore((s) => s.overlay);
+  const friends = useFriendsStore((s) => s.on);
   return (
     <>
       {mode === 'first' && !overlay && (
@@ -188,6 +199,12 @@ function Screens() {
         <Suspense fallback={null}>
           <MysteryHud />
           <GroupPhotoHud />
+        </Suspense>
+      )}
+      {worldReady && <FriendsButton />}
+      {worldReady && friends && (
+        <Suspense fallback={null}>
+          <MultiplayerHud />
         </Suspense>
       )}
       <WorldOffers />
