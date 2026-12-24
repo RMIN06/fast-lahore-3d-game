@@ -25,8 +25,11 @@ export const CLIP_NAMES = [
 export type ClipName = (typeof CLIP_NAMES)[number];
 
 export interface Clip {
-  /** 'Pray' is built per body (people-prayer.ts), the others come from the file. */
-  readonly name: ClipName | 'Pray';
+  /**
+   * 'Pray' is built per body (people-prayer.ts), acts come from their packs
+   * (src/realism/acts), the others from clips.glb.
+   */
+  readonly name: ClipName | 'Pray' | `act:${string}`;
   readonly duration: number;
   readonly loop: boolean;
   /** Ground speed (m/s) at which the planted foot does not slide; 0 when not a gait. */
@@ -82,8 +85,11 @@ export function readGlb(file: ArrayBuffer): { json: unknown; bin: number } {
   return { json, bin: 20 + length + 8 };
 }
 
-/** Unpack public/world/people/clips.glb. */
-export function parseClips(file: ArrayBuffer): ClipSet {
+/** Unpack a file of art/clip_kit.py, whatever clips it holds. */
+export function parseMotions(file: ArrayBuffer): {
+  skeleton: Skeleton59;
+  clips: Record<string, Clip>;
+} {
   const { json, bin } = readGlb(file);
   const gltf = json as Gltf;
   const read = (index: number): Float32Array => {
@@ -108,7 +114,7 @@ export function parseClips(file: ArrayBuffer): ClipSet {
         (gltf.nodes[i]!.translation?.[k] ?? 0) +
         (parents[i]! >= 0 ? joints[parents[i]! * 3 + k]! : 0);
 
-  const clips = {} as Record<ClipName, Clip>;
+  const clips: Record<string, Clip> = {};
   for (const animation of gltf.animations) {
     let frames = 1;
     let duration = 0;
@@ -143,9 +149,8 @@ export function parseClips(file: ArrayBuffer): ClipSet {
         if (dot < 0)
           for (let k = 0; k < 4; k += 1) rotations[i + k] = -rotations[i + k]!;
       }
-    const name = animation.name as ClipName;
-    clips[name] = {
-      name,
+    clips[animation.name] = {
+      name: animation.name as ClipName,
       duration,
       loop: animation.extras?.loop ?? false,
       speed: animation.extras?.speed ?? 0,
@@ -154,13 +159,25 @@ export function parseClips(file: ArrayBuffer): ClipSet {
       pelvis,
     };
   }
-  for (const name of CLIP_NAMES)
-    if (!clips[name]) throw new Error(`clip ${name} is missing`);
   return {
     skeleton: { names: gltf.nodes.map((n) => n.name), parents, joints },
     clips,
   };
 }
+
+/** Unpack public/world/people/clips.glb. */
+export function parseClips(file: ArrayBuffer): ClipSet {
+  const { skeleton, clips } = parseMotions(file);
+  for (const name of CLIP_NAMES)
+    if (!clips[name]) throw new Error(`clip ${name} is missing`);
+  return { skeleton, clips: clips as Record<ClipName, Clip> };
+}
+
+/** Do two files move the same bones? A clip of another skeleton would twist people. */
+export const sameSkeleton = (a: Skeleton59, b: Skeleton59): boolean =>
+  a.names.length === b.names.length &&
+  a.names.every((name, i) => name === b.names[i]) &&
+  a.joints.every((v, i) => Math.abs(v - b.joints[i]!) < 0.001);
 
 /** A pose being built: local rotations (x, y, z, w per bone) and the pelvis position. */
 export interface PoseBuffer {

@@ -4,6 +4,9 @@
  * ids     people in a row (default: all), gap = spacing, turn = degrees each one turns
  * clip/t  freeze a clip at a fraction of its length; a list of t values repeats the person per value
  *         (clip=Pray: t is a frame of people-prayer.ts, not a fraction)
+ * act     freeze an act instead of a clip (t as above), with what it puts in the hands: act=cafe.sip
+ *         with=social.shake&apart=0.95 adds a partner opposite, who does that at the same moment (use turn=90)
+ *         the pack of the tests is there as example.wave, example.shake and example.glass
  * state   run the live state machine instead (idle, walk, run, sit...), after `secs` seconds
  * crowd   n people spread over 5 to 45 m, as in the game, with its level limits
  */
@@ -14,6 +17,15 @@ import type { ClipName } from '../../realism/people-clips';
 import { PEOPLE, PersonRig } from '../../realism/people';
 import type { Level, PersonId } from '../../realism/people';
 import type { AnimState } from '../../systems/character';
+import { actFor } from '../../realism/acts';
+import type { ActName, HeldSpec } from '../../realism/acts';
+import { HeldThings } from '../../realism/held';
+import {
+  EXAMPLE_ACTS,
+  EXAMPLE_BOXES,
+  EXAMPLE_URL,
+} from '../../../tests/fixtures/acts-example';
+import '../acts';
 
 const params = new URLSearchParams(location.search);
 const num = (key: string, or: number) => Number(params.get(key) ?? or);
@@ -22,6 +34,9 @@ const ids = (params.get('ids')?.split(',') as PersonId[] | undefined) ?? all;
 const cam = params.get('cam')?.split(',').map(Number) ?? [
   0, 1.5, -6, 0, 0.95, 0,
 ];
+const act = params.get('act') as ActName | null;
+const partner = params.get('with') as ActName | null;
+window.__acts!.register('example', EXAMPLE_URL, EXAMPLE_ACTS, EXAMPLE_BOXES);
 const clip = params.get('clip') as ClipName | 'Pray' | null;
 const times = params.get('t')?.split(',').map(Number) ?? [0];
 const state = (params.get('state') ?? 'idle') as AnimState;
@@ -85,6 +100,7 @@ ground.receiveShadow = true;
 scene.add(ground);
 
 const rigs: PersonRig[] = [];
+const held = new HeldThings(scene);
 const place = (id: PersonId, x: number, z: number, turn: number, i: number) => {
   const rig = new PersonRig(id, ((i * 0.37) % 1) + 0.01);
   rig.group.position.set(x, 0, z);
@@ -113,9 +129,10 @@ if (crowd)
     rigs[i]!.minLevel = i < 5 ? 0 : i < 19 ? 1 : 2;
   }
 else {
-  const row = clip
-    ? ids.flatMap((id) => times.map((t) => [id, t] as const))
-    : ids.map((id) => [id, 0] as const);
+  const row =
+    clip || act
+      ? ids.flatMap((id) => times.map((t) => [id, t] as const))
+      : ids.map((id) => [id, 0] as const);
   const gap = num('gap', 0.9);
   row.forEach(([id], i) =>
     place(
@@ -126,7 +143,37 @@ else {
       i,
     ),
   );
+  if (partner)
+    for (const [i, one] of [...rigs].entries()) {
+      const { position, rotation } = one.group;
+      const apart = num('apart', 0.95);
+      place(
+        row[i]![0],
+        position.x - Math.sin(rotation.y) * apart,
+        position.z - Math.cos(rotation.y) * apart,
+        rotation.y + Math.PI,
+        i,
+      );
+    }
 }
+/** Show one moment of an act; false until its pack is there. */
+const freeze = (rig: PersonRig, name: ActName, at: number): boolean => {
+  const inner = rig as unknown as {
+    pose: Parameters<typeof mixClip>[0];
+    clips: Parameters<typeof actFor>[1];
+    motion: { held: readonly HeldSpec[]; heldAt: number };
+    solve: () => void;
+  };
+  const wanted = actFor(name, inner.clips);
+  if (!wanted) return false;
+  const seconds = at * wanted.clip.duration * 0.99999;
+  mixClip(inner.pose, wanted.clip, seconds, 1);
+  inner.motion.held = wanted.held;
+  inner.motion.heldAt = seconds;
+  inner.solve();
+  held.add(rig);
+  return true;
+};
 
 const stats = document.getElementById('stats')!;
 let frames = 0;
@@ -143,7 +190,15 @@ const frame = () => {
       ).wireframe = true;
     });
   const seconds = frames === 0 ? warmup : 1;
-  if (clip && (clip === 'Pray' || CLIP_NAMES.includes(clip))) {
+  if (act) {
+    held.begin();
+    const half = partner ? rigs.length / 2 : rigs.length;
+    const shown = rigs.map((rig, i) =>
+      freeze(rig, i < half ? act : partner!, times[(i % half) % times.length]!),
+    );
+    held.end();
+    if (shown.includes(false)) return;
+  } else if (clip && (clip === 'Pray' || CLIP_NAMES.includes(clip))) {
     if (frames < 3)
       rigs.forEach((rig, i) => {
         // Reach in on purpose: a tool may freeze a clip, the game never does.
