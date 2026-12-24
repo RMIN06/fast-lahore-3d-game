@@ -1,8 +1,8 @@
 {
   "version": 1,
   "studio": {
-    "label": "the studio table in the student centre",
-    "space": "A-G-STUDENTCENTRE"
+    "label": "the studio table in the F Block cafe",
+    "space": "F-G-CAFE"
   },
   "scene": {
     "day": 1,

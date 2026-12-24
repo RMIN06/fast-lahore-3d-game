@@ -110,6 +110,7 @@ export function playThrough(
   const { stage } = session;
   const goals: string[] = [];
   let line = -1,
+    reply = 0,
     seconds = 0;
   const dt = 0.1;
   const note = (t: string | undefined) => {
@@ -133,9 +134,10 @@ export function playThrough(
         if (id !== line) {
           line = id;
           texts.push(`${speaker}: ${text}`, ...options);
+          // One decision for each line, however long the key takes to count.
+          reply = options.length ? answer(speaker, text, options) : 0;
         }
-        const i = options.length ? answer(speaker, text, options) : 0;
-        press(ctx.input, `Digit${i + 1}`);
+        press(ctx.input, `Digit${reply + 1}`);
         continue;
       }
       const e = hud.prompts.find(([key]) => key === 'E');

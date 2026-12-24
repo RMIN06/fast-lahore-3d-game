@@ -24,6 +24,7 @@ import { EntryFade } from '../ui/EntryFade';
 import { FpsMeter } from '../ui/FpsMeter';
 import { Hud } from '../ui/Hud';
 import { InviteCard } from '../ui/InviteCard';
+import { StoryOffers } from '../stories/StoryOffers';
 import { TimePanel } from '../ui/TimePanel';
 import { Overlays } from '../ui/Overlays';
 import { usePlayerStore } from '../state/player-store';
@@ -149,6 +150,7 @@ function Screens() {
       <MiniGameHud />
       <Hud />
       <InviteCard />
+      <StoryOffers />
       <FpsMeter />
       <TimePanel />
       <Overlays />

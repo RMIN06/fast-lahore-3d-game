@@ -162,7 +162,7 @@ class Show {
         this.meters();
       },
     );
-    s.kicker = 'Student centre';
+    s.kicker = 'F Block cafe';
     const seat = beside(this.desk.at, this.desk.yaw, 0.1, -0.8);
     yield* s.go({ position: seat, label: '' }, 'Stand at the microphone', {
       near: 1.1,
