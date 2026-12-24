@@ -63,7 +63,7 @@ export const spaceSchema = z.strictObject({
   /** Middle of the door along a `back` room's front, 0 to 1 (default 0.5). */
   doorAt: number.min(0.1).max(0.9).optional(),
   polygon: polygonSchema.optional(),
-  /** Most seats in a hall with a `seating`. */
+  /** Most seats in a hall with a `seating`; the number of computers in a lab. */
   capacity: number.int().nonnegative().optional(),
   confidence: confidenceSchema,
   ...provenance,

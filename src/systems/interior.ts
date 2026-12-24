@@ -56,8 +56,7 @@ export interface RoomLayout {
   doorless?: true;
   /** A corner of an upstairs hall that `boards` close off; also open and without a door. */
   corner?: true;
-  /** From the data: seats of a hall, and the words on its real sign. */
-  capacity?: number;
+  /** From the data: what one sits on in a hall, and the words on its real sign. */
   seating?: 'benches' | 'wooden_chairs';
   plate?: string;
 }
@@ -1435,7 +1434,6 @@ function roomOf(
     doorFacing,
     anchor: [c[0], base, c[1]],
     polygon: rectPolygon(frame, rect),
-    ...(space.capacity ? { capacity: space.capacity } : {}),
   };
 }
 
