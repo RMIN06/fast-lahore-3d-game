@@ -1,3 +1,4 @@
+import { MINIGAMES } from '../../minigames/registry';
 import { LazySession } from '../../minigames/lazy';
 import type { MiniGameId } from '../../minigames/schema';
 import type { Session } from '../../minigames/types';
@@ -24,13 +25,37 @@ export const later =
     );
   };
 
+/** What the game is called among friends. */
+export const titleOf = (id: MiniGameId): string =>
+  SHARED_GAMES.find((g) => g.id === id)?.title ?? MINIGAMES[id].title;
+
+const each = (id: MiniGameId, ...modes: string[]): SharedGame => ({
+  id,
+  modes,
+  sides: 'each',
+  start: later(id, () => import('./each-games').then((m) => m.startEach)),
+});
+
 export const SHARED_GAMES: readonly SharedGame[] = [
   {
     id: 'cricket',
+    title: 'Cricket',
     modes: ['batting'],
     sides: 'two',
     start: later('cricket', () =>
       import('./cricket').then((m) => m.startCricket),
     ),
   },
+  {
+    id: 'futsal',
+    modes: ['3v3', '5v5', 'quick'],
+    sides: 'two',
+    start: later('futsal', () => import('./futsal').then((m) => m.startFutsal)),
+  },
+  // The game for one, for everybody at the same time, with one table of scores.
+  each('quiz', 'five'),
+  each('labdebug', 'four'),
+  each('bookhunt', 'timed'),
+  each('basketball', 'freethrows', 'shootout'),
+  each('streetcricket', 'three'),
 ];

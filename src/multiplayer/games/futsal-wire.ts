@@ -1,0 +1,132 @@
+import { z } from 'zod';
+import type { Match } from '../protocol';
+
+// What friends on one futsal pitch tell each other, in whole numbers:
+// centimetres, hundredths of a radian and centimetres a second, along and
+// across the court. Pure logic; the match itself is in futsal.ts.
+
+/** Messages a second, from the leading computer and from everybody else. */
+export const PER_SECOND = 12;
+/** Nobody runs faster than this, whatever his computer says (m/s). */
+export const FAST = 9;
+/** Guessing where somebody has run to ends here (s). */
+export const GUESS = 0.3;
+
+export const PHASES = ['play', 'goal', 'halftime', 'over'] as const;
+
+const int = (min: number, max: number) => z.number().int().min(min).max(max);
+const flag = int(0, 1);
+const cm = int(-6000, 6000);
+const speed = int(-4000, 4000);
+const spin = int(-999, 999);
+const angle = int(-700, 700);
+const pace = int(-1500, 1500);
+const man = int(-1, 9);
+const count = int(0, 1e7);
+/** The sender's own clock (ms). */
+const stamp = int(0, 1e9);
+
+export const futsalEvent = z.discriminatedUnion('k', [
+  /** The match as the leading computer has it. */
+  z.strictObject({
+    k: z.literal('s'),
+    /** Grows with every one: the newest is right, whoever sent it. */
+    n: count,
+    t: stamp,
+    /** Kick-offs so far. */
+    c: count,
+    /** Goals, goals, half, clock and pause (1/100 s), phase, who kicks off, has it begun. */
+    g: z.tuple([
+      int(0, 999),
+      int(0, 999),
+      int(1, 2),
+      int(0, 30_000),
+      int(0, 1000),
+      int(0, PHASES.length - 1),
+      flag,
+      flag,
+    ]),
+    /** Ball: along, across, height; its speed the same way; spin (rad/s). */
+    b: z.tuple([cm, cm, cm, speed, speed, speed, spin, spin, spin]),
+    /** Rolls, is in a goal; who has it, who holds it, who kicked it last. */
+    h: z.tuple([flag, int(-1, 1), man, man, man]),
+    /** Every man: along, across, facing, his speed, his motion and how far it is (1/100 s). */
+    m: z
+      .array(z.tuple([cm, cm, angle, pace, pace, int(0, 20), int(0, 1000)]))
+      .min(6)
+      .max(10),
+    /** Sounds since the last one, and how loud (0 to 100). */
+    s: z.array(z.tuple([int(0, 20), int(0, 100)])).max(8),
+  }),
+  /** Where my own man is. */
+  z.strictObject({
+    k: z.literal('me'),
+    t: stamp,
+    c: count,
+    p: z.tuple([cm, cm, angle, pace, pace]),
+  }),
+  /** My own man kicks: direction (1/1000 rad), speed over the ground and up. */
+  z.strictObject({
+    k: z.literal('kick'),
+    c: count,
+    shot: z.boolean(),
+    d: int(-3142, 3142),
+    v: int(500, 1650),
+    u: int(0, 1500),
+  }),
+]);
+export type FutsalEvent = z.infer<typeof futsalEvent>;
+export type FutsalState = Extract<FutsalEvent, { k: 's' }>;
+
+/** Hundredths, at most `most` of them. */
+export const whole = (x: number, most: number) =>
+  Math.round(Math.min(most, Math.max(-most, x * 100))) || 0;
+/** The same angle between -PI and PI. */
+export const turned = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** Men in a team: three, or five when four friends are in one team. */
+export const sizeOf = ({
+  mode,
+  teams,
+}: Pick<Match, 'mode' | 'teams'>): 3 | 5 =>
+  mode === '5v5' || teams.some((t) => t.length > 3) ? 5 : 3;
+
+/**
+ * Who moves which man, in the order of the game: team A from its keeper to its
+ * striker, then team B. Friends come first in front, so only the third one of
+ * three is a keeper. Undefined: the computer.
+ */
+export function drivers(
+  match: Pick<Match, 'mode' | 'teams'>,
+): (string | undefined)[] {
+  const size = sizeOf(match);
+  return match.teams.flatMap((team) =>
+    Array.from({ length: size }, (_, i) => {
+      const m = team[size - 1 - i];
+      return m && 'id' in m ? m.id : undefined;
+    }),
+  );
+}
+
+/** How old a message is, measured by the quickest one of the same sender. */
+export class Age {
+  private offset = Infinity;
+  /** Both in seconds: when it was sent on his clock, and now on ours. */
+  of(sent: number, now: number): number {
+    const off = now - sent;
+    if (off < this.offset || off > this.offset + 1) this.offset = off;
+    // Two clocks do not run quite alike.
+    else this.offset += (off - this.offset) * 0.02;
+    return Math.min(GUESS, off - this.offset);
+  }
+}
+
+/** Metres to go in dt, towards a place `gap` away that moves on with `velocity`. */
+export function glide(gap: number, velocity: number, dt: number): number {
+  const step = velocity * dt + gap * (1 - Math.exp(-10 * dt));
+  return Math.min(FAST * dt, Math.max(-FAST * dt, step));
+}
+
+/** May he kick a ball so far away? It has rolled on while his word was on its way. */
+export const canReach = (far: number, ballSpeed: number) =>
+  far <= 1.6 + Math.min(1, ballSpeed * 0.2);
