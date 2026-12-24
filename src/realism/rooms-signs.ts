@@ -29,6 +29,7 @@ export const SIGN_SIZE = {
   exit: [0.42, 0.158],
   quiet: [0.62, 0.155],
   level: [0.5, 0.125],
+  offices: [1.3, 0.301],
 } as const;
 
 /** Invented, generic notices. */
@@ -83,7 +84,11 @@ export function signSheet(layout: InteriorLayout): SignSheet {
   let px = 0,
     height = menuTop + (cafe ? 440 : 0),
     rowEnd = height;
-  for (const { show } of ROOM_STYLES.pictures[layout.buildingId] ?? []) {
+  const shows = [
+    ...(ROOM_STYLES.pictures[layout.buildingId] ?? []).map((p) => p.show),
+    ...(ROOM_STYLES.prints[layout.buildingId]?.shows ?? []),
+  ];
+  for (const show of shows) {
     if (pictures.has(show)) continue;
     const [w, h] = PICTURE_SIZE[show].map((m) =>
       Math.round(m * PICTURE_DETAIL[show]),
@@ -197,6 +202,14 @@ export function signSheet(layout: InteriorLayout): SignSheet {
     g.fillStyle = '#f7efe0';
     write('QUIET PLEASE', 128, 33, 230, 32);
   });
+  // Hangs over the panelled reception front.
+  if (layout.buildingId in ROOM_STYLES.receptions)
+    place('offices', 0, y + 66, 190, 44, () => {
+      g.fillStyle = '#1c4f8c';
+      g.fillRect(0, 0, 190, 44);
+      g.fillStyle = '#f4f6f8';
+      write('OFFICES', 95, 23, 170, 32, 700);
+    });
   layout.floors.forEach((f, i) => {
     place(
       `level:${f.floorId}`,

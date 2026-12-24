@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import outdoor from '../../data/details/outdoor.json';
 import { departmentSpawn } from '../systems/campus-geometry';
-import { toWorld } from '../systems/interior';
+import { inRect, toLocal, toWorld } from '../systems/interior';
 import { loadedCampus } from './campus';
 import { interiorLayouts, outdoorGroundAt } from './interiors';
 import { standingSpot } from './standing-spot';
@@ -77,6 +77,21 @@ test('a save from the stairs of the lower F Block of before is not under a step'
   expect(under).toEqual([]);
 });
 
+test('a save from the open side of the stairs loads clear of the rail', () => {
+  // The rail beside the steps was only solid at its lower end until 24 December.
+  for (const id of ['C', 'F']) {
+    const { frame, ramps, shaft, interior } = layout(id);
+    const left = Math.abs(shaft.v1 - interior.v1) < 0.01;
+    const rail = left ? shaft.v0 : shaft.v1;
+    const { rect, y0, y1 } = ramps[0]!;
+    const [x, z] = toWorld(frame, rect.u0 + (rect.u1 - rect.u0) * 0.7, rail);
+    const step = y0 + (y1 - y0) * 0.7;
+    const spot = standingSpot(campus, [x, step, z])!;
+    expect(Math.hypot(spot[0] - x, spot[2] - z)).toBeGreaterThan(0.25);
+    expect(String(standingSpot(campus, spot))).toBe(String(spot));
+  }
+});
+
 test('a save from anywhere in the older Block B loads on a free spot of the same floor', () => {
   // Its rooms were divided differently until 23 December; hall and gallery stay.
   const { frame, interior, grand, ground } = layout('A');
@@ -101,3 +116,21 @@ test('a save from anywhere in the older Block B loads on a free spot of the same
   expect(places.length).toBeGreaterThan(150);
   expect(lost).toEqual([]);
 }, 60_000);
+
+test('a save from a room whose place is closed today loads in the corridor beside it', () => {
+  // The girls' prayer area of F was a room of its own until 24 December.
+  const l = layout('F'),
+    floor = l.floors.find((f) => f.shut)!,
+    [shut] = floor.shut!;
+  for (const fu of [0.05, 0.5, 0.95])
+    for (const fv of [0.05, 0.5, 0.95]) {
+      const u = shut!.u0 + (shut!.u1 - shut!.u0) * fu,
+        v = shut!.v0 + (shut!.v1 - shut!.v0) * fv;
+      const [x, z] = toWorld(l.frame, u, v);
+      const spot = standingSpot(campus, [x, floor.base + 0.02, z])!;
+      const now = toLocal(l.frame, [spot[0], spot[2]]);
+      expect(spot[1]).toBeCloseTo(floor.base, 1);
+      expect(floor.corridors!.some((c) => inRect(c, ...now, -0.3))).toBe(true);
+      expect(standingSpot(campus, spot)).toEqual(spot);
+    }
+});

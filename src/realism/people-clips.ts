@@ -25,7 +25,8 @@ export const CLIP_NAMES = [
 export type ClipName = (typeof CLIP_NAMES)[number];
 
 export interface Clip {
-  readonly name: ClipName;
+  /** 'Pray' is built per body (people-prayer.ts), the others come from the file. */
+  readonly name: ClipName | 'Pray';
   readonly duration: number;
   readonly loop: boolean;
   /** Ground speed (m/s) at which the planted foot does not slide; 0 when not a gait. */

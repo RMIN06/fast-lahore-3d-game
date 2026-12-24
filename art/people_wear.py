@@ -149,8 +149,17 @@ def hanging_weights(fit, V, top_z, W_top=None, blend=0.10, leg=0.9):
     return W
 
 
-def hem_chain(ob, tall=0.035):
-    """The bottom edge of a top, in order. Closed loops come back closed."""
+def hem_chain(ob):
+    """The bottom edge of a top, in order. Closed loops come back closed; an open shirt front ends at its two sides."""
+    for tall in (0.035, 0.05, 0.065, 0.08, 0.1):  # a curved shirt tail rises at the hips: go up until the edge is whole
+        chain, closed = low_edge(ob, tall)
+        ends = co(ob)[[chain[0], chain[-1]]]
+        if closed or np.linalg.norm(ends[0, :2] - ends[1, :2]) < 0.06:
+            return chain, closed
+    raise SystemExit(f"{ob.name}: the hem is not whole")
+
+
+def low_edge(ob, tall):
     bm = bmesh.new()
     bm.from_mesh(ob.data)
     edges = [e for e in bm.edges if e.is_boundary]
@@ -256,6 +265,37 @@ def kameez(fit, top, length, flare=0.10, slit=0.10, seed=0, rows=12, fold=0.010,
     ob = from_arrays("kameez", V2, Fs, UV2 / max(UV2.max(), 1e-6), W2)
     fix_winding(ob, fit)
     return ob
+
+
+def under_tunic(ob, over, depth=0.022, fade=(-0.01, 0.07)):
+    """Trousers under a long shirt: a little closer to the leg and moving with the shirt, or they come through it when
+    the hips bend. Everything fades out at the hem. Returns how hidden each point is (0..1)."""
+    V, W, T, TW = co(ob), weights(ob), co(over), weights(over)
+    arms = TW[:, [i for i, n in enumerate(NAMES) if n[:-2] in ("clavicle", "upperarm", "lowerarm", "hand") or n.split("_")[0] in FINGERS]].sum(1) > 0.02
+    T, TW = T[~arms], TW[~arms]
+    hem = T[:, 2].min()
+    hidden = smooth(V[:, 2], hem + fade[0], hem + fade[1])
+    n = np.empty(len(V) * 3, np.float32)
+    ob.data.vertices.foreach_get("normal", n)
+    n = n.reshape(-1, 3).astype(float) * [1, 1, 0.3]
+    edges = np.array([e.vertices[:] for e in ob.data.edges])
+    for _ in range(8):  # the way in of the whole leg, not of every fold
+        m = n.copy()
+        np.add.at(m, edges[:, 0], n[edges[:, 1]])
+        np.add.at(m, edges[:, 1], n[edges[:, 0]])
+        n = m / np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9)
+    kd = KDTree(len(T))
+    for i, v in enumerate(T):
+        kd.insert(v, i)
+    kd.balance()
+    shirt = np.zeros_like(W)
+    for i in np.flatnonzero(hidden > 0):
+        for _, j, d in kd.find_n(V[i], 6):
+            shirt[i] += TW[j] / (d + 0.01) ** 2
+    shirt /= np.maximum(shirt.sum(1, keepdims=True), 1e-9)
+    set_co(ob, V - n * (depth * hidden)[:, None])
+    set_weights(ob, tidy(W * (1 - hidden[:, None]) + shirt * hidden[:, None]))
+    return hidden
 
 
 def fix_winding(ob, fit=None):

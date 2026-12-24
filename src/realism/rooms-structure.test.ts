@@ -11,7 +11,9 @@ import {
 import { loadCampus } from '../world/campus-loader';
 import { interiorLayouts } from '../world/interiors';
 import { lightCentres, planFloor } from './rooms-plan';
-import { beamLines } from './rooms-structure';
+import type { Cell } from './rooms-plan';
+import { glassDoors } from './rooms-doors';
+import { beamLines, FRONT, piersOf } from './rooms-structure';
 import { ROOM_STYLES } from './rooms-style';
 
 const campus = loadCampus(campusJson, { mode: 'site-plan' }).campus;
@@ -79,8 +81,8 @@ test('columns and glass keep clear of furniture, stairs, atrium and the way in',
     for (const d of f.doors)
       expect(v > d.vestibule.v0 - 0.3 && v < d.vestibule.v1 + 0.3).toBe(false);
   }
-  // The glass front opens in line with every door and with the counter.
-  for (const d of f.doors) {
+  // The glass front opens in line with every door of the hall and with the counter.
+  for (const d of f.doors.filter((x) => !x.room)) {
     const v = (d.vestibule.v0 + d.vestibule.v1) / 2;
     for (const s of f.screens)
       expect(v > s.a[1] - 1 && v < s.b[1] + 1).toBe(false);
@@ -94,33 +96,102 @@ test('columns and glass keep clear of furniture, stairs, atrium and the way in',
     ).toBe(true);
 });
 
-test('ceiling lights hang between the beams', () => {
+test('piers of the glass front leave room for the open leaves beside every way through', () => {
+  const { v0: low, v1: high } = f.interior;
+  expect(f.screens.length).toBeGreaterThan(2);
+  let piers = 0;
+  for (const s of f.screens) {
+    const [from, to] = [s.a[1], s.b[1]].sort((p, q) => p - q) as [
+      number,
+      number,
+    ];
+    const ways = [from > low + 0.2, to < high - 0.2] as const,
+      list = piersOf(from, to, ways);
+    piers += list.length;
+    let cursor = from;
+    for (const [a, b] of [...list, [to, to] as const]) {
+      const beside = (cursor === from && ways[0]) || (a === to && ways[1]);
+      expect(a - cursor, `glass from ${cursor}`).toBeGreaterThan(
+        beside ? FRONT.leaf + 0.2 : 0.9,
+      );
+      expect(a - cursor).toBeLessThan(FRONT.bay + 0.001);
+      cursor = b;
+    }
+  }
+  expect(piers).toBeGreaterThan(5);
+  // Nobody gets closer to the glass than half a body, about 0.3 m.
+  expect(FRONT.deep).toBeLessThan(0.2);
+});
+
+test('only the door in the glass front of the cafe has glass leaves', () => {
+  expect([...glassDoors(layouts)]).toEqual(['door:F-G-CAFE']);
+});
+
+/** Middles of the ceiling lights of a space, along u and along v. */
+const lampsOf = ({ box, light: l }: Cell) => ({
+  u: lightCentres(box.u1 - box.u0, l.pitch[0], l.half[0], l.offset[0]).map(
+    (u) => u + box.u0,
+  ),
+  v: lightCentres(box.v1 - box.v0, l.pitch[1], l.half[1], l.offset[1]).map(
+    (v) => v + box.v0,
+  ),
+});
+
+test('lamps in the hall hang between its beams, those of the cafe between the columns', () => {
   const cells = planFloor(f, ground),
     cafe = cells.find((c) => c.kind === 'cafe')!,
-    half = ROOM_STYLES.structures.F!.beam[0] / 2;
-  const l = cafe.light,
-    lines = beamLines(f.columns),
-    middle =
-      (cafe.rect.u0 + cafe.rect.u1) / 2 + ROOM_STYLES.structures.F!.shift;
-  const us = lightCentres(
-    cafe.box.u1 - cafe.box.u0,
-    l.pitch[0],
-    l.half[0],
-    l.offset[0],
-  ).map((u) => u + cafe.box.u0);
-  const vs = lightCentres(
-    cafe.box.v1 - cafe.box.v0,
-    l.pitch[1],
-    l.half[1],
-    l.offset[1],
-  ).map((v) => v + cafe.box.v0);
-  for (const u of us)
+    hall = cells.find((c) => c.kind === 'hall')!,
+    look = ROOM_STYLES.structures.F!;
+  const lines = beamLines(f.columns);
+  // The widest moulding of a beam, or a column.
+  const wide = { hall: look.beam[0] / 2 + 0.24, cafe: look.size / 2 };
+  const dots = lampsOf(hall),
+    rows = lampsOf(cafe);
+  for (const u of dots.u.filter((x) => x > hall.rect.u0))
     for (const b of lines.u)
-      if (Math.abs(b - middle) > 1)
-        expect(Math.abs(u - b), `u ${u}`).toBeGreaterThan(half + l.half[0]);
-  for (const v of vs)
+      expect(Math.abs(u - b), `u ${u}`).toBeGreaterThan(
+        wide.hall + hall.light.half[0],
+      );
+  for (const v of dots.v)
     for (const b of lines.v)
-      expect(Math.abs(v - b), `v ${v}`).toBeGreaterThan(half + l.half[1]);
+      expect(Math.abs(v - b), `v ${v}`).toBeGreaterThan(
+        wide.hall + hall.light.half[1],
+      );
+  for (const v of rows.v)
+    for (const b of lines.v)
+      expect(Math.abs(v - b), `v ${v}`).toBeGreaterThan(
+        wide.cafe + cafe.light.half[1],
+      );
+});
+
+test('light panels of the tiled cafe ceiling fill whole tiles', () => {
+  const { light: l, style } = planFloor(f, ground).find(
+    (c) => c.kind === 'cafe',
+  )!;
+  expect(style.ceiling).toBe('tiles');
+  // The tile grid starts in the middle of the room, see the ceiling shader.
+  for (const i of [0, 1] as const)
+    for (const edge of [
+      l.offset[i] - l.half[i],
+      l.offset[i] + l.half[i],
+      l.pitch[i],
+    ])
+      expect(Math.abs(edge / 0.6 - Math.round(edge / 0.6))).toBeLessThan(1e-6);
+});
+
+test('menu board and round lamps over the cafe counter hang clear of the light panels', () => {
+  const cafe = planFloor(f, ground).find((c) => c.kind === 'cafe')!,
+    look = ROOM_STYLES.structures.F!,
+    menu = look.menu!,
+    counter = (cafe.rect.u0 + cafe.rect.u1) / 2 + look.shift;
+  for (const u of lampsOf(cafe).u)
+    for (const at of [menu.lamps, menu.out])
+      expect(Math.abs(u - counter - at)).toBeGreaterThan(
+        cafe.light.half[0] + 0.09,
+      );
+  // Nobody touches it: over head height, and under the ceiling.
+  expect(menu.height).toBeGreaterThan(2.1);
+  expect(ground.base + menu.height + 0.53).toBeLessThan(cafe.y1);
 });
 
 test('a structure on a floor with a corridor is refused by name', () => {

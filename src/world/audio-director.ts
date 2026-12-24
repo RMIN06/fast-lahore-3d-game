@@ -30,6 +30,7 @@ import { hasDoorLeaf } from '../systems/interior';
 import type { RoomLayout } from '../systems/interior';
 import type { Group } from './audio-library';
 import { loadedCampus } from './campus';
+import { fileUrl } from './packed';
 import { interiorLayouts } from './interiors';
 import {
   buildPlaces,
@@ -232,9 +233,7 @@ class CampusDirector implements Director {
     const manifests = await Promise.all(
       WATER_PARTS.map(async (part) => {
         try {
-          const res = await fetch(
-            `${import.meta.env.BASE_URL}world/${part}.json`,
-          );
+          const res = await fetch(fileUrl(`world/${part}.json`));
           if (!res.headers.get('content-type')?.includes('json')) return;
           return (await res.json()) as Manifest;
         } catch {

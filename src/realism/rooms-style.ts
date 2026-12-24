@@ -124,6 +124,8 @@ const building = z
     door: hex,
     /** Turquoise tile frieze under balconies. */
     frieze: z.boolean().default(false),
+    /** Rails of the flights: turned wood, or round steel posts and bars. */
+    stairRail: z.enum(['wood', 'steel']).default('wood'),
   })
   .catchall(partial);
 
@@ -131,7 +133,7 @@ const building = z
 const structure = z.strictObject({
   note: z.string().optional(),
   floors: z.array(z.string()).min(1),
-  /** Middle of columns, counter and canopy, from the middle of the room along u. */
+  /** Middle of columns, counter and menu board, from the middle of the room along u. */
   shift: z.number().default(0),
   size: z.number().min(0.3).max(1.2),
   u: z.array(z.number()),
@@ -143,18 +145,40 @@ const structure = z.strictObject({
       height: z.number().positive(),
     })
     .optional(),
-  /** Ceiling lights of these floors, set between the beams. */
+  /** Ceiling lights of the open room, which also light the hall. */
   light: z.string(),
-  /** Beams under the ceiling along the column lines: width and drop. */
+  /** Lamps seen in the ceiling of the hall, set between its beams; default is `light`. */
+  hallLight: z.string().optional(),
+  /** Beams under the ceiling of the hall along the column lines: width and drop. */
   beam: pair,
   /** Floor areas with a finish of their own, mirrored to all four corners: along u, along v. */
   zones: z
     .array(z.strictObject({ u: pair, v: pair, floor: z.string() }))
     .default([]),
-  /** Dropped canopy over the counter with menu boards: size along u and v, underside height. */
-  canopy: z.strictObject({ size: pair, height: z.number() }).optional(),
+  /**
+   * Thin menu board hanging over the counter and a row of round ceiling lamps: distance of
+   * each from the middle of the counter along u, underside of the board, length of the row.
+   */
+  menu: z
+    .strictObject({
+      out: z.number(),
+      height: z.number().min(2.1),
+      lamps: z.number(),
+      length: z.number().positive(),
+    })
+    .optional(),
   /** Carved wooden balcony on the atrium rail of the floor above. */
   balcony: z.boolean().default(false),
+});
+/** Glass panel in the ceiling over every opening in the floor below it. */
+const skylight = z.strictObject({
+  note: z.string().optional(),
+  /** Floor whose ceiling has it. */
+  floor: z.string(),
+  /** Free ceiling between the edge of the opening and the glass (m). */
+  inset: z.number().min(0),
+  /** Distance between the glazing bars (m), about. */
+  bars: z.number().positive(),
 });
 /** Panelled reception front flush with a wall, wall clock and door mats of an entrance hall. */
 const reception = z.strictObject({
@@ -166,6 +190,10 @@ const reception = z.strictObject({
   height: z.number().positive(),
   /** Windows in the panelling: middle from its start, width. */
   windows: z.array(pair),
+  /** Middle of the hanging OFFICES sign along the wall, from its low end. */
+  sign: z.number(),
+  /** Middle of the hall's water cooler along the same wall, from its low end. */
+  cooler: z.number(),
   /** Side whose gallery edge carries the clock. */
   clock: z.enum(['u0', 'u1', 'v0', 'v1']),
   /** Door mat: along the door and into the room. */
@@ -179,6 +207,18 @@ const picture = z.strictObject({
   show: z.enum(PICTURE_IDS),
   /** Middle of each copy along the wall, in the building's own frame, and above the floor (m). */
   at: z.array(z.number()).min(1),
+  height: z.number().positive(),
+});
+/** A row of framed prints on every free stretch of the named walls. */
+const prints = z.strictObject({
+  note: z.string().optional(),
+  floors: z.array(z.string()).min(1),
+  room: z.enum(['hall', 'corridor']),
+  sides: z.array(z.enum(['u0', 'u1', 'v0', 'v1'])).min(1),
+  /** They take turns along the wall. */
+  shows: z.array(z.enum(PICTURE_IDS)).min(1),
+  /** From middle to middle, and the middle above the floor (m). */
+  every: z.number().min(0.6),
   height: z.number().positive(),
 });
 /** Stair and gallery of a two-storey entrance hall; the fields are explained in src/systems/grand-stair.ts. */
@@ -203,8 +243,10 @@ const schema = z.strictObject({
   confidence: z.literal('placeholder'),
   atriums: z.record(z.string(), z.array(z.string())),
   structures: z.record(z.string(), structure).default({}),
+  skylights: z.record(z.string(), skylight).default({}),
   receptions: z.record(z.string(), reception).default({}),
   pictures: z.record(z.string(), z.array(picture)).default({}),
+  prints: z.record(z.string(), prints).default({}),
   stairs: z.record(z.string(), stair).default({}),
   floors: z.record(z.string(), floorStyle),
   walls: z.record(z.string(), wallStyle),
@@ -225,6 +267,7 @@ export interface BlockStyle {
   wood: string;
   door: string;
   frieze: boolean;
+  stairRail: 'wood' | 'steel';
 }
 export type HallLook = z.infer<typeof structure>;
 export type RoomStyles = z.infer<typeof schema>;
@@ -259,6 +302,7 @@ export function parseRoomStyles(input: unknown): RoomStyles {
       known(s.floors, q.floor, `structures.${id}.zones.${i}.floor`),
     );
     known(s.lights, h.light, `structures.${id}.light`);
+    known(s.lights, h.hallLight, `structures.${id}.hallLight`);
   }
   for (const [id, h] of Object.entries(s.stairs))
     for (const [k, w] of Object.entries(h.windows))

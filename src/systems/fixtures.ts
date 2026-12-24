@@ -8,7 +8,7 @@ import type { Campus, Vec2 } from '../types/campus';
 import { pointInPolygon } from './campus-geometry';
 import { centroid } from './geometry-utils';
 import type { FloorLayout, InteriorLayout, Rect, RoomLayout } from './interior';
-import { hasDoorLeaf, inRect, toLocal, toWorld } from './interior';
+import { BOARD, hasDoorLeaf, inRect, toLocal, toWorld } from './interior';
 import { hash, rng } from './npc';
 
 // M10 fixtures: the things the player can use (seats, PCs, shelves, counters,
@@ -785,6 +785,50 @@ const PRAYER_MATS = {
   B: ['#23511c', '#8a7a22'],
 } as Record<string, string[]>;
 
+/** Room the last board of a row leaves for the wall (half its thickness) or for the other row. */
+const BOARD_GAP = 0.1;
+
+/** A corner of the hall behind plain boards: mats towards the qibla, shoes off just inside the way in. */
+function boardedCorner(ctx: Ctx) {
+  const { layout, room } = ctx,
+    { depth, width } = roomAxes(room);
+  // The boards of the layout, one model beside the next; they look the same from both sides.
+  // They stand between the wall and the next row, so they lap over each other by a finger.
+  for (const { a, b, floorId } of layout.boards) {
+    if (floorId !== room.floorId) continue;
+    const long = Math.hypot(b[0] - a[0], b[1] - a[1]),
+      n = Math.round(long / BOARD[0]),
+      yaw = worldYaw(layout, a[1] - b[1], b[0] - a[0]);
+    const end = BOARD[0] / 2 + BOARD_GAP;
+    for (const i of range(n)) {
+      const t = (end + (i * (long - 2 * end)) / (n - 1)) / long;
+      const [x, z] = toWorld(
+        layout.frame,
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+      );
+      draw(ctx, ['screen_wood'], { x, z, yaw });
+    }
+  }
+  const across = Math.floor((width - 0.9) / 0.76),
+    tints = PRAYER_MATS[layout.buildingId] ?? PRAYER_MATS.F!;
+  for (const r of range(3))
+    for (const i of range(across))
+      place(
+        ctx,
+        'prayer',
+        depth - 1.15 - r * 1.34,
+        (i - (across - 1) / 2) * 0.76,
+        'front',
+        r * across + i,
+        [['mat_prayer', 0, 0, 0.012]],
+        { label: 'Prayer space' },
+        tints[r % tints.length]!,
+      );
+  for (const w of [-0.3, -0.1, 0.14])
+    put(ctx, 'shoes', 0.75, w * width, 'front', { turn: 0.25, slide: 0.05 });
+}
+
 /** Rows of mats towards the qibla, with a strip to take shoes off and the way in left free. */
 function prayerRoom(ctx: Ctx) {
   const { depth, width } = roomAxes(ctx.room);
@@ -795,9 +839,7 @@ function prayerRoom(ctx: Ctx) {
   const [qibla] = (['front', 'back', 'left', 'right'] as Face[]).sort(
     (a, b) => west(b) - west(a),
   );
-  // Women pray behind plain boards; people come in round their open end.
-  const screened = /girls/i.test(ctx.room.name),
-    first = screened ? 3.1 : 2.6;
+  const first = 2.6;
   let n = 0;
   const mat = (d: number, w: number, row: number) =>
     place(
@@ -813,10 +855,7 @@ function prayerRoom(ctx: Ctx) {
     );
   if (qibla === 'front' || qibla === 'back') {
     const across = Math.min(18, Math.floor((width - 1.6) / 0.76)),
-      rows = Math.min(
-        screened ? 6 : 4,
-        Math.floor((depth - first - 0.9) / 1.34),
-      );
+      rows = Math.min(4, Math.floor((depth - first - 0.9) / 1.34));
     for (const r of range(rows))
       for (const i of range(across))
         mat(
@@ -827,9 +866,8 @@ function prayerRoom(ctx: Ctx) {
           r,
         );
     const behind = qibla === 'front' ? depth - 0.75 - rows * 1.34 : first;
-    if (!screened)
-      for (const w of [-across * 0.3, -across * 0.2, across * 0.24])
-        put(ctx, 'shoes', behind, w, 'front', { turn: 0.25, slide: 0.05 });
+    for (const w of [-across * 0.3, -across * 0.2, across * 0.24])
+      put(ctx, 'shoes', behind, w, 'front', { turn: 0.25, slide: 0.05 });
   } else {
     const ahead = qibla === 'right' ? 1 : -1,
       across = Math.floor((depth - first) / 0.76),
@@ -838,9 +876,6 @@ function prayerRoom(ctx: Ctx) {
       for (const i of range(across))
         mat(depth - 0.52 - i * 0.76, ahead * (edge - 1.3 - r * 1.34), r);
   }
-  if (screened)
-    for (const i of range(Math.floor((width - 1.7) / 1.4)))
-      put(ctx, 'screen_wood', 2.3, edge - 0.72 - i * 1.4, 'front');
   put(ctx, 'bench_wood', 0.42, -2.6, 'front');
   put(ctx, 'notice_board', WALL_FACE, 2.6, 'front');
   put(ctx, 'wall_clock', WALL_FACE, 4.2, 'front');
@@ -944,7 +979,8 @@ function office(ctx: Ctx) {
     );
   }
   put(ctx, 'water_cooler', 0.42, Math.min(7.2, edge - 0.4), 'front');
-  put(ctx, 'bin_blue', 0.5, -Math.min(7, edge - 0.4), 'front');
+  // By the side wall next to the first desks: behind the glass front a bin is all one sees of the room.
+  put(ctx, 'bin_small', front ? 7.1 : 3.1, -(edge - 0.2), 'front');
   put(ctx, 'extinguisher', WALL_FACE, -Math.min(7.9, edge - 1), 'front');
   // Rows of screened desks. The faculty desks nearest the door are the usable ones.
   const pitch = 2.92,
@@ -1368,7 +1404,8 @@ function roomFixtures(ctx: Ctx) {
       recreation(ctx);
       break;
     case 'prayer_room':
-      prayerRoom(ctx);
+      if (room.corner) boardedCorner(ctx);
+      else prayerRoom(ctx);
       break;
     case 'washroom':
       washroom(ctx);
@@ -1444,10 +1481,12 @@ function passages(
       floorId: floor.floorId,
     });
   };
-  const mats = landingMats(layout, floor)?.rect;
+  const mats = landingMats(layout, floor)?.rect,
+    corner = floor.rooms.find((r) => r.corner)?.rect;
   const blocked = (u: number, v: number, pad: number) =>
     inRect(shaft, u, v, pad + 0.6) ||
     (mats && inRect(mats, u, v, pad)) ||
+    (corner && inRect(corner, u, v, pad + 1)) ||
     (floor.level === 0 &&
       doors.some((d) => inRect(d.vestibule, u, v, pad + 0.5))) ||
     layout.voids.some(
@@ -1458,6 +1497,11 @@ function passages(
   const placed: [number, number, number][] = [];
   const crowded = (u: number, v: number, half: number) =>
     placed.some(([a, b, h]) => Math.hypot(a - u, b - v) < h + half);
+  // A hall with a panelled reception front in its wall has no second desk.
+  const front = ROOM_STYLES.receptions[layout.buildingId],
+    panelled = front?.floor === floor.floorId;
+  /** Corridors that have their one bin. */
+  const binned = new Set<Rect>();
   let step = Math.floor(random() * WALL_THINGS.length),
     desk = floor.level !== 0;
   const walls = layout.walls
@@ -1495,10 +1539,16 @@ function passages(
         if (!blocked(u, v, 1.2)) {
           desk = true;
           placed.push([u, v, 1.6]);
-          add('reception', u, v, alongU ? 0 : n, alongU ? n : 0);
-          const [cu, cv] = point(c - 0.3, 0.55, n);
-          add('chair_office', cu, cv, alongU ? 0 : n, alongU ? n : 0, 0.3);
           t = c + 1.6;
+          if (!panelled) {
+            add('reception', u, v, alongU ? 0 : n, alongU ? n : 0);
+            const [cu, cv] = point(c - 0.3, 0.55, n);
+            add('chair_office', cu, cv, alongU ? 0 : n, alongU ? n : 0, 0.3);
+          } else {
+            // The place stays free, and everything after it stands where it did.
+            pickTint('reception', random);
+            pickTint('chair_office', random);
+          }
         }
       }
       while (t < b - 0.4) {
@@ -1511,6 +1561,18 @@ function passages(
           continue;
         }
         step += 1;
+        if (model === 'water_cooler' && front && panelled) {
+          // Beside the reception front, not before a window.
+          const byU = front.side[0] === 'u',
+            into = front.side[1] === '0' ? 1 : -1,
+            gap = hall[front.side] + into * (off + WALL_FACE),
+            along = hall[byU ? 'v0' : 'u0'] + WALL_FACE + front.cooler;
+          const [cu, cv] = byU ? [gap, along] : [along, gap];
+          placed.push([cu, cv, half]);
+          add(model, cu, cv, byU ? into : 0, byU ? 0 : into);
+          t += half * 2 + 0.35 + random() * 1.6;
+          continue;
+        }
         placed.push([u, v, half]);
         add(
           model,
@@ -1535,7 +1597,8 @@ function passages(
       const kind = random();
       if (kind < 0.55) add('notice_board', u, v, 0, n);
       else if (kind < 0.8) add('extinguisher', u, v, 0, n);
-      else {
+      else if (!binned.has(corridor)) {
+        binned.add(corridor);
         const [bu, bv] = point(c, WALL_FACE + 0.3, n);
         add('bin_blue', bu, bv, 0, n);
       }

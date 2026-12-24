@@ -17,6 +17,12 @@ test('title: Credits (map author, data attribution) and Controls (from the input
   await expect(credits).toContainText('OpenStreetMap contributors');
   await expect(credits).toContainText('Esri');
   await expect(credits).toContainText('Not an official FAST NUCES product');
+  const licences = await page.request.get('/licences.txt');
+  expect(await licences.text()).toContain('Permission is hereby granted');
+  await expect(credits.getByRole('link', { name: /licence/i })).toHaveAttribute(
+    'href',
+    '/licences.txt',
+  );
   await credits.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('button', { name: 'Controls', exact: true }).click();
   const controls = page.getByRole('dialog', { name: 'Controls' });
@@ -41,8 +47,9 @@ test('loading screen, load time within budget, presets, controls in the pause me
   await page.getByLabel('Roll number *').fill('23L-1234');
   await page.getByLabel('Department *').selectOption('cs');
   await page.getByRole('button', { name: 'Start' }).click();
-  // The loading screen shows its steps, then gets out of the way.
-  await expect(page.getByTestId('loading')).toBeVisible();
+  // The loading screen shows its steps, then gets out of the way. A fresh test
+  // server first has to build the game's files.
+  await expect(page.getByTestId('loading')).toBeVisible({ timeout: 20_000 });
   for (const step of [
     'Buildings and gardens',
     'Ground and doors',

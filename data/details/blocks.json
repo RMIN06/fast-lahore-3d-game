@@ -268,13 +268,13 @@
       "axisDomes": {
         "portal": "courtyard",
         "confidence": "estimated",
-        "note": "Symmetric about the courtyard portal axis as in the rain photos. Sizes from set3-13 (seen from Gate-5): the large dome is about 0.65 of the gate portal's width, the small ones 0.4.",
+        "note": "Symmetric about the courtyard portal axis as in the rain photos. Sizes worked out from three photos (set3-13 and the front with the pool, seen from Gate-5; set3-23 from the courtyard): the large dome looks 0.57 to 0.62 of the portal's width, the small ones 0.34 to 0.38, and the small ones stand 1.1 portal widths apart. The metres depend on a guessed distance to the camera (about 0.2 m either way).",
         "list": [
-          { "across": 0, "back": 8.9, "r": 4.95, "top": 18.9 },
-          { "across": -7.3, "back": 4.9, "r": 2.75, "top": 15.4 },
-          { "across": 7.3, "back": 4.9, "r": 2.75, "top": 15.4 },
-          { "across": -7.3, "back": 12.9, "r": 2.75, "top": 15.4 },
-          { "across": 7.3, "back": 12.9, "r": 2.75, "top": 15.4 }
+          { "across": 0, "back": 8.9, "r": 3.5, "top": 17.6 },
+          { "across": -5.6, "back": 4.9, "r": 1.9, "top": 14.3 },
+          { "across": 5.6, "back": 4.9, "r": 1.9, "top": 14.3 },
+          { "across": -5.6, "back": 12.9, "r": 1.9, "top": 14.3 },
+          { "across": 5.6, "back": 12.9, "r": 1.9, "top": 14.3 }
         ]
       },
       "domes": [
@@ -437,7 +437,8 @@
           "shoulder": 2.6,
           "sign": "BLOCK C",
           "signSide": 1,
-          "balcony": "ledge",
+          "balcony": "stepped",
+          "pierNiche": 7.65,
           "medallion": true,
           "doorKind": "wood",
           "door": 2.0,
@@ -497,7 +498,7 @@
         {
           "id": "courtyard",
           "entry": "main",
-          "kind": "cream",
+          "kind": "court3",
           "whole": true,
           "edge": [
             [37.57, 110.01],
@@ -508,10 +509,10 @@
           "shoulder": 0,
           "sign": "BLOCK D",
           "signSide": 1,
-          "balcony": "ledge",
           "doorKind": "glass",
           "door": 2.0,
-          "confidence": "traced"
+          "confidence": "traced",
+          "note": "Blue tiled arch, aqua panels, three-part lattice window and niches from the courtyard video; heights read off the stills against the blue bands (COURT3 in art/blocks.py), not measured."
         }
       ],
       "skip": [
@@ -644,6 +645,7 @@
       "portals": [
         {
           "id": "west",
+          "entry": "west",
           "kind": "modern",
           "edge": [
             [101.49, 185.02],
