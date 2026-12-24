@@ -1,0 +1,64 @@
+import { readFileSync } from 'node:fs';
+import { expect, test } from 'vitest';
+import type { Archetype } from '../systems/npc';
+import { voiceOf } from '../systems/greetings';
+import { CUES, cutCue } from './voices';
+import sheet from './voices-sheet.json';
+
+const file = readFileSync(
+  new URL(`../../public/${sheet.file}`, import.meta.url),
+);
+
+test('one small file of salams, with nothing written in it', () => {
+  expect(file.length).toBeLessThan(150_000);
+  // Bare MP3: no tags with names, dates or devices (LAME fills silence with its own name).
+  expect(file[0]).toBe(0xff);
+  const text = file.toString('latin1');
+  for (const mark of ['ID3', 'Xing', 'Info', 'Lavc', 'Lavf', 'voice-'])
+    expect(text, mark).not.toContain(mark);
+  expect(text.slice(-128, -125)).not.toBe('TAG');
+});
+
+test('the cues follow each other with silence between them', () => {
+  const seconds = (file.length * 8) / 64_000;
+  let end = 0;
+  for (const cue of CUES) {
+    expect(cue.at - end, cue.id).toBeGreaterThan(0.28);
+    expect(cue.length).toBeGreaterThan(0.8);
+    expect(cue.length).toBeLessThan(5);
+    end = cue.at + cue.length;
+  }
+  expect(end).toBeLessThan(seconds);
+  expect(new Set(CUES.map((c) => c.id)).size).toBe(CUES.length);
+});
+
+test('every man on the campus has a voice', () => {
+  const work: Archetype[] = [
+    'student',
+    'faculty',
+    'guard',
+    'cafe_staff',
+    'librarian',
+    'medical',
+    'shopkeeper',
+  ];
+  for (const archetype of work)
+    expect(voiceOf({ id: 'x', body: 'male', archetype }, CUES)).toBeDefined();
+});
+
+test('a salam is cut at its own start, wherever the decoder puts it', () => {
+  const rate = 1000;
+  for (const late of [0, 25, 55]) {
+    const data = new Float32Array(3000);
+    // Two sounds with 0.3 s of silence round them.
+    data.fill(0.5, 300 + late, 1300 + late);
+    data.fill(0.8, 1600 + late, 2400 + late);
+    const first = cutCue(data, rate, { at: 0.3, length: 1 });
+    const second = cutCue(data, rate, { at: 1.6, length: 0.8 });
+    expect(first).toHaveLength(1000);
+    expect(second).toHaveLength(800);
+    expect(Math.max(...first)).toBeCloseTo(0.5);
+    expect(first[0]).toBe(0);
+    expect(first.at(-1)).toBe(0);
+  }
+});

@@ -1,0 +1,26 @@
+{
+  "file": "audio/voices.mp3",
+  "cues": [
+    {
+      "id": "clear",
+      "body": "male",
+      "for": ["teacher", "warm", "student"],
+      "at": 0.3,
+      "length": 3.562
+    },
+    {
+      "id": "deep",
+      "body": "male",
+      "for": ["elder", "warm"],
+      "at": 4.162,
+      "length": 2.68
+    },
+    {
+      "id": "short",
+      "body": "male",
+      "for": ["student"],
+      "at": 7.142,
+      "length": 1.261
+    }
+  ]
+}
