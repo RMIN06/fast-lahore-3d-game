@@ -156,10 +156,10 @@ This page and its sounds are private: they are not part of the game.</p>
 {0}
 """
 WHO = {
-    "elder": "guards, the gardener and older men",
+    "elder": "guards, the gardener, older men and the student with cap and full beard",
     "teacher": "teachers",
     "warm": "heavier men and the cafe staff",
-    "student": "students",
+    "student": "the other students",
 }
 
 

@@ -53,13 +53,17 @@ describe('whose voice', () => {
     expect(rates.size).toBeGreaterThan(100);
   });
 
-  test('the deep one for guards and older men, never for students', () => {
+  test('the deep one for guards and older men, not for most students', () => {
     const guard = man('guard-1', { archetype: 'guard', person: 'guard' });
     expect(voiceOf(guard, CUES)?.cue.id).toBe('deep');
     const gardener = { archetype: 'shopkeeper', person: 'gardener' } as const;
     expect(voiceOf(man('shop', gardener), CUES)?.cue.id).toBe('deep');
     const heard = crowd().map((s) => voiceOf(s, CUES)!.cue.id);
     expect(heard).not.toContain('deep');
+    // The one with a cap and a full beard.
+    expect(voiceOf(man('x', { person: 'student_m3' }), CUES)?.cue.id).toBe(
+      'deep',
+    );
     expect(roleOf(man('x', { person: 'student_m5' }))).toBe('warm');
     expect(roleOf(man('x', { archetype: 'faculty' }))).toBe('teacher');
   });
@@ -71,8 +75,8 @@ describe('whose voice', () => {
       cue('clear', ['teacher', 'warm', 'student']),
     ];
     const n = crowd().filter((s) => voiceOf(s, usual)!.cue.id === 'short');
-    expect(n.length).toBeGreaterThan(170);
-    expect(n.length).toBeLessThan(230);
+    expect(n.length).toBeGreaterThan(150);
+    expect(n.length).toBeLessThan(210);
   });
 
   test('a woman never gets a man’s voice; one line gives her her own', () => {

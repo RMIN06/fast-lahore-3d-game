@@ -71,6 +71,8 @@ const BY_PERSON: Record<string, VoiceRole> = {
   gardener: 'elder',
   teacher: 'teacher',
   cafe: 'warm',
+  /** The student with a prayer cap and a full beard. */
+  student_m3: 'elder',
   /** The heavier student. */
   student_m5: 'warm',
 };
@@ -89,6 +91,9 @@ export const roleOf = (s: Speaker): VoiceRole =>
 /** The voice is at most this much higher or lower, so that few recordings make many people. */
 export const PITCH_SPREAD = 0.04;
 
+/** Share of people with another recording than the usual one of their role. */
+const OTHERS = 0.4;
+
 export interface OwnVoice {
   cue: Cue;
   /** Playback speed, and with it the pitch. */
@@ -97,7 +102,7 @@ export interface OwnVoice {
 
 /**
  * Somebody's voice: always the same one. The first recording made for their
- * role is the usual one, the others are now and then theirs. Undefined where no
+ * role is the usual one, the others are theirs in two cases of five. Undefined where no
  * recording fits: a woman never speaks with a man's voice.
  */
 export function voiceOf(
@@ -110,9 +115,9 @@ export function voiceOf(
     .sort((a, b) => a.for.indexOf(role) - b.for.indexOf(role));
   if (!fits.length) return undefined;
   const dice = (hash(`voice:${s.id}`) % 1000) / 1000;
-  const other = fits.length > 1 && dice < 1 / 3;
+  const other = fits.length > 1 && dice < OTHERS;
   const cue = other
-    ? fits[1 + Math.floor(dice * 3 * (fits.length - 1))]!
+    ? fits[1 + Math.floor((dice / OTHERS) * (fits.length - 1))]!
     : fits[0]!;
   const tone = (hash(`tone:${s.id}`) % 1001) / 500 - 1;
   return { cue, rate: 1 + tone * PITCH_SPREAD };

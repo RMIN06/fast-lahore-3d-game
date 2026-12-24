@@ -11,7 +11,10 @@ import { goToPlace, startNewGame } from './helpers';
 test.use({ viewport: { width: 960, height: 540 } });
 
 type Heard = Greetings.Greeting & { ms: number };
-type Watched = Window & { greetings: Heard[] };
+type Watched = Window & {
+  greetings: Heard[];
+  levels: { ms: number; db: number }[];
+};
 
 /** Every greeting from now on, with the time. */
 const watch = (page: Page) =>
@@ -100,10 +103,34 @@ test('people greet with a salam, a voice and a text; G answers', async ({
   await expect(page.getByRole('button', { name: 'New game' })).toBeVisible();
   await page.waitForTimeout(4000);
   expect(fetched).toEqual([]);
+  // startNewGame loads the page again, with the settings of the tests.
+  await page.goto('about:blank');
   await startNewGame(page);
   await watch(page);
   await page.mouse.click(480, 300);
   await expect(page.getByTestId('audio-state')).toHaveText('running');
+
+  // How loud the whole game is, ten times a second.
+  await page.evaluate(async () => {
+    const path = '/src/state/audio-store.ts';
+    const { audioEngine } = (await import(/* @vite-ignore */ path)) as {
+      audioEngine: { ctx: AudioContext; master: GainNode };
+    };
+    const ear = audioEngine.ctx.createAnalyser();
+    ear.fftSize = 4096;
+    audioEngine.master.connect(ear);
+    const wave = new Float32Array(ear.fftSize);
+    const w = window as unknown as Watched;
+    w.levels = [];
+    setInterval(() => {
+      ear.getFloatTimeDomainData(wave);
+      const power = wave.reduce((sum, v) => sum + v * v, 0) / wave.length;
+      w.levels.push({
+        ms: performance.now(),
+        db: 10 * Math.log10(power + 1e-12),
+      });
+    }, 100);
+  });
 
   // Lunch: many people in the cafe.
   await page.keyboard.press('KeyT');
@@ -146,12 +173,14 @@ test('people greet with a salam, a voice and a text; G answers', async ({
   await page.keyboard.press('KeyP');
 
   // Whoever is spoken to begins with it, over the conversation.
-  const staff = await page.evaluate(async () => {
+  const before = (await greetings(page)).map((g) => g.speaker);
+  const staff = await page.evaluate(async (greeted) => {
     const paths = ['/src/state/salam-store.ts', '/src/state/task-store.ts'];
     const { crowd } = (await import(paths[0]!)) as typeof SalamStore;
     const { useTaskStore } = (await import(paths[1]!)) as typeof TaskStore;
     const seller = [...crowd.people.values()].find(
-      ({ npc }) => npc.day.archetype === 'cafe_staff',
+      ({ npc }) =>
+        npc.day.archetype === 'cafe_staff' && !greeted.includes(npc.day.id),
     )!;
     useTaskStore.setState({
       focus: {
@@ -165,12 +194,41 @@ test('people greet with a salam, a voice and a text; G answers', async ({
     });
     useTaskStore.getState().openDialogue('photocopy', 'Shopkeeper', {}, false);
     return seller.npc.day.id;
-  });
+  }, before);
   await expect(page.getByTestId('dialogue')).toBeVisible();
   await expect(line).toHaveAttribute('data-kind', 'talk');
   expect((await greetings(page)).at(-1)).toMatchObject({ speaker: staff });
+  await page.waitForTimeout(900); // both have faded in
   await page.screenshot({ path: 'reference/out/voices/salam-talk.png' });
   await page.keyboard.press('Escape');
+
+  const frames = await page.evaluate(
+    () =>
+      new Promise<number>((done) => {
+        const start = performance.now();
+        let n = 0;
+        const next = () => {
+          n += 1;
+          if (performance.now() - start < 5000) requestAnimationFrame(next);
+          else done(n / 5);
+        };
+        next();
+      }),
+  );
+  console.log(`cafe at lunch: ${frames.toFixed(0)} FPS`);
+  const levels = await page.evaluate(
+    () => (window as unknown as Watched).levels,
+  );
+  const loud = (from: number, to: number) => {
+    const part = levels.filter((l) => l.ms >= from && l.ms < to);
+    return Math.max(...part.map((l) => l.db));
+  };
+  for (const g of await greetings(page))
+    console.log(
+      `${(g.ms / 1000).toFixed(1)} s ${g.kind} by ${g.speaker} (${g.bodies[0]}), ` +
+        `voiced ${g.voiced}: ${loud(g.ms - 1000, g.ms).toFixed(1)} dB before, ` +
+        `${loud(g.ms, g.ms + 1300).toFixed(1)} dB while they greet`,
+    );
 
   const all = (await greetings(page)).filter((g) => g.kind !== 'answer');
   const starts = all.filter((g) => g.kind !== 'talk').map((g) => g.ms);
