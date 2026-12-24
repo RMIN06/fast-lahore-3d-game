@@ -5,6 +5,8 @@ import type { ClipName, PoseBuffer } from './people-clips';
 import { realClips } from './people-fixture';
 import { applyStyle, buildOf, PLAIN_STYLE, styleOf } from './people-style';
 import type { PersonStyle } from './people-style';
+import { PersonMotion } from './people-motion';
+import type { MotionInput } from './people-motion';
 
 const clips = realClips();
 const { names, parents, joints } = clips.skeleton;
@@ -40,7 +42,7 @@ const posed = (
   const pose = createPose(names.length);
   const clip = clips.clips[name];
   mixClip(pose, clip, share * clip.duration, 1);
-  applyStyle(pose, clips, style, 1, walks, bend);
+  applyStyle(pose, clips, style, 1, walks, 1, bend);
   return pose;
 };
 
@@ -127,7 +129,7 @@ describe('styles', () => {
       mixClip(before, clips.clips[name], 0.3, 1);
       const after = createPose(names.length);
       mixClip(after, clips.clips[name], 0.3, 1);
-      applyStyle(after, clips, PLAIN_STYLE, 1, name === 'Idle' ? 0 : 1);
+      applyStyle(after, clips, PLAIN_STYLE, 1, name === 'Idle' ? 0 : 1, 1);
       const [a, b] = [place(before), place(after)];
       for (const bone of names)
         expect(a.at(bone).distanceTo(b.at(bone)), bone).toBeLessThan(0.004);
@@ -199,11 +201,19 @@ describe('feet', () => {
                 .turn(`${foot}_${side}`)
                 .angleTo(before.turn(`${foot}_${side}`)),
             ).toBeLessThan(0.004);
+            // How far the knee is in front of the line from hip to ankle.
+            const bend = (body: typeof after) => {
+              const h = body.at(`${hip}_${side}`),
+                a = body.at(`${foot}_${side}`),
+                k = body.at(`${knee}_${side}`);
+              return h.clone().lerp(a, (h.y - k.y) / (h.y - a.y)).z - k.z;
+            };
             const h = after.at(`${hip}_${side}`),
-              a = after.at(`${foot}_${side}`),
-              k = after.at(`${knee}_${side}`);
-            const line = h.clone().lerp(a, (h.y - k.y) / (h.y - a.y));
-            if (h.y - a.y > 0.5) expect(k.z).toBeLessThan(line.z + 0.02);
+              a = after.at(`${foot}_${side}`);
+            if (h.y - a.y > 0.5)
+              expect(bend(after)).toBeGreaterThan(
+                Math.min(bend(before), 0) - 0.02,
+              );
           }
           // Heavier people stand wider, never crossed.
           expect(after.at('foot_r').x - after.at('foot_l').x).toBeGreaterThan(
@@ -232,5 +242,96 @@ describe('feet', () => {
     expect(bent.at('foot_l').distanceTo(plain.at('foot_l'))).toBeLessThan(
       0.004,
     );
+  });
+});
+
+describe('people who move in their own style', () => {
+  const DT = 1 / 60;
+  const step = (
+    motion: PersonMotion,
+    input: Partial<MotionInput>,
+    pose: PoseBuffer,
+  ) => {
+    motion.update({ state: 'idle', distance: 0, dt: DT, ...input });
+    motion.pose(pose);
+    return place(pose);
+  };
+
+  test('feet that carry weight stay where they are, at the speed of each', () => {
+    const pose = createPose(names.length);
+    const slide = (style: PersonStyle) => {
+      const motion = new PersonMotion(clips, 1, 0.3, undefined, style);
+      const speed = 1.3 * style.speed;
+      let z = 0,
+        most = 0;
+      const last: (Vector3 | undefined)[] = [undefined, undefined];
+      for (let t = 0; t < 4; t += DT) {
+        z -= speed * DT;
+        const body = step(
+          motion,
+          { state: 'walk', distance: speed * DT },
+          pose,
+        );
+        ['ball_l', 'ball_r'].forEach((name, i) => {
+          const ball = body.at(name).clone();
+          const low = ball.y < 0.02;
+          ball.z += z;
+          if (low && last[i] && t > 1)
+            most = Math.max(most, last[i].distanceTo(ball) / DT);
+          last[i] = low ? ball : undefined;
+        });
+      }
+      return most;
+    };
+    const plain = slide({ ...PLAIN_STYLE });
+    // Metres per second, next to about 1.3 of the walk itself.
+    for (const { who, style } of everyone)
+      expect(slide(style), who).toBeLessThan(plain + 0.1);
+  });
+
+  test('nothing jumps from walking to standing, sitting down and getting up', () => {
+    const pose = createPose(names.length);
+    const most = (style: PersonStyle) => {
+      const motion = new PersonMotion(clips, 1, 0.3, undefined, style);
+      let far = 0;
+      let last: Vector3[] | undefined;
+      for (let t = 0; t < 12; t += DT) {
+        const state = t < 2 ? 'walk' : t > 4 && t < 8 ? 'sit' : 'idle';
+        const body = step(
+          motion,
+          { state, distance: state === 'walk' ? 1.3 * style.speed * DT : 0 },
+          pose,
+        );
+        const now = ['pelvis', 'head', 'hand_l', 'foot_l', 'foot_r'].map((n) =>
+          body.at(n).clone(),
+        );
+        now.forEach((p, i) => {
+          if (last) far = Math.max(far, p.distanceTo(last[i]!));
+        });
+        last = now;
+      }
+      return far;
+    };
+    const plain = most({ ...PLAIN_STYLE });
+    for (const { who, style } of everyone.filter((_, i) => i % 5 === 2))
+      expect(most(style), who).toBeLessThan(plain * 1.25);
+  });
+
+  test('a heavy man takes longer to sit down than a thin one', () => {
+    const pose = createPose(names.length);
+    const takes = (person: string, height: number) => {
+      const style = styleOf(buildOf(person), height, 0.5);
+      const motion = new PersonMotion(clips, 1, 0.3, undefined, style);
+      for (let t = 0; t < 1; t += DT) step(motion, {}, pose);
+      let t = 0;
+      while (motion.clip !== 'SitIdle' && t < 9) {
+        step(motion, { state: 'sit' }, pose);
+        t += DT;
+      }
+      return t;
+    };
+    const thin = takes('student_m4', 1.78);
+    expect(thin).toBeLessThan(3);
+    expect(takes('student_m5', 1.74)).toBeGreaterThan(thin * 1.25);
   });
 });

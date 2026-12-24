@@ -344,15 +344,16 @@ function tip(out: Float32Array, bone: number, x: number, z: number): void {
   for (let k = 0; k < 4; k += 1) out[bone * 4 + k] = Q[BACK + k]!;
 }
 
-/** Hips sink by this share of a longer step (m per 1), so the legs still reach. */
-const SINK = 0.12;
+/** An ankle lower than this carries weight, one lower by CARRY all of it (m). */
+const LIFTED = 0.17,
+  CARRY = 0.08;
 /** Shoulders lean over the standing foot (radians per metre the hips are aside). */
 const ROCK = -1.5;
 
 /**
  * Put a style on the pose of the shared clips. `stands` is how much of the
  * picture has both feet as in standing or walking (0..1), `walks` how much is a
- * gait; `bend` leans towards somebody shorter (radians).
+ * gait and `free` how much may lean; `bend` leans towards somebody shorter (radians).
  */
 export function applyStyle(
   out: PoseBuffer,
@@ -360,6 +361,7 @@ export function applyStyle(
   style: Readonly<PersonStyle>,
   stands: number,
   walks: number,
+  free: number,
   bend = 0,
 ): void {
   if (stands <= 0) return;
@@ -397,9 +399,31 @@ export function applyStyle(
   V[AT + 2] = p[2]!;
   const more = p[0]! * (style.sway - 1) * walks;
   V[AT2] = p[0]! + more;
-  V[AT2 + 1] =
-    p[1]! - SINK * Math.max(0, stride - 1) - 0.35 * stance - Math.abs(more) / 8;
   V[AT2 + 2] = p[2]!;
+
+  // Longer steps bring the hips down, shorter ones up: a leg that carries weight
+  // stays as straight as it was.
+  let up = 0;
+  let carried = 0.02;
+  for (const leg of ids.legs) {
+    times(Q, THIGH, Q, PELVIS, r, leg.thigh * 4);
+    times(Q, CALF, Q, THIGH, r, leg.calf * 4);
+    reach(HIP, AT, PELVIS, leg.hip);
+    reach(KNEE, HIP, THIGH, leg.knee);
+    reach(ANKLE, KNEE, CALF, leg.ankle);
+    const load = clamp((LIFTED - V[ANKLE + 1]!) / CARRY, 0, 1);
+    const x = V[ANKLE]! - V[HIP]!,
+      y = V[HIP + 1]! - V[ANKLE + 1]!,
+      z = V[ANKLE + 2]! - V[HIP + 2]!;
+    const x2 = x + leg.side * stance - more,
+      z2 = V[ANKLE + 2]! * stride - V[HIP + 2]!;
+    const y2 = Math.sqrt(
+      Math.max(0, x * x + y * y + z * z - x2 * x2 - z2 * z2),
+    );
+    up += (y2 - y) * load;
+    carried += load;
+  }
+  V[AT2 + 1] = p[1]! + up / carried;
 
   for (const leg of ids.legs) {
     times(Q, THIGH, Q, PELVIS, r, leg.thigh * 4);
@@ -424,12 +448,19 @@ export function applyStyle(
     let kx = V[KNEE]! - V[HIP]!,
       ky = V[KNEE + 1]! - V[HIP + 1]!,
       kz = V[KNEE + 2]! - V[HIP + 2]!;
-    let along = kx * dx + ky * dy + kz * dz;
+    // First its side of the old line from hip to ankle, then square to the new one.
+    const ox = V[ANKLE]! - V[HIP]!,
+      oy = V[ANKLE + 1]! - V[HIP + 1]!,
+      oz = V[ANKLE + 2]! - V[HIP + 2]!;
+    let along = (kx * ox + ky * oy + kz * oz) / (ox * ox + oy * oy + oz * oz);
+    kx -= ox * along;
+    ky -= oy * along;
+    // A straight leg has no side of its own: knees bend forward.
+    kz -= oz * along + 0.004;
+    along = kx * dx + ky * dy + kz * dz;
     kx -= dx * along;
     ky -= dy * along;
     kz -= dz * along;
-    // A straight leg has no side of its own: knees bend forward.
-    kz -= 0.004;
     const side = 1 / Math.sqrt(kx * kx + ky * ky + kz * kz);
     along = (leg.l1 * leg.l1 - leg.l2 * leg.l2 + d * d) / (2 * d);
     const wide = Math.sqrt(Math.max(0, leg.l1 * leg.l1 - along * along)) * side;
@@ -446,7 +477,7 @@ export function applyStyle(
   p[1] = V[AT2 + 1]!;
 
   // The upper body: lean, a bend towards someone, shoulders over the hips.
-  const lean = style.lean * (0.4 + 0.6 * walks) * stands + bend * stands;
+  const lean = (style.lean * (0.4 + 0.6 * walks) + bend * (1 - walks)) * free;
   const rock = more * ROCK;
   if (lean !== 0 || rock !== 0) {
     tip(r, ids.spine, -lean * 0.6, rock);

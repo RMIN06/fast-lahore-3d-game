@@ -78,4 +78,4 @@ One geometry, metres, **y up**, with a `color` attribute (linear), under 800 tri
 
 In development `__acts` is in the browser's console: `names()`, `people()`, `nearest('sit')`, `force(id, { act, yaw, in: 1 })`, `release()`. In a browser test: `await forceAct(page, { act: 'cafe.sip' }, 'sit')` from `tests/helpers.ts`.
 
-For the movement itself: `PersonMotion` has `act` (seen now), `actEnded` and `style` (`tempo`, `stride`, `sway`; 1 is as recorded, `sway` is not used yet). `PersonRig.style` is the same object and may be changed at any time.
+For the movement itself: `PersonMotion` has `act` (seen now), `actEnded` and `style` (`src/realism/people-style.ts`: tempo, step, sway, arms, lean, stance, pace of sitting and praying; the feet are placed again, so they do not slide). `PersonRig.style` is the same object and may be changed at any time; `restyle(seed)` gives a body its own way of moving. During an act nobody leans on their own account, so hands still meet.

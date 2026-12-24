@@ -144,8 +144,8 @@ describe('the poses touch the floor and stay above it', () => {
     // Sitting: on the left foot, which lies flat; the right one stands on its toes.
     const sits = at(P.sitting);
     expect(sits('calf_l').y).toBeLessThan(0.07);
-    expect(sits('foot_l').y).toBeLessThan(0.075 * Math.max(size, 1));
-    expect(sits('ball_l').y).toBeLessThan(0.05);
+    expect(sits('foot_l').y).toBeLessThan(0.09 * Math.max(size, 1));
+    expect(sits('ball_l').y).toBeLessThan(0.075 * Math.max(size, 1));
     expect(sits('ball_l').z).toBeGreaterThan(sits('foot_l').z + 0.08);
     expect(sits('foot_r').y).toBeGreaterThan(0.12 * size);
     expect(sits('pelvis').x).toBeLessThan(-0.03 * size);

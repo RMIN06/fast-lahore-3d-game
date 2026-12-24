@@ -286,8 +286,10 @@ const ON_MAT = 0.012;
 /** Feet on their toes under someone who kneels. */
 const TOES = 78;
 
-/** The left foot laid flat, sole up, toes to the back; and turned in under the seat. */
-const LAID = 172,
+/** The left foot laid on its instep, sole up, toes to the back; and turned in under the seat. */
+const LAID = 146,
+  TOES_LAID = 176,
+  LAID_HIGH = 0.065,
   TURNED_IN = 24;
 
 /** The key poses of one body. `bulk`: 0 for most people, 1 for a heavy one. */
@@ -650,7 +652,7 @@ export function prayerClip(skeleton: Skeleton59, body: PrayerBody): Clip {
       const down = heel + (LAID * deg - heel) * flat;
       const inward = toTheRight(TURNED_IN * deg * flat);
       leg.turn = inward.clone().multiply(forward(down));
-      leg.toes = inward.clone().multiply(forward(down * flat));
+      leg.toes = inward.clone().multiply(forward(TOES_LAID * deg * flat));
       const toBall = leg.ball.clone().setX(0);
       toBall.sub(leg.ankle.clone().setX(0)).applyQuaternion(leg.turn);
       const tip = new Vector3(0, 0, -0.1 * size).applyQuaternion(leg.toes);
@@ -658,8 +660,8 @@ export function prayerClip(skeleton: Skeleton59, body: PrayerBody): Clip {
         -stance + (stance - 0.075 * size) * flat,
         Math.max(
           leg.ankle.y * 0.75,
-          leg.ball.y + (0.034 * size - leg.ball.y) * flat - toBall.y,
-          0.018 * size * Math.sqrt(flat) - toBall.y - tip.y,
+          leg.ball.y + (LAID_HIGH * size - leg.ball.y) * flat - toBall.y,
+          0.038 * size * Math.sqrt(flat) - toBall.y - tip.y,
         ),
         0,
       );

@@ -25,6 +25,7 @@ import type { Clip, ClipSet, PoseBuffer } from './people-clips';
 import { patiently } from './patiently';
 import { PersonMotion, PLAIN_STYLE } from './people-motion';
 import type { MotionInput, PersonStyle } from './people-motion';
+import { buildOf, styleOf } from './people-style';
 import { actSpec } from './acts';
 import { prayerClip } from './people-prayer';
 import { parseSocks, withoutShoes } from './people-socks';
@@ -467,6 +468,18 @@ export class PersonRig {
     void this.load();
   }
 
+  /**
+   * Move as this body would: quick or slow, long steps or short ones. The same
+   * `seed` (0..1) gives the same habits; without it, those of this rig.
+   */
+  restyle(seed = this.seed): void {
+    const { person } = this;
+    Object.assign(
+      this.style,
+      styleOf(buildOf(person), personInfo(person).height, seed),
+    );
+  }
+
   /** False until the model is there; the group is simply empty before that. */
   get ready(): boolean {
     return this.mesh !== undefined;
@@ -724,6 +737,11 @@ export class PersonRig {
     }
     this.yaw = damp(this.yaw, yaw, 4.5, dt);
     this.pitch = damp(this.pitch, pitch, 4.5, dt);
+    // Somebody shorter is met with a slight bend, by tall people a little more.
+    this.motion!.bend = Math.min(
+      Math.max(-this.pitch - 0.03, 0) * 0.5 * this.style.bow,
+      0.12,
+    );
   }
 
   /** Forward kinematics straight into the bone texture. */
