@@ -293,7 +293,7 @@ export class AttendanceRush implements Session {
     } else {
       talk.say(who.name, `${this.me}: absent. Next!`, 'top', 'shout', 3);
       talk.cheer('Absent', false, 2);
-      playSound('scold-sting');
+      playSound('desk-slap');
       this.go('lost');
     }
   }

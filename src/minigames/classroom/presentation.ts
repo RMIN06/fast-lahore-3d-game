@@ -196,7 +196,7 @@ export class Presentation implements Session {
       const slow = this.phase === 'talk' || this.phase === 'turn' ? 1 : 0.4;
       if (tickHall(hall, dt * slow, this.zone, this.breath)) {
         stage.talk.cheer('Your voice breaks…', false, 1.6);
-        stage.sound('scold-sting', undefined, 0, 0, 0.5);
+        stage.sound('desk-slap', undefined, 0, 0, 0.5);
         this.laugh();
       }
     }
@@ -286,7 +286,7 @@ export class Presentation implements Session {
           0.8,
         );
         stage.sound(
-          t === 'great' ? 'board-chime' : 'ui-confirm',
+          t === 'great' ? 'your-turn' : 'ui-confirm',
           undefined,
           0,
           0,

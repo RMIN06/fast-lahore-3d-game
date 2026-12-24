@@ -147,7 +147,7 @@ export class ChessSession implements Session {
     this.set.setUp(this.game.position, side);
     this.say = `You play ${SIDE_NAME(side)}. ${this.myTurn ? 'Your move.' : 'The computer moves first.'}`;
     this.marks();
-    this.sound('board-chime', squareAt(3, 3), 0.4);
+    this.sound('your-turn', squareAt(3, 3), 0.4);
     if (this.game.end) this.finish();
   }
 
@@ -495,7 +495,7 @@ export class ChessSession implements Session {
   private landed() {
     if (this.game.end) this.finish();
     else if (this.game.position.inCheck()) {
-      this.sound('board-chime', to(this.game.moves.at(-1)!.move), 0.6);
+      this.sound('your-turn', to(this.game.moves.at(-1)!.move), 0.6);
       this.say = `${this.say}. Check!`;
     }
   }

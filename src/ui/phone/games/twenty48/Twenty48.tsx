@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { noise, tone, tune } from '../../sound';
+import { cue, noise, thud } from '../../sound';
 import { GameFrame } from '../GameFrame';
 import { share, useGameKeys, useKept, useManual } from '../kit';
 import type { Way } from '../kit';
@@ -60,18 +60,13 @@ export default function Twenty48() {
     keep({ ...game, board: next, before: board });
     noise(700, { length: 0.045, gain: 0.08 });
     if (next.gained) {
-      const steps = Math.log2(next.gained);
-      tone(196 * Math.pow(2, Math.min(24, steps * 2) / 12), {
-        at: 0.05,
-        length: 0.16,
-        gain: 0.09,
-      });
+      // The bigger the tile, the heavier it lands.
+      thud({ at: 0.05, gain: 0.07 + 0.012 * Math.log2(next.gained) });
     }
     const best = useBest.getState().report('2048', next.score);
     if (next.over || (next.won && !board.won)) {
       setRecord(best);
-      if (next.over) tone(220, { at: 0.15, length: 0.5, to: 98, gain: 0.1 });
-      else tune([523, 659, 784, 1047], 0.11, { at: 0.1, gain: 0.1 });
+      cue(next.over ? 'too-bad' : 'well-done', 0.12);
     }
   };
   const undo = () => {

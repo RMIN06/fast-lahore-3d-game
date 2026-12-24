@@ -210,7 +210,7 @@ class RainDash extends WorldGame {
     const n = there ? rate(d, this.target) : 0;
     const p = there ? points(d, this.target) : 0;
     const best = there && noteBest(this.key, p);
-    playSound(n > 1 ? 'fanfare' : there ? 'checkpoint' : 'too-bad');
+    playSound(n > 1 ? 'well-done' : there ? 'checkpoint' : 'too-bad');
     this.finish({
       summary: there
         ? `${stars(n)} ${d.pages} of ${PAGES} pages dry in ${clockText(d.time)}`

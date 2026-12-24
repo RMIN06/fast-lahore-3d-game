@@ -1,16 +1,14 @@
 import { useState, useSyncExternalStore } from 'react';
 import { radioData } from '../../../stories/radio/data';
-import { PIECES, secondsOf } from '../../../stories/radio/pieces';
+import { BREAKS } from '../../../stories/radio/breaks';
 import { radio } from '../../../stories/radio/player';
 import { useAppStore } from '../../../state/app-store';
 import { useMiniGameStore } from '../../../state/minigame-store';
-import { stopMusic } from '../../../systems/music-control';
+import { stopDuff } from '../../../systems/duff-control';
 import type { PhoneAppProps } from '../apps';
 import './radio.css';
 
 const data = radioData();
-const length = (s: number) =>
-  `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 
 /** Campus radio: listen while walking, or go on air. */
 export default function RadioApp({ close }: PhoneAppProps) {
@@ -21,11 +19,11 @@ export default function RadioApp({ close }: PhoneAppProps) {
   return (
     <div className="radio">
       <p className="phone__lead">
-        Five small pieces from the campus studio. They keep playing when you put
-        the phone away.
+        What the studio plays between two letters: sounds of the campus, and a
+        duff. It goes on when you put the phone away.
       </p>
       <ul className="radio__list">
-        {PIECES.map((p) => {
+        {BREAKS.map((p) => {
           const on = playing === p.id;
           return (
             <li key={p.id} className={on ? 'on' : undefined}>
@@ -35,7 +33,7 @@ export default function RadioApp({ close }: PhoneAppProps) {
                 onClick={() => {
                   if (on) radio.stop();
                   else {
-                    stopMusic(); // one tune at a time
+                    stopDuff(); // one at a time
                     radio.duck(1);
                     radio.play(p.id);
                     setCard((n) => n + 1);
@@ -45,9 +43,9 @@ export default function RadioApp({ close }: PhoneAppProps) {
                 <i aria-hidden>{on ? '■' : '▶'}</i>
                 <span>
                   <strong>{p.title}</strong>
-                  <small>{data.pieces.find((x) => x.id === p.id)?.about}</small>
+                  <small>{data.breaks.find((x) => x.id === p.id)?.about}</small>
                 </span>
-                <small>{length(secondsOf(p))}</small>
+                <small>{p.kind}</small>
               </button>
             </li>
           );
@@ -55,7 +53,7 @@ export default function RadioApp({ close }: PhoneAppProps) {
       </ul>
       {playing && (
         <p className="radio__card" role="status">
-          <small>Read out between the songs</small>
+          <small>Read out in between</small>
           {news.text}
         </p>
       )}

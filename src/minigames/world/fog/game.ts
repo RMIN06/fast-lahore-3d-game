@@ -78,7 +78,8 @@ interface Caller {
   next: number;
   /** Tapped already: keeps quiet. */
   known: boolean;
-  tune: boolean;
+  /** The next sign is a clap, not a call. */
+  clap: boolean;
 }
 
 class FogFriend extends WorldGame {
@@ -104,7 +105,7 @@ class FogFriend extends WorldGame {
     super(ctx, {
       goal: 'Your friend Zain is somewhere in the fog. Find him by his voice.',
       steps: [
-        'Zain calls "Oye! Idhar!" or whistles low, high, middle. Listen: this is him.',
+        'Zain calls "Oye! Idhar!" or claps once, then twice quickly. Listen: this is him.',
         'Left ear, right ear: turn until he is in front. Behind you sounds duller.',
         'Others call too. Touch the wrong shoulder and you lose 10 seconds.',
         'Three rounds: more voices, thicker fog, and Zain does not stand still.',
@@ -145,7 +146,7 @@ class FogFriend extends WorldGame {
     if (this.lesson > 0) return;
     this.lesson = 5.5;
     playSound('call-friend', { strength: 0.75 });
-    playSound('tune-friend', { strength: 0.75, delay: 2.2 });
+    playSound('clap-friend', { strength: 0.75, delay: 2.2 });
   }
   protected override begin() {
     this.newRound();
@@ -181,7 +182,7 @@ class FogFriend extends WorldGame {
         voice: cast[i]!,
         next: i === 0 ? 1.5 : 3 + 3 * i * random() + i,
         known: false,
-        tune: false,
+        clap: false,
       };
     });
     this.say(
@@ -193,17 +194,17 @@ class FogFriend extends WorldGame {
 
   private speak(c: Caller, why: 'time' | 'answer') {
     const { voice } = c;
-    const tune = Boolean(voice.tune) && (why === 'time' ? c.tune : false);
-    c.tune = !c.tune;
+    const clap = Boolean(voice.clap) && (why === 'time' ? c.clap : false);
+    c.clap = !c.clap;
     const [x, y, z] = c.who.at;
-    playSound(tune ? voice.tune! : voice.call, {
+    playSound(clap ? voice.clap! : voice.call, {
       at: [x, y + 1.6, z],
       strength: why === 'answer' ? 1 : 0.85,
     });
     c.next = pauseOf(voice === FRIEND, this.ctx.random);
     if (this.captions)
       this.caption(
-        tune ? voice.tuneWords! : voice.words,
+        clap ? voice.clapWords! : voice.words,
         this.toward(c.who.at),
         voice === FRIEND && why === 'answer' ? 'Zain' : undefined,
       );
@@ -254,7 +255,7 @@ class FogFriend extends WorldGame {
       playSound('call-you', { strength: 0.7 });
       this.say('Zaaain!', 'plain', 0.9);
       friend.next = Math.min(friend.next, ANSWER_S);
-      friend.tune = false;
+      friend.clap = false;
       // The others think they are meant, a little later.
       for (const c of this.callers.slice(1))
         if (!c.known && this.ctx.random() < 0.45)
@@ -301,7 +302,7 @@ class FogFriend extends WorldGame {
       const p = roundPoints(this.used, ROUNDS[this.round]!.limit);
       this.total += p;
       this.found += 1;
-      playSound('fanfare');
+      playSound('well-done');
       this.say(`Zain: "Finally! I called ten times, yaar!" +${p}`, 'good', 2.8);
       this.pause = 3;
       return;

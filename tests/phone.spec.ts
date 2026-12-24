@@ -3,7 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import { startNewGame } from './helpers';
 
 // The phone: home screen and apps, the Games app with "Take me there", the
-// games on the phone, camera and album, class group, music.
+// games on the phone, camera and album, class group, duff.
 
 test.use({ viewport: { width: 1280, height: 720 } });
 
@@ -67,7 +67,7 @@ test('home screen: tiles, time, and the way back', async ({ page }) => {
     'Settings',
     'Camera',
     'Class group',
-    'Music',
+    'Duff',
     'Quran',
     'Prayer',
     'Duas',
@@ -93,7 +93,7 @@ test('home screen: tiles, time, and the way back', async ({ page }) => {
   // A low window: every tile can still be reached.
   await page.setViewportSize({ width: 800, height: 450 });
   await phone.getByRole('tab', { name: 'Settings' }).click();
-  await expect(phone.getByLabel('Music')).toBeVisible();
+  await expect(phone.getByLabel('Duff')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -254,20 +254,22 @@ test('camera: a picture goes into the album and can be deleted', async ({
   expect(errors).toEqual([]);
 });
 
-test('the class group writes and answers; music plays on', async ({ page }) => {
+test('the class group writes and answers; the duff plays on', async ({
+  page,
+}) => {
   test.setTimeout(240_000);
   const errors = await setup(page);
-  let phone = await openApp(page, 'music');
-  await phone.getByTestId('track-bulbs-on-the-street').click();
+  let phone = await openApp(page, 'duff');
+  await phone.getByTestId('rhythm-lamps-on').click();
   await expect(phone.getByRole('button', { name: 'Pause' })).toBeVisible();
-  await expect(phone.getByTestId('music-state')).toHaveText(/Hand drums/, {
+  await expect(phone.getByTestId('duff-state')).toHaveText(/very quiet/, {
     timeout: 30_000,
   });
-  // It is heard, not only shown: its time goes on; the next piece as well.
-  const time = phone.getByTestId('music-time');
+  // It is heard, not only shown: its time goes on; the next rhythm as well.
+  const time = phone.getByTestId('duff-time');
   await expect(time).toHaveText(/^0:0[2-9]/, { timeout: 30_000 });
-  await phone.getByRole('button', { name: 'Next piece' }).click();
-  await expect(phone.getByRole('heading', { name: 'Last' })).toBeVisible();
+  await phone.getByRole('button', { name: 'Next rhythm' }).click();
+  await expect(phone.getByRole('heading', { name: 'Friends' })).toBeVisible();
   await expect(time).toHaveText(/^0:0[2-9]/, { timeout: 30_000 });
   // With the Quran open it is silent, and afterwards it goes on where it was.
   const seconds = async () => Number((await time.textContent())!.slice(2, 4));
@@ -277,7 +279,7 @@ test('the class group writes and answers; music plays on', async ({ page }) => {
   await expect(phone.getByTestId('app-quran')).toBeVisible();
   await page.waitForTimeout(10_000);
   await page.keyboard.press('Home');
-  await phone.getByTestId('open-music').click();
+  await phone.getByTestId('open-duff').click();
   expect((await seconds()) - before).toBeLessThan(8);
   await expect(phone.getByRole('button', { name: 'Pause' })).toBeVisible();
   await closePhone(page);
@@ -292,9 +294,9 @@ test('the class group writes and answers; music plays on', async ({ page }) => {
   await page.keyboard.press('Digit1');
   await expect(phone.getByTestId('chat-log')).toContainText(words);
   await expect(answer).toBeHidden();
-  // The music was not disturbed.
+  // The duff was not disturbed.
   await page.keyboard.press('Home');
-  await phone.getByTestId('open-music').click();
+  await phone.getByTestId('open-duff').click();
   await expect(phone.getByRole('button', { name: 'Pause' })).toBeVisible();
   expect(errors).toEqual([]);
 });

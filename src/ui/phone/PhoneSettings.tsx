@@ -1,6 +1,6 @@
 import { useAppStore } from '../../state/app-store';
 import { useChatStore } from '../../state/chat-store';
-import { useMusicStore } from '../../state/music-store';
+import { useDuffStore } from '../../state/duff-store';
 import { DEFAULT_MIX } from '../../systems/save';
 import { ClockChoice } from '../ClockChoice';
 
@@ -10,7 +10,7 @@ export function PhoneSettings() {
   const setSettings = useAppStore((s) => s.setSettings);
   const setOverlay = useAppStore((s) => s.setOverlay);
   const muted = useChatStore((s) => s.muted);
-  const music = useMusicStore((s) => s.volume);
+  const duff = useDuffStore((s) => s.volume);
   const mix = settings.audio ?? DEFAULT_MIX;
   const slider = (
     label: string,
@@ -39,8 +39,8 @@ export function PhoneSettings() {
       {slider('Phone and buttons', mix.ui, (ui) =>
         setSettings({ audio: { ...mix, ui } }),
       )}
-      {slider('Music', music, (volume) =>
-        useMusicStore.getState().setVolume(volume),
+      {slider('Duff', duff, (volume) =>
+        useDuffStore.getState().setVolume(volume),
       )}
       <label className="phone-setting phone-setting--check">
         <input

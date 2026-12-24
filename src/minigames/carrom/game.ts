@@ -285,8 +285,7 @@ export class CarromSession implements Session {
       this.message = this.verdict(me);
       return;
     }
-    if (outcome.queen === 'covered')
-      playSound('board-chime', { strength: 0.6 });
+    if (outcome.queen === 'covered') playSound('your-turn', { strength: 0.6 });
     this.message = this.tell(me, outcome, queenWas === 'open');
   }
 

@@ -111,10 +111,10 @@ const RANGES: readonly [RegExp, number, number][] = [
   [/^whisper/, 1.4, 14],
   [/^(carrom|tea)-/, 1.3, 22],
   [/^moto-/, 2.4, 70],
-  [/^(call|tune)-/, 7, 170],
+  [/^(call|clap)-/, 7, 170],
   [/^(follow-step|keyring)$/, 4.5, 40],
   [/^(meow|rattle|owl|bin)$/, 6, 120],
-  [/^(line-|dhol)/, 12, 200],
+  [/^(line-|duff-)/, 12, 200],
 ];
 const ranges = new Map<string, readonly [number, number]>();
 const rangeOf = (name: string) => {
@@ -127,10 +127,10 @@ const rangeOf = (name: string) => {
 };
 
 /** Sounds at the player's ear, on the interface volume. */
-const INTERFACE = /^(ui|phone|map|talk)-|^notice$|^board-chime$/;
+const INTERFACE = /^(ui|phone|map|talk)-|^notice$|^your-turn$/;
 /** Sounds where `strength` also makes the hit brighter. */
 const STEADY =
-  /^(ui|phone|map|talk|whistle|bell|jummah|notice|board-chime|call-|tune-|go-|checkpoint|fanfare|too-bad|power-|dhol)/;
+  /^(ui|phone|map|talk|whistle|bell|jummah|notice|your-turn|call-|clap-|go-|checkpoint|well-done|too-bad|power-|duff-)/;
 
 /** Overall loudness of each group on the way out (see reference/shots/sound). */
 const DESK = { ambience: 2.4, effects: 1.7, steps: 1.7, ui: 1.7, echo: 1 };
@@ -561,12 +561,8 @@ export class AudioEngine {
   play(name: string, o: PlayOptions = {}): boolean {
     const ctx = this.out;
     if (!ctx || !this.buses || !this.bank) return false;
-    const takes = this.bank.get(name);
-    if (!takes) {
-      const group = groupOf(name);
-      if (group) this.bank.want(group, true);
-      return false;
-    }
+    const takes = this.takes(name);
+    if (!takes) return false;
     const now = ctx.currentTime;
     const starts = now + (o.delay ?? 0);
     // The same hit reported twice by physics is one hit.
@@ -641,6 +637,14 @@ export class AudioEngine {
     voice.starts = starts;
     voice.ends = starts + buffer.duration / rate + 0.03;
     return true;
+  }
+
+  /** All takes of a library sound; ordered at once when they are not there. */
+  takes(name: string): readonly AudioBuffer[] | undefined {
+    const takes = this.bank?.get(name);
+    const group = takes ? undefined : groupOf(name);
+    if (group) this.bank?.want(group, true);
+    return takes;
   }
 
   /** A loop of the library on a bus; silent until it gets a level. */

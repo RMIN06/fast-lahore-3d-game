@@ -1,7 +1,9 @@
 import type { Surface } from '../systems/audio';
 import type { BallKind, BounceSurface } from '../systems/audio-events';
+import { RHYTHMS } from '../systems/duff';
 import { level, seeded, tidy } from './audio-dsp';
 import type { Buf, Rng } from './audio-dsp';
+import * as duff from './audio-synth-duff';
 import * as games from './audio-synth-games';
 import * as life from './audio-synth-life';
 import * as nature from './audio-synth-nature';
@@ -100,6 +102,7 @@ export const GROUPS = [
   'counter',
   'moto',
   'world',
+  'duff',
 ] as const;
 export type Group = (typeof GROUPS)[number];
 
@@ -153,31 +156,23 @@ const HALF = { half: true };
 }
 {
   const add = within('ui');
-  const chime = (
-    lufs: number,
-    length: number,
-    list: Parameters<typeof games.tones>[2],
-  ) => once(lufs, 1, (sr) => games.tones(sr, length, list));
+  // One soft click each: brighter for yes, duller for back; a dull double knock for no.
   add(
     'ui-confirm',
-    chime(-31, 0.7, [
-      [0.004, 587.3, 0.7, 0.3],
-      [0.085, 880, 1, 0.45],
-    ]),
+    once(-31, 2, (sr, r) => games.tap(sr, r, 1350, 0.0016)),
   );
   add(
     'ui-back',
-    chime(-34, 0.5, [
-      [0.004, 587.3, 0.8, 0.22],
-      [0.07, 440, 0.8, 0.28],
-    ]),
+    once(-34, 2, (sr, r) => games.tap(sr, r, 640, 0.0024)),
   );
   add(
     'ui-error',
-    chime(-32, 0.5, [
-      [0.004, 220, 1, 0.14],
-      [0.11, 207.7, 1, 0.2],
-    ]),
+    once(-33, 2, (sr, r) =>
+      duff.knocks(sr, r, [
+        [0, 0.8],
+        [0.1, 1],
+      ]),
+    ),
   );
   add(
     'phone-open',
@@ -187,7 +182,16 @@ const HALF = { half: true };
     'phone-close',
     once(-32, 2, (sr, r) => games.phone(sr, r, false)),
   );
-  add('phone-message', once(-28, 1, games.message));
+  // Two quick knocks: somebody has written.
+  add(
+    'phone-message',
+    once(-30, 2, (sr, r) =>
+      duff.knocks(sr, r, [
+        [0, 0.7],
+        [0.13, 1],
+      ]),
+    ),
+  );
   add(
     'map-open',
     once(-31, 2, (sr, r) => games.paper(sr, r, true)),
@@ -198,17 +202,11 @@ const HALF = { half: true };
   );
   add(
     'notice',
-    chime(-31, 1, [
-      [0.004, 698.5, 0.8, 0.5],
-      [0.11, 1046.5, 0.6, 0.6],
-    ]),
+    once(-32, 2, (sr, r) => duff.knocks(sr, r, [[0, 1]])),
   );
   add(
     'talk-open',
-    chime(-33, 0.6, [
-      [0.004, 392, 0.8, 0.25],
-      [0.07, 523.3, 0.8, 0.3],
-    ]),
+    once(-34, 2, (sr, r) => games.tap(sr, r, 980, 0.0018)),
   );
   add(
     'talk-next',
@@ -216,11 +214,12 @@ const HALF = { half: true };
   );
   add(
     'talk-close',
-    chime(-34, 0.5, [
-      [0.004, 523.3, 0.7, 0.2],
-      [0.07, 392, 0.8, 0.28],
-    ]),
+    once(-35, 2, (sr, r) => games.tap(sr, r, 560, 0.0026)),
   );
+  // Also used by the games on the phone, so they are there from the start.
+  add('well-done', once(-27, 2, duff.wellDone, { out: 0.2 }));
+  add('too-bad', once(-29, 2, duff.tooBad, { out: 0.1 }));
+  add('checkpoint', once(-29, 3, duff.checkpoint, { out: 0.1 }));
   add('bell', once(-25, 1, places.classBell, { out: 0.4, half: true }));
   add('jummah', once(-25, 1, places.jummahChime, { out: 1, half: true }));
 }
@@ -363,11 +362,11 @@ const HALF = { half: true };
   add('dice-shake', once(-29, 3, games.diceShake));
   add('dice-roll', once(-27, 4, games.diceRoll));
   add(
-    'board-chime',
-    once(-30, 1, (sr) =>
-      games.tones(sr, 1, [
-        [0.004, 784, 0.8, 0.45],
-        [0.12, 1046.5, 0.9, 0.6],
+    'your-turn',
+    once(-31, 3, (sr, r) =>
+      duff.knocks(sr, r, [
+        [0, 1],
+        [0.17, 0.6],
       ]),
     ),
   );
@@ -421,7 +420,7 @@ const HALF = { half: true };
   add('phone-sizzle', once(-29, 3, room.phoneSizzle));
   add('phone-miss', once(-30, 2, room.phoneMiss));
   add('phone-buzz', once(-27, 2, room.phoneBuzz));
-  add('scold-sting', once(-26, 1, room.scoldSting));
+  add('desk-slap', once(-26, 3, room.deskSlap, { out: 0.1 }));
   add('paper-crumple', once(-30, 4, room.paperCrumple));
   add('paper-hit', once(-34, 5, room.paperHit));
   add('paper-bin', once(-28, 3, room.paperBin));
@@ -438,44 +437,18 @@ const HALF = { half: true };
   add('call-seller', once(-23, 3, campus.callSeller, { out: 0.1 }));
   add('call-high', once(-24, 3, campus.callHigh, { out: 0.1 }));
   add('call-you', once(-29, 3, campus.callYou, { out: 0.1 }));
-  add('tune-friend', once(-26, 3, campus.tuneFriend, { out: 0.1 }));
-  add('tune-other', once(-26, 3, campus.tuneOther, { out: 0.1 }));
-  add('go-tick', once(-31, 1, campus.goTick));
-  const tones = (
-    lufs: number,
-    long: number,
-    list: Parameters<typeof games.tones>[2],
-  ) => once(lufs, 1, (sr) => games.tones(sr, long, list));
-  add('go-start', tones(-28, 0.7, [[0.004, 1318.5, 1, 0.4]]));
+  add('clap-friend', once(-24, 3, duff.clapFriend, { out: 0.1 }));
+  add('clap-other', once(-24, 3, duff.clapOther, { out: 0.1 }));
   add(
-    'checkpoint',
-    tones(-30, 0.7, [
-      [0.004, 1046.5, 0.8, 0.3],
-      [0.07, 1568, 0.8, 0.4],
-    ]),
+    'go-tick',
+    once(-30, 2, (sr, r) => duff.knocks(sr, r, [[0, 1]])),
   );
-  add(
-    'fanfare',
-    tones(-27, 1.8, [
-      [0.004, 523.3, 0.8, 0.4],
-      [0.13, 659.3, 0.8, 0.4],
-      [0.26, 784, 0.8, 0.5],
-      [0.42, 1046.5, 1, 1],
-    ]),
-  );
-  add(
-    'too-bad',
-    tones(-30, 1.1, [
-      [0.004, 392, 0.8, 0.35],
-      [0.2, 329.6, 0.8, 0.4],
-      [0.4, 261.6, 0.9, 0.6],
-    ]),
-  );
+  add('go-start', once(-27, 2, duff.goStart, { out: 0.1 }));
   add('kite-flutter', loop(-34, campus.kiteFlutter, true));
   add('reel', once(-33, 4, campus.reel));
   add('line-rub', once(-30, 4, campus.lineRub));
   add('line-cut', once(-26, 3, campus.lineCut));
-  add('dhol', once(-25, 2, campus.dhol, { out: 0.2 }));
+  add('duff-win', once(-25, 3, duff.duffWin, { out: 0.2 }));
   add('power-down', once(-25, 1, campus.powerDown, { out: 0.2 }));
   add('power-up', once(-25, 2, campus.powerUp, { out: 0.2 }));
   add('breaker', once(-28, 4, campus.breaker));
@@ -489,6 +462,16 @@ const HALF = { half: true };
   );
   add('keyring', once(-34, 5, campus.keyring));
   add('bin', once(-26, 2, campus.bin, { out: 0.2 }));
+}
+
+{
+  // The rhythms of the phone's duff and of the campus radio.
+  const add = within('duff');
+  for (const rhythm of RHYTHMS)
+    add(
+      `rhythm-${rhythm.id}`,
+      loop(-25, (sr, r) => duff.duffLoop(sr, r, rhythm), true),
+    );
 }
 
 export const namesOf = (group: Group): readonly string[] => groups.get(group)!;

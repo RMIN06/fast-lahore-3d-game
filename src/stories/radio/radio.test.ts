@@ -3,47 +3,25 @@ import { badTexts, playThrough } from '../kit/testing';
 import type { Answer } from '../kit/testing';
 import { freeRow } from '../kit/hall';
 import { radioData } from './data';
-import { barsOf, beatsOf, PIECES, score, secondsOf } from './pieces';
+import { isLoop, SOUND_NAMES } from '../../world/audio-library';
+import { BREAKS } from './breaks';
 import { radio } from './player';
 import { MOST, start } from './story';
 
 const data = radioData();
 afterEach(() => vi.useRealTimers());
 
-describe('the pieces', () => {
-  test.each(PIECES)('$title: in tune, in range and never empty', (p) => {
-    const notes = score(p);
-    expect(notes).toEqual(score(p)); // always the same piece
-    expect(secondsOf(p)).toBeGreaterThan(30);
-    expect(secondsOf(p)).toBeLessThan(160);
-    const steps = new Set(p.scale.map((s) => (s + p.key) % 12));
-    for (const n of notes) {
-      expect(n.at).toBeGreaterThanOrEqual(0);
-      expect(n.at).toBeLessThan(beatsOf(p));
-      expect(n.beats).toBeGreaterThan(0);
-      if (n.voice === 'tick' || n.voice === 'thump') continue;
-      expect(steps.has(n.pitch % 12), `${n.voice} ${n.pitch}`).toBe(true);
-      const [low, high] = n.voice === 'bass' ? [22, 60] : [44, 96];
-      expect(n.pitch).toBeGreaterThanOrEqual(low);
-      expect(n.pitch).toBeLessThanOrEqual(high);
+test('every break has its words, and its sounds are in the library', () => {
+  expect(data.breaks.map((b) => b.id).sort()).toEqual(
+    BREAKS.map((b) => b.id).sort(),
+  );
+  for (const b of BREAKS) {
+    expect(isLoop(b.loop), b.loop).toBe(true);
+    for (const name of b.singles?.names ?? []) {
+      expect(SOUND_NAMES, name).toContain(name);
+      expect(isLoop(name), name).toBe(false);
     }
-    const tune = notes.filter((n) => n.voice === 'lead');
-    expect(tune.length).toBeGreaterThan(barsOf(p).length);
-    // No more than two bars without the tune.
-    for (let i = 1; i < tune.length; i += 1)
-      expect(tune[i]!.at - tune[i - 1]!.at).toBeLessThanOrEqual(p.meter * 2);
-  });
-
-  test('five different tunes', () => {
-    const shapes = PIECES.map((p) =>
-      score(p)
-        .filter((n) => n.voice === 'lead')
-        .slice(0, 12)
-        .map((n) => n.pitch - p.key)
-        .join(),
-    );
-    expect(new Set(shapes).size).toBe(PIECES.length);
-  });
+  }
 });
 
 describe('the show', () => {
@@ -56,7 +34,7 @@ describe('the show', () => {
     (speaker, text, options) => {
       const letter = data.requests.find((r) => r.text === text);
       if (letter)
-        return PIECES.findIndex((p) =>
+        return BREAKS.findIndex((p) =>
           good
             ? letter.love.includes(p.id as never)
             : ![...letter.love, ...letter.like].includes(p.id as never),

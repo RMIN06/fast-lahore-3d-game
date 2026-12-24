@@ -4,7 +4,7 @@ import { useCameraStore } from '../../state/camera-store';
 import { useChatStore } from '../../state/chat-store';
 import { gameClock } from '../../state/clock-store';
 import { useMiniGameStore } from '../../state/minigame-store';
-import { useMusicStore } from '../../state/music-store';
+import { useDuffStore } from '../../state/duff-store';
 import { usePhoneStore } from '../../state/phone-store';
 import { usePlayerStore } from '../../state/player-store';
 import { useTaskStore } from '../../state/task-store';
@@ -12,7 +12,7 @@ import { useWeatherStore, weatherNow } from '../../state/weather-store';
 import { useWorldStore } from '../../state/world-store';
 import { CLASSMATES } from '../../systems/class-chat';
 import type { Moment } from '../../systems/class-chat';
-import { duckMusic, holdMusic, stopMusic } from '../../systems/music-control';
+import { duckDuff, holdDuff, stopDuff } from '../../systems/duff-control';
 import { PRAYERS, prayerTimes } from '../../systems/prayer-times';
 import { placeName } from '../../world/places';
 import { isPrayerPlace } from '../../world/quiet-places';
@@ -20,7 +20,7 @@ import { CameraView } from './CameraView';
 import { FAITH_APPS } from './built-in';
 
 // What the phone does while it is in the pocket: the class group writes, the
-// music follows the place, and the camera when it is held up.
+// duff follows the place, and the camera when it is held up.
 
 function moment(): Moment {
   const { timetable } = useTaskStore.getState();
@@ -55,7 +55,7 @@ const praying = () => {
   return isPrayerPlace(useWorldStore.getState().location.spaceId, x, z);
 };
 
-/** Minutes the music stays soft after the time of a prayer has begun. */
+/** Minutes the duff stays soft after the time of a prayer has begun. */
 const PRAYER_MINUTES = 15;
 /** When the prayers of today begin (minutes after midnight). */
 const prayersToday = () => {
@@ -87,10 +87,10 @@ function useChatDriver() {
   }, []);
 }
 
-function useMusicManners() {
+function useDuffManners() {
   const talking = useAppStore((s) => s.overlay === 'dialogue');
-  const on = useMusicStore((s) => s.on);
-  useEffect(() => (talking ? duckMusic('dialogue') : undefined), [talking]);
+  const on = useDuffStore((s) => s.on);
+  useEffect(() => (talking ? duckDuff('dialogue') : undefined), [talking]);
   useEffect(() => {
     if (!on) return;
     let release: (() => void) | undefined, louder: (() => void) | undefined;
@@ -98,13 +98,13 @@ function useMusicManners() {
     const look = () => {
       const now = gameClock.minutes;
       const begun = times.some((t) => now >= t && now < t + PRAYER_MINUTES);
-      if (begun) louder ??= duckMusic('prayer time');
+      if (begun) louder ??= duckDuff('prayer time');
       else if (louder) {
         louder();
         louder = undefined;
       }
       const here = praying();
-      if (here && !release) release = holdMusic('prayer');
+      if (here && !release) release = holdDuff('prayer');
       else if (!here && release) {
         release();
         release = undefined;
@@ -121,8 +121,8 @@ function useMusicManners() {
   // Back at the title it is over, the campus radio too.
   useEffect(
     () => () => {
-      useMusicStore.getState().stop();
-      stopMusic();
+      useDuffStore.getState().stop();
+      stopDuff();
     },
     [],
   );
@@ -159,7 +159,7 @@ function Buzz() {
 
 export function PhoneExtras() {
   useChatDriver();
-  useMusicManners();
+  useDuffManners();
   return (
     <>
       <Buzz />

@@ -10,7 +10,7 @@ import type { ComponentType, CSSProperties } from 'react';
 import { useAppStore } from '../../state/app-store';
 import { useClockStore } from '../../state/clock-store';
 import { usePhoneStore } from '../../state/phone-store';
-import { holdMusic } from '../../systems/music-control';
+import { holdDuff } from '../../systems/duff-control';
 import { loadedCampus } from '../../world/campus';
 import { CampusMap } from '../CampusMap';
 import { useTilt } from '../motion';
@@ -104,9 +104,9 @@ export function Phone() {
   const up = parentOf(open, GAME_IDS);
   const back = () => openApp(up);
 
-  // No music while the Quran, the prayer times, a dua or the tasbeeh is open.
+  // No duff while the Quran, the prayer times, a dua or the tasbeeh is open.
   const quiet = Boolean(open && FAITH_APPS.includes(open));
-  useEffect(() => (quiet ? holdMusic('quran') : undefined), [quiet]);
+  useEffect(() => (quiet ? holdDuff('quran') : undefined), [quiet]);
 
   // Home key and Backspace go back, except while writing.
   useEffect(() => {

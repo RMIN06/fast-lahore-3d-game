@@ -67,4 +67,4 @@ The M0 test ground and cube (own work, 2026-10-25) were removed in M3. Reference
 
 ## Phone (M15)
 
-Icons, wallpaper, game graphics, five music pieces and all sounds of the phone (`src/ui/phone/`, `src/systems/lofi.ts`, `src/world/music-player.ts`): own drawings and own compositions made in code, no files. FAST Lahore Campus Game contributors, 2026-12-24.
+Icons, wallpaper, game graphics, four duff rhythms and all sounds of the phone (`src/ui/phone/`, `src/systems/duff.ts`, `src/world/audio-synth-duff.ts`): own drawings, own rhythms and own sounds made in code, no files. FAST Lahore Campus Game contributors, 2026-12-24.

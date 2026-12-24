@@ -369,7 +369,7 @@ export class SurpriseQuiz implements Session {
       this.leaning = undefined;
       watch.suspicion = 0;
       teacher.scold(seat.x, seat.z, 2.9, true);
-      stage.sound('scold-sting');
+      stage.sound('desk-slap');
       stage.talk.clear();
       stage.talk.say(
         teacher.who.name,

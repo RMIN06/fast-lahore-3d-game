@@ -294,7 +294,7 @@
 ## M15 phone — 2026-12-24
 
 - **The phone is where everything starts.** `src/ui/phone/Phone.tsx` is a home screen with app tiles; apps (`apps.ts`) and phone games (`games/phone-games.ts`) are one entry each and are loaded when opened. The Games app lists every game, also new ones of `data/minigames.json`, and takes the player there: "Show the way" follows the people's walking map (`src/game/Guide.tsx`), "Go now" uses the same free standing spots (`src/minigames/arrival.ts`). Standing at a venue, E starts the game when nothing nearer uses E. Results are kept for the visit only.
-- **Pictures, chat and music of the phone.** Pictures are a copy of the finished 3D frame and stay in the browser's IndexedDB, at most 60 or 40 MB; `src/systems/photos.ts` tells other features what is in a picture (`onPhoto`, `framed`). The class group is written by hand (`src/systems/class-chat.ts`), with invented people. Music is composed and worked out in code; `holdMusic` and `duckMusic` in `src/systems/music-control.ts` silence or soften it, and it is always silent where people pray.
+- **Pictures, chat and duff of the phone.** Pictures are a copy of the finished 3D frame and stay in the browser's IndexedDB, at most 60 or 40 MB; `src/systems/photos.ts` tells other features what is in a picture (`onPhoto`, `framed`). The class group is written by hand (`src/systems/class-chat.ts`), with invented people. The rhythms of the Duff app are written down in `src/systems/duff.ts` and worked out in code; `holdDuff` and `duckDuff` in `src/systems/duff-control.ts` silence or soften them, and the duff is always silent where people pray.
 
 ## M15 Quran and prayer on the phone — 2026-12-24
 
@@ -328,3 +328,9 @@
 
 - **Six games around the campus live in `src/minigames/world/`** (Rain dash, Picture hunt, Lost in the fog, Ghost race, Kites, Campus after dark). The phone lists small definitions only; the code of a game is fetched when it starts. All share one flow (`flow.ts`: explanation, game, result), one screen (`src/ui/world/`) and places by id in `data/world-games.json`; they are offered through the invite card when weather, hour or place fits (`offers.ts`).
 - **A game never changes the real weather, clock or lights.** It sets an override (`src/state/pretend.ts`) that the sky, lamps, rain, sounds and rooms read first. Ending the game, Esc, or going to the title drops the override, so the real state is there again exactly. The torch of Campus after dark is one uniform in the shared light shader, not a new light: no shader is built again and weak laptops keep their speed.
+
+## M16 no music — 2026-12-24
+
+- **The owner's rule: no instrumental music in the game and no option for it; only the duff is allowed.** `src/systems/sound-rule.test.ts` lists every allowed sound and fails when a tune, scale or instrument comes back.
+- What a sound may be: a real thing (whistle, bicycle bell, class bell, birds), a voice or clap, one short click or knock, or a plain frame drum without bells (`src/world/audio-synth-duff.ts`). The Jummah cue at the Masjid-side gate stays as it was.
+- Settings that no longer exist fall away when a save is read, so older saves still load.

@@ -89,7 +89,7 @@ Each task: id, title, description, location anchor(s), time window, steps, compl
 - **The bike won't start** (bike parking, place not confirmed): find the fault of a friend's motorbike by looking, listening and testing.
 - **Library book hunt**, **CS lab debugging puzzle**, **class quiz**: described under tasks.
 - **Campus stories** (phone, Games; or the offer at the place): final-year demo in Block D, exam week (three days, goes on later), rumours (a new one each day), campus radio in the F Block cafe (also in the phone), society week, farewell day. Each holds its own hour and weather and puts the player's back at the end or at Esc. All people, societies and events are invented.
-- **Around the campus** (from the phone anywhere, or offered when it fits; best results are kept in the browser): **Rain dash** (carry an assignment from cover to cover), **Picture hunt** (find the place of five pictures and take the same photograph), **Lost in the fog** (find a friend by voice, three rounds), **Ghost race** (three routes against your own best run), **Kites** (F-Block ground, three rivals, by day or at sunset), **Campus after dark** (four breakers, four puzzles, one torch).
+- **Around the campus** (from the phone anywhere, or offered when it fits; best results are kept in the browser): **Rain dash** (carry an assignment from cover to cover), **Picture hunt** (find the place of five pictures and take the same photograph), **Lost in the fog** (find a friend by voice and claps, three rounds), **Ghost race** (three routes against your own best run), **Kites** (F-Block ground, three rivals, by day or at sunset), **Campus after dark** (four breakers, four puzzles, one torch).
 Each mini-game is an isolated module under `src/minigames/<name>/` with a start/stop interface, its own input layer, and its own tests for rule logic.
 
 ## 8. NPCs
@@ -105,6 +105,7 @@ Each mini-game is an isolated module under `src/minigames/<name>/` with a start/
 - Ambient layers by zone and time (birds in the day, crickets at night, Highway foot traffic, cafe chatter, library hush, corridor reverb, court sounds, ball impacts).
 - Footsteps by surface (grass, paving, tile, stairs, carpet).
 - Azaan/Jummah cue; class bell; door sounds; UI sounds.
+- **No instrumental music** (owner, 24 December 2026): no tunes, notes or instruments anywhere, and no option for them. The only exception is a plain duff: four calm rhythms in the phone app "Duff" (off until started, silent for Quran, prayer and Jummah), some of the pauses of the campus radio, and strokes when something is won or lost. Everything else is the sound of a real thing, a voice, a clap, a click or a knock. `src/systems/sound-rule.test.ts` holds the list.
 - Sources: CC0/own recordings, plus procedural Web Audio for wind/room tone. The owner can record real campus ambience on a phone for authenticity; see ASSET_PIPELINE.
 
 ## 10. Characters

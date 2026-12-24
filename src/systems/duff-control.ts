@@ -1,11 +1,12 @@
-// Lets the rest of the game quieten the phone's music without knowing how it
-// is played. No Web Audio in here, so anybody may import it.
+// Lets the rest of the game quieten the phone's duff and the campus radio
+// without knowing how they are played. No Web Audio in here, so anybody may
+// import it.
 //
-//   const release = holdMusic('quran');   // silent, goes on where it was
+//   const release = holdDuff('quran');    // silent, goes on where it was
 //   release();
-//   const louder = duckMusic('dialogue'); // soft while somebody talks
+//   const louder = duckDuff('dialogue');  // soft while somebody talks
 //   louder();
-//   stopMusic();                          // off, the player starts it again
+//   stopDuff();                           // off, the player starts it again
 
 const holds = new Map<string, number>(),
   ducks = new Map<string, number>();
@@ -27,22 +28,22 @@ function take(list: Map<string, number>, reason: string): () => void {
   };
 }
 /** Silent until the returned function is called; it goes on where it stopped. */
-export const holdMusic = (reason: string) => take(holds, reason);
+export const holdDuff = (reason: string) => take(holds, reason);
 /** Soft until the returned function is called. */
-export const duckMusic = (reason: string) => take(ducks, reason);
+export const duckDuff = (reason: string) => take(ducks, reason);
 /** Off, as if the player had pressed stop. */
-export const stopMusic = (): void => stops.forEach((s) => s());
+export const stopDuff = (): void => stops.forEach((s) => s());
 
 /** Why it is silent now, if it is. */
 export const heldBy = (): string | undefined => [...holds.keys()][0];
 /** 0 held, 0.22 ducked, 1 free. */
-export const musicLevel = (): number =>
+export const duffLevel = (): number =>
   holds.size ? 0 : ducks.size ? DUCKED : 1;
-export function onMusicLevel(listener: () => void): () => void {
+export function onDuffLevel(listener: () => void): () => void {
   listeners.add(listener);
   return () => void listeners.delete(listener);
 }
-export function onStopMusic(listener: () => void): () => void {
+export function onStopDuff(listener: () => void): () => void {
   stops.add(listener);
   return () => void stops.delete(listener);
 }

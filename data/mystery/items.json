@@ -16,7 +16,7 @@
     },
     {
       "id": "cassette",
-      "name": "Mix cassette",
+      "name": "Old cassette",
       "when": "any",
       "at": {
         "fixture": "bench:lawns-central:16",
@@ -24,7 +24,7 @@
       },
       "area": "Campus road",
       "whisper": "Side A is on the bench by the main road. So is side B.",
-      "story": "Label: \"Bus songs, 6:40 a.m.\" Eleven friends recorded one song each, all of them badly. The tape is worn out at the place where everybody laughs."
+      "story": "Label: \"Bus jokes, 6:40 a.m.\" Eleven friends recorded one joke each, and all of them told it badly. The tape is worn out at the place where everybody laughs."
     },
     {
       "id": "lost-usb",

@@ -62,7 +62,8 @@ export const profileSchema = z.strictObject({
   departmentId: z.string().min(1),
   avatar: avatarSchema,
 });
-export const settingsSchema = z.strictObject({
+/** Settings the game no longer knows (a volume that is gone) fall away on loading. */
+export const settingsSchema = z.object({
   graphics: z.enum(GRAPHICS),
   /** Own level for single parts; a missing part follows `graphics`. */
   detail: z.partialRecord(z.enum(DETAILS), z.enum(DETAIL_LEVELS)).optional(),
@@ -80,7 +81,7 @@ export const settingsSchema = z.strictObject({
    * saves load; footsteps came later and are optional for the same reason.
    */
   audio: z
-    .strictObject({
+    .object({
       ambience: z.number().min(0).max(1),
       effects: z.number().min(0).max(1),
       ui: z.number().min(0).max(1),

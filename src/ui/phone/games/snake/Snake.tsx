@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { prefersStill } from '../../../motion';
-import { noise, tone, tune } from '../../sound';
+import { cue, noise } from '../../sound';
 import { GameFrame } from '../GameFrame';
 import { fit, share, useFrames, useGameKeys, useKept, useManual } from '../kit';
 import { useBest } from '../session-best';
@@ -52,7 +52,7 @@ export default function Snake() {
       redraw((n) => n + 1);
     }
     if (paused) setPaused(false);
-    if (turned) tone(300, { length: 0.05, gain: 0.03 });
+    if (turned) noise(1400, { length: 0.015, gain: 0.05 });
   };
   useGameKeys(({ way, code, repeat }) => {
     if (manual.reading) return false;
@@ -100,18 +100,18 @@ export default function Snake() {
         const what = step(snake);
         if (what === 'ate') {
           splash(food, '#f2b45c');
-          const n = snake.eaten % 5;
-          tone(440 * Math.pow(1.122, n), { length: 0.09, gain: 0.09 });
-          tone(880 * Math.pow(1.122, n), { at: 0.05, length: 0.1, gain: 0.06 });
+          // A crisp bite, and a crumb.
+          noise(2100, { length: 0.05, gain: 0.3 });
+          noise(1300, { at: 0.07, length: 0.04, gain: 0.2 });
           redraw((k) => k + 1);
         } else if (what === 'chai') {
           splash(snake.body[0]!, '#ffd9a0');
-          tune([523, 659, 784], 0.06, { gain: 0.08 });
+          cue('checkpoint');
           redraw((k) => k + 1);
         } else if (what === 'over') {
           r.bump = 1;
           noise(220, { length: 0.25, gain: 0.35 });
-          tone(196, { length: 0.4, to: 82, gain: 0.12 });
+          cue('too-bad', 0.15);
           setRecord(useBest.getState().report('snake', snake.score));
           redraw((k) => k + 1);
         }

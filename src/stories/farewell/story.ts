@@ -165,7 +165,7 @@ class LastDay {
     });
     s.toast(data.picture.count);
     for (let i = 0; i < 3; i += 1) {
-      s.sound('board-chime', 0.35);
+      s.sound('your-turn', 0.35);
       yield* s.wait(0.8);
     }
     const picture = yield* capture(s, 640, 440);

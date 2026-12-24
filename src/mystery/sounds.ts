@@ -3,8 +3,8 @@ import { useAppStore } from '../state/app-store';
 import { usePlayerStore } from '../state/player-store';
 import { DEFAULT_MIX } from '../systems/save';
 
-// The mystery's own small sounds, made from tones and noise when they are
-// needed. They use the game's audio context and its volume settings.
+// The mystery's own small sounds, made on the spot from hums and noise. No
+// notes: only things, clicks and a duff (owner's rule, docs/DECISIONS.md). They use the game's audio context and its volume settings.
 
 type Note = {
   /** Hz, and where it slides to. */
@@ -23,11 +23,19 @@ interface Sound {
   puffs?: Puff[];
 }
 
-const bell = (f: number, at: number, gain = 0.5): Note[] => [
-  { f, at, long: 1.3, gain },
-  { f: f * 2.76, at, long: 0.5, gain: gain * 0.28 },
-  { f: f * 5.4, at, long: 0.2, gain: gain * 0.12 },
+/** One open stroke on a plain duff, and the hand on its skin. */
+const duff = (at: number, gain: number): Note[] => [
+  { f: 101, to: 94, at, long: 0.5, gain },
+  { f: 150, at, long: 0.24, gain: gain * 0.45 },
+  { f: 201, at, long: 0.15, gain: gain * 0.25 },
 ];
+const hand = (at: number, gain: number): Puff => ({
+  f: 700,
+  q: 0.7,
+  at,
+  long: 0.05,
+  gain,
+});
 
 const SOUNDS = {
   /** The phone shakes in the pocket. */
@@ -39,25 +47,25 @@ const SOUNDS = {
   },
   /** Something small shines close by. */
   glint: {
-    notes: [
-      { f: 2637, at: 0, long: 0.7, gain: 0.07 },
-      { f: 3951, at: 0.09, long: 0.9, gain: 0.05 },
+    puffs: [
+      { f: 6200, q: 6, at: 0, long: 0.05, gain: 0.16 },
+      { f: 7400, q: 6, at: 0.07, long: 0.09, gain: 0.12 },
     ],
   },
   found: {
-    notes: [
-      ...bell(587, 0, 0.3),
-      ...bell(880, 0.13, 0.3),
-      ...bell(1175, 0.28, 0.34),
+    notes: [...duff(0.16, 0.6), ...duff(0.46, 0.8)],
+    puffs: [
+      { f: 3200, q: 0.8, at: 0, long: 0.22, gain: 0.25 },
+      hand(0.16, 0.4),
+      hand(0.46, 0.5),
     ],
-    puffs: [{ f: 3200, q: 0.8, at: 0, long: 0.22, gain: 0.25 }],
   },
   item: {
-    notes: [
-      ...bell(784, 0, 0.26),
-      ...bell(988, 0.1, 0.26),
-      ...bell(1319, 0.2, 0.3),
-      ...bell(1568, 0.34, 0.26),
+    notes: duff(0.24, 0.8),
+    puffs: [
+      { f: 2400, q: 1.5, at: 0, long: 0.04, gain: 0.5 },
+      { f: 2400, q: 1.5, at: 0.12, long: 0.04, gain: 0.6 },
+      hand(0.24, 0.5),
     ],
   },
   knock: {
@@ -88,21 +96,20 @@ const SOUNDS = {
   open: {
     notes: [
       { f: 1250, to: 1700, at: 0, long: 0.05, gain: 0.3 },
-      ...bell(392, 0.5, 0.24),
-      ...bell(494, 0.66, 0.24),
-      ...bell(587, 0.82, 0.24),
-      ...bell(784, 1.0, 0.3),
-      ...bell(1175, 1.25, 0.2),
+      ...duff(0.7, 0.6),
+      ...duff(1.0, 0.85),
     ],
     puffs: [
       { f: 2600, q: 2, at: 0, long: 0.05, gain: 0.7 },
       { f: 420, q: 5, at: 0.12, long: 0.5, gain: 0.35 },
+      hand(0.7, 0.4),
+      hand(1.0, 0.5),
     ],
   },
   wrong: {
     notes: [
-      { f: 330, at: 0, long: 0.22, gain: 0.25, type: 'triangle' },
-      { f: 262, at: 0.2, long: 0.4, gain: 0.25, type: 'triangle' },
+      { f: 120, to: 84, at: 0, long: 0.12, gain: 0.6 },
+      { f: 120, to: 84, at: 0.24, long: 0.12, gain: 0.45 },
     ],
   },
   /** A pencil on paper. */

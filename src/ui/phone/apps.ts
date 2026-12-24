@@ -39,12 +39,12 @@ export const PHONE_APPS: readonly PhoneApp[] = [
     load: () => import('./ChatApp'),
   },
   {
-    id: 'music',
-    title: 'Music',
-    about: 'Quiet pieces for the way to class.',
-    icon: 'M9 17.500 V6.500 l9.500 -2 v11 M9 17.500 a2.500 2.500 0 1 1 -5 0 a2.500 2.500 0 0 1 5 0 Z M18.500 15.500 a2.500 2.500 0 1 1 -5 0 a2.500 2.500 0 0 1 5 0 Z M9 9.500 l9.500 -2',
+    id: 'duff',
+    title: 'Duff',
+    about: 'Calm rhythms of the hand for the way to class.',
+    icon: 'M12 4 a8 8 0 1 0 0.010 0 M12 6.500 a5.500 5.500 0 1 0 0.010 0',
     color: '#a83a72',
-    load: () => import('./MusicApp'),
+    load: () => import('./DuffApp'),
   },
   {
     id: 'quran',
@@ -81,7 +81,7 @@ export const PHONE_APPS: readonly PhoneApp[] = [
   {
     id: 'radio',
     title: 'Campus radio',
-    about: 'Five small pieces, and a microphone for you.',
+    about: 'Sounds of the campus, and a microphone for you.',
     icon: 'M4 9 h16 v11 h-16 Z M7 9 L17 4 M8.500 14.500 m-2 0 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0 M13.500 12.500 h4 M13.500 15 h4 M13.500 17.500 h4',
     color: '#b8372c',
     load: () => import('./radio/RadioApp'),

@@ -488,7 +488,7 @@ class SocietyWeek {
       let y = h * 0.28;
       for (const line of [
         'The bus left, and with it…',
-        'My grandmother’s radio knew one song…',
+        'My grandmother’s radio knew one story…',
         'I had a plan, and then it rained…',
         'Somebody has kept my seat…',
       ])

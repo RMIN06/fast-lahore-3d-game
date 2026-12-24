@@ -1,30 +1,30 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { useMusicStore } from '../../state/music-store';
-import { holdMusic, stopMusic } from '../../systems/music-control';
-import { PIECES } from './pieces';
+import { useDuffStore } from '../../state/duff-store';
+import { holdDuff, stopDuff } from '../../systems/duff-control';
+import { BREAKS } from './breaks';
 import { radio } from './player';
 
 afterEach(() => {
   radio.stop();
-  useMusicStore.getState().stop();
+  useDuffStore.getState().stop();
 });
 
 describe('campus radio', () => {
-  const piece = PIECES[0]!.id;
+  const id = BREAKS[0]!.id;
   it('is off while the Quran is open and does not come back by itself', () => {
-    radio.play(piece);
-    expect(radio.playing).toBe(piece);
-    holdMusic('quran')();
+    radio.play(id);
+    expect(radio.playing).toBe(id);
+    holdDuff('quran')();
     expect(radio.playing).toBeUndefined();
   });
-  it('is off after "stop the music", as on the way to the title', () => {
-    radio.play(piece);
-    stopMusic();
+  it('is off after "stop the duff", as on the way to the title', () => {
+    radio.play(id);
+    stopDuff();
     expect(radio.playing).toBeUndefined();
   });
-  it("gives way to the phone's own music", () => {
-    radio.play(piece);
-    useMusicStore.setState({ on: true });
+  it("gives way to the phone's own duff", () => {
+    radio.play(id);
+    useDuffStore.setState({ on: true });
     expect(radio.playing).toBeUndefined();
   });
 });

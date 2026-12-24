@@ -32,7 +32,7 @@
         "id": "hadi",
         "name": "Hadi",
         "body": "male",
-        "about": "hums without knowing it"
+        "about": "drinks tea louder than he thinks"
       },
       {
         "id": "rabia",
@@ -42,31 +42,31 @@
       }
     ]
   },
-  "pieces": [
+  "breaks": [
     {
-      "id": "chai",
-      "about": "A small waltz with a biscuit in it"
+      "id": "canteen",
+      "about": "Cups, spoons, and forty people who all have a point"
     },
     {
-      "id": "eve",
-      "about": "Slow, a bit sad, very late at night"
+      "id": "rain",
+      "about": "Only rain. It asks for nothing"
     },
     {
-      "id": "rickshaw",
-      "about": "Fast, bumpy, no brakes"
-    },
-    {
-      "id": "lullaby",
-      "about": "Soft, for when the fan stops"
+      "id": "birds",
+      "about": "Leaves and sparrows, before the first bus"
     },
     {
       "id": "stairs",
-      "about": "Climbs, stops for breath, climbs"
+      "about": "A duff that climbs one step at a time"
+    },
+    {
+      "id": "rickshaw",
+      "about": "A quick duff, for people who are late"
     }
   ],
   "intro": [
     "You are the new voice? Wonderful. The old voice has a lab until May.",
-    "It is easy. People write to us, you choose the music, and you read the cards. If something goes wrong, keep talking. Something always goes wrong.",
+    "It is easy. People write to us, you choose what the campus hears next, and you read the cards. If something goes wrong, keep talking. Something always goes wrong.",
     "Four, three, two… and that red lamp means everybody can hear you. Yes. Also that."
   ],
   "hello": {
@@ -83,7 +83,7 @@
         "reply": "It is on. It has been on. They like you already, I think."
       },
       {
-        "text": "\"Welcome to the show with the best music and the only microphone.\"",
+        "text": "\"Welcome to the show with the best rain and the only microphone.\"",
         "score": 2,
         "reply": "True, and true. Go on!"
       }
@@ -94,13 +94,13 @@
       "from": "Somebody on the third floor",
       "text": "I have carried a projector up the stairs, and the class is on the ground floor. Please play something for my legs.",
       "love": ["stairs"],
-      "like": ["lullaby", "rickshaw"]
+      "like": ["birds", "rickshaw"]
     },
     {
       "from": "A tired person in the library",
       "text": "Paper tomorrow. Eleven chapters. I am not asking for hope, only for company.",
-      "love": ["eve"],
-      "like": ["lullaby", "chai"]
+      "love": ["rain"],
+      "like": ["birds", "canteen"]
     },
     {
       "from": "The back row of the 8:30",
@@ -111,30 +111,30 @@
     {
       "from": "Two friends at the cafe",
       "text": "We had a fight about a charger. We are now sharing one plate of fries and not speaking. Help.",
-      "love": ["chai"],
-      "like": ["lullaby"]
+      "love": ["canteen"],
+      "like": ["rain"]
     },
     {
       "from": "A person under a fan that has stopped",
       "text": "The light went. It is quiet. It is actually nice. Can you play something that does not wake it up again?",
-      "love": ["lullaby"],
-      "like": ["eve", "chai"]
+      "love": ["birds"],
+      "like": ["rain"]
     },
     {
       "from": "A first-year",
-      "text": "It is my first week and I ate alone today. It was all right. But a song would be good.",
-      "love": ["chai", "lullaby"],
-      "like": ["stairs", "rickshaw"]
+      "text": "It is my first week and I ate alone today. It was all right. But a room full of people would be good, even on the radio.",
+      "love": ["canteen"],
+      "like": ["birds", "stairs"]
     }
   ],
   "reactions": {
     "love": [
       "Oh! OH! This one!",
-      "My foot is moving. I did not ask it to.",
+      "I have closed my eyes. In public.",
       "Turn it up! …Please.",
       "Who chose this? I want to be their friend.",
       "I am not crying. It is the onions in the roll.",
-      "Hmm-hmm, hmm-hm-hmmm…"
+      "Shh. Shh! Listen."
     ],
     "like": [
       "Nice. Yes. Nice.",
@@ -247,7 +247,7 @@
           "reply": "…It was on? It was ON? \"Part one\"! You are my hero for life."
         },
         {
-          "text": "Turn the music up quickly",
+          "text": "Turn the rain up quickly",
           "score": 1,
           "reply": "Quick fingers. They heard only half. The worse half, but half."
         },
@@ -263,7 +263,7 @@
       "text": "(Behind you a chair falls, then a second one, then something that sounds like a tray of cups.)",
       "options": [
         {
-          "text": "\"And that was our drummer.\"",
+          "text": "\"And that was the canteen, live.\"",
           "score": 2,
           "reply": "They are clapping! For a TRAY! Never change."
         },
@@ -303,15 +303,15 @@
   "endings": [
     {
       "from": 17,
-      "title": "They stay after the last song",
+      "title": "They stay after the last word",
       "text": "The lamp goes dark, and nobody leaves. Somebody at the back says \"one more?\", quietly, and then not quietly. Zara writes your name on the timetable, in pen.",
       "summary": "{n} listeners, and they wanted one more"
     },
     {
       "from": 11,
       "title": "A good show",
-      "text": "Two people hum on the stairs and do not know what they are humming. Tomorrow somebody will ask who that was on the radio. You may say it, or only smile.",
-      "summary": "{n} listeners, two of them humming"
+      "text": "Two people on the stairs are still saying your best line to each other, a little wrong. Tomorrow somebody will ask who that was on the radio. You may say it, or only smile.",
+      "summary": "{n} listeners, two of them quoting you"
     },
     {
       "from": 0,

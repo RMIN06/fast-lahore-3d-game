@@ -278,9 +278,12 @@ test('lost in the fog: three rounds, a wrong shoulder, captions', async ({
   await begin(page);
   await page.keyboard.press('Digit1');
   await page.mouse.click(480, 300);
-  await expect(page.getByTestId('world-captions')).toContainText(/Zain|Oye|♪/, {
-    timeout: 12_000,
-  });
+  await expect(page.getByTestId('world-captions')).toContainText(
+    /Zain|Oye|clap/,
+    {
+      timeout: 12_000,
+    },
+  );
   const beside = (who: number) =>
     inside(
       page,

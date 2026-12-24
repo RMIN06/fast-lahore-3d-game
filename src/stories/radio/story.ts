@@ -8,14 +8,14 @@ import { StorySession } from '../kit/stage';
 import type { Script, Stage, Step } from '../kit/stage';
 import { radioData } from './data';
 import type { RadioData } from './data';
-import { PIECES } from './pieces';
+import { BREAKS } from './breaks';
 import { radio } from './player';
 
-// "On air": a show at a small table with a microphone. The player chooses the
-// music for letters, reads cards aloud and saves what goes wrong; the people
+// "On air": a show at a small table with a microphone. The player chooses what
+// is heard after a letter, reads cards aloud and saves what goes wrong; the people
 // around say what they think of it.
 
-/** How long a piece is heard alone (s). */
+/** How long a break is heard alone (s). */
 const LISTEN = 9;
 const LOVE = 3,
   LIKE = 2;
@@ -168,7 +168,7 @@ class Show {
     s.still = true;
     this.lampOn(true);
     this.meters();
-    s.sound('board-chime', 0.6);
+    s.sound('your-turn', 0.6);
     yield* this.answers(data.hello.text, data.hello.options);
 
     const letters = s.shuffle(data.requests).slice(0, 3),
@@ -229,12 +229,12 @@ class Show {
     const i = yield* s.ask(
       letter.from,
       letter.text,
-      PIECES.map(
+      BREAKS.map(
         (p) =>
-          `${p.title}: ${data.pieces.find((x) => x.id === p.id)!.about.toLowerCase()}`,
+          `${p.title}: ${data.breaks.find((x) => x.id === p.id)!.about.toLowerCase()}`,
       ),
     );
-    const { id, title } = PIECES[i]!;
+    const { id, title } = BREAKS[i]!;
     const mood: Mood = letter.love.includes(id as never)
       ? 'love'
       : letter.like.includes(id as never)

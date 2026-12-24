@@ -21,7 +21,7 @@ import {
   vary,
 } from './audio-dsp';
 import type { Buf, Mode, Rng } from './audio-dsp';
-import { bar, rustle } from './audio-synth-places';
+import { rustle } from './audio-synth-places';
 
 // Sports, chess, ludo and the interface: struck objects are modelled by the
 // tones they ring with and how long the contact lasts. Own work.
@@ -635,12 +635,11 @@ export function tokenStep(sr: number, r: Rng): Buf {
   );
   return strike(out, sr, 0.003, vary(BOARD, r), 0.5, 0.002);
 }
+/** Home: the token is set down, and settles. */
 export function tokenHome(sr: number, r: Rng): Buf {
-  const out = buf(seconds(sr, 1));
+  const out = buf(seconds(sr, 0.5));
   mix(out, tokenStep(sr, r));
-  bar(out, sr, 0.06, 659.3, 0.4);
-  bar(out, sr, 0.17, 987.8, 0.45);
-  return out;
+  return mix(out, piecePlace(sr, r), 0.11 * sr, 1.1);
 }
 
 const DIE: Mode[] = [
@@ -694,16 +693,6 @@ export function diceRoll(sr: number, r: Rng): Buf {
 
 // ---- interface ----
 
-/** Short soft tones on a wooden bar: [time, Hz, loudness, ring]. */
-export function tones(
-  sr: number,
-  length: number,
-  list: readonly (readonly [number, number, number, number?])[],
-): Buf {
-  const out = buf(seconds(sr, length));
-  for (const [t, f, g, ring] of list) bar(out, sr, t, f, g, ring);
-  return out;
-}
 /** Button: a fingertip on glass, not a beep. */
 export function tap(sr: number, r: Rng, f: number, soft = 0.0012): Buf {
   const out = buf(seconds(sr, 0.12));
@@ -726,21 +715,11 @@ export function tap(sr: number, r: Rng, f: number, soft = 0.0012): Buf {
   strike(out, sr, 0.002, [[190, 0.35, 0.02]], 1, 0.003);
   return out;
 }
+/** The phone comes out of the pocket, or goes back: cloth and one click. */
 export function phone(sr: number, r: Rng, opens: boolean): Buf {
-  const out = buf(seconds(sr, 0.75));
+  const out = buf(seconds(sr, 0.4));
   mix(out, rustle(sr, r, 0.2, [900, 2200], 90), 0, 0.35);
-  const [a, b] = opens ? [523.3, 784] : [784, 523.3];
-  bar(out, sr, 0.12, a, 0.35, 0.3);
-  bar(out, sr, 0.2, b, 0.4, 0.4);
-  return out;
-}
-export function message(sr: number): Buf {
-  return tones(sr, 1.3, [
-    [0.004, 880, 0.8, 0.6],
-    [0.13, 1174.7, 1, 0.7],
-    [0.42, 880, 0.35, 0.5],
-    [0.55, 1174.7, 0.45, 0.6],
-  ]);
+  return mix(out, tap(sr, r, opens ? 1250 : 760), 0.17 * sr, 0.8);
 }
 export function paper(sr: number, r: Rng, opens: boolean): Buf {
   const out = buf(seconds(sr, 0.9));

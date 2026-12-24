@@ -885,7 +885,7 @@ const ITEM: Record<string, (m: Maker) => void> = {
       c.fillRect(0, 142, w, 16);
       c.fillStyle = '#2d3a66';
       c.font = 'italic 700 44px Georgia, serif';
-      c.fillText('Bus songs, 6:40 a.m.', 28, 74);
+      c.fillText('Bus jokes, 6:40 a.m.', 28, 74);
     });
     m.add(
       rounded(0.21, 0.135, 0.022, 0.007),
