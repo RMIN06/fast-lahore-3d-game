@@ -37,9 +37,12 @@ test('the most needed file goes first, six at a time, each once', async () => {
   void d.fetched('world/courtyard.glb');
   expect(asked).toEqual(people);
   await answer(4);
-  expect(asked.slice(6)).toEqual([
-    'world/courtyard.glb',
-    'world/north.glb',
+  // The sharp pictures can wait: they take nothing of the line from the campus.
+  expect(asked.slice(6)).toEqual(['world/courtyard.glb', 'world/north.glb']);
+  await answer(3);
+  expect(asked).toHaveLength(8);
+  await answer();
+  expect(asked.slice(8)).toEqual([
     'world/tex/lawn-c.webp',
     'world/tex/lawn-n.webp',
   ]);

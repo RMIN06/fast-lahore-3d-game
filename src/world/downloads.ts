@@ -14,6 +14,8 @@ interface Job {
   /** Somebody waits for it; else it is only fetched for later. */
   wanted: boolean;
   running: boolean;
+  /** It has arrived, and is kept until somebody asks. */
+  here: boolean;
   data: Promise<ArrayBuffer>;
   start: () => void;
   give: (data: Promise<ArrayBuffer>) => void;
@@ -84,7 +86,13 @@ async function read(file: string, response: Response): Promise<ArrayBuffer> {
   return all.buffer;
 }
 
+/** Is anything still on its way, or waiting, that play cannot begin without? */
+const urgent = () =>
+  [...jobs.values()].some((j) => !j.here && turnOf(j) < LATER);
+
 function next(): void {
+  // What can wait does not take a share of a slow line from what cannot.
+  const hurry = urgent();
   while (running < AT_ONCE) {
     let best: Job | undefined,
       turn = Infinity;
@@ -93,7 +101,7 @@ function next(): void {
       const mine = turnOf(job);
       if (mine < turn) [best, turn] = [job, mine];
     }
-    if (!best) return;
+    if (!best || (hurry && turn >= LATER)) return;
     best.start();
   }
 }
@@ -106,6 +114,7 @@ function add(file: string, wanted: boolean): Job {
     file,
     wanted,
     running: false,
+    here: false,
     data,
     give,
     start: () => {
@@ -117,6 +126,7 @@ function add(file: string, wanted: boolean): Job {
         .then(
           () => {
             complete.add(file);
+            job.here = true;
             // Kept until somebody asks only if that is soon; the browser stores the rest.
             if (job.wanted || rank(file) >= LATER) jobs.delete(file);
           },
