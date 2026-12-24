@@ -152,3 +152,49 @@ test('the three games in the bike yard', async ({ page }) => {
   await leave(page, 'bikerepair');
   expect(errors).toEqual([]);
 });
+
+test('each game starts with E at its own place', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors = await begin(page);
+  for (const [id, target] of [
+    ['carrom', 'space:A-G-STUDENTCENTRE'],
+    ['chairush', 'space:F-G-CAFE'],
+    ['parkingpuzzle', 'area:bike-parking'],
+    ['streetcricket', 'area:bike-parking'],
+    ['bikerepair', 'area:bike-parking'],
+  ] as const) {
+    await goToPlace(page, target);
+    const focus = page.getByTestId('focus-id');
+    // Walk round the spot until it can be seen: some sides are furniture.
+    for (let side = 0; side < 8; side += 1) {
+      await page.evaluate(
+        async ([game, k]) => {
+          // Paths of the dev server: the modules the game itself runs.
+          const from = (path: string) => import(/* @vite-ignore */ path);
+          const { gameSpotsHere, physicsRef } = await from(
+            '/src/state/minigame-store.ts',
+          );
+          const { taskData } = await from('/src/state/task-store.ts');
+          const spot = gameSpotsHere(taskData().fixtures).find(
+            (s: { id: string }) => s.id === game,
+          );
+          const [x, y, z] = spot.position,
+            a = spot.yaw + (k * Math.PI) / 4,
+            r = 1.3;
+          const { player } = physicsRef.current;
+          player.teleport([x + Math.sin(a) * r, y + 0.1, z + Math.cos(a) * r]);
+          player.setYaw(a);
+        },
+        [id, side] as const,
+      );
+      await page.waitForTimeout(500);
+      if ((await focus.textContent()) === `game:${id}`) break;
+    }
+    await expect(focus).toHaveText(`game:${id}`);
+    await page.keyboard.press('KeyE');
+    await expect(page.getByTestId('minigame-hud')).toBeVisible();
+    await expect(page.getByTestId('mg-question')).toBeVisible();
+    await leave(page, id);
+  }
+  expect(errors).toEqual([]);
+});
