@@ -220,8 +220,12 @@ test('prayer times, the reminder, Friday, the counter and the quiet spot', async
     .allTextContents();
   expect(times).toHaveLength(6);
   expect([...times].sort()).toEqual(times);
-  await expect(phone.getByTestId('next-prayer')).toContainText('Dhuhr');
+  await expect(phone.getByTestId('next-prayer')).toContainText('Zuhr');
   await expect(phone.getByTestId('qibla')).toContainText('260° from north');
+  // The hours at which the students pray, from the same module.
+  await expect(phone.getByTestId('time-dhuhr')).toContainText(
+    'Together on campus from 13:03',
+  );
   await phone.getByLabel(/Remind me/).check();
   await expect(phone.getByLabel(/Silent/)).toBeChecked();
   await putAway(page);

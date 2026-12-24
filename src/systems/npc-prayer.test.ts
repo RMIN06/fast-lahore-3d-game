@@ -11,7 +11,8 @@ import { campusFixtures } from './fixtures';
 import { sitsHere } from './interaction';
 import { planDay } from './npc';
 import type { Activity, NpcDay, Vec3 } from './npc';
-import { jummahRows, prayerPlaces, prayerTimes } from './npc-prayer';
+import { jummahRows, prayerPlaces } from './npc-prayer';
+import { congregationTimes } from './prayer-times';
 import { season, sunTimes } from './time';
 
 const campus = loadCampus(campusJson, { mode: 'site-plan' }).campus;
@@ -84,7 +85,7 @@ describe('the prayer places', () => {
 
 test('the hours follow the sun all year', () => {
   for (let day = 1; day <= 365; day += 13) {
-    const { Zuhr, Asr, Maghrib } = prayerTimes(day);
+    const { Zuhr, Asr, Maghrib } = congregationTimes(day);
     const { set } = sunTimes(day);
     expect(Zuhr).toBeGreaterThanOrEqual(13 * 60);
     expect(Zuhr).toBeLessThan(13 * 60 + 40);
@@ -263,7 +264,7 @@ describe('in the running game', () => {
         sim.setDay(1);
         const plan = prayers(sim.npcs.map((n) => n.day));
         expect(plan.length).toBeGreaterThanOrEqual(6);
-        const { Zuhr } = prayerTimes();
+        const { Zuhr } = congregationTimes();
         const zuhr = plan.filter((p) => p.a.label === 'Zuhr prayer');
         expect(zuhr.length).toBeGreaterThanOrEqual(3);
         const step = minute === 1 ? 0.1 : 0.5;

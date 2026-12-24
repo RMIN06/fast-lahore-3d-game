@@ -5,7 +5,7 @@ import { gameClock, useClockStore } from '../state/clock-store';
 import { useFaithStore } from '../state/faith-store';
 import { useMiniGameStore } from '../state/minigame-store';
 import { usePhoneStore } from '../state/phone-store';
-import { PRAYER_NAME, prayerBegan } from '../systems/prayer-times';
+import { PRAYER_NAME, prayerBegan, togetherAt } from '../systems/prayer-times';
 import { formatTime } from '../systems/time';
 import './faith-notes.css';
 
@@ -65,8 +65,10 @@ function Reminder() {
         now.day === last.day && prayerBegan(last.minutes, now.minutes);
       last = now;
       if (!prayer) return;
+      const together = togetherAt(prayer, now.day === 4);
       setNote(
-        `The time of ${PRAYER_NAME[prayer]} has begun, ${formatTime(now.minutes)}.`,
+        `The time of ${PRAYER_NAME[prayer]} has begun, ${formatTime(now.minutes)}.` +
+          (together ? ` Together on campus from ${formatTime(together)}.` : ''),
       );
       if (useFaithStore.getState().tone)
         audioEngine.play('notice', { bus: 'ui' });

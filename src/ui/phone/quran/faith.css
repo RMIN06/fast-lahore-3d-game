@@ -384,6 +384,16 @@
   border-radius: 9px;
   background: var(--card);
 }
+.prayer-times li {
+  align-items: center;
+}
+.prayer-times small {
+  display: block;
+}
+.prayer-times em {
+  color: var(--leaf);
+  font-style: normal;
+}
 .prayer-times b {
   font: 600 17px var(--sign);
   font-variant-numeric: tabular-nums;

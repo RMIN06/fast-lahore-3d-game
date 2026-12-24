@@ -1,10 +1,13 @@
 import { expect, test } from 'vitest';
 import {
+  congregationTimes,
+  JUMMAH_BEGINS,
   nextPrayer,
   prayerBegan,
   prayerNow,
   prayerTimes,
   qiblaBearing,
+  togetherAt,
   waitText,
 } from './prayer-times';
 import { parseTime } from './time';
@@ -39,6 +42,33 @@ test('times are in order on every day of the year', () => {
     expect(list.every(Number.isInteger)).toBe(true);
     expect([...list].sort((a, b) => a - b)).toEqual(list);
   }
+});
+
+test('people on the campus pray together after the time has begun, and before the next', () => {
+  for (let day = 1; day <= 366; day += 1) {
+    const t = prayerTimes(day),
+      { Zuhr, Asr, Maghrib } = congregationTimes(day);
+    // With the eight minutes the groups may begin later.
+    for (const [together, begins, ends] of [
+      [Zuhr, t.dhuhr, t.asr],
+      [JUMMAH_BEGINS, t.dhuhr, t.asr],
+      [Asr, t.asr, t.maghrib],
+      [Maghrib, t.maghrib, t.isha],
+    ] as const) {
+      expect(together).toBeGreaterThan(begins);
+      expect(together + 8).toBeLessThan(ends);
+    }
+  }
+});
+
+test('the app names the hours the students keep', () => {
+  const { Zuhr, Asr, Maghrib } = congregationTimes(358);
+  expect(togetherAt('dhuhr', false, 358)).toBe(Zuhr);
+  expect(togetherAt('dhuhr', true, 358)).toBe(JUMMAH_BEGINS);
+  expect(togetherAt('asr', true, 358)).toBe(Asr);
+  expect(togetherAt('maghrib', false, 358)).toBe(Maghrib);
+  expect(togetherAt('fajr', false, 358)).toBeUndefined();
+  expect(togetherAt('isha', false, 358)).toBeUndefined();
 });
 
 test('the next prayer, also after Isha', () => {

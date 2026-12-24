@@ -10,9 +10,10 @@ import {
   prayerNow,
   prayerTimes,
   qiblaBearing,
+  togetherAt,
   waitText,
 } from '../../../systems/prayer-times';
-import type { PrayerTimes } from '../../../systems/prayer-times';
+import type { Prayer, PrayerTimes } from '../../../systems/prayer-times';
 import { askRamadan, lahoreDate, ramadanDay } from '../../../systems/quran';
 import { formatTime } from '../../../systems/time';
 import { Calm, Choice } from '../quran/parts';
@@ -29,6 +30,19 @@ export default function PrayerApp() {
   const next = nextPrayer(minutes);
   const now = prayerNow(minutes);
   const friday = day === 4;
+  /** "Together on campus from 13:03", as the students in the game do. */
+  const together = (p: Prayer) => {
+    const at = togetherAt(p, friday);
+    if (at === undefined) return null;
+    return (
+      <small>
+        {p === 'dhuhr' && friday
+          ? 'Jummah in the Masjid'
+          : 'Together on campus from'}{' '}
+        {formatTime(at)}
+      </small>
+    );
+  };
   return (
     <Calm testId="prayer-app">
       <div className="prayer-next" data-testid="next-prayer">
@@ -51,8 +65,8 @@ export default function PrayerApp() {
             >
               <span>
                 {p === 'sunrise' ? 'Sunrise' : PRAYER_NAME[p]}
-                {p === 'dhuhr' && friday && <small> Jummah today</small>}
-                {p === now && <small> now</small>}
+                {p === now && <em> now</em>}
+                {p !== 'sunrise' && together(p)}
               </span>
               <b>{formatTime(times[p])}</b>
             </li>
@@ -75,8 +89,9 @@ export default function PrayerApp() {
         />
       )}
       <p className="faith__credit">
-        Calculated for the campus: {METHOD}; {MADHAB} Asr. Mosques set their own
-        times for the congregation, so follow yours for the real prayer.
+        When each prayer begins, calculated for the campus: {METHOD}; {MADHAB}{' '}
+        Asr. The hours on campus are those of the game, so follow your own
+        mosque for the real prayer.
       </p>
     </Calm>
   );
