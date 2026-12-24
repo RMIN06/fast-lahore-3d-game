@@ -3,6 +3,7 @@ import type { Camera, Group, WebGLRenderer } from 'three';
 import type { GamesTable } from '../systems/fixtures';
 import type { InputState } from '../systems/input-map';
 import type { Rapier, World } from '../systems/physics';
+import type { Avatar } from '../systems/save';
 import type { ClassroomHud } from './classroom/hud';
 import type { Venue } from './venue';
 
@@ -205,6 +206,9 @@ export interface MiniGameContext {
   spot?: { position: Vec3; yaw: number };
   /** Draws the scene; table games use it for close-up shadows. */
   renderer?: WebGLRenderer;
+  /** Friends play along: who is "you" on this screen, and who the others are. */
+  look?: Avatar | undefined;
+  cast?: ((athleteId: string) => Avatar | undefined) | undefined;
 }
 
 export interface Session {
