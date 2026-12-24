@@ -80,3 +80,24 @@ export function createNpcSim(
   );
   return { sim, query, crowd };
 }
+
+/** The way between two places for the player's guide, or undefined when cut off. */
+export function wayBetween(
+  query: NavMeshQuery,
+  from: readonly [number, number, number],
+  to: readonly [number, number, number],
+): Vec3[] | undefined {
+  const { success, path } = query.computePath(
+    { x: from[0], y: from[1], z: from[2] },
+    { x: to[0], y: to[1], z: to[2] },
+    {
+      halfExtents: { x: 2, y: 1.5, z: 2 },
+      maxPathPolys: 1024,
+      maxStraightPathPoints: 1024,
+    },
+  );
+  const end = path?.at(-1);
+  return success && end && Math.hypot(end.x - to[0], end.z - to[2]) <= 2.5
+    ? path.map((p): Vec3 => [p.x, p.y, p.z])
+    : undefined;
+}

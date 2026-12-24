@@ -1,19 +1,11 @@
-import { useState } from 'react';
-import { MINIGAMES } from '../minigames/registry';
-import {
-  minigameData,
-  useMiniGameStore,
-  venueHere,
-} from '../state/minigame-store';
 import { useClockStore, gameClock } from '../state/clock-store';
 import { useAppStore } from '../state/app-store';
 import { useTaskStore } from '../state/task-store';
 import { useExtrasStore } from '../state/extras-store';
 import { usePhoneStore } from '../state/phone-store';
-import { friendMessages, placeLabel, whereIs } from '../systems/tasks';
+import { friendMessages, placeLabel } from '../systems/tasks';
 import { clock, currentClass } from '../systems/timetable';
 import { DAYS } from '../systems/time';
-import { plainNames } from './plain-names';
 
 // M10 phone tabs (GAMEPLAY_SPEC §5): Tasks, Timetable, Messages. Everything
 // here is session state: finished tasks are not saved (no progression).
@@ -256,60 +248,5 @@ export function MessagesTab() {
         );
       })}
     </ul>
-  );
-}
-
-/** Mini-games (M11): start one where it is played. */
-export function GamesTab() {
-  useClockStore((s) => s.label);
-  const setOverlay = useAppStore((s) => s.setOverlay);
-  const [message, setMessage] = useState<string>();
-  const games = minigameData().games;
-  const world = useTaskStore((s) => s.engine).world;
-  return (
-    <div>
-      <ul className="task-list">
-        {games.map((g) => {
-          const here = venueHere(g.id);
-          const def = MINIGAMES[g.id];
-          return (
-            <li
-              key={g.id}
-              data-testid={`game-${g.id}`}
-              className={here.venue ? undefined : 'closed'}
-            >
-              <strong>{g.title}</strong>{' '}
-              <small>
-                {plainNames(here.venue ? `Here: ${here.why}` : here.why)}
-                {!here.venue &&
-                  g.venue.space &&
-                  ` (${whereIs(world, g.venue.space)})`}
-              </small>
-              <div className="phone__modes">
-                {def.modes.map((m) => (
-                  <button
-                    key={m.id}
-                    className={here.venue ? 'primary' : undefined}
-                    data-testid={`play-${g.id}-${m.id}`}
-                    disabled={!here.venue}
-                    onClick={() => {
-                      const why = useMiniGameStore.getState().start(g.id, m.id);
-                      if (why) setMessage(why);
-                      else setOverlay(null);
-                    }}
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      {message && <p className="panel__hint">{message}</p>}
-      <p className="panel__hint">
-        Esc leaves a game at any time. Scores are for this session only.
-      </p>
-    </div>
   );
 }

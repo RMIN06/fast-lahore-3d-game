@@ -63,3 +63,7 @@ The M0 test ground and cube (own work, 2026-10-25) were removed in M3. Reference
 | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
 | Third-person student (`unreal/CampusMVP/Tools/Assets/CampusStudent.glb`) | [HumanForge MakeHuman and MPFB2 asset provenance](https://github.com/abdulrehman043/humanforge/blob/b629cbc9106f0565c909c4fa15cd91e5c98b38cf/LICENSE.ASSETS.md), CC0 1.0. Posed with the casual outfit and shoes, baked to a mesh with lightweight material colors. | MakeHuman community, MPFB2 and HumanForge contributors |
 | Gate-5 route and lab prototype geometry, signage and materials           | Project-generated from `data/campus.json`. Own work for generated geometry and materials. Underlying site-plan sources are listed above. Unreal basic shapes and stock font are included with Unreal Engine and used under its license.                             | FAST Lahore Campus Game contributors and Epic Games    |
+
+## Phone (M15)
+
+Icons, wallpaper, game graphics, five music pieces and all sounds of the phone (`src/ui/phone/`, `src/systems/lofi.ts`, `src/world/music-player.ts`): own drawings and own compositions made in code, no files. FAST Lahore Campus Game contributors, 2026-12-24.

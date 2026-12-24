@@ -9,6 +9,8 @@ import { Npcs } from '../game/Npcs';
 import { Fixtures } from '../game/Fixtures';
 import { TaskDriver } from '../game/TaskDriver';
 import { MiniGameHost } from '../game/MiniGameHost';
+import { Guide } from '../game/Guide';
+import { PhoneCamera } from '../game/PhoneCamera';
 import { AudioDriver } from '../game/AudioDriver';
 import { QuietSpot } from '../game/QuietSpot';
 import {
@@ -27,6 +29,8 @@ import { Hud } from '../ui/Hud';
 import { FaithNotes } from '../ui/FaithNotes';
 import { InviteCard } from '../ui/InviteCard';
 import { StoryOffers } from '../stories/StoryOffers';
+import { GuideCard, PlayPrompt, TravelFade } from '../ui/GuideCard';
+import { PhoneExtras } from '../ui/phone/PhoneExtras';
 import { TimePanel } from '../ui/TimePanel';
 import { Overlays } from '../ui/Overlays';
 import { usePlayerStore } from '../state/player-store';
@@ -127,6 +131,8 @@ export function GameScreen() {
             <>
               <TaskDriver />
               <MiniGameHost />
+              <Guide />
+              <PhoneCamera />
               <AudioDriver />
               <QuietSpot />
               {worldReady && (
@@ -164,6 +170,10 @@ function Screens() {
       <MiniGameHud />
       <Hud />
       <InviteCard />
+      <PlayPrompt />
+      <GuideCard />
+      <TravelFade />
+      <PhoneExtras />
       <FaithNotes />
       <StoryOffers />
       {worldReady && (

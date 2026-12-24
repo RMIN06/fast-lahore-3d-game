@@ -33,9 +33,9 @@ const key = async (page: Page, code: string) => {
 async function openApp(page: Page, id: string) {
   await key(page, 'p');
   const phone = page.getByRole('dialog', { name: 'Phone' });
-  await phone.getByRole('tab', { name: 'Apps' }).click();
-  const back = phone.getByRole('button', { name: '‹ Apps' });
-  if (await back.isVisible()) await back.click();
+  const home = phone.getByTestId('phone-home');
+  await expect(home).toBeVisible();
+  if (await home.isEnabled()) await home.click();
   await phone.getByTestId(`open-${id}`).click();
   return phone;
 }

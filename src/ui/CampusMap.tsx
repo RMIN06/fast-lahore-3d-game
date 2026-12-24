@@ -5,6 +5,7 @@ import { centroid } from '../systems/geometry-utils';
 import { usePlayerStore } from '../state/player-store';
 import { useTaskStore } from '../state/task-store';
 import { useExtrasStore } from '../state/extras-store';
+import { useGuideStore } from '../state/guide-store';
 import type { Campus, Vec2 } from '../types/campus';
 import { mapBlocks, mapFrame, mapGoals } from './map-model';
 import { plainNames } from './plain-names';
@@ -85,9 +86,13 @@ export function CampusMap({ large = false }: { large?: boolean }) {
   useTaskStore((s) => s.rev);
   const hint = useTaskStore((s) => s.engine).hint();
   const circles = useExtrasStore((s) => s.circles);
+  const led = useGuideStore((s) => s.goal?.position); // "Show the way"
   const text = large ? 6.2 : 8.4;
   // A pin that would cover a block letter stands on top of its plate instead.
-  const goals = mapGoals(campus, hint?.places ?? []).map(([gx, gz]) => {
+  const goals = [
+    ...mapGoals(campus, hint?.places ?? []),
+    ...(led ? [[led[0], led[2]] as const] : []),
+  ].map(([gx, gz]) => {
     const under = blocks.find(
       ({ sign }) =>
         Math.abs(sign[0] - gx) < text * 1.5 &&

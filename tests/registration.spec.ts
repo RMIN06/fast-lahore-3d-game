@@ -103,7 +103,9 @@ test('save, reload and Continue restore position, time and settings; menus work'
   await page.keyboard.press('KeyP');
   const phone = page.getByRole('dialog', { name: 'Phone' });
   await expect(phone).toBeVisible();
+  await phone.getByRole('tab', { name: 'Map' }).click();
   await expect(phone.getByTestId('map-player')).toBeVisible();
+  await phone.getByTestId('phone-home').click();
   await phone.getByRole('tab', { name: 'Tasks' }).click();
   await expect(phone).toContainText('No active task');
   await expect(phone.getByTestId('task-attend-class')).toBeVisible();

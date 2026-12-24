@@ -60,6 +60,8 @@ import {
 import { ASK } from '../minigames/lazy';
 import type { MiniGameId } from '../minigames/schema';
 import { sfx } from '../state/audio-store';
+import { FOV, lens as phoneLens, useCameraStore } from '../state/camera-store';
+import { playHere } from '../state/guide-store';
 
 // Player: Rapier kinematic capsule, pointer-lock mouse look, first/third
 // person (V), overlays (Esc pause, T time, P phone, M map). Logic lives in
@@ -69,7 +71,6 @@ const LOOK_SPEED = 0.0022;
 const MAX_PITCH = 1.45;
 const ARM_LENGTH = 3.5;
 const SHOULDER = 0.35;
-const FOV = { first: 75, third: 65 } as const;
 /** Overlays that pause game time while open. */
 
 interface Sim {
@@ -373,6 +374,9 @@ export function PlayerRig() {
         intentionalUnlock.current = false;
         return;
       }
+      // Esc with the phone held up puts the phone away.
+      if (useCameraStore.getState().up)
+        return useCameraStore.getState().lower();
       const app = useAppStore.getState();
       if (!app.overlay && usePlayerStore.getState().mode !== 'free')
         app.setOverlay('pause');
@@ -380,10 +384,11 @@ export function PlayerRig() {
     const move = (event: MouseEvent) => {
       if (document.pointerLockElement !== canvas) return;
       const l = look.current;
-      l.yaw -= event.movementX * LOOK_SPEED;
+      const speed = LOOK_SPEED * phoneLens.look;
+      l.yaw -= event.movementX * speed;
       l.pitch = Math.max(
         -MAX_PITCH,
-        Math.min(MAX_PITCH, l.pitch - event.movementY * LOOK_SPEED),
+        Math.min(MAX_PITCH, l.pitch - event.movementY * speed),
       );
     };
     const press = (event: MouseEvent) => {
@@ -451,7 +456,10 @@ export function PlayerRig() {
     // Esc in a conversation is handled by the dialogue box (walk away).
     const game = useMiniGameStore.getState().active;
     if (input.consume('pause')) {
-      if (!app.overlay && game) useMiniGameStore.getState().exit();
+      if (useCameraStore.getState().up) {
+        releasePointer(intentionalUnlock);
+        useCameraStore.getState().lower();
+      } else if (!app.overlay && game) useMiniGameStore.getState().exit();
       else if (app.overlay !== 'dialogue')
         app.setOverlay(app.overlay ? null : 'pause');
     } else if (input.consume('timePanel')) toggle('time');
@@ -643,7 +651,7 @@ export function PlayerRig() {
           if (line.dialogue) t.openDialogue(line.dialogue, f.label, {}, false);
           else t.notify(line.text);
         }
-      }
+      } else if (!useCameraStore.getState().up) playHere();
     }
     // Doors: NPCs open them; shut doors enable their colliders.
     for (const id of tasks.doors.update(Math.min(delta, 0.1), npcFeet).changed)

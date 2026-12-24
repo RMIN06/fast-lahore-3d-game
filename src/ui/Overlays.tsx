@@ -1,17 +1,11 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense } from 'react';
 import { useAppStore } from '../state/app-store';
 import { SettingsPanel } from './SettingsPanel';
 import { CampusMap, MapLegend } from './CampusMap';
-import { loadedCampus } from '../world/campus';
-import { GamesTab, MessagesTab, TasksTab, TimetableTab } from './PhoneTabs';
 import { DialogueBox } from './DialogueBox';
 import { ControlsPanel } from './ReleaseScreens';
-import { useClockStore } from '../state/clock-store';
-import { usePhoneStore } from '../state/phone-store';
-import { useTilt } from './motion';
-import { PhoneIcon } from './PhoneIcon';
-import { AppsTab } from './phone/AppsTab';
-import './phone/apps.css';
+import { GameChooser } from './GuideCard';
+import { Phone } from './phone/Phone';
 
 const MysteryPanel = lazy(() => import('../mystery/MysteryPanel'));
 
@@ -48,82 +42,6 @@ function PauseMenu() {
   );
 }
 
-const TABS = [
-  'Map',
-  'Timetable',
-  'Messages',
-  'Tasks',
-  'Games',
-  'Apps',
-] as const;
-
-/** Phone (GAMEPLAY_SPEC §5): map, timetable, messages, tasks, settings. */
-function Phone() {
-  // With an app open the phone comes out of the pocket at that app.
-  const app = usePhoneStore((s) => s.app);
-  const [tab, setTab] = useState<(typeof TABS)[number]>(app ? 'Apps' : 'Map');
-  useEffect(() => {
-    if (app) setTab('Apps');
-  }, [app]);
-  const setOverlay = useAppStore((s) => s.setOverlay);
-  const profile = useAppStore((s) => s.profile);
-  const department = loadedCampus.campus.departments.find(
-    (d) => d.id === profile?.departmentId,
-  );
-  const tilt = useTilt<HTMLElement>();
-  const [day, time] = useClockStore((s) => s.label).split(' ');
-  return (
-    <section className="phone" role="dialog" aria-label="Phone" ref={tilt}>
-      <div className="phone__back" aria-hidden />
-      <div className="phone__body">
-        <p className="phone__status" aria-hidden>
-          <span>{time}</span>
-          <i />
-          <span>{day}</span>
-        </p>
-        <h2>
-          <span className="gone">Phone</span>
-          <span aria-hidden>{tab}</span>
-        </h2>
-        <div
-          role="tabpanel"
-          aria-label={tab}
-          className={`phone__app phone__app--${tab.toLowerCase()}`}
-          key={tab}
-        >
-          {tab === 'Map' && <CampusMap />}
-          {tab === 'Timetable' && (
-            <TimetableTab department={department?.name ?? 'Your department'} />
-          )}
-          {tab === 'Messages' && <MessagesTab />}
-          {tab === 'Tasks' && <TasksTab />}
-          {tab === 'Games' && <GamesTab />}
-          {tab === 'Apps' && <AppsTab />}
-        </div>
-        <div role="tablist" className="phone__tabs">
-          {TABS.map((t) => (
-            <button
-              key={t}
-              role="tab"
-              aria-selected={tab === t}
-              onClick={() => setTab(t)}
-            >
-              <PhoneIcon name={t} />
-              {t}
-            </button>
-          ))}
-          <button onClick={() => setOverlay('settings')}>
-            <PhoneIcon name="Settings" />
-            Settings
-          </button>
-        </div>
-        <p className="phone__close">P or Esc to close.</p>
-      </div>
-      <div className="phone__shine" aria-hidden />
-    </section>
-  );
-}
-
 /** Full-screen campus map (M). */
 function MapOverlay() {
   return (
@@ -149,6 +67,7 @@ export function Overlays() {
     return <SettingsPanel onClose={() => setOverlay('pause')} />;
   if (overlay === 'phone') return <Phone />;
   if (overlay === 'map') return <MapOverlay />;
+  if (overlay === 'play') return <GameChooser />;
   if (overlay === 'dialogue') return <DialogueBox />;
   if (overlay === 'controls')
     return <ControlsPanel onClose={() => setOverlay('pause')} />;
