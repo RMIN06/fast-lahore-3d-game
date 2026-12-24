@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import {
-  AdditiveBlending,
   BufferGeometry,
   Color,
   Float32BufferAttribute,
@@ -12,6 +11,7 @@ import {
   Object3D,
   TorusGeometry,
 } from 'three';
+import type { MeshBasicMaterialParameters } from 'three';
 import { marksAhead, metresLeft } from '../systems/guide';
 import type { Point } from '../systems/guide';
 import { PAST_FURNITURE } from '../systems/furniture-colliders';
@@ -38,23 +38,42 @@ const LOOK_AGAIN = 1.2,
   LAY = 0.12;
 const NEAR = 2.2;
 
-/** An arrowhead lying flat, pointing to −Z, about 40 cm long. */
+/** Bright tile blue on a dark edge, so they show on pale paving and on grass. */
+const EDGE = new Color('#07202c'),
+  LIGHT = new Color('#59e6e0');
+
+/** An arrowhead lying flat, pointing to −Z, about 45 cm long. */
 function arrowhead() {
   const g = new BufferGeometry();
-  const p = [
-    [0, -0.2],
-    [0.2, 0.12],
-    [0, 0.03],
-    [-0.2, 0.12],
+  // The dark edge first: within one draw what comes later lies on top.
+  const outer = [
+    [0, -0.27],
+    [0.27, 0.17],
+    [0, 0.07],
+    [-0.27, 0.17],
   ] as const;
+  const inner = [
+    [0, -0.19],
+    [0.19, 0.11],
+    [0, 0.03],
+    [-0.19, 0.11],
+  ] as const;
+  const points = [...outer, ...inner];
   g.setAttribute(
     'position',
     new Float32BufferAttribute(
-      p.flatMap(([x, z]) => [x, 0, z]),
+      points.flatMap(([x, z]) => [x, 0, z]),
       3,
     ),
   );
-  g.setIndex([0, 2, 1, 0, 3, 2]);
+  g.setAttribute(
+    'color',
+    new Float32BufferAttribute(
+      points.flatMap((_, i) => (i < outer.length ? EDGE : LIGHT).toArray()),
+      3,
+    ),
+  );
+  g.setIndex([0, 2, 1, 0, 3, 2, 4, 6, 5, 4, 7, 6]);
   return g;
 }
 
@@ -66,19 +85,24 @@ export function Guide() {
     const root = new Group();
     root.name = 'guide';
     root.visible = false;
-    const lit = (opacity: number) =>
+    const lit = (own: MeshBasicMaterialParameters) =>
       new MeshBasicMaterial({
-        color: new Color('#59e6e0'),
         transparent: true,
-        opacity,
         depthWrite: false,
-        blending: AdditiveBlending,
         fog: false,
+        ...own,
       });
-    const marks = new InstancedMesh(arrowhead(), lit(0.75), MARKS);
+    const marks = new InstancedMesh(
+      arrowhead(),
+      lit({ vertexColors: true, opacity: 0.85 }),
+      MARKS,
+    );
     marks.frustumCulled = false;
     marks.count = 0;
-    const ring = new Mesh(new TorusGeometry(0.55, 0.035, 6, 40), lit(0.9));
+    const ring = new Mesh(
+      new TorusGeometry(0.55, 0.035, 6, 40),
+      lit({ color: LIGHT, opacity: 0.95 }),
+    );
     ring.rotation.x = -Math.PI / 2;
     root.add(marks, ring);
     return {
