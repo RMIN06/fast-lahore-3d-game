@@ -165,7 +165,9 @@ describe('a body that can be seen', () => {
       expect(Math.abs(heard.length - landed.length)).toBeLessThanOrEqual(1);
       rig.dispose();
     }
-    expect(CONTACTS.walk[1] - CONTACTS.walk[0]).toBeCloseTo(0.5, 1);
+    // Left and right half a cycle apart, so nobody limps.
+    for (const [l, r] of Object.values(CONTACTS))
+      expect(Math.abs(l - r)).toBeCloseTo(0.5, 1);
   });
 });
 /** Heel or ball as low as they are in a standing foot (m, joints of the reference body). */

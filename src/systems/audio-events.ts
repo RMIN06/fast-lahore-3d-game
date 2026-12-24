@@ -46,7 +46,6 @@ export const SOUNDS = {
   'board-chime': 'soft two-note cue: check, your turn',
   // The player and the world
   jump: 'push off the ground',
-  land: 'landing after a jump or a drop',
   sit: 'sit down on a chair or bench',
   stand: 'stand up',
   'door-open': 'room door opens: handle, hinge',

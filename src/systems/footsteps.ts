@@ -7,12 +7,12 @@ export type Gait = 'walk' | 'run';
 
 /**
  * Where in the gait cycle of the recorded movements a foot takes the weight
- * (0..1, the left foot is furthest forward at 0). The test measures these on
- * the real clips.
+ * (left, right; 0..1, the left foot is furthest forward at 0). Measured on the
+ * real clips, and the test measures them again.
  */
 export const CONTACTS: Record<Gait, readonly [number, number]> = {
-  walk: [0.05, 0.55],
-  run: [0.12, 0.62],
+  walk: [0.97, 0.46],
+  run: [0.99, 0.49],
 };
 /** Faster than this is running (m/s), as in systems/character.ts. */
 const RUNS_FROM = 3;
