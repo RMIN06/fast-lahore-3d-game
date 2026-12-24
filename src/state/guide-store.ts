@@ -35,6 +35,9 @@ interface GuideState {
   stop: () => void;
 }
 
+/** The result of the last game would cover "E – Play" at the next place. */
+const putAway = () => useMiniGameStore.setState({ last: undefined });
+
 const FADE_MS = 280;
 
 /** Where to go for a game; games for the open air begin before the department. */
@@ -68,12 +71,14 @@ export const useGuideStore = create<GuideState>((set, get) => ({
   showWay: (id) => {
     const at = placeOf(id);
     if (!at) return false;
+    putAway();
     set({ goal: { ...at, game: id, title: MINIGAMES[id].title }, metres: 0 });
     return true;
   },
   goNow: (id) => {
     const at = placeOf(id);
     if (!at || get().dark) return false;
+    putAway();
     set({ dark: true, goal: undefined });
     setTimeout(() => {
       const task = useTaskStore.getState();

@@ -62,7 +62,7 @@ export default function MusicApp() {
         <div className="music__line" aria-hidden>
           <i style={{ width: `${(at / long) * 100}%` }} />
         </div>
-        <p className="music__time">
+        <p className="music__time" data-testid="music-time">
           <span>{time(at)}</span>
           <span>{time(long)}</span>
         </p>

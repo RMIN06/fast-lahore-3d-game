@@ -247,14 +247,17 @@ export class MusicPlayer {
 
   /** Starts, or goes on with, a piece. False when sound is not running. */
   async play(track: Track, volume: number): Promise<boolean> {
+    const other = this.loop?.id !== track.id;
+    // Before the turn is taken: `halt` calls off whatever is on its way.
+    if (other) this.halt(0.15);
     const turn = (this.turn += 1);
-    if (this.loop?.id !== track.id) {
-      this.halt(0.15);
+    if (other) {
       this.offset = 0;
       const buffer = await render(track);
       if (turn !== this.turn) return false; // something else was chosen
       this.loop = { id: track.id, buffer };
     }
+    if (!this.loop) return false;
     const d = this.desk();
     if (!d) return false;
     if (this.source) {

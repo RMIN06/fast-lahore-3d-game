@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { startNewGame } from './helpers';
 
 // The phone: home screen and apps, the Games app with "Take me there", the
@@ -37,12 +37,16 @@ async function openApp(page: Page, id: string) {
 }
 async function openGame(page: Page, id: string) {
   const phone = await openApp(page, 'games');
+  await startGame(page, phone, id);
+  return phone;
+}
+/** From the Games app: opens the game and reads "How to play". */
+async function startGame(page: Page, phone: Locator, id: string) {
   await phone.getByTestId(`open-${id}`).click();
   await expect(phone.getByTestId(`game-on-${id}`)).toBeVisible();
   await expect(phone.getByTestId('pg-how')).toBeVisible();
   await page.keyboard.press('Space');
   await expect(phone.getByTestId('pg-how')).toBeHidden();
-  return phone;
 }
 
 test('home screen: tiles, time, and the way back', async ({ page }) => {
@@ -155,8 +159,7 @@ test('games on the phone play, pause and wait in the pocket', async ({
   await page.keyboard.press('Backspace');
 
   // Jaali: lay pieces with the keys.
-  await phone.getByTestId('open-jaali').click();
-  await page.keyboard.press('Space');
+  await startGame(page, phone, 'jaali');
   const lattice = phone.getByTestId('jaali-board');
   await expect(lattice).toHaveAttribute('data-laid', '0');
   await page.keyboard.press('Space');
@@ -164,8 +167,7 @@ test('games on the phone play, pause and wait in the pocket', async ({
   await page.keyboard.press('Backspace');
 
   // Snake runs into the wall in the end; then a new one can start.
-  await phone.getByTestId('open-snake').click();
-  await page.keyboard.press('Space');
+  await startGame(page, phone, 'snake');
   const field = phone.getByTestId('snake-board');
   await page.keyboard.press('ArrowUp');
   await expect(field).toHaveAttribute('data-phase', 'on');
@@ -181,8 +183,7 @@ test('games on the phone play, pause and wait in the pocket', async ({
   await page.keyboard.press('Backspace');
 
   // Tape-ball: the rule of the over, then the first ball.
-  await phone.getByTestId('open-tapeball').click();
-  await page.keyboard.press('Space');
+  await startGame(page, phone, 'tapeball');
   await expect(phone.getByText('House rule', { exact: true })).toBeVisible();
   const street = phone.getByTestId('tapeball-board');
   await page.keyboard.press('Space');
@@ -244,13 +245,16 @@ test('the class group writes and answers; music plays on', async ({ page }) => {
   await expect(phone.getByTestId('music-state')).toHaveText(/Hand drums/, {
     timeout: 30_000,
   });
+  // It is heard, not only shown: its time goes on; the next piece as well.
+  const time = phone.getByTestId('music-time');
+  await expect(time).toHaveText(/^0:0[2-9]/, { timeout: 30_000 });
   await phone.getByRole('button', { name: 'Next piece' }).click();
   await expect(phone.getByRole('heading', { name: 'Last' })).toBeVisible();
+  await expect(time).toHaveText(/^0:0[2-9]/, { timeout: 30_000 });
   await page.keyboard.press('KeyP');
 
   await expect(page.getByTestId('chat-buzz')).toBeVisible({ timeout: 90_000 });
-  phone = phoneOf(page);
-  await page.keyboard.press('KeyP');
+  phone = await openPhone(page);
   await page.keyboard.press('Home');
   await phone.getByTestId('open-chat').click();
   const answer = phone.getByTestId('chat-reply-0');
