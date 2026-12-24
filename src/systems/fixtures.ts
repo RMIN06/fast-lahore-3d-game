@@ -821,7 +821,8 @@ function smallOffice(ctx: Ctx) {
     put(ctx, 'wall_clock', WALL_FACE, -2, 'front');
     return;
   }
-  const desks = width > 9 ? [-width / 4, width / 4] : [0.6];
+  // In a narrow room the desk and the files leave the corner to the plant.
+  const desks = width > 9 ? [-width / 4, width / 4] : [Math.min(0.6, edge - 2)];
   desks.forEach((w, i) => {
     const parts: Part[] = [
       ['desk_office'],
@@ -841,8 +842,8 @@ function smallOffice(ctx: Ctx) {
   put(ctx, 'plant_palm_pot', 0.7, -(edge - 0.65), 'front', { turn: 3 });
   put(ctx, 'plant_pothos_pot', back - 0.4, edge - 0.4, 'back', { turn: 3 });
   put(ctx, 'water_cooler', 0.42, edge - 0.6, 'front');
-  put(ctx, 'notice_board', WALL_FACE, 1.9, 'front');
-  put(ctx, 'wall_clock', back, -1.8, 'back');
+  if (edge > 2.6) put(ctx, 'notice_board', WALL_FACE, 1.9, 'front');
+  put(ctx, 'wall_clock', back, -Math.min(1.8, edge - 0.4), 'back');
   put(ctx, 'bin_small', back - 1.4, edge - 0.3, 'back');
 }
 

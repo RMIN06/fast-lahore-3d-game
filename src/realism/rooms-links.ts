@@ -19,16 +19,21 @@ export type Gate = readonly [number, number, number, number];
 
 /** One end of a passage, for somebody in that block. */
 export interface LinkView {
+  id: string;
   buildingId: string;
   floorId: string;
   /** What is seen at the other end. */
   far: { buildingId: string; floorId: string };
   /** Openings on the way out, the nearest one first. */
   gates: readonly Gate[];
+  /** This block builds the passage; from the other one its walls are seen before the floor behind it. */
+  builds: boolean;
   /** Pieces of the passage; who stands in piece i has `gates.slice(i + 1)` before them. */
   pieces: readonly Rect[];
   /** Where the corridor that leads there leaves the hall. */
   hall: Gate;
+  /** The passage opens into the hall itself. */
+  fromHall: boolean;
   /** The last opening, to test against the camera. */
   ball: THREE.Sphere;
 }
@@ -56,6 +61,16 @@ const FACING = { u0: 'u1', u1: 'u0', v0: 'v1', v1: 'v0' } as const;
 
 /** Both ends of every passage. */
 export function linkViews(layouts: readonly InteriorLayout[]): LinkView[] {
+  const ends = endsOf(layouts);
+  // The openings of a passage are known where it is built; from the other side they come in turn.
+  for (const end of ends) {
+    const other = !end.builds && ends.find((x) => x.builds && x.id === end.id);
+    if (other) end.gates = [...other.gates].reverse();
+  }
+  return ends;
+}
+
+function endsOf(layouts: readonly InteriorLayout[]): LinkView[] {
   return layouts.flatMap((l) =>
     l.links.map((link): LinkView => {
       const { side, from, to, way, legs = [], mouth } = link,
@@ -80,18 +95,20 @@ export function linkViews(layouts: readonly InteriorLayout[]): LinkView[] {
           gates.push(gateOf(l, u0, v0, u1, v1));
         } else if (mouth) gates.push(edge(l, a, mouth.side));
       });
-      // The passage belongs to the block that builds it: from the other one its near end is enough.
-      const shown = legs.length ? gates : gates.slice(0, 1);
       const { hall } = l,
         band = floor.corridors?.[0] ?? hall,
         low = (way ? (from + to) / 2 : at) < hall.u0;
-      const last = shown.at(-1)!;
+      const last = gates.at(legs.length ? -1 : 0)!;
       return {
+        id: link.id,
         buildingId: l.buildingId,
         floorId: link.floorId,
         far: link.leads,
-        gates: shown,
+        gates,
+        builds: legs.length > 0,
         pieces,
+        fromHall:
+          !way && side.startsWith('v') && from < hall.u1 && to > hall.u0 - 3,
         hall: gateOf(
           l,
           low ? hall.u0 : hall.u1,
@@ -174,25 +191,32 @@ export const roomGates = (l: InteriorLayout): Map<string, Gate> =>
     ),
   );
 
-/** Can somebody whose eye is in this block see into the other one? */
+/**
+ * How much of the other block somebody in this one sees: nothing, the walls of the
+ * passage that belongs to it, or the floor behind it as well.
+ */
 export function seesFar(
   view: LinkView,
   l: InteriorLayout,
   doors: ReadonlyMap<string, Gate>,
   eye: { x: number; y: number; z: number },
-): boolean {
+): 0 | 1 | 2 {
   const floor = floorAt(l, eye.y - 0.4);
-  if (floor.floorId !== view.floorId) return false;
+  if (floor.floorId !== view.floorId) return 0;
   const [u, v] = toLocal(l.frame, [eye.x, eye.z]);
   const piece = view.pieces.findIndex((r) => inRect(r, u, v));
-  if (piece >= 0) return seesThrough(eye.x, eye.z, view.gates, piece + 1);
+  const { x, z } = eye,
+    { gates } = view;
+  if (piece >= 0) return seesThrough(x, z, gates, piece + 1) ? 2 : 0;
   const room = floor.rooms.find((r) => inRect(r.rect, u, v));
   const inHall = !room && u > l.hall.u0 && u < l.hall.u1;
-  return seesThrough(
-    eye.x,
-    eye.z,
-    view.gates,
-    0,
-    room ? doors.get(room.spaceId) : inHall ? view.hall : undefined,
-  );
+  const before = room
+    ? doors.get(room.spaceId)
+    : inHall && !view.fromHall
+      ? view.hall
+      : undefined;
+  if (seesThrough(x, z, gates, 0, before)) return 2;
+  return !view.builds && seesThrough(x, z, gates.slice(0, 1), 0, before)
+    ? 1
+    : 0;
 }

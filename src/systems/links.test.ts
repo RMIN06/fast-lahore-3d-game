@@ -278,22 +278,10 @@ describe('walking through', () => {
 describe('what a passage shows', () => {
   const views = linkViews(layouts);
   const looks = (id: string, x: number, y: number, z: number, link: string) => {
-    const view = views.find(
-      (v) => v.buildingId === id && v.gates.length && links(v) === link,
-    )!;
+    const view = views.find((v) => v.buildingId === id && v.id === link)!;
     const l = block(id);
     return seesFar(view, l, roomGates(l), { x, y, z });
   };
-  const links = (v: (typeof views)[number]) => {
-    const l = block(v.buildingId);
-    return l.links.find(
-      (x) =>
-        x.floorId === v.floorId &&
-        x.leads.buildingId === v.far.buildingId &&
-        x.leads.floorId === v.far.floorId,
-    )!.id;
-  };
-
   test('the next block is drawn from the passage and before it, and not from far away', () => {
     const c = block('C'),
       d = block('D');
@@ -304,24 +292,24 @@ describe('what a passage shows', () => {
       const [x, z] = spot(c, near, d0, aside);
       return [x, y, z];
     };
-    expect(looks('C', ...at(-6), 'c-d-1')).toBe(true);
-    expect(looks('C', ...at(1.2), 'c-d-1')).toBe(true);
+    expect(looks('C', ...at(-6), 'c-d-1')).toBe(2);
+    expect(looks('C', ...at(1.2), 'c-d-1')).toBe(2);
     // Four metres further along the corridor the passage is only a slanted slot.
-    expect(looks('C', ...at(1.2, 5), 'c-d-1')).toBe(false);
+    expect(looks('C', ...at(1.2, 5), 'c-d-1')).toBe(0);
     // On the floor above and below nothing of it can be seen.
     const [x, , z] = at(1.2);
-    expect(looks('C', x, y + 3.6, z, 'c-d-1')).toBe(false);
+    expect(looks('C', x, y + 3.6, z, 'c-d-1')).toBe(0);
     // From D the passage lies at the end of the corridor.
     const there = spot(d, back, 15);
     expect(looks('D', there[0], baseOf(d, '1') + 1.6, there[1], 'c-d-1')).toBe(
-      true,
+      2,
     );
     // Not from the room furthest from it.
     const last = d.floors
       .find((f) => f.floorId === '1')!
       .rooms.reduce((a, b) => (b.rect.u0 > a.rect.u0 ? b : a));
     const [rx, rz] = toWorld(d.frame, ...middle(last.rect));
-    expect(looks('D', rx, baseOf(d, '1') + 1.6, rz, 'c-d-1')).toBe(false);
+    expect(looks('D', rx, baseOf(d, '1') + 1.6, rz, 'c-d-1')).toBe(0);
   });
 
   test('openings behind the eye or out of line hide what is behind them', () => {

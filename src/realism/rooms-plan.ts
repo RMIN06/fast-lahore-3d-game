@@ -63,7 +63,8 @@ export interface Side {
   /** Windows follow the regular pattern of `windowCentres` (used for sun patches). */
   regular: boolean;
 }
-export type Zone = 'core' | 'rooms';
+/** `link`: a passage to another block, which is seen from there without the rest. */
+export type Zone = 'core' | 'rooms' | 'link';
 export interface Cell {
   id: string;
   kind: string;
@@ -491,9 +492,9 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
   // Passages to other blocks: between the rooms, then between the two walls.
   for (const l of layout.links) {
     if (l.floorId !== floor.floorId) continue;
-    if (l.way) add(`${l.id}:way`, 'corridor', l.way, 'core', {});
+    if (l.way) add(`${l.id}:way`, 'corridor', l.way, 'link', {});
     l.legs?.forEach(({ rect, rise }, i) =>
-      add(`${l.id}:leg${i}`, 'corridor', rect, 'core', { rise }),
+      add(`${l.id}:leg${i}`, 'corridor', rect, 'link', { rise }),
     );
   }
   if (floor.level === 0)

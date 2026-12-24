@@ -1043,6 +1043,7 @@
               "kind": "classroom",
               "side": "left",
               "order": 2,
+              "share": 1.05,
               "confidence": "estimated",
               "source": "student_map"
             },
@@ -1053,6 +1054,7 @@
               "kind": "classroom",
               "side": "left",
               "order": 3,
+              "share": 1.5,
               "confidence": "estimated",
               "source": "student_map"
             },
@@ -1065,7 +1067,7 @@
               "notes": "Owner, 24 December: seats 130 people on benches; on the left after the first office. Student map: reached by the stairs from the entrance near the badminton court. How the benches stand is a guess.",
               "side": "left",
               "order": 1,
-              "share": 1.8,
+              "share": 2.75,
               "capacity": 130,
               "seating": "benches"
             },
@@ -1075,7 +1077,7 @@
               "kind": "office",
               "side": "left",
               "order": 0,
-              "share": 0.65,
+              "share": 0.75,
               "confidence": "estimated",
               "source": "owner description 2026-12-24",
               "notes": "Owner: up here a teacher's office comes first on the left, then the Seminar Hall. Named by role only."
@@ -1097,6 +1099,24 @@
           "floor": "1",
           "to": "D",
           "toFloor": "1",
+          "signs": ["To Block D", "To Block C"],
+          "confidence": "estimated",
+          "notes": "Owner, 24 December 2026: from the corridor of Block C one walks over a low step into Block D, upstairs and in the basement (video block-C-1st-floor-to-block-D). Which place along the corridor is worked out from where the corridor of D ends, not measured (OPEN_QUESTIONS #83)."
+        },
+        {
+          "id": "c-d-2",
+          "floor": "2",
+          "to": "D",
+          "toFloor": "2",
+          "signs": ["To Block D", "To Block C"],
+          "confidence": "placeholder",
+          "notes": "Same way as on the floor below. The owner said upstairs; whether the second floor is joined as well is not known (OPEN_QUESTIONS #83)."
+        },
+        {
+          "id": "c-d-b1",
+          "floor": "B1",
+          "to": "D",
+          "toFloor": "B1",
           "signs": ["To Block D", "To Block C"],
           "confidence": "estimated",
           "notes": "Owner, 24 December 2026: from the corridor of Block C one walks over a low step into Block D, upstairs and in the basement (video block-C-1st-floor-to-block-D). Which place along the corridor is worked out from where the corridor of D ends, not measured (OPEN_QUESTIONS #83)."

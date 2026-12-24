@@ -26,36 +26,49 @@ interface FloorView {
 }
 
 /** What of one floor is drawn. */
-export type Shown = { core: boolean; rooms: boolean; upper: boolean };
+export type Shown = {
+  core: boolean;
+  rooms: boolean;
+  upper: boolean;
+  link: boolean;
+};
+/** What shows through a passage: its own walls only, or the floor behind it as well. */
+export type Through = { floorId: string; whole: boolean };
 
 /**
  * Decides which floors a viewer can see. From outside only the ground-floor hall shows
- * through the door, and through a passage only the floor `through`; in a room only that floor; in halls and corridors also the floors
+ * through the door, and through a passage only what `through` says; in a room only that floor; in halls and corridors also the floors
  * above and below, which are open to each other at the stairs and atriums.
  */
 export function shownFloors(
   layout: InteriorLayout,
   eye: { x: number; y: number; z: number },
   inside: boolean,
-  through?: string,
+  through?: Through,
 ): Map<string, Shown> {
   const out = new Map<string, Shown>();
   // Looked at through a passage from the next block: only the floor it leads to.
   if (!inside && through)
-    return out.set(through, { core: true, rooms: true, upper: false });
+    return out.set(through.floorId, {
+      core: through.whole,
+      rooms: through.whole,
+      upper: false,
+      link: true,
+    });
   if (!inside) {
     const ground = layout.floors.find((f) => f.level === 0);
     if (!ground) return out;
-    out.set(ground.floorId, { core: true, rooms: false, upper: false });
+    const hall = { core: true, rooms: false, upper: false, link: false };
+    out.set(ground.floorId, hall);
     // An atrium shows its upper floor through the door as well.
     const above = layout.floors[layout.floors.indexOf(ground) + 1];
     if (above && layout.voids.some((o) => o.floorId === above.floorId))
-      out.set(above.floorId, { core: true, rooms: false, upper: false });
+      out.set(above.floorId, hall);
     return out;
   }
   const floor = floorAt(layout, eye.y - 0.4),
     i = layout.floors.indexOf(floor);
-  out.set(floor.floorId, { core: true, rooms: true, upper: true });
+  out.set(floor.floorId, { core: true, rooms: true, upper: true, link: true });
   const [u, v] = toLocal(layout.frame, [eye.x, eye.z]);
   const room = floor.rooms.find(
     (r) => (floor.corridors || r.closed) && !r.corner && inRect(r.rect, u, v),
@@ -81,6 +94,7 @@ export function shownFloors(
           core: true,
           rooms: linked && Boolean(near.corridors),
           upper: true,
+          link: false,
         });
       }
   return out;
@@ -114,6 +128,7 @@ export class BlockView {
       core: new THREE.Group(),
       rooms: new THREE.Group(),
       upper: new THREE.Group(),
+      link: new THREE.Group(),
     };
     for (const { part, material, geometry } of model.pieces) {
       const [kind, style] = material.split(':') as [string, string | undefined];
@@ -185,7 +200,7 @@ export class BlockView {
   update(
     eye: { x: number; y: number; z: number },
     inside: boolean,
-    through?: string,
+    through?: Through,
   ): void {
     const shown = shownFloors(this.layout, eye, inside, through);
     let built = false;
@@ -199,6 +214,7 @@ export class BlockView {
       view.parts.core.visible = Boolean(s?.core);
       view.parts.rooms.visible = Boolean(s?.rooms);
       view.parts.upper.visible = Boolean(s?.upper);
+      view.parts.link.visible = Boolean(s?.link);
     }
   }
 

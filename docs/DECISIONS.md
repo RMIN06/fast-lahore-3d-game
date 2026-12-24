@@ -427,3 +427,10 @@
 - **Rooms keep their ids when they move.** Stories, tasks, clues and saves name rooms by id, so only `side`, `half`, `order` and `share` changed. New keys of a room are in docs/CAMPUS_SPEC.md.
 - **Lockers, service window, carved door and mat are data** (`lockers`, `receptions`, `carvedDoors` in `data/details/interiors.json`). Lockers are drawn with the wall, so they cost no draw call, and have one box in the player physics.
 - **Block D has a simple open atrium** through two floors with wooden rails and a skylight, not the eight-sided one with a lattice; the stairs stay straight.
+
+## M17 passages between the blocks — 2026-12-25
+
+- **A passage is one entry in the data** (`links` of a building). It only names the two floors and the signs; `src/systems/links.ts` works out from both layouts where the corridors meet, and the block with the entry builds the piece between the walls. A passage that would lead nowhere or need stairs stops the loading with a plain error.
+- **30 cm between the floors are two steps of 15 cm.** People and the player take a step without a jump, and the walking map joins both floors.
+- **The other block is drawn only when a straight line leads through every opening** (`src/realism/rooms-links.ts`), and then only the one floor behind the passage. So the draw calls of two blocks do not add up in the corridors and rooms.
+- **The Seminar Hall keeps its 130 places.** The passage on the second floor takes 2.4 m from that side, so the shares of the office, the hall, CS-13 and CS-14 changed.

@@ -328,6 +328,7 @@ export function Interiors() {
       eye.y < l.floors.at(-1)!.top + 4;
     // The block next door, seen through a passage.
     let next: (typeof sight.links)[number] | undefined,
+      whole = false,
       throughTo: string | undefined;
     for (const link of sight.links) {
       const { buildingId, far, ball } = link.link,
@@ -336,11 +337,14 @@ export function Interiors() {
       const away = Math.hypot(eye.x - ball.center.x, eye.z - ball.center.z);
       if (away < LINK_DISTANCE && Math.abs(eye.y - ball.center.y) < 2)
         views.get(far.buildingId)!.prepare(far.floorId);
-      if (!seesFar(link.link, l, link.gates, eye)) continue;
+      const much = seesFar(link.link, l, link.gates, eye);
+      if (!much || (next && whole)) continue;
       throughTo = far.buildingId;
-      if (away < 2 || sight.view.intersectsSphere(ball)) next = link;
+      if (away > 2 && !sight.view.intersectsSphere(ball)) continue;
+      next = link;
+      whole = much > 1;
     }
-    setThrough(next?.shows);
+    setThrough(whole ? next?.shows : undefined);
     if (useWorldStore.getState().throughTo !== throughTo)
       useWorldStore.setState({ throughTo });
     for (const view of views.values()) {
@@ -353,7 +357,7 @@ export function Interiors() {
       if (!inside) toDoor = Math.min(toDoor, near);
       const through =
         next?.link.far.buildingId === l.buildingId
-          ? next.link.far.floorId
+          ? { floorId: next.link.far.floorId, whole }
           : undefined;
       view.update(eye, inside, through);
       const seen =

@@ -65,8 +65,8 @@ import {
  * model.pieces.filter((p) => p.part === 'core'); // hall, corridors, stairs
  */
 
-/** core = hall, corridors, entrance, open rooms; rooms = behind doors; upper = only seen from inside. */
-export type Part = 'core' | 'rooms' | 'upper';
+/** core = hall, corridors, entrance, open rooms; rooms = behind doors; upper = only seen from inside; link = passages. */
+export type Part = 'core' | 'rooms' | 'upper' | 'link';
 export interface Piece {
   part: Part;
   material: string;
@@ -1790,7 +1790,7 @@ function linksOf(b: Builder): void {
     legs.forEach((leg, i) => {
       const c = b.cells.find((x) => x.id === `${l.id}:leg${i}`)!,
         light = b.lights.get(c)!,
-        trim = b.mesh('core', 'trim'),
+        trim = b.mesh('link', 'trim'),
         before = legs[i - 1]?.rise ?? 0;
       const board = new Board(c, c.sides[FACING[side]]);
       const riser = (d0: number, d1: number, h0: number, h1: number) => {
