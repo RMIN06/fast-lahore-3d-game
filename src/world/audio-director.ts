@@ -8,6 +8,7 @@ import {
   useMiniGameStore,
 } from '../state/minigame-store';
 import { CLASSROOM_GAMES } from '../minigames/classroom/games';
+import { drawnPeople } from '../state/acts-store';
 import { npcFeet } from '../state/npc-store';
 import { walkers } from '../state/steps-store';
 import { usePlayerStore } from '../state/player-store';
@@ -73,6 +74,11 @@ const WATER_KINDS = ['fountain', 'jets'] as const;
 const OTHERS_RANGE = [OTHERS_FROM, OTHERS_TO] as const;
 /** Rooms where a class can be heard through the door. */
 const TEACHING = new Set(['classroom', 'lab', 'seminar_hall', 'auditorium']);
+
+/** Whose pages and keys are heard: acts of the pack `study`. */
+const READS = /^study\.(read|page|finger|write)/,
+  WRITES = /^study\.write/,
+  TYPES = /^study\.type/;
 
 const near = (a: Spot, x: number, y: number, z: number) =>
   Math.hypot(a.x - x, (a.y - y) * 2, a.z - z);
@@ -773,21 +779,32 @@ class CampusDirector implements Director {
         });
     };
     const work = this.busy;
+    /** Where somebody near really does this; a place nearby if nobody is seen at it. */
+    const from = (acts: RegExp, r1: number, r2: number) => (): Vec3 => {
+      const who = any(
+        drawnPeople
+          .list()
+          .filter((p) => p.distance < r2 && p.act && acts.test(p.act)),
+      );
+      return who
+        ? [who.position[0], who.position[1] + 0.8, who.position[2]]
+        : around(r1, r2, 0.8);
+    };
     if (room?.kind === 'library') {
-      const seat = () => around(3, 11, 0.8);
+      const seat = from(READS, 3, 11);
       play('page', 1 + 5 * work, 1, seat);
       play('book', 0.4 + 1.1 * work, 0.8, seat);
       play('keys', 1.6 * work, 0.7, seat);
       play('creak', 0.4 + 0.8 * work, 0.8, seat);
       play('chair', 0.5 * work, 0.45, seat);
     } else if (room?.kind === 'lab') {
-      play('keys', 2 + 12 * work, 1, () => around(2, 7, 0.8));
+      play('keys', 2 + 12 * work, 1, from(TYPES, 2, 7));
       play('creak', 1.5 * work, 0.9, () => around(2, 7, 0.5));
     } else if (
       room &&
       ['classroom', 'seminar_hall', 'office'].includes(room.kind)
     ) {
-      play('page', 2.5 * work, 0.8, () => around(2, 6, 0.8));
+      play('page', 2.5 * work, 0.8, from(WRITES, 2, 6));
       play('creak', 1.6 * work, 0.9, () => around(2, 6, 0.5));
       if (room.kind === 'office')
         play('keys', 5 * work, 0.8, () => around(2, 5, 0.8));
