@@ -160,3 +160,7 @@ Items 1, 2 and 28–30 are now answered by imagery: orientation is a 180° rotat
 ## Studying — 2026-12-24
 
 78. **Size and habits of a class.** About 11 students to a class, one in six tired enough to put the head down, one in six typing with one finger, one in four with two: all guesses. How full are the classes and labs on an ordinary Monday, and is eating, sleeping or whispering in the library ever seen or allowed?
+
+## Cricket match — 2026-12-25
+
+79. **House rules and field of the cricket ground.** The three fields (`cricket.fields` in `data/details/sports.json`, `"confidence": "placeholder"`), five fielders with a keeper, five wickets and one run for the near fence are invented. How do students really play here: how many a side, and what does the fence count?

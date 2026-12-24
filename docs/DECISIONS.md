@@ -448,3 +448,10 @@
 - **Hips come down to the real seat** (`src/realism/people-seat.ts`): the clips are made for one chair and one body. The height of each seat is measured in the finished models (`src/systems/seats.ts`, `top` in `data/details/seats.json`), the thickness of each sitting body is in `SITTING`. The feet stay on the floor and the knees find their place; short legs come up on the balls of the feet. Praying and squatting are not touched. After a new body or chair `people-seat.test.ts` says which number is wrong.
 - **Nobody is shown on a chair that is not drawn** (`src/state/seats.ts`): one rule for the people of the campus, of tasks and of stories. The gallery of F Block shows tables and chairs of the cafe within 25 m.
 - **People get up first and walk then**, and sit down only within 5 cm of the seat (`src/systems/npc-sim.ts`).
+## M17 cricket match — 2026-12-25
+
+- **A ball is worked out in plain TypeScript, not in the picture** (`src/minigames/cricket/play.ts`): flight, bat, fielders, throws and runners go in fixed steps of 1/240 s in the pitch's own frame. The same clicks give the same ball at every frame rate, a replay is the same ball played again, and unit tests play thousands.
+- **The right moment to click is when the ball is at the bat.** ±0.045 s is perfect and goes exactly where one aims, ±0.09 s good (up to 15° beside it), ±0.145 s an edge. The bat catches up by itself: the swing is wound up before the ball arrives.
+- **The view is the aim** (1.7 times the mouse), read from the moment of the click. All sides are open; the shot (drive, cut, pull, sweep, glance) follows from direction and length, and one that does not suit the ball has a smaller window.
+- **The fence close to the bat gives one run**, the far boundary four or six (`NEAR`, 38 m). On the real ground the fence is 4 to 18 m from the striker on some sides.
+- **Levels were set with robots** (80 matches of five overs each): a beginner wins most matches on easy, a normal player about half on normal, an expert does not always win.
