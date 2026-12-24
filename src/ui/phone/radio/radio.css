@@ -1,0 +1,37 @@
+.radio__list {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0;
+  padding: 0;
+  list-style: none;
+}
+.radio__list button {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  text-align: left;
+}
+.radio__list .on button {
+  outline: 2px solid #d8362a;
+}
+.radio__list i {
+  font-style: normal;
+  text-align: center;
+}
+.radio__list span {
+  display: grid;
+}
+.radio__list small {
+  opacity: 0.75;
+}
+.radio__card {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-left: 3px solid #d8362a;
+}

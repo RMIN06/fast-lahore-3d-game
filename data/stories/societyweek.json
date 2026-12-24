@@ -1,0 +1,511 @@
+{
+  "version": 1,
+  "helper": {
+    "id": "nimra",
+    "name": "Nimra",
+    "body": "female",
+    "about": "treasurer. Of nothing, so far"
+  },
+  "societies": [
+    {
+      "id": "planes",
+      "title": "The Paper Plane Society",
+      "motto": "Fold. Throw. Regret nothing.",
+      "color": "#1f7a8c",
+      "place": {
+        "label": "the auditorium",
+        "space": "C-G-AUDITORIUM"
+      },
+      "time": "16:30",
+      "weather": "fair",
+      "show": "planes",
+      "why": "Last year we were two members and one plane. The plane left.",
+      "pitch": "we fold planes and see who gets far",
+      "event": {
+        "title": "The Great Throw",
+        "text": "Rows of seats, one stage, and paper as far as you can see.",
+        "moments": [
+          {
+            "text": "Everybody holds a plane and looks at you. Somebody has to start this.",
+            "options": [
+              {
+                "text": "Throw first, and badly",
+                "score": 2,
+                "reply": "It went BACKWARDS. They love you. Now everybody dares."
+              },
+              {
+                "text": "Explain the physics of lift",
+                "score": 0,
+                "reply": "They are folding their eyelids. Throw something!"
+              },
+              {
+                "text": "Count down together with the whole room",
+                "score": 2,
+                "reply": "Three, two… I have goosebumps. For PAPER."
+              }
+            ]
+          },
+          {
+            "text": "A small boy, somebody's brother, asks if his plane may be a square. He has not folded it.",
+            "options": [
+              {
+                "text": "\"It is the first square in history. Throw it.\"",
+                "score": 2,
+                "reply": "It flew one metre. He is bowing. Give him the cup, I beg you."
+              },
+              {
+                "text": "Show him how to fold the nose",
+                "score": 2,
+                "reply": "His tongue is out while he folds. That is how you know it is real."
+              },
+              {
+                "text": "\"Planes only, sorry.\"",
+                "score": 0,
+                "reply": "…I have given him mine. You can go and stand over there for a while."
+              }
+            ]
+          }
+        ],
+        "result": "The planes go up all at once. For three seconds nobody in the hall is older than nine."
+      }
+    },
+    {
+      "id": "poems",
+      "title": "The Unfinished Poems Society",
+      "motto": "We begin well.",
+      "color": "#7a3b69",
+      "place": {
+        "label": "the south lawns",
+        "area": "lawns-south"
+      },
+      "time": "dusk",
+      "weather": "fair",
+      "show": "lamps",
+      "why": "Everybody has one good line in a drawer. Nobody has the second one. That is the whole idea.",
+      "pitch": "everybody brings one line, and strangers finish it",
+      "event": {
+        "title": "Evening of First Lines",
+        "text": "Lamps in the grass, one board, and a lot of people who \"only came to look\".",
+        "moments": [
+          {
+            "text": "The first line on the board: \"The bus left, and with it…\" It is very quiet. Who finishes it?",
+            "options": [
+              {
+                "text": "\"…my left shoe, my lunch, and my plans.\"",
+                "score": 2,
+                "reply": "They laughed! Now six hands are up. SIX."
+              },
+              {
+                "text": "\"…the noise. And then I heard the birds.\"",
+                "score": 2,
+                "reply": "Oh. …Somebody at the back said \"oh\" as well. Did you hear?"
+              },
+              {
+                "text": "Read the rules of the society first",
+                "score": 0,
+                "reply": "We have rules? Since when do we have rules?"
+              }
+            ]
+          },
+          {
+            "text": "A tall boy stands up, says one line about his grandmother's radio, and cannot go on.",
+            "options": [
+              {
+                "text": "Wait with him. Do not help too quickly",
+                "score": 2,
+                "reply": "He found it. He found the second line. Nobody moved the whole time."
+              },
+              {
+                "text": "\"One line is enough. It is that kind of society.\"",
+                "score": 2,
+                "reply": "He sat down like a man who has won something."
+              },
+              {
+                "text": "Call the next one",
+                "score": 0,
+                "reply": "That was too fast. I will bring him some tea. You owe him an ear."
+              }
+            ]
+          }
+        ],
+        "result": "The lamps are brighter now, or it is only darker. The board is full. None of it rhymes, and all of it fits."
+      }
+    },
+    {
+      "id": "puddles",
+      "title": "The Puddle Society",
+      "motto": "Deeper than it looks.",
+      "color": "#2c5d8f",
+      "place": {
+        "label": "the cricket ground",
+        "area": "cricket-ground"
+      },
+      "time": "16:00",
+      "weather": "rain",
+      "show": "boats",
+      "why": "When it rains, everybody runs inside. We are the ones who go out. That is all. That is the society.",
+      "pitch": "when it rains, we go out and race paper boats",
+      "event": {
+        "title": "The Regatta",
+        "text": "It rains, exactly as ordered. A puddle of official size, and a fleet of exam papers.",
+        "moments": [
+          {
+            "text": "The boats are at the start. Half of the people stand at the dry edge and look at their shoes.",
+            "options": [
+              {
+                "text": "Step into the puddle with both feet",
+                "score": 2,
+                "reply": "The SOUND it made! Look, they are taking off their shoes. ALL of them."
+              },
+              {
+                "text": "Give everybody at the edge a boat to look after",
+                "score": 2,
+                "reply": "Clever. Now they have a captain's face, and no captain stays on dry land."
+              },
+              {
+                "text": "\"We can also do it another day.\"",
+                "score": 0,
+                "reply": "Another day it may be DRY. Do you hear yourself?"
+              }
+            ]
+          },
+          {
+            "text": "The biggest boat was somebody's failed midterm. It is sinking, in the lead.",
+            "options": [
+              {
+                "text": "Salute until it is gone",
+                "score": 2,
+                "reply": "Forty people saluting a quiz in Statistics. I will tell my children."
+              },
+              {
+                "text": "\"It did better today than in October.\"",
+                "score": 2,
+                "reply": "HA! Its captain laughs the most. Good. That was the point."
+              },
+              {
+                "text": "Fish it out and dry it",
+                "score": 1,
+                "reply": "\"No,\" said its captain. \"Let it go.\" That was deep. It was four centimetres, but it was deep."
+              }
+            ]
+          }
+        ],
+        "result": "The rain gets heavier, and nobody goes in. The winner is a bus ticket. It is given three cheers and a leaf."
+      }
+    }
+  ],
+  "intro": "Monday, society week. Everybody has a table with a banner. You have an idea and a friend with a cash box.",
+  "start": [
+    "You came! Good. It is official: we are a society. The form said \"number of members\", and I wrote \"growing\".",
+    "{why}",
+    "Until four o'clock we have time to talk to six people. Do not say the same thing to everybody. First listen, then talk. I read that on a poster, and it was a good poster."
+  ],
+  "students": [
+    {
+      "id": "asim",
+      "name": "Asim",
+      "body": "male",
+      "about": "has a form for everything",
+      "hello": "I cannot join anything. I have calculated it. Between classes and sleep I have eleven free minutes on Thursday.",
+      "pitches": [
+        {
+          "text": "\"Then come for eleven minutes. We begin on time.\"",
+          "joins": true,
+          "reply": "You begin ON TIME? In this university? …Put me on the list. In capital letters."
+        },
+        {
+          "text": "\"Sleep less!\"",
+          "joins": false,
+          "reply": "I have a table about that too. The answer is no."
+        },
+        {
+          "text": "\"It will change your life.\"",
+          "joins": false,
+          "reply": "My life is full. There is no row left in the table."
+        }
+      ]
+    },
+    {
+      "id": "laiba",
+      "name": "Laiba",
+      "body": "female",
+      "about": "new here, holding a map upside down",
+      "hello": "Sorry, is this the way to… it does not matter. I have asked nine people today. It was the most I have talked all week.",
+      "pitches": [
+        {
+          "text": "\"Sit with us. You do not have to be good at anything.\"",
+          "joins": true,
+          "reply": "Nobody has said that sentence to me here yet. Where is the pen?"
+        },
+        {
+          "text": "\"We are the best society on campus.\"",
+          "joins": false,
+          "reply": "Then you surely have enough people. Good luck!"
+        },
+        {
+          "text": "\"The map is upside down.\"",
+          "joins": false,
+          "reply": "I know. I am… yes. Thank you. Bye."
+        }
+      ]
+    },
+    {
+      "id": "shahzaib",
+      "name": "Shahzaib",
+      "body": "male",
+      "about": "wins at everything, also at breakfast",
+      "hello": "Society? Is there a cup? I do not do things without a cup. My mother needs a new shelf for them.",
+      "pitches": [
+        {
+          "text": "\"Taking part is what counts.\"",
+          "joins": false,
+          "reply": "That is what people say who do not have a shelf."
+        },
+        {
+          "text": "\"There is a cup. It is made of cardboard. Nobody has ever won it.\"",
+          "joins": true,
+          "reply": "NOBODY? Ever? …Give me that form."
+        },
+        {
+          "text": "\"It is very relaxing.\"",
+          "joins": false,
+          "reply": "I do not relax. I tried it once. I came second."
+        }
+      ]
+    },
+    {
+      "id": "mehak",
+      "name": "Mehak",
+      "body": "female",
+      "about": "photographs everything, eats it cold",
+      "hello": "Hm, the light is bad here. Everything on this lawn is tables and banners. There is nothing to LOOK at. Is there anything to look at with you?",
+      "pitches": [
+        {
+          "text": "\"There will be tea.\"",
+          "joins": false,
+          "reply": "There is always tea. I have four hundred pictures of tea."
+        },
+        {
+          "text": "\"You could be the secretary.\"",
+          "joins": false,
+          "reply": "Do secretaries stand in good light? No. They do not."
+        },
+        {
+          "text": "\"Come and see. There is one moment when the whole crowd holds its breath, and we need somebody who catches it.\"",
+          "joins": true,
+          "reply": "One moment… everybody… I need my other lens. I am in. I am so in."
+        }
+      ]
+    },
+    {
+      "id": "danish",
+      "name": "Danish",
+      "body": "male",
+      "about": "did not want to come outside",
+      "hello": "My roommate said I must \"meet people\". I have now met you. Can I go back in?",
+      "pitches": [
+        {
+          "text": "\"You can stand at the edge and hold the box. The box is important.\"",
+          "joins": true,
+          "reply": "The edge. A box. …And nobody would ask me to dance? All right. I can hold a box."
+        },
+        {
+          "text": "\"Come on, be brave! Shout your name!\"",
+          "joins": false,
+          "reply": "No. No, no. Goodbye."
+        },
+        {
+          "text": "\"Bring all your friends!\"",
+          "joins": false,
+          "reply": "He is asleep at the moment."
+        }
+      ]
+    },
+    {
+      "id": "areeba",
+      "name": "Areeba",
+      "body": "female",
+      "about": "final year, last society week",
+      "hello": "I always walked past here. First year: too shy. Second: too busy. Third: too cool. Now it is my last one, and I am walking past again.",
+      "pitches": [
+        {
+          "text": "\"It looks good on a CV.\"",
+          "joins": false,
+          "reply": "It is a very long CV. There is no joy on any page."
+        },
+        {
+          "text": "\"Then stop walking. Only this once.\"",
+          "joins": true,
+          "reply": "…You know what? Give me the pen before I become cool again."
+        },
+        {
+          "text": "\"Too late is too late.\"",
+          "joins": false,
+          "reply": "Ouch. Fair. But ouch."
+        }
+      ]
+    },
+    {
+      "id": "bilawal",
+      "name": "Bilawal",
+      "body": "male",
+      "about": "has questions, all of them",
+      "hello": "What is the purpose? Who pays? Is there a second purpose behind the first one? The last society I joined sold me a water filter.",
+      "pitches": [
+        {
+          "text": "\"Trust me.\"",
+          "joins": false,
+          "reply": "That is exactly what the man with the filter said."
+        },
+        {
+          "text": "\"The purpose is that {pitch}. That is all. It costs nothing, and we sell nothing.\"",
+          "joins": true,
+          "reply": "That is the first honest answer today. Suspicious. I will come and watch you closely."
+        },
+        {
+          "text": "\"It is a secret.\"",
+          "joins": false,
+          "reply": "I KNEW it. It is filters."
+        }
+      ]
+    },
+    {
+      "id": "hoorain",
+      "name": "Hoorain",
+      "body": "female",
+      "about": "laughs before the joke",
+      "hello": "Hahaha, sorry. Sorry! I thought of something. My friends say I may not come to serious events any more. There was a thing with a speech. And a chair.",
+      "pitches": [
+        {
+          "text": "\"Ours is very serious.\"",
+          "joins": false,
+          "reply": "Then I must not. It would happen again. The chair… hahaha. Sorry!"
+        },
+        {
+          "text": "\"We need somebody who laughs first, so that the others dare to.\"",
+          "joins": true,
+          "reply": "That is a JOB? I have trained for this my whole life! Hahaha!"
+        },
+        {
+          "text": "\"What happened to the chair?\"",
+          "joins": false,
+          "reply": "Hahaha… I cannot… the chair… hahaha… (She has to walk away.)"
+        }
+      ]
+    }
+  ],
+  "talks": 6,
+  "wednesday": {
+    "title": "Wednesday",
+    "text": "{n} members on the list. Two days left. Nobody knows about the event except the people who are doing it.",
+    "posters": {
+      "goal": "Put up three signs",
+      "text": "Three signs, three good places. I painted them myself. The last one is a bit wet. It has character.",
+      "places": [
+        {
+          "label": "the bench on the central lawn",
+          "area": "lawns-central",
+          "kind": "bench",
+          "pick": 0.35
+        },
+        {
+          "label": "the open cafe",
+          "area": "new-cafe"
+        },
+        {
+          "label": "Block D",
+          "space": "D-G-BENCHES"
+        }
+      ]
+    },
+    "money": {
+      "text": "The cash box! Four hundred rupees and a button. We can buy TWO things.",
+      "options": [
+        {
+          "id": "samosa",
+          "text": "Samosas. People come for samosas",
+          "reply": "Science. Pure science.",
+          "guests": 4,
+          "cheer": 0
+        },
+        {
+          "id": "lights",
+          "text": "A string of lights",
+          "reply": "Everything looks as if it had been planned when there are lights.",
+          "guests": 1,
+          "cheer": 2
+        },
+        {
+          "id": "speaker",
+          "text": "A loudspeaker, on hire",
+          "reply": "It has one button, and the button is stuck on LOUD. I took it.",
+          "guests": 2,
+          "cheer": 1
+        },
+        {
+          "id": "badges",
+          "text": "Badges for the members",
+          "reply": "They are wearing them already. Asim wears two. He says it is for balance.",
+          "guests": 1,
+          "cheer": 1
+        }
+      ]
+    },
+    "permission": {
+      "who": {
+        "id": "nasir",
+        "name": "Nasir sahib",
+        "body": "male",
+        "role": "faculty",
+        "about": "has the keys, all of them"
+      },
+      "text": "So you are the ones with the… what is it? In twenty years nobody has asked me for THIS.",
+      "options": [
+        {
+          "text": "\"Sir, we clean up afterwards. You will not find one piece of paper.\"",
+          "score": 2,
+          "reply": "Twenty years I have waited for that sentence. Take the key. Take the big key."
+        },
+        {
+          "text": "\"Would you like to come too?\"",
+          "score": 2,
+          "reply": "Me? To… Nobody has… I shall look at my calendar. (He does not have a calendar.) Yes."
+        },
+        {
+          "text": "\"Everybody else got permission.\"",
+          "score": 0,
+          "reply": "Everybody else says that as well. Fine. Until six. And I count the chairs."
+        }
+      ]
+    }
+  },
+  "friday": {
+    "title": "Friday",
+    "text": "Half an hour before. The most terrible half hour in the life of every society: will anybody come?",
+    "door": [
+      "Look. No, do not look. Look!",
+      "{n} people. {n}! I counted twice. One of them was a pillar, but still.",
+      "Go on. They are waiting. For US."
+    ]
+  },
+  "endings": [
+    {
+      "from": 27,
+      "title": "There is a waiting list now",
+      "text": "The form for next year has a line for \"number of members\". Nimra writes a number this time. Then she looks at it for a while, takes a picture of it, and sends it to her mother.",
+      "summary": "{society}: {n} guests, and a waiting list"
+    },
+    {
+      "from": 17,
+      "title": "A real society",
+      "text": "You carry the last chairs back together. Somebody has left a note in the cash box, folded very small: \"Same time next month?\"",
+      "summary": "{society}: {n} guests, and a date for next month"
+    },
+    {
+      "from": 0,
+      "title": "Small, but ours",
+      "text": "There were not many of you, so everybody had two turns. At the end somebody says, very quietly: \"With more people I would not have dared.\"",
+      "summary": "{society}: {n} guests, and two turns for each"
+    }
+  ]
+}

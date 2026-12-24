@@ -1,0 +1,130 @@
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { goToPlace, startNewGame } from './helpers';
+
+// The campus stories: each starts from the phone's Games list, puts the hour
+// back when it is left, and leaves nothing behind. One is played to its end.
+
+test.use({ viewport: { width: 800, height: 450 } });
+
+// Where each happens: the rooms near the player come and go with their walls,
+// so the count of what is left behind only holds at the place itself.
+const STORIES = [
+  ['fypdemo', 'bus', 'space:D-G-BENCHES'],
+  ['radio', 'show', 'space:F-G-CAFE'],
+  ['examweek', 'new', 'area:lawns-central'],
+  ['rumours', 'today', 'area:lawns-central'],
+  ['societyweek', 'poems', 'area:lawns-central'],
+  ['farewell', 'walk', 'area:lawns-central'],
+] as const;
+
+async function setup(page: Page) {
+  await page.routeWebSocket(/.*/, () => {});
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await startNewGame(page);
+  return errors;
+}
+
+async function play(page: Page, id: string, mode: string) {
+  await page.keyboard.press('KeyP');
+  const phone = page.getByRole('dialog', { name: 'Phone' });
+  await phone.getByRole('tab', { name: 'Games' }).click();
+  await phone.getByTestId(`play-${id}-${mode}`).click();
+  await expect(phone).toBeHidden();
+  await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
+}
+
+async function expectClean(page: Page, id: string, how: string) {
+  await expect(page.getByTestId('mg-last')).toHaveText(`${id}:${how}`, {
+    timeout: 15_000,
+  });
+  await expect(page.getByTestId('mg-leaks')).toHaveText(
+    'bodies 0 colliders 0 objects 0',
+  );
+  await expect(page.getByTestId('story-veil')).toBeHidden();
+  await page
+    .getByTestId('mg-result')
+    .getByRole('button', { name: 'Close' })
+    .click();
+}
+
+/** Minutes of the day on the game's clock. */
+const minutes = (page: Page) =>
+  page.evaluate(async () => {
+    const path = '/src/state/clock-store.ts';
+    const { gameClock } = (await import(/* @vite-ignore */ path)) as {
+      gameClock: { day: number; minutes: number };
+    };
+    return gameClock.day * 1440 + gameClock.minutes;
+  });
+
+test('every story starts from the phone, and Esc puts everything back', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const errors = await setup(page);
+  for (const [id, mode, place] of STORIES) {
+    await goToPlace(page, place);
+    await page.waitForTimeout(2500);
+    const before = await minutes(page);
+    await play(page, id, mode);
+    // The first scene card arrives, and goes at the press of a key.
+    await expect(page.getByTestId('story-veil')).toBeVisible({
+      timeout: 20_000,
+    });
+    await page.waitForTimeout(2500);
+    await page.keyboard.press('KeyE');
+    await page.waitForTimeout(1500);
+    await expect(page.getByTestId('minigame-hud')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expectClean(page, id, 'exited');
+    await expect(page.getByRole('dialog', { name: 'Pause menu' })).toBeHidden();
+    // A fast day passes a minute in a second; nothing of the story's own hour.
+    const passed = (await minutes(page)) - before;
+    expect(passed, id).toBeGreaterThanOrEqual(0);
+    expect(passed, id).toBeLessThan(30);
+  }
+
+  // A story also offers itself where it belongs.
+  await goToPlace(page, 'space:E-G-LIBRARY');
+  const offer = page.getByTestId('invite');
+  await expect(offer).toContainText('Exam week', { timeout: 60_000 });
+  await page.keyboard.press('KeyY');
+  await expect(page.getByTestId('mg-id')).toHaveText('examweek:go');
+  await page.keyboard.press('Escape');
+  await expectClean(page, 'examweek', 'exited');
+  expect(errors).toEqual([]);
+});
+
+test('a radio show with the keyboard, from the phone app to the last card', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const errors = await setup(page);
+  await goToPlace(page, 'space:F-G-CAFE');
+  await page.waitForTimeout(2500);
+  await page.keyboard.press('KeyP');
+  const phone = page.getByRole('dialog', { name: 'Phone' });
+  await phone.getByRole('tab', { name: 'Apps' }).click();
+  await phone.getByTestId('open-radio').click();
+  const piece = phone.getByTestId('radio-chai');
+  await piece.click();
+  await expect(piece).toHaveAttribute('aria-pressed', 'true');
+  await piece.click();
+  await expect(piece).toHaveAttribute('aria-pressed', 'false');
+  await phone.getByTestId('radio-air').click();
+  await expect(phone).toBeHidden();
+  await expect(page.getByTestId('mg-id')).toHaveText('radio:show');
+
+  const over = page.getByTestId('mg-result');
+  await expect(async () => {
+    await page.keyboard.press('KeyE');
+    await page.keyboard.press('Digit1');
+    expect(await over.isVisible()).toBe(true);
+  }).toPass({ timeout: 240_000, intervals: [350] });
+  await expect(over).toContainText('listeners');
+  await expectClean(page, 'radio', 'finished');
+  expect(errors).toEqual([]);
+});

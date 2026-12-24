@@ -28,6 +28,12 @@ export const MINIGAME_IDS = [
   'paperthrow',
   'attendance',
   'presentation',
+  'fypdemo',
+  'examweek',
+  'rumours',
+  'radio',
+  'farewell',
+  'societyweek',
 ] as const;
 export type MiniGameId = (typeof MINIGAME_IDS)[number];
 

@@ -17,7 +17,7 @@ import { outdoorGroundAt } from '../world/interiors';
 import { standingSpot } from '../world/standing-spot';
 import { START } from '../systems/time';
 import { loadedCampus } from '../world/campus';
-import { gameClock, useClockStore } from './clock-store';
+import { gameClock, heldTime, useClockStore } from './clock-store';
 import { usePlayerStore } from './player-store';
 
 // App flow (PRD §5): Title → Register → Game, with Continue from a local save.
@@ -100,7 +100,10 @@ const snapshotSave = (profile: Profile, settings: Settings): SaveGame => {
       z: player.position[2],
       yaw: player.yaw,
     },
-    time: { day: gameClock.day, minutes: gameClock.minutes },
+    time: heldTime.current ?? {
+      day: gameClock.day,
+      minutes: gameClock.minutes,
+    },
     settings,
     savedAt: new Date().toISOString(),
   };

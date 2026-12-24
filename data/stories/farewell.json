@@ -1,0 +1,368 @@
+{
+  "version": 1,
+  "day": 4,
+  "friends": [
+    {
+      "id": "hira",
+      "name": "Hira",
+      "body": "female",
+      "about": "has a plan for today, with colours"
+    },
+    {
+      "id": "ali",
+      "name": "Ali",
+      "body": "male",
+      "about": "owes you forty rupees since the first semester"
+    },
+    {
+      "id": "usman",
+      "name": "Usman",
+      "body": "male",
+      "about": "says little today, even for him"
+    }
+  ],
+  "guard": {
+    "id": "rafiq",
+    "name": "Chacha Rafiq",
+    "body": "male",
+    "role": "guard",
+    "about": "has opened this gate for you 700 times"
+  },
+  "intro": {
+    "title": "The last day",
+    "text": "The last paper was at eleven. Nobody has gone home. There is no reason to stay, and nobody says so."
+  },
+  "begin": [
+    [
+      "hira",
+      "There you are. I made a plan. Five places, one picture, no crying. The crying is in pencil."
+    ],
+    [
+      "ali",
+      "I am not going to cry. I have something in both eyes since breakfast."
+    ],
+    ["usman", "…Shall we?"]
+  ],
+  "stops": [
+    {
+      "id": "gate",
+      "goal": "Walk to the gate where it began",
+      "place": {
+        "label": "the gate",
+        "gate": "G5"
+      },
+      "before": 80,
+      "lines": [
+        [
+          "ali",
+          "Here. First day. I asked you where Block C was, and you said \"follow me\", as if you knew."
+        ],
+        [
+          "ali",
+          "We walked round the whole campus. Twice. You did not know either."
+        ],
+        [
+          "hira",
+          "I was behind you two. I thought you were seniors. I followed you for twenty minutes!"
+        ]
+      ],
+      "ask": {
+        "who": "usman",
+        "text": "What did you think that morning? Really. Before all of us.",
+        "options": [
+          {
+            "text": "\"I wanted to go home.\"",
+            "reply": [
+              "usman",
+              "Me too. I stood over there and counted the cars. At fifty I wanted to leave. At forty-six, Ali asked me for a pen."
+            ],
+            "keep": "You had wanted to go home on the first day. On the last one, you did not."
+          },
+          {
+            "text": "\"I thought everybody else knew what they were doing.\"",
+            "reply": [
+              "hira",
+              "Nobody did! I had the timetable of the wrong department. I went to Civil for a week. They were very nice."
+            ],
+            "keep": "On the first day you thought everybody knew the way. It turned out that nobody did, and that it was better so."
+          },
+          {
+            "text": "\"I thought: remember this.\"",
+            "reply": ["ali", "And? Do you?"],
+            "keep": "On the first day you had thought: remember this. And you did."
+          }
+        ]
+      }
+    },
+    {
+      "id": "library",
+      "goal": "Say goodbye to the library",
+      "place": {
+        "label": "the library",
+        "space": "E-G-LIBRARY",
+        "kind": "seat",
+        "pick": 0.45
+      },
+      "before": 62,
+      "lines": [
+        [
+          "hira",
+          "Our table. Look, the lamp still blinks. I wrote a letter about that lamp in the second year."
+        ],
+        [
+          "usman",
+          "I slept here before every exam. The librarian once put a book under my head. A thin one. She chose it."
+        ],
+        [
+          "ali",
+          "I finished one whole book here. It was about birds. I study computers."
+        ]
+      ],
+      "ask": {
+        "who": "hira",
+        "text": "I have a slip of paper. Let us put it in a book for whoever sits here next. You write. What do we say?",
+        "options": [
+          {
+            "text": "\"The lamp blinks. You get used to it. Then you miss it.\"",
+            "reply": [
+              "hira",
+              "…That is about the lamp. Yes. Only about the lamp."
+            ],
+            "keep": "In a book in the library there is a slip of paper about a lamp that blinks."
+          },
+          {
+            "text": "\"Sit with somebody. Chapter nine is easier with two.\"",
+            "reply": ["usman", "I wish I had found that in my book."],
+            "keep": "In a book in the library there is a slip of paper: sit with somebody."
+          },
+          {
+            "text": "\"This seat is reserved for you.\"",
+            "reply": [
+              "ali",
+              "They will think a friend saved it for them. …Oh. I see what you did."
+            ],
+            "keep": "In a book in the library there is a slip of paper that keeps a seat for a stranger."
+          }
+        ]
+      }
+    },
+    {
+      "id": "cafe",
+      "goal": "One last plate at the cafe",
+      "place": {
+        "label": "the F Block cafe",
+        "space": "F-G-CAFE",
+        "kind": "seat",
+        "pick": 0.7
+      },
+      "before": 44,
+      "lines": [
+        [
+          "ali",
+          "Everybody be quiet. This is a historic moment. I am going to PAY."
+        ],
+        ["hira", "I need to sit down."],
+        [
+          "ali",
+          "Forty rupees. First semester. You bought me a roll when I had left my wallet at home. I never forgot it. I only never mentioned it."
+        ]
+      ],
+      "ask": {
+        "who": "ali",
+        "text": "He holds out two old twenties. He has clearly kept exactly these two for a long time.",
+        "options": [
+          {
+            "text": "Take them",
+            "reply": [
+              "ali",
+              "Now we are even. …I do not like it. Being even. Give me one back. Good. Now I owe you twenty."
+            ],
+            "keep": "Ali owes you twenty rupees. He has promised never to pay them back."
+          },
+          {
+            "text": "\"Keep them. Then you must see me again.\"",
+            "reply": [
+              "ali",
+              "That is the best investment anybody ever made in me."
+            ],
+            "keep": "Ali owes you forty rupees, so you will have to meet again."
+          },
+          {
+            "text": "Buy fries with them, for the whole table",
+            "reply": [
+              "usman",
+              "They taste like the first semester. A bit burnt. Perfect."
+            ],
+            "keep": "The oldest debt of the whole university was eaten, with ketchup, by four people."
+          }
+        ]
+      }
+    },
+    {
+      "id": "lawn",
+      "goal": "The bench on the lawn",
+      "place": {
+        "label": "the central lawns",
+        "area": "lawns-central",
+        "kind": "bench",
+        "pick": 0.5
+      },
+      "before": 26,
+      "lines": [
+        [
+          "usman",
+          "Here is where I told you that I had failed. Third semester. You remember?"
+        ],
+        [
+          "usman",
+          "You did not say that it was fine. You did not say anything clever. You just did not leave. It got dark. You had a class in the morning."
+        ],
+        [
+          "usman",
+          "I never said thank you. I thought about it often. It became too big to say."
+        ]
+      ],
+      "ask": {
+        "who": "usman",
+        "text": "So. Thank you. That is what I wanted to say today. That was my whole plan.",
+        "options": [
+          {
+            "text": "Say nothing. Stay on the bench a little",
+            "reply": ["usman", "…Yes. Exactly like that."],
+            "keep": "On the bench on the lawn, one thing was finally said, and nothing had to be answered."
+          },
+          {
+            "text": "\"You did the same for me. You never noticed.\"",
+            "reply": [
+              "usman",
+              "When? …Then? But I only brought you the notes. Oh. …Oh."
+            ],
+            "keep": "Usman now knows that the notes he brought you one day were never only notes."
+          },
+          {
+            "text": "Put an arm around his shoulder",
+            "reply": [
+              "ali",
+              "Group hug! No? Group hug! I am coming in, I cannot stop!"
+            ],
+            "keep": "There was a group hug on the lawn, started by accident, ended by nobody."
+          }
+        ]
+      }
+    },
+    {
+      "id": "ground",
+      "goal": "Catch the last sun on the cricket ground",
+      "place": {
+        "label": "the cricket ground",
+        "area": "cricket-ground"
+      },
+      "before": 11,
+      "lines": [
+        [
+          "hira",
+          "Last box on my plan: the picture. I have wanted one with all four of us for years. In every picture somebody is missing, because somebody has to hold the phone."
+        ],
+        ["ali", "So who holds it today?"],
+        ["hira", "That wall. I have thought about this wall for weeks."]
+      ],
+      "ask": {
+        "who": "hira",
+        "text": "Ten seconds on the timer. How do we stand?",
+        "options": [
+          {
+            "text": "Straight and proud, like in the old yearbooks",
+            "reply": [
+              "ali",
+              "Chin up. Stomach in. No, more in. I cannot breathe. TAKE IT."
+            ],
+            "keep": "In the picture all of you stand very straight, and Ali is not breathing."
+          },
+          {
+            "text": "Everybody looks at somebody else",
+            "reply": [
+              "usman",
+              "At whom? Not all at me, please. …All right. All at me."
+            ],
+            "keep": "In the picture nobody looks at the camera. You look at each other."
+          },
+          {
+            "text": "No pose. Just wait and see what it catches",
+            "reply": ["hira", "No plan? No PLAN? …All right. For once."],
+            "keep": "In the picture you are all in the middle of a laugh, and nobody remembers what was so funny."
+          }
+        ]
+      }
+    }
+  ],
+  "picture": {
+    "count": "Nobody move!",
+    "caption": "The last day",
+    "look": ["hira", "Oh. All four. Look, all four."],
+    "text": "The screen is small and the light is going. Four heads over one phone."
+  },
+  "end": {
+    "goal": "Walk to the gate, slowly",
+    "place": {
+      "label": "the gate",
+      "gate": "G5"
+    },
+    "after": 9,
+    "guard": [
+      ["rafiq", "Cards, please."],
+      ["ali", "Chacha! After all these years?"],
+      [
+        "rafiq",
+        "For the last time I am allowed to ask. Let me. …Hm. This picture is terrible. You were children."
+      ],
+      [
+        "rafiq",
+        "You know, everybody thinks this gate is there so that nobody comes in. It is there so that somebody sees you go out. Go well, beta. All of you."
+      ]
+    ],
+    "ask": {
+      "who": "hira",
+      "text": "The street is loud. Four people stand in a gate, and none of them goes first.",
+      "options": [
+        {
+          "text": "\"Tomorrow, same time?\"",
+          "reply": ["ali", "Tomorrow there is no… YES. Tomorrow. Same time."],
+          "keep": "The next day, at the same time, four people stood at a gate without any reason. It was a very good day."
+        },
+        {
+          "text": "\"I will go first. Then you can all say nice things about me.\"",
+          "reply": [
+            "usman",
+            "We will wait until you are round the corner. Then we begin. It will take a while."
+          ],
+          "keep": "You went first. You did not turn round until the corner. All three were still standing there, and all three were waving."
+        },
+        {
+          "text": "Walk out together, all four at once",
+          "reply": [
+            "hira",
+            "It is too narrow! Ali, your bag! On three. One, two…"
+          ],
+          "keep": "The gate is made for one person at a time. Four went through it at once. It took a while, and nobody minded."
+        }
+      ]
+    }
+  },
+  "endings": {
+    "cards": [
+      {
+        "title": "What stays",
+        "text": "{gate} {library}"
+      },
+      {
+        "title": "What was said",
+        "text": "{cafe} {lawn}"
+      },
+      {
+        "title": "And then",
+        "text": "{ground} {end} The lamp in the library still blinks. Somebody new is getting used to it."
+      }
+    ],
+    "summary": "The last day: four friends, one picture"
+  }
+}

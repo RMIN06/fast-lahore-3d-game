@@ -8,6 +8,9 @@ import './minigame-hud.css';
 const ClassHud = lazy(() => import('./ClassHud'));
 const SeatMenu = lazy(() => import('./SeatMenu'));
 
+const StoryPanel = lazy(() => import('../stories/ui/StoryPanel'));
+
+/** The game that runs, or the offer beside a classroom chair. */
 export function MiniGameHud() {
   const seated = useTaskStore((s) => Boolean(s.seated));
   const playing = useMiniGameStore((s) => Boolean(s.active));
@@ -39,6 +42,12 @@ function GameHud() {
           status={hud.status}
           hud={hud.classroom}
         />
+      </Suspense>
+    );
+  if (active && hud?.story)
+    return (
+      <Suspense fallback={null}>
+        <StoryPanel title={active.title} story={hud.story} />
       </Suspense>
     );
   if (active)

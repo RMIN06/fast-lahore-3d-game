@@ -82,6 +82,7 @@ Each task: id, title, description, location anchor(s), time window, steps, compl
 - **Chess** (Student Centre, place not confirmed): against the computer, three strengths, all rules including threefold repetition and fifty moves. Hint, take-back, draw offer, resign. Mouse or keyboard alone; C switches between the seat and the top view.
 - **Ludo** (Student Centre, place not confirmed): 2 to 4 players, you against the computer, or a quick game with two tokens each. A six brings a token out; a six, a capture or a token home gives another roll; the third six in a row ends the turn; home needs the exact number.
 - **Library book hunt**, **CS lab debugging puzzle**, **class quiz**: described under tasks.
+- **Campus stories** (phone, Games; or the offer at the place): final-year demo in Block D, exam week (three days, goes on later), rumours (a new one each day), campus radio in the F Block cafe (also in the phone), society week, farewell day. Each holds its own hour and weather and puts the player's back at the end or at Esc. All people, societies and events are invented.
 Each mini-game is an isolated module under `src/minigames/<name>/` with a start/stop interface, its own input layer, and its own tests for rule logic.
 
 ## 8. NPCs

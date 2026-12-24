@@ -8,6 +8,11 @@ import { npcFeet } from './npc-store';
 // React sees a snapshot a few times per second (never per frame).
 export const gameClock = new GameClock();
 
+/** The player's own hour while a story shows another one: what a save keeps. */
+export const heldTime: {
+  current?: { day: number; minutes: number } | undefined;
+} = {};
+
 const gateStates = () =>
   Object.fromEntries(
     loadedCampus.campus.gates.map((gate) => [
