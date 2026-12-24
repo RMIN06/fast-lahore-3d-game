@@ -296,7 +296,7 @@
           "at": {
             "fixture": "counter:new-cafe:3",
             "up": 1.09,
-            "right": -0.85,
+            "right": -0.5,
             "out": 0.2
           },
           "text": "\"5:05: one doodh patti. 5:30: one more. 5:50: one more. Name: Saad.\"",
@@ -740,7 +740,7 @@
               "id": "haris-2"
             }
           ],
-          "accused": "Page 77! There is a photo of my cat on it, by mistake, where the diagram should be. I only wanted to change one page. The report is under the sofa, with the right diagram. The cat was better, honestly."
+          "accused": "Page 77! There is a picture of my cat on it, by mistake, where the diagram should be. I only wanted to change one page. The report is under the sofa, with the right diagram. The cat was better, honestly."
         }
       ],
       "culprit": "haris"

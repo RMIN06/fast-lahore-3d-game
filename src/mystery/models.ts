@@ -1699,7 +1699,7 @@ const ITEM: Record<string, (m: Maker) => void> = {
       [0, 0, 0],
     );
   },
-  'first-photo'(m) {
+  'first-picture'(m) {
     const map = m.picture(512, 400, (c, w, h) => {
       c.fillStyle = '#f7f4ea';
       c.fillRect(0, 0, w, h);
@@ -1759,7 +1759,7 @@ export function buildItem(id: string): Thing {
 export const LIES_FLAT = new Set([
   'bus-ticket',
   'star-map',
-  'first-photo',
+  'first-picture',
   'lost-glove',
 ]);
 

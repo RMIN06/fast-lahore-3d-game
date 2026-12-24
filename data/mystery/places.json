@@ -15,7 +15,7 @@
       "do": "take",
       "riddles": [
         "I have a door but no key, a roof but no rent.\nMy tenants pay with songs.\nLook on the leg that my house stands on.",
-        "The smallest house on campus has the highest rent-free floor.\nIts owners fly to work.\nDo not climb. Check the trunk."
+        "The smallest house on campus has the highest rent-free floor.\nIts tenants fly to work.\nDo not climb. Check the trunk."
       ],
       "easy": "In the Love Garden one tree carries a little wooden house for birds. Look at its trunk.",
       "found": "A brass tag, tied to the trunk with old kite string."
@@ -562,7 +562,7 @@
       "area": "Books and Photocopy",
       "at": {
         "fixture": "counter:book-photocopy:0",
-        "up": 1.12
+        "up": 0.91
       },
       "show": "note",
       "do": "take",
@@ -581,7 +581,7 @@
         "path": "plants.groups.9.uv.0",
         "right": -0.37,
         "up": 1.3,
-        "turn": 90
+        "turn": -90
       },
       "show": "chalk",
       "do": "take",
@@ -813,7 +813,8 @@
         "item": "E-G-LIBRARY",
         "model": "carrel",
         "n": 7,
-        "up": 0.76
+        "up": 0.76,
+        "out": 0.45
       },
       "show": "note",
       "do": "take",
@@ -883,9 +884,9 @@
       "at": {
         "item": "F-2-NB207",
         "model": "bin_small",
-        "right": -0.4,
+        "right": 0,
         "up": 0.02,
-        "out": 0.4
+        "out": -0.55
       },
       "show": "note",
       "do": "take",

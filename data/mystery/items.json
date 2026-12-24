@@ -12,7 +12,7 @@
       },
       "area": "Love Garden",
       "whisper": "On a garden bench, somebody forgot who they are.",
-      "story": "First batch. The photo has faded until only a smile is left. On the back, in blue pen: \"If found, please do not laugh at my hair.\""
+      "story": "First batch. The picture has faded until only a smile is left. On the back, in blue pen: \"If found, please do not laugh at my hair.\""
     },
     {
       "id": "cassette",
@@ -91,7 +91,7 @@
         "up": 0.78
       },
       "area": "Block {F}, room F207",
-      "whisper": "It has never failed. Its owner did, twice. Teacher's desk.",
+      "whisper": "It has never failed. The student did, twice. Teacher's desk.",
       "story": "It went from friend to friend through four years of exams. The ink ran out in the second week. Nobody told the others."
     },
     {
@@ -262,11 +262,11 @@
       },
       "area": "Campus road",
       "whisper": "Ting. Nobody could see the bicycle, only hear it. Near the post with many arms.",
-      "story": "In fog the owner rang it at every step, even when walking without the bicycle."
+      "story": "In fog its rider rang it at every step, even when walking without the bicycle."
     },
     {
-      "id": "first-photo",
-      "name": "Unfinished photo",
+      "id": "first-picture",
+      "name": "Unfinished picture",
       "when": "fog",
       "at": {
         "fixture": "bench:lawns-central:9",

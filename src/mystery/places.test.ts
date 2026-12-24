@@ -4,6 +4,7 @@ import { importNavMesh, init, NavMeshQuery } from 'recast-navigation';
 import { loadedCampus } from '../world/campus';
 import { campusPhysics, interiorLayouts } from '../world/interiors';
 import { campusFixtures } from '../systems/fixtures';
+import { roomAt } from '../systems/interior';
 import { pointInPolygon } from '../systems/campus-geometry';
 import { isFurnitureId } from '../systems/furniture-colliders';
 import type { BoxCollider } from '../systems/furniture-colliders';
@@ -95,6 +96,10 @@ describe.each(all.map((p) => [p.id, p] as const))('%s', (_, p) => {
       [x, y, z] = spot.position;
     expect(pointInPolygon([x, z], campus.boundary.polygon!)).toBe(true);
     expect(spot.spaceId ?? '').not.toMatch(CLOSED);
+    // Still in the room of the thing it hangs on, not behind its wall.
+    const home = layouts.find((l) => l.buildingId === spot.buildingId);
+    if (home)
+      expect(roomAt(home, [x, z], spot.floorId!)?.spaceId).toBe(spot.spaceId);
     const kind = campus.buildings
       .flatMap((b) => b.floors ?? [])
       .flatMap((f) => f.spaces)
