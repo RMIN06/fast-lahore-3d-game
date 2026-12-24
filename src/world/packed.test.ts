@@ -57,7 +57,8 @@ test('no code writes the address of a campus file by itself', () => {
   const address = /(\/|\$\{[\w.]+\})(world|navmesh)\/.*\.(glb|json|webp|bin)/;
   const found = readdirSync(root, { recursive: true, encoding: 'utf8' })
     .map((file) => file.replaceAll('\\', '/'))
-    .filter((file) => /(?<!\.test)\.tsx?$/.test(file))
+    // Tests and their `-fixture` helpers read the files from the disk.
+    .filter((file) => /(?<!\.test|-fixture)\.tsx?$/.test(file))
     .flatMap((file) =>
       readFileSync(new URL(file, root), 'utf8')
         .split('\n')

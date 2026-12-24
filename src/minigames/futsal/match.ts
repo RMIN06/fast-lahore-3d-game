@@ -454,7 +454,7 @@ export class FutsalMatch implements Session {
 
   // --------------------------------------------------------------- restarts
 
-  /** The referee has whistled: the ball goes to `team` at (a, b). */
+  /** The referee stopped play: the ball goes to `team` at (a, b). */
   private award(kind: RestartKind, team: Team, a: number, b: number) {
     const { match, men } = this;
     this.letGo();
