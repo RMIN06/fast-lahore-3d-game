@@ -1,13 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import {
-  HalfFloatType,
-  Material,
-  Mesh,
-  MeshBasicMaterial,
-  Vector2,
-  WebGLRenderTarget,
-} from 'three';
+import { HalfFloatType, Vector2, WebGLRenderTarget } from 'three';
 import type { Camera, Object3D, Scene, WebGLRenderer } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
@@ -38,6 +31,10 @@ import { loadWorld, PARTS, swingGate } from '../realism/world';
 import type { World } from '../realism/world';
 import { loadFurniture } from '../realism/furniture';
 import { roomSamples } from '../realism/rooms-materials';
+import { openShell, prepareShell } from '../realism/shell';
+import type { Shape } from '../realism/shell';
+import { loadedCampus } from '../world/campus';
+import { interiorLayouts } from '../world/interiors';
 import { secondsLeft, startAt } from '../world/downloads';
 import { GAME_FILES } from '../world/packed';
 import { partsAtStart } from '../world/start-files';
@@ -45,8 +42,19 @@ import { onNewGame, startPlaces } from '../state/start-places';
 
 // The realistic campus built in Blender (docs/REALISM.md), in the game.
 
-/** Draws nothing but still throws shadows: a block seen from inside. */
-const ghost = new MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+let shapes: Map<string, Shape> | undefined;
+const blockShapes = (): Map<string, Shape> =>
+  (shapes ??= new Map(
+    interiorLayouts(loadedCampus.campus).map((layout) => [
+      layout.buildingId,
+      {
+        layout,
+        outline: loadedCampus.campus.buildings.find(
+          (b) => b.id === layout.buildingId,
+        )!.footprint!,
+      },
+    ]),
+  ));
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -216,19 +224,25 @@ export function RealWorld({ visible }: { visible: boolean }) {
   // `step` changes what presetOf returns in Automatic.
   useEffect(() => world?.apply(quality), [world, quality, step]);
 
-  // Inside a block its outer shell turns invisible but keeps the sun out.
+  // Inside a block its walls and roof turn invisible but keep the sun out.
   useEffect(() => {
-    if (!world || !inside) return;
-    const swapped: [Mesh, Material][] = [];
-    world.parts.get(`block-${inside}`)?.group.traverse((o) => {
-      if (!(o instanceof Mesh)) return;
-      // Interiors hides the dark box behind an open door by this name.
-      if ((o.material as Material).name === 'doorway') return;
-      swapped.push([o, o.material as Material]);
-      o.material = ghost;
-    });
-    return () =>
-      swapped.forEach(([mesh, material]) => (mesh.material = material));
+    if (!world) return;
+    let live = true;
+    void (async () => {
+      for (const [id, shape] of blockShapes()) {
+        const block = world.parts.get(`block-${id}`)?.group;
+        if (block && live)
+          await prepareShell(block, shape, () => wait(live ? 30 : 0));
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [world, joined]);
+  useEffect(() => {
+    const block = inside && world?.parts.get(`block-${inside}`)?.group;
+    const shape = inside && blockShapes().get(inside);
+    return block && shape ? openShell(block, shape) : undefined;
   }, [world, inside, joined]);
 
   useFrame((_, delta) => {

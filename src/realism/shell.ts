@@ -1,0 +1,145 @@
+import { Material, Mesh, MeshBasicMaterial, Vector3 } from 'three';
+import type { BufferGeometry, Object3D } from 'three';
+import { toLocal } from '../systems/interior';
+import type { InteriorLayout, Rect } from '../systems/interior';
+
+// A block seen from inside: its own walls and roof must not stand in the view, but
+// what is built onto it outside (porches, arcades, winding stairs) belongs to the
+// view through the doors and windows, and must not jump up when one steps out. So do
+// wings without rooms of their own.
+
+type Point = readonly [number, number];
+
+/** Draws nothing but still throws shadows. */
+const ghost = new MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+/** Is not drawn at all. */
+const nothing = new MeshBasicMaterial({ visible: false });
+
+/** Built on if it reaches this far out of the walls … (m) */
+const OUT = 0.35,
+  /** … and no further into them than this. */
+  INTO = 0.7,
+  /** The walls around the rooms are nearer to them than this; a wing reaches further. */
+  WING = 3;
+
+/** What the rooms of a block take up, and its outline on the ground. */
+export interface Shape {
+  layout: Pick<InteriorLayout, 'frame' | 'interior' | 'doors'>;
+  outline: readonly Point[];
+}
+
+const outsideRect = ({ u0, u1, v0, v1 }: Rect, u: number, v: number) => {
+  const du = Math.max(u0 - u, u - u1),
+    dv = Math.max(v0 - v, v - v1);
+  return du > 0 && dv > 0 ? Math.hypot(du, dv) : Math.max(du, dv);
+};
+
+/** Metres from the outline of a building; less than nothing inside it. */
+export function outsideBy(outline: readonly Point[], x: number, z: number) {
+  let inside = false,
+    best = Infinity;
+  outline.forEach(([ax, az], i) => {
+    const [bx, bz] = outline[(i + 1) % outline.length]!;
+    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax)
+      inside = !inside;
+    const dx = bx - ax,
+      dz = bz - az;
+    const t = Math.min(
+      1,
+      Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)),
+    );
+    best = Math.min(best, Math.hypot(x - ax - t * dx, z - az - t * dz));
+  });
+  return inside ? -best : best;
+}
+
+/**
+ * Puts the triangles that stand outside first and the others behind them, as two
+ * groups (used only with two materials). Returns how many corners stand outside.
+ */
+export function splitShell(mesh: Mesh, { layout, outline }: Shape): number {
+  const geometry = mesh.geometry as BufferGeometry;
+  const done = geometry.userData.outside as number | undefined;
+  if (done !== undefined) return done;
+  const { index } = geometry;
+  const position = geometry.getAttribute('position');
+  let count = 0;
+  if (index) {
+    const p = new Vector3();
+    /** Of each corner: metres from the outline, the rooms and the nearest entrance hall. */
+    const walls = new Float32Array(position.count),
+      rooms = new Float32Array(position.count),
+      halls = new Float32Array(position.count);
+    for (let i = 0; i < position.count; i += 1) {
+      p.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
+      const [u, v] = toLocal(layout.frame, [p.x, p.z]);
+      walls[i] = outsideBy(outline, p.x, p.z);
+      rooms[i] = outsideRect(layout.interior, u, v);
+      let hall = Infinity;
+      for (const d of layout.doors)
+        hall = Math.min(hall, outsideRect(d.vestibule, u, v));
+      halls[i] = hall;
+    }
+    const old = index.array.slice(),
+      { length } = old;
+    let behind = length;
+    // From both ends: what stands outside to the front, the rest to the back.
+    for (let i = 0; i < length; i += 3) {
+      const a = old[i]!,
+        b = old[i + 1]!,
+        c = old[i + 2]!;
+      const least = (of: Float32Array) => Math.min(of[a]!, of[b]!, of[c]!),
+        most = (of: Float32Array) => Math.max(of[a]!, of[b]!, of[c]!);
+      const builtOn = most(walls) > OUT && least(walls) > -INTO,
+        wing = most(rooms) > WING && least(rooms) > 0.2 && least(halls) > -0.05;
+      const outside = builtOn || wing;
+      const to = outside ? count : (behind -= 3);
+      if (outside) count += 3;
+      index.array[to] = a;
+      index.array[to + 1] = b;
+      index.array[to + 2] = c;
+    }
+    if (count && count < length) index.needsUpdate = true;
+    else index.array.set(old);
+    geometry.clearGroups();
+    geometry.addGroup(0, count, 0);
+    if (count < length) geometry.addGroup(count, length - count, 1);
+  }
+  geometry.userData.outside = count;
+  return count;
+}
+
+/** The parts of a block that hide or split for somebody inside. */
+function shellOf(block: Object3D): Mesh[] {
+  const found: Mesh[] = [];
+  block.updateMatrixWorld();
+  block.traverse((o) => {
+    // Interiors hides the dark box behind an open door by this name.
+    if (o instanceof Mesh && (o.material as Material).name !== 'doorway')
+      found.push(o);
+  });
+  return found;
+}
+
+/** Splits a block in small steps, so that walking in later costs nothing. */
+export async function prepareShell(
+  block: Object3D,
+  shape: Shape,
+  rest: () => Promise<unknown>,
+): Promise<void> {
+  for (const mesh of shellOf(block)) {
+    splitShell(mesh, shape);
+    await rest();
+  }
+}
+
+/** Hides the walls and roof of a block for somebody inside; call the result to undo it. */
+export function openShell(block: Object3D, shape: Shape): () => void {
+  const swapped = shellOf(block).map((mesh): [Mesh, Material] => {
+    const own = mesh.material as Material,
+      hidden = mesh.castShadow ? ghost : nothing;
+    mesh.material = splitShell(mesh, shape) ? [own, hidden] : hidden;
+    return [mesh, own];
+  });
+  return () => swapped.forEach(([mesh, own]) => (mesh.material = own));
+}
