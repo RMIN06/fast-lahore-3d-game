@@ -30,11 +30,13 @@ function Viewfinder() {
     // The rest of the interface steps aside (phone.css).
     document.documentElement.dataset.camera = 'up';
     const store = useCameraStore.getState();
+    // Asked each time: a group photo changes what the shutter does.
+    const shoot = () => useCameraStore.getState().shoot();
     const key = (e: KeyboardEvent) => {
       const act: Record<string, (() => void) | undefined> = {
-        Enter: store.shoot,
-        NumpadEnter: store.shoot,
-        Space: store.shoot,
+        Enter: shoot,
+        NumpadEnter: shoot,
+        Space: shoot,
         Equal: () => store.zoomBy(1.25),
         NumpadAdd: () => store.zoomBy(1.25),
         Minus: () => store.zoomBy(0.8),
@@ -49,7 +51,7 @@ function Viewfinder() {
     };
     const press = (e: MouseEvent) => {
       // The first click only takes the mouse; then clicks take pictures.
-      if (e.button === 0 && document.pointerLockElement) store.shoot();
+      if (e.button === 0 && document.pointerLockElement) shoot();
       if (e.button === 2) {
         const p = usePlayerStore.getState();
         p.setMode(toggledMode(p.mode));

@@ -11,6 +11,7 @@ import { gameClock } from '../state/clock-store';
 import { extras } from '../state/extras-store';
 import { gameInput, physicsRef } from '../state/minigame-store';
 import { usePlayerStore } from '../state/player-store';
+import { useTaskStore } from '../state/task-store';
 import { Cast } from '../stories/kit/cast';
 import type { Actor } from '../stories/kit/cast';
 import { clearNear, groundAt, isClear } from '../stories/kit/ground';
@@ -38,7 +39,7 @@ import type { Member, PhotoAct, Plan } from './formation';
 import type { PhotoPlace, Vec3 } from './place';
 import { laugh, tick } from './sounds';
 import { deeds, QUIET, useGroupPhotoStore } from './store';
-import { photoTime } from './times';
+import { atPrayer, photoTime } from './times';
 
 // The friends themselves: where each one stands, what each one does and says in
 // every part of the photo (flow.ts). Everything here goes when they are gone.
@@ -356,17 +357,39 @@ export class GroupPhotoWorld {
   }
 
   private accept() {
+    // They are still there when the time is up, as long as the player is near.
+    if (!photoTime(gameClock.day, gameClock.minutes)) {
+      if (this.flow.phase === 'waiting') this.notNow();
+      return;
+    }
     if (!this.flow.accept()) return;
+    this.ours = true;
     useGroupPhotoStore.setState({ photos: [] });
     this.move(() => this.hold('camera'));
   }
 
-  private choose(choice: Choice) {
+  private notNow() {
+    useTaskStore
+      .getState()
+      .notify(
+        atPrayer(gameClock.day, gameClock.minutes)
+          ? 'It is time for the prayer. The photo can wait.'
+          : 'Not now: your friends have to go.',
+      );
+  }
+
+  private choose(wish: Choice) {
     if (this.flow.phase !== 'look' || this.dark) return;
+    // No other picture when the prayer has begun.
+    const late = wish !== 'bye' && atPrayer(gameClock.day, gameClock.minutes);
+    if (late) this.notNow();
+    const choice = late ? 'bye' : wish;
     this.plan(false);
     this.later.length = 0; // no more words about the last picture
     this.flow.choose(choice);
-    if (choice !== 'bye') this.move(() => this.hold(choice));
+    if (choice === 'bye') return;
+    this.ours = true;
+    this.move(() => this.hold(choice));
   }
 
   /** Does something while the view is dark. */
@@ -832,11 +855,16 @@ export class GroupPhotoWorld {
     if (before * 2 < this.people.length) player?.setYaw(Math.atan2(-dx, -dz));
   }
 
+  /** Is the phone up for the group photo? If not, the player holds it for themselves. */
+  private ours = false;
   /** The phone and the camera are the player's own again. */
   private putAway(free = false) {
     useCameraStore.setState({ shoot: this.shoot });
-    if (free) this.lowerPhone();
-    else useCameraStore.getState().lower();
+    if (this.ours) {
+      if (free) this.lowerPhone();
+      else useCameraStore.getState().lower();
+    }
+    this.ours = false;
     this.removeMe();
   }
   /**
@@ -857,7 +885,9 @@ export class GroupPhotoWorld {
     const overlay = useAppStore.getState().overlay;
     if (overlay) return;
     if (still && gameInput.context === 'explore') gameInput.setContext('menu');
-    else if (!still && this.stopped) gameInput.setContext('explore');
+    // A game that has begun in between has its own keys.
+    else if (!still && this.stopped && gameInput.context === 'menu')
+      gameInput.setContext('explore');
     this.stopped = still;
   }
   private stopped = false;
@@ -877,7 +907,12 @@ export class GroupPhotoWorld {
     }
     for (let i = this.later.length - 1; i >= 0; i -= 1)
       if (this.later[i]!.at <= this.clock) this.later.splice(i, 1)[0]!.run();
-    if (!this.dark && !(this.planning && flow.shooting))
+    // A friend who takes the picture waits while a menu or the phone is open.
+    const busy =
+      flow.way === 'swap' &&
+      flow.shooting &&
+      useAppStore.getState().overlay !== null;
+    if (!this.dark && !busy && !(this.planning && flow.shooting))
       flow.step(dt, flow.phase === 'gather' && this.settled());
     for (const e of flow.take()) this.on(e);
     eyes.open = flow.eyesOpen;
@@ -885,6 +920,7 @@ export class GroupPhotoWorld {
       flow.way === 'swap' &&
       flow.phase === 'ready' &&
       flow.t > 1.4 &&
+      !busy &&
       !this.planning
     )
       flow.press();
@@ -1029,7 +1065,11 @@ export class GroupPhotoWorld {
     this.flow.take();
     this.putAway();
     if (camera) this.finishFrame(camera, this.body);
-    if (this.stopped && !useAppStore.getState().overlay)
+    if (
+      this.stopped &&
+      gameInput.context === 'menu' &&
+      !useAppStore.getState().overlay
+    )
       gameInput.setContext('explore');
     for (const off of this.offs) off();
     extras.targets = extras.targets.filter((t) => t !== this.target);
