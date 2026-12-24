@@ -34,6 +34,25 @@ export interface MiniGameHud {
   story?: StoryHud;
   /** Games around the campus: a bigger screen of their own (src/ui/world). */
   world?: WorldHud;
+  /** A match with two sides and a clock: big at the top of the picture. */
+  match?: MatchHud;
+}
+
+/** Score, clock and referee of a match (src/ui/MatchBoard.tsx). */
+export interface MatchHud {
+  you: number;
+  them: number;
+  /** Shirt colours of both sides. */
+  colors: [string, string];
+  clock: string;
+  half: string;
+  /** The last ten seconds, counted down. */
+  last?: number | undefined;
+  /** What the referee says, or what you have to do now; empty: nothing. */
+  text: string;
+  tone: 'us' | 'them' | 'plain';
+  /** Exact state for tests. */
+  state: string;
 }
 
 /** What a story shows on the screen. Every part is optional but the goal. */

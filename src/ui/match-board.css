@@ -1,0 +1,104 @@
+/* Scoreboard of a match, in the colours of the campus signs (app/styles.css). */
+.match-board {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transform: translateX(-50%);
+  zoom: var(--ui, 1);
+  color: var(--marble, #f3eee4);
+  pointer-events: none;
+}
+.match-board__bar {
+  display: grid;
+  grid-template-columns: 92px 48px auto 48px 92px;
+  align-items: center;
+  height: 62px;
+  border: 1px solid var(--keyline, #f3eee459);
+  border-radius: 10px;
+  background: #0c1130ed;
+  overflow: hidden;
+  font: 600 18px/1 var(--sign, sans-serif);
+}
+.match-board__bar b {
+  font-size: 34px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.match-board__side {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-left: 14px;
+}
+.match-board__side--them {
+  justify-content: flex-end;
+  padding: 0 14px 0 0;
+}
+.match-board__side i {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1.5px #ffffff59;
+}
+.match-board__time {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  align-self: stretch;
+  min-width: 118px;
+  background: #ffffff14;
+}
+.match-board__time strong {
+  font-size: 30px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.match-board__time strong.is-last {
+  color: #ffd84a;
+}
+.match-board__time small {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--marble-dim, #b9bfdc);
+}
+.match-board__call {
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: #0c1130ed;
+  font: 600 19px/1.2 var(--sign, sans-serif);
+}
+.match-board__call--us {
+  box-shadow: inset 0 -3px 0 #ffd84a;
+}
+.match-board__call--them {
+  box-shadow: inset 0 -3px 0 #d9705f;
+}
+.match-board__count {
+  font: 700 64px/1 var(--sign, sans-serif);
+  color: #ffd84a;
+  text-shadow: 0 2px 10px #0c1130;
+  animation: match-count 1s ease-out both;
+}
+@keyframes match-count {
+  from {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+  to {
+    opacity: 0.35;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .match-board__count {
+    animation: none;
+  }
+}
