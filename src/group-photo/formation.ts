@@ -231,10 +231,19 @@ function place(
     low: true,
     touches: [],
   }));
-  rows(
+  const [front, behind] = rows(
     people.filter((m) => !down(m)),
     at,
-  ).forEach((row, back) =>
+  );
+  // Behind means between two of the front row; at the end of all stands the
+  // player if they want to.
+  const aside =
+    at === 'outer' &&
+    front.at(-1)?.part === 'player' &&
+    behind.length >= front.length
+      ? [0.5, 0]
+      : [0, 0.5];
+  [front, behind].forEach((row, back) =>
     row.forEach((m, i) => {
       const low =
         pose === 'front' &&
@@ -246,7 +255,7 @@ function place(
         id: m.id,
         body: m.body,
         height: m.height,
-        x: side * (inner + (i + back / 2) * gap + (low ? i * 0.2 : 0)),
+        x: side * (inner + (i + aside[back]!) * gap + (low ? i * 0.2 : 0)),
         z: low ? -BEFORE : back * BEHIND,
         act: STILL[m.part],
         low,

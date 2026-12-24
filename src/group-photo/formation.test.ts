@@ -229,16 +229,18 @@ test.each(['male', 'female'] as const)(
   'the player (%s) stands where they wish, as seen in the picture',
   (body) => {
     const member = me(body);
+    let skip = 0;
     // The camera looks at the group: its left is +x.
     const place = (spot: (typeof SPOTS)[number]) => {
-      const front = formation([...friends, member], 'smile', { spot })
-        .filter((s) => s.z === 0)
+      const row = formation([...friends, member].slice(skip), 'smile', { spot })
         .sort((a, b) => b.x - a.x)
         .map((s) => s.id);
-      return front.indexOf('player') / (front.length - 1);
+      return row.indexOf('player') / (row.length - 1);
     };
-    expect(place('left')).toBe(0);
-    expect(place('right')).toBe(1);
+    for (skip of [1, 2, 3, 0]) {
+      expect(place('left')).toBe(0);
+      expect(place('right')).toBe(1);
+    }
     expect(place('middle')).toBeGreaterThan(0.2);
     expect(place('middle')).toBeLessThan(0.8);
   },
