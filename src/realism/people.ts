@@ -6,7 +6,9 @@ import {
   DoubleSide,
   FloatType,
   Group,
+  Matrix4,
   MeshStandardMaterial,
+  Quaternion,
   RGBAFormat,
   Skeleton,
   SkinnedMesh,
@@ -20,8 +22,10 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { patch } from './materials';
 import { createPose, parseClips } from './people-clips';
 import type { Clip, ClipSet, PoseBuffer } from './people-clips';
-import { PersonMotion } from './people-motion';
-import type { MotionInput } from './people-motion';
+import { patiently } from './patiently';
+import { PersonMotion, PLAIN_STYLE } from './people-motion';
+import type { MotionInput, PersonStyle } from './people-motion';
+import { actSpec } from './acts';
 import { prayerClip } from './people-prayer';
 import { parseSocks, withoutShoes } from './people-socks';
 import type { Body, SockSet } from './people-socks';
@@ -129,20 +133,6 @@ let clipSet: Promise<ClipSet> | undefined;
 let sockSet: Promise<SockSet> | undefined;
 const assets = new Map<PersonId, Promise<PersonAsset>>();
 let warned = false;
-
-const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
-
-/** Load with two more tries: a dropped connection should not leave someone invisible. */
-async function patiently<T>(load: () => Promise<T>): Promise<T> {
-  for (const pause of [1500, 6000]) {
-    try {
-      return await load();
-    } catch {
-      await wait(pause);
-    }
-  }
-  return load();
-}
 
 export const loadClips = (): Promise<ClipSet> =>
   (clipSet ??= patiently(peopleSource.clips).catch((error: unknown) => {
@@ -379,7 +369,34 @@ export interface LevelHandle {
 
 const SPHERE = new Sphere(new Vector3(0, 0.9, 0), 1.35);
 const eye = new Vector3();
+const handAt = new Vector3();
+const handTurn = new Quaternion();
+const ONE = new Vector3(1, 1, 1);
 let births = 0;
+
+/** How far the middle of a closed hand is out of the palm (m). */
+const GRIP_OUT = 0.03;
+/** Where things sit in each hand: a step from the wrist, in the axes of the body at rest. */
+function gripsOf(names: readonly string[], j: Float32Array) {
+  const at = (name: string) =>
+    new Vector3().fromArray(j, names.indexOf(name) * 3);
+  const grip = (side: 'l' | 'r') => {
+    const wrist = at(`hand_${side}`);
+    const along = at(`middle_01_${side}`).sub(wrist);
+    const x = along.clone().normalize();
+    const y = at(`index_01_${side}`).sub(at(`pinky_01_${side}`));
+    y.addScaledVector(x, -y.dot(x)).normalize();
+    const z = new Vector3().crossVectors(x, y);
+    const palm = side === 'r' ? -GRIP_OUT : GRIP_OUT;
+    return {
+      bone: names.indexOf(`hand_${side}`),
+      step: new Matrix4()
+        .makeBasis(x, y, z)
+        .setPosition(along.multiplyScalar(0.9).addScaledVector(z, palm)),
+    };
+  };
+  return { l: grip('l'), r: grip('r') };
+}
 
 const damp = (from: number, to: number, rate: number, dt: number) =>
   from + (to - from) * Math.min(1, rate * dt);
@@ -395,6 +412,8 @@ export class PersonRig {
   /** Only for tools: show this level whatever the distance. */
   forceLevel: Level | undefined;
   motion: PersonMotion | undefined;
+  /** How this person moves; its numbers may be changed at any time. */
+  readonly style: PersonStyle = { ...PLAIN_STYLE };
 
   private mesh: SkinnedMesh | undefined;
   private asset: PersonAsset | undefined;
@@ -412,6 +431,7 @@ export class PersonRig {
   /** Sine of half the angle the arms are brought closer to the body. */
   private tuck = 0;
   private hipDrop = [0, 0, 0, 0];
+  private grips: ReturnType<typeof gripsOf> | undefined;
   private ids = {
     neck: 0,
     armL: 0,
@@ -512,7 +532,9 @@ export class PersonRig {
       this.legScale,
       this.seed,
       this.prayer,
+      this.style,
     );
+    this.grips = gripsOf(names, asset.joints);
 
     const mesh = new SkinnedMesh(asset.geometry, asset.material);
     mesh.name = `person:${this.person}`;
@@ -651,6 +673,8 @@ export class PersonRig {
     p.turning = input.turning ?? 0;
     p.prayed = input.prayed ?? 0;
     p.prayer = input.prayer ?? 0;
+    p.act = input.act;
+    p.actTime = input.actTime;
     if (!this.motion || p.dt < POSE_EVERY[this.level]) return;
     this.advance();
   }
@@ -658,7 +682,8 @@ export class PersonRig {
   private advance(): void {
     const p = this.pending;
     this.motion!.update(p);
-    this.live(p.dt, p.activity === 'talk');
+    const { act } = this.motion!;
+    this.live(p.dt, act ? !!actSpec(act)?.talk : p.activity === 'talk');
     this.motion!.pose(this.pose!);
     this.solve();
     p.distance = 0;
@@ -854,6 +879,24 @@ export class PersonRig {
     out
       .set(this.points[i]!, this.points[i + 1]!, this.points[i + 2]!)
       .applyMatrix4(this.group.matrixWorld);
+    return true;
+  }
+
+  /**
+   * The closed hand in world space after the last pose update; false while loading.
+   * x along the fingers, y to the thumb's side (up, when holding a glass), the
+   * origin where the hand closes round something.
+   */
+  grip(side: 'l' | 'r', out: Matrix4): boolean {
+    const grip = this.grips?.[side];
+    if (!grip) return false;
+    out.compose(
+      handAt.fromArray(this.points, grip.bone * 3),
+      handTurn.fromArray(this.turns, grip.bone * 4),
+      ONE,
+    );
+    this.group.updateWorldMatrix(true, false);
+    out.multiply(grip.step).premultiply(this.group.matrixWorld);
     return true;
   }
 

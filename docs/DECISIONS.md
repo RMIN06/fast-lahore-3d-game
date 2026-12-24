@@ -328,3 +328,8 @@
 
 - **Six games around the campus live in `src/minigames/world/`** (Rain dash, Picture hunt, Lost in the fog, Ghost race, Kites, Campus after dark). The phone lists small definitions only; the code of a game is fetched when it starts. All share one flow (`flow.ts`: explanation, game, result), one screen (`src/ui/world/`) and places by id in `data/world-games.json`; they are offered through the invite card when weather, hour or place fits (`offers.ts`).
 - **A game never changes the real weather, clock or lights.** It sets an override (`src/state/pretend.ts`) that the sky, lamps, rain, sounds and rooms read first. Ending the game, Esc, or going to the title drops the override, so the real state is there again exactly. The torch of Campus after dark is one uniform in the shared light shader, not a new light: no shader is built again and weak laptops keep their speed.
+
+## M16 livelier people: the base — 2026-12-24
+
+- **An act is one clip that somebody performs on the spot** (docs/ACTS.md). Four packs (`social`, `cafe`, `study`, `photo`) each have their own files for clips, acts, pickers and things in the hand. A pack is fetched when it is first wanted, never by the title page.
+- **Pickers have no state.** Two people agree on a handshake because both work out the same moment from their ids and the shared clock (`momentOf`), so nothing has to be passed between them.
