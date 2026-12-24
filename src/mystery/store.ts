@@ -7,7 +7,7 @@ import { weatherNow } from '../state/weather-store';
 import { playSound } from '../systems/audio-events';
 import { sunTimes } from '../systems/time';
 import { BOXES, CASES, CLUES, clueById, itemById, ITEMS, STORY } from './data';
-import { judge } from './detective';
+import { judge, sentencesOf } from './detective';
 import type { Verdict } from './detective';
 import {
   badgeFor,
@@ -21,7 +21,13 @@ import {
   takeHint,
 } from './hunt';
 import type { Badge, Hunt, Progress } from './hunt';
-import { addPage, readMystery, soundProgress, writeMystery } from './kept';
+import {
+  addPage,
+  readMystery,
+  soundCases,
+  soundProgress,
+  writeMystery,
+} from './kept';
 import type { CaseNotes, Kept } from './kept';
 import { chime } from './sounds';
 import { countOf, positionOf, spotAt } from './spots';
@@ -129,6 +135,10 @@ const known = (id: string) => {
   return Boolean(hunt?.steps.every((x) => clueById.has(x.clue)));
 };
 const running = soundProgress(kept.hunt, known);
+const written = soundCases(kept.cases, (caseId, note) => {
+  const c = CASES.find((x) => x.id === caseId);
+  return !c || sentencesOf(c).some((s) => s.id === note);
+});
 
 export const useMysteryStore = create<MysteryState>((set, get) => {
   /** Changes what is kept, and writes it down. */
@@ -141,7 +151,7 @@ export const useMysteryStore = create<MysteryState>((set, get) => {
     told: kept.told,
     won: kept.won,
     items: kept.items.filter((id) => itemById.has(id)),
-    cases: kept.cases,
+    cases: written,
     diary: kept.diary,
     caseId: CASES.some((c) => c.id === kept.caseId) ? kept.caseId : undefined,
     hunt: running,

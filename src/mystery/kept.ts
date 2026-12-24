@@ -79,6 +79,18 @@ export function addPage(
   );
 }
 
+/** Notes of sentences that a case no longer has fall away; the case itself stays. */
+export const soundCases = (
+  cases: Kept['cases'],
+  known: (caseId: string, note: string) => boolean,
+): Kept['cases'] =>
+  Object.fromEntries(
+    Object.entries(cases).map(([id, c]) => [
+      id,
+      { ...c, notes: c.notes.filter((n) => known(id, n)) },
+    ]),
+  );
+
 /** Kept progress that no longer fits today's data is dropped. */
 export const soundProgress = (
   p: Progress | undefined,
