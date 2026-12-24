@@ -375,3 +375,10 @@
 
 - **Invented friends on the lawn beside the fountain ask for a group photo** (`src/group-photo/`, people and hours in `data/group-photo.json`). Place, hours, places of everybody (`formation.ts`) and the course of the photo (`flow.ts`) are plain functions with tests: women stand together on one side, at least 0.95 m from the nearest man, and only men who stand side by side have an arm round each other. The friends are not part of the crowd; they come from their own chunk when the player is near at the right hour, and are freed when the player leaves.
 - **It is the phone's camera, not a mini-game.** The photo replaces the shutter of `camera-store` while it lasts, and the plain picture goes into the present album. The print with place and date is made in the browser when it is shown and is kept only if the player saves the file. Nothing is uploaded.
+
+## M16 polish of people — 2026-12-24
+
+- **Hems lie on the prayer mat.** While somebody is in socks, the vertex shader of `people.ts` keeps cloth above the floor (`onMat`), for every body and at no cost per frame. `scripts/people-cloth.mjs` does the same and reads its prayer moments from `PRAYER_POSES`, so they stay right when the prayer clip changes.
+- **Hands rest on the clothes when sitting on a chair.** `people-lap.ts` lifts them once per body, measured on the clothes of that body.
+- **All women without a backpack may pray in the rows** (`WORSHIPPERS`), so the dupatta is seen on others too, not only on the player.
+- **On the fast day (one second per minute) only the prayer tree fills at Zuhr.** The way to the prayer rooms takes 65 to 280 game minutes there; nobody could have lunch as well. On Lahore time, the normal clock, the rooms have their rows.
