@@ -18,17 +18,17 @@ export interface Call {
 
 const OUT: Record<OutBy, readonly [label: string, shout: string]> = {
   bowled: ['BOWLED!', 'Crate ko laga! Out hai, bhai!'],
-  wall: ['WALL ON THE FULL: OUT', 'Seedha deewar pe! Out!'],
-  over: ['OVER THE WALL: OUT', 'Out! And you fetch the ball.'],
+  wall: ['ON THE FULL: OUT', 'Seedha deewar pe! Bounce it first!'],
+  over: ['OVER THE FENCE: OUT', 'Out! And you fetch the ball.'],
   caught: ['CAUGHT!', 'Pakar liya! Go and field.'],
   onehand: ['ONE HAND, ONE BOUNCE: OUT', 'One tip, one hand! House rule!'],
 };
 const HIT: Record<keyof typeof RUNS, readonly [label: string, shout: string]> =
   {
     line: ['PAST THE LINE: 1', 'Chalo, one run.'],
-    side: ['SIDE WALL: 2', 'Two! It touched the wall.'],
+    side: ['TO THE SIDE: 2', 'Two! Mind the bikes.'],
     lost: ['LOST BALL: 3', 'Lost ball! Everybody search.'],
-    far: ['FAR WALL: 4', 'Char! Kya shot hai!'],
+    far: ['FAR END: 4', 'Char! Kya shot hai!'],
   };
 
 /** Follows one ball after the bat has touched it. */
@@ -74,7 +74,7 @@ export class Judge {
   over() {
     this.out('over');
   }
-  /** Among the boxes in the corner, where nobody finds it. */
+  /** Among the parked bikes, where nobody finds it. */
   lost() {
     if (this.call) return;
     this.reach('lost');

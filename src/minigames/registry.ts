@@ -49,4 +49,35 @@ export const MINIGAMES: Record<MiniGameId, MiniGameDef> = {
     ],
     load: () => import('./chairush/game').then((m) => m.chairush),
   }),
+  parkingpuzzle: lazyGame({
+    id: 'parkingpuzzle',
+    title: 'Free your motorbike',
+    about:
+      'Everybody parked after you. Bikes and carts roll only forwards and backwards: clear the way so that the red bike gets out on the right.',
+    modes: [
+      { id: 'first', label: 'From the first yard' },
+      { id: 'middle', label: 'Full yards' },
+      { id: 'hard', label: 'Friday evening' },
+    ],
+    load: () => import('./parkingpuzzle/game').then((m) => m.parkingpuzzle),
+  }),
+  streetcricket: lazyGame({
+    id: 'streetcricket',
+    title: 'Street cricket',
+    about:
+      'Tape ball, house rules, nobody runs. Bounce the ball to the walls for runs; on the full it is out, and so is one hand after one bounce.',
+    modes: [{ id: 'three', label: 'Three quick rounds' }],
+    load: () => import('./streetcricket/game').then((m) => m.streetcricket),
+  }),
+  bikerepair: lazyGame({
+    id: 'bikerepair',
+    title: 'The bike won’t start',
+    about:
+      'A friend’s motorbike is dead. Kick it, listen, look at the parts and find out why. First press looks, second press touches.',
+    modes: [
+      { id: 'friends', label: 'Seven friends' },
+      { id: 'mystery', label: 'Mystery faults' },
+    ],
+    load: () => import('./bikerepair/game').then((m) => m.bikerepair),
+  }),
 };

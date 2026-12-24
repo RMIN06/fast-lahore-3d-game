@@ -26,6 +26,9 @@ export const MINIGAME_IDS = [
   'ludo',
   'carrom',
   'chairush',
+  'parkingpuzzle',
+  'streetcricket',
+  'bikerepair',
 ] as const;
 export type MiniGameId = (typeof MINIGAME_IDS)[number];
 

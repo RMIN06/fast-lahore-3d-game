@@ -18,7 +18,7 @@ import {
   PICK_UP,
   SIGNAL_OUT,
 } from '../sports/motion';
-import { piece, rot } from '../sports/props';
+import { piece } from '../sports/props';
 import { clamp, Stage } from '../sports/stage';
 import type {
   MiniGameContext,
@@ -28,6 +28,7 @@ import type {
   Session,
   Vec3,
 } from '../types';
+import type { Place } from '../places';
 import type { Venue } from '../venue';
 import {
   count,
@@ -56,7 +57,9 @@ const TAPE: BallSpec = {
   roll: 1.5,
   inertia: 0.62,
 };
-export const WALL = 2.4;
+/** The fence, and the parked bikes that are the wall on the left. */
+export const WALL = 2.6,
+  BIKES = 1.05;
 /** The crate stands this far from the wall behind it; the bat this far before it. */
 const BEHIND = 1.5,
   CREASE = 1.05;
@@ -94,6 +97,43 @@ const tapeLook = () =>
     rough = 0.38 + 0.25 * (1.0 - line);`,
     },
   );
+
+interface Wallside {
+  /** Outward direction in the lane's frame, and how far from the middle (m). */
+  a: number;
+  b: number;
+  d: number;
+  high: number;
+  which: 'side' | 'far' | 'back' | 'bikes';
+}
+/** The real fence of the yard on three sides; the parked bikes on the fourth. */
+function wallsOf(
+  venue: Venue & Partial<Pick<Place, 'fence'>>,
+  half: number,
+  wide: number,
+): Wallside[] {
+  const q = venue.fence ?? [
+    [-half, -wide],
+    [half, -wide],
+    [half, wide],
+    [-half, wide],
+  ];
+  const side = (i: number, which: Wallside['which']): Wallside => {
+    const p = q[i]!,
+      n = q[(i + 1) % 4]!;
+    // Clockwise with +b down the picture: outwards is to the left of the way.
+    const l = Math.hypot(n[0] - p[0], n[1] - p[1]);
+    const a = (n[1] - p[1]) / l,
+      b = -(n[0] - p[0]) / l;
+    return { a, b, d: p[0] * a + p[1] * b, high: WALL, which };
+  };
+  return [
+    side(1, 'back'),
+    side(2, 'side'),
+    side(3, 'far'),
+    { a: 0, b: -1, d: wide, high: BIKES, which: 'bikes' },
+  ];
+}
 
 const courtOf = (venue: Venue): Court => {
   const { center: c, u, v: w, length, width } = venue;
@@ -149,8 +189,7 @@ export class StreetSession implements Session {
   private readonly stumps: number;
   private readonly bat: number;
   private readonly line: number;
-  /** Boxes in the far corner: a, b and half sizes. */
-  private readonly nook: readonly [number, number, number, number];
+  private readonly planes: Wallside[];
   private readonly box = new THREE.Vector3();
 
   constructor(readonly ctx: MiniGameContext) {
@@ -162,7 +201,7 @@ export class StreetSession implements Session {
     this.stumps = this.half - BEHIND;
     this.bat = this.stumps - CREASE;
     this.line = this.bat - 7;
-    this.nook = [-this.half + 0.75, this.wide - 0.55, 0.75, 0.55];
+    this.planes = wallsOf(ctx.venue, this.half, this.wide);
     this.ball.floor = court.y;
     this.ball.onGround = (speed) => this.onGround(speed);
     this.props();
@@ -251,35 +290,6 @@ export class StreetSession implements Session {
       // The line behind which it counts one.
       flat(this.line, 0, 0.06, w * 2 - 0.3),
     ];
-    const carton = (
-      a: number,
-      b: number,
-      y: number,
-      s: readonly [number, number, number],
-      color: number,
-      turn: number,
-    ) => {
-      const parts = [
-        piece(new THREE.BoxGeometry(...s), color, 0.92),
-        piece(
-          new THREE.BoxGeometry(s[0] + 0.004, s[1] + 0.004, 0.05),
-          0xcdb27c,
-          0.4,
-        ),
-      ];
-      return parts.map((g) => {
-        g.applyMatrix4(rot(0, turn, 0));
-        g.translate(a, y + s[1] / 2, b);
-        return g;
-      });
-    };
-    const [na, nb] = this.nook;
-    const boxes = [
-      ...carton(na - 0.3, nb + 0.12, 0, [0.6, 0.42, 0.5], 0xb58a55, 0.1),
-      ...carton(na + 0.38, nb + 0.2, 0, [0.5, 0.5, 0.42], 0xa97d4a, -0.2),
-      ...carton(na - 0.24, nb + 0.16, 0.42, [0.44, 0.3, 0.4], 0xc09a66, 0.35),
-      ...carton(na + 0.1, nb - 0.3, 0, [0.42, 0.26, 0.34], 0xb58a55, 0.6),
-    ];
     const world = (parts: THREE.BufferGeometry[]) => {
       const m = stage.shop.painted(parts);
       stage.p(0, 0, 0, m.position);
@@ -289,7 +299,6 @@ export class StreetSession implements Session {
     };
     const lines = world(chalk);
     lines.castShadow = false;
-    world(boxes);
 
     // Stumps: a drinks crate on its end with a brick on top.
     const crate: THREE.BufferGeometry[] = [];
@@ -468,35 +477,38 @@ export class StreetSession implements Session {
   private walls(f: Flight, real: boolean) {
     const { stage } = this;
     const { u, v: w, y } = stage.court;
-    if (f.y > y + WALL) {
-      if (real) {
-        const a = Math.abs(stage.a(f.x, f.z)),
-          b = Math.abs(stage.b(f.x, f.z));
-        if (a > this.half || b > this.wide) this.judge.over();
+    const a = stage.a(f.x, f.z),
+      b = stage.b(f.x, f.z),
+      h = f.y - y;
+    for (const p of this.planes) {
+      const out = a * p.a + b * p.b - p.d + f.spec.radius;
+      if (out <= 0) continue;
+      if (h > p.high || out > 0.6) {
+        // Over the fence it is gone; over the bikes nobody finds it again.
+        if (real && this.phase === 'hit' && out > 0.1) {
+          if (p.which !== 'bikes') this.judge.over();
+          else if (h < 1 && this.judge.bounces) this.judge.lost();
+          else if (h < 0.5) this.judge.over();
+        }
+        continue;
       }
-      return;
-    }
-    for (const [nx, nz, reach, across] of [
-      [u[0], u[1], this.half, false],
-      [w[0], w[1], this.wide, true],
-    ] as const) {
-      const c = stage.court.center;
-      const d = (f.x - c[0]) * nx + (f.z - c[1]) * nz;
-      const out = Math.abs(d) - (reach - f.spec.radius);
-      // Far outside: it went over and is gone.
-      if (out <= 0 || out > 0.6) continue;
-      const s = Math.sign(d);
-      f.x -= nx * s * out;
-      f.z -= nz * s * out;
+      const nx = -(u[0] * p.a + w[0] * p.b),
+        nz = -(u[1] * p.a + w[1] * p.b);
+      f.x += nx * out;
+      f.z += nz * out;
       const rolling = f.rolling;
-      const speed = f.collide(-nx * s, 0, -nz * s, 0.5, 0.25);
+      const bikes = p.which === 'bikes';
+      const speed = f.collide(nx, 0, nz, bikes ? 0.3 : 0.45, 0.25);
       f.rolling = rolling;
       if (!real || speed <= 0) continue;
-      stage.sound('ball-bounce', f, {
-        ball: 'tape',
-        surface: 'concrete',
-        strength: clamp(speed / 14, 0.1, 1),
-      });
+      if (bikes)
+        stage.sound('moto-clunk', f, { strength: clamp(speed / 12, 0.15, 1) });
+      else
+        stage.sound('ball-bounce', f, {
+          ball: 'tape',
+          surface: 'wood',
+          strength: clamp(speed / 14, 0.1, 1),
+        });
       stage.dust.puff(
         f.x,
         f.y,
@@ -508,7 +520,7 @@ export class StreetSession implements Session {
         this.ctx.random,
       );
       if (this.phase === 'hit')
-        this.judge.wall(across ? 'side' : s > 0 ? 'back' : 'far');
+        this.judge.wall(p.which === 'bikes' ? 'side' : p.which);
     }
   }
 
@@ -548,20 +560,8 @@ export class StreetSession implements Session {
     }
     this.walls(ball, true);
     if (this.phase === 'hit') {
-      const a = stage.a(ball.x, ball.z),
-        b = stage.b(ball.x, ball.z);
+      const a = stage.a(ball.x, ball.z);
       if (a < this.line && judge.bounces) judge.line();
-      const [na, nb, ha, hb] = this.nook;
-      if (
-        Math.abs(a - na) < ha &&
-        Math.abs(b - nb) < hb &&
-        ball.y - stage.court.y < 0.6 &&
-        judge.bounces
-      ) {
-        judge.lost();
-        ball.vx *= 0.1;
-        ball.vz *= 0.1;
-      }
       if (ball.speed < 0.25 && ball.rolling) judge.dead();
     }
     if (
@@ -892,7 +892,7 @@ export class StreetSession implements Session {
   hud(): MiniGameHud {
     const { score: s, level } = this;
     const rules =
-      'Wall on the full: out. Over the wall: out. One hand, one bounce: out. Past the line 1, side wall 2, lost ball 3, far wall 4.';
+      'Fence or bikes on the full: out. Over the fence: out. One hand, one bounce: out. Past the line 1, fence or bikes 2, lost behind the bikes 3, far fence 4.';
     const help =
       'Mouse or A D: where to. Left click or Space: hit hard. Right click, or Shift and Space: soft push. Early goes up, late goes aside. Esc leaves.';
     if (this.phase === 'round') {

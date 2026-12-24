@@ -11,6 +11,8 @@ type P = readonly [number, number];
 export interface Place extends Venue {
   /** World point: metres along and across from the middle, and up. */
   point(along: number, across: number, up?: number): [number, number, number];
+  /** Corners of the fence round the area, in the frame of the place: north-west first, clockwise. */
+  fence: [number, number][];
 }
 
 const made = new Map<PlaceId, Place>();
@@ -18,7 +20,7 @@ const made = new Map<PlaceId, Place>();
 export function placeOf(id: PlaceId): Place {
   const old = made.get(id);
   if (old) return old;
-  const { area, box, y, label } = games.places[id];
+  const { area, box, y, label, inset } = games.places[id];
   const polygon = campusJson.areas.find((a) => a.id === area)?.polygon as
     P[] | undefined;
   if (polygon?.length !== 4)
@@ -42,7 +44,20 @@ export function placeOf(id: PlaceId): Place {
     middle(0) + u[0] * a + v[0] * b,
     middle(1) + u[1] * a + v[1] * b,
   ];
+  const local = ([px, pz]: P): [number, number] => {
+    const dx = px - center[0],
+      dz = pz - center[1];
+    return [dx * u[0] + dz * u[1], dx * v[0] + dz * v[1]];
+  };
+  const fence = [nw, ne, se, sw].map((p, i) => {
+    const [fa, fb] = local(p);
+    return [
+      fa + (i === 0 || i === 3 ? inset : -inset),
+      fb + (i < 2 ? inset : -inset),
+    ] as [number, number];
+  });
   const place: Place = {
+    fence,
     id,
     label,
     y,

@@ -76,6 +76,41 @@
           "beside": 3.6
         }
       }
+    },
+    {
+      "id": "parkingpuzzle",
+      "title": "Free your motorbike",
+      "venue": {
+        "place": "bike-yard",
+        "confidence": "placeholder",
+        "spot": {
+          "label": "Your motorbike is boxed in",
+          "verb": "Free it",
+          "at": [-5.5, 0]
+        }
+      }
+    },
+    {
+      "id": "streetcricket",
+      "title": "Street cricket",
+      "venue": {
+        "place": "lane",
+        "confidence": "placeholder",
+        "spot": { "label": "Street cricket, tape ball", "at": [1.8, 1.6] }
+      }
+    },
+    {
+      "id": "bikerepair",
+      "title": "The bike won’t start",
+      "venue": {
+        "place": "bike-yard",
+        "confidence": "placeholder",
+        "spot": {
+          "label": "A friend’s bike won’t start",
+          "verb": "Help",
+          "at": [7.5, -1.2]
+        }
+      }
     }
   ],
   "quiz": [

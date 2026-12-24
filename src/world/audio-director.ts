@@ -108,6 +108,7 @@ const GAME_SOUNDS: Record<string, readonly Group[]> = {
   chairush: ['counter', 'cafe'],
   parkingpuzzle: ['moto'],
   bikerepair: ['moto'],
+  streetcricket: ['sports', 'moto'],
 };
 
 export function createDirector(engine: AudioEngine): Director {

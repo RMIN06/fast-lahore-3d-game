@@ -100,7 +100,7 @@ function play(
   hard: (r: () => number) => boolean,
 ) {
   const ctx = bareContext(seed);
-  ctx.venue = { ...ctx.venue, length: 21, width: 6.4 };
+  ctx.venue = { ...ctx.venue, length: 24.6, width: 6.9 };
   const s = new StreetSession(ctx),
     r = rng(seed + 100);
   let error = wrong(r);

@@ -1117,8 +1117,6 @@ function lounge(ctx: Ctx) {
     }
     gamesTable(ctx, 1.5, 3.4, 2);
     gamesTable(ctx, 1.5, -3.4, 4);
-    // The third table is the carrom table (data/minigames.json).
-    if (width > 14) gamesTable(ctx, 1.5, 6.1, 2);
   } else {
     // Two facing pairs of sofas, game tables at the far end.
     range(4).forEach((c) => {
@@ -1149,6 +1147,9 @@ function lounge(ctx: Ctx) {
   put(ctx, 'plant_pothos_pot', 0.6, edge - 0.5, 'front', { turn: 3 });
   put(ctx, 'water_cooler', 0.42, -1.9, 'front');
   put(ctx, 'bin_blue', 0.5, -2.7, 'front');
+  // The carrom table (data/minigames.json). It comes last, so that everything
+  // else in the room stands where it stood before.
+  if (depth < 6.5 && width > 14) gamesTable(ctx, 1.5, 6.1, 2);
 }
 
 /** Girls prayer area 1: two short rows of mats behind boards in a corner of their common room. */

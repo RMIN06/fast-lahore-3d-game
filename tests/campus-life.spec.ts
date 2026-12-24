@@ -1,0 +1,154 @@
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { solve, readPuzzle } from '../src/minigames/parkingpuzzle/rules';
+import { goToPlace, startNewGame } from './helpers';
+
+// Carrom, chai rush, the parking puzzle, street cricket and the bike that will
+// not start: each opens from the phone, is played a little with the real keys,
+// and leaves nothing behind.
+
+test.use({ viewport: { width: 1000, height: 600 } });
+
+async function play(page: Page, id: string, mode: string) {
+  await page.keyboard.press('KeyP');
+  const phone = page.getByRole('dialog', { name: 'Phone' });
+  await phone.getByRole('tab', { name: 'Games' }).click();
+  const button = phone.getByTestId(`play-${id}-${mode}`);
+  await expect(button).toBeEnabled();
+  await page.waitForTimeout(300);
+  await button.click();
+  await expect(phone).toBeHidden();
+  await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
+  await expect(page.getByTestId('minigame-hud')).toBeVisible();
+  // The game itself is downloaded now.
+  await expect(page.getByTestId('minigame-hud')).not.toContainText(
+    'One moment',
+    { timeout: 30_000 },
+  );
+}
+async function leave(page: Page, id: string) {
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('mg-last')).toHaveText(`${id}:exited`);
+  await expect(page.getByTestId('mg-leaks')).toHaveText(
+    'bodies 0 colliders 0 objects 0',
+  );
+  await expect(page.getByTestId('minigame-hud')).toBeHidden();
+  const result = page.getByTestId('mg-result');
+  if (await result.isVisible())
+    await result.getByRole('button', { name: 'Close' }).click();
+}
+const state = async (page: Page) =>
+  ((await page.getByTestId('minigame-hud').getAttribute('data-state')) ??
+    '') as string;
+const part = async (page: Page, i: number) => (await state(page)).split('|')[i];
+
+async function begin(page: Page) {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await startNewGame(page);
+  return errors;
+}
+
+test('carrom and chai rush', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors = await begin(page);
+  await goToPlace(page, 'space:A-G-STUDENTCENTRE');
+  await play(page, 'carrom', 'easy');
+  await expect.poll(() => part(page, 0)).toBe('aim');
+  await page.keyboard.down('Space');
+  await page.waitForTimeout(700);
+  await page.keyboard.up('Space');
+  await expect.poll(() => part(page, 0)).not.toBe('aim');
+  // The coins come to rest and somebody plays on.
+  await expect
+    .poll(() => part(page, 0), { timeout: 40_000 })
+    .toMatch(/aim|think|show/);
+  await leave(page, 'carrom');
+
+  await goToPlace(page, 'space:F-G-CAFE');
+  await play(page, 'chairush', 'calm');
+  await page.keyboard.press('Digit1');
+  await expect.poll(() => part(page, 0)).toBe('open');
+  for (const k of ['KeyQ', 'KeyW', 'KeyE', 'KeyR']) {
+    await page.keyboard.press(k);
+    await page.waitForTimeout(150);
+  }
+  await expect(page.getByTestId('minigame-hud')).toContainText(/boils/, {
+    timeout: 20_000,
+  });
+  await page.keyboard.press('KeyR');
+  await expect.poll(() => state(page)).toContain('chai');
+  await leave(page, 'chairush');
+  expect(errors).toEqual([]);
+});
+
+test('the three games in the bike yard', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errors = await begin(page);
+  await goToPlace(page, 'area:bike-parking');
+
+  // The first yard, solved with the keyboard only.
+  await play(page, 'parkingpuzzle', 'first');
+  await expect.poll(() => part(page, 0)).toBe('play');
+  const { default: data } = await import(
+    '../data/details/parking-levels.json',
+    { with: { type: 'json' } }
+  );
+  const puzzle = readPuzzle(data.levels[0]!.yard);
+  const at = [...puzzle.start];
+  for (const { vehicle, to } of solve(puzzle)!) {
+    for (let i = 0; i < 20 && Number(await part(page, 4)) !== vehicle; i += 1) {
+      await page.keyboard.press('KeyE');
+      await page.waitForTimeout(80);
+    }
+    const by = to - at[vehicle]!;
+    const key = puzzle.vehicles[vehicle]!.flat
+      ? by > 0
+        ? 'ArrowRight'
+        : 'ArrowLeft'
+      : by > 0
+        ? 'ArrowDown'
+        : 'ArrowUp';
+    for (let i = 0; i < Math.abs(by); i += 1) {
+      await page.keyboard.press(key);
+      await page.waitForTimeout(120);
+    }
+    at[vehicle] = to;
+  }
+  await expect.poll(() => part(page, 0), { timeout: 15_000 }).toBe('won');
+  await expect(page.getByTestId('mg-question')).toContainText(
+    'Nobody can do it in fewer',
+  );
+  await leave(page, 'parkingpuzzle');
+
+  await play(page, 'streetcricket', 'three');
+  await expect(page.getByTestId('mg-question')).toContainText('Make 8');
+  await page.keyboard.press('Digit1');
+  await expect(page.getByTestId('mg-status')).toContainText('balls left');
+  // A ball nobody plays at is a dot ball or bowled; either way it is called.
+  await expect(page.getByTestId('mg-status')).toContainText('7 balls left', {
+    timeout: 25_000,
+  });
+  await leave(page, 'streetcricket');
+
+  // Bilal's tap: look, open, kick, first gear.
+  await play(page, 'bikerepair', 'friends');
+  await page.keyboard.press('Digit1');
+  await expect.poll(() => part(page, 0)).toBe('work');
+  await page.keyboard.press('KeyT');
+  await expect(page.getByTestId('mg-status')).toContainText('across the pipe');
+  await page.keyboard.press('KeyT');
+  await expect.poll(() => part(page, 5)).toBe('');
+  for (let i = 0; i < 3 && (await part(page, 4)) !== 'true'; i += 1) {
+    await page.keyboard.press('KeyK');
+    await page.waitForTimeout(2200);
+  }
+  await page.keyboard.press('KeyG');
+  await expect.poll(() => part(page, 0), { timeout: 15_000 }).toBe('end');
+  await expect(page.getByTestId('mg-question')).toContainText(
+    'The fuel tap was shut',
+  );
+  await leave(page, 'bikerepair');
+  expect(errors).toEqual([]);
+});
