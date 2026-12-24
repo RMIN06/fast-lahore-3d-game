@@ -149,8 +149,8 @@ def laugh(c, k, hz=4.2, body=1.0, jaw=11.0):
     eyes_smile(c, k)
 
 
-def keep(name, c, fps=20):
-    """One-shots need fewer pictures than thirty a second."""
+def keep(name, c, fps=15):
+    """One-shots need fewer pictures than thirty a second. (Open hands keep one shape in a clip: that saves a third.)"""
     CLIPS[name] = thin(c, fps) if fps < 30 else c
 
 
@@ -166,7 +166,7 @@ at = np.stack([-0.335 + 0.035 * swing, np.full(len(t), -0.27), 1.40 - 0.006 * sw
 hand(c, "r", [(0.02, None), (0.26, at, (-0.12, -0.12, 1), (0.1, -1, -0.05), (-0.45, 0.35, -0.85)),
               (0.68, at, (-0.12, -0.12, 1), (0.1, -1, -0.05), (-0.45, 0.35, -0.85)), (0.98, None)])
 turn(c, "hand_r", qaxis(FWD, np.radians(-11) * swing))
-finger_pose(c, "r", (8, 10, 6), (4, 6, 0), bump(t, 0.05, 0.25, 0.7, 0.95))
+finger_pose(c, "r", (8, 10, 6), (4, 6, 0))
 keep("WaveNear", c)
 
 # Big and far: the whole arm over the head, the weight goes to the other leg.
@@ -180,7 +180,7 @@ high = ((-0.08, -0.12, 1), (0.05, -1, -0.1), (-0.9, 0.15, -0.25))
 hand(c, "r", [(0.02, None), (0.12, (-0.40, -0.30, 1.25), (-0.2, -0.5, 1), (0.2, -1, -0.2), (-0.7, 0.4, -0.6)), (0.28, at, *high), (0.72, at, *high),
               (0.86, (-0.40, -0.30, 1.25), (-0.2, -0.5, 1), (0.2, -1, -0.2), (-0.7, 0.4, -0.6)), (0.98, None)])
 turn(c, "hand_r", qaxis(FWD, np.radians(-14) * swing))
-finger_pose(c, "r", (3, 5, 3), (0, 4, 0), bump(t, 0.05, 0.25, 0.75, 0.95))
+finger_pose(c, "r", (3, 5, 3), (0, 4, 0))
 keep("WaveFar", c)
 
 # The hand on the heart with a slight bow of the head: salam without shaking hands.
@@ -189,7 +189,7 @@ pitch(c, {"spine_02": 2, "spine_03": 4, "neck_01": 6, "head": 8}, bump(t, 0.2, 0
 heart = on(c, "spine_03", front(0.035, 1.27))
 flat = ((0.92, -0.12, 0.34), (0.1, 1, 0), (-0.75, -0.25, -0.6))
 hand(c, "r", [(0.03, None), (0.34, heart, *flat), (0.68, heart, *flat), (0.98, None)])
-finger_pose(c, "r", (4, 8, 6), (4, 0, 0), bump(t, 0.05, 0.3, 0.75, 0.95))
+finger_pose(c, "r", (4, 8, 6), (4, 0, 0))
 keep("Heart", c)
 
 # A plain nod, with a trace of the chest in it.
@@ -215,7 +215,7 @@ yaw(c, {"spine_02": 3, "spine_03": 4, "neck_01": -4, "head": -3}, hold)
 mid = np.stack([np.full(len(t), -0.004), np.full(len(t), -APART / 2), 1.02 + shaking(t, 3.0, 0.95, 2.0, 2.7, 0.024)], 1)
 grip = ((0.10, -1, 0.02), (1, 0.05, -0.05), SIDE)
 hand(c, "r", [(0.05, None), (0.30, mid, *grip), (0.68, mid, *grip), (0.96, None)])
-finger_pose(c, "r", (24, 26, 14), (12, 14, 0), bump(t, 0.24, 0.34, 0.62, 0.72))
+finger_pose(c, "r", (34, 40, 24), (14, 16, 0), bump(t, 0.24, 0.34, 0.62, 0.72))
 keep("Shake", c)
 
 # Warm: the left hand closes over the other's hand, head and back bow a little longer.
@@ -227,8 +227,8 @@ mid = np.stack([np.full(len(t), -0.004), np.full(len(t), -APART / 2), 1.02 + sha
 hand(c, "r", [(0.04, None), (0.24, mid, *grip), (0.76, mid, *grip), (0.97, None)])
 over = mid + np.array([0.058, -0.045, 0.012])
 hand(c, "l", [(0.14, None), (0.36, over, (-0.22, -1, -0.12), (-1, 0.1, -0.15), (0.5, 0.55, -0.75)), (0.70, over, (-0.22, -1, -0.12), (-1, 0.1, -0.15), (0.5, 0.55, -0.75)), (0.92, None)])
-finger_pose(c, "r", (24, 26, 14), (12, 14, 0), bump(t, 0.2, 0.28, 0.72, 0.8))
-finger_pose(c, "l", (20, 20, 10), (6, 8, 0), bump(t, 0.3, 0.38, 0.68, 0.76))
+finger_pose(c, "r", (34, 40, 24), (14, 16, 0), bump(t, 0.2, 0.28, 0.72, 0.8))
+finger_pose(c, "l", (24, 28, 16), (8, 8, 0))
 keep("ShakeWarm", c)
 
 # Young friends: the hands clap together, half a step in, a pat on the shoulder.
@@ -244,8 +244,8 @@ pat = np.sin(2 * np.pi * 3.2 * 3.4 * t) * bump(t, 0.44, 0.47, 0.6, 0.63)
 shoulder = np.stack([0.315 + 0.02 * pat, np.full(len(t), -0.70), 1.345 + 0.03 * np.maximum(pat, 0)], 1)
 pose_l = ((-0.12, -0.95, 0.25), (-0.85, 0.2, -0.45), (0.75, 0.2, -0.5))
 hand(c, "l", [(0.20, None), (0.42, shoulder, *pose_l), (0.63, shoulder, *pose_l), (0.90, None)])
-finger_pose(c, "r", (30, 32, 18), (14, 16, 0), bump(t, 0.19, 0.27, 0.66, 0.74))
-finger_pose(c, "l", (8, 10, 6), (2, 4, 0), bump(t, 0.3, 0.4, 0.66, 0.8))
+finger_pose(c, "r", (36, 42, 24), (14, 16, 0), bump(t, 0.19, 0.27, 0.66, 0.74))
+finger_pose(c, "l", (8, 10, 6), (2, 4, 0))
 eyes_smile(c, bump(t, 0.1, 0.3, 0.7, 0.95))
 keep("Clap", c)
 
@@ -256,7 +256,7 @@ k = bump(t, 0.06, 0.2, 0.5, 0.9)
 pitch(c, {"spine_03": 3, "neck_01": 5, "head": 4}, bump(t, 0.08, 0.3, 0.45, 0.85))
 tilt(c, {"head": 5}, k)
 laugh(c, k, 4.6, 0.75, 7)
-keep("Giggle", c, 24)
+keep("Giggle", c, 19)
 
 # From the belly: back first, then bent over it, one hand on the belly; the shoulders go up and down.
 c, t = once(4.0, 222, -0.5)
@@ -270,8 +270,8 @@ plant_feet(c)
 belly = on(c, "spine_01", front(-0.03, 1.07, 0.045)) + np.stack([0 * t, -0.006 * k * beat, 0 * t], 1)
 rest_on = ((0.92, -0.18, -0.12), (0.05, 1, 0), (-0.8, 0.05, -0.55))
 hand(c, "r", [(0.08, None), (0.30, belly, *rest_on), (0.74, belly, *rest_on), (0.98, None)])
-finger_pose(c, "r", (6, 10, 8), (4, 0, 0), bump(t, 0.1, 0.28, 0.76, 0.95))
-keep("Belly", c, 24)
+finger_pose(c, "r", (6, 10, 8), (4, 0, 0))
+keep("Belly", c, 19)
 
 # Laughing behind the hand, turned a little aside.
 c, t = once(3.0, 223, 0.6)
@@ -279,11 +279,11 @@ k = bump(t, 0.06, 0.2, 0.6, 0.92)
 pitch(c, {"spine_03": 4, "neck_01": 6, "head": 5}, bump(t, 0.08, 0.28, 0.6, 0.92))
 yaw(c, {"neck_01": 6, "head": 7}, bump(t, 0.12, 0.36, 0.56, 0.9))
 laugh(c, k, 4.4, 0.8, 6)
-lips = on(c, "head", REF[I["jaw"]] * [1, 0, 1] + np.array([-0.012, REF[I["eye_l"], 1] - 0.052, -0.035]))
-cover = ((0.80, 0.05, 0.60), (0.12, 1, 0.05), (-0.55, -0.35, -0.8))
+lips = on(c, "head", REF[I["jaw"]] * [1, 0, 1] + np.array([-0.012, REF[I["eye_l"], 1] - 0.052, -0.06]))
+cover = ((0.93, 0.05, 0.30), (0.12, 1, 0.05), (-0.55, -0.35, -0.8))
 hand(c, "r", [(0.05, None), (0.26, lips, *cover), (0.66, lips, *cover), (0.97, None)])
-finger_pose(c, "r", (10, 14, 10), (8, 0, 0), bump(t, 0.08, 0.24, 0.7, 0.92))
-keep("LaughHand", c, 24)
+finger_pose(c, "r", (10, 14, 10), (8, 0, 0))
+keep("LaughHand", c, 19)
 
 # Laughing, half a step in and a slap on the friend's shoulder.
 c, t = once(3.2, 224, 0.0, 1)
@@ -297,8 +297,8 @@ hits = np.abs(np.sin(np.pi * 2.6 * (3.2 * t - 1.02))) * bump(t, 0.30, 0.33, 0.5,
 on_it = np.stack([-0.215 - 0.05 * hits, -0.86 + 0.05 * hits, 1.43 + 0.10 * hits], 1)
 slap = ((0.30, -0.92, 0.10), (0.45, -0.25, -0.85), (-0.85, 0.1, -0.2))
 hand(c, "r", [(0.04, None), (0.20, (-0.42, -0.45, 1.50), (-0.05, -0.7, 0.7), (0.4, -0.8, -0.3), (-0.8, 0.3, -0.5)), (0.31, on_it, *slap), (0.56, on_it, *slap), (0.90, None)], 0.08)
-finger_pose(c, "r", (6, 8, 5), (2, 4, 0), bump(t, 0.08, 0.2, 0.62, 0.85))
-keep("Slap", c, 24)
+finger_pose(c, "r", (6, 8, 5), (2, 4, 0))
+keep("Slap", c, 19)
 
 # On a chair: a laugh that rocks back and forth.
 c = sitting(seconds=2.7)
@@ -308,7 +308,7 @@ k = bump(t, 0.05, 0.18, 0.58, 0.93)
 pitch(c, {"spine_01": -3, "spine_02": -3, "neck_01": -4, "head": -5}, bump(t, 0.05, 0.22, 0.28, 0.5))
 pitch(c, {"spine_01": 5, "spine_02": 5, "spine_03": 4, "neck_01": 3}, bump(t, 0.32, 0.55, 0.6, 0.95))
 laugh(c, k, 4.1, 1.0, 10)
-keep("SitLaugh", c, 24)
+keep("SitLaugh", c, 19)
 
 # ---------------------------------------------------------------- talking in a group: loops
 UPWARD = (0, -0.35, 1)
@@ -389,12 +389,12 @@ t = np.linspace(0, 1, len(c))
 for a, deg in ((0.30, 6), (0.72, 5)):
     pitch(c, {"neck_01": deg * 0.4, "head": deg * 0.6}, bump(t, a - 0.05, a, a, a + 0.06))
 pitch(c, {"spine_02": -2, "spine_03": -1}, np.ones(len(t)))
-arm_l = on(c, "spine_03", (0.185, -0.155, 1.205))
-arm_r = on(c, "spine_03", (-0.215, -0.185, 1.235))
+arm_l = on(c, "spine_03", (0.172, -0.155, 1.205))
+arm_r = on(c, "spine_03", (-0.198, -0.185, 1.235))
 hand(c, "r", still(arm_l, (0.97, 0.12, 0.10), (0.05, 1, 0), (-0.55, -0.35, -0.8)), loop=True)
 hand(c, "l", still(arm_r, (-0.93, 0.28, 0.16), (0.15, 1, 0.1), (0.55, -0.55, -0.75)), loop=True)
-finger_pose(c, "r", (10, 14, 10), (6, 0, 0))
-finger_pose(c, "l", (16, 20, 12), (6, 0, 0))
+finger_pose(c, "r", (34, 44, 26), (8, 6, 0))
+finger_pose(c, "l", (36, 44, 26), (8, 6, 0))
 CLIPS["Folded"] = c
 
 # Showing the way: a look, the arm goes out with it, twice, and back to the one who asked.
@@ -413,6 +413,25 @@ straight = c.D[:, [I["hand_r"]]]
 finger_pose(c, "r", (55, 65, 35), (22, 20, 0), k)
 c.D[:, [I[f"index_0{j}_r"] for j in (1, 2, 3)]] = qslerp(index, np.broadcast_to(straight, index.shape), np.repeat(k[:, None], 3, 1))
 keep("Point", c)
+
+
+def close_fingers(c, k=0.8):
+    """The resting hands of the bodies spread their fingers; bring them side by side."""
+    for s in "lr":
+        F = palm(REF, s)
+        out = qrot(c.D[:, I[f"hand_{s}"]], F[:, 2])
+        for f in FINGERS:
+            if f == "thumb":
+                continue
+            d = REF[I[f"{f}_02_{s}"]] - REF[I[f"{f}_01_{s}"]]
+            wide = np.arctan2(d @ F[:, 1], d @ F[:, 0])
+            for j in (1, 2, 3):
+                b = I[f"{f}_0{j}_{s}"]
+                c.D[:, b] = qmul(qaxis(out, np.full(len(c), -k * wide)), c.D[:, b])
+
+
+for name, clip in CLIPS.items():
+    close_fingers(clip, 0.5 if name.startswith("Wave") else 0.85)
 
 LOOPS = {"Explain", "ExplainOne", "Listen", "Folded"}
 finish("social", CLIPS, slow=LOOPS, pairs={"Shake": ("Shake", APART), "ShakeWarm": ("ShakeWarm", APART), "Clap": ("Clap", APART), "Slap": ("Giggle", APART)})

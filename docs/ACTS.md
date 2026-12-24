@@ -43,6 +43,8 @@ On the real bodies: `/src/dev/people/index.html?ids=student_m1,student_f4&act=so
 
 `from`/`until` are seconds of the clip; without them the thing is there all the time. `held` may be a list. `talk: true` moves the mouth. The pack is fetched when one of its acts is first wanted; until then, or if it fails, people go on as before.
 
+`meet` leads a hand to somebody else: to the point half way between the two (`to: 'middle'`, a handshake) or to the shoulder of the other one, between two seconds of the clip. The palms then meet whatever the two bodies measure and however far apart they stand (0.8 to 1.15 m is tested), and the taller one bends. The picker names the other one: `{ act: 'social.shake', with: friend.id, ... }`. With `to: 'belly'` a hand on one's own belly moves out as far as that belly is bigger; no partner is needed. See `src/realism/people-meet.ts`.
+
 ## 3. A picker
 
 Asked four times a second for every drawn person who stands or sits still, in the order photo, social, cafe, study. The first answer counts; `undefined` leaves talk, phone or idling.
@@ -64,7 +66,7 @@ export const social: Picker = (ctx) => {
 - `start` is on `ctx.clock`. Give people who turn first (`yaw`) about a second. Without `start` each one runs on their own time, not in step with others.
 - `yaw` turns only people who stand; `yaw` alone, without an act, is fine. `eyes: null` leaves the head to the clip (reading, writing); `eyes: [x, y, z]` looks there.
 - Pickers are plain functions: no state, no `Math.random`; vary with `ctx.habit`, `ctx.clock`, `momentOf(...).chance`.
-- `ctx.sinceTalk` is set by `playerTalkedTo(id)` of `src/state/acts-store.ts`.
+- `ctx.sinceTalk` is set by `playerTalkedTo(id)` of `src/state/acts-store.ts`; every dialogue calls it for whoever stands nearest (`playerTalksAt`).
 
 ## 4. A thing in the hand
 
