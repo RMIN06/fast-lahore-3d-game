@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import fontFile from './font/amiri-quran.woff';
 
 /** An answer that is on its way, here, or did not come. */
 export type Answer<T> =
@@ -34,8 +35,16 @@ export function useAnswer<T>(
   };
 }
 
-/** The Arabic typeface; a text in a stand-in could lose its marks, so the apps wait for it. */
+/**
+ * The Arabic typeface; a text in a stand-in could lose its marks, so the apps wait for
+ * it. The browser asks only once for a typeface of the style sheet, so after a failed
+ * download it is asked for here.
+ */
 export const arabicFont = async () => {
-  const faces = await document.fonts.load('24px "Amiri Quran"', '\u0628');
-  if (!faces.length) throw new Error('The Arabic typeface did not arrive');
+  const wanted = () => document.fonts.load('24px "Amiri Quran"', '\u0628');
+  const faces = await wanted().catch(() => []);
+  if (faces.some((f) => f.status === 'loaded')) return;
+  const again = new FontFace('Amiri Quran', `url(${fontFile})`);
+  await again.load();
+  document.fonts.add(again);
 };
