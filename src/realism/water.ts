@@ -15,17 +15,22 @@ function ripples(size = 256): THREE.DataTexture {
       i * 1.9,
       1 / (1 + (i % 7)),
     ]);
+  // The pattern repeats after `size` points, so every wave has only that many heights.
+  const heights = waves.map(([, , ph, a]) =>
+    Float64Array.from(
+      { length: size },
+      (_, i) => Math.cos((i / size) * Math.PI * 2 + ph!) * a!,
+    ),
+  );
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
       let dx = 0,
         dy = 0;
-      for (const [kx, ky, ph, a] of waves as [
-        number,
-        number,
-        number,
-        number,
-      ][]) {
-        const c = Math.cos(((x * kx + y * ky) / size) * Math.PI * 2 + ph) * a;
+      for (let w = 0; w < waves.length; w++) {
+        const kx = waves[w]![0]!,
+          ky = waves[w]![1]!,
+          at = (((x * kx + y * ky) % size) + size) % size,
+          c = heights[w]![at]!;
         dx += c * kx * 0.02;
         dy += c * ky * 0.02;
       }

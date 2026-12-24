@@ -174,6 +174,8 @@ export interface Levels {
   outside: number;
   /** Lamp light for people and furniture (hemisphere light intensity). */
   fill: number;
+  /** 1 by day, 0 at night. */
+  daytime: number;
 }
 
 /**
@@ -198,7 +200,17 @@ export function roomLevels(
     direction: look.direction,
     outside: steady,
     fill: (1.5 * lamps + 0.8 * look.day) * steady,
+    daytime: look.day,
   };
+}
+
+/**
+ * How bright a hall looks to somebody outside, 0..1. By day eyes are set to the sun, so what
+ * lies behind an open door is dark and only clears up in the last metres before the door.
+ */
+export function seenFromOutside(distance: number, daytime: number): number {
+  const t = Math.min(1, Math.max(0, (distance - 1.5) / 7));
+  return 1 - 0.65 * daytime * t * t * (3 - 2 * t);
 }
 
 const key = (r: Rect) =>

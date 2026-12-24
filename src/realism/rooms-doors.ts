@@ -47,8 +47,27 @@ export function seesHall(
   return false;
 }
 
-/** Halls that show right now; written by Interiors, read by Fixtures. `version` goes up on every change. */
-export const halls = { seen: new Set<string>(), version: 0 };
+/** Ids of the doors that hang in a glass front (`front` of a hall structure); their leaves are glass too. */
+export const glassDoors = (
+  layouts: readonly Pick<InteriorLayout, 'floors' | 'screens'>[],
+): Set<string> =>
+  new Set(
+    layouts.flatMap((l) =>
+      l.floors
+        .filter((f) => l.screens.some((s) => s.floorId === f.floorId))
+        .flatMap((f) => f.rooms.slice(0, 1).map((r) => `door:${r.spaceId}`)),
+    ),
+  );
+
+/**
+ * Halls that show right now; written by Interiors, read by Fixtures. `version` goes up on every change.
+ * `light` = share of their light that reaches the viewer's eye (seenFromOutside), a uniform of what stands in them.
+ */
+export const halls = {
+  seen: new Set<string>(),
+  version: 0,
+  light: { value: 1 },
+};
 
 export function setHallSeen(id: string, seen: boolean): void {
   if (halls.seen.has(id) === seen) return;

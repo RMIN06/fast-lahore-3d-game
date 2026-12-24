@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import type { PerspectiveCamera } from 'three';
+import { curtainOpen } from '../state/curtain';
 import { useAppStore } from '../state/app-store';
 import { usePlayerStore } from '../state/player-store';
 import { useSceneStore } from '../state/scene-store';
@@ -81,7 +82,7 @@ export function QualityDriver() {
     // Browsers slow a covered or unfocused window down to about 2 FPS. That says
     // nothing about this computer.
     if (document.hidden || !document.hasFocus()) return governor.pause(2500);
-    if (!useSceneStore.getState().worldReady) return governor.pause(3000);
+    if (!curtainOpen()) return governor.pause(3000);
     const next = governor.sample(delta * 1000);
     if (next === undefined) return;
     // The film's shaders are built in the background: measure after that.

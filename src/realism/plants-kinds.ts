@@ -303,6 +303,31 @@ function trunk(
   return axis;
 }
 
+/** Points and directions along a frond that leaves at `elev` and bends down by `droop` radians. */
+function midrib(
+  from: V3,
+  az: number,
+  elev: number,
+  len: number,
+  droop: number,
+  segs: number,
+): { path: V3[]; dirs: V3[] } {
+  const path = [from.clone()],
+    dirs: V3[] = [],
+    p = from.clone();
+  for (let i = 0; i <= segs; i++) {
+    const e = elev - droop * (i / segs) ** 1.35,
+      d = v3(
+        Math.cos(az) * Math.cos(e),
+        Math.sin(e),
+        Math.sin(az) * Math.cos(e),
+      );
+    dirs.push(d);
+    if (i < segs) path.push(p.addScaledVector(d, len / segs).clone());
+  }
+  return { path, dirs };
+}
+
 /** A pinnate frond. The leaflet tile repeats every `rep` metres. */
 function frond(
   m: Mesher,
@@ -331,19 +356,7 @@ function frond(
       loose = false,
       bare = 0,
     } = o,
-    path = [from.clone()],
-    dirs: V3[] = [],
-    p = from.clone();
-  for (let i = 0; i <= segs; i++) {
-    const e = elev - droop * (i / segs) ** 1.35,
-      d = v3(
-        Math.cos(az) * Math.cos(e),
-        Math.sin(e),
-        Math.sin(az) * Math.cos(e),
-      );
-    dirs.push(d);
-    if (i < segs) path.push(p.addScaledVector(d, len / segs).clone());
-  }
+    { path, dirs } = midrib(from, az, elev, len, droop, segs);
   const side = v3(-Math.sin(az), 0, Math.cos(az)),
     twist = m.span(-0.25, 0.25),
     v0 = m.span(0, 1);
@@ -383,6 +396,71 @@ function frond(
       });
       m.grid(rows, { ...look, sway: look.sway ?? 0.05 }, loose);
     }
+}
+
+/**
+ * A foxtail frond: leaflets stand out all round the midrib, like a bottle brush. `rows` flat rows
+ * wind a little round it, so none shows as a plane, and the end stays a blunt bushy tail.
+ */
+function brush(
+  m: Mesher,
+  from: V3,
+  az: number,
+  elev: number,
+  len: number,
+  droop: number,
+  wide: number,
+  segs: number,
+  rows: number,
+  look: Look,
+  age: number,
+): void {
+  const { path, dirs } = midrib(from, az, elev, len, droop, segs),
+    rep = 0.65,
+    side = v3(-Math.sin(az), 0, Math.cos(az)),
+    front = v3(Math.cos(az), 0, Math.sin(az)),
+    turn = m.span(0, TAU);
+  for (let k = 0; k < rows; k++) {
+    const v0 = m.span(0, 1);
+    m.grid(
+      path.map((q, i) => {
+        const t = i / segs,
+          a = turn + (k / rows) * TAU + 0.6 * t,
+          out = side
+            .clone()
+            .multiplyScalar(Math.cos(a))
+            .addScaledVector(v3().crossVectors(side, dirs[i]!), Math.sin(a)),
+          w =
+            wide * smooth(0.05, 0.28, t) * mix(1, 0.5, smooth(0.72, 1, t)) +
+            0.016,
+          // The last leaflets point forward past the midrib instead of being cut off square.
+          tip = w * smooth(0.6, 1, t);
+        // Lit like a round tail: bright on top, dark below and at the midrib.
+        const n = out
+            .clone()
+            .multiplyScalar(0.75)
+            .addScaledVector(UP, 0.55)
+            .addScaledVector(front, 0.2)
+            .normalize(),
+          open =
+            age *
+            mix(0.5, 1, smooth(0, 0.3, t)) *
+            mix(0.6, 1, out.y * 0.5 + 0.5),
+          v = v0 + (t * len) / rep;
+        return [
+          { p: q, n, u: 0.004, v, open: open * 0.62 },
+          {
+            p: q.clone().addScaledVector(out, w).addScaledVector(dirs[i]!, tip),
+            n,
+            u: 0.99,
+            v: v + tip / rep,
+            open,
+          },
+        ];
+      }),
+      look,
+    );
+  }
 }
 
 /** A stiff fan leaf around `hub`, facing `n`, pointing along `d`. */
@@ -526,7 +604,7 @@ const bark = (tint: RGB = WHITE, tile = 'bark'): Look => ({
   kind: WOOD,
 });
 
-/** Clipped hedge module: a leafy box with loose leaves on its skin. */
+/** Clipped hedge module: a leafy box with loose leaves (tint `loose`) on its skin. */
 function hedge(
   m: Mesher,
   lod: number,
@@ -536,6 +614,7 @@ function hedge(
   sprig: string,
   tint: RGB,
   top: RGB,
+  loose = tint,
 ): void {
   const w = 1,
     y0 = 0,
@@ -607,7 +686,7 @@ function hedge(
     m,
     64,
     [0.17, 0.26],
-    L(sprig, tint, 0.012),
+    L(sprig, loose, 0.012),
     () => {
       const x = m.span(-0.5, 0.5) * w;
       if (m.rnd() < roof)
@@ -706,9 +785,17 @@ function drum(
     size?: readonly [number, number];
     hang?: number;
     tilt?: number;
+    /** Above 1 the side stays narrow and opens near the top, like a vase. */
+    flare?: number;
   } = {},
 ): void {
-  const { square = 0, size = [0.17, 0.26], hang = 0, tilt = 0.55 } = o,
+  const {
+      square = 0,
+      size = [0.17, 0.26],
+      hang = 0,
+      tilt = 0.55,
+      flare = 1,
+    } = o,
     round = (a: number) =>
       1 /
       (Math.abs(Math.cos(a)) ** (2 + square * 5) +
@@ -717,7 +804,7 @@ function drum(
   const open = (y: number) =>
       mix(0.3, 1, smooth(y0 - 0.1, mix(y0, y1, 0.8), y)),
     sides = 12,
-    at = (a: number, t: number) => mix(r0, r1, t) * round(a);
+    at = (a: number, t: number) => mix(r0, r1, t ** flare) * round(a);
   m.grid(
     [0, 0.33, 0.66, 1].map((t) =>
       Array.from({ length: sides + 1 }, (_, k) => {
@@ -931,6 +1018,59 @@ export const SPECIES: Record<PlantKind, Species> = {
       });
     },
   },
+  // Alstonia along the road: the same leaves on a taller bare stem, so the lanterns stand clear below the crown.
+  avenue: {
+    variants: 2,
+    near: 27,
+    mid: 64,
+    gone: 900,
+    size: [0.84, 1.16],
+    crown: [0.62, 0.36],
+    views: 8,
+    pixels: 208,
+    build(m, lod, variant) {
+      const c = v3(0, 7.7, 0),
+        r = v3(4.6, 4.1, 4.6),
+        slim = bark([0.85, 0.82, 0.78]),
+        axis = trunk(m, 5, variant ? 0.17 : 0.2, 0.02, slim, lod ? 6 : 9),
+        dark = crownShade(c, r, 0, 0.3);
+      if (variant)
+        m.tube(
+          [
+            v3(0.2, -0.15, 0.1),
+            v3(0.3, 0.6, 0.16),
+            v3(0.42, 2.6, 0.2),
+            v3(0.75, 5.6, 0.34),
+          ],
+          [0.22, 0.15, 0.13, 0.09],
+          lod ? 6 : 8,
+          slim,
+          2,
+          0.5,
+        );
+      const clumps = dome(m, 70, c, r, 0.42, [0.9, 1.25], [0.6, 0.94], 0.08);
+      limbs(
+        m,
+        axis,
+        0.25,
+        clumps,
+        6,
+        bark([0.8, 0.77, 0.72]),
+        lod,
+        (p) => dark.open(p) * 0.8,
+      );
+      foliage(m, clumps, {
+        look: L('whorl', [1.02, 1.04, 1], 0.07),
+        count: lod ? 300 : 1120,
+        size: lod ? [1.7, 2.2] : [1.05, 1.45],
+        squash: 0.52,
+        hang: 0.75,
+        centre: c,
+        rad: r,
+        vary: 0.18,
+      });
+    },
+  },
   // Mango: broad dark dome almost down to head height, long hanging leaves.
   mango: {
     variants: 2,
@@ -969,7 +1109,7 @@ export const SPECIES: Record<PlantKind, Species> = {
       });
     },
   },
-  // Chir pine: bare orange-brown trunk, upswept branches ending in mops of long needles.
+  // Chir pine: slim grey-brown trunk, upswept branches ending in soft, dull olive mops of long needles.
   pine: {
     variants: 2,
     near: 27,
@@ -990,17 +1130,17 @@ export const SPECIES: Record<PlantKind, Species> = {
         ];
       m.tube(
         axis,
-        [0.33, 0.24, 0.2, 0.14, 0.035],
+        [0.23, 0.17, 0.14, 0.1, 0.03],
         lod ? 6 : 9,
-        bark(WHITE, 'barkpine'),
-        2,
-        0.55,
+        bark([0.58, 0.76, 0.98], 'barkpine'),
+        3,
+        1.2,
         (p) => mix(1, 0.5, smooth(4, 7, p.y)),
       );
       const c = v3(0, 8.6, 0),
         r = v3(3.4, 4.6, 3.4),
-        sh = crownShade(c, r, 0.3, 0.4),
-        twig = bark([0.75, 0.68, 0.6], 'barkpine');
+        sh = crownShade(c, r, 0.3, 0.24),
+        twig = bark([0.44, 0.58, 0.74], 'barkpine');
       const tuft = (p: V3, d: V3, s: number, k: number) => {
         const a = v3()
             .crossVectors(d, Math.abs(d.y) > 0.9 ? v3(1, 0, 0) : UP)
@@ -1018,7 +1158,7 @@ export const SPECIES: Record<PlantKind, Species> = {
               .addScaledVector(UP, 0.25)
               .normalize(),
           open: (q) =>
-            sh.open(q) * mix(0.5, 1, smooth(-0.4, 0.45, (q.y - mid.y) / s)),
+            sh.open(q) * mix(0.4, 1, smooth(-0.4, 0.45, (q.y - mid.y) / s)),
         };
         for (const [x, j] of (lod
           ? [[m.rnd() < 0.35 ? a : b, 1]]
@@ -1030,7 +1170,7 @@ export const SPECIES: Record<PlantKind, Species> = {
             mid,
             x.clone().multiplyScalar(s * 0.52),
             h,
-            { ...L('needles', [k * 1.05, k * 1.05, k], 0.06) },
+            { ...L('needles', [k * 0.62, k * 0.56, k * 1.2], 0.06) },
             { ...shade, open: (q) => shade.open(q) * j },
           );
       };
@@ -1077,7 +1217,7 @@ export const SPECIES: Record<PlantKind, Species> = {
             tuft(
               p,
               o,
-              (lod ? 1.6 : 1.0) * m.span(0.85, 1.15),
+              (lod ? 1.7 : 1.12) * m.span(0.85, 1.15),
               m.span(0.82, 1.16),
             );
           }
@@ -1235,6 +1375,72 @@ export const SPECIES: Record<PlantKind, Species> = {
       );
     },
   },
+  // Foxtail palm: slim ringed grey trunk, pale green crown shaft, a few bushy fronds that hang over.
+  foxtail: {
+    variants: 1,
+    near: 26,
+    mid: 60,
+    gone: 900,
+    size: [0.8, 1.1],
+    crown: [0.68, 0.5],
+    views: 6,
+    pixels: 208,
+    build(m, lod) {
+      const T = 3.8,
+        sides = lod ? 5 : 10,
+        n = 9;
+      m.lathe(
+        [
+          [0.19, -0.1],
+          [0.17, 0.12],
+          [0.135, 0.65],
+          [0.12, 1.9],
+          [0.1, T],
+        ],
+        sides,
+        bark([0.94, 0.94, 0.92], 'ringtrunk'),
+        1,
+        1,
+      );
+      m.lathe(
+        [
+          [0.104, T - 0.02],
+          [0.122, T + 0.14],
+          [0.095, T + 0.5],
+          [0.05, T + 0.86],
+        ],
+        sides,
+        { layer: layer('plain'), tint: [0.5, 0.65, 0.3], kind: SHELL },
+        1,
+        1,
+      );
+      // Same lengths at both levels, so the crown keeps its outline when the model changes.
+      const long = Array.from({ length: n }, () => m.span(2.45, 2.9));
+      for (let i = 0; i < n; i++) {
+        const t = i / (n - 1),
+          elev = mix(1.42, -0.35, t ** 0.9);
+        brush(
+          m,
+          v3(0, T + 0.8 - 0.1 * t, 0),
+          i * 2.39996,
+          elev,
+          long[i]!,
+          // Young fronds stand up, the others arch over until their ends hang straight down.
+          Math.min(mix(0.75, 2.1, smooth(0, 0.45, t)), elev + 1.45),
+          lod ? 0.5 : 0.46,
+          lod ? 5 : 9,
+          lod ? 3 : 6,
+          L(
+            'feather',
+            [mix(1.02, 1.4, t ** 3), mix(1.14, 1.22, t ** 3), 0.9],
+            0.08,
+            SHELL,
+          ),
+          mix(1, 0.75, t),
+        );
+      }
+    },
+  },
   // Fan palm: silver-green pleated fans, dead brown skirt.
   fanpalm: {
     variants: 1,
@@ -1286,7 +1492,7 @@ export const SPECIES: Record<PlantKind, Species> = {
           3,
           {
             layer: layer('plain'),
-            tint: [0.62, 0.66, 0.36],
+            tint: [0.58, 0.62, 0.44],
             kind: WOOD,
             sway: 0.02,
           },
@@ -1302,7 +1508,7 @@ export const SPECIES: Record<PlantKind, Species> = {
           m.span(0.85, 1.05),
           {
             layer: layer('fan'),
-            tint: [k * 0.98, k, k * 0.92],
+            tint: [k * 0.9, k * 0.85, k * 1.3], // silver-green, as in the photos of the courtyard
             sway: 0.06,
             kind: SHELL,
           },
@@ -1382,7 +1588,7 @@ export const SPECIES: Record<PlantKind, Species> = {
       }
     },
   },
-  // Banana: pale stems, big torn paddles.
+  // Banana: slim stems, big torn dark green paddles.
   banana: {
     variants: 1,
     near: 24,
@@ -1400,13 +1606,13 @@ export const SPECIES: Record<PlantKind, Species> = {
       ] as const) {
         m.lathe(
           [
-            [0.13, -0.05],
-            [0.12, 0.3],
-            [0.09, h * 0.7],
-            [0.06, h],
+            [0.08, -0.05],
+            [0.075, 0.3],
+            [0.065, h * 0.7],
+            [0.05, h],
           ],
           8,
-          { layer: layer('plain'), tint: [0.34, 0.36, 0.14], kind: SHELL },
+          { layer: layer('plain'), tint: [0.2, 0.22, 0.09], kind: SHELL },
           1,
           1,
           (y) => mix(0.5, 1, smooth(0, 1, y)),
@@ -1464,7 +1670,7 @@ export const SPECIES: Record<PlantKind, Species> = {
             ),
             {
               layer: layer('banana'),
-              tint: [k0 * 0.62, k0 * 0.62, k0 * 0.62],
+              tint: [k0 * 0.4, k0 * 0.44, k0 * 0.4],
               sway: 0.07,
               kind: SHELL,
             },
@@ -1476,7 +1682,7 @@ export const SPECIES: Record<PlantKind, Species> = {
   // Lady palm: a dense round clump of canes with finger leaves.
   ladypalm: {
     variants: 1,
-    near: 22,
+    near: 17, // about 300 stand round the central garden; further off its picture is about as sharp as the screen
     mid: 0,
     gone: 260,
     size: [0.8, 1.2],
@@ -1597,8 +1803,19 @@ export const SPECIES: Record<PlantKind, Species> = {
     pixels: 0,
     module: true,
     box: [1, 1.18, 0.74],
+    // Dull olive with browner young leaves, as in the photos of the dry months.
     build: (m, lod) =>
-      hedge(m, lod, 1.2, 0.8, 'hedge', 'sprig', [1, 1, 1], [1.45, 1.35, 1.05]),
+      hedge(
+        m,
+        lod,
+        1.2,
+        0.8,
+        'hedge',
+        'sprig',
+        lod ? [1.04, 0.79, 0.91] : [0.95, 0.76, 0.9], // from afar there are no loose leaves
+        [1.3, 1.04, 1.05],
+        [1.22, 0.84, 0.95],
+      ),
   },
   redhedge: {
     variants: 1,
@@ -1641,7 +1858,7 @@ export const SPECIES: Record<PlantKind, Species> = {
       }
     },
   },
-  // Clipped cypress column with a square top.
+  // Clipped column: slim, dense and smooth, flat on top, on a short bare stem.
   column: {
     variants: 1,
     near: 20,
@@ -1654,7 +1871,7 @@ export const SPECIES: Record<PlantKind, Species> = {
     build(m) {
       m.tube(
         [v3(0, -0.05, 0), v3(0, 0.35, 0)],
-        [0.045, 0.04],
+        [0.05, 0.045],
         5,
         bark([0.7, 0.62, 0.55]),
         1,
@@ -1662,16 +1879,16 @@ export const SPECIES: Record<PlantKind, Species> = {
       );
       drum(
         m,
-        0.18,
-        1.58,
-        0.17,
+        0.2,
+        1.82,
         0.25,
-        130,
-        'cypresswall',
-        'cypress',
-        [1.25, 1.2, 1.1],
-        [1.7, 1.6, 1.3],
-        { square: 0.8, size: [0.2, 0.32], hang: 0.88, tilt: 0.4 },
+        0.25,
+        300,
+        'hedge',
+        'sprig',
+        [0.66, 0.74, 0.72],
+        [0.8, 0.86, 0.8],
+        { square: 0.5, size: [0.09, 0.14], tilt: 0.3 },
       );
     },
   },
@@ -1696,7 +1913,7 @@ export const SPECIES: Record<PlantKind, Species> = {
       ball(m, v3(0, 0.72, 0), v3(0.62, 0.6, 0.62), 170, [1.05, 1.05, 1]);
     },
   },
-  // Ball with a flat disc on top.
+  // Clipped urn: a tall belly, a leafy neck and a flat cap almost as wide as the belly.
   topiary: {
     variants: 1,
     near: 22,
@@ -1717,27 +1934,19 @@ export const SPECIES: Record<PlantKind, Species> = {
           1,
           () => 0.8,
         );
-      ball(m, v3(0, 0.98, 0), v3(0.62, 0.64, 0.62), 170, [0.95, 1, 1]);
-      m.tube(
-        [v3(0, 1.5, 0), v3(0, 1.75, 0)],
-        [0.05, 0.05],
-        4,
-        bark([0.5, 0.45, 0.4]),
-        1,
-        1,
-        () => 0.4,
-      );
+      ball(m, v3(0, 1, 0), v3(0.66, 0.78, 0.66), 190, [0.95, 1, 1]);
       drum(
         m,
-        1.68,
-        1.92,
+        1.5,
+        2.06,
         0.36,
-        0.48,
-        100,
+        0.59,
+        130,
         'hedge',
         'sprig',
-        [1.25, 1.2, 1],
+        [1.05, 1.08, 1],
         [1.7, 1.5, 1],
+        { flare: 2.6 },
       );
     },
   },
@@ -1785,7 +1994,7 @@ export const SPECIES: Record<PlantKind, Species> = {
   // Rose bush: leggy thorny canes, sparse leaves near the top, a few blooms.
   rose: {
     variants: 2,
-    near: 19,
+    near: 17,
     mid: 0,
     gone: 120,
     size: [0.8, 1.2],

@@ -32,10 +32,13 @@ for t in D["terraces"].values():
     f = t["front"]
     far = f["b"] + f["dir"] * f["tread"] * (f["risers"] - 1)
     steps.append([f["a0"], min(f["b"], far), f["a1"], max(f["b"], far)])
-S.pave([("zigzag", [m["rect"] for m in D["mouths"]], LV["path"]), ("tile_path", D["tiles"], LV["path"]), ("concrete", D["aprons"], LV["apron"])],
+S.pave([("zigzag", [m["rect"] for m in D["mouths"]], LV["path"]), ("tile_path", D["tiles"], LV["path"]), ("terrace", D["landings"]["rects"], LV["apron"]),
+        ("concrete", D["aprons"], LV["apron"])],
        [*D["beds"], *D["strips"], *D["roadside"]], [*covers, *steps], PO["rects"], D["path"]["edge"], D["path"]["line"])
 for r in D["strips"]:
     S.flat("soil", r, LV["path"] - 0.02)
+for r in D["dusty"]["rects"]:  # a worn patch without its ragged rim: every corner is its centre
+    S.flat("bare", r, LV["soil"] + 0.015, lambda a, b: (0.0, 0.0))
 
 
 def cut(pts, r):
@@ -228,22 +231,6 @@ lathe("rubber", [(0.12, 0.0), (0.185, 0.01), (0.19, 0.045), (0.185, 0.08), (0.12
 lathe("metal", [(0, 0.02), (0.12, 0.02), (0.12, 0.07), (0, 0.07)], 10, wheel)
 S.solid(*b["at"], 1.3, 0.7, 0.7, b["yaw"], 0.17)
 
-# Small green and white flag on a stick at the head of one lamp.
-F = D["flag"]
-m = S.at(*F["lamp"], LV["path"] - 0.02)
-foot, tip = Vector((0, 0.03, 3.42)), Vector((0, 0.46, 3.98))
-pipe("iron", [foot, tip], 0.008, 4, m)
-w, h, n = F["size"][0], F["size"][1], 6
-for mat, i0, i1 in (("white", 0, 2), ("flag_green", 2, n)):  # the cloth hangs from the stick in soft folds
-    rows = []
-    for i in range(i0, i1 + 1):
-        top = tip.lerp(foot, 0.04 + 0.62 * i / n * w)
-        rows.append([top + Vector((0.035 * math.sin(i * 1.7 + j * 0.8) * j / 3, 0.02 * j, -h * j / 3)) for j in range(4)])
-    v = [p for r in rows for p in r]
-    f = [(i * 4 + j, i * 4 + j + 1, i * 4 + j + 5, i * 4 + j + 4) for i in range(i1 - i0) for j in range(3)]
-    add(mat, v, f, m)
-    add(mat, v, [q[::-1] for q in f], m)
-
 # ---------------------------------------------------------------- prayer place under the big tree
 P = D["prayerPlace"]
 T = P["tree"]
@@ -408,6 +395,16 @@ for pts in D["lawnShapes"]:
 for r in D["bare"]:
     S.bare(*r)
 S.plants(D["planting"])
+# A tree or pot takes the list place of one flower of a dense row (`row`, `nth`): number and order of the plants stay,
+# so every other plant keeps its size, turn and shade in the browser.
+for e in D["planting"]["swaps"]["list"]:
+    S.plant(e["kind"], *e["at"], e["s"], e["r"], e.get("y", 0.0))
+    tree = S.out["plants"].pop()
+    if "c" in e:
+        tree["c"] = e["c"]
+    S.out["plants"][S.rows[e["row"]] + e["nth"]] = tree
+    if "solid" in e:
+        S.solid(*e["at"], *e["solid"], y=e.get("y", 0.0))
 for h in D["planting"]["curves"]:  # clipped hedges that follow a bend
     for p, q in zip(h["line"], h["line"][1:]):
         S.hedge(h["kind"], p, q, h["s"], h=h.get("h", 0.9))

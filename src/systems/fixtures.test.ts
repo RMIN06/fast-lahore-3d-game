@@ -21,6 +21,7 @@ import { SOLID } from './furniture-colliders';
 import { hasDoorLeaf, toLocal, toWorld } from './interior';
 import type { InteriorLayout, Rect } from './interior';
 import { picturesOn, planFloor } from '../realism/rooms-plan';
+import { SIGN_SIZE } from '../realism/rooms-signs';
 import { ROOM_STYLES } from '../realism/rooms-style';
 
 const campus = loadCampus(campusJson, { mode: 'site-plan' }).campus;
@@ -598,10 +599,85 @@ describe('rooms open to the hall', () => {
   });
 });
 
+describe('receptions', () => {
+  test('a hall has one reception at most: the panelled front or a desk', () => {
+    const desks = campusFurniture(campus, layouts).filter(
+      (i) => i.model === 'reception' && !i.spaceId,
+    );
+    expect(desks.length).toBeGreaterThan(0);
+    for (const l of layouts) {
+      const own = desks.filter((i) => i.buildingId === l.buildingId).length;
+      const front = l.buildingId in ROOM_STYLES.receptions ? 1 : 0;
+      expect(own + front, l.buildingId).toBeLessThanOrEqual(1);
+    }
+  });
+  test('the hanging sign and the water cooler stand clear of panels, pictures and openings', () => {
+    for (const [id, front] of Object.entries(ROOM_STYLES.receptions)) {
+      const layout = layouts.find((l) => l.buildingId === id)!,
+        floor = layout.floors.find((f) => f.floorId === front.floor)!,
+        hall = planFloor(layout, floor).find((c) => c.kind === 'hall')!,
+        side = hall.sides[front.side];
+      const free = (mid: number, half: number, taken: [number, number][]) =>
+        taken.every(([a, b]) => mid + half <= a || mid - half >= b);
+      const panel = side.from + front.panel[0];
+      const sign = side.from + front.sign,
+        cooler = side.from + front.cooler;
+      expect(
+        free(
+          sign,
+          SIGN_SIZE.offices[0] / 2,
+          picturesOn(id, front.floor, hall, front.side).map((p) => [p.a, p.b]),
+        ),
+        id,
+      ).toBe(true);
+      expect(
+        free(cooler, SOLID.water_cooler![0] / 2, [
+          [panel, panel + front.panel[1]],
+          ...side.openings.map((o): [number, number] => [o.a, o.b]),
+        ]),
+        id,
+      ).toBe(true);
+      expect(cooler + SOLID.water_cooler![0] / 2).toBeLessThan(side.to);
+    }
+  });
+});
+
+describe('bins', () => {
+  test('a corridor has one bin at most', () => {
+    const bins = campusFurniture(campus, layouts).filter(
+      (i) => i.model === 'bin_blue' && !i.spaceId,
+    );
+    for (const l of layouts)
+      for (const f of l.floors)
+        for (const c of f.corridors ?? []) {
+          const inside = bins.filter((b) => {
+            const [u, v] = toLocal(l.frame, [b.position[0], b.position[2]]);
+            return (
+              b.buildingId === l.buildingId &&
+              b.floorId === f.floorId &&
+              (u < l.hall.u0 || u > l.hall.u1) &&
+              u > c.u0 &&
+              u < c.u1 &&
+              v > c.v0 &&
+              v < c.v1
+            );
+          });
+          expect(
+            inside.length,
+            `${l.buildingId} ${f.floorId}`,
+          ).toBeLessThanOrEqual(1);
+        }
+  });
+});
+
 describe('wall pictures', () => {
   const furniture = campusFurniture(campus, layouts);
   test('hang on free wall, clear of doors, the reception front and hung furniture', () => {
-    for (const [id, wanted] of Object.entries(ROOM_STYLES.pictures)) {
+    const { pictures, prints } = ROOM_STYLES;
+    for (const id of new Set([
+      ...Object.keys(pictures),
+      ...Object.keys(prints),
+    ])) {
       const layout = layouts.find((l) => l.buildingId === id)!;
       let hung = 0;
       for (const floor of layout.floors)
@@ -643,7 +719,9 @@ describe('wall pictures', () => {
               }
             }
           }
-      expect(hung).toBe(wanted.reduce((n, p) => n + p.at.length, 0));
+      const single = (pictures[id] ?? []).reduce((n, p) => n + p.at.length, 0);
+      if (prints[id]) expect(hung, id).toBeGreaterThan(single + 100);
+      else expect(hung, id).toBe(single);
     }
   });
 });

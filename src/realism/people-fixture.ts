@@ -4,6 +4,7 @@ import { mergeLevels, peopleSource } from './people';
 import type { PersonAsset } from './people';
 import { parseClips } from './people-clips';
 import type { ClipSet } from './people-clips';
+import { parseSocks } from './people-socks';
 
 // Test helper: the real animation file and a stand-in body (one small
 // triangle fan per joint), so rigs can be tested without a browser.
@@ -59,7 +60,9 @@ export function standIn(clips: ClipSet, size = 1): PersonAsset {
 }
 
 /** Make rigs load the stand-in instead of files over the network. */
-export function useStandIns(clips: ClipSet, size = 1): void {
+export function installStandIns(clips: ClipSet, size = 1): void {
   peopleSource.clips = () => Promise.resolve(clips);
   peopleSource.person = () => Promise.resolve(standIn(clips, size));
+  peopleSource.socks = () =>
+    Promise.resolve(parseSocks(personFile('socks'), clips.skeleton.names));
 }
