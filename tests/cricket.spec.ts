@@ -7,7 +7,7 @@ import { startNewGame } from './helpers';
 
 const SHOTS = Boolean(process.env.SHOTS);
 test.use({
-  viewport: SHOTS ? { width: 1600, height: 900 } : { width: 800, height: 450 },
+  viewport: SHOTS ? { width: 1920, height: 1080 } : { width: 800, height: 450 },
 });
 
 const text = async (page: Page, id: string) =>
@@ -23,7 +23,7 @@ async function begin(page: Page, mode: string) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await startNewGame(page);
+  await startNewGame(page, SHOTS ? { graphics: 'medium' } : {});
   await page.getByRole('checkbox', { name: 'Labels' }).uncheck();
   await page.getByLabel('Task target').fill('area:cricket-ground');
   await page.getByRole('button', { name: 'Go', exact: true }).click();
@@ -59,7 +59,7 @@ async function bowl(page: Page, n: number) {
   await page.keyboard.press(`Digit${1 + (n % 4)}`);
   return page.evaluate(
     () =>
-      new Promise<{ held: number; slip: number }>((resolve) => {
+      new Promise<{ held: number; slip: number; said: string }>((resolve) => {
         const canvas = document.querySelector('canvas')!;
         const send = (type: string) => {
           const e = new MouseEvent(type, { button: 0, bubbles: true });
@@ -75,7 +75,10 @@ async function bowl(page: Page, n: number) {
           if (performance.now() - from < 1000 || at() < -0.012)
             return requestAnimationFrame(watch);
           const held = (send('mouseup') - from) / 1000;
-          setTimeout(() => resolve({ held, slip: at() }), 150);
+          const said = () =>
+            document.querySelector('[data-testid="cricket-word"]')!
+              .textContent ?? '';
+          setTimeout(() => resolve({ held, slip: at(), said: said() }), 150);
         };
         requestAnimationFrame(watch);
       }),
@@ -97,15 +100,14 @@ test('bowling: two overs with the bar, to the end', async ({ page }) => {
     const now = await word.textContent({ timeout: 800 }).catch(() => '');
     if (now?.startsWith('Set the mark')) {
       await shot(page, `bowl-${n}-a`);
-      const { held, slip } = await bowl(page, n);
+      const { held, slip, said } = await bowl(page, n);
       // The needle shows the real time the button was held.
       expect(Math.abs(held - 1.9 - slip)).toBeLessThan(0.02);
-      words.add(
-        (await word.textContent({ timeout: 800 }).catch(() => '')) ?? '',
-      );
+      expect(said).toMatch(/Perfect|Good ball|Too early|Too late/);
+      words.add(said);
       if (n < 4) await page.waitForTimeout(500);
       if (n < 4) await shot(page, `bowl-${n}-b`);
-      if (n === 2) during = await numbers(page);
+      if (n > 1 && n < 9) during += `${await numbers(page)}; `;
       n += 1;
     } else if (/Replay/.test(await text(page, 'cricket-big-word')))
       await page.mouse.click(400, 260);
