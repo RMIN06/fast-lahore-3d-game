@@ -256,7 +256,7 @@ assert all(inside(p, CR["soil_hole"]) for p in ramp_hole), "car_ramp.soil_hole (
 
 # ---------------------------------------------------------------- 1. open ground, pavers, lawns
 indoors = [Vector(p) for p in D["base"]["indoors"]["F"]]  # the stairs of F Block go down through the ground
-flat("grass_dry", D["base"]["campus"], D["base"]["y"], hole=[ramp_hole, indoors])
+flat("grass_dry", D["base"]["campus"], D["base"]["y"], hole=[ramp_hole, indoors, [Vector(p) for p in details("extras")["gym"]["soil_hole"]]])  # and the steps down to the gym
 for e in D["pavers"]["areas"]:
     flat("carpark", pts_of(e), e.get("y", D["pavers"]["y"]), (1, 1), ramp_hole if e["id"] == "car-park" else None)
 for u0, v0, u1, v1 in D["pavers"]["bands"]["uv"]:  # reddish rows that divide the yard

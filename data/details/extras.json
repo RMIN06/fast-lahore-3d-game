@@ -83,6 +83,71 @@
       }
     ]
   },
+  "gym": {
+    "confidence": "placeholder",
+    "note": "Faculty gym in the long low hall between the library and the Gate-3 road (owner, 24 December: the door is a few steps below the ground and looks at the Highway; standing in the door the F Block gate is on the left). Outline and place of the hall follow the satellite picture (about 14 x 33 m, a long pale flat roof with a dark line along the middle); height, windows, brick, the place of the door along the wall and everything at the steps are guesses. All numbers are metres in the frame of `building`: x along its front, y towards the library. Nobody walks below the ground, so a closed low gate keeps the steps to look at.",
+    "hall": {
+      "x": [-6.3, 7.9],
+      "y": [5.05, 30],
+      "notch": [-0.15, 6.27],
+      "h": 4.3,
+      "step": 4.1
+    },
+    "door": {
+      "y": 12,
+      "w": 1.1,
+      "head": 1.62,
+      "drop": 0.51,
+      "steps": 3,
+      "tread": 0.3
+    },
+    "pit": { "x": -8.5, "half": 1.05, "kerb": 0.16 },
+    "rail": 0.95,
+    "sign": "FACULTY GYM",
+    "path": {
+      "y": 0.075,
+      "polygons": [
+        [
+          [-15.4, 11.1],
+          [-8.5, 11.1],
+          [-8.5, 12.9],
+          [-15.4, 12.9]
+        ],
+        [
+          [-9.6, 5.9],
+          [-6.3, 5.9],
+          [-6.3, 10.8],
+          [-8.6, 10.8],
+          [-8.5, 11.1],
+          [-9.6, 11.1]
+        ]
+      ]
+    },
+    "soil_hole": [
+      [102.88, 121.32],
+      [105.18, 120.55],
+      [104.43, 118.34],
+      [102.14, 119.11]
+    ],
+    "clear": [
+      [96.42, 123.37],
+      [100.68, 121.94],
+      [101.18, 123.4],
+      [102.27, 123.04],
+      [103.44, 126.55],
+      [106.71, 125.45],
+      [104.3, 118.24],
+      [95.67, 121.14]
+    ]
+  },
+  "armwrestling": {
+    "confidence": "placeholder",
+    "note": "Two benches and a table with an arm-wrestling mark on the land between the library and the Gate-3 road (owner, 24 December), a few steps before the way down to the gym. Exact place and form are guesses. `at`: middle of the table in the frame of `building`; the benches stand towards the Highway and towards the wall. The game (src/minigames/armwrestling) reads the sizes from here.",
+    "at": [-8.0, 7.6],
+    "table": { "size": [0.62, 1.3], "h": 0.76 },
+    "bench": { "out": 0.64, "size": [0.32, 1.3], "h": 0.45 },
+    "pad": 0.2
+  },
   "signposts": {
     "confidence": "placeholder",
     "note": "`to` is the place, or the next bend of the way to it, that the arrow points at. An arrow turns at most `swing` degrees out of the post's plane so that it stays readable. {\"block\": id} takes the letter of the real sign from signs.json.",
