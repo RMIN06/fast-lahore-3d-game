@@ -10,6 +10,7 @@ import { Fixtures } from '../game/Fixtures';
 import { TaskDriver } from '../game/TaskDriver';
 import { MiniGameHost } from '../game/MiniGameHost';
 import { AudioDriver } from '../game/AudioDriver';
+import { QuietSpot } from '../game/QuietSpot';
 import {
   GameErrorBoundary,
   LoadingScreen,
@@ -23,6 +24,7 @@ import { Interiors } from '../game/Interiors';
 import { EntryFade } from '../ui/EntryFade';
 import { FpsMeter } from '../ui/FpsMeter';
 import { Hud } from '../ui/Hud';
+import { FaithNotes } from '../ui/FaithNotes';
 import { InviteCard } from '../ui/InviteCard';
 import { TimePanel } from '../ui/TimePanel';
 import { Overlays } from '../ui/Overlays';
@@ -120,6 +122,7 @@ export function GameScreen() {
               <TaskDriver />
               <MiniGameHost />
               <AudioDriver />
+              <QuietSpot />
             </>
           )}
           {MetricsSampler && (
@@ -149,6 +152,7 @@ function Screens() {
       <MiniGameHud />
       <Hud />
       <InviteCard />
+      <FaithNotes />
       <FpsMeter />
       <TimePanel />
       <Overlays />

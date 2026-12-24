@@ -236,6 +236,8 @@ export class AudioEngine {
   /** The echo that has faded out but is still being computed. */
   private spent?: ConvolverNode | undefined;
   private echo = 0;
+  private duck = 1;
+  private calm = 1;
   private space?: SpaceKind;
   private echoReady = 0;
   private voices: Voice[] = [];
@@ -696,8 +698,21 @@ export class AudioEngine {
 
   /** Quieter world while a menu is open (interface sounds stay). */
   setDuck(gain: number) {
+    this.duck = gain;
+    this.quieten(0.18);
+  }
+
+  /** Softer campus at the quiet spot and under a recitation; slowly. */
+  setCalm(gain: number) {
+    if (gain === this.calm) return;
+    this.calm = gain;
+    this.quieten(0.9);
+  }
+
+  private quieten(seconds: number) {
     const t = this.out?.currentTime;
-    if (t !== undefined) this.world?.gain.setTargetAtTime(gain, t, 0.18);
+    if (t !== undefined)
+      this.world?.gain.setTargetAtTime(this.duck * this.calm, t, seconds);
   }
 
   dispose() {

@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { defineConfig } from 'vite';
-import type { Plugin } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
+import type { Connect, Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { GET as quran } from './api/quran';
 import { stripNotes } from './scripts/strip-notes';
 import { PACKED } from './src/world/packed';
 
@@ -82,6 +83,40 @@ const physicsFile: Plugin = {
   },
 };
 
+/** /api/quran on this computer: the same function that Vercel runs. */
+const quranApi: Plugin = (() => {
+  const serve: Connect.NextHandleFunction = (req, res, next) => {
+    if (req.method !== 'GET' || !/^\/api\/quran(\?|$)/.test(req.url ?? ''))
+      return next();
+    void quran(new Request(new URL(req.url!, 'http://localhost'))).then(
+      async (reply) => {
+        res.statusCode = reply.status;
+        reply.headers.forEach((value, name) => res.setHeader(name, value));
+        res.end(await reply.text());
+      },
+      next,
+    );
+  };
+  const start = (server: {
+    config: { mode: string; root: string };
+    middlewares: Connect.Server;
+  }) => {
+    // From .env.local, for this server only: it never reaches the game's code.
+    const { UMMAH_API_KEY } = loadEnv(
+      server.config.mode,
+      server.config.root,
+      'UMMAH_',
+    );
+    if (UMMAH_API_KEY) process.env.UMMAH_API_KEY ??= UMMAH_API_KEY;
+    server.middlewares.use(serve);
+  };
+  return {
+    name: 'quran-api',
+    configureServer: start,
+    configurePreviewServer: start,
+  };
+})();
+
 /** The notes in data/ name private photos; players get the data without them. (The workers are built without these plugins; they read no data.) */
 const privateNotes: Plugin = {
   name: 'private-notes',
@@ -94,7 +129,7 @@ const privateNotes: Plugin = {
 };
 
 export default defineConfig({
-  plugins: [react(), pack, physicsFile, privateNotes],
+  plugins: [react(), pack, physicsFile, privateNotes, quranApi],
   define: { __GAME_FILES__: JSON.stringify(marks) },
   server: {
     // Test artefacts, private references and docs never reload the app

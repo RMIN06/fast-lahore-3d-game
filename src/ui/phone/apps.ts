@@ -21,4 +21,37 @@ export interface PhoneApp {
 }
 
 /** In the order they stand on the phone; one line per app keeps merges simple. */
-export const PHONE_APPS: readonly PhoneApp[] = [];
+export const PHONE_APPS: readonly PhoneApp[] = [
+  {
+    id: 'quran',
+    title: 'Quran',
+    about: 'Read and bookmark',
+    icon: 'M12 6.500 C9.500 4.800 6.500 4.600 3.500 5.200 v13 C6.500 17.600 9.500 17.800 12 19.500 C14.500 17.800 17.500 17.600 20.500 18.200 v-13 C17.500 4.600 14.500 4.800 12 6.500 Z M12 6.500 v13',
+    color: '#1f6b57',
+    load: () => import('./quran/QuranApp'),
+  },
+  {
+    id: 'prayer',
+    title: 'Prayer',
+    about: 'Times and qibla',
+    icon: 'M12 3.500 v2 M12 5.500 C8 8 6 10 6 13 v6.500 h12 v-6.500 C18 10 16 8 12 5.500 Z M10 19.500 v-3.500 a2 2 0 0 1 4 0 v3.500 M3.500 19.500 h17',
+    color: '#2c5f86',
+    load: () => import('./prayer/PrayerApp'),
+  },
+  {
+    id: 'duas',
+    title: 'Duas',
+    about: 'With references',
+    icon: 'M9 20 v-4 L6.500 12.500 V6.500 a1.250 1.250 0 0 1 2.500 0 v4 L11.500 13 v7 M15 20 v-4 L17.500 12.500 V6.500 a1.250 1.250 0 0 0 -2.500 0 v4 L12.500 13 v7',
+    color: '#6a5a8c',
+    load: () => import('./duas/DuasApp'),
+  },
+  {
+    id: 'tasbeeh',
+    title: 'Tasbeeh',
+    about: 'A plain counter',
+    icon: 'M12 4 a6.500 6.500 0 1 0 0.010 0 M12 17 v4 M10.500 21 h3',
+    color: '#7a6540',
+    load: () => import('./tasbeeh/TasbeehApp'),
+  },
+];

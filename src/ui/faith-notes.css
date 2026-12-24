@@ -1,0 +1,31 @@
+/* Notes of the prayer app and the quiet spot, over the game (src/ui/FaithNotes.tsx). */
+.prayer-note,
+.quiet-hint {
+  position: fixed;
+  left: 50%;
+  z-index: 19;
+  margin: 0;
+  padding: 9px 18px;
+  border-radius: 10px;
+  background: rgb(12 17 48 / 88%);
+  color: var(--marble);
+  font-size: calc(15px * var(--ui));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.prayer-note {
+  top: 84px;
+}
+.quiet-hint {
+  bottom: 40px;
+}
+.quiet-hint kbd {
+  margin-right: 6px;
+}
+/* The signs step back while one sits there. */
+.hud-clock {
+  transition: opacity 1.2s;
+}
+.at-quiet-spot .hud-clock {
+  opacity: 0.25;
+}

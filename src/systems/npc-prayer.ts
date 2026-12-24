@@ -3,13 +3,14 @@ import { CAFE } from './npc-cafe';
 import type { Activity, NpcDay, NpcWorldInfo, Seat, Vec3 } from './npc';
 import { hash, rng, WALK_SPEED } from './npc';
 import { pointInPolygon } from './campus-geometry';
-import { DAYS, season, sunAt, sunTimes } from './time';
+import { congregationTimes } from './prayer-times';
+import { DAYS } from './time';
 import type { Vec2 } from '../types/campus';
 
 // Who prays where during the day: a few people who are near leave what they are
 // doing, stand side by side on the mats, and go on with their day afterwards.
-// Pure and seeded like the rest of the plan. The times are placeholders
-// (OPEN_QUESTIONS #46): the real ones hang on a board nobody has photographed.
+// Pure and seeded like the rest of the plan. The times come from prayer-times.ts,
+// like those of the prayer app.
 
 /** One of the campus' prayer places: its first row, from one end to the other. */
 export interface PrayerPlace {
@@ -97,26 +98,6 @@ export function prayerPlaces(
           },
         ];
   });
-}
-
-/** Asr begins when shadows are longer than at noon by twice the height of a thing. */
-const ASR_SHADOWS = 2;
-
-/** When the daily prayers begin on campus (minutes after midnight), after the sun of the season. */
-export function prayerTimes(day = season.day) {
-  const { rise, set } = sunTimes(day);
-  const noon = (rise + set) / 2;
-  const shadow = (minutes: number) =>
-    1 / Math.tan((sunAt(minutes, day).elevationDeg * Math.PI) / 180);
-  const longest = ASR_SHADOWS + shadow(noon);
-  let low = noon,
-    high = set - 10;
-  while (high - low > 0.5) {
-    const middle = (low + high) / 2;
-    if (shadow(middle) < longest) low = middle;
-    else high = middle;
-  }
-  return { Zuhr: 13 * 60 + 3, Asr: low + 8, Maghrib: set + 4 };
 }
 
 interface Congregation {
@@ -227,7 +208,7 @@ export function addPrayers(
 ): void {
   if (!places.length) return;
   const real = (info.minute ?? 1) > 10;
-  for (const [name, start] of Object.entries(prayerTimes())) {
+  for (const [name, start] of Object.entries(congregationTimes())) {
     const dice = rng(hash(`${name}:${day}`));
     // On Fridays the men's congregation at noon is Jummah.
     const jummah = name === 'Zuhr' && DAYS[day] === 'Fri';

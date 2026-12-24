@@ -10,6 +10,7 @@ import { useClockStore } from '../state/clock-store';
 import { useTilt } from './motion';
 import { PhoneIcon } from './PhoneIcon';
 import { AppsTab } from './phone/AppsTab';
+import { usePhoneStore } from '../state/phone-store';
 import './phone/apps.css';
 
 /** Pause menu (PRD §5): resume, save, settings, time controls, exit to title. */
@@ -56,7 +57,10 @@ const TABS = [
 
 /** Phone (GAMEPLAY_SPEC §5): map, timetable, messages, tasks, settings. */
 function Phone() {
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Map');
+  // An app that was open when the phone went into the pocket is still open.
+  const [tab, setTab] = useState<(typeof TABS)[number]>(() =>
+    usePhoneStore.getState().app ? 'Apps' : 'Map',
+  );
   const setOverlay = useAppStore((s) => s.setOverlay);
   const profile = useAppStore((s) => s.profile);
   const department = loadedCampus.campus.departments.find(
