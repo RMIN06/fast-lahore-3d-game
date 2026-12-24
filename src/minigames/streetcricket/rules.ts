@@ -119,7 +119,7 @@ export const ROUNDS: readonly Round[] = [
   },
   {
     name: 'Second round',
-    target: 12,
+    target: 10,
     balls: 8,
     wickets: 3,
     pace: [14, 16.5],
@@ -129,7 +129,7 @@ export const ROUNDS: readonly Round[] = [
   },
   {
     name: 'Last round',
-    target: 16,
+    target: 14,
     balls: 9,
     wickets: 3,
     pace: [15.5, 19],

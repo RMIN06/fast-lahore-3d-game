@@ -67,9 +67,9 @@ interface Flying {
   own: boolean;
 }
 
-const steam = new THREE.Color(0.2, 0.2, 0.2),
+const steam = new THREE.Color(0.12, 0.12, 0.12),
   smoke = new THREE.Color(0.09, 0.08, 0.075),
-  hot = new THREE.Color(0.14, 0.14, 0.13);
+  hot = new THREE.Color(0.06, 0.06, 0.06);
 
 export class RushSession implements Session {
   readonly freeMovement = false;
@@ -179,7 +179,7 @@ export class RushSession implements Session {
       use,
     };
     if (tagAt) {
-      s.tag = new Tag(168, 46, 0.145);
+      s.tag = new Tag(168, 46, 0.17);
       s.tag.sprite.position.set(...tagAt);
       this.root.add(s.tag.sprite);
     }
@@ -293,7 +293,7 @@ export class RushSession implements Session {
         () => this.pay(value),
         [at[0], low, front + 0.02],
       );
-      this.spots.at(-1)!.tag!.size(0.125);
+      this.spots.at(-1)!.tag!.size(0.135);
     });
     this.spot(
       'bin',
@@ -809,7 +809,7 @@ export class RushSession implements Session {
       const last = this.day === DAYS.length - 1;
       const on = this.goalMet || calm;
       question = {
-        text: `${c.served} served, ${c.lost} left hungry, ${c.tips} rupees tips.\n${on ? 'Well done!' : `The goal was ${day.goal}. It was close enough to try again.`}`,
+        text: `${c.served} served, ${c.lost} left hungry, ${c.tips} rupees tips.\n${on ? 'Well done!' : c.income >= day.goal * 0.75 ? `The goal was ${day.goal}. So close!` : `The goal was ${day.goal}. Tomorrow you know the kitchen better.`}`,
         options: [
           on
             ? last

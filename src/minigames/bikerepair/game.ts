@@ -31,7 +31,7 @@ type View =
 
 /** In the frame of the bike: x forward, z to its right; one looks from its left. */
 const VIEWS: Record<View, { at: P3; look: P3; fov: number; wide: number }> = {
-  whole: { at: [0.02, 1.02, -2.3], look: [-0.06, 0.53, 0], fov: 38, wide: 0.6 },
+  whole: { at: [0.02, 1.18, -2.75], look: [-0.06, 0.7, 0], fov: 41, wide: 0.6 },
   dash: {
     at: [-0.16, 1.4, -0.2],
     look: [0.33, 0.94, 0.06],
@@ -123,7 +123,7 @@ const SPOTS: readonly Spot[] = [
     view: 'tank',
     at: AT.lid,
     r: 0.05,
-    sign: [0.2, 0.86, -0.13],
+    sign: [0.0, 0.97, 0.14],
     far: [0.2, 0.98, -0.1],
     name: 'tank',
     word: (b) => (b.lidOn ? 'open' : 'shut'),
@@ -145,7 +145,7 @@ const SPOTS: readonly Spot[] = [
     view: 'tap',
     at: AT.tap,
     r: 0.045,
-    sign: [0.15, 0.71, -0.12],
+    sign: [0.21, 0.575, -0.14],
     far: [0.08, 0.7, -0.2],
     name: 'fuel tap',
     word: (b) => (b.tapOpen ? 'shut' : 'open'),
@@ -177,7 +177,7 @@ const SPOTS: readonly Spot[] = [
     view: 'plug',
     at: AT.brush,
     r: 0.09,
-    sign: [0.12, 0.6, -0.16],
+    sign: [0.155, 0.605, -0.16],
     far: [0.24, 0.12, -0.6],
     name: 'brush',
     word: () => 'clean it',

@@ -86,7 +86,7 @@
         "spot": {
           "label": "Your motorbike is boxed in",
           "verb": "Free it",
-          "at": [-5.5, 0]
+          "at": [3.5, 0]
         }
       }
     },
@@ -96,7 +96,7 @@
       "venue": {
         "place": "lane",
         "confidence": "placeholder",
-        "spot": { "label": "Street cricket, tape ball", "at": [1.8, 1.6] }
+        "spot": { "label": "Street cricket, tape ball", "at": [-4.5, 0] }
       }
     },
     {

@@ -255,6 +255,9 @@ export class StreetSession implements Session {
       depthWrite: false,
       toneMapped: false,
       side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -6,
+      polygonOffsetUnits: -6,
     });
     this.arrow = new THREE.Mesh(
       stage.shop.own(new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2)),
@@ -881,7 +884,7 @@ export class StreetSession implements Session {
       this.phase === 'ready' ||
       this.phase === 'runup' ||
       this.phase === 'flight';
-    stage.p(this.bat - 0.5, 0, 0.012, arrow.position);
+    stage.p(this.bat - 0.5, 0, 0.03, arrow.position);
     // The arrow is drawn towards −z; that is yaw + π for "away from the bat".
     arrow.rotation.y = stage.yaw + Math.PI - this.aim;
     // Bright at the right moment.
@@ -917,7 +920,7 @@ export class StreetSession implements Session {
     return {
       score: `${s.runs} of ${level.target}`,
       status: call
-        ? `${call.label}. “${call.shout}”`
+        ? `${call.label}${call.label.endsWith('!') ? '' : '.'} “${call.shout}”`
         : `${level.balls - s.balls} balls left · ${level.wickets - s.wickets} chances left`,
       help: `${rules} ${help}`,
     };
