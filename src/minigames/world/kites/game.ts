@@ -457,6 +457,7 @@ class KiteDuel extends WorldGame {
     const { me, he } = this;
     const tone = (x: number) => (x > 0.6 ? 'good' : x > 0.3 ? 'warn' : 'bad');
     return {
+      low: true,
       meters: [
         {
           label: 'Pull on the line',

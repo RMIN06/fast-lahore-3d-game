@@ -184,7 +184,10 @@ export default function WorldHud({
         </div>
       )}
       {flash && !world.brief && (
-        <p key={flash.key} className={`world-flash is-${flash.tone}`}>
+        <p
+          key={flash.key}
+          className={`world-flash is-${flash.tone}${world.low ? ' is-low' : ''}`}
+        >
           {flash.text}
         </p>
       )}

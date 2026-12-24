@@ -161,6 +161,10 @@
   transform: translateX(-50%);
   animation: world-flash 0.22s var(--out, ease-out);
 }
+.world-flash.is-low {
+  top: auto;
+  bottom: 76px;
+}
 .world-flash.is-good {
   color: #b5efb0;
 }

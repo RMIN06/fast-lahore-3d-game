@@ -195,6 +195,13 @@ test('rain dash: from roof to roof to the goal', async ({ page }) => {
       { timeout: 20_000 },
     )
     .toBeGreaterThan(1);
+  // Under a tree on the way it is dry again, also when one looks away from it.
+  await inside(page, 'player.teleport([...game.trees[0]])');
+  await expect
+    .poll(() => inside<number>(page, 'return game.dash.wet'), {
+      timeout: 20_000,
+    })
+    .toBe(0);
   await inside(page, 'player.teleport([...game.to])');
   await expect(page.getByTestId('mg-last')).toHaveText('raindash:finished', {
     timeout: 15_000,

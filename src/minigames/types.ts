@@ -53,6 +53,8 @@ export interface WorldHud {
   arrow?: { angle: number; text: string };
   /** One line in the middle for a moment. */
   flash?: { text: string; tone: 'good' | 'bad' | 'plain'; key: number };
+  /** The game happens in the sky: messages stand low, out of its way. */
+  low?: boolean;
   /** Somebody speaks, or a sound in words. */
   captions?: { key: number; who?: string; text: string; angle?: number }[];
   /** 0..1: rain on the glass at the edges of the screen. */

@@ -1,3 +1,4 @@
+import type { Object3D } from 'three';
 import groundJson from '../../../../data/details/ground.json';
 import { playSound } from '../../../systems/audio-events';
 import { roof, coverAt } from '../../../systems/roof-map';
@@ -92,7 +93,10 @@ class RainDash extends WorldGame {
     this.goal = new Beacon(this.root, 0xffc978, 2.1);
     this.goal.move(to);
     this.dry = new GroundMarks(this.root, 'ring', 0x7fe3e0, SHOWN, 2.6, 0.7);
-    const plants = ctx.scene.getObjectByName('plants');
+    // The plants belong to the campus, above the scene of this game.
+    let top: Object3D = ctx.scene;
+    while (top.parent) top = top.parent;
+    const plants = top.getObjectByName('plants');
     this.crowns = (plants?.userData.crowns as Crown[] | undefined) ?? [];
     this.trees = dryUnderTrees(walkMap.query!, this.crowns, APART);
     this.last = from;
