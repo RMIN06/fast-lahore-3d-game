@@ -1223,7 +1223,7 @@ export function generateInterior(
     ground,
     frame,
     interior,
-    vestibule,
+    vestibule: main.vestibule,
     hall,
     shaft,
     lane,
