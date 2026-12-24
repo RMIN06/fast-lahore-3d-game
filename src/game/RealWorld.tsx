@@ -56,6 +56,13 @@ const blockShapes = (): Map<string, Shape> =>
     ]),
   ));
 
+/** Opens the shell of one block, if it is there; the result closes it again. */
+function openBlock(world: World | undefined, id: string | undefined) {
+  const block = id && world?.parts.get(`block-${id}`)?.group,
+    shape = id && blockShapes().get(id);
+  return block && shape ? openShell(block, shape) : undefined;
+}
+
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 const restOf = () => (curtainOpen() ? 50 : 0);
@@ -122,6 +129,7 @@ export function RealWorld({ visible }: { visible: boolean }) {
   const step = useSceneStore((s) => s.step);
   const joined = useSceneStore((s) => s.joined);
   const inside = useWorldStore((s) => s.location.buildingId);
+  const throughTo = useWorldStore((s) => s.throughTo);
   const [world, setWorld] = useState<World>();
   const [failure, setFailure] = useState<unknown>();
   if (failure) throw failure; // shown by GameErrorBoundary
@@ -239,11 +247,12 @@ export function RealWorld({ visible }: { visible: boolean }) {
       live = false;
     };
   }, [world, joined]);
-  useEffect(() => {
-    const block = inside && world?.parts.get(`block-${inside}`)?.group;
-    const shape = inside && blockShapes().get(inside);
-    return block && shape ? openShell(block, shape) : undefined;
-  }, [world, inside, joined]);
+  useEffect(() => openBlock(world, inside), [world, inside, joined]);
+  // So does the next one while a passage leads the eye into it.
+  useEffect(
+    () => (throughTo === inside ? undefined : openBlock(world, throughTo)),
+    [world, inside, throughTo, joined],
+  );
 
   useFrame((_, delta) => {
     time.value += Math.min(delta, 0.05);

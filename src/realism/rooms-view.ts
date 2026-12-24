@@ -30,15 +30,19 @@ export type Shown = { core: boolean; rooms: boolean; upper: boolean };
 
 /**
  * Decides which floors a viewer can see. From outside only the ground-floor hall shows
- * through the door; in a room only that floor; in halls and corridors also the floors
+ * through the door, and through a passage only the floor `through`; in a room only that floor; in halls and corridors also the floors
  * above and below, which are open to each other at the stairs and atriums.
  */
 export function shownFloors(
   layout: InteriorLayout,
   eye: { x: number; y: number; z: number },
   inside: boolean,
+  through?: string,
 ): Map<string, Shown> {
   const out = new Map<string, Shown>();
+  // Looked at through a passage from the next block: only the floor it leads to.
+  if (!inside && through)
+    return out.set(through, { core: true, rooms: true, upper: false });
   if (!inside) {
     const ground = layout.floors.find((f) => f.level === 0);
     if (!ground) return out;
@@ -56,7 +60,14 @@ export function shownFloors(
   const room = floor.rooms.find(
     (r) => (floor.corridors || r.closed) && !r.corner && inRect(r.rect, u, v),
   );
-  if (!room)
+  // Deep in a passage the stairs are out of sight.
+  const passing = layout.links.some(
+    (l) =>
+      l.floorId === floor.floorId &&
+      (l.legs?.some((leg) => inRect(leg.rect, u, v)) ||
+        (l.way && inRect(l.way, u, v, -1.5))),
+  );
+  if (!room && !passing)
     for (const near of [layout.floors[i - 1], layout.floors[i + 1]])
       if (near) {
         // Through an atrium the glass fronts of the next floor show as well.
@@ -171,8 +182,12 @@ export class BlockView {
    * Shows what the camera can see; builds at most one missing floor per call, the
    * viewer's own first, so walking upstairs never stalls for long.
    */
-  update(eye: { x: number; y: number; z: number }, inside: boolean): void {
-    const shown = shownFloors(this.layout, eye, inside);
+  update(
+    eye: { x: number; y: number; z: number },
+    inside: boolean,
+    through?: string,
+  ): void {
+    const shown = shownFloors(this.layout, eye, inside, through);
     let built = false;
     for (const id of shown.keys()) {
       if (built || this.floors.has(id)) continue;
@@ -185,6 +200,13 @@ export class BlockView {
       view.parts.rooms.visible = Boolean(s?.rooms);
       view.parts.upper.visible = Boolean(s?.upper);
     }
+  }
+
+  /** Builds a floor before it is seen; says whether that took place now. */
+  prepare(floorId: string): boolean {
+    if (this.floors.has(floorId)) return false;
+    this.build(this.layout.floors.find((f) => f.floorId === floorId)!);
+    return true;
   }
 
   dispose(): void {

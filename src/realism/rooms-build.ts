@@ -340,6 +340,7 @@ export function buildFloor(
   if (b.stairs) stairsOf(b);
   railingsOf(b);
   cornerSign(b);
+  linksOf(b);
   return b.finish();
 }
 
@@ -1737,6 +1738,82 @@ function cornerSign(b: Builder): void {
       BLACK,
       light,
     );
+  }
+}
+
+/** Passages to other blocks: the low steps in them and a sign under each lintel. */
+function linksOf(b: Builder): void {
+  for (const l of b.layout.links) {
+    if (l.floorId !== b.floor.floorId) continue;
+    const { side, way, from, to } = l,
+      line = way ? way[FACING[side]] : b.layout.interior[side],
+      middle = (from + to) / 2;
+    const cell = b.cells.find((c) => {
+      const s = c.sides[side];
+      return (
+        (c.kind === 'corridor' || c.kind === 'hall') &&
+        Math.abs(s.at - line) < 0.12 &&
+        s.from < middle &&
+        s.to > middle
+      );
+    });
+    const place = b.sheet.places.get(`link:${l.words}`);
+    if (cell && place) {
+      const board = new Board(cell, cell.sides[side]),
+        light = b.lights.get(cell)!,
+        [w, t] = SIGN_SIZE.link,
+        h = PORTAL_TOP - 0.03 - t / 2;
+      board.box(
+        b.mesh('core', 'trim'),
+        middle - w / 2 - 0.02,
+        middle + w / 2 + 0.02,
+        h - t / 2 - 0.02,
+        PORTAL_TOP,
+        -0.06,
+        -0.02,
+        BLACK,
+        light,
+      );
+      board.sign2(
+        b.mesh('core', 'sign'),
+        middle,
+        h,
+        SIGN_SIZE.link,
+        place,
+        light,
+        0,
+        -0.015,
+      );
+    }
+    // A step where the floor goes up on the way out: stone, with a dark edge.
+    const legs = l.legs ?? [];
+    legs.forEach((leg, i) => {
+      const c = b.cells.find((x) => x.id === `${l.id}:leg${i}`)!,
+        light = b.lights.get(c)!,
+        trim = b.mesh('core', 'trim'),
+        before = legs[i - 1]?.rise ?? 0;
+      const board = new Board(c, c.sides[FACING[side]]);
+      const riser = (d0: number, d1: number, h0: number, h1: number) => {
+        board.box(trim, from + 0.1, to - 0.1, h0, h1, d0, d1, STONE, light);
+        board.box(
+          trim,
+          from + 0.1,
+          to - 0.1,
+          h1 - 0.025,
+          h1 + 0.004,
+          d0 - 0.004,
+          d0 + 0.045,
+          NOSING,
+          light,
+        );
+      };
+      if (leg.rise - before > 0.01) riser(0, 0.3, before - leg.rise, 0.003);
+      // The last one leads up to the floor of the other block.
+      const { rect } = leg,
+        long = side.startsWith('u') ? rect.u1 - rect.u0 : rect.v1 - rect.v0;
+      if (i === legs.length - 1 && (l.up ?? 0) > 0.01)
+        riser(long - 0.02, long, 0, l.up!);
+    });
   }
 }
 

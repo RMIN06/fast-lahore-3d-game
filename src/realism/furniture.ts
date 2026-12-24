@@ -842,9 +842,13 @@ export class FurnitureField {
   }
 
   /** Call every frame; does nothing until the viewer has moved half a metre or changed room. */
-  update(view: Viewpoint, nearby: readonly string[]): void {
+  update(
+    view: Viewpoint,
+    nearby: readonly string[],
+    through: readonly string[] = [],
+  ): void {
     const key = view.buildingId
-      ? `${view.buildingId}:${view.floorId}:${view.spaceId ?? ''}`
+      ? `${view.buildingId}:${view.floorId}:${view.spaceId ?? ''}:${through[0] ?? ''}`
       : nearby.join();
     const { last } = this;
     if (
@@ -862,9 +866,10 @@ export class FurnitureField {
     Object.assign(last, { x: view.x, y: view.y, z: view.z, key });
     for (const pool of this.pools.values()) pool.near.used = pool.far.used = 0;
     this.shadows.count = 0;
-    if (view.buildingId)
+    if (view.buildingId) {
       this.scan(`${view.buildingId}:${view.floorId}`, view, true);
-    else {
+      for (const scope of through) this.scan(scope, view, true);
+    } else {
       for (const scope of nearby) this.scan(scope, view, false);
       this.scan(OUTDOOR, view, false);
     }
@@ -1202,10 +1207,11 @@ export class DoorField {
     view: Viewpoint,
     nearby: readonly string[],
     openOf: (id: string) => number,
+    through: readonly string[] = [],
   ): void {
     const { last, shown } = this;
     const key = view.buildingId
-      ? `${view.buildingId}:${view.floorId}`
+      ? `${view.buildingId}:${view.floorId}:${through[0] ?? ''}`
       : nearby.join();
     let dirty = false;
     if (
@@ -1216,7 +1222,9 @@ export class DoorField {
       shown.length = 0;
       for (const d of this.doors) {
         const here = view.buildingId
-          ? d.buildingId === view.buildingId && d.floorId === view.floorId
+          ? (d.buildingId === view.buildingId && d.floorId === view.floorId) ||
+            (through.length > 0 &&
+              through.includes(`${d.buildingId}:${d.floorId}`))
           : nearby.includes(`${d.buildingId}:${d.floorId}`);
         if (
           here &&

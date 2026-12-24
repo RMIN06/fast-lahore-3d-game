@@ -1091,6 +1091,17 @@
           ]
         }
       ],
+      "links": [
+        {
+          "id": "c-d-1",
+          "floor": "1",
+          "to": "D",
+          "toFloor": "1",
+          "signs": ["To Block D", "To Block C"],
+          "confidence": "estimated",
+          "notes": "Owner, 24 December 2026: from the corridor of Block C one walks over a low step into Block D, upstairs and in the basement (video block-C-1st-floor-to-block-D). Which place along the corridor is worked out from where the corridor of D ends, not measured (OPEN_QUESTIONS #83)."
+        }
+      ],
       "floorsConfidence": "estimated",
       "roomCodePrefix": "CS",
       "confidence": "estimated",

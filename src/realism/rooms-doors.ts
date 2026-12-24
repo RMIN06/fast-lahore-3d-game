@@ -65,9 +65,17 @@ export const glassDoors = (
  */
 export const halls = {
   seen: new Set<string>(),
+  /** "block:floor" seen through a passage from the block the viewer is in. */
+  through: [] as readonly string[],
   version: 0,
   light: { value: 1 },
 };
+
+const NONE: readonly string[] = [];
+/** What a passage shows right now; one at a time. */
+export function setThrough(of?: readonly string[]): void {
+  halls.through = of ?? NONE;
+}
 
 export function setHallSeen(id: string, seen: boolean): void {
   if (halls.seen.has(id) === seen) return;

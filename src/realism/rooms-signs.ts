@@ -30,6 +30,7 @@ export const SIGN_SIZE = {
   quiet: [0.62, 0.155],
   level: [0.5, 0.125],
   offices: [1.3, 0.301],
+  link: [1.1, 0.22],
 } as const;
 
 /** Invented, generic notices. */
@@ -214,6 +215,15 @@ export function signSheet(layout: InteriorLayout): SignSheet {
       g.fillStyle = '#f4f6f8';
       write(front.words, 95, 23, 170, 32, 700);
     });
+  // Over the ways to other blocks.
+  [...new Set(layout.links.map((l) => l.words))].forEach((words, i) =>
+    place(`link:${words}`, i ? 640 : 200, y + (i ? 52 : 64), 230, 46, () => {
+      g.fillStyle = '#1d3a5f';
+      g.fillRect(0, 0, 230, 46);
+      g.fillStyle = '#f5f3ec';
+      write(words, 115, 24, 206, 30);
+    }),
+  );
   layout.floors.forEach((f, i) => {
     place(
       `level:${f.floorId}`,

@@ -103,15 +103,26 @@ export function prismSides(prism: Prism) {
       )
       .sort((p, q) => p.along - q.along);
     let cursor = 0;
-    for (const { opening, along } of doors) {
+    doors.forEach(({ opening, along }, k) => {
       const g0 = Math.max(cursor, along - opening.width / 2),
         g1 = Math.min(length, along + opening.width / 2);
+      // Passages to the next block lie over each other, floor by floor.
+      const over = (d: (typeof doors)[number]) =>
+        Math.abs(d.along - along) < 0.05 &&
+        Math.abs(d.opening.width - opening.width) < 0.05;
+      if (k > 0 && over(doors[k - 1]!)) return;
       if (g0 - cursor > 0.01) quad(at(cursor), at(g0), minY, maxY);
-      const sill = minY + (opening.bottom ?? 0);
-      if (sill > minY) quad(at(g0), at(g1), minY, sill); // below a raised door
-      quad(at(g0), at(g1), Math.min(maxY, sill + opening.height), maxY); // lintel
+      let y = minY;
+      for (const { opening: o } of doors
+        .filter(over)
+        .sort((p, q) => (p.opening.bottom ?? 0) - (q.opening.bottom ?? 0))) {
+        const sill = minY + (o.bottom ?? 0);
+        if (sill > y) quad(at(g0), at(g1), y, sill); // below a raised door
+        y = Math.min(maxY, sill + o.height);
+      }
+      quad(at(g0), at(g1), y, maxY); // lintel
       cursor = g1;
-    }
+    });
     if (length - cursor > 0.01) quad(at(cursor), b, minY, maxY);
   });
   if (prism.top) {
