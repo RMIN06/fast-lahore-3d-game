@@ -645,6 +645,7 @@ export class RepairSession implements Session {
   }
   private finish() {
     this.phase = 'end';
+    this.view = 'whole';
     const g = grade(this.work, this.job.par, this.hints);
     this.grades.push(g);
     this.bike.running = false;
