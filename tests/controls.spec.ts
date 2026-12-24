@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import { expect as strict, test } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { goToPlace, playerPosition, startNewGame, teleport } from './helpers';
 
 // Arrow keys: walking and running beside W A S D, turning (a setting), the
@@ -7,6 +7,9 @@ import { goToPlace, playerPosition, startNewGame, teleport } from './helpers';
 
 // Low on purpose: the page is taller than the window, so it could scroll.
 test.use({ viewport: { width: 900, height: 460 } });
+
+// One run shows everything that is wrong, not only the first thing.
+const expect = strict.configure({ soft: true });
 
 const distance = (a: number[], b: number[]) =>
   Math.hypot(a[0]! - b[0]!, a[2]! - b[2]!);
@@ -26,6 +29,17 @@ const focused = (page: Page) =>
 const press = async (page: Page, ...keys: string[]) => {
   for (const key of keys) await page.keyboard.press(key);
 };
+/** The page behind the game has not moved. */
+const pageStill = async (page: Page, when: string) =>
+  expect(await page.evaluate(() => window.scrollY), when).toBe(0);
+/** Presses an arrow until something has the focus; how often it took. */
+async function reach(page: Page, key: string, goal: Locator, most = 30) {
+  for (let n = 0; n <= most; n += 1) {
+    if (await goal.evaluate((el) => el === document.activeElement)) return n;
+    await page.keyboard.press(key);
+  }
+  throw new Error(`${key} did not reach ${String(goal)}`);
+}
 /** Walks for a while; how far it went. */
 async function walk(page: Page, keys: string[], ms = 900) {
   const from = await playerPosition(page);
@@ -47,6 +61,7 @@ test('registration: fields keep their arrows, buttons and choices use them', asy
 }) => {
   const errors = watch(page);
   await page.goto('/');
+  await page.getByRole('button', { name: 'New game' }).waitFor();
   await press(page, 'ArrowDown');
   expect(await focused(page)).toBe('New game');
   await press(page, 'ArrowDown');
@@ -120,7 +135,7 @@ test('walking, turning, menus, the phone and talks', async ({ page }) => {
     expect(await walk(page, [], 500)).toBeLessThan(0.05);
     await page.keyboard.up('ArrowUp');
     await press(page, 'Space');
-    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await pageStill(page, 'after walking and Space');
   });
 
   await test.step('pause menu and settings', async () => {
@@ -132,16 +147,16 @@ test('walking, turning, menus, the phone and talks', async ({ page }) => {
     await press(page, 'ArrowUp');
     expect(await focused(page)).toBe('Exit to title');
     await page.screenshot({ path: 'test-results/controls-pause.png' });
-    await press(page, 'ArrowDown', 'ArrowDown', 'ArrowDown');
+    // Down shows the last line of text first, then goes round to the top.
+    const resume = menu.getByRole('button', { name: 'Resume' });
+    expect(await reach(page, 'ArrowDown', resume, 3)).toBeLessThanOrEqual(2);
+    await press(page, 'ArrowDown', 'ArrowDown');
     expect(await focused(page)).toBe('Settings');
     await press(page, 'Enter');
     const settings = page.getByRole('dialog', { name: 'Settings' });
     await expect(settings).toBeVisible();
     const turn = settings.getByRole('checkbox', { name: 'Arrow keys turn' });
-    for (let i = 0; i < 30; i += 1) {
-      if (await turn.evaluate((el) => el === document.activeElement)) break;
-      await press(page, 'ArrowDown');
-    }
+    await reach(page, 'ArrowDown', turn);
     await expect(turn).toBeFocused();
     // In sight, not behind "Back", which stays at the lower edge.
     const at = (await turn.boundingBox())!;
@@ -149,14 +164,17 @@ test('walking, turning, menus, the phone and talks', async ({ page }) => {
     expect(at.y + at.height).toBeLessThan((await back.boundingBox())!.y);
     await press(page, 'Enter');
     await expect(turn).toBeChecked();
+    await pageStill(page, 'after the arrows in the menus');
     const volume = settings.getByRole('slider', {
       name: 'Volume',
       exact: true,
     });
-    await volume.focus();
+    // As a click does; the browser's own focus() would scroll the page.
+    await volume.evaluate((el) => el.focus({ preventScroll: true }));
     await press(page, 'ArrowRight', 'ArrowUp');
     await expect(volume).toHaveValue('82');
     await expect(volume).toBeFocused();
+    await pageStill(page, 'after the slider');
     await press(page, 'Escape');
     await expect(settings).toBeHidden();
   });
@@ -178,6 +196,8 @@ test('walking, turning, menus, the phone and talks', async ({ page }) => {
       await press(page, 'KeyV');
     }
   });
+
+  await pageStill(page, 'after turning');
 
   await test.step('phone', async () => {
     // Two apps for this test only; they never finish opening.
@@ -205,11 +225,7 @@ test('walking, turning, menus, the phone and talks', async ({ page }) => {
     await page.waitForTimeout(600); // the phone comes up
     await page.screenshot({ path: 'test-results/controls-phone.png' });
     for (const name of ['Tasks', 'Apps']) {
-      for (let i = 0; i < 12; i += 1) {
-        if (await tab(name).evaluate((el) => el === document.activeElement))
-          break;
-        await press(page, i < 6 ? 'ArrowRight' : 'ArrowDown');
-      }
+      await reach(page, 'ArrowRight', tab(name), 6);
       await expect(tab(name)).toBeFocused();
       await press(page, 'Enter');
       await expect(tab(name)).toHaveAttribute('aria-selected', 'true');
@@ -223,7 +239,8 @@ test('walking, turning, menus, the phone and talks', async ({ page }) => {
       await press(page, 'ArrowDown', 'ArrowDown', 'ArrowDown');
       expect(await list.evaluate((el) => el.scrollTop)).toBeGreaterThan(before);
       await page.screenshot({ path: 'test-results/controls-tasks.png' });
-      await tab('Map').focus();
+      await pageStill(page, 'after the arrows in the phone');
+      await tab('Map').evaluate((el) => el.focus({ preventScroll: true }));
     }
     await press(page, 'ArrowUp');
     await expect(phone.locator('.phone-apps button:focus')).toBeVisible();
@@ -231,6 +248,8 @@ test('walking, turning, menus, the phone and talks', async ({ page }) => {
     await press(page, 'Enter');
     await press(page, 'ArrowDown'); // the tile has gone: begin in the app
     expect(await focused(page)).toBe('‹ Apps');
+
+    await pageStill(page, 'after opening an app');
 
     // A game in the phone keeps the arrows.
     await phone.locator('.phone-app').evaluate((el) => {
@@ -244,7 +263,9 @@ test('walking, turning, menus, the phone and talks', async ({ page }) => {
         if (e.code.startsWith('Arrow') && !e.defaultPrevented) w.__kept += 1;
       });
     });
-    await phone.getByRole('button', { name: 'Game', exact: true }).focus();
+    await phone
+      .getByRole('button', { name: 'Game', exact: true })
+      .evaluate((el) => el.focus({ preventScroll: true }));
     await press(page, 'ArrowDown', 'ArrowUp', 'ArrowLeft');
     expect(await focused(page)).toBe('Game');
     await page.evaluate(() =>
@@ -260,6 +281,8 @@ test('walking, turning, menus, the phone and talks', async ({ page }) => {
     await press(page, 'KeyP');
     await expect(phone).toBeHidden();
   });
+
+  await pageStill(page, 'after the phone');
 
   await test.step('a conversation', async () => {
     await page.evaluate(async () => {
@@ -299,7 +322,7 @@ test('walking, turning, menus, the phone and talks', async ({ page }) => {
     if (await box.isVisible()) await press(page, 'Escape');
     await expect(box).toBeHidden();
   });
-  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await pageStill(page, 'at the end');
   expect(errors).toEqual([]);
 });
 
@@ -387,6 +410,6 @@ test('sports and chess: arrows play the game', async ({ page }) => {
     expect(await heading(page)).toBe(from);
     await leave();
   });
-  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await pageStill(page, 'at the end');
   expect(errors).toEqual([]);
 });

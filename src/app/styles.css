@@ -83,8 +83,6 @@ p {
 :focus-visible {
   outline: 3px solid var(--sun);
   outline-offset: 2px;
-  /* Room for the ring when the arrow keys scroll a panel to it. */
-  scroll-margin: 14px;
 }
 
 /* --- Glazed tiles you can press, marble keys, fields ---------------------- */
@@ -1321,6 +1319,10 @@ input[type='range']::-moz-range-thumb {
 .dialogue button:focus-visible {
   border-color: var(--glaze);
   background: #2a3f9e80;
+}
+/* Inside the row: the list around it would cut the ring off. */
+.dialogue button:focus-visible {
+  outline-offset: -3px;
 }
 .dialogue > .panel__hint {
   margin-top: 10px;

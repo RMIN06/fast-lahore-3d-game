@@ -154,9 +154,24 @@ const shows = (box: Box, view: Box) => {
   return at > view.top && at < view.bottom;
 };
 
-function focus(el: HTMLElement) {
+/** Room for the focus ring (px). */
+const RING = 14;
+
+/** Focuses an element and scrolls its list to it, but never the page behind a menu. */
+function focus(el: HTMLElement, panel: HTMLElement) {
   el.focus({ preventScroll: true });
-  if (!pinned(el)) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const view = scrollerOf(el, panel);
+  if (view) {
+    const box = el.getBoundingClientRect(),
+      page = view.getBoundingClientRect();
+    // A pinned "Back" covers the lower edge (scroll-padding in the styles).
+    const covered = parseFloat(getComputedStyle(view).scrollPaddingBottom) || 0;
+    const above = page.top + RING - box.top,
+      below = box.bottom - (page.bottom - covered - RING);
+    if (above > 0) view.scrollTop -= above;
+    else if (below > 0) view.scrollTop += Math.min(below, -above);
+  } else if (panel.getAttribute('role') !== 'dialog')
+    el.scrollIntoView({ block: 'nearest' }); // the title pages are the page
 }
 
 /** Where the arrows begin when nothing in the panel has the focus. */
@@ -207,7 +222,7 @@ function go(
     const view = scrollerOf(first, panel);
     // Only text so far (Controls, Credits): read on before the button comes.
     if (view && far(first, view, direction)) return scroll(view);
-    focus(first);
+    focus(first, panel);
     return true;
   }
 
@@ -238,13 +253,13 @@ function go(
     // … but a visible button of a scrolling part may be nearer still.
     const seen = others.filter((el) => near.includes(el) || inSight(el, panel));
     const boxes = seen.map((el) => el.getBoundingClientRect());
-    focus(seen[nextBox(box, boxes, direction)] ?? next);
+    focus(seen[nextBox(box, boxes, direction)] ?? next, panel);
     return true;
   }
   if (next) {
     if (view && vertical && far(next, view, direction) && scroll(view))
       return true;
-    focus(next);
+    focus(next, panel);
     return true;
   }
   if (view && scroll(view)) return true;
@@ -254,7 +269,7 @@ function go(
   const boxes = seen.map((el) => el.getBoundingClientRect());
   const out = seen[nextBox(from, boxes, direction)];
   if (out) {
-    focus(out);
+    focus(out, panel);
     return true;
   }
   if (!vertical) return false;
@@ -273,7 +288,7 @@ function go(
         direction,
       )
     ];
-  if (round) focus(round);
+  if (round) focus(round, panel);
   return Boolean(round);
 }
 
