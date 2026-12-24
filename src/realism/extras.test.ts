@@ -120,7 +120,10 @@ describe('things beside the roads', () => {
 
   test('the lamp pole and the low building give light at night', () => {
     const { poles, building } = details;
-    expect(extras.lamps).toHaveLength(poles.at.length + building.lights.length);
+    // One more over the door of the faculty gym.
+    expect(extras.lamps).toHaveLength(
+      poles.at.length + building.lights.length + 1,
+    );
     for (const { campus: p } of poles.at)
       expect(
         Math.min(
