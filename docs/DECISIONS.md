@@ -456,7 +456,8 @@
 - **The right moment to click is when the ball is at the bat.** ±0.045 s is perfect and goes exactly where one aims, ±0.09 s good (up to 15° beside it), ±0.145 s an edge. The bat catches up by itself: the swing is wound up before the ball arrives.
 - **The view is the aim** (1.7 times the mouse), read from the moment of the click. All sides are open; the shot (drive, cut, pull, sweep, glance) follows from direction and length, and one that does not suit the ball has a smaller window.
 - **The fence close to the bat gives one run**, the far boundary four or six (`NEAR`, 38 m). On the real ground the fence is 4 to 18 m from the striker on some sides.
-- **Levels were set with robots** (80 matches of five overs each): a beginner wins most matches on easy, a normal player about half on normal, an expert does not always win.
+- **A good shot has to pay** (after the play test). The ball leaves the bat harder, the grass slows it more, a fast ball cannot be stopped at full stretch, a man at full run needs a moment to turn and throw, and the deep man no longer stands straight behind the bowler. No run is given that was not run. A perfect shot along the ground on normal: straight about 1, into a gap 2 to 3, at a man 0.
+- **Levels were set with robots** (40 matches of five overs each). Runs an over on normal: a beginner 5, good timing without aim 5, good timing into the gaps 12; on hard 4, 5 and 9 to 10. The two-over targets are 14 to 20 to chase, and 11 to 15, 18 to 23 or 21 to 27 to defend.
 ## M17 controls of the small games — 2026-12-25
 
 - **What you see is where it goes.** Penalties and the rally games draw a ring where the ball will go. In penalties the ball flies exactly there: height counts, and more than three quarters of the power lifts the ball, over the bar if you aim high. In badminton and table tennis a well timed stroke lands at the ring, a badly timed one beside it.

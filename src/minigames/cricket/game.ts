@@ -413,15 +413,15 @@ export class Cricket implements Session {
         pick: (i) => {
           this.level = (Object.keys(LEVELS) as Level[])[i]!;
           const [from, more] = [
-            [9, 5],
-            [13, 6],
-            [17, 7],
+            [11, 5],
+            [18, 6],
+            [21, 7],
           ][i]!;
           this.start(2, 3, 'them', from! + Math.floor(r() * more!));
         },
       };
     } else {
-      this.start(2, 3, 'you', 11 + Math.floor(r() * 6));
+      this.start(2, 3, 'you', 14 + Math.floor(r() * 7));
       return;
     }
     // Something to look at behind the questions.
@@ -1575,19 +1575,27 @@ export class Cricket implements Session {
       this.calls =
         this.batting && this.phase === 'play' && play.phase === 'live'
           ? play.running
-            ? 'S: go back'
+            ? play.more
+              ? 'MORE'
+              : 'S: go back'
             : callFor(play.spare())
           : '';
     }
     screen.call(
       this.calls === 'YES'
         ? 'YES! Press W and run'
-        : this.calls === 'WAIT'
-          ? 'Wait…'
-          : this.calls === 'NO'
-            ? 'NO, stay'
-            : this.calls,
-      this.calls === 'YES' ? 'yes' : this.calls === 'NO' ? 'no' : '',
+        : this.calls === 'MORE'
+          ? 'One more! Press W again'
+          : this.calls === 'WAIT'
+            ? 'Wait…'
+            : this.calls === 'NO'
+              ? 'NO, stay'
+              : this.calls,
+      this.calls === 'YES' || this.calls === 'MORE'
+        ? 'yes'
+        : this.calls === 'NO'
+          ? 'no'
+          : '',
     );
     screen.word(
       this.word ||

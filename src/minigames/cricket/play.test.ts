@@ -4,6 +4,7 @@ import { CRICKET, cricketCourt } from '../sports/courts';
 import type { Venue } from '../venue';
 import {
   bell,
+  callFor,
   chooseBall,
   chooseShot,
   markFor,
@@ -118,6 +119,46 @@ describe('batting', () => {
     };
     expect(one(1 / 20)).toEqual(one(1 / 60));
     expect(one(1 / 30)).toEqual(one(1 / 144));
+  });
+});
+
+describe('what a perfect shot along the ground is worth', () => {
+  /** Runs and boundaries of 40 balls towards one direction, run as called. */
+  const worth = (deg: number) => {
+    const r = rng(5);
+    let runs = 0,
+      fours = 0,
+      none = 0;
+    for (let i = 0; i < 40; i += 1) {
+      const d = chooseBall(ground, BOWLERS[i % 4]!, 'normal', FREE, [], r);
+      const p = new Play({ ...base, delivery: { ...d, noball: false } });
+      p.swing(p.plan.bat, (deg + (r() - 0.5) * 4) * DEG, 'ground');
+      let asked = -1;
+      while (p.phase !== 'dead') {
+        p.step();
+        if (p.steps % 24 || asked === p.legs || p.running) continue;
+        if (callFor(p.spare()) !== 'YES') continue;
+        asked = p.legs;
+        // A person needs a moment to answer the call.
+        p.call(p.t + 0.25, 'run');
+      }
+      runs += p.done!.runs;
+      fours += Number(p.done!.boundary === 4);
+      none += Number(!p.done!.runs);
+    }
+    return { runs: runs / 40, fours, none };
+  };
+  test('straight gives a run, a gap twos and fours, a fielder nothing', () => {
+    const straight = worth(0);
+    expect(straight.runs).toBeGreaterThan(0.8);
+    expect(straight.none).toBeLessThan(10);
+    for (const gap of [-38, -10, 36]) {
+      const w = worth(gap);
+      expect(w.runs).toBeGreaterThan(1.7);
+      expect(w.fours).toBeGreaterThan(6);
+    }
+    for (const [deg, far] of spots)
+      if (far > 20 && far < 30) expect(worth(deg).runs).toBeLessThan(0.3);
   });
 });
 
