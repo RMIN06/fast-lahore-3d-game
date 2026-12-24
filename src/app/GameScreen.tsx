@@ -1,6 +1,7 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { CampusScene } from '../game/CampusScene';
+import { Curtain } from '../game/Curtain';
 import { QualityDriver } from '../game/QualityDriver';
 import { RealWorld } from '../game/RealWorld';
 import { PlayerRig } from '../game/PlayerRig';
@@ -32,6 +33,7 @@ import { useDebugStore } from '../state/debug-store';
 import { useSceneStore } from '../state/scene-store';
 import { loadedCampus } from '../world/campus';
 import { campusCamera } from '../systems/campus-geometry';
+import { workBeside } from '../systems/slices';
 
 const DevOverlay = import.meta.env.DEV
   ? lazy(() => import('../dev/DevOverlay'))
@@ -43,16 +45,27 @@ const MetricsSampler = import.meta.env.DEV
 const camera = campusCamera(loadedCampus.campus);
 const AUTOSAVE_SECONDS = 60;
 
-/** The 3D game with HUD and overlays; remounted for each new game/continue. */
+/**
+ * The 3D game with HUD and overlays; remounted for each new game/continue.
+ * Behind the title and registration pages it already loads the campus, in small
+ * pieces and without a picture: see `useHeadStart`.
+ */
 export function GameScreen() {
-  const mode = usePlayerStore((s) => s.mode);
-  const overlay = useAppStore((s) => s.overlay);
+  const playing = useAppStore((s) => s.screen === 'game');
   const placeholders = useDebugStore((s) => s.confidenceColors);
   const scale = useSceneStore((s) => s.scale);
   const [webgl] = useState(webglAvailable);
 
+  // Before the start everything waits for the page in front.
+  useLayoutEffect(() => {
+    workBeside(!playing);
+    if (!playing) useAppStore.getState().expectGame();
+    return () => workBeside(false);
+  }, [playing]);
+
   // Autosave every minute and whenever the page is hidden or closed.
   useEffect(() => {
+    if (!playing) return;
     const save = () => useAppStore.getState().saveNow();
     const timer = window.setInterval(save, AUTOSAVE_SECONDS * 1000);
     const hidden = () => {
@@ -65,19 +78,20 @@ export function GameScreen() {
       document.removeEventListener('visibilitychange', hidden);
       window.removeEventListener('pagehide', save);
     };
-  }, []);
+  }, [playing]);
 
   if (!webgl)
-    return (
+    return playing ? (
       <main className="app-shell">
         <NoWebGL />
       </main>
-    );
+    ) : null;
   return (
-    <main>
-      <GameErrorBoundary>
+    <main className={playing ? undefined : 'behind'} aria-hidden={!playing}>
+      <GameErrorBoundary quiet={!playing}>
         <Canvas
           camera={camera}
+          frameloop={playing ? 'always' : 'demand'}
           dpr={scale}
           gl={{ powerPreference: 'high-performance' }}
           onCreated={({ gl }) => {
@@ -92,18 +106,23 @@ export function GameScreen() {
           aria-label="FAST Lahore campus in 3D"
           shadows
         >
+          <Curtain />
           <Environment />
           <Weather />
           <QualityDriver />
           <RealWorld visible={!placeholders} />
           <CampusScene />
           <Interiors />
-          <PlayerRig />
+          {playing && <PlayerRig />}
           <Npcs />
           <Fixtures />
-          <TaskDriver />
-          <MiniGameHost />
-          <AudioDriver />
+          {playing && (
+            <>
+              <TaskDriver />
+              <MiniGameHost />
+              <AudioDriver />
+            </>
+          )}
           {MetricsSampler && (
             <Suspense fallback={null}>
               <MetricsSampler />
@@ -111,8 +130,19 @@ export function GameScreen() {
           )}
         </Canvas>
         {/* Inside: after a crash it must not cover the error message. */}
-        <LoadingScreen />
+        {playing && <LoadingScreen />}
       </GameErrorBoundary>
+      {playing && <Screens />}
+    </main>
+  );
+}
+
+/** What lies over the picture during play. */
+function Screens() {
+  const mode = usePlayerStore((s) => s.mode);
+  const overlay = useAppStore((s) => s.overlay);
+  return (
+    <>
       {mode === 'first' && !overlay && (
         <div className="crosshair" aria-hidden />
       )}
@@ -129,6 +159,6 @@ export function GameScreen() {
           <DevOverlay />
         </Suspense>
       )}
-    </main>
+    </>
   );
 }

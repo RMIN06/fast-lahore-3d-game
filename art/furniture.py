@@ -918,14 +918,73 @@ def counter_food():
         tube("paper", [(1.38 + .02 * i, -.14 + .02 * (i % 4), 1.50), (1.36 + .024 * i, -.15 + .03 * (i % 4), 1.60)], .005, n=4, c=col("#eef2f2"))
 
 
+def facing(mat, x0, x1, z0, z1, y, c):
+    """One rectangle looking +Y: labels, tiles."""
+    emit(mat, [(x1, y, z0), (x0, y, z0), (x0, y, z1), (x1, y, z1)], [(0, 1, 2, 3)], c=c, ao=False)
+
+
+def shelf_goods(z):
+    """0.7 m of drinks and snacks on a shelf at height z: cans, bottles and boxes with plain made-up labels."""
+    pale, foil = col("#e9e4d6"), col("#b9bdc0")
+    cans = ("#a3251c", "#a3251c", "#1f6b34", "#c47a17")
+    drinks = (("#5a1712", "#c9cfd0"), ("#b9541a", "#f0e2c0"), ("#2d7a3a", "#e6ecd8"))
+    boxes = ((.105, .235, "#7c1d47", "#e8cf9a"), (.085, .19, "#c9a45c", "#6d2a1c"))
+    for k, c in enumerate(cans):
+        x = -.312 + k * .07
+        if FAR:
+            box("plastic", (.056, .056, .118), (x, .07, z + .059), c=col(c), drop="td")
+            facing("plastic", x - .028, x + .028, z + .035, z + .08, .0995, pale)
+            continue
+        for r in range(2):
+            m = T(x, .075 - r * .075, z, 0, 0, 40 * k + 70 * r)
+            lathe("plastic", [(.025, 0), (.0325, .009), (.0325, .106)], 9, m, col(c))
+            lathe("steel", [(.0325, .106), (.0265, .117), (.0265, .121), (.024, .118), (0, .118)], 9, m)
+            if not r:
+                lathe("plastic", [(.0329, .034), (.0329, .078)], 9, m, pale)
+                lathe("plastic", [(.0332, .05), (.0332, .058)], 9, m, col(c))
+    for k, (c, label) in enumerate(drinks):
+        x = -.03 + k * .072
+        if FAR:
+            box("plastic", (.054, .054, .15), (x, .07, z + .075), c=col(c), drop="td")
+            box("plastic", (.024, .024, .06), (x, .07, z + .18), c=col(c), drop="td")
+            facing("plastic", x - .027, x + .027, z + .06, z + .115, .0985, col(label))
+            continue
+        for r in range(2):
+            m = T(x, .075 - r * .08, z)
+            lathe("plastic", [(.027, 0), (.032, .012), (.032, .125), (.029, .152), (.0125, .19), (.0125, .205)], 9, m, col(c))
+            lathe("plastic", [(.0155, .204), (.0155, .222), (0, .223)], 7, m, col("#d8d8d2" if k % 3 else "#b3261e"))
+            if not r:
+                lathe("plastic", [(.0325, .055), (.0325, .112)], 9, m, col(label))
+    x = .335
+    for w, h, c, label in reversed(boxes):
+        x -= w
+        mid = x + w / 2
+        if FAR:
+            box("paper", (w - .006, .22, h), (mid, 0, z + h / 2), c=col(c), drop="td")
+        else:
+            rbox("paper", (w - .006, .22, h), (mid, 0, z + h / 2), .003, c=col(c))
+            facing("paper", mid - w * .36, mid + w * .36, z + h * .12, z + h * .24, .1115, pale)
+        facing("paper", mid - w * .36, mid + w * .36, z + h * .42, z + h * .82, .1115, col(label))
+
+
 @model
 def fridge():
-    """Glass-door drinks fridge, front at +Y."""
+    """Glass-door drinks fridge, front at +Y, plain dark blue (no brand). Over it a steel shelf with cans, bottles and
+    snack boxes: 0.7 m wide like the distance between two fridges, so a row of them carries one long shelf."""
     w, d, h = .66, .62, 1.92
     for s in (-1, 1):
-        rbox("painted", (.045, d, h), (s * (w / 2 - .022), 0, h / 2), .008)
+        rbox("blue_paint", (.045, d, h), (s * (w / 2 - .022), 0, h / 2), .008)
     rbox("painted", (w, d, .10), (0, 0, .06), .008)
-    rbox("red_paint", (w, d, .24), (0, 0, h - .12), .012)
+    rbox("blue_paint", (w, d, .24), (0, 0, h - .12), .012)
+    # The shelf rests on short posts on top of the fridge; nothing stands above it but the goods.
+    shelf = h + .2
+    box("steel", (.70, .40, .022), (0, -.06, shelf))
+    for x in (-.33, .33):
+        for y in (-.24, .12):
+            box("steel", (.022, .022, .19), (x, y, h + .095), drop="td")
+    if not FAR:
+        box("steel", (.70, .008, .03), (0, .142, shelf + .012))
+    shelf_goods(shelf + .011)
     box("board", (w - .06, .02, h - .3), (0, -d / 2 + .03, h / 2), drop="btdlr")
     zs = (.14, .46, .78, 1.10, 1.40)
     drinks = ("#7a1512", "#c9571a", "#2f7a2e", "#17324f", "#d9c23a")
@@ -1310,26 +1369,57 @@ def cubicle():
             rbox("chrome", (.02, .012, .08), (-.33, d + .022, z), .003)
 
 
+def flower_border(x0, x1, mid, y):
+    """Tile border looking +Y with a blue wave and flowers, 0.2 m a repeat: like `flowers` in rooms-materials.ts."""
+    half, wave, dark, edge = .055, (.30, .47, .76), (.05, .10, .42), (.20, .42, .75)
+    facing("ceramic", x0, x1, mid - half, mid + half, y, (.62, .73, .86) if FAR else (.86, .89, .92))
+    if FAR:
+        return
+    for s in (-1, 1):
+        facing("ceramic", x0, x1, *sorted((mid + s * half, mid + s * half * .88)), y + .001, edge)
+    n = max(3, round((x1 - x0) / .025))
+    xs = [x0 + (x1 - x0) * i / n for i in range(n + 1)]
+    up = lambda x, k: mid + half * (.45 * sin(tau * (x + .06) / .2) + k * .18)
+    V = [(x, y + .001, up(x, k)) for x in xs for k in (-1, 1)]
+    emit("ceramic", V, [(2 * i + 2, 2 * i, 2 * i + 1, 2 * i + 3) for i in range(n)], c=wave, ao=False)
+    x = math.ceil((x0 - .04) / .2) * .2 + .04
+    while x < x1 - .01:
+        if x > x0 + .01:
+            ring = [(.017 if i % 2 else .009) for i in range(10)]
+            V = [(x, y + .002, mid - .005)] + [(x - r * cos(tau * i / 10), y + .002, mid - .005 + r * sin(tau * i / 10)) for i, r in enumerate(ring)]
+            emit("ceramic", V, [(0, i + 1, (i + 1) % 10 + 1) for i in range(10)], c=dark, ao=False)
+        x += .2
+
+
 @model
 def stall_wood():
     """1 m of the toilet row in block F, after the owner's photo: a tiled front with a brown panel door in its
-    frame, blue-striped tiles below, a blue flower border; back wall at y = 0, door at +Y."""
+    frame, finely striped blue-grey tiles below, a wave and flower border over them and along the top, the same
+    as on the walls (`flower_tiles` in data/details/interiors.json); back wall at y = 0, door at +Y."""
     d, top, dado = 1.45, 2.42, 1.42
-    white, low, blue = col("#eef0ee"), col("#a9b6c4"), col("#3d63b0")
+    white, low = col("#eceeec"), col("#a3b2c4")
+    # Stripes 1 to 4 cm high from a light to a deep blue-grey; from far away their average.
+    stripes, z = [], 0
+    while z < dado - .055:
+        h = min(RND.uniform(.012, .042), dado - .055 - z)
+        t = RND.random()
+        stripes.append((z, z + h, [q * (a + (1.45 - a) * t) for q, a in zip(low, (.31, .445, .737))]))
+        z += h
+    mean = [q * (a + 1.45) / 2 for q, a in zip(low, (.31, .445, .737))]
     for s in (-1, 1):
         box("ceramic", (.03, d, top), (s * .485, d / 2, top / 2), c=white, drop="d" if not FAR else "db")
         # Front beside the door, in three bands.
-        box("ceramic", (.12, .05, top - dado - .1), (s * .44, d, (top + dado + .1) / 2), c=white, drop="d")
-        box("ceramic", (.12, .05, dado), (s * .44, d, dado / 2), c=low, drop="dt")
-        box("ceramic", (.12, .056, .1), (s * .44, d, dado + .05), c=blue, drop="dt")
+        box("ceramic", (.12, .05, top - dado), (s * .44, d, (top + dado) / 2), c=white, drop="d")
+        box("ceramic", (.12, .05, dado), (s * .44, d, dado / 2), c=mean, drop="dt")
+        x0, x1 = sorted((s * .38, s * .5))
+        flower_border(x0, x1, dado, d + .0265)
         rbox("wood", (.06, .075, 2.16), (s * .35, d, 1.08), .006)
         if not FAR:
-            for k in range(5):
-                box("ceramic", (.12, .054, .05), (s * .44, d, .16 + k * .27), c=col("#7f90a4"), drop="dt")
-            for k in range(2):
-                lathe("ceramic", [(.018, 0), (.02, .003), (0, .004)][::-1], 6, T(s * .44 - .03 + .06 * k, d + .029, dado + .05, -90), white)
+            for z0, z1, c in stripes:
+                facing("ceramic", x0, x1, z0, z1, d + .0258, c)
     rbox("wood", (.76, .075, .06), (0, d, 2.17), .006)
     box("ceramic", (.76, .05, top - 2.2), (0, d, (top + 2.2) / 2), c=white, drop="d")
+    flower_border(-.5, .5, top - .056, d + .0265)
     rbox("wood", (.64, .04, 2.12), (0, d - .005, 1.08), .004)
     if FAR:
         return

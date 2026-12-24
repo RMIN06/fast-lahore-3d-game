@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { controlsTable } from './release-helpers';
+import { controlsTable, settling } from './release-helpers';
 
 test('controls help comes from the input map (every binding, readable keys)', () => {
   const explore = controlsTable('explore');
@@ -14,4 +14,25 @@ test('controls help comes from the input map (every binding, readable keys)', ()
     'Left mouse',
   );
   expect(minigame.find((r) => r.action === 'Pass')?.keys).toBe('Right mouse');
+});
+
+test('the loading screen opens on a calm picture, and in the end on any picture', () => {
+  /** When it opens, for frames of these lengths; the last length goes on. */
+  const opens = (...frames: number[]) => {
+    const calm = settling(0);
+    let now = 0;
+    for (let i = 0; i < 1000; i += 1) {
+      now += frames[Math.min(i, frames.length - 1)]!;
+      if (calm(now)) return now;
+    }
+    return Infinity;
+  };
+  expect(opens(16)).toBeGreaterThan(450);
+  expect(opens(16)).toBeLessThan(500);
+  // A long stop, as for a big shader, never shows, however late it comes.
+  expect(opens(100, 100, 9000, 16)).toBeGreaterThan(9200);
+  expect(opens(100, 100, 9000, 16)).toBeLessThan(9300);
+  // Slow computers: never four quick frames, or nothing but stops.
+  expect(opens(150)).toBeLessThan(2700);
+  expect(opens(1000)).toBeLessThan(16_000);
 });

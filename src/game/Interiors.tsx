@@ -22,10 +22,15 @@ import {
 } from '../world/interior-meshes';
 import { floorAt, insideInterior, roomAt } from '../systems/interior';
 import type { InteriorLayout } from '../systems/interior';
-import { roomLevels } from '../realism/rooms-light';
+import { roomLevels, seenFromOutside } from '../realism/rooms-light';
 import type { Levels } from '../realism/rooms-light';
 import { roomUniforms, setRoomLevels } from '../realism/rooms-materials';
-import { hallDoors, seesHall, setHallSeen } from '../realism/rooms-doors';
+import {
+  hallDoors,
+  halls,
+  seesHall,
+  setHallSeen,
+} from '../realism/rooms-doors';
 import { BlockView } from '../realism/rooms-view';
 import { pretend, skyMinutes } from '../state/pretend';
 import { npcFeet } from '../state/npc-store';
@@ -231,6 +236,7 @@ export function Interiors() {
     timer: 1,
     quarter: -1,
     levels: undefined as Levels | undefined,
+    seen: 1,
   });
 
   useEffect(() => () => doorways.dispose(), [doorways]);
@@ -276,19 +282,19 @@ export function Interiors() {
     // Lamps and daylight follow the clock.
     // Rooms get their light back when every part of the campus has power.
     const power = Math.min(1, ...pretend.power.map((p) => p.on));
-    const quarter = Math.floor(skyMinutes() * 4) + power / 2;
-    if (quarter !== s.quarter) {
-      s.quarter = quarter;
-      s.levels = roomLevels(skyMinutes());
-      if (power < 1) {
-        s.levels.panel *= 0.05 + 0.95 * power;
-        s.levels.emit *= power;
-        s.levels.fill *= 0.08 + 0.92 * power;
-      }
-      setRoomLevels(s.levels);
+    const quarter = Math.floor(skyMinutes() * 4) + power / 2,
+      changed = quarter !== s.quarter;
+    const levels = changed || !s.levels ? roomLevels(skyMinutes()) : s.levels;
+    if (power < 1 && levels !== s.levels) {
+      levels.panel *= 0.05 + 0.95 * power;
+      levels.emit *= power;
+      levels.fill *= 0.08 + 0.92 * power;
     }
+    s.quarter = quarter;
+    s.levels = levels;
     const eye = camera.position;
-    let indoors = false;
+    let indoors = false,
+      toDoor = Infinity;
     sight.view.setFromProjectionMatrix(
       sight.lens.multiplyMatrices(
         camera.projectionMatrix,
@@ -302,15 +308,23 @@ export function Interiors() {
         eye.y > l.floors[0]!.base &&
         eye.y < l.floors.at(-1)!.top + 4;
       indoors ||= inside;
+      for (const { position: p } of l.doors)
+        toDoor = Math.min(toDoor, Math.hypot(eye.x - p[0], eye.z - p[1]));
       view.update(eye, inside);
       const seen =
         inside || seesHall(sight.doors.get(l.buildingId)!, eye, sight.view);
       view.group.visible = seen;
       setHallSeen(l.buildingId, seen);
     }
+    // Halls behind open doors are dark for somebody who stands in the sun.
+    const share = indoors ? 1 : seenFromOutside(toDoor, levels.daytime);
+    if (changed || Math.abs(share - s.seen) > 0.004) {
+      s.seen = share;
+      setRoomLevels(levels, share);
+      halls.light.value = share;
+    }
     // Lamp light for people; the rooms themselves carry their own.
-    if (fill.current)
-      fill.current.intensity = indoors && s.levels ? s.levels.fill : 0;
+    if (fill.current) fill.current.intensity = indoors ? levels.fill : 0;
     if (indoors) placeFeet(x, y, z);
 
     s.timer += delta;

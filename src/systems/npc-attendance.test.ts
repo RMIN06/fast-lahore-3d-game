@@ -119,6 +119,7 @@ test(
       const passed = new Set<string>();
       const closed: string[] = [];
       const held = new Set<string>();
+      const prayed = new Set<string>();
       let most = 0;
       const step = minute === 1 ? 0.1 : 1 / 60;
       for (let k = 0; k < (14 * 60 + 30 - 690) / step; k += 1) {
@@ -126,8 +127,11 @@ test(
         sim.update(step * minute, { day: 4, minutes }, [40, 0, 95]);
         let praying = 0;
         for (const npc of sim.present) {
-          if (npc.status === 'dwell' && npc.position[2] < at[2] - 10)
+          const doing = npc.day.activities[npc.index]?.label;
+          if (npc.status === 'dwell' && doing === 'Jummah') {
             praying += 1;
+            prayed.add(npc.day.id);
+          }
           if (gap(npc.position, at) > 2.5) continue;
           passed.add(npc.day.id);
           if (isGateOpen(gate, 4, minutes)) continue;
@@ -138,11 +142,14 @@ test(
         most = Math.max(most, praying);
       }
       const goers = sim.npcs.filter((n) =>
-        n.day.activities.some((a) => a.kind === 'prayer'),
+        n.day.activities.some((a) => a.label === 'Jummah'),
       );
       expect(goers.length).toBeGreaterThan(30);
       expect(passed.size).toBeGreaterThan(goers.length * 0.9);
-      expect(most).toBeGreaterThan(goers.length * 0.7);
+      expect(prayed.size).toBe(goers.length);
+      // On a fast day the prayer lasts ten seconds, less than the group needs to walk
+      // through the arches at the road: all come, but not all are there at once.
+      expect(most).toBeGreaterThan(goers.length * (minute === 1 ? 0.5 : 0.7));
       expect(closed).toEqual([]);
       // The guard waits for a few people at most.
       expect(held.size).toBeLessThanOrEqual(2);
@@ -378,11 +385,11 @@ describe('lunch in the F-Block cafe', () => {
         sim.setMinute(minute);
         sim.setDay(4);
         const praying = sim.npcs.filter((n) =>
-          n.day.activities.some((a) => a.kind === 'prayer'),
+          n.day.activities.some((a) => a.label === 'Jummah'),
         );
         expect(praying.length).toBeGreaterThan(30);
         for (const { day } of praying) {
-          const at = day.activities.findIndex((a) => a.kind === 'prayer');
+          const at = day.activities.findIndex((a) => a.label === 'Jummah');
           expect(
             day.activities
               .slice(0, at)

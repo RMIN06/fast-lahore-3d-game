@@ -33,6 +33,8 @@ export const PLANT_KINDS = [
   'dahlia',
   'umbrella',
   'thuja',
+  'foxtail',
+  'avenue',
 ] as const;
 export type PlantKind = (typeof PLANT_KINDS)[number];
 
@@ -46,6 +48,10 @@ export interface PlantSpot {
   s?: number;
   /** Turn around the vertical axis in radians (three.js rotation.y), default random. */
   r?: number;
+  /** Radius of its trunk at scale 1 for people who walk into it, where that differs from its kind (src/world/outdoor.ts). */
+  trunk?: number;
+  /** Factors on red, green and blue of its leaves, for a single plant of another colour than its kind. */
+  c?: readonly [number, number, number];
 }
 export interface Pool {
   polygon: P2[];

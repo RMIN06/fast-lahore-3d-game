@@ -2,10 +2,14 @@ import * as THREE from 'three';
 import { air } from './atmosphere';
 import { patch } from './materials';
 import info from './plants-layers.json';
+import { breathe } from '../systems/slices';
+import { fileUrl } from '../world/packed';
 
 const TILE = 512,
   COLS = 4,
-  LAYERS = info.names.length;
+  LAYERS = info.names.length,
+  /** Clipped hedges and their loose leaves are duller than the leaves of trees. */
+  DULL = ['hedge', 'sprig'].map((n) => info.names.indexOf(n));
 
 function sheet(size: number, srgb: boolean): THREE.DataArrayTexture {
   const t = new THREE.DataArrayTexture(
@@ -25,20 +29,26 @@ function sheet(size: number, srgb: boolean): THREE.DataArrayTexture {
   return t;
 }
 
+/** The numbers of a picture. It is unpacked beside the main thread. */
 async function pixels(name: string): Promise<ImageData> {
-  const img = new Image();
-  img.src = `/world/tex/${name}.webp`;
-  await img.decode().catch(async () => {
+  const url = fileUrl(`world/tex/${name}.webp`);
+  const load = async (from: string) => {
+    const file = await fetch(from);
+    if (!file.ok) throw new Error(`${from}: ${file.status}`);
+    return createImageBitmap(await file.blob());
+  };
+  const picture = await load(url).catch(async () => {
     // One lost download would hide every plant: ask once more.
     await new Promise((r) => setTimeout(r, 1500));
-    img.src = `/world/tex/${name}.webp?again`;
-    await img.decode();
+    return load(`${url}${url.includes('?') ? '&' : '?'}again`);
   });
+  await breathe();
   const el = document.createElement('canvas');
-  el.width = img.naturalWidth;
-  el.height = img.naturalHeight;
+  el.width = picture.width;
+  el.height = picture.height;
   const c = el.getContext('2d', { willReadFrequently: true })!;
-  c.drawImage(img, 0, 0);
+  c.drawImage(picture, 0, 0);
+  picture.close();
   return c.getImageData(0, 0, el.width, el.height);
 }
 
@@ -55,15 +65,16 @@ export function leafSheets(): LeafSheets {
   const color = sheet(TILE, true),
     normal = sheet(TILE / 2, false);
   const ready = Promise.all(['leaf-c', 'leaf-a', 'leaf-n'].map(pixels)).then(
-    ([c, a, n]) => {
+    async ([c, a, n]) => {
       // Rows are flipped: v = 1 is the top of a tile.
-      const slice = (
+      const slice = async (
         t: THREE.DataArrayTexture,
         size: number,
         copy: (out: Uint8Array, to: number, from: number) => void,
       ) => {
         const out = t.image.data as unknown as Uint8Array;
-        for (let l = 0; l < LAYERS; l++)
+        for (let l = 0; l < LAYERS; l++) {
+          await breathe();
           for (let y = 0; y < size; y++) {
             let to = (l * size + (size - 1 - y)) * size * 4,
               from =
@@ -73,15 +84,16 @@ export function leafSheets(): LeafSheets {
             for (let x = 0; x < size; x++, to += 4, from += 4)
               copy(out, to, from);
           }
+        }
         t.needsUpdate = true;
       };
-      slice(color, TILE, (out, to, from) => {
+      await slice(color, TILE, (out, to, from) => {
         out[to] = c!.data[from]!;
         out[to + 1] = c!.data[from + 1]!;
         out[to + 2] = c!.data[from + 2]!;
         out[to + 3] = a!.data[from]!;
       });
-      slice(normal, TILE / 2, (out, to, from) => {
+      await slice(normal, TILE / 2, (out, to, from) => {
         out[to] = n!.data[from]!;
         out[to + 1] = n!.data[from + 1]!;
         out[to + 2] = out[to + 3] = 255;
@@ -99,6 +111,12 @@ export function leafSheets(): LeafSheets {
  * target keeps its own alpha, so nothing behind the page shines through.
  */
 function softEdges(m: THREE.Material): void {
+  m.defines = {
+    ...m.defines,
+    LIT_THROUGH: '',
+    FEW_SHADOW_READS: '', // see shadow-reads.ts
+    LAMP_SHARE: '(0.75 * hollow)', // see atmosphere.ts
+  };
   m.alphaTest = 0.4;
   m.alphaToCoverage = true;
   m.blending = THREE.CustomBlending;
@@ -235,6 +253,13 @@ if (part > 0.5 && part < 1.5) leafTexel.a *= smoothstep(0.05, 0.30, abs(dot(norm
 diffuseColor *= vec4(leafTexel.rgb * vTint.rgb, leafTexel.a);`,
     );
     f = f.replace(
+      '#include <color_fragment>',
+      `#ifdef USE_COLOR
+// The colour of a single plant is meant for its leaves: wood takes only the usual small differences.
+diffuseColor.rgb *= part < 0.5 ? min(vColor.rgb, vec3(1.3)) : vColor.rgb;
+#endif`,
+    );
+    f = f.replace(
       '#include <normal_fragment_begin>',
       `#include <normal_fragment_begin>
 // Leaf normals are bent outwards from the crown on purpose: ignore which side faces us.
@@ -251,7 +276,7 @@ if (leafy > 0.5) normal = normalize(vNormal);
     f = add(
       f,
       'roughnessmap_fragment',
-      'roughnessFactor = part < 0.5 ? 0.85 : (part > 1.5 && part < 2.5 ? 0.8 : 0.58);',
+      `roughnessFactor = part < 0.5 ? 0.85 : (part > 1.5 && part < 2.5 ? 0.8 : (${DULL.map((n) => `tile == ${n}.0`).join(' || ')} ? 0.82 : 0.58));`,
     );
     f = add(f, 'lights_fragment_begin', LEAF_LIGHT);
     f = add(f, 'lights_fragment_end', LEAF_AMBIENT);
@@ -334,9 +359,9 @@ vAbove = position.y - iSize.z;`,
       '#include <map_fragment>',
       `
 vec4 farT = farTexel();
-diffuseColor *= vec4(farT.rgb * vTintF, farT.a);
 // Light shines through what is green, not through trunks.
-float leafy = smoothstep(0.92, 1.08, farT.g / max(farT.r, 1e-3)), hollow = 1.0; vec3 throughTint = vec3(1.15, 1.3, 0.35);`,
+float leafy = smoothstep(0.92, 1.08, farT.g / max(farT.r, 1e-3)), hollow = 1.0; vec3 throughTint = vec3(1.15, 1.3, 0.35);
+diffuseColor *= vec4(farT.rgb * mix(min(vTintF, vec3(1.3)), vTintF, leafy), farT.a);`,
     );
     f = f.replace(
       '#include <normal_fragment_begin>',

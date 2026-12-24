@@ -4,7 +4,7 @@ Tone: realistic simulation. No progression (no XP, levels, unlocks, achievements
 
 ## 1. Registration and spawn
 Fields: **Roll number** (required), **Display name** (optional), **Department** (required dropdown), **Avatar** (male/female + skin tone, hair, outfit color).
-- Roll number is cosmetic and fictional. Soft-validate against the FAST pattern `^\d{2}L-\d{4}$` (e.g. `23L-1234`) and warn, do not block, if it differs.
+- Roll number is cosmetic and fictional. Soft-validate against the FAST pattern `^\d{2}L-\d{4}$` (e.g. `00L-0000`) and warn, do not block, if it differs.
 - Nothing leaves the browser. Stored in `localStorage` under a versioned key.
 - Department -> `Department.spawnAnchor` in `campus.json`: the player spawns outdoors at that department's main entrance, ground level, at the start time (default 08:30 on a weekday).
 - Proposed mapping (confirm in OPEN_QUESTIONS): Computer Science and related programs -> C Block; Civil -> B Block; Electrical -> D Block; Management -> D Block (2nd floor is the Management floor).
@@ -91,6 +91,7 @@ Each mini-game is an isolated module under `src/minigames/<name>/` with a start/
 - Density by time: peak between classes (10:00-13:00), light at early morning/evening, minimal at night.
 - Behavior near the player: avoid collisions, queue at the cafe/library desk, idle animations (talking groups, phone use, sitting).
 - The F Block cafe is full from about 12:30 to 14:00: guests come one after the other, some stand in the line at the counter, friends sit at the same table on its real chairs, and people walk round the tables. A fixed share of the students of the day eats there, the others go to the open cafe and the lawns. Times and shares are placeholders (OPEN_QUESTIONS #46). On the fast day a step takes a minute, so guests have their classes in Block F then and half of them skip the line.
+- Daily prayers: at Zuhr, Asr and Maghrib three to eight people who are near a prayer place stand in its first row, pray together (standing with folded hands, bowing, prostrating, sitting) and go on with their day. Women pray in the girls' areas, men in the others and under the big tree; nobody leaves a class for it, in the rain the tree stays empty, and on Fridays the men's prayer at noon is Jummah. A mat the player stands on is left to them, and the player prays with the same movements. They do not look at the player. Times are placeholders (OPEN_QUESTIONS #46): Zuhr shortly after 13:00, Asr and Maghrib after the sun of the season. On the fast day a prayer is shorter, and Jummah may only leave time to stand.
 - Dialogue is scripted JSON trees; no live AI dependency in v1.
 
 ## 9. Audio

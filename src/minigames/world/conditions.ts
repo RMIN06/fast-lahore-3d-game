@@ -1,5 +1,5 @@
 import {
-  jumpWeather,
+  weatherAtOnce,
   keepWeather,
   restoreWeather,
 } from '../../state/weather-store';
@@ -29,7 +29,7 @@ export function pretendNow(conditions: Conditions): () => void {
     conditions.weather !== undefined || conditions.minutes !== undefined;
   Object.assign(pretend, conditions);
   showPower();
-  if (changed) jumpWeather();
+  if (changed) weatherAtOnce();
   let done = false;
   return () => {
     if (done) return;

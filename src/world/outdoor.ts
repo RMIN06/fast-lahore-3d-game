@@ -23,13 +23,16 @@ const TRUNK_HEIGHT = 2.4;
 /** Trunk radius of our own tree models at scale 1; smaller plants do not block. */
 const TRUNK: Partial<Record<PlantKind, number>> = {
   shade: 0.28,
+  avenue: 0.28,
   mango: 0.24,
-  pine: 0.18,
+  pine: 0.14,
   ashoka: 0.14,
   palm: 0.18,
   fanpalm: 0.18,
+  foxtail: 0.13,
   eucalyptus: 0.22,
   blossom: 0.14,
+  weeping: 0.12,
   lollipop: 0.1,
 };
 
@@ -69,7 +72,9 @@ export function outdoorData(
     trunks: manifests.flatMap((m) =>
       m.plants
         .filter((p) => TRUNK[p.kind] && inside(p.x, p.z))
-        .map((p) => [p.x, p.z, TRUNK[p.kind]! * (p.s ?? 1)].map(round)),
+        .map((p) =>
+          [p.x, p.z, (p.trunk ?? TRUNK[p.kind]!) * (p.s ?? 1)].map(round),
+        ),
     ),
   };
 }

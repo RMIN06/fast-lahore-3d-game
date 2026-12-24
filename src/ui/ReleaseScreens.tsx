@@ -1,6 +1,6 @@
 import { Component, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { controlsTable } from './release-helpers';
+import { controlsTable, settling } from './release-helpers';
 import { useAppStore } from '../state/app-store';
 import { useNpcStore } from '../state/npc-store';
 import { usePlayerStore } from '../state/player-store';
@@ -77,6 +77,11 @@ export function CreditsPanel({ onClose }: { onClose: () => void }) {
         <li>three.js, React Three Fiber and drei (MIT)</li>
         <li>Rapier physics (Apache-2.0) · recast-navigation (MIT)</li>
         <li>React, Zustand, Zod, Vite (MIT)</li>
+        <li>
+          <a href="/licences.txt" target="_blank" rel="noreferrer">
+            Licence texts of all libraries
+          </a>
+        </li>
       </ul>
       <h3>Art and sound</h3>
       <p>
@@ -114,19 +119,29 @@ interface BoundaryState {
   error?: Error;
 }
 
+interface BoundaryProps {
+  children: ReactNode;
+  /** The campus is only getting ready behind another page: an error waits for the start. */
+  quiet?: boolean;
+}
+
 /** Catches render errors in the game and offers a way out. */
-export class GameErrorBoundary extends Component<
-  { children: ReactNode },
-  BoundaryState
-> {
+export class GameErrorBoundary extends Component<BoundaryProps, BoundaryState> {
   state: BoundaryState = {};
 
   static getDerivedStateFromError(error: Error): BoundaryState {
     return { error };
   }
 
+  /** What failed on the quiet gets a fresh try when the player starts. */
+  componentDidUpdate(before: BoundaryProps) {
+    if (before.quiet && !this.props.quiet && this.state.error)
+      this.setState({ error: undefined });
+  }
+
   render() {
     if (!this.state.error) return this.props.children;
+    if (this.props.quiet) return null;
     return (
       <section
         className="panel"
@@ -153,25 +168,15 @@ export class GameErrorBoundary extends Component<
   }
 }
 
-/** The first pictures of a new place come in jerks: they stay behind the loading screen. */
-const SMOOTH_FRAMES = 6,
-  SMOOTH_MS = 45,
-  SETTLE_AT_MOST_MS = 2500;
-
-/** True once the game has drawn a few frames in a row without a jerk. */
+/** True once the game has drawn a few frames in a row without a jerk (see `settling`). */
 function useSettled(ready: boolean) {
   const [settled, setSettled] = useState(false);
   useEffect(() => {
     if (!ready || settled) return;
-    const from = performance.now();
-    let last = from,
-      smooth = 0,
-      frame = 0;
+    const calm = settling(performance.now());
+    let frame = 0;
     const look = (now: number) => {
-      smooth = now - last < SMOOTH_MS ? smooth + 1 : 0;
-      last = now;
-      if (smooth >= SMOOTH_FRAMES || now - from > SETTLE_AT_MOST_MS)
-        setSettled(true);
+      if (calm(now)) setSettled(true);
       else frame = requestAnimationFrame(look);
     };
     frame = requestAnimationFrame(look);

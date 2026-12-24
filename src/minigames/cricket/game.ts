@@ -165,12 +165,13 @@ class Batting implements Session {
     this.ball.floor = court.y;
     this.ball.onGround = (speed) => this.onGround(speed);
 
-    // The still stumps of the campus make room for ones that can fly.
+    // The still stumps of the campus, and the concrete block that stands for
+    // the other wicket (art/south.py), make room for ones that can fly.
     stage.cut(
       'south',
-      ['cream'],
+      ['cream', 'cement'],
       [-1, 1].map((e) =>
-        stage.box(e * this.half, 0, court.y + 0.4, [0.14, 0.5, 0.24]),
+        stage.box(e * this.half, 0, court.y + 0.4, [0.24, 0.5, 0.24]),
       ),
       'cricket',
     );

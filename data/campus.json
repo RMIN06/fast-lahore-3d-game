@@ -1455,6 +1455,15 @@
           "label": "Main entrance",
           "confidence": "placeholder",
           "notes": "PLACEHOLDER: midpoint of the longest facade on the north side, facing the Gate-3 path, the side the student map marks with entry points. Exact door position unknown (OPEN_QUESTIONS #39)."
+        },
+        {
+          "id": "west",
+          "position": [104.03, 193.38],
+          "floor": "G",
+          "kind": "main",
+          "label": "West entrance",
+          "confidence": "estimated",
+          "notes": "Big brick portal towards the ground and the car park, seen in owner photos; it opens straight into the cafe hall. The middle of the traced portal bay, not measured (OPEN_QUESTIONS #67)."
         }
       ],
       "floors": [
@@ -1816,12 +1825,10 @@
               "id": "F-2-GIRLSPRAYER",
               "name": "Girls Prayer Area",
               "kind": "prayer_room",
-              "side": "middle",
-              "order": 2,
-              "share": 1,
+              "side": "hall",
               "confidence": "estimated",
               "source": "owner description 2026-12-23",
-              "notes": "Owner: behind brown wooden screens on this floor; the exact place is a guess."
+              "notes": "Owner: a corner of the hall on this floor, closed off by plain brown boards. Which corner and how large it is are guesses (OPEN_QUESTIONS #68)."
             },
             {
               "id": "F-2-BOYSWASH",

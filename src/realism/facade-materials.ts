@@ -14,6 +14,7 @@ import { powered } from './power';
  *  - `doorway`: dark box behind an open door. Hide it while that block's interior is shown.
  *  - `dome_stone`: cream stone slabs. UV in metres
  * Block F only:
+ *  - `brick_f`: its brick portal, data as in `block_brick`; brighter orange-red, paler joints, few dark bricks
  *  - `wall_f`: cream plaster, colour in the vertices, UV in metres; its teal bands get a key pattern
  *  - `steel_f`: polished handrails
  *  - `glass_green`: tall glazing, UV counted in panes (one bar on every whole number)
@@ -87,11 +88,11 @@ void pattern(float kind, vec2 p, float var, out vec3 col, out vec3 mean, out flo
     col = mix(base, vec3(0.10, 0.42, 0.48), ln(star - 0.44, 0.045, f));
     col = mix(col, vec3(0.55, 0.42, 0.32), 1.0 - smoothstep(0.09, 0.09 + f, star));
     mean = vec3(0.52, 0.62, 0.57);
-  } else if (kind < 2.5) {     // grey-blue stars with brick-red dots
+  } else if (kind < 2.5) {     // brick-red dots in grey-teal stars on mauve brown; from afar a warm grey, darker than the brick
     float star = max(a.x + a.y, max(a.x, a.y) * 1.35);
-    col = mix(vec3(0.34, 0.09, 0.07), vec3(0.20, 0.23, 0.29) * (0.8 + 0.4 * h), smoothstep(0.17, 0.17 + f, star));
-    col = mix(col, vec3(0.10, 0.11, 0.16), smoothstep(0.42, 0.42 + f, star));
-    mean = vec3(0.175, 0.165, 0.205);
+    col = mix(vec3(0.34, 0.09, 0.07), vec3(0.10, 0.13, 0.14) * (0.8 + 0.4 * h), smoothstep(0.24, 0.24 + f, star));
+    col = mix(col, vec3(0.105, 0.08, 0.09), smoothstep(0.42, 0.42 + f, star));
+    mean = vec3(0.130, 0.092, 0.099);
   } else if (kind < 3.5) {     // turquoise octagons and navy four-petal stars, set like a chess board
     float oct = max(max(a.x, a.y), (a.x + a.y) * 0.72);
     vec3 glaze = mix(vec3(0.012, 0.25, 0.38), vec3(0.006, 0.15, 0.27), nHash(id + 3.0));
@@ -273,20 +274,37 @@ export function facadeMaterial(
   { patch, brick }: FacadeTools,
 ): THREE.MeshStandardMaterial | undefined {
   switch (name) {
-    case 'block_brick': {
-      const m = brick();
+    case 'block_brick':
+    case 'brick_f': {
+      const m = brick(),
+        bright = name === 'brick_f';
       m.name = name;
       m.vertexColors = true;
-      m.color.setRGB(1.06, 0.93, 0.85); // a little warmer than the raw texture, as in the photos
-      // The walls in the photos are calmer than the texture: pull single bricks towards the mean.
+      // A little warmer than the raw texture, as in the photos; block F is clearly orange-red.
+      if (bright) m.color.setRGB(1.45, 1.12, 0.95);
+      else m.color.setRGB(1.06, 0.93, 0.85);
+      // The walls in the photos are calmer than the texture: pull single bricks towards the mean, from afar
+      // almost all the way, where the eye sees clumps of light and dark bricks instead of bricks. The colour there
+      // is a brown between pink and tan (red to green 1.15 to 1.46 in seven photos), not the texture's deep red.
       const weathered = m.onBeforeCompile;
-      m.customProgramCacheKey = () => 'block_brick';
+      m.customProgramCacheKey = () => name;
+      const calm = bright
+        ? /* glsl */ `
+          vec3 cMean = diffuse * textureLod(map, vMapUv, 7.0).rgb, cRaw = diffuseColor.rgb / diffuse, cLum = vec3(0.3, 0.6, 0.1);
+          // Joints are grey, bricks are red or tan; the dark bricks of the other blocks are rare here.
+          float cJoint = smoothstep(0.38, 0.55, cRaw.b / max(cRaw.r, 0.001));
+          float cDark = 1.0 - smoothstep(0.4, 1.0, dot(diffuseColor.rgb, cLum) / max(dot(cMean, cLum), 0.001));
+          diffuseColor.rgb = mix(mix(diffuseColor.rgb, cMean, 0.12 + 0.6 * cDark), diffuse * cRaw * 1.25, cJoint);`
+        : /* glsl */ `
+          float bFar = smoothstep(0.25, 1.2, fwidth(vMapUv.y) * 40.0);
+          diffuseColor.rgb = mix(diffuse * textureLod(map, vMapUv, 11.0).rgb, diffuseColor.rgb, mix(0.68, 0.3, bFar));
+          float bGrey = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
+          diffuseColor.rgb = mix(diffuseColor.rgb, bGrey * vec3(1.6, 0.82, 0.6), 0.8);`;
       m.onBeforeCompile = (q, renderer) => {
         weathered.call(m, q, renderer);
         q.fragmentShader = q.fragmentShader.replace(
           '#include <map_fragment>',
-          `#include <map_fragment>
-          diffuseColor.rgb = mix(diffuse * textureLod(map, vMapUv, 7.0).rgb, diffuseColor.rgb, 0.68);`,
+          `#include <map_fragment>${calm}`,
         );
         // Stepped window frames: about every second brick end is a tan or pale pink one.
         q.fragmentShader = q.fragmentShader.replace(
@@ -491,8 +509,9 @@ export function facadeMaterial(
           float joint = (1.0 - smoothstep(0.0, 0.012 + dpx, min(dc.x * 0.62, dc.y * 0.42))) * (1.0 - smoothstep(0.02, 0.12, dpx));
           float dh = nHash(floor(dt));
           vec3 stone = mix(vec3(0.72, 0.58, 0.40), vec3(0.78, 0.66, 0.48), dh);
-          stone *= 1.0 + (nFbm(vMetre * 1.4) - 0.47) * 0.3;
-          stone *= 1.0 - 0.18 * smoothstep(0.5, 0.8, nFbm(vec2((vW.x - vW.z) * 1.8, vW.y * 0.2)));
+          // Hardly any stains: in the photos every facet is one clean, flat tone.
+          stone *= 1.0 + (nFbm(vMetre * 1.4) - 0.47) * 0.12;
+          stone *= 1.0 - 0.05 * smoothstep(0.5, 0.8, nFbm(vec2((vW.x - vW.z) * 1.8, vW.y * 0.2)));
           diffuseColor.rgb = stone * (1.0 - 0.16 * joint);`,
         );
       });

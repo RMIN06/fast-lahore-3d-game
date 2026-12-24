@@ -8,12 +8,13 @@ import {
   Vector2,
   WebGLRenderTarget,
 } from 'three';
-import type { Camera, Scene, WebGLRenderer } from 'three';
+import type { Camera, Object3D, Scene, WebGLRenderer } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { curtainOpen } from '../state/curtain';
 import { useAppStore } from '../state/app-store';
 import { useSceneStore } from '../state/scene-store';
 import { useWorldStore } from '../state/world-store';
@@ -25,7 +26,14 @@ import { air } from '../realism/atmosphere';
 import { nearestLamps } from '../realism/lamps';
 import { time } from '../realism/materials';
 import { coloursReady, loadDetails } from '../realism/pictures';
-import { prepare } from '../realism/prepare';
+import { personSample } from '../realism/people';
+import {
+  askAlone,
+  passSamples,
+  shaderQueue,
+  shadersReady,
+  uploadPictures,
+} from '../realism/prepare';
 import { setRoom } from '../realism/plants-material';
 import { loadWorld, swingGate } from '../realism/world';
 import type { World } from '../realism/world';
@@ -41,7 +49,7 @@ const ghost = new MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-const restOf = () => (useSceneStore.getState().worldReady ? 50 : 0);
+const restOf = () => (curtainOpen() ? 50 : 0);
 
 /** Everything the player can meet is on the graphics chip before play starts. */
 async function ready(
@@ -49,17 +57,40 @@ async function ready(
   scene: Scene,
   camera: Camera,
   world: World,
+  ask: (root: Object3D) => Promise<void>,
+  filmOn: () => boolean,
 ): Promise<void> {
-  const { post } = presetOf(useAppStore.getState().settings);
-  await Promise.race([coloursReady(), wait(20_000)]);
-  // Already downloaded on most visits; otherwise the bumps follow during play.
-  await Promise.race([loadDetails(gl, restOf), wait(1500)]);
+  const film = filmOn();
   const rooms = roomSamples(Math.min(8, gl.capabilities.getMaxAnisotropy()));
-  await prepare(gl, scene, camera, world.group, post);
-  await prepare(gl, scene, camera, rooms, post);
-  // Furniture and doors join the scene by themselves (Fixtures).
-  await loadFurniture().catch(() => undefined);
-  await prepare(gl, scene, camera, scene, post);
+  const shaders = async () => {
+    await ask(world.group);
+    await ask(rooms);
+    await ask(personSample());
+    // Furniture and doors join the scene by themselves (Fixtures).
+    await loadFurniture().catch(() => undefined);
+    await ask(scene);
+  };
+  const pictures = async () => {
+    await Promise.race([coloursReady(), wait(20_000)]);
+    await uploadPictures(gl, world.group);
+    // Already downloaded on most visits; otherwise the bumps follow during play.
+    await Promise.race([loadDetails(gl, restOf), wait(1500)]);
+  };
+  await Promise.all([shaders(), pictures()]);
+  // What came later, and pictures that only the shaders know.
+  for (const root of [world.group, rooms, scene])
+    await uploadPictures(gl, root);
+  await world.plants
+    .picture?.(gl, (samples) => {
+      askAlone(gl, camera, samples);
+      return shadersReady(gl);
+    })
+    .catch(() => undefined); // drawn in the first frame then, if at all
+  await shadersReady(gl);
+  if (filmOn() === film) return;
+  // A better picture was chosen on the title page meanwhile.
+  for (const root of [world.group, rooms, scene]) await ask(root);
+  await shadersReady(gl);
 }
 
 export function RealWorld({ visible }: { visible: boolean }) {
@@ -75,10 +106,16 @@ export function RealWorld({ visible }: { visible: boolean }) {
   // away would need yet another version of every shader.
   const [film, setFilm] = useState(quality.post);
   if (quality.post && !film) setFilm(true);
+  const filmed = useRef(false);
+  useEffect(() => {
+    filmed.current = film;
+  }, [film]);
   const timer = useMemo(() => ({ lamps: 0 }), []);
 
   useEffect(() => {
     let live = true;
+    const filmOn = () => filmed.current;
+    const ask = shaderQueue(gl, scene, camera, filmOn);
     useSceneStore.setState({ worldReady: false, loaded: 0 });
     void loadWorld(
       {
@@ -86,12 +123,16 @@ export function RealWorld({ visible }: { visible: boolean }) {
         aniso: Math.min(8, gl.capabilities.getMaxAnisotropy()),
       },
       undefined,
-      (loaded, total) => live && useSceneStore.setState({ loaded, total }),
+      (loaded, total, part) => {
+        if (!live) return;
+        useSceneStore.setState({ loaded, total });
+        if (part) void ask(part.group).catch(() => undefined);
+      },
     )
       .then(async (w) => {
         // Not fatal: without it things are only prepared when first seen.
         if (live)
-          await ready(gl, scene, camera, w).catch((error) =>
+          await ready(gl, scene, camera, w, ask, filmOn).catch((error) =>
             console.warn('Campus not prepared', error),
           );
         if (!live) return w.dispose();
@@ -228,6 +269,8 @@ function Film({
   // switched on during play they are built beside the running game: no freeze.
   const ready = useRef(false);
   useEffect(() => {
+    // The passes themselves: without this each waits for its shader in the first frame.
+    askAlone(gl, camera, passSamples(composer.passes));
     if (ready.current || !useSceneStore.getState().worldReady) {
       ready.current = true;
       return;
@@ -248,6 +291,7 @@ function Film({
   }, [gl, scene, camera, composer]);
   // Priority 1 takes over drawing from React Three Fiber.
   useFrame((_, delta) => {
+    if (!curtainOpen()) return;
     if (ready.current) composer.render(delta);
     else gl.render(scene, camera);
   }, 1);

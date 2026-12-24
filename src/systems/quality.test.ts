@@ -5,6 +5,7 @@ import {
   guessStep,
   QualityGovernor,
   remember,
+  shadowFrames,
   startingPoint,
   STEP_NAMES,
   STEPS,
@@ -44,6 +45,15 @@ test('every step costs more than the one below it', () => {
   });
   expect(FIXED.low).toBeLessThan(FIXED.medium);
   expect(FIXED.medium).toBeLessThan(FIXED.high);
+});
+
+test('faint shadows are redrawn half as often, but never lag far behind', () => {
+  expect(shadowFrames(3, 5.6, false)).toBe(3);
+  expect(shadowFrames(3, 0.55, false)).toBe(6);
+  expect(shadowFrames(1, 0.3, false)).toBe(2);
+  expect(shadowFrames(6, 0.55, false)).toBe(8);
+  expect(shadowFrames(8, 0.55, false)).toBe(8);
+  expect(shadowFrames(3, 0.55, true)).toBe(9);
 });
 
 test('a weak laptop settles on a smooth step and stays there', () => {

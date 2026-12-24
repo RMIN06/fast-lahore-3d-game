@@ -84,8 +84,8 @@ export function restoreWeather(kept: ReturnType<typeof keepWeather>): void {
   Object.assign(weatherLook, look, { flashAt: 0 });
   nextFlash = 0;
 }
-/** The next frame shows `weatherNow` at once instead of drifting there. */
-export const jumpWeather = (): void => {
+/** The next frame shows the weather as it is, not on its way: nobody has seen any yet. */
+export const weatherAtOnce = (): void => {
   begun = false;
 };
 

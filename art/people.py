@@ -266,7 +266,10 @@ class Mat:
             self.l.new(base, b.inputs["Normal"])
         return b.outputs[0]
 
-    def ao(self, amount, distance=0.07):
+    def ao(self, amount, distance=0.07, lift=None):
+        """Soft shade in corners; none where the attribute `lift` is 1."""
+        if lift:
+            amount = self.math("MULTIPLY", self.math("SUBTRACT", 1.0, self.attr(lift)), amount)
         a = self.n.new("ShaderNodeAmbientOcclusion")
         a.samples = 1
         a.inputs["Distance"].default_value = distance
@@ -342,7 +345,8 @@ def cloth(name, colour=None, ao=None, normal=None, strength=1.0, folds=0.0, weav
         if folds > 0.002:  # stiff goods show no soft shading of folds
             shade = m.range(h, 0.25, 0.75, 0.86, 1.05)
             m.colour = m.mix(m.colour, shade, 1.0, "MULTIPLY")
-    m.ao(occlusion, 0.07 if occlusion > 0.5 else 0.02)
+    # Under a long shirt it is dark, but that cloth shows when the shirt moves: it keeps its own colour.
+    m.ao(occlusion, 0.07 if occlusion > 0.5 else 0.02, "under" if name == "bottom" else None)
     return m
 
 
@@ -511,6 +515,7 @@ for n, a in (("scalp", scalp if P.get("hair") else 0 * scalp), ("beard", beard),
 # ---------------------------------------------------------------- clothes
 tex = lambda suit_name, kind: MH / "clothes" / suit_name / f"{suit_name}_{kind}.png"
 LABEL = {"male_casualsuit03": [(0.575, 0.0, 0.665, 0.05)], "male_casualsuit02": [(0.445, 0.41, 0.535, 0.455)], "male_casualsuit06": [(0.445, 0.41, 0.535, 0.455)], "female_casualsuit01": [(0.47, 0.44, 0.56, 0.48)]}
+STAMP = {n: [(0.424, 0.222, 0.4425, 0.2495)] for n in ("shoes01", "shoes04")}  # the maker's stamp under the sole
 JEANS = {"jeans": ((0.92, 0.95, 1.0), 0.8), "dark jeans": ((0.30, 0.33, 0.42), 0.75), "black jeans": ((0.17, 0.175, 0.19), 0.25), "women jeans": ((0.42, 0.46, 0.56), 0.8)}
 
 
@@ -600,6 +605,7 @@ else:
         bmesh.ops.remove_doubles(bm, verts=rim, dist=0.0012)
         bm.to_mesh(top.data)
         bm.free()
+        attribute(bottom, "under", under_tunic(bottom, top))
     if not long:
         loosen(fit, top, 0.004 if P["wear"] != "hoodie" else 0.012, 0.0015 if P["wear"] != "hoodie" else 0.004, seed=2)
         fit.add(co(top), [tuple(p.vertices) for p in top.data.polygons], weights(top))
@@ -609,9 +615,13 @@ if shoes:
     keep_faces(shoes, Cc[:, 2] < 0.125)
     name = P["shoes"]
     nrm = tex(name, "normal")
-    im = picture(tex(name, "diffuse"))
+    im = picture(tex(name, "diffuse"), 1024, STAMP.get(name))
     m = Mat("shoes")
-    m.colour = m.saturate(m.image(im).outputs[0], 0.6)
+    if P.get("shoe_colour"):  # the same leather, dyed: its light and dark as grey, then the colour
+        grey = average(tex(name, "diffuse"), (0.15, 0.4, 0.4, 0.88)).max()
+        m.colour = m.mix(m.saturate(m.image(im).outputs[0], 0.0), lin(P["shoe_colour"]) / grey, 1.0, "MULTIPLY")
+    else:
+        m.colour = m.saturate(m.image(im).outputs[0], 0.6)
     m.normal = m.nmap(picture(nrm, 1024, None, False)) if nrm.exists() else None
     m.ao(0.6)
     dress(shoes, m, 0.55, 950, 0.8)
@@ -733,8 +743,9 @@ m.colour = m.mix(m.image(picture(skin_png, 2048)).outputs[0], goal / base, 1.0, 
 # Break up the even tone a little: warmer cheeks and nose come from the source picture.
 m.colour = m.mix(m.colour, m.range(m.noise(22, 4.0), 0.3, 0.7, 0.93, 1.04), 1.0, "MULTIPLY")
 dark = np.array(hair_colour) * 0.9
-m.colour = m.mix(m.colour, m.mix(m.colour, dark, 0.88), m.attr("scalp"))
 strand = m.range(m.noise(900, 1.5, (1, 1, 0.3), 0.3), 0.34, 0.62)
+crop = m.math("ADD", m.math("MULTIPLY", strand, 0.22), 0.74) if P.get("cap") else 0.88  # the only hair there is, or in the shade of it
+m.colour = m.mix(m.colour, m.mix(m.colour, dark, crop), m.attr("scalp"))
 bc = np.array(P.get("beard_colour", tuple(np.array(hair_colour) * 0.8)))
 density = m.math("MULTIPLY", m.range(m.attr("beard"), 0.05, 0.7), m.math("ADD", m.math("MULTIPLY", strand, 0.26), 0.68))
 m.colour = m.mix(m.colour, bc, density)
@@ -796,16 +807,12 @@ for s, sign in (("l", 1), ("r", -1)):
     W[m2, INDEX["head"]] = 1
     W[upper, INDEX["head"]], W[upper, INDEX[f"lid_{s}"]] = 0, 1
 set_weights(lash, W)
+if hair and P.get("cap"):
+    # Cards cut off by a cap leave loose patches at the temples. Under a cap the hair is cropped short: painted
+    # on the skin like the beard (see "scalp" above).
+    bpy.data.objects.remove(hair)
+    hair = None
 if hair:
-    if P.get("cap"):  # only what shows below the cap
-        Cc, _ = face_info(hair)
-        line = eye[2] + (0.050 if P["cap"] == "peak" else 0.058)
-        keep_faces(hair, Cc[:, 2] < line - 0.012 * smooth((Cc[:, 1] - eye[1] - 0.06) / 0.08))
-        HV = co(hair)
-        mid = np.array([0, eye[1] + 0.10])
-        k = smooth((HV[:, 2] - line + 0.045) / 0.04)
-        HV[:, :2] = mid + (HV[:, :2] - mid) * (1 - 0.09 * k)[:, None]
-        set_co(hair, HV)
     if P.get("volume"):  # some of the source styles stand far off the head
         HV = co(hair)
         k = smooth((HV[:, 2] - eye[2] - 0.02) / 0.06) * (1 - P["volume"])
@@ -1033,7 +1040,7 @@ for p in one.data.polygons:
 one.data.uv_layers.remove(one.data.uv_layers["src"])
 inside = np.empty(len(one.data.vertices), np.float32)
 one.data.attributes["lining"].data.foreach_get("value", inside)
-for n in ("scalp", "beard", "stubble", "brow", "lining"):
+for n in ("scalp", "beard", "stubble", "brow", "lining", "under"):
     if one.data.attributes.get(n):
         one.data.attributes.remove(one.data.attributes[n])
 
