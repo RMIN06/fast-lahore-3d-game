@@ -140,3 +140,7 @@ Items 1, 2 and 28–30 are now answered by imagery: orientation is a 180° rotat
 76. **The story of the first batch.** Zaryab, Areej, Junaid, Sehrish, the suspects and the helpers are invented. Is the university fine with an invented first batch, and should the story name FAST at all (see #56)?
 
 77. **Breaker boxes in Campus after dark.** The four grey boxes near blocks A, C, D and the library exist only while the game runs. Their places are invented (`night.breakers` in `data/world-games.json`, `"confidence": "placeholder"`), as is the guard's name. Is there a real electricity room or box that should be used?
+
+## Studying — 2026-12-24
+
+78. **Size and habits of a class.** About 11 students to a class, one in six tired enough to put the head down, one in six typing with one finger, one in four with two: all guesses. How full are the classes and labs on an ordinary Monday, and is eating, sleeping or whispering in the library ever seen or allowed?
