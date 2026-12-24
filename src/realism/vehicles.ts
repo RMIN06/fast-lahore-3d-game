@@ -195,7 +195,7 @@ export async function loadVehicle(kind: VehicleKind) {
   try {
     const { scene } = await new GLTFLoader()
       .setDRACOLoader(draco)
-      .loadAsync('/world/vehicles.glb');
+      .loadAsync(fileUrl('world/vehicles.glb'));
     const source = scene.getObjectByName(kind);
     let mine: THREE.BufferGeometry | undefined;
     scene.traverse((o) => {
