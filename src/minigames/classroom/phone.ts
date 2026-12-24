@@ -22,7 +22,7 @@ const WIDE = 0.074,
   TALL = 0.152;
 const SLAB = 25;
 /** The pile stands above the thumbs. */
-const FLOOR = 150;
+const FLOOR = 120;
 const SIGN = "Bahnschrift, 'DIN Alternate', 'Roboto Condensed', sans-serif";
 
 interface Pop {
@@ -82,7 +82,7 @@ export class PhoneProp {
         }),
       ),
     );
-    body.position.set(0, 0.062, 0.006);
+    body.position.set(-0.004, 0.09, 0.016);
     this.root.add(body);
     if (typeof document !== 'undefined') {
       const canvas = document.createElement('canvas');
@@ -103,7 +103,7 @@ export class PhoneProp {
         }),
       ),
     );
-    screen.position.set(0, 0.062, 0.0142);
+    screen.position.set(-0.004, 0.09, 0.0242);
     screen.name = 'phone-screen';
     this.root.add(screen);
     this.root.name = 'phone';

@@ -554,8 +554,8 @@ export class SneakGame implements Session {
     const row = tracks.handR[0]!;
     // From the lap, under the edge of the desk, to just above it.
     row[1] = (0.13 - 0.1 * up) / scale;
-    row[2] = (0.6 + 0.33 * up + Math.sin(this.t * 1.7) * 0.002) / scale;
-    row[3] = (-0.17 - 0.26 * up) / scale;
+    row[2] = (0.6 + 0.315 * up + Math.sin(this.t * 1.7) * 0.002) / scale;
+    row[3] = (-0.17 - 0.23 * up) / scale;
     const d = tracks.dir![0]!,
       f = tracks.face![0]!;
     d[1] = 0;
