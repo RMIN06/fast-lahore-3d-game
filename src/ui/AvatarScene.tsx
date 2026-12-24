@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import type { Group } from 'three';
 import { proportions, statePose } from '../systems/character';
 import type { Avatar } from '../systems/save';
 import { CharacterRig } from '../world/character-mesh';
+import { favour } from '../world/downloads';
 import { prefersStill } from './motion';
 
 /** The same character the game uses, breathing, turned a little by the mouse. */
@@ -37,6 +38,8 @@ function Person({ avatar }: { avatar: Avatar }) {
 }
 
 export default function AvatarScene({ avatar }: { avatar: Avatar }) {
+  // Before the figure below asks for its body.
+  useLayoutEffect(() => favour('world/people/'), []);
   return (
     <Canvas
       camera={{ position: [0, 1.15, 4.3], fov: 27 }}

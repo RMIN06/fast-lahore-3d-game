@@ -23,6 +23,7 @@ import { BadgeMark, Paper, Pips } from '../../../mystery/parts';
 import type { Case } from '../../../mystery/schema';
 import { whereIsAt } from '../../../mystery/spots';
 import {
+  firstTab,
   targetNow,
   today,
   TRIES,
@@ -545,8 +546,7 @@ function CatTab() {
 
 /** The phone app: the hunts, the shelf, the cases and the cat's diary. */
 export default function MysteryApp() {
-  const unfinished = useMysteryStore((s) => Boolean(s.caseId && !s.hunt));
-  const [tab, setTab] = useState<Tab>(unfinished ? 'Cases' : 'Hunt');
+  const [tab, setTab] = useState<Tab>(firstTab);
   // Opening the app is as good as reading the message.
   useEffect(() => {
     const { told, tell } = useMysteryStore.getState();

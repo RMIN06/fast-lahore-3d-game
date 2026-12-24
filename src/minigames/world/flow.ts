@@ -1,4 +1,4 @@
-import { Group } from 'three';
+import { Group, InstancedMesh } from 'three';
 import { playSound } from '../../systems/audio-events';
 import { usePlayerStore } from '../../state/player-store';
 import { yawTo } from '../kit';
@@ -28,6 +28,8 @@ export function freeTree(root: Group): void {
     // People share their models: their own rig lets go of them.
     if (mesh.userData.shared) return;
     mesh.geometry?.dispose();
+    // Its list of places is on the graphics chip as well.
+    if (o instanceof InstancedMesh) o.dispose();
     const m = mesh.material;
     if (Array.isArray(m)) m.forEach((x) => x.dispose());
     else m?.dispose();

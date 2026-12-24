@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { freeMouse } from '../../state/mouse-lock';
 import { prefersStill } from '../../ui/motion';
 import type { MiniGameContext } from '../types';
 
@@ -76,7 +77,9 @@ export class Pointing {
     ctx.listen(window, 'keyup', (e) => this.held.delete(e.code));
     ctx.listen(window, 'blur', () => this.held.clear());
     if (!canvas) return;
-    if (document.pointerLockElement) void document.exitPointerLock();
+    freeMouse();
+    // A click from just before the game can still take the mouse.
+    ctx.listen(document, 'pointerlockchange', freeMouse);
     const aim = (e: MouseEvent) => {
       const r = canvas.getBoundingClientRect();
       this.pointer.set(

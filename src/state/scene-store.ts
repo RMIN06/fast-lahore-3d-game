@@ -6,6 +6,8 @@ interface SceneState {
   /** Parts loaded so far and in total, for the loading screen. */
   loaded: number;
   total: number;
+  /** Counts buildings that came in after play had begun. */
+  joined: number;
   /** Quality step measured by the governor (Automatic only). */
   step: number;
   /** Pixels drawn per screen pixel, set by the graphics level. */
@@ -16,6 +18,7 @@ export const useSceneStore = create<SceneState>(() => ({
   worldReady: false,
   loaded: 0,
   total: 1,
+  joined: 0,
   step: 2,
   scale: 1,
 }));

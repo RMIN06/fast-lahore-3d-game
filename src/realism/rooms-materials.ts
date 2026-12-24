@@ -3,7 +3,7 @@ import { air, NOISE_GLSL } from './atmosphere';
 import { sharedMaterial } from './world';
 import { ROOM_STYLES } from './rooms-style';
 import type { Levels } from './rooms-light';
-import { fileUrl } from '../world/packed';
+import { colourPicture } from './pictures';
 
 /**
  * Shaders of the room shells. They carry their own light (baked per vertex, see
@@ -165,17 +165,9 @@ const TAIL = `
   #include <colorspace_fragment>
 `;
 
-const loader = new THREE.TextureLoader();
-const textures = new Map<string, THREE.Texture>();
 function texture(name: string, colour: boolean, aniso: number): THREE.Texture {
-  let t = textures.get(name);
-  if (!t) {
-    t = loader.load(fileUrl(`world/tex/room-${name}.webp`));
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = aniso;
-    if (colour) t.colorSpace = THREE.SRGBColorSpace;
-    textures.set(name, t);
-  }
+  const t = colourPicture(`room-${name}`, aniso);
+  if (colour) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 

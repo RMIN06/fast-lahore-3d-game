@@ -92,6 +92,31 @@ export function controlsTable(context: InputContext, arrowsTurn = false) {
   return rows;
 }
 
+/** The key of an action during play, from INPUT_MAP. */
+const keyOf = (action: InputAction) =>
+  KEY_LABEL(
+    Object.entries(INPUT_MAP.explore).find(([, a]) => a === action)![0],
+  );
+
+/** Shown one after the other while the campus loads. */
+export const TIPS: readonly string[] = [
+  `${keyOf('interact')} opens doors, sits down and talks to people.`,
+  `Your phone (${keyOf('phone')}) holds the map, the timetable, your tasks and games.`,
+  `Hold ${keyOf('sprint')} to run when a class is about to begin.`,
+  `${keyOf('toggleCamera')} switches between your own eyes and a view from behind.`,
+  `Lost? ${keyOf('map')} opens the campus map.`,
+  'Walk close to somebody and they notice you.',
+  `${keyOf('pause')} opens the menu. The game is saved by itself every minute.`,
+  'Is the picture not smooth? Choose a lower graphics level in the settings.',
+];
+
+/** Share of the loading bar: mostly downloads, the rest is getting ready. */
+export const loadingShare = (
+  arrived: number,
+  world: boolean,
+  ground: boolean,
+): number => 0.85 * arrived + (world ? 0.1 : 0) + (ground ? 0.05 : 0);
+
 /** True when the browser can create a WebGL context. */
 export function webglAvailable(): boolean {
   try {

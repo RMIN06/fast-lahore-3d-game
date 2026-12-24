@@ -186,10 +186,10 @@ export interface MiniGameContext {
   /** Seeded random numbers (tests are deterministic). */
   random: () => number;
   /** Add a DOM listener that is removed (and counted) on exit. */
-  listen<K extends keyof WindowEventMap>(
+  listen<K extends keyof (WindowEventMap & DocumentEventMap)>(
     target: Window | Document | HTMLElement,
     type: K,
-    fn: (event: WindowEventMap[K]) => void,
+    fn: (event: (WindowEventMap & DocumentEventMap)[K]) => void,
     options?: AddEventListenerOptions,
   ): void;
   /** Mini-game options (e.g. a quiz's questions) from data/minigames.json. */

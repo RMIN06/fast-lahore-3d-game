@@ -8,9 +8,12 @@ import { npcFeet } from './npc-store';
 // React sees a snapshot a few times per second (never per frame).
 export const gameClock = new GameClock();
 
-/** The player's own hour while a story shows another one: what a save keeps. */
+/**
+ * The player's own clock while a story shows another hour: what a save keeps, and
+ * what comes back. The clock setting can change meanwhile; it counts afterwards.
+ */
 export const heldTime: {
-  current?: { day: number; minutes: number } | undefined;
+  current?: { day: number; minutes: number; live: boolean } | undefined;
 } = {};
 
 const gateStates = () =>
@@ -77,6 +80,10 @@ export const useClockStore = create<ClockState>((set, get) => ({
     get().publish();
   },
   setLive: (live) => {
+    if (heldTime.current) {
+      heldTime.current.live = live;
+      return;
+    }
     gameClock.setLive(live);
     // Lahore time cannot stop, and has no button to go on.
     if (live) gameClock.paused = false;

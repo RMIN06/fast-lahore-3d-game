@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import {
   DEFAULT_AVATAR,
+  DEFAULT_MIX,
   DEFAULT_SETTINGS,
   LEGACY_SAVE_KEYS,
   SAVE_KEY,
@@ -8,6 +9,7 @@ import {
   deleteSave,
   parseSave,
   readSave,
+  readSettings,
   rollNumberWarning,
   SAMPLE_ROLL_NUMBER,
   writeSave,
@@ -92,10 +94,6 @@ test('a save from before the footsteps volume still loads, and one with it too',
       save: { settings: { audio } },
     });
   }
-  const loud = { ...save.settings, audio: { ...mix, footsteps: 3 } };
-  expect(parseSave(JSON.stringify({ ...save, settings: loud }))).toMatchObject({
-    ok: false,
-  });
 });
 
 test('corrupt, unversioned, future or malformed saves fail safely', () => {
@@ -115,9 +113,7 @@ test('corrupt, unversioned, future or malformed saves fail safely', () => {
     parseSave(JSON.stringify({ ...save, position: { x: 'far' } })),
   ).toMatchObject({ ok: false });
   expect(
-    parseSave(
-      JSON.stringify({ ...save, settings: { graphics: 'cinema', volume: 2 } }),
-    ),
+    parseSave(JSON.stringify({ ...save, profile: { avatar: DEFAULT_AVATAR } })),
   ).toMatchObject({ ok: false });
   expect(() =>
     writeSave(memory(), { ...save, time: { day: 9, minutes: 0 } }),
@@ -133,5 +129,60 @@ test('"Arrow keys turn" is optional: saves from before it still load', () => {
   expect(parseSave(JSON.stringify(turning))).toEqual({
     ok: true,
     save: turning,
+  });
+});
+
+test('a save of a newer version opens: unknown things are left out', () => {
+  const newer = {
+    ...save,
+    mood: 'happy',
+    profile: {
+      ...profile,
+      nickname: 'Ash',
+      avatar: { ...DEFAULT_AVATAR, outfitColor: '#123456', cap: true },
+    },
+    position: { ...save.position, floor: 2 },
+    settings: {
+      graphics: 'cinema',
+      detail: { shadows: 'low', plants: 'jungle', water: 'high' },
+      targetFps: 144,
+      showFps: true,
+      clock: 'moon',
+      language: 'ur',
+      audio: { ambience: 0.3, effects: 3, ui: 0.5, voices: 1 },
+    },
+  };
+  const result = parseSave(JSON.stringify(newer));
+  expect(result).toEqual({
+    ok: true,
+    save: {
+      ...save,
+      profile: { ...profile, avatar: DEFAULT_AVATAR },
+      settings: {
+        graphics: 'auto',
+        detail: { shadows: 'low' },
+        showFps: true,
+        clock: 'lahore',
+        volume: DEFAULT_SETTINGS.volume,
+        audio: { ambience: 0.3, effects: DEFAULT_MIX.effects, ui: 0.5 },
+      },
+    },
+  });
+  // And what was read can be written again.
+  if (result.ok) writeSave(memory(), result.save);
+  expect(
+    parseSave(JSON.stringify({ ...save, settings: undefined })),
+  ).toMatchObject({
+    ok: true,
+    save: { settings: DEFAULT_SETTINGS },
+  });
+});
+
+test('settings are read from anything', () => {
+  for (const odd of [undefined, null, 7, [], 'x', {}, { volume: 'loud' }])
+    expect(readSettings(odd)).toEqual(DEFAULT_SETTINGS);
+  expect(readSettings({ volume: 0.1, later: 1 })).toEqual({
+    ...DEFAULT_SETTINGS,
+    volume: 0.1,
   });
 });

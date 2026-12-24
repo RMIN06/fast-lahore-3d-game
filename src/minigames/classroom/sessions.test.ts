@@ -188,6 +188,33 @@ describe('attendance rush', () => {
       expect(play(seed, 1.2).present).toBe(0);
     }
   });
+  test('without the walking map there is no next class, and no error', () => {
+    const ctx = roomContext('C-1-CS1', 4);
+    const game = new AttendanceRush(ctx, 'arrows');
+    const phase = () => game.hud().classroom.state.split('|')[0];
+    const { route } = walkMap;
+    try {
+      game.act('go');
+      const { center, y } = game.room;
+      ctx.player.feet = () => [center[0], y, center[1]];
+      for (let i = 0; i < 30 * 5; i += 1) game.update(DT);
+      // The people of the campus are being made again.
+      walkMap.route = undefined;
+      expect(phase()).toBe('end');
+      game.act('again');
+      game.update(DT);
+      expect(phase()).toBe('end');
+      const other = roomContext('C-1-CS1', 5);
+      expect(() => new AttendanceRush(other, 'arrows')).toThrow(/not ready/);
+      expect(other.scene.children.length).toBe(0);
+    } finally {
+      walkMap.route = route;
+    }
+    game.act('again');
+    expect(phase()).toBe('intro');
+    game.dispose();
+    expect(ctx.scene.children.length).toBe(0);
+  });
 });
 
 test('a class of women and men can be dressed, always in the same way', () => {

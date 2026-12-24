@@ -75,7 +75,7 @@ const world = await loadWorld(
   undefined,
 );
 await coloursReady();
-await loadDetails(renderer);
+await loadDetails(renderer).all;
 scene.add(world.group);
 // Plants and flowers arrive a little after the buildings.
 await new Promise((done) => setTimeout(done, 2500));

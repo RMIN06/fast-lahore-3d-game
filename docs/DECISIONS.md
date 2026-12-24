@@ -376,3 +376,30 @@
 - **Invented friends on the lawn beside the fountain ask for a group photo** (`src/group-photo/`, people and hours in `data/group-photo.json`). Place, hours, places of everybody (`formation.ts`) and the course of the photo (`flow.ts`) are plain functions with tests: women stand together on one side, at least 0.95 m from the nearest man, and only men who stand side by side have an arm round each other. The friends are not part of the crowd; they come from their own chunk when the player is near at the right hour, and are freed when the player leaves.
 - **It is the phone's camera, not a mini-game.** The photo replaces the shutter of `camera-store` while it lasts, and the plain picture goes into the present album. The print with place and date is made in the browser when it is shown and is kept only if the player saves the file. Nothing is uploaded.
 - **The choices are one record in the settings** (`src/systems/photo-choices.ts`: poses, who is in it, place of the player, look of the print); one that cannot be read is forgotten without harm to the save. Men and women stand apart and only men touch whatever is chosen, because the choices go into `formation.ts` and cannot place anybody: 600 random mixes are tested. A look changes the light and colour of the whole picture, never a face, and only on the print; the album keeps the plain picture.
+
+## M16 first load — 2026-12-24
+
+- **What the first place needs comes first.** `rankOf` in `src/world/start-files.ts` gives every campus file a rank: small pictures, blocks near the possible first places, furniture, the walking map, then the blocks further away, people and the sharp pictures. One queue in `src/world/downloads.ts` fetches twelve files at a time in that order and never asks for a file twice. What play can begin without waits until everything it needs has arrived. The downloads start on the title page and go on while somebody plays.
+- **Blocks more than 50 m from the first place start as their light model** (`-far.glb`) and get the full one when it is there. Close to the player nothing is exchanged in front of the eyes: only the pictures become sharper. `BLOCK_BOX` holds the measured outlines of the blocks, and a test compares them with the model files.
+- **Pictures come twice: a half-size preview, then the full one.** `scripts/build-small-pictures.py` makes the previews in `public/world/tex/small/` (1.1 MB together); run it again after a change to a picture in `public/world/tex/`. The full pictures go to the graphics chip one at a time.
+- **The bar on the loading screen counts bytes that have arrived.** The sizes come from the build (`GAME_BYTES`). A development server does not know them; there the steps move the bar.
+- **Play does not wait for the people.** When they take more than 0.8 s longer than the campus, it begins without them. `src/state/first-look.ts` then keeps everybody out of the first view until the player has turned or walked, for ten seconds at most, so that nobody appears out of nothing.
+
+## M16 small faults — 2026-12-24
+
+- **Everything that gives the mouse back does it through `freeMouse`** (`src/state/mouse-lock.ts`). While the browser holds the mouse it keeps Esc to itself; the game sees only that the mouse came back. When it was not `freeMouse`, it was Esc, and it does what the key does: it leaves the game, lowers the phone or opens the menu.
+- **A save or a setting is never refused because it is newer.** `tidy` in `src/systems/save.ts` leaves out what this version does not know and puts the default where a value is unknown. Only a save without a place, an hour or a roll number, or one of a newer save version, is refused.
+- **The clock chosen during a story counts after it.** While a story holds the hour, `setLive` changes only the player's own clock in `heldTime`.
+- **Leaves are cut out of the rooms somebody can see**, also from outside through an open door, but only below the roof (`src/realism/leaves-out.ts`).
+
+## M16 tea and food in the cafe — 2026-12-24
+
+- **What stands on a cafe table belongs to the person who sits there** (`spreadOf` in `src/systems/acts/cafe.ts`), so an empty chair never has a plate. Clips are one-shots that begin and end in quiet sitting: cup and spoon are taken from their place and put back on it. `src/realism/people-fit.ts` bends the arms once per body, so that every person meets the same table and their own mouth.
+- **How far a meal is gets remembered** (a WeakMap per person), unlike a greeting, which two people work out from the clock: the day may run at any speed, and in real time a lunch lasts half an hour. Food goes to the mouth with the right hand.
+
+- **Friends stand in circles, and only men with men and women with women shake hands** (`src/systems/npc.ts`, `src/systems/acts/social.ts`). At lunch and in the evening two to four friends stand 0.95 m apart outside; before Jummah nobody lingers. A man and a woman greet with a nod or the hand on the heart. Greetings and laughter stay outside, in corridors and cafes, never in prayer places, class or library.
+
+## M16 studying: library, class and labs — 2026-12-24
+
+- **Students sit on the real chairs, in fewer and fuller classes** (`src/systems/npc-rooms.ts`): about 11 to a class instead of 1 to 5, the same number of people in all, some rooms free. A chair is booked for a time; a teacher goes between lectern, board and the front of the class.
+- **Hands meet the table on every body** (`reach` in an act, `src/realism/people-reach.ts`): a clip turns joints, so on a smaller body the hands would end inside the desk. The arms are bent once more to where the clip has the wrists, at the height of the real top. Books and notebooks lie on that top (`hand: 'table'`).

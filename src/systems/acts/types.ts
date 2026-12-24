@@ -42,6 +42,8 @@ export interface ActContext {
   seated: boolean;
   /** The real chair (or post behind a counter); without it people sit on a stool of their own. */
   chair?: Seat;
+  /** The cafe table before this chair: its middle and turn. */
+  table?: Seat;
   /** Waiting in the line of this counter. */
   queue?: 'cafe' | 'library';
   place: Place;
@@ -75,10 +77,14 @@ export interface ActWish {
    * together need the same number; a new number plays a one-shot again.
    */
   start?: number;
+  /** Id of the one it is done with, for acts whose hands touch somebody (`ActSpec.meet`). */
+  with?: string;
   /** Turn the body this way while standing, for example to `neighbour.bearing`. */
   yaw?: number;
   /** Look at this point; null leaves the head to the clip. Without it: a glance at the player. */
   eyes?: Vec3 | null;
+  /** Height of the table they sit at (m), for acts with `reach`. */
+  table?: number;
 }
 
 export type Picker = (context: ActContext) => ActWish | undefined;

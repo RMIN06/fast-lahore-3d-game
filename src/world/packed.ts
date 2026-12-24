@@ -1,6 +1,8 @@
 // Big files that hosting does not compress by itself. The build writes a packed
 // copy next to each (vite.config.ts); together they save about 2 MB.
 
+export { loadFile } from './downloads';
+
 /** Files with a packed copy: names as in public/. */
 export const PACKED =
   /^(navmesh\/campus\.bin|world\/(block-[A-F]|courtyard|cafe|north|south|extras|cat|furniture|people\/(clips|socks|acts-\w+|veils))\.glb)$/;
@@ -13,13 +15,15 @@ export const servedName = (file: string): string =>
     ? `${file}.gz`
     : file;
 
-/**
- * Files of public/ that the game loads, in the order in which the title page fetches
- * them, each with a mark of its content (written by vite.config.ts).
- */
+/** Files of public/ that the game loads, each with a mark of its content (written by vite.config.ts). */
 declare const __GAME_FILES__: Readonly<Record<string, string>> | undefined;
 export const GAME_FILES =
   typeof __GAME_FILES__ === 'undefined' ? {} : __GAME_FILES__;
+
+/** Their sizes as they are downloaded, for the progress bar. */
+declare const __GAME_BYTES__: Readonly<Record<string, number>> | undefined;
+export const GAME_BYTES =
+  typeof __GAME_BYTES__ === 'undefined' ? {} : __GAME_BYTES__;
 
 /**
  * The address of a file from public/. Online it ends in the mark of its content: after
@@ -49,17 +53,6 @@ export async function download<T>(
     await new Promise((resolve) => setTimeout(resolve, wait));
     return read(await fetch(url));
   }
-}
-
-/**
- * Loads a file from public/, unpacked.
- * @example const model = await gltfLoader.parseAsync(await loadFile('world/north.glb'), '');
- */
-export async function loadFile(file: string): Promise<ArrayBuffer> {
-  return download(fileUrl(file), async (response) => {
-    if (!response.ok) throw new Error(`${file}: ${response.status}`);
-    return unpack(await response.arrayBuffer());
-  });
 }
 
 /** Opens gzip data; anything else (some servers unpack it on the way) comes back as it is. */

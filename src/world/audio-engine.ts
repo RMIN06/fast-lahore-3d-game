@@ -96,6 +96,7 @@ const RANGES: readonly [RegExp, number, number][] = [
   [/^door-/, 2.2, 32],
   [/^(cup|spoon|plates|tray|chair)$/, 2.2, 32],
   [/^(page|book|keys|creak)$/, 1.6, 16],
+  [/^(sip|blow)$/, 1.2, 9],
   [/^cricket-/, 6, 190],
   [/^ball-|^goal-/, 4.5, 130],
   [/^bounce-tabletennis|^paddle/, 2.5, 45],
@@ -231,6 +232,8 @@ export interface Loop {
     options?: { line?: boolean; around?: number },
   ): void;
   readonly playing: boolean;
+  /** Fades out and is given back; for loops that belong to one game. */
+  free(): void;
 }
 
 export class AudioEngine {
@@ -412,9 +415,18 @@ export class AudioEngine {
     for (const loop of this.loops) loop.bed(0);
     setTimeout(() => {
       const t = this.out?.currentTime;
-      if (this.asleep && t !== undefined)
-        for (const loop of this.loops) loop.rest(t);
+      if (this.asleep && t !== undefined) this.restLoops(t);
     }, 3200);
+  }
+
+  /** Stops the loops that have faded out, and forgets the ones given back. */
+  private restLoops(now: number) {
+    let gone = false;
+    for (const loop of this.loops) {
+      loop.rest(now);
+      gone ||= loop.freed && !loop.playing;
+    }
+    if (gone) this.loops = this.loops.filter((l) => !l.freed || l.playing);
   }
 
   get mix(): Mix {
@@ -447,7 +459,7 @@ export class AudioEngine {
         this.follow(v, now);
     }
     this.stats.voices = Math.max(this.stats.voices, busy);
-    for (const loop of this.loops) loop.rest(now);
+    this.restLoops(now);
     if (this.spent && now > this.echoReady) {
       this.sends?.disconnect(this.spent);
       this.spent = undefined;
@@ -995,6 +1007,12 @@ class LoopVoice implements Loop {
 
   get playing() {
     return Boolean(this.source);
+  }
+
+  freed = false;
+  free() {
+    this.bed(0);
+    this.freed = true;
   }
 
   bed(level: number, cutoff = 20000) {

@@ -1,5 +1,11 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { defineConfig, loadEnv } from 'vite';
 import type { Connect, Plugin } from 'vite';
@@ -8,7 +14,7 @@ import { GET as quran } from './api/quran';
 import { stripNotes } from './scripts/strip-notes';
 import { PACKED } from './src/world/packed';
 
-/** What the game loads from public/, for src/world/warm-up.ts. */
+/** What the game loads from public/, for src/world/warm-up.ts, which src/world/start-files.ts puts in order. */
 const gameFiles = ['draco', 'world', 'navmesh'].flatMap((folder) =>
   readdirSync(`public/${folder}`, { recursive: true, withFileTypes: true })
     .filter(
@@ -24,17 +30,6 @@ const gameFiles = ['draco', 'world', 'navmesh'].flatMap((folder) =>
     ),
 );
 
-/** What the campus cannot start without comes first, then its fine detail, then the people. */
-const turn = (file: string) =>
-  file.startsWith('world/people/')
-    ? 3
-    : /-[nm]\.webp$/.test(file)
-      ? 2
-      : file.startsWith('draco/')
-        ? 0
-        : 1;
-gameFiles.sort((a, b) => turn(a) - turn(b));
-
 /** A mark of each file's content for its address (src/world/packed.ts). The decoder never changes and is loaded by its plain name. */
 const marks = Object.fromEntries(
   gameFiles.map((file) => [
@@ -48,17 +43,29 @@ const marks = Object.fromEntries(
   ]),
 );
 
+/** Files as they are downloaded, for the progress bar. */
+const packed = new Map(
+  gameFiles
+    .filter((file) => PACKED.test(file))
+    .map((file) => [
+      file,
+      gzipSync(readFileSync(`public/${file}`), { level: 9 }),
+    ]),
+);
+const bytes = Object.fromEntries(
+  gameFiles.map((file) => [
+    file,
+    packed.get(file)?.byteLength ?? statSync(`public/${file}`).size,
+  ]),
+);
+
 /** Writes the packed copies that src/world/packed.ts asks for. */
 const pack: Plugin = {
   name: 'pack-game-files',
   apply: 'build',
   closeBundle() {
-    for (const file of gameFiles.filter((f) => PACKED.test(f)))
-      if (existsSync(`dist/${file}`))
-        writeFileSync(
-          `dist/${file}.gz`,
-          gzipSync(readFileSync(`dist/${file}`), { level: 9 }),
-        );
+    for (const [file, data] of packed)
+      if (existsSync(`dist/${file}`)) writeFileSync(`dist/${file}.gz`, data);
   },
 };
 
@@ -130,7 +137,10 @@ const privateNotes: Plugin = {
 
 export default defineConfig({
   plugins: [react(), pack, physicsFile, privateNotes, quranApi],
-  define: { __GAME_FILES__: JSON.stringify(marks) },
+  define: {
+    __GAME_FILES__: JSON.stringify(marks),
+    __GAME_BYTES__: JSON.stringify(bytes),
+  },
   server: {
     // Test artefacts, private references and docs never reload the app
     // (a reload mid-run sent long e2e tests back to the title screen).

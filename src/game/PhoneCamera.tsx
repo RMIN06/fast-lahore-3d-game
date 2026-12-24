@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { addAfterEffect, useFrame, useThree } from '@react-three/fiber';
 import type { PerspectiveCamera } from 'three';
 import { Vector3 } from 'three';
+import { takeMouse } from '../state/mouse-lock';
 import { FOV, lens as speed, useCameraStore } from '../state/camera-store';
 import { physicsRef, useMiniGameStore } from '../state/minigame-store';
 import { usePlayerStore } from '../state/player-store';
@@ -36,13 +37,7 @@ export function PhoneCamera() {
     if (!up) return;
     const eye = camera as PerspectiveCamera;
     lensNow.current = eye.fov;
-    try {
-      void Promise.resolve(gl.domElement.requestPointerLock?.()).catch(
-        () => undefined, // a click on the view does it later
-      );
-    } catch {
-      // The same.
-    }
+    takeMouse(gl.domElement); // refused: a click on the view does it later
     return () => {
       const { mode } = usePlayerStore.getState();
       if (mode !== 'free') eye.fov = FOV[mode];
