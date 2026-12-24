@@ -13,6 +13,24 @@ export const playerTalkedTo = (id: string): void => {
   talkedAt.set(id, actClock.now);
 };
 
+/** People this close to the player are the ones spoken to (m). */
+export const SPOKEN_TO = 2.8;
+/** A conversation begins with the player here: whoever is drawn nearest answers it. */
+export function playerTalksAt([x, y, z]: readonly [
+  number,
+  number,
+  number,
+]): void {
+  let near: DrawnPerson | undefined;
+  let least = SPOKEN_TO;
+  for (const p of drawnPeople.list()) {
+    const [px, py, pz] = p.position;
+    const d = Math.hypot(px - x, pz - z);
+    if (d < least && Math.abs(py - y) < 1.5) [near, least] = [p, d];
+  }
+  if (near) playerTalkedTo(near.id);
+}
+
 /** Tools and tests: these people do this, whatever the pickers say. */
 export const forcedActs = new Map<string, ActWish>();
 
