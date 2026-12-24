@@ -303,7 +303,9 @@ def stand(seconds, shift, feet=None, breath=3.6, seed=1, look=6.0):
 
 
 def arm_ik(c, side, wrist, elbow_dir, hand_frame=None):
-    """Put the wrist at `wrist` (frames, 3) with the elbow toward `elbow_dir`."""
+    """Put the wrist at `wrist` (frames, 3) with the elbow toward `elbow_dir`.
+
+    `hand_frame`: one frame of the function of that name, or the world turn of the hand per frame (frames, 4)."""
     X = c.joints()
     u, l, h = (I[f"{b}_{side}"] for b in ("upperarm", "lowerarm", "hand"))
     la, lb = np.linalg.norm(REF[l] - REF[u]), np.linalg.norm(REF[h] - REF[l])
@@ -322,7 +324,8 @@ def arm_ik(c, side, wrist, elbow_dir, hand_frame=None):
     if hand_frame is None:
         D_h = qmul(D_l, qmul(qinv(c.D[:, l]), before))
     else:
-        D_h = np.broadcast_to(qmat(hand_frame @ palm(REF, side).T), before.shape).copy()
+        one = np.shape(hand_frame) == (3, 3)
+        D_h = np.broadcast_to(qmat(hand_frame @ palm(REF, side).T) if one else hand_frame, before.shape).copy()
         # Share the wrist twist with the forearm so the sleeve does not candy-wrap.
         axis = (S + n * d - elbow) / lb
         rel = qmul(D_h, qinv(D_l))

@@ -473,6 +473,9 @@ export function Npcs() {
           ? scratch.eyes
           : undefined;
       s.motion.act = wish?.act;
+      s.rig.partner = wish?.with
+        ? shown.current.get(wish.with)?.rig
+        : undefined;
       s.motion.actTime =
         wish?.start === undefined ? undefined : t.clock - wish.start;
       s.motion.state = sits

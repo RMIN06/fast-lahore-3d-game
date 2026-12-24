@@ -204,6 +204,11 @@ export class PersonMotion {
     return true;
   }
 
+  /** Seconds into the act that is seen. */
+  get actAt(): number {
+    return this.heldAt;
+  }
+
   /** Is this held thing in the hand now? */
   holds(spec: HeldSpec): boolean {
     return (

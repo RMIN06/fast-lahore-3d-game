@@ -75,6 +75,8 @@ export interface ActWish {
    * together need the same number; a new number plays a one-shot again.
    */
   start?: number;
+  /** Id of the one it is done with, for acts whose hands touch somebody (`ActSpec.meet`). */
+  with?: string;
   /** Turn the body this way while standing, for example to `neighbour.bearing`. */
   yaw?: number;
   /** Look at this point; null leaves the head to the clip. Without it: a glance at the player. */

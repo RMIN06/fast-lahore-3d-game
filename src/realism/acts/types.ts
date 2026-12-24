@@ -1,4 +1,5 @@
 import type { HeldName } from '../held/types';
+import type { MeetSpec } from '../people-meet';
 
 // What an act is (docs/ACTS.md). An act is one clip that somebody performs
 // while standing or sitting still: a handshake, a sip of tea, taking notes.
@@ -33,6 +34,8 @@ export interface ActSpec {
   held?: HeldSpec | readonly HeldSpec[];
   /** The mouth moves as in speech. */
   talk?: boolean;
+  /** Hands that touch the other one (`ActWish.with`), whatever the two bodies measure. */
+  meet?: readonly MeetSpec[];
 }
 
 export type ActRecord<P extends string = string> = Readonly<

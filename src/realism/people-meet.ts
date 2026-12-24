@@ -187,6 +187,10 @@ export function missing(
       points[a + 1]! - points[b + 1]!,
       points[a + 2]! - points[b + 2]!,
     );
-  const far = Math.hypot(tx - points[s]!, ty - points[s + 1]!, tz - points[s + 2]!);
+  const far = Math.hypot(
+    tx - points[s]!,
+    ty - points[s + 1]!,
+    tz - points[s + 2]!,
+  );
   return Math.max(0, far - (span(s, e) + span(e, h)) * STRETCH);
 }
