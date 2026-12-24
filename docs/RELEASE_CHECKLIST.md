@@ -27,7 +27,7 @@ Tick each item before a public release. Items marked **owner** need the project 
 - [ ] OpenStreetMap ODbL attribution present (Credits, scene footer)
 - [ ] Weather credit present (Credits, time panel): Open-Meteo, CC BY 4.0. Its free service is for non-commercial use, so the game stays without adverts and subscriptions
 - [ ] Quran credit present under every text (Tanzil.net with link, quran.com, UmmahAPI)
-- [ ] **owner:** Written answer from UmmahAPI about the translations (which Urdu one, and the rights to it and to Sahih International) and the recitations. The player stays off until then (`RECITATION_ON`)
+- [ ] **owner:** Written answer from UmmahAPI about the translations (which Urdu one, and the rights to it and to Sahih International) and the recitations. The player stays off until then (`RECITATION_ON`). On 2026-12-24 the owner decided to publish all four translations before that answer has come; if a right holder objects, the translation is taken out
 - [ ] **owner:** Someone who knows the Quran well has read several surahs in the app, and `npm run check:quran -- <file from tanzil.net>` finds no difference
 - [ ] Every shipped asset is in `docs/ASSET_LICENSES.md`. Models, sounds and most textures are own work; the rest is CC0 (Poly Haven, MakeHuman and MPFB, Quaternius, recorded footsteps) or Apache 2.0 (Draco decoder). No reference photo, video or map ships
 - [ ] The licences of the bundled libraries ship in `public/licences.txt` (link on the Credits screen). After a change of the libraries: `npm run build:licences`; the unit test compares it with the installed versions, but a library that is new in the build has to be added to the list in `scripts/build-licences.ts`
