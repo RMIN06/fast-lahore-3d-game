@@ -160,3 +160,9 @@ Items 1, 2 and 28–30 are now answered by imagery: orientation is a 180° rotat
 ## Studying — 2026-12-24
 
 78. **Size and habits of a class.** About 11 students to a class, one in six tired enough to put the head down, one in six typing with one finger, one in four with two: all guesses. How full are the classes and labs on an ordinary Monday, and is eating, sleeping or whispering in the library ever seen or allowed?
+
+## CBD, library and glass doors — 25 December 2026
+
+79. **Steps between the CBD and the Highway.** Three steps are the owner's word; their width, height (13 cm) and the 4 m slope behind them are guesses (`data/details/courtyard.json`, `highwaySteps`). In reality the road lies higher than the gardens; in the game the ground is flat, so the path falls back to the road. How high is the road above the courtyard?
+80. **Library entrance.** "A little to the left of the window, under the stairs" (owner). The wall, the size of the porch and its single curved stair are placeholders (`data/campus.json` E `main`, `data/details/blocks.json` E `portico`). Does this stair lead up to the first floor of the library, and is the door in the middle?
+81. **Glass main doors.** Glass double doors with long horizontal handles are the owner's word ("mostly"). All entrances of the blocks signed A to E have them; a photo of the block signed A shows something brown. Which entrances have wooden doors? In reality one pushes them; in the game they open by themselves.

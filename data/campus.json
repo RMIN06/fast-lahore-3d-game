@@ -1391,14 +1391,15 @@
       "entries": [
         {
           "id": "main",
-          "position": [77.1, 74.5],
+          "position": [80.07, 63.75],
           "floor": "G",
           "kind": "main",
           "label": "Main entrance",
-          "confidence": "estimated",
-          "notes": "Library entrance on the rounded west end, seen in owner photos (library-front-and-pines, cbd-middle-library-block-e); not measured (OPEN_QUESTIONS #39)."
+          "confidence": "placeholder",
+          "notes": "Owner, 24 December: the main entrance is a little to the left of the library window, below the stairs. Placed in the middle of the wall left of the rounded west end; exact place not known (OPEN_QUESTIONS #39)."
         }
       ],
+      "hallAt": [77.1, 74.5],
       "floors": [
         {
           "id": "G",

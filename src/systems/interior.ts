@@ -505,7 +505,7 @@ const slots = (a: number, b: number, n: number, shares: number[] = []) => {
  * Interior of one building. `ground` lifts the whole building (basements too)
  * so its ground floor sits that many metres above the site ground. Every
  * ground-floor entry (`main` or `side`) with a position becomes a door; the one
- * with id `main` decides where the hall lies. `atriums` names floors whose hall opens to the floor below (rails all round);
+ * with id `main` decides where the hall lies, unless `hallAt` names another place. `atriums` names floors whose hall opens to the floor below (rails all round);
  * `1/stairs` opens floor 1 only on the side of the stairs.
  * `stair` gives a block a two-storey hall with a stair up to a gallery; a first floor
  * level with that gallery opens onto it with its corridor.
@@ -531,7 +531,9 @@ export function generateInterior(
   const corridorWidth = defaults.corridorWidth;
 
   const main = entranceAt('main', entry, footprint, frame, interior);
-  const { vestibule, alongU, inwardLocal } = main;
+  const { vestibule, alongU, inwardLocal } = building.hallAt
+    ? entranceAt('hall', building.hallAt, footprint, frame, interior)
+    : main;
 
   // Entrance hall: a band across the interior at the vestibule, holding the shaft.
   const hallLength = SHAFT_LENGTH + LANDING * 2;
