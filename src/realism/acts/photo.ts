@@ -36,6 +36,11 @@ export const PHOTO_ACTS: ActRecord<'photo'> = {
   'photo.strong': pose('Strong'),
   'photo.thinker': pose('Thinker'),
   'photo.ears': pose('Ears'),
+  // A choice of the player for one friend; L is the left hand.
+  'photo.thumbs': pose('Thumbs'),
+  'photo.heart': pose('Heart'),
+  'photo.point': pose('Point'),
+  'photo.pointL': pose('PointL'),
   'photo.jump': once('Jump', 0.12),
   'photo.jumpHappy': once('JumpHappy', 0.12),
   // Before and after.
@@ -46,7 +51,7 @@ export const PHOTO_ACTS: ActRecord<'photo'> = {
   'photo.laughBack': once('LaughBack'),
   'photo.peek': pose('Peek', 0.5),
   'photo.thanks': once('Thanks'),
-  // With the phone: taking the picture of others, and of oneself.
+  // With the phone: taking the picture of others.
   'photo.shoot': {
     ...pose('Shoot'),
     held: {
@@ -54,15 +59,6 @@ export const PHOTO_ACTS: ActRecord<'photo'> = {
       hand: 'r',
       at: [0.02, -0.013, -0.046],
       turn: [-105, -35.4, -17.8],
-    },
-  },
-  'photo.selfie': {
-    ...pose('Selfie'),
-    held: {
-      thing: 'photo.phone',
-      hand: 'r',
-      at: [0.023, 0.012, -0.032],
-      turn: [-93, -49.9, -98.9],
     },
   },
 };

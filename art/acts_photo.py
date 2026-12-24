@@ -84,7 +84,7 @@ def fist(c, side):
 
 
 def compact(path):
-    """28 clips share most of their still bones and all their times: what is the same is written once."""
+    """The clips share most of their still bones and all their times: what is the same is written once."""
     raw = path.read_bytes()
     n = struct.unpack("<I", raw[12:16])[0]
     gltf, bin_ = json.loads(raw[20 : 20 + n]), raw[28 + n :]
@@ -199,6 +199,25 @@ forearm_on_knee(c, "l", 1)
 arm_ik(c, "r", on(c, "head", (-0.21, -0.17, -0.12)), (-0.75, 0, -0.8), hand_frame("r", (-0.12, -0.1, 1), (0, -1, 0)))
 v_sign(c, "r")
 CLIPS["SquatVictory"] = c
+
+# ---------------------------------------------------------------- chosen one by one
+c = pose(3, shift=-0.5, seed=431, chin=1, tilt=3)  # thumbs up
+at = on(c, "spine_03", (-0.21, -0.34, 0.09)) + drift(c, 432, 0.003)
+arm_ik(c, "r", at, (-0.7, 0.25, -0.75), hand_frame("r", (0.3, -0.9, 0.2), (1, 0.3, 0)))
+fingers(c, "r", {f: FIST for f in FINGERS}, (-22, -12))
+CLIPS["Thumbs"] = c
+
+c = pose(3, shift=0.4, seed=441, chin=-3, tilt=3)  # a hand on the heart
+arm_ik(c, "r", on(c, "spine_03", (-0.01, -0.212, 0.13)), (-0.85, 0.1, -0.6), hand_frame("r", (0.9, -0.1, 0.35), (0, 1, 0)))
+fingers(c, "r", {f: (4, 6, 4) for f in FINGERS}, (-5, 0))
+CLIPS["Heart"] = c
+
+for name, s, sign, seed in (("Point", "r", -1, 451), ("PointL", "l", 1, 461)):  # this one here!
+    c = pose(3, shift=0.6 * sign, seed=seed, chin=1, tilt=-3 * sign, face=13 * sign)
+    at = on(c, "spine_03", (sign * 0.25, -0.30, 0.13)) + drift(c, seed + 1, 0.003)
+    arm_ik(c, s, at, (sign * 0.55, 0.35, -0.8), hand_frame(s, (sign * 0.9, -0.3, 0.2), (0, 0, -1)))
+    fingers(c, s, {"index": STRAIGHT, "middle": FIST, "ring": FIST, "pinky": FIST}, (45, 40))
+    CLIPS[name] = c
 
 # ---------------------------------------------------------------- the funny one
 c = pose(3, shift=0, seed=291, chin=3, tilt=0)  # look at these arms
@@ -363,11 +382,6 @@ tap = smooth(np.linspace(0, 1, len(c)), 0.80, 0.84) - smooth(np.linspace(0, 1, l
 b = I["thumb_03_r"]
 c.D[:, b] = qmul(qaxis(qrot(c.D[:, I["hand_r"]], palm(REF, "r")[:, 1]), -np.radians(14) * tap), c.D[:, b])
 CLIPS["Shoot"] = c
-
-c = pose(3, shift=0.3, seed=411, look=0.6, tilt=-4)  # a selfie: the right arm reaches to the camera
-arm_ik(c, "r", on(c, "spine_03", (-0.03, -0.46, 0.30)), (-0.8, 0.1, -0.7), hand_frame("r", (0.1, -0.8, 0.6), (0.9, -0.1, 0)))
-fingers(c, "r", {f: (34, 40, 24) for f in FINGERS}, (0, 10))
-CLIPS["Selfie"] = c
 
 base, t = once(2.6, 421)  # a hand on the heart, a small bow
 c = base.copy()
