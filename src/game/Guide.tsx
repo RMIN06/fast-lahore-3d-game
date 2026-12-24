@@ -12,6 +12,8 @@ import {
   TorusGeometry,
 } from 'three';
 import type { MeshBasicMaterialParameters } from 'three';
+import sports from '../../data/details/sports.json';
+import { pointInPolygon } from '../systems/campus-geometry';
 import { marksAhead, metresLeft } from '../systems/guide';
 import type { Point } from '../systems/guide';
 import { PAST_FURNITURE } from '../systems/furniture-colliders';
@@ -27,6 +29,7 @@ import {
   venueHere,
 } from '../state/minigame-store';
 import { usePlayerStore } from '../state/player-store';
+import { loadedCampus } from '../world/campus';
 
 // "Show the way": small lit arrowheads on the ground lead to the place, and a
 // ring marks it. They are hidden by walls like real things, so they never cover
@@ -39,6 +42,12 @@ const LOOK_AGAIN = 1.2,
 const NEAR = 2.2;
 /** Above the ground one walks on: courts and paths are drawn up to 8 cm higher. */
 const LIFT = 0.12;
+/** The cricket ground is drawn higher still. */
+const pitch = loadedCampus.campus.areas.find(
+  (a) => a.id === 'cricket',
+)?.polygon;
+const liftAt = (x: number, z: number) =>
+  pitch && pointInPolygon([x, z], pitch) ? sports.cricket.surface + 0.05 : LIFT;
 
 /** Bright tile blue on a dark edge, so they show on pale paving and on grass. */
 const EDGE = new Color('#07202c'),
@@ -160,7 +169,7 @@ export function Guide() {
       if (goal)
         ring.position.set(
           goal.position[0],
-          goal.position[1] + LIFT,
+          goal.position[1] + liftAt(goal.position[0], goal.position[2]),
           goal.position[2],
         );
     }
@@ -209,7 +218,7 @@ export function Guide() {
         body.collider,
       );
       const ground = down ? y + 1.1 - down.timeOfImpact : y;
-      dummy.position.set(x, ground + LIFT, z);
+      dummy.position.set(x, ground + liftAt(x, z), z);
       dummy.rotation.set(0, places[i * 4 + 3]!, 0);
       // Small at both ends: they fade in and out instead of popping.
       dummy.scale.setScalar(
