@@ -368,7 +368,7 @@
 
 ## M16 salam voices — 2026-12-24
 
-- **People greet with real voices.** `src/systems/greetings.ts` decides who, when and in which voice; `src/world/voices.ts` plays `public/audio/voices.mp3` (fetched when the first person comes near). At most one voice at a time, 12 s between greetings, 5 minutes for the same person, no recording twice in a row: somebody whose recording was just heard uses the very short salam for passing by (`passing` in the sheet; friends who meet use it first, a conversation never opens with it), or the text only. Silent in the phone, menus, games, prayer places, washrooms, during Jummah and a recitation; a whisper in the library. Women greet with the text until a woman's recording is there.
+- **People greet with real voices.** `src/systems/greetings.ts` decides who, when and in which voice; `src/world/voices.ts` plays `public/audio/voices.mp3` (fetched when the first person comes near). At most one voice at a time, 12 s between greetings, 5 minutes for the same person, no recording twice in a row: somebody whose recording was just heard uses the very short salam for passing by (`passing` in the sheet; friends who meet use it first, a conversation never opens with it), or the text only. Silent in the phone, menus, games, prayer places, washrooms, during Jummah and a recitation; a whisper in the library. Women greet with the text until a woman's recording is there (they have three since M17, below).
 - **A new recording is one line** in `VOICES` of `scripts/build-voices.py` (very short ones also in `PASSING`); then run the script on the private folder. `onGreeting` tells other parts (waves, nods, handshakes) who greets whom, how, and whether it was heard. G answers a salam while it is on the screen.
 
 ## M16 group photo in the garden — 2026-12-24
@@ -421,3 +421,9 @@
 - **On the fast day (one second per minute) only the prayer tree fills at Zuhr.** The way to the prayer rooms takes 65 to 280 game minutes there; nobody could have lunch as well. On Lahore time, the normal clock, the rooms have their rows.
 - **Prayer mats are 1.28 m long, like a real one for these bodies**, and every mat, also under the tree, is placed by a point 0.3 m from its foot end. Heels, knees, palms and forehead are on it; only the fingertips of the men reach 6 cm past it. Rows stay 1.34 m apart.
 - **From inside a block only its walls and roof are hidden** (`src/realism/shell.ts`). Porches, arcades, winding stairs and wings without rooms stay in the view through its doors; before, they jumped up when one stepped out.
+
+## M17 voices of women — 2026-12-25
+
+- **Women greet with recordings of women, men with those of men,** never the other way round. Teachers and staff mostly say the full salam, students and cafe staff the short one; the pitch changes by at most 3 % per woman (4 % for men).
+- **"Hello" is not a salam** (`hello` in the sheet): only a woman who is a student says it, only to a woman who is her friend, about half of them before their salam. The line on the screen says "Hello" then, and there is nothing to answer.
+- **No recording is heard again within 15 s of its end** (`REPEAT`), also when another voice was in between. Whoever would repeat it greets with the text.

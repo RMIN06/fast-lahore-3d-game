@@ -37,6 +37,28 @@
       "at": 9.509,
       "length": 0.436,
       "passing": true
+    },
+    {
+      "id": "woman-full",
+      "body": "female",
+      "for": ["teacher", "elder", "warm"],
+      "at": 10.245,
+      "length": 2.72
+    },
+    {
+      "id": "woman-short",
+      "body": "female",
+      "for": ["student", "warm", "teacher"],
+      "at": 13.265,
+      "length": 1.06
+    },
+    {
+      "id": "woman-hello",
+      "body": "female",
+      "for": ["student"],
+      "at": 14.625,
+      "length": 0.44,
+      "hello": true
     }
   ]
 }

@@ -13,10 +13,12 @@ import {
   onGreeting,
   PAUSE,
   PITCH_SPREAD,
+  REPEAT,
   roleOf,
   tellGreeting,
   voiceOf,
   voicesOf,
+  wordsOf,
 } from './greetings';
 import type { Cue, Greeting, Scene, Speaker } from './greetings';
 import type { Vec3 } from './npc';
@@ -48,7 +50,7 @@ describe('whose voice', () => {
     for (const s of crowd()) {
       const own = voiceOf(s, CUES)!;
       expect(voiceOf({ ...s }, CUES)).toEqual(own);
-      expect(Math.abs(own.rate - 1)).toBeLessThanOrEqual(PITCH_SPREAD);
+      expect(Math.abs(own.rate - 1)).toBeLessThanOrEqual(PITCH_SPREAD.male);
       rates.add(own.rate);
     }
     expect(rates.size).toBeGreaterThan(100);
@@ -102,6 +104,41 @@ describe('whose voice', () => {
       expect(voiceOf(s, [...CUES, hers])?.cue.id).toBe('hers');
     for (const s of crowd())
       expect(voiceOf(s, [...CUES, hers])?.cue.body).toBe('male');
+  });
+});
+
+describe('Hello', () => {
+  const hers = cue('hers', ['student'], 'female');
+  const cues = [
+    ...CUES,
+    hers,
+    { ...cue('hello', ['student'], 'female'), hello: true },
+  ];
+  const said = (
+    s: Speaker,
+    kind: Greeting['kind'],
+    listener?: Speaker['body'],
+  ) => voicesOf(s, cues, kind, listener).map((v) => v.cue.id);
+  test('only from a woman to a woman who is her friend', () => {
+    let first = 0;
+    for (const s of crowd({ body: 'female' })) {
+      expect(said(s, 'friends', 'male')).toEqual(['hers']);
+      expect(said(s, 'friends')).toEqual(['hers']);
+      expect(said(s, 'notice', 'female')).toEqual(['hers']);
+      expect(said(s, 'talk', 'female')).toEqual(['hers']);
+      const friends = said(s, 'friends', 'female');
+      expect([...friends].sort()).toEqual(['hello', 'hers']);
+      first += Number(friends[0] === 'hello');
+    }
+    // About half of them say it first.
+    expect(first).toBeGreaterThan(110);
+    expect(first).toBeLessThan(190);
+    for (const s of crowd())
+      expect(said(s, 'friends', 'female')).not.toContain('hello');
+  });
+  test('the line on the screen says what is heard', () => {
+    expect(wordsOf({ hello: true })).toBe('Hello');
+    expect(wordsOf({})).toBe('Assalam-o-Alaikum');
   });
 });
 
@@ -217,6 +254,13 @@ describe('pace', () => {
     // A greeting by nod and text lies between them.
     pace.greeted(['b'], 20);
     expect(pace.mayVoice('short', 40)).toBe(true);
+  });
+  test('no recording again within seconds, also with another between them', () => {
+    const pace = new GreetingPace();
+    pace.greeted(['a'], 0, { cue: 'hers', length: 1 });
+    pace.greeted(['b'], 3, { cue: 'clear', length: 1 });
+    expect(pace.mayVoice('hers', 6)).toBe(false);
+    expect(pace.mayVoice('hers', 1 + REPEAT)).toBe(true);
   });
   test('it does not remember everybody for ever', () => {
     const pace = new GreetingPace();
