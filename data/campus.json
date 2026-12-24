@@ -871,50 +871,55 @@
               "code": "CS-1",
               "name": "CS-1",
               "kind": "classroom",
-              "side": "front",
+              "side": "right",
               "order": 0,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "notes": "Student map: \"on front\"."
             },
             {
               "id": "C-1-CS2",
               "code": "CS-2",
               "name": "CS-2",
               "kind": "classroom",
-              "side": "front",
+              "side": "right",
               "order": 1,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "notes": "Student map: \"on front\"."
             },
             {
               "id": "C-1-CS3",
               "code": "CS-3",
               "name": "CS-3",
               "kind": "classroom",
-              "side": "front",
+              "side": "right",
               "order": 2,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "notes": "Student map: \"on front\"."
             },
             {
               "id": "C-1-CS4",
               "code": "CS-4",
               "name": "CS-4",
               "kind": "classroom",
-              "side": "front",
+              "side": "right",
               "order": 3,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "notes": "Student map: \"on front\"."
             },
             {
               "id": "C-1-CS5",
               "code": "CS-5",
               "name": "CS-5",
               "kind": "classroom",
-              "side": "front",
+              "side": "right",
               "order": 4,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "notes": "Student map: \"on front\"."
             },
             {
               "id": "C-1-CS6",
@@ -924,7 +929,8 @@
               "side": "left",
               "order": 0,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "share": 1.35
             },
             {
               "id": "C-1-CS7",
@@ -934,7 +940,30 @@
               "side": "left",
               "order": 1,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "share": 1.35
+            },
+            {
+              "id": "C-1-BOYSWASH",
+              "name": "Boys Washroom",
+              "kind": "washroom",
+              "side": "left",
+              "order": 2,
+              "share": 0.5,
+              "confidence": "placeholder",
+              "source": "owner video 2026-12-24",
+              "notes": "Seen at the end of the upper corridor (owner video of 24 December); the exact place and the split into two rooms are guesses."
+            },
+            {
+              "id": "C-1-GIRLSWASH",
+              "name": "Girls Washroom",
+              "kind": "washroom",
+              "side": "left",
+              "order": 3,
+              "share": 0.5,
+              "confidence": "placeholder",
+              "source": "owner video 2026-12-24",
+              "notes": "Seen at the end of the upper corridor (owner video of 24 December); the exact place and the split into two rooms are guesses."
             }
           ],
           "connectors": [
@@ -1112,7 +1141,9 @@
               "kind": "lab",
               "side": "right",
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "low",
+              "order": 0
             },
             {
               "id": "D-B1-CSLAB5",
@@ -1121,7 +1152,10 @@
               "kind": "lab",
               "side": "right",
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "high",
+              "order": 1,
+              "share": 4
             },
             {
               "id": "D-B1-EM1",
@@ -1131,7 +1165,8 @@
               "side": "left",
               "order": 0,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "low"
             },
             {
               "id": "D-B1-EM2",
@@ -1141,7 +1176,8 @@
               "side": "left",
               "order": 1,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "high"
             },
             {
               "id": "D-B1-EM3",
@@ -1151,7 +1187,8 @@
               "side": "left",
               "order": 2,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "high"
             },
             {
               "id": "D-B1-EM4",
@@ -1161,7 +1198,32 @@
               "side": "left",
               "order": 3,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "low"
+            },
+            {
+              "id": "D-B1-BOYSWASH",
+              "name": "Boys Washroom",
+              "kind": "washroom",
+              "side": "right",
+              "half": "high",
+              "order": 2,
+              "share": 0.8,
+              "confidence": "placeholder",
+              "source": "placeholder",
+              "notes": "The real block has washrooms; floor and place are guesses."
+            },
+            {
+              "id": "D-B1-GIRLSWASH",
+              "name": "Girls Washroom",
+              "kind": "washroom",
+              "side": "right",
+              "half": "high",
+              "order": 3,
+              "share": 0.8,
+              "confidence": "placeholder",
+              "source": "placeholder",
+              "notes": "The real block has washrooms; floor and place are guesses."
             }
           ],
           "connectors": [
