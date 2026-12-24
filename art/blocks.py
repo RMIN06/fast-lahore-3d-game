@@ -1090,6 +1090,12 @@ def finish_modern():
         STORE["door"].uvs = [(u, 1 - v) for u, v in STORE["door"].uvs]
 
 
+def doors_upright():
+    """Same turn of the door picture for the brick blocks: rail and handle at their height above the floor."""
+    if "door" in STORE:
+        STORE["door"].uvs = [(u, 1 - v) for u, v in STORE["door"].uvs]
+
+
 def build_modern(block, st):
     d = block["balconySide"]
     own = [orient(d[k]) for k in ("edge", "wing", "jog")]
@@ -1162,7 +1168,7 @@ def far_modern(block, st):
 
 
 def porch_door(w, p, st, edge, block):
-    """Plain wooden doorway in a brick wall below a porch roof: no canopy of its own, a few steps up."""
+    """Plain glass doorway in a brick wall below a porch roof: no canopy of its own, a few steps up."""
     F, half, top = block["floor"], p["half"], st["registers"][-1]["z"][1]
     z = F + OPEN_H + 0.09
     for s in (-1, 1):
@@ -1170,7 +1176,7 @@ def porch_door(w, p, st, edge, block):
         w.side(B, s * (OPEN + 0.12), OUTER, -0.02, F, z, -s, 0.8)
     w.front(B, -half, half, z, top, OUTER)
     w.flat("paint", -OPEN - 0.12, OPEN + 0.12, OUTER, -0.02, z, -1, tint("trim", 0.7))
-    open_doorway(w, F, -0.02, True)
+    open_doorway(w, F, -0.02)
     front = OUTER - 0.3
     w.front("marble", -half, half, 0, F, front, 0.85)
     for s in (-1, 1):
@@ -1552,6 +1558,7 @@ def build(bid):
     roofs(bid, block, st, base)
     if block.get("portico"):
         portico(block["portico"], st)
+    doors_upright()
     export(f"block-{bid}", {**MAN, "far": True})
 
 

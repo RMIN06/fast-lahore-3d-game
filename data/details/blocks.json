@@ -382,7 +382,7 @@
           "sign": "BLOCK A",
           "signSide": 1,
           "balcony": "ledge",
-          "doorKind": "wood",
+          "doorKind": "glass",
           "door": 2.2,
           "niche": true,
           "confidence": "estimated"
@@ -440,7 +440,7 @@
           "balcony": "stepped",
           "pierNiche": 7.65,
           "medallion": true,
-          "doorKind": "wood",
+          "doorKind": "glass",
           "door": 2.0,
           "confidence": "estimated",
           "note": "Stands at the entry in campus.json: where the courtyard path axis meets this wall, as in the photos.",

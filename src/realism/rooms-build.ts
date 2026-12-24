@@ -1313,15 +1313,15 @@ function entranceDoor(
       [0, 0, 0, 0],
       light,
     );
-    // Steel pull handle.
+    // Long steel push handle straight across the leaf.
     board.box(
       trim,
       s1 + (dir > 0 ? 0.02 : -0.085),
       s1 + (dir > 0 ? 0.04 : -0.065),
-      0.8,
-      1.35,
-      from + leaf - 0.11,
-      from + leaf - 0.085,
+      1.06,
+      1.095,
+      from + 0.1,
+      from + leaf - 0.1,
       STEEL,
       light,
     );
