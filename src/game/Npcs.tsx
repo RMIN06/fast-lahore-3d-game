@@ -51,6 +51,8 @@ import { walkRef } from '../state/guide-store';
 import { pretend } from '../state/pretend';
 import { isWet } from '../state/weather-store';
 import { useDebugStore } from '../state/debug-store';
+import { actorPoses, useTaskStore } from '../state/task-store';
+import type { ActorPose } from '../state/task-store';
 
 // M9 NPCs: loads the baked campus navmesh, runs the schedule/crowd simulation
 // (src/systems/npc-sim.ts) and draws the nearest NPCs as realistic people.
@@ -74,6 +76,9 @@ const NOTICE = 4.5;
 const TALK = 1.7;
 /** Someone who turns to a friend takes a moment for it (rad/s). */
 const TURN_SPEED = 3;
+/** Closer than this two people would be on one chair; this close two teachers have one class (m). */
+const SAME_CHAIR = 0.45;
+const SAME_CLASS = 7;
 
 // Browser tests and pictures can make people act: `__acts`.
 if (import.meta.env.DEV) void import('../dev/acts');
@@ -120,6 +125,20 @@ function stoolGeometry() {
 }
 
 /** Someone alone checks a phone now and then; two people standing close talk. */
+const onFloor = (npc: NpcState, [, y]: Vec3) =>
+  Math.abs(npc.position[1] - y) < 1.5;
+/** One chair for one person, and one teacher for one class: a character of a task comes first. */
+function inPlaceOf(actor: ActorPose, npc: NpcState): boolean {
+  if (!onFloor(npc, actor.position)) return false;
+  const teaches = npc.day.activities[npc.index]?.post;
+  return (
+    Math.hypot(
+      npc.position[0] - actor.position[0],
+      npc.position[2] - actor.position[2],
+    ) < (teaches && !actor.sitting ? SAME_CLASS : SAME_CHAIR)
+  );
+}
+
 function activityOf(s: Shown, clock: number): Activity {
   if (s.company) return 'talk';
   return Math.sin(clock * 0.09 + s.habit * 40) > 0.55 ? 'phone' : 'none';
@@ -328,6 +347,8 @@ export function Npcs() {
     // Bodies are downloaded after the campus: buildings must not wait for them.
     if (t.choose >= CHOOSE_EVERY && curtainOpen()) {
       t.choose = 0;
+      const { engine, seated } = useTaskStore.getState();
+      const actors = actorPoses(engine);
       const near = sim.present
         .map((npc) => ({
           npc,
@@ -338,6 +359,10 @@ export function Npcs() {
         }))
         .filter((x) => x.d <= ACTIVE_RADIUS)
         .filter((x) => !npcCurtain.current?.(x.npc.position))
+        .filter(
+          (x) => !(seated && x.d < SAME_CHAIR && onFloor(x.npc, observer)),
+        )
+        .filter((x) => !actors.some((a) => inPlaceOf(a, x.npc)))
         .sort((a, b) => a.d - b.d)
         // Presets draw fewer NPCs on Low (the simulation is unchanged).
         .slice(0, presetOf(useAppStore.getState().settings).npcCap);
@@ -475,6 +500,7 @@ export function Npcs() {
       s.motion.act = wish?.act;
       s.motion.actTime =
         wish?.start === undefined ? undefined : t.clock - wish.start;
+      s.motion.table = wish?.table;
       s.motion.state = sits
         ? 'sit'
         : s.speed > RUN_FROM
