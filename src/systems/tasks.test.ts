@@ -15,6 +15,7 @@ import {
 import type { Loc } from './tasks';
 import type { TaskDef } from './task-schema';
 import { currentClass, SLOTS, timetable } from './timetable';
+import { atJummah } from './prayer-times';
 import { DAYS } from './time';
 import { saveSchemaKeys } from './save';
 
@@ -333,6 +334,31 @@ describe('task engine', () => {
     expect(friendMessages(doc, 0)).toEqual(friendMessages(doc, 0));
     expect(friendMessages(doc, 0)).toHaveLength(doc.friends.length);
     expect(friendMessages(doc, 6)).toHaveLength(0);
+  });
+
+  test('on Fridays no friend writes or wants to meet at the time of Jummah', () => {
+    const friday = DAYS.indexOf('Fri');
+    let seen = 0;
+    for (let roll = 1000; roll < 1300; roll += 1)
+      for (const m of friendMessages(doc, friday, `23L-${roll}`)) {
+        seen += 1;
+        expect(atJummah(friday, toMinutes(m.time)), m.time).toBe(false);
+        expect(atJummah(friday, m.sentAt), `${m.sentAt}`).toBe(false);
+        expect(m.sentAt).toBeLessThan(toMinutes(m.time));
+      }
+    expect(seen).toBe(300 * doc.friends.length);
+  });
+
+  test('the rows in the Masjid are the men’s: the task says so to a woman', () => {
+    const engine = new TaskEngine(doc, { campus, layouts, fixtures });
+    const task = engine.task('jummah')!;
+    const at = { ...timeFor(task), timetable: tt };
+    expect(engine.availability(task, { ...at, body: 'male' }).ok).toBe(true);
+    expect(engine.availability(task, { ...at, body: 'female' })).toEqual({
+      ok: false,
+      why: 'The game only shows the men’s rows there',
+    });
+    expect(engine.start('jummah', { ...at, body: 'female' })).toBe(false);
   });
 
   test('no progression: completion is never part of the save', () => {

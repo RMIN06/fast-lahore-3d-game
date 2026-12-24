@@ -149,6 +149,8 @@ export const taskSchema = z.strictObject({
       }),
     ])
     .optional(),
+  /** Only for one of the two: the rows of a prayer place. */
+  body: z.enum(['male', 'female']).optional(),
   /** Real seconds (game paused excluded) before the task fails. */
   timeLimitSeconds: z.number().positive().optional(),
   /** Picked when the task starts. */
