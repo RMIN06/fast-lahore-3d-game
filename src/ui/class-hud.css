@@ -4,7 +4,14 @@
  * Colours and letters are those of app/styles.css.
  */
 .playing-class
-  :is(.hud-heading, .hud-location, .hud-task, .crosshair, .interact-prompt) {
+  :is(
+    .hud-heading,
+    .hud-location,
+    .hud-task,
+    .crosshair,
+    .interact-prompt,
+    .controls-hint
+  ) {
   display: none;
 }
 .class-hud {

@@ -30,7 +30,7 @@ export const SEAT_MENU = [
     id: 'quiz',
     mode: 'surprise',
     title: 'Surprise quiz',
-    text: 'Three neighbours whisper. Whom do you trust?',
+    text: 'Three neighbours whisper. Trust whom?',
   },
   {
     id: 'presentation',

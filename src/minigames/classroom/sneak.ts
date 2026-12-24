@@ -554,8 +554,8 @@ export class SneakGame implements Session {
     const row = tracks.handR[0]!;
     // From the lap, under the edge of the desk, to just above it.
     row[1] = (0.13 - 0.1 * up) / scale;
-    row[2] = (0.6 + 0.265 * up + Math.sin(this.t * 1.7) * 0.002) / scale;
-    row[3] = (-0.17 - 0.2 * up) / scale;
+    row[2] = (0.6 + 0.33 * up + Math.sin(this.t * 1.7) * 0.002) / scale;
+    row[3] = (-0.17 - 0.26 * up) / scale;
     const d = tracks.dir![0]!,
       f = tracks.face![0]!;
     d[1] = 0;
@@ -595,7 +595,8 @@ export class SneakGame implements Session {
       seat.z - 0.13 - 0.03 * k,
       view.yaw + (still ? 0 : Math.sin(this.t * 39) * s),
       clamp(this.pitch + view.pitch, -1.1, 0.5),
-      64,
+      // Closer to the teacher while there is nothing to do but watch.
+      52 + 7 * k,
     );
   }
 
@@ -803,13 +804,15 @@ export class SneakGame implements Session {
 const verdict = (t: Tally) =>
   t.taken
     ? 'The phone has been taken away'
-    : t.caught === 0 && t.stars === 3
-      ? 'Invisible. A true legend.'
-      : t.caught === 0
-        ? 'Nobody saw anything'
-        : t.stars >= 2
-          ? 'Caught, but rich'
-          : 'Survived. Just about.';
+    : t.points === 0
+      ? 'You… listened to a whole lecture?'
+      : t.caught === 0 && t.stars === 3
+        ? 'Invisible. A true legend.'
+        : t.caught === 0
+          ? 'Nobody saw anything'
+          : t.stars >= 2
+            ? 'Caught, but rich'
+            : 'Survived. Just about.';
 
 const dayTitle = (stars: number, caught: number) =>
   caught === 0
