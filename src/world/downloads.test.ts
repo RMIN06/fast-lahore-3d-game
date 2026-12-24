@@ -27,9 +27,9 @@ beforeEach(async () => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-test('the most needed file goes first, six at a time, each once', async () => {
+test('the most needed file goes first, twelve at a time, each once', async () => {
   const { asked, answer } = slowLine();
-  const people = Array.from({ length: 6 }, (_, i) => `world/people/${i}.glb`);
+  const people = Array.from({ length: 12 }, (_, i) => `world/people/${i}.glb`);
   d.fetchAhead(people);
   d.fetchAhead(['world/tex/lawn-n.webp', 'world/tex/lawn-c.webp']);
   void d.fetched('world/north.glb');
@@ -38,11 +38,11 @@ test('the most needed file goes first, six at a time, each once', async () => {
   expect(asked).toEqual(people);
   await answer(4);
   // The sharp pictures can wait: they take nothing of the line from the campus.
-  expect(asked.slice(6)).toEqual(['world/courtyard.glb', 'world/north.glb']);
-  await answer(3);
-  expect(asked).toHaveLength(8);
+  expect(asked.slice(12)).toEqual(['world/courtyard.glb', 'world/north.glb']);
+  await answer(9);
+  expect(asked).toHaveLength(14);
   await answer();
-  expect(asked.slice(8)).toEqual([
+  expect(asked.slice(14)).toEqual([
     'world/tex/lawn-c.webp',
     'world/tex/lawn-n.webp',
   ]);
@@ -64,13 +64,13 @@ test('everybody who asks gets the same data, also when it came ahead of time', a
 
 test('gives up what waits, but nothing that somebody asked for', async () => {
   const { asked, answer } = slowLine();
-  const people = Array.from({ length: 9 }, (_, i) => `world/people/${i}.glb`);
+  const people = Array.from({ length: 15 }, (_, i) => `world/people/${i}.glb`);
   const stop = d.fetchAhead(people);
-  void d.fetched(people[8]!);
+  void d.fetched(people[14]!);
   stop();
-  await answer(6);
-  await answer(6);
-  expect(asked).toEqual([...people.slice(0, 6), people[8]]);
+  await answer(12);
+  await answer(12);
+  expect(asked).toEqual([...people.slice(0, 12), people[14]]);
 });
 
 test('a failed file is an error for those who asked, and can be asked for again', async () => {
@@ -87,7 +87,7 @@ test('a failed file is an error for those who asked, and can be asked for again'
 
 test('the figure on the registration page goes before the campus', async () => {
   const { asked, answer } = slowLine();
-  d.fetchAhead(Array.from({ length: 7 }, (_, i) => `world/part${i}.json`));
+  d.fetchAhead(Array.from({ length: 13 }, (_, i) => `world/part${i}.json`));
   const stop = d.favour('world/people/');
   void d.fetched('world/people/student_m1.glb');
   await answer();
