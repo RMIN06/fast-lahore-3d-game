@@ -10,6 +10,8 @@ import type { Activity, MotionInput } from '../../realism/people-motion';
 import { CharacterRig } from '../../world/character-mesh';
 import { NpcGeometryCache, npcLook } from '../../world/npc-meshes';
 import type { Vec3 } from '../../minigames/types';
+import { seatAt, seatMissing } from '../../state/seats';
+import type { Under } from '../../systems/seats';
 import { clearNear, groundAt } from './ground';
 import type { PersonInfo } from './schema';
 
@@ -26,6 +28,9 @@ export class Actor {
   position: Vec3 = [0, 0, 0];
   yaw = 0;
   sitting = false;
+  /** What they sit on, looked up when they sit down. */
+  under?: Under | undefined;
+  private sat = false;
   activity: Activity = 'none';
   /** Somebody or something to look at; walking people look ahead. */
   face?: Vec3 | undefined;
@@ -61,6 +66,8 @@ export class Actor {
     this.position = [...position];
     this.yaw = yaw;
     this.sitting = sitting;
+    this.sat = false;
+    this.under = undefined;
     this.way = [];
     this.face = undefined;
     return this;
@@ -97,7 +104,12 @@ export class Actor {
         dz = this.face[2] - this.position[2];
       if (Math.hypot(dx, dz) > 0.2) this.turn(Math.atan2(-dx, -dz), dt * 0.6);
     }
+    if (this.sitting !== this.sat) {
+      this.sat = this.sitting;
+      this.under = this.sitting ? seatAt([...this.position]) : undefined;
+    }
     const m = this.motion;
+    m.seat = this.under?.height;
     m.distance = moved;
     m.dt = dt;
     m.activity = this.activity;
@@ -374,8 +386,8 @@ export class Cast {
       if (!a.rig) continue;
       const [x, y, z] = a.position;
       const d = Math.hypot(x - feet[0], z - feet[2]);
-      a.rig.group.visible = !a.hidden && d < 90;
-      a.rig.group.position.set(x, y, z);
+      a.rig.group.visible = !a.hidden && d < 90 && !seatMissing(a.under);
+      a.rig.group.position.set(x, a.under?.floor ?? y, z);
       a.rig.group.rotation.y = a.yaw;
       a.rig.lookAt = d < this.meets && !a.walking ? this.eyes : undefined;
       a.rig.castShadow = d < 25;
