@@ -183,8 +183,9 @@ export function MiniGameHost() {
       return;
     }
     hudTimer.current += delta;
-    // A needle one has to stop must not lag behind.
-    const quick = store.hud?.world?.panel?.needle;
+    // A needle one has to stop must not lag behind, nor the bar of a shot.
+    const quick =
+      store.hud?.world?.panel?.needle ?? store.hud?.charge !== undefined;
     if (hudTimer.current >= (quick ? 0.03 : 0.1)) {
       hudTimer.current = 0;
       useMiniGameStore.setState({ hud: session.hud() });
