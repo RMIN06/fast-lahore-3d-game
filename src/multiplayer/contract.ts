@@ -6,6 +6,7 @@ import type {
   Member,
   Offer,
   Peer,
+  PeerLook,
   PhraseId,
   Sample,
   Sides,
@@ -70,6 +71,8 @@ export interface SharedContext extends MiniGameContext {
   /** Friends in the match who are still there, you too. */
   present: () => ReadonlySet<string>;
   nameOf: (member: Member) => string;
+  /** How a friend looks, also after he has left; undefined for the computer's players. */
+  lookOf: (member: Member) => PeerLook | undefined;
   send: (event: unknown) => boolean;
   onEvent: (fn: (from: string, event: unknown) => void) => void;
 }
