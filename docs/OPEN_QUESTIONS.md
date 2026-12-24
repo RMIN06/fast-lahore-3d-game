@@ -140,3 +140,5 @@ Items 1, 2 and 28–30 are now answered by imagery: orientation is a 180° rotat
 76. **The story of the first batch.** Zaryab, Areej, Junaid, Sehrish, the suspects and the helpers are invented. Is the university fine with an invented first batch, and should the story name FAST at all (see #56)?
 
 77. **Breaker boxes in Campus after dark.** The four grey boxes near blocks A, C, D and the library exist only while the game runs. Their places are invented (`night.breakers` in `data/world-games.json`, `"confidence": "placeholder"`), as is the guard's name. Is there a real electricity room or box that should be used?
+
+78. **Garden photo.** The friends stand on the central lawn a few metres from the fountain (`data/group-photo.json`, `"confidence": "placeholder"`), and their free periods are invented. May students stand on this grass, and where do they really take their group photos?

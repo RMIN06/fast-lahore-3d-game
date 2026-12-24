@@ -333,3 +333,8 @@
 
 - **An act is one clip that somebody performs on the spot** (docs/ACTS.md). Four packs (`social`, `cafe`, `study`, `photo`) each have their own files for clips, acts, pickers and things in the hand. A pack is fetched when it is first wanted, never by the title page.
 - **Pickers have no state.** Two people agree on a handshake because both work out the same moment from their ids and the shared clock (`momentOf`), so nothing has to be passed between them.
+
+## M16 group photo in the garden — 2026-12-24
+
+- **Invented friends on the lawn beside the fountain ask for a group photo** (`src/group-photo/`, people and hours in `data/group-photo.json`). Place, hours, places of everybody (`formation.ts`) and the course of the photo (`flow.ts`) are plain functions with tests: women stand together on one side, at least 0.95 m from the nearest man, and only men who stand side by side have an arm round each other. The friends are not part of the crowd; they come from their own chunk when the player is near at the right hour, and are freed when the player leaves.
+- **It is the phone's camera, not a mini-game.** The photo replaces the shutter of `camera-store` while it lasts, and the plain picture goes into the present album. The print with place and date is made in the browser when it is shown and is kept only if the player saves the file. Nothing is uploaded.
