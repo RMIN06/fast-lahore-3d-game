@@ -32,9 +32,18 @@ import type { NpcState } from '../systems/npc-sim';
 import { hash, rng } from '../systems/npc';
 import { inSlices } from '../systems/slices';
 import type { Vec3 } from '../systems/npc';
-import { NEIGHBOURS, pickAct, placeFinder, yawTo } from '../systems/acts';
+import {
+  NEIGHBOURS,
+  pickAct,
+  placeFinder,
+  spreadOf,
+  tableFinder,
+  yawTo,
+} from '../systems/acts';
 import type { ActWish, Neighbour } from '../systems/acts';
 import { HELD_NEAR, HeldThings } from '../realism/held';
+import type { HeldSpec } from '../realism/acts';
+import { ActNoises } from '../realism/acts/noises';
 import {
   actClock,
   drawnPeople,
@@ -96,6 +105,8 @@ interface Shown {
   /** What a picker asked for, and since when (s). */
   wish: ActWish | undefined;
   since: number;
+  /** What stands on the table before them. */
+  spread: readonly HeldSpec[] | undefined;
   /** Turned away from where the plan says. */
   turned: boolean;
   /** Where the wish wants them to look. */
@@ -208,9 +219,15 @@ export function Npcs() {
     return mesh;
   }, [root]);
   const held = useMemo(() => new HeldThings(root), [root]);
+  const noises = useMemo(() => new ActNoises(), []);
   const placeOf = useMemo(
     () =>
       placeFinder(loadedCampus.campus, interiorLayouts(loadedCampus.campus)),
+    [],
+  );
+  const tableOf = useMemo(
+    () =>
+      tableFinder(loadedCampus.campus, interiorLayouts(loadedCampus.campus)),
     [],
   );
   const scratch = useMemo(
@@ -369,6 +386,7 @@ export function Npcs() {
             walker: { at: npc.position, gait: 'walk', fell: false },
             wish: undefined,
             since: t.clock,
+            spread: undefined,
             turned: false,
             eyes: new Vector3(),
           };
@@ -396,6 +414,10 @@ export function Npcs() {
         const { id, body } = npc.day;
         const doing = sim.doing(npc);
         let wish = forcedActs.get(id);
+        const chair =
+          doing?.yaw === undefined
+            ? undefined
+            : { position: doing.position, yaw: doing.yaw };
         if (!wish && doing && isStill(s))
           wish = pickAct({
             npc,
@@ -403,10 +425,8 @@ export function Npcs() {
             body,
             doing: doing.kind,
             seated: s.motion.state === 'sit',
-            chair:
-              doing.yaw === undefined
-                ? undefined
-                : { position: doing.position, yaw: doing.yaw },
+            chair,
+            table: tableOf(chair),
             queue: npc.queue?.counter,
             place: placeOf(npc.position, doing.spaceId),
             clock: t.clock,
@@ -426,12 +446,14 @@ export function Npcs() {
         if (wish?.act !== s.wish?.act || wish?.start !== s.wish?.start)
           s.since = t.clock;
         s.wish = wish;
+        s.spread = chair && spreadOf(npc, wish?.act);
         if (wish?.eyes) s.eyes.fromArray(wish.eyes);
       });
     }
 
     let seated = 0;
     held.begin();
+    noises.tick(dt);
     npcFeet.length = 0;
     walkers.length = 0;
     scratch.eyes.set(observer[0], observer[1] + EYES, observer[2]);
@@ -498,8 +520,15 @@ export function Npcs() {
       if (
         Math.hypot(p[0] - observer[0], p[2] - observer[2]) < HELD_NEAR &&
         Math.abs(p[1] - observer[1]) < 3
-      )
-        held.add(s.rig);
+      ) {
+        held.add(s.rig, sits ? s.spread : undefined);
+        if (s.rig.motion)
+          noises.hear(
+            s.rig.motion,
+            p,
+            Math.hypot(p[0] - observer[0], p[2] - observer[2]),
+          );
+      }
       // Their steps are heard when the drawn foot comes down.
       const { state } = s.motion;
       const walks = state === 'walk' || state === 'run';

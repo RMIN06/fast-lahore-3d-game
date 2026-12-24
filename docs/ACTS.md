@@ -43,6 +43,8 @@ On the real bodies: `/src/dev/people/index.html?ids=student_m1,student_f4&act=so
 
 `from`/`until` are seconds of the clip; without them the thing is there all the time. `held` may be a list. `talk: true` moves the mouth. The pack is fetched when one of its acts is first wanted; until then, or if it fails, people go on as before.
 
+`hand: 'seat'` puts a thing on the table before the person instead (x right, y up from the floor, -z ahead); together with `from`/`until` it is taken up and put back. What lies there between the acts comes from `spreadOf` (`src/systems/acts/cafe.ts`). `touches: 'table'` or `'mouth'` bends the arms once per body, so that tall and short people meet the same table and their own mouth (`src/realism/people-fit.ts`). `sounds: [{ id: 'sip', at: 2.5 }]` is heard within 6 m (`noises.ts`).
+
 ## 3. A picker
 
 Asked four times a second for every drawn person who stands or sits still, in the order photo, social, cafe, study. The first answer counts; `undefined` leaves talk, phone or idling.

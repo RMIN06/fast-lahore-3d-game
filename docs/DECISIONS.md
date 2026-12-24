@@ -333,3 +333,8 @@
 
 - **An act is one clip that somebody performs on the spot** (docs/ACTS.md). Four packs (`social`, `cafe`, `study`, `photo`) each have their own files for clips, acts, pickers and things in the hand. A pack is fetched when it is first wanted, never by the title page.
 - **Pickers have no state.** Two people agree on a handshake because both work out the same moment from their ids and the shared clock (`momentOf`), so nothing has to be passed between them.
+
+## M16 tea and food in the cafe — 2026-12-24
+
+- **What stands on a cafe table belongs to the person who sits there** (`spreadOf` in `src/systems/acts/cafe.ts`), so an empty chair never has a plate. Clips are one-shots that begin and end in quiet sitting: cup and spoon are taken from their place and put back on it. `src/realism/people-fit.ts` bends the arms once per body, so that every person meets the same table and their own mouth.
+- **How far a meal is gets remembered** (a WeakMap per person), unlike a greeting, which two people work out from the clock: the day may run at any speed, and in real time a lunch lasts half an hour. Food goes to the mouth with the right hand.
