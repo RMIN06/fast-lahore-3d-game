@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { heldTime } from '../../state/clock-store';
 import { readKept, writeKept } from '../../systems/keep';
 import { fixturesAt, spotOf } from '../kit/places';
@@ -99,7 +99,17 @@ describe('the balance of exam week', () => {
 });
 
 describe('the story of exam week', () => {
-  beforeEach(() => writeKept(KEEP, null));
+  // The browser's storage, for a while.
+  const kept = new Map<string, string>();
+  beforeEach(() => {
+    kept.clear();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: (k: string, v: string) => void kept.set(k, v),
+      removeItem: (k: string) => void kept.delete(k),
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
 
   test('every place is on the campus, and every friend exists', () => {
     const people = data.people.map((p) => p.id);

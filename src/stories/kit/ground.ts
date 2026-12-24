@@ -1,3 +1,4 @@
+import { pointInPolygon } from '../../systems/campus-geometry';
 import type { StaticCollider } from '../../systems/campus-geometry';
 import { floorAt, insideInterior } from '../../systems/interior';
 import { loadedCampus } from '../../world/campus';
@@ -48,6 +49,30 @@ function boxes(): Map<string, Box[]> {
       }
   }
   return grid;
+}
+
+/** Nobody of a story stands this near to a place of prayer (m). */
+const RESPECT = 5;
+/** Under the prayer tree and at the Masjid a story never takes place. */
+export function isPrayerPlace(x: number, z: number, margin = RESPECT): boolean {
+  return loadedCampus.campus.areas.some((a) => {
+    if ((a.kind !== 'prayer' && a.kind !== 'masjid') || !a.polygon)
+      return false;
+    if (pointInPolygon([x, z], a.polygon)) return true;
+    return a.polygon.some((p, i) => {
+      const q = a.polygon![(i + 1) % a.polygon!.length]!;
+      const dx = q[0] - p[0],
+        dz = q[1] - p[1];
+      const t = Math.min(
+        1,
+        Math.max(
+          0,
+          ((x - p[0]) * dx + (z - p[1]) * dz) / (dx * dx + dz * dz || 1),
+        ),
+      );
+      return Math.hypot(p[0] + dx * t - x, p[1] + dz * t - z) < margin;
+    });
+  });
 }
 
 /** Nothing solid within `radius` of a point at walking height. */
@@ -132,7 +157,7 @@ export function clearNear(
         z = at[2] - Math.cos(a) * r;
       const p: Vec3 = [x, groundAt(x, z, at[1]), z];
       if (Math.abs(p[1] - at[1]) > 0.5) continue;
-      if (!isClear(p, radius)) continue;
+      if (!isClear(p, radius) || isPrayerPlace(x, z, 2)) continue;
       if (avoid.some((q) => Math.hypot(q[0] - x, q[2] - z) < apart)) continue;
       if (open && r > 0.7 && !isOpenWay(at, p, 0.05)) continue;
       return p;
@@ -143,6 +168,7 @@ export function clearNear(
 /** The nearest middle of a round open place of this radius, outdoors or in. */
 export function openPlace(at: Vec3, radius: number, to = 24): Vec3 | undefined {
   const free = (x: number, z: number, y: number) => {
+    if (isPrayerPlace(x, z, radius + RESPECT)) return false;
     for (let r = 0; r <= radius; r += 0.75) {
       const n = Math.max(1, Math.round((2 * Math.PI * r) / 0.75));
       for (let k = 0; k < n; k += 1) {

@@ -1,19 +1,21 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { startNewGame } from './helpers';
+import { goToPlace, startNewGame } from './helpers';
 
 // The campus stories: each starts from the phone's Games list, puts the hour
 // back when it is left, and leaves nothing behind. One is played to its end.
 
 test.use({ viewport: { width: 800, height: 450 } });
 
+// Where each happens: the rooms near the player come and go with their walls,
+// so the count of what is left behind only holds at the place itself.
 const STORIES = [
-  ['fypdemo', 'bus'],
-  ['examweek', 'new'],
-  ['rumours', 'today'],
-  ['radio', 'show'],
-  ['societyweek', 'poems'],
-  ['farewell', 'walk'],
+  ['fypdemo', 'bus', 'space:D-G-BENCHES'],
+  ['radio', 'show', 'space:F-G-CAFE'],
+  ['examweek', 'new', 'area:lawns-central'],
+  ['rumours', 'today', 'area:lawns-central'],
+  ['societyweek', 'poems', 'area:lawns-central'],
+  ['farewell', 'walk', 'area:lawns-central'],
 ] as const;
 
 async function setup(page: Page) {
@@ -63,7 +65,9 @@ test('every story starts from the phone, and Esc puts everything back', async ({
 }) => {
   test.setTimeout(300_000);
   const errors = await setup(page);
-  for (const [id, mode] of STORIES) {
+  for (const [id, mode, place] of STORIES) {
+    await goToPlace(page, place);
+    await page.waitForTimeout(2500);
     const before = await minutes(page);
     await play(page, id, mode);
     // The first scene card arrives, and goes at the press of a key.
@@ -90,6 +94,8 @@ test('a radio show with the keyboard, from the phone app to the last card', asyn
 }) => {
   test.setTimeout(300_000);
   const errors = await setup(page);
+  await goToPlace(page, 'space:F-G-CAFE');
+  await page.waitForTimeout(2500);
   await page.keyboard.press('KeyP');
   const phone = page.getByRole('dialog', { name: 'Phone' });
   await phone.getByRole('tab', { name: 'Apps' }).click();

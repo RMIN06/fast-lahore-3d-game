@@ -7,6 +7,7 @@ import { yawTo } from '../../minigames/kit';
 import { clearNear, groundAt } from '../kit/ground';
 import { capture, film, polaroid } from '../kit/photo';
 import { spotOf } from '../kit/places';
+import { beside } from '../kit/props';
 import { StorySession } from '../kit/stage';
 import type { Script, Stage, Step } from '../kit/stage';
 import { farewellData } from './data';
@@ -90,12 +91,25 @@ class LastDay {
     yield* s.dark(() => s.at(data.day, sunset - before, WEATHERS.fair));
     yield* s.go({ position: to, label: '' }, goal, { near: 3.4 });
     s.goal = '';
-    // Let them catch up before anybody speaks.
+    // Let them catch up, and stand together before anybody speaks.
+    const friends = data.friends.map((f) => s.cast.get(f.id)!);
     for (let waited = 0; waited < 4; waited += yield)
-      if (
-        data.friends.every((f) => s.distance(s.cast.get(f.id)!.position) < 4.5)
-      )
-        break;
+      if (friends.every((a) => s.distance(a.position) < 4.5)) break;
+    this.follow(false);
+    const feet = s.feet,
+      yaw = s.ctx.player.yaw(),
+      taken: Vec3[] = [];
+    friends.forEach((a, i) => {
+      const at = beside(feet, yaw, (i - 1) * 0.95, i === 1 ? 2.3 : 2);
+      const spot = clearNear(at, { to: 1.6, avoid: taken, apart: 0.7 });
+      a.face = feet;
+      if (!spot) return;
+      taken.push(spot);
+      a.pace = 1.7;
+      a.walk(spot);
+    });
+    for (let waited = 0; waited < 2.6; waited += yield)
+      if (friends.every((a) => !a.walking)) break;
   }
 
   private *photo(): Step {

@@ -73,6 +73,7 @@ export function film(s: Stage, from: Vec3, at: Vec3, fov = 38): () => void {
   const { camera } = s.ctx;
   const lens = camera instanceof PerspectiveCamera ? camera : undefined;
   const before = lens?.fov;
+  s.cast.names = false;
   s.camera = () => {
     camera.position.set(...from);
     camera.lookAt(...at);
@@ -85,6 +86,7 @@ export function film(s: Stage, from: Vec3, at: Vec3, fov = 38): () => void {
     if (over) return;
     over = true;
     s.camera = undefined;
+    s.cast.names = true;
     if (!lens || before === undefined) return;
     lens.fov = before;
     lens.updateProjectionMatrix();

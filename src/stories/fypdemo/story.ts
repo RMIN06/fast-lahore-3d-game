@@ -193,7 +193,7 @@ class Demo {
       ids.forEach(({ id }, i) => {
         s.cast
           .get(id)!
-          .put(beside(patch.at, patch.yaw, i ? 0.95 : -0.35, -1.0), patch.yaw);
+          .put(beside(patch.at, patch.yaw, i ? 1.0 : 0.25, -1.0), patch.yaw);
       });
     for (const p of [
       ...data.people.team,
@@ -216,7 +216,12 @@ class Demo {
       const to = beside(at, yaw, (i - 1) * 0.8, own ? 1.75 : 1.45);
       const face = beside(at, yaw, (i - 1) * 0.3, 0);
       if (now) actor.put(to, yawTo(to, face));
-      else actor.walk(beside(to, yaw, 0, 0.5 + i * 0.1), to);
+      else {
+        // Behind the player's back, not through the middle of the view.
+        const mine = this.patches[MINE]!;
+        const round = own ? [] : [beside(mine.at, yaw, 0, 3.1 + i * 0.3)];
+        actor.walk(...round, beside(to, yaw, 0, 0.5 + i * 0.1), to);
+      }
       actor.face = face;
       actor.pace = 1.2 + i * 0.06;
     });
@@ -233,7 +238,7 @@ class Demo {
       title: `Judges: ${where}`,
       lines: [
         {
-          text: `${this.marks.fixed} faults fixed`,
+          text: `${this.marks.fixed} of 3 faults fixed`,
           done: this.broken.size === 0,
         },
         ...(min > 0 ? [{ text: `Your turn in ${min} s` }] : []),

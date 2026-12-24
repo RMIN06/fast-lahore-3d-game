@@ -60,7 +60,11 @@ export default function StoryPanel({
             <h3>{notes.title}</h3>
             <ul>
               {notes.lines.map((l) => (
-                <li key={l.text} className={l.done ? 'done' : undefined}>
+                <li
+                  key={l.text}
+                  data-task={l.done === undefined ? undefined : true}
+                  className={l.done ? 'done' : undefined}
+                >
                   {l.text}
                 </li>
               ))}

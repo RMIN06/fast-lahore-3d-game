@@ -17,8 +17,15 @@ import { boats, lamps, planes } from './show';
 const MONDAY = 0,
   WEDNESDAY = 2,
   FRIDAY = 4;
-const NAMES_M = ['Fahad', 'Kamil', 'Owais', 'Salman', 'Junaid', 'Waleed'],
-  NAMES_F = ['Komal', 'Sidra', 'Amna', 'Rimsha', 'Hafsa', 'Tooba'];
+// Only their looks come from these; the names are not shown.
+const NAMES_M =
+    'Fahad Kamil Owais Salman Junaid Waleed Arham Talha Moiz Shayan Rehan Yasir'.split(
+      ' ',
+    ),
+  NAMES_F =
+    'Komal Sidra Amna Rimsha Hafsa Tooba Iqra Anam Zainab Mahrukh Sehar Bisma'.split(
+      ' ',
+    );
 
 class SocietyWeek {
   private readonly week = newWeek();
@@ -179,7 +186,12 @@ class SocietyWeek {
     const { posters, money, permission } = data.wednesday;
     yield* s.chapter(
       data.wednesday.title,
-      data.wednesday.text.replace('{n}', String(this.members.length)),
+      data.wednesday.text.replace(
+        '{n} members',
+        this.members.length === 1
+          ? 'One member'
+          : `${this.members.length} members`,
+      ),
       () => {
         s.at(WEDNESDAY, 10 * 60 + 40, WEATHERS.fair);
         s.cast.clear();
@@ -369,25 +381,43 @@ class SocietyWeek {
       const female = i % 2 === 0;
       const list = female ? NAMES_F : NAMES_M;
       const name = list[Math.floor(i / 2) % list.length]!;
-      return s.cast.add({
+      const guest = s.cast.add({
         id: `guest:${i}`,
         name,
         body: female ? 'female' : 'male',
       });
+      guest.nameless = true;
+      return guest;
     });
     const helper = s.cast.add(data.helper);
 
     if (society.show === 'planes') {
-      const desk = fixturesAt({ ...society.place, kind: 'lectern' })[0]!;
-      const mine =
-        clearNear(desk.position, { from: 0.9, to: 4, open: false }) ??
-        desk.position;
-      const seats = fixturesAt({ ...society.place, kind: 'seat' })
-        .map((f) => ({
+      // Before the middle of the first row; the camera looks over the tables.
+      const all = fixturesAt({ ...society.place, kind: 'seat' });
+      const { yaw } = all[0]!;
+      const row = all.map((f) => {
+        const [x, , z] = f.position;
+        return {
           f,
-          far: Math.hypot(f.position[0] - mine[0], f.position[2] - mine[2]),
+          ahead: -Math.sin(yaw) * x - Math.cos(yaw) * z,
+          right: Math.cos(yaw) * x - Math.sin(yaw) * z,
+        };
+      });
+      const first = Math.max(...row.map((r) => r.ahead));
+      const rights = row.map((r) => r.right);
+      const centre = (Math.min(...rights) + Math.max(...rights)) / 2;
+      const spot = (right: number, ahead: number, up = 0): Vec3 => [
+        Math.cos(yaw) * (centre + right) - Math.sin(yaw) * (first + ahead),
+        all[0]!.position[1] + up,
+        -Math.sin(yaw) * (centre + right) - Math.cos(yaw) * (first + ahead),
+      ];
+      const mine = spot(0, 0.8);
+      const seats = row
+        .map((r) => ({
+          ...r,
+          far: (first - r.ahead) * 1.5 + Math.abs(r.right - centre),
         }))
-        .sort((a, b) => a.far - b.far)
+        .sort((x, y) => x.far - y.far)
         // Every second seat: a hall fills loosely.
         .filter((_, i) => i % 2 === 0);
       guests.forEach((g, i) => {
@@ -400,19 +430,14 @@ class SocietyWeek {
         mine[1] + 1.4,
         crowd.reduce((a, p) => a + p[2], 0) / crowd.length,
       ];
-      const side = clearNear(mine, { from: 1.2, to: 4, open: false }) ?? mine;
+      const side = spot(1.1, 0.8);
       helper.put(side, yawTo(side, middle));
-      const far = Math.hypot(mine[0] - middle[0], mine[2] - middle[2]) || 1;
-      const eye: Vec3 = [
-        mine[0] + ((mine[0] - middle[0]) / far) * 0.8,
-        mine[1] + 2.3,
-        mine[2] + ((mine[2] - middle[2]) / far) * 0.8,
-      ];
+      const eye = spot(-3.4, 2.7, 2.35);
       return {
         mine,
         look: middle,
         eye,
-        begin: () => planes(s, crowd, mine),
+        begin: () => planes(s, crowd, spot(-1, 2)),
       };
     }
 
@@ -438,7 +463,7 @@ class SocietyWeek {
     const mine = beside(at, yaw, 0.4, -3);
     const by = beside(at, yaw, -1, -3);
     helper.put(by, yawTo(by, at));
-    const eye = beside(at, yaw, 1.6, -5.6, 2.5);
+    const eye = beside(at, yaw, 1.5, -4.7, 2.2);
     const look: Vec3 = [at[0], at[1] + 0.5, at[2]];
     if (society.show === 'lamps') {
       const { light } = lamps(s, at, 22);

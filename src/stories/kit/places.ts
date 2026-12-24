@@ -6,7 +6,7 @@ import { interiorLayouts } from '../../world/interiors';
 import { npcFeet } from '../../state/npc-store';
 import { taskData } from '../../state/task-store';
 import type { Vec3 } from '../../minigames/types';
-import { clearNear, groundAt } from './ground';
+import { clearNear, groundAt, isPrayerPlace } from './ground';
 import type { PlaceRef } from './schema';
 
 // Places in story data are names of things on the campus, never coordinates:
@@ -28,7 +28,9 @@ export function fixturesAt(ref: PlaceRef): Fixture[] {
       f.kind === ref.kind &&
       (ref.space
         ? f.spaceId === ref.space
-        : f.areaId !== undefined && f.areaId === ref.area),
+        : f.areaId !== undefined &&
+          f.areaId === ref.area &&
+          !isPrayerPlace(f.position[0], f.position[2])),
   );
 }
 

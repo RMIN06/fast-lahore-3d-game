@@ -113,7 +113,10 @@
   font-size: 15px;
   line-height: 1.35;
 }
-.story__notes li::before {
+.story__notes li:not([data-task]) {
+  padding-left: 0;
+}
+.story__notes li[data-task]::before {
   position: absolute;
   top: 0.24em;
   left: 1px;
@@ -137,7 +140,7 @@
 }
 .story__book {
   position: absolute;
-  top: 50%;
+  top: 104px;
   left: 20px;
   width: min(430px, 40vw);
   max-height: 56vh;
@@ -147,7 +150,6 @@
   background: #f3eee4f2;
   box-shadow: 0 12px 28px #02041480;
   color: #1b2148;
-  transform: translateY(-50%);
   scrollbar-width: thin;
 }
 .story__book h3 {
@@ -202,6 +204,14 @@
   transform: translateX(-50%);
   animation: story-in 0.3s ease-out;
 }
+/* The notebook stays readable beside a conversation. */
+.story__book ~ .story__talk {
+  right: 20px;
+  left: auto;
+  width: min(720px, calc(var(--screen-w) - min(430px, 40vw) - 60px));
+  transform: none;
+  animation: none;
+}
 /* It already grows with the whole panel. */
 .story .dialogue {
   zoom: 1;
@@ -227,6 +237,9 @@
 }
 .story .story__line p {
   margin: 4px 0 14px;
+  color: var(--marble);
+  font-size: 18px;
+  line-height: 1.45;
   text-wrap: pretty;
 }
 .story__screen canvas {

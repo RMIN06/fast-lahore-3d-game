@@ -56,7 +56,18 @@ export class StoryTime {
     gameClock.paused = false;
     if (weather) {
       heldWeather.current = weather;
-      Object.assign(weatherLook, weather, { wet: weather.rain > 0 ? 1 : 0 });
+      const { cloud, dark, sight, rain, thunder, wind, mist } = weather;
+      const wet = rain > 0 ? 1 : 0;
+      Object.assign(weatherLook, {
+        cloud,
+        dark,
+        sight,
+        rain,
+        thunder,
+        wind,
+        mist,
+      });
+      weatherLook.wet = wet;
     }
     useClockStore.getState().publish();
   }

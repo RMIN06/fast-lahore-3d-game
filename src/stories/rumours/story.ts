@@ -95,7 +95,7 @@ class Hunt {
       const open = [...this.known].filter((id) => !this.heard.includes(id));
       const ready = this.heard.length >= 3;
       const options = [
-        ...open.map((id) => `${this.name(id)}, ${this.person(id).about ?? ''}`),
+        ...open.map((id) => `${this.name(id)}: ${this.person(id).about ?? ''}`),
         ...(ready ? [data.texts.known] : []),
       ];
       const i = yield* s.ask(

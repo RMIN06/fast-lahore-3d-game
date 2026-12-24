@@ -11,6 +11,7 @@ import {
   MeshStandardMaterial,
   Mesh,
   Quaternion,
+  RingGeometry,
   Vector3,
 } from 'three';
 import type { Vec3 } from '../../minigames/types';
@@ -18,6 +19,9 @@ import type { Stage } from '../kit/stage';
 
 // What everybody came for: paper planes over the rows, lamps in the grass, or a
 // fleet of paper boats. One shape each, many times; nothing is made in a frame.
+
+/** Drops that fall into the puddle at a time. */
+const DROPS = 16;
 
 const M = new Matrix4(),
   Q = new Quaternion(),
@@ -198,15 +202,23 @@ export function boats(
 ): { start(): void } {
   if (!s.drawn) return { start() {} };
   const water = new Mesh(
-    new CircleGeometry(1, 48).rotateX(-Math.PI / 2),
+    new CircleGeometry(1, 72).rotateX(-Math.PI / 2),
+    // Rain water shows the sky more than the mud under it.
     new MeshStandardMaterial({
-      color: '#33424c',
-      roughness: 0.06,
-      metalness: 0.25,
+      color: '#8796a3',
+      roughness: 0.1,
+      metalness: 0.6,
       transparent: true,
-      opacity: 0.86,
+      opacity: 0.9,
     }),
   );
+  // No puddle is round.
+  const edge = water.geometry.getAttribute('position');
+  for (let i = 1; i < edge.count; i += 1) {
+    const a = ((i - 1) / 72) * Math.PI * 2;
+    const r = 1 + 0.07 * Math.sin(a * 3 + 1) + 0.05 * Math.sin(a * 5 + 2.4);
+    edge.setXYZ(i, edge.getX(i) * r, 0, edge.getZ(i) * r);
+  }
   water.scale.set(3.1, 1, 1.7);
   water.position.set(at[0], at[1] + 0.03, at[2]);
   water.rotation.y = yaw;
@@ -223,6 +235,23 @@ export function boats(
     speed: 0.32 + s.random() * 0.22,
     phase: s.random() * 6,
     x: -2.3,
+  }));
+  // Rings where the drops fall.
+  const rings = many(
+    s,
+    new RingGeometry(0.86, 1, 28).rotateX(-Math.PI / 2),
+    new MeshBasicMaterial({
+      color: '#dfe8ee',
+      transparent: true,
+      opacity: 0.3,
+      depthWrite: false,
+    }),
+    DROPS,
+  );
+  const drops = Array.from({ length: DROPS }, () => ({
+    x: 0,
+    z: 0,
+    age: s.random(),
   }));
   let racing = false;
   const cos = Math.cos(yaw),
@@ -248,9 +277,31 @@ export function boats(
       mesh.setMatrixAt(i, M.compose(P, Q, S));
     });
     mesh.instanceMatrix.needsUpdate = true;
+    drops.forEach((d, i) => {
+      const x = d.x * 2.7,
+        z = d.z * 1.4;
+      P.set(
+        at[0] + cos * x + sin * z,
+        at[1] + 0.036,
+        at[2] - sin * x + cos * z,
+      );
+      rings.setMatrixAt(
+        i,
+        M.compose(P, Q.identity(), S.setScalar(0.02 + d.age * 0.17)),
+      );
+    });
+    rings.instanceMatrix.needsUpdate = true;
   };
   place();
   s.each((dt) => {
+    for (const d of drops)
+      if ((d.age += dt * 1.6) > 1) {
+        const a = Math.random() * Math.PI * 2,
+          r = Math.sqrt(Math.random());
+        d.x = Math.cos(a) * r;
+        d.z = Math.sin(a) * r;
+        d.age = 0;
+      }
     for (const b of fleet) {
       b.phase += dt;
       if (racing)

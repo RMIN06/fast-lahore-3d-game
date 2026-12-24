@@ -1,4 +1,5 @@
 import { BookHunt } from '../../minigames/rounds-game';
+import { npcFeet } from '../../state/npc-store';
 import { readKept, writeKept } from '../../systems/keep';
 import { parseTime } from '../../systems/time';
 import { fixturesAt, spotOf } from '../kit/places';
@@ -250,12 +251,31 @@ class ExamWeek {
     const { s, data } = this;
     const { place } = data.exam;
     const seat = spotOf(place);
-    const taken: Vec3[] = [seat.position];
-    data.people.forEach((p, i) => {
-      const spot = spotOf({ ...place, pick: (i + 0.5) / 6 }, taken);
+    // The friends in front, a chair apart, as in every exam.
+    const [x, , z] = seat.position;
+    const chairs = fixturesAt(place)
+      .map((f) => {
+        const dx = f.position[0] - x,
+          dz = f.position[2] - z;
+        const ahead = -Math.sin(seat.yaw) * dx - Math.cos(seat.yaw) * dz,
+          right = Math.cos(seat.yaw) * dx - Math.sin(seat.yaw) * dz;
+        return { f, ahead, far: ahead + Math.abs(right) };
+      })
+      .filter((c) => c.ahead > 0.6)
+      .sort((c, d) => c.far - d.far);
+    const taken: Vec3[] = [seat.position, ...npcFeet];
+    for (const p of data.people) {
+      const free = chairs.find(({ f }) =>
+        taken.every(
+          (t) => Math.hypot(t[0] - f.position[0], t[2] - f.position[2]) > 0.95,
+        ),
+      );
+      const spot = free
+        ? { position: [...free.f.position] as Vec3, yaw: free.f.yaw }
+        : spotOf(place, taken);
       taken.push(spot.position);
       s.cast.add(p).put(spot.position, spot.yaw, true);
-    });
+    }
     const [front] = fixturesAt({ ...place, kind: 'lectern' });
     if (front) {
       const guard = s.cast.add({

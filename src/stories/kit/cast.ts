@@ -32,8 +32,12 @@ export class Actor {
   /** Has something to say: a small mark by the name. */
   calls = false;
   hidden = false;
+  /** One of many: no name over the head. */
+  nameless = false;
   /** Said into the round, in a bubble over the head, for so many seconds. */
   says?: { text: string; left: number } | undefined;
+  /** Somebody nearer in the same direction is speaking: the remark waits. */
+  waits = false;
   /** Follows the player at this place in the row (0 first). */
   follows?: number | undefined;
   pace = WALK;
@@ -71,7 +75,8 @@ export class Actor {
 
   step(dt: number, trail: readonly Vec3[], feet: Vec3): void {
     let moved = 0;
-    if (this.says && (this.says.left -= dt) <= 0) this.says = undefined;
+    if (this.says && !this.waits && (this.says.left -= dt) <= 0)
+      this.says = undefined;
     if (this.follows !== undefined) this.follow(trail, feet);
     const next = this.way[0];
     if (next) {
@@ -274,6 +279,10 @@ export class Cast {
   readonly trail: Vec3[] = [];
   private readonly cache = new NpcGeometryCache();
   private readonly eyes = new Vector3();
+  /** Everybody keeps their looks for the whole story. */
+  private readonly looks = new Map<string, ReturnType<typeof npcLook>>();
+  /** Names over the heads; off while a photo is taken. */
+  names = true;
   readonly group = new Group();
 
   /** Without `bodies` (tests) nobody is drawn. */
@@ -287,20 +296,42 @@ export class Cast {
     const actor = new Actor(info);
     this.actors.push(actor);
     if (this.bodies) {
-      const { body, look, key } = npcLook({
-        id: `story:${info.name}`,
-        archetype: info.role ?? 'student',
-        body: info.body,
-        spawn: actor.position,
-        spawnAt: 0,
-        activities: [],
-      });
+      const { body, look, key } = this.lookOf(info);
       actor.rig = new CharacterRig(body, look, this.cache.get(body, look, key));
       actor.rig.group.name = `npc:story:${info.id}`;
       actor.tag = new NameTag(info.name);
       this.group.add(actor.rig.group, actor.tag.sprite);
     }
     return actor;
+  }
+
+  /** Looks nobody else of this story has yet, as far as there are enough. */
+  private lookOf(info: PersonInfo): ReturnType<typeof npcLook> {
+    const old = this.looks.get(info.id);
+    if (old) return old;
+    const used = [...this.looks.values()];
+    let best: ReturnType<typeof npcLook> | undefined,
+      least = Infinity;
+    for (let i = 0; i < 14 && least > 0; i += 1) {
+      const look = npcLook({
+        id: `story:${info.name}${i || ''}`,
+        archetype: info.role ?? 'student',
+        body: info.body,
+        spawn: [0, 0, 0],
+        spawnAt: 0,
+        activities: [],
+      });
+      const same = used.reduce(
+        (n, o) =>
+          n +
+          (o.key === look.key ? 1 : 0) +
+          (o.look.person === look.look.person ? 1 : 0),
+        0,
+      );
+      if (same < least) [best, least] = [look, same];
+    }
+    this.looks.set(info.id, best!);
+    return best!;
   }
 
   get(id: string): Actor | undefined {
@@ -355,16 +386,40 @@ export class Cast {
         this.group.add(a.bubble.sprite);
       }
       if (a.bubble) {
-        a.bubble.sprite.visible = !a.hidden && d < 20;
+        a.waits = this.covered(a, feet, d);
+        a.bubble.sprite.visible = !a.hidden && d < 20 && !a.waits;
         a.bubble.sprite.position.set(x, y + (a.sitting ? 1.62 : 2.1), z);
       }
       const tag = a.tag!;
-      tag.sprite.visible = !a.hidden && (d < NAME_FAR || (a.calls && d < 26));
+      tag.sprite.visible =
+        !a.hidden &&
+        !a.nameless &&
+        this.names &&
+        d > 0.9 &&
+        (d < NAME_FAR || (a.calls && d < 26));
       if (tag.sprite.visible) {
         tag.draw(a.calls);
         tag.sprite.position.set(x, y + (a.sitting ? 1.5 : 1.98), z);
+        // Close by, a name stays as small as it is from three metres.
+        const size = Math.min(1, Math.max(0.2, d / 3));
+        tag.sprite.scale.set(0.72 * size, 0.18 * size, 1);
       }
     }
+  }
+
+  /** Would this remark lie over one that is shown already? */
+  private covered(a: Actor, feet: Vec3, d: number): boolean {
+    const angle = Math.atan2(a.position[0] - feet[0], a.position[2] - feet[2]);
+    for (const o of this.actors) {
+      if (o === a || !o.bubble?.sprite.visible || !o.says) continue;
+      const dx = o.position[0] - feet[0],
+        dz = o.position[2] - feet[2];
+      const off = Math.atan2(dx, dz) - angle;
+      const apart = Math.abs(Math.atan2(Math.sin(off), Math.cos(off)));
+      if (apart < 0.8 / Math.max(1, d) + 0.8 / Math.max(1, Math.hypot(dx, dz)))
+        return true;
+    }
+    return false;
   }
 
   /** Put somebody on a free spot near a point, looking at it. */

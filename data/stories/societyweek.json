@@ -75,8 +75,8 @@
       "motto": "We begin well.",
       "color": "#7a3b69",
       "place": {
-        "label": "the central lawns",
-        "area": "lawns-central"
+        "label": "the south lawns",
+        "area": "lawns-south"
       },
       "time": "dusk",
       "weather": "fair",
@@ -137,8 +137,8 @@
       "motto": "Deeper than it looks.",
       "color": "#2c5d8f",
       "place": {
-        "label": "the south lawns",
-        "area": "lawns-south"
+        "label": "the cricket ground",
+        "area": "cricket-ground"
       },
       "time": "16:00",
       "weather": "rain",
@@ -150,7 +150,7 @@
         "text": "It rains, exactly as ordered. A puddle of official size, and a fleet of exam papers.",
         "moments": [
           {
-            "text": "The boats are at the start. Half of the people stand under the trees and look at their shoes.",
+            "text": "The boats are at the start. Half of the people stand at the dry edge and look at their shoes.",
             "options": [
               {
                 "text": "Step into the puddle with both feet",
@@ -158,9 +158,9 @@
                 "reply": "The SOUND it made! Look, they are taking off their shoes. ALL of them."
               },
               {
-                "text": "Give everybody by the trees a boat to look after",
+                "text": "Give everybody at the edge a boat to look after",
                 "score": 2,
-                "reply": "Clever. Now they have a captain's face, and no captain stays under a tree."
+                "reply": "Clever. Now they have a captain's face, and no captain stays on dry land."
               },
               {
                 "text": "\"We can also do it another day.\"",

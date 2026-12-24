@@ -59,6 +59,8 @@ const REACH = 2.7;
 /** Farther than this, a story offers to skip the walk (m). */
 const SKIP_FROM = 22;
 const TOAST_S = 5;
+/** The view follows a new speaker for at most this long (s). */
+const TURN_S = 0.8;
 
 /** A soft ring and a column of light over the place to go to. */
 class Beacon {
@@ -327,8 +329,10 @@ export class Stage {
       if (!actor.sitting && !actor.walking) actor.face = this.feet;
     }
     let answer = -1;
+    let turning = TURN_S;
     while (answer < 0) {
-      yield;
+      const dt = yield;
+      if (actor && turning > 0) turning = this.turnTo(actor, dt, turning - dt);
       if (this.clock - this.asked < GUARD) {
         this.onward();
         continue;
@@ -342,6 +346,23 @@ export class Stage {
     if (actor) actor.activity = before ?? 'none';
     this.talk = undefined;
     return answer;
+  }
+
+  /** Turn the player's view to a speaker outside of it; gives the time left. */
+  private turnTo(actor: Actor, dt: number, left: number): number {
+    if (this.camera || actor.hidden) return 0;
+    const f = this.feet;
+    const dx = actor.position[0] - f[0],
+      dz = actor.position[2] - f[2];
+    const far = Math.hypot(dx, dz);
+    if (far < 0.4 || far > 9) return 0;
+    const yaw = this.ctx.player.yaw();
+    const off = Math.atan2(-dx, -dz) - yaw;
+    const turn = Math.atan2(Math.sin(off), Math.cos(off));
+    // Whoever is in view already may stay at the side of it.
+    if (left > TURN_S - 0.05 && Math.abs(turn) < 0.5) return 0;
+    this.ctx.player.setYaw(yaw + turn * Math.min(1, dt * 7));
+    return Math.abs(turn) < 0.04 ? 0 : left;
   }
 
   /** Shows a talk panel that the script itself changes and closes. */
@@ -415,7 +436,7 @@ export class Stage {
           yield* this.dark(() =>
             this.put(
               clearNear(at.position, {
-                from: 1.4,
+                from: 1.8,
                 to: 4,
                 facing: at.yaw,
               }) ?? at.position,

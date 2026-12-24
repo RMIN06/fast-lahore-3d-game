@@ -9,8 +9,10 @@ import { lahoreTime } from '../../systems/time';
 import { WEATHERS } from '../../systems/weather';
 import { MINIGAMES } from '../../minigames/registry';
 import { offerHere, storyOffers } from '../offers';
-import { groundAt, clearNear, isClear } from './ground';
+import { clearNear, groundAt, isClear, isPrayerPlace } from './ground';
 import { spotOf } from './places';
+import { placeSchema } from './schema';
+import type { PlaceRef } from './schema';
 import { momentOf, StoryTime } from './time';
 
 const state = () => ({
@@ -84,6 +86,28 @@ describe('places and offers', () => {
     expect(isClear(p, 0.3)).toBe(true);
     expect(Math.hypot(p[0] - at[0], p[2] - at[2])).toBeGreaterThan(1.4);
     expect(p[1]).toBeCloseTo(groundAt(p[0], p[2], at[1]));
+  });
+
+  test('no story takes place where people pray', () => {
+    // Every place in every story's data, whatever its shape.
+    const found: PlaceRef[] = [];
+    const walk = (x: unknown): void => {
+      if (!x || typeof x !== 'object') return;
+      const read = placeSchema.safeParse(x);
+      if (read.success) found.push(read.data);
+      else Object.values(x).forEach(walk);
+    };
+    Object.values(
+      import.meta.glob<{ default: unknown }>('../../../data/stories/*.json', {
+        eager: true,
+      }),
+    ).forEach((m) => walk(m.default));
+    expect(found.length).toBeGreaterThan(50);
+    for (const ref of found) {
+      expect(ref.space ?? '').not.toMatch(/PRAYER|WASH|MASJID/);
+      const [x, , z] = spotOf(ref).position;
+      expect(isPrayerPlace(x, z, 2), JSON.stringify(ref)).toBe(false);
+    }
   });
 
   test('every offer names a real story, mode and place', () => {
