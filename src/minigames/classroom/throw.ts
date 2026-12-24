@@ -144,6 +144,9 @@ export class Flight {
   over = false;
   time = 0;
   private slow = 0;
+  private rest = 0;
+  /** As it left the hand. */
+  readonly first: Readonly<Ball>;
 
   constructor(
     readonly ball: Ball,
@@ -152,12 +155,16 @@ export class Flight {
     private readonly people: readonly Person[],
     private readonly bin: Bin,
     private readonly air: Air,
-  ) {}
+  ) {
+    this.first = { ...ball };
+  }
 
   /** Moves on; `hit` hears about everything that is touched. */
   update(dt: number, hit?: (h: Hit) => void) {
-    for (let t = dt; t > 1e-6 && !this.over; t -= STEP)
-      this.small(Math.min(STEP, t), hit);
+    // Whole steps only: the same way at every frame rate.
+    this.rest += dt;
+    for (; this.rest > STEP - 1e-6 && !this.over; this.rest -= STEP)
+      this.small(STEP, hit);
   }
 
   private small(dt: number, hit?: (h: Hit) => void) {

@@ -1,6 +1,8 @@
 import { Vector3 } from 'three';
 import type { Mesh, Object3D } from 'three';
+import { aimWithMouse } from '../../state/mouse-lock';
 import { Charger, yawTo } from '../kit';
+import type { Shot } from '../kit';
 import type {
   MiniGameContext,
   MiniGameDef,
@@ -62,6 +64,10 @@ interface Ball {
 /** The fence round the court is this high. */
 const FENCE = 2.95;
 
+/** Where the ball leaves a hand of a person of plain size, and the jump then. */
+const HAND = { ahead: 0.415, right: 0.156, up: 2.04 },
+  HOP = 0.165;
+
 const p = new Vector3(),
   q = new Vector3(),
   at = new Vector3(),
@@ -72,10 +78,14 @@ const target: Vec3 = [0, 0, 0],
   now: Vec3 = [0, 0, 0];
 
 const plan = new Flight(BALLS.basketball);
+/** From letting go of the button to the ball leaving the fingers (s). */
+const LEAVE = 0.24;
+/** A shot let go this long before the ball is in your hands still counts (s). */
+const KEEP = 0.35;
 /** Height of your eyes (m). */
 const EYES = 1.62;
 
-class Shooting implements Session {
+export class Shooting implements Session {
   readonly freeMovement = false;
   readonly ownsCamera = true;
   readonly stage: Stage;
@@ -89,8 +99,12 @@ class Shooting implements Session {
   private readonly rimA: number;
   private readonly state: ShootingState;
   private readonly charger = new Charger(1.1);
-  /** Power of the shot being made. */
-  private fired: number | undefined;
+  /** The shot being made: power and view of the moment you let go. */
+  private fired: Shot | undefined;
+  /** Seconds until it leaves the hands. */
+  private leave = 0;
+  /** Seconds at this place, for the camera. */
+  private here = 0;
   private flight = 0;
   private made = false;
   private touched = false;
@@ -183,6 +197,7 @@ class Shooting implements Session {
     stage.p(spots.rim - 1.5, 1.9, 0, p);
     this.friend.place(p.x, court.y, p.z, stage.yaw + Math.PI);
     this.toSpot(true);
+    aimWithMouse(ctx);
   }
 
   private ball(place: Place) {
@@ -208,6 +223,9 @@ class Shooting implements Session {
     if (first || this.state.mode === 'shootout') {
       ctx.player.teleport([this.goal.x, stage.court.y, this.goal.z]);
       ctx.player.setYaw(yaw);
+      // The view has turned: what was held for the old place is over.
+      this.charger.reset(ctx.input);
+      this.here = 0;
       // You start out looking at the ring; the mouse moves on from there.
       const far = Math.hypot(
         this.rim[0] - this.goal.x,
@@ -219,9 +237,9 @@ class Shooting implements Session {
     }
   }
   private lift = 0;
-  /** How far up you look. */
-  private get pitch() {
-    return clamp(this.ctx.player.pitch() + this.lift, -1, 1.1);
+  /** How far up you look, or looked when you let go. */
+  private up(pitch = this.ctx.player.pitch()) {
+    return clamp(pitch + this.lift, -1, 1.1);
   }
 
   private onGround(b: Ball, speed: number) {
@@ -248,31 +266,44 @@ class Shooting implements Session {
   // ------------------------------------------------------------------- shot
 
   /** The point you look at, over the place where the ring hangs. */
-  private aimPoint(out: Vector3) {
-    const { you, ctx, rim } = this;
-    const yaw = ctx.player.yaw();
-    const d = Math.hypot(rim[0] - you.at.x, rim[2] - you.at.z);
+  private aimPoint(out: Vector3, yaw = this.ctx.player.yaw(), up = this.up()) {
+    const { goal, rim, stage } = this;
+    const d = Math.hypot(rim[0] - goal.x, rim[2] - goal.z);
     return out.set(
-      you.at.x - Math.sin(yaw) * d,
-      you.at.y + EYES + d * Math.tan(this.pitch),
-      you.at.z - Math.cos(yaw) * d,
+      goal.x - Math.sin(yaw) * d,
+      stage.court.y + EYES + d * Math.tan(up),
+      goal.z - Math.cos(yaw) * d,
     );
   }
 
-  private release(b: Ball) {
-    const { stage } = this;
-    this.aimPoint(p);
+  /** `late`: how long ago the ball left, within this frame. */
+  private release(b: Ball, late: number) {
+    const { stage, goal, you } = this;
+    const { power, yaw: turned, pitch } = this.fired!;
+    const up = this.up(pitch);
+    // From the fingers of the stretched arm, the same at every frame rate.
+    const k = you.solver.scale,
+      s = Math.sin(turned),
+      c = Math.cos(turned);
+    b.f.place(
+      goal.x - s * HAND.ahead * k + c * HAND.right * k,
+      stage.court.y + HAND.up * k + HOP,
+      goal.z - c * HAND.ahead * k - s * HAND.right * k,
+    );
+    this.aimPoint(p, turned, up);
     const yaw = Math.atan2(-(p.x - b.f.x), -(p.z - b.f.z));
-    const [x, y, z] = launchVelocity(this.fired!, yaw, this.pitch);
+    const [x, y, z] = launchVelocity(power, yaw, up);
     // Fingers leave the ball last: backspin, two turns a second.
     b.f.launch(x, y, z, Math.cos(yaw) * 13, 0, -Math.sin(yaw) * 13);
     this.steady(b.f);
+    this.launched.set(b.f.vx, b.f.vy, b.f.vz);
     b.place = 'shot';
     this.fired = undefined;
-    this.flight = 0;
+    this.flight = late;
     this.made = this.touched = this.decided = false;
     this.miss = '';
     stage.sound('swing', b.f, { strength: 0.25 });
+    for (let t = late; t >= STEP; t -= STEP) this.step(b);
   }
 
   /** A nearly good shot is made a little better: a trained hand corrects. */
@@ -537,16 +568,18 @@ class Shooting implements Session {
     const { ctx, stage, you, state } = this;
     tickShooting(state, dt);
     const mine = this.ball('you');
-    if (mine && this.fired === undefined && !state.over) {
+    this.here += dt;
+    if (this.fired) this.leave -= dt;
+    else if (!state.over) {
+      // You may hold the button while the ball is still coming.
       const near =
-        Math.hypot(you.at.x - this.goal.x, you.at.z - this.goal.z) < 0.25;
-      const fired = this.charger.update(
-        dt,
-        near && ctx.input.isHeld('primary'),
-      );
-      if (fired !== undefined) {
-        this.fired = fired;
-        you.play(JUMP_SHOT, 0.1);
+        Math.hypot(you.at.x - this.goal.x, you.at.z - this.goal.z) < 0.12;
+      const shot = this.charger.fire(ctx.input, Boolean(mine) && near, KEEP);
+      if (shot) {
+        this.fired = shot;
+        // An early one starts when the ball is there.
+        this.leave = LEAVE - Math.min(shot.ago, dt);
+        you.play(JUMP_SHOT, JUMP_SHOT.contact - this.leave);
       }
     }
     const n = stage.ticker.due(dt);
@@ -593,7 +626,7 @@ class Shooting implements Session {
     const mine = this.ball('you');
     if (!mine) return;
     carry(you, true, mine.f, p);
-    if (this.fired === undefined || you.motion !== JUMP_SHOT) return;
+    if (!this.fired) return;
     // The right hand gets under and behind the ball as it goes up.
     const k = clamp((you.t - 0.16) / 0.2, 0, 1);
     you.palm(1, q);
@@ -603,7 +636,7 @@ class Shooting implements Session {
       k,
     );
     mine.f.place(p.x, p.y, p.z);
-    if (you.untilContact <= 0) this.release(mine);
+    if (this.leave <= 0) this.release(mine, -this.leave);
   }
 
   private bend(dt: number) {
@@ -639,7 +672,8 @@ class Shooting implements Session {
       you.at.z + c * 4.3 - s * 0.95,
     );
     this.aimPoint(look);
-    stage.film(dt, at, look, 54, 7, 16);
+    // The picture follows the hand at once, except on the way to a new place.
+    stage.film(dt, at, look, 54, 7, 16 + 60 * clamp(this.here - 0.5, 0, 1));
   }
 
   private finish() {
@@ -669,6 +703,22 @@ class Shooting implements Session {
         (this.message ? ` · ${this.message}` : ''),
       help: 'Mouse aims · hold left mouse for power, release to shoot · Esc exit',
       ...(this.charger.value > 0 ? { charge: this.charger.value } : {}),
+    };
+  }
+
+  /** For tests: speed of the last shot as it left, and where things are. */
+  readonly launched = new Vector3();
+  get seen() {
+    return {
+      ready: Boolean(this.ball('you')) && !this.fired,
+      spot: this.spot,
+      attempts: this.state.attempts,
+      made: this.state.made,
+      goal: this.goal,
+      rim: this.rim,
+      lift: this.lift,
+      message: this.message,
+      air: this.ball('shot')?.f,
     };
   }
 

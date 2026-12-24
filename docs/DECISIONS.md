@@ -198,6 +198,8 @@
 - **Simplifications** (kept honest in the HUD and docs):
   - **Futsal:** had boards around the court instead of kick-ins (until M17, see below). NPC players are steering agents (not navmesh or physics bodies), and the ball and goals are Rapier physics.
   - **Penalty shootout:** you shoot (mouse aim plus power) and keep goal for their kicks (A/D to dive). Saves are decided by the rules (keeper reach against aim), with the ball animating the result.
+  - **Futsal:** has boards around the court instead of kick-ins. NPC players are steering agents (not navmesh or physics bodies), and the ball and goals are Rapier physics.
+  - **Penalty shootout:** you shoot (mouse aim plus power) and keep goal for their kicks (A/D to dive). Saves are decided by the rules (keeper reach against aim), with the ball animating the result. (Changed 25 December 2026: see "M17 controls of the small games".)
   - **Cricket:** you bat only, and the delivery follows a scripted path.
   - **Badminton and table tennis:** the shuttle and ball fly on scripted arcs between hit points, and the opponent's returns are seeded odds based on how hard your shot was.
   - **Basketball:** real ball physics against a rim of small colliders and a backboard.
@@ -455,3 +457,13 @@
 - **The view is the aim** (1.7 times the mouse), read from the moment of the click. All sides are open; the shot (drive, cut, pull, sweep, glance) follows from direction and length, and one that does not suit the ball has a smaller window.
 - **The fence close to the bat gives one run**, the far boundary four or six (`NEAR`, 38 m). On the real ground the fence is 4 to 18 m from the striker on some sides.
 - **Levels were set with robots** (80 matches of five overs each): a beginner wins most matches on easy, a normal player about half on normal, an expert does not always win.
+## M17 controls of the small games — 2026-12-25
+
+- **What you see is where it goes.** Penalties and the rally games draw a ring where the ball will go. In penalties the ball flies exactly there: height counts, and more than three quarters of the power lifts the ball, over the bar if you aim high. In badminton and table tennis a well timed stroke lands at the ring, a badly timed one beside it.
+- **Keepers react** (`futsal/penalty.ts`). The other keeper dives 0.14 to 0.26 s after the kick, always to the right side, and reaches as far as the time allows. For their kicks you see the ball first and then dive; whoever goes more than 0.12 s before the kick is sent the wrong way.
+- **Aim and power freeze when the button is let go** (basketball, penalties, paper throw), although the ball leaves a little later.
+- **Lane cricket: the best moment is when the ball is at the bat** (0.04 s before, was 0.12 s). Space, left and right click all count at their own moment.
+- **A stroke in a rally that comes far too early is no longer the end of the point:** the game says "Too early" and the right one still counts. The opponents return more balls than before, because exact clicks made the player stronger. A corner is only hard to return when the ball was met well, and the badminton window is 0.26 s (was 0.32).
+- **The age of the picture is not taken off a click.** Players move ahead of a ball they see coming, so on a slow laptop it would reward late clicks, and the same click would count differently at 20 and at 60 pictures per second.
+- **Games that are aimed take the mouse when they start.** If it is free again, for example after the pause menu, the first click only takes it and does not kick. Where the browser refuses the mouse, every click counts.
+- **Mouse speed is a setting** (25 to 300 %), for the view and for aiming.

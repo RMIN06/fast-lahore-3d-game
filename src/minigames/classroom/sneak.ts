@@ -370,11 +370,14 @@ export class SneakGame implements Session {
     )
       this.take(!watch.wanted);
     if (stage.pressed('KeyW', 'ArrowUp')) this.take(true);
-    const drop = Number(stage.space()) + Number(ctx.input.consume('primary'));
+    const drop = stage.strike();
     const { game } = this;
     if (watch.phone > 0.6) {
+      // It falls from where it was at the moment of the press.
+      const before = drop ? Math.max(0, dt - drop.ago) : 0;
+      if (before) game.update(before);
       if (drop && this.ring < 0) this.dropOne();
-      game.update(dt);
+      game.update(dt - before);
       this.out += dt;
     } else {
       this.out = 0;

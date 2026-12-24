@@ -240,13 +240,23 @@ class AfterDark extends WorldGame {
       return;
     }
     if (!this.open || !this.puzzle) return;
-    if (this.puzzle.update(dt) === 'blink')
-      playSound('go-tick', { strength: 0.5 });
     let answer: Answer;
+    const { puzzle } = this;
+    const go = (seconds: number) => {
+      if (puzzle.update(seconds) === 'blink')
+        playSound('go-tick', { strength: 0.5 });
+    };
+    // The needle is judged where it was at the moment of the key.
+    const press = input.take('interact');
+    const before = press ? Math.max(0, dt - press.ago) : 0;
+    if (press) {
+      go(before);
+      answer = puzzle.press();
+    }
+    go(dt - before);
     CHOICES.forEach((c, i) => {
       if (input.consume(c)) answer = this.puzzle!.choose(i) ?? answer;
     });
-    if (input.consume('interact')) answer = this.puzzle.press() ?? answer;
     if (!answer) return;
     if (answer === 'bad') {
       this.mistakes += 1;

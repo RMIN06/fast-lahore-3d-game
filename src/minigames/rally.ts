@@ -75,7 +75,8 @@ export function stroke(
     return { inPlay: false, pressure: 0, fault: 'out' };
   return {
     inPlay: true,
-    pressure: Math.min(1, quality * 0.6 + Math.abs(aim) * 0.4),
+    // A corner only hurts when the ball was met well.
+    pressure: Math.min(1, quality * (0.6 + Math.abs(aim) * 0.4)),
   };
 }
 

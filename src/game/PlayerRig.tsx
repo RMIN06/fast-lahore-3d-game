@@ -72,12 +72,12 @@ import {
   OneEsc,
   takeMouse,
 } from '../state/mouse-lock';
+import { lookSpeed } from '../state/look-speed';
 
 // Player: Rapier kinematic capsule, pointer-lock mouse look, first/third
 // person (V), overlays (Esc pause, T time, P phone, M map). Logic lives in
 // src/systems; this component only wires it up.
 
-const LOOK_SPEED = 0.0022;
 const MAX_PITCH = 1.45;
 const ARM_LENGTH = 3.5;
 const SHOULDER = 0.35;
@@ -387,6 +387,7 @@ export function PlayerRig() {
     const lockChange = (event: Event) => {
       const app = useAppStore.getState();
       if (document.pointerLockElement) {
+        gives = true;
         if (app.overlay) freeMouse(); // a click from just before the menu opened
         return;
       }
@@ -404,17 +405,32 @@ export function PlayerRig() {
     const move = (event: MouseEvent) => {
       if (document.pointerLockElement !== canvas) return;
       const l = look.current;
-      const speed = LOOK_SPEED * phoneLens.look;
+      const speed = lookSpeed() * phoneLens.look;
       l.yaw -= event.movementX * speed;
       l.pitch = Math.max(
         -MAX_PITCH,
         Math.min(MAX_PITCH, l.pitch - event.movementY * speed),
       );
     };
+    // The first click after a menu only takes the mouse again: it was no kick.
+    // Where the browser refuses the mouse, every click counts.
+    let gives = false;
+    const refused = () => {
+      gives = false;
+    };
+    const onlyCatches = (event: MouseEvent) =>
+      gives &&
+      event.button === 0 &&
+      event.target === canvas &&
+      !document.pointerLockElement &&
+      usePlayerStore.getState().mode !== 'free' &&
+      !useAppStore.getState().overlay &&
+      Boolean(useMiniGameStore.getState().active?.ownsCamera);
     const press = (event: MouseEvent) => {
       // A button on the screen does its own work when the click is complete.
       if (event.target instanceof Element && event.target.closest('button'))
         return;
+      if (onlyCatches(event)) return;
       // With the moment and the view: the next frame may come much later.
       if (event.button === 0)
         input.down('Mouse0', event.timeStamp, look.current);
@@ -436,6 +452,7 @@ export function PlayerRig() {
     window.addEventListener('blur', blur);
     canvas.addEventListener('click', click);
     document.addEventListener('pointerlockchange', lockChange);
+    document.addEventListener('pointerlockerror', refused);
     document.addEventListener('mousemove', move);
     return () => {
       window.removeEventListener('mousedown', press);
@@ -446,6 +463,7 @@ export function PlayerRig() {
       window.removeEventListener('blur', blur);
       canvas.removeEventListener('click', click);
       document.removeEventListener('pointerlockchange', lockChange);
+      document.removeEventListener('pointerlockerror', refused);
       document.removeEventListener('mousemove', move);
       input.clear();
       freeMouse();
