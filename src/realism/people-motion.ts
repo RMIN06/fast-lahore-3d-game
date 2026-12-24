@@ -31,6 +31,8 @@ export interface MotionInput {
    * while it has yet to begin. Without it the act runs on its own time.
    */
   actTime?: number | undefined;
+  /** Height of the table top (m), for acts at a table. */
+  table?: number | undefined;
 }
 
 /** How one person moves, compared with everybody else: 1 is as recorded. */
@@ -97,6 +99,8 @@ export class PersonMotion {
   phase = FIRST_STEP;
   /** How much of the current picture is the phone clip (the phone is shown with it). */
   phone = 0;
+  /** How much each hand is held at a table or board by an act. */
+  readonly reach = { l: 0, r: 0 };
   /** The act that is mostly seen now. */
   act: ActName | undefined;
   /** What it puts into the hands; ask `holds` whether it is there at this moment. */
@@ -358,6 +362,7 @@ export class PersonMotion {
     }
     let lowest = 0;
     this.phone = 0;
+    this.reach.l = this.reach.r = 0;
     this.act = undefined;
     this.held = NOTHING;
     for (let i = 0; i < this.count; i += 1) {
@@ -372,6 +377,9 @@ export class PersonMotion {
       const k = smooth(layer.weight);
       this.phone +=
         ((layer.clip.name === 'Phone' && !layer.gait ? 1 : 0) - this.phone) * k;
+      const hands = layer.act?.spec.reach;
+      this.reach.l += ((hands?.includes('l') ? 1 : 0) - this.reach.l) * k;
+      this.reach.r += ((hands?.includes('r') ? 1 : 0) - this.reach.r) * k;
       if (k <= 0.5) continue;
       // Mostly this layer is seen, whatever is under it.
       this.act = layer.act?.name;

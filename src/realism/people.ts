@@ -26,7 +26,9 @@ import { patiently } from './patiently';
 import { PersonMotion, PLAIN_STYLE } from './people-motion';
 import type { MotionInput, PersonStyle } from './people-motion';
 import { actSpec } from './acts';
+import type { HeldSpec } from './acts';
 import { prayerClip } from './people-prayer';
+import { ArmReach, TABLE_TOP } from './people-reach';
 import { parseSocks, withoutShoes } from './people-socks';
 import type { Body, SockSet } from './people-socks';
 import { fileUrl, loadFile } from '../world/packed';
@@ -445,6 +447,9 @@ export class PersonRig {
     eyeR: 0,
   };
   private readonly seed: number;
+  private reach: ArmReach | undefined;
+  /** How much higher the table before them is than the one of the clips (m). */
+  private lift = 0;
   private disposed = false;
   private readonly pending: MotionInput = { state: 'idle', distance: 0, dt: 0 };
   private yaw = 0;
@@ -535,6 +540,28 @@ export class PersonRig {
       this.style,
     );
     this.grips = gripsOf(names, asset.joints);
+    const [refDrop, refAnkle, drop, ankle] = this.hipDrop as [
+      number,
+      number,
+      number,
+      number,
+    ];
+    this.reach = new ArmReach(
+      names,
+      parents,
+      { joints: ref, hips: (clip, out) => out.fromArray(clip) },
+      {
+        joints: asset.joints,
+        // As in solve().
+        hips: (clip, out) =>
+          out.set(
+            clip[0]! * this.legScale,
+            (clip[1]! - refDrop - refAnkle) * this.legScale + drop + ankle,
+            clip[2]! * this.legScale,
+          ),
+      },
+      this.tuck,
+    );
 
     const mesh = new SkinnedMesh(asset.geometry, asset.material);
     mesh.name = `person:${this.person}`;
@@ -675,6 +702,7 @@ export class PersonRig {
     p.prayer = input.prayer ?? 0;
     p.act = input.act;
     p.actTime = input.actTime;
+    if (input.table !== undefined) this.lift = input.table - TABLE_TOP;
     if (!this.motion || p.dt < POSE_EVERY[this.level]) return;
     this.advance();
   }
@@ -685,6 +713,9 @@ export class PersonRig {
     const { act } = this.motion!;
     this.live(p.dt, act ? !!actSpec(act)?.talk : p.activity === 'talk');
     this.motion!.pose(this.pose!);
+    const { reach } = this.motion!;
+    this.reach!.apply(this.pose!, 'l', reach.l, this.lift);
+    this.reach!.apply(this.pose!, 'r', reach.r, this.lift);
     this.solve();
     p.distance = 0;
     p.dt = 0;
@@ -887,7 +918,14 @@ export class PersonRig {
    * x along the fingers, y to the thumb's side (up, when holding a glass), the
    * origin where the hand closes round something.
    */
-  grip(side: 'l' | 'r', out: Matrix4): boolean {
+  grip(side: HeldSpec['hand'], out: Matrix4): boolean {
+    if (side === 'table') {
+      if (!this.mesh) return false;
+      this.group.updateWorldMatrix(true, false);
+      out.makeTranslation(0, TABLE_TOP + this.lift, 0);
+      out.premultiply(this.group.matrixWorld);
+      return true;
+    }
     const grip = this.grips?.[side];
     if (!grip) return false;
     out.compose(

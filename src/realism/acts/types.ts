@@ -12,7 +12,11 @@ export type ActName<P extends string = string> = `${P}.${string}`;
 /** A thing in the hand while the act is shown. */
 export interface HeldSpec {
   thing: HeldName;
-  hand: 'l' | 'r';
+  /**
+   * 'table': it lies on the table before the person. `at` is then to the right,
+   * above the top and (negative) ahead of the chair.
+   */
+  hand: 'l' | 'r' | 'table';
   /** Moves the thing in the frame of the hand (m), see docs/ACTS.md. */
   at?: readonly [x: number, y: number, z: number];
   /** Turns it (degrees about x, y, z, in this order). */
@@ -33,6 +37,12 @@ export interface ActSpec {
   held?: HeldSpec | readonly HeldSpec[];
   /** The mouth moves as in speech. */
   talk?: boolean;
+  /**
+   * These hands are at a table or a wall: on every body the wrists come to where the
+   * clip has them (people-reach.ts). Clips are made for a top at TABLE_TOP; the wish
+   * tells the real height.
+   */
+  reach?: 'l' | 'r' | 'lr';
 }
 
 export type ActRecord<P extends string = string> = Readonly<
