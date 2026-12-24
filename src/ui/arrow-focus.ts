@@ -167,7 +167,7 @@ function focus(el: HTMLElement, panel: HTMLElement) {
     // A pinned "Back" covers the lower edge (scroll-padding in the styles).
     const covered = parseFloat(getComputedStyle(view).scrollPaddingBottom) || 0;
     // An app of the phone grows while it opens: measure it at its full size.
-    const size = page.height / view.clientHeight || 1;
+    const size = page.height / (view as HTMLElement).offsetHeight || 1;
     const above = (page.top - box.top) / size + RING,
       below = (box.bottom - page.bottom) / size + covered + RING;
     if (above > 0) view.scrollTop -= above;

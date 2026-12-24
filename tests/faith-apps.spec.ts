@@ -79,8 +79,10 @@ test('the Quran is shown letter for letter, keeps its places and never half a te
 
   let phone = await openApp(page, 'quran');
   const app = page.getByTestId('quran-app');
+  // The list comes over the internet: a slow line may take its time.
   await expect(app.getByTestId('surah-list').getByRole('listitem')).toHaveCount(
     114,
+    { timeout: 30_000 },
   );
   await expect(app.getByTestId('quran-credit')).toContainText('Tanzil.net');
   await expect(app.getByTestId('ayah-of-day')).toBeVisible();
@@ -214,11 +216,10 @@ test('prayer times, the reminder, Friday, the counter and the quiet spot', async
   await startNewGame(page);
 
   let phone = await openApp(page, 'prayer');
-  const times = await phone
-    .getByTestId('prayer-times')
-    .locator('b')
-    .allTextContents();
-  expect(times).toHaveLength(6);
+  // The code of the app is fetched when it opens.
+  const rows = phone.getByTestId('prayer-times').locator('b');
+  await expect(rows).toHaveCount(6, { timeout: 20_000 });
+  const times = await rows.allTextContents();
   expect([...times].sort()).toEqual(times);
   await expect(phone.getByTestId('next-prayer')).toContainText('Zuhr');
   await expect(phone.getByTestId('qibla')).toContainText('260° from north');
