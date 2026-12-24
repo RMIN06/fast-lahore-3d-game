@@ -71,19 +71,32 @@ export class HeldThings {
     for (const mesh of this.meshes.values()) mesh.count = 0;
   }
 
-  /** … then everybody near the player, after they moved … */
-  add(rig: PersonRig): void {
+  /**
+   * … then everybody near the player, after they moved …
+   * `spread` is what else lies in front of them; a thing that their act takes
+   * from there is left to the act.
+   */
+  add(rig: PersonRig, spread?: readonly HeldSpec[]): void {
     const { motion } = rig;
     if (!motion) return;
-    for (let i = 0; i < motion.held.length; i += 1) {
-      const spec = motion.held[i]!;
-      if (!motion.holds(spec)) continue;
-      const mesh = this.meshOf(spec.thing);
-      if (!mesh || mesh.count >= MOST || !rig.grip(spec.hand, this.at))
-        continue;
-      mesh.setMatrixAt(mesh.count, this.at.multiply(stepOf(spec)));
-      mesh.count += 1;
+    const { held } = motion;
+    for (let i = 0; i < held.length; i += 1)
+      if (motion.holds(held[i]!)) this.put(rig, held[i]!);
+    if (!spread) return;
+    for (let i = 0; i < spread.length; i += 1) {
+      const { thing } = spread[i]!;
+      let taken = false;
+      for (let k = 0; k < held.length; k += 1)
+        taken ||= held[k]!.thing === thing;
+      if (!taken) this.put(rig, spread[i]!);
     }
+  }
+
+  private put(rig: PersonRig, spec: HeldSpec): void {
+    const mesh = this.meshOf(spec.thing);
+    if (!mesh || mesh.count >= MOST || !rig.grip(spec.hand, this.at)) return;
+    mesh.setMatrixAt(mesh.count, this.at.multiply(stepOf(spec)));
+    mesh.count += 1;
   }
 
   /** … and this at the end. */

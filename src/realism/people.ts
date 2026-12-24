@@ -26,6 +26,8 @@ import { patiently } from './patiently';
 import { PersonMotion, PLAIN_STYLE } from './people-motion';
 import type { MotionInput, PersonStyle } from './people-motion';
 import { actSpec } from './acts';
+import type { Act } from './acts';
+import { fitClip } from './people-fit';
 import { prayerClip } from './people-prayer';
 import { parseSocks, withoutShoes } from './people-socks';
 import type { Body, SockSet } from './people-socks';
@@ -104,6 +106,8 @@ export interface PersonAsset {
   users: number;
   /** The prayer of this body, made when somebody first prays. */
   prayer?: Clip;
+  /** Acts whose hands meet a table or the mouth, bent for this body when first played. */
+  acts?: Map<string, Clip>;
   /** The same body in socks, made when somebody first takes the shoes off. */
   barefoot?: Body;
 }
@@ -533,6 +537,7 @@ export class PersonRig {
       this.seed,
       this.prayer,
       this.style,
+      this.fit,
     );
     this.grips = gripsOf(names, asset.joints);
 
@@ -618,6 +623,28 @@ export class PersonRig {
       });
     }
     return asset.prayer;
+  };
+
+  /** An act for this body; made once and shared like the prayer. */
+  private readonly fit = ({ name, spec, clip }: Act): Clip => {
+    if (!spec.touches) return clip;
+    const made = (this.asset!.acts ??= new Map());
+    let own = made.get(name);
+    if (!own) {
+      own = fitClip(
+        this.clips!.skeleton,
+        clip,
+        {
+          joints: this.asset!.joints,
+          legScale: this.legScale,
+          hipDrop: this.hipDrop,
+          tuck: this.tuck,
+        },
+        spec.touches,
+      );
+      made.set(name, own);
+    }
+    return own;
   };
 
   private range(level: Level): void {
@@ -885,9 +912,15 @@ export class PersonRig {
   /**
    * The closed hand in world space after the last pose update; false while loading.
    * x along the fingers, y to the thumb's side (up, when holding a glass), the
-   * origin where the hand closes round something.
+   * origin where the hand closes round something. 'seat' is the place of the
+   * person itself, for things on the table.
    */
-  grip(side: 'l' | 'r', out: Matrix4): boolean {
+  grip(side: 'l' | 'r' | 'seat', out: Matrix4): boolean {
+    if (side === 'seat') {
+      this.group.updateWorldMatrix(true, false);
+      out.copy(this.group.matrixWorld);
+      return this.grips !== undefined;
+    }
     const grip = this.grips?.[side];
     if (!grip) return false;
     out.compose(

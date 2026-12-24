@@ -9,7 +9,14 @@ import { STUDY_ACTS } from './study';
 import type { ActName, ActRecord, ActSpec, HeldSpec } from './types';
 
 export { PACKS } from './types';
-export type { ActName, ActRecord, ActSpec, HeldSpec, Pack } from './types';
+export type {
+  ActName,
+  ActRecord,
+  ActSpec,
+  HeldSpec,
+  Pack,
+  Touches,
+} from './types';
 
 // All acts of all packs. A pack's file is fetched when one of its acts is first
 // wanted; until it has come, and if it never comes, people go on as before.
