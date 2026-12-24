@@ -376,6 +376,9 @@
 - **Invented friends on the lawn beside the fountain ask for a group photo** (`src/group-photo/`, people and hours in `data/group-photo.json`). Place, hours, places of everybody (`formation.ts`) and the course of the photo (`flow.ts`) are plain functions with tests: women stand together on one side, at least 0.95 m from the nearest man, and only men who stand side by side have an arm round each other. The friends are not part of the crowd; they come from their own chunk when the player is near at the right hour, and are freed when the player leaves.
 - **It is the phone's camera, not a mini-game.** The photo replaces the shutter of `camera-store` while it lasts, and the plain picture goes into the present album. The print with place and date is made in the browser when it is shown and is kept only if the player saves the file. Nothing is uploaded.
 - **The choices are one record in the settings** (`src/systems/photo-choices.ts`: poses, who is in it, place of the player, look of the print); one that cannot be read is forgotten without harm to the save. Men and women stand apart and only men touch whatever is chosen, because the choices go into `formation.ts` and cannot place anybody: 600 random mixes are tested. A look changes the light and colour of the whole picture, never a face, and only on the print; the album keeps the plain picture.
+- **The photo keeps out of everything else.** It gives the keys back only if they are still its own (a game
+  may have begun), lowers the phone only if it raised it, waits while a menu is open when a friend has the
+  phone, and does not begin at prayer or class time.
 
 ## M16 first load — 2026-12-24
 
@@ -391,6 +394,9 @@
 - **A save or a setting is never refused because it is newer.** `tidy` in `src/systems/save.ts` leaves out what this version does not know and puts the default where a value is unknown. Only a save without a place, an hour or a roll number, or one of a newer save version, is refused.
 - **The clock chosen during a story counts after it.** While a story holds the hour, `setLive` changes only the player's own clock in `heldTime`.
 - **Leaves are cut out of the rooms somebody can see**, also from outside through an open door, but only below the roof (`src/realism/leaves-out.ts`).
+- **Esc has one owner.** `PlayerRig` alone answers it, also in a conversation; two listeners closed the
+  conversation and opened the pause menu with one press.
+- **A hidden thing is one draw call for each paint.** The cassette had 18, enough to take Block B over its 250.
 
 ## M16 tea and food in the cafe — 2026-12-24
 
