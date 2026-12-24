@@ -788,10 +788,12 @@ export class Cricket implements Session {
       this.field = f.id;
       this.play = this.newPlay();
     });
-    const e = this.wait < 0 ? input.take('primary') : undefined;
-    if (!e) return;
+    if (this.wait >= 0) return;
+    // Held a little too early: he runs in as soon as he may.
+    const e = input.take('primary', 0.6);
+    if (!e || (e.ago > -this.wait && !input.isHeld('primary'))) return;
     this.phase = 'runup';
-    this.clock = -RUNUP + e.ago;
+    this.clock = -RUNUP + Math.min(e.ago, -this.wait);
     this.word = '';
     input.released('primary');
   }
@@ -1578,7 +1580,9 @@ export class Cricket implements Session {
         (this.phase === 'ready'
           ? this.batting
             ? `${this.bowlerNow.name} bowls: ${this.bowlerNow.note}`
-            : 'Set the mark, then hold the left button'
+            : this.wait < 0
+              ? 'Set the mark, then hold the left button'
+              : ''
           : ''),
     );
     screen.bar(this.bar());

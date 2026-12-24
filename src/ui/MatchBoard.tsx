@@ -42,6 +42,7 @@ export function MatchBoard({ match: m }: { match: MatchHud }) {
         </span>
       )}
     </div>,
-    document.body,
+    // Not the body: React would add all its listeners there once more.
+    document.getElementById('root') ?? document.body,
   );
 }
