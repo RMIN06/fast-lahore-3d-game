@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { choicesOf } from '../systems/photo-choices';
 import type { Photo } from '../systems/photos';
 import { useAppStore } from '../state/app-store';
+import { Choices } from './Choices';
 import type { Choice } from './flow';
 import { POSE_LABEL } from './formation';
 import { dateLine, printName, printOf } from './print';
@@ -27,24 +29,28 @@ export default function GroupPhotoHud() {
   const pose = useGroupPhotoStore((s) => s.pose);
   const number = useGroupPhotoStore((s) => s.number);
   const dark = useGroupPhotoStore((s) => s.dark);
+  const planning = useGroupPhotoStore((s) => s.planning);
   const taken = useGroupPhotoStore((s) => s.photos.length);
   const busy = useAppStore((s) => s.overlay !== null);
   const looking = phase === 'look';
   const on = phase !== 'waiting' && phase !== 'bye';
 
   useEffect(() => {
-    if (!on || busy) return;
+    // While the choices are open they have the keys (Choices.tsx).
+    if (!on || busy || planning) return;
     const swap = way === 'swap';
     const key = (e: KeyboardEvent) => {
-      const digit = /^(?:Digit|Numpad)([1-4])$/.exec(e.code)?.[1];
+      const digit = /^(?:Digit|Numpad)([1-5])$/.exec(e.code)?.[1];
       let done = true;
       if (looking) {
         if (digit === '1') choose('swap');
         else if (digit === '2') choose('selfie');
         else if (digit === '3') choose('camera');
+        else if (digit === '5' || e.code === 'KeyC') deeds.plan?.(true);
         else if (digit === '4' || e.code === 'Escape') choose('bye');
         else done = false;
       } else if (e.code === 'KeyE') deeds.finish?.();
+      else if (e.code === 'KeyC') deeds.plan?.(true);
       else if (swap && ['Enter', 'Space'].includes(e.code)) deeds.press?.();
       else if (swap && e.code === 'Escape') deeds.finish?.();
       else done = false;
@@ -58,7 +64,7 @@ export default function GroupPhotoHud() {
       window.removeEventListener('keydown', key, true);
       window.removeEventListener('click', onCanvas, true);
     };
-  }, [on, busy, looking, way]);
+  }, [on, busy, planning, looking, way]);
 
   // The rest of the interface steps aside, as with the phone's camera.
   const film = on && !looking && !busy;
@@ -71,6 +77,7 @@ export default function GroupPhotoHud() {
   return (
     <>
       <i className="group-photo-dark" data-on={dark} aria-hidden />
+      {on && planning && !busy && <Choices />}
       {film && (
         <section
           className="group-photo"
@@ -79,8 +86,9 @@ export default function GroupPhotoHud() {
           data-way={way}
           data-pose={pose}
           data-taken={taken}
+          data-planning={planning}
         >
-          {number > 0 ? (
+          {planning ? null : number > 0 ? (
             <b className="group-photo__number" key={number} role="status">
               {number}
             </b>
@@ -90,7 +98,9 @@ export default function GroupPhotoHud() {
               {phase === 'after' && <span>Got it!</span>}
               {phase === 'ready' && (
                 <>
-                  <strong>{POSE_LABEL[pose]}</strong>
+                  <strong>
+                    {pose === 'own' ? 'Everybody their own' : POSE_LABEL[pose]}
+                  </strong>
                   {way === 'swap' ? (
                     <span>Look at the phone!</span>
                   ) : (
@@ -99,6 +109,11 @@ export default function GroupPhotoHud() {
                     </span>
                   )}
                 </>
+              )}
+              {phase !== 'after' && way !== 'selfie' && (
+                <span>
+                  <kbd>C</kbd> choices
+                </span>
               )}
               {phase !== 'after' && (
                 <span>
@@ -119,11 +134,13 @@ function Prints() {
   const photos = useGroupPhotoStore((s) => s.photos);
   const [picked, pick] = useState<string>();
   const photo = photos.find((p) => p.id === picked) ?? photos.at(-1);
+  const planning = useGroupPhotoStore((s) => s.planning);
   return (
     <section
       className="group-photo-look"
       data-testid="group-photo-look"
       data-phase="look"
+      data-planning={planning}
       aria-label="The group photo"
     >
       {photo ? (
@@ -144,20 +161,25 @@ function Prints() {
           ))}
         </div>
       )}
-      <div className="group-photo-look__next">
-        <button onClick={() => choose('swap')}>
-          <kbd>1</kbd> You take one of me with them
-        </button>
-        <button onClick={() => choose('selfie')}>
-          <kbd>2</kbd> A selfie together
-        </button>
-        <button onClick={() => choose('camera')}>
-          <kbd>3</kbd> One more of them
-        </button>
-        <button onClick={() => choose('bye')}>
-          <kbd>4</kbd> Give them a wave and go
-        </button>
-      </div>
+      {!planning && (
+        <div className="group-photo-look__next">
+          <button onClick={() => choose('swap')}>
+            <kbd>1</kbd> You take one of me with them
+          </button>
+          <button onClick={() => choose('selfie')}>
+            <kbd>2</kbd> A selfie together
+          </button>
+          <button onClick={() => choose('camera')}>
+            <kbd>3</kbd> One more of them
+          </button>
+          <button onClick={() => choose('bye')}>
+            <kbd>4</kbd> Give them a wave and go
+          </button>
+          <button onClick={() => deeds.plan?.(true)}>
+            <kbd>5</kbd> Poses, people and the look of the print
+          </button>
+        </div>
+      )}
     </section>
   );
 }
@@ -175,13 +197,19 @@ function useUrl(blob: Blob | undefined): string | undefined {
 
 function Print({ photo }: { photo: Photo }) {
   const [print, set] = useState<Blob>();
+  const stored = useAppStore((s) => s.settings.groupPhoto);
+  const { look, frame, line, date } = useMemo(
+    () => choicesOf(stored),
+    [stored],
+  );
+  const words = useDeferredValue(line);
   useEffect(() => {
     let there = true;
-    void printOf(photo)
+    void printOf(photo, { look, frame, line: words, date })
       .catch(() => photo.picture)
       .then((b) => there && set(b));
     return () => void (there = false);
-  }, [photo]);
+  }, [photo, look, frame, words, date]);
   const url = useUrl(print);
   return (
     <figure className="group-photo-look__print">

@@ -173,3 +173,131 @@ html[data-photo] .camera-view__help {
     animation: none;
   }
 }
+.photo-choices {
+  position: fixed;
+  top: 14px;
+  bottom: 14px;
+  left: 14px;
+  z-index: 28;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(384px, 92vw);
+  padding: 12px;
+  border: 1px solid #5a68b8;
+  border-radius: 14px;
+  background: #0a0f33f2;
+  color: #fff;
+  font-family: var(--sign);
+  font-size: 15px;
+}
+.photo-choices button {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px 7px;
+  min-height: 34px;
+  padding: 6px 11px;
+  border: 1px solid #5a68b8;
+  border-radius: 8px;
+  background: var(--enamel, #151d4a);
+  color: #fff;
+  font: inherit;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.photo-choices button:hover:enabled {
+  background: var(--cobalt, #2a3f9e);
+}
+.photo-choices button:focus-visible,
+.photo-choices input:focus-visible {
+  outline: 3px solid #ffc978;
+  outline-offset: 1px;
+}
+.photo-choices button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.photo-choices :is([aria-pressed='true'], [aria-selected='true']) {
+  border-color: var(--glaze-light, #7fe3e0);
+  background: #0e5b66;
+}
+.photo-choices button small {
+  color: #cfe4ff;
+  font-size: 12.5px;
+}
+.photo-choices__tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.photo-choices__part {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.photo-choices fieldset {
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+.photo-choices :is(legend, .photo-choices__line > span) {
+  display: block;
+  margin-bottom: 6px;
+  padding: 0;
+  color: #ffd58a;
+  font-weight: 600;
+}
+.photo-choices__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.photo-choices .is-mix {
+  border-color: #ffc978;
+}
+.photo-choices p {
+  margin: 0;
+  color: #cfd6ee;
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+.photo-choices__line {
+  display: block;
+  margin-bottom: 12px;
+}
+.photo-choices__line input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1px solid #5a68b8;
+  border-radius: 8px;
+  background: #fcfaf4;
+  color: #1d2446;
+  font: inherit;
+}
+.photo-choices .photo-choices__done {
+  min-height: 40px;
+  border-color: #ffc978;
+  font-weight: 600;
+}
+/* The print moves over while the choices are open. */
+@media (min-width: 900px) {
+  .group-photo-look[data-planning='true'] {
+    left: 398px;
+  }
+  .group-photo-look[data-planning='true'] img {
+    max-width: min(660px, calc(94vw - 398px));
+  }
+}
+@media (max-width: 899px) {
+  .photo-choices {
+    top: auto;
+    right: 14px;
+    width: auto;
+    max-height: 52vh;
+  }
+}

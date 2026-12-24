@@ -15,6 +15,8 @@ import { Cast } from '../stories/kit/cast';
 import type { Actor } from '../stories/kit/cast';
 import { clearNear, groundAt, isClear } from '../stories/kit/ground';
 import type { Interactable } from '../systems/interaction';
+import { choicesOf } from '../systems/photo-choices';
+import type { PhotoChoices, Pose } from '../systems/photo-choices';
 import { onPhoto } from '../systems/photos';
 import { DEFAULT_AVATAR, SKIN_TONES } from '../systems/save';
 import type { Avatar } from '../systems/save';
@@ -24,13 +26,15 @@ import type { Friend, LineKind } from './data';
 import { COUNT, PhotoFlow } from './flow';
 import type { Choice, FlowEvent, Phase, Way } from './flow';
 import {
+  asideSpots,
   CAMERA_AWAY,
   formation,
   inWorld,
   lookSpots,
+  mirrored,
   selfieFormation,
 } from './formation';
-import type { Member, PhotoAct } from './formation';
+import type { Member, PhotoAct, Plan } from './formation';
 import type { PhotoPlace, Vec3 } from './place';
 import { laugh, tick } from './sounds';
 import { deeds, QUIET, useGroupPhotoStore } from './store';
@@ -68,6 +72,8 @@ interface Person {
   /** Has fixed hair or scarf already. */
   ready: boolean;
   chance: number;
+  /** Not in the picture: watches from behind the camera. */
+  out: boolean;
 }
 
 const flat = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[2] - b[2]);
@@ -106,6 +112,14 @@ export class GroupPhotoWorld {
   private readonly offs: (() => void)[] = [];
   private readonly shoot = useCameraStore.getState().shoot;
   private body: Object3D | undefined;
+  private choices: PhotoChoices = choicesOf(
+    useAppStore.getState().settings.groupPhoto,
+  );
+  private planning = false;
+  /** Who holds the phone while the player is in the picture. */
+  private taker: Person | undefined;
+  /** 1: the women stand on the right (+x); -1: on the left for once. */
+  private women: 1 | -1 = 1;
   /** Take the picture of the frame that is being drawn. */
   wanted = false;
 
@@ -137,6 +151,14 @@ export class GroupPhotoWorld {
     deeds.press = () => this.flow.press();
     deeds.finish = () => this.flow.finish();
     deeds.choose = (choice) => this.choose(choice);
+    deeds.plan = (on) => this.plan(on);
+    useGroupPhotoStore.setState({
+      friends: this.people.map((p) => ({
+        id: p.member.id,
+        body: p.member.body,
+        name: p.friend!.name,
+      })),
+    });
     this.offs.push(
       onPhoto((photo) => {
         if (this.flow.phase === 'waiting') return;
@@ -146,7 +168,12 @@ export class GroupPhotoWorld {
       }),
       useCameraStore.subscribe((s, old) => {
         // The phone was put away: Esc, the map, a menu.
-        if (old.up && !s.up && this.flow.way !== 'swap') this.flow.finish(true);
+        if (old.up && !s.up && this.flow.way !== 'swap' && !this.planning)
+          this.flow.finish(true);
+      }),
+      useAppStore.subscribe((s, old) => {
+        if (s.settings.groupPhoto !== old.settings.groupPhoto)
+          this.chosen(choicesOf(s.settings.groupPhoto));
       }),
     );
   }
@@ -181,6 +208,7 @@ export class GroupPhotoWorld {
       pose: 'photo.smile',
       cues: [],
       ready: false,
+      out: false,
       chance: (this.people.length * 0.618 + 0.21) % 1,
     });
   }
@@ -292,7 +320,8 @@ export class GroupPhotoWorld {
   private gatherToTalk(now = false) {
     for (const body of ['male', 'female'] as const) {
       const round = this.people.filter((p) => p.member.body === body);
-      const middle = this.at(body === 'male' ? -1.4 : 1.4, 0.1);
+      const side = body === 'male' ? -this.women : this.women;
+      const middle = this.at(side * 1.4, 0.1);
       round.forEach((p, i) => {
         // The one who calls stands on the open side.
         const a =
@@ -300,7 +329,7 @@ export class GroupPhotoWorld {
           (i * 2 * Math.PI) / round.length +
           (body === 'male' ? 0.3 : 0);
         const spot = this.at(
-          (body === 'male' ? -1.4 : 1.4) + Math.sin(a) * 0.72,
+          side * 1.4 + Math.sin(a) * 0.72,
           0.1 + Math.cos(a) * 0.72,
         );
         const { actor } = p;
@@ -334,6 +363,7 @@ export class GroupPhotoWorld {
 
   private choose(choice: Choice) {
     if (this.flow.phase !== 'look' || this.dark) return;
+    this.plan(false);
     this.later.length = 0; // no more words about the last picture
     this.flow.choose(choice);
     if (choice !== 'bye') this.move(() => this.hold(choice));
@@ -363,16 +393,112 @@ export class GroupPhotoWorld {
     }
     if (way === 'swap') {
       // The one who asked takes the phone and is there at once.
-      const friend = this.person('caller');
-      friend.actor.put(place.camera, place.yaw + Math.PI);
-      this.cue(friend, 'photo.shoot');
+      this.arrange();
+      return;
     } else {
       useCameraStore.setState({ shoot: () => this.flow.press() });
       camera.raise();
       if (way === 'selfie') usePlayerStore.getState().setMode('third');
-      else useCameraStore.getState().zoomBy(1.3);
+      // The phone begins wide; the group fills more of the picture.
+      else this.after(0.2, () => useCameraStore.getState().zoomBy(1.3));
     }
     this.takePlaces(true);
+  }
+
+  /** In the dark: everybody is at their place at once, one of them has the phone. */
+  private arrange() {
+    const { place } = this;
+    this.setSlots(place.at, place.yaw);
+    for (const p of this.everybody()) {
+      this.rest(p);
+      if (p === this.taker) continue;
+      p.actor.hidden = false;
+      p.ready = true;
+      p.actor.put(p.slot, p.out ? place.yaw + Math.PI : place.yaw);
+      p.actor.face = p.out ? [...place.at] : this.ahead(p.slot, place.yaw);
+    }
+    this.lateCame = true;
+    // The player's own eyes and feet are where their body stands.
+    if (this.me) physicsRef.current?.player.teleport(this.me.slot);
+    this.taker!.actor.put(place.camera, place.yaw + Math.PI);
+    this.cue(this.taker!, 'photo.shoot');
+  }
+
+  // ---- what the player chooses ----
+
+  /** The choices are opened: time stands still for the photo, not for the campus. */
+  private plan(on: boolean) {
+    const { phase, way } = this.flow;
+    const may =
+      phase === 'look' ||
+      (way !== 'selfie' && (phase === 'gather' || phase === 'ready'));
+    if (on === this.planning || (on && (!may || this.dark))) return;
+    this.planning = on;
+    useGroupPhotoStore.setState({ planning: on });
+    if (phase === 'look' || !this.flow.shooting) return;
+    if (on) {
+      if (way === 'camera') this.lowerPhone();
+      this.lateHere();
+      this.preview();
+      return;
+    }
+    this.flow.rearrange();
+    if (way !== 'camera') return;
+    useCameraStore.getState().raise();
+    this.after(0.2, () => useCameraStore.getState().zoomBy(1.3));
+  }
+
+  private chosen(choices: PhotoChoices) {
+    const old = this.choices;
+    this.choices = choices;
+    if (!this.planning || !this.flow.shooting) return;
+    const moved =
+      old.spot !== choices.spot || old.away.join() !== choices.away.join();
+    if (this.flow.way === 'swap' && moved)
+      this.move(() => {
+        this.arrange();
+        this.preview();
+      });
+    else if (moved || this.changes(old)) this.preview();
+  }
+  private changes(old: PhotoChoices): boolean {
+    const { pose, poses } = this.choices;
+    return (
+      old.pose !== pose || JSON.stringify(old.poses) !== JSON.stringify(poses)
+    );
+  }
+
+  /** They show at once what was chosen. */
+  private preview() {
+    this.takePlaces(false);
+    useGroupPhotoStore.setState({ pose: this.pose });
+    for (const p of this.everybody()) {
+      if (p === this.taker || p.out) continue;
+      const wait = 0.15 + p.chance * 0.35;
+      if (!p.pose.startsWith('photo.jump')) this.cue(p, p.pose, wait);
+      else if (this.still) this.cue(p, 'photo.victory', wait);
+      else this.cue(p, p.pose, wait, 1.6, true);
+    }
+  }
+
+  /** Nobody comes running into the choices. */
+  private lateHere() {
+    this.later.length = 0;
+    this.lateCame = true;
+    for (const p of this.people) {
+      p.ready = true;
+      if (!p.actor.hidden) continue;
+      p.actor.hidden = false;
+      p.actor.put(p.slot, this.place.yaw);
+    }
+  }
+
+  private get pose(): Pose | 'own' {
+    const { pose } = this.choices;
+    return pose === 'turn' ? this.flow.pose : pose;
+  }
+  private get plans(): Plan {
+    return { own: this.choices.poses, spot: this.choices.spot };
   }
 
   private addMe() {
@@ -398,9 +524,9 @@ export class GroupPhotoWorld {
       pose: 'photo.smile',
       cues: [],
       ready: true,
+      out: false,
       chance: 0.5,
     };
-    this.setSlots(this.place.at, yaw);
     actor.put(this.me.slot, yaw);
   }
   private removeMe() {
@@ -411,26 +537,50 @@ export class GroupPhotoWorld {
       this.body.visible = usePlayerStore.getState().mode !== 'first';
   }
 
+  /** Who is in the picture and who takes it. Somebody always is, and somebody does. */
+  private pick() {
+    const { away } = this.choices;
+    const all = this.people.every((p) => away.includes(p.member.id));
+    for (const p of this.people) p.out = !all && away.includes(p.member.id);
+    this.taker =
+      this.flow.way === 'swap'
+        ? (this.people.find((p) => p.out) ?? this.person('caller'))
+        : undefined;
+  }
+
   /** Works out where everybody belongs for the pose of the moment. */
   private setSlots(at: Vec3, yaw: number) {
-    const { way, pose } = this.flow;
-    const members = this.everybody()
-      .filter((p) => way !== 'swap' || p.member.part !== 'caller')
-      .map((p) => p.member);
+    this.pick();
+    const { way } = this.flow;
+    const { pose, plans } = this;
+    const people = this.everybody().filter((p) => p !== this.taker);
+    const members = people.filter((p) => !p.out).map((p) => p.member);
     const slots =
       way === 'selfie'
         ? selfieFormation(
             members.filter((m) => m.part !== 'player'),
             this.avatar.body,
             pose,
+            plans,
           )
-        : formation(members, pose);
-    for (const s of slots) {
-      const p = this.everybody().find((o) => o.member.id === s.id)!;
-      const to = inWorld(at, yaw, s.x, s.z);
+        : formation(members, pose, plans);
+    this.women = way === 'swap' && mirrored(members, plans) ? -1 : 1;
+    const spot = (x: number, z: number): Vec3 => {
+      const to = inWorld(at, yaw, x, z);
       to[1] = groundAt(to[0], to[2], at[1]);
-      p.slot = to;
+      return to;
+    };
+    for (const s of slots) {
+      const p = people.find((o) => o.member.id === s.id)!;
+      p.slot = spot(s.x, s.z);
       p.pose = s.act;
+    }
+    const watching = people.filter((p) => p.out);
+    for (const s of asideSpots(watching.map((p) => p.member))) {
+      const p = watching.find((o) => o.member.id === s.id)!;
+      const to = spot(s.x * this.women, s.z);
+      p.slot = isClear(to, 0.3) ? to : (clearNear(to) ?? p.actor.position);
+      p.pose = 'photo.smile';
     }
   }
 
@@ -444,8 +594,8 @@ export class GroupPhotoWorld {
     const first = fresh && way === 'camera' && this.flow.pictures === 0;
     for (const p of this.everybody()) {
       const { actor, member } = p;
-      if (way === 'swap' && member.part === 'caller') continue;
-      actor.face = this.ahead(p.slot, yaw);
+      if (p === this.taker) continue;
+      actor.face = p.out ? [...place.at] : this.ahead(p.slot, yaw);
       if (member.part === 'player') {
         this.rest(p);
         // The phone is the camera here: neither it nor the arm is in the picture.
@@ -454,6 +604,7 @@ export class GroupPhotoWorld {
         continue;
       }
       this.rest(p);
+      if (p.out) actor.hidden = false;
       if (member.part === 'late' && actor.hidden) {
         // Somebody always comes too late.
         this.after(1.3, () => {
@@ -469,7 +620,8 @@ export class GroupPhotoWorld {
       if (flat(actor.position, p.slot) > 0.07) actor.walk(p.slot);
       p.ready = !first;
     }
-    if (!first) this.lateCame = true;
+    if (!first || this.people.some((p) => p.out && p.member.part === 'late'))
+      this.lateCame = true;
   }
   private ahead([x, y, z]: Vec3, yaw: number): Vec3 {
     return [x - Math.sin(yaw) * 9, y, z - Math.cos(yaw) * 9];
@@ -484,7 +636,7 @@ export class GroupPhotoWorld {
     const yaw = selfie ? this.playerYaw() : this.place.yaw;
     let all = this.clock > this.busyUntil;
     for (const p of this.people) {
-      if (this.flow.way === 'swap' && p.member.part === 'caller') continue;
+      if (p === this.taker || p.out) continue;
       if (p.actor.walking || p.actor.hidden) {
         all = false;
         continue;
@@ -528,7 +680,7 @@ export class GroupPhotoWorld {
   private begin(phase: Phase) {
     const { flow } = this;
     const show = useGroupPhotoStore.setState;
-    show({ phase, way: flow.way, pose: flow.pose, number: 0 });
+    show({ phase, way: flow.way, pose: this.pose, number: 0 });
     this.cast.names =
       phase === 'waiting' || phase === 'look' || phase === 'bye';
     switch (phase) {
@@ -546,6 +698,7 @@ export class GroupPhotoWorld {
         this.comeAndLook();
         return;
       case 'bye':
+        this.plan(false);
         this.putAway();
         this.turnToThem();
         this.people.forEach((p, i) => {
@@ -558,7 +711,8 @@ export class GroupPhotoWorld {
       case 'waiting':
         this.dark = undefined;
         this.later.length = 0;
-        show({ dark: false });
+        this.planning = false;
+        show({ dark: false, planning: false });
         this.putAway();
         this.gatherToTalk();
         return;
@@ -583,7 +737,7 @@ export class GroupPhotoWorld {
     for (const p of this.everybody()) p.actor.says = undefined;
     this.later.length = 0;
     for (const p of this.everybody()) {
-      if (this.flow.way === 'swap' && p.member.part === 'caller') continue;
+      if (p === this.taker || p.out) continue;
       if (this.flow.way === 'selfie' && p.member.part === 'player') continue;
       if (p.pose.startsWith('photo.jump')) {
         const apart = (p.chance - 0.5) * 0.09;
@@ -595,9 +749,11 @@ export class GroupPhotoWorld {
 
   private laughAll() {
     const eye = this.eyeFeet();
-    const jumped = this.flow.pose === 'jump';
+    const jumped = this.everybody().some((p) =>
+      p.pose.startsWith('photo.jump'),
+    );
     this.people.forEach((p, i) => {
-      if (this.flow.way === 'swap' && p.member.part === 'caller') return;
+      if (p === this.taker) return;
       const wait = (jumped ? 0.95 : 0.45) + p.chance * 0.7;
       const calm = p.member.part === 'calm';
       if (calm) this.cue(p, 'photo.smile', wait);
@@ -627,7 +783,7 @@ export class GroupPhotoWorld {
     const long = Math.hypot(dx, dz) || 1;
     const ahead = [dx / long, dz / long] as const;
     // To the side on which the women stood, so that nobody has to cross.
-    const right = this.at(1, 0);
+    const right = this.at(this.women, 0);
     let side = [-ahead[1], ahead[0]] as [number, number];
     const { at } = this.place;
     if (side[0] * (right[0] - at[0]) + side[1] * (right[2] - at[2]) < 0)
@@ -679,19 +835,25 @@ export class GroupPhotoWorld {
   /** The phone and the camera are the player's own again. */
   private putAway(free = false) {
     useCameraStore.setState({ shoot: this.shoot });
-    if (useCameraStore.getState().up) {
-      // The mouse is needed for the buttons. Letting go of it while the phone
-      // is up puts the phone away and does not open the menu.
-      if (free && document.pointerLockElement) void document.exitPointerLock();
-      else useCameraStore.getState().lower();
-    }
+    if (free) this.lowerPhone();
+    else useCameraStore.getState().lower();
     this.removeMe();
+  }
+  /**
+   * The mouse is needed for the buttons. Letting go of it while the phone is up
+   * puts the phone away and does not open the menu.
+   */
+  private lowerPhone() {
+    if (!useCameraStore.getState().up) return;
+    if (document.pointerLockElement) void document.exitPointerLock();
+    else useCameraStore.getState().lower();
   }
 
   /** Keys that walk do nothing while one looks at the picture or stands in it. */
   private hands() {
     const { phase, way, shooting } = this.flow;
-    const still = phase === 'look' || (way === 'swap' && shooting);
+    const still =
+      phase === 'look' || this.planning || (way === 'swap' && shooting);
     const overlay = useAppStore.getState().overlay;
     if (overlay) return;
     if (still && gameInput.context === 'explore') gameInput.setContext('menu');
@@ -715,9 +877,15 @@ export class GroupPhotoWorld {
     }
     for (let i = this.later.length - 1; i >= 0; i -= 1)
       if (this.later[i]!.at <= this.clock) this.later.splice(i, 1)[0]!.run();
-    if (!this.dark) flow.step(dt, flow.phase === 'gather' && this.settled());
+    if (!this.dark && !(this.planning && flow.shooting))
+      flow.step(dt, flow.phase === 'gather' && this.settled());
     for (const e of flow.take()) this.on(e);
-    if (flow.way === 'swap' && flow.phase === 'ready' && flow.t > 1.4)
+    if (
+      flow.way === 'swap' &&
+      flow.phase === 'ready' &&
+      flow.t > 1.4 &&
+      !this.planning
+    )
       flow.press();
     if (flow.phase !== 'waiting' && flow.phase !== 'bye' && this.far > 24)
       flow.leave();
@@ -795,12 +963,23 @@ export class GroupPhotoWorld {
   /** In a selfie the friends stay behind the player who turns. */
   private followSelfie() {
     const yaw = this.playerYaw();
-    this.setSlots(this.eyeFeet(), yaw);
+    const feet = this.eyeFeet();
+    const [x, z, turned] = this.followed;
+    if (
+      Math.hypot(feet[0] - x, feet[2] - z) < 0.02 &&
+      Math.abs(wrap(yaw - turned)) < 0.01
+    )
+      return;
+    this.followed = [feet[0], feet[2], yaw];
+    this.setSlots(feet, yaw);
     for (const p of this.people) {
+      if (p.out) continue;
       p.actor.face = this.ahead(p.slot, yaw);
       if (flat(p.actor.position, p.slot) > 0.45) p.actor.walk(p.slot);
     }
   }
+
+  private followed: [x: number, z: number, yaw: number] = [0, 0, 0];
 
   /** The view through the phone in the friend's hands. */
   private film(camera: Camera) {
@@ -852,7 +1031,7 @@ export class GroupPhotoWorld {
       gameInput.setContext('explore');
     for (const off of this.offs) off();
     extras.targets = extras.targets.filter((t) => t !== this.target);
-    deeds.press = deeds.finish = deeds.choose = undefined;
+    deeds.press = deeds.finish = deeds.choose = deeds.plan = undefined;
     useGroupPhotoStore.setState(QUIET);
     this.held.dispose();
     this.cast.dispose();

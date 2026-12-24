@@ -1,6 +1,6 @@
 import type { LineKind } from './data';
 import { poseOf } from './formation';
-import type { Pose } from './formation';
+import type { Pose } from '../systems/photo-choices';
 
 // The course of a group photo, without pictures or bodies: who is asked what,
 // the countdown, one picture after the other, looking at them, goodbye.
@@ -129,6 +129,13 @@ export class PhotoFlow {
     this.say(
       choice === 'swap' ? 'join' : choice === 'selfie' ? 'selfie' : 'gather',
     );
+  }
+
+  /** Other places or poses were chosen: everybody moves before the next picture. */
+  rearrange(): void {
+    if (this.phase !== 'gather' && this.phase !== 'ready') return;
+    this.again = true;
+    this.go('gather');
   }
 
   /** The player has gone away, or a game has begun. */
