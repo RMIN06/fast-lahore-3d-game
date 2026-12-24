@@ -123,7 +123,7 @@ const SPOTS: readonly Spot[] = [
     view: 'tank',
     at: AT.lid,
     r: 0.05,
-    sign: [0.0, 0.97, 0.14],
+    sign: [0.08, 0.96, 0.1],
     far: [0.2, 0.98, -0.1],
     name: 'tank',
     word: (b) => (b.lidOn ? 'open' : 'shut'),
@@ -699,7 +699,7 @@ export class RepairSession implements Session {
       tag.sprite.position.set(...at);
       tag.size(
         whole
-          ? 0.21
+          ? 0.27
           : this.view === 'chain'
             ? 0.17
             : this.view === 'kick'
@@ -791,6 +791,7 @@ export class RepairSession implements Session {
         },
       ],
       moves: this.notes,
+      wide: true,
       actions: [
         {
           id: 'kick',

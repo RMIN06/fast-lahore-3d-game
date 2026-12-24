@@ -41,6 +41,8 @@ export interface BoardHud {
   }[];
   /** Moves so far, one line per pair (chess). */
   moves?: string[];
+  /** The lines are sentences: one below the other. */
+  wide?: boolean;
   /** Buttons; the session's `act` gets the id. */
   actions: {
     id: string;

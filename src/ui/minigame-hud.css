@@ -88,6 +88,12 @@
   font-variant-numeric: tabular-nums;
   scrollbar-width: thin;
 }
+.board-panel__moves.is-wide {
+  grid-template-columns: 1fr;
+  max-height: calc(6 * 1.5em + 6px);
+  font-size: 13px;
+  line-height: 1.5;
+}
 .board-panel__actions {
   display: grid;
   grid-template-columns: 1fr 1fr;

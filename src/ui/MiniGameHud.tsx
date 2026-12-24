@@ -121,7 +121,13 @@ function BoardPanel({
       </div>
       {hud.question && <Question question={hud.question} />}
       {board.moves && board.moves.length > 0 && (
-        <ol ref={moves} className="board-panel__moves" data-testid="mg-moves">
+        <ol
+          ref={moves}
+          className={
+            board.wide ? 'board-panel__moves is-wide' : 'board-panel__moves'
+          }
+          data-testid="mg-moves"
+        >
           {board.moves.map((m) => (
             <li key={m.split(' ', 1)[0]}>{m}</li>
           ))}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { gameClock, useClockStore } from '../state/clock-store';
 import { usePlayerStore } from '../state/player-store';
 import { useAppStore } from '../state/app-store';
+import { useMiniGameStore } from '../state/minigame-store';
 import { useNpcStore } from '../state/npc-store';
 import { useSceneStore } from '../state/scene-store';
 import { useTaskStore } from '../state/task-store';
@@ -93,13 +94,15 @@ function ControlsHint() {
   const world = useSceneStore((s) => s.worldReady);
   const people = useNpcStore((s) => s.status !== 'loading');
   const ready = standing && world && people;
+  const playing = useMiniGameStore((s) => Boolean(s.active));
   const [shown, setShown] = useState(true);
   useEffect(() => {
     if (!ready) return;
     const timer = setTimeout(() => setShown(false), HINT_MS);
     return () => clearTimeout(timer);
   }, [ready]);
-  if (!shown || !ready) return null;
+  // A game tells its own keys.
+  if (!shown || !ready || playing) return null;
   return (
     <p className="controls-hint" data-testid="controls-hint">
       {mode === 'free' ? (
