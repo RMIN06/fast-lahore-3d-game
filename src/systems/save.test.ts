@@ -123,3 +123,15 @@ test('corrupt, unversioned, future or malformed saves fail safely', () => {
     writeSave(memory(), { ...save, time: { day: 9, minutes: 0 } }),
   ).toThrow();
 });
+
+test('"Arrow keys turn" is optional: saves from before it still load', () => {
+  expect(parseSave(JSON.stringify(save))).toEqual({ ok: true, save });
+  const turning = {
+    ...save,
+    settings: { ...save.settings, arrowKeysTurn: true },
+  };
+  expect(parseSave(JSON.stringify(turning))).toEqual({
+    ok: true,
+    save: turning,
+  });
+});

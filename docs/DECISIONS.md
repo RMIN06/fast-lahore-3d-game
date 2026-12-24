@@ -302,3 +302,8 @@
 
 - **Stories are scripts.** A campus story (`src/stories/<id>/story.ts`) is a generator: every `yield` waits for a frame, `yield* s.say(...)`, `s.ask(...)`, `s.go(...)` say what happens. The kit in `src/stories/kit` brings people, props, places by data id, the talk panel and the scene cards, and is one mini-game session to the rest of the game. All texts are in `data/stories/*.json` with a schema each. `playThrough` in `src/stories/kit/testing.ts` plays a whole story in a unit test, so every one is known to end, to say nothing unfinished and to leave nothing behind.
 - **A story borrows the clock.** `StoryTime` holds an hour and weather for its scenes and puts the player's own back; `heldTime` keeps the player's hour for a save written meanwhile, and lets the task clock wait. Exam week keeps its numbers after every step (`keep.ts`), nothing else of a story is saved.
+
+## M15 arrow keys — 2026-12-24
+
+- **Arrow keys are a second set of walking keys** (owner, 24 December), bound in `src/systems/input-map.ts` beside W A S D. The setting "Arrow keys turn" (`settings.arrowKeysTurn`, off at first) makes Left and Right turn instead, but only where the player walks freely; games that place the player keep the arrows for aiming, diving and the board.
+- **In the phone and in menus the arrows move the focus** (`src/ui/arrow-focus.ts`): to the nearest button that way, or they scroll where there is only text. Text fields, lists and sliders keep their own arrows, so Tab leads out of them. Left and Right choose inside a group of radio buttons, Up and Down leave it. A phone game keeps the arrows by putting `data-arrows="own"` on a parent element; `data-arrows="start"` marks where the focus begins.

@@ -47,6 +47,10 @@ main.behind {
   visibility: hidden;
   pointer-events: none;
 }
+/* In the game nothing scrolls but lists, also when the window is very low. */
+html:has(main canvas) {
+  overflow: hidden;
+}
 h1,
 h2,
 h3 {
@@ -327,7 +331,10 @@ input[type='range']::-moz-range-thumb {
       rotateY(38deg);
   }
 }
-/* Long lists scroll behind the way back. */
+/* Long lists scroll behind the way back; the focus never hides there. */
+.panel:has(> button:last-child) {
+  scroll-padding-bottom: 60px;
+}
 .panel > button:last-child {
   position: sticky;
   bottom: -10px;
@@ -1316,6 +1323,10 @@ input[type='range']::-moz-range-thumb {
 .dialogue button:focus-visible {
   border-color: var(--glaze);
   background: #2a3f9e80;
+}
+/* Inside the row: the list around it would cut the ring off. */
+.dialogue button:focus-visible {
+  outline-offset: -3px;
 }
 .dialogue > .panel__hint {
   margin-top: 10px;

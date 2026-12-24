@@ -62,33 +62,36 @@ npm run preview
 
 Click the view to look around with the mouse.
 
-| Key          | What it does                                                    |
-| ------------ | --------------------------------------------------------------- |
-| W A S D      | Walk                                                            |
-| Shift (hold) | Run                                                             |
-| Space        | Jump                                                            |
-| Mouse        | Look around                                                     |
-| V            | Switch between first and third person                           |
-| E            | Use what is in front of you: sit, talk, open a door             |
-| 1 to 9       | Choose an answer in talks, quizzes and menus                    |
-| P            | Phone: map, timetable, messages, tasks, games                   |
-| M            | Campus map                                                      |
-| T            | Time panel: real Lahore time, or a fast day with speed and hour |
-| Esc          | Pause menu (save, settings, controls, exit). Leaves a mini-game |
+| Key            | What it does                                                    |
+| -------------- | --------------------------------------------------------------- |
+| WASD or arrows | Walk                                                            |
+| Shift (hold)   | Run                                                             |
+| Space          | Jump                                                            |
+| Mouse          | Look around                                                     |
+| V              | Switch between first and third person                           |
+| E              | Use what is in front of you: sit, talk, open a door             |
+| 1 to 9         | Choose an answer in talks, quizzes and menus                    |
+| P              | Phone: map, timetable, messages, tasks, games                   |
+| M              | Campus map                                                      |
+| T              | Time panel: real Lahore time, or a fast day with speed and hour |
+| Esc            | Pause menu (save, settings, controls, exit). Leaves a mini-game |
+
+With **Arrow keys turn** in Settings, Left and Right turn you round instead of stepping sideways. In the phone and in
+menus the arrows move from button to button and Enter presses it.
 
 Start a mini-game from **P → Games**. The keys for each game are shown on screen while you play:
 
-| Game                    | Keys                                                                                           |
-| ----------------------- | ---------------------------------------------------------------------------------------------- |
-| Futsal                  | W A S D move, Shift sprint, hold left mouse to shoot, right mouse pass                         |
-| Penalty shootout        | Aim with the mouse, hold left mouse for power, let go to shoot. A and D dive when you defend   |
-| Basketball              | Aim with the mouse, hold left mouse for power, let go to shoot                                 |
-| Cricket                 | Left mouse swings the bat as the ball reaches you                                              |
-| Badminton, table tennis | Left mouse hits (timing matters), hold A or D to aim                                           |
-| Chess                   | Click or drag a piece, or use the arrow keys and Enter. Right drag turns the view, wheel zooms |
-| Ludo                    | Space or a click on the tray rolls, then click a token. Right drag turns the view, wheel zooms |
-| Book hunt               | Walk along the shelves, E searches the one you face                                            |
-| Quiz, lab puzzle        | 1 to 9 or a click                                                                              |
+| Game                    | Keys                                                                                                       |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Futsal                  | W A S D or arrows move, Shift sprint, hold left mouse to shoot, right mouse pass                           |
+| Penalty shootout        | Aim with the mouse, hold left mouse for power, let go to shoot. A and D or the arrows dive when you defend |
+| Basketball              | Aim with the mouse, hold left mouse for power, let go to shoot                                             |
+| Cricket                 | Left mouse swings the bat as the ball reaches you                                                          |
+| Badminton, table tennis | Left mouse hits (timing matters), hold A or D or an arrow key to aim                                       |
+| Chess                   | Click or drag a piece, or use the arrow keys and Enter. Right drag turns the view, wheel zooms             |
+| Ludo                    | Space or a click on the tray rolls, then click a token. Right drag turns the view, wheel zooms             |
+| Book hunt               | Walk along the shelves, E searches the one you face                                                        |
+| Quiz, lab puzzle        | 1 to 9 or a click                                                                                          |
 
 ## Time and weather
 

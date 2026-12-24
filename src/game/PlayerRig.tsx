@@ -24,6 +24,8 @@ import {
   playerConfigFor,
 } from '../systems/player-controller';
 import type { Vec3 } from '../systems/player-controller';
+import { ArrowTurn } from '../systems/arrow-turn';
+import { keepsKey } from '../ui/arrow-focus';
 import {
   freeFeet,
   FurnitureSwitch,
@@ -81,6 +83,11 @@ const releasePointer = (intentional: { current: boolean }) => {
     void document.exitPointerLock();
   }
 };
+
+/** Turns the body the short way round to a heading. */
+const towards = (from: number, to: number, dt: number) =>
+  from +
+  Math.atan2(Math.sin(to - from), Math.cos(to - from)) * Math.min(1, dt * 12);
 
 const applyGates = (
   colliders: Map<string, RAPIER.Collider>,
@@ -165,6 +172,7 @@ export function PlayerRig() {
   const stepper = useMemo(() => new FixedStepper(1 / 60, 10), []);
   const look = useRef({ yaw: 0, pitch: 0 });
   const bodyYaw = useRef(0);
+  const arrowTurn = useMemo(() => new ArrowTurn(), []);
   const lastFeet = useRef<Vec3>();
   const publishTimer = useRef(0);
   const intentionalUnlock = useRef(false);
@@ -209,6 +217,11 @@ export function PlayerRig() {
   // Overlays take the mouse and switch input to the menu layer; the pause
   // menu and settings also pause game time, restoring it afterwards.
   const minigameActive = useMiniGameStore((s) => Boolean(s.active));
+  // Games that place the player use the arrows themselves (aim, dive, board).
+  const walking = useMiniGameStore((s) => s.active?.freeMovement ?? true);
+  useEffect(() => {
+    input.arrowsTurn = walking && (settings.arrowKeysTurn ?? false);
+  }, [input, walking, settings.arrowKeysTurn]);
   const minigameLast = useMiniGameStore((s) => s.last);
   useEffect(() => {
     if (minigameLast) releasePointer(intentionalUnlock);
@@ -318,24 +331,8 @@ export function PlayerRig() {
   // Keyboard through the layered input map; mouse look under pointer lock.
   useEffect(() => {
     const canvas = gl.domElement;
-    // Ignore keys only while typing into a text-like field; a focused
-    // checkbox or button must not swallow game controls.
-    const typing = (event: Event) => {
-      const target = event.target;
-      if (
-        target instanceof HTMLTextAreaElement ||
-        target instanceof HTMLSelectElement
-      )
-        return true;
-      return (
-        target instanceof HTMLInputElement &&
-        !['checkbox', 'radio', 'button', 'submit', 'range'].includes(
-          target.type,
-        )
-      );
-    };
     const down = (event: KeyboardEvent) => {
-      if (typing(event)) return;
+      if (keepsKey(event)) return;
       const action = input.down(event.code);
       if (action && action !== 'pause') event.preventDefault();
     };
@@ -453,8 +450,15 @@ export function PlayerRig() {
     const steps = stepper.advance(Math.min(delta, 0.25));
     // Keep a jump press pending until a physics step actually runs.
     let jump = steps > 0 && input.consume('jump');
-    const { forward, right } = input.axes();
-    const sprint = input.isHeld('sprint');
+    // In a game that places the player the same keys aim or move a piece.
+    const still = Boolean(game && !game.freeMovement);
+    if (still) jump = false;
+    const axes = input.axes();
+    const forward = still ? 0 : axes.forward,
+      right = still ? 0 : axes.right;
+    const sprint = !still && input.isHeld('sprint');
+    if (app.overlay || current === 'free') arrowTurn.stop();
+    else look.current.yaw += arrowTurn.step(input.turn(), delta);
     // Seated: any movement key (or jump) stands up; otherwise stay put.
     if (tasks.seated && (forward !== 0 || right !== 0 || jump)) {
       standClear(s, tasks.seated.yaw);
@@ -462,14 +466,13 @@ export function PlayerRig() {
       tasks.setSeated(undefined);
       jump = false;
     }
-    const still = Boolean(game && !game.freeMovement);
     if (current !== 'free' && !useTaskStore.getState().seated)
       for (let i = 0; i < steps; i += 1) {
         s.player.step(stepper.dt, {
-          forward: still ? 0 : forward,
-          right: still ? 0 : right,
-          sprint: !still && sprint,
-          jump: !still && jump,
+          forward,
+          right,
+          sprint,
+          jump,
           yaw: look.current.yaw,
         });
         jump = false;
@@ -485,13 +488,10 @@ export function PlayerRig() {
     if (moved > 2) moved = 0;
     lastFeet.current = feet;
     if (moved / Math.max(delta, 1e-3) > 0.3) {
-      const target = Math.atan2(-dx, -dz);
-      const diff = Math.atan2(
-        Math.sin(target - bodyYaw.current),
-        Math.cos(target - bodyYaw.current),
-      );
-      bodyYaw.current += diff * Math.min(1, delta * 12);
+      bodyYaw.current = towards(bodyYaw.current, Math.atan2(-dx, -dz), delta);
     } else if (current === 'first') bodyYaw.current = look.current.yaw;
+    else if (arrowTurn.turning)
+      bodyYaw.current = towards(bodyYaw.current, look.current.yaw, delta);
     const seat = useTaskStore.getState().seated;
     if (seat) bodyYaw.current = seat.yaw;
     const praying = seat?.kind === 'prayer';

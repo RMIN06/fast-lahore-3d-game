@@ -77,7 +77,7 @@ function Notice() {
 }
 
 const KEYS = [
-  ['W A S D', 'walk'],
+  ['W A S D', 'or arrows to walk'],
   ['Shift', 'run'],
   ['E', 'use'],
   ['P', 'phone'],

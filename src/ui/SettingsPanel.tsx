@@ -134,6 +134,19 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           Reset fine-tuning
         </button>
       </details>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={settings.arrowKeysTurn ?? false}
+          onChange={(event) =>
+            setSettings({ arrowKeysTurn: event.target.checked })
+          }
+        />
+        Arrow keys turn
+      </label>
+      <p className="panel__hint">
+        Left and Right arrow then turn you round. A and D still step sideways.
+      </p>
       <ClockChoice name="clock-settings" />
       <p className="panel__hint">
         Lahore time shows the hour, the sun and the crowd of the real campus

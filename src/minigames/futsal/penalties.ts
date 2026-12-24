@@ -471,7 +471,7 @@ export class Penalties implements Session {
       status: `Kick ${round}${round > 5 ? ' (sudden death)' : ''} · ${this.message}`,
       help:
         this.phase === 'their-aim'
-          ? 'A / D dive · Esc exit'
+          ? 'A / D or arrows dive · Esc exit'
           : 'Mouse aims · hold left mouse for power, release to shoot · Esc exit',
       ...(this.charger.value > 0 ? { charge: this.charger.value } : {}),
     };
