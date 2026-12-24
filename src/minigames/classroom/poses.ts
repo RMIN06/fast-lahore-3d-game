@@ -53,7 +53,8 @@ export const playerStance = (): Stance & { tracks: { handR: number[][] } } => ({
     elbowR: [[0, 0.7, -0.6, 0.4]],
     dir: [[0, 0, 0.72, -0.7]],
     face: [[0, 0, 0.7, 0.72]],
-    curl: [[0, 0.4, 0.45]],
+    // Flat behind the phone; more, and a finger comes through it.
+    curl: [[0, 0.4, 0.08]],
   },
 });
 

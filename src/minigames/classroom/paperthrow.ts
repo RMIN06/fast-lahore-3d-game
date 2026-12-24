@@ -488,6 +488,8 @@ export class PaperThrow implements Session {
   // ------------------------------------------------------------ hand and arc
 
   private body(dt: number) {
+    // The result is not hidden behind an arm.
+    this.you.root.visible = this.phase !== 'end';
     const low = this.teacher.facing || this.phase === 'caught';
     this.rise += ((low ? 0 : 1) - this.rise) * ease(low ? 9 : 5, dt);
     const { tracks } = this.pose;

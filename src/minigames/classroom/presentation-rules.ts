@@ -19,7 +19,7 @@ export function beatFor(
 ): Beat {
   return {
     at: 0.5 + random() * 0.32,
-    half: 0.115 - 0.04 * nerves,
+    half: 0.13 - 0.04 * nerves,
     period: 1.95 - slide * 0.13,
   };
 }
@@ -57,7 +57,7 @@ export const mood = (h: Hall) =>
 export function speak(h: Hall, t: Timing): number {
   if (t === 'off') {
     h.missed += 1;
-    h.nerves = clip(h.nerves + 0.13);
+    h.nerves = clip(h.nerves + 0.11);
     return 0;
   }
   const great = t === 'great';
@@ -81,10 +81,10 @@ export function tickHall(
   let bored = 0;
   for (const i of [0, 1, 2] as const) {
     const v = h.interest[i];
-    h.interest[i] = clip(v + (i === zone ? 0.3 * (1.15 - v) : -0.052) * dt);
+    h.interest[i] = clip(v + (i === zone ? 0.3 * (1.15 - v) : -0.042) * dt);
     if (h.interest[i] < 0.3) bored += 1;
   }
-  h.nerves = clip(h.nerves + (breath ? -0.2 : 0.006 + bored * 0.022) * dt);
+  h.nerves = clip(h.nerves + (breath ? -0.2 : 0.006 + bored * 0.014) * dt);
   if (h.nerves < 1) return false;
   h.breaks += 1;
   h.nerves = 0.55;

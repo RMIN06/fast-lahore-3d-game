@@ -310,7 +310,7 @@ export class Presentation implements Session {
     this.stage.sound('ui-error', undefined, 0, 0, 0.8);
     this.stage.talk.say(
       'Saad',
-      'Sir, the projector is gone…',
+      'Yaar, the projector is gone…',
       'right',
       'whisper',
     );

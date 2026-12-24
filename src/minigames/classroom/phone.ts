@@ -22,7 +22,7 @@ const WIDE = 0.074,
   TALL = 0.152;
 const SLAB = 25;
 /** The pile stands above the thumbs. */
-const FLOOR = 120;
+const FLOOR = 212;
 const SIGN = "Bahnschrift, 'DIN Alternate', 'Roboto Condensed', sans-serif";
 
 interface Pop {
