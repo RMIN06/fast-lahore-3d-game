@@ -467,3 +467,8 @@
 - **The age of the picture is not taken off a click.** Players move ahead of a ball they see coming, so on a slow laptop it would reward late clicks, and the same click would count differently at 20 and at 60 pictures per second.
 - **Games that are aimed take the mouse when they start.** If it is free again, for example after the pause menu, the first click only takes it and does not kick. Where the browser refuses the mouse, every click counts.
 - **Mouse speed is a setting** (25 to 300 %), for the view and for aiming.
+## M17 CBD, library, glass doors — 2026-12-25
+
+- **Glass main doors open for whoever is within 3.2 m and never block.** `src/systems/entrance-doors.ts` (state), `src/realism/glass-doors.ts` (one draw call for all of them, none when out of view). The blocks are listed in `swingDoors` of `data/details/interiors.json`; `art/blocks.py` reads the same list and leaves out its fixed leaves there. F Block keeps fixed open leaves until it is added to the list and exported again.
+- **`hallAt` in `campus.json`** keeps the entrance hall of the library behind its old facade, so nothing inside moved when the door did.
+- **The courtyard is not lowered.** Steps go up 39 cm, then a ramp goes down to the road (OPEN_QUESTIONS #79).

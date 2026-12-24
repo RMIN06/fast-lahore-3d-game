@@ -106,10 +106,21 @@
     [38.6, -9.0, 44.4, -2.92],
     [35.6, 16.9, 44.4, 19.2]
   ],
+  "highwaySteps": {
+    "note": "Three steps up from the garden path to the Highway, a short landing, then the paving falls gently to the road (owner, 24 December: 3 stairs from the CBD to the Highway). In reality the road lies higher; here the ground is flat. Sizes are guesses.",
+    "from": 38.6,
+    "half": 3.0,
+    "risers": 3,
+    "rise": 0.13,
+    "tread": 0.34,
+    "landing": 0.6,
+    "ramp": 4.0,
+    "confidence": "estimated"
+  },
   "mouths": [
     {
-      "rect": [38.6, -2.92, 44.5, 2.92],
-      "note": "meets the main road"
+      "rect": [43.88, -2.92, 44.5, 2.92],
+      "note": "meets the main road, at the foot of the ramp of highwaySteps"
     },
     {
       "rect": [33.6, 2.92, 36.2, 16.9],
@@ -120,16 +131,28 @@
   "kerbs": [
     {
       "line": [
-        [38.75, -3.15],
-        [43.7, -3.15],
+        [38.6, -3.15],
+        [43.7, -3.15]
+      ],
+      "h": 0.62
+    },
+    {
+      "line": [
+        [43.7, -3.45],
         [43.7, -8.6]
       ],
       "h": 0.42
     },
     {
       "line": [
-        [38.75, 3.15],
-        [43.7, 3.15],
+        [38.6, 3.15],
+        [43.7, 3.15]
+      ],
+      "h": 0.62
+    },
+    {
+      "line": [
+        [43.7, 3.45],
         [43.7, 8.6]
       ],
       "h": 0.42

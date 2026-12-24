@@ -106,6 +106,8 @@ export const buildingSchema = z.strictObject({
       notes: text.optional(),
     }),
   ),
+  /** Point on the facade behind which the entrance hall lies, where that is not the main entrance. */
+  hallAt: vec2Schema.optional(),
   floors: z.array(floorSchema).min(1),
   // Confidence in the floor count itself (A and E upper floors are unknown).
   floorsConfidence: confidenceSchema.optional(),

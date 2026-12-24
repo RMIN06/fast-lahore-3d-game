@@ -1434,8 +1434,14 @@
     }
   },
   "keep_out": {
-    "note": "Campus x,z outlines where no walkway or shortcut plant may stand: the hall wing of the open cafe with a small margin (data/details/cafe.json, wings).",
+    "note": "Campus x,z outlines where no walkway or shortcut plant may stand: the hall wing of the open cafe with a small margin (data/details/cafe.json, wings); the porch before the library door (data/details/blocks.json, E, portico).",
     "polygons": [
+      [
+        [78.26, 57.9],
+        [81.9, 68.42],
+        [76.33, 70.35],
+        [72.68, 59.83]
+      ],
       [
         [-40.84, 44.91],
         [-29.01, 40.85],

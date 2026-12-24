@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LEAF } from './glass-doors';
 import { BOARD } from '../systems/interior';
 import type { FloorLayout, InteriorLayout, Rect } from '../systems/interior';
 import { boxOf, barOf, finish, PATTERN, RoomMesh } from './rooms-mesh';
@@ -1258,8 +1259,11 @@ function entranceDoor(
     d0 = 0.1,
     d1 = 0.17,
     h = Math.min(o.y1, c.y1 - c.y0) - 0.005;
-  board.box(trim, o.a, o.a + t, 0, h, d0, d1, BLACK, light);
-  board.box(trim, o.b - t, o.b, 0, h, d0, d1, BLACK, light);
+  // Leaves that swing (glass-doors.ts) hang closer together, just inside the opening of the block model.
+  const swings = ROOM_STYLES.swingDoors.blocks.includes(b.layout.buildingId),
+    post = swings ? (o.b - o.a) / 2 - LEAF.width : t;
+  board.box(trim, o.a, o.a + post, 0, h, d0, d1, BLACK, light);
+  board.box(trim, o.b - post, o.b, 0, h, d0, d1, BLACK, light);
   board.box(trim, o.a, o.b, h - t, h, d0, d1, BLACK, light);
   board.box(trim, o.a, o.b, 2.18, 2.24, d0, d1, BLACK, light);
   board.box(trim, o.a, o.b, 0, 0.012, 0, d1, NOSING, light);
@@ -1275,6 +1279,7 @@ function entranceDoor(
     light,
     2,
   );
+  if (swings) return;
   // Open leaves stand along the side walls of the passage. In a very short one they
   // would reach into the hall: there the block model has them folded back outside.
   const leaf = 1.12,
@@ -1313,15 +1318,15 @@ function entranceDoor(
       [0, 0, 0, 0],
       light,
     );
-    // Steel pull handle.
+    // Long steel push handle straight across the leaf.
     board.box(
       trim,
       s1 + (dir > 0 ? 0.02 : -0.085),
       s1 + (dir > 0 ? 0.04 : -0.065),
-      0.8,
-      1.35,
-      from + leaf - 0.11,
-      from + leaf - 0.085,
+      1.06,
+      1.095,
+      from + 0.1,
+      from + leaf - 0.1,
       STEEL,
       light,
     );

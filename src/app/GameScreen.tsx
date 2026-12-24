@@ -7,6 +7,7 @@ import { RealWorld } from '../game/RealWorld';
 import { PlayerRig } from '../game/PlayerRig';
 import { Npcs } from '../game/Npcs';
 import { Fixtures } from '../game/Fixtures';
+import { GlassDoors } from '../game/GlassDoors';
 import { TaskDriver } from '../game/TaskDriver';
 import { MiniGameHost } from '../game/MiniGameHost';
 import { Guide } from '../game/Guide';
@@ -132,6 +133,7 @@ export function GameScreen() {
           {playing && <PlayerRig />}
           <Npcs />
           <Fixtures />
+          <GlassDoors />
           {playing && (
             <>
               <TaskDriver />
