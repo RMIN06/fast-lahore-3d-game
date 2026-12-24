@@ -23,13 +23,18 @@ export const mayStartEarly = (): boolean =>
   !savesData() &&
   !window.matchMedia('(hover: none) and (pointer: coarse)').matches;
 
+/** Movements for special moments (src/realism/acts) are fetched when somebody first makes one. */
+const EARLY = Object.keys(GAME_FILES).filter(
+  (file) => !file.startsWith('world/people/acts-'),
+);
+
 /**
  * Starts the downloads; the returned function stops asking for more (files on
  * their way still arrive). Does nothing in the browser's data-saver mode.
  * @example useEffect(() => (playing ? undefined : warmUp()), [playing]);
  */
 export function warmUp(
-  files: readonly string[] = Object.keys(GAME_FILES),
+  files: readonly string[] = EARLY,
   startAfter = START_AFTER_MS,
 ): () => void {
   if (savesData()) return () => {};

@@ -332,3 +332,8 @@
 ## M16 how people move and pray — 2026-12-24
 
 - **The prayer is still computed per body** (`src/realism/people-prayer.ts`), now with all its parts: raising the hands, a level back in the bow, forehead and nose both on the mat (the lean of the head is solved from the face of each body), sitting on the left foot laid flat with the right one on its toes, the finger, the greeting to both sides. How far thick legs fold is measured from the body. A group shares one clock: everybody begins each movement together, `pace` stretches only how long a body takes for it, at the cost of the wait after it. Whoever comes late raises the hands alone and falls in at the next standing.
+
+## M16 livelier people: the base — 2026-12-24
+
+- **An act is one clip that somebody performs on the spot** (docs/ACTS.md). Four packs (`social`, `cafe`, `study`, `photo`) each have their own files for clips, acts, pickers and things in the hand. A pack is fetched when it is first wanted, never by the title page.
+- **Pickers have no state.** Two people agree on a handshake because both work out the same moment from their ids and the shared clock (`momentOf`), so nothing has to be passed between them.

@@ -1,0 +1,236 @@
+import { Quaternion, Vector3 } from 'three';
+import { describe, expect, test } from 'vitest';
+import { CLIP_NAMES, createPose, mixClip } from './people-clips';
+import type { ClipName, PoseBuffer } from './people-clips';
+import { realClips } from './people-fixture';
+import { applyStyle, buildOf, PLAIN_STYLE, styleOf } from './people-style';
+import type { PersonStyle } from './people-style';
+
+const clips = realClips();
+const { names, parents, joints } = clips.skeleton;
+
+/** Where every bone is and how it is turned, in the space of the shared body. */
+function place(pose: PoseBuffer) {
+  const at = names.map(() => new Vector3());
+  const turn = names.map(() => new Quaternion());
+  names.forEach((_, i) => {
+    turn[i]!.fromArray(pose.rotations, i * 4);
+    const p = parents[i]!;
+    if (p < 0) return;
+    if (i === 1) at[i]!.fromArray(pose.pelvis);
+    else
+      at[i]!.fromArray(joints, i * 3)
+        .sub(new Vector3().fromArray(joints, p * 3))
+        .applyQuaternion(turn[p]!)
+        .add(at[p]!);
+    turn[i]!.premultiply(turn[p]!);
+  });
+  return {
+    at: (name: string) => at[names.indexOf(name)]!,
+    turn: (name: string) => turn[names.indexOf(name)]!,
+  };
+}
+const posed = (
+  name: ClipName,
+  share: number,
+  style: PersonStyle,
+  walks: number,
+  bend = 0,
+) => {
+  const pose = createPose(names.length);
+  const clip = clips.clips[name];
+  mixClip(pose, clip, share * clip.duration, 1);
+  applyStyle(pose, clips, style, 1, walks, bend);
+  return pose;
+};
+
+const PEOPLE: [string, number][] = [
+  ['student_m3', 1.8],
+  ['student_m4', 1.78],
+  ['student_m1', 1.76],
+  ['student_m5', 1.74],
+  ['student_f2', 1.6],
+  ['student_f3', 1.69],
+  ['teacher', 1.73],
+  ['guard', 1.83],
+  ['gardener', 1.66],
+];
+const SEEDS = [0.05, 0.31, 0.5, 0.77, 0.96];
+const everyone = PEOPLE.flatMap(([person, height]) =>
+  SEEDS.map((seed) => ({
+    who: `${person} ${seed}`,
+    style: styleOf(buildOf(person), height, seed),
+  })),
+);
+/** Further than any real person of the game. */
+const EXTREME = {
+  ...PLAIN_STYLE,
+  stride: 1.1,
+  sway: 1.8,
+  arms: 1.3,
+  lean: 0.07,
+  stance: 0.035,
+};
+
+describe('styles', () => {
+  test('thin people are quick, heavy ones slow, tall ones take longer steps, old ones are calm', () => {
+    const mean = (weight: number, height: number, age = 21, calm = false) => {
+      const all = SEEDS.map((s) => styleOf({ weight, age, calm }, height, s));
+      return (key: keyof PersonStyle) =>
+        all.reduce((n, s) => n + s[key], 0) / all.length;
+    };
+    const [thin, average, heavy] = [-1, 0, 1].map((w) => mean(w, 1.72)) as [
+      ReturnType<typeof mean>,
+      ReturnType<typeof mean>,
+      ReturnType<typeof mean>,
+    ];
+    for (const key of ['tempo', 'speed'] as const) {
+      expect(thin(key)).toBeGreaterThan(average(key) + 0.03);
+      expect(heavy(key)).toBeLessThan(average(key) - 0.05);
+    }
+    for (const key of ['sway', 'stance', 'sitting', 'praying'] as const)
+      expect(heavy(key)).toBeGreaterThan(average(key));
+    const tall = mean(0, 1.88);
+    expect(tall('stride')).toBeGreaterThan(average('stride') + 0.03);
+    // Fewer steps: the legs are longer as well, by about a tenth.
+    expect(tall('speed') / tall('stride') / 1.09).toBeLessThan(
+      average('speed') / average('stride') - 0.05,
+    );
+    expect(tall('bow')).toBeGreaterThan(average('bow'));
+    const old = mean(0, 1.72, 66);
+    const guard = mean(0, 1.72, 42, true);
+    for (const calm of [old, guard]) {
+      expect(calm('speed')).toBeLessThan(average('speed'));
+      expect(calm('arms')).toBeLessThan(average('arms'));
+    }
+  });
+
+  test('differences are small, and two people with one body are not the same', () => {
+    for (const { who, style } of everyone) {
+      for (const key of ['tempo', 'stride', 'speed'] as const) {
+        expect(style[key], who).toBeGreaterThan(0.77);
+        expect(style[key], who).toBeLessThan(1.17);
+      }
+      expect(style.praying, who).toBeLessThanOrEqual(1.45);
+      expect(style.sitting, who).toBeLessThanOrEqual(1.6);
+      expect(Math.abs(style.lean), who).toBeLessThan(0.08);
+    }
+    const [a, b] = [0.31, 0.77].map((s) =>
+      styleOf(buildOf('student_m1'), 1.76, s),
+    );
+    expect(a!.stride).not.toBeCloseTo(b!.stride, 3);
+  });
+
+  test('a plain style changes nothing', () => {
+    for (const name of ['Idle', 'Walk', 'Run'] as const) {
+      const before = createPose(names.length);
+      mixClip(before, clips.clips[name], 0.3, 1);
+      const after = createPose(names.length);
+      mixClip(after, clips.clips[name], 0.3, 1);
+      applyStyle(after, clips, PLAIN_STYLE, 1, name === 'Idle' ? 0 : 1);
+      const [a, b] = [place(before), place(after)];
+      for (const bone of names)
+        expect(a.at(bone).distanceTo(b.at(bone)), bone).toBeLessThan(0.004);
+    }
+  });
+});
+
+describe('feet', () => {
+  test.each(['Walk', 'Jog', 'Run'] as const)(
+    'planted feet do not slide: %s',
+    (name) => {
+      const clip = clips.clips[name];
+      const cycle = clip.speed * clip.duration;
+      const STEPS = 60;
+      for (const { who, style } of [
+        ...everyone,
+        { who: 'extreme', style: EXTREME },
+      ]) {
+        const slide = (s: PersonStyle) => {
+          let most = 0;
+          for (const side of ['l', 'r'] as const) {
+            let last: Vector3 | undefined;
+            for (let i = 0; i <= STEPS; i += 1) {
+              const ball = place(posed(name, i / STEPS, s, 1)).at(
+                `ball_${side}`,
+              );
+              // On the ground, walking forward (-z) by the length of this step.
+              const world = ball.clone();
+              world.z -= (i / STEPS) * cycle * s.stride;
+              if (last && ball.y < 0.022)
+                most = Math.max(
+                  most,
+                  Math.hypot(world.x - last.x, world.z - last.z),
+                );
+              last = ball.y < 0.022 ? world : undefined;
+            }
+          }
+          return most;
+        };
+        // Not more than in the recorded clip, but for two millimetres.
+        expect(slide(style), who).toBeLessThan(
+          slide({ ...PLAIN_STYLE }) * Math.max(style.stride, 1) + 0.0025,
+        );
+      }
+    },
+    60_000,
+  );
+
+  test('soles keep their height and direction, knees bend forward, legs keep their length', () => {
+    for (const name of ['Walk', 'Run', 'Idle', 'IdleShift', 'Talk'] as const) {
+      const walks = name === 'Walk' || name === 'Run' ? 1 : 0;
+      for (const { who, style } of [
+        ...everyone,
+        { who: 'extreme', style: EXTREME },
+      ])
+        for (let i = 0; i < 12; i += 1) {
+          const before = place(posed(name, i / 12, { ...PLAIN_STYLE }, walks));
+          const after = place(posed(name, i / 12, style, walks));
+          for (const side of ['l', 'r']) {
+            const [foot, ball, knee, hip] = ['foot', 'ball', 'calf', 'thigh'];
+            expect(
+              Math.abs(
+                after.at(`${ball}_${side}`).y - before.at(`${ball}_${side}`).y,
+              ),
+              `${who} ${name} ${i}`,
+            ).toBeLessThan(0.004);
+            expect(
+              after
+                .turn(`${foot}_${side}`)
+                .angleTo(before.turn(`${foot}_${side}`)),
+            ).toBeLessThan(0.004);
+            const h = after.at(`${hip}_${side}`),
+              a = after.at(`${foot}_${side}`),
+              k = after.at(`${knee}_${side}`);
+            const line = h.clone().lerp(a, (h.y - k.y) / (h.y - a.y));
+            if (h.y - a.y > 0.5) expect(k.z).toBeLessThan(line.z + 0.02);
+          }
+          // Heavier people stand wider, never crossed.
+          expect(after.at('foot_r').x - after.at('foot_l').x).toBeGreaterThan(
+            0.02,
+          );
+        }
+    }
+  });
+
+  test('nothing jumps while a style comes in', () => {
+    for (const name of CLIP_NAMES.filter((n) => /Idle|Walk/.test(n))) {
+      let last = place(posed(name, 0.2, EXTREME, 0));
+      for (let i = 1; i <= 20; i += 1) {
+        const now = place(posed(name, 0.2, EXTREME, i / 20));
+        for (const bone of ['pelvis', 'foot_l', 'foot_r', 'head', 'hand_l'])
+          expect(now.at(bone).distanceTo(last.at(bone))).toBeLessThan(0.01);
+        last = now;
+      }
+    }
+  });
+
+  test('a bend towards somebody shorter keeps the eyes up', () => {
+    const plain = place(posed('Talk', 0.3, { ...PLAIN_STYLE }, 0));
+    const bent = place(posed('Talk', 0.3, { ...PLAIN_STYLE }, 0, 0.1));
+    expect(bent.at('head').z).toBeLessThan(plain.at('head').z - 0.03);
+    expect(bent.at('foot_l').distanceTo(plain.at('foot_l'))).toBeLessThan(
+      0.004,
+    );
+  });
+});
