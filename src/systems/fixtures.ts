@@ -457,16 +457,22 @@ function lab(ctx: Ctx) {
   const shallow = depth < 6.5,
     narrow = width < 8.5;
   // A small lab has its first row right behind the door, so the middle stays free there too.
+  // The smallest still gets two seats on each side: a slimmer aisle, rows closer together.
+  const tiny = shallow && width < 7.2,
+    aisle = shallow && (tiny || (!narrow && width < 9.2)) ? 1 : 1.4;
   const cols =
     narrow && !shallow
       ? centreBlock(width, 1.2, 1)
-      : seatColumns(width, 1.2, 4, { side: shallow && !narrow ? 1.4 : 0.5 });
+      : seatColumns(width, 1.2, 4, {
+          aisle,
+          side: tiny ? 0.35 : shallow && !narrow ? 1.3 : 0.5,
+        });
   let n = 0;
   for (const d of seatRows(
     depth,
-    1.55,
+    tiny ? 1.5 : 1.55,
     shallow ? 1.45 : narrow ? 2.6 : 1.75,
-    shallow ? 1.95 : 3.35,
+    tiny ? 2.1 : shallow ? 1.95 : 3.35,
     9,
   ))
     for (const w of cols)
@@ -477,7 +483,10 @@ function lab(ctx: Ctx) {
   teachingWall(
     ctx,
     shallow
-      ? { d: depth - 1, w: width / 2 - (narrow ? 0.5 : 0.75) }
+      ? {
+          d: depth - (tiny ? 0.92 : 1),
+          w: width / 2 - (narrow ? 0.5 : 0.75),
+        }
       : { d: depth - 1.45, w: Math.min(2.75, width / 2 - 1) },
     !shallow,
   );
