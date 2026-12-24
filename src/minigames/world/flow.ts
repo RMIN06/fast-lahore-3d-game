@@ -114,6 +114,7 @@ export abstract class WorldGame implements Session {
       if (!e && !click) return;
       // A press meant for this page starts nothing else.
       input.consume('jump');
+      input.consume('secondary');
       this.phase = 'play';
       this.begin();
       return;

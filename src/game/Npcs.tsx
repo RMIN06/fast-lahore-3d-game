@@ -222,6 +222,7 @@ export function Npcs() {
     root.visible = !pretend.empty;
     if (pretend.empty) {
       npcFeet.length = 0;
+      walkers.length = 0;
       return;
     }
     const { sim } = world;
