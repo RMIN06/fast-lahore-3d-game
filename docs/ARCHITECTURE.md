@@ -64,7 +64,7 @@ Gameplay data (`tasks.json`, `npcs.json`, `dialogue/`) references campus IDs (an
 - **Interaction:** raycast from camera center + proximity zones -> a prompt (`E`) with a typed action (open door, sit, talk, use, start task).
 - **Tasks:** declarative definitions (`tasks.json`) executed by a small state machine; tasks have start conditions (place, time window), steps and completion events. No rewards, only completion state within a session.
 - **NPCs:** agent = archetype + schedule + current goal. Near the player: full navmesh agents with animation (cap ~60). Far away: abstract state (location + timer) that materializes when the player approaches.
-- **Audio:** ambient zones (outdoor lawn, Highway, cafe, library hush, corridors, masjid area, night crickets), footsteps by surface, positional one-shots, Azaan/Jummah cue near the masjid at Jummah time.
+- **Audio:** ambient zones (outdoor lawn, Highway, cafe, library hush, corridors, masjid area, night crickets), footsteps by surface, positional one-shots. Jummah has a notice and no sound.
 - **Save:** `{ version, profile, position, timeOfDay, settings }` in `localStorage`; versioned migrations.
 
 ## 7. Performance budget

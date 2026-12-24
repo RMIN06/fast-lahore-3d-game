@@ -12,6 +12,7 @@ import { pointInPolygon } from '../systems/campus-geometry';
 import { onStairs, toLocal } from '../systems/interior';
 import { DEFAULT_MIX } from '../systems/save';
 import { holdDuff } from '../systems/duff-control';
+import { quietNow } from '../state/quiet';
 import { loadedCampus } from '../world/campus';
 import { interiorLayouts } from '../world/interiors';
 import { useAppStore } from '../state/app-store';
@@ -25,7 +26,7 @@ import { useWorldStore } from '../state/world-store';
 
 // M12: drives the synthesised audio from the game state: ambience by place
 // and time, footsteps by surface (rules in src/systems/footsteps.ts), the class
-// bell and the Jummah cue (when the Masjid-side gate opens, from campus data),
+// bell and the quiet at Jummah (when the Masjid-side gate opens, from campus data),
 // and the listener position.
 
 /** Which outdoor area kind wins where areas overlap (paths over lawns…). */
@@ -75,6 +76,8 @@ const rank = (kind: string) => {
   const i = AREA_PRIORITY.indexOf(kind);
   return i < 0 ? AREA_PRIORITY.length : i;
 };
+
+audioEngine.quiet = quietNow;
 
 export function AudioDriver() {
   const { camera } = useThree();
@@ -170,17 +173,9 @@ export function AudioDriver() {
     if (s.clock)
       for (const cue of cuesBetween(loadedCampus.campus, s.clock, now)) {
         if (cue.cue === 'jummah') {
-          // Heard alone; the phone's duff comes back half a minute later.
+          // No sound of its own: the notice, and half a minute without the duff.
           window.setTimeout(holdDuff('jummah'), 30_000);
-          const gate = loadedCampus.campus.gates.find(
-            (g) => g.id === cue.gateId,
-          );
-          audioEngine.oneShot(
-            'jummah',
-            gate?.position
-              ? [gate.position[0], 4, gate.position[1]]
-              : undefined,
-          );
+          audioEngine.silentNotice();
           useTaskStore
             .getState()
             .notify('Jummah: the Masjid-side gate is open');

@@ -52,8 +52,11 @@ export class LoopPlayer {
     return undefined;
   }
 
-  /** Starts, or goes on with, a loop. False when it cannot. */
-  async play(id: string, volume: number): Promise<boolean> {
+  /**
+   * Starts, or goes on with, a loop. False when it cannot. How loud is asked
+   * when it begins to sound, not before.
+   */
+  async play(id: string, volume: () => number): Promise<boolean> {
     const other = this.loop?.id !== id;
     // Before the turn is taken: `halt` calls off whatever is on its way.
     if (other) this.halt(0.15);
@@ -68,7 +71,7 @@ export class LoopPlayer {
     const d = this.desk();
     if (!this.loop || !d) return false;
     if (this.source) {
-      this.volume(volume);
+      this.volume(volume());
       return true;
     }
     const amp = d.ctx.createGain(),
@@ -76,7 +79,7 @@ export class LoopPlayer {
     source.buffer = this.loop.buffer;
     source.loop = true;
     amp.gain.value = 0;
-    amp.gain.setTargetAtTime(volume, d.ctx.currentTime, 0.08);
+    amp.gain.setTargetAtTime(volume(), d.ctx.currentTime, 0.08);
     source.connect(amp).connect(d.out);
     source.start(0, this.offset);
     this.since = d.ctx.currentTime;

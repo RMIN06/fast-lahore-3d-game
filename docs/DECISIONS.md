@@ -211,9 +211,9 @@
   - Recordings would need a licensed source, which needs owner approval.
   - Synthesis keeps the audio payload at 0 MB (budget 40 MB).
   - Layers: birds (scheduled chirps), crickets (pulsed tone), wind (filtered noise with a slow sweep), chatter and Highway murmur (band-passed noise with uneven swells), library hush, room tone, and court bounces.
-  - One-shots: footsteps per surface, kicks, swings, ball impacts, doors (creak and thunk), UI clicks, the class bell, and the Jummah chime.
+  - One-shots: footsteps per surface, kicks, swings, ball impacts, doors (creak and thunk), UI clicks, and the class bell.
 - **Pure logic, thin engine.** `src/systems/audio.ts` decides the mix (place × time of day × campus activity), the footstep surface and the cue events, and is unit tested. `src/world/audio-engine.ts` only renders.
-- **The Jummah cue follows the data.** It fires when the Masjid-side gate's `opens` rule in campus.json opens it (Fridays 12:45), as a gentle three-tone chime with a notice.
+- **The Jummah cue follows the data.** It fires when the Masjid-side gate's `opens` rule in campus.json opens it (Fridays 12:45): a notice on the screen and half a minute without the duff, no sound (the three-tone chime of M12 was taken out on 24 December 2026, see M16).
   - A real Azaan would need a recording used with permission; synthesising a voice was rejected as inappropriate (OPEN_QUESTIONS #51).
 - **The class bell rings at each timetable slot start** (placeholder slots, OPEN_QUESTIONS #18) on teaching days.
 - **Footsteps follow the ground.** The surface comes from the area underneath (grass/turf, paving/concrete, asphalt, clay), or indoors from the room (tile, the library's carpet), and stair shafts sound as stairs. A step plays per stride walked on the ground.
@@ -332,5 +332,6 @@
 ## M16 no music — 2026-12-24
 
 - **The owner's rule: no instrumental music in the game and no option for it; only the duff is allowed.** `src/systems/sound-rule.test.ts` lists every allowed sound and fails when a tune, scale or instrument comes back.
-- What a sound may be: a real thing (whistle, bicycle bell, class bell, birds), a voice or clap, one short click or knock, or a plain frame drum without bells (`src/world/audio-synth-duff.ts`). The Jummah cue at the Masjid-side gate stays as it was.
+- What a sound may be: a real thing (whistle, bicycle bell, class bell, birds), a voice or clap, one short click or knock, or a plain frame drum without bells (`src/world/audio-synth-duff.ts`). The three-tone chime at the Masjid-side gate is gone as well: Jummah has a notice and quiet, and nothing in its place.
+- **No duff where people pray, over the Quran or while Jummah begins** (`src/state/quiet.ts`): rhythms and the radio are silent, and a soft click takes the place of strokes for won and lost.
 - Settings that no longer exist fall away when a save is read, so older saves still load.

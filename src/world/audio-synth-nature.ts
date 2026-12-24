@@ -203,7 +203,7 @@ export function crow(sr: number, r: Rng): Buf {
   return high(out, sr, 380);
 }
 
-/** Red-vented bulbul: a quick, cheerful whistled phrase. */
+/** Red-vented bulbul: a quick, cheerful phrase. */
 export function bulbul(sr: number, r: Rng): Buf {
   const out = buf(seconds(sr, 1.5));
   const f = range(r, 2050, 2500);

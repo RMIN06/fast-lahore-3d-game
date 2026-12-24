@@ -22,8 +22,7 @@ import { GROUPS, namesOf, SURFACES } from './audio-library';
 //
 // "Outside" goes through one filter per bus that walls close when you go in.
 
-export type OneShot =
-  'kick' | 'impact' | 'door' | 'bell' | 'jummah' | 'click' | 'swing';
+export type OneShot = 'kick' | 'impact' | 'door' | 'bell' | 'click' | 'swing';
 export type Vec3 = [number, number, number];
 
 export interface Volumes {
@@ -71,6 +70,7 @@ export interface PlayOptions {
 
 /** Decides what is heard; the campus one is src/world/audio-director.ts. */
 export interface Director {
+  silentNotice(): void;
   tick(now: number): void;
   surface(surface: Surface): Surface;
   /** True when the director plays this one itself. */
@@ -105,7 +105,6 @@ const RANGES: readonly [RegExp, number, number][] = [
   [/^whistle/, 9, 260],
   [/^applause/, 6, 140],
   [/^bell/, 9, 210],
-  [/^jummah/, 22, 380],
   [/^(piece|token|dice)-/, 1.2, 16],
   [/^(marker|cough|paper)-/, 3, 40],
   [/^whisper/, 1.4, 14],
@@ -127,10 +126,13 @@ const rangeOf = (name: string) => {
 };
 
 /** Sounds at the player's ear, on the interface volume. */
+/** Sounds with strokes of the duff; a soft click takes their place in a quiet spot. */
+export const DUFF =
+  /^(duff-|rhythm-|go-start$|checkpoint$|well-done$|too-bad$)/;
 const INTERFACE = /^(ui|phone|map|talk)-|^notice$|^your-turn$/;
 /** Sounds where `strength` also makes the hit brighter. */
 const STEADY =
-  /^(ui|phone|map|talk|whistle|bell|jummah|notice|your-turn|call-|clap-|go-|checkpoint|well-done|too-bad|power-|duff-)/;
+  /^(ui|phone|map|talk|whistle|bell|notice|your-turn|call-|clap-|go-|checkpoint|well-done|too-bad|power-|duff-)/;
 
 /** Overall loudness of each group on the way out (see reference/shots/sound). */
 const DESK = { ambience: 2.4, effects: 1.7, steps: 1.7, ui: 1.7, echo: 1 };
@@ -532,9 +534,14 @@ export class AudioEngine {
   oneShot(kind: OneShot, at?: Vec3) {
     if (!this.out) return;
     this.stats.oneShots += 1;
-    if (kind === 'bell' || kind === 'jummah') this.stats.lastCue = kind;
+    if (kind === 'bell') this.stats.lastCue = kind;
     if (this.director?.oneShot(kind, at)) return;
     this.sound(SAME[kind], at ? { at } : {});
+  }
+
+  /** The notice of this moment is only seen, not heard. */
+  silentNotice() {
+    this.director?.silentNotice();
   }
 
   /** A sound of the game's own API (src/systems/audio-events.ts). */
@@ -557,8 +564,18 @@ export class AudioEngine {
     });
   }
 
+  /** True where people pray and while Jummah begins: no duff then. */
+  quiet: () => boolean = () => false;
+
   /** Play one take of a library sound. False when it cannot (yet). */
   play(name: string, o: PlayOptions = {}): boolean {
+    if (DUFF.test(name) && this.quiet())
+      return this.play('ui-click', {
+        bus: 'ui',
+        vital: true,
+        delay: o.delay ?? 0,
+        gain: 0.5,
+      });
     const ctx = this.out;
     if (!ctx || !this.buses || !this.bank) return false;
     const takes = this.takes(name);
@@ -902,7 +919,6 @@ const SAME: Record<OneShot, SoundId> = {
   impact: 'ball-bounce',
   door: 'door-open',
   bell: 'bell',
-  jummah: 'jummah',
   click: 'ui-click',
   swing: 'swing',
 };

@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { rhythmOf, useDuffStore } from '../state/duff-store';
 import { beatsOf, lengthOf, RHYTHMS, STROKES } from './duff';
 import {
@@ -71,4 +71,14 @@ test('stop reaches the player', () => {
   off();
   stopDuff();
   expect(stopped).toBe(1);
+});
+
+test('a rhythm that does not arrive says so and is off', async () => {
+  // There is no sound machine in a unit test.
+  useDuffStore.getState().play();
+  await vi.waitFor(() => expect(useDuffStore.getState().busy).toBe(false));
+  expect(useDuffStore.getState()).toMatchObject({ on: false, failed: true });
+  // Asked again, or stopped, it is forgotten.
+  useDuffStore.getState().stop();
+  expect(useDuffStore.getState().failed).toBe(false);
 });

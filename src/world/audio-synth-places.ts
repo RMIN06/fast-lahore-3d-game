@@ -4,7 +4,6 @@ import {
   blur,
   buf,
   burst,
-  db,
   drift,
   grains,
   high,
@@ -65,7 +64,7 @@ export function murmur(
     while (t < end) {
       // One breath group of syllables, then a pause to listen.
       const syllables = 4 + Math.floor(r() * 11);
-      const tune = range(r, 0.9, 1.15);
+      const pitch = range(r, 0.9, 1.15);
       for (let s = 0; s < syllables && t < end; s += 1) {
         const len = range(r, 0.09, 0.24);
         const m = seconds(sr, len);
@@ -74,7 +73,10 @@ export function murmur(
         const x = buf(m);
         let ph = r();
         const step =
-          (f0 * tune * (1.12 - (0.28 * s) / syllables) * range(r, 0.95, 1.06)) /
+          (f0 *
+            pitch *
+            (1.12 - (0.28 * s) / syllables) *
+            range(r, 0.95, 1.06)) /
           sr;
         let lp = 0;
         for (let i = 0; i < m; i += 1) {
@@ -813,7 +815,7 @@ export function doorClose(sr: number, r: Rng): Buf {
   return out;
 }
 
-// ---- bell and chime ----
+// ---- bell ----
 
 /** Electric school bell: a small hammer on a steel gong, 13 times a second. */
 export function classBell(sr: number, r: Rng): Buf {
@@ -833,37 +835,6 @@ export function classBell(sr: number, r: Rng): Buf {
     t += 1 / range(r, 12.6, 13.6);
   }
   run(out, biquad('shelf', sr, 5000, 0.7, -8));
-  return out;
-}
-
-/** The Jummah chime: three calm tones of a long metal tube. Not a voice. */
-export function jummahChime(sr: number, r: Rng): Buf {
-  const out = buf(seconds(sr, 8.5));
-  [392, 330, 294].forEach((f, i) => {
-    const at = 0.01 + i * 1.35;
-    const g = db(-1.5 * i);
-    // Pairs a fraction of a hertz apart give a tube its slow shimmer.
-    for (const [k, level, t60] of [
-      [0.5, 0.18, 5],
-      [1, 1, 5.2],
-      [2.01, 0.42, 3.4],
-      [2.76, 0.2, 2],
-      [3.76, 0.13, 1.3],
-      [5.4, 0.06, 0.7],
-    ] as const)
-      strike(
-        out,
-        sr,
-        at,
-        [
-          [f * k - 0.22, level * 0.55, t60],
-          [f * k + 0.24, level * 0.45, t60 * 0.94],
-        ],
-        g,
-        0.0045,
-      );
-    burst(out, sr, r, at, 0.03, 'band', 900, 0.7, 0.04, 0.003);
-  });
   return out;
 }
 

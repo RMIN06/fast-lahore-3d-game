@@ -14,7 +14,7 @@ import type { Beat, Rhythm, Stroke } from '../systems/duff';
 
 // A plain duff: one skin on a wooden frame, no bells and no metal rings. It is the
 // only instrument of the game (owner's rule, docs/DECISIONS.md), always the
-// same drum with three strokes and no tuning, so it can never play a tune.
+// same drum with three strokes and always the same pitch.
 
 /** The skin: ratios of a round membrane over its lowest tone. */
 const SKIN = 94;

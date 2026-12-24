@@ -104,7 +104,7 @@ interface Syllable {
   t: number;
   long: number;
   /** Pitch at the start, middle and end, times the voice. */
-  tune: readonly [number, number, number];
+  pitch: readonly [number, number, number];
   /** Loudness, and how much hiss it starts with. */
   loud?: number;
   hiss?: number;
@@ -127,7 +127,7 @@ function call(
       soft = 0;
     for (let i = 0; i < n; i += 1) {
       const k = i / n;
-      const [p0, p1, p2] = s.tune;
+      const [p0, p1, p2] = s.pitch;
       const pitch =
         k < 0.4
           ? p0 + ((p1 - p0) * k) / 0.4
@@ -190,14 +190,14 @@ function call(
 /** The friend: "O-ye! I-dhar!", rising at the end. */
 export const callFriend = (sr: number, r: Rng): Buf =>
   call(sr, r, range(r, 172, 180), 1.04, [
-    { from: V.o, to: V.o, t: 0.01, long: 0.2, tune: [1, 1.12, 1.18] },
-    { from: V.i, to: V.e, t: 0.2, long: 0.42, tune: [1.3, 1.5, 1.34] },
+    { from: V.o, to: V.o, t: 0.01, long: 0.2, pitch: [1, 1.12, 1.18] },
+    { from: V.i, to: V.e, t: 0.2, long: 0.42, pitch: [1.3, 1.5, 1.34] },
     {
       from: V.i,
       to: V.i,
       t: 0.86,
       long: 0.14,
-      tune: [1.15, 1.2, 1.2],
+      pitch: [1.15, 1.2, 1.2],
       loud: 0.85,
     },
     {
@@ -205,20 +205,20 @@ export const callFriend = (sr: number, r: Rng): Buf =>
       to: V.aa,
       t: 1.02,
       long: 0.4,
-      tune: [1.3, 1.58, 1.7],
+      pitch: [1.3, 1.58, 1.7],
       hiss: 1,
     },
   ]);
 /** Others: a deeper "Haan? Kaun?", a seller with a long call, somebody who calls a cat. */
 export const callDeep = (sr: number, r: Rng): Buf =>
   call(sr, r, range(r, 104, 112), 0.94, [
-    { from: V.a, to: V.aa, t: 0.02, long: 0.38, tune: [1.1, 1.3, 1], hiss: 1 },
+    { from: V.a, to: V.aa, t: 0.02, long: 0.38, pitch: [1.1, 1.3, 1], hiss: 1 },
     {
       from: V.a,
       to: V.u,
       t: 0.72,
       long: 0.44,
-      tune: [1.15, 1.25, 1.02],
+      pitch: [1.15, 1.25, 1.02],
       hiss: 0.6,
     },
   ]);
@@ -229,25 +229,25 @@ export const callSeller = (sr: number, r: Rng): Buf =>
       to: V.a,
       t: 0.02,
       long: 0.22,
-      tune: [1.2, 1.22, 1.2],
+      pitch: [1.2, 1.22, 1.2],
       hiss: 1.4,
     },
-    { from: V.a, to: V.i, t: 0.24, long: 0.3, tune: [1.5, 1.5, 1.48] },
+    { from: V.a, to: V.i, t: 0.24, long: 0.3, pitch: [1.5, 1.5, 1.48] },
     {
       from: V.a,
       to: V.a,
       t: 0.62,
       long: 0.22,
-      tune: [1.2, 1.2, 1.2],
+      pitch: [1.2, 1.2, 1.2],
       hiss: 1.4,
     },
-    { from: V.a, to: V.i, t: 0.84, long: 0.6, tune: [1.12, 1.02, 0.98] },
+    { from: V.a, to: V.i, t: 0.84, long: 0.6, pitch: [1.12, 1.02, 0.98] },
   ]);
 export const callHigh = (sr: number, r: Rng): Buf =>
   call(sr, r, range(r, 232, 244), 1.14, [
-    { from: V.u, to: V.u, t: 0.02, long: 0.16, tune: [1, 1.02, 1] },
-    { from: V.u, to: V.i, t: 0.24, long: 0.16, tune: [1.02, 1.04, 1] },
-    { from: V.a, to: V.o, t: 0.5, long: 0.5, tune: [1.26, 1.2, 0.92] },
+    { from: V.u, to: V.u, t: 0.02, long: 0.16, pitch: [1, 1.02, 1] },
+    { from: V.u, to: V.i, t: 0.24, long: 0.16, pitch: [1.02, 1.04, 1] },
+    { from: V.a, to: V.o, t: 0.5, long: 0.5, pitch: [1.26, 1.2, 0.92] },
   ]);
 /** Reply of the player, close by. */
 export const callYou = (sr: number, r: Rng): Buf =>
@@ -257,10 +257,10 @@ export const callYou = (sr: number, r: Rng): Buf =>
       to: V.o,
       t: 0.01,
       long: 0.2,
-      tune: [1.05, 1.15, 1.2],
+      pitch: [1.05, 1.15, 1.2],
       hiss: 0.5,
     },
-    { from: V.o, to: V.e, t: 0.2, long: 0.44, tune: [1.3, 1.42, 1.2] },
+    { from: V.o, to: V.e, t: 0.2, long: 0.44, pitch: [1.3, 1.42, 1.2] },
   ]);
 
 // ---- kites ----

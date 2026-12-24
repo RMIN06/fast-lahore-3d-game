@@ -43,7 +43,7 @@ Controls live in one table in `src/systems/input-map.ts`, layered by context (ex
 - Sunrise, sunset and the height of the sun are those of Lahore on today's date. Dusk/dawn transitions, stars/moon at night.
 - Lights: lamp posts, corridor lights and window glow switch on at dusk; interiors keep consistent artificial lighting.
 - Weekdays matter: Monday-Friday classes; Saturday light activity; Sunday campus quiet (guards only).
-- **Jummah:** Fridays around 13:10 (per the campus map) the gate by the Masjid opens, the Azaan plays, and NPCs flow toward the Masjid. They reach the gate after it opens and are back before it closes; on the fast day they eat afterwards. At other times that gate is closed.
+- **Jummah:** Fridays around 13:10 (per the campus map) the gate by the Masjid opens, a notice says so without a sound, and NPCs flow toward the Masjid. They reach the gate after it opens and are back before it closes; on the fast day they eat afterwards. At other times that gate is closed.
 - Night: very few NPCs (guards, a few late students), cafes closed.
 
 ## 5. HUD and phone
@@ -104,7 +104,7 @@ Each mini-game is an isolated module under `src/minigames/<name>/` with a start/
 ## 9. Audio
 - Ambient layers by zone and time (birds in the day, crickets at night, Highway foot traffic, cafe chatter, library hush, corridor reverb, court sounds, ball impacts).
 - Footsteps by surface (grass, paving, tile, stairs, carpet).
-- Azaan/Jummah cue; class bell; door sounds; UI sounds.
+- Class bell; door sounds; UI sounds.
 - **No instrumental music** (owner, 24 December 2026): no tunes, notes or instruments anywhere, and no option for them. The only exception is a plain duff: four calm rhythms in the phone app "Duff" (off until started, silent for Quran, prayer and Jummah), some of the pauses of the campus radio, and strokes when something is won or lost. Everything else is the sound of a real thing, a voice, a clap, a click or a knock. `src/systems/sound-rule.test.ts` holds the list.
 - Sources: CC0/own recordings, plus procedural Web Audio for wind/room tone. The owner can record real campus ambience on a phone for authenticity; see ASSET_PIPELINE.
 

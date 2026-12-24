@@ -137,8 +137,8 @@ export function footstepSurface(place: AudioPlace): Surface {
 export type CueId = 'jummah' | 'bell';
 
 /**
- * Cue events between two clock readings (same or next day): the Jummah cue
- * when the Masjid-side gate opens (its `opens` rule in campus.json), and the
+ * Cue events between two clock readings (same or next day): Jummah when the
+ * Masjid-side gate opens (its `opens` rule in campus.json; no sound), and the
  * class bell at each slot start on teaching days.
  */
 export function cuesBetween(

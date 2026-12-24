@@ -221,7 +221,6 @@ const HALF = { half: true };
   add('too-bad', once(-29, 2, duff.tooBad, { out: 0.1 }));
   add('checkpoint', once(-29, 3, duff.checkpoint, { out: 0.1 }));
   add('bell', once(-25, 1, places.classBell, { out: 0.4, half: true }));
-  add('jummah', once(-25, 1, places.jummahChime, { out: 1, half: true }));
 }
 {
   const add = within('street');

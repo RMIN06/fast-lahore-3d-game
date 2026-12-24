@@ -1,10 +1,8 @@
 import { audioEngine } from '../../state/audio-store';
 import { useDuffStore } from '../../state/duff-store';
-import { usePlayerStore } from '../../state/player-store';
-import { useWorldStore } from '../../state/world-store';
+import { quietNow } from '../../state/quiet';
 import { duffLevel, onDuffLevel, onStopDuff } from '../../systems/duff-control';
 import { LoopPlayer } from '../../world/loop-player';
-import { isPrayerPlace } from '../../world/quiet-places';
 import { BREAKS } from './breaks';
 import type { Break } from './breaks';
 
@@ -16,11 +14,6 @@ import type { Break } from './breaks';
 const EVERY = 250;
 
 type Listener = () => void;
-
-const praying = () => {
-  const [x, , z] = usePlayerStore.getState().position;
-  return isPrayerPlace(useWorldStore.getState().location.spaceId, x, z);
-};
 
 class RadioPlayer {
   playing: string | undefined;
@@ -38,20 +31,29 @@ class RadioPlayer {
     this.listeners.forEach((fn) => fn());
   }
 
-  /** Begins a break; it goes round until something else is asked for. */
-  play(id: string): void {
+  /** Has every break worked out before it is asked for. */
+  prepare(): void {
+    for (const b of BREAKS) audioEngine.takes(b.loop);
+  }
+
+  /**
+   * Begins a break; it goes round until something else is asked for. False
+   * where people pray and while the duff is held: then it stays silent.
+   */
+  play(id: string): boolean {
     const what = BREAKS.find((b) => b.id === id);
-    if (!what) return;
     this.stop();
+    if (!what || quietNow()) return false;
     this.playing = id;
     this.tell();
     // Without sound in this browser the show goes on all the same.
-    void this.loop.play(what.loop, what.gain * this.level);
+    void this.loop.play(what.loop, () => what.gain * this.level);
     this.next = 0.6;
     this.timer = setInterval(() => {
-      if (praying()) this.stop();
+      if (quietNow()) this.stop();
       else if (what.singles) this.single(what.singles);
     }, EVERY);
+    return true;
   }
 
   /** A cup, a bird: now and then, somewhere to the left or right. */

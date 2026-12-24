@@ -51,7 +51,6 @@ export const SOUNDS = {
   'door-open': 'room door opens: handle, hinge',
   'door-close': 'room door shuts: swing, thud, latch',
   bell: 'electric class bell',
-  jummah: 'gentle three-tone chime when the Masjid-side gate opens',
   // Phone, menus, conversation
   'ui-click': 'button pressed',
   'ui-toggle': 'switch, checkbox, tab or slider step',

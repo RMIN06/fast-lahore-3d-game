@@ -1,7 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { SOUND_NAMES } from '../world/audio-library';
+import { SOUNDS as MYSTERY } from '../mystery/sounds';
+import type { Sound } from '../mystery/sounds';
+import { buf, high, strike } from '../world/audio-dsp';
+import type { Buf } from '../world/audio-dsp';
+import { recipeOf, render, SOUND_NAMES } from '../world/audio-library';
 import { DEFAULT_AVATAR as AVATAR, parseSave } from './save';
 import { SOUNDS } from './audio-events';
 
@@ -15,7 +19,6 @@ const ALLOWED: Record<string, RegExp> = {
   'doors, furniture, things':
     /^door-(open|close)$|^(page|book|keys|creak|chair|keyring|bin|rattle|breaker|sparks|shutter|reel|tray|cup|spoon|plates)$|^map-(open|close)$|^line-(rub|cut)$|^kite-flutter$|^power-(up|down)$/,
   'bells and whistles of real things': /^bell$|^whistle(-long)?$/,
-  'the cue at the Masjid-side gate, which stays as it is': /^jummah$/,
   'weather, water, air':
     /^(air|leaves|rain|room-rain|thunder|fountain|jets|puddle)$/,
   'rooms and machines': /^(room|corridor|hush|fans|ceiling-fan|ac|sizzle)$/,
@@ -54,7 +57,7 @@ const code = filesIn('src', /\.tsx?$/).filter((f) => !/\.test\.ts$/.test(f));
 
 describe('nothing in the game plays or offers music', () => {
   const WORDS =
-    /\b(musi[ck]\w*|songs?|sings?|singing|melod\w+|chords?|lo-?fi|playlists?|jingles?|dhols?|dholak|tablas?|guitars?|pianos?|flutes?|violins?|sitars?|harmoniums?|qawwali\w*|concerts?|orchestra\w*|drum ?kits?|drummers?|midi|arpeggio\w*|♪)\b|[♪♫🎵🎶🎸🎹🥁🎤]/iu;
+    /\b(musi[ck]\w*|songs?|sings?|singing|melod\w+|chords?|lo-?fi|playlists?|jingles?|dhols?|dholak|tablas?|guitars?|pianos?|flutes?|violins?|sitars?|harmoniums?|qawwali\w*|(?<!fine-)tun(?:es?|ed|ing)|whistled|concerts?|orchestra\w*|drum ?kits?|drummers?|midi|arpeggio\w*|♪)\b|[♪♫🎵🎶🎸🎹🥁🎤]/iu;
   /** Birds pay with songs, and a fridge knows none. */
   const FINE = [
     'My tenants pay with songs.',
@@ -93,6 +96,24 @@ describe('nothing in the game plays or offers music', () => {
     }
   });
 
+  test('no list of numbers in the sound code is a row of notes', () => {
+    /** In tune with a piano within a tenth of a semitone. */
+    const note = (hz: number) => {
+      const n = 12 * Math.log2(hz / 440);
+      return hz >= 110 && hz <= 2100 && Math.abs(n - Math.round(n)) < 0.1;
+    };
+    const rows = (text: string) =>
+      [...text.matchAll(/\[((?:\s*\d+(?:\.\d+)?\s*,?)+)\]/g)]
+        .map((m) => m[1]!.split(',').map(Number).filter(Boolean))
+        .filter((row) => row.length > 2 && row.every(note));
+    // The chime that was here, and a fanfare: both would be found.
+    expect(rows('[392, 330, 294].forEach(')).toHaveLength(1);
+    expect(rows('[523.3, 659.3, 784, 1046.5]')).toHaveLength(1);
+    const sound = code.filter((f) => /audio|sound|duff|loop-player/.test(f));
+    expect(sound.length).toBeGreaterThan(10);
+    for (const f of sound) expect(rows(readFileSync(f, 'utf8')), f).toEqual([]);
+  });
+
   test('only recordings of steps and voices are shipped', () => {
     const recordings = filesIn(
       'public',
@@ -100,6 +121,95 @@ describe('nothing in the game plays or offers music', () => {
     );
     for (const f of recordings)
       expect(f).toMatch(/^public\/audio\/(footsteps|voices)/);
+  });
+});
+
+describe('clicks, knocks and the duff hold no notes', () => {
+  const RATE = 12_000;
+  /**
+   * The longest time (s) a sound keeps one steady pitch above the skin of the
+   * duff: about nothing for a click, a knock or a stroke, long for a note.
+   */
+  const rings = (x: Buf): number => {
+    // Twice, so that the deep skin (94 to 250 Hz) is really gone.
+    const y = high(high(x.slice(), RATE, 420, 0.7), RATE, 420, 0.7);
+    const size = RATE * 0.05,
+      hop = RATE * 0.0125;
+    const power = (from: number, lag: number) => {
+      let sum = 0;
+      for (let i = 0; i < size; i += 1)
+        sum += y[from + i]! * y[from + i + lag]!;
+      return sum;
+    };
+    const top = Math.max(
+      ...Array.from({ length: Math.floor(y.length / hop) }, (_, k) =>
+        k * hop + size < y.length ? power(k * hop, 0) : 0,
+      ),
+    );
+    let run = 0,
+      best = 0;
+    // Lags of 8 to 14 ms: a hiss has forgotten itself by then, a note has not.
+    const from = Math.round(RATE * 0.008),
+      to = Math.round(RATE * 0.014);
+    for (let at = 0; at + size + to < y.length; at += hop) {
+      const here = power(at, 0);
+      let alike = 0;
+      if (here > top * 0.003)
+        for (let lag = from; lag <= to; lag += 1)
+          alike = Math.max(
+            alike,
+            power(at, lag) / Math.sqrt(here * power(at + lag, 0)),
+          );
+      run = alike > 0.93 ? run + 1 : 0;
+      best = Math.max(best, run);
+    }
+    return best * 0.0125;
+  };
+  const LONGEST = 0.1,
+    NOTE = 0.15;
+
+  test('the measure finds notes: the old fanfare, a flute, a bell tune', () => {
+    const tune = (notes: readonly number[], t60: number) => {
+      const out = buf(RATE * 2);
+      notes.forEach((f, i) =>
+        strike(out, RATE, 0.01 + i * 0.15, [[f, 1, t60]], 0.8, 0.004),
+      );
+      return out;
+    };
+    expect(rings(tune([523.3, 659.3, 784, 1046.5], 0.5))).toBeGreaterThan(NOTE);
+    expect(rings(tune([587.3, 880], 0.4))).toBeGreaterThan(NOTE);
+    expect(rings(tune([1318.5], 0.4))).toBeGreaterThan(NOTE);
+  });
+
+  const plain = SOUND_NAMES.filter(
+    (name) =>
+      (ALLOWED['clicks and knocks']!.test(name) ||
+        ALLOWED['the duff']!.test(name)) &&
+      name !== 'phone-buzz', // a motor, one low hum
+  );
+  test.each(plain)('%s', (name) => {
+    const { takes, half } = recipeOf(name)!;
+    for (let take = 0; take < takes; take += 1)
+      for (const x of render(name, take, half ? RATE * 2 : RATE).channels)
+        expect(rings(x)).toBeLessThan(LONGEST);
+  });
+
+  test("the mystery's own sounds: a known list, never two notes", () => {
+    expect(Object.keys(MYSTERY).sort()).toEqual(
+      'buzz found glint hollow item knock locked mew open purr shutter write wheel wrong'
+        .split(' ')
+        .sort(),
+    );
+    for (const [id, sound] of Object.entries<Sound>(MYSTERY)) {
+      const steady = (sound.notes ?? []).filter((n) => !n.to && n.f > 250);
+      expect(steady.length, id).toBeLessThan(2);
+    }
+  });
+
+  test('the games on the phone have one tone only, a dull thud', () => {
+    const text = readFileSync('src/ui/phone/sound.ts', 'utf8');
+    expect(text.match(/createOscillator/g)).toHaveLength(1);
+    expect(text).toContain('osc.frequency.setValueAtTime(150, t)');
   });
 });
 

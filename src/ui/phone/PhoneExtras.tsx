@@ -15,7 +15,7 @@ import type { Moment } from '../../systems/class-chat';
 import { duckDuff, holdDuff, stopDuff } from '../../systems/duff-control';
 import { PRAYERS, prayerTimes } from '../../systems/prayer-times';
 import { placeName } from '../../world/places';
-import { isPrayerPlace } from '../../world/quiet-places';
+import { inPrayerPlace } from '../../state/quiet';
 import { CameraView } from './CameraView';
 import { FAITH_APPS } from './built-in';
 
@@ -50,10 +50,6 @@ function moment(): Moment {
       : placeName(x, z),
   };
 }
-const praying = () => {
-  const [x, , z] = usePlayerStore.getState().position;
-  return isPrayerPlace(useWorldStore.getState().location.spaceId, x, z);
-};
 
 /** Minutes the duff stays soft after the time of a prayer has begun. */
 const PRAYER_MINUTES = 15;
@@ -75,7 +71,7 @@ function useChatDriver() {
         (overlay === 'phone' && FAITH_APPS.includes(app ?? '')) ||
         useMiniGameStore.getState().active ||
         useCameraStore.getState().up ||
-        praying()
+        inPrayerPlace()
       )
         return;
       useChatStore.getState().look(moment());
@@ -103,7 +99,7 @@ function useDuffManners() {
         louder();
         louder = undefined;
       }
-      const here = praying();
+      const here = inPrayerPlace();
       if (here && !release) release = holdDuff('prayer');
       else if (!here && release) {
         release();

@@ -103,7 +103,7 @@ Items 1, 2 and 28–30 are now answered by imagery: orientation is a 180° rotat
 
 ## M12 audio — 2026-11-29
 
-51. **Azaan and campus sounds.** At Jummah the game plays a gentle synthesised chime when the Masjid-side gate opens; it is not an Azaan. Can the owner provide a recording of the Azaan (and the class bell, campus ambience) that may be used, or should the chime stay? Is the Jummah opening time (12:45 in campus.json) right?
+51. **Azaan and campus sounds.** At Jummah the game shows a notice when the Masjid-side gate opens and plays no sound (the chime was a tune and was taken out on 24 December 2026). There is no Azaan in the game. Does the owner want one, and can they provide a recording that may be used (also of the class bell and campus ambience)? Is the Jummah opening time (12:45 in campus.json) right?
 
 ## M13 realism pass — 2026-11-29
 

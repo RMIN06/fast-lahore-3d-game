@@ -35,8 +35,13 @@ export default function RadioApp({ close }: PhoneAppProps) {
                   else {
                     stopDuff(); // one at a time
                     radio.duck(1);
-                    radio.play(p.id);
-                    setCard((n) => n + 1);
+                    const plays = radio.play(p.id);
+                    setWhy(
+                      plays
+                        ? undefined
+                        : 'The radio is silent where people pray, and for a moment when Jummah begins.',
+                    );
+                    if (plays) setCard((n) => n + 1);
                   }
                 }}
               >

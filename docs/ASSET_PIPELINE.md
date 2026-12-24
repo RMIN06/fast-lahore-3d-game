@@ -27,7 +27,7 @@ Tileable PBR sets (brick, marble, floor tile, grass, asphalt, paving, concrete, 
 - Until delivered, M4-M7 use a capsule placeholder with the correct height.
 
 ## 6. Audio
-- Ambient loops and one-shots: birds, crickets, footsteps (grass, paving, tile, stairs), doors, cafe chatter, library hush, ball impacts, bell, Azaan/Jummah cue.
+- Ambient loops and one-shots: birds, crickets, footsteps (grass, paving, tile, stairs), doors, cafe chatter, library hush, ball impacts, bell.
 - Sources: CC0 (Freesound CC0 filter, Sonniss GDC bundles are royalty-free), procedural Web Audio for wind and room tone, and real campus recordings by the owner (phone recordings of lawn, Highway, cafe, corridor, courts give the most authentic result).
 - Encode to Ogg/MP3; loop-safe; normalize to -16 LUFS; keep total under 40 MB.
 - Religious audio (Azaan): use properly licensed or own recordings, and treat it respectfully (no looping gimmicks, correct timing).

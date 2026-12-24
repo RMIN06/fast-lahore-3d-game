@@ -33,7 +33,7 @@ Tick each item before a public release. Items marked **owner** need the project 
 - [ ] The licences of the bundled libraries ship in `public/licences.txt` (link on the Credits screen). After a change of the libraries: `npm run build:licences`; the unit test compares it with the installed versions, but a library that is new in the build has to be added to the list in `scripts/build-licences.ts`
 - [ ] No real person, name, number plate, brand, advert or event text can be seen in the game: signs, menus, posters and banners are plain or invented
 - [ ] Nothing from `reference/` is in `public/` or the build (`git ls-files reference` shows only the student map; the build does not import it)
-- [ ] **owner:** Jummah/Azaan cue: a licensed recording, or keep the procedural chime (OPEN_QUESTIONS #51)
+- [ ] **owner:** Jummah has a notice and no sound; does the owner want to add an Azaan recording they may use? (OPEN_QUESTIONS #51)
 
 ## Deployment (Vercel)
 

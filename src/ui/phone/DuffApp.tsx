@@ -31,7 +31,7 @@ function Cover({ rhythm, beats = false }: { rhythm: Rhythm; beats?: boolean }) {
 }
 
 export default function DuffApp() {
-  const { rhythm, on, busy, held, volume } = useDuffStore();
+  const { rhythm, on, busy, held, failed, volume } = useDuffStore();
   const { play, stop, step, setVolume, position } = useDuffStore.getState();
   const now = rhythmOf(rhythm);
   const [at, setAt] = useState(position);
@@ -54,7 +54,9 @@ export default function DuffApp() {
               : 'Silent for a moment'
             : busy
               ? 'Getting it ready…'
-              : now.about}
+              : failed
+                ? 'This rhythm did not start. Press play to try again.'
+                : now.about}
         </p>
         <div className="duff__line" aria-hidden>
           <i style={{ width: `${(at / long) * 100}%` }} />

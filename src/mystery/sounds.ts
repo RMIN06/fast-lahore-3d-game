@@ -18,13 +18,15 @@ type Note = {
 };
 /** A puff of noise through a band: knocks, paper, purring. */
 type Puff = { f: number; q: number; at: number; long: number; gain: number };
-interface Sound {
+export interface Sound {
   notes?: Note[];
   puffs?: Puff[];
+  /** Strokes on a duff (when, how loud); left out where people pray. */
+  duff?: [at: number, gain: number][];
 }
 
-/** One open stroke on a plain duff, and the hand on its skin. */
-const duff = (at: number, gain: number): Note[] => [
+/** An open stroke on a plain duff: the skin, and the hand on it. */
+const duffNotes = (at: number, gain: number): Note[] => [
   { f: 101, to: 94, at, long: 0.5, gain },
   { f: 150, at, long: 0.24, gain: gain * 0.45 },
   { f: 201, at, long: 0.15, gain: gain * 0.25 },
@@ -37,7 +39,7 @@ const hand = (at: number, gain: number): Puff => ({
   gain,
 });
 
-const SOUNDS = {
+export const SOUNDS = {
   /** The phone shakes in the pocket. */
   buzz: {
     notes: [
@@ -53,20 +55,18 @@ const SOUNDS = {
     ],
   },
   found: {
-    notes: [...duff(0.16, 0.6), ...duff(0.46, 0.8)],
-    puffs: [
-      { f: 3200, q: 0.8, at: 0, long: 0.22, gain: 0.25 },
-      hand(0.16, 0.4),
-      hand(0.46, 0.5),
+    puffs: [{ f: 3200, q: 0.8, at: 0, long: 0.22, gain: 0.25 }],
+    duff: [
+      [0.16, 0.6],
+      [0.46, 0.8],
     ],
   },
   item: {
-    notes: duff(0.24, 0.8),
     puffs: [
       { f: 2400, q: 1.5, at: 0, long: 0.04, gain: 0.5 },
       { f: 2400, q: 1.5, at: 0.12, long: 0.04, gain: 0.6 },
-      hand(0.24, 0.5),
     ],
+    duff: [[0.24, 0.8]],
   },
   knock: {
     notes: [{ f: 190, to: 120, at: 0, long: 0.09, gain: 0.7 }],
@@ -94,16 +94,14 @@ const SOUNDS = {
     ],
   },
   open: {
-    notes: [
-      { f: 1250, to: 1700, at: 0, long: 0.05, gain: 0.3 },
-      ...duff(0.7, 0.6),
-      ...duff(1.0, 0.85),
-    ],
+    notes: [{ f: 1250, to: 1700, at: 0, long: 0.05, gain: 0.3 }],
     puffs: [
       { f: 2600, q: 2, at: 0, long: 0.05, gain: 0.7 },
       { f: 420, q: 5, at: 0.12, long: 0.5, gain: 0.35 },
-      hand(0.7, 0.4),
-      hand(1.0, 0.5),
+    ],
+    duff: [
+      [0.7, 0.6],
+      [1.0, 0.85],
     ],
   },
   wrong: {
@@ -184,7 +182,16 @@ export function chime(
   side.pan.value = pan;
   out.connect(side).connect(ctx.destination);
   const start = ctx.currentTime + 0.01;
-  const { notes = [], puffs = [] } = SOUNDS[id] as Sound;
+  const sound: Sound = SOUNDS[id];
+  const strokes = audioEngine.quiet() ? [] : (sound.duff ?? []);
+  const notes = [
+    ...(sound.notes ?? []),
+    ...strokes.flatMap(([t, loud]) => duffNotes(t, loud)),
+  ];
+  const puffs = [
+    ...(sound.puffs ?? []),
+    ...strokes.map(([t, loud]) => hand(t, 0.6 * loud)),
+  ];
   let end = 0;
   const envelope = (t: number, long: number, level: number) => {
     const g = ctx.createGain();

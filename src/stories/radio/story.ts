@@ -35,6 +35,7 @@ class Show {
     private readonly s: Stage,
     private readonly data: RadioData,
   ) {
+    radio.prepare();
     s.onEnd(() => radio.stop());
   }
 
