@@ -368,7 +368,7 @@
 
 ## M16 salam voices — 2026-12-24
 
-- **People greet with real voices.** `src/systems/greetings.ts` decides who, when and in which voice; `src/world/voices.ts` plays `public/audio/voices.mp3` (fetched when the first person comes near). At most one voice at a time, 12 s between greetings, 5 minutes for the same person, no recording twice in a row: somebody whose recording was just heard uses the very short salam for passing by (`passing` in the sheet; friends who meet use it first, a conversation never opens with it), or the text only. Silent in the phone, menus, games, prayer places, washrooms, during Jummah and a recitation; a whisper in the library. Women greet with the text until a woman's recording is there.
+- **People greet with real voices.** `src/systems/greetings.ts` decides who, when and in which voice; `src/world/voices.ts` plays `public/audio/voices.mp3` (fetched when the first person comes near). At most one voice at a time, 12 s between greetings, 5 minutes for the same person, no recording twice in a row: somebody whose recording was just heard uses the very short salam for passing by (`passing` in the sheet; friends who meet use it first, a conversation never opens with it), or the text only. Silent in the phone, menus, games, prayer places, washrooms, during Jummah and a recitation; a whisper in the library. Women greet with the text until a woman's recording is there (they have three since M17, below).
 - **A new recording is one line** in `VOICES` of `scripts/build-voices.py` (very short ones also in `PASSING`); then run the script on the private folder. `onGreeting` tells other parts (waves, nods, handshakes) who greets whom, how, and whether it was heard. G answers a salam while it is on the screen.
 
 ## M16 group photo in the garden — 2026-12-24
@@ -430,3 +430,9 @@
 - **Space belongs to the game when it places the player.** One it did not use is no jump afterwards.
 - **A game may set the player's speeds** (`Session.pace`, walking and Shift). Without it the campus speeds hold.
 - **`src/minigames/sports/robot.ts` plays games in unit tests** through the real input, with reaction time and errors that are the same at every frame rate. It is not in the published game.
+
+## M17 voices of women — 2026-12-25
+
+- **Women greet with recordings of women, men with those of men,** never the other way round. Teachers and staff mostly say the full salam, students and cafe staff the short one; the pitch changes by at most 3 % per woman (4 % for men).
+- **"Hello" is not a salam** (`hello` in the sheet): only a woman who is a student says it, only to a woman who is her friend, about half of them before their salam. The line on the screen says "Hello" then, and there is nothing to answer.
+- **No recording is heard again within 15 s of its end** (`REPEAT`), also when another voice was in between. Whoever would repeat it greets with the text.

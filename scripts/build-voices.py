@@ -30,7 +30,7 @@ RATE = 44100
 GAP = 0.3  # seconds of silence round every salam in the sheet
 LEVEL = -23.0  # LUFS of every salam
 PEAK = 0.8  # louder peaks are bent
-RUMBLE = 85  # Hz: below a man's voice
+RUMBLE = 85  # Hz: below every voice, also a man's
 
 # id: (recording, body, who says it, (from, to) in seconds or None for the longest phrase).
 # Who (src/systems/greetings.ts): elder, teacher, warm, student.
@@ -44,9 +44,17 @@ VOICES = {
     # Two very short salams of one recording, the second much deeper; a click between them.
     "quick-high": ("voice-3.ogg", "male", ["student"], (0.86, 1.42)),
     "quick-low": ("voice-3.ogg", "male", ["elder", "teacher", "warm"], (3.56, 4.12)),
+    # Full salam of a woman.
+    "woman-full": ("woman-1.ogg", "female", ["teacher", "elder", "warm"], (0.58, 3.30)),
+    # The short salam of a woman.
+    "woman-short": ("woman-2.ogg", "female", ["student", "warm", "teacher"], (0.55, 1.61)),
+    # "Hello": no salam, so only between friends (HELLO).
+    "woman-hello": ("woman-3.ogg", "female", ["student"], (0.56, 1.00)),
 }
 # Too short to open a conversation: only said in passing.
 PASSING = {"quick-high", "quick-low"}
+# Not a salam: only said by a woman to a woman who is her friend.
+HELLO = {"woman-hello"}
 
 
 def read(path: pathlib.Path) -> np.ndarray:
@@ -160,7 +168,7 @@ This page and its sounds are private: they are not part of the game.</p>
 WHO = {
     "elder": "guards, the gardener, older men and the student with cap and full beard",
     "teacher": "teachers",
-    "warm": "heavier men and the cafe staff",
+    "warm": "the cafe staff and heavier men",
     "student": "the other students",
 }
 
@@ -187,14 +195,17 @@ def main() -> None:
         x = cut(read(source / file), span)
         cues.append({"id": name, "body": body, "for": who,
                      "at": round(at, 3), "length": round(len(x) / RATE, 3),
-                     **({"passing": True} if name in PASSING else {})})
+                     **({"passing": True} if name in PASSING else {}),
+                     **({"hello": True} if name in HELLO else {})})
         parts += [x, gap]
         at += (len(x) + len(gap)) / RATE
         print(describe(name, x))
         if listen:
             encode(x, listen / f"{name}.mp3")
             rows.append((f"{file.split('.')[0]} = “{name}”",
-                         ("In the game, only in passing: " if name in PASSING else "In the game: ")
+                         ("Women: " if body == "female" else "Men: ")
+                         + ("only in passing: " if name in PASSING else "")
+                         + ("only to a friend: " if name in HELLO else "")
                          + "; ".join(WHO[w] for w in who) + ".", f"{name}.mp3"))
     if listen:
         page(listen, rows)
