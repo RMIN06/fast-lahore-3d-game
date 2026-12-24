@@ -31,11 +31,13 @@ function blocked(l: InteriorLayout, p: P, q: P): boolean {
     if (s > Math.min(a, b) && s < Math.max(a, b) && x[1] > w.y0 && x[1] < w.y1)
       return true;
   }
-  for (const { rect: r, top } of l.slabs) {
-    if (p[1] < top === q[1] < top) continue;
-    const x = at((top - p[1]) / (q[1] - p[1]));
-    if (x[0] > r.u0 && x[0] < r.u1 && x[2] > r.v0 && x[2] < r.v1) return true;
-  }
+  // Both faces of a floor: its edge closes the gap over the wall below.
+  for (const { rect: r, top, thickness } of l.slabs)
+    for (const y of [top, top - thickness]) {
+      if (p[1] < y === q[1] < y) continue;
+      const x = at((y - p[1]) / (q[1] - p[1]));
+      if (x[0] > r.u0 && x[0] < r.u1 && x[2] > r.v0 && x[2] < r.v1) return true;
+    }
   return false;
 }
 
@@ -114,11 +116,19 @@ describe('what shows from inside a block', () => {
       { layout: l } = o;
     const { u0, u1, v0, v1 } = l.doors[0]!.vestibule,
       [x, z] = toWorld(l.frame, (u0 + u1) / 2, (v0 + v1) / 2),
-      [dx, dz] = l.doors[0]!.position;
+      door = l.doors[0]!.position,
+      // Two and a half metres behind the door.
+      k = 2.5 / Math.hypot(x - door[0], z - door[1]),
+      ex = door[0] + (x - door[0]) * k,
+      ez = door[1] + (z - door[1]) * k;
     const see = (sign: number) => {
       const camera = new PerspectiveCamera(68, 16 / 9, 0.1, 500);
-      camera.position.set(x, l.ground + 1.6, z);
-      camera.lookAt(x + (dx - x) * sign, l.ground + 1.6, z + (dz - z) * sign);
+      camera.position.set(ex, l.ground + 1.6, ez);
+      camera.lookAt(
+        ex + (door[0] - ex) * sign,
+        l.ground + 1.6,
+        ez + (door[1] - ez) * sign,
+      );
       camera.updateMatrixWorld();
       o.look(
         camera.position,

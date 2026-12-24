@@ -40,7 +40,8 @@ test('every seat of the campus has a piece of furniture under it', () => {
   expect(seats.length).toBeGreaterThan(5000);
   const without = seats.filter((f) => !find(f.position)).map((f) => f.id);
   expect(without).toEqual([]);
-  let sofas = 0;
+  let sofas = 0,
+    benches = 0;
   for (const f of seats) {
     const under = find(f.position)!;
     if (!under.item) continue;
@@ -53,9 +54,15 @@ test('every seat of the campus has a piece of furniture under it', () => {
       expect(Math.abs(side), f.id).toBeGreaterThan(0.3);
       expect(Math.abs(side), f.id).toBeLessThan(0.42);
       sofas += 1;
+    } else if (under.item.row) {
+      // Three to a long bench of the Seminar Hall: in the middle or 53 cm beside it.
+      const off = Math.abs(side) > 0.3 ? Math.abs(side) - 0.53 : side;
+      expect(Math.abs(off), f.id).toBeLessThan(0.05);
+      benches += 1;
     } else expect(Math.abs(side), f.id).toBeLessThan(0.1);
   }
   expect(sofas).toBeGreaterThan(3);
+  expect(benches).toBe(130);
 });
 
 test(

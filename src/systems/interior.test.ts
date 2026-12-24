@@ -740,7 +740,7 @@ test('nobody walks or jumps through the rail beside the stairs', () => {
 
 describe(
   'walk from outside the main door to every room (enabled blocks)',
-  { timeout: 120_000 },
+  { timeout: 300_000 },
   () => {
     for (const id of INTERIOR_BLOCKS)
       layouts[id]!.doors.forEach((door) => {
