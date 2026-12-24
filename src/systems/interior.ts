@@ -54,6 +54,10 @@ export interface RoomLayout {
   doorless?: true;
   /** A corner of an upstairs hall that `boards` close off; also open and without a door. */
   corner?: true;
+  /** From the data: seats of a hall, and the words on its real sign. */
+  capacity?: number;
+  seating?: 'benches' | 'wooden_chairs';
+  plate?: string;
 }
 /** Wall segment in local coordinates, from y0 to y1. */
 export interface Wall {
@@ -88,6 +92,8 @@ export interface FloorLayout {
   corridors?: Rect[];
   /** Places between rooms that nothing is known about: walled, without a door. */
   shut?: Rect[];
+  /** Open floor between two back rooms of an open hall, up to the end wall. */
+  ways?: Rect[];
 }
 /** One way in from outside: the facade opening and the passage behind it. */
 export interface Entrance {
@@ -185,6 +191,8 @@ const MIN_ROOM_DEPTH = 4;
 const BACK_DEPTH = 7;
 /** Without columns behind a door that leads into a big open room. */
 const DOOR_CLEAR = 4;
+/** Wall left on both sides of a bay that is open to its corridor. */
+const BAY_PIER = 0.4;
 /** Depth of the rooms at the windows of a floor with two corridors. */
 const RING_DEPTH = 9.4;
 export const RAIL_HEIGHT = 1.1;
@@ -658,7 +666,8 @@ export function generateInterior(
       y1 = slab.top - SLAB;
     const isLowest = slab === lowest,
       isHighest = slab === highest;
-    const rooms: RoomLayout[] = [];
+    const rooms: RoomLayout[] = [],
+      ways: Rect[] = [];
 
     // Atrium: the hall on both sides of the corridor opens to the floor below.
     // A gallery stays along the rooms, the corridor (a bridge) and the stairs.
@@ -860,13 +869,21 @@ export function generateInterior(
         if (i > 0) walls.push(...wallAlongV(a, rect.v0, rect.v1, y0, y1));
         if (!space) return;
         const mid = (a + b) / 2;
-        doors.push([mid - DOOR_WIDTH / 2, mid + DOOR_WIDTH / 2]);
+        doors.push(
+          space.openFront
+            ? [a + BAY_PIER, b - BAY_PIER]
+            : [mid - DOOR_WIDTH / 2, mid + DOOR_WIDTH / 2],
+        );
         addRoom(
           space,
           { ...rect, u0: a, u1: b },
           { u: mid, v: corridorEdge },
           { u: 0, v: facing },
         );
+        if (space.openFront) {
+          const room = rooms.at(-1)!;
+          room.open = room.doorless = true;
+        }
       });
       walls.push(...wallAlongU(corridorEdge, rect.u0, rect.u1, y0, y1, doors));
       // Close the ends against the hall and the outside wall.
@@ -1072,14 +1089,67 @@ export function generateInterior(
         const facing = seg!.u0 < hall.u0 ? 1 : -1,
           line = facing > 0 ? strip.u1 : strip.u0;
         const doors: [number, number][] = [];
-        slots(
-          strip.v0,
-          strip.v1,
-          back.length,
-          back.map((s) => s.share ?? 1),
-        ).forEach(([v0, v1], i) => {
+        // Rooms of a given depth stand in the two corners; the way between them stays open.
+        const cornered = back.some((r) => r.depth);
+        const spans = cornered
+          ? back.map((r): [number, number] => {
+              const deep = r.depth ?? Infinity;
+              return r.half === 'high'
+                ? [strip.v1 - deep, strip.v1]
+                : [strip.v0, strip.v0 + deep];
+            })
+          : slots(
+              strip.v0,
+              strip.v1,
+              back.length,
+              back.map((r) => r.share ?? 1),
+            );
+        if (cornered) {
+          const low = Math.max(
+              strip.v0,
+              ...spans
+                .filter((_, i) => back[i]!.half !== 'high')
+                .map((x) => x[1]),
+            ),
+            high = Math.min(
+              strip.v1,
+              ...spans
+                .filter((_, i) => back[i]!.half === 'high')
+                .map((x) => x[0]),
+            );
+          if (
+            high - low < corridorWidth ||
+            new Set(back.map((r) => r.half ?? 'low')).size < back.length
+          )
+            throw new Error(
+              `${building.id}: the back rooms of floor ${floor.id} leave no way between them`,
+            );
+          ways.push({ ...strip, v0: low, v1: high });
+          doors.push([low + BAY_PIER, high - BAY_PIER]);
+        }
+        spans.forEach(([v0, v1], i) => {
           const v = (v0 + v1) / 2;
-          if (i > 0) walls.push(...wallAlongU(v0, strip.u0, strip.u1, y0, y1));
+          if (i > 0 && !cornered)
+            walls.push(...wallAlongU(v0, strip.u0, strip.u1, y0, y1));
+          if (cornered) {
+            // Its door is in the side wall, on the way between the two rooms.
+            const high = back[i]!.half === 'high',
+              u = (strip.u0 + strip.u1) / 2,
+              line = high ? v0 : v1;
+            addRoom(
+              back[i]!,
+              { ...strip, v0, v1 },
+              { u, v: line },
+              { u: 0, v: high ? -1 : 1 },
+            );
+            rooms.at(-1)!.closed = true;
+            walls.push(
+              ...wallAlongU(line, strip.u0, strip.u1, y0, y1, [
+                [u - DOOR_WIDTH / 2, u + DOOR_WIDTH / 2],
+              ]),
+            );
+            return;
+          }
           doors.push([v - DOOR_WIDTH / 2, v + DOOR_WIDTH / 2]);
           addRoom(
             back[i]!,
@@ -1156,8 +1226,15 @@ export function generateInterior(
       const place = (space: Space, side?: 'left' | 'right') => {
         const candidates = usable.filter(
           (s) =>
-            !side || s.side === side || !usable.some((x) => x.side === side),
+            (!side ||
+              s.side === side ||
+              !usable.some((x) => x.side === side)) &&
+            (!space.half || (space.half === 'low') === s.rect.u0 < hall.u0),
         );
+        if (!candidates.length)
+          throw new Error(
+            `${building.id}: no rooms at the ${space.half} end for ${space.id}`,
+          );
         const strip =
           candidates.find((s) => assigned.get(s)!.length < capacity.get(s)!) ??
           [...candidates].sort(
@@ -1197,6 +1274,7 @@ export function generateInterior(
       base: slab.base,
       top: slab.top,
       rooms,
+      ...(ways.length ? { ways } : {}),
     });
   });
 
@@ -1342,6 +1420,9 @@ function roomOf(
   return {
     spaceId: space.id,
     ...(space.code ? { code: space.code } : {}),
+    ...(space.capacity ? { capacity: space.capacity } : {}),
+    ...(space.seating ? { seating: space.seating } : {}),
+    ...(space.plate ? { plate: space.plate } : {}),
     name: space.name,
     kind: space.kind,
     confidence: space.confidence,

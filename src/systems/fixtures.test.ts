@@ -455,6 +455,16 @@ describe('room for everything', () => {
     items.filter((i) => i.buildingId === building && i.floorId === floor);
   const floors = layouts.flatMap((l) => l.floors.map((f) => [l, f] as const));
 
+  test('130 places on benches in the Seminar Hall, wooden chairs in the old auditorium', () => {
+    const models = (id: string, model: string) =>
+      items.filter((i) => i.spaceId === id && i.model === model).length;
+    // Three people on a bench; the last one is not full.
+    expect(models('C-2-SEMINARHALL', 'bench_wood')).toBe(Math.ceil(130 / 3));
+    expect(models('C-2-SEMINARHALL', 'aud_seat')).toBe(0);
+    expect(models('D-G-OLDHALL', 'chair_bent')).toBeGreaterThan(25);
+    expect(models('D-G-OLDHALL', 'aud_seat')).toBe(0);
+  });
+
   test('no two pieces of furniture stand in each other', () => {
     // Chairs are pushed a little under their table.
     const under = (p: string, q: string) =>
@@ -605,11 +615,17 @@ describe('receptions', () => {
       (i) => i.model === 'reception' && !i.spaceId,
     );
     expect(desks.length).toBeGreaterThan(0);
-    for (const l of layouts) {
-      const own = desks.filter((i) => i.buildingId === l.buildingId).length;
-      const front = l.buildingId in ROOM_STYLES.receptions ? 1 : 0;
-      expect(own + front, l.buildingId).toBeLessThanOrEqual(1);
-    }
+    for (const l of layouts)
+      for (const { floorId } of l.floors) {
+        const own = desks.filter(
+          (i) => i.buildingId === l.buildingId && i.floorId === floorId,
+        ).length;
+        const front = ROOM_STYLES.receptions[l.buildingId]?.floor === floorId;
+        expect(
+          own + (front ? 1 : 0),
+          `${l.buildingId} ${floorId}`,
+        ).toBeLessThanOrEqual(1);
+      }
   });
   test('the hanging sign and the water cooler stand clear of panels, pictures and openings', () => {
     for (const [id, front] of Object.entries(ROOM_STYLES.receptions)) {

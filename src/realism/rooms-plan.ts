@@ -485,6 +485,9 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
         {},
       );
   }
+  floor.ways?.forEach((rect, i) =>
+    add(`${floor.floorId}:way${i}`, 'corridor', rect, 'core', {}),
+  );
   if (floor.level === 0)
     for (const door of layout.doors) {
       const c = add(

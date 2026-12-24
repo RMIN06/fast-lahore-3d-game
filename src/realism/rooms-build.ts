@@ -320,6 +320,7 @@ export function buildFloor(
     for (const name of SIDES) sideOf(b, cell, cell.sides[name]);
     if (cell.kind === 'hall' && layout.grand) stairHallOf(b, cell);
     if (cell.kind === 'hall') receptionOf(b, cell);
+    lockersOf(b, cell);
     for (const name of SIDES) picturesOf(b, cell, name);
     airCon(b, cell);
   }
@@ -328,7 +329,13 @@ export function buildFloor(
   if (look) structureOf(b, look);
   if (layout.voids.some((v) => v.floorId === floor.floorId)) {
     // Glass over the opening, or a plaster rosette with its chain.
-    if (!skylightsOf(b)) rosettesOf(b);
+    // Nothing hangs where the next floor is open as well.
+    const above = layout.floors.find((f) => f.level === floor.level + 1);
+    if (
+      !skylightsOf(b) &&
+      !layout.voids.some((v) => v.floorId === above?.floorId)
+    )
+      rosettesOf(b);
     if (ROOM_STYLES.structures[layout.buildingId]?.balcony) balconyOf(b);
   }
   if (b.stairs) stairsOf(b);
@@ -1077,6 +1084,64 @@ function doorFrame(
     w = 0.07,
     out = 0.016;
   threshold(b, c, board, o, light, STONE);
+  const carved = ROOM_STYLES.carvedDoors[b.layout.buildingId];
+  if (carved && o.room?.spaceId === carved.space && c.zone !== 'rooms') {
+    // Wide carved surround, a cornice over it, and the mat before the door.
+    const mid = (o.a + o.b) / 2,
+      [wide, deep] = carved.mat,
+      dark = finish('#4a2413', 0.4, PATTERN.wood),
+      red = finish(carved.color);
+    for (const [s0, s1] of [
+      [o.a - 0.27, o.a - w],
+      [o.b + w, o.b + 0.27],
+    ] as const) {
+      board.box(trim, s0, s1, 0, o.y1 + w, 0, 0.035, f, light);
+      board.box(
+        trim,
+        s0 + 0.05,
+        s1 - 0.05,
+        0.2,
+        o.y1 - 0.1,
+        0.035,
+        0.045,
+        dark,
+        light,
+      );
+    }
+    board.box(
+      trim,
+      o.a - 0.27,
+      o.b + 0.27,
+      o.y1 + w,
+      o.y1 + 0.24,
+      0,
+      0.045,
+      f,
+      light,
+    );
+    board.box(
+      trim,
+      o.a - 0.32,
+      o.b + 0.32,
+      o.y1 + 0.24,
+      o.y1 + 0.29,
+      0,
+      0.08,
+      dark,
+      light,
+    );
+    board.box(
+      trim,
+      mid - wide / 2,
+      mid + wide / 2,
+      0.001,
+      0.012,
+      0.12,
+      0.12 + deep,
+      red,
+      light,
+    );
+  }
   // Architrave on the wall and lining through it, half from each side.
   board.box(trim, o.a - w, o.a, 0, o.y1 + w, 0, out, f, light);
   board.box(trim, o.b, o.b + w, 0, o.y1 + w, 0, out, f, light);
@@ -2325,56 +2390,61 @@ function receptionOf(b: Builder, c: Cell): void {
     holes = look.windows.map(
       ([mid, w]) => [from + mid - w / 2, from + mid + w / 2] as const,
     );
-  // Boarded front with a plinth, a shelf under the windows and a cornice.
-  board.box(m, from, to, 0, sill, 0, 0.05, wood, light);
-  board.box(m, from, to, head, top, 0, 0.05, wood, light);
-  let s = from;
-  for (const [a, z] of [...holes, [to, to] as const]) {
-    board.box(m, s, a, sill, head, 0, 0.05, wood, light);
-    s = z;
-  }
-  board.box(m, from, to, 0, 0.12, 0, 0.07, dark, light);
-  board.box(m, from - 0.03, to + 0.03, top, top + 0.07, 0, 0.1, dark, light);
-  board.box(m, from, to, sill - 0.05, sill, 0, 0.16, dark, light);
-  // Raised panels below, a row of small ones above.
-  const n = Math.round((to - from) / 0.58),
-    step = (to - from) / n;
-  for (let k = 0; k < n; k += 1) {
-    const a = from + k * step;
-    board.box(
-      m,
-      a + 0.07,
-      a + step - 0.07,
-      0.2,
-      0.98,
-      0.05,
-      0.065,
-      dark,
-      light,
-    );
-    board.box(
-      m,
-      a + 0.11,
-      a + step - 0.11,
-      0.25,
-      0.93,
-      0.05,
-      0.078,
-      wood,
-      light,
-    );
-    board.box(
-      m,
-      a + 0.07,
-      a + step - 0.07,
-      head + 0.08,
-      top - 0.05,
-      0.05,
-      0.065,
-      dark,
-      light,
-    );
-  }
+  if (look.boarded) {
+    // Boarded front with a plinth, a shelf under the windows and a cornice.
+    board.box(m, from, to, 0, sill, 0, 0.05, wood, light);
+    board.box(m, from, to, head, top, 0, 0.05, wood, light);
+    let s = from;
+    for (const [a, z] of [...holes, [to, to] as const]) {
+      board.box(m, s, a, sill, head, 0, 0.05, wood, light);
+      s = z;
+    }
+    board.box(m, from, to, 0, 0.12, 0, 0.07, dark, light);
+    board.box(m, from - 0.03, to + 0.03, top, top + 0.07, 0, 0.1, dark, light);
+    board.box(m, from, to, sill - 0.05, sill, 0, 0.16, dark, light);
+    // Raised panels below, a row of small ones above.
+    const n = Math.round((to - from) / 0.58),
+      step = (to - from) / n;
+    for (let k = 0; k < n; k += 1) {
+      const a = from + k * step;
+      board.box(
+        m,
+        a + 0.07,
+        a + step - 0.07,
+        0.2,
+        0.98,
+        0.05,
+        0.065,
+        dark,
+        light,
+      );
+      board.box(
+        m,
+        a + 0.11,
+        a + step - 0.11,
+        0.25,
+        0.93,
+        0.05,
+        0.078,
+        wood,
+        light,
+      );
+      board.box(
+        m,
+        a + 0.07,
+        a + step - 0.07,
+        head + 0.08,
+        top - 0.05,
+        0.05,
+        0.065,
+        dark,
+        light,
+      );
+    }
+  } else
+    // A service window in the plain wall: only a shelf under it.
+    for (const [a, z] of holes)
+      board.box(m, a - 0.12, z + 0.12, sill - 0.05, sill, 0, 0.24, dark, light);
   for (const [a, z] of holes) {
     board.box(m, a, z, sill, head, 0, 0.012, finish('#20262a', 1), light);
     // Frame, slim bars and a lattice of small panes along the top.
@@ -2551,6 +2621,57 @@ function receptionOf(b: Builder, c: Cell): void {
           light,
         );
       }
+}
+
+/** Row of wooden lockers, five doors high, on a corridor wall. */
+function lockersOf(b: Builder, c: Cell): void {
+  const look = ROOM_STYLES.lockers[b.layout.buildingId];
+  if (!look || look.floor !== b.floor.floorId || c.kind !== 'corridor') return;
+  const side = c.sides[look.side],
+    [from, length] = look.at,
+    to = from + length;
+  if (from < side.from || to > side.to) return;
+  if (side.openings.some((o) => o.b > from - 0.1 && o.a < to + 0.1))
+    throw new Error(
+      `data/details/interiors.json: the lockers of block ${b.layout.buildingId} cover a door`,
+    );
+  const board = new Board(c, side),
+    m = b.mesh('core', 'trim'),
+    light = b.lights.get(c)!,
+    body = finish('#4a2415', 0.4, PATTERN.wood),
+    leaf = finish('#7c4224', 0.5, PATTERN.wood);
+  const { depth, height } = look,
+    n = Math.max(1, Math.round(length / 0.36)),
+    w = length / n,
+    h = (height - 0.14) / 5;
+  board.box(m, from, to, 0, height, 0, depth, body, light);
+  for (let i = 0; i < n; i += 1)
+    for (let k = 0; k < 5; k += 1) {
+      const a = from + i * w,
+        y = 0.1 + k * h;
+      board.box(
+        m,
+        a + 0.015,
+        a + w - 0.015,
+        y + 0.015,
+        y + h - 0.015,
+        depth,
+        depth + 0.012,
+        leaf,
+        light,
+      );
+      board.box(
+        m,
+        a + w - 0.07,
+        a + w - 0.045,
+        y + h / 2 - 0.03,
+        y + h / 2 + 0.03,
+        depth + 0.012,
+        depth + 0.022,
+        STEEL,
+        light,
+      );
+    }
 }
 
 /** Turned wooden baluster, one metre high; scaled to the rail it stands under. */

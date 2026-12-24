@@ -77,6 +77,11 @@ interface Space {
   share?: number;            // length along the corridor against its neighbours, default 1
   polygon?: Vec2[];          // when known
   capacity?: number;
+  half?: "low" | "high";     // only the part of the building before or after the hall
+  depth?: number;            // rooms at the end of an open hall: how deep they are
+  openFront?: true;          // open bay on the corridor, without wall and door
+  seating?: "benches" | "wooden_chairs";  // halls: instead of theatre seats, at most `capacity`
+  plate?: string;            // words on the door plate instead of the code
   notes?: string;
   confidence: Confidence;
 }

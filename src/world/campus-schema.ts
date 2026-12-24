@@ -46,7 +46,21 @@ export const spaceSchema = z.strictObject({
   order: number.int().nonnegative().optional(),
   /** Length along the corridor compared with its neighbours (default 1). */
   share: positive.optional(),
+  /**
+   * Which end of the building, seen from the entrance hall along the longest wall: `low` or
+   * `high`. Without it the generator picks. A `back` room with a `depth` stands at that wall.
+   */
+  half: z.enum(['low', 'high']).optional(),
+  /** Only a `back` room: its length across the building (m); what is left over stays open floor. */
+  depth: positive.optional(),
+  /** A bay without a front wall and without a door, open to its corridor. */
+  openFront: z.literal(true).optional(),
+  /** What people sit on in a hall, if not on theatre seats. */
+  seating: z.enum(['benches', 'wooden_chairs']).optional(),
+  /** What the real sign at the door says, where that is not the code. */
+  plate: text.optional(),
   polygon: polygonSchema.optional(),
+  /** Most seats in a hall with a `seating`. */
   capacity: number.int().nonnegative().optional(),
   confidence: confidenceSchema,
   ...provenance,

@@ -46,7 +46,7 @@ test('navmesh reaches every room on every floor and the Masjid from Gate-5', () 
   const rooms = interiorLayouts(campus).flatMap((l) =>
     l.floors.flatMap((f) => f.rooms),
   );
-  expect(rooms.length).toBe(140);
+  expect(rooms.length).toBe(150);
   // List every room that fails, not only the first one.
   const masjid = centroid(
     campus.areas.find((a) => a.kind === 'masjid')!.polygon!,

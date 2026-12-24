@@ -3,7 +3,8 @@
   "confidence": "placeholder",
   "atriums": {
     "F": ["1"],
-    "B": ["1/stairs"]
+    "B": ["1/stairs"],
+    "D": ["1", "2"]
   },
   "swingDoors": {
     "note": "Blocks whose main and side entrances have two glass leaves that open in the middle when somebody comes near (owner, 24 December). art/blocks.py leaves out the fixed leaves of these blocks, so export a block again after changing this list. F Block still has its fixed open leaves.",
@@ -48,6 +49,12 @@
       "floor": "1",
       "inset": 0.5,
       "bars": 1.2
+    },
+    "D": {
+      "note": "Skylight over the railed openings of Block D, after the owner's videos of 24 December. The real opening has eight sides and a lattice; ours is square and simpler.",
+      "floor": "2",
+      "inset": 0.5,
+      "bars": 0.9
     }
   },
   "receptions": {
@@ -63,6 +70,20 @@
       ],
       "sign": 6.15,
       "cooler": 11.64,
+      "clock": "v0",
+      "mat": [1.9, 1.25]
+    },
+    "C": {
+      "note": "Service window of the academic office on the second landing, after the owner's photo block-c-2nd-floor; metres from the low end of the wall. Which wall it is in is a guess.",
+      "floor": "2",
+      "side": "u1",
+      "boarded": false,
+      "words": "ACADEMIC OFFICE",
+      "panel": [3.2, 2.4],
+      "height": 2.4,
+      "windows": [[1.2, 1.5]],
+      "sign": 4.4,
+      "cooler": 8.4,
       "clock": "v0",
       "mat": [1.9, 1.25]
     }
@@ -137,6 +158,24 @@
       "sides": ["v0", "v1"],
       "shows": ["star", "waves", "leaves", "arches"],
       "every": 1.4,
+      "height": 1.72
+    },
+    "C": {
+      "note": "Many framed posters on both corridor walls, after the owner's video of 24 December. What they show is invented.",
+      "floors": ["B1", "1", "2"],
+      "room": "corridor",
+      "sides": ["v0", "v1"],
+      "shows": ["waves", "star", "arches", "leaves"],
+      "every": 1.1,
+      "height": 1.72
+    },
+    "D": {
+      "note": "Many framed posters on both corridor walls, after the owner's video of 24 December. What they show is invented.",
+      "floors": ["B1", "1", "2"],
+      "room": "corridor",
+      "sides": ["v0", "v1"],
+      "shows": ["waves", "star", "arches", "leaves"],
+      "every": 1.1,
       "height": 1.72
     }
   },
@@ -314,6 +353,16 @@
       "gloss": 0.62,
       "lines": [0.42, 0.09, 0.9, 0.05],
       "lineColor": "#1c1f20"
+    },
+    "terrazzo_diamond": {
+      "type": "terrazzo",
+      "size": 1.2,
+      "color": "#ffffff",
+      "joint": "#8c857a",
+      "gloss": 0.72,
+      "lines": [0.3, 0.06, 0, 0],
+      "lineColor": "#26292a",
+      "diamonds": 3
     }
   },
   "walls": {
@@ -421,6 +470,13 @@
       "lower": "#846455",
       "dado": 1.35,
       "skirting": "#5b4438"
+    },
+    "wood_panel": {
+      "type": "fabric",
+      "upper": "#d9cdb4",
+      "lower": "#8a5733",
+      "dado": 2.2,
+      "skirting": "#4a2817"
     }
   },
   "lights": {
@@ -801,12 +857,47 @@
     "C": {
       "window": "round_blind",
       "wood": "#5a2b1a",
-      "door": "#6b4128"
+      "door": "#6b4128",
+      "hall": {
+        "floor": "terrazzo_star",
+        "wall": "cream_brown_pale",
+        "feature": "none"
+      },
+      "corridor": {
+        "floor": "terrazzo_diamond",
+        "wall": "cream_brown_pale"
+      },
+      "vestibule": {
+        "floor": "terrazzo_plain",
+        "wall": "cream_brown_pale"
+      }
     },
     "D": {
       "window": "sliding",
       "wood": "#5a2b1a",
-      "door": "#5f3a26"
+      "door": "#5f3a26",
+      "office": {
+        "floor": "carpet_blue",
+        "wall": "wood_panel",
+        "front": "wall"
+      },
+      "hall": {
+        "floor": "terrazzo_star",
+        "wall": "cream_brown_pale",
+        "feature": "none"
+      },
+      "corridor": {
+        "floor": "terrazzo_diamond",
+        "wall": "cream_brown_pale"
+      },
+      "vestibule": {
+        "floor": "terrazzo_plain",
+        "wall": "cream_brown_pale"
+      },
+      "auditorium": {
+        "floor": "terrazzo_plain",
+        "wall": "cream_brown_pale"
+      }
     },
     "E": {
       "window": "slim_pointed",
@@ -865,6 +956,24 @@
         "wall": "cream_brown",
         "window": "glass_wall"
       }
+    }
+  },
+  "lockers": {
+    "D": {
+      "note": "Brown wooden lockers at the start of the upper corridor, after the owner's video of 24 December; length and exact place are guesses.",
+      "floor": "1",
+      "side": "v1",
+      "at": [-31.9, 3.2],
+      "depth": 0.42,
+      "height": 1.95
+    }
+  },
+  "carvedDoors": {
+    "C": {
+      "note": "Big carved wooden double door with a red mat; the owner says it leads to the auditorium (video of 24 December). The pattern is our own.",
+      "space": "C-G-AUDITORIUM",
+      "mat": [2, 1.2],
+      "color": "#8e1f22"
     }
   }
 }

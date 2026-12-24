@@ -722,17 +722,17 @@
       "area": "Seminar Hall",
       "at": {
         "item": "C-2-SEMINARHALL",
-        "model": "aud_seat",
-        "n": 71,
+        "model": "bench_wood",
+        "n": 0,
         "up": 0.5
       },
       "show": "envelope",
       "do": "take",
       "riddles": [
-        "Guests get the front row. Sleepers get the back row.\nOn the top floor of {C}, look at the very last seat.\nIt has heard many talks and remembers none.",
-        "Seventy-two seats, and only one is far enough from every question.\nGo to the hall of guests and find it."
+        "Guests get the front row. Sleepers get the back row.\nOn the top floor of {C}, look at the very last bench.\nIt has heard many talks and remembers none.",
+        "A hundred and thirty places, and only one is far enough from every question.\nGo to the hall of guests and find it."
       ],
-      "easy": "The Seminar Hall is on the second floor of Block {C}. Look on the last seat of the last row.",
+      "easy": "The Seminar Hall is on the second floor of Block {C}. Look on the last bench of the last row.",
       "found": "An envelope on the best seat for sleeping."
     },
     {

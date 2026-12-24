@@ -472,3 +472,8 @@
 - **Glass main doors open for whoever is within 3.2 m and never block.** `src/systems/entrance-doors.ts` (state), `src/realism/glass-doors.ts` (one draw call for all of them, none when out of view). The blocks are listed in `swingDoors` of `data/details/interiors.json`; `art/blocks.py` reads the same list and leaves out its fixed leaves there. F Block keeps fixed open leaves until it is added to the list and exported again.
 - **`hallAt` in `campus.json`** keeps the entrance hall of the library behind its old facade, so nothing inside moved when the door did.
 - **The courtyard is not lowered.** Steps go up 39 cm, then a ramp goes down to the road (OPEN_QUESTIONS #79).
+## M17 rooms of the blocks signed B, C and D — 2026-12-25
+
+- **Rooms keep their ids when they move.** Stories, tasks, clues and saves name rooms by id, so only `side`, `half`, `order` and `share` changed. New keys of a room are in docs/CAMPUS_SPEC.md.
+- **Lockers, service window, carved door and mat are data** (`lockers`, `receptions`, `carvedDoors` in `data/details/interiors.json`). Lockers are drawn with the wall, so they cost no draw call, and have one box in the player physics.
+- **Block D has a simple open atrium** through two floors with wooden rails and a skylight, not the eight-sided one with a lattice; the stairs stay straight.

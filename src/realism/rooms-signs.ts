@@ -160,7 +160,10 @@ export function signSheet(layout: InteriorLayout): SignSheet {
         g.fillStyle = '#c8a45a';
         g.fillRect(0, h - 5, w, 5);
         g.fillStyle = '#f5f3ec';
-        if (room.code && room.code !== room.name) {
+        if (room.plate) {
+          write(room.plate, w / 2, 27, w - 20, 36);
+          write(room.name, w / 2, 58, w - 16, 17, 500);
+        } else if (room.code && room.code !== room.name) {
           write(room.code, w / 2, 27, w - 20, 36);
           write(room.name, w / 2, 58, w - 16, 17, 500);
         } else write(room.name, w / 2, h / 2 - 2, w - 20, 26);
@@ -203,12 +206,13 @@ export function signSheet(layout: InteriorLayout): SignSheet {
     write('QUIET PLEASE', 128, 33, 230, 32);
   });
   // Hangs over the panelled reception front.
-  if (layout.buildingId in ROOM_STYLES.receptions)
+  const front = ROOM_STYLES.receptions[layout.buildingId];
+  if (front)
     place('offices', 0, y + 66, 190, 44, () => {
       g.fillStyle = '#1c4f8c';
       g.fillRect(0, 0, 190, 44);
       g.fillStyle = '#f4f6f8';
-      write('OFFICES', 95, 23, 170, 32, 700);
+      write(front.words, 95, 23, 170, 32, 700);
     });
   layout.floors.forEach((f, i) => {
     place(

@@ -209,51 +209,58 @@
               "kind": "washroom",
               "side": "left",
               "order": 0,
-              "share": 1,
+              "share": 0.62,
               "confidence": "estimated",
               "source": "owner description 2026-12-23",
-              "notes": "Owner: the washrooms lie on the right just before the left end of the corridor, beside the exit to the garden; the split into two rooms is a placeholder."
+              "notes": "Owner: the washrooms lie on the right just before the left end of the corridor, beside the exit to the garden; the split into two rooms is a placeholder.",
+              "half": "low"
             },
             {
               "id": "A-G-STUDENTCENTRE",
               "name": "Student Centre",
               "kind": "student_centre",
-              "side": "right",
-              "order": 0,
-              "share": 2,
+              "side": "left",
+              "order": 4,
+              "share": 1.75,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "high"
             },
             {
               "id": "A-G-ADMINOFFICE",
               "name": "Admin Office",
               "kind": "office",
               "side": "right",
-              "order": 1,
+              "order": 2,
               "share": 1,
               "confidence": "estimated",
-              "source": "owner description 2026-12-23"
+              "source": "owner description 2026-12-23",
+              "half": "high",
+              "notes": "Behind the panelled reception front of the hall; the exact place is a guess."
             },
             {
               "id": "A-G-ENGLAB",
               "name": "Eng Lab",
               "kind": "lab",
-              "side": "right",
+              "side": "left",
               "order": 2,
-              "share": 1,
+              "share": 1.2,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "low"
             },
             {
               "id": "A-G-CSLAB1",
               "code": "CS LAB-1",
               "name": "CS Lab 1",
               "kind": "lab",
-              "side": "left",
-              "order": 4,
-              "share": 1.8,
+              "side": "right",
+              "order": 0,
+              "share": 1,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "low",
+              "notes": "Student map: in the wing at the Highway end. That wing is not built inside, so the lab stands at the end of the corridor beside it."
             },
             {
               "id": "A-G-GIRLSWASH",
@@ -261,20 +268,23 @@
               "kind": "washroom",
               "side": "left",
               "order": 1,
-              "share": 1,
+              "share": 0.62,
               "confidence": "estimated",
               "source": "owner description 2026-12-23",
-              "notes": "Owner: the washrooms lie on the right just before the left end of the corridor, beside the exit to the garden; the split into two rooms is a placeholder."
+              "notes": "Owner: the washrooms lie on the right just before the left end of the corridor, beside the exit to the garden; the split into two rooms is a placeholder.",
+              "half": "low"
             },
             {
               "id": "A-G-CSLAB2",
               "code": "CS LAB-2",
               "name": "CS Lab 2",
               "kind": "lab",
-              "side": "left",
-              "order": 2,
+              "side": "right",
+              "order": 1,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "low",
+              "share": 1
             },
             {
               "id": "A-G-CSLAB3",
@@ -282,9 +292,13 @@
               "name": "CS Lab 3",
               "kind": "lab",
               "side": "left",
-              "order": 3,
+              "order": 5,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "high",
+              "share": 1,
+              "plate": "LAB-03",
+              "notes": "The sign LAB-03 hangs at the first door on the right when one comes in from the badminton court (owner video of 24 December). The student map draws this lab on the Gate-5 side; the sign is newer."
             },
             {
               "id": "A-G-CSLAB4",
@@ -292,9 +306,24 @@
               "name": "CS Lab 4",
               "kind": "lab",
               "side": "left",
-              "order": 5,
+              "order": 3,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "low",
+              "share": 1.2
+            },
+            {
+              "id": "A-G-CSLAB5",
+              "code": "LAB-05",
+              "name": "CS Lab 5",
+              "kind": "lab",
+              "side": "right",
+              "half": "high",
+              "order": 3,
+              "share": 1.4,
+              "confidence": "estimated",
+              "source": "owner video 2026-12-24",
+              "notes": "The sign LAB-05 hangs at the first door on the left when one comes in from the badminton court. The student map has a CS LAB-5 in the basement of Block D as well (OPEN_QUESTIONS)."
             }
           ],
           "connectors": [
@@ -766,7 +795,10 @@
               "kind": "recreation",
               "confidence": "estimated",
               "source": "student_map",
-              "notes": "map note: take the left on arrival; CS-15/16 are to the right after the table tennis table"
+              "notes": "map note: take the left on arrival; CS-15/16 are to the right after the table tennis table",
+              "side": "right",
+              "order": 0,
+              "openFront": true
             },
             {
               "id": "C-B1-CS15",
@@ -774,7 +806,9 @@
               "name": "CS-15",
               "kind": "classroom",
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "side": "right",
+              "order": 1
             },
             {
               "id": "C-B1-CS16",
@@ -782,7 +816,9 @@
               "name": "CS-16",
               "kind": "classroom",
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "side": "right",
+              "order": 2
             }
           ],
           "connectors": [
@@ -835,50 +871,55 @@
               "code": "CS-1",
               "name": "CS-1",
               "kind": "classroom",
-              "side": "front",
+              "side": "right",
               "order": 0,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "notes": "Student map: \"on front\"."
             },
             {
               "id": "C-1-CS2",
               "code": "CS-2",
               "name": "CS-2",
               "kind": "classroom",
-              "side": "front",
+              "side": "right",
               "order": 1,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "notes": "Student map: \"on front\"."
             },
             {
               "id": "C-1-CS3",
               "code": "CS-3",
               "name": "CS-3",
               "kind": "classroom",
-              "side": "front",
+              "side": "right",
               "order": 2,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "notes": "Student map: \"on front\"."
             },
             {
               "id": "C-1-CS4",
               "code": "CS-4",
               "name": "CS-4",
               "kind": "classroom",
-              "side": "front",
+              "side": "right",
               "order": 3,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "notes": "Student map: \"on front\"."
             },
             {
               "id": "C-1-CS5",
               "code": "CS-5",
               "name": "CS-5",
               "kind": "classroom",
-              "side": "front",
+              "side": "right",
               "order": 4,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "notes": "Student map: \"on front\"."
             },
             {
               "id": "C-1-CS6",
@@ -888,7 +929,8 @@
               "side": "left",
               "order": 0,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "share": 1.35
             },
             {
               "id": "C-1-CS7",
@@ -898,7 +940,30 @@
               "side": "left",
               "order": 1,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "share": 1.35
+            },
+            {
+              "id": "C-1-BOYSWASH",
+              "name": "Boys Washroom",
+              "kind": "washroom",
+              "side": "left",
+              "order": 2,
+              "share": 0.5,
+              "confidence": "placeholder",
+              "source": "owner video 2026-12-24",
+              "notes": "Seen at the end of the upper corridor (owner video of 24 December); the exact place and the split into two rooms are guesses."
+            },
+            {
+              "id": "C-1-GIRLSWASH",
+              "name": "Girls Washroom",
+              "kind": "washroom",
+              "side": "left",
+              "order": 3,
+              "share": 0.5,
+              "confidence": "placeholder",
+              "source": "owner video 2026-12-24",
+              "notes": "Seen at the end of the upper corridor (owner video of 24 December); the exact place and the split into two rooms are guesses."
             }
           ],
           "connectors": [
@@ -921,50 +986,55 @@
               "code": "CS-8",
               "name": "CS-8",
               "kind": "classroom",
-              "side": "front",
+              "side": "right",
               "order": 0,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "notes": "Student map: \"on front\"."
             },
             {
               "id": "C-2-CS9",
               "code": "CS-9",
               "name": "CS-9",
               "kind": "classroom",
-              "side": "front",
+              "side": "right",
               "order": 1,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "notes": "Student map: \"on front\"."
             },
             {
               "id": "C-2-CS10",
               "code": "CS-10",
               "name": "CS-10",
               "kind": "classroom",
-              "side": "front",
+              "side": "right",
               "order": 2,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "notes": "Student map: \"on front\"."
             },
             {
               "id": "C-2-CS11",
               "code": "CS-11",
               "name": "CS-11",
               "kind": "classroom",
-              "side": "front",
+              "side": "right",
               "order": 3,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "notes": "Student map: \"on front\"."
             },
             {
               "id": "C-2-CS12",
               "code": "CS-12",
               "name": "CS-12",
               "kind": "classroom",
-              "side": "front",
+              "side": "right",
               "order": 4,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "notes": "Student map: \"on front\"."
             },
             {
               "id": "C-2-CS13",
@@ -972,7 +1042,7 @@
               "name": "CS-13",
               "kind": "classroom",
               "side": "left",
-              "order": 0,
+              "order": 2,
               "confidence": "estimated",
               "source": "student_map"
             },
@@ -982,7 +1052,7 @@
               "name": "CS-14",
               "kind": "classroom",
               "side": "left",
-              "order": 1,
+              "order": 3,
               "confidence": "estimated",
               "source": "student_map"
             },
@@ -992,7 +1062,23 @@
               "kind": "seminar_hall",
               "confidence": "estimated",
               "source": "student_map",
-              "notes": "reached by stairs from the C block entrance near the badminton court (map arrow)"
+              "notes": "Owner, 24 December: seats 130 people on benches; on the left after the first office. Student map: reached by the stairs from the entrance near the badminton court. How the benches stand is a guess.",
+              "side": "left",
+              "order": 1,
+              "share": 1.8,
+              "capacity": 130,
+              "seating": "benches"
+            },
+            {
+              "id": "C-2-FACULTYOFFICE",
+              "name": "Faculty Office",
+              "kind": "office",
+              "side": "left",
+              "order": 0,
+              "share": 0.65,
+              "confidence": "estimated",
+              "source": "owner description 2026-12-24",
+              "notes": "Owner: up here a teacher's office comes first on the left, then the Seminar Hall. Named by role only."
             }
           ],
           "connectors": [
@@ -1055,7 +1141,9 @@
               "kind": "lab",
               "side": "right",
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "low",
+              "order": 0
             },
             {
               "id": "D-B1-CSLAB5",
@@ -1064,7 +1152,10 @@
               "kind": "lab",
               "side": "right",
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "high",
+              "order": 1,
+              "share": 4
             },
             {
               "id": "D-B1-EM1",
@@ -1074,7 +1165,8 @@
               "side": "left",
               "order": 0,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "low"
             },
             {
               "id": "D-B1-EM2",
@@ -1084,7 +1176,8 @@
               "side": "left",
               "order": 1,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "high"
             },
             {
               "id": "D-B1-EM3",
@@ -1094,7 +1187,8 @@
               "side": "left",
               "order": 2,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "high"
             },
             {
               "id": "D-B1-EM4",
@@ -1104,7 +1198,32 @@
               "side": "left",
               "order": 3,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "low"
+            },
+            {
+              "id": "D-B1-BOYSWASH",
+              "name": "Boys Washroom",
+              "kind": "washroom",
+              "side": "right",
+              "half": "high",
+              "order": 2,
+              "share": 0.8,
+              "confidence": "placeholder",
+              "source": "placeholder",
+              "notes": "The real block has washrooms; floor and place are guesses."
+            },
+            {
+              "id": "D-B1-GIRLSWASH",
+              "name": "Girls Washroom",
+              "kind": "washroom",
+              "side": "right",
+              "half": "high",
+              "order": 3,
+              "share": 0.8,
+              "confidence": "placeholder",
+              "source": "placeholder",
+              "notes": "The real block has washrooms; floor and place are guesses."
             }
           ],
           "connectors": [
@@ -1127,7 +1246,33 @@
               "name": "Open seating",
               "kind": "open_seating",
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "order": 0
+            },
+            {
+              "id": "D-G-OLDHALL",
+              "name": "Old Auditorium",
+              "kind": "auditorium",
+              "side": "back",
+              "half": "low",
+              "depth": 9.8,
+              "order": 1,
+              "seating": "wooden_chairs",
+              "confidence": "estimated",
+              "source": "owner description 2026-12-24",
+              "notes": "Owner: on the left before the exit to the Highway, with wooden chairs. Size, rows and look are guesses."
+            },
+            {
+              "id": "D-G-EEOFFICE",
+              "name": "Electrical Engineering",
+              "kind": "office",
+              "side": "back",
+              "half": "high",
+              "depth": 9.4,
+              "order": 2,
+              "confidence": "estimated",
+              "source": "owner video 2026-12-24",
+              "notes": "The sign of the department hangs near the exit (owner video). Which door is a guess."
             }
           ],
           "connectors": [
@@ -1265,7 +1410,8 @@
               "side": "right",
               "order": 0,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "low"
             },
             {
               "id": "D-2-EM11",
@@ -1275,7 +1421,8 @@
               "side": "right",
               "order": 1,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "low"
             },
             {
               "id": "D-2-EM12",
@@ -1285,7 +1432,8 @@
               "side": "right",
               "order": 2,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "high"
             },
             {
               "id": "D-2-EM13",
@@ -1295,7 +1443,8 @@
               "side": "right",
               "order": 3,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "high"
             },
             {
               "id": "D-2-EM14",
@@ -1305,7 +1454,8 @@
               "side": "right",
               "order": 4,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "high"
             },
             {
               "id": "D-2-EM15",
@@ -1315,7 +1465,8 @@
               "side": "right",
               "order": 5,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "low"
             },
             {
               "id": "D-2-CSLAB10",
@@ -1325,7 +1476,8 @@
               "side": "left",
               "order": 0,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "low"
             },
             {
               "id": "D-2-CSLAB11",
@@ -1335,7 +1487,8 @@
               "side": "left",
               "order": 1,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "low"
             },
             {
               "id": "D-2-CSLAB12",
@@ -1343,9 +1496,32 @@
               "name": "CS LAB-12",
               "kind": "lab",
               "side": "left",
-              "order": 2,
+              "order": 3,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "high"
+            },
+            {
+              "id": "D-2-EXECUTIVE",
+              "name": "Executive Center",
+              "kind": "office",
+              "side": "left",
+              "half": "high",
+              "order": 4,
+              "confidence": "estimated",
+              "source": "owner video 2026-12-24",
+              "notes": "The sign in the video says 2nd floor; which door is a guess."
+            },
+            {
+              "id": "D-2-FACULTYOFFICES",
+              "name": "Faculty Offices",
+              "kind": "office",
+              "side": "left",
+              "half": "high",
+              "order": 5,
+              "confidence": "estimated",
+              "source": "owner video 2026-12-24",
+              "notes": "Wood-panelled offices with blue carpet in Block D (owner video); floor and door are guesses."
             }
           ],
           "connectors": [

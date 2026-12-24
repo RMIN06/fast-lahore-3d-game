@@ -8,7 +8,10 @@ import type { InteriorLayout } from '../systems/interior';
 import { staticColliders } from '../systems/campus-geometry';
 import { campusPhysicsInput } from '../systems/interior';
 import { campusFurniture } from '../systems/fixtures';
-import { furnitureColliders } from '../systems/furniture-colliders';
+import {
+  furnitureColliders,
+  lockerColliders,
+} from '../systems/furniture-colliders';
 import { groundHeightAt, outdoorColliders } from './outdoor';
 import type { OutdoorData } from './outdoor';
 
@@ -86,6 +89,7 @@ export function campusPhysics(campus: Campus) {
       ...outdoorColliders(outdoor as unknown as OutdoorData),
       // Player only: navMeshInput leaves these out.
       ...furnitureColliders(campusFurniture(campus, interiorLayouts(campus))),
+      ...lockerColliders(interiorLayouts(campus)),
     ],
   };
 }

@@ -189,6 +189,53 @@ describe('generated interiors (all blocks)', () => {
     }
   });
 
+  test('Block signed B: LAB-05 left and LAB-03 right at the badminton door, the Student Centre beside it', () => {
+    const { floors, hall, doors } = layouts.A!;
+    const rooms = floors.find((f) => f.floorId === 'G')!.rooms;
+    const door = doors.find((d) => d.id === 'right-side')!.vestibule;
+    const first = (facing: number) =>
+      rooms
+        .filter((r) => r.doorFacing.v === facing)
+        .sort((a, b) => door.u0 - a.door.u - (door.u0 - b.door.u))[0]!;
+    // Walking in along -u, the side with the higher v is on the left.
+    expect(first(-1).code).toBe('LAB-05');
+    expect(first(1).plate).toBe('LAB-03');
+    const centre = rooms.find((r) => r.spaceId === 'A-G-STUDENTCENTRE')!;
+    expect(centre.rect.u0).toBeCloseTo(hall.u1);
+    expect(centre.doorFacing.v).toBe(1);
+  });
+
+  test('Blocks C and D: open bay, ends of the building, corner rooms beside a way out', () => {
+    const roomsOf = (b: string, f: string) =>
+      layouts[b]!.floors.find((x) => x.floorId === f)!.rooms;
+    const room = (b: string, f: string, id: string) =>
+      roomsOf(b, f).find((r) => r.spaceId === id)!;
+    const bay = room('C', 'B1', 'C-B1-TABLETENNIS');
+    expect(bay.open && bay.doorless).toBe(true);
+    // half: rooms stay at their end of the building.
+    const { hall } = layouts.D!;
+    expect(room('D', '2', 'D-2-CSLAB10').rect.u1).toBeLessThanOrEqual(hall.u0);
+    expect(room('D', '2', 'D-2-EXECUTIVE').rect.u0).toBeGreaterThanOrEqual(
+      hall.u1,
+    );
+    // depth: two corner rooms with a way between them, their doors on that way.
+    const old = room('D', 'G', 'D-G-OLDHALL'),
+      office = room('D', 'G', 'D-G-EEOFFICE');
+    const [way] = layouts.D!.floors.find((f) => f.floorId === 'G')!.ways!;
+    expect(way!.v0).toBeCloseTo(old.rect.v1);
+    expect(way!.v1).toBeCloseTo(office.rect.v0);
+    expect(way!.v1 - way!.v0).toBeGreaterThan(2);
+    expect([old.doorFacing.v, office.doorFacing.v]).toEqual([1, -1]);
+    // Upstairs in C the teacher's office comes first on the left, then the Seminar Hall.
+    const left = roomsOf('C', '2')
+      .filter((r) => r.doorFacing.v === 1)
+      .sort((p, q) => p.rect.u0 - q.rect.u0);
+    expect(left.slice(0, 2).map((r) => r.spaceId)).toEqual([
+      'C-2-FACULTYOFFICE',
+      'C-2-SEMINARHALL',
+    ]);
+  });
+
   test('the brick portal of block F leads straight into the big open cafe', () => {
     const f = layouts.F!,
       ground = f.floors.find((x) => x.level === 0)!,

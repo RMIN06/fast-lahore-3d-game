@@ -1,7 +1,8 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { StaticCollider } from './campus-geometry';
 import type { FurnitureItem, FurnitureKind } from './fixtures';
-import { floorAt, insideInterior } from './interior';
+import { ROOM_STYLES } from '../realism/rooms-style';
+import { floorAt, insideInterior, toWorld } from './interior';
 import type { InteriorLayout } from './interior';
 import type { Rapier, World } from './physics';
 import type { PlayerConfig, Vec3 } from './player-controller';
@@ -101,7 +102,8 @@ export function furnitureColliders(
   items.forEach((item, i) => {
     const size = item.buildingId ? SOLID[item.model] : undefined;
     if (!size) return;
-    const [width, front, back, tall] = size;
+    const [width, , back, tall] = size,
+      front = item.row ? back - 0.14 : size[1];
     const height = Math.max(tall, MIN_HEIGHT);
     // Thin things (office panels) keep at least 3 cm.
     const half = (length: number) => Math.max(0.015, length / 2 - INSET);
@@ -120,6 +122,35 @@ export function furnitureColliders(
     });
   });
   return out;
+}
+
+/** The rows of lockers in corridors (`lockers` in data/details/interiors.json); drawn with the wall. */
+export function lockerColliders(
+  layouts: readonly InteriorLayout[],
+): BoxCollider[] {
+  return layouts.flatMap((l) => {
+    const look = ROOM_STYLES.lockers[l.buildingId],
+      floor = l.floors.find((f) => f.floorId === look?.floor),
+      corridor = floor?.corridors?.[0];
+    if (!look || !floor || !corridor) return [];
+    const into = look.side === 'v0' ? 1 : -1,
+      { u } = l.frame;
+    const [x, z] = toWorld(
+      l.frame,
+      look.at[0] + look.at[1] / 2,
+      corridor[look.side] + into * (0.1 + look.depth / 2),
+    );
+    return [
+      {
+        kind: 'box',
+        id: `${FURNITURE_PREFIX}${l.buildingId}:${floor.floorId}:hall:lockers:0`,
+        center: [x, floor.base + look.height / 2, z],
+        halfExtents: [look.at[1] / 2, look.height / 2, look.depth / 2],
+        // Local x runs along the wall.
+        rotationY: Math.atan2(-u[1], u[0]),
+      } satisfies BoxCollider,
+    ];
+  });
 }
 
 /**
