@@ -1,41 +1,62 @@
 {
   "version": 1,
   "games": [
-    { "id": "futsal", "title": "Futsal", "venue": { "area": "futsal" } },
+    {
+      "id": "futsal",
+      "title": "Futsal",
+      "venue": {
+        "area": "futsal"
+      }
+    },
     {
       "id": "cricket",
       "title": "Cricket (batting)",
-      "venue": { "area": "cricket-ground" }
+      "venue": {
+        "area": "cricket-ground"
+      }
     },
     {
       "id": "basketball",
       "title": "Basketball",
-      "venue": { "area": "basketball" }
+      "venue": {
+        "area": "basketball"
+      }
     },
     {
       "id": "badminton",
       "title": "Badminton",
-      "venue": { "area": "badminton" }
+      "venue": {
+        "area": "badminton"
+      }
     },
     {
       "id": "tabletennis",
       "title": "Table tennis",
-      "venue": { "space": "C-B1-TABLETENNIS" }
+      "venue": {
+        "space": "C-B1-TABLETENNIS"
+      }
     },
     {
       "id": "bookhunt",
       "title": "Library book hunt",
-      "venue": { "space": "E-G-LIBRARY" }
+      "venue": {
+        "space": "E-G-LIBRARY"
+      }
     },
     {
       "id": "labdebug",
       "title": "CS lab debugging puzzle",
-      "venue": { "spaceKind": "lab", "namePattern": "^CS (Lab|LAB)" }
+      "venue": {
+        "spaceKind": "lab",
+        "namePattern": "^CS (Lab|LAB)"
+      }
     },
     {
       "id": "quiz",
       "title": "Class quiz",
-      "venue": { "spaceKind": "classroom" }
+      "venue": {
+        "spaceKind": "classroom"
+      }
     },
     {
       "id": "chess",
@@ -43,69 +64,92 @@
       "venue": {
         "space": "A-G-STUDENTCENTRE",
         "confidence": "placeholder",
-        "spot": { "label": "Chess", "table": 0 }
+        "spot": {
+          "label": "Chess",
+          "table": 0
+        }
       }
     },
     {
       "id": "ludo",
       "title": "Ludo",
-      "venue": { "space": "A-G-STUDENTCENTRE", "confidence": "placeholder" }
+      "venue": {
+        "space": "A-G-STUDENTCENTRE",
+        "confidence": "placeholder",
+        "spot": {
+          "label": "Ludo",
+          "table": 1
+        }
+      }
     },
     {
       "id": "sneakphone",
       "title": "Don't get caught",
-      "venue": { "spaceKind": "classroom" }
+      "venue": {
+        "spaceKind": "classroom"
+      }
     },
     {
       "id": "paperthrow",
       "title": "Paper throw",
-      "venue": { "spaceKind": "classroom" }
+      "venue": {
+        "spaceKind": "classroom"
+      }
     },
     {
       "id": "attendance",
       "title": "Attendance rush",
-      "venue": { "anywhere": "campus" }
+      "venue": {
+        "anywhere": "campus"
+      }
     },
     {
       "id": "presentation",
       "title": "Presentation day",
-      "venue": { "spaceKind": "classroom" }
+      "venue": {
+        "spaceKind": "classroom"
+      }
     },
     {
       "id": "fypdemo",
       "title": "Final-year project demo",
-      "venue": { "anywhere": "campus" }
+      "venue": {
+        "anywhere": "campus"
+      }
     },
     {
       "id": "examweek",
       "title": "Exam week",
-      "venue": { "anywhere": "campus" }
+      "venue": {
+        "anywhere": "campus"
+      }
     },
     {
       "id": "rumours",
       "title": "Campus rumours",
-      "venue": { "anywhere": "campus" }
+      "venue": {
+        "anywhere": "campus"
+      }
     },
     {
       "id": "radio",
       "title": "Campus radio",
-      "venue": { "anywhere": "campus" }
+      "venue": {
+        "anywhere": "campus"
+      }
     },
     {
       "id": "farewell",
       "title": "Farewell day",
-      "venue": { "anywhere": "campus" }
+      "venue": {
+        "anywhere": "campus"
+      }
     },
     {
       "id": "societyweek",
       "title": "Society week",
-      "venue": { "anywhere": "campus" }
-    },
-    {
       "venue": {
-        "space": "A-G-STUDENTCENTRE",
-        "confidence": "placeholder",
-        "spot": { "label": "Ludo", "table": 1 }
+        "anywhere": "campus"
       }
     },
     {
@@ -114,7 +158,10 @@
       "venue": {
         "space": "A-G-STUDENTCENTRE",
         "confidence": "placeholder",
-        "spot": { "label": "Carrom", "table": 2 }
+        "spot": {
+          "label": "Carrom",
+          "table": 2
+        }
       }
     },
     {
@@ -149,7 +196,10 @@
       "venue": {
         "place": "lane",
         "confidence": "placeholder",
-        "spot": { "label": "Street cricket, tape ball", "at": [-4.5, 0] }
+        "spot": {
+          "label": "Street cricket, tape ball",
+          "at": [-4.5, 0]
+        }
       }
     },
     {
@@ -301,5 +351,8 @@
       "explain": "Default values are created once; use items=None."
     }
   ],
-  "bookhunt": { "books": 3, "seconds": 150 }
+  "bookhunt": {
+    "books": 3,
+    "seconds": 150
+  }
 }
