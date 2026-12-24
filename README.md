@@ -12,10 +12,11 @@ Register a student, step out onto the campus and live one day of student life: c
 - **Inside the blocks:** corridors, stairs, classrooms, labs, offices, prayer areas, washrooms, the library, the auditorium and the large cafe of the F block, with furniture and doors you can use.
 - **Real time:** the campus shows the time and weekday it is in Lahore right now, wherever you are. The sun, sky, shadows and lamps follow it. You can also choose a fast day of 24 minutes.
 - **Real weather:** with real time comes the real weather in Lahore: clouds, fog, rain, thunder and wind. On the fast day you choose the weather.
-- **People:** students, teachers, guards and staff who follow a daily schedule, keep to the paths and go indoors when it rains. All of them are invented.
+- **People:** students, teachers, guards and staff who follow a daily schedule, keep to the paths and go indoors when it rains. Friends greet each other, shake hands, talk and laugh, students drink tea, read, write and type, and people pray in rows. All of them are invented.
 - **Tasks:** attend a class, borrow a book, submit an assignment, eat at a cafe, meet a friend and more. Finished tasks are not saved and there are no points or levels.
-- **Mini-games:** futsal, cricket (batting), basketball, badminton, table tennis, chess, carrom, a library book hunt, a lab debugging puzzle and a class quiz.
-- **Sound:** made in the browser by code. Only the footsteps are recordings (CC0).
+- **Mini-games:** futsal, cricket (batting), basketball, badminton, table tennis, chess, carrom, a library book hunt, a lab debugging puzzle, a class quiz and about 20 more small games and stories, from street cricket to a motorbike that will not start.
+- **Group photo:** stand with friends in the garden and choose who comes, the pose and more. The picture stays in your browser.
+- **Sound:** made in the browser by code. Only the footsteps (CC0) and the salams (recorded by friends of the makers, with their permission) are recordings. There is no music, only a plain duff.
 
 ### How close is it to the real campus?
 
@@ -186,7 +187,7 @@ More to read: [architecture](docs/ARCHITECTURE.md), [gameplay](docs/GAMEPLAY_SPE
 - **Photo textures of ground, wood and stone:** Poly Haven (CC0).
 - **Sign lettering:** Inter by The Inter Project Authors (SIL Open Font License 1.1).
 - **Code libraries:** three.js, React Three Fiber, drei, React, Zustand, Zod, Vite and recast-navigation (MIT), Rapier and Draco (Apache 2.0).
-- **Buildings, gardens, vehicles, furniture and sounds:** made for this game, except the footsteps (CC0 recordings).
+- **Buildings, gardens, vehicles, furniture and sounds:** made for this game, except the footsteps (CC0 recordings) and the salam voices (recorded for this game).
 
 The full list with sources and licences is in [docs/ASSET_LICENSES.md](docs/ASSET_LICENSES.md).
 FAST NUCES and its name belong to their owners.
