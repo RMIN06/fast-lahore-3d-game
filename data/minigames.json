@@ -245,6 +245,15 @@
       "venue": {
         "anywhere": "campus"
       }
+    },
+    {
+      "id": "armwrestling",
+      "title": "Arm wrestling",
+      "venue": {
+        "place": "arm-table",
+        "confidence": "placeholder",
+        "spot": { "label": "Arm wrestling", "at": [0, 0] }
+      }
     }
   ],
   "quiz": [
