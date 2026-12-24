@@ -18,6 +18,8 @@ export interface ExtraMessage {
   text: string;
   /** Phone app that opens from it. */
   app?: string;
+  /** Waits for the player: counted on the phone's home screen. */
+  open?: boolean;
 }
 interface ExtrasState {
   /** Search areas drawn on the map. */

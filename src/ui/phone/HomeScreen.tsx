@@ -111,7 +111,7 @@ function useUnanswered(): number {
   useClockStore((s) => s.label);
   useTaskStore((s) => s.rev);
   const roll = useAppStore((s) => s.profile?.rollNumber ?? '');
-  const others = useExtrasStore((s) => s.messages.length);
+  const others = useExtrasStore((s) => s.messages.filter((m) => m.open).length);
   const { engine, replied } = useTaskStore.getState();
   const friends = friendMessages(engine.doc, gameClock.day, roll).filter(
     (m) =>

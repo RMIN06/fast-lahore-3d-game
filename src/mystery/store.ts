@@ -167,6 +167,7 @@ export const useMysteryStore = create<MysteryState>((set, get) => {
       keep({ hunt: begin(id), told: true });
       set({ folded: false, knocks: 0, share: 0 });
       circle();
+      messages();
       playSound('phone-message');
     },
     giveUp: () => {
@@ -340,7 +341,7 @@ export function circle(): void {
 
 /** The unknown number's messages on the phone. */
 export function messages(): void {
-  const { told, items, won } = useMysteryStore.getState();
+  const { told, items, won, hunt } = useMysteryStore.getState();
   const from = STORY.message.from;
   useExtrasStore.setState({
     messages: [
@@ -351,11 +352,20 @@ export function messages(): void {
               from,
               text: STORY.final.message!,
               app: 'mystery',
+              open: !hunt,
             },
           ]
         : []),
       ...(told
-        ? [{ id: 'mystery', from, text: STORY.message.text, app: 'mystery' }]
+        ? [
+            {
+              id: 'mystery',
+              from,
+              text: STORY.message.text,
+              app: 'mystery',
+              open: !hunt && !won.story,
+            },
+          ]
         : []),
     ],
   });
