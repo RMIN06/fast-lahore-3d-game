@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { photoChoicesSchema } from './photo-choices';
 
 // Local save (ARCHITECTURE §6): nothing leaves the browser. Versioned schema
 // with step-by-step migrations; bad or unknown data never crashes the game.
@@ -88,6 +89,8 @@ export const settingsSchema = z.object({
       footsteps: z.number().min(0).max(1).optional(),
     })
     .optional(),
+  /** Last choices for group photos; unreadable ones are forgotten, not the save. */
+  groupPhoto: photoChoicesSchema.optional().catch(undefined),
 });
 const positionSchema = z.strictObject({
   x: z.number().finite(),
