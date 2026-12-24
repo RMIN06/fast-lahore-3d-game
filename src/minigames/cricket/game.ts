@@ -17,7 +17,7 @@ import type {
   Session,
 } from '../types';
 import type { Athlete, Motion, Stance } from '../sports/athlete';
-import { CRICKET, cricketCourt } from '../sports/courts';
+import { CRICKET, VOLLEYBALL_NET, cricketCourt } from '../sports/courts';
 import { BALLS, STEP } from '../sports/flight';
 import { Debris, catchFor } from '../sports/keeping';
 import {
@@ -274,6 +274,13 @@ export class Cricket implements Session {
         stage.box(e * half, 0, court.y + 0.4, [0.24, 0.5, 0.24]),
       ),
       'cricket',
+    );
+    // Nobody leaves the volleyball net standing in the outfield.
+    stage.cut(
+      'south',
+      VOLLEYBALL_NET.materials,
+      [VOLLEYBALL_NET.box],
+      'volleyball',
     );
     for (const end of [-1, 1]) {
       const w = shop.wicket(CRICKET.drawn.stumpGap);

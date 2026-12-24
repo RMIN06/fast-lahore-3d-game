@@ -495,3 +495,7 @@
 ## M17 the campus halves joined — 2026-12-25
 
 - **What walls hide is not drawn** (`src/realism/outlook.ts`, `src/realism/unseen.ts`). Window panes are painted, so from inside a block the campus outside only shows through an entrance. Sight goes from cell to cell through doorways, glass fronts and floor openings; without a view out the campus and the other blocks are left out of the picture, and so are people in rooms that cannot be seen. Everything still throws its shadow, which keeps the sun out of the rooms. The rule is always on the safe side: doors count as open, and a gap that leads nowhere known counts as a view out. **A new opening to the outside must be an entrance or a gap in the walls of the layout, and a window with a real view needs a change there.**
+## M17 ground, gym and arm wrestling — 2026-12-25
+
+- **Arm wrestling is a game of beats** (`src/minigames/armwrestling`): one click when a ring closes round the hands pushes, holding the right button (or F) stops the other one's push and costs strength. After 35 seconds every push counts more, so that a round always ends. Robots in `rules.test.ts` keep the three opponents apart. Men wrestle with men, women with women, and nothing is at stake.
+- **The volleyball net is cut out of the picture during a cricket match** (`VOLLEYBALL_NET` in `sports/courts.ts`), like the drawn wicket; nothing has to be built twice.

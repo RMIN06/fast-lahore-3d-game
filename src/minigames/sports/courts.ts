@@ -3,6 +3,7 @@ import cafe from '../../../data/details/cafe.json';
 import south from '../../../data/details/south.json';
 import sports from '../../../data/details/sports.json';
 import type { Venue } from '../venue';
+import type { CutBox } from './worldcut';
 
 // Exact playing frames of the drawn courts. The venue a game gets is only the
 // bounding rectangle of a traced area; the painted lines, hoops, goals and
@@ -122,6 +123,26 @@ export function cricketCourt(venue: Venue): Court {
     boundary.uv.map(southPoint),
   );
 }
+
+/**
+ * The volleyball net on the ground, with its posts: a cricket match leaves it
+ * out of the picture (`stage.cut` with these materials of the part "south").
+ */
+export const VOLLEYBALL_NET: {
+  materials: readonly string[];
+  box: CutBox;
+} = (() => {
+  const { uv, w, h } = south.cricket.volleyball;
+  const [x, z] = southPoint(uv);
+  return {
+    materials: ['rust', 'goal_net', 'white'],
+    box: {
+      center: [x, h / 2, z],
+      u: unit(south.frame.u as Mutable),
+      half: [w / 2 + 0.2, h / 2 + 0.5, 0.3],
+    },
+  };
+})();
 
 /** Futsal: `length` is from goal line to goal line. */
 export function futsalCourt(venue: Venue): Court {
