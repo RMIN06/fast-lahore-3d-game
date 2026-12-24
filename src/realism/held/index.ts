@@ -25,6 +25,8 @@ export type { HeldMaker, HeldName, HeldRecord } from './types';
 export const HELD_NEAR = 16;
 /** Of one kind at once; there are never more people near. */
 const MOST = 24;
+/** Less than this nobody sees (m, and parts of a turn). */
+const STILL = 1e-5;
 
 const makers = new Map<HeldName, HeldMaker>();
 /** Add things; only tests and tools call this, the game's own are all here already. */
@@ -95,16 +97,22 @@ export class HeldThings {
   private put(rig: PersonRig, spec: HeldSpec): void {
     const mesh = this.meshOf(spec.thing);
     if (!mesh || mesh.count >= MOST || !rig.grip(spec.hand, this.at)) return;
-    mesh.setMatrixAt(mesh.count, this.at.multiply(stepOf(spec)));
+    // A plate on the table stands still: only what moved goes to the graphics chip.
+    const from = mesh.instanceMatrix.array,
+      to = this.at.multiply(stepOf(spec)).elements,
+      first = mesh.count * 16;
+    for (let i = 0; i < 16; i += 1)
+      if (Math.abs(from[first + i]! - to[i]!) > STILL) {
+        mesh.setMatrixAt(mesh.count, this.at);
+        mesh.instanceMatrix.needsUpdate = true;
+        break;
+      }
     mesh.count += 1;
   }
 
   /** … and this at the end. */
   end(): void {
-    for (const mesh of this.meshes.values()) {
-      mesh.visible = mesh.count > 0;
-      if (mesh.visible) mesh.instanceMatrix.needsUpdate = true;
-    }
+    for (const mesh of this.meshes.values()) mesh.visible = mesh.count > 0;
   }
 
   private meshOf(name: HeldName): InstancedMesh | undefined {

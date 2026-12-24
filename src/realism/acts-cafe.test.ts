@@ -1,9 +1,10 @@
 import { beforeAll, describe, expect, test, vi } from 'vitest';
-import { Matrix4, Vector3 } from 'three';
+import { Group, Matrix4, Vector3 } from 'three';
+import type { InstancedMesh } from 'three';
 import { actNames, actSource, actSpec, forgetPacks } from './acts';
 import type { HeldSpec } from './acts';
 import { CAFE_ACTS, SPREADS } from './acts/cafe';
-import { heldMaker } from './held';
+import { heldMaker, HeldThings } from './held';
 import { PersonRig } from './people';
 import type { PersonId } from './people';
 import { parseMotions } from './people-clips';
@@ -163,5 +164,31 @@ test('an act for a body is made once and quickly', async () => {
   const begin = performance.now();
   sit('cafe.rice', 0);
   expect(performance.now() - begin).toBeLessThan(60);
+  rig.dispose();
+});
+
+test('a plate that stands still goes to the graphics chip once, a moved one again', async () => {
+  const { rig, sit } = await guest('student_f1' as PersonId);
+  const parent = new Group();
+  const things = new HeldThings(parent);
+  const frame = () => {
+    sit(undefined);
+    things.begin();
+    things.add(rig, SPREADS.rice[0]);
+    things.end();
+    const mesh = parent.getObjectByName('held:cafe.rice') as InstancedMesh;
+    expect(mesh.visible).toBe(true);
+    expect(mesh.count).toBe(1);
+    return mesh.instanceMatrix.version;
+  };
+  const first = frame();
+  expect(first).toBe(1);
+  for (let i = 0; i < 5; i += 1) expect(frame()).toBe(first);
+  rig.group.position.x += 0.4;
+  expect(frame()).toBe(first + 1);
+  things.begin();
+  things.end();
+  expect(parent.getObjectByName('held:cafe.rice')!.visible).toBe(false);
+  things.dispose();
   rig.dispose();
 });
