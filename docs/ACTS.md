@@ -45,6 +45,8 @@ On the real bodies: `/src/dev/people/index.html?ids=student_m1,student_f4&act=so
 
 `hand: 'seat'` puts a thing on the table before the person instead (x right, y up from the floor, -z ahead); together with `from`/`until` it is taken up and put back. What lies there between the acts comes from `spreadOf` (`src/systems/acts/cafe.ts`). `touches: 'table'` or `'mouth'` bends the arms once per body, so that tall and short people meet the same table and their own mouth (`src/realism/people-fit.ts`). `sounds: [{ id: 'sip', at: 2.5 }]` is heard within 6 m (`noises.ts`).
 
+`meet` leads a hand to somebody else: to the point half way between the two (`to: 'middle'`, a handshake) or to the shoulder of the other one, between two seconds of the clip. The palms then meet whatever the two bodies measure and however far apart they stand (0.8 to 1.15 m is tested), and the taller one bends. The picker names the other one: `{ act: 'social.shake', with: friend.id, ... }`. With `to: 'belly'` a hand on one's own belly moves out as far as that belly is bigger; no partner is needed. See `src/realism/people-meet.ts`.
+
 ## 3. A picker
 
 Asked four times a second for every drawn person who stands or sits still, in the order photo, social, cafe, study. The first answer counts; `undefined` leaves talk, phone or idling.
@@ -66,7 +68,7 @@ export const social: Picker = (ctx) => {
 - `start` is on `ctx.clock`. Give people who turn first (`yaw`) about a second. Without `start` each one runs on their own time, not in step with others.
 - `yaw` turns only people who stand; `yaw` alone, without an act, is fine. `eyes: null` leaves the head to the clip (reading, writing); `eyes: [x, y, z]` looks there.
 - Pickers are plain functions: no state, no `Math.random`; vary with `ctx.habit`, `ctx.clock`, `momentOf(...).chance`.
-- `ctx.sinceTalk` is set by `playerTalkedTo(id)` of `src/state/acts-store.ts`.
+- `ctx.sinceTalk` is set by `playerTalkedTo(id)` of `src/state/acts-store.ts`; every dialogue calls it for whoever stands nearest in front of the player (`playerTalksAt`).
 
 ## 4. A thing in the hand
 

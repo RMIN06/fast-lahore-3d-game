@@ -9,6 +9,7 @@ import {
   PersonRig,
 } from '../realism/people';
 import type { Level, LevelHandle, PersonId } from '../realism/people';
+import type { ActName } from '../realism/acts';
 
 // The characters the game places: a saved avatar or an NPC's look, mapped onto
 // the invented people of src/realism/people.ts (art/people.py, own work on CC0
@@ -155,9 +156,9 @@ export class CharacterRig extends PersonRig {
 
   /**
    * Drive the person from a pose of systems/character.ts, once per frame.
-   * The ground covered is read from the group's own movement.
+   * The ground covered is read from the group's own movement. `act`: see docs/ACTS.md.
    */
-  applyPose(pose: Pose): void {
+  applyPose(pose: Pose, act?: ActName): void {
     const now = performance.now() / 1000;
     const dt = Math.min(Math.max(now - this.clockAt, 0), 0.1);
     this.clockAt = now;
@@ -174,7 +175,7 @@ export class CharacterRig extends PersonRig {
     this.lastX = x;
     this.lastZ = z;
     this.lastPhase = phase;
-    this.move({ state, distance, dt });
+    this.move({ state, distance, dt, act });
   }
 
   /** Free the rig; the crowd it belongs to lets go of it as well. */

@@ -23,6 +23,15 @@ import { patch } from './materials';
 import { createPose, parseClips } from './people-clips';
 import type { Clip, ClipSet, PoseBuffer } from './people-clips';
 import { patiently } from './patiently';
+import {
+  beatAt,
+  bellyOut,
+  bowFor,
+  leading,
+  missing,
+  reachArm,
+} from './people-meet';
+import type { MeetSpec } from './people-meet';
 import { PersonMotion, PLAIN_STYLE } from './people-motion';
 import type { MotionInput, PersonStyle } from './people-motion';
 import { buildOf, styleOf } from './people-style';
@@ -400,6 +409,10 @@ const eye = new Vector3();
 const handAt = new Vector3();
 const handTurn = new Quaternion();
 const ONE = new Vector3(1, 1, 1);
+const goal = new Vector3();
+const palmStep = new Vector3();
+/** From the middle of the hand out to the skin of the palm (m), for hands that touch. */
+const PALM_OUT = 0.018;
 let births = 0;
 
 /** How far the middle of a closed hand is out of the palm (m). */
@@ -426,6 +439,7 @@ function gripsOf(names: readonly string[], j: Float32Array) {
   return { l: grip('l'), r: grip('r') };
 }
 
+const ids3 = (bone: number) => bone * 3;
 const damp = (from: number, to: number, rate: number, dt: number) =>
   from + (to - from) * Math.min(1, rate * dt);
 
@@ -440,6 +454,8 @@ export class PersonRig {
   /** Only for tools: show this level whatever the distance. */
   forceLevel: Level | undefined;
   motion: PersonMotion | undefined;
+  /** Whom the hands of an act go to (`ActSpec.meet`). */
+  partner: PersonRig | undefined;
   /** How this person moves; its numbers may be changed at any time. */
   readonly style: PersonStyle = { ...PLAIN_STYLE };
 
@@ -460,7 +476,24 @@ export class PersonRig {
   private tuck = 0;
   private hipDrop = [0, 0, 0, 0];
   private grips: ReturnType<typeof gripsOf> | undefined;
+  /** Shoulder, elbow, wrist, and from the wrist to the palm. */
+  private arms:
+    | Record<
+        'l' | 'r',
+        { bones: readonly [number, number, number]; palm: Vector3 }
+      >
+    | undefined;
+  /** Shoulders higher than on the body the clips are made on: 1.05 is 5 % taller. */
+  private high = 1;
+  /** How much further out the belly is than on a slim body (m). */
+  private belly = 0;
+  /** Bent further forward for somebody else's hand (rad). */
+  private bow = 0;
+  /** Which arms are led, and their turns: upper arm, forearm, hand (left, then right). */
+  private led = [false, false];
+  private readonly ledTurns = new Float32Array(24);
   private ids = {
+    back: 0,
     neck: 0,
     armL: 0,
     armR: 0,
@@ -542,6 +575,7 @@ export class PersonRig {
     }
     const id = (name: string) => names.indexOf(name);
     this.ids = {
+      back: id('spine_01'),
       neck: id('neck_01'),
       armL: id('upperarm_l'),
       armR: id('upperarm_r'),
@@ -576,6 +610,24 @@ export class PersonRig {
       this.fit,
     );
     this.grips = gripsOf(names, asset.joints);
+    const arm = (side: 'l' | 'r') => {
+      const grip = this.grips![side];
+      const z = new Vector3().setFromMatrixColumn(grip.step, 2);
+      const out = side === 'r' ? -PALM_OUT : PALM_OUT;
+      return {
+        bones: [
+          id(`upperarm_${side}`),
+          id(`lowerarm_${side}`),
+          grip.bone,
+        ] as const,
+        palm: new Vector3()
+          .setFromMatrixPosition(grip.step)
+          .addScaledVector(z, (side === 'r' ? GRIP_OUT : -GRIP_OUT) + out),
+      };
+    };
+    this.arms = { l: arm('l'), r: arm('r') };
+    this.high = y(asset.joints, 'upperarm_r') / y(ref, 'upperarm_r');
+    this.belly = bellyOut(asset.geometry.getAttribute('position'), this.high);
 
     const mesh = new SkinnedMesh(asset.geometry, asset.material);
     mesh.name = `person:${this.person}`;
@@ -753,6 +805,8 @@ export class PersonRig {
     this.live(p.dt, act ? !!actSpec(act)?.talk : p.activity === 'talk');
     this.motion!.pose(this.pose!);
     this.solve();
+    const meet = act && actSpec(act)?.meet;
+    if (meet) this.touch(meet, this.motion!.actAt);
     p.distance = 0;
     p.dt = 0;
   }
@@ -796,6 +850,100 @@ export class PersonRig {
       Math.max(-this.pitch - 0.03, 0) * 0.5 * this.style.bow,
       0.12,
     );
+  }
+
+  /** Lead the hands to the partner: bend first, then the arms, each time from where the clip has them. */
+  touch(meet: readonly MeetSpec[], seconds: number): void {
+    if (!this.arms) return;
+    const taller = 1.41 * (this.high - (this.partner?.high ?? this.high));
+    let bow = 0;
+    for (const m of meet) {
+      const k = this.leads(m) ? leading(m, seconds) : 0;
+      if (k <= 0 || m.to === 'belly') continue;
+      this.wristGoal(m, seconds, 1);
+      const { bones } = this.arms[m.hand];
+      const back = this.points[ids3(this.ids.back) + 1]!;
+      const lever = this.points[ids3(bones[0]) + 1]! - back;
+      const short = missing(this.points, bones, goal.x, goal.y, goal.z);
+      bow = Math.max(bow, k * bowFor(short, lever, taller));
+    }
+    if (bow > 0) {
+      this.bow = bow;
+      this.solve();
+    }
+    for (const m of meet) {
+      const k = this.leads(m) ? leading(m, seconds) : 0;
+      if (k <= 0) continue;
+      this.wristGoal(m, seconds, k);
+      const { bones } = this.arms[m.hand];
+      const slot = m.hand === 'l' ? 0 : 1;
+      reachArm(
+        this.points,
+        this.turns,
+        bones,
+        goal.x,
+        goal.y,
+        goal.z,
+        this.ledTurns,
+        slot * 12,
+      );
+      for (let c = 0; c < 4; c += 1)
+        this.ledTurns[slot * 12 + 8 + c] = this.turns[bones[2] * 4 + c]!;
+      this.led[slot] = true;
+    }
+    if (this.led[0] || this.led[1] || bow > 0) this.solve();
+    this.bow = 0;
+    this.led[0] = this.led[1] = false;
+  }
+
+  /** Is there anything to correct for this hand? */
+  private leads(m: MeetSpec): boolean {
+    return m.to === 'belly' ? this.belly > 0.01 : !!this.partner?.ready;
+  }
+
+  /** Where the wrist has to be (space of the rig, into `goal`), `k` of the way from the clip. */
+  private wristGoal(m: MeetSpec, seconds: number, k: number): void {
+    const { bones, palm } = this.arms![m.hand];
+    if (m.to === 'belly') {
+      goal.fromArray(this.points, ids3(bones[2]));
+      goal.z -= this.belly * k;
+      return;
+    }
+    const partner = this.partner!;
+    const a = this.group.position;
+    const b = partner.group.position;
+    if (m.to === 'middle')
+      goal.set(
+        (a.x + b.x) / 2,
+        (a.y + b.y) / 2 + ((m.height ?? 1) * (this.high + partner.high)) / 2,
+        (a.z + b.z) / 2,
+      );
+    else partner.shoulder(m.hand === 'l' ? 'r' : 'l', goal);
+    const x = goal.x - a.x;
+    const z = goal.z - a.z;
+    const s = Math.sin(this.group.rotation.y);
+    const c = Math.cos(this.group.rotation.y);
+    goal.set(
+      x * c - z * s + (m.at?.[0] ?? 0),
+      goal.y - a.y + (m.at?.[1] ?? 0) + beatAt(m, seconds),
+      x * s + z * c + (m.at?.[2] ?? 0),
+    );
+    // The palm goes there, so the wrist stays behind it.
+    handTurn.fromArray(this.turns, bones[2] * 4);
+    goal.sub(palmStep.copy(palm).applyQuaternion(handTurn));
+    handAt.fromArray(this.points, ids3(bones[2]));
+    goal.lerpVectors(handAt, goal, k);
+  }
+
+  /** A shoulder in the world. */
+  private shoulder(side: 'l' | 'r', out: Vector3): void {
+    out.fromArray(this.points, ids3(this.arms![side].bones[0]));
+    const s = Math.sin(this.group.rotation.y);
+    const c = Math.cos(this.group.rotation.y);
+    const { x, z } = out;
+    out.x = x * c + z * s;
+    out.z = z * c - x * s;
+    out.add(this.group.position);
   }
 
   /** Forward kinematics straight into the bone texture. */
@@ -868,6 +1016,29 @@ export class PersonRig {
           y = ay;
           z = az;
           w = aw;
+        }
+        if (i === ids.back && this.bow !== 0) {
+          // Forward, about the axis from side to side.
+          const sb = -Math.sin(this.bow / 2);
+          const cb = Math.cos(this.bow / 2);
+          const bx = cb * x + sb * w;
+          const by = cb * y - sb * z;
+          const bz = cb * z + sb * y;
+          const bw = cb * w - sb * x;
+          x = bx;
+          y = by;
+          z = bz;
+          w = bw;
+        }
+        for (let side = 0; side < 2; side += 1) {
+          if (!this.led[side]) continue;
+          const part = this.arms![side ? 'r' : 'l'].bones.indexOf(i);
+          if (part < 0) continue;
+          const o = side * 12 + part * 4;
+          x = this.ledTurns[o]!;
+          y = this.ledTurns[o + 1]!;
+          z = this.ledTurns[o + 2]!;
+          w = this.ledTurns[o + 3]!;
         }
         if (
           i === ids.neck ||

@@ -296,6 +296,7 @@ export function Npcs() {
     drawnPeople.list = () =>
       [...map.values()].map((s) => ({
         id: s.npc.day.id,
+        body: s.npc.day.body,
         state: s.motion.activity === 'pray' ? 'pray' : s.motion.state,
         position: s.npc.position,
         yaw: s.yaw,
@@ -513,6 +514,9 @@ export function Npcs() {
           ? scratch.eyes
           : undefined;
       s.motion.act = wish?.act;
+      s.rig.partner = wish?.with
+        ? shown.current.get(wish.with)?.rig
+        : undefined;
       s.motion.actTime =
         wish?.start === undefined ? undefined : t.clock - wish.start;
       s.motion.state = sits

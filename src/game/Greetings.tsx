@@ -6,6 +6,7 @@ import { useCameraStore } from '../state/camera-store';
 import { gameClock } from '../state/clock-store';
 import { curtainOpen } from '../state/curtain';
 import { useFaithStore } from '../state/faith-store';
+import { heardGreeting } from '../state/greeting-store';
 import { crowd, playerBody, useSalamStore } from '../state/salam-store';
 import type { CrowdPerson } from '../state/salam-store';
 import { useMiniGameStore } from '../state/minigame-store';
@@ -22,6 +23,7 @@ import {
   meets,
   mustHush,
   notices,
+  onGreeting,
   SALAM,
   tellGreeting,
   voicesOf,
@@ -356,6 +358,8 @@ class Greeters {
 }
 
 export function Greetings() {
+  // The hand, the nod or the wave that goes with the words (src/systems/acts/social.ts).
+  useEffect(() => onGreeting(heardGreeting), []);
   const state = useRef<{ greeters: Greeters; look: number; follow: number }>(
     undefined,
   );

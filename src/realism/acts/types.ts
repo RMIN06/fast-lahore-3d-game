@@ -1,5 +1,6 @@
 import type { SoundId } from '../../systems/audio-events';
 import type { HeldName } from '../held/types';
+import type { MeetSpec } from '../people-meet';
 
 // What an act is (docs/ACTS.md). An act is one clip that somebody performs
 // while standing or sitting still: a handshake, a sip of tea, taking notes.
@@ -55,6 +56,8 @@ export interface ActSpec {
   touches?: Touches;
   /** Heard close to the player at these seconds of the clip (noises.ts). */
   sounds?: readonly ActSound[];
+  /** Hands that touch the other one (`ActWish.with`), whatever the two bodies measure. */
+  meet?: readonly MeetSpec[];
 }
 
 export type ActRecord<P extends string = string> = Readonly<

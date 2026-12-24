@@ -395,3 +395,5 @@
 
 - **What stands on a cafe table belongs to the person who sits there** (`spreadOf` in `src/systems/acts/cafe.ts`), so an empty chair never has a plate. Clips are one-shots that begin and end in quiet sitting: cup and spoon are taken from their place and put back on it. `src/realism/people-fit.ts` bends the arms once per body, so that every person meets the same table and their own mouth.
 - **How far a meal is gets remembered** (a WeakMap per person), unlike a greeting, which two people work out from the clock: the day may run at any speed, and in real time a lunch lasts half an hour. Food goes to the mouth with the right hand.
+
+- **Friends stand in circles, and only men with men and women with women shake hands** (`src/systems/npc.ts`, `src/systems/acts/social.ts`). At lunch and in the evening two to four friends stand 0.95 m apart outside; before Jummah nobody lingers. A man and a woman greet with a nod or the hand on the heart. Greetings and laughter stay outside, in corridors and cafes, never in prayer places, class or library.
