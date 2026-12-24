@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { walkMap } from '../../state/npc-store';
+import { npcCurtain, walkMap } from '../../state/npc-store';
 import { AttendanceRush } from './attendance';
 import { Presentation } from './presentation';
 import {
@@ -11,7 +11,7 @@ import {
   timing,
 } from './presentation-rules';
 import { HONESTY } from './quiz-rules';
-import { mateLook } from './stage';
+import { ClassStage, mateLook, onStage } from './stage';
 import { SurpriseQuiz } from './surprise';
 import { TOPICS } from './talks';
 import { roomContext } from './testing';
@@ -197,4 +197,17 @@ test('a class of women and men can be dressed, always in the same way', () => {
     new Set(['male', 'female']),
   );
   expect(looks).toEqual(ids.map(mateLook));
+});
+
+test('a game that fails while it starts leaves nothing behind', () => {
+  const ctx = roomContext();
+  expect(() =>
+    onStage(() => {
+      new ClassStage(ctx);
+      expect(npcCurtain.current).toBeDefined();
+      throw new Error('no chalk');
+    }),
+  ).toThrow('no chalk');
+  expect(ctx.scene.children.length).toBe(0);
+  expect(npcCurtain.current).toBeUndefined();
 });

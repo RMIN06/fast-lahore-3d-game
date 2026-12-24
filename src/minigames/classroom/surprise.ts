@@ -26,7 +26,7 @@ import {
 import type { QuizQuestion, Tip } from './quiz-rules';
 import { fillSeats, neighbours, pickSeat } from './room';
 import type { Seat } from './room';
-import { ClassStage, ease } from './stage';
+import { ClassStage, ease, onStage } from './stage';
 import { TeacherActor } from './teacher';
 import { TEACHERS } from './teachers';
 
@@ -563,4 +563,4 @@ export class SurpriseQuiz implements Session {
 }
 
 export const startSurprise = (ctx: MiniGameContext): Session =>
-  new SurpriseQuiz(ctx);
+  onStage(() => new SurpriseQuiz(ctx));

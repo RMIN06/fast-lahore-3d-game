@@ -16,7 +16,7 @@ import { binModel, crumple, paperMaterial } from './paper';
 import { GIGGLE, SIT_BORED, throwStance } from './poses';
 import { fillSeats } from './room';
 import type { Seat } from './room';
-import { ClassStage, clamp, ease } from './stage';
+import { ClassStage, clamp, ease, onStage } from './stage';
 import { TeacherActor } from './teacher';
 import { TEACHERS } from './teachers';
 import {
@@ -714,4 +714,4 @@ export class PaperThrow implements Session {
 }
 
 export const startPaper = (ctx: MiniGameContext, mode: string): Session =>
-  new PaperThrow(ctx, mode);
+  onStage(() => new PaperThrow(ctx, mode));

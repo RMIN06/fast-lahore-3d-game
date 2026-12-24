@@ -66,6 +66,19 @@ export function mateLook({ id: seat }: Pick<Seat, 'id'>) {
   });
 }
 
+/** Stages in use, until they are disposed. */
+const open = new Set<ClassStage>();
+
+/** Starts a game; if that fails half-way, the stage still puts everything back. */
+export function onStage<Game>(start: () => Game): Game {
+  try {
+    return start();
+  } catch (error) {
+    for (const stage of open) stage.dispose();
+    throw error;
+  }
+}
+
 export class ClassStage {
   readonly room: Classroom;
   /** The room's frame: x right, y up, z away from the board. */
@@ -111,6 +124,7 @@ export class ClassStage {
     );
     if (!room) throw new Error('this room has no board or no chairs.');
     this.room = room;
+    open.add(this);
     this.frame.name = 'classroom';
     this.frame.position.set(...room.origin);
     this.frame.rotation.y = room.yaw;
@@ -414,6 +428,7 @@ export class ClassStage {
   }
 
   dispose() {
+    open.delete(this);
     for (let i = this.undo.length - 1; i >= 0; i -= 1) this.undo[i]!();
     this.undo.length = 0;
     for (const m of this.mates) m.rig.dispose();

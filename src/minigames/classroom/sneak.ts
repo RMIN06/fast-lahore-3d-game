@@ -27,7 +27,7 @@ import {
 } from './poses';
 import { fillSeats, neighbours, pickSeat } from './room';
 import type { Seat } from './room';
-import { ClassStage, clamp, ease } from './stage';
+import { ClassStage, clamp, ease, onStage } from './stage';
 import { TeacherActor } from './teacher';
 import { TEACHERS } from './teachers';
 import type { Teacher } from './teachers';
@@ -824,4 +824,4 @@ const dayTitle = (stars: number, caught: number) =>
         : 'Maybe listen to the lecture?';
 
 export const startSneak = (ctx: MiniGameContext, mode: string): Session =>
-  new SneakGame(ctx, mode);
+  onStage(() => new SneakGame(ctx, mode));

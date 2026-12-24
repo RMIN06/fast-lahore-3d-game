@@ -22,7 +22,7 @@ import { shuffled } from './quiz-rules';
 import { fillSeats } from './room';
 import type { Seat } from './room';
 import { Slides } from './slides';
-import { ClassStage, clamp, ease } from './stage';
+import { ClassStage, clamp, ease, onStage } from './stage';
 import { TOPICS } from './talks';
 import { TeacherActor } from './teacher';
 import { TEACHERS } from './teachers';
@@ -551,4 +551,4 @@ export class Presentation implements Session {
 }
 
 export const startPresentation = (ctx: MiniGameContext): Session =>
-  new Presentation(ctx);
+  onStage(() => new Presentation(ctx));
