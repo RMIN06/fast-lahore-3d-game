@@ -83,6 +83,8 @@ export interface ActWish {
   yaw?: number;
   /** Look at this point; null leaves the head to the clip. Without it: a glance at the player. */
   eyes?: Vec3 | null;
+  /** Height of the table they sit at (m), for acts with `reach`. */
+  table?: number;
 }
 
 export type Picker = (context: ActContext) => ActWish | undefined;

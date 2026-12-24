@@ -17,8 +17,9 @@ export interface HeldSpec {
   /**
    * 'seat': not in a hand but on the table (or the ground) in front of this
    * person: x to the right, y up from the floor, -z ahead.
+   * 'table': the same, but y up from the top of the table, whatever its height.
    */
-  hand: 'l' | 'r' | 'seat';
+  hand: 'l' | 'r' | 'seat' | 'table';
   /** Moves the thing in the frame of the hand (m), see docs/ACTS.md. */
   at?: readonly [x: number, y: number, z: number];
   /** Turns it (degrees about x, y, z, in this order). */
@@ -58,6 +59,12 @@ export interface ActSpec {
   sounds?: readonly ActSound[];
   /** Hands that touch the other one (`ActWish.with`), whatever the two bodies measure. */
   meet?: readonly MeetSpec[];
+  /**
+   * These hands are at a table or a wall: on every body the wrists come to where the
+   * clip has them (people-reach.ts). Clips are made for a top at TABLE_TOP; the wish
+   * tells the real height.
+   */
+  reach?: 'l' | 'r' | 'lr';
 }
 
 export type ActRecord<P extends string = string> = Readonly<

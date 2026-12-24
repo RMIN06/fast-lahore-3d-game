@@ -154,3 +154,7 @@ Items 1, 2 and 28–30 are now answered by imagery: orientation is a 180° rotat
     - Two cycles are shown for every prayer (one on a fast day), not the real number.
 
 78. **Garden photo.** The friends stand on the central lawn a few metres from the fountain (`data/group-photo.json`, `"confidence": "placeholder"`), and their free periods are invented. May students stand on this grass, and where do they really take their group photos?
+
+## Studying — 2026-12-24
+
+78. **Size and habits of a class.** About 11 students to a class, one in six tired enough to put the head down, one in six typing with one finger, one in four with two: all guesses. How full are the classes and labs on an ordinary Monday, and is eating, sleeping or whispering in the library ever seen or allowed?

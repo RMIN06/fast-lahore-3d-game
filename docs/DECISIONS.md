@@ -397,3 +397,8 @@
 - **How far a meal is gets remembered** (a WeakMap per person), unlike a greeting, which two people work out from the clock: the day may run at any speed, and in real time a lunch lasts half an hour. Food goes to the mouth with the right hand.
 
 - **Friends stand in circles, and only men with men and women with women shake hands** (`src/systems/npc.ts`, `src/systems/acts/social.ts`). At lunch and in the evening two to four friends stand 0.95 m apart outside; before Jummah nobody lingers. A man and a woman greet with a nod or the hand on the heart. Greetings and laughter stay outside, in corridors and cafes, never in prayer places, class or library.
+
+## M16 studying: library, class and labs — 2026-12-24
+
+- **Students sit on the real chairs, in fewer and fuller classes** (`src/systems/npc-rooms.ts`): about 11 to a class instead of 1 to 5, the same number of people in all, some rooms free. A chair is booked for a time; a teacher goes between lectern, board and the front of the class.
+- **Hands meet the table on every body** (`reach` in an act, `src/realism/people-reach.ts`): a clip turns joints, so on a smaller body the hands would end inside the desk. The arms are bent once more to where the clip has the wrists, at the height of the real top. Books and notebooks lie on that top (`hand: 'table'`).

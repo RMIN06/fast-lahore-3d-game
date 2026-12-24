@@ -5,6 +5,8 @@ import type { InteriorLayout, RoomLayout } from './interior';
 import { toWorld } from './interior';
 import { addPrayers, jummahRows } from './npc-prayer';
 import type { PrayerPlace } from './npc-prayer';
+import { Chairs, CLASS_SIZE, dealt, SMALL_CLASS } from './npc-rooms';
+import type { StudyRoom } from './npc-rooms';
 import { JUMMAH_BEGINS } from './prayer-times';
 import { DAYS, parseTime } from './time';
 
@@ -56,12 +58,20 @@ export interface Activity {
   prayer?: { begins: number; ends: number };
   /** Where to be instead when it rains, for places under the open sky. */
   dry?: { position: Vec3; spaceId: string; sit: boolean; yaw?: number };
+  /** Where a teacher stands in the room now. */
+  post?: 'lectern' | 'board' | 'front';
+  /** What stands before the chair. */
+  desk?: Desk;
 }
+
+/** A desk of a classroom, a chair with a small plate to write on, a computer, a reading table. */
+export type Desk = 'desk' | 'tablet' | 'pc' | 'table';
 
 /** A place to sit or stand at, and the way one looks there. */
 export interface Seat {
   position: Vec3;
   yaw: number;
+  desk?: Desk;
 }
 
 /** What stands in the F-Block cafe, as far as guests and staff need to know. */
@@ -152,6 +162,14 @@ export interface NpcWorldInfo {
   minute?: number;
   /** The furniture of the cafe; without it guests sit anywhere in the room. */
   cafe?: CafeRoom | undefined;
+  /** Desks, computers and lecterns; without them people sit anywhere in a room. */
+  rooms?:
+    | {
+        of: ReadonlyMap<string, StudyRoom>;
+        /** Can one walk to this place in the room and back? */
+        usable: (spaceId: string, place: Vec3) => boolean;
+      }
+    | undefined;
   /** Mats people can pray on; without them only Jummah is prayed. */
   prayerPlaces?: readonly PrayerPlace[] | undefined;
 }
@@ -184,11 +202,14 @@ const CAFE_SHARE = 0.44,
 /** On a fast day a step takes a minute, so a line for all would never end: this share
  * queues, the others go straight to the table (their friends bring the food). */
 const LINE_SHARE = 0.5;
+/** After a class some stay on their chair until it is time to go (min), after the last one perhaps till night. */
+const STAYS = 60,
+  NIGHT = 24 * 60;
 /** Its rush (placeholder times, OPEN_QUESTIONS #46): guests come one after the other, and
  * those without a class at 14:00 leave one after the other. */
 const RUSH = {
   from: 12 * 60,
-  full: 13 * 60,
+  full: 12 * 60 + 50,
   thins: 14 * 60 + 5,
   over: 14 * 60 + 50,
 };
@@ -250,6 +271,19 @@ const OUTDOOR_SPOTS = 160,
 const EARLIEST_SPAWN = 3 * 60 + 10;
 /** Distance between people who share a room, a lawn or a counter (m). */
 const ELBOW_ROOM = 0.8;
+/** About this share of the students has a class in the afternoon. */
+const AFTERNOON_SHARE = 0.65;
+/** In a class people sit about this far from the board (m), and friends near each other:
+ * a whole desk is as popular (m) as its two chairs together. */
+const GOOD_VIEW = 4.2,
+  DESK_TASTE = 2.4,
+  CHAIR_TASTE = 0.9;
+/** A teacher stays at the lectern, the board or before the class for this long (minutes). */
+const POST_REAL = [0.8, 2.2] as const,
+  POST_FAST = [9, 16] as const;
+/** On Lahore time a teacher begins this long after the students (minutes) and ends before lunch. */
+const TEACHER_AFTER = 2,
+  LESSON = 80;
 
 /** Set off from the gate in time to be at `to` by `from`. */
 const spawnFor = (
@@ -484,86 +518,92 @@ interface Guest {
  * afternoon, so guests have their classes in the cafe's own block then, whatever
  * they study (a guess, like all rooms of the timetable).
  */
-function cafeGuests(
+function chooseGuests(
   info: NpcWorldInfo,
   day: number,
   students: Student[],
+  cafe: Place,
+): Student[] {
+  const real = realTime(info);
+  const eager = (s: Student) =>
+    (!real && s.first.layout !== cafe.layout ? 1 : 0) +
+    hash(`cafe:${s.i}:${day}`) / 2 ** 32;
+  const free = students.filter((s) => !s.prays);
+  const count = free.length * (real ? CAFE_SHARE_REAL : CAFE_SHARE);
+  return free.sort((a, b) => eager(a) - eager(b)).slice(0, Math.round(count));
+}
+
+/** How their day fits around the lunch. */
+function cafeGuests(
+  info: NpcWorldInfo,
+  day: number,
+  chosen: Student[],
   { cafe, library }: { cafe: Place; library: Place | undefined },
-  near: Place[],
   chairs: Seat[],
 ): Map<number, Guest> {
   const real = realTime(info),
     slack = real ? WALK_SLACK_REAL : WALK_SLACK,
     table = cafe.room.anchor;
-  const here = (s: Student) => s.first.layout === cafe.layout;
-  const eager = (s: Student) =>
-    (!real && !here(s) ? 1 : 0) + hash(`cafe:${s.i}:${day}`) / 2 ** 32;
-  const free = students.filter((s) => !s.prays);
-  const count = free.length * (real ? CAFE_SHARE_REAL : CAFE_SHARE);
-  const guests = free
-    .sort((a, b) => eager(a) - eager(b))
-    .slice(0, Math.round(count))
-    .map((s): [number, Guest] => {
-      const dice = rng(hash(`guest:${s.i}:${day}`));
-      let { gate, first, second } = s;
-      if (!real && near.length) {
-        if (!here(s)) first = pick(dice, near);
-        second = pick(dice, near);
-        // Not through a gate from which nobody would be there in time.
-        const inTime = entryGates(info.campus).filter(
-          (g) =>
-            walkMinutes(info, g.position, first.room.anchor) + WALK_SLACK <
-            s.start - EARLIEST_SPAWN,
-        );
-        if (inTime.length && !inTime.some((g) => far(g.position, gate) < 1))
-          gate = pick(dice, inTime).position;
-      }
-      const walk = walkMinutes(info, first.room.anchor, table);
-      const leave = Math.max(
-        s.start + MIN_CLASS,
-        between(dice, RUSH.from, RUSH.full) - walk,
+  const guests = chosen.map((s): [number, Guest] => {
+    const dice = rng(hash(`guest:${s.i}:${day}`));
+    const { first, second } = s;
+    let { gate } = s;
+    if (!real) {
+      // Not through a gate from which nobody would be there in time.
+      const inTime = entryGates(info.campus).filter(
+        (g) =>
+          walkMinutes(info, g.position, first.room.anchor) + WALK_SLACK <
+          s.start - EARLIEST_SPAWN,
       );
-      const from = leave + walk;
-      let until = between(dice, RUSH.thins, RUSH.over),
-        next: number | undefined,
-        studies = s.studies;
-      // Some have to be in class again soon, if there is time to eat before it.
-      const soon = AFTERNOON_STARTS[real ? 0 : 1],
-        off =
-          soon -
-          walkMinutes(info, table, second.room.anchor) -
-          slack -
-          between(dice, 0, 10);
-      if (
-        dice() < (real ? CLASS_AFTER_REAL : CLASS_AFTER) &&
-        off - from > SHORT_LUNCH
-      ) {
-        until = off;
-        next = soon;
-        studies = false;
-      } else if (studies && library)
-        next = until + walkMinutes(info, table, library.room.anchor);
-      else if (real) next = AFTERNOON_STARTS[1];
-      const tea = between(dice, from + TEA_AFTER, until - TEA_BEFORE);
-      return [
-        s.i,
-        {
-          gate,
-          first,
-          second,
-          leave,
-          from,
-          until,
-          ...(dice() < (real ? TEA_SHARE_REAL : TEA_SHARE) &&
-          until - from > TEA_AFTER + TEA_BEFORE
-            ? { tea }
-            : {}),
-          ...(next === undefined ? {} : { next }),
-          studies,
-          queues: real || dice() < LINE_SHARE,
-        },
-      ];
-    });
+      if (inTime.length && !inTime.some((g) => far(g.position, gate) < 1))
+        gate = pick(dice, inTime).position;
+    }
+    const walk = walkMinutes(info, first.room.anchor, table);
+    const leave = Math.max(
+      s.start + MIN_CLASS,
+      between(dice, RUSH.from, RUSH.full) - walk,
+    );
+    const from = leave + walk;
+    let until = between(dice, RUSH.thins, RUSH.over),
+      next: number | undefined,
+      studies = s.studies;
+    // Some have to be in class again soon, if there is time to eat before it.
+    const soon = AFTERNOON_STARTS[real ? 0 : 1],
+      off =
+        soon -
+        walkMinutes(info, table, second.room.anchor) -
+        slack -
+        between(dice, 0, 10);
+    if (
+      dice() < (real ? CLASS_AFTER_REAL : CLASS_AFTER) &&
+      off - from > SHORT_LUNCH
+    ) {
+      until = off;
+      next = soon;
+      studies = false;
+    } else if (studies && library)
+      next = until + walkMinutes(info, table, library.room.anchor);
+    else if (real) next = AFTERNOON_STARTS[1];
+    const tea = between(dice, from + TEA_AFTER, until - TEA_BEFORE);
+    return [
+      s.i,
+      {
+        gate,
+        first,
+        second,
+        leave,
+        from,
+        until,
+        ...(dice() < (real ? TEA_SHARE_REAL : TEA_SHARE) &&
+        until - from > TEA_AFTER + TEA_BEFORE
+          ? { tea }
+          : {}),
+        ...(next === undefined ? {} : { next }),
+        studies,
+        queues: real || dice() < LINE_SHARE,
+      },
+    ];
+  });
   // Who comes at the same time sits at the same table, the best tables first.
   guests
     .map(([, guest]) => guest)
@@ -572,6 +612,65 @@ function cafeGuests(
       guest.chair = chairs.shift();
     });
   return new Map(guests);
+}
+
+/**
+ * Who has which class where: students of a department who begin at the same time sit
+ * in one room, about CLASS_SIZE of them, so that some rooms are full of life and
+ * others are empty. Sets `first` and `second` of every student.
+ */
+function formClasses(
+  info: NpcWorldInfo,
+  day: number,
+  students: readonly Student[],
+  roomsFor: (student: Student) => { key: string; rooms: Place[] },
+): void {
+  for (const half of ['first', 'second'] as const) {
+    const share = half === 'first' ? 1 : AFTERNOON_SHARE;
+    const groups = new Map<string, { rooms: Place[]; who: Student[] }>();
+    const add = (key: string, rooms: Place[], who: Student[]) => {
+      const group = groups.get(key) ?? { rooms, who: [] };
+      group.who.push(...who);
+      groups.set(key, group);
+    };
+    for (const s of students) {
+      const { key, rooms } = roomsFor(s);
+      add(half === 'first' ? `${key}|${s.start}` : key, rooms, [s]);
+    }
+    // A few who begin at another time join the bigger class of their department.
+    for (const [key, group] of [...groups]) {
+      const [name] = key.split('|');
+      const other = [...groups].find(
+        ([k, g]) =>
+          k !== key &&
+          k.split('|')[0] === name &&
+          g.who.length >= group.who.length,
+      );
+      if (group.who.length >= SMALL_CLASS || !other) continue;
+      other[1].who.push(...group.who);
+      groups.delete(key);
+    }
+    const used = new Set<string>();
+    for (const [key, { rooms, who }] of groups) {
+      const taste = (p: Place) =>
+        hash(`class:${key}:${half}:${day}:${p.room.spaceId}`);
+      const order = [...rooms].sort((a, b) => taste(a) - taste(b));
+      const count = Math.round((who.length * share) / CLASS_SIZE);
+      for (const group of dealt(who, count)) {
+        // Room for all of them, and a chair or two for a player who comes along.
+        const need = Math.ceil(group.length * share) + 2;
+        const fits = (p: Place) =>
+          !info.rooms ||
+          (info.rooms.of.get(p.room.spaceId)?.seats.length ?? 0) >= need;
+        const room =
+          order.find((p) => !used.has(p.room.spaceId) && fits(p)) ??
+          order.find(fits) ??
+          order[0]!;
+        used.add(room.room.spaceId);
+        for (const s of group) s[half] = room;
+      }
+    }
+  }
 }
 
 /** Where the staff stand: behind the counter, side by side, looking at the guests. */
@@ -824,7 +923,153 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
     });
   }
 
-  // Faculty: offices in F, teach one class, leave in the evening.
+  const departments = campus.departments;
+  const lessons = (buildingIds: string[]) =>
+    roomsOf(info, buildingIds, ['classroom', 'lab']);
+  const students: Student[] = [];
+  for (let i = 0; i < studentsFor(day, STUDENT_POOL); i += 1) {
+    const r = rng(hash(`student-${i}:${day}`));
+    const department = departments[i % departments.length]!;
+    const classes = lessons(department.buildingIds);
+    if (!classes.length) continue;
+    const gate = pick(
+      r,
+      gates.length ? gates : [{ id: 'G5', position: fallbackGate }],
+    ).position;
+    const start = MORNING_STARTS[r() < FIRST_SLOT_SHARE ? 0 : 1];
+    const first = pick(r, classes);
+    const second = pick(r, classes);
+    const male = r() < 0.6;
+    const prays = friday && male && masjidPoint !== undefined && r() < 0.7;
+    const studies = library !== undefined && r() < 0.35;
+    students.push({
+      i,
+      r,
+      gate,
+      start,
+      first,
+      second,
+      male,
+      prays,
+      studies,
+      lunchWish: LUNCH_FROM + between(r, 0, 30),
+    });
+  }
+  // On a fast day the guests of the cafe have their classes in its block.
+  const chosen = cafe ? chooseGuests(info, day, students, cafe) : [];
+  const near = cafe ? lessons([cafe.layout.buildingId]) : [];
+  formClasses(info, day, students, (s) => {
+    if (!realTime(info) && near.length && chosen.includes(s))
+      return { key: 'cafe', rooms: near };
+    const { id, buildingIds } = departments[s.i % departments.length]!;
+    return { key: id, rooms: lessons(buildingIds) };
+  });
+  const desks =
+    info.rooms &&
+    new Chairs(
+      (spaceId) => info.rooms!.of.get(spaceId)?.seats ?? [],
+      info.rooms.usable,
+    );
+  /** A chair at a desk or computer of a room, near the others and with a view of the board. */
+  const deskIn = (
+    { spaceId }: { spaceId: string },
+    who: string,
+    from: number,
+    until: number,
+  ): Seat | undefined => {
+    const lectern = info.rooms?.of.get(spaceId)?.lectern?.position;
+    const like = (what: string) => hash(`${what}:${spaceId}:${day}`) / 2 ** 32;
+    return desks?.take(spaceId, from, until, ({ position: [x, y, z] }) => {
+      const own = like(`${who}:${x.toFixed(2)}:${z.toFixed(2)}`);
+      if (!lectern) return own;
+      return (
+        Math.abs(far([x, y, z], lectern) - GOOD_VIEW) +
+        like(`${Math.round(x / 1.3)}:${Math.round(z / 1.3)}`) * DESK_TASTE +
+        own * CHAIR_TASTE
+      );
+    });
+  };
+
+  // Faculty: offices in F, teach where the students are, leave in the evening.
+  const classes = new Map<
+    string,
+    { place: Place; from: number; size: number }
+  >();
+  for (const { first, start } of students) {
+    const known = classes.get(first.room.spaceId);
+    classes.set(first.room.spaceId, {
+      place: first,
+      from: Math.min(start, known?.from ?? Infinity),
+      size: (known?.size ?? 0) + 1,
+    });
+  }
+  const office = roomById(info, 'F-1-FACULTYOFFICES')?.room.anchor;
+  // On a fast day the way to the other blocks takes hours: the near classes first.
+  const lessonsToday = [...classes.values()]
+    .map((c) => ({
+      ...c,
+      order:
+        realTime(info) || !office
+          ? -c.size
+          : walkMinutes(info, office, c.place.room.anchor),
+    }))
+    .sort((a, b) => a.order - b.order);
+  /** A lesson: now at the lectern, now at the board, now before the class. */
+  const lesson = (
+    { room, layout }: Place,
+    who: string,
+    from: number,
+    until: number,
+    anywhere: () => Vec3,
+  ): Activity[] => {
+    const { spaceId } = room;
+    const label = `Teach in ${room.code ?? room.name}`;
+    const study = info.rooms?.of.get(spaceId);
+    const dice = rng(hash(`lesson:${who}:${from}:${day}`));
+    const posts = [
+      // The instructor of the lab task stands at the lectern of a lab.
+      ...(room.kind === 'classroom' && study?.lectern
+        ? [{ ...study.lectern, post: 'lectern' as const }]
+        : []),
+      ...(study?.board ?? []).map((b) => ({ ...b, post: 'board' as const })),
+      ...(study?.front ? [{ ...study.front, post: 'front' as const }] : []),
+    ].filter(({ position: [x, , z], position }) => {
+      const walls = footprintOf(info, layout);
+      return (
+        (!walls || pointInPolygon([x, z], walls)) &&
+        info.rooms!.usable(spaceId, position)
+      );
+    });
+    if (!posts.length)
+      return [
+        { kind: 'class', label, position: anywhere(), from, until, spaceId },
+      ];
+    // On a fast Friday one sets off for Jummah in the middle of the lesson.
+    if (friday && !realTime(info)) posts.length = 1;
+    const out: Activity[] = [];
+    const [least, most] = realTime(info) ? POST_REAL : POST_FAST;
+    let at = from,
+      last: string | undefined;
+    while (at < until) {
+      const other = posts.filter((p) => p.post !== last);
+      const { post, position, yaw } = pick(dice, other.length ? other : posts);
+      let end = at + between(dice, least, most);
+      if (until - end < least || posts.length === 1) end = until;
+      out.push({
+        kind: 'class',
+        label,
+        position,
+        yaw,
+        post,
+        from: at,
+        until: end,
+        spaceId,
+      });
+      at = end;
+      last = post;
+    }
+    return out;
+  };
   const staffRooms = roomsOf(info, ['F'], ['office']).filter((p) =>
     p.room.spaceId.startsWith('F-1-FACULTY'),
   );
@@ -832,25 +1077,31 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
     const r = rng(hash(`faculty-${i}:${day}`));
     const offices = staffRooms[i % staffRooms.length];
     if (!offices) break;
-    const teach = pick(r, roomsOf(info, ['C', 'D', 'B', 'F'], ['classroom']));
-    const arrive = between(r, 7 * 60 + 30, 9 * 60);
+    const spare = pick(r, roomsOf(info, ['C', 'D', 'B', 'F'], ['classroom']));
+    const { place: teach, from: begins = 0 } = lessonsToday[i] ?? {
+      place: spare,
+    };
+    // On Lahore time every second one teaches the first class of the morning.
+    const early = realTime(info) && i % 2 === 0 && lessonsToday[i];
+    const teaches = early ? begins + TEACHER_AFTER : 11 * 60;
+    const comes = between(r, 7 * 60 + 30, 9 * 60);
+    const arrive = early ? Math.min(comes, teaches - 30) : comes;
     const activities: Activity[] = [
       {
         kind: 'work',
         label: offices.room.name,
         position: free(() => spotIn(info, offices, r)),
         from: arrive,
-        until: arrive + 120,
+        until: early ? Math.max(arrive, teaches - 10) : arrive + 120,
         spaceId: offices.room.spaceId,
       },
-      {
-        kind: 'class',
-        label: `Teach in ${teach.room.code ?? teach.room.name}`,
-        position: free(() => spotIn(info, teach, r)),
-        from: 11 * 60,
-        until: 12 * 60 + 30,
-        spaceId: teach.room.spaceId,
-      },
+      ...lesson(
+        teach,
+        `faculty-${i}`,
+        teaches,
+        early ? teaches + LESSON : 12 * 60 + 30,
+        () => free(() => spotIn(info, teach, r)),
+      ),
     ];
     // The same person every day, and only men go to Jummah here.
     const body = rng(hash(`body:faculty-${i}`))() < 0.6 ? 'male' : 'female';
@@ -916,6 +1167,8 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
     who: string,
     at: Vec3,
     male: boolean,
+    from: number,
+    until: number,
   ): Pick<Activity, 'dry'> => {
     const dice = rng(hash(`rain:${who}:${day}`));
     const near = refuges
@@ -927,6 +1180,9 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
     const chair = place.room === cafe?.room && chairs.rain.shift();
     if (chair)
       return { dry: { ...chair, spaceId: place.room.spaceId, sit: true } };
+    const desk = deskIn(place.room, `rain:${who}`, from, until);
+    if (desk)
+      return { dry: { ...desk, spaceId: place.room.spaceId, sit: true } };
     let position = spotIn(info, place, dice);
     for (let n = 0; n < 12; n += 1) {
       const p = position;
@@ -943,46 +1199,7 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
     };
   };
   if (!cafe) return finish();
-  const departments = campus.departments;
-  const lessons = (buildingIds: string[]) =>
-    roomsOf(info, buildingIds, ['classroom', 'lab']);
-  const students: Student[] = [];
-  for (let i = 0; i < studentsFor(day, STUDENT_POOL); i += 1) {
-    const r = rng(hash(`student-${i}:${day}`));
-    const department = departments[i % departments.length]!;
-    const classes = lessons(department.buildingIds);
-    if (!classes.length) continue;
-    const gate = pick(
-      r,
-      gates.length ? gates : [{ id: 'G5', position: fallbackGate }],
-    ).position;
-    const start = MORNING_STARTS[r() < FIRST_SLOT_SHARE ? 0 : 1];
-    const first = pick(r, classes);
-    const second = pick(r, classes);
-    const male = r() < 0.6;
-    const prays = friday && male && masjidPoint !== undefined && r() < 0.7;
-    const studies = library !== undefined && r() < 0.35;
-    students.push({
-      i,
-      r,
-      gate,
-      start,
-      first,
-      second,
-      male,
-      prays,
-      studies,
-      lunchWish: LUNCH_FROM + between(r, 0, 30),
-    });
-  }
-  const guests = cafeGuests(
-    info,
-    day,
-    students,
-    { cafe, library },
-    lessons([cafe.layout.buildingId]),
-    chairs.lunch,
-  );
+  const guests = cafeGuests(info, day, chosen, { cafe, library }, chairs.lunch);
   /** Places left in the circles of friends outside, by where and who. */
   const circles = new Map<string, Seat[]>();
   /** Stand with friends, looking at each other, instead of alone at this spot. */
@@ -1059,6 +1276,17 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
       withFriends(position, `${when}:${place.label}:${male}`) ?? { position }
     );
   };
+  /** A chair at a desk; in a full room a spot of one's own as before. */
+  const sitDown = (
+    place: Place,
+    who: string,
+    from: number,
+    until: number,
+    r: () => number,
+  ): Pick<Activity, 'position' | 'yaw'> =>
+    deskIn(place.room, who, from, until) ?? {
+      position: free(() => spotIn(info, place, r)),
+    };
 
   for (const student of students) {
     const { i, r, start, male, prays, lunchWish } = student;
@@ -1113,14 +1341,15 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
         next = late;
       studies = false;
       const position = free(() => place.spot(r));
+      const until = from + between(r, 25, 60);
       meals.push({
         kind: 'lunch',
         label: place.label,
         position,
         from,
-        until: from + between(r, 25, 60),
+        until,
         sit: place.sit,
-        ...dryFor(`lunch-${i}`, position, male),
+        ...dryFor(`lunch-${i}`, position, male, from, until),
       });
     } else {
       const afternoon = studies && library ? library : second;
@@ -1177,14 +1406,18 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
         ...(place.spaceId ? { spaceId: place.spaceId } : {}),
       };
       if (!place.spaceId)
-        Object.assign(lunch, dryFor(`lunch-${i}`, lunch.position, male));
+        Object.assign(
+          lunch,
+          dryFor(`lunch-${i}`, lunch.position, male, lunch.from, lunch.until),
+        );
       meals.push(lunch);
     }
     const activities: Activity[] = [
       {
         kind: 'class',
         label: `Class in ${first.room.code ?? first.room.name}`,
-        position: free(() => spotIn(info, first, r)),
+        // Who has time before lunch stays in the room.
+        ...sitDown(first, `student-${i}`, start, leave + STAYS, r),
         from: start,
         until: leave,
         sit: true,
@@ -1197,11 +1430,16 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
     let until = meals.at(-1)!.until;
     if (next !== undefined) {
       until = next + between(r, 60, 120);
-      if (studies && library)
+      // Whoever finds the library full goes to class.
+      const chair =
+        studies && library
+          ? deskIn(library.room, `student-${i}`, next, NIGHT)
+          : undefined;
+      if (chair && library)
         activities.push({
           kind: 'library',
           label: 'Library',
-          position: free(() => spotIn(info, library, r)),
+          ...chair,
           from: next,
           until,
           queue: 'library',
@@ -1212,7 +1450,7 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
         activities.push({
           kind: 'class',
           label: `Class in ${second.room.code ?? second.room.name}`,
-          position: free(() => spotIn(info, second, r)),
+          ...sitDown(second, `student-${i}`, next, NIGHT, r),
           from: next,
           until,
           sit: true,
@@ -1222,7 +1460,10 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
     const leaveAt = Math.max(until, 16 * 60 + between(r, 0, LATEST_LEAVE));
     const evening = r() < EVENING_SHARE && pick(r, hangouts);
     if (evening && leaveAt - until > EVENING_MIN) {
-      const spot = settle(evening, chairs.evening, r, male);
+      const spot =
+        library && evening.spaceId === library.room.spaceId
+          ? sitDown(library, `evening-${i}`, until, NIGHT, r)
+          : settle(evening, chairs.evening, r, male);
       activities.push({
         kind: 'evening',
         label: evening.label,
@@ -1232,7 +1473,7 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
         sit: evening.sit,
         ...(evening.spaceId
           ? { spaceId: evening.spaceId }
-          : dryFor(`evening-${i}`, spot.position, male)),
+          : dryFor(`evening-${i}`, spot.position, male, until, leaveAt)),
       });
     }
     activities.push({
