@@ -166,8 +166,10 @@ function focus(el: HTMLElement, panel: HTMLElement) {
       page = view.getBoundingClientRect();
     // A pinned "Back" covers the lower edge (scroll-padding in the styles).
     const covered = parseFloat(getComputedStyle(view).scrollPaddingBottom) || 0;
-    const above = page.top + RING - box.top,
-      below = box.bottom - (page.bottom - covered - RING);
+    // An app of the phone grows while it opens: measure it at its full size.
+    const size = page.height / view.clientHeight || 1;
+    const above = (page.top - box.top) / size + RING,
+      below = (box.bottom - page.bottom) / size + covered + RING;
     if (above > 0) view.scrollTop -= above;
     else if (below > 0) view.scrollTop += Math.min(below, -above);
   } else if (panel.getAttribute('role') !== 'dialog')
