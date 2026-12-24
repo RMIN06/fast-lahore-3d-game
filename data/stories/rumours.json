@@ -121,7 +121,7 @@
       },
       "openers": [
         "Boss. Boss! Listen.",
-        "Boss, on my mother's biryani, this is true."
+        "Boss, ask anybody you like. This one is true."
       ]
     }
   ],
@@ -1086,8 +1086,8 @@
           "short": "Sunday"
         },
         {
-          "say": "for a bet",
-          "short": "for a bet"
+          "say": "for a dare",
+          "short": "for a dare"
         },
         {
           "say": "for three marks",
@@ -1100,7 +1100,7 @@
         "If there is rice, there will be biryani. I can wait.",
         "They are more organised than my whole department."
       ],
-      "truth": "It was me. There was ONE puddle, and in it swam ONE slipper. I said \"look, a boat\". That is all I said. I swear on my slipper. It was my slipper.",
+      "truth": "It was me. There was ONE puddle, and in it swam ONE slipper. I said \"look, a boat\". That is all I said. And it was MY slipper.",
       "moral": "The puddle has dried. Somebody has drawn a small anchor on the ground."
     },
     {
