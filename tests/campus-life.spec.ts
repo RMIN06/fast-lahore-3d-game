@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { solve, readPuzzle } from '../src/minigames/parkingpuzzle/rules';
@@ -91,10 +92,9 @@ test('the three games in the bike yard', async ({ page }) => {
   // The first yard, solved with the keyboard only.
   await play(page, 'parkingpuzzle', 'first');
   await expect.poll(() => part(page, 0)).toBe('play');
-  const { default: data } = await import(
-    '../data/details/parking-levels.json',
-    { with: { type: 'json' } }
-  );
+  const data = JSON.parse(
+    readFileSync('data/details/parking-levels.json', 'utf8'),
+  ) as { levels: { yard: string }[] };
   const puzzle = readPuzzle(data.levels[0]!.yard);
   const at = [...puzzle.start];
   for (const { vehicle, to } of solve(puzzle)!) {

@@ -241,13 +241,13 @@ export class StreetSession implements Session {
 
     // Where the shot is meant to go: an arrow of chalk before the bat.
     const s = new THREE.Shape();
-    s.moveTo(-0.035, 0);
-    s.lineTo(-0.035, 1.25);
-    s.lineTo(-0.12, 1.25);
-    s.lineTo(0, 1.5);
-    s.lineTo(0.12, 1.25);
-    s.lineTo(0.035, 1.25);
-    s.lineTo(0.035, 0);
+    s.moveTo(-0.04, 0);
+    s.lineTo(-0.04, 1.9);
+    s.lineTo(-0.15, 1.9);
+    s.lineTo(0, 2.3);
+    s.lineTo(0.15, 1.9);
+    s.lineTo(0.04, 1.9);
+    s.lineTo(0.04, 0);
     this.arrowLook = new THREE.MeshBasicMaterial({
       color: '#ffd98a',
       transparent: true,
@@ -884,7 +884,7 @@ export class StreetSession implements Session {
       this.phase === 'ready' ||
       this.phase === 'runup' ||
       this.phase === 'flight';
-    stage.p(this.bat - 0.5, 0, 0.03, arrow.position);
+    stage.p(this.bat - 1.7, 0, 0.03, arrow.position);
     // The arrow is drawn towards −z; that is yaw + π for "away from the bat".
     arrow.rotation.y = stage.yaw + Math.PI - this.aim;
     // Bright at the right moment.
