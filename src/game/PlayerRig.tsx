@@ -50,6 +50,7 @@ import type { Fixture } from '../systems/fixtures';
 import { feetOnMat } from '../systems/npc-prayer';
 import { npcFeet } from '../state/npc-store';
 import { playerMove } from '../state/steps-store';
+import { extras } from '../state/extras-store';
 import {
   gameInput,
   gameSpotsHere,
@@ -154,6 +155,12 @@ function findFocus(s: Sim, feet: Vec3, yaw: number): Interactable | undefined {
       label: a.name,
       verb: 'Talk',
     });
+  for (const t of extras.targets)
+    if (
+      Math.abs(t.position[0] - feet[0]) < 3 &&
+      Math.abs(t.position[2] - feet[2]) < 3
+    )
+      near.push(t);
   const eye = { x: feet[0], y: feet[1] + 1.5, z: feet[2] };
   return pickFocus(feet, yaw, near, (c) => {
     const to = {
@@ -607,7 +614,8 @@ export function PlayerRig() {
         t.setSeated(undefined);
       } else if (t.focus) {
         const f = t.focus;
-        if (f.type === 'actor') {
+        if (f.use) f.use();
+        else if (f.type === 'actor') {
           if (!t.engine.talk(f.id)) t.notify(`${f.label}: Not now, please.`);
           t.bump();
         } else if (f.type === 'game') {

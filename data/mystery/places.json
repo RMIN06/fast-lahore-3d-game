@@ -1,0 +1,1130 @@
+{
+  "note": "Clue places of the mystery hunts. `at` points at a thing that other data already describes; text in {A}..{F} becomes the letter on that block's real sign. `count` is the number in the world that answers a counting clue. All riddles are own work.",
+  "clues": [
+    {
+      "id": "birdhouse",
+      "area": "Love Garden",
+      "at": {
+        "plan": "north",
+        "path": "birdhouse_tree.at",
+        "out": -0.42,
+        "up": 1.35,
+        "turn": 180
+      },
+      "show": "tag",
+      "do": "take",
+      "riddles": [
+        "I have a door but no key, a roof but no rent.\nMy tenants pay with songs.\nLook on the leg that my house stands on.",
+        "The smallest house on campus has the highest rent-free floor.\nIts tenants fly to work.\nDo not climb. Check the trunk."
+      ],
+      "easy": "In the Love Garden one tree carries a little wooden house for birds. Look at its trunk.",
+      "found": "A brass tag, tied to the trunk with old kite string."
+    },
+    {
+      "id": "garden-pool",
+      "area": "Love Garden",
+      "at": {
+        "plan": "north",
+        "path": "furniture.pool_posts.at.2",
+        "right": 0.35,
+        "out": -0.2,
+        "up": 0.03
+      },
+      "show": "note",
+      "do": "count",
+      "count": {
+        "plan": "north",
+        "path": "pools.centre.jets"
+      },
+      "ask": "How many jets of water dance in the round ring in the middle?",
+      "riddles": [
+        "Four long arms of blue, and a round heart between them.\nThe heart dances all day and never gets tired.\nStand by the heart and count the dancers.",
+        "I am a star made of water and I lie on my back.\nCome to my middle.\nHow many times do I jump at once?"
+      ],
+      "easy": "Go to the blue pool in the middle of the Love Garden and count the jets in the round centre.",
+      "found": "Yes. The ink on the paper was waiting for that number."
+    },
+    {
+      "id": "ivy-arches",
+      "area": "Love Garden steps",
+      "at": {
+        "plan": "north",
+        "path": "furniture.arch_lamp",
+        "right": -1.1,
+        "up": 0.02
+      },
+      "show": "star",
+      "do": "look",
+      "riddles": [
+        "Two green gates that never close,\none light that hangs between them.\nStand where they meet and look up.",
+        "We are twins and we wear leaves.\nWe hold a lamp but never read.\nStop between us. The answer is over your head."
+      ],
+      "easy": "At the steps on the {A}-Block side of the Love Garden stand two arches of ivy. Stand between them and look straight up.",
+      "found": "Between the leaves, a painted star. You only see it from here."
+    },
+    {
+      "id": "log-bench",
+      "area": "Love Garden",
+      "at": {
+        "plan": "north",
+        "path": "furniture.stone_bench",
+        "up": 0.5
+      },
+      "show": "envelope",
+      "do": "take",
+      "riddles": [
+        "Once I stood and gave shade. Now I lie and give rest.\nI was a tree. I am still useful.\nA small palm keeps me company.",
+        "All the other seats came from a factory.\nI came from a forest.\nSit with me in the garden."
+      ],
+      "easy": "One bench in the Love Garden is not iron. It is half a tree trunk, beside a low palm.",
+      "found": "An envelope, dry and flat, as if somebody put it there this morning."
+    },
+    {
+      "id": "flagpole-blue",
+      "area": "Love Garden",
+      "at": {
+        "plan": "north",
+        "path": "furniture.flagpoles.1",
+        "right": 0.3,
+        "up": 0.02
+      },
+      "show": "note",
+      "do": "still",
+      "riddles": [
+        "Two thin giants dance when the wind plays.\nOne wears green. Go to the other one.\nStand still at its foot and listen.",
+        "I have a pole but I do not fish.\nI am blue but I am not sad.\nWait beside me for a moment. I am shy."
+      ],
+      "easy": "Near the steps of the Love Garden are two flagpoles. Stand still at the foot of the blue one.",
+      "found": "The cloth snaps once in the wind, and a folded paper slides down the pole."
+    },
+    {
+      "id": "shaded-path",
+      "area": "Brick path behind the garden",
+      "at": {
+        "plan": "north",
+        "path": "shortcut.benches.0",
+        "up": 0.67
+      },
+      "show": "note",
+      "do": "take",
+      "riddles": [
+        "Everybody walks the wide way.\nLazy people and wise people use a thin brick way under the trees.\nRest where they rest.",
+        "The sun looks for this path all summer and cannot find it.\nBricks below, leaves above, and a seat for two on the way."
+      ],
+      "easy": "West of the gate path, a narrow brick path runs under the trees. Look on its first bench.",
+      "found": "A paper under a small stone. The stone has a star on it."
+    },
+    {
+      "id": "gate-cabin",
+      "area": "Gate-5",
+      "at": {
+        "plan": "north",
+        "path": "gates.cabin",
+        "right": -1.5,
+        "up": 0.02
+      },
+      "show": "chalk",
+      "do": "knock",
+      "riddles": [
+        "The smallest office of the campus has the biggest job.\nIt says good morning to everybody.\nKnock three times at its feet.",
+        "I see you arrive and I see you leave,\nbut I never went to one class.\nKnock. Then knock again. Then once more."
+      ],
+      "easy": "The guard's cabin stands inside Gate-5. There is a chalk star on the ground beside it. Knock there three times.",
+      "found": "Tok, tok, tok. The third knock sounds hollow: a loose brick, and a number under it."
+    },
+    {
+      "id": "three-bowls",
+      "area": "CBD gardens",
+      "at": {
+        "plan": "courtyard",
+        "path": "pool.jets.0",
+        "up": 0.02
+      },
+      "show": "star",
+      "do": "circle",
+      "radius": 6.5,
+      "riddles": [
+        "Three plates, one on top of the other,\nand nobody ever eats from them.\nWalk around the table once, like a polite guest.",
+        "Water climbs up, then falls from bowl to bowl.\nIt goes in circles all day.\nDo the same: one full round."
+      ],
+      "easy": "The fountain with three bowls stands in the gardens between three blocks. Walk once all the way around it.",
+      "found": "One full round. From this side only, the drops on the edge draw a number."
+    },
+    {
+      "id": "five-stars",
+      "area": "Terrace at Block {A}",
+      "at": {
+        "plan": "courtyard",
+        "path": "terraces.B.stars.0",
+        "up": 0.02
+      },
+      "show": "note",
+      "do": "count",
+      "count": {
+        "plan": "courtyard",
+        "path": "terraces.B.stars"
+      },
+      "ask": "How many stars lie in this row?",
+      "riddles": [
+        "Hotels pay to get these. This terrace has them on the floor.\nStand on the middle one and count them all.",
+        "Stars in the sky: too many. Stars under your shoes: easy.\nGo up four steps from the garden, on the {A} side, and count."
+      ],
+      "easy": "The marble terrace between the gardens and Block {A} has a row of stars in its floor. Count them.",
+      "found": "Correct. No telescope needed."
+    },
+    {
+      "id": "three-stars",
+      "area": "Terrace at Block {D}",
+      "at": {
+        "plan": "courtyard",
+        "path": "terraces.D.stars.0",
+        "up": 0.02
+      },
+      "show": "note",
+      "do": "count",
+      "count": {
+        "plan": "courtyard",
+        "path": "terraces.D.stars"
+      },
+      "ask": "How many stars are in the floor of this terrace?",
+      "riddles": [
+        "There are two terraces with stars, one on each side of the fountain.\nThis is the poorer one, on the {D} side.\nHow many stars did it get?",
+        "I am a small sky made of stone, in front of Block {D}.\nSomebody could count me in one breath. Can you?"
+      ],
+      "easy": "Climb the terrace in front of Block {D} from the gardens and count the stars in the floor.",
+      "found": "Right. Small, but every one of them is needed."
+    },
+    {
+      "id": "barrow",
+      "area": "CBD gardens",
+      "at": {
+        "plan": "courtyard",
+        "path": "barrow",
+        "right": 0.75,
+        "up": 0.02
+      },
+      "show": "tag",
+      "do": "take",
+      "riddles": [
+        "I have one wheel and two arms,\nI carry the whole garden, and I never got a licence.",
+        "One wheel, but no circus.\nThe gardener is my engine.\nToday I am parked between the flowers. Look beside me."
+      ],
+      "easy": "A gardener left a wheelbarrow in the gardens near the fountain. Look on the ground next to it.",
+      "found": "A brass tag in the soil. It was not grown here."
+    },
+    {
+      "id": "urn",
+      "area": "Terrace at Block {A}",
+      "at": {
+        "plan": "courtyard",
+        "path": "urns.0",
+        "out": 0.75,
+        "up": 0.02
+      },
+      "show": "note",
+      "do": "take",
+      "riddles": [
+        "Two stone cups, too big for tea,\nguard a door and never drink.\nLook at the feet of the left one, when you face the door.",
+        "We are twins with flowers in our heads.\nPeople walk between us all day and never say salaam.\nCheck the twin that is nearer to the open cafe."
+      ],
+      "easy": "Two big stone urns stand beside the terrace door of Block {A}. Look at the foot of the western one.",
+      "found": "A folded paper behind the stone foot. A spider was reading it."
+    },
+    {
+      "id": "stone-bench",
+      "area": "CBD gardens",
+      "at": {
+        "plan": "courtyard",
+        "path": "stoneBench",
+        "up": 0.5
+      },
+      "show": "envelope",
+      "do": "take",
+      "riddles": [
+        "Every other bench here has a back to lean on.\nI have only my cold, honest self.\nThree pine trees watch me.",
+        "I am hard, I am cold, and in June I am an oven.\nStill they sit on me.\nFind me at the library end of the gardens."
+      ],
+      "easy": "In the gardens, at the end nearest to the library, is a plain bench of stone among pine trees.",
+      "found": "An envelope on the cold stone. Somebody drew a small sun on it, as a joke."
+    },
+    {
+      "id": "round-bed",
+      "area": "CBD gardens",
+      "at": {
+        "plan": "courtyard",
+        "path": "planting.roundBeds.0",
+        "up": 0.02
+      },
+      "show": "star",
+      "do": "circle",
+      "radius": 4.5,
+      "riddles": [
+        "A green ring on the finger of the garden,\nwith a palm for a diamond.\nWalk once around it.",
+        "I am a birthday cake of flowers.\nOne small palm is my candle.\nGo around me once and make a wish."
+      ],
+      "easy": "In the gardens there is one round flower bed with a hedge around it and a low palm in the middle. Walk around it once.",
+      "found": "The wish came true: a number, laid out in small white stones."
+    },
+    {
+      "id": "way-board",
+      "area": "Library steps",
+      "at": {
+        "plan": "courtyard",
+        "path": "board",
+        "out": 0.8,
+        "up": 0.02
+      },
+      "show": "note",
+      "do": "take",
+      "riddles": [
+        "I know every place and I never went anywhere.\nLost people read my face.\nThe books live a few steps behind me.",
+        "Ask me the way and I will not say a word.\nI only point.\nFind me where the garden meets the library steps."
+      ],
+      "easy": "A direction board stands at the end of the gardens, near the library steps. Look below it.",
+      "found": "The board shows everybody the way, except to this paper."
+    },
+    {
+      "id": "seven-arms",
+      "area": "Campus road",
+      "at": {
+        "plan": "extras",
+        "path": "signposts.list.0.at",
+        "right": -0.6,
+        "up": 0.02
+      },
+      "show": "note",
+      "do": "count",
+      "count": {
+        "plan": "extras",
+        "path": "signposts.list.0.plates"
+      },
+      "ask": "How many plates does this post carry?",
+      "riddles": [
+        "I have one leg and many arms, and all of them point.\nMy mother said it is rude.\nFind me where the gardens meet the big road. Count my arms.",
+        "One post, many opinions.\nStand where the path from the fountain reaches the main road,\nand count how many ways it wants to send you."
+      ],
+      "easy": "A signpost stands beside the main road where the path from the gardens arrives. Count its plates.",
+      "found": "Correct. And not one of them says: treasure."
+    },
+    {
+      "id": "junction-post",
+      "area": "Road to Gate-3",
+      "at": {
+        "plan": "extras",
+        "path": "signposts.list.1.at",
+        "right": -0.6,
+        "up": 0.02
+      },
+      "show": "note",
+      "do": "count",
+      "count": {
+        "plan": "extras",
+        "path": "signposts.list.1.plates"
+      },
+      "ask": "How many plates are on this post?",
+      "riddles": [
+        "Here the road must choose: {F} Block, or Gate-3?\nA tall one with many arms helps it.\nCount the arms.",
+        "At the corner where the road to Gate-3 begins,\nsomebody is pointing everywhere at once.\nHow many fingers?"
+      ],
+      "easy": "Go to the corner of the main road and the Gate-3 road, near {F} Block. Count the plates on the signpost.",
+      "found": "That is right. The paper under the post agrees with you."
+    },
+    {
+      "id": "menu-tea",
+      "area": "Open Cafe",
+      "at": {
+        "plan": "cafe",
+        "path": "boards.0",
+        "out": 0.7,
+        "up": 0.02
+      },
+      "show": "note",
+      "do": "count",
+      "count": {
+        "plan": "cafe",
+        "path": "signs.menus.menu2.rows"
+      },
+      "ask": "How many things can you order from the TEA & SNACKS board?",
+      "riddles": [
+        "It has a leg like an easel but it is no painting.\nRead it and you get hungry.\nTea is on it. Count the lines.",
+        "Doodh patti seventy, samosa forty.\nFind the board that says so and stands on its own feet.\nHow many things does it sell?"
+      ],
+      "easy": "In the Open Cafe a standing board shows TEA & SNACKS. Count the things on the list.",
+      "found": "Right. And now you want a samosa. That is normal."
+    },
+    {
+      "id": "odd-chair",
+      "area": "Open Cafe",
+      "at": {
+        "plan": "cafe",
+        "path": "tables.7",
+        "right": 1.25,
+        "turn": 150
+      },
+      "show": "chair",
+      "do": "take",
+      "riddles": [
+        "Everybody at the party looks at the table.\nOne guest looks away, because it has a secret.\nIt sits under the open sky, near the tea.",
+        "Four legs, no shoes, and today a red ribbon.\nAll its brothers are at the table. This one turned its back.\nFind it where the campus drinks chai."
+      ],
+      "easy": "One chair in the Open Cafe stands the wrong way round and wears a red ribbon.",
+      "found": "The chair is warm. Somebody stuck a number under the seat."
+    },
+    {
+      "id": "round-shelter",
+      "area": "Open Cafe",
+      "at": {
+        "plan": "cafe",
+        "path": "shelter",
+        "up": 0.02
+      },
+      "show": "star",
+      "do": "look",
+      "riddles": [
+        "A round roof without a house.\nIn the rain it is the most popular place on campus.\nStand in its middle and look at its belly.",
+        "I am an umbrella that nobody can carry home.\nCome under me, right in the centre, and look up."
+      ],
+      "easy": "Next to the Open Cafe is a round shelter with benches. Stand in the middle and look straight up.",
+      "found": "On the inside of the roof somebody painted a star, and beside it a number."
+    },
+    {
+      "id": "white-fridge",
+      "area": "Open Cafe",
+      "at": {
+        "plan": "cafe",
+        "path": "fridges.2",
+        "right": 0.75,
+        "up": 0.02
+      },
+      "show": "note",
+      "do": "still",
+      "riddles": [
+        "It is winter inside me the whole year.\nMy red and blue brothers stand on the other wall. I am the white one.\nStand still beside me and hear me hum.",
+        "I hum all day and I do not know a single song.\nI am cold, but friendly.\nWait next to me until I stop."
+      ],
+      "easy": "Three fridges stand in the Open Cafe. Go to the white one and stand still for a few seconds.",
+      "found": "The humming stops. In the silence something falls: a small paper."
+    },
+    {
+      "id": "eight-boxes",
+      "area": "Badminton courts",
+      "at": {
+        "plan": "cafe",
+        "path": "acs.4",
+        "right": -0.95,
+        "up": 0.02
+      },
+      "show": "note",
+      "do": "count",
+      "count": {
+        "plan": "cafe",
+        "path": "acs"
+      },
+      "ask": "How many of these machines stand in the row?",
+      "riddles": [
+        "We work outside so that you can be cool inside.\nWe stand in one line behind the players and we blow hot air.\nCount us.",
+        "A row of grey soldiers, each with a fan for a face.\nThey guard the wall beside the shuttlecocks.\nHow many are on duty?"
+      ],
+      "easy": "At the badminton courts a row of air-conditioning units stands along the wall of the block. Count them.",
+      "found": "Yes. All present, all loud."
+    },
+    {
+      "id": "red-court",
+      "area": "Badminton courts",
+      "at": {
+        "plan": "cafe",
+        "path": "poles.4.at",
+        "right": 0.5,
+        "up": 0.02
+      },
+      "show": "tag",
+      "do": "take",
+      "riddles": [
+        "White lines, white lines, and then red ones.\nThe lonely court has a tall friend that shines at night.\nLook at the friend's foot.",
+        "I am a leaning pole with a bright eye.\nI watch the game on the red lines every evening, for free.\nThe tag lies at my foot."
+      ],
+      "easy": "One badminton court is alone and has red lines. Look at the foot of the light pole nearest to it.",
+      "found": "A brass tag. A shuttlecock feather is stuck to it."
+    },
+    {
+      "id": "bricks",
+      "area": "F-Block ground",
+      "at": {
+        "plan": "south",
+        "path": "cricket.bricks.1",
+        "right": 0.6,
+        "up": 0.02
+      },
+      "show": "chalk",
+      "do": "knock",
+      "riddles": [
+        "When there is money, they buy wickets.\nWhen there is none, they use us.\nFind the pile near the pitch and knock three times.",
+        "We are red and square and we wait for a wall.\nUntil then, we are the stumps.\nKnock on us. Three times, like a batsman."
+      ],
+      "easy": "On the cricket ground, near the pitch, lies a small heap of bricks. Knock three times beside it.",
+      "found": "Howzat! The third brick is hollow."
+    },
+    {
+      "id": "rusty-goal",
+      "area": "F-Block ground",
+      "at": {
+        "plan": "south",
+        "path": "cricket.rusty_goals.0",
+        "up": 0.02
+      },
+      "show": "star",
+      "do": "still",
+      "riddles": [
+        "I am a mouth of iron and I have eaten a thousand balls.\nNow I have rust on my lips.\nStand inside me, quiet as a goalkeeper.",
+        "Three bars and no prison.\nCricket took my ground, but I stayed.\nWait between my posts for the penalty."
+      ],
+      "easy": "An old rusty football goal stands at the edge of the cricket ground. Stand still between its posts.",
+      "found": "The crossbar creaks. Scratched into the paint, right above you: a number."
+    },
+    {
+      "id": "volleyball",
+      "area": "F-Block ground",
+      "at": {
+        "plan": "south",
+        "path": "cricket.volleyball",
+        "right": -4.9,
+        "up": 0.02
+      },
+      "show": "tag",
+      "do": "take",
+      "riddles": [
+        "A wall full of holes, and still the ball must go over it.\nFeet are not allowed, hands are.\nLook at the end of the wall.",
+        "Fishermen would like me, but I only catch bad serves.\nMy post at the end keeps a secret."
+      ],
+      "easy": "There is a volleyball net on the big ground near {F} Block. Look at the foot of its western post.",
+      "found": "A tag on the post. It says nothing about the score."
+    },
+    {
+      "id": "three-lanterns",
+      "area": "Lawn west of {F} Block",
+      "at": {
+        "plan": "south",
+        "path": "lanterns.uv.0",
+        "right": 0.5,
+        "up": 0.02
+      },
+      "show": "note",
+      "do": "count",
+      "count": {
+        "plan": "south",
+        "path": "lanterns.uv"
+      },
+      "ask": "How many black lanterns stand on this lawn?",
+      "riddles": [
+        "We wear black coats and iron hats, and we came from an old story.\nEvery evening we light the grass in front of {F}.\nHow many are we?",
+        "By day nobody sees us. By night everybody does.\nWe are old-fashioned gentlemen on the lawn between the cars and {F} Block.\nCount us."
+      ],
+      "easy": "On the lawn between the car park and {F} Block stand black lantern posts. Count them.",
+      "found": "Correct. The gentlemen are pleased."
+    },
+    {
+      "id": "coned-pole",
+      "area": "Car parking",
+      "at": {
+        "plan": "extras",
+        "path": "poles.at.0.campus",
+        "right": 0.1,
+        "out": 0.65,
+        "up": 0.02
+      },
+      "show": "note",
+      "do": "take",
+      "riddles": [
+        "A tall thin king with two short guards.\nThe guards wear orange and never blink.\nThe king lives among the cars.",
+        "Two party hats at the foot of one lamp,\nbut there was no party.\nLook between the parked cars."
+      ],
+      "easy": "In the big car park a slim lamp pole has an orange cone on each side. Look at its foot.",
+      "found": "The two cones guarded it well. Until today."
+    },
+    {
+      "id": "tin-roof",
+      "area": "Gate-3 road",
+      "at": {
+        "fixture": "bench:car-parking:6",
+        "up": 0.5
+      },
+      "show": "envelope",
+      "do": "take",
+      "riddles": [
+        "When it rains, my roof plays the drums.\nI am low, I am made of brick, and I keep a bench by my wall.\nFind me on the way to Gate-3.",
+        "Big blocks have big names. I have none.\nTin on my head, bricks on my body, one bench for a friend.\nLook beside the road to the third gate."
+      ],
+      "easy": "Beside the Gate-3 road is a small brick building with a tin roof. Look on the bench at its wall.",
+      "found": "An envelope. It smells of rain and tin."
+    },
+    {
+      "id": "photocopy",
+      "area": "Books and Photocopy",
+      "at": {
+        "fixture": "counter:book-photocopy:0",
+        "up": 0.91
+      },
+      "show": "note",
+      "do": "take",
+      "riddles": [
+        "One goes in, a hundred come out,\nand the night before the exam there is a long line.\nThe answer lies on the counter.",
+        "I have read every student's notes, and I have still not passed one exam.\nMy light runs from left to right.\nFind my shop."
+      ],
+      "easy": "The Books and Photocopy kiosk is near Gate-3. Look on its counter.",
+      "found": "A paper on the counter. It is a copy, of course."
+    },
+    {
+      "id": "big-shade",
+      "area": "Lawn west of {F} Block",
+      "at": {
+        "plan": "south",
+        "path": "plants.groups.9.uv.0",
+        "right": -0.37,
+        "up": 1.3,
+        "turn": -90
+      },
+      "show": "chalk",
+      "do": "take",
+      "riddles": [
+        "I was here before the bricks behind me.\nMy hat is the widest on the lawn.\nSomebody drew a star on my skin.",
+        "The youngest block has the oldest neighbour.\nHe is tall, green, and stands beside the brick door.\nLook at his skin."
+      ],
+      "easy": "The biggest tree on the lawn at {F} Block, beside the brick entrance, has a chalk mark on its trunk.",
+      "found": "A star in chalk. It is the same hand that wrote the letters."
+    },
+    {
+      "id": "dome",
+      "area": "Hall of Block {A}",
+      "at": {
+        "room": "A/G/hall",
+        "u": 0.5,
+        "v": 0.5,
+        "up": 0.02
+      },
+      "show": "star",
+      "do": "look",
+      "riddles": [
+        "I wear marble shoes and a round hat with light in it.\nMy stairs cannot decide: left or right?\nStand on my star and look into my hat.",
+        "One stair goes up and then it splits in two.\nStand in front of it, in the middle of the star.\nThen forget the floor."
+      ],
+      "easy": "Go into the big hall of Block {A}, with the stairs that split. Stand in the middle of the floor and look up into the dome.",
+      "found": "High up, on the ring of the dome: a tiny star, and a number."
+    },
+    {
+      "id": "plaque",
+      "area": "Hall of Block {A}",
+      "at": {
+        "room": "A/G/hall",
+        "u": 0.04,
+        "v": 0.29,
+        "up": 0.02
+      },
+      "show": "note",
+      "do": "take",
+      "riddles": [
+        "Everybody photographs this wall and nobody reads it.\nI hang in the hall with the marble floor and I am proud of my words.\nLook below me.",
+        "I am a page that never turns.\nMy ink is metal and my book is a wall.\nStand in the big hall of {A} and look at my feet."
+      ],
+      "easy": "In the entrance hall of Block {A} a plaque hangs on the wall. Look on the floor below it.",
+      "found": "A paper on the marble, exactly below the plaque."
+    },
+    {
+      "id": "games-table",
+      "area": "Student Centre",
+      "at": {
+        "item": "A-G-STUDENTCENTRE",
+        "model": "table_games",
+        "n": 0,
+        "up": 0.78
+      },
+      "show": "note",
+      "do": "take",
+      "riddles": [
+        "Kings fall here every day and nobody cries.\nA die decides who goes home.\nLook on the battlefield.",
+        "Small table, big fights.\nFriends sit down here and enemies stand up.\nThe sofa next door has seen everything."
+      ],
+      "easy": "In the Student Centre are low tables for board games. Look on the first one.",
+      "found": "A paper on the board. Checkmate."
+    },
+    {
+      "id": "printed-star",
+      "area": "Block {B}, ground floor",
+      "at": {
+        "room": "B/G/corridor1",
+        "u": 0.35,
+        "v": 0.2,
+        "up": 0.02
+      },
+      "show": "note",
+      "do": "take",
+      "riddles": [
+        "A star, a wave, a leaf. Then a star, a wave, a leaf again.\nThe wall is saying it twice.\nWalk where the civil engineers walk and look below the first star.",
+        "This corridor is a small museum and the ticket is free.\nPictures of stars and waves hang in a row.\nThe paper lies below them."
+      ],
+      "easy": "On the ground floor of Block {B} a row of star, wave and leaf pictures hangs in the corridor. Look on the floor below them.",
+      "found": "The museum has one more piece today: a folded paper."
+    },
+    {
+      "id": "drawing-lab",
+      "area": "Block {B}, first floor",
+      "at": {
+        "item": "B-1-DRAWINGLABS",
+        "model": "desk_teacher",
+        "up": 0.78
+      },
+      "show": "note",
+      "do": "take",
+      "riddles": [
+        "Here a straight line takes one hour,\nand an eraser is worth gold.\nThe teacher's desk keeps a paper that is not a drawing.",
+        "Bridges are born in this room, and they are made of pencil.\nGo up one floor in Block {B}.\nLook where the teacher sits."
+      ],
+      "easy": "The drawing labs are on the first floor of Block {B}. Look on the teacher's desk.",
+      "found": "A paper with very straight lines, and one number."
+    },
+    {
+      "id": "table-tennis",
+      "area": "Block {C}, basement",
+      "at": {
+        "item": "C-B1-TABLETENNIS",
+        "model": "table_tennis",
+        "right": 0.5,
+        "up": 0.79
+      },
+      "show": "tag",
+      "do": "take",
+      "riddles": [
+        "Ping lives on one side, Pong lives on the other.\nThey never visit each other. They only send a ball.\nGo down. Look on their green field.",
+        "The shortest wall on campus is fifteen centimetres high.\nIt stands on a table, below the computers.\nThe tag lies next to it."
+      ],
+      "easy": "The table tennis room is in the basement of Block {C}. Look on the table.",
+      "found": "A brass tag on the table. Your serve."
+    },
+    {
+      "id": "auditorium",
+      "area": "Auditorium",
+      "at": {
+        "item": "C-G-AUDITORIUM",
+        "model": "rostrum",
+        "right": 0.75,
+        "up": 0.02
+      },
+      "show": "star",
+      "do": "still",
+      "riddles": [
+        "One hundred and sixty-eight chairs look at you,\nand your knees become soft.\nStand beside the one who holds the microphone. Say nothing.",
+        "The bravest place on campus is one metre wide.\nEverybody is afraid to stand there.\nGo there now, and be silent for a moment."
+      ],
+      "easy": "Go to the Auditorium in Block {C}. Stand still beside the speaker's desk on the stage side.",
+      "found": "No applause. But a small light falls on the desk, and there is a number."
+    },
+    {
+      "id": "seminar",
+      "area": "Seminar Hall",
+      "at": {
+        "item": "C-2-SEMINARHALL",
+        "model": "aud_seat",
+        "n": 71,
+        "up": 0.5
+      },
+      "show": "envelope",
+      "do": "take",
+      "riddles": [
+        "Guests get the front row. Sleepers get the back row.\nOn the top floor of {C}, look at the very last seat.\nIt has heard many talks and remembers none.",
+        "Seventy-two seats, and only one is far enough from every question.\nGo to the hall of guests and find it."
+      ],
+      "easy": "The Seminar Hall is on the second floor of Block {C}. Look on the last seat of the last row.",
+      "found": "An envelope on the best seat for sleeping."
+    },
+    {
+      "id": "open-seating",
+      "area": "Block {D}, ground floor",
+      "at": {
+        "item": "D-G-BENCHES",
+        "model": "bench_wood",
+        "n": 5,
+        "up": 0.5
+      },
+      "show": "note",
+      "do": "take",
+      "riddles": [
+        "Assignments due at five are written here at four.\nIt is a room without lessons, full of benches and plants.\nSearch among the wooden ones.",
+        "No teacher, no board, no attendance,\nand still the hardest work in Block {D} is done here.\nWood is warmer than steel. Look on the wood."
+      ],
+      "easy": "The ground floor of Block {D} has a hall full of benches. Look on the wooden ones.",
+      "found": "A paper between somebody's crumbs."
+    },
+    {
+      "id": "micro-lab",
+      "area": "Block {D}, basement",
+      "at": {
+        "item": "D-B1-MICROLAB",
+        "model": "cabinet_file",
+        "out": 0.7,
+        "up": 0.02
+      },
+      "show": "note",
+      "do": "take",
+      "riddles": [
+        "Down here the smallest things have the biggest wires.\nA steel cupboard keeps what did not work.\nLook in front of it.",
+        "My name says I am tiny. I have fifty-six seats.\nFind me below the ground in {D}, and check the metal cupboard."
+      ],
+      "easy": "The Micro Lab is in the basement of Block {D}. Look in front of its steel cabinet.",
+      "found": "A paper, and a smell of burnt resistor."
+    },
+    {
+      "id": "physics-lab",
+      "area": "Block {D}, first floor",
+      "at": {
+        "item": "D-1-PHYSICSLAB",
+        "model": "rostrum",
+        "right": 0.7,
+        "up": 0.02
+      },
+      "show": "chalk",
+      "do": "knock",
+      "riddles": [
+        "In this room everything that goes up comes down,\nand then you must write a report about it.\nFor every action there is a reaction: knock three times at the speaker's desk.",
+        "An apple made this subject famous.\nGo up one floor in {D} and knock at the desk of the one who explains it."
+      ],
+      "easy": "In the Physics Lab on the first floor of Block {D} there is a chalk star beside the speaker's desk. Knock there three times.",
+      "found": "Action: three knocks. Reaction: a small drawer opens."
+    },
+    {
+      "id": "upside-down-book",
+      "area": "Library",
+      "at": {
+        "fixture": "shelf:E-G-LIBRARY:14",
+        "up": 1.32,
+        "out": 0.12
+      },
+      "show": "book",
+      "do": "take",
+      "riddles": [
+        "A thousand of us stand straight and proud.\nOne of us is standing on its head.\nWhisper, please.",
+        "Here you may take, but you must bring back.\nOne book did not listen: it turned upside down.\nLook in row C."
+      ],
+      "easy": "In the Library one book is upside down. It is on shelf C3.",
+      "found": "You turn the book around. Between the pages lies a card with a number."
+    },
+    {
+      "id": "carrel",
+      "area": "Library",
+      "at": {
+        "item": "E-G-LIBRARY",
+        "model": "carrel",
+        "n": 7,
+        "up": 0.76,
+        "out": 0.45
+      },
+      "show": "note",
+      "do": "take",
+      "riddles": [
+        "Three small walls against the whole world.\nPeople come to me when the exam is tomorrow.\nI am the last one in my row.",
+        "I am a desk with blinkers, like a horse.\nI hide your face so that you see only your book.\nSearch us, the quiet ones, near the shelves."
+      ],
+      "easy": "The Library has desks with small walls around them, for one person. Look on the last one.",
+      "found": "A paper on the desk. It says: shhh."
+    },
+    {
+      "id": "issue-counter",
+      "area": "Library",
+      "at": {
+        "item": "E-G-LIBRARY",
+        "model": "counter_library",
+        "up": 1.085,
+        "out": 0.27
+      },
+      "show": "envelope",
+      "do": "take",
+      "riddles": [
+        "Nothing leaves this place without my stamp.\nCome late, and I will remember your name.\nLook on my desk, but softly.",
+        "Books go home from here for two weeks.\nI count the days for them.\nThe envelope waits in line."
+      ],
+      "easy": "Look on the issue counter at the entrance of the Library.",
+      "found": "An envelope, stamped with a date from long ago."
+    },
+    {
+      "id": "cafe-balcony",
+      "area": "Cafe hall of Block {F}",
+      "at": {
+        "room": "F/G/F-G-CAFE",
+        "u": 0.5,
+        "v": 0.5,
+        "up": 0.02
+      },
+      "show": "star",
+      "do": "look",
+      "riddles": [
+        "Four hundred chairs, one thousand stories, and the smell of biryani.\nStand in the middle of it all.\nDo not look at the food. Look up.",
+        "This hall is always hungry. It eats students at one o'clock.\nGo to its very middle and look at the ceiling, like somebody who forgot the money."
+      ],
+      "easy": "Stand in the middle of the big cafe hall on the ground floor of {F} Block and look straight up.",
+      "found": "Between the lights: a small star. Four hundred people sit below it every day."
+    },
+    {
+      "id": "f-reception",
+      "area": "Block {F}, ground floor",
+      "at": {
+        "item": "F/G",
+        "model": "reception",
+        "up": 1.15
+      },
+      "show": "note",
+      "do": "take",
+      "riddles": [
+        "I am the first to say hello in the newest block.\nI have a chair, a desk, and all the answers except this one.",
+        "Lost in {F}? Everybody is, in the first week.\nThe desk that helps them has a paper on it today."
+      ],
+      "easy": "Look on the reception desk on the ground floor of {F} Block.",
+      "found": "A paper on the desk: a visitor's pass for a visitor who never came."
+    },
+    {
+      "id": "last-row",
+      "area": "Block {F}, second floor",
+      "at": {
+        "item": "F-2-NB207",
+        "model": "bin_small",
+        "right": 0,
+        "up": 0.02,
+        "out": -0.55
+      },
+      "show": "note",
+      "do": "take",
+      "riddles": [
+        "Two, then nothing, then a lucky number: that is my name.\nI am a classroom in {F}.\nSome good ideas end in my bin. This one fell next to it.",
+        "Room two hundred and seven. One hundred and thirty-two chairs.\nThe smallest thing in the room eats paper.\nIt did not eat this one."
+      ],
+      "easy": "Go to room F207 on the second floor of {F} Block and look beside the small waste bin.",
+      "found": "A crumpled paper. It missed the bin by one centimetre."
+    },
+    {
+      "id": "lab-18",
+      "area": "Block {F}, third floor",
+      "at": {
+        "item": "F-3-CSLAB18",
+        "model": "cabinet_file",
+        "out": 0.7,
+        "up": 0.02
+      },
+      "show": "tag",
+      "do": "take",
+      "riddles": [
+        "I am the last of the labs and I live the highest.\nMy number is old enough to drive.\nLook at the steel cupboard.",
+        "Climb until there are no more stairs in {F}.\nFind the lab whose number is two times nine.\nIn front of the cupboard something shines."
+      ],
+      "easy": "Computer lab 18 is on the third floor of {F} Block. Look in front of the steel cabinet.",
+      "found": "A brass tag, high above the campus."
+    },
+    {
+      "id": "deep-water",
+      "area": "Student parking, level B2",
+      "at": {
+        "item": "F/B2",
+        "model": "water_cooler",
+        "n": 0,
+        "out": 0.75,
+        "up": 0.02
+      },
+      "show": "note",
+      "do": "still",
+      "riddles": [
+        "Under the classes there are cars. Under the cars there are more cars.\nAnd there, at the very bottom, somebody gives you cold water.\nStand and wait for a drop.",
+        "The deepest drink on campus is two floors below the cafe.\nStand still in front of it.\nDrip. Drip."
+      ],
+      "easy": "Go down to the lowest parking level under {F} Block (B2). Stand still in front of the water cooler.",
+      "found": "Drip. Drip. The third drop hits a paper on the floor."
+    }
+  ],
+  "boxes": [
+    {
+      "id": "box-lady-palm",
+      "area": "Love Garden, near the log bench",
+      "at": {
+        "plan": "north",
+        "path": "plants.spots.0.at",
+        "right": -0.9,
+        "out": 0.7,
+        "up": 0.0
+      },
+      "riddle": "The box is where a tree became a seat. Search the green things around it, close to the ground."
+    },
+    {
+      "id": "box-arches",
+      "area": "Love Garden steps",
+      "at": {
+        "plan": "north",
+        "path": "furniture.pots.5",
+        "right": 0.65,
+        "out": -0.4,
+        "up": 0.0
+      },
+      "riddle": "The box waits beside the green gates. Behind a pot is a good place for something that is not a plant."
+    },
+    {
+      "id": "box-shaded-path",
+      "area": "Brick path behind the garden",
+      "at": {
+        "plan": "north",
+        "path": "shortcut.lamps.1",
+        "right": 0.6,
+        "out": 0.5,
+        "up": 0.0
+      },
+      "riddle": "The box is on the thin brick way where the sun never comes. When it gets dark, a lamp guards it."
+    },
+    {
+      "id": "box-urn",
+      "area": "Terrace at Block {A}",
+      "at": {
+        "plan": "courtyard",
+        "path": "urns.1",
+        "out": -0.8,
+        "right": 0.3,
+        "up": 0.0
+      },
+      "riddle": "Two stone cups at a door. This time it is the other one, and this time look behind it."
+    },
+    {
+      "id": "box-fan-palm",
+      "area": "CBD gardens, west side",
+      "at": {
+        "plan": "courtyard",
+        "path": "planting.trees.1.at",
+        "right": 0.7,
+        "out": 0.6,
+        "up": 0.0
+      },
+      "riddle": "In the gardens grows a tree that carries its own fans and still complains about the heat. The box lies in its shade."
+    },
+    {
+      "id": "box-library-corner",
+      "area": "CBD gardens, near the library",
+      "at": {
+        "plan": "courtyard",
+        "path": "planting.trees.27.at",
+        "right": 0.7,
+        "out": 0.5,
+        "up": 0.0
+      },
+      "riddle": "Where the gardens end and the books begin, three pine trees whisper. The box listens at the foot of one."
+    },
+    {
+      "id": "box-tea-corner",
+      "area": "Open Cafe",
+      "at": {
+        "plan": "cafe",
+        "path": "bins.0",
+        "right": 0.8,
+        "out": 0.1,
+        "up": 0.0
+      },
+      "riddle": "People throw things away here and never look twice. A good place for a box. Near the tea, near the bins."
+    },
+    {
+      "id": "box-court-bench",
+      "area": "Badminton courts",
+      "at": {
+        "fixture": "bench:badminton:5",
+        "out": -0.7,
+        "up": 0.0
+      },
+      "riddle": "The players rest here and look at the court. Nobody looks behind the bench."
+    },
+    {
+      "id": "box-goal",
+      "area": "F-Block ground",
+      "at": {
+        "plan": "south",
+        "path": "cricket.rusty_goals.1",
+        "right": 1.6,
+        "out": 0.5,
+        "up": 0.0
+      },
+      "riddle": "There are two old goals on the big ground. The goalkeeper of the far one has gone home. The box plays for him now."
+    },
+    {
+      "id": "box-west-lawn",
+      "area": "Lawn west of {F} Block",
+      "at": {
+        "plan": "south",
+        "path": "lanterns.uv.1",
+        "right": 0.6,
+        "out": 0.4,
+        "up": 0.0
+      },
+      "riddle": "Between the cars and the newest block stand gentlemen in black. One of them has the box at his feet."
+    },
+    {
+      "id": "box-photocopy",
+      "area": "Books and Photocopy",
+      "at": {
+        "fixture": "counter:book-photocopy:0",
+        "right": 1.7,
+        "out": 0.9,
+        "up": 0.0
+      },
+      "riddle": "It lies near the shop that makes a hundred out of one. But there is only one of this box."
+    },
+    {
+      "id": "box-basement-plant",
+      "area": "Block {B}, basement",
+      "at": {
+        "item": "B/B1",
+        "model": "plant_palm_drum",
+        "n": 0,
+        "out": 0.75,
+        "up": 0.0
+      },
+      "riddle": "Under the civil engineers, where no sun comes, a palm grows in a drum. It has company."
+    },
+    {
+      "id": "box-auditorium",
+      "area": "Auditorium",
+      "at": {
+        "item": "C-G-AUDITORIUM",
+        "model": "plant_palm_pot",
+        "n": 0,
+        "out": -0.6,
+        "up": 0.0,
+        "right": -0.4
+      },
+      "riddle": "On the stage side of the biggest hall in {C}, one actor never moves and never speaks. It is green. Look at its pot."
+    },
+    {
+      "id": "box-benches",
+      "area": "Block {D}, ground floor",
+      "at": {
+        "item": "D-G-BENCHES",
+        "model": "plant_palm_box",
+        "n": 3,
+        "out": 0.8,
+        "up": 0.0
+      },
+      "riddle": "In the hall of benches grow palms in boxes. Now one box has a second box beside it."
+    },
+    {
+      "id": "box-library-shelf",
+      "area": "Library",
+      "at": {
+        "fixture": "shelf:E-G-LIBRARY:33",
+        "right": 0.9,
+        "out": 0.3,
+        "up": 0.0
+      },
+      "riddle": "It is in the quietest room, at the end of row F, where people only go when they are really lost."
+    },
+    {
+      "id": "box-top-floor",
+      "area": "Block {F}, third floor",
+      "at": {
+        "item": "F/3",
+        "model": "plant_palm_drum",
+        "n": 2,
+        "out": -0.6,
+        "up": 0.0,
+        "right": -0.2
+      },
+      "riddle": "Go up in {F} until the stairs give up. In the corridor there, a palm in a drum enjoys the view. Search around it."
+    }
+  ]
+}

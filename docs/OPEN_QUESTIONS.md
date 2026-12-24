@@ -133,3 +133,8 @@ Items 1, 2 and 28–30 are now answered by imagery: orientation is a 180° rotat
 72. **Qibla and mats.** The qibla from the campus is 260° (10° south of west). The mats in the game face exactly west (270°), as the rooms do. How do the real mats lie?
 73. **Places of the campus stories.** Demo day stands in Block D's open seating, the radio table in the F Block cafe, exams are written in CS-1, society tables are on the central lawns, the poems evening on the south lawns, the regatta on the cricket ground, the paper planes in the auditorium: all chosen because there is room, not because it is known to happen there. Where are project demos, exams and society week really held? People, societies, radio and events in the stories are invented. To move one, change its place in `data/stories/*.json`.
 74. **Places of the new small games.** The carrom table in the Student Centre, and the free half of the bike yard for street cricket, the parking puzzle and the friend's broken motorbike, are guesses (`"confidence": "placeholder"` in `data/minigames.json` and `data/details/games.json`). Where do students really play these?
+
+## Mystery — 2026-12-24
+
+75. **Hiding places.** The clues use what stands in the game today, and part of that is itself a guess (see #57, #59, #62, #65). If a bench, sign or birdhouse moves, its clue moves along; if one is removed, `src/mystery/places.test.ts` names the clue that lost its place. Riddles that count something (steps, arches, posts) read the number from the game's data, not from the real campus.
+76. **The story of the first batch.** Zaryab, Areej, Junaid, Sehrish, the suspects and the helpers are invented. Is the university fine with an invented first batch, and should the story name FAST at all (see #56)?

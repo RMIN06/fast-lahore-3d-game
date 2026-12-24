@@ -37,6 +37,10 @@ import { loadedCampus } from '../world/campus';
 import { campusCamera } from '../systems/campus-geometry';
 import { workBeside } from '../systems/slices';
 
+// Asked for after the campus stands, so the way into the game stays as short.
+const Mystery = lazy(() => import('../mystery/MysteryScene'));
+const MysteryHud = lazy(() => import('../mystery/MysteryHud'));
+
 const DevOverlay = import.meta.env.DEV
   ? lazy(() => import('../dev/DevOverlay'))
   : null;
@@ -56,6 +60,7 @@ export function GameScreen() {
   const playing = useAppStore((s) => s.screen === 'game');
   const placeholders = useDebugStore((s) => s.confidenceColors);
   const scale = useSceneStore((s) => s.scale);
+  const worldReady = useSceneStore((s) => s.worldReady);
   const [webgl] = useState(webglAvailable);
 
   // Before the start everything waits for the page in front.
@@ -124,6 +129,11 @@ export function GameScreen() {
               <MiniGameHost />
               <AudioDriver />
               <QuietSpot />
+              {worldReady && (
+                <Suspense fallback={null}>
+                  <Mystery />
+                </Suspense>
+              )}
             </>
           )}
           {MetricsSampler && (
@@ -143,6 +153,7 @@ export function GameScreen() {
 /** What lies over the picture during play. */
 function Screens() {
   const mode = usePlayerStore((s) => s.mode);
+  const worldReady = useSceneStore((s) => s.worldReady);
   const overlay = useAppStore((s) => s.overlay);
   return (
     <>
@@ -155,6 +166,11 @@ function Screens() {
       <InviteCard />
       <FaithNotes />
       <StoryOffers />
+      {worldReady && (
+        <Suspense fallback={null}>
+          <MysteryHud />
+        </Suspense>
+      )}
       <FpsMeter />
       <TimePanel />
       <Overlays />

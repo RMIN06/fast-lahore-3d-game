@@ -1,0 +1,996 @@
+{
+  "note": "Detective cases with invented students. `claims` is what a sentence says in the language of the logic test: who was where, when. Exactly one suspect fits each case.",
+  "cases": [
+    {
+      "id": "paper-bridge",
+      "title": "The paper bridge",
+      "where": "Drawing Labs, Block {B}",
+      "intro": "A model bridge made of 4,000 paper straws stood in the Drawing Labs. After lunch the table was empty. The jury comes tomorrow. Nobody broke in: it was one of five friends.",
+      "slots": {
+        "lunch": "during lunch, 1 to 2"
+      },
+      "places": {
+        "lab": "the Drawing Labs",
+        "library": "the Library",
+        "courts": "the badminton courts",
+        "cafe": "the Open Cafe"
+      },
+      "crime": {
+        "slot": "lunch",
+        "place": "lab"
+      },
+      "facts": [
+        {
+          "id": "glue",
+          "title": "The empty table",
+          "at": {
+            "item": "B-1-DRAWINGLABS",
+            "model": "rostrum",
+            "n": 0,
+            "right": 0.8,
+            "up": 0.02
+          },
+          "text": "The table has a clean square where the bridge stood. It was carried away carefully, between 1 and 2. The thief likes this bridge.",
+          "claims": []
+        }
+      ],
+      "suspects": [
+        {
+          "id": "areeba",
+          "name": "Areeba",
+          "body": "female",
+          "at": {
+            "fixture": "bench:lawns-central:9",
+            "out": 1.0
+          },
+          "hello": "The bridge is gone? I cut nine hundred of those straws!",
+          "says": [
+            {
+              "ask": "Where were you during lunch?",
+              "text": "In the Library, the whole hour. I had a book that was three weeks late.",
+              "claims": [
+                {
+                  "who": "areeba",
+                  "slot": "lunch",
+                  "place": "library"
+                }
+              ],
+              "id": "areeba-1"
+            },
+            {
+              "ask": "Did you see any of the others?",
+              "text": "Moiz sat at the next desk in the Library. He was asleep, but he was there.",
+              "claims": [
+                {
+                  "who": "moiz",
+                  "slot": "lunch",
+                  "place": "library"
+                }
+              ],
+              "id": "areeba-2"
+            }
+          ],
+          "accused": "Me? I have straw cuts on every finger! Think again."
+        },
+        {
+          "id": "moiz",
+          "name": "Moiz",
+          "body": "male",
+          "at": {
+            "item": "D-G-BENCHES",
+            "model": "bench_wood",
+            "n": 2,
+            "out": 1.0
+          },
+          "hello": "Hm? Sorry. I was only resting my eyes.",
+          "says": [
+            {
+              "ask": "Where were you during lunch?",
+              "text": "Library. It is warm, it is quiet, and the chairs forgive you.",
+              "claims": [
+                {
+                  "who": "moiz",
+                  "slot": "lunch",
+                  "place": "library"
+                }
+              ],
+              "id": "moiz-1"
+            },
+            {
+              "ask": "Was anybody with you?",
+              "text": "Areeba. She was arguing with the librarian about a fine. Very quietly.",
+              "claims": [
+                {
+                  "who": "areeba",
+                  "slot": "lunch",
+                  "place": "library"
+                }
+              ],
+              "id": "moiz-2"
+            }
+          ],
+          "accused": "I cannot steal something and sleep at the same time. I have tried."
+        },
+        {
+          "id": "hamza",
+          "name": "Hamza",
+          "body": "male",
+          "at": {
+            "plan": "cafe",
+            "path": "benches.4",
+            "out": 1.0
+          },
+          "hello": "One game? No? Oh, the bridge. Okay, serious face.",
+          "says": [
+            {
+              "ask": "Where were you during lunch?",
+              "text": "On the badminton court. I won. Please write that down.",
+              "claims": [
+                {
+                  "who": "hamza",
+                  "slot": "lunch",
+                  "place": "courts"
+                }
+              ],
+              "id": "hamza-1"
+            },
+            {
+              "ask": "Who can prove it?",
+              "text": "Sana was there. She counted the points, and she cheats against me.",
+              "claims": [
+                {
+                  "who": "sana",
+                  "slot": "lunch",
+                  "place": "courts"
+                }
+              ],
+              "id": "hamza-2"
+            }
+          ],
+          "accused": "I was on the court! Ask the shuttlecock!",
+          "area": "Badminton courts"
+        },
+        {
+          "id": "sana",
+          "name": "Sana",
+          "body": "female",
+          "at": {
+            "plan": "cafe",
+            "path": "shelter",
+            "right": 0.3,
+            "out": 0.3
+          },
+          "hello": "I keep score of everything. Go on, ask.",
+          "says": [
+            {
+              "ask": "Where were you during lunch?",
+              "text": "At the badminton courts. I counted for Hamza. He lost, by the way.",
+              "claims": [
+                {
+                  "who": "hamza",
+                  "slot": "lunch",
+                  "place": "courts"
+                },
+                {
+                  "who": "sana",
+                  "slot": "lunch",
+                  "place": "courts"
+                }
+              ],
+              "id": "sana-1"
+            },
+            {
+              "ask": "Was anybody else there?",
+              "text": "No. Only Hamza and me. I even had to fetch the shuttle myself. Zain was not there.",
+              "claims": [
+                {
+                  "who": "zain",
+                  "slot": "lunch",
+                  "place": "courts",
+                  "not": true
+                }
+              ],
+              "id": "sana-2"
+            }
+          ],
+          "accused": "Wrong. That is minus one point for you."
+        },
+        {
+          "id": "zain",
+          "name": "Zain",
+          "body": "male",
+          "at": {
+            "plan": "courtyard",
+            "path": "terraces.B.stars.3",
+            "out": 0.6
+          },
+          "hello": "Oh. Hi. The bridge, yes. Terrible. Really terrible.",
+          "says": [
+            {
+              "ask": "Where were you during lunch?",
+              "text": "I was, um, at the badminton courts. I watched Hamza and Sana play. Great match.",
+              "claims": [
+                {
+                  "who": "zain",
+                  "slot": "lunch",
+                  "place": "courts"
+                }
+              ],
+              "id": "zain-1"
+            },
+            {
+              "ask": "What do you think happened?",
+              "text": "Maybe the bridge was, you know, not perfect. Maybe somebody wanted to help. I am only guessing!",
+              "claims": [],
+              "id": "zain-2"
+            }
+          ],
+          "accused": "Okay! Okay. I touched it and one corner broke. I took it home to repair it before you all saw. It is fixed. It even holds my lunch box now. Sorry, yaar."
+        }
+      ],
+      "culprit": "zain"
+    },
+    {
+      "id": "robot-car",
+      "title": "The robot that drove away",
+      "where": "Embedded Lab, Block {D}",
+      "intro": "A small robot car, number 07, was charging in the Embedded Lab. Between 5 and 6 it disappeared. It can follow a line, but it cannot open a door.",
+      "slots": {
+        "evening": "between 5 and 6"
+      },
+      "places": {
+        "lab": "the Embedded Lab",
+        "tabletennis": "the table tennis room",
+        "library": "the Library",
+        "auditorium": "the Auditorium",
+        "cafe": "the Open Cafe"
+      },
+      "crime": {
+        "slot": "evening",
+        "place": "lab"
+      },
+      "facts": [
+        {
+          "id": "paint",
+          "title": "A note on the Auditorium's desk",
+          "at": {
+            "item": "C/G",
+            "model": "reception",
+            "n": 0,
+            "right": 0.5,
+            "up": 1.12
+          },
+          "text": "\"AUDITORIUM CLOSED today from 5 to 6. The stage is being painted. Nobody can go in.\"",
+          "claims": [
+            {
+              "who": "*",
+              "slot": "evening",
+              "place": "auditorium",
+              "not": true
+            }
+          ]
+        },
+        {
+          "id": "register",
+          "title": "The Library register",
+          "at": {
+            "item": "E-G-LIBRARY",
+            "model": "counter_library",
+            "n": 0,
+            "right": 0.6,
+            "up": 1.085,
+            "out": 0.27
+          },
+          "text": "A line in the register: \"5:20 – 5:55, Talha, reading desk 4.\"",
+          "claims": [
+            {
+              "who": "talha",
+              "slot": "evening",
+              "place": "library"
+            }
+          ]
+        },
+        {
+          "id": "receipt",
+          "title": "A tea receipt",
+          "at": {
+            "fixture": "counter:new-cafe:3",
+            "up": 1.09,
+            "right": -0.5,
+            "out": 0.2
+          },
+          "text": "\"5:05: one doodh patti. 5:30: one more. 5:50: one more. Name: Saad.\"",
+          "claims": [
+            {
+              "who": "saad",
+              "slot": "evening",
+              "place": "cafe"
+            }
+          ]
+        }
+      ],
+      "suspects": [
+        {
+          "id": "rida",
+          "name": "Rida",
+          "body": "female",
+          "at": {
+            "item": "C-B1-TABLETENNIS",
+            "model": "bench_wood",
+            "n": 1,
+            "out": 1.0
+          },
+          "hello": "Number 07 was my favourite. It drove into my shoe once.",
+          "says": [
+            {
+              "ask": "Where were you between 5 and 6?",
+              "text": "Here, in the table tennis room, against Umer. Eleven to nine for me.",
+              "claims": [
+                {
+                  "who": "rida",
+                  "slot": "evening",
+                  "place": "tabletennis"
+                },
+                {
+                  "who": "umer",
+                  "slot": "evening",
+                  "place": "tabletennis"
+                }
+              ],
+              "id": "rida-1"
+            },
+            {
+              "ask": "Who loved the robot most?",
+              "text": "Kashaf. She talks to it. She says it listens better than we do.",
+              "claims": [],
+              "id": "rida-2"
+            }
+          ],
+          "accused": "I drive people crazy, not robots. Not me."
+        },
+        {
+          "id": "umer",
+          "name": "Umer",
+          "body": "male",
+          "at": {
+            "item": "C/G",
+            "model": "bench_steel",
+            "n": 0,
+            "out": 1.0
+          },
+          "hello": "I soldered the left wheel. If it turned right, that was not me.",
+          "says": [
+            {
+              "ask": "Where were you between 5 and 6?",
+              "text": "Table tennis, below Block {C}, with Rida. Eleven to nine for me.",
+              "claims": [
+                {
+                  "who": "umer",
+                  "slot": "evening",
+                  "place": "tabletennis"
+                },
+                {
+                  "who": "rida",
+                  "slot": "evening",
+                  "place": "tabletennis"
+                }
+              ],
+              "id": "umer-1"
+            },
+            {
+              "ask": "Can the robot leave alone?",
+              "text": "It follows black lines. The nearest black line ends at a wall. So, no.",
+              "claims": [],
+              "id": "umer-2"
+            }
+          ],
+          "accused": "Me? I was losing at table tennis! I mean, winning."
+        },
+        {
+          "id": "kashaf",
+          "name": "Kashaf",
+          "body": "female",
+          "at": {
+            "plan": "courtyard",
+            "path": "board",
+            "right": -1.3,
+            "out": 1.4
+          },
+          "hello": "Poor little 07. It is probably scared in the dark. If it is dark. I would not know.",
+          "says": [
+            {
+              "ask": "Where were you between 5 and 6?",
+              "text": "In the Auditorium, on the stage. I practised our presentation, all alone, the full hour.",
+              "claims": [
+                {
+                  "who": "kashaf",
+                  "slot": "evening",
+                  "place": "auditorium"
+                }
+              ],
+              "id": "kashaf-1"
+            },
+            {
+              "ask": "When did you see 07 last?",
+              "text": "At four. The battery was at ten percent. They always forget to charge it properly!",
+              "claims": [],
+              "id": "kashaf-2"
+            }
+          ],
+          "accused": "You left it on ten percent, over the weekend! It is on my desk at home, warm and fully charged. I made it a small blanket. Fine, I should have asked."
+        },
+        {
+          "id": "talha",
+          "name": "Talha",
+          "body": "male",
+          "at": {
+            "item": "E/G",
+            "model": "bench_steel",
+            "n": 0,
+            "out": 1.0
+          },
+          "hello": "Quietly, please. The library is right there.",
+          "says": [
+            {
+              "ask": "Where were you between 5 and 6?",
+              "text": "At reading desk 4 in the Library. I even signed the register, with my good pen.",
+              "claims": [
+                {
+                  "who": "talha",
+                  "slot": "evening",
+                  "place": "library"
+                }
+              ],
+              "id": "talha-1"
+            },
+            {
+              "ask": "Did anybody want the robot?",
+              "text": "Everybody. It is the only one in our group that does what it is told.",
+              "claims": [],
+              "id": "talha-2"
+            }
+          ],
+          "accused": "Check the register. I will wait. Quietly."
+        },
+        {
+          "id": "saad",
+          "name": "Saad",
+          "body": "male",
+          "at": {
+            "plan": "cafe",
+            "path": "tables.5",
+            "right": 1.4,
+            "out": 0.3
+          },
+          "hello": "Chai first, questions after. No? Then questions with chai.",
+          "says": [
+            {
+              "ask": "Where were you between 5 and 6?",
+              "text": "At the Open Cafe. One tea. Then one more. Then the last one. It is a system.",
+              "claims": [
+                {
+                  "who": "saad",
+                  "slot": "evening",
+                  "place": "cafe"
+                }
+              ],
+              "id": "saad-1"
+            },
+            {
+              "ask": "What do you know about the others?",
+              "text": "Rida and Umer both say that they won. One of them is lying, but only about the points.",
+              "claims": [],
+              "id": "saad-2"
+            }
+          ],
+          "accused": "I have three receipts and a full stomach. Not guilty."
+        }
+      ],
+      "culprit": "kashaf"
+    },
+    {
+      "id": "thick-report",
+      "title": "The report that weighed two kilos",
+      "where": "Seminar Hall, Block {C}",
+      "intro": "The final report, 312 pages, golden letters on the cover, lay ready in the Seminar Hall. Somebody took it between 11 and 12. The five authors all look very innocent.",
+      "slots": {
+        "first": "from 10 to 11",
+        "second": "from 11 to 12"
+      },
+      "places": {
+        "seminar": "the Seminar Hall",
+        "photocopy": "the photocopy shop",
+        "centre": "the Student Centre",
+        "library": "the Library",
+        "class": "class"
+      },
+      "crime": {
+        "slot": "second",
+        "place": "seminar"
+      },
+      "facts": [
+        {
+          "id": "desk",
+          "title": "The empty desk",
+          "at": {
+            "item": "C-2-SEMINARHALL",
+            "model": "rostrum",
+            "n": 0,
+            "right": 0.8,
+            "up": 0.02
+          },
+          "text": "A yellow paper sticks to the speaker's desk: \"11:00, report is here. DO NOT TOUCH!!\" So it was taken after 11.",
+          "claims": []
+        }
+      ],
+      "suspects": [
+        {
+          "id": "maham",
+          "name": "Maham",
+          "body": "female",
+          "at": {
+            "fixture": "counter:book-photocopy:0",
+            "out": 2.0,
+            "right": -0.6
+          },
+          "hello": "Three hundred and twelve pages! Do you know what the printing cost?",
+          "says": [
+            {
+              "ask": "Where were you from 11 to 12?",
+              "text": "At the photocopy shop with Daniyal. We printed the second copy. It jammed on page 200.",
+              "claims": [
+                {
+                  "who": "maham",
+                  "slot": "second",
+                  "place": "photocopy"
+                },
+                {
+                  "who": "daniyal",
+                  "slot": "second",
+                  "place": "photocopy"
+                }
+              ],
+              "id": "maham-1"
+            },
+            {
+              "ask": "Who was nervous this morning?",
+              "text": "All of us. But Haris asked three times if page 77 is important.",
+              "claims": [],
+              "id": "maham-2"
+            }
+          ],
+          "accused": "I paid for that report by the page! Why would I steal it?"
+        },
+        {
+          "id": "daniyal",
+          "name": "Daniyal",
+          "body": "male",
+          "at": {
+            "plan": "extras",
+            "path": "signposts.list.1.at",
+            "right": -1.6,
+            "out": 1.0
+          },
+          "hello": "I still have toner on my hands. Look.",
+          "says": [
+            {
+              "ask": "Where were you from 11 to 12?",
+              "text": "At the photocopy shop. Maham shouted at the machine and I held the paper.",
+              "claims": [
+                {
+                  "who": "maham",
+                  "slot": "second",
+                  "place": "photocopy"
+                },
+                {
+                  "who": "daniyal",
+                  "slot": "second",
+                  "place": "photocopy"
+                }
+              ],
+              "id": "daniyal-1"
+            },
+            {
+              "ask": "And before that?",
+              "text": "In class, from 10 to 11. Yes, really. Somebody has to go.",
+              "claims": [
+                {
+                  "who": "daniyal",
+                  "slot": "first",
+                  "place": "class"
+                }
+              ],
+              "id": "daniyal-2"
+            }
+          ],
+          "accused": "These hands are black from work, not from crime!",
+          "area": "Signpost on the road"
+        },
+        {
+          "id": "iqra",
+          "name": "Iqra",
+          "body": "female",
+          "at": {
+            "fixture": "bench:lawns-central:16",
+            "out": 1.0
+          },
+          "hello": "I wrote chapter two. Everybody skips chapter two.",
+          "says": [
+            {
+              "ask": "Where were you from 10 to 11?",
+              "text": "In the Student Centre. I played ludo with Haris. He lost and said the die was broken.",
+              "claims": [
+                {
+                  "who": "iqra",
+                  "slot": "first",
+                  "place": "centre"
+                },
+                {
+                  "who": "haris",
+                  "slot": "first",
+                  "place": "centre"
+                }
+              ],
+              "id": "iqra-1"
+            },
+            {
+              "ask": "And from 11 to 12?",
+              "text": "In the Library. Shayan sat opposite me and borrowed my pen. I still do not have it back.",
+              "claims": [
+                {
+                  "who": "iqra",
+                  "slot": "second",
+                  "place": "library"
+                },
+                {
+                  "who": "shayan",
+                  "slot": "second",
+                  "place": "library"
+                }
+              ],
+              "id": "iqra-2"
+            }
+          ],
+          "accused": "No! But if you find my pen, tell me.",
+          "area": "Bench on the lawn"
+        },
+        {
+          "id": "shayan",
+          "name": "Shayan",
+          "body": "male",
+          "at": {
+            "item": "C/2",
+            "model": "bench_steel",
+            "n": 0,
+            "out": 1.0
+          },
+          "hello": "I have a nice new pen. Why do you ask?",
+          "says": [
+            {
+              "ask": "Where were you from 11 to 12?",
+              "text": "In the Library, all of it. Iqra was at the same table, from start to end.",
+              "claims": [
+                {
+                  "who": "shayan",
+                  "slot": "second",
+                  "place": "library"
+                },
+                {
+                  "who": "iqra",
+                  "slot": "second",
+                  "place": "library"
+                }
+              ],
+              "id": "shayan-1"
+            },
+            {
+              "ask": "And before that?",
+              "text": "In class with Daniyal. I sat in the last row. The view is better.",
+              "claims": [
+                {
+                  "who": "shayan",
+                  "slot": "first",
+                  "place": "class"
+                },
+                {
+                  "who": "daniyal",
+                  "slot": "first",
+                  "place": "class"
+                }
+              ],
+              "id": "shayan-2"
+            }
+          ],
+          "accused": "I confess: the pen. Only the pen!"
+        },
+        {
+          "id": "haris",
+          "name": "Haris",
+          "body": "male",
+          "at": {
+            "item": "A-G-STUDENTCENTRE",
+            "model": "sofa_cream",
+            "n": 1,
+            "out": 1,
+            "right": 0.8
+          },
+          "hello": "The report? Gone? Oh no. How sad. Do you think they will move the date?",
+          "says": [
+            {
+              "ask": "Where were you from 11 to 12?",
+              "text": "In the Student Centre. I played ludo with Iqra until noon. The die was broken.",
+              "claims": [
+                {
+                  "who": "haris",
+                  "slot": "second",
+                  "place": "centre"
+                },
+                {
+                  "who": "iqra",
+                  "slot": "second",
+                  "place": "centre"
+                }
+              ],
+              "id": "haris-1"
+            },
+            {
+              "ask": "Is everything fine with the report?",
+              "text": "Of course! Every page. Also page 77. Why does everybody ask about page 77?",
+              "claims": [],
+              "id": "haris-2"
+            }
+          ],
+          "accused": "Page 77! There is a picture of my cat on it, by mistake, where the diagram should be. I only wanted to change one page. The report is under the sofa, with the right diagram. The cat was better, honestly."
+        }
+      ],
+      "culprit": "haris"
+    },
+    {
+      "id": "drone",
+      "title": "The drone in the rain",
+      "where": "Physics Lab, Block {D}",
+      "intro": "It rained from 4 to 5 and everybody looked for a roof. When the sun came back, the group's drone was gone from the Physics Lab. Drones do not fly in the rain. Somebody carried it.",
+      "slots": {
+        "rain": "while it rained, 4 to 5"
+      },
+      "places": {
+        "lab": "the Physics Lab",
+        "shelter": "the round shelter",
+        "centre": "the Student Centre",
+        "outside": "outside the campus",
+        "cafe": "the Open Cafe"
+      },
+      "crime": {
+        "slot": "rain",
+        "place": "lab"
+      },
+      "facts": [
+        {
+          "id": "gatebook",
+          "title": "The guard's book at Gate-5",
+          "at": {
+            "plan": "north",
+            "path": "gates.cabin",
+            "right": -1.7,
+            "out": 0.4,
+            "up": 0.02
+          },
+          "text": "\"Anas: out 3:50, in 5:10. Said he forgot his umbrella. Came back wet, with the umbrella closed.\"",
+          "claims": [
+            {
+              "who": "anas",
+              "slot": "rain",
+              "place": "outside"
+            }
+          ]
+        },
+        {
+          "id": "ludo",
+          "title": "A score sheet in the Student Centre",
+          "at": {
+            "item": "A-G-STUDENTCENTRE",
+            "model": "table_coffee",
+            "n": 0,
+            "up": 0.46
+          },
+          "text": "\"Ludo, 4:00 to 5:00. Fahad against Fahad. Winner: Fahad. Loser: also Fahad.\"",
+          "claims": [
+            {
+              "who": "fahad",
+              "slot": "rain",
+              "place": "centre"
+            }
+          ]
+        }
+      ],
+      "suspects": [
+        {
+          "id": "laiba",
+          "name": "Laiba",
+          "body": "female",
+          "at": {
+            "plan": "cafe",
+            "path": "tables.6",
+            "right": 1.4,
+            "out": 0.2
+          },
+          "hello": "My shoes are still wet. Ask quickly.",
+          "says": [
+            {
+              "ask": "Where were you when it rained?",
+              "text": "Under the round shelter with Hiba. We counted lightning. There was none.",
+              "claims": [
+                {
+                  "who": "laiba",
+                  "slot": "rain",
+                  "place": "shelter"
+                },
+                {
+                  "who": "hiba",
+                  "slot": "rain",
+                  "place": "shelter"
+                }
+              ],
+              "id": "laiba-1"
+            },
+            {
+              "ask": "Who wanted the drone?",
+              "text": "Rayyan wants to film everything from above. He even has a title for the film.",
+              "claims": [],
+              "id": "laiba-2"
+            }
+          ],
+          "accused": "In these shoes? You would have heard me. Squish, squish."
+        },
+        {
+          "id": "hiba",
+          "name": "Hiba",
+          "body": "female",
+          "at": {
+            "plan": "courtyard",
+            "path": "stoneBench",
+            "out": 1.1
+          },
+          "hello": "I love rain. I do not love rain on my laptop.",
+          "says": [
+            {
+              "ask": "Where were you when it rained?",
+              "text": "Under the round shelter, with Laiba. Half of me was dry.",
+              "claims": [
+                {
+                  "who": "hiba",
+                  "slot": "rain",
+                  "place": "shelter"
+                },
+                {
+                  "who": "laiba",
+                  "slot": "rain",
+                  "place": "shelter"
+                }
+              ],
+              "id": "hiba-1"
+            },
+            {
+              "ask": "Did you see anybody from there?",
+              "text": "The Open Cafe was empty. Even the cook went inside. So Rayyan was not there.",
+              "claims": [
+                {
+                  "who": "rayyan",
+                  "slot": "rain",
+                  "place": "cafe",
+                  "not": true
+                }
+              ],
+              "id": "hiba-2"
+            }
+          ],
+          "accused": "I was wet, cold and innocent."
+        },
+        {
+          "id": "anas",
+          "name": "Anas",
+          "body": "male",
+          "at": {
+            "plan": "north",
+            "path": "furniture.benches.2",
+            "out": 1.1
+          },
+          "hello": "Never trust the weather app. Never.",
+          "says": [
+            {
+              "ask": "Where were you when it rained?",
+              "text": "Outside! I went home for my umbrella. I met the rain on the way there and on the way back.",
+              "claims": [
+                {
+                  "who": "anas",
+                  "slot": "rain",
+                  "place": "outside"
+                }
+              ],
+              "id": "anas-1"
+            },
+            {
+              "ask": "Can anybody prove it?",
+              "text": "The guard at Gate-5. He laughed so much that he wrote it down.",
+              "claims": [],
+              "id": "anas-2"
+            }
+          ],
+          "accused": "I could not even carry an umbrella correctly. And you think: a drone?"
+        },
+        {
+          "id": "fahad",
+          "name": "Fahad",
+          "body": "male",
+          "at": {
+            "item": "A-G-STUDENTCENTRE",
+            "model": "table_games",
+            "n": 0,
+            "out": 1.3
+          },
+          "hello": "Do you play ludo? I need a better opponent than me.",
+          "says": [
+            {
+              "ask": "Where were you when it rained?",
+              "text": "Here, in the Student Centre. I played ludo against myself. It was close.",
+              "claims": [
+                {
+                  "who": "fahad",
+                  "slot": "rain",
+                  "place": "centre"
+                }
+              ],
+              "id": "fahad-1"
+            },
+            {
+              "ask": "Is there proof?",
+              "text": "There is a score sheet on the low table. I keep honest records, even against me.",
+              "claims": [],
+              "id": "fahad-2"
+            }
+          ],
+          "accused": "Impossible. My opponent would have noticed."
+        },
+        {
+          "id": "rayyan",
+          "name": "Rayyan",
+          "body": "male",
+          "at": {
+            "plan": "south",
+            "path": "lanterns.uv.0",
+            "right": 1.4,
+            "out": 0.4
+          },
+          "hello": "The drone, yes. Imagine this campus from above, right after the rain. Just imagine! Not that I saw it.",
+          "says": [
+            {
+              "ask": "Where were you when it rained?",
+              "text": "At the Open Cafe, with Anas. We drank tea and talked about umbrellas.",
+              "claims": [
+                {
+                  "who": "rayyan",
+                  "slot": "rain",
+                  "place": "cafe"
+                },
+                {
+                  "who": "anas",
+                  "slot": "rain",
+                  "place": "cafe"
+                }
+              ],
+              "id": "rayyan-1"
+            },
+            {
+              "ask": "Do you know how to fly it?",
+              "text": "A little. Up is up. Down is, well, mostly the wind.",
+              "claims": [],
+              "id": "rayyan-2"
+            }
+          ],
+          "accused": "The light after the rain! Two minutes of it, once a year! I waited in the lab until the sky opened, and I filmed everything. You are all in it. You look like small, wet ants. It is beautiful. The drone is back in its box, I promise."
+        }
+      ],
+      "culprit": "rayyan"
+    }
+  ]
+}

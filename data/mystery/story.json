@@ -1,0 +1,157 @@
+{
+  "note": "The invented story of the first batch: Zaryab hid a brass box before leaving. No real person is meant.",
+  "message": {
+    "from": "Unknown number",
+    "text": "It's still here. Nobody ever looked properly."
+  },
+  "intro": [
+    "It's still here. Nobody ever looked properly.",
+    "A brass box. Somebody from the first batch hid it before the farewell.",
+    "Four clues, four numbers, one lock. I will send you the first riddle. After that, look with your own eyes.",
+    "Do not run. Everybody runs past it."
+  ],
+  "hunt": {
+    "title": "The Lost Item of FAST",
+    "box": "box-library-corner",
+    "steps": [
+      {
+        "clue": "upside-down-book",
+        "riddle": "Start where the campus whispers.\nA thousand of us stand on our feet, one stands on its head.\nRow C, not too high, not too low.",
+        "digit": 4,
+        "letter": "To whoever turned my book around: hello! I am Zaryab, first batch, roll number not important.\nWe were the first ones here. There were more bricks than students. Before we leave, I hide one thing that belongs to all of us.\nThe first number is 4. We were four friends."
+      },
+      {
+        "clue": "dome",
+        "riddle": "One stair goes up and cannot decide: left or right?\nOn our first day we could not decide either.\nStand on the star in front of it. Then do what new students do: look up with an open mouth.",
+        "digit": 1,
+        "letter": "Did you look up? Good. Hardly anybody does. On the first day all four of us stood on this star, lost, with the wrong timetable.\nThe second number is 1. We had one map, and it was upside down."
+      },
+      {
+        "clue": "odd-chair",
+        "riddle": "We had tea every day at the same table under the open sky.\nThree chairs look at the table. The fourth looks away, and wears red today.\nThat was mine. I was angry about a samosa.",
+        "digit": 7,
+        "letter": "You found my chair. We had a fight here, about the last samosa. It lasted eleven minutes. Then somebody bought seven more.\nThe third number is 7."
+      },
+      {
+        "clue": "birdhouse",
+        "riddle": "When we had nothing left to say, we sat in the garden and listened.\nThe loudest family there lives in the smallest house.\nThey pay no rent. Look on the leg of their home.",
+        "digit": 2,
+        "letter": "This tree was as tall as me when I came, and taller than all of us when I left.\nThe last number is 2: two years later nobody remembered who hung up the birdhouse. It was us.\nNow you have all four. In order, please. Order was never my strong side."
+      }
+    ],
+    "riddle": "Four friends, one last evening. We sat where the garden ends and the books begin, with three pine trees listening.\nI put the box at the foot of one of them.\nThe numbers open it, in the order you found them.",
+    "prize": {
+      "title": "The Batch Key",
+      "text": "A brass key, heavier than it looks. On one side: \"First batch\". On the other side, very small: \"Not for a door. For the next ones.\"\n\nUnder it lies a list with twenty small things that the first batch left around the campus. Next to every thing: an empty box to tick.\n\nYour phone buzzes. \"So you did look properly. Now find the twenty. Then I will tell you the rest.\""
+    }
+  },
+  "final": {
+    "title": "The Last Evening",
+    "box": "box-lady-palm",
+    "message": "All twenty. Nobody has done that. Then you may know the rest. It is about four people, and one evening. Come.",
+    "steps": [
+      {
+        "clue": "big-shade",
+        "riddle": "The first of us was tall and quiet, and always stood in the same shade.\nFind the oldest neighbour of the youngest block.\nHe still wears the star that we drew.",
+        "digit": 8,
+        "letter": "Areej was the first of us four. Areej could sleep under this tree through a whole cricket match.\nToday Areej builds bridges, and still sleeps in the shade of them.\nNumber: 8."
+      },
+      {
+        "clue": "auditorium",
+        "riddle": "The second of us was afraid of only one thing.\nOne hundred and sixty-eight chairs, and all of them looking.\nStand beside the desk where the fear was, and be silent for a moment.",
+        "digit": 3,
+        "letter": "Junaid forgot the whole speech here. Then he told a joke instead, and people talked about it for years.\nToday Junaid is a teacher. Every lecture starts with a joke. They are still bad.\nNumber: 3."
+      },
+      {
+        "clue": "three-bowls",
+        "riddle": "The third of us thought best while walking.\nThree plates, one on top of the other, and always wet.\nWalk around them once. Slowly. Think of somebody.",
+        "digit": 0,
+        "letter": "Sehrish walked around this fountain the whole night before every exam. The guard started to walk with her.\nToday Sehrish writes software for hospitals, and still walks.\nNumber: 0. That is how often she failed."
+      },
+      {
+        "clue": "round-shelter",
+        "riddle": "The fourth of us is me.\nOn the last day it rained, and we stood under a round roof without a house.\nStand in the middle and look at its belly. We wrote it there.",
+        "digit": 6,
+        "letter": "Here we said goodbye. Nobody wanted to be the first to go, so we stayed until six in the morning.\nNumber: 6.\nCome to the garden now. Where a tree became a seat. That was our place."
+      }
+    ],
+    "riddle": "The last box lies where we sat for the last time: beside the bench that was once a tree, with a small palm for company.\nOpen it when you are there. Then look at the sky.",
+    "prize": {
+      "title": "The last letter",
+      "text": "\"We promised to come back every year. The first year we were four. Then three. Then everybody had work, and children, and flights.\n\nSo I made a hunt instead. I thought: if somebody looks properly, at the stars on the floor, at the birdhouse, at the ugly fourth chair, then we are still here a little.\n\nAnd you did.\n\nThe key was never for a door. It is for the list. Turn it over: every batch may add one name of somebody who looked properly.\"\n\nThe list has four names. Below them there is one empty line.\n\nYou write: {name}.\n\n– Z."
+    }
+  },
+  "helpers": [
+    {
+      "id": "nimra",
+      "name": "Nimra",
+      "body": "female",
+      "tells": "area",
+      "at": {
+        "plan": "courtyard",
+        "path": "board",
+        "right": 1.4,
+        "out": 1.2,
+        "turn": 0
+      },
+      "hello": "You are the one who looks behind plants, right? I like it. Ask me.",
+      "lines": [
+        "It is this place: {area}. I would bet my library card.",
+        "I saw something strange there: {area}. Go and look."
+      ]
+    },
+    {
+      "id": "faraz",
+      "name": "Faraz",
+      "body": "male",
+      "tells": "way",
+      "at": {
+        "plan": "cafe",
+        "path": "tables.9",
+        "right": 1.5,
+        "out": 0.4
+      },
+      "hello": "Yaar, sit, have chai. No? Okay, okay, business. What do you want to know?",
+      "lines": [
+        "From here? {way}, about {steps} steps. Pakka.",
+        "My cousin showed me with a finger: {way}. About {steps} steps from this table."
+      ]
+    },
+    {
+      "id": "rahim",
+      "name": "Rahim, the gardener",
+      "body": "male",
+      "role": "shopkeeper",
+      "tells": "level",
+      "at": {
+        "plan": "courtyard",
+        "path": "barrow",
+        "right": -0.9,
+        "out": -0.9
+      },
+      "hello": "Every plant here knows me. And I see what people hide in my beds. Ask, beta.",
+      "lines": [
+        "{level} That much I can tell you.",
+        "I water everything, so I know. {level}"
+      ]
+    },
+    {
+      "id": "danish",
+      "name": "Danish",
+      "body": "male",
+      "tells": "wrong",
+      "at": {
+        "plan": "north",
+        "path": "furniture.arch_lamp",
+        "right": -3.4,
+        "out": 1.6
+      },
+      "hello": "Boss! You came to the right man. I am never wrong. Hundred percent.",
+      "lines": [
+        "Easy! {wrong}. I am one hundred percent sure. Two hundred!",
+        "It is {wrong}. Trust me. Remember the exam, when I told you chapter four? Okay, bad example.",
+        "Bro. {wrong}. If I am wrong, I will eat my roll number."
+      ]
+    }
+  ]
+}

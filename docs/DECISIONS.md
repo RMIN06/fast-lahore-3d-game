@@ -312,3 +312,8 @@
 
 - **Small games start where they are played.** `spot` in `data/minigames.json` names a games table, a counter or a place of `data/details/games.json`; `src/minigames/spots.ts` turns it into the E prompt. New games are downloaded when somebody plays them (`src/minigames/lazy.ts`), so the first load does not grow. The carrom table is placed last in `lounge()`, so nothing else in the Student Centre moved.
 - **The rules decide, not the pictures.** Carrom, chai rush, street cricket, the parking puzzle and the bike repair each have a plain `rules.ts` with tests. The yards of the parking puzzle are made and counted by a solver (`MAKE_YARDS=1 npx vitest run src/minigames/parkingpuzzle`); the broken motorbike is a small model of spark, petrol and air, so every fault answers a kick the way a real one would.
+
+## M15 mystery — 2026-12-24
+
+- **The mystery points at things, it has no coordinates.** Every clue, box, small thing, suspect and cat place in `data/mystery/` names a bench, shelf, lamp or room that other data already describes, plus a small step beside it (`src/mystery/places.ts`). `places.test.ts` walks to each of them on the navmesh from Gate-5, looks at it with a ray, and refuses prayer places, washrooms and staff rooms; `hunt.test.ts` plays the hunts of the next 400 days. The daily hunt comes from the Lahore date alone, so everybody has the same one without a server. Progress stays in the browser (`keep.ts`).
+- **Features that load later hook in through `src/state/extras-store.ts`**: things to use with E (`extras.targets`), circles on the map and messages on the phone. The mystery (scene, corner card, panels, phone app) is loaded after the campus and builds its things only when the player is near them.

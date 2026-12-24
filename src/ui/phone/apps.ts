@@ -62,4 +62,12 @@ export const PHONE_APPS: readonly PhoneApp[] = [
     color: '#b8372c',
     load: () => import('./radio/RadioApp'),
   },
+  {
+    id: 'mystery',
+    title: 'Mystery',
+    about: 'Hidden things, cases and a cat',
+    icon: 'M10.5 4a6.5 6.5 0 1 1 0 13a6.5 6.5 0 0 1 0-13Z M15.4 15.4L21 21 M8.7 8.6a2 2 0 1 1 2.6 2.3c-.6.2-.8.6-.8 1.1 M10.5 14v.1',
+    color: '#7a4b16',
+    load: () => import('./mystery/MysteryApp'),
+  },
 ];
