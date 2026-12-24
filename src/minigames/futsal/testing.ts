@@ -6,7 +6,8 @@ import { Robot } from '../sports/robot';
 import type { RobotOptions } from '../sports/robot';
 import { venueOf } from '../venue';
 import type { Venue } from '../venue';
-import { FutsalMatch } from './match';
+import { Vector3 } from 'three';
+import { FutsalMatch, hips } from './match';
 import type { Man, MatchPlan } from './match';
 import { resume } from './rules';
 
@@ -91,4 +92,21 @@ export function lookAt(
     pitch += (wy / Math.hypot(wx, wz) - dy / Math.hypot(dx, dz)) * 0.7;
   }
   return { yaw, pitch };
+}
+
+const one = new Vector3(),
+  two = new Vector3();
+
+/** Between the middles of the two bodies that are nearest to each other. */
+export function closest(g: FutsalMatch): number {
+  let least = Infinity;
+  for (const m of g.men) {
+    hips(m.who, one);
+    for (const o of g.men)
+      if (o.n > m.n) {
+        hips(o.who, two);
+        least = Math.min(least, Math.hypot(two.x - one.x, two.z - one.z));
+      }
+  }
+  return least;
 }
