@@ -23,8 +23,8 @@ import type { Clip, ClipSet, PoseBuffer } from './people-clips';
 import { PersonMotion } from './people-motion';
 import type { MotionInput } from './people-motion';
 import { prayerClip } from './people-prayer';
-import { parseSocks, withoutShoes } from './people-socks';
-import type { Body, SockSet } from './people-socks';
+import { parseSocks, parseVeils, withoutShoes } from './people-socks';
+import type { Body, SockSet, VeilSet } from './people-socks';
 import { fileUrl, loadFile } from '../world/packed';
 import manifest from './people.json';
 
@@ -100,7 +100,7 @@ export interface PersonAsset {
   users: number;
   /** The prayer of this body, made when somebody first prays. */
   prayer?: Clip;
-  /** The same body in socks, made when somebody first takes the shoes off. */
+  /** The same body in socks (and with the head covered), made when somebody first takes the shoes off. */
   barefoot?: Body;
 }
 
@@ -121,12 +121,15 @@ const files = {
   },
   socks: async (clips: ClipSet): Promise<SockSet> =>
     parseSocks(await loadFile('world/people/socks.glb'), clips.skeleton.names),
+  veils: async (clips: ClipSet): Promise<VeilSet> =>
+    parseVeils(await loadFile('world/people/veils.glb'), clips.skeleton.names),
 };
 /** Where people come from; tests replace this. */
 export const peopleSource = { ...files };
 
 let clipSet: Promise<ClipSet> | undefined;
 let sockSet: Promise<SockSet> | undefined;
+let veilSet: Promise<VeilSet> | undefined;
 const assets = new Map<PersonId, Promise<PersonAsset>>();
 let warned = false;
 
@@ -156,6 +159,21 @@ const loadSocks = (): Promise<SockSet> =>
     .then((clips) => patiently(() => peopleSource.socks(clips)))
     .catch((error: unknown) => {
       sockSet = undefined;
+      throw error;
+    }));
+
+/** Women without a scarf in daily life: they draw a dupatta over the head to pray (art/people_veils.py). */
+export const VEILED: ReadonlySet<PersonId> = new Set([
+  'student_f1',
+  'student_f2',
+  'student_f3',
+]);
+/** Their dupattas, one small file; asked for when the first of them prays. */
+const loadVeils = (): Promise<VeilSet> =>
+  (veilSet ??= loadClips()
+    .then((clips) => patiently(() => peopleSource.veils(clips)))
+    .catch((error: unknown) => {
+      veilSet = undefined;
       throw error;
     }));
 
@@ -273,13 +291,14 @@ export function mergeLevels(
   return { geometry, ranges };
 }
 
-/** Plain charcoal socks (linear). */
+/** Plain charcoal socks and an undyed cotton dupatta (linear). */
 const SOCK = 'vec3(0.045, 0.047, 0.055)';
+const VEIL = 'vec3(0.66, 0.61, 0.53)';
 
 /**
  * Skin, cloth and hair in one material. The mask says what a vertex is
- * (r roughness, g skin, b tinted cloth, a sock); the two tints travel in the bone
- * texture, so people in different colours still share one material.
+ * (r roughness, g skin, b tinted cloth, a put on to pray: a sock, or with b the
+ * shade of a dupatta); the two tints travel in the bone texture, so people in different colours still share one material.
  */
 export function personSurface(
   map: Texture | null,
@@ -321,8 +340,8 @@ export function personSurface(
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
-        diffuseColor.rgb *= mix(vec3(1.0), vCloth, vMask.b) * mix(vec3(1.0), vSkinTone, vMask.g);
-        diffuseColor = mix(diffuseColor, vec4(${SOCK}, 1.0), vMask.a);`,
+        diffuseColor.rgb *= mix(vec3(1.0), vCloth, vMask.b * (1.0 - vMask.a)) * mix(vec3(1.0), vSkinTone, vMask.g);
+        diffuseColor = mix(diffuseColor, vec4(vMask.b > 0.1 ? ${VEIL} * vMask.b : ${SOCK}, 1.0), vMask.a);`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
@@ -558,9 +577,13 @@ export class PersonRig {
 
   private async fetchSocks(asset: PersonAsset): Promise<void> {
     try {
-      const socks = (await loadSocks()).get(this.person);
-      if (!socks) return;
-      asset.barefoot ??= withoutShoes(asset, socks);
+      const [socks, veils] = await Promise.all([
+        loadSocks(),
+        VEILED.has(this.person) ? loadVeils() : undefined,
+      ]);
+      const own = socks.get(this.person);
+      if (!own) return;
+      asset.barefoot ??= withoutShoes(asset, own, veils?.get(this.person));
       // Meanwhile the prayer may be over, or this person gone.
       if (this.asset === asset) this.change();
     } catch (error) {

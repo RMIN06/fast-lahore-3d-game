@@ -3,7 +3,7 @@
 
 /** Files with a packed copy: names as in public/. */
 export const PACKED =
-  /^(navmesh\/campus\.bin|world\/(block-[A-F]|courtyard|cafe|north|south|extras|cat|furniture|people\/(clips|socks))\.glb)$/;
+  /^(navmesh\/campus\.bin|world\/(block-[A-F]|courtyard|cafe|north|south|extras|cat|furniture|people\/(clips|socks|veils))\.glb)$/;
 
 /** The name to download: the packed copy where there is one and the browser can open it. */
 export const servedName = (file: string): string =>

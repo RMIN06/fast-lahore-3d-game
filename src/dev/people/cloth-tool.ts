@@ -1,20 +1,24 @@
 /**
- * Dev-only: numbers and contact sheets of the clothes, run by scripts/people-cloth.mjs.
- *   node scripts/people-cloth.mjs count [ids] [level]          the table, and out/cloth-<tag>.json
- *   node scripts/people-cloth.mjs sheet <name> <ids> [moments] pictures: front, side and back of each moment
+ * Dev-only: numbers and contact sheets of the clothes, run by scripts/people-cloth.mjs
+ * (how to call it stands there).
  */
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { deflateSync, crc32 } from 'node:zlib';
 import { Color } from 'three';
 import { PEOPLE } from '../../realism/people';
-import type { PersonId } from '../../realism/people';
+import type { PersonAsset, PersonId } from '../../realism/people';
 import { readGlb } from '../../realism/people-clips';
 import {
   openBodies,
   personFile,
   realClips,
 } from '../../realism/people-fixture';
+import {
+  parseSocks,
+  parseVeils,
+  withoutShoes,
+} from '../../realism/people-socks';
 import { axes, Inspector, Mannequin, MOMENTS } from './cloth';
 import type { Dressed, Fault, Moment, View } from './cloth';
 
@@ -25,7 +29,7 @@ export async function count(
   ids: PersonId[] = ALL,
   level = 0,
 ): Promise<Record<string, Record<string, Fault>>> {
-  const open = await openBodies(clips);
+  const open = await bodies();
   const table: Record<string, Record<string, Fault>> = {};
   for (const id of ids) {
     const inspector = new Inspector(new Mannequin(id, open(id), clips), level);
@@ -226,7 +230,8 @@ function paint(
             Math.floor((mixed(body.uv, 2, 1) / 65535) * tex.size),
           );
         const o = (ty * tex.size + tx) * 4;
-        if (tex.data[o + 3]! < 107) continue;
+        const on = body.mask[ids[0] * 4 + 3]! > 127;
+        if (!on && tex.data[o + 3]! < 107) continue;
         depth[i] = z;
         const nn = [0, 1, 2].map(
           (j) =>
@@ -251,9 +256,12 @@ function paint(
               ]),
             );
         const m = mixed(body.mask, 4, 2) / 255;
-        const c = [tint.r, tint.g, tint.b].map(
-          (g, j) => lin(tex.data[o + j]!) * (1 + (g / 0.72 - 1) * m) * light,
-        );
+        const c = on
+          ? (m > 0.1 ? VEIL.map((g) => g * m) : SOCK).map((g) => g * light)
+          : [tint.r, tint.g, tint.b].map(
+              (g, j) =>
+                lin(tex.data[o + j]!) * (1 + (g / 0.72 - 1) * m) * light,
+            );
         if (faults?.[t]) c.splice(0, 3, 1, 0.02, 0.02);
 
         colour.set(c, i * 3);
@@ -275,6 +283,23 @@ function paint(
       }
 }
 
+/** The colours of what is put on to pray, as in the shader of src/realism/people.ts. */
+const SOCK = [0.045, 0.047, 0.055];
+const VEIL = [0.66, 0.61, 0.53];
+
+/** The bodies of the game; with PRAYING=1 in socks and with the head covered. */
+async function bodies(): Promise<(id: PersonId) => PersonAsset> {
+  const open = await openBodies(clips);
+  if (!process.env.PRAYING) return open;
+  const { names } = clips.skeleton;
+  const socks = parseSocks(personFile('socks'), names);
+  const veils = parseVeils(personFile('veils'), names);
+  return (id) => {
+    const body = open(id);
+    return { ...body, ...withoutShoes(body, socks.get(id)!, veils.get(id)) };
+  };
+}
+
 /** Rows: people and moments; columns: views. */
 export async function sheet(
   path: string,
@@ -286,7 +311,7 @@ export async function sheet(
   level = 0,
   zoom = 1,
 ): Promise<void> {
-  const open = await openBodies(clips);
+  const open = await bodies();
   const cells: { id: PersonId; moment: Moment }[] = ids.flatMap((id) =>
     names
       .flatMap((n) => MOMENTS.filter((m) => m.name === n))

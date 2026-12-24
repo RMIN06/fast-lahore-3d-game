@@ -109,9 +109,12 @@ export function dressed(
     while (root[a] !== a) a = root[a] = root[root[a]!]!;
     return a;
   };
+  // Put on to pray (src/realism/people-socks.ts): socks and a dupatta, told apart by the shade.
+  const on = (v: number) => mask[v * 4 + 3]! > 127;
   for (const v of index) {
-    const kind =
-      mask[v * 4]! + 256 * mask[v * 4 + 1]! + 65536 * mask[v * 4 + 2]!;
+    const kind = on(v)
+      ? 'on'
+      : mask[v * 4]! + 256 * mask[v * 4 + 1]! + 65536 * mask[v * 4 + 2]!;
     const key = `${position[v * 3]!.toFixed(5)},${position[v * 3 + 1]!.toFixed(5)},${position[v * 3 + 2]!.toFixed(5)},${mask[v * 4 + 1]! > 127 ? 'skin' : kind}`;
     let p = at.get(key);
     if (p === undefined) {
@@ -164,8 +167,11 @@ export function dressed(
     const tinted = mask[v * 4 + 2]! > 127;
     const trunk = armed.get(r)! > 60;
     piece[t] = r;
-    part[t] =
-      mask[v * 4 + 1]! > 127
+    part[t] = on(v)
+      ? mask[v * 4 + 2]! > 0
+        ? OVER
+        : SHOES
+      : mask[v * 4 + 1]! > 127
         ? open(v)
           ? OTHER
           : SKIN
