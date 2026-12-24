@@ -742,6 +742,150 @@ solids.append(solid(c.x, c.y, w, d, h, yaw_of(front[1] - front[0])))
 q = m @ Vector((0, fy + 0.4, h - 0.2))
 lamps.append([round(q.x, 2), round(q.z, 2), round(-q.y, 2)])
 
+# ---------------------------------------------------------------- 8b. juice corner and tuck shop
+SH = D["shops"]
+
+
+def fruit_(mat, at_, r, m):
+    lathe(mat, [(0, -r), (r * 0.75, -r * 0.66), (r, 0), (r * 0.75, r * 0.66), (0, r)], 8, m @ Matrix.Translation(at_))
+
+
+for e in SH["list"]:
+    P_ = [Vector(p) for p in AREAS[e["area"]]]
+    m = place(sum(P_, Vector((0, 0))) / 4, yaw_of(P_[1] - P_[0]))  # local +y looks at the customer, whose right hand is at -x
+    w, d, h, up, fl = (P_[1] - P_[0]).length, (P_[2] - P_[1]).length, SH["h"], SH["opening"], SH["floor"]
+    fy, half = d / 2, w / 2 - SH["pier"]
+    cy, iw = fy - SH["counter"], w - 0.36  # front of the counter, width between the side walls
+    rr = random.Random(e["seed"])
+    facing = lambda x, y, z: m @ Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.pi, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "X")
+
+    # Rendered walls, floor with a worn lip, shutter rails and the rolled-up shutter, a thin roof that gives shade.
+    box("plaster", (w, 0.18, h), (0, -fy + 0.09, h / 2), m)
+    for s in (-1, 1):
+        box("plaster", (0.18, d - 0.2, h), (s * (w / 2 - 0.09), -0.1, h / 2), m)
+        box("cement", (SH["pier"], 0.2, h), (s * (w / 2 - SH["pier"] / 2), fy - 0.1, h / 2), m)
+        box("frame", (0.09, 0.1, up), (s * (half - 0.045), fy - 0.03, up / 2 + 0.02), m)
+    box("cement", (2 * half, 0.2, h - up), (0, fy - 0.1, (h + up) / 2), m)
+    box("frame", (2 * half, 0.2, 0.17), (0, fy - 0.26, up - 0.06), m)
+    box("galv", (2 * half - 0.18, 0.03, 0.12), (0, fy - 0.08, up - 0.05), m)
+    box("clay", (iw, d - 0.3, 0.02), (0, 0, 0.05), m)
+    box("clay", (iw, SH["counter"] - 0.2, fl), (0, (cy + fy - 0.2) / 2, fl / 2), m)
+    box("cement", (2 * half, 0.22, fl), (0, fy - 0.1, fl / 2), m)
+    box("cement", (w, d + 1.0, 0.1), (0, 0.5, h + 0.05), m)
+    for x in (-w / 2 + 0.2, 0, w / 2 - 0.2):
+        box("frame", (0.06, 1.0, 0.06), (x, fy + 0.5, h - 0.03), m)
+    box("lamp", (1.2, 0.09, 0.05), (0, fy - 0.75, h - 0.06), m)
+    q = m @ Vector((0, fy + 0.35, up + 0.15))
+    lamps.append([round(q.x, 2), round(q.z, 2), round(-q.y, 2)])
+    box(e["board"], (w - 0.08, 0.08, 0.62), (0, fy + 0.05, 2.98), m)
+    for z in (2.66, 3.3):
+        box(e["text"], (w - 0.08, 0.09, 0.03), (0, fy + 0.05, z), m)
+    letters(e["text"], e["sign"], 0.44, facing(0, fy + 0.096, 2.83))
+
+    # Counter over the whole width with a dark top; its front carries the list.
+    top = fl + 0.98
+    box(e["board"], (iw, 0.4, top), (0, cy - 0.2, top / 2), m)
+    box("stone_dark", (iw, 0.5, 0.04), (0, cy - 0.22, top + 0.02), m)
+    cols = max(len(r) for r in e["rows"])
+    juice = e["stock"] == "juice"
+    x0, wide = iw / 2 - 0.12, iw - (0.95 if juice else 0.24)  # the list begins at the customer's left
+    for r, row in enumerate(e["rows"]):
+        for c_, word in enumerate(row):
+            x, z = x0 - wide * (c_ + 0.5) / cols, fl + 0.5 - r * 0.15
+            if juice:
+                box("maroon", (wide / cols - 0.05, 0.012, 0.115), (x, cy + 0.004, z), m)
+            letters("white", word, 0.062 if juice else 0.13, facing(x, cy + 0.013, z - (0.022 if juice else 0.05)))
+    shelves = (1.55, 1.95, 2.35)
+    for z in shelves:
+        box("wood" if not juice else "galv", (iw - 0.5, 0.26, 0.03), (0, -fy + 0.33, z), m)
+    T = m @ Matrix.Translation((0, cy - 0.22, top + 0.04))
+    if juice:
+        letters("maroon", e["sign"], 0.22, facing(x0 - wide / 2, cy + 0.006, fl + 0.7))
+        # Drinks painted on the front at the customer's right.
+        box("maroon", (0.72, 0.012, 0.8), (-iw / 2 + 0.44, cy + 0.004, fl + 0.48), m)
+        for i, mat in enumerate(("net_orange", "white", "turf_light", "yellow", "net_orange", "white")):
+            x, z = -iw / 2 + 0.22 + 0.22 * (i % 3), fl + 0.27 + 0.38 * (i // 3)
+            add(mat, [(x + a, cy + 0.012, z + b) for a, b in ((-0.05, -0.12), (0.05, -0.12), (0.075, 0.12), (-0.075, 0.12))], [(3, 2, 1, 0)], m)
+            box("white", (0.012, 0.004, 0.14), (x + 0.02, cy + 0.013, z + 0.17), m)
+        # Fruit in steel baskets, the machine, glasses.
+        for x, fruit in ((-iw / 2 + 0.45, ("net_orange", "yellow")), (-iw / 2 + 0.95, ("net_green", "maroon"))):
+            for t, mat in enumerate(fruit):
+                z, r = 0.05 + t * 0.32, 0.2 - 0.05 * t
+                ring("galv", (x, 0, z), r - 0.012, r, 0, 0.03, 12, T)
+                lathe("galv", [(0, z), (r * 0.8, z + 0.005), (r, z + 0.03)], 12, T @ Matrix.Translation((x, 0, 0)))
+                for i in range(9 - 3 * t):
+                    a = math.tau * i / max(1, 6 - 2 * t)
+                    k = i < 6 - 2 * t
+                    fruit_(mat, (x + math.cos(a) * r * 0.66 * k + rr.uniform(-0.02, 0.02) + (0 if k else 0.05 * math.cos(i * 2.1)), math.sin(a) * r * 0.66 * k + (0 if k else 0.05 * math.sin(i * 2.1)), z + (0.055 if k else 0.12)), 0.046, T)
+            tube("galv", T @ Vector((x, 0, 0)), T @ Vector((x, 0, 0.62)), 0.008, 5)
+        lathe("white", [(0.11, 0), (0.11, 0.2), (0.06, 0.24)], 10, T @ Matrix.Translation((0.7, 0, 0)))
+        lathe("galv", [(0.065, 0.24), (0.09, 0.5), (0.09, 0.53), (0, 0.55)], 10, T @ Matrix.Translation((0.7, 0, 0)))
+        box("galv", (0.3, 0.28, 0.36), (1.25, 0, 0.18), T)
+        fruit_("net_orange", (1.25, 0, 0.42), 0.05, T)
+        for i in range(6):
+            lathe("dome", [(0.028, 0), (0.036, 0.13), (0.03, 0.13)], 7, T @ Matrix.Translation((0.05 + 0.09 * (i % 3), -0.08 + 0.1 * (i // 3), 0)))
+        for z in shelves:
+            x = -iw / 2 + 0.4
+            while x < iw / 2 - 0.4:
+                mat = rr.choice(("stone_dark", "stone_dark", "maroon", "net_green", "net_orange"))
+                lathe(mat, [(0.036, 0), (0.036, 0.16), (0.014, 0.21), (0.014, 0.26), (0, 0.26)], 6, m @ Matrix.Translation((x, -fy + 0.33, z + 0.015)))
+                x += rr.choice((0.1, 0.1, 0.1, 0.34))
+    else:
+        packs = ("maroon", "net_orange", "net_green", "blue", "yellow", "white", "turf_light")
+        for z in shelves:  # biscuits and boxes
+            x = -iw / 2 + 0.3
+            while x < iw / 2 - 1.15:
+                wd, hh = rr.uniform(0.12, 0.26), rr.uniform(0.16, 0.3)
+                box(rr.choice(packs), (wd, 0.18, hh), (x + wd / 2, -fy + 0.34, z + 0.015 + hh / 2), m)
+                x += wd + 0.015
+        for k in range(8):  # strips of chips packets that hang from the top of the opening
+            x, mat = half - 0.35 - k * (2 * half - 0.7) / 7, packs[(k * 3) % 7]
+            if 2 < k < 5:
+                continue  # room to see the keeper
+            for i in range(4):
+                t = m @ Matrix.Translation((x, cy - 0.1, up - 0.18 - 0.2 * i)) @ Matrix.Rotation(rr.uniform(-0.2, 0.2), 4, "Z")
+                lathe(mat, [(0, -0.09), (0.05, -0.085), (0.075, 0), (0.05, 0.085), (0, 0.09)], 6, t @ Matrix.Diagonal((1, 0.4, 1, 1)))
+        for i in range(5):  # jars with sweets, a tray
+            t = T @ Matrix.Translation((iw / 2 - 0.35 - i * 0.24, 0.05, 0))
+            lathe(packs[i], [(0.08, 0.01), (0.08, 0.17), (0, 0.17)], 9, t)
+            lathe("dome", [(0.09, 0), (0.09, 0.03)], 9, t)
+            lathe(packs[(i + 2) % 7], [(0.085, 0.17), (0.085, 0.22), (0, 0.22)], 9, t)
+        box("galv", (0.5, 0.3, 0.04), (-0.9, 0.02, 0.02), T)
+        for i in range(8):
+            box(packs[i % 5], (0.09, 0.12, 0.05), (-1.09 + 0.12 * (i % 4), -0.05 + 0.14 * (i // 4), 0.065), T)
+        # Fridge with cold drinks behind the counter at the customer's right.
+        x = -iw / 2 + 0.42
+        box("blue", (0.7, 0.5, 0.3), (x, -fy + 0.45, 1.95), m)
+        box("white", (0.7, 0.06, 1.8), (x, -fy + 0.23, 0.95), m)
+        for s in (-1, 1):
+            box("blue", (0.04, 0.5, 1.8), (x + s * 0.33, -fy + 0.45, 0.95), m)
+        for z in (0.95, 1.28, 1.6):
+            box("galv", (0.62, 0.4, 0.02), (x, -fy + 0.45, z), m)
+            for i in range(6):
+                lathe(packs[(i // 2 + int(z * 3)) % 4], [(0.035, 0), (0.035, 0.15), (0.015, 0.2), (0.015, 0.24), (0, 0.24)], 6, m @ Matrix.Translation((x - 0.25 + 0.1 * i, -fy + 0.6, z + 0.01)))
+        box("lamp", (0.6, 0.03, 0.03), (x, -fy + 0.68, 1.79), m)
+    # Beside the opening, before the pier at the customer's right: a steel cupboard on legs, or crates.
+    x, y = -w / 2 + 0.3, fy + 0.3
+    if juice:
+        box("galv", (0.56, 0.46, 0.5), (x, y, 0.86), m)
+        box("glass", (0.48, 0.01, 0.4), (x, y + 0.235, 0.87), m)
+        for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            box("frame", (0.03, 0.03, 0.62), (x + a * 0.25, y + b * 0.2, 0.31), m)
+    else:
+        for i, mat in enumerate(("maroon", "blue", "maroon", "net_orange")):
+            box(mat, (0.52, 0.36, 0.25), (x, y, 0.18 + 0.27 * i), m)
+            box("stone_dark", (0.46, 0.3, 0.012), (x, y, 0.309 + 0.27 * i), m)
+    q = m @ Vector((x, y, 0))
+    solids.append(solid(q.x, -q.y, 0.6, 0.5, 1.15, yaw_of(P_[1] - P_[0])))
+
+    # Walls, piers and counter stop people; the floor before the counter is a step up.
+    for x, y, sx, sy, hh in ((0, -fy + 0.09, w, 0.18, h), (-w / 2 + 0.09, 0, 0.18, d, h), (w / 2 - 0.09, 0, 0.18, d, h),
+                             (-w / 2 + SH["pier"] / 2, fy - 0.1, SH["pier"], 0.2, h), (w / 2 - SH["pier"] / 2, fy - 0.1, SH["pier"], 0.2, h), (0, cy - 0.22, iw, 0.5, top)):
+        q = m @ Vector((x, y, 0))
+        solids.append(solid(q.x, -q.y, sx, sy, hh, yaw_of(P_[1] - P_[0])))
+    q = [m @ Vector(p) for p in ((-half, cy, 0), (half, cy, 0), (half, fy, 0), (-half, fy, 0))]
+    walk.append({"polygon": [[round(p.x, 2), round(-p.y, 2)] for p in q], "y": fl})
+
 # ---------------------------------------------------------------- 9. minaret of a mosque outside the wall
 N = D["minaret"]
 m, h = place(N["campus"], math.radians(N["yaw"])) @ Matrix.Diagonal((1.3, 1.3, 1, 1)), N["h"]

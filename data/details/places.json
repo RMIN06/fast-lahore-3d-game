@@ -28,6 +28,18 @@
       "r": 4
     },
     {
+      "name": "Juice corner",
+      "x": 137.6,
+      "z": 144.8,
+      "r": 2.4
+    },
+    {
+      "name": "Tuck shop",
+      "x": 139.2,
+      "z": 149.0,
+      "r": 2.4
+    },
+    {
       "name": "Books and Photocopy",
       "x": 140.4,
       "z": 156.5,
@@ -83,6 +95,8 @@
     "fresh-friez": "Snack kiosk",
     "book-photocopy": "Books and Photocopy",
     "masjid": "Masjid",
+    "juice-corner": "Juice corner",
+    "tuck-shop": "Tuck shop",
     "lawns-central": "CBD gardens",
     "lawns-south": "Love Garden",
     "prayer-tree": "Prayer Area",

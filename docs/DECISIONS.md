@@ -431,3 +431,5 @@
 
 - **Gate 2 and Gate-3 changed places** in `data/campus.json`, in the order of the list: Gate 2 comes first, because people's ways start from the first gate. The road from Gate 2 to the Highway has the id `gate2-road` now, the way in from Gate-3 is the new area `gate3-road`. Clock and saved games name neither.
 - **Gate 2 has a barrier instead of closed leaves** (`gates.open` in `data/details/north.json`); its leaves stand open on the street side, where nobody can walk into them. The player still cannot leave through it.
+- **Juice corner and tuck shop stand against the boundary wall, right of Gate 2**, not between F Block and the wall where the student map draws two boxes: the owner says "right of the gate", and his photo shows a shop in a rendered wall with paving in front. The old photocopy shop can so be taken away on its own.
+- **A shop can have its own words**: `dialogue` of an area in `data/campus.json` names the file in `data/dialogue` that its counter opens when no task is waiting.

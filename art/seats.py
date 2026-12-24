@@ -137,6 +137,12 @@ turn, w, d, (cx, cz) = math.atan2(-(bz - az), bx - ax), math.dist(K[0], K[1]), m
 mid = (-w / 2 + 0.5 + 0.7) / 2  # middle of the opening; local +y is the front here
 spot("counter", cx + mid * math.cos(turn), cz - mid * math.sin(turn), 0.14, turn + math.pi, d / 2 + 0.05, "book-photocopy")
 
+# Shops with a shutter: the first two corners of the footprint are the front, local +y looks at the customer.
+for e in D["shops"]["list"]:
+    P = AREAS[e["area"]]["polygon"]
+    (ax, az), (bx, bz) = P[0], P[1]
+    spot("counter", *middle(P), D["shops"]["floor"], math.atan2(-(bz - az), bx - ax) + math.pi, math.dist(P[1], P[2]) / 2 - D["shops"]["counter"] + 0.02, e["area"])
+
 # ---------------------------------------------------------------- low brick building by the Gate-3 road
 D = part("extras")["building"]
 (ox, oz), (ux, uz), (a, b) = D["at"], D["along"], D["bench"]

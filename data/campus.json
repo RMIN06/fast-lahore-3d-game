@@ -2298,6 +2298,36 @@
       "notes": "food outlet beside Gate-5 PLACEHOLDER position just outside Gate-5 from the student map; not identified in the imagery (OPEN_QUESTIONS #34)."
     },
     {
+      "id": "juice-corner",
+      "label": "Juice corner",
+      "kind": "shop",
+      "polygon": [
+        [138.73, 146.94],
+        [137.18, 142.82],
+        [140.74, 141.49],
+        [142.29, 145.6]
+      ],
+      "confidence": "estimated",
+      "source": "owner",
+      "dialogue": "juice-corner",
+      "notes": "Right of Gate 2, seen from inside (owner, 24 December); after his photo it is a small shop with a roller shutter in a rendered wall, so it stands against the boundary wall. Exact place and size are estimates (OPEN_QUESTIONS #34). The first two corners are its front."
+    },
+    {
+      "id": "tuck-shop",
+      "label": "Tuck shop",
+      "kind": "shop",
+      "polygon": [
+        [140.28, 151.06],
+        [138.73, 146.94],
+        [142.29, 145.6],
+        [143.84, 149.72]
+      ],
+      "confidence": "estimated",
+      "source": "owner",
+      "dialogue": "tuck-shop",
+      "notes": "Right of the juice corner (owner, 24 December). No photo: its look is a guess (OPEN_QUESTIONS #34). The first two corners are its front."
+    },
+    {
       "id": "book-photocopy",
       "label": "Book PhotoCopy",
       "kind": "shop",

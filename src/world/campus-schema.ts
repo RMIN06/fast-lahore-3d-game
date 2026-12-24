@@ -219,6 +219,8 @@ export const campusSchema = z.strictObject({
       surface: z
         .enum(['grass', 'asphalt', 'paving', 'clay', 'turf', 'concrete'])
         .optional(),
+      /** What is said at the counter of a shop: a file of data/dialogue. */
+      dialogue: text.optional(),
       confidence: confidenceSchema,
       ...provenance,
     }),

@@ -1,0 +1,48 @@
+{
+  "id": "juice-corner",
+  "start": "counter",
+  "nodes": {
+    "counter": {
+      "speaker": "Juice seller",
+      "text": "Assalam-o-Alaikum! Everything is fresh today. What shall I make?",
+      "options": [
+        {
+          "text": "An orange juice, please.",
+          "next": "juice"
+        },
+        {
+          "text": "A banana shake, please.",
+          "next": "shake"
+        },
+        {
+          "text": "Mint lemon, with little sugar.",
+          "next": "juice"
+        },
+        {
+          "text": "Nothing, thanks.",
+          "end": "leave"
+        }
+      ]
+    },
+    "juice": {
+      "speaker": "Juice seller",
+      "text": "Pressed just now. Drink it while it is cold!",
+      "options": [
+        {
+          "text": "Thanks!",
+          "end": "done"
+        }
+      ]
+    },
+    "shake": {
+      "speaker": "Juice seller",
+      "text": "One minute of noise, and here it is. Enjoy!",
+      "options": [
+        {
+          "text": "Thanks!",
+          "end": "done"
+        }
+      ]
+    }
+  }
+}

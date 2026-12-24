@@ -773,6 +773,39 @@
     "sign": "BOOKS  AND  PHOTOCOPY",
     "note": "Shop look and side are invented; only the footprint comes from campus.json."
   },
+  "shops": {
+    "confidence": "estimated",
+    "note": "Small shops with a roller shutter, footprints in campus.json (their first two corners are the front). The juice corner follows the owner's photo in form and colours, with a sign and a list of our own; the tuck shop beside it is a guess. `counter`: metres from the front to the counter. The keeper stands in the middle of the footprint.",
+    "h": 3.4,
+    "opening": 2.6,
+    "pier": 0.4,
+    "floor": 0.14,
+    "counter": 1.0,
+    "list": [
+      {
+        "area": "juice-corner",
+        "stock": "juice",
+        "board": "yellow",
+        "text": "maroon",
+        "sign": "JUICE CORNER",
+        "seed": 31,
+        "rows": [
+          ["BANANA SHAKE", "APPLE SHAKE", "MANGO SHAKE", "PEACH SHAKE"],
+          ["MILK SHAKE", "COLD COFFEE", "MINT LEMON", "DATE SHAKE"],
+          ["ORANGE JUICE", "APPLE JUICE", "CARROT JUICE", "POMEGRANATE"]
+        ]
+      },
+      {
+        "area": "tuck-shop",
+        "stock": "tuck",
+        "board": "canopy",
+        "text": "white",
+        "sign": "TUCK SHOP",
+        "seed": 32,
+        "rows": [["CHIPS", "BISCUITS", "NIMKO", "COLD DRINKS"]]
+      }
+    ]
+  },
   "minaret": {
     "campus": [-1.6, 317],
     "h": 28,
