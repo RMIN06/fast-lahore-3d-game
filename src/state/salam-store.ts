@@ -38,7 +38,7 @@ interface GreetingState {
 }
 
 let count = 0;
-export const useGreetingStore = create<GreetingState>((set, get) => ({
+export const useSalamStore = create<GreetingState>((set, get) => ({
   line: undefined,
   show: (who, greeting) =>
     set({

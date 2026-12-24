@@ -41,7 +41,7 @@ import { walkRef } from '../state/guide-store';
 import { pretend } from '../state/pretend';
 import { isWet } from '../state/weather-store';
 import { useDebugStore } from '../state/debug-store';
-import { crowd } from '../state/greeting-store';
+import { crowd } from '../state/salam-store';
 
 // M9 NPCs: loads the baked campus navmesh, runs the schedule/crowd simulation
 // (src/systems/npc-sim.ts) and draws the nearest NPCs as realistic people.

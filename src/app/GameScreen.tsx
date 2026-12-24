@@ -13,6 +13,7 @@ import { Guide } from '../game/Guide';
 import { PhoneCamera } from '../game/PhoneCamera';
 import { AudioDriver } from '../game/AudioDriver';
 import { QuietSpot } from '../game/QuietSpot';
+import { Greetings } from '../game/Greetings';
 import {
   GameErrorBoundary,
   LoadingScreen,
@@ -27,6 +28,7 @@ import { EntryFade } from '../ui/EntryFade';
 import { FpsMeter } from '../ui/FpsMeter';
 import { Hud } from '../ui/Hud';
 import { FaithNotes } from '../ui/FaithNotes';
+import { GreetingLine } from '../ui/GreetingLine';
 import { InviteCard } from '../ui/InviteCard';
 import { StoryOffers } from '../stories/StoryOffers';
 import { GuideCard, PlayPrompt, TravelFade } from '../ui/GuideCard';
@@ -136,6 +138,7 @@ export function GameScreen() {
               <PhoneCamera />
               <AudioDriver />
               <QuietSpot />
+              <Greetings />
               {worldReady && (
                 <Suspense fallback={null}>
                   <Mystery />
@@ -176,6 +179,7 @@ function Screens() {
       <TravelFade />
       <PhoneExtras />
       <FaithNotes />
+      <GreetingLine />
       <StoryOffers />
       {worldReady && (
         <Suspense fallback={null}>

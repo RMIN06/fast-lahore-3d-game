@@ -1,0 +1,46 @@
+/* A salam in passing (src/ui/GreetingLine.tsx). */
+.greeting {
+  position: fixed;
+  bottom: 92px;
+  left: 50%;
+  z-index: 18;
+  margin: 0;
+  padding: 9px 18px;
+  border-radius: 10px;
+  background: rgb(12 17 48 / 88%);
+  color: var(--marble);
+  font-size: calc(17px * var(--ui));
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: greeting-in 0.2s ease-out;
+}
+.greeting__who {
+  color: #b9c2ec;
+}
+.greeting__answer {
+  margin-left: 14px;
+  padding-left: 14px;
+  border-left: 1px solid rgb(185 194 236 / 45%);
+  color: #dfe3f7;
+}
+.greeting__answer kbd {
+  margin-right: 4px;
+}
+/* Friends among themselves. */
+.greeting--aside {
+  font-size: calc(15px * var(--ui));
+  opacity: 0.85;
+}
+/* The conversation stands at the bottom. */
+.greeting--talk {
+  top: 196px;
+  bottom: auto;
+  z-index: 31;
+}
+@keyframes greeting-in {
+  from {
+    opacity: 0;
+  }
+}
