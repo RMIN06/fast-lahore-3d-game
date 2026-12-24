@@ -698,51 +698,7 @@ for e in LT["uv"]:  # the same post as the kerb lanterns of the main road (art/n
     lamps.append([round(p.x, 2), round(LT["y"] + 3.05, 2), round(p.y, 2)])
     solids.append(solid(p.x, p.y, 0.34, 0.34, 3.2, 0, LT["y"]))
 
-# ---------------------------------------------------------------- 8. book and photocopy shop
-K = D["kiosk"]
-k0, k1, k2, k3 = (Vector(p) for p in sorted(AREAS[K["area"]], key=lambda p: p[1]))
-front = sorted((k0, k1), key=lambda p: p.x)       # north side, towards the Gate-3 road
-back = sorted((k2, k3), key=lambda p: p.x)
-c = (k0 + k1 + k2 + k3) / 4
-w, d = (front[1] - front[0]).length, (back[0] - front[0]).length
-m, h = place(c, yaw_of(front[1] - front[0])), K["h"]  # local +y looks north, at the customer
-fy = d / 2
-# Front wall with the counter opening and a door; the other three walls plain with a brick foot.
-ox0, ox1, dx0, dx1 = -w / 2 + 0.5, 0.7, 1.35, 2.3
-for x0, x1, z0, z1 in ((-w / 2, ox0, 0, h), (ox1, dx0, 0, h), (dx1, w / 2, 0, h), (ox0, ox1, 0, 1.0), (ox0, ox1, 2.3, h), (dx0, dx1, 2.15, h)):
-    box("plaster", (x1 - x0, 0.2, z1 - z0), ((x0 + x1) / 2, fy - 0.1, (z0 + z1) / 2), m)
-for size, at in (((w, 0.2, h), (0, -fy + 0.1, h / 2)), ((0.2, d, h), (-w / 2 + 0.1, 0, h / 2)), ((0.2, d, h), (w / 2 - 0.1, 0, h / 2))):
-    box("plaster", size, at, m)
-    box("brick", (size[0] + 0.05, size[1] + 0.05, 0.7), (at[0], at[1], 0.35), m)
-for x0, x1 in ((-w / 2 - 0.02, dx0), (dx1, w / 2 + 0.02)):
-    box("brick", (x1 - x0, 0.25, 0.7), ((x0 + x1) / 2, fy - 0.1, 0.35), m)
-box("cement", (w + 0.7, d + 1.0, 0.16), (0, 0.25, h + 0.08), m)
-box("cement", (w + 0.7, 0.14, 0.4), (0, fy + 0.68, h + 0.12), m)
-box("wood", (ox1 - ox0 + 0.2, 0.55, 0.05), ((ox0 + ox1) / 2, fy + 0.05, 1.02), m)
-box("galv", (ox1 - ox0, 0.22, 0.26), ((ox0 + ox1) / 2, fy + 0.02, 2.4), m)
-box("wood", (dx1 - dx0, 0.05, 2.1), ((dx0 + dx1) / 2, fy - 0.14, 1.09), m)
-box("frame", (ox1 - ox0, 0.05, 1.32), ((ox0 + ox1) / 2, fy - 1.6, 1.66), m)
-stock = random.Random(9)
-for row in range(3):
-    x = ox0 + 0.1
-    while x < ox1 - 0.2:
-        wd = stock.uniform(0.08, 0.3)
-        hh = stock.uniform(0.2, 0.33)
-        box(stock.choice(["white", "cream", "maroon", "blue", "canopy", "cloth", "yellow"]), (wd, 0.2, hh), (x + wd / 2, fy - 1.45, 1.12 + row * 0.42 + hh / 2), m)
-        x += wd + 0.02
-    box("wood", (ox1 - ox0, 0.28, 0.03), ((ox0 + ox1) / 2, fy - 1.45, 1.1 + row * 0.42), m)
-box("white", (0.62, 0.5, 0.42), (ox0 + 0.6, fy - 0.42, 1.24), m)
-box("frame", (0.62, 0.46, 0.05), (ox0 + 0.6, fy - 0.42, 1.48), m)
-box("sign", (w - 0.5, 0.06, 0.6), (0, fy + 0.02, 2.85), m)
-letters("white", K["sign"], 0.34, m @ Matrix.Translation((0, fy + 0.06, 2.73)) @ Matrix.Rotation(math.pi, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "X"))
-box("cement", (w + 0.4, 1.1, 0.14), (0, fy + 0.55, 0.07), m)
-q = [m @ Vector(p) for p in ((-w / 2 - 0.2, fy, 0), (w / 2 + 0.2, fy, 0), (w / 2 + 0.2, fy + 1.1, 0), (-w / 2 - 0.2, fy + 1.1, 0))]
-walk.append({"polygon": [[round(p.x, 2), round(-p.y, 2)] for p in q], "y": 0.14})
-solids.append(solid(c.x, c.y, w, d, h, yaw_of(front[1] - front[0])))
-q = m @ Vector((0, fy + 0.4, h - 0.2))
-lamps.append([round(q.x, 2), round(q.z, 2), round(-q.y, 2)])
-
-# ---------------------------------------------------------------- 8b. juice corner and tuck shop
+# ---------------------------------------------------------------- 8. juice corner and tuck shop
 SH = D["shops"]
 
 

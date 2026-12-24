@@ -12,7 +12,6 @@ test('places have the names students use', () => {
   // In front of the counters of the shops.
   expect(placeName(137.1, 145.2)).toBe('Juice corner');
   expect(placeName(138.7, 149.3)).toBe('Tuck shop');
-  expect(placeName(138.2, 152.4)).toBe('Books and Photocopy');
   expect(placeName(-13, -1.8)).toBe('Snack kiosk');
   expect(placeName(500, 500)).toBe('Campus');
 });

@@ -139,14 +139,6 @@
       "yaw": 2.4253
     },
     {
-      "kind": "counter",
-      "area": "book-photocopy",
-      "x": 138.473,
-      "y": 0.14,
-      "z": 153.336,
-      "yaw": 0.3081
-    },
-    {
       "kind": "bench",
       "area": "car-parking",
       "x": 93.524,

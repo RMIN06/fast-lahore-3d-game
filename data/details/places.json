@@ -40,12 +40,6 @@
       "r": 2.4
     },
     {
-      "name": "Books and Photocopy",
-      "x": 140.4,
-      "z": 156.5,
-      "r": 6.5
-    },
-    {
       "name": "F Block · Doors on the Gate-3 side",
       "x": 104,
       "z": 193.4,
@@ -93,7 +87,6 @@
     "badminton": "Badminton courts",
     "new-cafe": "Open Cafe",
     "fresh-friez": "Snack kiosk",
-    "book-photocopy": "Books and Photocopy",
     "masjid": "Masjid",
     "juice-corner": "Juice corner",
     "tuck-shop": "Tuck shop",

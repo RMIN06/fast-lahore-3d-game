@@ -2328,20 +2328,6 @@
       "notes": "Right of the juice corner (owner, 24 December). No photo: its look is a guess (OPEN_QUESTIONS #34). The first two corners are its front."
     },
     {
-      "id": "book-photocopy",
-      "label": "Book PhotoCopy",
-      "kind": "shop",
-      "polygon": [
-        [138.62078936591632, 160.85687691300478],
-        [144.2164909549992, 159.07642640738752],
-        [142.18169037715086, 152.20897445714945],
-        [136.585988788068, 153.98942496276675]
-      ],
-      "schematicBoxPx": [215, 215, 73, 107],
-      "confidence": "placeholder",
-      "notes": "next to F Block; two adjoining boxes on the map PLACEHOLDER position east of F Block from the student map; not identified in the imagery (OPEN_QUESTIONS #34)."
-    },
-    {
       "id": "masjid",
       "label": "Masjid",
       "kind": "masjid",

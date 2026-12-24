@@ -60,7 +60,7 @@ Each task: id, title, description, location anchor(s), time window, steps, compl
 - CS lab session: sit at a lab PC, solve a short debugging puzzle.
 - Submit an assignment at the Academic Office (F Block, 1st floor).
 - Visit a faculty office (F Block, 1st floor) during office hours.
-- Print/photocopy notes at the books and photocopy stall.
+- Print/photocopy notes at the books and photocopy shop in the F Block cafe.
 - Medical Centre visit (C Block, ground floor) - short scripted interaction.
 - Attend a society event or talk in the Auditorium (C Block, ground floor).
 - Seminar hall session (C Block, 2nd floor).
