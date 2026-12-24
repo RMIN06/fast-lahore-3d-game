@@ -29,7 +29,7 @@ Tick each item before a public release. Items marked **owner** need the project 
 - [ ] Quran credit present under every text (Tanzil.net with link, quran.com, UmmahAPI)
 - [ ] **owner:** Written answer from UmmahAPI about the translations (which Urdu one, and the rights to it and to Sahih International) and the recitations. The player stays off until then (`RECITATION_ON`)
 - [ ] **owner:** Someone who knows the Quran well has read several surahs in the app, and `npm run check:quran -- <file from tanzil.net>` finds no difference
-- [ ] Every shipped asset is in `docs/ASSET_LICENSES.md`. Models, sounds and most textures are own work; the rest is CC0 (Poly Haven, MakeHuman and MPFB, Quaternius) or Apache 2.0 (Draco decoder). No reference photo, video or map ships
+- [ ] Every shipped asset is in `docs/ASSET_LICENSES.md`. Models, sounds and most textures are own work; the rest is CC0 (Poly Haven, MakeHuman and MPFB, Quaternius, recorded footsteps) or Apache 2.0 (Draco decoder). No reference photo, video or map ships
 - [ ] The licences of the bundled libraries ship in `public/licences.txt` (link on the Credits screen). After a change of the libraries: `npm run build:licences`; the unit test compares it with the installed versions, but a library that is new in the build has to be added to the list in `scripts/build-licences.ts`
 - [ ] No real person, name, number plate, brand, advert or event text can be seen in the game: signs, menus, posters and banners are plain or invented
 - [ ] Nothing from `reference/` is in `public/` or the build (`git ls-files reference` shows only the student map; the build does not import it)
@@ -54,4 +54,4 @@ Tick each item before a public release. Items marked **owner** need the project 
 - [ ] Settings: every picture quality, the frame rate aim, fine-tuning, "Show FPS while playing" and the volumes work and are kept after a reload
 - [ ] Credits and Controls screens reachable from the title screen
 - [ ] Placeholders are documented (`docs/OPEN_QUESTIONS.md`) and visible with Confidence colours in the dev build
-- [ ] **owner:** A walk through the places that are still guesses (OPEN_QUESTIONS #61 to #70), or a decision to publish with them
+- [ ] **owner:** A walk through the places that are still guesses (OPEN_QUESTIONS #61 to #77), or a decision to publish with them

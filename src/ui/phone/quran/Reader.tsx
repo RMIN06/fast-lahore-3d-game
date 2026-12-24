@@ -181,8 +181,12 @@ const Ayahs = memo(function Ayahs({
         for (const k of seen)
           if (first === undefined || order.get(k)! < order.get(first)!)
             first = k;
-        const { place, open, keep } = useFaithStore.getState();
-        if (!first || !place || first === place.at) return;
+        const { place, last, open, keep } = useFaithStore.getState();
+        if (!first || !place) return;
+        if (first === place.at) {
+          if (last !== first) keep({ last: first });
+          return;
+        }
         open({ ...place, at: first });
         keep({ last: first });
       }, 400);

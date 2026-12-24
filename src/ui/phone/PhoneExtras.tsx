@@ -5,18 +5,19 @@ import { useChatStore } from '../../state/chat-store';
 import { gameClock } from '../../state/clock-store';
 import { useMiniGameStore } from '../../state/minigame-store';
 import { useMusicStore } from '../../state/music-store';
+import { usePhoneStore } from '../../state/phone-store';
 import { usePlayerStore } from '../../state/player-store';
 import { useTaskStore } from '../../state/task-store';
 import { useWeatherStore, weatherNow } from '../../state/weather-store';
 import { useWorldStore } from '../../state/world-store';
-import { onSound } from '../../systems/audio-events';
 import { CLASSMATES } from '../../systems/class-chat';
 import type { Moment } from '../../systems/class-chat';
-import { duckMusic, holdMusic } from '../../systems/music-control';
+import { duckMusic, holdMusic, stopMusic } from '../../systems/music-control';
 import { PRAYERS, prayerTimes } from '../../systems/prayer-times';
 import { placeName } from '../../world/places';
 import { isPrayerPlace } from '../../world/quiet-places';
 import { CameraView } from './CameraView';
+import { FAITH_APPS } from './built-in';
 
 // What the phone does while it is in the pocket: the class group writes, the
 // music follows the place, and the camera when it is held up.
@@ -65,11 +66,13 @@ const prayersToday = () => {
 function useChatDriver() {
   useEffect(() => {
     const timer = window.setInterval(() => {
-      const { overlay } = useAppStore.getState();
-      // Not in a game, a talk, a menu, or where people pray.
+      const { overlay } = useAppStore.getState(),
+        { app } = usePhoneStore.getState();
+      // Not in a game, a talk, a menu, over the Quran, or where people pray.
       if (
         document.hidden ||
         (overlay && overlay !== 'phone') ||
+        (overlay === 'phone' && FAITH_APPS.includes(app ?? '')) ||
         useMiniGameStore.getState().active ||
         useCameraStore.getState().up ||
         praying()
@@ -115,26 +118,14 @@ function useMusicManners() {
       louder?.();
     };
   }, [on]);
-  // The Jummah cue is heard alone; music comes back half a minute later.
-  useEffect(() => {
-    let release: (() => void) | undefined, timer: number | undefined;
-    const off = onSound((id) => {
-      if (id !== 'jummah') return;
-      window.clearTimeout(timer);
-      release ??= holdMusic('jummah');
-      timer = window.setTimeout(() => {
-        release?.();
-        release = undefined;
-      }, 30_000);
-    });
-    return () => {
-      off();
-      window.clearTimeout(timer);
-      release?.();
-    };
-  }, []);
-  // Back at the title it is over.
-  useEffect(() => () => useMusicStore.getState().stop(), []);
+  // Back at the title it is over, the campus radio too.
+  useEffect(
+    () => () => {
+      useMusicStore.getState().stop();
+      stopMusic();
+    },
+    [],
+  );
 }
 
 const BUZZ_MS = 5200;

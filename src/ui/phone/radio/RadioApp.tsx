@@ -4,6 +4,7 @@ import { PIECES, secondsOf } from '../../../stories/radio/pieces';
 import { radio } from '../../../stories/radio/player';
 import { useAppStore } from '../../../state/app-store';
 import { useMiniGameStore } from '../../../state/minigame-store';
+import { stopMusic } from '../../../systems/music-control';
 import type { PhoneAppProps } from '../apps';
 import './radio.css';
 
@@ -34,6 +35,7 @@ export default function RadioApp({ close }: PhoneAppProps) {
                 onClick={() => {
                   if (on) radio.stop();
                   else {
+                    stopMusic(); // one tune at a time
                     radio.duck(1);
                     radio.play(p.id);
                     setCard((n) => n + 1);

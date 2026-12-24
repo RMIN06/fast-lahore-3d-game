@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useAppStore } from '../state/app-store';
-import { INVITE_MS, useInviteStore } from '../state/invite-store';
+import { INVITE_MS, resetInvites, useInviteStore } from '../state/invite-store';
 import { useMiniGameStore } from '../state/minigame-store';
 
 /** The offer of the moment. Hidden, and not accepted, in menus and games. */
@@ -21,6 +21,8 @@ export function InviteCard() {
       window.removeEventListener('keydown', key);
     };
   }, [invite, busy, playing]);
+  // An offer of this visit does not wait for the next one.
+  useEffect(() => resetInvites, []);
   if (!invite || busy || playing) return null;
   return (
     <aside className="invite" role="status" data-testid="invite">

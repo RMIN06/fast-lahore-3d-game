@@ -168,6 +168,10 @@ export type Badge = 'gold' | 'silver' | 'bronze';
 /** Gold: no hint at all. Silver: up to three. Bronze: found is found. */
 export const badgeFor = (hints: number): Badge =>
   hints === 0 ? 'gold' : hints <= 3 ? 'silver' : 'bronze';
+const BADGES: readonly Badge[] = ['gold', 'silver', 'bronze'];
+/** Playing a hunt again never takes a better badge away. */
+export const betterBadge = (now: Badge, was?: Badge): Badge =>
+  was && BADGES.indexOf(was) < BADGES.indexOf(now) ? was : now;
 
 /** Progress of the running hunt, kept between visits. */
 export interface Progress {
@@ -199,8 +203,17 @@ export const nextStep = (p: Progress): Progress => ({
 /** Takes the next hint when its time has come. */
 export const takeHint = (p: Progress): Progress =>
   p.hints < hintsReady(p.seconds)
-    ? { ...p, hints: p.hints + 1, used: p.used + 1 }
+    ? {
+        ...p,
+        // The box has no easier riddle and its circle is there already, so its
+        // one hint is the picture.
+        hints: p.step === 4 ? 3 : p.hints + 1,
+        used: p.used + 1,
+      }
     : p;
+/** What the next hint is. */
+export const nextHintName = (p: Progress): string =>
+  HINT_NAMES[p.step === 4 ? 1 : p.hints]!;
 
 // ---- hot and cold ----
 

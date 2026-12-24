@@ -594,7 +594,14 @@ export class Stage {
   }
 
   dispose(): void {
-    for (const fn of this.after.splice(0).reverse()) fn();
+    // One that fails must not keep the clock, the cast and the rest from
+    // being put back.
+    for (const fn of this.after.splice(0).reverse())
+      try {
+        fn();
+      } catch (error) {
+        console.error(error);
+      }
     this.frame.clear();
     this.camera = undefined;
     this.beacon?.dispose();

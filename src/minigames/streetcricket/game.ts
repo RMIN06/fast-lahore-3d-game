@@ -788,7 +788,13 @@ export class StreetSession implements Session {
 
   /** Clicks before the ball is on its way do not count. */
   private forget() {
-    for (const k of ['primary', 'secondary', 'jump'] as const)
+    for (const k of [
+      'primary',
+      'secondary',
+      'jump',
+      'choice1',
+      'choice2',
+    ] as const)
       this.ctx.input.consume(k);
   }
 

@@ -322,6 +322,9 @@ export function PlayerRig() {
           player: {
             feet: () => player.feet(),
             teleport: (feet) => {
+              // On the way to the title the world is gone before the game that
+              // still wants to put the player back.
+              if (!sim.current) return;
               player.teleport(feet);
               lastFeet.current = undefined;
             },
@@ -357,7 +360,10 @@ export function PlayerRig() {
   useEffect(() => {
     const canvas = gl.domElement;
     const down = (event: KeyboardEvent) => {
-      if (keepsKey(event)) return;
+      // An arrow that has moved the focus between answers does not walk too.
+      if (event.defaultPrevented && event.code.startsWith('Arrow')) return;
+      // Esc closes the panel even from a list or a text field in it.
+      if (keepsKey(event) && event.code !== 'Escape') return;
       const action = input.down(event.code);
       if (action && action !== 'pause') event.preventDefault();
     };
@@ -395,6 +401,9 @@ export function PlayerRig() {
       );
     };
     const press = (event: MouseEvent) => {
+      // A button on the screen does its own work when the click is complete.
+      if (event.target instanceof Element && event.target.closest('button'))
+        return;
       if (event.button === 0) input.down('Mouse0');
       if (event.button === 2) input.down('Mouse2');
     };

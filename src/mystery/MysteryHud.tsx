@@ -3,7 +3,7 @@ import { useAppStore } from '../state/app-store';
 import { useMiniGameStore } from '../state/minigame-store';
 import { useTaskStore } from '../state/task-store';
 import { clueById } from './data';
-import { HINT_AFTER, HINT_NAMES, hintsReady, WARMTH_WORDS } from './hunt';
+import { HINT_AFTER, nextHintName, hintsReady, WARMTH_WORDS } from './hunt';
 import type { Progress } from './hunt';
 import { hintPicture } from './hint-pictures';
 import { Pips } from './parts';
@@ -41,7 +41,7 @@ function HintLine({ hunt }: { hunt: Progress }) {
     <span data-ready={ready}>
       <kbd>H</kbd>{' '}
       {ready
-        ? HINT_NAMES[hunt.hints]
+        ? nextHintName(hunt)
         : `hint in ${minutes(HINT_AFTER[hunt.hints]! - hunt.seconds)}`}
     </span>
   );

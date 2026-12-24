@@ -5,7 +5,7 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/((?!api/|assets/|navmesh/|world/|draco/).*)",
+      "source": "/((?!api/|assets/|navmesh/|world/|draco/|mystery/|games/|audio/).*)",
       "destination": "/index.html"
     }
   ],
@@ -20,7 +20,7 @@
       ]
     },
     {
-      "source": "/(navmesh|world|draco)/(.*)",
+      "source": "/(navmesh|world|draco|mystery|games|audio)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",

@@ -11,6 +11,7 @@ import { OwnSteps } from '../systems/footsteps';
 import { pointInPolygon } from '../systems/campus-geometry';
 import { onStairs, toLocal } from '../systems/interior';
 import { DEFAULT_MIX } from '../systems/save';
+import { holdMusic } from '../systems/music-control';
 import { loadedCampus } from '../world/campus';
 import { interiorLayouts } from '../world/interiors';
 import { useAppStore } from '../state/app-store';
@@ -169,6 +170,8 @@ export function AudioDriver() {
     if (s.clock)
       for (const cue of cuesBetween(loadedCampus.campus, s.clock, now)) {
         if (cue.cue === 'jummah') {
+          // Heard alone; the phone's music comes back half a minute later.
+          window.setTimeout(holdMusic('jummah'), 30_000);
           const gate = loadedCampus.campus.gates.find(
             (g) => g.id === cue.gateId,
           );

@@ -498,9 +498,13 @@ export class CarromSession implements Session {
       this.chair.update(dt);
       return;
     }
-    if (this.phase === 'over')
-      for (let i = 0; i < 2; i += 1)
-        if (this.ctx.input.consume(`choice${(i + 1) as 1}`)) this.choose(i);
+    // Pressed during the game they mean nothing, not even later.
+    for (let i = 0; i < 2; i += 1)
+      if (
+        this.ctx.input.consume(`choice${(i + 1) as 1}`) &&
+        this.phase === 'over'
+      )
+        this.choose(i);
     const moving = this.hands.update(dt);
     if (this.phase === 'aim' || this.phase === 'charge') {
       this.steer(dt);

@@ -13,7 +13,7 @@ import {
   dayName,
   deal,
   HINT_AFTER,
-  HINT_NAMES,
+  nextHintName,
   hintsReady,
   minutesLeft,
 } from '../../../mystery/hunt';
@@ -99,7 +99,7 @@ function Running({ hunt }: { hunt: Progress }) {
           data-testid="mystery-hint"
         >
           {hunt.hints < ready
-            ? `Hint: ${HINT_NAMES[hunt.hints]}`
+            ? `Hint: ${nextHintName(hunt)}`
             : `Next hint in ${minutes(HINT_AFTER[hunt.hints]! - hunt.seconds)}`}
         </button>
       )}

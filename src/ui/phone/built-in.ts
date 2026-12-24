@@ -21,3 +21,11 @@ export const parentOf = (
 /** Apps that begin at the home screen again next time; others stay open. */
 export const startsAfresh = (app: string | undefined): boolean =>
   BUILT_IN.some((b) => b.id === app);
+
+/** While one of these is open there is no music and no message sound. */
+export const FAITH_APPS: readonly string[] = [
+  'quran',
+  'prayer',
+  'duas',
+  'tasbeeh',
+];

@@ -16,7 +16,7 @@
 | Tests | Vitest (unit), Playwright (smoke + screenshot) |
 | Hosting | Vercel (static) |
 
-No backend, except `api/weather.ts`, which hands out the current weather and gets nothing about the player. Persistence is `localStorage`.
+No backend, except `api/weather.ts` (the current weather) and `api/quran.ts` (the text of the Quran), which get nothing about the player. Persistence is `localStorage`.
 
 ## 2. Repo layout
 ```

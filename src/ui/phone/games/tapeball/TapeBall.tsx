@@ -145,8 +145,8 @@ export default function TapeBall() {
     }
     if (paused) {
       setPaused(false);
-      // The ball that was in the air is bowled again.
-      next(match);
+      // The ball that was in the air is bowled again; one that is over is not.
+      if (live.current?.phase !== 'after') next(match);
     }
   };
   const play = (shot: Shot, time: number) => {

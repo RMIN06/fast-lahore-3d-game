@@ -11,6 +11,7 @@ import { judge } from './detective';
 import type { Verdict } from './detective';
 import {
   badgeFor,
+  betterBadge,
   begin,
   codeOf,
   dailyHunt,
@@ -225,7 +226,13 @@ export const useMysteryStore = create<MysteryState>((set, get) => {
       const badge = badgeFor(hunt.used);
       keep({
         hunt: undefined,
-        won: { ...won, [now.id]: { badge, seconds: Math.round(hunt.total) } },
+        won: {
+          ...won,
+          [now.id]: {
+            badge: betterBadge(badge, won[now.id]?.badge),
+            seconds: Math.round(hunt.total),
+          },
+        },
       });
       set({ warm: 0 });
       circle();

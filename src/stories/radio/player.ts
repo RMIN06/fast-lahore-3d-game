@@ -1,4 +1,13 @@
 import { audioEngine } from '../../state/audio-store';
+import { useMusicStore } from '../../state/music-store';
+import { usePlayerStore } from '../../state/player-store';
+import { useWorldStore } from '../../state/world-store';
+import {
+  musicLevel,
+  onMusicLevel,
+  onStopMusic,
+} from '../../systems/music-control';
+import { isPrayerPlace } from '../../world/quiet-places';
 import { beatsOf, PIECES, score } from './pieces';
 import type { Note, Piece } from './pieces';
 
@@ -137,6 +146,11 @@ export function render(ctx: BaseAudioContext, to: AudioNode, p: Piece) {
 
 type Listener = () => void;
 
+const praying = () => {
+  const [x, , z] = usePlayerStore.getState().position;
+  return isPrayerPlace(useWorldStore.getState().location.spaceId, x, z);
+};
+
 class RadioPlayer {
   playing: string | undefined;
   private out?: GainNode | undefined;
@@ -172,6 +186,7 @@ class RadioPlayer {
     let from = ctx.currentTime + 0.12,
       next = 0;
     const fill = () => {
+      if (praying()) return this.stop();
       // After a pause (hidden page) go on from now, not from the past.
       const late = ctx.currentTime - (from + notes[next]!.at * beat);
       if (late > 0.5) from += late;
@@ -185,8 +200,8 @@ class RadioPlayer {
         }
       }
     };
-    fill();
     this.timer = setInterval(fill, EVERY);
+    fill();
   }
 
   /** Quieter while somebody speaks. */
@@ -214,3 +229,12 @@ class RadioPlayer {
 }
 
 export const radio = new RadioPlayer();
+
+// Never over the Quran, a prayer or the phone's own music, and off at the title.
+onMusicLevel(() => {
+  if (musicLevel() === 0) radio.stop();
+});
+onStopMusic(() => radio.stop());
+useMusicStore.subscribe((s, was) => {
+  if (s.on && !was.on) radio.stop();
+});

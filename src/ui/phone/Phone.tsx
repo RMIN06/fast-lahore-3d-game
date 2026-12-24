@@ -1,4 +1,11 @@
-import { lazy, Suspense, useEffect, useMemo, useRef } from 'react';
+import {
+  createElement,
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+} from 'react';
 import type { ComponentType, CSSProperties } from 'react';
 import { useAppStore } from '../../state/app-store';
 import { useClockStore } from '../../state/clock-store';
@@ -9,7 +16,7 @@ import { CampusMap } from '../CampusMap';
 import { useTilt } from '../motion';
 import { MessagesTab, TasksTab, TimetableTab } from '../PhoneTabs';
 import { PHONE_APPS } from './apps';
-import { BUILT_IN, parentOf, startsAfresh } from './built-in';
+import { BUILT_IN, FAITH_APPS, parentOf, startsAfresh } from './built-in';
 import { GamesApp } from './games/GamesApp';
 import { PHONE_GAMES } from './games/phone-games';
 import { HomeScreen } from './HomeScreen';
@@ -18,7 +25,6 @@ import './apps.css';
 import './phone.css';
 
 const GAME_IDS = PHONE_GAMES.map((g) => g.id);
-const FAITH_APPS = ['quran', 'prayer', 'duas', 'tasbeeh'];
 
 // Map, tasks and the like begin at the home screen next time; a game or a
 // chat is still open when the phone comes out of the pocket again.
@@ -76,7 +82,22 @@ export function Phone() {
   const extra =
     PHONE_APPS.find((a) => a.id === open) ??
     PHONE_GAMES.find((a) => a.id === open);
-  const Extra = useMemo(() => extra && lazy(extra.load), [extra]);
+  // Without a connection only this app says so; the campus goes on.
+  const Extra = useMemo(
+    () =>
+      extra &&
+      lazy(() =>
+        extra.load().catch(() => ({
+          default: () =>
+            createElement(
+              'p',
+              { className: 'phone__lead', role: 'alert' },
+              'This app could not be loaded. Check your connection, go back and open it again. If that does not help, reload the page.',
+            ),
+        })),
+      ),
+    [extra],
+  );
   const Screen = open ? SCREENS[open] : undefined;
   const title = extra?.title ?? BUILT_IN.find((b) => b.id === open)?.title;
   const game = Boolean(open && GAME_IDS.includes(open));

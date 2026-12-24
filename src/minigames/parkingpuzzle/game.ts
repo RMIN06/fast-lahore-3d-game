@@ -175,6 +175,7 @@ export class ParkingSession implements Session {
     this.drawn = [...this.game.at];
     this.yard.set(this.game.puzzle, this.level);
     this.selected = 0;
+    this.hover = -1;
     this.hints = 0;
     this.advice = this.drag = undefined;
     this.out = 0;
