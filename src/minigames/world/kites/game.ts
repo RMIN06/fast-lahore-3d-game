@@ -20,6 +20,7 @@ import {
   fly,
   heightOf,
   KITES,
+  LINE,
   newKite,
   newMind,
   REST,
@@ -88,7 +89,7 @@ class KiteDuel extends WorldGame {
         'Turn the nose, then pull: the kite shoots where its nose points.',
         'Give line and it turns quickly, floats back and rests the line.',
         'Fly across the rival’s line. While the lines touch, pull hard or give fast: the line that runs cuts.',
-        'Watch the pull: too long in a gust and your own line snaps.',
+        'Give until the spool is nearly empty, then pull back: a line that stands still gets cut. Too hard a pull in a gust snaps it.',
       ],
       keys: [
         ['A D', 'turn the nose'],
@@ -463,6 +464,15 @@ class KiteDuel extends WorldGame {
             me.tension > 0.93
               ? 'Let go!'
               : `${Math.round(heightOf(me))} m high`,
+        },
+        {
+          label: 'Line on the spool',
+          value: 1 - (me.line - LINE.least) / (LINE.most - LINE.least),
+          tone: me.line > LINE.most - 6 ? 'warn' : 'plain',
+          note:
+            me.line > LINE.most - 3
+              ? 'Empty: pull!'
+              : `${Math.round(me.line)} m out`,
         },
         { label: 'Your line', value: me.health, tone: tone(me.health) },
         { label: `${this.rival.name}'s line`, value: he.health, tone: 'plain' },

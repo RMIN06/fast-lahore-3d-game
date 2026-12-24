@@ -12,7 +12,7 @@ import { placeAt, worldGames } from '../data';
 import { WorldGame } from '../flow';
 import { Beacon } from '../marks';
 import { Somebody } from '../people';
-import { ground, pointAlong, walk, wayLength } from '../routes';
+import { ground, walk, wayLength } from '../routes';
 import { BreakerBox } from './box';
 import { newPuzzle, PUZZLES, starsOf } from './puzzles';
 import type { Answer, Puzzle } from './puzzles';
@@ -352,32 +352,15 @@ class AfterDark extends WorldGame {
     if (at(1.6)) {
       const f = this.ctx.player.feet(),
         yaw = this.ctx.player.yaw();
-      const query = walkMap.query!;
-      // From the side of the view, so that one sees him come.
-      const from =
-        ground(
-          query,
-          [
-            f[0] - Math.sin(yaw - 0.5) * 11,
-            f[1],
-            f[2] - Math.cos(yaw - 0.5) * 11,
-          ],
-          5,
-        ) ?? this.from;
-      const way = walk(query, from, f);
-      const long = way ? wayLength(way) : 0;
+      const { stand, way } = comesTo(f, yaw);
       this.guard = new Somebody(
         this.root,
         'guard',
         '#27324a',
-        from,
-        yawTo(from, f),
+        way[0] ?? stand,
+        yawTo(stand, f),
       );
-      if (way && long > 2.2)
-        this.guard.goto(
-          cutShort(way, long - 1.7),
-          Math.max(1.5, (long - 1.7) / 5),
-        );
+      this.guard.goto(way, Math.max(1.5, wayLength(way) / 4.6));
       this.message('Steps again. And they come closer …', undefined, 3);
     }
     if (this.guard) {
@@ -466,10 +449,29 @@ class AfterDark extends WorldGame {
   }
 }
 
-/** The first `metres` of a way. */
-function cutShort(way: readonly Vec3[], metres: number): Vec3[] {
-  const out: Vec3[] = [];
-  for (let d = 0; d < metres; d += 0.8) out.push(pointAlong(way, d).at);
-  out.push(pointAlong(way, metres).at);
-  return out;
+/**
+ * Where somebody comes to stand in the player's view, and their way there from
+ * some metres off: the box is usually in front of a wall, so sides are tried.
+ */
+function comesTo(f: Vec3, yaw: number): { stand: Vec3; way: Vec3[] } {
+  const query = walkMap.query!;
+  const beside = (from: Vec3, angle: number, d: number, within: number) =>
+    ground(
+      query,
+      [from[0] - Math.sin(angle) * d, from[1], from[2] - Math.cos(angle) * d],
+      within,
+    );
+  let found: { stand: Vec3; way: Vec3[] } | undefined;
+  for (const side of [0.5, -0.5, 0.75, -0.75, 1, -1]) {
+    const stand = beside(f, yaw + side, 2.6, 0.35);
+    if (!stand || !walk(query, f, stand)) continue;
+    // The longest straight way in counts: one sees more of the walk.
+    for (const turn of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2]) {
+      const from = beside(stand, yaw + side + turn, 9, 1.5);
+      const way = from && walk(query, from, stand);
+      if (way && wayLength(way) < 13) return { stand, way };
+    }
+    found ??= { stand, way: [stand] };
+  }
+  return found ?? { stand: beside(f, yaw, 2, 5) ?? f, way: [f] };
 }

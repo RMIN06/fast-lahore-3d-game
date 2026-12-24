@@ -8,7 +8,10 @@
       "title": "Garden fountain",
       "stand": {
         "ref": "entry:D/main",
-        "aside": [0, -4]
+        "aside": [
+          -0.5,
+          -7
+        ]
       },
       "look": {
         "ref": "area:fountain-1"
@@ -21,7 +24,10 @@
       "title": "Fountain by A Block",
       "stand": {
         "ref": "area:fountain-2",
-        "aside": [8, 6]
+        "aside": [
+          8,
+          6
+        ]
       },
       "look": {
         "ref": "area:fountain-2"
@@ -34,7 +40,10 @@
       "title": "A Block",
       "stand": {
         "ref": "entry:A/main",
-        "aside": [4, 12]
+        "aside": [
+          3,
+          12.5
+        ]
       },
       "look": {
         "ref": "entry:A/main"
@@ -47,7 +56,10 @@
       "title": "Open Cafe",
       "stand": {
         "ref": "area:new-cafe",
-        "aside": [14, -8]
+        "aside": [
+          14,
+          -8
+        ]
       },
       "look": {
         "ref": "area:new-cafe"
@@ -60,7 +72,10 @@
       "title": "C Block",
       "stand": {
         "ref": "entry:C/main",
-        "aside": [16, -12]
+        "aside": [
+          15.5,
+          -12.5
+        ]
       },
       "look": {
         "ref": "entry:C/main"
@@ -73,7 +88,10 @@
       "title": "D Block",
       "stand": {
         "ref": "area:fountain-1",
-        "aside": [-8, -8]
+        "aside": [
+          -9,
+          -8.5
+        ]
       },
       "look": {
         "ref": "entry:D/main"
@@ -86,7 +104,10 @@
       "title": "Library",
       "stand": {
         "ref": "entry:E/main",
-        "aside": [-14, 8]
+        "aside": [
+          -14,
+          7
+        ]
       },
       "look": {
         "ref": "entry:E/main"
@@ -99,7 +120,10 @@
       "title": "B Block",
       "stand": {
         "ref": "entry:B/main",
-        "aside": [-8, 14]
+        "aside": [
+          -8,
+          14
+        ]
       },
       "look": {
         "ref": "entry:B/main"
@@ -112,7 +136,10 @@
       "title": "F Block over its ground",
       "stand": {
         "ref": "area:cricket-ground",
-        "aside": [-5, 10]
+        "aside": [
+          -5,
+          10
+        ]
       },
       "look": {
         "ref": "entry:F/main"
@@ -125,7 +152,10 @@
       "title": "Gate-5 from inside",
       "stand": {
         "ref": "gate:G5",
-        "aside": [4, 18]
+        "aside": [
+          4,
+          18
+        ]
       },
       "look": {
         "ref": "gate:G5"
@@ -138,7 +168,10 @@
       "title": "Gate-3",
       "stand": {
         "ref": "gate:G3",
-        "aside": [-16, 4]
+        "aside": [
+          -16,
+          4
+        ]
       },
       "look": {
         "ref": "gate:G3"
@@ -151,7 +184,10 @@
       "title": "Badminton courts",
       "stand": {
         "ref": "area:badminton",
-        "aside": [13, -4]
+        "aside": [
+          15,
+          -1.5
+        ]
       },
       "look": {
         "ref": "area:badminton"
@@ -164,7 +200,10 @@
       "title": "Basketball court",
       "stand": {
         "ref": "area:basketball",
-        "aside": [14, -14]
+        "aside": [
+          14,
+          -14
+        ]
       },
       "look": {
         "ref": "area:basketball"
@@ -177,7 +216,10 @@
       "title": "Book shop",
       "stand": {
         "ref": "area:book-photocopy",
-        "aside": [-10, -6]
+        "aside": [
+          -4.5,
+          -7
+        ]
       },
       "look": {
         "ref": "area:book-photocopy"
@@ -190,7 +232,10 @@
       "title": "Corner shop at Gate-5",
       "stand": {
         "ref": "area:fresh-friez",
-        "aside": [8, 8]
+        "aside": [
+          8,
+          8
+        ]
       },
       "look": {
         "ref": "area:fresh-friez"

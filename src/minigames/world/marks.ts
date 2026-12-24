@@ -15,17 +15,20 @@ const glow = (color: number, opacity: number, fragment: string) =>
       uClock: { value: 0 },
     },
     vertexShader: /* glsl */ `
-varying vec2 vAt;
+varying vec2 vAt; varying float vFace; varying float vFar;
 void main(){
   vAt = uv;
   vec4 p = vec4(position, 1.0);
   #ifdef USE_INSTANCING
     p = instanceMatrix * p;
   #endif
-  gl_Position = projectionMatrix * modelViewMatrix * p;
+  vec4 eye = modelViewMatrix * p;
+  vFar = length(eye.xyz);
+  vFace = abs(dot(normalize(normalMatrix * normal).xz, normalize(eye.xz)));
+  gl_Position = projectionMatrix * eye;
 }`,
     fragmentShader: /* glsl */ `
-uniform vec3 uColor; uniform float uOpacity; uniform float uClock; varying vec2 vAt;
+uniform vec3 uColor; uniform float uOpacity; uniform float uClock; varying vec2 vAt; varying float vFace; varying float vFar;
 void main(){
   float a;
   ${fragment}
@@ -38,8 +41,9 @@ void main(){
 const RING = /* glsl */ `
   float r = length(vAt - 0.5) * 2.0;
   a = smoothstep(0.78, 0.9, r) * smoothstep(1.0, 0.95, r) + 0.16 * smoothstep(1.0, 0.2, r) * (0.75 + 0.25 * sin(uClock * 2.4));`;
+/** Soft at its sides, and gone for somebody who comes close or stands in it. */
 const COLUMN = /* glsl */ `
-  a = pow(1.0 - vAt.y, 2.2) * (0.72 + 0.28 * sin(vAt.y * 26.0 - uClock * 3.0));`;
+  a = smoothstep(0.05, 0.85, vFace) * smoothstep(3.0, 9.0, vFar) * pow(1.0 - vAt.y, 2.2) * (0.72 + 0.28 * sin(vAt.y * 26.0 - uClock * 3.0));`;
 /** A chevron: two bars that meet in front. */
 const ARROW = /* glsl */ `
   float side = abs(vAt.x - 0.5), y = vAt.y - 0.75 + side * 1.1;

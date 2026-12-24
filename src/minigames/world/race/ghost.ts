@@ -56,14 +56,14 @@ export class Ghost {
     parent.add(this.rig.group);
   }
   /** The person's own cloth is shared with others: only this copy changes. */
+  private readonly wear = (o: Object3D) => {
+    const mesh = o as Mesh;
+    if (!mesh.isMesh || mesh.material === this.material) return;
+    mesh.material = this.material;
+    mesh.castShadow = false;
+  };
   private dress() {
-    this.rig.group.traverse((o) => {
-      const mesh = o as Mesh;
-      if (mesh.isMesh && mesh.material !== this.material) {
-        mesh.material = this.material;
-        mesh.castShadow = false;
-      }
-    });
+    this.rig.group.traverse(this.wear);
   }
   update(at: Vec3, yaw: number, speed: number, dt: number) {
     const { group } = this.rig;

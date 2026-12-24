@@ -20,14 +20,14 @@ export interface RoundPlan {
   sight: number;
 }
 export const ROUNDS: readonly RoundPlan[] = [
-  { others: 1, near: 38, far: 60, limit: 120, sight: 42 },
-  { others: 3, near: 55, far: 85, limit: 150, sight: 36, strolls: 32 },
+  { others: 1, near: 38, far: 60, limit: 120, sight: 30 },
+  { others: 3, near: 55, far: 85, limit: 150, sight: 24, strolls: 32 },
   {
     others: 4,
     near: 70,
     far: 110,
     limit: 180,
-    sight: 30,
+    sight: 19,
     strolls: 24,
     copycat: true,
   },

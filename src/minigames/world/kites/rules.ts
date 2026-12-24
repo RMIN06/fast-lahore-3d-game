@@ -32,7 +32,7 @@ export interface Hands {
 }
 export const REST: Hands = { turn: 0, pull: false, give: false };
 
-export const LINE = { least: 24, most: 95 } as const;
+export const LINE = { least: 24, most: 78 } as const;
 /** Below this height a kite touches the ground (m). */
 export const GROUND = 2.5;
 /** Seconds a line stands too much pull. */
@@ -150,9 +150,14 @@ export function crossing(
   return t > 0.12 && t <= 1 && u > 0.12 && u <= 1 ? { a: t, b: u } : undefined;
 }
 
-/** How much a line saws (share of the other line per second). */
+/**
+ * How much a line saws (share of the other line per second): one that runs, and
+ * better a tight one. But a tight line also parts sooner (`saw`): both ways of
+ * fighting, pulling and giving, can win.
+ */
 export const bite = (k: Kite) =>
-  0.03 + 0.031 * (Math.abs(k.run) + 0.32 * Math.hypot(k.vs, k.vu));
+  (0.03 + 0.031 * (Math.abs(k.run) + 0.32 * Math.hypot(k.vs, k.vu))) *
+  (0.45 + 0.7 * k.tension);
 /** Lines that touch wear each other down; a tight line parts sooner. */
 export function saw(a: Kite, b: Kite, dt: number, edgeA = 1, edgeB = 1): void {
   a.health = Math.max(
@@ -183,10 +188,10 @@ export interface Rival {
 export const RIVALS: readonly Rival[] = [
   {
     name: 'Bunty',
-    turn: 0.55,
-    fierce: 0.25,
-    edge: 0.8,
-    think: 0.8,
+    turn: 0.5,
+    fierce: 0.12,
+    edge: 0.55,
+    think: 0.9,
     calm: 9,
     boast: 'My first Basant! Go easy, haan?',
     beaten: 'Arre! That was my favourite kite!',
@@ -194,8 +199,8 @@ export const RIVALS: readonly Rival[] = [
   {
     name: 'Mehru',
     turn: 0.8,
-    fierce: 0.55,
-    edge: 0.95,
+    fierce: 0.3,
+    edge: 0.7,
     think: 0.45,
     calm: 6,
     boast: 'I have cut five today. You are six.',
@@ -204,8 +209,8 @@ export const RIVALS: readonly Rival[] = [
   {
     name: 'Ustad Kaka',
     turn: 1.05,
-    fierce: 0.82,
-    edge: 1.05,
+    fierce: 0.5,
+    edge: 0.8,
     think: 0.22,
     calm: 4,
     boast: 'Forty years of Basant, beta. Come.',
@@ -227,6 +232,8 @@ export const newMind = (r: Rival): Mind => ({
   attack: 0,
 });
 
+/** One attack lasts this long (s). */
+const ATTACK_S = 8;
 /** What a rival does: hover on the own side, then sweep over the player's line. */
 export function decide(
   r: Rival,
@@ -256,8 +263,8 @@ export function decide(
   }
   const away = Math.sign(ownHand - otherHand) || 1;
   if (mind.calm <= 0 && mind.attack <= 0) {
-    mind.attack = 4.5;
-    mind.calm = 4.5 + r.calm * (0.6 + 0.8 * random());
+    mind.attack = ATTACK_S;
+    mind.calm = ATTACK_S + r.calm * (0.6 + 0.8 * random());
   }
   const [ox, oy] = flat(otherHand, other),
     [x, y] = flat(ownHand, own);
@@ -275,7 +282,10 @@ export function decide(
     own.tension < 0.88 &&
     !(low && Math.cos(own.nose) < 0);
   if (low && Math.abs(own.nose) < 0.8) h.pull = own.tension < 0.9;
-  h.give = !h.pull && own.line < 34 && !low && random() < 0.5;
+  // Pulling shortens the line: whoever wants to get there needs enough of it.
+  const reach = Math.hypot(gx - ownHand, gy) + 3;
+  h.give = own.line < Math.min(reach, LINE.most) && !low;
+  if (h.give) h.pull = false;
   return h;
 }
 

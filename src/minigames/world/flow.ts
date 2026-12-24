@@ -70,6 +70,10 @@ export abstract class WorldGame implements Session {
 
   protected pretend(conditions: Conditions) {
     this.undo.push(pretendNow(conditions));
+    if (conditions.minutes === undefined) return;
+    const page = globalThis.document?.documentElement;
+    page?.classList.add('other-hour');
+    this.undo.push(() => page?.classList.remove('other-hour'));
   }
   /** Another view (first or third person) for the game, and the old one after it. */
   protected view(mode: 'first' | 'third') {

@@ -87,20 +87,25 @@ describe('a duel', () => {
     for (let i = 0; i < 90; i += 1) saw(a, b, 1 / 60);
     expect(b.health).toBeLessThan(a.health - 0.15);
   });
-  const duel = (rival: number, seed: number, active: boolean) => {
+  const duel = (rival: number, seed: number, active: boolean | 'spool') => {
     const r = RIVALS[rival]!;
     const random = rng(seed);
     const me = newKite(0),
       he = newKite(0.1, 0.7);
     const mind = newMind(r);
+    let pull = false;
     for (let t = 0; t < 180; t += 1 / 30) {
       const wind = windAt(t);
       const touch = Boolean(crossing(0, me, 14, he));
       // The player: simply pulls and gives in turn while the lines touch.
+      pull =
+        me.line > LINE.most - 2 || (pull && me.line > 42 && me.tension < 0.88);
       const mine: Hands =
-        active && touch
-          ? { turn: 0, pull: me.tension < 0.8, give: me.tension >= 0.8 }
-          : REST;
+        active === 'spool' && touch
+          ? { turn: 0, pull, give: !pull }
+          : active && touch
+            ? { turn: 0, pull: me.tension < 0.8, give: me.tension >= 0.8 }
+            : REST;
       if (fly(me, mine, wind, 1 / 30)) return 'lost';
       const h = decide(r, mind, he, 14, me, 0, touch, 1 / 30, random);
       if (fly(he, h, wind, 1 / 30, r.turn)) return 'crashed';
@@ -124,6 +129,14 @@ describe('a duel', () => {
     });
     expect(wins[0]).toBeGreaterThan(8);
     expect(wins[0]! + wins[1]!).toBeGreaterThan(2 * wins[2]!);
+    // Somebody who gives the whole spool and then pulls beats even the best.
+    const clever = Array.from({ length: 12 }, (_, i) =>
+      duel(2, i + 1, 'spool'),
+    );
+    expect(
+      clever.filter((e) => e === 'won').length,
+      String(clever),
+    ).toBeGreaterThan(9);
     // Whoever only watches loses against the best.
     const idle = Array.from({ length: 12 }, (_, i) => duel(2, i + 1, false));
     expect(idle.filter((e) => e === 'lost').length).toBeGreaterThan(8);

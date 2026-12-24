@@ -7,7 +7,10 @@
       "label": "Gate-5 to C Block",
       "from": {
         "ref": "gate:G5",
-        "aside": [2, 4]
+        "aside": [
+          2,
+          4
+        ]
       },
       "to": {
         "ref": "entry:C/main"
@@ -72,7 +75,10 @@
       "stops": [
         {
           "ref": "gate:G5",
-          "aside": [2, 4]
+          "aside": [
+            2,
+            4
+          ]
         },
         {
           "ref": "entry:F/main"
@@ -85,7 +91,10 @@
       "stops": [
         {
           "ref": "gate:G5",
-          "aside": [2, 4]
+          "aside": [
+            2,
+            4
+          ]
         },
         {
           "ref": "entry:C/main"
@@ -98,7 +107,10 @@
         },
         {
           "ref": "gate:G5",
-          "aside": [2, 4]
+          "aside": [
+            2,
+            4
+          ]
         }
       ]
     },
@@ -108,7 +120,10 @@
       "stops": [
         {
           "ref": "gate:G3",
-          "aside": [-6, 2]
+          "aside": [
+            -6,
+            2
+          ]
         },
         {
           "ref": "entry:E/main"
@@ -122,13 +137,19 @@
   "night": {
     "start": {
       "ref": "gate:G5",
-      "aside": [2, 4]
+      "aside": [
+        2,
+        4
+      ]
     },
     "breakers": [
       {
         "at": {
           "ref": "entry:A/gate-side",
-          "aside": [-3, -4]
+          "aside": [
+            -6.5,
+            -4
+          ]
         },
         "faces": {
           "ref": "gate:G5"
@@ -138,7 +159,10 @@
       {
         "at": {
           "ref": "entry:C/main",
-          "aside": [3, -4]
+          "aside": [
+            1.5,
+            -3.5
+          ]
         },
         "faces": {
           "ref": "area:lawns-central"
@@ -148,7 +172,10 @@
       {
         "at": {
           "ref": "entry:D/main",
-          "aside": [-3, -4]
+          "aside": [
+            -3.5,
+            -8.5
+          ]
         },
         "faces": {
           "ref": "area:lawns-central"
@@ -158,7 +185,10 @@
       {
         "at": {
           "ref": "entry:E/main",
-          "aside": [-4, 3]
+          "aside": [
+            -2,
+            3
+          ]
         },
         "faces": {
           "ref": "area:lawns-central"

@@ -15,17 +15,17 @@
   margin: 0;
 }
 .world-hud kbd {
-  display: inline-block;
-  min-width: 1.7em;
-  padding: 2px 7px;
-  border: 1px solid #ffffff3d;
-  border-radius: 5px;
-  background: #ffffff1a;
-  font: 600 13px/1.35 var(--sign, sans-serif);
-  text-align: center;
+  white-space: nowrap; /* the keys themselves look like everywhere (styles.css) */
 }
 .playing-world :is(.hud-location, .hud-task) {
   display: none;
+}
+/* The game shows another hour than the clock. */
+.other-hour .hud-time {
+  visibility: hidden;
+}
+.other-hour .world-plate {
+  top: 20px;
 }
 
 .world-plate {
@@ -199,6 +199,7 @@
   line-height: 1.35;
 }
 .world-captions b {
+  white-space: nowrap;
   color: var(--glaze-light, #7fe3e0);
 }
 .world-captions em {
