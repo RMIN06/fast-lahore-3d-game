@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { forceAct, startNewGame, teleport } from './helpers';
+import { startNewGame, teleport } from './helpers';
 
 // Lunch time in the F-Block cafe: guests drink tea and eat by themselves, the
 // pack comes only when somebody does. The second test takes a picture of every
@@ -104,71 +104,82 @@ test('Cafe: a picture of every style', async ({ page }) => {
   test.skip(!process.env.PICTURES, 'only when pictures are wanted');
   test.setTimeout(420_000);
   await lunch(page);
-  await page.waitForTimeout(3000);
-  /** Stops the clock of the day, so that nobody leaves; frames go on. */
-  await page.evaluate(async () => {
-    const path = '/src/state/clock-store.ts';
-    const { gameClock } = (await import(/* @vite-ignore */ path)) as {
-      gameClock: { paused: boolean };
-    };
-    gameClock.paused = true;
-  });
+  await expect
+    .poll(async () => new Set(await cafeActs(page)).size, { timeout: 60_000 })
+    .toBeGreaterThan(3);
   await page.addStyleTag({
     content:
       'body * { visibility: hidden !important; } body canvas { visibility: visible !important; }',
   });
   for (const [act, second, stands] of CLOSE) {
-    const id = await forceAct(
-      page,
-      { act: act as `${string}.${string}`, in: 0.6, eyes: null },
-      stands ? 'idle' : 'sit',
-    );
-    const at = (time: number) =>
-      page.waitForFunction(
-        ([who, t]) => {
-          const w = window as unknown as { __since?: Record<string, number> };
-          w.__since ??= {};
-          const p = window.__acts!.people().find((q) => q.id === who);
-          if (!p?.act) return false;
-          w.__since[who] ??= performance.now();
-          return performance.now() - w.__since[who] > t * 1000;
-        },
-        [id, time] as const,
-        { polling: 'raf' },
-      );
-    // From the front, a little to the side, the way a friend at the table sees it.
-    await page.evaluate(
-      async ([who, up]) => {
-        const path = '/src/dev/room-start.ts';
-        const { useRoomShot } = (await import(/* @vite-ignore */ path)) as {
+    // Somebody who really eats here, held still at one second of the act.
+    const id = await page.evaluate(
+      async ([wanted, time, up]) => {
+        const load = (path: string) => import(/* @vite-ignore */ path);
+        const { forcedActs, actClock } = (await load(
+          '/src/state/acts-store.ts',
+        )) as {
+          forcedActs: Map<string, { act: string; start: number; eyes: null }>;
+          actClock: { now: number };
+        };
+        const { useRoomShot } = (await load('/src/dev/room-start.ts')) as {
           useRoomShot: { setState: (s: unknown) => void };
         };
-        const p = window.__acts!.people().find((q) => q.id === who)!;
+        const { gameClock } = (await load('/src/state/clock-store.ts')) as {
+          gameClock: { paused: boolean };
+        };
+        gameClock.paused = true;
+        const w = window as unknown as { __guest?: string; __hold?: number };
+        const all = window.__acts!.people();
+        const eats = (p: { act?: string | undefined; state: string }) =>
+          p.state === 'sit' && p.act?.startsWith('cafe.');
+        const guest =
+          all.find((p) => eats(p) && p.act === wanted) ??
+          all.find((p) => p.id === w.__guest) ??
+          all.find((p) => eats(p) && !/share|fries/.test(p.act!));
+        w.__guest ??= guest?.id;
+        const p =
+          up > 1.1 ? all.find((q) => q.state === 'idle')! : (guest ?? all[0]!);
+        const wish = { act: wanted, start: actClock.now - time, eyes: null };
+        forcedActs.set(p.id, wish);
+        cancelAnimationFrame(w.__hold ?? 0);
+        const hold = () => {
+          wish.start = actClock.now - time;
+          w.__hold = requestAnimationFrame(hold);
+        };
+        hold();
         const [x, y, z] = p.position;
-        const a = p.yaw + 0.62;
-        const d = 1.25;
+        const a = p.yaw - 0.5;
+        const d = 1.15;
         useRoomShot.setState({
           shot: {
-            eye: [x - Math.sin(a) * d, y + up + 0.22, z - Math.cos(a) * d],
+            eye: [x - Math.sin(a) * d, y + up + 0.2, z - Math.cos(a) * d],
             look: [
               x - Math.sin(p.yaw) * 0.25,
-              y + up - 0.05,
+              y + up - 0.13,
               z - Math.cos(p.yaw) * 0.25,
             ],
-            fov: 48,
+            fov: 52,
             solo: false,
           },
         });
+        return p.id;
       },
-      [id, stands ? 1.3 : 1] as const,
+      [act, second, stands ? 1.3 : 1] as const,
     );
-    await at(Math.max(0.3, second - 0.3));
+    await page.waitForFunction(
+      ([who, wanted]) =>
+        window.__acts!.people().find((q) => q.id === who)?.act === wanted,
+      [id, act] as const,
+      { timeout: 20_000 },
+    );
+    await page.waitForTimeout(1500);
     await page.screenshot({
       path: `${folder}/${act.replace('.', '-')}.jpg`,
       type: 'jpeg',
+      quality: 90,
     });
     await page.evaluate(() => window.__acts!.release());
-    await page.waitForTimeout(500);
   }
 });
 
@@ -178,35 +189,69 @@ test('Cafe: frames per second without and with tea and food', async ({
   test.skip(!process.env.PICTURES, 'only when numbers are wanted');
   test.setTimeout(420_000);
   await lunch(page);
-  const pickers = (on: boolean) =>
-    page.evaluate(async (wanted) => {
-      const path = '/src/systems/acts/index.ts';
-      const { PICKERS } = (await import(/* @vite-ignore */ path)) as {
-        PICKERS: (readonly [string, unknown])[];
+  await expect
+    .poll(async () => (await cafeActs(page)).length, { timeout: 60_000 })
+    .toBeGreaterThan(5);
+  /** The same guests on the same chairs; only one part of the work is left out. */
+  const leaveOut = (part: string) =>
+    page.evaluate(async (off) => {
+      const load = (path: string) => import(/* @vite-ignore */ path);
+      type Class = { prototype: Record<string, (...a: unknown[]) => unknown> };
+      const { HeldThings } = (await load('/src/realism/held/index.ts')) as {
+        HeldThings: Class;
       };
-      const w = window as unknown as { __cafe?: readonly [string, unknown] };
-      const i = PICKERS.findIndex(([name]) => name === 'cafe');
-      if (i >= 0) [w.__cafe] = PICKERS.splice(i, 1);
-      if (wanted) PICKERS.push(w.__cafe!);
-    }, on);
-  // A new day brings new guests, who have nothing on their tables yet.
-  for (const [day, on] of [
-    ['Tue', false],
-    ['Wed', true],
-    ['Thu', false],
-    ['Mon', true],
-  ] as const) {
-    await pickers(on);
-    await setTime(page, day);
-    await page.waitForTimeout(9000);
-    const n = await page.evaluate(
-      () => window.__acts!.people().filter((p) => p.state === 'sit').length,
+      const { ActNoises } = (await load('/src/realism/acts/noises.ts')) as {
+        ActNoises: Class;
+      };
+      const { PICKERS } = (await load('/src/systems/acts/index.ts')) as {
+        PICKERS: [string, unknown][];
+      };
+      const w = window as unknown as {
+        __parts?: { add: () => void; hear: () => void; cafe: unknown };
+      };
+      const row = PICKERS.find(([name]) => name === 'cafe')!;
+      w.__parts ??= {
+        add: HeldThings.prototype.add as () => void,
+        hear: ActNoises.prototype.hear as () => void,
+        cafe: row[1],
+      };
+      const none = () => undefined;
+      HeldThings.prototype.add = /things|all/.test(off) ? none : w.__parts.add;
+      ActNoises.prototype.hear = /sounds|all/.test(off) ? none : w.__parts.hear;
+      row[1] = /acts|all/.test(off) ? none : w.__parts.cafe;
+    }, part);
+  const cdp = await page.context().newCDPSession(page);
+  for (const part of ['all', '', 'things', 'sounds', 'acts', 'all', '']) {
+    await leaveOut(part);
+    await page.waitForTimeout(4000);
+    const { fps, slow } = await frames(page, 7);
+    const calls = await page.evaluate(
+      () => document.body.innerText.match(/Draw calls\s+(\d+)/)?.[1],
     );
-    const { fps, slow } = await frames(page, 8);
     test.info().annotations.push({
       type: 'fps',
-      description: `${day} ${on ? 'with' : 'without'}: ${fps} fps, ${slow} slow frames, ${n} sitting, ${(await cafeActs(page)).length} act`,
+      description: `without ${part || 'nothing'}: ${fps} fps, ${slow} slow frames, ${calls} calls, ${(await cafeActs(page)).length} act`,
     });
     console.log(test.info().annotations.at(-1)!.description);
   }
+  await cdp.send('Profiler.enable');
+  await cdp.send('Profiler.start');
+  await page.waitForTimeout(6000);
+  const { profile } = await cdp.send('Profiler.stop');
+  const each = new Map<number, number>();
+  profile.samples!.forEach((id, i) =>
+    each.set(id, (each.get(id) ?? 0) + profile.timeDeltas![i]!),
+  );
+  const own = new Map<string, number>();
+  for (const { id, callFrame: f } of profile.nodes) {
+    const name = `${f.functionName} ${f.url.split('/').pop()!.split('?')[0]}:${f.lineNumber}`;
+    own.set(name, (own.get(name) ?? 0) + (each.get(id) ?? 0) / 6000);
+  }
+  console.log(
+    [...own]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 28)
+      .map(([name, ms]) => `${ms.toFixed(1)} ms/s ${name}`)
+      .join('\n'),
+  );
 });

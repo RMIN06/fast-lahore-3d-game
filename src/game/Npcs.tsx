@@ -107,6 +107,9 @@ interface Shown {
   since: number;
   /** What stands on the table before them. */
   spread: readonly HeldSpec[] | undefined;
+  /** Floor under their chair (m), and how far they are let down to it by now. */
+  floor: number | undefined;
+  drop: number | undefined;
   /** Turned away from where the plan says. */
   turned: boolean;
   /** Where the wish wants them to look. */
@@ -387,6 +390,8 @@ export function Npcs() {
             wish: undefined,
             since: t.clock,
             spread: undefined,
+            floor: undefined,
+            drop: undefined,
             turned: false,
             eyes: new Vector3(),
           };
@@ -447,6 +452,7 @@ export function Npcs() {
           s.since = t.clock;
         s.wish = wish;
         s.spread = chair && spreadOf(npc, wish?.act);
+        s.floor = chair?.position[1];
         if (wish?.eyes) s.eyes.fromArray(wish.eyes);
       });
     }
@@ -480,7 +486,13 @@ export function Npcs() {
       if (s.turned)
         turn = Math.min(Math.max(turn, -TURN_SPEED * dt), TURN_SPEED * dt);
       s.yaw += turn;
-      s.rig.group.position.set(p[0], p[1], p[2]);
+      // The walking mesh lies up to 10 cm above the floor; whoever sits on a chair
+      // must not, or plates and hands hang over the table.
+      const down = sits && s.floor !== undefined ? s.floor - p[1] : 0;
+      const drop = Math.abs(down) < 0.3 ? down : 0;
+      s.drop ??= drop;
+      s.drop += (drop - s.drop) * Math.min(1, dt * 6);
+      s.rig.group.position.set(p[0], p[1] + s.drop, p[2]);
       s.rig.group.rotation.y = s.yaw;
       // A glance when the player comes close, not a stare.
       const close =
