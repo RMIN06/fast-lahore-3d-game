@@ -56,7 +56,8 @@ test('carrom and chai rush', async ({ page }) => {
   const errors = await begin(page);
   await goToPlace(page, 'space:A-G-STUDENTCENTRE');
   await play(page, 'carrom', 'easy');
-  await expect.poll(() => part(page, 0)).toBe('aim');
+  // A toss decides who begins; the computer may flick first, and again if it pockets.
+  await expect.poll(() => part(page, 0), { timeout: 90_000 }).toBe('aim');
   await page.keyboard.down('Space');
   await page.waitForTimeout(700);
   await page.keyboard.up('Space');
