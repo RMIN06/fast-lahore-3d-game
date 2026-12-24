@@ -952,7 +952,7 @@ export class Cricket implements Session {
           this.barAt = s.error;
           this.word =
             s.fit === 'wrong' && s.grade !== 'perfect'
-              ? `${timingWord(s)} · a ${s.shot} does not suit this ball`
+              ? `${timingWord(s)} · ${s.shot}: not the shot for this ball`
               : `${timingWord(s)} · ${s.shot}`;
         }
         break;
