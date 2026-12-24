@@ -630,7 +630,10 @@ export function PlayerRig() {
     // must not start something else on top of its result.
     const { last } = useMiniGameStore.getState();
     if (last !== played.current.last)
-      played.current = { last, until: last ? performance.now() + 1500 : 0 };
+      played.current = {
+        last,
+        until: last?.finished ? performance.now() + 1500 : 0,
+      };
     if (!game && performance.now() < played.current.until)
       input.consume('interact');
     if (!game && current !== 'free' && input.consume('interact')) {
