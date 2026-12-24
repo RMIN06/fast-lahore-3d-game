@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import minigamesJson from '../../data/minigames.json';
 import { InputState } from '../systems/input-map';
 import type { Rapier, World } from '../systems/physics';
+import type { Pace } from '../systems/player-controller';
 import { matchesRoom, validateMinigames } from '../minigames/data';
 import { MINIGAMES } from '../minigames/registry';
 import type { LeakReport } from '../minigames/runner';
@@ -120,6 +121,8 @@ interface MiniGameState {
     mode: string;
     freeMovement: boolean;
     ownsCamera: boolean;
+    /** Speeds of the player in this game, if it has its own. */
+    pace?: Pace | undefined;
   };
   hud?: MiniGameHud;
   /** Last finished or exited game. */
