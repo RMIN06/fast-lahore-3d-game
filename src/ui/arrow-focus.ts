@@ -68,7 +68,9 @@ export function wrapBox(
     direction === 'down'
       ? Math.min(...boxes.map((b) => b.top)) - 1
       : Math.max(...boxes.map((b) => b.bottom)) + 1;
-  return nextBox({ ...from, top: edge, bottom: edge }, boxes, direction);
+  // Not `{ ...from }`: a DOMRect's sides are getters, which that leaves out.
+  const { left, right } = from;
+  return nextBox({ left, right, top: edge, bottom: edge }, boxes, direction);
 }
 
 // ---------------------------------------------------------------- the page
@@ -124,8 +126,12 @@ const scrolls = (el: Element) =>
   el.scrollHeight > el.clientHeight + 1 &&
   /auto|scroll/.test(getComputedStyle(el).overflowY);
 
-/** The scrolling part of the panel an element is in. */
+/** "Back" stays at the lower edge while the list scrolls behind it. */
+const pinned = (el: Element) => getComputedStyle(el).position === 'sticky';
+
+/** The scrolling part of the panel an element moves with. */
 function scrollerOf(el: Element, panel: Element): Element | undefined {
+  if (pinned(el)) return undefined;
   for (let at: Element | null = el; at; at = at.parentElement) {
     if (scrolls(at)) return at;
     if (at === panel) return undefined;
@@ -150,7 +156,7 @@ const shows = (box: Box, view: Box) => {
 
 function focus(el: HTMLElement) {
   el.focus({ preventScroll: true });
-  el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (!pinned(el)) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 /** Where the arrows begin when nothing in the panel has the focus. */
@@ -176,7 +182,11 @@ function begin(
 }
 
 /** Moves the focus or scrolls; false when there is nothing to do that way. */
-function go(panel: HTMLElement, direction: Direction): boolean {
+function go(
+  panel: HTMLElement,
+  direction: Direction,
+  repeat: boolean,
+): boolean {
   const all = stops(panel);
   const now = document.activeElement as HTMLElement | null;
   const scrollers = [
@@ -185,8 +195,10 @@ function go(panel: HTMLElement, direction: Direction): boolean {
   ].filter(scrolls);
   const scroll = (el: Element | undefined) => {
     if (!el || !canScroll(el, direction)) return false;
+    const before = el.scrollTop;
     el.scrollTop += direction === 'down' ? STEP : -STEP;
-    return true;
+    // The last few pixels are no step of their own.
+    return Math.abs(el.scrollTop - before) > STEP / 4;
   };
 
   if (!now || now === panel || !panel.contains(now)) {
@@ -247,13 +259,17 @@ function go(panel: HTMLElement, direction: Direction): boolean {
   }
   if (!vertical) return false;
   if (scrollers.some(scroll)) return true;
-  // A short menu goes round.
-  if (scrollers.length || !others.length) return false;
+  // At the end it goes round, but not while the key is held down.
+  if (repeat) return false;
+  const rows = others.filter((el) => {
+    const { top, bottom } = el.getBoundingClientRect();
+    return bottom <= box.top || top >= box.bottom;
+  });
   const round =
-    others[
+    rows[
       wrapBox(
         box,
-        others.map((el) => el.getBoundingClientRect()),
+        rows.map((el) => el.getBoundingClientRect()),
         direction,
       )
     ];
@@ -319,7 +335,7 @@ export function listenForArrows(): () => void {
       return;
     }
     held = event.code;
-    const done = go(panel, direction);
+    const done = go(panel, direction, event.repeat);
     // The title pages may scroll as a page; in the game nothing behind moves.
     if (done || panel.getAttribute('role') === 'dialog') event.preventDefault();
   };

@@ -50,9 +50,10 @@ test('registration: fields keep their arrows, buttons and choices use them', asy
   await press(page, 'ArrowDown');
   expect(await focused(page)).toBe('New game');
   await press(page, 'ArrowDown');
-  expect(await focused(page)).toBe('Settings');
-  await press(page, 'ArrowRight');
+  // The middle one of the three below the wide button.
   expect(await focused(page)).toBe('Controls');
+  await press(page, 'ArrowRight');
+  expect(await focused(page)).toBe('Credits');
   await press(page, 'ArrowUp', 'Enter');
   await expect(page.getByRole('heading', { name: 'Register' })).toBeVisible();
 
@@ -78,8 +79,8 @@ test('registration: fields keep their arrows, buttons and choices use them', asy
   await page.getByRole('radio', { name: 'Skin tone 1' }).focus();
   await press(page, 'ArrowRight', 'ArrowRight', 'Enter');
   await expect(page.getByRole('radio', { name: 'Skin tone 3' })).toBeChecked();
-  await press(page, 'ArrowDown');
-  expect(await focused(page)).toMatch(/^Outfit colour/);
+  await press(page, 'ArrowRight', 'ArrowRight'); // on to the colours beside
+  expect(await focused(page)).toBe('Outfit colour 1');
   // Enter on a choice chooses it; it does not send the form.
   await page.getByRole('radio', { name: 'Fast day' }).focus();
   await press(page, 'Enter');
@@ -130,6 +131,7 @@ test('walking, turning, menus, the phone and talks', async ({ page }) => {
     expect(await focused(page)).toBe('Resume');
     await press(page, 'ArrowUp');
     expect(await focused(page)).toBe('Exit to title');
+    await page.screenshot({ path: 'test-results/controls-pause.png' });
     await press(page, 'ArrowDown', 'ArrowDown', 'ArrowDown');
     expect(await focused(page)).toBe('Settings');
     await press(page, 'Enter');
@@ -141,7 +143,10 @@ test('walking, turning, menus, the phone and talks', async ({ page }) => {
       await press(page, 'ArrowDown');
     }
     await expect(turn).toBeFocused();
-    await expect(turn).toBeInViewport();
+    // In sight, not behind "Back", which stays at the lower edge.
+    const at = (await turn.boundingBox())!;
+    const back = settings.getByRole('button', { name: 'Back' });
+    expect(at.y + at.height).toBeLessThan((await back.boundingBox())!.y);
     await press(page, 'Enter');
     await expect(turn).toBeChecked();
     const volume = settings.getByRole('slider', {
@@ -361,6 +366,10 @@ test('sports and chess: arrows play the game', async ({ page }) => {
 
   await test.step('chess', async () => {
     await play('space:A-G-STUDENTCENTRE', 'chess', 'easy');
+    // The development overlay lies over the panel in this small window.
+    await page.addStyleTag({
+      content: '.dev-overlay { pointer-events: none; opacity: 0; }',
+    });
     await page.getByTestId('mg-option-1').click(); // White
     await page.waitForTimeout(1500);
     const say = page.locator('.board-panel [aria-live]');

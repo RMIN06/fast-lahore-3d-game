@@ -322,7 +322,10 @@ input[type='range']::-moz-range-thumb {
       rotateY(38deg);
   }
 }
-/* Long lists scroll behind the way back. */
+/* Long lists scroll behind the way back; the focus never hides there. */
+.panel:has(> button:last-child) {
+  scroll-padding-bottom: 60px;
+}
 .panel > button:last-child {
   position: sticky;
   bottom: -10px;

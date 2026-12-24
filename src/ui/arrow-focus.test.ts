@@ -45,3 +45,25 @@ test('a tilted phone: neighbours that overlap a little still count', () => {
   expect(nextBox(a, [b, c], 'right')).toBe(0);
   expect(nextBox(a, [b, c], 'down')).toBe(1);
 });
+
+test('works with boxes of the page, whose sides are getters', () => {
+  class Rect implements Box {
+    constructor(private readonly at: number) {}
+    get left() {
+      return 0;
+    }
+    get right() {
+      return 100;
+    }
+    get top() {
+      return this.at;
+    }
+    get bottom() {
+      return this.at + 40;
+    }
+  }
+  const menu = [0, 50, 100].map((top) => new Rect(top));
+  expect(nextBox(menu[0]!, menu, 'down')).toBe(1);
+  expect(wrapBox(menu[0]!, menu, 'up')).toBe(2);
+  expect(wrapBox(menu[2]!, menu, 'down')).toBe(0);
+});
