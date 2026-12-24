@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import json from '../../../data/stories/farewell.json';
+import { AFTER_MAGHRIB } from '../../systems/prayer-times';
 import { personSchema, placeSchema } from '../kit/schema';
 
 const text = z.string().min(1);
@@ -41,11 +42,13 @@ export const farewellSchema = z.strictObject({
     )
     .length(5),
   picture: z.strictObject({ count: text, caption: text, look: line, text }),
+  /** Between the picture and the way to the gate everybody prays. */
+  maghrib: z.strictObject({ title: text, text }),
   end: z.strictObject({
     goal: text,
     place: placeSchema,
-    /** Minutes after sunset. */
-    after: z.number().min(0),
+    /** Minutes after sunset: time for Maghrib in between. */
+    after: z.number().min(AFTER_MAGHRIB),
     guard: z.array(line).min(1),
     ask,
   }),

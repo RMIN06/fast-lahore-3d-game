@@ -48,6 +48,7 @@ import type { Interactable } from '../systems/interaction';
 import { SEATING } from '../systems/fixtures';
 import type { Fixture } from '../systems/fixtures';
 import { feetOnMat } from '../systems/npc-prayer';
+import { prayerNotice } from '../systems/prayer-notice';
 import { npcFeet } from '../state/npc-store';
 import { playerMove } from '../state/steps-store';
 import { extras } from '../state/extras-store';
@@ -644,6 +645,8 @@ export function PlayerRig() {
         t.setSeated(undefined);
       } else if (t.focus) {
         const f = t.focus;
+        const elsewhere =
+          f.fixture && prayerNotice(t.engine.world, f.fixture, avatar.body);
         if (f.use) f.use();
         else if (f.type === 'actor') {
           if (!t.engine.talk(f.id)) t.notify(`${f.label}: Not now, please.`);
@@ -659,6 +662,7 @@ export function PlayerRig() {
           t.doors.toggle(f.id);
           sfx('door', f.fixture!.position);
         } else if (t.engine.use(f.fixture!)) t.bump();
+        else if (elsewhere) t.notify(elsewhere);
         else if (SEATING.includes(f.fixture!.kind)) {
           const seatAt: Fixture = f.fixture!;
           s.player.teleport(

@@ -1,5 +1,9 @@
 import { expect, test } from 'vitest';
+import campusJson from '../../data/campus.json';
 import {
+  AFTER_MAGHRIB,
+  atJummah,
+  clearOfMaghrib,
   congregationTimes,
   JUMMAH_BEGINS,
   nextPrayer,
@@ -69,6 +73,32 @@ test('the app names the hours the students keep', () => {
   expect(togetherAt('maghrib', false, 358)).toBe(Maghrib);
   expect(togetherAt('fajr', false, 358)).toBeUndefined();
   expect(togetherAt('isha', false, 358)).toBeUndefined();
+});
+
+test('Jummah is while the gate to the Masjid is open, on Fridays only', () => {
+  const { opens } = campusJson.gates.find((g) => g.id === 'G-MASJID')!;
+  const from = parseTime(opens!.fromTime),
+    to = parseTime(opens!.toTime);
+  for (const [minutes, is] of [
+    [from - 1, false],
+    [from, true],
+    [JUMMAH_BEGINS, true],
+    [to - 1, true],
+    [to, false],
+  ] as const)
+    expect(atJummah(4, minutes)).toBe(is);
+  expect(atJummah(3, JUMMAH_BEGINS)).toBe(false);
+});
+
+test('an evening scene leaves room for Maghrib at every time of the year', () => {
+  for (let day = 1; day <= 366; day += 1) {
+    const { maghrib } = prayerTimes(day);
+    for (let m = 16 * 60; m < 21 * 60; m += 15) {
+      const at = clearOfMaghrib(m, day);
+      expect(at === m || at === maghrib + AFTER_MAGHRIB).toBe(true);
+      expect(at <= maghrib - 5 || at >= maghrib + AFTER_MAGHRIB).toBe(true);
+    }
+  }
 });
 
 test('the next prayer, also after Isha', () => {

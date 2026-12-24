@@ -20,8 +20,11 @@ export const societySchema = z.strictObject({
         motto: text,
         color: z.string().regex(/^#[0-9a-f]{6}$/),
         place: placeSchema,
-        /** Of the event: an hour, or when the sun has gone. */
-        time: z.union([z.literal('dusk'), z.string().regex(/^\d\d:\d\d$/)]),
+        /** Of the event: an hour, or when Maghrib has been prayed. */
+        time: z.union([
+          z.literal('after-maghrib'),
+          z.string().regex(/^\d\d:\d\d$/),
+        ]),
         weather: z.enum(['fair', 'rain']),
         show: z.enum(['planes', 'lamps', 'boats']),
         why: text,

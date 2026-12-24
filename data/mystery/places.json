@@ -260,10 +260,10 @@
       "radius": 4.5,
       "riddles": [
         "A green ring on the finger of the garden,\nwith a palm for a diamond.\nWalk once around it.",
-        "I am a birthday cake of flowers.\nOne small palm is my candle.\nGo around me once and make a wish."
+        "I am a round cake of flowers.\nOne small palm stands in my middle.\nGo around me once, and take your time."
       ],
       "easy": "In the gardens there is one round flower bed with a hedge around it and a low palm in the middle. Walk around it once.",
-      "found": "The wish came true: a number, laid out in small white stones."
+      "found": "Once around, and there it is: a number, laid out in small white stones."
     },
     {
       "id": "way-board",

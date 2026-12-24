@@ -96,7 +96,7 @@
       },
       "hello": "You are the one who looks behind plants, right? I like it. Ask me.",
       "lines": [
-        "It is this place: {area}. I would bet my library card.",
+        "It is this place: {area}. I am quite sure.",
         "I saw something strange there: {area}. Go and look."
       ]
     },

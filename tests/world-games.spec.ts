@@ -268,7 +268,7 @@ test('photo hunt: the same place and view give full points', async ({
   expect(errors).toEqual([]);
 });
 
-test('lost in the fog: three rounds, a wrong shoulder, captions', async ({
+test('lost in the fog: three rounds, a wrong person, captions', async ({
   page,
 }) => {
   test.setTimeout(180_000);

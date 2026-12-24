@@ -463,6 +463,7 @@
       "title": "Jummah at the Masjid",
       "category": "faith",
       "description": "On Fridays the Masjid-side gate opens for Jummah. Walk to the Masjid and join the prayer.",
+      "body": "male",
       "window": { "days": ["Fri"], "from": "12:45", "to": "14:00" },
       "steps": [
         {

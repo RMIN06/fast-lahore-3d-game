@@ -24,7 +24,7 @@ import {
   ROUNDS,
   SHOUT_EVERY_S,
   starsOf,
-  TOUCH,
+  NEAR,
   WRONG_S,
 } from './rules';
 import type { Voice } from './rules';
@@ -76,7 +76,7 @@ interface Caller {
   who: Somebody;
   voice: Voice;
   next: number;
-  /** Tapped already: keeps quiet. */
+  /** Asked already: keeps quiet. */
   known: boolean;
   /** The next sign is a clap, not a call. */
   clap: boolean;
@@ -107,12 +107,12 @@ class FogFriend extends WorldGame {
       steps: [
         'Zain calls "Oye! Idhar!" or claps once, then twice quickly. Listen: this is him.',
         'Left ear, right ear: turn until he is in front. Behind you sounds duller.',
-        'Others call too. Touch the wrong shoulder and you lose 10 seconds.',
+        'Others call too. Ask the wrong person and you lose 10 seconds.',
         'Three rounds: more voices, thicker fog, and Zain does not stand still.',
       ],
       keys: [
         ['Click', 'shout: he answers'],
-        ['E', 'touch a shoulder'],
+        ['E', 'stand close and ask: Zain?'],
         ['1', 'captions with direction'],
       ],
       best: `Headphones help. ${best ? `Your best: ${best} points` : 'No sound? Switch on the captions (1).'}`,
@@ -261,7 +261,7 @@ class FogFriend extends WorldGame {
         if (!c.known && this.ctx.random() < 0.45)
           c.next = Math.min(c.next, ANSWER_S + 1.6 + this.ctx.random() * 1.5);
     }
-    if (input.consume('interact')) this.touch();
+    if (input.consume('interact')) this.ask();
     if (this.used >= plan.limit) {
       this.say('Zain gave up and went for chai. Next round!', 'bad', 2.6);
       playSound('too-bad');
@@ -282,7 +282,7 @@ class FogFriend extends WorldGame {
 
   private nearest(): Caller | undefined {
     let best: Caller | undefined,
-      least = TOUCH;
+      least = NEAR;
     for (const c of this.callers) {
       const d = this.away(c.who.at);
       if (d < least && !c.known) {
@@ -292,7 +292,8 @@ class FogFriend extends WorldGame {
     }
     return best;
   }
-  private touch() {
+  /** Close by, the player says the name; nobody is touched. */
+  private ask() {
     const c = this.nearest();
     if (!c) return;
     c.who.goto(undefined);
@@ -321,7 +322,7 @@ class FogFriend extends WorldGame {
       score: { points: this.total, found: this.found, stars: n },
       details: [
         `${this.total} of 300 points${best && this.total ? ' · your best so far' : ''}`,
-        `${this.wrong} wrong ${this.wrong === 1 ? 'shoulder' : 'shoulders'} in ${clockText(this.t, false)}`,
+        `${this.wrong} wrong ${this.wrong === 1 ? 'person' : 'people'} asked in ${clockText(this.t, false)}`,
       ],
     });
   }
@@ -335,8 +336,8 @@ class FogFriend extends WorldGame {
   }
   protected help() {
     return this.phase === 'play' && this.nearest()
-      ? 'E: touch the shoulder. Is it Zain?'
-      : `Click: shout for Zain · E: touch a shoulder · 1: captions ${this.captions ? 'off' : 'on'} · Esc: leave`;
+      ? 'E: ask "Zain?"'
+      : `Click: shout for Zain · E: ask somebody near you · 1: captions ${this.captions ? 'off' : 'on'} · Esc: leave`;
   }
   protected extra() {
     const friend = this.callers[0];

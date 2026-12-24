@@ -55,7 +55,7 @@ const SHOW = 3;
 const SURE = [
   'Pakka: @',
   '@. Trust me.',
-  "It's @, I swear.",
+  "It's @, I am sure.",
   '@, hundred per cent!',
 ];
 const UNSURE = ['Umm… @?', 'Maybe @?', '@, I think…', 'Shayad @?'];

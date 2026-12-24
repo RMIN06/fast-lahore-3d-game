@@ -341,3 +341,8 @@
 - **The owner's rule: no ludo and no other game of dice,** because many scholars do not allow them. `src/minigames/dice-rule.test.ts` fails when one comes back.
 - The table where ludo was played has a carrom board now: `also` in a `spot` of `data/minigames.json` names further tables with the same game, and the game starts at the one the player is next to.
 - What a case of the mystery no longer has falls out of the kept notes when they are read; everything else in the record stays.
+
+## M16 respect — 2026-12-24
+
+- **Prayer times are left free.** `src/systems/prayer-times.ts` holds both rules: `atJummah` (Fridays 12:45 to 14:00, while the gate to the Masjid is open: no offer, no invitation of a friend, no lunch talk) and `AFTER_MAGHRIB` (evening scenes of the stories wait until 25 minutes after sunset). Every offer goes through `invite-store.ts`, so new ones keep to it by themselves.
+- **Men and women pray on their own mats.** `matFor` in `npc-prayer.ts` decides whose mat it is, for the students and for the player; `prayer-notice.ts` names the nearest right place. Walking past stays possible. No game or story text has men and women touching.

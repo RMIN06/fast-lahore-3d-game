@@ -1,6 +1,7 @@
 import { BookHunt } from '../../minigames/rounds-game';
 import { npcFeet } from '../../state/npc-store';
 import { readKept, writeKept } from '../../systems/keep';
+import { clearOfMaghrib } from '../../systems/prayer-times';
 import { parseTime } from '../../systems/time';
 import { fixturesAt, spotOf } from '../kit/places';
 import type { Spot } from '../kit/places';
@@ -115,7 +116,7 @@ class ExamWeek {
     const slot = data.slots[step]!;
     yield* s.chapter(slot.when, slot.text, () => {
       s.cast.clear();
-      s.at(slot.day, parseTime(slot.time));
+      s.at(slot.day, clearOfMaghrib(parseTime(slot.time)));
       this.meters();
     });
     s.kicker = slot.when;
@@ -301,7 +302,7 @@ class ExamWeek {
       data.results.text,
       () => {
         s.cast.clear();
-        s.at(2, 17 * 60 + 5);
+        s.at(2, 16 * 60 + 15);
         s.put(spotOf(data.results.place).position);
       },
       () => {

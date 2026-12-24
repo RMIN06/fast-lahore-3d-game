@@ -1,4 +1,6 @@
 import { campusFixtures } from './fixtures';
+import type { Fixture } from './fixtures';
+import type { InteriorLayout } from './interior';
 import { CAFE } from './npc-cafe';
 import type { Activity, NpcDay, NpcWorldInfo, Seat, Vec3 } from './npc';
 import { hash, rng, WALK_SPEED } from './npc';
@@ -52,6 +54,19 @@ const along = ({ position: [x, , z], yaw }: Seat): Vec2 => [
 export const feetOnMat = (mat: Seat & { areaId?: string }): Vec3 =>
   step(mat, (mat.areaId === TREE ? 0 : MAT_AHEAD) - FEET);
 
+/** Whose place a mat is in. One that is not marked for women is used by men here (a guess for the one in F-1). */
+export function matFor(
+  mat: Pick<Fixture, 'id' | 'label' | 'spaceId'>,
+  layouts: readonly InteriorLayout[],
+): 'male' | 'female' {
+  const room = layouts
+    .flatMap((l) => l.floors.flatMap((f) => f.rooms))
+    .find((r) => r.spaceId === mat.spaceId);
+  return /girls/i.test(`${mat.id} ${room?.name ?? ''} ${mat.label}`)
+    ? 'female'
+    : 'male';
+}
+
 /**
  * The prayer places with a row of mats that `usable` says yes to. The Masjid is
  * not one of them: the gate on its way only opens for Jummah.
@@ -66,17 +81,10 @@ export function prayerPlaces(
     const id = f.id.slice(0, f.id.lastIndexOf(':'));
     groups.set(id, [...(groups.get(id) ?? []), f]);
   }
-  const names = new Map(
-    layouts.flatMap((l) =>
-      l.floors.flatMap((f) => f.rooms.map((r) => [r.spaceId, r.name] as const)),
-    ),
-  );
   return [...groups].flatMap(([id, mats]) => {
     const [first] = mats;
     const open = first!.areaId === TREE;
-    const name = `${id} ${names.get(first!.spaceId ?? '') ?? ''} ${first!.label}`;
-    // A place that is not marked for women is used by men here (a guess for the one in F-1).
-    const body = /girls/i.test(name) ? 'female' : 'male';
+    const body = matFor(first!, layouts);
     const front = Math.max(...mats.map((m) => along(m)[0]));
     const row = mats
       .filter((m) => front - along(m)[0] < SAME_ROW)

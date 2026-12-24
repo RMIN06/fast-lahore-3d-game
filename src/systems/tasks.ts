@@ -5,6 +5,7 @@ import type { Fixture } from './fixtures';
 import type { InteriorLayout, RoomLayout } from './interior';
 import { fill } from './dialogue';
 import { hash, rng } from './npc';
+import { atJummah } from './prayer-times';
 import type {
   Friend,
   Place,
@@ -44,6 +45,8 @@ export interface Clock {
 
 export interface StartContext extends Clock {
   timetable: ClassSlot[];
+  /** The player's own, for tasks that are only for one of the two. */
+  body?: 'male' | 'female' | undefined;
   /** Extra parameters (friend meetups: friend, meet, time). */
   params?: Record<string, string>;
   /** Seed for picks (book); defaults to the day and time. */
@@ -173,8 +176,19 @@ export class TaskEngine {
   /** Can the task be started now? */
   availability(
     task: TaskDef,
-    ctx: Clock & { timetable: ClassSlot[] },
+    ctx: Clock & {
+      timetable: ClassSlot[];
+      body?: 'male' | 'female' | undefined;
+    },
   ): { ok: boolean; why: string } {
+    if (task.body && ctx.body && task.body !== ctx.body)
+      return {
+        ok: false,
+        why:
+          task.body === 'male'
+            ? 'The game only shows the men’s rows there'
+            : 'The game only shows the women’s rows there',
+      };
     const w = task.window;
     if (!w) return { ok: true, why: 'Any time' };
     if (w === 'timetable') {
@@ -581,7 +595,10 @@ export const toMinutes = (hhmm: string) => {
   return h * 60 + m;
 };
 
-/** Friend meetup invitations for a day (deterministic; at most one per friend). */
+/**
+ * Friend meetup invitations for a day (deterministic; at most one per friend).
+ * On Fridays nobody writes or wants to meet at the time of Jummah.
+ */
 export function friendMessages(
   doc: TasksDocument,
   day: number,
@@ -598,7 +615,9 @@ export function friendMessages(
     const r = rng(hash(`meet:${f.id}:${day}:${rollNumber}`));
     // Friends text on weekdays and sometimes on Saturdays.
     if (day === 6 || (day === 5 && r() < 0.5)) continue;
-    const time = f.times[Math.floor(r() * f.times.length)]!;
+    const times = f.times.filter((t) => !atJummah(day, toMinutes(t)));
+    const time = times[Math.floor(r() * times.length)];
+    if (!time) continue;
     const spot = f.spots[Math.floor(r() * f.spots.length)]!;
     const meet = spot.area
       ? `area:${spot.area}`
@@ -606,12 +625,13 @@ export function friendMessages(
         ? `space:${spot.space}`
         : undefined;
     if (!meet) continue;
+    const sentAt = Math.max(0, toMinutes(time) - 90);
     out.push({
       friendId: f.id,
       name: f.name,
       time,
       meet,
-      sentAt: Math.max(0, toMinutes(time) - 90),
+      sentAt: atJummah(day, sentAt) ? 14 * 60 : sentAt,
     });
   }
   return out.sort((a, b) => a.sentAt - b.sentAt);

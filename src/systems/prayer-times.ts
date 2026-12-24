@@ -1,4 +1,11 @@
-import { LATITUDE, LONGITUDE, MINUTES_PER_DAY, season, solarDay } from './time';
+import {
+  DAYS,
+  LATITUDE,
+  LONGITUDE,
+  MINUTES_PER_DAY,
+  season,
+  solarDay,
+} from './time';
 
 // Prayer times and the qibla for the campus, worked out from the sun as the
 // timetables do it: University of Islamic Sciences, Karachi (the sun 18 degrees
@@ -73,8 +80,21 @@ export function congregationTimes(day = season.day) {
   const { asr, maghrib } = prayerTimes(day);
   return { Zuhr: 13 * 60 + 3, Asr: asr + 8, Maghrib: maghrib + 4 };
 }
+/** So long after the sun has set nobody misses Maghrib for something else (minutes). */
+export const AFTER_MAGHRIB = 25;
+/** A scene in the evening begins at this hour, or after Maghrib when that is just then. */
+export function clearOfMaghrib(minutes: number, day = season.day): number {
+  const { maghrib } = prayerTimes(day);
+  return minutes > maghrib - 5 && minutes < maghrib + AFTER_MAGHRIB
+    ? maghrib + AFTER_MAGHRIB
+    : minutes;
+}
+
 /** Jummah in the Masjid, as the student map says. */
 export const JUMMAH_BEGINS = 13 * 60 + 10;
+/** Fridays while the gate to the Masjid is open: nobody is invited to anything else then. */
+export const atJummah = (day: number, minutes: number): boolean =>
+  DAYS[day] === 'Fri' && minutes >= 12 * 60 + 45 && minutes < 14 * 60;
 
 /** When this prayer is prayed together on the campus; nothing for Fajr and Isha. */
 export function togetherAt(

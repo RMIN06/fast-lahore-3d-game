@@ -1079,7 +1079,7 @@
             "options": [
               {
                 "text": "\"To question four.\"",
-                "reply": "May it never find us. Cheers.",
+                "reply": "To that! May it never find us.",
                 "give": { "calm": 6, "friends": 5 }
               },
               {
