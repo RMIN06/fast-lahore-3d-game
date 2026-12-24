@@ -1,0 +1,45 @@
+import { useEffect, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { shareClock } from './scene/clock';
+import { Friends } from './scene/friends';
+import { useRoomStore } from './store';
+import { useVoiceStore } from './voice/store';
+
+declare global {
+  interface Window {
+    /** Development only, for tests: the friends as they are drawn. */
+    __friends?: () => ReturnType<Friends['seen']>;
+  }
+}
+
+const speaking = (id: string) => useVoiceStore.getState().speaking[id] ?? false;
+
+/** The friends on the campus, for as long as you are in a room. */
+export default function MultiplayerScene() {
+  // A line that is being made again keeps everybody in their place.
+  const together = useRoomStore(
+    (s) => s.status === 'in' || s.status === 'lost',
+  );
+  return together ? <Together /> : null;
+}
+
+function Together() {
+  const scene = useThree((s) => s.scene);
+  const friends = useRef<Friends>();
+  useEffect(() => {
+    const ownClock = shareClock();
+    const made = new Friends(scene, speaking);
+    friends.current = made;
+    if (import.meta.env.DEV) window.__friends = () => made.seen();
+    return () => {
+      friends.current = undefined;
+      if (import.meta.env.DEV) delete window.__friends;
+      made.dispose();
+      ownClock();
+    };
+  }, [scene]);
+  useFrame(({ camera }, delta) =>
+    friends.current?.update(Math.min(delta, 0.1), camera),
+  );
+  return null;
+}

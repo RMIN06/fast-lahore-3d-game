@@ -1,0 +1,261 @@
+import { Group, Vector3 } from 'three';
+import type { Camera, Object3D, Scene } from 'three';
+import type { MotionInput } from '../../realism/people-motion';
+import { OPEN_END } from '../../realism/people-prayer';
+import { npcCurtain, npcFeet } from '../../state/npc-store';
+import { usePlayerStore } from '../../state/player-store';
+import { useTaskStore } from '../../state/task-store';
+import { CharacterRig } from '../../world/character-mesh';
+import { Bundler } from '../net/bundle';
+import { Track } from '../net/track';
+import type { TrackPoint } from '../net/track';
+import { PHRASES, SAMPLE_MS } from '../protocol';
+import type { Peer } from '../protocol';
+import { useRoomStore, wire } from '../store';
+import { motionOf } from './gait';
+import { hiddenFriends } from './hidden';
+import { ownSample } from './sample';
+import { Sign } from './sign';
+
+/** A ready phrase stays over the head this long (ms). */
+const PHRASE_MS = 6000;
+/** The nearest few in the list of the room get every triangle. */
+const FULL_DETAIL = 4;
+/** The sign floats this far over the head joint (m); without a body yet, at this height. */
+const OVER_HEAD = 0.36,
+  NO_HEAD = 1.62;
+/** Closer than this two people would be on one chair (m). */
+const SAME_CHAIR = 0.45;
+
+interface Friend {
+  peer: Peer;
+  look: string;
+  rig: CharacterRig;
+  track: Track;
+  /** Time of the newest sample that is known. */
+  newest: number;
+  point: TrackPoint;
+  /** Where the body stands; the same array as long as the friend is there. */
+  feet: [number, number, number];
+  known: boolean;
+  speed: number;
+  head: number;
+  motion: MotionInput;
+  sign: Sign;
+}
+
+const joint = new Vector3();
+
+/** The bodies of the others in the room, and the news about your own. */
+export class Friends {
+  readonly group = new Group();
+  private readonly list: Friend[] = [];
+  private peers: readonly Peer[] = [];
+  private bundler = new Bundler();
+  private readonly joined = performance.now();
+  private nextSample = 0;
+  private body: Object3D | undefined;
+  private readonly stops: (() => void)[];
+
+  constructor(
+    private readonly scene: Scene,
+    private readonly speaking: (id: string) => boolean,
+  ) {
+    this.group.name = 'friends';
+    scene.add(this.group);
+    this.stops = [
+      wire.onMoves((id, samples) => {
+        const f = this.list.find((x) => x.peer.id === id);
+        if (!f) return;
+        f.track.push(samples, performance.now());
+        f.newest = samples.at(-1)?.[0] ?? f.newest;
+      }),
+      // What was sent while the line was gone is lost: say again where you are.
+      useRoomStore.subscribe((s, before) => {
+        if (s.status === 'in' && before.status !== 'in')
+          this.bundler = new Bundler();
+      }),
+    ];
+  }
+
+  update(dt: number, camera: Camera): void {
+    const now = performance.now();
+    this.tell(now);
+    const { peers, said } = useRoomStore.getState();
+    if (peers !== this.peers) this.sync(peers, now);
+    let sits = false;
+    for (const f of this.list) {
+      const { group } = f.rig;
+      f.known = f.track.at(now, f.point) || f.known;
+      const shown = f.known && !hiddenFriends.has(f.peer.id);
+      group.visible = shown;
+      f.sign.sprite.visible = shown;
+      if (!shown) {
+        this.forget(f);
+        continue;
+      }
+      this.move(f, dt);
+      // Doors open for friends, and their chairs are taken: the game asks this
+      // list, which the crowd (src/game/Npcs.tsx) writes anew in every frame.
+      if (!npcFeet.includes(f.feet)) npcFeet.push(f.feet);
+      if (f.point.state === 'sit' || f.point.state === 'pray') sits = true;
+      const line = said[f.peer.id];
+      f.sign.say(
+        f.peer.name,
+        line && now - line.at < PHRASE_MS ? PHRASES[line.phrase] : undefined,
+        this.speaking(f.peer.id),
+        f.peer.away,
+      );
+      const { x, y, z } = f.point;
+      if (f.rig.joint('head', joint))
+        f.head += (joint.y - y - f.head) * Math.min(1, dt * 8);
+      f.sign.sprite.position.set(x, y + f.head + OVER_HEAD, z);
+      f.sign.place(camera.position.distanceTo(f.sign.sprite.position));
+    }
+    // Everybody has an own crowd: somebody of yours may sit where a friend sits down.
+    // A game that keeps the crowd out of its place goes first.
+    if (sits) npcCurtain.current ??= this.curtain;
+    else this.openCurtain();
+  }
+
+  /** For tests: who is drawn where. */
+  seen() {
+    return this.list.map((f) => ({
+      id: f.peer.id,
+      position: [...f.feet],
+      yaw: f.rig.group.rotation.y,
+      state: f.point.state,
+      visible: f.rig.group.visible && f.rig.ready,
+      sign: f.sign.sprite.visible ? { ...f.sign.words } : undefined,
+    }));
+  }
+
+  dispose(): void {
+    for (const stop of this.stops) stop();
+    while (this.list.length) this.drop(this.list.length - 1);
+    this.openCurtain();
+    this.group.removeFromParent();
+  }
+
+  /** Your own place, ten times a second. */
+  private tell(now: number): void {
+    if (now < this.nextSample) return;
+    this.nextSample = Math.max(this.nextSample + SAMPLE_MS, now);
+    // The drawn body knows its place and direction in every frame and every view.
+    if (!this.body?.parent)
+      this.body = this.scene.getObjectByName('player-body');
+    if (!this.body || !usePlayerStore.getState().ready) return;
+    const bundle = this.bundler.add(
+      ownSample(
+        now - this.joined,
+        this.body.position,
+        this.body.rotation.y,
+        usePlayerStore.getState().animation,
+        useTaskStore.getState().seated,
+      ),
+    );
+    if (bundle) wire.sendMoves(bundle);
+  }
+
+  private sync(peers: readonly Peer[], now: number): void {
+    this.peers = peers;
+    for (let i = this.list.length - 1; i >= 0; i -= 1) {
+      const f = this.list[i]!;
+      const peer = peers.find((p) => p.id === f.peer.id);
+      if (!peer || JSON.stringify(peer.look) !== f.look) this.drop(i);
+    }
+    for (const peer of peers) {
+      let f = this.list.find((x) => x.peer.id === peer.id);
+      if (!f) {
+        f = this.make(peer);
+        this.list.push(f);
+      }
+      f.peer = peer;
+      if (peer.last && peer.last[0] > f.newest) {
+        f.track.push([peer.last], now);
+        f.newest = peer.last[0];
+      }
+    }
+    this.list.forEach((f, i) => (f.rig.minLevel = i < FULL_DETAIL ? 0 : 1));
+  }
+
+  private make(peer: Peer): Friend {
+    const rig = new CharacterRig(peer.look.body, peer.look);
+    rig.group.name = `friend:${peer.id}`;
+    rig.group.visible = false;
+    const sign = new Sign();
+    sign.sprite.visible = false;
+    this.group.add(rig.group, sign.sprite);
+    return {
+      peer,
+      look: JSON.stringify(peer.look),
+      rig,
+      track: new Track(),
+      newest: -1,
+      point: { x: 0, y: 0, z: 0, yaw: 0, state: 'idle' },
+      feet: [0, 0, 0],
+      known: false,
+      speed: 0,
+      head: NO_HEAD,
+      motion: { state: 'idle', distance: 0, dt: 0 },
+      sign,
+    };
+  }
+
+  private move(f: Friend, dt: number): void {
+    const { point: p, rig, motion, feet } = f;
+    let moved = Math.hypot(p.x - feet[0], p.z - feet[2]);
+    if (moved > 2) moved = 0; // a teleport is not a step
+    feet[0] = p.x;
+    feet[1] = p.y;
+    feet[2] = p.z;
+    if (dt > 0) f.speed += (moved / dt - f.speed) * Math.min(1, dt * 10);
+    const turn = p.yaw - rig.group.rotation.y;
+    rig.group.position.set(p.x, p.y, p.z);
+    rig.group.rotation.y = p.yaw;
+    const praying = p.state === 'pray';
+    motion.state = motionOf(p.state, f.speed);
+    motion.distance = moved;
+    motion.dt = dt;
+    motion.turning =
+      dt > 0 ? Math.atan2(Math.sin(turn), Math.cos(turn)) / dt : 0;
+    motion.activity = praying
+      ? 'pray'
+      : this.speaking(f.peer.id)
+        ? 'talk'
+        : 'none';
+    motion.prayed = praying ? (motion.prayed ?? 0) + dt : 0;
+    motion.prayer = OPEN_END;
+    rig.shoesOff = praying;
+    rig.move(motion);
+  }
+
+  /** Keeps your own crowd off the chair of a friend. */
+  private readonly curtain = (at: readonly [number, number, number]) =>
+    this.list.some(
+      ({ point: p, rig }) =>
+        rig.group.visible &&
+        (p.state === 'sit' || p.state === 'pray') &&
+        Math.abs(p.y - at[1]) < 1 &&
+        Math.hypot(p.x - at[0], p.z - at[2]) < SAME_CHAIR,
+    );
+
+  private openCurtain(): void {
+    if (npcCurtain.current === this.curtain) npcCurtain.current = undefined;
+  }
+
+  /** The place is free again also while the crowd is not there to clear the list. */
+  private forget(f: Friend): void {
+    const at = npcFeet.indexOf(f.feet);
+    if (at >= 0) npcFeet.splice(at, 1);
+  }
+
+  private drop(i: number): void {
+    const [f] = this.list.splice(i, 1);
+    if (!f) return;
+    this.forget(f);
+    f.rig.group.removeFromParent();
+    f.rig.dispose();
+    f.sign.dispose();
+  }
+}
