@@ -19,6 +19,9 @@
 .quiet-hint {
   bottom: 40px;
 }
+.quiet-hint kbd {
+  margin-right: 6px;
+}
 /* The signs step back while one sits there. */
 .hud-clock {
   transition: opacity 1.2s;

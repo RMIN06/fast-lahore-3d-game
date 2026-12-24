@@ -225,16 +225,26 @@ const Ayahs = memo(function Ayahs({
               data-ayah={a.key}
             >
               <p className="arabic" lang="ar">
-                <span className="ayah__text">{a.arabic}</span>{' '}
-                <button
+                <span className="ayah__text">{a.arabic}</span>
+                {/* A line may break beside a <button>, but not here: the mark
+                    never begins a line without its ayah. */}
+                {'\u00a0'}
+                <span
+                  role="button"
+                  tabIndex={0}
                   className="ayah__end"
                   aria-pressed={marked}
                   aria-label={`Bookmark ${surahs[s - 1]!.name_english}, ayah ${n}`}
                   title={marked ? 'Remove the bookmark' : 'Keep this place'}
                   onClick={() => toggleMark(a.key)}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter' && e.key !== ' ') return;
+                    e.preventDefault();
+                    toggleMark(a.key);
+                  }}
                 >
                   {endMark(n)}
-                </button>{' '}
+                </span>{' '}
               </p>
               {translated && (
                 <Translation id={translation}>{a.translation}</Translation>

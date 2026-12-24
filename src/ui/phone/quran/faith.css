@@ -57,6 +57,7 @@
 }
 .faith__search {
   width: 100%;
+  text-align: left;
   cursor: text;
 }
 .faith button:hover:not(:disabled) {
@@ -260,14 +261,13 @@
   scroll-margin-top: 8px;
 }
 .faith .ayah__end {
-  display: inline;
-  min-height: 0;
   padding: 0 2px;
-  border: 0;
   border-radius: 8px;
-  background: none;
   color: var(--leaf);
-  font: inherit;
+  cursor: pointer;
+}
+.faith .ayah__end:hover {
+  background: #8fd3b833;
 }
 .faith .ayah__end[aria-pressed='true'] {
   background: #c79a3d;

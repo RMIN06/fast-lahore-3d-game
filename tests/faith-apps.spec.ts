@@ -40,10 +40,15 @@ async function openApp(page: Page, id: string) {
   return phone;
 }
 
+async function putAway(page: Page) {
+  await key(page, 'p');
+  await expect(page.getByRole('dialog', { name: 'Phone' })).toBeHidden();
+}
+
 async function setTime(page: Page, day: string, time: string) {
   await key(page, 't');
   const panel = page.getByRole('dialog', { name: 'Time panel' });
-  await panel.getByLabel('Day', { exact: true }).selectOption(day);
+  await panel.getByRole('combobox', { name: 'Day' }).selectOption(day);
   await panel.getByLabel('Time', { exact: true }).fill(time);
   await panel.getByRole('button', { name: 'Set time' }).click();
   await key(page, 't');
@@ -192,7 +197,7 @@ test('the Quran is shown letter for letter, keeps its places and never half a te
   await expect(app.locator('.ayah')).toHaveCount(3);
 
   // The duas carry their references.
-  await key(page, 'p');
+  await putAway(page);
   phone = await openApp(page, 'duas');
   await phone.getByTestId('dua-kinds').getByRole('button').first().click();
   const duas = await phone.getByTestId('dua').count();
@@ -219,7 +224,7 @@ test('prayer times, the reminder, Friday, the counter and the quiet spot', async
   await expect(phone.getByTestId('qibla')).toContainText('260° from north');
   await phone.getByLabel(/Remind me/).check();
   await expect(phone.getByLabel(/Silent/)).toBeChecked();
-  await key(page, 'p');
+  await putAway(page);
 
   // One minute before Asr on a Friday; a game minute is a second here.
   const asr = times[3]!;
@@ -239,7 +244,7 @@ test('prayer times, the reminder, Friday, the counter and the quiet spot', async
   await expect(count).toHaveText('3');
   await phone.getByRole('button', { name: 'Start again' }).click();
   await expect(count).toHaveText('0');
-  await key(page, 'p');
+  await putAway(page);
 
   // Under the big tree: sit down, Q opens the Quran on the large page.
   const bench = await page.evaluate(async () => {
