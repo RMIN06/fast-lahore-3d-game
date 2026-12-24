@@ -2,6 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { choicesOf } from '../systems/photo-choices';
 import type { Photo } from '../systems/photos';
 import { useAppStore } from '../state/app-store';
+import { useCameraStore } from '../state/camera-store';
 import { Choices } from './Choices';
 import type { Choice } from './flow';
 import { POSE_LABEL } from './formation';
@@ -59,12 +60,16 @@ export default function GroupPhotoHud() {
       e.stopPropagation();
     };
     window.addEventListener('keydown', key, true);
-    if (looking || swap) window.addEventListener('click', onCanvas, true);
-    return () => {
-      window.removeEventListener('keydown', key, true);
-      window.removeEventListener('click', onCanvas, true);
-    };
+    return () => window.removeEventListener('keydown', key, true);
   }, [on, busy, planning, looking, way]);
+
+  // The mouse is for the buttons, beside the choices too.
+  const pointing = on && !busy && (planning || looking || way === 'swap');
+  useEffect(() => {
+    if (!pointing) return;
+    window.addEventListener('click', onCanvas, true);
+    return () => window.removeEventListener('click', onCanvas, true);
+  }, [pointing]);
 
   // The rest of the interface steps aside, as with the phone's camera.
   const film = on && !looking && !busy;
@@ -203,6 +208,7 @@ function Print({ photo }: { photo: Photo }) {
     [stored],
   );
   const words = useDeferredValue(line);
+  const full = useCameraStore((s) => s.last?.kept === false);
   useEffect(() => {
     let there = true;
     void printOf(photo, { look, frame, line: words, date })
@@ -222,7 +228,9 @@ function Print({ photo }: { photo: Photo }) {
       )}
       <figcaption>
         <span>
-          It is in the album of your phone. It stays on this computer.
+          {full
+            ? 'The album of your phone is full. Save the print to keep it.'
+            : 'It is in the album of your phone. It stays on this computer.'}
         </span>
         {url && (
           <a href={url} download={printName(photo)}>
