@@ -71,6 +71,10 @@ export { KEEPER_COLORS, TEAM_COLORS };
 /** How near the ball must be for a kick, and to be controlled. */
 const KICK_REACH = 1.35;
 const CONTROL = 0.95;
+/** Two bodies are never nearer than this (m, middle to middle) ... */
+const BODY = 0.6;
+/** ... and give way to each other from here on. */
+const ROOM = 0.75;
 /** A click or release this much too early still counts (s). */
 const EARLY = 0.35;
 /** From letting go of the button to the ball leaving the foot (s). */
@@ -173,6 +177,14 @@ const HALVES = [120, 300, 600] as const;
 const LEVELS = ['easy', 'normal', 'hard'] as const;
 const HELP =
   'WASD run · Shift sprint · hold and release left mouse: shoot · right mouse: pass, or ask for the ball · F tackle · E change player · Esc exit';
+
+/** The middle of a body: in a dive it is far from the feet. */
+export function hips(who: Athlete, out: Vector3) {
+  const { x, z } = who.posture.hip;
+  const c = Math.cos(who.yaw),
+    n = Math.sin(who.yaw);
+  return out.set(who.at.x + c * x + n * z, who.at.y, who.at.z - n * x + c * z);
+}
 
 export class FutsalMatch implements Session {
   readonly stage: Stage;
@@ -1444,28 +1456,64 @@ export class FutsalMatch implements Session {
     who.face(dt, face, 9);
   }
 
-  /** Nobody stands inside somebody else; you are never pushed. */
+  /**
+   * Nobody stands inside somebody else. From `ROOM` on they give way softly,
+   * nearer than `BODY` at once. You are never pushed: the others step aside.
+   */
   private apart(dt: number) {
     const { men } = this;
-    const k = Math.min(1, dt * 14);
-    for (let i = 0; i < men.length; i += 1)
-      for (let j = i + 1; j < men.length; j += 1) {
-        const a = men[i]!,
-          b = men[j]!;
-        let dx = b.who.at.x - a.who.at.x,
-          dz = b.who.at.z - a.who.at.z;
-        const d = Math.hypot(dx, dz);
-        if (d >= 0.55) continue;
-        if (d < 1e-3) dx = 1e-3;
-        const n = ((0.55 - d) / Math.max(d, 1e-3)) * k;
-        const fa = !this.ai(a) ? 0 : !this.ai(b) ? 1 : 0.5;
-        dx *= n;
-        dz *= n;
-        a.who.at.x -= dx * fa;
-        a.who.at.z -= dz * fa;
-        b.who.at.x += dx * (1 - fa);
-        b.who.at.z += dz * (1 - fa);
-      }
+    const soft = 1 - Math.exp(-dt * 10);
+    for (let round = 0; round < 6; round += 1)
+      for (let i = 0; i < men.length; i += 1)
+        for (let j = i + 1; j < men.length; j += 1) {
+          const a = men[i]!.who,
+            b = men[j]!.who;
+          hips(a, p);
+          hips(b, q);
+          let dx = q.x - p.x,
+            dz = q.z - p.z;
+          let d = Math.hypot(dx, dz);
+          if (d >= ROOM) continue;
+          if (d < 1e-3) {
+            dx = d = 1e-3;
+            dz = 0;
+          }
+          dx /= d;
+          dz /= d;
+          const fa = !this.ai(men[i]!) ? 0 : !this.ai(men[j]!) ? 1 : 0.5;
+          let way = Math.max(0, BODY - d);
+          if (round === 0) {
+            way = Math.max(way, (ROOM - d) * soft);
+            // They do not go on running into each other.
+            const closing = (a.vx - b.vx) * dx + (a.vz - b.vz) * dz;
+            if (closing > 0) {
+              a.vx -= dx * closing * fa;
+              a.vz -= dz * closing * fa;
+              b.vx += dx * closing * (1 - fa);
+              b.vz += dz * closing * (1 - fa);
+            }
+          }
+          if (way <= 0) continue;
+          // Who is held by the fence cannot give way: out along it, inwards.
+          const far = way * (round === 0 ? 0.2 : 1.2);
+          const [cx, cz] = this.stage.court.center;
+          const side =
+            (cz - (p.z + q.z) / 2) * dx - (cx - (p.x + q.x) / 2) * dz > 0
+              ? far
+              : -far;
+          const sx = -dz * side,
+            sz = dx * side;
+          if (fa > 0) {
+            a.at.x += (sx - dx * way) * fa;
+            a.at.z += (sz - dz * way) * fa;
+            this.pitch.keepInside(a.at, 0.3);
+          }
+          if (fa < 1) {
+            b.at.x += (dx * way + sx) * (1 - fa);
+            b.at.z += (dz * way + sz) * (1 - fa);
+            this.pitch.keepInside(b.at, 0.3);
+          }
+        }
   }
 
   // ----------------------------------------------------------------- keepers
@@ -1862,6 +1910,7 @@ export class FutsalMatch implements Session {
       if (this.outro <= 0) return this.finish();
       this.controls(dt);
       this.roll(dt);
+      this.apart(dt);
       this.rest(dt);
       return;
     }

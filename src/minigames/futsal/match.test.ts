@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { createPhysicsWorld, initRapier } from '../../systems/physics';
 import type { Rapier, World } from '../../systems/physics';
 import type { FutsalMatch, MatchPlan } from './match';
-import { alone, lookAt, openMatch, put } from './testing';
+import { alone, closest, lookAt, openMatch, put } from './testing';
 
 let R: Rapier, world: World;
 beforeAll(async () => {
@@ -39,6 +39,7 @@ describe('the computer plays against itself', () => {
           { seed: k + 1, fps: [20, 40] },
         );
         let still = 0,
+          tight = Infinity,
           worst = 0,
           apart = 0,
           n = 0;
@@ -47,6 +48,7 @@ describe('the computer plays against itself', () => {
           () => {},
           500,
           () => {
+            tight = Math.min(tight, closest(g));
             const { phase, restart } = g.match;
             if (restart) seen.add(restart.kind);
             if (phase !== 'play') {
@@ -82,6 +84,7 @@ describe('the computer plays against itself', () => {
         expect(g.result(), 'the match ends').toBeDefined();
         expect(seconds).toBeLessThan(330);
         expect(worst, 'ball lies still in play').toBeLessThan(3);
+        expect(tight, 'bodies overlap').toBeGreaterThan(0.5);
         expect(apart / n, 'team-mates keep apart').toBeGreaterThan(3);
         const [x, y] = g.match.score;
         goals += x + y;
@@ -261,6 +264,66 @@ describe('you play', () => {
       expect(g.feet === g.you).toBe(won);
       g.dispose();
     }
+  });
+
+  test('you run into people all the time: nobody stands inside you', () => {
+    for (const fps of [20, 60])
+      for (const seed of [1, 2]) {
+        const { match: g, robot } = openMatch(
+          R,
+          world,
+          { ...PLAN, half: 45 },
+          { fps, seed },
+        );
+        const least: Record<string, number> = {};
+        robot.play(
+          g,
+          (r) => {
+            // Somebody else every two seconds, the keepers too.
+            const others = g.men.filter((m) => !m.you);
+            const to = others[Math.floor(r.now / 2) % others.length]!.who.at;
+            const [x, , z] = r.body.feet();
+            r.look(Math.atan2(-(to.x - x), -(to.z - z)));
+            r.walk(1, 0, true);
+            r.once('call', Math.floor(r.now / 5), () => r.press(r.now, 'KeyF'));
+          },
+          200,
+          () => {
+            const { phase } = g.match;
+            least[phase] = Math.min(least[phase] ?? Infinity, closest(g));
+          },
+        );
+        expect(g.result()).toBeDefined();
+        expect(least.over).toBeDefined();
+        for (const [phase, d] of Object.entries(least))
+          expect(d, `${phase} at ${fps}, ${seed}`).toBeGreaterThan(0.5);
+        g.dispose();
+      }
+  });
+
+  test('a marker beside you still wins the ball', () => {
+    const { match: g, robot } = openMatch(R, world, PLAN);
+    robot.frame(g);
+    alone(robot, g, 0, 0);
+    const foe = g.men.find((m) => m.team === 1 && !m.keeper)!;
+    put(robot, g, foe, 2, 0.5);
+    foe.cool = 0;
+    g.drop(0.5, 0);
+    let lost = false;
+    let near = Infinity;
+    robot.play(
+      g,
+      () => {},
+      4,
+      () => {
+        near = Math.min(near, closest(g));
+        lost ||= g.feet?.team === 1;
+      },
+    );
+    expect(lost).toBe(true);
+    expect(near).toBeGreaterThan(0.5);
+    expect(near).toBeLessThan(1.2);
+    g.dispose();
   });
 
   test('E goes on as the friend nearest to the ball', () => {
