@@ -24,6 +24,7 @@ import { NpcGeometryCache, npcLook } from '../world/npc-meshes';
 import { createNpcSim, wayBetween } from '../world/npc-world';
 import { loadFile } from '../world/packed';
 import { loadedCampus } from '../world/campus';
+import { interiorLayouts } from '../world/interiors';
 import type { Activity, MotionInput } from '../realism/people-motion';
 import { RUN_FROM, WALK_FROM } from '../systems/character';
 import { ACTIVE_CAP, ACTIVE_RADIUS } from '../systems/npc-sim';
@@ -31,6 +32,15 @@ import type { NpcState } from '../systems/npc-sim';
 import { hash, rng } from '../systems/npc';
 import { inSlices } from '../systems/slices';
 import type { Vec3 } from '../systems/npc';
+import { NEIGHBOURS, pickAct, placeFinder, yawTo } from '../systems/acts';
+import type { ActWish, Neighbour } from '../systems/acts';
+import { HELD_NEAR, HeldThings } from '../realism/held';
+import {
+  actClock,
+  drawnPeople,
+  forcedActs,
+  talkedAt,
+} from '../state/acts-store';
 import { gameClock } from '../state/clock-store';
 import { usePlayerStore } from '../state/player-store';
 import { walkers } from '../state/steps-store';
@@ -62,6 +72,11 @@ const SHADOWS = 10;
 const NOTICE = 4.5;
 /** Standing this close to someone means talking to them (m). */
 const TALK = 1.7;
+/** Someone who turns to a friend takes a moment for it (rad/s). */
+const TURN_SPEED = 3;
+
+// Browser tests and pictures can make people act: `__acts`.
+if (import.meta.env.DEV) void import('../dev/acts');
 
 interface Shown {
   npc: NpcState;
@@ -78,6 +93,13 @@ interface Shown {
   /** Their footsteps. */
   steps: PhaseSteps;
   walker: Walker;
+  /** What a picker asked for, and since when (s). */
+  wish: ActWish | undefined;
+  since: number;
+  /** Turned away from where the plan says. */
+  turned: boolean;
+  /** Where the wish wants them to look. */
+  eyes: Vector3;
 }
 
 /** A plain wooden stool: round seat, four legs. */
@@ -101,6 +123,43 @@ function stoolGeometry() {
 function activityOf(s: Shown, clock: number): Activity {
   if (s.company) return 'talk';
   return Math.sin(clock * 0.09 + s.habit * 40) > 0.55 ? 'phone' : 'none';
+}
+
+/** Not walking and not praying: free for an act. */
+const isStill = (s: Shown) =>
+  (s.motion.state === 'idle' || s.motion.state === 'sit') &&
+  s.motion.activity !== 'pray';
+
+/** Who is close to whom, nearest first. */
+function neighboursOf(people: readonly Shown[]): Neighbour[][] {
+  const lists = people.map((s) => {
+    const list: Neighbour[] = [];
+    const at = s.npc.position;
+    for (const other of people) {
+      const p = other.npc.position;
+      if (other === s || Math.abs(p[1] - at[1]) >= 1) continue;
+      const distance = Math.hypot(p[0] - at[0], p[2] - at[2]);
+      if (distance > NEIGHBOURS) continue;
+      list.push({
+        id: other.npc.day.id,
+        npc: other.npc,
+        body: other.npc.day.body,
+        distance,
+        bearing: yawTo(at, p),
+        heading: other.yaw,
+        free: isStill(other),
+        seated: other.motion.state === 'sit',
+        act: other.wish?.act,
+      });
+    }
+    return list.sort((a, b) => a.distance - b.distance);
+  });
+  const nearest = new Map(
+    people.map((s, i) => [s.npc, lists[i]!.find((n) => n.free)?.id]),
+  );
+  for (const list of lists)
+    for (const n of list) n.nearest = nearest.get(n.npc);
+  return lists;
 }
 
 type World = ReturnType<typeof createNpcSim> & {
@@ -148,6 +207,12 @@ export function Npcs() {
     root.add(mesh);
     return mesh;
   }, [root]);
+  const held = useMemo(() => new HeldThings(root), [root]);
+  const placeOf = useMemo(
+    () =>
+      placeFinder(loadedCampus.campus, interiorLayouts(loadedCampus.campus)),
+    [],
+  );
   const scratch = useMemo(
     () => ({ dummy: new Object3D(), hips: new Vector3(), eyes: new Vector3() }),
     [],
@@ -205,17 +270,32 @@ export function Npcs() {
 
   useEffect(() => {
     const map = shown.current;
+    drawnPeople.list = () =>
+      [...map.values()].map((s) => ({
+        id: s.npc.day.id,
+        state: s.motion.activity === 'pray' ? 'pray' : s.motion.state,
+        position: s.npc.position,
+        yaw: s.yaw,
+        distance: Math.hypot(
+          s.npc.position[0] - usePlayerStore.getState().position[0],
+          s.npc.position[2] - usePlayerStore.getState().position[2],
+        ),
+        act: s.rig.motion?.act,
+        ended: s.rig.motion?.actEnded,
+      }));
     return () => {
+      drawnPeople.list = () => [];
       map.forEach((s) => {
         root.remove(s.rig.group);
         s.rig.dispose();
       });
       map.clear();
       cache.dispose();
+      held.dispose();
       stools.geometry.dispose();
       (stools.material as MeshStandardMaterial).dispose();
     };
-  }, [cache, root, stools]);
+  }, [cache, held, root, stools]);
 
   useFrame((_, delta) => {
     if (!world || useAppStore.getState().screen !== 'game') return;
@@ -243,6 +323,7 @@ export function Npcs() {
 
     const t = timers.current;
     t.clock += dt;
+    actClock.now = t.clock;
     t.choose += delta;
     // Bodies are downloaded after the campus: buildings must not wait for them.
     if (t.choose >= CHOOSE_EVERY && curtainOpen()) {
@@ -286,6 +367,10 @@ export function Npcs() {
             motion: { state: 'idle', distance: 0, dt: 0 },
             steps: new PhaseSteps(),
             walker: { at: npc.position, gait: 'walk', fell: false },
+            wish: undefined,
+            since: t.clock,
+            turned: false,
+            eyes: new Vector3(),
           };
           shown.current.set(npc.day.id, s);
         }
@@ -303,9 +388,50 @@ export function Npcs() {
               ) < TALK,
           );
       });
+
+      const people = near.map(({ npc }) => shown.current.get(npc.day.id)!);
+      const neighbours = neighboursOf(people);
+      people.forEach((s, i) => {
+        const { npc } = s;
+        const { id, body } = npc.day;
+        const doing = sim.doing(npc);
+        let wish = forcedActs.get(id);
+        if (!wish && doing && isStill(s))
+          wish = pickAct({
+            npc,
+            id,
+            body,
+            doing: doing.kind,
+            seated: s.motion.state === 'sit',
+            chair:
+              doing.yaw === undefined
+                ? undefined
+                : { position: doing.position, yaw: doing.yaw },
+            queue: npc.queue?.counter,
+            place: placeOf(npc.position, doing.spaceId),
+            clock: t.clock,
+            minutes: gameClock.minutes,
+            day: gameClock.day,
+            habit: s.habit,
+            playerDistance: near[i]!.d,
+            playerBearing: yawTo(npc.position, observer),
+            sinceTalk: t.clock - (talkedAt.get(id) ?? -Infinity),
+            neighbours: neighbours[i]!,
+            last: s.wish,
+            since: s.since,
+            ended:
+              s.wish?.act !== undefined &&
+              s.rig.motion?.actEnded === s.wish.act,
+          });
+        if (wish?.act !== s.wish?.act || wish?.start !== s.wish?.start)
+          s.since = t.clock;
+        s.wish = wish;
+        if (wish?.eyes) s.eyes.fromArray(wish.eyes);
+      });
     }
 
     let seated = 0;
+    held.begin();
     npcFeet.length = 0;
     walkers.length = 0;
     scratch.eyes.set(observer[0], observer[1] + EYES, observer[2]);
@@ -315,13 +441,23 @@ export function Npcs() {
       let moved = Math.hypot(p[0] - s.last[0], p[2] - s.last[2]);
       if (moved > 2) moved = 0; // a re-plan jump is not a step
       s.last = p;
-      const diff = Math.atan2(
-        Math.sin(s.npc.heading - s.yaw),
-        Math.cos(s.npc.heading - s.yaw),
-      );
-      const turn = diff * Math.min(1, dt * 8);
-      s.yaw += turn;
       if (dt > 0) s.speed += (moved / dt - s.speed) * Math.min(1, dt * 10);
+      const prayer = s.speed > WALK_FROM ? undefined : sim.praying(s.npc);
+      const sits = sim.sitting(s.npc);
+      const wish =
+        prayer || (!sits && s.speed > WALK_FROM) ? undefined : s.wish;
+      const facing = (sits ? undefined : wish?.yaw) ?? s.npc.heading;
+      const diff = Math.atan2(
+        Math.sin(facing - s.yaw),
+        Math.cos(facing - s.yaw),
+      );
+      let turn = diff * Math.min(1, dt * 8);
+      if (!sits && wish?.yaw !== undefined) s.turned = true;
+      else if (sits || s.speed > WALK_FROM || Math.abs(diff) < 0.05)
+        s.turned = false;
+      if (s.turned)
+        turn = Math.min(Math.max(turn, -TURN_SPEED * dt), TURN_SPEED * dt);
+      s.yaw += turn;
       s.rig.group.position.set(p[0], p[1], p[2]);
       s.rig.group.rotation.y = s.yaw;
       // A glance when the player comes close, not a stare.
@@ -329,12 +465,17 @@ export function Npcs() {
         Math.abs(p[0] - observer[0]) < NOTICE &&
         Math.abs(p[2] - observer[2]) < NOTICE &&
         Math.abs(p[1] - observer[1]) < 2;
-      const prayer = s.speed > WALK_FROM ? undefined : sim.praying(s.npc);
-      s.rig.lookAt =
-        !prayer && close && Math.sin(t.clock * 0.7 + s.habit * 60) > -0.35
+      const glances =
+        !prayer && close && Math.sin(t.clock * 0.7 + s.habit * 60) > -0.35;
+      s.rig.lookAt = wish?.eyes
+        ? s.eyes
+        : glances && wish?.eyes !== null
           ? scratch.eyes
           : undefined;
-      s.motion.state = sim.sitting(s.npc)
+      s.motion.act = wish?.act;
+      s.motion.actTime =
+        wish?.start === undefined ? undefined : t.clock - wish.start;
+      s.motion.state = sits
         ? 'sit'
         : s.speed > RUN_FROM
           ? 'run'
@@ -354,6 +495,11 @@ export function Npcs() {
         s.motion.prayer = (prayer.ends - prayer.begins) * second - 1;
       }
       s.rig.move(s.motion);
+      if (
+        Math.hypot(p[0] - observer[0], p[2] - observer[2]) < HELD_NEAR &&
+        Math.abs(p[1] - observer[1]) < 3
+      )
+        held.add(s.rig);
       // Their steps are heard when the drawn foot comes down.
       const { state } = s.motion;
       const walks = state === 'walk' || state === 'run';
@@ -380,6 +526,7 @@ export function Npcs() {
         seated += 1;
       }
     }
+    held.end();
     stools.count = seated;
     stools.instanceMatrix.needsUpdate = true;
 

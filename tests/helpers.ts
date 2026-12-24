@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import type { ActsHandle } from '../src/dev/acts';
 
 export interface NewGame {
   roll?: string;
@@ -89,3 +90,35 @@ export const playerPosition = async (page: Page) =>
       Number(await page.getByTestId(`player-${axis}`).textContent()),
     ),
   );
+
+type Wish = Parameters<ActsHandle['force']>[1];
+
+/**
+ * Makes the drawn NPC who is nearest to the player, in this state, perform an act,
+ * and waits until it is seen. Returns the NPC's id.
+ * @example await forceAct(page, { act: 'cafe.sip' }, 'sit');
+ */
+export async function forceAct(
+  page: Page,
+  wish: Wish,
+  state: 'idle' | 'sit' = 'idle',
+): Promise<string> {
+  const found = await page.waitForFunction(
+    (wanted) => window.__acts?.nearest(wanted)?.id,
+    state,
+    { timeout: 20_000 },
+  );
+  const id = (await found.jsonValue())!;
+  await page.evaluate(([who, what]) => window.__acts!.force(who, what), [
+    id,
+    wish,
+  ] as const);
+  if (wish.act)
+    await page.waitForFunction(
+      ([who, act]) =>
+        window.__acts!.people().find((p) => p.id === who)?.act === act,
+      [id, wish.act] as const,
+      { timeout: 20_000 },
+    );
+  return id;
+}

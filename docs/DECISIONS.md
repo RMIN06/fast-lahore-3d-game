@@ -346,3 +346,8 @@
 
 - **Prayer times are left free.** `src/systems/prayer-times.ts` holds both rules: `atJummah` (Fridays 12:45 to 14:00, while the gate to the Masjid is open: no offer, no invitation of a friend, no lunch talk) and `AFTER_MAGHRIB` (evening scenes of the stories wait until 25 minutes after sunset). Every offer goes through `invite-store.ts`, so new ones keep to it by themselves.
 - **Men and women pray on their own mats.** `matFor` in `npc-prayer.ts` decides whose mat it is, for the students and for the player; `prayer-notice.ts` names the nearest right place. Walking past stays possible. No game or story text has men and women touching.
+
+## M16 livelier people: the base — 2026-12-24
+
+- **An act is one clip that somebody performs on the spot** (docs/ACTS.md). Four packs (`social`, `cafe`, `study`, `photo`) each have their own files for clips, acts, pickers and things in the hand. A pack is fetched when it is first wanted, never by the title page.
+- **Pickers have no state.** Two people agree on a handshake because both work out the same moment from their ids and the shared clock (`momentOf`), so nothing has to be passed between them.

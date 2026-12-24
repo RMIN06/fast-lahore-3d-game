@@ -1,3 +1,5 @@
+import { actFor } from './acts';
+import type { Act, ActName, HeldSpec } from './acts';
 import { mixClip } from './people-clips';
 import type { Clip, ClipName, ClipSet, PoseBuffer } from './people-clips';
 import { isUpright, maySit, prayerFrame, waitingFrame } from './people-prayer';
@@ -5,7 +7,8 @@ import type { AnimState } from '../systems/character';
 
 // Which clip plays when, with smooth cross-fades. Gaits advance by the distance
 // really covered, so a planted foot stays where it is at any speed. Pure logic,
-// nothing is allocated after construction.
+// nothing is allocated after construction. Acts (src/realism/acts) play instead
+// of idling, talking or the phone; walking, turning, jumping and praying win.
 
 /** What someone does while standing or sitting still. */
 export type Activity = 'none' | 'talk' | 'phone' | 'pray';
@@ -21,7 +24,29 @@ export interface MotionInput {
   /** Praying: seconds since the group began, and how long it prays. */
   prayed?: number;
   prayer?: number;
+  /** An act to perform while standing or sitting still. */
+  act?: ActName | undefined;
+  /**
+   * Seconds since the act began, for people who must move together; negative
+   * while it has yet to begin. Without it the act runs on its own time.
+   */
+  actTime?: number | undefined;
 }
+
+/** How one person moves, compared with everybody else: 1 is as recorded. */
+export interface PersonStyle {
+  /** Pace of everything that is not a step. */
+  tempo: number;
+  /** Length of a step. The legs swing as recorded, so feet slide outside 0.92 to 1.08. */
+  stride: number;
+  /** Swing of hips and shoulders; kept here for the pose, not used yet. */
+  sway: number;
+}
+export const PLAIN_STYLE: Readonly<PersonStyle> = {
+  tempo: 1,
+  stride: 1,
+  sway: 1,
+};
 
 const FADE: Partial<Record<Clip['name'], number>> = {
   JumpAir: 0.12,
@@ -40,6 +65,11 @@ const FADE: Partial<Record<Clip['name'], number>> = {
 const FADE_PRAYED = 0.6;
 /** The clock of a prayer may differ this much from the real one before it counts as changed (s). */
 const PRAYER_JUMP = 1.5;
+/** The clock of an act went back this far: it begins again (s). */
+const ACT_AGAIN = 0.25;
+/** Nobody drops what they do faster than this, also at the first step (s). */
+const FADE_ACT = 0.3;
+const NOTHING: readonly HeldSpec[] = [];
 const IDLES: readonly ClipName[] = ['Idle', 'IdleShift', 'Idle', 'IdleLook'];
 const LAYERS = 4;
 /** Where a gait starts from standing: legs passing each other. */
@@ -55,6 +85,7 @@ interface Layer {
   time: number;
   weight: number;
   fade: number;
+  act: Act | undefined;
 }
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -66,6 +97,16 @@ export class PersonMotion {
   phase = FIRST_STEP;
   /** How much of the current picture is the phone clip (the phone is shown with it). */
   phone = 0;
+  /** The act that is mostly seen now. */
+  act: ActName | undefined;
+  /** What it puts into the hands; ask `holds` whether it is there at this moment. */
+  held: readonly HeldSpec[] = NOTHING;
+  /** The wanted act, once it has played to its end; undefined again when another is wanted. */
+  actEnded: ActName | undefined;
+  private wanted: ActName | undefined;
+  private actTime = 0;
+  /** Seconds into the act that is seen. */
+  private heldAt = 0;
   private readonly layers: Layer[];
   private count = 1;
   private speed = 0;
@@ -86,6 +127,8 @@ export class PersonMotion {
     private readonly seed: number,
     /** The prayer of this body; people without one just stand. */
     private readonly prayer?: () => Clip,
+    /** May be changed at any time. */
+    readonly style: Readonly<PersonStyle> = PLAIN_STYLE,
   ) {
     this.idle = Math.floor(seed * 97) % IDLES.length;
     const clip = set.clips[IDLES[this.idle]!];
@@ -95,6 +138,7 @@ export class PersonMotion {
       time: seed * clip.duration,
       weight: 1,
       fade: 0.2,
+      act: undefined,
     }));
   }
 
@@ -110,8 +154,9 @@ export class PersonMotion {
   }
 
   /** Fade over to a clip. */
-  private show(clip: Clip, gait: boolean, time: number): void {
+  private show(clip: Clip, gait: boolean, time: number, act?: Act): void {
     const after = this.clip;
+    const last = this.layers[this.count - 1]!.act;
     if (this.count === LAYERS) {
       const first = this.layers[0]!;
       for (let i = 1; i < LAYERS; i += 1) this.layers[i - 1] = this.layers[i]!;
@@ -126,6 +171,9 @@ export class PersonMotion {
     layer.weight = 0;
     layer.fade = gait ? 0.22 : (FADE[clip.name] ?? 0.32);
     if (after === 'Pray') layer.fade = Math.max(layer.fade, FADE_PRAYED);
+    layer.act = act;
+    if (act) layer.fade = act.fade;
+    if (last) layer.fade = Math.max(layer.fade, gait ? FADE_ACT : last.fade);
     this.count += 1;
   }
 
@@ -156,6 +204,47 @@ export class PersonMotion {
     return true;
   }
 
+  /** Is this held thing in the hand now? */
+  holds(spec: HeldSpec): boolean {
+    return (
+      this.heldAt >= (spec.from ?? 0) && this.heldAt <= (spec.until ?? Infinity)
+    );
+  }
+
+  /** Forget the end of an act when another one, or the same one again, is wanted. */
+  private follow(input: MotionInput): void {
+    const time = input.actTime;
+    if (
+      input.act !== this.wanted ||
+      (time !== undefined && time < this.actTime - ACT_AGAIN)
+    ) {
+      this.wanted = input.act;
+      this.actEnded = undefined;
+    }
+    this.actTime = time ?? 0;
+  }
+
+  /** Perform the wanted act; false when there is none, or not (yet) or no longer. */
+  private perform(input: MotionInput, posture: 'stand' | 'sit'): boolean {
+    if (!input.act || this.actEnded === input.act) return false;
+    const act = actFor(input.act, this.set);
+    const time = input.actTime;
+    if (!act || act.spec.posture !== posture || (time ?? 0) < 0) return false;
+    const { loop, duration } = act.clip;
+    const top = this.layers[this.count - 1]!;
+    const on = top.act === act;
+    // It fades out over its own last moments.
+    if (!loop && (time ?? (on ? top.time : 0)) >= duration - act.fade) {
+      this.actEnded = input.act;
+      return false;
+    }
+    if (!on) {
+      const begin = loop ? this.seed * duration : 0;
+      this.show(act.clip, false, time ?? begin, act);
+    } else if (time !== undefined) top.time = time - input.dt;
+    return true;
+  }
+
   /** Restarts a one-shot even if it is already on top. */
   private finished(top: Layer): boolean {
     return (
@@ -167,7 +256,10 @@ export class PersonMotion {
     const top = this.layers[this.count - 1]!;
     const name = top.gait ? 'Walk' : top.clip.name;
     const seated =
-      name === 'SitDown' || name === 'SitIdle' || name === 'SitTalk';
+      name === 'SitDown' ||
+      name === 'SitIdle' ||
+      name === 'SitTalk' ||
+      top.act?.spec.posture === 'sit';
     switch (input.state) {
       case 'walk':
       case 'run':
@@ -185,7 +277,10 @@ export class PersonMotion {
         return;
       case 'sit':
         if (!seated) this.play('SitDown');
-        else if (name !== 'SitDown' || this.finished(top))
+        else if (
+          (name !== 'SitDown' || this.finished(top)) &&
+          !this.perform(input, 'sit')
+        )
           this.play(
             input.activity === 'talk' ? 'SitTalk' : 'SitIdle',
             false,
@@ -210,13 +305,15 @@ export class PersonMotion {
       !this.finished(top)
     )
       return;
-    if (Math.abs(input.turning ?? 0) > TURN_FROM) {
+    // A small correction does not break off an act.
+    if (!top.act && Math.abs(input.turning ?? 0) > TURN_FROM) {
       this.play('Turn');
       return;
     }
     if (input.activity === 'pray' && this.pray(input)) return;
     // Finish a step before the feet come to rest again.
     if (name === 'Turn' && top.time % (top.clip.duration / 2) > 0.12) return;
+    if (this.perform(input, 'stand')) return;
     if (input.activity === 'talk') {
       this.play('Talk', false, this.seed * 5);
       return;
@@ -225,7 +322,7 @@ export class PersonMotion {
       this.play('Phone', false, this.seed * 8);
       return;
     }
-    const idling = name !== 'Pray' && IDLES.includes(name);
+    const idling = (IDLES as readonly string[]).includes(name);
     if (!idling) this.play(IDLES[this.idle]!, false, this.seed * 7);
     else if (top.time >= top.clip.duration) {
       top.time -= top.clip.duration;
@@ -244,6 +341,7 @@ export class PersonMotion {
       this.speed += Math.min(Math.max(change, -most), most);
     }
     this.air = input.state === 'jump' ? this.air + dt : this.air;
+    this.follow(input);
     this.choose(input);
     if (input.state !== 'jump') this.air = 0;
     if (!this.started) {
@@ -254,21 +352,32 @@ export class PersonMotion {
         top.clip =
           this.set.clips[input.activity === 'talk' ? 'SitTalk' : 'SitIdle'];
         top.time = this.seed * top.clip.duration;
+        top.act = undefined;
       }
       top.weight = 1;
     }
     let lowest = 0;
     this.phone = 0;
+    this.act = undefined;
+    this.held = NOTHING;
     for (let i = 0; i < this.count; i += 1) {
       const layer = this.layers[i]!;
       // A prayer follows the clock of its group, not its own.
-      if (layer.clip.name !== 'Pray') layer.time += dt;
+      if (layer.clip.name !== 'Pray')
+        layer.time +=
+          layer.act && input.actTime !== undefined ? dt : dt * this.style.tempo;
       if (i > 0 || layer.weight < 1)
         layer.weight = Math.min(1, layer.weight + dt / layer.fade);
       if (layer.weight >= 1) lowest = i;
       const k = smooth(layer.weight);
       this.phone +=
         ((layer.clip.name === 'Phone' && !layer.gait ? 1 : 0) - this.phone) * k;
+      if (k <= 0.5) continue;
+      // Mostly this layer is seen, whatever is under it.
+      this.act = layer.act?.name;
+      this.held = layer.act?.held ?? NOTHING;
+      const { loop, duration } = layer.clip;
+      this.heldAt = loop ? layer.time % duration : layer.time;
     }
     if (lowest > 0) {
       // Everything under a fully shown layer is hidden: reuse those slots.
@@ -304,7 +413,7 @@ export class PersonMotion {
     const jog = Jog.speed * Jog.duration;
     const run = Run.speed * Run.duration;
     const fast = jog + (run - jog) * this.run();
-    return (walk + (fast - walk) * this.jog()) * this.scale;
+    return (walk + (fast - walk) * this.jog()) * this.scale * this.style.stride;
   }
 
   /** Write the current pose. */
