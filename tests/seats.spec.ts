@@ -127,11 +127,10 @@ const sit = (page: Page, id: string) =>
       .fixtures.find((x: { id: string }) => x.id === wanted);
     const { usePlayerStore } = m.player;
     usePlayerStore.setState({ teleport: undefined });
-    m.tasks.useTaskStore.getState().setFocus({
-      type: 'fixture',
-      id: f.id,
-      label: f.label,
-      fixture: f,
+    // The game looks for the nearest thing by itself ten times a second: not now.
+    m.tasks.useTaskStore.setState({
+      setFocus: () => {},
+      focus: { type: 'fixture', id: f.id, label: f.label, fixture: f },
     });
   }, id);
 
@@ -150,18 +149,16 @@ for (const body of ['Male', 'Female'] as const)
       const id = await goTo(page, kind);
       expect(id, `a seat of the kind ${kind}`).toBeDefined();
       await page.waitForTimeout(700);
-      // Focus and key in one go: the game looks for the nearest thing by itself 10 times a second.
-      await expect(async () => {
-        await sit(page, id!);
-        await page.keyboard.press('KeyE');
-        await page.waitForTimeout(120);
-        const seated = await page.evaluate(
-          () =>
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as above
-            (window as any).__seats.tasks.useTaskStore.getState().seated?.id,
-        );
-        expect(seated).toBe(id);
-      }).toPass({ timeout: 15_000 });
+      await sit(page, id!);
+      await page.keyboard.press('KeyE');
+      await page.waitForFunction(
+        (wanted) =>
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as above
+          (window as any).__seats.tasks.useTaskStore.getState().seated?.id ===
+          wanted,
+        id,
+        { timeout: 15_000 },
+      );
       await page.waitForTimeout(2200);
       await page.screenshot({
         path: `${OUT}/${body.toLowerCase()}-${kind.replaceAll(':', '-')}.jpg`,
