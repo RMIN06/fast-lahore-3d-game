@@ -263,9 +263,12 @@ describe('generated interiors (all blocks)', () => {
       expect(Math.max(...wall)).toBeLessThanOrEqual(v1 + 0.01);
       expect(Math.max(...wall) - Math.min(...wall)).toBeGreaterThan(2);
     }
-    // The hall of D has a gap for its new door.
-    const way = d.doors[1]!.vestibule;
-    expect(way.u0).toBeCloseTo(d.interior.u1, 6);
+    // The way between the corner rooms of D leads straight to its new door.
+    const door = d.doors[1]!.vestibule,
+      [way] = d.floors.find((f) => f.level === 0)!.ways!;
+    expect(door.u0).toBeCloseTo(d.interior.u1, 6);
+    expect(door.v0).toBeGreaterThan(way!.v0 + 0.2);
+    expect(door.v1).toBeLessThan(way!.v1 - 0.2);
   });
 
   test('the brick portal of block F leads straight into the big open cafe', () => {
@@ -700,6 +703,12 @@ function route(
       [vc.u < L.hall.u0 ? L.hall.u0 + 0.6 : L.hall.u1 - 0.6, v],
     );
   }
+  const between = L.floors[ground]!.ways?.find(
+    (w) => innerU > w.u0 && innerU < w.u1 && innerV > w.v0 && innerV < w.v1,
+  );
+  if (between)
+    // Out from between the two corner rooms first.
+    pts.push([innerU < L.hall.u0 ? between.u1 + 1 : between.u0 - 1, innerV]);
   const nearLanding: [number, number] = [s.u0 - 1, L.lane];
   const farLanding: [number, number] = [s.u1 + 1, L.lane];
   pts.push(nearLanding);

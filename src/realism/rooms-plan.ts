@@ -322,7 +322,11 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
       const s = sides[name];
       if (!s.exterior || s.open || window.width <= 0 || kind === 'vestibule')
         continue;
-      const L = s.to - s.from;
+      const L = s.to - s.from,
+        // An outside door takes the place of the windows it meets.
+        doors = [...s.openings],
+        beside = (o: Opening) =>
+          doors.every((d) => o.b < d.a - 0.2 || o.a > d.b + 0.2);
       if (kind === 'corridor') {
         if (alongU(name)) continue;
         s.openings.push(
@@ -333,7 +337,7 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
             L > 6 ? windowCentres(L, 0, window) : [L / 2],
             window,
             L > 6 ? windowWidth(L, 0, window) : Math.min(window.width, L - 0.7),
-          ),
+          ).filter(beside),
         );
       } else if (kind === 'hall') {
         // Between the entrance and the corners; the stair wall stays closed.
@@ -359,9 +363,7 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
           );
         }
       } else {
-        const clear = s.front ? boardClear(L, style.board) : 0,
-          // An outside door takes the place of the windows it meets.
-          doors = [...s.openings];
+        const clear = s.front ? boardClear(L, style.board) : 0;
         s.openings.push(
           ...spread(
             s.from,
@@ -369,9 +371,7 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
             windowCentres(L, clear, window),
             window,
             windowWidth(L, clear, window),
-          ).filter((o) =>
-            doors.every((d) => o.b < d.a - 0.2 || o.a > d.b + 0.2),
-          ),
+          ).filter(beside),
         );
         s.regular = true;
       }
