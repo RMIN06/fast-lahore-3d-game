@@ -616,7 +616,7 @@ else:
         bmesh.ops.remove_doubles(bm, verts=rim, dist=0.0012)
         bm.to_mesh(top.data)
         bm.free()
-        attribute(bottom, "under", under_tunic(fit, bottom, hem, cut=0.04))
+        attribute(bottom, "under", under_tunic(fit, bottom, hem, depth=P.get("deep", 0.022), cut=0.04))
     if not long:
         loosen(fit, top, 0.004 if P["wear"] != "hoodie" else 0.012, 0.0015 if P["wear"] != "hoodie" else 0.004, seed=2)
         if P.get("apron"):  # shirt, trousers and apron bend at the hips as one

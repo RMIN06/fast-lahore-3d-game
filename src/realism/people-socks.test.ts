@@ -1,18 +1,16 @@
 import { beforeAll, describe, expect, test } from 'vitest';
-import draco3d from 'draco3d';
-import {
-  BufferAttribute,
-  BufferGeometry,
-  MeshStandardMaterial,
-  SkinnedMesh,
-} from 'three';
-import { mergeLevels, peopleSource, PersonRig } from './people';
+import type { BufferGeometry, SkinnedMesh } from 'three';
+import { PEOPLE, peopleSource, PersonRig, VEILED } from './people';
 import type { PersonAsset, PersonId } from './people';
-import { readGlb } from './people-clips';
 import type { ClipSet } from './people-clips';
-import { installStandIns, personFile, realClips } from './people-fixture';
+import {
+  installStandIns,
+  openBodies,
+  personFile,
+  realClips,
+} from './people-fixture';
 import { parseSocks, shoesOf, withoutShoes } from './people-socks';
-import type { SockSet } from './people-socks';
+import type { SockSet, VeilSet } from './people-socks';
 import { HAIR_STYLES, SKIN_TONES } from '../systems/save';
 import { personFor } from '../world/character-mesh';
 import { WORSHIPPERS } from '../world/npc-meshes';
@@ -33,105 +31,16 @@ const MAT = 0.015;
 
 let clips: ClipSet;
 let socks: SockSet;
-let draco: Awaited<ReturnType<typeof draco3d.createDecoderModule>>;
+let veils: VeilSet;
+let realPerson: (id: PersonId) => PersonAsset;
 const bodies = new Map<PersonId, PersonAsset>();
-
-/** A finished person as the game has it, but without the picture. */
-function realPerson(id: PersonId): PersonAsset {
-  const file = personFile(id);
-  const { json, bin } = readGlb(file);
-  const gltf = json as {
-    nodes: { name: string; translation?: number[]; children?: number[] }[];
-    skins: { joints: number[] }[];
-    meshes: {
-      name: string;
-      primitives: {
-        extensions: {
-          KHR_draco_mesh_compression: {
-            bufferView: number;
-            attributes: Record<string, number>;
-          };
-        };
-      }[];
-    }[];
-    bufferViews: { byteOffset?: number; byteLength: number }[];
-  };
-  const decoder = new draco.Decoder();
-  const parts = [...gltf.meshes]
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .map(({ primitives }) => {
-      const packed = primitives[0]!.extensions.KHR_draco_mesh_compression;
-      const view = gltf.bufferViews[packed.bufferView]!;
-      const buffer = new draco.DecoderBuffer();
-      buffer.Init(
-        new Int8Array(file, bin + (view.byteOffset ?? 0), view.byteLength),
-        view.byteLength,
-      );
-      const mesh = new draco.Mesh();
-      decoder.DecodeBufferToMesh(buffer, mesh);
-      const g = new BufferGeometry();
-      for (const [from, to] of [
-        ['POSITION', 'position'],
-        ['NORMAL', 'normal'],
-        ['TEXCOORD_0', 'uv'],
-        ['COLOR_0', 'color'],
-        ['JOINTS_0', 'skinIndex'],
-        ['WEIGHTS_0', 'skinWeight'],
-      ] as const) {
-        const a = decoder.GetAttributeByUniqueId(
-          mesh,
-          packed.attributes[from]!,
-        );
-        const values = new draco.DracoFloat32Array();
-        decoder.GetAttributeFloatForAllPoints(mesh, a, values);
-        const array = Float32Array.from(
-          { length: mesh.num_points() * a.num_components() },
-          (_, i) => values.GetValue(i),
-        );
-        // Whole numbers of a normalized attribute, as three.js reads them.
-        const most = array.reduce((m, v) => Math.max(m, v), 0);
-        if (to === 'color' && most > 1)
-          array.forEach((v, i) => (array[i] = v / (most > 255 ? 65535 : 255)));
-        g.setAttribute(to, new BufferAttribute(array, a.num_components()));
-      }
-      const index: number[] = [];
-      const face = new draco.DracoInt32Array();
-      for (let f = 0; f < mesh.num_faces(); f += 1) {
-        decoder.GetFaceFromMesh(mesh, f, face);
-        index.push(face.GetValue(0), face.GetValue(1), face.GetValue(2));
-      }
-      g.setIndex(index);
-      return g;
-    });
-  const { names } = clips.skeleton;
-  const joints = new Float32Array(names.length * 3);
-  const visit = (node: number, x: number, y: number, z: number) => {
-    const { name, translation = [0, 0, 0], children = [] } = gltf.nodes[node]!;
-    const at = [x + translation[0]!, y + translation[1]!, z + translation[2]!];
-    const i = names.indexOf(name);
-    if (i >= 0) joints.set(at, i * 3);
-    for (const c of children) visit(c, at[0]!, at[1]!, at[2]!);
-  };
-  const inner = new Set(gltf.nodes.flatMap((n) => n.children ?? []));
-  gltf.nodes.forEach((_, i) => {
-    if (!inner.has(i)) visit(i, 0, 0, 0);
-  });
-  return {
-    ...mergeLevels(
-      parts,
-      gltf.skins[0]!.joints.map((j) => names.indexOf(gltf.nodes[j]!.name)),
-    ),
-    material: new MeshStandardMaterial(),
-    joints,
-    users: 0,
-  };
-}
 
 beforeAll(async () => {
   clips = realClips();
   installStandIns(clips);
   socks = await peopleSource.socks(clips);
-  draco = await draco3d.createDecoderModule({});
+  veils = await peopleSource.veils(clips);
+  realPerson = await openBodies(clips);
   for (const id of WHO) bodies.set(id, realPerson(id));
 }, 60_000);
 
@@ -140,7 +49,7 @@ const corners = (g: BufferGeometry, r: { start: number; count: number }) =>
 
 describe('socks', () => {
   test('every player and everybody who prays has them, in three levels and one small file', () => {
-    expect(WHO).toHaveLength(8);
+    expect(WHO).toHaveLength(9);
     expect([...socks.keys()].sort()).toEqual([...WHO].sort());
     expect(personFile('socks').byteLength).toBeLessThan(250_000);
     for (const levels of socks.values()) {
@@ -233,6 +142,65 @@ describe('socks', () => {
     expect(rig.motion!.clip).toBe('Pray');
     expect(Math.min(...seen)).toBeGreaterThan(-0.005);
     expect(Math.max(...seen)).toBeLessThan(MAT + 0.012);
+    rig.dispose();
+  });
+});
+
+describe('a dupatta over the head', () => {
+  test('for every woman without a scarf, in one small file', () => {
+    expect([...veils.keys()].sort()).toEqual([...VEILED].sort());
+    for (const id of WHO.filter((w) => w.startsWith('student_f')))
+      expect(VEILED.has(id) || id === 'student_f4', id).toBe(true);
+    expect(personFile('veils').byteLength).toBeLessThan(220_000);
+  });
+
+  test.each([...VEILED])('%s: hair, bag and neck go, the face stays', (id) => {
+    const body = bodies.get(id)!;
+    const isHair = (mask: ArrayLike<number>, v: number) =>
+      Math.abs(mask[v * 4]! - 0.68 * 255) < 3 && mask[v * 4 + 1]! < 128;
+    const { geometry, ranges } = withoutShoes(
+      body,
+      socks.get(id)!,
+      veils.get(id)!,
+    );
+    const mask = geometry.getAttribute('mask').array;
+    const position = geometry.getAttribute('position').array;
+    ranges.forEach((range, level) => {
+      const all = corners(geometry, range);
+      expect(all.some((v) => isHair(mask, v))).toBe(false);
+      const veil = all.filter(
+        (v) => mask[v * 4 + 3] === 255 && mask[v * 4 + 2]! > 0,
+      );
+      expect(veil).toHaveLength(veils.get(id)![level]!.index.length);
+      const y = veil.map((v) => position[v * 3 + 1]!);
+      const { height } = PEOPLE[id];
+      expect(Math.max(...y)).toBeGreaterThan(height - 0.02);
+      expect(Math.max(...y)).toBeLessThan(height + 0.06);
+      expect(Math.min(...y)).toBeLessThan(height * 0.76);
+      const face = all.filter(
+        (v) =>
+          mask[v * 4 + 1]! > 127 &&
+          position[v * 3 + 1]! > height - 0.25 &&
+          position[v * 3 + 2]! < -0.05,
+      );
+      expect(face.length).toBeGreaterThan([600, 200, 40][level]!);
+    });
+  });
+
+  test('she draws it on for the prayer and takes it off again', async () => {
+    const rig = new PersonRig('student_f2', 0.3);
+    const body = realPerson('student_f2');
+    rig.attach(body, clips);
+    rig.shoesOff = true;
+    await new Promise((done) => setTimeout(done, 20));
+    const mesh = rig.group.children[0] as SkinnedMesh;
+    const before = body.geometry.getAttribute('position').count;
+    const extra = [...socks.get('student_f2')!, ...veils.get('student_f2')!];
+    expect(mesh.geometry.getAttribute('position').count).toBe(
+      before + extra.reduce((n, p) => n + p.position.length / 3, 0),
+    );
+    rig.shoesOff = false;
+    expect(mesh.geometry).toBe(body.geometry);
     rig.dispose();
   });
 });

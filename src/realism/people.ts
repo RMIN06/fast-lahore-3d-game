@@ -38,6 +38,7 @@ export type PersonId =
   | 'student_m2'
   | 'student_m3'
   | 'student_m4'
+  | 'student_m5'
   | 'student_f1'
   | 'student_f2'
   | 'student_f3'

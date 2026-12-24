@@ -146,7 +146,9 @@ def lap_weights(fit, V, own=None, blend=(0.17, 0.07), bend=(0.13, -0.24), middle
         near = (np.abs(fit.V[:, 2] - h) < 0.012) & (both > 0.9)
         share.append(calf[near].sum() / max(both[near].sum(), 1e-9))
     shin = np.interp(z - 0.03, at, np.maximum.accumulate(np.array(share)[::-1])[::-1]) * follow
-    left = smooth(V[:, 0], -middle, middle)
+    # Softer towards the waist, or a buttoned front gapes there when one leg goes forward.
+    wide = middle + 0.075 * smooth(z, hip - 0.05, hip + 0.10)
+    left = smooth((V[:, 0] + wide) / (2 * wide))
     W = np.zeros((len(V), len(NAMES)))
     W[:, INDEX["pelvis"]] = 1 - follow
     for s, side in (("l", left), ("r", 1 - left)):
