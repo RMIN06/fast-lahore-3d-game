@@ -2,8 +2,9 @@ import { Quaternion, Vector3 } from 'three';
 import type { BufferGeometry, SkinnedMesh } from 'three';
 import { CLIP_NAMES, mixClip } from '../../realism/people-clips';
 import type { ClipName, ClipSet, PoseBuffer } from '../../realism/people-clips';
-import { PersonRig } from '../../realism/people';
+import { onMat, PersonRig } from '../../realism/people';
 import type { PersonAsset, PersonId } from '../../realism/people';
+import { PRAYER_POSES } from '../../realism/people-prayer';
 
 // Dev-only: do clothes stay on in every pose? A finished person is posed by the
 // game's own rig and looked at from many sides with a small software renderer.
@@ -54,20 +55,24 @@ export const MOMENTS: readonly Moment[] = [
   ...spread('Turn', 0.5),
   ...spread('Kick', 0.35, 0.6),
   ...spread('Swing', 0.3, 0.6),
-  pray('Pray standing', 0),
-  pray('Pray half way to the bow', 8),
-  pray('Pray bowing', 16),
-  pray('Pray upright', 33),
-  pray('Pray going down 1', 39),
-  pray('Pray going down 2', 43),
-  pray('Pray going down 3', 46),
-  pray('Pray prostrate', 50),
-  pray('Pray sitting up', 59),
-  pray('Pray sitting', 67),
-  pray('Pray getting up 1', 75),
-  pray('Pray getting up 2', 80),
-  pray('Pray from sitting 1', 90),
-  pray('Pray from sitting 2', 95),
+  pray('Pray standing', PRAYER_POSES.ready),
+  pray('Pray hands raised', PRAYER_POSES.raised),
+  pray('Pray folded', PRAYER_POSES.folded),
+  pray('Pray half way to the bow', PRAYER_POSES.bowed - 8),
+  pray('Pray bowing', PRAYER_POSES.bowed),
+  pray('Pray upright', PRAYER_POSES.upright),
+  pray('Pray going down 1', PRAYER_POSES.prostrate - 12),
+  pray('Pray going down 2', PRAYER_POSES.prostrate - 8),
+  pray('Pray going down 3', PRAYER_POSES.prostrate - 4),
+  pray('Pray prostrate', PRAYER_POSES.prostrate),
+  pray('Pray sitting up', PRAYER_POSES.sitting - 8),
+  pray('Pray sitting', PRAYER_POSES.sitting),
+  pray('Pray getting up 1', PRAYER_POSES.sitting + 5),
+  pray('Pray getting up 2', PRAYER_POSES.sitting + 11),
+  pray('Pray from sitting 1', PRAYER_POSES.sitting + 22),
+  pray('Pray from sitting 2', PRAYER_POSES.sitting + 28),
+  pray('Pray finger', PRAYER_POSES.finger),
+  pray('Pray greeting right', PRAYER_POSES.right),
   { name: 'Hand on the heart', clip: 'Idle', at: 0, hands: 'chest' },
   { name: 'Cup at the mouth', clip: 'Idle', at: 0, hands: 'mouth' },
   { name: 'Cup at the mouth, sitting', clip: 'SitIdle', at: 0, hands: 'mouth' },
@@ -205,6 +210,7 @@ interface Inside {
   pose: PoseBuffer;
   turns: Float32Array;
   points: Float32Array;
+  clips: ClipSet;
   motion: { phone: number };
   solve: () => void;
 }
@@ -227,7 +233,7 @@ export class Mannequin {
   pose(moment: Moment, out?: Float32Array): Float32Array {
     const { inner, rig } = this;
     const clip =
-      moment.clip === 'Pray' ? rig.prayer() : this.clips.clips[moment.clip];
+      moment.clip === 'Pray' ? rig.prayer() : inner.clips.clips[moment.clip];
     mixClip(
       inner.pose,
       clip,
@@ -237,7 +243,10 @@ export class Mannequin {
     inner.motion.phone = moment.clip === 'Phone' ? 1 : 0;
     inner.solve();
     if (moment.hands) this.reach(moment.hands);
-    return this.skin(out);
+    const posed = this.skin(out);
+    if (moment.clip === 'Pray')
+      for (let i = 1; i < posed.length; i += 3) posed[i] = onMat(posed[i]!);
+    return posed;
   }
 
   /** Bend the right arm (both at a desk) so that the hand is where other movements will want it. */
