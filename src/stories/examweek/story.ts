@@ -241,7 +241,7 @@ class ExamWeek {
     s.sound('bell', 0.4);
     yield* s.say(
       'You',
-      `${m >= 72 ? after.good : m >= 50 ? after.fair : after.poor} (${right} of ${QUESTIONS} right, mark ${m})`,
+      `${m >= 72 ? after.good : m >= 50 ? after.fair : after.poor} You had ${right} of ${QUESTIONS} here, and the long questions went the way you had prepared them. Mark: ${m}.`,
     );
     stand();
   }

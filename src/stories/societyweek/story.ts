@@ -437,7 +437,7 @@ class SocietyWeek {
         mine,
         look: middle,
         eye,
-        begin: () => planes(s, crowd, spot(-1, 2)),
+        begin: () => planes(s, crowd, spot(1.6, 2)),
       };
     }
 

@@ -243,7 +243,7 @@ export function boats(
     new MeshBasicMaterial({
       color: '#dfe8ee',
       transparent: true,
-      opacity: 0.3,
+      opacity: 0.6,
       depthWrite: false,
     }),
     DROPS,
@@ -287,7 +287,7 @@ export function boats(
       );
       rings.setMatrixAt(
         i,
-        M.compose(P, Q.identity(), S.setScalar(0.02 + d.age * 0.17)),
+        M.compose(P, Q.identity(), S.setScalar(0.03 + d.age * 0.24)),
       );
     });
     rings.instanceMatrix.needsUpdate = true;

@@ -212,6 +212,11 @@
   transform: none;
   animation: none;
 }
+/* Between the notebook and the goal card. */
+.story__book ~ .story__toast {
+  left: calc((100% + min(430px, 40vw) - 292px) / 2);
+  max-width: calc(100% - min(430px, 40vw) - 292px - 72px);
+}
 /* It already grows with the whole panel. */
 .story .dialogue {
   zoom: 1;

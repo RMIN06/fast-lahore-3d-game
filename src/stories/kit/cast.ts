@@ -388,6 +388,8 @@ export class Cast {
       if (a.bubble) {
         a.waits = this.covered(a, feet, d);
         a.bubble.sprite.visible = !a.hidden && d < 20 && !a.waits;
+        const size = Math.min(1, Math.max(0.35, d / 3.2));
+        a.bubble.sprite.scale.set(1.7 * size, 0.85 * size, 1);
         a.bubble.sprite.position.set(x, y + (a.sitting ? 1.62 : 2.1), z);
       }
       const tag = a.tag!;
@@ -399,10 +401,14 @@ export class Cast {
         (d < NAME_FAR || (a.calls && d < 26));
       if (tag.sprite.visible) {
         tag.draw(a.calls);
-        tag.sprite.position.set(x, y + (a.sitting ? 1.5 : 1.98), z);
         // Close by, a name stays as small as it is from three metres.
         const size = Math.min(1, Math.max(0.2, d / 3));
         tag.sprite.scale.set(0.72 * size, 0.18 * size, 1);
+        tag.sprite.position.set(
+          x,
+          y + (a.sitting ? 1.36 : 1.82) + 0.15 * size,
+          z,
+        );
       }
     }
   }

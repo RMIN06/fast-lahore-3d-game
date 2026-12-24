@@ -399,8 +399,12 @@ export class Stage {
         this.prompt('1', 'Skip the walk');
         if (this.key(1) === 0) {
           yield* this.dark(() => {
-            const near_ = clearNear(to.position, { from: 1.2, to: 5 });
-            this.put(near_ ?? to.position, to.position);
+            // Somebody sits on a seat: stand before it, not behind.
+            const free =
+              'sit' in to && to.sit
+                ? this.before(to)
+                : (clearNear(to.position, { from: 1.2, to: 5 }) ?? to.position);
+            this.put(free, to.position);
           });
           break;
         }
@@ -433,20 +437,28 @@ export class Stage {
         this.prompt('1', 'Skip the walk');
         if (this.key(1) === 0) {
           const at = people[0]!;
-          yield* this.dark(() =>
-            this.put(
-              clearNear(at.position, {
-                from: 1.8,
-                to: 4,
-                facing: at.yaw,
-              }) ?? at.position,
-              at.position,
-            ),
-          );
+          yield* this.dark(() => this.put(this.before(at), at.position));
         }
       }
       yield;
     }
+  }
+
+  /** A free place in front of somebody, or beside them if there is none. */
+  private before({ position, yaw }: { position: Vec3; yaw: number }): Vec3 {
+    for (let turn = 0; turn < 8; turn += 1) {
+      const a = yaw + (turn % 2 ? 1 : -1) * Math.ceil(turn / 2) * 0.35;
+      for (const r of [1.9, 2.3, 1.5, 2.8]) {
+        const p: Vec3 = [
+          position[0] - Math.sin(a) * r,
+          position[1],
+          position[2] - Math.cos(a) * r,
+        ];
+        const free = clearNear(p, { to: 0 });
+        if (free) return free;
+      }
+    }
+    return clearNear(position, { from: 1.5, to: 5, facing: yaw }) ?? position;
   }
 
   /** The person in front of the player and near enough to talk to. */

@@ -86,6 +86,15 @@ test('every story starts from the phone, and Esc puts everything back', async ({
     expect(passed, id).toBeGreaterThanOrEqual(0);
     expect(passed, id).toBeLessThan(30);
   }
+
+  // A story also offers itself where it belongs.
+  await goToPlace(page, 'space:E-G-LIBRARY');
+  const offer = page.getByTestId('invite');
+  await expect(offer).toContainText('Exam week', { timeout: 60_000 });
+  await page.keyboard.press('KeyY');
+  await expect(page.getByTestId('mg-id')).toHaveText('examweek:go');
+  await page.keyboard.press('Escape');
+  await expectClean(page, 'examweek', 'exited');
   expect(errors).toEqual([]);
 });
 

@@ -153,7 +153,7 @@
         "label": "the F Block cafe",
         "space": "F-G-CAFE",
         "kind": "seat",
-        "pick": 0.4
+        "pick": 0.7
       },
       "before": 44,
       "lines": [

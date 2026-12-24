@@ -96,20 +96,30 @@ class LastDay {
     for (let waited = 0; waited < 4; waited += yield)
       if (friends.every((a) => s.distance(a.position) < 4.5)) break;
     this.follow(false);
-    const feet = s.feet,
-      yaw = s.ctx.player.yaw(),
-      taken: Vec3[] = [];
-    friends.forEach((a, i) => {
-      const at = beside(feet, yaw, (i - 1) * 0.95, i === 1 ? 2.3 : 2);
-      const spot = clearNear(at, { to: 1.6, avoid: taken, apart: 0.7 });
-      a.face = feet;
-      if (!spot) return;
-      taken.push(spot);
-      a.pace = 1.7;
-      a.walk(spot);
-    });
+    this.together(false);
     for (let waited = 0; waited < 2.6; waited += yield)
       if (friends.every((a) => !a.walking)) break;
+  }
+
+  /** The three friends side by side before the player. */
+  private together(now: boolean) {
+    const { s, data } = this;
+    const { feet } = s,
+      yaw = s.ctx.player.yaw(),
+      taken: Vec3[] = [];
+    data.friends.forEach(({ id }, i) => {
+      const a = s.cast.get(id)!;
+      const at = beside(feet, yaw, (i - 1) * 0.95, i === 1 ? 2.3 : 2);
+      const spot = clearNear(at, { to: 1.6, avoid: taken, apart: 0.7 });
+      a.activity = 'none';
+      if (spot) {
+        taken.push(spot);
+        a.pace = 1.7;
+        if (now) a.put(spot, yawTo(spot, feet));
+        else a.walk(spot);
+      }
+      a.face = feet;
+    });
   }
 
   private *photo(): Step {
@@ -165,15 +175,7 @@ class LastDay {
     yield* s.dark(() => {
       s.still = false;
       usePlayerStore.getState().setMode(mode);
-      for (const f of data.friends) {
-        s.cast.get(f.id)!.activity = 'none';
-        const at = clearNear(s.feet, {
-          from: 1.2,
-          to: 3,
-          avoid: s.cast.actors.map((a) => a.position),
-        });
-        if (at) s.cast.get(f.id)!.put(at, yawTo(at, s.feet));
-      }
+      this.together(true);
     });
     yield* s.ask(
       s.cast.get(data.photo.look[0])!,
