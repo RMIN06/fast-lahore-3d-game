@@ -34,14 +34,14 @@ import {
   shadersReady,
   uploadPictures,
 } from '../realism/prepare';
-import { loadWorld, swingGate } from '../realism/world';
+import { loadWorld, PARTS, swingGate } from '../realism/world';
 import type { World } from '../realism/world';
 import { loadFurniture } from '../realism/furniture';
 import { roomSamples } from '../realism/rooms-materials';
 import { secondsLeft, startAt } from '../world/downloads';
 import { GAME_FILES } from '../world/packed';
 import { partsAtStart } from '../world/start-files';
-import { startPlaces } from '../state/start-places';
+import { onNewGame, startPlaces } from '../state/start-places';
 
 // The realistic campus built in Blender (docs/REALISM.md), in the game.
 
@@ -83,7 +83,7 @@ async function ready(
     await uploadPictures(gl, world.group);
     // Finer pictures that are here already, or will be in a moment; the others follow during play.
     const { kept } = loadDetails(gl, restOf);
-    await Promise.race([kept, wait(soonHere(FINER) ? 2500 : 500)]);
+    await Promise.race([kept, wait(soonHere(FINER) ? 2500 : 0)]);
   };
   await Promise.all([shaders(), pictures()]);
   // What came later, and pictures that only the shaders know.
@@ -141,6 +141,17 @@ export function RealWorld({ visible }: { visible: boolean }) {
     };
     const places = startPlaces();
     startAt(places);
+    // Until "Start" any department may be the first place; then only what stands near that
+    // one is waited for in full.
+    let stopListening: (() => void) | undefined;
+    const notNear = new Promise<ReadonlySet<string>>((tell) => {
+      if (useAppStore.getState().screen === 'game') return;
+      stopListening = onNewGame((place) => {
+        startAt([place]);
+        const near = partsAtStart([place]);
+        tell(new Set(PARTS.filter((part) => !near.has(part))));
+      });
+    });
     useSceneStore.setState({ worldReady: false, loaded: 0 });
     void loadWorld(
       {
@@ -156,6 +167,10 @@ export function RealWorld({ visible }: { visible: boolean }) {
         void send(part.group);
       },
       partsAtStart(places),
+      (part) =>
+        new Promise((enough) => {
+          void notNear.then((far) => far.has(part) && enough(undefined));
+        }),
     )
       .then(async (w) => {
         // Not fatal: without it things are only prepared when first seen.
@@ -182,6 +197,7 @@ export function RealWorld({ visible }: { visible: boolean }) {
       });
     return () => {
       live = false;
+      stopListening?.();
     };
   }, [gl, scene, camera]);
   useEffect(() => () => world?.dispose(), [world]);

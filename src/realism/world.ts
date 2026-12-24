@@ -152,12 +152,15 @@ const unavailable = (name: string) => (error: unknown) => {
   return undefined;
 };
 
-/** Loads the models of a part. With `wait` false its light model is enough for now. */
+/**
+ * Loads the models of a part. With `wait` false its light model is enough for now; a
+ * promise says so later, if the full one has not come by then.
+ */
 async function loadModels(
   name: string,
   manifest: Manifest,
   aniso: number,
-  wait: boolean,
+  wait: boolean | Promise<undefined>,
 ): Promise<Part> {
   const full = loadModel(name, aniso);
   const group = new THREE.Group();
@@ -168,7 +171,9 @@ async function loadModels(
   }
   full.catch(() => undefined); // looked at below, or by `World.rest`
   const far = await loadModel(`${name}-far`, aniso);
-  const near = wait ? await full : undefined;
+  const near = wait
+    ? await (wait === true ? full : Promise.race([full, wait]))
+    : undefined;
   if (near) group.add(near);
   far.visible = !near;
   group.add(far);
@@ -258,13 +263,15 @@ const MAX_GRASS = 130_000;
 
 /**
  * Loads the parts and grows plants, grass and water from their manifests, side by side.
- * Parts that are not in `inFull` may come with their light model first (see `World.rest`).
+ * Parts that are not in `inFull` may come with their light model first (see `World.rest`),
+ * and so may those for which `enough` resolves while their full model is on its way.
  */
 export async function loadWorld(
   q: WorldQuality & { aniso: number },
   names: readonly string[] = PARTS,
   onPart?: (loaded: number, total: number, part?: Part) => void,
   inFull: ReadonlySet<string> = new Set(names),
+  enough?: (name: string) => Promise<undefined>,
 ): Promise<World> {
   let count = 0;
   leafSheets(); // on their way meanwhile
@@ -282,9 +289,12 @@ export async function loadWorld(
       const manifest = described.find((p) => p.name === name)?.manifest;
       const part =
         manifest &&
-        (await loadModels(name, manifest, q.aniso, inFull.has(name)).catch(
-          unavailable(name),
-        ));
+        (await loadModels(
+          name,
+          manifest,
+          q.aniso,
+          inFull.has(name) && (enough?.(name) ?? true),
+        ).catch(unavailable(name)));
       onPart?.(++count, names.length, part);
       return part;
     }),
