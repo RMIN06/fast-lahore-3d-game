@@ -329,6 +329,12 @@ export function chooseShot(
   return { at, aim: aim + bell(random, 0.05), how };
 }
 
+/**
+ * How bold a pair is on this ball: drawn once per ball. Now and then somebody
+ * trusts his legs too much, and that is how run outs happen.
+ */
+export const nerveOf = (risk: number, random: () => number) =>
+  risk + bell(random, 0.6);
 /** Does the computer's pair run now? */
 export function wantsRun(p: Play, risk: number): boolean {
   return p.phase === 'live' && !p.running && p.spare() > 0.42 - 0.34 * risk;

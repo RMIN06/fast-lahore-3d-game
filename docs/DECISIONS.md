@@ -430,3 +430,11 @@
 - **Space belongs to the game when it places the player.** One it did not use is no jump afterwards.
 - **A game may set the player's speeds** (`Session.pace`, walking and Shift). Without it the campus speeds hold.
 - **`src/minigames/sports/robot.ts` plays games in unit tests** through the real input, with reaction time and errors that are the same at every frame rate. It is not in the published game.
+
+## M17 cricket match — 2026-12-25
+
+- **A ball is worked out in plain TypeScript, not in the picture** (`src/minigames/cricket/play.ts`): flight, bat, fielders, throws and runners go in fixed steps of 1/240 s in the pitch's own frame. The same clicks give the same ball at every frame rate, a replay is the same ball played again, and unit tests play thousands.
+- **The right moment to click is when the ball is at the bat.** ±0.045 s is perfect and goes exactly where one aims, ±0.09 s good (up to 15° beside it), ±0.145 s an edge. The bat catches up by itself: the swing is wound up before the ball arrives.
+- **The view is the aim** (1.7 times the mouse), read from the moment of the click. All sides are open; the shot (drive, cut, pull, sweep, glance) follows from direction and length, and one that does not suit the ball has a smaller window.
+- **The fence close to the bat gives one run**, the far boundary four or six (`NEAR`, 38 m). On the real ground the fence is 4 to 18 m from the striker on some sides.
+- **Levels were set with robots** (80 matches of five overs each): a beginner wins most matches on easy, a normal player about half on normal, an expert does not always win.

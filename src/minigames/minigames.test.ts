@@ -32,7 +32,6 @@ import {
   winnerOf,
 } from './rally';
 import { futsalCourt, within } from './sports/courts';
-import { battingOutcome, inningsOver, newInnings, play } from './cricket/rules';
 import {
   launchVelocity,
   newShooting,
@@ -149,22 +148,6 @@ describe('rally rules (badminton, table tennis)', () => {
     expect(stroke(0, 0.8, 0.3).pressure).toBeGreaterThan(
       stroke(0, 0, 0.3).pressure,
     );
-  });
-});
-
-describe('cricket rules', () => {
-  test('timing decides the shot; two overs or three wickets', () => {
-    const r = rng(1);
-    expect([4, 6]).toContain(battingOutcome(0.01, r).runs);
-    expect(battingOutcome(0.5, () => 0.1).out).toBe('bowled');
-    const i = newInnings();
-    for (let b = 0; b < 12; b += 1) play(i, { runs: 1, label: 'Single' });
-    expect(inningsOver(i)).toBe(true);
-    expect(i.runs).toBe(12);
-    const j = newInnings();
-    for (let b = 0; b < 3; b += 1)
-      play(j, { runs: 0, out: 'bowled', label: 'Bowled' });
-    expect(inningsOver(j)).toBe(true);
   });
 });
 

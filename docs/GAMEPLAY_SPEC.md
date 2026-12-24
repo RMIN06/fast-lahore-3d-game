@@ -76,7 +76,7 @@ Each task: id, title, description, location anchor(s), time window, steps, compl
 
 ## 7. Mini-games (all session-only scoring)
 - **Futsal / football** (futsal court): 3v3 or 5v5 vs NPCs, 5-minute halves; penalty shootout variant. Left mouse charge-kick, right mouse pass, Shift sprint. Rapier ball physics.
-- **Cricket** (cricket ground): batting vs a bowling NPC; timing-based swing, 2 overs.
+- **Cricket** (cricket ground): chase a target in two overs, defend one with the ball, or a whole match (2, 5 or 10 overs each, five wickets, three levels, toss). Batting: aim with the mouse all round, click when the ball is at the bat, call the runs. Bowling: set the mark, hold for the run-up, let go in the green.
 - **Basketball** (court): free-throw and 60-second shootout.
 - **Badminton** (court): 1v1 vs NPC rally, simple timing/aim.
 - **Table tennis** (C Block basement): 1v1 vs NPC.

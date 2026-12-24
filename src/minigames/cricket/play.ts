@@ -141,13 +141,17 @@ export class Play {
   /** Runs the two want to have run at the end. */
   wanted = 0;
   bounces = 0;
+  /** When bat and ball meet. */
   hitAt = Infinity;
   private next = 0;
-  private catching = false;
-  private diving = false;
-  private flying: 1 | -1 | 0 = 0;
+  /** The chaser goes for a catch; he has to dive for it. */
+  catching = false;
+  diving = false;
+  /** End a throw is on its way to. */
+  flying: 1 | -1 | 0 = 0;
   private stop = Infinity;
-  private passed = false;
+  /** The ball is past the bat. */
+  passed = false;
   private readonly way = new Float32Array(MOST * 3);
   private wayFrom = 0;
   private firstBounce = 0;
@@ -203,7 +207,7 @@ export class Play {
     return this.legs < this.wanted;
   }
   /** Somebody is not at home. */
-  private get away() {
+  get away() {
     return this.running || this.home;
   }
   /** Runs that both have completed. */
