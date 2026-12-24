@@ -219,7 +219,8 @@ def pen(c):
     """Where the fingers hold it, and the way from its point to its end."""
     X = c.joints()
     g = (tip(c, "r", "index") + tip(c, "r", "thumb")) / 2
-    web = (X[:, I["index_01_r"]] * 0.62 + X[:, I["thumb_02_r"]] * 0.38) + qrot(c.D[:, I["hand_r"]], palm(REF, "r")[:, 2]) * 0.012
+    side = X[:, I["index_01_r"]] - X[:, I["pinky_01_r"]]  # it lies on the hand beside the knuckle, not in it
+    web = X[:, I["index_01_r"]] + side / np.linalg.norm(side, axis=1, keepdims=True) * 0.021
     a = web - g
     return g, a / np.linalg.norm(a, axis=1, keepdims=True)
 
