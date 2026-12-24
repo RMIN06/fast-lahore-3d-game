@@ -517,7 +517,7 @@ def hijab(fit, seed=0, long=0.0):
     fr = smooth(np.cos(b), -0.3, 0.9)
     axis = np.array([0, c[1] + 0.012, 0])
     rows = []
-    jaw_z = chin + 0.012 + (1 - fr) * 0.035
+    jaw_z = chin + 0.012 + (1 - fr) * (0.035 + 0.03 * long)  # a dupatta: well up under the head cover at the nape, or the inside shows
     z_low = np.full(nu2, nk[2] - 0.012) - fr * 0.012
     for i in range(6):  # the column
         k = i / 5

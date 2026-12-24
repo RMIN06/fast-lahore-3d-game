@@ -966,13 +966,15 @@ baked = {}
 slots = np.array([p.material_index for p in one.data.polygons])
 is_card = np.isin(slots, [i for i, m in enumerate(one.data.materials) if MATS[m.name].card])
 halves = {}
-for name, mask in (("colour", ~is_card), ("cards", is_card)):
+# A woman who puts her bag down to pray must not keep its shade on the shirt: the bag is baked alone as well.
+is_bag = np.isin(slots, [i for i, m in enumerate(one.data.materials) if m.name.split(".")[0] == "backpack"]) & np.full(len(slots), ID.startswith("student_f"))
+for name, mask in (("colour", ~is_card & ~is_bag), ("cards", is_card), *((("bag", is_bag),) if is_bag.any() else ())):
     h = one.copy()
     h.data = one.data.copy()
     scene.collection.objects.link(h)
     keep_faces(h, mask)
     halves[name] = h
-for kind, samples in (("alpha", 1), ("normal", 4), ("card", 1), ("colour", 28), ("cards", 1)):
+for kind, samples in (("alpha", 1), ("normal", 4), ("card", 1), ("colour", 28), ("cards", 1), *((("bag", 28),) if is_bag.any() else ())):
     for o in (one, *halves.values()):
         now = o is halves.get(kind, one)
         o.hide_render = not now
@@ -983,11 +985,14 @@ for kind, samples in (("alpha", 1), ("normal", 4), ("card", 1), ("colour", 28), 
     for mt in MATS.values():
         mt.mode("colour" if kind in halves else kind, im)
     scene.cycles.samples = samples
+    scene.render.bake.margin = 1 if kind == "bag" else 5
     bpy.ops.object.bake(type="NORMAL" if kind == "normal" else "EMIT", normal_space="TANGENT") if kind == "normal" else bpy.ops.object.bake(type="EMIT")
     a = np.empty(ATLAS * ATLAS * 4, np.float32)
     im.pixels.foreach_get(a)
     baked[kind] = a.reshape(ATLAS, ATLAS, 4)[..., :3].copy()
 baked["colour"] = np.where(baked["card"] > 0.5, baked["cards"], baked["colour"])
+if is_bag.any():
+    baked["colour"] = np.where(baked["bag"].max(-1, keepdims=True) > 1e-4, baked["bag"], baked["colour"])
 for h in halves.values():
     bpy.data.objects.remove(h)
 one.hide_render = False

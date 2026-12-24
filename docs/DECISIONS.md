@@ -403,3 +403,10 @@
 
 - **Students sit on the real chairs, in fewer and fuller classes** (`src/systems/npc-rooms.ts`): about 11 to a class instead of 1 to 5, the same number of people in all, some rooms free. A chair is booked for a time; a teacher goes between lectern, board and the front of the class.
 - **Hands meet the table on every body** (`reach` in an act, `src/realism/people-reach.ts`): a clip turns joints, so on a smaller body the hands would end inside the desk. The arms are bent once more to where the clip has the wrists, at the height of the real top. Books and notebooks lie on that top (`hand: 'table'`).
+
+## M16 polish of people — 2026-12-24
+
+- **Hems lie on the prayer mat.** While somebody is in socks, the vertex shader of `people.ts` keeps cloth above the floor (`onMat`), for every body and at no cost per frame. `scripts/people-cloth.mjs` does the same and reads its prayer moments from `PRAYER_POSES`, so they stay right when the prayer clip changes.
+- **Hands rest on the clothes when sitting on a chair.** `people-lap.ts` lifts them once per body, measured on the clothes of that body.
+- **All women without a backpack may pray in the rows** (`WORSHIPPERS`), so the dupatta is seen on others too, not only on the player.
+- **On the fast day (one second per minute) only the prayer tree fills at Zuhr.** The way to the prayer rooms takes 65 to 280 game minutes there; nobody could have lunch as well. On Lahore time, the normal clock, the rooms have their rows.

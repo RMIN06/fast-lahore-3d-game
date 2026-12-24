@@ -144,35 +144,9 @@ test('people greet with a salam, a voice and a text; G answers', async ({
   await page.waitForTimeout(3000);
   await expect.poll(() => fetched.length).toBe(1);
 
-  const his = await meet(page, 'male');
   const line = page.getByTestId('greeting');
-  await expect(line).toContainText('Assalam-o-Alaikum');
-  await expect(line).toContainText('Wa Alaikum Assalam');
-  await page.screenshot({ path: 'reference/out/voices/salam.png' });
-  await page.keyboard.press('KeyG');
-  await expect(line).toHaveText('You: Wa Alaikum Assalam');
-  expect((await greetings(page)).at(-1)).toMatchObject({
-    kind: 'answer',
-    speaker: 'player',
-    listener: his.speaker,
-  });
-  await expect(line).toBeHidden({ timeout: 6000 });
-
-  // A woman greets with the text, never with one of these voices.
-  const hers = await meet(page, 'female');
-  expect(hers.voiced).toBe(false);
-  await expect(line).toContainText('Assalam-o-Alaikum');
-  await page.screenshot({ path: 'reference/out/voices/salam-her.png' });
-
-  // Nobody speaks up while the phone is open.
-  await page.keyboard.press('KeyP');
-  await expect(line).toBeHidden();
-  const count = (await greetings(page)).length;
-  await page.waitForTimeout(14_000);
-  expect((await greetings(page)).length).toBe(count);
-  await page.keyboard.press('KeyP');
-
-  // Whoever is spoken to begins with it, over the conversation.
+  // Whoever is spoken to begins with it, over the conversation. First of all, as
+  // later all of the staff may have greeted already.
   const before = (await greetings(page)).map((g) => g.speaker);
   const staff = await page.evaluate(async (greeted) => {
     const paths = ['/src/state/salam-store.ts', '/src/state/task-store.ts'];
@@ -201,6 +175,34 @@ test('people greet with a salam, a voice and a text; G answers', async ({
   await page.waitForTimeout(900); // both have faded in
   await page.screenshot({ path: 'reference/out/voices/salam-talk.png' });
   await page.keyboard.press('Escape');
+  await expect(page.getByTestId('dialogue')).toBeHidden();
+
+  const his = await meet(page, 'male');
+  await expect(line).toContainText('Assalam-o-Alaikum');
+  await expect(line).toContainText('Wa Alaikum Assalam');
+  await page.screenshot({ path: 'reference/out/voices/salam.png' });
+  await page.keyboard.press('KeyG');
+  await expect(line).toHaveText('You: Wa Alaikum Assalam');
+  expect((await greetings(page)).at(-1)).toMatchObject({
+    kind: 'answer',
+    speaker: 'player',
+    listener: his.speaker,
+  });
+  await expect(line).toBeHidden({ timeout: 6000 });
+
+  // A woman greets with the text, never with one of these voices.
+  const hers = await meet(page, 'female');
+  expect(hers.voiced).toBe(false);
+  await expect(line).toContainText('Assalam-o-Alaikum');
+  await page.screenshot({ path: 'reference/out/voices/salam-her.png' });
+
+  // Nobody speaks up while the phone is open.
+  await page.keyboard.press('KeyP');
+  await expect(line).toBeHidden();
+  const count = (await greetings(page)).length;
+  await page.waitForTimeout(14_000);
+  expect((await greetings(page)).length).toBe(count);
+  await page.keyboard.press('KeyP');
 
   const frames = await page.evaluate(
     () =>

@@ -99,7 +99,7 @@ for who in WHO:
         shade = 0.62 + 0.38 * shade
         W = tidy(W)
         used |= set(np.flatnonzero(W.sum(0) > 0).tolist())
-        cut = {"bag": bag, "behind": float(eye[1] + 0.062), "chin": chin - 0.012, "chest": float(at("spine_03")[2])}
+        cut = {"bag": bag, "behind": float(eye[1] + 0.062), "chin": chin - 0.012, "chest": float(at("spine_03")[2]), "collar": float(at("neck_01")[2]) - 0.16}
         out.append((who, level, S * turn180, N * turn180, F, W, shade, cut))
         print("RESULT", who, level, len(S), "points", len(F), "triangles, low", S[:, 2].min().round(3), "cut", cut, flush=True)
 

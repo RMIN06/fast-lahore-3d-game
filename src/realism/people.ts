@@ -38,6 +38,7 @@ import { buildOf, styleOf } from './people-style';
 import { actSpec } from './acts';
 import type { Act, HeldSpec } from './acts';
 import { fitClip } from './people-fit';
+import { onLap } from './people-lap';
 import { prayerClip } from './people-prayer';
 import { ArmReach, TABLE_TOP } from './people-reach';
 import { parseSocks, parseVeils, withoutShoes } from './people-socks';
@@ -120,6 +121,8 @@ export interface PersonAsset {
   prayer?: Clip;
   /** Acts whose hands meet a table or the mouth, bent for this body when first played. */
   acts?: Map<string, Clip>;
+  /** Sitting with the hands on top of these clothes, made for the first who has this body. */
+  seated?: Pick<ClipSet['clips'], 'SitIdle' | 'SitTalk'>;
   /** The same body in socks (and with the head covered), made when somebody first takes the shoes off. */
   barefoot?: Body;
 }
@@ -336,7 +339,9 @@ export function personSurface(
         `#include <skinning_vertex>
         vMask = mask; vCloth = vec3(1.0); vSkinTone = vec3(1.0);
         #ifdef USE_SKINNING
-          vCloth = texelFetch(boneTexture, ivec2(0, 15), 0).rgb;
+          vec4 cloth = texelFetch(boneTexture, ivec2(0, 15), 0);
+          vCloth = cloth.rgb;
+          transformed.y = max(transformed.y, cloth.a * (${ON_MAT.toFixed(3)} + ${FOLDS} * max(transformed.y + ${DEEPEST}, 0.0)));
           vSkinTone = texelFetch(boneTexture, ivec2(1, 15), 0).rgb;
         #endif`,
       );
@@ -370,6 +375,17 @@ export function personSurface(
   });
   return m;
 }
+
+/**
+ * Long hems reach below the knees of someone who sits on the floor. While praying,
+ * what would hang through the mat lies on it: this high (m), and what was lower a
+ * little lower, so that folds do not flicker. The shader does the same.
+ */
+const ON_MAT = 0.015,
+  FOLDS = 0.02,
+  DEEPEST = 0.2;
+export const onMat = (y: number): number =>
+  Math.max(y, ON_MAT + FOLDS * Math.max(y + DEEPEST, 0));
 
 /** Has the shader of every person, before anybody is loaded (see prepare.ts). */
 export const personSample = (): SkinnedMesh =>
@@ -531,6 +547,7 @@ export class PersonRig {
     this.nextBlink = 1 + this.seed * 4;
     this.clock = this.seed * 50;
     this.bones.data.fill(1, TINT_AT);
+    this.bones.data[TINT_AT + 3] = 0; // see onMat
     this.pending.dt = this.seed * POSE_EVERY[2];
     void this.load();
   }
@@ -564,8 +581,17 @@ export class PersonRig {
   }
 
   /** Show a loaded body (called by load; public for tests). */
-  attach(asset: PersonAsset, clips: ClipSet): void {
-    const { names, parents, joints: ref } = clips.skeleton;
+  attach(asset: PersonAsset, set: ClipSet): void {
+    const { names, parents, joints: ref } = set.skeleton;
+    const lap = {
+      joints: asset.joints,
+      surface: asset.geometry.getAttribute('position').array,
+    };
+    asset.seated ??= {
+      SitIdle: onLap(set.clips.SitIdle, set.skeleton, lap),
+      SitTalk: onLap(set.clips.SitTalk, set.skeleton, lap),
+    };
+    const clips = { ...set, clips: { ...set.clips, ...asset.seated } };
     const n = names.length;
     asset.users += 1;
     this.asset = this.shown = asset;
@@ -698,6 +724,7 @@ export class PersonRig {
     }
     this.shown = this.socksOn ? asset.barefoot! : asset;
     this.mesh.geometry = this.shown.geometry;
+    this.bones.data[TINT_AT + 3] = this.shown === asset ? 0 : 1; // see onMat
   }
 
   private async fetchSocks(asset: PersonAsset): Promise<void> {
