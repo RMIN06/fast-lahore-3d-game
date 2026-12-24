@@ -406,8 +406,9 @@ export class SurpriseQuiz implements Session {
       dt,
       seat.x + this.lean * 0.2,
       1.16 + back * 0.4 - Math.abs(this.lean) * 0.04,
-      seat.z - 0.14 + back,
-      stage.view.yaw + this.lean * 0.62,
+      seat.z - 0.14 + back + Math.abs(this.lean) * 0.16,
+      // The neighbour at one edge of the picture, the teacher at the other.
+      stage.view.yaw + this.lean * 0.84,
       -0.12 + stage.view.pitch + back,
       64,
       9,

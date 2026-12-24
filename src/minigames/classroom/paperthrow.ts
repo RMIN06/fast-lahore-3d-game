@@ -495,11 +495,15 @@ export class PaperThrow implements Session {
     tracks.hip[0]![2] = -0.385 + 0.24 * this.rise;
     const row = tracks.handR[0]!;
     const { yaw } = this.stage.view;
-    const c = Math.cos(yaw),
-      s = Math.sin(yaw);
-    let side = 0.2,
-      up = 1.12 + 0.2 * this.rise,
-      ahead = 0.42;
+    // The body turns with the eyes, but not all the way.
+    this.you.face(dt, -yaw * 0.8, 6);
+    const turn = yaw + this.you.yaw;
+    const c = Math.cos(turn),
+      s = Math.sin(turn);
+    // Low enough to see the teacher over it.
+    let side = 0.25,
+      up = 1.02 + 0.14 * this.rise,
+      ahead = 0.46;
     if (this.held >= 0) {
       // Back over the shoulder as the power grows.
       const p = wave(this.held);
@@ -519,7 +523,6 @@ export class PaperThrow implements Session {
     row[2] = up / k;
     row[3] = (side * s - ahead * c) / k;
     this.inHand.visible = this.thrown > 0.6 && this.sheets > 0;
-    this.you.face(dt, -yaw * 0.6, 4);
   }
 
   /** The first part of the way, in still air: the rest is feeling. */

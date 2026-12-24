@@ -91,4 +91,4 @@ export function tipOf(
 /** Points of a right answer: speed counts, a row of right ones more. */
 export const quizPoints = (left: number, total: number, streak: number) =>
   Math.round((10 + 10 * (left / total)) * (1 + 0.1 * Math.min(5, streak - 1)));
-export const QUIZ_GOALS = [45, 85, 125] as const;
+export const QUIZ_GOALS = [50, 95, 140] as const;
