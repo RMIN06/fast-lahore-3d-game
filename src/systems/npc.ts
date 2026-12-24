@@ -3,6 +3,8 @@ import { centroid } from './geometry-utils';
 import { gateSpawn, inwardOf, pointInPolygon } from './campus-geometry';
 import type { InteriorLayout, RoomLayout } from './interior';
 import { toWorld } from './interior';
+import { addPrayers, jummahRows } from './npc-prayer';
+import type { PrayerPlace } from './npc-prayer';
 import { DAYS, parseTime } from './time';
 
 // M9 NPC population and daily plans (GAMEPLAY_SPEC §8). Pure and seeded:
@@ -49,6 +51,8 @@ export interface Activity {
   yaw?: number;
   /** Room id when inside a block (for checks and labels). */
   spaceId?: string;
+  /** A prayer that all in the row begin and end together (game minutes). */
+  prayer?: { begins: number; ends: number };
   /** Where to be instead when it rains, for places under the open sky. */
   dry?: { position: Vec3; spaceId: string; sit: boolean; yaw?: number };
 }
@@ -147,6 +151,8 @@ export interface NpcWorldInfo {
   minute?: number;
   /** The furniture of the cafe; without it guests sit anywhere in the room. */
   cafe?: CafeRoom | undefined;
+  /** Mats people can pray on; without them only Jummah is prayed. */
+  prayerPlaces?: readonly PrayerPlace[] | undefined;
 }
 
 const walkMinutes = (info: NpcWorldInfo, a: Vec3, b: Vec3) =>
@@ -215,13 +221,19 @@ const JUMMAH = {
   from: 12 * 60 + 52,
   latest: 13 * 60 + 15,
   until: 13 * 60 + 40,
+  /** The prayer itself on Lahore time; before it people sit and listen. */
+  begins: 13 * 60 + 10,
+  ends: 13 * 60 + 22,
 };
 /** They come one after the other within this time, and stay this long at least (minutes). */
 const JUMMAH_ARRIVE = 12,
+  JUMMAH_LEAVE = 8,
   JUMMAH_LEAST = 10;
 /** Nobody is at a gate with opening hours sooner than this after it opens, or later than that before it closes. */
 const GATE_OPENED = 3,
-  GATE_CLOSES = 7;
+  GATE_CLOSES = 7,
+  /** On a fast day, where the crowd at the gate alone takes some minutes. */
+  GATE_CLOSES_FAST = 11;
 /** Spots tried per cafe terrace or lawn, and paved ones that are enough. */
 const OUTDOOR_SPOTS = 160,
   ENOUGH_SPOTS = 12;
@@ -295,16 +307,31 @@ function pointInArea(polygon: Vec2[], r: () => number): Vec3 {
   return centroidXZ(polygon);
 }
 
+/** Outdoor places for lunch: the same points of a terrace or lawn every day. */
+const outdoorSpots = (area: { label: string; polygon: Vec2[] }): Vec3[] => {
+  const draw = rng(hash(`lunch:${area.label}`));
+  return Array.from({ length: OUTDOOR_SPOTS }, () =>
+    pointInArea(area.polygon, draw),
+  );
+};
+const outdoorPlaces = (campus: Campus, kind: string) =>
+  campus.areas.flatMap((a) =>
+    a.kind === kind && a.polygon
+      ? [{ label: a.label, polygon: a.polygon }]
+      : [],
+  );
+
+/** Every point `planDay` may ask about for an outdoor lunch, to look at beforehand. */
+export const lunchSpots = (campus: Campus): Vec3[] =>
+  ['cafe', 'lawn'].flatMap((kind) =>
+    outdoorPlaces(campus, kind).flatMap(outdoorSpots),
+  );
+
 /** Places to eat in order of preference: the cafe with its counter, other
  * cafes in the campus data, then a packed lunch on a lawn. */
 function lunchPlaces(info: NpcWorldInfo): LunchPlace[] {
   const cafe = roomById(info, 'F-G-CAFE');
-  const outside = (kind: string) =>
-    info.campus.areas.flatMap((a) =>
-      a.kind === kind && a.polygon
-        ? [{ label: a.label, polygon: a.polygon }]
-        : [],
-    );
+  const outside = (kind: string) => outdoorPlaces(info.campus, kind);
   return [
     ...(cafe
       ? [
@@ -322,11 +349,8 @@ function lunchPlaces(info: NpcWorldInfo): LunchPlace[] {
     ...[...outside('cafe'), ...outside('lawn')].flatMap((a) => {
       // Fixed spots that can be walked to: trees, hedges and walls cut off
       // parts of an outdoor area.
-      const draw = rng(hash(`lunch:${a.label}`));
       const gate = entryGates(info.campus)[0]?.position;
-      let spots = Array.from({ length: OUTDOOR_SPOTS }, () =>
-        pointInArea(a.polygon, draw),
-      ).filter(
+      let spots = outdoorSpots(a).filter(
         // There and back: from a gap between two hedges nobody gets out again.
         (p) =>
           !gate ||
@@ -574,38 +598,71 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
   // steps behind it take half an hour, so people pray at the near end then.
   const masjidGate = campus.gates.find((g) => g.opens && g.position);
   const opens = parseTime(masjidGate?.opens?.fromTime ?? '00:00') + GATE_OPENED,
-    closes = parseTime(masjidGate?.opens?.toTime ?? '24:00') - GATE_CLOSES;
+    closes =
+      parseTime(masjidGate?.opens?.toTime ?? '24:00') -
+      (realTime(info) ? GATE_CLOSES : GATE_CLOSES_FAST);
   const behindGate = ([x, , z]: Vec3) => {
     const [gx, gz] = masjidGate?.position ?? [x, z];
     return (Math.hypot(x - gx, z - gz) * 1.1) / WALK_SPEED / (info.minute ?? 1);
   };
   const farthest = (closes - opens - JUMMAH_LEAST) / 2;
+  // Rows towards the qibla, filled from the front; who finds none stands behind them.
+  // On a fast day the prayer takes seconds: nobody has the time to walk round those
+  // who already stand in a row, so people stand loosely then.
+  const rows =
+    masjid && realTime(info)
+      ? jummahRows(masjid, (p) => behindGate(p) <= farthest)
+      : [];
+  // Everybody is there from the last arrival until the first has to go; see the end.
+  const together = { begins: 0, ends: 0 };
+  let deepest = 0;
   const jummah = (who: string, r: () => number): Activity => {
-    const position = free(() => {
-      let p = pointInArea(masjid!, r);
-      for (let n = 0; n < 40 && behindGate(p) > farthest; n += 1)
-        p = pointInArea(masjid!, r);
-      return p;
-    });
-    const steps = behindGate(position);
+    const place = rows.shift() ?? {
+      position: free(() => {
+        let p = pointInArea(masjid!, r);
+        for (let n = 0; n < 40 && behindGate(p) > farthest; n += 1)
+          p = pointInArea(masjid!, r);
+        return p;
+      }, 60),
+      yaw: Math.PI / 2,
+    };
+    const steps = behindGate(place.position);
+    deepest = Math.max(deepest, steps);
     const dice = rng(hash(`jummah:${who}:${day}`));
     const from = Math.max(JUMMAH.from, opens + steps),
-      until = Math.min(JUMMAH.until, closes - steps);
-    const spread = Math.min(JUMMAH_ARRIVE, until - from - JUMMAH_LEAST);
+      last = Math.min(JUMMAH.until, closes - steps);
+    const spread = Math.min(JUMMAH_ARRIVE, last - from - JUMMAH_LEAST);
+    // They get up one after the other, or the gate is a crowd.
+    const until = realTime(info)
+      ? Math.min(last, JUMMAH.ends + dice() * JUMMAH_LEAVE)
+      : last;
     return {
       kind: 'prayer',
       label: 'Jummah',
-      position,
+      ...place,
       from: from + dice() * Math.max(0, spread),
       until,
+      prayer: together,
     };
   };
   const npcs: NpcDay[] = [];
+  const finish = () => {
+    together.begins = Math.max(
+      realTime(info) ? JUMMAH.begins : JUMMAH.from,
+      opens + deepest,
+    );
+    together.ends = Math.min(
+      realTime(info) ? JUMMAH.ends : JUMMAH.until,
+      closes - deepest,
+    );
+    addPrayers(info, day, npcs, info.prayerPlaces ?? []);
+    return npcs;
+  };
   // Nobody stands or sits inside someone else: redraw a spot that is taken.
   const taken: Vec3[] = [];
-  const free = (draw: () => Vec3): Vec3 => {
+  const free = (draw: () => Vec3, attempts = 12): Vec3 => {
     let p = draw();
-    for (let attempt = 0; attempt < 12; attempt += 1) {
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
       const q = p;
       const clash = taken.some(
         (t) =>
@@ -786,7 +843,9 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
         spaceId: teach.room.spaceId,
       },
     ];
-    if (friday && masjidPoint && r() < 0.8)
+    // The same person every day, and only men go to Jummah here.
+    const body = rng(hash(`body:faculty-${i}`))() < 0.6 ? 'male' : 'female';
+    if (friday && masjidPoint && r() < 0.8 && body === 'male')
       activities.push(jummah(`faculty-${i}`, r));
     activities.push(
       {
@@ -809,7 +868,7 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
     npcs.push({
       id: `faculty-${i}`,
       archetype: 'faculty',
-      body: r() < 0.6 ? 'male' : 'female',
+      body,
       spawn: gate,
       spawnAt: spawnFor(info, gate, offices.room.anchor, arrive, 10),
       activities,
@@ -874,7 +933,7 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
       },
     };
   };
-  if (!cafe) return npcs;
+  if (!cafe) return finish();
   const departments = campus.departments;
   const lessons = (buildingIds: string[]) =>
     roomsOf(info, buildingIds, ['classroom', 'lab']);
@@ -1122,7 +1181,7 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
       activities,
     });
   }
-  return npcs;
+  return finish();
 }
 
 const centroidXZ = (polygon: Vec2[]): Vec3 => {

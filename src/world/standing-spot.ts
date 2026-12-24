@@ -1,6 +1,12 @@
 import { pointInPolygon } from '../systems/campus-geometry';
 import type { StaticCollider } from '../systems/campus-geometry';
-import { floorAt, inRect, insideInterior, toLocal } from '../systems/interior';
+import {
+  floorAt,
+  inRect,
+  insideInterior,
+  toLocal,
+  toWorld,
+} from '../systems/interior';
 import type { Campus } from '../types/campus';
 import { campusPhysics, interiorLayouts, outdoorGroundAt } from './interiors';
 
@@ -13,14 +19,18 @@ const STEP = 0.35;
 const HEAD = 1.6;
 
 const blocks = (b: Box, [x, y, z]: Spot) => {
-  if (b.center[1] + b.halfExtents[1] < y + STEP) return false;
-  if (b.center[1] - b.halfExtents[1] > y + HEAD) return false;
   const dx = x - b.center[0],
     dz = z - b.center[2];
   const c = Math.cos(b.rotationY),
-    s = Math.sin(b.rotationY);
+    s = Math.sin(b.rotationY),
+    along = dx * c - dz * s,
+    tilt = b.tiltZ ?? 0;
+  // A rail beside stairs is as high as the step next to it.
+  const middle = b.center[1] + along * Math.tan(tilt),
+    half = b.halfExtents[1] / Math.cos(tilt);
+  if (middle + half < y + STEP || middle - half > y + HEAD) return false;
   return (
-    Math.abs(dx * c - dz * s) < b.halfExtents[0] + RADIUS &&
+    Math.abs(along) < b.halfExtents[0] * Math.cos(tilt) + RADIUS &&
     Math.abs(dx * s + dz * c) < b.halfExtents[2] + RADIUS
   );
 };
@@ -61,11 +71,17 @@ export function standingSpot(campus: Campus, saved: Spot): Spot | undefined {
     Math.max(y0, home ? floorAt(home, y0).base : outdoorGroundAt(x, z)),
     z,
   ];
+  // A room was here once, but its place is closed today: out into the corridor beside it.
+  const floor = home && floorAt(home, y0),
+    shut = floor?.shut?.find((r) => inRect(r, u, v)),
+    way = shut && floor?.corridors?.find((c) => Math.abs(c.v0 - shut.v1) < 0.1);
+  if (home && way) return on(...toWorld(home.frame, u, (way.v0 + way.v1) / 2));
   const first = on(x0, z0);
   const near = campusPhysics(campus).colliders.filter(
     (c): c is Box =>
       c.kind === 'box' &&
-      !c.tiltZ && // stair ramps are for walking on
+      // Stair ramps are for walking on, the rails beside them are not.
+      (!c.tiltZ || c.id.includes(':rail:')) &&
       Math.hypot(c.center[0] - x0, c.center[2] - z0) <
         4 + Math.hypot(c.halfExtents[0], c.halfExtents[2]),
   );

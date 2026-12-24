@@ -13,7 +13,7 @@ import type { PersonId } from '../realism/people';
 
 const UNIFORMS: Partial<Record<Archetype, readonly string[]>> = {
   guard: ['#27324a'],
-  cafe_staff: ['#f2efe8'],
+  cafe_staff: ['#1f2a44'],
   medical: ['#e4eef2'],
   librarian: ['#5b4a3a', '#46505c'],
   faculty: ['#4a4f57', '#6d5c46', '#3d4a5a', '#5a4650'],
@@ -37,6 +37,14 @@ const CAST: Record<Body, Partial<Record<Archetype, readonly PersonId[]>>> = {
 };
 /** Women on the staff dress like the two students in shalwar kameez. */
 const STAFF_WOMEN: readonly PersonId[] = ['student_f4', 'student_f2'];
+/**
+ * Students who pray today: covered hair for women, and nobody with a backpack on.
+ * Each of them has socks for it (art/people_socks.py).
+ */
+export const WORSHIPPERS: Record<Body, readonly PersonId[]> = {
+  male: ['student_m3', 'student_m1'],
+  female: ['student_f4'],
+};
 
 /** Deterministic person, skin and outfit for an NPC. */
 export function npcLook(npc: NpcDay): { body: Body; look: Look; key: string } {
@@ -44,8 +52,11 @@ export function npcLook(npc: NpcDay): { body: Body; look: Look; key: string } {
   const pick = <T>(list: readonly T[]) => list[Math.floor(r() * list.length)]!;
   const { body } = npc;
   const skinTone = pick(SKIN_TONES);
+  const prays =
+    (npc.archetype === 'student' || body === 'female') &&
+    npc.activities.some((a) => a.kind === 'prayer');
   const cast =
-    CAST[body][npc.archetype] ??
+    (prays ? WORSHIPPERS[body] : CAST[body][npc.archetype]) ??
     (body === 'female' ? STAFF_WOMEN : CAST.male.student!);
   const built = cast.filter(isBuilt);
   const person = built.length

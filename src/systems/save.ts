@@ -8,12 +8,14 @@ export const SAVE_KEY = `fast-lahore.save.v${SAVE_VERSION}`;
 /** Older keys that are migrated forward, then removed. */
 export const LEGACY_SAVE_KEYS = ['fast-lahore.save.v1'];
 
-/** FAST roll number pattern (GAMEPLAY_SPEC §1), e.g. 23L-1234. Soft check only. */
+/** Shown as an example: year 00 and number 0000, so it is never a real student's. */
+export const SAMPLE_ROLL_NUMBER = '00L-0000';
+/** FAST roll number pattern (GAMEPLAY_SPEC §1), two digits, L, four digits. Soft check only. */
 export const ROLL_NUMBER_PATTERN = /^\d{2}L-\d{4}$/;
 export const rollNumberWarning = (roll: string): string | undefined =>
   ROLL_NUMBER_PATTERN.test(roll.trim())
     ? undefined
-    : 'This does not look like a FAST roll number (e.g. 23L-1234). You can still continue.';
+    : `This does not look like a FAST roll number (e.g. ${SAMPLE_ROLL_NUMBER}). You can still continue.`;
 
 export const BODIES = ['male', 'female'] as const;
 export const SKIN_TONES = ['#f1c9a5', '#d9a47c', '#b07a52', '#7a4e33'] as const;

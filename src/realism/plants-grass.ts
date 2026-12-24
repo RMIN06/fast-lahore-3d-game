@@ -84,6 +84,7 @@ export function makeGrass(lawns: P2[][], count: number): GrassMesh {
       side: THREE.DoubleSide,
     }),
     radius = { value: grassRadius(count) };
+  mat.defines = { ...mat.defines, FEW_SHADOW_READS: '' }; // see shadow-reads.ts
   patch(mat, 'grass', (s) => {
     s.uniforms.uTime = time;
     s.uniforms.uMask = { value: (mask ??= lawnMask(lawns, sq)).texture };

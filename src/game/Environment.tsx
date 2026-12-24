@@ -16,14 +16,21 @@ import type {
 import { loadedCampus } from '../world/campus';
 import { campusBounds } from '../systems/campus-geometry';
 import { presetOf } from '../systems/presets';
+import { shadowFrames } from '../systems/quality';
 import { skyAt } from '../systems/sky';
 import { FAIR, underWeather } from '../systems/weather';
 import type { WeatherLook } from '../systems/weather';
+import { curtainOpen } from '../state/curtain';
 import { gameClock, useClockStore } from '../state/clock-store';
 import { usePlayerStore } from '../state/player-store';
 import { useAppStore } from '../state/app-store';
 import { useSceneStore } from '../state/scene-store';
-import { advanceWeather, flash, weatherLook } from '../state/weather-store';
+import {
+  advanceWeather,
+  flash,
+  weatherAtOnce,
+  weatherLook,
+} from '../state/weather-store';
 import { useWorldStore } from '../state/world-store';
 import { air, installHaze, makeSky } from '../realism/atmosphere';
 import { sharedMaterial } from '../realism/world';
@@ -36,7 +43,11 @@ installHaze();
 const SHADOW_EXTENT = 55;
 /** How far a wind of 1 m/s moves the clouds, in cloud widths per second. */
 const DRIFT = 0.0011;
-const LAMP_COLOR = new Color(1, 0.62, 0.28);
+/**
+ * Deep orange on purpose: the film curve pulls bright light towards white, so on screen
+ * the bulb is a warm cream and only its halo is orange, as on the road at dusk.
+ */
+const LAMP_COLOR = new Color(1, 0.38, 0.06);
 /** Game minutes between two refreshes of the reflection image. */
 const REFLECTION_MINUTES = 12;
 
@@ -57,6 +68,8 @@ export function Environment() {
     /** The weather changed after the last reflection image; sky updates since then. */
     stale: false,
     since: 0,
+    /** The campus was drawn in the last frame. */
+    open: false,
     /** Fill light without lightning. */
     fill: 0.35,
     look: underWeather(skyAt(gameClock.minutes), FAIR) as WeatherLook,
@@ -119,9 +132,13 @@ export function Environment() {
 
   useFrame(({ camera }, delta) => {
     const s = state.current;
-    // The day waits behind the loading screen.
-    if (useSceneStore.getState().worldReady)
-      gameClock.advance(Math.min(delta, 0.25));
+    // The day waits behind the loading screen. The first picture already has the real
+    // weather, whenever the news came; from then on it changes slowly.
+    const open = curtainOpen(),
+      first = !s.open;
+    s.open = open;
+    if (open) gameClock.advance(Math.min(delta, 0.25));
+    if (first) weatherAtOnce();
     advanceWeather(Math.min(delta, 0.25));
     const w = weatherLook;
     air.uCloud.value.x -= w.wind[0] * DRIFT * Math.min(delta, 0.25);
@@ -145,7 +162,10 @@ export function Environment() {
     const under = `${w.cloud.toFixed(2)} ${w.dark.toFixed(2)} ${(200 / w.sight).toFixed(2)} ${w.wet.toFixed(2)} ${w.mist.toFixed(2)}`;
     if (quarter !== s.quarter || under !== s.under) {
       s.quarter = quarter;
-      if (under !== s.under && s.under) s.stale = true;
+      if (under !== s.under && s.under) {
+        s.stale = true;
+        if (first) s.reflected = -999; // the image of the sky must not lag behind either
+      }
       s.under = under;
       const l = (s.look = underWeather(skyAt(gameClock.minutes), w));
       air.uCloud.value.z = w.cloud > 0.97 ? 1.3 : w.cloud;
@@ -170,10 +190,10 @@ export function Environment() {
       scene.environmentIntensity = 0.75 + (0.55 + 0.45 * l.soft) * l.day;
       const lamp = sharedMaterial('lamp', 4);
       lamp.emissive.copy(LAMP_COLOR);
-      lamp.emissiveIntensity = 0.15 + 5 * l.lamps;
+      lamp.emissiveIntensity = 0.1 + 2.3 * l.lamps;
       const lit = sharedMaterial('glass_lit', 4);
-      lit.emissive.setRGB(1, 0.72, 0.4);
-      lit.emissiveIntensity = 1.1 * l.lamps;
+      lit.emissive.setRGB(1, 0.6, 0.26);
+      lit.emissiveIntensity = 0.6 * l.lamps;
       if (hemisphere.current) {
         // A little fill so shade never goes black; rooms bring their own light.
         // By day it is mostly light thrown back by walls and ground: hardly blue.
@@ -237,7 +257,9 @@ export function Environment() {
     // Indoors only people seen through the windows still move in the sun.
     if (
       s.shade > 0 &&
-      (jumped || s.frame % (quality.shadowEvery * (inside ? 3 : 1)) === 0)
+      (jumped ||
+        s.frame % shadowFrames(quality.shadowEvery, s.look.strength, inside) ===
+          0)
     )
       gl.shadowMap.needsUpdate = true;
   });

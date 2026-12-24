@@ -40,6 +40,13 @@ main {
   height: 100vh;
   min-height: 480px;
 }
+/* The campus getting ready behind the title page: it has its size, but no picture. */
+main.behind {
+  position: fixed;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
 h1,
 h2,
 h3 {
@@ -453,7 +460,8 @@ input[type='range']::-moz-range-thumb {
   margin-top: 4px;
 }
 .credits p strong,
-.credits li strong {
+.credits li strong,
+.credits li a {
   color: var(--marble);
 }
 .error-detail {

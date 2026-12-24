@@ -41,7 +41,8 @@ export const spaceSchema = z.strictObject({
     'stairs',
     'other',
   ]),
-  side: z.enum(['left', 'right', 'front', 'middle', 'back']).optional(),
+  /** `hall`: no room of its own but a corner of the upstairs hall behind plain boards. */
+  side: z.enum(['left', 'right', 'front', 'middle', 'back', 'hall']).optional(),
   order: number.int().nonnegative().optional(),
   /** Length along the corridor compared with its neighbours (default 1). */
   share: positive.optional(),

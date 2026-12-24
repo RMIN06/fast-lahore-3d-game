@@ -150,6 +150,7 @@ The finished files are already in the repository, so you only need these after a
 ```sh
 npm run build:outdoor   # after a model in public/world/ was made again
 npm run build:navmesh   # after build:outdoor, or after a change to the campus plan or the rooms
+npm run build:licences  # after a change of the libraries: the licence texts in public/licences.txt
 ```
 
 - `build:outdoor` collects everything solid outdoors (walls, steps, terraces, tree trunks) into `data/details/outdoor.json`, and notes what is paved, grass or planted in `data/details/ground.json`.

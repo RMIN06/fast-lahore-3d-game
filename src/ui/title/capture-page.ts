@@ -102,8 +102,8 @@ function draw(shot: Shot): string[] {
   air.uGlow.value.set(...look.sun, look.glow);
   nearestLamps(world.lamps, camera.position, look.lamps, air.uLamps.value);
   const lamp = sharedMaterial('lamp', 8);
-  lamp.emissive.setRGB(1, 0.62, 0.28);
-  lamp.emissiveIntensity = look.lamps * 5;
+  lamp.emissive.setRGB(1, 0.38, 0.06); // as in game/Environment.tsx
+  lamp.emissiveIntensity = look.lamps * 2.3;
   fog.color.setRGB(...look.horizon);
   fog.density = look.haze + (shot.haze ?? 0);
   renderer.toneMappingExposure = look.exposure;
