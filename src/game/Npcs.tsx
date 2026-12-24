@@ -30,6 +30,7 @@ import { RUN_FROM, WALK_FROM } from '../systems/character';
 import { ACTIVE_CAP, ACTIVE_RADIUS } from '../systems/npc-sim';
 import type { NpcState } from '../systems/npc-sim';
 import { hash, rng } from '../systems/npc';
+import { outOfSight } from '../systems/npc-sight';
 import { inSlices } from '../systems/slices';
 import type { Vec3 } from '../systems/npc';
 import {
@@ -60,6 +61,7 @@ import { walkRef } from '../state/guide-store';
 import { pretend } from '../state/pretend';
 import { isWet } from '../state/weather-store';
 import { useDebugStore } from '../state/debug-store';
+import { useWorldStore } from '../state/world-store';
 import { crowd } from '../state/salam-store';
 import { actorPoses, useTaskStore } from '../state/task-store';
 import type { ActorPose } from '../state/task-store';
@@ -374,6 +376,12 @@ export function Npcs() {
       t.choose = 0;
       const { engine, seated } = useTaskStore.getState();
       const actors = actorPoses(engine);
+      const { location, throughTo } = useWorldStore.getState();
+      const layouts = interiorLayouts(loadedCampus.campus),
+        viewer = {
+          id: player.mode === 'free' ? undefined : location.buildingId,
+          at: observer,
+        };
       const near = sim.present
         .map((npc) => ({
           npc,
@@ -384,6 +392,8 @@ export function Npcs() {
         }))
         .filter((x) => x.d <= ACTIVE_RADIUS)
         .filter((x) => !npcCurtain.current?.(x.npc.position))
+        // Ceilings and the walls of other blocks hide people from somebody indoors.
+        .filter((x) => !outOfSight(layouts, viewer, throughTo, x.npc.position))
         .filter(
           (x) => !(seated && x.d < SAME_CHAIR && onFloor(x.npc, observer)),
         )
