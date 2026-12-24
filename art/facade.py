@@ -9,7 +9,8 @@ few materials, because each material of a block is one draw call:
                window grilles (GRILLE, LACE): (id and a random number, width / 4, height / 4), UV from the middle of the sill
   door         door leaves, vertex colour = (width / 4, height / 4, 0 glass or 1 wood)
   glass, glass_lit, window, marble, dome_stone
-  wall_f, steel_f, glass_green  block F only: cream plaster (colour in the vertices), handrails, glazing with UV in panes
+  brick_f, wall_f, steel_f, glass_green  block F only: brighter brick (data as block_brick), cream plaster (colour in
+               the vertices), handrails, glazing with UV in panes
 Local axes of a Wall: x along it, y into the building (so -y faces the viewer), z up.
 """
 import pathlib, random, sys
@@ -22,6 +23,7 @@ HEADER = 2.9 / 22                          # half a brick: height of a course of
 UVTILE = {"block_brick": (2.9, 3.6), "marble": (1.5, 1.5)}  # metres per texture, along and up
 BAND, AQUA, MOSAIC, STAR, CHECK, COBALT, LATTICE, STEEL, JALI, SOLAR, BLIND, TURQ, GRILLE, LACE = range(14)
 TAN = lambda v: (v, v, v * 0.35)           # brick colour for a course of mostly tan bricks (sills, string courses)
+TOOTH = lambda v: (v, v, v * 0.6)          # the same for an edge where about every second brick is tan
 QUOIN = 0.12                               # width of one step of a brick frame: the end of a brick
 B = "block_brick"
 
@@ -37,6 +39,7 @@ PAINT = {k: lin(v) for k, v in {
     "sand": "b5654e", "tank": "e2e5e6", "tankblue": "2c5a94", "inlay": "2c3338", "coping": "8e5a48", "frame": "2a2522",
     "pink": "bd7f6c", "lintel": "c79a85",
     "cream_f": "e1cca7", "plaster_f": "ac9a7d", "teal_f": "1d5350", "skirt_f": "26221f", "maroon_f": "5a2a26"}.items()}   # *_f: block F only
+SPEC["brick_f"] = SPEC["block_brick"]                        # orange-red brick of block F, see finish_modern
 SPEC["wall_f"] = (None, 1, (0.8, 0.68, 0.48), 0.85, 0.0)     # painted plaster of block F
 SPEC["steel_f"] = (None, 1, (0.6, 0.6, 0.6), 0.3, 1.0)       # its polished handrails
 
@@ -119,7 +122,7 @@ def export(part, manifest=None):
         me = bpy.data.meshes.new(mat)
         me.from_pydata(s.verts, [], s.faces)
         me.uv_layers.new(name="UVMap").data.foreach_set("uv", [c for uv in s.uvs for c in uv])
-        if mat in ("block_brick", "paint", "pattern", "door", "wall_f"):
+        if mat in ("block_brick", "brick_f", "paint", "pattern", "door", "wall_f"):
             layer = me.color_attributes.new("Color", "FLOAT_COLOR", "CORNER")
             layer.data.foreach_set("color", [c for col in s.cols for c in (*col, 1.0)])
             me.color_attributes.active_color = layer
@@ -281,8 +284,8 @@ def grow(pts, d):
     return out
 
 
-def spandrel(w, mat, x0, x1, z1, pts, y, shade=None, kind=None, back=False):
-    """Fill between an arch line and the rectangle around its head."""
+def spandrel(w, mat, x0, x1, z1, pts, y, shade=None, kind=None, back=False, origin=None):
+    """Fill between an arch line and the rectangle around its head. origin = where the tiles of `kind` start."""
     zs, n, cx = pts[0][1], len(pts) // 2, (pts[0][0] + pts[-1][0]) / 2
     shade = shade or (lambda x, z: 1.0)
     for half, corner, foot in ((pts[: n + 1], (x1, z1), (x1, zs)), (pts[n:][::-1], (x0, z1), (x0, zs))):
@@ -290,7 +293,7 @@ def spandrel(w, mat, x0, x1, z1, pts, y, shade=None, kind=None, back=False):
         for a, b in fan:
             tri = [corner, a, b]
             if kind is not None:
-                w.tile_poly(kind, tri, y, origin=(cx, 0))
+                w.tile_poly(kind, tri, y, origin=origin or (cx, 0))
             else:
                 put(mat, w.m, [(x, y, z) for x, z in tri], (0, 1 if back else -1, 0), [shade(x, z) for x, z in tri])
 
@@ -669,14 +672,16 @@ def ac_unit(w, x, y, z=0.0, s=1.0):
     W, D, H = 0.9 * s, 0.34 * s, 0.7 * s
     f = w.at(x, y - D, z)
     f.box("paint", -W / 2, W / 2, 0, D, 0.12, 0.12 + H, tint("white", 0.92), skip="B")
-    f.box("paint", -W / 2 + 0.05, W / 2 - 0.05, 0.04, D - 0.04, 0, 0.12, tint("dark"), skip="TB")
-    cx, cz, r = -0.1 * s, 0.12 + H / 2, 0.27 * s
-    put("paint", f.m, [(cx + r * math.cos(math.tau * k / 14), -0.012, cz + r * math.sin(math.tau * k / 14)) for k in range(14)], (0, -1, 0), tint("grey", 0.35))
-    for k in range(3):
-        a = math.pi * k / 3
-        dx, dz, q = r * math.cos(a), r * math.sin(a), 0.012
-        put("paint", f.m, [(cx - dx - dz * q / r, -0.02, cz - dz + dx * q / r), (cx + dx - dz * q / r, -0.02, cz + dz + dx * q / r),
-                           (cx + dx + dz * q / r, -0.02, cz + dz - dx * q / r), (cx - dx + dz * q / r, -0.02, cz - dz - dx * q / r)], (0, -1, 0), tint("white", 0.6))
+    for a in (-0.33 * W, 0.33 * W):  # two small feet
+        f.box("paint", a - 0.04, a + 0.04, 0.02, D - 0.02, 0, 0.12, tint("dark"), skip="TB")
+    # Fan behind a round grille of thin rings with a light hub.
+    cx, cz, r, n = -0.1 * s, 0.12 + H / 2, 0.27 * s, 14
+    P = lambda q, k, y: (cx + q * math.cos(math.tau * k / n), y, cz + q * math.sin(math.tau * k / n))
+    put("paint", f.m, [P(r, k, -0.012) for k in range(n)], (0, -1, 0), tint("grey", 0.3))
+    put("paint", f.m, [P(0.24 * r, k, -0.022) for k in range(0, n, 2)], (0, -1, 0), tint("white", 0.7))
+    for q in (0.97, 0.73, 0.49):
+        for k in range(n):
+            put("paint", f.m, [P(q * r, k, -0.018), P(q * r, k + 1, -0.018), P(q * r - 0.012, k + 1, -0.018), P(q * r - 0.012, k, -0.018)], (0, -1, 0), tint("white", 0.55))
 
 
 def pipe(w, x, z0, z1, y=OUTER, r=0.045, col="pipe"):

@@ -13,12 +13,17 @@ import { CLIP_NAMES, createPose, mixClip, readGlb } from './people-clips';
 import type { ClipSet } from './people-clips';
 import { PersonMotion } from './people-motion';
 import type { MotionInput } from './people-motion';
-import { personFile, realClips, standIn, useStandIns } from './people-fixture';
+import {
+  personFile,
+  realClips,
+  standIn,
+  installStandIns,
+} from './people-fixture';
 
 let clips: ClipSet;
 beforeAll(() => {
   clips = realClips();
-  useStandIns(clips);
+  installStandIns(clips);
 });
 const IDS = Object.keys(PEOPLE) as PersonId[];
 const rigOf = (size = 1, seed = 0.5) => {

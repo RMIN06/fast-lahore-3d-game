@@ -152,13 +152,13 @@ def zigzag_pavers(n=2048, rows=20, cols=10):
 
 
 def brick_rows(n=1024):
-    """Straight border of the garden paths: one row of long bricks lying across it, 0.4 m wide. 0.8 m square."""
+    """Straight border of the garden paths and top of the kerbs: bricks lying across it in rows of 0.2 m. 0.8 m square."""
     rng = np.random.default_rng(21)
     fine, mid, wide = noises(rng, n, 400, 60, 6)
-    ids, face = blocks(n, 0.8, (44, [(x * 4, y * 22, 4, 22) for x in range(11) for y in range(2)]), 0.0035)
+    ids, face = blocks(n, 0.8, (44, [(x * 4, y * 11, 4, 11) for x in range(11) for y in range(4)]), 0.0045)
     col = paint(rng, ids, [[156, 108, 88], [141, 94, 77], [167, 120, 98], [128, 87, 73]], [4, 3, 3, 1], 0.1)
     col = col * (1 + fine[..., None] * 0.3 + mid[..., None] * 0.25 + wide[..., None] * 0.2)
-    joint = np.array([138, 117, 99], np.float32) * (1 + fine[..., None] * 0.4)  # pale mortar, unlike the open joints of the path
+    joint = np.array([84, 67, 56], np.float32) * (1 + fine[..., None] * 0.4)
     save("brick_rows", joint * (1 - face[..., None]) + col * face[..., None], face * 0.5 + fine * 0.12 + mid * 0.2, face, 1.8, sizes=(1024, 512))
 
 

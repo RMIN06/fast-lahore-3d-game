@@ -1,4 +1,4 @@
-import type { Vector3, Vector4 } from 'three';
+import { Vector4, type Vector3 } from 'three';
 
 export type LampPoint = readonly [x: number, y: number, z: number];
 
@@ -27,6 +27,12 @@ export function mergeLamps(
 const FADE_FROM = 38,
   FADE_TO = 55;
 
+/**
+ * For lamp-glow.ts: brightness of the lamps, and the distances between which the light of the
+ * shader slots fades out.
+ */
+export const lampLight = { value: new Vector4(0, FADE_FROM, FADE_TO, 0) };
+
 /** Writes the lamps nearest to `eye` into the shader slots; far ones fade out. */
 export function nearestLamps(
   lamps: readonly LampPoint[],
@@ -35,6 +41,7 @@ export function nearestLamps(
   slots: Vector4[],
 ): void {
   let used = 0;
+  lampLight.value.x = brightness;
   if (brightness > 0.01) {
     const near = lamps
       .map((l) => ({ l, d: Math.hypot(l[0] - eye.x, l[2] - eye.z) }))
@@ -44,6 +51,7 @@ export function nearestLamps(
     // The first lamp left out sets where the last slot has fully faded.
     const edge = near.length > slots.length ? near[slots.length]!.d : FADE_TO;
     const start = Math.min(FADE_FROM, edge * 0.75);
+    lampLight.value.set(brightness, start, edge, 0);
     for (const { l, d } of near.slice(0, slots.length)) {
       const fade = Math.max(
         0,

@@ -297,3 +297,87 @@ export function barOf(
       light,
     );
 }
+
+/** Round bar between two points; smooth sides, open ends. */
+export function tubeOf(
+  m: RoomMesh,
+  a: V3,
+  b: V3,
+  radius: number,
+  f: Finish,
+  light: LightSource,
+  sides = 8,
+): void {
+  const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const L = d.length();
+  if (L < 0.01) return;
+  d.divideScalar(L);
+  const side = new THREE.Vector3(-d.z, 0, d.x);
+  // Upright bars have no level direction of their own.
+  if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
+  side.normalize();
+  const up = new THREE.Vector3().crossVectors(side, d).normalize();
+  const flip = RoomMesh.flipped(d.toArray(), up.toArray(), side.toArray());
+  const info: V4 = [...f.color, 0];
+  let last = 0;
+  for (let i = 0; i <= sides; i += 1) {
+    const q = (i / sides) * Math.PI * 2,
+      c = Math.cos(q),
+      s = Math.sin(q);
+    const n: V3 = [
+      side.x * c + up.x * s,
+      side.y * c + up.y * s,
+      side.z * c + up.z * s,
+    ];
+    const [p0, p1] = [a, b].map((o, k) =>
+      m.vertex(
+        [o[0] + n[0] * radius, o[1] + n[1] * radius, o[2] + n[2] * radius],
+        n,
+        [k * L, q * radius, f.gloss, f.pattern],
+        info,
+        [0, 0, 0, 0],
+        light,
+      ),
+    ) as [number, number];
+    if (i) m.face(last, last + 1, p1, p0, flip);
+    last = p0;
+  }
+}
+
+/** Small ball, such as the top of a steel post. */
+export function ballOf(
+  m: RoomMesh,
+  c: V3,
+  radius: number,
+  f: Finish,
+  light: LightSource,
+): void {
+  const rows = 4,
+    around = 8,
+    info: V4 = [...f.color, 0];
+  let first = -1;
+  for (let j = 0; j <= rows; j += 1)
+    for (let i = 0; i <= around; i += 1) {
+      const t = (j / rows) * Math.PI,
+        q = (i / around) * Math.PI * 2;
+      const n: V3 = [
+        Math.sin(t) * Math.cos(q),
+        Math.cos(t),
+        Math.sin(t) * Math.sin(q),
+      ];
+      const id = m.vertex(
+        [c[0] + n[0] * radius, c[1] + n[1] * radius, c[2] + n[2] * radius],
+        n,
+        [q * radius, t * radius, f.gloss, f.pattern],
+        info,
+        [0, 0, 0, 0],
+        light,
+      );
+      if (first < 0) first = id;
+    }
+  for (let j = 0; j < rows; j += 1)
+    for (let i = 0; i < around; i += 1) {
+      const k = first + j * (around + 1) + i;
+      m.face(k, k + 1, k + around + 2, k + around + 1, false);
+    }
+}

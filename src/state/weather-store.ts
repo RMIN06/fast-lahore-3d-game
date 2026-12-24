@@ -77,6 +77,11 @@ let seconds = 0,
   nextFlash = 0,
   begun = false;
 
+/** The next frame shows the weather as it is, not on its way: nobody has seen any yet. */
+export const weatherAtOnce = (): void => {
+  begun = false;
+};
+
 /** Moves the weather on by one frame. */
 export function advanceWeather(delta: number): void {
   const to = weatherNow();
