@@ -3,6 +3,8 @@ import { centroid } from './geometry-utils';
 import { gateSpawn, inwardOf, pointInPolygon } from './campus-geometry';
 import type { InteriorLayout, RoomLayout } from './interior';
 import { toWorld } from './interior';
+import { addVisits } from './npc-friends';
+import type { Circle } from './npc-friends';
 import { addPrayers, jummahRows } from './npc-prayer';
 import type { PrayerPlace } from './npc-prayer';
 import { JUMMAH_BEGINS } from './prayer-times';
@@ -32,6 +34,7 @@ export interface Activity {
   kind:
     | 'arrive'
     | 'class'
+    | 'break'
     | 'lunch'
     | 'evening'
     | 'library'
@@ -226,6 +229,15 @@ const EVENING_SHARE = 0.75,
   LATEST_LEAVE = 5.5 * 60; // after 16:00
 /** Day of the week: Friday. Before Jummah nobody lingers with friends. */
 const FRIDAY = 4;
+/** Between two classes on Lahore time friends meet outside: they come one after the other
+ * from the first time on, and are back in class at the second (minutes). */
+const BREAKS = [
+    { from: 9 * 60 + 42, spread: 10, until: 10 * 60 + 4, share: 0.6 },
+    { from: 11 * 60 + 15, spread: 9, until: 11 * 60 + 34, share: 0.8 },
+  ] as const,
+  /** Whoever begins at 10:00 comes this much earlier, first and last (minutes). */
+  BEFORE_CLASS = [11, 22] as const,
+  BEFORE_CLASS_SHARE = 0.85;
 const JUMMAH = {
   from: 12 * 60 + 52,
   latest: 13 * 60 + 15,
@@ -655,6 +667,8 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
     };
   };
   const npcs: NpcDay[] = [];
+  /** The circles of friends outside. */
+  const rings: Circle[] = [];
   const finish = () => {
     together.begins = Math.max(
       realTime(info) ? JUMMAH.begins : JUMMAH.from,
@@ -664,6 +678,8 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
       realTime(info) ? JUMMAH.ends : JUMMAH.until,
       closes - deepest,
     );
+    if (realTime(info))
+      addVisits(npcs, rings, (name) => rng(hash(`${name}:${day}`))());
     addPrayers(info, day, npcs, info.prayerPlaces ?? []);
     return npcs;
   };
@@ -1018,10 +1034,10 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
         );
         // Floor in every direction, and a little more of it behind each back:
         // a way that ends sooner has come to an edge, a longer one goes round it.
-        const fits = yaws.every((yaw) => {
-          const at = step(yaw, radius);
-          const behind = step(yaw, radius + BEHIND_FRIENDS);
-          const way = metres(spot, behind) / (radius + BEHIND_FRIENDS);
+        const room = (yaw: number, r = radius) => {
+          const at = step(yaw, r);
+          const behind = step(yaw, r + BEHIND_FRIENDS);
+          const way = metres(spot, behind) / (r + BEHIND_FRIENDS);
           return (
             way > 0.97 &&
             way < 1.5 &&
@@ -1029,14 +1045,33 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
             (!info.paved || info.paved(at) === paved) &&
             isFree(at)
           );
+        };
+        if (!yaws.every((yaw) => room(yaw))) continue;
+        const seats = yaws.map((yaw) => ({
+          position: step(yaw, radius),
+          yaw,
+        }));
+        open.push(...seats);
+        // A guest stands between two of them, a hand's reach from both.
+        const out =
+          radius * Math.cos(Math.PI / many) + FRIENDS_APART * Math.sqrt(0.75);
+        const between = yaws
+          .map((yaw) => yaw + Math.PI / many)
+          .find((yaw) => room(yaw, out));
+        rings.push({
+          kind: circle,
+          middle: spot,
+          seats,
+          guest:
+            between === undefined
+              ? undefined
+              : { position: step(between, out), yaw: between },
         });
-        if (fits)
-          open.push(
-            ...yaws.map((yaw) => ({ position: step(yaw, radius), yaw })),
-          );
       }
       if (!open.length) return undefined;
       taken.push(...open.map((seat) => seat.position));
+      const { guest } = rings.at(-1)!;
+      if (guest) taken.push(guest.position);
     }
     taken.splice(alone, 1);
     return open.shift();
@@ -1058,6 +1093,77 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
     return (
       withFriends(position, `${when}:${place.label}:${male}`) ?? { position }
     );
+  };
+
+  /**
+   * Before the class at 10:00 and in the breaks friends meet outside. They keep their
+   * seats and are in class on time; everybody else's plan stays as it is.
+   */
+  const meetInBreaks = () => {
+    // A break is short: the two places nearest to the classes.
+    const way = (p: LunchPlace) =>
+      students.reduce((sum, s) => sum + far(p.at, s.first.room.anchor), 0);
+    const near = places
+      .filter((p) => !p.sit && !p.spaceId)
+      .sort((a, b) => way(a) - way(b))
+      .slice(0, 2);
+    for (const npc of near.length ? npcs : []) {
+      const [first] = npc.activities;
+      if (npc.archetype !== 'student' || first?.kind !== 'class') continue;
+      const dice = rng(hash(`break:${npc.id}:${day}`));
+      const friends = (time: string, from: number, until: number) => {
+        const place = pick(dice, near);
+        const circle = `${time}:${place.label}:${npc.body}`;
+        // Not far from the middle of the place, where the others are.
+        const spots = Array.from({ length: 14 }, () => place.spot(dice)).sort(
+          (a, b) => far(a, place.at) - far(b, place.at),
+        );
+        let seat: Seat | undefined;
+        for (const spot of spots) {
+          taken.push(spot);
+          seat = withFriends(spot, circle);
+          if (seat) break;
+          taken.splice(taken.indexOf(spot), 1);
+        }
+        return (
+          seat && {
+            kind: 'break' as const,
+            label: 'With friends',
+            ...seat,
+            from,
+            until,
+            ...dryFor(`${time}-${npc.id}`, seat.position, npc.body === 'male'),
+          }
+        );
+      };
+      if (first.from === MORNING_STARTS[1] && dice() < BEFORE_CLASS_SHARE) {
+        const from = first.from - between(dice, ...BEFORE_CLASS);
+        const meeting = friends(`${BREAKS[0].until}`, from, first.from);
+        if (meeting) {
+          npc.spawnAt = spawnFor(info, npc.spawn, meeting.position, from, 0);
+          npc.activities.unshift(meeting);
+        }
+      }
+      for (const { from, spread, until, share } of BREAKS) {
+        const out = from + dice() * spread;
+        const k = npc.activities.findIndex(
+          (a) =>
+            a.kind === 'class' &&
+            a.from + MIN_CLASS <= out &&
+            a.until >= until + 5,
+        );
+        // Before Jummah nobody lingers.
+        if (k < 0 || dice() > share || (day === FRIDAY && from > 11 * 60))
+          continue;
+        const lesson = npc.activities[k]!;
+        const meeting = friends(`${until}`, out, until);
+        if (meeting)
+          npc.activities.splice(k, 1, { ...lesson, until: out }, meeting, {
+            ...lesson,
+            from: until,
+          });
+      }
+    }
   };
 
   for (const student of students) {
@@ -1257,6 +1363,7 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
       activities,
     });
   }
+  if (real) meetInBreaks();
   return finish();
 }
 
