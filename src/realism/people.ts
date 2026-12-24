@@ -444,6 +444,9 @@ const ids3 = (bone: number) => bone * 3;
 const damp = (from: number, to: number, rate: number, dt: number) =>
   from + (to - from) * Math.min(1, rate * dt);
 
+/** For a picture: while `open` nobody blinks. */
+export const eyes = { open: false };
+
 export class PersonRig {
   readonly group = new Group();
   /** Closest level this person may use; crowds raise it for all but the nearest. */
@@ -850,6 +853,7 @@ export class PersonRig {
       this.nextBlink =
         (this.clock * 7.31) % 1 < 0.15 ? 0.3 : 2 + ((this.clock * 3.7) % 1) * 4;
     const shut = 0.16;
+    if (eyes.open) this.nextBlink = Math.max(this.nextBlink, shut + dt);
     this.blink =
       this.nextBlink < shut ? Math.sin((Math.PI * this.nextBlink) / shut) : 0;
     this.talk = damp(this.talk, talking ? 1 : 0, 4, dt);

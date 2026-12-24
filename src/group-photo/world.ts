@@ -1,7 +1,7 @@
 import { Color, PerspectiveCamera } from 'three';
 import type { Camera, Object3D } from 'three';
 import { JUMP_APEX } from '../realism/acts/photo';
-import { isBuilt, personInfo } from '../realism/people';
+import { eyes, isBuilt, personInfo } from '../realism/people';
 import type { ActName } from '../realism/acts';
 import type { PersonId } from '../realism/people';
 import { HeldThings } from '../realism/held';
@@ -880,6 +880,7 @@ export class GroupPhotoWorld {
     if (!this.dark && !(this.planning && flow.shooting))
       flow.step(dt, flow.phase === 'gather' && this.settled());
     for (const e of flow.take()) this.on(e);
+    eyes.open = flow.eyesOpen;
     if (
       flow.way === 'swap' &&
       flow.phase === 'ready' &&
@@ -1023,6 +1024,7 @@ export class GroupPhotoWorld {
   }
 
   dispose(camera?: Camera): void {
+    eyes.open = false;
     this.flow.leave();
     this.flow.take();
     this.putAway();

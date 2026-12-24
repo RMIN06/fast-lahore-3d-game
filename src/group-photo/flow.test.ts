@@ -140,3 +140,18 @@ test('a friend who has taken the picture shows it at once', () => {
   expect(flow.phase).toBe('look');
   expect(flow.pictures).toBe(2);
 });
+
+test('nobody blinks at the moment of the picture', () => {
+  const flow = new PhotoFlow();
+  flow.accept();
+  run(flow, 3);
+  flow.press();
+  run(flow, COUNT - 1);
+  expect(flow.eyesOpen).toBe(false);
+  run(flow, 0.7);
+  expect(flow.eyesOpen).toBe(true);
+  expect(kinds(run(flow, 0.4), 'shot')).toHaveLength(1);
+  expect(flow.eyesOpen).toBe(true);
+  run(flow, 1);
+  expect(flow.eyesOpen).toBe(false);
+});

@@ -65,6 +65,14 @@ export class PhotoFlow {
     return ['gather', 'ready', 'count', 'after'].includes(this.phase);
   }
 
+  /** Around the moment of the picture nobody blinks. */
+  get eyesOpen(): boolean {
+    return (
+      (this.phase === 'count' && this.t > COUNT - 0.6) ||
+      (this.phase === 'after' && this.t < 0.6)
+    );
+  }
+
   /** What has happened since the last call. */
   take(): FlowEvent[] {
     return this.out.splice(0);
