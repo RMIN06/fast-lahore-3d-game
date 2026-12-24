@@ -17,6 +17,27 @@ RIGHT = -LEFT
 TORSO = BODY_W[:, [I[b] for b in ("pelvis", "spine_01", "spine_02", "spine_03")]].sum(1) > 0.6
 
 
+kit_pose = finger_pose
+
+
+def finger_pose(c, side, curls, thumb=(0, 0, 0), k=1.0):
+    """The kit counts away from the palm; here positive numbers close the hand."""
+    kit_pose(c, side, [-a for a in curls], (-thumb[0], thumb[1], 0), k)
+
+
+def clasp_fingers(c, k):
+    """Right hand in right hand: the fingers lie along the other's hand, a little closed (more would go through it),
+    and the thumb comes down over it."""
+    finger_pose(c, "r", (5, 11, 11), (10, 8, 0), k)
+    F = palm(REF, "r")
+    out = qrot(c.D[:, I["hand_r"]], F[:, 2])
+    d = REF[I["thumb_02_r"]] - REF[I["thumb_01_r"]]
+    wide = np.arctan2(d @ F[:, 1], d @ F[:, 0])
+    for j in (1, 2, 3):
+        b = I[f"thumb_0{j}_r"]
+        c.D[:, b] = qmul(qaxis(out, -0.55 * wide * np.broadcast_to(k, (len(c),))), c.D[:, b])
+
+
 def front(x, z, off=0.03):
     """A point in front of the chest or belly at rest, `off` metres before the skin (room for the cloth)."""
     near = TORSO & (np.abs(BODY_V[:, 0] - x) < 0.03) & (np.abs(BODY_V[:, 2] - z) < 0.03)
@@ -215,7 +236,7 @@ yaw(c, {"spine_02": 3, "spine_03": 4, "neck_01": -4, "head": -3}, hold)
 mid = np.stack([np.full(len(t), -0.004), np.full(len(t), -APART / 2), 1.02 + shaking(t, 3.0, 0.95, 2.0, 2.7, 0.024)], 1)
 grip = ((0.10, -1, 0.02), (1, 0.05, -0.05), SIDE)
 hand(c, "r", [(0.05, None), (0.30, mid, *grip), (0.68, mid, *grip), (0.96, None)])
-finger_pose(c, "r", (34, 40, 24), (14, 16, 0), bump(t, 0.24, 0.34, 0.62, 0.72))
+clasp_fingers(c, bump(t, 0.24, 0.34, 0.62, 0.72))
 keep("Shake", c)
 
 # Warm: the left hand closes over the other's hand, head and back bow a little longer.
@@ -227,7 +248,7 @@ mid = np.stack([np.full(len(t), -0.004), np.full(len(t), -APART / 2), 1.02 + sha
 hand(c, "r", [(0.04, None), (0.24, mid, *grip), (0.76, mid, *grip), (0.97, None)])
 over = mid + np.array([0.058, -0.045, 0.012])
 hand(c, "l", [(0.14, None), (0.36, over, (-0.22, -1, -0.12), (-1, 0.1, -0.15), (0.5, 0.55, -0.75)), (0.70, over, (-0.22, -1, -0.12), (-1, 0.1, -0.15), (0.5, 0.55, -0.75)), (0.92, None)])
-finger_pose(c, "r", (34, 40, 24), (14, 16, 0), bump(t, 0.2, 0.28, 0.72, 0.8))
+clasp_fingers(c, bump(t, 0.2, 0.28, 0.72, 0.8))
 finger_pose(c, "l", (24, 28, 16), (8, 8, 0))
 keep("ShakeWarm", c)
 
@@ -244,7 +265,7 @@ pat = np.sin(2 * np.pi * 3.2 * 3.4 * t) * bump(t, 0.44, 0.47, 0.6, 0.63)
 shoulder = np.stack([0.315 + 0.02 * pat, np.full(len(t), -0.70), 1.345 + 0.03 * np.maximum(pat, 0)], 1)
 pose_l = ((-0.12, -0.95, 0.25), (-0.85, 0.2, -0.45), (0.75, 0.2, -0.5))
 hand(c, "l", [(0.20, None), (0.42, shoulder, *pose_l), (0.63, shoulder, *pose_l), (0.90, None)])
-finger_pose(c, "r", (36, 42, 24), (14, 16, 0), bump(t, 0.19, 0.27, 0.66, 0.74))
+clasp_fingers(c, bump(t, 0.19, 0.27, 0.66, 0.74))
 finger_pose(c, "l", (8, 10, 6), (2, 4, 0))
 eyes_smile(c, bump(t, 0.1, 0.3, 0.7, 0.95))
 keep("Clap", c)
@@ -282,7 +303,7 @@ laugh(c, k, 4.4, 0.8, 6)
 lips = on(c, "head", REF[I["jaw"]] * [1, 0, 1] + np.array([-0.012, REF[I["eye_l"], 1] - 0.052, -0.06]))
 cover = ((0.93, 0.05, 0.30), (0.12, 1, 0.05), (-0.55, -0.35, -0.8))
 hand(c, "r", [(0.05, None), (0.26, lips, *cover), (0.66, lips, *cover), (0.97, None)])
-finger_pose(c, "r", (10, 14, 10), (8, 0, 0))
+finger_pose(c, "r", (4, 8, 6), (4, 0, 0))
 keep("LaughHand", c, 19)
 
 # Laughing, half a step in and a slap on the friend's shoulder.

@@ -52,6 +52,8 @@ export interface ActContext {
   /** The hour in the game (minutes after midnight), and its day (0 to 6). */
   minutes: number;
   day: number;
+  /** Real seconds in a game minute: 1 on a fast day, 60 on Lahore time (and without it). */
+  minuteSeconds?: number;
   /** 0..1, fixed per person, so that nobody acts in step. */
   habit: number;
   /** Metres to the player, and the way to them (yaw). */

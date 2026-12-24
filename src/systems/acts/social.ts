@@ -40,8 +40,10 @@ export const CIRCLE = 1.75;
 export const HANDS = [0.68, 1.3] as const;
 /** Half a step in needs this distance (m). */
 const CLOSE = [0.78, 1.12] as const;
-/** They have met if one of them came within this time (game minutes). */
-const JUST_CAME = 2;
+/** Whoever came within this time greets all the friends there, one after the other (s). */
+const JUST_CAME = 30;
+/** Whoever goes soon says goodbye: from this long before it, and not later than that (s). */
+const GOES = [13, 5.6] as const;
 /** Time to turn to each other before the hands go out (s). */
 const TURN = 0.9;
 /** Somebody has the word for about this long (s). */
@@ -102,40 +104,42 @@ interface Person {
   id: string;
   at: Vec3;
   body: 'male' | 'female';
-  nearest: string | undefined;
-  /** Came a moment ago. */
-  fresh: boolean;
+  /** Came a moment ago, or goes in a moment. */
+  greets: boolean;
   /** Is not in the middle of a greeting or a laugh. */
   idle: boolean;
 }
 
 /** Everybody who could be greeted, with the asking person first. */
 function peopleOf(ctx: ActContext): Person[] {
-  const came = (npc: ActContext['npc']) =>
-    ctx.minutes - (npc.arrivals.at(-1)?.at ?? -Infinity) < JUST_CAME;
+  const second = ctx.minuteSeconds ?? 60;
+  const moves = (npc: ActContext['npc']) => {
+    const since =
+      (ctx.minutes - (npc.arrivals.at(-1)?.at ?? -Infinity)) * second;
+    const left = (npc.departAt - ctx.minutes) * second;
+    return since < JUST_CAME || (left < GOES[0] && left > GOES[1]);
+  };
   return [
     {
       id: ctx.id,
       at: ctx.npc.position,
       body: ctx.body,
-      nearest: ctx.neighbours.find((n) => n.free)?.id,
-      fresh: came(ctx.npc),
+      greets: moves(ctx.npc),
       idle: !ONCE.includes(ctx.last?.act ?? ''),
     },
     ...ctx.neighbours.filter(standing).map((n) => ({
       id: n.id,
       at: n.npc.position,
       body: n.body,
-      nearest: n.nearest,
-      fresh: came(n.npc),
+      greets: moves(n.npc),
       idle: !ONCE.includes(n.act ?? ''),
     })),
   ];
 }
 
 /**
- * Whom somebody greets now. Whoever comes goes to the one who stands nearest;
- * whoever is there answers the nearest of those who come to them. Both work this
+ * Whom somebody greets now. Whoever comes or goes turns to the nearest friend not yet
+ * greeted; whoever stays answers the nearest of those who turn to them. Both work this
  * out alone and come to the same answer: a hand is never held out to nobody.
  */
 export function greets(
@@ -144,19 +148,29 @@ export function greets(
   clock: number,
 ): string | undefined {
   const me = people.find((p) => p.id === id);
-  if (!me?.idle) return undefined;
-  const known = (p: Person) => metBefore(id, p.id, clock);
-  const other = me.fresh
-    ? people.find((p) => p.id === me.nearest)
-    : people
-        .filter((p) => p.fresh && p.nearest === id && !known(p))
-        .sort((a, b) => far(a.at, me.at) - far(b.at, me.at))[0];
-  if (!other?.idle || known(other) || far(me.at, other.at) > CIRCLE)
-    return undefined;
-  if (me.fresh && other.fresh)
-    return other.nearest === id ? other.id : undefined;
-  if (me.fresh && greets(other.id, people, clock) !== id) return undefined;
-  return other.id;
+  if (!me?.idle || !people.some((p) => p.greets)) return undefined;
+  /** The nearest free friend of p whom p has not greeted, of those who pass the test. */
+  const nearest = (p: Person, test: (q: Person) => boolean = () => true) => {
+    let best: Person | undefined;
+    for (const q of people)
+      if (
+        q !== p &&
+        q.idle &&
+        far(p.at, q.at) <= CIRCLE &&
+        (!best || far(p.at, q.at) < far(p.at, best.at)) &&
+        test(q) &&
+        !metBefore(p.id, q.id, clock)
+      )
+        best = q;
+    return best;
+  };
+  const answers = (p: Person) =>
+    nearest(p, (q) => q.greets && nearest(q) === p);
+  if (!me.greets) return answers(me)?.id;
+  const other = nearest(me);
+  if (!other) return undefined;
+  const back = other.greets ? nearest(other) : answers(other);
+  return back === me ? other.id : undefined;
 }
 
 /** How two people greet: both get the same answer, except for hearts and nods. */
