@@ -687,6 +687,7 @@
       },
       "balconySide": {
         "portal": "north",
+        "wingEntry": "terrace",
         "edge": [
           [134.37, 149.95],
           [106.57, 155.41]

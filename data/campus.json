@@ -1464,6 +1464,15 @@
           "label": "West entrance",
           "confidence": "estimated",
           "notes": "Big brick portal towards the ground and the car park, seen in owner photos; it opens straight into the cafe hall. The middle of the traced portal bay, not measured (OPEN_QUESTIONS #67)."
+        },
+        {
+          "id": "terrace",
+          "position": [104.2, 157.85],
+          "floor": "G",
+          "kind": "main",
+          "label": "Arch entrance",
+          "confidence": "estimated",
+          "notes": "The second tall arch above the raised terrace. The owner says that the arch of F Block is open; which of the two arches is meant and the exact place of the door are read from his video, not measured (OPEN_QUESTIONS #67)."
         }
       ],
       "floors": [

@@ -193,7 +193,7 @@ describe('generated interiors (all blocks)', () => {
     const f = layouts.F!,
       ground = f.floors.find((x) => x.level === 0)!,
       cafe = ground.rooms.find((r) => r.open)!;
-    expect(f.doors.map((d) => d.id)).toEqual(['main', 'west']);
+    expect(f.doors.map((d) => d.id)).toEqual(['main', 'west', 'terrace']);
     const west = f.doors[1]!,
       entry = campus.buildings
         .find((b) => b.id === 'F')!
