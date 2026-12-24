@@ -8,6 +8,7 @@ import {
 } from 'three';
 import type { Object3D } from 'three';
 import type { InputAction } from '../../systems/input-map';
+import { aimWithMouse } from '../../state/mouse-lock';
 import type {
   MiniGameContext,
   MiniGameDef,
@@ -451,6 +452,8 @@ export class Cricket implements Session {
 
   private start(o: number, wickets: number, first: Side, given?: number) {
     this.ask = undefined;
+    // The questions are answered: from now on the mouse aims.
+    aimWithMouse(this.ctx);
     this.match = newMatch(
       { overs: o, wickets },
       first,
