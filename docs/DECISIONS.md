@@ -328,3 +328,7 @@
 
 - **Six games around the campus live in `src/minigames/world/`** (Rain dash, Picture hunt, Lost in the fog, Ghost race, Kites, Campus after dark). The phone lists small definitions only; the code of a game is fetched when it starts. All share one flow (`flow.ts`: explanation, game, result), one screen (`src/ui/world/`) and places by id in `data/world-games.json`; they are offered through the invite card when weather, hour or place fits (`offers.ts`).
 - **A game never changes the real weather, clock or lights.** It sets an override (`src/state/pretend.ts`) that the sky, lamps, rain, sounds and rooms read first. Ending the game, Esc, or going to the title drops the override, so the real state is there again exactly. The torch of Campus after dark is one uniform in the shared light shader, not a new light: no shader is built again and weak laptops keep their speed.
+
+## M16 how people move and pray — 2026-12-24
+
+- **The prayer is still computed per body** (`src/realism/people-prayer.ts`), now with all its parts: raising the hands, a level back in the bow, forehead and nose both on the mat (the lean of the head is solved from the face of each body), sitting on the left foot laid flat with the right one on its toes, the finger, the greeting to both sides. How far thick legs fold is measured from the body. A group shares one clock: everybody begins each movement together, `pace` stretches only how long a body takes for it, at the cost of the wait after it. Whoever comes late raises the hands alone and falls in at the next standing.

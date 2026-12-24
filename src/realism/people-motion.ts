@@ -1,6 +1,13 @@
 import { mixClip } from './people-clips';
 import type { Clip, ClipName, ClipSet, PoseBuffer } from './people-clips';
-import { isUpright, maySit, prayerFrame, waitingFrame } from './people-prayer';
+import {
+  isFolded,
+  isUpright,
+  joiningFrame,
+  maySit,
+  prayerFrame,
+  waitingFrame,
+} from './people-prayer';
 import type { AnimState } from '../systems/character';
 
 // Which clip plays when, with smooth cross-fades. Gaits advance by the distance
@@ -74,6 +81,8 @@ export class PersonMotion {
   private air = 0;
   /** In step with the group; someone late waits, standing, for its next round. */
   private joined = false;
+  /** Seconds since they came too late, for raising the hands by themselves. */
+  private late = 0;
   private prayed = 0;
   /** Seconds since someone early sat down on the mat; nothing while standing. */
   private rested: number | undefined;
@@ -140,9 +149,16 @@ export class PersonMotion {
     this.prayed = prayed;
     const on = this.clip === 'Pray';
     if (!on || (jumped && this.joined)) {
-      this.joined = !this.started || isUpright(frame);
+      // Whoever comes while the others already stand with folded hands raises
+      // the hands as well, before falling in.
+      this.joined =
+        !this.started || (isUpright(frame) && (on || !isFolded(frame)));
+      this.late = 0;
       this.show(clip, false, 0);
-    } else if (isUpright(frame)) this.joined = true;
+    } else if (!this.joined) {
+      this.late += input.dt;
+      this.joined = isFolded(frame) && isFolded(joiningFrame(this.late));
+    }
     if (prayed < 0) {
       // Already sitting when first seen, or down once the hands are folded.
       if (!on)
@@ -152,7 +168,9 @@ export class PersonMotion {
         frame = waitingFrame(this.rested, -prayed);
       }
     } else this.rested = undefined;
-    this.layers[this.count - 1]!.time = this.joined ? frame : 0;
+    this.layers[this.count - 1]!.time = this.joined
+      ? frame
+      : joiningFrame(this.late);
     return true;
   }
 

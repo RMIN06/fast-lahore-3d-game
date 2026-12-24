@@ -1,11 +1,13 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { Clip, Skeleton59 } from './people-clips';
 
-// The daily prayer as an animation: standing with folded hands, bowing, standing
-// up straight, prostrating and sitting on the heels. No recording: a few key
-// poses per body, with the feet, knees, palms and forehead placed by inverse
-// kinematics, so they touch the floor for short and tall people alike. Built
-// once per body, then played like any other clip. Own work.
+// The daily prayer as an animation: raising the hands, standing with folded hands,
+// bowing with a straight back, standing up straight, prostrating on forehead, nose,
+// hands, knees and toes, sitting on the left foot, the raised finger and the greeting
+// to the right and the left. No recording: a few key poses per body, with the feet,
+// knees, palms, forehead and nose placed by inverse kinematics, so they touch the
+// floor for short, tall and heavy people alike. Built once per body, then played like
+// any other clip. Where practice differs, see docs/OPEN_QUESTIONS.md. Own work.
 
 /** What the poses need to know about one body. */
 export interface PrayerBody {
@@ -25,46 +27,89 @@ export interface PrayerBody {
 const N = 17;
 const LAST = N - 1;
 /** Movements, in the order they are stored. */
-const BOW = 0,
-  RISE = N,
-  DOWN = 2 * N,
-  SIT_UP = 3 * N,
-  STAND = 4 * N,
-  FROM_SIT = 5 * N,
-  FRAMES = 6 * N;
+const OPEN = 0,
+  BOW = N,
+  RISE = 2 * N,
+  DOWN = 3 * N,
+  SIT_UP = 4 * N,
+  STAND = 5 * N,
+  FROM_SIT = 6 * N,
+  POINT = 7 * N,
+  RIGHT = 8 * N,
+  LEFT = 9 * N,
+  FRAMES = 10 * N;
+
+/** Frames at which a position of the prayer is held (for tools and tests). */
+export const PRAYER_POSES = {
+  ready: OPEN,
+  raised: OPEN + LAST / 2,
+  folded: BOW,
+  bowed: BOW + LAST,
+  upright: RISE + LAST,
+  prostrate: DOWN + LAST,
+  sitting: SIT_UP + LAST,
+  finger: POINT + LAST,
+  right: RIGHT + LAST,
+  left: LEFT + LAST,
+} as const;
+export const PRAYER_FRAMES = FRAMES;
+
+/** Seconds of raising and folding the hands. */
+const RAISE = 2.8;
+/** Seconds it takes to sit down or to get up from sitting. */
+const GET_UP = 3.4;
 
 /** Wait at a frame, then move from one frame to another: [at, seconds, from, to, seconds]. */
 type Step = readonly [number, number, number, number, number];
+const begin = (ready: number): Step => [OPEN, ready, OPEN, OPEN + LAST, RAISE];
 const bowing = (stand: number): Step[] => [
   [BOW, stand, BOW, BOW + LAST, 2.2],
   [BOW + LAST, 4.5, RISE, RISE + LAST, 2],
 ];
 const kneeling = (between: number): Step[] => [
-  [RISE + LAST, 2.2, DOWN, DOWN + LAST, 3.4],
+  [RISE + LAST, 2.2, DOWN, DOWN + LAST, GET_UP],
   [DOWN + LAST, 5, SIT_UP, SIT_UP + LAST, 1.9],
   [SIT_UP + LAST, between, SIT_UP + LAST, SIT_UP, 1.8],
 ];
+/** The last sitting: the finger, the greeting to both sides, a quiet moment, getting up. */
+const ending = (before: number, finger: number, after: number): Step[] => [
+  [SIT_UP, 5, SIT_UP, SIT_UP + LAST, 1.9],
+  [SIT_UP + LAST, before, POINT, POINT + LAST, 0.7],
+  [POINT + LAST, finger, POINT + LAST, POINT, 0.7],
+  [SIT_UP + LAST, after, RIGHT, RIGHT + LAST, 1.1],
+  [RIGHT + LAST, 1.6, RIGHT + LAST, RIGHT, 0.9],
+  [LEFT, 0.2, LEFT, LEFT + LAST, 1.1],
+  [LEFT + LAST, 1.6, LEFT + LAST, LEFT, 1],
+  [SIT_UP + LAST, after, FROM_SIT, FROM_SIT + LAST, GET_UP],
+];
 /** Two cycles with a long sitting at the end. */
 const FULL: readonly Step[] = [
+  begin(1.5),
   ...bowing(14),
   ...kneeling(3),
-  [SIT_UP, 5, STAND, STAND + LAST, 3.4],
+  [SIT_UP, 5, STAND, STAND + LAST, GET_UP],
   ...bowing(11),
   ...kneeling(3),
-  [SIT_UP, 5, SIT_UP, SIT_UP + LAST, 1.9],
-  [SIT_UP + LAST, 14, FROM_SIT, FROM_SIT + LAST, 3.4],
+  ...ending(9, 3.5, 5),
 ];
-/** One cycle, for a fast day. */
+/** One cycle, for a fast day: everything is there, only shorter. */
 const SHORT: readonly Step[] = [
-  ...bowing(7),
-  ...kneeling(2.5),
-  [SIT_UP, 4.5, SIT_UP, SIT_UP + LAST, 1.9],
-  [SIT_UP + LAST, 5, FROM_SIT, FROM_SIT + LAST, 3.4],
-];
+  begin(0),
+  ...bowing(4),
+  ...kneeling(1.2),
+  ...ending(1.2, 1, 0.4),
+].map(([at, hold, from, to, move]): Step => [
+  at,
+  hold * 0.62,
+  from,
+  to,
+  move * 0.8,
+]);
 /** With hardly any time only a bow. */
 const BRIEF: readonly Step[] = [
-  ...bowing(6),
-  [RISE + LAST, 4, RISE + LAST, RISE + LAST, 0],
+  begin(0),
+  ...bowing(4),
+  [RISE + LAST, 3, RISE + LAST, RISE + LAST, 0],
 ];
 
 const sum = (steps: readonly Step[], k: 1 | 4) =>
@@ -79,18 +124,29 @@ const CALM = 170;
 /** For someone who prays alone until they get up, instead of the length of a prayer (s). */
 export const OPEN_END = 1000 * CALM;
 /** Never shorter waits than this share of the table. */
-const LEAST = 0.5;
+const LEAST = 0.6;
+/** A slower body may use up to this share of the wait that follows a movement. */
+const LATE = 0.55;
+
+/** How much of the pace of a body is seen in a movement: hardly any in the small ones. */
+const share = ([, , from, to]: Step): number => {
+  const move = Math.floor(Math.min(from, to) / N) * N;
+  if (move === DOWN || move === STAND || move === FROM_SIT || move === SIT_UP)
+    return 1;
+  return move === BOW || move === RISE ? 0.6 : 0.2;
+};
 
 /**
  * The frame of the prayer clip `seconds` after a group began, when it has `total`
- * seconds. Everybody in a row gets the same answer, so they move together; it
- * begins and ends standing.
+ * seconds. Everybody in a row begins every movement at the same time; `pace` is how
+ * long this body takes for it (1.2: a fifth longer), at the cost of the wait after
+ * it. It begins and ends standing, arms at the sides.
  *
  * @example
- * prayerFrame(0, 40); // 0: standing with folded hands
+ * prayerFrame(0, 40); // 0: standing, about to raise the hands
  */
-export function prayerFrame(seconds: number, total: number): number {
-  if (!(seconds > 0) || !(total > 0)) return BOW;
+export function prayerFrame(seconds: number, total: number, pace = 1): number {
+  if (!(seconds > 0) || !(total > 0) || seconds >= total) return OPEN;
   const fits = (p: (typeof PLANS)[number], time: number) =>
     time >= p.moves + p.holds * LEAST;
   let plan = PLANS[0]!;
@@ -101,34 +157,56 @@ export function prayerFrame(seconds: number, total: number): number {
     length = total;
   }
   if (!fits(plan, length)) plan = PLANS[2]!;
-  if (!fits(plan, length)) return BOW;
-  if (seconds >= total) return plan === PLANS[2] ? RISE + LAST : BOW;
+  if (!fits(plan, length)) return OPEN;
   let t = seconds % length;
   const stretch = (length - plan.moves) / plan.holds;
-  for (const step of plan.steps) {
+  const { steps } = plan;
+  /** Of the movement before, what a slow body still has to do. */
+  let over = 0;
+  for (let i = 0; i < steps.length; i += 1) {
+    const step = steps[i]!;
     const hold = step[1] * stretch;
     if (t < hold) {
+      if (t < over) {
+        const [, , from, to, move] = steps[i - 1]!;
+        return from + ((to - from) * (move + t)) / (move + over);
+      }
       // Breathing: a trace of the movement that begins or ends here.
+      const still = hold - over;
       const sway =
         0.45 -
         0.45 *
           Math.cos(
-            (2 * Math.PI * t) / (hold / Math.max(1, Math.round(hold / 4))),
+            (2 * Math.PI * (t - over)) /
+              (still / Math.max(1, Math.round(still / 4))),
           );
       return step[0] % N === 0 ? step[0] + sway : step[0] - sway;
     }
     t -= hold;
-    if (t < step[4]) return step[2] + ((step[3] - step[2]) * t) / step[4];
-    t -= step[4];
+    const [, , from, to, move] = step;
+    const next = steps[i + 1];
+    const own = Math.min(
+      move * (1 + (pace - 1) * share(step)),
+      move + (next ? next[1] * stretch * LATE : 0),
+    );
+    if (t < move) return from + (to - from) * Math.min(t / own, 1);
+    t -= move;
+    over = Math.max(0, own - move);
   }
-  return BOW;
+  return OPEN;
 }
 
-/** Standing with folded hands: here latecomers join in and people may leave. */
-export const isUpright = (frame: number): boolean => frame <= BOW + 1;
+/** Standing with folded hands: here latecomers fall in. */
+export const isFolded = (frame: number): boolean =>
+  frame >= OPEN + LAST && frame <= BOW + 1;
+/** Standing, before the prayer or with folded hands: here people may leave. */
+export const isUpright = (frame: number): boolean =>
+  frame <= OPEN + 1 || isFolded(frame);
 
-/** Seconds it takes to sit down or to get up from sitting. */
-const GET_UP = 3.4;
+/** Someone late raises and folds the hands in their own time; `since` they arrived (s). */
+export const joiningFrame = (since: number): number =>
+  OPEN + LAST * Math.min(Math.max(since / RAISE, 0), 1);
+
 /** For less than this nobody sits down before the prayer (s). */
 const WORTH_SITTING = 14;
 
@@ -138,18 +216,22 @@ export const maySit = (wait: number): boolean => wait > WORTH_SITTING;
 /**
  * The frame for someone who came early and sits on the mat: down on arrival, up
  * again when it begins. `since` is how long ago they sat down, `wait` how long it
- * still takes until the prayer (s).
+ * still takes until the prayer (s), `pace` as above.
  */
-export const waitingFrame = (since: number, wait: number): number =>
-  FROM_SIT +
-  LAST *
-    (wait > GET_UP
-      ? 1 - Math.min(Math.max(since / GET_UP, 0), 1)
-      : 1 - Math.max(wait, 0) / GET_UP);
+export const waitingFrame = (since: number, wait: number, pace = 1): number => {
+  const own = GET_UP * pace;
+  return (
+    FROM_SIT +
+    LAST *
+      (wait > own
+        ? 1 - Math.min(Math.max(since / own, 0), 1)
+        : 1 - Math.max(wait, 0) / own)
+  );
+};
 
 // ---------------------------------------------------------------- key poses
 
-type Place = 'chest' | 'knee' | 'side' | 'floor' | 'lap';
+type Place = 'chest' | 'ears' | 'ahead' | 'knee' | 'side' | 'floor' | 'lap';
 /** Angles in radians; `lean` angles are forward. */
 interface Key {
   /** 0 on the feet, 1 on the knees. */
@@ -168,6 +250,13 @@ interface Key {
   head: number;
   /** Eyes and lids lowered. */
   lids: number;
+  /** Head turned to the right. */
+  turn: number;
+  /** 1 = the left foot lies flat, for sitting on it; and the hips over it (m, for size 1). */
+  flat: number;
+  aside: number;
+  /** 1 = the right index finger points, the others are closed. */
+  point: number;
   hands: Place;
 }
 
@@ -186,6 +275,10 @@ const key = (
   neck: (k.neck ?? 0) * deg,
   head: (k.head ?? 0) * deg,
   lids: (k.lids ?? 22) * deg,
+  turn: (k.turn ?? 0) * deg,
+  flat: k.flat ?? 0,
+  aside: k.aside ?? 0,
+  point: k.point ?? 0,
   hands,
 });
 /** A forehead on the floor is this high: the thickness of a mat (m). */
@@ -193,72 +286,92 @@ const ON_MAT = 0.012;
 /** Feet on their toes under someone who kneels. */
 const TOES = 78;
 
-const FOLDED = key('chest', { lean: 1, bend: 1, neck: 9, head: 13 });
-const BOWED = key('knee', { back: 0.13, lean: 62, bend: 20, neck: 3, head: 2 });
-const UPRIGHT = key('side', { lean: 0, bend: 0, neck: 8, head: 10 });
-const HALF_DOWN = key('knee', {
-  heel: 38,
-  low: 0.42,
-  back: 0.1,
-  lean: 38,
-  bend: 12,
-  neck: 6,
-  head: 6,
-});
-const ON_KNEES = key('lap', {
-  kneel: 1,
-  heel: TOES,
-  thigh: 12,
-  lean: 22,
-  bend: 10,
-  neck: 8,
-  head: 8,
-});
-const HANDS_DOWN = key('floor', {
-  kneel: 1,
-  heel: TOES,
-  thigh: 4,
-  lean: 66,
-  bend: 14,
-  neck: 0,
-  head: 0,
-});
-const PROSTRATE = key('floor', {
-  kneel: 1,
-  heel: TOES,
-  thigh: 6,
-  lean: 98,
-  bend: 16,
-  neck: -6,
-  head: -10,
-});
-const SITTING = key('lap', {
-  kneel: 1,
-  heel: TOES,
-  thigh: 52,
-  lean: 3,
-  bend: 5,
-  neck: 10,
-  head: 14,
-});
-const LEANING = key('lap', {
-  kneel: 1,
-  heel: TOES,
-  thigh: 26,
-  lean: 40,
-  bend: 12,
-  neck: 6,
-  head: 4,
-});
+/** The left foot laid flat, sole up, toes to the back; and turned in under the seat. */
+const LAID = 172,
+  TURNED_IN = 24;
 
-const MOVES: readonly (readonly Key[])[] = [
-  [FOLDED, BOWED],
-  [BOWED, UPRIGHT],
-  [UPRIGHT, HALF_DOWN, ON_KNEES, HANDS_DOWN, PROSTRATE],
-  [PROSTRATE, SITTING],
-  [PROSTRATE, HANDS_DOWN, ON_KNEES, HALF_DOWN, FOLDED],
-  [SITTING, LEANING, HALF_DOWN, FOLDED],
-];
+/** The key poses of one body. `bulk`: 0 for most people, 1 for a heavy one. */
+function keysFor(female: boolean, bulk: number) {
+  const sit = {
+    kneel: 1,
+    heel: TOES,
+    // Thicker legs do not fold as far.
+    thigh: 66 - 9 * bulk,
+    lean: 2,
+    bend: 5,
+    neck: 9,
+    head: 13,
+    flat: 1,
+    aside: 0.045,
+  };
+  const folded = key('chest', { lean: 1, bend: 1, neck: 9, head: 13 });
+  const upright = key('side', { neck: 8, head: 10 });
+  const raised = key('ears', { neck: 4, head: 5 });
+  const rising = key('ahead', { neck: 7, head: 9 });
+  // Back and head in one line. Women bow a little less deep.
+  const bowed = key('knee', {
+    low: 0.02,
+    back: female ? 0.14 : 0.17,
+    lean: female ? 71 : 83,
+    bend: 3,
+    neck: 1,
+    head: 1,
+  });
+  const halfDown = key('knee', {
+    heel: 38,
+    low: 0.42,
+    back: 0.1,
+    lean: 38 + 6 * bulk,
+    bend: 12,
+    neck: 6,
+    head: 6,
+  });
+  const onKnees = key('lap', {
+    kneel: 1,
+    heel: TOES,
+    thigh: 12,
+    lean: 22,
+    bend: 10,
+    neck: 8,
+    head: 8,
+  });
+  const handsDown = key('floor', {
+    kneel: 1,
+    heel: TOES,
+    thigh: 4,
+    lean: 66,
+    bend: 14,
+  });
+  // Lean and neck are worked out per body, so that forehead and nose both touch.
+  const prostrate = key('floor', { kneel: 1, heel: TOES, thigh: 6, bend: 16 });
+  const sitting = key('lap', sit);
+  const leaning = key('lap', {
+    kneel: 1,
+    heel: TOES,
+    thigh: 26,
+    lean: 40,
+    bend: 12,
+    neck: 6,
+    head: 4,
+  });
+  const pointing = key('lap', { ...sit, point: 1 });
+  const aside = { ...sit, neck: 3, head: 5, lids: 14 };
+  const toRight = key('lap', { ...aside, turn: 74 });
+  const toLeft = key('lap', { ...aside, turn: -74 });
+  const moves: readonly (readonly Key[])[] = [
+    [upright, rising, raised, rising, folded],
+    [folded, bowed],
+    [bowed, upright],
+    [upright, halfDown, onKnees, handsDown, prostrate],
+    [prostrate, sitting],
+    [prostrate, handsDown, onKnees, halfDown, folded],
+    [sitting, leaning, halfDown, upright],
+    [sitting, pointing],
+    [sitting, toRight],
+    [sitting, toLeft],
+  ];
+  return { prostrate, moves };
+}
 
 /** Weights of the keys at 0..1 along a movement: a smooth curve through all, at rest at both ends. */
 function weights(count: number, at: number, out: number[]): void {
@@ -280,7 +393,10 @@ function weights(count: number, at: number, out: number[]): void {
 
 const X = new Vector3(1, 0, 0);
 const AHEAD = new Vector3(0, 0, -1);
+const Y = new Vector3(0, 1, 0);
 const forward = (angle: number) => new Quaternion().setFromAxisAngle(X, -angle);
+const toTheRight = (angle: number) =>
+  new Quaternion().setFromAxisAngle(Y, -angle);
 
 /** The rotation that carries one pair of perpendicular directions to another. */
 function carry(d0: Vector3, n0: Vector3, d: Vector3, n: Vector3): Quaternion {
@@ -323,6 +439,8 @@ interface Hand {
   elbow: Vector3;
   /** 1 = fingers straight. */
   flat: number;
+  /** 1 = fingers apart, as they are at rest. */
+  spread?: number;
 }
 
 /** Build the prayer clip of one body; its `duration` is its last frame, see prayerFrame. */
@@ -349,29 +467,51 @@ export function prayerClip(skeleton: Skeleton59, body: PrayerBody): Clip {
           z = Math.min(z, s.position[i + 2]!);
     return z;
   };
-  /** The middle of face and forehead, from the joint of the head; hair and caps beside it give way. */
+  /** The middle of forehead and nose, from the joint of the head; hair and caps beside it give way. */
   const headIds = new Set(['head', 'jaw', 'neck_01', 'eye_r'].map(id));
   const head0 = rest('head');
-  const face: number[] = [];
+  const brow0 = rest('eye_r').y;
+  const forehead: number[] = [],
+    nose: number[] = [];
   if (body.surface) {
     const { position, bone } = body.surface;
-    for (let i = 0; i < position.length; i += 3)
+    for (let i = 0; i < position.length; i += 3) {
+      const y = position[i + 1]!;
       if (
         Math.abs(position[i]!) < 0.05 &&
-        position[i + 1]! > head0.y - 0.02 &&
+        y > head0.y - 0.02 &&
         headIds.has(bone(i / 3))
       )
-        face.push(position[i + 1]! - head0.y, position[i + 2]! - head0.z);
+        (y > brow0 + 0.018 * size
+          ? forehead
+          : y > brow0 - 0.055 * size && Math.abs(position[i]!) < 0.02
+            ? nose
+            : []
+        ).push(y - head0.y, position[i + 2]! - head0.z);
+    }
   }
-  /** How far it reaches below that joint when the head leans by `angle`. */
-  const faceDepth = (angle: number) => {
+  /** How far a part of the face reaches below that joint when the head leans by `angle`. */
+  const depth = (part: readonly number[], angle: number) => {
     const c = Math.cos(angle),
       k = Math.sin(angle);
-    let low = face.length ? 0 : -0.13 * size;
-    for (let i = 0; i < face.length; i += 2)
-      low = Math.min(low, face[i]! * c + face[i + 1]! * k);
+    let low = part.length ? Infinity : -0.13 * size;
+    for (let i = 0; i < part.length; i += 2)
+      low = Math.min(low, part[i]! * c + part[i + 1]! * k);
     return low;
   };
+  const faceDepth = (angle: number) =>
+    Math.min(0, depth(forehead, angle), depth(nose, angle));
+  /** Lean of the head at which forehead and nose lie on the same floor. */
+  let faceDown = 100 * deg;
+  if (forehead.length && nose.length) {
+    let less = 80 * deg,
+      more = 130 * deg;
+    for (let n = 0; n < 20; n += 1) {
+      faceDown = (less + more) / 2;
+      if (depth(nose, faceDown) < depth(forehead, faceDown)) less = faceDown;
+      else more = faceDown;
+    }
+  }
 
   const legs = (['l', 'r'] as const).map((side) => {
     const s = side === 'l' ? -1 : 1;
@@ -439,32 +579,43 @@ export function prayerClip(skeleton: Skeleton59, body: PrayerBody): Clip {
     bare = rest('calf_r'),
     cloth = bare.z - front(bare.y + 0.04, bare.x, 0.05, bare.z - 0.05 * size),
     kneeUp = Math.min(Math.max(cloth - 0.012, 0.046), 0.062) * size;
+  // Where hands lie on the thighs: this share of the way to the hips, on top of the cloth.
+  const LAP = 0.42;
+  const thighAt = bare.clone().lerp(rest('thigh_r'), LAP);
+  const lap =
+    Math.min(
+      Math.max(
+        thighAt.z - front(thighAt.y, thighAt.x, 0.05, thighAt.z - 0.07 * size),
+        0.07 * size,
+      ),
+      0.13 * size,
+    ) +
+    0.034 * size;
   const foldAt = (body.female ? 1.27 : 1.1) * size;
   const belly = front(foldAt);
+  // How heavy this body is: the belly in front of the hips, above a loose shirt.
+  const bulk = Math.min(
+    Math.max((-front(pelvis0.y + 0.1 * size) / size - 0.17) / 0.07, 0),
+    1,
+  );
+  const { prostrate, moves } = keysFor(body.female, bulk);
 
   const globals = names.map(() => new Quaternion());
   const points = names.map(() => new Vector3());
 
   /** Solve one pose; `mix` weighs the keys, `lift` keeps the back higher by this angle. */
-  const solve = (
-    keys: readonly Key[],
-    mix: readonly number[],
-    floorLean: number,
-    lift = 0,
-  ) => {
+  const solve = (keys: readonly Key[], mix: readonly number[], lift = 0) => {
     const value = (name: Exclude<keyof Key, 'hands'>) =>
-      keys.reduce(
-        (v, k, i) =>
-          v +
-          mix[i]! * (k === PROSTRATE && name === 'lean' ? floorLean : k[name]),
-        0,
-      );
+      keys.reduce((v, k, i) => v + mix[i]! * k[name], 0);
     const kneel = Math.min(Math.max(value('kneel'), 0), 1),
       heel = Math.max(0, value('heel'));
     const lean = value('lean') - lift,
       bend = value('bend'),
       neck = value('neck'),
-      head = value('head');
+      head = value('head'),
+      aim = value('turn');
+    const flat = Math.min(Math.max(value('flat'), 0), 1),
+      point = Math.min(Math.max(value('point'), 0), 1);
     const turnHips = forward(lean);
 
     // Feet: they turn about the ball, which never moves.
@@ -474,7 +625,7 @@ export function prayerClip(skeleton: Skeleton59, body: PrayerBody): Clip {
       const ankle = leg.ankle.clone().sub(leg.ball);
       ankle.x = 0;
       ankle.applyQuaternion(turn).add(ball);
-      return { ...leg, turn, ball, ankleNow: ankle };
+      return { ...leg, turn, ball, ankleNow: ankle, toes: new Quaternion() };
     });
     // Hips: over the feet, or on the thighs of someone whose knees are on the floor.
     const { hip, l1, l2 } = feet[1]!;
@@ -493,6 +644,31 @@ export function prayerClip(skeleton: Skeleton59, body: PrayerBody): Clip {
     const rise = kneeBack.y - kneeUp,
       aside = kneesApart - stance;
     const kneeZ = kneeBack.z - Math.sqrt(l2 * l2 - rise * rise - aside * aside);
+    if (flat > 0) {
+      // The left foot lies down behind the knee, which stays where it is.
+      const leg = feet[0]!;
+      const down = heel + (LAID * deg - heel) * flat;
+      const inward = toTheRight(TURNED_IN * deg * flat);
+      leg.turn = inward.clone().multiply(forward(down));
+      leg.toes = inward.clone().multiply(forward(down * flat));
+      const toBall = leg.ball.clone().setX(0);
+      toBall.sub(leg.ankle.clone().setX(0)).applyQuaternion(leg.turn);
+      const tip = new Vector3(0, 0, -0.1 * size).applyQuaternion(leg.toes);
+      const at = new Vector3(
+        -stance + (stance - 0.075 * size) * flat,
+        Math.max(
+          leg.ankle.y * 0.75,
+          leg.ball.y + (0.034 * size - leg.ball.y) * flat - toBall.y,
+          0.018 * size * Math.sqrt(flat) - toBall.y - tip.y,
+        ),
+        0,
+      );
+      at.z =
+        kneeZ +
+        Math.sqrt(l2 * l2 - (at.y - kneeUp) ** 2 - (at.x + kneesApart) ** 2);
+      leg.ankleNow = at;
+      leg.ball = at.clone().add(toBall);
+    }
     const spread = hip.x - kneesApart,
       upper = Math.sqrt(l1 * l1 - spread * spread);
     const thigh = value('thigh');
@@ -502,6 +678,7 @@ export function prayerClip(skeleton: Skeleton59, body: PrayerBody): Clip {
       kneeZ + upper * Math.sin(thigh),
     );
     const hips = standing.lerp(kneeled, kneel);
+    hips.x = -value('aside') * size;
     const set = (name: string, q: Quaternion, at?: Vector3) => {
       globals[id(name)]!.copy(q);
       if (at) points[id(name)]!.copy(at);
@@ -510,10 +687,18 @@ export function prayerClip(skeleton: Skeleton59, body: PrayerBody): Clip {
     // Never a knee under the floor: lift the hips until both are on it.
     for (let n = 0; n < 12; n += 1) {
       knees = feet.map((leg) => {
-        const a = new Vector3(leg.hip.x, hips.y, hips.z);
+        const a = new Vector3(leg.hip.x + hips.x, hips.y, hips.z);
         const pole = AHEAD.clone().setX(leg.s * 0.12 * (1 - kneel));
         if (kneel > 0.5) pole.y = -(kneel - 0.5) * 0.6;
         const ankle = leg.ankleNow.clone();
+        // Sitting on the foot, the knees stay where they were on the floor.
+        if (flat > 0)
+          pole.lerp(
+            new Vector3(leg.s * kneesApart, kneeUp, kneeZ)
+              .sub(a.clone().add(ankle).multiplyScalar(0.5))
+              .normalize(),
+            flat,
+          );
         const {
           middle,
           dir,
@@ -529,7 +714,7 @@ export function prayerClip(skeleton: Skeleton59, body: PrayerBody): Clip {
           middle,
         );
         set(`foot_${leg.side}`, leg.turn, ankle);
-        set(`ball_${leg.side}`, new Quaternion(), leg.ball);
+        set(`ball_${leg.side}`, leg.toes, leg.ball);
         return middle;
       });
       const under = kneeUp - Math.min(knees[0]!.y, knees[1]!.y);
@@ -541,7 +726,7 @@ export function prayerClip(skeleton: Skeleton59, body: PrayerBody): Clip {
 
     // Spine, neck and head.
     let turn = lean;
-    const step = (name: string, more: number) => {
+    const step = (name: string, more: number, side = 0) => {
       const i = id(name),
         p = parents[i]!;
       turn += more;
@@ -549,14 +734,14 @@ export function prayerClip(skeleton: Skeleton59, body: PrayerBody): Clip {
         .sub(rest(names[p]!))
         .applyQuaternion(globals[p]!)
         .add(points[p]!);
-      globals[i]!.copy(forward(turn));
+      globals[i]!.copy(toTheRight(side)).multiply(forward(turn));
     };
     step('spine_01', bend * 0.4);
     step('spine_02', bend * 0.3);
-    step('spine_03', bend * 0.3);
+    step('spine_03', bend * 0.3, aim * 0.08);
     const chest = turn;
-    step('neck_01', neck);
-    step('head', head);
+    step('neck_01', neck, aim * 0.45);
+    step('head', head, aim);
     const headLean = turn;
     turn = chest;
 
@@ -594,6 +779,42 @@ export function prayerClip(skeleton: Skeleton59, body: PrayerBody): Clip {
             elbow: new Vector3(s, -0.7, 0.35).applyQuaternion(chestTurn),
             flat: 0.3,
           };
+        case 'ears':
+          // Men raise them to the ears, women to the shoulders (see OPEN_QUESTIONS).
+          return {
+            wrist: onBody(
+              body.female
+                ? new Vector3(
+                    s * 0.185 * size,
+                    arm.shoulder.y - 0.09 * size,
+                    -0.13 * size,
+                  )
+                : new Vector3(
+                    s * 0.17 * size,
+                    head0.y - 0.075 * size,
+                    -0.075 * size,
+                  ),
+            ),
+            fingers: new Vector3(-s * 0.06, 1, 0.05),
+            palm: new Vector3(0, 0.05, -1),
+            elbow: new Vector3(s * (body.female ? 0.25 : 0.4), -1, 0.1),
+            flat: 0.9,
+          };
+        case 'ahead':
+          // Between the sides, the ears and the chest: in front, palms down.
+          return {
+            wrist: onBody(
+              new Vector3(
+                s * 0.17 * size,
+                arm.shoulder.y - 0.25 * size,
+                Math.min(belly - 0.1 * size, -0.28 * size),
+              ),
+            ),
+            fingers: new Vector3(-s * 0.15, 0.25, -1),
+            palm: new Vector3(-s * 0.35, -1, -0.1),
+            elbow: new Vector3(s * 0.4, -1, 0.5),
+            flat: 0.5,
+          };
         case 'side':
           return {
             wrist: onBody(
@@ -624,6 +845,7 @@ export function prayerClip(skeleton: Skeleton59, body: PrayerBody): Clip {
             palm: new Vector3(-s * 0.15, 0, 1),
             elbow: new Vector3(s * 0.5, 0.1, 0.6),
             flat: 0.2,
+            spread: body.female ? 0 : 1,
           };
         }
         case 'lap': {
@@ -638,13 +860,11 @@ export function prayerClip(skeleton: Skeleton59, body: PrayerBody): Clip {
           return {
             wrist: knee
               .clone()
-              .addScaledVector(along, 0.42)
-              .addScaledVector(up, 0.105 * size)
+              .addScaledVector(along, LAP)
+              .addScaledVector(up, lap + (s > 0 ? 0.012 * point * size : 0))
               .add(new Vector3(s * 0.01, 0, 0)),
-            fingers: along
-              .clone()
-              .negate()
-              .add(new Vector3(-s * 0.03, 0, 0)),
+            // Straight ahead, towards the qibla.
+            fingers: along.clone().negate().setX(0),
             palm: up.clone().negate(),
             elbow: new Vector3(s * 0.8, -0.2, 0.7),
             flat: 0.5,
@@ -655,13 +875,16 @@ export function prayerClip(skeleton: Skeleton59, body: PrayerBody): Clip {
             wrist: new Vector3(
               s * 0.19 * size,
               0.042 * size,
-              headDown.z + 0.095 * size,
+              // Beside the face; men a little further out, so the elbows stay up.
+              headDown.z + (body.female ? 0.095 : 0.035) * size,
             ),
             fingers: new Vector3(-s * 0.08, -0.02, -1),
             palm: new Vector3(0, -1, 0),
             // Hardly wider than the shoulders: the next mat begins right beside
             // this one. Men keep the elbows a little further out than women.
-            elbow: new Vector3(s * (body.female ? 0.2 : 0.55), -0.25, 0.85),
+            elbow: body.female
+              ? new Vector3(s * 0.2, -0.25, 0.85)
+              : new Vector3(s * 0.7, -0.35, 0.7),
             flat: 1,
           };
       }
@@ -674,6 +897,7 @@ export function prayerClip(skeleton: Skeleton59, body: PrayerBody): Clip {
         elbow: new Vector3(),
         flat: 0,
       };
+      let spread = 0;
       keys.forEach((k, i) => {
         if (!mix[i]) return;
         const h = handFor(k.hands, arm, a);
@@ -682,6 +906,7 @@ export function prayerClip(skeleton: Skeleton59, body: PrayerBody): Clip {
         hand.palm.addScaledVector(h.palm.normalize(), mix[i]!);
         hand.elbow.addScaledVector(h.elbow.normalize(), mix[i]!);
         hand.flat += h.flat * mix[i]!;
+        spread += (h.spread ?? 0) * mix[i]!;
       });
       const { side } = arm;
       set(`clavicle_${side}`, chestTurn);
@@ -736,8 +961,19 @@ export function prayerClip(skeleton: Skeleton59, body: PrayerBody): Clip {
         // Next to each other, not spread: most of the way to the middle finger.
         // The thumb keeps its place.
         const d = d0.clone();
-        if (i < 8) d.lerp(pointing(arm.joints[2 + (i % 2)]!), 0.6);
+        if (i < 8)
+          d.lerp(pointing(arm.joints[2 + (i % 2)]!), 0.6 * (1 - spread));
         d.addScaledVector(arm.palm, -d.dot(arm.palm) * hand.flat).normalize();
+        if (point > 0 && arm.s > 0) {
+          // The index finger straight and a little up, the others closed.
+          const curl =
+            i < 2 ? -20 : i < 8 ? (i % 2 ? 128 : 62) : i % 2 ? 40 : 18;
+          const axis = new Vector3().crossVectors(arm.fingers, arm.palm);
+          const straight = i < 2 ? arm.fingers.clone() : d0;
+          d.lerp(straight, point)
+            .applyAxisAngle(axis.normalize(), curl * deg * point)
+            .normalize();
+        }
         globals[joint[0]]!.copy(palm).multiply(
           new Quaternion().setFromUnitVectors(d0, d),
         );
@@ -746,16 +982,17 @@ export function prayerClip(skeleton: Skeleton59, body: PrayerBody): Clip {
     return { pelvis, headLean, headAt: headAt.clone(), lids: value('lids') };
   };
 
-  // Lean of the back at which the forehead just touches the floor.
+  // Lean of the back at which forehead and nose just touch the floor.
   const headDown = new Vector3();
-  let floorLean = PROSTRATE.lean;
   let low = 60 * deg,
     high = 135 * deg;
   for (let n = 0; n < 24; n += 1) {
-    floorLean = (low + high) / 2;
-    const { headAt, headLean } = solve([PROSTRATE], [1], floorLean);
-    if (headAt.y + faceDepth(headLean) > ON_MAT) low = floorLean;
-    else high = floorLean;
+    prostrate.lean = (low + high) / 2;
+    prostrate.neck = (faceDown - prostrate.lean - prostrate.bend) * 0.4;
+    prostrate.head = prostrate.neck * 1.5;
+    const { headAt, headLean } = solve([prostrate], [1]);
+    if (headAt.y + faceDepth(headLean) > ON_MAT) low = prostrate.lean;
+    else high = prostrate.lean;
     headDown.copy(headAt);
   }
 
@@ -778,16 +1015,16 @@ export function prayerClip(skeleton: Skeleton59, body: PrayerBody): Clip {
     ),
   );
   const q = new Quaternion();
-  MOVES.forEach((keys, m) => {
+  moves.forEach((keys, m) => {
     for (let f = 0; f < N; f += 1) {
       weights(keys.length, f / LAST, mix);
-      let pose = solve(keys, mix, floorLean);
+      let pose = solve(keys, mix);
       // On the way down the forehead does not go lower than where it comes to rest.
       for (let n = 0, lift = 0; n < 8; n += 1) {
         const under = ON_MAT - pose.headAt.y - faceDepth(pose.headLean);
         if (under < 0.0005) break;
         lift += under / (0.55 * size);
-        pose = solve(keys, mix, floorLean, lift);
+        pose = solve(keys, mix, lift);
       }
       const at = (m * N + f) * bones * 4;
       for (let b = 0; b < bones; b += 1) {
