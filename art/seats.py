@@ -123,7 +123,7 @@ turn = math.atan2(-(az - bz), ax - bx)
 w, d, (cx, cz) = math.dist(K[0], K[1]), math.dist(K[2], K[1]), middle(K)
 spot("counter", cx - w * 0.12 * math.cos(turn), cz + w * 0.12 * math.sin(turn), 0.0, turn, d / 2 + 0.2, "fresh-friez")
 
-# ---------------------------------------------------------------- south: book shop and pitch-side benches
+# ---------------------------------------------------------------- south: shops and pitch-side benches
 D = part("south")
 FR = D["frame"]
 n = math.hypot(*FR["u"])
@@ -132,12 +132,11 @@ along = math.atan2(-uz, ux)
 for e in D["furniture"]["benches"]:
     x, z = e["campus"] if "campus" in e else (FR["origin"][0] + ux * e["uv"][0] - uz * e["uv"][1], FR["origin"][1] + uz * e["uv"][0] + ux * e["uv"][1])
     spot("bench", x, z, 0.17, along + math.radians(e["yaw"]), SEAT_KIT, top=TOP_KIT)
-K = sorted(AREAS["book-photocopy"]["polygon"], key=lambda p: p[1])
-(ax, az), (bx, bz) = sorted(K[:2])  # north side, towards the Gate-3 road
-back = sorted(K[2:])
-turn, w, d, (cx, cz) = math.atan2(-(bz - az), bx - ax), math.dist(K[0], K[1]), math.dist(back[0], (ax, az)), middle(K)
-mid = (-w / 2 + 0.5 + 0.7) / 2  # middle of the opening; local +y is the front here
-spot("counter", cx + mid * math.cos(turn), cz - mid * math.sin(turn), 0.14, turn + math.pi, d / 2 + 0.05, "book-photocopy")
+# Shops with a shutter: the first two corners of the footprint are the front, local +y looks at the customer.
+for e in D["shops"]["list"]:
+    P = AREAS[e["area"]]["polygon"]
+    (ax, az), (bx, bz) = P[0], P[1]
+    spot("counter", *middle(P), D["shops"]["floor"], math.atan2(-(bz - az), bx - ax) + math.pi, math.dist(P[1], P[2]) / 2 - D["shops"]["counter"] + 0.02, e["area"])
 
 # ---------------------------------------------------------------- low brick building by the Gate-3 road
 D = part("extras")["building"]

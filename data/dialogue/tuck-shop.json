@@ -1,0 +1,48 @@
+{
+  "id": "tuck-shop",
+  "start": "counter",
+  "nodes": {
+    "counter": {
+      "speaker": "Shopkeeper",
+      "text": "Assalam-o-Alaikum! Chips, biscuits, something cold?",
+      "options": [
+        {
+          "text": "A packet of chips, please.",
+          "next": "served"
+        },
+        {
+          "text": "Biscuits for the whole class, please.",
+          "next": "many"
+        },
+        {
+          "text": "A cold drink, please.",
+          "next": "served"
+        },
+        {
+          "text": "Just looking, thanks.",
+          "end": "leave"
+        }
+      ]
+    },
+    "served": {
+      "speaker": "Shopkeeper",
+      "text": "Here you go. The bin is over there!",
+      "options": [
+        {
+          "text": "Thanks!",
+          "end": "done"
+        }
+      ]
+    },
+    "many": {
+      "speaker": "Shopkeeper",
+      "text": "The whole class? Then take the big box. And save one for the teacher.",
+      "options": [
+        {
+          "text": "I will. Thanks!",
+          "end": "done"
+        }
+      ]
+    }
+  }
+}

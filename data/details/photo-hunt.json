@@ -139,13 +139,26 @@
       "title": "Gate-3",
       "stand": {
         "ref": "gate:G3",
-        "aside": [-16, 4]
+        "aside": [-5.8, -8.8]
       },
       "look": {
         "ref": "gate:G3"
       },
       "height": 2.6,
       "zoom": 1.3
+    },
+    {
+      "id": "juice-corner",
+      "title": "Juice corner",
+      "stand": {
+        "ref": "area:juice-corner",
+        "aside": [-5.4, -2.7]
+      },
+      "look": {
+        "ref": "area:juice-corner"
+      },
+      "height": 1.6,
+      "zoom": 1
     },
     {
       "id": "badminton",

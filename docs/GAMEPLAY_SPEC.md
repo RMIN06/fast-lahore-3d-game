@@ -60,7 +60,7 @@ Each task: id, title, description, location anchor(s), time window, steps, compl
 - CS lab session: sit at a lab PC, solve a short debugging puzzle.
 - Submit an assignment at the Academic Office (F Block, 1st floor).
 - Visit a faculty office (F Block, 1st floor) during office hours.
-- Print/photocopy notes at the books and photocopy stall.
+- Print/photocopy notes at the books and photocopy shop in the F Block cafe.
 - Medical Centre visit (C Block, ground floor) - short scripted interaction.
 - Attend a society event or talk in the Auditorium (C Block, ground floor).
 - Seminar hall session (C Block, 2nd floor).
@@ -71,7 +71,7 @@ Each task: id, title, description, location anchor(s), time window, steps, compl
 - Play mini-games at the courts and grounds (below).
 - Pray at the Masjid; attend Jummah on Fridays.
 - Relax on lawn benches, wander the Highway path, people-watch.
-- Arrive by bike/car: enter via Gate-3 and park (Basement-2 student car parking, bike parking).
+- Arrive by bike/car: enter via Gate-3 (motorbikes) or Gate 2 (cars) and park (Basement-2 student car parking, bike parking).
 - Campus explorer: visit named landmarks (no rewards, just a checklist in the phone).
 
 ## 7. Mini-games (all session-only scoring)

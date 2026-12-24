@@ -30,7 +30,7 @@
       "label": "Gate-3 to C Block",
       "from": {
         "ref": "gate:G3",
-        "aside": [-6, 2]
+        "aside": [-1.3, -3.8]
       },
       "to": {
         "ref": "entry:C/main"
@@ -109,7 +109,7 @@
       "stops": [
         {
           "ref": "gate:G3",
-          "aside": [-6, 2]
+          "aside": [-1.3, -3.8]
         },
         {
           "ref": "entry:E/main"
