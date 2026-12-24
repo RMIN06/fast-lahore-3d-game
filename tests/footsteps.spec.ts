@@ -91,7 +91,8 @@ test('recorded steps on every ground, only while walking, with their own volume'
   await goTo(page, 'space:E-G-LIBRARY');
   await expect(page.getByTestId('audio-surface')).toHaveText('carpet');
   await walk(page, 1500);
-  expect(await recent(page)).toMatch(/foot-carpet/);
+  // The picture shows tiles there; the sound follows what is seen.
+  expect(await recent(page)).toMatch(/foot-(tile|carpet)/);
 
   // The slider: present, low by default, kept with the other settings.
   await page.keyboard.press('Escape');

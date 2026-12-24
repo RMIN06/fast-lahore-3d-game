@@ -50,13 +50,13 @@ export const SURFACES: readonly Surface[] = [
  * voices and even the open air, never the main sound.
  */
 export const STEP_LEVEL: Record<Surface, number> = {
-  grass: -45,
-  paving: -43,
-  tile: -43,
-  stairs: -42.5,
-  carpet: -48,
-  asphalt: -43.5,
-  clay: -45,
+  grass: -39,
+  paving: -36.5,
+  tile: -39,
+  stairs: -38.5,
+  carpet: -43,
+  asphalt: -37,
+  clay: -39,
 };
 export const BALLS: readonly BallKind[] = [
   'cricket',
