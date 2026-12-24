@@ -517,9 +517,17 @@ function chairRows(ctx: Ctx) {
   let n = 0;
   for (const d of seatRows(depth, 1.05, 1.75, 3.3, 9))
     for (const w of cols)
-      place(ctx, 'seat', d, w, 'front', n++, [
-        ['chair_bent', 0, 0, 0.07, 0.03],
-      ]);
+      place(
+        ctx,
+        'seat',
+        d,
+        w,
+        'front',
+        n++,
+        [['chair_bent', 0, 0, 0.07, 0.03]],
+        {},
+        '#6b4426',
+      );
 }
 
 function theatreSeats(ctx: Ctx) {
@@ -1005,9 +1013,9 @@ function landingPrayer(
 function office(ctx: Ctx) {
   const { room } = ctx;
   const { depth, width } = roomAxes(room);
-  if (depth < 8) return smallOffice(ctx);
-  const faculty = room.spaceId.startsWith('F-1-FACULTY'),
-    edge = width / 2 - WALL_FACE;
+  const faculty = room.spaceId.startsWith('F-1-FACULTY');
+  if (depth < 8 || (width < 8 && !faculty)) return smallOffice(ctx);
+  const edge = width / 2 - WALL_FACE;
   // Only the first of the faculty rooms has a counter; the others are desks from the door on.
   const front = !faculty || room.spaceId === 'F-1-FACULTYOFFICES';
   const staff: Part[] = [

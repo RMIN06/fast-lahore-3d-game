@@ -957,50 +957,55 @@
               "code": "CS-8",
               "name": "CS-8",
               "kind": "classroom",
-              "side": "front",
+              "side": "right",
               "order": 0,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "notes": "Student map: \"on front\"."
             },
             {
               "id": "C-2-CS9",
               "code": "CS-9",
               "name": "CS-9",
               "kind": "classroom",
-              "side": "front",
+              "side": "right",
               "order": 1,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "notes": "Student map: \"on front\"."
             },
             {
               "id": "C-2-CS10",
               "code": "CS-10",
               "name": "CS-10",
               "kind": "classroom",
-              "side": "front",
+              "side": "right",
               "order": 2,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "notes": "Student map: \"on front\"."
             },
             {
               "id": "C-2-CS11",
               "code": "CS-11",
               "name": "CS-11",
               "kind": "classroom",
-              "side": "front",
+              "side": "right",
               "order": 3,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "notes": "Student map: \"on front\"."
             },
             {
               "id": "C-2-CS12",
               "code": "CS-12",
               "name": "CS-12",
               "kind": "classroom",
-              "side": "front",
+              "side": "right",
               "order": 4,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "notes": "Student map: \"on front\"."
             },
             {
               "id": "C-2-CS13",
@@ -1008,7 +1013,7 @@
               "name": "CS-13",
               "kind": "classroom",
               "side": "left",
-              "order": 0,
+              "order": 2,
               "confidence": "estimated",
               "source": "student_map"
             },
@@ -1018,7 +1023,7 @@
               "name": "CS-14",
               "kind": "classroom",
               "side": "left",
-              "order": 1,
+              "order": 3,
               "confidence": "estimated",
               "source": "student_map"
             },
@@ -1028,7 +1033,23 @@
               "kind": "seminar_hall",
               "confidence": "estimated",
               "source": "student_map",
-              "notes": "reached by stairs from the C block entrance near the badminton court (map arrow)"
+              "notes": "Owner, 24 December: seats 130 people on benches; on the left after the first office. Student map: reached by the stairs from the entrance near the badminton court. How the benches stand is a guess.",
+              "side": "left",
+              "order": 1,
+              "share": 1.8,
+              "capacity": 130,
+              "seating": "benches"
+            },
+            {
+              "id": "C-2-FACULTYOFFICE",
+              "name": "Faculty Office",
+              "kind": "office",
+              "side": "left",
+              "order": 0,
+              "share": 0.65,
+              "confidence": "estimated",
+              "source": "owner description 2026-12-24",
+              "notes": "Owner: up here a teacher's office comes first on the left, then the Seminar Hall. Named by role only."
             }
           ],
           "connectors": [
