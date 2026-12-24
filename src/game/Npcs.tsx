@@ -41,6 +41,7 @@ import { walkRef } from '../state/guide-store';
 import { pretend } from '../state/pretend';
 import { isWet } from '../state/weather-store';
 import { useDebugStore } from '../state/debug-store';
+import { crowd } from '../state/greeting-store';
 
 // M9 NPCs: loads the baked campus navmesh, runs the schedule/crowd simulation
 // (src/systems/npc-sim.ts) and draws the nearest NPCs as realistic people.
@@ -136,6 +137,8 @@ export function Npcs() {
   const root = useMemo(() => new Group(), []);
   const cache = useMemo(() => new NpcGeometryCache(), []);
   const shown = useRef(new Map<string, Shown>());
+  // The people who may greet (src/game/Greetings.tsx).
+  useEffect(() => void (crowd.people = shown.current), []);
   const stools = useMemo(() => {
     const mesh = new InstancedMesh(
       stoolGeometry(),
