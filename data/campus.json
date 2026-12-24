@@ -1261,6 +1261,18 @@
               "confidence": "estimated",
               "source": "owner description 2026-12-24",
               "notes": "Owner: on the left before the exit to the Highway, with wooden chairs. Size, rows and look are guesses."
+            },
+            {
+              "id": "D-G-EEOFFICE",
+              "name": "Electrical Engineering",
+              "kind": "office",
+              "side": "back",
+              "half": "high",
+              "depth": 9.4,
+              "order": 2,
+              "confidence": "estimated",
+              "source": "owner video 2026-12-24",
+              "notes": "The sign of the department hangs near the exit (owner video). Which door is a guess."
             }
           ],
           "connectors": [
@@ -1398,7 +1410,8 @@
               "side": "right",
               "order": 0,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "low"
             },
             {
               "id": "D-2-EM11",
@@ -1408,7 +1421,8 @@
               "side": "right",
               "order": 1,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "low"
             },
             {
               "id": "D-2-EM12",
@@ -1418,7 +1432,8 @@
               "side": "right",
               "order": 2,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "high"
             },
             {
               "id": "D-2-EM13",
@@ -1428,7 +1443,8 @@
               "side": "right",
               "order": 3,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "high"
             },
             {
               "id": "D-2-EM14",
@@ -1438,7 +1454,8 @@
               "side": "right",
               "order": 4,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "high"
             },
             {
               "id": "D-2-EM15",
@@ -1448,7 +1465,8 @@
               "side": "right",
               "order": 5,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "low"
             },
             {
               "id": "D-2-CSLAB10",
@@ -1458,7 +1476,8 @@
               "side": "left",
               "order": 0,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "low"
             },
             {
               "id": "D-2-CSLAB11",
@@ -1468,7 +1487,8 @@
               "side": "left",
               "order": 1,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "low"
             },
             {
               "id": "D-2-CSLAB12",
@@ -1476,9 +1496,32 @@
               "name": "CS LAB-12",
               "kind": "lab",
               "side": "left",
-              "order": 2,
+              "order": 3,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "high"
+            },
+            {
+              "id": "D-2-EXECUTIVE",
+              "name": "Executive Center",
+              "kind": "office",
+              "side": "left",
+              "half": "high",
+              "order": 4,
+              "confidence": "estimated",
+              "source": "owner video 2026-12-24",
+              "notes": "The sign in the video says 2nd floor; which door is a guess."
+            },
+            {
+              "id": "D-2-FACULTYOFFICES",
+              "name": "Faculty Offices",
+              "kind": "office",
+              "side": "left",
+              "half": "high",
+              "order": 5,
+              "confidence": "estimated",
+              "source": "owner video 2026-12-24",
+              "notes": "Wood-panelled offices with blue carpet in Block D (owner video); floor and door are guesses."
             }
           ],
           "connectors": [

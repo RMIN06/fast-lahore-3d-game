@@ -417,6 +417,13 @@
       "lower": "#846455",
       "dado": 1.35,
       "skirting": "#5b4438"
+    },
+    "wood_panel": {
+      "type": "fabric",
+      "upper": "#d9cdb4",
+      "lower": "#8a5733",
+      "dado": 2.2,
+      "skirting": "#4a2817"
     }
   },
   "lights": {
@@ -802,7 +809,12 @@
     "D": {
       "window": "sliding",
       "wood": "#5a2b1a",
-      "door": "#5f3a26"
+      "door": "#5f3a26",
+      "office": {
+        "floor": "carpet_blue",
+        "wall": "wood_panel",
+        "front": "wall"
+      }
     },
     "E": {
       "window": "slim_pointed",
