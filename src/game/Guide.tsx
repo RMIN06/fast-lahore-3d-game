@@ -37,6 +37,8 @@ const MARKS = 14;
 const LOOK_AGAIN = 1.2,
   LAY = 0.12;
 const NEAR = 2.2;
+/** Above the ground one walks on: courts and paths are drawn up to 8 cm higher. */
+const LIFT = 0.12;
 
 /** Bright tile blue on a dark edge, so they show on pale paving and on grass. */
 const EDGE = new Color('#07202c'),
@@ -158,7 +160,7 @@ export function Guide() {
       if (goal)
         ring.position.set(
           goal.position[0],
-          goal.position[1] + 0.05,
+          goal.position[1] + LIFT,
           goal.position[2],
         );
     }
@@ -207,7 +209,7 @@ export function Guide() {
         body.collider,
       );
       const ground = down ? y + 1.1 - down.timeOfImpact : y;
-      dummy.position.set(x, ground + 0.05, z);
+      dummy.position.set(x, ground + LIFT, z);
       dummy.rotation.set(0, places[i * 4 + 3]!, 0);
       // Small at both ends: they fade in and out instead of popping.
       dummy.scale.setScalar(

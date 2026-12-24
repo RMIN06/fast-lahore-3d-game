@@ -29,6 +29,11 @@ async function openPhone(page: Page) {
   await expect(phone).toBeVisible();
   return phone;
 }
+/** Keys are read once per picture: wait until this one has worked. */
+async function closePhone(page: Page) {
+  await page.keyboard.press('KeyP');
+  await expect(phoneOf(page)).toBeHidden();
+}
 async function openApp(page: Page, id: string) {
   const phone = await openPhone(page);
   await phone.getByTestId(`open-${id}`).click();
@@ -124,7 +129,8 @@ test('Games app: show the way, go now, and E to play', async ({ page }) => {
   await expect(chooser).toBeHidden();
   phone = await openApp(page, 'games');
   await expect(phone.getByTestId('play-futsal-quick')).toBeEnabled();
-  await page.keyboard.press('KeyP');
+  await closePhone(page);
+  await expect(prompt).toBeVisible();
   await page.keyboard.press('KeyE');
   await chooser.getByTestId('choose-futsal-quick').click();
   await expect(chooser).toBeHidden();
@@ -171,7 +177,7 @@ test('games on the phone play, pause and wait in the pocket', async ({
   const field = phone.getByTestId('snake-board');
   await page.keyboard.press('ArrowUp');
   await expect(field).toHaveAttribute('data-phase', 'on');
-  await page.keyboard.press('KeyP');
+  await closePhone(page);
   await openPhone(page);
   await expect(phone.getByRole('heading', { name: 'Paused' })).toBeVisible();
   await page.keyboard.press('Space');
@@ -251,7 +257,7 @@ test('the class group writes and answers; music plays on', async ({ page }) => {
   await phone.getByRole('button', { name: 'Next piece' }).click();
   await expect(phone.getByRole('heading', { name: 'Last' })).toBeVisible();
   await expect(time).toHaveText(/^0:0[2-9]/, { timeout: 30_000 });
-  await page.keyboard.press('KeyP');
+  await closePhone(page);
 
   await expect(page.getByTestId('chat-buzz')).toBeVisible({ timeout: 90_000 });
   phone = await openPhone(page);
