@@ -32,7 +32,7 @@ export function ControlsPanel({ onClose }: { onClose: () => void }) {
       ))}
       <p className="panel__hint">
         Mouse looks around (click the view to capture it). 1–9 answer in
-        conversations, quizzes and menus.
+        conversations, quizzes and menus. G answers a salam.
       </p>
       <p className="panel__hint">
         In the phone and in menus the arrows move from button to button and
@@ -104,8 +104,9 @@ export function CreditsPanel({ onClose }: { onClose: () => void }) {
       <h3>Art and sound</h3>
       <p>
         Buildings, gardens, vehicles and furniture were modelled for this game
-        in Blender. All sound except the footsteps is made in code. Everyone on
-        campus is invented: no real student was photographed or copied.
+        in Blender. All sound except the footsteps and the salams is made in
+        code. Everyone on campus is invented: no real student was photographed
+        or copied.
       </p>
       <ul>
         <li>People: MakeHuman and MPFB (CC0)</li>
@@ -114,6 +115,7 @@ export function CreditsPanel({ onClose }: { onClose: () => void }) {
         <li>
           Footsteps: recordings from OpenGameArt by Fantozzi and Raassh (CC0)
         </li>
+        <li>Salam voices: friends of the team, used with their permission</li>
         <li>Model compression: Draco (Apache-2.0)</li>
       </ul>
       <button onClick={onClose}>Back</button>
