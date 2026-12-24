@@ -113,4 +113,9 @@ test('the bar counts what play needs, and the time left follows the line', async
   const left = d.secondsLeft(['world/cat.glb'], sizes);
   expect(left).toBeGreaterThan(0);
   expect(left).toBeLessThan(1);
+  // What shares the line with it makes it later; what has arrived stays arrived.
+  void d.fetched('world/people/guard.glb');
+  const big = { ...sizes, 'world/people/guard.glb': 1000 };
+  expect(d.secondsLeft(['world/cat.glb'], big)).toBeGreaterThan(20 * left);
+  expect(d.secondsLeft(['world/courtyard.glb'], big)).toBe(0);
 });
