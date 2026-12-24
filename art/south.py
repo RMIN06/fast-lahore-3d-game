@@ -769,6 +769,37 @@ for g in P["groups"]:
 for e in P["swaps"]["list"]:
     p = W(e["uv"])
     plants[first[e["group"]] + e["nth"]] = {"kind": e["kind"], "x": round(p.x, 2), "z": round(p.y, 2), "s": e["s"], "r": e["r"], "y": e["y"]}
+# Corner with pots in rows, like a nursery. It has random numbers of its own and stands last in the list, for the same reason.
+NU = D["nursery"]
+nr, (ph, pr_) = random.Random(NU["seed"]), (NU["pot"]["h"], NU["pot"]["r"])
+for row in NU["rows"]:
+    a, b = Vector(row["from"]), Vector(row["to"])
+    n = round((b - a).length / NU["step"])
+    halves = {}
+    for i in range(n + 1):
+        q = a.lerp(b, i / n)
+        if NU["gap"][0] < q.x < NU["gap"][1]:
+            continue
+        halves.setdefault(q.x > NU["gap"][1], []).append(q)
+        kind = row["kinds"][i % len(row["kinds"])]
+        p, own = W(q) + UX * nr.uniform(-0.05, 0.05) + VX * nr.uniform(-0.07, 0.07), kind == "pot"  # that kind brings its own pot
+        k = nr.uniform(0.92, 1.12)
+        plants.append({"kind": kind, "x": round(p.x, 2), "z": round(p.y, 2), "y": round(NU["y"] + (0 if own else ph * k - 0.03), 2),
+                       "s": round(NU["scale"][kind] * nr.uniform(0.92, 1.1), 2), "r": round(nr.uniform(0, 6.28), 2)})
+        if not own:
+            m = place(p, nr.uniform(0, 1), NU["y"])
+            lathe("terracotta", [(pr_ * 0.62 * k, 0), (pr_ * 0.95 * k, ph * 0.8 * k), (pr_ * 1.1 * k, ph * 0.8 * k), (pr_ * 1.1 * k, ph * k), (pr_ * 0.92 * k, ph * k)], 10, m)
+            lathe("soil", [(pr_ * 0.95 * k, ph * 0.93 * k), (0, ph * 0.93 * k)], 10, m)
+    for part_ in halves.values():
+        wall_solid(W(part_[0]) - UX * 0.25, W(part_[-1]) + UX * 0.25, 0.5, 0.8, NU["y"])
+for e in NU["trees"]:
+    p = W(e["uv"])
+    plants.append({"kind": e["kind"], "x": round(p.x, 2), "z": round(p.y, 2), "s": e["s"], "r": round(nr.uniform(0, 6.28), 2)})
+    trunks.append(p)
+    e_ = [p + UX * a * 0.62 + VX * b * 0.62 for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    flat("soil", e_, 0.075)
+    for a, b in zip(e_, e_[1:] + e_[:1]):
+        bar("cement", a, b, 0.1, 0, 0.1)
 for e in P["hedges"]:
     a, b = Vector(e["a"]), Vector(e["b"])
     n = int((b - a).length / 0.95)

@@ -482,6 +482,47 @@
       ]
     ]
   },
+  "nursery": {
+    "confidence": "placeholder",
+    "note": "Corner with potted plants in rows, like a plant nursery, at the left end of the grounds seen from the cricket ground (owner, 24 December). The satellite picture shows a clump of trees about 20 m east of the basketball court beside the car park; rows, kinds and number of the pots are guesses. Every row is drawn from `from` to `to` with a gap in the middle to walk through.",
+    "seed": 11,
+    "y": 0.05,
+    "pot": { "h": 0.3, "r": 0.2 },
+    "step": 0.82,
+    "gap": [20.0, 21.6],
+    "rows": [
+      { "from": [15.0, 57.0], "to": [26.4, 57.0], "kinds": ["poinsettia"] },
+      { "from": [15.0, 59.3], "to": [26.4, 59.3], "kinds": ["pot"] },
+      {
+        "from": [15.0, 61.6],
+        "to": [26.4, 61.6],
+        "kinds": ["marigold", "petunia", "magenta", "cockscomb"]
+      },
+      { "from": [15.0, 63.9], "to": [26.4, 63.9], "kinds": ["rose", "ball"] },
+      {
+        "from": [15.0, 66.2],
+        "to": [26.4, 66.2],
+        "kinds": ["yucca", "pot", "ladypalm"]
+      }
+    ],
+    "scale": {
+      "poinsettia": 0.7,
+      "pot": 1.05,
+      "marigold": 0.9,
+      "petunia": 0.8,
+      "magenta": 0.9,
+      "cockscomb": 0.95,
+      "rose": 0.75,
+      "ball": 0.42,
+      "yucca": 0.75,
+      "ladypalm": 0.7
+    },
+    "trees": [
+      { "kind": "mango", "uv": [15.2, 68.8], "s": 1.0 },
+      { "kind": "shade", "uv": [21.0, 69.6], "s": 0.95 },
+      { "kind": "mango", "uv": [27.2, 68.4], "s": 1.05 }
+    ]
+  },
   "cars": {
     "confidence": "estimated",
     "note": "Loose double rows as seen from F Block. Colours, kinds and gaps are random (seeded).",
@@ -557,7 +598,6 @@
       }
     ],
     "single": [
-      { "uv": [17.4, 57.0], "yaw": 80, "kind": "van", "colour": "white" },
       { "uv": [-8.6, -4.6], "yaw": 178, "kind": "sedan", "colour": "black" }
     ]
   },
