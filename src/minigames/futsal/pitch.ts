@@ -169,6 +169,26 @@ export class Pitch {
     );
   }
 
+  /** Moves a place that is nearer than `room` to the fence, or behind it, inside. */
+  keepInside(at: Vector3, room: number) {
+    const { edge, center } = this.stage.court;
+    for (let i = 0; i < edge.length; i += 1) {
+      const e = edge[i]!,
+        f = edge[(i + 1) % edge.length]!;
+      const l = Math.hypot(f[0] - e[0], f[1] - e[1]) || 1;
+      let nx = -(f[1] - e[1]) / l,
+        nz = (f[0] - e[0]) / l;
+      if ((center[0] - e[0]) * nx + (center[1] - e[1]) * nz < 0) {
+        nx = -nx;
+        nz = -nz;
+      }
+      const d = (at.x - e[0]) * nx + (at.z - e[1]) * nz;
+      if (d >= room) continue;
+      at.x += nx * (room - d);
+      at.z += nz * (room - d);
+    }
+  }
+
   /** Fence only: for looking ahead. */
   readonly fence = (ball: Flight) => {
     ball.hitFence(this.stage.court.edge, FENCE, 0.42);

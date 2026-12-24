@@ -2120,6 +2120,7 @@ export class FutsalMatch implements Session {
       y + 2.35 + (4.5 - back) * 0.22 - pitch * 1.1,
       z + c * back - s * 0.55,
     );
+    this.pitch.keepInside(from, 0.4);
     to.set(
       x - s * 6 + c * 0.35,
       y + 0.75 + Math.tan(pitch) * 8,

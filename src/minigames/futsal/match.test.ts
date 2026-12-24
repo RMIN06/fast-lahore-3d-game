@@ -158,6 +158,35 @@ describe('you play', () => {
       }
   });
 
+  test('the camera never looks through the fence', () => {
+    const { match: g, robot } = openMatch(R, world, PLAN);
+    robot.frame(g);
+    const { edge, center } = g.stage.court;
+    const from = g.stage.p(0, 0),
+      to = from.clone();
+    for (const [a, b] of [
+      [0, 9],
+      [16.5, 8.6],
+      [-16.5, -8.6],
+      [16.5, 0],
+    ] as const) {
+      alone(robot, g, a, b);
+      for (let yaw = 0; yaw < 6.3; yaw += 0.4) {
+        g.view(yaw, 0, from, to);
+        for (let i = 0; i < edge.length; i += 1) {
+          const p = edge[i]!,
+            q = edge[(i + 1) % edge.length]!;
+          const side = (x: number, z: number) =>
+            ((q[0] - p[0]) * (z - p[1]) - (q[1] - p[1]) * (x - p[0])) /
+            Math.hypot(q[0] - p[0], q[1] - p[1]);
+          const d = side(from.x, from.z) * Math.sign(side(...center));
+          expect(d, `${a},${b} yaw ${yaw}`).toBeGreaterThan(0.3);
+        }
+      }
+    }
+    g.dispose();
+  });
+
   test('a click 0.3 s too early still kicks, one much too early does not', () => {
     for (const fps of [20, 60])
       for (const [early, kicks] of [
