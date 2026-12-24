@@ -421,3 +421,11 @@
 - **On the fast day (one second per minute) only the prayer tree fills at Zuhr.** The way to the prayer rooms takes 65 to 280 game minutes there; nobody could have lunch as well. On Lahore time, the normal clock, the rooms have their rows.
 - **Prayer mats are 1.28 m long, like a real one for these bodies**, and every mat, also under the tree, is placed by a point 0.3 m from its foot end. Heels, knees, palms and forehead are on it; only the fingertips of the men reach 6 cm past it. Rows stay 1.34 m apart.
 - **From inside a block only its walls and roof are hidden** (`src/realism/shell.ts`). Porches, arcades, winding stairs and wings without rooms stay in the view through its doors; before, they jumped up when one stepped out.
+
+## M17 F Block inside — 2026-12-25
+
+- **The book shop is a `back` room of the cafe floor** (kind `shop`, `doorAt` = place of its door along the front). Washrooms and kitchen moved up so that it stands in the far corner beside the kitchen, as in the owner's video. The photocopy task, clue, box, cat and suspect use its counter. The area `book-photocopy` outside stays until the shops outside are rebuilt.
+- **The photo hunt has the brick gate of F Block instead of the outdoor book shop**: its pictures are drawn outdoors only.
+- **A lab with `capacity` in `data/campus.json` gets exactly that many computers**, half on each side of a 1.2 m walkway, on 0.78 m desks (`lab_desk`). Other labs stay as they were.
+- **Glass fronts have a look** (`front` in `data/details/interiors.json`): `glazing`, `counter` (book shop) and `frosted` (offices of F). `glassDoors` says which leaves go with them.
+- **Tall windows of F's upper halls begin at 1.05 m**, above the brown strip, as in the videos; not down to the floor.
