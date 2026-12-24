@@ -282,6 +282,13 @@ export class Cricket implements Session {
       [VOLLEYBALL_NET.box],
       'volleyball',
     );
+    // Loose bricks lie on the pitch: nobody plays between them.
+    stage.cut(
+      'south',
+      ['terracotta'],
+      [stage.box(0, 0, court.y, [half + 2, 0.4, court.width / 2 + 1])],
+      'cricket-bricks',
+    );
     for (const end of [-1, 1]) {
       const w = shop.wicket(CRICKET.drawn.stumpGap);
       stage.p(end * half, 0, 0, w.group.position);
@@ -739,12 +746,17 @@ export class Cricket implements Session {
         if (this.wait < 0 || this.skips()) this.onwards();
         break;
       case 'break':
+        // What the replay began goes on: no ball hangs in the air.
+        this.clock += d;
+        this.go(this.clock);
         if (this.wait < 0 || (this.wait < this.skipAt && this.skips())) {
           nextInnings(this.match!);
           this.newInnings();
         }
         break;
       case 'end':
+        this.clock += d;
+        this.go(this.clock);
         if (this.wait < 0 || (this.wait < this.skipAt && this.skips()))
           this.finish();
         break;
@@ -915,7 +927,7 @@ export class Cricket implements Session {
     if (play !== this.play) return;
     const { stage } = this;
     const { ball } = play;
-    const live = this.phase !== 'replay';
+    const live = this.phase === 'play';
     const where = stage.p(ball.x, ball.z, ball.y, q);
     // Seconds this frame is already past the event.
     const late = Math.max(0, this.clock - play.t);
@@ -947,7 +959,7 @@ export class Cricket implements Session {
           this.barAt = s.error;
           this.word =
             s.fit === 'wrong' && s.grade !== 'perfect'
-              ? `${timingWord(s)} · a ${s.shot} does not suit this ball`
+              ? `${timingWord(s)} · ${s.shot}: not the shot for this ball`
               : `${timingWord(s)} · ${s.shot}`;
         }
         break;
@@ -1060,7 +1072,12 @@ export class Cricket implements Session {
       sub = free ? 'Free hit: not out' : 'No-ball: not out';
     else if (d.extra === 'noball') sub = 'No-ball: one run and a free hit';
     this.told = {
-      word: d.out && !real.out ? 'Not out!' : d.word,
+      word:
+        d.out && !real.out
+          ? 'Not out!'
+          : d.extra === 'noball' && !d.runs
+            ? 'No-ball!'
+            : d.word,
       sub,
       tone: good === undefined ? 'plain' : good ? 'good' : 'bad',
     };
@@ -1123,6 +1140,7 @@ export class Cricket implements Session {
 
   private onwards() {
     const m = this.match!;
+    this.word = '';
     if (matchOver(m)) {
       const won = ending(m)?.winner;
       this.told = {
@@ -1505,11 +1523,14 @@ export class Cricket implements Session {
       )
         this.view(at, look);
       else {
-        const d = Math.max(2.6, room);
+        // The trees behind the wicket hang low: from there no higher than the
+        // place you bat from.
+        const under = Math.cos(s.angle) > 0;
+        const d = clamp(room, 2.6, under ? 6 : 7.5);
         stage.p(
           ground.crease - Math.cos(back) * d,
           -Math.sin(back) * d,
-          3.5,
+          under ? 2.6 : 3.5,
           at,
         );
         look.copy(shown.position);

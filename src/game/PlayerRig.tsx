@@ -374,7 +374,10 @@ export function PlayerRig() {
     const up = (event: KeyboardEvent) =>
       input.up(event.code, event.timeStamp, look.current);
     const blur = () => input.clear();
+    // The click that ends a game must not catch the mouse again: the result card has buttons.
+    let pressedInGame = false;
     const click = () => {
+      if (pressedInGame && !useMiniGameStore.getState().active) return;
       if (
         usePlayerStore.getState().mode !== 'free' &&
         !useAppStore.getState().overlay
@@ -427,6 +430,7 @@ export function PlayerRig() {
       !useAppStore.getState().overlay &&
       Boolean(useMiniGameStore.getState().active?.ownsCamera);
     const press = (event: MouseEvent) => {
+      pressedInGame = Boolean(useMiniGameStore.getState().active);
       // A button on the screen does its own work when the click is complete.
       if (event.target instanceof Element && event.target.closest('button'))
         return;

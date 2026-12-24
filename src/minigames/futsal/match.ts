@@ -1988,8 +1988,11 @@ export class FutsalMatch implements Session {
               !this.ai(you) &&
               this.distance(you) < 0.75 &&
               Math.hypot(you.who.vx, you.who.vz) > 1))
-        )
+        ) {
           this.live(you);
+          // It stays at your feet: you do not run past it.
+          you.cool = 0;
+        }
       }
     }
     this.planning -= dt;

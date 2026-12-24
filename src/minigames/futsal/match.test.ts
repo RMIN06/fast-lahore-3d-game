@@ -415,6 +415,24 @@ describe('you play', () => {
     g.dispose();
   });
 
+  test('running off at the kick-off takes the ball along', () => {
+    for (const sprint of [false, true]) {
+      const { match: g, robot } = openMatch(R, world, PLAN, { fps: 30 });
+      let mine = 0;
+      robot.play(
+        g,
+        (r) => r.walk(1, 0, sprint),
+        1.1,
+        () => {
+          if (g.feet === g.you) mine += 1 / 30;
+        },
+      );
+      expect(g.match.phase).toBe('play');
+      expect(mine).toBeGreaterThan(0.6);
+      g.dispose();
+    }
+  });
+
   test('somebody who does nothing: friends play, the match ends', () => {
     const { match: g, robot } = openMatch(
       R,
