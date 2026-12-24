@@ -405,6 +405,7 @@ export function applyStyle(
   // stays as straight as it was.
   let up = 0;
   let carried = 0.02;
+  let most = Infinity;
   for (const leg of ids.legs) {
     times(Q, THIGH, Q, PELVIS, r, leg.thigh * 4);
     times(Q, CALF, Q, THIGH, r, leg.calf * 4);
@@ -422,8 +423,12 @@ export function applyStyle(
     );
     up += (y2 - y) * load;
     carried += load;
+    // Never higher than the leg that is further away can reach.
+    const l = (leg.l1 + leg.l2) * 0.9995;
+    const high = Math.sqrt(Math.max(0, l * l - x2 * x2 - z2 * z2)) - y;
+    most = Math.min(most, high);
   }
-  V[AT2 + 1] = p[1]! + up / carried;
+  V[AT2 + 1] = p[1]! + Math.min(up / carried, most);
 
   for (const leg of ids.legs) {
     times(Q, THIGH, Q, PELVIS, r, leg.thigh * 4);
