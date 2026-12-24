@@ -156,9 +156,10 @@ export class CharacterRig extends PersonRig {
 
   /**
    * Drive the person from a pose of systems/character.ts, once per frame.
-   * The ground covered is read from the group's own movement. `act`: see docs/ACTS.md.
+   * The ground covered is read from the group's own movement. `act`: see docs/ACTS.md;
+   * `seat`: height of the seat under somebody who sits (m).
    */
-  applyPose(pose: Pose, act?: ActName): void {
+  applyPose(pose: Pose, act?: ActName, seat?: number): void {
     const now = performance.now() / 1000;
     const dt = Math.min(Math.max(now - this.clockAt, 0), 0.1);
     this.clockAt = now;
@@ -175,7 +176,7 @@ export class CharacterRig extends PersonRig {
     this.lastX = x;
     this.lastZ = z;
     this.lastPhase = phase;
-    this.move({ state, distance, dt, act });
+    this.move({ state, distance, dt, act, seat });
   }
 
   /** Free the rig; the crowd it belongs to lets go of it as well. */

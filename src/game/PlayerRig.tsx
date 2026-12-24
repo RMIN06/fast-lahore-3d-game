@@ -38,6 +38,7 @@ import { toggledMode, usePlayerStore } from '../state/player-store';
 import { useClockStore, gameClock } from '../state/clock-store';
 import { PAUSING, useAppStore } from '../state/app-store';
 import type { Overlay } from '../state/app-store';
+import { seatAt } from '../state/seats';
 import { actorPoses, taskData, useTaskStore } from '../state/task-store';
 import {
   ambientLine,
@@ -570,6 +571,7 @@ export function PlayerRig() {
     motion.distance = moved;
     motion.dt = dt;
     motion.activity = praying ? 'pray' : 'none';
+    if (seat && !praying) motion.seat = seatAt(seat.position)?.height;
     motion.prayed = praying ? (motion.prayed ?? 0) + dt : 0;
     motion.prayer = OPEN_END;
     character.shoesOff = praying;

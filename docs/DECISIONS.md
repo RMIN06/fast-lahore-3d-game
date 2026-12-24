@@ -443,3 +443,8 @@
 - **A shot on its way counts after the whistle**; a drawn match goes on with a golden goal and then the penalties.
 - **What the computer players think is pure code** (`think.ts`): places, passing lanes and the chance of a shot, looked at about three times a second. Levels change speed, reaction and aim, never the rules.
 - **The aim mark is the target of the kick**: `strike` solves the launch that brings the ball there.
+## M17 sitting — 2026-12-25
+
+- **Hips come down to the real seat** (`src/realism/people-seat.ts`): the clips are made for one chair and one body. The height of each seat is measured in the finished models (`src/systems/seats.ts`, `top` in `data/details/seats.json`), the thickness of each sitting body is in `SITTING`. The feet stay on the floor and the knees find their place; short legs come up on the balls of the feet. Praying and squatting are not touched. After a new body or chair `people-seat.test.ts` says which number is wrong.
+- **Nobody is shown on a chair that is not drawn** (`src/state/seats.ts`): one rule for the people of the campus, of tasks and of stories. The gallery of F Block shows tables and chairs of the cafe within 25 m.
+- **People get up first and walk then**, and sit down only within 5 cm of the seat (`src/systems/npc-sim.ts`).

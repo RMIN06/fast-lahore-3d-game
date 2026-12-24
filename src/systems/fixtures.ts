@@ -185,6 +185,8 @@ interface Ctx {
 
 /** Inner face of a wall, from the room rectangle (walls are 0.2 m thick). */
 const WALL_FACE = 0.105;
+/** From the middle of a sofa for two to the middle of a cushion (m). */
+const CUSHION = 0.36;
 
 /** Room-local helpers: d = depth from the door wall inward, w = across. */
 function roomAxes(room: RoomLayout) {
@@ -698,7 +700,8 @@ function cafe(ctx: Ctx) {
             w + dw,
             face,
             n++,
-            [['chair_cafe', 0, 0, 0.3, 0.09]],
+            // Not further out of line, or people sit beside their chair.
+            [['chair_cafe', 0, 0, 0.2, 0.04]],
             { label: 'Cafe table' },
             tint,
           );
@@ -768,9 +771,17 @@ function smallOffice(ctx: Ctx) {
     for (const k of [-1, 0, 1])
       put(ctx, 'cabinet_file', back - 0.31, w + k * 0.96, 'back');
   });
-  place(ctx, 'bench', 2.1, -(edge - 0.5), 'right', 0, [['sofa_two']], {
-    label: `Sofa (${ctx.room.name})`,
-  });
+  // One sits on one of the two cushions, not on the gap between them.
+  place(
+    ctx,
+    'bench',
+    2.1 + CUSHION,
+    -(edge - 0.5),
+    'right',
+    0,
+    [['sofa_two', 0, CUSHION]],
+    { label: `Sofa (${ctx.room.name})` },
+  );
   put(ctx, 'plant_palm_pot', 0.7, -(edge - 0.65), 'front', { turn: 3 });
   put(ctx, 'plant_pothos_pot', back - 0.4, edge - 0.4, 'back', { turn: 3 });
   put(ctx, 'water_cooler', 0.42, edge - 0.6, 'front');

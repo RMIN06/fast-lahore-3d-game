@@ -45,6 +45,8 @@ export interface MotionInput {
   actTime?: number | undefined;
   /** Height of the table top (m), for acts at a table. */
   table?: number | undefined;
+  /** Height of the seat above the feet (m), for people who sit; once told it is remembered. */
+  seat?: number | undefined;
 }
 
 const FADE: Partial<Record<Clip['name'], number>> = {
@@ -80,6 +82,12 @@ const FREE_FEET: ReadonlySet<Clip['name']> = new Set([
   'Swing',
   'Pray',
 ]);
+const SEATED: ReadonlySet<Clip['name']> = new Set([
+  'SitIdle',
+  'SitTalk',
+  'SitDown',
+  'StandUp',
+]);
 const NOTHING: readonly HeldSpec[] = [];
 const IDLES: readonly ClipName[] = ['Idle', 'IdleShift', 'Idle', 'IdleLook'];
 const LAYERS = 4;
@@ -110,6 +118,8 @@ export class PersonMotion {
   phone = 0;
   /** Lean towards somebody shorter who is looked at (radians). */
   bend = 0;
+  /** How much of the pose belongs to sitting on something. */
+  sits = 0;
   /** How much each hand is held at a table or board by an act. */
   readonly reach = { l: 0, r: 0 };
   /** The act that is mostly seen now. */
@@ -468,6 +478,7 @@ export class PersonMotion {
     let stands = 0;
     let walks = 0;
     let free = 0;
+    let sits = 0;
     for (let i = 0; i < this.count; i += 1) {
       const layer = this.layers[i]!;
       const k = i === 0 ? 1 : smooth(layer.weight);
@@ -477,6 +488,9 @@ export class PersonMotion {
         : gait || !FREE_FEET.has(clip.name);
       stands += ((planted ? 1 : 0) - stands) * k;
       walks += ((gait ? 1 : 0) - walks) * k;
+      const seated =
+        !gait && (act ? act.spec.posture === 'sit' : SEATED.has(clip.name));
+      sits += ((seated ? 1 : 0) - sits) * k;
       // The hands of an act meet things and people: no lean of one's own there.
       free += ((planted && !act ? 1 : 0) - free) * k;
       if (!layer.gait) {
@@ -497,6 +511,7 @@ export class PersonMotion {
         mixClip(out, Run, this.phase * Run.duration, k * run);
       }
     }
+    this.sits = sits;
     applyStyle(out, this.set, this.style, stands, walks, free, this.bend);
   }
 }
