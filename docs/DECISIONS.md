@@ -336,3 +336,10 @@
 - **Pictures come twice: a half-size preview, then the full one.** `scripts/build-small-pictures.py` makes the previews in `public/world/tex/small/` (1.1 MB together); run it again after a change to a picture in `public/world/tex/`. The full pictures go to the graphics chip one at a time.
 - **The bar on the loading screen counts bytes that have arrived.** The sizes come from the build (`GAME_BYTES`). A development server does not know them; there the steps move the bar.
 - **Play does not wait for the people.** When they take more than 0.8 s longer than the campus, it begins without them. `src/state/first-look.ts` then keeps everybody out of the first view until the player has turned or walked, for ten seconds at most, so that nobody appears out of nothing.
+
+## M16 small faults — 2026-12-24
+
+- **Everything that gives the mouse back does it through `freeMouse`** (`src/state/mouse-lock.ts`). While the browser holds the mouse it keeps Esc to itself; the game sees only that the mouse came back. When it was not `freeMouse`, it was Esc, and it does what the key does: it leaves the game, lowers the phone or opens the menu.
+- **A save or a setting is never refused because it is newer.** `tidy` in `src/systems/save.ts` leaves out what this version does not know and puts the default where a value is unknown. Only a save without a place, an hour or a roll number, or one of a newer save version, is refused.
+- **The clock chosen during a story counts after it.** While a story holds the hour, `setLive` changes only the player's own clock in `heldTime`.
+- **Leaves are cut out of the rooms somebody can see**, also from outside through an open door, but only below the roof (`src/realism/leaves-out.ts`).
