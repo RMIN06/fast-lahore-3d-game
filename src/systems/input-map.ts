@@ -14,6 +14,7 @@ export type InputAction =
   | 'jump'
   | 'toggleCamera'
   | 'interact'
+  | 'tackle'
   | 'light'
   | 'phone'
   | 'map'
@@ -61,6 +62,7 @@ export const INPUT_MAP: Record<InputContext, Record<string, InputAction>> = {
     ...choices,
     Space: 'jump',
     KeyE: 'interact',
+    KeyF: 'tackle',
     Mouse0: 'primary',
     Mouse2: 'secondary',
     Escape: 'pause',
