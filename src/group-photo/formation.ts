@@ -94,12 +94,13 @@ const STILL: Record<Part | 'player', PhotoAct> = {
 const FUNNY: Record<Part | 'player', PhotoAct> = {
   caller: 'photo.thinker',
   strong: 'photo.strong',
-  calm: 'photo.victory',
+  calm: 'photo.victoryL',
   lively: 'photo.ears',
   joker: 'photo.ears',
   late: 'photo.strong',
   player: 'photo.victory',
 };
+/** With the outer hand, so that nobody behind is hidden: see `hand`. */
 const VICTORY: readonly PhotoAct[] = ['photo.victory', 'photo.victoryL'];
 
 /** One arm, a little higher or lower for somebody of another height. */
@@ -131,7 +132,8 @@ function place(
   inner: number,
   pose: Pose,
 ): Slot[] {
-  const men = side === -1;
+  const men = side === -1,
+    hand = men ? 0 : 1;
   const gap =
     pose === 'friends' && men
       ? ARM
@@ -158,13 +160,13 @@ function place(
         touches: [],
       });
       const slot = slots.at(-1)!;
-      if (pose === 'victory') slot.act = VICTORY[(i + back) % 2]!;
+      if (pose === 'victory') slot.act = VICTORY[(i + back + hand) % 2]!;
       else if (pose === 'funny') slot.act = FUNNY[m.part];
       else if (pose === 'jump')
         slot.act = m.part === 'calm' ? 'photo.jump' : 'photo.jumpHappy';
       else if (low)
         slot.act = m.part === 'joker' ? 'photo.squatVictory' : 'photo.squat';
-      else if (pose === 'friends' && !men) slot.act = VICTORY[i % 2]!;
+      else if (pose === 'friends' && !men) slot.act = VICTORY[(i + hand) % 2]!;
       else if (pose === 'friends' && row.length > 1) {
         // Men stand on the left half: the next one outwards is on their left.
         const inside = row[i - 1],

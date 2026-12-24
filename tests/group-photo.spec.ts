@@ -29,8 +29,24 @@ async function take(page: Page, name: string, press = true) {
   await shot(page, `${name}-after`);
 }
 
+const fps = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<string>((done) => {
+        let n = 0;
+        const t = performance.now();
+        const step = () => {
+          n += 1;
+          const spent = performance.now() - t;
+          if (spent < 4000) requestAnimationFrame(step);
+          else done(((n * 1000) / spent).toFixed(1));
+        };
+        requestAnimationFrame(step);
+      }),
+  );
+
 test('A whole group photo in the garden', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(360_000);
   const errors: string[] = [];
   const loaded: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -45,6 +61,12 @@ test('A whole group photo in the garden', async ({ page }) => {
   expect(await page.evaluate(() => Boolean(window.__groupPhoto))).toBe(false);
   expect(loaded.some((u) => /acts-photo\.glb/.test(u))).toBe(false);
 
+  // The same place with and without them; other jobs slow both down alike.
+  await setTime(page, 'Sat', '07:40');
+  await page.waitForTimeout(3000);
+  console.log(
+    `group photo: ${await fps(page)} FPS at the fountain without them`,
+  );
   await setTime(page, 'Sat', '10:00');
   await page.waitForFunction(
     () => window.__groupPhoto?.report().every((p) => p.ready),
@@ -54,6 +76,7 @@ test('A whole group photo in the garden', async ({ page }) => {
   await page.evaluate(() => window.__groupPhoto!.visit(7));
   await page.waitForTimeout(2500);
   await shot(page, '1-call');
+  console.log(`group photo: ${await fps(page)} FPS while they call`);
   await page.evaluate(() => window.__groupPhoto!.visit());
   await expect(page.locator('.interact-prompt')).toContainText(
     'Take their photo',
@@ -145,20 +168,7 @@ test('A whole group photo in the garden', async ({ page }) => {
     'selfie',
   );
   await take(page, '11-selfie');
-  const fps = await page.evaluate(
-    () =>
-      new Promise<number>((done) => {
-        let n = 0;
-        const t = performance.now();
-        const step = () => {
-          n += 1;
-          if (performance.now() - t < 4000) requestAnimationFrame(step);
-          else done((n * 1000) / (performance.now() - t));
-        };
-        requestAnimationFrame(step);
-      }),
-  );
-  console.log(`group photo: ${fps.toFixed(1)} FPS in the selfie`);
+  console.log(`group photo: ${await fps(page)} FPS in the selfie`);
   await page.keyboard.press('KeyE');
   await expect(look).toBeVisible({ timeout: 15_000 });
   await page.keyboard.press('Digit4');

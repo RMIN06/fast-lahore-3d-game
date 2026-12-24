@@ -448,7 +448,8 @@ export class GroupPhotoWorld {
       actor.face = this.ahead(p.slot, yaw);
       if (member.part === 'player') {
         this.rest(p);
-        if (selfie) this.cue(p, 'photo.selfie');
+        // The phone is the camera here: neither it nor the arm is in the picture.
+        if (selfie) this.cue(p, 'photo.smile');
         else if (!fresh) actor.walk(p.slot);
         continue;
       }
@@ -546,6 +547,7 @@ export class GroupPhotoWorld {
         return;
       case 'bye':
         this.putAway();
+        this.turnToThem();
         this.people.forEach((p, i) => {
           p.actor.walk(p.actor.position);
           p.actor.face = this.eyeFeet();
@@ -653,6 +655,25 @@ export class GroupPhotoWorld {
     player?.setYaw(Math.atan2(-ahead[0], -ahead[1]));
     this.after(3, () => this.say('like'));
     this.after(7, () => this.say('like'));
+  }
+
+  /** Who says goodbye at once, before they have come round, still sees them. */
+  private turnToThem() {
+    const player = physicsRef.current?.player;
+    const [x, , z] = this.eyeFeet();
+    const yaw = this.playerYaw();
+    let before = 0,
+      dx = 0,
+      dz = 0;
+    for (const { actor } of this.people) {
+      const a = actor.position[0] - x,
+        b = actor.position[2] - z;
+      const d = Math.hypot(a, b) || 1;
+      dx += a / d;
+      dz += b / d;
+      if ((-Math.sin(yaw) * a - Math.cos(yaw) * b) / d > 0.6) before += 1;
+    }
+    if (before * 2 < this.people.length) player?.setYaw(Math.atan2(-dx, -dz));
   }
 
   /** The phone and the camera are the player's own again. */

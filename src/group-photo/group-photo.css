@@ -144,7 +144,20 @@ html[data-photo] .camera-view__help {
   width: min(660px, 92vw);
 }
 .group-photo-look__next button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 7px 12px;
+  border: 1px solid #5a68b8;
+  border-radius: 8px;
+  background: var(--enamel, #151d4a);
+  color: #fff;
   text-align: left;
+  cursor: pointer;
+}
+.group-photo-look__next button:hover {
+  background: var(--cobalt, #2a3f9e);
 }
 @media (max-width: 560px) {
   .group-photo-look__next {
