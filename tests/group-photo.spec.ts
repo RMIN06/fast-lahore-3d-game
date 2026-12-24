@@ -150,7 +150,7 @@ test('A whole group photo in the garden', async ({ page }) => {
   // How the print looks: at once, with the keyboard and with the mouse.
   const panel = page.getByTestId('photo-choices');
   const press = (name: string | RegExp) =>
-    panel.getByRole('button', { name }).click();
+    panel.getByRole('button', { name, exact: true }).click();
   await page.keyboard.press('Digit5');
   await expect(panel).toBeVisible();
   await page.keyboard.press('Digit3');
@@ -187,12 +187,12 @@ test('A whole group photo in the garden', async ({ page }) => {
   await press(/^Zohaib/);
   await press('On the left');
   await page.keyboard.press('Digit1');
-  await press('Surprise me');
+  await press(/Surprise me$/);
   await press(/^You/);
   await press('Hand on heart');
   await page.waitForTimeout(2500);
   await shot(page, '10-choices');
-  await press('Done');
+  await press(/Done$/);
   await expect(panel).toBeHidden();
   await take(page, '10-with-me', false);
   await expect(look).toBeVisible({ timeout: 15_000 });

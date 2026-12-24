@@ -56,7 +56,7 @@ export async function printOf(
   const card = document.createElement('canvas');
   card.width = w + edge * 2;
   card.height = h + edge + foot;
-  const pen = card.getContext('2d');
+  const pen = card.getContext('2d', { willReadFrequently: true });
   if (!pen) return photo.picture;
   const { card: paper, ink, pale, edge: rim } = CARD[bare ? 'plain' : frame];
   pen.fillStyle = paper;
@@ -127,7 +127,8 @@ export async function printOf(
       if (date) write(dateLine(photo.at), 0.024, 400, pale, 'right', y, 0.42);
     }
   }
-  return new Promise((done) =>
-    card.toBlob((b) => done(b ?? photo.picture), 'image/jpeg', 0.92),
-  );
+  // Not `toBlob`: it waits for idle moments, and the game has none.
+  const [, code = ''] = card.toDataURL('image/jpeg', 0.92).split(',');
+  const bytes = Uint8Array.from(atob(code), (c) => c.charCodeAt(0));
+  return new Blob([bytes], { type: 'image/jpeg' });
 }
