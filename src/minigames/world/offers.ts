@@ -27,7 +27,7 @@ export interface Offer {
 export const OFFERS: readonly Offer[] = [
   {
     id: 'raindash',
-    mode: 'gate-c',
+    mode: 'gate-library',
     title: 'It is raining!',
     text: 'Rain dash: get your assignment across the campus and keep it dry.',
     when: (m) => m.raining && !m.indoors,

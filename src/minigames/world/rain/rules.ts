@@ -8,15 +8,17 @@ export const PAGES = 5;
 export const LOST_AT = [28, 46, 64, 82, 100] as const;
 
 /** Full rain on somebody who stands still takes this long to soak everything (s). */
-const SOAK_S = 21;
+const SOAK_S = 30;
 /** Running into the rain one meets more of it. */
 const RUNNING = 1.12,
   SPRINT = 4.8;
 /** Under a good roof the bag dries this much in a second. */
 const DRY = 5.5;
-const SPLASH = 7,
+/** Less water than this only wets the shoes. */
+const DEEP = 0.6;
+const SPLASH = 4,
   /** Time between two splashes of the same puddle (s). */
-  STEP_S = 0.42;
+  STEP_S = 0.8;
 
 export interface Dash {
   wet: number;
@@ -65,7 +67,7 @@ export function stepDash(
   const run = 1 + (RUNNING - 1) * Math.min(1, s.speed / SPRINT);
   d.wet += (falling * run * 100 * dt) / SOAK_S;
   d.wet -= Math.max(0, s.cover - 0.55) * (DRY / 0.45) * dt;
-  if (s.puddle > 0.35 && s.speed > 0.8 && d.sincePuddle > STEP_S) {
+  if (s.puddle > DEEP && s.speed > 0.8 && d.sincePuddle > STEP_S) {
     d.sincePuddle = 0;
     d.splashes += 1;
     d.wet += SPLASH * Math.min(1, 0.45 + s.speed / 9);
@@ -83,7 +85,7 @@ export function stepDash(
 
 /** Fair time for a way of this many metres: sprinting, with stops under roofs. */
 export const targetTime = (metres: number): number =>
-  Math.round((metres / SPRINT) * 1.55 + 4);
+  Math.round((metres / SPRINT) * 1.4 + 3);
 
 export function rate(
   d: Pick<Dash, 'pages' | 'time'>,

@@ -16,7 +16,9 @@ export const GATES_EVERY = 32,
 export const BED_S = 2,
   LAWN_RATE = 1.5,
   /** Lawn this close to the way costs nothing: corners may be cut a little (m). */
-  LAWN_FREE = 2.5;
+  LAWN_FREE = 2.5,
+  /** The way itself brushes the edge of many beds: that is not "through the flowers" (m). */
+  BED_FREE = 1.2;
 
 /** A run: x, y, z in centimetres one after the other, every `EVERY_S`. */
 export const runSchema = z.strictObject({
@@ -93,8 +95,13 @@ export const sameWay = (run: Run, metres: number) =>
 export const deltaText = (s: number): string =>
   `${s > 0 ? '+' : '−'}${Math.abs(s).toFixed(1)}`;
 
+/** Time for three stars: nearly without a mistake. */
+export const threeStars = (metres: number) => (metres / 4.8) * 1.1;
 /** Stars against somebody who runs the shortest way at full speed (4.8 m/s). */
 export function starsOf(time: number, metres: number): 1 | 2 | 3 {
-  const perfect = metres / 4.8;
-  return time <= perfect * 1.06 ? 3 : time <= perfect * 1.25 ? 2 : 1;
+  return time <= threeStars(metres)
+    ? 3
+    : time <= threeStars(metres) * 1.2
+      ? 2
+      : 1;
 }

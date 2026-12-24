@@ -17,7 +17,7 @@
 .world-hud kbd {
   white-space: nowrap; /* the keys themselves look like everywhere (styles.css) */
 }
-.playing-world :is(.hud-location, .hud-task) {
+.playing-world :is(.hud-location, .hud-task, .interact-prompt) {
   display: none;
 }
 /* The game shows another hour than the clock. */

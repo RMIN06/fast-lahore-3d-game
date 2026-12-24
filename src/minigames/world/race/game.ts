@@ -14,6 +14,7 @@ import { Beacon, GroundMarks } from '../marks';
 import { ground, pointAlong, progressOn, walkVia, wayLength } from '../routes';
 import { Ghost } from './ghost';
 import {
+  BED_FREE,
   BED_S,
   deltaText,
   GATE_REACH,
@@ -27,6 +28,7 @@ import {
   runSchema,
   sameWay,
   starsOf,
+  threeStars,
 } from './rules';
 import type { Run } from './rules';
 
@@ -90,7 +92,7 @@ class GhostRace extends WorldGame {
         ['Shift', 'faster'],
         ['Space', 'jump'],
       ],
-      best: `${Math.round(metres)} metres · 3 stars under ${clockText((metres / 4.8) * 1.06, false)}`,
+      best: `${Math.round(metres)} metres · 3 stars under ${clockText(threeStars(metres), false)}`,
     });
     this.metres = metres;
     this.own = Boolean(own);
@@ -193,7 +195,7 @@ class GhostRace extends WorldGame {
   private ground(feet: Vec3, aside: number, dt: number) {
     const inside = Boolean(useWorldStore.getState().location.buildingId);
     const type = inside ? 0 : groundTypeAt(GROUND, feet[0], feet[2]);
-    const bed = type === PLANTED;
+    const bed = type === PLANTED && aside > BED_FREE;
     if (bed && !this.inBed) {
       this.time += BED_S;
       this.penalty += BED_S;

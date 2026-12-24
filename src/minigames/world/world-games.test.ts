@@ -214,7 +214,7 @@ describe('rain dash', () => {
     let n = 0;
     for (let i = 0; i < 20; i += 1)
       n += stepDash(d, 0.05, splash).filter((e) => e === 'splash').length;
-    expect(n).toBe(3);
+    expect(n).toBe(2);
     expect(stepDash(newDash(), 0.05, { ...splash, speed: 0 })).toEqual([]);
   });
   test('stars and points', () => {

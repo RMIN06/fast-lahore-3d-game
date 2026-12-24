@@ -197,7 +197,13 @@ export class Rain {
       Math.hypot(eye.x - at.x, eye.z - at.y) > RENEW
     )
       this.look(gl, scene, eye, skip);
-    if (roof.want && !roof.map && !this.reading) this.read(gl);
+    // Read again as well when the picture moved on while the last one was read.
+    if (
+      roof.want &&
+      !this.reading &&
+      (!roof.map || roof.map.at[0] !== at.x || roof.map.at[1] !== at.y)
+    )
+      this.read(gl);
   }
 
   /** Hands the picture to the rules that ask for it, without holding up a frame. */

@@ -203,14 +203,21 @@ class AfterDark extends WorldGame {
     }
     const { camera, player } = this.ctx;
     camera.getWorldDirection(this.look);
-    this.aim.lerp(this.look, 1 - Math.exp(-dt * 11)).normalize();
     const f = player.feet(),
       yaw = player.yaw();
+    // Somebody comes: the light goes to his chest, not into his eyes.
+    if (this.guard) {
+      const [x, y, z] = this.guard.at;
+      this.look.set(x - f[0], y - f[1] - 0.3, z - f[2]).normalize();
+    }
+    this.aim
+      .lerp(this.look, 1 - Math.exp(-dt * (this.guard ? 4 : 11)))
+      .normalize();
     air.uTorch.value.set(
       f[0] + Math.cos(yaw) * 0.22,
       f[1] + 1.38,
       f[2] - Math.sin(yaw) * 0.22,
-      this.torch && this.dark && this.done < 4 ? TORCH : 0,
+      this.torch && this.dark ? (this.guard ? TORCH * 0.4 : TORCH) : 0,
     );
     air.uTorchDir.value.set(this.aim.x, this.aim.y, this.aim.z, 0.86);
   }

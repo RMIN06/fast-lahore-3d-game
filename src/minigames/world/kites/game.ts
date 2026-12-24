@@ -392,7 +392,9 @@ class KiteDuel extends WorldGame {
       const d = v.distanceTo(this.hand);
       v.lerp(this.hand, Math.min(0.94, back / Math.max(d, 1)));
       v.addScaledVector(right, -2.2);
-      v.y = Math.max(this.hand.y + EYES, v.y + 2.4);
+      // High enough that the campus lies under the sky in the picture.
+      v.y = Math.max(this.hand.y + EYES, v.y + 5.6);
+      look.y -= back * 0.2;
     }
     if (this.reduced()) dt = Math.max(dt, 0.4);
     const k = this.settled ? 1 - Math.exp(-dt * 2.6) : 1;

@@ -15,10 +15,12 @@ import { Countdown, WorldGame } from '../flow';
 import { Beacon, GroundMarks } from '../marks';
 import { puddleAt } from '../puddles';
 import { ground, walk, wayLength } from '../routes';
+import { crownCover, dryUnderTrees } from './cover';
+import type { Crown } from './cover';
 import { newDash, points, PAGES, rate, stepDash, targetTime } from './rules';
 
 const GROUND = groundJson as GroundMap;
-/** Dry places are looked for on a grid (m) and shown when they are this far apart. */
+/** Roofs are looked for on a grid (m); dry places are shown when they are this far apart. */
 const GRID = 3.5,
   APART = 7,
   SHOWN = 24;
@@ -47,6 +49,8 @@ class RainDash extends WorldGame {
   private last: Vec3;
   private speed = 0;
   private warned = false;
+  private readonly crowns: readonly Crown[];
+  private readonly trees: Vec3[];
 
   constructor(
     ctx: MiniGameContext,
@@ -88,6 +92,9 @@ class RainDash extends WorldGame {
     this.goal = new Beacon(this.root, 0xffc978, 2.1);
     this.goal.move(to);
     this.dry = new GroundMarks(this.root, 'ring', 0x7fe3e0, SHOWN, 2.6, 0.7);
+    const plants = ctx.scene.getObjectByName('plants');
+    this.crowns = (plants?.userData.crowns as Crown[] | undefined) ?? [];
+    this.trees = dryUnderTrees(walkMap.query!, this.crowns, APART);
     this.last = from;
     this.place(from, way[1] ?? to);
   }
@@ -123,7 +130,10 @@ class RainDash extends WorldGame {
       : roof.map && coverAt(roof.map, feet[0], feet[2], feet[1]);
     // While the picture from above is on its way, the last answer stays.
     if (seen !== undefined)
-      this.cover += (seen - this.cover) * Math.min(1, dt * 7);
+      this.cover +=
+        (Math.max(seen, crownCover(this.crowns, feet[0], feet[2])) -
+          this.cover) *
+        Math.min(1, dt * 7);
     const low = feet[1] < 0.24;
     const events = stepDash(this.dash, dt, {
       cover: this.cover,
@@ -166,7 +176,7 @@ class RainDash extends WorldGame {
     if (!map || map === this.mapped) return;
     this.mapped = map;
     const query = walkMap.query;
-    const spots: { at: Vec3 }[] = [];
+    const spots: { at: Vec3 }[] = this.trees.map((at) => ({ at }));
     const half = map.side / 2 - 2;
     const [mx, mz] = map.at;
     for (let x = Math.ceil((mx - half) / GRID) * GRID; x < mx + half; x += GRID)

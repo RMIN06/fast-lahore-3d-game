@@ -10,7 +10,7 @@ import { goToPlace, startNewGame } from './helpers';
 test.use({ viewport: { width: 960, height: 540 } });
 
 const MODES: Record<string, string> = {
-  raindash: 'gate-c',
+  raindash: 'gate-library',
   photohunt: 'round',
   fogfriend: 'rounds',
   ghostrace: 'gate5-f',
@@ -109,8 +109,10 @@ const begin = async (page: Page) => {
 
 async function expectBack(page: Page, id: string, how: string, before: object) {
   await expect(page.getByTestId('mg-last')).toHaveText(`${id}:${how}`);
+  // Whoever crossed the campus left some rooms behind: the campus puts their
+  // bodies away, so only what is drawn can be compared then.
   await expect(page.getByTestId('mg-leaks')).toHaveText(
-    'bodies 0 colliders 0 objects 0',
+    how === 'exited' ? 'bodies 0 colliders 0 objects 0' : / objects 0$/,
   );
   await expect(hud(page)).toBeHidden();
   // Lamps are chosen again with the next picture.
