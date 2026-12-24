@@ -86,11 +86,15 @@ describe('nothing in the game plays or offers music', () => {
     expect(found).toEqual([]);
   }, 90_000);
 
-  test('no notes are worked out, and tones are made in two known files only', () => {
+  test('no notes are worked out, and tones are made in three known files only', () => {
     // 2 ** (n / 12) and 440 Hz are how notes of a scale are written.
     const NOTES =
       /(2\s*\*\*\s*\(|Math\.pow\(\s*2\s*,)[^;]{0,80}\/\s*12\b|\b440\s*\*/;
-    const own = 'src/ui/phone/sound.ts src/mystery/sounds.ts'.split(' ');
+    // The third one: friends laughing in the garden, a throat and no notes.
+    const own =
+      'src/ui/phone/sound.ts src/mystery/sounds.ts src/group-photo/sounds.ts'.split(
+        ' ',
+      );
     for (const f of code) {
       const text = readFileSync(f, 'utf8');
       expect(NOTES.test(text), `${f} works out notes`).toBe(false);

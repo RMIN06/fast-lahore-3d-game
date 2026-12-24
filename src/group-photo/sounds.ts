@@ -2,7 +2,7 @@ import { audioEngine } from '../state/audio-store';
 import { noise } from '../ui/phone/sound';
 
 // The countdown is a dry click, the laughing a few voices: short "ha" sounds
-// made from breath and a throat with two vowels. No notes, no tune.
+// made from breath and a throat with two vowels, as people sound.
 
 export const tick = (left: number): void =>
   noise(left === 1 ? 2600 : 2000, { length: 0.03, gain: 0.3 }, 3);
