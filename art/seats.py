@@ -79,13 +79,14 @@ for b in D["benches"]:
 a, b, _ = D["stoneBench"]
 spot("bench", *S.p(a, b), 0.05, S.r + math.copysign(math.pi / 2, -a))  # no back: look at the fountain
 # One place per niche of the long mats under the big tree; the head of a mat is its local +y.
+# The place is near its foot end, like that of mat_prayer in furniture.py.
 P = D["prayerPlace"]
 R, turn = P["strip"], -math.radians(P["strip"]["faces"])
 cx, cz = S.p(*R["at"])
 for q in P["mats"]:
     for i in range(q["places"]):
         x, y = q["from"] + (i + 0.5) * P["place"], R["size"][1] / 2 - 0.12 - P["matDepth"] / 2
-        spot("prayer", cx + x * math.cos(turn) - y * math.sin(turn), cz - x * math.sin(turn) - y * math.cos(turn), D["levels"]["apron"], turn + math.pi, 0, "prayer-tree")
+        spot("prayer", cx + x * math.cos(turn) - y * math.sin(turn), cz - x * math.sin(turn) - y * math.cos(turn), D["levels"]["apron"], turn + math.pi, -0.34, "prayer-tree")
 
 # ---------------------------------------------------------------- north garden
 D = part("north")
