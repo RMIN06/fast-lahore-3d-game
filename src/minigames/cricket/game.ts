@@ -108,14 +108,25 @@ const meeting: Meeting = { time: 0, x: 0, y: 0, z: 0 };
 const target: Vec3 = [0, 0, 0];
 const v: Vec3 = [0, 0, 0];
 
-class Batting implements Session {
+/** A ball that a friend bowls: its luck, where it bounces (m before the bat, m across). */
+export interface Delivery {
+  luck: number;
+  length: number;
+  line: number;
+}
+type BattingContext = MiniGameContext & {
+  /** Undefined: the bowler waits at the start of his run-up. */
+  delivery?: () => Delivery | undefined;
+};
+
+export class Batting implements Session {
   readonly freeMovement = false;
   readonly ownsCamera = true;
   readonly stage: Stage;
   readonly ball = new Flight(BALLS.cricket);
   private readonly shown: Object3D;
   private readonly streak: Streak;
-  private readonly innings: Innings = newInnings();
+  readonly innings: Innings = newInnings();
   private readonly you: Athlete;
   private readonly bowler: Athlete;
   private readonly keeper: Athlete;
@@ -155,7 +166,7 @@ class Batting implements Session {
   /** Where the bat meets the ball. */
   private readonly meetA: number;
 
-  constructor(readonly ctx: MiniGameContext) {
+  constructor(readonly ctx: BattingContext) {
     const stage = (this.stage = new Stage(ctx, cricketCourt(ctx.venue), 9));
     const { shop, court } = stage;
     stage.hidePlayer();
@@ -320,14 +331,17 @@ class Batting implements Session {
   // --------------------------------------------------------------- delivery
 
   private release() {
-    const { stage, ball, luck } = this;
+    const { stage, ball } = this;
+    const given = this.ctx.delivery?.();
+    const luck = (this.luck = given?.luck ?? this.luck);
     this.phase = 'delivery';
     this.t = 0;
     this.holder = undefined;
     // A good length: it bounces four and a half to six metres before the bat.
     this.straight = luck < 0.35;
-    const length = 4.6 + this.ctx.random() * 1.5;
-    stage.p(this.meetA - length, -0.2, BALLS.cricket.radius, p).toArray(target);
+    const length = given?.length ?? 4.6 + this.ctx.random() * 1.5;
+    const line = given?.line ?? -0.2;
+    stage.p(this.meetA - length, line, BALLS.cricket.radius, p).toArray(target);
     stage.p(this.meetA, 0, 0, q);
     const { u } = stage.court;
     // Pace so that it reaches the bat exactly when the rules say.
@@ -979,7 +993,7 @@ class Batting implements Session {
     if (this.done) return;
     const { ctx, stage, ball } = this;
     if (this.phase === 'runup') {
-      this.t += dt;
+      this.t = ctx.delivery && !ctx.delivery() ? 0 : this.t + dt;
       ctx.input.consume('primary');
       if (this.t >= RUNUP) {
         carry(this.bowler, false, ball, p);
