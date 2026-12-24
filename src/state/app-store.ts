@@ -86,6 +86,8 @@ interface AppState {
   rebuildWorld: () => void;
   saveNow: () => boolean;
   exitToTitle: () => void;
+  /** Sets the clock to the day a new game would begin, so that it can be planned. */
+  expectGame: () => void;
 }
 
 const snapshotSave = (profile: Profile, settings: Settings): SaveGame => {
@@ -219,6 +221,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       session: s.session + 1,
     }));
   },
+  expectGame: () => applyClock(get().settings),
   saveNow: () => {
     const { profile, settings, screen } = get();
     const storage = browserStorage();

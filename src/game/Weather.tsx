@@ -2,8 +2,8 @@ import { useEffect, useMemo } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import type { Mesh, Object3D } from 'three';
 import { Rain } from '../realism/rain';
+import { curtainOpen } from '../state/curtain';
 import { useAppStore } from '../state/app-store';
-import { useSceneStore } from '../state/scene-store';
 import { followWeather, weatherLook } from '../state/weather-store';
 import { presetOf } from '../systems/presets';
 
@@ -30,7 +30,7 @@ export function Weather() {
   useEffect(() => () => rain.dispose(), [rain]);
 
   useFrame((_, delta) => {
-    if (!useSceneStore.getState().worldReady) return;
+    if (!curtainOpen()) return;
     const { npcCap } = presetOf(useAppStore.getState().settings);
     rain.update(
       gl,

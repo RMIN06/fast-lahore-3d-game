@@ -3,6 +3,7 @@
  *   /src/dev/people/index.html?ids=student_m1,guard&clip=Walk&t=0.25&cam=0,1.6,-1,0,1.55,0&fov=35
  * ids     people in a row (default: all), gap = spacing, turn = degrees each one turns
  * clip/t  freeze a clip at a fraction of its length; a list of t values repeats the person per value
+ *         (clip=Pray: t is a frame of people-prayer.ts, not a fraction)
  * state   run the live state machine instead (idle, walk, run, sit...), after `secs` seconds
  * crowd   n people spread over 5 to 45 m, as in the game, with its level limits
  */
@@ -21,7 +22,7 @@ const ids = (params.get('ids')?.split(',') as PersonId[] | undefined) ?? all;
 const cam = params.get('cam')?.split(',').map(Number) ?? [
   0, 1.5, -6, 0, 0.95, 0,
 ];
-const clip = params.get('clip') as ClipName | null;
+const clip = params.get('clip') as ClipName | 'Pray' | null;
 const times = params.get('t')?.split(',').map(Number) ?? [0];
 const state = (params.get('state') ?? 'idle') as AnimState;
 const speed = num('speed', state === 'run' ? 4.8 : state === 'walk' ? 1.4 : 0);
@@ -142,7 +143,7 @@ const frame = () => {
       ).wireframe = true;
     });
   const seconds = frames === 0 ? warmup : 1;
-  if (clip && CLIP_NAMES.includes(clip)) {
+  if (clip && (clip === 'Pray' || CLIP_NAMES.includes(clip))) {
     if (frames < 3)
       rigs.forEach((rig, i) => {
         // Reach in on purpose: a tool may freeze a clip, the game never does.
@@ -153,11 +154,12 @@ const frame = () => {
           blink: number;
           solve: () => void;
         };
-        const c = inner.clips.clips[clip];
+        const c = clip === 'Pray' ? rig.prayer() : inner.clips.clips[clip];
         mixClip(
           inner.pose,
           c,
-          times[i % times.length]! * c.duration * 0.99999,
+          times[i % times.length]! *
+            (clip === 'Pray' ? 1 : c.duration * 0.99999),
           1,
         );
         inner.motion.phone = clip === 'Phone' ? 1 : 0;

@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { useClockStore } from './clock-store';
-import { followWeather, useWeatherStore } from './weather-store';
+import {
+  advanceWeather,
+  followWeather,
+  useWeatherStore,
+  weatherAtOnce,
+  weatherLook,
+} from './weather-store';
 
 const news = (at = Date.now()) => ({
   time: Math.floor(at / 1000),
@@ -65,4 +71,21 @@ test('switching the clock while a request runs leaves one timer', async () => {
   await vi.advanceTimersByTimeAsync(10);
   await vi.advanceTimersByTimeAsync(15 * 60_000);
   expect(ask).toHaveBeenCalledTimes(6);
+});
+
+test('the first picture has the real weather even when the news came behind the title page', () => {
+  useClockStore.setState({ live: false });
+  advanceWeather(0.016); // one hidden frame, before there is any news
+  useWeatherStore.setState({ picked: 'rain' });
+  advanceWeather(0.016);
+  const { rain, wet } = weatherLook;
+  weatherAtOnce();
+  advanceWeather(0.016);
+  expect(weatherLook.rain).toBeGreaterThan(rain + 0.2);
+  expect(weatherLook.wet).toBeGreaterThan(wet + 0.4);
+  // From then on it changes slowly again.
+  const before = weatherLook.rain;
+  useWeatherStore.setState({ picked: 'fair' });
+  advanceWeather(0.016);
+  expect(weatherLook.rain).toBeGreaterThan(before * 0.9);
 });

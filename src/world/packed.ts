@@ -3,7 +3,7 @@
 
 /** Files with a packed copy: names as in public/. */
 export const PACKED =
-  /^(navmesh\/campus\.bin|world\/(block-[A-F]|courtyard|cafe|north|south|furniture|people\/clips)\.glb)$/;
+  /^(navmesh\/campus\.bin|world\/(block-[A-F]|courtyard|cafe|north|south|extras|cat|furniture|people\/(clips|socks))\.glb)$/;
 
 /** The name to download: the packed copy where there is one and the browser can open it. */
 export const servedName = (file: string): string =>
@@ -12,6 +12,28 @@ export const servedName = (file: string): string =>
   PACKED.test(file)
     ? `${file}.gz`
     : file;
+
+/**
+ * Files of public/ that the game loads, in the order in which the title page fetches
+ * them, each with a mark of its content (written by vite.config.ts).
+ */
+declare const __GAME_FILES__: Readonly<Record<string, string>> | undefined;
+export const GAME_FILES =
+  typeof __GAME_FILES__ === 'undefined' ? {} : __GAME_FILES__;
+
+/**
+ * The address of a file from public/. Online it ends in the mark of its content: after
+ * an update the browser cannot mix stored old files with new ones, and it keeps those
+ * that did not change. Everything that loads a file asks here, so each is fetched once.
+ * @example loader.load(fileUrl('world/tex/brick-c.webp'));
+ */
+export const fileUrl = (
+  file: string,
+  marks: Readonly<Record<string, string>> = GAME_FILES,
+): string => {
+  const mark = import.meta.env.PROD && marks[file];
+  return `${import.meta.env.BASE_URL}${servedName(file)}${mark ? `?v=${mark}` : ''}`;
+};
 
 /** Downloads and reads a file; when the line drops, once more a moment later. */
 export async function download<T>(
@@ -34,13 +56,10 @@ export async function download<T>(
  * @example const model = await gltfLoader.parseAsync(await loadFile('world/north.glb'), '');
  */
 export async function loadFile(file: string): Promise<ArrayBuffer> {
-  return download(
-    import.meta.env.BASE_URL + servedName(file),
-    async (response) => {
-      if (!response.ok) throw new Error(`${file}: ${response.status}`);
-      return unpack(await response.arrayBuffer());
-    },
-  );
+  return download(fileUrl(file), async (response) => {
+    if (!response.ok) throw new Error(`${file}: ${response.status}`);
+    return unpack(await response.arrayBuffer());
+  });
 }
 
 /** Opens gzip data; anything else (some servers unpack it on the way) comes back as it is. */

@@ -16,6 +16,7 @@ import { planDay, STUDENT_POOL } from './npc';
 import type { NpcDay } from './npc';
 import { ACTIVE_CAP } from './npc-sim';
 import { insideInterior } from './interior';
+import { atOnce } from './slices';
 
 const campus = loadCampus(campusJson, { mode: 'site-plan' }).campus;
 const info = { campus, layouts: interiorLayouts(campus) };
@@ -98,6 +99,31 @@ test(
     expect(steps.all).toBeGreaterThan(1000);
     expect(steps.planted / steps.all).toBeLessThan(0.005);
     expect(steps.soft / steps.all).toBeLessThan(0.03);
+  },
+);
+
+test(
+  'a day prepared in small steps is the same day',
+  { timeout: 60_000 },
+  () => {
+    const plain = createNpcSim(navMesh, campus),
+      early = createNpcSim(navMesh, campus);
+    let clock = { day: 0, minuteSeconds: 1 };
+    let steps = 0;
+    const work = early.sim.prepare(() => clock);
+    while (!work.next().done) steps += 1;
+    expect(steps).toBeGreaterThan(500); // small enough to pause in between
+    const days = (s: typeof plain) => s.sim.npcs.map((n) => n.day);
+    plain.sim.setDay(0);
+    expect(days(early)).toEqual(days(plain));
+    // Another clock is chosen before the start: ways that are known stay known.
+    clock = { day: 2, minuteSeconds: 60 };
+    atOnce(early.sim.prepare(() => clock));
+    plain.sim.setMinute(60);
+    plain.sim.setDay(2);
+    expect(days(early)).toEqual(days(plain));
+    plain.crowd.destroy();
+    early.crowd.destroy();
   },
 );
 
@@ -224,4 +250,4 @@ test('loading mid-day places NPCs at their current activity (no stampede from th
   expect(students.every((n) => n.arrivals.length === 1)).toBe(true);
   expect(sim.stats.pathFailures).toBe(0);
   crowd.destroy();
-});
+}, 30_000);

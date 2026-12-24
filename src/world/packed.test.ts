@@ -1,6 +1,14 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { afterEach, expect, test, vi } from 'vitest';
-import { download, loadFile, PACKED, servedName, unpack } from './packed';
+import {
+  download,
+  fileUrl,
+  loadFile,
+  PACKED,
+  servedName,
+  unpack,
+} from './packed';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -28,6 +36,35 @@ test('the online game asks for packed copies, unless the browser cannot open the
   vi.stubGlobal('DecompressionStream', undefined);
   expect(servedName('world/north.glb')).toBe('world/north.glb');
   expect(PACKED.test('world/block-A-far.glb')).toBe(false);
+  for (const name of ['cat', 'extras'])
+    expect(PACKED.test(`world/${name}.glb`)).toBe(true);
+});
+
+test('online every address carries the mark of its content, so old and new files never mix', () => {
+  const marks = { 'world/north.glb': 'aa11', 'world/north.json': 'bb22' };
+  const north = (name: string) => fileUrl(`world/north.${name}`, marks);
+  expect(north('glb')).toBe('/world/north.glb'); // while developing
+  vi.stubEnv('PROD', true);
+  expect(north('glb')).toBe('/world/north.glb.gz?v=aa11');
+  expect(north('json')).toBe('/world/north.json?v=bb22');
+  expect(fileUrl('draco/draco_decoder.wasm', marks)).toBe(
+    '/draco/draco_decoder.wasm',
+  );
+});
+
+test('no code writes the address of a campus file by itself', () => {
+  const root = new URL('../', import.meta.url);
+  const address = /(\/|\$\{[\w.]+\})(world|navmesh)\/.*\.(glb|json|webp|bin)/;
+  const found = readdirSync(root, { recursive: true, encoding: 'utf8' })
+    .map((file) => file.replaceAll('\\', '/'))
+    .filter((file) => /(?<!\.test)\.tsx?$/.test(file))
+    .flatMap((file) =>
+      readFileSync(new URL(file, root), 'utf8')
+        .split('\n')
+        .filter((l) => address.test(l) && !/^\s*(\*|\/[/*])/.test(l))
+        .map((l) => `${file}: ${l.trim()}`),
+    );
+  expect(found).toEqual([]);
 });
 
 test('a missing file is an error, not an empty campus', async () => {

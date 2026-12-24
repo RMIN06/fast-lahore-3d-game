@@ -18,13 +18,13 @@ import {
   statePose,
 } from '../systems/character';
 import { PEOPLE } from '../realism/people';
-import { realClips, standIn, useStandIns } from '../realism/people-fixture';
+import { realClips, standIn, installStandIns } from '../realism/people-fixture';
 import type { ClipSet } from '../realism/people-clips';
 
 let clips: ClipSet;
 beforeAll(() => {
   clips = realClips();
-  useStandIns(clips);
+  installStandIns(clips);
 });
 
 test.each(['male', 'female'] as const)(

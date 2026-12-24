@@ -2,7 +2,12 @@ import { expect, test } from 'vitest';
 import campusJson from '../../data/campus.json';
 import { loadCampus } from '../world/campus-loader';
 import { interiorLayouts } from '../world/interiors';
-import { lightAt, lightGroups, roomLevels } from './rooms-light';
+import {
+  lightAt,
+  lightGroups,
+  roomLevels,
+  seenFromOutside,
+} from './rooms-light';
 import { planFloor } from './rooms-plan';
 
 const campus = loadCampus(campusJson, { mode: 'site-plan' }).campus;
@@ -73,6 +78,15 @@ test('every space on every floor is lit, and nothing burns out', () => {
           expect(day, c.id).toBeLessThan(2.1);
         }
     }
+});
+
+test('halls look dark from outside by day, but not at their door and not at night', () => {
+  const day = roomLevels(12 * 60).daytime,
+    night = roomLevels(23 * 60).daytime;
+  expect(seenFromOutside(1, day)).toBe(1);
+  expect(seenFromOutside(20, day)).toBeLessThan(0.5);
+  expect(seenFromOutside(20, day)).toBe(seenFromOutside(Infinity, day));
+  expect(seenFromOutside(20, night)).toBeGreaterThan(0.9);
 });
 
 test('noon is bright from outside, night only from lamps', () => {
