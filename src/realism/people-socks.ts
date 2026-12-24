@@ -30,8 +30,14 @@ export type SockSet = ReadonlyMap<string, readonly Socks[]>;
 export interface Veil extends Omit<Socks, 'shoes'> {
   /** Soft shade in its folds, out of 255. */
   shade: Uint8Array;
-  /** What it covers (m): pieces of woven cloth that are wholly above `bag` (a backpack), skin behind `behind` or between `chin` and `chest`. */
-  cut: { bag: number; behind: number; chin: number; chest: number };
+  /** What it covers (m): pieces of woven cloth that are wholly above `bag` (a backpack), skin behind `behind` or between `chin` and `chest`, a collar above `collar`. */
+  cut: {
+    bag: number;
+    behind: number;
+    chin: number;
+    chest: number;
+    collar: number;
+  };
 }
 export type VeilSet = ReadonlyMap<string, readonly Veil[]>;
 
@@ -99,7 +105,7 @@ function parsePieces(
         a._SHADE === undefined
           ? new Uint8Array()
           : new Uint8Array(bytes(a._SHADE)),
-      cut: extras.cut ?? { bag: 9, behind: 9, chin: -9, chest: 9 },
+      cut: extras.cut ?? { bag: 9, behind: 9, chin: -9, chest: 9, collar: 9 },
     };
     out.set(person, levels);
   }
@@ -184,6 +190,8 @@ function hiddenBy(
         (y < cut.chin || position[v * 3 + 2]! > cut.behind)
       );
     if (Math.abs(mask[v * 4]! - HAIR) < 3) return true;
+    if (y > cut.collar && mask[v * 4 + 2]! > 127)
+      return Math.abs(position[v * 3]!) < 0.1;
     return lowest !== undefined && woven(v) && lowest(v) > cut.bag;
   };
 }
