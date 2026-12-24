@@ -56,8 +56,10 @@ const filesIn = (dir: string, end: RegExp): string[] =>
 const code = filesIn('src', /\.tsx?$/).filter((f) => !/\.test\.ts$/.test(f));
 
 describe('nothing in the game plays or offers music', () => {
+  // Read in small letters; the flags i and u together make this test slow.
   const WORDS =
-    /\b(musi[ck]\w*|songs?|sings?|singing|melod\w+|chords?|lo-?fi|playlists?|jingles?|dhols?|dholak|tablas?|guitars?|pianos?|flutes?|violins?|sitars?|harmoniums?|qawwali\w*|(?<!fine-)tun(?:es?|ed|ing)|whistled|concerts?|orchestra\w*|drum ?kits?|drummers?|midi|arpeggio\w*|♪)\b|[♪♫🎵🎶🎸🎹🥁🎤]/iu;
+      /\b(?:musi[ck]\w*|songs?|sings?|singing|melod\w+|chords?|lo-?fi|playlists?|jingles?|dhols?|dholak|tablas?|guitars?|pianos?|flutes?|violins?|sitars?|harmoniums?|qawwali\w*|(?<!fine-)tun(?:es?|ed|ing)|whistled|concerts?|orchestra\w*|drum ?kits?|drummers?|midi|arpeggio\w*)\b/,
+    SIGNS = /[♪♫🎵🎶🎸🎹🥁🎤]/u;
   /** Birds pay with songs, and a fridge knows none. */
   const FINE = [
     'My tenants pay with songs.',
@@ -73,13 +75,16 @@ describe('nothing in the game plays or offers music', () => {
     const found = texts.flatMap((f) => {
       let text = readFileSync(f, 'utf8');
       for (const fine of FINE) text = text.replaceAll(fine, '');
+      const speaks = (part: string) =>
+        WORDS.test(part.toLowerCase()) || SIGNS.test(part);
+      if (!speaks(text)) return [];
       return text
         .split('\n')
-        .filter((line) => line.length < 2000 && WORDS.test(line))
+        .filter(speaks)
         .map((line) => `${f}: ${line.trim().slice(0, 120)}`);
     });
     expect(found).toEqual([]);
-  });
+  }, 90_000);
 
   test('no notes are worked out, and tones are made in two known files only', () => {
     // 2 ** (n / 12) and 440 Hz are how notes of a scale are written.
