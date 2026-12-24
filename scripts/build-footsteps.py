@@ -22,10 +22,24 @@ RATE = 44100
 CELL = 0.5  # seconds per take in the sheet
 LEVEL = -26.0  # dB: RMS of the loudest 50 ms of every take
 
-# surface: (files, high-pass Hz, low-pass Hz, longest take in s)
+STONE = "Fantozzi-Stone{L1,L2,L3,R1,R2,R3}"
+SAND = "Fantozzi-Sand{L1,L2,L3,R1,R2,R3}"
+LEATHER = "step_lth{1,2,33,4}"
+SOCK = "step_cloth{1,2,3,4}"
+
+# surface: layers of (files, share, high-pass Hz, low-pass Hz, longest take in s).
+# The first layer gives the number of takes; the others go round.
 RECIPES = {
-    "grass": (["Fantozzi-Sand{L1,L2,L3,R1,R2,R3}"], 160, 5200, 0.34),
-    "paving": (["Fantozzi-Stone{L1,L2,L3,R1,R2,R3}"], 130, 7000, 0.32),
+    # Blades: the soft rustle only, the sharpest crackle taken off.
+    "grass": [(SAND, 1, 200, 3400, 0.32)],
+    # Brick: a shoe on stone with a little sand on it.
+    "paving": [(STONE, 1, 150, 4600, 0.26), (LEATHER, 0.5, 150, 2500, 0.16)],
+    # Smooth indoor floor: mostly the soft sole, only the touch of the stone.
+    "tile": [(STONE, 0.55, 300, 5000, 0.12), (LEATHER, 1, 150, 4000, 0.2)],
+    "stairs": [(STONE, 0.8, 220, 4600, 0.16), (LEATHER, 1, 140, 3200, 0.22)],
+    "carpet": [(SOCK, 1, 140, 2400, 0.2)],
+    "asphalt": [(STONE, 1, 170, 3600, 0.2), (SAND, 0.35, 400, 4000, 0.2)],
+    "clay": [(SAND, 0.8, 200, 2400, 0.22), (LEATHER, 0.8, 140, 1600, 0.2)],
 }
 
 
@@ -61,6 +75,10 @@ def take(x: np.ndarray, high: float, low: float, longest: float) -> np.ndarray:
     fade = min(len(x), int(longest * 0.45 * RATE))
     x[-fade:] *= np.cos(np.linspace(0, np.pi / 2, fade)) ** 2
     x[: int(0.002 * RATE)] *= np.linspace(0, 1, int(0.002 * RATE))
+    return x / envelope(x, 0.05).max()
+
+
+def levelled(x: np.ndarray) -> np.ndarray:
     x = x * 10 ** (LEVEL / 20) / envelope(x, 0.05).max()
     # Single sharp peaks are bent: a click is what makes a step sound hard.
     top = 0.28
@@ -73,15 +91,18 @@ def main() -> None:
     source = pathlib.Path(sys.argv[1])
     files = {p.stem: p for p in sorted(source.rglob("*")) if p.suffix in (".ogg", ".wav", ".flac")}
     cells, takes = [], []
-    for surface, (patterns, high, low, longest) in RECIPES.items():
-        names = [n for p in patterns for n in expand(p)]
-        for name in names:
+    for surface, layers in RECIPES.items():
+        count = len(expand(layers[0][0]))
+        for i in range(count):
             cell = np.zeros(int(CELL * RATE))
-            x = take(read(files[name]), high, low, longest)
             at = int(0.06 * RATE)
-            cell[at : at + len(x)] = x
-            cells.append(cell)
-        takes.append([surface, len(names)])
+            for k, (pattern, share, high, low, longest) in enumerate(layers):
+                names = expand(pattern)
+                name = names[(i + k * (i // len(names))) % len(names)]
+                x = take(read(files[name]), high, low, longest)
+                cell[at : at + len(x)] += share * x
+            cells.append(levelled(cell))
+        takes.append([surface, count])
     out = ROOT / "public" / "audio" / "footsteps.mp3"
     data = np.concatenate(cells).astype("<f4").tobytes()
     subprocess.run(
