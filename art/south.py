@@ -306,63 +306,77 @@ for a, b in D["kerbs"]["painted"]:
 C = D["cricket"]
 field = [W(p) for p in D["lawns"]["cricket"]["uv"]]
 grass(field, 0.17, D["lawns"]["cricket"]["skirt"], manifest=False)
-pu, pv = C["pitch"]["uv"]
-pl, pw = C["pitch"]["length"] / 2, C["pitch"]["width"] / 2
-# Blades grow round the pitch: four pieces that share their edges.
-fu = D["lawns"]["cricket"]["uv"]
+PT = C["pitch"]
+pl, pw, py = PT["length"] / 2, PT["width"] / 2, math.radians(PT["yaw"])
+PX, PY = UX * math.cos(py) - VX * math.sin(py), VX * math.cos(py) + UX * math.sin(py)  # along the pitch, across it
+pyaw = yaw_of(PX)
 
 
-def edge_u(v, west):
-    a, b = (fu[0], fu[3]) if west else (fu[1], fu[2])
-    return a[0] + (b[0] - a[0]) * (v - a[1]) / (b[1] - a[1])
+def on_pitch(a, b):
+    """Metres from the middle of the slab along the pitch (towards its north-east end) and across it, to campus (x, z).
+    The same steps as cricketCourt in src/minigames/sports/courts.ts."""
+    return W(PT["uv"]) + PX * a + PY * b
 
 
-v0, v1, v2, v3 = fu[0][1], pv - pw, pv + pw, fu[3][1]
-for piece in ([(edge_u(v0, 1), v0), (edge_u(v0, 0), v0), (edge_u(v1, 0), v1), (edge_u(v1, 1), v1)],
-              [(edge_u(v1, 1), v1), (pu - pl, v1), (pu - pl, v2), (edge_u(v2, 1), v2)],
-              [(pu + pl, v1), (edge_u(v1, 0), v1), (edge_u(v2, 0), v2), (pu + pl, v2)],
-              [(edge_u(v2, 1), v2), (edge_u(v2, 0), v2), (edge_u(v3, 0), v3), (edge_u(v3, 1), v3)]):
-    lawns.append([[round(c, 2) for c in W(p)] for p in piece])
+def clipped(pts, n, d):
+    """The part of a convex polygon where n.p <= d."""
+    out = []
+    for a, b in zip(pts, pts[1:] + pts[:1]):
+        da, db = a.dot(n) - d, b.dot(n) - d
+        if da <= 0:
+            out.append(a)
+        if da * db < 0:
+            out.append(a.lerp(b, da / (da - db)))
+    return out
+
+
+half, mid_ = PT["stumps"] / 2, PT["shift"]
+# Blades grow round the slab and the worn ground up to the bowler's wicket: four pieces that share their edges.
+p0, a0, a1_ = W(PT["uv"]), -pl, max(pl, mid_ + half + 1.4)
+strip = clipped(clipped(field, PY, p0.dot(PY) + pw), -PY, pw - p0.dot(PY))
+for piece in (clipped(field, PY, p0.dot(PY) - pw), clipped(field, -PY, -p0.dot(PY) - pw),
+              clipped(strip, PX, p0.dot(PX) + a0), clipped(strip, -PX, -p0.dot(PX) - a1_)):
+    if len(piece) > 2 and abs(sum(a.x * b.y - b.x * a.y for a, b in zip(piece, piece[1:] + piece[:1]))) > 1:
+        lawns.append([[round(c, 2) for c in p] for p in piece])
 rng = random.Random(3)
-ragged = [(pu + s * pl * (i / 9) if t else pu + s * pl, pv + t * (pw + rng.uniform(-0.06, 0.1))) for s, t, ks in ((-1, -1, range(9, 0, -1)), (1, -1, range(0, 10)), (1, 1, range(9, 0, -1)), (-1, 1, range(0, 10))) for i in ks]
-flat("concrete_pale", [W(p) for p in ragged], 0.182)
-walk.append({"polygon": [[round(c, 2) for c in W(p)] for p in ((pu - pl, v1), (pu + pl, v1), (pu + pl, v2), (pu - pl, v2))], "y": 0.18})
-half = C["pitch"]["stumps"] / 2
+ragged = [(s * pl * (i / 9) if t else s * pl, t * (pw + rng.uniform(-0.06, 0.1))) for s, t, ks in ((-1, -1, range(9, 0, -1)), (1, -1, range(0, 10)), (1, 1, range(9, 0, -1)), (-1, 1, range(0, 10))) for i in ks]
+flat("concrete_pale", [on_pitch(*p) for p in ragged], 0.182)
+walk.append({"polygon": [[round(c, 2) for c in on_pitch(*p)] for p in ((-pl, -pw), (pl, -pw), (pl, pw), (-pl, pw))], "y": 0.18})
 for s in (-1, 1):
-    x = pu + s * half
-    for a, b in (((x, pv - 1.32), (x, pv + 1.32)), ((x - s * 1.22, pv - 1.45), (x - s * 1.22, pv + 1.45)),
-                 ((x + s * 1.0, pv - 1.32), (x - s * 1.22, pv - 1.32)), ((x + s * 1.0, pv + 1.32), (x - s * 1.22, pv + 1.32))):
-        stripe("line", W(a), W(b), 0.05, 0.187)
+    x = mid_ + s * half
+    for a, b in (((x, -1.32), (x, 1.32)), ((x - s * 1.22, -1.45), (x - s * 1.22, 1.45)),
+                 ((x + s * (1.0 if abs(x + s) < pl else 0.45), -1.32), (x - s * 1.22, -1.32)), ((x + s * (1.0 if abs(x + s) < pl else 0.45), 1.32), (x - s * 1.22, 1.32))):
+        stripe("line", on_pitch(*a), on_pitch(*b), 0.05, 0.187)
     if s == C["block"]["end"]:
         # A concrete block is the wicket here. The mini-game leaves block and stumps out of the picture while it
-        # shows its own (src/minigames/cricket/game.ts cuts "cream" and "cement"): keep it within 0.24 m of (x, pv).
+        # shows its own (src/minigames/cricket/game.ts cuts "cream" and "cement"): keep it within 0.24 m of (x, 0).
         bw, bd, bh = C["block"]["size"]
-        box("cement", (bw, bd, bh), (0, 0, 0.16 + bh / 2), place(W((x, pv)), yaw_of(UX) + 0.06))
-        solids.append(solid(*W((x, pv)), bw, bd, bh, yaw_of(UX), 0.17))
+        box("cement", (bw, bd, bh), (0, 0, 0.16 + bh / 2), place(on_pitch(x, 0), pyaw + 0.06))
+        solids.append(solid(*on_pitch(x, 0), bw, bd, bh, pyaw, 0.17))
         continue
     for k in (-1, 0, 1):
-        p = W((x, pv + k * 0.1))
+        p = on_pitch(x, k * 0.1)
         tube("cream", (p.x, -p.y, 0.17), (p.x, -p.y, 0.88), 0.019, 6)
-    bar("cream", W((x, pv - 0.11)), W((x, pv + 0.11)), 0.022, 0.878, 0.9)
-    solids.append(solid(*W((x, pv)), 0.12, 0.26, 0.9, yaw_of(UX), 0.17))
-for i, (u, v, ru, rv) in enumerate(C["bare"] + D["lawns"]["worn"]):
+    bar("cream", on_pitch(x, -0.11), on_pitch(x, 0.11), 0.022, 0.878, 0.9)
+    solids.append(solid(*on_pitch(x, 0), 0.12, 0.26, 0.9, pyaw, 0.17))
+for i, (u, v, ru, rv, *turn) in enumerate(C["bare"] + D["lawns"]["worn"]):  # turn: degrees from u towards north
     n, k = 16, 1.4
     c = W((u, v))
     ring_ = [(math.cos(math.tau * j / n) * k, math.sin(math.tau * j / n) * k) for j in range(n)]
-    q = [c + UX * (ru * a) + VX * (rv * b) for a, b in ring_]
+    w = math.radians(turn[0] if turn else 0)
+    ru_, rv_ = UX * math.cos(w) - VX * math.sin(w), VX * math.cos(w) + UX * math.sin(w)
+    q = [c + ru_ * (ru * a) + rv_ * (rv * b) for a, b in ring_]
     y = 0.176 + 0.0006 * (i % 4)
     add("bare", [(p.x, -p.y, y) for p in q][::-1], [tuple(range(n))], uv=ring_[::-1])
-# Worn white boundary line with rounded corners.
-inset = grown(field, -C["boundary"]["inset"])
-loop = []
-for i in range(4):
-    a, b, c = inset[i - 1], inset[i], inset[(i + 1) % 4]
-    r = C["boundary"]["round"]
-    s, e = b + (a - b).normalized() * r, b + (c - b).normalized() * r
-    loop += [s.lerp(b, t).lerp(b.lerp(e, t), t) for t in (j / 7 for j in range(8))]
+# Worn white boundary line, only where there is grass: behind the block the fences of the courts are the boundary.
+loop = [W(p) for p in C["boundary"]["uv"]]
+rim_ = grown(field, -0.4)
 for a, b in zip(loop, loop[1:] + loop[:1]):
-    if (b - a).length > 0.05:
-        stripe("line", a, b, C["boundary"]["width"], 0.18)
+    n = max(1, round((b - a).length / 1.5))
+    for i in range(n):
+        p, q = a.lerp(b, i / n), a.lerp(b, (i + 1) / n)
+        if inside(p, rim_) and inside(q, rim_):
+            stripe("line", p, q, C["boundary"]["width"], 0.18)
 for u, v, a in C["bricks"]:
     box("terracotta", (0.23, 0.11, 0.075), (0, 0, 0.21), place(W((u, v)), math.radians(a)))
 for g in C["rusty_goals"]:

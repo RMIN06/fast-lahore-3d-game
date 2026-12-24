@@ -14,6 +14,7 @@ import {
   BADMINTON_NET,
   hoopSpots,
   toEdge,
+  within,
 } from './courts';
 import type { Court } from './courts';
 
@@ -159,6 +160,18 @@ describe('courts stand where the campus draws them', () => {
       (s) =>
         Math.abs(s.h - h) < 0.01 && Math.hypot(s.x - p[0]!, s.z - p[1]!) < 0.06,
     );
+  type P2 = [number, number];
+  /** The slab people walk on has an end line through this point. */
+  const drawnFloor = (p: P2) =>
+    south.walk.some(({ polygon }) =>
+      polygon.some((a, i) => {
+        const b = polygon[(i + 1) % polygon.length]!;
+        return (
+          Math.hypot((a[0]! + b[0]!) / 2 - p[0], (a[1]! + b[1]!) / 2 - p[1]) <
+          0.1
+        );
+      }),
+    );
   test('stumps', () => {
     const c = cricketCourt(venue);
     // Stumps at one end; at the other a concrete block is the wicket.
@@ -169,8 +182,27 @@ describe('courts stand where the campus draws them', () => {
     // Every direction has a boundary, none silly.
     for (let a = 0; a < 6.3; a += 0.4) {
       const d = toEdge(c, c.length / 2, 0, Math.cos(a), Math.sin(a));
-      expect(d).toBeGreaterThan(15);
-      expect(d).toBeLessThan(65);
+      expect(d).toBeGreaterThan(4);
+      expect(d).toBeLessThan(70);
+    }
+    // The striker (+u) has the fence close behind and the long side in front.
+    expect(toEdge(c, c.length / 2, 0, 1, 0)).toBeLessThan(8);
+    expect(toEdge(c, c.length / 2, 0, -1, 0)).toBeGreaterThan(55);
+    expect(within(c, ...(point(c, c.length / 2 + 2.1, 0) as P2))).toBe(true);
+  });
+  test('the pitch lies where the satellite picture shows it', () => {
+    const c = cricketCourt(venue);
+    const { pitch } = southDetails.cricket;
+    // The ends of the slab, measured from the middle between the wickets.
+    const end = (s: number) =>
+      point(c, (s * pitch.length) / 2 + pitch.shift, 0) as P2;
+    for (const [s, x, z] of [
+      [1, -7.5, 239.1],
+      [-1, 2.0, 228.5],
+    ] as const) {
+      const p = end(s);
+      expect(Math.hypot(p[0] - x, p[1] - z)).toBeLessThan(0.1);
+      expect(drawnFloor(p)).toBe(true);
     }
   });
   test('futsal goals', () => {

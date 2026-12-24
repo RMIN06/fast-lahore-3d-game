@@ -94,19 +94,32 @@ const court = (
   edge,
 });
 
-/** Cricket: `length` is from stumps to stumps; +u is the batter's end. */
+/** Direction of the pitch in campus (x, z), from the futsal end to the north-east end. */
+function pitchLine(): Mutable {
+  const [ux, uz] = south.frame.u as Mutable;
+  const a = (south.cricket.pitch.yaw * Math.PI) / 180;
+  const c = Math.cos(a),
+    s = Math.sin(a);
+  return unit([ux * c + uz * s, uz * c - ux * s]);
+}
+
+/**
+ * Cricket: `length` is from stumps to stumps; +u is the batter's end. The
+ * concrete slab is shorter than that and lies towards the futsal end
+ * (`pitch.shift`), so `center` is the middle between the wickets.
+ */
 export function cricketCourt(venue: Venue): Court {
   const { pitch, boundary } = south.cricket;
   const s = sports.cricket.batAt;
-  const [ux, uz] = south.frame.u as Mutable;
+  const line = pitchLine();
   return court(
     venue,
-    southPoint(pitch.uv),
-    [ux * s, uz * s],
+    plus(southPoint(pitch.uv), line, pitch.shift),
+    [line[0] * s, line[1] * s],
     pitch.stumps,
     pitch.width,
     sports.cricket.surface,
-    grown(south.lawns.cricket.uv.map(southPoint), -boundary.inset),
+    boundary.uv.map(southPoint),
   );
 }
 

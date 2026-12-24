@@ -3,7 +3,7 @@
   "source": "own measurements of art/south.py and art/cafe.py; equipment sizes from the public rules of each sport",
   "cricket": {
     "surface": 0.182,
-    "batAt": 1,
+    "batAt": -1,
     "crease": { "popping": 1.22, "confidence": "rules" },
     "drawn": {
       "stumpGap": 0.1,
