@@ -107,12 +107,19 @@ const begin = async (page: Page) => {
   await expect(page.getByTestId('world-brief')).toBeHidden();
 };
 
-async function expectBack(page: Page, id: string, how: string, before: object) {
+/** `crossed`: the player has been to another part of the campus. */
+async function expectBack(
+  page: Page,
+  id: string,
+  how: string,
+  before: object,
+  crossed = true,
+) {
   await expect(page.getByTestId('mg-last')).toHaveText(`${id}:${how}`);
   // Whoever crossed the campus left some rooms behind: the campus puts their
   // bodies away, so only what is drawn can be compared then.
   await expect(page.getByTestId('mg-leaks')).toHaveText(
-    how === 'exited' ? 'bodies 0 colliders 0 objects 0' : / objects 0$/,
+    crossed ? / objects 0$/ : 'bodies 0 colliders 0 objects 0',
   );
   await expect(hud(page)).toBeHidden();
   // Lamps are chosen again with the next picture.
@@ -149,7 +156,7 @@ test('Esc leaves every game, and everything is as it was', async ({ page }) => {
           );
       }
       await page.keyboard.press('Escape');
-      await expectBack(page, id, 'exited', before);
+      await expectBack(page, id, 'exited', before, false);
     }
   }
   expect(errors).toEqual([]);
