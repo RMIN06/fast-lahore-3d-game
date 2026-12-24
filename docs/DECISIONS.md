@@ -421,3 +421,9 @@
 - **On the fast day (one second per minute) only the prayer tree fills at Zuhr.** The way to the prayer rooms takes 65 to 280 game minutes there; nobody could have lunch as well. On Lahore time, the normal clock, the rooms have their rows.
 - **Prayer mats are 1.28 m long, like a real one for these bodies**, and every mat, also under the tree, is placed by a point 0.3 m from its foot end. Heels, knees, palms and forehead are on it; only the fingertips of the men reach 6 cm past it. Rows stay 1.34 m apart.
 - **From inside a block only its walls and roof are hidden** (`src/realism/shell.ts`). Porches, arcades, winding stairs and wings without rooms stay in the view through its doors; before, they jumped up when one stepped out.
+
+## M17 sitting — 2026-12-25
+
+- **Hips come down to the real seat** (`src/realism/people-seat.ts`): the clips are made for one chair and one body. The height of each seat is measured in the finished models (`src/systems/seats.ts`, `top` in `data/details/seats.json`), the thickness of each sitting body is in `SITTING`. The feet stay on the floor and the knees find their place; short legs come up on the balls of the feet. Praying and squatting are not touched. After a new body or chair `people-seat.test.ts` says which number is wrong.
+- **Nobody is shown on a chair that is not drawn** (`src/state/seats.ts`): one rule for the people of the campus, of tasks and of stories. The gallery of F Block shows tables and chairs of the cafe within 25 m.
+- **People get up first and walk then**, and sit down only within 5 cm of the seat (`src/systems/npc-sim.ts`).

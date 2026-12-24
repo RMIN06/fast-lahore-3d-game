@@ -41,6 +41,7 @@ import { fitClip } from './people-fit';
 import { onLap } from './people-lap';
 import { prayerClip } from './people-prayer';
 import { ArmReach, TABLE_TOP } from './people-reach';
+import { SEAT, SeatFit } from './people-seat';
 import { parseSocks, parseVeils, withoutShoes } from './people-socks';
 import type { Body, SockSet, VeilSet } from './people-socks';
 import { loadFile } from '../world/packed';
@@ -529,6 +530,9 @@ export class PersonRig {
   private reach: ArmReach | undefined;
   /** How much higher the table before them is than the one of the clips (m). */
   private lift = 0;
+  /** Height of the seat under them (m), and what brings them down to it. */
+  private seat = SEAT;
+  private seating: SeatFit | undefined;
   private disposed = false;
   private readonly pending: MotionInput = { state: 'idle', distance: 0, dt: 0 };
   private yaw = 0;
@@ -684,6 +688,13 @@ export class PersonRig {
       this.tuck,
     );
 
+    this.seating = new SeatFit(this.person, set, {
+      offsets: this.offsets,
+      legScale: this.legScale,
+      hipDrop: this.hipDrop,
+      tuck: this.tuck,
+    });
+
     const mesh = new SkinnedMesh(asset.geometry, asset.material);
     mesh.name = `person:${this.person}`;
     mesh.bindMode = DetachedBindMode;
@@ -773,11 +784,14 @@ export class PersonRig {
     return asset.prayer;
   };
 
-  /** An act for this body; made once and shared like the prayer. */
+  /** An act for this body on a seat this high; made once and shared like the prayer. */
   private readonly fit = ({ name, spec, clip }: Act): Clip => {
     if (!spec.touches) return clip;
     const made = (this.asset!.acts ??= new Map());
-    let own = made.get(name);
+    // Hips that are moved to the seat take the arms along.
+    const up = spec.posture === 'sit' ? this.seating!.shift(this.seat) : 0;
+    const key = `${name}:${Math.round(up * 100)}`;
+    let own = made.get(key);
     if (!own) {
       own = fitClip(
         this.clips!.skeleton,
@@ -785,12 +799,12 @@ export class PersonRig {
         {
           joints: this.asset!.joints,
           legScale: this.legScale,
-          hipDrop: this.hipDrop,
+          hipDrop: this.hipDrop.map((v, i) => (i === 3 ? v + up : v)),
           tuck: this.tuck,
         },
         spec.touches,
       );
-      made.set(name, own);
+      made.set(key, own);
     }
     return own;
   };
@@ -851,6 +865,7 @@ export class PersonRig {
     p.act = input.act;
     p.actTime = input.actTime;
     if (input.table !== undefined) this.lift = input.table - TABLE_TOP;
+    if (input.seat !== undefined) this.seat = input.seat;
     if (!this.motion || p.dt < POSE_EVERY[this.level]) return;
     this.advance();
   }
@@ -861,9 +876,13 @@ export class PersonRig {
     const { act } = this.motion!;
     this.live(p.dt, act ? !!actSpec(act)?.talk : p.activity === 'talk');
     this.motion!.pose(this.pose!);
-    const { reach } = this.motion!;
-    this.reach!.apply(this.pose!, 'l', reach.l, this.lift);
-    this.reach!.apply(this.pose!, 'r', reach.r, this.lift);
+    const { reach, sits } = this.motion!;
+    const seating = this.seating!;
+    seating.apply(this.pose!, this.seat, sits, reach.l, reach.r);
+    // The hips have moved, the table has not.
+    const lift = this.lift - seating.movedInClip;
+    this.reach!.apply(this.pose!, 'l', reach.l, lift);
+    this.reach!.apply(this.pose!, 'r', reach.r, lift);
     this.solve();
     const meet = act && actSpec(act)?.meet;
     if (meet) this.touch(meet, this.motion!.actAt);
