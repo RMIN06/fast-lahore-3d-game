@@ -34,8 +34,8 @@ export const ROUNDS: readonly RoundPlan[] = [
 ];
 /** People keep this far from each other (m), so that a call has one direction. */
 export const APART = 22;
-/** One can touch somebody's shoulder from here (m). */
-export const TOUCH = 2.3;
+/** Close enough to see a face and ask for the name (m). */
+export const NEAR = 2.3;
 /** A stranger costs time (s), and an answer to a shout comes this late. */
 export const WRONG_S = 10,
   ANSWER_S = 1.1,
