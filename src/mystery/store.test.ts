@@ -7,6 +7,7 @@ import { helperLine } from './helpers';
 import { codeOf, HINT_AFTER } from './hunt';
 import { positionOf } from './spots';
 import {
+  firstTab,
   huntById,
   messages,
   targetNow,
@@ -27,6 +28,8 @@ beforeEach(() => {
     caseId: undefined,
     diary: [],
     view: undefined,
+    prize: undefined,
+    last: undefined,
     knocks: 0,
   });
   useAppStore.setState({ overlay: null });
@@ -63,6 +66,30 @@ test('a whole hunt: four clues, the right code only, and a badge', () => {
   expect(s().hunt).toBeUndefined();
   expect(s().won.story).toMatchObject({ badge: 'gold' });
   expect(useExtrasStore.getState().circles).toEqual([]);
+  // Esc closes the box while its lid opens: the prize comes all the same, once.
+  useAppStore.setState({ overlay: null });
+  s().showPrize();
+  expect(useAppStore.getState().overlay).toBe('mystery');
+  expect(s().view).toMatchObject({ kind: 'prize', badge: 'gold' });
+  s().close();
+  s().showPrize();
+  expect(useAppStore.getState().overlay).toBeNull();
+});
+
+test('the app opens on what was done last', () => {
+  s().openCase(CASES[0]!.id);
+  expect(firstTab()).toBe('Cases');
+  s().start('story');
+  expect(firstTab()).toBe('Hunt');
+  const hunt = huntById('story')!;
+  for (let i = 0; i < 4; i += 1) s().solve();
+  expect(s().tryCode(codeOf(hunt))).toBe(true);
+  // The case is still open, but the hunt was the last thing.
+  expect(s().caseId).toBe(CASES[0]!.id);
+  expect(firstTab()).toBe('Hunt');
+  // After the game was opened again nobody knows: the open case is on the table.
+  useMysteryStore.setState({ last: undefined });
+  expect(firstTab()).toBe('Cases');
 });
 
 test('the third hint draws the circle; hints cost the gold badge', () => {

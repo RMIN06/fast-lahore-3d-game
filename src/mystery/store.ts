@@ -56,6 +56,25 @@ export function huntById(id: string): Hunt | undefined {
   return hunt;
 }
 
+/** The words that lie in the box of a hunt. */
+function prizeOf(id: string, badge: Badge): View {
+  const fixed =
+    id === 'story'
+      ? STORY.hunt.prize
+      : id === 'final'
+        ? STORY.final.prize
+        : undefined;
+  return {
+    kind: 'prize',
+    title: fixed?.title ?? "Today's medal",
+    text:
+      fixed?.text ??
+      'A small medal with today’s date and one line: “Somebody looked properly today.”\n\nTomorrow there are four new clues.',
+    badge,
+    final: id === 'final',
+  };
+}
+
 export const today = (): number => lahoreDay(Date.now());
 
 /** Is it dark, wet or foggy enough for the things that need it? */
@@ -73,6 +92,10 @@ export function whenNow(when: When): boolean {
 
 interface MysteryState extends Kept {
   view: View | undefined;
+  /** Waits inside the open box; it is shown once, however the box is left. */
+  prize: View | undefined;
+  /** What the player did last: the app opens there. */
+  last: 'hunt' | 'case' | undefined;
   /** Riddle card folded away. */
   folded: boolean;
   /** 0..5, how near the running step is. */
@@ -98,6 +121,7 @@ interface MysteryState extends Kept {
   knock: () => void;
   /** True when it opens. */
   tryCode: (code: string) => boolean;
+  showPrize: () => void;
   find: (item: string) => void;
   openCase: (id: string | undefined) => void;
   note: (id: string) => void;
@@ -146,6 +170,8 @@ export const useMysteryStore = create<MysteryState>((set, get) => {
     caseId: CASES.some((c) => c.id === kept.caseId) ? kept.caseId : undefined,
     hunt: running,
     view: undefined,
+    prize: undefined,
+    last: undefined,
     folded: false,
     warm: 0,
     share: 0,
@@ -166,7 +192,7 @@ export const useMysteryStore = create<MysteryState>((set, get) => {
     start: (id) => {
       if (!huntById(id) || get().hunt) return;
       keep({ hunt: begin(id), told: true });
-      set({ folded: false, knocks: 0, share: 0 });
+      set({ folded: false, knocks: 0, share: 0, last: 'hunt' });
       circle();
       messages();
       playSound('phone-message');
@@ -223,20 +249,26 @@ export const useMysteryStore = create<MysteryState>((set, get) => {
       const now = hunt && huntById(hunt.id);
       if (!hunt || !now || hunt.step !== 4 || code !== codeOf(now))
         return false;
-      const badge = badgeFor(hunt.used);
+      const badge = betterBadge(badgeFor(hunt.used), won[now.id]?.badge);
       keep({
         hunt: undefined,
         won: {
           ...won,
           [now.id]: {
-            badge: betterBadge(badge, won[now.id]?.badge),
+            badge,
             seconds: Math.round(hunt.total),
           },
         },
       });
-      set({ warm: 0 });
+      set({ warm: 0, last: 'hunt', prize: prizeOf(now.id, badge) });
       circle();
       return true;
+    },
+    showPrize: () => {
+      const { prize, show } = get();
+      if (!prize) return;
+      set({ prize: undefined });
+      show(prize);
     },
     find: (id) => {
       const { items } = get();
@@ -249,6 +281,7 @@ export const useMysteryStore = create<MysteryState>((set, get) => {
     },
     openCase: (caseId) => {
       keep({ caseId });
+      set({ last: 'case' });
       circle();
     },
     note: (id) => {
@@ -376,4 +409,13 @@ export function messages(): void {
         : []),
     ],
   });
+}
+
+/** Where the app opens: on the open case, unless a hunt runs or was the last thing. */
+export function firstTab(): 'Hunt' | 'Cases' {
+  const { hunt, last, caseId, cases } = useMysteryStore.getState();
+  const open = caseId && !cases[caseId]?.done;
+  return !hunt && (last === 'case' || (open && last !== 'hunt'))
+    ? 'Cases'
+    : 'Hunt';
 }
