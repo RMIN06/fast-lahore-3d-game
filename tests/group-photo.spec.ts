@@ -46,7 +46,7 @@ const fps = (page: Page) =>
   );
 
 test('A whole group photo in the garden', async ({ page }) => {
-  test.setTimeout(360_000);
+  test.setTimeout(480_000);
   const errors: string[] = [];
   const loaded: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -147,6 +147,22 @@ test('A whole group photo in the garden', async ({ page }) => {
       ),
     );
   }
+  // How the print looks: at once, with the keyboard and with the mouse.
+  const panel = page.getByTestId('photo-choices');
+  const press = (name: string | RegExp) =>
+    panel.getByRole('button', { name }).click();
+  await page.keyboard.press('Digit5');
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('Digit3');
+  await press('Old print');
+  await press('Campus blue');
+  await panel.getByRole('textbox').fill('Batch 23 <3 last week');
+  await expect(panel.getByRole('textbox')).toHaveValue('Batch 23 3 last week');
+  await page.waitForTimeout(900);
+  await shot(page, '9-look-choices');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('KeyC');
+  await expect(panel).toBeHidden();
   const save = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Save the print' }).click();
   const file = await save;
@@ -159,6 +175,25 @@ test('A whole group photo in the garden', async ({ page }) => {
     'data-way',
     'swap',
   );
+  // One friend stays out and takes it, the player stands on the left, everybody
+  // has a pose of their own.
+  await expect(page.locator('.group-photo-dark')).toHaveAttribute(
+    'data-on',
+    'false',
+  );
+  await page.keyboard.press('KeyC');
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('Digit2');
+  await press(/^Zohaib/);
+  await press('On the left');
+  await page.keyboard.press('Digit1');
+  await press('Surprise me');
+  await press(/^You/);
+  await press('Hand on heart');
+  await page.waitForTimeout(2500);
+  await shot(page, '10-choices');
+  await press('Done');
+  await expect(panel).toBeHidden();
   await take(page, '10-with-me', false);
   await expect(look).toBeVisible({ timeout: 15_000 });
   await page.waitForTimeout(1500);
@@ -175,6 +210,9 @@ test('A whole group photo in the garden', async ({ page }) => {
   await expect(look).toBeHidden();
   await page.waitForTimeout(1200);
   await shot(page, '12-thanks');
+  // The choices are in the settings on this device.
+  const kept = await page.evaluate(() => JSON.stringify({ ...localStorage }));
+  expect(kept).toContain('Batch 23 3 last week');
   // One walks on as before.
   await expect(page.getByTestId('camera-view')).toBeHidden();
   await expect(page.getByTestId('player-mode')).toHaveText('first');

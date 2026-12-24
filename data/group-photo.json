@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "The friends in the garden who want a group photo (src/group-photo). All of them are invented. Which lawn they meet on is a guess, and so are their free periods (`free`: Monday to Friday, numbers of the class slots in src/systems/timetable.ts, 0 first).",
+  "note": "The friends in the garden who want a group photo (src/group-photo). All of them are invented. Students may stand on the grass (confirmed 24 December 2026). Which lawn they meet on is a guess, and so are their free periods (`free`: Monday to Friday, numbers of the class slots in src/systems/timetable.ts, 0 first).",
   "confidence": "placeholder",
   "place": {
     "area": "lawns-central",

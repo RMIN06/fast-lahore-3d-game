@@ -153,4 +153,4 @@ Items 1, 2 and 28–30 are now answered by imagery: orientation is a 180° rotat
     - _Greeting:_ the head turns to the right, then to the left. Some turn only once.
     - Two cycles are shown for every prayer (one on a fast day), not the real number.
 
-78. **Garden photo.** The friends stand on the central lawn a few metres from the fountain (`data/group-photo.json`, `"confidence": "placeholder"`), and their free periods are invented. May students stand on this grass, and where do they really take their group photos?
+78. **Garden photo.** The friends stand on the central lawn a few metres from the fountain (`data/group-photo.json`, `"confidence": "placeholder"`), and their free periods are invented. ~~May students stand on this grass?~~ Yes, they may (24 December 2026). Still a guess: which lawn is the usual one for group photos, and the hours.
