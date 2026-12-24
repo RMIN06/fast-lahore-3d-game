@@ -147,7 +147,8 @@
               "id": "hamza-2"
             }
           ],
-          "accused": "I was on the court! Ask the shuttlecock!"
+          "accused": "I was on the court! Ask the shuttlecock!",
+          "area": "Badminton courts"
         },
         {
           "id": "sana",
@@ -156,8 +157,8 @@
           "at": {
             "plan": "cafe",
             "path": "shelter",
-            "right": 1.4,
-            "out": -1.2
+            "right": 0.3,
+            "out": 0.3
           },
           "hello": "I keep score of everything. Go on, ask.",
           "says": [
@@ -277,7 +278,8 @@
             "model": "counter_library",
             "n": 0,
             "right": 0.6,
-            "up": 1.12
+            "up": 1.085,
+            "out": 0.27
           },
           "text": "A line in the register: \"5:20 – 5:55, Talha, reading desk 4.\"",
           "claims": [
@@ -293,7 +295,9 @@
           "title": "A tea receipt",
           "at": {
             "fixture": "counter:new-cafe:3",
-            "up": 1.12
+            "up": 1.09,
+            "right": -0.85,
+            "out": 0.2
           },
           "text": "\"5:05: one doodh patti. 5:30: one more. 5:50: one more. Name: Saad.\"",
           "claims": [
@@ -599,7 +603,8 @@
               "id": "daniyal-2"
             }
           ],
-          "accused": "These hands are black from work, not from crime!"
+          "accused": "These hands are black from work, not from crime!",
+          "area": "Signpost on the road"
         },
         {
           "id": "iqra",
@@ -646,7 +651,8 @@
               "id": "iqra-2"
             }
           ],
-          "accused": "No! But if you find my pen, tell me."
+          "accused": "No! But if you find my pen, tell me.",
+          "area": "Bench on the lawn"
         },
         {
           "id": "shayan",
@@ -705,7 +711,8 @@
             "item": "A-G-STUDENTCENTRE",
             "model": "sofa_cream",
             "n": 1,
-            "out": 1.1
+            "out": 1,
+            "right": 0.8
           },
           "hello": "The report? Gone? Oh no. How sad. Do you think they will move the date?",
           "says": [

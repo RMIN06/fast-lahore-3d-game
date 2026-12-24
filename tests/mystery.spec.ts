@@ -205,6 +205,7 @@ test('a case is solved with the notebook, and the cat gets a page', async ({
   await page.getByRole('button', { name: 'Take a photo' }).click();
   await expect(page.getByTestId('cat-photo')).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(page.getByTestId('mystery-cat')).toHaveCount(0);
   await openApp(page, 'cat');
   await expect(page.locator('.mystery-diary li')).toHaveCount(1);
   expect(errors).toEqual([]);

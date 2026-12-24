@@ -372,7 +372,7 @@ function CaseFile({ c, back }: { c: Case; back: () => void }) {
         {c.suspects.map((p) => (
           <li key={p.id} data-done={p.says.every((q) => notes.includes(q.id))}>
             <b>{p.name}</b>
-            <small>{whereIsAt(p.at)}</small>
+            <small>{p.area ?? whereIsAt(p.at)}</small>
           </li>
         ))}
       </ul>

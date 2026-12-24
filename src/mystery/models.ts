@@ -691,10 +691,10 @@ export function buildBox(inside: 'key' | 'letter' | 'medal'): Thing {
       [0, h * 0.5 + y * 0.0325, front + 0.012],
       [0, 0, Math.PI / 2],
     );
-  const digits = m.picture(1280, 96, (c, cw, ch) => {
+  const digits = m.picture(1280, 216, (c, cw, ch) => {
     c.fillStyle = '#e9d9ad';
     c.fillRect(0, 0, cw, ch);
-    c.font = '700 74px Georgia, serif';
+    c.font = '700 128px Georgia, serif';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     for (let i = 0; i < 10; i += 1) {
@@ -711,7 +711,7 @@ export function buildBox(inside: 'key' | 'letter' | 'medal'): Thing {
       // The wheel lies on its side.
       c.rotate(Math.PI / 2);
       c.fillStyle = '#2b1a08';
-      c.fillText(String(i), 0, 4);
+      c.fillText(String(i), 0, 6);
       c.restore();
     }
   });
@@ -731,7 +731,8 @@ export function buildBox(inside: 'key' | 'letter' | 'medal'): Thing {
     const drum = new THREE.CylinderGeometry(0.037, 0.037, 0.04, 60, 1, false);
     m.add(drum, [skin, rim, rim], [0, 0, 0], [0, 0, Math.PI / 2], wheel);
     for (let k = 0; k < 10; k += 1) {
-      const a = (k / 10) * Math.PI * 2;
+      // Between two numbers, never across one.
+      const a = ((k + 0.5) / 10) * Math.PI * 2;
       m.add(
         new THREE.BoxGeometry(0.041, 0.0025, 0.0025),
         rim,

@@ -38,6 +38,7 @@ const FLOOR_WORDS: Record<string, string> = {
   G: 'ground floor',
   '1': 'first floor',
   '2': 'second floor',
+  '3': 'third floor',
 };
 /** "Love Garden" or "Block D, first floor": where to go, in a few words. */
 export function whereIsAt(at: At): string {

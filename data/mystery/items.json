@@ -127,8 +127,9 @@
       "when": "any",
       "at": {
         "fixture": "counter:new-cafe:1",
-        "right": 0.6,
-        "up": 1.12
+        "right": -0.6,
+        "up": 1.09,
+        "out": 0.2
       },
       "area": "Open Cafe",
       "whisper": "Seventy rupees are still missing. Look on the counter.",
@@ -242,7 +243,7 @@
       "at": {
         "plan": "north",
         "path": "shortcut.benches.1",
-        "up": 0.5
+        "up": 0.67
       },
       "area": "Brick path behind the garden",
       "whisper": "In the fog it waits on the shaded path for its brother.",

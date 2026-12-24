@@ -200,6 +200,8 @@ export const caseSchema = z.strictObject({
     .array(
       z.strictObject({
         ...personSchema,
+        /** Where to find them, if the map has no name for the place. */
+        area: text.optional(),
         says: z
           .array(
             z.strictObject({

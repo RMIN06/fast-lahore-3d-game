@@ -103,7 +103,7 @@
       "at": {
         "plan": "north",
         "path": "shortcut.benches.0",
-        "up": 0.5
+        "up": 0.67
       },
       "show": "note",
       "do": "take",
@@ -579,7 +579,7 @@
       "at": {
         "plan": "south",
         "path": "plants.groups.9.uv.0",
-        "right": -0.6,
+        "right": -0.37,
         "up": 1.3,
         "turn": 90
       },
@@ -795,7 +795,7 @@
       "at": {
         "fixture": "shelf:E-G-LIBRARY:14",
         "up": 1.32,
-        "out": 0.02
+        "out": 0.12
       },
       "show": "book",
       "do": "take",
@@ -830,7 +830,8 @@
       "at": {
         "item": "E-G-LIBRARY",
         "model": "counter_library",
-        "up": 1.12
+        "up": 1.085,
+        "out": 0.27
       },
       "show": "envelope",
       "do": "take",
@@ -882,8 +883,9 @@
       "at": {
         "item": "F-2-NB207",
         "model": "bin_small",
-        "right": 0.45,
-        "up": 0.02
+        "right": -0.4,
+        "up": 0.02,
+        "out": 0.4
       },
       "show": "note",
       "do": "take",
@@ -1081,8 +1083,9 @@
         "item": "C-G-AUDITORIUM",
         "model": "plant_palm_pot",
         "n": 0,
-        "out": 0.7,
-        "up": 0.0
+        "out": -0.6,
+        "up": 0.0,
+        "right": -0.4
       },
       "riddle": "On the stage side of the biggest hall in {C}, one actor never moves and never speaks. It is green. Look at its pot."
     },
@@ -1116,8 +1119,9 @@
         "item": "F/3",
         "model": "plant_palm_drum",
         "n": 2,
-        "out": 0.8,
-        "up": 0.0
+        "out": -0.6,
+        "up": 0.0,
+        "right": -0.2
       },
       "riddle": "Go up in {F} until the stairs give up. In the corridor there, a palm in a drum enjoys the view. Search around it."
     }

@@ -157,8 +157,8 @@
       "at": {
         "plan": "cafe",
         "path": "benches.6",
-        "out": 0.8,
-        "right": 0.5
+        "out": 0.2,
+        "right": -0.9
       },
       "area": "Badminton courts",
       "pose": "sit",
@@ -259,7 +259,8 @@
         "item": "E-G-LIBRARY",
         "model": "carrel",
         "n": 2,
-        "out": 1.2
+        "out": -0.7,
+        "right": -0.1
       },
       "area": "Library",
       "pose": "sit",

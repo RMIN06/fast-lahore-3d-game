@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { importNavMesh, init, NavMeshQuery } from 'recast-navigation';
 import { loadedCampus } from '../world/campus';
@@ -6,6 +6,7 @@ import { campusPhysics, interiorLayouts } from '../world/interiors';
 import { campusFixtures } from '../systems/fixtures';
 import { pointInPolygon } from '../systems/campus-geometry';
 import { isFurnitureId } from '../systems/furniture-colliders';
+import type { BoxCollider } from '../systems/furniture-colliders';
 import { createPhysicsWorld, initRapier } from '../systems/physics';
 import type { Rapier, World } from '../systems/physics';
 import { REACH } from '../systems/interaction';
@@ -32,7 +33,7 @@ const CLOSED =
   /wash|prayer|masjid|kitchen|faculty|staff|head|girlscommon|medical/i;
 
 let query: NavMeshQuery;
-let R: Rapier, world: World;
+let R: Rapier, world: World, full: World;
 const gate = campus.gates.find((g) => g.id === 'G5')?.position ?? [0, 0];
 
 beforeAll(async () => {
@@ -54,7 +55,33 @@ beforeAll(async () => {
     },
   );
   world.step();
+  // The same campus with its furniture, which the game puts in floor by floor.
+  full = createPhysicsWorld(R, physics.colliders, {
+    groundCenter: [0, 0],
+    groundHalfSize: 400,
+    groundHoles: physics.groundHoles,
+  });
+  for (const c of physics.colliders) {
+    if (c.kind !== 'box' || !isFurnitureId(c.id)) continue;
+    const { center, halfExtents, rotationY = 0 }: BoxCollider = c;
+    full.createCollider(
+      R.ColliderDesc.cuboid(...halfExtents)
+        .setTranslation(...center)
+        .setRotation({
+          x: 0,
+          y: Math.sin(rotationY / 2),
+          z: 0,
+          w: Math.cos(rotationY / 2),
+        }),
+    );
+  }
+  full.step();
 }, 60_000);
+
+test('every clue and box has its blurred picture', () => {
+  for (const { id } of [...CLUES, ...BOXES])
+    expect(existsSync(`public/mystery/hints/${id}.webp`), id).toBe(true);
+});
 
 test('ids are unique', () => {
   expect(new Set(all.map((p) => p.id)).size).toBe(all.length);
@@ -155,5 +182,37 @@ describe.each(all.map((p) => [p.id, p] as const))('%s', (_, p) => {
       return !hit || hit.timeOfImpact > d - 0.35;
     });
     expect(usable).toBe(true);
+  });
+
+  test('is not stuck in a wall or in furniture', () => {
+    const spot = spotAt(p.at),
+      [x, y, z] = spot.position;
+    const clue = CLUES.find((c) => c.id === p.id);
+    // What lies on a bench or shelf is inside its rough box; rings go round things.
+    if (p.person || y - spot.floor > 0.1 || clue?.do === 'circle') return;
+    let seen = 0;
+    for (const far of [1.1, 1.5, 1.9])
+      for (let i = 0; i < 16; i += 1) {
+        const a = (i * Math.PI) / 8;
+        const near = query.findClosestPoint(
+          {
+            x: x + Math.cos(a) * far,
+            y: spot.floor + 0.1,
+            z: z + Math.sin(a) * far,
+          },
+          { halfExtents: { x: 0.2, y: 0.6, z: 0.2 } },
+        );
+        if (!near.success) continue;
+        const eye = { ...near.point, y: near.point.y + 1.6 };
+        const to = { x: x - eye.x, y: y + 0.1 - eye.y, z: z - eye.z },
+          d = Math.hypot(to.x, to.y, to.z);
+        const hit = full.castRay(
+          new R.Ray(eye, { x: to.x / d, y: to.y / d, z: to.z / d }),
+          d,
+          true,
+        );
+        if (!hit || hit.timeOfImpact > d - 0.12) seen += 1;
+      }
+    expect(seen).toBeGreaterThanOrEqual(8);
   });
 });
