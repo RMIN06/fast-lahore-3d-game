@@ -455,6 +455,16 @@ describe('room for everything', () => {
     items.filter((i) => i.buildingId === building && i.floorId === floor);
   const floors = layouts.flatMap((l) => l.floors.map((f) => [l, f] as const));
 
+  test('130 places on benches in the Seminar Hall, wooden chairs in the old auditorium', () => {
+    const models = (id: string, model: string) =>
+      items.filter((i) => i.spaceId === id && i.model === model).length;
+    // Three people on a bench; the last one is not full.
+    expect(models('C-2-SEMINARHALL', 'bench_wood')).toBe(Math.ceil(130 / 3));
+    expect(models('C-2-SEMINARHALL', 'aud_seat')).toBe(0);
+    expect(models('D-G-OLDHALL', 'chair_bent')).toBeGreaterThan(25);
+    expect(models('D-G-OLDHALL', 'aud_seat')).toBe(0);
+  });
+
   test('no two pieces of furniture stand in each other', () => {
     // Chairs are pushed a little under their table.
     const under = (p: string, q: string) =>
