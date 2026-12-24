@@ -34,7 +34,8 @@ export function ControlsPanel({ onClose }: { onClose: () => void }) {
       ))}
       <p className="panel__hint">
         Mouse looks around (click the view to capture it). 1–9 answer in
-        conversations, quizzes and menus. G answers a salam.
+        conversations, quizzes and menus. G answers a salam. O opens Play with
+        friends; in a room C says a ready phrase and Z is held to talk.
       </p>
       <p className="panel__hint">
         In the phone and in menus the arrows move from button to button and
