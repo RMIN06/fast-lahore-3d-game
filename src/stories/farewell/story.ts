@@ -163,7 +163,7 @@ class LastDay {
       const aim: Vec3 = [middle[0], middle[1] + 1.02, middle[2]];
       giveBack = film(s, eye, aim);
     });
-    s.toast(data.photo.count);
+    s.toast(data.picture.count);
     for (let i = 0; i < 3; i += 1) {
       s.sound('board-chime', 0.35);
       yield* s.wait(0.8);
@@ -178,10 +178,10 @@ class LastDay {
       this.together(true);
     });
     yield* s.ask(
-      s.cast.get(data.photo.look[0])!,
-      `${data.photo.look[1]} ${data.photo.text}`,
+      s.cast.get(data.picture.look[0])!,
+      `${data.picture.look[1]} ${data.picture.text}`,
       ['Put the phone away'],
-      picture ? { picture: polaroid(picture, data.photo.caption) } : {},
+      picture ? { picture: polaroid(picture, data.picture.caption) } : {},
     );
   }
 }

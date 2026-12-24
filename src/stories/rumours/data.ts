@@ -5,12 +5,12 @@ import { personSchema, placeSchema } from '../kit/schema';
 const text = z.string().min(1);
 /** Four ways to tell one detail: as said, and as noted. */
 const detail = z
-  .array(z.strictObject({ say: text, note: text.max(18) }))
+  .array(z.strictObject({ say: text, short: text.max(18) }))
   .length(4)
   .refine(
     (v) =>
       new Set(v.map((x) => x.say)).size === 4 &&
-      new Set(v.map((x) => x.note)).size === 4,
+      new Set(v.map((x) => x.short)).size === 4,
     'Details must differ',
   );
 

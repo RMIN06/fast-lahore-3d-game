@@ -180,12 +180,12 @@
               {
                 "text": "\"It did better today than in October.\"",
                 "score": 2,
-                "reply": "HA! The owner laughs the most. Good. That was the point."
+                "reply": "HA! Its captain laughs the most. Good. That was the point."
               },
               {
                 "text": "Fish it out and dry it",
                 "score": 1,
-                "reply": "\"No,\" said the owner. \"Let it go.\" That was deep. It was four centimetres, but it was deep."
+                "reply": "\"No,\" said its captain. \"Let it go.\" That was deep. It was four centimetres, but it was deep."
               }
             ]
           }
@@ -283,7 +283,7 @@
         {
           "text": "\"There will be tea.\"",
           "joins": false,
-          "reply": "There is always tea. I have four hundred photos of tea."
+          "reply": "There is always tea. I have four hundred pictures of tea."
         },
         {
           "text": "\"You could be the secretary.\"",
@@ -492,7 +492,7 @@
     {
       "from": 27,
       "title": "There is a waiting list now",
-      "text": "The form for next year has a line for \"number of members\". Nimra writes a number this time. Then she looks at it for a while, takes a photo of it, and sends it to her mother.",
+      "text": "The form for next year has a line for \"number of members\". Nimra writes a number this time. Then she looks at it for a while, takes a picture of it, and sends it to her mother.",
       "summary": "{society}: {n} guests, and a waiting list"
     },
     {

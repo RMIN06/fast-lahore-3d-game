@@ -185,73 +185,73 @@
       "who": [
         {
           "say": "a goat",
-          "note": "a goat"
+          "short": "a goat"
         },
         {
           "say": "two goats",
-          "note": "two goats"
+          "short": "two goats"
         },
         {
           "say": "a small horse",
-          "note": "a small horse"
+          "short": "a small horse"
         },
         {
           "say": "a very calm sheep",
-          "note": "a calm sheep"
+          "short": "a calm sheep"
         }
       ],
       "what": [
         {
           "say": "was given a student card",
-          "note": "student card"
+          "short": "student card"
         },
         {
           "say": "was made class representative",
-          "note": "class rep"
+          "short": "class rep"
         },
         {
           "say": "got full attendance",
-          "note": "full attendance"
+          "short": "full attendance"
         },
         {
           "say": "passed the entry test",
-          "note": "entry test"
+          "short": "entry test"
         }
       ],
       "where": [
         {
           "say": "in the library",
-          "note": "library"
+          "short": "library"
         },
         {
           "say": "in the computer lab",
-          "note": "computer lab"
+          "short": "computer lab"
         },
         {
           "say": "at the photocopy shop",
-          "note": "photocopy shop"
+          "short": "photocopy shop"
         },
         {
           "say": "in the car park",
-          "note": "car park"
+          "short": "car park"
         }
       ],
       "when": [
         {
           "say": "on Monday",
-          "note": "Monday"
+          "short": "Monday"
         },
         {
           "say": "last night",
-          "note": "last night"
+          "short": "last night"
         },
         {
           "say": "before the first class",
-          "note": "before class"
+          "short": "before class"
         },
         {
           "say": "during the power cut",
-          "note": "power cut"
+          "short": "power cut"
         }
       ],
       "after": [
@@ -269,73 +269,73 @@
       "who": [
         {
           "say": "the old gardener",
-          "note": "the gardener"
+          "short": "the gardener"
         },
         {
           "say": "a first-year",
-          "note": "a first-year"
+          "short": "a first-year"
         },
         {
           "say": "the photocopy man",
-          "note": "photocopy man"
+          "short": "photocopy man"
         },
         {
           "say": "somebody's grandmother",
-          "note": "a grandmother"
+          "short": "a grandmother"
         }
       ],
       "what": [
         {
           "say": "found a Wi-Fi that never stops",
-          "note": "endless Wi-Fi"
+          "short": "endless Wi-Fi"
         },
         {
           "say": "found the password on a leaf",
-          "note": "password on a leaf"
+          "short": "password on a leaf"
         },
         {
           "say": "downloaded the whole internet",
-          "note": "whole internet"
+          "short": "whole internet"
         },
         {
           "say": "gets a signal with a steel spoon",
-          "note": "steel spoon"
+          "short": "steel spoon"
         }
       ],
       "where": [
         {
           "say": "behind the big tree",
-          "note": "big tree"
+          "short": "big tree"
         },
         {
           "say": "on the cricket ground",
-          "note": "cricket ground"
+          "short": "cricket ground"
         },
         {
           "say": "under the stairs",
-          "note": "under the stairs"
+          "short": "under the stairs"
         },
         {
           "say": "on the roof",
-          "note": "the roof"
+          "short": "the roof"
         }
       ],
       "when": [
         {
           "say": "at sunrise",
-          "note": "sunrise"
+          "short": "sunrise"
         },
         {
           "say": "every Thursday",
-          "note": "Thursdays"
+          "short": "Thursdays"
         },
         {
           "say": "when it rains",
-          "note": "when it rains"
+          "short": "when it rains"
         },
         {
           "say": "exactly at noon",
-          "note": "noon"
+          "short": "noon"
         }
       ],
       "after": [
@@ -353,73 +353,73 @@
       "who": [
         {
           "say": "a very serious professor",
-          "note": "serious professor"
+          "short": "serious professor"
         },
         {
           "say": "the head of the exam hall",
-          "note": "exam head"
+          "short": "exam head"
         },
         {
           "say": "a quiet lab assistant",
-          "note": "lab assistant"
+          "short": "lab assistant"
         },
         {
           "say": "the librarian",
-          "note": "librarian"
+          "short": "librarian"
         }
       ],
       "what": [
         {
           "say": "sings old film songs",
-          "note": "film songs"
+          "short": "film songs"
         },
         {
           "say": "practises the drums on a desk",
-          "note": "drums on desk"
+          "short": "drums on desk"
         },
         {
           "say": "dances with a broom",
-          "note": "dance with broom"
+          "short": "dance with broom"
         },
         {
           "say": "does bird voices",
-          "note": "bird voices"
+          "short": "bird voices"
         }
       ],
       "where": [
         {
           "say": "in the empty auditorium",
-          "note": "auditorium"
+          "short": "auditorium"
         },
         {
           "say": "in the lift",
-          "note": "lift"
+          "short": "lift"
         },
         {
           "say": "in the last classroom",
-          "note": "last classroom"
+          "short": "last classroom"
         },
         {
           "say": "in the parking basement",
-          "note": "basement"
+          "short": "basement"
         }
       ],
       "when": [
         {
           "say": "after five",
-          "note": "after five"
+          "short": "after five"
         },
         {
           "say": "every lunch break",
-          "note": "lunch break"
+          "short": "lunch break"
         },
         {
           "say": "early on Fridays",
-          "note": "early Fridays"
+          "short": "early Fridays"
         },
         {
           "say": "before each exam",
-          "note": "before exams"
+          "short": "before exams"
         }
       ],
       "after": [
@@ -437,73 +437,73 @@
       "who": [
         {
           "say": "the canteen uncle",
-          "note": "canteen uncle"
+          "short": "canteen uncle"
         },
         {
           "say": "a student from Civil",
-          "note": "Civil student"
+          "short": "Civil student"
         },
         {
           "say": "the new cook",
-          "note": "new cook"
+          "short": "new cook"
         },
         {
           "say": "a boy with a red bag",
-          "note": "boy, red bag"
+          "short": "boy, red bag"
         }
       ],
       "what": [
         {
           "say": "hid a coin in one samosa",
-          "note": "coin in samosa"
+          "short": "coin in samosa"
         },
         {
           "say": "made a samosa as big as a cushion",
-          "note": "giant samosa"
+          "short": "giant samosa"
         },
         {
           "say": "gives free samosas for a joke",
-          "note": "joke = samosa"
+          "short": "joke = samosa"
         },
         {
           "say": "sold a samosa with nothing inside",
-          "note": "empty samosa"
+          "short": "empty samosa"
         }
       ],
       "where": [
         {
           "say": "at the open cafe",
-          "note": "open cafe"
+          "short": "open cafe"
         },
         {
           "say": "at the F Block cafe",
-          "note": "F Block cafe"
+          "short": "F Block cafe"
         },
         {
           "say": "outside the exam room",
-          "note": "exam room"
+          "short": "exam room"
         },
         {
           "say": "next to the basketball court",
-          "note": "basketball"
+          "short": "basketball"
         }
       ],
       "when": [
         {
           "say": "yesterday",
-          "note": "yesterday"
+          "short": "yesterday"
         },
         {
           "say": "this morning",
-          "note": "this morning"
+          "short": "this morning"
         },
         {
           "say": "on the first of the month",
-          "note": "first of month"
+          "short": "first of month"
         },
         {
           "say": "just before closing",
-          "note": "closing time"
+          "short": "closing time"
         }
       ],
       "after": [
@@ -521,73 +521,73 @@
       "who": [
         {
           "say": "the grey cat",
-          "note": "grey cat"
+          "short": "grey cat"
         },
         {
           "say": "three kittens",
-          "note": "three kittens"
+          "short": "three kittens"
         },
         {
           "say": "a cat in a sweater",
-          "note": "cat in sweater"
+          "short": "cat in sweater"
         },
         {
           "say": "a cat nobody has seen before",
-          "note": "unknown cat"
+          "short": "unknown cat"
         }
       ],
       "what": [
         {
           "say": "has its own office",
-          "note": "own office"
+          "short": "own office"
         },
         {
           "say": "signs the leave forms",
-          "note": "signs forms"
+          "short": "signs forms"
         },
         {
           "say": "sleeps on the answer papers",
-          "note": "on the papers"
+          "short": "on the papers"
         },
         {
           "say": "decides who gets a seat",
-          "note": "gives out seats"
+          "short": "gives out seats"
         }
       ],
       "where": [
         {
           "say": "on the ground floor of Block A",
-          "note": "Block A"
+          "short": "Block A"
         },
         {
           "say": "behind the library counter",
-          "note": "library counter"
+          "short": "library counter"
         },
         {
           "say": "in the teachers' room",
-          "note": "teachers' room"
+          "short": "teachers' room"
         },
         {
           "say": "in a drawer of the lab",
-          "note": "lab drawer"
+          "short": "lab drawer"
         }
       ],
       "when": [
         {
           "say": "since last week",
-          "note": "last week"
+          "short": "last week"
         },
         {
           "say": "only on Tuesdays",
-          "note": "Tuesdays"
+          "short": "Tuesdays"
         },
         {
           "say": "until four o'clock",
-          "note": "until four"
+          "short": "until four"
         },
         {
           "say": "during the mid-terms",
-          "note": "mid-terms"
+          "short": "mid-terms"
         }
       ],
       "after": [
@@ -596,7 +596,7 @@
         "It looked at my marks and looked away. I felt that.",
         "At least it answers. The office never picks up the phone."
       ],
-      "truth": "Me. I taped a paper to a cardboard box: \"OFFICE. PLEASE KNOCK.\" For the cat! For one photo! And then somebody knocked.",
+      "truth": "Me. I taped a paper to a cardboard box: \"OFFICE. PLEASE KNOCK.\" For the cat! For one picture! And then somebody knocked.",
       "moral": "The box is still there. There is a queue."
     },
     {
@@ -605,73 +605,73 @@
       "who": [
         {
           "say": "a teacher from another city",
-          "note": "guest teacher"
+          "short": "guest teacher"
         },
         {
           "say": "a retired professor",
-          "note": "retired professor"
+          "short": "retired professor"
         },
         {
           "say": "somebody from the head office",
-          "note": "head office"
+          "short": "head office"
         },
         {
           "say": "the youngest lecturer",
-          "note": "young lecturer"
+          "short": "young lecturer"
         }
       ],
       "what": [
         {
           "say": "set a paper with one question",
-          "note": "one question"
+          "short": "one question"
         },
         {
           "say": "gives marks for handwriting only",
-          "note": "handwriting"
+          "short": "handwriting"
         },
         {
           "say": "lets you bring one friend",
-          "note": "bring a friend"
+          "short": "bring a friend"
         },
         {
           "say": "accepts answers as drawings",
-          "note": "drawings"
+          "short": "drawings"
         }
       ],
       "where": [
         {
           "say": "in the big hall",
-          "note": "big hall"
+          "short": "big hall"
         },
         {
           "say": "in the seminar room",
-          "note": "seminar room"
+          "short": "seminar room"
         },
         {
           "say": "on the lawn",
-          "note": "the lawn"
+          "short": "the lawn"
         },
         {
           "say": "on the bus",
-          "note": "the bus"
+          "short": "the bus"
         }
       ],
       "when": [
         {
           "say": "next Wednesday",
-          "note": "Wednesday"
+          "short": "Wednesday"
         },
         {
           "say": "in the last week",
-          "note": "last week of term"
+          "short": "last week of term"
         },
         {
           "say": "at seven in the morning",
-          "note": "seven a.m."
+          "short": "seven a.m."
         },
         {
           "say": "without telling anybody",
-          "note": "unannounced"
+          "short": "unannounced"
         }
       ],
       "after": [
@@ -689,78 +689,78 @@
       "who": [
         {
           "say": "a rich old student",
-          "note": "rich old student"
+          "short": "rich old student"
         },
         {
           "say": "the football team",
-          "note": "football team"
+          "short": "football team"
         },
         {
           "say": "an artist from Karachi",
-          "note": "Karachi artist"
+          "short": "Karachi artist"
         },
         {
           "say": "the class of last year",
-          "note": "last year's class"
+          "short": "last year's class"
         }
       ],
       "what": [
         {
           "say": "will put up a statue of a cup of tea",
-          "note": "tea statue"
+          "short": "tea statue"
         },
         {
           "say": "will paint everything yellow",
-          "note": "all in yellow"
+          "short": "all in yellow"
         },
         {
           "say": "will build a slide from the third floor",
-          "note": "a slide"
+          "short": "a slide"
         },
         {
           "say": "will give every bench a name",
-          "note": "bench names"
+          "short": "bench names"
         }
       ],
       "where": [
         {
           "say": "in the middle of the lawn",
-          "note": "middle of lawn"
+          "short": "middle of lawn"
         },
         {
           "say": "by the main gate",
-          "note": "main gate"
+          "short": "main gate"
         },
         {
           "say": "next to the fountain",
-          "note": "fountain"
+          "short": "fountain"
         },
         {
           "say": "in front of Block C",
-          "note": "Block C"
+          "short": "Block C"
         }
       ],
       "when": [
         {
           "say": "before winter",
-          "note": "before winter"
+          "short": "before winter"
         },
         {
           "say": "tomorrow at ten",
-          "note": "tomorrow at ten"
+          "short": "tomorrow at ten"
         },
         {
           "say": "as soon as the paint dries",
-          "note": "when paint dries"
+          "short": "when paint dries"
         },
         {
           "say": "on the last day of term",
-          "note": "last day"
+          "short": "last day"
         }
       ],
       "after": [
         "Finally art that I understand.",
-        "I have already told my mother. She wants a photo with it.",
+        "I have already told my mother. She wants a picture with it.",
         "I hope they do not name a bench after me. It will be the broken one.",
         "A slide! I would never miss a class again. I would be early to go down."
       ],
@@ -773,73 +773,73 @@
       "who": [
         {
           "say": "Chacha the driver",
-          "note": "Chacha the driver"
+          "short": "Chacha the driver"
         },
         {
           "say": "a new driver with a hat",
-          "note": "driver with hat"
+          "short": "driver with hat"
         },
         {
           "say": "the sports teacher",
-          "note": "sports teacher"
+          "short": "sports teacher"
         },
         {
           "say": "two final-years",
-          "note": "two final-years"
+          "short": "two final-years"
         }
       ],
       "what": [
         {
           "say": "takes a bus to the mountains",
-          "note": "to the mountains"
+          "short": "to the mountains"
         },
         {
           "say": "lets students choose the songs",
-          "note": "song choice"
+          "short": "song choice"
         },
         {
           "say": "drives the long way for the view",
-          "note": "long way round"
+          "short": "long way round"
         },
         {
           "say": "serves tea on the bus",
-          "note": "tea on board"
+          "short": "tea on board"
         }
       ],
       "where": [
         {
           "say": "from gate three",
-          "note": "gate three"
+          "short": "gate three"
         },
         {
           "say": "from the parking",
-          "note": "the parking"
+          "short": "the parking"
         },
         {
           "say": "from behind Block F",
-          "note": "behind F"
+          "short": "behind F"
         },
         {
           "say": "from the sports ground",
-          "note": "sports ground"
+          "short": "sports ground"
         }
       ],
       "when": [
         {
           "say": "at five in the morning",
-          "note": "five a.m."
+          "short": "five a.m."
         },
         {
           "say": "on every full moon",
-          "note": "full moon"
+          "short": "full moon"
         },
         {
           "say": "when class is cancelled",
-          "note": "class cancelled"
+          "short": "class cancelled"
         },
         {
           "say": "on the day after results",
-          "note": "after results"
+          "short": "after results"
         }
       ],
       "after": [
@@ -857,73 +857,73 @@
       "who": [
         {
           "say": "something heavy",
-          "note": "something heavy"
+          "short": "something heavy"
         },
         {
           "say": "a student from 2011",
-          "note": "student of 2011"
+          "short": "student of 2011"
         },
         {
           "say": "a chair with one short leg",
-          "note": "a chair"
+          "short": "a chair"
         },
         {
           "say": "somebody in slippers",
-          "note": "slippers"
+          "short": "slippers"
         }
       ],
       "what": [
         {
           "say": "knocks three times",
-          "note": "three knocks"
+          "short": "three knocks"
         },
         {
           "say": "corrects the whiteboard",
-          "note": "corrects board"
+          "short": "corrects board"
         },
         {
           "say": "switches the fans on",
-          "note": "fans on"
+          "short": "fans on"
         },
         {
           "say": "asks for a pen",
-          "note": "asks for pen"
+          "short": "asks for pen"
         }
       ],
       "where": [
         {
           "say": "on the third floor",
-          "note": "third floor"
+          "short": "third floor"
         },
         {
           "say": "in the empty lab",
-          "note": "empty lab"
+          "short": "empty lab"
         },
         {
           "say": "at the end of the corridor",
-          "note": "end of corridor"
+          "short": "end of corridor"
         },
         {
           "say": "under the last row",
-          "note": "last row"
+          "short": "last row"
         }
       ],
       "when": [
         {
           "say": "when the lights go",
-          "note": "lights out"
+          "short": "lights out"
         },
         {
           "say": "at half past four",
-          "note": "half past four"
+          "short": "half past four"
         },
         {
           "say": "in the quiet week",
-          "note": "quiet week"
+          "short": "quiet week"
         },
         {
           "say": "just before the bell",
-          "note": "before the bell"
+          "short": "before the bell"
         }
       ],
       "after": [
@@ -941,73 +941,73 @@
       "who": [
         {
           "say": "the guard with the moustache",
-          "note": "guard, moustache"
+          "short": "guard, moustache"
         },
         {
           "say": "the man from the workshop",
-          "note": "workshop man"
+          "short": "workshop man"
         },
         {
           "say": "a sleepy sparrow",
-          "note": "a sparrow"
+          "short": "a sparrow"
         },
         {
           "say": "the exam office",
-          "note": "exam office"
+          "short": "exam office"
         }
       ],
       "what": [
         {
           "say": "sets the bell five minutes late",
-          "note": "bell late"
+          "short": "bell late"
         },
         {
           "say": "eats lunch by the wrong clock",
-          "note": "wrong clock"
+          "short": "wrong clock"
         },
         {
           "say": "rings twice for good luck",
-          "note": "rings twice"
+          "short": "rings twice"
         },
         {
           "say": "has lost the only key",
-          "note": "lost the key"
+          "short": "lost the key"
         }
       ],
       "where": [
         {
           "say": "in the tower",
-          "note": "tower"
+          "short": "tower"
         },
         {
           "say": "in the control room",
-          "note": "control room"
+          "short": "control room"
         },
         {
           "say": "at the back gate",
-          "note": "back gate"
+          "short": "back gate"
         },
         {
           "say": "in Block E",
-          "note": "Block E"
+          "short": "Block E"
         }
       ],
       "when": [
         {
           "say": "on cold mornings",
-          "note": "cold mornings"
+          "short": "cold mornings"
         },
         {
           "say": "since the holidays",
-          "note": "since holidays"
+          "short": "since holidays"
         },
         {
           "say": "after his second tea",
-          "note": "after 2nd tea"
+          "short": "after 2nd tea"
         },
         {
           "say": "every other day",
-          "note": "every other day"
+          "short": "every other day"
         }
       ],
       "after": [
@@ -1025,73 +1025,73 @@
       "who": [
         {
           "say": "the ladies from Architecture",
-          "note": "architects"
+          "short": "architects"
         },
         {
           "say": "the robotics club",
-          "note": "robotics club"
+          "short": "robotics club"
         },
         {
           "say": "one very bored engineer",
-          "note": "bored engineer"
+          "short": "bored engineer"
         },
         {
           "say": "the first-years",
-          "note": "first-years"
+          "short": "first-years"
         }
       ],
       "what": [
         {
           "say": "built a boat from chairs",
-          "note": "boat of chairs"
+          "short": "boat of chairs"
         },
         {
           "say": "planted rice",
-          "note": "planted rice"
+          "short": "planted rice"
         },
         {
           "say": "keep a duck",
-          "note": "a duck"
+          "short": "a duck"
         },
         {
           "say": "opened a swimming school",
-          "note": "swim school"
+          "short": "swim school"
         }
       ],
       "where": [
         {
           "say": "in the car park",
-          "note": "car park"
+          "short": "car park"
         },
         {
           "say": "behind the gym",
-          "note": "behind the gym"
+          "short": "behind the gym"
         },
         {
           "say": "on the futsal court",
-          "note": "futsal court"
+          "short": "futsal court"
         },
         {
           "say": "in the lower corridor",
-          "note": "lower corridor"
+          "short": "lower corridor"
         }
       ],
       "when": [
         {
           "say": "after the big rain",
-          "note": "after big rain"
+          "short": "after big rain"
         },
         {
           "say": "on Sunday",
-          "note": "Sunday"
+          "short": "Sunday"
         },
         {
           "say": "for a bet",
-          "note": "for a bet"
+          "short": "for a bet"
         },
         {
           "say": "for three marks",
-          "note": "for 3 marks"
+          "short": "for 3 marks"
         }
       ],
       "after": [
@@ -1109,73 +1109,73 @@
       "who": [
         {
           "say": "a girl with the best marks",
-          "note": "top girl"
+          "short": "top girl"
         },
         {
           "say": "a boy who never studied",
-          "note": "boy, no study"
+          "short": "boy, no study"
         },
         {
           "say": "a teacher as a student",
-          "note": "teacher, long ago"
+          "short": "teacher, long ago"
         },
         {
           "say": "a cricketer",
-          "note": "a cricketer"
+          "short": "a cricketer"
         }
       ],
       "what": [
         {
           "say": "sat on the lucky chair",
-          "note": "lucky chair"
+          "short": "lucky chair"
         },
         {
           "say": "left all the answers under a chair",
-          "note": "answers under it"
+          "short": "answers under it"
         },
         {
           "say": "carved a formula into a chair",
-          "note": "carved formula"
+          "short": "carved formula"
         },
         {
           "say": "fell asleep on a chair and passed",
-          "note": "slept and passed"
+          "short": "slept and passed"
         }
       ],
       "where": [
         {
           "say": "in room CS-1",
-          "note": "room CS-1"
+          "short": "room CS-1"
         },
         {
           "say": "in the library corner",
-          "note": "library corner"
+          "short": "library corner"
         },
         {
           "say": "in the seminar hall",
-          "note": "seminar hall"
+          "short": "seminar hall"
         },
         {
           "say": "in the old store",
-          "note": "old store"
+          "short": "old store"
         }
       ],
       "when": [
         {
           "say": "in the last finals",
-          "note": "last finals"
+          "short": "last finals"
         },
         {
           "say": "ten years ago",
-          "note": "ten years ago"
+          "short": "ten years ago"
         },
         {
           "say": "on a Friday",
-          "note": "a Friday"
+          "short": "a Friday"
         },
         {
           "say": "with a fever",
-          "note": "with a fever"
+          "short": "with a fever"
         }
       ],
       "after": [

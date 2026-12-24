@@ -422,7 +422,7 @@
           "with": "ayesha",
           "lines": [
             "Question four. Say nothing. Eat this. Now you may say something about question four.",
-            "I decided it is gone. It lives in the past now, with my school photos."
+            "I decided it is gone. It lives in the past now, with my school pictures."
           ],
           "ask": {
             "text": "The sky over the lawn turns the colour of the chai.",
@@ -552,7 +552,7 @@
             "At two you feel like a genius. At four you discover what you wrote at two."
           ],
           "ask": {
-            "text": "03:40 on the phone. Bilal has sent you a photo of his ceiling.",
+            "text": "03:40 on the phone. Bilal has sent you a picture of his ceiling.",
             "options": [
               {
                 "text": "Go on to the last chapter",
@@ -1155,8 +1155,8 @@
     {
       "id": "asleep",
       "title": "Zzz",
-      "text": "You sit down, say \"finally\", and are asleep before the cup arrives. There is a photo: five friends, one kettle, and you with your cheek on the table and a sugar packet on your nose. It is the best photo of the year.",
-      "summary": "Slept through the party. There is a photo"
+      "text": "You sit down, say \"finally\", and are asleep before the cup arrives. There is a picture: five friends, one kettle, and you with your cheek on the table and a sugar packet on your nose. It is the best picture of the year.",
+      "summary": "Slept through the party. There is a picture"
     },
     {
       "id": "steady",

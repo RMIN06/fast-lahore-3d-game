@@ -40,7 +40,7 @@ export const farewellSchema = z.strictObject({
       }),
     )
     .length(5),
-  photo: z.strictObject({ count: text, caption: text, look: line, text }),
+  picture: z.strictObject({ count: text, caption: text, look: line, text }),
   end: z.strictObject({
     goal: text,
     place: placeSchema,

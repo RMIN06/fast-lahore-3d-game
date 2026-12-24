@@ -158,15 +158,11 @@ class Show {
       () => {
         s.at(data.scene.day, parseTime(data.scene.time));
         this.build();
-        s.put(beside(this.desk.at, this.desk.yaw, 0.1, -2), this.desk.at);
+        s.put(beside(this.desk.at, this.desk.yaw, 0.1, -1.1), this.desk.at);
         this.meters();
       },
     );
     s.kicker = 'F Block cafe';
-    const seat = beside(this.desk.at, this.desk.yaw, 0.1, -0.8);
-    yield* s.go({ position: seat, label: '' }, 'Stand at the microphone', {
-      near: 1.1,
-    });
     s.goal = '';
     for (const line of data.intro) yield* s.say(zara, line);
     s.still = true;

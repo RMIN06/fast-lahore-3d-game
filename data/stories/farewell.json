@@ -35,7 +35,7 @@
   "begin": [
     [
       "hira",
-      "There you are. I made a plan. Five places, one photo, no crying. The crying is in pencil."
+      "There you are. I made a plan. Five places, one picture, no crying. The crying is in pencil."
     ],
     [
       "ali",
@@ -261,7 +261,7 @@
       "lines": [
         [
           "hira",
-          "Last box on my plan: the photo. I have wanted one with all four of us for years. In every picture somebody is missing, because somebody has to hold the phone."
+          "Last box on my plan: the picture. I have wanted one with all four of us for years. In every picture somebody is missing, because somebody has to hold the phone."
         ],
         ["ali", "So who holds it today?"],
         ["hira", "That wall. I have thought about this wall for weeks."]
@@ -276,7 +276,7 @@
               "ali",
               "Chin up. Stomach in. No, more in. I cannot breathe. TAKE IT."
             ],
-            "keep": "In the photo all of you stand very straight, and Ali is not breathing."
+            "keep": "In the picture all of you stand very straight, and Ali is not breathing."
           },
           {
             "text": "Everybody looks at somebody else",
@@ -284,18 +284,18 @@
               "usman",
               "At whom? Not all at me, please. …All right. All at me."
             ],
-            "keep": "In the photo nobody looks at the camera. You look at each other."
+            "keep": "In the picture nobody looks at the camera. You look at each other."
           },
           {
             "text": "No pose. Just wait and see what it catches",
             "reply": ["hira", "No plan? No PLAN? …All right. For once."],
-            "keep": "In the photo you are all in the middle of a laugh, and nobody remembers what was so funny."
+            "keep": "In the picture you are all in the middle of a laugh, and nobody remembers what was so funny."
           }
         ]
       }
     }
   ],
-  "photo": {
+  "picture": {
     "count": "Nobody move!",
     "caption": "The last day",
     "look": ["hira", "Oh. All four. Look, all four."],
@@ -313,7 +313,7 @@
       ["ali", "Chacha! After all these years?"],
       [
         "rafiq",
-        "For the last time I am allowed to ask. Let me. …Hm. This photo is terrible. You were children."
+        "For the last time I am allowed to ask. Let me. …Hm. This picture is terrible. You were children."
       ],
       [
         "rafiq",
@@ -363,6 +363,6 @@
         "text": "{ground} {end} The lamp in the library still blinks. Somebody new is getting used to it."
       }
     ],
-    "summary": "The last day: four friends, one photo"
+    "summary": "The last day: four friends, one picture"
   }
 }

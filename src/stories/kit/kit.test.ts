@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { stripNotes } from '../../../scripts/strip-notes';
 import { afterEach, describe, expect, test } from 'vitest';
 import { gameClock, heldTime } from '../../state/clock-store';
 import {
@@ -86,6 +88,13 @@ describe('places and offers', () => {
     expect(isClear(p, 0.3)).toBe(true);
     expect(Math.hypot(p[0] - at[0], p[2] - at[2])).toBeGreaterThan(1.4);
     expect(p[1]).toBeCloseTo(groundAt(p[0], p[2], at[1]));
+  });
+
+  test('no text gets lost in the build, which empties notes', () => {
+    for (const file of readdirSync('data/stories')) {
+      const text = readFileSync(`data/stories/${file}`, 'utf8');
+      expect(JSON.parse(stripNotes(text)), file).toEqual(JSON.parse(text));
+    }
   });
 
   test('no story takes place where people pray', () => {

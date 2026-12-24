@@ -64,7 +64,7 @@ class Hunt {
         const t = this.teller(id);
         return [
           this.name(id),
-          ...DETAILS.map((d, i) => rumour[d][t.version[i]!]!.note),
+          ...DETAILS.map((d, i) => rumour[d][t.version[i]!]!.short),
           this.name(t.source),
         ];
       }),
