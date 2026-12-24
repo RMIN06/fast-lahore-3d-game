@@ -78,7 +78,8 @@ back = -(facing - fingers * np.dot(facing, fingers))
 back = back / np.linalg.norm(back)
 hand = np.stack([fingers, np.cross(back, fingers), back], 1)
 arm_ik(phone, "r", chest + np.array([-0.11, -0.27, -0.03]) + sway, np.array([-0.45, 0.3, -0.85]), hand)
-finger_pose(phone, "r", (28, 32, 22), (18, 25, 0))
+# finger_pose counts away from the palm: nearly straight fingers lie against the back of the phone.
+finger_pose(phone, "r", (12, 6, 2), (18, 25, 0))
 tap = np.clip(np.sin(np.linspace(0, 2 * np.pi * 9, n)), 0, 1) * np.radians(6)
 for j in (2, 3):
     b = I[f"thumb_0{j}_r"]
