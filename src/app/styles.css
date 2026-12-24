@@ -47,6 +47,10 @@ main.behind {
   visibility: hidden;
   pointer-events: none;
 }
+/* In the game nothing scrolls but lists, also when the window is very low. */
+html:has(main canvas) {
+  overflow: hidden;
+}
 h1,
 h2,
 h3 {

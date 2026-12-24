@@ -236,6 +236,7 @@ test('walking, turning, menus, the phone and talks', async ({ page }) => {
       await expect(start).toBeInViewport();
       const list = phone.locator('.phone__app');
       const before = await list.evaluate((el) => el.scrollTop);
+      expect(before).toBeLessThan(700); // near the top, not at the end
       await press(page, 'ArrowDown', 'ArrowDown', 'ArrowDown');
       expect(await list.evaluate((el) => el.scrollTop)).toBeGreaterThan(before);
       await page.screenshot({ path: 'test-results/controls-tasks.png' });

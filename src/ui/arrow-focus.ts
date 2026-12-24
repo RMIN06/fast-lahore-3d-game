@@ -273,6 +273,21 @@ function go(
     return true;
   }
   if (!vertical) return false;
+  // Into a list that way whose buttons are all out of sight: at the nearest one.
+  const hidden = others
+    .filter((el) => {
+      const list = scrollerOf(el, panel);
+      return (
+        list &&
+        list !== view &&
+        nextBox(from, [list.getBoundingClientRect()], direction) === 0
+      );
+    })
+    .sort((a, b) => away(a, panel) - away(b, panel))[0];
+  if (hidden) {
+    focus(hidden, panel);
+    return true;
+  }
   if (scrollers.some(scroll)) return true;
   // At the end it goes round, but not while the key is held down.
   if (repeat) return false;
@@ -298,6 +313,13 @@ const inSight = (el: HTMLElement, panel: HTMLElement) => {
     !view || shows(el.getBoundingClientRect(), view.getBoundingClientRect())
   );
 };
+
+/** How far an element is out of the visible part of its list (px). */
+function away(el: HTMLElement, panel: HTMLElement): number {
+  const box = el.getBoundingClientRect(),
+    page = scrollerOf(el, panel)!.getBoundingClientRect();
+  return Math.max(0, box.bottom - page.bottom, page.top - box.top);
+}
 
 /** Further out of sight than half a page: text in between would be skipped. */
 function far(el: HTMLElement, view: Element, direction: Direction): boolean {
