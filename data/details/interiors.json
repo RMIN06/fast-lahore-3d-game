@@ -156,6 +156,35 @@
       }
     }
   },
+  "terraces": {
+    "F": {
+      "note": "Open covered terraces on the two upper floors, after the owner's videos of 24 December (stairs upwards, faculty offices) and photo set3-24: tiles in grey and beige, low wall with a steel rail, fan palms in red pots. Metres: x along the balcony side from its north-east corner, y into the building. Sizes follow the balconies of the block model and are judged by eye, never measured; in the videos the stairs end on the terrace itself, here the hall opens onto it (OPEN_QUESTIONS #67).",
+      "confidence": "estimated",
+      "floors": ["1", "2"],
+      "storey": 3.6,
+      "edge": [
+        [134.37314315965796, 149.9452588142932],
+        [106.57268026480538, 155.41378536726054]
+      ],
+      "recess": [18.09, 27.64],
+      "back": 0.85,
+      "height": 2.95,
+      "balcony": [
+        [16.45, 28.58],
+        [16.6, 28.58]
+      ],
+      "out": 1.75,
+      "parapet": 1.47,
+      "door": 20.84,
+      "width": 2.5,
+      "columns": [18.34, 22.87, 27.39],
+      "column": [0.5, 0.4],
+      "pots": [
+        [18.5, 0.1],
+        [27.2, 0.1]
+      ]
+    }
+  },
   "floors": {
     "cream_inlay": {
       "type": "tile",

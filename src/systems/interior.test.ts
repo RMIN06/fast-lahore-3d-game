@@ -481,7 +481,9 @@ describe('generated interiors (all blocks)', () => {
       if (prism.kind !== 'prism') throw new Error('expected a prism');
       // Heights of the facade panels right at the door.
       const { vertices, indices } = prismSides(prism);
-      expect(prism.openings).toHaveLength(layout.doors.length);
+      expect(prism.openings).toHaveLength(
+        layout.doors.length + layout.terraces.length,
+      );
       for (const door of layout.doors) {
         const [x, z] = door.position;
         const spans: [number, number][] = [];

@@ -83,9 +83,9 @@ def steel_grid(w, pts, z0, y, xs, zs, col=("frame", 1.0), t=0.03):
 OPEN, OPEN_H = 1.25, 2.65   # half width and height of every walk-through door
 
 
-def open_doorway(w, F, y, wood=False, out=False):
+def open_doorway(w, F, y, wood=False, out=False, dark="doorway"):
     """A real opening: two leaves folded inwards against the sides and a dark box behind it.
-    The box has its own material (`doorway`) so the game can hide it while the interior is shown.
+    The box has its own material (`doorway`, upstairs `doorway_up`) so the game can hide it while the interior is shown.
     `out`: the leaves stand folded back flat on the outside, where the passage behind is too short for them."""
     for s in (-1, 1):
         if out:
@@ -98,9 +98,9 @@ def open_doorway(w, F, y, wood=False, out=False):
         w.box("window", *sorted((s * (OPEN + 0.03), s * (OPEN + 0.12))), y - 0.05, y + 0.1, F, F + OPEN_H + 0.09, skip="KB")
     w.box("window", -OPEN - 0.03, OPEN + 0.03, y - 0.05, y + 0.1, F + OPEN_H, F + OPEN_H + 0.09, skip="KLR")
     q, d, h = 1.7, y + 1.6, F + 3.1
-    w.front("doorway", -q, q, F - 0.03, h, d)
-    w.side("doorway", -q, y, d, F - 0.03, h, 1); w.side("doorway", q, y, d, F - 0.03, h, -1)
-    w.flat("doorway", -q, q, y, d, h, -1); w.flat("doorway", -q, q, y, d, F - 0.01, 1)
+    w.front(dark, -q, q, F - 0.03, h, d)
+    w.side(dark, -q, y, d, F - 0.03, h, 1); w.side(dark, q, y, d, F - 0.03, h, -1)
+    w.flat(dark, -q, q, y, d, h, -1); w.flat(dark, -q, q, y, d, F - 0.01, 1)
 
 
 def pier_solids(w, spans, h=4.0):
@@ -729,9 +729,9 @@ def modern_wall(w, st, plan, side):
         x += W
 
 
-def backing(w, st, x0, x1, z0=0.0):
+def backing(w, st, x0, x1, z0=0.0, z1=None):
     """Sheet behind everything, so hairline cracks between the wall parts never show the sky."""
-    w.front("paint", x0, x1, z0, st["top"] - 0.6, 0.95, CREAM)
+    w.front("paint", x0, x1, z0, z1 or st["top"] - 0.6, 0.95, CREAM)
 
 
 def corner_panel(w, st, x0, x1, side):
@@ -756,9 +756,28 @@ def corbel(w, x, z, y):
         w.box("paint", x - 0.19, x + 0.19, y - d, y, z - 0.21 * i - h, z - 0.21 * i, tint("cream_f", 0.86), skip="KT")
 
 
+def terrace_floor(w, ends, inner, out, yb, deep, f):
+    """Pale beige slabs between grey bands, over the balcony and the recess behind it."""
+    (p, q), (a, b), y = ends, inner, OUTER
+    z = f + 0.004
+    for x0, x1, y0, y1 in ((p, q, out, y), (a, b, y, deep)):
+        w.flat("paint", x0, x1, y0, y1, z, 1, tint("band_f"))
+    band, pitch = 0.24, 1.3
+    n = round((q - p) / pitch)
+    side = (q - p) / n
+    for y0, y1 in ((out + 0.1, out + 1.2), (out + 1.2 + band, deep - 0.12)):
+        for i in range(n):
+            x0, x1 = p + side * i + band / 2, p + side * (i + 1) - band / 2
+            if y1 > y:
+                x0, x1 = max(x0, a + 0.05), min(x1, b - 0.05)
+            if x1 - x0 > 0.15:
+                w.flat("paint", x0, x1, y0, y1, z + 0.003, 1, tint("tile_f", (1.0, 0.95, 1.03)[i % 3]))
+
+
 def balcony_centre(w, st, x0, x1, F):
     """The middle of the balcony side: two stacked balconies, a strip window above and windows on the terrace."""
-    y, S, top, mid = OUTER, st["storey"], st["top"], (x0 + x1) / 2
+    T = details("interiors")["terraces"]["F"]      # the same numbers the player walks on (src/systems/terrace.ts)
+    y, S, top, mid = OUTER, T["storey"], st["top"], (x0 + x1) / 2
     pts = stepped(w, "paint", frame_of(x0 + 0.35, x1 - 0.35, st["wall"] - 0.1), st["plinth"], y, 0.17, 0.1, 0.05, 2, CREAM, SHADE, 0.0, st["bands"])
     w.front("paint", x0, x0 + 0.35, st["plinth"], top, y, CREAM); w.front("paint", x1 - 0.35, x1, st["plinth"], top, y, CREAM)
     w.front("paint", x0 + 0.35, x1 - 0.35, st["wall"] - 0.1, top, y, CREAM)
@@ -777,24 +796,44 @@ def balcony_centre(w, st, x0, x1, F):
         rail(w, [(h[0], yb + 0.06, h[2] - 0.05), (h[1], yb + 0.06, h[2] - 0.05)], 0.5, 1.75, 2)
     for z in st["bands"][:1]:
         teal(w, a, low[0][0], z, yb); teal(w, low[0][1], low[1][0], z, yb); teal(w, low[1][1], b, z, yb)
-    # Two open storeys behind the balconies.
-    deep = 0.85
-    for f, head in ((f1, f1 + 3.05), (f2, f2 + 2.95)):
+    # Two open storeys behind the balconies: terraces one can walk out on.
+    deep, high, door = T["back"], T["height"], T["door"]
+    assert math.dist((a, b), T["recess"]) < 0.05, (a, b)
+    for f, ends in zip((f1, f2), T["balcony"]):
+        head = f + high
         hollow(w, a, b, f, head, yb, deep)
-        w.front("paint", a, b, f, f + 0.25, deep - 0.01, CREAM); box_glass(w, a + 0.5, b - 0.5, f + 0.05, head - 0.35, deep - 0.02, 8, 1)
-        w.front("paint", a, b, head - 0.35, head, deep - 0.01, SHADE)
-        for x in (a + 0.25, mid, b - 0.25):
-            w.box("paint", x - 0.25, x + 0.25, deep - 0.4, deep, f, head, tint("cream_f", 0.9), skip="KTB")
-    w.front("paint", a, b, f1 + 3.05, f2, yb, CREAM)
-    z2, z3 = f2 + 2.95, st["wall"] - 0.4
+        g0, g1 = door - OPEN - 0.12, door + OPEN + 0.12
+        for s0, s1 in ((a, g0), (g1, b)):          # cream wall, brown below, a tall window right of the door
+            wide = s1 - s0 > 3
+            glass = [(s0 + 0.35, s1 - 0.6, f + 0.25, head - 0.35)] if wide else []
+            holed(w, "paint", s0, s1, f + 1.05, head, deep - 0.01, glass, CREAM); holed(w, "paint", s0, s1, f, f + 1.05, deep - 0.01, glass, tint("brown_f"))
+            for h in glass:
+                box_glass(w, *h, deep - 0.005, 5, 1)
+        w.front("paint", g0, g1, f + OPEN_H + 0.09, head, deep - 0.01, CREAM)
+        open_doorway(w.at(door), f, deep - 0.01, dark="doorway_up")
+        for s, x in ((1, a + 0.004), (-1, b - 0.004)):
+            w.side("paint", x, yb, deep, f, f + 1.05, s, tint("brown_f", 0.8))
+        cw, cd = T["column"]
+        for x in T["columns"]:
+            w.box("paint", x - cw / 2, x + cw / 2, deep - cd, deep, f + 1.05, head, tint("cream_f", 0.9), skip="KTB")
+            w.box("paint", x - cw / 2, x + cw / 2, deep - cd, deep, f, f + 1.05, tint("brown_f", 0.9), skip="KTB")
+        terrace_floor(w, ends, (a, b), -T["out"], yb, deep, f)
+        for x, q in T["pots"]:
+            p = w.at(x, q, f)
+            lathe(p, "paint", [(0.12, 0), (0.17, 0.26), (0.2, 0.27), (0.2, 0.33), (0.15, 0.33), (0.0, 0.3)], 10, tint("maroon_f", 1.7), smooth_group())
+            x_, z_ = p.world(0, 0)
+            MAN["plants"].append({"kind": "ladypalm", "x": round(x_, 2), "z": round(z_, 2), "y": round(f + 0.28, 2), "s": 0.62})
+        for x in (a + 2.2, b - 2.2):               # flat round lamps under the ceiling
+            lathe(w.at(x, -0.6, head - 0.05), "paint", [(0.0, 0), (0.13, 0.01), (0.15, 0.05)], 10, tint("white"), smooth_group())
+    w.front("paint", a, b, f1 + high, f2, yb, CREAM)
+    z2, z3 = f2 + high, st["wall"] - 0.4
     s0, s1 = z3 - 2.35, pts[1][1] - 0.1
     holed(w, "paint", a, b, z2, pts[1][1], yb, [(a + 0.12, b - 0.12, s0, s1)], CREAM)
     hollow(w, a + 0.12, b - 0.12, s0, s1, yb, yb + 0.15); box_glass(w, a + 0.12, b - 0.12, s0, s1, yb + 0.15, 12, 1)
-    for f, wide in ((f1, 0.95), (f2, 0.8)):
-        p, q, out, lo, hi = x0 - wide, x1 + 0.25, -1.75, f - 0.38, f + 0.62
+    for f, (p, q) in zip((f1, f2), T["balcony"]):
+        out, lo, hi = -T["out"], f - 0.38, f + 0.62
         w.box("paint", p, q, out, y, lo, hi, CREAM, skip="B"); w.flat("paint", p, q, out, yb, lo, -1, SOFFIT)
-        w.flat("paint", p, q, y, yb, hi - 0.6, 1, CREAM)
-        for x in (x0 - wide + 0.35, mid, x1 - 0.1):
+        for x in (p + 0.35, mid, x1 - 0.1):
             corbel(w, x, lo, y)
         rail(w, [(p + 0.08, y, hi), (p + 0.08, out + 0.08, hi), (q - 0.08, out + 0.08, hi), (q - 0.08, y, hi)], 0.85, 1.3, 5)
 
@@ -835,7 +874,13 @@ def balcony_side(block, st):
     for s, x in ((w, left - 0.38), (v, 2 * b + 0.42)):
         block_sign(s, x, F + 2.35, OUTER, block["sign"])
         camera_notice(s, x, F + 2.8, OUTER)
-    backing(w, st, 0, c - 2.6); backing(w, st, c + 2.6, L); backing(w, st, c - 2.6, c + 2.6, F + 3.4)
+    # Open at the doors to the terraces, too.
+    T = details("interiors")["terraces"]["F"]
+    d0, d1, low = T["door"] - OPEN - 0.1, T["door"] + OPEN + 0.1, 0.0
+    backing(w, st, 0, c - 2.6); backing(w, st, c - 2.6, c + 2.6, F + 3.4); backing(w, st, c + 2.6, d0); backing(w, st, d1, L)
+    for f in (F + T["storey"], F + 2 * T["storey"]):
+        backing(w, st, d0, d1, low, f); low = f + OPEN_H + 0.05
+    backing(w, st, d0, d1, low)
     backing(v, st, o + 2.6, K); backing(v, st, 0, o + 2.6, F + 3.4)
     terrace(w, v, block, st)
 
@@ -1141,7 +1186,8 @@ def far_modern(block, st):
                 glass(w, c - 5.3, c - 4.0, z - 1.05, z + 1.1)
             a, b = d["centre"] + 0.8, L - 0.8
             glass(w, a, b, wall - 2.7, wall - 0.4)
-            for f in (F + st["storey"], F + 2 * st["storey"]):
+            for k in (1, 2):
+                f = F + k * details("interiors")["terraces"]["F"]["storey"]
                 glass(w, a + 0.4, b - 0.4, f + 0.62, f + 2.7); w.box("paint", a - 1.5, b + 0.9, -1.75, -0.3, f - 0.38, f + 0.62, CREAM, skip="K")
             glass(w, a + 0.4, a + 3.9, F + 0.75, F + 3.05); glass(w, b - 3.9, b - 0.4, F + 0.75, F + 3.05)
             t = block["terrace"]

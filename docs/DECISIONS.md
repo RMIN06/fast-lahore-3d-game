@@ -429,6 +429,7 @@
 - **A lab with `capacity` in `data/campus.json` gets exactly that many computers**, half on each side of a 1.2 m walkway, on 0.78 m desks (`lab_desk`). Other labs stay as they were.
 - **Glass fronts have a look** (`front` in `data/details/interiors.json`): `glazing`, `counter` (book shop) and `frosted` (offices of F). `glassDoors` says which leaves go with them.
 - **Tall windows of F's upper halls begin at 1.05 m**, above the brown strip, as in the videos; not down to the floor.
+- **The terraces of F are outdoors.** Who stands on one is outside: the whole facade is drawn, and the hall is seen through its open door. `terraces` in `data/details/interiors.json` holds the measures for the block model, the colliders and the rules; `src/systems/terrace.ts` explains the fields. The way out is a passage from the hall, as at the entrances.
 - **Plain colours outside share one mesh per part** (`src/realism/plain.ts`, material `plain`): the picture stays the same, with about 20 draw calls less. Meshes that a game takes pieces out of (`ALONE` there) keep their own.
 - **From a room, blocks further than about 70 to 80 m away use their light model**, 35 m nearer than outdoors.
 - **The light models of all blocks are drawn as one mesh per material** (`src/realism/far-blocks.ts`); which of them show is a matter of the index. Six draw calls instead of up to 28.

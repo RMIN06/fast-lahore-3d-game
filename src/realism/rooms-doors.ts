@@ -71,18 +71,19 @@ export const glassDoors = (
 };
 
 /**
- * Halls that show right now; written by Interiors, read by Fixtures. `version` goes up on every change.
+ * Halls that show right now, each with the floor one looks into: '' = the ground floor,
+ * else "building:floor" (from a terrace). Written by Interiors, read by Fixtures. `version` goes up on every change.
  * `light` = share of their light that reaches the viewer's eye (seenFromOutside), a uniform of what stands in them.
  */
 export const halls = {
-  seen: new Set<string>(),
+  seen: new Map<string, string>(),
   version: 0,
   light: { value: 1 },
 };
 
-export function setHallSeen(id: string, seen: boolean): void {
-  if (halls.seen.has(id) === seen) return;
-  if (seen) halls.seen.add(id);
+export function setHallSeen(id: string, seen: boolean, floor = ''): void {
+  if (halls.seen.get(id) === (seen ? floor : undefined)) return;
+  if (seen) halls.seen.set(id, floor);
   else halls.seen.delete(id);
   halls.version += 1;
 }

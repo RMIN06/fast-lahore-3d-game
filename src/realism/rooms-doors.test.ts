@@ -46,6 +46,10 @@ test('the version only goes up when something changes', () => {
   setHallSeen('Z', true);
   setHallSeen('Z', true);
   expect(halls.version).toBe(before + 1);
+  // From a terrace one looks into another floor.
+  setHallSeen('Z', true, 'Z:1');
+  expect(halls.seen.get('Z')).toBe('Z:1');
+  expect(halls.version).toBe(before + 2);
   setHallSeen('Z', false);
   expect(halls.seen.has('Z')).toBe(false);
 });

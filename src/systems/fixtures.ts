@@ -1571,6 +1571,9 @@ function passages(
     (corner && inRect(corner, u, v, pad + 1)) ||
     (floor.level === 0 &&
       doors.some((d) => inRect(d.vestibule, u, v, pad + 0.5))) ||
+    layout.terraces.some(
+      (t) => t.floorId === floor.floorId && inRect(t.passage, u, v, pad + 0.5),
+    ) ||
     layout.voids.some(
       (o) => o.floorId === floor.floorId && inRect(o.rect, u, v, pad + 0.1),
     );

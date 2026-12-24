@@ -1,12 +1,13 @@
 import { Material, Mesh, MeshBasicMaterial, Vector3 } from 'three';
 import type { BufferGeometry, Object3D } from 'three';
+import { ofTerrace } from '../systems/terrace';
 import { toLocal } from '../systems/interior';
 import type { InteriorLayout, Rect } from '../systems/interior';
 
 // A block seen from inside: its own walls and roof must not stand in the view, but
 // what is built onto it outside (porches, arcades, winding stairs) belongs to the
 // view through the doors and windows, and must not jump up when one steps out. So do
-// wings without rooms of their own.
+// terraces in the facade and wings without rooms of their own.
 
 type Point = readonly [number, number];
 
@@ -26,7 +27,7 @@ const OUT = 0.35,
 
 /** What the rooms of a block take up, and its outline on the ground. */
 export interface Shape {
-  layout: Pick<InteriorLayout, 'frame' | 'interior' | 'doors'>;
+  layout: Pick<InteriorLayout, 'frame' | 'interior' | 'doors' | 'terraces'>;
   outline: readonly Point[];
 }
 
@@ -71,7 +72,9 @@ export function splitShell(mesh: Mesh, { layout, outline }: Shape): number {
     /** Of each corner: metres from the outline, the rooms and the nearest entrance hall. */
     const walls = new Float32Array(position.count),
       rooms = new Float32Array(position.count),
-      halls = new Float32Array(position.count);
+      halls = new Float32Array(position.count),
+      /** Which terrace, counted from 1; 0 = none. */
+      terrace = new Uint8Array(position.count);
     for (let i = 0; i < position.count; i += 1) {
       p.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
       const [u, v] = toLocal(layout.frame, [p.x, p.z]);
@@ -81,6 +84,8 @@ export function splitShell(mesh: Mesh, { layout, outline }: Shape): number {
       for (const d of layout.doors)
         hall = Math.min(hall, outsideRect(d.vestibule, u, v));
       halls[i] = hall;
+      terrace[i] =
+        layout.terraces.findIndex((t) => ofTerrace(t, p.x, p.y, p.z)) + 1;
     }
     const old = index.array.slice(),
       { length } = old;
@@ -94,7 +99,11 @@ export function splitShell(mesh: Mesh, { layout, outline }: Shape): number {
         most = (of: Float32Array) => Math.max(of[a]!, of[b]!, of[c]!);
       const builtOn = most(walls) > OUT && least(walls) > -INTO,
         wing = most(rooms) > WING && least(rooms) > 0.2 && least(halls) > -0.05;
-      const outside = builtOn || wing;
+      const open =
+        terrace[a]! > 0 &&
+        terrace[a] === terrace[b] &&
+        terrace[a] === terrace[c];
+      const outside = builtOn || wing || open;
       const to = outside ? count : (behind -= 3);
       if (outside) count += 3;
       index.array[to] = a;
@@ -116,8 +125,11 @@ function shellOf(block: Object3D): Mesh[] {
   const found: Mesh[] = [];
   block.updateMatrixWorld();
   block.traverse((o) => {
-    // Interiors hides the dark box behind an open door by this name.
-    if (o instanceof Mesh && (o.material as Material).name !== 'doorway')
+    // Interiors hides the dark boxes behind open doors by this name.
+    if (
+      o instanceof Mesh &&
+      !(o.material as Material).name.startsWith('doorway')
+    )
       found.push(o);
   });
   return found;

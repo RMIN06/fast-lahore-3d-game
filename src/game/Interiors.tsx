@@ -22,6 +22,7 @@ import {
 } from '../world/interior-meshes';
 import { floorAt, insideInterior, roomAt } from '../systems/interior';
 import type { InteriorLayout } from '../systems/interior';
+import { onTerrace } from '../systems/terrace';
 import { roomLevels, seenFromOutside } from '../realism/rooms-light';
 import type { Levels } from '../realism/rooms-light';
 import { roomUniforms, setRoomLevels } from '../realism/rooms-materials';
@@ -192,6 +193,15 @@ function openDoors(scene: Object3D, loaded: readonly string[]): void {
     });
 }
 
+/** The same for the doors to the terraces: open for somebody on one of them or inside. */
+function openUpstairs(scene: Object3D, building: string): void {
+  for (const id of INTERIOR_BLOCKS)
+    scene.getObjectByName(`part:block-${id}`)?.traverse((o) => {
+      if (o instanceof Mesh && (o.material as Material).name === 'doorway_up')
+        o.visible = id !== building;
+    });
+}
+
 /** Soft shadows on the floor under the player and the nearest people. */
 function placeFeet(x: number, y: number, z: number): void {
   const feet = roomUniforms.uFeet.value;
@@ -241,6 +251,7 @@ export function Interiors() {
     levels: undefined as Levels | undefined,
     seen: 1,
     cut: '',
+    upstairs: '',
   });
 
   useEffect(() => () => doorways.dispose(), [doorways]);
@@ -278,7 +289,10 @@ export function Interiors() {
   useEffect(() => {
     if (!worldReady) return;
     const loaded = confidence ? [] : active;
-    const frame = requestAnimationFrame(() => openDoors(scene, loaded));
+    const frame = requestAnimationFrame(() => {
+      openDoors(scene, loaded);
+      openUpstairs(scene, state.current.upstairs);
+    });
     return () => cancelAnimationFrame(frame);
   }, [worldReady, joined, active, confidence, scene]);
 
@@ -303,7 +317,8 @@ export function Interiors() {
       toDoor = Infinity,
       // The block whose rooms are seen; of several, the one with the nearest door.
       open: InteriorLayout | undefined,
-      openAt = Infinity;
+      openAt = Infinity,
+      upstairs = '';
     sight.view.setFromProjectionMatrix(
       sight.lens.multiplyMatrices(
         camera.projectionMatrix,
@@ -320,16 +335,35 @@ export function Interiors() {
       let near = inside ? -1 : Infinity;
       for (const { position: p } of l.doors)
         near = Math.min(near, Math.hypot(eye.x - p[0], eye.z - p[1]));
+      // The camera may hang a little outside the rail.
+      const terrace = inside
+        ? undefined
+        : l.terraces.find((t) => onTerrace(t, eye.x, eye.y, eye.z, 3));
+      if (terrace) {
+        const { position: p } = terrace;
+        near = Math.min(near, Math.hypot(eye.x - p[0], eye.z - p[1]));
+      }
+      if (inside || terrace) upstairs = l.buildingId;
       if (!inside) toDoor = Math.min(toDoor, near);
-      view.update(eye, inside);
+      view.update(eye, inside || Boolean(terrace));
       const seen =
-        inside || seesHall(sight.doors.get(l.buildingId)!, eye, sight.view);
+        inside ||
+        Boolean(terrace) ||
+        seesHall(sight.doors.get(l.buildingId)!, eye, sight.view);
       view.group.visible = seen;
-      setHallSeen(l.buildingId, seen);
+      setHallSeen(
+        l.buildingId,
+        seen,
+        terrace && `${l.buildingId}:${terrace.floorId}`,
+      );
       if (seen && near < openAt) {
         open = l;
         openAt = near;
       }
+    }
+    if (upstairs !== s.upstairs) {
+      s.upstairs = upstairs;
+      openUpstairs(scene, upstairs);
     }
     const cut = open ? `${open.buildingId} ${openAt < 0}` : '';
     if (cut !== s.cut) {

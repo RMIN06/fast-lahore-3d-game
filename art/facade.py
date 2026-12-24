@@ -38,7 +38,8 @@ PAINT = {k: lin(v) for k, v in {
     "navy": "1a1a70", "yellow": "e6c61c", "pipe": "8a4033", "pvc": "c9c8c2", "rail": "5b251c", "roof": "b7ada0", "concrete": "a9a49a",
     "sand": "b5654e", "tank": "e2e5e6", "tankblue": "2c5a94", "inlay": "2c3338", "coping": "8e5a48", "frame": "2a2522",
     "pink": "bd7f6c", "lintel": "c79a85",
-    "cream_f": "e1cca7", "plaster_f": "ac9a7d", "teal_f": "1d5350", "skirt_f": "26221f", "maroon_f": "5a2a26"}.items()}   # *_f: block F only
+    "cream_f": "e1cca7", "plaster_f": "ac9a7d", "teal_f": "1d5350", "skirt_f": "26221f", "maroon_f": "5a2a26",
+    "brown_f": "5c3a2b", "band_f": "77726a", "tile_f": "b3a58d"}.items()}   # *_f: block F only
 SPEC["brick_f"] = SPEC["block_brick"]                        # orange-red brick of block F, see finish_modern
 SPEC["wall_f"] = (None, 1, (0.8, 0.68, 0.48), 0.85, 0.0)     # painted plaster of block F
 SPEC["steel_f"] = (None, 1, (0.6, 0.6, 0.6), 0.3, 1.0)       # its polished handrails

@@ -25,6 +25,7 @@ const shape: Shape = {
     doors: [
       { vestibule: { u0: 4, u1: 6, v0: 9.5, v1: 10 } } as never,
     ] as Shape['layout']['doors'],
+    terraces: [],
   },
 };
 const box = (w: number, d: number, x: number, z: number) =>
@@ -50,6 +51,33 @@ function seen(mesh: Mesh): number[][] {
     );
   return out;
 }
+
+test('from inside, a terrace in the facade stays; the wall over it goes', () => {
+  const terrace = {
+    floorId: '1',
+    base: 4,
+    outward: [0, -1],
+    balcony: [3, 9],
+    spec: {
+      edge: [
+        [0, 0],
+        [20, 0],
+      ],
+      recess: [4, 8],
+      back: 1,
+      height: 3,
+      out: 1.5,
+    },
+  } as unknown as Shape['layout']['terraces'][number];
+  const at = (y: number) => box(4, 0.8, 6, 0.4).translate(0, y, 0);
+  const mesh = new Mesh(mergeGeometries([at(4), at(9)]), own);
+  const undo = openShell(new Group().add(mesh), {
+    ...shape,
+    layout: { ...shape.layout, terraces: [terrace] },
+  });
+  expect(seen(mesh)).toHaveLength(12);
+  undo();
+});
 
 test('distance from an outline', () => {
   expect(outsideBy(shape.outline, 10, 13)).toBeCloseTo(3);
