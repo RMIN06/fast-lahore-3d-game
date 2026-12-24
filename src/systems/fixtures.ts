@@ -151,6 +151,8 @@ export interface FurnitureItem {
   spaceId?: string;
   /** In a room without a wall towards the hall, so it is seen from there. */
   open?: true;
+  /** One of many in close rows: people walk past its front, so only its back blocks them. */
+  row?: true;
 }
 
 const TINTS = details.tints as Record<string, string[] | undefined>;
@@ -483,7 +485,44 @@ function lab(ctx: Ctx) {
   if (!shallow) put(ctx, 'cabinet_file', 0.42, width / 2 - 0.45, 'front');
 }
 
-function hallSeats(ctx: Ctx) {
+/** Rows of long wooden benches with a middle aisle, three people to a bench. */
+function benchRows(ctx: Ctx) {
+  const { depth, width } = roomAxes(ctx.room);
+  const benches = seatColumns(width, 1.62, 99, { aisle: 1.3, side: 0.3 });
+  let left = ctx.room.capacity ?? Infinity,
+    n = 0;
+  for (const d of seatRows(depth, 0.98, 1.65, 3.7, 14).reverse()) {
+    if (left <= 0) break;
+    // The last row fills up from the aisle.
+    const seats = benches
+      .flatMap((w) => [-0.53, 0, 0.53].map((s) => w + s))
+      .sort((a, b) => Math.abs(a) - Math.abs(b) || a - b)
+      .slice(0, left);
+    left -= seats.length;
+    for (const w of seats.sort((a, b) => a - b))
+      place(ctx, 'seat', d, w, 'front', n++, []);
+    for (const w of benches) {
+      if (!seats.some((s) => Math.abs(s - w) < 0.6)) continue;
+      put(ctx, 'bench_wood', d, w, 'front');
+      const item = ctx.items.at(-1);
+      if (item) item.row = true;
+    }
+  }
+}
+
+/** A few rows of old wooden chairs, a little out of line. */
+function chairRows(ctx: Ctx) {
+  const { depth, width } = roomAxes(ctx.room);
+  const cols = seatColumns(width, 0.62, 99, { aisle: 1.2, side: 0.5 });
+  let n = 0;
+  for (const d of seatRows(depth, 1.05, 1.75, 3.3, 9))
+    for (const w of cols)
+      place(ctx, 'seat', d, w, 'front', n++, [
+        ['chair_bent', 0, 0, 0.07, 0.03],
+      ]);
+}
+
+function theatreSeats(ctx: Ctx) {
   const { depth, width } = roomAxes(ctx.room);
   const [beige, blue] = TINTS.aud_seat!;
   const cols = seatColumns(width, 0.585, 99, {
@@ -506,6 +545,13 @@ function hallSeats(ctx: Ctx) {
         r < rows.length / 2 ? beige : blue,
       );
   });
+}
+
+function hallSeats(ctx: Ctx) {
+  const { depth, width } = roomAxes(ctx.room);
+  if (ctx.room.seating === 'benches') benchRows(ctx);
+  else if (ctx.room.seating === 'wooden_chairs') chairRows(ctx);
+  else theatreSeats(ctx);
   const tables = Math.max(1, Math.floor((width - 3.6) / 2.1));
   for (const i of range(tables)) {
     const w = (i - (tables - 1) / 2) * 2.1 - 0.3;
@@ -1248,9 +1294,15 @@ function recreation(ctx: Ctx) {
     gamesTable(ctx, depth - 1.4, -(edge - 1.3), 2);
     gamesTable(ctx, depth - 1.4, edge - 1.3, 4);
   }
-  put(ctx, 'notice_board', WALL_FACE, 2.1, 'front');
-  put(ctx, 'water_cooler', 0.42, -1.9, 'front');
-  put(ctx, 'bin_blue', 0.5, -2.7, 'front');
+  if (ctx.room.open) {
+    // No front wall in an open bay: these stand at the side wall.
+    put(ctx, 'water_cooler', 1.6, edge - 0.32, 'left');
+    put(ctx, 'bin_blue', 1.2, -(edge - 0.35), 'right');
+  } else {
+    put(ctx, 'notice_board', WALL_FACE, 2.1, 'front');
+    put(ctx, 'water_cooler', 0.42, -1.9, 'front');
+    put(ctx, 'bin_blue', 0.5, -2.7, 'front');
+  }
   put(ctx, 'wall_clock', depth - WALL_FACE, 0, 'back');
 }
 

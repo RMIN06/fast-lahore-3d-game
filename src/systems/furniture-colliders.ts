@@ -101,7 +101,8 @@ export function furnitureColliders(
   items.forEach((item, i) => {
     const size = item.buildingId ? SOLID[item.model] : undefined;
     if (!size) return;
-    const [width, front, back, tall] = size;
+    const [width, , back, tall] = size,
+      front = item.row ? back - 0.14 : size[1];
     const height = Math.max(tall, MIN_HEIGHT);
     // Thin things (office panels) keep at least 3 cm.
     const half = (length: number) => Math.max(0.015, length / 2 - INSET);
