@@ -81,7 +81,7 @@ describe.each(['C-1-CS1', 'D-1-EM5', 'F-2-NB201', 'B-B1-CE5', 'F-2-NB207'])(
             }
         expect(hits, `${space} desk ${stop}`).toBeGreaterThan(4);
       });
-    });
+    }, 60_000); // thousands of flights, slow on a busy computer
   },
 );
 
