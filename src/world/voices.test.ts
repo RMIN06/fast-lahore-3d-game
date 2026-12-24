@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import type { Archetype } from '../systems/npc';
-import { voiceOf } from '../systems/greetings';
+import { voicesOf } from '../systems/greetings';
 import { CUES, cutCue } from './voices';
 import sheet from './voices-sheet.json';
 
@@ -24,7 +24,8 @@ test('the cues follow each other with silence between them', () => {
   let end = 0;
   for (const cue of CUES) {
     expect(cue.at - end, cue.id).toBeGreaterThan(0.28);
-    expect(cue.length).toBeGreaterThan(0.8);
+    // Only the ones for passing by are very short.
+    expect(cue.length).toBeGreaterThan(cue.passing ? 0.3 : 0.8);
     expect(cue.length).toBeLessThan(5);
     end = cue.at + cue.length;
   }
@@ -32,7 +33,7 @@ test('the cues follow each other with silence between them', () => {
   expect(new Set(CUES.map((c) => c.id)).size).toBe(CUES.length);
 });
 
-test('every man on the campus has a voice', () => {
+test('every man has a voice, whichever recording was heard last', () => {
   const work: Archetype[] = [
     'student',
     'faculty',
@@ -43,7 +44,14 @@ test('every man on the campus has a voice', () => {
     'shopkeeper',
   ];
   for (const archetype of work)
-    expect(voiceOf({ id: 'x', body: 'male', archetype }, CUES)).toBeDefined();
+    for (const id of ['a', 'b', 'c', 'd', 'e', 'f']) {
+      const man = { id, body: 'male', archetype } as const;
+      for (const kind of ['notice', 'friends'] as const)
+        expect(voicesOf(man, CUES, kind)).toHaveLength(2);
+      const talk = voicesOf(man, CUES, 'talk');
+      expect(talk).toHaveLength(1);
+      expect(talk[0]!.cue.passing).toBeUndefined();
+    }
 });
 
 test('a salam is cut at its own start, wherever the decoder puts it', () => {

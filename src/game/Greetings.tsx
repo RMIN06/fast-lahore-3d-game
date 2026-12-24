@@ -24,7 +24,7 @@ import {
   notices,
   SALAM,
   tellGreeting,
-  voiceOf,
+  voicesOf,
 } from '../systems/greetings';
 import type {
   GreetingKind,
@@ -145,14 +145,15 @@ class Greeters {
   private settledAt = 0;
 
   /** Who would be heard with which recording now? */
-  private voice(speaker: Speaker, now: number) {
-    const own = voiceOf(speaker, CUES);
-    return own && this.pace.mayVoice(own.cue.id, now) ? own : undefined;
+  private voice(speaker: Speaker, kind: GreetingKind, now: number) {
+    return voicesOf(speaker, CUES, kind).find((v) =>
+      this.pace.mayVoice(v.cue.id, now),
+    );
   }
 
   greet(turn: Turn, now: number) {
     const { kind, speaker, listener, manner, position } = turn;
-    const own = this.voice(speaker, now);
+    const own = this.voice(speaker, kind, now);
     const whispered = manner === 'whisper';
     const friends = kind === 'friends';
     const voiced =
@@ -227,7 +228,8 @@ class Greeters {
     );
     // Rather someone whose recording was not the last one heard.
     const next =
-      willing.find(({ p }) => this.voice(speakerOf(p), now)) ?? willing[0];
+      willing.find(({ p }) => this.voice(speakerOf(p), 'notice', now)) ??
+      willing[0];
     const id = next?.p.npc.day.id;
     // Noticing takes a moment.
     const sure = id !== undefined && id === this.seen;
@@ -271,7 +273,7 @@ class Greeters {
             !inSight(a.p.npc.position)
           )
             continue;
-          const [first, other] = this.voice(speakerOf(a.p), now)
+          const [first, other] = this.voice(speakerOf(a.p), 'friends', now)
             ? [a, b]
             : [b, a];
           const { npc } = first.p;

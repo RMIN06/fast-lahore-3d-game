@@ -16,6 +16,7 @@ import {
   roleOf,
   tellGreeting,
   voiceOf,
+  voicesOf,
 } from './greetings';
 import type { Cue, Greeting, Scene, Speaker } from './greetings';
 import type { Vec3 } from './npc';
@@ -77,6 +78,20 @@ describe('whose voice', () => {
     const n = crowd().filter((s) => voiceOf(s, usual)!.cue.id === 'short');
     expect(n.length).toBeGreaterThan(150);
     expect(n.length).toBeLessThan(210);
+  });
+
+  test('the very short one in passing only, and the same for the same man', () => {
+    const quick = { ...cue('quick', ['student']), passing: true };
+    const said = (s: Speaker, kind: Greeting['kind']) =>
+      voicesOf(s, [...CUES, quick], kind).map((v) => v.cue.id);
+    for (const s of crowd()) {
+      const usual = voiceOf(s, CUES)!.cue.id;
+      expect(said(s, 'notice')).toEqual([usual, 'quick']);
+      expect(said(s, 'friends')).toEqual(['quick', usual]);
+      expect(said(s, 'talk')).toEqual([usual]);
+    }
+    for (const s of crowd({ body: 'female' }))
+      expect(said(s, 'friends')).toEqual([]);
   });
 
   test('a woman never gets a man’s voice; one line gives her her own', () => {

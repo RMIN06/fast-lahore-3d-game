@@ -11,9 +11,11 @@ and stay outside the repository: they are only needed to build the file anew.
 
 A new recording is one line in VOICES. `--look` prints the phrases of a
 recording (where, how loud, which pitch). With a second folder every cut is also
-written as a file of its own there, with a page to listen to them.
+written as a file of its own there, with one page (index.html) that holds all
+the sounds itself, so it can be moved or opened anywhere on this computer.
 """
 
+import base64
 import json
 import pathlib
 import re
@@ -39,12 +41,12 @@ VOICES = {
     "deep": ("voice-2.ogg", "male", ["elder", "warm"], (0.5, 3.24)),
     # The short salam. What goes before it is another sound.
     "short": ("voice-4-forwarded-audio.ogg", "male", ["student"], (0.36, 1.64)),
+    # Two very short salams of one recording, the second much deeper; a click between them.
+    "quick-high": ("voice-3.ogg", "male", ["student"], (0.86, 1.42)),
+    "quick-low": ("voice-3.ogg", "male", ["elder", "teacher", "warm"], (3.56, 4.12)),
 }
-# Not in the game, only on the page to listen to: the owner decides.
-WAITING = {
-    "waiting-a": ("voice-3.ogg", (0.86, 1.42)),
-    "waiting-b": ("voice-3.ogg", (3.56, 4.12)),
-}
+# Too short to open a conversation: only said in passing.
+PASSING = {"quick-high", "quick-low"}
 
 
 def read(path: pathlib.Path) -> np.ndarray:
@@ -165,7 +167,8 @@ WHO = {
 
 def page(folder: pathlib.Path, rows: list[tuple[str, str, str]]) -> None:
     body = "\n".join(
-        f'<section><h2>{title}</h2><p>{text}</p><audio controls src="{file}"></audio></section>'
+        f'<section><h2>{title}</h2><p>{text}</p><audio controls src="data:audio/mpeg;base64,'
+        f'{base64.b64encode((folder / file).read_bytes()).decode()}"></audio></section>'
         for title, text, file in rows
     )
     (folder / "index.html").write_text(PAGE.format(body), encoding="utf8", newline="\n")
@@ -183,22 +186,17 @@ def main() -> None:
     for name, (file, body, who, span) in VOICES.items():
         x = cut(read(source / file), span)
         cues.append({"id": name, "body": body, "for": who,
-                     "at": round(at, 3), "length": round(len(x) / RATE, 3)})
+                     "at": round(at, 3), "length": round(len(x) / RATE, 3),
+                     **({"passing": True} if name in PASSING else {})})
         parts += [x, gap]
         at += (len(x) + len(gap)) / RATE
         print(describe(name, x))
         if listen:
             encode(x, listen / f"{name}.mp3")
             rows.append((f"{file.split('.')[0]} = “{name}”",
-                         "In the game: " + "; ".join(WHO[w] for w in who) + ".", f"{name}.mp3"))
+                         ("In the game, only in passing: " if name in PASSING else "In the game: ")
+                         + "; ".join(WHO[w] for w in who) + ".", f"{name}.mp3"))
     if listen:
-        for name, (file, span) in WAITING.items():
-            x = cut(read(source / file), span)
-            print(describe(f"{name} (not in the game)", x))
-            encode(x, listen / f"{name}.mp3")
-            rows.append((f"{file.split('.')[0]}, part {name[-1]}",
-                         "NOT in the game: the speech recogniser on this computer reads it as “Hello”. Please listen and decide.",
-                         f"{name}.mp3"))
         page(listen, rows)
     out = ROOT / "public" / "audio" / "voices.mp3"
     encode(np.concatenate(parts), out)

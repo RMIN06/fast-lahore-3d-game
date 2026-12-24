@@ -55,6 +55,8 @@ export interface Cue {
   /** Seconds into the file, and how long. */
   at: number;
   length: number;
+  /** Very short: said in passing, never to open a conversation. */
+  passing?: boolean;
 }
 
 export interface Speaker {
@@ -101,7 +103,32 @@ export interface OwnVoice {
 }
 
 /**
- * Somebody's voice: always the same one. The first recording made for their
+ * What somebody may say for a greeting of this kind, the best first; always the
+ * same for the same person. People who meet a friend say the short salam, others
+ * keep it for when their usual recording was just heard.
+ */
+export function voicesOf(
+  s: Speaker,
+  cues: readonly Cue[],
+  kind: GreetingKind,
+): OwnVoice[] {
+  const own = voiceOf(
+    s,
+    cues.filter((c) => !c.passing),
+  );
+  const quick =
+    kind === 'talk'
+      ? undefined
+      : voiceOf(
+          s,
+          cues.filter((c) => c.passing),
+        );
+  const both = kind === 'friends' ? [quick, own] : [own, quick];
+  return both.filter((v) => v !== undefined);
+}
+
+/**
+ * Somebody's voice among these: always the same one. The first recording made for their
  * role is the usual one, the others are theirs in two cases of five. Undefined where no
  * recording fits: a woman never speaks with a man's voice.
  */
