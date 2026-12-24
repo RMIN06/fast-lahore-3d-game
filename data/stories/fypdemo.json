@@ -36,22 +36,22 @@
     ],
     "judges": [
       {
-        "id": "nasreen",
-        "name": "Dr. Nasreen",
+        "id": "kyunke",
+        "name": "Dr. Kyunke",
         "body": "female",
         "role": "faculty",
         "about": "judge, asks why"
       },
       {
-        "id": "waqar",
-        "name": "Sir Waqar",
+        "id": "kitna",
+        "name": "Sir Kitna",
         "body": "male",
         "role": "faculty",
         "about": "judge, asks how much"
       },
       {
-        "id": "tahira",
-        "name": "Ms. Tahira",
+        "id": "shabash",
+        "name": "Ms. Shabash",
         "body": "female",
         "role": "faculty",
         "about": "guest judge from industry"
@@ -96,12 +96,12 @@
   },
   "overheard": [
     [
-      "Dr. Nasreen, at the first table: \"And why does the app need my location to add two numbers?\"",
+      "Dr. Kyunke, at the first table: \"And why does the app need my location to add two numbers?\"",
       "Mahnoor, at the first table: \"That is version two, ma'am. Version two solves everything.\""
     ],
     [
-      "Sir Waqar, at the last table: \"What happens when the light goes?\" Saad: \"We also go home, sir.\"",
-      "Ms. Tahira, at the last table: \"I like it. Does it always make that sound?\" Anum: \"Only since this morning.\""
+      "Sir Kitna, at the last table: \"What happens when the light goes?\" Saad: \"We also go home, sir.\"",
+      "Ms. Shabash, at the last table: \"I like it. Does it always make that sound?\" Anum: \"Only since this morning.\""
     ]
   ],
   "coming": "They are walking over here. Hands out of the wires, everybody!",
@@ -477,19 +477,19 @@
       {
         "from": 15,
         "title": "Best project of the day",
-        "text": "\"And the best project of the day…\" Dr. Nasreen looks at her paper much longer than needed. It is yours. Hamza claps before he understands. Zoya has already taken a picture of the exact line that was wrong.",
+        "text": "\"And the best project of the day…\" Dr. Kyunke looks at her paper much longer than needed. It is yours. Hamza claps before he understands. Zoya has already taken a picture of the exact line that was wrong.",
         "summary": "Best project of the day"
       },
       {
         "from": 11,
         "title": "Best live demo",
-        "text": "You win \"best live demo\". There is a certificate, and your name on it is spelled almost correctly. Ms. Tahira leaves her card on the table and says: \"Call me when you can sleep again.\"",
+        "text": "You win \"best live demo\". There is a certificate, and your name on it is spelled almost correctly. Ms. Shabash leaves her card on the table and says: \"Call me when you can sleep again.\"",
         "summary": "Best live demo"
       },
       {
         "from": 7,
         "title": "A solid day",
-        "text": "No prize, but Sir Waqar comes back alone, without his paper, and asks to see it once more. \"For myself,\" he says. That is not nothing. That is quite a lot, actually.",
+        "text": "No prize, but Sir Kitna comes back alone, without his paper, and asks to see it once more. \"For myself,\" he says. That is not nothing. That is quite a lot, actually.",
         "summary": "No prize, but a judge came back for a second look"
       },
       {
