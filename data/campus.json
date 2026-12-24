@@ -795,7 +795,10 @@
               "kind": "recreation",
               "confidence": "estimated",
               "source": "student_map",
-              "notes": "map note: take the left on arrival; CS-15/16 are to the right after the table tennis table"
+              "notes": "map note: take the left on arrival; CS-15/16 are to the right after the table tennis table",
+              "side": "right",
+              "order": 0,
+              "openFront": true
             },
             {
               "id": "C-B1-CS15",
@@ -803,7 +806,9 @@
               "name": "CS-15",
               "kind": "classroom",
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "side": "right",
+              "order": 1
             },
             {
               "id": "C-B1-CS16",
@@ -811,7 +816,9 @@
               "name": "CS-16",
               "kind": "classroom",
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "side": "right",
+              "order": 2
             }
           ],
           "connectors": [
