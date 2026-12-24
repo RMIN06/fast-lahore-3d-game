@@ -23,7 +23,6 @@ export const MINIGAME_IDS = [
   'labdebug',
   'quiz',
   'chess',
-  'ludo',
   'sneakphone',
   'paperthrow',
   'attendance',
@@ -83,6 +82,8 @@ export const minigamesSchema = z.strictObject({
                 verb: z.string().min(1).default('Play'),
                 /** Which of the room's games tables, counting from 0. */
                 table: z.number().int().min(0).optional(),
+                /** More tables of the room with the same game. */
+                also: z.array(z.number().int().min(0)).optional(),
                 /** Which counter of the room or area, and how far beside it (m). */
                 counter: z.number().int().min(0).optional(),
                 beside: z.number().default(0),

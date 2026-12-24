@@ -71,18 +71,6 @@
       }
     },
     {
-      "id": "ludo",
-      "title": "Ludo",
-      "venue": {
-        "space": "A-G-STUDENTCENTRE",
-        "confidence": "placeholder",
-        "spot": {
-          "label": "Ludo",
-          "table": 1
-        }
-      }
-    },
-    {
       "id": "sneakphone",
       "title": "Don't get caught",
       "venue": {
@@ -160,7 +148,8 @@
         "confidence": "placeholder",
         "spot": {
           "label": "Carrom",
-          "table": 2
+          "table": 2,
+          "also": [1]
         }
       }
     },

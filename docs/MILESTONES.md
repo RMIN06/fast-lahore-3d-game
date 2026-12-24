@@ -57,7 +57,7 @@ Standard check set: `npm run typecheck && npm run lint && npm test && npm run va
 ## M11 — Mini-games
 **Do:** futsal/football (3v3/5v5 and penalties), cricket, basketball, badminton, table tennis, plus book hunt, lab puzzle, class quiz. Each isolated module with its own input layer.
 **Accept:** each mini-game starts, plays, ends and exits cleanly; rule logic unit tested; Esc always exits; no leaked listeners or physics bodies after exit.
-**Changed later:** chess and ludo were added.
+**Changed later:** chess was added, and many more games later.
 
 ## M12 — Audio
 **Do:** zone ambiences by time, footsteps by surface, positional one-shots, Jummah/Azaan cue at Friday Jummah time with the Masjid gate opening, mixer and volume settings.

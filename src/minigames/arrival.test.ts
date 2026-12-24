@@ -9,7 +9,7 @@ import { interiorLayouts } from '../world/interiors';
 import { arrivalAt, nearestRoom } from './arrival';
 import { validateMinigames } from './data';
 import { nearPlace } from './places';
-import { gameSpots } from './spots';
+import { gameSpots, nearestSpot } from './spots';
 
 const campus = loadCampus(campusJson, { mode: 'site-plan' }).campus;
 const layouts = interiorLayouts(campus);
@@ -66,6 +66,34 @@ describe('take me there', () => {
           ).toBeGreaterThan(0.8);
       }
     });
+  test('a game at two tables: E works at both, and the nearer one is taken', () => {
+    const mine = spots.filter((s) => s.id === 'carrom');
+    expect(mine).toHaveLength(2);
+    for (const { position } of mine) {
+      const at = arrivalAt(
+        campus,
+        layouts,
+        games.find((g) => g.id === 'carrom')!.venue,
+        STARTS[0],
+        position,
+      )!.position;
+      expect(Math.hypot(position[0] - at[0], position[2] - at[2])).toBeLessThan(
+        REACH,
+      );
+      expect(nearestSpot(spots, 'carrom', at)!.position).toBe(position);
+    }
+    expect(nearestSpot(spots, 'futsal', [0, 0, 0])).toBeUndefined();
+  });
+  test('every games table of the Student Centre has a game', () => {
+    const tables = gamesTables(campus, layouts).filter(
+      (t) => t.spaceId === 'A-G-STUDENTCENTRE',
+    );
+    expect(tables.length).toBeGreaterThan(2);
+    const taken = tables.map(
+      (t) => spots.filter((s) => s.position === t.position).map((s) => s.id)[0],
+    );
+    expect(taken.sort()).toEqual(['carrom', 'carrom', 'chess']);
+  });
   test('a kind of room means the nearest one', () => {
     const ref = { spaceKind: 'classroom' };
     const all = layouts.flatMap((l) =>

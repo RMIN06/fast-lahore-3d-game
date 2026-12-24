@@ -356,10 +356,6 @@ const HALF = { half: true };
   add('piece-slide', once(-35, 3, games.pieceSlide));
   add('piece-capture', once(-27, 3, games.pieceCapture));
   add('piece-topple', once(-29, 2, games.pieceTopple));
-  add('token-step', once(-30, 4, games.tokenStep));
-  add('token-home', once(-28, 1, games.tokenHome));
-  add('dice-shake', once(-29, 3, games.diceShake));
-  add('dice-roll', once(-27, 4, games.diceRoll));
   add(
     'your-turn',
     once(-31, 3, (sr, r) =>
@@ -376,6 +372,7 @@ const HALF = { half: true };
   add('carrom-hit', once(-28, 7, life.carromHit));
   add('carrom-cushion', once(-28, 5, life.carromCushion));
   add('carrom-pocket', once(-26, 4, life.carromPocket));
+  add('carrom-place', once(-30, 4, games.coinPlace));
 }
 {
   const add = within('counter');

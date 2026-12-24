@@ -28,7 +28,7 @@ const ALLOWED: Record<string, RegExp> = {
   'people: voices, claps, coughs':
     /^(murmur|applause|whisper)$|^cough-(low|high)$|^call-(friend|deep|seller|high|you)$|^clap-(friend|other)$/,
   'games: balls, bats, wood, paper':
-    /^bounce-\w+-\w+$|^ball-(kick|catch|bounce)$|^cricket-(bat|edge|stumps)$|^goal-(post|net)$|^basket-(rim|board|net)$|^(swing|racket-hit|shuttle-land|paddle-hit)$|^piece-(place|lift|slide|capture|topple)$|^token-(step|home)$|^dice-(shake|roll)$|^carrom-(flick|hit|cushion|pocket)$|^marker-(write|cap)$|^paper-(wet|crumple|hit|bin)$|^desk-slap$/,
+    /^bounce-\w+-\w+$|^ball-(kick|catch|bounce)$|^cricket-(bat|edge|stumps)$|^goal-(post|net)$|^basket-(rim|board|net)$|^(swing|racket-hit|shuttle-land|paddle-hit)$|^piece-(place|lift|slide|capture|topple)$|^carrom-(flick|hit|cushion|pocket|place)$|^marker-(write|cap)$|^paper-(wet|crumple|hit|bin)$|^desk-slap$/,
   'the tea counter': /^tea-(pour|boil|flame|fry|bottle|coins|till)$/,
   'clicks and knocks':
     /^ui-(click|toggle|confirm|back|error)$|^phone-(open|close|message|tap|sizzle|miss|buzz)$|^talk-(open|next|close)$|^(notice|your-turn|go-tick)$/,

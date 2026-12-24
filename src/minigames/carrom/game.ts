@@ -102,8 +102,17 @@ export class CarromSession implements Session {
     /** Undefined: two players. */
     private readonly level: Level | undefined,
   ) {
-    const last = ctx.tables?.at(-1);
-    const spot = tableFor({ venue: ctx.venue, tables: last ? [last] : [] }, 2);
+    // The table it was started at; the room's last one when nobody says.
+    const table =
+      ctx.tables?.find(
+        ({ position: [x, , z] }) =>
+          ctx.spot &&
+          Math.hypot(x - ctx.spot.position[0], z - ctx.spot.position[2]) < 0.1,
+      ) ?? ctx.tables?.at(-1);
+    const spot = tableFor(
+      { venue: ctx.venue, tables: table ? [table] : [] },
+      2,
+    );
     this.names = level ? ['You', RIVAL[level]] : ['Player 1', 'Player 2'];
     this.chair = new Seat(
       ctx,
@@ -327,7 +336,7 @@ export class CarromSession implements Session {
     const s = side === 0 ? 1 : -1;
     const to = new THREE.Vector3(s * 0.3955, RAIL, s * (0.335 - i * 0.0335));
     if (this.set.pieces.get(id)!.at.distanceTo(to) > 0.001)
-      carry(id, to, 'token-step');
+      carry(id, to, 'carrom-place');
   }
 
   private tell(me: Side, o: Outcome, wasOpen: boolean): string {

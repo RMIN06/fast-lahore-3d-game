@@ -105,7 +105,7 @@ const RANGES: readonly [RegExp, number, number][] = [
   [/^whistle/, 9, 260],
   [/^applause/, 6, 140],
   [/^bell/, 9, 210],
-  [/^(piece|token|dice)-/, 1.2, 16],
+  [/^piece-/, 1.2, 16],
   [/^(marker|cough|paper)-/, 3, 40],
   [/^whisper/, 1.4, 14],
   [/^(carrom|tea)-/, 1.3, 22],

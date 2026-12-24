@@ -33,16 +33,12 @@ export const SOUNDS = {
   whistle: 'referee: one short whistle (foul, start)',
   'whistle-long': 'referee: long whistle (half or full time)',
   applause: 'a few people clap (no voices)',
-  // Chess and ludo
+  // Chess
   'piece-lift': 'wooden piece picked up',
   'piece-place': 'wooden piece with felt set down',
   'piece-slide': 'wooden piece slid across the board',
   'piece-capture': 'one wooden piece knocks another',
   'piece-topple': 'king laid down (resign, mate)',
-  'token-step': 'ludo token taps one square on',
-  'token-home': 'ludo token reaches home',
-  'dice-shake': 'die rattles in the cup (about half a second)',
-  'dice-roll': 'die thrown, bounces and settles on the board',
   'your-turn': 'two knuckles on wood: check, your turn',
   // The player and the world
   jump: 'push off the ground',
@@ -86,6 +82,7 @@ export const SOUNDS = {
   'carrom-hit': 'carrom coins click together',
   'carrom-cushion': 'coin or striker meets the wooden frame',
   'carrom-pocket': 'coin drops into the corner net',
+  'carrom-place': 'coin put back on the board',
   // The tea counter
   cup: 'cup set down on its saucer',
   spoon: 'tea stirred',

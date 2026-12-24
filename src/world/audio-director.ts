@@ -100,7 +100,6 @@ const RANK: Partial<Record<SoundId, number>> = {
 /** Sounds a game needs at once; every other game is a sport. */
 const GAME_SOUNDS: Record<string, readonly Group[]> = {
   chess: ['board'],
-  ludo: ['board'],
   carrom: ['carrom', 'board', 'sports'],
   chairush: ['counter', 'cafe'],
   parkingpuzzle: ['moto'],

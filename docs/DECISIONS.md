@@ -335,3 +335,9 @@
 - What a sound may be: a real thing (whistle, bicycle bell, class bell, birds), a voice or clap, one short click or knock, or a plain frame drum without bells (`src/world/audio-synth-duff.ts`). The three-tone chime at the Masjid-side gate is gone as well: Jummah has a notice and quiet, and nothing in its place.
 - **No duff where people pray, over the Quran or while Jummah begins** (`src/state/quiet.ts`): rhythms and the radio are silent, and a soft click takes the place of strokes for won and lost.
 - Settings that no longer exist fall away when a save is read, so older saves still load.
+
+## M16 no ludo — 2026-12-24
+
+- **The owner's rule: no ludo and no other game of dice,** because many scholars do not allow them. `src/minigames/dice-rule.test.ts` fails when one comes back.
+- The table where ludo was played has a carrom board now: `also` in a `spot` of `data/minigames.json` names further tables with the same game, and the game starts at the one the player is next to.
+- What a case of the mystery no longer has falls out of the kept notes when they are read; everything else in the record stays.

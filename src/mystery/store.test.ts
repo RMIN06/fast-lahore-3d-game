@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 import { useAppStore } from '../state/app-store';
 import { extras, useExtrasStore } from '../state/extras-store';
 import { CASES, ITEMS, STORY } from './data';
@@ -123,6 +123,49 @@ test('a case: notes, wrong tries, and the right pair', () => {
   s().openCase(d.id);
   for (let i = 0; i < TRIES; i += 1) s().accuse(d.culprit, ['x', 'y']);
   expect(s().cases[d.id]!.done).toBe('told');
+});
+
+test('a record from when there was ludo loses that note and nothing else', async () => {
+  const old = {
+    told: true,
+    won: { story: { badge: 'gold', seconds: 300 } },
+    items: [ITEMS[0]!.id],
+    hunt: { id: 'story', step: 2, seconds: 5, hints: 0, used: 1, total: 90 },
+    caseId: 'drone',
+    cases: {
+      drone: { notes: ['ludo', 'fahad-1', 'gatebook'], tries: 1 },
+      'paper-bridge': { notes: [], tries: 0, done: 'solved' },
+    },
+    diary: [{ day: 5, place: 'log' }],
+  };
+  const box = new Map([['fast-lahore.keep.mystery.v1', JSON.stringify(old)]]);
+  vi.stubGlobal('localStorage', {
+    getItem: (k: string) => box.get(k) ?? null,
+    setItem: (k: string, v: string) => box.set(k, v),
+  });
+  vi.resetModules();
+  try {
+    const fresh = await import('./store');
+    const now = () => fresh.useMysteryStore.getState();
+    expect(now()).toMatchObject({
+      ...old,
+      cases: {
+        ...old.cases,
+        drone: { notes: ['fahad-1', 'gatebook'], tries: 1 },
+      },
+    });
+    // The score sheet can be found again, and is written down with the rest.
+    now().note('score-sheet');
+    expect(now().cases.drone!.notes).toEqual([
+      'fahad-1',
+      'gatebook',
+      'score-sheet',
+    ]);
+    expect(box.get('fast-lahore.keep.mystery.v1')).not.toContain('ludo');
+  } finally {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  }
 });
 
 test('three friends tell the truth, Danish never does', () => {
