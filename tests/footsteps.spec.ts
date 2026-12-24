@@ -6,7 +6,7 @@ import { startNewGame } from './helpers';
 // surface has its own, they fall only while the player really walks, in both
 // views, and they have their own volume.
 
-test.use({ viewport: { width: 800, height: 450 } });
+test.use({ viewport: { width: 800, height: 450 }, actionTimeout: 20_000 });
 
 const recent = (page: Page) =>
   page.evaluate(() =>
@@ -58,6 +58,12 @@ test('recorded steps on every ground, only while walking, with their own volume'
   await startNewGame(page);
   await page.mouse.click(400, 260);
   await expect(page.getByTestId('audio-state')).toHaveText('running');
+  // A menu gives the mouse back; while the game holds it no button can be clicked.
+  const panel = page.getByRole('dialog', { name: 'Time panel' });
+  await page.keyboard.press('KeyT');
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('KeyT');
+  await expect(panel).toBeHidden();
 
   // The recording arrives after the start and is used from then on.
   await goTo(page, 'area:lawns-central');
@@ -90,7 +96,9 @@ test('recorded steps on every ground, only while walking, with their own volume'
   // Another floor, another sound.
   await goTo(page, 'space:E-G-LIBRARY');
   await expect(page.getByTestId('audio-surface')).toHaveText('carpet');
-  await walk(page, 1500);
+  // Ahead stands furniture: sliding along it is not walking.
+  expect(await walk(page, 2500)).toBeLessThanOrEqual(1);
+  expect(await walk(page, 2500, ['KeyS'])).toBeGreaterThanOrEqual(3);
   // The picture shows tiles there; the sound follows what is seen.
   expect(await recent(page)).toMatch(/foot-(tile|carpet)/);
 

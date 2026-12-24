@@ -4,7 +4,7 @@ import { startNewGame } from './helpers';
 
 // M12 acceptance: audio changes with location and time; the Jummah cue fires
 // at the configured time (when the Masjid-side gate opens); footsteps follow
-// the surface. Sounds are synthesised (no audio files ship).
+// the surface. All sounds but the footsteps are synthesised.
 
 test.use({ viewport: { width: 800, height: 450 } });
 
@@ -85,11 +85,12 @@ test('ambience follows place and time; footsteps by surface; the Jummah cue', as
   await expect.poll(() => text(page, 'audio-mix')).toMatch(/^hush/);
   await expect(page.getByTestId('audio-surface')).toHaveText('carpet');
 
-  // Footsteps: walking produces steps.
+  // Footsteps: walking produces steps. Backwards, because ahead stands furniture
+  // and sliding along it is not walking.
   const before = Number(await text(page, 'audio-steps'));
-  await page.keyboard.down('KeyW');
+  await page.keyboard.down('KeyS');
   await page.waitForTimeout(2500);
-  await page.keyboard.up('KeyW');
+  await page.keyboard.up('KeyS');
   await expect
     .poll(async () => Number(await text(page, 'audio-steps')))
     .toBeGreaterThan(before);
@@ -142,7 +143,7 @@ test('each place really plays its own sounds, with steps, clicks and echo', asyn
   await page.keyboard.down('KeyW');
   await expect
     .poll(async () => (await playing(page)).recent.join(' '), slow)
-    .toMatch(/step-/);
+    .toMatch(/(step|foot)-/);
   await page.keyboard.up('KeyW');
 
   // Night: crickets take over.
