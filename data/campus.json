@@ -2003,6 +2003,7 @@
               "side": "middle",
               "order": 2,
               "share": 1,
+              "capacity": 50,
               "confidence": "estimated",
               "source": "owner description 2026-12-23",
               "notes": "Owner: labs 13 to 18 on this floor; the exact place is a guess."
@@ -2014,6 +2015,7 @@
               "kind": "lab",
               "side": "middle",
               "order": 2,
+              "capacity": 50,
               "confidence": "estimated",
               "source": "owner description 2026-12-23",
               "notes": "Owner: labs 13 to 18 on this floor; the exact place is a guess."
@@ -2047,6 +2049,7 @@
               "kind": "lab",
               "side": "left",
               "order": 0,
+              "capacity": 50,
               "confidence": "estimated",
               "source": "student_map"
             },
@@ -2057,6 +2060,7 @@
               "kind": "lab",
               "side": "left",
               "order": 1,
+              "capacity": 50,
               "confidence": "estimated",
               "source": "student_map"
             },
@@ -2067,6 +2071,7 @@
               "kind": "lab",
               "side": "left",
               "order": 2,
+              "capacity": 50,
               "confidence": "estimated",
               "source": "student_map"
             },
@@ -2077,6 +2082,7 @@
               "kind": "lab",
               "side": "left",
               "order": 3,
+              "capacity": 50,
               "confidence": "estimated",
               "source": "student_map"
             },

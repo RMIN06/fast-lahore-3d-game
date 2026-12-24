@@ -74,6 +74,7 @@ export const FURNITURE = [
   'projector',
   'fan_ceiling',
   'lab_bench',
+  'lab_desk',
   'chair_swivel',
   'chair_office',
   'table_library',
@@ -454,7 +455,43 @@ function classroom(ctx: Ctx) {
   backWall(ctx, true);
 }
 
+/** Width of one place, from row to row, and half of the walkway in a full lab (m). */
+const PLACE = 0.78,
+  LAB_ROW = 1.4,
+  HALF_WALK = 0.6;
+
+/**
+ * A lab with its whole number of places: half of them left and half right of a
+ * walkway that leads from the door to the board. Full rows in front, the rest at the door.
+ */
+function fullLab(ctx: Ctx, places: number) {
+  const { depth, width } = roomAxes(ctx.room);
+  const half = Math.ceil(places / 2),
+    fit = Math.floor((width / 2 - WALL_FACE - HALF_WALK) / PLACE),
+    rows = Math.ceil(half / fit),
+    // Chairs of the last row just clear the open door.
+    first = 1.2;
+  let n = 0;
+  for (const row of range(rows)) {
+    const inRow = row ? fit : half - (rows - 1) * fit;
+    for (const i of range(inRow * 2)) {
+      const side = i < inRow ? -1 : 1,
+        w = side * (HALF_WALK + ((i % inRow) + 0.5) * PLACE);
+      place(ctx, 'pc', first + row * LAB_ROW, w, 'front', n++, [
+        ['lab_desk'],
+        ['chair_swivel', -0.06, 0, 0.4, 0.04],
+      ]);
+    }
+    // The cupboard stands beside a short row.
+    if (!row && inRow < fit)
+      put(ctx, 'cabinet_file', 0.42, width / 2 - 0.45, 'front');
+  }
+  teachingWall(ctx, { d: depth - 0.85, w: width / 2 - 0.65 }, false);
+  backWall(ctx, false);
+}
+
 function lab(ctx: Ctx) {
+  if (ctx.room.capacity) return fullLab(ctx, ctx.room.capacity);
   const { depth, width } = roomAxes(ctx.room);
   const shallow = depth < 6.5,
     narrow = width < 8.5;

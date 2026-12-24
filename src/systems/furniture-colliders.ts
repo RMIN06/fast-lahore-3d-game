@@ -51,6 +51,7 @@ export const SOLID: Partial<
   desk_office: [1.4, -0.36, 0.36, 1.22],
   rostrum: [0.64, -0.22, 0.26, 1.45],
   lab_bench: [1.2, -0.95, -0.29, 1.22],
+  lab_desk: [0.78, -0.9, -0.3, 1.22],
   carrel: [1.02, -0.83, -0.17, 1.3],
   table_library: [1.8, -0.47, 0.47, 0.76],
   table_coffee: [1, -0.28, 0.28, 0.46],

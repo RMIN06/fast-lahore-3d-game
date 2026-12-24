@@ -41,6 +41,30 @@ describe('generated fixtures', () => {
     expect(new Set(fixtures.map((f) => f.id)).size).toBe(fixtures.length);
     expect(campusFixtures(campus, layouts)).toBe(fixtures);
   });
+  test('labs 13 to 18 have 25 computers on each side of a walkway to the board', () => {
+    for (const layout of layouts)
+      for (const room of layout.floors.flatMap((f) => f.rooms)) {
+        if (!/^F-3-CSLAB/.test(room.spaceId)) continue;
+        const alongU = Math.abs(room.doorFacing.u) > 0.5;
+        const across = fixtures
+          .filter((f) => f.kind === 'pc' && f.spaceId === room.spaceId)
+          .map(({ position: [x, , z] }) => {
+            const [u, v] = toLocal(layout.frame, [x, z]);
+            return alongU ? v - room.door.v : u - room.door.u;
+          });
+        expect(
+          across.filter((a) => a < 0),
+          room.spaceId,
+        ).toHaveLength(25);
+        expect(
+          across.filter((a) => a > 0),
+          room.spaceId,
+        ).toHaveLength(25);
+        // Half a desk is 0.39 m: 1.2 m stay free between the two sides.
+        expect(Math.min(...across.map(Math.abs))).toBeGreaterThan(0.98);
+      }
+  });
+
   test('classrooms, labs and halls have seats or PCs and a lectern', () => {
     for (const room of rooms) {
       const want: FixtureKind | undefined =
@@ -458,7 +482,8 @@ describe('room for everything', () => {
   test('no two pieces of furniture stand in each other', () => {
     // Chairs are pushed a little under their table.
     const under = (p: string, q: string) =>
-      p.startsWith('chair') && /^(desk|table|lab_bench|carrel)/.test(q);
+      p.startsWith('chair') &&
+      /^(desk|table|lab_bench|lab_desk|carrel)/.test(q);
     const bad: string[] = [];
     for (const [l, f] of floors) {
       const here = onFloor(l.buildingId, f.floorId);

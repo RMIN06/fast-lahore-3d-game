@@ -46,6 +46,8 @@ export interface RoomLayout {
   /** Centre of the room at floor level, world [x, y, z]. */
   anchor: [number, number, number];
   polygon: Vec2[];
+  /** Places in it, where the data names them. */
+  capacity?: number;
   /** Behind walls on an open floor (the open room itself has none). */
   closed?: true;
   /** No wall between this room and the hall, so it is seen from there. */
@@ -1350,6 +1352,7 @@ function roomOf(
     doorFacing,
     anchor: [c[0], base, c[1]],
     polygon: rectPolygon(frame, rect),
+    ...(space.capacity ? { capacity: space.capacity } : {}),
   };
 }
 
