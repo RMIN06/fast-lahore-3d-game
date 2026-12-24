@@ -37,6 +37,7 @@ export const forcedActs = new Map<string, ActWish>();
 /** One drawn NPC, for tools and tests. */
 export interface DrawnPerson {
   id: string;
+  body: 'male' | 'female';
   state: string;
   position: readonly [number, number, number];
   yaw: number;

@@ -6,6 +6,8 @@
  *         (clip=Pray: t is a frame of people-prayer.ts, not a fraction)
  * act     freeze an act instead of a clip (t as above), with what it puts in the hands: act=cafe.sip
  *         with=social.shake&apart=0.95 adds a partner opposite, who does that at the same moment (use turn=90)
+ *         ids=a,b&pair makes two different people do it: a with b
+ * pad     a belly this much bigger (m), to try an act on a heavier body
  *         the pack of the tests is there as example.wave, example.shake and example.glass
  * state   run the live state machine instead (idle, walk, run, sit...), after `secs` seconds
  * crowd   n people spread over 5 to 45 m, as in the game, with its level limits
@@ -17,7 +19,7 @@ import type { ClipName } from '../../realism/people-clips';
 import { PEOPLE, PersonRig } from '../../realism/people';
 import type { Level, PersonId } from '../../realism/people';
 import type { AnimState } from '../../systems/character';
-import { actFor } from '../../realism/acts';
+import { actFor, actSpec } from '../../realism/acts';
 import type { ActName, HeldSpec } from '../../realism/acts';
 import { HeldThings } from '../../realism/held';
 import {
@@ -148,14 +150,37 @@ else {
       const { position, rotation } = one.group;
       const apart = num('apart', 0.95);
       place(
-        row[i]![0],
+        params.has('pair')
+          ? row[(i + times.length) % row.length]![0]
+          : row[i]![0],
         position.x - Math.sin(rotation.y) * apart,
         position.z - Math.cos(rotation.y) * apart,
         rotation.y + Math.PI,
         i,
       );
+      const other = rigs.at(-1)!;
+      other.partner = one;
+      one.partner = other;
     }
 }
+/** Push the front of the body out around the navel, on geometry of its own. */
+const padded = new Set<PersonRig>();
+const pad = (rig: PersonRig, by: number) => {
+  if (padded.has(rig)) return;
+  padded.add(rig);
+  rig.group.traverse((o) => {
+    if (!(o instanceof THREE.SkinnedMesh)) return;
+    const geometry = (o.geometry as THREE.BufferGeometry).clone();
+    const at = geometry.getAttribute('position');
+    for (let i = 0; i < at.count; i += 1) {
+      const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
+      if (Math.abs(x) > 0.24 || z > 0.06) continue;
+      const k = Math.exp(-(((y - 1.02) / 0.17) ** 2) - (x / 0.17) ** 2);
+      at.setZ(i, z - by * k);
+    }
+    o.geometry = geometry;
+  });
+};
 /** Show one moment of an act; false until its pack is there. */
 const freeze = (rig: PersonRig, name: ActName, at: number): boolean => {
   const inner = rig as unknown as {
@@ -171,6 +196,9 @@ const freeze = (rig: PersonRig, name: ActName, at: number): boolean => {
   inner.motion.held = wanted.held;
   inner.motion.heldAt = seconds;
   inner.solve();
+  const meet = actSpec(name)?.meet;
+  if (meet) rig.touch(meet, seconds);
+  if (params.has('pad')) pad(rig, num('pad', 0.1));
   held.add(rig);
   return true;
 };

@@ -273,6 +273,7 @@ export function Npcs() {
     drawnPeople.list = () =>
       [...map.values()].map((s) => ({
         id: s.npc.day.id,
+        body: s.npc.day.body,
         state: s.motion.activity === 'pray' ? 'pray' : s.motion.state,
         position: s.npc.position,
         yaw: s.yaw,
