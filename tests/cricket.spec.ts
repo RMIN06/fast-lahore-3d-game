@@ -45,19 +45,41 @@ async function begin(page: Page, mode: string) {
 }
 /** The numbers of the panel in development. */
 const numbers = async (page: Page) =>
-  (await page.locator('.dev-overlay').first().innerText())
-    .replace(/\s+/g, ' ')
-    .slice(0, 260);
+  `${await text(page, 'fps')} fps, ${await text(page, 'draw-calls')} calls, ${await text(page, 'triangles')} triangles`;
 const shot = async (page: Page, name: string) => {
   if (SHOTS) await page.screenshot({ path: `reference/out/game-${name}.png` });
 };
 
-/** One ball: the run-up, held until the needle is in the green. */
+/**
+ * One ball as a person bowls it: hold, watch the needle, let go in the green.
+ * The page lets go itself, because a command from outside comes too late.
+ * Returns how long the button was held and where the needle stopped (s).
+ */
 async function bowl(page: Page, n: number) {
   await page.keyboard.press(`Digit${1 + (n % 4)}`);
-  await page.mouse.down();
-  await page.waitForTimeout(1890);
-  await page.mouse.up();
+  return page.evaluate(
+    () =>
+      new Promise<{ held: number; slip: number }>((resolve) => {
+        const canvas = document.querySelector('canvas')!;
+        const send = (type: string) => {
+          const e = new MouseEvent(type, { button: 0, bubbles: true });
+          canvas.dispatchEvent(e);
+          return e.timeStamp;
+        };
+        const at = () => {
+          const needle = document.querySelector<HTMLElement>('.is-needle')!;
+          return (parseFloat(needle.style.left) / 100) * 1.2 - 0.9;
+        };
+        const from = send('mousedown');
+        const watch = () => {
+          if (performance.now() - from < 1000 || at() < -0.012)
+            return requestAnimationFrame(watch);
+          const held = (send('mouseup') - from) / 1000;
+          setTimeout(() => resolve({ held, slip: at() }), 150);
+        };
+        requestAnimationFrame(watch);
+      }),
+  );
 }
 
 test('bowling: two overs with the bar, to the end', async ({ page }) => {
@@ -75,8 +97,9 @@ test('bowling: two overs with the bar, to the end', async ({ page }) => {
     const now = await word.textContent({ timeout: 800 }).catch(() => '');
     if (now?.startsWith('Set the mark')) {
       await shot(page, `bowl-${n}-a`);
-      await bowl(page, n);
-      await page.waitForTimeout(200);
+      const { held, slip } = await bowl(page, n);
+      // The needle shows the real time the button was held.
+      expect(Math.abs(held - 1.9 - slip)).toBeLessThan(0.02);
       words.add(
         (await word.textContent({ timeout: 800 }).catch(() => '')) ?? '',
       );
@@ -133,30 +156,49 @@ test('a match starts with questions; batting has aim, plan and calls', async ({
   await phone.getByRole('tab', { name: 'Games' }).click();
   await phone.getByTestId('play-cricket-batting').click();
   await expect(page.getByTestId('cricket-title')).toContainText('You 0/0');
-  let met = '';
-  let called = '';
-  for (let n = 0; n < 60 && !(met && called); n += 1) {
-    if (n % 8 === 0) {
-      const key = n % 16 ? 'KeyA' : 'KeyD';
-      await page.keyboard.down(key);
-      await page.waitForTimeout(200);
-      await page.keyboard.up(key);
-    }
-    await page.mouse.click(400, 260);
-    for (let k = 0; k < 5; k += 1) {
-      const c = await text(page, 'cricket-call');
-      if (c) {
-        if (!called) await shot(page, 'bat-call');
-        called = c;
-        await page.keyboard.press('KeyW');
-      }
-      await page.waitForTimeout(80);
-    }
-    const w = await text(page, 'cricket-word');
-    if (/Perfect|A little|edge/.test(w)) met = w;
-  }
+  const { met, called } = await page.evaluate(
+    () =>
+      new Promise<{ met: string; called: string }>((resolve) => {
+        const canvas = document.querySelector('canvas')!;
+        const say = (id: string) =>
+          document.querySelector(`[data-testid="cricket-${id}"]`)
+            ?.textContent ?? '';
+        const mouse = (type: string) =>
+          canvas.dispatchEvent(
+            new MouseEvent(type, { button: 0, bubbles: true }),
+          );
+        const key = (type: string, code: string) =>
+          window.dispatchEvent(new KeyboardEvent(type, { code }));
+        const from = performance.now();
+        let met = '',
+          called = '',
+          last = 0;
+        const watch = () => {
+          const screen = document.querySelector<HTMLElement>('.cricket-screen');
+          const now = performance.now();
+          if (!screen || now - from > 90_000 || (met && called))
+            return resolve({ met, called });
+          const due = screen.dataset.due;
+          if (due && Number(due) < 0.012) {
+            mouse('mousedown');
+            mouse('mouseup');
+          }
+          if (/Perfect|A little/.test(say('word'))) met = say('word');
+          const call = say('call');
+          if (call) called = call;
+          if (/YES/.test(call) && now - last > 400) {
+            last = now;
+            key('keydown', 'KeyW');
+            key('keyup', 'KeyW');
+          }
+          requestAnimationFrame(watch);
+        };
+        requestAnimationFrame(watch);
+      }),
+  );
+  await shot(page, 'bat-call');
   console.info(`met: ${met}; partner: ${called}`);
-  expect(met).not.toBe('');
+  expect(met).toMatch(/Perfect|A little/);
   expect(called).not.toBe('');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('mg-leaks')).toHaveText(

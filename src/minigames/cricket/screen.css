@@ -147,6 +147,7 @@
   border-radius: 7px;
   background: #0c1130d9;
   font-size: 13.5px;
+  white-space: nowrap;
 }
 .cricket-keys span.is-on {
   background: var(--cobalt, #2a3f9e);

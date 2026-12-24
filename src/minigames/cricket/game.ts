@@ -1572,6 +1572,14 @@ export class Cricket implements Session {
           : ''),
     );
     screen.bar(this.bar());
+    screen.due(
+      this.batting &&
+        this.phase === 'play' &&
+        play.phase === 'flight' &&
+        !play.stroke
+        ? play.plan.bat - this.clock
+        : undefined,
+    );
     screen.keys(
       !this.batting && waits
         ? [

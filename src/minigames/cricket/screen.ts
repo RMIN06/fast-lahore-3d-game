@@ -115,6 +115,11 @@ export class Screen {
     this.write('big-sub', sub);
     this.kind('big', 'cricket-big', tone === 'plain' ? '' : `is-${tone}`);
   }
+  /** Exact state for tests: seconds until the ball is at the bat. */
+  due(seconds: number | undefined) {
+    const value = seconds === undefined ? '' : seconds.toFixed(3);
+    if (this.root && this.is('due', value)) this.root.dataset.due = value;
+  }
   /** What the partner calls. */
   call(text: string, sort: '' | 'yes' | 'no' = '') {
     if (!this.root) return;
