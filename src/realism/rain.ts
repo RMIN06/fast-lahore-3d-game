@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { air } from './atmosphere';
+import { roof } from '../systems/roof-map';
 
 /**
  * Rain round the player: falling drops and small splashes where they land. A
@@ -155,6 +156,7 @@ export class Rain {
   });
   private map: THREE.WebGLRenderTarget | undefined;
   private age = 0;
+  private reading = false;
 
   constructor() {
     this.group.name = 'rain';
@@ -195,6 +197,35 @@ export class Rain {
       Math.hypot(eye.x - at.x, eye.z - at.y) > RENEW
     )
       this.look(gl, scene, eye, skip);
+    // Read again as well when the picture moved on while the last one was read.
+    if (
+      roof.want &&
+      !this.reading &&
+      (!roof.map || roof.map.at[0] !== at.x || roof.map.at[1] !== at.y)
+    )
+      this.read(gl);
+  }
+
+  /** Hands the picture to the rules that ask for it, without holding up a frame. */
+  private read(gl: THREE.WebGLRenderer): void {
+    if (!this.map) return;
+    const { x, y } = uniforms.uRoofAt.value;
+    const data = new Uint8Array(PIXELS * PIXELS * 4);
+    this.reading = true;
+    gl.readRenderTargetPixelsAsync(this.map, 0, 0, PIXELS, PIXELS, data)
+      .then(() => {
+        if (roof.want)
+          roof.map = {
+            at: [x, y],
+            side: AREA,
+            pixels: PIXELS,
+            top: TOP,
+            depth: DEPTH,
+            data,
+          };
+      })
+      .catch(() => undefined) // the next picture may be readable
+      .finally(() => (this.reading = false));
   }
 
   private look(
@@ -240,6 +271,7 @@ export class Rain {
     hidden.forEach((o) => (o.visible = true));
     uniforms.uRoof.value = this.map.texture;
     uniforms.uRoofAt.value.set(eye.x, eye.z);
+    if (roof.want && !this.reading) this.read(gl);
   }
 
   dispose(): void {

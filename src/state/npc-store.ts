@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { NavMeshQuery } from 'recast-navigation';
 
 /** NPC counts for the dev overlay, published a few times a second. */
 export interface NpcCounts {
@@ -22,8 +23,9 @@ export const useNpcStore = create<NpcCounts>(() => ({
 /** Feet of the NPCs drawn this frame (doors open for them, M10). */
 export const npcFeet: [number, number, number][] = [];
 
-/** The way on foot between two places, once the walking map is there. */
+/** The walking map of the campus, once it is loaded, and the way on foot between two places. */
 export const walkMap: {
+  query?: NavMeshQuery | undefined;
   route:
     | ((
         from: [number, number, number],

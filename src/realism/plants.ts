@@ -60,6 +60,14 @@ interface Model {
   low: number;
 }
 
+/** Trees whose crowns keep rain off somebody who stands below. */
+const ROOFS: readonly PlantKind[] = [
+  'shade',
+  'mango',
+  'avenue',
+  'weeping',
+  'eucalyptus',
+];
 /** Start of the dice for size, turn and model of every plant. */
 const DICE = 4242;
 const models = new Map<string, Model>();
@@ -431,6 +439,11 @@ export function makePlants(
       i * 16,
     );
   });
+
+  // For games in the rain: x, z and half the width of every such crown.
+  group.userData.crowns = list.flatMap((s, i) =>
+    ROOFS.includes(s.kind) ? [[s.x, s.z, place[i * 4 + 2]!]] : [],
+  );
 
   const near = used.map((m, i) => new Batch(m.near, perModel[i]!, material)),
     mid = used.map((m, i) => m.mid && new Batch(m.mid, perModel[i]!, material));

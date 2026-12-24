@@ -138,3 +138,5 @@ Items 1, 2 and 28–30 are now answered by imagery: orientation is a 180° rotat
 
 75. **Hiding places.** The clues use what stands in the game today, and part of that is itself a guess (see #57, #59, #62, #65). If a bench, sign or birdhouse moves, its clue moves along; if one is removed, `src/mystery/places.test.ts` names the clue that lost its place. Riddles that count something (steps, arches, posts) read the number from the game's data, not from the real campus.
 76. **The story of the first batch.** Zaryab, Areej, Junaid, Sehrish, the suspects and the helpers are invented. Is the university fine with an invented first batch, and should the story name FAST at all (see #56)?
+
+77. **Breaker boxes in Campus after dark.** The four grey boxes near blocks A, C, D and the library exist only while the game runs. Their places are invented (`night.breakers` in `data/world-games.json`, `"confidence": "placeholder"`), as is the guard's name. Is there a real electricity room or box that should be used?

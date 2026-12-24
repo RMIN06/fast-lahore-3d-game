@@ -1,0 +1,245 @@
+import type { PerspectiveCamera } from 'three';
+import { playSound } from '../../../systems/audio-events';
+import { WEATHERS } from '../../../systems/weather';
+import { loadedCampus } from '../../../world/campus';
+import type { MiniGameContext } from '../../types';
+import { bestOf, noteBest, stars } from '../best';
+import { WorldGame } from '../flow';
+import {
+  chooseSpots,
+  closeness,
+  HINT_COST,
+  LENS,
+  newRound,
+  next,
+  photoScore,
+  PICTURES,
+  screenLens,
+  shoot,
+  starsOf,
+  totalOf,
+  TRIES,
+  turnBetween,
+  warmth,
+  ZOOM,
+} from './rules';
+import type { Match } from './rules';
+import { photoHunt, pictureOf, spotsOf } from './spots';
+import type { Spot } from './spots';
+
+export const start = (ctx: MiniGameContext) => new PhotoHunt(ctx);
+
+const KEY = 'photohunt';
+const STEPS = ['choice1', 'choice2', 'choice3'] as const;
+
+class PhotoHunt extends WorldGame {
+  private readonly spots: Spot[];
+  private readonly round = newRound();
+  private readonly lens: PerspectiveCamera;
+  private zoom = 1;
+  private shots = 0;
+  private match: Match = { distance: 99, turn: 3, zoom: 1 };
+  /** After the last photograph the result waits a moment. */
+  private leaving = 0;
+
+  constructor(ctx: MiniGameContext) {
+    const best = bestOf(KEY);
+    super(ctx, {
+      goal: `Find the place of every picture and take the same photograph. ${PICTURES} pictures.`,
+      steps: [
+        'The picture is at the top right. Where on the campus is that?',
+        'Cold, warm, hot: the plate at the left tells how near you are.',
+        'Stand on the same spot, look the same way, zoom until it fits the frame.',
+        `You have ${TRIES} tries for each picture; the best one counts.`,
+      ],
+      keys: [
+        ['Click', 'take the photo'],
+        ['Wheel', 'zoom (or 1 2 3)'],
+        ['E', `show the way (−${HINT_COST})`],
+        ['Right click', 'skip this picture'],
+      ],
+      ...(best ? { best: `Your best: ${best} of 500` } : {}),
+    });
+    this.view('first');
+    this.lens = ctx.camera as PerspectiveCamera;
+    this.undo.push(() => this.setLens(LENS));
+    // The pictures were taken on a fine morning.
+    this.pretend({
+      minutes: photoHunt.minutes,
+      weather: WEATHERS.fair,
+      hold: true,
+    });
+    this.spots = chooseSpots(
+      spotsOf(loadedCampus.campus),
+      ctx.player.feet(),
+      ctx.random,
+    );
+    ctx.listen(window, 'wheel', (e) => {
+      if (this.phase !== 'play') return;
+      this.zoom = Math.max(
+        ZOOM.least,
+        Math.min(ZOOM.most, this.zoom * Math.exp(-e.deltaY * 0.0012)),
+      );
+    });
+  }
+  private get spot(): Spot | undefined {
+    return this.spots[this.round.scores.length];
+  }
+  private setLens(fov: number) {
+    if (Math.abs(this.lens.fov - fov) < 0.01) return;
+    this.lens.fov = fov;
+    this.lens.updateProjectionMatrix();
+  }
+
+  protected play(dt: number) {
+    if (this.leaving > 0) {
+      this.leaving -= dt;
+      if (this.leaving <= 0) this.end();
+      return;
+    }
+    const { input, player } = this.ctx;
+    STEPS.forEach((c, i) => {
+      if (input.consume(c)) this.zoom = i + 1;
+    });
+    this.setLens(screenLens(this.zoom));
+    const spot = this.spot!;
+    this.match = {
+      distance: this.away(spot.at),
+      turn: turnBetween(player.yaw(), player.pitch(), spot.yaw, spot.pitch),
+      zoom: this.zoom / spot.zoom,
+    };
+    if (input.consume('interact') && !this.round.hint) {
+      this.round.hint = true;
+      playSound('ui-toggle');
+      this.say('The arrow shows the way', 'plain');
+    }
+    if (input.consume('secondary')) {
+      next(this.round);
+      playSound('ui-back');
+      this.after(`That was: ${spot.title}`);
+      return;
+    }
+    if (!input.consume('primary')) return;
+    this.shots += 1;
+    playSound('shutter');
+    const score = photoScore(this.match);
+    const on = shoot(this.round, score);
+    const words =
+      score >= 90
+        ? 'Perfect!'
+        : score >= 70
+          ? 'Very close!'
+          : score >= 40
+            ? 'Nearly there'
+            : 'Not this place yet';
+    // The name comes with the last try: before that it would give the place away.
+    this.say(
+      on ? `${spot.title}: ${score}. ${words}` : `${words} ${score}`,
+      score >= 70 ? 'good' : 'plain',
+      2.4,
+    );
+    if (score >= 70) playSound('checkpoint', { delay: 0.2 });
+    if (on) this.after();
+  }
+  private after(text?: string) {
+    this.zoom = 1;
+    if (text) this.say(text);
+    if (!this.spot) this.leaving = 1.4;
+  }
+
+  private end() {
+    const total = totalOf(this.round),
+      n = starsOf(total);
+    const best = noteBest(KEY, total);
+    playSound(n > 1 ? 'fanfare' : 'checkpoint');
+    this.finish({
+      summary: `${stars(n)} ${total} of ${PICTURES * 100} points`,
+      score: { total, stars: n, photos: this.shots },
+      details: [
+        this.spots
+          .map((s, i) => `${s.title} ${this.round.scores[i] ?? 0}`)
+          .join(' · '),
+        best ? 'Your best so far!' : `Your best: ${bestOf(KEY)}`,
+      ],
+    });
+  }
+
+  protected score() {
+    return `${totalOf(this.round)} points`;
+  }
+  protected status() {
+    return `Picture ${Math.min(PICTURES, this.round.scores.length + 1)} of ${PICTURES} · try ${this.round.tries + 1} of ${TRIES}`;
+  }
+  protected help() {
+    return `Click: photo · Wheel or 1 2 3: zoom · E: show the way (−${HINT_COST}) · Right click: skip · Esc: leave`;
+  }
+  protected extra() {
+    const { spot, match, round } = this;
+    const near = warmth(match.distance),
+      c = closeness(match);
+    const tone = (v: number) =>
+      v > 0.85
+        ? ('good' as const)
+        : v > 0.4
+          ? ('warn' as const)
+          : ('bad' as const);
+    // Direction and zoom would only confuse somebody at the wrong end of the campus.
+    const here = match.distance < 9;
+    return {
+      ...(spot
+        ? {
+            photo: {
+              src: pictureOf(spot),
+              title: 'Where is this?',
+              frame: this.phase === 'play',
+              zoom: `${this.zoom.toFixed(1)}×`,
+              shutter: this.shots,
+            },
+          }
+        : {}),
+      meters: [
+        { label: 'Place', value: near.value, tone: near.tone, note: near.text },
+        {
+          label: 'Direction',
+          value: here ? c.direction : 0,
+          tone: here ? tone(c.direction) : ('plain' as const),
+          note: !here
+            ? '—'
+            : c.direction > 0.85
+              ? 'Good'
+              : `${Math.round((match.turn * 180) / Math.PI)}° off`,
+        },
+        {
+          label: 'Zoom',
+          value: here ? c.zoom : 0,
+          tone: here ? tone(c.zoom) : ('plain' as const),
+          note: !here
+            ? '—'
+            : c.zoom > 0.85
+              ? 'Good'
+              : match.zoom > 1
+                ? 'Too near'
+                : 'Too far',
+        },
+      ],
+      marks: this.spots.map((_, i) => ({
+        label: String(round.scores[i] ?? i + 1),
+        state:
+          i < round.scores.length
+            ? ('on' as const)
+            : i === round.scores.length
+              ? ('now' as const)
+              : ('next' as const),
+      })),
+      ...(round.hint && spot && match.distance > 1.2
+        ? {
+            arrow: {
+              angle: this.toward(spot.at),
+              text: `${Math.round(match.distance)} m`,
+            },
+          }
+        : {}),
+      state: `${this.phase} spot ${spot?.id ?? '-'} away ${match.distance.toFixed(1)} score ${photoScore(match)} total ${totalOf(round)}`,
+    };
+  }
+}

@@ -1,6 +1,7 @@
-import { Suspense, lazy, useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import type { MouseEvent } from 'react';
 import type { BoardHud, MiniGameHud as Hud } from '../minigames/types';
+import { WORLD_GAMES } from '../minigames/schema';
 import { useMiniGameStore } from '../state/minigame-store';
 import { useTaskStore } from '../state/task-store';
 import './minigame-hud.css';
@@ -9,6 +10,9 @@ const ClassHud = lazy(() => import('./ClassHud'));
 const SeatMenu = lazy(() => import('./SeatMenu'));
 
 const StoryPanel = lazy(() => import('../stories/ui/StoryPanel'));
+
+/** The screen of the games around the campus, fetched with the first of them. */
+const WorldHud = lazy(() => import('./world/WorldHud'));
 
 /** The game that runs, or the offer beside a classroom chair. */
 export function MiniGameHud() {
@@ -50,6 +54,12 @@ function GameHud() {
         <StoryPanel title={active.title} story={hud.story} />
       </Suspense>
     );
+  if (active && hud?.world)
+    return (
+      <Suspense fallback={null}>
+        <WorldHud title={active.title} hud={hud} world={hud.world} />
+      </Suspense>
+    );
   if (active)
     return (
       <section
@@ -78,9 +88,22 @@ function GameHud() {
     >
       <h2>{last.title}</h2>
       <strong>{last.finished ? last.summary : 'You left the game.'}</strong>
-      <p className="panel__hint">
-        Scores are for this session only: nothing is kept.
-      </p>
+      {last.details?.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+      {!last.details && !WORLD_GAMES.has(last.id) && (
+        <p className="panel__hint">
+          Scores are for this session only: nothing is kept.
+        </p>
+      )}
+      {last.mode !== undefined && (
+        <button
+          data-testid="mg-again"
+          onClick={() => useMiniGameStore.getState().start(last.id, last.mode!)}
+        >
+          Play again
+        </button>
+      )}{' '}
       <button onClick={() => useMiniGameStore.setState({ last: undefined })}>
         Close
       </button>

@@ -1,0 +1,179 @@
+{
+  "version": 1,
+  "note": "Games around the campus (src/minigames/world). Places are ids of campus.json: gate:<id>, entry:<building>/<entry>, area:<id>; `aside` moves away from it in metres (east, south). Routes follow the walking map between them.",
+  "rain": [
+    {
+      "id": "gate-library",
+      "label": "Gate-5 to the Library",
+      "from": {
+        "ref": "gate:G5",
+        "aside": [2, 4]
+      },
+      "to": {
+        "ref": "entry:E/main"
+      },
+      "end": "the Library"
+    },
+    {
+      "id": "library-f",
+      "label": "Library to F Block",
+      "from": {
+        "ref": "entry:E/main"
+      },
+      "to": {
+        "ref": "entry:F/main"
+      },
+      "end": "F Block"
+    },
+    {
+      "id": "gate3-c",
+      "label": "Gate-3 to C Block",
+      "from": {
+        "ref": "gate:G3",
+        "aside": [-6, 2]
+      },
+      "to": {
+        "ref": "entry:C/main"
+      },
+      "end": "C Block"
+    }
+  ],
+  "fog": {
+    "start": {
+      "ref": "area:lawns-central"
+    },
+    "around": [
+      {
+        "ref": "area:lawns-central"
+      },
+      {
+        "ref": "area:lawns-south"
+      },
+      {
+        "ref": "entry:A/main"
+      },
+      {
+        "ref": "entry:C/main"
+      },
+      {
+        "ref": "entry:D/main"
+      },
+      {
+        "ref": "entry:E/main"
+      },
+      {
+        "ref": "area:new-cafe"
+      }
+    ]
+  },
+  "race": [
+    {
+      "id": "gate5-f",
+      "label": "Gate-5 to F Block",
+      "stops": [
+        {
+          "ref": "gate:G5",
+          "aside": [2, 4]
+        },
+        {
+          "ref": "entry:F/main"
+        }
+      ]
+    },
+    {
+      "id": "garden-loop",
+      "label": "Garden loop",
+      "stops": [
+        {
+          "ref": "gate:G5",
+          "aside": [2, 4]
+        },
+        {
+          "ref": "entry:C/main"
+        },
+        {
+          "ref": "entry:D/main"
+        },
+        {
+          "ref": "entry:E/main"
+        },
+        {
+          "ref": "gate:G5",
+          "aside": [2, 4]
+        }
+      ]
+    },
+    {
+      "id": "gate3-cafe",
+      "label": "Gate-3 to the Open Cafe",
+      "stops": [
+        {
+          "ref": "gate:G3",
+          "aside": [-6, 2]
+        },
+        {
+          "ref": "entry:E/main"
+        },
+        {
+          "ref": "area:new-cafe"
+        }
+      ]
+    }
+  ],
+  "night": {
+    "start": {
+      "ref": "gate:G5",
+      "aside": [2, 4]
+    },
+    "breakers": [
+      {
+        "at": {
+          "ref": "entry:A/gate-side",
+          "aside": [-6.5, -4]
+        },
+        "faces": {
+          "ref": "gate:G5"
+        },
+        "confidence": "placeholder"
+      },
+      {
+        "at": {
+          "ref": "entry:C/main",
+          "aside": [1.5, -3.5]
+        },
+        "faces": {
+          "ref": "area:lawns-central"
+        },
+        "confidence": "placeholder"
+      },
+      {
+        "at": {
+          "ref": "entry:D/main",
+          "aside": [-3.5, -8.5]
+        },
+        "faces": {
+          "ref": "area:lawns-central"
+        },
+        "confidence": "placeholder"
+      },
+      {
+        "at": {
+          "ref": "entry:E/main",
+          "aside": [-2, 3]
+        },
+        "faces": {
+          "ref": "area:lawns-central"
+        },
+        "confidence": "placeholder"
+      }
+    ]
+  },
+  "kites": {
+    "stand": {
+      "ref": "area:cricket-ground"
+    },
+    "toward": {
+      "ref": "entry:E/main"
+    }
+  }
+}

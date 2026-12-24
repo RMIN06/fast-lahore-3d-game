@@ -38,6 +38,7 @@ import type { Walker } from '../state/steps-store';
 import { PhaseSteps } from '../systems/footsteps';
 import { npcCurtain, npcFeet, useNpcStore, walkMap } from '../state/npc-store';
 import { walkRef } from '../state/guide-store';
+import { pretend } from '../state/pretend';
 import { isWet } from '../state/weather-store';
 import { useDebugStore } from '../state/debug-store';
 
@@ -184,6 +185,7 @@ export function Npcs() {
             wire.dispose();
           },
         };
+        walkMap.query = sim.query;
         setWorld(created);
         walkMap.route = sim.sim.route;
         walkRef.find = (from, to) => wayBetween(sim.query, from, to);
@@ -196,6 +198,7 @@ export function Npcs() {
     return () => {
       disposed = true;
       walkRef.find = undefined;
+      walkMap.query = undefined;
       created?.destroy();
     };
   }, []);
@@ -216,6 +219,11 @@ export function Npcs() {
 
   useFrame((_, delta) => {
     if (!world || useAppStore.getState().screen !== 'game') return;
+    root.visible = !pretend.empty;
+    if (pretend.empty) {
+      npcFeet.length = 0;
+      return;
+    }
     const { sim } = world;
     const dt = Math.min(delta, 0.1);
     const player = usePlayerStore.getState();

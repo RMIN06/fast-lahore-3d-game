@@ -128,6 +128,9 @@ interface MiniGameState {
     title: string;
     summary: string;
     finished: boolean;
+    /** Set when the card offers another round. */
+    mode?: string;
+    details?: string[];
     leaks?: LeakReport;
   };
   /** Set by the UI; the host starts or stops the session. */

@@ -16,6 +16,7 @@ import { interiorLayouts } from '../world/interiors';
 import { useAppStore } from '../state/app-store';
 import { audioEngine, useAudioStore } from '../state/audio-store';
 import { gameClock } from '../state/clock-store';
+import { skyMinutes } from '../state/pretend';
 import { usePlayerStore } from '../state/player-store';
 import { playerMove } from '../state/steps-store';
 import { useTaskStore } from '../state/task-store';
@@ -135,7 +136,7 @@ export function AudioDriver() {
     if (s.mix >= MIX_EVERY) {
       s.mix = 0;
       const place = audioPlace();
-      const target = ambienceMix(place, gameClock.day, gameClock.minutes);
+      const target = ambienceMix(place, gameClock.day, skyMinutes());
       audioEngine.setMix(target, place.indoors);
       s.surface = footstepSurface(place);
       const audible = LAYERS.filter((l) => target[l] > 0.05)

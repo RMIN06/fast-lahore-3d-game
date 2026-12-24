@@ -39,8 +39,23 @@ export const MINIGAME_IDS = [
   'parkingpuzzle',
   'streetcricket',
   'bikerepair',
+  'raindash',
+  'photohunt',
+  'fogfriend',
+  'ghostrace',
+  'kites',
+  'afterdark',
 ] as const;
 export type MiniGameId = (typeof MINIGAME_IDS)[number];
+/** Games around the campus (src/minigames/world): they explain themselves and have a screen of their own. */
+export const WORLD_GAMES: ReadonlySet<string> = new Set<MiniGameId>([
+  'raindash',
+  'photohunt',
+  'fogfriend',
+  'ghostrace',
+  'kites',
+  'afterdark',
+]);
 
 export const minigamesSchema = z.strictObject({
   version: z.literal(1),

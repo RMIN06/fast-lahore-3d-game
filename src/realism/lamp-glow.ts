@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { air } from './atmosphere';
 import { lampLight, type LampPoint } from './lamps';
 
 /** Everything people walk on near a lamp lies below this height. */
@@ -42,15 +43,23 @@ export function makeLampGlow(
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
       uLampLight: lampLight,
+      uPower: air.uPower,
     },
     vertexShader: /* glsl */ `
 attribute vec4 spot; // place; height of the lamp over its pool, 0 for a globe
-uniform vec4 uLampLight; uniform float fogDensity;
+uniform vec4 uLampLight; uniform vec4 uPower[4]; uniform float fogDensity;
 varying vec2 vAt; varying float vHigh; varying float vLight;
 void main() {
   float d = distance(cameraPosition.xz, spot.xz);
   vAt = position.xy; vHigh = spot.w;
   vLight = uLampLight.x * exp(-fogDensity * d);
+  // A power cut (power.ts): a lamp belongs to the nearest fuse box in use.
+  float pNear = 1e12, pOn = 1.0;
+  for (int i = 0; i < 4; i++) {
+    vec2 pTo = uPower[i].xy - spot.xz; float pD = dot(pTo, pTo);
+    if (uPower[i].w > 0.5 && pD < pNear) { pNear = pD; pOn = uPower[i].z; }
+  }
+  vLight *= pOn;
   vec4 p;
   if (spot.w > 0.0) {
     // The pool comes up as the real light of this lamp fades out.

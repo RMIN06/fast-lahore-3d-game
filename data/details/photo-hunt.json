@@ -1,0 +1,189 @@
+{
+  "version": 1,
+  "note": "Pictures of the photo hunt: where the camera stands and what it looks at, by ids of campus.json with `aside` in metres (east, south). The pictures in public/games/photo-hunt are drawn by the game itself (scripts/photo-hunt.mjs); run it again after changing a spot. No spot in or towards places of prayer.",
+  "minutes": 570,
+  "spots": [
+    {
+      "id": "garden-fountain",
+      "title": "Garden fountain",
+      "stand": {
+        "ref": "area:fountain-1",
+        "aside": [7.5, 3]
+      },
+      "look": {
+        "ref": "area:fountain-1"
+      },
+      "height": 1,
+      "zoom": 1
+    },
+    {
+      "id": "love-garden-fountain",
+      "title": "Fountain by A Block",
+      "stand": {
+        "ref": "area:fountain-2",
+        "aside": [-4, 4]
+      },
+      "look": {
+        "ref": "area:fountain-2"
+      },
+      "height": 0.9,
+      "zoom": 1
+    },
+    {
+      "id": "a-block",
+      "title": "A Block",
+      "stand": {
+        "ref": "entry:A/main",
+        "aside": [3, 12.5]
+      },
+      "look": {
+        "ref": "entry:A/main"
+      },
+      "height": 3.5,
+      "zoom": 1
+    },
+    {
+      "id": "cafe",
+      "title": "Open Cafe",
+      "stand": {
+        "ref": "area:new-cafe",
+        "aside": [3, 7.5]
+      },
+      "look": {
+        "ref": "area:new-cafe"
+      },
+      "height": 1.6,
+      "zoom": 1
+    },
+    {
+      "id": "c-block",
+      "title": "C Block",
+      "stand": {
+        "ref": "entry:C/main",
+        "aside": [15.5, -12.5]
+      },
+      "look": {
+        "ref": "entry:C/main"
+      },
+      "height": 6,
+      "zoom": 1
+    },
+    {
+      "id": "d-block",
+      "title": "D Block",
+      "stand": {
+        "ref": "area:fountain-1",
+        "aside": [-9, -8.5]
+      },
+      "look": {
+        "ref": "entry:D/main"
+      },
+      "height": 6,
+      "zoom": 1
+    },
+    {
+      "id": "library",
+      "title": "Library",
+      "stand": {
+        "ref": "entry:E/main",
+        "aside": [-13, 5.5]
+      },
+      "look": {
+        "ref": "entry:E/main"
+      },
+      "height": 4,
+      "zoom": 1
+    },
+    {
+      "id": "b-block",
+      "title": "B Block",
+      "stand": {
+        "ref": "entry:B/main",
+        "aside": [-21, 0]
+      },
+      "look": {
+        "ref": "entry:B/main"
+      },
+      "height": 6,
+      "zoom": 1
+    },
+    {
+      "id": "f-block",
+      "title": "F Block over its ground",
+      "stand": {
+        "ref": "area:cricket-ground",
+        "aside": [-5, 10]
+      },
+      "look": {
+        "ref": "entry:F/main"
+      },
+      "height": 11,
+      "zoom": 1.6
+    },
+    {
+      "id": "gate-5",
+      "title": "Gate-5 from inside",
+      "stand": {
+        "ref": "gate:G5",
+        "aside": [4, 9]
+      },
+      "look": {
+        "ref": "gate:G5"
+      },
+      "height": 2.6,
+      "zoom": 1
+    },
+    {
+      "id": "gate-3",
+      "title": "Gate-3",
+      "stand": {
+        "ref": "gate:G3",
+        "aside": [-16, 4]
+      },
+      "look": {
+        "ref": "gate:G3"
+      },
+      "height": 2.6,
+      "zoom": 1.3
+    },
+    {
+      "id": "badminton",
+      "title": "Badminton courts",
+      "stand": {
+        "ref": "area:badminton",
+        "aside": [-10.5, -10.5]
+      },
+      "look": {
+        "ref": "area:badminton"
+      },
+      "height": 1.4,
+      "zoom": 1
+    },
+    {
+      "id": "basketball",
+      "title": "Basketball court",
+      "stand": {
+        "ref": "area:basketball",
+        "aside": [-5.5, 5.5]
+      },
+      "look": {
+        "ref": "area:basketball"
+      },
+      "height": 2,
+      "zoom": 1
+    },
+    {
+      "id": "book-shop",
+      "title": "Book shop",
+      "stand": {
+        "ref": "area:book-photocopy",
+        "aside": [-3, -7.5]
+      },
+      "look": {
+        "ref": "area:book-photocopy"
+      },
+      "height": 1.8,
+      "zoom": 1
+    }
+  ]
+}

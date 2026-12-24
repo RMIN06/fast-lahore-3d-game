@@ -3,6 +3,7 @@ import { air, FAST_NOISE_GLSL } from './atmosphere';
 import { facadeMaterial } from './facade-materials';
 import { LAWN_GLSL } from './lawn';
 import { picture } from './pictures';
+import { powered } from './power';
 
 export const time = { value: 0 };
 
@@ -404,13 +405,16 @@ export function worldMaterial(
       metalness: 0.55,
       envMapIntensity: 1.5,
     });
-  if (name === 'lamp')
-    return new THREE.MeshStandardMaterial({
+  if (name === 'lamp') {
+    const m = new THREE.MeshStandardMaterial({
       name,
       color: 0xffe0b0,
       emissive: 0xffb060,
       emissiveIntensity: 1.6,
     });
+    patch(m, 'powered', powered);
+    return m;
+  }
   // Black cast iron (lamp posts, gates) and plain paint coloured by the mesh itself.
   if (name === 'iron')
     return new THREE.MeshStandardMaterial({

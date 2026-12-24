@@ -8,7 +8,8 @@ import {
 } from '../systems/weather';
 import type { Weather, WeatherName, WeatherReport } from '../systems/weather';
 import { season } from '../systems/time';
-import { gameClock, useClockStore } from './clock-store';
+import { useClockStore } from './clock-store';
+import { pretend, skyMinutes } from './pretend';
 
 // Real weather goes with real Lahore time; on the fast day the player picks it.
 // Without news, and on a fine fast day, winter mornings begin with some mist.
@@ -38,10 +39,10 @@ let usual: Weather = FAIR,
   usualFor = -1;
 /** A usual day of the season at this hour; worked out four times a game minute. */
 function usualNow(): Weather {
-  const key = season.day * 10_000 + Math.floor(gameClock.minutes * 4);
+  const key = season.day * 10_000 + Math.floor(skyMinutes() * 4);
   if (key !== usualFor) {
     usualFor = key;
-    usual = usualWeather(gameClock.minutes);
+    usual = usualWeather(skyMinutes());
   }
   return usual;
 }
@@ -52,6 +53,7 @@ export const heldWeather: { current?: Weather | undefined } = {};
 /** The weather to draw now. */
 export function weatherNow(): Weather {
   if (heldWeather.current) return heldWeather.current;
+  if (pretend.weather) return pretend.weather;
   const { report, picked } = useWeatherStore.getState();
   if (useClockStore.getState().live) return report ?? usualNow();
   return picked === 'fair' ? usualNow() : WEATHERS[picked];
@@ -77,6 +79,15 @@ let seconds = 0,
   nextFlash = 0,
   begun = false;
 
+/** The weather in the picture, to be put back exactly by `restoreWeather`. */
+export const keepWeather = () => ({ ...weatherLook, begun });
+export function restoreWeather(kept: ReturnType<typeof keepWeather>): void {
+  const { begun: was, ...look } = kept;
+  begun = was;
+  // A lightning of the past does not strike again.
+  Object.assign(weatherLook, look, { flashAt: 0 });
+  nextFlash = 0;
+}
 /** The next frame shows the weather as it is, not on its way: nobody has seen any yet. */
 export const weatherAtOnce = (): void => {
   begun = false;

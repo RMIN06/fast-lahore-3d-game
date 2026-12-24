@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { powered } from './power';
 
 /**
  * Materials of the six block exteriors (built by art/facade.py). Few materials with the variety in vertex
@@ -404,15 +405,18 @@ export function facadeMaterial(
         roughness: 1,
         envMapIntensity: 0.4,
       });
-    case 'glass_lit':
+    case 'glass_lit': {
       // Same look as `glass` by day; its own name so the game can make these panes glow at night.
-      return new THREE.MeshStandardMaterial({
+      const m = new THREE.MeshStandardMaterial({
         name,
         color: 0x0b1114,
         roughness: 0.06,
         metalness: 0.55,
         envMapIntensity: 1.5,
       });
+      patch(m, 'powered', powered);
+      return m;
+    }
     case 'glass_green': {
       const m = new THREE.MeshStandardMaterial({
         name,

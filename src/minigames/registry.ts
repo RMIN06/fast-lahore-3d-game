@@ -23,6 +23,14 @@ import {
   farewell,
   societyweek,
 } from '../stories/defs';
+import {
+  afterdark,
+  fogfriend,
+  ghostrace,
+  kites,
+  photohunt,
+  raindash,
+} from './world/defs';
 import type { MiniGameId } from './schema';
 import type { MiniGameDef } from './types';
 
@@ -104,4 +112,10 @@ export const MINIGAMES: Record<MiniGameId, MiniGameDef> = {
     ],
     load: () => import('./bikerepair/game').then((m) => m.bikerepair),
   }),
+  raindash,
+  photohunt,
+  fogfriend,
+  ghostrace,
+  kites,
+  afterdark,
 };

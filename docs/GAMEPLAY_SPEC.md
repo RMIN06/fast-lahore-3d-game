@@ -89,6 +89,7 @@ Each task: id, title, description, location anchor(s), time window, steps, compl
 - **The bike won't start** (bike parking, place not confirmed): find the fault of a friend's motorbike by looking, listening and testing.
 - **Library book hunt**, **CS lab debugging puzzle**, **class quiz**: described under tasks.
 - **Campus stories** (phone, Games; or the offer at the place): final-year demo in Block D, exam week (three days, goes on later), rumours (a new one each day), campus radio in the F Block cafe (also in the phone), society week, farewell day. Each holds its own hour and weather and puts the player's back at the end or at Esc. All people, societies and events are invented.
+- **Around the campus** (from the phone anywhere, or offered when it fits; best results are kept in the browser): **Rain dash** (carry an assignment from cover to cover), **Picture hunt** (find the place of five pictures and take the same photograph), **Lost in the fog** (find a friend by voice, three rounds), **Ghost race** (three routes against your own best run), **Kites** (F-Block ground, three rivals, by day or at sunset), **Campus after dark** (four breakers, four puzzles, one torch).
 Each mini-game is an isolated module under `src/minigames/<name>/` with a start/stop interface, its own input layer, and its own tests for rule logic.
 
 ## 8. NPCs

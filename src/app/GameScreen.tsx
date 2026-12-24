@@ -31,6 +31,7 @@ import { InviteCard } from '../ui/InviteCard';
 import { StoryOffers } from '../stories/StoryOffers';
 import { GuideCard, PlayPrompt, TravelFade } from '../ui/GuideCard';
 import { PhoneExtras } from '../ui/phone/PhoneExtras';
+import { WorldOffers } from '../ui/world/WorldOffers';
 import { TimePanel } from '../ui/TimePanel';
 import { Overlays } from '../ui/Overlays';
 import { usePlayerStore } from '../state/player-store';
@@ -181,6 +182,7 @@ function Screens() {
           <MysteryHud />
         </Suspense>
       )}
+      <WorldOffers />
       <FpsMeter />
       <TimePanel />
       <Overlays />
