@@ -1015,7 +1015,8 @@ function office(ctx: Ctx) {
   const { depth, width } = roomAxes(room);
   const faculty = room.spaceId.startsWith('F-1-FACULTY');
   if (depth < 8 || (width < 8 && !faculty)) return smallOffice(ctx);
-  const edge = width / 2 - WALL_FACE;
+  const edge = width / 2 - WALL_FACE,
+    narrow = width < 12;
   // Only the first of the faculty rooms has a counter; the others are desks from the door on.
   const front = !faculty || room.spaceId === 'F-1-FACULTYOFFICES';
   const staff: Part[] = [
@@ -1029,7 +1030,9 @@ function office(ctx: Ctx) {
     for (const s of [-1, 1]) put(ctx, 'counter_office', 3.6, s * 2.47, 'back');
     waiting(
       ctx,
-      [3.7, 5.6, -3.7, -5.6].filter((w) => Math.abs(w) + 0.85 < edge),
+      (narrow ? [2.9, -2.9] : [3.7, 5.6, -3.7, -5.6]).filter(
+        (w) => Math.abs(w) + 0.85 < edge,
+      ),
     );
   }
   put(ctx, 'water_cooler', 0.42, Math.min(7.2, edge - 0.4), 'front');
@@ -1069,7 +1072,7 @@ function office(ctx: Ctx) {
           put(ctx, 'panel_office', d + 1.55, w + e, 'back');
         // Open towards the door, where visitors and staff walk along the row.
         put(ctx, 'panel_office', d + 0.8, w + (s * pitch) / 2, 'left');
-        if (ctx.random() < 0.3)
+        if (ctx.random() < 0.3 && !narrow)
           put(ctx, 'cabinet_file', d + 1.2, w + s * 0.85, 'back');
         if (ctx.random() < 0.55)
           put(ctx, 'chair_shell', d - 1.05, w + 0.35, 'front', {

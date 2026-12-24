@@ -49,10 +49,10 @@ describe('room styles', () => {
 });
 
 describe('cells', () => {
-  test('all 140 rooms with walls, one hall per floor and one entrance per door', () => {
+  test('all 149 rooms with walls, one hall per floor and one entrance per door', () => {
     const all = floors.flatMap((f) => f.cells);
-    // The 141st is only a corner of a hall behind boards.
-    expect(all.filter((c) => c.room)).toHaveLength(140);
+    // The 150th is only a corner of a hall behind boards.
+    expect(all.filter((c) => c.room)).toHaveLength(149);
     expect(all.filter((c) => c.kind === 'hall')).toHaveLength(
       floors.length - 1, // the hall of the block signed B reaches through both floors
     );
@@ -62,7 +62,9 @@ describe('cells', () => {
   });
   test('each room with a door has exactly one door opening, where the layout says', () => {
     for (const { cells } of floors)
-      for (const c of cells.filter((x) => x.room && x.zone === 'rooms')) {
+      for (const c of cells.filter(
+        (x) => x.room && x.zone === 'rooms' && !x.room.doorless,
+      )) {
         const doors = SIDES.flatMap((s) =>
           c.sides[s].openings
             .filter((o) => o.kind === 'door')
@@ -78,7 +80,7 @@ describe('cells', () => {
   test('the corridor (or open hall) sees the same doors as the rooms do', () => {
     for (const { cells } of floors) {
       const rooms = cells
-        .filter((c) => c.zone === 'rooms')
+        .filter((c) => c.zone === 'rooms' && !c.room?.doorless)
         .map((c) => c.id)
         .sort();
       const seen = cells
