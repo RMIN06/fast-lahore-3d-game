@@ -269,6 +269,14 @@ export class ClassStage {
     for (const c of codes) if (this.fresh.delete(c)) hit = true;
     return hit;
   }
+  /**
+   * Space, once per press. The player's rig takes the jump of every key press
+   * for itself, so with a page the stage's own list counts.
+   */
+  space() {
+    const jump = this.ctx.input.consume('jump');
+    return typeof window === 'undefined' ? jump : this.pressed('Space');
+  }
   /** −1…1 from A/D and the arrow keys; up is positive. */
   axes() {
     const { forward, right } = this.ctx.input.axes();

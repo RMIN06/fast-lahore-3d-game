@@ -294,9 +294,7 @@ export class PaperThrow implements Session {
       input.isHeld('primary') || input.isHeld('jump') || stage.held('Enter');
     if (this.held < 0) {
       const press =
-        input.consume('primary') ||
-        input.consume('jump') ||
-        stage.pressed('Enter');
+        input.consume('primary') || stage.space() || stage.pressed('Enter');
       if (press && this.phase === 'play' && this.sheets > 0) {
         if (teacher.facing) stage.talk.cheer('Sit still!', false, 0.8);
         else if (this.thrown > 0.55) this.held = 0;
@@ -544,7 +542,7 @@ export class PaperThrow implements Session {
   private cardKeys() {
     const { input } = this.ctx;
     if (
-      input.consume('jump') ||
+      this.stage.space() ||
       input.consume('primary') ||
       input.consume('choice1') ||
       this.stage.pressed('Enter')

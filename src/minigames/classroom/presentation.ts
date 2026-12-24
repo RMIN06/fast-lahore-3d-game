@@ -216,7 +216,7 @@ export class Presentation implements Session {
       this.t > 0.5
     ) {
       if (
-        ctx.input.consume('jump') ||
+        stage.space() ||
         ctx.input.consume('primary') ||
         ctx.input.consume('choice1') ||
         stage.pressed('Enter')
@@ -252,7 +252,7 @@ export class Presentation implements Session {
     const { stage, ctx, beat, hall } = this;
     // Whoever takes a breath holds the next phrase back.
     if (!this.breath) this.mark += dt / beat.period;
-    const said = ctx.input.consume('jump') || ctx.input.consume('primary');
+    const said = stage.space() || ctx.input.consume('primary');
     if ((said && this.mark > 0) || this.mark > 1) {
       const t = this.mark > 1 ? 'off' : timing(beat, this.mark);
       const won = speak(hall, t);

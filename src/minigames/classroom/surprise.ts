@@ -290,7 +290,7 @@ export class SurpriseQuiz implements Session {
       this.t > 0.5
     ) {
       if (
-        ctx.input.consume('jump') ||
+        stage.space() ||
         ctx.input.consume('primary') ||
         ctx.input.consume('choice1') ||
         stage.pressed('Enter')

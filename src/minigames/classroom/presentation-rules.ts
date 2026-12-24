@@ -84,11 +84,11 @@ export function tickHall(
     h.interest[i] = clip(v + (i === zone ? 0.3 * (1.15 - v) : -0.052) * dt);
     if (h.interest[i] < 0.3) bored += 1;
   }
-  h.nerves = clip(h.nerves + (breath ? -0.2 : 0.006 + bored * 0.03) * dt);
+  h.nerves = clip(h.nerves + (breath ? -0.2 : 0.006 + bored * 0.022) * dt);
   if (h.nerves < 1) return false;
   h.breaks += 1;
   h.nerves = 0.55;
-  h.points = Math.max(0, h.points - 15);
+  h.points = Math.max(0, h.points - 10);
   return true;
 }
 
@@ -136,4 +136,4 @@ export function hang(h: Hall, i: number): boolean {
   return ok;
 }
 
-export const TALK_GOALS = [90, 160, 225] as const;
+export const TALK_GOALS = [70, 135, 200] as const;

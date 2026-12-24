@@ -370,8 +370,7 @@ export class SneakGame implements Session {
     )
       this.take(!watch.wanted);
     if (stage.pressed('KeyW', 'ArrowUp')) this.take(true);
-    const drop =
-      Number(ctx.input.consume('jump')) + Number(ctx.input.consume('primary'));
+    const drop = Number(stage.space()) + Number(ctx.input.consume('primary'));
     const { game } = this;
     if (watch.phone > 0.6) {
       if (drop && this.ring < 0) this.dropOne();
@@ -620,7 +619,7 @@ export class SneakGame implements Session {
     const { input } = this.ctx;
     const card = this.card()!;
     const first =
-      input.consume('jump') ||
+      this.stage.space() ||
       input.consume('primary') ||
       input.consume('choice1') ||
       this.stage.pressed('Enter');
