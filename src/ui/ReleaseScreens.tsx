@@ -1,6 +1,8 @@
 import { Component, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { controlsTable, settling } from './release-helpers';
+import { controlsTable, loadingShare, settling, TIPS } from './release-helpers';
+import { shareArrived } from '../world/downloads';
+import { keepFirstView } from '../state/first-look';
 import { useAppStore } from '../state/app-store';
 import { useNpcStore } from '../state/npc-store';
 import { usePlayerStore } from '../state/player-store';
@@ -208,15 +210,73 @@ function useSettled(ready: boolean) {
   return settled;
 }
 
-/** Loading screen until the campus, physics, the navmesh and NPCs are ready. */
+const LOOK_EVERY_MS = 250,
+  TIP_EVERY_MS = 6000;
+
+/** How far the campus is, and a tip to read meanwhile. */
+function Progress({ world, ground }: { world: boolean; ground: boolean }) {
+  const [share, setShare] = useState(0);
+  const [tip, setTip] = useState(() => Math.floor(Math.random() * TIPS.length));
+  useEffect(() => {
+    const look = () => {
+      const { loaded, total } = useSceneStore.getState();
+      const now = loadingShare(shareArrived() ?? loaded / total, world, ground);
+      setShare((before) => Math.max(before, now)); // it never goes back
+    };
+    look();
+    const timer = setInterval(look, LOOK_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [world, ground]);
+  useEffect(() => {
+    const timer = setInterval(() => setTip((t) => t + 1), TIP_EVERY_MS);
+    return () => clearInterval(timer);
+  }, []);
+  const percent = Math.round(share * 100);
+  return (
+    <>
+      <div
+        className="loading-bar"
+        role="progressbar"
+        aria-label="Campus loaded"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+        data-testid="loading-bar"
+      >
+        <i style={{ transform: `scaleX(${share})` }} />
+      </div>
+      <p className="loading-tip">
+        <span>{percent}%</span> {TIPS[tip % TIPS.length]}
+      </p>
+    </>
+  );
+}
+
+/** The people may come this much after the campus (ms); then play begins without them. */
+const PEOPLE_MS = 800;
+
+/**
+ * Loading screen until the campus and the ground are ready. People who take longer join
+ * during play, out of sight.
+ */
 export function LoadingScreen() {
   const ready = usePlayerStore((s) => s.ready);
   const npcs = useNpcStore((s) => s.status);
   const world = useSceneStore((s) => s.worldReady);
-  const built = useSceneStore((s) => Math.round((100 * s.loaded) / s.total));
   const [started] = useState(() => performance.now());
   const [loadMs, setLoadMs] = useState<number>();
-  const done = useSettled(ready && world && npcs !== 'loading');
+  const people = npcs !== 'loading';
+  const campus = ready && world;
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    if (!campus) return;
+    const timer = setTimeout(() => setWaited(true), PEOPLE_MS);
+    return () => clearTimeout(timer);
+  }, [campus]);
+  const done = useSettled(campus && (people || waited));
+  useEffect(() => {
+    if (done) keepFirstView();
+  }, [done]);
   useEffect(() => {
     if (done && loadMs === undefined) {
       const ms = Math.round(performance.now() - started);
@@ -231,9 +291,9 @@ export function LoadingScreen() {
       </span>
     ) : null;
   const steps = [
-    [`Buildings and gardens ${world ? '' : `${built}%`}`, world],
+    ['Buildings and gardens', world],
     ['Ground and doors', ready],
-    ['People and their day', npcs !== 'loading'],
+    ['People and their day', people],
   ] as const;
   return (
     <section
@@ -243,6 +303,7 @@ export function LoadingScreen() {
       data-testid="loading"
     >
       <h2>Loading campus…</h2>
+      <Progress world={world} ground={ready} />
       <ul>
         {steps.map(([label, ok]) => (
           <li key={label} className={ok ? 'done' : ''}>

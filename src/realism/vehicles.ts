@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { patch } from './materials';
-import { fileUrl } from '../world/packed';
+import { loadFile } from '../world/downloads';
 import {
   VEHICLE_KINDS,
   type VehicleColour,
@@ -195,7 +195,7 @@ export async function loadVehicle(kind: VehicleKind) {
   try {
     const { scene } = await new GLTFLoader()
       .setDRACOLoader(draco)
-      .loadAsync(fileUrl('world/vehicles.glb'));
+      .parseAsync(await loadFile('world/vehicles.glb'), '');
     const source = scene.getObjectByName(kind);
     let mine: THREE.BufferGeometry | undefined;
     scene.traverse((o) => {
@@ -310,9 +310,8 @@ export function makeVehicles(
   };
 
   const draco = new DRACOLoader().setDecoderPath('/draco/');
-  const ready = new GLTFLoader()
-    .setDRACOLoader(draco)
-    .loadAsync(fileUrl('world/vehicles.glb'))
+  const ready = loadFile('world/vehicles.glb')
+    .then((data) => new GLTFLoader().setDRACOLoader(draco).parseAsync(data, ''))
     .then((gltf) => {
       const material = bodyMaterial();
       material.userData.aniso = aniso; // no textures here; kept so quality changes can see what was asked for

@@ -24,6 +24,12 @@ export interface Outfit extends Cut {
 const TAKE_IN = 0.4;
 /** Hidden trousers this far above the hem (m) are left out altogether. */
 const COVERED = 0.17;
+/**
+ * The strap of a bag lay over the edge of the neck, which comes through the thin cloth
+ * there. Without the bag this edge goes down (m): how far, from how far beside the
+ * middle, and up to how high above its lowest point.
+ */
+const NECK = { down: 0.03, from: 0.066, full: 0.084, high: 0.075 };
 
 interface Piece {
   lo: Vector3;
@@ -60,6 +66,8 @@ export function forSport(
   };
   const kept: number[] = [];
   const under = new Set<number>();
+  /** Skin at the edge of the neck, and how far each point goes down. */
+  const neck = new Map<number, number>();
   let bag = false,
     cloaked = false,
     hem = 0;
@@ -109,6 +117,16 @@ export function forSport(
       bag = true;
       for (const [r] of loose) drop.add(r);
     }
+    if (drop.size)
+      for (let i = start; i < end; i += 1) {
+        const v = index.getX(i),
+          { lo, hi, skin, n } = pieces.get(find(v))!;
+        if (skin < n / 2 || lo.y < 1.3 || hi.y - lo.y < 0.2) continue;
+        if (pos.getY(v) > lo.y + NECK.high) continue;
+        const beside = Math.abs(pos.getX(v));
+        const share = MathUtils.smoothstep(beside, NECK.from, NECK.full);
+        if (share > 0) neck.set(v, share * NECK.down);
+      }
     // Kameez: one piece from the shoulders to below the hip.
     const long = [...pieces.values()].find(
       ({ lo, hi }) =>
@@ -146,6 +164,7 @@ export function forSport(
   const Indices = pos.count > 65535 ? Uint32Array : Uint16Array;
   g.setIndex(new BufferAttribute(new Indices(kept), 1));
   const p = g.getAttribute('position');
+  for (const [v, down] of neck) p.setY(v, p.getY(v) - down);
   for (const v of under) {
     at.fromBufferAttribute(p, v);
     // Nothing changes at the hem and below it.

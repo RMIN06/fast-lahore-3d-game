@@ -30,7 +30,7 @@ import { actSpec } from './acts';
 import { prayerClip } from './people-prayer';
 import { parseSocks, parseVeils, withoutShoes } from './people-socks';
 import type { Body, SockSet, VeilSet } from './people-socks';
-import { fileUrl, loadFile } from '../world/packed';
+import { loadFile } from '../world/packed';
 import manifest from './people.json';
 
 // Realistic people (art/people.py). One skinned draw call per person: the three
@@ -122,7 +122,10 @@ const files = {
     loader ??= new GLTFLoader().setDRACOLoader(
       new DRACOLoader().setDecoderPath(`${base}draco/`),
     );
-    const { scene } = await loader.loadAsync(fileUrl(`world/people/${id}.glb`));
+    const { scene } = await loader.parseAsync(
+      await loadFile(`world/people/${id}.glb`),
+      '',
+    );
     return readPerson(scene, clips);
   },
   socks: async (clips: ClipSet): Promise<SockSet> =>

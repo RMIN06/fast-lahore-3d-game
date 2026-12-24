@@ -375,3 +375,18 @@
 
 - **Invented friends on the lawn beside the fountain ask for a group photo** (`src/group-photo/`, people and hours in `data/group-photo.json`). Place, hours, places of everybody (`formation.ts`) and the course of the photo (`flow.ts`) are plain functions with tests: women stand together on one side, at least 0.95 m from the nearest man, and only men who stand side by side have an arm round each other. The friends are not part of the crowd; they come from their own chunk when the player is near at the right hour, and are freed when the player leaves.
 - **It is the phone's camera, not a mini-game.** The photo replaces the shutter of `camera-store` while it lasts, and the plain picture goes into the present album. The print with place and date is made in the browser when it is shown and is kept only if the player saves the file. Nothing is uploaded.
+
+## M16 first load — 2026-12-24
+
+- **What the first place needs comes first.** `rankOf` in `src/world/start-files.ts` gives every campus file a rank: small pictures, blocks near the possible first places, furniture, the walking map, then the blocks further away, people and the sharp pictures. One queue in `src/world/downloads.ts` fetches six files at a time in that order and never asks for a file twice. What play can begin without waits until everything it needs has arrived. The downloads start on the title page and go on while somebody plays.
+- **Blocks more than 50 m from the first place start as their light model** (`-far.glb`) and get the full one when it is there. Close to the player nothing is exchanged in front of the eyes: only the pictures become sharper. `BLOCK_BOX` holds the measured outlines of the blocks, and a test compares them with the model files.
+- **Pictures come twice: a half-size preview, then the full one.** `scripts/build-small-pictures.py` makes the previews in `public/world/tex/small/` (1.1 MB together); run it again after a change to a picture in `public/world/tex/`. The full pictures go to the graphics chip one at a time.
+- **The bar on the loading screen counts bytes that have arrived.** The sizes come from the build (`GAME_BYTES`). A development server does not know them; there the steps move the bar.
+- **Play does not wait for the people.** When they take more than 0.8 s longer than the campus, it begins without them. `src/state/first-look.ts` then keeps everybody out of the first view until the player has turned or walked, for ten seconds at most, so that nobody appears out of nothing.
+
+## M16 small faults — 2026-12-24
+
+- **Everything that gives the mouse back does it through `freeMouse`** (`src/state/mouse-lock.ts`). While the browser holds the mouse it keeps Esc to itself; the game sees only that the mouse came back. When it was not `freeMouse`, it was Esc, and it does what the key does: it leaves the game, lowers the phone or opens the menu.
+- **A save or a setting is never refused because it is newer.** `tidy` in `src/systems/save.ts` leaves out what this version does not know and puts the default where a value is unknown. Only a save without a place, an hour or a roll number, or one of a newer save version, is refused.
+- **The clock chosen during a story counts after it.** While a story holds the hour, `setLive` changes only the player's own clock in `heldTime`.
+- **Leaves are cut out of the rooms somebody can see**, also from outside through an open door, but only below the roof (`src/realism/leaves-out.ts`).

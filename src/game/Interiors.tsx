@@ -32,6 +32,8 @@ import {
   setHallSeen,
 } from '../realism/rooms-doors';
 import { BlockView } from '../realism/rooms-view';
+import { setRoom } from '../realism/plants-material';
+import { leafCut } from '../realism/leaves-out';
 import { pretend, skyMinutes } from '../state/pretend';
 import { npcFeet } from '../state/npc-store';
 import { usePlayerStore } from '../state/player-store';
@@ -217,6 +219,7 @@ export function Interiors() {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const worldReady = useSceneStore((s) => s.worldReady);
+  const joined = useSceneStore((s) => s.joined);
   const layouts = useMemo(() => interiorLayouts(campus), [campus]);
   const active = useWorldStore((s) => s.activeInteriors);
   const confidence = useDebugStore((s) => s.confidenceColors);
@@ -237,6 +240,7 @@ export function Interiors() {
     quarter: -1,
     levels: undefined as Levels | undefined,
     seen: 1,
+    cut: '',
   });
 
   useEffect(() => () => doorways.dispose(), [doorways]);
@@ -264,6 +268,8 @@ export function Interiors() {
     () => () => {
       views.forEach((v) => v.dispose());
       views.clear();
+      setRoom();
+      state.current.cut = '';
     },
     [views],
   );
@@ -274,7 +280,7 @@ export function Interiors() {
     const loaded = confidence ? [] : active;
     const frame = requestAnimationFrame(() => openDoors(scene, loaded));
     return () => cancelAnimationFrame(frame);
-  }, [worldReady, active, confidence, scene]);
+  }, [worldReady, joined, active, confidence, scene]);
 
   useFrame(({ camera }, delta) => {
     const s = state.current;
@@ -294,7 +300,10 @@ export function Interiors() {
     s.levels = levels;
     const eye = camera.position;
     let indoors = false,
-      toDoor = Infinity;
+      toDoor = Infinity,
+      // The block whose rooms are seen; of several, the one with the nearest door.
+      open: InteriorLayout | undefined,
+      openAt = Infinity;
     sight.view.setFromProjectionMatrix(
       sight.lens.multiplyMatrices(
         camera.projectionMatrix,
@@ -308,13 +317,24 @@ export function Interiors() {
         eye.y > l.floors[0]!.base &&
         eye.y < l.floors.at(-1)!.top + 4;
       indoors ||= inside;
+      let near = inside ? -1 : Infinity;
       for (const { position: p } of l.doors)
-        toDoor = Math.min(toDoor, Math.hypot(eye.x - p[0], eye.z - p[1]));
+        near = Math.min(near, Math.hypot(eye.x - p[0], eye.z - p[1]));
+      if (!inside) toDoor = Math.min(toDoor, near);
       view.update(eye, inside);
       const seen =
         inside || seesHall(sight.doors.get(l.buildingId)!, eye, sight.view);
       view.group.visible = seen;
       setHallSeen(l.buildingId, seen);
+      if (seen && near < openAt) {
+        open = l;
+        openAt = near;
+      }
+    }
+    const cut = open ? `${open.buildingId} ${openAt < 0}` : '';
+    if (cut !== s.cut) {
+      s.cut = cut;
+      setRoom(open && leafCut(open, openAt < 0));
     }
     // Halls behind open doors are dark for somebody who stands in the sun.
     const share = indoors ? 1 : seenFromOutside(toDoor, levels.daytime);

@@ -181,27 +181,15 @@ function Box() {
     ),
   );
   useEffect(() => {
-    if (!open || !hunt) return;
-    const timer = window.setTimeout(() => {
-      const { won, show } = useMysteryStore.getState();
-      const fixed =
-        hunt.id === 'story'
-          ? STORY.hunt.prize
-          : hunt.id === 'final'
-            ? STORY.final.prize
-            : undefined;
-      show({
-        kind: 'prize',
-        title: fixed?.title ?? "Today's medal",
-        text:
-          fixed?.text ??
-          'A small medal with today’s date and one line: “Somebody looked properly today.”\n\nTomorrow there are four new clues.',
-        badge: won[hunt.id]?.badge ?? 'bronze',
-        final: hunt.id === 'final',
-      });
-    }, OPENING_MS);
-    return () => window.clearTimeout(timer);
-  }, [open, hunt]);
+    if (!open) return;
+    const { showPrize } = useMysteryStore.getState();
+    const timer = window.setTimeout(showPrize, OPENING_MS);
+    return () => {
+      window.clearTimeout(timer);
+      // Esc while the lid opens skips the lid, not the prize.
+      showPrize();
+    };
+  }, [open]);
   if (!hunt) return null;
   return (
     <section
