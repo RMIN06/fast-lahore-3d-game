@@ -199,15 +199,20 @@ export function shareArrived(
   return all ? here / all : undefined;
 }
 
-/** How long the rest of these files will take at the speed measured so far (s). */
+/**
+ * How long the rest of these files will take at the speed measured so far (s). Whatever
+ * else is on its way shares the line with them, so it counts too.
+ */
 export function secondsLeft(
   files: readonly string[],
   sizes: Readonly<Record<string, number>> = GAME_BYTES,
 ): number {
   const busy = line.busy + (running ? performance.now() - line.since : 0);
+  const missing = files.filter((file) => !complete.has(file));
+  if (!missing.length) return 0;
+  const others = [...jobs.values()].filter((j) => j.running && !j.here);
   let bytes = 0;
-  for (const file of files)
-    if (!complete.has(file))
-      bytes += (sizes[file] ?? 0) - (arrived.get(file) ?? 0);
+  for (const file of new Set([...missing, ...others.map((j) => j.file)]))
+    bytes += Math.max(0, (sizes[file] ?? 0) - (arrived.get(file) ?? 0));
   return bytes <= 0 ? 0 : line.bytes ? (bytes * busy) / line.bytes / 1000 : 60;
 }

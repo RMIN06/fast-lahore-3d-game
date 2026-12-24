@@ -1,7 +1,7 @@
 import { Component, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { controlsTable, loadingShare, settling, TIPS } from './release-helpers';
-import { shareArrived } from '../world/downloads';
+import { secondsLeft, shareArrived } from '../world/downloads';
 import { keepFirstView } from '../state/first-look';
 import { useAppStore } from '../state/app-store';
 import { useNpcStore } from '../state/npc-store';
@@ -254,6 +254,9 @@ function Progress({ world, ground }: { world: boolean; ground: boolean }) {
 
 /** The people may come this much after the campus (ms); then play begins without them. */
 const PEOPLE_MS = 800;
+/** Without these nobody walks. On a slow line they are still far off, and play does not wait. */
+const PEOPLE_FILES = ['navmesh/campus.bin', 'world/people/clips.glb'];
+const peopleSoon = () => secondsLeft(PEOPLE_FILES) < 2;
 
 /**
  * Loading screen until the campus and the ground are ready. People who take longer join
@@ -270,7 +273,10 @@ export function LoadingScreen() {
   const [waited, setWaited] = useState(false);
   useEffect(() => {
     if (!campus) return;
-    const timer = setTimeout(() => setWaited(true), PEOPLE_MS);
+    const timer = setTimeout(
+      () => setWaited(true),
+      peopleSoon() ? PEOPLE_MS : 0,
+    );
     return () => clearTimeout(timer);
   }, [campus]);
   const done = useSettled(campus && (people || waited));

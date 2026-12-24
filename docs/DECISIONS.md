@@ -387,6 +387,9 @@
 - **Pictures come twice: a half-size preview, then the full one.** `scripts/build-small-pictures.py` makes the previews in `public/world/tex/small/` (1.1 MB together); run it again after a change to a picture in `public/world/tex/`. The full pictures go to the graphics chip one at a time.
 - **The bar on the loading screen counts bytes that have arrived.** The sizes come from the build (`GAME_BYTES`). A development server does not know them; there the steps move the bar.
 - **Play does not wait for the people.** When they take more than 0.8 s longer than the campus, it begins without them. `src/state/first-look.ts` then keeps everybody out of the first view until the player has turned or walked, for ten seconds at most, so that nobody appears out of nothing.
+- **The campus models are packed once more after Blender** (`node scripts/pack-models.mjs [name …]`, after every export from `art/`). Blender's Draco files cut the surface at every edge of a texture; joined again they are a quarter smaller (3.99 to 2.96 MB as downloaded) with the same rounding. The script stops when a triangle, a colour or a texture place differs, or a normal turns by more than about half a degree. The cat and the people have bones and stay as they are.
+- **After "Start" of a new game only the blocks near the chosen department are waited for in full.** The others stand behind a nearer block there, which a test checks. A saved game may stand anywhere, so it still waits for the blocks near every place.
+- **Short waits only where they can bring something.** `secondsLeft` counts everything that shares the line; before, play waited up to 3 s for blocks and people that could not come in that time. The walking map's program follows its map, and the shaders of rooms and people are asked for at once.
 
 ## M16 small faults — 2026-12-24
 

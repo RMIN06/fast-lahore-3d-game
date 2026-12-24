@@ -39,6 +39,8 @@ Real look (dev server on 5173 is already running, do not start or stop it):
 `node scripts/shot.mjs <out.png> "/?..."`. Read the PNG, compare with the photo, fix, repeat. Put PNGs in the
 session scratchpad, not in the repo.
 
+Then `node scripts/pack-models.mjs <part>` packs the new model tighter, without a change to its shape (not for the cat and the people).
+
 ## Budgets (outdoors, medium quality)
 
 At most 400 draw calls and 1.5 M triangles on screen in total, 40 MB download in total. Per part:

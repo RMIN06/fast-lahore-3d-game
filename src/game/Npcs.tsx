@@ -267,8 +267,9 @@ export function Npcs() {
     useNpcStore.setState({ status: 'loading' });
     void (async () => {
       try {
-        await init();
+        // The map comes after what play cannot begin without, and its program after the map.
         const bytes = new Uint8Array(await loadFile('navmesh/campus.bin'));
+        await init();
         if (disposed) return;
         const { navMesh } = importNavMesh(bytes);
         const sim = createNpcSim(navMesh, loadedCampus.campus);
