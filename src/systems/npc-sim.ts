@@ -106,6 +106,8 @@ export interface NpcState {
   servedAt?: number;
   /** When to set off for the next activity (set on arrival). */
   departAt: number;
+  /** How fast this person walks compared with others, once they are drawn. */
+  brisk?: number;
   /** Walking speed now, when the leg is due, and path length per straight metre. */
   pace: number;
   dueAt?: number;
@@ -642,11 +644,12 @@ export class NpcSim {
   /** Hurry only while the rest of the way takes longer than the time left. */
   private setPace(npc: NpcState, minutes: number) {
     const left = dist2(npc.position, npc.target) * npc.detour;
+    const brisk = npc.brisk ?? 1;
     const late =
       npc.dueAt !== undefined &&
-      minutes + left / this.walkPerMinute >
+      minutes + left / (this.walkPerMinute * brisk) >
         npc.dueAt - (this.real ? HURRY_REAL : HURRY_MARGIN);
-    const pace = late ? HURRY_SPEED : WALK_SPEED;
+    const pace = (late ? HURRY_SPEED : WALK_SPEED) * brisk;
     if (pace === npc.pace) return;
     npc.pace = pace;
     if (npc.agent) npc.agent.maxSpeed = pace;

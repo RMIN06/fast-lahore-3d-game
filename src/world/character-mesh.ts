@@ -122,6 +122,7 @@ export class CharacterRig extends PersonRig {
   constructor(body: Body, look: Look, shared?: SharedCharacter) {
     const person = shared?.person ?? personFor(body, look);
     super(person);
+    this.restyle();
     this.tint(
       new Color(look.outfitColor),
       new Color(look.skinTone),

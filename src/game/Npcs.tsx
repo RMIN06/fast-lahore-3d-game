@@ -356,12 +356,15 @@ export function Npcs() {
           const rig = new CharacterRig(body, look, cache.get(body, look, key));
           rig.group.name = `npc:${npc.day.id}`;
           root.add(rig.group);
+          const habit = rng(hash(`habit:${npc.day.id}`))();
+          rig.restyle(habit);
+          npc.brisk = rig.style.speed;
           s = {
             npc,
             rig,
             last: npc.position,
             yaw: npc.heading,
-            habit: rng(hash(`habit:${npc.day.id}`))(),
+            habit,
             company: false,
             speed: 0,
             motion: { state: 'idle', distance: 0, dt: 0 },
