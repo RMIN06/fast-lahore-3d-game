@@ -2399,6 +2399,21 @@
       "confidence": "estimated",
       "source": "Esri World Imagery z19 (traced 2026-11-20)",
       "notes": "unknown; possibly fountain Circular feature on the Love Garden west path; whether it is a water feature is unconfirmed."
+    },
+    {
+      "id": "gym-yard",
+      "label": "Arm-wrestling table",
+      "kind": "other",
+      "polygon": [
+        [102.567, 123.149],
+        [105.412, 122.195],
+        [106.429, 125.229],
+        [103.585, 126.183]
+      ],
+      "surface": "concrete",
+      "confidence": "placeholder",
+      "source": "owner, 24 December 2026",
+      "notes": "Benches and a table beside the way down to the faculty gym; exact place is a guess (docs/OPEN_QUESTIONS.md)."
     }
   ],
   "props": [],
