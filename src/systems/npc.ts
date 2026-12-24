@@ -211,6 +211,12 @@ const TABLES_AHEAD = 7,
   TABLE_TASTE = 5;
 /** Chairs kept for the evening, so that nobody sits down on somebody. */
 const EVENING_CHAIRS = 30;
+/** Friends who stand outside: groups of this many, … */
+const CIRCLES = [2, 3, 2, 4, 3, 2],
+  /** … a hand's reach from each other (m). */
+  FRIENDS_APART = 0.95,
+  /** Floor behind each of them (m). */
+  BEHIND_FRIENDS = 0.35;
 /** Staff stand this far behind the middle of the counter, and this far apart (m). */
 const BEHIND_COUNTER = 0.85,
   ALONG_COUNTER = 1.5;
@@ -218,6 +224,8 @@ const BEHIND_COUNTER = 0.85,
 const EVENING_SHARE = 0.75,
   EVENING_MIN = 20,
   LATEST_LEAVE = 5.5 * 60; // after 16:00
+/** Day of the week: Friday. Before Jummah nobody lingers with friends. */
+const FRIDAY = 4;
 const JUMMAH = {
   from: 12 * 60 + 52,
   latest: 13 * 60 + 15,
@@ -975,15 +983,82 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
     lessons([cafe.layout.buildingId]),
     chairs.lunch,
   );
-  /** A chair in the cafe, or a free spot anywhere else. */
+  /** Places left in the circles of friends outside, by where and who. */
+  const circles = new Map<string, Seat[]>();
+  /** Stand with friends, looking at each other, instead of alone at this spot. */
+  const withFriends = (spot: Vec3, circle: string): Seat | undefined => {
+    const open = circles.get(circle) ?? [];
+    circles.set(circle, open);
+    // Nobody needs the spot itself, but for the circle round it.
+    const alone = taken.indexOf(spot);
+    if (!open.length) {
+      const dice = rng(hash(`${circle}:${spot.join()}:${day}`));
+      const many = pick(dice, CIRCLES);
+      const radius = FRIENDS_APART / 2 / Math.sin(Math.PI / many);
+      const paved = info.paved?.(spot);
+      const metres = (a: Vec3, b: Vec3) =>
+        walkMinutes(info, a, b) * WALK_SPEED * (info.minute ?? 1);
+      const step = (yaw: number, far: number): Vec3 => [
+        spot[0] + Math.sin(yaw) * far,
+        spot[1],
+        spot[2] + Math.cos(yaw) * far,
+      ];
+      const isFree = (p: Vec3) =>
+        taken.every(
+          (t) =>
+            t === spot ||
+            Math.abs(t[1] - p[1]) >= 1 ||
+            Math.hypot(t[0] - p[0], t[2] - p[2]) >= ELBOW_ROOM,
+        );
+      for (let attempt = 0; attempt < 4 && !open.length; attempt += 1) {
+        const turn = dice() * 2 * Math.PI;
+        const yaws = Array.from(
+          { length: many },
+          (_, k) => turn + (k * 2 * Math.PI) / many,
+        );
+        // Floor in every direction, and a little more of it behind each back:
+        // a way that ends sooner has come to an edge, a longer one goes round it.
+        const fits = yaws.every((yaw) => {
+          const at = step(yaw, radius);
+          const behind = step(yaw, radius + BEHIND_FRIENDS);
+          const way = metres(spot, behind) / (radius + BEHIND_FRIENDS);
+          return (
+            way > 0.97 &&
+            way < 1.5 &&
+            metres(behind, spot) < 2 &&
+            (!info.paved || info.paved(at) === paved) &&
+            isFree(at)
+          );
+        });
+        if (fits)
+          open.push(
+            ...yaws.map((yaw) => ({ position: step(yaw, radius), yaw })),
+          );
+      }
+      if (!open.length) return undefined;
+      taken.push(...open.map((seat) => seat.position));
+    }
+    taken.splice(alone, 1);
+    return open.shift();
+  };
+  /** A chair in the cafe, a place among friends outside, or a free spot. */
   const settle = (
-    place: Pick<LunchPlace, 'spot' | 'spaceId'>,
+    place: Pick<LunchPlace, 'spot' | 'spaceId' | 'sit'> & { label: string },
     list: Seat[],
     r: () => number,
-  ): Pick<Activity, 'position' | 'yaw'> =>
-    (place.spaceId === cafe.room.spaceId ? list.shift() : undefined) ?? {
-      position: free(() => place.spot(r)),
-    };
+    male: boolean,
+    alone = false,
+  ): Pick<Activity, 'position' | 'yaw'> => {
+    const chair = place.spaceId === cafe.room.spaceId && list.shift();
+    if (chair) return chair;
+    const position = free(() => place.spot(r));
+    if (alone || place.sit || place.spaceId) return { position };
+    // Lunch and evening have circles of their own.
+    const when = list === chairs.lunch ? 'lunch' : 'evening';
+    return (
+      withFriends(position, `${when}:${place.label}:${male}`) ?? { position }
+    );
+  };
 
   for (const student of students) {
     const { i, r, start, male, prays, lunchWish } = student;
@@ -1094,7 +1169,7 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
       const lunch: Activity = {
         kind: 'lunch',
         label: place.label,
-        ...settle(place, chairs.lunch, r),
+        ...settle(place, chairs.lunch, r, male, day === FRIDAY),
         from: LUNCH_FROM,
         until: LUNCH_LATEST + between(r, 10, 40),
         sit: place.sit,
@@ -1147,7 +1222,7 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
     const leaveAt = Math.max(until, 16 * 60 + between(r, 0, LATEST_LEAVE));
     const evening = r() < EVENING_SHARE && pick(r, hangouts);
     if (evening && leaveAt - until > EVENING_MIN) {
-      const spot = settle(evening, chairs.evening, r);
+      const spot = settle(evening, chairs.evening, r, male);
       activities.push({
         kind: 'evening',
         label: evening.label,
