@@ -1,0 +1,144 @@
+import { describe, expect, test } from 'vitest';
+import { Frustum, Matrix4, PerspectiveCamera } from 'three';
+import campusJson from '../../data/campus.json';
+import { rng } from '../systems/npc';
+import { toLocal, toWorld } from '../systems/interior';
+import type { InteriorLayout } from '../systems/interior';
+import { loadCampus } from '../world/campus-loader';
+import { interiorLayouts } from '../world/interiors';
+import { Outlook } from './outlook';
+
+const campus = loadCampus(campusJson, { mode: 'site-plan' }).campus;
+const outlooks = interiorLayouts(campus).map((l) => new Outlook(l));
+
+type P = [u: number, y: number, v: number];
+
+/** Does a straight line from p to q meet a wall or a floor of the block? */
+function blocked(l: InteriorLayout, p: P, q: P): boolean {
+  const at = (t: number): P => [
+    p[0] + (q[0] - p[0]) * t,
+    p[1] + (q[1] - p[1]) * t,
+    p[2] + (q[2] - p[2]) * t,
+  ];
+  for (const w of l.walls) {
+    const upright = Math.abs(w.a[0] - w.b[0]) < 1e-6,
+      line = upright ? w.a[0] : w.a[1],
+      [from, to] = upright ? [p[0], q[0]] : [p[2], q[2]];
+    if (from < line === to < line) continue;
+    const x = at((line - from) / (to - from)),
+      s = upright ? x[2] : x[0],
+      [a, b] = upright ? [w.a[1], w.b[1]] : [w.a[0], w.b[0]];
+    if (s > Math.min(a, b) && s < Math.max(a, b) && x[1] > w.y0 && x[1] < w.y1)
+      return true;
+  }
+  for (const { rect: r, top } of l.slabs) {
+    if (p[1] < top === q[1] < top) continue;
+    const x = at((top - p[1]) / (q[1] - p[1]));
+    if (x[0] > r.u0 && x[0] < r.u1 && x[2] > r.v0 && x[2] < r.v1) return true;
+  }
+  return false;
+}
+
+describe('what shows from inside a block', () => {
+  test('every opening leads to a room, a hall or an entrance', () => {
+    for (const { layout, spaces } of outlooks) {
+      const out = spaces.filter((s) => s.ways.some((w) => w.to < 0));
+      // A gap that leads nowhere known would switch the hiding off for its neighbours.
+      expect(
+        out.filter((s) => s.kind !== 'vestibule').map((s) => s.id),
+      ).toEqual([]);
+      for (const d of layout.doors)
+        expect(out.map((s) => s.id)).toContain(`entrance:${d.id}`);
+    }
+  });
+
+  test('nothing is called hidden that a straight line reaches', () => {
+    const random = rng(7);
+    let clear = 0,
+      hidden = 0,
+      shut = 0;
+    for (const o of outlooks) {
+      const { layout: l, spaces } = o;
+      const place = (): P => {
+        const { rect: r, y0 } = spaces[Math.floor(random() * spaces.length)]!;
+        return [
+          r.u0 + (r.u1 - r.u0) * random(),
+          y0 + 0.3 + random() * 1.8,
+          r.v0 + (r.v1 - r.v0) * random(),
+        ];
+      };
+      const world = ([u, y, v]: P) => {
+        const [x, z] = toWorld(l.frame, u, v);
+        return { x, y, z };
+      };
+      // Points just outside each entrance.
+      const street = l.doors.map((d) => {
+        const { u0, u1, v0, v1 } = d.vestibule,
+          [u, v] = toLocal(l.frame, d.position),
+          cu = u - (u0 + u1) / 2,
+          cv = v - (v0 + v1) / 2,
+          k = 1 + 0.6 / Math.hypot(cu, cv);
+        return [(u0 + u1) / 2 + cu * k, (v0 + v1) / 2 + cv * k] as const;
+      });
+      for (let i = 0; i < 1500; i += 1) {
+        const eye = place();
+        o.look(world(eye));
+        expect(o.inside).toBe(true);
+        if (!o.outside) shut += 1;
+        for (const [u, v] of street)
+          for (const y of [0.3, 1.2, 2.4])
+            if (!blocked(l, eye, [u, l.ground + y, v]))
+              expect(o.outside, `${l.buildingId} ${eye.join()}`).toBe(true);
+        for (let k = 0; k < 25; k += 1) {
+          const to = place(),
+            t = world(to);
+          if (blocked(l, eye, to)) hidden += 1;
+          else {
+            clear += 1;
+            expect(
+              o.sees(t.x, t.y, t.z),
+              `${l.buildingId} ${eye.join()} -> ${to.join()}`,
+            ).toBe(true);
+          }
+        }
+      }
+    }
+    // The test looked at enough of both kinds, and most rooms have no view out.
+    expect(clear).toBeGreaterThan(3000);
+    expect(hidden).toBeGreaterThan(3000);
+    expect(shut).toBeGreaterThan(4500);
+  });
+
+  test('a view turned away from the door does not show the outside', () => {
+    const o = outlooks.find((x) => x.layout.buildingId === 'D')!,
+      { layout: l } = o;
+    const { u0, u1, v0, v1 } = l.doors[0]!.vestibule,
+      [x, z] = toWorld(l.frame, (u0 + u1) / 2, (v0 + v1) / 2),
+      [dx, dz] = l.doors[0]!.position;
+    const see = (sign: number) => {
+      const camera = new PerspectiveCamera(68, 16 / 9, 0.1, 500);
+      camera.position.set(x, l.ground + 1.6, z);
+      camera.lookAt(x + (dx - x) * sign, l.ground + 1.6, z + (dz - z) * sign);
+      camera.updateMatrixWorld();
+      o.look(
+        camera.position,
+        new Frustum().setFromProjectionMatrix(
+          new Matrix4().multiplyMatrices(
+            camera.projectionMatrix,
+            camera.matrixWorldInverse,
+          ),
+        ),
+      );
+      return o.outside;
+    };
+    expect(see(1)).toBe(true);
+    expect(see(-1)).toBe(false);
+  });
+
+  test('from outside nothing is left out', () => {
+    const o = outlooks[0]!;
+    o.look({ x: 5000, y: 1.6, z: 5000 });
+    expect(o.outside).toBe(true);
+    expect(o.sees(0, 0, 0)).toBe(true);
+  });
+});

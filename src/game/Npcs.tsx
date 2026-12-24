@@ -229,7 +229,11 @@ export function Npcs() {
   const { camera } = useThree();
   const [world, setWorld] = useState<World>();
   const showNavmesh = useDebugStore((s) => s.navmesh);
-  const root = useMemo(() => new Group(), []);
+  const root = useMemo(() => {
+    const g = new Group();
+    g.name = 'npcs'; // looked up by src/realism/unseen.ts
+    return g;
+  }, []);
   const cache = useMemo(() => new NpcGeometryCache(), []);
   const shown = useRef(new Map<string, Shown>());
   // The people who may greet (src/game/Greetings.tsx).

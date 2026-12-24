@@ -438,6 +438,7 @@
 - **Women greet with recordings of women, men with those of men,** never the other way round. Teachers and staff mostly say the full salam, students and cafe staff the short one; the pitch changes by at most 3 % per woman (4 % for men).
 - **"Hello" is not a salam** (`hello` in the sheet): only a woman who is a student says it, only to a woman who is her friend, about half of them before their salam. The line on the screen says "Hello" then, and there is nothing to answer.
 - **No recording is heard again within 15 s of its end** (`REPEAT`), also when another voice was in between. Whoever would repeat it greets with the text.
+
 ## M17 futsal with lines and a clock — 2026-12-25
 
 - **The painted line decides, not the fence** (`src/minigames/futsal/lines.ts`). The ball is out when all of it is over the line, on the ground or in the air, checked at every step of the ball (1/240 s), so the frame rate does not matter. The fence behind the line only stops it.
@@ -445,11 +446,13 @@
 - **A shot on its way counts after the whistle**; a drawn match goes on with a golden goal and then the penalties.
 - **What the computer players think is pure code** (`think.ts`): places, passing lanes and the chance of a shot, looked at about three times a second. Levels change speed, reaction and aim, never the rules.
 - **The aim mark is the target of the kick**: `strike` solves the launch that brings the ball there.
+
 ## M17 sitting — 2026-12-25
 
 - **Hips come down to the real seat** (`src/realism/people-seat.ts`): the clips are made for one chair and one body. The height of each seat is measured in the finished models (`src/systems/seats.ts`, `top` in `data/details/seats.json`), the thickness of each sitting body is in `SITTING`. The feet stay on the floor and the knees find their place; short legs come up on the balls of the feet. Praying and squatting are not touched. After a new body or chair `people-seat.test.ts` says which number is wrong.
 - **Nobody is shown on a chair that is not drawn** (`src/state/seats.ts`): one rule for the people of the campus, of tasks and of stories. The gallery of F Block shows tables and chairs of the cafe within 25 m.
 - **People get up first and walk then**, and sit down only within 5 cm of the seat (`src/systems/npc-sim.ts`).
+
 ## M17 cricket match — 2026-12-25
 
 - **A ball is worked out in plain TypeScript, not in the picture** (`src/minigames/cricket/play.ts`): flight, bat, fielders, throws and runners go in fixed steps of 1/240 s in the pitch's own frame. The same clicks give the same ball at every frame rate, a replay is the same ball played again, and unit tests play thousands.
@@ -457,6 +460,7 @@
 - **The view is the aim** (1.7 times the mouse), read from the moment of the click. All sides are open; the shot (drive, cut, pull, sweep, glance) follows from direction and length, and one that does not suit the ball has a smaller window.
 - **The fence close to the bat gives one run**, the far boundary four or six (`NEAR`, 38 m). On the real ground the fence is 4 to 18 m from the striker on some sides.
 - **Levels were set with robots** (80 matches of five overs each): a beginner wins most matches on easy, a normal player about half on normal, an expert does not always win.
+
 ## M17 controls of the small games — 2026-12-25
 
 - **What you see is where it goes.** Penalties and the rally games draw a ring where the ball will go. In penalties the ball flies exactly there: height counts, and more than three quarters of the power lifts the ball, over the bar if you aim high. In badminton and table tennis a well timed stroke lands at the ring, a badly timed one beside it.
@@ -467,16 +471,19 @@
 - **The age of the picture is not taken off a click.** Players move ahead of a ball they see coming, so on a slow laptop it would reward late clicks, and the same click would count differently at 20 and at 60 pictures per second.
 - **Games that are aimed take the mouse when they start.** If it is free again, for example after the pause menu, the first click only takes it and does not kick. Where the browser refuses the mouse, every click counts.
 - **Mouse speed is a setting** (25 to 300 %), for the view and for aiming.
+
 ## M17 CBD, library, glass doors — 2026-12-25
 
 - **Glass main doors open for whoever is within 3.2 m and never block.** `src/systems/entrance-doors.ts` (state), `src/realism/glass-doors.ts` (one draw call for all of them, none when out of view). The blocks are listed in `swingDoors` of `data/details/interiors.json`; `art/blocks.py` reads the same list and leaves out its fixed leaves there. F Block keeps fixed open leaves until it is added to the list and exported again.
 - **`hallAt` in `campus.json`** keeps the entrance hall of the library behind its old facade, so nothing inside moved when the door did.
 - **The courtyard is not lowered.** Steps go up 39 cm, then a ramp goes down to the road (OPEN_QUESTIONS #79).
+
 ## M17 rooms of the blocks signed B, C and D — 2026-12-25
 
 - **Rooms keep their ids when they move.** Stories, tasks, clues and saves name rooms by id, so only `side`, `half`, `order` and `share` changed. New keys of a room are in docs/CAMPUS_SPEC.md.
 - **Lockers, service window, carved door and mat are data** (`lockers`, `receptions`, `carvedDoors` in `data/details/interiors.json`). Lockers are drawn with the wall, so they cost no draw call, and have one box in the player physics.
 - **Block D has a simple open atrium** through two floors with wooden rails and a skylight, not the eight-sided one with a lattice; the stairs stay straight.
+
 ## M17 F Block inside — 2026-12-25
 
 - **The book shop is a `back` room of the cafe floor** (kind `shop`, `doorAt` = place of its door along the front). Washrooms and kitchen moved up so that it stands in the far corner beside the kitchen, as in the owner's video. The photocopy task, clue, box, cat and suspect use its counter. The area `book-photocopy` outside stays until the shops outside are rebuilt.
@@ -484,3 +491,7 @@
 - **A lab with `capacity` in `data/campus.json` gets exactly that many computers**, half on each side of a 1.2 m walkway, on 0.78 m desks (`lab_desk`). Other labs stay as they were.
 - **Glass fronts have a look** (`front` in `data/details/interiors.json`): `glazing`, `counter` (book shop) and `frosted` (offices of F). `glassDoors` says which leaves go with them.
 - **Tall windows of F's upper halls begin at 1.05 m**, above the brown strip, as in the videos; not down to the floor.
+
+## M17 the campus halves joined — 2026-12-25
+
+- **What walls hide is not drawn** (`src/realism/outlook.ts`, `src/realism/unseen.ts`). Window panes are painted, so from inside a block the campus outside only shows through an entrance. Sight goes from cell to cell through doorways, glass fronts and floor openings; without a view out the campus and the other blocks are left out of the picture, and so are people in rooms that cannot be seen. Everything still throws its shadow, which keeps the sun out of the rooms. The rule is always on the safe side: doors count as open, and a gap that leads nowhere known counts as a view out. **A new opening to the outside must be an entrance or a gap in the walls of the layout, and a window with a real view needs a change there.**
