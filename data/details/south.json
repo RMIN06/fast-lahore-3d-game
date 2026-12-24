@@ -252,38 +252,62 @@
     ],
     "cricket": {
       "uv": [
-        [-53.6, 2.0],
+        [-60.4, 2.4],
         [-1.7, 2.0],
-        [8.4, 66.3],
-        [-63.6, 66.3]
+        [8.5, 67.15],
+        [-68.7, 67.15]
       ],
       "skirt": 0.55
     }
   },
   "cricket": {
     "confidence": "placeholder",
-    "note": "Pitch line taken from the pale strip in f-ground-near-cricket-pitch; its exact place on the ground is a guess. As in that photo it is a pale concrete slab with a square concrete block for a wicket and loose bricks beside it; which end the block stands at is a guess, the stumps at the other end are for the game.",
-    "pitch": { "uv": [-32, 31], "length": 24, "width": 3.05, "stumps": 20.12 },
-    "boundary": { "inset": 3.6, "round": 14, "width": 0.09 },
+    "note": "Where the pale strip lies is measured on a satellite picture (only looked at): ends at campus (-7.5, 239.1) and (2.0, 228.5), 2.8 m wide. As in f-ground-near-cricket-pitch it is a concrete slab with a square concrete block for a wicket at the futsal end and loose bricks beside it. `yaw` turns the line of the pitch from the frame's u towards north, in degrees; `length` runs from the futsal end to the north-east end. The strip is only 14 m long, the game needs 20.12 m from wicket to wicket: the block stands 0.5 m inside the futsal end, and the bowler's stumps (only for the game) on the worn ground behind the other end. `shift` is the way from the middle of the slab to the middle between the wickets. The boundary is 62 m round the block and runs along the fences of the courts behind it; the line itself is a guess.",
+    "pitch": {
+      "uv": [-54.26, 61.63],
+      "yaw": 38.1,
+      "length": 14.23,
+      "width": 2.8,
+      "stumps": 20.12,
+      "shift": 3.44,
+      "confidence": "traced"
+    },
+    "boundary": {
+      "uv": [
+        [-50.0, 5.6],
+        [-44.3, 5.6],
+        [-35.0, 8.8],
+        [-26.2, 13.4],
+        [-18.3, 19.3],
+        [-11.5, 26.4],
+        [-5.9, 34.5],
+        [-1.6, 43.4],
+        [1.2, 52.9],
+        [2.5, 62.7],
+        [-66.4, 70.6]
+      ],
+      "width": 0.09
+    },
     "bare": [
-      [-43.6, 32.2, 2.2, 1.3],
-      [-20.4, 29.6, 2.0, 1.2],
-      [-45.5, 31, 1.8, 1.0],
+      [-46.6, 55.8, 3.4, 1.7, 38],
+      [-43.1, 52.8, 2.9, 1.6, 38],
+      [-39.6, 49.2, 2.8, 0.8, 38],
+      [-60.7, 66.8, 1.3, 1.3, 38],
       [3.2, 43.8, 2.6, 4.0],
       [-24, 64.6, 7, 0.8],
       [-46, 64.7, 6, 0.8],
       [-31, 7.4, 2.6, 0.9],
       [-31, 11.4, 2.6, 0.9]
     ],
-    "block": { "end": 1, "size": [0.35, 0.35, 0.86] },
+    "block": { "end": -1, "size": [0.35, 0.35, 0.86] },
     "bricks": [
-      [-20.0, 31.7, 20],
-      [-20.3, 31.2, 65],
-      [-20.7, 30.6, 5]
+      [-57.4, 65.6, 20],
+      [-57.2, 65.2, 65],
+      [-56.5, 64.9, 5]
     ],
     "rusty_goals": [
       { "uv": [-10, 14.5], "yaw": 168, "w": 3.2, "h": 1.9, "d": 1.3 },
-      { "uv": [-47, 62.6], "yaw": 2, "w": 4.6, "h": 2.0, "d": 0.0 }
+      { "uv": [-9.5, 65.9], "yaw": 2, "w": 4.6, "h": 2.0, "d": 0.0 }
     ],
     "volleyball": { "uv": [-31, 9.5], "w": 8.6, "h": 2.35 }
   },
@@ -524,14 +548,6 @@
         "nose": "e",
         "fill": 0.72,
         "y": 0.17
-      },
-      {
-        "id": "ground-south-west",
-        "from": [-60.3, 52.0],
-        "to": [-61.2, 57.6],
-        "nose": "w",
-        "fill": 1,
-        "y": 0.17
       }
     ],
     "single": [
@@ -606,8 +622,8 @@
       { "campus": [144.6, 154.4], "yaw": 107 }
     ],
     "benches": [
-      { "uv": [-44.0, 64.9], "yaw": 180 },
-      { "uv": [-28.0, 64.9], "yaw": 180 },
+      { "uv": [-20, 66.75], "yaw": 180 },
+      { "uv": [-28, 66.75], "yaw": 180 },
       { "uv": [-6.4, -12.2], "yaw": 180 },
       { "uv": [-19.0, -12.2], "yaw": 180 },
       { "uv": [-33.0, -12.2], "yaw": 180 },
