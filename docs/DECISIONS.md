@@ -351,3 +351,10 @@
 
 - **An act is one clip that somebody performs on the spot** (docs/ACTS.md). Four packs (`social`, `cafe`, `study`, `photo`) each have their own files for clips, acts, pickers and things in the hand. A pack is fetched when it is first wanted, never by the title page.
 - **Pickers have no state.** Two people agree on a handshake because both work out the same moment from their ids and the shared clock (`momentOf`), so nothing has to be passed between them.
+
+## M16 clothes — 2026-12-24
+
+- **All cloth between waist and knee follows one soft rule.** `lap_weights` in `art/people_wear.py` gives shirt, apron and the trousers under them the same bone weights at the same height, so one layer cannot come through the other, and a kameez lies over the lap instead of sinking into it. Trousers that are never seen under the shirt are cut away. This replaces the older rule of M15, where only the hidden trousers followed the shirt. The tunics of `student_f1` and `student_f3` now reach the knee.
+- **Faults of clothes are measured, not guessed.** `node scripts/people-cloth.mjs count out.json` draws every person in 62 positions (clips, the whole prayer, raised arms) from 12 sides and counts the square centimetres of an inner layer that come through; `sheet` makes the pictures. `src/realism/people-cloth.test.ts` keeps the numbers low. After a new export of a body run it, then `art/people_veils.py` and `art/people_socks.py`.
+- **Whoever prays has the head covered as an ordinary part of praying.** `student_f1`, `student_f2` and `student_f3` keep their look in daily life. When one of them prays, a dupatta over the head comes with the socks (`public/world/people/veils.glb`, 151 KB, `src/realism/people-socks.ts`): same body, same draw call; hair, neck and backpack are left out of it. A person with a new body without a scarf has to be added to `VEILED` in `src/realism/people.ts` and `WHO` in `art/people_veils.py`.
+- **`student_m5` is a heavier man with a friendly, everyday face.** He walks, sits, plays and prays like everybody else, and is one of the worshippers.

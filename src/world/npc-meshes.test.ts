@@ -32,9 +32,9 @@ test('roles are played by fitting people', () => {
       expect(person).toBe('cafe');
     if (p.archetype === 'student') expect(person).toMatch(/^student_/);
   }
-  // All eight students walk the campus.
+  // All nine students walk the campus.
   const students = plans.filter((p) => p.archetype === 'student');
-  expect(new Set(students.map((p) => npcLook(p).look.person)).size).toBe(8);
+  expect(new Set(students.map((p) => npcLook(p).look.person)).size).toBe(9);
 });
 
 test('NPCs wearing the same look share one entry, and the cache frees their rigs', () => {

@@ -11,7 +11,7 @@ import json, pathlib, sys
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 PREVIEW = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-WHO = tuple(f"student_{k}" for k in ("m1", "m2", "m3", "m4", "f1", "f2", "f3", "f4"))  # a player can be any of them; WORSHIPPERS in src/world/npc-meshes.ts are among them
+WHO = tuple(f"student_{k}" for k in ("m1", "m2", "m3", "m4", "m5", "f1", "f2", "f3", "f4"))  # a player can be any of them; WORSHIPPERS in src/world/npc-meshes.ts are among them
 TOP = 0.2  # the socks end here (m), well inside the trousers
 SOLE = 0.015  # top of a prayer mat: the game puts people at the floor below it
 THICK = 0.0012
