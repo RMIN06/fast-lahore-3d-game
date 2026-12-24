@@ -103,6 +103,36 @@ describe('a cricket match from the first question to the last ball', () => {
     expect(won).toBeLessThan(N);
   }, 300_000);
 
+  test('a button held a moment too early starts the run, a tap does not', () => {
+    for (const hold of [2, 0.05]) {
+      const robot = new Robot({ seed: 3, fps: 60, timing: 0, reaction: 0 });
+      const game = cricket.start(robot.context(venue), 'bowling') as Cricket;
+      let since = -1;
+      let ran = false;
+      robot.play(
+        game,
+        (r) => {
+          r.once('ask', game.hud().question?.text, () =>
+            r.press(r.now + 0.3, 'Digit1'),
+          );
+          // In the short pause before he may run in.
+          const { wait } = game as unknown as { wait: number };
+          if (game.phase !== 'ready' || wait < 0.15 || since >= 0) return;
+          since = r.now;
+          r.charge(r.now + 0.03, hold);
+        },
+        12,
+        (g) => {
+          if (since >= 0 && robot.now < since + 1.5)
+            ran ||= g.phase === 'runup';
+        },
+      );
+      game.dispose();
+      expect(since).toBeGreaterThan(0);
+      expect(ran).toBe(hold > 1);
+    }
+  });
+
   test('a cricket ball let go on time lands on the mark', () => {
     const robot = new Robot({ seed: 2 });
     const game = cricket.start(robot.context(venue), 'bowling') as Cricket;
