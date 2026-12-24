@@ -19,6 +19,7 @@ import type { ClipName } from '../../realism/people-clips';
 import { PEOPLE, PersonRig } from '../../realism/people';
 import type { Level, PersonId } from '../../realism/people';
 import type { AnimState } from '../../systems/character';
+import { bellyOut } from '../../realism/people-meet';
 import { actFor, actSpec } from '../../realism/acts';
 import type { ActName, HeldSpec } from '../../realism/acts';
 import { HeldThings } from '../../realism/held';
@@ -179,6 +180,7 @@ const pad = (rig: PersonRig, by: number) => {
       at.setZ(i, z - by * k);
     }
     o.geometry = geometry;
+    (rig as unknown as { belly: number }).belly = bellyOut(at, 1);
   });
 };
 /** Show one moment of an act; false until its pack is there. */
@@ -197,8 +199,8 @@ const freeze = (rig: PersonRig, name: ActName, at: number): boolean => {
   inner.motion.heldAt = seconds;
   inner.solve();
   const meet = actSpec(name)?.meet;
-  if (meet) rig.touch(meet, seconds);
   if (params.has('pad')) pad(rig, num('pad', 0.1));
+  if (meet) rig.touch(meet, seconds);
   held.add(rig);
   return true;
 };

@@ -6,8 +6,12 @@
 /** Where a hand goes while an act is performed with somebody (`ActWish.with`). */
 export interface MeetSpec {
   hand: 'l' | 'r';
-  /** Halfway between the two, or on the shoulder of the other one that this hand is nearer to. */
-  to: 'middle' | 'shoulder';
+  /**
+   * Halfway between the two, on the shoulder of the other one that this hand is
+   * nearer to, or on one's own belly: then only as far out as the belly is bigger
+   * than that of the body the clips are made on.
+   */
+  to: 'middle' | 'shoulder' | 'belly';
   /** Seconds of the clip between which it has to be there. */
   from: number;
   until: number;
@@ -21,6 +25,27 @@ export interface MeetSpec {
 
 /** Seconds in which a hand is led to its place, and let go again. */
 export const LEAD = 0.24;
+/** How far the clothes over the belly are in front of the hips on the slimmer bodies (m). */
+export const BELLY = 0.175;
+const MOST_BELLY = 0.22;
+
+/** How much further the belly of this body is out (m); it faces -z. */
+export function bellyOut(
+  at: { count: number } & Record<
+    'getX' | 'getY' | 'getZ',
+    (i: number) => number
+  >,
+  high: number,
+): number {
+  let out = 0;
+  for (let i = 0; i < at.count; i += 1) {
+    const y = at.getY(i) / high;
+    if (y > 1 && y < 1.12 && Math.abs(at.getX(i)) < 0.09)
+      out = Math.max(out, -at.getZ(i));
+  }
+  return Math.min(Math.max(out - BELLY, 0), MOST_BELLY);
+}
+
 /** Nobody bends further than this for a hand (rad). */
 export const MOST_BOW = 0.3;
 /** A taller person bends this much more for every metre of difference (rad). */

@@ -23,7 +23,14 @@ import { patch } from './materials';
 import { createPose, parseClips } from './people-clips';
 import type { Clip, ClipSet, PoseBuffer } from './people-clips';
 import { patiently } from './patiently';
-import { beatAt, bowFor, leading, missing, reachArm } from './people-meet';
+import {
+  beatAt,
+  bellyOut,
+  bowFor,
+  leading,
+  missing,
+  reachArm,
+} from './people-meet';
 import type { MeetSpec } from './people-meet';
 import { PersonMotion, PLAIN_STYLE } from './people-motion';
 import type { MotionInput, PersonStyle } from './people-motion';
@@ -450,6 +457,8 @@ export class PersonRig {
     | undefined;
   /** Shoulders higher than on the body the clips are made on: 1.05 is 5 % taller. */
   private high = 1;
+  /** How much further out the belly is than on a slim body (m). */
+  private belly = 0;
   /** Bent further forward for somebody else's hand (rad). */
   private bow = 0;
   /** Which arms are led, and their turns: upper arm, forearm, hand (left, then right). */
@@ -577,6 +586,7 @@ export class PersonRig {
     };
     this.arms = { l: arm('l'), r: arm('r') };
     this.high = y(asset.joints, 'upperarm_r') / y(ref, 'upperarm_r');
+    this.belly = bellyOut(asset.geometry.getAttribute('position'), this.high);
 
     const mesh = new SkinnedMesh(asset.geometry, asset.material);
     mesh.name = `person:${this.person}`;
@@ -728,7 +738,7 @@ export class PersonRig {
     this.live(p.dt, act ? !!actSpec(act)?.talk : p.activity === 'talk');
     this.motion!.pose(this.pose!);
     this.solve();
-    const meet = act && this.partner && actSpec(act)?.meet;
+    const meet = act && actSpec(act)?.meet;
     if (meet) this.touch(meet, this.motion!.actAt);
     p.distance = 0;
     p.dt = 0;
@@ -772,13 +782,12 @@ export class PersonRig {
 
   /** Lead the hands to the partner: bend first, then the arms, each time from where the clip has them. */
   touch(meet: readonly MeetSpec[], seconds: number): void {
-    const { partner } = this;
-    if (!partner?.ready || !this.arms) return;
-    const taller = 1.41 * (this.high - partner.high);
+    if (!this.arms) return;
+    const taller = 1.41 * (this.high - (this.partner?.high ?? this.high));
     let bow = 0;
     for (const m of meet) {
-      const k = leading(m, seconds);
-      if (k <= 0) continue;
+      const k = this.leads(m) ? leading(m, seconds) : 0;
+      if (k <= 0 || m.to === 'belly') continue;
       this.wristGoal(m, seconds, 1);
       const { bones } = this.arms[m.hand];
       const back = this.points[ids3(this.ids.back) + 1]!;
@@ -791,7 +800,7 @@ export class PersonRig {
       this.solve();
     }
     for (const m of meet) {
-      const k = leading(m, seconds);
+      const k = this.leads(m) ? leading(m, seconds) : 0;
       if (k <= 0) continue;
       this.wristGoal(m, seconds, k);
       const { bones } = this.arms[m.hand];
@@ -815,10 +824,20 @@ export class PersonRig {
     this.led[0] = this.led[1] = false;
   }
 
+  /** Is there anything to correct for this hand? */
+  private leads(m: MeetSpec): boolean {
+    return m.to === 'belly' ? this.belly > 0.01 : !!this.partner?.ready;
+  }
+
   /** Where the wrist has to be (space of the rig, into `goal`), `k` of the way from the clip. */
   private wristGoal(m: MeetSpec, seconds: number, k: number): void {
-    const partner = this.partner!;
     const { bones, palm } = this.arms![m.hand];
+    if (m.to === 'belly') {
+      goal.fromArray(this.points, ids3(bones[2]));
+      goal.z -= this.belly * k;
+      return;
+    }
+    const partner = this.partner!;
     const a = this.group.position;
     const b = partner.group.position;
     if (m.to === 'middle')
