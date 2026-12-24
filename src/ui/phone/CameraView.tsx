@@ -23,6 +23,8 @@ function Viewfinder() {
   const place = useWorldStore((s) => s.location.roomCode);
   const [locked, setLocked] = useState(false);
   const first = useRef(wanted);
+  // Turned round, the lens starts wide again.
+  useEffect(() => useCameraStore.setState({ zoom: 1 }), [selfie]);
 
   useEffect(() => {
     // The rest of the interface steps aside (phone.css).

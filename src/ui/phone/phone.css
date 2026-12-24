@@ -962,7 +962,6 @@
   width: 46px;
   min-height: 46px;
   padding: 0;
-  border-radius: 50%;
 }
 .phone .music__keys .primary {
   width: 60px;
@@ -982,6 +981,18 @@
 }
 
 /* --- Settings in the phone ------------------------------------------------ */
+.phone-settings fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0;
+  padding: 0;
+  border: 0;
+}
+.phone-settings legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
 .phone-settings {
   display: grid;
   gap: 14px;

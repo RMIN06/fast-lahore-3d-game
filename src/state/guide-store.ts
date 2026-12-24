@@ -98,7 +98,7 @@ export function arrived(id: MiniGameId) {
     .notify(
       anywhere
         ? `${MINIGAMES[id].title}: open your phone (P) and start it here.`
-        : `You are there. Press E to play: ${MINIGAMES[id].title}.`,
+        : `You are there: ${MINIGAMES[id].title}.`,
     );
 }
 

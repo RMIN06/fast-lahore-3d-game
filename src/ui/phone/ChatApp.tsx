@@ -2,6 +2,10 @@ import { useEffect, useRef } from 'react';
 import { useChatStore } from '../../state/chat-store';
 import { CLASSMATES } from '../../systems/class-chat';
 
+/** "09:13" to minutes. */
+const minutes = (time: string) =>
+  Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
 /** The class group: bubbles, who is typing, and quick answers. */
 export default function ChatApp() {
   const log = useChatStore((s) => s.log);
@@ -43,7 +47,11 @@ export default function ChatApp() {
         )}
         {log.map((m, i) => {
           const who = m.from && CLASSMATES[m.from];
-          const goesOn = log[i - 1]?.from === m.from;
+          const above = log[i - 1];
+          const goesOn =
+            above !== undefined &&
+            above.from === m.from &&
+            minutes(m.time) - minutes(above.time) < 15;
           return (
             <li
               key={m.id}

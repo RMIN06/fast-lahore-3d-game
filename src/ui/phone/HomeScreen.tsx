@@ -199,9 +199,10 @@ function Wallpaper() {
           opacity={sky.stars * 0.8}
         />
       ))}
+      {/* Low over the roofs, below the apps. */}
       <circle
         cx={30 + sky.disc.x * 272}
-        cy={400 - sky.disc.y * 330}
+        cy={425 - sky.disc.y * 55}
         r={sky.disc.moon ? 13 : 20}
         fill={sky.disc.moon ? '#e9edf7' : '#fff0c4'}
         opacity={0.9}
