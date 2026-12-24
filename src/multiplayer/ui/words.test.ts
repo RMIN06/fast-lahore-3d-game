@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { PHRASE_IDS } from '../protocol';
+import {
+  firstName,
+  gameWords,
+  inviteLink,
+  memberName,
+  nameProblem,
+  PHRASE_KEYS,
+  phraseOf,
+} from './words';
+
+describe('words of the friends screens', () => {
+  it('takes the display name, but never a roll number', () => {
+    expect(firstName('  Ayesha ')).toBe('Ayesha');
+    expect(firstName('A name that is far too long for a room')).toHaveLength(
+      20,
+    );
+    for (const roll of ['23L-1234', '23l1234', 'Ali 23L-1234', undefined])
+      expect(firstName(roll)).toBe('');
+    expect(nameProblem('23L-1234')).toMatch(/roll number/);
+    expect(nameProblem('   ')).toMatch(/name/);
+    expect(nameProblem('Ali')).toBeUndefined();
+  });
+
+  it('has one key for each phrase', () => {
+    expect(PHRASE_KEYS).toHaveLength(PHRASE_IDS.length);
+    expect(phraseOf('Digit1')).toBe(PHRASE_IDS[0]);
+    expect(phraseOf('Numpad1')).toBe(PHRASE_IDS[0]);
+    expect(phraseOf('Digit0')).toBe(PHRASE_IDS[9]);
+    expect(phraseOf('Equal')).toBe(PHRASE_IDS[11]);
+    expect(phraseOf('KeyW')).toBeUndefined();
+  });
+
+  it('makes a link and names games and members', () => {
+    expect(inviteLink('ABCDE', 'https://x.test/a?b=1#c')).toBe(
+      'https://x.test/?room=ABCDE',
+    );
+    expect(gameWords('cricket', 'nothing')).toMatchObject({
+      id: 'cricket',
+      label: '',
+    });
+    expect(gameWords('toString', 'x')).toBeUndefined();
+    expect(memberName({ bot: 1 }, () => 'Ali')).toBe('Computer player');
+    expect(memberName({ id: 'p1' }, () => 'Ali')).toBe('Ali');
+  });
+});

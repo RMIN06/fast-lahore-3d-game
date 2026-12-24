@@ -1,0 +1,50 @@
+import { MINIGAMES } from '../../minigames/registry';
+import type { MiniGameId } from '../../minigames/schema';
+import type { Member } from '../protocol';
+import { NAME_LENGTH, nameSchema, PHRASE_IDS } from '../protocol';
+import type { PhraseId } from '../protocol';
+
+// Small rules of the screens, without React.
+
+/** Anything that looks like a roll number: never sent as a name. */
+const ROLL = /\d{2}\s*[a-z]\s*-?\s*\d{4}/i;
+
+/** The name of the profile for the room, or nothing. */
+export const firstName = (displayName: string | undefined): string =>
+  displayName && !ROLL.test(displayName)
+    ? displayName.trim().slice(0, NAME_LENGTH).trim()
+    : '';
+
+/** Why this name cannot be used, in words. */
+export function nameProblem(name: string): string | undefined {
+  if (ROLL.test(name)) return 'Do not use your roll number.';
+  return nameSchema.safeParse(name).success
+    ? undefined
+    : 'Write a name for the room first.';
+}
+
+export const PHRASE_KEYS = '1234567890-=';
+const CODES = [
+  ...'1234567890'.split('').map((d) => `Digit${d}`),
+  'Minus',
+  'Equal',
+];
+/** The phrase of a key, also on the number pad. */
+export const phraseOf = (code: string): PhraseId | undefined =>
+  PHRASE_IDS[CODES.indexOf(code.replace('Numpad', 'Digit'))];
+
+export const inviteLink = (code: string, address: string): string =>
+  new URL(`/?room=${code}`, address).href;
+
+/** Title and mode of a game that came over the line; it may be unknown here. */
+export function gameWords(game: string, mode: string) {
+  if (!Object.hasOwn(MINIGAMES, game)) return undefined;
+  const id = game as MiniGameId;
+  const { title, modes } = MINIGAMES[id];
+  return { id, title, label: modes.find((m) => m.id === mode)?.label ?? '' };
+}
+
+export const memberName = (
+  member: Member,
+  nameOf: (id: string) => string,
+): string => ('bot' in member ? 'Computer player' : nameOf(member.id));
