@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { Group, Matrix4, Vector3 } from 'three';
-import type { InstancedMesh } from 'three';
+import type { Mesh } from 'three';
 import { actNames, actSource, actSpec, forgetPacks } from './acts';
 import type { HeldSpec } from './acts';
 import { CAFE_ACTS, SPREADS } from './acts/cafe';
@@ -159,6 +159,52 @@ describe.each(BODIES)('%s', (id) => {
   });
 });
 
+test('everything is eaten and drunk with the right hand', async () => {
+  const { rig } = await guest('student_m1' as PersonId);
+  /** Nothing goes to the mouth in these. */
+  const talks = ['cafe.tell', 'cafe.stir', 'cafe.paper', 'cafe.paper-talk'];
+  for (const [act, spec] of Object.entries(CAFE_ACTS)) {
+    const held: readonly HeldSpec[] = [spec.held].flat();
+    expect(held.length, act).toBeGreaterThan(0);
+    // On the table or in the right hand, never in the left.
+    for (const h of held) expect(['seat', 'r'], act).toContain(h.hand);
+    expect(
+      held.some((h) => h.hand === 'r'),
+      act,
+    ).toBe(true);
+    const state = spec.posture === 'sit' ? 'sit' : 'idle';
+    const move = (name?: string, actTime?: number) =>
+      rig.move({
+        state,
+        distance: 0,
+        dt: STEP,
+        act: name as keyof typeof CAFE_ACTS | undefined,
+        actTime,
+      });
+    for (let i = 0; i < 40; i += 1) move();
+    const { duration } = parseMotions(pack.slice(0)).clips[spec.clip]!;
+    const nearest = { l: Infinity, r: Infinity };
+    for (let t = 0; t < duration - 0.4; t += STEP) {
+      move(act, t);
+      if (t < 0.5) continue;
+      rig.joint('jaw', mouth);
+      for (const side of ['l', 'r'] as const) {
+        rig.grip(side, at);
+        nearest[side] = Math.min(
+          nearest[side],
+          hand.setFromMatrixPosition(at).distanceTo(mouth),
+        );
+      }
+    }
+    if (!talks.includes(act)) expect(nearest.r, act).toBeLessThan(0.26);
+    // Both hands warm themselves on one cup; the right one holds it.
+    if (act === 'cafe.warm') continue;
+    expect(nearest.l, act).toBeGreaterThan(0.25);
+    expect(nearest.r, act).toBeLessThan(nearest.l);
+  }
+  rig.dispose();
+});
+
 test('an act for a body is made once and quickly', async () => {
   const { rig, sit } = await guest('student_f1' as PersonId);
   const begin = performance.now();
@@ -167,28 +213,34 @@ test('an act for a body is made once and quickly', async () => {
   rig.dispose();
 });
 
-test('a plate that stands still goes to the graphics chip once, a moved one again', async () => {
+test('things are plain meshes that share one shape, with nothing to upload each frame', async () => {
   const { rig, sit } = await guest('student_f1' as PersonId);
   const parent = new Group();
   const things = new HeldThings(parent);
-  const frame = () => {
+  const frame = (guests: number) => {
     sit(undefined);
     things.begin();
-    things.add(rig, SPREADS.rice[0]);
+    for (let i = 0; i < guests; i += 1) things.add(rig, SPREADS.rice[0]);
     things.end();
-    const mesh = parent.getObjectByName('held:cafe.rice') as InstancedMesh;
-    expect(mesh.visible).toBe(true);
-    expect(mesh.count).toBe(1);
-    return mesh.instanceMatrix.version;
+    parent.updateMatrixWorld();
+    return parent.children.filter(
+      (c) => c.visible && c.name === 'held:cafe.rice',
+    ) as Mesh[];
   };
-  const first = frame();
-  expect(first).toBe(1);
-  for (let i = 0; i < 5; i += 1) expect(frame()).toBe(first);
+  const [one, two] = frame(2);
+  expect(two!.geometry).toBe(one!.geometry);
+  expect(two!.material).toBe(one!.material);
+  expect('isInstancedMesh' in one!).toBe(false);
+  const x = one!.getWorldPosition(new Vector3()).x;
   rig.group.position.x += 0.4;
-  expect(frame()).toBe(first + 1);
-  things.begin();
-  things.end();
-  expect(parent.getObjectByName('held:cafe.rice')!.visible).toBe(false);
+  expect(frame(1)).toEqual([one]);
+  expect(one!.getWorldPosition(new Vector3()).x).toBeCloseTo(x + 0.4);
+  expect(frame(0)).toEqual([]);
+  // A place that is free again is used again.
+  expect(frame(2)).toEqual([one, two]);
+  // However many people: no more than 24 of a kind.
+  expect(frame(40)).toHaveLength(24);
   things.dispose();
+  expect(parent.children).toEqual([]);
   rig.dispose();
 });

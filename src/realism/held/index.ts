@@ -1,13 +1,12 @@
 import {
-  DynamicDrawUsage,
   Euler,
-  InstancedMesh,
   Matrix4,
+  Mesh,
   MeshStandardMaterial,
   Quaternion,
   Vector3,
 } from 'three';
-import type { Object3D } from 'three';
+import type { BufferGeometry, Object3D } from 'three';
 import type { HeldSpec } from '../acts/types';
 import type { PersonRig } from '../people';
 import { CAFE_HELD } from './cafe';
@@ -18,15 +17,13 @@ import type { HeldMaker, HeldName, HeldRecord } from './types';
 
 export type { HeldMaker, HeldName, HeldRecord } from './types';
 
-// Cups, books, cameras in the hands of people whose act asks for them. One
-// instanced mesh per kind, made when the first one is seen, one material for all.
+// Cups, books, cameras in the hands of people whose act asks for them. Made
+// when the first one is seen; one shape for each kind, one material for all.
 
 /** Further from the player nobody sees a cup (m). */
-export const HELD_NEAR = 16;
+export const HELD_NEAR = 15;
 /** Of one kind at once; there are never more people near. */
 const MOST = 24;
-/** Less than this nobody sees (m, and parts of a turn). */
-const STILL = 1e-5;
 
 const makers = new Map<HeldName, HeldMaker>();
 /** Add things; only tests and tools call this, the game's own are all here already. */
@@ -57,8 +54,21 @@ function stepOf(spec: HeldSpec): Matrix4 {
   return step;
 }
 
+/** One kind: its shape, and a mesh for each one that was ever seen at once. */
+interface Kind {
+  shape: BufferGeometry;
+  meshes: Mesh[];
+  used: number;
+}
+
+/**
+ * Every thing is a small mesh of its own. Instances would save calls, but their
+ * places are a buffer that must be written while the graphics chip still reads
+ * the last picture from it; the wait cost a third of all frames in a full cafe.
+ * Here nothing is sent but a matrix, and what lies behind the player is not drawn.
+ */
 export class HeldThings {
-  private readonly meshes = new Map<HeldName, InstancedMesh>();
+  private readonly kinds = new Map<HeldName, Kind>();
   private readonly material = new MeshStandardMaterial({
     name: 'held',
     vertexColors: true,
@@ -70,7 +80,7 @@ export class HeldThings {
 
   /** Every frame: first this … */
   begin(): void {
-    for (const mesh of this.meshes.values()) mesh.count = 0;
+    for (const kind of this.kinds.values()) kind.used = 0;
   }
 
   /**
@@ -95,50 +105,46 @@ export class HeldThings {
   }
 
   private put(rig: PersonRig, spec: HeldSpec): void {
-    const mesh = this.meshOf(spec.thing);
-    if (!mesh || mesh.count >= MOST || !rig.grip(spec.hand, this.at)) return;
-    // A plate on the table stands still: only what moved goes to the graphics chip.
-    const from = mesh.instanceMatrix.array,
-      to = this.at.multiply(stepOf(spec)).elements,
-      first = mesh.count * 16;
-    for (let i = 0; i < 16; i += 1)
-      if (Math.abs(from[first + i]! - to[i]!) > STILL) {
-        mesh.setMatrixAt(mesh.count, this.at);
-        mesh.instanceMatrix.needsUpdate = true;
-        break;
-      }
-    mesh.count += 1;
+    const kind = this.kindOf(spec.thing);
+    if (!kind || kind.used >= MOST || !rig.grip(spec.hand, this.at)) return;
+    const mesh = (kind.meshes[kind.used] ??= this.make(spec.thing, kind.shape));
+    kind.used += 1;
+    mesh.matrix.multiplyMatrices(this.at, stepOf(spec));
+    mesh.matrixWorldNeedsUpdate = true;
   }
 
   /** … and this at the end. */
   end(): void {
-    for (const mesh of this.meshes.values()) mesh.visible = mesh.count > 0;
+    for (const { meshes, used } of this.kinds.values())
+      for (let i = 0; i < meshes.length; i += 1) meshes[i]!.visible = i < used;
   }
 
-  private meshOf(name: HeldName): InstancedMesh | undefined {
-    let mesh = this.meshes.get(name);
-    if (!mesh) {
+  private kindOf(name: HeldName): Kind | undefined {
+    let kind = this.kinds.get(name);
+    if (!kind) {
       const make = makers.get(name);
       if (!make) return undefined;
-      mesh = new InstancedMesh(make(), this.material, MOST);
-      mesh.name = `held:${name}`;
-      mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-      mesh.count = 0;
-      mesh.frustumCulled = false;
-      mesh.receiveShadow = true;
-      this.meshes.set(name, mesh);
-      this.parent.add(mesh);
+      kind = { shape: make(), meshes: [], used: 0 };
+      this.kinds.set(name, kind);
     }
+    return kind;
+  }
+
+  private make(name: HeldName, shape: BufferGeometry): Mesh {
+    const mesh = new Mesh(shape, this.material);
+    mesh.name = `held:${name}`;
+    mesh.matrixAutoUpdate = false;
+    mesh.receiveShadow = true;
+    this.parent.add(mesh);
     return mesh;
   }
 
   dispose(): void {
-    for (const mesh of this.meshes.values()) {
-      this.parent.remove(mesh);
-      mesh.geometry.dispose();
-      mesh.dispose();
+    for (const { shape, meshes } of this.kinds.values()) {
+      this.parent.remove(...meshes);
+      shape.dispose();
     }
-    this.meshes.clear();
+    this.kinds.clear();
     this.material.dispose();
   }
 }
