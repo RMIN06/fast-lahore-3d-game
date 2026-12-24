@@ -130,22 +130,32 @@ def blur(a, n=1, closed=True, axis=-1):
     return np.moveaxis(a, -1, axis)
 
 
-def hanging_weights(fit, V, top_z, W_top=None, blend=0.10, leg=0.9):
-    """Cloth below the hips follows the thighs, shared softly across the middle."""
+def lap_weights(fit, V, own=None, blend=(0.17, 0.07), bend=(0.13, -0.24), middle=0.045):
+    """One soft rule for all cloth between waist and knee, whether shirt, apron or what is worn under them: layers that
+    follow the bones alike cannot come through each other. The bend at the hips is long, so a shirt lies over the lap
+    instead of folding into it. `own` (weights) stays above the waist and on sleeves."""
     hip, knee = fit.at("thigh_l")[2], fit.at("calf_l")[2]
     z = V[:, 2]
-    u = (hip - z) / (hip - knee)
-    follow = smooth(u, -0.1, 0.55) * leg
-    shin = smooth((knee - z) / 0.22, -0.2, 1.3) * 0.3 * follow
-    left = smooth(V[:, 0], -0.075, 0.075)
+    follow = smooth((hip + bend[0] - z) / (bend[0] - bend[1]))
+    # The knee bends the cloth where it bends the leg, a little higher, so that a hem falls over the knee and does not stick out.
+    legs = fit.W[:, [INDEX[f"{b}_{s}"] for b in ("calf", "thigh") for s in "lr"]]
+    calf, both = legs[:, :2].sum(1), legs.sum(1)
+    at = np.linspace(knee - 0.24, knee + 0.24, 33)
+    share = []
+    for h in at:
+        near = (np.abs(fit.V[:, 2] - h) < 0.012) & (both > 0.9)
+        share.append(calf[near].sum() / max(both[near].sum(), 1e-9))
+    shin = np.interp(z - 0.03, at, np.maximum.accumulate(np.array(share)[::-1])[::-1]) * follow
+    left = smooth(V[:, 0], -middle, middle)
     W = np.zeros((len(V), len(NAMES)))
     W[:, INDEX["pelvis"]] = 1 - follow
-    for s, share in (("l", left), ("r", 1 - left)):
-        W[:, INDEX[f"thigh_{s}"]] = (follow - shin) * share
-        W[:, INDEX[f"calf_{s}"]] = shin * share
-    if W_top is not None:
-        k = smooth((top_z - z) / blend)[:, None]
-        W = W_top * (1 - k) + W * k
+    for s, side in (("l", left), ("r", 1 - left)):
+        W[:, INDEX[f"thigh_{s}"]] = (follow - shin) * side
+        W[:, INDEX[f"calf_{s}"]] = shin * side
+    if own is not None:
+        arms = own[:, [i for i, n in enumerate(NAMES) if n[:-2] in ("clavicle", "upperarm", "lowerarm", "hand") or n.split("_")[0] in FINGERS]].sum(1)
+        k = (smooth((hip + blend[0] - z) / (blend[0] - blend[1])) * (1 - smooth(arms, 0.0, 0.1)))[:, None]
+        W = own * (1 - k) + W * k
     return W
 
 
@@ -218,7 +228,14 @@ def kameez(fit, top, length, flare=0.10, slit=0.10, seed=0, rows=12, fold=0.010,
         reach = np.maximum(blur(reach, 2, closed), body * 0.98)
         amp = fold * smooth(t[i], 0.0, 0.9)
         f = sum(a * np.sin(k * phi + p + 0.8 * t[i]) for k, p, a in waves3) / 1.5
-        rr = reach + amp * f
+        # Close to the legs in front and behind, or the hem stands off the lap like a shelf when somebody sits; wide at
+        # the sides. Cloth hangs straight across from leg to leg: the outline is the hull of the body, never a dent.
+        tight = c + d * (body + 0.020 + 0.055 * np.cos(phi) ** 2)[:, None]
+        a = d @ np.stack([np.cos(np.linspace(0, 2 * np.pi, 180, False)), np.sin(np.linspace(0, 2 * np.pi, 180, False))])
+        far = ((tight - c) @ np.stack([np.cos(np.linspace(0, 2 * np.pi, 180, False)), np.sin(np.linspace(0, 2 * np.pi, 180, False))])).max(0)
+        hull = np.where(a > 0.05, far / np.maximum(a, 0.05), 9.0).min(1)
+        rr = reach + (np.minimum(reach, hull) - reach) * smooth(t[i], 0.05, 0.6) + amp * f * 0.8
+        rr = np.maximum(rr, body * 0.99)
         R[i, :, :2] = c + d * rr[:, None]
         R[i, :, 2] = z
     if not closed:  # a shirt front that overlaps: close it below the placket
@@ -261,19 +278,26 @@ def kameez(fit, top, length, flare=0.10, slit=0.10, seed=0, rows=12, fold=0.010,
         kd.insert((q[0], q[1], 0), j)
     kd.balance()
     first = np.concatenate([np.tile(np.array(p), rows + 1) for p in pieces])
-    W2 = hanging_weights(fit, V2, z0.max(), W[np.array(ids)[first]], 0.14)
+    W2 = lap_weights(fit, V2, W[np.array(ids)[first]])
     ob = from_arrays("kameez", V2, Fs, UV2 / max(UV2.max(), 1e-6), W2)
     fix_winding(ob, fit)
     return ob
 
 
-def under_tunic(ob, over, depth=0.022, fade=(-0.01, 0.07)):
-    """Trousers under a long shirt: a little closer to the leg and moving with the shirt, or they come through it when
-    the hips bend. Everything fades out at the hem. Returns how hidden each point is (0..1)."""
-    V, W, T, TW = co(ob), weights(ob), co(over), weights(over)
-    arms = TW[:, [i for i, n in enumerate(NAMES) if n[:-2] in ("clavicle", "upperarm", "lowerarm", "hand") or n.split("_")[0] in FINGERS]].sum(1) > 0.02
-    T, TW = T[~arms], TW[~arms]
-    hem = T[:, 2].min()
+def under_tunic(fit, ob, hem, depth=0.022, fade=(-0.01, 0.07), cut=None):
+    """Trousers under a long shirt or an apron that ends at height `hem`: a little closer to the leg and following the
+    same rule as the cloth over them (lap_weights). Everything fades out at the hem. What lies above `cut` over the hip
+    joints is never seen and goes. Returns how hidden each point is (0..1)."""
+    if cut is not None:
+        top = fit.at("thigh_l")[2] + cut
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if min(v.co.z for v in f.verts) > top], context="FACES")
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+        bm.to_mesh(ob.data)
+        bm.free()
+        ob.data.update()
+    V, W = co(ob), weights(ob)
     hidden = smooth(V[:, 2], hem + fade[0], hem + fade[1])
     n = np.empty(len(V) * 3, np.float32)
     ob.data.vertices.foreach_get("normal", n)
@@ -284,17 +308,8 @@ def under_tunic(ob, over, depth=0.022, fade=(-0.01, 0.07)):
         np.add.at(m, edges[:, 0], n[edges[:, 1]])
         np.add.at(m, edges[:, 1], n[edges[:, 0]])
         n = m / np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9)
-    kd = KDTree(len(T))
-    for i, v in enumerate(T):
-        kd.insert(v, i)
-    kd.balance()
-    shirt = np.zeros_like(W)
-    for i in np.flatnonzero(hidden > 0):
-        for _, j, d in kd.find_n(V[i], 6):
-            shirt[i] += TW[j] / (d + 0.01) ** 2
-    shirt /= np.maximum(shirt.sum(1, keepdims=True), 1e-9)
     set_co(ob, V - n * (depth * hidden)[:, None])
-    set_weights(ob, tidy(W * (1 - hidden[:, None]) + shirt * hidden[:, None]))
+    set_weights(ob, tidy(W * (1 - hidden[:, None]) + lap_weights(fit, V) * hidden[:, None]))
     return hidden
 
 
@@ -450,8 +465,9 @@ def dupatta(fit, style="front", seed=0):
     return V, F, UV, fit.near_top(V, 6)
 
 
-def hijab(fit, seed=0):
-    """A head cover with a face opening, and a wrapped piece around the neck and shoulders."""
+def hijab(fit, seed=0, long=0.0):
+    """A head cover with a face opening, and a wrapped piece around the neck and shoulders; `long` (0..1) lets that
+    piece hang further down over arms, chest and back, like a dupatta drawn over the head."""
     r = np.random.default_rng(seed)
     V = fit.V
     head_w = fit.W[:, INDEX["head"]] + fit.W[:, INDEX["jaw"]] + fit.W[:, [INDEX[n] for n in ("lid_l", "lid_r")]].sum(1)
@@ -513,8 +529,10 @@ def hijab(fit, seed=0):
     out2 = last[:, :2] / flat[:, None]
     e0 = np.arctan2(last[:, 2], flat)
     e1 = np.radians(np.where(np.cos(b) > 0, 26 - 52 * np.cos(b) ** 2, 26 - 14 * np.cos(b) ** 2)) + 0.05 * np.sin(3 * b + ph[1])
-    for i in range(1, 10):
-        k = i / 9
+    e1 = e1 - np.radians(long * np.where(np.cos(b) > 0, 26 - 6 * np.cos(b) ** 2, 26 + 8 * np.cos(b) ** 2))
+    steps = 9 + round(4 * long)
+    for i in range(1, steps + 1):
+        k = i / steps
         el = e0 + (e1 - e0) * k
         dd = np.stack([out2[:, 0] * np.cos(el), out2[:, 1] * np.cos(el), np.sin(el)], 1)
         rr = np.array([fit.around(hub, dd[j], 0.45, torso) for j in range(nu2)])
@@ -788,7 +806,7 @@ def apron(fit, seed=0):
     top = fit.near_top(V, 8)
     W = top.copy()
     low = V[:, 2] < waist - 0.05
-    W[low] = hanging_weights(fit, V[low], waist - 0.05, top[low], 0.15, 0.97)
+    W[low] = lap_weights(fit, V[low], top[low])
     ring = []
     a = np.linspace(-0.2, np.pi + 0.2, 22)
     for dz in (0.012, -0.012):
