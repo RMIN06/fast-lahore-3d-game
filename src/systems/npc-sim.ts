@@ -3,6 +3,7 @@ import { cafeFloor } from './npc-cafe';
 import type { CafeFloor } from './npc-cafe';
 import { prayerPlaces } from './npc-prayer';
 import type { PrayerPlace } from './npc-prayer';
+import { studyRooms } from './npc-rooms';
 import { entryGates, lunchSpots, planDay, WALK_SPEED } from './npc';
 import type { Activity, NpcDay, NpcWorldInfo, Vec3 } from './npc';
 
@@ -151,6 +152,7 @@ export class NpcSim {
   /** The queue already begins at the cafe's own counter. */
   private counted = false;
   private mats?: PrayerPlace[];
+  private rooms?: NonNullable<NpcWorldInfo['rooms']>;
   /** Clock at the last update, to notice when the time is changed. */
   private lastMinutes?: number;
   /** Where the player is. */
@@ -204,6 +206,36 @@ export class NpcSim {
       known = floor;
       return true;
     });
+  }
+
+  /** The desks and computers, and which of them have a way from the door and back. */
+  private findRooms(): NonNullable<NpcWorldInfo['rooms']> {
+    const anchors = new Map(
+      this.info.layouts.flatMap((l) =>
+        l.floors.flatMap((f) =>
+          f.rooms.map((r) => [r.spaceId, r.anchor as Vec3] as const),
+        ),
+      ),
+    );
+    const known = new Map<string, boolean>();
+    const check = (spaceId: string, place: Vec3) => {
+      const floor = this.snap(place);
+      const anchor = anchors.get(spaceId);
+      if (!anchor || dist2(floor, place) > CHAIR_OFF_FLOOR) return false;
+      const middle = this.snap(anchor);
+      return Boolean(
+        this.findPath(middle, floor) && this.findPath(floor, middle),
+      );
+    };
+    return {
+      of: studyRooms(this.info),
+      usable: (spaceId, place) => {
+        const key = place.join();
+        let yes = known.get(key);
+        if (yes === undefined) known.set(key, (yes = check(spaceId, place)));
+        return yes;
+      },
+    };
   }
 
   /** Real seconds in one game minute: 1 on a fast day, 60 on Lahore time. */
@@ -266,6 +298,7 @@ export class NpcSim {
       }
     }
     this.mats ??= this.findMats();
+    this.rooms ??= this.findRooms();
     this.npcs = planDay(
       {
         ...this.info,
@@ -273,6 +306,7 @@ export class NpcSim {
         paved: this.paved,
         minute: this.minute,
         cafe: this.cafe,
+        rooms: this.rooms,
         prayerPlaces: this.mats,
       },
       day,
@@ -505,6 +539,8 @@ export class NpcSim {
     if (
       npc.offMesh ||
       activity.kind === 'prayer' ||
+      // A teacher who only walks over to the board does not set off early.
+      (activity.post && next?.post) ||
       (next?.kind !== 'class' && next?.kind !== 'prayer')
     )
       return;
