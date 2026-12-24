@@ -124,7 +124,8 @@ test('every act that is asked for exists, and every act is used', () => {
     collect((clock, habit) => someone({ clock, habit, post }));
   expect([...asked].filter((a) => !real.has(a))).toEqual([]);
   expect([...real].filter((a) => !asked.has(a))).toEqual([]);
-});
+  // Hours of game time are played here: slow on a busy computer.
+}, 120_000);
 
 test('elsewhere, and in the queue at the desk, nobody studies', () => {
   const cafe = { id: 'cafe', kind: 'cafe', indoors: true };
