@@ -7,8 +7,8 @@
     "D": ["1", "2"]
   },
   "swingDoors": {
-    "note": "Blocks whose main and side entrances have two glass leaves that open in the middle when somebody comes near (owner, 24 December). art/blocks.py leaves out the fixed leaves of these blocks, so export a block again after changing this list. F Block still has its fixed open leaves.",
-    "blocks": ["A", "B", "C", "D", "E"]
+    "note": "Blocks whose main and side entrances have two glass leaves that open in the middle when somebody comes near (owner, 24 December). art/blocks.py leaves out the fixed leaves of these blocks, so export a block again after changing this list.",
+    "blocks": ["A", "B", "C", "D", "E", "F"]
   },
   "structures": {
     "F": {
