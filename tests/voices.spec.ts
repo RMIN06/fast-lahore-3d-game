@@ -176,6 +176,10 @@ test('people greet with a salam, a voice and a text; G answers', async ({
   await page.screenshot({ path: 'reference/out/voices/salam-talk.png' });
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('dialogue')).toBeHidden();
+  // One Esc ends the conversation and nothing else: no pause menu behind it.
+  await page.waitForTimeout(1000);
+  await expect(page.getByRole('dialog', { name: /pause/i })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeHidden();
 
   const his = await meet(page, 'male');
   await expect(line).toContainText('Assalam-o-Alaikum');

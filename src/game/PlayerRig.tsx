@@ -470,15 +470,16 @@ export function PlayerRig() {
       app.setOverlay(app.overlay === o ? null : o);
     };
     const tasks = useTaskStore.getState();
-    // Esc in a conversation is handled by the dialogue box (walk away).
+    // One Esc does one thing: in a conversation it walks away, and only here, so that
+    // the pause menu does not open behind it.
     const game = useMiniGameStore.getState().active;
     if (input.consume('pause')) {
       if (useCameraStore.getState().up) {
         freeMouse();
         useCameraStore.getState().lower();
       } else if (!app.overlay && game) useMiniGameStore.getState().exit();
-      else if (app.overlay !== 'dialogue')
-        app.setOverlay(app.overlay ? null : 'pause');
+      else if (app.overlay === 'dialogue') tasks.leaveDialogue();
+      else app.setOverlay(app.overlay ? null : 'pause');
     } else if (input.consume('timePanel')) toggle('time');
     else if (input.consume('phone')) toggle('phone');
     else if (input.consume('map')) toggle('map');

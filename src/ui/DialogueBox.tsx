@@ -1,11 +1,10 @@
 import { useEffect } from 'react';
 import { useTaskStore } from '../state/task-store';
 
-/** Scripted conversation (GAMEPLAY_SPEC §2: 1–9 choose, Esc walks away). */
+/** Scripted conversation (GAMEPLAY_SPEC §2: 1–9 choose, Esc walks away: PlayerRig). */
 export function DialogueBox() {
   const dialogue = useTaskStore((s) => s.dialogue);
   const choose = useTaskStore((s) => s.choose);
-  const leave = useTaskStore((s) => s.leaveDialogue);
 
   useEffect(() => {
     if (!dialogue) return;
@@ -14,14 +13,11 @@ export function DialogueBox() {
       if (digit) {
         event.preventDefault();
         choose(Number(digit[1]) - 1);
-      } else if (event.code === 'Escape') {
-        event.preventDefault();
-        leave();
       }
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [dialogue, choose, leave]);
+  }, [dialogue, choose]);
 
   if (!dialogue) return null;
   const { speaker, text, options } = dialogue.runner.current;
