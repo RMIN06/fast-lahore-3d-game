@@ -427,3 +427,5 @@
 - **Glass main doors open for whoever is within 3.2 m and never block.** `src/systems/entrance-doors.ts` (state), `src/realism/glass-doors.ts` (one draw call for all of them, none when out of view). The blocks are listed in `swingDoors` of `data/details/interiors.json`; `art/blocks.py` reads the same list and leaves out its fixed leaves there. F Block keeps fixed open leaves until it is added to the list and exported again.
 - **`hallAt` in `campus.json`** keeps the entrance hall of the library behind its old facade, so nothing inside moved when the door did.
 - **The courtyard is not lowered.** Steps go up 39 cm, then a ramp goes down to the road (OPEN_QUESTIONS #79).
+- **More doors for the blocks signed A and D are `porch` portals** in `data/details/blocks.json`: a wall may now have several portals (`portals_by_edge` in `art/blocks.py`), `depth` gives a landing with steps on three sides, `lights` a narrow window on each side. The parapet and the tile bands go on above such a door.
+- **A door at the end of a corridor opens as wide as the corridor**, not as wide as its passage: before, its collision opening reached some centimetres into the rooms beside it.

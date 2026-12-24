@@ -464,6 +464,33 @@
           "label": "Main entrance",
           "confidence": "placeholder",
           "notes": "PLACEHOLDER: midpoint of the longest facade on the west side, facing the Highway, the side the student map marks with entry points. Exact door position unknown (OPEN_QUESTIONS #39)."
+        },
+        {
+          "id": "gate-side",
+          "position": [59.38, -27.29],
+          "floor": "G",
+          "kind": "side",
+          "label": "Gate end exit",
+          "confidence": "placeholder",
+          "notes": "The student map marks a door at this corner of the block; the wall and the exact place are guesses: the end of the corridor (OPEN_QUESTIONS #82)."
+        },
+        {
+          "id": "library-side",
+          "position": [82.89, 47.11],
+          "floor": "G",
+          "kind": "side",
+          "label": "Library side exit",
+          "confidence": "placeholder",
+          "notes": "Door at the corridor end that faces the library; the student map marks one near this corner (OPEN_QUESTIONS #82)."
+        },
+        {
+          "id": "highway-side",
+          "position": [67.52, 43.1],
+          "floor": "G",
+          "kind": "side",
+          "label": "Highway side exit",
+          "confidence": "placeholder",
+          "notes": "Door to the Highway near the library, beside the last lab; the student map marks one near this corner (OPEN_QUESTIONS #82)."
         }
       ],
       "floors": [
