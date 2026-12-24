@@ -199,6 +199,9 @@ export function PlayerRig() {
   const publishTimer = useRef(0);
   const intentionalUnlock = useRef(false);
   const focusTimer = useRef(0);
+  const played = useRef<{ last?: object | undefined; until: number }>({
+    until: 0,
+  });
   const pausedBefore = useRef<boolean>();
   const mode = usePlayerStore((s) => s.mode);
   const overlay = useAppStore((s) => s.overlay);
@@ -614,6 +617,13 @@ export function PlayerRig() {
           : findFocus(s, feet, look.current.yaw),
       );
     }
+    // Many games are played with E. The presses that still come when one ends
+    // must not start something else on top of its result.
+    const { last } = useMiniGameStore.getState();
+    if (last !== played.current.last)
+      played.current = { last, until: last ? performance.now() + 1500 : 0 };
+    if (!game && performance.now() < played.current.until)
+      input.consume('interact');
     if (!game && current !== 'free' && input.consume('interact')) {
       const t = useTaskStore.getState();
       if (t.seated) {
