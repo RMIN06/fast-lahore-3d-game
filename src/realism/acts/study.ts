@@ -17,7 +17,7 @@ const pen: HeldSpec = {
   thing: 'study.pen',
   hand: 'r',
   at: [-0.0018, 0.0289, -0.063],
-  turn: [84.1, 46.4, 10.1],
+  turn: [89, 44.6, -16.9],
 };
 
 /** The leaf goes over in these seconds of the clip `Page`. */
@@ -99,7 +99,7 @@ export const STUDY_ACTS: ActRecord<'study'> = {
       thing: 'study.marker',
       hand: 'r',
       at: [-0.0018, 0.0289, -0.063],
-      turn: [72.4, 69.5, 20.3],
+      turn: [104.5, 65.4, -29.8],
     },
   }),
   'study.explain': stand('Explain', { talk: true }),

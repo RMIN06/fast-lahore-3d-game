@@ -96,10 +96,16 @@ describe('a day in the classes', () => {
             expect(seated.length / here.length, when).toBeGreaterThan(0.95);
             seated.forEach((a, i) => {
               const { seats } = rooms.get(a.day.activities[a.index]!.spaceId!)!;
-              const own = Math.min(
-                ...seats.map((c) => gap(c.position, a.position)),
+              const own = seats.reduce((x, y) =>
+                gap(x.position, a.position) < gap(y.position, a.position)
+                  ? x
+                  : y,
+              ).position;
+              expect(gap(own, a.position), `${a.day.id} ${when}`).toBeLessThan(
+                0.05,
               );
-              expect(own, `${a.day.id} ${when}`).toBeLessThan(0.05);
+              // On the floor, not on the walking mesh: the hands are to meet the table.
+              expect(Math.abs(own[1] - a.position[1]), when).toBeLessThan(0.01);
               for (const b of seated.slice(0, i))
                 expect(gap(a.position, b.position), when).toBeGreaterThan(0.5);
             });

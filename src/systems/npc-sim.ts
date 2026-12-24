@@ -649,11 +649,13 @@ export class NpcSim {
     npc.heading = activity.yaw;
     const { position } = activity;
     const d = dist2(npc.position, position);
-    if (d < 0.001) return;
-    const k = Math.min(1, (WALK_SPEED * dt) / d);
+    // The walking mesh is a few centimetres off the floor: too much for hands on a table.
+    const rise = position[1] - npc.position[1];
+    if (d < 0.001 && Math.abs(rise) < 0.001) return;
+    const k = Math.min(1, (WALK_SPEED * dt) / Math.max(d, Math.abs(rise)));
     npc.position = [
       npc.position[0] + (position[0] - npc.position[0]) * k,
-      npc.position[1],
+      npc.position[1] + rise * k,
       npc.position[2] + (position[2] - npc.position[2]) * k,
     ];
   }
