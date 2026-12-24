@@ -152,3 +152,5 @@ Items 1, 2 and 28–30 are now answered by imagery: orientation is a 180° rotat
     - _Last sitting:_ on the left foot, also at the end; some sit on the floor there.
     - _Greeting:_ the head turns to the right, then to the left. Some turn only once.
     - Two cycles are shown for every prayer (one on a fast day), not the real number.
+
+78. **Garden photo.** The friends stand on the central lawn a few metres from the fountain (`data/group-photo.json`, `"confidence": "placeholder"`), and their free periods are invented. May students stand on this grass, and where do they really take their group photos?

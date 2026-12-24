@@ -47,6 +47,8 @@ import { workBeside } from '../systems/slices';
 // Asked for after the campus stands, so the way into the game stays as short.
 const Mystery = lazy(() => import('../mystery/MysteryScene'));
 const MysteryHud = lazy(() => import('../mystery/MysteryHud'));
+const GroupPhoto = lazy(() => import('../group-photo/GroupPhotoScene'));
+const GroupPhotoHud = lazy(() => import('../group-photo/GroupPhotoHud'));
 
 const DevOverlay = import.meta.env.DEV
   ? lazy(() => import('../dev/DevOverlay'))
@@ -142,6 +144,7 @@ export function GameScreen() {
               {worldReady && (
                 <Suspense fallback={null}>
                   <Mystery />
+                  <GroupPhoto />
                 </Suspense>
               )}
             </>
@@ -184,6 +187,7 @@ function Screens() {
       {worldReady && (
         <Suspense fallback={null}>
           <MysteryHud />
+          <GroupPhotoHud />
         </Suspense>
       )}
       <WorldOffers />

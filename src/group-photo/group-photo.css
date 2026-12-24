@@ -1,0 +1,175 @@
+/* The group photo in the garden: one line over the camera, and the print. */
+html[data-photo]
+  :is(.hud-clock, .controls-hint, .interact-prompt, .crosshair, .guide-card) {
+  display: none;
+}
+/* The camera's own help says what no longer holds now. */
+html[data-photo] .camera-view__help {
+  visibility: hidden;
+}
+.group-photo-dark {
+  position: fixed;
+  inset: 0;
+  z-index: 27;
+  background: #0b0d18;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.26s;
+}
+.group-photo-dark[data-on='true'] {
+  opacity: 1;
+}
+.group-photo {
+  position: fixed;
+  inset: 0;
+  z-index: 26;
+  pointer-events: none;
+  color: #fff;
+  font-family: var(--sign);
+}
+.group-photo__line {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px 20px;
+  max-width: 92vw;
+  margin: 0;
+  padding: 8px 20px;
+  border-radius: 16px;
+  background: #0a0f33e0;
+  font-size: 16px;
+  transform: translateX(-50%);
+}
+.group-photo__line strong {
+  color: #ffd58a;
+  font-size: 19px;
+}
+.group-photo__number {
+  position: absolute;
+  top: 7%;
+  left: 50%;
+  font: 700 clamp(64px, 13vh, 130px) / 1 var(--sign);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 3px 22px #000b;
+  translate: -50%;
+  animation: group-photo-number 0.9s ease-out;
+}
+@keyframes group-photo-number {
+  from {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+  25% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.group-photo-look {
+  position: fixed;
+  inset: 0;
+  z-index: 26;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 16px;
+  pointer-events: none;
+}
+.group-photo-look > * {
+  pointer-events: auto;
+}
+.group-photo-look__print {
+  margin: 0;
+  rotate: -1.2deg;
+  animation: group-photo-print 0.5s ease-out;
+}
+@keyframes group-photo-print {
+  from {
+    opacity: 0;
+    transform: translateY(60px) rotate(5deg);
+  }
+}
+.group-photo-look__print img {
+  display: block;
+  max-width: min(660px, 86vw);
+  max-height: 56vh;
+  border-radius: 3px;
+  box-shadow: 0 14px 40px #000a;
+}
+.group-photo-look__print figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 18px;
+  margin-top: 10px;
+  padding: 7px 14px;
+  border-radius: 12px;
+  background: #0a0f33e0;
+  color: #fff;
+  font-size: 14px;
+}
+.group-photo-look__print a {
+  color: #ffd58a;
+  font-weight: 600;
+}
+.group-photo-look__wait {
+  color: #fff;
+}
+.group-photo-look__strip {
+  display: flex;
+  gap: 8px;
+}
+.group-photo-look__strip button {
+  width: 74px;
+  min-height: 46px;
+  padding: 0;
+  border: 3px solid #fcfaf4;
+  border-image: none;
+  border-radius: 3px;
+  background: #0a0f33 center / cover;
+  box-shadow: 0 3px 10px #0008;
+}
+.group-photo-look__strip button[aria-pressed='true'] {
+  border-color: #ffc978;
+}
+.group-photo-look__next {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: min(660px, 92vw);
+}
+.group-photo-look__next button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 7px 12px;
+  border: 1px solid #5a68b8;
+  border-radius: 8px;
+  background: var(--enamel, #151d4a);
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+.group-photo-look__next button:hover {
+  background: var(--cobalt, #2a3f9e);
+}
+@media (max-width: 560px) {
+  .group-photo-look__next {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .group-photo-dark {
+    transition: none;
+  }
+  .group-photo__number,
+  .group-photo-look__print {
+    animation: none;
+  }
+}

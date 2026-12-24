@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "note": "The friends in the garden who want a group photo (src/group-photo). All of them are invented. Which lawn they meet on is a guess, and so are their free periods (`free`: Monday to Friday, numbers of the class slots in src/systems/timetable.ts, 0 first).",
+  "confidence": "placeholder",
+  "place": {
+    "area": "lawns-central",
+    "beside": "fountain-1",
+    "within": 18,
+    "awayFromPrayer": 10
+  },
+  "times": {
+    "earliest": "07:50",
+    "latest": "18:30",
+    "beforeClass": 5,
+    "afterClass": 5,
+    "beforePrayer": 5,
+    "afterPrayer": 20,
+    "sunAbove": 1,
+    "free": [
+      [1, 4],
+      [2, 4],
+      [1, 4],
+      [2, 4],
+      [1, 4]
+    ]
+  },
+  "friends": [
+    {
+      "id": "haider",
+      "name": "Haider",
+      "body": "male",
+      "person": ["student_m3"],
+      "height": 1.88,
+      "color": "#b9c7d1",
+      "part": "caller"
+    },
+    {
+      "id": "burhan",
+      "name": "Burhan",
+      "body": "male",
+      "person": ["student_m5", "student_m2"],
+      "color": "#2f4a3c",
+      "part": "strong"
+    },
+    {
+      "id": "eman",
+      "name": "Eman",
+      "body": "female",
+      "person": ["student_f4"],
+      "color": "#2e4a63",
+      "part": "calm"
+    },
+    {
+      "id": "hania",
+      "name": "Hania",
+      "body": "female",
+      "person": ["student_f2"],
+      "color": "#b0506a",
+      "part": "lively"
+    },
+    {
+      "id": "rohail",
+      "name": "Rohail",
+      "body": "male",
+      "person": ["student_m1"],
+      "color": "#8a3b34",
+      "part": "joker"
+    },
+    {
+      "id": "zohaib",
+      "name": "Zohaib",
+      "body": "male",
+      "person": ["student_m4"],
+      "color": "#e4e0d6",
+      "part": "late"
+    },
+    {
+      "id": "minahil",
+      "name": "Minahil",
+      "body": "female",
+      "person": ["student_f1"],
+      "color": "#2f7d5b",
+      "part": "calm"
+    }
+  ],
+  "lines": {
+    "call": [
+      "Bhai, ek photo le do!",
+      "Excuse me, could you take a photo of us?",
+      "Aik group photo, please?"
+    ],
+    "callHer": [
+      "Baji, ek photo le dein!",
+      "Excuse me, could you take a photo of us?",
+      "Aik group photo, please?"
+    ],
+    "gather": ["Chalo chalo, sab aa jao!", "Paas aa jao, everybody!"],
+    "hair": ["Ek minute, my hair!", "Wait, wait… okay."],
+    "late": ["Ruko! Main bhi hoon!", "Wait for me!"],
+    "wait": ["One second, Zohaib is coming!", "Ruko, ruko, not yet!"],
+    "again": [
+      "Ek aur! Ek aur!",
+      "One more, please!",
+      "Meri aankhein band theen!",
+      "Ab ek funny wali!"
+    ],
+    "look": ["Dikhao, dikhao!", "Show us!"],
+    "like": [
+      "Wah, zabardast!",
+      "This one is going on the group!",
+      "Haha, look at Rohail!",
+      "Mashallah, everybody looks nice."
+    ],
+    "thanks": [
+      "Shukriya, bhai! Allah khush rakhe.",
+      "Thank you so much!",
+      "Bohat shukriya!"
+    ],
+    "thanksHer": [
+      "Shukriya, baji! Allah khush rakhe.",
+      "Thank you so much!",
+      "Bohat shukriya!"
+    ],
+    "none": ["Koi baat nahi. Another time!"],
+    "join": ["You too! Give me the phone."],
+    "selfie": ["Selfie! Sab peeche aa jao!"]
+  }
+}
