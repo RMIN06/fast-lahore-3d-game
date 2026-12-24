@@ -136,12 +136,15 @@ test('Games app: show the way, go now, and E to play', async ({ page }) => {
   await expect(chooser).toBeHidden();
   await expect(prompt).toBeHidden();
   await page.keyboard.press('Escape');
+  const result = page.getByTestId('mg-result');
+  await expect(result).toBeVisible();
 
   // A room inside a building.
   phone = await openApp(page, 'games');
   await phone.getByTestId('go-tabletennis').click();
   await phone.getByTestId('now-tabletennis').click();
   await expect(prompt).toContainText('Table tennis', { timeout: 15_000 });
+  await expect(result).toBeHidden(); // the old result did not travel along
   expect(errors).toEqual([]);
 });
 
