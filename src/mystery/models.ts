@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Shown } from './schema';
 
 /**
@@ -105,7 +106,44 @@ class Maker {
     return x;
   }
 
+  /**
+   * One draw call for each paint instead of one for each small part. What moves by
+   * itself (`parts`) keeps its own meshes.
+   */
+  private join(): void {
+    const moving = new Set(Object.values(this.parts));
+    for (const root of [this.group, ...moving]) {
+      if (root instanceof THREE.Mesh) continue;
+      root.updateMatrixWorld(true);
+      const back = root.matrixWorld.clone().invert();
+      const alike = new Map<string, THREE.Mesh[]>();
+      const visit = (o: THREE.Object3D) => {
+        if (o !== root && moving.has(o)) return;
+        if (canJoin(o)) {
+          const key = `${o.material.uuid} ${o.castShadow} ${o.receiveShadow}`;
+          alike.set(key, [...(alike.get(key) ?? []), o]);
+        }
+        o.children.forEach(visit);
+      };
+      visit(root);
+      for (const meshes of alike.values()) {
+        const [first] = meshes;
+        if (!first || meshes.length < 2) continue;
+        const pieces = meshes.map((m) => plain(m, back));
+        const whole = mergeGeometries(pieces);
+        pieces.forEach((g) => g.dispose());
+        if (!whole) continue;
+        const mesh = new THREE.Mesh(this.keep(whole), first.material);
+        mesh.castShadow = first.castShadow;
+        mesh.receiveShadow = first.receiveShadow;
+        meshes.forEach((m) => m.removeFromParent());
+        root.add(mesh);
+      }
+    }
+  }
+
   done(): Thing {
+    this.join();
     return {
       group: this.group,
       parts: this.parts,
@@ -115,6 +153,34 @@ class Maker {
       },
     };
   }
+}
+
+type OnePaint = THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+const canJoin = (o: THREE.Object3D): o is OnePaint =>
+  o.type === 'Mesh' &&
+  !(o instanceof THREE.InstancedMesh) &&
+  o.children.length === 0 &&
+  o.visible &&
+  o.renderOrder === 0 &&
+  !Array.isArray((o as THREE.Mesh).material) &&
+  !(o as THREE.Mesh).geometry.attributes.color &&
+  o.matrixWorld.determinant() > 0;
+
+/** The shape of a mesh as seen from its root, with the same attributes for all. */
+function plain(m: THREE.Mesh, back: THREE.Matrix4): THREE.BufferGeometry {
+  const from = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry;
+  const g = new THREE.BufferGeometry();
+  const count = from.attributes.position!.count;
+  g.setAttribute('position', from.attributes.position!.clone());
+  if (!from.attributes.normal) from.computeVertexNormals();
+  g.setAttribute('normal', from.attributes.normal!.clone());
+  g.setAttribute(
+    'uv',
+    from.attributes.uv?.clone() ??
+      new THREE.Float32BufferAttribute(new Float32Array(count * 2), 2),
+  );
+  if (from !== m.geometry) from.dispose();
+  return g.applyMatrix4(back.clone().multiply(m.matrixWorld));
 }
 
 const BRASS: Paint = { color: '#c99a3f', rough: 0.32, metal: 0.85 };

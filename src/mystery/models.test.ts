@@ -34,6 +34,11 @@ const triangles = (o: Object3D) => {
   });
   return sum;
 };
+const meshes = (o: Object3D) => {
+  let sum = 0;
+  o.traverse((m) => (sum += Number(m instanceof Mesh)));
+  return sum;
+};
 const size = (o: Object3D) => {
   o.updateMatrixWorld(true);
   return new Box3().setFromObject(o).getSize(new Vector3());
@@ -51,6 +56,8 @@ describe.each(ITEMS.map((i) => i.id))('%s', (id) => {
     expect(Math.max(x, y, z)).toBeLessThan(0.42);
     expect([x, y, z].every(Number.isFinite)).toBe(true);
     expect(triangles(group)).toBeLessThan(26_000);
+    // Each mesh is a draw call, and a room has 250 of them for everything.
+    expect(meshes(group)).toBeLessThanOrEqual(8);
     dispose();
   });
 });
