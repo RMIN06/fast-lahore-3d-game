@@ -8,6 +8,8 @@ import { PARTS } from './parts';
 import { makeLampGlow } from './lamp-glow';
 import { mergeLamps, type LampPoint } from './lamps';
 import { worldMaterial } from './materials';
+import { joinFar } from './far-blocks';
+import { joinPlain } from './plain';
 import { breathe } from '../systems/slices';
 import { loadFile } from '../world/downloads';
 import { growModels, makeGrass, makePlants, type PlantField } from './plants';
@@ -122,13 +124,18 @@ export interface Part {
 
 /** Metres from the wall at which a building switches; the gap stops flicker. */
 const FAR_AT = 115,
-  NEAR_AT = 105;
+  NEAR_AT = 105,
+  /** Through the windows of another building the light model does from here on. */
+  FROM_ROOM = 35;
 
 async function loadModel(name: string, aniso: number): Promise<THREE.Group> {
   const { scene } = await gltfLoader.parseAsync(
     await loadFile(`world/${name}.glb`),
     '',
   );
+  // The leaves of a gate turn on their own.
+  for (const part of name.startsWith('gate-') ? [...scene.children] : [scene])
+    joinPlain(part, () => sharedMaterial('plain', aniso), NO_SHADOW);
   scene.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     const key = (o.material as THREE.Material).name;
@@ -239,7 +246,8 @@ export interface World {
   /** Night lamp positions, one per post. */
   lamps: LampPoint[];
   gates: Gate[];
-  update: (camera: THREE.Camera) => void;
+  /** `indoors`: the camera is inside a building. */
+  update: (camera: THREE.Camera, indoors?: boolean) => void;
   /** Change the amount of detail while the game runs. */
   apply: (q: WorldQuality) => void;
   /**
@@ -356,6 +364,11 @@ export async function loadWorld(
     .filter((p) => p.name !== 'cafe')
     .flatMap((p) => p.manifest.lamps ?? []);
   group.add(makeLampGlow(outside, mergeLamps(outside)));
+  // Light models are drawn together, except for a building whose full one is not here yet.
+  const farBlocks = joinFar(
+    new Map(loaded.flatMap((p) => (p.lod ? [[p.name, p.lod.far]] : []))),
+  );
+  group.add(farBlocks.group);
   let gone = false;
   const world: World = {
     group,
@@ -365,20 +378,34 @@ export async function loadWorld(
     grass,
     lamps: mergeLamps(all('lamps')),
     gates,
-    update: (camera) => {
+    update: (camera, indoors = false) => {
       plants.update(camera);
       vehicles.update(camera);
       cat.update(camera);
+      let swapped = false;
       for (const { lod } of loaded) {
         if (!lod?.near) continue;
         const d =
           Math.hypot(camera.position.x - lod.x, camera.position.z - lod.z) -
-          lod.r;
+          lod.r +
+          (indoors ? FROM_ROOM : 0);
         if (d > FAR_AT === lod.near.visible && (d > FAR_AT || d < NEAR_AT)) {
           lod.near.visible = d < NEAR_AT;
-          lod.far.visible = !lod.near.visible;
+          swapped = true;
+        }
+        if (lod.far.visible) {
+          lod.far.visible = false; // the full model has just come
+          swapped = true;
         }
       }
+      if (swapped)
+        farBlocks.show(
+          new Set(
+            loaded
+              .filter(({ lod }) => lod?.near && !lod.near.visible)
+              .map((p) => p.name),
+          ),
+        );
       pools.update(camera);
     },
     apply: (n) => {

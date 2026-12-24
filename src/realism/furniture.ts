@@ -630,7 +630,12 @@ interface Pool {
   matrix: THREE.InstancedBufferAttribute;
   color: THREE.InstancedBufferAttribute;
   used: number;
+  /** Radius of the model round its own origin, and the ball round all that is drawn of it. */
+  reach: number;
+  ball: THREE.Sphere;
 }
+/** So few far pieces are drawn with the full model when that is drawn anyway: a call less. */
+const FEW = 4;
 
 /**
  * Draws the furniture around the viewer: the floor they are on, their own room
@@ -751,7 +756,9 @@ export class FurnitureField {
       color = new THREE.InstancedBufferAttribute(new Float32Array(size * 3), 3);
     matrix.setUsage(THREE.DynamicDrawUsage);
     color.setUsage(THREE.DynamicDrawUsage);
-    const outside = material === this.outdoor;
+    const outside = material === this.outdoor,
+      ball = new THREE.Sphere();
+    let reach = 0;
     const meshes = furnitureParts(kind, lod).map(({ geometry, leaf }) => {
       const mesh = new THREE.InstancedMesh(
         geometry,
@@ -761,14 +768,58 @@ export class FurnitureField {
       mesh.instanceMatrix = matrix;
       mesh.instanceColor = color;
       mesh.name = `furniture:${kind}:${lod}`;
-      mesh.frustumCulled = false;
+      mesh.boundingSphere = ball; // kept by `update`
+      geometry.computeBoundingSphere();
+      const { center, radius } = geometry.boundingSphere!;
+      reach = Math.max(reach, center.length() + radius);
       mesh.receiveShadow = true;
       mesh.castShadow = outside && kind !== 'mat_prayer';
       mesh.visible = false;
       this.group.add(mesh);
       return mesh;
     });
-    return { meshes, matrix, color, used: 0 };
+    return { meshes, matrix, color, used: 0, reach, ball };
+  }
+
+  /** Round everything the pool draws, so that what is behind the viewer costs nothing. */
+  private enclose({ matrix: { array: m }, used, reach, ball }: Pool): void {
+    const low = [Infinity, Infinity, Infinity],
+      high = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < used; i += 1)
+      for (let k = 0; k < 3; k += 1) {
+        const at = m[i * 16 + 12 + k]!;
+        low[k] = Math.min(low[k]!, at);
+        high[k] = Math.max(high[k]!, at);
+      }
+    ball.center.set(
+      (low[0]! + high[0]!) / 2,
+      (low[1]! + high[1]!) / 2,
+      (low[2]! + high[2]!) / 2,
+    );
+    ball.radius =
+      Math.hypot(high[0]! - low[0]!, high[1]! - low[1]!, high[2]! - low[2]!) /
+        2 +
+      reach;
+  }
+
+  /** Moves a few far pieces over to the full model, if that is drawn anyway. */
+  private gather({ near, far }: Record<Lod, Pool>): void {
+    if (
+      !near.used ||
+      !far.used ||
+      far.used > FEW ||
+      near.used + far.used > near.matrix.count
+    )
+      return;
+    const { used } = far;
+    for (const [to, from, size] of [
+      [near.matrix.array, far.matrix.array, 16],
+      [near.color.array, far.color.array, 3],
+    ] as const)
+      for (let k = 0; k < used * size; k += 1)
+        to[near.used * size + k] = from[k]!;
+    near.used += used;
+    far.used = 0;
   }
 
   /** Leaves one kind out, e.g. while a mini-game brings its own table. */
@@ -878,7 +929,8 @@ export class FurnitureField {
     stats.calls = this.shadows.visible ? 1 : 0;
     stats.triangles = this.shadows.count * 2;
     stats.items = 0;
-    for (const lods of this.pools.values())
+    for (const lods of this.pools.values()) {
+      this.gather(lods);
       for (const pool of [lods.near, lods.far]) {
         for (const mesh of pool.meshes) {
           mesh.count = pool.used;
@@ -888,6 +940,7 @@ export class FurnitureField {
           stats.triangles += (mesh.geometry.index!.count / 3) * pool.used;
         }
         if (!pool.used) continue;
+        this.enclose(pool);
         stats.items += pool.used;
         pool.matrix.clearUpdateRanges();
         pool.matrix.addUpdateRange(0, pool.used * 16);
@@ -896,6 +949,7 @@ export class FurnitureField {
         pool.color.addUpdateRange(0, pool.used * 3);
         pool.color.needsUpdate = true;
       }
+    }
   }
 
   dispose(): void {

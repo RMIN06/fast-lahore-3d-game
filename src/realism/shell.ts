@@ -12,6 +12,8 @@ type Point = readonly [number, number];
 
 /** Draws nothing but still throws shadows. */
 const ghost = new MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+/** Too thin or too low to keep the sun out of a room. */
+const NO_SHADE = new Set(['steel_f', 'marble', 'door']);
 /** Is not drawn at all. */
 const nothing = new MeshBasicMaterial({ visible: false });
 
@@ -137,7 +139,7 @@ export async function prepareShell(
 export function openShell(block: Object3D, shape: Shape): () => void {
   const swapped = shellOf(block).map((mesh): [Mesh, Material] => {
     const own = mesh.material as Material,
-      hidden = mesh.castShadow ? ghost : nothing;
+      hidden = mesh.castShadow && !NO_SHADE.has(own.name) ? ghost : nothing;
     mesh.material = splitShell(mesh, shape) ? [own, hidden] : hidden;
     return [mesh, own];
   });
