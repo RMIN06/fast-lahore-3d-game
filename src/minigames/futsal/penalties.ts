@@ -43,6 +43,7 @@ import {
   theirShot,
 } from './penalty';
 import type { Dive, Mark } from './penalty';
+import { aimWithMouse } from '../../state/mouse-lock';
 import { goalsOf, nextKicker, shootoutWinner } from './rules';
 import type { Shootout, Team } from './rules';
 
@@ -158,6 +159,7 @@ export class Penalties implements Session {
     this.keeper = stage.athlete('pen-keeper', KEEPER_COLORS[1], KEEPER_READY);
     this.shooter = stage.athlete('pen-shooter', TEAM_COLORS[1], FUTSAL_READY);
     this.yourKick();
+    aimWithMouse(ctx);
   }
 
   private put(who: Athlete, a: number, b: number, yaw: number) {

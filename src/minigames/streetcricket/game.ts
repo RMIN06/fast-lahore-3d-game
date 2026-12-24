@@ -29,6 +29,8 @@ import type {
   Vec3,
 } from '../types';
 import type { Place } from '../places';
+import { lookSpeed } from '../../state/look-speed';
+import { aimWithMouse, freeMouse } from '../../state/mouse-lock';
 import type { Venue } from '../venue';
 import {
   count,
@@ -764,8 +766,10 @@ export class StreetSession implements Session {
     this.steer(dt);
     if (this.phase === 'round') {
       input.consume('primary');
-      if (input.consume('choice1')) this.phase = 'ready';
-      else if (input.consume('choice2')) this.phase = 'done';
+      if (input.consume('choice1')) {
+        this.phase = 'ready';
+        aimWithMouse(ctx);
+      } else if (input.consume('choice2')) this.phase = 'done';
     } else if (this.phase === 'ready') {
       this.forget();
       this.t += dt;
@@ -865,7 +869,7 @@ export class StreetSession implements Session {
     ctx.listen(window, 'mousemove', (e) => {
       const was = this.aim;
       this.aim = document.pointerLockElement
-        ? clamp(this.aim + e.movementX * 0.0022, -AIM, AIM)
+        ? clamp(this.aim + e.movementX * lookSpeed(), -AIM, AIM)
         : clamp((e.clientX / window.innerWidth - 0.5) * 2.4 * AIM, -AIM, AIM);
       this.since += this.aim - was;
     });
@@ -893,6 +897,7 @@ export class StreetSession implements Session {
       this.before = { ...this.score };
       this.score = newScore();
       this.phase = 'round';
+      if (typeof document !== 'undefined') freeMouse();
     }
   }
   private before: Score | undefined;
