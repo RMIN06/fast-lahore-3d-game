@@ -131,7 +131,7 @@ class KiteDuel extends WorldGame {
     this.undo.push(() => {
       shape.dispose();
       this.papers.forEach((m) => m.dispose());
-      this.flutter.bed(0);
+      this.flutter.free();
     });
     this.mine = new PaperKite(this.root, shape, this.papers[0]!, this.hand, 1);
     this.his = new PaperKite(
