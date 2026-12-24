@@ -1,10 +1,12 @@
 import type { Campus, Vec2 } from '../types/campus';
 import { pointInPolygon } from '../systems/campus-geometry';
+import { REACH } from '../systems/interaction';
 import { toWorld } from '../systems/interior';
 import type { InteriorLayout, RoomLayout } from '../systems/interior';
 import { standingSpot } from '../world/standing-spot';
 import { matchesRoom } from './data';
 import { yawTo } from './kit';
+import { nearPlace } from './places';
 import type { VenueRef } from './schema';
 import { venueOf, venuePoint } from './venue';
 import type { Venue } from './venue';
@@ -79,13 +81,48 @@ function rim(venue: Venue, from: readonly number[]): Spot[] {
   ];
 }
 
-/** Undefined for games that start anywhere, and when nothing is free there. */
+/** Beside the table or counter where E starts the game, within reach of it. */
+function beside(
+  campus: Campus,
+  ref: VenueRef,
+  spot: Spot,
+  from: readonly number[],
+  inside: (p: Vec2) => boolean,
+): Arrival | undefined {
+  const towards = Math.atan2(from[2]! - spot[2], from[0]! - spot[0]);
+  for (const far of [1.5, 1.9])
+    for (const turn of [0, 1, -1, 2, -2, 3, -3, 4]) {
+      const a = towards + (turn * Math.PI) / 4;
+      const free = standingSpot(campus, [
+        spot[0] + Math.cos(a) * far,
+        spot[1],
+        spot[2] + Math.sin(a) * far,
+      ]);
+      if (!free || Math.abs(free[1] - spot[1]) > 0.6) continue;
+      const d = Math.hypot(free[0] - spot[0], free[2] - spot[2]);
+      if (d < 0.8 || d > REACH - 0.15) continue;
+      if (
+        ref.place
+          ? nearPlace(ref.place, free[0], free[2])
+          : inside([free[0], free[2]])
+      )
+        return { position: free, yaw: yawTo(free, spot) };
+    }
+  return undefined;
+}
+
+/**
+ * Undefined for games that start anywhere, and when nothing is free there.
+ * `spot`: the table, counter or place where E starts this game.
+ */
 export function arrivalAt(
   campus: Campus,
   layouts: InteriorLayout[],
   ref: VenueRef,
   from: readonly [number, number, number],
+  spot?: Spot,
 ): Arrival | undefined {
+  if (ref.place) return spot && beside(campus, ref, spot, from, () => true);
   if (ref.area) {
     const polygon = campus.areas.find((a) => a.id === ref.area)?.polygon;
     const venue = venueOf(campus, layouts, { area: ref.area });
@@ -111,6 +148,8 @@ export function arrivalAt(
   const { layout, room } = found;
   const { door, doorFacing: out, rect, anchor } = room;
   const inside = (p: Vec2) => pointInPolygon(p, room.polygon);
+  const at = spot && beside(campus, ref, spot, from, inside);
+  if (at) return at;
   const middle: [number, number] = [
     (rect.u0 + rect.u1) / 2,
     (rect.v0 + rect.v1) / 2,

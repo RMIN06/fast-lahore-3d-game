@@ -8,9 +8,14 @@ import { departmentSpawn } from '../systems/campus-geometry';
 import { loadedCampus } from '../world/campus';
 import { interiorLayouts, outdoorGroundAt } from '../world/interiors';
 import { useAppStore } from './app-store';
-import { minigameData, useMiniGameStore, venueHere } from './minigame-store';
+import {
+  gameSpotsHere,
+  minigameData,
+  useMiniGameStore,
+  venueHere,
+} from './minigame-store';
 import { usePlayerStore } from './player-store';
-import { useTaskStore } from './task-store';
+import { taskData, useTaskStore } from './task-store';
 
 // "Take me there": the way to a game's place on the ground, or a short fade
 // and you stand there. And what can be played where the player is now.
@@ -59,6 +64,7 @@ export function placeOf(id: MiniGameId): Arrival | undefined {
     interiorLayouts(campus),
     venue,
     usePlayerStore.getState().position,
+    gameSpotsHere(taskData().fixtures).find((s) => s.id === id)?.position,
   );
 }
 
