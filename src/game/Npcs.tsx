@@ -413,6 +413,7 @@ export function Npcs() {
             clock: t.clock,
             minutes: gameClock.minutes,
             day: gameClock.day,
+            minuteSeconds: gameClock.minuteSeconds,
             habit: s.habit,
             playerDistance: near[i]!.d,
             playerBearing: yawTo(npc.position, observer),
