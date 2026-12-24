@@ -18,7 +18,7 @@ The defining quality is **location fidelity**: layout, block placement, paths, g
 
 **Out (explicit non-goals)**
 - Progression of any kind: XP, levels, unlocks, achievements, persistent scores.
-- Multiplayer, backend, real authentication, real FAST student data.
+- Backend, real authentication, real FAST student data. Multiplayer was out in the first version; since 24 December 2026 it is a topic of its own (see `AGENTS.md`, section 4).
 - Mobile, touch, gamepad, VR.
 - Off-campus areas.
 

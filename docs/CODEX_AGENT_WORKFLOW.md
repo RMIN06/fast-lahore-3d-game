@@ -1,5 +1,7 @@
 # FAST Lahore 3D Campus Game: Codex workflow
 
+> Old document from the first days of the project. The way we work today is in the root `AGENTS.md`.
+
 Open this repository in Codex. Its normal session is the coordinator; the seven
 project-scoped agents live in `.codex/agents/`.
 
