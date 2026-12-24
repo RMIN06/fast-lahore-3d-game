@@ -1,12 +1,14 @@
 import { Vector3 } from 'three';
+import south from '../../../data/details/south.json';
 import { FUTSAL_GOAL } from '../sports/courts';
-import { STEP } from '../sports/flight';
+import { BALLS, STEP } from '../sports/flight';
 import type { Flight } from '../sports/flight';
 import { netLook } from '../sports/look';
 import { catchBall } from '../sports/net';
 import type { Net, Sheet } from '../sports/net';
 import type { Stage } from '../sports/stage';
 import { clamp } from '../sports/stage';
+import type { Lines } from './lines';
 
 // The two goals of the futsal court as the ball feels them: posts, bars and
 // moving nets, plus the fence round the court.
@@ -27,6 +29,8 @@ const p = new Vector3();
 
 export class Pitch {
   readonly half: number;
+  /** The painted lines, up to their outer edges. */
+  readonly lines: Lines;
   readonly goals: Goal[] = [];
   /** The goal the ball is in: −1, +1 or 0. */
   inside: -1 | 0 | 1 = 0;
@@ -36,6 +40,14 @@ export class Pitch {
   constructor(readonly stage: Stage) {
     const { court, shop } = stage;
     this.half = court.length / 2;
+    const paint = south.futsal.line / 2;
+    this.lines = {
+      end: this.half + paint,
+      side: court.width / 2 + paint,
+      r: BALLS.futsal.radius,
+      post: SIDE,
+      bar: H,
+    };
     // The still nets of the campus make room for nets that move.
     stage.cut(
       'south',
