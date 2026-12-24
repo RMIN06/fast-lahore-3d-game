@@ -8,7 +8,7 @@ import type { Fixture, FixtureKind, Vec3 } from './fixtures';
 
 export interface Interactable {
   id: string;
-  type: 'fixture' | 'actor';
+  type: 'fixture' | 'actor' | 'game';
   position: Vec3;
   /** Height of the part you look at (for the wall check). */
   height: number;

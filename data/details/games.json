@@ -1,0 +1,20 @@
+{
+  "note": "Where the games without a court of their own are set up. Boxes are metres in the frame of the named area (from its middle, along and down). inset: how far the fence stands inside the edge of the area, as in south.json.",
+  "confidence": "placeholder",
+  "places": {
+    "bike-yard": {
+      "label": "Bike Parking",
+      "area": "bike-parking",
+      "box": [-11.6, 1.4, 11.6, 7.8],
+      "y": 0.05,
+      "inset": 0.3
+    },
+    "lane": {
+      "label": "Bike Parking",
+      "area": "bike-parking",
+      "box": [-12.8, 1.0, 11.8, 7.9],
+      "y": 0.05,
+      "inset": 0.3
+    }
+  }
+}

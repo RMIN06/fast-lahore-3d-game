@@ -31,6 +31,7 @@ import { cellStyleOf, ROOM_STYLES } from '../realism/rooms-style';
 import type { Manifest } from '../realism/manifest';
 import { hasDoorLeaf } from '../systems/interior';
 import type { RoomLayout } from '../systems/interior';
+import type { Group } from './audio-library';
 import { loadedCampus } from './campus';
 import { fileUrl } from './packed';
 import { interiorLayouts } from './interiors';
@@ -92,6 +93,17 @@ const RANK: Partial<Record<SoundId, number>> = {
   'ui-back': 3,
   'ui-confirm': 4,
   'ui-error': 5,
+};
+
+/** Sounds a game needs at once; every other game is a sport. */
+const GAME_SOUNDS: Record<string, readonly Group[]> = {
+  chess: ['board'],
+  ludo: ['board'],
+  carrom: ['carrom', 'board', 'sports'],
+  chairush: ['counter', 'cafe'],
+  parkingpuzzle: ['moto'],
+  bikerepair: ['moto'],
+  streetcricket: ['sports', 'moto'],
 };
 
 export function createDirector(engine: AudioEngine): Director {
@@ -348,14 +360,11 @@ class CampusDirector implements Director {
     const game = useMiniGameStore.getState();
     const id = game.active?.id ?? (game.request as { id?: string })?.id;
     if (id)
-      bank.want(
-        id === 'chess' || id === 'ludo'
-          ? 'board'
-          : CLASSROOM_GAMES.includes(id)
-            ? 'classroom'
-            : 'sports',
-        true,
-      );
+      for (const group of GAME_SOUNDS[id] ??
+        (CLASSROOM_GAMES.includes(id)
+          ? (['classroom'] as const)
+          : (['sports'] as const)))
+        bank.want(group, true);
     if (inside) bank.want('indoor');
     if (
       this.crowds.some(

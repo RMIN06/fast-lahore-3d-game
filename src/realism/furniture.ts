@@ -592,6 +592,31 @@ const {
   door: DOOR,
 } = details.lod;
 
+interface Gap {
+  kind: FurnitureKind;
+  x: number;
+  z: number;
+}
+const gaps = new Set<Gap>();
+let gapChanges = 0;
+/**
+ * Leaves the piece of furniture at this place out of the picture while a
+ * mini-game puts its own there. Returns the function that brings it back.
+ */
+export function takeAway(kind: FurnitureKind, x: number, z: number) {
+  const gap = { kind, x, z };
+  gaps.add(gap);
+  gapChanges += 1;
+  return () => {
+    if (gaps.delete(gap)) gapChanges += 1;
+  };
+}
+const isAway = ({ model, position: [x, , z] }: FurnitureItem) => {
+  for (const g of gaps)
+    if (g.kind === model && Math.hypot(g.x - x, g.z - z) < 0.3) return true;
+  return false;
+};
+
 interface Pool {
   meshes: THREE.InstancedMesh[];
   matrix: THREE.InstancedBufferAttribute;
@@ -617,6 +642,7 @@ export class FurnitureField {
   private readonly last = { x: NaN, y: NaN, z: NaN, key: '' };
   private readonly hidden = new Set<FurnitureKind>();
   private dirty = true;
+  private gapChanges = 0;
   /** For the report and tests: what was drawn last. */
   readonly stats = { calls: 0, triangles: 0, items: 0 };
 
@@ -765,6 +791,7 @@ export class FurnitureField {
     for (let i = scope.from; i < scope.to; i += 1) {
       const item = this.items[i]!;
       if (this.hidden.has(item.model)) continue;
+      if (gaps.size && isAway(item)) continue;
       const d = Math.hypot(
         item.position[0] - view.x,
         item.position[2] - view.z,
@@ -818,6 +845,7 @@ export class FurnitureField {
     const { last } = this;
     if (
       !this.dirty &&
+      this.gapChanges === gapChanges &&
       key === last.key &&
       Math.abs(view.x - last.x) +
         Math.abs(view.z - last.z) +
@@ -826,6 +854,7 @@ export class FurnitureField {
     )
       return;
     this.dirty = false;
+    this.gapChanges = gapChanges;
     Object.assign(last, { x: view.x, y: view.y, z: view.z, key });
     for (const pool of this.pools.values()) pool.near.used = pool.far.used = 0;
     this.shadows.count = 0;

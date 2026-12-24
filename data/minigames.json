@@ -40,7 +40,11 @@
     {
       "id": "chess",
       "title": "Chess",
-      "venue": { "space": "A-G-STUDENTCENTRE", "confidence": "placeholder" }
+      "venue": {
+        "space": "A-G-STUDENTCENTRE",
+        "confidence": "placeholder",
+        "spot": { "label": "Chess", "table": 0 }
+      }
     },
     {
       "id": "ludo",
@@ -96,6 +100,70 @@
       "id": "societyweek",
       "title": "Society week",
       "venue": { "anywhere": "campus" }
+    },
+    {
+      "venue": {
+        "space": "A-G-STUDENTCENTRE",
+        "confidence": "placeholder",
+        "spot": { "label": "Ludo", "table": 1 }
+      }
+    },
+    {
+      "id": "carrom",
+      "title": "Carrom",
+      "venue": {
+        "space": "A-G-STUDENTCENTRE",
+        "confidence": "placeholder",
+        "spot": { "label": "Carrom", "table": 2 }
+      }
+    },
+    {
+      "id": "chairush",
+      "title": "Chai rush",
+      "venue": {
+        "space": "F-G-CAFE",
+        "spot": {
+          "label": "Chai rush at the counter",
+          "verb": "Help out",
+          "counter": 0,
+          "beside": 3.6
+        }
+      }
+    },
+    {
+      "id": "parkingpuzzle",
+      "title": "Free your motorbike",
+      "venue": {
+        "place": "bike-yard",
+        "confidence": "placeholder",
+        "spot": {
+          "label": "Your motorbike is boxed in",
+          "verb": "Free it",
+          "at": [3.5, 0]
+        }
+      }
+    },
+    {
+      "id": "streetcricket",
+      "title": "Street cricket",
+      "venue": {
+        "place": "lane",
+        "confidence": "placeholder",
+        "spot": { "label": "Street cricket, tape ball", "at": [-4.5, 0] }
+      }
+    },
+    {
+      "id": "bikerepair",
+      "title": "The bike won’t start",
+      "venue": {
+        "place": "bike-yard",
+        "confidence": "placeholder",
+        "spot": {
+          "label": "A friend’s bike won’t start",
+          "verb": "Help",
+          "at": [7.5, -1.2]
+        }
+      }
     }
   ],
   "quiz": [

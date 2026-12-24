@@ -80,6 +80,8 @@ export interface BoardHud {
   }[];
   /** Moves so far, one line per pair (chess). */
   moves?: string[];
+  /** The lines are sentences: one below the other. */
+  wide?: boolean;
   /** Buttons; the session's `act` gets the id. */
   actions: {
     id: string;
@@ -143,6 +145,8 @@ export interface MiniGameContext {
   shelves: string[];
   /** Games tables standing in the venue (chess, ludo). */
   tables?: GamesTable[];
+  /** Where E starts this game (counter, bike yard), if it has such a place. */
+  spot?: { position: Vec3; yaw: number };
   /** Draws the scene; table games use it for close-up shadows. */
   renderer?: WebGLRenderer;
 }

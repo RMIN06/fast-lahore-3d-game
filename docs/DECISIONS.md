@@ -307,3 +307,8 @@
 
 - **Arrow keys are a second set of walking keys** (owner, 24 December), bound in `src/systems/input-map.ts` beside W A S D. The setting "Arrow keys turn" (`settings.arrowKeysTurn`, off at first) makes Left and Right turn instead, but only where the player walks freely; games that place the player keep the arrows for aiming, diving and the board.
 - **In the phone and in menus the arrows move the focus** (`src/ui/arrow-focus.ts`): to the nearest button that way, or they scroll where there is only text. Text fields, lists and sliders keep their own arrows, so Tab leads out of them. Left and Right choose inside a group of radio buttons, Up and Down leave it. A phone game keeps the arrows by putting `data-arrows="own"` on a parent element; `data-arrows="start"` marks where the focus begins.
+
+## M15 campus life games — 2026-12-24
+
+- **Small games start where they are played.** `spot` in `data/minigames.json` names a games table, a counter or a place of `data/details/games.json`; `src/minigames/spots.ts` turns it into the E prompt. New games are downloaded when somebody plays them (`src/minigames/lazy.ts`), so the first load does not grow. The carrom table is placed last in `lounge()`, so nothing else in the Student Centre moved.
+- **The rules decide, not the pictures.** Carrom, chai rush, street cricket, the parking puzzle and the bike repair each have a plain `rules.ts` with tests. The yards of the parking puzzle are made and counted by a solver (`MAKE_YARDS=1 npx vitest run src/minigames/parkingpuzzle`); the broken motorbike is a small model of spark, petrol and air, so every fault answers a kick the way a real one would.

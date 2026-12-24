@@ -82,6 +82,35 @@ export const SOUNDS = {
   'paper-crumple': 'a sheet of paper is crumpled into a ball',
   'paper-hit': 'paper ball hits something',
   'paper-bin': 'paper ball drops into the bin',
+  // Carrom
+  'carrom-flick': 'striker flicked off the finger',
+  'carrom-hit': 'carrom coins click together',
+  'carrom-cushion': 'coin or striker meets the wooden frame',
+  'carrom-pocket': 'coin drops into the corner net',
+  // The tea counter
+  cup: 'cup set down on its saucer',
+  spoon: 'tea stirred',
+  plates: 'plates stacked',
+  tray: 'steel tray or pan put down',
+  'tea-pour': 'tea or milk poured in a thin stream',
+  'tea-boil': 'milk tea bubbling in the pan',
+  'tea-flame': 'gas ring lit',
+  'tea-fry': 'dough dropped into hot oil or on the griddle',
+  'tea-bottle': 'cold drink opened: cap and fizz',
+  'tea-coins': 'coins dropped on a steel tray',
+  'tea-till': 'money drawer shuts, small bell',
+  // The small motorbike
+  'moto-kick': 'kick start: the engine turns over, nothing catches',
+  'moto-cough': 'kick start: a few firings, then silence',
+  'moto-start': 'kick start: it catches, revs and settles (3 s)',
+  'moto-idle': 'engine idling (2.6 s, overlap by 0.3 s)',
+  'moto-fuel': 'petrol running through a thin pipe',
+  'moto-lever': 'tap or lever clicks over',
+  'moto-spanner': 'spanner turned',
+  'moto-spark': 'spark snaps across the plug',
+  'moto-chain': 'slack chain rattles',
+  'moto-roll': 'motorbike pushed a metre',
+  'moto-clunk': 'two parked bikes touch',
 } as const;
 export type SoundId = keyof typeof SOUNDS;
 

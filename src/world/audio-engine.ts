@@ -109,6 +109,8 @@ const RANGES: readonly [RegExp, number, number][] = [
   [/^(piece|token|dice)-/, 1.2, 16],
   [/^(marker|cough|paper)-/, 3, 40],
   [/^whisper/, 1.4, 14],
+  [/^(carrom|tea)-/, 1.3, 22],
+  [/^moto-/, 2.4, 70],
 ];
 const ranges = new Map<string, readonly [number, number]>();
 const rangeOf = (name: string) => {

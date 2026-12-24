@@ -82,6 +82,11 @@ Each task: id, title, description, location anchor(s), time window, steps, compl
 - **Table tennis** (C Block basement): 1v1 vs NPC.
 - **Chess** (Student Centre, place not confirmed): against the computer, three strengths, all rules including threefold repetition and fifty moves. Hint, take-back, draw offer, resign. Mouse or keyboard alone; C switches between the seat and the top view.
 - **Ludo** (Student Centre, place not confirmed): 2 to 4 players, you against the computer, or a quick game with two tokens each. A six brings a token out; a six, a capture or a token home gives another roll; the third six in a row ends the turn; home needs the exact number.
+- **Carrom** (Student Centre, place not confirmed): against the computer at three levels or two players on one computer. White or black coins, the queen with its cover, fouls with due coins.
+- **Chai rush** (F Block cafe, behind the counter): tea, samosas, parathas and cold drinks for people who lose patience, with exact change; a week of faster days, a Friday rush, or calm practice.
+- **Free your motorbike** (bike parking, place not confirmed): a sliding puzzle with bikes and carts, each yard with a known shortest solution, undo and hints.
+- **Street cricket** (bike parking, place not confirmed): tape ball in three short rounds with house rules: on the full to a wall is out, one hand after one bounce is out, a lost ball counts three.
+- **The bike won't start** (bike parking, place not confirmed): find the fault of a friend's motorbike by looking, listening and testing.
 - **Library book hunt**, **CS lab debugging puzzle**, **class quiz**: described under tasks.
 - **Campus stories** (phone, Games; or the offer at the place): final-year demo in Block D, exam week (three days, goes on later), rumours (a new one each day), campus radio in the F Block cafe (also in the phone), society week, farewell day. Each holds its own hour and weather and puts the player's back at the end or at Esc. All people, societies and events are invented.
 Each mini-game is an isolated module under `src/minigames/<name>/` with a start/stop interface, its own input layer, and its own tests for rule logic.
