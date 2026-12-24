@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
+import { SharedGameHost } from './games/SharedGameHost';
 import { shareClock } from './scene/clock';
 import { Friends } from './scene/friends';
 import { useRoomStore } from './store';
@@ -20,7 +21,12 @@ export default function MultiplayerScene() {
   const together = useRoomStore(
     (s) => s.status === 'in' || s.status === 'lost',
   );
-  return together ? <Together /> : null;
+  return together ? (
+    <>
+      <Together />
+      <SharedGameHost />
+    </>
+  ) : null;
 }
 
 function Together() {
