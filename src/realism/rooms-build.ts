@@ -685,7 +685,7 @@ function sideOf(b: Builder, c: Cell, side: Side): void {
     if (o.kind === 'window') windowOf(b, c, board, o, light, seed);
     else if (o.kind === 'door') doorFrame(b, c, board, o, light);
     else if (o.kind === 'glazing')
-      (o.front === 'counter' ? shopWindow : shopfront)(b, c, board, o, light);
+      FRONTS[o.front ?? 'glazing'](b, c, board, o, light);
     else portal(b, c, board, o, light);
   }
   fittings(b, c, board, light);
@@ -1075,9 +1075,9 @@ function doorFrame(
 ): void {
   const part = partOf(c),
     trim = b.mesh(part, 'trim'),
-    // In a shop window the frame is black like its bars.
-    shop = o.room && cellStyleOf(b.layout.buildingId, o.room.kind).front,
-    f = shop === 'counter' ? BLACK : b.doorWood,
+    front = o.room && cellStyleOf(b.layout.buildingId, o.room.kind).front,
+    // In a glass front the frame is black or steel like the front itself.
+    f = front === 'counter' ? BLACK : front === 'frosted' ? STEEL : b.doorWood,
     w = 0.07,
     out = 0.016;
   threshold(b, c, board, o, light, STONE);
@@ -1210,6 +1210,47 @@ function shopWindow(
   if (c.zone === 'rooms')
     glassPane(b, part, board, o.a, o.b, sill, o.y1, -FACE, light, 5);
 }
+
+/** Green frosted sheets edge to edge between a white plinth and a steel channel, as at the offices of the new block. */
+function frostedFront(
+  b: Builder,
+  c: Cell,
+  board: Board,
+  o: Opening,
+  light: LightSource,
+): void {
+  const part = partOf(c),
+    trim = b.mesh(part, 'trim'),
+    plinth = 0.12,
+    back = -FACE - 0.001;
+  board.box(trim, o.a, o.b, 0, plinth, back, 0.01, WHITE, light);
+  board.box(trim, o.a, o.b, o.y1 - 0.035, o.y1, back, 0.004, STEEL, light);
+  const n = Math.max(1, Math.round((o.b - o.a) / 1.2)),
+    seg = (o.b - o.a) / n;
+  for (let i = 0; i <= n; i += 1) {
+    const s = Math.min(Math.max(o.a + i * seg, o.a + 0.004), o.b - 0.004);
+    board.box(
+      trim,
+      s - 0.004,
+      s + 0.004,
+      plinth,
+      o.y1,
+      back,
+      0.002 - FACE,
+      GRILLE,
+      light,
+    );
+  }
+  if (c.zone === 'rooms')
+    glassPane(b, part, board, o.a, o.b, plinth, o.y1, -FACE, light, 6);
+}
+
+const FRONTS = {
+  wall: shopfront,
+  glazing: shopfront,
+  counter: shopWindow,
+  frosted: frostedFront,
+};
 
 /** Opening without a door: plastered edges with a stone sill. */
 function portal(

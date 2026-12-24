@@ -581,6 +581,15 @@
       "round": true,
       "blind": 0.6
     },
+    "hall_glass": {
+      "pitch": 1.5,
+      "width": 1.42,
+      "sill": 1.05,
+      "head": 2.95,
+      "bars": 1,
+      "depth": 0.34,
+      "frame": "#141517"
+    },
     "glass_wall": {
       "pitch": 1.5,
       "width": 1.42,
@@ -841,7 +850,11 @@
         "ceiling": "gypsum",
         "height": 3.25,
         "light": "downlights",
-        "feature": "none"
+        "feature": "none",
+        "window": "hall_glass"
+      },
+      "office": {
+        "front": "frosted"
       },
       "corridor": {
         "floor": "cream_corridor",
