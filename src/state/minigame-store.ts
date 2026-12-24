@@ -23,7 +23,13 @@ export const gameInput = new InputState();
 
 /** Physics world and player handle, registered by the player rig. */
 export const physicsRef: {
-  current?: { R: Rapier; world: World; player: PlayerHandle };
+  current?: {
+    R: Rapier;
+    world: World;
+    player: PlayerHandle;
+    /** Furniture boxes in the world now. */
+    furniture?: () => number;
+  };
 } = {};
 
 /** The running session, for the buttons of the board games' panel. */

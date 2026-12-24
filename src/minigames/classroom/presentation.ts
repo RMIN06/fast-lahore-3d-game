@@ -123,7 +123,8 @@ export class Presentation implements Session {
     );
     this.teacher.body.place(aisle, 0, back, 0);
     this.teacher.stay(aisle, back, this.eye.x, this.eye.z);
-    stage.limit.yaw = 1.15;
+    // Nobody has to look at a wall.
+    stage.limit.yaw = (to - from) / 2 + 0.08;
     this.reset();
   }
 
@@ -171,11 +172,21 @@ export class Presentation implements Session {
       this.phase === 'question';
     const { right } = stage.axes();
     if (live)
-      stage.view.yaw = clamp(stage.view.yaw + right * dt * 1.5, -1.15, 1.15);
+      stage.view.yaw = clamp(
+        stage.view.yaw + right * dt * 1.5,
+        -stage.limit.yaw,
+        stage.limit.yaw,
+      );
     this.zone =
-      Math.abs(stage.view.yaw) < 1 && stage.view.pitch > -0.45
-        ? this.zoneOf(stage.view.yaw)
-        : undefined;
+      stage.view.pitch > -0.45 ? this.zoneOf(stage.view.yaw) : undefined;
+    // The one who asks is looked at, and in the end the whole class is.
+    if (this.phase === 'end' || (this.phase === 'question' && this.t < 1)) {
+      const who = this.close[this.close.length - 1];
+      const to =
+        this.phase === 'end' || !who ? 0 : this.angle(who.seat) - this.base;
+      stage.view.yaw += (to - stage.view.yaw) * ease(3, dt);
+      stage.view.pitch += -stage.view.pitch * ease(3, dt);
+    }
     this.breath =
       this.phase === 'talk' &&
       stage.held('KeyS', 'ArrowDown') &&
@@ -457,7 +468,7 @@ export class Presentation implements Session {
               value: `${this.slide + 1} of ${this.talkNow.slides.length}`,
             },
             ...ZONES.map((z, i) => ({
-              label: `${z}${this.zone === i ? ' (you look here)' : ''}`,
+              label: this.zone === i ? `▸ ${z}` : z,
               value: ['asleep', 'bored', 'listening', 'with you'][
                 Math.min(3, Math.floor(hall.interest[i as 0 | 1 | 2] * 4))
               ]!,
@@ -482,7 +493,8 @@ export class Presentation implements Session {
       beat:
         phase === 'talk'
           ? {
-              at: clamp(this.mark, 0, 1),
+              at: this.mark,
+              rate: this.breath ? 0 : 1 / beat.period,
               from: beat.at - beat.half,
               to: Math.min(1, beat.at + beat.half),
               word: this.breath

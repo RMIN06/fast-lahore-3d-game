@@ -116,6 +116,7 @@ export class AttendanceRush implements Session {
       ctx.scene.add(this.arrows);
     }
     this.choose();
+    globalThis.document?.documentElement.classList.add('playing-rush');
   }
 
   /** A classroom that is a good run away from here. */
@@ -176,6 +177,9 @@ export class AttendanceRush implements Session {
       3,
     );
     playSound('bell', { strength: 0.5 });
+    // Off we go: the eyes turn to where the way leads.
+    if (this.arrows && along(this.path, 1.2, this.spot))
+      this.ctx.player.setYaw(this.spot.yaw);
     this.go('run');
   }
 
@@ -485,6 +489,7 @@ export class AttendanceRush implements Session {
   }
 
   dispose() {
+    globalThis.document?.documentElement.classList.remove('playing-rush');
     this.clear();
     if (!this.arrows) return;
     this.arrows.removeFromParent();

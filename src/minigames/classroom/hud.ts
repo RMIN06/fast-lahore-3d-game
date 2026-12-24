@@ -47,7 +47,10 @@ export interface ClassroomHud {
   /** A short cheer or shout in the middle; `id` changes for a new one. */
   toast?: { id: number; text: string; good: boolean } | undefined;
   /** Marker that runs along a bar; hit it inside the window (presentation). */
-  beat?: { at: number; from: number; to: number; word: string } | undefined;
+  /** `rate`: how fast `at` grows (1/s), so that it can glide between looks. */
+  beat?:
+    | { at: number; rate: number; from: number; to: number; word: string }
+    | undefined;
   /** The keys that work now. */
   keys: { key: string; label: string }[];
   /** Small panels leave the lower middle free (a phone is there). */

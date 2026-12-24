@@ -277,6 +277,7 @@ export function PlayerRig() {
         physicsRef.current = {
           R,
           world,
+          furniture: () => furniture.count,
           player: {
             feet: () => player.feet(),
             teleport: (feet) => {

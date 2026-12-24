@@ -14,6 +14,13 @@
   ) {
   display: none;
 }
+.playing-rush :is(.hud-task, .controls-hint) {
+  display: none;
+}
+/* Below the sign with the name of the place. */
+.playing-rush .class-hud__talk.is-top {
+  top: 124px;
+}
 .class-hud {
   position: fixed;
   inset: 0;
@@ -175,7 +182,7 @@
   zoom: var(--ui, 1);
 }
 .class-hud__talk.is-top {
-  top: 60px;
+  top: 86px;
   left: 50%;
   max-width: 520px;
   transform: translateX(-50%);
@@ -299,16 +306,19 @@
   margin-left: -2.5px;
   border-radius: 3px;
   background: var(--sun);
-  transition: left 0.1s linear;
 }
 .class-beat span {
   position: absolute;
-  right: 0;
-  bottom: 42px;
-  left: 0;
-  font: 600 19px var(--sign);
+  bottom: 44px;
+  left: 50%;
+  width: max-content;
+  max-width: 560px;
+  padding: 6px 16px 7px;
+  border-radius: 9px;
+  background: #0c1130e0;
+  font: 600 21px/1.25 var(--sign);
   text-align: center;
-  text-shadow: 0 1px 4px #060a28;
+  transform: translateX(-50%);
 }
 
 /* --- questions ---- */

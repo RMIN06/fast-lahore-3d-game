@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { CSSProperties, MouseEvent } from 'react';
 import type { ClassroomHud, Card } from '../minigames/classroom/hud';
 import { useMiniGameStore } from '../state/minigame-store';
@@ -119,11 +120,7 @@ export default function ClassHud({
             }}
             aria-hidden
           />
-          <i
-            className="class-beat__mark"
-            style={{ left: `${beat.at * 100}%` }}
-            aria-hidden
-          />
+          <Mark at={beat.at} rate={beat.rate} />
           <span>{beat.word}</span>
         </div>
       )}
@@ -169,6 +166,25 @@ export default function ClassHud({
       {card && <ReportCard card={card} />}
     </section>
   );
+}
+
+/** The numbers come ten times a second; between them the marker glides on. */
+function Mark({ at, rate }: { at: number; rate: number }) {
+  const mark = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const start = performance.now();
+    let frame = 0;
+    const move = (now: number) => {
+      const x = at + rate * Math.min(0.15, Math.max(0, now - start) / 1000);
+      const { style } = mark.current!;
+      style.left = `${Math.min(1, Math.max(0, x)) * 100}%`;
+      style.opacity = x < 0 ? '0.25' : '1';
+      frame = requestAnimationFrame(move);
+    };
+    move(start);
+    return () => cancelAnimationFrame(frame);
+  }, [at, rate]);
+  return <i ref={mark} className="class-beat__mark" aria-hidden />;
 }
 
 function ReportCard({ card }: { card: Card }) {
