@@ -500,6 +500,8 @@ function benchRows(ctx: Ctx) {
   const benches = seatColumns(width, 1.62, 99, { aisle: 1.3, side: 0.3 });
   let left = ctx.room.capacity ?? Infinity,
     n = 0;
+  // Filled from the front, but counted from the back row on like the theatre seats.
+  const rows: { d: number; seats: number[] }[] = [];
   for (const d of seatRows(depth, 0.98, 1.65, 3.7, 14).reverse()) {
     if (left <= 0) break;
     // The last row fills up from the aisle.
@@ -508,8 +510,10 @@ function benchRows(ctx: Ctx) {
       .sort((a, b) => Math.abs(a) - Math.abs(b) || a - b)
       .slice(0, left);
     left -= seats.length;
-    for (const w of seats.sort((a, b) => a - b))
-      place(ctx, 'seat', d, w, 'front', n++, []);
+    rows.unshift({ d, seats: seats.sort((a, b) => a - b) });
+  }
+  for (const { d, seats } of rows) {
+    for (const w of seats) place(ctx, 'seat', d, w, 'front', n++, []);
     for (const w of benches) {
       if (!seats.some((s) => Math.abs(s - w) < 0.6)) continue;
       put(ctx, 'bench_wood', d, w, 'front');
