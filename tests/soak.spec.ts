@@ -8,7 +8,8 @@ import { startNewGame } from './helpers';
 // mini-games, and opens menus. JS heap stays under the 800 MB budget.
 
 const MINUTES = Number(process.env.SOAK_MINUTES ?? 30);
-test.use({ viewport: { width: 800, height: 450 } });
+// A step that hangs says so at once, not when the half hour is over.
+test.use({ viewport: { width: 800, height: 450 }, actionTimeout: 30_000 });
 
 const PLACES = [
   'gate:G5',
@@ -27,6 +28,15 @@ async function goTo(page: Page, target: string) {
   await page.getByRole('button', { name: 'Go', exact: true }).click();
   await page.evaluate(() =>
     (document.activeElement as HTMLElement | null)?.blur(),
+  );
+}
+
+/** Out of a game with Esc; nothing of it may stay behind. */
+async function leave(page: Page) {
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('mg-id')).toHaveText('none');
+  await expect(page.getByTestId('mg-leaks')).toHaveText(
+    'bodies 0 colliders 0 objects 0',
   );
 }
 
@@ -54,6 +64,7 @@ test(`soak: ${MINUTES} minutes of play without console errors`, async ({
 
   const end = Date.now() + MINUTES * 60_000;
   let round = 0,
+    games = 0,
     maxHeap = 0;
   while (Date.now() < end) {
     const place = PLACES[round % PLACES.length]!;
@@ -63,9 +74,19 @@ test(`soak: ${MINUTES} minutes of play without console errors`, async ({
     await page.waitForTimeout(3000);
     await page.keyboard.up('KeyW');
     await page.keyboard.press('KeyE');
+    await page.waitForTimeout(1000); // a game may have to load first
     // At a venue with several games or modes E asks which one.
-    if (await page.getByTestId('game-chooser').isVisible())
+    const chooser = page.getByTestId('game-chooser');
+    if (await chooser.isVisible()) {
       await page.keyboard.press('Escape');
+      await expect(chooser).toBeHidden(); // a key in the same frame is dropped
+    }
+    // In the lab E starts the puzzle at once.
+    if ((await page.getByTestId('mg-id').textContent()) !== 'none') {
+      await page.waitForTimeout(3000);
+      await leave(page);
+      games += 1;
+    }
     // Every few rounds: a mini-game started and left, the phone and the map.
     if (place === 'area:futsal' || place === 'area:basketball') {
       await page.keyboard.press('KeyP');
@@ -80,16 +101,17 @@ test(`soak: ${MINUTES} minutes of play without console errors`, async ({
       if (await play.isVisible()) {
         await play.click();
         await page.waitForTimeout(8000);
-        await page.keyboard.press('Escape');
-        await expect(page.getByTestId('mg-leaks')).toHaveText(
-          'bodies 0 colliders 0 objects 0',
-        );
+        await leave(page);
+        games += 1;
       } else await page.keyboard.press('KeyP');
     }
     if (round % 3 === 0) {
+      const map = page.getByRole('dialog', { name: 'Campus map overlay' });
       await page.keyboard.press('KeyM');
+      await expect(map).toBeVisible();
       await page.waitForTimeout(500);
       await page.keyboard.press('KeyM');
+      await expect(map).toBeHidden();
     }
     const heap = await page.evaluate(
       () =>
@@ -98,12 +120,16 @@ test(`soak: ${MINUTES} minutes of play without console errors`, async ({
     );
     maxHeap = Math.max(maxHeap, heap);
     round += 1;
+    // Known after two tours of the campus, not only at the end.
+    if (round === PLACES.length * 2) expect(games).toBeGreaterThan(0);
   }
   console.log('M14 soak', {
     minutes: MINUTES,
     rounds: round,
+    games,
     maxHeapMB: Math.round(maxHeap / 1024 / 1024),
   });
+  expect(games).toBeGreaterThan(0);
   expect(maxHeap).toBeLessThan(800 * 1024 * 1024);
   expect(errors).toEqual([]);
 });
