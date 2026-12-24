@@ -99,7 +99,7 @@ Items 1, 2 and 28–30 are now answered by imagery: orientation is a 180° rotat
 
 48. **Academic calendar details.** The timetable is generated (#18): five slots a day starting 08:30, 10:00, 11:30, 14:00 and 15:30, with lunch 12:50–14:00, generic course names and rooms from the department's blocks. Also placeholders: faculty office hours (10:00–16:00), when the Academic Office accepts submissions (09:00–16:00), society events in the Auditorium (Tue/Thu afternoons) and seminars in the Seminar Hall (Wednesday late morning). What are the real ones?
 49. **Furniture and fixtures.** Seats, lab PCs, lecterns, library shelves (codes A1–F6), the library issue desk, cafe counter and tables, office counters, benches, prayer spaces and parking bays are all placed by a generator. Room furniture layouts, the library's shelf layout and call-number scheme, and where counters and benches really are would replace them.
-50. **Access outside the wall.** The player can't leave through the gates. The Masjid is reachable only when its gate opens at Jummah, and Fresh Friez not at all. Is there a prayer room inside the campus, is the Masjid used for other prayers by students, and is Fresh Friez served through a window from inside Gate-5?
+50. **Access outside the wall.** The player can't leave through the gates. The Masjid is reachable only when its gate opens at Jummah, and Fresh Friez not at all. Is there a prayer room inside the campus, is the Masjid used for other prayers by students, and is Fresh Friez served through a window from inside Gate-5? Does the Masjid have a part for women? The game shows only the men's rows, so its Jummah task is for male players.
 
 ## M12 audio — 2026-11-29
 

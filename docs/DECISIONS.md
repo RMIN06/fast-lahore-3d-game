@@ -328,3 +328,8 @@
 
 - **Six games around the campus live in `src/minigames/world/`** (Rain dash, Picture hunt, Lost in the fog, Ghost race, Kites, Campus after dark). The phone lists small definitions only; the code of a game is fetched when it starts. All share one flow (`flow.ts`: explanation, game, result), one screen (`src/ui/world/`) and places by id in `data/world-games.json`; they are offered through the invite card when weather, hour or place fits (`offers.ts`).
 - **A game never changes the real weather, clock or lights.** It sets an override (`src/state/pretend.ts`) that the sky, lamps, rain, sounds and rooms read first. Ending the game, Esc, or going to the title drops the override, so the real state is there again exactly. The torch of Campus after dark is one uniform in the shared light shader, not a new light: no shader is built again and weak laptops keep their speed.
+
+## M16 respect — 2026-12-24
+
+- **Prayer times are left free.** `src/systems/prayer-times.ts` holds both rules: `atJummah` (Fridays 12:45 to 14:00, while the gate to the Masjid is open: no offer, no invitation of a friend, no lunch talk) and `AFTER_MAGHRIB` (evening scenes of the stories wait until 25 minutes after sunset). Every offer goes through `invite-store.ts`, so new ones keep to it by themselves.
+- **Men and women pray on their own mats.** `matFor` in `npc-prayer.ts` decides whose mat it is, for the students and for the player; `prayer-notice.ts` names the nearest right place. Walking past stays possible. No game or story text has men and women touching.
