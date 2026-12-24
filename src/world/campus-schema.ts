@@ -38,6 +38,7 @@ export const spaceSchema = z.strictObject({
     'parking',
     'open_seating',
     'student_centre',
+    'shop',
     'stairs',
     'other',
   ]),
@@ -59,6 +60,8 @@ export const spaceSchema = z.strictObject({
   seating: z.enum(['benches', 'wooden_chairs']).optional(),
   /** What the real sign at the door says, where that is not the code. */
   plate: text.optional(),
+  /** Middle of the door along a `back` room's front, 0 to 1 (default 0.5). */
+  doorAt: number.min(0.1).max(0.9).optional(),
   polygon: polygonSchema.optional(),
   /** Most seats in a hall with a `seating`. */
   capacity: number.int().nonnegative().optional(),

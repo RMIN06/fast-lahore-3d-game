@@ -665,8 +665,9 @@ def plinth(w, st, a0, a1, windows=()):
             w.front("steel_f", a, b, c + (d - c) * k - 0.012, c + (d - c) * k + 0.012, y + 0.1)
 
 
-def arch_bay(c, a, st, fine=True, end=0.25, sill=None, door=False):
-    """Tall pointed glass wall in a stepped frame, centred on c, half width a (or left and right half widths)."""
+def arch_bay(c, a, st, fine=True, end=0.25, sill=None, door=None):
+    """Tall pointed glass wall in a stepped frame, centred on c, half width a (or left and right half widths).
+    door = distance of a walk-through door from the middle."""
     al, ar = a if isinstance(a, tuple) else (a, a)
     z0, zs, rise, y, n = st["plinth"], st["spring"], st["rise"], OUTER, 3 if fine else 2
     r = min(al, ar) - st["pier"]
@@ -684,13 +685,14 @@ def arch_bay(c, a, st, fine=True, end=0.25, sill=None, door=False):
     pts = stepped(c, "paint", pts, sill, y, 0.17, dy, end, n, CREAM, SHADE, foot, st["bands"] if fine else ())
     c.front("paint", -r, r, z0, sill - foot * n, y, CREAM)
     q = pts[0][0]
-    if not door:
+    if door is None:
         glaze(c, [(-q, sill), (q, sill), *pts], end, 5, 9)
         return
-    # The same glass wall with a walk-through door in the middle.
+    # The same glass wall with a walk-through door.
+    d0, d1 = door - OPEN - 0.1, door + OPEN + 0.1
     zt, nx, nz, H = sill + OPEN_H + 0.09, 5, 9, max(p[1] for p in pts) - sill
     uv = lambda x, z: ((x + q) / (2 * q) * nx, (z - sill) / H * nz)
-    for poly in ([(-q, sill), (-OPEN - 0.1, sill), (-OPEN - 0.1, zt), (-q, zt)], [(OPEN + 0.1, sill), (q, sill), (q, zt), (OPEN + 0.1, zt)], [(-q, zt), (q, zt), *pts]):
+    for poly in ([(-q, sill), (d0, sill), (d0, zt), (-q, zt)], [(d1, sill), (q, sill), (q, zt), (d1, zt)], [(-q, zt), (q, zt), *pts]):
         put("glass_green", c.m, [(x, end, z) for x, z in poly], (0, -1, 0), 1.0, [uv(*p) for p in poly])
 
 
@@ -829,7 +831,7 @@ def balcony_side(block, st):
     p = next(q for q in block["portals"] if q["id"] == d["portal"])
     c, a, x1 = centre(p, e, "F"), d["arch"] / 2, d["centre"]
     left = c - a
-    arch_bay(w.at(c), (a, x1 - c), st, True, -0.02, F + 0.02, True); open_doorway(w.at(c), F, -0.02); threshold(w.at(c), OPEN + 0.3, OUTER - 0.05, F)
+    arch_bay(w.at(c), (a, x1 - c), st, True, -0.02, F + 0.02, 0.0); open_doorway(w.at(c), F, -0.02); threshold(w.at(c), OPEN + 0.3, OUTER - 0.05, F)
     lx, lz = w.world(c, OUTER - 1.2)
     MAN["lamps"].append([round(lx, 2), round(F + 3.1, 2), round(lz, 2)])
     corner_panel(w, st, 0, left, 1); balcony_centre(w, st, x1, L, F)
@@ -840,8 +842,11 @@ def balcony_side(block, st):
     q = v.m.inverted() @ w.m @ Vector((L, OUTER, 0))
     for z0, z1, o, col in ((0, st["top"], 0, tint("cream_f", 0.92)), *((z - 0.11, z + 0.11, 0.012, TEAL) for z in st["bands"])):
         v.quad("paint", [(q.x + o, q.y - o, z0), (o, OUTER, z0), (o, OUTER, z1), (q.x + o, q.y - o, z1)], (1, 0, 0), col, [(q.y, z0), (OUTER, z0), (OUTER, z1), (q.y, z1)])
-    arch_bay(v.at(b), b, st, True, 0.1, F + 0.02)
-    double_door(v.at(b), 0, F + 0.02, 1.7, 2.35, 0.05)
+    # The door stands off the middle of the arch, where the hall behind has room for it.
+    o = centre({"entry": d["wingEntry"]}, g, "F")
+    arch_bay(v.at(b), b, st, True, -0.02, F + 0.02, o - b); open_doorway(v.at(o), F, -0.02); threshold(v.at(o), OPEN + 0.3, OUTER - 0.05, F)
+    lx, lz = v.world(o, OUTER - 1.2)
+    MAN["lamps"].append([round(lx, 2), round(F + 3.1, 2), round(lz, 2)])
     corner_panel(v, st, 2 * b, K, -1)
     plinth(v, st, 0, K + 0.30 * v.t1, [2 * b + 2.6, 2 * b + 4.9]); v.front("paint", K, K + 0.30 * v.t1, st["plinth"], st["wall"], OUTER, CREAM)
     cornice(v, st, 0, K, 0.0, v.t1, (True, False)); v.front("paint", 0, K, st["top"] - 0.6, st["top"], 0.05, CREAM, back=True)
@@ -850,7 +855,8 @@ def balcony_side(block, st):
     for s, x in ((w, left - 0.38), (v, 2 * b + 0.42)):
         block_sign(s, x, F + 2.35, OUTER, block["sign"])
         camera_notice(s, x, F + 2.8, OUTER)
-    backing(w, st, 0, c - 2.6); backing(w, st, c + 2.6, L); backing(w, st, c - 2.6, c + 2.6, F + 3.4); backing(v, st, 0, K)
+    backing(w, st, 0, c - 2.6); backing(w, st, c + 2.6, L); backing(w, st, c - 2.6, c + 2.6, F + 3.4)
+    backing(v, st, o + 2.6, K); backing(v, st, 0, o + 2.6, F + 3.4)
     terrace(w, v, block, st)
 
 

@@ -46,6 +46,8 @@ export interface RoomLayout {
   /** Centre of the room at floor level, world [x, y, z]. */
   anchor: [number, number, number];
   polygon: Vec2[];
+  /** Places in it, where the data names them. */
+  capacity?: number;
   /** Behind walls on an open floor (the open room itself has none). */
   closed?: true;
   /** No wall between this room and the hall, so it is seen from there. */
@@ -1128,7 +1130,7 @@ export function generateInterior(
           doors.push([low + BAY_PIER, high - BAY_PIER]);
         }
         spans.forEach(([v0, v1], i) => {
-          const v = (v0 + v1) / 2;
+          const v = v0 + (v1 - v0) * (back[i]!.doorAt ?? 0.5);
           if (i > 0 && !cornered)
             walls.push(...wallAlongU(v0, strip.u0, strip.u1, y0, y1));
           if (cornered) {
@@ -1433,6 +1435,7 @@ function roomOf(
     doorFacing,
     anchor: [c[0], base, c[1]],
     polygon: rectPolygon(frame, rect),
+    ...(space.capacity ? { capacity: space.capacity } : {}),
   };
 }
 

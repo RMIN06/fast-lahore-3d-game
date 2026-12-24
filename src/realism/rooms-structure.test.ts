@@ -123,8 +123,13 @@ test('piers of the glass front leave room for the open leaves beside every way t
   expect(FRONT.deep).toBeLessThan(0.2);
 });
 
-test('only the door in the glass front of the cafe has glass leaves', () => {
-  expect([...glassDoors(layouts)]).toEqual(['door:F-G-CAFE']);
+test('doors in the glass fronts of the cafe and the book shop are clear, at the offices of F frosted', () => {
+  const doors = glassDoors(layouts);
+  const like = (look: string) =>
+    [...doors].filter(([, l]) => l === look).map(([id]) => id);
+  expect(like('clear')).toEqual(['door:F-G-CAFE', 'door:F-G-BOOKSHOP']);
+  expect(like('frosted').length).toBeGreaterThan(8);
+  expect(like('frosted').every((id) => id.startsWith('door:F-1-'))).toBe(true);
 });
 
 /** Middles of the ceiling lights of a space, along u and along v. */

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { InteriorLayout } from '../systems/interior';
+import { cellStyleOf } from './rooms-style';
 
 /**
  * From outside, a hall can only be seen through its open doors. These helpers tell which
@@ -47,17 +48,27 @@ export function seesHall(
   return false;
 }
 
-/** Ids of the doors that hang in a glass front (`front` of a hall structure); their leaves are glass too. */
+/** Black frame round clear glass, or one frosted sheet with a long steel handle. */
+export type GlassLook = 'clear' | 'frosted';
+
+/** Doors that hang in a glass front (`front` of a hall structure, of a shop or of frosted offices) and the look of their leaves. */
 export const glassDoors = (
-  layouts: readonly Pick<InteriorLayout, 'floors' | 'screens'>[],
-): Set<string> =>
-  new Set(
-    layouts.flatMap((l) =>
-      l.floors
-        .filter((f) => l.screens.some((s) => s.floorId === f.floorId))
-        .flatMap((f) => f.rooms.slice(0, 1).map((r) => `door:${r.spaceId}`)),
-    ),
-  );
+  layouts: readonly Pick<InteriorLayout, 'buildingId' | 'floors' | 'screens'>[],
+): Map<string, GlassLook> => {
+  const out = new Map<string, GlassLook>();
+  for (const l of layouts)
+    for (const f of l.floors)
+      f.rooms.forEach((r, i) => {
+        const { front } = cellStyleOf(l.buildingId, r.kind);
+        if (front === 'frosted') out.set(`door:${r.spaceId}`, 'frosted');
+        else if (
+          front === 'counter' ||
+          (i === 0 && l.screens.some((s) => s.floorId === f.floorId))
+        )
+          out.set(`door:${r.spaceId}`, 'clear');
+      });
+  return out;
+};
 
 /**
  * Halls that show right now; written by Interiors, read by Fixtures. `version` goes up on every change.

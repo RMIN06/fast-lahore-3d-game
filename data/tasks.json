@@ -234,7 +234,7 @@
       "id": "photocopy",
       "title": "Print or photocopy notes",
       "category": "daily",
-      "description": "Get your notes photocopied at the Books and Photocopy shop.",
+      "description": "Get your notes photocopied at the Books and Photocopy shop in the F Block cafe.",
       "window": {
         "days": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
         "from": "08:00",
@@ -245,7 +245,7 @@
           "id": "copy",
           "kind": "use",
           "text": "Ask at the counter of the Books and Photocopy shop",
-          "at": { "area": "book-photocopy" },
+          "at": { "space": "F-G-BOOKSHOP" },
           "fixture": "counter",
           "dialogue": "photocopy"
         }

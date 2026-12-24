@@ -856,6 +856,14 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
       day !== 6,
     ],
     ['medical', 'medical-1', 'C-G-MEDICAL', 8 * 60, 17 * 60, weekday],
+    [
+      'shopkeeper',
+      'shopkeeper-bookshop',
+      'F-G-BOOKSHOP',
+      8 * 60,
+      20 * 60,
+      DAYS[day] !== 'Sun',
+    ],
   ];
   const atDesk = new Map<string, number>();
   for (const [archetype, id, spaceId, from, until, on] of staff) {

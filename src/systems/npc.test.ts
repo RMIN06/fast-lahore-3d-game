@@ -46,7 +46,7 @@ test('navmesh reaches every room on every floor and the Masjid from Gate-5', () 
   const rooms = interiorLayouts(campus).flatMap((l) =>
     l.floors.flatMap((f) => f.rooms),
   );
-  expect(rooms.length).toBe(150);
+  expect(rooms.length).toBe(151);
   // List every room that fails, not only the first one.
   const masjid = centroid(
     campus.areas.find((a) => a.kind === 'masjid')!.polygon!,
@@ -138,8 +138,9 @@ describe('daily plans (archetypes, schedules, density)', () => {
     expect(count(monday, 'cafe_staff')).toBe(2);
     expect(count(monday, 'librarian')).toBe(1);
     expect(count(monday, 'medical')).toBe(1);
+    // One more in the book shop beside the cafe.
     expect(count(monday, 'shopkeeper')).toBe(
-      campus.areas.filter((a) => a.kind === 'shop').length,
+      campus.areas.filter((a) => a.kind === 'shop').length + 1,
     );
     // Deterministic per day.
     expect(planDay(info, 0)).toEqual(monday);

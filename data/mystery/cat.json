@@ -210,7 +210,7 @@
     {
       "id": "photocopy",
       "at": {
-        "fixture": "counter:book-photocopy:0",
+        "fixture": "counter:F-G-BOOKSHOP:0",
         "out": 1.0,
         "right": 0.8
       },

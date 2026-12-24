@@ -24,7 +24,7 @@
       ],
       "front": {
         "openings": [
-          [-9.6, 3],
+          [-10, 3.8],
           [0, 1.4],
           [6.72, 3]
         ],
@@ -641,6 +641,15 @@
       "round": true,
       "blind": 0.6
     },
+    "hall_glass": {
+      "pitch": 1.5,
+      "width": 1.42,
+      "sill": 1.05,
+      "head": 2.95,
+      "bars": 1,
+      "depth": 0.34,
+      "frame": "#141517"
+    },
     "glass_wall": {
       "pitch": 1.5,
       "width": 1.42,
@@ -792,6 +801,15 @@
       "height": 3.1,
       "light": "led_pairs"
     },
+    "shop": {
+      "floor": "cafe_pale",
+      "wall": "cream_even",
+      "ceiling": "tiles",
+      "height": 3.05,
+      "light": "led_pairs",
+      "ac": 1,
+      "front": "counter"
+    },
     "parking": {
       "floor": "concrete",
       "wall": "garage",
@@ -927,7 +945,11 @@
         "ceiling": "gypsum",
         "height": 3.25,
         "light": "downlights",
-        "feature": "none"
+        "feature": "none",
+        "window": "hall_glass"
+      },
+      "office": {
+        "front": "frosted"
       },
       "corridor": {
         "floor": "cream_corridor",

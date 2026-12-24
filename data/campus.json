@@ -1641,6 +1641,15 @@
           "label": "West entrance",
           "confidence": "estimated",
           "notes": "Big brick portal towards the ground and the car park, seen in owner photos; it opens straight into the cafe hall. The middle of the traced portal bay, not measured (OPEN_QUESTIONS #67)."
+        },
+        {
+          "id": "terrace",
+          "position": [104.2, 157.85],
+          "floor": "G",
+          "kind": "main",
+          "label": "Arch entrance",
+          "confidence": "estimated",
+          "notes": "The second tall arch above the raised terrace. The owner says that the arch of F Block is open; which of the two arches is meant and the exact place of the door are read from his video, not measured (OPEN_QUESTIONS #67)."
         }
       ],
       "floors": [
@@ -1709,7 +1718,18 @@
               "kind": "washroom",
               "side": "back",
               "order": 0,
-              "share": 3,
+              "share": 2.35,
+              "confidence": "placeholder",
+              "source": "owner",
+              "notes": "The owner says every floor of F has washrooms; where they are on this floor is a guess."
+            },
+            {
+              "id": "F-G-GIRLSWASH",
+              "name": "Girls Washroom",
+              "kind": "washroom",
+              "side": "back",
+              "order": 1,
+              "share": 2.35,
               "confidence": "placeholder",
               "source": "owner",
               "notes": "The owner says every floor of F has washrooms; where they are on this floor is a guess."
@@ -1719,21 +1739,22 @@
               "name": "Cafe Kitchen",
               "kind": "other",
               "side": "back",
-              "order": 1,
-              "share": 4,
+              "order": 2,
+              "share": 3,
               "confidence": "placeholder",
               "notes": "PLACEHOLDER: a cafe of this size has a kitchen; place and size are guesses."
             },
             {
-              "id": "F-G-GIRLSWASH",
-              "name": "Girls Washroom",
-              "kind": "washroom",
+              "id": "F-G-BOOKSHOP",
+              "name": "Books and Photocopy",
+              "kind": "shop",
               "side": "back",
-              "order": 2,
-              "share": 3,
-              "confidence": "placeholder",
+              "order": 3,
+              "share": 2.3,
+              "doorAt": 0.885,
+              "confidence": "estimated",
               "source": "owner",
-              "notes": "The owner says every floor of F has washrooms; where they are on this floor is a guess."
+              "notes": "In the far left corner of the cafe behind a glass front, seen in the owner's video; size and furniture are estimates (OPEN_QUESTIONS #68)."
             }
           ],
           "connectors": [
@@ -2168,6 +2189,7 @@
               "side": "middle",
               "order": 2,
               "share": 1,
+              "capacity": 50,
               "confidence": "estimated",
               "source": "owner description 2026-12-23",
               "notes": "Owner: labs 13 to 18 on this floor; the exact place is a guess."
@@ -2179,6 +2201,7 @@
               "kind": "lab",
               "side": "middle",
               "order": 2,
+              "capacity": 50,
               "confidence": "estimated",
               "source": "owner description 2026-12-23",
               "notes": "Owner: labs 13 to 18 on this floor; the exact place is a guess."
@@ -2212,6 +2235,7 @@
               "kind": "lab",
               "side": "left",
               "order": 0,
+              "capacity": 50,
               "confidence": "estimated",
               "source": "student_map"
             },
@@ -2222,6 +2246,7 @@
               "kind": "lab",
               "side": "left",
               "order": 1,
+              "capacity": 50,
               "confidence": "estimated",
               "source": "student_map"
             },
@@ -2232,6 +2257,7 @@
               "kind": "lab",
               "side": "left",
               "order": 2,
+              "capacity": 50,
               "confidence": "estimated",
               "source": "student_map"
             },
@@ -2242,6 +2268,7 @@
               "kind": "lab",
               "side": "left",
               "order": 3,
+              "capacity": 50,
               "confidence": "estimated",
               "source": "student_map"
             },

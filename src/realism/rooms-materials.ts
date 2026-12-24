@@ -571,7 +571,7 @@ void main() {
   ${TAIL}
 }`;
 
-/** Clear glass with a frosted band; aBox = across, height, width, height; aInfo.x 1 all frosted, 3 tinted front, 4 the same without the band; drawn see-through. */
+/** Clear glass with a frosted band; aBox = across, height, width, height; aInfo.x 1 all frosted, 3 tinted front, 4 the same without the band, 5 all clear, 6 green and frosted up to 2.2 m; drawn see-through. */
 const GLASS = `
 uniform sampler2D uGrunge;
 ${HEAD}
@@ -580,17 +580,22 @@ void main() {
   float c = abs(dot(normalize(vP - vEye), normalize(vN)));
   float f = 0.045 + 0.8 * grazing(c);
   float lo = kind == 3 ? 0.5 : 0.62, hi = kind == 3 ? 1.42 : 1.5;
-  float frost = kind == 1 ? 1.0 : kind == 4 ? 0.0 : smoothstep(lo - px, lo + px, h) * falling(hi - px, hi + px, h);
+  float frost = kind == 1 ? 1.0 : kind == 4 || kind == 5 ? 0.0 : smoothstep(lo - px, lo + px, h) * falling(hi - px, hi + px, h);
   // Thin clear lines cut into the frosted film.
   if (kind == 0) frost *= 1.0 - falling(0.006, 0.006 + px, abs(h - 1.4)) - falling(0.006, 0.006 + px, abs(h - 0.72));
   vec3 mirror = uPanel * 0.65 + uDayL * 0.3;
   vec3 film = vec3(0.74, 0.78, 0.77) * lit() * 1.05;
+  if (kind == 6) {
+    frost = smoothstep(0.24, 0.26, h) * falling(2.19, 2.21, h) * (1.0 - falling(0.005, 0.005 + px, abs(h - 1.47)) - falling(0.005, 0.005 + px, abs(h - 1.55)));
+    film = vec3(0.38, 0.58, 0.49) * (lit() * 0.3 + uPanel * 0.52); // light from both sides
+  }
   float a = clamp(max(f, frost * 0.78) + 0.05, 0.0, 1.0);
-  if (kind > 2) { // slightly tinted front with large grey panels
+  if (kind == 3 || kind == 4) { // slightly tinted front with large grey panels
     mirror = mix(vec3(0.02, 0.028, 0.03), mirror, f);
     film *= 0.62;
     a = max(max(f, 0.34), frost * 0.93);
   }
+  if (kind == 6) a = max(max(f, 0.12), frost * 0.95);
   gl_FragColor = vec4(mix(mirror, film, frost), a);
   ${TAIL}
 }`;

@@ -4,6 +4,7 @@ import details from '../../data/details/furniture.json';
 import { ROOM_STYLES } from './rooms-style';
 import type { FurnitureItem, FurnitureKind } from '../systems/fixtures';
 import { loadOnce } from '../systems/load-once';
+import type { GlassLook } from './rooms-doors';
 import { gltfLoader } from './world';
 import { loadFile } from '../world/downloads';
 
@@ -569,6 +570,10 @@ const LARGE = new Set<FurnitureKind>([
   'counter_office',
   'counter_cafe',
   'counter_food',
+  'counter_books',
+  'desk_fastfood',
+  'freezer_ice',
+  'copier',
   'screen_wood',
   'stall_wood',
   'fridge',
@@ -1050,37 +1055,79 @@ function carvedLeaf(): THREE.BufferGeometry {
   return all;
 }
 
+type Span = [number, number];
+/** One bar or handle of a glass leaf, black or brushed steel. */
+function leafPart(
+  [x0, x1]: Span,
+  [y0, y1]: Span,
+  [z0, z1]: Span,
+  steel = false,
+): THREE.BufferGeometry {
+  const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate(
+      (x0 + x1) / 2,
+      (y0 + y1) / 2,
+      (z0 + z1) / 2,
+    ),
+    n = g.getAttribute('position').count,
+    color = new THREE.Color(steel ? '#b4b7ba' : '#17181a'),
+    look = steel
+      ? [80, 255, DETAIL.indexOf('brushed'), 0]
+      : [110, 70, DETAIL.indexOf('none'), 0];
+  const colors = new Float32Array(n * 3),
+    surf = new Uint8Array(n * 4);
+  for (let i = 0; i < n; i += 1) {
+    color.toArray(colors, i * 3);
+    surf.set(look, i * 4);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  g.setAttribute('surf', new THREE.BufferAttribute(surf, 4, true));
+  return g;
+}
+
+/** Frosted sheet without a frame, same size and hinge as `glassLeaf`: steel shoes and a long upright handle on both sides. */
+function frostedLeaf(): Record<'frame' | 'pane', THREE.BufferGeometry> {
+  const w = 0.69,
+    h = 2.1,
+    t: Span = [-0.016, 0.016];
+  const parts = [
+    leafPart([0.003, w], [0.008, 0.075], t, true),
+    leafPart([0.003, w], [h - 0.05, h - 0.006], t, true),
+    ...[-1, 1].flatMap((s) => {
+      const at = s * 0.06;
+      return [
+        leafPart(
+          [w - 0.1, w - 0.072],
+          [0.55, 1.65],
+          [at - 0.014, at + 0.014],
+          true,
+        ),
+        ...[0.7, 1.5].map((y) =>
+          leafPart(
+            [w - 0.095, w - 0.077],
+            [y - 0.009, y + 0.009],
+            s > 0 ? [0, at] : [at, 0],
+            true,
+          ),
+        ),
+      ];
+    }),
+  ];
+  const frame = mergeGeometries(parts);
+  parts.forEach((g) => g.dispose());
+  const pane = new THREE.PlaneGeometry(w - 0.006, h - 0.1).translate(
+    w / 2,
+    h / 2,
+    0,
+  );
+  return { frame, pane };
+}
+
 /** Black-framed glass leaf, placed and sized like the model `door_leaf`: hinge at the origin, 0.69 x 2.1 m along +X. */
 export function glassLeaf(
   w = 0.69,
   h = 2.1,
 ): Record<'frame' | 'pane', THREE.BufferGeometry> {
-  const part = (
-    [x0, x1]: [number, number],
-    [y0, y1]: [number, number],
-    [z0, z1]: [number, number],
-    steel = false,
-  ) => {
-    const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate(
-        (x0 + x1) / 2,
-        (y0 + y1) / 2,
-        (z0 + z1) / 2,
-      ),
-      n = g.getAttribute('position').count,
-      color = new THREE.Color(steel ? '#b4b7ba' : '#17181a'),
-      look = steel
-        ? [80, 255, DETAIL.indexOf('brushed'), 0]
-        : [110, 70, DETAIL.indexOf('none'), 0];
-    const colors = new Float32Array(n * 3),
-      surf = new Uint8Array(n * 4);
-    for (let i = 0; i < n; i += 1) {
-      color.toArray(colors, i * 3);
-      surf.set(look, i * 4);
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    g.setAttribute('surf', new THREE.BufferAttribute(surf, 4, true));
-    return g;
-  };
+  const part = leafPart;
   const t: [number, number] = [-0.021, 0.021],
     across: [number, number] = [0.07, w - 0.07];
   const parts = [
@@ -1119,9 +1166,10 @@ export function glassLeaf(
 export class DoorField {
   readonly group = new THREE.Group();
   private readonly meshes: Record<Lod, THREE.InstancedMesh>;
-  /** Doors in a glass front: frames and their see-through panes. */
-  private readonly glazed:
-    Record<'frame' | 'pane', THREE.InstancedMesh> | undefined;
+  /** Doors in a glass front: frames and their see-through panes, by look. */
+  private readonly glazed: Partial<
+    Record<GlassLook, Record<'frame' | 'pane', THREE.InstancedMesh>>
+  > = {};
   /** The carved doors of `carvedDoors` in data/details/interiors.json. */
   private readonly carved: THREE.InstancedMesh | undefined;
   private readonly carvedIds: ReadonlySet<string>;
@@ -1136,8 +1184,8 @@ export class DoorField {
     private readonly width: number,
     height: number,
     material: FurnitureMaterials,
-    /** Ids of the doors with glass leaves. */
-    private readonly glass: ReadonlySet<string> = new Set(),
+    /** Doors with glass leaves, by id. */
+    private readonly glass: ReadonlyMap<string, GlassLook> = new Map(),
   ) {
     this.group.name = 'doors';
     this.openness = new Float32Array(doors.length).fill(-1);
@@ -1161,6 +1209,7 @@ export class DoorField {
       return mesh;
     };
     this.meshes = { near: make('near'), far: make('far') };
+    const solid = material.list[0];
     this.carvedIds = new Set(
       doors
         .filter(
@@ -1173,7 +1222,7 @@ export class DoorField {
     if (this.carvedIds.size) {
       const mesh = new THREE.InstancedMesh(
         carvedLeaf(),
-        material.list[0],
+        solid,
         this.carvedIds.size * 2,
       );
       mesh.name = 'doors:carved';
@@ -1184,15 +1233,13 @@ export class DoorField {
       this.group.add(mesh);
       this.carved = mesh;
     }
-    if (!glass.size) return;
-    const { frame, pane } = glassLeaf(),
-      solid = material.list[0];
     const add = (
       name: string,
       geometry: THREE.BufferGeometry,
       look: THREE.Material,
+      count: number,
     ) => {
-      const mesh = new THREE.InstancedMesh(geometry, look, glass.size * 2);
+      const mesh = new THREE.InstancedMesh(geometry, look, count * 2);
       mesh.name = `doors:${name}`;
       mesh.count = 0;
       mesh.visible = false;
@@ -1201,29 +1248,36 @@ export class DoorField {
       this.group.add(mesh);
       return mesh;
     };
-    this.glazed = {
-      frame: add('glass-frame', frame, solid),
-      pane: add(
-        'glass-pane',
-        pane,
-        new THREE.MeshStandardMaterial({
-          name: 'door-glass',
-          color: '#0c1112',
-          roughness: 0.06,
-          transparent: true,
-          opacity: 0.3,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-          envMap: solid.envMap,
-          envMapIntensity: solid.envMapIntensity,
-        }),
-      ),
-    };
-    // Reflections in the panes darken with the hall round them.
-    this.glazed.pane.onBeforeRender = (_r, _s, _c, _g, look) => {
-      (look as THREE.MeshStandardMaterial).envMapIntensity =
-        solid.envMapIntensity * material.seen.value;
-    };
+    for (const look of ['clear', 'frosted'] as const) {
+      const count = [...glass.values()].filter((l) => l === look).length;
+      if (!count) continue;
+      const { frame, pane } = look === 'clear' ? glassLeaf() : frostedLeaf();
+      const meshes = {
+        frame: add(`${look}-frame`, frame, solid, count),
+        pane: add(
+          `${look}-pane`,
+          pane,
+          new THREE.MeshStandardMaterial({
+            name: `door-${look}`,
+            color: look === 'clear' ? '#0c1112' : '#a3c6b6',
+            roughness: look === 'clear' ? 0.06 : 0.45,
+            transparent: true,
+            opacity: look === 'clear' ? 0.3 : 0.94,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+            envMap: solid.envMap,
+            envMapIntensity: solid.envMapIntensity,
+          }),
+          count,
+        ),
+      };
+      // Reflections in the panes darken with the hall round them.
+      meshes.pane.onBeforeRender = (_r, _s, _c, _g, own) => {
+        (own as THREE.MeshStandardMaterial).envMapIntensity =
+          solid.envMapIntensity * material.seen.value;
+      };
+      this.glazed[look] = meshes;
+    }
   }
   private readonly scale: THREE.Matrix4;
 
@@ -1266,18 +1320,20 @@ export class DoorField {
       { glazed, carved } = this;
     near.count = far.count = 0;
     if (carved) carved.count = 0;
-    if (glazed) glazed.frame.count = glazed.pane.count = 0;
+    for (const g of [glazed.clear, glazed.frosted])
+      if (g) g.frame.count = g.pane.count = 0;
     for (let i = 0; i < shown.length; i += 1) {
       const d = shown[i]!;
-      const pane = this.glass.has(d.id) ? glazed?.pane : undefined;
-      const mesh =
-        pane && glazed
-          ? glazed.frame
-          : carved && this.carvedIds.has(d.id)
-            ? carved
-            : Math.hypot(d.position[0] - view.x, d.position[2] - view.z) < 9
-              ? near
-              : far;
+      const look = this.glass.get(d.id),
+        own = look && glazed[look],
+        pane = own?.pane;
+      const mesh = own
+        ? own.frame
+        : carved && this.carvedIds.has(d.id)
+          ? carved
+          : Math.hypot(d.position[0] - view.x, d.position[2] - view.z) < 9
+            ? near
+            : far;
       for (const side of [-1, 1]) {
         // Frame, hinge at one side, swing into the room (+Z of the frame).
         this.a
@@ -1297,7 +1353,15 @@ export class DoorField {
         pane.count += 1;
       }
     }
-    for (const mesh of [near, far, carved, glazed?.frame, glazed?.pane]) {
+    for (const mesh of [
+      near,
+      far,
+      carved,
+      glazed.clear?.frame,
+      glazed.clear?.pane,
+      glazed.frosted?.frame,
+      glazed.frosted?.pane,
+    ]) {
       if (!mesh) continue;
       mesh.visible = mesh.count > 0;
       mesh.instanceMatrix.needsUpdate = true;
@@ -1309,13 +1373,13 @@ export class DoorField {
     this.meshes.far.dispose();
     this.carved?.geometry.dispose();
     this.carved?.dispose();
-    if (!this.glazed) return;
-    const { frame, pane } = this.glazed;
-    for (const mesh of [frame, pane]) {
-      mesh.geometry.dispose();
-      mesh.dispose();
+    for (const { frame, pane } of Object.values(this.glazed)) {
+      for (const mesh of [frame, pane]) {
+        mesh.geometry.dispose();
+        mesh.dispose();
+      }
+      // The frame shares the material of all furniture.
+      (pane.material as THREE.Material).dispose();
     }
-    // The frame shares the material of all furniture.
-    (pane.material as THREE.Material).dispose();
   }
 }
