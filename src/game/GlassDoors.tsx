@@ -17,7 +17,10 @@ export function GlassDoors() {
       interiorLayouts(loadedCampus.campus),
       ROOM_STYLES.swingDoors.blocks,
     );
-    return { swing: new EntranceSwing(doors), field: new GlassDoorField(doors) };
+    return {
+      swing: new EntranceSwing(doors),
+      field: new GlassDoorField(doors),
+    };
   }, []);
   useEffect(() => () => field.dispose(), [field]);
   const drawn = useRef(-1);
@@ -33,5 +36,5 @@ export function GlassDoors() {
     field.update(swing.openness, halls.seen);
   });
 
-  return <primitive object={field.group} />;
+  return <primitive object={field.mesh} />;
 }

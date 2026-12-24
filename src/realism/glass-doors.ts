@@ -1,56 +1,68 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { EntranceDoor } from '../systems/entrance-doors';
 import { glassLeaf } from './furniture';
 
 /** One leaf of a main door, in metres; `depth` is how far behind the facade line it hangs. */
 export const LEAF = { width: 1.2, height: 2.16, depth: 0.135 } as const;
 
-/** All moving main doors of the campus: one draw call for the frames, one for the panes. */
+/** Frame, handles and see-through pane in one mesh; how clear a part is stands in its vertex colour. */
+function leaf(): THREE.BufferGeometry {
+  const { frame, pane } = glassLeaf(LEAF.width - 0.006, LEAF.height);
+  // The pane comes last, so that the handle behind it shows through.
+  const back = pane.clone();
+  back.index!.array.reverse();
+  const n = back.getAttribute('normal').array;
+  for (let i = 0; i < n.length; i += 1) n[i] = -n[i]!;
+  const parts = [frame, pane, back].map((g, i) => {
+    const count = g.getAttribute('position').count,
+      from = i ? undefined : g.getAttribute('color'),
+      colour = new Float32Array(count * 4);
+    for (let k = 0; k < count; k += 1)
+      colour.set(
+        from
+          ? [from.getX(k), from.getY(k), from.getZ(k), 1]
+          : [0.004, 0.006, 0.006, 0.34],
+        k * 4,
+      );
+    const out = new THREE.BufferGeometry();
+    out.setIndex(g.index);
+    out.setAttribute('position', g.getAttribute('position'));
+    out.setAttribute('normal', g.getAttribute('normal'));
+    out.setAttribute('color', new THREE.BufferAttribute(colour, 4));
+    return out;
+  });
+  const merged = mergeGeometries(parts);
+  [frame, pane, back].forEach((g) => g.dispose());
+  return merged;
+}
+
+/** All moving main doors of the campus in one draw call, and none while they are out of view. */
 export class GlassDoorField {
-  readonly group = new THREE.Group();
-  private readonly frame: THREE.InstancedMesh;
-  private readonly pane: THREE.InstancedMesh;
+  readonly mesh: THREE.InstancedMesh;
   private readonly a = new THREE.Matrix4();
   private readonly b = new THREE.Matrix4();
 
   constructor(private readonly doors: readonly EntranceDoor[]) {
-    this.group.name = 'glass-doors';
-    const { frame, pane } = glassLeaf(LEAF.width - 0.006, LEAF.height);
-    const add = (geometry: THREE.BufferGeometry, look: THREE.Material) => {
-      const mesh = new THREE.InstancedMesh(geometry, look, doors.length * 2);
-      mesh.count = 0;
-      mesh.frustumCulled = false;
-      mesh.receiveShadow = true;
-      this.group.add(mesh);
-      return mesh;
-    };
-    this.frame = add(
-      frame,
+    this.mesh = new THREE.InstancedMesh(
+      leaf(),
       new THREE.MeshStandardMaterial({
-        name: 'main-door-frame',
+        name: 'main-door',
         vertexColors: true,
-        roughness: 0.4,
+        transparent: true,
+        roughness: 0.28,
         metalness: 0.25,
       }),
+      doors.length * 2,
     );
-    this.pane = add(
-      pane,
-      new THREE.MeshStandardMaterial({
-        name: 'main-door-glass',
-        color: '#0c1112',
-        roughness: 0.06,
-        metalness: 0.3,
-        transparent: true,
-        opacity: 0.34,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      }),
-    );
+    this.mesh.name = 'glass-doors';
+    this.mesh.count = 0;
+    this.mesh.receiveShadow = true;
   }
 
   /** Hangs the leaves of the doors whose hall is in view; the others cost nothing. */
   update(openness: ArrayLike<number>, seen: ReadonlySet<string>): void {
-    const { frame, pane, a, b } = this;
+    const { mesh, a, b } = this;
     let n = 0;
     for (let i = 0; i < this.doors.length; i += 1) {
       const d = this.doors[i]!;
@@ -66,24 +78,19 @@ export class GlassDoorField {
         );
         a.multiply(b.makeTranslation(side * LEAF.width, 0, LEAF.depth));
         a.multiply(b.makeRotationY(side * turn + (side > 0 ? Math.PI : 0)));
-        frame.setMatrixAt(n, a);
-        pane.setMatrixAt(n, a);
+        mesh.setMatrixAt(n, a);
         n += 1;
       }
     }
-    for (let k = 0; k < 2; k += 1) {
-      const mesh = k ? pane : frame;
-      mesh.count = n;
-      mesh.visible = n > 0;
-      mesh.instanceMatrix.needsUpdate = true;
-    }
+    mesh.count = n;
+    mesh.visible = n > 0;
+    mesh.instanceMatrix.needsUpdate = true;
+    if (n) mesh.computeBoundingSphere();
   }
 
   dispose(): void {
-    for (const mesh of [this.frame, this.pane]) {
-      mesh.geometry.dispose();
-      (mesh.material as THREE.Material).dispose();
-      mesh.dispose();
-    }
+    this.mesh.geometry.dispose();
+    (this.mesh.material as THREE.Material).dispose();
+    this.mesh.dispose();
   }
 }
