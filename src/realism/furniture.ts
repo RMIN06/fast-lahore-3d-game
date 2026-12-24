@@ -547,6 +547,8 @@ export interface Viewpoint {
   buildingId?: string | undefined;
   floorId?: string | undefined;
   spaceId?: string | undefined;
+  /** "building:floor" of an open hall below that is seen from a gallery. */
+  below?: string | undefined;
 }
 export interface RoomDoor {
   spaceId: string;
@@ -555,6 +557,10 @@ export interface RoomDoor {
 }
 
 const OUTDOOR = 'outdoor';
+/** What a gallery shows of the hall below it: where people sit. */
+const BELOW = new Set<FurnitureKind>(['table_cafe', 'chair_cafe']);
+/** Further away the floor hides it (m). */
+const BELOW_FAR = 25;
 const LARGE = new Set<FurnitureKind>([
   'bookshelf',
   'counter_library',
@@ -646,6 +652,10 @@ export class FurnitureField {
   private readonly hidden = new Set<FurnitureKind>();
   private dirty = true;
   private gapChanges = 0;
+  /** The update in which each item was drawn last, to answer `shows`. */
+  private readonly drawnIn: Uint32Array;
+  private readonly indexOf = new Map<FurnitureItem, number>();
+  private updates = 1;
   /** For the report and tests: what was drawn last. */
   readonly stats = { calls: 0, triangles: 0, items: 0 };
 
@@ -664,6 +674,8 @@ export class FurnitureField {
       .sort((a, b) => scopeOf(a).localeCompare(scopeOf(b)));
     const n = this.items.length;
     this.matrices = new Float32Array(n * 16);
+    this.drawnIn = new Uint32Array(n);
+    this.items.forEach((item, i) => this.indexOf.set(item, i));
     this.colors = new Float32Array(n * 3).fill(1);
     this.shadowMatrices = new Float32Array(n * 16);
     const m = new THREE.Matrix4(),
@@ -774,6 +786,12 @@ export class FurnitureField {
     this.dirty = true;
   }
 
+  /** Is this very piece in the picture now? People do not sit on what is not there. */
+  shows(item: FurnitureItem): boolean {
+    const i = this.indexOf.get(item);
+    return i !== undefined && this.drawnIn[i] === this.updates;
+  }
+
   private push(i: number, lod: Lod): boolean {
     const pool = this.pools.get(this.items[i]!.model)![lod];
     if (pool.used >= pool.matrix.count) return false;
@@ -784,10 +802,16 @@ export class FurnitureField {
     for (let k = 0, a = pool.used * 3, b = i * 3; k < 3; k += 1)
       c[a + k] = this.colors[b + k]!;
     pool.used += 1;
+    this.drawnIn[i] = this.updates;
     return true;
   }
 
-  private scan(key: string, view: Viewpoint, indoors: boolean): void {
+  private scan(
+    key: string,
+    view: Viewpoint,
+    indoors: boolean,
+    below = false,
+  ): void {
     const scope = this.scopes.get(key);
     if (!scope) return;
     const shade = this.shadows.instanceMatrix.array;
@@ -799,6 +823,12 @@ export class FurnitureField {
         item.position[0] - view.x,
         item.position[2] - view.z,
       );
+      if (below) {
+        // Tables and chairs of the hall under a gallery, all in the simple shape.
+        if (item.open && BELOW.has(item.model) && d < BELOW_FAR)
+          this.push(i, 'far');
+        continue;
+      }
       const own = item.spaceId === view.spaceId;
       const vehicle = isVehicle(item.model);
       let near = vehicle
@@ -843,7 +873,7 @@ export class FurnitureField {
   /** Call every frame; does nothing until the viewer has moved half a metre or changed room. */
   update(view: Viewpoint, nearby: readonly string[]): void {
     const key = view.buildingId
-      ? `${view.buildingId}:${view.floorId}:${view.spaceId ?? ''}`
+      ? `${view.buildingId}:${view.floorId}:${view.spaceId ?? ''}:${view.below ?? ''}`
       : nearby.join();
     const { last } = this;
     if (
@@ -861,9 +891,11 @@ export class FurnitureField {
     Object.assign(last, { x: view.x, y: view.y, z: view.z, key });
     for (const pool of this.pools.values()) pool.near.used = pool.far.used = 0;
     this.shadows.count = 0;
-    if (view.buildingId)
+    this.updates += 1;
+    if (view.buildingId) {
       this.scan(`${view.buildingId}:${view.floorId}`, view, true);
-    else {
+      if (view.below) this.scan(view.below, view, true, true);
+    } else {
       for (const scope of nearby) this.scan(scope, view, false);
       this.scan(OUTDOOR, view, false);
     }
