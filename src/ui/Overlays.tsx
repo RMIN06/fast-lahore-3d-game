@@ -6,6 +6,7 @@ import { DialogueBox } from './DialogueBox';
 import { ControlsPanel } from './ReleaseScreens';
 import { GameChooser } from './GuideCard';
 import { Phone } from './phone/Phone';
+import { useFriendsStore } from '../multiplayer/open';
 
 const MysteryPanel = lazy(() => import('../mystery/MysteryPanel'));
 
@@ -26,6 +27,9 @@ function PauseMenu() {
         <button onClick={() => setOverlay('settings')}>Settings</button>
         <button onClick={() => setOverlay('time')}>Time controls</button>
         <button onClick={() => setOverlay('controls')}>Controls</button>
+        <button onClick={() => void useFriendsStore.getState().open()}>
+          Play with friends
+        </button>
         <button className="leave" onClick={() => exitToTitle()}>
           Exit to title
         </button>
