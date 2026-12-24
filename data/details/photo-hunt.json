@@ -151,7 +151,7 @@
       "title": "Juice corner",
       "stand": {
         "ref": "area:juice-corner",
-        "aside": [-6.6, 1.2]
+        "aside": [-5.4, -2.7]
       },
       "look": {
         "ref": "area:juice-corner"

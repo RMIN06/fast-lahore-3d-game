@@ -760,12 +760,12 @@ for e in SH["list"]:
     facing = lambda x, y, z: m @ Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.pi, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "X")
 
     # Rendered walls, floor with a worn lip, shutter rails and the rolled-up shutter, a thin roof that gives shade.
-    box("plaster", (w, 0.18, h), (0, -fy + 0.09, h / 2), m)
+    box("cream", (w, 0.18, h), (0, -fy + 0.09, h / 2), m)
     for s in (-1, 1):
-        box("plaster", (0.18, d - 0.2, h), (s * (w / 2 - 0.09), -0.1, h / 2), m)
-        box("cement", (SH["pier"], 0.2, h), (s * (w / 2 - SH["pier"] / 2), fy - 0.1, h / 2), m)
+        box("cream", (0.18, d - 0.2, h), (s * (w / 2 - 0.09), -0.1, h / 2), m)
+        box("cream", (SH["pier"], 0.2, h), (s * (w / 2 - SH["pier"] / 2), fy - 0.1, h / 2), m)
         box("frame", (0.09, 0.1, up), (s * (half - 0.045), fy - 0.03, up / 2 + 0.02), m)
-    box("cement", (2 * half, 0.2, h - up), (0, fy - 0.1, (h + up) / 2), m)
+    box("cream", (2 * half, 0.2, h - up), (0, fy - 0.1, (h + up) / 2), m)
     box("frame", (2 * half, 0.2, 0.17), (0, fy - 0.26, up - 0.06), m)
     box("galv", (2 * half - 0.18, 0.03, 0.12), (0, fy - 0.08, up - 0.05), m)
     box("clay", (iw, d - 0.3, 0.02), (0, 0, 0.05), m)
