@@ -58,7 +58,20 @@ describe('what shows from inside a block', () => {
     const random = rng(7);
     let clear = 0,
       hidden = 0,
-      shut = 0;
+      shut = 0,
+      through = 0,
+      narrowed = 0;
+    /** A square metre 30 m from the eye, on the side away from the main door. */
+    const ground = (
+      e: { x: number; z: number },
+      l: InteriorLayout,
+    ): [number, number, number, number] => {
+      const [x, z] = l.doors[0]!.position,
+        d = Math.hypot(e.x - x, e.z - z) || 1,
+        a = e.x + ((e.x - x) / d) * 30,
+        b = e.z + ((e.z - z) / d) * 30;
+      return [a - 0.5, b - 0.5, a + 0.5, b + 0.5];
+    };
     for (const o of outlooks) {
       const { layout: l, spaces } = o;
       const place = (): P => {
@@ -89,8 +102,26 @@ describe('what shows from inside a block', () => {
         if (!o.outside) shut += 1;
         for (const [u, v] of street)
           for (const y of [0.3, 1.2, 2.4])
-            if (!blocked(l, eye, [u, l.ground + y, v]))
+            if (!blocked(l, eye, [u, l.ground + y, v])) {
               expect(o.outside, `${l.buildingId} ${eye.join()}`).toBe(true);
+              // Something on the same line further away shows too.
+              const e = world(eye);
+              for (const far of [1, 4, 40]) {
+                const [x, z] = toWorld(
+                  l.frame,
+                  eye[0] + (u - eye[0]) * far,
+                  eye[2] + (v - eye[2]) * far,
+                );
+                expect(
+                  o.outThere(x - 0.1, z - 0.1, x + 0.1, z + 0.1),
+                  `${l.buildingId} ${eye.join()} -> ${x},${z} from ${e.x},${e.z}`,
+                ).toBe(true);
+                // A long building that this point belongs to.
+                expect(o.outThere(x - 90, z - 0.1, x + 0.1, z + 60)).toBe(true);
+              }
+              through += 1;
+            } else if (o.outside && !o.outThere(...ground(world(eye), l)))
+              narrowed += 1;
         for (let k = 0; k < 25; k += 1) {
           const to = place(),
             t = world(to);
@@ -109,6 +140,8 @@ describe('what shows from inside a block', () => {
     expect(clear).toBeGreaterThan(3000);
     expect(hidden).toBeGreaterThan(3000);
     expect(shut).toBeGreaterThan(4500);
+    expect(through).toBeGreaterThan(500);
+    expect(narrowed).toBeGreaterThan(500);
   });
 
   test('a view turned away from the door does not show the outside', () => {
@@ -150,5 +183,6 @@ describe('what shows from inside a block', () => {
     o.look({ x: 5000, y: 1.6, z: 5000 });
     expect(o.outside).toBe(true);
     expect(o.sees(0, 0, 0)).toBe(true);
+    expect(o.outThere(0, 0, 1, 1)).toBe(true);
   });
 });

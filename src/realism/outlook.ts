@@ -15,6 +15,7 @@ import type { Cell, SideName } from './rooms-plan';
  * const outlook = new Outlook(layout);
  * outlook.look(camera.position, frustum); // every frame, allocates nothing
  * if (!outlook.outside) campus.visible = false;
+ * outlook.outThere(x0, z0, x1, z1); // may a house on this ground show?
  * outlook.sees(x, y, z); // may a person standing there show?
  */
 
@@ -24,6 +25,8 @@ const SPARE = 0.12;
 const AT = 0.45;
 /** Half a turn, all round. */
 const ROUND = Math.PI;
+/** So many views out are kept apart; with more, everything outside counts as seen. */
+const VIEWS = 8;
 
 interface Way {
   /** Cell behind it, or -1 for the outside. */
@@ -162,6 +165,9 @@ export class Outlook {
   readonly spaces: readonly Space[];
   private readonly seen: Uint8Array;
   private readonly onWay: Uint8Array;
+  /** Directions in which the outside shows: middle and half width, in turn. */
+  private readonly out = new Float64Array(VIEWS * 2);
+  private outs = 0;
   private readonly origin: readonly [number, number];
   private readonly u: readonly [number, number];
   private readonly v: readonly [number, number];
@@ -214,6 +220,7 @@ export class Outlook {
   look(eye: { x: number; y: number; z: number }, view?: Frustum): void {
     this.seen.fill(0);
     this.outside = this.inside = false;
+    this.outs = 0;
     this.x = eye.x;
     this.z = eye.z;
     this.view = view;
@@ -234,8 +241,53 @@ export class Outlook {
         if (this.seen[i]) return true;
         known = true;
       }
-    if (!known) return this.outside;
+    // On the stairs or between the rooms: only the view out as a whole counts.
+    if (!known)
+      return this.outside && this.outThere(x - 1.5, z - 1.5, x + 1.5, z + 1.5);
     return false;
+  }
+
+  /**
+   * Can something outside show that stands on this piece of ground? Only in the directions
+   * the openings leave free. Its height does not matter, nor what stands before it.
+   */
+  outThere(x0: number, z0: number, x1: number, z1: number): boolean {
+    if (!this.inside) return true;
+    if (!this.outside) return false;
+    const { x, z, out } = this;
+    if (x > x0 - AT && x < x1 + AT && z > z0 - AT && z < z1 + AT) return true;
+    const middle = Math.atan2((z0 + z1) / 2 - z, (x0 + x1) / 2 - x);
+    let from = 0,
+      to = 0;
+    for (let i = 0; i < 4; i += 1) {
+      const a = wrap(
+        Math.atan2((i & 1 ? z1 : z0) - z, (i & 2 ? x1 : x0) - x) - middle,
+      );
+      from = Math.min(from, a);
+      to = Math.max(to, a);
+    }
+    for (let i = 0; i < this.outs; i += 1) {
+      const half = out[i * 2 + 1]!;
+      if (half >= ROUND) return true;
+      const turn = wrap(out[i * 2]! - middle);
+      // Both ways round: a wide thing may reach the view from behind.
+      for (let k = -1; k <= 1; k += 1) {
+        const t = turn + k * 2 * Math.PI;
+        if (t - half < to && t + half > from) return true;
+      }
+    }
+    return false;
+  }
+
+  private addView(mid: number, half: number): void {
+    this.outside = true;
+    if (this.outs === VIEWS) {
+      this.out[1] = ROUND;
+      return;
+    }
+    this.out[this.outs * 2] = mid;
+    this.out[this.outs * 2 + 1] = half;
+    this.outs += 1;
   }
 
   /** Goes on through the openings of a space that lie within `half` of the direction `mid`. */
@@ -245,7 +297,7 @@ export class Outlook {
     const { ways } = this.spaces[index]!;
     for (let k = 0; k < ways.length; k += 1) {
       const w = ways[k]!;
-      if (w.to >= 0 ? this.onWay[w.to] : this.outside) continue;
+      if (w.to >= 0 && this.onWay[w.to]) continue;
       // Sight that goes down through a floor never comes up again.
       if (w.climb && w.climb === -climb) continue;
       if (this.view && !this.view.intersectsBox(w.box)) continue;
@@ -282,7 +334,7 @@ export class Outlook {
           h = (hi - lo) / 2;
         }
       }
-      if (w.to < 0) this.outside = true;
+      if (w.to < 0) this.addView(m, h);
       else this.follow(w.to, m, h, climb || w.climb);
     }
     this.onWay[index] = 0;

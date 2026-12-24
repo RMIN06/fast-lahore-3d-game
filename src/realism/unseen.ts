@@ -1,5 +1,5 @@
-import { Frustum, Matrix4 } from 'three';
-import type { Camera, Object3D, Scene, WebGLRenderer } from 'three';
+import { Box3, Frustum, Matrix4 } from 'three';
+import type { Camera, Mesh, Object3D, Scene, WebGLRenderer } from 'three';
 import type { Outlook } from './outlook';
 
 /** Can the campus outside show in this picture? Written while it is drawn, read by Interiors. */
@@ -21,11 +21,31 @@ export function leaveOutUnseen(
 ): () => void {
   const hidden: Object3D[] = [],
     view = new Frustum(),
-    lens = new Matrix4();
+    lens = new Matrix4(),
+    box = new Box3();
   const hide = (o: Object3D) => {
     if (!o.visible) return;
     o.visible = false;
     hidden.push(o);
+  };
+  /** Of the campus only what lies in the directions of the openings; what three.js never leaves out stays. */
+  const narrow = (o: Object3D, own: Outlook) => {
+    if (!o.visible) return;
+    const { children } = o,
+      mesh = o as Mesh & { isInstancedMesh?: boolean; isSkinnedMesh?: boolean };
+    if (
+      !children.length &&
+      mesh.isMesh &&
+      !mesh.isInstancedMesh &&
+      !mesh.isSkinnedMesh &&
+      mesh.frustumCulled
+    ) {
+      const { geometry } = mesh;
+      if (!geometry.boundingBox) geometry.computeBoundingBox();
+      box.copy(geometry.boundingBox!).applyMatrix4(mesh.matrixWorld);
+      if (!own.outThere(box.min.x, box.min.z, box.max.x, box.max.z)) hide(o);
+    }
+    for (let i = 0; i < children.length; i += 1) narrow(children[i]!, own);
   };
   const show = () => {
     for (let i = 0; i < hidden.length; i += 1) hidden[i]!.visible = true;
@@ -60,8 +80,10 @@ export function leaveOutUnseen(
           if (one.name.startsWith('npc:') && !own.sees(p.x, p.y + 0.9, p.z))
             hide(one);
         }
-      else if (own.outside) continue;
-      else if (top.name === 'realistic-world') hide(top);
+      else if (top.name === 'realistic-world') {
+        if (own.outside) narrow(top, own);
+        else hide(top);
+      } else if (own.outside) continue;
       else if (top.name === 'interiors')
         for (let k = 0; k < top.children.length; k += 1)
           if (top.children[k]!.name !== room) hide(top.children[k]!);
