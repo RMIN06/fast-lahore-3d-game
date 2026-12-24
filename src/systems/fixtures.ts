@@ -1614,6 +1614,20 @@ function passages(
       }
       while (t < b - 0.4) {
         const [thing, half, off] = WALL_THINGS[step % WALL_THINGS.length]!;
+        // Nothing stands before a service window.
+        if (
+          front &&
+          panelled &&
+          !front.boarded &&
+          near(line, hall[front.side])
+        ) {
+          const from = (alongU ? hall.u0 : hall.v0) + front.panel[0] - 0.2,
+            to = from + front.panel[1] + 0.4;
+          if (t + half * 2 > from && t < to) {
+            t = to;
+            continue;
+          }
+        }
         const model = HALL_SWAPS[layout.buildingId]?.[thing] ?? thing;
         if (t + half * 2 > b - 0.3) break;
         const [u, v] = point(t + half, off + WALL_FACE, n);
@@ -1650,7 +1664,14 @@ function passages(
     const corridor =
       alongU &&
       floor.corridors?.find((r) => near(line, r.v0) || near(line, r.v1));
-    if (corridor && hi - lo > 2.6) {
+    const row = ROOM_STYLES.lockers[layout.buildingId];
+    const behind =
+      row?.floor === floor.floorId &&
+      corridor &&
+      near(line, corridor[row.side]) &&
+      row.at[0] < hi &&
+      row.at[0] + row.at[1] > lo;
+    if (corridor && !behind && hi - lo > 2.6) {
       const n = near(line, corridor.v0) ? 1 : -1;
       const c = (lo + hi) / 2;
       if (c > hall.u0 && c < hall.u1) continue;

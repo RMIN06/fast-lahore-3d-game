@@ -605,11 +605,17 @@ describe('receptions', () => {
       (i) => i.model === 'reception' && !i.spaceId,
     );
     expect(desks.length).toBeGreaterThan(0);
-    for (const l of layouts) {
-      const own = desks.filter((i) => i.buildingId === l.buildingId).length;
-      const front = l.buildingId in ROOM_STYLES.receptions ? 1 : 0;
-      expect(own + front, l.buildingId).toBeLessThanOrEqual(1);
-    }
+    for (const l of layouts)
+      for (const { floorId } of l.floors) {
+        const own = desks.filter(
+          (i) => i.buildingId === l.buildingId && i.floorId === floorId,
+        ).length;
+        const front = ROOM_STYLES.receptions[l.buildingId]?.floor === floorId;
+        expect(
+          own + (front ? 1 : 0),
+          `${l.buildingId} ${floorId}`,
+        ).toBeLessThanOrEqual(1);
+      }
   });
   test('the hanging sign and the water cooler stand clear of panels, pictures and openings', () => {
     for (const [id, front] of Object.entries(ROOM_STYLES.receptions)) {

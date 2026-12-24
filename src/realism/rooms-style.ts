@@ -190,7 +190,11 @@ const reception = z.strictObject({
   height: z.number().positive(),
   /** Windows in the panelling: middle from its start, width. */
   windows: z.array(pair),
-  /** Middle of the hanging OFFICES sign along the wall, from its low end. */
+  /** Boarded front; `false` = only the service window with its shelf in the painted wall. */
+  boarded: z.boolean().default(true),
+  /** Words on the hanging sign. */
+  words: z.string().default('OFFICES'),
+  /** Middle of the hanging sign along the wall, from its low end. */
   sign: z.number(),
   /** Middle of the hall's water cooler along the same wall, from its low end. */
   cooler: z.number(),
@@ -198,6 +202,16 @@ const reception = z.strictObject({
   clock: z.enum(['u0', 'u1', 'v0', 'v1']),
   /** Door mat: along the door and into the room. */
   mat: pair,
+});
+/** Row of wooden lockers flat against a corridor wall. */
+const lockers = z.strictObject({
+  note: z.string().optional(),
+  floor: z.string(),
+  side: z.enum(['v0', 'v1']),
+  /** Start and length along the wall, in the building's own frame (m). */
+  at: pair,
+  depth: z.number().min(0.2).max(0.5),
+  height: z.number().min(1).max(2.2),
 });
 /** A framed picture or plaque on a wall of a hall or corridor. All are invented and drawn in rooms-signs.ts. */
 const picture = z.strictObject({
@@ -245,6 +259,7 @@ const schema = z.strictObject({
   structures: z.record(z.string(), structure).default({}),
   skylights: z.record(z.string(), skylight).default({}),
   receptions: z.record(z.string(), reception).default({}),
+  lockers: z.record(z.string(), lockers).default({}),
   pictures: z.record(z.string(), z.array(picture)).default({}),
   prints: z.record(z.string(), prints).default({}),
   stairs: z.record(z.string(), stair).default({}),
