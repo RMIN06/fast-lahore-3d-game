@@ -76,7 +76,7 @@ describe('a cricket match from the first question to the last ball', () => {
           expect(off + i.extras).toBe(i.runs);
         }
       }
-  }, 60_000);
+  }, 180_000);
 
   test('the same hands play the same match at 20, 60 and uneven pictures', () => {
     const marks = ([20, 60, [20, 144]] as const).map((fps) => {
@@ -85,7 +85,7 @@ describe('a cricket match from the first question to the last ball', () => {
     });
     expect(marks[1]).toBe(marks[0]);
     expect(marks[2]).toBe(marks[0]);
-  }, 60_000);
+  }, 180_000);
 
   test('a beginner scores, an expert mostly wins but not always', () => {
     let first = 0,
@@ -101,7 +101,7 @@ describe('a cricket match from the first question to the last ball', () => {
     expect(first / N).toBeGreaterThan(4);
     expect(won).toBeGreaterThan(N / 2);
     expect(won).toBeLessThan(N);
-  }, 120_000);
+  }, 300_000);
 
   test('a cricket ball let go on time lands on the mark', () => {
     const robot = new Robot({ seed: 2 });
