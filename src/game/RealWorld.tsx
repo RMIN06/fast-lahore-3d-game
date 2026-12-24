@@ -59,6 +59,12 @@ const FINER = files.filter((f) => /^world\/tex\/[^/]+$/.test(f)),
 /** On a quick line, and on a second visit, a short wait saves the player every later change. */
 const soonHere = (some: readonly string[]) => secondsLeft(some) < 3;
 
+/** What needs no download to have its shaders built. */
+interface Samples {
+  rooms: Object3D;
+  person: Object3D;
+}
+
 /** Everything the player can meet is on the graphics chip before play starts. */
 async function ready(
   gl: WebGLRenderer,
@@ -67,13 +73,13 @@ async function ready(
   world: World,
   ask: (root: Object3D) => Promise<void>,
   filmOn: () => boolean,
+  { rooms, person }: Samples,
 ): Promise<void> {
   const film = filmOn();
-  const rooms = roomSamples(Math.min(8, gl.capabilities.getMaxAnisotropy()));
   const shaders = async () => {
     await ask(world.group);
     await ask(rooms);
-    await ask(personSample());
+    await ask(person);
     // Furniture and doors join the scene by themselves (Fixtures).
     await loadFurniture().catch(() => undefined);
     await ask(scene);
@@ -126,6 +132,11 @@ export function RealWorld({ visible }: { visible: boolean }) {
     let live = true;
     const filmOn = () => filmed.current;
     const ask = shaderQueue(gl, scene, camera, filmOn);
+    const aniso = Math.min(8, gl.capabilities.getMaxAnisotropy());
+    // The driver builds the shaders of rooms and people while the campus is on its way.
+    const samples = { rooms: roomSamples(aniso), person: personSample() };
+    for (const sample of Object.values(samples))
+      void ask(sample).catch(() => undefined);
     // Pictures of what has come go to the graphics chip while the rest is on its way.
     let sent: Promise<unknown> = Promise.resolve();
     const send = (root: Object3D) =>
@@ -156,7 +167,7 @@ export function RealWorld({ visible }: { visible: boolean }) {
     void loadWorld(
       {
         ...presetOf(useAppStore.getState().settings),
-        aniso: Math.min(8, gl.capabilities.getMaxAnisotropy()),
+        aniso,
       },
       undefined,
       (loaded, total, part) => {
@@ -175,8 +186,8 @@ export function RealWorld({ visible }: { visible: boolean }) {
       .then(async (w) => {
         // Not fatal: without it things are only prepared when first seen.
         if (live)
-          await ready(gl, scene, camera, w, ask, filmOn).catch((error) =>
-            console.warn('Campus not prepared', error),
+          await ready(gl, scene, camera, w, ask, filmOn, samples).catch(
+            (error) => console.warn('Campus not prepared', error),
           );
         if (!live) return w.dispose();
         const rest = w
