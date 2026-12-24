@@ -604,12 +604,20 @@ export const TALKS: readonly Talk[] = [
   },
 ];
 
+/** "Basketball court" is a kind of place: "the Basketball court". A name is not. */
+export const withArticle = (place: string): string =>
+  /(court|courts|gardens|ground|lawn|lawns|area|cafe|library|auditorium|hall|centre|corridor|parking|path|gate|office|lab|stairs)$/i.test(
+    place,
+  ) && !/^the /i.test(place)
+    ? `the ${place}`
+    : place;
+
 const fill = (text: string, m: Moment) =>
   text
     .replaceAll('{course}', m.next?.course ?? 'class')
     .replaceAll('{room}', m.next?.room ?? 'the usual room')
     .replaceAll('{mins}', String(Math.max(1, Math.round(m.next?.starts ?? 5))))
-    .replaceAll('{place}', m.place)
+    .replaceAll('{place}', withArticle(m.place))
     .replaceAll('{heat}', String(Math.round(m.heat ?? 0)));
 
 /** The talk with the best reason right now that was not held today. */

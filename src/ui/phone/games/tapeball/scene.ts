@@ -114,15 +114,15 @@ export function street(v: View): void {
   pen.fillRect(w * 0.47, horizon - 84, 18, 18);
   pen.fillStyle = '#ffe08a';
   pen.save();
-  pen.translate(w * 0.62, horizon - 128);
+  pen.translate(w * 0.72, horizon - 178);
   pen.rotate(0.5);
   pen.fillRect(-6, -6, 12, 12);
   pen.restore();
   pen.strokeStyle = '#ffe9c0a0';
   pen.lineWidth = 0.7;
   pen.beginPath();
-  pen.moveTo(w * 0.62, horizon - 122);
-  pen.quadraticCurveTo(w * 0.6, horizon - 90, w * 0.5, horizon - 60);
+  pen.moveTo(w * 0.72, horizon - 172);
+  pen.quadraticCurveTo(w * 0.7, horizon - 110, w * 0.56, horizon - 60);
   pen.stroke();
 
   // Ground: warm concrete, a lighter strip where everybody bowls.

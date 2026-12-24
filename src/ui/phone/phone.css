@@ -1211,6 +1211,55 @@ button.camera-view__shutter {
   .phone__close {
     display: none;
   }
+  /* A game needs the height: its score moves up beside the back button. */
+  .phone__head:has(+ .phone__app .phone-game) {
+    position: relative;
+    z-index: 3;
+    width: 36px;
+  }
+  .phone__head:has(+ .phone__app .phone-game) h2 {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .phone__app:has(.phone-game) {
+    margin-top: -46px;
+  }
+  .phone-game__bar {
+    align-items: center;
+    min-height: 40px;
+    padding: 0 6px 6px 48px;
+  }
+  .phone-game__cover {
+    gap: 6px;
+    padding: 10px 14px;
+  }
+  .phone-game__cover h3 {
+    font-size: 20px;
+  }
+  .phone-game__cover p,
+  .phone-game__cover ul {
+    gap: 5px;
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  .phone-game__cover button {
+    position: sticky;
+    bottom: 0;
+    min-height: 36px;
+  }
+}
+/* A low board: the pieces of Jaali lie beside the window, not below it. */
+@container (max-height: 330px) {
+  .jaali {
+    grid-template: minmax(0, 1fr) / 100cqh minmax(0, 1fr);
+  }
+  .jaali__hand {
+    grid-template: repeat(3, minmax(0, 1fr)) / 1fr;
+    height: 100%;
+  }
+  .phone .jaali__hand button {
+    height: auto;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .phone__app.phone-app,

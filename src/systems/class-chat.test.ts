@@ -1,5 +1,11 @@
 import { expect, test } from 'vitest';
-import { CLASSMATES, pickTalk, TALKS, typingTime } from './class-chat';
+import {
+  CLASSMATES,
+  pickTalk,
+  TALKS,
+  typingTime,
+  withArticle,
+} from './class-chat';
 import type { Moment } from './class-chat';
 
 const moment = (o: Partial<Moment> = {}): Moment => ({
@@ -44,6 +50,13 @@ test('nothing is said twice, and at some point there is nothing left', () => {
     said.add(talk.id);
   }
   expect(pickTalk(moment(), said)).toBeUndefined();
+});
+
+test('places are named as one says them', () => {
+  expect(withArticle('Basketball court')).toBe('the Basketball court');
+  expect(withArticle('the corridor')).toBe('the corridor');
+  expect(withArticle('CS LAB-6')).toBe('CS LAB-6');
+  expect(withArticle('Love Garden')).toBe('Love Garden');
 });
 
 test('every talk is complete: known people, short lines, no open blanks', () => {
