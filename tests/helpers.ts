@@ -57,7 +57,7 @@ export async function startNewGame(page: Page, options: NewGame = {}) {
     .getByLabel('Department *')
     .selectOption(options.department ?? 'cs');
   if (options.body)
-    await page.getByRole('radio', { name: options.body }).check();
+    await page.getByRole('radio', { name: options.body, exact: true }).check();
   await page.getByRole('button', { name: 'Start' }).click();
   await waitForGame(page);
 }
