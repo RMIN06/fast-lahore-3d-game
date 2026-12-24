@@ -1,4 +1,125 @@
 {
   "note": "Yards of the parking puzzle, six rows of six squares. Made and counted by src/minigames/parkingpuzzle/make.ts.",
-  "levels": [{ "yard": "............AAB.....B.................", "moves": 2 }]
+  "levels": [
+    {
+      "yard": "FCC.B.F...B.AA..B....DD.......EE....",
+      "moves": 3
+    },
+    {
+      "yard": ".E...B.EC.FBAAC.FBD.....D..G.....G..",
+      "moves": 4
+    },
+    {
+      "yard": "...F.....FDD..AAG.BBB.G.EE..C.....C.",
+      "moves": 5
+    },
+    {
+      "yard": "..DD.BC..EGBCAAEGB....FF...H.....H..",
+      "moves": 6
+    },
+    {
+      "yard": "..H..BC.H..BCAA..B.G..FF.GDDEE......",
+      "moves": 7
+    },
+    {
+      "yard": "..FCCC..FBBB.AA.EG.II.EG....HD....HD",
+      "moves": 8
+    },
+    {
+      "yard": "C.....C..B.FAA.B.F.EEBII....H.GGDDH.",
+      "moves": 9
+    },
+    {
+      "yard": "JJ...CDD...CGAA..CG...HHEBBBFFE...II",
+      "moves": 10
+    },
+    {
+      "yard": "CIDGG.CIDBJ.CAABJ...EBH...E.H.FF....",
+      "moves": 11
+    },
+    {
+      "yard": "CCC..D.JJEHDAAIEHFB.I..FB.G...B.G...",
+      "moves": 12
+    },
+    {
+      "yard": "I.EE..IBBBDHAA.FDHKJ.FD.KJCCC....GG.",
+      "moves": 13
+    },
+    {
+      "yard": "KEE...K.I.DGAAI.DGCCC...BBBFF.HHJJ..",
+      "moves": 14
+    },
+    {
+      "yard": "BBB.F.CCC.F.AAHK.J..HK.J..EGGD..EIID",
+      "moves": 15
+    },
+    {
+      "yard": ".....G....CGAA..CFKBBBCFK.EDJJIIEDHH",
+      "moves": 16
+    },
+    {
+      "yard": "FFCCC.GBBB..GAAE...IIEJJ..HDDDKKH...",
+      "moves": 17
+    },
+    {
+      "yard": "CGG.H.CI..HDCIKAADLLKB.DEFFB..E..BJJ",
+      "moves": 18
+    },
+    {
+      "yard": ".GLLED.GK.ED..KAADBBBJ..HFFJ..HIICCC",
+      "moves": 19
+    },
+    {
+      "yard": "GKKII.GLLHD.AAFHD.JJF.D..EBBB..ECCC.",
+      "moves": 20
+    },
+    {
+      "yard": "BBBFC.DJ.FCEDJAACED....ILKK..ILGGHH.",
+      "moves": 21
+    },
+    {
+      "yard": "HH..B.DDD.BCKAA.BCK.FJJCG.FILLGEEI..",
+      "moves": 22
+    },
+    {
+      "yard": ".LLGII...G...AAKFCBBBKFCE.JHHCE.JDD.",
+      "moves": 23
+    },
+    {
+      "yard": "..IKK.LEICCCLEAAHD.GG.HDJJBBBD.FF.MM",
+      "moves": 23
+    },
+    {
+      "yard": ".JCCCL.JB..LAAB.EFGGB.EFI..DDDIKK.HH",
+      "moves": 24
+    },
+    {
+      "yard": "BBBGGKFFCCCKAADJ.HI.DJEHILL.E.......",
+      "moves": 25
+    },
+    {
+      "yard": "MGGHH.M.IBBBAAICELKJJCELKF.C...FDDD.",
+      "moves": 26
+    },
+    {
+      "yard": "DDDGHHLLMGIKAAM.IKEJJ..CEFF..CBBB..C",
+      "moves": 27
+    },
+    {
+      "yard": "CCC..EIIJ..EAAJMBDKHHMBDKLLFBD...FGG",
+      "moves": 28
+    },
+    {
+      "yard": "CCCKMDFFGKMDAAG..DIJJ...ILL.EEHHBBB.",
+      "moves": 29
+    },
+    {
+      "yard": "..LBBBEEL.M.KAAJM.K..JFFIICCCGHHDDDG",
+      "moves": 30
+    },
+    {
+      "yard": ".FFBJJCCCBDMEAABDME.HHDI..LGGIKKL...",
+      "moves": 34
+    }
+  ]
 }
