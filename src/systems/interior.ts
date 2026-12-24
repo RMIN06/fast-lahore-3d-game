@@ -744,8 +744,18 @@ export function generateInterior(
               v1: v.v0 - interior.v1,
             }[side];
             if (Math.abs(at) >= 0.01) return [];
+            if (side === 'v0' || side === 'v1') return [[v.u0, v.u1]];
+            // At the end of a corridor no wider than the corridor: rooms lie beside it.
+            const end =
+              side === 'u0' ? hall.u0 - interior.u0 : interior.u1 - hall.u1;
+            if (!doubleLoaded || floor.layout !== 'corridor_spine' || end < 3)
+              return [[v.v0, v.v1]];
+            const mid = (interior.v0 + interior.v1) / 2;
             return [
-              side === 'v0' || side === 'v1' ? [v.u0, v.u1] : [v.v0, v.v1],
+              [
+                Math.max(v.v0, mid - corridorWidth / 2),
+                Math.min(v.v1, mid + corridorWidth / 2),
+              ],
             ];
           });
     for (const side of ['v0', 'v1'] as const)

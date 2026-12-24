@@ -121,7 +121,7 @@
         "room": "corridor",
         "side": "v0",
         "show": "star",
-        "at": [16.4, 21.8],
+        "at": [17.6, 23.0],
         "height": 1.66
       },
       {
@@ -129,7 +129,7 @@
         "room": "corridor",
         "side": "v0",
         "show": "waves",
-        "at": [17.8, 23.2],
+        "at": [19.0, 24.4],
         "height": 1.66
       },
       {
@@ -137,7 +137,7 @@
         "room": "corridor",
         "side": "v0",
         "show": "leaves",
-        "at": [19.2, 24.6],
+        "at": [20.4, 25.8],
         "height": 1.66
       },
       {

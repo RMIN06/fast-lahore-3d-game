@@ -386,6 +386,45 @@
           "door": 2.2,
           "niche": true,
           "confidence": "estimated"
+        },
+        {
+          "id": "gate-side",
+          "entry": "gate-side",
+          "kind": "porch",
+          "edge": [
+            [61.09, -27.9],
+            [52.47, -24.82]
+          ],
+          "half": 1.5,
+          "shoulder": 0,
+          "confidence": "placeholder",
+          "note": "Plain glass door at the gate end of the corridor. Student map; the wall is a guess."
+        },
+        {
+          "id": "library-side",
+          "entry": "library-side",
+          "kind": "porch",
+          "edge": [
+            [76.33, 49.1],
+            [94.97, 43.45]
+          ],
+          "half": 1.5,
+          "shoulder": 0,
+          "confidence": "placeholder",
+          "note": "Plain glass door at the library end of the corridor. Student map; the wall is a guess."
+        },
+        {
+          "id": "highway-side",
+          "entry": "highway-side",
+          "kind": "porch",
+          "edge": [
+            [49.27, -17.82],
+            [68.09, 45.0]
+          ],
+          "half": 1.5,
+          "shoulder": 0,
+          "confidence": "placeholder",
+          "note": "Plain glass door to the Highway near the library. Student map; the exact place is a guess."
         }
       ],
       "plain": [
@@ -513,6 +552,21 @@
           "door": 2.0,
           "confidence": "traced",
           "note": "Blue tiled arch, aqua panels, three-part lattice window and niches from the courtyard video; heights read off the stills against the blue bands (COURT3 in art/blocks.py), not measured."
+        },
+        {
+          "id": "highway",
+          "entry": "highway",
+          "kind": "porch",
+          "edge": [
+            [76.58, 124.33],
+            [68.22, 100.6]
+          ],
+          "half": 2.2,
+          "shoulder": 0,
+          "depth": 1.5,
+          "lights": true,
+          "confidence": "placeholder",
+          "note": "Glass door with a tall narrow window on each side, as in the owner's video unnamed-1. Landing and steps outside are the simple version: in reality the steps lie inside, up from the lower corridor."
         }
       ],
       "skip": [

@@ -1785,6 +1785,12 @@ function passages(
       if (c > hall.u0 && c < hall.u1) continue;
       const [u, v] = point(c, WALL_FACE, n);
       const kind = random();
+      // The way in at an end of the block stays clear.
+      if (
+        floor.level === 0 &&
+        doors.some((d) => inRect(d.vestibule, u, v, 0.3))
+      )
+        continue;
       if (kind < 0.55) add('notice_board', u, v, 0, n);
       else if (kind < 0.8) add('extinguisher', u, v, 0, n);
       else if (!binned.has(corridor)) {

@@ -1,5 +1,5 @@
 {
-  "inputHash": "5a20a3b555fd7ccd",
+  "inputHash": "21fcbed6dc8546d8",
   "config": {
     "cs": 0.15,
     "ch": 0.1,
@@ -15,6 +15,6 @@
     "detailSampleDist": 6,
     "detailSampleMaxError": 1
   },
-  "inputTriangles": 25002,
-  "bytes": 1473436
+  "inputTriangles": 24428,
+  "bytes": 1445844
 }
