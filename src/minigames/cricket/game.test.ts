@@ -87,6 +87,29 @@ describe('a cricket match from the first question to the last ball', () => {
     expect(marks[2]).toBe(marks[0]);
   }, 180_000);
 
+  test('after the last replay the ball comes down before the break is over', () => {
+    let ends = 0;
+    for (const seed of [1, 2, 3, 5]) {
+      const robot = new Robot({ seed, fps: 30, timing: 0.04 });
+      const game = cricket.start(
+        robot.context(venue, { seed }),
+        'match',
+      ) as Cricket;
+      let phase = game.phase,
+        flies = false;
+      robot.play(game, player(1), 1500, (g) => {
+        if (phase === 'break' && g.phase !== 'break') {
+          ends += 1;
+          expect(flies).toBe(false);
+        }
+        phase = g.phase;
+        flies = g.play.phase !== 'dead';
+      });
+      game.dispose();
+    }
+    expect(ends).toBe(4);
+  }, 60_000);
+
   test('a beginner scores, an expert mostly wins but not always', () => {
     let first = 0,
       won = 0;
