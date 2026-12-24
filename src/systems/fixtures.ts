@@ -1338,7 +1338,7 @@ function washroom(ctx: Ctx) {
     for (const i of range(Math.min(5, Math.floor((depth - 5) / 1))))
       put(ctx, stall, 2.2 + i, edge, 'left');
   put(ctx, 'bin_small', shallow ? 0.35 : 1.2, -(edge - 0.3), 'front');
-  put(ctx, 'bin_blue', 0.5, 2, 'front');
+  put(ctx, 'bin_blue', 0.5, Math.min(2, edge - 0.35), 'front');
 }
 
 /** Cold store along the back, two work benches in the middle, dry goods beside them. */

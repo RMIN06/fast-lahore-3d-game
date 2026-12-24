@@ -189,6 +189,22 @@ describe('generated interiors (all blocks)', () => {
     }
   });
 
+  test('Block signed B: LAB-05 left and LAB-03 right at the badminton door, the Student Centre beside it', () => {
+    const { floors, hall, doors } = layouts.A!;
+    const rooms = floors.find((f) => f.floorId === 'G')!.rooms;
+    const door = doors.find((d) => d.id === 'right-side')!.vestibule;
+    const first = (facing: number) =>
+      rooms
+        .filter((r) => r.doorFacing.v === facing)
+        .sort((a, b) => door.u0 - a.door.u - (door.u0 - b.door.u))[0]!;
+    // Walking in along -u, the side with the higher v is on the left.
+    expect(first(-1).code).toBe('LAB-05');
+    expect(first(1).plate).toBe('LAB-03');
+    const centre = rooms.find((r) => r.spaceId === 'A-G-STUDENTCENTRE')!;
+    expect(centre.rect.u0).toBeCloseTo(hall.u1);
+    expect(centre.doorFacing.v).toBe(1);
+  });
+
   test('the brick portal of block F leads straight into the big open cafe', () => {
     const f = layouts.F!,
       ground = f.floors.find((x) => x.level === 0)!,

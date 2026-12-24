@@ -209,51 +209,58 @@
               "kind": "washroom",
               "side": "left",
               "order": 0,
-              "share": 1,
+              "share": 0.8,
               "confidence": "estimated",
               "source": "owner description 2026-12-23",
-              "notes": "Owner: the washrooms lie on the right just before the left end of the corridor, beside the exit to the garden; the split into two rooms is a placeholder."
+              "notes": "Owner: the washrooms lie on the right just before the left end of the corridor, beside the exit to the garden; the split into two rooms is a placeholder.",
+              "half": "low"
             },
             {
               "id": "A-G-STUDENTCENTRE",
               "name": "Student Centre",
               "kind": "student_centre",
-              "side": "right",
-              "order": 0,
-              "share": 2,
+              "side": "left",
+              "order": 4,
+              "share": 1.75,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "high"
             },
             {
               "id": "A-G-ADMINOFFICE",
               "name": "Admin Office",
               "kind": "office",
               "side": "right",
-              "order": 1,
+              "order": 2,
               "share": 1,
               "confidence": "estimated",
-              "source": "owner description 2026-12-23"
+              "source": "owner description 2026-12-23",
+              "half": "high",
+              "notes": "Behind the panelled reception front of the hall; the exact place is a guess."
             },
             {
               "id": "A-G-ENGLAB",
               "name": "Eng Lab",
               "kind": "lab",
-              "side": "right",
+              "side": "left",
               "order": 2,
-              "share": 1,
+              "share": 1.2,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "low"
             },
             {
               "id": "A-G-CSLAB1",
               "code": "CS LAB-1",
               "name": "CS Lab 1",
               "kind": "lab",
-              "side": "left",
-              "order": 4,
-              "share": 1.8,
+              "side": "right",
+              "order": 0,
+              "share": 1,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "low",
+              "notes": "Student map: in the wing at the Highway end. That wing is not built inside, so the lab stands at the end of the corridor beside it."
             },
             {
               "id": "A-G-GIRLSWASH",
@@ -261,20 +268,23 @@
               "kind": "washroom",
               "side": "left",
               "order": 1,
-              "share": 1,
+              "share": 0.8,
               "confidence": "estimated",
               "source": "owner description 2026-12-23",
-              "notes": "Owner: the washrooms lie on the right just before the left end of the corridor, beside the exit to the garden; the split into two rooms is a placeholder."
+              "notes": "Owner: the washrooms lie on the right just before the left end of the corridor, beside the exit to the garden; the split into two rooms is a placeholder.",
+              "half": "low"
             },
             {
               "id": "A-G-CSLAB2",
               "code": "CS LAB-2",
               "name": "CS Lab 2",
               "kind": "lab",
-              "side": "left",
-              "order": 2,
+              "side": "right",
+              "order": 1,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "low",
+              "share": 1
             },
             {
               "id": "A-G-CSLAB3",
@@ -282,9 +292,13 @@
               "name": "CS Lab 3",
               "kind": "lab",
               "side": "left",
-              "order": 3,
+              "order": 5,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "high",
+              "share": 1,
+              "plate": "LAB-03",
+              "notes": "The sign LAB-03 hangs at the first door on the right when one comes in from the badminton court (owner video of 24 December). The student map draws this lab on the Gate-5 side; the sign is newer."
             },
             {
               "id": "A-G-CSLAB4",
@@ -292,9 +306,24 @@
               "name": "CS Lab 4",
               "kind": "lab",
               "side": "left",
-              "order": 5,
+              "order": 3,
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "half": "low",
+              "share": 1.2
+            },
+            {
+              "id": "A-G-CSLAB5",
+              "code": "LAB-05",
+              "name": "CS Lab 5",
+              "kind": "lab",
+              "side": "right",
+              "half": "high",
+              "order": 3,
+              "share": 1.4,
+              "confidence": "estimated",
+              "source": "owner video 2026-12-24",
+              "notes": "The sign LAB-05 hangs at the first door on the left when one comes in from the badminton court. The student map has a CS LAB-5 in the basement of Block D as well (OPEN_QUESTIONS)."
             }
           ],
           "connectors": [

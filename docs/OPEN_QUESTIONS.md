@@ -160,3 +160,7 @@ Items 1, 2 and 28–30 are now answered by imagery: orientation is a 180° rotat
 ## Studying — 2026-12-24
 
 78. **Size and habits of a class.** About 11 students to a class, one in six tired enough to put the head down, one in six typing with one finger, one in four with two: all guesses. How full are the classes and labs on an ordinary Monday, and is eating, sleeping or whispering in the library ever seen or allowed?
+
+## Block signed B inside — 2026-12-25
+
+79. **Rooms of the block signed B.** The Student Centre is at the badminton end on the courtyard side, the other labs follow the student map, and the plates LAB-05 (left) and LAB-03 (right) at the badminton door follow the owner's video. The map has a lab 5 in the basement of Block D too, so both exist in the game. Guessed: widths, the Admin Office behind the reception, CS LAB-1 in the corridor instead of its closed wing.
