@@ -142,6 +142,8 @@ export class PersonMotion {
     private readonly prayer?: () => Clip,
     /** May be changed at any time. */
     readonly style: Readonly<PersonStyle> = PLAIN_STYLE,
+    /** The clip of an act as this body plays it. */
+    private readonly fit: (act: Act) => Clip = (act) => act.clip,
   ) {
     this.idle = Math.floor(seed * 97) % IDLES.length;
     const clip = set.clips[IDLES[this.idle]!];
@@ -227,6 +229,11 @@ export class PersonMotion {
     return true;
   }
 
+  /** Seconds into the act that is seen. */
+  get actAt(): number {
+    return this.heldAt;
+  }
+
   /** Is this held thing in the hand now? */
   holds(spec: HeldSpec): boolean {
     return (
@@ -263,7 +270,7 @@ export class PersonMotion {
     }
     if (!on) {
       const begin = loop ? this.seed * duration : 0;
-      this.show(act.clip, false, time ?? begin, act);
+      this.show(this.fit(act), false, time ?? begin, act);
     } else if (time !== undefined) top.time = time - input.dt;
     return true;
   }

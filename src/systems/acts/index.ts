@@ -9,6 +9,7 @@ import { social } from './social';
 import { study } from './study';
 import type { ActContext, ActWish, Picker, Place } from './types';
 
+export { spreadOf, tableFinder } from './cafe';
 export { momentOf, yawTo } from './moment';
 export type { Moment } from './moment';
 export type { ActContext, ActWish, Neighbour, Picker, Place } from './types';

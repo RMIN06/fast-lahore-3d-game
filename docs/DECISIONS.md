@@ -390,3 +390,8 @@
 - **A save or a setting is never refused because it is newer.** `tidy` in `src/systems/save.ts` leaves out what this version does not know and puts the default where a value is unknown. Only a save without a place, an hour or a roll number, or one of a newer save version, is refused.
 - **The clock chosen during a story counts after it.** While a story holds the hour, `setLive` changes only the player's own clock in `heldTime`.
 - **Leaves are cut out of the rooms somebody can see**, also from outside through an open door, but only below the roof (`src/realism/leaves-out.ts`).
+
+## M16 tea and food in the cafe — 2026-12-24
+
+- **What stands on a cafe table belongs to the person who sits there** (`spreadOf` in `src/systems/acts/cafe.ts`), so an empty chair never has a plate. Clips are one-shots that begin and end in quiet sitting: cup and spoon are taken from their place and put back on it. `src/realism/people-fit.ts` bends the arms once per body, so that every person meets the same table and their own mouth.
+- **How far a meal is gets remembered** (a WeakMap per person), unlike a greeting, which two people work out from the clock: the day may run at any speed, and in real time a lunch lasts half an hour. Food goes to the mouth with the right hand.

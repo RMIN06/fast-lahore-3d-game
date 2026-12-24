@@ -86,6 +86,8 @@ export const SOUNDS = {
   // The tea counter
   cup: 'cup set down on its saucer',
   spoon: 'tea stirred',
+  sip: 'hot tea sipped',
+  blow: 'somebody blows on hot tea',
   plates: 'plates stacked',
   tray: 'steel tray or pan put down',
   'tea-pour': 'tea or milk poured in a thin stream',

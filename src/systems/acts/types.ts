@@ -42,6 +42,8 @@ export interface ActContext {
   seated: boolean;
   /** The real chair (or post behind a counter); without it people sit on a stool of their own. */
   chair?: Seat;
+  /** The cafe table before this chair: its middle and turn. */
+  table?: Seat;
   /** Waiting in the line of this counter. */
   queue?: 'cafe' | 'library';
   place: Place;

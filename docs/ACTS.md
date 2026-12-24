@@ -43,6 +43,8 @@ On the real bodies: `/src/dev/people/index.html?ids=student_m1,student_f4&act=so
 
 `from`/`until` are seconds of the clip; without them the thing is there all the time. `held` may be a list. `talk: true` moves the mouth. The pack is fetched when one of its acts is first wanted; until then, or if it fails, people go on as before.
 
+`hand: 'seat'` puts a thing on the table before the person instead (x right, y up from the floor, -z ahead); together with `from`/`until` it is taken up and put back. What lies there between the acts comes from `spreadOf` (`src/systems/acts/cafe.ts`). `touches: 'table'` or `'mouth'` bends the arms once per body, so that tall and short people meet the same table and their own mouth (`src/realism/people-fit.ts`). `sounds: [{ id: 'sip', at: 2.5 }]` is heard within 6 m (`noises.ts`).
+
 ## 3. A picker
 
 Asked four times a second for every drawn person who stands or sits still, in the order photo, social, cafe, study. The first answer counts; `undefined` leaves talk, phone or idling.
@@ -72,10 +74,14 @@ export const social: Picker = (ctx) => {
 'cafe.cup': () => paint(new CylinderGeometry(0.035, 0.03, 0.09, 12), '#e8e2d6'), // your own helper
 ```
 
-One geometry, metres, **y up**, with a `color` attribute (linear), under 800 triangles, the place where the hand closes at 0, 0, 0. In the hand: **y** to the side of the thumb (up, when holding a glass), **x** along the fingers, **z** out of the back of the right hand and out of the palm of the left. `at` (metres) and `turn` (degrees) correct it. Drawn up to 16 m from the player, 24 of a kind.
+One geometry, metres, **y up**, with a `color` attribute (linear), under 800 triangles, the place where the hand closes at 0, 0, 0. In the hand: **y** to the side of the thumb (up, when holding a glass), **x** along the fingers, **z** out of the back of the right hand and out of the palm of the left. `at` (metres) and `turn` (degrees) correct it. Drawn up to 15 m from the player, 24 of a kind, each a small mesh of its own (instances cost a third of the frames: see the comment in `src/realism/held/index.ts`).
 
 ## 5. Look and test
 
 In development `__acts` is in the browser's console: `names()`, `people()`, `nearest('sit')`, `force(id, { act, yaw, in: 1 })`, `release()`. In a browser test: `await forceAct(page, { act: 'cafe.sip' }, 'sit')` from `tests/helpers.ts`.
 
 For the movement itself: `PersonMotion` has `act` (seen now), `actEnded` and `style` (`src/realism/people-style.ts`: tempo, step, sway, arms, lean, stance, pace of sitting and praying; the feet are placed again, so they do not slide). `PersonRig.style` is the same object and may be changed at any time; `restyle(seed)` gives a body its own way of moving. During an act nobody leans on their own account, so hands still meet.
+
+For the movement itself: `PersonMotion` has `act` (seen now), `actEnded` and `style` (`tempo`, `stride`, `sway`; 1 is as recorded, `sway` is not used yet). `PersonRig.style` is the same object and may be changed at any time.
+
+**Known fault in the kit, kept on purpose:** positive curls in `finger_pose` of `art/clip_kit.py` bend the fingers backwards, away from the palm. Give it negative curls, as `art/acts_cafe.py` does. The kit itself stays as it is, because other packs are already built with it.
