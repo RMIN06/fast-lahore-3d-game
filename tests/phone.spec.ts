@@ -105,6 +105,11 @@ test('Games app: show the way, go now, and E to play', async ({ page }) => {
     await expect(phone.getByTestId(`open-${id}`)).toBeVisible();
   for (const name of ['At a place', 'In class'])
     await expect(phone.getByRole('region', { name })).toBeVisible();
+  // The buttons at the top go to a part of the long list.
+  await phone.getByTestId('jump-class').click();
+  await expect(
+    phone.getByRole('heading', { name: 'In class' }),
+  ).toBeInViewport();
 
   // Show the way: a card with the distance that gets shorter as one walks.
   await phone.getByTestId('go-futsal').click();

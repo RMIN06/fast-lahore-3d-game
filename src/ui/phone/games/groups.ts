@@ -3,10 +3,10 @@ import type { VenueRef } from '../../../minigames/schema';
 // Which heading of the Games app a game belongs under.
 
 export const GROUPS = [
-  { id: 'place', title: 'At a place' },
-  { id: 'class', title: 'In class' },
-  { id: 'around', title: 'Around campus' },
-  { id: 'mystery', title: 'Mystery' },
+  { id: 'mystery', title: 'Mystery', short: 'Mystery' },
+  { id: 'place', title: 'At a place', short: 'Places' },
+  { id: 'class', title: 'In class', short: 'Class' },
+  { id: 'around', title: 'Around campus', short: 'Campus' },
 ] as const;
 export type Group = (typeof GROUPS)[number]['id'];
 
