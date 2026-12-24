@@ -1246,7 +1246,21 @@
               "name": "Open seating",
               "kind": "open_seating",
               "confidence": "estimated",
-              "source": "student_map"
+              "source": "student_map",
+              "order": 0
+            },
+            {
+              "id": "D-G-OLDHALL",
+              "name": "Old Auditorium",
+              "kind": "auditorium",
+              "side": "back",
+              "half": "low",
+              "depth": 9.8,
+              "order": 1,
+              "seating": "wooden_chairs",
+              "confidence": "estimated",
+              "source": "owner description 2026-12-24",
+              "notes": "Owner: on the left before the exit to the Highway, with wooden chairs. Size, rows and look are guesses."
             }
           ],
           "connectors": [

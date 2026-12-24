@@ -1124,14 +1124,30 @@ export function generateInterior(
             );
           ways.push({ ...strip, v0: low, v1: high });
           doors.push([low + BAY_PIER, high - BAY_PIER]);
-          for (const v of [low, high])
-            if (v > strip.v0 && v < strip.v1)
-              walls.push(...wallAlongU(v, strip.u0, strip.u1, y0, y1));
         }
         spans.forEach(([v0, v1], i) => {
           const v = (v0 + v1) / 2;
           if (i > 0 && !cornered)
             walls.push(...wallAlongU(v0, strip.u0, strip.u1, y0, y1));
+          if (cornered) {
+            // Its door is in the side wall, on the way between the two rooms.
+            const high = back[i]!.half === 'high',
+              u = (strip.u0 + strip.u1) / 2,
+              line = high ? v0 : v1;
+            addRoom(
+              back[i]!,
+              { ...strip, v0, v1 },
+              { u, v: line },
+              { u: 0, v: high ? -1 : 1 },
+            );
+            rooms.at(-1)!.closed = true;
+            walls.push(
+              ...wallAlongU(line, strip.u0, strip.u1, y0, y1, [
+                [u - DOOR_WIDTH / 2, u + DOOR_WIDTH / 2],
+              ]),
+            );
+            return;
+          }
           doors.push([v - DOOR_WIDTH / 2, v + DOOR_WIDTH / 2]);
           addRoom(
             back[i]!,
