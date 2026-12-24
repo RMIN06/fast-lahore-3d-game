@@ -1360,7 +1360,13 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
             ...seat,
             from,
             until,
-            ...dryFor(`${time}-${npc.id}`, seat.position, npc.body === 'male'),
+            ...dryFor(
+              `${time}-${npc.id}`,
+              seat.position,
+              npc.body === 'male',
+              from,
+              until,
+            ),
           }
         );
       };
