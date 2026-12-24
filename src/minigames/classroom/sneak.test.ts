@@ -92,10 +92,13 @@ describe('Paratha Stack', () => {
 function play(mode: string, seed: number, reaction: number, careless = false) {
   const ctx = roomContext('C-1-CS1', seed);
   const game = new SneakGame(ctx, mode);
+  // Pressed at what the last picture showed.
+  let now = 0;
   const press = (code: string) => {
-    ctx.input.down(code);
-    ctx.input.up(code);
+    ctx.input.down(code, now);
+    ctx.input.up(code, now);
   };
+  ctx.input.frame(now, 0);
   let danger = 0,
     calm = 0,
     stats = { points: 0, stars: 0, caught: 0 };
@@ -117,6 +120,8 @@ function play(mode: string, seed: number, reaction: number, careless = false) {
       if (Math.abs(g.now.x - top.x) < EXACT * (i % 3 ? 1 : 2.4)) press('Space');
     } else if (phase === 'end') press('Digit2');
     else if (phase !== 'caught' && i % 5 === 0) press('Space');
+    now += DT * 1000;
+    ctx.input.frame(now, DT);
     game.update(DT);
   }
   stats = game.result()!.score as typeof stats;

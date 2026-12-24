@@ -263,9 +263,11 @@ export class Presentation implements Session {
     const { stage, ctx, beat, hall } = this;
     // Whoever takes a breath holds the next phrase back.
     if (!this.breath) this.mark += dt / beat.period;
-    const said = stage.space() || ctx.input.consume('primary');
-    if ((said && this.mark > 0) || this.mark > 1) {
-      const t = this.mark > 1 ? 'off' : timing(beat, this.mark);
+    const said = stage.strike();
+    // Where the mark was at the moment of the press.
+    const at = this.mark - (said && !this.breath ? said.ago / beat.period : 0);
+    if ((said && at > 0) || this.mark > 1) {
+      const t = said && at > 0 && at <= 1 ? timing(beat, at) : 'off';
       const won = speak(hall, t);
       const line = this.talkNow.slides[this.slide]!.say[this.phrase]!;
       if (t === 'off') {

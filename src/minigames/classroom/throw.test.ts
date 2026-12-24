@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { campusFixtures, campusFurniture } from '../../systems/fixtures';
 import { rng } from '../../systems/npc';
 import { venueOf } from '../venue';
+import { Robot } from '../sports/robot';
 import { PaperThrow, SHEETS } from './paperthrow';
 import { classroomOf } from './room';
 import { campus, layouts, roomContext } from './testing';
@@ -121,4 +122,47 @@ test('a game ends when the paper is used up and leaves nothing behind', () => {
   expect(score.hits).toBeLessThanOrEqual(SHEETS);
   game.dispose();
   expect(ctx.scene.children.length).toBe(0);
+});
+
+/** The first throw of a robot, and a second one pressed much too soon. */
+function throws(fps: number | readonly [number, number]) {
+  const robot = new Robot({ fps, reaction: 0 });
+  const game = new PaperThrow(
+    robot.context(roomContext('C-1-CS1', 5).venue, { seed: 5 }),
+    'khansi',
+  );
+  const out: number[][] = [];
+  robot.play(
+    game,
+    (r, g) => {
+      const [phase, , doing] = g.hud().classroom.state.split('|');
+      if (phase === 'intro' && r.now > 0.8)
+        r.once('go', 0, () => r.press(r.now, 'Space'));
+      if (phase !== 'play') return;
+      if (doing === 'write' && r.now > 2)
+        r.once('throw', 0, () => {
+          const yaw = r.player.yaw();
+          r.look(yaw - 0.1, 0.05);
+          const end = r.charge(r.now + 0.2, 0.6, 'Space');
+          // At once again, and the view moves on.
+          r.charge(end + 0.2, 0.7, 'Space');
+        });
+      for (const { flight } of g.flying.slice(out.length)) {
+        const { vx, vy, vz } = flight.first;
+        out.push([vx, vy, vz]);
+        r.look(r.player.yaw() + 0.3, 0.05);
+      }
+    },
+    9,
+  );
+  game.dispose();
+  return out;
+}
+test('power and aim are those of the moment you let go, on every laptop', () => {
+  const slow = throws(20);
+  expect(slow).toHaveLength(2); // the early press was kept
+  for (const fps of [30, 60, [20, 144]] as const) {
+    const other = throws(fps);
+    slow[0]!.forEach((v, i) => expect(other[0]![i]).toBeCloseTo(v, 5));
+  }
 });
