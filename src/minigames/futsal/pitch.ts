@@ -1,12 +1,14 @@
 import { Vector3 } from 'three';
+import south from '../../../data/details/south.json';
 import { FUTSAL_GOAL } from '../sports/courts';
-import { STEP } from '../sports/flight';
+import { BALLS, STEP } from '../sports/flight';
 import type { Flight } from '../sports/flight';
 import { netLook } from '../sports/look';
 import { catchBall } from '../sports/net';
 import type { Net, Sheet } from '../sports/net';
 import type { Stage } from '../sports/stage';
 import { clamp } from '../sports/stage';
+import type { Lines } from './lines';
 
 // The two goals of the futsal court as the ball feels them: posts, bars and
 // moving nets, plus the fence round the court.
@@ -27,6 +29,8 @@ const p = new Vector3();
 
 export class Pitch {
   readonly half: number;
+  /** The painted lines, up to their outer edges. */
+  readonly lines: Lines;
   readonly goals: Goal[] = [];
   /** The goal the ball is in: −1, +1 or 0. */
   inside: -1 | 0 | 1 = 0;
@@ -36,6 +40,14 @@ export class Pitch {
   constructor(readonly stage: Stage) {
     const { court, shop } = stage;
     this.half = court.length / 2;
+    const paint = south.futsal.line / 2;
+    this.lines = {
+      end: this.half + paint,
+      side: court.width / 2 + paint,
+      r: BALLS.futsal.radius,
+      post: SIDE,
+      bar: H,
+    };
     // The still nets of the campus make room for nets that move.
     stage.cut(
       'south',
@@ -155,6 +167,26 @@ export class Pitch {
       Math.abs(this.a) > this.half + 7 ||
       Math.abs(this.b) > this.stage.court.width / 2 + 7
     );
+  }
+
+  /** Moves a place that is nearer than `room` to the fence, or behind it, inside. */
+  keepInside(at: Vector3, room: number) {
+    const { edge, center } = this.stage.court;
+    for (let i = 0; i < edge.length; i += 1) {
+      const e = edge[i]!,
+        f = edge[(i + 1) % edge.length]!;
+      const l = Math.hypot(f[0] - e[0], f[1] - e[1]) || 1;
+      let nx = -(f[1] - e[1]) / l,
+        nz = (f[0] - e[0]) / l;
+      if ((center[0] - e[0]) * nx + (center[1] - e[1]) * nz < 0) {
+        nx = -nx;
+        nz = -nz;
+      }
+      const d = (at.x - e[0]) * nx + (at.z - e[1]) * nz;
+      if (d >= room) continue;
+      at.x += nx * (room - d);
+      at.z += nz * (room - d);
+    }
   }
 
   /** Fence only: for looking ahead. */

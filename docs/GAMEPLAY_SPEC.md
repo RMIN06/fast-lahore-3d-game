@@ -75,7 +75,7 @@ Each task: id, title, description, location anchor(s), time window, steps, compl
 - Campus explorer: visit named landmarks (no rewards, just a checklist in the phone).
 
 ## 7. Mini-games (all session-only scoring)
-- **Futsal / football** (futsal court): 3v3 or 5v5 vs NPCs, 5-minute halves; penalty shootout variant. Left mouse charge-kick, right mouse pass, Shift sprint. Rapier ball physics.
+- **Futsal / football** (futsal court): 3v3 or 5v5 vs NPCs, two halves of 2, 5 or 10 minutes (asked before the match), three levels; penalty shootout variant. A ball wholly over the line is a kick-in, a corner or a goal clearance. Hold and let go the left mouse to shoot at the mark, right mouse pass to the ringed friend, F tackle, E change player, Shift sprint.
 - **Cricket** (cricket ground): batting vs a bowling NPC; timing-based swing, 2 overs.
 - **Basketball** (court): free-throw and 60-second shootout.
 - **Badminton** (court): 1v1 vs NPC rally, simple timing/aim.

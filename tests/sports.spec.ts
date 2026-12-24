@@ -127,7 +127,7 @@ const SPORTS: Sport[] = [
     id: 'futsal',
     mode: 'quick',
     area: 'area:futsal',
-    limit: 300_000,
+    limit: 420_000,
     score: /^You \d+ – \d+ Them$/,
     result: /\d+–\d+/,
     turn: async (page, n) => {

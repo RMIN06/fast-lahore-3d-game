@@ -238,7 +238,7 @@ describe('every mini-game runs headless, ends, and leaves nothing behind', () =>
   };
 
   const runs: [string, string, number][] = [
-    ['futsal', 'quick', 120],
+    ['futsal', 'quick', 420], // a draw goes on to golden goal and penalties
     ['futsal', 'penalties', 120],
     ['cricket', 'batting', 180],
     ['basketball', 'freethrows', 120],

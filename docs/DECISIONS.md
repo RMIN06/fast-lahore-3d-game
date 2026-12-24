@@ -196,7 +196,7 @@
 - **Held-still games still step physics** (the player is stepped with no movement), because the physics world advances with the player controller.
 - **Games start from the phone (Games tab) at their venue.** Venues are data (`data/minigames.json`): the futsal court, the cricket ground, the basketball and badminton courts, the C block table-tennis room, the library, any CS lab (lab puzzle) and any classroom (quiz). Validation checks every venue.
 - **Simplifications** (kept honest in the HUD and docs):
-  - **Futsal:** has boards around the court instead of kick-ins. NPC players are steering agents (not navmesh or physics bodies), and the ball and goals are Rapier physics.
+  - **Futsal:** had boards around the court instead of kick-ins (until M17, see below). NPC players are steering agents (not navmesh or physics bodies), and the ball and goals are Rapier physics.
   - **Penalty shootout:** you shoot (mouse aim plus power) and keep goal for their kicks (A/D to dive). Saves are decided by the rules (keeper reach against aim), with the ball animating the result.
   - **Cricket:** you bat only, and the delivery follows a scripted path.
   - **Badminton and table tennis:** the shuttle and ball fly on scripted arcs between hit points, and the opponent's returns are seeded odds based on how hard your shot was.
@@ -436,3 +436,10 @@
 - **Women greet with recordings of women, men with those of men,** never the other way round. Teachers and staff mostly say the full salam, students and cafe staff the short one; the pitch changes by at most 3 % per woman (4 % for men).
 - **"Hello" is not a salam** (`hello` in the sheet): only a woman who is a student says it, only to a woman who is her friend, about half of them before their salam. The line on the screen says "Hello" then, and there is nothing to answer.
 - **No recording is heard again within 15 s of its end** (`REPEAT`), also when another voice was in between. Whoever would repeat it greets with the text.
+## M17 futsal with lines and a clock — 2026-12-25
+
+- **The painted line decides, not the fence** (`src/minigames/futsal/lines.ts`). The ball is out when all of it is over the line, on the ground or in the air, checked at every step of the ball (1/240 s), so the frame rate does not matter. The fence behind the line only stops it.
+- **A restart is walked to.** The nearest player of the side fetches the ball and puts it down; then four seconds count. After them the other side has it. The others stay 3 m away.
+- **A shot on its way counts after the whistle**; a drawn match goes on with a golden goal and then the penalties.
+- **What the computer players think is pure code** (`think.ts`): places, passing lanes and the chance of a shot, looked at about three times a second. Levels change speed, reaction and aim, never the rules.
+- **The aim mark is the target of the kick**: `strike` solves the launch that brings the ball there.

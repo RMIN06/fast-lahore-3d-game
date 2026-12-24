@@ -4,6 +4,7 @@ import type { BoardHud, MiniGameHud as Hud } from '../minigames/types';
 import { WORLD_GAMES } from '../minigames/schema';
 import { useMiniGameStore } from '../state/minigame-store';
 import { useTaskStore } from '../state/task-store';
+import { MatchBoard } from './MatchBoard';
 import './minigame-hud.css';
 
 const ClassHud = lazy(() => import('./ClassHud'));
@@ -67,6 +68,7 @@ function GameHud() {
         aria-label="Mini-game"
         data-testid="minigame-hud"
       >
+        {hud?.match && <MatchBoard match={hud.match} />}
         <h2>{active.title}</h2>
         <strong data-testid="mg-score">{hud?.score ?? ''}</strong>
         <p data-testid="mg-status">{hud?.status ?? 'Starting…'}</p>
