@@ -53,6 +53,19 @@ interface Mate {
 
 const flat = new Vector3();
 
+/** An invented classmate, the same one on the same seat every time. */
+export function mateLook({ id: seat }: Pick<Seat, 'id'>) {
+  const id = `class:${seat}`;
+  return npcLook({
+    id,
+    archetype: 'student',
+    body: hash(id) % 5 < 2 ? 'female' : 'male',
+    spawn: [0, 0, 0],
+    spawnAt: 0,
+    activities: [],
+  });
+}
+
 export class ClassStage {
   readonly room: Classroom;
   /** The room's frame: x right, y up, z away from the board. */
@@ -206,12 +219,7 @@ export class ClassStage {
   fill(seats: readonly Seat[]) {
     if (typeof document === 'undefined') return;
     seats.forEach((seat, i) => {
-      const id = `class:${seat.id}`;
-      const { body, look } = npcLook({
-        id,
-        archetype: 'student',
-        body: hash(id) % 5 < 2 ? 'female' : 'male',
-      } as Parameters<typeof npcLook>[0]);
+      const { body, look } = mateLook(seat);
       const rig = new CharacterRig(body, look);
       rig.group.name = `classmate:${i}`;
       rig.group.position.set(seat.x, 0, seat.z);

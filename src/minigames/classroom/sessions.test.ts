@@ -11,6 +11,7 @@ import {
   timing,
 } from './presentation-rules';
 import { HONESTY } from './quiz-rules';
+import { mateLook } from './stage';
 import { SurpriseQuiz } from './surprise';
 import { TOPICS } from './talks';
 import { roomContext } from './testing';
@@ -187,4 +188,13 @@ describe('attendance rush', () => {
       expect(play(seed, 1.2).present).toBe(0);
     }
   });
+});
+
+test('a class of women and men can be dressed, always in the same way', () => {
+  const ids = Array.from({ length: 40 }, (_, i) => ({ id: `seat:${i}` }));
+  const looks = ids.map(mateLook);
+  expect(new Set(looks.map((l) => l.body))).toEqual(
+    new Set(['male', 'female']),
+  );
+  expect(looks).toEqual(ids.map(mateLook));
 });
