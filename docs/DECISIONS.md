@@ -347,6 +347,13 @@
 - **Prayer times are left free.** `src/systems/prayer-times.ts` holds both rules: `atJummah` (Fridays 12:45 to 14:00, while the gate to the Masjid is open: no offer, no invitation of a friend, no lunch talk) and `AFTER_MAGHRIB` (evening scenes of the stories wait until 25 minutes after sunset). Every offer goes through `invite-store.ts`, so new ones keep to it by themselves.
 - **Men and women pray on their own mats.** `matFor` in `npc-prayer.ts` decides whose mat it is, for the students and for the player; `prayer-notice.ts` names the nearest right place. Walking past stays possible. No game or story text has men and women touching.
 
+## M16 how people move and pray — 2026-12-24
+
+- **The prayer is still computed per body** (`src/realism/people-prayer.ts`), now with all its parts: raising the hands, a level back in the bow, forehead and nose both on the mat (the lean of the head is solved from the face of each body), sitting on the left foot laid flat with the right one on its toes, the finger, the greeting to both sides. How far thick legs fold is measured from the body. A group shares one clock: everybody begins each movement together, `pace` stretches only how long a body takes for it, at the cost of the wait after it. Whoever comes late raises the hands alone and falls in at the next standing.
+- **Everybody moves in their own style** (`src/realism/people-style.ts`): weight, height, age and the person's own seed give pace, step length, swing of arms and hips, lean, stance, and the time for sitting down, getting up and praying. It is worked out from the recorded clips, so nothing more is loaded. The legs are placed again after each change, so feet do not slide, and the ground covered per cycle follows the step.
+- **A style never touches an act's hands, a kick, a stroke or a jump**: two people still meet in a handshake and the sports keep their timing.
+- **How fast somebody walks belongs to the crowd** (`brisk` in `src/systems/npc-sim.ts`), set once they are drawn; who would come too late still hurries.
+
 ## M16 livelier people: the base — 2026-12-24
 
 - **An act is one clip that somebody performs on the spot** (docs/ACTS.md). Four packs (`social`, `cafe`, `study`, `photo`) each have their own files for clips, acts, pickers and things in the hand. A pack is fetched when it is first wanted, never by the title page.

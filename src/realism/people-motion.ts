@@ -2,8 +2,20 @@ import { actFor } from './acts';
 import type { Act, ActName, HeldSpec } from './acts';
 import { mixClip } from './people-clips';
 import type { Clip, ClipName, ClipSet, PoseBuffer } from './people-clips';
-import { isUpright, maySit, prayerFrame, waitingFrame } from './people-prayer';
+import {
+  isFolded,
+  isUpright,
+  joiningFrame,
+  maySit,
+  prayerFrame,
+  waitingFrame,
+} from './people-prayer';
+import { applyStyle, PLAIN_STYLE } from './people-style';
+import type { PersonStyle } from './people-style';
 import type { AnimState } from '../systems/character';
+
+export { PLAIN_STYLE };
+export type { PersonStyle };
 
 // Which clip plays when, with smooth cross-fades. Gaits advance by the distance
 // really covered, so a planted foot stays where it is at any speed. Pure logic,
@@ -33,21 +45,6 @@ export interface MotionInput {
   actTime?: number | undefined;
 }
 
-/** How one person moves, compared with everybody else: 1 is as recorded. */
-export interface PersonStyle {
-  /** Pace of everything that is not a step. */
-  tempo: number;
-  /** Length of a step. The legs swing as recorded, so feet slide outside 0.92 to 1.08. */
-  stride: number;
-  /** Swing of hips and shoulders; kept here for the pose, not used yet. */
-  sway: number;
-}
-export const PLAIN_STYLE: Readonly<PersonStyle> = {
-  tempo: 1,
-  stride: 1,
-  sway: 1,
-};
-
 const FADE: Partial<Record<Clip['name'], number>> = {
   JumpAir: 0.12,
   JumpLand: 0.08,
@@ -69,6 +66,18 @@ const PRAYER_JUMP = 1.5;
 const ACT_AGAIN = 0.25;
 /** Nobody drops what they do faster than this, also at the first step (s). */
 const FADE_ACT = 0.3;
+/** Clips in which the feet are not planted side by side: the style leaves them alone. */
+const FREE_FEET: ReadonlySet<Clip['name']> = new Set([
+  'SitIdle',
+  'SitTalk',
+  'SitDown',
+  'StandUp',
+  'JumpAir',
+  'JumpLand',
+  'Kick',
+  'Swing',
+  'Pray',
+]);
 const NOTHING: readonly HeldSpec[] = [];
 const IDLES: readonly ClipName[] = ['Idle', 'IdleShift', 'Idle', 'IdleLook'];
 const LAYERS = 4;
@@ -97,6 +106,8 @@ export class PersonMotion {
   phase = FIRST_STEP;
   /** How much of the current picture is the phone clip (the phone is shown with it). */
   phone = 0;
+  /** Lean towards somebody shorter who is looked at (radians). */
+  bend = 0;
   /** The act that is mostly seen now. */
   act: ActName | undefined;
   /** What it puts into the hands; ask `holds` whether it is there at this moment. */
@@ -115,6 +126,8 @@ export class PersonMotion {
   private air = 0;
   /** In step with the group; someone late waits, standing, for its next round. */
   private joined = false;
+  /** Seconds since they came too late, for raising the hands by themselves. */
+  private late = 0;
   private prayed = 0;
   /** Seconds since someone early sat down on the mat; nothing while standing. */
   private rested: number | undefined;
@@ -183,24 +196,34 @@ export class PersonMotion {
     if (!clip) return false;
     // Nobody moves at exactly the same moment as the others.
     const prayed = (input.prayed ?? 0) - this.seed * 0.5;
-    let frame = prayerFrame(prayed, input.prayer ?? 0);
+    const pace = this.style.praying;
+    let frame = prayerFrame(prayed, input.prayer ?? 0, pace);
     const jumped = Math.abs(prayed - this.prayed - input.dt) > PRAYER_JUMP;
     this.prayed = prayed;
     const on = this.clip === 'Pray';
     if (!on || (jumped && this.joined)) {
-      this.joined = !this.started || isUpright(frame);
+      // Whoever comes while the others already stand with folded hands raises
+      // the hands as well, before falling in.
+      this.joined =
+        !this.started || (isUpright(frame) && (on || !isFolded(frame)));
+      this.late = 0;
       this.show(clip, false, 0);
-    } else if (isUpright(frame)) this.joined = true;
+    } else if (!this.joined) {
+      this.late += input.dt;
+      this.joined = isFolded(frame) && isFolded(joiningFrame(this.late));
+    }
     if (prayed < 0) {
       // Already sitting when first seen, or down once the hands are folded.
       if (!on)
         this.rested = maySit(-prayed) ? (this.started ? -1.2 : 60) : undefined;
       if (this.rested !== undefined) {
         this.rested += input.dt;
-        frame = waitingFrame(this.rested, -prayed);
+        frame = waitingFrame(this.rested, -prayed, pace);
       }
     } else this.rested = undefined;
-    this.layers[this.count - 1]!.time = this.joined ? frame : 0;
+    this.layers[this.count - 1]!.time = this.joined
+      ? frame
+      : joiningFrame(this.late);
     return true;
   }
 
@@ -365,7 +388,7 @@ export class PersonMotion {
       // A prayer follows the clock of its group, not its own.
       if (layer.clip.name !== 'Pray')
         layer.time +=
-          layer.act && input.actTime !== undefined ? dt : dt * this.style.tempo;
+          layer.act && input.actTime !== undefined ? dt : dt * this.rate(layer);
       if (i > 0 || layer.weight < 1)
         layer.weight = Math.min(1, layer.weight + dt / layer.fade);
       if (layer.weight >= 1) lowest = i;
@@ -390,6 +413,14 @@ export class PersonMotion {
     }
     this.phase += distance / this.stride();
     this.phase -= Math.floor(this.phase);
+  }
+
+  /** How fast a clip runs for this person; jumps and strokes belong to the games. */
+  private rate({ clip, act }: Layer): number {
+    const { tempo, sitting } = this.style;
+    if (act) return tempo;
+    if (clip.name === 'SitDown' || clip.name === 'StandUp') return 1 / sitting;
+    return FREE_FEET.has(clip.name) && !clip.loop ? 1 : tempo;
   }
 
   /** Share of jog and run in the current gait. */
@@ -418,9 +449,21 @@ export class PersonMotion {
 
   /** Write the current pose. */
   pose(out: PoseBuffer): void {
+    // How much of the picture stands or walks, walks, and is not an act.
+    let stands = 0;
+    let walks = 0;
+    let free = 0;
     for (let i = 0; i < this.count; i += 1) {
       const layer = this.layers[i]!;
       const k = i === 0 ? 1 : smooth(layer.weight);
+      const { gait, act, clip } = layer;
+      const planted = act
+        ? act.spec.posture === 'stand'
+        : gait || !FREE_FEET.has(clip.name);
+      stands += ((planted ? 1 : 0) - stands) * k;
+      walks += ((gait ? 1 : 0) - walks) * k;
+      // The hands of an act meet things and people: no lean of one's own there.
+      free += ((planted && !act ? 1 : 0) - free) * k;
       if (!layer.gait) {
         mixClip(out, layer.clip, layer.time, k);
         continue;
@@ -439,5 +482,6 @@ export class PersonMotion {
         mixClip(out, Run, this.phase * Run.duration, k * run);
       }
     }
+    applyStyle(out, this.set, this.style, stands, walks, free, this.bend);
   }
 }

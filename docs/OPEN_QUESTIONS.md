@@ -140,3 +140,15 @@ Items 1, 2 and 28–30 are now answered by imagery: orientation is a 180° rotat
 76. **The story of the first batch.** Zaryab, Areej, Junaid, Sehrish, the suspects and the helpers are invented. Is the university fine with an invented first batch, and should the story name FAST at all (see #56)?
 
 77. **Breaker boxes in Campus after dark.** The four grey boxes near blocks A, C, D and the library exist only while the game runs. Their places are invented (`night.breakers` in `data/world-games.json`, `"confidence": "placeholder"`), as is the guard's name. Is there a real electricity room or box that should be used?
+
+## Praying people — 2026-12-24
+
+78. **Points of the prayer on which practice differs.** The figures show one common form; nothing here is a ruling. Please have somebody who knows look at these:
+    - _Raising the hands:_ only at the beginning, men to the ears, women to the shoulders. Some also raise them before and after bowing.
+    - _Folded hands:_ men a little above the navel, women on the chest, the right hand over the left. Some hold them below the navel or on the chest, some leave them at the sides.
+    - _Women:_ as before in the game they keep the arms closer and bow a little less deep (about 72° instead of 83°). They sit like the men, on the left foot with the right one upright; many are taught to sit with both feet out to the right, others make no difference at all.
+    - _Prostration:_ the knees go down before the hands. Some put the hands down first. Men's elbows stay up but close to the body, because the mats of a row lie close together.
+    - _The finger:_ raised for a few seconds in the last sitting and laid down again. Some keep it up until the greeting, some move it.
+    - _Last sitting:_ on the left foot, also at the end; some sit on the floor there.
+    - _Greeting:_ the head turns to the right, then to the left. Some turn only once.
+    - Two cycles are shown for every prayer (one on a fast day), not the real number.

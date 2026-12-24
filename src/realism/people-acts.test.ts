@@ -29,7 +29,7 @@ import {
 } from './people-clips';
 import type { ClipSet } from './people-clips';
 import { installStandIns, realClips, standIn } from './people-fixture';
-import { PersonMotion } from './people-motion';
+import { PersonMotion, PLAIN_STYLE } from './people-motion';
 import type { MotionInput } from './people-motion';
 import { EXAMPLE_ACTS } from '../../tests/fixtures/acts-example';
 
@@ -281,6 +281,7 @@ describe('performing', () => {
 
   test('a style changes pace and stride, and the plain one nothing', () => {
     const slow = new PersonMotion(clips, 1, 0.3, undefined, {
+      ...PLAIN_STYLE,
       tempo: 0.5,
       stride: 0.95,
       sway: 1,
