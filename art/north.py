@@ -321,6 +321,29 @@ def flat_up(mat, pts, y, uv=None):
     add(mat, [(x, -z, y) for x, z in pts], [tuple(range(len(pts)))], uv=uv)
 
 
+def outside(pts, hole):
+    """What is left of a convex polygon outside a convex hole, in convex pieces."""
+    left, mid = [Vector(p) for p in pts], sum((Vector(p) for p in hole), Vector((0, 0))) / len(hole)
+    for a, b in zip(hole, hole[1:] + hole[:1]):
+        a, d = Vector(a), Vector(b) - Vector(a)
+        s = 1 if d.cross(mid - a) > 0 else -1
+
+        def side(keep):
+            out = []
+            for p, q in zip(left, left[1:] + left[:1]):
+                h, k = keep * s * d.cross(p - a), keep * s * d.cross(q - a)
+                if h >= 0:
+                    out.append(p)
+                if h * k < 0:
+                    out.append(p.lerp(q, h / (h - k)))
+            return out
+        rest, left = side(-1), side(1)
+        if len(rest) > 2:
+            yield rest
+        if len(left) < 3:
+            return
+
+
 def upright(mat, a, b, y0, y1, out):
     """Vertical face from a to b that looks towards campus direction `out`."""
     if (b[0] - a[0]) * -out[1] - -(b[1] - a[1]) * out[0] > 0:
@@ -348,7 +371,9 @@ for r in WW["runs"]:
 for e in WW["soil"]:  # trodden earth and fallen leaves under the trees behind the walkway
     zs = [e["z"][0] + (e["z"][1] - e["z"][0]) * i / 8 for i in range(9)]
     for za, zb in zip(zs, zs[1:]):
-        flat_up("soil", [beside(e["side"], z, o)[0] for z, o in ((za, e["out"][0]), (zb, e["out"][0]), (zb, e["out"][1]), (za, e["out"][1]))], 0.045)
+        strip_ = [beside(e["side"], z, o)[0] for z, o in ((za, e["out"][0]), (zb, e["out"][0]), (zb, e["out"][1]), (za, e["out"][1]))]
+        for piece in outside(strip_, details("extras")["gym"]["soil_hole"]):  # the steps down to the gym stay open
+            flat_up("soil", piece, 0.045)
 
 
 def stations(e):
@@ -1349,6 +1374,7 @@ def off_way(p):
 
 
 cut = [p for p in plants if any((Vector((p["x"], p["z"])) - h).length < r for h, r in SWEEP) or off_way(Vector((p["x"], p["z"]))) < MW["clear"]]
+cut += [p for p in plants if p not in cut and inside((p["x"], p["z"]), details("extras")["gym"]["clear"])]  # nor on the way to the gym
 plants = [p for p in plants if p not in cut]
 print("SWING cleared", [(p["kind"], p["x"], p["z"]) for p in cut])
 
@@ -1358,6 +1384,8 @@ for f in FOOT:  # nothing under the blocks: basements and stairs stay open
 for p in json.loads((ROOT / "public/world/courtyard.json").read_text(encoding="utf-8"))["pools"]:  # the courtyard pool is below ground
     ground(None, [tuple(q) for q in p["polygon"]])
 ground(None, [tuple(q) for q in details("south")["car_ramp"]["soil_hole"]])  # so is the car ramp of block F (art/south.py)
+GYM = details("extras")["gym"]
+ground(None, [tuple(q) for q in GYM["soil_hole"]])  # and the steps down to the faculty gym (art/extras.py)
 lay_ground()
 paint_mesh()
 count = {}
