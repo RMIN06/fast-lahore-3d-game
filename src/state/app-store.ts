@@ -93,6 +93,7 @@ interface AppState {
 
 const snapshotSave = (profile: Profile, settings: Settings): SaveGame => {
   const player = usePlayerStore.getState();
+  const { day, minutes } = heldTime.current ?? gameClock;
   return {
     version: 2,
     profile,
@@ -102,10 +103,7 @@ const snapshotSave = (profile: Profile, settings: Settings): SaveGame => {
       z: player.position[2],
       yaw: player.yaw,
     },
-    time: heldTime.current ?? {
-      day: gameClock.day,
-      minutes: gameClock.minutes,
-    },
+    time: { day, minutes },
     settings,
     savedAt: new Date().toISOString(),
   };

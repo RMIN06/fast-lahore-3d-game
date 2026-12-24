@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { stripNotes } from '../../../scripts/strip-notes';
 import { afterEach, describe, expect, test } from 'vitest';
-import { gameClock, heldTime } from '../../state/clock-store';
+import { gameClock, heldTime, useClockStore } from '../../state/clock-store';
 import {
   heldWeather,
   weatherLook,
@@ -78,6 +78,22 @@ describe('the hour of a story', () => {
     expect(after).toEqual(before);
     expect(heldTime.current).toBeUndefined();
     expect(heldWeather.current).toBeUndefined();
+  });
+
+  test('a clock chosen during a story waits for its end, and stays', () => {
+    const { setLive } = useClockStore.getState();
+    for (const live of [true, false]) {
+      gameClock.setLive(!live);
+      time.hold(3, 20 * 60);
+      setLive(live);
+      // The story keeps its hour and its pace.
+      expect(Math.floor(gameClock.minutes)).toBe(20 * 60);
+      expect(gameClock.live).toBe(true);
+      time.hold(4, 9 * 60);
+      time.release();
+      expect(gameClock.live).toBe(live);
+      expect(gameClock.paused).toBe(false);
+    }
   });
 });
 
