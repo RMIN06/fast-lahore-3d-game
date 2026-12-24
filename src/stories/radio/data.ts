@@ -3,7 +3,7 @@ import json from '../../../data/stories/radio.json';
 import { personSchema, placeSchema } from '../kit/schema';
 
 const text = z.string().min(1);
-const piece = z.enum(['chai', 'eve', 'rickshaw', 'lullaby', 'stairs']);
+const choice = z.enum(['canteen', 'rain', 'birds', 'stairs', 'rickshaw']);
 const answers = z
   .array(
     z.strictObject({
@@ -30,7 +30,7 @@ export const radioSchema = z.strictObject({
     producer: personSchema,
     listeners: z.array(personSchema).length(4),
   }),
-  pieces: z.array(z.strictObject({ id: piece, about: text })).length(5),
+  breaks: z.array(z.strictObject({ id: choice, about: text })).length(5),
   intro: z.array(text).min(2),
   hello: z.strictObject({ text, options: answers }),
   requests: z
@@ -38,8 +38,8 @@ export const radioSchema = z.strictObject({
       z.strictObject({
         from: text,
         text,
-        love: z.array(piece).min(1),
-        like: z.array(piece).min(1),
+        love: z.array(choice).min(1),
+        like: z.array(choice).min(1),
       }),
     )
     .min(4),

@@ -11,7 +11,7 @@ from mathutils import Matrix, Quaternion, Vector
 
 ART = pathlib.Path(__file__).resolve().parent
 REPO = ART.parent
-SRC = pathlib.Path(os.environ.get("ASSETS_SRC", REPO.parent / "assets-src"))
+SRC = pathlib.Path(os.environ.get("ASSETS_SRC") or next((p / "assets-src" for p in REPO.parents if (p / "assets-src").is_dir()), REPO.parent / "assets-src"))
 MH = SRC / "mh"
 OUT = REPO / "public/world/people"
 REST = ART / "people_rest.json"  # canonical limb directions, written by people_clips.py

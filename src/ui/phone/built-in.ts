@@ -22,7 +22,7 @@ export const parentOf = (
 export const startsAfresh = (app: string | undefined): boolean =>
   BUILT_IN.some((b) => b.id === app);
 
-/** While one of these is open there is no music and no message sound. */
+/** While one of these is open there is no duff and no message sound. */
 export const FAITH_APPS: readonly string[] = [
   'quran',
   'prayer',

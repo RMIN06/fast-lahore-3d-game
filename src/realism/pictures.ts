@@ -1,25 +1,54 @@
-import {
-  NoColorSpace,
-  RepeatWrapping,
-  SRGBColorSpace,
-  Texture,
-  TextureLoader,
-} from 'three';
+import { NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
 import type { WebGLRenderer } from 'three';
 import { breathe } from '../systems/slices';
-import { fileUrl } from '../world/packed';
+import { fetched, hasArrived } from '../world/downloads';
 import { upload } from './prepare';
 
-// Surface pictures. Colours belong to the first sight of the campus; bumps and
-// gloss are two thirds as much data again and may follow a moment later.
+// Surface pictures. Every colour has a small first version (scripts/build-small-pictures.py):
+// the campus opens with those, a quarter of the bytes. The full pictures, bumps and gloss
+// follow and take their place one at a time.
 
-const loader = new TextureLoader();
+/** Something finer that may follow a moment after the first sight. */
+export interface Detail {
+  files: readonly string[];
+  /** Puts it to use. `rest` gives the pause (ms) that keeps play smooth between pieces of work. */
+  use: (
+    gl: WebGLRenderer,
+    data: ArrayBuffer[],
+    rest: () => number,
+  ) => Promise<void>;
+}
+
 const known = new Map<string, Texture>();
-const colours: Promise<unknown>[] = [];
-const details: { texture: Texture; url: string }[] = [];
+const first: Promise<unknown>[] = [];
+const details: Detail[] = [];
 
 /** What stands in until the picture is there: a flat surface, rather rough and not metal. */
-const FLAT = { n: [128, 128, 255, 255], m: [255, 215, 0, 255] } as const;
+const FLAT = {
+  c: [128, 128, 128, 255],
+  n: [128, 128, 255, 255],
+  m: [255, 215, 0, 255],
+} as const;
+
+/** The picture in a file's bytes. It stays readable at its address for a later graphics context. */
+const imageOf = (data: ArrayBuffer): Promise<HTMLImageElement> =>
+  new Promise((done, failed) => {
+    const image = new Image();
+    image.onload = () => done(image);
+    image.onerror = () => failed(new Error('not a picture'));
+    image.src = URL.createObjectURL(new Blob([data], { type: 'image/webp' }));
+  });
+
+/** Adds something for `loadDetails`, which the first sight does not wait for. */
+export const addDetail = (detail: Detail): void => void details.push(detail);
+
+/** The small first version of a colour picture. */
+export const smallFile = (name: string) => `world/tex/small/${name}.webp`;
+
+/** One shared picture from public/world/tex by its file name: small first, then in full. */
+export function colourPicture(name: string, aniso: number): Texture {
+  return known.get(name) ?? make(name, 'c', aniso);
+}
 
 /** One shared picture from public/world/tex: colour, bumps (normals) or gloss (occlusion, roughness, metal). */
 export function picture(
@@ -27,57 +56,92 @@ export function picture(
   kind: 'c' | 'n' | 'm',
   aniso: number,
 ): Texture {
-  const url = fileUrl(`world/tex/${name}-${kind}.webp`);
-  let t = known.get(url);
-  if (t) return t;
-  if (kind === 'c')
-    colours.push(
-      new Promise((done) => {
-        t = loader.load(url, done, undefined, done);
-      }),
-    );
-  else {
-    t = new Texture(new ImageData(new Uint8ClampedArray(FLAT[kind]), 1, 1));
-    t.needsUpdate = true;
-    details.push({ texture: t, url });
-  }
-  t!.wrapS = t!.wrapT = RepeatWrapping;
-  t!.anisotropy = aniso;
-  t!.colorSpace = kind === 'c' ? SRGBColorSpace : NoColorSpace;
-  known.set(url, t!);
-  return t!;
+  const file = `${name}-${kind}`;
+  const t = known.get(file) ?? make(file, kind, aniso);
+  t.colorSpace = kind === 'c' ? SRGBColorSpace : NoColorSpace;
+  return t;
 }
 
-/** All colours asked for so far have arrived (or failed: the game starts without them). */
-export const coloursReady = (): Promise<unknown> => Promise.all(colours);
+function make(name: string, kind: 'c' | 'n' | 'm', aniso: number): Texture {
+  const t = new Texture(new ImageData(new Uint8ClampedArray(FLAT[kind]), 1, 1));
+  t.needsUpdate = true;
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.anisotropy = aniso;
+  known.set(name, t);
+  let full = false;
+  if (kind === 'c')
+    first.push(
+      fetched(smallFile(name))
+        .then(imageOf)
+        .then((image) => {
+          if (full) return;
+          t.dispose(); // the stand-in has another size
+          t.image = image;
+          t.needsUpdate = true;
+        })
+        .catch(() => undefined), // the full one follows anyway
+    );
+  addDetail({
+    files: [`world/tex/${name}.webp`],
+    use: async (gl, [data]) => {
+      const image = await imageOf(data!);
+      full = true;
+      await upload(gl, t, image);
+    },
+  });
+  return t;
+}
+
+/** All first pictures asked for so far have arrived (or failed: the game starts without them). */
+export const coloursReady = (): Promise<unknown> => Promise.all(first);
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
+/** The browser hands out stored files within this time (ms); a slower one is still on the line. */
+const PATIENCE = 400;
+
 /**
- * Loads the bumps and gloss and puts them on the graphics chip one at a time.
- * `rest` is the pause after each (ms): during play it keeps the picture smooth.
+ * Loads what is finer and puts it to use, one at a time. `rest` is the pause after each
+ * (ms): during play it keeps the picture smooth. Call it again after new things joined.
+ * `kept` resolves when all that needs no waiting is in place, `all` at the end.
  */
-export async function loadDetails(
+export function loadDetails(
   gl: WebGLRenderer,
   rest: () => number = () => 0,
-): Promise<void> {
-  const waiting = details.splice(0).map(({ texture, url }) => {
-    const image = new Image();
-    const ready = new Promise<boolean>((done) => {
-      image.onload = () => done(true);
-      image.onerror = () => done(false);
-    });
-    image.src = url;
-    return { texture, image, ready };
+): { kept: Promise<void>; all: Promise<void> } {
+  const waiting = details.splice(0).map((detail) => {
+    const data = Promise.all(detail.files.map(fetched));
+    data.catch(() => undefined);
+    return { ...detail, data };
   });
-  const work = async (first: boolean) => {
-    for (let next = waiting.shift(); next; next = waiting.shift()) {
-      const { texture, image, ready } = next;
-      if (await ready) await upload(gl, texture, image); // else it stays flat
-      if (!rest()) await breathe();
-      else if (first) await pause(rest());
-      else return; // during play one at a time is enough
+  let seen!: () => void;
+  const kept = new Promise<void>((done) => (seen = done));
+  const work = async () => {
+    // Those that are here first, then in the order in which they come.
+    while (waiting.length) {
+      let i = waiting.findIndex((d) => d.files.every(hasArrived));
+      if (i < 0) {
+        const late = setTimeout(seen, PATIENCE);
+        i = await Promise.race(
+          waiting.map(({ data }, n) =>
+            data.then(
+              () => n,
+              () => n,
+            ),
+          ),
+        );
+        clearTimeout(late);
+      }
+      const [next] = waiting.splice(i, 1);
+      try {
+        await next!.use(gl, await next!.data, rest);
+      } catch {
+        // It stays as it is: small, or flat.
+      }
+      if (rest()) await pause(rest());
+      else await breathe();
     }
+    seen();
   };
-  await Promise.all([work(true), work(false), work(false)]);
+  return { kept, all: work() };
 }

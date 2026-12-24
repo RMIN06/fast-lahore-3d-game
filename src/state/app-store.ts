@@ -3,6 +3,7 @@ import {
   DEFAULT_SETTINGS,
   deleteSave,
   readSave,
+  readSettings,
   writeSave,
 } from '../systems/save';
 import type {
@@ -60,7 +61,7 @@ const hasStoredSettings = () => {
 const loadSettings = (): Settings => {
   try {
     const text = browserStorage()?.getItem(SETTINGS_KEY);
-    if (text) return { ...DEFAULT_SETTINGS, ...JSON.parse(text) };
+    if (text) return readSettings(JSON.parse(text));
   } catch {
     // Fall back to defaults on unreadable settings.
   }
@@ -93,6 +94,7 @@ interface AppState {
 
 const snapshotSave = (profile: Profile, settings: Settings): SaveGame => {
   const player = usePlayerStore.getState();
+  const { day, minutes } = heldTime.current ?? gameClock;
   return {
     version: 2,
     profile,
@@ -102,10 +104,7 @@ const snapshotSave = (profile: Profile, settings: Settings): SaveGame => {
       z: player.position[2],
       yaw: player.yaw,
     },
-    time: heldTime.current ?? {
-      day: gameClock.day,
-      minutes: gameClock.minutes,
-    },
+    time: { day, minutes },
     settings,
     savedAt: new Date().toISOString(),
   };

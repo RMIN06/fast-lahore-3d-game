@@ -90,6 +90,11 @@ export class AttendanceRush implements Session {
       .profile?.displayName?.trim()
       .split(/\s+/)[0];
     this.me = name ? name.slice(0, 14) : 'You';
+    // First, so that nothing is left in the campus when it fails.
+    if (!this.choose())
+      throw new Error(
+        'the walking map is not ready yet. Try again in a moment.',
+      );
     if (mode === 'arrows') {
       const v = new Shape();
       v.moveTo(-0.3, -0.12);
@@ -115,12 +120,14 @@ export class AttendanceRush implements Session {
       this.arrows.visible = false;
       ctx.scene.add(this.arrows);
     }
-    this.choose();
     globalThis.document?.documentElement.classList.add('playing-rush');
   }
 
-  /** A classroom that is a good run away from here. */
-  private choose() {
+  /**
+   * A classroom that is a good run away from here. False without a way: the walking
+   * map is away for a moment while the people of the campus are made again.
+   */
+  private choose(): boolean {
     const { ctx } = this;
     const { route } = walkMap;
     const layouts = interiorLayouts(loadedCampus.campus);
@@ -136,18 +143,16 @@ export class AttendanceRush implements Session {
       })!;
       const to: Vec3 = [venue.center[0], venue.y, venue.center[1]];
       const path = route?.(from, to);
-      if (!path) continue;
+      if (!path || path.length < 2) continue;
       const d = lengthOf(path);
       const off = d < NEAR ? NEAR - d : d > FAR ? d - FAR : 0;
       if (!best || off < best.off) best = { venue, path, off };
     }
-    if (!best)
-      throw new Error(
-        'the walking map is not ready yet. Try again in a moment.',
-      );
+    if (!best) return false;
     this.room = best.venue;
     this.path = best.path;
     this.distance = lengthOf(best.path);
+    return true;
   }
 
   private go(phase: Phase) {
@@ -293,7 +298,7 @@ export class AttendanceRush implements Session {
     } else {
       talk.say(who.name, `${this.me}: absent. Next!`, 'top', 'shout', 3);
       talk.cheer('Absent', false, 2);
-      playSound('scold-sting');
+      playSound('desk-slap');
       this.go('lost');
     }
   }
@@ -364,8 +369,11 @@ export class AttendanceRush implements Session {
   act(id: string) {
     if (id === 'go' && this.phase === 'intro') this.begin();
     else if (id === 'again' && this.phase === 'end') {
+      if (!this.choose()) {
+        this.talk.cheer('One moment, please', false, 2);
+        return;
+      }
       this.clear();
-      this.choose();
       this.go('intro');
     } else if (id === 'leave' && this.phase === 'end') {
       const { over } = this.roll;

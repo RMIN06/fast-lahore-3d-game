@@ -121,7 +121,7 @@
       },
       "openers": [
         "Boss. Boss! Listen.",
-        "Boss, on my mother's biryani, this is true."
+        "Boss, ask anybody you like. This one is true."
       ]
     }
   ],
@@ -349,7 +349,7 @@
     },
     {
       "id": "teacher",
-      "title": "The teacher who sings",
+      "title": "The teacher with a secret",
       "who": [
         {
           "say": "a very serious professor",
@@ -370,16 +370,16 @@
       ],
       "what": [
         {
-          "say": "sings old film songs",
-          "short": "film songs"
+          "say": "recites poems to empty chairs",
+          "short": "poems to chairs"
         },
         {
-          "say": "practises the drums on a desk",
-          "short": "drums on desk"
+          "say": "bats sixes with a ruler",
+          "short": "sixes with ruler"
         },
         {
-          "say": "dances with a broom",
-          "short": "dance with broom"
+          "say": "gives a speech to a broom",
+          "short": "speech to broom"
         },
         {
           "say": "does bird voices",
@@ -425,11 +425,11 @@
       "after": [
         "And it is GOOD. That is the frightening part.",
         "I will never be able to look serious in that class again.",
-        "I brought earphones. Then I took them out. It is that good.",
+        "I went there to laugh. I stayed until the end. It is that good.",
         "Somebody should book them for the annual dinner."
       ],
-      "truth": "It was me who began it, sorry! I heard singing behind a door and ran to tell everybody. Then I went back and opened the door. It was a radio. The cleaner's radio. He offered me tea.",
-      "moral": "The professor heard it too, and hummed all through the next lecture. So now it is true."
+      "truth": "It was me who began it, sorry! I heard a great voice behind a door and ran to tell everybody. Then I went back and opened the door. It was a radio. The cleaner's radio, with the cricket on. He offered me tea.",
+      "moral": "The professor heard it too, and gave the next lecture like a cricket commentary. So now it is true."
     },
     {
       "id": "samosa",
@@ -794,8 +794,8 @@
           "short": "to the mountains"
         },
         {
-          "say": "lets students choose the songs",
-          "short": "song choice"
+          "say": "stops wherever somebody is hungry",
+          "short": "stops for snacks"
         },
         {
           "say": "drives the long way for the view",
@@ -846,7 +846,7 @@
         "I have packed. I have only packed snacks, but I have packed.",
         "I asked him. He only smiled. That is a yes!",
         "If it is true, I will be sick on every turn, and happy.",
-        "Bring a jacket. And do not tell the ones who sing badly."
+        "Bring a jacket. And do not tell the ones who snore."
       ],
       "truth": "It was me… I saw \"MURREE\" on a bus at our gate. I did not see that it was an advertisement. For biscuits. On the back of the bus.",
       "moral": "Chacha has asked how many would come. He wrote it down. He looked serious. Pack a jacket."
@@ -1086,8 +1086,8 @@
           "short": "Sunday"
         },
         {
-          "say": "for a bet",
-          "short": "for a bet"
+          "say": "for a dare",
+          "short": "for a dare"
         },
         {
           "say": "for three marks",
@@ -1100,7 +1100,7 @@
         "If there is rice, there will be biryani. I can wait.",
         "They are more organised than my whole department."
       ],
-      "truth": "It was me. There was ONE puddle, and in it swam ONE slipper. I said \"look, a boat\". That is all I said. I swear on my slipper. It was my slipper.",
+      "truth": "It was me. There was ONE puddle, and in it swam ONE slipper. I said \"look, a boat\". That is all I said. And it was MY slipper.",
       "moral": "The puddle has dried. Somebody has drawn a small anchor on the ground."
     },
     {

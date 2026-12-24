@@ -46,7 +46,7 @@ describe('files', () => {
     for (const id of ['teacher', 'guard', 'cafe', 'gardener'])
       expect(IDS).toContain(id);
     expect(IDS.filter((i) => i.startsWith('student_f')).length).toBe(4);
-    expect(IDS.filter((i) => i.startsWith('student_m')).length).toBe(4);
+    expect(IDS.filter((i) => i.startsWith('student_m')).length).toBe(5);
   });
 
   test.each(IDS)('%s: budgets, one material, shared skeleton', (id) => {

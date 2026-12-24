@@ -43,7 +43,7 @@ Controls live in one table in `src/systems/input-map.ts`, layered by context (ex
 - Sunrise, sunset and the height of the sun are those of Lahore on today's date. Dusk/dawn transitions, stars/moon at night.
 - Lights: lamp posts, corridor lights and window glow switch on at dusk; interiors keep consistent artificial lighting.
 - Weekdays matter: Monday-Friday classes; Saturday light activity; Sunday campus quiet (guards only).
-- **Jummah:** Fridays around 13:10 (per the campus map) the gate by the Masjid opens, the Azaan plays, and NPCs flow toward the Masjid. They reach the gate after it opens and are back before it closes; on the fast day they eat afterwards. At other times that gate is closed.
+- **Jummah:** Fridays around 13:10 (per the campus map) the gate by the Masjid opens, a notice says so without a sound, and NPCs flow toward the Masjid. They reach the gate after it opens and are back before it closes; on the fast day they eat afterwards. At other times that gate is closed.
 - Night: very few NPCs (guards, a few late students), cafes closed.
 
 ## 5. HUD and phone
@@ -81,15 +81,14 @@ Each task: id, title, description, location anchor(s), time window, steps, compl
 - **Badminton** (court): 1v1 vs NPC rally, simple timing/aim.
 - **Table tennis** (C Block basement): 1v1 vs NPC.
 - **Chess** (Student Centre, place not confirmed): against the computer, three strengths, all rules including threefold repetition and fifty moves. Hint, take-back, draw offer, resign. Mouse or keyboard alone; C switches between the seat and the top view.
-- **Ludo** (Student Centre, place not confirmed): 2 to 4 players, you against the computer, or a quick game with two tokens each. A six brings a token out; a six, a capture or a token home gives another roll; the third six in a row ends the turn; home needs the exact number.
-- **Carrom** (Student Centre, place not confirmed): against the computer at three levels or two players on one computer. White or black coins, the queen with its cover, fouls with due coins.
+- **Carrom** (Student Centre, at two of its tables, place not confirmed): against the computer at three levels or two players on one computer. White or black coins, the queen with its cover, fouls with due coins.
 - **Chai rush** (F Block cafe, behind the counter): tea, samosas, parathas and cold drinks for people who lose patience, with exact change; a week of faster days, a Friday rush, or calm practice.
 - **Free your motorbike** (bike parking, place not confirmed): a sliding puzzle with bikes and carts, each yard with a known shortest solution, undo and hints.
 - **Street cricket** (bike parking, place not confirmed): tape ball in three short rounds with house rules: on the full to a wall is out, one hand after one bounce is out, a lost ball counts three.
 - **The bike won't start** (bike parking, place not confirmed): find the fault of a friend's motorbike by looking, listening and testing.
 - **Library book hunt**, **CS lab debugging puzzle**, **class quiz**: described under tasks.
 - **Campus stories** (phone, Games; or the offer at the place): final-year demo in Block D, exam week (three days, goes on later), rumours (a new one each day), campus radio in the F Block cafe (also in the phone), society week, farewell day. Each holds its own hour and weather and puts the player's back at the end or at Esc. All people, societies and events are invented.
-- **Around the campus** (from the phone anywhere, or offered when it fits; best results are kept in the browser): **Rain dash** (carry an assignment from cover to cover), **Picture hunt** (find the place of five pictures and take the same photograph), **Lost in the fog** (find a friend by voice, three rounds), **Ghost race** (three routes against your own best run), **Kites** (F-Block ground, three rivals, by day or at sunset), **Campus after dark** (four breakers, four puzzles, one torch).
+- **Around the campus** (from the phone anywhere, or offered when it fits; best results are kept in the browser): **Rain dash** (carry an assignment from cover to cover), **Picture hunt** (find the place of five pictures and take the same photograph), **Lost in the fog** (find a friend by voice and claps, three rounds), **Ghost race** (three routes against your own best run), **Kites** (F-Block ground, three rivals, by day or at sunset), **Campus after dark** (four breakers, four puzzles, one torch).
 Each mini-game is an isolated module under `src/minigames/<name>/` with a start/stop interface, its own input layer, and its own tests for rule logic.
 
 ## 8. NPCs
@@ -104,7 +103,8 @@ Each mini-game is an isolated module under `src/minigames/<name>/` with a start/
 ## 9. Audio
 - Ambient layers by zone and time (birds in the day, crickets at night, Highway foot traffic, cafe chatter, library hush, corridor reverb, court sounds, ball impacts).
 - Footsteps by surface (grass, paving, tile, stairs, carpet).
-- Azaan/Jummah cue; class bell; door sounds; UI sounds.
+- Class bell; door sounds; UI sounds.
+- **No instrumental music** (owner, 24 December 2026): no tunes, notes or instruments anywhere, and no option for them. The only exception is a plain duff: four calm rhythms in the phone app "Duff" (off until started, silent for Quran, prayer and Jummah), some of the pauses of the campus radio, and strokes when something is won or lost. Everything else is the sound of a real thing, a voice, a clap, a click or a knock. `src/systems/sound-rule.test.ts` holds the list.
 - Sources: CC0/own recordings, plus procedural Web Audio for wind/room tone. The owner can record real campus ambience on a phone for authenticity; see ASSET_PIPELINE.
 
 ## 10. Characters

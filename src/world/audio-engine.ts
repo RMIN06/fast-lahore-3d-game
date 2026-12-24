@@ -22,8 +22,7 @@ import { GROUPS, namesOf, SURFACES } from './audio-library';
 //
 // "Outside" goes through one filter per bus that walls close when you go in.
 
-export type OneShot =
-  'kick' | 'impact' | 'door' | 'bell' | 'jummah' | 'click' | 'swing';
+export type OneShot = 'kick' | 'impact' | 'door' | 'bell' | 'click' | 'swing';
 export type Vec3 = [number, number, number];
 
 export interface Volumes {
@@ -71,6 +70,7 @@ export interface PlayOptions {
 
 /** Decides what is heard; the campus one is src/world/audio-director.ts. */
 export interface Director {
+  silentNotice(): void;
   tick(now: number): void;
   surface(surface: Surface): Surface;
   /** True when the director plays this one itself. */
@@ -96,6 +96,7 @@ const RANGES: readonly [RegExp, number, number][] = [
   [/^door-/, 2.2, 32],
   [/^(cup|spoon|plates|tray|chair)$/, 2.2, 32],
   [/^(page|book|keys|creak)$/, 1.6, 16],
+  [/^(sip|blow)$/, 1.2, 9],
   [/^cricket-/, 6, 190],
   [/^ball-|^goal-/, 4.5, 130],
   [/^bounce-tabletennis|^paddle/, 2.5, 45],
@@ -105,16 +106,15 @@ const RANGES: readonly [RegExp, number, number][] = [
   [/^whistle/, 9, 260],
   [/^applause/, 6, 140],
   [/^bell/, 9, 210],
-  [/^jummah/, 22, 380],
-  [/^(piece|token|dice)-/, 1.2, 16],
+  [/^piece-/, 1.2, 16],
   [/^(marker|cough|paper)-/, 3, 40],
   [/^whisper/, 1.4, 14],
   [/^(carrom|tea)-/, 1.3, 22],
   [/^moto-/, 2.4, 70],
-  [/^(call|tune)-/, 7, 170],
+  [/^(call|clap)-/, 7, 170],
   [/^(follow-step|keyring)$/, 4.5, 40],
   [/^(meow|rattle|owl|bin)$/, 6, 120],
-  [/^(line-|dhol)/, 12, 200],
+  [/^(line-|duff-)/, 12, 200],
 ];
 const ranges = new Map<string, readonly [number, number]>();
 const rangeOf = (name: string) => {
@@ -127,10 +127,13 @@ const rangeOf = (name: string) => {
 };
 
 /** Sounds at the player's ear, on the interface volume. */
-const INTERFACE = /^(ui|phone|map|talk)-|^notice$|^board-chime$/;
+/** Sounds with strokes of the duff; a soft click takes their place in a quiet spot. */
+export const DUFF =
+  /^(duff-|rhythm-|go-start$|checkpoint$|well-done$|too-bad$)/;
+const INTERFACE = /^(ui|phone|map|talk)-|^notice$|^your-turn$/;
 /** Sounds where `strength` also makes the hit brighter. */
 const STEADY =
-  /^(ui|phone|map|talk|whistle|bell|jummah|notice|board-chime|call-|tune-|go-|checkpoint|fanfare|too-bad|power-|dhol)/;
+  /^(ui|phone|map|talk|whistle|bell|notice|your-turn|call-|clap-|go-|checkpoint|well-done|too-bad|power-|duff-)/;
 
 /** Overall loudness of each group on the way out (see reference/shots/sound). */
 const DESK = { ambience: 2.4, effects: 1.7, steps: 1.7, ui: 1.7, echo: 1 };
@@ -229,6 +232,8 @@ export interface Loop {
     options?: { line?: boolean; around?: number },
   ): void;
   readonly playing: boolean;
+  /** Fades out and is given back; for loops that belong to one game. */
+  free(): void;
 }
 
 export class AudioEngine {
@@ -410,9 +415,18 @@ export class AudioEngine {
     for (const loop of this.loops) loop.bed(0);
     setTimeout(() => {
       const t = this.out?.currentTime;
-      if (this.asleep && t !== undefined)
-        for (const loop of this.loops) loop.rest(t);
+      if (this.asleep && t !== undefined) this.restLoops(t);
     }, 3200);
+  }
+
+  /** Stops the loops that have faded out, and forgets the ones given back. */
+  private restLoops(now: number) {
+    let gone = false;
+    for (const loop of this.loops) {
+      loop.rest(now);
+      gone ||= loop.freed && !loop.playing;
+    }
+    if (gone) this.loops = this.loops.filter((l) => !l.freed || l.playing);
   }
 
   get mix(): Mix {
@@ -445,7 +459,7 @@ export class AudioEngine {
         this.follow(v, now);
     }
     this.stats.voices = Math.max(this.stats.voices, busy);
-    for (const loop of this.loops) loop.rest(now);
+    this.restLoops(now);
     if (this.spent && now > this.echoReady) {
       this.sends?.disconnect(this.spent);
       this.spent = undefined;
@@ -532,9 +546,14 @@ export class AudioEngine {
   oneShot(kind: OneShot, at?: Vec3) {
     if (!this.out) return;
     this.stats.oneShots += 1;
-    if (kind === 'bell' || kind === 'jummah') this.stats.lastCue = kind;
+    if (kind === 'bell') this.stats.lastCue = kind;
     if (this.director?.oneShot(kind, at)) return;
     this.sound(SAME[kind], at ? { at } : {});
+  }
+
+  /** The notice of this moment is only seen, not heard. */
+  silentNotice() {
+    this.director?.silentNotice();
   }
 
   /** A sound of the game's own API (src/systems/audio-events.ts). */
@@ -557,16 +576,22 @@ export class AudioEngine {
     });
   }
 
+  /** True where people pray and while Jummah begins: no duff then. */
+  quiet: () => boolean = () => false;
+
   /** Play one take of a library sound. False when it cannot (yet). */
   play(name: string, o: PlayOptions = {}): boolean {
+    if (DUFF.test(name) && this.quiet())
+      return this.play('ui-click', {
+        bus: 'ui',
+        vital: true,
+        delay: o.delay ?? 0,
+        gain: 0.5,
+      });
     const ctx = this.out;
     if (!ctx || !this.buses || !this.bank) return false;
-    const takes = this.bank.get(name);
-    if (!takes) {
-      const group = groupOf(name);
-      if (group) this.bank.want(group, true);
-      return false;
-    }
+    const takes = this.takes(name);
+    if (!takes) return false;
     const now = ctx.currentTime;
     const starts = now + (o.delay ?? 0);
     // The same hit reported twice by physics is one hit.
@@ -641,6 +666,14 @@ export class AudioEngine {
     voice.starts = starts;
     voice.ends = starts + buffer.duration / rate + 0.03;
     return true;
+  }
+
+  /** All takes of a library sound; ordered at once when they are not there. */
+  takes(name: string): readonly AudioBuffer[] | undefined {
+    const takes = this.bank?.get(name);
+    const group = takes ? undefined : groupOf(name);
+    if (group) this.bank?.want(group, true);
+    return takes;
   }
 
   /** A loop of the library on a bus; silent until it gets a level. */
@@ -898,7 +931,6 @@ const SAME: Record<OneShot, SoundId> = {
   impact: 'ball-bounce',
   door: 'door-open',
   bell: 'bell',
-  jummah: 'jummah',
   click: 'ui-click',
   swing: 'swing',
 };
@@ -975,6 +1007,12 @@ class LoopVoice implements Loop {
 
   get playing() {
     return Boolean(this.source);
+  }
+
+  freed = false;
+  free() {
+    this.bed(0);
+    this.freed = true;
   }
 
   bed(level: number, cutoff = 20000) {

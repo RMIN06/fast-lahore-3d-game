@@ -108,7 +108,7 @@ test('a radio show with the keyboard, from the phone app to the last card', asyn
   await page.keyboard.press('KeyP');
   const phone = page.getByRole('dialog', { name: 'Phone' });
   await phone.getByTestId('open-radio').click();
-  const piece = phone.getByTestId('radio-chai');
+  const piece = phone.getByTestId('radio-canteen');
   await piece.click();
   await expect(piece).toHaveAttribute('aria-pressed', 'true');
   await piece.click();

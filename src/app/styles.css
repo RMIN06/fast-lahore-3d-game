@@ -804,6 +804,30 @@ input[type='range']::-moz-range-thumb {
 .loading-screen h2 {
   font-size: 40px;
 }
+.loading-bar {
+  width: min(560px, 100%);
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #ffffff2e;
+}
+.loading-bar i {
+  display: block;
+  height: 100%;
+  background: var(--glaze-light);
+  transform-origin: 0 50%;
+  transition: transform 0.3s linear;
+}
+.loading-tip {
+  margin: 0;
+  font-size: 18px;
+}
+.loading-tip span {
+  display: inline-block;
+  min-width: 3.2em;
+  color: var(--glaze-light);
+  font-variant-numeric: tabular-nums;
+}
 .loading-screen ul {
   display: flex;
   flex-wrap: wrap;

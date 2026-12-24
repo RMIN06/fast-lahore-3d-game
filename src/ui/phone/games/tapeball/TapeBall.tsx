@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { playSound } from '../../../../systems/audio-events';
 import { prefersStill } from '../../../motion';
-import { noise, tone, tune } from '../../sound';
+import { cue, noise, thud } from '../../sound';
 import { GameFrame } from '../GameFrame';
 import { fit, share, useFrames, useGameKeys, useKept, useManual } from '../kit';
 import { useBest } from '../session-best';
@@ -197,19 +197,15 @@ export default function TapeBall() {
       const strong = o.hit!.power;
       if (/Edged|behind/.test(o.text)) playSound('cricket-edge');
       else playSound('cricket-bat', { strength: 0.35 + 0.6 * strong });
-      tone(130 + 90 * strong, { length: 0.09, gain: 0.12 });
+      thud({ gain: 0.08 + 0.1 * strong });
       if (!r.still && o.runs >= 4) s.shake = 1;
     }
     if (s.bowled) playSound('cricket-stumps', { strength: 0.8 });
     if (o.out && s.hit?.caught) playSound('ball-catch', { delay: 1.2 });
     if (o.runs >= 4) {
       playSound('applause', { delay: 0.5, strength: 0.55 });
-      tune([523, 659, 784, 1047].slice(0, o.runs >= 6 ? 4 : 3), 0.08, {
-        at: 0.25,
-        gain: 0.07,
-      });
-    } else if (o.out)
-      tone(247, { at: s.hit ? 1.2 : 0.2, length: 0.5, to: 110, gain: 0.1 });
+      cue(o.runs >= 6 ? 'well-done' : 'checkpoint', 0.25);
+    } else if (o.out) cue('too-bad', s.hit ? 1.2 : 0.3);
     // Counted at once, told when the ball has come down.
     const m = { ...match, over: [...match.over], overs: [...match.overs] };
     const over = count(m, o);
@@ -306,7 +302,7 @@ export default function TapeBall() {
           setCard('end');
           if (m.state === 'won') {
             playSound('applause', { strength: 0.9 });
-            tune([523, 659, 784, 1047, 1319], 0.1, { gain: 0.08 });
+            cue('well-done');
           }
         } else {
           if (over) {

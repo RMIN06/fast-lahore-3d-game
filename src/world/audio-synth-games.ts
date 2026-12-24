@@ -21,9 +21,9 @@ import {
   vary,
 } from './audio-dsp';
 import type { Buf, Mode, Rng } from './audio-dsp';
-import { bar, rustle } from './audio-synth-places';
+import { rustle } from './audio-synth-places';
 
-// Sports, chess, ludo and the interface: struck objects are modelled by the
+// Sports, chess, carrom and the interface: struck objects are modelled by the
 // tones they ring with and how long the contact lasts. Own work.
 
 // ---- balls ----
@@ -560,7 +560,7 @@ export function applause(sr: number, r: Rng): Buf {
   return high(out, sr, 350);
 }
 
-// ---- chess and ludo ----
+// ---- chess and carrom ----
 
 const PIECE: Mode[] = [
   [610, 0.6, 0.032],
@@ -615,7 +615,8 @@ export function pieceTopple(sr: number, r: Rng): Buf {
   }
   return mix(out, pieceSlide(sr, r), 0.15 * sr, 0.12);
 }
-export function tokenStep(sr: number, r: Rng): Buf {
+/** A carrom coin put back on the board. */
+export function coinPlace(sr: number, r: Rng): Buf {
   const out = buf(seconds(sr, 0.18));
   strike(
     out,
@@ -635,75 +636,8 @@ export function tokenStep(sr: number, r: Rng): Buf {
   );
   return strike(out, sr, 0.003, vary(BOARD, r), 0.5, 0.002);
 }
-export function tokenHome(sr: number, r: Rng): Buf {
-  const out = buf(seconds(sr, 1));
-  mix(out, tokenStep(sr, r));
-  bar(out, sr, 0.06, 659.3, 0.4);
-  bar(out, sr, 0.17, 987.8, 0.45);
-  return out;
-}
-
-const DIE: Mode[] = [
-  [1720, 0.8, 0.014],
-  [3150, 1, 0.012],
-  [5400, 0.6, 0.008],
-];
-export function diceShake(sr: number, r: Rng): Buf {
-  const out = buf(seconds(sr, 0.62));
-  let t = 0.01;
-  while (t < 0.5) {
-    const g = range(r, 0.4, 1);
-    strike(out, sr, t, vary(DIE, r, 0.08), g, 0.0003);
-    // The cup answers with a low, woody note.
-    strike(
-      out,
-      sr,
-      t,
-      vary(
-        [
-          [540, 0.7, 0.03],
-          [1090, 0.5, 0.02],
-        ],
-        r,
-        0.06,
-      ),
-      g,
-      0.0009,
-    );
-    t += range(r, 0.028, 0.07);
-  }
-  return out;
-}
-export function diceRoll(sr: number, r: Rng): Buf {
-  const out = buf(seconds(sr, 1.2));
-  let t = 0.004,
-    g = 1,
-    gap = range(r, 0.12, 0.16);
-  while (g > 0.06 && t < 1) {
-    strike(out, sr, t, vary(DIE, r, 0.1), g, 0.0003);
-    strike(out, sr, t, vary(BOARD, r, 0.08), g * 1.1, 0.0012);
-    // Between the hops it tumbles over an edge.
-    if (g > 0.15)
-      strike(out, sr, t + gap * 0.45, vary(DIE, r, 0.12), g * 0.25, 0.0003);
-    t += gap;
-    gap *= range(r, 0.72, 0.86);
-    g *= range(r, 0.6, 0.78);
-  }
-  return out;
-}
-
 // ---- interface ----
 
-/** Short soft tones on a wooden bar: [time, Hz, loudness, ring]. */
-export function tones(
-  sr: number,
-  length: number,
-  list: readonly (readonly [number, number, number, number?])[],
-): Buf {
-  const out = buf(seconds(sr, length));
-  for (const [t, f, g, ring] of list) bar(out, sr, t, f, g, ring);
-  return out;
-}
 /** Button: a fingertip on glass, not a beep. */
 export function tap(sr: number, r: Rng, f: number, soft = 0.0012): Buf {
   const out = buf(seconds(sr, 0.12));
@@ -726,21 +660,11 @@ export function tap(sr: number, r: Rng, f: number, soft = 0.0012): Buf {
   strike(out, sr, 0.002, [[190, 0.35, 0.02]], 1, 0.003);
   return out;
 }
+/** The phone comes out of the pocket, or goes back: cloth and one click. */
 export function phone(sr: number, r: Rng, opens: boolean): Buf {
-  const out = buf(seconds(sr, 0.75));
+  const out = buf(seconds(sr, 0.4));
   mix(out, rustle(sr, r, 0.2, [900, 2200], 90), 0, 0.35);
-  const [a, b] = opens ? [523.3, 784] : [784, 523.3];
-  bar(out, sr, 0.12, a, 0.35, 0.3);
-  bar(out, sr, 0.2, b, 0.4, 0.4);
-  return out;
-}
-export function message(sr: number): Buf {
-  return tones(sr, 1.3, [
-    [0.004, 880, 0.8, 0.6],
-    [0.13, 1174.7, 1, 0.7],
-    [0.42, 880, 0.35, 0.5],
-    [0.55, 1174.7, 0.45, 0.6],
-  ]);
+  return mix(out, tap(sr, r, opens ? 1250 : 760), 0.17 * sr, 0.8);
 }
 export function paper(sr: number, r: Rng, opens: boolean): Buf {
   const out = buf(seconds(sr, 0.9));

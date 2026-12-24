@@ -404,7 +404,7 @@ class AfterDark extends WorldGame {
     const time = this.t - this.goodbye - 2.6;
     const n = starsOf(time, this.mistakes);
     const best = noteBest(KEY, time, true);
-    playSound('fanfare');
+    playSound('well-done');
     this.finish({
       summary: `${stars(n)} The campus shines again`,
       score: { time, mistakes: this.mistakes, stars: n },

@@ -12,7 +12,7 @@ export interface RoundPlan {
   far: number;
   /** The friend strolls to another place after this many seconds. */
   strolls?: number;
-  /** One of the others whistles nearly the same tune. */
+  /** One of the others claps nearly the same way. */
   copycat?: boolean;
   /** Seconds before the friend gives up. */
   limit: number;
@@ -34,8 +34,8 @@ export const ROUNDS: readonly RoundPlan[] = [
 ];
 /** People keep this far from each other (m), so that a call has one direction. */
 export const APART = 22;
-/** One can touch somebody's shoulder from here (m). */
-export const TOUCH = 2.3;
+/** Close enough to see a face and ask for the name (m). */
+export const NEAR = 2.3;
 /** A stranger costs time (s), and an answer to a shout comes this late. */
 export const WRONG_S = 10,
   ANSWER_S = 1.1,
@@ -44,19 +44,19 @@ export const WRONG_S = 10,
 export interface Voice {
   name: string;
   call: SoundId;
-  tune?: SoundId;
+  clap?: SoundId;
   /** What the call means, for captions. */
   words: string;
-  tuneWords?: string;
+  clapWords?: string;
   /** What a stranger says when one taps the shoulder. */
   oops: string;
 }
 export const FRIEND: Voice = {
   name: 'Zain',
   call: 'call-friend',
-  tune: 'tune-friend',
+  clap: 'clap-friend',
   words: 'Oye! Idhar!',
-  tuneWords: '♪ low, high, middle',
+  clapWords: 'clap … clap-clap',
   oops: '',
 };
 export const OTHERS: readonly Voice[] = [
@@ -81,10 +81,10 @@ export const OTHERS: readonly Voice[] = [
   {
     name: 'Somebody',
     call: 'call-deep',
-    tune: 'tune-other',
+    clap: 'clap-other',
     words: 'Haan? Kaun?',
-    tuneWords: '♪ high, middle, low',
-    oops: 'Nice whistle, right? But I am not Zain.',
+    clapWords: 'clap-clap … clap',
+    oops: 'Nice clapping, right? But I am not Zain.',
   },
 ];
 

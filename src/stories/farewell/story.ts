@@ -69,13 +69,17 @@ class LastDay {
       yield* this.question(stop.id, stop.ask);
     }
     yield* this.photo();
+    const { maghrib, end } = data;
+    yield* s.chapter(maghrib.title, maghrib.text, () =>
+      s.at(data.day, sunset + end.after, WEATHERS.fair),
+    );
 
-    const gate = spotOf(data.end.place).position;
+    const gate = spotOf(end.place).position;
     s.cast.add(data.guard);
     s.cast.gather(data.guard.id, gate, 1.5);
-    yield* this.walk(data.end.goal, -data.end.after, gate);
-    yield* this.lines(data.end.guard);
-    yield* this.question('end', data.end.ask);
+    yield* this.walk(end.goal, -end.after, gate);
+    yield* this.lines(end.guard);
+    yield* this.question('end', end.ask);
     for (const card of data.endings.cards)
       yield* s.chapter(
         card.title,
@@ -165,7 +169,7 @@ class LastDay {
     });
     s.toast(data.picture.count);
     for (let i = 0; i < 3; i += 1) {
-      s.sound('board-chime', 0.35);
+      s.sound('your-turn', 0.35);
       yield* s.wait(0.8);
     }
     const picture = yield* capture(s, 640, 440);

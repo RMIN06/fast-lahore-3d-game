@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { z } from 'zod';
 import { QUIET_MS, resetInvites, useInviteStore } from '../state/invite-store';
+import { gameClock } from '../state/clock-store';
 import { readKept, writeKept } from './keep';
 import type { SaveStorage } from './save';
 
@@ -38,4 +39,19 @@ test('one offer at a time, and an ignored one stays quiet for a while', () => {
   useInviteStore.getState().accept();
   expect(accept).toHaveBeenCalledOnce();
   expect(useInviteStore.getState().invite).toBeUndefined();
+});
+
+test('nobody is called away at the time of Jummah, and the offer comes later', () => {
+  const rain = { id: 'rain', title: 'Rain', text: 'Dash?', accept: vi.fn() };
+  const { offer } = useInviteStore.getState();
+  const { day, minutes } = gameClock;
+  try {
+    Object.assign(gameClock, { day: 4, minutes: 13 * 60 + 10 });
+    expect(offer(rain, 0)).toBe(false);
+    expect(useInviteStore.getState().invite).toBeUndefined();
+    gameClock.minutes = 14 * 60;
+    expect(offer(rain, 0)).toBe(true);
+  } finally {
+    Object.assign(gameClock, { day, minutes });
+  }
 });

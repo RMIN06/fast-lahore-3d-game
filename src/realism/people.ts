@@ -23,15 +23,27 @@ import { patch } from './materials';
 import { createPose, parseClips } from './people-clips';
 import type { Clip, ClipSet, PoseBuffer } from './people-clips';
 import { patiently } from './patiently';
+import {
+  beatAt,
+  bellyOut,
+  bowFor,
+  leading,
+  missing,
+  reachArm,
+} from './people-meet';
+import type { MeetSpec } from './people-meet';
 import { PersonMotion, PLAIN_STYLE } from './people-motion';
 import type { MotionInput, PersonStyle } from './people-motion';
+import { buildOf, styleOf } from './people-style';
 import { actSpec } from './acts';
-import type { HeldSpec } from './acts';
+import type { Act, HeldSpec } from './acts';
+import { fitClip } from './people-fit';
+import { onLap } from './people-lap';
 import { prayerClip } from './people-prayer';
 import { ArmReach, TABLE_TOP } from './people-reach';
-import { parseSocks, withoutShoes } from './people-socks';
-import type { Body, SockSet } from './people-socks';
-import { fileUrl, loadFile } from '../world/packed';
+import { parseSocks, parseVeils, withoutShoes } from './people-socks';
+import type { Body, SockSet, VeilSet } from './people-socks';
+import { loadFile } from '../world/packed';
 import manifest from './people.json';
 
 // Realistic people (art/people.py). One skinned draw call per person: the three
@@ -44,6 +56,7 @@ export type PersonId =
   | 'student_m2'
   | 'student_m3'
   | 'student_m4'
+  | 'student_m5'
   | 'student_f1'
   | 'student_f2'
   | 'student_f3'
@@ -106,7 +119,11 @@ export interface PersonAsset {
   users: number;
   /** The prayer of this body, made when somebody first prays. */
   prayer?: Clip;
-  /** The same body in socks, made when somebody first takes the shoes off. */
+  /** Acts whose hands meet a table or the mouth, bent for this body when first played. */
+  acts?: Map<string, Clip>;
+  /** Sitting with the hands on top of these clothes, made for the first who has this body. */
+  seated?: Pick<ClipSet['clips'], 'SitIdle' | 'SitTalk'>;
+  /** The same body in socks (and with the head covered), made when somebody first takes the shoes off. */
   barefoot?: Body;
 }
 
@@ -122,17 +139,23 @@ const files = {
     loader ??= new GLTFLoader().setDRACOLoader(
       new DRACOLoader().setDecoderPath(`${base}draco/`),
     );
-    const { scene } = await loader.loadAsync(fileUrl(`world/people/${id}.glb`));
+    const { scene } = await loader.parseAsync(
+      await loadFile(`world/people/${id}.glb`),
+      '',
+    );
     return readPerson(scene, clips);
   },
   socks: async (clips: ClipSet): Promise<SockSet> =>
     parseSocks(await loadFile('world/people/socks.glb'), clips.skeleton.names),
+  veils: async (clips: ClipSet): Promise<VeilSet> =>
+    parseVeils(await loadFile('world/people/veils.glb'), clips.skeleton.names),
 };
 /** Where people come from; tests replace this. */
 export const peopleSource = { ...files };
 
 let clipSet: Promise<ClipSet> | undefined;
 let sockSet: Promise<SockSet> | undefined;
+let veilSet: Promise<VeilSet> | undefined;
 const assets = new Map<PersonId, Promise<PersonAsset>>();
 let warned = false;
 
@@ -148,6 +171,21 @@ const loadSocks = (): Promise<SockSet> =>
     .then((clips) => patiently(() => peopleSource.socks(clips)))
     .catch((error: unknown) => {
       sockSet = undefined;
+      throw error;
+    }));
+
+/** Women without a scarf in daily life: they draw a dupatta over the head to pray (art/people_veils.py). */
+export const VEILED: ReadonlySet<PersonId> = new Set([
+  'student_f1',
+  'student_f2',
+  'student_f3',
+]);
+/** Their dupattas, one small file; asked for when the first of them prays. */
+const loadVeils = (): Promise<VeilSet> =>
+  (veilSet ??= loadClips()
+    .then((clips) => patiently(() => peopleSource.veils(clips)))
+    .catch((error: unknown) => {
+      veilSet = undefined;
       throw error;
     }));
 
@@ -265,13 +303,14 @@ export function mergeLevels(
   return { geometry, ranges };
 }
 
-/** Plain charcoal socks (linear). */
+/** Plain charcoal socks and an undyed cotton dupatta (linear). */
 const SOCK = 'vec3(0.045, 0.047, 0.055)';
+const VEIL = 'vec3(0.66, 0.61, 0.53)';
 
 /**
  * Skin, cloth and hair in one material. The mask says what a vertex is
- * (r roughness, g skin, b tinted cloth, a sock); the two tints travel in the bone
- * texture, so people in different colours still share one material.
+ * (r roughness, g skin, b tinted cloth, a put on to pray: a sock, or with b the
+ * shade of a dupatta); the two tints travel in the bone texture, so people in different colours still share one material.
  */
 export function personSurface(
   map: Texture | null,
@@ -300,7 +339,9 @@ export function personSurface(
         `#include <skinning_vertex>
         vMask = mask; vCloth = vec3(1.0); vSkinTone = vec3(1.0);
         #ifdef USE_SKINNING
-          vCloth = texelFetch(boneTexture, ivec2(0, 15), 0).rgb;
+          vec4 cloth = texelFetch(boneTexture, ivec2(0, 15), 0);
+          vCloth = cloth.rgb;
+          transformed.y = max(transformed.y, cloth.a * (${ON_MAT.toFixed(3)} + ${FOLDS} * max(transformed.y + ${DEEPEST}, 0.0)));
           vSkinTone = texelFetch(boneTexture, ivec2(1, 15), 0).rgb;
         #endif`,
       );
@@ -313,8 +354,8 @@ export function personSurface(
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
-        diffuseColor.rgb *= mix(vec3(1.0), vCloth, vMask.b) * mix(vec3(1.0), vSkinTone, vMask.g);
-        diffuseColor = mix(diffuseColor, vec4(${SOCK}, 1.0), vMask.a);`,
+        diffuseColor.rgb *= mix(vec3(1.0), vCloth, vMask.b * (1.0 - vMask.a)) * mix(vec3(1.0), vSkinTone, vMask.g);
+        diffuseColor = mix(diffuseColor, vec4(vMask.b > 0.1 ? ${VEIL} * vMask.b : ${SOCK}, 1.0), vMask.a);`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
@@ -334,6 +375,17 @@ export function personSurface(
   });
   return m;
 }
+
+/**
+ * Long hems reach below the knees of someone who sits on the floor. While praying,
+ * what would hang through the mat lies on it: this high (m), and what was lower a
+ * little lower, so that folds do not flicker. The shader does the same.
+ */
+const ON_MAT = 0.015,
+  FOLDS = 0.02,
+  DEEPEST = 0.2;
+export const onMat = (y: number): number =>
+  Math.max(y, ON_MAT + FOLDS * Math.max(y + DEEPEST, 0));
 
 /** Has the shader of every person, before anybody is loaded (see prepare.ts). */
 export const personSample = (): SkinnedMesh =>
@@ -374,6 +426,10 @@ const eye = new Vector3();
 const handAt = new Vector3();
 const handTurn = new Quaternion();
 const ONE = new Vector3(1, 1, 1);
+const goal = new Vector3();
+const palmStep = new Vector3();
+/** From the middle of the hand out to the skin of the palm (m), for hands that touch. */
+const PALM_OUT = 0.018;
 let births = 0;
 
 /** How far the middle of a closed hand is out of the palm (m). */
@@ -400,8 +456,12 @@ function gripsOf(names: readonly string[], j: Float32Array) {
   return { l: grip('l'), r: grip('r') };
 }
 
+const ids3 = (bone: number) => bone * 3;
 const damp = (from: number, to: number, rate: number, dt: number) =>
   from + (to - from) * Math.min(1, rate * dt);
+
+/** For a picture: while `open` nobody blinks. */
+export const eyes = { open: false };
 
 export class PersonRig {
   readonly group = new Group();
@@ -414,6 +474,8 @@ export class PersonRig {
   /** Only for tools: show this level whatever the distance. */
   forceLevel: Level | undefined;
   motion: PersonMotion | undefined;
+  /** Whom the hands of an act go to (`ActSpec.meet`). */
+  partner: PersonRig | undefined;
   /** How this person moves; its numbers may be changed at any time. */
   readonly style: PersonStyle = { ...PLAIN_STYLE };
 
@@ -434,7 +496,24 @@ export class PersonRig {
   private tuck = 0;
   private hipDrop = [0, 0, 0, 0];
   private grips: ReturnType<typeof gripsOf> | undefined;
+  /** Shoulder, elbow, wrist, and from the wrist to the palm. */
+  private arms:
+    | Record<
+        'l' | 'r',
+        { bones: readonly [number, number, number]; palm: Vector3 }
+      >
+    | undefined;
+  /** Shoulders higher than on the body the clips are made on: 1.05 is 5 % taller. */
+  private high = 1;
+  /** How much further out the belly is than on a slim body (m). */
+  private belly = 0;
+  /** Bent further forward for somebody else's hand (rad). */
+  private bow = 0;
+  /** Which arms are led, and their turns: upper arm, forearm, hand (left, then right). */
+  private led = [false, false];
+  private readonly ledTurns = new Float32Array(24);
   private ids = {
+    back: 0,
     neck: 0,
     armL: 0,
     armR: 0,
@@ -468,8 +547,21 @@ export class PersonRig {
     this.nextBlink = 1 + this.seed * 4;
     this.clock = this.seed * 50;
     this.bones.data.fill(1, TINT_AT);
+    this.bones.data[TINT_AT + 3] = 0; // see onMat
     this.pending.dt = this.seed * POSE_EVERY[2];
     void this.load();
+  }
+
+  /**
+   * Move as this body would: quick or slow, long steps or short ones. The same
+   * `seed` (0..1) gives the same habits; without it, those of this rig.
+   */
+  restyle(seed = this.seed): void {
+    const { person } = this;
+    Object.assign(
+      this.style,
+      styleOf(buildOf(person), personInfo(person).height, seed),
+    );
   }
 
   /** False until the model is there; the group is simply empty before that. */
@@ -489,8 +581,17 @@ export class PersonRig {
   }
 
   /** Show a loaded body (called by load; public for tests). */
-  attach(asset: PersonAsset, clips: ClipSet): void {
-    const { names, parents, joints: ref } = clips.skeleton;
+  attach(asset: PersonAsset, set: ClipSet): void {
+    const { names, parents, joints: ref } = set.skeleton;
+    const lap = {
+      joints: asset.joints,
+      surface: asset.geometry.getAttribute('position').array,
+    };
+    asset.seated ??= {
+      SitIdle: onLap(set.clips.SitIdle, set.skeleton, lap),
+      SitTalk: onLap(set.clips.SitTalk, set.skeleton, lap),
+    };
+    const clips = { ...set, clips: { ...set.clips, ...asset.seated } };
     const n = names.length;
     asset.users += 1;
     this.asset = this.shown = asset;
@@ -507,6 +608,7 @@ export class PersonRig {
     }
     const id = (name: string) => names.indexOf(name);
     this.ids = {
+      back: id('spine_01'),
       neck: id('neck_01'),
       armL: id('upperarm_l'),
       armR: id('upperarm_r'),
@@ -538,8 +640,27 @@ export class PersonRig {
       this.seed,
       this.prayer,
       this.style,
+      this.fit,
     );
     this.grips = gripsOf(names, asset.joints);
+    const arm = (side: 'l' | 'r') => {
+      const grip = this.grips![side];
+      const z = new Vector3().setFromMatrixColumn(grip.step, 2);
+      const out = side === 'r' ? -PALM_OUT : PALM_OUT;
+      return {
+        bones: [
+          id(`upperarm_${side}`),
+          id(`lowerarm_${side}`),
+          grip.bone,
+        ] as const,
+        palm: new Vector3()
+          .setFromMatrixPosition(grip.step)
+          .addScaledVector(z, (side === 'r' ? GRIP_OUT : -GRIP_OUT) + out),
+      };
+    };
+    this.arms = { l: arm('l'), r: arm('r') };
+    this.high = y(asset.joints, 'upperarm_r') / y(ref, 'upperarm_r');
+    this.belly = bellyOut(asset.geometry.getAttribute('position'), this.high);
     const [refDrop, refAnkle, drop, ankle] = this.hipDrop as [
       number,
       number,
@@ -603,13 +724,18 @@ export class PersonRig {
     }
     this.shown = this.socksOn ? asset.barefoot! : asset;
     this.mesh.geometry = this.shown.geometry;
+    this.bones.data[TINT_AT + 3] = this.shown === asset ? 0 : 1; // see onMat
   }
 
   private async fetchSocks(asset: PersonAsset): Promise<void> {
     try {
-      const socks = (await loadSocks()).get(this.person);
-      if (!socks) return;
-      asset.barefoot ??= withoutShoes(asset, socks);
+      const [socks, veils] = await Promise.all([
+        loadSocks(),
+        VEILED.has(this.person) ? loadVeils() : undefined,
+      ]);
+      const own = socks.get(this.person);
+      if (!own) return;
+      asset.barefoot ??= withoutShoes(asset, own, veils?.get(this.person));
       // Meanwhile the prayer may be over, or this person gone.
       if (this.asset === asset) this.change();
     } catch (error) {
@@ -645,6 +771,28 @@ export class PersonRig {
       });
     }
     return asset.prayer;
+  };
+
+  /** An act for this body; made once and shared like the prayer. */
+  private readonly fit = ({ name, spec, clip }: Act): Clip => {
+    if (!spec.touches) return clip;
+    const made = (this.asset!.acts ??= new Map());
+    let own = made.get(name);
+    if (!own) {
+      own = fitClip(
+        this.clips!.skeleton,
+        clip,
+        {
+          joints: this.asset!.joints,
+          legScale: this.legScale,
+          hipDrop: this.hipDrop,
+          tuck: this.tuck,
+        },
+        spec.touches,
+      );
+      made.set(name, own);
+    }
+    return own;
   };
 
   private range(level: Level): void {
@@ -717,6 +865,8 @@ export class PersonRig {
     this.reach!.apply(this.pose!, 'l', reach.l, this.lift);
     this.reach!.apply(this.pose!, 'r', reach.r, this.lift);
     this.solve();
+    const meet = act && actSpec(act)?.meet;
+    if (meet) this.touch(meet, this.motion!.actAt);
     p.distance = 0;
     p.dt = 0;
   }
@@ -730,6 +880,7 @@ export class PersonRig {
       this.nextBlink =
         (this.clock * 7.31) % 1 < 0.15 ? 0.3 : 2 + ((this.clock * 3.7) % 1) * 4;
     const shut = 0.16;
+    if (eyes.open) this.nextBlink = Math.max(this.nextBlink, shut + dt);
     this.blink =
       this.nextBlink < shut ? Math.sin((Math.PI * this.nextBlink) / shut) : 0;
     this.talk = damp(this.talk, talking ? 1 : 0, 4, dt);
@@ -755,6 +906,105 @@ export class PersonRig {
     }
     this.yaw = damp(this.yaw, yaw, 4.5, dt);
     this.pitch = damp(this.pitch, pitch, 4.5, dt);
+    // Somebody shorter is met with a slight bend, by tall people a little more.
+    this.motion!.bend = Math.min(
+      Math.max(-this.pitch - 0.03, 0) * 0.5 * this.style.bow,
+      0.12,
+    );
+  }
+
+  /** Lead the hands to the partner: bend first, then the arms, each time from where the clip has them. */
+  touch(meet: readonly MeetSpec[], seconds: number): void {
+    if (!this.arms) return;
+    const taller = 1.41 * (this.high - (this.partner?.high ?? this.high));
+    let bow = 0;
+    for (const m of meet) {
+      const k = this.leads(m) ? leading(m, seconds) : 0;
+      if (k <= 0 || m.to === 'belly') continue;
+      this.wristGoal(m, seconds, 1);
+      const { bones } = this.arms[m.hand];
+      const back = this.points[ids3(this.ids.back) + 1]!;
+      const lever = this.points[ids3(bones[0]) + 1]! - back;
+      const short = missing(this.points, bones, goal.x, goal.y, goal.z);
+      bow = Math.max(bow, k * bowFor(short, lever, taller));
+    }
+    if (bow > 0) {
+      this.bow = bow;
+      this.solve();
+    }
+    for (const m of meet) {
+      const k = this.leads(m) ? leading(m, seconds) : 0;
+      if (k <= 0) continue;
+      this.wristGoal(m, seconds, k);
+      const { bones } = this.arms[m.hand];
+      const slot = m.hand === 'l' ? 0 : 1;
+      reachArm(
+        this.points,
+        this.turns,
+        bones,
+        goal.x,
+        goal.y,
+        goal.z,
+        this.ledTurns,
+        slot * 12,
+      );
+      for (let c = 0; c < 4; c += 1)
+        this.ledTurns[slot * 12 + 8 + c] = this.turns[bones[2] * 4 + c]!;
+      this.led[slot] = true;
+    }
+    if (this.led[0] || this.led[1] || bow > 0) this.solve();
+    this.bow = 0;
+    this.led[0] = this.led[1] = false;
+  }
+
+  /** Is there anything to correct for this hand? */
+  private leads(m: MeetSpec): boolean {
+    return m.to === 'belly' ? this.belly > 0.01 : !!this.partner?.ready;
+  }
+
+  /** Where the wrist has to be (space of the rig, into `goal`), `k` of the way from the clip. */
+  private wristGoal(m: MeetSpec, seconds: number, k: number): void {
+    const { bones, palm } = this.arms![m.hand];
+    if (m.to === 'belly') {
+      goal.fromArray(this.points, ids3(bones[2]));
+      goal.z -= this.belly * k;
+      return;
+    }
+    const partner = this.partner!;
+    const a = this.group.position;
+    const b = partner.group.position;
+    if (m.to === 'middle')
+      goal.set(
+        (a.x + b.x) / 2,
+        (a.y + b.y) / 2 + ((m.height ?? 1) * (this.high + partner.high)) / 2,
+        (a.z + b.z) / 2,
+      );
+    else partner.shoulder(m.hand === 'l' ? 'r' : 'l', goal);
+    const x = goal.x - a.x;
+    const z = goal.z - a.z;
+    const s = Math.sin(this.group.rotation.y);
+    const c = Math.cos(this.group.rotation.y);
+    goal.set(
+      x * c - z * s + (m.at?.[0] ?? 0),
+      goal.y - a.y + (m.at?.[1] ?? 0) + beatAt(m, seconds),
+      x * s + z * c + (m.at?.[2] ?? 0),
+    );
+    // The palm goes there, so the wrist stays behind it.
+    handTurn.fromArray(this.turns, bones[2] * 4);
+    goal.sub(palmStep.copy(palm).applyQuaternion(handTurn));
+    handAt.fromArray(this.points, ids3(bones[2]));
+    goal.lerpVectors(handAt, goal, k);
+  }
+
+  /** A shoulder in the world. */
+  private shoulder(side: 'l' | 'r', out: Vector3): void {
+    out.fromArray(this.points, ids3(this.arms![side].bones[0]));
+    const s = Math.sin(this.group.rotation.y);
+    const c = Math.cos(this.group.rotation.y);
+    const { x, z } = out;
+    out.x = x * c + z * s;
+    out.z = z * c - x * s;
+    out.add(this.group.position);
   }
 
   /** Forward kinematics straight into the bone texture. */
@@ -827,6 +1077,29 @@ export class PersonRig {
           y = ay;
           z = az;
           w = aw;
+        }
+        if (i === ids.back && this.bow !== 0) {
+          // Forward, about the axis from side to side.
+          const sb = -Math.sin(this.bow / 2);
+          const cb = Math.cos(this.bow / 2);
+          const bx = cb * x + sb * w;
+          const by = cb * y - sb * z;
+          const bz = cb * z + sb * y;
+          const bw = cb * w - sb * x;
+          x = bx;
+          y = by;
+          z = bz;
+          w = bw;
+        }
+        for (let side = 0; side < 2; side += 1) {
+          if (!this.led[side]) continue;
+          const part = this.arms![side ? 'r' : 'l'].bones.indexOf(i);
+          if (part < 0) continue;
+          const o = side * 12 + part * 4;
+          x = this.ledTurns[o]!;
+          y = this.ledTurns[o + 1]!;
+          z = this.ledTurns[o + 2]!;
+          w = this.ledTurns[o + 3]!;
         }
         if (
           i === ids.neck ||
@@ -916,9 +1189,15 @@ export class PersonRig {
   /**
    * The closed hand in world space after the last pose update; false while loading.
    * x along the fingers, y to the thumb's side (up, when holding a glass), the
-   * origin where the hand closes round something.
+   * origin where the hand closes round something. 'seat' is the place of the
+   * person itself and 'table' the top before it, for things on the table.
    */
   grip(side: HeldSpec['hand'], out: Matrix4): boolean {
+    if (side === 'seat') {
+      this.group.updateWorldMatrix(true, false);
+      out.copy(this.group.matrixWorld);
+      return this.grips !== undefined;
+    }
     if (side === 'table') {
       if (!this.mesh) return false;
       this.group.updateWorldMatrix(true, false);

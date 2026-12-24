@@ -32,9 +32,18 @@ import type { NpcState } from '../systems/npc-sim';
 import { hash, rng } from '../systems/npc';
 import { inSlices } from '../systems/slices';
 import type { Vec3 } from '../systems/npc';
-import { NEIGHBOURS, pickAct, placeFinder, yawTo } from '../systems/acts';
+import {
+  NEIGHBOURS,
+  pickAct,
+  placeFinder,
+  spreadOf,
+  tableFinder,
+  yawTo,
+} from '../systems/acts';
 import type { ActWish, Neighbour } from '../systems/acts';
 import { HELD_NEAR, HeldThings } from '../realism/held';
+import type { HeldSpec } from '../realism/acts';
+import { ActNoises } from '../realism/acts/noises';
 import {
   actClock,
   drawnPeople,
@@ -51,6 +60,7 @@ import { walkRef } from '../state/guide-store';
 import { pretend } from '../state/pretend';
 import { isWet } from '../state/weather-store';
 import { useDebugStore } from '../state/debug-store';
+import { crowd } from '../state/salam-store';
 import { actorPoses, useTaskStore } from '../state/task-store';
 import type { ActorPose } from '../state/task-store';
 
@@ -101,6 +111,11 @@ interface Shown {
   /** What a picker asked for, and since when (s). */
   wish: ActWish | undefined;
   since: number;
+  /** What stands on the table before them. */
+  spread: readonly HeldSpec[] | undefined;
+  /** Floor under their chair (m), and how far they are let down to it by now. */
+  floor: number | undefined;
+  drop: number | undefined;
   /** Turned away from where the plan says. */
   turned: boolean;
   /** Where the wish wants them to look. */
@@ -214,6 +229,8 @@ export function Npcs() {
   const root = useMemo(() => new Group(), []);
   const cache = useMemo(() => new NpcGeometryCache(), []);
   const shown = useRef(new Map<string, Shown>());
+  // The people who may greet (src/game/Greetings.tsx).
+  useEffect(() => void (crowd.people = shown.current), []);
   const stools = useMemo(() => {
     const mesh = new InstancedMesh(
       stoolGeometry(),
@@ -227,9 +244,15 @@ export function Npcs() {
     return mesh;
   }, [root]);
   const held = useMemo(() => new HeldThings(root), [root]);
+  const noises = useMemo(() => new ActNoises(), []);
   const placeOf = useMemo(
     () =>
       placeFinder(loadedCampus.campus, interiorLayouts(loadedCampus.campus)),
+    [],
+  );
+  const tableOf = useMemo(
+    () =>
+      tableFinder(loadedCampus.campus, interiorLayouts(loadedCampus.campus)),
     [],
   );
   const scratch = useMemo(
@@ -292,6 +315,7 @@ export function Npcs() {
     drawnPeople.list = () =>
       [...map.values()].map((s) => ({
         id: s.npc.day.id,
+        body: s.npc.day.body,
         state: s.motion.activity === 'pray' ? 'pray' : s.motion.state,
         position: s.npc.position,
         yaw: s.yaw,
@@ -381,12 +405,15 @@ export function Npcs() {
           const rig = new CharacterRig(body, look, cache.get(body, look, key));
           rig.group.name = `npc:${npc.day.id}`;
           root.add(rig.group);
+          const habit = rng(hash(`habit:${npc.day.id}`))();
+          rig.restyle(habit);
+          npc.brisk = rig.style.speed;
           s = {
             npc,
             rig,
             last: npc.position,
             yaw: npc.heading,
-            habit: rng(hash(`habit:${npc.day.id}`))(),
+            habit,
             company: false,
             speed: 0,
             motion: { state: 'idle', distance: 0, dt: 0 },
@@ -394,6 +421,9 @@ export function Npcs() {
             walker: { at: npc.position, gait: 'walk', fell: false },
             wish: undefined,
             since: t.clock,
+            spread: undefined,
+            floor: undefined,
+            drop: undefined,
             turned: false,
             eyes: new Vector3(),
           };
@@ -421,6 +451,10 @@ export function Npcs() {
         const { id, body } = npc.day;
         const doing = sim.doing(npc);
         let wish = forcedActs.get(id);
+        const chair =
+          doing?.yaw === undefined
+            ? undefined
+            : { position: doing.position, yaw: doing.yaw };
         if (!wish && doing && isStill(s))
           wish = pickAct({
             npc,
@@ -428,15 +462,14 @@ export function Npcs() {
             body,
             doing: doing.kind,
             seated: s.motion.state === 'sit',
-            chair:
-              doing.yaw === undefined
-                ? undefined
-                : { position: doing.position, yaw: doing.yaw },
+            chair,
+            table: tableOf(chair),
             queue: npc.queue?.counter,
             place: placeOf(npc.position, doing.spaceId),
             clock: t.clock,
             minutes: gameClock.minutes,
             day: gameClock.day,
+            minuteSeconds: gameClock.minuteSeconds,
             habit: s.habit,
             playerDistance: near[i]!.d,
             playerBearing: yawTo(npc.position, observer),
@@ -451,12 +484,15 @@ export function Npcs() {
         if (wish?.act !== s.wish?.act || wish?.start !== s.wish?.start)
           s.since = t.clock;
         s.wish = wish;
+        s.spread = chair && spreadOf(npc, wish?.act);
+        s.floor = chair?.position[1];
         if (wish?.eyes) s.eyes.fromArray(wish.eyes);
       });
     }
 
     let seated = 0;
     held.begin();
+    noises.tick(dt);
     npcFeet.length = 0;
     walkers.length = 0;
     scratch.eyes.set(observer[0], observer[1] + EYES, observer[2]);
@@ -483,7 +519,13 @@ export function Npcs() {
       if (s.turned)
         turn = Math.min(Math.max(turn, -TURN_SPEED * dt), TURN_SPEED * dt);
       s.yaw += turn;
-      s.rig.group.position.set(p[0], p[1], p[2]);
+      // The walking mesh lies up to 10 cm above the floor; whoever sits on a chair
+      // must not, or plates and hands hang over the table.
+      const down = sits && s.floor !== undefined ? s.floor - p[1] : 0;
+      const drop = Math.abs(down) < 0.3 ? down : 0;
+      s.drop ??= drop;
+      s.drop += (drop - s.drop) * Math.min(1, dt * 6);
+      s.rig.group.position.set(p[0], p[1] + s.drop, p[2]);
       s.rig.group.rotation.y = s.yaw;
       // A glance when the player comes close, not a stare.
       const close =
@@ -498,6 +540,9 @@ export function Npcs() {
           ? scratch.eyes
           : undefined;
       s.motion.act = wish?.act;
+      s.rig.partner = wish?.with
+        ? shown.current.get(wish.with)?.rig
+        : undefined;
       s.motion.actTime =
         wish?.start === undefined ? undefined : t.clock - wish.start;
       s.motion.table = wish?.table;
@@ -528,8 +573,15 @@ export function Npcs() {
       if (
         Math.hypot(p[0] - observer[0], p[2] - observer[2]) < HELD_NEAR &&
         Math.abs(p[1] - observer[1]) < 3
-      )
-        held.add(s.rig);
+      ) {
+        held.add(s.rig, sits ? s.spread : undefined);
+        if (s.rig.motion)
+          noises.hear(
+            s.rig.motion,
+            p,
+            Math.hypot(p[0] - observer[0], p[2] - observer[2]),
+          );
+      }
       // Their steps are heard when the drawn foot comes down.
       const { state } = s.motion;
       const walks = state === 'walk' || state === 'run';

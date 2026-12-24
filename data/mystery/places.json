@@ -260,10 +260,10 @@
       "radius": 4.5,
       "riddles": [
         "A green ring on the finger of the garden,\nwith a palm for a diamond.\nWalk once around it.",
-        "I am a birthday cake of flowers.\nOne small palm is my candle.\nGo around me once and make a wish."
+        "I am a round cake of flowers.\nOne small palm stands in my middle.\nGo around me once, and take your time."
       ],
       "easy": "In the gardens there is one round flower bed with a hedge around it and a low palm in the middle. Walk around it once.",
-      "found": "The wish came true: a number, laid out in small white stones."
+      "found": "Once around, and there it is: a number, laid out in small white stones."
     },
     {
       "id": "way-board",
@@ -551,7 +551,7 @@
       "show": "envelope",
       "do": "take",
       "riddles": [
-        "When it rains, my roof plays the drums.\nI am low, I am made of brick, and I keep a bench by my wall.\nFind me on the way to Gate-3.",
+        "When it rains, nobody hears a word under my roof.\nI am low, I am made of brick, and I keep a bench by my wall.\nFind me on the way to Gate-3.",
         "Big blocks have big names. I have none.\nTin on my head, bricks on my body, one bench for a friend.\nLook beside the road to the third gate."
       ],
       "easy": "Beside the Gate-3 road is a small brick building with a tin roof. Look on the bench at its wall.",
@@ -640,7 +640,7 @@
       "show": "note",
       "do": "take",
       "riddles": [
-        "Kings fall here every day and nobody cries.\nA die decides who goes home.\nLook on the battlefield.",
+        "Kings fall here every day and nobody cries.\nCoins fall into the corners and nobody gets rich.\nLook on the battlefield.",
         "Small table, big fights.\nFriends sit down here and enemies stand up.\nThe sofa next door has seen everything."
       ],
       "easy": "In the Student Centre are low tables for board games. Look on the first one.",

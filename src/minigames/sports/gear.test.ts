@@ -205,6 +205,24 @@ describe('clothes for sport', () => {
     expect(ranges[0]!.count).toBe(plain.ranges[0]!.count);
   });
 
+  test('without the straps the skin of the neck stays under the shirt', () => {
+    const head = part([-0.12, 1.46, -0.1], [0.12, 1.78, 0.04], 1);
+    const lowest = (g: BufferGeometry, side: boolean) => {
+      const at = g.getAttribute('position'),
+        skin = g.getAttribute('mask');
+      let low = 9;
+      for (let i = 0; i < at.count; i += 1)
+        if (skin.getY(i) > 0.5 && Math.abs(at.getX(i)) > 0.1 === side)
+          low = Math.min(low, at.getY(i));
+      return low;
+    };
+    const { geometry } = forSport(body(shirt, head, sack, strap), joint);
+    expect(lowest(geometry, true)).toBeCloseTo(1.43, 3);
+    expect(lowest(geometry, false)).toBeCloseTo(1.46, 3); // the throat stays
+    const plain = body(shirt, head);
+    expect(forSport(plain, joint).geometry).toBe(plain.geometry);
+  });
+
   test('under a long kameez the trousers are slimmer, below the hem as before', () => {
     const kameez = part([-0.5, 0.55, -0.2], [0.5, 1.5, 0.15], 0, 1);
     const dressed = body(kameez, trousers);

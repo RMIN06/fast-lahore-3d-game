@@ -8,7 +8,8 @@ import {
   test,
   vi,
 } from 'vitest';
-import { BoxGeometry, Group, InstancedMesh, Matrix4, Vector3 } from 'three';
+import { BoxGeometry, Group, Matrix4, Vector3 } from 'three';
+import type { Mesh } from 'three';
 import {
   actNames,
   actSource,
@@ -29,7 +30,7 @@ import {
 } from './people-clips';
 import type { ClipSet } from './people-clips';
 import { installStandIns, realClips, standIn } from './people-fixture';
-import { PersonMotion } from './people-motion';
+import { PersonMotion, PLAIN_STYLE } from './people-motion';
 import type { MotionInput } from './people-motion';
 import { EXAMPLE_ACTS } from '../../tests/fixtures/acts-example';
 
@@ -281,6 +282,7 @@ describe('performing', () => {
 
   test('a style changes pace and stride, and the plain one nothing', () => {
     const slow = new PersonMotion(clips, 1, 0.3, undefined, {
+      ...PLAIN_STYLE,
       tempo: 0.5,
       stride: 0.95,
       sway: 1,
@@ -314,7 +316,7 @@ describe('hands', () => {
       things.add(rig);
       things.end();
       return parent.children.find((c) => c.name === 'held:example.glass') as
-        InstancedMesh | undefined;
+        Mesh | undefined;
     };
     for (let i = 0; i < 30; i += 1) frame({ state: 'sit' });
     expect(frame({ state: 'sit' })).toBeUndefined();
@@ -325,9 +327,9 @@ describe('hands', () => {
     const glass = new Vector3();
     for (let i = 0; i < 300; i += 1) {
       const mesh = frame({ state: 'sit', act: 'example.glass' });
-      seen.add(Boolean(mesh?.count));
-      if (!mesh?.count) continue;
-      mesh.getMatrixAt(0, m);
+      seen.add(Boolean(mesh?.visible));
+      if (!mesh?.visible) continue;
+      m.copy(mesh.matrix);
       m.extractBasis(new Vector3(), up, new Vector3());
       expect(up.y).toBeGreaterThan(0.85);
       rig.joint('hand_r', hand);

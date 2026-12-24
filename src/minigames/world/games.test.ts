@@ -88,12 +88,12 @@ describe('lost in the fog', () => {
       // Never visible from the start.
       expect(ROUNDS[i]!.near).toBeGreaterThan(ROUNDS[i]!.sight);
     }
-    expect(castOf(ROUNDS[2]!).some((v) => v.tune)).toBe(true);
+    expect(castOf(ROUNDS[2]!).some((v) => v.clap)).toBe(true);
     expect(castOf(ROUNDS[0]!)).toHaveLength(1);
     // Nobody else sounds exactly like the friend.
     for (const o of OTHERS) {
       expect(o.call).not.toBe(FRIEND.call);
-      expect(o.tune).not.toBe(FRIEND.tune);
+      expect(o.clap).not.toBe(FRIEND.clap);
     }
   });
   test('points and stars', () => {

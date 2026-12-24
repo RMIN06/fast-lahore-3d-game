@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { Group } from 'three';
 import { MINIGAMES } from '../minigames/registry';
 import { MiniGameRunner } from '../minigames/runner';
+import { nearestSpot } from '../minigames/spots';
 import { gamesTables } from '../systems/fixtures';
 import { rng, hash } from '../systems/npc';
 import { gameClock } from '../state/clock-store';
@@ -86,8 +87,10 @@ export function MiniGameHost() {
     if (request && physicsRef.current) {
       const def = MINIGAMES[request.id];
       const { R, world, player } = physicsRef.current;
-      const spot = gameSpotsHere(taskData().fixtures).find(
-        (s) => s.id === request.id,
+      const spot = nearestSpot(
+        gameSpotsHere(taskData().fixtures),
+        request.id,
+        player.feet(),
       );
       const shelves = taskData()
         .fixtures.filter(

@@ -211,9 +211,9 @@
   - Recordings would need a licensed source, which needs owner approval.
   - Synthesis keeps the audio payload at 0 MB (budget 40 MB).
   - Layers: birds (scheduled chirps), crickets (pulsed tone), wind (filtered noise with a slow sweep), chatter and Highway murmur (band-passed noise with uneven swells), library hush, room tone, and court bounces.
-  - One-shots: footsteps per surface, kicks, swings, ball impacts, doors (creak and thunk), UI clicks, the class bell, and the Jummah chime.
+  - One-shots: footsteps per surface, kicks, swings, ball impacts, doors (creak and thunk), UI clicks, and the class bell.
 - **Pure logic, thin engine.** `src/systems/audio.ts` decides the mix (place × time of day × campus activity), the footstep surface and the cue events, and is unit tested. `src/world/audio-engine.ts` only renders.
-- **The Jummah cue follows the data.** It fires when the Masjid-side gate's `opens` rule in campus.json opens it (Fridays 12:45), as a gentle three-tone chime with a notice.
+- **The Jummah cue follows the data.** It fires when the Masjid-side gate's `opens` rule in campus.json opens it (Fridays 12:45): a notice on the screen and half a minute without the duff, no sound (the three-tone chime of M12 was taken out on 24 December 2026, see M16).
   - A real Azaan would need a recording used with permission; synthesising a voice was rejected as inappropriate (OPEN_QUESTIONS #51).
 - **The class bell rings at each timetable slot start** (placeholder slots, OPEN_QUESTIONS #18) on teaching days.
 - **Footsteps follow the ground.** The surface comes from the area underneath (grass/turf, paving/concrete, asphalt, clay), or indoors from the room (tile, the library's carpet), and stair shafts sound as stairs. A step plays per stride walked on the ground.
@@ -294,7 +294,7 @@
 ## M15 phone — 2026-12-24
 
 - **The phone is where everything starts.** `src/ui/phone/Phone.tsx` is a home screen with app tiles; apps (`apps.ts`) and phone games (`games/phone-games.ts`) are one entry each and are loaded when opened. The Games app lists every game, also new ones of `data/minigames.json`, and takes the player there: "Show the way" follows the people's walking map (`src/game/Guide.tsx`), "Go now" uses the same free standing spots (`src/minigames/arrival.ts`). Standing at a venue, E starts the game when nothing nearer uses E. Results are kept for the visit only.
-- **Pictures, chat and music of the phone.** Pictures are a copy of the finished 3D frame and stay in the browser's IndexedDB, at most 60 or 40 MB; `src/systems/photos.ts` tells other features what is in a picture (`onPhoto`, `framed`). The class group is written by hand (`src/systems/class-chat.ts`), with invented people. Music is composed and worked out in code; `holdMusic` and `duckMusic` in `src/systems/music-control.ts` silence or soften it, and it is always silent where people pray.
+- **Pictures, chat and duff of the phone.** Pictures are a copy of the finished 3D frame and stay in the browser's IndexedDB, at most 60 or 40 MB; `src/systems/photos.ts` tells other features what is in a picture (`onPhoto`, `framed`). The class group is written by hand (`src/systems/class-chat.ts`), with invented people. The rhythms of the Duff app are written down in `src/systems/duff.ts` and worked out in code; `holdDuff` and `duckDuff` in `src/systems/duff-control.ts` silence or soften them, and the duff is always silent where people pray.
 
 ## M15 Quran and prayer on the phone — 2026-12-24
 
@@ -329,12 +329,84 @@
 - **Six games around the campus live in `src/minigames/world/`** (Rain dash, Picture hunt, Lost in the fog, Ghost race, Kites, Campus after dark). The phone lists small definitions only; the code of a game is fetched when it starts. All share one flow (`flow.ts`: explanation, game, result), one screen (`src/ui/world/`) and places by id in `data/world-games.json`; they are offered through the invite card when weather, hour or place fits (`offers.ts`).
 - **A game never changes the real weather, clock or lights.** It sets an override (`src/state/pretend.ts`) that the sky, lamps, rain, sounds and rooms read first. Ending the game, Esc, or going to the title drops the override, so the real state is there again exactly. The torch of Campus after dark is one uniform in the shared light shader, not a new light: no shader is built again and weak laptops keep their speed.
 
+## M16 no music — 2026-12-24
+
+- **The owner's rule: no instrumental music in the game and no option for it; only the duff is allowed.** `src/systems/sound-rule.test.ts` lists every allowed sound and fails when a tune, scale or instrument comes back.
+- What a sound may be: a real thing (whistle, bicycle bell, class bell, birds), a voice or clap, one short click or knock, or a plain frame drum without bells (`src/world/audio-synth-duff.ts`). The three-tone chime at the Masjid-side gate is gone as well: Jummah has a notice and quiet, and nothing in its place.
+- **No duff where people pray, over the Quran or while Jummah begins** (`src/state/quiet.ts`): rhythms and the radio are silent, and a soft click takes the place of strokes for won and lost.
+- Settings that no longer exist fall away when a save is read, so older saves still load.
+
+## M16 no ludo — 2026-12-24
+
+- **The owner's rule: no ludo and no other game of dice,** because many scholars do not allow them. `src/minigames/dice-rule.test.ts` fails when one comes back.
+- The table where ludo was played has a carrom board now: `also` in a `spot` of `data/minigames.json` names further tables with the same game, and the game starts at the one the player is next to.
+- What a case of the mystery no longer has falls out of the kept notes when they are read; everything else in the record stays.
+
+## M16 respect — 2026-12-24
+
+- **Prayer times are left free.** `src/systems/prayer-times.ts` holds both rules: `atJummah` (Fridays 12:45 to 14:00, while the gate to the Masjid is open: no offer, no invitation of a friend, no lunch talk) and `AFTER_MAGHRIB` (evening scenes of the stories wait until 25 minutes after sunset). Every offer goes through `invite-store.ts`, so new ones keep to it by themselves.
+- **Men and women pray on their own mats.** `matFor` in `npc-prayer.ts` decides whose mat it is, for the students and for the player; `prayer-notice.ts` names the nearest right place. Walking past stays possible. No game or story text has men and women touching.
+
+## M16 how people move and pray — 2026-12-24
+
+- **The prayer is still computed per body** (`src/realism/people-prayer.ts`), now with all its parts: raising the hands, a level back in the bow, forehead and nose both on the mat (the lean of the head is solved from the face of each body), sitting on the left foot laid flat with the right one on its toes, the finger, the greeting to both sides. How far thick legs fold is measured from the body. A group shares one clock: everybody begins each movement together, `pace` stretches only how long a body takes for it, at the cost of the wait after it. Whoever comes late raises the hands alone and falls in at the next standing.
+- **Everybody moves in their own style** (`src/realism/people-style.ts`): weight, height, age and the person's own seed give pace, step length, swing of arms and hips, lean, stance, and the time for sitting down, getting up and praying. It is worked out from the recorded clips, so nothing more is loaded. The legs are placed again after each change, so feet do not slide, and the ground covered per cycle follows the step.
+- **A style never touches an act's hands, a kick, a stroke or a jump**: two people still meet in a handshake and the sports keep their timing.
+- **How fast somebody walks belongs to the crowd** (`brisk` in `src/systems/npc-sim.ts`), set once they are drawn; who would come too late still hurries.
+
 ## M16 livelier people: the base — 2026-12-24
 
 - **An act is one clip that somebody performs on the spot** (docs/ACTS.md). Four packs (`social`, `cafe`, `study`, `photo`) each have their own files for clips, acts, pickers and things in the hand. A pack is fetched when it is first wanted, never by the title page.
 - **Pickers have no state.** Two people agree on a handshake because both work out the same moment from their ids and the shared clock (`momentOf`), so nothing has to be passed between them.
 
+## M16 clothes — 2026-12-24
+
+- **All cloth between waist and knee follows one soft rule.** `lap_weights` in `art/people_wear.py` gives shirt, apron and the trousers under them the same bone weights at the same height, so one layer cannot come through the other, and a kameez lies over the lap instead of sinking into it. Trousers that are never seen under the shirt are cut away. This replaces the older rule of M15, where only the hidden trousers followed the shirt. The tunics of `student_f1` and `student_f3` now reach the knee.
+- **Faults of clothes are measured, not guessed.** `node scripts/people-cloth.mjs count out.json` draws every person in 62 positions (clips, the whole prayer, raised arms) from 12 sides and counts the square centimetres of an inner layer that come through; `sheet` makes the pictures. `src/realism/people-cloth.test.ts` keeps the numbers low. After a new export of a body run it, then `art/people_veils.py` and `art/people_socks.py`.
+- **Whoever prays has the head covered as an ordinary part of praying.** `student_f1`, `student_f2` and `student_f3` keep their look in daily life. When one of them prays, a dupatta over the head comes with the socks (`public/world/people/veils.glb`, 151 KB, `src/realism/people-socks.ts`): same body, same draw call; hair, neck and backpack are left out of it. A person with a new body without a scarf has to be added to `VEILED` in `src/realism/people.ts` and `WHO` in `art/people_veils.py`.
+- **`student_m5` is a heavier man with a friendly, everyday face.** He walks, sits, plays and prays like everybody else, and is one of the worshippers.
+
+## M16 salam voices — 2026-12-24
+
+- **People greet with real voices.** `src/systems/greetings.ts` decides who, when and in which voice; `src/world/voices.ts` plays `public/audio/voices.mp3` (fetched when the first person comes near). At most one voice at a time, 12 s between greetings, 5 minutes for the same person, no recording twice in a row: somebody whose recording was just heard uses the very short salam for passing by (`passing` in the sheet; friends who meet use it first, a conversation never opens with it), or the text only. Silent in the phone, menus, games, prayer places, washrooms, during Jummah and a recitation; a whisper in the library. Women greet with the text until a woman's recording is there.
+- **A new recording is one line** in `VOICES` of `scripts/build-voices.py` (very short ones also in `PASSING`); then run the script on the private folder. `onGreeting` tells other parts (waves, nods, handshakes) who greets whom, how, and whether it was heard. G answers a salam while it is on the screen.
+
+## M16 group photo in the garden — 2026-12-24
+
+- **Invented friends on the lawn beside the fountain ask for a group photo** (`src/group-photo/`, people and hours in `data/group-photo.json`). Place, hours, places of everybody (`formation.ts`) and the course of the photo (`flow.ts`) are plain functions with tests: women stand together on one side, at least 0.95 m from the nearest man, and only men who stand side by side have an arm round each other. The friends are not part of the crowd; they come from their own chunk when the player is near at the right hour, and are freed when the player leaves.
+- **It is the phone's camera, not a mini-game.** The photo replaces the shutter of `camera-store` while it lasts, and the plain picture goes into the present album. The print with place and date is made in the browser when it is shown and is kept only if the player saves the file. Nothing is uploaded.
+- **The choices are one record in the settings** (`src/systems/photo-choices.ts`: poses, who is in it, place of the player, look of the print); one that cannot be read is forgotten without harm to the save. Men and women stand apart and only men touch whatever is chosen, because the choices go into `formation.ts` and cannot place anybody: 600 random mixes are tested. A look changes the light and colour of the whole picture, never a face, and only on the print; the album keeps the plain picture.
+
+## M16 first load — 2026-12-24
+
+- **What the first place needs comes first.** `rankOf` in `src/world/start-files.ts` gives every campus file a rank: small pictures, blocks near the possible first places, furniture, the walking map, then the blocks further away, people and the sharp pictures. One queue in `src/world/downloads.ts` fetches twelve files at a time in that order and never asks for a file twice. What play can begin without waits until everything it needs has arrived. The downloads start on the title page and go on while somebody plays.
+- **Blocks more than 50 m from the first place start as their light model** (`-far.glb`) and get the full one when it is there. Close to the player nothing is exchanged in front of the eyes: only the pictures become sharper. `BLOCK_BOX` holds the measured outlines of the blocks, and a test compares them with the model files.
+- **Pictures come twice: a half-size preview, then the full one.** `scripts/build-small-pictures.py` makes the previews in `public/world/tex/small/` (1.1 MB together); run it again after a change to a picture in `public/world/tex/`. The full pictures go to the graphics chip one at a time.
+- **The bar on the loading screen counts bytes that have arrived.** The sizes come from the build (`GAME_BYTES`). A development server does not know them; there the steps move the bar.
+- **Play does not wait for the people.** When they take more than 0.8 s longer than the campus, it begins without them. `src/state/first-look.ts` then keeps everybody out of the first view until the player has turned or walked, for ten seconds at most, so that nobody appears out of nothing.
+
+## M16 small faults — 2026-12-24
+
+- **Everything that gives the mouse back does it through `freeMouse`** (`src/state/mouse-lock.ts`). While the browser holds the mouse it keeps Esc to itself; the game sees only that the mouse came back. When it was not `freeMouse`, it was Esc, and it does what the key does: it leaves the game, lowers the phone or opens the menu.
+- **A save or a setting is never refused because it is newer.** `tidy` in `src/systems/save.ts` leaves out what this version does not know and puts the default where a value is unknown. Only a save without a place, an hour or a roll number, or one of a newer save version, is refused.
+- **The clock chosen during a story counts after it.** While a story holds the hour, `setLive` changes only the player's own clock in `heldTime`.
+- **Leaves are cut out of the rooms somebody can see**, also from outside through an open door, but only below the roof (`src/realism/leaves-out.ts`).
+
+## M16 tea and food in the cafe — 2026-12-24
+
+- **What stands on a cafe table belongs to the person who sits there** (`spreadOf` in `src/systems/acts/cafe.ts`), so an empty chair never has a plate. Clips are one-shots that begin and end in quiet sitting: cup and spoon are taken from their place and put back on it. `src/realism/people-fit.ts` bends the arms once per body, so that every person meets the same table and their own mouth.
+- **How far a meal is gets remembered** (a WeakMap per person), unlike a greeting, which two people work out from the clock: the day may run at any speed, and in real time a lunch lasts half an hour. Food goes to the mouth with the right hand.
+
+- **Friends stand in circles, and only men with men and women with women shake hands** (`src/systems/npc.ts`, `src/systems/acts/social.ts`). At lunch and in the evening two to four friends stand 0.95 m apart outside; before Jummah nobody lingers. A man and a woman greet with a nod or the hand on the heart. Greetings and laughter stay outside, in corridors and cafes, never in prayer places, class or library.
+
 ## M16 studying: library, class and labs — 2026-12-24
 
 - **Students sit on the real chairs, in fewer and fuller classes** (`src/systems/npc-rooms.ts`): about 11 to a class instead of 1 to 5, the same number of people in all, some rooms free. A chair is booked for a time; a teacher goes between lectern, board and the front of the class.
 - **Hands meet the table on every body** (`reach` in an act, `src/realism/people-reach.ts`): a clip turns joints, so on a smaller body the hands would end inside the desk. The arms are bent once more to where the clip has the wrists, at the height of the real top. Books and notebooks lie on that top (`hand: 'table'`).
+
+## M16 polish of people — 2026-12-24
+
+- **Hems lie on the prayer mat.** While somebody is in socks, the vertex shader of `people.ts` keeps cloth above the floor (`onMat`), for every body and at no cost per frame. `scripts/people-cloth.mjs` does the same and reads its prayer moments from `PRAYER_POSES`, so they stay right when the prayer clip changes.
+- **Hands rest on the clothes when sitting on a chair.** `people-lap.ts` lifts them once per body, measured on the clothes of that body.
+- **All women without a backpack may pray in the rows** (`WORSHIPPERS`), so the dupatta is seen on others too, not only on the player.
+- **On the fast day (one second per minute) only the prayer tree fills at Zuhr.** The way to the prayer rooms takes 65 to 280 game minutes there; nobody could have lunch as well. On Lahore time, the normal clock, the rooms have their rows.

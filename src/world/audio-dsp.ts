@@ -22,7 +22,7 @@ export function seeded(key: string): Rng {
   };
 }
 export const range = (r: Rng, a: number, b: number) => a + (b - a) * r();
-/** Even spread on a logarithmic (musical) scale. */
+/** Even spread on a logarithmic scale. */
 export const logRange = (r: Rng, a: number, b: number) =>
   a * Math.pow(b / a, r());
 export const pick = <T>(r: Rng, list: readonly T[]): T =>

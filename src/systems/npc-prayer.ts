@@ -1,4 +1,6 @@
 import { campusFixtures } from './fixtures';
+import type { Fixture } from './fixtures';
+import type { InteriorLayout } from './interior';
 import { CAFE } from './npc-cafe';
 import type { Activity, NpcDay, NpcWorldInfo, Seat, Vec3 } from './npc';
 import { hash, rng, WALK_SPEED } from './npc';
@@ -23,19 +25,20 @@ export interface PrayerPlace {
 }
 
 /**
- * Feet stand this far behind the middle of a mat, so that the forehead still lies
- * on it (m). Near enough for sitsHere: the player does not get a taken mat.
+ * Where the feet stand, seen from the point a mat is placed by (m): the toes on its
+ * edge, so that the forehead, 1.07 to 1.23 m ahead, comes down at the other end. Near
+ * enough for sitsHere: the player does not get a taken mat.
  */
-const FEET = 0.43;
-/** Mats drawn by furniture.ts begin at the feet, the ones under the tree are placed by their middle. */
-const MAT_AHEAD = 0.28;
+const FEET = 0.26;
+/** The mats under the tree are placed by their middle. */
+const FEET_TREE = 0.43;
 const TREE = 'prayer-tree';
 /** Mats in one row are this level with each other (m). */
 const SAME_ROW = 0.3;
 /** People in one place, and how many it needs to be worth it. */
 const FEWEST = 3,
   MOST = 8,
-  /** Women who pray cover their hair, and only one of the figures does so far. */
+  /** The girls' rows are short, and only three figures of women pray. */
   MOST_WOMEN = 5;
 
 const step = ({ position: [x, y, z], yaw }: Seat, ahead: number): Vec3 => [
@@ -50,7 +53,20 @@ const along = ({ position: [x, , z], yaw }: Seat): Vec2 => [
 
 /** Where someone who prays on this mat stands. */
 export const feetOnMat = (mat: Seat & { areaId?: string }): Vec3 =>
-  step(mat, (mat.areaId === TREE ? 0 : MAT_AHEAD) - FEET);
+  step(mat, -(mat.areaId === TREE ? FEET_TREE : FEET));
+
+/** Whose place a mat is in. One that is not marked for women is used by men here (a guess for the one in F-1). */
+export function matFor(
+  mat: Pick<Fixture, 'id' | 'label' | 'spaceId'>,
+  layouts: readonly InteriorLayout[],
+): 'male' | 'female' {
+  const room = layouts
+    .flatMap((l) => l.floors.flatMap((f) => f.rooms))
+    .find((r) => r.spaceId === mat.spaceId);
+  return /girls/i.test(`${mat.id} ${room?.name ?? ''} ${mat.label}`)
+    ? 'female'
+    : 'male';
+}
 
 /**
  * The prayer places with a row of mats that `usable` says yes to. The Masjid is
@@ -66,17 +82,10 @@ export function prayerPlaces(
     const id = f.id.slice(0, f.id.lastIndexOf(':'));
     groups.set(id, [...(groups.get(id) ?? []), f]);
   }
-  const names = new Map(
-    layouts.flatMap((l) =>
-      l.floors.flatMap((f) => f.rooms.map((r) => [r.spaceId, r.name] as const)),
-    ),
-  );
   return [...groups].flatMap(([id, mats]) => {
     const [first] = mats;
     const open = first!.areaId === TREE;
-    const name = `${id} ${names.get(first!.spaceId ?? '') ?? ''} ${first!.label}`;
-    // A place that is not marked for women is used by men here (a guess for the one in F-1).
-    const body = /girls/i.test(name) ? 'female' : 'male';
+    const body = matFor(first!, layouts);
     const front = Math.max(...mats.map((m) => along(m)[0]));
     const row = mats
       .filter((m) => front - along(m)[0] < SAME_ROW)

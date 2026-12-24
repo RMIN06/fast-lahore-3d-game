@@ -12,7 +12,6 @@ import { cricket } from './cricket/game';
 import { futsal } from './futsal/game';
 import { askFirst, lazyGame } from './lazy';
 import { labdebug } from './labdebug/game';
-import { ludo } from './ludo/game';
 import { quiz } from './quiz/game';
 import { tabletennis } from './tabletennis/game';
 import {
@@ -55,7 +54,6 @@ export const MINIGAMES: Record<MiniGameId, MiniGameDef> = {
   farewell,
   societyweek,
   chess: askFirst(chess, 'Against the computer. You choose the colour next.'),
-  ludo: askFirst(ludo, 'Bring all your tokens home before the others do.'),
   carrom: lazyGame({
     id: 'carrom',
     title: 'Carrom',

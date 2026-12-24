@@ -46,7 +46,7 @@ const playing = (page: Page) =>
     (window as unknown as { campusSound: () => Report }).campusSound(),
   );
 
-test('ambience follows place and time; footsteps by surface; the Jummah cue', async ({
+test('ambience follows place and time; footsteps by surface; the Jummah notice', async ({
   page,
 }) => {
   test.setTimeout(240_000);
@@ -95,8 +95,8 @@ test('ambience follows place and time; footsteps by surface; the Jummah cue', as
     .poll(async () => Number(await text(page, 'audio-steps')))
     .toBeGreaterThan(before);
 
-  // Jummah: on Friday at 12:45 (campus data) the Masjid-side gate opens and
-  // the cue plays.
+  // Jummah: on Friday at 12:45 (campus data) the Masjid-side gate opens;
+  // the game says so without a sound.
   await goTo(page, 'gate:G-MASJID');
   // The notice stays for a few seconds only, so watch for it from the start.
   await Promise.all([
@@ -105,9 +105,6 @@ test('ambience follows place and time; footsteps by surface; the Jummah cue', as
     }),
     setTime(page, 'Fri', '12:43', '×4'),
   ]);
-  await expect(page.getByTestId('audio-cue')).toHaveText('jummah', {
-    timeout: 60_000,
-  });
   await expect(page.getByTestId('gates-open')).toHaveText('G-MASJID');
 
   // The mixer is in Settings.

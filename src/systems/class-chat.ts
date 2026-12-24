@@ -2,6 +2,8 @@
 // reason: a class about to start, rain, lunch, a place you walk past. Pure:
 // what is said and when; src/state/chat-store.ts keeps the talk and its pauses.
 
+import { atJummah } from './prayer-times';
+
 export const CLASSMATES = {
   sana: { name: 'Sana (CR)', color: '#c4573f' },
   hamza: { name: 'Hamza', color: '#2f7fc4' },
@@ -213,7 +215,7 @@ export const TALKS: readonly Talk[] = [
   },
   {
     id: 'lunch-plan',
-    when: (m) => between(m, 12.2, 14),
+    when: (m) => between(m, 12.2, 14) && !atJummah(m.day, m.minutes),
     weight: 5,
     lines: [
       ['zain', 'Lunch? I vote biryani'],

@@ -131,7 +131,7 @@ class KiteDuel extends WorldGame {
     this.undo.push(() => {
       shape.dispose();
       this.papers.forEach((m) => m.dispose());
-      this.flutter.bed(0);
+      this.flutter.free();
     });
     this.mine = new PaperKite(this.root, shape, this.papers[0]!, this.hand, 1);
     this.his = new PaperKite(
@@ -296,7 +296,7 @@ class KiteDuel extends WorldGame {
     this.meet = undefined;
     this.touching = false;
     playSound('line-cut');
-    playSound('dhol', { delay: 0.25 });
+    playSound('duff-win', { delay: 0.25 });
     this.say(`Bo kata! +${p}`, 'good', 2.2);
     this.wait4 = 4.6;
     this.then = this.at + 1 < RIVALS.length ? 'rival' : 'end';
@@ -421,7 +421,7 @@ class KiteDuel extends WorldGame {
   private end() {
     const n = starsOf(this.cuts, this.lives);
     const best = this.points > 0 && noteBest(this.key, this.points);
-    playSound(n > 1 ? 'fanfare' : 'checkpoint');
+    playSound(n > 1 ? 'well-done' : 'checkpoint');
     this.finish({
       summary:
         this.cuts === RIVALS.length

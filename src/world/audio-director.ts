@@ -106,7 +106,6 @@ const RANK: Partial<Record<SoundId, number>> = {
 /** Sounds a game needs at once; every other game is a sport. */
 const GAME_SOUNDS: Record<string, readonly Group[]> = {
   chess: ['board'],
-  ludo: ['board'],
   carrom: ['carrom', 'board', 'sports'],
   chairush: ['counter', 'cafe'],
   parkingpuzzle: ['moto'],
@@ -1066,12 +1065,14 @@ class CampusDirector implements Director {
         this.bell();
         return true;
       }
-      case 'jummah':
-        this.lastCue = this.last;
-        return false;
       default:
         return false;
     }
+  }
+
+  /** The notice of this moment is only seen, not heard. */
+  silentNotice() {
+    this.lastCue = this.last;
   }
 
   /** The class bell hangs in every block's hall: the nearest ones ring. */

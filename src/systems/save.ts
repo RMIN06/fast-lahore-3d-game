@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { photoChoicesSchema } from './photo-choices';
 
 // Local save (ARCHITECTURE §6): nothing leaves the browser. Versioned schema
 // with step-by-step migrations; bad or unknown data never crashes the game.
@@ -62,7 +63,8 @@ export const profileSchema = z.strictObject({
   departmentId: z.string().min(1),
   avatar: avatarSchema,
 });
-export const settingsSchema = z.strictObject({
+/** Settings the game no longer knows (a volume that is gone) fall away on loading. */
+export const settingsSchema = z.object({
   graphics: z.enum(GRAPHICS),
   /** Own level for single parts; a missing part follows `graphics`. */
   detail: z.partialRecord(z.enum(DETAILS), z.enum(DETAIL_LEVELS)).optional(),
@@ -80,13 +82,15 @@ export const settingsSchema = z.strictObject({
    * saves load; footsteps came later and are optional for the same reason.
    */
   audio: z
-    .strictObject({
+    .object({
       ambience: z.number().min(0).max(1),
       effects: z.number().min(0).max(1),
       ui: z.number().min(0).max(1),
       footsteps: z.number().min(0).max(1).optional(),
     })
     .optional(),
+  /** Last choices for group photos; unreadable ones are forgotten, not the save. */
+  groupPhoto: photoChoicesSchema.optional().catch(undefined),
 });
 const positionSchema = z.strictObject({
   x: z.number().finite(),
@@ -142,10 +146,65 @@ export const DEFAULT_AVATAR: Avatar = {
   outfitColor: OUTFIT_COLORS[0],
 };
 
+type Loose = Record<string, unknown>;
+const isObject = (value: unknown): value is Loose =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * Keeps what this version of the game knows. Fields it does not know are left out,
+ * and a field with a value it does not know gets its default, so that a save from a
+ * newer or an older version still opens.
+ */
+function tidy(schema: z.ZodType, value: unknown, fallback?: unknown): unknown {
+  if (schema instanceof z.ZodOptional)
+    return value === undefined
+      ? undefined
+      : tidy(schema.unwrap() as z.ZodType, value, fallback);
+  const known = isObject(fallback) ? fallback : {};
+  if (schema instanceof z.ZodObject) {
+    if (!isObject(value)) return fallback;
+    const out: Loose = {};
+    for (const [key, child] of Object.entries(
+      schema.shape as Record<string, z.ZodType>,
+    )) {
+      const kept = tidy(child, value[key], known[key]);
+      if (kept !== undefined) out[key] = kept;
+    }
+    return out;
+  }
+  if (schema instanceof z.ZodRecord) {
+    if (!isObject(value)) return fallback;
+    return Object.fromEntries(
+      Object.entries(value).filter(
+        (entry) => schema.safeParse(Object.fromEntries([entry])).success,
+      ),
+    );
+  }
+  const read = schema.safeParse(value);
+  return read.success ? read.data : fallback;
+}
+
+/** Settings from any version of the game. */
+export const readSettings = (value: unknown): Settings =>
+  settingsSchema.parse(
+    tidy(
+      settingsSchema,
+      { ...DEFAULT_SETTINGS, ...(isObject(value) ? value : {}) },
+      DEFAULT_SETTINGS,
+    ),
+  );
+
+/** What a save may lack. Who and where the player is it must know. */
+const SPARE = {
+  profile: { avatar: DEFAULT_AVATAR },
+  settings: DEFAULT_SETTINGS,
+  savedAt: new Date(0).toISOString(),
+};
+
 /** Migrations keyed by the version they upgrade from. */
 const MIGRATIONS: Record<number, (save: unknown) => unknown> = {
   1: (input) => {
-    const v1 = saveV1Schema.parse(input);
+    const v1 = saveV1Schema.parse(tidy(saveV1Schema, input, SPARE));
     return {
       version: 2,
       profile: v1.profile,
@@ -188,7 +247,7 @@ export function parseSave(text: string): LoadResult {
         return { ok: false, error: `No migration from version ${v}` };
       data = migrate(data);
     }
-    const save = saveSchema.parse(data);
+    const save = saveSchema.parse(tidy(saveSchema, data, SPARE));
     return start < SAVE_VERSION
       ? { ok: true, save, migratedFrom: start }
       : { ok: true, save };

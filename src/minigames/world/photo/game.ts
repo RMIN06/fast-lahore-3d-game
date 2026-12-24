@@ -151,7 +151,7 @@ class PhotoHunt extends WorldGame {
     const total = totalOf(this.round),
       n = starsOf(total);
     const best = noteBest(KEY, total);
-    playSound(n > 1 ? 'fanfare' : 'checkpoint');
+    playSound(n > 1 ? 'well-done' : 'checkpoint');
     this.finish({
       summary: `${stars(n)} ${total} of ${PICTURES * 100} points`,
       score: { total, stars: n, photos: this.shots },

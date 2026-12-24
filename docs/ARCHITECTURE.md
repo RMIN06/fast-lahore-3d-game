@@ -31,7 +31,7 @@ No backend, except `api/weather.ts` (the current weather) and `api/quran.ts` (th
   world/          loaders and builders (campus loader, footprint->mesh, interior generator, props, terrain)
   systems/        pure TS logic: time, npc-schedule, tasks, interaction, save, input-map, audio-zones
   game/           R3F components: Player, CameraRig, Campus, Interiors, Npcs, Sky, MiniGames
-  minigames/      one folder per mini-game (futsal, cricket, basketball, badminton, tabletennis, bookhunt, labdebug, quiz, chess, ludo); board/ is the shared table, light and seat of chess and ludo
+  minigames/      one folder per mini-game (futsal, cricket, basketball, badminton, tabletennis, bookhunt, labdebug, quiz, chess, carrom and later ones); board/ is the shared table, light and seat of chess and carrom
   ui/             HUD, Phone, Pause, Registration, Dialogue, Prompts
   dev/            debug overlay, tracer tool, confidence view, navmesh viewer
   state/          zustand stores
@@ -64,7 +64,7 @@ Gameplay data (`tasks.json`, `npcs.json`, `dialogue/`) references campus IDs (an
 - **Interaction:** raycast from camera center + proximity zones -> a prompt (`E`) with a typed action (open door, sit, talk, use, start task).
 - **Tasks:** declarative definitions (`tasks.json`) executed by a small state machine; tasks have start conditions (place, time window), steps and completion events. No rewards, only completion state within a session.
 - **NPCs:** agent = archetype + schedule + current goal. Near the player: full navmesh agents with animation (cap ~60). Far away: abstract state (location + timer) that materializes when the player approaches.
-- **Audio:** ambient zones (outdoor lawn, Highway, cafe, library hush, corridors, masjid area, night crickets), footsteps by surface, positional one-shots, Azaan/Jummah cue near the masjid at Jummah time.
+- **Audio:** ambient zones (outdoor lawn, Highway, cafe, library hush, corridors, masjid area, night crickets), footsteps by surface, positional one-shots. Jummah has a notice and no sound.
 - **Save:** `{ version, profile, position, timeOfDay, settings }` in `localStorage`; versioned migrations.
 
 ## 7. Performance budget

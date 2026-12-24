@@ -234,7 +234,7 @@ class GhostRace extends WorldGame {
         metres: this.metres,
       } satisfies Run);
     const n = starsOf(this.time, this.metres);
-    playSound(won ? 'fanfare' : 'checkpoint');
+    playSound(won ? 'well-done' : 'checkpoint');
     const d = this.time - this.rival.time;
     this.finish({
       summary: `${stars(n)} ${clockText(this.time)}`,

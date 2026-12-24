@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as PointerIn } from 'react';
-import { noise, tone, tune } from '../../sound';
+import { cue, noise, thud } from '../../sound';
 import { GameFrame } from '../GameFrame';
 import { share, useGameKeys, useKept, useManual } from '../kit';
 import { useBest } from '../session-best';
@@ -96,7 +96,7 @@ export default function Jaali() {
   const pick = (i: number) => {
     if (!w.hand[i] || w.over) return;
     setSlot(i);
-    tone(520, { length: 0.05, gain: 0.05 });
+    noise(1500, { length: 0.02, gain: 0.09 });
   };
   const rotate = () => {
     if (!piece || w.over || manual.reading) return;
@@ -116,18 +116,10 @@ export default function Jaali() {
     }
     keep(laid.window);
     noise(420, { length: 0.05, gain: 0.25 });
-    tone(150, { length: 0.08, gain: 0.12 });
+    thud();
     if (laid.mirrored) noise(620, { at: 0.07, length: 0.05, gain: 0.2 });
     if (laid.opened.length) {
-      const lines = laid.window.lines - w.lines;
-      tune(
-        [523, 587, 659, 784, 880, 1047].slice(
-          Math.min(3, laid.window.streak - 1),
-          Math.min(3, laid.window.streak - 1) + 1 + Math.min(3, lines + 1),
-        ),
-        0.07,
-        { at: 0.08, gain: 0.09, length: 0.3 },
-      );
+      cue(laid.window.streak > 1 ? 'well-done' : 'checkpoint', 0.08);
       setLight({ id: laid.window.laid, cells: laid.opened });
       setGain({
         id: laid.window.laid,
@@ -141,7 +133,7 @@ export default function Jaali() {
     const best = useBest.getState().report('jaali', laid.window.score);
     if (laid.window.over) {
       setRecord(best);
-      tune([392, 330, 262], 0.16, { at: 0.35, gain: 0.09, length: 0.35 });
+      cue('too-bad', 0.35);
     }
   };
   const again = () => {

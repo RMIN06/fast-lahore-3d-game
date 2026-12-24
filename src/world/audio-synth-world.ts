@@ -104,7 +104,7 @@ interface Syllable {
   t: number;
   long: number;
   /** Pitch at the start, middle and end, times the voice. */
-  tune: readonly [number, number, number];
+  pitch: readonly [number, number, number];
   /** Loudness, and how much hiss it starts with. */
   loud?: number;
   hiss?: number;
@@ -127,7 +127,7 @@ function call(
       soft = 0;
     for (let i = 0; i < n; i += 1) {
       const k = i / n;
-      const [p0, p1, p2] = s.tune;
+      const [p0, p1, p2] = s.pitch;
       const pitch =
         k < 0.4
           ? p0 + ((p1 - p0) * k) / 0.4
@@ -190,14 +190,14 @@ function call(
 /** The friend: "O-ye! I-dhar!", rising at the end. */
 export const callFriend = (sr: number, r: Rng): Buf =>
   call(sr, r, range(r, 172, 180), 1.04, [
-    { from: V.o, to: V.o, t: 0.01, long: 0.2, tune: [1, 1.12, 1.18] },
-    { from: V.i, to: V.e, t: 0.2, long: 0.42, tune: [1.3, 1.5, 1.34] },
+    { from: V.o, to: V.o, t: 0.01, long: 0.2, pitch: [1, 1.12, 1.18] },
+    { from: V.i, to: V.e, t: 0.2, long: 0.42, pitch: [1.3, 1.5, 1.34] },
     {
       from: V.i,
       to: V.i,
       t: 0.86,
       long: 0.14,
-      tune: [1.15, 1.2, 1.2],
+      pitch: [1.15, 1.2, 1.2],
       loud: 0.85,
     },
     {
@@ -205,20 +205,20 @@ export const callFriend = (sr: number, r: Rng): Buf =>
       to: V.aa,
       t: 1.02,
       long: 0.4,
-      tune: [1.3, 1.58, 1.7],
+      pitch: [1.3, 1.58, 1.7],
       hiss: 1,
     },
   ]);
-/** Others: a deeper "Haan? Kaun?", a sing-song seller, somebody who calls a cat. */
+/** Others: a deeper "Haan? Kaun?", a seller with a long call, somebody who calls a cat. */
 export const callDeep = (sr: number, r: Rng): Buf =>
   call(sr, r, range(r, 104, 112), 0.94, [
-    { from: V.a, to: V.aa, t: 0.02, long: 0.38, tune: [1.1, 1.3, 1], hiss: 1 },
+    { from: V.a, to: V.aa, t: 0.02, long: 0.38, pitch: [1.1, 1.3, 1], hiss: 1 },
     {
       from: V.a,
       to: V.u,
       t: 0.72,
       long: 0.44,
-      tune: [1.15, 1.25, 1.02],
+      pitch: [1.15, 1.25, 1.02],
       hiss: 0.6,
     },
   ]);
@@ -229,25 +229,25 @@ export const callSeller = (sr: number, r: Rng): Buf =>
       to: V.a,
       t: 0.02,
       long: 0.22,
-      tune: [1.2, 1.22, 1.2],
+      pitch: [1.2, 1.22, 1.2],
       hiss: 1.4,
     },
-    { from: V.a, to: V.i, t: 0.24, long: 0.3, tune: [1.5, 1.5, 1.48] },
+    { from: V.a, to: V.i, t: 0.24, long: 0.3, pitch: [1.5, 1.5, 1.48] },
     {
       from: V.a,
       to: V.a,
       t: 0.62,
       long: 0.22,
-      tune: [1.2, 1.2, 1.2],
+      pitch: [1.2, 1.2, 1.2],
       hiss: 1.4,
     },
-    { from: V.a, to: V.i, t: 0.84, long: 0.6, tune: [1.12, 1.02, 0.98] },
+    { from: V.a, to: V.i, t: 0.84, long: 0.6, pitch: [1.12, 1.02, 0.98] },
   ]);
 export const callHigh = (sr: number, r: Rng): Buf =>
   call(sr, r, range(r, 232, 244), 1.14, [
-    { from: V.u, to: V.u, t: 0.02, long: 0.16, tune: [1, 1.02, 1] },
-    { from: V.u, to: V.i, t: 0.24, long: 0.16, tune: [1.02, 1.04, 1] },
-    { from: V.a, to: V.o, t: 0.5, long: 0.5, tune: [1.26, 1.2, 0.92] },
+    { from: V.u, to: V.u, t: 0.02, long: 0.16, pitch: [1, 1.02, 1] },
+    { from: V.u, to: V.i, t: 0.24, long: 0.16, pitch: [1.02, 1.04, 1] },
+    { from: V.a, to: V.o, t: 0.5, long: 0.5, pitch: [1.26, 1.2, 0.92] },
   ]);
 /** Reply of the player, close by. */
 export const callYou = (sr: number, r: Rng): Buf =>
@@ -257,74 +257,11 @@ export const callYou = (sr: number, r: Rng): Buf =>
       to: V.o,
       t: 0.01,
       long: 0.2,
-      tune: [1.05, 1.15, 1.2],
+      pitch: [1.05, 1.15, 1.2],
       hiss: 0.5,
     },
-    { from: V.o, to: V.e, t: 0.2, long: 0.44, tune: [1.3, 1.42, 1.2] },
+    { from: V.o, to: V.e, t: 0.2, long: 0.44, pitch: [1.3, 1.42, 1.2] },
   ]);
-
-/** Whistled with the lips: notes as [Hz, start, length]. */
-function lips(
-  sr: number,
-  r: Rng,
-  notes: readonly (readonly [number, number, number])[],
-): Buf {
-  const last = notes.at(-1)!;
-  const n = seconds(sr, last[1] + last[2] + 0.35);
-  const out = buf(n);
-  const tremble = drift(n, sr, 7, r);
-  let phase = 0,
-    f = notes[0]![0],
-    gain = 0;
-  for (let i = 0; i < n; i += 1) {
-    const t = i / sr;
-    const note = notes.find(([, at, long]) => t >= at && t < at + long);
-    if (note) f += (note[0] - f) * (1 - Math.exp(-1 / (sr * 0.012)));
-    gain += ((note ? 1 : 0) - gain) * (1 - Math.exp(-1 / (sr * 0.016)));
-    phase += (TAU * f * (1 + 0.004 * tremble[i]!)) / sr;
-    out[i] = gain * (Math.sin(phase) + 0.06 * Math.sin(2 * phase));
-  }
-  const air = band(white(n, r), sr, 2300, 0.9);
-  for (let i = 0; i < n; i += 1)
-    out[i] = out[i]! + air[i]! * 0.05 * Math.abs(out[i]!);
-  return blur(out, sr, 0.8, 0.16, 0.5);
-}
-/** The friend's own whistle: low, high, middle. */
-export const tuneFriend = (sr: number, r: Rng): Buf =>
-  lips(sr, r, [
-    [1175, 0.02, 0.17],
-    [1760, 0.22, 0.17],
-    [1480, 0.42, 0.42],
-  ]);
-/** Nearly the same, but it falls: high, middle, low. */
-export const tuneOther = (sr: number, r: Rng): Buf =>
-  lips(sr, r, [
-    [1760, 0.02, 0.17],
-    [1480, 0.22, 0.17],
-    [1175, 0.42, 0.42],
-  ]);
-
-// ---- start, checkpoints ----
-
-export const goTick = (sr: number, r: Rng): Buf => {
-  const out = buf(seconds(sr, 0.22));
-  strike(
-    out,
-    sr,
-    0.003,
-    vary(
-      [
-        [880, 1, 0.1],
-        [1760, 0.3, 0.06],
-      ],
-      r,
-      0.002,
-    ),
-    1,
-    0.001,
-  );
-  return out;
-};
 
 // ---- kites ----
 
@@ -393,41 +330,6 @@ export function lineCut(sr: number, r: Rng): Buf {
   burst(out, sr, r, 0.01, 0.4, 'band', 1200, 0.7, 0.35, 0.03);
   return out;
 }
-/** A few beats on a dhol for a win. */
-export function dhol(sr: number, r: Rng): Buf {
-  const out = buf(seconds(sr, 2.1));
-  const bass: Mode[] = [
-    [92, 1, 0.34],
-    [148, 0.6, 0.22],
-    [236, 0.25, 0.12],
-  ];
-  const edge: Mode[] = [
-    [410, 0.7, 0.09],
-    [780, 1, 0.07],
-    [1260, 0.6, 0.05],
-  ];
-  // dha . ti dha ti dha . dha
-  for (const [at, kind, g] of [
-    [0, 0, 1],
-    [0.3, 1, 0.7],
-    [0.45, 0, 0.8],
-    [0.6, 1, 0.7],
-    [0.75, 0, 1],
-    [1.05, 1, 0.8],
-    [1.2, 0, 1],
-    [1.2, 1, 0.8],
-  ] as const)
-    strike(
-      out,
-      sr,
-      0.004 + at + range(r, 0, 0.006),
-      vary(kind ? edge : bass, r, 0.015),
-      g,
-      kind ? 0.0008 : 0.004,
-    );
-  return blur(out, sr, 0.5, 0.12, 0.5);
-}
-
 // ---- the night ----
 
 /** The power goes: hum and fans run down, a relay drops. */

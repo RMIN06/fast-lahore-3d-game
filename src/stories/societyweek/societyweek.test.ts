@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'vitest';
+import { gameClock } from '../../state/clock-store';
+import { AFTER_MAGHRIB, prayerTimes } from '../../systems/prayer-times';
 import { openPlace } from '../kit/ground';
 import { fixturesAt, spotOf } from '../kit/places';
 import { badTexts, playThrough } from '../kit/testing';
@@ -66,6 +68,19 @@ describe('society week', () => {
       });
       return marks.indexOf((good ? Math.max : Math.min)(...marks));
     };
+
+  test('the poems begin when Maghrib has been prayed, and the invitation says so', () => {
+    const poems = data.societies.find((x) => x.id === 'poems')!;
+    expect(poems.event.text).toContain('Maghrib');
+    let begins = 0;
+    playThrough(start, 'poems', (_speaker, text) => {
+      if (text === poems.event.moments[0]!.text) begins = gameClock.minutes;
+      return 0;
+    });
+    expect(begins).toBeGreaterThanOrEqual(
+      prayerTimes().maghrib + AFTER_MAGHRIB,
+    );
+  });
 
   test.each(data.societies.map((x) => x.id))(
     '%s: from the table to the event',

@@ -20,7 +20,7 @@ const UNIFORMS: Partial<Record<Archetype, readonly string[]>> = {
   shopkeeper: ['#8a6d4b', '#5f6b4a'],
 };
 
-/** Which people can have a role; students are any of the eight. */
+/** Which people can have a role; students are any of the nine. */
 const CAST: Record<Body, Partial<Record<Archetype, readonly PersonId[]>>> = {
   male: {
     guard: ['guard'],
@@ -29,7 +29,13 @@ const CAST: Record<Body, Partial<Record<Archetype, readonly PersonId[]>>> = {
     librarian: ['teacher', 'gardener'],
     faculty: ['teacher'],
     shopkeeper: ['gardener'],
-    student: ['student_m1', 'student_m2', 'student_m3', 'student_m4'],
+    student: [
+      'student_m1',
+      'student_m2',
+      'student_m3',
+      'student_m4',
+      'student_m5',
+    ],
   },
   female: {
     student: ['student_f1', 'student_f2', 'student_f3', 'student_f4'],
@@ -38,12 +44,13 @@ const CAST: Record<Body, Partial<Record<Archetype, readonly PersonId[]>>> = {
 /** Women on the staff dress like the two students in shalwar kameez. */
 const STAFF_WOMEN: readonly PersonId[] = ['student_f4', 'student_f2'];
 /**
- * Students who pray today: covered hair for women, and nobody with a backpack on.
+ * Students who pray today, nobody with a backpack on. Women cover their hair: with
+ * their scarf, or with a dupatta that they draw over the head (art/people_veils.py).
  * Each of them has socks for it (art/people_socks.py).
  */
 export const WORSHIPPERS: Record<Body, readonly PersonId[]> = {
-  male: ['student_m3', 'student_m1'],
-  female: ['student_f4'],
+  male: ['student_m3', 'student_m1', 'student_m5'],
+  female: ['student_f4', 'student_f1', 'student_f2'],
 };
 
 /** Deterministic person, skin and outfit for an NPC. */

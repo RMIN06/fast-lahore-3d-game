@@ -34,6 +34,7 @@ import { npcFeet } from '../state/npc-store';
 import { usePlayerStore } from '../state/player-store';
 import { useWorldStore } from '../state/world-store';
 import { actorPoses, taskData, useTaskStore } from '../state/task-store';
+import { SPOKEN_TO } from '../state/acts-store';
 
 // Furniture, doors, task actors and target markers. Thin: where things stand
 // comes from src/systems/fixtures.ts, how they are drawn from
@@ -351,7 +352,10 @@ function TaskActors() {
   );
 
   useFrame((_, delta) => {
-    for (const r of rigs.current.values())
+    const talking = useTaskStore.getState().dialogue !== undefined;
+    const [x, , z] = usePlayerStore.getState().position;
+    for (const r of rigs.current.values()) {
+      const at = r.rig.group.position;
       r.rig.applyPose(
         r.animator.update({
           distance: 0,
@@ -359,7 +363,12 @@ function TaskActors() {
           grounded: true,
           ...(r.sitting ? { action: 'sit' as const } : {}),
         }),
+        // The hand on the heart answers the salam at the beginning of a talk.
+        talking && Math.hypot(at.x - x, at.z - z) < SPOKEN_TO
+          ? 'social.heart'
+          : undefined,
       );
+    }
   });
 
   return <primitive object={root} />;

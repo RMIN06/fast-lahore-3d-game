@@ -283,6 +283,8 @@ export class Cast {
   private readonly looks = new Map<string, ReturnType<typeof npcLook>>();
   /** Names over the heads; off while a photo is taken. */
   names = true;
+  /** Nearer than this they look the player in the eyes (m). */
+  meets = 5;
   readonly group = new Group();
 
   /** Without `bodies` (tests) nobody is drawn. */
@@ -290,13 +292,14 @@ export class Cast {
     this.group.name = 'npc:story-cast'; // rain does not take people for a roof
   }
 
-  add(info: PersonInfo): Actor {
+  /** `wears`: how this one looks; otherwise somebody nobody else looks like. */
+  add(info: PersonInfo, wears?: ReturnType<typeof npcLook>): Actor {
     const old = this.get(info.id);
     if (old) return old;
     const actor = new Actor(info);
     this.actors.push(actor);
     if (this.bodies) {
-      const { body, look, key } = this.lookOf(info);
+      const { body, look, key } = wears ?? this.lookOf(info);
       actor.rig = new CharacterRig(body, look, this.cache.get(body, look, key));
       actor.rig.group.name = `npc:story:${info.id}`;
       actor.tag = new NameTag(info.name);
@@ -374,7 +377,7 @@ export class Cast {
       a.rig.group.visible = !a.hidden && d < 90;
       a.rig.group.position.set(x, y, z);
       a.rig.group.rotation.y = a.yaw;
-      a.rig.lookAt = d < 5 && !a.walking ? this.eyes : undefined;
+      a.rig.lookAt = d < this.meets && !a.walking ? this.eyes : undefined;
       a.rig.castShadow = d < 25;
       a.rig.move(a.motion);
       if (a.bubble && a.bubble.text !== a.says?.text) {

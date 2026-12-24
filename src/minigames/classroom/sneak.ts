@@ -282,7 +282,7 @@ export class SneakGame implements Session {
     this.telling = this.jokeOn = 0;
     this.shake = 1;
     teacher.scold(seat.x, seat.z, 3.8, this.caught > 1);
-    stage.sound('scold-sting');
+    stage.sound('desk-slap');
     stage.talk.clear();
     stage.talk.say(teacher.who.name, this.pick(scolds), 'top', 'shout', 3.7);
     stage.talk.cheer('Caught!', false, 1.6);
@@ -398,7 +398,7 @@ export class SneakGame implements Session {
     const before = watch.suspicion;
     if (tickWatch(watch, dt, this.seen, habits.eyes)) return this.wasCaught();
     if (before < 0.5 && watch.suspicion >= 0.5)
-      stage.sound('board-chime', undefined, 0, 0, 0.5);
+      stage.sound('your-turn', undefined, 0, 0, 0.5);
 
     this.trouble(dt);
   }

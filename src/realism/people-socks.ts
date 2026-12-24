@@ -4,7 +4,8 @@ import { readGlb } from './people-clips';
 // Nobody prays with shoes on. art/people_socks.py makes plain socks for the few
 // people who pray; here the shoes are left out of a finished body and the socks
 // are added to it. Body, clothes, picture, bones and the single draw call stay
-// as they are. Unit tested.
+// as they are. The women who wear no scarf in daily life get a dupatta drawn over
+// the head in the same way (art/people_veils.py). Unit tested.
 
 /** A body: its levels of detail are ranges of one geometry (people.ts). */
 export interface Body {
@@ -25,6 +26,21 @@ export interface Socks {
 /** By person; levels from fine to coarse. */
 export type SockSet = ReadonlyMap<string, readonly Socks[]>;
 
+/** A dupatta over the head at one level of detail. */
+export interface Veil extends Omit<Socks, 'shoes'> {
+  /** Soft shade in its folds, out of 255. */
+  shade: Uint8Array;
+  /** What it covers (m): pieces of woven cloth that are wholly above `bag` (a backpack), skin behind `behind` or between `chin` and `chest`, a collar above `collar`. */
+  cut: {
+    bag: number;
+    behind: number;
+    chin: number;
+    chest: number;
+    collar: number;
+  };
+}
+export type VeilSet = ReadonlyMap<string, readonly Veil[]>;
+
 interface Gltf {
   meshes: {
     name: string;
@@ -32,21 +48,31 @@ interface Gltf {
       attributes: Record<
         'POSITION' | 'NORMAL' | 'JOINTS_0' | 'WEIGHTS_0',
         number
-      >;
+      > & { _SHADE?: number };
       indices: number;
     }[];
-    extras: { shoes: number };
+    extras: { shoes?: number; cut?: Veil['cut'] };
   }[];
   accessors: { bufferView: number; count: number }[];
   bufferViews: { byteOffset: number; byteLength: number }[];
-  extras: { bones: string[] };
+  extras: { bones: string[]; scale?: number };
 }
 
 /** Unpack public/world/people/socks.glb; `names` are the bones of the shared skeleton. */
-export function parseSocks(
+export const parseSocks = (
   file: ArrayBuffer,
   names: readonly string[],
-): SockSet {
+): SockSet => parsePieces(file, names);
+/** Unpack public/world/people/veils.glb. */
+export const parseVeils = (
+  file: ArrayBuffer,
+  names: readonly string[],
+): VeilSet => parsePieces(file, names);
+
+function parsePieces(
+  file: ArrayBuffer,
+  names: readonly string[],
+): Map<string, (Socks & Veil)[]> {
   const { json, bin } = readGlb(file);
   const gltf = json as Gltf;
   const bytes = (accessor: number): ArrayBuffer => {
@@ -59,7 +85,8 @@ export function parseSocks(
     if (i < 0) throw new Error(`socks: no bone ${name}`);
     return i;
   });
-  const out = new Map<string, Socks[]>();
+  const scale = (gltf.extras.scale ?? 1) / 32767;
+  const out = new Map<string, (Socks & Veil)[]>();
   for (const { name, primitives, extras } of gltf.meshes) {
     const [person, level] = name.split('-') as [string, string];
     const { attributes: a, indices } = primitives[0]!;
@@ -67,13 +94,18 @@ export function parseSocks(
     levels[Number(level)] = {
       position: Float32Array.from(
         new Int16Array(bytes(a.POSITION)),
-        (v) => v / 32767,
+        (v) => v * scale,
       ),
       normal: new Int8Array(bytes(a.NORMAL)),
       skinIndex: new Uint8Array(bytes(a.JOINTS_0)).map((b) => bones[b]!),
       skinWeight: new Uint8Array(bytes(a.WEIGHTS_0)),
       index: new Uint16Array(bytes(indices)),
-      shoes: extras.shoes,
+      shoes: extras.shoes ?? 0,
+      shade:
+        a._SHADE === undefined
+          ? new Uint8Array()
+          : new Uint8Array(bytes(a._SHADE)),
+      cut: extras.cut ?? { bag: 9, behind: 9, chin: -9, chest: 9, collar: 9 },
     };
     out.set(person, levels);
   }
@@ -97,12 +129,90 @@ export function shoesOf(geometry: BufferGeometry): (vertex: number) => boolean {
     position[v * 3 + 1]! < LOW;
 }
 
-/** The same body in socks. The fourth number of `mask` tells the shader which part is sock. */
-export function withoutShoes(body: Body, socks: readonly Socks[]): Body {
+/** Hair and the cards it is made of (art/people.py), out of 255. */
+const HAIR = 0.68 * 255;
+/** Woven cloth of trousers and bags. */
+const WOVEN = 0.86 * 255;
+
+/** The lowest point (m) of the connected piece a vertex belongs to; corners at one place are one. */
+function lowestOf(
+  geometry: BufferGeometry,
+  among: (vertex: number) => boolean,
+): (vertex: number) => number {
+  const position = geometry.getAttribute('position').array;
+  const index = geometry.getIndex()!.array;
+  const first = new Map<string, number>();
+  const root = new Map<number, number>();
+  const point = (v: number) => {
+    const key = `${position[v * 3]!},${position[v * 3 + 1]!},${position[v * 3 + 2]!}`;
+    if (!first.has(key)) first.set(key, v);
+    return first.get(key)!;
+  };
+  const find = (v: number): number => {
+    let at = v;
+    for (let up = root.get(at); up !== undefined; up = root.get(at)) at = up;
+    return at;
+  };
+  const join = (a: number, b: number) => {
+    const [p, q] = [find(point(a)), find(point(b))];
+    if (p !== q) root.set(p, q);
+  };
+  for (let i = 0; i < index.length; i += 3) {
+    if (!among(index[i]!)) continue;
+    join(index[i]!, index[i + 1]!);
+    join(index[i]!, index[i + 2]!);
+  }
+  const low = new Map<number, number>();
+  for (const v of first.values()) {
+    const r = find(v);
+    low.set(r, Math.min(low.get(r) ?? 9, position[v * 3 + 1]!));
+  }
+  return (v) => low.get(find(point(v))) ?? -9;
+}
+
+/** Which vertices a dupatta over the head covers or takes the place of. */
+function hiddenBy(
+  geometry: BufferGeometry,
+  { cut }: Veil,
+): (vertex: number) => boolean {
+  const position = geometry.getAttribute('position').array;
+  const mask = geometry.getAttribute('mask').array;
+  const woven = (v: number) =>
+    Math.abs(mask[v * 4]! - WOVEN) < 2 && mask[v * 4 + 2]! < 128;
+  const lowest = cut.bag < 9 ? lowestOf(geometry, woven) : undefined;
+  return (v) => {
+    const y = position[v * 3 + 1]!;
+    const skin = mask[v * 4 + 1]! > 127;
+    if (skin)
+      return (
+        y > cut.chest &&
+        Math.abs(position[v * 3]!) < 0.13 &&
+        (y < cut.chin || position[v * 3 + 2]! > cut.behind)
+      );
+    if (Math.abs(mask[v * 4]! - HAIR) < 3) return true;
+    if (y > cut.collar && mask[v * 4 + 2]! > 127)
+      return Math.abs(position[v * 3]!) < 0.1;
+    return lowest !== undefined && woven(v) && lowest(v) > cut.bag;
+  };
+}
+
+/**
+ * The same body in socks, with a dupatta over the head if there is one. The fourth
+ * number of `mask` tells the shader which part is new; the third is the shade of
+ * the dupatta and zero for socks.
+ */
+export function withoutShoes(
+  body: Body,
+  socks: readonly Socks[],
+  veils: readonly Veil[] = [],
+): Body {
   const { geometry, ranges } = body;
   const isShoe = shoesOf(geometry);
   const before = geometry.getAttribute('position').count;
-  const added = socks.reduce((n, s) => n + s.position.length / 3, 0);
+  const added = [...socks, ...veils].reduce(
+    (n, s) => n + s.position.length / 3,
+    0,
+  );
   const total = before + added;
   const out = new BufferGeometry();
   const grow = <T extends Float32Array | Int8Array | Uint8Array | Uint16Array>(
@@ -124,24 +234,32 @@ export function withoutShoes(body: Body, socks: readonly Socks[]): Body {
   const source = geometry.getIndex()!.array;
   const index: number[] = [];
   let v0 = before;
-  const cut = ranges.map(({ start, count }, level) => {
-    const from = index.length;
-    for (let i = start; i < start + count; i += 3) {
-      const [a, b, c] = [source[i]!, source[i + 1]!, source[i + 2]!];
-      if (!(isShoe(a) && isShoe(b) && isShoe(c))) index.push(a, b, c);
-    }
-    const s = socks[level]!;
-    for (const i of s.index) index.push(v0 + i);
-    position.set(s.position, v0 * 3);
-    skinIndex.set(s.skinIndex, v0 * 4);
-    skinWeight.set(s.skinWeight, v0 * 4);
-    const n = s.position.length / 3;
+  const add = (piece: Omit<Socks, 'shoes'>, shade?: Uint8Array) => {
+    for (const i of piece.index) index.push(v0 + i);
+    position.set(piece.position, v0 * 3);
+    skinIndex.set(piece.skinIndex, v0 * 4);
+    skinWeight.set(piece.skinWeight, v0 * 4);
+    const n = piece.position.length / 3;
     for (let i = 0; i < n; i += 1) {
-      normal.set(s.normal.subarray(i * 3, i * 3 + 3), (v0 + i) * 4);
+      normal.set(piece.normal.subarray(i * 3, i * 3 + 3), (v0 + i) * 4);
       mask[(v0 + i) * 4] = ROUGH;
+      mask[(v0 + i) * 4 + 2] = shade?.[i] ?? 0;
       mask[(v0 + i) * 4 + 3] = 255;
     }
     v0 += n;
+  };
+  const cut = ranges.map(({ start, count }, level) => {
+    const from = index.length;
+    const veil = veils[level];
+    const hidden = veil ? hiddenBy(geometry, veil) : () => false;
+    for (let i = start; i < start + count; i += 3) {
+      const [a, b, c] = [source[i]!, source[i + 1]!, source[i + 2]!];
+      if (isShoe(a) && isShoe(b) && isShoe(c)) continue;
+      if (hidden(a) && hidden(b) && hidden(c)) continue;
+      index.push(a, b, c);
+    }
+    add(socks[level]!);
+    if (veil) add(veil, veil.shade);
     return { start: from, count: index.length - from };
   });
   out.setIndex(

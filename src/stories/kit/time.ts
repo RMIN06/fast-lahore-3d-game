@@ -47,7 +47,8 @@ export class StoryTime {
         look: { ...weatherLook },
       };
       // A save written now keeps the player's own hour.
-      heldTime.current = { day: gameClock.day, minutes: gameClock.minutes };
+      const { day, minutes, live } = gameClock;
+      heldTime.current = { day, minutes, live };
     }
     this.from = momentOf(this.before.now(), day, minutes);
     this.passed = 0;
@@ -79,17 +80,20 @@ export class StoryTime {
   release(): void {
     const b = this.before;
     if (!b) return;
+    // The player may have chosen the other clock during the story.
+    const live = heldTime.current?.live ?? b.live;
     this.before = undefined;
     heldTime.current = undefined;
     heldWeather.current = undefined;
     gameClock.now = b.now;
-    gameClock.setLive(b.live);
-    if (!b.live) {
+    gameClock.setLive(live);
+    if (!live) {
       gameClock.setDay(b.day);
       gameClock.setTime(b.minutes);
     }
-    gameClock.setSpeed(b.speed);
-    gameClock.paused = b.paused;
+    // Lahore time always runs, at its own pace.
+    gameClock.setSpeed(live ? 1 : b.speed);
+    gameClock.paused = b.paused && !live;
     Object.assign(weatherLook, b.look);
     useClockStore.getState().publish();
   }

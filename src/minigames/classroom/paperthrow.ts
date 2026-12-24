@@ -471,7 +471,7 @@ export class PaperThrow implements Session {
       'Good arm. Wrong place. Two sheets less!',
     ];
     teacher.scold(seat.x, seat.z, 3.4, this.caught > 1);
-    stage.sound('scold-sting');
+    stage.sound('desk-slap');
     stage.talk.clear();
     stage.talk.say(
       teacher.who.name,

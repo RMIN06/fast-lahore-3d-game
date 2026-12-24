@@ -345,6 +345,15 @@ def cloth(name, colour=None, ao=None, normal=None, strength=1.0, folds=0.0, weav
         if folds > 0.002:  # stiff goods show no soft shading of folds
             shade = m.range(h, 0.25, 0.75, 0.86, 1.05)
             m.colour = m.mix(m.colour, shade, 1.0, "MULTIPLY")
+    if P.get("worn") and name in ("top", "panels", "bottom"):
+        # Clothes of a working day in the garden: bleached by the sun in places, dust and soil towards the hems and knees.
+        xyz = m.n.new("ShaderNodeSeparateXYZ")
+        m.l.new(m.pos, xyz.inputs[0])
+        patches = m.range(m.noise(5, 5.0, warp=0.8), 0.4, 0.65)
+        m.colour = m.mix(m.colour, m.mix((0.88, 0.87, 0.84), (1.08, 1.07, 1.04), patches), 1.0, "MULTIPLY")
+        low = m.math("MAXIMUM", m.range(xyz.outputs[2], 0.42, 0.06), m.math("MULTIPLY", 0.55, m.range(m.math("ABSOLUTE", m.math("SUBTRACT", xyz.outputs[2], float(at("calf_l")[2]))), 0.13, 0.02)))
+        soil = m.math("MULTIPLY", low, m.range(m.noise(17, 6.0, warp=1.2), 0.36, 0.62))
+        m.colour = m.mix(m.colour, m.mix(m.colour, (0.62, 0.49, 0.36), 1.0, "MULTIPLY"), m.math("MULTIPLY", soil, 0.85))
     # Under a long shirt it is dark, but that cloth shows when the shirt moves: it keeps its own colour.
     m.ao(occlusion, 0.07 if occlusion > 0.5 else 0.02, "under" if name == "bottom" else None)
     return m
@@ -578,9 +587,10 @@ else:
     long = P["wear"] in ("kameez", "tunic")
     if long:
         loosen(fit, top, 0.006, 0.0025, seed=len(ID), sleeves=0.004)
+        set_weights(top, tidy(lap_weights(fit, co(top), weights(top))))
         fit.add(co(top), [tuple(p.vertices) for p in top.data.polygons], weights(top))
     if P["bottom"] == "shalwar":
-        shalwar(fit, bottom, 0.034 if P["macro"]["gender"] > 0.5 else 0.028, seed=len(ID) + 3)
+        shalwar(fit, bottom, P.get("ease", 0.034 if P["macro"]["gender"] > 0.5 else 0.028), seed=len(ID) + 3)
         dress(bottom, cloth("bottom", normal=None, folds=0.004), 0.86, 1300, 0.55, tint=1.0)
     else:
         denim(bottom, "bottom", source)
@@ -588,11 +598,12 @@ else:
     ao = picture(tex(P["suit"], "ao"), 1024, None, False)
     if long:
         ids, closed = hem_chain(top)
-        low = kameez(fit, top, P["length"], P.get("flare", 0.10), seed=len(ID) + ord(ID[-1]), over=bottom)
+        low = kameez(fit, top, P["length"], P.get("flare", 0.10), seed=len(ID) + ord(ID[-1]), over=bottom, fold=P.get("fold", 0.010))
         fit.add(co(low), [tuple(p.vertices) for p in low.data.polygons], weights(low))
     knit = P["suit"] == "male_casualsuit02"
     dress(top, cloth("top", ao=None if long else ao, normal=nm, strength=0.55 if knit else 1.0, folds=0.003 if knit else 0.0015, vertical=False), 0.86, 3000 if long else 2100, 0.72, tint=1.0)
     if long:  # one garment: weld the lower panels to the hem so light runs over the join
+        hem = co(low)[:, 2].min()
         dress(low, cloth("panels", folds=0.0045), 0.86, 0, 0.66, tint=1.0)
         PARTS.pop()
         for o in bpy.data.objects:
@@ -605,9 +616,12 @@ else:
         bmesh.ops.remove_doubles(bm, verts=rim, dist=0.0012)
         bm.to_mesh(top.data)
         bm.free()
-        attribute(bottom, "under", under_tunic(bottom, top))
+        attribute(bottom, "under", under_tunic(fit, bottom, hem, depth=P.get("deep", 0.022), cut=0.04))
     if not long:
         loosen(fit, top, 0.004 if P["wear"] != "hoodie" else 0.012, 0.0015 if P["wear"] != "hoodie" else 0.004, seed=2)
+        if P.get("apron"):  # shirt, trousers and apron bend at the hips as one
+            set_weights(top, tidy(lap_weights(fit, co(top), weights(top))))
+            under_tunic(fit, bottom, fit.at("calf_l")[2] + 0.10, depth=0.006)
         fit.add(co(top), [tuple(p.vertices) for p in top.data.polygons], weights(top))
 
 if shoes:
@@ -952,13 +966,15 @@ baked = {}
 slots = np.array([p.material_index for p in one.data.polygons])
 is_card = np.isin(slots, [i for i, m in enumerate(one.data.materials) if MATS[m.name].card])
 halves = {}
-for name, mask in (("colour", ~is_card), ("cards", is_card)):
+# A woman who puts her bag down to pray must not keep its shade on the shirt: the bag is baked alone as well.
+is_bag = np.isin(slots, [i for i, m in enumerate(one.data.materials) if m.name.split(".")[0] == "backpack"]) & np.full(len(slots), ID.startswith("student_f"))
+for name, mask in (("colour", ~is_card & ~is_bag), ("cards", is_card), *((("bag", is_bag),) if is_bag.any() else ())):
     h = one.copy()
     h.data = one.data.copy()
     scene.collection.objects.link(h)
     keep_faces(h, mask)
     halves[name] = h
-for kind, samples in (("alpha", 1), ("normal", 4), ("card", 1), ("colour", 28), ("cards", 1)):
+for kind, samples in (("alpha", 1), ("normal", 4), ("card", 1), ("colour", 28), ("cards", 1), *((("bag", 28),) if is_bag.any() else ())):
     for o in (one, *halves.values()):
         now = o is halves.get(kind, one)
         o.hide_render = not now
@@ -969,11 +985,14 @@ for kind, samples in (("alpha", 1), ("normal", 4), ("card", 1), ("colour", 28), 
     for mt in MATS.values():
         mt.mode("colour" if kind in halves else kind, im)
     scene.cycles.samples = samples
+    scene.render.bake.margin = 1 if kind == "bag" else 5
     bpy.ops.object.bake(type="NORMAL" if kind == "normal" else "EMIT", normal_space="TANGENT") if kind == "normal" else bpy.ops.object.bake(type="EMIT")
     a = np.empty(ATLAS * ATLAS * 4, np.float32)
     im.pixels.foreach_get(a)
     baked[kind] = a.reshape(ATLAS, ATLAS, 4)[..., :3].copy()
 baked["colour"] = np.where(baked["card"] > 0.5, baked["cards"], baked["colour"])
+if is_bag.any():
+    baked["colour"] = np.where(baked["bag"].max(-1, keepdims=True) > 1e-4, baked["bag"], baked["colour"])
 for h in halves.values():
     bpy.data.objects.remove(h)
 one.hide_render = False

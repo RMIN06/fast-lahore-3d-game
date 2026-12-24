@@ -9,7 +9,9 @@ import { timetable } from '../systems/timetable';
 import type { ClassSlot } from '../systems/timetable';
 import { loadedCampus } from '../world/campus';
 import { loadTasks } from '../world/tasks-data';
+import { playerTalksAt } from './acts-store';
 import { useAppStore } from './app-store';
+import { usePlayerStore } from './player-store';
 
 // M10 gameplay session state: the task engine, what the player is looking
 // at, sitting on or talking to, doors, and phone messages. SESSION ONLY:
@@ -126,6 +128,9 @@ export const useTaskStore = create<TaskState>((set, get) => ({
         step: 0,
       },
     });
+    // They answer the salam that opens every conversation (acts/social.ts).
+    const { position, yaw } = usePlayerStore.getState();
+    playerTalksAt(position, yaw);
     useAppStore.getState().setOverlay('dialogue');
   },
   choose: (index) => {

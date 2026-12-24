@@ -93,7 +93,7 @@ const world = await loadWorld(
   names,
 );
 await coloursReady();
-await loadDetails(renderer);
+await loadDetails(renderer).all;
 scene.add(world.group);
 
 camera.position.set(cam[0]!, cam[1]!, cam[2]!);

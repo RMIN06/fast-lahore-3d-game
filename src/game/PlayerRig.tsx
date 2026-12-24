@@ -48,6 +48,7 @@ import type { Interactable } from '../systems/interaction';
 import { SEATING } from '../systems/fixtures';
 import type { Fixture } from '../systems/fixtures';
 import { feetOnMat } from '../systems/npc-prayer';
+import { prayerNotice } from '../systems/prayer-notice';
 import { npcFeet } from '../state/npc-store';
 import { playerMove } from '../state/steps-store';
 import { extras } from '../state/extras-store';
@@ -62,6 +63,12 @@ import type { MiniGameId } from '../minigames/schema';
 import { sfx } from '../state/audio-store';
 import { FOV, lens as phoneLens, useCameraStore } from '../state/camera-store';
 import { playHere } from '../state/guide-store';
+import {
+  freedOnPurpose,
+  freeMouse,
+  OneEsc,
+  takeMouse,
+} from '../state/mouse-lock';
 
 // Player: Rapier kinematic capsule, pointer-lock mouse look, first/third
 // person (V), overlays (Esc pause, T time, P phone, M map). Logic lives in
@@ -80,14 +87,6 @@ interface Sim {
   colliders: Map<string, RAPIER.Collider>;
   furniture: FurnitureSwitch;
 }
-
-/** Release the mouse, remembering it was us (so it does not open the pause menu). */
-const releasePointer = (intentional: { current: boolean }) => {
-  if (document.pointerLockElement) {
-    intentional.current = true;
-    void document.exitPointerLock();
-  }
-};
 
 /** Turns the body the short way round to a heading. */
 const towards = (from: number, to: number, dt: number) =>
@@ -197,7 +196,6 @@ export function PlayerRig() {
   const arrowTurn = useMemo(() => new ArrowTurn(), []);
   const lastFeet = useRef<Vec3>();
   const publishTimer = useRef(0);
-  const intentionalUnlock = useRef(false);
   const focusTimer = useRef(0);
   const played = useRef<{ last?: object | undefined; until: number }>({
     until: 0,
@@ -249,7 +247,7 @@ export function PlayerRig() {
   }, [input, walking, settings.arrowKeysTurn]);
   const minigameLast = useMiniGameStore((s) => s.last);
   useEffect(() => {
-    if (minigameLast) releasePointer(intentionalUnlock);
+    if (minigameLast) freeMouse();
   }, [minigameLast]);
   useEffect(() => {
     input.setContext(
@@ -261,7 +259,7 @@ export function PlayerRig() {
             ? 'minigame'
             : 'explore',
     );
-    if (overlay) releasePointer(intentionalUnlock);
+    if (overlay) freeMouse();
     const clock = useClockStore.getState();
     if (PAUSING.includes(overlay)) {
       pausedBefore.current ??= gameClock.paused;
@@ -364,6 +362,7 @@ export function PlayerRig() {
       if (event.defaultPrevented && event.code.startsWith('Arrow')) return;
       // Esc closes the panel even from a list or a text field in it.
       if (keepsKey(event) && event.code !== 'Escape') return;
+      if (event.code === 'Escape' && !esc.first('key', event.timeStamp)) return;
       const action = input.down(event.code);
       if (action && action !== 'pause') event.preventDefault();
     };
@@ -374,21 +373,27 @@ export function PlayerRig() {
         usePlayerStore.getState().mode !== 'free' &&
         !useAppStore.getState().overlay
       )
-        void canvas.requestPointerLock?.();
+        takeMouse(canvas);
     };
-    // Losing the mouse lock (e.g. the browser's own Esc) opens the pause menu.
-    const lockChange = () => {
-      if (document.pointerLockElement) return;
-      if (intentionalUnlock.current) {
-        intentionalUnlock.current = false;
+    // While the browser holds the mouse for us it keeps Esc to itself: all we see is the
+    // mouse coming back. That does what the key would have done, with one press.
+    const esc = new OneEsc();
+    const lockChange = (event: Event) => {
+      const app = useAppStore.getState();
+      if (document.pointerLockElement) {
+        if (app.overlay) freeMouse(); // a click from just before the menu opened
         return;
       }
-      // Esc with the phone held up puts the phone away.
-      if (useCameraStore.getState().up)
-        return useCameraStore.getState().lower();
-      const app = useAppStore.getState();
-      if (!app.overlay && usePlayerStore.getState().mode !== 'free')
-        app.setOverlay('pause');
+      if (freedOnPurpose()) return;
+      if (!esc.first('mouse', event.timeStamp)) return;
+      // Another window came in front: the game waits.
+      if (!document.hasFocus()) {
+        if (!app.overlay && usePlayerStore.getState().mode !== 'free')
+          app.setOverlay('pause');
+        return;
+      }
+      input.down('Escape');
+      input.up('Escape');
     };
     const move = (event: MouseEvent) => {
       if (document.pointerLockElement !== canvas) return;
@@ -434,7 +439,7 @@ export function PlayerRig() {
       document.removeEventListener('pointerlockchange', lockChange);
       document.removeEventListener('mousemove', move);
       input.clear();
-      if (document.pointerLockElement) void document.exitPointerLock();
+      freeMouse();
     };
   }, [gl, input]);
 
@@ -446,7 +451,7 @@ export function PlayerRig() {
       lens.near = overview.near;
       lens.fov = overview.fov;
       lens.position.set(...overview.position);
-      releasePointer(intentionalUnlock);
+      freeMouse();
     } else {
       lens.near = 0.1;
       lens.fov = FOV[mode];
@@ -465,15 +470,16 @@ export function PlayerRig() {
       app.setOverlay(app.overlay === o ? null : o);
     };
     const tasks = useTaskStore.getState();
-    // Esc in a conversation is handled by the dialogue box (walk away).
+    // One Esc does one thing: in a conversation it walks away, and only here, so that
+    // the pause menu does not open behind it.
     const game = useMiniGameStore.getState().active;
     if (input.consume('pause')) {
       if (useCameraStore.getState().up) {
-        releasePointer(intentionalUnlock);
+        freeMouse();
         useCameraStore.getState().lower();
       } else if (!app.overlay && game) useMiniGameStore.getState().exit();
-      else if (app.overlay !== 'dialogue')
-        app.setOverlay(app.overlay ? null : 'pause');
+      else if (app.overlay === 'dialogue') tasks.leaveDialogue();
+      else app.setOverlay(app.overlay ? null : 'pause');
     } else if (input.consume('timePanel')) toggle('time');
     else if (input.consume('phone')) toggle('phone');
     else if (input.consume('map')) toggle('map');
@@ -644,13 +650,15 @@ export function PlayerRig() {
         t.setSeated(undefined);
       } else if (t.focus) {
         const f = t.focus;
+        const elsewhere =
+          f.fixture && prayerNotice(t.engine.world, f.fixture, avatar.body);
         if (f.use) f.use();
         else if (f.type === 'actor') {
           if (!t.engine.talk(f.id)) t.notify(`${f.label}: Not now, please.`);
           t.bump();
         } else if (f.type === 'game') {
           // The game asks how to play; choosing needs the mouse or a number.
-          releasePointer(intentionalUnlock);
+          freeMouse();
           const why = useMiniGameStore
             .getState()
             .start(f.id.slice('game:'.length) as MiniGameId, ASK);
@@ -659,6 +667,7 @@ export function PlayerRig() {
           t.doors.toggle(f.id);
           sfx('door', f.fixture!.position);
         } else if (t.engine.use(f.fixture!)) t.bump();
+        else if (elsewhere) t.notify(elsewhere);
         else if (SEATING.includes(f.fixture!.kind)) {
           const seatAt: Fixture = f.fixture!;
           s.player.teleport(

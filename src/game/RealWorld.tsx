@@ -34,13 +34,14 @@ import {
   shadersReady,
   uploadPictures,
 } from '../realism/prepare';
-import { setRoom } from '../realism/plants-material';
 import { loadWorld, swingGate } from '../realism/world';
 import type { World } from '../realism/world';
 import { loadFurniture } from '../realism/furniture';
 import { roomSamples } from '../realism/rooms-materials';
-import { loadedCampus } from '../world/campus';
-import { interiorLayouts } from '../world/interiors';
+import { secondsLeft, startAt } from '../world/downloads';
+import { GAME_FILES } from '../world/packed';
+import { partsAtStart } from '../world/start-files';
+import { startPlaces } from '../state/start-places';
 
 // The realistic campus built in Blender (docs/REALISM.md), in the game.
 
@@ -50,6 +51,13 @@ const ghost = new MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 const restOf = () => (curtainOpen() ? 50 : 0);
+
+const files = Object.keys(GAME_FILES);
+const FINER = files.filter((f) => /^world\/tex\/[^/]+$/.test(f)),
+  FARTHER = files.filter((f) => /^world\/(block-.|cat)\.glb$/.test(f));
+
+/** On a quick line, and on a second visit, a short wait saves the player every later change. */
+const soonHere = (some: readonly string[]) => secondsLeft(some) < 3;
 
 /** Everything the player can meet is on the graphics chip before play starts. */
 async function ready(
@@ -73,8 +81,9 @@ async function ready(
   const pictures = async () => {
     await Promise.race([coloursReady(), wait(20_000)]);
     await uploadPictures(gl, world.group);
-    // Already downloaded on most visits; otherwise the bumps follow during play.
-    await Promise.race([loadDetails(gl, restOf), wait(1500)]);
+    // Finer pictures that are here already, or will be in a moment; the others follow during play.
+    const { kept } = loadDetails(gl, restOf);
+    await Promise.race([kept, wait(soonHere(FINER) ? 2500 : 500)]);
   };
   await Promise.all([shaders(), pictures()]);
   // What came later, and pictures that only the shaders know.
@@ -97,6 +106,7 @@ export function RealWorld({ visible }: { visible: boolean }) {
   const { gl, scene, camera } = useThree();
   const settings = useAppStore((s) => s.settings);
   const step = useSceneStore((s) => s.step);
+  const joined = useSceneStore((s) => s.joined);
   const inside = useWorldStore((s) => s.location.buildingId);
   const [world, setWorld] = useState<World>();
   const [failure, setFailure] = useState<unknown>();
@@ -116,6 +126,21 @@ export function RealWorld({ visible }: { visible: boolean }) {
     let live = true;
     const filmOn = () => filmed.current;
     const ask = shaderQueue(gl, scene, camera, filmOn);
+    // Pictures of what has come go to the graphics chip while the rest is on its way.
+    let sent: Promise<unknown> = Promise.resolve();
+    const send = (root: Object3D) =>
+      (sent = sent
+        .then(coloursReady)
+        .then(() => (live ? uploadPictures(gl, root) : undefined))
+        .catch(() => undefined));
+    const prepare = async (root: Object3D) => {
+      await ask(root);
+      await send(root);
+      await shadersReady(gl);
+      void loadDetails(gl, restOf);
+    };
+    const places = startPlaces();
+    startAt(places);
     useSceneStore.setState({ worldReady: false, loaded: 0 });
     void loadWorld(
       {
@@ -126,8 +151,11 @@ export function RealWorld({ visible }: { visible: boolean }) {
       (loaded, total, part) => {
         if (!live) return;
         useSceneStore.setState({ loaded, total });
-        if (part) void ask(part.group).catch(() => undefined);
+        if (!part) return;
+        void ask(part.group).catch(() => undefined);
+        void send(part.group);
       },
+      partsAtStart(places),
     )
       .then(async (w) => {
         // Not fatal: without it things are only prepared when first seen.
@@ -135,6 +163,13 @@ export function RealWorld({ visible }: { visible: boolean }) {
           await ready(gl, scene, camera, w, ask, filmOn).catch((error) =>
             console.warn('Campus not prepared', error),
           );
+        if (!live) return w.dispose();
+        const rest = w
+          .rest(prepare)
+          .then(() =>
+            useSceneStore.setState((s) => ({ joined: s.joined + 1 })),
+          );
+        await Promise.race([rest, wait(soonHere(FARTHER) ? 2000 : 0)]);
         if (!live) return w.dispose();
         camera.layers.enable(1); // grass, which the pool mirror leaves out
         setWorld(w);
@@ -167,23 +202,7 @@ export function RealWorld({ visible }: { visible: boolean }) {
     });
     return () =>
       swapped.forEach(([mesh, material]) => (mesh.material = material));
-  }, [world, inside]);
-
-  // Trees stand close to the walls: their branches must not reach into the rooms.
-  useEffect(() => {
-    const layout = interiorLayouts(loadedCampus.campus).find(
-      (l) => l.buildingId === inside,
-    );
-    if (!layout) return;
-    const { frame, interior: r } = layout,
-      wall = 0.35;
-    setRoom({
-      origin: frame.origin,
-      u: frame.u,
-      size: [r.u0 - wall, r.u1 + wall, r.v0 - wall, r.v1 + wall],
-    });
-    return () => setRoom();
-  }, [inside]);
+  }, [world, inside, joined]);
 
   useFrame((_, delta) => {
     time.value += Math.min(delta, 0.05);

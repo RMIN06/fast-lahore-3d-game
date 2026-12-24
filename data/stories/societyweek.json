@@ -78,14 +78,14 @@
         "label": "the south lawns",
         "area": "lawns-south"
       },
-      "time": "dusk",
+      "time": "after-maghrib",
       "weather": "fair",
       "show": "lamps",
       "why": "Everybody has one good line in a drawer. Nobody has the second one. That is the whole idea.",
       "pitch": "everybody brings one line, and strangers finish it",
       "event": {
         "title": "Evening of First Lines",
-        "text": "Lamps in the grass, one board, and a lot of people who \"only came to look\".",
+        "text": "Maghrib is over, and people come across the lawn. Lamps in the grass, one board, and a lot of people who \"only came to look\".",
         "moments": [
           {
             "text": "The first line on the board: \"The bus left, and with it…\" It is very quiet. Who finishes it?",
@@ -307,7 +307,7 @@
         {
           "text": "\"You can stand at the edge and hold the box. The box is important.\"",
           "joins": true,
-          "reply": "The edge. A box. …And nobody would ask me to dance? All right. I can hold a box."
+          "reply": "The edge. A box. …And nobody would ask me to make a speech? All right. I can hold a box."
         },
         {
           "text": "\"Come on, be brave! Shout your name!\"",
@@ -453,8 +453,8 @@
     },
     "permission": {
       "who": {
-        "id": "nasir",
-        "name": "Nasir sahib",
+        "id": "chaabi",
+        "name": "Chaabi sahib",
         "body": "male",
         "role": "faculty",
         "about": "has the keys, all of them"

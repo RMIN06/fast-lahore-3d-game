@@ -26,6 +26,7 @@ export function TasksTab() {
   useTaskStore((s) => s.rev);
   const { engine, timetable, bump } = useTaskStore.getState();
   const setOverlay = useAppStore((s) => s.setOverlay);
+  const body = useAppStore((s) => s.profile?.avatar.body);
   const active = engine.active;
   const hint = engine.hint();
   const tasks = engine.doc.tasks.filter((t) => !t.viaMessages);
@@ -56,7 +57,7 @@ export function TasksTab() {
       )}
       <ul className="task-list">
         {tasks.map((task) => {
-          const a = engine.availability(task, { ...now(), timetable });
+          const a = engine.availability(task, { ...now(), timetable, body });
           const done = engine.completed.includes(task.id);
           return (
             <li
@@ -77,7 +78,7 @@ export function TasksTab() {
                 data-testid={`start-${task.id}`}
                 disabled={!a.ok || active?.task.id === task.id}
                 onClick={() => {
-                  if (engine.start(task.id, { ...now(), timetable })) {
+                  if (engine.start(task.id, { ...now(), timetable, body })) {
                     bump();
                     setOverlay(null);
                   }

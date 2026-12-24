@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { air } from './atmosphere';
+import type { LeafCut } from './leaves-out';
 import { patch } from './materials';
 import info from './plants-layers.json';
 import { breathe } from '../systems/slices';
-import { fileUrl } from '../world/packed';
+import { fetched } from '../world/downloads';
+import { addDetail, smallFile } from './pictures';
 
 const TILE = 512,
   COLS = 4,
@@ -29,77 +31,112 @@ function sheet(size: number, srgb: boolean): THREE.DataArrayTexture {
   return t;
 }
 
-/** The numbers of a picture. It is unpacked beside the main thread. */
-async function pixels(name: string): Promise<ImageData> {
-  const url = fileUrl(`world/tex/${name}.webp`);
-  const load = async (from: string) => {
-    const file = await fetch(from);
-    if (!file.ok) throw new Error(`${from}: ${file.status}`);
-    return createImageBitmap(await file.blob());
-  };
-  const picture = await load(url).catch(async () => {
-    // One lost download would hide every plant: ask once more.
-    await new Promise((r) => setTimeout(r, 1500));
-    return load(`${url}${url.includes('?') ? '&' : '?'}again`);
-  });
-  await breathe();
+/** The numbers of one tile of a picture, at the size of a layer whatever the picture's own. */
+type Tiles = (layer: number, size: number) => Uint8ClampedArray;
+
+/** Opens a picture beside the main thread. */
+async function tilesOf(data: ArrayBuffer): Promise<Tiles> {
+  const picture = await createImageBitmap(new Blob([data]));
   const el = document.createElement('canvas');
-  el.width = picture.width;
-  el.height = picture.height;
   const c = el.getContext('2d', { willReadFrequently: true })!;
-  c.drawImage(picture, 0, 0);
-  picture.close();
-  return c.getImageData(0, 0, el.width, el.height);
+  c.imageSmoothingQuality = 'high';
+  const tile = picture.width / COLS;
+  return (layer, size) => {
+    if (el.width !== size) el.width = el.height = size;
+    c.clearRect(0, 0, size, size);
+    c.drawImage(
+      picture,
+      (layer % COLS) * tile,
+      Math.floor(layer / COLS) * tile,
+      tile,
+      tile,
+      0,
+      0,
+      size,
+      size,
+    );
+    return c.getImageData(0, 0, size, size).data;
+  };
 }
 
 export interface LeafSheets {
   color: THREE.DataArrayTexture;
   normal: THREE.DataArrayTexture;
+  /** The first, softer version is in; the full one follows as a detail (pictures.ts). */
   ready: Promise<void>;
 }
 let sheets: LeafSheets | undefined;
+
+/** Writes colours and holes, or bumps, into one layer. Rows are flipped: v = 1 is the top of a tile. */
+function fill(
+  t: THREE.DataArrayTexture,
+  layer: number,
+  rgb: Tiles,
+  alpha?: Tiles,
+): void {
+  const size = t.image.width,
+    row = size * 4,
+    out = t.image.data as unknown as Uint8Array,
+    from = rgb(layer, size),
+    holes = alpha?.(layer, size);
+  // Bumps keep two numbers; the shader works out the third.
+  for (let i = 0; i < from.length; i += 4) {
+    if (holes) from[i + 3] = holes[i]!;
+    else from[i + 2] = 255;
+  }
+  for (let y = 0; y < size; y++)
+    out.set(
+      from.subarray(y * row, (y + 1) * row),
+      (layer * size + (size - 1 - y)) * row,
+    );
+}
 
 /** Leaf tiles as texture layers, so each tile repeats and blurs on its own. Loaded once per page. */
 export function leafSheets(): LeafSheets {
   if (sheets) return sheets;
   const color = sheet(TILE, true),
     normal = sheet(TILE / 2, false);
-  const ready = Promise.all(['leaf-c', 'leaf-a', 'leaf-n'].map(pixels)).then(
-    async ([c, a, n]) => {
-      // Rows are flipped: v = 1 is the top of a tile.
-      const slice = async (
-        t: THREE.DataArrayTexture,
-        size: number,
-        copy: (out: Uint8Array, to: number, from: number) => void,
-      ) => {
-        const out = t.image.data as unknown as Uint8Array;
-        for (let l = 0; l < LAYERS; l++) {
-          await breathe();
-          for (let y = 0; y < size; y++) {
-            let to = (l * size + (size - 1 - y)) * size * 4,
-              from =
-                ((Math.floor(l / COLS) * size + y) * COLS * size +
-                  (l % COLS) * size) *
-                4;
-            for (let x = 0; x < size; x++, to += 4, from += 4)
-              copy(out, to, from);
-          }
-        }
+  const bumps = normal.image.data as unknown as Uint8Array;
+  for (let i = 0; i < bumps.length; i += 4) bumps.set([128, 128, 255, 255], i);
+  normal.needsUpdate = true;
+  /** Layer by layer; during play each goes to the graphics chip by itself, so no frame waits long. */
+  const all = async (
+    t: THREE.DataArrayTexture,
+    files: ArrayBuffer[],
+    gl?: THREE.WebGLRenderer,
+    rest: () => number = () => 0,
+  ) => {
+    const [rgb, alpha] = await Promise.all(files.map(tilesOf));
+    const late: number[] = [];
+    for (let layer = 0; layer < LAYERS; layer++) {
+      await breathe();
+      fill(t, layer, rgb!, alpha);
+      late.push(layer);
+      while (gl && rest() && late.length) {
+        t.addLayerUpdate(late.shift()!);
         t.needsUpdate = true;
-      };
-      await slice(color, TILE, (out, to, from) => {
-        out[to] = c!.data[from]!;
-        out[to + 1] = c!.data[from + 1]!;
-        out[to + 2] = c!.data[from + 2]!;
-        out[to + 3] = a!.data[from]!;
+        gl.initTexture(t);
+        await new Promise((done) => setTimeout(done, rest()));
+      }
+    }
+    if (!late.length) return;
+    if (late.length < LAYERS) late.forEach((layer) => t.addLayerUpdate(layer));
+    t.needsUpdate = true;
+  };
+  const ready = Promise.all(
+    ['leaf-c', 'leaf-a'].map((name) => fetched(smallFile(name))),
+  )
+    .then((files) => all(color, files))
+    .then(() => {
+      addDetail({
+        files: ['world/tex/leaf-c.webp', 'world/tex/leaf-a.webp'],
+        use: (gl, files, rest) => all(color, files, gl, rest),
       });
-      await slice(normal, TILE / 2, (out, to, from) => {
-        out[to] = n!.data[from]!;
-        out[to + 1] = n!.data[from + 1]!;
-        out[to + 2] = out[to + 3] = 255;
+      addDetail({
+        files: ['world/tex/leaf-n.webp'],
+        use: (gl, files, rest) => all(normal, files, gl, rest),
       });
-    },
-  );
+    });
   ready.catch(() => {
     sheets = undefined;
   }); // the next game tries again
@@ -178,26 +215,24 @@ const leafUniforms = () => {
   };
 };
 
-/** The inside of the building the player is in, on the ground plan: branches that reach into it are not drawn. */
+/** The inside of the building the player is in or looks into: branches that reach into it are not drawn. */
 export const room = {
   uRoomAt: { value: new THREE.Vector4() }, // corner x, z and the direction of u
   uRoomSize: { value: new THREE.Vector4(1, -1, 1, -1) }, // u0, u1, v0, v1; nothing is inside this one
+  uRoomTop: { value: 0 },
 };
 
-/** Sets that rectangle (u and v in metres from the corner), or clears it. */
-export function setRoom(r?: {
-  origin: readonly [number, number];
-  u: readonly [number, number];
-  size: readonly [number, number, number, number];
-}): void {
+/** Sets that box, or clears it. */
+export function setRoom(r?: LeafCut): void {
   if (r) room.uRoomAt.value.set(...r.origin, ...r.u);
   room.uRoomSize.value.set(...(r?.size ?? ([1, -1, 1, -1] as const)));
+  room.uRoomTop.value = r?.top ?? 0;
 }
 
 export const ROOM_CUT = `
 {
   vec2 q = vW.xz - uRoomAt.xy; q = vec2(dot(q, uRoomAt.zw), dot(q, vec2(-uRoomAt.w, uRoomAt.z)));
-  if (q.x > uRoomSize.x && q.x < uRoomSize.y && q.y > uRoomSize.z && q.y < uRoomSize.w) discard;
+  if (vW.y < uRoomTop && q.x > uRoomSize.x && q.x < uRoomSize.y && q.y > uRoomSize.z && q.y < uRoomSize.w) discard;
 }`;
 
 let plantMat: THREE.MeshStandardMaterial | undefined;
@@ -239,7 +274,7 @@ vPuv = uv; vTint = vec4(tint.rgb * 2.0, tint.a); vPart = aux.xz;
     let f = add(
       s.fragmentShader,
       'common',
-      `${LEAF_AT}\nvarying vec2 vPuv; varying vec4 vTint; varying vec2 vPart; uniform vec4 uRoomAt, uRoomSize;`,
+      `${LEAF_AT}\nvarying vec2 vPuv; varying vec4 vTint; varying vec2 vPart; uniform vec4 uRoomAt, uRoomSize; uniform float uRoomTop;`,
     );
     f = f.replace(
       '#include <map_fragment>',

@@ -99,11 +99,11 @@ Items 1, 2 and 28–30 are now answered by imagery: orientation is a 180° rotat
 
 48. **Academic calendar details.** The timetable is generated (#18): five slots a day starting 08:30, 10:00, 11:30, 14:00 and 15:30, with lunch 12:50–14:00, generic course names and rooms from the department's blocks. Also placeholders: faculty office hours (10:00–16:00), when the Academic Office accepts submissions (09:00–16:00), society events in the Auditorium (Tue/Thu afternoons) and seminars in the Seminar Hall (Wednesday late morning). What are the real ones?
 49. **Furniture and fixtures.** Seats, lab PCs, lecterns, library shelves (codes A1–F6), the library issue desk, cafe counter and tables, office counters, benches, prayer spaces and parking bays are all placed by a generator. Room furniture layouts, the library's shelf layout and call-number scheme, and where counters and benches really are would replace them.
-50. **Access outside the wall.** The player can't leave through the gates. The Masjid is reachable only when its gate opens at Jummah, and Fresh Friez not at all. Is there a prayer room inside the campus, is the Masjid used for other prayers by students, and is Fresh Friez served through a window from inside Gate-5?
+50. **Access outside the wall.** The player can't leave through the gates. The Masjid is reachable only when its gate opens at Jummah, and Fresh Friez not at all. Is there a prayer room inside the campus, is the Masjid used for other prayers by students, and is Fresh Friez served through a window from inside Gate-5? Does the Masjid have a part for women? The game shows only the men's rows, so its Jummah task is for male players.
 
 ## M12 audio — 2026-11-29
 
-51. **Azaan and campus sounds.** At Jummah the game plays a gentle synthesised chime when the Masjid-side gate opens; it is not an Azaan. Can the owner provide a recording of the Azaan (and the class bell, campus ambience) that may be used, or should the chime stay? Is the Jummah opening time (12:45 in campus.json) right?
+51. **Azaan and campus sounds.** At Jummah the game shows a notice when the Masjid-side gate opens and plays no sound (the chime was a tune and was taken out on 24 December 2026). There is no Azaan in the game. Does the owner want one, and can they provide a recording that may be used (also of the class bell and campus ambience)? Is the Jummah opening time (12:45 in campus.json) right?
 
 ## M13 realism pass — 2026-11-29
 
@@ -118,7 +118,7 @@ Items 1, 2 and 28–30 are now answered by imagery: orientation is a 180° rotat
 57. **Gates and boundary (north).** The design of Gate-5, its sign, the guard cabin and the forecourt are guesses, as are the radio mast in the west, everything outside the wall, the tree belts, the hedge along the south-east lawn and the exact place of the birdhouse tree. The Fresh Friez kiosk is drawn about 11 m west of its `campus.json` spot, which is right in front of the gate. The guyed radio mast now stands behind the library, on the line of the garden path, as two photos from Block C's upper window show; how far behind it (108, 67) and how high (36 m) is judged by eye. Where does it really stand?
 58. **Sports ground and parking (south).** The cricket pitch's position and direction, the minaret, the photocopy shop, the bike shade, the service road and lawns round F Block, the car rows, fence openings and floodlight positions are estimates from photos.
 59. **Open Cafe and central gardens.** The cafe building's plan, furniture, poles, signs and menus are invented, as are the marble plinth, the side path to Block D, the library steps, and the exact benches, lawns and planting. Is there an outdoor way from the cafe yard to the west end of the central gardens? The traced outlines of the two blocks touch there, so the game has none.
-60. **Chess and ludo.** Where do students really play chess and ludo? Both games are set in the Student Centre as a guess (`"confidence": "placeholder"` in `data/minigames.json`). To move one, change its `space` id there; a room without a games table gets a folding table.
+60. **Chess and carrom.** Where do students really play chess and carrom? Both games are set in the Student Centre as a guess (`"confidence": "placeholder"` in `data/minigames.json`). To move one, change its `space` id there; a room without a games table gets a folding table.
 61. **Entrance hall behind Gate-5 (block signed B, id A).** The stair (15 steps, landing, 7 steps left and right), the gallery at 3.5 m, the hall's 6.9 m height, the dome's place and the windows over the landing are judged by eye from the owner's video of 23 December, not measured (`stairs.A` in `data/details/interiors.json`, `"confidence": "estimated"`). The real hall has a glazed door on each side of the stair; the game has one courtyard door in the middle, reached from both sides below the landing. The owner described the rooms and the ways out (23 December): right to the badminton courts, far left to the library, just before that right to the washrooms and a garden exit, straight on to the courtyard; prayer is outside, under the big tree. The order and sizes of the rooms, the split of the washrooms, the seven staff offices, the meeting room and the exact places of the side exits are guesses.
 62. **Main road and shortcut.** The raised walkways beside the road, their trees, lamps, pots, bins, benches and the green canopy follow the owner's road photos, but numbers, widths and exact places are guesses, as are the course of the shaded brick path from Gate-5 to the open cafe and the plants beside it. What does the green canopy shelter?
 63. **Lane beside the block signed for the CS courtyard (id D).** The concrete lane, its fence, motorbikes, AC units and bushes follow one photo. Which side of the block is it, and is there a door on that side?
@@ -140,6 +140,22 @@ Items 1, 2 and 28–30 are now answered by imagery: orientation is a 180° rotat
 76. **The story of the first batch.** Zaryab, Areej, Junaid, Sehrish, the suspects and the helpers are invented. Is the university fine with an invented first batch, and should the story name FAST at all (see #56)?
 
 77. **Breaker boxes in Campus after dark.** The four grey boxes near blocks A, C, D and the library exist only while the game runs. Their places are invented (`night.breakers` in `data/world-games.json`, `"confidence": "placeholder"`), as is the guard's name. Is there a real electricity room or box that should be used?
+
+## Praying people — 2026-12-24
+
+78. **Points of the prayer on which practice differs.** The figures show one common form; nothing here is a ruling. Please have somebody who knows look at these:
+    - _Raising the hands:_ only at the beginning, men to the ears, women to the shoulders. Some also raise them before and after bowing.
+    - _Folded hands:_ men a little above the navel, women on the chest, the right hand over the left. Some hold them below the navel or on the chest, some leave them at the sides.
+    - _Women:_ as before in the game they keep the arms closer and bow a little less deep (about 72° instead of 83°). They sit like the men, on the left foot with the right one upright; many are taught to sit with both feet out to the right, others make no difference at all.
+    - _Prostration:_ the knees go down before the hands. Some put the hands down first. Men's elbows stay up but close to the body, because the mats of a row lie close together.
+    - _The finger:_ raised for a few seconds in the last sitting and laid down again. Some keep it up until the greeting, some move it.
+    - _Last sitting:_ on the left foot, also at the end; some sit on the floor there.
+    - _Greeting:_ the head turns to the right, then to the left. Some turn only once.
+    - Two cycles are shown for every prayer (one on a fast day), not the real number.
+
+78. **Garden photo.** The friends stand on the central lawn a few metres from the fountain (`data/group-photo.json`, `"confidence": "placeholder"`), and their free periods are invented. ~~May students stand on this grass?~~ Yes, they may (24 December 2026). Still a guess: which lawn is the usual one for group photos, and the hours.
+
+78. **Garden photo.** The friends stand on the central lawn a few metres from the fountain (`data/group-photo.json`, `"confidence": "placeholder"`), and their free periods are invented. May students stand on this grass, and where do they really take their group photos?
 
 ## Studying — 2026-12-24
 

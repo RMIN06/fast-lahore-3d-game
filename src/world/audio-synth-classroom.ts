@@ -1,13 +1,13 @@
 import {
   attackDecay,
   band,
+  blur,
   buf,
   burst,
   grains,
   high,
   low,
   mix,
-  pick,
   pink,
   range,
   scale,
@@ -20,7 +20,8 @@ import {
   white,
 } from './audio-dsp';
 import type { Buf, Rng } from './audio-dsp';
-import { bar, rustle } from './audio-synth-places';
+import { knock } from './audio-synth-duff';
+import { rustle } from './audio-synth-places';
 
 // Sounds of the classroom games: marker, cough, paper, and the small game on
 // the phone. All calculated, no recordings. Own work.
@@ -138,8 +139,7 @@ export function phoneTap(sr: number, r: Rng): Buf {
 }
 export function phoneSizzle(sr: number, r: Rng): Buf {
   const out = buf(seconds(sr, 0.75));
-  bar(out, sr, 0.004, pick(r, [784, 880]), 0.5, 0.3);
-  bar(out, sr, 0.075, pick(r, [1174.7, 1318.5]), 0.55, 0.45);
+  mix(out, phoneTap(sr, r), 0, 0.7);
   const n = seconds(sr, 0.55);
   const hiss = high(pink(n, r), sr, 3200);
   shape(hiss, (i) => (1 - i / n) ** 1.6 * Math.min(1, i / 300) * 0.4);
@@ -150,18 +150,11 @@ export function phoneSizzle(sr: number, r: Rng): Buf {
     gain: 0.5,
   });
 }
+/** It lands beside the pan: a puff of air and a flop. */
 export function phoneMiss(sr: number, r: Rng): Buf {
-  const out = buf(seconds(sr, 0.5));
-  const n = seconds(sr, 0.36);
-  let p = 0;
-  const s = buf(n);
-  for (let i = 0; i < n; i += 1) {
-    p += (TAU * (420 - 270 * (i / n))) / sr;
-    s[i] = Math.sin(p) * Math.sin((Math.PI * i) / n) * 0.5;
-  }
-  mix(out, s, 0.003 * sr);
-  burst(out, sr, r, 0.34, 0.09, 'low', 500, 0.8, 0.8, 0.002);
-  return out;
+  const out = buf(seconds(sr, 0.42));
+  burst(out, sr, r, 0.003, 0.2, 'band', 900, 0.7, 0.2, 0.09);
+  return burst(out, sr, r, 0.22, 0.1, 'low', 480, 0.8, 0.8, 0.002);
 }
 /** The motor of a phone on a leg: felt more than heard. */
 export function phoneBuzz(sr: number, r: Rng): Buf {
@@ -177,15 +170,18 @@ export function phoneBuzz(sr: number, r: Rng): Buf {
   }
   return low(out, sr, 1400);
 }
-/** Three falling notes: caught. */
-export function scoldSting(sr: number, r: Rng): Buf {
-  const out = buf(seconds(sr, 1.3));
-  bar(out, sr, 0.004, 392, 0.8, 0.35);
-  bar(out, sr, 0.16, 370, 0.8, 0.35);
-  bar(out, sr, 0.32, 277.2, 1, 0.8);
-  bar(out, sr, 0.32, 138.6, 0.8, 0.8);
-  burst(out, sr, r, 0.32, 0.12, 'low', 260, 0.7, 0.5, 0.002);
-  return out;
+/** Caught: the teacher's flat hand comes down on the desk, twice. */
+export function deskSlap(sr: number, r: Rng): Buf {
+  const out = buf(seconds(sr, 0.8));
+  for (const [at, force] of [
+    [0.004, 1],
+    [0.24, 0.75],
+  ] as const) {
+    knock(out, sr, r, at, force);
+    burst(out, sr, r, at, 0.05, 'band', range(r, 800, 1000), 0.7, 0.8 * force);
+    burst(out, sr, r, at, 0.14, 'low', 240, 0.8, 0.6 * force, 0.002);
+  }
+  return blur(out, sr, 0.5, 0.14, 0.5);
 }
 
 // ---- paper ----

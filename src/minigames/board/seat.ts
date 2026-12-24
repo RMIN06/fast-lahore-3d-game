@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { freeMouse } from '../../state/mouse-lock';
 import type { MiniGameContext } from '../types';
 import type { TableSpot } from './table';
 
@@ -108,7 +109,9 @@ export class Seat {
         e.preventDefault();
     });
     if (!canvas) return;
-    if (document.pointerLockElement) void document.exitPointerLock();
+    freeMouse();
+    // A click from just before the game can still take the mouse.
+    ctx.listen(document, 'pointerlockchange', freeMouse);
     const aim = (e: MouseEvent) => {
       const r = canvas.getBoundingClientRect();
       this.pointer.set(
@@ -281,7 +284,7 @@ export class Seat {
   }
 }
 
-/** Where a ray meets a standing cylinder (piece, token); distance along the ray. */
+/** Where a ray meets a standing cylinder (a chess piece); distance along the ray. */
 export function hitUpright(
   ray: THREE.Ray,
   x: number,

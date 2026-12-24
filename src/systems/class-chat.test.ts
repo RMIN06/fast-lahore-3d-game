@@ -41,6 +41,13 @@ test('rain, a place and the hour each bring their own talk', () => {
   ).toBe('night-owl');
 });
 
+test('nobody asks for lunch at the time of Jummah', () => {
+  const lunch = TALKS.find((t) => t.id === 'lunch-plan')!;
+  const at = (day: number) => lunch.when(moment({ day, minutes: 13 * 60 }));
+  expect(at(3)).toBe(true);
+  expect(at(4)).toBe(false);
+});
+
 test('nothing is said twice, and at some point there is nothing left', () => {
   const said = new Set<string>();
   for (let i = 0; i < TALKS.length + 1; i += 1) {
