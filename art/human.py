@@ -4,14 +4,14 @@ Used by art/people_clips.py (motion) and art/people.py (characters). Not run on 
 People are invented from sliders. Never model a real student.
 Sources: MakeHuman system assets and MPFB targets/weights (CC0), Quaternius UAL1 motion (CC0).
 """
-import json, math, pathlib, struct, sys
+import json, math, os, pathlib, struct, sys
 import addon_utils, bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 
 ART = pathlib.Path(__file__).resolve().parent
 REPO = ART.parent
-SRC = REPO.parent / "assets-src"
+SRC = pathlib.Path(os.environ.get("ASSETS_SRC", REPO.parent / "assets-src"))
 MH = SRC / "mh"
 OUT = REPO / "public/world/people"
 REST = ART / "people_rest.json"  # canonical limb directions, written by people_clips.py

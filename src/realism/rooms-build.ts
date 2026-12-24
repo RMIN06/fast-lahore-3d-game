@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BOARD } from '../systems/interior';
 import type { FloorLayout, InteriorLayout, Rect } from '../systems/interior';
 import { boxOf, barOf, finish, PATTERN, RoomMesh } from './rooms-mesh';
 import type { Finish, LightSource, V3, V4 } from './rooms-mesh';
@@ -31,7 +32,14 @@ import {
 import type { Cell, Opening, Side, SideName } from './rooms-plan';
 import { SIGN_SIZE } from './rooms-signs';
 import type { SignSheet } from './rooms-signs';
-import { balustrade, clockSpot, newel, stairHallOf } from './rooms-stairs';
+import {
+  balustrade,
+  clockSpot,
+  newel,
+  stairHallOf,
+  steelRail,
+  steelWallRail,
+} from './rooms-stairs';
 import {
   balconyOf,
   beamLines,
@@ -99,6 +107,8 @@ export class Builder {
   readonly frieze: boolean;
   readonly wood: Finish;
   readonly doorWood: Finish;
+  /** The rails of the flights are steel, not turned wood. */
+  readonly steel: boolean;
   readonly stairs: boolean;
   /** Plain floor of the entrance passages. */
   readonly lobbyFloor: string;
@@ -113,6 +123,7 @@ export class Builder {
     this.frieze = block.frieze;
     this.wood = finish(block.wood, 0.62, PATTERN.wood);
     this.doorWood = finish(block.door, 0.42, PATTERN.wood);
+    this.steel = block.stairRail === 'steel';
     this.stairs = layout.ramps.length > 0;
     this.lobbyFloor = cellStyleOf(layout.buildingId, 'vestibule').floor;
   }
@@ -315,11 +326,13 @@ export function buildFloor(
   const look = hallLook(b);
   if (look) structureOf(b, look);
   if (layout.voids.some((v) => v.floorId === floor.floorId)) {
-    rosettesOf(b);
+    // Glass over the opening, or a plaster rosette with its chain.
+    if (!skylightsOf(b)) rosettesOf(b);
     if (ROOM_STYLES.structures[layout.buildingId]?.balcony) balconyOf(b);
   }
   if (b.stairs) stairsOf(b);
   railingsOf(b);
+  cornerSign(b);
   return b.finish();
 }
 
@@ -351,6 +364,10 @@ function floorOf(b: Builder, c: Cell): void {
     if (s.front)
       [front, clear] = [i + 1, boardClear(s.to - s.from, c.style.board)];
   });
+  // A glass front is an edge for the inlay lines of the hall behind it.
+  const screen = b.layout.screens.find((s) => s.floorId === b.floor.floorId);
+  if (c.kind === 'hall' && screen && Math.abs(screen.a[0] - c.rect.u0) < 0.2)
+    clear = screen.a[0] - box.u0;
   const info: V4 = [
     mask,
     windowIndex(c.level < 0 ? 'none' : c.style.window),
@@ -1258,8 +1275,11 @@ function entranceDoor(
     light,
     2,
   );
-  // Open leaves stand along the side walls of the passage.
-  const leaf = 1.12;
+  // Open leaves stand along the side walls of the passage. In a very short one they
+  // would reach into the hall: there the block model has them folded back outside.
+  const leaf = 1.12,
+    r = c.rect;
+  if ((board.u ? r.u1 - r.u0 : r.v1 - r.v0) < leaf) return;
   for (const [s, dir] of [
     [o.a + 0.06, 1],
     [o.b - 0.06, -1],
@@ -1424,7 +1444,8 @@ function fittings(b: Builder, c: Cell, board: Board, light: LightSource): void {
           light,
         );
     }
-  if (c.kind === 'hall')
+  // A big open room can have a door of its own to the outside.
+  if (c.kind === 'hall' || (c.room?.open && side.exterior))
     for (const o of side.openings.filter((x) => x.y0 < 0.1)) {
       const w = o.b - o.a,
         mid = (o.a + o.b) / 2;
@@ -1603,6 +1624,54 @@ function airCon(b: Builder, c: Cell): void {
         'Y',
       );
     }
+  }
+}
+
+/** Name sign on two rods beside the way into a corner of the hall behind boards. */
+function cornerSign(b: Builder): void {
+  const room = b.floor.rooms.find((r) => r.corner),
+    hall = b.cells.find((c) => c.kind === 'hall'),
+    place = room && b.sheet.places.get(`room:${room.spaceId}`);
+  if (!room || !hall || !place) return;
+  // Parallel to the outside wall that the boards face away from.
+  const board = new Board(
+      hall,
+      hall.sides[room.doorFacing.v > 0 ? 'v0' : 'v1'],
+    ),
+    part = partOf(hall),
+    trim = b.mesh(part, 'trim'),
+    light = b.lights.get(hall)!;
+  const w = SIGN_SIZE.plate[0] * 3.6,
+    t = SIGN_SIZE.plate[1] * 3.6,
+    d = Math.abs(room.door.v - board.side.at),
+    middle = (room.rect.u0 + room.rect.u1) / 2,
+    s = room.door.u + (Math.sign(middle - room.door.u) * BOARD[0]) / 2,
+    h = BOARD[1] + 0.12 + t / 2;
+  board.box(
+    trim,
+    s - w / 2 - 0.02,
+    s + w / 2 + 0.02,
+    h - t / 2 - 0.02,
+    h + t / 2 + 0.02,
+    d - 0.03,
+    d,
+    BLACK,
+    light,
+  );
+  board.sign2(b.mesh(part, 'sign'), s, h, [w, t], place, light, 0, d + 0.003);
+  for (const k of [-1, 1]) {
+    const x = s + k * w * 0.4;
+    board.box(
+      trim,
+      x - 0.008,
+      x + 0.008,
+      h + t / 2,
+      hall.y1 - hall.y0,
+      d - 0.024,
+      d - 0.008,
+      BLACK,
+      light,
+    );
   }
 }
 
@@ -1806,7 +1875,7 @@ function stairsOf(b: Builder): void {
       [1, 0, 0, 0],
       light,
     );
-  // Dark string board, balusters and rail on the open side; a second rail on the wall.
+  // String board, posts and rail on the open side; a second rail on the wall.
   const slope = rise / L,
     y = (u: number) => ramp.y0 + (u - shaft.u0) * slope;
   const inset = openV - dir * 0.05;
@@ -1816,11 +1885,23 @@ function stairsOf(b: Builder): void {
     [shaft.u1, y(shaft.u1) - 0.02, openV + dir * 0.012],
     0.03,
     0.34,
-    b.wood,
+    b.steel ? STONE : b.wood,
     light,
   );
   const from = shaft.u0 + 0.12,
     to = shaft.u1 - 0.12;
+  if (b.steel) {
+    const back = high ? v1 - 0.07 : v0 + 0.07;
+    steelRail(b, [from, y(from), inset], [to, y(to), inset], light, 1);
+    steelWallRail(
+      b,
+      [from, y(from) + 0.9, back],
+      [to, y(to) + 0.9, back],
+      high ? 0.07 : -0.07,
+      light,
+    );
+    return;
+  }
   barOf(
     m,
     [from, y(from) + 1, inset],
@@ -1876,8 +1957,71 @@ function railingsOf(b: Builder): void {
     // Where the next flight still is low, its own rail keeps people in.
     if (byShaft && up && Math.abs(w.a[1] - w.b[1]) < 0.01)
       from[0] += (shaft.u1 - shaft.u0) * 0.3;
-    balustrade(b, from, w.b, w.y0, light);
+    if (byShaft && b.steel)
+      steelRail(b, [from[0], w.y0, from[1]], [w.b[0], w.y0, w.b[1]], light);
+    else balustrade(b, from, w.b, w.y0, light);
   }
+}
+
+/** Frosted skylights over the openings in this floor, as bright as the day; false where a block has none. */
+function skylightsOf(b: Builder): boolean {
+  const look = ROOM_STYLES.skylights[b.layout.buildingId],
+    hall = b.cells.find((c) => c.kind === 'hall');
+  if (!look || !hall || look.floor !== b.floor.floorId) return false;
+  const m = b.mesh('core', 'trim'),
+    pane = b.mesh('core', 'pane'),
+    light = b.lights.get(hall)!,
+    y1 = hall.y1,
+    // The glass hides the lamps drawn on the ceiling; frame and bars hang below it.
+    y = y1 - 0.03,
+    low = y1 - 0.09;
+  for (const { rect: r } of b.layout.voids.filter(
+    (v) => v.floorId === look.floor,
+  )) {
+    const u0 = r.u0 + look.inset,
+      u1 = r.u1 - look.inset,
+      v0 = r.v0 + look.inset,
+      v1 = r.v1 - look.inset,
+      W = u1 - u0,
+      D = v1 - v0;
+    if (W < 0.6 || D < 0.6) continue;
+    pane.quad(
+      [
+        [u0, y, v0],
+        [u1, y, v0],
+        [u1, y, v1],
+        [u0, y, v1],
+      ],
+      [0, -1, 0],
+      [
+        [0, 0, W, D],
+        [W, 0, W, D],
+        [W, D, W, D],
+        [0, D, W, D],
+      ],
+      [1, 0.4, 0, 0],
+      light,
+    );
+    const f = 0.07;
+    for (const [a, z, p, q] of [
+      [u0 - f, u1 + f, v0 - f, v0],
+      [u0 - f, u1 + f, v1, v1 + f],
+      [u0 - f, u0, v0, v1],
+      [u1, u1 + f, v0, v1],
+    ] as const)
+      boxOf(m, a, z, low, y1, p, q, WHITE, light, 'Y');
+    const nu = Math.max(1, Math.round(W / look.bars)),
+      nv = Math.max(1, Math.round(D / look.bars));
+    for (let i = 1; i < nu; i += 1) {
+      const u = u0 + (W * i) / nu;
+      boxOf(m, u - 0.02, u + 0.02, low + 0.02, y, v0, v1, WHITE, light, 'YzZ');
+    }
+    for (let i = 1; i < nv; i += 1) {
+      const v = v0 + (D * i) / nv;
+      boxOf(m, u0, u1, low + 0.03, y, v - 0.02, v + 0.02, WHITE, light, 'YxX');
+    }
+  }
+  return true;
 }
 
 // ---- Dome hall ----
@@ -2263,6 +2407,56 @@ function receptionOf(b: Builder, c: Cell): void {
         dark,
         light,
       );
+  }
+  // Blue sign on two rods from the gallery, or from the ceiling where there is none.
+  const words = b.sheet.places.get('offices');
+  if (words) {
+    const [w, t] = SIGN_SIZE.offices,
+      s = side.from + look.sign,
+      h = top + 0.2 + t / 2,
+      d = 0.6,
+      p = board.at(s, 0, d),
+      g = b.layout.grand,
+      over = g?.decks.some(
+        (q) => p[0] > q.u0 && p[0] < q.u1 && p[2] > q.v0 && p[2] < q.v1,
+      )
+        ? g.top - g.thickness
+        : c.y1;
+    board.box(
+      m,
+      s - w / 2 - 0.02,
+      s + w / 2 + 0.02,
+      h - t / 2 - 0.02,
+      h + t / 2 + 0.02,
+      d - 0.03,
+      d,
+      finish('#1c4f8c', 0.4),
+      light,
+    );
+    board.sign2(
+      b.mesh('core', 'sign'),
+      s,
+      h,
+      SIGN_SIZE.offices,
+      words,
+      light,
+      0,
+      d + 0.003,
+    );
+    for (const k of [-1, 1]) {
+      const x = s + k * w * 0.4;
+      board.box(
+        m,
+        x - 0.008,
+        x + 0.008,
+        h + t / 2,
+        over - c.y0,
+        d - 0.023,
+        d - 0.007,
+        STEEL,
+        light,
+      );
+    }
   }
   // Wall clock on the gallery edge: rim, face, twelve marks and two hands.
   if (c.style.gallery && b.layout.grand) {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { Vector3 } from 'three';
 import { PersonRig } from '../realism/people';
-import { realClips, standIn, useStandIns } from '../realism/people-fixture';
+import { realClips, standIn, installStandIns } from '../realism/people-fixture';
 import {
   CONTACTS,
   nearestFew,
@@ -128,7 +128,7 @@ describe('a body that can be seen', () => {
 
   test('the sound comes when the drawn foot touches the ground', () => {
     const clips = realClips();
-    useStandIns(clips);
+    installStandIns(clips);
     for (const [gait, speed] of [
       ['walk', 1.3],
       ['walk', 1.6],

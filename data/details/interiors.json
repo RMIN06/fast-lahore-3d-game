@@ -7,7 +7,7 @@
   },
   "structures": {
     "F": {
-      "note": "Columns, glass front, stepped ceiling and carved balcony follow owner photo fblock-atrium; spacing and exact places are guesses, set between the cafe tables. Metres from the middle of the cafe. Even pale floor, plain cream columns and rows of light panels follow the owner photo of the cafe at lunch.",
+      "note": "Columns, glass front, stepped ceiling and carved balcony follow owner photo fblock-atrium; spacing and exact places are guesses, set between the cafe tables; the piers in the glass front are placed by piersOf in rooms-structure.ts. Metres from the middle of the cafe. Even pale floor, plain cream columns, the flat tiled ceiling and its rows of light panels follow the owner photo of the cafe at lunch; only the hall has beams. Over the counter hang one thin dark menu board and a row of small round lamps, their places judged by eye.",
       "floors": ["G"],
       "shift": -3.5,
       "size": 0.6,
@@ -26,18 +26,29 @@
         "height": 2.9
       },
       "beam": [0.5, 0.34],
-      "light": "bay_panels",
+      "light": "cafe_rows",
+      "hallLight": "hall_dots",
       "zones": [],
-      "canopy": {
-        "size": [3.2, 12.4],
-        "height": 2.5
+      "menu": {
+        "out": 0.85,
+        "height": 2.35,
+        "lamps": 0.3,
+        "length": 10.8
       },
       "balcony": true
     }
   },
+  "skylights": {
+    "B": {
+      "note": "Bright skylight over the opening beside the stairs, after the owner's video of the block signed Block A (13 to 15 s). That there are skylights is sure; size, bars and place are guesses (OPEN_QUESTIONS #69).",
+      "floor": "1",
+      "inset": 0.5,
+      "bars": 1.2
+    }
+  },
   "receptions": {
     "A": {
-      "note": "Panelled reception front with windows, clock and door mats, after the owner's video of 23 December; metres from the low end of the wall.",
+      "note": "Panelled reception front with windows, clock, hanging sign and door mats, after the owner's video of 23 December; metres from the low end of the wall. The word on the sign is what the video shows; its size is judged by eye. It hangs at the corridor mouth beside the reception, clear of the picture (photo of the hall with the dome). The water cooler stands on the free wall at the other end, so no window is behind it.",
       "floor": "G",
       "side": "u1",
       "panel": [7.75, 3.45],
@@ -46,6 +57,8 @@
         [1.25, 1.7],
         [2.8, 0.75]
       ],
+      "sign": 6.15,
+      "cooler": 11.64,
       "clock": "v0",
       "mat": [1.9, 1.25]
     }
@@ -112,6 +125,17 @@
       }
     ]
   },
+  "prints": {
+    "F": {
+      "note": "Framed prints close together on both corridor walls, after the owner's video of the prayer places (38 to 44 s). What the prints show is invented; how many there are is judged by eye.",
+      "floors": ["1", "2", "3"],
+      "room": "corridor",
+      "sides": ["v0", "v1"],
+      "shows": ["star", "waves", "leaves", "arches"],
+      "every": 1.4,
+      "height": 1.72
+    }
+  },
   "stairs": {
     "A": {
       "note": "Two-storey entrance hall of the block signed Block B, after the owner's video of 23 December: a straight flight of about 15 steps to a landing at the courtyard wall, a flight left and right, a gallery round the hall. Counted and judged by eye from the video, never measured (OPEN_QUESTIONS #61). Metres; distances run from the courtyard wall. The gallery leads to the upstairs offices the owner described; their order is a guess.",
@@ -139,10 +163,19 @@
       "color": "#d3cec1",
       "joint": "#a39d90",
       "gloss": 1,
-      "lines": [0.95, 0.055, 1.14, 0.055],
+      "lines": [0.86, 0.055, 1.04, 0.055],
       "lineColor": "#131417",
       "strip": [0.36, 0.34],
       "stripColor": "#7d4531"
+    },
+    "cream_corridor": {
+      "type": "tile",
+      "size": 0.8,
+      "color": "#e0dcd0",
+      "joint": "#b8b2a5",
+      "gloss": 1,
+      "lines": [0.32, 0.07, 0, 0],
+      "lineColor": "#131417"
     },
     "cream_plain": {
       "type": "tile",
@@ -223,8 +256,8 @@
     "marble_star": {
       "type": "tile",
       "size": 0.6,
-      "color": "#dcc7a4",
-      "joint": "#c4ae8c",
+      "color": "#e0d3bd",
+      "joint": "#cdbfa6",
       "gloss": 1,
       "lineColor": "#4b4846",
       "dark": 0.09,
@@ -236,8 +269,8 @@
     "marble_diamond": {
       "type": "tile",
       "size": 0.6,
-      "color": "#dcc7a4",
-      "joint": "#c4ae8c",
+      "color": "#e0d3bd",
+      "joint": "#cdbfa6",
       "gloss": 1,
       "lineColor": "#4b4846",
       "dark": 0.09,
@@ -248,8 +281,8 @@
     "marble_plain": {
       "type": "tile",
       "size": 0.6,
-      "color": "#dcc7a4",
-      "joint": "#c4ae8c",
+      "color": "#e0d3bd",
+      "joint": "#cdbfa6",
       "gloss": 1,
       "lineColor": "#4b4846",
       "dark": 0.09,
@@ -272,7 +305,7 @@
     "terrazzo_black": {
       "type": "terrazzo",
       "size": 1.2,
-      "color": "#efeae0",
+      "color": "#f0f4ff",
       "joint": "#8c857a",
       "gloss": 0.62,
       "lines": [0.42, 0.09, 0.9, 0.05],
@@ -283,9 +316,16 @@
     "cream_brown": {
       "type": "paint",
       "upper": "#e6dfcd",
-      "lower": "#6f4a37",
+      "lower": "#7d6152",
       "dado": 1.05,
       "skirting": "#5b3b2c"
+    },
+    "cream_brown_pale": {
+      "type": "paint",
+      "upper": "#e6dfcd",
+      "lower": "#7d6152",
+      "dado": 1.05,
+      "skirting": "#d8d0bf"
     },
     "cream_grey": {
       "type": "paint",
@@ -374,7 +414,7 @@
     "cream_mauve": {
       "type": "paint",
       "upper": "#e3dac3",
-      "lower": "#7a5a4a",
+      "lower": "#846455",
       "dado": 1.35,
       "skirting": "#5b4438"
     }
@@ -405,8 +445,15 @@
       "pitch": [3, 3],
       "half": [0.3, 0.3],
       "offset": [0.3, 0],
-      "level": 0.5,
+      "level": 0.74,
       "tint": "#fff6ea"
+    },
+    "corridor_row": {
+      "pitch": [2.4, 3],
+      "half": [0.3, 0.6],
+      "offset": [0.3, 0],
+      "level": 0.8,
+      "tint": "#fffaf2"
     },
     "downlights": {
       "pitch": [1.8, 1.8],
@@ -431,12 +478,20 @@
       "level": 0.5,
       "tint": "#eef6ff"
     },
-    "bay_panels": {
-      "pitch": [2.6, 2.5],
-      "half": [0.48, 0.3],
-      "offset": [-0.95, 1.25],
-      "level": 0.7,
-      "tint": "#fbfaf5"
+    "cafe_rows": {
+      "pitch": [2.4, 3.6],
+      "half": [0.3, 0.6],
+      "offset": [0.3, 0],
+      "level": 0.72,
+      "tint": "#fdfcf8"
+    },
+    "hall_dots": {
+      "pitch": [1.3, 2.5],
+      "half": [0.09, 0.09],
+      "offset": [0.45, 1.25],
+      "level": 0.72,
+      "tint": "#fff8ec",
+      "round": true
     }
   },
   "windows": {
@@ -609,9 +664,9 @@
     "cafe": {
       "floor": "cafe_pale",
       "wall": "cream_even",
-      "ceiling": "gypsum",
+      "ceiling": "tiles",
       "height": 3.25,
-      "light": "bay_panels",
+      "light": "cafe_rows",
       "ac": 8
     },
     "office": {
@@ -724,7 +779,8 @@
       "door": "#9a6430",
       "hall": {
         "floor": "terrazzo_black",
-        "wall": "cream_mauve"
+        "wall": "cream_mauve",
+        "feature": "none"
       },
       "corridor": {
         "floor": "terrazzo_black",
@@ -769,6 +825,7 @@
       "wood": "#3d1f14",
       "door": "#4b2c1d",
       "frieze": true,
+      "stairRail": "steel",
       "hall": {
         "floor": "cream_inlay",
         "wall": "cream_brown",
@@ -778,8 +835,9 @@
         "feature": "none"
       },
       "corridor": {
-        "floor": "cream_inlay",
-        "wall": "cream_brown"
+        "floor": "cream_corridor",
+        "wall": "cream_brown_pale",
+        "light": "corridor_row"
       },
       "vestibule": {
         "floor": "cream_inlay",

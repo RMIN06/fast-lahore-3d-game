@@ -3,16 +3,16 @@ import type { Rect } from '../systems/interior';
 import type { Builder } from './rooms-build';
 import type { RoomLight } from './rooms-light';
 import { FRIEZE, wallIndex } from './rooms-materials';
-import { barOf, boxOf, finish, PATTERN } from './rooms-mesh';
+import { barOf, boxOf, finish, PATTERN, tubeOf } from './rooms-mesh';
 import type { Finish, V3, V4 } from './rooms-mesh';
-import { cut } from './rooms-plan';
+import { cut, freeSpans } from './rooms-plan';
 import type { Cell } from './rooms-plan';
 import { ROOM_STYLES } from './rooms-style';
 import type { HallLook } from './rooms-style';
 
 /**
  * What divides a big open hall: columns, the beams between them, a glass front, floor
- * zones under the tables, a canopy with menu boards over the counter and the carved
+ * zones under the tables, a hanging menu board over the counter and the carved
  * balcony on the atrium rail. Positions come from the layout (which also makes them
  * solid) and from `structures` in data/details/interiors.json. Main thread only.
  *
@@ -29,7 +29,8 @@ export const hallLook = (
 
 const BLACK = finish('#17181a', 0.55),
   WHITE = finish('#eceae4', 0.08),
-  CHAIN = finish('#6b665c', 0.6, PATTERN.metal);
+  CHAIN = finish('#6b665c', 0.6, PATTERN.metal),
+  CHROME = finish('#b4b7ba', 1, PATTERN.metal);
 const LINE = finish('#131417', 0.75),
   STRIP = finish('#7d4531', 0.75, PATTERN.stone),
   LAMP = finish('#ffeccb', 0, PATTERN.glow, 0.9);
@@ -58,18 +59,22 @@ export function zoneRects(
 export function structureOf(b: Builder, look: HallLook): void {
   const room = b.floor.rooms[0]!.rect;
   const hall = b.cells.find((c) => c.kind === 'hall')!,
-    // Rooms behind walls (washrooms, kitchen) keep their own plain ceiling.
-    open = b.cells.filter(
-      (c) => c.kind === 'hall' || (c.room && !c.room.closed),
-    );
+    open = b.cells.find((c) => c.room && !c.room.closed);
   const light = b.lights.get(hall)!;
-  columnsOf(b, hall, room, open.find((c) => c.room) ?? hall, light);
+  columnsOf(b, hall, room, open ?? hall, light);
   medallionOf(b, room, light);
-  for (const c of open) beamsOf(b, c, look);
-  frontOf(b, light);
+  // The open room keeps a flat tiled ceiling.
+  beamsOf(b, hall, look);
+  frontOf(b, hall, open, light);
   for (const z of zoneRects(look, room)) inlayOf(b, z.rect, light);
-  if (look.canopy)
-    canopyOf(b, look.canopy, (room.u0 + room.u1) / 2 + look.shift, room, light);
+  if (look.menu && open)
+    menuOf(
+      b,
+      look.menu,
+      (room.u0 + room.u1) / 2 + look.shift,
+      open,
+      b.lights.get(open) ?? light,
+    );
 }
 
 const mine = <T extends { floorId: string }>(b: Builder, list: readonly T[]) =>
@@ -207,11 +212,7 @@ function beamsOf(b: Builder, c: Cell, look: HallLook): void {
     r = c.rect;
   const [width, drop] = look.beam,
     white = finish(c.style.ceilingColor, 0.06);
-  const all = beamLines(mine(b, b.layout.columns)),
-    room = b.floor.rooms[0]!.rect,
-    middle = (room.u0 + room.u1) / 2 + look.shift;
-  // No beam across the counter: its canopy hangs there.
-  const at = { u: all.u.filter((u) => Math.abs(u - middle) > 1), v: all.v };
+  const at = beamLines(mine(b, b.layout.columns));
   for (const [half, h] of [
     [width / 2, drop],
     [width / 2 + 0.13, drop * 0.5],
@@ -258,102 +259,231 @@ function beamsOf(b: Builder, c: Cell, look: HallLook): void {
   }
 }
 
-/** Black aluminium glass wall with a frosted band, open where people walk through. */
-function frontOf(b: Builder, light: RoomLight): void {
+/** Glass front (m): width and half depth of a pier, glass beside a way through, widest bay, one folding leaf. */
+export const FRONT = {
+  pier: 0.65,
+  deep: 0.11,
+  beside: 1.6,
+  bay: 5,
+  leaf: 0.74,
+} as const;
+
+/**
+ * Plastered piers in one stretch of glass from `from` to `to`; `ways` tells at which end
+ * people walk through. A way and the glass beside it make one bay, so no pier stands there.
+ */
+export function piersOf(
+  from: number,
+  to: number,
+  ways: readonly [boolean, boolean],
+): [number, number][] {
+  const { pier, beside, bay } = FRONT,
+    L = to - from,
+    centred = (c: number): [number, number] => [c - pier / 2, c + pier / 2];
+  if (L < 2 * (beside + pier) + 1)
+    return L > 2 * beside + pier ? [centred((from + to) / 2)] : [];
+  const out: [number, number][] = [];
+  let a = from,
+    z = to;
+  if (ways[0]) {
+    a = from + beside + pier;
+    out.push([a - pier, a]);
+  }
+  if (ways[1]) z = to - beside - pier;
+  const n = Math.ceil((z - a) / bay);
+  for (let i = 1; i < n; i += 1) out.push(centred(a + ((z - a) * i) / n));
+  if (ways[1]) out.push([z, z + pier]);
+  return out;
+}
+
+/**
+ * Glass front between the open room and the hall: black-framed bays with frosted panels
+ * between plastered piers, a plain wall above. In the wide ways through the glass leaves
+ * are folded flat against the bay beside them. Piers and leaves stay so close to the glass
+ * that its own collision wall keeps people clear of them.
+ */
+function frontOf(
+  b: Builder,
+  hall: Cell,
+  open: Cell | undefined,
+  light: RoomLight,
+): void {
+  const screens = mine(b, b.layout.screens),
+    first = screens[0];
+  if (!first) return;
   const m = b.mesh('core', 'trim'),
-    glass = b.mesh('core', 'glass');
-  for (const w of mine(b, b.layout.screens)) {
-    const u = w.a[0],
-      v0 = Math.min(w.a[1], w.b[1]),
-      v1 = Math.max(w.a[1], w.b[1]),
-      y = w.y0,
-      top = w.y1,
-      L = v1 - v0;
-    const t = 0.06,
-      d = 0.05;
-    const bar = (a: number, z: number, lo: number, hi: number, deep = d) =>
-      boxOf(m, u - deep, u + deep, y + lo, y + hi, a, z, BLACK, light);
-    bar(v0, v1, 0, 0.12);
-    bar(v0, v1, 2.1, 2.1 + t);
-    bar(v0, v1, top - y - t, top - y);
-    const n = Math.max(1, Math.round(L / 1.2)),
-      seg = (L - t) / n;
-    for (let i = 0; i <= n; i += 1)
-      bar(
-        v0 + i * seg,
-        v0 + i * seg + t,
-        0.12,
-        top - y - t,
-        i % 3 && i < n ? d : d + 0.02,
-      );
-    const h = top - y;
+    glass = b.mesh('core', 'glass'),
+    wall = b.mesh('core', 'wall');
+  const u = first.a[0],
+    y = first.y0,
+    h = first.y1 - y,
+    H = hall.y1 - y,
+    toHall = (hall.rect.u0 + hall.rect.u1) / 2 > u ? 1 : -1;
+  const t = 0.06,
+    d = 0.05,
+    { deep } = FRONT;
+  const bar = (a: number, z: number, lo: number, hi: number, half = d) =>
+    boxOf(m, u - half, u + half, y + lo, y + hi, a, z, BLACK, light);
+  const pane = (
+    a: number,
+    z: number,
+    lo: number,
+    hi: number,
+    kind: number,
+    at = u,
+  ) => {
+    const w = z - a;
     glass.quad(
       [
-        [u, y + 0.12, v0],
-        [u, y + 0.12, v1],
-        [u, top, v1],
-        [u, top, v0],
+        [at, y + lo, a],
+        [at, y + lo, z],
+        [at, y + hi, z],
+        [at, y + hi, a],
       ],
       [1, 0, 0],
       [
-        [0, 0.12, L, h],
-        [L, 0.12, L, h],
-        [L, h, L, h],
-        [0, h, L, h],
+        [0, lo, w, hi],
+        [w, lo, w, hi],
+        [w, hi, w, hi],
+        [0, hi, w, hi],
       ],
-      [3, 0, 0, 0],
+      [kind, 0, 0, 0],
       light,
     );
+  };
+  // Each face has the paint of the space it looks at.
+  const paint = (dir: number) =>
+    wallIndex((dir === toHall ? hall : (open ?? hall)).style.wall);
+  const plaster = (dir: number, a: number, z: number, lo: number, hi: number) =>
+    wall.grid(
+      [u + dir * deep, y + lo, a],
+      [0, 0, z - a],
+      [0, hi - lo, 0],
+      [dir, 0, 0],
+      1,
+      (p, q) => [9 + p * (z - a), lo + q * (hi - lo), 20, H],
+      [paint(dir), a * 1.3, 0, 0],
+      [1, 0, 0, 0],
+      light,
+    );
+  const { v0: low, v1: high } = b.layout.interior;
+  const base = finish(ROOM_STYLES.walls[hall.style.wall]!.skirting, 0.4);
+  const spans = screens
+    .map((w): [number, number] => [
+      Math.min(w.a[1], w.b[1]),
+      Math.max(w.a[1], w.b[1]),
+    ])
+    .sort((p, q) => p[0] - q[0]);
+  const all: [number, number][] = [];
+  for (const [v0, v1] of spans) {
+    const piers = piersOf(v0, v1, [v0 > low + 0.2, v1 < high - 0.2]);
+    all.push(...piers);
+    for (const [a, z] of piers) {
+      plaster(1, a, z, 0, H);
+      plaster(-1, a, z, 0, H);
+      for (const [v, n] of [
+        [a, -1],
+        [z, 1],
+      ] as const)
+        wall.grid(
+          [u - deep, y, v],
+          [deep * 2, 0, 0],
+          [0, H, 0],
+          [0, 0, n],
+          1,
+          (p, q) => [9 + p * deep * 2, q * H, 20, H],
+          [paint(toHall), v * 1.3, 0, 0],
+          [1, 0, 0, 0],
+          light,
+        );
+      boxOf(
+        m,
+        u - deep - 0.014,
+        u + deep + 0.014,
+        y,
+        y + 0.12,
+        a - 0.014,
+        z + 0.014,
+        base,
+        light,
+        'y',
+      );
+    }
+    for (const [a, z] of freeSpans(v0, v1, piers)) {
+      bar(a, z, 0, 0.12);
+      bar(a, z, 2.1, 2.1 + t);
+      bar(a, z, h - t, h);
+      const n = Math.max(1, Math.round((z - a) / 1.05)),
+        seg = (z - a - t) / n;
+      for (let i = 0; i <= n; i += 1)
+        bar(a + i * seg, a + i * seg + t, 0.12, h - t, d + (i % n ? 0 : 0.02));
+      pane(a, z, 0.12, h, 3);
+    }
     shade(b, { u0: u - d, u1: u + d, v0, v1 }, y, 0.3);
   }
-  // The room's own door: black head over the leaves with a fanlight above.
-  const door = b.floor.rooms[0]!.door,
-    a = door.v - DOOR_WIDTH / 2,
-    z = door.v + DOOR_WIDTH / 2,
-    first = mine(b, b.layout.screens)[0];
-  if (!first) return;
-  boxOf(
-    m,
-    door.u - 0.05,
-    door.u + 0.05,
-    first.y0 + DOOR_LEAF_HEIGHT + 0.005,
-    first.y0 + DOOR_LEAF_HEIGHT + 0.07,
-    a,
-    z,
-    BLACK,
-    light,
-  );
-  boxOf(
-    m,
-    door.u - 0.05,
-    door.u + 0.05,
-    first.y1 - 0.06,
-    first.y1,
-    a,
-    z,
-    BLACK,
-    light,
-  );
-  const lo = DOOR_LEAF_HEIGHT + 0.07,
-    hi = first.y1 - first.y0 - 0.06,
-    w = z - a;
-  glass.quad(
-    [
-      [door.u, first.y0 + lo, a],
-      [door.u, first.y0 + lo, z],
-      [door.u, first.y0 + hi, z],
-      [door.u, first.y0 + hi, a],
-    ],
-    [1, 0, 0],
-    [
-      [0, lo, w, hi],
-      [w, lo, w, hi],
-      [w, hi, w, hi],
-      [0, hi, w, hi],
-    ],
-    [2, 0, 0, 0],
-    light,
-  );
+  // Wall above the glass, right across the ways through.
+  if (H - h > 0.02)
+    for (const [a, z] of freeSpans(low, high, all)) {
+      plaster(1, a, z, h, H);
+      plaster(-1, a, z, h, H);
+      wall.grid(
+        [u - deep, y + h, a],
+        [deep * 2, 0, 0],
+        [0, 0, z - a],
+        [0, -1, 0],
+        1,
+        (p) => [9 + p * deep * 2, h, 20, H],
+        [paint(toHall), 0, 0, 0],
+        [1, 0, 0, 0],
+        light,
+      );
+    }
+  const leaf = (a: number, z: number, off: number, glazed: boolean) => {
+    const at = u + toHall * off;
+    const part = (p: number, q: number, lo: number, hi: number) =>
+      boxOf(m, at - 0.02, at + 0.02, y + lo, y + hi, p, q, BLACK, light);
+    part(a, a + 0.07, 0.02, 2.08);
+    part(z - 0.07, z, 0.02, 2.08);
+    for (const [lo, hi] of [
+      [0.02, 0.16],
+      [0.96, 1.03],
+      [2.01, 2.08],
+    ] as const)
+      part(a + 0.07, z - 0.07, lo, hi);
+    if (glazed) pane(a + 0.07, z - 0.07, 0.16, 2.01, 4, at);
+  };
+  // Every way through: a black head with a fanlight over it, and the open leaves.
+  const head = DOOR_LEAF_HEIGHT + 0.005;
+  for (const [a, z] of freeSpans(low, high, spans)) {
+    bar(a, z, head, head + 0.065);
+    bar(a, z, h - t, h);
+    pane(a, z, head + 0.065, h - t, 4);
+    // The room's own door has leaves that swing (DoorField in furniture.ts).
+    if (z - a < DOOR_WIDTH + 0.2) continue;
+    for (const [edge, dir] of [
+      [a, -1],
+      [z, 1],
+    ] as const) {
+      const p = Math.min(edge, edge + dir * FRONT.leaf),
+        q = Math.max(edge, edge + dir * FRONT.leaf),
+        pull = edge + dir * (FRONT.leaf - 0.035);
+      // Two leaves, folded onto each other; one pane is enough for the eye.
+      leaf(p, q, 0.095, false);
+      leaf(p, q, 0.14, true);
+      const at = u + toHall * 0.18;
+      boxOf(
+        m,
+        at - 0.01,
+        at + 0.01,
+        y + 0.8,
+        y + 1.25,
+        pull - 0.012,
+        pull + 0.012,
+        CHROME,
+        light,
+      );
+    }
+  }
 }
 
 /** Frame of a floor zone: a brown strip between two pairs of thin black lines. */
@@ -462,115 +592,23 @@ function medallionOf(b: Builder, room: Rect, light: RoomLight): void {
   }
 }
 
-/** Timber-clad canopy over the counter; menu boards on both long faces. */
-function canopyOf(
+/** Over the counter: one thin dark menu board on rods and a row of small round lamps in the ceiling. */
+function menuOf(
   b: Builder,
-  canopy: NonNullable<HallLook['canopy']>,
+  menu: NonNullable<HallLook['menu']>,
   cu: number,
-  room: Rect,
+  open: Cell,
   light: RoomLight,
 ): void {
   const m = b.mesh('core', 'trim'),
     sign = b.mesh('core', 'sign'),
-    hall = b.cells.find((c) => c.kind === 'hall')!;
-  const cv = (room.v0 + room.v1) / 2,
-    [du, dv] = canopy.size.map((s) => s / 2) as [number, number];
-  const low = b.floor.base + canopy.height,
-    top = hall.y1,
-    wood = finish('#6b3d22', 0.3, PATTERN.wood),
-    dark = finish('#2a1a12', 0.25, PATTERN.wood);
-  const u0 = cu - du,
-    u1 = cu + du,
-    v0 = cv - dv,
-    v1 = cv + dv;
-  boxOf(m, u0, u1, low, top, v0, v1, dark, light, 'Y');
-  boxOf(
-    m,
-    u0 - 0.05,
-    u1 + 0.05,
-    low - 0.05,
-    low + 0.04,
-    v0 - 0.05,
-    v1 + 0.05,
-    BLACK,
-    light,
-  );
-  // Upright slats all round.
-  const slats = (from: number, to: number, put: (s: number) => void) => {
-    const n = Math.round((to - from) / 0.16);
-    for (let i = 0; i <= n; i += 1) put(from + ((to - from) * i) / n);
-  };
-  slats(v0 + 0.05, v1 - 0.05, (v) => {
-    boxOf(
-      m,
-      u0 - 0.03,
-      u0,
-      low + 0.04,
-      top,
-      v - 0.045,
-      v + 0.045,
-      wood,
-      light,
-      'XyY',
-    );
-    boxOf(
-      m,
-      u1,
-      u1 + 0.03,
-      low + 0.04,
-      top,
-      v - 0.045,
-      v + 0.045,
-      wood,
-      light,
-      'xyY',
-    );
-  });
-  slats(u0 + 0.05, u1 - 0.05, (u) => {
-    boxOf(
-      m,
-      u - 0.045,
-      u + 0.045,
-      low + 0.04,
-      top,
-      v0 - 0.03,
-      v0,
-      wood,
-      light,
-      'ZyY',
-    );
-    boxOf(
-      m,
-      u - 0.045,
-      u + 0.045,
-      low + 0.04,
-      top,
-      v1,
-      v1 + 0.03,
-      wood,
-      light,
-      'zyY',
-    );
-  });
-  // Underside: boards of the same timber between the black edges, seen from behind the counter.
-  const boards = Math.round((u1 - u0) / 0.2),
-    wide = (u1 - u0) / boards;
-  for (let i = 0; i < boards; i += 1)
-    boxOf(
-      m,
-      u0 + i * wide + 0.004,
-      u0 + (i + 1) * wide - 0.004,
-      low - 0.062,
-      low - 0.05,
-      v0,
-      v1,
-      wood,
-      light,
-      'Y',
-    );
-  // A row of small round lamps along each counter front; they only shine, they are no real lights.
-  const disc = (u: number, v: number, radius: number, y: number, f: Finish) => {
+    cv = (open.rect.v0 + open.rect.v1) / 2,
+    top = open.y1;
+  // Small round lamps; they only shine, they are no real lights.
+  const disc = (v: number, radius: number, drop: number, f: Finish) => {
     const N = 14,
+      u = cu + menu.lamps,
+      y = top - drop,
       down: V3 = [0, -1, 0],
       box: V4 = [0, 0, f.gloss, f.pattern],
       info: V4 = [...f.color, 0],
@@ -583,58 +621,65 @@ function canopyOf(
       });
     for (let k = 0; k < N; k += 1) m.triangle(mid, rim[k]!, rim[k + 1]!, false);
   };
-  const lamps = Math.floor((v1 - v0 - 0.8) / 0.85);
-  for (let i = 0; i <= lamps; i += 1)
-    for (const u of [u0 + 0.4, u1 - 0.4]) {
-      const v = cv + (i - lamps / 2) * 0.85;
-      disc(u, v, 0.085, low - 0.064, WHITE);
-      disc(u, v, 0.066, low - 0.067, LAMP);
-    }
-  // Four boards and the name on each side; readable from where people queue.
-  const board = (dir: 1 | -1, v: number, w: number, h: number, id: string) => {
-    const p = b.sheet.places.get(id);
-    if (!p) return;
-    const u = dir > 0 ? u1 + 0.075 : u0 - 0.075,
-      mid = (low + top) / 2 + 0.01;
-    boxOf(
-      m,
-      Math.min(u, u - dir * 0.05),
-      Math.max(u, u - dir * 0.05),
-      mid - h / 2 - 0.02,
-      mid + h / 2 + 0.02,
-      v - w / 2 - 0.02,
-      v + w / 2 + 0.02,
-      BLACK,
-      light,
-    );
-    // Left to right for somebody facing the board.
-    const l = v + (dir * w) / 2,
-      r = v - (dir * w) / 2,
-      x = u + dir * 0.004;
-    sign.quad(
-      [
-        [x, mid - h / 2, l],
-        [x, mid - h / 2, r],
-        [x, mid + h / 2, r],
-        [x, mid + h / 2, l],
-      ],
-      [dir, 0, 0],
-      [
-        [p.u0, p.v0, 0, 0],
-        [p.u1, p.v0, 0, 0],
-        [p.u1, p.v1, 0, 0],
-        [p.u0, p.v1, 0, 0],
-      ],
-      [1, 0, 0, 0],
-      light,
-    );
-  };
-  for (const dir of [1, -1] as const) {
-    board(dir, cv, 2.9, 0.5, 'menu:name');
-    [-4.6, -2.65, 2.65, 4.6].forEach((o, i) =>
-      board(dir, cv + o, 1.7, 0.56, `menu:${i}`),
-    );
+  const lamps = Math.round(menu.length / 0.9);
+  for (let i = 0; i <= lamps; i += 1) {
+    const v = cv + (i / lamps - 0.5) * menu.length;
+    disc(v, 0.085, 0.004, WHITE);
+    disc(v, 0.066, 0.008, LAMP);
   }
+  // Four lists and the name in one row, on both faces.
+  const h = 0.5,
+    low = b.floor.base + menu.height,
+    u = cu + menu.out,
+    ids = ['menu:0', 'menu:1', 'menu:name', 'menu:2', 'menu:3'];
+  const widths = ids.map((id) => (id === 'menu:name' ? 2.9 : 1.52)),
+    half = (widths.reduce((sum, w) => sum + w, 0) + 0.06 * ids.length) / 2;
+  boxOf(
+    m,
+    u - 0.015,
+    u + 0.015,
+    low - 0.03,
+    low + h + 0.03,
+    cv - half,
+    cv + half,
+    BLACK,
+    light,
+  );
+  for (let i = 0; i <= 5; i += 1) {
+    const v = cv + (i / 5 - 0.5) * (half * 2 - 0.3);
+    tubeOf(m, [u, low + h, v], [u, top, v], 0.007, CHAIN, light, 5);
+  }
+  let from = cv - half;
+  ids.forEach((id, i) => {
+    const w = widths[i]!,
+      v = from + 0.03 + w / 2,
+      p = b.sheet.places.get(id);
+    from += w + 0.06;
+    if (!p) return;
+    for (const dir of [1, -1] as const) {
+      // Left to right for somebody facing the board.
+      const l = v + (dir * w) / 2,
+        r = v - (dir * w) / 2,
+        x = u + dir * 0.018;
+      sign.quad(
+        [
+          [x, low, l],
+          [x, low, r],
+          [x, low + h, r],
+          [x, low + h, l],
+        ],
+        [dir, 0, 0],
+        [
+          [p.u0, p.v0, 0, 0],
+          [p.u1, p.v0, 0, 0],
+          [p.u1, p.v1, 0, 0],
+          [p.u0, p.v1, 0, 0],
+        ],
+        [1, 0, 0, 0],
+        light,
+      );
+    }
+  });
 }
 
 /** Round plaster rosette with a chain, over the middle of each atrium opening. */

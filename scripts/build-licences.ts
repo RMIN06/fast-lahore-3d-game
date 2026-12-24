@@ -1,0 +1,117 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+
+// Writes public/licences.txt: the licences of the libraries that players
+// download with the game. Run after a change of the libraries.
+
+interface Library {
+  /** Its folder in node_modules. */
+  at: string;
+  /** Where its licence stands in node_modules, when it is not in LICENSE. */
+  file?: string;
+  /** Takes the licence out of that file. */
+  pick?: (text: string) => string;
+  note?: string;
+}
+
+/** Found by following the imports from src/. The build leaves out the rest of drei and three-stdlib with what only they need. */
+const LIBRARIES: Library[] = [
+  { at: 'three' },
+  {
+    at: '@react-three/fiber',
+    file: 'its-fine/LICENSE',
+    pick: (text) =>
+      text.replace(/^Copyright.*$/m, 'Copyright (c) Paul Henschel'),
+    note: 'The package holds no licence text: this is the MIT License with the author it names.',
+  },
+  { at: '@react-three/fiber/node_modules/zustand' },
+  { at: 'its-fine' },
+  { at: 'react-reconciler' },
+  { at: 'react-use-measure' },
+  { at: 'scheduler' },
+  { at: 'suspend-react' },
+  { at: '@react-three/drei' },
+  { at: 'three-stdlib' },
+  { at: '@babel/runtime' },
+  { at: 'react' },
+  { at: 'react-dom' },
+  { at: 'react-dom/node_modules/scheduler' },
+  { at: 'zustand' },
+  { at: 'zod' },
+  { at: 'polygon-clipping', file: 'polygon-clipping/LICENSE.md' },
+  {
+    at: 'splaytree',
+    file: 'splaytree/Readme.md',
+    pick: (text) => text.replace(/^[^]*(?=The MIT License \(MIT\))/, ''),
+  },
+  { at: 'robust-predicates' },
+  {
+    at: 'recast-navigation',
+    note: 'With @recast-navigation/core, generators and wasm. The machine code is made from Recast and Detour, Copyright (c) 2009 Mikko Mononen, zlib License: https://github.com/recastnavigation/recastnavigation',
+  },
+  {
+    at: '@dimforge/rapier3d-compat',
+    note: 'The machine code also holds the Rust libraries parry3d, nalgebra, glam, hashbrown, smallvec, ena, once_cell, js-sys, web-time and dlmalloc: https://crates.io',
+  },
+  {
+    at: 'vite',
+    file: 'vite/LICENSE.md',
+    pick: (text) =>
+      text
+        .replace(/^# Licenses of bundled dependencies[^]*/m, '')
+        .replace(/^[^]*?(?=^MIT License)/m, ''),
+    note: 'Only the few lines that load the parts of the game.',
+  },
+];
+
+/** Without empty lines at both ends; a first line in the middle of the page stays there. */
+const trimmed = (text: string) => text.replace(/^\s*\n/, '').trimEnd();
+
+const read = (file: string) =>
+  trimmed(
+    readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').replaceAll(
+      '\r\n',
+      '\n',
+    ),
+  );
+
+const chapter = (title: string, licence: string, note?: string) =>
+  [`${'='.repeat(72)}\n${title}`, ...(note ? [note] : []), licence].join(
+    '\n\n',
+  );
+
+export function licencesText(): string {
+  const about = (at: string) =>
+    JSON.parse(read(`node_modules/${at}/package.json`)) as {
+      name: string;
+      version: string;
+      license: string;
+    };
+  const chapters = LIBRARIES.map(
+    ({ at, file = `${at}/LICENSE`, pick = (text) => text, note }) => {
+      const { name, version, license } = about(at);
+      return chapter(
+        `${name} ${version} (${license})`,
+        trimmed(pick(read(`node_modules/${file}`))),
+        note,
+      );
+    },
+  );
+  // The mark in front makes every browser read the text as UTF-8.
+  return `\uFEFF${[
+    'FAST Lahore Campus: licences of the libraries in the game',
+    ...chapters,
+    chapter(
+      'Draco decoder (Apache-2.0)',
+      read('public/draco/LICENSE.txt'),
+      `Copyright The Draco Authors, https://github.com/google/draco. The files in /draco/, unchanged as they come with three ${about('three').version}.`,
+    ),
+  ].join('\n\n\n')}\n`;
+}
+
+if (process.argv[1]?.endsWith('build-licences.ts')) {
+  const text = licencesText();
+  writeFileSync(new URL('../public/licences.txt', import.meta.url), text);
+  console.log(
+    `licences.txt: ${LIBRARIES.length + 1} libraries, ${text.length} characters`,
+  );
+}

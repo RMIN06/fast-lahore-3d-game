@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { presetOf } from '../systems/presets';
+import { curtainOpen } from '../state/curtain';
 import { useAppStore } from '../state/app-store';
 import { useFrame, useThree } from '@react-three/fiber';
 import {
@@ -28,6 +29,7 @@ import { RUN_FROM, WALK_FROM } from '../systems/character';
 import { ACTIVE_CAP, ACTIVE_RADIUS } from '../systems/npc-sim';
 import type { NpcState } from '../systems/npc-sim';
 import { hash, rng } from '../systems/npc';
+import { inSlices } from '../systems/slices';
 import type { Vec3 } from '../systems/npc';
 import { gameClock } from '../state/clock-store';
 import { usePlayerStore } from '../state/player-store';
@@ -35,7 +37,6 @@ import { npcFeet, useNpcStore } from '../state/npc-store';
 import { walkers } from '../state/steps-store';
 import type { Walker } from '../state/steps-store';
 import { PhaseSteps } from '../systems/footsteps';
-import { useSceneStore } from '../state/scene-store';
 import { isWet } from '../state/weather-store';
 import { useDebugStore } from '../state/debug-store';
 
@@ -154,6 +155,7 @@ export function Npcs() {
   useEffect(() => {
     let disposed = false;
     let created: World | undefined;
+    useNpcStore.setState({ status: 'loading' });
     void (async () => {
       try {
         await init();
@@ -161,6 +163,15 @@ export function Npcs() {
         if (disposed) return;
         const { navMesh } = importNavMesh(bytes);
         const sim = createNpcSim(navMesh, loadedCampus.campus);
+        await inSlices(
+          sim.sim.prepare(() => gameClock),
+          () => !disposed,
+        );
+        if (disposed) {
+          sim.crowd.destroy();
+          navMesh.destroy();
+          return;
+        }
         const wire = navMeshWire(...getNavMeshPositionsAndIndices(navMesh));
         created = {
           ...sim,
@@ -199,7 +210,7 @@ export function Npcs() {
   }, [cache, root, stools]);
 
   useFrame((_, delta) => {
-    if (!world) return;
+    if (!world || useAppStore.getState().screen !== 'game') return;
     const { sim } = world;
     const dt = Math.min(delta, 0.1);
     const player = usePlayerStore.getState();
@@ -220,7 +231,7 @@ export function Npcs() {
     t.clock += dt;
     t.choose += delta;
     // Bodies are downloaded after the campus: buildings must not wait for them.
-    if (t.choose >= CHOOSE_EVERY && useSceneStore.getState().worldReady) {
+    if (t.choose >= CHOOSE_EVERY && curtainOpen()) {
       t.choose = 0;
       const near = sim.present
         .map((npc) => ({
@@ -234,9 +245,10 @@ export function Npcs() {
         .sort((a, b) => a.d - b.d)
         // Presets draw fewer NPCs on Low (the simulation is unchanged).
         .slice(0, presetOf(useAppStore.getState().settings).npcCap);
-      const keep = new Set(near.map((x) => x.npc.day.id));
+      // A new plan (another day, a changed clock) has new people with the same ids.
+      const keep = new Set(near.map((x) => x.npc));
       for (const [id, s] of shown.current)
-        if (!keep.has(id)) {
+        if (!keep.has(s.npc)) {
           root.remove(s.rig.group);
           s.rig.dispose();
           shown.current.delete(id);
@@ -302,8 +314,9 @@ export function Npcs() {
         Math.abs(p[0] - observer[0]) < NOTICE &&
         Math.abs(p[2] - observer[2]) < NOTICE &&
         Math.abs(p[1] - observer[1]) < 2;
+      const prayer = s.speed > WALK_FROM ? undefined : sim.praying(s.npc);
       s.rig.lookAt =
-        close && Math.sin(t.clock * 0.7 + s.habit * 60) > -0.35
+        !prayer && close && Math.sin(t.clock * 0.7 + s.habit * 60) > -0.35
           ? scratch.eyes
           : undefined;
       s.motion.state = sim.sitting(s.npc)
@@ -316,7 +329,15 @@ export function Npcs() {
       s.motion.distance = moved;
       s.motion.dt = dt;
       s.motion.turning = dt > 0 ? turn / dt : 0;
-      s.motion.activity = activityOf(s, t.clock);
+      s.motion.activity = prayer ? 'pray' : activityOf(s, t.clock);
+      // Nobody stands on a mat with shoes on.
+      s.rig.shoesOff = prayer !== undefined;
+      if (prayer) {
+        const second = gameClock.minuteSeconds / gameClock.speed;
+        s.motion.prayed = (gameClock.minutes - prayer.begins) * second;
+        // Upright again a moment before it is time to go.
+        s.motion.prayer = (prayer.ends - prayer.begins) * second - 1;
+      }
       s.rig.move(s.motion);
       // Their steps are heard when the drawn foot comes down.
       const { state } = s.motion;

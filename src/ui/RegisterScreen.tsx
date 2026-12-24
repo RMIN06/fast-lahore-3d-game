@@ -9,6 +9,7 @@ import {
   OUTFIT_COLORS,
   SKIN_TONES,
   rollNumberWarning,
+  SAMPLE_ROLL_NUMBER,
 } from '../systems/save';
 import type { Avatar } from '../systems/save';
 import { playerConfigFor } from '../systems/player-controller';
@@ -64,7 +65,7 @@ export function RegisterScreen() {
               <input
                 value={rollNumber}
                 onChange={(e) => setRollNumber(e.target.value)}
-                placeholder="23L-1234"
+                placeholder={SAMPLE_ROLL_NUMBER}
                 required
                 aria-describedby="roll-warning"
               />
@@ -185,7 +186,7 @@ export function RegisterScreen() {
           <div className="student-card" aria-hidden>
             <b>{displayName.trim() || 'Your name'}</b>
             <span className="student-card__roll">
-              {rollNumber.trim() || '23L-1234'}
+              {rollNumber.trim() || SAMPLE_ROLL_NUMBER}
             </span>
             <span>{department ?? 'Your department'}</span>
           </div>

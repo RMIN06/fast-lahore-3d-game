@@ -3,6 +3,7 @@ import { level } from './audio-dsp';
 import type { Buf } from './audio-dsp';
 import { STEP_LEVEL } from './audio-library';
 import sheet from './footstep-sheet.json';
+import { loadFile } from './packed';
 
 // The recorded footsteps (CC0, docs/ASSET_LICENSES.md): one small file with all
 // takes behind each other, one per cell, made by scripts/build-footsteps.py.
@@ -59,9 +60,7 @@ export function cutTakes(
 export async function loadFootsteps(
   ctx: BaseAudioContext,
 ): Promise<Map<string, AudioBuffer[]>> {
-  const response = await fetch(`${import.meta.env.BASE_URL}${sheet.file}`);
-  if (!response.ok) throw new Error(`${sheet.file}: ${response.status}`);
-  const file = await ctx.decodeAudioData(await response.arrayBuffer());
+  const file = await ctx.decodeAudioData(await loadFile(sheet.file));
   const rate = file.sampleRate;
   const takes = cutTakes(
     file.getChannelData(0),

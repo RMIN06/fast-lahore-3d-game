@@ -16,7 +16,7 @@ import {
   loadFurniture,
 } from '../realism/furniture';
 import type { DoorSpot, Viewpoint } from '../realism/furniture';
-import { halls } from '../realism/rooms-doors';
+import { glassDoors, halls } from '../realism/rooms-doors';
 import { CharacterRig } from '../world/character-mesh';
 import { loadedCampus } from '../world/campus';
 import { markerGeometry } from '../world/fixture-meshes';
@@ -51,7 +51,7 @@ function makeFields(gl: Parameters<typeof roomLight>[0]) {
   const { campus } = loadedCampus;
   const layouts = interiorLayouts(campus);
   const light = roomLight(gl);
-  const indoor = furnitureMaterials(light.texture);
+  const indoor = furnitureMaterials(light.texture, halls.light);
   indoor.list.forEach((m) => (m.envMapIntensity = ROOM_LIGHT));
   const outdoor = furnitureMaterials();
   const { fixtures } = taskData();
@@ -68,7 +68,13 @@ function makeFields(gl: Parameters<typeof roomLight>[0]) {
     indoor,
     outdoor,
   );
-  const doorways = new DoorField(doors, DOOR_WIDTH, DOOR_LEAF_HEIGHT, indoor);
+  const doorways = new DoorField(
+    doors,
+    DOOR_WIDTH,
+    DOOR_LEAF_HEIGHT,
+    indoor,
+    glassDoors(layouts),
+  );
   return {
     furniture,
     doorways,

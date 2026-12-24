@@ -1,5 +1,6 @@
 import { mixClip } from './people-clips';
 import type { Clip, ClipName, ClipSet, PoseBuffer } from './people-clips';
+import { isUpright, maySit, prayerFrame, waitingFrame } from './people-prayer';
 import type { AnimState } from '../systems/character';
 
 // Which clip plays when, with smooth cross-fades. Gaits advance by the distance
@@ -7,7 +8,7 @@ import type { AnimState } from '../systems/character';
 // nothing is allocated after construction.
 
 /** What someone does while standing or sitting still. */
-export type Activity = 'none' | 'talk' | 'phone';
+export type Activity = 'none' | 'talk' | 'phone' | 'pray';
 
 export interface MotionInput {
   state: AnimState;
@@ -17,9 +18,12 @@ export interface MotionInput {
   activity?: Activity;
   /** Turning on the spot (rad/s). */
   turning?: number;
+  /** Praying: seconds since the group began, and how long it prays. */
+  prayed?: number;
+  prayer?: number;
 }
 
-const FADE: Partial<Record<ClipName, number>> = {
+const FADE: Partial<Record<Clip['name'], number>> = {
   JumpAir: 0.12,
   JumpLand: 0.08,
   Kick: 0.08,
@@ -30,7 +34,12 @@ const FADE: Partial<Record<ClipName, number>> = {
   Phone: 0.6,
   Talk: 0.5,
   SitTalk: 0.5,
+  Pray: 1.2,
 };
+/** Folded hands come down slowly, also at the first step (s). */
+const FADE_PRAYED = 0.6;
+/** The clock of a prayer may differ this much from the real one before it counts as changed (s). */
+const PRAYER_JUMP = 1.5;
 const IDLES: readonly ClipName[] = ['Idle', 'IdleShift', 'Idle', 'IdleLook'];
 const LAYERS = 4;
 /** Where a gait starts from standing: legs passing each other. */
@@ -63,6 +72,11 @@ export class PersonMotion {
   private idle: number;
   private started = false;
   private air = 0;
+  /** In step with the group; someone late waits, standing, for its next round. */
+  private joined = false;
+  private prayed = 0;
+  /** Seconds since someone early sat down on the mat; nothing while standing. */
+  private rested: number | undefined;
 
   constructor(
     private readonly set: ClipSet,
@@ -70,6 +84,8 @@ export class PersonMotion {
     private readonly scale: number,
     /** 0..1, so that a crowd does not breathe in step. */
     private readonly seed: number,
+    /** The prayer of this body; people without one just stand. */
+    private readonly prayer?: () => Clip,
   ) {
     this.idle = Math.floor(seed * 97) % IDLES.length;
     const clip = set.clips[IDLES[this.idle]!];
@@ -83,13 +99,19 @@ export class PersonMotion {
   }
 
   /** Name of the clip on top (for the dev page and tests). */
-  get clip(): ClipName {
+  get clip(): Clip['name'] {
     return this.layers[this.count - 1]!.clip.name;
   }
 
   private play(name: ClipName, gait = false, time = 0): void {
     const top = this.layers[this.count - 1]!;
     if (gait ? top.gait : top.clip.name === name && !top.gait) return;
+    this.show(this.set.clips[name], gait, time);
+  }
+
+  /** Fade over to a clip. */
+  private show(clip: Clip, gait: boolean, time: number): void {
+    const after = this.clip;
     if (this.count === LAYERS) {
       const first = this.layers[0]!;
       for (let i = 1; i < LAYERS; i += 1) this.layers[i - 1] = this.layers[i]!;
@@ -98,12 +120,40 @@ export class PersonMotion {
       this.count -= 1;
     }
     const layer = this.layers[this.count]!;
-    layer.clip = this.set.clips[name];
+    layer.clip = clip;
     layer.gait = gait;
     layer.time = time;
     layer.weight = 0;
-    layer.fade = gait ? 0.22 : (FADE[name] ?? 0.32);
+    layer.fade = gait ? 0.22 : (FADE[clip.name] ?? 0.32);
+    if (after === 'Pray') layer.fade = Math.max(layer.fade, FADE_PRAYED);
     this.count += 1;
+  }
+
+  /** Follow the group's prayer; false for someone who cannot. */
+  private pray(input: MotionInput): boolean {
+    const clip = this.prayer?.();
+    if (!clip) return false;
+    // Nobody moves at exactly the same moment as the others.
+    const prayed = (input.prayed ?? 0) - this.seed * 0.5;
+    let frame = prayerFrame(prayed, input.prayer ?? 0);
+    const jumped = Math.abs(prayed - this.prayed - input.dt) > PRAYER_JUMP;
+    this.prayed = prayed;
+    const on = this.clip === 'Pray';
+    if (!on || (jumped && this.joined)) {
+      this.joined = !this.started || isUpright(frame);
+      this.show(clip, false, 0);
+    } else if (isUpright(frame)) this.joined = true;
+    if (prayed < 0) {
+      // Already sitting when first seen, or down once the hands are folded.
+      if (!on)
+        this.rested = maySit(-prayed) ? (this.started ? -1.2 : 60) : undefined;
+      if (this.rested !== undefined) {
+        this.rested += input.dt;
+        frame = waitingFrame(this.rested, -prayed);
+      }
+    } else this.rested = undefined;
+    this.layers[this.count - 1]!.time = this.joined ? frame : 0;
+    return true;
   }
 
   /** Restarts a one-shot even if it is already on top. */
@@ -164,6 +214,7 @@ export class PersonMotion {
       this.play('Turn');
       return;
     }
+    if (input.activity === 'pray' && this.pray(input)) return;
     // Finish a step before the feet come to rest again.
     if (name === 'Turn' && top.time % (top.clip.duration / 2) > 0.12) return;
     if (input.activity === 'talk') {
@@ -174,7 +225,7 @@ export class PersonMotion {
       this.play('Phone', false, this.seed * 8);
       return;
     }
-    const idling = IDLES.includes(name);
+    const idling = name !== 'Pray' && IDLES.includes(name);
     if (!idling) this.play(IDLES[this.idle]!, false, this.seed * 7);
     else if (top.time >= top.clip.duration) {
       top.time -= top.clip.duration;
@@ -210,7 +261,8 @@ export class PersonMotion {
     this.phone = 0;
     for (let i = 0; i < this.count; i += 1) {
       const layer = this.layers[i]!;
-      layer.time += dt;
+      // A prayer follows the clock of its group, not its own.
+      if (layer.clip.name !== 'Pray') layer.time += dt;
       if (i > 0 || layer.weight < 1)
         layer.weight = Math.min(1, layer.weight + dt / layer.fade);
       if (layer.weight >= 1) lowest = i;

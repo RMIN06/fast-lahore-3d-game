@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { PLANT_KINDS } from './manifest';
+import { pointInPolygon } from '../systems/campus-geometry';
+import { PLANT_KINDS, type Manifest } from './manifest';
 import { Mesher } from './plants-build';
 import { grassRadius, lawnSquare } from './plants-grass';
 import { SPECIES } from './plants-kinds';
@@ -115,11 +117,46 @@ describe('species', () => {
     expect(h('column')).toBeLessThan(1.9);
     expect(h('hedge')).toBeLessThan(1.45);
     expect(h('redhedge')).toBeLessThan(1.15);
+    expect(h('foxtail')).toBeGreaterThan(6.8);
+    expect(h('foxtail')).toBeLessThan(8);
   });
   it('keeps far hedges and middle trees cheap', () => {
     expect(tris(build('hedge', 1))).toBeLessThanOrEqual(10);
     for (const k of ['shade', 'mango', 'pine', 'eucalyptus'] as const)
       expect(tris(build(k, 1))).toBeLessThan(1700);
+  });
+  it('draws a foxtail palm with no more triangles than a royal palm', () => {
+    for (const lod of [0, 1])
+      expect(tris(build('foxtail', lod))).toBeLessThanOrEqual(
+        tris(build('palm', lod)),
+      );
+  });
+});
+
+describe('foxtail palms', () => {
+  const south = JSON.parse(
+      readFileSync('public/world/south.json', 'utf8'),
+    ) as Manifest,
+    palms = south.plants.filter((p) => p.kind === 'foxtail');
+
+  it('stand on the lawn beside F Block', () => {
+    expect(palms.length).toBeGreaterThan(0);
+    for (const p of palms) {
+      expect(p.y).toBe(0.17);
+      expect(
+        south.lawns.some((l) => pointInPolygon([p.x, p.z], l)),
+        `${p.x},${p.z}`,
+      ).toBe(true);
+    }
+  });
+  it('stand clear of benches, lanterns, shrubs and other trunks', () => {
+    for (const p of palms)
+      for (const o of [...south.solids, ...south.plants])
+        if (o !== p)
+          expect(
+            Math.hypot(o.x - p.x, o.z - p.z),
+            `${p.x},${p.z} / ${o.x},${o.z}`,
+          ).toBeGreaterThan(1.1);
   });
 });
 

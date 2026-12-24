@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { breathe } from '../systems/slices';
 import { PLANT_KINDS, type PlantKind, type PlantSpot } from './manifest';
 import { Mesher } from './plants-build';
 import { SPECIES, type Species } from './plants-kinds';
@@ -38,6 +39,14 @@ export interface PlantField {
   setDetail: (detail: number) => void;
   /** Resolves when the leaf textures are in and the plants show. */
   ready: Promise<void>;
+  /**
+   * Draws the pictures of the far plants beforehand; else the first frame does.
+   * `build` gets the shaders for that ready.
+   */
+  picture?: (
+    renderer: THREE.WebGLRenderer,
+    build: (samples: THREE.Object3D) => Promise<void>,
+  ) => Promise<void>;
   dispose: () => void;
 }
 
@@ -51,6 +60,8 @@ interface Model {
   low: number;
 }
 
+/** Start of the dice for size, turn and model of every plant. */
+const DICE = 4242;
 const models = new Map<string, Model>();
 /** Models are the same for every game, so they are built once. */
 function modelOf(kind: PlantKind, variant: number): Model {
@@ -82,6 +93,22 @@ function modelOf(kind: PlantKind, variant: number): Model {
     };
   models.set(key, model);
   return model;
+}
+
+/** Which of its kind's models each plant gets, from the dice that also place it. */
+const variantsOf = (list: PlantSpot[], rnd: () => number): number[] =>
+  list.map((s) => Math.floor(rnd() * SPECIES[s.kind].variants));
+
+/** Builds the models `makePlants` needs beforehand, with pauses for the page. */
+export async function growModels(spots: PlantSpot[]): Promise<void> {
+  leafSheets(); // on their way meanwhile
+  const list = spots.filter((s) => SPECIES[s.kind]),
+    variants = variantsOf(list, seeded(DICE));
+  for (let i = 0; i < list.length; i++) {
+    if (models.has(`${list[i]!.kind}-${variants[i]}`)) continue;
+    modelOf(list[i]!.kind, variants[i]!);
+    await breathe();
+  }
 }
 
 const ATLAS = 2048;
@@ -315,7 +342,7 @@ export function makePlants(
   const group = new THREE.Group(),
     list = spots.filter((s) => SPECIES[s.kind]),
     n = list.length,
-    rnd = seeded(4242);
+    rnd = seeded(DICE);
   group.name = 'plants';
   group.visible = false;
   const material = plantMaterial(),
@@ -325,8 +352,9 @@ export function makePlants(
   const used: Model[] = [],
     indexOf = new Map<string, number>(),
     which = new Uint16Array(n);
+  const variants = variantsOf(list, rnd);
   list.forEach((s, i) => {
-    const v = Math.floor(rnd() * SPECIES[s.kind].variants),
+    const v = variants[i]!,
       key = `${s.kind}-${v}`;
     if (!indexOf.has(key)) {
       indexOf.set(key, used.length);
@@ -371,7 +399,8 @@ export function makePlants(
     o.matrix.toArray(matrix, i * 16);
     const light = 0.86 + 0.26 * rnd(),
       warm = k.module ? 0 : rnd() * 0.14 - 0.05,
-      t = [light * (1 + warm), light, light * (1 - warm)] as const;
+      [r, g, b] = s.c ?? [1, 1, 1],
+      t = [light * (1 + warm) * r, light * g, light * (1 - warm) * b] as const;
     if (k.module) t.forEach((v, j) => (color[i * 3 + j] = 0.5 + 0.5 * v));
     else color.set(t, i * 3);
     place.set([s.x, s.z, m.half * size, 0], i * 4);
@@ -569,6 +598,21 @@ export function makePlants(
     update,
     setDetail,
     ready,
+    picture: async (renderer, build) => {
+      await ready;
+      const draw = bakeMaterial(),
+        shrink = shrinkMaterial(new THREE.Texture()),
+        shape = new THREE.BufferGeometry();
+      await build(
+        new THREE.Group().add(
+          new THREE.Mesh(shape, draw),
+          new THREE.Mesh(shape, shrink),
+        ),
+      );
+      atlas.value ??= bake(renderer, pictured, packed.places, height);
+      draw.dispose(); // `bake` has its own, with the same shaders
+      shrink.dispose();
+    },
     dispose: () => {
       for (const b of batches) b.mesh.dispose();
       block.dispose();

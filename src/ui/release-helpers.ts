@@ -57,3 +57,35 @@ export function webglAvailable(): boolean {
     return false;
   }
 }
+
+/** The first pictures of a new place come in jerks: they stay behind the loading screen. */
+const SMOOTH_FRAMES = 4,
+  /** A slow computer never gets much faster than this. */
+  SMOOTH_MS = 90,
+  /** The rooms and people close by join within this time. */
+  AT_LEAST_MS = 450,
+  AT_MOST_MS = 2500,
+  /** A stop this long is work that belongs behind the loading screen: it is not counted ... */
+  STOP_MS = 400,
+  /** ... up to here, for a computer on which every frame takes that long. */
+  STOPS_AT_MOST_MS = 12_000;
+
+/**
+ * Tells frame by frame whether the picture has come to rest, `from` this moment on.
+ * @example const calm = settling(performance.now()); // calm(now) in every frame
+ */
+export function settling(from: number): (now: number) => boolean {
+  let last = from,
+    smooth = 0,
+    stops = 0;
+  return (now) => {
+    const took = now - last;
+    last = now;
+    smooth = took < SMOOTH_MS ? smooth + 1 : 0;
+    if (took > STOP_MS) stops = Math.min(STOPS_AT_MOST_MS, stops + took);
+    const waited = now - from;
+    return smooth >= SMOOTH_FRAMES
+      ? waited > AT_LEAST_MS
+      : waited - stops > AT_MOST_MS;
+  };
+}
