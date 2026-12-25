@@ -3,6 +3,15 @@ import { matchesRoom } from '../../minigames/data';
 import { yawTo } from '../../minigames/kit';
 import { MINIGAMES } from '../../minigames/registry';
 import type { MiniGameId } from '../../minigames/schema';
+import type {
+  RepairMode,
+  RepairSession,
+} from '../../minigames/bikerepair/game';
+import type { RushMode, RushSession } from '../../minigames/chairush/game';
+import type {
+  ParkingMode,
+  ParkingSession,
+} from '../../minigames/parkingpuzzle/game';
 import type { StreetSession } from '../../minigames/streetcricket/game';
 import type { MiniGameContext, Session } from '../../minigames/types';
 import { minigameData } from '../../state/minigame-store';
@@ -164,6 +173,43 @@ const GAMES: Partial<Record<MiniGameId, EachGame>> = {
     },
     unit: 'points',
     limit: 660,
+  },
+  parkingpuzzle: {
+    open: async (ctx, mode) => {
+      const game = await import('../../minigames/parkingpuzzle/game');
+      return new game.ParkingSession(ctx, mode as ParkingMode);
+    },
+    // One yard after the other until the time is over.
+    points: (s) => (s as ParkingSession).solved.size,
+    unit: 'yards',
+    hides: true,
+  },
+  bikerepair: {
+    open: async (ctx, mode) => {
+      const game = await import('../../minigames/bikerepair/game');
+      return new game.RepairSession(ctx, mode as RepairMode);
+    },
+    points: (s) => {
+      const { round, phase } = s as RepairSession;
+      const runs = phase === 'runs' || phase === 'end' ? 1 : 0;
+      return s.result()?.score.repaired ?? round + runs;
+    },
+    unit: 'bikes',
+    hides: true,
+    limit: 420,
+  },
+  chairush: {
+    open: async (ctx, mode) => {
+      const game = await import('../../minigames/chairush/game');
+      const rush = new game.RushSession(ctx, mode as RushMode);
+      // One day for all: nobody goes on to the next, or tries again.
+      return watched(rush, () => {
+        if (rush.phase === 'evening') rush.phase = 'done';
+      });
+    },
+    points: (s) => (s as RushSession).counter.income,
+    unit: 'rupees',
+    hides: true,
   },
   streetcricket: {
     open: async (ctx) => {

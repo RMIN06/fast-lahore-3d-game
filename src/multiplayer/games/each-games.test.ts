@@ -437,3 +437,114 @@ describe('round the campus', () => {
     expect(table[1]).toMatch(/^1\. You: \d+ points$/);
   });
 });
+
+describe('in the bike yard and at the cafe', () => {
+  test('parkingpuzzle: the same yard, and every free bike counts', async () => {
+    const m = friends('parkingpuzzle', 'first');
+    await m.open();
+    type Yard = {
+      phase: string;
+      solved: Map<number, number>;
+      game: { puzzle: unknown; at: number[]; hint(): Hint | undefined };
+      push(k: number, by: number): boolean;
+    };
+    type Hint = { vehicle: number; to: number };
+    expect(inside<Yard>(m.b).game.puzzle).toEqual(
+      inside<Yard>(m.a).game.puzzle,
+    );
+    const { seconds, table } = await m.end((f) => {
+      const g = inside<Yard>(f);
+      if (g.solved.size >= (f === m.a ? 3 : 1)) return;
+      if (g.phase === 'won') return f.press('Digit1');
+      if (g.phase !== 'play') return;
+      const h = g.game.hint()!;
+      g.push(h.vehicle, Math.sign(h.to - g.game.at[h.vehicle]!));
+    });
+    expect(seconds).toBeLessThan(310);
+    expect(table).toEqual([
+      'Everybody:',
+      '1. You: 3 yards',
+      '2. Friend: 1 yards',
+    ]);
+  });
+
+  test.each(['friends', 'mystery'])(
+    'bikerepair %s: the same bikes in the same order',
+    async (mode) => {
+      const m = friends('bikerepair', mode);
+      await m.open();
+      type Repair = {
+        phase: string;
+        round: number;
+        job: { faults: unknown };
+        bike: { hint(): { part: string } };
+        press(part: string): void;
+      };
+      const jobs = m.all.map(() => new Map<number, unknown>());
+      const { table } = await m.end((f, t) => {
+        const g = inside<Repair>(f);
+        jobs[m.all.indexOf(f)]!.set(g.round, g.job.faults);
+        if (f === m.b) f.ctx.random();
+        const enough = g.round === (f === m.a ? 2 : 1);
+        if (g.phase === 'story') f.press('Digit1');
+        // One goes home after three bikes; the other one stops at the second.
+        else if (g.phase === 'end') f.press(enough ? 'Digit2' : 'Digit1');
+        else if (g.phase === 'work' && !(f === m.b && enough))
+          if (Math.round(t * 10) % 17 === 0) g.press(g.bike.hint().part);
+      });
+      expect(jobs[1]!.get(1)).toEqual(jobs[0]!.get(1));
+      expect(table).toEqual([
+        'Everybody:',
+        '1. You: 3 bikes',
+        '2. Friend: 1 bikes',
+      ]);
+    },
+  );
+
+  test('chairush: the same first guests, one day, and the money counts', async () => {
+    const m = friends('chairush', 'friday');
+    await m.open();
+    type Rush = {
+      phase: string;
+      counter: {
+        customers: {
+          guest: { id: string };
+          order: unknown;
+          place: number;
+          state: string;
+          given: boolean[];
+          due: number;
+          back: number;
+        }[];
+        shelf: unknown[];
+        paying?: { due: number; back: number };
+      };
+      use(id: string): void;
+    };
+    const guests = m.all.map(() => new Map<string, unknown>());
+    const { seconds, table } = await m.end((f) => {
+      const g = inside<Rush>(f);
+      if (g.phase === 'morning') return f.press('Digit1');
+      const { counter } = g;
+      const mine = guests[m.all.indexOf(f)]!;
+      for (const c of counter.customers)
+        if (!mine.has(c.guest.id)) mine.set(c.guest.id, [...(c.order as [])]);
+      if (f === m.b) return;
+      // One has everything ready; the other one never serves.
+      const { paying } = counter;
+      if (paying) {
+        const due = paying.due - paying.back;
+        return g.use(`cash${[100, 50, 20, 10].find((v) => v <= due)!}`);
+      }
+      const c = counter.customers.find((x) => x.state === 'waiting');
+      if (!c) return;
+      (c.order as unknown[]).forEach((food, i) => (counter.shelf[i] = food));
+      g.use(`place${c.place}`);
+    });
+    const first = guests.map((g) => [...g][0]);
+    expect(first[1]).toEqual(first[0]);
+    expect(seconds).toBeLessThan(300);
+    expect(m.a.points).toBeGreaterThan(200);
+    expect(table[2]).toBe('2. Friend: 0 rupees');
+  });
+});
