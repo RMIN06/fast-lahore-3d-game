@@ -248,7 +248,7 @@ export function RealWorld({ visible }: { visible: boolean }) {
   useFrame((_, delta) => {
     time.value += Math.min(delta, 0.05);
     if (!world || !visible) return;
-    world.update(camera);
+    world.update(camera, Boolean(inside));
     const { gatesOpen } = useClockStore.getState();
     for (const gate of world.gates)
       swingGate(gate, Boolean(gatesOpen[gate.id]), delta);

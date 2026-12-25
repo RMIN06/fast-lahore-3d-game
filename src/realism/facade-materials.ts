@@ -12,6 +12,7 @@ import { powered } from './power';
  *    height / 4; UV in metres from the middle of the sill (v arrives as 1 - height, as in every .glb)
  *  - `door`: door leaves. Vertex colour = (width / 4, height / 4, 0 glass or 1 wood), UV in metres
  *  - `doorway`: dark box behind an open door. Hide it while that block's interior is shown.
+ *  - `doorway_up`: the same upstairs, at a terrace. Hide it for somebody on that terrace or inside.
  *  - `dome_stone`: cream stone slabs. UV in metres
  * Block F only:
  *  - `brick_f`: its brick portal, data as in `block_brick`; brighter orange-red, paler joints, few dark bricks
@@ -401,6 +402,7 @@ export function facadeMaterial(
       return m;
     }
     case 'doorway':
+    case 'doorway_up':
       return new THREE.MeshStandardMaterial({
         name,
         color: 0x14110e,

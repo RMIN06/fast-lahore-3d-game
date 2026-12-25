@@ -9,6 +9,10 @@ import {
   slopeBox,
 } from './grand-stair';
 import type { GrandStair, GrandStairSpec } from './grand-stair';
+import { curvedStair, curveSlopes, onCurve } from './curved-stair';
+import type { CurvedStair, CurvedStairSpec } from './curved-stair';
+import { terraceColliders, terraceOf } from './terrace';
+import type { Terrace, TerraceSpec } from './terrace';
 
 // M7 interior generator (ARCHITECTURE §4): per floor, a corridor spine with
 // rooms on its sides, an entrance hall with a stair shaft linking all floors,
@@ -168,6 +172,10 @@ export interface InteriorLayout {
   boards: (Wall & { floorId: string })[];
   /** Stair and gallery of a two-storey entrance hall, if the block has one. */
   grand?: GrandStair;
+  /** Curved stair in an opening of the hall, if the block has one. */
+  curve?: CurvedStair;
+  /** Open terraces of the upper floors, each with the passage that leads out to it. */
+  terraces: (Terrace & { passage: Rect })[];
   /** Outdoor steps up to a raised door (empty when the door is at ground level). */
   steps: Slab[];
   /** Everything here is generated: layout confidence is placeholder. */
@@ -517,7 +525,9 @@ const slots = (a: number, b: number, n: number, shares: number[] = []) => {
  * with id `main` decides where the hall lies, unless `hallAt` names another place. `atriums` names floors whose hall opens to the floor below (rails all round);
  * `1/stairs` opens floor 1 only on the side of the stairs.
  * `stair` gives a block a two-storey hall with a stair up to a gallery; a first floor
- * level with that gallery opens onto it with its corridor.
+ * level with that gallery opens onto it with its corridor. `terrace` lets the hall of
+ * some upper floors open onto a terrace in the facade. `curve` puts a curved stair into
+ * the first opening of the floor above it.
  *
  * @example
  * const layout = generateInterior(building, campus.meta.defaults, 0.45);
@@ -530,6 +540,8 @@ export function generateInterior(
   atriums: readonly string[] = [],
   structure?: HallStructure,
   stair?: GrandStairSpec,
+  terrace?: TerraceSpec,
+  curve?: CurvedStairSpec,
 ): InteriorLayout {
   const footprint = building.footprint;
   if (!footprint) throw new Error(`${building.id} has no footprint`);
@@ -591,6 +603,7 @@ export function generateInterior(
   const floors: FloorLayout[] = [];
   const voids: InteriorLayout['voids'] = [];
   const boards: InteriorLayout['boards'] = [];
+  let curved: CurvedStair | undefined;
   const grand = stair && grandStair(stair, hall, lowest.base);
   const upstairs = stack[1];
   if (
@@ -661,8 +674,26 @@ export function generateInterior(
     entrances.push(other);
   }
 
+  const terraces = stack
+    .filter((s) => terrace?.floors.includes(s.floorId))
+    .map((s): InteriorLayout['terraces'][number] => {
+      const made = terraceOf(terrace!, footprint, s.floorId, s.base);
+      const [u, v] = toLocal(frame, made.position),
+        half = ENTRY_WIDTH / 2;
+      // Only from the end of the hall that looks at that facade.
+      if (u < interior.u1 || hall.u1 < interior.u1 - 0.01)
+        throw new Error(
+          `${building.id}: the terrace of floor ${s.floorId} does not meet the hall`,
+        );
+      return {
+        ...made,
+        passage: { u0: interior.u1, u1: u, v0: v - half, v1: v + half },
+      };
+    });
+
   stack.forEach((slab, index) => {
     const floor = building.floors.find((f) => f.id === slab.floorId)!;
+    const way = terraces.find((t) => t.floorId === slab.floorId)?.passage;
     const y0 = slab.base,
       y1 = slab.top - SLAB;
     const isLowest = slab === lowest,
@@ -700,13 +731,22 @@ export function generateInterior(
       (o) => o.u1 - o.u0 >= MIN_VOID && o.v1 - o.v0 >= MIN_VOID,
     )) {
       voids.push({ floorId: slab.floorId, rect });
+      const below = stack[index - 1];
+      const mine =
+        curve && !curved && below?.floorId === curve.floor
+          ? (curved = curvedStair(curve, rect, slab.floorId, below.base, y0))
+          : undefined;
       const rail = (a: [number, number], b: [number, number]) =>
         walls.push(wallSeg(a, b, y0, y0 + RAIL_HEIGHT, 0.12));
       const inside = (x: number, low: number, high: number) =>
         x > low + 0.05 && x < high - 0.05;
       for (const u of [rect.u0, rect.u1])
         if (inside(u, interior.u0, interior.u1))
-          rail([u, rect.v0], [u, rect.v1]);
+          // The stair arrives through a gap in the rail.
+          rail(
+            [u, mine && u === rect.u0 ? mine.arrive : rect.v0],
+            [u, rect.v1],
+          );
       for (const v of [rect.v0, rect.v1])
         if (inside(v, interior.v0, interior.v1))
           rail([rect.u0, v], [rect.u1, v]);
@@ -730,7 +770,9 @@ export function generateInterior(
     // Perimeter walls (opening into the vestibules on the ground floor).
     const doorways = (side: 'u0' | 'u1' | 'v0' | 'v1'): [number, number][] =>
       slab.level !== 0
-        ? []
+        ? way && side === 'u1'
+          ? [[way.v0, way.v1]]
+          : []
         : entrances.flatMap(({ vestibule: v, through }): [number, number][] => {
             if (through)
               return (side === 'v0' && v.v0 < interior.v0) ||
@@ -812,6 +854,19 @@ export function generateInterior(
           thickness: SLAB,
         });
       }
+
+    if (way) {
+      for (const v of [way.v0, way.v1])
+        walls.push(wallSeg([way.u0, v], [way.u1, v], y0, y1));
+      slabs.push(
+        { rect: way, top: slab.base, thickness: SLAB },
+        {
+          rect: way,
+          top: slab.base + ENTRY_HEIGHT + SLAB,
+          thickness: SLAB,
+        },
+      );
+    }
 
     // Shaft rails: along the hall side always; across the near end on the top
     // floor (drop) and across the far end on the lowest floor (low headroom).
@@ -1299,6 +1354,10 @@ export function generateInterior(
     slabs.push(...parts.slabs);
     walls.push(...parts.walls);
   }
+  if (curve && !curved)
+    throw new Error(
+      `${building.id}: no opening over floor ${curve.floor} for the curved stair`,
+    );
   const steps = entrances.flatMap((e) => outdoorSteps(e, ground));
   const { columns, screens } = hallStructure(
     structure,
@@ -1343,6 +1402,8 @@ export function generateInterior(
     screens,
     boards,
     ...(grand ? { grand } : {}),
+    ...(curved ? { curve: curved } : {}),
+    terraces,
     steps,
     layoutConfidence: 'placeholder',
   };
@@ -1468,21 +1529,23 @@ export function floorAt(layout: InteriorLayout, y: number): FloorLayout {
 
 /** Whether feet at local (u, v) and height y are on a stair of this building. */
 export const onStairs = (
-  layout: Pick<InteriorLayout, 'shaft' | 'grand'>,
+  layout: Pick<InteriorLayout, 'shaft' | 'grand' | 'curve'>,
   u: number,
   v: number,
   y: number,
 ): boolean =>
   layout.grand
     ? onGrandStair(layout.grand, u, v, y)
-    : inRect(layout.shaft, u, v);
+    : inRect(layout.shaft, u, v) ||
+      Boolean(layout.curve && onCurve(layout.curve, u, v, y));
 
 /** True when a world point is inside the interior (or vestibule) of the building. */
 export function insideInterior(layout: InteriorLayout, point: Vec2): boolean {
   const [u, v] = toLocal(layout.frame, point);
   return (
     inRect(layout.interior, u, v) ||
-    layout.doors.some((d) => inRect(d.vestibule, u, v, 0.05))
+    layout.doors.some((d) => inRect(d.vestibule, u, v, 0.05)) ||
+    layout.terraces.some((t) => inRect(t.passage, u, v, 0.05))
   );
 }
 
@@ -1592,6 +1655,16 @@ export function interiorColliders(layout: InteriorLayout): StaticCollider[] {
       ),
     );
   });
+  if (layout.curve)
+    curveSlopes(layout.curve).forEach((s, i) =>
+      out.push(
+        slopeBox(s, `interior:${layout.buildingId}:curve:${i}`, (u, v) =>
+          toWorld(f, u, v),
+        ),
+      ),
+    );
+  for (const t of layout.terraces)
+    out.push(...terraceColliders(t, layout.buildingId));
   if (layout.grand)
     grandStairSlopes(layout.grand).forEach((s, i) =>
       out.push(
@@ -1624,13 +1697,16 @@ export function campusPhysicsInput(
   const doors = Object.fromEntries(
     layouts.map((l) => [
       l.buildingId,
-      l.doors.map((d) => ({
-        edge: d.edge,
-        center: d.position,
-        width: d.width,
-        height: d.height,
-        ...(l.ground ? { bottom: l.ground } : {}),
-      })),
+      [
+        ...l.doors.map((d) => ({
+          edge: d.edge,
+          center: d.position,
+          width: d.width,
+          height: d.height,
+          ...(l.ground ? { bottom: l.ground } : {}),
+        })),
+        ...l.terraces.map((t) => t.opening),
+      ],
     ]),
   );
   return {

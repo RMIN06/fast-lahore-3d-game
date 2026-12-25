@@ -512,6 +512,20 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
           });
       }
     }
+  // The passage out to a terrace has its door at the far end too.
+  for (const t of layout.terraces) {
+    if (t.floorId !== floor.floorId) continue;
+    const s = add(`terrace:${t.floorId}`, 'vestibule', t.passage, 'core', {})
+      .sides.u1;
+    s.exterior = false;
+    s.openings.push({
+      kind: 'entrance',
+      a: s.from,
+      b: s.to,
+      y0: 0,
+      y1: layout.doors[0]!.height,
+    });
+  }
   return cells;
 }
 

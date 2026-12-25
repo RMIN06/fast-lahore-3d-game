@@ -51,6 +51,8 @@ describe('what shows from inside a block', () => {
       ).toEqual([]);
       for (const d of layout.doors)
         expect(out.map((s) => s.id)).toContain(`entrance:${d.id}`);
+      for (const t of layout.terraces)
+        expect(out.map((s) => s.id)).toContain(`terrace:${t.floorId}`);
     }
   });
 
@@ -86,23 +88,25 @@ describe('what shows from inside a block', () => {
         const [x, z] = toWorld(l.frame, u, v);
         return { x, y, z };
       };
-      // Points just outside each entrance.
-      const street = l.doors.map((d) => {
-        const { u0, u1, v0, v1 } = d.vestibule,
-          [u, v] = toLocal(l.frame, d.position),
+      // Points just outside each entrance, and out on each terrace.
+      const street = [
+        ...l.doors.map((d) => ({ ...d, way: d.vestibule, base: l.ground })),
+        ...l.terraces.map((t) => ({ ...t, way: t.passage })),
+      ].map(({ way: { u0, u1, v0, v1 }, position, base }) => {
+        const [u, v] = toLocal(l.frame, position),
           cu = u - (u0 + u1) / 2,
           cv = v - (v0 + v1) / 2,
           k = 1 + 0.6 / Math.hypot(cu, cv);
-        return [(u0 + u1) / 2 + cu * k, (v0 + v1) / 2 + cv * k] as const;
+        return [(u0 + u1) / 2 + cu * k, (v0 + v1) / 2 + cv * k, base] as const;
       });
       for (let i = 0; i < 1500; i += 1) {
         const eye = place();
         o.look(world(eye));
         expect(o.inside).toBe(true);
         if (!o.outside) shut += 1;
-        for (const [u, v] of street)
+        for (const [u, v, base] of street)
           for (const y of [0.3, 1.2, 2.4])
-            if (!blocked(l, eye, [u, l.ground + y, v])) {
+            if (!blocked(l, eye, [u, base + y, v])) {
               expect(o.outside, `${l.buildingId} ${eye.join()}`).toBe(true);
               // Something on the same line further away shows too.
               const e = world(eye);
@@ -176,6 +180,38 @@ describe('what shows from inside a block', () => {
     };
     expect(see(1)).toBe(true);
     expect(see(-1)).toBe(false);
+  });
+
+  test('the hall of F shows the outside through its terrace door', () => {
+    const o = outlooks.find((x) => x.layout.buildingId === 'F')!,
+      { layout: l } = o;
+    expect(l.terraces).toHaveLength(2);
+    for (const { passage: p, position, base } of l.terraces) {
+      const [x, z] = toWorld(l.frame, p.u0 - 4, (p.v0 + p.v1) / 2);
+      o.look({ x, y: base + 1.6, z });
+      expect(o.outside).toBe(true);
+      // Far out in front of the terrace, and the same distance behind the viewer.
+      for (const [way, shows] of [
+        [30, true],
+        [-30, false],
+      ] as const) {
+        const a = x + (position[0] - x) * way,
+          b = z + (position[1] - z) * way;
+        expect(o.outThere(a - 1, b - 1, a + 1, b + 1)).toBe(shows);
+      }
+    }
+  });
+
+  test('the hall and the gallery of F see each other through the opening of the curved stair', () => {
+    const o = outlooks.find((x) => x.layout.buildingId === 'F')!,
+      { layout: l } = o,
+      { rect: r, y0: base } = l.curve!,
+      [x, z] = toWorld(l.frame, (r.u0 + r.u1) / 2, (r.v0 + r.v1) / 2),
+      up = l.floors.find((f) => f.floorId === l.curve!.toFloor)!.base;
+    o.look({ x, y: base + 1.6, z });
+    expect(o.sees(x, up + 1, z)).toBe(true);
+    o.look({ x, y: up + 1.6, z });
+    expect(o.sees(x, base + 1, z)).toBe(true);
   });
 
   test('from outside nothing is left out', () => {

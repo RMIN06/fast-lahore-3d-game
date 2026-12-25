@@ -9,6 +9,7 @@ import { pointInPolygon } from './campus-geometry';
 import { centroid } from './geometry-utils';
 import type { FloorLayout, InteriorLayout, Rect, RoomLayout } from './interior';
 import { BOARD, hasDoorLeaf, inRect, toLocal, toWorld } from './interior';
+import { curveAt } from './curved-stair';
 import { hash, rng } from './npc';
 
 // M10 fixtures: the things the player can use (seats, PCs, shelves, counters,
@@ -1621,6 +1622,23 @@ const HALL_SWAPS: Record<
   Partial<Record<FurnitureKind, FurnitureKind>> | undefined
 > = { A: { plant_palm_pot: 'plant_palm_drum', bin_blue: 'bin_small' } };
 
+/** Whether a thing would stand in or right before a curved stair of this floor. */
+function onCurveWay(
+  { curve: c }: InteriorLayout,
+  floor: FloorLayout,
+  u: number,
+  v: number,
+  pad: number,
+): boolean {
+  if (!c) return false;
+  if (floor.floorId === c.floorId) {
+    const [fu, fv] = curveAt(c, 0, 0);
+    return inRect(c.rect, u, v, pad) || Math.hypot(u - fu, v - fv) < pad + 1.8;
+  }
+  const [tu, tv] = curveAt(c, c.length, 0);
+  return floor.floorId === c.toFloor && Math.hypot(u - tu, v - tv) < pad + 1.5;
+}
+
 /** Halls and corridors: benches, plants and boards flat against the walls. */
 function passages(
   layout: InteriorLayout,
@@ -1658,6 +1676,10 @@ function passages(
     (corner && inRect(corner, u, v, pad + 1)) ||
     (floor.level === 0 &&
       doors.some((d) => inRect(d.vestibule, u, v, pad + 0.5))) ||
+    onCurveWay(layout, floor, u, v, pad) ||
+    layout.terraces.some(
+      (t) => t.floorId === floor.floorId && inRect(t.passage, u, v, pad + 0.5),
+    ) ||
     layout.voids.some(
       (o) => o.floorId === floor.floorId && inRect(o.rect, u, v, pad + 0.1),
     );

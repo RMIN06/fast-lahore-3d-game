@@ -64,6 +64,8 @@ export function interiorLayouts(campus: Campus): InteriorLayout[] {
         ROOM_STYLES.atriums[id],
         ROOM_STYLES.structures[id],
         grandStairOf(id),
+        ROOM_STYLES.terraces[id],
+        ROOM_STYLES.curves[id],
       );
     });
     cache.set(campus, layouts);

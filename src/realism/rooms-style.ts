@@ -260,6 +260,47 @@ const stair = z.strictObject({
   /** Window styles over the landing and behind the gallery; sill and head count from there. */
   windows: z.strictObject({ landing: z.string(), gallery: z.string() }),
 });
+const place = z.tuple([z.number(), z.number()]);
+/** Open terraces in the facade; the fields are explained in src/systems/terrace.ts. */
+const terrace = z
+  .strictObject({
+    note: z.string(),
+    confidence: z.literal('estimated'),
+    floors: z.array(z.string()).min(1),
+    /** From floor to floor, for the block model (a test compares it with the rooms). */
+    storey: z.number().positive(),
+    edge: z.tuple([place, place]),
+    recess: place,
+    back: z.number().min(0),
+    height: z.number().min(2.4),
+    balcony: z.array(place),
+    out: z.number().min(1),
+    parapet: z.number().min(1),
+    door: z.number(),
+    width: z.number().min(1.4),
+    columns: z.array(z.number()),
+    column: place,
+    pots: z.array(place),
+  })
+  .refine((t) => t.balcony.length === t.floors.length, 'one balcony a floor');
+/** Curved stair in an opening of the hall; the fields are explained in src/systems/curved-stair.ts. */
+const curve = z
+  .strictObject({
+    note: z.string(),
+    confidence: z.literal('estimated'),
+    floor: z.string(),
+    width: z.number().min(1.2),
+    risers: z.number().int().min(8),
+    tread: z.number().min(0.25).max(0.4),
+    radius: z.number().positive(),
+    straight: z.number().min(0),
+    gap: z.number().min(0),
+  })
+  .refine((c) => c.radius > c.width, 'the inner side needs steps too')
+  .refine(
+    (c) => c.risers * c.tread - c.straight < c.radius * 2.4,
+    'the arc turns too far',
+  );
 const schema = z.strictObject({
   note: z.string(),
   confidence: z.literal('placeholder'),
@@ -275,6 +316,8 @@ const schema = z.strictObject({
   pictures: z.record(z.string(), z.array(picture)).default({}),
   prints: z.record(z.string(), prints).default({}),
   stairs: z.record(z.string(), stair).default({}),
+  terraces: z.record(z.string(), terrace).default({}),
+  curves: z.record(z.string(), curve).default({}),
   floors: z.record(z.string(), floorStyle),
   walls: z.record(z.string(), wallStyle),
   lights: z.record(z.string(), lightStyle),

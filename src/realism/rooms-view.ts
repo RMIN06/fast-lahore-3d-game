@@ -23,6 +23,28 @@ interface FloorView {
   model: FloorModel;
   parts: Record<Part, THREE.Group>;
   posts?: THREE.InstancedMesh;
+  /** Floors and ceilings: they face one way only, so from the wrong side nothing of them shows. */
+  flat: { mesh: THREE.Mesh; up: boolean; y: number }[];
+}
+
+/** Whether every corner of a mesh faces up (true) or down (false), and the height it starts to show at. */
+export function flatOf(
+  geometry: THREE.BufferGeometry,
+): { up: boolean; y: number } | undefined {
+  const n = geometry.getAttribute('normal'),
+    p = geometry.getAttribute('position');
+  let low = Infinity,
+    high = -Infinity,
+    up = 0,
+    down = 0;
+  for (let i = 0; i < p.count; i += 1) {
+    if (n.getY(i) > 0.99) up += 1;
+    if (n.getY(i) < -0.99) down += 1;
+    low = Math.min(low, p.getY(i));
+    high = Math.max(high, p.getY(i));
+  }
+  if (up === p.count) return { up: true, y: low };
+  return down === p.count ? { up: false, y: high } : undefined;
 }
 
 /** What of one floor is drawn. */
@@ -61,11 +83,11 @@ export function shownFloors(
       if (near) {
         // Through an atrium the glass fronts of the next floor show as well.
         // So do the rooms beside the gallery of a two-storey hall.
+        // The opening is in the upper one of the two floors.
+        const upper = near === layout.floors[i + 1] ? near : floor;
         const linked =
           Boolean(layout.grand) ||
-          layout.voids.some(
-            (o) => o.floorId === near.floorId || o.floorId === floor.floorId,
-          );
+          layout.voids.some((o) => o.floorId === upper.floorId);
         out.set(near.floorId, {
           core: true,
           rooms: linked && Boolean(near.corridors),
@@ -122,6 +144,7 @@ export class BlockView {
       rooms: new THREE.Group(),
       upper: new THREE.Group(),
     };
+    const flat: FloorView['flat'] = [];
     for (const { part, material, geometry } of model.pieces) {
       const [kind, style] = material.split(':') as [string, string | undefined];
       const mesh = new THREE.Mesh(
@@ -149,8 +172,11 @@ export class BlockView {
       if (kind === 'shade') mesh.renderOrder = 1;
       mesh.matrixAutoUpdate = false;
       parts[part].add(mesh);
+      const side =
+        kind === 'floor' || kind === 'ceiling' ? flatOf(geometry) : undefined;
+      if (side) flat.push({ mesh, ...side });
     }
-    const view: FloorView = { model, parts };
+    const view: FloorView = { model, parts, flat };
     const n = model.balusters.length / 6;
     if (n) {
       this.posts ??= balusterGeometry(blockStyle(this.layout.buildingId).wood);
@@ -202,6 +228,8 @@ export class BlockView {
       view.parts.core.visible = Boolean(s?.core);
       view.parts.rooms.visible = Boolean(s?.rooms);
       view.parts.upper.visible = Boolean(s?.upper);
+      for (const { mesh, up, y } of view.flat)
+        mesh.visible = up ? eye.y > y : eye.y < y;
     }
   }
 

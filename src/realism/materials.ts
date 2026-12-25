@@ -276,6 +276,55 @@ function wireMaterial(
   return m;
 }
 
+/** One plain colour each: colour, roughness, metalness. */
+const FLAT: Record<string, [number, number, number]> = {
+  turf_light: [0x9bb53a, 0.95, 0],
+  turf_dark: [0x4a6b40, 0.95, 0],
+  solar: [0xb9bec2, 0.35, 0.3],
+  blue: [0x1b4fb0, 0.5, 0],
+  maroon: [0x6e2028, 0.6, 0],
+  window: [0x5c4a36, 0.4, 0.45],
+  sign: [0x14145c, 0.35, 0],
+  white: [0xe9e8e2, 0.5, 0],
+  bench: [0x2f6a5e, 0.55, 0],
+  dome: [0xeeece4, 0.6, 0],
+  stone_dark: [0x2e2b28, 0.5, 0],
+  terracotta: [0xb4603f, 0.8, 0],
+  court: [0x1d4a38, 0.5, 0],
+  line: [0xecebe4, 0.6, 0],
+  metal: [0x8c8f92, 0.4, 0.8],
+  rust: [0x7d4a30, 0.8, 0.3],
+  cream: [0xeae2cf, 0.7, 0],
+  canopy: [0x24664f, 0.6, 0],
+  cloth: [0xe4dccb, 0.9, 0],
+  yellow: [0xd9a514, 0.6, 0],
+  galv: [0xb6babc, 0.5, 0.35],
+  pipe_teal: [0x2f8f8a, 0.55, 0.1],
+  net_green: [0x27a552, 0.7, 0],
+  net_orange: [0xd98a3a, 0.8, 0],
+  rubber: [0x17171a, 0.85, 0],
+  asphalt: [0x5a5a5c, 0.95, 0],
+  wood: [0x6e4a32, 0.5, 0],
+  net: [0xe6e6e2, 0.8, 0],
+  line_red: [0xb03c36, 0.6, 0],
+};
+
+/** The material of a plain colour, of black cast iron (lamp posts, gates) and of paint coloured by the mesh itself. */
+export function plainLook(
+  name: string,
+): THREE.MeshStandardMaterial | undefined {
+  if (name === 'paint')
+    return new THREE.MeshStandardMaterial({
+      name,
+      vertexColors: true,
+      roughness: 0.62,
+    });
+  const look = name === 'iron' ? ([0x101011, 0.34, 0.35] as const) : FLAT[name];
+  if (!look) return undefined;
+  const [color, roughness, metalness] = look;
+  return new THREE.MeshStandardMaterial({ name, color, roughness, metalness });
+}
+
 /** `stains`: strength of the large light and dark patches, when it differs from the row in SETS. */
 export function worldMaterial(
   name: string,
@@ -415,20 +464,35 @@ export function worldMaterial(
     patch(m, 'powered', powered);
     return m;
   }
-  // Black cast iron (lamp posts, gates) and plain paint coloured by the mesh itself.
-  if (name === 'iron')
-    return new THREE.MeshStandardMaterial({
-      name,
-      color: 0x101011,
-      roughness: 0.34,
-      metalness: 0.35,
+  if (name === 'plain') {
+    // All plain colours of a part in one mesh (plain.ts): its corners say how rough and metallic.
+    const m = new THREE.MeshStandardMaterial({ name, vertexColors: true });
+    patch(m, 'plain', (s) => {
+      s.vertexShader = s.vertexShader
+        .replace(
+          '#include <common>',
+          '#include <common>\nattribute vec4 surface; varying vec2 vSurface;',
+        )
+        .replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\nvSurface = surface.xy;',
+        );
+      s.fragmentShader = s.fragmentShader
+        .replace(
+          '#include <common>',
+          '#include <common>\nvarying vec2 vSurface;',
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          'float roughnessFactor = vSurface.x;',
+        )
+        .replace(
+          '#include <metalnessmap_fragment>',
+          'float metalnessFactor = vSurface.y;',
+        );
     });
-  if (name === 'paint')
-    return new THREE.MeshStandardMaterial({
-      name,
-      vertexColors: true,
-      roughness: 0.62,
-    });
+    return m;
+  }
   if (name === 'tile_band') {
     // Glazed turquoise tiles with a raised cross-and-diamond pattern.
     const m = new THREE.MeshStandardMaterial({
@@ -469,45 +533,8 @@ export function worldMaterial(
     );
     return m;
   }
-  const flat: Record<string, [number, number, number]> = {
-    turf_light: [0x9bb53a, 0.95, 0],
-    turf_dark: [0x4a6b40, 0.95, 0],
-    solar: [0xb9bec2, 0.35, 0.3],
-    blue: [0x1b4fb0, 0.5, 0],
-    maroon: [0x6e2028, 0.6, 0],
-    window: [0x5c4a36, 0.4, 0.45],
-    sign: [0x14145c, 0.35, 0],
-    white: [0xe9e8e2, 0.5, 0],
-    bench: [0x2f6a5e, 0.55, 0],
-    dome: [0xeeece4, 0.6, 0],
-    stone_dark: [0x2e2b28, 0.5, 0],
-    terracotta: [0xb4603f, 0.8, 0],
-    court: [0x1d4a38, 0.5, 0],
-    line: [0xecebe4, 0.6, 0],
-    metal: [0x8c8f92, 0.4, 0.8],
-    rust: [0x7d4a30, 0.8, 0.3],
-    cream: [0xeae2cf, 0.7, 0],
-    canopy: [0x24664f, 0.6, 0],
-    cloth: [0xe4dccb, 0.9, 0],
-    yellow: [0xd9a514, 0.6, 0],
-    galv: [0xb6babc, 0.5, 0.35],
-    pipe_teal: [0x2f8f8a, 0.55, 0.1],
-    net_green: [0x27a552, 0.7, 0],
-    net_orange: [0xd98a3a, 0.8, 0],
-    rubber: [0x17171a, 0.85, 0],
-    asphalt: [0x5a5a5c, 0.95, 0],
-    wood: [0x6e4a32, 0.5, 0],
-    net: [0xe6e6e2, 0.8, 0],
-    line_red: [0xb03c36, 0.6, 0],
-  };
-  const f = flat[name];
-  if (f)
-    return new THREE.MeshStandardMaterial({
-      name,
-      color: f[0],
-      roughness: f[1],
-      metalness: f[2],
-    });
+  const plain = plainLook(name);
+  if (plain) return plain;
   if (name === 'tile_blue' || name === 'pool_floor') {
     const m = new THREE.MeshStandardMaterial({
       name,

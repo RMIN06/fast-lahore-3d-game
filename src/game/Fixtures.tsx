@@ -220,7 +220,7 @@ export function Fixtures() {
         // Furniture of a hall whose doors are out of sight cannot be seen.
         near.keys = activeInteriors
           .filter((id) => halls.seen.has(id))
-          .map((id) => fields.ground.get(id)!);
+          .map((id) => halls.seen.get(id) || fields.ground.get(id)!);
       }
       const v = view.current;
       v.x = camera.position.x;
