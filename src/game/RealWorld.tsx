@@ -31,7 +31,12 @@ import { loadWorld, PARTS, swingGate } from '../realism/world';
 import type { World } from '../realism/world';
 import { loadFurniture } from '../realism/furniture';
 import { roomSamples } from '../realism/rooms-materials';
-import { openShell, passagesOf, prepareShell } from '../realism/shell';
+import {
+  openShell,
+  passagesOf,
+  prepareShell,
+  shellSample,
+} from '../realism/shell';
 import type { Shape } from '../realism/shell';
 import { loadedCampus } from '../world/campus';
 import { interiorLayouts } from '../world/interiors';
@@ -152,6 +157,7 @@ export function RealWorld({ visible }: { visible: boolean }) {
     const aniso = Math.min(8, gl.capabilities.getMaxAnisotropy());
     // The driver builds the shaders of rooms and people while the campus is on its way.
     const samples = { rooms: roomSamples(aniso), person: personSample() };
+    samples.rooms.add(shellSample());
     for (const sample of Object.values(samples))
       void ask(sample).catch(() => undefined);
     // Pictures of what has come go to the graphics chip while the rest is on its way.

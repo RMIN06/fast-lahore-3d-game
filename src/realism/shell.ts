@@ -1,8 +1,15 @@
-import { Material, Mesh, MeshBasicMaterial, Vector3 } from 'three';
-import type { BufferGeometry, Object3D } from 'three';
+import {
+  BufferGeometry,
+  Material,
+  Mesh,
+  MeshBasicMaterial,
+  Vector3,
+} from 'three';
+import type { Object3D } from 'three';
 import { ofTerrace } from '../systems/terrace';
 import { toLocal } from '../systems/interior';
 import type { InteriorLayout, Rect } from '../systems/interior';
+import { atOnce } from '../systems/slices';
 
 // A block seen from inside: its own walls and roof must not stand in the view, but
 // what is built onto it outside (porches, arcades, winding stairs) belongs to the
@@ -18,6 +25,8 @@ const ghost = new MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 const NO_SHADE = new Set(['steel_f', 'marble', 'door']);
 /** Is not drawn at all. */
 const nothing = new MeshBasicMaterial({ visible: false });
+/** Never drawn: has the shader of the hidden walls built behind the loading screen. */
+export const shellSample = (): Mesh => new Mesh(new BufferGeometry(), ghost);
 
 /** Built on if it reaches this far out of the walls … (m) */
 const OUT = 0.35,
@@ -102,14 +111,21 @@ export function outsideBy(outline: readonly Point[], x: number, z: number) {
   return inside ? -best : best;
 }
 
+/** So many corners are measured in one piece. */
+const PIECE = 1000;
+
 /**
  * Puts the triangles that stand outside first and the others behind them, as two
  * groups (used only with two materials). Returns how many corners stand outside.
  */
-export function splitShell(
+export const splitShell = (mesh: Mesh, shape: Shape): number =>
+  atOnce(splitting(mesh, shape));
+
+/** The same in pieces. Nothing changes before the last one, so somebody may walk in meanwhile. */
+function* splitting(
   mesh: Mesh,
   { layout, outline, passages = [] }: Shape,
-): number {
+): Generator<undefined, number> {
   const geometry = mesh.geometry as BufferGeometry;
   const done = geometry.userData.outside as number | undefined;
   if (done !== undefined) return done;
@@ -125,6 +141,7 @@ export function splitShell(
       /** Which terrace, counted from 1; 0 = none. */
       terrace = new Uint8Array(position.count);
     for (let i = 0; i < position.count; i += 1) {
+      if (i % PIECE === PIECE - 1) yield;
       p.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
       const [u, v] = toLocal(layout.frame, [p.x, p.z]);
       walls[i] = outsideBy(outline, p.x, p.z);
@@ -136,6 +153,8 @@ export function splitShell(
       terrace[i] =
         layout.terraces.findIndex((t) => ofTerrace(t, p.x, p.y, p.z)) + 1;
     }
+    const meanwhile = geometry.userData.outside as number | undefined;
+    if (meanwhile !== undefined) return meanwhile;
     const old = index.array.slice(),
       { length } = old;
     let behind = length;
@@ -192,6 +211,9 @@ function shellOf(block: Object3D): Mesh[] {
   return found;
 }
 
+/** Longest piece of that work beside play (ms). */
+const LONGEST = 6;
+
 /** Splits a block in small steps, so that walking in later costs nothing. */
 export async function prepareShell(
   block: Object3D,
@@ -199,7 +221,13 @@ export async function prepareShell(
   rest: () => Promise<unknown>,
 ): Promise<void> {
   for (const mesh of shellOf(block)) {
-    splitShell(mesh, shape);
+    const work = splitting(mesh, shape);
+    let began = performance.now();
+    while (!work.next().done)
+      if (performance.now() - began > LONGEST) {
+        await rest();
+        began = performance.now();
+      }
     await rest();
   }
 }
