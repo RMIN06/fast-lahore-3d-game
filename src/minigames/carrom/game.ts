@@ -6,7 +6,7 @@ import type { Spot as Stool } from '../board/friends';
 import { TableLight } from '../board/light';
 import { Hands } from '../board/motion';
 import { Puffs, Steam } from '../board/puffs';
-import { keepClear, Rival } from '../board/rival';
+import { keepClear, Rival, sitterOf } from '../board/rival';
 import type { RivalLook } from '../board/rival';
 import { hitLevel, Seat } from '../board/seat';
 import { bringTable, release, tableFor } from '../board/table';
@@ -70,7 +70,7 @@ const RIVAL: Record<Level, RivalLook> = {
   },
 };
 /** Two who play at one computer see each other across the board. */
-const PAIR: readonly RivalLook[] = [
+export const PAIR: readonly RivalLook[] = [
   { id: 'Player 2', body: 'male', shirt: '#2f6f9a', person: 'student_m4' },
   { id: 'Player 1', body: 'male', shirt: '#9a7a2f', person: 'student_m2' },
 ];
@@ -113,23 +113,23 @@ export class CarromSession implements Session {
   /** The stroke being prepared. */
   shot: Shot = { x: 0, angle: 0, power: 0.5 };
   private boards = 0;
-  private slide!: Slide;
-  private readonly hands = new Hands();
+  protected slide!: Slide;
+  protected readonly hands = new Hands();
   private readonly light: TableLight;
-  private readonly set: CarromSet;
+  protected readonly set: CarromSet;
   private readonly table?: THREE.Group;
   private readonly names: [string, string];
-  private thinking?: ReturnType<typeof think>;
-  private planned?: Shot;
-  private wait = 0;
-  private message = '';
-  private grabbed = false;
+  protected thinking?: ReturnType<typeof think>;
+  protected planned?: Shot;
+  protected wait = 0;
+  protected message = '';
+  protected grabbed = false;
   private charge = 0;
   private readonly held = new Set<string>();
   /** What happened in the running stroke. */
-  private fell: number[] = [];
-  private lost = false;
-  private touched = false;
+  protected fell: number[] = [];
+  protected lost = false;
+  protected touched = false;
   private readonly loud = { coin: 0, cushion: 0 };
   private readonly where = new THREE.Vector3();
   private strokes = 0;
@@ -142,13 +142,13 @@ export class CarromSession implements Session {
   private readonly tea?: THREE.Mesh;
   private readonly steam?: Steam;
   private readonly puffs = new Puffs(28, '#efece4', 0.9);
-  private readonly casters: THREE.Mesh[];
+  protected readonly casters: THREE.Mesh[];
   private readonly focus = new THREE.Vector3();
   /** Seconds since the other one flicked. */
-  private flicked = 9;
+  protected flicked = 9;
 
   constructor(
-    private readonly ctx: MiniGameContext,
+    protected readonly ctx: MiniGameContext,
     /** Undefined: two players. */
     private readonly level: Level | undefined,
   ) {
@@ -188,18 +188,8 @@ export class CarromSession implements Session {
     this.chair.root.add(this.set.group, ...(this.table ? [this.table] : []));
     const [x, y, z] = spot.top;
     this.undoCrowd = keepClear(x, y, z);
-    this.rivals = (level ? [RIVAL[level]] : PAIR).map(
-      (look, i) =>
-        new Rival(
-          this.players,
-          look,
-          this.chair.root,
-          {
-            left: [0.17, RAIL + 0.022, -0.415],
-            right: [-0.15, RAIL + 0.02, -0.415],
-          },
-          i ? 1 : -1,
-        ),
+    this.rivals = (level ? [RIVAL[level]] : PAIR).map((look, i) =>
+      this.sit(look, i),
     );
     this.friends = new Friends(
       ctx,
@@ -254,18 +244,32 @@ export class CarromSession implements Session {
     this.chair.reveal((renderer, start) => this.set.draw(renderer, start));
   }
 
+  /** Somebody on a stool: 0 across the table, 1 on the near side. */
+  protected sit(look: RivalLook, i: number) {
+    return new Rival(
+      this.players,
+      sitterOf(this.ctx, look),
+      this.chair.root,
+      {
+        left: [0.17, RAIL + 0.022, -0.415],
+        right: [-0.15, RAIL + 0.02, -0.415],
+      },
+      i ? 1 : -1,
+    );
+  }
+
   /** The turning screen has two sides only when two people play. */
-  private get far() {
+  protected get far() {
     return !this.level && this.board.turn === 1;
   }
-  private get mine() {
+  protected get mine() {
     return !this.level || this.board.turn === 0;
   }
   /** Right on the screen is this way along x. */
   private get right() {
     return this.far ? -1 : 1;
   }
-  private name(s: Side) {
+  protected name(s: Side): string {
     return this.names[s];
   }
 
@@ -292,7 +296,7 @@ export class CarromSession implements Session {
 
   // ------------------------------------------------------------ one turn
 
-  private startTurn(message: string) {
+  protected startTurn(message: string) {
     this.message = message;
     this.fell = [];
     this.lost = this.touched = false;
@@ -309,7 +313,7 @@ export class CarromSession implements Session {
       this.thinking = think(
         this.board,
         this.discs,
-        this.level!,
+        this.level ?? 'medium',
         this.ctx.random,
       );
     }
@@ -336,7 +340,7 @@ export class CarromSession implements Session {
     this.light.touch();
   }
 
-  private shoot(s: Shot) {
+  protected shoot(s: Shot) {
     const d = this.discs[STRIKER]!;
     d.out = false;
     d.x = s.x;
@@ -402,7 +406,7 @@ export class CarromSession implements Session {
     }
   };
 
-  private settled() {
+  protected settled() {
     const { board } = this;
     const me = board.turn;
     const queenWas = board.queen.state;
@@ -446,7 +450,7 @@ export class CarromSession implements Session {
   }
 
   /** Hands take what fell out of the pockets, and put back what is owed. */
-  private collect(o: Outcome) {
+  protected collect(o: Outcome) {
     const striker = this.discs[STRIKER]!;
     striker.out = true;
     this.set.pieces.get(STRIKER)!.visible = false;
@@ -694,7 +698,7 @@ export class CarromSession implements Session {
     this.chair.update(dt);
   }
 
-  private ponder(dt: number) {
+  protected ponder(dt: number) {
     this.wait -= dt;
     const end = performance.now() + 5;
     while (!this.planned && performance.now() < end) {
@@ -704,14 +708,17 @@ export class CarromSession implements Session {
     if (this.planned && this.wait <= 0) {
       this.phase = 'show';
       this.wait = 0.95;
-      // The hand goes behind the striker, flicks and stays a moment.
-      this.flicked = -9;
-      this.rivals[0]!.take(this.finger, 0.55, 0.95 + 0.32);
+      this.flick(this.wait);
     }
+  }
+  /** The hand goes behind the striker, flicks and stays a moment. */
+  protected flick(wait: number) {
+    this.flicked = -9;
+    this.rivals[0]!.take(this.finger, wait - 0.4, wait + 0.32);
   }
 
   /** Where the other one's finger is: behind the striker, then through. */
-  private readonly finger = (out: THREE.Vector3) => {
+  protected readonly finger = (out: THREE.Vector3) => {
     const s = this.planned ?? this.shot,
       through =
         this.flicked < 0
@@ -719,11 +726,12 @@ export class CarromSession implements Session {
           : Math.min(1, this.flicked / 0.05) *
             (1 - 0.35 * Math.min(1, this.flicked / 0.3)),
       way = through * FLICK - BEHIND;
-    // The far side plays towards +z.
+    // Each side plays towards the other.
     out.set(
       this.shot.x + Math.sin(s.angle) * way,
       TOP + 0.013,
-      baseZ(1) + Math.cos(s.angle) * way,
+      baseZ(this.board.turn) -
+        Math.cos(s.angle) * way * Math.sign(baseZ(this.board.turn)),
     );
   };
 
@@ -859,7 +867,7 @@ export class CarromSession implements Session {
 
   // ------------------------------------------------------------ what the player reads
 
-  private get headline() {
+  protected get headline(): string {
     const { over, turn } = this.board;
     if (over && (this.phase === 'over' || this.phase === 'done')) {
       if (this.matchOver) {
