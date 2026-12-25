@@ -113,6 +113,18 @@ export const linkSchema = z.strictObject({
   toFloor: text,
   /** What the sign over the way says, in this block and in the other one. */
   signs: z.tuple([text, text]),
+  /**
+   * Set when the passage turns outside this block: it leaves the end of the corridor,
+   * runs beside the outside wall (`gap` m away, `width` m wide) and enters the other
+   * block through the wall it meets. `windows` is a window style for its open side.
+   */
+  bend: z
+    .strictObject({
+      width: z.number().min(1.6).max(4),
+      gap: z.number().min(0).max(3),
+      windows: text.optional(),
+    })
+    .optional(),
   confidence: confidenceSchema,
   ...provenance,
 });

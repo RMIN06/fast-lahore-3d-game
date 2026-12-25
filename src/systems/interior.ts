@@ -140,6 +140,13 @@ export interface LinkLeg {
   rect: Rect;
   /** Height of its floor above the floor of the block (m), one low step at a time. */
   rise: number;
+  /** A row of windows in one of its walls, where that looks into the open. */
+  windows?: {
+    side: 'u0' | 'u1' | 'v0' | 'v1';
+    style: string;
+    from: number;
+    to: number;
+  };
 }
 /** What `linkCuts` (links.ts) works out for one end of a passage, in the frame of that block. */
 export interface LinkCut {
@@ -154,8 +161,13 @@ export interface LinkCut {
   to: number;
   /** The passage itself; only at the end that builds it. */
   legs?: LinkLeg[];
-  /** Where the last leg opens into the other block: a line across it, in this frame. */
-  mouth?: { side: 'u0' | 'u1' | 'v0' | 'v1'; at: number };
+  /** Where the last leg opens into the other block: a line in this frame and its ends. */
+  mouth?: {
+    side: 'u0' | 'u1' | 'v0' | 'v1';
+    at: number;
+    from: number;
+    to: number;
+  };
   /** Height of the step at that end up into the other block (m). */
   up?: number;
 }
@@ -1328,7 +1340,7 @@ export function generateInterior(
         if (
           l.floorId === floor.id &&
           !l.way &&
-          !opensFreely(l, hall, corridorV)
+          !opensFreely(l, hall, corridorV, interior)
         )
           throw new Error(
             `${building.id}: passage ${l.id} would open into a room`,
@@ -1442,9 +1454,11 @@ const opensFreely = (
   { side, from, to }: LinkCut,
   hall: Rect,
   corridor: readonly number[],
+  interior: Rect,
 ) =>
   side.startsWith('u')
-    ? from > corridor[0]! - 0.05 && to < corridor[1]! + 0.05
+    ? (from > corridor[0]! - 0.05 && to < corridor[1]! + 0.05) ||
+      Math.abs(hall[side as 'u0' | 'u1'] - interior[side]) < 3
     : from > hall.u0 - 3 && to < hall.u1 + 3;
 
 /** Walls round the legs of a passage, open where two legs meet and at both ends. */
@@ -1455,13 +1469,13 @@ function legWalls(cut: LinkCut, interior: Rect, y0: number, y1: number) {
       const at = rect[side],
         long = side.startsWith('v'),
         [from, to] = long ? [rect.u0, rect.u1] : [rect.v0, rect.v1];
-      if (cut.mouth?.side === side && Math.abs(cut.mouth.at - at) < 0.01)
-        return [];
       const open: [number, number][] = legs.flatMap(({ rect: r }) =>
         r !== rect && Math.abs(r[OPPOSITE[side]] - at) < 0.01
           ? [long ? [r.u0, r.u1] : [r.v0, r.v1]]
           : [],
       );
+      if (cut.mouth?.side === side && Math.abs(cut.mouth.at - at) < 0.01)
+        open.push([cut.mouth.from, cut.mouth.to]);
       if (
         side === OPPOSITE[cut.side] &&
         Math.abs(interior[cut.side] - at) < 0.01

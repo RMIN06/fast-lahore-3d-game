@@ -26,7 +26,7 @@ export default function RoomCamera() {
     if (useSceneStore.getState().worldReady) s.settled += Math.min(delta, 0.1);
     if (s.done || s.settled < 2.5) return;
     s.done = true;
-    Object.assign(window, { roomScene: scene }); // for probing from scripts
+    Object.assign(window, { roomScene: scene, roomCamera: camera, roomGl: gl }); // for probing from scripts
     // One plain frame, counted on its own.
     const { autoReset } = gl.info;
     gl.info.autoReset = false;

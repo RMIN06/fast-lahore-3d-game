@@ -31,7 +31,7 @@ import { loadWorld, PARTS, swingGate } from '../realism/world';
 import type { World } from '../realism/world';
 import { loadFurniture } from '../realism/furniture';
 import { roomSamples } from '../realism/rooms-materials';
-import { openShell, prepareShell } from '../realism/shell';
+import { openShell, passagesOf, prepareShell } from '../realism/shell';
 import type { Shape } from '../realism/shell';
 import { loadedCampus } from '../world/campus';
 import { interiorLayouts } from '../world/interiors';
@@ -45,13 +45,14 @@ import { onNewGame, startPlaces } from '../state/start-places';
 let shapes: Map<string, Shape> | undefined;
 const blockShapes = (): Map<string, Shape> =>
   (shapes ??= new Map(
-    interiorLayouts(loadedCampus.campus).map((layout) => [
+    interiorLayouts(loadedCampus.campus).map((layout, _, layouts) => [
       layout.buildingId,
       {
         layout,
         outline: loadedCampus.campus.buildings.find(
           (b) => b.id === layout.buildingId,
         )!.footprint!,
+        passages: passagesOf(layouts, layout.buildingId),
       },
     ]),
   ));

@@ -6,6 +6,7 @@ import {
   seesFar,
   seesThrough,
 } from '../realism/rooms-links';
+import { passageRoutes } from '../dev/passage-route';
 import { planFloor } from '../realism/rooms-plan';
 import type { Campus } from '../types/campus';
 import { loadCampus } from '../world/campus-loader';
@@ -59,25 +60,6 @@ function spot(l: InteriorLayout, x: LinkEnd, d: number, aside = 0) {
     ? toWorld(l.frame, mid, at)
     : toWorld(l.frame, at, mid);
 }
-/** The way from one block into the other, corner by corner, `aside` of the middle line. */
-function routeOf(p: (typeof passages)[number], aside = 0) {
-  const legs = p.near.legs!;
-  const corners = legs.slice(0, -1).map((leg, i) => {
-    const a = leg.rect,
-      b = legs[i + 1]!.rect;
-    // The square where two legs meet.
-    const alongU = a.u1 - a.u0 > a.v1 - a.v0;
-    const [au, av] = middle(a),
-      [bu, bv] = middle(b);
-    return alongU ? toWorld(p.l.frame, bu, av) : toWorld(p.l.frame, au, bv);
-  });
-  return [
-    spot(p.l, p.near, 1.2, aside),
-    ...corners,
-    spot(p.far, p.back, 4, aside),
-  ];
-}
-
 describe('passages between blocks', () => {
   test('Block C leads into Block D over a low step', () => {
     expect(passages.map((p) => p.near.id)).toContain('c-d-1');
@@ -98,21 +80,12 @@ describe('passages between blocks', () => {
 
   test('the floor runs from wall to wall and nothing but the passage changes the other block', () => {
     for (const { l, near, far, back } of passages) {
-      // The last leg ends exactly at the wall that the other block opens.
-      const { rect } = near.legs!.at(-1)!,
-        { side } = near.mouth!;
-      const across = (near.from + near.to) / 2;
-      const end =
-        near.legs!.length === 1
-          ? side.startsWith('v')
-            ? toWorld(l.frame, across, rect[side])
-            : toWorld(l.frame, rect[side], across)
-          : toWorld(
-              l.frame,
-              ...((side.startsWith('v')
-                ? [middle(rect)[0], rect[side]]
-                : [rect[side], middle(rect)[1]]) as [number, number]),
-            );
+      // The passage ends exactly at the wall that the other block opens.
+      const { side, at, from, to } = near.mouth!,
+        m = (from + to) / 2;
+      const end = side.startsWith('v')
+        ? toWorld(l.frame, m, at)
+        : toWorld(l.frame, at, m);
       expect(
         Math.hypot(end[0] - back.position[0], end[1] - back.position[2]),
         near.id,
@@ -121,9 +94,7 @@ describe('passages between blocks', () => {
         expect(insideInterior(l, toWorld(l.frame, ...middle(leg.rect)))).toBe(
           true,
         );
-      expect(insideInterior(far, [back.position[0], back.position[2]])).toBe(
-        true,
-      );
+      expect(insideInterior(far, spot(far, back, 0.2))).toBe(true);
     }
   });
 
@@ -256,7 +227,9 @@ describe('walking through', () => {
             to = baseOf(p.far, p.back.floorId);
           for (const aside of [0, 0.7, -0.7])
             for (const sprint of [false, true]) {
-              const route = routeOf(p, aside);
+              const route = passageRoutes(layouts, aside)
+                .find((r) => r.id === p.near.id)!
+                .points.map(([x, , z]): [number, number] => [x, z]);
               for (const [way, start, end] of [
                 [route, from, to],
                 [[...route].reverse(), to, from],

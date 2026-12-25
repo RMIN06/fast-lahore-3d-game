@@ -93,7 +93,12 @@ function endsOf(layouts: readonly InteriorLayout[]): LinkView[] {
             v0 = Math.max(a.v0, b.v0),
             v1 = Math.min(a.v1, b.v1);
           gates.push(gateOf(l, u0, v0, u1, v1));
-        } else if (mouth) gates.push(edge(l, a, mouth.side));
+        } else if (mouth) {
+          const { side: s, at: m, from: p, to: q } = mouth;
+          gates.push(
+            s.startsWith('u') ? gateOf(l, m, p, m, q) : gateOf(l, p, m, q, m),
+          );
+        }
       });
       const { hall } = l,
         band = floor.corridors?.[0] ?? hall,
@@ -107,8 +112,8 @@ function endsOf(layouts: readonly InteriorLayout[]): LinkView[] {
         gates,
         builds: legs.length > 0,
         pieces,
-        fromHall:
-          !way && side.startsWith('v') && from < hall.u1 && to > hall.u0 - 3,
+        // Not in line with a corridor: it opens into the hall itself.
+        fromHall: !way && !(from > band.v0 - 0.1 && to < band.v1 + 0.1),
         hall: gateOf(
           l,
           low ? hall.u0 : hall.u1,

@@ -1785,35 +1785,51 @@ function linksOf(b: Builder): void {
         -0.015,
       );
     }
-    // A step where the floor goes up on the way out: stone, with a dark edge.
-    const legs = l.legs ?? [];
-    legs.forEach((leg, i) => {
+    // A low step at both ends: stone, with a dark edge.
+    const legs = l.legs ?? [],
+      { mouth } = l;
+    if (!legs.length || !mouth) continue;
+    const step = (
+      i: number,
+      name: SideName,
+      a: number,
+      z: number,
+      h: number,
+    ) => {
+      if (Math.abs(h) < 0.01) return;
       const c = b.cells.find((x) => x.id === `${l.id}:leg${i}`)!,
         light = b.lights.get(c)!,
         trim = b.mesh('link', 'trim'),
-        before = legs[i - 1]?.rise ?? 0;
-      const board = new Board(c, c.sides[FACING[side]]);
-      const riser = (d0: number, d1: number, h0: number, h1: number) => {
-        board.box(trim, from + 0.1, to - 0.1, h0, h1, d0, d1, STONE, light);
-        board.box(
-          trim,
-          from + 0.1,
-          to - 0.1,
-          h1 - 0.025,
-          h1 + 0.004,
-          d0 - 0.004,
-          d0 + 0.045,
-          NOSING,
-          light,
-        );
-      };
-      if (leg.rise - before > 0.01) riser(0, 0.3, before - leg.rise, 0.003);
-      // The last one leads up to the floor of the other block.
-      const { rect } = leg,
-        long = side.startsWith('u') ? rect.u1 - rect.u0 : rect.v1 - rect.v0;
-      if (i === legs.length - 1 && (l.up ?? 0) > 0.01)
-        riser(long - 0.02, long, 0, l.up!);
-    });
+        board = new Board(c, c.sides[name]);
+      // `h` is the floor outside this end: higher shows a face to the passage, lower to the outside.
+      const deep = h > 0 ? 0.02 : 0.3,
+        lip = h > 0 ? [-0.025, 0.024] : [-0.004, 0.045],
+        top = Math.max(h, 0.003);
+      board.box(
+        trim,
+        a + 0.1,
+        z - 0.1,
+        Math.min(h, 0),
+        top,
+        0,
+        deep,
+        STONE,
+        light,
+      );
+      board.box(
+        trim,
+        a + 0.1,
+        z - 0.1,
+        top - 0.025,
+        top + 0.004,
+        lip[0]!,
+        lip[1]!,
+        NOSING,
+        light,
+      );
+    };
+    step(0, FACING[side], from, to, -legs[0]!.rise);
+    step(legs.length - 1, mouth.side, mouth.from, mouth.to, l.up ?? 0);
   }
 }
 

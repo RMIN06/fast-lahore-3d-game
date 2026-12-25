@@ -788,7 +788,13 @@ export class FurnitureField {
     return true;
   }
 
-  private scan(key: string, view: Viewpoint, indoors: boolean): void {
+  private scan(
+    key: string,
+    view: Viewpoint,
+    indoors: boolean,
+    /** Seen through a passage: only what stands in the corridor and right behind it. */
+    beyond = false,
+  ): void {
     const scope = this.scopes.get(key);
     if (!scope) return;
     const shade = this.shadows.instanceMatrix.array;
@@ -820,7 +826,7 @@ export class FurnitureField {
       } else if (item.spaceId) {
         // Another room: seen only through its doorway.
         const door = this.doors.get(item.spaceId);
-        const reach = view.spaceId ? DOOR / 2 : DOOR;
+        const reach = view.spaceId || beyond ? DOOR / 2 : DOOR;
         if (!door || Math.hypot(door.x - view.x, door.z - view.z) > reach)
           continue;
         near = Math.min(near, 5);
@@ -868,7 +874,7 @@ export class FurnitureField {
     this.shadows.count = 0;
     if (view.buildingId) {
       this.scan(`${view.buildingId}:${view.floorId}`, view, true);
-      for (const scope of through) this.scan(scope, view, true);
+      for (const scope of through) this.scan(scope, view, true, true);
     } else {
       for (const scope of nearby) this.scan(scope, view, false);
       this.scan(OUTDOOR, view, false);

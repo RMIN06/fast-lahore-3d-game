@@ -456,6 +456,18 @@
           ]
         }
       ],
+      "links": [
+        {
+          "id": "a-c-1",
+          "floor": "1",
+          "to": "C",
+          "toFloor": "1",
+          "signs": ["To Blocks C and D", "To Block B"],
+          "bend": { "width": 2.4, "gap": 1.5, "windows": "slim_pointed" },
+          "confidence": "estimated",
+          "notes": "Owner, 24 December 2026: a white passage with pointed windows joins the offices of the block signed B to the upper floor of Block C. Its course beside the courtyard is a guess, and the real one has about eleven steps (OPEN_QUESTIONS #84)."
+        }
+      ],
       "floorsConfidence": "placeholder",
       "roomCodePrefix": "CS LAB",
       "confidence": "traced",

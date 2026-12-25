@@ -434,3 +434,4 @@
 - **30 cm between the floors are two steps of 15 cm.** People and the player take a step without a jump, and the walking map joins both floors.
 - **The other block is drawn only when a straight line leads through every opening** (`src/realism/rooms-links.ts`), and then only the one floor behind the passage. So the draw calls of two blocks do not add up in the corridors and rooms.
 - **The Seminar Hall keeps its 130 places.** The passage on the second floor takes 2.4 m from that side, so the shares of the office, the hall, CS-13 and CS-14 changed.
+- **A passage may turn a corner** (`bend`): from the end of a corridor beside the outside wall to the wall of the other block. The one from the block signed B to Block C lies inside the outline of the wing that is already in the outside model, so no wall outside has to change.
