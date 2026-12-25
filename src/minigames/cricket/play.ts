@@ -16,15 +16,17 @@ export interface Ground extends Pitch {
   /** The boundary, corner points in order. */
   edge: readonly (readonly [number, number])[];
 }
+/** Seconds in hand from which the partner says yes: time to hear it, too. */
+export const SURE = 0.4;
 /** Fences nearer to the bat than this give only one run (m). */
 export const NEAR = 38;
 
-/** The outfield takes more out of the ball than the hard pitch. */
+/** The outfield is dry and short: a hard shot along the ground runs on. */
 export const GRASS: BallSpec = {
   ...BALLS.cricket,
-  bounce: 0.34,
-  grip: 0.5,
-  roll: 2.3,
+  bounce: 0.3,
+  grip: 0.34,
+  roll: 6.2,
 };
 
 export type Job = 'wait' | 'chase' | 'catch' | 'back' | 'stumps' | 'hold';
@@ -55,9 +57,9 @@ export interface Skill {
   arm: number;
 }
 export const FIELDING: Record<'easy' | 'normal' | 'hard', Skill> = {
-  easy: { speed: 5.4, hands: 13, arm: 19 },
-  normal: { speed: 5.9, hands: 18, arm: 21.5 },
-  hard: { speed: 6.4, hands: 24, arm: 24 },
+  easy: { speed: 5.4, hands: 13, arm: 15.5 },
+  normal: { speed: 5.9, hands: 18, arm: 17 },
+  hard: { speed: 6.8, hands: 24, arm: 21.5 },
 };
 
 export interface Setup {
@@ -110,6 +112,12 @@ const REACH = 0.95;
 /** A picked up ball leaves the hand after this (s); breaking the wicket. */
 const HOLD = 0.5,
   BREAK = 0.12;
+/** From a full run he has to stop and turn first (s for each m/s). */
+const TURN = 0.075;
+
+/** How far to the side a man stops a ball along the ground (m). */
+const stopsAt = (v: number) =>
+  0.75 - 0.4 * Math.min(1, Math.max(0, v - 9) / 13);
 
 const speed: Vec3 = [0, 0, 0],
   goal: Vec3 = [0, 0, 0];
@@ -480,8 +488,8 @@ export class Play {
         ? keeps
           ? 0.1
           : k === this.bowler
-            ? 0.5
-            : 0.36
+            ? 0.6
+            : 0.42
         : 0.1;
       let mine = Infinity;
       for (let i = 1; i < wayEnd; i += 1) {
@@ -506,7 +514,9 @@ export class Play {
           }
           break;
         }
-        if (y > 1.3 || need(0.7) > t) continue;
+        const j = Math.min(i + 1, wayEnd - 1) * 3 - 3;
+        const v = Math.hypot(way[j + 3]! - way[j]!, way[j + 5]! - way[j + 2]!);
+        if (y > 1.3 || need(stopsAt(v / GAP)) > t) continue;
         mine = t;
         if (t < best && !(air && t > best - 0.6)) {
           best = t;
@@ -612,7 +622,11 @@ export class Play {
       this.on?.({ type: 'pick', man: this.chaser, air: false });
       m.job = 'hold';
       // A ball that is still rolling fast costs a moment more.
-      this.due = this.t + HOLD + Math.min(0.2, ball.speed * 0.012);
+      this.due =
+        this.t +
+        HOLD +
+        Math.min(0.2, ball.speed * 0.012) +
+        TURN * Math.hypot(m.vx, m.vz);
       return;
     }
     if (
@@ -796,7 +810,11 @@ export class Play {
           Math.max(0, Math.round((this.due - this.wayFrom) / GAP)),
         ) * 3;
       from = { x: this.way[i]!, z: this.way[i + 2]! };
-      at = Math.max(0, this.due - this.t) + HOLD + 0.08;
+      const m = this.men[this.chaser]!;
+      // How fast he will be when he gets there.
+      const far = Math.hypot(from.x - m.x, from.z - m.z);
+      const v = Math.min(this.skill.speed, 5 * Math.max(0, far - 0.42));
+      at = Math.max(0, this.due - this.t) + HOLD + 0.08 + TURN * v;
       if (this.catching && this.phase === 'live') return -5;
     } else return 5;
     const near = Math.min(
@@ -804,6 +822,16 @@ export class Play {
       Math.hypot(half + from.x, from.z),
     );
     return at + Math.max(0.3, near / this.skill.arm) + BREAK - need;
+  }
+
+  /** On the way already, and there is time for one more after this one. */
+  get more() {
+    return (
+      this.moving &&
+      this.wanted === this.legs + 1 &&
+      this.wanted < 3 &&
+      this.spare() > SURE
+    );
   }
 
   // ---------------------------------------------------------------- the end
