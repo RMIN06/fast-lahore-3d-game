@@ -21,7 +21,8 @@ import { Workshop } from './props';
 import { places } from './stands';
 import type { Sport } from './stands';
 import { moodOf, Watchers } from './watchers';
-import { Group } from 'three';
+import { Group, PerspectiveCamera, Vector3 } from 'three';
+import type { CharacterRig } from '../../world/character-mesh';
 
 const { campus } = loadedCampus;
 const { layouts } = taskData();
@@ -146,4 +147,43 @@ it('keeps the campus crowd away from its places, and lets it back', () => {
   expect(npcCurtain.current?.([x + 300, y, z])).toBe(false);
   w.dispose();
   expect(npcCurtain.current).toBeUndefined();
+});
+
+it('lets the bodies behind the camera wait, but not for long', () => {
+  const [, court] = courts[0]!;
+  const [place] = places('futsal', court);
+  const { x, y, z } = place!;
+  const w = new Watchers(new Group(), [place!], 'x');
+  const moved: number[] = [];
+  // Without a browser no bodies are made: this one only writes down its time.
+  w.people.push({
+    rig: {
+      move: ({ dt }: { dt: number }) => void moved.push(dt),
+      group: new Group(),
+      dispose: () => undefined,
+    } as unknown as CharacterRig,
+    place: place!,
+    look: new Vector3(),
+    fan: 0,
+    habit: 0.5,
+    act: undefined,
+    wait: 0,
+    left: 0,
+    owed: 0,
+    next: 9,
+  });
+  const camera = new PerspectiveCamera();
+  camera.position.set(x, y + 1.6, z + 5);
+  const run = () => {
+    moved.length = 0;
+    camera.updateMatrixWorld();
+    for (let i = 0; i < 60; i += 1) w.update(1 / 60, { x, y, z }, camera);
+    return moved.reduce((sum, dt) => sum + dt, 0);
+  };
+  expect(run()).toBeCloseTo(1, 5); // looks at them: every picture
+  expect(moved).toHaveLength(60);
+  camera.rotation.y = Math.PI;
+  expect(run()).toBeGreaterThan(0.55); // turned away: seldom, but no time is lost
+  expect(moved.length).toBeLessThan(4);
+  w.dispose();
 });

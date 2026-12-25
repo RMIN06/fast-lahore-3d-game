@@ -146,7 +146,9 @@ export class Stage {
 
   /** Fills the places beside the court (data/details/sports.json, `watch`). */
   watch(sport: Sport): Watchers {
-    const crowd = new Watchers(this.root, places(sport, this.court), sport);
+    const crowd = new Watchers(this.root, places(sport, this.court), sport, {
+      close: sport === 'tabletennis',
+    });
     this.undo.push(() => crowd.dispose());
     return (this.crowd = crowd);
   }
@@ -343,7 +345,7 @@ export class Stage {
    * `ball` is what the people beside the court look at.
    */
   update(dt: number, ball?: { x: number; y: number; z: number }) {
-    if (ball) this.crowd?.update(dt, ball);
+    if (ball) this.crowd?.update(dt, ball, this.ctx.camera);
     this.boardIn -= dt;
     if (this.boardIn < 0) {
       this.boardIn = 0.3;

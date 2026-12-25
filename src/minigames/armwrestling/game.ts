@@ -136,7 +136,7 @@ export class ArmSession implements Session {
         edge: [],
       }),
       'arm-table',
-      { shadows: 6, body: avatar.body },
+      { shadows: 6, close: true, body: avatar.body },
     );
     this.you = new Wrestler(
       this.players,

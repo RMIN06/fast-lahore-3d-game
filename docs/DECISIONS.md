@@ -545,3 +545,11 @@
 - **Big halls are furnished from a table** (`data/details/halls.json`, `src/systems/halls.ts`). Rooms get their furniture from a layout for their kind; the halls of the library, C and D are no such rooms, so their pieces are listed one by one in metres of the building. The table also names the ways people walk, and a test keeps them free, because the walking map does not know furniture.
 - **Keepers of the shops** have their person, cloth and, where needed, their place in `data/details/keepers.json`; the other people still get their look by chance.
 - **`within` of a game's spot** (`data/minigames.json`) limits only the line "E Play": the phone and "take me there" still know the whole room.
+
+## M18 people and things round the small games — 2026-12-25
+
+- **Every sport has people who watch** (`src/minigames/sports/watchers.ts`). Their eyes follow the ball, most of them are for the player, and they clap, cheer or hold their heads after a point. They are there only while a game runs; the people of the campus are not drawn in the same places meanwhile.
+- **Places and things beside the courts are data** (`watch` and `things` in `data/details/sports.json`): benches that are already drawn, standing groups, scoreboards, boundary rope, shamiana, bags and bottles. All of it is a placeholder: nobody has said that the real courts have a scoreboard. `stands.test.ts` keeps people and things off the playing areas and people apart from each other.
+- **A group is only men or only women**, as people stand together on the campus. At the arm wrestling table everybody is like the players.
+- **Boards show the real score** of the game, drawn again only when it changes. Shirts have numbers (`src/minigames/sports/bib.ts`), no names and no brands.
+- **What a crowd costs:** four of them cast a shadow, bodies start at the middle model except where they stand right before the camera, and bodies behind the camera move only about twice a second. The things of one sport are one mesh.
