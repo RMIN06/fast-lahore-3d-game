@@ -15,6 +15,7 @@ export class Robot {
   private a = Math.PI / 2;
   private held = 0;
   private wait = 0;
+  private busy = false;
   constructor(
     readonly demo: ProjectDemo,
     /** Repairs this many parts and then only looks. */
@@ -26,6 +27,13 @@ export class Robot {
     const { demo } = this;
     if (demo.act_ !== 'work') return undefined;
     if ((this.wait -= dt) > 0) return undefined;
+    // Done: let go before the next thing.
+    if (this.busy && !demo.grabbed) {
+      this.busy = false;
+      this.wait = 0.25;
+      return undefined;
+    }
+    this.busy = Boolean(demo.grabbed);
     const world = (v: Vector3) => demo.machine.group.localToWorld(v.clone());
     const p =
       demo.grabbed ??

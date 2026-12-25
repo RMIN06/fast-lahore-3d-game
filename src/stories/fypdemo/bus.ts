@@ -26,10 +26,9 @@ export class BusMachine extends Machine {
   readonly seconds = 11;
   private readonly bus = new Group();
   private readonly wheels: Group[] = [];
-  private readonly doors: Mesh;
-  private readonly lights: MeshStandardMaterial;
+  private doors!: Mesh;
+  private lights!: MeshStandardMaterial;
   private readonly bag = new Group();
-  private readonly bar = new Group();
   private drive: FxLoop | undefined;
   private round = HOME;
   private speed = 0;

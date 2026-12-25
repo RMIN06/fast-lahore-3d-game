@@ -35,7 +35,7 @@ import { ballPen, Kit } from '../scene/things';
 import type { ExamDay, Fact } from './data';
 import { Tracer } from './letters';
 import type { Point } from './letters';
-import { SEATED } from './night';
+import { GRIP, SEATED } from './night';
 import {
   Drowsy,
   energyOf,
@@ -173,13 +173,14 @@ export class ExamScene implements Scene {
     root.localToWorld(this.tmp.set(0.12, 0, 0.03));
     this.you.place(this.tmp.x, spot[1], this.tmp.z, room.yaw);
     this.pen = ballPen(this.kit);
+    for (const o of this.pen.children) o.position.y += GRIP.tip - 0.06;
     this.you.holdThing(this.pen);
     this.motion = pose(
       {
         handR: [this.hand],
         handL: [this.other],
-        dir: [[0, -0.36, -0.78, -0.42]],
-        face: [[0, 0.3, -0.5, 0.8]],
+        dir: [GRIP.dir],
+        face: [GRIP.face],
       },
       0.12,
     );
@@ -475,7 +476,11 @@ export class ExamScene implements Scene {
     const { set } = this.w;
     if (this.t > 0.7 && !this.asked) {
       this.asked = true;
-      set.say('Invigilator', 'Bags in front. Phones off. Dua karo.', undefined);
+      set.say(
+        'Invigilator',
+        'Bags in front. Phones off. Himmat karo.',
+        undefined,
+      );
     }
     if (this.t < 3) return;
     set.sound('bell', undefined, 0.6);
@@ -534,6 +539,12 @@ export class ExamScene implements Scene {
       set.say('Somebody', 'Sir! Extra sheet!', undefined, 'shout');
     }
     let gain = 0;
+    const push = 0.8 * (this.zOf(lineAt(this.now)) - this.zOf(lineAt(0)));
+    if (this.pushed < push) {
+      this.pushed = Math.min(push, this.pushed + dt * 0.22);
+      this.was.copy(this.at);
+    }
+    this.sheet.position.z = SHEET.z - this.pushed;
     if (this.rest > 0) {
       // A finished answer: a short breath, then on to the next line.
       this.rest -= dt;
@@ -574,14 +585,18 @@ export class ExamScene implements Scene {
   }
   private extra = false;
 
+  /** The paper goes up with every answer: the hand stays where it is. */
+  private pushed = 0;
+  private get line() {
+    return SHEET.z - this.pushed + this.zOf(lineAt(this.now));
+  }
+
   /** Letters on the line of the present question → place on the desk. */
   private toDesk([x, y]: Point, out: Vector3) {
     return out.set(
       SHEET.x - LINE.w / 2 + (LINE.x + x * LINE.tall) * UNIT,
       DESK,
-      SHEET.z +
-        this.zOf(lineAt(this.now)) +
-        (LINE.base - y * LINE.tall - LINE.py / 2) * UNIT,
+      this.line + (LINE.base - y * LINE.tall - LINE.py / 2) * UNIT,
     );
   }
 
@@ -606,11 +621,7 @@ export class ExamScene implements Scene {
       tmp.x += Math.sin(this.time * 31) * wild;
       tmp.z += Math.cos(this.time * 37) * wild;
       const x = ((tmp.x - SHEET.x + LINE.w / 2) / UNIT - LINE.x) / LINE.tall,
-        y =
-          (LINE.base -
-            LINE.py / 2 -
-            (tmp.z - SHEET.z - this.zOf(lineAt(this.now))) / UNIT) /
-          LINE.tall;
+        y = (LINE.base - LINE.py / 2 - (tmp.z - this.line) / UNIT) / LINE.tall;
       const got = q.tracer!.touch(x, y);
       if (!got) continue;
       gain = 1;
@@ -686,7 +697,7 @@ export class ExamScene implements Scene {
       sheet.position.set(
         SHEET.x - 0.1 * k,
         DESK + 0.05 * k,
-        SHEET.z - 0.75 * k,
+        SHEET.z - this.pushed - 0.75 * k,
       );
       sheet.rotation.y = 0.5 * k;
     }
@@ -831,9 +842,13 @@ export class ExamScene implements Scene {
       // From the tip of the pen back to the fingers.
       reach(
         hand,
-        clamp(at.x, -0.2, 0.3) + 0.022 + Math.sin(this.time * 31) * wild,
-        DESK + 0.048 + (this.down ? 0 : 0.014),
-        clamp(at.z, -0.7, -0.25) + 0.026 + Math.cos(this.time * 37) * wild,
+        clamp(at.x, -0.2, 0.3) -
+          GRIP.dir[1]! * GRIP.tip +
+          Math.sin(this.time * 31) * wild,
+        DESK + 0.002 - GRIP.dir[2]! * GRIP.tip + (this.down ? 0 : 0.014),
+        clamp(at.z, -0.7, -0.25) -
+          GRIP.dir[3]! * GRIP.tip +
+          Math.cos(this.time * 37) * wild,
         k,
       );
     } else if (this.part === 'turn' && this.flipped)
@@ -864,7 +879,7 @@ export class ExamScene implements Scene {
       );
       fov = 56;
     } else if (this.part === 'turn' || this.part === 'write') {
-      const z = SHEET.z + this.zOf(lineAt(this.now));
+      const z = this.line;
       const sink = this.drowsy.lids * 0.09;
       eye.set(SHEET.x + 0.005, 1.17 - sink, z + 0.21 - sink * 0.3);
       look.set(SHEET.x + 0.005, DESK, z - 0.012);

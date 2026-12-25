@@ -98,7 +98,8 @@ describe('the questions', () => {
           const t = new Tracer(w);
           let n = 0;
           while (!t.done && n < 4000) {
-            const p = t.next!;
+            const line = t.strokes[t.stroke]!;
+            const p = line[Math.min(line.length - 1, t.at + 2)]!;
             t.touch(p[0], p[1]);
             n += 1;
           }

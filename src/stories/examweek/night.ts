@@ -40,7 +40,7 @@ const BOOK_Z = -0.44;
 /** The body sits this far to the right of the fold. */
 const ASIDE = 0.13;
 /** The marker writes this fast (m/s): nobody reads faster. */
-const READS = 0.115;
+const READS = 0.054;
 const SEAT: Stance['tracks'] = {
   hip: [[0, 0, -0.385, 0.06]],
   turn: [[0, -0.06, 0, 0]],
@@ -62,6 +62,13 @@ export const SEATED: Stance = {
 };
 
 type Row = [number, number, number, number];
+/** How a pen is held for writing on a table; `dir` has length 1. */
+export const GRIP = {
+  dir: [0, -0.5, -0.7, -0.51],
+  face: [0, -0.7, 0.1, 0.6],
+  /** From the fingers to the tip (m). */
+  tip: 0.095,
+};
 type Doing = 'read' | 'fall' | 'lie' | 'sleep' | 'alarm' | 'over';
 
 export class NightScene implements Scene {
@@ -141,13 +148,15 @@ export class NightScene implements Scene {
     root.localToWorld(this.tmp.set(ASIDE, 0, 0.04));
     this.you.place(this.tmp.x, seat.position[1], this.tmp.z, seat.yaw);
     this.pen = markerPen(kit);
+    // Held far back, so that the tip looks out of the hand.
+    for (const o of this.pen.children) o.position.y += GRIP.tip - 0.069;
     this.you.holdThing(this.pen);
     this.motion = pose(
       {
         handR: [this.hand],
         handL: [this.left],
-        dir: [[0, -0.72, -0.62, 0.3]],
-        face: [[0, 0.55, -0.8, -0.25]],
+        dir: [GRIP.dir],
+        face: [GRIP.face],
       },
       0.12,
     );
@@ -486,9 +495,9 @@ export class NightScene implements Scene {
         z = at.z;
       this.reach(
         this.hand,
-        tipX + 0.03,
-        TABLE + TOP + 0.05 + hold,
-        z + 0.036,
+        tipX - GRIP.dir[1]! * GRIP.tip,
+        TABLE + TOP + hold - GRIP.dir[2]! * GRIP.tip,
+        z - GRIP.dir[3]! * GRIP.tip,
         dt,
         26,
       );
@@ -576,13 +585,13 @@ export class NightScene implements Scene {
     const s = this.sip;
     const up = smooth((s - 0.45) / 0.65) * (1 - smooth((s - 2.1) / 0.6));
     const p = glass.group.position;
-    p.lerpVectors(this.glassHome, this.tmp.set(0.03, 1.02, -0.27), up);
+    p.lerpVectors(this.glassHome, this.tmp.set(-0.01, 0.97, -0.25), up);
     glass.group.rotation.x = up * (0.35 + 0.75 * smooth((s - 1.2) / 0.5));
     const take = smooth(s / 0.4) * (1 - smooth((s - 2.75) / 0.35));
     const row = this.hand;
     this.reach(
       row,
-      lerp(this.at.x + 0.03, p.x + 0.035, take),
+      lerp(this.at.x + 0.05, p.x + 0.045, take),
       lerp(TABLE + TOP + 0.05, p.y + 0.05, take),
       lerp(this.at.z + 0.036, p.z + 0.015, take),
       dt,

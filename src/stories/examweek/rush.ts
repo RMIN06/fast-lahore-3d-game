@@ -243,12 +243,12 @@ export class RushScene implements Scene {
 
     // Eight o'clock comes when a good runner is just at the door.
     this.all = this.left =
-      track.length / (RUN * 0.8) +
+      track.length / (RUN * 0.9) +
       this.spots.reduce(
-        (a, p) => a + { collide: 13, reader: 3, sleeper: 1, copier: 6 }[p.kind],
+        (a, p) => a + { collide: 10, reader: 1, sleeper: 0, copier: 4 }[p.kind],
         0,
       ) +
-      5;
+      2;
     this.breath = fxLoop('fx-exam-pant', { gain: 0 });
     this.air = fxLoop('fx-exam-flutter', { gain: 0 });
     set.cut();
@@ -1133,13 +1133,16 @@ export class RushScene implements Scene {
     const y = you.at.y;
     if (on?.kind === 'collide' && this.at > 0.5) {
       // Over your shoulder, and up to where the papers are.
-      track.at(this.s - 1.7, p);
+      track.at(this.s - 2.3, p);
       const up =
-        smooth((this.at - 1.2) / 0.5) * (1 - smooth((this.at - 4.4) / 1.6));
-      eye.set(p.x - p.tz * -0.62, y + lerp(1.72, 1.25, up), p.z + p.tx * -0.62);
+        smooth((this.at - 1.1) / 0.5) * (1 - smooth((this.at - 4.8) / 1.8));
+      // To the free side of the way; both on the ground stay in the picture.
+      const o = this.lane(this.s - 1.5, this.off > 0 ? -1.25 : 1.25);
+      eye.set(p.x - p.tz * o, y + 1.78, p.z + p.tx * o);
+      this.clear();
       track.at(on.s, p);
-      aim.set(p.x, y + lerp(1.25, 3.4, up), p.z);
-      fov = 60;
+      aim.set(p.x, y + lerp(1.05, 2.35, up), p.z);
+      fov = lerp(58, 70, up);
       rate = 5;
     } else if (this.slide >= 0 || this.ends >= 0) {
       // Low behind the shoes, through the gap.

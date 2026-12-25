@@ -35,8 +35,7 @@ export class Bench {
     rivals: readonly string[],
   ) {
     this.kit = new Kit(set);
-    const { kit, group } = this;
-    set.group.add(group);
+    set.group.add(this.group);
     this.lamp = set.own(
       new MeshStandardMaterial({
         color: '#b3180f',

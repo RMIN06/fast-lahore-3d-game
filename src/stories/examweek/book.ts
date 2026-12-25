@@ -276,15 +276,12 @@ export class Book {
     skin(this.leaves[1], pages[open + 2]);
     for (const m of this.leaves) m.visible = turning;
     // The back of the leaf is seen from behind: its picture runs the other way.
-    const back = pages[open + 2]?.texture;
-    const face = pages[open + 1]?.texture;
-    if (back) {
-      back.repeat.x = turning ? -1 : 1;
-      back.offset.x = turning ? 1 : 0;
-    }
-    if (face) {
-      face.repeat.x = 1;
-      face.offset.x = 0;
+    for (let i = 0; i < pages.length; i += 1) {
+      const t = pages[i]!.texture;
+      if (!t) continue;
+      const back = turning && i === open + 2;
+      t.repeat.x = back ? -1 : 1;
+      t.offset.x = back ? 1 : 0;
     }
   }
 

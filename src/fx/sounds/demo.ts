@@ -28,7 +28,7 @@ import type { Recipes } from '../recipe';
 // Project demo: plugs, screws and tape on the table, heels in the hall, and
 // three machines that work or do not. All computed, own work, nothing has a tune.
 
-const LOOP = 5;
+const LOOP = 6;
 
 const knock = (
   sr: number,
@@ -191,9 +191,9 @@ export default {
     takes: 1,
     loop: true,
     make: (sr, r) => {
-      const n = seconds(sr, 3);
+      const n = seconds(sr, LOOP);
       const out = buf(n);
-      grains(out, sr, r, 0, 2.98, () => 260, {
+      grains(out, sr, r, 0, LOOP - 0.02, () => 260, {
         f: [1500, 5200],
         length: [0.002, 0.007],
         gain: 1,
