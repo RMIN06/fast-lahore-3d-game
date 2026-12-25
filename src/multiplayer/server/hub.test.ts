@@ -425,7 +425,7 @@ describe('sleep of the server', () => {
     const [a] = group(2);
     const before = writes;
     for (let i = 0; i < 60 * 14; i += 1) {
-      now += 1000 / 14;
+      now += 71;
       offer(a);
       a.says({ t: 'done', match: a.last('match')?.match?.id ?? 0 });
     }
