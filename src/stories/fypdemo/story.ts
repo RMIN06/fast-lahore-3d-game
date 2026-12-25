@@ -673,6 +673,9 @@ export class ProjectDemo implements Session {
       if (t > (this.forced ? 3.6 : 2.2)) {
         this.hum.set({ gain: 0 });
         machine.begin(stage);
+        // She has put her handbag down; the bus knows where.
+        if (this.project.id === 'bus' && machine.broken)
+          this.judges.bag.visible = false;
         this.go('show');
       }
     } else if (act_ === 'show') {

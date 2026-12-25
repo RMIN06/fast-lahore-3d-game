@@ -87,7 +87,9 @@ const SIDE = [-0.6, 0, 0.6];
 export class Judges {
   readonly people: Athlete[] = [];
   readonly glasses = new Group();
+  /** Both hang in the left hand; one frame behind is near enough. */
   readonly bag = new Group();
+  private readonly pad = new Group();
   /** Seconds of their round. */
   t = 0;
   leg = 0;
@@ -101,7 +103,7 @@ export class Judges {
   private seen = -1;
 
   constructor(
-    private readonly set: FilmSet,
+    set: FilmSet,
     kit: Kit,
     data: FypData,
     /** From the frame of your table to the world. */
@@ -146,12 +148,11 @@ export class Judges {
       0.009,
       -0.16,
     );
-    this.people[0]!.wear(
-      pad,
-      'hand_l',
-      undefined,
-      new Vector3(0.05, 0.03, -0.09),
-    );
+    this.pad.add(pad);
+    pad.rotation.x = 0.55;
+    pad.position.set(0.05, 0.02, -0.03);
+    this.pad.rotation.order = this.bag.rotation.order = 'YXZ';
+    set.group.add(this.pad, this.bag);
     const pen = new Group();
     kit.add(pen, kit.pipe(0.004, 0.13), kit.paint('#1f3f8c', 0.3), 0, 0.03);
     this.people[0]!.holdThing(pen);
@@ -189,12 +190,6 @@ export class Judges {
     for (const x of [-0.07, 0.07])
       kit.add(this.bag, kit.pipe(0.006, 0.18), red, x, -0.1, 0);
     kit.add(this.bag, kit.box(0.15, 0.012, 0.012), red, 0, -0.01, 0);
-    this.people[2]!.wear(
-      this.bag,
-      'lowerarm_l',
-      undefined,
-      new Vector3(0, -0.02, -0.06),
-    );
   }
 
   /** Real ways through the hall, round benches and pillars. */
@@ -246,7 +241,7 @@ export class Judges {
     const stop = STOPS[leg]!;
     const track = this.track(leg)!;
     track.at(track.length * k, this.spot);
-    const { spot, target, tmp, set } = this;
+    const { spot, target, tmp } = this;
     this.world(stop.lookX, 0, stop.lookZ, tmp);
     const lookX = tmp.x,
       lookZ = tmp.z;
@@ -303,7 +298,17 @@ export class Judges {
           fxPlay('fx-demo-scribble', { at: [a.at.x, a.at.y + 1.2, a.at.z] });
       }
     }
-    set.talk.update(0);
+    this.carry(this.people[0]!, this.pad);
+    this.carry(this.people[2]!, this.bag);
+    this.bag.rotation.x =
+      0.12 *
+      Math.sin(this.t * 5) *
+      Math.min(1, Math.hypot(this.people[2]!.vx, this.people[2]!.vz));
+  }
+
+  private carry(who: Athlete, thing: Group) {
+    who.palm(0, thing.position);
+    thing.rotation.y = who.yaw;
   }
 
   /** The middle of the three, for cameras and ears. */
