@@ -1,6 +1,9 @@
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { useAppStore } from '../../state/app-store';
-import { gameClock, useClockStore } from '../../state/clock-store';
+import { gameClock, heldTime, useClockStore } from '../../state/clock-store';
+import { StoryTime } from '../../stories/kit/time';
+import { DEFAULT_AVATAR } from '../../systems/save';
+import type { Profile } from '../../systems/save';
 import { lahoreTime } from '../../systems/time';
 import { shareClock } from './clock';
 
@@ -68,4 +71,102 @@ test('a pause that belongs to an open menu is not given back', () => {
   useAppStore.setState({ overlay: null });
   leave();
   expect(gameClock.paused).toBe(false);
+});
+
+describe('a save and a story', () => {
+  const saved = () => {
+    let text = '';
+    const kept = globalThis.window;
+    Object.assign(globalThis, {
+      window: {
+        localStorage: {
+          getItem: () => text || null,
+          setItem: (_: string, value: string) => (text = value),
+          removeItem: () => (text = ''),
+        },
+      },
+    });
+    try {
+      expect(useAppStore.getState().saveNow()).toBe(true);
+    } finally {
+      Object.assign(globalThis, { window: kept });
+    }
+    return (JSON.parse(text) as { time: { day: number; minutes: number } })
+      .time;
+  };
+  const story = new StoryTime();
+  const own = { day: 2, minutes: 615 };
+  beforeEach(() =>
+    useAppStore.setState({
+      profile: {
+        displayName: 'Ali',
+        rollNumber: '23L-1234',
+        departmentId: 'cs',
+        avatar: DEFAULT_AVATAR,
+      } as Profile,
+    }),
+  );
+  afterEach(() => {
+    story.release();
+    useAppStore.setState({ profile: undefined });
+  });
+
+  test('a save in a room keeps the own hour, and tasks do not wait for it', () => {
+    leave = shareClock();
+    expect(heldTime.current).toBeUndefined();
+    expect(saved()).toEqual(own);
+    expect(heldTime.current).toBeUndefined();
+    expect(gameClock.live).toBe(true);
+  });
+
+  test('a player with Lahore time saves the time in Lahore', () => {
+    settings('lahore');
+    clock().setLive(true);
+    leave = shareClock();
+    expect(saved().minutes).toBeCloseTo(lahoreTime(Date.now()).minutes, 0);
+  });
+
+  test('a story inside a room shows its hour, then Lahore time is back', () => {
+    leave = shareClock();
+    story.hold(4, 1025);
+    expect(Math.floor(gameClock.minutes)).toBe(1025);
+    expect(saved()).toEqual(own);
+    story.release();
+    expect(gameClock.live).toBe(true);
+    expect(gameClock.minutes).toBeCloseTo(lahoreTime(Date.now()).minutes, 0);
+    leave();
+    expect(gameClock).toMatchObject({ ...own, live: false, speed: 2 });
+  });
+
+  test('leaving during a story waits for its end', () => {
+    leave = shareClock();
+    story.hold(4, 1025);
+    leave();
+    expect(Math.floor(gameClock.minutes)).toBe(1025);
+    expect(saved()).toEqual(own);
+    story.release();
+    expect(gameClock).toMatchObject({ ...own, live: false, speed: 2 });
+    expect(heldTime.current).toBeUndefined();
+  });
+
+  test('a room entered during a story, which ends first', () => {
+    story.hold(4, 1025);
+    leave = shareClock();
+    expect(Math.floor(gameClock.minutes)).toBe(1025);
+    expect(saved()).toEqual(own);
+    story.release();
+    expect(gameClock.live).toBe(true);
+    expect(gameClock.minutes).toBeCloseTo(lahoreTime(Date.now()).minutes, 0);
+    leave();
+    expect(gameClock).toMatchObject({ ...own, live: false });
+  });
+
+  test('a room entered and left during a story', () => {
+    story.hold(4, 1025);
+    leave = shareClock();
+    leave();
+    expect(Math.floor(gameClock.minutes)).toBe(1025);
+    story.release();
+    expect(gameClock).toMatchObject({ ...own, live: false });
+  });
 });
