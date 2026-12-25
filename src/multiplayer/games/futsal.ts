@@ -587,6 +587,7 @@ export class SharedFutsal extends FutsalMatch {
   }
 
   protected override plays(m: Man) {
+    if (!super.plays(m)) return false;
     const mark = this.marks[this.men.indexOf(m)]!;
     const { x, z } = m.who.at;
     if (m.kicking || Math.hypot(x - mark.x0, z - mark.z0) > 0.3) {

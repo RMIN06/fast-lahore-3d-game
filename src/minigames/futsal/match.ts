@@ -1052,7 +1052,7 @@ export class FutsalMatch implements Session {
         let first: Man | undefined,
           least = Infinity;
         for (const m of men)
-          if (m.you && m.team === team && this.plays(m))
+          if (this.plays(m) && m.team === team)
             least = Math.min(least, this.distance(m) - 0.4);
         if (this.owner && this.owner.team !== team) least += 1.5;
         for (const m of men) {
@@ -1082,8 +1082,8 @@ export class FutsalMatch implements Session {
   }
 
   /** The others leave the ball to somebody who is nearer, if he plays at all. */
-  protected plays(_m: Man) {
-    return true;
+  protected plays(m: Man) {
+    return m.you;
   }
 
   protected foot(m: Man, dt: number, playing: boolean) {
