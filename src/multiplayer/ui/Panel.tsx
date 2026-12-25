@@ -362,7 +362,16 @@ function Together({ leads }: { leads: boolean }) {
     <div className="friends__part">
       <h3>Play together</h3>
       {match ? (
-        <p>A game is on. The next one can start after it.</p>
+        <>
+          <p>A game is on. The next one can start after it.</p>
+          {leads && (
+            <Twice
+              label="End the game"
+              name="for everybody"
+              act={() => useRoomStore.getState().endMatch()}
+            />
+          )}
+        </>
       ) : offer ? (
         <p>A game is offered. See the card beside this.</p>
       ) : !leads ? (

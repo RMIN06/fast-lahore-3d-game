@@ -235,7 +235,7 @@ export class Room {
         if (data.match?.id === m.match) this.quit(id);
         return;
       case 'done':
-        if (data.match?.id === m.match && data.match.host === id)
+        if (data.match?.id === m.match && (leads || data.match.host === id))
           this.endMatch();
     }
   }

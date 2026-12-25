@@ -3,6 +3,7 @@ import { useAppStore } from '../state/app-store';
 import type { RoomState, RoomWire } from './contract';
 import { RoomLine } from './net/line';
 import {
+  BEAT_MS,
   MAX_EVENT,
   PROTOCOL,
   REFUSALS,
@@ -13,6 +14,7 @@ import {
 import type {
   ClientMessage,
   GroupSize,
+  Match,
   Peer,
   Sample,
   ServerMessage,
@@ -29,7 +31,17 @@ export const roomsUrl: string | undefined =
 /** Voice that has to wait is of no use any more. */
 const MAX_WAITING = 16 * 1024;
 
+/** A hidden tab draws nothing, so nobody plays there. After this the others go on alone. */
+const HIDDEN_MS = 60_000;
+
 let line: RoomLine | undefined;
+let beat: ReturnType<typeof setInterval> | undefined;
+let hiddenSince: number | undefined;
+/** The match this player left or ended: said again until the server has heard it. */
+let out: { id: number; done: boolean } | undefined;
+
+const isIn = (match: Match, you: string | undefined) =>
+  match.teams.flat().some((m) => 'id' in m && m.id === you);
 
 const ALONE = {
   status: 'off',
@@ -90,6 +102,9 @@ export const useRoomStore = create<RoomState>((set, get) => {
     if (!look) return refuse('Start the game first.');
     const me = { v: PROTOCOL, name: known.data, look } as const;
     set({ ...ALONE, status: 'joining', problem: undefined });
+    out = hiddenSince = undefined;
+    clearInterval(beat);
+    beat = setInterval(onBeat, BEAT_MS);
     line = new RoomLine(
       roomsUrl,
       first.t === 'create'
@@ -104,6 +119,7 @@ export const useRoomStore = create<RoomState>((set, get) => {
         lost: () => set({ status: 'lost' }),
         ended: (problem) => {
           line = undefined;
+          clearInterval(beat);
           set({ ...ALONE, problem });
         },
       },
@@ -115,7 +131,7 @@ export const useRoomStore = create<RoomState>((set, get) => {
     switch (m.t) {
       case 'welcome':
         keepToken(m.code, m.token);
-        return set({
+        set({
           status: 'in',
           code: m.code,
           size: m.size,
@@ -126,6 +142,7 @@ export const useRoomStore = create<RoomState>((set, get) => {
           match: m.match,
           problem: undefined,
         });
+        return sayOut();
       case 'peer': {
         const known = peers.some((p) => p.id === m.peer.id);
         const next = (p: Peer) => (p.id === m.peer.id ? m.peer : p);
@@ -149,7 +166,8 @@ export const useRoomStore = create<RoomState>((set, get) => {
       case 'offer':
         return set({ offer: m.offer });
       case 'match':
-        return set({ match: m.match });
+        set({ match: m.match });
+        return sayOut();
       case 'play':
         if (m.match === get().match?.id) plays.tell(m.from, m.e);
         return;
@@ -159,6 +177,35 @@ export const useRoomStore = create<RoomState>((set, get) => {
   };
 
   const send = (m: ClientMessage) => void line?.send(m);
+
+  const sayOut = () => {
+    const { match, you, leader } = get();
+    if (!match || match.id !== out?.id) return;
+    if (out.done && (match.host === you || leader === you))
+      send({ t: 'done', match: match.id });
+    else if (isIn(match, you)) send({ t: 'quit', match: match.id });
+  };
+  const goOut = (done: boolean) => {
+    const { match } = get();
+    if (!match) return;
+    out = { id: match.id, done };
+    sayOut();
+  };
+
+  const onBeat = () => {
+    sayOut();
+    const { match, you } = get();
+    if (!document.hidden) {
+      hiddenSince = undefined;
+      if (match?.host === you && match && isIn(match, you)) send({ t: 'here' });
+      return;
+    }
+    hiddenSince ??= Date.now();
+    if (!match || !isIn(match, you) || match.id === out?.id) return;
+    if (Date.now() - hiddenSince < HIDDEN_MS) return;
+    goOut(false);
+    set({ problem: 'You were away for long. Your friends play on.' });
+  };
 
   return {
     ...ALONE,
@@ -172,6 +219,7 @@ export const useRoomStore = create<RoomState>((set, get) => {
     leave: () => {
       line?.close();
       line = undefined;
+      clearInterval(beat);
       set({ ...ALONE, problem: undefined });
     },
     say: (phrase) => send({ t: 'say', phrase }),
@@ -189,14 +237,8 @@ export const useRoomStore = create<RoomState>((set, get) => {
       const { offer } = get();
       if (offer) send({ t: 'answer', offer: offer.id, yes });
     },
-    quitMatch: () => {
-      const { match } = get();
-      if (match) send({ t: 'quit', match: match.id });
-    },
-    endMatch: () => {
-      const { match } = get();
-      if (match) send({ t: 'done', match: match.id });
-    },
+    quitMatch: () => goOut(false),
+    endMatch: () => goOut(true),
   };
 });
 

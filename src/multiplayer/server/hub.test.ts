@@ -418,6 +418,17 @@ describe('games', () => {
     b.says({ t: 'play', match: id, e: 1 });
     expect(b.last('match')!.match!.host).toBe(a.id);
   });
+  it('the leader can end a match in which nobody plays any more', () => {
+    const all = group(3);
+    const [a, b, c] = all;
+    const { id } = play(all);
+    a.says({ t: 'quit', match: id });
+    c.says({ t: 'done', match: id });
+    expect(b.last('match')!.match).toBeDefined();
+    a.says({ t: 'done', match: id });
+    expect(b.last('match')!.match).toBeUndefined();
+    expect(offer(a)).toBeGreaterThan(id);
+  });
   it('ends when the host says so or all are out', () => {
     const all = group(3);
     const [a, b, c] = all;

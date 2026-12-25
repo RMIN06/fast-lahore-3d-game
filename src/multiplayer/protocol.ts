@@ -201,7 +201,7 @@ export const clientMessage = z.discriminatedUnion('t', [
   }),
   /** Out of the game, still in the room. */
   z.strictObject({ t: z.literal('quit'), match: z.number().int() }),
-  /** From the host: the game is over for everybody. */
+  /** From the host or the leader: the game is over for everybody. */
   z.strictObject({ t: z.literal('done'), match: z.number().int() }),
   /** From the host of a match, every BEAT_MS: his computer is awake. */
   z.strictObject({ t: z.literal('here') }),
