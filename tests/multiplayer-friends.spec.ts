@@ -142,10 +142,13 @@ test('friends see each other walk, turn, sit and leave', async ({
     start.position[1],
     start.position[2] - Math.cos(start.yaw) * d,
   ];
-  await put(a, ahead(3), start.yaw + 2.6);
+  // From a little above: there may be steps before B.
+  const [x, y, z] = ahead(3);
+  await put(a, [x, y + 0.8, z], start.yaw + 2.6);
   await expect
     .poll(async () => (await seen(b))?.visible, { timeout: 30_000 })
     .toBe(true);
+  await expect.poll(async () => (await seen(b))?.state).toBe('idle');
   expect(await seen(b)).toMatchObject({
     id: idA,
     state: 'idle',
