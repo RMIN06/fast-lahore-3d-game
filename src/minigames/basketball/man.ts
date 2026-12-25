@@ -48,6 +48,7 @@ export interface Shot {
 
 const JOY = [FIST, ARMS_UP, POINT, CLAPS] as const;
 const SAD = [HEAD_HANDS, HOW, SWEAT] as const;
+const FAIR = [CLAPS, BREATHE, SWEAT] as const;
 const REST = [BREATHE, SHOE, SWEAT, COME_ON] as const;
 
 export class Man {
@@ -113,6 +114,11 @@ export class Man {
   sad() {
     this.h.pose = 'free';
     this.h.act(this.pick(SAD));
+  }
+  /** At the end the one who lost claps for the other, or gets his breath. */
+  fair() {
+    this.h.pose = 'free';
+    this.h.act(this.pick(FAIR));
   }
   rest() {
     this.h.pose = 'free';

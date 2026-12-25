@@ -724,10 +724,10 @@ export class Duel implements Session {
     ] as const) {
       m.reset();
       stage.p(hoop.a - 4.4, b, 0, p);
-      m.who.place(p.x, stage.court.y, p.z, stage.yaw + Math.PI - b * 0.4);
+      m.who.place(p.x, stage.court.y, p.z, stage.yaw + b * 0.25);
     }
     winner.joy();
-    loser.rest();
+    loser.fair();
     stage.crowd?.applaud();
     playSound(won === 'you' ? 'duff-win' : 'applause', { strength: 0.6 });
     this.moment({ what: 'over', won: won === 'you', you, them });
@@ -1704,7 +1704,7 @@ export class Duel implements Session {
         )
           this.finish();
     }
-    this.fly(dt);
+    if (this.phase !== 'replay') this.fly(dt);
     for (const m of this.men) m.h.update(dt);
     if (this.phase === 'live') for (const m of this.men) this.grabs(m);
     stage.update(dt, this.f);
@@ -1769,8 +1769,8 @@ export class Duel implements Session {
       fov = 42;
     } else if (this.phase === 'walk') this.entrance.view(at, look);
     else if (this.phase === 'end') {
-      stage.p(hoop.a - 1.5 + this.t * 0.12, 0.1, 1.5, at);
-      stage.p(hoop.a - 4.4, 0.1, 1.05, look);
+      stage.p(hoop.a - 1.0 + this.t * 0.12, 0.1, 1.5, at);
+      stage.p(hoop.a - 4.4, 0.1, 1.1, look);
       fov = 46;
     } else if (this.phase === 'replay') {
       // From under the ring, up along the flight of the ball.
@@ -1878,7 +1878,7 @@ export class Duel implements Session {
         told.word,
         told.sub,
         told.tone,
-        phase === 'end' ? told.sort : `${told.sort} is-court`.trim(),
+        `${told.sort} is-court`.trim(),
       );
     else screen.big('');
     const shot = you.shot;
