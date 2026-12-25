@@ -74,7 +74,7 @@ export class Puffs {
         void main() {
           vec2 q = gl_PointCoord - 0.5;
           float r = length(q) * 2.0;
-          float cloud = 0.45 + 0.75 * n2(q * 5.0 + vLook.y * 37.0) * n2(q * 9.0 - vLook.y * 11.0) * 2.0;
+          float cloud = 0.35 + 1.05 * n2(q * 6.0 + vLook.y * 37.0);
           float a = vLook.x * smoothstep(1.0, 0.0, r) * cloud;
           if (a < 0.003) discard;
           gl_FragColor = vec4(uInk, a);

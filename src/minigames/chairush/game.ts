@@ -4,10 +4,12 @@ import { playSound } from '../../systems/audio-events';
 import type { SoundId } from '../../systems/audio-events';
 import { Pointing } from '../free/pointing';
 import type { Shot } from '../free/pointing';
-import { drawKey, hideBody, Puffs, Tag } from '../free/tag';
+import { drawKey, hideBody, Tag } from '../free/tag';
+import { Puffs } from '../board/puffs';
 import { Athlete } from '../sports/athlete';
 import { CHEER, DISMAY, EASY } from '../sports/motion';
 import { Players } from '../sports/players';
+import { Watchers } from '../sports/watchers';
 import type {
   BoardHud,
   MiniGameContext,
@@ -17,6 +19,7 @@ import type {
   Session,
 } from '../types';
 import { BUBBLE, bubbleKey, drawBubble, drawGauge } from './bubble';
+import { CARRY, next } from './moods';
 import { REGULARS } from './guests';
 import type { Regular } from './guests';
 import {
@@ -31,7 +34,7 @@ import {
   verdict,
 } from './rules';
 import type { Cash, Customer, Event, Food, Week } from './rules';
-import { AT, SHELF_TOP, Stall, TOP } from './stall';
+import { AT, LEDGE, SHELF_TOP, Stall, TOP } from './stall';
 
 // Chai rush: behind the counter of the cafe while everybody is hungry. The
 // rules are in rules.ts; here is what one sees, hears and clicks.
@@ -65,11 +68,27 @@ interface Flying {
   to: THREE.Vector3;
   t: number;
   own: boolean;
+  /** It stays where it lands. */
+  stays?: boolean;
+}
+/** Food that a customer has. */
+interface Has {
+  mesh: THREE.Mesh;
+  who: string;
+  slot: number;
+  /** Taken from the ledge; `near`: it lies on the hand. */
+  held: boolean;
+  near?: boolean;
 }
 
-const steam = new THREE.Color(0.12, 0.12, 0.12),
-  smoke = new THREE.Color(0.09, 0.08, 0.075),
-  hot = new THREE.Color(0.06, 0.06, 0.06);
+/** People who wait for a table behind the counter's customers (x, z, turn). */
+const BEHIND = [
+  [-0.62, -2.3, 0.25],
+  [0.02, -2.42, -0.2],
+] as const;
+/** How thick the cloud over something is. */
+const STEAM = 0.62,
+  WARM = 0.3;
 
 export class RushSession implements Session {
   readonly freeMovement = false;
@@ -85,12 +104,18 @@ export class RushSession implements Session {
   private readonly people = new Map<string, Athlete>();
   private readonly walks = new Map<
     Athlete,
-    { to: THREE.Vector3; leaves: boolean; side: number }
+    { to: THREE.Vector3; leaves: boolean; side: number; id: string }
   >();
   private readonly bubbles: Tag[] = [];
   private readonly gauges: Tag[] = [];
   private readonly spots: Spot[] = [];
-  private readonly puffs = new Puffs(80, 0.19);
+  private readonly puffs = new Puffs(90, '#f3f4f4', 0.35);
+  private readonly smoke = new Puffs(40, '#4b4642', 0.35);
+  private readonly flour = new Puffs(16, '#fbf6ea', 0.85);
+  private readonly has: Has[] = [];
+  /** What everybody who waits does next: seconds until then, and how often already. */
+  private readonly idle = new Map<string, { wait: number; n: number }>();
+  private readonly behind: Watchers;
   private readonly flying: Flying[] = [];
   private readonly undo: (() => void)[] = [];
   private readonly toLocal = new THREE.Matrix4();
@@ -113,6 +138,7 @@ export class RushSession implements Session {
   private goalMet = false;
   private readonly box = new THREE.Box3();
   private readonly hit = new THREE.Vector3();
+  private readonly shelfAt = new THREE.Vector3();
 
   constructor(
     private readonly ctx: MiniGameContext,
@@ -133,12 +159,32 @@ export class RushSession implements Session {
     this.root.updateMatrixWorld(true);
     this.toLocal.copy(this.root.matrixWorld).invert();
     ctx.scene.add(this.root);
-    this.root.add(this.stall.root, this.puffs.points);
+    this.root.add(
+      this.stall.root,
+      this.puffs.points,
+      this.smoke.points,
+      this.flour.points,
+    );
     this.undo.push(
       takeAway('counter_food', spot.position[0], spot.position[2]),
       hideBody(ctx.scene),
     );
     for (const g of REGULARS) this.person(g);
+    this.behind = new Watchers(
+      ctx.scene,
+      BEHIND.map(([x, z, turn]) => {
+        const p = this.world(x, 0, z);
+        return {
+          x: p.x,
+          y: p.y,
+          z: p.z,
+          yaw: this.root.rotation.y + Math.PI + turn,
+          group: 0,
+        };
+      }),
+      'chai',
+      0,
+    );
     this.plan();
     this.pointing = new Pointing(ctx, {
       move: (ray) => (this.hover = this.under(ray)?.id),
@@ -199,7 +245,10 @@ export class RushSession implements Session {
       () => {
         const out = Boolean(c().oil);
         const why = c().fry();
-        if (!why) this.sound(out ? 'plates' : 'tea-fry', AT.oil, 0.8);
+        if (!why) {
+          this.sound(out ? 'plates' : 'tea-fry', AT.oil, 0.8);
+          if (!out) this.burst(AT.oil, 0.11, 7, 0.3);
+        }
         return why;
       },
       [AT.oil[0], TOP + 0.03, 0.175],
@@ -213,8 +262,11 @@ export class RushSession implements Session {
       () => {
         const before = c().griddle?.side;
         const why = c().bake();
-        if (!why)
+        if (!why) {
           this.sound(before === 1 ? 'plates' : 'tea-fry', AT.griddle, 0.6);
+          if (before === undefined) this.dust();
+          else if (before === 0) this.burst(AT.griddle, 0.09, 5, 0.25);
+        }
         return why;
       },
       [AT.griddle[0], TOP + 0.03, 0.175],
@@ -359,6 +411,7 @@ export class RushSession implements Session {
     const n = this.counter.pour(i);
     if (typeof n === 'string') return n;
     this.sound('tea-pour', AT.pans[i]!, 0.9);
+    this.burst(AT.pans[i]!, 0.15, 9, 0.42);
     return undefined;
   }
   private pay(value: Cash): string | undefined {
@@ -471,8 +524,11 @@ export class RushSession implements Session {
         g = this.guest(who),
         body = this.people.get(g.id)!;
       const at = [PLACE_X[who.place]!, PLACE_Z] as const;
-      if (e.kind === 'comes') this.enter(body, who.place);
-      else if (e.kind === 'orders') {
+      if (e.kind === 'comes') {
+        this.clear(g.id);
+        this.idle.set(g.id, { wait: 2.5, n: 0 });
+        this.enter(body, who.place, g.id);
+      } else if (e.kind === 'orders') {
         this.tell(`${g.name}: “${this.line(g.say)}”`, 6);
         this.sound('talk-open', at, 0.5);
       } else if (e.kind === 'changes') {
@@ -492,13 +548,19 @@ export class RushSession implements Session {
       else if (e.kind === 'thanks') {
         this.tell(`${g.name}: “${this.line(g.thanks)}”`);
         this.sound('tea-till', at, 0.8);
-        if (who.patience / who.most > 0.7) body.play(CHEER, 0, 1.3);
-        this.leave(body, who.place);
+        const glad = who.patience / who.most > 0.7;
+        if (glad && this.has.filter((h) => h.who === g.id).length < 1)
+          body.play(CHEER, 0, 1.3);
+        else this.take(g.id, body);
+        if (this.counter.row && this.counter.row % 5 === 0)
+          this.behind.applaud();
+        this.leave(body, who.place, g.id);
       } else if (e.kind === 'angry') {
         this.tell(`${g.name}: “${this.line(g.angry)}”`);
         playSound('ui-error', { strength: 0.6 });
         body.play(DISMAY, 0, 1.2);
-        this.leave(body, who.place);
+        this.behind.gasp();
+        this.leave(body, who.place, g.id);
       }
       return;
     }
@@ -520,7 +582,7 @@ export class RushSession implements Session {
   private world(x: number, y: number, z: number, out = new THREE.Vector3()) {
     return out.set(x, y, z).applyMatrix4(this.root.matrixWorld);
   }
-  private enter(body: Athlete, place: number) {
+  private enter(body: Athlete, place: number, id: string) {
     const side = PLACE_X[place]! < 0 ? -1 : 1;
     const from = this.world(side * 2.9, 0, -2.3);
     body.root.visible = true;
@@ -535,14 +597,16 @@ export class RushSession implements Session {
       to: this.world(PLACE_X[place]!, 0, PLACE_Z),
       leaves: false,
       side,
+      id,
     });
   }
-  private leave(body: Athlete, place: number) {
+  private leave(body: Athlete, place: number, id: string) {
     const side = PLACE_X[place]! < 0 ? -1 : 1;
     this.walks.set(body, {
       to: this.world(side * 3.3, 0, -2.6),
       leaves: true,
       side,
+      id,
     });
   }
   private walk(dt: number) {
@@ -564,6 +628,7 @@ export class RushSession implements Session {
       this.world(VIEW.at.x, 1.6, 0.6, body.look);
       if (w.leaves && left < 0.3) {
         body.root.visible = false;
+        this.clear(w.id);
         this.walks.delete(body);
         continue;
       }
@@ -571,10 +636,65 @@ export class RushSession implements Session {
     }
   }
 
+  /** What somebody was given stands before them on the ledge until they go. */
   private hand(food: Food, from: THREE.Vector3, to: Customer) {
     const m = new THREE.Mesh(this.stall.foods[food], this.stall.paint);
     this.root.add(m);
-    this.fly(m, from, to, true);
+    const id = to.guest.id,
+      slot = this.has.filter((h) => h.who === id).length;
+    this.has.push({ mesh: m, who: id, slot, held: false });
+    this.fly(m, from, to, false);
+    this.flying
+      .at(-1)!
+      .to.set(
+        PLACE_X[to.place]! + [0, -0.155, 0.155][slot % 3]!,
+        LEDGE.y,
+        LEDGE.z + 0.012,
+      );
+    this.flying.at(-1)!.stays = true;
+  }
+  /** The first thing goes on the flat hand; the rest is packed away. */
+  private take(id: string, body: Athlete) {
+    body.play(CARRY);
+    for (const h of this.has) if (h.who === id) h.held = true;
+  }
+  private clear(id: string) {
+    for (let i = this.has.length - 1; i >= 0; i -= 1) {
+      const h = this.has[i]!;
+      if (h.who !== id) continue;
+      h.mesh.removeFromParent();
+      this.has.splice(i, 1);
+    }
+  }
+  private carry(dt: number) {
+    const k = 1 - Math.exp(-dt * 13);
+    for (const h of this.has) {
+      if (!h.held) continue;
+      this.people.get(h.who)!.palm(1, this.hit).applyMatrix4(this.toLocal);
+      this.hit.y += 0.02;
+      if (h.near) h.mesh.position.copy(this.hit);
+      else {
+        h.mesh.position.lerp(this.hit, k);
+        h.near = h.mesh.position.distanceTo(this.hit) < 0.02;
+        // One hand holds one thing.
+        if (h.near && h.slot) h.mesh.visible = false;
+      }
+    }
+  }
+
+  /** Hands of those who wait: they tell how long it takes. */
+  private waiting(dt: number) {
+    for (const c of this.counter.customers) {
+      const body = this.people.get(c.guest.id),
+        idle = this.idle.get(c.guest.id);
+      if (!body || !idle || c.state === 'coming' || body.busy) continue;
+      idle.wait -= dt;
+      if (idle.wait > 0) continue;
+      const { does, rest } = next(c.patience / c.most, idle.n);
+      body.play(does);
+      idle.n += 1;
+      idle.wait = rest * (0.7 + 0.6 * this.ctx.random());
+    }
   }
   private fly(
     mesh: THREE.Mesh,
@@ -652,7 +772,11 @@ export class RushSession implements Session {
       if (this.counter.over) this.close();
     } else if (this.phase !== 'done') this.choose();
     this.draw(dt);
+    this.waiting(dt);
     this.walk(dt);
+    this.carry(dt);
+    this.world(PLACE_X[1], TOP + 0.1, 0, this.shelfAt);
+    this.behind.update(dt, this.shelfAt);
     this.film(dt);
   }
 
@@ -716,7 +840,7 @@ export class RushSession implements Session {
       f.mesh.position.lerpVectors(f.from, f.to, s);
       f.mesh.position.y += 0.16 * Math.sin(Math.PI * s);
       if (t < 1) continue;
-      f.mesh.visible = false;
+      f.mesh.visible = Boolean(f.stays);
       if (f.own) f.mesh.removeFromParent();
       this.flying.splice(i, 1);
     }
@@ -749,39 +873,100 @@ export class RushSession implements Session {
       drawGauge(c, 96, now, ready, burnt, done),
     );
   }
+  /** One cloud over something hot. */
+  private rise(
+    from: Puffs,
+    x: number,
+    y: number,
+    z: number,
+    r: number,
+    thick: number,
+  ) {
+    const a = Math.random() - 0.5,
+      b = Math.random() - 0.5;
+    from.emit({
+      x: x + a * r * 1.6,
+      y,
+      z: z + b * r * 1.6,
+      vx: a * 0.05,
+      vy: 0.19 + 0.08 * Math.random(),
+      vz: b * 0.05,
+      life: 1.5,
+      from: 0.05,
+      to: 0.17,
+      thick,
+    });
+  }
+  /** Something hot is poured or something wet falls into the fat. */
+  private burst(
+    [x, z]: readonly [number, number],
+    r: number,
+    n: number,
+    thick: number,
+  ) {
+    for (let i = 0; i < n; i += 1)
+      this.rise(this.puffs, x, TOP + 0.12, z, r, thick);
+  }
+  /** Dough is slapped on: flour flies. */
+  private dust() {
+    for (let i = 0; i < 8; i += 1) {
+      const a = i * 0.785;
+      this.flour.emit({
+        x: -0.28 + 0.05 * Math.cos(a),
+        y: TOP + 0.05,
+        z: 0.28 + 0.04 * Math.sin(a),
+        vx: 0.24 * Math.cos(a),
+        vy: 0.14,
+        vz: 0.16 * Math.sin(a),
+        life: 1,
+        from: 0.04,
+        to: 0.16,
+        thick: 0.5,
+      });
+    }
+  }
+
   /** Steam, smoke and the quiet hiss of the oil. */
   private smells(dt: number) {
     const { counter: c } = this;
     this.steamIn -= dt;
     if (this.steamIn <= 0) {
-      this.steamIn = 0.16;
+      this.steamIn = 0.2;
       c.pans.forEach((p, i) => {
         const s = panStage(p);
         if (s === 'cold' || (s === 'raw' && p.heat < 2.5)) return;
         const [x, z] = AT.pans[i]!;
-        this.puffs.add(
-          x + (Math.random() - 0.5) * 0.1,
-          TOP + 0.17,
+        this.rise(
+          s === 'burnt' ? this.smoke : this.puffs,
+          x,
+          TOP + 0.15,
           z,
-          s === 'burnt' ? smoke : s === 'ready' ? steam : hot,
+          0.07,
+          s === 'raw' ? WARM : STEAM,
         );
       });
       if (c.oil)
-        this.puffs.add(
-          AT.oil[0] + (Math.random() - 0.5) * 0.12,
-          TOP + 0.12,
+        this.rise(
+          c.oil.t > TIME.samosa * 1.6 ? this.smoke : this.puffs,
+          AT.oil[0],
+          TOP + 0.1,
           AT.oil[1],
-          c.oil.t > TIME.samosa * 1.6 ? smoke : hot,
+          0.09,
+          WARM * 1.3,
         );
       if (c.griddle)
-        this.puffs.add(
+        this.rise(
+          c.griddle.t > TIME.side * 1.6 ? this.smoke : this.puffs,
           AT.griddle[0],
-          TOP + 0.1,
+          TOP + 0.08,
           AT.griddle[1],
-          c.griddle.t > TIME.side * 1.6 ? smoke : hot,
+          0.1,
+          WARM,
         );
     }
     this.puffs.update(dt);
+    this.smoke.update(dt);
+    this.flour.update(dt);
     this.hiss -= dt;
     if (this.phase === 'open' && this.hiss <= 0 && (c.oil || c.griddle)) {
       this.hiss = 1.25;
@@ -935,7 +1120,9 @@ export class RushSession implements Session {
     for (const t of [...this.bubbles, ...this.gauges]) t.dispose();
     for (const a of this.people.values()) a.root.removeFromParent();
     this.players.dispose();
-    this.puffs.dispose();
+    this.behind.dispose();
+    for (const id of this.people.keys()) this.clear(id);
+    for (const p of [this.puffs, this.smoke, this.flour]) p.dispose();
     this.stall.dispose();
     this.root.removeFromParent();
   }
