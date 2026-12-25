@@ -124,7 +124,7 @@ export class CarromSession implements Session {
         key: (code) => this.key(code),
       },
       new THREE.Vector3(0.15, 0, 0.015),
-      1.22,
+      { far: 1.16, pitch: 0.79, tilt: 0.17, fov: 48 },
     );
     this.light = new TableLight(ctx.renderer, {
       x: 0,
