@@ -1,0 +1,104 @@
+.drive-hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.drive-dial {
+  position: absolute;
+  right: 22px;
+  bottom: 22px;
+  display: grid;
+  grid-template-columns: auto auto auto;
+  align-items: baseline;
+  column-gap: 8px;
+  padding: 10px 16px 9px;
+  border-radius: 14px;
+  background: rgb(14 17 20 / 62%);
+}
+.drive-dial strong {
+  min-width: 2.1ch;
+  text-align: right;
+  font-size: 40px;
+  line-height: 1;
+  font-weight: 700;
+}
+.drive-gear {
+  min-width: 1.2ch;
+  font-size: 18px;
+  font-weight: 700;
+  color: #ffd479;
+}
+.drive-unit {
+  font-size: 13px;
+  opacity: 0.8;
+}
+.drive-lamp {
+  position: absolute;
+  top: -12px;
+  right: 14px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: none;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  background: #123d1b;
+  color: #86f39a;
+}
+.drive-lamp.hand {
+  right: 44px;
+  background: #4a1512;
+  color: #ff9d8f;
+}
+.drive-lamp.on {
+  display: grid;
+}
+.drive-keys {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 14px;
+  max-width: min(720px, calc(100vw - 380px));
+  padding: 9px 16px;
+  border-radius: 12px;
+  background: rgb(14 17 20 / 62%);
+  font-size: 14px;
+  transition: opacity 0.8s;
+}
+.drive-keys.gone {
+  opacity: 0;
+}
+.drive-keys kbd {
+  display: inline-block;
+  padding: 1px 7px;
+  margin-right: 2px;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 18%);
+  font: inherit;
+  font-weight: 700;
+}
+.drive-hint {
+  position: absolute;
+  left: 50%;
+  top: 17%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 18px;
+  border-radius: 12px;
+  background: rgb(14 17 20 / 66%);
+  font-size: 19px;
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: reduce) {
+  .drive-keys {
+    transition: none;
+  }
+}

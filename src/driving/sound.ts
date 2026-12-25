@@ -1,0 +1,144 @@
+import { fxLoop, fxPlay, fxWant } from '../fx/sound';
+import type { FxLoop } from '../fx/sound';
+import type { VehicleKind } from '../realism/manifest';
+import type { Motion } from './motion';
+
+// The sound of one vehicle: an engine that follows speed and gas, tyres, the
+// road, the horn. Every kind has its own (src/fx/sounds/drive.ts).
+
+/** Speed of the loop when idling and at the top of a gear. */
+const REVS: Record<VehicleKind, readonly [number, number]> = {
+  hatch: [0.72, 3.1],
+  sedan: [0.68, 2.9],
+  van: [0.74, 2.7],
+  suv: [0.62, 2.5],
+  bike: [0.95, 3.9],
+};
+const HORN: Record<VehicleKind, string> = {
+  hatch: 'fx-drive-horn-car',
+  sedan: 'fx-drive-horn-car',
+  suv: 'fx-drive-horn-van',
+  van: 'fx-drive-horn-van',
+  bike: 'fx-drive-horn-bike',
+};
+
+export const wantDriveSounds = () => fxWant('drive');
+
+export class VehicleSound {
+  private engine: FxLoop | undefined;
+  private road: FxLoop | undefined;
+  private grass: FxLoop | undefined;
+  private squeal: FxLoop | undefined;
+  private horn: FxLoop | undefined;
+  private alarm: FxLoop | undefined;
+  private readonly at: [number, number, number] = [0, 0, 0];
+  private gear = 0;
+  private rate = 0.7;
+  private catching = 0;
+
+  constructor(private readonly kind: VehicleKind) {}
+
+  private place(m: Motion): readonly [number, number, number] {
+    this.at[0] = m.x;
+    this.at[1] = m.y + 0.6;
+    this.at[2] = m.z;
+    return this.at;
+  }
+
+  start(m: Motion): void {
+    const at = this.place(m);
+    fxPlay(this.kind === 'bike' ? 'fx-drive-kick' : 'fx-drive-starter', { at });
+  }
+
+  /** The engine has caught. */
+  runs(m: Motion): void {
+    const at = this.place(m);
+    this.catching = 1;
+    this.engine ??= fxLoop(`fx-drive-${this.kind}`, {
+      gain: 0,
+      rate: 0.7,
+      at,
+      ref: 4,
+    });
+    this.road ??= fxLoop('fx-drive-road', { gain: 0, at, ref: 5 });
+    this.grass ??= fxLoop('fx-drive-grass', { gain: 0, at, ref: 5 });
+    this.squeal ??= fxLoop('fx-drive-squeal', { gain: 0, at, ref: 5 });
+  }
+
+  update(m: Motion, dt: number, inside: boolean, gas: number): void {
+    const at = this.place(m);
+    if (this.engine) {
+      this.catching = Math.max(0, this.catching - dt * 1.8);
+      const [low, high] = REVS[this.kind];
+      const want =
+        low + (high - low) * m.revs * (0.86 + 0.14 * gas) + 0.5 * this.catching;
+      this.rate += (want - this.rate) * Math.min(1, dt * 14);
+      // Under load it is louder and brighter than when it only rolls.
+      this.engine.set({
+        at,
+        rate: this.rate * (1 + 0.006 * Math.sin(performance.now() / 90)),
+        gain: (0.5 + 0.35 * m.revs + 0.4 * gas) * (inside ? 0.62 : 1),
+        cutoff: inside ? 900 + 1500 * gas : 3000 + 5000 * gas + 3000 * m.revs,
+      });
+      if (m.gear !== this.gear) {
+        this.gear = m.gear;
+        fxPlay('fx-drive-gear', { at, gain: 0.8 });
+      }
+    }
+    const v = m.speed,
+      soft = m.surface === 'grass' || m.surface === 'dirt';
+    const touch = m.airborne ? 0 : 1;
+    this.road?.set({
+      at,
+      gain: touch * Math.min(1.1, (v / 17) ** 1.5),
+      rate: 0.7 + v / 30,
+    });
+    this.grass?.set({
+      at,
+      gain: soft ? touch * Math.min(1, v / 7) : 0,
+      rate: 0.7 + v / 22,
+    });
+    const slip = soft ? 0 : Math.max(m.slide, m.scrub * 0.8) * touch;
+    this.squeal?.set({
+      at,
+      gain: v > 1.4 ? slip * 0.95 : slip * 0.3,
+      rate: 0.86 + 0.012 * v + 0.12 * slip,
+    });
+  }
+
+  blow(on: boolean, m: Motion): void {
+    if (on) {
+      const at = this.place(m);
+      if (this.horn) this.horn.set({ at });
+      else this.horn = fxLoop(HORN[this.kind], { at, gain: 1, ref: 6 });
+    } else if (this.horn) {
+      this.horn.stop(0.05);
+      this.horn = undefined;
+    }
+  }
+
+  ring(on: boolean, m: Motion): void {
+    if (on) {
+      const at = this.place(m);
+      if (this.alarm) this.alarm.set({ at });
+      else this.alarm = fxLoop('fx-drive-alarm', { at, gain: 0.9, ref: 5 });
+    } else if (this.alarm) {
+      this.alarm.stop(0.05);
+      this.alarm = undefined;
+    }
+  }
+
+  /** The key is turned back. */
+  off(): void {
+    this.blow(false, noWhere);
+    for (const l of [this.engine, this.road, this.grass, this.squeal])
+      l?.stop(0.35);
+    this.engine = this.road = this.grass = this.squeal = undefined;
+  }
+  dispose(): void {
+    this.off();
+    this.alarm?.stop(0.05);
+    this.alarm = undefined;
+  }
+}
+const noWhere = { x: 0, y: 0, z: 0 } as Motion;

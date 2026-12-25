@@ -1,0 +1,397 @@
+import * as THREE from 'three';
+import { Puffs } from '../minigames/board/puffs';
+import type { Puff } from '../minigames/board/puffs';
+import { softEdge } from '../minigames/board/soft';
+import { air } from '../realism/atmosphere';
+import type { Motion } from './motion';
+import type { VehicleSpec } from './specs';
+
+// Smoke, dust, tyre marks, splashes, the glow of the lamps and the soft shade
+// under a vehicle. A handful of draw calls for all vehicles together; nothing is
+// made anew while one drives.
+
+/** src/fx/water.ts comes with the rain: used when it is there. */
+interface Water {
+  waterAt(x: number, z: number, y?: number): { depth: number };
+  splash(
+    kind: 'wheel',
+    at: readonly [number, number, number],
+    more?: { strength?: number },
+  ): void;
+}
+const files = import.meta.glob<Partial<Water>>('../fx/water.ts');
+let water: Water | undefined;
+for (const load of Object.values(files))
+  void load().then(
+    (m) => {
+      if (m.waterAt && m.splash) water = m as Water;
+    },
+    () => undefined,
+  );
+
+/** Pieces of all tyre marks together; the oldest make room. */
+const MARKS = 700;
+/** They are gone after so many seconds. */
+const MARK_LIFE = 45;
+const GLOWS = 24;
+const SHADES = 12;
+
+interface Tread {
+  x: number;
+  z: number;
+  y: number;
+  on: boolean;
+}
+
+export class DriveEffects {
+  readonly root = new THREE.Group();
+  private readonly dust = new Puffs(90, '#b9a386', 0.75);
+  private readonly smoke = new Puffs(70, '#c9ccd0', 0.6);
+  private readonly dustInk = new THREE.Color('#b9a386');
+  private readonly smokeInk = new THREE.Color('#d3d6da');
+  private readonly puff: Puff & { vx: number; vy: number; vz: number } = {
+    x: 0,
+    y: 0,
+    z: 0,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    life: 1,
+    from: 0.1,
+    to: 1,
+    thick: 0.3,
+  };
+  private readonly marks: THREE.Mesh<
+    THREE.BufferGeometry,
+    THREE.ShaderMaterial
+  >;
+  private readonly markAt: THREE.BufferAttribute;
+  private readonly markInk: THREE.BufferAttribute;
+  private nextMark = 0;
+  private readonly tread: Tread[] = Array.from({ length: 4 }, () => ({
+    x: 0,
+    y: 0,
+    z: 0,
+    on: false,
+  }));
+  private readonly glow: THREE.Points<
+    THREE.BufferGeometry,
+    THREE.PointsMaterial
+  >;
+  private readonly glowAt: THREE.BufferAttribute;
+  private readonly glowInk: THREE.BufferAttribute;
+  private glows = 0;
+  private readonly shade: THREE.InstancedMesh;
+  private readonly soft = softEdge();
+  private shades = 0;
+  private time = 0;
+  private wait = 0;
+  private wheelWait = 0;
+
+  constructor() {
+    this.root.name = 'driving-effects';
+    const g = new THREE.BufferGeometry();
+    this.markAt = new THREE.BufferAttribute(new Float32Array(MARKS * 12), 3);
+    // How dark, and when it was made.
+    this.markInk = new THREE.BufferAttribute(new Float32Array(MARKS * 8), 2);
+    this.markAt.setUsage(THREE.DynamicDrawUsage);
+    this.markInk.setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('position', this.markAt);
+    g.setAttribute('ink', this.markInk);
+    const index = new Uint16Array(MARKS * 6);
+    for (let i = 0; i < MARKS; i += 1)
+      index.set(
+        [0, 1, 2, 2, 1, 3].map((k) => k + i * 4),
+        i * 6,
+      );
+    g.setIndex(new THREE.BufferAttribute(index, 1));
+    this.marks = new THREE.Mesh(
+      g,
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -3,
+        polygonOffsetUnits: -3,
+        side: THREE.DoubleSide,
+        uniforms: { uNow: { value: 0 } },
+        vertexShader: `attribute vec2 ink; uniform float uNow; varying float vInk;
+          void main() {
+            vInk = ink.x * clamp((${MARK_LIFE.toFixed(1)} - uNow + ink.y) / 12.0, 0.0, 1.0);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }`,
+        fragmentShader: `varying float vInk;
+          void main() { if (vInk < 0.004) discard; gl_FragColor = vec4(0.025, 0.024, 0.022, vInk); }`,
+      }),
+    );
+    this.marks.frustumCulled = false;
+    this.marks.renderOrder = 1;
+    this.marks.visible = false;
+
+    const lamps = new THREE.BufferGeometry();
+    this.glowAt = new THREE.BufferAttribute(new Float32Array(GLOWS * 3), 3);
+    this.glowInk = new THREE.BufferAttribute(new Float32Array(GLOWS * 3), 3);
+    lamps.setAttribute('position', this.glowAt);
+    lamps.setAttribute('color', this.glowInk);
+    this.glow = new THREE.Points(
+      lamps,
+      new THREE.PointsMaterial({
+        size: 0.75,
+        map: this.soft,
+        vertexColors: true,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        fog: false,
+      }),
+    );
+    this.glow.frustumCulled = false;
+    this.glow.renderOrder = 7;
+
+    this.shade = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({
+        color: 0x000000,
+        alphaMap: this.soft,
+        transparent: true,
+        opacity: 0.75,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+        fog: false,
+      }),
+      SHADES,
+    );
+    this.shade.frustumCulled = false;
+    this.root.add(
+      this.marks,
+      this.dust.points,
+      this.smoke.points,
+      this.glow,
+      this.shade,
+    );
+  }
+
+  /** Before the vehicles tell what they have. */
+  begin(dt: number): void {
+    this.time += dt;
+    this.glows = 0;
+    this.shades = 0;
+  }
+  end(dt: number): void {
+    const light = 0.12 + 0.88 * air.uDay.value;
+    (this.dust.points.material.uniforms.uInk!.value as THREE.Color)
+      .copy(this.dustInk)
+      .multiplyScalar(light);
+    (this.smoke.points.material.uniforms.uInk!.value as THREE.Color)
+      .copy(this.smokeInk)
+      .multiplyScalar(light);
+    this.dust.update(dt);
+    this.smoke.update(dt);
+    this.marks.material.uniforms.uNow!.value = this.time;
+    this.glow.geometry.setDrawRange(0, this.glows);
+    this.glow.visible = this.glows > 0;
+    this.glowAt.needsUpdate = this.glowInk.needsUpdate = true;
+    this.shade.count = this.shades;
+    this.shade.visible = this.shades > 0;
+    this.shade.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Light round a lamp; `size` is part of the strength. */
+  lamp(x: number, y: number, z: number, r: number, g: number, b: number): void {
+    if (this.glows >= GLOWS) return;
+    this.glowAt.setXYZ(this.glows, x, y, z);
+    this.glowInk.setXYZ(this.glows, r, g, b);
+    this.glows += 1;
+  }
+
+  private readonly m = new THREE.Matrix4();
+  under(m: Motion): void {
+    if (this.shades >= SHADES) return;
+    const { spec } = m;
+    const long = spec.half[0] * 2.16,
+      wide = spec.kind === 'bike' ? 0.62 : spec.half[1] * 2.3;
+    const lift = 1 - Math.min(0.8, m.airborne ? 0.3 : 0);
+    this.m.makeRotationY(m.yaw);
+    this.m.scale(size.set(long * lift, 1, wide * lift));
+    this.m.setPosition(
+      m.x,
+      Math.max(...m.under) * 0.5 + Math.min(...m.under) * 0.5 + 0.012,
+      m.z,
+    );
+    this.shade.setMatrixAt(this.shades, this.m);
+    this.shades += 1;
+  }
+
+  /** What the driven vehicle leaves behind. */
+  trail(m: Motion, dt: number, gas: number, wet: number): void {
+    const { spec, puff } = this.of(m);
+    const v = m.speed;
+    const soft = m.surface === 'grass' || m.surface === 'dirt';
+    // Exhaust: thin when idling, a cloud at full gas.
+    this.wait -= dt;
+    if (this.wait <= 0) {
+      const push = gas * (1 - m.revs * 0.5);
+      this.wait = 0.16 - 0.1 * push;
+      const at =
+        spec.kind === 'bike'
+          ? [-0.92, 0.34, 0.14]
+          : [-spec.half[0] - 0.02, 0.27, spec.half[1] * 0.55];
+      const cos = Math.cos(m.yaw),
+        sin = Math.sin(m.yaw);
+      puff.x = m.worldX(at[0]!, at[2]!);
+      puff.y = m.y + at[1]!;
+      puff.z = m.worldZ(at[0]!, at[2]!);
+      puff.vx = -cos * (0.7 + push) + m.vx * 0.35;
+      puff.vz = sin * (0.7 + push) + m.vz * 0.35;
+      puff.vy = 0.22;
+      puff.life = 0.9 + 0.5 * push;
+      puff.from = 0.07;
+      puff.to = 0.5 + 0.5 * push;
+      puff.thick = (spec.kind === 'bike' ? 0.16 : 0.11) + 0.24 * push;
+      this.smoke.emit(puff);
+    }
+    this.wheelWait -= dt;
+    const throws = this.wheelWait <= 0;
+    if (throws) this.wheelWait = 0.045;
+    for (let i = 0; i < 4; i += 1) {
+      const t = this.tread[i]!;
+      const side = i % 2 ? 1 : -1;
+      if (!spec.track && side > 0) {
+        t.on = false;
+        continue;
+      }
+      const ax = i < 2 ? spec.front : spec.rear,
+        az = side * spec.track;
+      const x = m.worldX(ax, az),
+        z = m.worldZ(ax, az),
+        y = m.under[i]! + 0.014;
+      const slip = m.airborne
+        ? 0
+        : Math.max(m.slide, i < 2 ? m.scrub * 0.25 : m.scrub);
+      // Rubber on paving, a pressed track on grass.
+      const ink = soft
+        ? v > 1
+          ? 0.1 + 0.25 * slip
+          : 0
+        : slip > 0.12
+          ? Math.min(0.62, slip * 0.75) * (1 - 0.7 * wet)
+          : 0;
+      this.mark(
+        t,
+        x,
+        y,
+        z,
+        spec.tyre * (spec.kind === 'bike' ? 0.9 : 0.72),
+        ink,
+      );
+      if (!throws || m.airborne) continue;
+      const pool = water?.waterAt(x, z, y).depth ?? 0;
+      if (pool > 0.006 && v > 1.2)
+        water!.splash('wheel', [x, y, z], { strength: Math.min(1.6, v / 9) });
+      const rear = i >= 2;
+      const cloud =
+        soft && wet < 0.4
+          ? Math.min(1, v / 9) * (rear ? 1 : 0.4) + slip
+          : slip > 0.3
+            ? slip
+            : 0;
+      if (cloud < 0.08) continue;
+      puff.x = x + (Math.random() - 0.5) * 0.2;
+      puff.y = y + 0.08;
+      puff.z = z + (Math.random() - 0.5) * 0.2;
+      puff.vx = m.vx * 0.22 + (Math.random() - 0.5) * 0.7;
+      puff.vz = m.vz * 0.22 + (Math.random() - 0.5) * 0.7;
+      puff.vy = 0.35 + 0.5 * Math.random();
+      puff.life = 0.8 + 0.7 * Math.random();
+      puff.from = 0.22;
+      puff.to = 0.9 + 0.9 * cloud;
+      puff.thick =
+        Math.min(0.42, 0.34 * cloud) * (spec.kind === 'bike' ? 0.75 : 1);
+      (soft ? this.dust : this.smoke).emit(puff);
+    }
+  }
+  private readonly pair = {
+    spec: undefined as unknown as VehicleSpec,
+    puff: this.puff,
+  };
+  private of(m: Motion) {
+    this.pair.spec = m.spec;
+    return this.pair;
+  }
+
+  /** A cloud where something hard was hit. */
+  crash(x: number, y: number, z: number, power: number): void {
+    const { puff } = this;
+    for (let i = 0; i < 5; i += 1) {
+      puff.x = x;
+      puff.y = y + 0.2 + 0.1 * i;
+      puff.z = z;
+      puff.vx = (Math.random() - 0.5) * 2.4;
+      puff.vz = (Math.random() - 0.5) * 2.4;
+      puff.vy = 0.3 + Math.random() * 0.7;
+      puff.life = 0.7 + Math.random() * 0.5;
+      puff.from = 0.12;
+      puff.to = 0.7 + 0.5 * power;
+      puff.thick = 0.12 + 0.2 * power;
+      this.dust.emit(puff);
+    }
+  }
+
+  private mark(
+    t: Tread,
+    x: number,
+    y: number,
+    z: number,
+    wide: number,
+    ink: number,
+  ): void {
+    const dx = x - t.x,
+      dz = z - t.z,
+      d = Math.hypot(dx, dz);
+    if (ink <= 0 || !t.on || d > 1.6) {
+      t.x = x;
+      t.y = y;
+      t.z = z;
+      t.on = ink > 0;
+      return;
+    }
+    if (d < 0.16) return;
+    const i = this.nextMark;
+    this.nextMark = (i + 1) % MARKS;
+    const nx = (-dz / d) * wide * 0.5,
+      nz = (dx / d) * wide * 0.5;
+    const { markAt, markInk } = this;
+    markAt.setXYZ(i * 4, t.x + nx, t.y, t.z + nz);
+    markAt.setXYZ(i * 4 + 1, t.x - nx, t.y, t.z - nz);
+    markAt.setXYZ(i * 4 + 2, x + nx, y, z + nz);
+    markAt.setXYZ(i * 4 + 3, x - nx, y, z - nz);
+    for (let k = 0; k < 4; k += 1) markInk.setXY(i * 4 + k, ink, this.time);
+    markAt.needsUpdate = markInk.needsUpdate = true;
+    this.marks.visible = true;
+    t.x = x;
+    t.y = y;
+    t.z = z;
+  }
+
+  /** The next vehicle does not go on where the last one stopped. */
+  lift(): void {
+    for (const t of this.tread) t.on = false;
+  }
+
+  dispose(): void {
+    this.root.removeFromParent();
+    this.dust.dispose();
+    this.smoke.dispose();
+    this.marks.geometry.dispose();
+    this.marks.material.dispose();
+    this.glow.geometry.dispose();
+    this.glow.material.dispose();
+    this.shade.geometry.dispose();
+    (this.shade.material as THREE.Material).dispose();
+    this.shade.dispose();
+    this.soft.dispose();
+  }
+}
+const size = new THREE.Vector3();
