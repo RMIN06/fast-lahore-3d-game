@@ -53,13 +53,19 @@ const shot = async (page: Page, name: string) => {
 /**
  * One ball as a person bowls it: hold, watch the needle, let go in the green.
  * The page lets go itself, because a command from outside comes too late.
- * Returns how long the button was held and where the needle stopped (s).
+ * Returns how long the button was held, where the needle stopped and the
+ * longest picture meanwhile (s).
  */
 async function bowl(page: Page, n: number) {
   await page.keyboard.press(`Digit${1 + (n % 4)}`);
   return page.evaluate(
     () =>
-      new Promise<{ held: number; slip: number; said: string }>((resolve) => {
+      new Promise<{
+        held: number;
+        slip: number;
+        said: string;
+        longest: number;
+      }>((resolve) => {
         const canvas = document.querySelector('canvas')!;
         const send = (type: string) => {
           const e = new MouseEvent(type, { button: 0, bubbles: true });
@@ -71,14 +77,22 @@ async function bowl(page: Page, n: number) {
           return (parseFloat(needle.style.left) / 100) * 1.2 - 0.9;
         };
         const from = send('mousedown');
+        let longest = 0;
+        let last = performance.now();
         const watch = () => {
+          const now = performance.now();
+          longest = Math.max(longest, (now - last) / 1000);
+          last = now;
           if (performance.now() - from < 1000 || at() < -0.012)
             return requestAnimationFrame(watch);
           const held = (send('mouseup') - from) / 1000;
           const said = () =>
             document.querySelector('[data-testid="cricket-word"]')!
               .textContent ?? '';
-          setTimeout(() => resolve({ held, slip: at(), said: said() }), 150);
+          setTimeout(
+            () => resolve({ held, slip: at(), said: said(), longest }),
+            150,
+          );
         };
         requestAnimationFrame(watch);
       }),
@@ -94,15 +108,20 @@ test('bowling: two overs with the bar, to the end', async ({ page }) => {
   await expect(page.getByTestId('cricket-keys')).toContainText('Leg spin');
   const words = new Set<string>();
   let n = 0;
+  let exact = 0;
   let during = '';
   const stop = Date.now() + 300_000;
   while (Date.now() < stop && !(await page.getByTestId('mg-result').count())) {
     const now = await word.textContent({ timeout: 800 }).catch(() => '');
     if (now?.startsWith('Set the mark')) {
       await shot(page, `bowl-${n}-a`);
-      const { held, slip, said } = await bowl(page, n);
-      // The needle shows the real time the button was held.
-      expect(Math.abs(held - 1.9 - slip)).toBeLessThan(0.02);
+      const { held, slip, said, longest } = await bowl(page, n);
+      // The needle shows the real time the button was held. (The game goes
+      // slower than the clock while a picture takes longer than 0.1 s.)
+      if (longest < 0.09) {
+        expect(Math.abs(held - 1.9 - slip)).toBeLessThan(0.02);
+        exact += 1;
+      }
       expect(said).toMatch(/Perfect|Good ball|Too early|Too late/);
       words.add(said);
       if (n < 4) await page.waitForTimeout(500);
@@ -118,6 +137,7 @@ test('bowling: two overs with the bar, to the end', async ({ page }) => {
     description: `${n} balls: ${[...words].join(' | ')}\nbefore ${before}\nwhile playing ${during}`,
   });
   console.info(test.info().annotations.at(-1)!.description);
+  expect(exact).toBeGreaterThan(0);
   expect([...words].join()).toMatch(/Perfect|Good ball/);
   await expect(page.getByTestId('mg-last')).toHaveText('cricket:finished');
   await expect(page.getByTestId('mg-result')).toContainText(/win|tie/);
