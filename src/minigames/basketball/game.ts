@@ -28,6 +28,7 @@ import {
 } from '../sports/motion';
 import type { Net } from '../sports/net';
 import { Stage, clamp } from '../sports/stage';
+import { Duel } from './duel';
 import {
   FREE_THROW_DISTANCE,
   FREE_THROWS,
@@ -745,9 +746,12 @@ export const basketball: MiniGameDef = {
   id: 'basketball',
   title: 'Basketball',
   modes: [
+    { id: 'duel', label: '1 v 1' },
     { id: 'freethrows', label: 'Free throws (10)' },
     { id: 'shootout', label: '60-second shootout' },
   ],
   start: (ctx, mode) =>
-    new Shooting(ctx, mode === 'shootout' ? 'shootout' : 'freethrows'),
+    mode === 'duel'
+      ? new Duel(ctx)
+      : new Shooting(ctx, mode === 'shootout' ? 'shootout' : 'freethrows'),
 };
