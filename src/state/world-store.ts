@@ -37,6 +37,16 @@ export const useWorldStore = create<WorldState>((set, get) => ({
   },
 }));
 
+/** Does the name say no more than the plate at the door? "CS LAB-1" and "CS Lab 1", "LAB-05" and "CS Lab 5". */
+const sameWords = (code: string, name: string) => {
+  const words = (text: string) =>
+    (text.toLowerCase().match(/[a-z]+|\d+/g) ?? []).map((w) =>
+      w.replace(/^0+(?=\d)/, ''),
+    );
+  const said = words(name);
+  return words(code).every((w) => said.includes(w));
+};
+
 /** "F · 2nd Floor · F201" style text for the HUD. */
 export const locationLabel = (l: Location) =>
   !l.buildingId
@@ -45,7 +55,9 @@ export const locationLabel = (l: Location) =>
         `Block ${signLetter(l.buildingId)} · ${l.buildingLabel}`,
         l.floorLabel,
         l.roomCode
-          ? `${l.roomCode} ${l.roomName !== l.roomCode ? l.roomName : ''}`.trim()
+          ? sameWords(l.roomCode, l.roomName ?? '')
+            ? l.roomCode
+            : `${l.roomCode} ${l.roomName ?? ''}`.trim()
           : l.roomName,
       ]
         .filter(Boolean)
