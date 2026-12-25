@@ -36,7 +36,7 @@ describe('who moves which man', () => {
       const teams = makeTeams(names(n), 'two', 5);
       const match = { mode: '3v3', teams };
       const size = sizeOf(match);
-      expect(size).toBe(n > 6 ? 5 : 3);
+      expect(size).toBe(n > 6 ? 5 : n > 2 ? 3 : 2);
       const crew = drivers(match);
       expect(crew).toHaveLength(2 * size);
       expect(crew.filter(Boolean).sort()).toEqual(names(n));
@@ -731,7 +731,7 @@ describe('one pitch, several computers', () => {
     });
 
   test('friends who do nothing: the computer players go for the ball', () => {
-    const r = room(2);
+    const r = room(2, { mode: '5v5' });
     r.run(2);
     const { game } = r.list[0]!;
     let still = 0,
@@ -748,7 +748,7 @@ describe('one pitch, several computers', () => {
     const r = room(2);
     r.run(3);
     const [host, guest] = r.list;
-    const man = host!.game.men[5]!;
+    const man = host!.game.men.at(-1)!;
     expect(man.you).toBe(true);
     guest!.asleep = true;
     r.run(5);

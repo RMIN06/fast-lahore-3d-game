@@ -40,8 +40,9 @@ export const inviteLink = (code: string, address: string): string =>
 /** Friends are not asked what a player alone is asked. */
 const FRIENDS: Partial<Record<string, string>> = {
   'cricket match': 'Two overs and three wickets each',
-  'futsal 3v3': '3 v 3 (2 x 2 minutes)',
-  'futsal 5v5': '5 v 5 (2 x 2 minutes)',
+  'futsal 3v3': 'Only friends (2 x 2 minutes)',
+  'futsal quick': 'Only friends, quick (2 x 45 seconds)',
+  'futsal 5v5': '5 v 5, filled up with computer players',
 };
 export const modeLabel = (id: MiniGameId, mode: string): string =>
   FRIENDS[`${id} ${mode}`] ??

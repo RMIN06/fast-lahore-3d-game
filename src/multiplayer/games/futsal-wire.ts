@@ -74,7 +74,7 @@ export const futsalEvent = z.discriminatedUnion('k', [
     /** Every man: along, across, facing, his speed, his motion and how far it is (1/100 s). */
     m: z
       .array(z.tuple([cm, cm, angle, pace, pace, int(0, 20), int(0, 1000)]))
-      .min(6)
+      .min(4)
       .max(10),
     /** Sounds since the last one, and how loud (0 to 100). */
     s: z.array(z.tuple([int(0, 20), int(0, 100)])).max(8),
@@ -112,12 +112,18 @@ export const whole = (x: number, most: number) =>
 /** The same angle between -PI and PI. */
 export const turned = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-/** Men in a team: three, or five when four friends are in one team. */
+/**
+ * Men in a team: the friends, and the computer only in goal. Three of them
+ * have a keeper of their own; only 5 v 5 is filled up with the computer.
+ */
 export const sizeOf = ({
   mode,
   teams,
-}: Pick<Match, 'mode' | 'teams'>): 3 | 5 =>
-  mode === '5v5' || teams.some((t) => t.length > 3) ? 5 : 3;
+}: Pick<Match, 'mode' | 'teams'>): 2 | 3 | 5 => {
+  const most = Math.max(...teams.map((t) => t.length));
+  if (mode === '5v5' || most > 3) return 5;
+  return most > 1 ? 3 : 2;
+};
 
 /**
  * Who moves which man, in the order of the game: team A from its keeper to its
