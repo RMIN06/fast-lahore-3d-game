@@ -365,6 +365,44 @@ describe('one pitch, several computers', () => {
     f.yaw = Math.atan2(-(to.x - f.feet[0]), -(to.z - f.feet[2]));
   };
 
+  test('two friends on one spot step out of each other, and only by themselves', () => {
+    const r = room(2);
+    r.run(2);
+    const [host, guest] = r.list;
+    const lay = () => {
+      clear(r);
+      host!.game.drop(12, -6);
+    };
+    const apart = () =>
+      Math.hypot(
+        host!.feet[0] - guest!.feet[0],
+        host!.feet[2] - guest!.feet[2],
+      );
+    r.run(1, () => {
+      lay();
+      stand(host!, 0, 0);
+      stand(guest!, 5, 0);
+    });
+    // Whoever is alone on his spot is not moved.
+    const spot = host!.game.stage.p(0, 0);
+    expect(host!.feet[0]).toBe(spot.x);
+    stand(guest!, 0, 0);
+    r.run(1.5, lay);
+    expect(apart()).toBeGreaterThan(0.5);
+    expect(apart()).toBeLessThan(1);
+    // One who runs on into the other does not get through him.
+    let least = 9;
+    r.run(1.5, (dt) => {
+      lay();
+      const [x, , z] = guest!.feet;
+      const d = apart();
+      guest!.feet[0] += ((host!.feet[0] - x) / d) * 4 * dt;
+      guest!.feet[2] += ((host!.feet[2] - z) / d) * 4 * dt;
+      least = Math.min(least, apart());
+    });
+    expect(least).toBeGreaterThan(0.3);
+  });
+
   test('a guest shoots: the ball flies on both and the goal counts on both', () => {
     const r = room(2);
     r.run(2);

@@ -67,6 +67,8 @@ const JUMP = 3;
 const CALL = 1.5;
 /** His foot may be this much farther off: what he sees is a little old (m). */
 const LATE = 0.5;
+/** Two friends do not stand nearer to each other (m), as the men of the game for one. */
+const BODY = 0.6;
 /** A friend in goal catches only so near to it (m). */
 const BOX = 5;
 
@@ -694,9 +696,37 @@ export class SharedFutsal extends FutsalMatch {
     if (this.owner === m && d > 1.1) this.toFoot(m, this.ball.x, this.ball.z);
   }
 
+  /**
+   * You step out of another friend's man. Half of the way is his, on his own
+   * computer: so nobody is moved by somebody else's line.
+   */
+  private giveWay() {
+    const { men, you, pitch } = this;
+    const { player } = this.room;
+    const [x, y, z] = player.feet();
+    p.set(x, y, z);
+    for (let i = 0; i < men.length; i += 1) {
+      const m = men[i]!;
+      if (m === you || !this.there(this.crew[i], SILENT)) continue;
+      const dx = p.x - m.who.at.x,
+        dz = p.z - m.who.at.z;
+      const d = Math.hypot(dx, dz);
+      // The last centimetres do not count: the player is not placed for ever.
+      if (d > BODY - 0.03) continue;
+      const way = (BODY - d) / 2;
+      // On one spot each has a side of his own.
+      p.x += d < 1e-3 ? (you.n < m.n ? -way : way) : (dx / d) * way;
+      p.z += d < 1e-3 ? 0 : (dz / d) * way;
+    }
+    if (p.x === x && p.z === z) return;
+    pitch.keepInside(p, 0.3);
+    player.teleport([p.x, y, p.z]);
+  }
+
   protected override controls(dt: number) {
     const { you, leading } = this;
     const { who } = you;
+    this.giveWay();
     const saves = leading
       ? you.keeper && this.guard(you, dt)
       : isSave(who.motion);
