@@ -170,3 +170,25 @@ describe('penalty shootout', () => {
     expect(wild.saves).toBeLessThan(good.saves);
   });
 });
+
+describe('before the first kick', () => {
+  test('from the phone it asks for the level; Begin starts the kicks', () => {
+    const robot = new Robot({ seed: 1 });
+    const game = new Penalties(robot.context(venue, { seed: 1 }));
+    robot.frame(game);
+    const rows = game.hud().setup?.rows ?? [];
+    expect(rows.map((r) => r.id)).toContain('level');
+    game.act?.('level:hard');
+    game.act?.('go');
+    robot.frame(game);
+    expect(game.hud().setup).toBeUndefined();
+    game.dispose();
+  });
+  test('after a match the level is known: nothing is asked', () => {
+    const robot = new Robot({ seed: 1 });
+    const game = new Penalties(robot.context(venue, { seed: 1 }), 'easy');
+    robot.frame(game);
+    expect(game.hud().setup).toBeUndefined();
+    game.dispose();
+  });
+});

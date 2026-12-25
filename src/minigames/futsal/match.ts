@@ -1547,6 +1547,8 @@ export class FutsalMatch implements Session {
     const h = ball.y - stage.court.y;
     const metres = this.toGoal(you);
     const s = this.dir(0);
+    // In the air the ball sets the moment: holding on for it is no mistake.
+    if (h > AIR) power = Math.min(power, POWER[level].over - 0.02);
     // Along the ground towards the goal: it is meant for the goal.
     if (p.y - stage.court.y < 0.25) {
       const from = stage.a(ball.x, ball.z) * s,

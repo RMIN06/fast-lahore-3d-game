@@ -473,6 +473,27 @@ describe('you play', () => {
     expect(beaten).toBeGreaterThan(1);
   });
 
+  test('a ball in the air: held to the end is a header, not over the bar', () => {
+    const { match: g, robot } = openMatch(R, world, PLAN, { seed: 2 });
+    robot.frame(g);
+    const line = g.pitch.half;
+    alone(robot, g, line - 5, 0);
+    const events: FutsalEvent[] = [];
+    g.onEvent = (e) => events.push(e);
+    const to = lookAt(g, line, 0, 1);
+    robot.look(to.yaw, to.pitch);
+    // Held for 1.5 s while the ball is on its way.
+    const end = robot.charge(robot.now, 1.5);
+    while (robot.now < end) robot.frame(g);
+    g.drop(line - 4.6, 0);
+    g.ball.place(g.ball.x, g.stage.court.y + 1.6, g.ball.z);
+    for (let i = 0; i < 4; i += 1) robot.frame(g);
+    const shot = events.find((e) => e.type === 'shot');
+    expect(shot).toMatchObject({ how: 'header' });
+    if (shot?.type === 'shot') expect(shot.verdict).not.toBe('over');
+    g.dispose();
+  });
+
   test('every match tells its story: kick-offs, shots, goals, the end', () => {
     const { match: g, robot } = openMatch(
       R,
