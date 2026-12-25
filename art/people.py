@@ -850,8 +850,8 @@ if hair:
         W[:, INDEX["neck_01"]] = low * 0.35
     set_weights(hair, tidy(W))
     if P.get("bun"):
-        # A small knot at the back made from a wound tube of hair.
-        c = np.array([0, HV[:, 1].max() + 0.012, eye[2] + 0.035])
+        # A small knot at the back made from a wound tube of hair, half in the hair: the cards are thin there, further out it floats.
+        c = np.array([0, HV[:, 1].max() - 0.006, eye[2] + 0.035])
         a = np.linspace(0, 4 * np.pi, 40)
         k = np.linspace(0, 1, 40)
         rr = 0.017 * (1 - 0.55 * k)
