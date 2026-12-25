@@ -61,6 +61,9 @@ const COMPUTER_THINKS = 1.2;
 /** Longer than a ball can take: then the chief decides it. */
 const LOST = 6;
 const BREAK = 5;
+/** The bowler looks through a longer lens (degrees) than the game's own camera. */
+const LENS = 17,
+  GAME_LENS = 40;
 /** Nothing heard from a friend for so long: the computer plays for him. */
 const SILENT = 15;
 const HERE = 2;
@@ -137,7 +140,7 @@ export class SharedCricket implements Session {
   private readonly mark: Mark = { ...GOOD };
   private held: number | undefined;
   private readonly spot = new Mesh(
-    new CircleGeometry(0.22, 28).rotateX(-Math.PI / 2),
+    new CircleGeometry(0.28, 28).rotateX(-Math.PI / 2),
     new MeshBasicMaterial({ transparent: true, opacity: 0.8 }),
   );
   private readonly hidden: string[];
@@ -430,6 +433,9 @@ export class SharedCricket implements Session {
       this.chief() === ctx.you
     )
       this.tell(this.seen ?? '0');
+    // The game draws a far ball larger; through the long lens it is near.
+    if (this.behind)
+      ctx.camera.position.lerp(this.batting.ball, 1 - LENS / GAME_LENS);
     this.play(dt);
     this.film();
     if (!this.ended || codeAt(this.log, at) === undefined) return;
@@ -451,12 +457,19 @@ export class SharedCricket implements Session {
     }
   }
 
+  /** You look from behind your own run-up. */
+  private get behind() {
+    return (
+      this.isYou(this.roles.bowler) &&
+      this.batting.phase !== 'result' &&
+      !this.ended
+    );
+  }
   /** The bowler sees the pitch from behind his own run-up. */
   private film() {
     const { batting: game, ctx, spot } = this;
     spot.visible = this.aiming;
-    if (!this.isYou(this.roles.bowler) || game.phase === 'result' || this.ended)
-      return;
+    if (!this.behind) return;
     const { stage } = game;
     const half = stage.court.length / 2;
     stage.p(-half - 13.5, -0.25, 3.1, from);
@@ -464,7 +477,7 @@ export class SharedCricket implements Session {
     const camera = ctx.camera as PerspectiveCamera;
     camera.position.copy(from);
     camera.lookAt(to);
-    camera.fov = 17;
+    camera.fov = LENS;
     camera.updateProjectionMatrix();
     if (!spot.visible) return;
     const bat = half - CRICKET.crease.popping - 0.16;
