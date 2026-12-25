@@ -23,7 +23,9 @@ class LastDay {
   constructor(
     private readonly s: Stage,
     private readonly data: FarewellData,
-  ) {}
+  ) {
+    s.count = () => data.stops.filter((x) => this.kept[x.id]).length;
+  }
 
   private *lines(lines: readonly Line[]): Step {
     for (const [who, text] of lines)

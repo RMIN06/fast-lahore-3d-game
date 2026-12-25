@@ -36,6 +36,7 @@ class Show {
     private readonly data: RadioData,
   ) {
     radio.prepare();
+    s.count = () => this.points;
     s.onEnd(() => radio.stop());
   }
 
@@ -177,7 +178,7 @@ class Show {
     yield* this.letter(letters[0]!);
     yield* this.card(cards[0]!);
     yield* this.letter(letters[1]!);
-    const t = s.pick(data.trouble);
+    const t = s.pick(data.trouble, 'trouble');
     yield* this.answers(t.text, t.options);
     yield* this.card(cards[1]!);
     yield* this.letter(letters[2]!);

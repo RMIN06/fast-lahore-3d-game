@@ -129,6 +129,7 @@ class Demo {
     this.props = new Props(s);
     this.left = data.seconds.table * 2 + 24;
     this.build();
+    s.count = () => total(this.marks);
   }
 
   private build() {
@@ -473,7 +474,10 @@ class Demo {
         yield* s.say(judge, data.show.good[k % data.show.good.length]!);
       }
     }
-    for (const [k, q] of s.shuffle(project.questions).slice(0, 3).entries())
+    for (const [k, q] of s
+      .shuffle(project.questions, 'questions')
+      .slice(0, 3)
+      .entries())
       marks.questions += yield* answer(judges[k]!, q.text, q.options);
     yield* s.say(
       judges[0]!,

@@ -68,6 +68,7 @@ class ExamWeek {
   ) {
     this.week =
       mode === 'new' ? newWeek() : readKept(KEEP, weekSchema, newWeek());
+    s.count = () => this.week.marks.reduce((sum, m) => sum + m, 0);
   }
 
   private meters() {
@@ -200,7 +201,9 @@ class ExamWeek {
     if (slow) yield* s.say('You', data.exam.tired);
     if (cross > 0)
       yield* s.say('You', data.exam.helped.replace('{n}', String(cross)));
-    const questions = s.shuffle(subject.questions).slice(0, QUESTIONS);
+    const questions = s
+      .shuffle(subject.questions, `paper ${n}`)
+      .slice(0, QUESTIONS);
     const each = secondsPerQuestion(week);
     let right = 0;
     for (const [i, q] of questions.entries()) {

@@ -42,6 +42,7 @@ class SocietyWeek {
     this.society =
       data.societies.find((x) => x.id === mode) ?? data.societies[0]!;
     this.props = new Props(s);
+    s.count = () => pointsOf(this.week);
   }
 
   private fill = (text: string) =>

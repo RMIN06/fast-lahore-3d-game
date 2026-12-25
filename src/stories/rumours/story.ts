@@ -49,6 +49,7 @@ class Hunt {
       data.people.map((p) => p.id),
       rng(hash(seed)),
     );
+    s.count = () => this.heard.length;
   }
 
   private person = (id: string) => this.data.people.find((p) => p.id === id)!;

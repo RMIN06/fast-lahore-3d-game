@@ -137,6 +137,8 @@ export class Stage {
   camera?: (() => void) | undefined;
   /** The player stands still (looking at a screen, posing). */
   still = false;
+  /** What the player has reached so far, for the table of friends. */
+  count = () => 0;
 
   constructor(
     readonly ctx: MiniGameContext,
@@ -157,12 +159,16 @@ export class Stage {
     return this.ctx.player.feet();
   }
   random = () => this.ctx.random();
-  pick = <T>(list: readonly T[]): T =>
-    list[Math.floor(this.ctx.random() * list.length)]!;
-  shuffle = <T>(list: readonly T[]): T[] => {
+  /** `what`: named things are the same for friends, whatever each has done before. */
+  private luck = (what?: string) =>
+    (what ? this.ctx.luck?.(what) : undefined) ?? this.ctx.random;
+  pick = <T>(list: readonly T[], what?: string): T =>
+    list[Math.floor(this.luck(what)() * list.length)]!;
+  shuffle = <T>(list: readonly T[], what?: string): T[] => {
+    const random = this.luck(what);
     const out = [...list];
     for (let i = out.length - 1; i > 0; i -= 1) {
-      const k = Math.floor(this.ctx.random() * (i + 1));
+      const k = Math.floor(random() * (i + 1));
       [out[i], out[k]] = [out[k]!, out[i]!];
     }
     return out;
