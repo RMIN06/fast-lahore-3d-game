@@ -123,12 +123,11 @@ export async function forceAct(
   return id;
 }
 
-/** Cricket asks for level, length and target; a click then skips the walk of the teams. */
+/** Cricket opens with one screen; a click then skips the walk of the teams. */
 export async function startCricket(page: Page): Promise<void> {
-  for (const question of ['How good', 'How long', 'How many runs']) {
-    await expect(page.getByTestId('mg-question')).toContainText(question);
-    await page.keyboard.press('Digit1');
-  }
+  await page.getByTestId('set-level-0').click();
+  await page.getByTestId('set-overs-0').click();
+  await page.getByTestId('set-go').click();
   await expect(page.getByTestId('cricket-big-word')).toContainText('runs');
   await page.waitForTimeout(500);
   await page.mouse.click(400, 260);

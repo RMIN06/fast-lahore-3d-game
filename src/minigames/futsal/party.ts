@@ -91,11 +91,25 @@ export class Party {
       this.ready = false;
       // Hardly anything to show: a goal straight from the kick-off.
       if (this.replay.seconds < 0.8) this.t = AGAIN + 1;
+      else this.clear(shown);
       return;
     }
     if (skip) this.t = AGAIN + 1;
     const from = Math.min(FROM, this.replay.seconds);
     this.replay.show(Math.max(0, from - this.t * SLOW), shown);
+  }
+
+  /** The repeat is seen from the post at which no keeper lies or stands. */
+  private clear(shown: Object3D) {
+    this.replay.show(0, shown);
+    const { stage, pitch, end } = this;
+    for (const { who, keeper } of this.guests) {
+      if (!keeper) continue;
+      const { x, z } = who.root.position;
+      const b = stage.b(x, z);
+      if (end * stage.a(x, z) > pitch.half - 6 && Math.abs(b) > 0.4)
+        this.side = b > 0 ? -1 : 1;
+    }
   }
 
   private joy(dt: number) {
@@ -195,7 +209,7 @@ export class Party {
       stage.p(
         end * (pitch.half - 0.9),
         this.side * (pitch.lines.post + 2.1),
-        1.25,
+        1.7,
         at,
       );
       if (cut) this.eye.copy(ball);
