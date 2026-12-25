@@ -37,6 +37,8 @@ export interface Key {
   key: string;
   text: string;
   on?: boolean;
+  /** The one that would be clever now. */
+  tip?: boolean;
 }
 const MOUSE = (side: 'left' | 'right') =>
   `<svg viewBox="0 0 18 24" width="18" height="24" aria-hidden="true"><path d="${side === 'left' ? 'M9 1.5A7.5 7.5 0 0 0 1.5 9v1.5H9z' : 'M9 1.5A7.5 7.5 0 0 1 16.5 9v1.5H9z'}" class="is-pressed"/><rect x="1.5" y="1.5" width="15" height="21" rx="7.5"/><path d="M9 1.5v9M1.5 10.5h15"/></svg>`;
@@ -268,7 +270,7 @@ export class Screen {
     if (
       !this.is(
         name,
-        list.map((k) => k.key + k.text + String(Boolean(k.on))).join('|'),
+        list.map((k) => `${k.key}${k.text}${k.on}${k.tip}`).join('|'),
       )
     )
       return;
@@ -281,7 +283,7 @@ export class Screen {
           b.innerHTML = MOUSE(k.key);
         } else b.textContent = k.key;
         e.append(b, k.text);
-        if (k.on) e.className = 'is-on';
+        e.className = `${k.on ? 'is-on' : ''}${k.tip ? ' is-tip' : ''}`.trim();
         return e;
       }),
     );

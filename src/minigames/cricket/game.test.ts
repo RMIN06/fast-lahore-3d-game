@@ -42,7 +42,7 @@ const player =
         r.once('run', `${g.balls}:${g.play.legs}`, () =>
           r.press(r.now, 'KeyW'),
         );
-    } else if (g.phase === 'ready')
+    } else if (g.phase === 'ready' && !g.taking)
       r.once('bowl', g.balls, () => {
         r.press(r.now, `Digit${1 + (g.balls % KINDS.length)}`);
         r.look(...g.viewFor(batPlane(g.ground) - 5, -0.05));
@@ -137,7 +137,7 @@ describe('a cricket match from the first question to the last ball', () => {
     );
     // The teams walk in first, then the match is there.
     expect(game.phase).toBe('walk');
-    go(7);
+    go(9);
     expect(game.match).toBeDefined();
     const goal = target(game.match!);
     expect(goal).toBe(24);

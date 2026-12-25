@@ -36,6 +36,8 @@ export interface Batter {
   /** Timing: less is better. */
   hands: number;
   note: string;
+  /** The ball he likes least, and how far across the pitch it should land (m). */
+  weak?: { kind: BallKind; z: number };
 }
 
 export const BOWLERS: readonly Bowler[] = [
@@ -81,7 +83,8 @@ export const THEM: readonly Batter[] = [
     risk: 0.45,
     side: 0.3,
     hands: 0.95,
-    note: 'drives',
+    note: 'likes to drive',
+    weak: { kind: 'bouncer', z: -0.1 },
   },
   {
     name: 'Sarim',
@@ -91,6 +94,7 @@ export const THEM: readonly Batter[] = [
     side: -0.2,
     hands: 0.9,
     note: 'steals singles',
+    weak: { kind: 'yorker', z: -0.05 },
   },
   {
     name: 'Zohaib',
@@ -100,6 +104,7 @@ export const THEM: readonly Batter[] = [
     side: -0.6,
     hands: 1.1,
     note: 'hits to leg',
+    weak: { kind: 'legspin', z: -0.35 },
   },
   {
     name: 'Haris',
@@ -108,7 +113,8 @@ export const THEM: readonly Batter[] = [
     risk: 0.4,
     side: 0.6,
     hands: 1,
-    note: 'cuts',
+    note: 'loves to cut',
+    weak: { kind: 'offspin', z: -0.15 },
   },
   {
     name: 'Fahad',
@@ -117,7 +123,8 @@ export const THEM: readonly Batter[] = [
     risk: 0.65,
     side: 0,
     hands: 1.15,
-    note: 'straight and high',
+    note: 'hits straight and high',
+    weak: { kind: 'slower', z: -0.2 },
   },
   {
     name: 'Ahsan',
@@ -126,7 +133,8 @@ export const THEM: readonly Batter[] = [
     risk: 0.5,
     side: 0,
     hands: 1.35,
-    note: 'last man',
+    note: 'is the last man',
+    weak: { kind: 'swing', z: -0.2 },
   },
 ];
 

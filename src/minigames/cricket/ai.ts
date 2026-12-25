@@ -238,6 +238,32 @@ export interface Shot {
   how: How;
 }
 
+/**
+ * What to bowl at him: the ball he likes least, until he has seen it twice in
+ * a row; then something else that is hard to see coming.
+ */
+export function tipFor(
+  who: Batter,
+  past: readonly Memory[],
+): { kind: BallKind; z: number; text: string } | undefined {
+  const { weak } = who;
+  if (!weak) return undefined;
+  const waits = [past.at(-1), past.at(-2)].every((m) => m?.kind === weak.kind);
+  const kind = !waits
+    ? weak.kind
+    : weak.kind === 'yorker'
+      ? 'slower'
+      : 'yorker';
+  const ball = kindOf(kind).name.toLowerCase();
+  return {
+    kind,
+    z: weak.z,
+    text: waits
+      ? `${who.name} waits for it now: surprise him, ${ball}`
+      : `${who.name} ${who.note}: try ${/^(yorker|bouncer|slower)/.test(ball) ? 'a ' : ''}${ball}`,
+  };
+}
+
 /** What the computer's batter does with a ball; undefined: he leaves it. */
 export function chooseShot(
   who: Batter,
@@ -260,6 +286,9 @@ export function chooseShot(
   spread *= kindOf(d.kind).hard ?? 1;
   if (d.time > kindOf(d.kind).time * 1.12)
     spread *= f.length === 'short' ? 0.8 : 1.15;
+  // The ball he likes least, where he likes it least.
+  if (d.kind === who.weak?.kind && Math.abs(d.z - who.weak.z) < 0.4)
+    spread *= 1.25;
   const a = past.at(-1),
     b = past.at(-2);
   if (a && a.kind !== d.kind) spread *= 1.18;

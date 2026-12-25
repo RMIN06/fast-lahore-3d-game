@@ -5,26 +5,37 @@ import {
   MeshStandardMaterial,
   Vector3,
 } from 'three';
-import { FREE_HANDS, RUN_WITH_BAT } from '../sports/motion-cricket';
+import {
+  CLAP,
+  FREE_HANDS,
+  HAND_ON_HEART,
+  RUN_WITH_BAT,
+  SHAKE_HANDS,
+} from '../sports/motion-cricket';
 import type { Athlete } from '../sports/athlete';
 import { clamp } from '../sports/stage';
 import type { Stage } from '../sports/stage';
 
 // What happens before the first ball: while the questions are asked the camera
-// flies over the ground, then both teams walk in behind the umpire, and in a
-// whole match the coin goes up between the captains. Places are in the frame
+// flies over the ground, then both teams walk in behind the umpire, the captains
+// shake hands while the others clap, and in a whole match the coin goes up
+// between them. Places are in the frame
 // of the pitch: x towards the striker, z across it, in metres.
 
 /** Seconds the walk takes; a click goes on earlier. */
-export const WALK = 6.2;
+export const WALK = 7.2;
 /** The coin is in the air this long (s). */
 export const COIN = 1.5;
-const PACE = 1.55;
+const PACE = 1.9;
+/** The captains (m from the middle): hands meet half way; then a step back. */
+const CLOSE = 0.42,
+  APART = 0.95;
 
 interface Walker {
   who: Athlete;
   x: number;
   z: number;
+  greeted?: boolean;
 }
 const smooth = (k: number) => {
   const c = clamp(k, 0, 1);
@@ -52,6 +63,9 @@ export class Entrance {
   t = 0;
   private readonly walkers: Walker[] = [];
   private readonly coin = new Group();
+  /** The two in front; they greet once. */
+  private captains: Walker[] = [];
+  private met = false;
   /** Seconds since the coin left the thumb. */
   private up = Infinity;
 
@@ -77,6 +91,7 @@ export class Entrance {
     const { stage } = this;
     this.t = 0;
     this.walkers.length = 0;
+    this.met = false;
     for (const who of stage.athletes) who.root.visible = false;
     const add = (who: Athlete, from: number, x: number, z: number) => {
       stage.p(from, z, 0, p);
@@ -85,7 +100,8 @@ export class Entrance {
       who.root.visible = true;
       this.walkers.push({ who, x, z });
     };
-    add(this.umpire, -7.6, 0, 0);
+    // He stands behind the captains, so that everybody sees their hands.
+    add(this.umpire, -7.6, -0.95, 0);
     for (const [team, side] of [
       [yours, -1],
       [theirs, 1],
@@ -95,9 +111,10 @@ export class Entrance {
           who,
           -8.6 - i * 1.35,
           i ? 0.4 - i * 1.35 : 0,
-          side * (i ? 2.3 + (i % 2) * 0.35 : 1.05),
+          side * (i ? 2.3 + (i % 2) * 0.35 : CLOSE),
         ),
       );
+    this.captains = [this.walkers[1]!, this.walkers[1 + yours.length]!];
   }
 
   get over() {
@@ -115,11 +132,32 @@ export class Entrance {
   update(dt: number) {
     const { stage } = this;
     this.t += dt;
+    if (
+      !this.met &&
+      this.captains.every(({ who, x, z }) => {
+        stage.p(x, z, 0, p);
+        return Math.hypot(p.x - who.at.x, p.z - who.at.z) < 0.12;
+      })
+    ) {
+      this.met = true;
+      const men = stage.avatar.body === 'male';
+      for (const c of this.captains) {
+        c.who.play(men ? SHAKE_HANDS : HAND_ON_HEART);
+        c.greeted = true;
+      }
+      this.walkers.forEach(({ who }, i) => {
+        if (who !== this.umpire && !this.captains.some((c) => c.who === who))
+          if (!who.holds) who.play(CLAP, (i % 4) * 0.12);
+      });
+    }
+    for (const c of this.captains)
+      if (c.greeted && !c.who.busy) c.z = Math.sign(c.z) * APART;
     for (const { who, x, z } of this.walkers) {
       stage.p(x, z, 0, p);
       const left = who.go(dt, p.x, p.z, PACE, 5);
       const { vx, vz } = who;
-      if (left > 0.5 && Math.hypot(vx, vz) > 0.3)
+      // The step back after the greeting is taken backwards.
+      if (left > 0.6 && Math.hypot(vx, vz) > 0.3)
         who.face(dt, Math.atan2(-vx, -vz), 4);
       // The captains look at the coin, everybody else at the captains.
       else {
@@ -144,7 +182,7 @@ export class Entrance {
     if (coin.visible) {
       const k = clamp(this.up / COIN, 0, 1);
       stage.p(
-        0.42,
+        mixed(-0.55, 0, k),
         0,
         Math.max(0.02, 1.15 + 5.2 * k - 6.35 * k * k),
         coin.position,

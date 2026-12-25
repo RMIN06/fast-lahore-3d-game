@@ -51,6 +51,7 @@ export type Slot =
   | 'edge'
   | 'dropped'
   | 'noball'
+  | 'wide'
   | 'saved'
   | 'break'
   | 'won'
@@ -160,6 +161,7 @@ export const LINES: Record<Tongue, Record<Slot, readonly Line[]>> = {
     edge: en('Off the edge!', 'He got a thick edge on that.'),
     dropped: en('Dropped! That could be the match.'),
     noball: en('No-ball! And a free hit to come.'),
+    wide: en('Wide. That is a free run.'),
     saved: en('Not out! He gets away with it.'),
     break: en('That is the innings. A good target to chase.'),
     won: en(
@@ -376,6 +378,7 @@ export const LINES: Record<Tongue, Record<Slot, readonly Line[]>> = {
       'No ball! Aur agli gend free hit hai.',
       'نو بال! اور اگلی گیند فری ہٹ ہے۔',
     ]),
+    wide: ur(['Wide! Ek run muft mein.', 'وائیڈ! ایک رن مفت میں۔']),
     saved: ur(['Not out! Bach gaye!', 'ناٹ آؤٹ! بچ گئے!']),
     break: ur([
       'Innings khatam. Ab dekhte hain hadaf mil pata hai ya nahi.',

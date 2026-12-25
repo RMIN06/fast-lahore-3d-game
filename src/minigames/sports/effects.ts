@@ -284,6 +284,10 @@ export class Streak {
   /** 0 hides it. */
   strength = 0;
 
+  tint(color: number) {
+    (this.mesh.material.uniforms.uColor!.value as Color).setHex(color);
+  }
+
   constructor(
     parent: Object3D,
     private readonly radius: number,
