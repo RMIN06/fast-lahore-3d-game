@@ -28,6 +28,8 @@ export const LEVELS: Record<
     scatter: number;
     /** Speed of the balls bowled at you. */
     time: number;
+    /** How wide the green part of your bar is. */
+    window: number;
     /** Chance to see the gap in the field. */
     eyes: number;
     /** How much his batters go for runs. */
@@ -38,24 +40,27 @@ export const LEVELS: Record<
     name: 'Easy',
     timing: 0.086,
     scatter: 1.35,
-    time: 1.16,
+    time: 1.34,
     eyes: 0.2,
+    window: 2,
     want: 0,
   },
   normal: {
     name: 'Normal',
     timing: 0.058,
     scatter: 0.85,
-    time: 0.96,
+    time: 1.12,
     eyes: 0.45,
+    window: 1.5,
     want: 0.05,
   },
   hard: {
     name: 'Hard',
     timing: 0.048,
     scatter: 0.65,
-    time: 0.9,
+    time: 0.95,
     eyes: 0.7,
+    window: 1.05,
     want: 0.12,
   },
 };

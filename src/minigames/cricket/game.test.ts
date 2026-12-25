@@ -2,48 +2,42 @@ import { describe, expect, test } from 'vitest';
 import type { Venue } from '../venue';
 import { Robot } from '../sports/robot';
 import type { Brain, RobotOptions } from '../sports/robot';
-import { reachOf } from './ai';
-import { DEG, wrap } from './batting';
+import { DEG, SIDES, wayFor } from './batting';
 import { batPlane, KINDS } from './bowling';
 import { cricket } from './game';
 import type { Cricket } from './game';
+import { target } from './match';
 
 const venue = { id: 'x', label: 'x', y: 0, center: [0, 0] } as unknown as Venue;
 
 /** Somebody who has read the help: aims at a gap, clicks, runs when called. */
 const player =
-  (smart: number): Brain<Cricket> =>
+  (smart: number, level = 1): Brain<Cricket> =>
   (r, g) => {
     if (g.phase === 'menu') {
-      r.once('ask', g.hud().question?.text, () =>
-        r.press(r.now + 0.3, 'Digit1'),
+      const text = g.hud().question?.text;
+      r.once('ask', text, () =>
+        r.press(
+          r.now + 0.3,
+          text?.startsWith('How good') ? `Digit${level}` : 'Digit1',
+        ),
       );
       return;
     }
     if (g.batting) {
-      if (g.phase === 'ready' || g.phase === 'runup')
-        r.once('aim', g.balls, () => {
-          let aim = 0,
-            best = -1;
-          for (let d = -80; d <= 80; d += 5) {
-            const a = d * DEG;
-            const near = Math.min(
-              ...g.play.men.map((m) =>
-                Math.abs(wrap(Math.atan2(-m.z, g.ground.crease - m.x) - a)),
-              ),
-            );
-            const v =
-              smart * Math.min(near, 0.25) +
-              (reachOf(g.ground, a) > 38 ? 0.1 : 0);
-            if (v > best) {
-              best = v;
-              aim = a;
-            }
-          }
-          r.look(g.yawFor(aim));
-        });
       if (g.phase !== 'play') return;
-      r.once('hit', g.balls, () => r.press(r.now + g.play.plan.bat - g.clock));
+      const { plan, moment } = g.play;
+      // Sees where the ball goes and turns the arrow; a beginner leaves it.
+      r.once('aim', g.balls, () => {
+        const [from, to] = SIDES[wayFor(plan)];
+        r.look(g.yawFor(((from + to) / 2) * DEG * smart));
+      });
+      r.once('hit', g.balls, () =>
+        r.press(
+          r.now + moment - g.clock,
+          smart && g.balls % 2 ? 'Mouse2' : 'Mouse0',
+        ),
+      );
       if (g.play.phase === 'live' && !g.play.running && g.play.spare() > 0.35)
         r.once('run', `${g.balls}:${g.play.legs}`, () =>
           r.press(r.now, 'KeyW'),
@@ -57,10 +51,16 @@ const player =
       });
   };
 
-const run = (mode: string, seed: number, o: RobotOptions = {}, smart = 1) => {
+const run = (
+  mode: string,
+  seed: number,
+  o: RobotOptions = {},
+  smart = 1,
+  level = 1,
+) => {
   const robot = new Robot({ seed, fps: 60, ...o });
   const game = cricket.start(robot.context(venue, { seed }), mode) as Cricket;
-  const played = robot.play(game, player(smart), 1500);
+  const played = robot.play(game, player(smart, level), 1500);
   game.dispose();
   return { game, ...played };
 };
@@ -110,21 +110,58 @@ describe('a cricket match from the first question to the last ball', () => {
     expect(ends).toBe(4);
   }, 60_000);
 
-  test('a beginner scores, an expert mostly wins but not always', () => {
+  test('a beginner scores on the easy level, an expert has to fight on the hard one', () => {
     let first = 0,
       won = 0;
     const N = 24;
     for (let seed = 1; seed <= N; seed += 1) {
       first += run('batting', seed, { timing: 0.085, aim: 0.3, fps: 30 }, 0)
         .result!.score.runs!;
-      won += run('batting', seed, { timing: 0.03, aim: 0.03, fps: 30 }).result!
-        .score.won!;
+      won += run('batting', seed, { timing: 0.045, aim: 0.05, fps: 30 }, 1, 3)
+        .result!.score.won!;
     }
     console.info(`beginner ${first / N} runs, expert ${won} of ${N}`);
     expect(first / N).toBeGreaterThan(4);
     expect(won).toBeGreaterThan(N / 2);
     expect(won).toBeLessThan(N);
   }, 300_000);
+
+  test('Esc waits: go on, once more, or leave', () => {
+    const robot = new Robot({ seed: 2, fps: 60, timing: 0, reaction: 0 });
+    const game = cricket.start(robot.context(venue), 'batting') as Cricket;
+    const go = (seconds: number, brain: Brain<Cricket> = () => {}) =>
+      robot.play(game, brain, seconds);
+    // Easy, two overs, 24 runs.
+    ['Digit1', 'Digit1', 'Digit4'].forEach((key, i) =>
+      go(0.3, (r) => r.once(`ask${i}`, 1, () => r.press(r.now + 0.1, key))),
+    );
+    expect(game.match).toBeDefined();
+    const goal = target(game.match!);
+    expect(goal).toBe(24);
+    go(4);
+    expect(game.escape()).toBe(true);
+    const at = [game.clock, game.balls, game.phase];
+    expect(game.hud().question?.options).toEqual([
+      'Resume',
+      'Restart',
+      'Leave match',
+    ]);
+    go(2);
+    expect([game.clock, game.balls, game.phase]).toEqual(at);
+    expect(game.escape()).toBe(true);
+    go(8);
+    expect(game.hud().question).toBeUndefined();
+    expect(game.balls).toBeGreaterThan(1);
+    const old = game.match;
+    game.escape();
+    go(0.4, (r) => r.once('again', 1, () => r.press(r.now + 0.1, 'Digit2')));
+    expect(game.match).not.toBe(old);
+    expect(target(game.match!)).toBe(24);
+    game.escape();
+    go(0.4, (r) => r.once('leave', 1, () => r.press(r.now + 0.1, 'Digit3')));
+    expect(game.quit).toBe(true);
+    game.dispose();
+  });
 
   test('a button held a moment too early starts the run, a tap does not', () => {
     for (const hold of [2, 0.05]) {

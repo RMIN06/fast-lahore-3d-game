@@ -144,6 +144,7 @@ export function MiniGameHost() {
     const overlay = useAppStore.getState().overlay;
     if (overlay && PAUSING.includes(overlay)) return;
     session.update(Math.min(delta, 0.25));
+    if (session.quit) return store.exit();
     // A game that had to be downloaded first takes the camera only now.
     const now = useMiniGameStore.getState().active;
     if (

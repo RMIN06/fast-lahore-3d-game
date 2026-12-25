@@ -13,7 +13,7 @@ import {
   wantsRun,
 } from './ai';
 import type { Spot } from './ai';
-import { DEG, stroke, wrap } from './batting';
+import { DEG, SIDES, sideFit, stroke, wayFor, wrap } from './batting';
 import { batPlane, delivery, forecast, KINDS, letGo, release } from './bowling';
 import { groundOf } from './ground';
 import { BOWLERS, THEM } from './people';
@@ -119,6 +119,76 @@ describe('batting', () => {
     };
     expect(one(1 / 20)).toEqual(one(1 / 60));
     expect(one(1 / 30)).toEqual(one(1 / 144));
+  });
+});
+
+describe('your own shots', () => {
+  /** One ball from a bowler to you, clicked `late` seconds after the green. */
+  const yours = (
+    r: () => number,
+    i: number,
+    how: 'ground' | 'loft',
+    aimOf: (from: number, to: number) => number,
+    late = 0,
+  ) => {
+    const names = ['attack', 'normal', 'defend'] as const;
+    const d = chooseBall(ground, BOWLERS[i % 4]!, 'normal', FREE, [], r);
+    const p = new Play({
+      ...base,
+      field: placeField(
+        ground,
+        CRICKET.fields[names[i % 3]!] as unknown as readonly Spot[],
+      ),
+      delivery: { ...d, noball: false },
+      aid: { window: 1.5, luck: r() },
+      skill: FIELDING.hard,
+    });
+    const [from, to] = SIDES[wayFor(p.plan)];
+    p.swing(p.moment + late, aimOf(from, to) * DEG, how);
+    let asked = -1;
+    while (p.phase !== 'dead' && p.t < 25) {
+      p.step();
+      if (p.steps % 24 || asked === p.legs || p.running) continue;
+      if (callFor(p.spare()) !== 'YES') continue;
+      asked = p.legs;
+      p.call(p.t + 0.25, 'run');
+    }
+    expect(p.phase).toBe('dead');
+    return p;
+  };
+  test('the right side and the green: always a six, or a four along the ground', () => {
+    for (const [how, runs] of [
+      ['loft', 6],
+      ['ground', 4],
+    ] as const) {
+      const r = rng(17);
+      for (let i = 0; i < 400; i += 1) {
+        const late = (r() - 0.5) * 0.1;
+        const p = yours(r, i, how, (a, b) => a + (b - a) * r(), late);
+        expect(p.done, `${how} ${i} ${p.stroke?.angle}`).toMatchObject({
+          runs,
+          boundary: runs,
+        });
+      }
+    }
+  });
+  test('the wrong side leaves it to luck: out, one, a miss, sometimes four', () => {
+    const r = rng(23);
+    const seen: Record<string, number> = {};
+    for (let i = 0; i < 300; i += 1) {
+      const p = yours(r, i, i % 2 ? 'loft' : 'ground', (a, b) =>
+        (a + b) / 2 > 0 ? -60 : 75,
+      );
+      expect(sideFit((p.inputs[0] as { aim: number }).aim, p.plan)).toBe(
+        'wrong',
+      );
+      const { word } = p.done!;
+      seen[word] = (seen[word] ?? 0) + 1;
+    }
+    expect(seen['One run'], JSON.stringify(seen)).toBeGreaterThan(20);
+    expect(seen['CAUGHT!']).toBeGreaterThan(20);
+    expect(seen['LUCKY FOUR!']).toBeGreaterThan(20);
+    expect(seen['SIX!']).toBeUndefined();
   });
 });
 

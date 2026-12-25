@@ -6,6 +6,8 @@ import './screen.css';
 // slower HUD. In unit tests there is no page and nothing happens.
 
 export interface Bar {
+  /** The big one of the batter, with its words. */
+  bat?: boolean;
   /** Everything in shares of the width, 0..1. */
   fair: readonly [number, number];
   green: readonly [number, number];
@@ -60,6 +62,8 @@ export class Screen {
     const bar = add('bar', 'div', 'cricket-bar', low);
     for (const n of ['fair', 'green', 'over', 'needle'])
       add(`bar-${n}`, 'i', `is-${n}`, bar);
+    for (const n of ['Early', 'Perfect', 'Late'])
+      add(`bar-${n}`, 'b', `is-${n.toLowerCase()}`, bar).textContent = n;
     add('keys', 'div', 'cricket-keys', low);
     const plan = add('plan', 'canvas', 'cricket-plan', root);
     const c = plan as HTMLCanvasElement;
@@ -134,6 +138,12 @@ export class Screen {
     if (!this.root) return;
     this.show('bar', b !== undefined);
     if (!b) return;
+    this.kind('bar', 'cricket-bar', b.bat ? 'is-bat' : '');
+    if (b.bat) {
+      const mid = `${((b.green[0] + b.green[1]) * 50).toFixed(1)}%`;
+      if (this.is('bar-mid', mid))
+        this.parts.get('bar-Perfect')!.style.left = mid;
+    }
     const part = (name: string, from: number, to: number) => {
       const k = `${(from * 100).toFixed(1)}%`,
         w = `${((to - from) * 100).toFixed(1)}%`;
@@ -171,7 +181,7 @@ export class Screen {
    * The field from above, the way the player looks: `side` 1 has the bowler at
    * the top (batting), −1 the batter (bowling).
    */
-  plan(play: Play | undefined, side: 1 | -1, aim?: number) {
+  plan(play: Play | undefined, side: 1 | -1, aim?: number, color = '#ffc978') {
     const g = this.pen;
     if (!this.root) return;
     this.show('plan', play !== undefined);
@@ -203,7 +213,7 @@ export class Screen {
     g.stroke();
     if (aim !== undefined) {
       g.lineWidth = 5;
-      g.strokeStyle = '#ffc978';
+      g.strokeStyle = color;
       g.beginPath();
       g.moveTo(X(0), Y(crease));
       g.lineTo(X(-Math.sin(aim) * 30), Y(crease - Math.cos(aim) * 30));

@@ -1,8 +1,8 @@
 import { BALLS, Flight, solveLaunch, STEP } from '../sports/flight';
 import type { BallSpec } from '../sports/flight';
 import type { Vec3 } from '../types';
-import { stroke, TOO_SOON } from './batting';
-import type { How, Stroke } from './batting';
+import { DEG, LEAD, stroke, TOO_SOON, yourStroke } from './batting';
+import type { Aid, How, Stroke } from './batting';
 import { Bowled, forecast, WICKET } from './bowling';
 import type { Delivery, Forecast, Pitch } from './bowling';
 import type { BallResult } from './match';
@@ -70,6 +70,8 @@ export interface Setup {
   /** Running speed of the striker and the partner (m/s). */
   legs: readonly [number, number];
   power?: number;
+  /** The player bats: the rules of `yourStroke`. */
+  aid?: Aid | undefined;
   skill?: Skill;
   /** The keeper stands this far behind the stumps. */
   back?: number;
@@ -210,6 +212,10 @@ export class Play {
   get t() {
     return this.steps * STEP;
   }
+  /** The best moment for a click (s after the hand let go). */
+  get moment() {
+    return this.plan.bat - (this.setup.aid ? LEAD : 0);
+  }
   /** Both have finished what they wanted. */
   get running() {
     return this.legs < this.wanted;
@@ -244,20 +250,14 @@ export class Play {
       else if (i.do === 'run' && this.hitAt < Infinity) this.wanted = 1;
       return;
     }
-    const error = i.at - this.plan.bat;
+    const { plan } = this;
+    const { aid, power } = this.setup;
+    const error = i.at - this.moment;
     if (this.phase !== 'flight' || this.stroke || this.passed) return;
     if (error < -TOO_SOON) return;
-    const { plan } = this;
-    const s = stroke(
-      error,
-      i.aim,
-      i.how,
-      {
-        length: plan.length,
-        line: plan.line,
-      },
-      this.setup.power,
-    );
+    const s = aid
+      ? yourStroke(error, i.aim, i.how, plan, aid)
+      : stroke(error, i.aim, i.how, plan, power);
     this.stroke = s;
     if (s.grade !== 'miss')
       // Late ones are met further back, but still before the stumps.
@@ -370,9 +370,10 @@ export class Play {
 
   private hit() {
     const { ball, setup } = this;
-    const s = this.stroke!;
+    let s = this.stroke!;
     this.hitAt = Infinity;
     this.phase = 'live';
+    if (s.sure) s = this.stroke = { ...s, ...this.boundary(s) };
     const flat = s.speed * Math.cos(s.up);
     const dx = -Math.cos(s.angle),
       dz = -Math.sin(s.angle);
@@ -394,6 +395,51 @@ export class Play {
     this.send(true);
   }
 
+  /** Way and speed that bring a sure one to the rope: the gap, or over it. */
+  private boundary(s: Stroke): { angle: number; speed: number; up: number } {
+    const { crease } = this.setup.ground;
+    if (s.sure === 6) {
+      // As hard as it needs to come down well behind the rope.
+      const { ball } = this;
+      for (let v = 26; v < 60; v += 1) {
+        const flat = v * Math.cos(s.up);
+        probe.spec = GRASS;
+        probe.place(ball.x, Math.max(ball.y, 0.12), ball.z);
+        const dx = -Math.cos(s.angle),
+          dz = -Math.sin(s.angle);
+        const up = v * Math.sin(s.up);
+        probe.launch(dx * flat, up, dz * flat, dz * 30, 0, -dx * 30);
+        for (let n = 0; n < 1600; n += 1) {
+          probe.step(STEP);
+          if (probe.y < 5 && probe.vy < 0) break;
+          if (this.leaves(probe)) return { ...s, speed: v + 1.5 };
+        }
+      }
+      return s;
+    }
+    if (s.grade === 'edge') return s;
+    // Along the ground: a little to the side, past whoever stands in the way.
+    let angle = s.angle,
+      best = -1;
+    for (const off of [0, 3, -3, 6, -6, 9, -9, 12, -12]) {
+      const a = s.angle + off * DEG;
+      if (a > 38 * DEG || a < -54 * DEG) continue;
+      let room = 9;
+      for (const m of this.men) {
+        const x = crease - m.x,
+          z = -m.z;
+        const d = Math.hypot(x, z);
+        const o = Math.abs(Math.atan2(z, x) - a);
+        if (d > 3 && o < 1) room = Math.min(room, Math.sin(o) * d, 6);
+      }
+      if (room > best + 0.8) {
+        best = room;
+        angle = a;
+      }
+    }
+    return { angle, speed: Math.max(33, s.speed), up: s.up };
+  }
+
   private roll() {
     const { ball } = this;
     const down = -ball.vy;
@@ -408,19 +454,27 @@ export class Play {
       this.meetFence(ball, side);
       if (this.phase !== 'live' || this.flying) return;
       const { crease } = this.setup.ground;
-      if (Math.hypot(ball.x - crease, ball.z) < NEAR) {
+      const near = Math.hypot(ball.x - crease, ball.z) < NEAR;
+      // High over the near fence is out of the ground all the same.
+      const over = !this.bounces && ball.y > 3 && this.stroke?.grade !== 'edge';
+      if (near && !over && !this.stroke?.sure) {
         this.on?.({ type: 'fence' });
         this.finish({
           runs: Math.max(1, this.legs),
           word: 'Into the fence: one run',
         });
       } else {
-        const runs = this.bounces ? 4 : 6;
+        const runs = this.stroke?.sure ?? (this.bounces ? 4 : 6);
         this.on?.({ type: 'rope', runs });
         this.finish({
           runs,
           boundary: runs,
-          word: runs === 6 ? 'SIX!' : 'FOUR!',
+          word:
+            runs === 6
+              ? 'SIX!'
+              : this.stroke?.grade === 'edge'
+                ? 'LUCKY FOUR!'
+                : 'FOUR!',
         });
       }
     }
@@ -481,7 +535,8 @@ export class Play {
       dive = false;
     let second = -1,
       later = Infinity;
-    for (let k = 0; k < men.length; k += 1) {
+    // Nobody gets to a sure one.
+    for (let k = this.stroke?.sure ? men.length : 0; k < men.length; k += 1) {
       const m = men[k]!;
       const keeps = k === this.keeper;
       const ready = first

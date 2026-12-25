@@ -95,6 +95,10 @@ export interface Stroke {
   speed: number;
   angle: number;
   up: number;
+  /** How good the moment was, where the direction spoilt the shot. */
+  timed?: 'perfect' | 'good' | undefined;
+  /** This one reaches the boundary, whoever stands there. */
+  sure?: 4 | 6 | undefined;
 }
 
 export interface Meets {
@@ -182,14 +186,152 @@ export function stroke(
   };
 }
 
+// ------------------------------------------------------------- your own shots
+//
+// The player sees the bar run and turns the arrow. The rule is simple: the
+// right side and the perfect moment are always a boundary, the wrong side is
+// left to luck, whatever the moment was.
+
+/** What helps the player: a wider moment, and the luck of this ball. */
+export interface Aid {
+  /** Times the windows of the computer's batters. */
+  window: number;
+  /** 0..1, drawn once for each ball. */
+  luck: number;
+}
+/** The best moment is this long before the ball is at the bat (s). */
+export const LEAD = 0.03;
+/** This far beside the right side a shot is still a fair one (degrees). */
+const BESIDE = 24;
+
+export type Way = 'off' | 'straight' | 'leg';
+/** Where a ball wants to go: wide of the stumps, at them, or short and at the body. */
+export const wayFor = ({ length, line }: Meets): Way =>
+  line < -0.2 ? 'off' : line > 0.12 || length === 'short' ? 'leg' : 'straight';
+/** The right side for it, in degrees; all of it has the long boundary. */
+export const SIDES: Record<Way, readonly [from: number, to: number]> = {
+  off: [6, 40],
+  straight: [-20, 20],
+  leg: [-52, -10],
+};
+export function sideFit(aim: number, ball: Meets): Fit {
+  const d = wrap(aim) / DEG;
+  const [from, to] = SIDES[wayFor(ball)];
+  const beside = Math.max(from - d, d - to);
+  return beside <= 0 ? 'right' : beside <= BESIDE ? 'fair' : 'wrong';
+}
+/** Half widths of the player's bar (s). */
+export const windows = (aid: Pick<Aid, 'window'>) => ({
+  perfect: PERFECT * aid.window,
+  good: GOOD * aid.window,
+  edge: EDGE * aid.window,
+});
+
+/** What the player's click does; `error` counts from the middle of the green. */
+export function yourStroke(
+  error: number,
+  aim: number,
+  how: How,
+  ball: Meets,
+  aid: Aid,
+): Stroke {
+  if (how === 'block') return stroke(error / aid.window, aim, how, ball);
+  const e = Math.abs(error);
+  const { perfect, good, edge } = windows(aid);
+  const fit = sideFit(aim, ball);
+  const pulled = wayFor(ball) === 'leg' && aim < -10 * DEG;
+  const shot =
+    pulled && ball.length !== 'full' && ball.length !== 'toss'
+      ? 'pull'
+      : shotFor(aim, how, ball.length);
+  const base = { shot, fit, error };
+  const early = error < 0;
+  if (e > edge)
+    return { ...base, grade: 'miss', speed: 0, angle: wrap(aim), up: 0 };
+  if (e > good) {
+    // The edges of everybody.
+    const s = stroke(
+      Math.sign(error) * (GOOD + ((e - good) / (edge - good)) * (EDGE - GOOD)),
+      aim,
+      how,
+      { length: 'full', line: 0 },
+    );
+    return { ...s, ...base, grade: s.grade === 'miss' ? 'miss' : 'edge' };
+  }
+  const timed = e <= perfect ? 'perfect' : 'good';
+  if (fit === 'wrong') return astray({ ...base, timed }, aim, how, aid.luck);
+  const side = early ? -1 : 1;
+  const k = timed === 'perfect' ? 0 : (e - perfect) / (good - perfect);
+  const share = fit === 'right' ? 1 : 0.9;
+  const s: Stroke = {
+    ...base,
+    grade: timed,
+    speed: POWER[how] * share * (timed === 'perfect' ? 1.06 : 0.92 - 0.2 * k),
+    angle: wrap(aim + side * OFF * k),
+    up:
+      how === 'loft'
+        ? (36 + (early ? 10 : -6) * k) * DEG
+        : early
+          ? 0.015 + 0.08 * k
+          : 0.015,
+  };
+  if (timed === 'perfect' && fit === 'right') s.sure = how === 'loft' ? 6 : 4;
+  return s;
+}
+
+/** The wrong side: past the bat, up in the air, a thick edge or a lucky four. */
+function astray(
+  base: Pick<Stroke, 'shot' | 'fit' | 'error' | 'timed'>,
+  aim: number,
+  how: How,
+  luck: number,
+): Stroke {
+  const clean = base.timed === 'perfect';
+  const high = how === 'loft';
+  const [miss, sky, thick] = clean ? [0.12, 0.42, 0.82] : [0.3, 0.62, 0.9];
+  const side = aim < 0 ? 1 : -1;
+  if (luck < miss)
+    return { ...base, grade: 'miss', speed: 0, angle: wrap(aim), up: 0 };
+  if (luck < sky)
+    // Off the top of the bat: high up, somebody runs under it.
+    return {
+      ...base,
+      grade: 'edge',
+      speed: high ? 21 : 17,
+      angle: wrap(aim * 0.35 + side * 12 * DEG),
+      up: (high ? 57 : 50) * DEG,
+    };
+  const share = (luck - sky) / (thick - sky);
+  if (luck < thick)
+    // Off the outer half: along the ground into a gap for one.
+    return {
+      ...base,
+      grade: 'edge',
+      speed: 13 + 5 * share,
+      angle: wrap(side * (12 + 30 * share) * DEG),
+      up: 0.05,
+    };
+  return {
+    ...base,
+    grade: 'edge',
+    speed: 25,
+    angle: wrap(side * 158 * DEG),
+    up: 0.12,
+    sure: 4,
+  };
+}
+
 /** "Perfect", "A little early", … */
-export function timingWord(s: Pick<Stroke, 'grade' | 'error'>): string {
+export function timingWord(
+  s: Pick<Stroke, 'grade' | 'error' | 'timed'>,
+): string {
   const side = s.error < 0 ? 'early' : 'late';
-  return s.grade === 'perfect'
+  const grade = s.timed ?? s.grade;
+  return grade === 'perfect'
     ? 'Perfect'
-    : s.grade === 'good'
+    : grade === 'good'
       ? `A little ${side}`
-      : s.grade === 'edge'
+      : grade === 'edge'
         ? `Too ${side}: edge`
         : `Far too ${side}`;
 }

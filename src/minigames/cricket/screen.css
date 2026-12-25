@@ -133,6 +133,39 @@
   margin-left: -2px;
   background: #fff;
 }
+.cricket-bar b {
+  display: none;
+}
+/* The batter's bar is what one looks at: larger, with its words on it. */
+.cricket-bar.is-bat {
+  width: 560px;
+  height: 34px;
+  border-width: 2px;
+  border-radius: 17px;
+  background: #5a1f1ae6;
+}
+.cricket-bar.is-bat b {
+  position: absolute;
+  top: 0;
+  display: block;
+  font: 700 15px/30px var(--sign, sans-serif);
+  text-shadow: 0 1px 3px #000000cc;
+}
+.cricket-bar b.is-early {
+  left: 16px;
+}
+.cricket-bar b.is-late {
+  right: 12px;
+}
+.cricket-bar b.is-perfect {
+  transform: translateX(-50%);
+}
+.cricket-bar.is-bat .is-needle {
+  width: 6px;
+  margin-left: -3px;
+  border-radius: 3px;
+  box-shadow: 0 0 8px #fff;
+}
 .cricket-word {
   min-height: 22px;
   font-size: 16px;
@@ -170,5 +203,8 @@
   }
   .cricket-bar {
     width: 280px;
+  }
+  .cricket-bar.is-bat {
+    width: 400px;
   }
 }

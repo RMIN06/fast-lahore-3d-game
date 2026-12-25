@@ -61,6 +61,8 @@ function GameHud() {
         <WorldHud title={active.title} hud={hud} world={hud.world} />
       </Suspense>
     );
+  if (active && hud?.question?.menu)
+    return <GameMenu title={hud.question.menu} hud={hud} />;
   if (active)
     return (
       <section
@@ -109,6 +111,35 @@ function GameHud() {
       <button onClick={() => useMiniGameStore.setState({ last: undefined })}>
         Close
       </button>
+    </section>
+  );
+}
+
+/** Questions before a game and its pause: a menu for the mouse and the keys. */
+function GameMenu({ title, hud }: { title: string; hud: Hud }) {
+  const choose = useMiniGameStore((s) => s.choose);
+  const question = hud.question!;
+  return (
+    <section
+      className="game-menu"
+      aria-label={title}
+      data-testid="minigame-hud"
+    >
+      <h2>{title}</h2>
+      <p data-testid="mg-question">{question.text}</p>
+      <ol data-many={question.options.length > 4 || undefined}>
+        {question.options.map((o, i) => (
+          <li key={`${question.text}:${i}`}>
+            <button
+              data-testid={`mg-option-${i + 1}`}
+              onClick={() => choose(i)}
+            >
+              <kbd>{i + 1}</kbd> {o}
+            </button>
+          </li>
+        ))}
+      </ol>
+      <p className="game-menu__help">{hud.help}</p>
     </section>
   );
 }

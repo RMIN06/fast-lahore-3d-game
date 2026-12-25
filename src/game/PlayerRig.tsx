@@ -59,6 +59,7 @@ import {
   gameInput,
   gameSpotsHere,
   physicsRef,
+  sessionRef,
   useMiniGameStore,
 } from '../state/minigame-store';
 import { ASK } from '../minigames/lazy';
@@ -511,8 +512,10 @@ export function PlayerRig() {
       if (useCameraStore.getState().up) {
         freeMouse();
         useCameraStore.getState().lower();
-      } else if (!app.overlay && game) useMiniGameStore.getState().exit();
-      else if (app.overlay === 'dialogue') tasks.leaveDialogue();
+      } else if (!app.overlay && game) {
+        // Some games have a pause menu of their own.
+        if (!sessionRef.current?.escape?.()) useMiniGameStore.getState().exit();
+      } else if (app.overlay === 'dialogue') tasks.leaveDialogue();
       else app.setOverlay(app.overlay ? null : 'pause');
     } else if (input.consume('timePanel')) toggle('time');
     else if (input.consume('phone')) toggle('phone');

@@ -23,7 +23,12 @@ export interface MiniGameHud {
   /** Controls reminder. */
   help: string;
   /** Numbered choices (quiz, lab puzzle): 1–9 answer. */
-  question?: { text: string; options: string[] };
+  question?: {
+    text: string;
+    options: string[];
+    /** A menu in the middle of the picture, with this title, for the mouse. */
+    menu?: string;
+  };
   /** Charge meter 0..1 while holding the mouse. */
   charge?: number;
   /** Table games: a panel beside the board instead of the sign above the play. */
@@ -235,6 +240,13 @@ export interface Session {
   result(): MiniGameResult | undefined;
   /** A button of the board panel was pressed (`BoardHud.actions`). */
   act?(id: string): void;
+  /**
+   * Esc was pressed. True: the game took it (it shows its own pause menu);
+   * without this the game ends at once.
+   */
+  escape?(): boolean;
+  /** The player chose to leave in the game's own menu. */
+  readonly quit?: boolean | undefined;
   /** Remove everything the session created (bodies, colliders, objects). */
   dispose(): void;
   /** The player moves freely (futsal, book hunt) or is placed (batting…). */
