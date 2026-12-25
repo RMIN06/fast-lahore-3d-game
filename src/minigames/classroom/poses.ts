@@ -266,6 +266,49 @@ export const EXPLAIN: Motion = {
   },
 };
 
+/** Yes: three nods, and an open hand towards whoever said it. */
+export const NOD: Motion = {
+  seconds: 1.9,
+  contact: 0.4,
+  fade: [0.22, 0.4],
+  tracks: {
+    head: [
+      [0, 0, 0, 0],
+      [0.25, 0.3, 0, 0],
+      [0.5, -0.06, 0, 0],
+      [0.75, 0.3, 0, 0],
+      [1, -0.04, 0, 0],
+      [1.25, 0.22, 0, 0],
+      [1.6, 0, 0, 0],
+    ],
+    handR: [
+      [0, 0.2, 1.1, -0.3],
+      [0.45, 0.24, 1.26, -0.48],
+      [1.3, 0.24, 1.24, -0.47],
+      [1.9, 0.18, 1.1, -0.3],
+    ],
+    reach: [[0, 1, 1]],
+    curl: [[0, 0.4, 0.6]],
+  },
+};
+/** No: the head goes from side to side. */
+export const SHAKE: Motion = {
+  seconds: 1.8,
+  contact: 0.4,
+  fade: [0.2, 0.4],
+  tracks: {
+    head: [
+      [0, 0.05, 0, 0],
+      [0.25, 0.08, 0.32, 0],
+      [0.55, 0.08, -0.32, 0],
+      [0.85, 0.08, 0.28, 0],
+      [1.15, 0.08, -0.22, 0],
+      [1.5, 0.05, 0, 0],
+    ],
+    spine: [[0, 0.05, 0, 0]],
+  },
+};
+
 // ---------------------------------------------------------------- classmates
 
 /** "Sir! Sir!": the arm up high. */

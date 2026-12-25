@@ -1,6 +1,8 @@
 // Question rounds shared by the class quiz and the CS lab debugging puzzle,
 // plus the library book hunt's search rounds. Pure logic (GAMEPLAY_SPEC §6–7).
 
+import type { Talk } from './classroom/hud';
+
 export interface Question {
   /** Code snippet shown above the question (lab puzzle). */
   code?: string;
@@ -78,6 +80,26 @@ export function tickRounds(r: Rounds, dt: number) {
     r.feedback = `Time's up: ${q.options[q.answer]}.`;
     next(r);
   }
+}
+
+/** What happened to the question before this one. */
+export interface Answered {
+  question: Question;
+  /** Nothing: the time was over. */
+  option: number | undefined;
+  right: boolean;
+}
+
+/**
+ * The room around the questions. It comes after the first question is already
+ * on the screen, and only looks at the rules.
+ */
+export interface RoundsView {
+  readonly talk: Talk;
+  /** So long the room is still seen after the last answer (s). */
+  readonly ending: number;
+  update(dt: number, rounds: Rounds, news: Answered | undefined): void;
+  dispose(): void;
 }
 
 // ---- Book hunt ----

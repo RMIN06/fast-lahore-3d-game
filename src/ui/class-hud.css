@@ -390,6 +390,26 @@
   font-size: 15px;
 }
 
+/* The question also stands on the board: one flat strip is enough. */
+.class-question.is-slim {
+  bottom: 14px;
+  width: min(900px, 94vw);
+  padding: 13px 14px 11px;
+  background: #0c1130d9;
+}
+.class-question.is-slim pre {
+  margin-bottom: 9px;
+  font-size: 17px;
+}
+.class-question.is-slim ol {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+.class-question.is-slim button {
+  min-height: 36px;
+  padding: 5px 10px;
+  font-size: 15px;
+}
+
 /* --- cards ---- */
 .class-card {
   position: absolute;

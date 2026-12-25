@@ -1,4 +1,4 @@
-import { Group, MathUtils, Vector3 } from 'three';
+import { Group, MathUtils, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import type { Look, Press } from '../../systems/input-map';
 import type {
   BufferGeometry,
@@ -15,17 +15,25 @@ import type { SoundId } from '../../systems/audio-events';
 import { campusFurniture } from '../../systems/fixtures';
 import type { Fixture } from '../../systems/fixtures';
 import { hash } from '../../systems/npc';
+import { seatAt } from '../../state/seats';
 import { DEFAULT_AVATAR } from '../../systems/save';
 import { loadedCampus } from '../../world/campus';
 import { CharacterRig } from '../../world/character-mesh';
 import { npcLook } from '../../world/npc-meshes';
+import { actSpec } from '../../realism/acts';
+import type { ActName, HeldSpec } from '../../realism/acts';
+import { HeldThings } from '../../realism/held';
 import type { PersonId } from '../../realism/people';
 import { Athlete } from '../sports/athlete';
 import type { Stance } from '../sports/athlete';
 import { Players } from '../sports/players';
 import type { MiniGameContext, Vec3 } from '../types';
 import type { Venue } from '../venue';
+import { WallClock } from './clock';
+import { clutterFor, clutterShape, labClutter } from './clutter';
 import { Talk } from './hud';
+import { actOf, pairAct } from './mates';
+import type { Work } from './mates';
 import { classroomOf, worldOf } from './room';
 import type { Classroom, Seat } from './room';
 
@@ -50,9 +58,26 @@ interface Mate {
   habit: number;
   /** Takes out a phone instead of listening (presentation). */
   bored: boolean;
+  /** Something they do once, instead of their work. */
+  act: ActName | undefined;
+  /** Seconds since it began; it waits below 0. */
+  actTime: number;
+  actFor: number;
+  /** Looks at `turnTo` for so long (s). */
+  turn: number;
+  readonly turnTo: Vector3;
+  /** Height of the chair (m). */
+  readonly height: number;
+  /** Who sits on the next chair, if close enough to whisper. */
+  friend: { side: 'L' | 'R'; first: boolean; habit: number } | undefined;
 }
 
-const flat = new Vector3();
+/** What lies in front of people who are not writing now. */
+const NOTEBOOK = (
+  [actSpec('study.write')?.held ?? []].flat() as HeldSpec[]
+).filter((n) => n.thing === 'study.notebook');
+/** Chairs this close share a desk (m). */
+const NEXT = 0.8;
 
 /** An invented classmate, the same one on the same seat every time. */
 export function mateLook({ id: seat }: Pick<Seat, 'id'>) {
@@ -87,6 +112,8 @@ export class ClassStage {
   readonly room: Classroom;
   /** The room's frame: x right, y up, z away from the board. */
   readonly frame = new Group();
+  /** Books and pens in hands; their places are the world's. */
+  private readonly things = new Group();
   readonly players = new Players();
   readonly talk = new Talk();
   readonly athletes: Athlete[] = [];
@@ -98,6 +125,12 @@ export class ClassStage {
   readonly view = { yaw: 0, pitch: 0 };
   /** Limits of the view. */
   readonly limit = { yaw: 1.1, up: 0.5, down: 0.7 };
+  /** What the class does with its hands; undefined: only listens. */
+  work: Work | undefined;
+  /** Notebooks lie on the desks. */
+  notes = true;
+  private readonly hands: HeldThings;
+  private readonly clock: WallClock | undefined;
   private readonly keys = new Set<string>();
   private readonly fresh = new Set<string>();
   private readonly owned: { dispose(): void }[] = [];
@@ -108,6 +141,12 @@ export class ClassStage {
   private filming = false;
   private fov = 0;
   private time = 0;
+  /** The same object for everybody, every frame. */
+  private readonly moving: Parameters<CharacterRig['move']>[0] = {
+    state: 'sit',
+    distance: 0,
+    dt: 0,
+  };
   /** Seat the player was sitting on before the game. */
   readonly ownSeat: Fixture | undefined;
 
@@ -121,11 +160,8 @@ export class ClassStage {
     private readonly guest = false,
   ) {
     const { fixtures, layouts } = taskData();
-    const room = classroomOf(
-      venue,
-      fixtures,
-      campusFurniture(loadedCampus.campus, layouts),
-    );
+    const furniture = campusFurniture(loadedCampus.campus, layouts);
+    const room = classroomOf(venue, fixtures, furniture);
     if (!room) throw new Error('this room has no board or no chairs.');
     this.room = room;
     open.add(this);
@@ -133,6 +169,10 @@ export class ClassStage {
     this.frame.position.set(...room.origin);
     this.frame.rotation.y = room.yaw;
     ctx.scene.add(this.frame);
+    this.hands = this.own(new HeldThings(this.things));
+    this.things.name = 'classroom-things';
+    ctx.scene.add(this.things);
+    this.clock = WallClock.of(this, furniture);
 
     this.crowd();
     this.last.yaw = ctx.player.yaw();
@@ -251,8 +291,74 @@ export class ClassStage {
         look: rig.lookAt,
         habit: (hash(`habit:${seat.id}`) % 1000) / 1000,
         bored: false,
+        act: undefined,
+        actTime: 0,
+        actFor: 0,
+        turn: 0,
+        turnTo: new Vector3(),
+        height: seatAt(worldOf(this.room, seat.x, 0, seat.z))?.height ?? 0.46,
+        friend: undefined,
       });
     });
+    for (const a of this.mates)
+      for (const b of this.mates)
+        if (
+          !a.friend &&
+          !b.friend &&
+          b.seat.x > a.seat.x &&
+          b.seat.x - a.seat.x < NEXT &&
+          Math.abs(a.seat.z - b.seat.z) < 0.2
+        ) {
+          const habit = (a.habit + b.habit) / 2;
+          a.friend = { side: 'R', first: habit < 0.5, habit };
+          b.friend = { side: 'L', first: habit >= 0.5, habit };
+        }
+  }
+
+  /** Everything that these people brought lies on their desks and beside them. */
+  bring(seats: readonly Seat[]) {
+    if (typeof document === 'undefined') return;
+    const { room } = this;
+    const shape = clutterShape(
+      room.pc
+        ? labClutter(seats, room.pc === 'bench' ? 0.6 : 0.39)
+        : clutterFor(room, seats),
+    );
+    if (!shape) return;
+    const mesh = new Mesh(
+      this.own(shape),
+      this.own(
+        new MeshStandardMaterial({ vertexColors: true, roughness: 0.62 }),
+      ),
+    );
+    mesh.name = 'class-things';
+    mesh.castShadow = mesh.receiveShadow = true;
+    this.frame.add(mesh);
+  }
+
+  /** This one does something once, `delay` seconds from now. */
+  play(m: Mate, act: ActName, seconds: number, delay = 0) {
+    m.act = act;
+    m.actTime = -delay;
+    m.actFor = seconds;
+  }
+
+  /** A share of the class (0..1) looks at a place for a while. */
+  glance(share: number, x: number, y: number, z: number, seconds: number) {
+    for (const m of this.mates)
+      if ((m.habit * 7.3) % 1 < share && !m.act) {
+        m.turn = seconds * (0.7 + m.habit * 0.6);
+        m.turnTo.set(x, y, z);
+      }
+  }
+
+  /** Up to `count` people who are free do this, one after the other. */
+  react(act: ActName, count: number, seconds: number, random: () => number) {
+    const free = this.mates.filter((m) => !m.act);
+    for (let i = 0; i < count && free.length; i += 1) {
+      const [m] = free.splice(Math.floor(random() * free.length), 1);
+      this.play(m!, act, seconds, random() * 0.7);
+    }
   }
 
   // ------------------------------------------------------------------ things
@@ -431,24 +537,47 @@ export class ClassStage {
       const a = this.athletes[i]!;
       if (a.root.visible) a.update(dt);
     }
-    const { frame } = this;
-    for (let i = 0; i < this.mates.length; i += 1) {
-      const m = this.mates[i]!;
-      // Some follow the lesson, some look into their notes now and then.
-      const beat = Math.sin(this.time * (0.13 + m.habit * 0.1) + m.habit * 40);
-      if (m.bored || beat > 0.55 - m.habit * 0.4)
-        flat.set(m.seat.x + 0.05, 0.75, m.seat.z - 0.62);
-      else flat.copy(this.attention);
-      // PersonRig reads the look in its parent's frame, like its own place.
-      m.look.copy(flat);
-      m.rig.move({
-        state: 'sit',
-        distance: 0,
-        dt,
-        activity: m.bored ? 'phone' : 'none',
-      });
-    }
+    this.clock?.update();
+    const { frame, hands } = this;
+    hands.begin();
+    for (let i = 0; i < this.mates.length; i += 1)
+      this.live(this.mates[i]!, dt);
+    hands.end();
     frame.updateMatrixWorld();
+  }
+
+  /** One of the class: work, a whisper, a look round. */
+  private live(m: Mate, dt: number) {
+    let act: ActName | undefined;
+    if (m.act) {
+      m.actTime += dt;
+      if (m.actTime >= m.actFor) m.act = undefined;
+      else if (m.actTime >= 0) act = m.act;
+    }
+    if (m.turn > 0) m.turn -= dt;
+    else if (!act && !m.bored && this.work)
+      act =
+        (m.friend && this.work === 'write'
+          ? pairAct(m.friend.side, m.friend.first, m.friend.habit, this.time)
+          : undefined) ?? actOf(this.work, m.habit, this.time);
+    // Some follow the lesson, some look into their notes now and then.
+    const beat = Math.sin(this.time * (0.13 + m.habit * 0.1) + m.habit * 40);
+    // PersonRig reads the look in its parent's frame, like its own place.
+    if (m.turn > 0) m.look.copy(m.turnTo);
+    else if (m.bored || (!this.work && beat > 0.55 - m.habit * 0.4))
+      m.look.set(m.seat.x + 0.05, 0.75, m.seat.z - 0.62);
+    else m.look.copy(this.attention);
+    // The head belongs to the clip while there is one.
+    m.rig.lookAt = act ? undefined : m.look;
+    const { moving } = this;
+    moving.dt = dt;
+    moving.act = act;
+    moving.actTime = act && act === m.act ? m.actTime : undefined;
+    moving.table = this.room.tablet ? 0.7135 : 0.76;
+    moving.seat = m.height;
+    moving.activity = m.bored ? 'phone' : 'none';
+    m.rig.move(moving);
+    this.hands.add(m.rig, this.notes && !this.room.pc ? NOTEBOOK : undefined);
   }
 
   /** Where a speaker is on the screen, for the captions. */
@@ -467,6 +596,7 @@ export class ClassStage {
     for (const o of this.owned) o.dispose();
     this.owned.length = 0;
     this.frame.removeFromParent();
+    this.things.removeFromParent();
     this.frame.clear();
   }
 }
