@@ -21,6 +21,11 @@
 .playing-hunt .hud-task {
   display: none;
 }
+/* The line with the goal stands above what people say. */
+:root:has(.goal-line):not(.playing-rush, .playing-hunt)
+  .class-hud__talk.is-top {
+  top: 106px;
+}
 /* Below the sign with the name of the place. */
 :is(.playing-rush, .playing-hunt) .class-hud__talk.is-top {
   top: 124px;
@@ -267,6 +272,23 @@
 }
 
 /* --- keys ---- */
+/* Three answers need the whole width: the keys stand above them. */
+.class-question ~ .class-hud__keys {
+  bottom: 156px;
+}
+/* Where the chalk will go. */
+.class-hud__aim {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 22px;
+  height: 22px;
+  margin: -11px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: radial-gradient(#fff 0 2px, transparent 2.5px);
+  box-shadow: 0 0 0 1px #0c113080;
+}
 .class-hud__keys {
   position: absolute;
   right: 20px;
@@ -412,6 +434,23 @@
   min-height: 36px;
   padding: 5px 10px;
   font-size: 15px;
+}
+
+/* Stage fright: the heart beats over the words. */
+.class-fog i {
+  font-style: normal;
+  transition:
+    filter 0.16s,
+    opacity 0.16s;
+}
+.class-fog .is-gone {
+  opacity: 0.4;
+  filter: blur(5px);
+}
+.class-question button:disabled {
+  opacity: 0.4;
+  text-decoration: line-through;
+  cursor: default;
 }
 
 /* The cheer stays off the board and the screen. */

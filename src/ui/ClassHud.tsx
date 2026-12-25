@@ -137,6 +137,7 @@ export default function ClassHud({
               <li key={`${question.text}:${i}`}>
                 <button
                   data-testid={`mg-option-${i + 1}`}
+                  disabled={question.struck?.includes(i)}
                   className={
                     question.right === i
                       ? 'is-right'
@@ -147,7 +148,11 @@ export default function ClassHud({
                   onClick={() => choose(i)}
                 >
                   <kbd>{i + 1}</kbd>
-                  {o}
+                  {question.fog === undefined ? (
+                    o
+                  ) : (
+                    <Foggy text={o} fog={question.fog} />
+                  )}
                 </button>
               </li>
             ))}
@@ -155,6 +160,8 @@ export default function ClassHud({
           {question.note && <p>{question.note}</p>}
         </div>
       )}
+
+      {hud.aim && <i className="class-hud__aim" aria-hidden />}
 
       {hud.keys.length > 0 && (
         <ul className="class-hud__keys">
@@ -168,6 +175,26 @@ export default function ClassHud({
 
       {card && <ReportCard card={card} />}
     </section>
+  );
+}
+
+/** Words that the heart beats away; the same ones stay readable longest. */
+function Foggy({ text, fog }: { text: string; fog: number }) {
+  return (
+    <span className="class-fog">
+      {text.split(' ').map((word, i) => (
+        <i
+          key={i}
+          className={
+            ((i * 0.618 + text.length * 0.37) % 1) * 0.92 < fog
+              ? 'is-gone'
+              : undefined
+          }
+        >
+          {word}{' '}
+        </i>
+      ))}
+    </span>
   );
 }
 

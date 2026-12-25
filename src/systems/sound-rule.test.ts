@@ -33,6 +33,8 @@ const ALLOWED: Record<string, RegExp> = {
     /^tea-(pour|boil|flame|fry|bottle|coins|till)$|^(sip|blow)$/,
   'clicks and knocks':
     /^ui-(click|toggle|confirm|back|error)$|^phone-(open|close|message|tap|sizzle|miss|buzz)$|^talk-(open|next|close)$|^(notice|your-turn|go-tick)$/,
+  'the class in close-up: throats, breath, a room that hums, chalk, paper, a floor':
+    /^fx-class-(mumble|name|here|present|oye|side)-(low|high)$|^fx-class-(giggle|laughter|snore|breath-in|breath-out|pant|tense|tick|remote|creak|clap|chalk|chalk-throw|stand|ovation|slip|fall|papers|bump|skid|closing|bang|tickoff|gasp)$/,
   'the duff':
     /^duff-win$|^(well-done|too-bad|checkpoint|go-start)$|^rhythm-(courtyard|long-way|lamps-on|at-the-gate)$/,
 };

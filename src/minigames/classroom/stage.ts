@@ -58,6 +58,8 @@ interface Mate {
   habit: number;
   /** Takes out a phone instead of listening (presentation). */
   bored: boolean;
+  /** Stands in front of the chair (applause of the whole class). */
+  up: boolean;
   /** Something they do once, instead of their work. */
   act: ActName | undefined;
   /** Seconds since it began; it waits below 0. */
@@ -96,6 +98,9 @@ export function mateLook({ id: seat }: Pick<Seat, 'id'>) {
 const earlier = (a: Press | undefined, b: Press | undefined) =>
   !a ? b : !b || a.ago > b.ago ? a : b;
 
+/** `rate` of `film` for a cut to another place. */
+export const CUT = 1000;
+
 /** Stages in use, until they are disposed. */
 const open = new Set<ClassStage>();
 
@@ -128,6 +133,8 @@ export class ClassStage {
   readonly limit = { yaw: 1.1, up: 0.5, down: 0.7 };
   /** What the class does with its hands; undefined: only listens. */
   work: Work | undefined;
+  /** Everybody looks at `attention`, nobody into the notes. */
+  stare = false;
   /** Notebooks lie on the desks. */
   notes = true;
   private readonly hands: HeldThings;
@@ -296,6 +303,7 @@ export class ClassStage {
         look: rig.lookAt,
         habit: (hash(`habit:${seat.id}`) % 1000) / 1000,
         bored: false,
+        up: false,
         act: undefined,
         actTime: 0,
         actFor: 0,
@@ -528,6 +536,8 @@ export class ClassStage {
       camera.updateProjectionMatrix();
     }
     this.eyeNow.lerp(this.eye, ease(rate, dt));
+    // A cut: the lens is there at once as well.
+    if (rate >= CUT) this.fov = fov;
     this.fov += (fov - this.fov) * ease(5, dt);
     if (Math.abs(camera.fov - this.fov) > 0.02) {
       camera.fov = this.fov;
@@ -568,7 +578,7 @@ export class ClassStage {
       else if (m.actTime >= 0) act = m.act;
     }
     if (m.turn > 0) m.turn -= dt;
-    else if (!act && !m.bored && this.work)
+    else if (!act && !m.bored && !m.up && this.work)
       act =
         (m.friend && this.work === 'write'
           ? pairAct(m.friend.side, m.friend.first, m.friend.habit, this.time)
@@ -577,12 +587,18 @@ export class ClassStage {
     const beat = Math.sin(this.time * (0.13 + m.habit * 0.1) + m.habit * 40);
     // PersonRig reads the look in its parent's frame, like its own place.
     if (m.turn > 0) m.look.copy(m.turnTo);
-    else if (m.bored || (!this.work && beat > 0.55 - m.habit * 0.4))
+    else if (
+      m.bored ||
+      (!this.work && !this.stare && beat > 0.55 - m.habit * 0.4)
+    )
       m.look.set(m.seat.x + 0.05, 0.75, m.seat.z - 0.62);
     else m.look.copy(this.attention);
     // The head belongs to the clip while there is one.
     m.rig.lookAt = act ? undefined : m.look;
     const { moving } = this;
+    const place = m.rig.group.position;
+    place.z += (m.seat.z - (m.up ? 0.3 : 0) - place.z) * ease(6, dt);
+    moving.state = m.up ? 'idle' : 'sit';
     moving.dt = dt;
     moving.act = act;
     moving.actTime = act && act === m.act ? m.actTime : undefined;
@@ -590,7 +606,10 @@ export class ClassStage {
     moving.seat = m.height;
     moving.activity = m.bored ? 'phone' : 'none';
     m.rig.move(moving);
-    this.hands.add(m.rig, this.notes && !this.room.pc ? NOTEBOOK : undefined);
+    this.hands.add(
+      m.rig,
+      this.notes && !this.room.pc && !m.up ? NOTEBOOK : undefined,
+    );
   }
 
   /** Where a speaker is on the screen, for the captions. */

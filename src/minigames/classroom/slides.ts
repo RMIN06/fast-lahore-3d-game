@@ -8,6 +8,7 @@ import {
   PlaneGeometry,
   SRGBColorSpace,
 } from 'three';
+import { drawOn } from './slide-art';
 import type { ClassStage } from './stage';
 import type { TalkTopic } from './talks';
 
@@ -84,9 +85,9 @@ export class Slides {
     stage.frame.add(laptop);
   }
 
-  /** `points`: how many lines are there already; `hung`: the picture hangs. */
-  show(topic: number, slide: number, points: number, hung: boolean, beat = 0) {
-    const key = `${topic}:${slide}:${points}:${hung ? `h${beat}` : ''}`;
+  /** `points`: how many lines are there already. */
+  show(topic: number, slide: number, points: number) {
+    const key = `${topic}:${slide}:${points}`;
     if (key === this.shown) return;
     this.shown = key;
     const { g } = this;
@@ -100,12 +101,14 @@ export class Slides {
       g.fillRect(0, 0, W, 330);
       g.fillStyle = '#ffffff';
       this.wrap(g, s.title, 60, 130, W - 120, 78, 700);
+      drawOn(g, t.id, slide, t.color, 716, 346, 214);
     } else {
       g.fillRect(0, 0, 26, H);
       g.fillStyle = '#1b2148';
       this.wrap(g, s.title, 74, 104, W - 130, 62, 700);
       g.fillStyle = t.color;
       g.fillRect(74, 134, 120, 7);
+      drawOn(g, t.id, slide, t.color, 628, 176, 300);
     }
     const top = slide === 0 ? 410 : 226;
     for (let i = 0; i < Math.min(points, s.points.length); i += 1) {
@@ -115,7 +118,7 @@ export class Slides {
       g.arc(92, y - 13, 11, 0, Math.PI * 2);
       g.fill();
       g.fillStyle = '#262b4c';
-      g.font = `500 ${slide === 0 ? 38 : 46}px ${SIGN}`;
+      g.font = `500 38px ${SIGN}`;
       g.fillText(s.points[i]!, 124, y);
     }
     g.fillStyle = '#8c8fa3';
@@ -123,27 +126,6 @@ export class Slides {
     g.textAlign = 'right';
     g.fillText(`${slide + 1} / ${t.slides.length}`, W - 34, H - 24);
     g.textAlign = 'left';
-    if (hung) {
-      // Torn picture and the box that nobody wants to see.
-      for (let i = 0; i < 9; i += 1) {
-        const y = (i * 83 + beat * 29) % H;
-        g.drawImage(g.canvas, 0, y, W, 16, ((i * 37) % 60) - 30, y, W, 16);
-      }
-      g.fillStyle = '#ffffffb0';
-      g.fillRect(0, 0, W, H);
-      g.fillStyle = '#ffffff';
-      g.fillRect(230, 190, 500, 210);
-      g.strokeStyle = '#8c8fa3';
-      g.lineWidth = 3;
-      g.strokeRect(230, 190, 500, 210);
-      g.fillStyle = '#1b2148';
-      g.font = `600 40px ${SIGN}`;
-      g.fillText('Slides (Not Responding)', 262, 262);
-      g.font = `400 28px ${SIGN}`;
-      g.fillText('Please wait' + '.'.repeat(1 + (beat % 3)), 262, 318);
-      g.fillStyle = t.color;
-      g.fillRect(262, 350, 436 * (0.2 + ((beat * 7) % 60) / 100), 12);
-    }
     this.texture!.needsUpdate = true;
   }
 
