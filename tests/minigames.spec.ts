@@ -269,9 +269,9 @@ test('chess: a whole game against the computer, with mouse and keyboard', async 
   await myTurn();
   await expect(page.getByTestId('mg-status')).toHaveText('Move 1');
   // First move with the mouse: e2 to e4.
-  await page.mouse.click(328, 279);
+  await page.mouse.click(364, 352);
   await page.waitForTimeout(200);
-  await page.mouse.click(337, 222);
+  await page.mouse.click(367, 317);
   await expect
     .poll(async () => (await board(page))[3], { timeout: 10_000 })
     .toContain('/4P3/');

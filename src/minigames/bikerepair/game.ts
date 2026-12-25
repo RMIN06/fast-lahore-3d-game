@@ -251,8 +251,8 @@ const NO: Motion = {
 };
 /** Two more who had nothing better to do: x, z in the frame of the bike. */
 const OTHERS = [
-  [1.32, 0.98],
-  [1.86, 0.72],
+  [1.45, 1.4],
+  [2.12, 1.25],
 ] as const;
 
 export class RepairSession implements Session {
@@ -276,7 +276,7 @@ export class RepairSession implements Session {
   private readonly friends = new Map<string, Athlete>();
   private readonly tags = new Map<Part, Tag>();
   private readonly smokes = {
-    blue: new Puffs(56, '#74777f'),
+    blue: new Puffs(56, '#8d9097'),
     black: new Puffs(24, '#191817'),
   };
   private readonly corner: Corner;
@@ -698,7 +698,7 @@ export class RepairSession implements Session {
       this.others.applaud();
       this.view = 'whole';
       // The first breath of the engine.
-      for (let i = 0; i < 10; i += 1) this.puff(0.55, 'blue', AT.pipeEnd);
+      for (let i = 0; i < 10; i += 1) this.puff(0.9, 'blue', AT.pipeEnd);
     }
   }
   private finish() {
@@ -723,8 +723,8 @@ export class RepairSession implements Session {
       vy: 0.1 + 0.12 * Math.random(),
       vz: pipe ? b * 0.3 : -0.35,
       life: 1.3 + 0.7 * Math.random(),
-      from: 0.045,
-      to: 0.42,
+      from: 0.06,
+      to: 0.5,
       thick: strength,
     });
   }
@@ -732,7 +732,7 @@ export class RepairSession implements Session {
     this.smokeIn -= dt;
     if (this.bike.running && this.smokeIn <= 0) {
       this.smokeIn = this.phase === 'runs' ? 0.07 : 0.13;
-      this.puff(0.3, 'blue', AT.pipeEnd);
+      this.puff(0.62, 'blue', AT.pipeEnd);
     }
     this.smokes.blue.update(dt);
     this.smokes.black.update(dt);
@@ -848,7 +848,7 @@ export class RepairSession implements Session {
           : this.phase === 'work'
             ? this.message
             : this.phase === 'story'
-              ? `Friend ${this.round + 1}${total}. A crowd of one is watching.`
+              ? `Friend ${this.round + 1}${total}. A small crowd is watching.`
               : 'It runs.',
       help: 'First press: go near and look. Second press: touch. Letters are on the signs; left and right with Enter work too. Space kicks, ↓ steps back, H asks your friend. Esc leaves.',
       ...(question ? { question } : {}),

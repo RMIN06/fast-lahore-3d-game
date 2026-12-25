@@ -553,3 +553,8 @@
 - **A group is only men or only women**, as people stand together on the campus. At the arm wrestling table everybody is like the players.
 - **Boards show the real score** of the game, drawn again only when it changes. Shirts have numbers (`src/minigames/sports/bib.ts`), no names and no brands.
 - **What a crowd costs:** four of them cast a shadow, bodies start at the middle model except where they stand right before the camera, and bodies behind the camera move only about twice a second. The things of one sport are one mesh.
+- **Chess and carrom have somebody across the table** (`src/minigames/board/rival.ts`): an invented person who looks at the board, thinks, looks up, and whose hand really brings the piece or flicks the striker. A piece the arm cannot reach moves without the hand. The strength of the play is unchanged; the name in the panel replaces the word "Computer". The camera sits a little lower and further back, so that the face is in the picture; C still shows the board from above.
+- **Friends at the table** sit only where the room has space (`friends.ts`). Whoever would be nearer than 0.9 m to the camera, or show only hands at the edge, is left out.
+- **The chess clock shows the time really used** by each side and ends no game. Powder on the carrom board is wiped away where discs slide; it changes nothing in the physics.
+- **Chai rush:** what was served stands on a ledge until the guest goes. Hands and heads show how much patience is left; the patience itself is the same as before.
+- **Parking and repair:** the solid motorbike model is taken apart in the shader (`parkingpuzzle/bike.ts`): wheels, bars and stand move, still one draw call. The friend and the people who watch are invented.
