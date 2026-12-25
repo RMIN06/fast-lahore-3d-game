@@ -37,7 +37,7 @@ export const start = (ctx: MiniGameContext, mode: string) =>
   new KiteDuel(ctx, mode === 'dusk' ? 'dusk' : 'day');
 
 /** The rival stands this far to the side (m). */
-const APART = 15;
+export const APART = 15;
 const EYES = 1.75,
   LENS = 60;
 const v = new Vector3(),
@@ -45,42 +45,52 @@ const v = new Vector3(),
   meetA = new Vector3(),
   meetB = new Vector3();
 
-class KiteDuel extends WorldGame {
+/** Where the flyers stand on the line across the wind, metres to the right. */
+export interface Row {
+  you: number;
+  rival: number;
+  /** The invented rival and the people who watch are there. */
+  people: boolean;
+}
+
+export class KiteDuel extends WorldGame {
   override readonly freeMovement = false;
   override readonly ownsCamera = true;
-  private readonly wind: Wind;
-  private readonly hand: Vector3;
+  protected readonly wind: Wind;
+  protected readonly hand: Vector3;
   private readonly rivalHand: Vector3;
   private readonly lens: PerspectiveCamera;
-  private readonly papers: MeshStandardMaterial[];
-  private readonly mine: PaperKite;
-  private readonly his: PaperKite;
+  protected readonly papers: MeshStandardMaterial[];
+  protected readonly mine: PaperKite;
+  protected his: PaperKite;
   private readonly far: FarKites;
-  private readonly rivalMan: Somebody;
+  private readonly rivalMan?: Somebody;
+  protected readonly shape = kiteShape();
   private readonly friends: Somebody[] = [];
   private readonly key: string;
   private readonly flutter = audioEngine.loop('kite-flutter');
-  private me: Kite = newKite(-0.05, 0.7, 40);
-  private he: Kite = newKite(0.2, 0.7, 40);
+  protected me: Kite = newKite(-0.05, 0.7, 40);
+  protected he: Kite = newKite(0.2, 0.7, 40);
   private mind: Mind = newMind(RIVALS[0]!);
   private at = 0;
   private lives: number = KITES;
   private points = 0;
   private cuts = 0;
-  private touching = false;
-  private rub = 0;
-  private reel = 0;
+  protected touching = false;
+  protected rub = 0;
+  protected reel = 0;
   /** A pause after a cut: who comes next. */
   private wait4 = 0;
   private then: 'rival' | 'kite' | 'end' = 'rival';
   private readonly eye = new Vector3();
   private readonly target = new Vector3();
-  private settled = false;
-  private clock = 0;
+  protected settled = false;
+  protected clock = 0;
 
   constructor(
     ctx: MiniGameContext,
     private readonly mode: 'day' | 'dusk',
+    row: Row = { you: 0, rival: APART, people: true },
   ) {
     const best = bestOf(`kites:${mode}`);
     super(ctx, {
@@ -110,9 +120,11 @@ class KiteDuel extends WorldGame {
       toward[2] - stand[2],
     ).normalize();
     this.wind = { along, right: new Vector3(-along.z, 0, along.x) };
-    const feet = ground(query, stand, 6)!;
+    const { along: far, right } = this.wind;
+    const own = v.set(...stand).addScaledVector(right, row.you);
+    const feet = ground(query, [own.x, stand[1], own.z], 6)!;
     this.hand = new Vector3(feet[0], feet[1] + 1.35, feet[2]);
-    const side = v.copy(this.hand).addScaledVector(this.wind.right, APART);
+    const side = v.copy(this.hand).addScaledVector(right, row.rival - row.you);
     const spot = ground(query, [side.x, 0, side.z], 6) ?? [side.x, 0, side.z];
     this.rivalHand = new Vector3(spot[0], spot[1] + 1.35, spot[2]);
     this.view('third');
@@ -126,7 +138,7 @@ class KiteDuel extends WorldGame {
       hold: true,
     });
     this.place(feet, [feet[0] + along.x, 0, feet[2] + along.z]);
-    const shape = kiteShape();
+    const { shape } = this;
     this.papers = DESIGN_NAMES.map(paper);
     this.undo.push(() => {
       shape.dispose();
@@ -150,19 +162,21 @@ class KiteDuel extends WorldGame {
       ctx.random,
       4,
     );
-    const f = this.wind.along;
-    this.rivalMan = new Somebody(
-      this.root,
-      'student_m4',
-      '#6b4fa0',
-      spot,
-      Math.atan2(-f.x, -f.z),
-    );
+    const f = far;
+    if (row.people)
+      this.rivalMan = new Somebody(
+        this.root,
+        'student_m4',
+        '#6b4fa0',
+        spot,
+        Math.atan2(-f.x, -f.z),
+      );
     for (const [person, color, a, b] of [
       ['student_f1', '#e0352f', -3.2, -1.5],
       ['student_m1', '#2f7d5b', 5.5, -2.6],
       ['student_f3', '#ffb020', 7.2, -1.9],
     ] as const) {
+      if (!row.people) break;
       const p = ground(
         query,
         [
@@ -178,7 +192,7 @@ class KiteDuel extends WorldGame {
         );
     }
     this.undo.push(() => {
-      this.rivalMan.dispose();
+      this.rivalMan?.dispose();
       this.friends.forEach((x) => x.dispose());
     });
     this.lens = ctx.camera as PerspectiveCamera;
@@ -286,7 +300,7 @@ class KiteDuel extends WorldGame {
     if (this.he.health <= 0) this.win();
     else if (this.me.health <= 0) this.lose(`${r.name} cut your line!`);
   }
-  private meet: { a: number; b: number } | undefined;
+  protected meet: { a: number; b: number } | undefined;
 
   private win() {
     this.cuts += 1;
@@ -341,7 +355,7 @@ class KiteDuel extends WorldGame {
   }
 
   /** Kites, lines, people and the camera. */
-  private show(dt: number) {
+  protected show(dt: number) {
     const m = this.meet;
     if (m && !this.mine.loose && !this.his.loose) {
       this.mine.point(m.a, meetA);
@@ -360,7 +374,7 @@ class KiteDuel extends WorldGame {
     } else
       this.his.update(this.wind, this.he, dt, m && { at: meetA, share: m.b });
     this.far.update(dt);
-    this.rivalMan.update(dt);
+    this.rivalMan?.update(dt);
     for (const f of this.friends) f.update(dt);
     this.flutter.bed(
       0.25 + 0.9 * Math.min(1, this.me.tension),
