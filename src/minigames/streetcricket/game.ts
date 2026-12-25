@@ -42,7 +42,7 @@ import {
   verdict,
   won,
 } from './rules';
-import type { Call, Score } from './rules';
+import type { Call, Round, Score } from './rules';
 
 // Street cricket: a tape ball, a crate for stumps and four walls. The ball is
 // bowled, hit, bounced off walls and caught by the same physics as the big
@@ -102,6 +102,21 @@ const tapeLook = () =>
     rough = 0.38 + 0.25 * (1.0 - line);`,
     },
   );
+
+export interface Delivery {
+  slower: boolean;
+  /** 0 the slowest ball of this round, 1 the fastest. */
+  share: number;
+  /** Metres before the bat, and to the side. */
+  length: number;
+  line: number;
+}
+/** A swing: seconds ago, hard or soft, and where to. */
+export interface Click {
+  ago: number;
+  hard: boolean;
+  aim: number;
+}
 
 interface Wallside {
   /** Outward direction in the lane's frame, and how far from the middle (m). */
@@ -164,25 +179,26 @@ export class StreetSession implements Session {
   total = 0;
   /** Where the shot is meant to go (rad, + to the right of the picture). */
   aim = 0;
-  private t = 0;
-  private judge = new Judge();
-  private last: Call | undefined;
-  private swungAt: number | undefined;
+  protected t = 0;
+  protected judge = new Judge();
+  protected last: Call | undefined;
+  protected swungAt: number | undefined;
   /** Where the shot was meant to go when the button went down. */
-  private shotAim = 0;
+  protected shotAim = 0;
   /** What the mouse has turned since the last click. */
   private since = 0;
   /** Part of a physics step that had passed when the ball was let go. */
   private offset = 0;
-  private hard = true;
-  private contact = 1;
+  protected hard = true;
+  protected contact = 1;
   private meets = false;
-  private passed = false;
+  protected passed = false;
   private bent = false;
-  private slower = false;
-  private readonly you: Athlete;
-  private readonly bowler: Athlete;
-  private readonly mates: Athlete[] = [];
+  /** Protected parts are for friends who play together. */
+  protected you: Athlete;
+  protected bowler: Athlete;
+  protected readonly wood: THREE.Object3D;
+  protected readonly mates: Athlete[] = [];
   private readonly homes: THREE.Vector3[] = [];
   private readonly path = new Path(this.ball);
   private chaser = -1;
@@ -191,14 +207,14 @@ export class StreetSession implements Session {
   private readonly crate = new Debris();
   private readonly shown: THREE.Mesh;
   private readonly streak: Streak;
-  private readonly arrow: THREE.Mesh;
+  protected readonly arrow: THREE.Mesh;
   private readonly arrowLook: THREE.MeshBasicMaterial;
   private readonly sign = new Tag(640, 132, 1.7, 40);
   private readonly half: number;
   private readonly wide: number;
   /** Crate, bat and chalk line along the lane. */
   private readonly stumps: number;
-  private readonly bat: number;
+  protected readonly bat: number;
   private readonly line: number;
   private readonly planes: Wallside[];
   private readonly box = new THREE.Vector3();
@@ -232,7 +248,8 @@ export class StreetSession implements Session {
       BAT_READY,
       'you',
     );
-    this.you.holdThing(stage.shop.bat(0x2d6b4f));
+    this.wood = stage.shop.bat(0x2d6b4f);
+    this.you.holdThing(this.wood);
     this.bowler = stage.athlete('street-bowler', '#b5482f', EASY);
     for (const [i, [a, b]] of (
       [
@@ -356,11 +373,11 @@ export class StreetSession implements Session {
 
   // --------------------------------------------------------------------- ball
 
-  private get level() {
+  protected get level(): Round {
     return ROUNDS[this.round]!;
   }
 
-  private nextBall() {
+  protected nextBall() {
     const { stage } = this;
     this.t = 0;
     this.phase = 'ready';
@@ -387,24 +404,32 @@ export class StreetSession implements Session {
     }
     this.holder = { who: this.bowler, both: false };
     this.streak.clear();
-    this.view();
+    this.view(at, to);
     stage.cutTo(at, to);
   }
 
+  /** What the bowler does with this ball. */
+  protected deliver(): Delivery {
+    const r = this.ctx.random;
+    return {
+      slower: r() < this.level.slower,
+      share: r(),
+      // It bounces three to five metres before the bat.
+      length: 3 + 2 * r(),
+      line: (r() - 0.45) * 0.34,
+    };
+  }
+
   private release() {
-    const { stage, ball, ctx, level } = this;
-    const r = ctx.random;
+    const { stage, ball, level } = this;
     this.phase = 'flight';
     this.t = 0;
     this.offset = stage.ticker.share;
     this.holder = undefined;
-    this.slower = r() < level.slower;
+    const { slower, share, length, line } = this.deliver();
     const pace =
-      (level.pace[0] + (level.pace[1] - level.pace[0]) * r()) *
-      (this.slower ? 0.76 : 1);
-    // It bounces three to five metres before the bat.
-    const length = 3 + 2 * r(),
-      line = (r() - 0.45) * 0.34;
+      (level.pace[0] + (level.pace[1] - level.pace[0]) * share) *
+      (slower ? 0.76 : 1);
     stage.p(this.bat - length, line, TAPE.radius, p).toArray(target);
     const a = stage.a(ball.x, ball.z);
     solveLaunch(ball, target, (this.bat - length - a) / pace, v);
@@ -464,7 +489,7 @@ export class StreetSession implements Session {
     this.you.aiming = this.meets;
   }
 
-  private hit() {
+  protected hit() {
     const { stage, ball, you } = this;
     const error = this.swungAt! + SWING - this.contact;
     const s = stroke(error, this.shotAim, this.hard, this.ctx.random);
@@ -557,7 +582,7 @@ export class StreetSession implements Session {
     this.due = best * this.path.gap;
   }
 
-  private step() {
+  protected step() {
     this.t += STEP;
     if (this.holder) return;
     const { stage, ball, judge } = this;
@@ -604,7 +629,7 @@ export class StreetSession implements Session {
     ball.vz *= -0.2;
   }
 
-  private called(c: Call) {
+  protected called(c: Call) {
     const { stage, ball } = this;
     this.phase = 'called';
     this.t = 0;
@@ -777,7 +802,7 @@ export class StreetSession implements Session {
     } else if (this.phase === 'ready') {
       this.forget();
       this.t += dt;
-      if (this.t > 0.7) {
+      if (this.t > 0.7 && this.bowls()) {
         this.t = 0;
         this.phase = 'runup';
       }
@@ -818,8 +843,13 @@ export class StreetSession implements Session {
     this.film(dt);
   }
 
+  /** The bowler may start. */
+  protected bowls() {
+    return true;
+  }
+
   /** The first click or Space since the last frame. */
-  private click() {
+  protected click(): Click | undefined {
     const { input } = this.ctx;
     const soft = input.take('secondary');
     let press = soft;
@@ -888,7 +918,7 @@ export class StreetSession implements Session {
     ctx.listen(window, 'blur', () => arrows.clear());
   }
 
-  private next() {
+  protected next() {
     if (!finished(this.score, this.level)) {
       this.nextBall();
       return;
@@ -906,14 +936,14 @@ export class StreetSession implements Session {
   }
   private before: Score | undefined;
 
-  private view() {
+  protected view(at: THREE.Vector3, to: THREE.Vector3) {
     const { stage } = this;
     stage.p(this.half - 0.35, 1.05, 2.02, at);
     stage.p(this.bat - 9, -0.35, 0.55, to);
   }
   private film(dt: number) {
     const { stage, ball } = this;
-    this.view();
+    this.view(at, to);
     let fov = 58,
       rate = 4;
     if (this.phase === 'hit' || (this.phase === 'called' && !this.passed)) {
@@ -925,7 +955,7 @@ export class StreetSession implements Session {
     }
     stage.film(dt, at, to, fov, 4, rate);
   }
-  private draw(dt: number) {
+  protected draw(dt: number) {
     const { stage, ball, shown } = this;
     stage.show(shown, ball);
     stage.readable(shown, 4, 2.6);
@@ -948,9 +978,10 @@ export class StreetSession implements Session {
       ball.y - stage.court.y,
       0.6,
     );
-    stage.athletes.forEach((m, i) =>
-      stage.spots.put(i + 1, m.at.x, stage.court.y, m.at.z, 0.34, 0, 0.34),
-    );
+    for (let i = 0; i < 5; i += 1) {
+      const m = i ? this.mates[i - 1]! : this.you;
+      stage.spots.put(i + 1, m.at.x, stage.court.y, m.at.z, 0.34, 0, 0.34);
+    }
     const { arrow } = this;
     arrow.visible =
       this.phase === 'ready' ||
