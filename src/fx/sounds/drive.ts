@@ -297,7 +297,7 @@ export default {
     make: (sr, r): Buf =>
       engine(sr, r, {
         fires: 30,
-        strokes: 32,
+        strokes: 168,
         pipe: [
           [88, 1, 0.09],
           [176, 0.55, 0.07],
@@ -318,7 +318,7 @@ export default {
     make: (sr, r): Buf =>
       engine(sr, r, {
         fires: 28,
-        strokes: 32,
+        strokes: 152,
         pipe: [
           [70, 1, 0.11],
           [141, 0.6, 0.08],
@@ -340,7 +340,7 @@ export default {
     make: (sr, r): Buf =>
       engine(sr, r, {
         fires: 24,
-        strokes: 27,
+        strokes: 129,
         pipe: [
           [104, 1, 0.08],
           [226, 0.7, 0.07],
@@ -361,7 +361,7 @@ export default {
     make: (sr, r): Buf =>
       engine(sr, r, {
         fires: 26,
-        strokes: 32,
+        strokes: 144,
         pipe: [
           [56, 1, 0.13],
           [113, 0.8, 0.1],
@@ -382,7 +382,7 @@ export default {
     make: (sr, r): Buf =>
       engine(sr, r, {
         fires: 13,
-        strokes: 18,
+        strokes: 72,
         pipe: [
           [118, 1, 0.075],
           [241, 0.8, 0.06],
@@ -403,7 +403,7 @@ export default {
     loop: true,
     half: true,
     make: (sr, r): Buf => {
-      const n = seconds(sr, 3);
+      const n = seconds(sr, 5.6);
       const out = low(pink(n, r, true), sr, 620, 0.7, true);
       const slow = drift(n, sr, 1.4, r);
       return shape(out, (i) => 0.75 + 0.5 * slow[i]!);
@@ -415,7 +415,7 @@ export default {
     takes: 1,
     loop: true,
     make: (sr, r): Buf => {
-      const n = seconds(sr, 2.4);
+      const n = seconds(sr, 5.4);
       const out = band(pink(n, r, true), sr, 1500, 0.4, true);
       const rough = drift(n, sr, 22, r);
       return shape(out, (i) => 0.25 + 1.2 * rough[i]! ** 2);
@@ -425,7 +425,7 @@ export default {
     lufs: -22,
     takes: 1,
     loop: true,
-    make: (sr, r): Buf => squeal(sr, r, 1.6, 830),
+    make: (sr, r): Buf => squeal(sr, r, 5.2, 830),
   },
   /** Brake pads at the end of a stop. */
   brakes: {
@@ -449,19 +449,19 @@ export default {
     lufs: -17,
     takes: 1,
     loop: true,
-    make: (sr, r): Buf => horn(sr, r, [415, 522], 1, 1500),
+    make: (sr, r): Buf => horn(sr, r, [415, 522], 5.2, 1500),
   },
   'horn-van': {
     lufs: -17,
     takes: 1,
     loop: true,
-    make: (sr, r): Buf => horn(sr, r, [350, 440], 1, 1250),
+    make: (sr, r): Buf => horn(sr, r, [350, 440], 5.2, 1250),
   },
   'horn-bike': {
     lufs: -18,
     takes: 1,
     loop: true,
-    make: (sr, r): Buf => horn(sr, r, [545], 1, 2300),
+    make: (sr, r): Buf => horn(sr, r, [545], 5.2, 2300),
   },
   /** A gear goes in. */
   gear: {
@@ -616,8 +616,6 @@ export default {
     takes: 1,
     loop: true,
     make: (sr, r): Buf => {
-      const n = seconds(sr, 0.86);
-      const out = buf(n);
       const on = seconds(sr, 0.43);
       const tone = horn(sr, r, [470, 590], 0.43, 1900);
       shape(
@@ -625,7 +623,8 @@ export default {
         (i) =>
           Math.min(1, i / (sr * 0.012)) * Math.min(1, (on - i) / (sr * 0.02)),
       );
-      mix(out, tone, 0);
+      const out = buf(seconds(sr, 0.86 * 6));
+      for (let k = 0; k < 6; k += 1) mix(out, tone, seconds(sr, 0.86 * k));
       return out;
     },
   },

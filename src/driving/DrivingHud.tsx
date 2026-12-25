@@ -1,4 +1,5 @@
 import { useAppStore } from '../state/app-store';
+import { plainNames } from '../ui/plain-names';
 import { useDriveStore } from './store';
 import './driving.css';
 
@@ -24,6 +25,16 @@ export default function DrivingHud() {
       {s.hint && (
         <p className="drive-hint" role="status" data-testid="drive-hint">
           {s.hint}
+        </p>
+      )}
+      {s.offer.length > 0 && (
+        <p className="drive-offer" data-testid="drive-offer">
+          Car ramp:
+          {s.offer.map((label, i) => (
+            <span key={label}>
+              <kbd>{i + 1}</kbd> {plainNames(label)}
+            </span>
+          ))}
         </p>
       )}
       <div

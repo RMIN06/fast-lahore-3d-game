@@ -14,6 +14,8 @@ export interface DriveState {
   /** Seconds since the start: the keys show at first. */
   keys: boolean;
   hint: string;
+  /** What the number keys do here: the ways of the car ramp. */
+  offer: readonly string[];
 }
 export const useDriveStore = create<DriveState>(() => ({
   on: false,
@@ -24,4 +26,5 @@ export const useDriveStore = create<DriveState>(() => ({
   hand: false,
   keys: false,
   hint: '',
+  offer: [],
 }));

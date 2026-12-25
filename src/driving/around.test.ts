@@ -9,7 +9,8 @@ import { campusPhysics, interiorLayouts } from '../world/interiors';
 import { Around } from './around';
 import { exitPlace } from './exit';
 import { Motion } from './motion';
-import type { Controls } from './motion';
+import { rampFloors, rampFrom, rampMouth } from './ramp';
+import { campusFurniture } from '../systems/fixtures';
 import { SPECS } from './specs';
 import { vehicleLines } from './walls';
 
@@ -35,7 +36,6 @@ const spots = ['south', 'extras'].flatMap(
     (JSON.parse(readFileSync(`public/world/${f}.json`, 'utf8')) as Manifest)
       .vehicles ?? [],
 );
-const GO: Controls = { gas: 1, brake: 0, steer: 0, hand: false };
 const yard = campus.areas.find((a) => a.id === 'gate3-road')!.polygon!;
 const mid = (p: readonly (readonly [number, number])[]) => [
   p.reduce((s, q) => s + q[0], 0) / p.length,
@@ -56,7 +56,6 @@ describe('on the campus', () => {
         gas = 1,
         still = 0,
         back = 0;
-      const where: string[] = [];
       for (let i = 0; i < 7200; i += 1) {
         back -= 1;
         if (i % 40 === 0 && back < 0) {
@@ -88,19 +87,9 @@ describe('on the campus', () => {
           steer = -steer || 1;
           back = 90;
           still = 0;
-          where.push(`${car.x.toFixed(0)},${car.z.toFixed(0)}`);
         }
         car.hits.length = 0;
       }
-      console.log(
-        kind,
-        'm',
-        Math.round(far),
-        car.x.toFixed(1),
-        car.z.toFixed(1),
-        where.length,
-        where.slice(0, 12).join(' '),
-      );
       expect(far).toBeGreaterThan(150);
     }
   });
@@ -140,4 +129,54 @@ function within(
   });
   return hit;
 }
-void GO;
+
+describe('the car ramp', () => {
+  test('has a free end before the barrier and one in each basement', () => {
+    const around = new Around(R, world, undefined, lines);
+    const standing = campusFurniture(campus, layouts).flatMap((f) => {
+      const kind = {
+        car_hatch: 'hatch',
+        car_sedan: 'sedan',
+        car_van: 'van',
+        car_suv: 'suv',
+        bike: 'bike',
+      }[f.model as string] as 'hatch' | undefined;
+      return kind && f.buildingId
+        ? [
+            {
+              x: f.position[0],
+              y: f.position[1],
+              z: f.position[2],
+              yaw: f.yaw + Math.PI / 2,
+              kind,
+            },
+          ]
+        : [];
+    });
+    const floors = rampFloors(layouts, around, standing);
+    const basements = layouts
+      .flatMap((l) => l.floors)
+      .filter((f) => f.rooms.some((r) => r.kind === 'parking'));
+    expect(floors.length).toBe(basements.length);
+    const mouth = rampMouth();
+    for (const e of [mouth, ...floors]) {
+      const m = new Motion(SPECS.suv);
+      m.put(e, around);
+      expect(Math.abs(m.y - e.y)).toBeLessThan(0.2);
+      const list = Array.from({ length: 8 }, () => ({
+        nx: 0,
+        nz: 0,
+        depth: 0,
+        px: 0,
+        pz: 0,
+        what: '',
+      }));
+      expect(around.contacts(m, list)).toBe(0);
+      // And one gets away from there.
+      for (let i = 0; i < 90; i += 1)
+        m.step(1 / 60, { gas: 0.6, brake: 0, steer: 0, hand: false }, around);
+      expect(Math.hypot(m.x - e.x, m.z - e.z)).toBeGreaterThan(2);
+      expect(rampFrom([mouth, ...floors], e).length).toBe(floors.length);
+    }
+  });
+});

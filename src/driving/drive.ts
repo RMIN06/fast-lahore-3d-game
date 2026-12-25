@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import type { PerspectiveCamera } from 'three';
 import { fxPlay } from '../fx/sound';
-import { shake } from '../fx/screen';
+import { fx, shake } from '../fx/screen';
 import { air } from '../realism/atmosphere';
 import { parkedField } from '../realism/vehicles';
 import type { VehicleKind } from '../realism/manifest';
@@ -13,6 +13,7 @@ import {
   useMiniGameStore,
 } from '../state/minigame-store';
 import { walkMap } from '../state/npc-store';
+import { useGuideStore } from '../state/guide-store';
 import { usePlayerStore } from '../state/player-store';
 import { crowd } from '../state/salam-store';
 import { actorPoses, useTaskStore } from '../state/task-store';
@@ -29,7 +30,7 @@ import { Crowd, safeSpeed } from './dodge';
 import type { Walker } from './dodge';
 import { DriveEffects } from './effects';
 import { exitPlace } from './exit';
-import { Fleet, nearestPoint } from './fleet';
+import { Fleet } from './fleet';
 import type { Parked, Vehicle } from './fleet';
 import { driver } from './hook';
 import { Garage } from './model';
@@ -37,6 +38,9 @@ import type { Lamps } from './model';
 import type { Controls } from './motion';
 import { Rider } from './rider';
 import { VehicleSound, wantDriveSounds } from './sound';
+import { rampFloors, rampFrom, rampMouth } from './ramp';
+import type { RampEnd } from './ramp';
+import { RampSigns } from './signs';
 import { KMH, SPECS } from './specs';
 import { useDriveStore } from './store';
 import { vehicleLines } from './walls';
@@ -51,6 +55,8 @@ type Phase = 'walk' | 'in' | 'drive' | 'stop' | 'out';
 const IN = { car: 1.35, bike: 1.15 },
   OUT = { car: 1.15, bike: 0.95 };
 const HURRY = 3.4;
+/** The screen needs this long to go dark (s). */
+const FADE = 0.36;
 const LINES = [
   'Oye! Dekh ke!',
   'Bhai, aram se!',
@@ -126,6 +132,13 @@ export class Drive {
   private scrape = 0;
   private stuck = 0;
   private started = false;
+  /** The view on foot, for afterwards, and the one the driver likes. */
+  private viewBefore: 'first' | 'third' | undefined;
+  private inside = false;
+  /** The ends of the car ramp, and the way one takes now. */
+  private readonly ends: RampEnd[];
+  private readonly signs: RampSigns;
+  private going: { to: RampEnd; t: number } | undefined;
 
   constructor(
     private readonly camera: PerspectiveCamera,
@@ -142,6 +155,10 @@ export class Drive {
       vehicleLines(campus, layouts),
     );
     this.around.nameOf = this.fleet.nameOf;
+    const floors = rampFloors(layouts, this.around, this.fleet.parked);
+    this.ends = floors.length ? [rampMouth(), ...floors] : [];
+    this.signs = new RampSigns(this.ends);
+    this.garage.root.add(this.signs.root);
     this.people.free = (x, y, z, fx, fz) => this.canLand(x, y, z, fx, fz);
     this.people.onShout = (id, x, y, z) => this.shout(id, x, y, z);
     this.garage.root.add(this.effects.root);
@@ -303,6 +320,12 @@ export class Drive {
     this.wide = 0;
     this.effects.lift();
     useTaskStore.getState().setFocus(undefined);
+    // One sees oneself get in; C changes it, and the choice is kept.
+    const { mode, setMode } = usePlayerStore.getState();
+    if (mode !== 'free') {
+      this.viewBefore = mode;
+      setMode('third');
+    }
     useDriveStore.setState({
       on: true,
       kind: v.spec.kind,
@@ -385,8 +408,14 @@ export class Drive {
     this.fleet.settle(v);
     driver.seat = undefined;
     air.uTorch.value.set(0, -1000, 0, 0);
+    const { mode, setMode } = usePlayerStore.getState();
+    if (this.viewBefore && mode !== 'free') setMode(this.viewBefore);
+    this.viewBefore = undefined;
     this.fov(0);
+    if (this.going) useGuideStore.setState({ dark: false });
+    this.going = undefined;
     useDriveStore.setState({
+      offer: [],
       on: false,
       kind: undefined,
       hint: '',
@@ -413,6 +442,7 @@ export class Drive {
     if (this.vehicle && !this.allowed()) this.leave(true);
 
     this.around.wet = Math.min(1, air.uWeather.value.z);
+    this.signs.root.visible = usePlayerStore.getState().position[1] < -1;
     this.gather();
     if (dt > 0) {
       this.effects.begin(dt);
@@ -495,6 +525,8 @@ export class Drive {
         this.phase = 'drive';
         this.t = 0;
         this.ignite(v);
+        const { mode, setMode } = usePlayerStore.getState();
+        if (this.inside && mode === 'third') setMode('first');
       }
     } else if (this.phase === 'drive') {
       if (!v.engine && this.t > (bike ? 0.42 : 0.62)) {
@@ -515,9 +547,12 @@ export class Drive {
           fxPlay('fx-drive-gear', { gain: 1 });
         }
         if (gameInput.consume('reset')) this.upright(v);
-        if (gameInput.consume('interact')) this.leave();
+        if (gameInput.consume('interact') && !this.going) this.leave();
       }
+      if (listens || this.going) this.atRamp(v, dt);
       this.touchLights(v);
+      const { mode } = usePlayerStore.getState();
+      if (mode !== 'free') this.inside = mode === 'first';
     } else if (this.phase === 'stop') {
       keys.brake = m.ahead > 0.4 ? 1 : 0;
       keys.hand = m.speed > 0.2;
@@ -613,6 +648,48 @@ export class Drive {
       this.t = 0;
       this.seat.walks = false;
     }
+  }
+
+  /** Before the barrier of the ramp, and at its end in a basement. */
+  private atRamp(v: Vehicle, dt: number): void {
+    const m = v.motion;
+    if (this.going) {
+      const { going, keys } = this;
+      keys.gas = keys.steer = 0;
+      keys.brake = m.ahead > 0.3 ? 1 : 0;
+      keys.hand = true;
+      going.t += dt;
+      if (going.t < FADE) return;
+      const { to } = going;
+      this.going = undefined;
+      m.put({ x: to.x, y: to.y, z: to.z, yaw: to.yaw }, this.around);
+      this.effects.lift();
+      const look = driver.rig!.look();
+      look.yaw = to.yaw - Math.PI / 2;
+      look.pitch = -0.17;
+      this.lastYaw = m.yaw;
+      this.arm = 0;
+      this.pivotY = to.y + 1.5;
+      setTimeout(() => useGuideStore.setState({ dark: false }), 420);
+      return;
+    }
+    const ways =
+      m.speed < 3.5 && !useMiniGameStore.getState().active
+        ? rampFrom(this.ends, m)
+        : [];
+    const { offer } = useDriveStore.getState();
+    if (
+      ways.length !== offer.length ||
+      ways.some((w, i) => w.label !== offer[i])
+    )
+      useDriveStore.setState({ offer: ways.map((w) => w.label) });
+    ways.forEach((to, i) => {
+      if (this.going || !gameInput.consume(i ? 'choice2' : 'choice1')) return;
+      if (useGuideStore.getState().dark) return;
+      this.going = { to, t: 0 };
+      useGuideStore.setState({ dark: true });
+      useDriveStore.setState({ offer: [] });
+    });
   }
 
   private crossed(k: number, step: number, at: number): boolean {
@@ -912,11 +989,29 @@ export class Drive {
   }
 
   private view(v: Vehicle, dt: number): void {
+    if (!this.follow(v, dt)) return;
+    // This runs after CameraFx has shaken the camera of the walk: once more here.
+    const s = fx.shake;
+    if (s.left <= 0) return;
+    const { camera } = this;
+    const k = s.left / s.long,
+      power = s.strength * k * k,
+      t = (performance.now() / 1000) * s.speed;
+    camera.translateX(
+      power * (Math.sin(t * 1.31) + 0.6 * Math.sin(t * 2.77 + 1)),
+    );
+    camera.position.y +=
+      power * (Math.sin(t * 1.73 + 2) + 0.5 * Math.sin(t * 3.19));
+    camera.rotation.z += power * 0.12 * Math.sin(t * 1.11 + 0.5);
+  }
+
+  /** False: somebody else holds the camera. */
+  private follow(v: Vehicle, dt: number): boolean {
     const mode = usePlayerStore.getState().mode;
     const game = useMiniGameStore.getState().active;
-    if (mode === 'free' || game?.ownsCamera) return;
+    if (mode === 'free' || game?.ownsCamera) return false;
     const ref = physicsRef.current;
-    if (!ref || !driver.rig) return;
+    if (!ref || !driver.rig) return false;
     const { spec, motion: m } = v;
     const bike = spec.kind === 'bike';
     const look = driver.rig.look();
@@ -940,7 +1035,8 @@ export class Drive {
     if (this.phase !== 'out' && this.idle > (inside ? 1.6 : 1.2)) {
       const k = blend(sitting && m.speed > 0.6 ? 3 : 1.6, dt);
       look.yaw += wrap(behind - look.yaw) * k;
-      look.pitch += ((inside ? -0.06 : -0.17) - look.pitch) * k;
+      look.pitch +=
+        ((inside ? (bike ? -0.24 : -0.08) : -0.17) - look.pitch) * k;
     }
     this.seenYaw = look.yaw;
     this.seenPitch = look.pitch;
@@ -951,11 +1047,7 @@ export class Drive {
 
     camera.rotation.order = 'YXZ';
     if (inside && v.model) {
-      const [sx, sy, sz] = spec.seat;
-      const lean = bike ? 0.12 : 0;
-      this.eye
-        .set(sx + 0.05 + lean, sy + (bike ? 0.68 : 0.7), sz)
-        .applyMatrix4(v.model.body.matrixWorld);
+      if (!this.rider?.eyes(m.yaw, this.eye)) return false;
       camera.position.copy(this.eye);
       camera.rotation.set(
         look.pitch + (m.slope + m.nod) * 0.7,
@@ -963,7 +1055,7 @@ export class Drive {
         bike ? -m.lean * 0.55 : m.lean * 0.6,
         'YXZ',
       );
-      return;
+      return true;
     }
     const back = bike ? 3.3 : spec.kind === 'suv' ? 5.9 : 5.4;
     const high = this.phase === 'walk' ? 1.45 : bike ? 1.4 : spec.height + 0.12;
@@ -1012,6 +1104,7 @@ export class Drive {
       this.pivot[2] + dir[2] * arm,
     );
     camera.rotation.set(look.pitch, look.yaw, 0, 'YXZ');
+    return true;
   }
 
   private hint(text: string, seconds = 2.6): void {
@@ -1077,6 +1170,7 @@ export class Drive {
     this.rider?.dispose();
     this.fleet.dispose();
     this.effects.dispose();
+    this.signs.dispose();
     this.garage.dispose();
   }
 }
@@ -1095,4 +1189,3 @@ const smooth = (k: number) => {
 /** 0, up between a and b, down between c and d. */
 const hump = (k: number, a: number, b: number, c: number, d: number) =>
   smooth((k - a) / (b - a)) * (1 - smooth((k - c) / (d - c)));
-void nearestPoint;

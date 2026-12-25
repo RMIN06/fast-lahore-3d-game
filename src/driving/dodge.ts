@@ -272,7 +272,7 @@ export function safeSpeed(
   people: readonly { x: number; y: number; z: number; r: number }[],
 ): number {
   const speed = Math.hypot(car.vx, car.vz);
-  if (speed < 0.2) return Infinity;
+  if (speed < 1e-3) return Infinity;
   const ux = car.vx / speed,
     uz = car.vz / speed;
   const [hx, hz] = car.spec.half;

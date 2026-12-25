@@ -3,6 +3,7 @@ import { useAppStore } from '../state/app-store';
 import { useGuideStore } from '../state/guide-store';
 import { useMiniGameStore } from '../state/minigame-store';
 import { useTaskStore } from '../state/task-store';
+import { useDriveStore } from '../driving/store';
 import { MINIGAMES } from '../minigames/registry';
 import type { MiniGameId } from '../minigames/schema';
 import { metresText } from '../systems/guide';
@@ -54,7 +55,8 @@ export function PlayPrompt() {
   const taken = useTaskStore((s) => Boolean(s.focus || s.seated));
   const busy = useAppStore((s) => s.overlay !== null);
   const playing = useMiniGameStore((s) => Boolean(s.active || s.last));
-  if (!here.length || taken || busy || playing) return null;
+  const rides = useDriveStore((s) => s.on);
+  if (!here.length || taken || busy || playing || rides) return null;
   return (
     <p className="interact-prompt play-prompt" data-testid="play-prompt">
       <kbd>E</kbd>

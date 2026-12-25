@@ -91,6 +91,18 @@ export class Rider {
     head?.scale.setScalar(inside ? 0.001 : 1);
   }
 
+  /** Between the eyes, in the world. */
+  eyes(yaw: number, out: Vector3): Vector3 | undefined {
+    const head = this.figure.solver.joints.get('head')?.bone;
+    if (!head) return undefined;
+    head.updateWorldMatrix(true, false);
+    out.setFromMatrixPosition(head.matrixWorld);
+    out.x += Math.cos(yaw) * 0.11;
+    out.z -= Math.sin(yaw) * 0.11;
+    out.y += 0.1;
+    return out;
+  }
+
   sit(to: Object3D): void {
     if (this.figure.group.parent !== to) to.add(this.figure.group);
   }
