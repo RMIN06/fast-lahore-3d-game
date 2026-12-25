@@ -32,6 +32,18 @@ export function lostLines({ missions, points, bombs }: Progress): string[] {
   ].filter(Boolean);
 }
 
+/** A mission gives its bomb once: played again, the sign must not promise one. */
+export const wonText = (
+  text: string,
+  gain: { points: number; bombs: number },
+): string =>
+  gain.bombs > 0
+    ? text
+    : text.replace(
+        /:? ?\+\d+ bombs?/,
+        gain.points ? `: +${many(gain.points, 'point')}` : '',
+      );
+
 /** The last sentence of the letter. */
 export function warning(notices: number, most: number): string {
   const left = most - notices;

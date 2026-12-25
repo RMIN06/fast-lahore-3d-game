@@ -1,5 +1,11 @@
 import { expect, test } from 'vitest';
-import { keyCaps, lostLines, missionTitle, warning } from './conduct-words';
+import {
+  keyCaps,
+  lostLines,
+  missionTitle,
+  warning,
+  wonText,
+} from './conduct-words';
 
 test('the words fit the numbers', () => {
   expect(missionTitle('labdebug')).toContain('CS lab debugging');
@@ -10,6 +16,11 @@ test('the words fit the numbers', () => {
     '20 points',
     '2 bombs',
   ]);
+  const won = 'Mission done: +1 bomb';
+  expect(wonText(won, { points: 10, bombs: 1 })).toBe(won);
+  expect(wonText(won, { points: 10, bombs: 0 })).toBe(
+    'Mission done: +10 points',
+  );
   expect(warning(1, 3)).toContain('2\u00a0more letters');
   expect(warning(2, 3)).toContain('One more letter');
   expect(warning(3, 3)).toContain('last');

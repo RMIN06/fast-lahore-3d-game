@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { fxPlay } from '../fx/sound';
 import { useConductStore } from '../state/conduct-store';
 import type { Progress } from '../state/conduct-store';
-import { BOMBS_NEEDED } from './conduct-words';
+import { BOMBS_NEEDED, wonText } from './conduct-words';
 import { Bomb } from './conduct-parts';
 
 const LAND_MS = 1050;
@@ -58,7 +58,7 @@ export function WonSign({
   return (
     <>
       <div className="won" role="status" data-testid="won-sign">
-        <p>{text}</p>
+        <p>{wonText(text, gain)}</p>
         <div className={landed && flies ? 'is-in' : undefined}>
           {(gain.bombs > 0 || shown.bombs > 0) && (
             <span>
