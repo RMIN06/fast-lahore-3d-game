@@ -188,6 +188,7 @@ describe('on the real campus', () => {
   test('a normal runner is in time from everywhere', () => {
     const late: string[] = [];
     let least = Infinity;
+    const all: number[] = [];
     for (const [i, from] of starts.entries()) {
       const r = run(from, i + 3, {
         careful: true,
@@ -199,13 +200,15 @@ describe('on the real campus', () => {
           `${from.map((n) => n.toFixed(0))} → ${r.room}: ${r.present} ${r.spare}`,
         );
       least = Math.min(least, r.spare);
+      all.push(r.spare);
     }
-    console.log('least spare', least);
+    console.log('least spare', least, all.sort((a, b) => a - b).join(' '));
     expect(late).toEqual([]);
   }, 120_000);
 
   test('who falls on the water and meets a shut door still gets in', () => {
     const seen = new Set<string>();
+    const clumsy: number[] = [];
     for (const [i, from] of starts.entries()) {
       const r = run(from, i + 40, {
         careful: false,
@@ -213,8 +216,10 @@ describe('on the real campus', () => {
         slides: false,
       });
       for (const s of r.seen) seen.add(s);
+      clumsy.push(r.spare);
       expect(`${r.room} ${r.present}`).toBe(`${r.room} 1`);
     }
+    console.log('clumsy', clumsy.sort((a, b) => a - b).join(' '));
     expect(seen).toContain('fall');
     expect(seen).toContain('push');
   }, 120_000);

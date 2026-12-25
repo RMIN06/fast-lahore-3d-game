@@ -593,6 +593,7 @@ export class ClassStage {
     )
       m.look.set(m.seat.x + 0.05, 0.75, m.seat.z - 0.62);
     else m.look.copy(this.attention);
+    this.twist(m, act === undefined && m.turn <= 0 && this.stare, dt);
     // The head belongs to the clip while there is one.
     m.rig.lookAt = act ? undefined : m.look;
     const { moving } = this;
@@ -609,6 +610,27 @@ export class ClassStage {
     this.hands.add(
       m.rig,
       this.notes && !this.room.pc && !m.up ? NOTEBOOK : undefined,
+    );
+  }
+
+  /** Somebody behind the class: the whole body turns on the chair, then the head. */
+  private twist(m: Mate, on: boolean, dt: number) {
+    const { group } = m.rig;
+    const want = on
+      ? Math.atan2(-(m.look.x - m.seat.x), -(m.look.z - m.seat.z))
+      : 0;
+    const behind = Math.abs(want) > 1.2;
+    const body = behind
+      ? Math.sign(want) * Math.min(1.15, want * want * 0.4)
+      : 0;
+    group.rotation.y += (body - group.rotation.y) * ease(5 + m.habit * 3, dt);
+    if (!behind) return;
+    // As far round as a neck goes; the eyes do the rest.
+    const a = Math.sign(want) * Math.min(Math.abs(want), 1.15 + 1.5);
+    m.look.set(
+      m.seat.x - Math.sin(a) * 3,
+      m.look.y,
+      m.seat.z - Math.cos(a) * 3,
     );
   }
 

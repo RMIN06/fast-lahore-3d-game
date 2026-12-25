@@ -14,7 +14,9 @@
   ) {
   display: none;
 }
-.playing-rush :is(.hud-task, .controls-hint, .interact-prompt) {
+/* The room one runs to stands at the left; the sign would hide the goal. */
+.playing-rush
+  :is(.hud-task, .hud-location, .controls-hint, .interact-prompt, .crosshair) {
   display: none;
 }
 /* The book hunt still needs the hint of the shelf in front. */
@@ -454,6 +456,7 @@
 }
 
 /* The cheer stays off the board and the screen. */
+.playing-rush .class-hud__toast,
 .class-hud:has(.is-slim) .class-hud__toast {
   top: auto;
   bottom: 150px;

@@ -36,7 +36,7 @@ export class Passer {
   private lat = 0;
   private latGoal = 0;
   private place = 0;
-  /** Beside the way, as near to the wall as somebody stands. */
+  /** Beside the way, where they step to. */
   private edge = 0;
   private yaw = 0;
   private turn = 0;
@@ -80,10 +80,7 @@ export class Passer {
     this.place = i;
     this.along = w.at;
     this.lat = this.latGoal = w.lat;
-    this.edge = crowd.people.reduce(
-      (e, p) => (Math.abs(p.lat) > Math.abs(e) ? p.lat : e),
-      0,
-    );
+    this.edge = crowd.aside;
     this.hit = -1;
     this.aside = this.pushX = this.pushZ = 0;
     this.actTime = i * 0.7;

@@ -30,6 +30,8 @@ export type Mark =
       kind: 'crowd';
       at: number;
       who: 'pair' | 'stream' | 'group' | 'reader';
+      /** Where they go to when somebody calls: beside the way (m). */
+      aside: number;
       people: Walker[];
     }
   | { kind: 'wet'; at: number; long: number; lat: number; wide: number };
@@ -142,9 +144,10 @@ export function planCourse(
         const f = freeAt(query, q.at, q.yaw);
         return f.left > free.left - 0.25 && f.right > free.right - 0.25;
       });
-    const people = crowdOf(WHO[n % WHO.length]!, at, free, random, roam);
-    if (!people) continue;
-    marks.push({ kind: 'crowd', at, who: WHO[n % WHO.length]!, people });
+    const who = WHO[n % WHO.length]!;
+    const crowd = crowdOf(who, at, free, random, roam);
+    if (!crowd) continue;
+    marks.push({ kind: 'crowd', at, who, ...crowd });
     n += 1;
     at += 3 + random() * 4;
   }
@@ -159,7 +162,7 @@ function crowdOf(
   { left, right }: Free,
   random: () => number,
   roam: boolean,
-): Walker[] | undefined {
+): { people: Walker[]; aside: number } | undefined {
   const wide = left + right;
   // Bodies stand 0.3 m from the walls at least.
   const from = -left + 0.3,
@@ -172,11 +175,17 @@ function crowdOf(
   const edge = atRight ? to : from,
     into = atRight ? -1 : 1;
   const inner = Math.min(0.5, Math.max(0, wide - need - GAP - 0.6));
-  return Array.from({ length: count }, (_, i): Walker => {
-    const lat =
-      who === 'group'
-        ? edge + into * (i === 1 ? 0.35 : 0)
-        : edge + into * (inner * random() + i * 0.62);
+  // In a wide hall they stand right in the way, and one runs round them.
+  const hall = wide > need + 2 * GAP + 1.8;
+  const middle = Math.max(
+    from + need,
+    Math.min(to - need, atRight ? -0.15 : 0.15),
+  );
+  const people = Array.from({ length: count }, (_, i): Walker => {
+    const step = who === 'group' ? (i === 1 ? 0.35 : 0) : i * 0.62;
+    const lat = hall
+      ? middle - into * step
+      : edge + into * (step + (who === 'group' ? 0 : inner * random()));
     return {
       at: at + (who === 'group' ? (i - 1) * 0.75 : i * (random() * 0.5)),
       lat,
@@ -191,6 +200,8 @@ function crowdOf(
               : 0,
     };
   });
+  const aside = hall ? Math.max(from, Math.min(to, middle - into * 1.6)) : edge;
+  return { people, aside };
 }
 
 /** The widest gap beside people at one place of the way (m). */

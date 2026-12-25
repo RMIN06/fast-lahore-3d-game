@@ -1077,7 +1077,7 @@ export class AttendanceRush implements Session {
           ? 'We had almost given you away. Late. Sit down.'
           : this.falls
             ? 'In time, and with half a floor on your back. Sit down.'
-            : this.spare > 5
+            : this.spare > 8
               ? 'In time, and even smiling. Sit down.'
               : 'One moment later and… sit down.',
         'top',
@@ -1360,6 +1360,20 @@ export class AttendanceRush implements Session {
       this.cut = false;
     } else {
       this.eye.lerp(p, ease(rate, dt));
+      // Round a corner the lens goes along the wall, never through it.
+      const d = this.eye.distanceTo(aim);
+      if (d > 0.3 && (ctx.R as unknown) && (ctx.world as unknown)) {
+        p.copy(this.eye).sub(aim).divideScalar(d);
+        const free = cameraArmLength(
+          ctx.R,
+          ctx.world,
+          [aim.x, aim.y, aim.z],
+          [p.x, p.y, p.z],
+          d,
+          ctx.player.collider,
+        );
+        if (free < d) this.eye.copy(aim).addScaledVector(p, free);
+      }
       this.fov += (fov - this.fov) * ease(4.5, dt);
     }
     camera.position.copy(this.eye);
@@ -1414,10 +1428,10 @@ export class AttendanceRush implements Session {
         // From the floor, a little in front: the soles come first.
         this.shot(
           dt,
-          yaw + this.flank * (1.95 - this.t * 0.12),
-          0.05 + this.t * 0.03,
-          2.7,
-          60,
+          yaw + this.flank * (2.72 - this.t * 0.1),
+          0.05 + this.t * 0.05,
+          3,
+          54,
           9,
         );
         break;
@@ -1630,8 +1644,12 @@ export class AttendanceRush implements Session {
           return this.closing >= 0 && !this.pushed
             ? 'The door is closing! Press Space to slide in'
             : `Into ${this.room.label}!`;
-        if (this.floors.some((f) => !f.used && f.far(at) < 11))
-          return 'Wet floor: let go of Shift and walk';
+        for (const f of this.floors) {
+          if (f.used) continue;
+          const far = f.far(at);
+          if (far < 4) return 'Wet floor: let go of Shift and walk';
+          if (far < 11) return 'A wet floor ahead!';
+        }
         return this.roll.calls > 0
           ? `They call you! Run to ${this.room.label}`
           : `Run to ${this.room.label} before your name is read`;

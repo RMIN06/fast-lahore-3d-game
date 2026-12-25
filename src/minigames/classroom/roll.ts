@@ -73,7 +73,7 @@ export const lengthOf = (path: readonly Vec3[]) =>
   }, 0);
 
 /** What a normal runner loses at people, water and the door (s). */
-export const COST = { crowd: 0.7, wet: 1.6, door: 1.6 } as const;
+export const COST = { crowd: 0.7, wet: 2.2, door: 1.6 } as const;
 
 /**
  * Seconds until the own name is read: the way at a run that is not perfect,
@@ -89,8 +89,8 @@ export function fairSeconds(
   let climb = 0;
   for (let i = 1; i < path.length; i += 1)
     climb += Math.abs(path[i]![1] - path[i - 1]![1]);
-  const run = lengthOf(path) / (sprint * 0.82) + climb * 0.7 + trouble;
-  return Math.round(arrows ? run + 8 : run * 1.35 + 15);
+  const run = lengthOf(path) / (sprint * 0.88) + climb * 0.4 + trouble;
+  return Math.round(arrows ? run + 2 : run * 1.35 + 15);
 }
 
 export interface Roll {
@@ -180,7 +180,7 @@ export const rollStars = (r: Roll, spare: number) =>
     ? 0
     : r.over === 'late'
       ? 1
-      : spare > 5 && !r.excused
+      : spare > 8 && !r.excused
         ? 3
         : 2;
 
