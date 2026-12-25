@@ -2,10 +2,8 @@ import { create } from 'zustand';
 import { useAppStore } from '../state/app-store';
 import { useExtrasStore } from '../state/extras-store';
 import type { MapCircle } from '../state/extras-store';
-import { gameClock } from '../state/clock-store';
-import { weatherNow } from '../state/weather-store';
-import { playSound } from '../systems/audio-events';
-import { sunTimes } from '../systems/time';
+import { reward, useConductStore } from '../state/conduct-store';
+import { takeMouse } from '../state/mouse-lock';
 import { BOXES, CASES, CLUES, clueById, itemById, ITEMS, STORY } from './data';
 import { judge, sentencesOf } from './detective';
 import type { Verdict } from './detective';
@@ -13,12 +11,14 @@ import {
   badgeFor,
   betterBadge,
   begin,
-  codeOf,
   dailyHunt,
   fixedHunt,
   lahoreDay,
+  isTold,
   nextStep,
-  takeHint,
+  PIECES,
+  pointsFor,
+  takeHelp,
 } from './hunt';
 import type { Badge, Hunt, Progress } from './hunt';
 import {
@@ -29,25 +29,55 @@ import {
   writeMystery,
 } from './kept';
 import type { CaseNotes, Kept } from './kept';
+import { stage } from './photo';
 import { chime } from './sounds';
-import { countOf, positionOf, spotAt } from './spots';
-import type { When } from './schema';
+import { positionOf, spotAt } from './spots';
 
-// The running mystery: one hunt at a time, the notebook of the open case, the
-// shelf and the cat's diary. Rules are in hunt.ts and detective.ts; everything
-// here is kept in the browser after each change.
+// The running mystery: one torn photo at a time, the twenty hidden things, the
+// notebook of the open case and the cat's diary. Rules are in hunt.ts and
+// detective.ts; everything here is kept in the browser after each change.
 
 /** What the panel in front of the player shows. */
 export type View =
-  | { kind: 'found'; clue: string; digit: number; text: string; last: boolean }
-  | { kind: 'count' }
-  | { kind: 'box' }
-  | { kind: 'prize'; title: string; text: string; badge: Badge; final: boolean }
+  /** Before a photo or the search for hidden things: picture, sentence, keys. */
+  | { kind: 'card'; id: string }
+  /** Esc: go on, start again, leave. */
+  | { kind: 'esc' }
+  | {
+      kind: 'prize';
+      title: string;
+      text: string;
+      badge: Badge;
+      points: number;
+      final: boolean;
+    }
   | { kind: 'helper'; id: string }
   | { kind: 'suspect'; id: string }
   | { kind: 'fact'; id: string }
-  | { kind: 'item'; id: string }
   | { kind: 'cat' };
+
+/** The card of the hidden things. */
+export const THINGS = 'things';
+/** Every so many hidden things bring some points; the last one a bomb. */
+export const THINGS_STEP = 5,
+  THINGS_POINTS = 25,
+  ALL_POINTS = 100;
+
+/** Words under a scene: what one found, and what is written on it. */
+export interface Caption {
+  id: number;
+  title: string;
+  text?: string;
+}
+/** What the player is doing, for the goal line and the keys. */
+export type Doing =
+  | 'walk'
+  /** Kneels at the place; holding E moves the hands. */
+  | 'search'
+  /** Looks at something that goes by itself. */
+  | 'watch'
+  /** Holds a hidden thing; E puts it away. */
+  | 'hold';
 
 const dailies = new Map<string, Hunt>();
 /** Any hunt by its id: 'story', 'final' or 'daily:<day>'. */
@@ -57,13 +87,12 @@ export function huntById(id: string): Hunt | undefined {
   const day = Number(/^daily:(\d+)$/.exec(id)?.[1] ?? NaN);
   if (!Number.isFinite(day)) return undefined;
   let hunt = dailies.get(id);
-  if (!hunt)
-    dailies.set(id, (hunt = dailyHunt(day, CLUES, BOXES, positionOf, countOf)));
+  if (!hunt) dailies.set(id, (hunt = dailyHunt(day, CLUES, BOXES, positionOf)));
   return hunt;
 }
 
 /** The words that lie in the box of a hunt. */
-function prizeOf(id: string, badge: Badge): View {
+function prizeOf(id: string, badge: Badge, points: number): View {
   const fixed =
     id === 'story'
       ? STORY.hunt.prize
@@ -75,60 +104,58 @@ function prizeOf(id: string, badge: Badge): View {
     title: fixed?.title ?? "Today's medal",
     text:
       fixed?.text ??
-      'A small medal with today’s date and one line: “Somebody looked properly today.”\n\nTomorrow there are four new clues.',
+      'A small medal with today’s date and one line: “Somebody looked properly today.”\n\nTomorrow another photo is torn.',
     badge,
+    points,
     final: id === 'final',
   };
 }
 
 export const today = (): number => lahoreDay(Date.now());
 
-/** Is it dark, wet or foggy enough for the things that need it? */
-export function whenNow(when: When): boolean {
-  if (when === 'any') return true;
-  if (when === 'night') {
-    const { rise, set } = sunTimes();
-    return gameClock.minutes > set + 15 || gameClock.minutes < rise - 15;
-  }
-  const weather = weatherNow();
-  return when === 'rain'
-    ? weather.rain > 0.12
-    : weather.sight < 900 || weather.mist > 0.45;
-}
-
 interface MysteryState extends Kept {
   view: View | undefined;
-  /** Waits inside the open box; it is shown once, however the box is left. */
-  prize: View | undefined;
+  /** A photo that was left; Start goes on with it. */
+  resting: Progress | undefined;
+  /** The search for hidden things is on; `thing` is the one looked for. */
+  seeking: boolean;
+  thing: string | undefined;
   /** What the player did last: the app opens there. */
-  last: 'hunt' | 'case' | undefined;
-  /** Riddle card folded away. */
-  folded: boolean;
-  /** 0..5, how near the running step is. */
-  warm: number;
-  /** 0..1 while standing still, looking up or walking around. */
+  last: 'hunt' | 'case' | 'things' | undefined;
+  /** The photo is held up to the eyes. */
+  up: boolean;
+  doing: Doing;
+  /** 0..1, how near the place is, in tenths. */
+  near: number;
+  /** One can search here. */
+  here: boolean;
+  /** 0..1 of the search. */
   share: number;
-  /** Knocks so far. */
-  knocks: number;
-  /** Counts the buzzes of the phone, for the picture of it. */
-  buzzes: number;
+  caption: Caption | undefined;
   /** Counts how often the lanterns of the last evening were sent up. */
   sky: number;
   show: (view: View) => void;
   close: () => void;
-  fold: () => void;
+  lift: () => void;
   tell: () => void;
-  start: (id: string) => void;
-  giveUp: () => void;
+  /** Shows the start card. */
+  ask: (id: string) => void;
+  /** Start on the card; `fresh` begins again from the first piece. */
+  start: (id: string, fresh?: boolean) => void;
+  /** Out, without losing anything. */
+  leave: () => void;
   tick: (seconds: number) => void;
-  hint: () => void;
-  /** The deed at the clue is done. */
+  /** H: the picture gets clear, then the place is told. */
+  help: () => void;
+  /** The search at a place is done: the next piece, or the roll of tape. */
   solve: () => void;
-  knock: () => void;
-  /** True when it opens. */
-  tryCode: (code: string) => boolean;
-  showPrize: () => void;
-  find: (item: string) => void;
+  /** The box is open and its surprise is over: reward and words. */
+  finish: () => void;
+  say: (title: string, text?: string) => void;
+  hush: () => void;
+  seek: (thing?: string) => void;
+  /** True when it was a new one. */
+  find: (item: string) => boolean;
   openCase: (id: string | undefined) => void;
   note: (id: string) => void;
   accuse: (who: string, notes: [string, string]) => Verdict;
@@ -149,7 +176,7 @@ const keptOf = (s: MysteryState): Kept => ({
   items: s.items,
   cases: s.cases,
   diary: s.diary,
-  ...(s.hunt ? { hunt: s.hunt } : {}),
+  ...((s.hunt ?? s.resting) ? { hunt: s.hunt ?? s.resting! } : {}),
   ...(s.caseId ? { caseId: s.caseId } : {}),
 });
 
@@ -178,15 +205,19 @@ export const useMysteryStore = create<MysteryState>((set, get) => {
     cases: written,
     diary: kept.diary,
     caseId: CASES.some((c) => c.id === kept.caseId) ? kept.caseId : undefined,
-    hunt: running,
+    // Nobody is thrown into a hunt: it waits until one goes on with it.
+    hunt: undefined,
+    resting: running,
     view: undefined,
-    prize: undefined,
+    seeking: false,
+    thing: undefined,
     last: undefined,
-    folded: false,
-    warm: 0,
+    up: false,
+    doing: 'walk',
+    near: 0,
+    here: false,
     share: 0,
-    knocks: 0,
-    buzzes: 0,
+    caption: undefined,
     sky: 0,
     show: (view) => {
       set({ view });
@@ -194,100 +225,140 @@ export const useMysteryStore = create<MysteryState>((set, get) => {
     },
     close: () => {
       set({ view: undefined });
+      if (stage.current) takeMouse(stage.current.gl.domElement);
       if (useAppStore.getState().overlay === 'mystery')
         useAppStore.getState().setOverlay(null);
     },
-    fold: () => set((s) => ({ folded: !s.folded })),
+    lift: () => set((s) => ({ up: !s.up })),
     tell: () => keep({ told: true }),
-    start: (id) => {
-      if (!huntById(id) || get().hunt) return;
-      keep({ hunt: begin(id), told: true });
-      set({ folded: false, knocks: 0, share: 0, last: 'hunt' });
+    ask: (id) => {
+      if (id === THINGS || huntById(id)) get().show({ kind: 'card', id });
+    },
+    start: (id, fresh = false) => {
+      const { hunt, resting } = get();
+      if (id === THINGS) {
+        if (hunt) get().leave();
+        set({ seeking: true, last: 'things', doing: 'walk' });
+        circle();
+        return;
+      }
+      if (!huntById(id)) return;
+      // Only one photo at a time: another one that waits is given up.
+      const old = hunt ?? resting;
+      const now = !fresh && old?.id === id ? old : begin(id);
+      set({ resting: undefined, seeking: false, last: 'hunt', ...WALKING });
+      keep({ hunt: now, told: true });
       circle();
       messages();
-      playSound('phone-message');
     },
-    giveUp: () => {
-      keep({ hunt: undefined });
-      set({ warm: 0, share: 0 });
+    leave: () => {
+      const { hunt, resting } = get();
+      set({
+        hunt: undefined,
+        resting: hunt ?? resting,
+        seeking: false,
+        thing: undefined,
+        ...WALKING,
+      });
+      writeMystery(keptOf(get()));
       circle();
+      messages();
     },
     tick: (seconds) => {
       const { hunt } = get();
       if (!hunt) return;
       const total = hunt.total + seconds;
-      const change = {
-        hunt: { ...hunt, seconds: hunt.seconds + seconds, total },
-      };
+      const next = { ...hunt, seconds: hunt.seconds + seconds, total };
+      const told = isTold(next) && !isTold(hunt);
       // Written down now and then only: the diary's photos are kept with it.
       if (Math.floor(total / SAVE_S) === Math.floor(hunt.total / SAVE_S))
-        set(change);
-      else keep(change);
+        set({ hunt: next });
+      else keep({ hunt: next });
+      if (told) circle();
     },
-    hint: () => {
+    help: () => {
       const { hunt } = get();
       if (!hunt) return;
-      keep({ hunt: takeHint(hunt) });
+      keep({ hunt: takeHelp(hunt) });
       circle();
     },
     solve: () => {
       const { hunt } = get();
-      const now = hunt && huntById(hunt.id);
-      const step = now?.steps[hunt!.step];
-      if (!hunt || !now || !step) return;
-      const text = step.letter ?? clueById.get(step.clue)!.found;
+      if (!hunt || hunt.step >= PIECES) return;
       keep({ hunt: nextStep(hunt) });
-      set({ knocks: 0, share: 0, warm: 0 });
+      set({ near: 0, here: false, share: 0 });
       circle();
-      chime('found');
-      get().show({
-        kind: 'found',
-        clue: step.clue,
-        digit: step.digit,
-        text,
-        last: hunt.step === 3,
-      });
     },
-    knock: () => {
-      const knocks = get().knocks + 1;
-      chime(knocks < 3 ? 'knock' : 'hollow');
-      set({ knocks });
-      if (knocks >= 3) get().solve();
-    },
-    tryCode: (code) => {
+    finish: () => {
       const { hunt, won } = get();
       const now = hunt && huntById(hunt.id);
-      if (!hunt || !now || hunt.step !== 4 || code !== codeOf(now))
-        return false;
-      const badge = betterBadge(badgeFor(hunt.used), won[now.id]?.badge);
+      if (!hunt || !now || hunt.step < PIECES) return;
+      const before = won[now.id];
+      const badge = badgeFor(hunt.used);
+      // A photo one has already put together is played for fun.
+      const points = before ? 0 : pointsFor(hunt.used);
+      const first = !useConductStore
+        .getState()
+        .progress.missions.includes('mystery');
+      set({ resting: undefined, ...WALKING });
       keep({
         hunt: undefined,
         won: {
           ...won,
           [now.id]: {
-            badge,
+            badge: betterBadge(badge, before?.badge),
             seconds: Math.round(hunt.total),
           },
         },
       });
-      set({ warm: 0, last: 'hunt', prize: prizeOf(now.id, badge) });
       circle();
-      return true;
+      messages();
+      reward({
+        mission: 'mystery',
+        points,
+        bombs: 1,
+        text: first
+          ? `Mission done:${points ? ` +${points} points,` : ''} +1 bomb`
+          : points
+            ? `Photo complete: +${points} points`
+            : 'Photo complete once more',
+      });
+      get().show(prizeOf(now.id, badge, points));
     },
-    showPrize: () => {
-      const { prize, show } = get();
-      if (!prize) return;
-      set({ prize: undefined });
-      show(prize);
+    say: (title, text) =>
+      set((s) => ({
+        caption: {
+          id: (s.caption?.id ?? 0) + 1,
+          title,
+          ...(text ? { text } : {}),
+        },
+      })),
+    hush: () => set({ caption: undefined }),
+    seek: (thing) => {
+      set({ thing });
+      circle();
     },
     find: (id) => {
-      const { items } = get();
-      if (items.includes(id) || !itemById.has(id)) return;
+      const { items, thing } = get();
+      if (items.includes(id) || !itemById.has(id)) return false;
       const all = [...items, id];
       keep({ items: all });
-      chime('item');
-      if (all.length === ITEMS.length) messages();
-      get().show({ kind: 'item', id });
+      if (thing === id) set({ thing: undefined });
+      circle();
+      if (all.length === ITEMS.length) {
+        messages();
+        reward({
+          mission: 'hidden-things',
+          points: ALL_POINTS,
+          bombs: 1,
+          text: `All ${ITEMS.length} hidden things: +${ALL_POINTS} points, +1 bomb`,
+        });
+      } else if (all.length % THINGS_STEP === 0)
+        reward({
+          points: THINGS_POINTS,
+          text: `${all.length} hidden things: +${THINGS_POINTS} points`,
+        });
+      return true;
     },
     openCase: (caseId) => {
       keep({ caseId });
@@ -334,6 +405,16 @@ export const useMysteryStore = create<MysteryState>((set, get) => {
   };
 });
 
+/** Nothing held up, nothing searched. */
+const WALKING = {
+  up: false,
+  doing: 'walk',
+  near: 0,
+  here: false,
+  share: 0,
+  caption: undefined,
+} as const;
+
 /** The clue or box that the running hunt looks for now. */
 export function targetNow(hunt: Progress | undefined):
   | {
@@ -344,13 +425,13 @@ export function targetNow(hunt: Progress | undefined):
   | undefined {
   const now = hunt && huntById(hunt.id);
   if (!hunt || !now) return undefined;
-  const box = hunt.step >= 4;
+  const box = hunt.step >= PIECES;
   return { hunt: now, id: box ? now.box : now.steps[hunt.step]!.clue, box };
 }
 
-/** Radius of the search area on the map: the box's is there from the start (m). */
+/** Radius of the search areas on the map (m). */
 const CLUE_CIRCLE = 13,
-  BOX_CIRCLE = 11;
+  THING_CIRCLE = 10;
 
 /** People to ask and things to look at in the open case. */
 const CASE_CIRCLE = 5;
@@ -368,24 +449,30 @@ function caseCircles(): MapCircle[] {
   });
 }
 
-/** Puts the search areas on the map. The middle of a hunt's circle is never the place itself. */
+/** An area around a place that is not its middle: always the same shift. */
+function areaAround(at: readonly number[], name: string, r: number): MapCircle {
+  let seed = 7;
+  for (const c of name) seed = (seed * 31 + c.charCodeAt(0)) % 6283;
+  return {
+    x: at[0]! + Math.cos(seed / 1000) * r * 0.55,
+    z: at[2]! + Math.sin(seed / 1000) * r * 0.55,
+    r,
+  };
+}
+
+/** Puts the search areas on the map. */
 export function circle(): void {
-  const { hunt } = useMysteryStore.getState();
+  const { hunt, seeking, thing, items } = useMysteryStore.getState();
   const circles = caseCircles();
   const target = targetNow(hunt);
-  if (hunt && target && (target.box || hunt.hints >= 3)) {
-    const [x, , z] = positionOf(target.id);
-    // The same shift every time: from the hunt and step.
-    let seed = hunt.step + 1;
-    for (const c of hunt.id) seed = (seed * 31 + c.charCodeAt(0)) % 6283;
-    const r = target.box ? BOX_CIRCLE : CLUE_CIRCLE,
-      off = r * 0.55;
-    circles.push({
-      x: x + Math.cos(seed / 1000) * off,
-      z: z + Math.sin(seed / 1000) * off,
-      r,
-    });
-  }
+  if (hunt && target && isTold(hunt))
+    circles.push(
+      areaAround(positionOf(target.id), `${hunt.id}:${hunt.step}`, CLUE_CIRCLE),
+    );
+  if (seeking)
+    for (const i of ITEMS)
+      if (thing ? i.id === thing : !items.includes(i.id))
+        circles.push(areaAround(spotAt(i.at).position, i.id, THING_CIRCLE));
   useExtrasStore.setState({ circles });
 }
 
@@ -421,11 +508,11 @@ export function messages(): void {
   });
 }
 
-/** Where the app opens: on the open case, unless a hunt runs or was the last thing. */
-export function firstTab(): 'Hunt' | 'Cases' {
-  const { hunt, last, caseId, cases } = useMysteryStore.getState();
+/** Where the app opens: on what the player did last. */
+export function firstTab(): 'Hunt' | 'Shelf' | 'Cases' {
+  const { hunt, last, caseId, cases, seeking } = useMysteryStore.getState();
+  if (hunt) return 'Hunt';
+  if (seeking || last === 'things') return 'Shelf';
   const open = caseId && !cases[caseId]?.done;
-  return !hunt && (last === 'case' || (open && last !== 'hunt'))
-    ? 'Cases'
-    : 'Hunt';
+  return last === 'case' || (open && last !== 'hunt') ? 'Cases' : 'Hunt';
 }

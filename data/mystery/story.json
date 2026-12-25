@@ -6,79 +6,69 @@
   },
   "intro": [
     "It's still here. Nobody ever looked properly.",
-    "A brass box. Somebody from the first batch hid it before the farewell.",
-    "Four clues, four numbers, one lock. I will send you the first riddle. After that, look with your own eyes.",
-    "Do not run. Everybody runs past it."
+    "A photo from the first batch, torn in four. I send you the first piece.",
+    "Every piece shows a place. The next piece is hidden there.",
+    "All four together show where the brass box is. Do not run. Everybody runs past it."
   ],
   "hunt": {
-    "title": "The Lost Item of FAST",
+    "title": "The torn photo",
     "box": "box-library-corner",
     "steps": [
       {
         "clue": "upside-down-book",
-        "riddle": "Start where the campus whispers.\nA thousand of us stand on our feet, one stands on its head.\nRow C, not too high, not too low.",
         "digit": 4,
-        "letter": "To whoever turned my book around: hello! I am Zaryab, first batch, roll number not important.\nWe were the first ones here. There were more bricks than students. Before we leave, I hide one thing that belongs to all of us.\nThe first number is 4. We were four friends."
+        "letter": "To whoever moved my books: hello! I am Zaryab, first batch. We were four friends."
       },
       {
         "clue": "dome",
-        "riddle": "One stair goes up and cannot decide: left or right?\nOn our first day we could not decide either.\nStand on the star in front of it. Then do what new students do: look up with an open mouth.",
         "digit": 1,
-        "letter": "Did you look up? Good. Hardly anybody does. On the first day all four of us stood on this star, lost, with the wrong timetable.\nThe second number is 1. We had one map, and it was upside down."
+        "letter": "On the first day we stood under this dome with the map upside down. One map. Four heads."
       },
       {
         "clue": "odd-chair",
-        "riddle": "We had tea every day at the same table under the open sky.\nThree chairs look at the table. The fourth looks away, and wears red today.\nThat was mine. I was angry about a samosa.",
         "digit": 7,
-        "letter": "You found my chair. We had a fight here, about the last samosa. It lasted eleven minutes. Then somebody bought seven more.\nThe third number is 7."
+        "letter": "My chair. We had a fight here about a samosa. Then somebody bought seven more."
       },
       {
         "clue": "birdhouse",
-        "riddle": "When we had nothing left to say, we sat in the garden and listened.\nThe loudest family there lives in the smallest house.\nThey pay no rent. Look on the leg of their home.",
         "digit": 2,
-        "letter": "This tree was as tall as me when I came, and taller than all of us when I left.\nThe last number is 2: two years later nobody remembered who hung up the birdhouse. It was us.\nNow you have all four. In order, please. Order was never my strong side."
+        "letter": "Two years later nobody knew who hung up the birdhouse. It was us. Here, my tape."
       }
     ],
-    "riddle": "Four friends, one last evening. We sat where the garden ends and the books begin, with three pine trees listening.\nI put the box at the foot of one of them.\nThe numbers open it, in the order you found them.",
     "prize": {
       "title": "The Batch Key",
-      "text": "A brass key, heavier than it looks. On one side: \"First batch\". On the other side, very small: \"Not for a door. For the next ones.\"\n\nUnder it lies a list with twenty small things that the first batch left around the campus. Next to every thing: an empty box to tick.\n\nYour phone buzzes. \"So you did look properly. Now find the twenty. Then I will tell you the rest.\""
+      "text": "A brass key: \"Not for a door. For the next ones.\"\n\nUnder it a list: twenty small things that the first batch left on the campus. Next to every one an empty box to tick.\n\nYour phone buzzes. \"So you did look properly. Now find the twenty.\""
     }
   },
   "final": {
     "title": "The Last Evening",
     "box": "box-lady-palm",
-    "message": "All twenty. Nobody has done that. Then you may know the rest. It is about four people, and one evening. Come.",
+    "message": "All twenty. Nobody has done that. Then you may have the last photo. It is about four people and one evening. Come.",
     "steps": [
       {
         "clue": "big-shade",
-        "riddle": "The first of us was tall and quiet, and always stood in the same shade.\nFind the oldest neighbour of the youngest block.\nHe still wears the star that we drew.",
         "digit": 8,
-        "letter": "Areej was the first of us four. Areej could sleep under this tree through a whole cricket match.\nToday Areej builds bridges, and still sleeps in the shade of them.\nNumber: 8."
+        "letter": "Areej slept under this tree through a whole cricket match. Today Areej builds bridges."
       },
       {
         "clue": "auditorium",
-        "riddle": "The second of us was afraid of only one thing.\nOne hundred and sixty-eight chairs, and all of them looking.\nStand beside the desk where the fear was, and be silent for a moment.",
         "digit": 3,
-        "letter": "Junaid forgot the whole speech here. Then he told a joke instead, and people talked about it for years.\nToday Junaid is a teacher. Every lecture starts with a joke. They are still bad.\nNumber: 3."
+        "letter": "Junaid forgot the speech here and told a joke instead. It was bad. Everybody remembers it."
       },
       {
         "clue": "three-bowls",
-        "riddle": "The third of us thought best while walking.\nThree plates, one on top of the other, and always wet.\nWalk around them once. Slowly. Think of somebody.",
         "digit": 0,
-        "letter": "Sehrish walked around this fountain the whole night before every exam. The guard started to walk with her.\nToday Sehrish writes software for hospitals, and still walks.\nNumber: 0. That is how often she failed."
+        "letter": "Sehrish walked around this fountain the night before every exam. The guard walked along."
       },
       {
         "clue": "round-shelter",
-        "riddle": "The fourth of us is me.\nOn the last day it rained, and we stood under a round roof without a house.\nStand in the middle and look at its belly. We wrote it there.",
         "digit": 6,
-        "letter": "Here we said goodbye. Nobody wanted to be the first to go, so we stayed until six in the morning.\nNumber: 6.\nCome to the garden now. Where a tree became a seat. That was our place."
+        "letter": "Here we said goodbye. Nobody wanted to go first, so we stayed until six in the morning."
       }
     ],
-    "riddle": "The last box lies where we sat for the last time: beside the bench that was once a tree, with a small palm for company.\nOpen it when you are there. Then look at the sky.",
     "prize": {
       "title": "The last letter",
-      "text": "\"We promised to come back every year. The first year we were four. Then three. Then everybody had work, and children, and flights.\n\nSo I made a hunt instead. I thought: if somebody looks properly, at the stars on the floor, at the birdhouse, at the ugly fourth chair, then we are still here a little.\n\nAnd you did.\n\nThe key was never for a door. It is for the list. Turn it over: every batch may add one name of somebody who looked properly.\"\n\nThe list has four names. Below them there is one empty line.\n\nYou write: {name}.\n\n– Z."
+      "text": "\"We promised to come back every year. The first year we were four. Then three. Then everybody had work, and children, and flights.\n\nSo I tore up a photo instead. I thought: if somebody looks properly, we are still here a little.\n\nAnd you did.\"\n\nBelow the four names there is one empty line. You write: {name}.\n\n– Z."
     }
   },
   "helpers": [

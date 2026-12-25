@@ -37,65 +37,24 @@ export type At = z.infer<typeof atSchema>;
 
 const text = z.string().min(1);
 
-/** What one does at a clue. */
-export const DEEDS = [
-  /** Pick it up. */
-  'take',
-  /** Stand on the spot and look straight up. */
-  'look',
-  /** Stand still on the spot. */
-  'still',
-  /** Walk once around the thing. */
-  'circle',
-  /** Knock three times. */
-  'knock',
-  /** Count something and tell the number. */
-  'count',
-] as const;
-export type Deed = (typeof DEEDS)[number];
-export const SHOWN = [
-  'note',
-  'tag',
-  'envelope',
-  'chalk',
-  'star',
-  'book',
-  'chair',
-] as const;
+/** What hides the piece at a place; two hands move it aside. */
+export const COVERS = ['leaves', 'dust', 'books', 'chair'] as const;
+export type Cover = (typeof COVERS)[number];
+/** Things of the mystery that lie about by themselves. */
+export const SHOWN = ['note', 'envelope'] as const;
 export type Shown = (typeof SHOWN)[number];
 
-export const clueSchema = z
-  .strictObject({
-    id: text,
-    /** Where it is, in the words of a helper. */
-    area: text,
-    at: atSchema,
-    show: z.enum(SHOWN),
-    do: z.enum(DEEDS),
-    /** For `circle`: how far from the middle still counts (m). */
-    radius: z.number().min(2).max(12).optional(),
-    /** For `count`: the list or number in the world data that is the answer. */
-    count: z.strictObject({ plan: text, path: text }).optional(),
-    ask: text.optional(),
-    riddles: z.array(text.min(20)).min(2),
-    easy: text,
-    found: text,
-  })
-  .refine((c) => (c.do === 'count') === Boolean(c.count && c.ask), {
-    message: 'counting clues, and only they, need `count` and `ask`',
-  })
-  .refine((c) => (c.do === 'circle') === (c.radius !== undefined), {
-    message: 'walking-round clues, and only they, need `radius`',
-  });
-export type Clue = z.infer<typeof clueSchema>;
-
-export const boxSchema = z.strictObject({
+/** A place of the photo, or of the box. */
+export const placeSchema = z.strictObject({
   id: text,
+  /** Where it is, in the words of a helper. */
   area: text,
   at: atSchema,
-  riddle: text,
+  cover: z.enum(COVERS),
+  /** Said when the picture alone does not help. */
+  easy: text.min(20),
 });
-export type BoxPlace = z.infer<typeof boxSchema>;
+export type Place = z.infer<typeof placeSchema>;
 
 const fixedHunt = z.strictObject({
   title: text,
@@ -105,13 +64,11 @@ const fixedHunt = z.strictObject({
     .array(
       z.strictObject({
         clue: text,
-        riddle: text,
         digit: z.number().int().min(0).max(9),
         letter: text,
       }),
     )
     .length(4),
-  riddle: text,
   prize: z.strictObject({ title: text, text }),
 });
 export type FixedHunt = z.infer<typeof fixedHunt>;
@@ -140,12 +97,9 @@ export const storySchema = z.strictObject({
   helpers: z.array(helperSchema).min(3),
 });
 
-export const WHEN = ['any', 'night', 'rain', 'fog'] as const;
-export type When = (typeof WHEN)[number];
 export const itemSchema = z.strictObject({
   id: text,
   name: text,
-  when: z.enum(WHEN),
   at: atSchema,
   area: text,
   /** One line that leads there. */

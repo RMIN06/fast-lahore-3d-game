@@ -99,10 +99,14 @@ export class Kitten {
     return Boolean(this.at && this.body?.group.parent);
   }
 
-  place(at: CatPlace | undefined, spot: Spot) {
+  /** `quiet`: it says nothing by itself when somebody is near. */
+  place(at: CatPlace | undefined, spot: Spot | undefined, quiet = false) {
     if (at?.id === this.at?.id) return;
     this.at = at;
-    if (!at) {
+    if (!at || !spot) {
+      this.at = undefined;
+      this.worn?.removeFromParent();
+      this.worn = undefined;
       this.holder.removeFromParent();
       return;
     }
@@ -112,7 +116,7 @@ export class Kitten {
     // The cat looks along its own +x; yaw 0 of the world looks to -z.
     this.yaw = spot.yaw + Math.PI / 2;
     this.mind.heading = this.yaw;
-    this.said = false;
+    this.said = quiet;
     this.parent.add(this.holder);
     if (this.body) this.body.forget();
     else
@@ -123,10 +127,29 @@ export class Kitten {
           (body.mesh.material as THREE.MeshStandardMaterial).color.set(FUR);
           await this.warm(body.group).catch(() => undefined);
           this.holder.add(body.group);
+          this.hang();
         })
         .catch(() => {
           // Without the file there is simply no cat today.
         });
+  }
+
+  /** Hangs something around its neck, until it is placed anew. */
+  wear(thing: THREE.Object3D) {
+    this.worn = thing;
+    this.hang();
+  }
+  private worn: THREE.Object3D | undefined;
+  private hang() {
+    if (!this.worn || !this.body) return;
+    // In front of the chest; the cat sits with its chest upright.
+    this.worn.position.set(0.155, 0.2, 0);
+    this.worn.rotation.set(0, Math.PI / 2, 0);
+    this.body.group.add(this.worn);
+  }
+  /** For a picture taken from where it sits. */
+  hide(hidden: boolean) {
+    this.holder.visible = !hidden;
   }
 
   pat() {

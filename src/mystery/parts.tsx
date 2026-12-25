@@ -18,7 +18,7 @@ export function BadgeMark({ badge }: { badge: Badge }) {
   );
 }
 
-/** Four numbers and the box: what is found so far. */
+/** The numbers on the pieces one has, and the box. */
 export function Pips({ digits, step }: { digits: number[]; step: number }) {
   return (
     <span className="mystery-pips" aria-label={`${step} of 5 steps done`}>

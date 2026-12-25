@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAppStore } from '../state/app-store';
-import { BoxView, ItemView } from './Viewer';
 import { BadgeMark, Paper } from './parts';
-import { CASES, CAT, clueById, itemById, ITEMS, STORY } from './data';
-import { deal } from './hunt';
+import { CASES, CAT, ITEMS, STORY } from './data';
+import { deal, HELP_COSTS, PIECES } from './hunt';
 import type { Badge } from './hunt';
 import { helperLine } from './helpers';
 import { takePhoto } from './photo';
-import { chime } from './sounds';
-import { countOf } from './spots';
-import { huntById, targetNow, today, useMysteryStore } from './store';
+import { targetNow, THINGS, today, useMysteryStore } from './store';
 import type { View } from './store';
+import { titleOf } from './words';
+import '../ui/start-card.css';
 import './mystery.css';
 
 const close = () => useMysteryStore.getState().close();
@@ -20,10 +19,13 @@ function useKeys(act: (code: string) => boolean | void) {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.repeat && !e.code.startsWith('Arrow')) return;
-      if (act(e.code)) e.preventDefault();
+      if (!act(e.code)) return;
+      // Only for the panel: the same key must not start something behind it.
+      e.preventDefault();
+      e.stopPropagation();
     };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
+    window.addEventListener('keydown', key, true);
+    return () => window.removeEventListener('keydown', key, true);
   }, [act]);
 }
 const isGo = (code: string) =>
@@ -48,211 +50,132 @@ function GoOn({ children = 'Go on' }: { children?: string }) {
   );
 }
 
-function Found({ view }: { view: Extract<View, { kind: 'found' }> }) {
-  return (
-    <section
-      className="panel mystery-panel"
-      role="dialog"
-      aria-label="A clue"
-      data-testid="mystery-found"
-    >
-      <h2>You found it</h2>
-      <Paper text={view.text} />
-      <p className="mystery-digit">
-        <b data-testid="mystery-digit">{view.digit}</b>
-        <span>
-          {view.last
-            ? 'The last number. Now find the box.'
-            : 'Keep this number for the lock. Your phone has the next riddle.'}
-        </span>
-      </p>
-      <GoOn />
-    </section>
-  );
-}
+/** Before a photo or the search for hidden things. No clock runs yet. */
+const KEYS_PHOTO: [string, string][] = [
+  ['J', 'hold the photo up to your eyes'],
+  ['E', 'hold it: search with both hands'],
+  ['H', `clear picture at once (−${HELP_COSTS} points)`],
+  ['M', 'map'],
+];
+const KEYS_THINGS: [string, string][] = [
+  ['E', 'pick up what glitters'],
+  ['M', 'map: the circles are the places'],
+  ['P', 'phone: your shelf, with shadows of the rest'],
+];
 
-function Count() {
-  const hunt = useMysteryStore((s) => s.hunt);
-  const [wrong, setWrong] = useState<number>();
-  const target = targetNow(hunt);
-  const clue = target && !target.box ? clueById.get(target.id) : undefined;
-  const answer = clue && countOf(clue);
-  const say = useCallback(
-    (n: number) => {
-      if (n === answer) useMysteryStore.getState().solve();
-      else {
-        chime('wrong');
-        setWrong(n);
-      }
-    },
-    [answer],
-  );
+function Card({ id }: { id: string }) {
+  const resting = useMysteryStore((s) => s.resting);
+  const items = useMysteryStore((s) => s.items.length);
+  const things = id === THINGS;
+  const goesOn = resting?.id === id;
+  const begin = useCallback(() => {
+    useMysteryStore.getState().start(id);
+    close();
+  }, [id]);
   useKeys(
     useCallback(
       (code) => {
-        const n = digitOf(code);
-        if (!n) return false;
-        say(n);
+        if (code !== 'KeyE' && !isGo(code)) return false;
+        begin();
         return true;
       },
-      [say],
+      [begin],
     ),
   );
-  if (!clue) return null;
+  const title = things ? 'Hidden things' : titleOf(id);
   return (
     <section
-      className="panel mystery-panel"
+      className="start-card"
       role="dialog"
-      aria-label="A question"
-      data-testid="mystery-count"
+      aria-label={title}
+      data-testid="mystery-card"
     >
-      <h2>A small card</h2>
-      <Paper text={clue.ask!} />
-      <div className="mystery-numbers">
-        {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
-          <button key={n} onClick={() => say(n)}>
-            {n}
-          </button>
-        ))}
-      </div>
-      <p className="panel__hint" role="status">
-        {wrong
-          ? `${wrong}? No. Go and count again, nobody is looking.`
-          : 'Close this, count, and come back. Or press the number now.'}
+      <img src="/games/cards/mystery.webp" alt="" />
+      <h2>{title}</h2>
+      <p>
+        {things
+          ? `${ITEMS.length} small things glitter somewhere on the campus. Find them all.${items ? ` You have ${items}.` : ''}`
+          : goesOn
+            ? `Find the places on the torn photo, then open the brass box. You have ${Math.min(PIECES, resting.step + 1)} of the ${PIECES} pieces already.`
+            : 'Find the four places on a torn photo, then open the brass box.'}
       </p>
-      <button onClick={close}>Close</button>
+      <dl>
+        {(things ? KEYS_THINGS : KEYS_PHOTO).map(([key, does]) => (
+          <div key={key}>
+            <dt>
+              <kbd>{key}</kbd>
+            </dt>
+            <dd>{does}</dd>
+          </div>
+        ))}
+      </dl>
+      <button data-testid="card-start" onClick={begin}>
+        {goesOn ? 'Go on' : 'Start'} <kbd>E</kbd>
+      </button>
+      <button className="leave" onClick={close}>
+        Leave <kbd>Esc</kbd>
+      </button>
     </section>
   );
 }
 
-const insideOf = (id: string) =>
-  id === 'story' ? 'key' : id === 'final' ? 'letter' : 'medal';
-/** From the click of the lock to the words (ms). */
-const OPENING_MS = 3600;
-
-function Box() {
-  const [hunt] = useState(() => {
-    const running = useMysteryStore.getState().hunt;
-    return running && huntById(running.id);
-  });
-  const [digits, setDigits] = useState([0, 0, 0, 0]);
-  const [chosen, setChosen] = useState(0);
-  const [open, setOpen] = useState(false);
-  const [shake, setShake] = useState(0);
-
-  const turn = useCallback(
-    (wheel: number, by: number) => {
-      if (open) return;
-      chime('wheel');
-      setChosen(wheel);
-      setDigits((d) => d.map((n, i) => (i === wheel ? (n + by + 10) % 10 : n)));
-    },
-    [open],
-  );
-  const attempt = useCallback(() => {
-    if (open) return;
-    if (useMysteryStore.getState().tryCode(digits.join(''))) {
-      chime('open');
-      setOpen(true);
-    } else {
-      chime('locked');
-      setShake((n) => n + 1);
-    }
-  }, [digits, open]);
+/** Esc: go on, once more, or out. Nothing found is ever lost. */
+function EscMenu() {
+  const hunt = useMysteryStore((s) => s.hunt);
+  const title = hunt ? titleOf(hunt.id) : 'Hidden things';
+  const again = useCallback(() => {
+    const now = useMysteryStore.getState().hunt;
+    if (now) useMysteryStore.getState().start(now.id, true);
+    close();
+  }, []);
+  const out = useCallback(() => {
+    useMysteryStore.getState().leave();
+    close();
+  }, []);
+  const game = () => useAppStore.getState().setOverlay('pause');
   useKeys(
     useCallback(
       (code) => {
         const n = digitOf(code);
-        if (n !== undefined && !open) {
-          chime('wheel');
-          setDigits((d) => d.map((x, i) => (i === chosen ? n : x)));
-          setChosen((c) => Math.min(3, c + 1));
-        } else if (code === 'ArrowLeft' || code === 'KeyA')
-          setChosen((c) => Math.max(0, c - 1));
-        else if (code === 'ArrowRight' || code === 'KeyD')
-          setChosen((c) => Math.min(3, c + 1));
-        else if (code === 'ArrowUp' || code === 'KeyW') turn(chosen, 1);
-        else if (code === 'ArrowDown' || code === 'KeyS') turn(chosen, -1);
-        else if (isGo(code)) attempt();
+        if (n === 1 || isGo(code)) close();
+        else if (n === 2 && hunt) again();
+        else if (n === 3) out();
+        else if (n === 4) game();
         else return false;
         return true;
       },
-      [attempt, chosen, open, turn],
+      [again, hunt, out],
     ),
   );
-  useEffect(() => {
-    if (!open) return;
-    const { showPrize } = useMysteryStore.getState();
-    const timer = window.setTimeout(showPrize, OPENING_MS);
-    return () => {
-      window.clearTimeout(timer);
-      // Esc while the lid opens skips the lid, not the prize.
-      showPrize();
-    };
-  }, [open]);
-  if (!hunt) return null;
   return (
     <section
-      className="panel mystery-panel mystery-panel--box"
+      className="start-card start-card--menu"
       role="dialog"
-      aria-label="The brass box"
-      data-testid="mystery-box"
-      data-open={open}
+      aria-label={`${title}: paused`}
+      data-testid="mystery-esc"
     >
-      <h2>{open ? 'Click.' : 'A brass box'}</h2>
-      <BoxView
-        digits={digits}
-        chosen={chosen}
-        open={open}
-        shake={shake}
-        inside={insideOf(hunt.id)}
-      />
-      {!open && (
-        <>
-          <div className="mystery-wheels">
-            {digits.map((n, i) => (
-              <div key={i} data-chosen={i === chosen}>
-                <button
-                  aria-label={`Wheel ${i + 1} up`}
-                  onClick={() => turn(i, 1)}
-                >
-                  ▲
-                </button>
-                <b data-testid={`wheel-${i + 1}`}>{n}</b>
-                <button
-                  aria-label={`Wheel ${i + 1} down`}
-                  onClick={() => turn(i, -1)}
-                >
-                  ▼
-                </button>
-              </div>
-            ))}
-          </div>
-          <p className="mystery-yours" role="status">
-            {shake > 0
-              ? 'It does not move. The numbers go in the order in which you found them: '
-              : 'Your numbers: '}
-            <b>{hunt.steps.map((s) => s.digit).join(' · ')}</b>
-          </p>
-          <button
-            className="primary"
-            onClick={attempt}
-            data-testid="mystery-try"
-          >
-            Try the lock
-          </button>
-          <p className="panel__hint">
-            ← → choose a wheel · ↑ ↓ turn it, or type · Enter tries · Esc leaves
-          </p>
-        </>
+      <h2>{title}</h2>
+      <button data-testid="mystery-esc-on" onClick={close}>
+        Go on <kbd>1</kbd>
+      </button>
+      {hunt && (
+        <button data-testid="mystery-esc-again" onClick={again}>
+          Start again <kbd>2</kbd>
+        </button>
       )}
+      <button data-testid="mystery-esc-leave" className="leave" onClick={out}>
+        Leave <kbd>3</kbd>
+      </button>
+      <button data-testid="mystery-esc-game" onClick={game}>
+        Settings and more <kbd>4</kbd>
+      </button>
     </section>
   );
 }
 
 const BADGE_WORDS: Record<Badge, string> = {
-  gold: 'Gold: without a single hint',
-  silver: 'Silver: with a little help',
+  gold: 'Gold: without H',
+  silver: 'Silver: with a little H',
   bronze: 'Bronze: found is found',
 };
 
@@ -273,6 +196,9 @@ function Prize({ view }: { view: Extract<View, { kind: 'prize' }> }) {
       <Paper text={view.text.replace('{name}', name)} />
       <p className="mystery-badge">
         <BadgeMark badge={view.badge} /> {BADGE_WORDS[view.badge]}
+        {view.points > 0 && (
+          <b data-testid="mystery-points">+{view.points} points</b>
+        )}
       </p>
       <GoOn>{final ? 'Look at the sky' : 'Go on'}</GoOn>
     </section>
@@ -413,29 +339,6 @@ function Fact({ id }: { id: string }) {
   );
 }
 
-function Item({ id }: { id: string }) {
-  const count = useMysteryStore((s) => s.items.length);
-  const item = itemById.get(id);
-  if (!item) return null;
-  return (
-    <section
-      className="panel mystery-panel"
-      role="dialog"
-      aria-label={item.name}
-      data-testid="mystery-item"
-    >
-      <h2>{item.name}</h2>
-      <ItemView id={id} />
-      <p className="mystery-story">{item.story}</p>
-      <p className="mystery-count">
-        <b>{count}</b> of {ITEMS.length} on your shelf
-        {count === ITEMS.length && '. Your phone buzzes: a message.'}
-      </p>
-      <GoOn />
-    </section>
-  );
-}
-
 function Cat() {
   const place = deal(CAT.places, 1, today(), 'cat').cards[0]!;
   const page = useMysteryStore((s) => s.diary.find((p) => p.day === today()));
@@ -477,12 +380,10 @@ export default function MysteryPanel() {
   const view = useMysteryStore((s) => s.view);
   if (!view) return null;
   switch (view.kind) {
-    case 'found':
-      return <Found view={view} />;
-    case 'count':
-      return <Count />;
-    case 'box':
-      return <Box />;
+    case 'card':
+      return <Card id={view.id} />;
+    case 'esc':
+      return <EscMenu />;
     case 'prize':
       return <Prize view={view} />;
     case 'helper':
@@ -491,8 +392,6 @@ export default function MysteryPanel() {
       return <Suspect id={view.id} />;
     case 'fact':
       return <Fact id={view.id} />;
-    case 'item':
-      return <Item id={view.id} />;
     case 'cat':
       return <Cat />;
   }
