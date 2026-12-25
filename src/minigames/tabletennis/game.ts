@@ -72,7 +72,7 @@ const netHeight = (g: RallyGame, launch: Launch) => {
   return y === undefined ? 0 : y - court.y;
 };
 
-const sport: RallySport = {
+export const sport: RallySport = {
   name: 'tabletennis',
   rules: TABLE_TENNIS,
   window: 0.22,

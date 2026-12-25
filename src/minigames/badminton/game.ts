@@ -101,7 +101,7 @@ function over(
   return t;
 }
 
-const sport: RallySport = {
+export const sport: RallySport = {
   name: 'badminton',
   rules: BADMINTON,
   window: 0.26,

@@ -124,41 +124,43 @@ export class RallyGame implements Session {
   readonly players: [Athlete, Athlete];
   readonly net: Net;
   readonly random: () => number;
+  /** Speed of the flight; friends far away need a little longer to answer. */
+  protected rate = 1;
   /** Everything needed again each point. */
   phase: Phase = 'serve-you';
   /** Set by `touch` when the ball or shuttle has come down. */
   landed = false;
-  private readonly rules: RallyRules;
-  private readonly rally: Rally = newRally();
+  protected readonly rules: RallyRules;
+  protected readonly rally: Rally = newRally();
   private readonly shown: Object3D;
   private readonly streak: Streak;
   private readonly launch: Launch = { v: [0, 0, 0], spin: [0, 0, 0] };
   /** Seconds since the phase began or the ball was hit, at the end of the frame. */
-  private t = 0;
+  protected t = 0;
   /** Seconds since the last stroke. */
   private since = 0;
-  private meet: Meet | undefined;
+  protected meet: Meet | undefined;
   /** Ball held in the hand before a serve. */
   private held = true;
   /** Counts down to the moment the racket meets the ball. */
-  private hitIn = Infinity;
-  private after:
+  protected hitIn = Infinity;
+  protected after:
     | { good: true; hard: number; b: number }
     | { good: false; kind: 'net' | 'out'; b: number }
     | undefined;
-  private pressure = 0;
+  protected pressure = 0;
   private swung = false;
   /** Decided when you hit: will the opponent get it back? */
-  private theirs: 'return' | 'miss' | 'out' = 'return';
-  private fallen: { winner: Side; why: string; wait: number } | undefined;
-  private message = '';
+  protected theirs: 'return' | 'miss' | 'out' = 'return';
+  protected fallen: { winner: Side; why: string; wait: number } | undefined;
+  protected message = '';
   /** You swung before it was near. */
   private early = false;
   /** Yaw of the view that aims at the middle. */
   private middle = 0;
-  private readonly ring: Mesh;
+  protected readonly ring: Mesh;
   private readonly ringLook: MeshBasicMaterial;
-  private done: MiniGameResult | undefined;
+  protected done: MiniGameResult | undefined;
   /** Where each player is going. */
   private readonly goal: [Vector3, Vector3] = [new Vector3(), new Vector3()];
 
@@ -214,7 +216,7 @@ export class RallyGame implements Session {
     aimWithMouse(ctx);
   }
 
-  private toServe(jump: boolean) {
+  protected toServe(jump: boolean) {
     const { sport, stage } = this;
     const server = this.rally.server;
     // Even points from the right side, odd ones from the left, as in both games.
@@ -281,7 +283,13 @@ export class RallyGame implements Session {
    * Begin a serve: the ball leaves the hand and is hit at contact. It began
    * `ago` seconds before the end of this frame of `dt`.
    */
-  private serve(side: Side, hard: number, b: number, ago: number, dt: number) {
+  protected serve(
+    side: Side,
+    hard: number,
+    b: number,
+    ago: number,
+    dt: number,
+  ) {
     const m = this.players[side];
     m.play(this.sport.serve, ago);
     this.hitIn = this.sport.serve.contact - ago + dt;
@@ -291,7 +299,7 @@ export class RallyGame implements Session {
   }
 
   /** The ball is met: it gets a new path. */
-  private strike(side: Side) {
+  protected strike(side: Side) {
     const { sport, flight: f, stage, launch } = this;
     const { after } = this;
     this.after = undefined;
@@ -310,10 +318,8 @@ export class RallyGame implements Session {
       this.swung = false;
       this.early = false;
       this.send(to, this.meet);
-      if (to === 1) {
-        const back = opponentReturns(this.pressure, sport.skill, this.random);
-        this.theirs = back ? 'return' : this.random() < 0.5 ? 'miss' : 'out';
-      } else this.ctx.input.consume('primary');
+      if (to === 1) this.answer();
+      else this.ctx.input.consume('primary');
     } else {
       sport.fault(this, side, after.b, after.kind, launch);
       this.fall(
@@ -330,6 +336,13 @@ export class RallyGame implements Session {
     // The one who has hit goes back to the middle.
     const g = signOf(side);
     stage.p(g * sport.home, 0, 0, this.goal[side]);
+  }
+
+  /** What the computer will make of the shot that is on its way. */
+  protected answer() {
+    const { sport, pressure, random } = this;
+    const back = opponentReturns(pressure, sport.skill, random);
+    this.theirs = back ? 'return' : random() < 0.5 ? 'miss' : 'out';
   }
 
   /** Somebody has to get to where the ball will be. */
@@ -354,11 +367,11 @@ export class RallyGame implements Session {
   }
 
   /** The rally is decided; the point counts once the ball is down. */
-  private fall(winner: Side, why: string) {
+  protected fall(winner: Side, why: string) {
     this.fallen = { winner, why, wait: 1.5 };
   }
 
-  private award(winner: Side, why: string) {
+  protected award(winner: Side, why: string) {
     point(this.rally, this.rules, winner);
     this.message = `${winner === 0 ? 'Your point' : 'Their point'} (${why})`;
     this.phase = 'point';
@@ -376,10 +389,31 @@ export class RallyGame implements Session {
 
   update(dt: number) {
     if (this.done) return;
-    const { sport, ctx } = this;
-    this.t += dt;
+    const { sport } = this;
+    const flying = dt * this.rate;
+    this.t += flying;
     this.since += dt;
     this.follow();
+    this.decide(flying);
+    this.move(dt);
+    this.fly(flying);
+    if (this.fallen) {
+      const f = this.fallen;
+      f.wait -= dt;
+      if (this.landed) f.wait = Math.min(f.wait, 0.25);
+      if (f.wait <= 0) {
+        this.fallen = undefined;
+        this.award(f.winner, f.why);
+      }
+    }
+    this.stage.update(dt);
+    this.drawBall(dt);
+    sport.camera(this, dt);
+  }
+
+  /** The one whose turn it is does something. */
+  protected decide(dt: number) {
+    const { ctx } = this;
     if (this.phase === 'serve-you') {
       const press =
         this.hitIn === Infinity && this.t > 0.45
@@ -401,21 +435,6 @@ export class RallyGame implements Session {
     } else if (this.phase === 'to-you' && !this.fallen) this.yourTurn(dt);
     else if (this.phase === 'to-them' && !this.fallen) this.theirTurn(dt);
     else if (this.phase === 'point' && this.t > 1.4) this.toServe(false);
-
-    this.move(dt);
-    this.fly(dt);
-    if (this.fallen) {
-      const f = this.fallen;
-      f.wait -= dt;
-      if (this.landed) f.wait = Math.min(f.wait, 0.25);
-      if (f.wait <= 0) {
-        this.fallen = undefined;
-        this.award(f.winner, f.why);
-      }
-    }
-    this.stage.update(dt);
-    this.drawBall(dt);
-    sport.camera(this, dt);
   }
 
   /**
@@ -463,18 +482,18 @@ export class RallyGame implements Session {
     this.hitIn = Math.max(0, wait + dt);
   }
 
-  private theirTurn(dt: number) {
+  protected theirTurn(dt: number, side: Side = 1) {
     const { meet } = this;
     if (!meet || this.swung) return;
     const left = meet.time - this.t;
-    const them = this.players[1];
+    const them = this.players[side];
     // Too late: the racket comes through behind the ball.
     const start = meet.motion.contact - (this.theirs === 'miss' ? 0.17 : 0);
     if (left > start) return;
     this.swung = true;
     them.playFor(meet.motion, left + (this.theirs === 'miss' ? 0.17 : 0));
     if (this.theirs === 'miss') {
-      this.fall(0, 'they missed');
+      this.fall(side === 0 ? 1 : 0, 'they missed');
       return;
     }
     const b = this.random() * 2 - 1;
