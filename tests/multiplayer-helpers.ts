@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { expect } from '@playwright/test';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import type { GroupSize } from '../src/multiplayer/protocol';
@@ -12,6 +12,7 @@ import type { NewGame } from './helpers';
 const WRANGLER =
   process.env.WRANGLER ??
   '../tools/wrangler/node_modules/wrangler/bin/wrangler.js';
+const SERVER = 'src/multiplayer/server';
 const PORT = 8787;
 export const ROOMS = `ws://127.0.0.1:${PORT}`;
 
@@ -25,15 +26,24 @@ const answers = () =>
 export async function startRooms(): Promise<() => Promise<void>> {
   if (await answers())
     throw new Error(`Port ${PORT} is taken: stop the other room server first.`);
+  // Wrangler puts built code and the rooms beside its settings. Settings in a
+  // folder of their own keep that out of src, and old rooms never come back.
+  const folder = mkdtempSync(join(tmpdir(), 'rooms-'));
+  const config = join(folder, 'wrangler.jsonc');
+  writeFileSync(
+    config,
+    readFileSync(`${SERVER}/wrangler.jsonc`, 'utf8').replace(
+      '"worker.ts"',
+      JSON.stringify(resolve(SERVER, 'worker.ts')),
+    ),
+  );
   const child = spawn(
     process.execPath,
     [
       WRANGLER,
-      ...['dev', '--config', 'src/multiplayer/server/wrangler.jsonc'],
+      ...['dev', '--config', config],
       ...['--port', String(PORT), '--local', '--show-interactive-dev-session'],
       'false',
-      // Rooms of an earlier test never come back.
-      ...['--persist-to', mkdtempSync(join(tmpdir(), 'rooms-'))],
     ],
     {
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -43,18 +53,31 @@ export async function startRooms(): Promise<() => Promise<void>> {
   let log = '';
   child.stdout.on('data', (d: Buffer) => (log += d.toString()));
   child.stderr.on('data', (d: Buffer) => (log += d.toString()));
-  const stop = async () => {
-    // The server is a child of wrangler, so the whole family has to end.
+  // The server is a child of wrangler, so the whole family has to end.
+  const kill = (pid = child.pid) => {
     if (process.platform === 'win32')
-      spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F']);
-    else child.kill();
+      spawnSync('taskkill', ['/PID', String(pid), '/T', '/F']);
+    else process.kill(pid!);
+  };
+  const atExit = () => kill();
+  // Also when the test process ends without coming to its last step.
+  process.once('exit', atExit);
+  const stop = async () => {
+    process.off('exit', atExit);
+    kill();
+    // A server that lost its parent; the port was free before, so it is ours.
+    if (process.platform === 'win32' && (await answers())) {
+      const list = spawnSync('netstat', ['-ano', '-p', 'TCP']).stdout;
+      const owner = new RegExp(`:${PORT}\\s.*LISTENING\\s+(\\d+)`);
+      const pid = owner.exec(list.toString())?.[1];
+      if (pid) kill(Number(pid));
+    }
     await expect.poll(answers, { timeout: 15_000 }).toBe(false);
-    // Its left-over code would disturb the lint.
-    rmSync('src/multiplayer/server/.wrangler', {
-      recursive: true,
-      force: true,
-      maxRetries: 5,
-    });
+    try {
+      rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+    } catch {
+      // Windows still holds it for a moment; it is only a temporary folder.
+    }
   };
   for (let i = 0; i < 120; i += 1) {
     if (await answers()) return stop;
@@ -84,10 +107,24 @@ export async function openFriends(
   const ids: string[] = [];
   let code = '';
   for (let i = 0; i < n; i += 1) {
-    const context = await browser.newContext();
+    // Small, because some games run at the same time on one graphics chip.
+    const context = await browser.newContext({
+      viewport: { width: 960, height: 540 },
+    });
     contexts.push(context);
     const page = await context.newPage();
-    await startNewGame(page, options.games?.[i]);
+    const errors: string[] = [];
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text().slice(0, 300));
+    });
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('crash', () => errors.push('the page crashed'));
+    await startNewGame(page, options.games?.[i]).catch((e: unknown) => {
+      throw new Error(
+        `Friend ${i + 1} did not get into the game. Errors of the page:\n${errors.slice(0, 10).join('\n')}`,
+        { cause: e },
+      );
+    });
     await enterRoom(page, `Friend ${i + 1}`, code || (options.size ?? 5));
     const room = await page.evaluate(() => {
       const { code, you } = window.__room!.store.getState();
