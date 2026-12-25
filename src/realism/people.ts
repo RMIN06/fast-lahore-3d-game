@@ -46,6 +46,7 @@ import { parseSocks, parseVeils, withoutShoes } from './people-socks';
 import type { Body, SockSet, VeilSet } from './people-socks';
 import { loadFile } from '../world/packed';
 import manifest from './people.json';
+import { markScalp, SCALP } from './people-scalp';
 
 // Realistic people (art/people.py). One skinned draw call per person: the three
 // levels of detail are ranges of one geometry, picked while drawing. Bones are
@@ -301,6 +302,7 @@ export function mergeLevels(
   geometry.setAttribute('skinIndex', new BufferAttribute(skinIndex, 4));
   geometry.setAttribute('skinWeight', new BufferAttribute(skinWeight, 4, true));
   geometry.setIndex(new BufferAttribute(index, 1));
+  markScalp(geometry);
   return { geometry, ranges };
 }
 
@@ -355,6 +357,9 @@ export function personSurface(
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
+        // The scalp (people-scalp.ts) keeps only the shade of the hair above it.
+        float scalp = vMask.g > 0.5 ? saturate((1.0 - vMask.g) / ${(1 - SCALP / 255).toFixed(3)}) : 0.0;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b))), scalp);
         diffuseColor.rgb *= mix(vec3(1.0), vCloth, vMask.b * (1.0 - vMask.a)) * mix(vec3(1.0), vSkinTone, vMask.g);
         diffuseColor = mix(diffuseColor, vec4(vMask.b > 0.1 ? ${VEIL} * vMask.b : ${SOCK}, 1.0), vMask.a);`,
       )

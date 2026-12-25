@@ -37,7 +37,7 @@ type View =
 
 /** In the frame of the bike: x forward, z to its right; one looks from its left. */
 const VIEWS: Record<View, { at: P3; look: P3; fov: number; wide: number }> = {
-  whole: { at: [0.02, 1.18, -2.75], look: [-0.06, 0.7, 0], fov: 41, wide: 0.6 },
+  whole: { at: [0.02, 1.18, -2.75], look: [-0.06, 0.745, 0], fov: 43.4, wide: 0.6 },
   dash: {
     at: [-0.16, 1.4, -0.2],
     look: [0.33, 0.94, 0.06],
