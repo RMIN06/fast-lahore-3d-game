@@ -658,8 +658,9 @@ export class NpcSim {
   /** The last step onto a chair (or to a post), turning to look the right way. */
   private takePlace(npc: NpcState, dt: number) {
     const activity = this.activity(npc);
-    if (activity?.yaw === undefined || npc.offMesh) return;
+    if (activity?.yaw === undefined) return;
     npc.heading = activity.yaw;
+    if (npc.offMesh) return;
     const { position } = activity;
     const d = dist2(npc.position, position);
     // The walking mesh is a few centimetres off the floor: too much for hands on a table.
