@@ -2,9 +2,11 @@ import { CylinderGeometry, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
 import type { Object3D } from 'three';
 import { npcCurtain } from '../../state/npc-store';
 import type { PersonId } from '../../realism/people';
+import type { Avatar } from '../../systems/save';
 import { Athlete } from '../sports/athlete';
 import type { Motion, Stance } from '../sports/athlete';
 import { Players } from '../sports/players';
+import type { MiniGameContext } from '../types';
 
 // The one on the other side of the table: sits on the real stool, thinks over
 // the board, looks up when you have moved, and takes the pieces with a real
@@ -51,6 +53,19 @@ export interface RivalLook {
   body: 'male' | 'female';
   shirt: string;
   person?: PersonId;
+  /** A friend sits there, with his own looks. */
+  avatar?: Avatar;
+}
+
+/** Friends play along: a friend sits where alone an invented student does. */
+export function sitterOf(
+  ctx: Pick<MiniGameContext, 'cast'>,
+  look: RivalLook,
+): RivalLook {
+  const avatar = ctx.cast?.(look.id);
+  return avatar
+    ? { id: look.id, body: avatar.body, shirt: avatar.outfitColor, avatar }
+    : look;
 }
 
 /** Where the hands lie while nothing happens: palm of the left and the right one. */

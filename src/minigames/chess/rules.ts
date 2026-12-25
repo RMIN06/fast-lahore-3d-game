@@ -471,7 +471,10 @@ export type EndReason =
   | 'fifty-move rule'
   | 'insufficient material'
   | 'resignation'
-  | 'agreement';
+  | 'agreement'
+  // Friends play a limited number of moves.
+  | 'more pieces'
+  | 'equal pieces';
 
 export interface GameEnd {
   /** Undefined for a draw. */
