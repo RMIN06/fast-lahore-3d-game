@@ -57,7 +57,9 @@ function paint(): THREE.CanvasTexture | undefined {
 /** What all boxes share. */
 export class ToyKit {
   readonly body: THREE.BufferGeometry;
-  readonly rim = new THREE.TorusGeometry(0.075, 0.014, 6, 18).rotateX(Math.PI / 2);
+  readonly rim = new THREE.TorusGeometry(0.075, 0.014, 6, 18).rotateX(
+    Math.PI / 2,
+  );
   readonly dome = new THREE.SphereGeometry(0.062, 16, 10);
   readonly grip = new THREE.TorusGeometry(0.075, 0.013, 6, 14, Math.PI);
   readonly skin: THREE.MeshStandardMaterial;
@@ -120,7 +122,12 @@ export class ToyBox {
       emissiveIntensity: 0,
       roughness: 0.25,
     });
-    const add = (g: THREE.BufferGeometry, m: THREE.Material, y: number, x = 0) => {
+    const add = (
+      g: THREE.BufferGeometry,
+      m: THREE.Material,
+      y: number,
+      x = 0,
+    ) => {
       const mesh = new THREE.Mesh(g, m);
       mesh.position.set(x, y, 0);
       this.group.add(mesh);

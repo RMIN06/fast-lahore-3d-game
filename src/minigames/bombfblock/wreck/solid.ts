@@ -77,19 +77,77 @@ export function box(
   bottom: readonly [Look, P3],
   side: readonly [Look, P3],
 ): Face[] {
-  const f = (points: P3[], n: P3, [look, color]: readonly [Look, P3]): Face => ({
+  const f = (
+    points: P3[],
+    n: P3,
+    [look, color]: readonly [Look, P3],
+  ): Face => ({
     points,
     n,
     look,
     color,
   });
   return [
-    f([[x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0]], [0, 1, 0], top),
-    f([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, -1, 0], bottom),
-    f([[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], [1, 0, 0], side),
-    f([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [-1, 0, 0], side),
-    f([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 1], side),
-    f([[x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [x1, y0, z0]], [0, 0, -1], side),
+    f(
+      [
+        [x0, y1, z0],
+        [x0, y1, z1],
+        [x1, y1, z1],
+        [x1, y1, z0],
+      ],
+      [0, 1, 0],
+      top,
+    ),
+    f(
+      [
+        [x0, y0, z0],
+        [x1, y0, z0],
+        [x1, y0, z1],
+        [x0, y0, z1],
+      ],
+      [0, -1, 0],
+      bottom,
+    ),
+    f(
+      [
+        [x1, y0, z0],
+        [x1, y1, z0],
+        [x1, y1, z1],
+        [x1, y0, z1],
+      ],
+      [1, 0, 0],
+      side,
+    ),
+    f(
+      [
+        [x0, y0, z0],
+        [x0, y0, z1],
+        [x0, y1, z1],
+        [x0, y1, z0],
+      ],
+      [-1, 0, 0],
+      side,
+    ),
+    f(
+      [
+        [x0, y0, z1],
+        [x1, y0, z1],
+        [x1, y1, z1],
+        [x0, y1, z1],
+      ],
+      [0, 0, 1],
+      side,
+    ),
+    f(
+      [
+        [x0, y0, z0],
+        [x0, y1, z0],
+        [x1, y1, z0],
+        [x1, y0, z0],
+      ],
+      [0, 0, -1],
+      side,
+    ),
   ];
 }
 
@@ -132,7 +190,9 @@ export function cut(
     ],
     [0, 0, 0],
   );
-  const e = unit(Math.abs(n[1]) < 0.9 ? cross([0, 1, 0], n) : cross([1, 0, 0], n)),
+  const e = unit(
+      Math.abs(n[1]) < 0.9 ? cross([0, 1, 0], n) : cross([1, 0, 0], n),
+    ),
     g = cross(n, e);
   const round = rim
     .map((p) => {

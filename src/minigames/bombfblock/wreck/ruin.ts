@@ -69,7 +69,10 @@ function follow(
     if (settled) {
       s.uniforms.uSettled = settled;
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float uSettled;')
+        .replace(
+          '#include <common>',
+          '#include <common>\nuniform float uSettled;',
+        )
         .replace(
           '#include <color_fragment>',
           /* glsl */ `#include <color_fragment>
@@ -85,7 +88,8 @@ function follow(
         '#include <fog_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz;',
       );
   };
-  m.customProgramCacheKey = () => `bomb-${goes}-${rest}-${Boolean(settled)}-${key()}`;
+  m.customProgramCacheKey = () =>
+    `bomb-${goes}-${rest}-${Boolean(settled)}-${key()}`;
 }
 
 /** Broken concrete, brick, plaster, floor and steel in one material; dust settles on all. */
@@ -234,7 +238,8 @@ export class Ruin {
       g.setAttribute('normal', new THREE.BufferAttribute(b.normal, 4, true));
       g.setAttribute('aLeaf', new THREE.BufferAttribute(b.leaf, 1));
       if (b.uv) g.setAttribute('uv', new THREE.BufferAttribute(b.uv, 2));
-      if (b.color) g.setAttribute('color', new THREE.BufferAttribute(b.color, 3));
+      if (b.color)
+        g.setAttribute('color', new THREE.BufferAttribute(b.color, 3));
       if (b.paint)
         g.setAttribute('aPaint', new THREE.BufferAttribute(b.paint, 4, true));
       g.setIndex(new THREE.BufferAttribute(b.index, 1));

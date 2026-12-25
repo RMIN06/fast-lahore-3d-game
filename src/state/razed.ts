@@ -25,7 +25,10 @@ export const razed = {
       for (let k = 0; k < 5; k += 1)
         if (
           pointInPolygon(
-            [x + (k === 1 ? 2 : k === 2 ? -2 : 0), z + (k === 3 ? 2 : k === 4 ? -2 : 0)],
+            [
+              x + (k === 1 ? 2 : k === 2 ? -2 : 0),
+              z + (k === 3 ? 2 : k === 4 ? -2 : 0),
+            ],
             ground as Vec2[],
           )
         )

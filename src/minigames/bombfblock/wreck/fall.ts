@@ -124,7 +124,8 @@ export function* fall(
     });
     if (!parts.length) return;
     const c = [0, 1, 2].map(
-      (a) => parts.reduce((s, l) => s + leaves[l]!.center[a]!, 0) / parts.length,
+      (a) =>
+        parts.reduce((s, l) => s + leaves[l]!.center[a]!, 0) / parts.length,
     ) as [number, number, number];
     const body = world.createRigidBody(
       R.RigidBodyDesc.fixed().setTranslation(c[0], c[1], c[2]),
@@ -133,7 +134,8 @@ export function* fall(
       const p = leaves[leaf]!.center;
       return { leaf, x: p[0] - c[0], y: p[1] - c[1], z: p[2] - c[2] };
     });
-    for (const p of own) world.createCollider(colliderOf(p.leaf, p.x, p.y, p.z), body);
+    for (const p of own)
+      world.createCollider(colliderOf(p.leaf, p.x, p.y, p.z), body);
     // The wave runs from the middle to both ends; every storey follows the one below.
     const dx = Math.abs(c[0] - mx),
       dz = Math.abs(c[2] - mz);
@@ -153,8 +155,7 @@ export function* fall(
       if (lump.storey === 1 && outer && d < 6)
         at = Math.min(at, CORNERS[k]! + 0.22 + r() * 0.2);
     });
-    if (at > BIG && stubborn(c[0], c[2], lump.storey))
-      at = Infinity;
+    if (at > BIG && stubborn(c[0], c[2], lump.storey)) at = Infinity;
     moving.push({
       lump: number,
       body,
@@ -223,7 +224,11 @@ export function* fall(
       spin = 1.6;
     }
     m.body.setLinvel(
-      { x: ox * out + (r() - 0.5) * 0.3, y: up, z: oz * out + (r() - 0.5) * 0.3 },
+      {
+        x: ox * out + (r() - 0.5) * 0.3,
+        y: up,
+        z: oz * out + (r() - 0.5) * 0.3,
+      },
       true,
     );
     // Walls lean the way they go.

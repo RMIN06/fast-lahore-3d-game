@@ -11,7 +11,11 @@ export class Flock {
     THREE.BufferGeometry,
     THREE.ShaderMaterial
   >;
-  constructor(parent: THREE.Object3D, trees: readonly Vec3[], random: () => number) {
+  constructor(
+    parent: THREE.Object3D,
+    trees: readonly Vec3[],
+    random: () => number,
+  ) {
     const g = new THREE.BufferGeometry();
     // Two wings and a short body; the third number says how far out it is.
     g.setAttribute(
@@ -42,7 +46,10 @@ export class Flock {
     g.setAttribute('iWay', new THREE.InstancedBufferAttribute(way, 4));
     const m = new THREE.ShaderMaterial({
       side: THREE.DoubleSide,
-      uniforms: { uT: { value: -1 }, uColor: { value: new THREE.Color(0x24211f) } },
+      uniforms: {
+        uT: { value: -1 },
+        uColor: { value: new THREE.Color(0x24211f) },
+      },
       vertexShader: /* glsl */ `
 attribute vec4 iFrom; attribute vec4 iWay; uniform float uT;
 void main(){

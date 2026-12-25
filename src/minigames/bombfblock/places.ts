@@ -82,16 +82,20 @@ export function placesOf(campus: Campus, query: NavMeshQuery): Places {
         [x0 - w, (z0 + z1) / 2],
       ] as const
     ).map(([x, z]) => spot(x, z, 12));
-  const round =
-    walkVia(query, [...stops, stops[0]!]) ??
+  const round = walkVia(query, [...stops, stops[0]!]) ??
     // Some part of it is closed: he goes to and fro in front.
-    walkVia(query, [stops[0]!, stops[1]!, stops[2]!, stops[1]!, stops[0]!]) ??
-    [stops[0]!, stops[1]!, stops[0]!];
+    walkVia(query, [stops[0]!, stops[1]!, stops[2]!, stops[1]!, stops[0]!]) ?? [
+      stops[0]!,
+      stops[1]!,
+      stops[0]!,
+    ];
   const line = onGround(query, placeAt(campus, bombData.line)),
     middle = outOf(block, (x0 + x1) / 2, 0, (z0 + z1) / 2);
   const doors = (
     campus.buildings.find((b) => b.id === bombData.block)?.entries ?? []
-  ).map((e): Vec3 => [e.position[0], outdoorBaseAt(e.position[0], e.position[1]), e.position[1]]);
+  ).flatMap(({ position: p }): Vec3[] =>
+    p ? [[p[0], outdoorBaseAt(p[0], p[1]), p[1]]] : [],
+  );
   const outs = doors.filter((d) => walk(query, d, line));
   return {
     block,

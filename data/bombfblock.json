@@ -4,14 +4,46 @@
   "block": "F",
   "start": { "ref": "area:car-parking", "aside": [-6, 8] },
   "hides": [
-    { "id": "tuck", "where": "behind the tuck shop", "at": { "ref": "area:tuck-shop", "aside": [-4, 5] } },
-    { "id": "gate", "where": "beside Gate 3", "at": { "ref": "gate:G3", "aside": [-6, -4] } },
-    { "id": "bikes", "where": "behind the motorbikes", "at": { "ref": "area:bike-parking", "aside": [0, 5] } },
-    { "id": "cricket", "where": "at the edge of the cricket ground", "at": { "ref": "area:cricket-ground", "aside": [24, -22] } },
-    { "id": "hoop", "where": "under the basketball hoop", "at": { "ref": "area:basketball", "aside": [-10, 0] } },
-    { "id": "fountain", "where": "by the fountain", "at": { "ref": "area:fountain-1", "aside": [6, 2] } },
-    { "id": "door", "where": "next to the door of D Block", "at": { "ref": "entry:D/highway", "aside": [4, 3] } },
-    { "id": "cars", "where": "between the parked cars", "at": { "ref": "area:car-parking", "aside": [-8, -18] } }
+    {
+      "id": "tuck",
+      "where": "behind the tuck shop",
+      "at": { "ref": "area:tuck-shop", "aside": [-4, 5] }
+    },
+    {
+      "id": "gate",
+      "where": "beside Gate 3",
+      "at": { "ref": "gate:G3", "aside": [-6, -4] }
+    },
+    {
+      "id": "bikes",
+      "where": "behind the motorbikes",
+      "at": { "ref": "area:bike-parking", "aside": [0, 5] }
+    },
+    {
+      "id": "cricket",
+      "where": "at the edge of the cricket ground",
+      "at": { "ref": "area:cricket-ground", "aside": [24, -22] }
+    },
+    {
+      "id": "hoop",
+      "where": "under the basketball hoop",
+      "at": { "ref": "area:basketball", "aside": [-10, 0] }
+    },
+    {
+      "id": "fountain",
+      "where": "by the fountain",
+      "at": { "ref": "area:fountain-1", "aside": [6, 2] }
+    },
+    {
+      "id": "door",
+      "where": "next to the door of D Block",
+      "at": { "ref": "entry:D/highway", "aside": [4, 3] }
+    },
+    {
+      "id": "cars",
+      "where": "between the parked cars",
+      "at": { "ref": "area:car-parking", "aside": [-8, -18] }
+    }
   ],
   "corners": [
     { "id": "north", "name": "the corner by the tuck shop", "end": [1, 1] },

@@ -1,5 +1,4 @@
 import {
-  attackDecay,
   buf,
   burst,
   grains,
@@ -124,7 +123,17 @@ export default {
         0.003,
       );
       burst(out, sr, r, 0.004, 0.05, 'band', 900, 0.8, 0.25);
-      strike(out, sr, range(r, 0.09, 0.13), [[240, 0.4, 0.07], [900, 0.2, 0.04]], 0.6, 0.002);
+      strike(
+        out,
+        sr,
+        range(r, 0.09, 0.13),
+        [
+          [240, 0.4, 0.07],
+          [900, 0.2, 0.04],
+        ],
+        0.6,
+        0.002,
+      );
       return out;
     },
   },
@@ -136,7 +145,21 @@ export default {
     make: (sr, r): Buf => {
       const out = buf(seconds(sr, 0.22));
       for (const at of [0.003, range(r, 0.05, 0.065)])
-        strike(out, sr, at, vary([[1750, 0.8, 0.03], [3600, 0.5, 0.02], [620, 0.6, 0.04]], r), 1, 0.0006);
+        strike(
+          out,
+          sr,
+          at,
+          vary(
+            [
+              [1750, 0.8, 0.03],
+              [3600, 0.5, 0.02],
+              [620, 0.6, 0.04],
+            ],
+            r,
+          ),
+          1,
+          0.0006,
+        );
       return out;
     },
   },
@@ -147,10 +170,33 @@ export default {
     out: 0.06,
     make: (sr, r): Buf => {
       const out = buf(seconds(sr, 0.8));
-      strike(out, sr, 0.004, [[96, 1.2, 0.2], [205, 0.8, 0.16], [520, 0.4, 0.1], [1300, 0.25, 0.05]], 1.2, 0.004);
+      strike(
+        out,
+        sr,
+        0.004,
+        [
+          [96, 1.2, 0.2],
+          [205, 0.8, 0.16],
+          [520, 0.4, 0.1],
+          [1300, 0.25, 0.05],
+        ],
+        1.2,
+        0.004,
+      );
       burst(out, sr, r, 0.004, 0.07, 'low', 1600, 0.7, 0.5);
       // The spring brings it back.
-      strike(out, sr, 0.27, [[330, 0.4, 0.12], [940, 0.3, 0.09], [2150, 0.15, 0.06]], 0.7, 0.001);
+      strike(
+        out,
+        sr,
+        0.27,
+        [
+          [330, 0.4, 0.12],
+          [940, 0.3, 0.09],
+          [2150, 0.15, 0.06],
+        ],
+        0.7,
+        0.001,
+      );
       return out;
     },
   },
@@ -165,8 +211,23 @@ export default {
       burst(out, sr, r, 0.002, 0.5, 'low', 2400, 0.7, 1.6, 0.001);
       mix(out, push(sr, r, 2.4, range(r, 95, 120), 34, 1.5), 0, 1.2);
       // It comes back from the other blocks.
-      for (const [at, g] of [[0.31, 0.32], [0.62, 0.2], [1.05, 0.12]] as const)
-        burst(out, sr, r, at * range(r, 0.9, 1.1), 0.7, 'band', 420, 0.5, g, 0.02);
+      for (const [at, g] of [
+        [0.31, 0.32],
+        [0.62, 0.2],
+        [1.05, 0.12],
+      ] as const)
+        burst(
+          out,
+          sr,
+          r,
+          at * range(r, 0.9, 1.1),
+          0.7,
+          'band',
+          420,
+          0.5,
+          g,
+          0.02,
+        );
       mix(out, fallen(sr, r, 2.4, 9), seconds(sr, 0.75), 0.3);
       return softClip(out, 0.85);
     },
@@ -185,7 +246,11 @@ export default {
       }
       mix(out, push(sr, r, 7.5, 88, 24, 2.6), 0, 1.35);
       mix(out, push(sr, r, 5, 60, 30, 1.6), seconds(sr, 0.42), 1);
-      for (const [at, g] of [[0.7, 0.5], [1.3, 0.34], [2.1, 0.22]] as const)
+      for (const [at, g] of [
+        [0.7, 0.5],
+        [1.3, 0.34],
+        [2.1, 0.22],
+      ] as const)
         burst(out, sr, r, at, 1.5, 'band', 260, 0.5, g, 0.05);
       return softClip(out, 0.8);
     },
@@ -209,7 +274,19 @@ export default {
       const grit = band(pink(n, r, true), sr, 900, 0.5, true);
       mix(deep, grit, 0, 0.55);
       for (let k = 0; k < 46; k += 1)
-        burst(deep, sr, r, r() * 7, range(r, 0.12, 0.5), 'low', range(r, 180, 900), 0.8, 0.5 + r(), 0.006, true);
+        burst(
+          deep,
+          sr,
+          r,
+          r() * 7,
+          range(r, 0.12, 0.5),
+          'low',
+          range(r, 180, 900),
+          0.8,
+          0.5 + r(),
+          0.006,
+          true,
+        );
       return softClip(deep, 0.8);
     },
   },
@@ -227,7 +304,23 @@ export default {
     make: (sr, r): Buf => {
       const out = buf(seconds(sr, 1.9));
       mix(out, push(sr, r, 0.9, 78, 38, 1.2), 0, 1);
-      strike(out, sr, 0.003, vary([[74, 1, 0.3], [152, 0.9, 0.22], [391, 0.5, 0.12], [820, 0.3, 0.07]], r, 0.15), 1.3, 0.004);
+      strike(
+        out,
+        sr,
+        0.003,
+        vary(
+          [
+            [74, 1, 0.3],
+            [152, 0.9, 0.22],
+            [391, 0.5, 0.12],
+            [820, 0.3, 0.07],
+          ],
+          r,
+          0.15,
+        ),
+        1.3,
+        0.004,
+      );
       burst(out, sr, r, 0.003, 0.22, 'band', 760, 0.5, 0.8, 0.002);
       mix(out, fallen(sr, r, 1.4, 9), seconds(sr, 0.1), 0.5);
       return softClip(out, 0.85);
@@ -271,7 +364,16 @@ export default {
           out,
           sr,
           t,
-          vary([[410, 0.6, 0.05], [980, 0.6, 0.05], [2700, 0.35, 0.05], [4300, 0.2, 0.04]], r, 0.12),
+          vary(
+            [
+              [410, 0.6, 0.05],
+              [980, 0.6, 0.05],
+              [2700, 0.35, 0.05],
+              [4300, 0.2, 0.04],
+            ],
+            r,
+            0.12,
+          ),
           Math.exp(-t * 2.1) * range(r, 0.5, 1),
           0.0008,
         );
@@ -297,7 +399,9 @@ export default {
       }
       return shape(x, (i) => {
         const t = i / sr;
-        return Math.min(1, t / 0.25) ** 2 * Math.exp(-Math.max(0, t - 1.4) * 0.62);
+        return (
+          Math.min(1, t / 0.25) ** 2 * Math.exp(-Math.max(0, t - 1.4) * 0.62)
+        );
       });
     },
   },
@@ -317,7 +421,10 @@ export default {
         const t = i / sr,
           p = TAU * mean * t - (swing / (1 / SIREN)) * Math.sin(way * t);
         x[i] =
-          (Math.sin(p) + 0.42 * Math.sin(2 * p) + 0.25 * Math.sin(3 * p) + 0.1 * Math.sin(5 * p)) *
+          (Math.sin(p) +
+            0.42 * Math.sin(2 * p) +
+            0.25 * Math.sin(3 * p) +
+            0.1 * Math.sin(5 * p)) *
           (0.62 - 0.38 * Math.cos(way * t));
       }
       return x;
@@ -358,7 +465,18 @@ export default {
         const beat = range(r, 0.075, 0.12),
           g = range(r, 0.3, 1);
         while (t < long - 0.2) {
-          burst(out, sr, r, t, 0.05, 'band', range(r, 500, 1100), 0.8, g * Math.exp(-t * 0.9), 0.012);
+          burst(
+            out,
+            sr,
+            r,
+            t,
+            0.05,
+            'band',
+            range(r, 500, 1100),
+            0.8,
+            g * Math.exp(-t * 0.9),
+            0.012,
+          );
           t += beat * range(r, 0.92, 1.08);
         }
       }
@@ -373,7 +491,13 @@ export default {
     make: (sr, r): Buf => {
       const n = seconds(sr, 6),
         x = pink(n, r);
-      sweep(x, sr, 'band', (i) => 260 + 620 * Math.sin((Math.PI * i) / n) ** 2, 0.7);
+      sweep(
+        x,
+        sr,
+        'band',
+        (i) => 260 + 620 * Math.sin((Math.PI * i) / n) ** 2,
+        0.7,
+      );
       shape(x, hump(n, 1.5));
       const grit = high(white(n, r), sr, 4200);
       shape(grit, hump(n, 3));

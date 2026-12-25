@@ -27,10 +27,20 @@ const smooth = (a: number, b: number, x: number) => {
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** Behind the player and the table, over the heads of the people. */
-export function lineView(at: Vec3, yaw: number, back: number, up: number, side = 0): Vec3 {
+export function lineView(
+  at: Vec3,
+  yaw: number,
+  back: number,
+  up: number,
+  side = 0,
+): Vec3 {
   const fx = -Math.sin(yaw),
     fz = -Math.cos(yaw);
-  return [at[0] - fx * back - fz * side, at[1] + up, at[2] - fz * back + fx * side];
+  return [
+    at[0] - fx * back - fz * side,
+    at[1] + up,
+    at[2] - fz * back + fx * side,
+  ];
 }
 
 export function shotsOf(block: Block, line: Vec3, yaw: number): Shot[] {
@@ -108,7 +118,12 @@ export interface View {
   fov: number;
 }
 /** Writes the camera at `t` into `out`; the number of the shot comes back. */
-export function viewAt(shots: readonly Shot[], t: number, end: number, out: View): number {
+export function viewAt(
+  shots: readonly Shot[],
+  t: number,
+  end: number,
+  out: View,
+): number {
   let n = 0;
   while (n < shots.length - 1 && t >= shots[n + 1]!.from) n += 1;
   const s = shots[n]!,
@@ -161,13 +176,25 @@ export function cuesOf(block: Block, hits: readonly Hit[], cars: Vec3): Cue[] {
     ] as const
   ).forEach(([x, z], i) => {
     const at = outOf(block, x, 3, z);
-    out.push({ t: CORNERS[i]!, name: 'fx-bomb-crack', at, gain: 1.3, rate: 1 - i * 0.03 });
+    out.push({
+      t: CORNERS[i]!,
+      name: 'fx-bomb-crack',
+      at,
+      gain: 1.3,
+      rate: 1 - i * 0.03,
+    });
     out.push({ t: CORNERS[i]! + 0.12, name: 'fx-bomb-glass', at, gain: 0.9 });
     out.push({ t: CORNERS[i]! + 0.3, name: 'fx-bomb-windows', gain: 0.8 });
   });
   out.push({ t: 0.25, name: 'fx-bomb-wings', at: cars, gain: 1 });
   out.push({ t: BIG, name: 'fx-bomb-boom', gain: 1.15 });
-  out.push({ t: BIG + 0.12, name: 'fx-bomb-glass', at: middle, gain: 1.6, rate: 0.9 });
+  out.push({
+    t: BIG + 0.12,
+    name: 'fx-bomb-glass',
+    at: middle,
+    gain: 1.6,
+    rate: 0.9,
+  });
   out.push({ t: BIG + 0.35, name: 'fx-bomb-windows', gain: 1.3 });
   out.push({ t: BIG + 0.5, name: 'fx-bomb-ringing', gain: 1 });
   out.push({ t: BIG + 1.2, name: 'fx-bomb-stones', at: middle, gain: 1.4 });
@@ -186,8 +213,19 @@ export function cuesOf(block: Block, hits: readonly Hit[], cars: Vec3): Cue[] {
       rate: 0.85 + ((h.x * 7.3) % 1) * 0.3,
     });
   }
-  out.push({ t: LATE + 0.1, name: 'fx-bomb-stones', at: outOf(block, (x0 + x1) / 2, 6, z0), gain: 0.8 });
-  out.push({ t: LATE + 1.5, name: 'fx-bomb-boom', at: outOf(block, (x0 + x1) / 2, 2, z0 - 5), gain: 0.55, rate: 1.25 });
+  out.push({
+    t: LATE + 0.1,
+    name: 'fx-bomb-stones',
+    at: outOf(block, (x0 + x1) / 2, 6, z0),
+    gain: 0.8,
+  });
+  out.push({
+    t: LATE + 1.5,
+    name: 'fx-bomb-boom',
+    at: outOf(block, (x0 + x1) / 2, 2, z0 - 5),
+    gain: 0.55,
+    rate: 1.25,
+  });
   return out.sort((a, b) => a.t - b.t);
 }
 
@@ -203,7 +241,12 @@ export function kiteView(block: Block, s: number, out: View): void {
     mz = (z0 + z1) / 2,
     a = mix(-2.35, -1.05, s),
     far = mix(68, 60, s);
-  const e = outOf(block, mx + Math.cos(a) * far, mix(24, 38, s), mz + Math.sin(a) * far),
+  const e = outOf(
+      block,
+      mx + Math.cos(a) * far,
+      mix(24, 38, s),
+      mz + Math.sin(a) * far,
+    ),
     l = outOf(block, mx, mix(6, 2, s), mz - 3);
   for (let i = 0; i < 3; i += 1) {
     out.eye[i] = e[i]!;

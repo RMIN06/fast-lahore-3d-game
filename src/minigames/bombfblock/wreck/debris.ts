@@ -134,7 +134,9 @@ export class Debris {
     CORNERS.forEach((t, k) => {
       const x = k === 0 || k === 3 ? x1 : x0,
         z = k < 2 ? z0 : z1;
-      const a0 = Math.atan2(z - mz, x - mx) * 0.4 + Math.atan2(Math.sign(z - mz), Math.sign(x - mx)) * 0.6;
+      const a0 =
+        Math.atan2(z - mz, x - mx) * 0.4 +
+        Math.atan2(Math.sign(z - mz), Math.sign(x - mx)) * 0.6;
       for (let i = 0; i < 170; i += 1) {
         const a = a0 + span(-1.3, 1.3),
           v = 5 + 19 * r() * r() + 3 * r();
@@ -211,9 +213,7 @@ export class Debris {
       const front = r() < 0.6,
         x = front ? span(x0, x1) : r() < 0.5 ? x0 : x1,
         z = front ? (r() < 0.75 ? z0 : z1) : span(z0, z1);
-      const [ox, oz] = front
-        ? [0, z === z0 ? -1 : 1]
-        : [x === x0 ? -1 : 1, 0];
+      const [ox, oz] = front ? [0, z === z0 ? -1 : 1] : [x === x0 ? -1 : 1, 0];
       const v = span(3, 17);
       papers.push({
         at: [x + ox, span(6, 16), z + oz],
@@ -265,7 +265,10 @@ export class Debris {
     const shard = new THREE.BufferGeometry();
     shard.setAttribute(
       'position',
-      new THREE.Float32BufferAttribute([-0.5, -0.35, 0, 0.5, -0.2, 0, 0.1, 0.5, 0], 3),
+      new THREE.Float32BufferAttribute(
+        [-0.5, -0.35, 0, 0.5, -0.2, 0, 0.1, 0.5, 0],
+        3,
+      ),
     );
     shard.setAttribute(
       'normal',

@@ -40,7 +40,8 @@ export function makeClouds(plan: Plan, hits: readonly Hit[]): Puff[] {
     deep = z1 - z0;
   const span = (a: number, b: number) => a + (b - a) * r();
   const add = (
-    p: Partial<Puff> & Pick<Puff, 'at' | 'v' | 'begin' | 'life' | 'small' | 'big'>,
+    p: Partial<Puff> &
+      Pick<Puff, 'at' | 'v' | 'begin' | 'life' | 'small' | 'big'>,
   ) =>
     out.push({
       drag: 1.2,
@@ -115,11 +116,7 @@ export function makeClouds(plan: Plan, hits: readonly Hit[]): Puff[] {
     const t = BIG + Math.abs(x - mx) / 60 + r() * 0.08;
     add({
       at: [x + nx, span(1.8, 4.2), z + nz],
-      v: [
-        nx * v + span(-3, 3),
-        span(-0.5, 3),
-        nz * v + span(-3, 3),
-      ],
+      v: [nx * v + span(-3, 3), span(-0.5, 3), nz * v + span(-3, 3)],
       drag: span(1.7, 2.6),
       rise: span(0, 0.6),
       begin: t,
@@ -251,7 +248,12 @@ export function makeClouds(plan: Plan, hits: readonly Hit[]): Puff[] {
 }
 
 /** Writes place, size, turn, thickness and heat of one ball at `t`; false: not there. */
-export function puffAt(p: Puff, t: number, out: Float32Array, o: number): boolean {
+export function puffAt(
+  p: Puff,
+  t: number,
+  out: Float32Array,
+  o: number,
+): boolean {
   const a = t - p.begin;
   if (a < 0 || a > p.life) return false;
   const s = a / p.life,
@@ -259,7 +261,8 @@ export function puffAt(p: Puff, t: number, out: Float32Array, o: number): boolea
     up = (p.rise * (1 - Math.exp(-0.22 * a))) / 0.22;
   // Quick at first, then slower and slower.
   const size =
-    p.small + (p.big - p.small) * (1 - Math.exp(-p.swell * a)) * (0.8 + 0.3 * s);
+    p.small +
+    (p.big - p.small) * (1 - Math.exp(-p.swell * a)) * (0.8 + 0.3 * s);
   out[o] = p.at[0] + p.v[0] * way;
   out[o + 1] = Math.max(size * 0.36, p.at[1] + p.v[1] * way + up);
   out[o + 2] = p.at[2] + p.v[2] * way;

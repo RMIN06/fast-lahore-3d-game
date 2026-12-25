@@ -25,13 +25,49 @@ export class Cup {
       return mesh;
     };
     // A piece of table that came down with it.
-    add(new THREE.BoxGeometry(0.62, 0.05, 0.46), new THREE.MeshStandardMaterial({ color: 0x8a5a34, roughness: 0.7 }), 0.32);
-    add(new THREE.BoxGeometry(0.3, 0.3, 0.26), new THREE.MeshStandardMaterial({ color: 0x9d9484, roughness: 1 }), 0.15);
-    add(new THREE.LatheGeometry([[0, 0], [0.05, 0], [0.085, 0.014]].map(([x, y]) => new THREE.Vector2(x!, y!)), 28), china, 0.347);
-    add(new THREE.LatheGeometry([[0, 0], [0.026, 0], [0.034, 0.012], [0.043, 0.045], [0.046, 0.075]].map(([x, y]) => new THREE.Vector2(x!, y!)), 28), china, 0.355);
+    add(
+      new THREE.BoxGeometry(0.62, 0.05, 0.46),
+      new THREE.MeshStandardMaterial({ color: 0x8a5a34, roughness: 0.7 }),
+      0.32,
+    );
+    add(
+      new THREE.BoxGeometry(0.3, 0.3, 0.26),
+      new THREE.MeshStandardMaterial({ color: 0x9d9484, roughness: 1 }),
+      0.15,
+    );
+    add(
+      new THREE.LatheGeometry(
+        [
+          [0, 0],
+          [0.05, 0],
+          [0.085, 0.014],
+        ].map(([x, y]) => new THREE.Vector2(x!, y!)),
+        28,
+      ),
+      china,
+      0.347,
+    );
+    add(
+      new THREE.LatheGeometry(
+        [
+          [0, 0],
+          [0.026, 0],
+          [0.034, 0.012],
+          [0.043, 0.045],
+          [0.046, 0.075],
+        ].map(([x, y]) => new THREE.Vector2(x!, y!)),
+        28,
+      ),
+      china,
+      0.355,
+    );
     const ear = add(new THREE.TorusGeometry(0.02, 0.005, 6, 14), china, 0.395);
     ear.position.x = 0.056;
-    const tea = add(new THREE.CircleGeometry(0.043, 24).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xa8693a, roughness: 0.15 }), 0.42);
+    const tea = add(
+      new THREE.CircleGeometry(0.043, 24).rotateX(-Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: 0xa8693a, roughness: 0.15 }),
+      0.42,
+    );
     tea.castShadow = false;
     this.steam = new THREE.Mesh(
       new THREE.PlaneGeometry(0.16, 0.42).translate(0, 0.21, 0),

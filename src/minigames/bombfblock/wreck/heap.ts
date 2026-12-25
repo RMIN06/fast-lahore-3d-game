@@ -89,7 +89,8 @@ function gentle(high: Float32Array, nx: number, nz: number): void {
   const side = STEP * STEEP,
     across = side * Math.SQRT2;
   const lower = (c: number, i: number, k: number, more: number) => {
-    if (i < 0 || k < 0 || i >= nx || k >= nz) high[c] = Math.min(high[c]!, more);
+    if (i < 0 || k < 0 || i >= nx || k >= nz)
+      high[c] = Math.min(high[c]!, more);
     else high[c] = Math.min(high[c]!, high[k * nx + i]! + more);
   };
   for (let turn = 0; turn < 2; turn += 1) {
@@ -140,11 +141,7 @@ export function netOf(
     for (let i = 0; i < h.nx; i += 1) {
       const c = k * h.nx + i;
       points.set(
-        out(
-          h.x + i * h.step,
-          empty(c) ? -0.3 : h.high[c]!,
-          h.z + k * h.step,
-        ),
+        out(h.x + i * h.step, empty(c) ? -0.3 : h.high[c]!, h.z + k * h.step),
         c * 3,
       );
       if (i === h.nx - 1 || k === h.nz - 1) continue;

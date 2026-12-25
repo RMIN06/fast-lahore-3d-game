@@ -1,5 +1,15 @@
 import type { Dice, Face, P3, Plane } from './solid';
-import { box, cellOf, cornersOf, cross, cut, dice, dot, Look, unit } from './solid';
+import {
+  box,
+  cellOf,
+  cornersOf,
+  cross,
+  cut,
+  dice,
+  dot,
+  Look,
+  unit,
+} from './solid';
 
 // Takes the block apart, in its own coordinates: x along the long side, z across,
 // y up. The outside comes from the model of the block, cut along storeys and bays
@@ -221,10 +231,12 @@ function holesOf(skins: readonly Skin[]): Hole[] {
         return { n: side, d: dot(side, q) + 0.02 };
       });
       const low = [0, 1, 2].map(
-          (k) => Math.min(...p.map((q) => q[k]!)) - BEHIND * Math.abs(n[k]!) - 0.02,
+          (k) =>
+            Math.min(...p.map((q) => q[k]!)) - BEHIND * Math.abs(n[k]!) - 0.02,
         ) as [number, number, number],
         high = [0, 1, 2].map(
-          (k) => Math.max(...p.map((q) => q[k]!)) + BEHIND * Math.abs(n[k]!) + 0.02,
+          (k) =>
+            Math.max(...p.map((q) => q[k]!)) + BEHIND * Math.abs(n[k]!) + 0.02,
         ) as [number, number, number];
       out.push({ n, d: dot(n, a), edges, low, high });
     }
@@ -348,8 +360,7 @@ export function takeApart(skins: readonly Skin[], plan: Plan): Pieces {
     }
     if (leaves[id]?.kind !== 'skin') return;
     let h = reach.get(id);
-    if (!h)
-      reach.set(id, (h = { far: DIRECTIONS.map(() => -1e9), at: [] }));
+    if (!h) reach.set(id, (h = { far: DIRECTIONS.map(() => -1e9), at: [] }));
     for (let q = 0; q < DIRECTIONS.length; q += 1) {
       const n = DIRECTIONS[q]!,
         v = n[0] * p[0]! + n[1] * p[1]! + n[2] * p[2]!;
@@ -403,91 +414,105 @@ export function takeApart(skins: readonly Skin[], plan: Plan): Pieces {
       for (const tri of WALLS.has(s.name) && Number.isFinite(flat[0])
         ? open(whole, flat, holes)
         : [whole]) {
-      const least = (a: number) => Math.min(...tri.map((p) => p[a]!)),
-        most = (a: number) => Math.max(...tri.map((p) => p[a]!));
-      const outside =
-        most(0) < x0 - 2.2 ||
-        least(0) > x1 + 3.2 ||
-        most(2) < z0 - 3 ||
-        least(2) > z1 + 2.2;
-      // Plinth, steps, ramps and their rails stay where they are.
-      if (
-        s.name === 'marble' ||
-        most(1) <= base + 0.02 ||
-        (outside && most(1) < base + 1.6)
-      ) {
-        pen.skin(tri, 0);
-        continue;
-      }
-      if (!Number.isFinite(flat[0])) continue;
-      const lows = clip(tri, [0, 1, 0], base);
-      if (lows.length > 2) pen.skin(lows, 0);
-      for (
-        let ky = slot(cutsY, Math.max(base, least(1)));
-        ky <= slot(cutsY, most(1));
-        ky += 1
-      ) {
-        let a = least(1) < cutsY[ky]! ? clip(tri, [0, -1, 0], -cutsY[ky]!) : tri;
-        if (a.length > 2 && most(1) > cutsY[ky + 1]!)
-          a = clip(a, [0, 1, 0], cutsY[ky + 1]!);
-        if (a.length < 3) continue;
-        for (let kx = slot(cutsX, least(0)); kx <= slot(cutsX, most(0)); kx += 1) {
-          let b = least(0) < cutsX[kx]! ? clip(a, [-1, 0, 0], -cutsX[kx]!) : a;
-          if (b.length > 2 && most(0) > cutsX[kx + 1]!)
-            b = clip(b, [1, 0, 0], cutsX[kx + 1]!);
-          if (b.length < 3) continue;
-          for (let kz = slot(cutsZ, least(2)); kz <= slot(cutsZ, most(2)); kz += 1) {
-            let c = least(2) < cutsZ[kz]! ? clip(b, [0, 0, -1], -cutsZ[kz]!) : b;
-            if (c.length > 2 && most(2) > cutsZ[kz + 1]!)
-              c = clip(c, [0, 0, 1], cutsZ[kz + 1]!);
-            if (c.length < 3) continue;
-            for (const leaf of cellAt(kx, ky, kz).leaves) {
-              let d: Row[] = c as Row[];
-              for (const { n, d: far } of leaf.planes) {
-                d = clip(d, n, far);
-                if (d.length < 3) break;
-              }
-              if (d.length < 3) continue;
-              const points = d.map(at);
-              // Slivers are only work.
-              const size = points.reduce<P3>((sum, p, q) => {
-                const m = cross(
-                  [
-                    p[0] - points[0]![0],
-                    p[1] - points[0]![1],
-                    p[2] - points[0]![2],
-                  ],
-                  [
-                    (points[q + 1] ?? p)[0] - points[0]![0],
-                    (points[q + 1] ?? p)[1] - points[0]![1],
-                    (points[q + 1] ?? p)[2] - points[0]![2],
-                  ],
-                );
-                return [sum[0] + m[0], sum[1] + m[1], sum[2] + m[2]];
-              }, [0, 0, 0]);
-              if (Math.hypot(...size) < 0.0016) continue;
-              pen.skin(d, leaf.id);
-              if (WALLS.has(s.name) || GLASS.has(s.name))
-                points.forEach((p) => grow(leaf.id, p));
-              if (WALLS.has(s.name)) {
-                // Mouldings a hand wide need no back.
-                if (Math.hypot(...size) > 0.12) {
-                  const list = walls.get(leaf.id) ?? [];
-                  list.push({ points, n: flat });
-                  walls.set(leaf.id, list);
+        const least = (a: number) => Math.min(...tri.map((p) => p[a]!)),
+          most = (a: number) => Math.max(...tri.map((p) => p[a]!));
+        const outside =
+          most(0) < x0 - 2.2 ||
+          least(0) > x1 + 3.2 ||
+          most(2) < z0 - 3 ||
+          least(2) > z1 + 2.2;
+        // Plinth, steps, ramps and their rails stay where they are.
+        if (
+          s.name === 'marble' ||
+          most(1) <= base + 0.02 ||
+          (outside && most(1) < base + 1.6)
+        ) {
+          pen.skin(tri, 0);
+          continue;
+        }
+        if (!Number.isFinite(flat[0])) continue;
+        const lows = clip(tri, [0, 1, 0], base);
+        if (lows.length > 2) pen.skin(lows, 0);
+        for (
+          let ky = slot(cutsY, Math.max(base, least(1)));
+          ky <= slot(cutsY, most(1));
+          ky += 1
+        ) {
+          let a =
+            least(1) < cutsY[ky]! ? clip(tri, [0, -1, 0], -cutsY[ky]!) : tri;
+          if (a.length > 2 && most(1) > cutsY[ky + 1]!)
+            a = clip(a, [0, 1, 0], cutsY[ky + 1]!);
+          if (a.length < 3) continue;
+          for (
+            let kx = slot(cutsX, least(0));
+            kx <= slot(cutsX, most(0));
+            kx += 1
+          ) {
+            let b =
+              least(0) < cutsX[kx]! ? clip(a, [-1, 0, 0], -cutsX[kx]!) : a;
+            if (b.length > 2 && most(0) > cutsX[kx + 1]!)
+              b = clip(b, [1, 0, 0], cutsX[kx + 1]!);
+            if (b.length < 3) continue;
+            for (
+              let kz = slot(cutsZ, least(2));
+              kz <= slot(cutsZ, most(2));
+              kz += 1
+            ) {
+              let c =
+                least(2) < cutsZ[kz]! ? clip(b, [0, 0, -1], -cutsZ[kz]!) : b;
+              if (c.length > 2 && most(2) > cutsZ[kz + 1]!)
+                c = clip(c, [0, 0, 1], cutsZ[kz + 1]!);
+              if (c.length < 3) continue;
+              for (const leaf of cellAt(kx, ky, kz).leaves) {
+                let d: Row[] = c as Row[];
+                for (const { n, d: far } of leaf.planes) {
+                  d = clip(d, n, far);
+                  if (d.length < 3) break;
                 }
-              }
-              if (GLASS.has(s.name) && s.name !== 'door') {
-                const m = points.reduce<number[]>(
-                  (sum, p) => sum.map((v, q) => v + p[q]! / points.length),
+                if (d.length < 3) continue;
+                const points = d.map(at);
+                // Slivers are only work.
+                const size = points.reduce<P3>(
+                  (sum, p, q) => {
+                    const m = cross(
+                      [
+                        p[0] - points[0]![0],
+                        p[1] - points[0]![1],
+                        p[2] - points[0]![2],
+                      ],
+                      [
+                        (points[q + 1] ?? p)[0] - points[0]![0],
+                        (points[q + 1] ?? p)[1] - points[0]![1],
+                        (points[q + 1] ?? p)[2] - points[0]![2],
+                      ],
+                    );
+                    return [sum[0] + m[0], sum[1] + m[1], sum[2] + m[2]];
+                  },
                   [0, 0, 0],
                 );
-                panes.push(...m, leaf.id, Math.hypot(...size) / 2, ...flat);
+                if (Math.hypot(...size) < 0.0016) continue;
+                pen.skin(d, leaf.id);
+                if (WALLS.has(s.name) || GLASS.has(s.name))
+                  points.forEach((p) => grow(leaf.id, p));
+                if (WALLS.has(s.name)) {
+                  // Mouldings a hand wide need no back.
+                  if (Math.hypot(...size) > 0.12) {
+                    const list = walls.get(leaf.id) ?? [];
+                    list.push({ points, n: flat });
+                    walls.set(leaf.id, list);
+                  }
+                }
+                if (GLASS.has(s.name) && s.name !== 'door') {
+                  const m = points.reduce<number[]>(
+                    (sum, p) => sum.map((v, q) => v + p[q]! / points.length),
+                    [0, 0, 0],
+                  );
+                  panes.push(...m, leaf.id, Math.hypot(...size) / 2, ...flat);
+                }
               }
             }
           }
         }
-      }
       }
     }
   }
@@ -498,13 +523,11 @@ export function takeApart(skins: readonly Skin[], plan: Plan): Pieces {
     const key = (p: P3) => p.map((v) => Math.round(v / HAIR)).join();
     for (const { points, n } of polys) {
       const back = points
-        .map(
-          (p): P3 => [
-            p[0] - n[0] * THICK,
-            p[1] - n[1] * THICK,
-            p[2] - n[2] * THICK,
-          ],
-        )
+        .map((p): P3 => [
+          p[0] - n[0] * THICK,
+          p[1] - n[1] * THICK,
+          p[2] - n[2] * THICK,
+        ])
         .reverse();
       back.forEach((p) => grow(id, p));
       rubble.face(back, [-n[0], -n[1], -n[2]], Look.Plaster, paint, id);
@@ -512,7 +535,10 @@ export function takeApart(skins: readonly Skin[], plan: Plan): Pieces {
         const b = points[(i + 1) % points.length]!,
           ka = key(a),
           kb = key(b);
-        if (ka === kb || Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) < 0.07)
+        if (
+          ka === kb ||
+          Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) < 0.07
+        )
           return;
         const k = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`,
           old = edges.get(k);
@@ -522,17 +548,27 @@ export function takeApart(skins: readonly Skin[], plan: Plan): Pieces {
     }
     for (const { a, b, n, count } of edges.values()) {
       if (count > 1) continue;
-      const side = unit(
-        cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], n),
-      );
-      const a2: P3 = [a[0] - n[0] * THICK, a[1] - n[1] * THICK, a[2] - n[2] * THICK],
-        b2: P3 = [b[0] - n[0] * THICK, b[1] - n[1] * THICK, b[2] - n[2] * THICK];
+      const side = unit(cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], n));
+      const a2: P3 = [
+          a[0] - n[0] * THICK,
+          a[1] - n[1] * THICK,
+          a[2] - n[2] * THICK,
+        ],
+        b2: P3 = [
+          b[0] - n[0] * THICK,
+          b[1] - n[1] * THICK,
+          b[2] - n[2] * THICK,
+        ];
       rubble.face([b, a, a2, b2], side, Look.Brick, BRICK, id);
     }
   }
   for (const [id, b] of bounds) {
     const leaf = leaves[id]!;
-    leaf.center = [(b[0]! + b[3]!) / 2, (b[1]! + b[4]!) / 2, (b[2]! + b[5]!) / 2];
+    leaf.center = [
+      (b[0]! + b[3]!) / 2,
+      (b[1]! + b[4]!) / 2,
+      (b[2]! + b[5]!) / 2,
+    ];
     leaf.half = [(b[3]! - b[0]!) / 2, (b[4]! - b[1]!) / 2, (b[5]! - b[2]!) / 2];
     leaf.hull = smaller(reach.get(id)!.at, leaf.center, leaf.half);
   }
@@ -649,7 +685,13 @@ export function takeApart(skins: readonly Skin[], plan: Plan): Pieces {
         solid(
           'column',
           s,
-          box([cx - w, y + 0.03, cz - w], [cx + w, high, cz + w], raw, raw, paint),
+          box(
+            [cx - w, y + 0.03, cz - w],
+            [cx + w, high, cz + w],
+            raw,
+            raw,
+            paint,
+          ),
           [
             [cx + (r() - 0.5) * 0.4, mid - 0.7 - r() * 0.5, cz],
             [cx, mid + 0.7 + r() * 0.5, cz + (r() - 0.5) * 0.4],
@@ -731,16 +773,16 @@ function bars(face: Face, id: number, most: number, r: Dice, pen: Pen): void {
       const ring = [0, 1, 2].map((m): P3 => {
         const x = Math.cos((m * TAU) / 3) * w,
           y = Math.sin((m * TAU) / 3) * w;
-        return [
-          u[0] * x + v[0] * y,
-          u[1] * x + v[1] * y,
-          u[2] * x + v[2] * y,
-        ];
+        return [u[0] * x + v[0] * y, u[1] * x + v[1] * y, u[2] * x + v[2] * y];
       });
       for (let m = 0; m < 3; m += 1) {
         const f = ring[m]!,
           h = ring[(m + 1) % 3]!;
-        const add = (o: P3, d: P3): P3 => [o[0] + d[0], o[1] + d[1], o[2] + d[2]];
+        const add = (o: P3, d: P3): P3 => [
+          o[0] + d[0],
+          o[1] + d[1],
+          o[2] + d[2],
+        ];
         pen.face(
           [add(p, f), add(p, h), add(e, h), add(e, f)],
           unit([f[0] + h[0], f[1] + h[1], f[2] + h[2]]),

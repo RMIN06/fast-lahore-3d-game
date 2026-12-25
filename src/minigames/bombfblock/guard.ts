@@ -182,7 +182,9 @@ export class Guard {
       }
       const ahead = pointAlong(this.round, (this.along + 1.5) % this.long).yaw;
       const want =
-        ahead + Math.sin(this.swing * (this.wait > 0 ? 1.9 : 0.8)) * (this.wait > 0 ? 0.75 : 0.22);
+        ahead +
+        Math.sin(this.swing * (this.wait > 0 ? 1.9 : 0.8)) *
+          (this.wait > 0 ? 0.75 : 0.22);
       this.yaw +=
         Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw)) *
         Math.min(1, dt * 3.2);
@@ -198,10 +200,16 @@ export class Guard {
       hz = z - Math.sin(this.yaw) * 0.24 - Math.cos(this.yaw) * 0.3;
     this.light.position.set(hx, y + 1.12, hz);
     this.light.rotation.y = this.yaw;
-    (this.light.material as THREE.ShaderMaterial).uniforms.uWarn!.value = this.sure;
+    (this.light.material as THREE.ShaderMaterial).uniforms.uWarn!.value =
+      this.sure;
     // The one torch that lights the campus is his.
     air.uTorch.value.set(hx, y + 1.12, hz, 6);
-    air.uTorchDir.value.set(-Math.sin(this.yaw) * 0.985, -0.17, -Math.cos(this.yaw) * 0.985, 0.9);
+    air.uTorchDir.value.set(
+      -Math.sin(this.yaw) * 0.985,
+      -0.17,
+      -Math.cos(this.yaw) * 0.985,
+      0.9,
+    );
   }
   dispose() {
     air.uTorch.value.set(0, -1000, 0, 0);

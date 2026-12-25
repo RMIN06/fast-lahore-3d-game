@@ -67,7 +67,10 @@ void main(){
 }`.replace('  #include <fog_none>\n', '');
 
 export class Dust {
-  readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
+  readonly mesh: THREE.Mesh<
+    THREE.InstancedBufferGeometry,
+    THREE.ShaderMaterial
+  >;
   private readonly place: THREE.InstancedBufferAttribute;
   private readonly look: THREE.InstancedBufferAttribute;
   private readonly kind: THREE.InstancedBufferAttribute;

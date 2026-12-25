@@ -34,7 +34,9 @@ describe('Bomb F Block: places', () => {
       const way = walk(query, p.start, h.at);
       if (!way) wrong.push(`${h.id}: no way to ${h.at}`);
       if (
-        holy.some((a) => a.polygon && pointInPolygon([h.at[0], h.at[2]], a.polygon))
+        holy.some(
+          (a) => a.polygon && pointInPolygon([h.at[0], h.at[2]], a.polygon),
+        )
       )
         wrong.push(`${h.id}: place of prayer`);
       for (const o of p.hides)
@@ -50,7 +52,9 @@ describe('Bomb F Block: places', () => {
     for (const c of p.corners) {
       expect(walk(query, p.start, c.at), c.name).toBeTruthy();
       expect(
-        p.corners.filter((o) => Math.hypot(o.at[0] - c.at[0], o.at[2] - c.at[2]) < 15),
+        p.corners.filter(
+          (o) => Math.hypot(o.at[0] - c.at[0], o.at[2] - c.at[2]) < 15,
+        ),
         c.name,
       ).toHaveLength(1);
     }

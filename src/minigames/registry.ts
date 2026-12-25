@@ -131,7 +131,18 @@ export const MINIGAMES: Record<MiniGameId, MiniGameDef> = {
   bombfblock: lazyGame({
     id: 'bombfblock',
     title: 'Bomb F Block',
-    about: 'x',
+    about:
+      'The university wants the old block gone and took the cheapest offer: the students. Four toy boxes, one guard, one red button.',
+    card: {
+      goal: 'Put a box at each corner of the empty F Block, get everybody behind the safe line and press the red button.',
+      keys: [
+        ['WASD', 'walk'],
+        ['Shift', 'run'],
+        ['E', 'pick up a box, press the button'],
+        ['Hold E', 'put a box down'],
+      ],
+      picture: '/games/cards/bombfblock.webp',
+    },
     modes: [{ id: 'boom', label: 'The big boom' }],
     load: () => import('./bombfblock/game').then((m) => m.bombfblock),
   }),

@@ -32,7 +32,10 @@ function tape(): THREE.CanvasTexture | undefined {
 
 export class SafeLine {
   readonly group = new THREE.Group();
-  private readonly cap: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  private readonly cap: THREE.Mesh<
+    THREE.BufferGeometry,
+    THREE.MeshStandardMaterial
+  >;
   private readonly map;
   private down = 0;
   private want = 0;
@@ -47,10 +50,23 @@ export class SafeLine {
     /** Metres between the table and the tape. */
     ahead: number,
   ) {
-    const steel = new THREE.MeshStandardMaterial({ color: 0x8b8f92, roughness: 0.4, metalness: 0.7 }),
-      wood = new THREE.MeshStandardMaterial({ color: 0x9a6a3e, roughness: 0.7 }),
-      yellow = new THREE.MeshStandardMaterial({ color: 0xf1b51e, roughness: 0.45 }),
-      dark = new THREE.MeshStandardMaterial({ color: 0x26272a, roughness: 0.6 });
+    const steel = new THREE.MeshStandardMaterial({
+        color: 0x8b8f92,
+        roughness: 0.4,
+        metalness: 0.7,
+      }),
+      wood = new THREE.MeshStandardMaterial({
+        color: 0x9a6a3e,
+        roughness: 0.7,
+      }),
+      yellow = new THREE.MeshStandardMaterial({
+        color: 0xf1b51e,
+        roughness: 0.45,
+      }),
+      dark = new THREE.MeshStandardMaterial({
+        color: 0x26272a,
+        roughness: 0.6,
+      });
     const add = (
       g: THREE.BufferGeometry,
       m: THREE.Material,
@@ -73,7 +89,10 @@ export class SafeLine {
     );
     const m = new THREE.Matrix4();
     for (let i = 0; i < POSTS; i += 1)
-      post.setMatrixAt(i, m.makeTranslation((i - (POSTS - 1) / 2) * GAP, 0, -ahead));
+      post.setMatrixAt(
+        i,
+        m.makeTranslation((i - (POSTS - 1) / 2) * GAP, 0, -ahead),
+      );
     post.castShadow = true;
     post.frustumCulled = false;
     this.group.add(post);
@@ -102,7 +121,13 @@ export class SafeLine {
       for (const z of [-0.86, -0.38])
         add(new THREE.BoxGeometry(0.045, 0.72, 0.045), steel, x, 0.36, z);
     add(new THREE.BoxGeometry(0.34, 0.1, 0.34), yellow, 0, 0.812, -0.62);
-    add(new THREE.CylinderGeometry(0.128, 0.135, 0.03, 28), dark, 0, 0.876, -0.62);
+    add(
+      new THREE.CylinderGeometry(0.128, 0.135, 0.03, 28),
+      dark,
+      0,
+      0.876,
+      -0.62,
+    );
     this.cap = add(
       new THREE.CylinderGeometry(0.1, 0.108, 0.075, 28),
       new THREE.MeshStandardMaterial({
@@ -128,7 +153,9 @@ export class SafeLine {
   update(dt: number, t: number, calls: boolean) {
     this.down += (this.want - this.down) * Math.min(1, dt * 26);
     this.cap.position.y = 0.92 - 0.045 * this.down;
-    this.cap.material.emissiveIntensity = calls ? 0.9 + 0.8 * Math.sin(t * 5) : 0.25 + this.down;
+    this.cap.material.emissiveIntensity = calls
+      ? 0.9 + 0.8 * Math.sin(t * 5)
+      : 0.25 + this.down;
   }
   dispose() {
     this.map?.dispose();
