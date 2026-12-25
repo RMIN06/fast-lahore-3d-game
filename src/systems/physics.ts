@@ -107,7 +107,11 @@ export function prismSides(prism: Prism) {
     let cursor = 0;
     for (const [n, door] of doors.entries()) {
       // Openings on several floors stand above each other.
-      const over = doors.filter((o) => Math.abs(o.along - door.along) < 0.01);
+      const over = doors.filter(
+        (o) =>
+          Math.abs(o.along - door.along) < 0.05 &&
+          Math.abs(o.opening.width - door.opening.width) < 0.05,
+      );
       if (doors.indexOf(over[0]!) < n) continue;
       const { width } = door.opening,
         g0 = Math.max(cursor, door.along - width / 2),

@@ -105,6 +105,32 @@ export const floorSchema = z.strictObject({
     )
     .optional(),
 });
+/**
+ * A passage inside from an upstairs or basement corridor of this block to the corridor of
+ * another one. Where exactly follows from the two layouts (src/systems/links.ts).
+ */
+export const linkSchema = z.strictObject({
+  id: text,
+  floor: text,
+  to: text,
+  toFloor: text,
+  /** What the sign over the way says, in this block and in the other one. */
+  signs: z.tuple([text, text]),
+  /**
+   * Set when the passage turns outside this block: it leaves the end of the corridor,
+   * runs beside the outside wall (`gap` m away, `width` m wide) and enters the other
+   * block through the wall it meets. `windows` is a window style for its open side.
+   */
+  bend: z
+    .strictObject({
+      width: z.number().min(1.6).max(4),
+      gap: z.number().min(0).max(3),
+      windows: text.optional(),
+    })
+    .optional(),
+  confidence: confidenceSchema,
+  ...provenance,
+});
 export const buildingSchema = z.strictObject({
   id: text,
   label: text,
@@ -126,6 +152,7 @@ export const buildingSchema = z.strictObject({
   /** Point on the facade behind which the entrance hall lies, where that is not the main entrance. */
   hallAt: vec2Schema.optional(),
   floors: z.array(floorSchema).min(1),
+  links: z.array(linkSchema).optional(),
   // Confidence in the floor count itself (A and E upper floors are unknown).
   floorsConfidence: confidenceSchema.optional(),
   roomCodePrefix: text.optional(),

@@ -6,15 +6,32 @@ import { inRect, toLocal, toWorld } from '../systems/interior';
 import type { InteriorLayout } from '../systems/interior';
 import { loadCampus } from '../world/campus-loader';
 import { interiorLayouts } from '../world/interiors';
-import { Outlook } from './outlook';
+import { passageRoutes } from '../dev/passage-route';
+import { outlooksOf } from './outlook';
 
 const campus = loadCampus(campusJson, { mode: 'site-plan' }).campus;
-const outlooks = interiorLayouts(campus).map((l) => new Outlook(l));
+const outlooks = outlooksOf(interiorLayouts(campus));
 
 type P = [u: number, y: number, v: number];
 
-/** Does a straight line from p to q meet a wall or a floor of the block? */
-function blocked(l: InteriorLayout, p: P, q: P): boolean {
+/** The same place in the frame of another block. */
+function moved(from: InteriorLayout, to: InteriorLayout, [u, y, v]: P): P {
+  const [a, b] = toLocal(to.frame, toWorld(from.frame, u, v));
+  return [a, y, b];
+}
+
+/** Does a straight line from p to q meet a wall or a floor? Passages lead on into other blocks. */
+const blocked = (l: InteriorLayout, p: P, q: P): boolean =>
+  blockedBy(l, p, q) ||
+  (l.links.length > 0 &&
+    outlooks.some(
+      ({ layout: x }) =>
+        x !== l &&
+        x.links.length > 0 &&
+        blockedBy(x, moved(l, x, p), moved(l, x, q)),
+    ));
+
+function blockedBy(l: InteriorLayout, p: P, q: P): boolean {
   const at = (t: number): P => [
     p[0] + (q[0] - p[0]) * t,
     p[1] + (q[1] - p[1]) * t,
@@ -28,11 +45,13 @@ function blocked(l: InteriorLayout, p: P, q: P): boolean {
     const x = at((line - from) / (to - from)),
       s = upright ? x[2] : x[0],
       [a, b] = upright ? [w.a[1], w.b[1]] : [w.a[0], w.b[0]];
-    if (s > Math.min(a, b) && s < Math.max(a, b) && x[1] > w.y0 && x[1] < w.y1)
+    // The floor of a passage may lie a step below the foot of its walls.
+    const foot = w.y0 - 0.11;
+    if (s > Math.min(a, b) && s < Math.max(a, b) && x[1] > foot && x[1] < w.y1)
       return true;
   }
   // The outer wall is whole from floor to floor, also over the doors and where an
-  // opening in a floor reaches it: only a door or a way to a terrace leads through.
+  // opening in a floor reaches it: only a door, a terrace or a passage leads through.
   const { interior: i } = l,
     ways = [
       ...l.doors.map((d) => ({ r: d.vestibule, y: l.ground, h: d.height })),
@@ -41,6 +60,18 @@ function blocked(l: InteriorLayout, p: P, q: P): boolean {
         y: t.base,
         h: l.doors[0]!.height,
       })),
+      // Passages to the next block, as wide as the wall is open there.
+      ...l.links.map(({ side, from, to, floorId }) => {
+        const at = i[side],
+          { base, top } = l.floors.find((f) => f.floorId === floorId)!;
+        return {
+          r: side.startsWith('u')
+            ? { u0: at, u1: at, v0: from, v1: to }
+            : { u0: from, u1: to, v0: at, v1: at },
+          y: base - 0.11,
+          h: top - base,
+        };
+      }),
     ];
   for (const [n, line, a, b] of [
     [0, i.u0, i.v0, i.v1],
@@ -58,13 +89,26 @@ function blocked(l: InteriorLayout, p: P, q: P): boolean {
     )
       return true;
   }
-  // Both faces of a floor: its edge closes the gap over the wall below.
-  for (const { rect: r, top, thickness } of l.slabs)
-    for (const y of [top, top - thickness]) {
-      if (p[1] < y === q[1] < y) continue;
-      const x = at((y - p[1]) / (q[1] - p[1]));
-      if (x[0] > r.u0 && x[0] < r.u1 && x[2] > r.v0 && x[2] < r.v1) return true;
+  // A floor is solid, its edges too: they close the gap over the wall below.
+  for (const { rect: r, top, thickness } of l.slabs) {
+    let from = 0,
+      to = 1;
+    for (const [k, low, high] of [
+      [0, r.u0, r.u1],
+      [1, top - thickness, top],
+      [2, r.v0, r.v1],
+    ] as const) {
+      const way = q[k] - p[k];
+      if (Math.abs(way) < 1e-9) {
+        if (p[k] <= low || p[k] >= high) to = -1;
+        continue;
+      }
+      const [t0, t1] = [(low - p[k]) / way, (high - p[k]) / way];
+      from = Math.max(from, Math.min(t0, t1));
+      to = Math.min(to, Math.max(t0, t1));
     }
+    if (from < to) return true;
+  }
   return false;
 }
 
@@ -239,6 +283,94 @@ describe('what shows from inside a block', () => {
     expect(o.sees(x, up + 1, z)).toBe(true);
     o.look({ x, y: up + 1.6, z });
     expect(o.sees(x, base + 1, z)).toBe(true);
+  });
+
+  test('a passage shows the next block, not the campus outside', () => {
+    const layouts = interiorLayouts(campus);
+    const routes = passageRoutes(layouts);
+    expect(routes.length).toBeGreaterThan(2);
+    for (const { id, points } of routes) {
+      const ends = [points[0]!, points.at(-1)!];
+      const homes = ends.map(([x, y, z]) =>
+        outlooks.find((o) => {
+          o.look({ x, y: y + 1.6, z });
+          return o.inside;
+        }),
+      );
+      expect(homes[0], id).toBeDefined();
+      expect(homes[1], id).toBeDefined();
+      expect(homes[0], id).not.toBe(homes[1]);
+      // Standing anywhere on the way, one is in one of the two blocks, and in the
+      // opening itself both show.
+      let both = 0;
+      for (let i = 1; i < points.length; i += 1)
+        for (let t = 0; t <= 1; t += 0.05) {
+          const [a, b] = [points[i - 1]!, points[i]!];
+          const eye = {
+            x: a[0] + (b[0] - a[0]) * t,
+            y: a[1] + (b[1] - a[1]) * t + 1.6,
+            z: a[2] + (b[2] - a[2]) * t,
+          };
+          let at = 0;
+          for (const [k, o] of homes.entries()) {
+            o!.look(eye);
+            if (!o!.inside) continue;
+            at += 1;
+            if (o!.showsBlock(homes[1 - k]!.layout.buildingId)) both += 1;
+          }
+          expect(at, `${id} ${JSON.stringify(eye)}`).toBeGreaterThan(0);
+        }
+      expect(both, id).toBeGreaterThan(5);
+    }
+  });
+
+  test('whoever a straight line reaches through a passage is seen', () => {
+    const random = rng(11);
+    let clear = 0,
+      hidden = 0;
+    const within = ({ rect: r, y0 }: (typeof outlooks)[0]['spaces'][0]): P => [
+      r.u0 + (r.u1 - r.u0) * random(),
+      y0 + 0.3 + random() * 1.8,
+      r.v0 + (r.v1 - r.v0) * random(),
+    ];
+    for (const o of outlooks)
+      for (const other of outlooks) {
+        const l = o.layout,
+          x = other.layout;
+        const ids = l.links
+          .filter((k) => k.leads.buildingId === x.buildingId)
+          .map((k) => k.id);
+        if (!ids.length) continue;
+        // The passages themselves and the halls next to them.
+        const beside = (all: typeof o.spaces) =>
+          all.filter(
+            (s) =>
+              s.kind === 'corridor' ||
+              ids.some((id) => s.id.startsWith(`${id}:`)),
+          );
+        const [here, there] = [beside(o.spaces), beside(other.spaces)];
+        for (let i = 0; i < 1500; i += 1) {
+          const eye = within(here[Math.floor(random() * here.length)]!),
+            [ex, ez] = toWorld(l.frame, eye[0], eye[2]);
+          o.look({ x: ex, y: eye[1], z: ez });
+          for (let k = 0; k < 20; k += 1) {
+            const to = within(there[Math.floor(random() * there.length)]!);
+            const own = moved(x, l, to);
+            if (Math.abs(own[1] - eye[1]) > 2.5) continue;
+            if (blocked(l, eye, own)) {
+              hidden += 1;
+              continue;
+            }
+            clear += 1;
+            const [tx, tz] = toWorld(x.frame, to[0], to[2]);
+            const why = `${l.buildingId} ${eye.join()} -> ${x.buildingId} ${to.join()}`;
+            expect(o.sees(tx, to[1], tz), why).toBe(true);
+            expect(o.showsBlock(x.buildingId), why).toBe(true);
+          }
+        }
+      }
+    expect(clear).toBeGreaterThan(200);
+    expect(hidden).toBeGreaterThan(200);
   });
 
   test('from outside nothing is left out', () => {

@@ -12,7 +12,7 @@ import type { Cell, SideName } from './rooms-plan';
  * furniture hides nothing, and a gap that leads nowhere known counts as a view out.
  *
  * @example
- * const outlook = new Outlook(layout);
+ * const outlook = new Outlook(layout, [next]); // `next`: blocks that passages lead to
  * outlook.look(camera.position, frustum); // every frame, allocates nothing
  * if (!outlook.outside) campus.visible = false;
  * outlook.outThere(x0, z0, x1, z1); // may a house on this ground show?
@@ -41,6 +41,8 @@ interface Way {
 }
 interface Space {
   id: string;
+  /** Its block; passages lead into the spaces of the next one. */
+  layout: InteriorLayout;
   kind: string;
   rect: Rect;
   y0: number;
@@ -78,16 +80,58 @@ function wayOf(
   };
 }
 
-function spacesOf(layout: InteriorLayout): Space[] {
-  const cells: Cell[] = layout.floors.flatMap((f) => planFloor(layout, f));
-  const spaces = cells.map(({ id, kind, rect, y0, y1 }): Space => ({
+/** Is this place in the space, or not further than `spare` from it? */
+function holds(s: Space, x: number, y: number, z: number, spare: number) {
+  const { origin, u: a, v: b } = s.layout.frame;
+  const dx = x - origin[0],
+    dz = z - origin[1],
+    u = dx * a[0] + dz * a[1],
+    v = dx * b[0] + dz * b[1],
+    r = s.rect;
+  return (
+    u > r.u0 - spare &&
+    u < r.u1 + spare &&
+    v > r.v0 - spare &&
+    v < r.v1 + spare &&
+    y > s.y0 - 0.35 &&
+    y < s.y1 + 0.35
+  );
+}
+
+/** The spaces of all these blocks; ways count through the whole list. */
+function spacesOf(layouts: readonly InteriorLayout[]): Space[] {
+  const plans = layouts.map((layout) => {
+    const cells = layout.floors.flatMap((f) => planFloor(layout, f));
+    return { layout, cells, spaces: plainSpaces(layout, cells) };
+  });
+  const all = plans.flatMap((p) => p.spaces);
+  let first = 0;
+  for (const { layout, cells, spaces } of plans) {
+    connect(layout, cells, spaces, first, all);
+    first += spaces.length;
+  }
+  return all;
+}
+
+const plainSpaces = (layout: InteriorLayout, cells: readonly Cell[]) =>
+  cells.map(({ id, kind, rect, y0, y1 }): Space => ({
     id,
+    layout,
     kind,
     rect,
     y0,
     y1,
     ways: [],
   }));
+
+/** Finds the ways out of every space of a block; its first one is number `first` of `all`. */
+function connect(
+  layout: InteriorLayout,
+  cells: readonly Cell[],
+  spaces: readonly Space[],
+  first: number,
+  all: readonly Space[],
+): void {
   cells.forEach((c, i) => {
     const add = (to: number, r: Rect, y0: number, y1: number, climb = 0) =>
       spaces[i]!.ways.push(wayOf(layout, to, r, y0, y1, climb));
@@ -128,8 +172,23 @@ function spacesOf(layout: InteriorLayout): Space[] {
           )
             return;
           known.push([a, b]);
-          add(j, strip(a, b), g.y0, g.y1);
+          add(first + j, strip(a, b), g.y0, g.y1);
         });
+        // A passage goes on in the next block.
+        const middle = (g.a + g.b) / 2,
+          past = side.at + out * 0.35;
+        const [x, z] = along
+          ? toWorld(layout.frame, middle, past)
+          : toWorld(layout.frame, past, middle);
+        const next = known.length
+          ? -1
+          : all.findIndex(
+              (s) => s.layout !== layout && holds(s, x, g.y0 + 1, z, 0.05),
+            );
+        if (next >= 0) {
+          add(next, strip(g.a, g.b), g.y0, g.y1);
+          continue;
+        }
         // What is left over may lead anywhere.
         let done = g.a;
         for (const [a, b] of [...known, [g.b, g.b] as const].sort(
@@ -150,11 +209,10 @@ function spacesOf(layout: InteriorLayout): Space[] {
           d.rect.v1 < hole.v0
         )
           return;
-        add(j, hole, d.y1, c.y0, -1);
-        spaces[j]!.ways.push(wayOf(layout, i, hole, d.y1, c.y0, 1));
+        add(first + j, hole, d.y1, c.y0, -1);
+        spaces[j]!.ways.push(wayOf(layout, first + i, hole, d.y1, c.y0, 1));
       });
   });
-  return spaces;
 }
 
 export class Outlook {
@@ -162,25 +220,30 @@ export class Outlook {
   outside = true;
   /** The eye is in one of the rooms, halls or passages. */
   inside = false;
+  /** Rooms, halls and passages of this block. */
   readonly spaces: readonly Space[];
+  /** The same and those of the blocks that passages lead to. */
+  private readonly all: readonly Space[];
   private readonly seen: Uint8Array;
   private readonly onWay: Uint8Array;
   /** Directions in which the outside shows: middle and half width, in turn. */
   private readonly out = new Float64Array(VIEWS * 2);
   private outs = 0;
   private readonly origin: readonly [number, number];
-  private readonly u: readonly [number, number];
-  private readonly v: readonly [number, number];
   /** No corner of a room is further from the origin than this (m). */
   private readonly reach: number;
   private x = 0;
   private z = 0;
   private view: Frustum | undefined;
 
-  constructor(readonly layout: InteriorLayout) {
-    this.spaces = spacesOf(layout);
-    this.seen = new Uint8Array(this.spaces.length);
-    this.onWay = new Uint8Array(this.spaces.length);
+  constructor(
+    readonly layout: InteriorLayout,
+    beside: readonly InteriorLayout[] = [],
+  ) {
+    this.all = spacesOf([layout, ...beside]);
+    this.spaces = this.all.filter((s) => s.layout === layout);
+    this.seen = new Uint8Array(this.all.length);
+    this.onWay = new Uint8Array(this.all.length);
     this.reach =
       1 +
       Math.max(
@@ -191,23 +254,7 @@ export class Outlook {
           Math.hypot(r.u1, r.v1),
         ]),
       );
-    ({ origin: this.origin, u: this.u, v: this.v } = layout.frame);
-  }
-
-  private holds(s: Space, x: number, y: number, z: number, spare: number) {
-    const dx = x - this.origin[0],
-      dz = z - this.origin[1],
-      u = dx * this.u[0] + dz * this.u[1],
-      v = dx * this.v[0] + dz * this.v[1],
-      r = s.rect;
-    return (
-      u > r.u0 - spare &&
-      u < r.u1 + spare &&
-      v > r.v0 - spare &&
-      v < r.v1 + spare &&
-      y > s.y0 - 0.35 &&
-      y < s.y1 + 0.35
-    );
+    this.origin = layout.frame.origin;
   }
 
   /** Can the eye be in this block at all? A quick question before `look`. */
@@ -225,7 +272,7 @@ export class Outlook {
     this.z = eye.z;
     this.view = view;
     for (let i = 0; i < this.spaces.length; i += 1)
-      if (this.holds(this.spaces[i]!, eye.x, eye.y, eye.z, 0.16)) {
+      if (holds(this.spaces[i]!, eye.x, eye.y, eye.z, 0.16)) {
         this.inside = true;
         this.follow(i, 0, ROUND, 0);
       }
@@ -236,14 +283,22 @@ export class Outlook {
   sees(x: number, y: number, z: number, spare = 0.6): boolean {
     if (!this.inside) return true;
     let known = false;
-    for (let i = 0; i < this.spaces.length; i += 1)
-      if (this.holds(this.spaces[i]!, x, y, z, spare)) {
+    for (let i = 0; i < this.all.length; i += 1)
+      if (holds(this.all[i]!, x, y, z, spare)) {
         if (this.seen[i]) return true;
         known = true;
       }
     // On the stairs or between the rooms: only the view out as a whole counts.
     if (!known)
       return this.outside && this.outThere(x - 1.5, z - 1.5, x + 1.5, z + 1.5);
+    return false;
+  }
+
+  /** Can a room of this other block show through a passage? */
+  showsBlock(buildingId: string): boolean {
+    for (let i = this.spaces.length; i < this.all.length; i += 1)
+      if (this.seen[i] && this.all[i]!.layout.buildingId === buildingId)
+        return true;
     return false;
   }
 
@@ -294,7 +349,7 @@ export class Outlook {
   private follow(index: number, mid: number, half: number, climb: number) {
     this.seen[index] = 1;
     this.onWay[index] = 1;
-    const { ways } = this.spaces[index]!;
+    const { ways } = this.all[index]!;
     for (let k = 0; k < ways.length; k += 1) {
       const w = ways[k]!;
       if (w.to >= 0 && this.onWay[w.to]) continue;
@@ -368,4 +423,16 @@ export class Outlook {
     }
     return inside;
   }
+}
+
+/** One for every block; each knows the blocks that can be reached through passages. */
+export function outlooksOf(layouts: readonly InteriorLayout[]): Outlook[] {
+  return layouts.map((l) => {
+    const joined = new Set([l]);
+    for (const from of joined)
+      for (const { leads } of from.links)
+        joined.add(layouts.find((x) => x.buildingId === leads.buildingId)!);
+    joined.delete(l);
+    return new Outlook(l, [...joined]);
+  });
 }

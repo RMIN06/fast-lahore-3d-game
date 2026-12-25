@@ -67,8 +67,8 @@ import {
  * model.pieces.filter((p) => p.part === 'core'); // hall, corridors, stairs
  */
 
-/** core = hall, corridors, entrance, open rooms; rooms = behind doors; upper = only seen from inside. */
-export type Part = 'core' | 'rooms' | 'upper';
+/** core = hall, corridors, entrance, open rooms; rooms = behind doors; upper = only seen from inside; link = passages. */
+export type Part = 'core' | 'rooms' | 'upper' | 'link';
 export interface Piece {
   part: Part;
   material: string;
@@ -346,6 +346,7 @@ export function buildFloor(
   if (b.stairs) stairsOf(b);
   railingsOf(b);
   cornerSign(b);
+  linksOf(b);
   return b.finish();
 }
 
@@ -1838,6 +1839,98 @@ function cornerSign(b: Builder): void {
       BLACK,
       light,
     );
+  }
+}
+
+/** Passages to other blocks: the low steps in them and a sign under each lintel. */
+function linksOf(b: Builder): void {
+  for (const l of b.layout.links) {
+    if (l.floorId !== b.floor.floorId) continue;
+    const { side, way, from, to } = l,
+      line = way ? way[FACING[side]] : b.layout.interior[side],
+      middle = (from + to) / 2;
+    const cell = b.cells.find((c) => {
+      const s = c.sides[side];
+      return (
+        (c.kind === 'corridor' || c.kind === 'hall') &&
+        Math.abs(s.at - line) < 0.12 &&
+        s.from < middle &&
+        s.to > middle
+      );
+    });
+    const place = b.sheet.places.get(`link:${l.words}`);
+    if (cell && place) {
+      const board = new Board(cell, cell.sides[side]),
+        light = b.lights.get(cell)!,
+        [w, t] = SIGN_SIZE.link,
+        h = PORTAL_TOP - 0.03 - t / 2;
+      board.box(
+        b.mesh('core', 'trim'),
+        middle - w / 2 - 0.02,
+        middle + w / 2 + 0.02,
+        h - t / 2 - 0.02,
+        PORTAL_TOP,
+        -0.06,
+        -0.02,
+        BLACK,
+        light,
+      );
+      board.sign2(
+        b.mesh('core', 'sign'),
+        middle,
+        h,
+        SIGN_SIZE.link,
+        place,
+        light,
+        0,
+        -0.015,
+      );
+    }
+    // A low step at both ends: stone, with a dark edge.
+    const legs = l.legs ?? [],
+      { mouth } = l;
+    if (!legs.length || !mouth) continue;
+    const step = (
+      i: number,
+      name: SideName,
+      a: number,
+      z: number,
+      h: number,
+    ) => {
+      if (Math.abs(h) < 0.01) return;
+      const c = b.cells.find((x) => x.id === `${l.id}:leg${i}`)!,
+        light = b.lights.get(c)!,
+        trim = b.mesh('link', 'trim'),
+        board = new Board(c, c.sides[name]);
+      // `h` is the floor outside this end: higher shows a face to the passage, lower to the outside.
+      const deep = h > 0 ? 0.02 : 0.3,
+        lip = h > 0 ? [-0.025, 0.024] : [-0.004, 0.045],
+        top = Math.max(h, 0.003);
+      board.box(
+        trim,
+        a + 0.1,
+        z - 0.1,
+        Math.min(h, 0),
+        top,
+        0,
+        deep,
+        STONE,
+        light,
+      );
+      board.box(
+        trim,
+        a + 0.1,
+        z - 0.1,
+        top - 0.025,
+        top + 0.004,
+        lip[0]!,
+        lip[1]!,
+        NOSING,
+        light,
+      );
+    };
+    step(0, FACING[side], from, to, -legs[0]!.rise);
+    step(legs.length - 1, mouth.side, mouth.from, mouth.to, l.up ?? 0);
   }
 }
 

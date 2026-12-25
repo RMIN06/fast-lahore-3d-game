@@ -131,3 +131,31 @@ test('somebody may be inside before the block is prepared', async () => {
   undo();
   expect(mesh.material).toBe(own);
 });
+
+test('a passage through the wing takes the walls away that cross it, on its floor only', () => {
+  const across = box(1.9, 0.3, 17, 3),
+    beside = box(0.3, 9, 19.8, 5),
+    above = box(5, 0.3, 17, 3).translate(0, 4, 0);
+  const mesh = new Mesh(mergeGeometries([across, beside, above]), own);
+  const undo = openShell(new Group().add(mesh), {
+    ...shape,
+    passages: [
+      {
+        frame: shape.layout.frame,
+        rect: { u0: 16, u1: 18, v0: 1, v1: 9 },
+        y0: -0.2,
+        y1: 3.5,
+      },
+    ],
+  });
+  const at = mesh.geometry.getAttribute('position');
+  const [first] = mesh.geometry.groups,
+    { array } = mesh.geometry.index!;
+  const left = new Set(
+    [...array.slice(first!.start, first!.start + first!.count)].map((i) =>
+      at.getX(i) > 19.5 ? 'beside' : at.getY(i) > 3.6 ? 'above' : 'across',
+    ),
+  );
+  expect([...left].sort()).toEqual(['above', 'beside']);
+  undo();
+});

@@ -3,6 +3,7 @@ import { hasDoorLeaf } from '../systems/interior';
 import type {
   FloorLayout,
   InteriorLayout,
+  LinkLeg,
   Rect,
   RoomLayout,
 } from '../systems/interior';
@@ -65,7 +66,8 @@ export interface Side {
   /** Windows follow the regular pattern of `windowCentres` (used for sun patches). */
   regular: boolean;
 }
-export type Zone = 'core' | 'rooms';
+/** `link`: a passage to another block, which is seen from there without the rest. */
+export type Zone = 'core' | 'rooms' | 'link';
 export interface Cell {
   id: string;
   kind: string;
@@ -231,7 +233,12 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
     kind: string,
     area: Rect,
     zone: Zone,
-    extra: { room?: RoomLayout; box?: Rect },
+    extra: {
+      room?: RoomLayout;
+      box?: Rect;
+      rise?: number;
+      windows?: LinkLeg['windows'];
+    },
   ): Cell => {
     // A hall with columns has its lamps between the beams, the open room its own rows.
     const hallLights =
@@ -245,7 +252,9 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
     const own = cellStyleOf(layout.buildingId, kind),
       style = hallLights ? { ...own, light: hallLights } : own;
     const below = floor.level < 0;
-    const window = ROOM_STYLES.windows[below ? 'none' : style.window]!;
+    const row = extra.windows;
+    const window =
+      ROOM_STYLES.windows[below ? 'none' : (row?.style ?? style.window)]!;
     const doorSide = extra.room && doorSideOf(extra.room);
     const sides = {} as Record<SideName, Side>;
     for (const name of SIDES) {
@@ -320,6 +329,19 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
     // Windows on outside walls.
     for (const name of SIDES) {
       const s = sides[name];
+      if (row?.side === name) {
+        s.exterior = true;
+        s.openings.push(
+          ...spread(
+            row.from,
+            row.to,
+            windowCentres(row.to - row.from, 0, window),
+            window,
+            windowWidth(row.to - row.from, 0, window),
+          ),
+        );
+        continue;
+      }
       if (!s.exterior || s.open || window.width <= 0 || kind === 'vestibule')
         continue;
       const L = s.to - s.from,
@@ -388,8 +410,8 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
       level: floor.level,
       rect,
       box: extra.box ?? rect,
-      y0: floor.base,
-      y1: floor.base + style.height,
+      y0: floor.base + (extra.rise ?? 0),
+      y1: floor.base + (extra.rise ?? 0) + style.height,
       sides,
       floorHoles: [],
       ceilingHoles: [],
@@ -488,6 +510,17 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
   floor.ways?.forEach((rect, i) =>
     add(`${floor.floorId}:way${i}`, 'corridor', rect, 'core', {}),
   );
+  // Passages to other blocks: between the rooms, then between the two walls.
+  for (const l of layout.links) {
+    if (l.floorId !== floor.floorId) continue;
+    if (l.way) add(`${l.id}:way`, 'corridor', l.way, 'link', {});
+    l.legs?.forEach(({ rect, rise, windows }, i) =>
+      add(`${l.id}:leg${i}`, 'corridor', rect, 'link', {
+        rise,
+        ...(windows ? { windows } : {}),
+      }),
+    );
+  }
   if (floor.level === 0)
     for (const door of layout.doors) {
       const c = add(

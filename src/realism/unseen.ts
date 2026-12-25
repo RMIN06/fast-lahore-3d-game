@@ -9,6 +9,8 @@ import type {
 } from 'three';
 import type { Outlook } from './outlook';
 
+const ROOMS = 'interior:';
+
 /** Can the campus outside show in this picture? Written while it is drawn, read by Interiors. */
 export const outsideShows = { now: true };
 
@@ -102,7 +104,7 @@ export function leaveOutUnseen(
     }
     if (!own) return;
     outsideShows.now = own.outside;
-    const room = `interior:${own.layout.buildingId}`;
+    const room = `${ROOMS}${own.layout.buildingId}`;
     for (let i = 0; i < scene.children.length; i += 1) {
       const top = scene.children[i]!;
       if (top.name === 'npcs')
@@ -117,8 +119,14 @@ export function leaveOutUnseen(
         else hide(top);
       } else if (own.outside) continue;
       else if (top.name === 'interiors')
-        for (let k = 0; k < top.children.length; k += 1)
-          if (top.children[k]!.name !== room) hide(top.children[k]!);
+        for (let k = 0; k < top.children.length; k += 1) {
+          const one = top.children[k]!;
+          if (
+            one.name !== room &&
+            !own.showsBlock(one.name.slice(ROOMS.length))
+          )
+            hide(one);
+        }
     }
   };
   // Comes right after the collecting, in the same call of `render`.

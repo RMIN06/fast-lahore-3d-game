@@ -463,6 +463,7 @@
 
 - **A good shot has to pay** (after the play test). The ball leaves the bat harder, the grass slows it more, a fast ball cannot be stopped at full stretch, a man at full run needs a moment to turn and throw, and the deep man no longer stands straight behind the bowler. No run is given that was not run. A perfect shot along the ground on normal: straight about 1, into a gap 2 to 3, at a man 0.
 - **Levels were set with robots** (40 matches of five overs each). Runs an over on normal: a beginner 5, good timing without aim 5, good timing into the gaps 12; on hard 4, 5 and 9 to 10. The two-over targets are 14 to 20 to chase, and 11 to 15, 18 to 23 or 21 to 27 to defend.
+
 ## M17 controls of the small games — 2026-12-25
 
 - **What you see is where it goes.** Penalties and the rally games draw a ring where the ball will go. In penalties the ball flies exactly there: height counts, and more than three quarters of the power lifts the ball, over the bar if you aim high. In badminton and table tennis a well timed stroke lands at the ring, a badly timed one beside it.
@@ -487,6 +488,14 @@
 - **Lockers, service window, carved door and mat are data** (`lockers`, `receptions`, `carvedDoors` in `data/details/interiors.json`). Lockers are drawn with the wall, so they cost no draw call, and have one box in the player physics.
 - **Block D has a simple open atrium** through two floors with wooden rails and a skylight, not the eight-sided one with a lattice; the stairs stay straight.
 
+## M17 passages between the blocks — 2026-12-25
+
+- **A passage is one entry in the data** (`links` of a building). It only names the two floors and the signs; `src/systems/links.ts` works out from both layouts where the corridors meet, and the block with the entry builds the piece between the walls. A passage that would lead nowhere or need stairs stops the loading with a plain error.
+- **30 cm between the floors are two steps of 15 cm.** People and the player take a step without a jump, and the walking map joins both floors.
+- **The other block is drawn only when a straight line leads through every opening** (`src/realism/rooms-links.ts`), and then only the one floor behind the passage. So the draw calls of two blocks do not add up in the corridors and rooms.
+- **The Seminar Hall keeps its 130 places.** The passage on the second floor takes 2.4 m from that side, so the shares of the office, the hall, CS-13 and CS-14 changed.
+- **A passage may turn a corner** (`bend`): from the end of a corridor beside the outside wall to the wall of the other block. The one from the block signed B to Block C lies inside the outline of the wing that is already in the outside model, so no wall outside has to change.
+
 ## M17 F Block inside — 2026-12-25
 
 - **The book shop is a `back` room of the cafe floor** (kind `shop`, `doorAt` = place of its door along the front). Washrooms and kitchen moved up so that it stands in the far corner beside the kitchen, as in the owner's video. The photocopy task, clue, box, cat and suspect use its counter. The area `book-photocopy` outside stays until the shops outside are rebuilt.
@@ -497,7 +506,7 @@
 
 ## M17 the campus halves joined — 2026-12-25
 
-- **What walls hide is not drawn** (`src/realism/outlook.ts`, `src/realism/unseen.ts`). Window panes are painted, so from inside a block the campus outside only shows through an entrance. Sight goes from cell to cell through doorways, glass fronts and floor openings; without a view out the campus and the other blocks are left out of the picture, and so are people in rooms that cannot be seen. Everything still throws its shadow, which keeps the sun out of the rooms. The rule is always on the safe side: doors count as open, and a gap that leads nowhere known counts as a view out. **A new opening to the outside must be an entrance or a gap in the walls of the layout, and a window with a real view needs a change there.**
+- **What walls hide is not drawn** (`src/realism/outlook.ts`, `src/realism/unseen.ts`). Window panes are painted, so from inside a block the campus outside only shows through an entrance. Sight goes from cell to cell through doorways, glass fronts and floor openings; without a view out the campus and the other blocks are left out of the picture, and so are people in rooms that cannot be seen. Everything still throws its shadow, which keeps the sun out of the rooms. The rule is always on the safe side: doors count as open, and a gap that leads nowhere known counts as a view out. **A passage between two blocks is a way into the next block, not a view out** (`outlooksOf`): sight goes on through its rooms, and the other block is left out only when none of them can be seen. **A new opening to the outside must be an entrance or a gap in the walls of the layout, and a window with a real view needs a change there.**
 - **With an entrance in sight, only what lies behind its opening is drawn** (`Outlook.outThere`): parts of the campus and people outside are left out when no direction through the opening reaches them. Of parked vehicles each one is asked, because all car parks share a mesh; plants stay as they are.
 - **The way between the corner rooms of Block D is as far along the wall as the Highway door** (Old Auditorium 10.5 m deep, Electrical Engineering 8.7 m; both sizes are guesses). A window at the end of a corridor gives way to a door there.
 

@@ -164,11 +164,13 @@ Items 1, 2 and 28–30 are now answered by imagery: orientation is a 180° rotat
 ## Cricket match — 2026-12-25
 
 79. **House rules and field of the cricket ground.** The three fields (`cricket.fields` in `data/details/sports.json`, `"confidence": "placeholder"`), five fielders with a keeper, five wickets and one run for the near fence are invented. How do students really play here: how many a side, and what does the fence count?
+
 ## CBD, library and glass doors — 25 December 2026
 
 79. **Steps between the CBD and the Highway.** Three steps are the owner's word; their width, height (13 cm) and the 4 m slope behind them are guesses (`data/details/courtyard.json`, `highwaySteps`). In reality the road lies higher than the gardens; in the game the ground is flat, so the path falls back to the road. How high is the road above the courtyard?
 80. **Library entrance.** "A little to the left of the window, under the stairs" (owner). The wall, the size of the porch and its single curved stair are placeholders (`data/campus.json` E `main`, `data/details/blocks.json` E `portico`). Does this stair lead up to the first floor of the library, and is the door in the middle?
 81. **Glass main doors.** Glass double doors with long horizontal handles are the owner's word ("mostly"). All entrances of the blocks signed A to E have them; a photo of the block signed A shows something brown. Which entrances have wooden doors? In reality one pushes them; in the game they open by themselves.
+
 ## Block signed B inside — 2026-12-25
 
 79. **Rooms of the block signed B.** The Student Centre is at the badminton end on the courtyard side, the other labs follow the student map, and the plates LAB-05 (left) and LAB-03 (right) at the badminton door follow the owner's video. The map has a lab 5 in the basement of Block D too, so both exist in the game. Guessed: widths, the Admin Office behind the reception, CS LAB-1 in the corridor instead of its closed wing.
@@ -178,6 +180,12 @@ Items 1, 2 and 28–30 are now answered by imagery: orientation is a 180° rotat
 80. **Which door the new rooms have.** Known: the Seminar Hall (130 people, benches) comes after a teacher's office on the left upstairs in C; the old auditorium with wooden chairs is on the left before the Highway exit of D; the carved door leads to the auditorium of C; signs name an Executive Center (2nd floor) and the Electrical Engineering department in D. Guessed: the exact doors, widths, furniture and wall colours of all of them, and that the wood-panelled faculty offices are on the 2nd floor of D.
 81. **Washrooms of C and D.** One was seen at the end of the upper corridor of C. The split into two rooms, and those in the basement of D, are guesses.
 82. **Halls of C and D.** The wall of the academic office window in C, the length and place of the lockers in D, the posters (invented pictures) and the shape of the railed opening and its skylight in D (really eight-sided with a lattice) are guesses.
+
+## Passages between the blocks — 2026-12-25
+
+83. **Where one crosses from Block C to Block D.** Known (owner and video): from the corridor of C over a low step into D, upstairs and in the basement. Guessed: the place along the corridor (it follows from where the corridor of D ends in the model), the width, two low steps of 15 cm instead of one, the sign boards, and that the second floor is joined as well. On the ground floor there is no passage in the game. CS-6, CS-7 and the washrooms on the first floor of C, and the rooms on the left of the second floor, became a little narrower for it.
+84. **The white passage from the block signed B to Block C.** Known (owner and videos): it starts at the offices upstairs, is plain white with a row of pointed windows on the left, and goes up about eleven steps with wooden rails to the upper corridor of C. In the game it leaves the end of the office corridor, runs beside the courtyard and enters the hall of C on the first floor over two low steps, because the first floors of both blocks have nearly the same height here. Its course, width, number of windows and the missing stairs are guesses. Which floor of C does it reach really, the first or the second?
+
 ## Ground and gym — 2026-12-25
 
 78. **Around the cricket ground.** The real pitch is about 14 m long; a match needs 20 m between the wickets, so the bowler's stumps stand on worn ground 6.4 m behind its north-east end. The place of the volleyball net inside the ground is a guess (`cricket.volleyball` in `data/details/south.json`).

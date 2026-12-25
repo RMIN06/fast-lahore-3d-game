@@ -571,8 +571,12 @@ describe('generated interiors (all blocks)', () => {
       if (prism.kind !== 'prism') throw new Error('expected a prism');
       // Heights of the facade panels right at the door.
       const { vertices, indices } = prismSides(prism);
-      expect(prism.openings).toHaveLength(
+      // Terraces and passages to other blocks are cut higher up in the same outline.
+      expect(prism.openings!.length).toBeGreaterThanOrEqual(
         layout.doors.length + layout.terraces.length,
+      );
+      expect(prism.openings!.slice(0, layout.doors.length)).toMatchObject(
+        layout.doors.map(({ edge, width }) => ({ edge, width })),
       );
       for (const door of layout.doors) {
         const [x, z] = door.position;

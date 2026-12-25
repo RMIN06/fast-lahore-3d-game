@@ -31,9 +31,11 @@ import {
   halls,
   seesHall,
   setHallSeen,
+  setThrough,
 } from '../realism/rooms-doors';
+import { linkViews, roomGates, seesFar } from '../realism/rooms-links';
 import { BlockView } from '../realism/rooms-view';
-import { Outlook } from '../realism/outlook';
+import { outlooksOf } from '../realism/outlook';
 import { leaveOutUnseen, outsideShows } from '../realism/unseen';
 import { setRoom } from '../realism/plants-material';
 import { leafCut } from '../realism/leaves-out';
@@ -57,6 +59,8 @@ const RoomCamera = import.meta.env.DEV
 
 const LOAD_DISTANCE = 40;
 const UNLOAD_DISTANCE = 70;
+/** The floor behind a passage is built when the player comes this close to it (m). */
+const LINK_DISTANCE = 16;
 const CONFIDENCE: Record<Confidence, string> = {
   measured: '#7fd6ab',
   traced: '#82bbec',
@@ -249,6 +253,14 @@ export function Interiors() {
       doors: new Map(layouts.map((l) => [l.buildingId, hallDoors(l)])),
       view: new Frustum(),
       lens: new Matrix4(),
+      // Passages, the rooms' doorways and the "block:floor" each one shows.
+      links: linkViews(layouts).map((link) => ({
+        link,
+        gates: roomGates(
+          layouts.find((l) => l.buildingId === link.buildingId)!,
+        ),
+        shows: [`${link.far.buildingId}:${link.far.floorId}`],
+      })),
     }),
     [layouts],
   );
@@ -263,13 +275,7 @@ export function Interiors() {
 
   useEffect(() => () => doorways.dispose(), [doorways]);
   useEffect(
-    () =>
-      leaveOutUnseen(
-        gl,
-        scene,
-        camera,
-        layouts.map((l) => new Outlook(l)),
-      ),
+    () => leaveOutUnseen(gl, scene, camera, outlooksOf(layouts)),
     [gl, scene, camera, layouts],
   );
   // Blocks close to the player are in memory, others are freed.
@@ -342,12 +348,34 @@ export function Interiors() {
         camera.matrixWorldInverse,
       ),
     );
+    const isIn = (l: InteriorLayout) =>
+      insideInterior(l, [eye.x, eye.z]) &&
+      eye.y > l.floors[0]!.base &&
+      eye.y < l.floors.at(-1)!.top + 4;
+    // The block next door, seen through a passage.
+    let next: (typeof sight.links)[number] | undefined,
+      whole = false,
+      throughTo: string | undefined;
+    for (const link of sight.links) {
+      const { buildingId, far, ball } = link.link,
+        l = views.get(buildingId)?.layout;
+      if (!l || !views.has(far.buildingId) || !isIn(l)) continue;
+      const away = Math.hypot(eye.x - ball.center.x, eye.z - ball.center.z);
+      if (away < LINK_DISTANCE && Math.abs(eye.y - ball.center.y) < 2)
+        views.get(far.buildingId)!.prepare(far.floorId);
+      const much = seesFar(link.link, l, link.gates, eye);
+      if (!much || (next && whole)) continue;
+      throughTo = far.buildingId;
+      if (away > 2 && !sight.view.intersectsSphere(ball)) continue;
+      next = link;
+      whole = much > 1;
+    }
+    setThrough(whole ? next?.shows : undefined);
+    if (useWorldStore.getState().throughTo !== throughTo)
+      useWorldStore.setState({ throughTo });
     for (const view of views.values()) {
       const l = view.layout;
-      const inside =
-        insideInterior(l, [eye.x, eye.z]) &&
-        eye.y > l.floors[0]!.base &&
-        eye.y < l.floors.at(-1)!.top + 4;
+      const inside = isIn(l);
       indoors ||= inside;
       let near = inside ? -1 : Infinity;
       for (const { position: p } of l.doors)
@@ -362,13 +390,17 @@ export function Interiors() {
       }
       if (inside || terrace) upstairs = l.buildingId;
       if (!inside) toDoor = Math.min(toDoor, near);
-      view.update(eye, inside || Boolean(terrace));
+      const through =
+        next?.link.far.buildingId === l.buildingId
+          ? { floorId: next.link.far.floorId, whole }
+          : undefined;
+      view.update(eye, inside || Boolean(terrace), through);
       const seen =
         inside ||
         Boolean(terrace) ||
         (outsideShows.now &&
           seesHall(sight.doors.get(l.buildingId)!, eye, sight.view));
-      view.group.visible = seen;
+      view.group.visible = seen || Boolean(through);
       setHallSeen(
         l.buildingId,
         seen,
@@ -413,6 +445,9 @@ export function Interiors() {
       const distance = Math.min(
         ...layout.doors.map((d) =>
           Math.hypot(x - d.position[0], z - d.position[1]),
+        ),
+        ...layout.links.map((d) =>
+          Math.hypot(x - d.position[0], z - d.position[2]),
         ),
       );
       if (inside || distance < LOAD_DISTANCE) current.add(layout.buildingId);

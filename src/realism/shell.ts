@@ -7,7 +7,8 @@ import type { InteriorLayout, Rect } from '../systems/interior';
 // A block seen from inside: its own walls and roof must not stand in the view, but
 // what is built onto it outside (porches, arcades, winding stairs) belongs to the
 // view through the doors and windows, and must not jump up when one steps out. So do
-// terraces in the facade and wings without rooms of their own.
+// terraces in the facade and wings without rooms of their own, except where a passage to
+// another block runs through.
 
 type Point = readonly [number, number];
 
@@ -29,6 +30,51 @@ const OUT = 0.35,
 export interface Shape {
   layout: Pick<InteriorLayout, 'frame' | 'interior' | 'doors' | 'terraces'>;
   outline: readonly Point[];
+  /** Pieces of passages from or to this block; nothing of the shell may stand in them. */
+  passages?: readonly Passage[];
+}
+export interface Passage {
+  frame: InteriorLayout['frame'];
+  rect: Rect;
+  y0: number;
+  y1: number;
+}
+
+/** The pieces of all passages that touch a block. */
+export const passagesOf = (
+  layouts: readonly InteriorLayout[],
+  buildingId: string,
+): Passage[] =>
+  layouts.flatMap(({ frame, floors, links, buildingId: owner }) =>
+    links
+      .filter((l) => [owner, l.leads.buildingId].includes(buildingId))
+      .flatMap((l) => {
+        const { base, top } = floors.find((f) => f.floorId === l.floorId)!;
+        return (l.legs ?? []).map(({ rect }) => ({
+          frame,
+          rect,
+          y0: base - 0.2,
+          y1: top,
+        }));
+      }),
+  );
+
+const lowest = (a: number, b: number, c: number) => Math.min(a, b, c),
+  highest = (a: number, b: number, c: number) => Math.max(a, b, c);
+
+/** Does a triangle reach into a passage? Exact for walls along it, which is all there is. */
+function blocks({ frame, rect, y0, y1 }: Passage, t: readonly Vector3[]) {
+  const [a, b, c] = t as [Vector3, Vector3, Vector3];
+  if (highest(a.y, b.y, c.y) < y0 || lowest(a.y, b.y, c.y) > y1) return false;
+  const [au, av] = toLocal(frame, [a.x, a.z]),
+    [bu, bv] = toLocal(frame, [b.x, b.z]),
+    [cu, cv] = toLocal(frame, [c.x, c.z]);
+  return (
+    highest(au, bu, cu) > rect.u0 - 0.05 &&
+    lowest(au, bu, cu) < rect.u1 + 0.05 &&
+    highest(av, bv, cv) > rect.v0 - 0.05 &&
+    lowest(av, bv, cv) < rect.v1 + 0.05
+  );
 }
 
 const outsideRect = ({ u0, u1, v0, v1 }: Rect, u: number, v: number) => {
@@ -60,7 +106,10 @@ export function outsideBy(outline: readonly Point[], x: number, z: number) {
  * Puts the triangles that stand outside first and the others behind them, as two
  * groups (used only with two materials). Returns how many corners stand outside.
  */
-export function splitShell(mesh: Mesh, { layout, outline }: Shape): number {
+export function splitShell(
+  mesh: Mesh,
+  { layout, outline, passages = [] }: Shape,
+): number {
   const geometry = mesh.geometry as BufferGeometry;
   const done = geometry.userData.outside as number | undefined;
   if (done !== undefined) return done;
@@ -90,6 +139,7 @@ export function splitShell(mesh: Mesh, { layout, outline }: Shape): number {
     const old = index.array.slice(),
       { length } = old;
     let behind = length;
+    const corners = [new Vector3(), new Vector3(), new Vector3()];
     // From both ends: what stands outside to the front, the rest to the back.
     for (let i = 0; i < length; i += 3) {
       const a = old[i]!,
@@ -103,7 +153,15 @@ export function splitShell(mesh: Mesh, { layout, outline }: Shape): number {
         terrace[a]! > 0 &&
         terrace[a] === terrace[b] &&
         terrace[a] === terrace[c];
-      const outside = builtOn || wing || open;
+      let outside = builtOn || wing || open;
+      if (outside && passages.length) {
+        [a, b, c].forEach((i, k) =>
+          corners[k]!.fromBufferAttribute(position, i).applyMatrix4(
+            mesh.matrixWorld,
+          ),
+        );
+        outside = !passages.some((p) => blocks(p, corners));
+      }
       const to = outside ? count : (behind -= 3);
       if (outside) count += 3;
       index.array[to] = a;

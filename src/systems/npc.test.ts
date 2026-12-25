@@ -5,6 +5,7 @@ import type { NavMesh } from 'recast-navigation';
 import campusJson from '../../data/campus.json';
 import groundJson from '../../data/details/ground.json';
 import navMeta from '../../public/navmesh/campus.json';
+import { passageRoutes } from '../dev/passage-route';
 import { loadCampus } from '../world/campus-loader';
 import { campusPhysics, interiorLayouts } from '../world/interiors';
 import { groundTypeAt, PLANTED, SOFT } from '../world/ground-map';
@@ -68,6 +69,33 @@ test('navmesh reaches every room on every floor and the Masjid from Gate-5', () 
   });
   crowd.destroy();
   expect(unreachable).toEqual([]);
+});
+
+test('people take the passages between the blocks, both ways', () => {
+  const { query, crowd } = createNpcSim(navMesh, campus);
+  const he = { halfExtents: { x: 1, y: 0.6, z: 1 } };
+  const routes = passageRoutes(info.layouts);
+  expect(routes.length).toBeGreaterThan(2);
+  for (const { id, points } of routes)
+    for (const way of [points, [...points].reverse()]) {
+      const [a, b] = [way[0]!, way.at(-1)!].map(([x, y, z]) => ({ x, y, z }));
+      const { success, path } = query.computePath(a!, b!, he);
+      expect(success, id).toBe(true);
+      const last = path.at(-1)!;
+      expect(Math.hypot(last.x - b!.x, last.z - b!.z), id).toBeLessThan(0.5);
+      // Straight through, not down the stairs and around outside.
+      const length = (line: { x: number; y: number; z: number }[]) =>
+        line
+          .slice(1)
+          .reduce(
+            (sum, p, i) => sum + Math.hypot(p.x - line[i]!.x, p.z - line[i]!.z),
+            0,
+          );
+      expect(length(path), id).toBeLessThan(
+        length(way.map(([x, y, z]) => ({ x, y, z }))) + 1,
+      );
+    }
+  crowd.destroy();
 });
 
 test('people walk in and out through every door of the blocks signed A and D', () => {

@@ -868,6 +868,8 @@ export class FurnitureField {
     view: Viewpoint,
     indoors: boolean,
     below = false,
+    /** Seen through a passage: only what stands in the corridor and right behind it. */
+    beyond = false,
   ): void {
     const scope = this.scopes.get(key);
     if (!scope) return;
@@ -906,7 +908,7 @@ export class FurnitureField {
       } else if (item.spaceId) {
         // Another room: seen only through its doorway.
         const door = this.doors.get(item.spaceId);
-        const reach = view.spaceId ? DOOR / 2 : DOOR;
+        const reach = view.spaceId || beyond ? DOOR / 2 : DOOR;
         if (!door || Math.hypot(door.x - view.x, door.z - view.z) > reach)
           continue;
         near = Math.min(near, 5);
@@ -928,9 +930,13 @@ export class FurnitureField {
   }
 
   /** Call every frame; does nothing until the viewer has moved half a metre or changed room. */
-  update(view: Viewpoint, nearby: readonly string[]): void {
+  update(
+    view: Viewpoint,
+    nearby: readonly string[],
+    through: readonly string[] = [],
+  ): void {
     const key = view.buildingId
-      ? `${view.buildingId}:${view.floorId}:${view.spaceId ?? ''}:${view.below ?? ''}`
+      ? `${view.buildingId}:${view.floorId}:${view.spaceId ?? ''}:${view.below ?? ''}:${through[0] ?? ''}`
       : nearby.join();
     const { last } = this;
     if (
@@ -952,6 +958,7 @@ export class FurnitureField {
     if (view.buildingId) {
       this.scan(`${view.buildingId}:${view.floorId}`, view, true);
       if (view.below) this.scan(view.below, view, true, true);
+      for (const scope of through) this.scan(scope, view, true, false, true);
     } else {
       for (const scope of nearby) this.scan(scope, view, false);
       this.scan(OUTDOOR, view, false);
@@ -1339,10 +1346,11 @@ export class DoorField {
     view: Viewpoint,
     nearby: readonly string[],
     openOf: (id: string) => number,
+    through: readonly string[] = [],
   ): void {
     const { last, shown } = this;
     const key = view.buildingId
-      ? `${view.buildingId}:${view.floorId}`
+      ? `${view.buildingId}:${view.floorId}:${through[0] ?? ''}`
       : nearby.join();
     let dirty = false;
     if (
@@ -1353,7 +1361,9 @@ export class DoorField {
       shown.length = 0;
       for (const d of this.doors) {
         const here = view.buildingId
-          ? d.buildingId === view.buildingId && d.floorId === view.floorId
+          ? (d.buildingId === view.buildingId && d.floorId === view.floorId) ||
+            (through.length > 0 &&
+              through.includes(`${d.buildingId}:${d.floorId}`))
           : nearby.includes(`${d.buildingId}:${d.floorId}`);
         if (
           here &&

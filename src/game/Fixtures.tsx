@@ -238,8 +238,8 @@ export function Fixtures() {
         'table_tennis',
         useMiniGameStore.getState().active?.id === 'tabletennis',
       );
-      fields.furniture.update(v, near.keys);
-      fields.doorways.update(v, near.keys, openOf);
+      fields.furniture.update(v, near.keys, halls.through);
+      fields.doorways.update(v, near.keys, openOf, halls.through);
     }
 
     // Markers: nearest targets of the current step (4 Hz), bobbing.
