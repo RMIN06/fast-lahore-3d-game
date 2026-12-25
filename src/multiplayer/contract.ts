@@ -79,6 +79,8 @@ export interface SharedContext extends MiniGameContext {
 
 export interface SharedGame {
   id: MiniGameId;
+  /** Where the title of the game for one does not fit. */
+  title?: string;
   /** Modes of the game (src/minigames/registry.ts) that friends can play together. */
   modes: readonly string[];
   /** 'two' teams against each other, or everybody for the same score table. */

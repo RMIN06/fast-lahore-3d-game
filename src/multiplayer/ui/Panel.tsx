@@ -6,7 +6,7 @@ import type { MiniGameId } from '../../minigames/schema';
 import { MINIGAMES } from '../../minigames/registry';
 import { keepsKey } from '../../ui/arrow-focus';
 import type { SharedGame } from '../contract';
-import { SHARED_GAMES } from '../games';
+import { SHARED_GAMES, titleOf } from '../games';
 import { useFriendsStore } from '../open';
 import { CODE_LENGTH, codeSchema, GROUP_SIZES, NAME_LENGTH } from '../protocol';
 import type { GroupSize } from '../protocol';
@@ -384,7 +384,8 @@ function Together({ leads }: { leads: boolean }) {
 function Game({ game, off }: { game: SharedGame; off: boolean }) {
   const { here, place } = useVenue(game.id);
   const [stuck, setStuck] = useState(false);
-  const { title, modes } = MINIGAMES[game.id];
+  const { modes } = MINIGAMES[game.id];
+  const title = titleOf(game.id);
   const go = (how: (id: MiniGameId) => boolean) => {
     if (how(game.id)) close();
     else setStuck(true);

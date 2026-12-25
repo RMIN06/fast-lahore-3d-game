@@ -1,5 +1,6 @@
 import { MINIGAMES } from '../../minigames/registry';
 import type { MiniGameId } from '../../minigames/schema';
+import { titleOf } from '../games';
 import type { Member } from '../protocol';
 import { NAME_LENGTH, nameSchema, PHRASE_IDS } from '../protocol';
 import type { PhraseId } from '../protocol';
@@ -40,8 +41,12 @@ export const inviteLink = (code: string, address: string): string =>
 export function gameWords(game: string, mode: string) {
   if (!Object.hasOwn(MINIGAMES, game)) return undefined;
   const id = game as MiniGameId;
-  const { title, modes } = MINIGAMES[id];
-  return { id, title, label: modes.find((m) => m.id === mode)?.label ?? '' };
+  const { modes } = MINIGAMES[id];
+  return {
+    id,
+    title: titleOf(id),
+    label: modes.find((m) => m.id === mode)?.label ?? '',
+  };
 }
 
 export const memberName = (

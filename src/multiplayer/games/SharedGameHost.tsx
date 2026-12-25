@@ -28,7 +28,7 @@ import { interiorLayouts } from '../../world/interiors';
 import type { SharedContext, SharedGame } from '../contract';
 import type { Match, Peer } from '../protocol';
 import { useRoomStore, wire } from '../store';
-import { SHARED_GAMES } from './index';
+import { SHARED_GAMES, titleOf } from './index';
 
 // Runs the game that friends play together, like src/game/MiniGameHost.tsx
 // runs the games for one: the same HUD, camera and Esc. It never pauses, the
@@ -192,8 +192,9 @@ class Host {
   private start(game: SharedGame, match: Match, venue: Venue) {
     const { R, world, player } = physicsRef.current!;
     const def = MINIGAMES[game.id];
-    // "(batting)" is the game for one.
-    const title = def.title.replace(/ \(.*\)$/, '');
+    const title = titleOf(game.id);
+    if (this.brought)
+      useTaskStore.getState().notify(`You are there: ${title}.`);
     const { fixtures } = taskData();
     const spot = nearestSpot(gameSpotsHere(fixtures), game.id, player.feet());
     const inside = venue.spaceId;
