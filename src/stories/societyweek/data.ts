@@ -3,104 +3,86 @@ import json from '../../../data/stories/societyweek.json';
 import { personSchema, placeSchema } from '../kit/schema';
 
 const text = z.string().min(1);
-const answer = z.strictObject({
-  text,
-  score: z.number().int().min(0).max(2),
-  reply: text,
-});
+const lines = z.array(text).min(1);
+const when = {
+  day: z.number().int().min(0).max(6),
+  time: z.string().regex(/^\d\d:\d\d$/),
+};
+const colour = z.string().regex(/^#[0-9a-f]{6}$/);
 
 export const societySchema = z.strictObject({
-  version: z.literal(1),
+  version: z.literal(2),
   helper: personSchema,
-  societies: z
-    .array(
-      z.strictObject({
-        id: z.enum(['planes', 'poems', 'puddles']),
-        title: text,
-        motto: text,
-        color: z.string().regex(/^#[0-9a-f]{6}$/),
-        place: placeSchema,
-        /** Of the event: an hour, or when Maghrib has been prayed. */
-        time: z.union([
-          z.literal('after-maghrib'),
-          z.string().regex(/^\d\d:\d\d$/),
-        ]),
-        weather: z.enum(['fair', 'rain']),
-        show: z.enum(['planes', 'lamps', 'boats']),
-        why: text,
-        /** After "The purpose is that …". */
-        pitch: text,
-        event: z.strictObject({
-          title: text,
-          text,
-          moments: z
-            .array(z.strictObject({ text, options: z.array(answer).length(3) }))
-            .length(2),
-          result: text,
+  planes: z.strictObject({
+    place: placeSchema,
+    ...when,
+    rivals: z
+      .array(
+        personSchema.extend({
+          clean: z.number().min(0).max(1),
+          pull: z.number().min(-1).max(1),
+          power: z.number().min(0).max(1),
+          up: z.number(),
+          before: text,
+          after: lines,
         }),
-      }),
-    )
-    .length(3),
-  intro: text,
-  start: z.array(text).min(1),
-  students: z
-    .array(
-      z.strictObject({
-        ...personSchema.shape,
-        hello: text,
-        pitches: z
-          .array(z.strictObject({ text, joins: z.boolean(), reply: text }))
-          .length(3)
-          .refine(
-            (p) => p.filter((x) => x.joins).length === 1,
-            'Exactly one pitch wins somebody',
-          ),
-      }),
-    )
-    .length(8),
-  /** So many people can be asked on Monday. */
-  talks: z.number().int().min(1).max(8),
-  wednesday: z.strictObject({
-    title: text,
-    text,
-    posters: z.strictObject({
-      goal: text,
-      text,
-      places: z.array(placeSchema).length(3),
-    }),
-    money: z.strictObject({
-      text,
-      options: z
-        .array(
-          z.strictObject({
-            id: text,
-            text,
-            reply: text,
-            /** More people come, and they have a better time. */
-            guests: z.number().int().min(0),
-            cheer: z.number().int().min(0),
-          }),
-        )
-        .length(4),
-    }),
-    permission: z.strictObject({
-      who: personSchema,
-      text,
-      options: z.array(answer).length(3),
+      )
+      .length(2),
+    crowd: z.array(personSchema).min(4),
+    umpire: personSchema,
+    cook: personSchema,
+    says: z.strictObject({
+      fold: lines,
+      sharp: lines,
+      good: lines,
+      short: lines,
+      warm: lines,
+      umpire: lines,
+      tea: lines,
+      win: lines,
+      lose: lines,
     }),
   }),
-  friday: z.strictObject({ title: text, text, door: z.array(text).min(1) }),
-  endings: z
-    .array(
-      z.strictObject({
-        from: z.number().int().min(0),
-        title: text,
-        text,
-        summary: text,
-      }),
-    )
-    .length(3),
+  poems: z.strictObject({
+    place: placeSchema,
+    ...when,
+    poems: z
+      .array(
+        z.strictObject({
+          title: text,
+          /** Beats a minute. */
+          beat: z.number().min(60).max(140),
+          /** Words between stars carry a beat. */
+          lines: z.array(text).length(4),
+        }),
+      )
+      .min(3),
+    good: lines,
+    bad: lines,
+    crowd: z.number().int().min(6).max(20),
+  }),
+  puddles: z.strictObject({
+    place: placeSchema,
+    ...when,
+    boats: z
+      .array(
+        z.strictObject({
+          id: text,
+          name: text,
+          color: colour,
+          pace: z.number().min(0.5).max(1.2),
+        }),
+      )
+      .length(3),
+    says: z.strictObject({
+      go: lines,
+      frog: lines,
+      stone: lines,
+      drain: lines,
+      win: lines,
+      lose: lines,
+    }),
+  }),
 });
 export type SocietyData = z.infer<typeof societySchema>;
-export type Society = SocietyData['societies'][number];
 export const societyData = (): SocietyData => societySchema.parse(json);

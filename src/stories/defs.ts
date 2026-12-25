@@ -1,4 +1,5 @@
 import type {
+  GameCard,
   MiniGameContext,
   MiniGameDef,
   MiniGameHud,
@@ -65,6 +66,13 @@ class Arriving implements Session {
   act(id: string) {
     this.inner?.act?.(id);
   }
+  /** Behind the start card and the Esc menu. */
+  whileCard(dt: number) {
+    this.inner?.whileCard?.(dt);
+  }
+  escape() {
+    return this.inner?.escape?.() ?? false;
+  }
   dispose() {
     this.gone = true;
     this.inner?.dispose();
@@ -76,10 +84,12 @@ const story = (
   title: string,
   modes: MiniGameDef['modes'],
   load: () => Promise<{ start: StoryStart }>,
+  card?: MiniGameDef['card'],
 ): MiniGameDef => ({
   id,
   title,
   modes,
+  ...(card ? { card } : {}),
   start: (ctx, mode) => new Arriving(ctx, mode, load),
 });
 
@@ -119,6 +129,16 @@ export const radio = story(
   'Campus radio',
   [{ id: 'show', label: 'Go on air' }],
   () => import('./radio/story'),
+  {
+    goal: 'Four prank calls, live on air. Answer while they talk, and press the right sound in the pause. Fill the meter.',
+    keys: [
+      ['1 2', 'Say this or that'],
+      ['Z … M', 'Sound buttons (or click them)'],
+      ['Mouse', 'Look and press'],
+      ['Red button', 'Do not'],
+    ],
+    picture: '/games/cards/radio.webp',
+  },
 );
 
 export const farewell = story(
@@ -127,6 +147,37 @@ export const farewell = story(
   [{ id: 'walk', label: 'The last walk' }],
   () => import('./farewell/story'),
 );
+
+const SOCIETY_CARDS: Record<string, GameCard> = {
+  planes: {
+    goal: 'Fold a paper plane, throw it, and fly behind it. The longest of three throws wins.',
+    keys: [
+      ['Mouse', 'Fold along the line, then aim'],
+      ['Hold click', 'Throw: let go at the right power'],
+      ['A D', 'A little left or right in the air'],
+      ['W S', 'Nose down or up'],
+    ],
+    picture: '/games/cards/societyweek.webp',
+  },
+  poems: {
+    goal: 'Say your verse in time with the duff. If they do not like it, paper flies: get out of its way.',
+    keys: [
+      ['Space', 'Say the big word on the beat'],
+      ['A D', 'Step aside'],
+      ['S', 'Duck'],
+    ],
+    picture: '/games/cards/societyweek-poems.webp',
+  },
+  puddles: {
+    goal: 'Blow your paper boat through all the puddles, before the other three.',
+    keys: [
+      ['Mouse', 'Where you blow from'],
+      ['Hold click', 'Blow'],
+      ['Let go', 'Breathe in'],
+    ],
+    picture: '/games/cards/societyweek-puddles.webp',
+  },
+};
 
 export const societyweek = story(
   'societyweek',
@@ -137,4 +188,5 @@ export const societyweek = story(
     { id: 'puddles', label: 'Puddles' },
   ],
   () => import('./societyweek/story'),
+  (mode) => SOCIETY_CARDS[mode] ?? SOCIETY_CARDS.planes!,
 );
