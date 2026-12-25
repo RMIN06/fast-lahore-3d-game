@@ -158,8 +158,11 @@ describe('nobody waits for ever', () => {
         r.run(200, play, () => r.list[0]!.game.turns.n >= 3);
         const { n } = r.list[2]!.game.turns;
         r.list[who]![how] = true;
-        r.run(90, play);
-        expect(r.list[2]!.game.turns.n).toBeGreaterThan(n + 2);
+        // Back while the others still play: after the end the room has closed the match.
+        const on = () => r.list[2]!.game.turns.n > n + 4;
+        r.run(180, play, on);
+        expect(on()).toBe(true);
+        expect(r.list[2]!.game.turns.player).toBeDefined();
         r.list[who]![how] = false;
         r.run(4000, play);
         same(r);
