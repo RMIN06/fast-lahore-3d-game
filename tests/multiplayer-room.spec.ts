@@ -304,6 +304,69 @@ test('two games in one room, a way back after a loss, and no server', async ({
     )
     .toContain(ids[0]);
 
+  // The keys of a game stay with the game, also while there is an offer.
+  for (const page of [a, b])
+    await page.evaluate(async () => {
+      const address = '/src/multiplayer/open.ts';
+      const { useFriendsStore } = (await import(
+        /* @vite-ignore */ address
+      )) as typeof import('../src/multiplayer/open');
+      await useFriendsStore.getState().open();
+      if (
+        window.__room!.store.getState().leader !==
+        window.__room!.store.getState().you
+      )
+        useFriendsStore.getState().close();
+    });
+  const inGame = (on: boolean) =>
+    b.evaluate(async (active) => {
+      const address = '/src/state/minigame-store.ts';
+      const { useMiniGameStore } = (await import(
+        /* @vite-ignore */ address
+      )) as typeof import('../src/state/minigame-store');
+      useMiniGameStore.setState({
+        active: active
+          ? {
+              id: 'parkingpuzzle',
+              title: 'Parking puzzle',
+              mode: 'first',
+              freeMovement: false,
+              ownsCamera: false,
+            }
+          : undefined,
+      });
+    }, on);
+  const offerOf = () => b.evaluate(() => window.__room!.store.getState().offer);
+  await inGame(true);
+  await a.evaluate(() =>
+    window.__room!.store.getState().offerGame('cricket', 'batting', 'two'),
+  );
+  await expect(b.getByTestId('friends-offer')).toBeVisible({ timeout: 30_000 });
+  await b.keyboard.press('n');
+  await b.waitForTimeout(1000);
+  expect(await offerOf()).toMatchObject({ declined: [] });
+  await expect(b.getByTestId('friends-offer')).toBeVisible();
+
+  // The leader ends a match that he has left.
+  await inGame(false);
+  await b.evaluate(() => window.__room!.store.getState().answer(true));
+  const matchOf = (page: Page) => () =>
+    page.evaluate(() => window.__room!.store.getState().match?.id);
+  await expect.poll(matchOf(b), { timeout: 30_000 }).toBeDefined();
+  await expect.poll(matchOf(a), { timeout: 30_000 }).toBeDefined();
+  await a.evaluate(async () => {
+    window.__room!.store.getState().quitMatch();
+    const address = '/src/multiplayer/open.ts';
+    const { useFriendsStore } = (await import(
+      /* @vite-ignore */ address
+    )) as typeof import('../src/multiplayer/open');
+    useFriendsStore.setState({ view: 'panel' });
+  });
+  const end = a.getByTestId('friends-panel');
+  await end.getByRole('button', { name: /^End the game/ }).click();
+  await end.getByRole('button', { name: /^Really: End the game/ }).click();
+  await expect.poll(matchOf(b), { timeout: 30_000 }).toBeUndefined();
+
   await b.context().setOffline(true);
   await expect.poll(status, { timeout: 30_000 }).toBe('lost');
   await b.context().setOffline(false);

@@ -15,7 +15,7 @@ const useNameOf = () => {
     id === you ? 'You' : (peers.find((p) => p.id === id)?.name ?? 'Somebody');
 };
 
-/** The leader's offer, for everybody in the room. */
+/** The leader's offer, for everybody in the room. `keys`: Y and N answer; a game may need them itself. */
 export function OfferCard({ offer, keys }: { offer: Offer; keys: boolean }) {
   const words = gameWords(offer.game, offer.mode);
   const you = useRoomStore((s) => s.you);
@@ -89,12 +89,12 @@ function Card(p: {
       <div className="friends-card__do">
         {yes && (
           <button className="primary" onClick={yes}>
-            <kbd>Y</kbd>{' '}
+            {p.keys && <kbd>Y</kbd>}{' '}
             {joined ? 'Start now' : here ? 'Join' : 'Take me there and join'}
           </button>
         )}
         <button onClick={no}>
-          <kbd>N</kbd> {leads ? 'Call it off' : 'Not now'}
+          {p.keys && <kbd>N</kbd>} {leads ? 'Call it off' : 'Not now'}
         </button>
         {!here && !playing && (
           <button onClick={() => useGuideStore.getState().showWay(words.id)}>

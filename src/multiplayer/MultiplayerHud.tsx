@@ -89,7 +89,9 @@ export default function MultiplayerHud() {
             <i aria-hidden /> Your friends hear you
           </p>
         )}
-        {offer && <OfferCard offer={offer} keys={!overlay && !view} />}
+        {offer && (
+          <OfferCard offer={offer} keys={!overlay && !view && !playing} />
+        )}
         {match && <Teams key={match.id} match={match} />}
         {inside && view === 'phrases' && <Phrases />}
         {inside && <Said />}
