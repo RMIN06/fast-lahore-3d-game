@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { FONT } from '../free/tag';
 import { lathe, loft, piece, rod, rot, tube, Workshop } from '../sports/props';
+import { Cable } from '../hands/cable';
+import { bikeLook, lacquerLook } from './look';
 import type { Bike } from './rules';
 
 // The small motorbike from close up. Own work, no brand. Its frame: x forward,
@@ -27,6 +29,7 @@ const up = (d: number, side = 0, lift = 0): P3 => [
   side,
 ];
 
+const AT_PLUG = up(0.205, -0.085);
 /** Where things are, for the hands, the eyes and the signs. */
 export const AT = {
   dial: [0.385, 0.965, 0],
@@ -34,7 +37,7 @@ export const AT = {
   tap: [0.1, 0.692, -0.078],
   lid: [0.17, 0.9, 0],
   carb: [0.05, 0.575, -0.03],
-  plug: up(0.205, -0.085),
+  plug: AT_PLUG,
   test: up(0.15, -0.075, 0.095),
   panel: [-0.19, 0.6, -0.1],
   filter: [-0.19, 0.6, -0.07],
@@ -45,6 +48,15 @@ export const AT = {
   bottle: [-0.18, 0.13, -0.62],
   brush: [0.22, 0.03, -0.6],
   pipeEnd: [-0.9, 0.335, 0.145],
+  /** Under the left thumb. */
+  horn: [0.236, 1.026, -0.256],
+  horned: [0.43, 0.7, 0],
+  screw: [0.115, 0.235, -0.1],
+  coil: [0.24, 0.665, -0.03],
+  /** What hangs off the cable when nobody pushed it on. */
+  loose: [0.335, 0.4, -0.135],
+  /** The plug before your eyes. */
+  eyes: [AT_PLUG[0] - 0.035, AT_PLUG[1] + 0.13, -0.4],
 } satisfies Record<string, P3>;
 
 const cyl = (
@@ -328,12 +340,13 @@ const PANEL = [
   [-0.06, 0.52],
 ] as const;
 
-function frameParts(): G[] {
-  const out: G[] = [];
+/** Fixed parts, and those that turn with the handlebar. */
+function frameParts(): { fixed: G[]; steer: G[] } {
+  const out: G[] = [],
+    steer: G[] = [];
   const f = (points: readonly P3[], r = 0.014) =>
     out.push(bar(points, r, BLACK, 0.35, 0.1));
-  const head: P3 = [0.352, 0.8, 0],
-    yoke: P3 = [0.325, 0.9, 0];
+  const head: P3 = [0.352, 0.8, 0];
   f([head, [0.12, 0.665, 0], [-0.1, 0.62, 0], [-0.13, 0.44, 0]], 0.019);
   f(
     [
@@ -427,8 +440,36 @@ function frameParts(): G[] {
         1,
       ),
     );
-    // Fork.
-    out.push(
+    // Fork, front indicators and mirrors.
+    steer.push(
+      bar(
+        [
+          [0.4, 0.8, s * 0.07],
+          [0.41, 0.8, s * 0.13],
+        ],
+        0.005,
+        BLACK,
+        0.5,
+        0,
+      ),
+      piece(new THREE.SphereGeometry(0.026, 16, 12), 0xd9760a, 0.12, 0, [
+        0.412,
+        0.8,
+        s * 0.15,
+      ]),
+      // Mirrors.
+      bar(
+        [
+          [0.262, 1.02, s * 0.22],
+          [0.268, 1.1, s * 0.245],
+          [0.285, 1.18, s * 0.28],
+        ],
+        0.0048,
+        BLACK,
+        0.4,
+        0.4,
+        8,
+      ),
       piece(
         rod([WB, R, s * 0.075], [0.455, 0.62, s * 0.075], 0.0235, 16),
         ALU,
@@ -451,22 +492,9 @@ function frameParts(): G[] {
         0,
         rot(0, 0, 0.406),
       ),
-      // Indicators.
-      bar(
-        [
-          [0.4, 0.8, s * 0.07],
-          [0.41, 0.8, s * 0.13],
-        ],
-        0.005,
-        BLACK,
-        0.5,
-        0,
-      ),
-      piece(new THREE.SphereGeometry(0.026, 16, 12), 0xd9760a, 0.12, 0, [
-        0.412,
-        0.8,
-        s * 0.15,
-      ]),
+    );
+    out.push(
+      // Indicators at the back.
       bar(
         [
           [-0.8, 0.7, s * 0.05],
@@ -515,22 +543,9 @@ function frameParts(): G[] {
         ACROSS,
         14,
       ),
-      // Mirrors.
-      bar(
-        [
-          [0.262, 1.02, s * 0.22],
-          [0.268, 1.1, s * 0.245],
-          [0.285, 1.18, s * 0.28],
-        ],
-        0.0048,
-        BLACK,
-        0.4,
-        0.4,
-        8,
-      ),
     );
   }
-  out.push(
+  steer.push(
     soft(
       [0.05, 0.03, 0.19],
       0.008,
@@ -608,6 +623,8 @@ function frameParts(): G[] {
         6,
       ),
     ]),
+  );
+  out.push(
     // Centre stand, folded down.
     bar(
       [
@@ -640,6 +657,81 @@ function frameParts(): G[] {
       BLACK,
       0.45,
       0.2,
+    ),
+    // Horn under the lamp, chain adjusters, rod of the back brake.
+    piece(
+      lathe(
+        [
+          [0, 0],
+          [0.034, 0],
+          [0.04, 0.008],
+          [0.04, 0.016],
+          [0.028, 0.022],
+          [0.012, 0.018],
+          [0, 0.018],
+        ],
+        28,
+      ).applyMatrix4(rot(0, 0, -Math.PI / 2)),
+      BLACK,
+      0.4,
+      0.2,
+      [0.4, 0.68, 0],
+    ),
+    piece(
+      new THREE.TorusGeometry(0.035, 0.003, 6, 28),
+      CHROME,
+      0.2,
+      1,
+      [0.418, 0.68, 0],
+      rot(0, Math.PI / 2),
+    ),
+    ...[-1, 1].flatMap((s) => [
+      soft([0.05, 0.022, 0.006], 0.002, [-0.61, R, s * 0.108], CHROME, 0.25, 1),
+      cyl(
+        0.0035,
+        0.0035,
+        0.05,
+        [-0.66, R, s * 0.108],
+        STEEL,
+        0.3,
+        0.95,
+        ALONG,
+        8,
+      ),
+      cyl(
+        0.0065,
+        0.0065,
+        0.006,
+        [-0.672, R, s * 0.108],
+        STEEL,
+        0.3,
+        0.95,
+        ALONG,
+        6,
+      ),
+    ]),
+    bar(
+      [
+        [-0.05, 0.22, 0.13],
+        [-0.3, 0.2, 0.128],
+        [-0.57, 0.215, 0.12],
+      ],
+      0.0035,
+      STEEL,
+      0.3,
+      0.95,
+      6,
+    ),
+    bar(
+      [
+        [-0.57, 0.215, 0.12],
+        [-0.6, R, 0.112],
+      ],
+      0.006,
+      STEEL,
+      0.35,
+      0.95,
+      6,
     ),
     // Rack and grab rail.
     bar(
@@ -698,16 +790,6 @@ function frameParts(): G[] {
     ),
     // Tail lamp and a blank plate.
     soft([0.05, 0.062, 0.1], 0.014, [-0.885, 0.7, 0], BLACK, 0.4),
-    soft([0.03, 0.05, 0.088], 0.012, [-0.906, 0.702, 0], 0x9d0d10, 0.12),
-    soft(
-      [0.006, 0.11, 0.19],
-      0.002,
-      [-0.915, 0.575, 0],
-      0xd6d3c4,
-      0.5,
-      0,
-      rot(0, 0, -0.12),
-    ),
     // Seat: vinyl with cross seams.
     piece(
       shell(
@@ -785,8 +867,7 @@ function frameParts(): G[] {
         5,
       ),
     );
-  void yoke;
-  return out;
+  return { fixed: out, steer };
 }
 
 function engineParts(): G[] {
@@ -1021,6 +1102,132 @@ function engineParts(): G[] {
       ACROSS,
       12,
     ),
+    // Carburettor: bowl with its screws, idle screw, choke lever, its cable.
+    ...[-1, 1].flatMap((s) => [
+      cyl(
+        0.0034,
+        0.0034,
+        0.004,
+        [0.052 + s * 0.02, 0.5665, -0.0275],
+        0xb08d3c,
+        0.35,
+        0.9,
+        ACROSS,
+        8,
+      ),
+      cyl(
+        0.0034,
+        0.0034,
+        0.004,
+        [0.052 + s * 0.02, 0.5665, 0.0275],
+        0xb08d3c,
+        0.35,
+        0.9,
+        ACROSS,
+        8,
+      ),
+    ]),
+    bar(
+      [
+        [0.03, 0.583, -0.024],
+        [0.03, 0.583, -0.036],
+        [0.022, 0.612, -0.04],
+      ],
+      0.0032,
+      STEEL,
+      0.4,
+      0.9,
+      6,
+    ),
+    piece(
+      new THREE.SphereGeometry(0.0055, 10, 8),
+      0x202224,
+      0.5,
+      0,
+      [0.022, 0.614, -0.04],
+    ),
+    bar(
+      [
+        [0.052, 0.655, 0],
+        [0.056, 0.69, 0.012],
+        [0.14, 0.71, 0.03],
+        [0.26, 0.72, 0.045],
+      ],
+      0.0034,
+      BLACK,
+      0.55,
+      0,
+      6,
+    ),
+    // Heads of the case screws, all round both covers.
+    ...Array.from({ length: 7 }, (_, i) => {
+      const a = (i / 7) * Math.PI * 2 + 0.2;
+      return cyl(
+        0.0056,
+        0.0056,
+        0.008,
+        [0.03 + Math.cos(a) * 0.082, 0.32 + Math.sin(a) * 0.082, 0.118],
+        STEEL,
+        0.3,
+        0.95,
+        ACROSS,
+        6,
+      );
+    }),
+    ...(
+      [
+        [-0.145, 0.28],
+        [-0.043, 0.272],
+        [-0.042, 0.386],
+        [-0.142, 0.39],
+      ] as const
+    ).map(([x, y]) =>
+      cyl(0.0048, 0.0048, 0.006, [x, y, -0.121], STEEL, 0.3, 0.95, ACROSS, 6),
+    ),
+    // Studs that hold barrel and head together.
+    ...[-1, 1].flatMap((x) =>
+      [-1, 1].map((z) =>
+        cyl(
+          0.0068,
+          0.0068,
+          0.012,
+          up(0.272, z * 0.036, x * 0.028),
+          STEEL,
+          0.3,
+          0.95,
+          turn,
+          6,
+        ),
+      ),
+    ),
+    // Wires from the engine to the coil, in their black sleeve.
+    bar(
+      [
+        [-0.02, 0.44, -0.06],
+        [-0.05, 0.5, -0.055],
+        [-0.03, 0.66, -0.05],
+        [0.12, 0.7, -0.045],
+        [0.22, 0.69, -0.03],
+      ],
+      0.0045,
+      BLACK,
+      0.7,
+      0,
+      7,
+    ),
+    // The big shiny screw that everybody wants to turn.
+    cyl(
+      0.017,
+      0.017,
+      0.005,
+      [AT.screw[0], AT.screw[1], AT.screw[2] + 0.006],
+      STEEL,
+      0.35,
+      0.95,
+      ACROSS,
+      24,
+    ),
+    cyl(0.0125, 0.0125, 0.011, AT.screw, 0xe2c36a, 0.2, 1, ACROSS, 6),
     // Drain plug and a little oil on the belly.
     cyl(0.012, 0.012, 0.012, [0.02, 0.19, 0], STEEL, 0.4, 0.9, undefined, 6),
   );
@@ -1151,6 +1358,66 @@ function chainLine(on: boolean): THREE.CatmullRomCurve3 {
 }
 const LINKS = 108;
 
+const canvas = (
+  w: number,
+  h: number,
+  draw: (g: CanvasRenderingContext2D) => void,
+) => {
+  if (typeof document === 'undefined') return undefined;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  draw(c.getContext('2d')!);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+};
+/** Invented make. */
+const badgeTexture = () =>
+  canvas(512, 150, (g) => {
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = `italic 800 84px ${FONT}`;
+    g.lineWidth = 9;
+    g.strokeStyle = '#1b1b1d';
+    g.strokeText('CHAMAK', 236, 66);
+    g.fillStyle = '#f4ead0';
+    g.fillText('CHAMAK', 236, 66);
+    g.fillStyle = '#e2b64a';
+    g.fillRect(60, 116, 300, 7);
+    g.font = `italic 800 48px ${FONT}`;
+    g.strokeText('70', 420, 116);
+    g.fillText('70', 420, 116);
+  });
+const plateTexture = () =>
+  canvas(380, 200, (g) => {
+    g.fillStyle = '#efe9d6';
+    g.fillRect(0, 0, 380, 200);
+    g.strokeStyle = g.fillStyle = '#20242a';
+    g.lineWidth = 6;
+    g.strokeRect(9, 9, 362, 182);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = `800 58px ${FONT}`;
+    g.fillText('APPLIED', 190, 68);
+    g.fillText('FOR', 190, 134);
+  });
+const wordsTexture = () =>
+  canvas(160, 160, (g) => {
+    g.fillStyle = '#f2f2ee';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = `800 26px ${FONT}`;
+    // Seen from outside: where the lever points when open and when shut.
+    g.fillText('ON', 80, 147);
+    g.save();
+    g.translate(14, 80);
+    g.rotate(-Math.PI / 2);
+    g.fillText('OFF', 0, 0);
+    g.restore();
+  });
+
 function dialTexture() {
   if (typeof document === 'undefined') return undefined;
   const c = document.createElement('canvas');
@@ -1194,28 +1461,128 @@ function dialTexture() {
   return t;
 }
 
+/** Lines of the tank: x, middle, half width, half height. */
+const TANK = [
+  [0.342, 0.8, 0.03, 0.025],
+  [0.31, 0.803, 0.082, 0.062],
+  [0.23, 0.8, 0.115, 0.085],
+  [0.13, 0.79, 0.123, 0.088],
+  [0.02, 0.768, 0.1, 0.074],
+  [-0.055, 0.75, 0.06, 0.046],
+  [-0.075, 0.745, 0.03, 0.02],
+] as const;
+/** How far out the side of the tank is there. */
+function tankSide(x: number, y: number): number {
+  const i = Math.max(
+      1,
+      TANK.findIndex((r) => r[0] <= x),
+    ),
+    p = TANK[i - 1]!,
+    q = TANK[i]!,
+    t = (x - p[0]) / (q[0] - p[0]);
+  const v = (k: 1 | 2 | 3) => p[k] + (q[k] - p[k]) * t;
+  const s = Math.min(1, Math.abs(y - v(1)) / v(3)) ** (1 / 0.78);
+  return v(2) * Math.sqrt(1 - s * s) ** 0.78;
+}
+
+export type Thing =
+  | 'lever'
+  | 'lid'
+  | 'tap'
+  | 'key'
+  | 'grip'
+  | 'panel'
+  | 'filter'
+  | 'plug'
+  | 'cap'
+  | 'bottle'
+  | 'spanner'
+  | 'brush'
+  | 'rag'
+  | 'chain';
+const THINGS = [
+  'lid',
+  'tap',
+  'key',
+  'grip',
+  'panel',
+  'filter',
+  'plug',
+  'cap',
+  'bottle',
+  'spanner',
+  'brush',
+  'rag',
+] as const;
+/** Turning point of the fork, and the line it turns about. */
+const HEAD = new THREE.Vector3(0.352, 0.8, 0),
+  STEER = new THREE.Vector3(-0.43, 0.9, 0).normalize();
+const Y = new THREE.Vector3(0, 1, 0);
+const BOTTLE: P3 = [AT.bottle[0], 0.008, AT.bottle[2]];
+/** How the handle of the right side lies. */
+export const GRIP = new THREE.Quaternion().setFromUnitVectors(
+  Y,
+  new THREE.Vector3(-0.41, -0.15, 0.9).normalize(),
+);
+const FLAT = new THREE.Quaternion();
+const euler = (x: number, y: number, z: number, o: THREE.EulerOrder = 'XYZ') =>
+  new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, o));
+const DOWN90 = euler(-Math.PI / 2 + 0.05, 0, 0);
+const along = (x: number, y: number, z: number) =>
+  new THREE.Quaternion().setFromUnitVectors(
+    Y,
+    new THREE.Vector3(x, y, z).normalize(),
+  );
+const PLUG_IN = along(0, 0, 1),
+  PLUG_TEST = along(0.35, -0.35, 0.6),
+  PLUG_EYES = along(0.62, 0.74, -0.12);
+const CAP_ON = along(0, 0.25, -1),
+  CAP_LOOSE = along(0.05, 1, 0.1),
+  CAP_TEST = along(-0.3, 0.55, -0.7);
+
 export class CloseBike {
   readonly root = new THREE.Group();
   readonly shop = new Workshop();
-  private readonly rear = new THREE.Group();
-  private readonly lever = new THREE.Group();
-  private readonly lidM: THREE.Mesh;
-  private readonly tapM: THREE.Mesh;
-  private readonly keyM: THREE.Mesh;
-  private readonly grip: THREE.Mesh;
+  /** Everything that turns with the handlebar. */
+  private readonly steer = new THREE.Group();
+  readonly rear = new THREE.Group();
+  readonly front: THREE.Mesh;
+  /** Things that hands take: each one is moved as a whole. */
+  readonly lever = new THREE.Group();
+  readonly lid = new THREE.Group();
+  readonly tap = new THREE.Group();
+  readonly key = new THREE.Group();
+  readonly grip = new THREE.Group();
+  readonly panel = new THREE.Group();
+  readonly filter = new THREE.Group();
+  readonly plug = new THREE.Group();
+  readonly cap = new THREE.Group();
+  readonly bottle = new THREE.Group();
+  readonly spanner = new THREE.Group();
+  readonly brush = new THREE.Group();
+  readonly rag = new THREE.Group();
+  private readonly bottleCap = new THREE.Group();
+  /** What a hand moves now; everything else goes to its place by itself. */
+  readonly held = new Set<Thing>();
+  /** Shown soot, dust and petrol on things, while they are being cleaned. */
+  readonly look = { soot: 0, wet: 0, dust: 0, fuel: 1, chain: 1, unscrew: 0 };
+  private readonly lead: Cable;
   private readonly petrol: THREE.Mesh;
   private readonly pool: THREE.Mesh;
-  private readonly panel: THREE.Mesh;
-  private readonly plug = new THREE.Group();
-  private readonly cables: THREE.Mesh[];
-  private readonly bottleFuel: THREE.Mesh;
+  private readonly puddle: THREE.Mesh;
+  private readonly fuel: THREE.Mesh;
+  /** Petrol on its way from the bottle into the tank. */
+  readonly stream: THREE.Mesh;
   private readonly links: THREE.InstancedMesh;
   private readonly matrices: Record<'on' | 'off', THREE.Vector3[]>;
-  private readonly paint: THREE.MeshPhysicalMaterial;
+  private readonly paint: THREE.MeshStandardMaterial;
+  private readonly cover: THREE.MeshStandardMaterial;
+  private readonly steel: THREE.MeshStandardMaterial;
   private readonly tip: THREE.MeshStandardMaterial;
   private readonly foam: THREE.MeshStandardMaterial;
   private readonly lamp: THREE.MeshStandardMaterial;
   private readonly lens: THREE.MeshStandardMaterial;
+  private readonly tail: THREE.MeshStandardMaterial;
   private readonly fluid: THREE.MeshStandardMaterial;
   private readonly inside: THREE.MeshStandardMaterial;
   private readonly glow: THREE.Mesh;
@@ -1224,13 +1591,15 @@ export class CloseBike {
   private kickT = 9;
   private sparkT = 9;
   private turn = 0;
-  private shake = 0;
   /** Seconds since the engine runs. */
   private ran = 0;
   private chainKey = '';
   private readonly o = new THREE.Object3D();
   private readonly a = new THREE.Vector3();
   private readonly b = new THREE.Vector3();
+  private readonly c = new THREE.Vector3();
+  private readonly d = new THREE.Vector3();
+  private readonly q = new THREE.Quaternion();
 
   constructor() {
     const { shop, root } = this;
@@ -1238,23 +1607,26 @@ export class CloseBike {
       this.more.push(x);
       return x;
     };
-    this.paint = own(
-      new THREE.MeshPhysicalMaterial({
-        roughness: 0.32,
-        metalness: 0.15,
-        clearcoat: 1,
-        clearcoatRoughness: 0.08,
-      }),
-    );
+    this.paint = own(lacquerLook());
+    this.cover = own(lacquerLook(0.6));
+    this.steel = own(bikeLook());
     const plain = (color: number, roughness: number, metalness = 0) =>
       own(new THREE.MeshStandardMaterial({ color, roughness, metalness }));
     this.tip = plain(0x9a6b42, 0.7);
     this.foam = plain(0x23262a, 1);
     this.lamp = plain(0x0b3a18, 0.3);
     this.lens = plain(0xdfe6ea, 0.08, 0.35);
+    this.tail = plain(0x9d0d10, 0.12);
     this.fluid = plain(0xd98a1e, 0.08);
     this.inside = plain(0x2a1a10, 0.8);
     const add = (parts: G[], to: THREE.Object3D = root) => {
+      const m = shop.painted(parts);
+      m.material = this.steel;
+      to.add(m);
+      return m;
+    };
+    /** Small things for the hand: clean, without the dust of the road. */
+    const tool = (parts: G[], to: THREE.Object3D) => {
       const m = shop.painted(parts);
       to.add(m);
       return m;
@@ -1266,9 +1638,12 @@ export class CloseBike {
       return x;
     };
 
-    add([...frameParts(), ...engineParts()]);
-    const front = add(wheel(false));
-    front.position.set(WB, R, 0);
+    const { fixed, steer } = frameParts();
+    add([...fixed, ...engineParts()]);
+    root.add(this.steer);
+    add(steer, this.steer);
+    this.front = add(wheel(false), this.steer);
+    this.front.position.set(WB, R, 0);
     this.rear.position.set(-WB, R, 0);
     root.add(this.rear);
     const teeth = sprocket(0.076, 38);
@@ -1297,23 +1672,8 @@ export class CloseBike {
     ]);
 
     // Lacquered parts.
-    part(
-      shell(
-        [
-          [0.342, 0.8, 0.03, 0.025],
-          [0.31, 0.803, 0.082, 0.062],
-          [0.23, 0.8, 0.115, 0.085],
-          [0.13, 0.79, 0.123, 0.088],
-          [0.02, 0.768, 0.1, 0.074],
-          [-0.055, 0.75, 0.06, 0.046],
-          [-0.075, 0.745, 0.03, 0.02],
-        ],
-        0.78,
-        36,
-      ),
-      this.paint,
-    );
-    part(guard(WB, 18, 164, R + 0.04, 0.052), this.paint);
+    part(shell(TANK, 0.78, 36), this.paint);
+    part(guard(WB, 18, 164, R + 0.04, 0.052), this.paint, this.steer);
     part(
       lathe(
         [
@@ -1329,17 +1689,32 @@ export class CloseBike {
         .applyMatrix4(rot(0, 0, -Math.PI / 2))
         .translate(0.375, 0.87, 0),
       this.paint,
+      this.steer,
     );
     const right = part(
       plate(PANEL, 0.012, 0.006).translate(0, 0, 0.088),
       this.paint,
     );
     right.name = 'right-panel';
-    this.panel = part(
+    root.add(this.panel);
+    part(
       plate(PANEL, 0.012, 0.006).translate(0.19, -0.6, -0.006),
-      this.paint,
+      this.cover,
+      this.panel,
     );
-
+    // Its three clips.
+    add(
+      (
+        [
+          [0.14, 0.055],
+          [-0.09, 0.075],
+          [-0.03, -0.075],
+        ] as const
+      ).map(([x, y]) =>
+        cyl(0.007, 0.007, 0.006, [x, y, -0.013], CHROME, 0.2, 1, ACROSS, 14),
+      ),
+      this.panel,
+    );
     // Chrome and cream lines on the tank.
     add([
       ...[-1, 1].map((s) =>
@@ -1358,14 +1733,6 @@ export class CloseBike {
           6,
         ),
       ),
-      piece(
-        new THREE.TorusGeometry(0.0885, 0.0055, 10, 44),
-        CHROME,
-        0.12,
-        1,
-        [0.491, 0.87, 0],
-        rot(0, Math.PI / 2),
-      ),
       cyl(
         0.03,
         0.031,
@@ -1376,48 +1743,6 @@ export class CloseBike {
         1,
         undefined,
         28,
-      ),
-      // Meter housing and its ring.
-      cyl(
-        0.046,
-        0.04,
-        0.05,
-        [0.385, 0.942, 0],
-        BLACK,
-        0.45,
-        0.1,
-        rot(0, 0, 0.42),
-        32,
-      ),
-      piece(
-        new THREE.TorusGeometry(0.0455, 0.0035, 8, 40),
-        CHROME,
-        0.14,
-        1,
-        [0.3745, 0.9655, 0],
-        rot(Math.PI / 2, 0, 0.42),
-      ),
-      cyl(
-        0.017,
-        0.019,
-        0.035,
-        [AT.key[0], AT.key[1] - 0.022, AT.key[2]],
-        BLACK,
-        0.45,
-        0.1,
-        rot(0, 0, 0.42),
-        20,
-      ),
-      cyl(
-        0.0115,
-        0.0115,
-        0.004,
-        [AT.key[0], AT.key[1] - 0.003, AT.key[2]],
-        CHROME,
-        0.2,
-        1,
-        rot(0, 0, 0.42),
-        20,
       ),
       // Air filter housing behind the left cover, and the tool box.
       cyl(
@@ -1433,8 +1758,63 @@ export class CloseBike {
       ),
       soft([0.1, 0.1, 0.05], 0.008, [-0.03 - 0.06, 0.57, -0.04], 0x2a2c2e, 0.7),
     ]);
-    // The mirrors' glass is chrome that looks back.
     add(
+      [
+        piece(
+          new THREE.TorusGeometry(0.0885, 0.0055, 10, 44),
+          CHROME,
+          0.12,
+          1,
+          [0.491, 0.87, 0],
+          rot(0, Math.PI / 2),
+        ),
+        // Meter housing and its ring.
+        cyl(
+          0.046,
+          0.04,
+          0.05,
+          [0.385, 0.942, 0],
+          BLACK,
+          0.45,
+          0.1,
+          rot(0, 0, 0.42),
+          32,
+        ),
+        piece(
+          new THREE.TorusGeometry(0.0455, 0.0035, 8, 40),
+          CHROME,
+          0.14,
+          1,
+          [0.3745, 0.9655, 0],
+          rot(Math.PI / 2, 0, 0.42),
+        ),
+        cyl(
+          0.017,
+          0.019,
+          0.035,
+          [AT.key[0], AT.key[1] - 0.022, AT.key[2]],
+          BLACK,
+          0.45,
+          0.1,
+          rot(0, 0, 0.42),
+          20,
+        ),
+        cyl(
+          0.0115,
+          0.0115,
+          0.004,
+          [AT.key[0], AT.key[1] - 0.003, AT.key[2]],
+          CHROME,
+          0.2,
+          1,
+          rot(0, 0, 0.42),
+          20,
+        ),
+      ],
+      this.steer,
+    );
+    // The mirrors' glass is chrome that looks back.
+    tool(
       [-1, 1].flatMap((s) => [
         piece(
           new THREE.SphereGeometry(0.055, 24, 12).scale(0.3, 0.68, 1),
@@ -1451,6 +1831,7 @@ export class CloseBike {
           [0.274, 1.195, s * 0.3],
         ),
       ]),
+      this.steer,
     );
     const face = new THREE.CircleGeometry(0.0435, 40)
       .rotateX(-Math.PI / 2)
@@ -1465,6 +1846,7 @@ export class CloseBike {
           roughness: 0.25,
         }),
       ),
+      this.steer,
     );
     dial.position.set(0.3742, 0.9668, 0);
     dial.rotation.z = 0.42;
@@ -1474,69 +1856,149 @@ export class CloseBike {
         .rotateZ(-Math.PI / 2)
         .translate(0.488, 0.87, 0),
       this.lens,
+      this.steer,
     );
     lens.castShadow = false;
-    const green = part(new THREE.SphereGeometry(0.0075, 14, 10), this.lamp);
+    const green = part(
+      new THREE.SphereGeometry(0.0085, 14, 10),
+      this.lamp,
+      this.steer,
+    );
     green.position.set(0.353, 0.981, -0.052);
-    add([
-      cyl(
-        0.0105,
-        0.012,
-        0.012,
-        [0.3555, 0.9745, -0.052],
-        BLACK,
-        0.4,
-        0.1,
-        rot(0, 0, 0.42),
-        16,
-      ),
-    ]);
+    add(
+      [
+        cyl(
+          0.0105,
+          0.012,
+          0.012,
+          [0.3555, 0.9745, -0.052],
+          BLACK,
+          0.4,
+          0.1,
+          rot(0, 0, 0.42),
+          16,
+        ),
+      ],
+      this.steer,
+    );
 
     // Moving things.
-    this.keyM = add([
-      soft([0.0025, 0.028, 0.009], 0.001, [0, 0.012, 0], CHROME, 0.25, 0.95),
-      soft([0.006, 0.024, 0.026], 0.0028, [0, 0.036, 0], BLACK, 0.5),
-    ]);
-    this.keyM.position.set(...AT.key);
-    this.keyM.rotation.order = 'ZYX';
-    this.grip = add([
-      cyl(0.0185, 0.0185, 0.1, [0, 0, 0], RUBBER, 0.85, 0, undefined, 18),
-      ...Array.from({ length: 9 }, (_, i) =>
+    tool(
+      [
+        soft([0.0025, 0.028, 0.009], 0.001, [0, 0.012, 0], CHROME, 0.25, 0.95),
+        soft([0.006, 0.024, 0.026], 0.0028, [0, 0.036, 0], BLACK, 0.5),
+        // A ring with somebody's red tassel.
         piece(
-          new THREE.TorusGeometry(0.0185, 0.0012, 5, 20),
-          0x101011,
-          0.9,
-          0,
-          [0, -0.04 + i * 0.01, 0],
-          ACROSS,
+          new THREE.TorusGeometry(0.011, 0.0011, 6, 22),
+          CHROME,
+          0.2,
+          1,
+          [0, 0.053, 0.009],
+          rot(0.3, 1.2),
         ),
-      ),
-      soft([0.006, 0.09, 0.006], 0.002, [0.0185, 0, 0], 0x2a2a2c, 0.8),
-    ]);
-    this.grip.position.set(0.214, 1.005, 0.33);
-    this.grip.quaternion.setFromUnitVectors(
-      new THREE.Vector3(0, 1, 0),
-      new THREE.Vector3(-0.41, -0.15, 0.9).normalize(),
+        ...Array.from({ length: 7 }, (_, i) =>
+          bar(
+            [
+              [0, 0.048, 0.017],
+              [0.003 * Math.sin(i * 2), 0.036, 0.027 + 0.002 * Math.cos(i)],
+              [
+                0.005 * Math.sin(i * 2),
+                0.004,
+                0.03 + 0.004 * Math.cos(i * 1.7),
+              ],
+            ],
+            0.0013,
+            0xb01f2c,
+            0.85,
+            0,
+            5,
+          ),
+        ),
+      ],
+      this.key,
     );
-    this.lidM = add([
-      piece(
-        lathe(
-          [
-            [0, 0.017],
-            [0.012, 0.017],
-            [0.027, 0.013],
-            [0.0345, 0.006],
-            [0.0345, -0.004],
-            [0.031, -0.005],
-          ],
-          32,
+    this.steer.add(this.key, this.grip);
+    tool(
+      [
+        cyl(0.0185, 0.0185, 0.1, [0, 0, 0], RUBBER, 0.85, 0, undefined, 18),
+        ...Array.from({ length: 9 }, (_, i) =>
+          piece(
+            new THREE.TorusGeometry(0.0185, 0.0012, 5, 20),
+            0x101011,
+            0.9,
+            0,
+            [0, -0.04 + i * 0.01, 0],
+            ACROSS,
+          ),
         ),
-        CHROME,
-        0.14,
-        1,
-      ),
-      soft([0.05, 0.008, 0.011], 0.003, [0, 0.019, 0], CHROME, 0.2, 1),
-    ]);
+        soft([0.006, 0.09, 0.006], 0.002, [0.0185, 0, 0], 0x2a2a2c, 0.8),
+        // Tassels at the end of the handle.
+        ...Array.from({ length: 12 }, (_, i) =>
+          bar(
+            [
+              [0.01 * Math.cos(i * 0.52), 0.05, 0.01 * Math.sin(i * 0.52)],
+              [
+                0.014 * Math.cos(i * 0.52) - 0.012,
+                0.066,
+                0.014 * Math.sin(i * 0.52) - 0.014,
+              ],
+              [
+                0.016 * Math.cos(i * 0.52) - 0.03,
+                0.066 + 0.004 * Math.sin(i),
+                0.016 * Math.sin(i * 0.52) - 0.055,
+              ],
+            ],
+            0.0016,
+            [0xb01f2c, 0xe0a52a, 0x1f7a4a][i % 3]!,
+            0.7,
+            0,
+            5,
+          ),
+        ),
+      ],
+      this.grip,
+    );
+    // The button of the horn.
+    tool(
+      [
+        cyl(
+          0.0085,
+          0.0085,
+          0.008,
+          [AT.horn[0], AT.horn[1], AT.horn[2]],
+          0xc9281c,
+          0.35,
+          0,
+          rot(0, 0, 0.6),
+          18,
+        ),
+      ],
+      this.steer,
+    );
+    root.add(this.lid);
+    tool(
+      [
+        piece(
+          lathe(
+            [
+              [0, 0.017],
+              [0.012, 0.017],
+              [0.027, 0.013],
+              [0.0345, 0.006],
+              [0.0345, -0.004],
+              [0.031, -0.005],
+            ],
+            32,
+          ),
+          CHROME,
+          0.14,
+          1,
+        ),
+        soft([0.05, 0.008, 0.011], 0.003, [0, 0.019, 0], CHROME, 0.2, 1),
+        cyl(0.024, 0.024, 0.008, [0, -0.007, 0], RUBBER, 0.8),
+      ],
+      this.lid,
+    );
     this.pool = part(
       new THREE.CircleGeometry(0.0265, 28)
         .rotateX(-Math.PI / 2)
@@ -1576,11 +2038,39 @@ export class CloseBike {
         12,
       ),
     ]);
-    this.tapM = add([
-      cyl(0.0105, 0.0105, 0.009, [0, 0, 0], 0x202224, 0.4, 0.3, ACROSS, 18),
-      soft([0.012, 0.042, 0.006], 0.0028, [0, -0.021, -0.003], 0xc9281c, 0.4),
-    ]);
-    this.tapM.position.set(AT.tap[0], AT.tap[1], AT.tap[2] - 0.008);
+    root.add(this.tap);
+    tool(
+      [
+        cyl(0.0105, 0.0105, 0.009, [0, 0, 0], 0x202224, 0.4, 0.3, ACROSS, 18),
+        soft(
+          [0.0125, 0.044, 0.0075],
+          0.003,
+          [0, -0.022, -0.003],
+          0xc9281c,
+          0.4,
+        ),
+      ],
+      this.tap,
+    );
+    // Its two words, as on every old tank.
+    const words = wordsTexture();
+    if (words) {
+      own(words);
+      const sign = part(
+        new THREE.PlaneGeometry(0.056, 0.056).rotateY(Math.PI),
+        own(
+          new THREE.MeshStandardMaterial({
+            map: words,
+            transparent: true,
+            roughness: 0.5,
+            polygonOffset: true,
+            polygonOffsetFactor: -2,
+          }),
+        ),
+      );
+      sign.position.set(AT.tap[0], AT.tap[1], AT.tap[2] - 0.0035);
+      sign.castShadow = false;
+    }
     // The pipe is clear: one sees whether petrol stands in it.
     const line: P3[] = [
       [AT.tap[0], 0.665, AT.tap[2] + 0.01],
@@ -1601,8 +2091,28 @@ export class CloseBike {
     part(tube(line, 0.0052, false, 40, 12), clear).castShadow = false;
     this.petrol = part(tube(line, 0.0036, false, 40, 10), this.fluid);
 
+    // A dark puddle under a drowned engine.
+    this.puddle = part(
+      new THREE.CircleGeometry(0.13, 32)
+        .scale(1.25, 0.8, 1)
+        .rotateX(-Math.PI / 2),
+      own(
+        new THREE.MeshStandardMaterial({
+          color: 0x1c140c,
+          roughness: 0.04,
+          metalness: 0.2,
+          transparent: true,
+          opacity: 0.72,
+          depthWrite: false,
+        }),
+      ),
+    );
+    this.puddle.position.set(0.24, 0.0055, -0.04);
+    this.puddle.castShadow = false;
+
     // Filter: foam that takes on the colour of the road.
-    const foam = part(
+    root.add(this.filter);
+    part(
       lathe(
         [
           [0.02, -0.018],
@@ -1614,21 +2124,12 @@ export class CloseBike {
         40,
       ).applyMatrix4(rot(-Math.PI / 2)),
       this.foam,
+      this.filter,
     );
-    foam.position.set(...AT.filter);
-    add([
-      cyl(
-        0.02,
-        0.02,
-        0.01,
-        [AT.filter[0], AT.filter[1], AT.filter[2] - 0.022],
-        STEEL,
-        0.35,
-        0.9,
-        ACROSS,
-        6,
-      ),
-    ]);
+    tool(
+      [cyl(0.02, 0.02, 0.01, [0, 0, -0.022], STEEL, 0.35, 0.9, ACROSS, 6)],
+      this.filter,
+    );
 
     // Kick starter on the right.
     this.lever.position.set(...AT.kick);
@@ -1666,70 +2167,61 @@ export class CloseBike {
 
     // Plug and cap with cable in three places: on, hanging, at the test.
     const { body, tip } = plugParts();
-    add(body, this.plug);
+    tool(body, this.plug);
     const g = shop.painted(tip);
     g.material = this.tip;
     this.plug.add(g);
     root.add(this.plug);
-    const coil: P3 = [0.24, 0.665, -0.03];
-    const cap = (end: P3, dir: P3) => {
-      const d = new THREE.Vector3(...dir).normalize();
-      const at = (k: number): P3 => [
-        end[0] + d.x * k,
-        end[1] + d.y * k,
-        end[2] + d.z * k,
-      ];
-      return [
-        piece(rod(end, at(0.034), 0.0098, 16), BLACK, 0.55),
-        piece(rod(at(-0.003), at(0.006), 0.0112, 16), 0x202022, 0.6),
+    root.add(this.cap);
+    tool(
+      [
         piece(
-          new THREE.SphereGeometry(0.0105, 14, 10),
+          lathe(
+            [
+              [0.0062, -0.004],
+              [0.0104, -0.004],
+              [0.0108, 0.004],
+              [0.0096, 0.008],
+              [0.0096, 0.026],
+              [0.0106, 0.031],
+              [0.0098, 0.038],
+              [0.005, 0.044],
+              [0, 0.044],
+            ],
+            22,
+          ),
           BLACK,
-          0.55,
-          0,
-          at(0.035),
+          0.5,
         ),
-        at(0.036),
-      ] as const;
-    };
-    const cable = (end: P3, dir: P3, via: readonly P3[]) => {
-      const [a, b, c, tail] = cap(end, dir);
-      return add([
-        a,
-        b,
-        c,
-        bar([tail, ...via, coil], 0.0036, BLACK, 0.5, 0, 8),
-      ]);
-    };
-    const [px, py, pz] = AT.plug,
-      [tx, ty, tz] = AT.test;
-    this.cables = [
-      cable(
-        [px, py, pz - 0.012],
-        [0, 0.25, -1],
-        [
-          [px + 0.012, py + 0.06, pz - 0.055],
-          [0.3, 0.6, -0.085],
-        ],
+        ...[0.012, 0.016, 0.02].map((y) =>
+          piece(
+            new THREE.TorusGeometry(0.0098, 0.0011, 5, 22),
+            0x202022,
+            0.6,
+            0,
+            [0, y, 0],
+            ACROSS,
+          ),
+        ),
+      ],
+      this.cap,
+    );
+    this.lead = new Cable(0.0036, plain(0x141416, 0.42), 26, 8);
+    root.add(this.lead.mesh);
+    add([
+      soft([0.05, 0.036, 0.036], 0.006, [0.245, 0.675, -0.02], BLACK, 0.5),
+      cyl(
+        0.006,
+        0.0075,
+        0.012,
+        [AT.coil[0], AT.coil[1], AT.coil[2] - 0.012],
+        BLACK,
+        0.5,
+        0,
+        ACROSS,
+        14,
       ),
-      cable(
-        [0.335, 0.4, -0.135],
-        [0.05, 1, 0.1],
-        [
-          [0.345, 0.47, -0.13],
-          [0.325, 0.57, -0.1],
-        ],
-      ),
-      cable(
-        [tx - 0.012, ty + 0.006, tz - 0.022],
-        [-0.3, 0.55, -0.7],
-        [
-          [tx + 0.01, ty + 0.06, tz - 0.045],
-          [0.25, 0.63, -0.075],
-        ],
-      ),
-    ];
-    add([soft([0.05, 0.036, 0.036], 0.006, [0.245, 0.675, -0.02], BLACK, 0.5)]);
+    ]);
 
     // Cloth on the ground with what one needs.
     add([
@@ -1752,32 +2244,6 @@ export class CloseBike {
           0,
           rot(0, 0.06),
         ),
-      ),
-      // Ring spanner.
-      soft(
-        [0.15, 0.005, 0.014],
-        0.002,
-        [0.02, 0.013, -0.68],
-        CHROME,
-        0.25,
-        1,
-        rot(0, 0.3),
-      ),
-      piece(
-        new THREE.TorusGeometry(0.0125, 0.0045, 8, 20),
-        CHROME,
-        0.25,
-        1,
-        [0.09, 0.013, -0.701],
-        ACROSS,
-      ),
-      piece(
-        new THREE.TorusGeometry(0.0105, 0.004, 8, 20),
-        CHROME,
-        0.25,
-        1,
-        [-0.051, 0.013, -0.658],
-        ACROSS,
       ),
       // Screwdriver.
       cyl(
@@ -1802,34 +2268,86 @@ export class CloseBike {
         rot(0, 0.2, Math.PI / 2),
         10,
       ),
-      // Wire brush.
-      soft(
-        [0.13, 0.013, 0.02],
-        0.005,
-        [AT.brush[0], 0.02, AT.brush[2]],
-        0xa9743d,
-        0.7,
-        0,
-        rot(0, -0.35),
-      ),
-      ...Array.from({ length: 22 }, (_, i) => {
-        const x = -0.055 + (i % 11) * 0.0055,
-          z = i < 11 ? -0.004 : 0.004,
-          c = Math.cos(0.35),
-          s = Math.sin(0.35);
-        return piece(
-          rod(
-            [AT.brush[0] + x * c - z * s, 0.026, AT.brush[2] + x * s + z * c],
-            [AT.brush[0] + x * c - z * s, 0.043, AT.brush[2] + x * s + z * c],
-            0.0014,
-            5,
-          ),
-          0xc7a24b,
-          0.35,
-          0.9,
-        );
-      }),
     ]);
+    // Box spanner for the plug: its mouth at the origin, along +y.
+    root.add(this.spanner, this.brush, this.rag, this.bottle);
+    tool(
+      [
+        piece(
+          lathe(
+            [
+              [0.0112, 0],
+              [0.0142, 0],
+              [0.0145, 0.004],
+              [0.0145, 0.05],
+              [0.012, 0.056],
+              [0, 0.056],
+            ],
+            24,
+          ),
+          CHROME,
+          0.2,
+          1,
+        ),
+        cyl(
+          0.011,
+          0.011,
+          0.012,
+          [0, 0.0005, 0],
+          0x0b0b0c,
+          0.9,
+          0,
+          undefined,
+          6,
+        ),
+        soft([0.17, 0.0095, 0.015], 0.004, [0.065, 0.045, 0], CHROME, 0.22, 1),
+        soft([0.075, 0.017, 0.023], 0.007, [0.118, 0.045, 0], 0xb5271f, 0.5),
+      ],
+      this.spanner,
+    );
+    // Wire brush: its bristles look to −y, the handle goes along +x.
+    tool(
+      [
+        soft([0.15, 0.013, 0.019], 0.0055, [0.055, 0.0, 0], 0xa9743d, 0.65),
+        ...Array.from({ length: 33 }, (_, i) =>
+          piece(
+            rod(
+              [
+                -0.016 + (i % 11) * 0.0045,
+                -0.005,
+                (Math.floor(i / 11) - 1) * 0.0045,
+              ],
+              [
+                -0.016 + (i % 11) * 0.0048,
+                -0.024,
+                (Math.floor(i / 11) - 1) * 0.0052,
+              ],
+              0.0009,
+              4,
+            ),
+            0xc7a24b,
+            0.35,
+            0.9,
+          ),
+        ),
+      ],
+      this.brush,
+    );
+    // An old cotton cloth, crumpled.
+    const crumple = new THREE.SphereGeometry(0.05, 40, 26);
+    const cp = crumple.getAttribute('position');
+    for (let i = 0; i < cp.count; i += 1) {
+      const v = this.a.fromBufferAttribute(cp, i),
+        k =
+          1 +
+          0.2 *
+            Math.sin(v.x * 95 + 2 * Math.sin(v.y * 60)) *
+            Math.cos(v.z * 80 + v.y * 40) +
+          0.12 * Math.sin(v.y * 170 + v.x * 130);
+      cp.setXYZ(i, v.x * k * 1.15, v.y * k * 0.62, v.z * k);
+    }
+    crumple.computeVertexNormals();
+    part(crumple, plain(0xb9a88c, 0.95), this.rag);
     const bottle = own(
       new THREE.MeshStandardMaterial({
         color: 0xcfe6da,
@@ -1854,8 +2372,9 @@ export class CloseBike {
       ),
       bottle,
     );
-    b.position.set(AT.bottle[0], 0.008, AT.bottle[2]);
-    this.bottleFuel = part(
+    this.bottle.add(b);
+    b.castShadow = false;
+    this.fuel = part(
       lathe(
         [
           [0, 0.003],
@@ -1867,18 +2386,74 @@ export class CloseBike {
         28,
       ),
       this.fluid,
+      this.bottle,
     );
-    this.bottleFuel.position.copy(b.position);
-    add([
-      cyl(
-        0.0155,
-        0.0155,
-        0.02,
-        [AT.bottle[0], 0.226, AT.bottle[2]],
-        0xb8231c,
-        0.45,
+    this.stream = part(
+      new THREE.CylinderGeometry(0.0034, 0.0022, 1, 10).translate(0, -0.5, 0),
+      this.fluid,
+    );
+    this.stream.visible = this.stream.castShadow = false;
+    this.bottleCap.position.set(...BOTTLE);
+    root.add(this.bottleCap);
+    tool(
+      [cyl(0.0155, 0.0155, 0.02, [0.052, 0.012, 0.02], 0xb8231c, 0.45)],
+      this.bottleCap,
+    );
+
+    // Name on the tank and the plate of a bike that never got its number.
+    const badge = badgeTexture(),
+      number = plateTexture();
+    if (badge && number) {
+      own(badge);
+      own(number);
+      const name = own(
+        new THREE.MeshStandardMaterial({
+          map: badge,
+          transparent: true,
+          roughness: 0.25,
+          metalness: 0.4,
+          polygonOffset: true,
+          polygonOffsetFactor: -3,
+        }),
+      );
+      for (const s of [-1, 1]) {
+        // Bent like the tank under it.
+        const g = new THREE.PlaneGeometry(0.17, 0.05, 12, 4);
+        const q = g.getAttribute('position');
+        for (let i = 0; i < q.count; i += 1) {
+          const x = q.getX(i) * -s,
+            y = q.getY(i);
+          const out = tankSide(0.17 + x, 0.8 + y) + 0.0025;
+          q.setXYZ(i, 0.17 + x, 0.8 + y, s * out);
+        }
+        g.computeVertexNormals();
+        const m = part(g, name);
+        m.castShadow = false;
+      }
+      const back = part(
+        new RoundedBoxGeometry(0.006, 0.11, 0.2, 2, 0.002),
+        own(
+          new THREE.MeshStandardMaterial({ color: 0xe9e4d2, roughness: 0.6 }),
+        ),
+      );
+      back.position.set(-0.921, 0.6, 0);
+      back.rotation.z = -0.12;
+      const text = part(
+        new THREE.PlaneGeometry(0.19, 0.1).rotateY(-Math.PI / 2),
+        own(new THREE.MeshStandardMaterial({ map: number, roughness: 0.6 })),
+      );
+      text.position.set(-0.9245, 0.6, 0);
+      text.rotation.z = -0.12;
+      text.castShadow = false;
+    }
+    part(
+      new RoundedBoxGeometry(0.03, 0.05, 0.088, 2, 0.012).translate(
+        -0.906,
+        0.702,
+        0,
       ),
-    ]);
+      this.tail,
+    );
 
     // Chain.
     const link = shop.own(
@@ -1915,6 +2490,7 @@ export class CloseBike {
 
   setPaint(color: number) {
     this.paint.color.setHex(color);
+    this.cover.color.setHex(color);
   }
   kick() {
     this.kickT = 0;
@@ -1922,101 +2498,241 @@ export class CloseBike {
   spark() {
     this.sparkT = 0;
   }
+  /** Turns the handlebar and the front wheel (rad, left is positive). */
+  turnBar(angle: number) {
+    const q = this.steer.quaternion.setFromAxisAngle(STEER, angle);
+    this.steer.position.copy(HEAD).sub(this.a.copy(HEAD).applyQuaternion(q));
+  }
+  /** The wheels roll on by this many metres. */
+  roll(metres: number) {
+    this.turn += metres / R;
+    this.front.rotation.z -= metres / R;
+  }
+  /** Turns only the back wheel, by hand or by the engine. */
+  spin(angle: number) {
+    this.turn += angle;
+  }
+  /** How far the lever is down (0…1). */
+  get down() {
+    return this.lever.rotation.z / LEVER;
+  }
+  set down(x: number) {
+    this.lever.rotation.z = x * LEVER;
+  }
+
+  /** Place of a thing when no hand has it. */
+  home(
+    thing: (typeof THINGS)[number],
+    bike: Bike,
+    at: THREE.Vector3,
+    q: THREE.Quaternion,
+  ) {
+    q.copy(FLAT);
+    const { plugIn, capOn } = bike;
+    switch (thing) {
+      case 'lid':
+        if (bike.lidOn) at.set(AT.lid[0], 0.901, 0);
+        else at.set(-0.13, 0.841, -0.02);
+        return;
+      case 'tap':
+        at.set(AT.tap[0], AT.tap[1], AT.tap[2] - 0.008);
+        q.setFromAxisAngle(Z, bike.tapOpen ? 0 : Math.PI / 2);
+        return;
+      case 'key':
+        at.set(...AT.key);
+        q.copy(KEY);
+        if (bike.key) q.multiply(KEY_ON);
+        return;
+      case 'grip':
+        at.set(0.214, 1.005, 0.33);
+        q.copy(GRIP);
+        if (bike.throttle) q.multiply(TWIST);
+        return;
+      case 'panel':
+        if (bike.panelOn) at.set(-0.19, 0.6, -0.094);
+        else {
+          at.set(-0.36, 0.02, -0.34);
+          q.copy(DOWN90);
+        }
+        return;
+      case 'filter':
+        at.set(...AT.filter);
+        return;
+      case 'plug':
+        if (plugIn) {
+          at.set(...AT.plug);
+          q.copy(PLUG_IN);
+        } else if (capOn) {
+          at.set(...AT.test);
+          q.copy(PLUG_TEST);
+        } else {
+          at.set(...AT.eyes);
+          q.copy(PLUG_EYES);
+        }
+        return;
+      case 'cap':
+        if (!capOn) {
+          at.set(...AT.loose);
+          q.copy(CAP_LOOSE);
+        } else if (plugIn) {
+          at.set(AT.plug[0], AT.plug[1], AT.plug[2] - 0.016);
+          q.copy(CAP_ON);
+        } else {
+          at.set(AT.test[0] - 0.009, AT.test[1] + 0.008, AT.test[2] - 0.018);
+          q.copy(CAP_TEST);
+        }
+        return;
+      case 'bottle':
+        at.set(...BOTTLE);
+        return;
+      case 'spanner':
+        at.set(0.02, 0.02, -0.7);
+        q.copy(LIES);
+        return;
+      case 'brush':
+        at.set(AT.brush[0], 0.032, AT.brush[2]);
+        q.copy(BRUSH);
+        return;
+      default:
+        at.set(-0.3, 0.034, -0.56);
+    }
+  }
 
   /** Shows the bike as it is. `spin`: the engine drives the back wheel. */
-  update(dt: number, bike: Bike, spin: boolean, still: boolean) {
+  update(dt: number, bike: Bike, still: boolean, shown = bike.running) {
     const k = still ? 1 : 1 - Math.exp(-dt * 14);
     this.kickT += dt;
     this.sparkT += dt;
-    // Down fast, back by its spring.
+    // Back by its spring.
     const t = this.kickT;
-    const down = t < 0.16 ? t / 0.16 : Math.max(0, 1 - (t - 0.3) / 0.35);
-    this.lever.rotation.z = 1.45 * Math.min(1, down);
+    if (!this.held.has('lever')) this.down = Math.max(0, this.down - dt * 3.4);
     // It catches with a jerk and then runs on, never quite still.
-    this.ran = bike.running ? this.ran + dt : 0;
-    this.shake = bike.running
-      ? 0.0018 + 0.006 * Math.exp(-this.ran * 2.2)
+    this.ran = shown ? this.ran + dt : 0;
+    const shake = shown
+      ? 0.0016 + 0.007 * Math.exp(-this.ran * 2.2)
       : t < 0.35
-        ? 0.004
+        ? 0.005 * (1 - t / 0.35)
         : 0;
-    const w = performance.now() / 1000;
-    this.root.position.y = still ? 0 : this.shake * Math.sin(w * 95);
-    this.root.rotation.x = still ? 0 : this.shake * 1.1 * Math.sin(w * 61);
+    this.clock += dt;
+    const w = this.clock;
+    this.quake.set(
+      still ? 0 : shake * 0.5 * Math.sin(w * 77),
+      still ? 0 : shake * Math.sin(w * 95),
+      still ? 0 : shake * 1.1 * Math.sin(w * 61),
+    );
 
-    this.keyM.rotation.set(0, bike.key ? 1.35 : 0, 0.42);
-    this.tapM.rotation.z +=
-      ((bike.tapOpen ? 0 : Math.PI / 2) - this.tapM.rotation.z) * k;
+    for (const name of THINGS) {
+      if (this.held.has(name)) continue;
+      this.home(name, bike, this.a, this.q);
+      const thing = this[name];
+      // The bar turns with a little life of its own while it hangs.
+      thing.position.lerp(this.a, this.fresh ? 1 : k);
+      thing.quaternion.slerp(this.q, this.fresh ? 1 : k);
+    }
+    this.fresh = false;
+    if (!bike.capOn && !this.held.has('cap')) {
+      const swing = 0.5 * Math.exp(-t * 1.1) + 0.03;
+      this.cap.position.x += swing * 0.03 * Math.sin(w * 7);
+      this.cap.quaternion.multiply(
+        this.q.setFromAxisAngle(Z, swing * 0.5 * Math.sin(w * 7 + 0.5)),
+      );
+    }
+    // The cable follows its cap.
+    this.a.set(...AT.coil);
+    this.a.z -= 0.016;
+    this.b.set(0, 0.012, -0.075);
+    this.c.set(0, 0.041, 0).applyQuaternion(this.cap.quaternion);
+    this.d.copy(this.c).multiplyScalar(1.9);
+    this.c.add(this.cap.position);
+    this.lead.bend(this.a, this.b, this.c, this.d, bike.capOn ? 0 : 0.02);
+
+    const { look } = this;
     this.petrol.visible = bike.flows;
-    if (bike.lidOn) this.a.set(AT.lid[0], 0.901, 0);
-    else this.a.set(-0.13, 0.838, -0.02);
-    this.lidM.position.lerp(this.a, k);
-    this.lidM.rotation.x = bike.lidOn ? 0 : 0.05;
-    this.pool.visible = !bike.lidOn;
+    this.pool.visible =
+      this.lid.position.y < 0.88 || this.lid.position.y > 0.93;
     this.inside.color.setHex(bike.tank > 0 ? 0xb8741a : 0x24170f);
     this.inside.roughness = bike.tank > 0 ? 0.05 : 0.95;
-    this.bottleFuel.scale.y = bike.tank > 0 && bike.tank < 0.5 ? 0.12 : 1;
-    if (bike.panelOn) this.a.set(-0.19, 0.6, -0.094);
-    else this.a.set(-0.36, 0.02, -0.34);
-    this.panel.position.lerp(this.a, k);
-    this.panel.rotation.x +=
-      ((bike.panelOn ? 0 : -Math.PI / 2 + 0.05) - this.panel.rotation.x) * k;
-    this.foam.color.setHex(bike.dust > 0.5 ? 0x9a8261 : 0x24282d);
+    this.fuel.scale.y = Math.max(0.02, look.fuel);
+    this.fuel.visible = look.fuel > 0.03;
+    this.foam.color.setHex(0x24282d).lerp(DUST, look.dust);
+    this.puddle.visible = look.wet > 0.02;
+    this.puddle.scale.setScalar(0.35 + 0.65 * look.wet);
     this.lamp.emissive.setHex(bike.key ? 0x21ff5a : 0);
-    this.lamp.emissiveIntensity = 1.6;
-    this.lens.emissive.setHex(bike.running ? 0xfff0c8 : 0);
+    this.lamp.emissiveIntensity = 2.2;
+    this.lens.emissive.setHex(shown ? 0xfff0c8 : 0);
     this.lens.emissiveIntensity = 1.5;
+    this.tail.emissive.setHex(shown ? 0xff1a10 : 0);
+    this.tail.emissiveIntensity = 0.8;
 
-    // Plug: in the head, at the test on the fins, or before your eyes.
-    const test = !bike.plugIn && bike.capOn;
-    this.cables.forEach(
-      (c, i) => (c.visible = i === (!bike.capOn ? 1 : test ? 2 : 0)),
-    );
-    if (bike.plugIn) {
-      this.a.set(...AT.plug);
-      this.b.set(0, 0, 1);
-    } else if (test) {
-      this.a.set(...AT.test);
-      this.b.set(0.35, -0.35, 0.6).normalize();
-    } else {
-      this.a.set(AT.plug[0] - 0.05, AT.plug[1] + 0.035, -0.235);
-      this.b.set(0.55, 0.8, -0.15).normalize();
-    }
-    this.plug.position.lerp(this.a, k);
-    this.o.quaternion.setFromUnitVectors(this.a.set(0, 1, 0), this.b);
-    this.plug.quaternion.slerp(this.o.quaternion, k);
-    const size = bike.plugIn ? 1 : test ? 1.25 : 1.9;
-    this.plug.scale.setScalar(
-      this.plug.scale.x + (size - this.plug.scale.x) * k,
-    );
-    this.tip.color.setHex(
-      bike.plugWet ? 0x1d1712 : bike.soot > 0.5 ? 0x0b0b0b : 0xa8754a,
-    );
-    this.tip.roughness = bike.plugWet ? 0.05 : 0.85;
+    this.tip.color.setHex(0xb07d50).lerp(BLACKENED, Math.min(1, look.soot));
+    if (look.wet > 0) this.tip.color.lerp(WET, Math.min(1, look.wet) * 0.85);
+    this.tip.roughness = 0.85 - 0.8 * Math.min(1, look.wet);
     const s = this.sparkT;
     this.glow.visible = s < 0.5 && Math.sin(s * 70) > -0.2;
     if (this.glow.visible) {
-      this.glow.position.set(0, 0.032, 0).applyMatrix4(this.plug.matrix);
+      if (bike.capOn && bike.plugIn) this.glow.visible = false;
+      else if (bike.capOn)
+        this.glow.position
+          .set(0, 0.032, 0)
+          .applyQuaternion(this.plug.quaternion)
+          .add(this.plug.position);
+      // Without a plug it jumps from the cap to the nearest metal.
+      else
+        this.glow.position
+          .set(0, -0.012, 0)
+          .applyQuaternion(this.cap.quaternion)
+          .add(this.cap.position);
       this.glow.scale.setScalar(0.5 + 0.8 * Math.abs(Math.sin(s * 41)));
     }
-
-    if (spin) this.turn += dt * 9;
     this.rear.rotation.z = -this.turn;
-    this.chain(bike.chainOn);
+    if (!this.held.has('chain')) look.chain = bike.chainOn ? 1 : 0;
+    this.chain(look.chain);
+  }
+  /** What the running engine adds to its place. */
+  readonly quake = new THREE.Vector3();
+  private clock = 0;
+  private fresh = true;
+  /** The next picture shows everything at its place at once: another bike. */
+  reset(bike: Bike) {
+    this.fresh = true;
+    this.held.clear();
+    this.look.soot = bike.soot;
+    this.look.wet = bike.plugWet ? 1 : 0;
+    this.look.dust = bike.dust > 0.5 ? 1 : 0;
+    this.look.fuel = 1;
+    this.stream.visible = false;
+    this.down = 0;
+    this.turnBar(0);
   }
 
-  private chain(on: boolean) {
-    const key = `${on}|${on ? this.turn : 0}`;
+  private chain(on: number) {
+    const key = `${on.toFixed(3)}|${on > 0.99 ? this.turn : 0}`;
     if (key === this.chainKey) return;
     this.chainKey = key;
-    const line = this.matrices[on ? 'on' : 'off'],
+    const good = this.matrices.on,
+      bad = this.matrices.off,
       n = LINKS * 4;
-    const shift = on ? (this.turn * 0.076) / (2.05 / LINKS) : 0;
+    const shift = on > 0.99 ? (this.turn * 0.076) / (2.05 / LINKS) : 0;
+    const p = this.a,
+      q = this.b;
+    // It climbs onto the teeth link after link, from the front to the back.
+    const point = (f: number, out: THREE.Vector3) => {
+      const g = ((f % n) + n) % n,
+        j = Math.floor(g),
+        i = (j + 1) % n;
+      out.lerpVectors(good[j]!, good[i]!, g - j);
+      if (on >= 1) return;
+      const share = Math.min(1, Math.max(0, on * 2.2 - (g / n) * 1.2));
+      const s = share * share * (3 - 2 * share);
+      this.c.lerpVectors(bad[j]!, bad[i]!, g - j);
+      out.lerpVectors(this.c, out, s);
+      out.z -= 0.022 * Math.sin(Math.PI * s);
+    };
     for (let i = 0; i < LINKS; i += 1) {
-      const f = ((((i - shift) * 4) % n) + n) % n,
-        j = Math.floor(f);
-      const p = line[j]!,
-        q = line[(j + 1) % n]!;
-      this.o.position.lerpVectors(p, q, f - j);
+      const f = (i - shift) * 4;
+      point(f, p);
+      point(f + 1, q);
+      this.o.position.copy(p);
       this.o.rotation.set(0, 0, Math.atan2(q.y - p.y, q.x - p.x));
       this.o.scale.set(1, i % 2 ? 1 : 1.18, i % 2 ? 0.7 : 1.15);
       this.o.updateMatrix();
@@ -2027,8 +2743,20 @@ export class CloseBike {
 
   dispose() {
     this.links.dispose();
+    this.lead.dispose();
     this.more.forEach((m) => m.dispose());
     this.shop.dispose();
     this.root.removeFromParent();
   }
 }
+/** How far the kick lever goes (rad). */
+const LEVER = 1.45;
+const Z = new THREE.Vector3(0, 0, 1);
+const KEY = euler(0, 0, 0.42),
+  KEY_ON = new THREE.Quaternion().setFromAxisAngle(Y, 1.35),
+  TWIST = new THREE.Quaternion().setFromAxisAngle(Y, -0.9);
+const LIES = euler(0, 0.35, 0).multiply(euler(Math.PI / 2, 0, 0)),
+  BRUSH = euler(0, -0.35, 0).multiply(euler(Math.PI / 2, 0, 0));
+const DUST = new THREE.Color(0x9a8261),
+  BLACKENED = new THREE.Color(0x090909),
+  WET = new THREE.Color(0x1d1712);

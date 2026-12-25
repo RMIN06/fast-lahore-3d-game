@@ -1,5 +1,6 @@
 import { badminton } from './badminton/game';
 import { basketball } from './basketball/game';
+import { card as bikeCard } from './bikerepair/card';
 import { bookhunt } from './bookhunt/game';
 import { chess } from './chess/game';
 import {
@@ -103,7 +104,8 @@ export const MINIGAMES: Record<MiniGameId, MiniGameDef> = {
     id: 'bikerepair',
     title: 'The bike won’t start',
     about:
-      'A friend’s motorbike is dead. Kick it, listen, look at the parts and find out why. First press looks, second press touches.',
+      'A friend’s motorbike is dead. Kick it, listen, look at the parts and find out why. Click looks, holding works.',
+    card: bikeCard,
     modes: [
       { id: 'friends', label: 'Seven friends' },
       { id: 'mystery', label: 'Mystery faults' },

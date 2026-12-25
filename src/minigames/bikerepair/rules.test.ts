@@ -6,7 +6,7 @@ import { Bike, FAULTS, grade, JOBS, mystery } from './rules';
 function repair(b: Bike): number {
   let n = 0;
   while (!b.rolls) {
-    if ((n += 1) > 40) throw new Error(`stuck: ${b.faults.join()}`);
+    if ((n += 1) > 45) throw new Error(`stuck: ${b.faults.join()}`);
     const { part } = b.hint();
     if (part === 'kick') b.kick();
     else if (part === 'gear') b.gear();
@@ -89,7 +89,7 @@ describe('the motorbike', () => {
   });
   it('every job can be done within its par', () => {
     for (const j of JOBS)
-      expect(repair(new Bike(j.faults)), j.friend).toBeLessThanOrEqual(
+      expect(repair(new Bike(j.faults, j.cold)), j.friend).toBeLessThanOrEqual(
         j.par + 1,
       );
   });
@@ -99,8 +99,58 @@ describe('the motorbike', () => {
       const m = mystery(r);
       expect(new Bike(m.faults).faults.length).toBe(m.faults.length);
       expect(m.answer.length).toBeGreaterThan(8);
-      repair(new Bike(m.faults));
+      repair(new Bike(m.faults, m.cold));
     }
+  });
+  it('a cold one coughs twice and then wants to be pushed', () => {
+    const b = new Bike(['tap'], 2);
+    b.use('tap');
+    const heard = [b.kick(), b.kick(), b.kick(), b.kick()].map((k) => k.sound);
+    expect(heard.filter((x) => x === 'cough').length).toBeGreaterThanOrEqual(2);
+    expect(heard).not.toContain('start');
+    expect(b.wants).toBe(true);
+    expect(b.hint().part).toBe('gear');
+    expect(b.gear().ok).toBe(true);
+    expect(b.rolls).toBe(true);
+  });
+  it('nobody pushes with an open tank', () => {
+    const b = new Bike([], 1);
+    b.kick();
+    expect(b.wants).toBe(true);
+    b.use('lid');
+    expect(b.gear().ok).toBe(false);
+    expect(b.hint().part).toBe('lid');
+    b.use('lid');
+    expect(b.gear().ok).toBe(true);
+  });
+  it('`can` answers without touching', () => {
+    const b = new Bike();
+    expect(b.can('tap').ok).toBe(true);
+    expect(b.tapOpen).toBe(true);
+    expect(b.can('plug').ok).toBe(false);
+  });
+  it('every fault gives itself away at a part that can be reached', () => {
+    for (const f of FAULTS) {
+      const tell = new Bike([f]).tell()!;
+      expect(tell.text.length).toBeGreaterThan(10);
+      expect(new Bike([f]).look(tell.part)).not.toBe('');
+    }
+    expect(new Bike().tell()).toBeUndefined();
+  });
+  it('funny things: the horn sticks until it is hit, oil flies, petrol splashes', () => {
+    const b = new Bike();
+    b.use('horn');
+    expect(b.honks).toBe(true);
+    b.use('horn');
+    expect(b.honks).toBe(false);
+    b.use('screw');
+    expect(b.oiled).toBe(1);
+    expect(b.faults).toEqual([]);
+    const wet = new Bike(['flooded']);
+    wet.use('cap');
+    wet.use('plug');
+    expect(wet.kick().splash).toBe(true);
+    expect(new Bike(['soot']).kick().bang).toBe(true);
   });
   it('grades', () => {
     expect(grade(4, 3, 0)).toBe('ustad');
