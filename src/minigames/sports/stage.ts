@@ -9,6 +9,7 @@ import { venueYaw } from '../venue';
 import { Athlete } from './athlete';
 import type { Stance } from './athlete';
 import type { Court } from './courts';
+import type { BibLook } from './bib';
 import { Dust, Spots, Streak } from './effects';
 import { Ticker } from './flight';
 import type { Flight } from './flight';
@@ -16,6 +17,9 @@ import { Net } from './net';
 import type { NetPlan } from './net';
 import { Players } from './players';
 import { Workshop } from './props';
+import { places } from './stands';
+import type { Sport } from './stands';
+import { Watchers } from './watchers';
 import { cutWorld } from './worldcut';
 import type { CutBox } from './worldcut';
 import './hud.css';
@@ -42,6 +46,8 @@ export class Stage {
   /** three.js yaw looking along +u. */
   readonly yaw: number;
   readonly athletes: Athlete[] = [];
+  /** People beside the court, once `watch` has been called. */
+  crowd: Watchers | undefined;
   private readonly nets: Net[] = [];
   private readonly streaks: Streak[] = [];
   private readonly undo: (() => void)[] = [];
@@ -110,6 +116,7 @@ export class Stage {
     shirt: string,
     stance: Stance,
     role: 'you' | 'other' = 'other',
+    bib?: BibLook,
   ): Athlete {
     const you = role === 'you';
     const a = new Athlete(
@@ -118,12 +125,20 @@ export class Stage {
         body: you ? this.avatar.body : 'male',
         shirt,
         avatar: you ? this.avatar : undefined,
+        bib,
       }),
       stance,
     );
     this.athletes.push(a);
     this.root.add(a.root);
     return a;
+  }
+
+  /** Fills the places beside the court (data/details/sports.json, `watch`). */
+  watch(sport: Sport): Watchers {
+    const crowd = new Watchers(this.root, places(sport, this.court), sport);
+    this.undo.push(() => crowd.dispose());
+    return (this.crowd = crowd);
   }
 
   /** Third-person sports show an athlete instead of the walking player. */
@@ -282,8 +297,12 @@ export class Stage {
 
   // ------------------------------------------------------------------- frame
 
-  /** Bodies, nets and effects of this frame; call after the ball has moved. */
-  update(dt: number) {
+  /**
+   * Bodies, nets and effects of this frame; call after the ball has moved.
+   * `ball` is what the people beside the court look at.
+   */
+  update(dt: number, ball?: { x: number; y: number; z: number }) {
+    if (ball) this.crowd?.update(dt, ball);
     for (let i = 0; i < this.athletes.length; i += 1) {
       const m = this.athletes[i]!;
       if (m.root.visible) m.update(dt);

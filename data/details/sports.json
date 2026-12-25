@@ -4,7 +4,10 @@
   "cricket": {
     "surface": 0.182,
     "batAt": -1,
-    "crease": { "popping": 1.22, "confidence": "rules" },
+    "crease": {
+      "popping": 1.22,
+      "confidence": "rules"
+    },
     "drawn": {
       "stumpGap": 0.1,
       "bailTop": 0.9,
@@ -67,7 +70,176 @@
     "court": 2,
     "surface": 0.058,
     "youAt": -1,
-    "drawn": { "ground": 0.05, "postOut": 0.22, "netTop": 1.53 }
+    "drawn": {
+      "ground": 0.05,
+      "postOut": 0.22,
+      "netTop": 1.53
+    }
   },
-  "tabletennis": { "youAt": -1, "top": 0.76 }
+  "tabletennis": {
+    "youAt": -1,
+    "top": 0.76
+  },
+  "drawnStands": {
+    "note": "The blue team bench under a roof, as art/south.py (shelter) draws it: its middle stands `in` metres inside the fence, the planks lie `seatBack` nearer to the fence than that, `top` is their upper side above `floor`.",
+    "shelter": {
+      "in": 0.95,
+      "seatBack": 0.12,
+      "floor": 0.08,
+      "top": 0.478,
+      "places": [-1.2, -0.4, 0.4, 1.2]
+    }
+  },
+  "watch": {
+    "note": "Invented students who watch while a game runs. `stand`: groups, `at` metres along and across the court from its middle, `n` people. `benches`: garden benches up to this far away. `full`: share of the bench places that are taken.",
+    "confidence": "placeholder",
+    "futsal": {
+      "full": 0.75,
+      "stand": [
+        {
+          "at": [-9, 11.6],
+          "n": 4
+        },
+        {
+          "at": [0.5, 11.6],
+          "n": 5
+        },
+        {
+          "at": [10, 11.6],
+          "n": 3
+        },
+        {
+          "at": [-6, -11.6],
+          "n": 4
+        },
+        {
+          "at": [6, -11.6],
+          "n": 4
+        }
+      ]
+    },
+    "basketball": {
+      "full": 0.75,
+      "stand": [
+        {
+          "at": [5, 8.2],
+          "n": 4
+        },
+        {
+          "at": [8.5, -8.2],
+          "n": 4
+        },
+        {
+          "at": [1, -8.2],
+          "n": 3
+        }
+      ]
+    },
+    "badminton": {
+      "benches": 14,
+      "full": 0.85,
+      "stand": [
+        {
+          "at": [3.5, 4.6],
+          "n": 3
+        },
+        {
+          "at": [2.5, -4.6],
+          "n": 3
+        }
+      ]
+    },
+    "tabletennis": {
+      "stand": [
+        {
+          "at": [0.6, 3.1],
+          "n": 4
+        },
+        {
+          "at": [0.6, -3.1],
+          "n": 4
+        },
+        {
+          "at": [5.3, 0],
+          "n": 4
+        }
+      ]
+    },
+    "cricket": {
+      "stand": [
+        {
+          "at": [-9, 24.2],
+          "n": 5
+        },
+        {
+          "at": [-22, 34.6],
+          "n": 5
+        },
+        {
+          "at": [-14, -22.5],
+          "n": 5
+        },
+        {
+          "at": [-27, -30.5],
+          "n": 5
+        },
+        {
+          "at": [-54.5, 3],
+          "n": 5
+        }
+      ]
+    },
+    "streetcricket": {
+      "stand": [
+        {
+          "at": [-1, 2.9],
+          "n": 4
+        },
+        {
+          "at": [-8, 2.9],
+          "n": 3
+        },
+        {
+          "at": [3, -2.9],
+          "n": 3
+        }
+      ]
+    },
+    "armwrestling": {
+      "stand": [
+        {
+          "at": [0.75, 1.0],
+          "n": 1
+        },
+        {
+          "at": [0.25, 1.35],
+          "n": 1
+        },
+        {
+          "at": [-0.35, 1.5],
+          "n": 1
+        },
+        {
+          "at": [1.0, 0.5],
+          "n": 1
+        },
+        {
+          "at": [0.8, -0.95],
+          "n": 1
+        },
+        {
+          "at": [0.3, -1.35],
+          "n": 1
+        },
+        {
+          "at": [-0.3, -1.5],
+          "n": 1
+        },
+        {
+          "at": [1.05, -0.45],
+          "n": 1
+        }
+      ]
+    }
+  }
 }

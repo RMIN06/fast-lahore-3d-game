@@ -7,6 +7,8 @@ import { DEFAULT_AVATAR } from '../../systems/save';
 import { Pointing } from '../free/pointing';
 import type { Shot } from '../free/pointing';
 import { drawKey, hideBody, Tag } from '../free/tag';
+import { places } from '../sports/stands';
+import { Watchers } from '../sports/watchers';
 import { Players } from '../sports/players';
 import type {
   BoardHud,
@@ -73,6 +75,7 @@ export class ArmSession implements Session {
   private readonly pointing: Pointing;
   private readonly undoBody: () => void;
   private readonly undoCrowd: () => void;
+  private readonly crowd: Watchers;
   private readonly ringShape = new THREE.RingGeometry(0.93, 1, 72);
   private readonly target: THREE.Mesh<
     THREE.RingGeometry,
@@ -89,6 +92,7 @@ export class ArmSession implements Session {
     fov: VIEW.fov,
   };
   private readonly hands = new THREE.Vector3();
+  private readonly seen = new THREE.Vector3();
   private readonly eyes = new THREE.Vector3();
   private readonly back = new THREE.Quaternion();
   private readonly held = { mouse: false, key: false };
@@ -120,6 +124,16 @@ export class ArmSession implements Session {
     ctx.scene.add(this.root);
     this.undoBody = hideBody(ctx.scene);
     this.undoCrowd = this.curtain(at[0], at[2]);
+    this.crowd = new Watchers(
+      ctx.scene,
+      places('armwrestling', {
+        ...venue,
+        center: [at[0], at[2]],
+        y: at[1],
+        edge: [],
+      }),
+      'arm-table',
+    );
 
     const avatar = useAppStore.getState().profile?.avatar ?? DEFAULT_AVATAR;
     this.body = avatar.body;
@@ -293,6 +307,7 @@ export class ArmSession implements Session {
     if (!round.winner) return;
     const won = round.winner > 0;
     this.wins[won ? 0 : 1] += 1;
+    this.crowd.react(won ? 0 : 1, true);
     this.phase = 'down';
     this.t = 0;
     this.message = won ? 'Down! Your round.' : `Down. ${this.name}’s round.`;
@@ -340,6 +355,10 @@ export class ArmSession implements Session {
       turn,
       busy,
       round.attacked || phase === 'ask' ? this.eyes : hands,
+    );
+    this.crowd.update(
+      dt,
+      this.seen.copy(hands).applyMatrix4(this.root.matrixWorld),
     );
     this.rings();
   }
@@ -469,6 +488,7 @@ export class ArmSession implements Session {
 
   dispose() {
     this.pointing.dispose();
+    this.crowd.dispose();
     this.undoCrowd();
     this.undoBody();
     this.players.dispose();

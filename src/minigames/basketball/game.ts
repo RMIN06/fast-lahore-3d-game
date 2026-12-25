@@ -131,6 +131,7 @@ export class Shooting implements Session {
     const court = basketballCourt(ctx.venue);
     const stage = (this.stage = new Stage(ctx, court, 5, true));
     const { shop } = stage;
+    stage.watch('basketball');
     const spots = hoopSpots(court);
     this.state = newShooting(mode);
     this.rimA = spots.rim;
@@ -332,6 +333,9 @@ export class Shooting implements Session {
     recordShot(this.state, this.made, this.distance);
     if (!this.made) this.message = `Missed${this.miss && ` · ${this.miss}`}`;
     this.spot += 1;
+    const { crowd } = this.stage;
+    if (this.made) crowd?.react(0, !this.touched);
+    else if (this.touched) crowd?.gasp();
   }
 
   private step(b: Ball) {
@@ -603,7 +607,7 @@ export class Shooting implements Session {
     if (this.done) return;
 
     this.people(dt);
-    stage.update(dt);
+    stage.update(dt, (this.ball('shot') ?? this.balls[0]!).f);
     const flying = this.pass();
     if (flying) {
       this.wait -= dt;
