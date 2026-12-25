@@ -55,6 +55,9 @@ async function settings(page: Page) {
   await answer(page, 'How long', 1);
   await answer(page, 'How many runs', 4);
   await expect(page.getByTestId('cricket-big-word')).toContainText('24 runs');
+  // A click goes on to the first ball.
+  await page.waitForTimeout(600);
+  await page.mouse.click(400, 300);
 }
 /** The numbers of the panel in development. */
 const numbers = async (page: Page) =>
