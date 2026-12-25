@@ -22,6 +22,8 @@ export interface Thrower {
   say(text: string, seconds?: number): void;
   /** The own body is drawn. */
   body(there: boolean): void;
+  /** The notice, while the class laughs. */
+  notice(): void;
   /** From where the eyes look at this moment. */
   eyes(): { x: number; y: number; z: number; yaw: number; pitch: number };
 }
@@ -46,15 +48,16 @@ function red(v: Thrower, power: number) {
   const dx = v.seat.x - x,
     dz = v.seat.z - z,
     d = Math.hypot(dx, dz) || 1;
+  // Nearly straight down, or the board would be lit as well.
   fright.gloom.shine(
-    x + (dx / d) * 0.95,
-    2.5,
-    z + (dz / d) * 0.95,
-    x,
-    1.15,
-    z,
+    x + (dx / d) * 0.46,
+    2.72,
+    z + (dz / d) * 0.46,
+    x + (dx / d) * 0.24,
+    1.1,
+    z + (dz / d) * 0.24,
     power,
-    0.72,
+    0.92,
   );
 }
 
@@ -93,7 +96,7 @@ export function* carried(v: Thrower): Scene {
   // ---- a red light, and a head that turns
   gloom.to(0, 0, 0);
   shot.fov = 34;
-  lookTo({ black: 0, red: 0.5, edges: 0.8 }, 0.9);
+  lookTo({ black: 0, red: 0.96, edges: 0.6 }, 0.9);
   fright.play('swell', { gain: 0.7 });
   const near = { ...shot };
   const from = Math.atan2(-(lookAway.x - teacher.x), -(lookAway.z - teacher.z));
@@ -101,7 +104,7 @@ export function* carried(v: Thrower): Scene {
   const way = wrap(to - from) || Math.PI;
   heartbeat(98, 1);
   yield* over(2.3, (k, dt) => {
-    red(v, 1.7);
+    red(v, 4.6);
     const a = from + way * k;
     // The neck first; the shoulders come when it cannot go further.
     if (Math.abs(wrap(a - body.yaw)) > 0.95) body.face(dt, a, 1.6);
@@ -117,7 +120,7 @@ export function* carried(v: Thrower): Scene {
   });
   heartbeat(118, 1);
   yield* over(0.8, (_k, dt) => {
-    red(v, 1.7);
+    red(v, 4.6);
     body.face(dt, to, 3);
     fright.hold(teacher, dt, seat.x, 1.2, seat.z);
     follow(v, dt, 4);
@@ -142,7 +145,7 @@ export function* carried(v: Thrower): Scene {
     ],
     2.05,
     (dt) => {
-      red(v, 1.7);
+      red(v, 4.6);
       follow(v, dt, 7);
       const left = Math.hypot(sx - teacher.x, sz - teacher.z);
       shot.fov = wide + (58 - wide) * (1 - Math.min(1, left / reach));
@@ -158,7 +161,7 @@ export function* carried(v: Thrower): Scene {
   body.stand(STERN);
   const face = Math.atan2(-(seat.x - sx), -(seat.z - 0.13 - sz));
   yield* over(0.75, (_k, dt) => {
-    red(v, 1.8);
+    red(v, 4.6);
     body.face(dt, face, 6);
     fright.hold(teacher, dt, shot.x, shot.y, shot.z);
     follow(v, dt, 8);
@@ -166,7 +169,7 @@ export function* carried(v: Thrower): Scene {
   // ---- up
   body.play(GRAB);
   yield* over(0.4, (_k, dt) => {
-    red(v, 1.8);
+    red(v, 4.6);
     fright.hold(teacher, dt, shot.x, shot.y, shot.z);
     follow(v, dt, 8, 0.12);
   });
@@ -177,7 +180,7 @@ export function* carried(v: Thrower): Scene {
   v.body(false);
   const low = { ...shot };
   yield* over(0.75, (k, dt) => {
-    red(v, 1.8);
+    red(v, 4.6);
     fright.hold(teacher, dt, shot.x, shot.y, shot.z);
     follow(v, dt, 9, 0.05);
     shot.y = low.y + 0.62 * k;
@@ -195,13 +198,14 @@ export function* carried(v: Thrower): Scene {
   body.place(aisle, 0, sz, Math.PI);
   body.stand(CARRY);
   lookTo({ black: 0, edges: 0.35 }, 0.25);
-  let sway = 0;
+  let sway = 0,
+    swing = 0;
   shot.fov = 66;
   const hang = (dt: number) => {
     const back = body.yaw + Math.PI;
     // The eyes hang behind the back and see where they come from.
-    const x = teacher.x - Math.sin(back) * 0.42,
-      z = teacher.z - Math.cos(back) * 0.42;
+    const x = teacher.x - Math.sin(back) * 0.34,
+      z = teacher.z - Math.cos(back) * 0.34;
     if (body.footfall) {
       sway = 1;
       shake(0.012, 0.2);
@@ -209,11 +213,19 @@ export function* carried(v: Thrower): Scene {
     sway *= Math.exp(-5 * dt);
     shot.x = x;
     shot.z = z;
-    shot.y = 1.44 - 0.055 * sway;
+    shot.y = 1.5 - 0.055 * sway;
     shot.yaw = -back;
-    shot.pitch = -0.13 - 0.05 * sway;
-    shot.roll = 0.13 * Math.sin(stage.time * 5.2);
-    for (const m of stage.mates) m.turnTo.set(x, 1.35, z);
+    shot.pitch = -0.24 - 0.05 * sway;
+    swing += dt * 5.2;
+    shot.roll = 0.13 * Math.sin(swing);
+    for (const m of stage.mates) {
+      m.turnTo.set(x, 1.4, z);
+      // They turn round on their chairs, as far as a chair allows.
+      const to = Math.atan2(-(x - m.seat.x), -(z - m.seat.z));
+      const g = m.rig.group;
+      const want = Math.max(-0.95, Math.min(0.95, to * 0.6));
+      g.rotation.y += (want - g.rotation.y) * ease(3 + 3 * m.habit, dt);
+    }
   };
   hang(0);
   const stop = door.z - 0.95;
@@ -230,21 +242,23 @@ export function* carried(v: Thrower): Scene {
   // ---- the door
   yield* over(0.25, (_k, dt) => hang(dt));
   const turn = body.yaw;
+  // Nobody can look into the shoulder that carries.
+  body.root.visible = false;
   yield* over(0.4, (k, dt) => {
     // Half a turn: now the door is in front of the eyes.
     body.face(dt, turn + Math.PI * k, 12);
     hang(dt);
     shot.yaw = -(turn + Math.PI + Math.PI * k);
-    shot.pitch = -0.13 + 0.13 * k;
+    shot.pitch = -0.24 + 0.24 * k;
   });
   fright.play('bang', { vital: true }, door.x, 1.2, door.z);
   shake(0.06, 0.5);
-  body.place(door.x, 0, door.z - 0.75, Math.PI);
+  body.place(door.x, 0, door.z - 1.2, Math.PI);
   yield* over(0.2, (k) => {
     door.open = k;
     shot.yaw = Math.PI;
     shot.x = door.x;
-    shot.z = door.z - 0.75 + 0.35 * k;
+    shot.z = door.z - 0.75 + 0.3 * k;
   });
   door.open = 1;
   // ---- one swing, and away
@@ -254,6 +268,7 @@ export function* carried(v: Thrower): Scene {
     shot.z = at.z - 0.22 * k;
     shot.y = at.y - 0.18 * k;
   });
+  body.root.visible = true;
   fright.play('fly', { vital: true });
   slowMotion(0.55, 0.6);
   const off = shot.z,
@@ -320,8 +335,9 @@ function* shut(v: Thrower): Scene {
   fright.play('fx-laugh-giggle', { vital: true }, door.x, 1.2, door.z + 0.1);
   yield* wait(0.9);
   fright.play('fx-laugh-behind', { vital: true }, door.x, 1.3, door.z + 0.1);
+  v.notice();
   const y = shot.y;
-  yield* over(3.6, (k, dt) => {
+  yield* over(4.4, (k, dt) => {
     // Slowly up on the elbows; the head sinks again.
     shot.y = y + 0.14 * Math.sin(k * Math.PI);
     shot.roll += (0.1 * Math.sin(k * 6) - shot.roll) * ease(3, dt);
@@ -377,5 +393,6 @@ export function* shown(v: Thrower): Scene {
   body.root.visible = false;
   fright.play('slam', { gain: 0.5 }, door.x, 1.2, door.z);
   fright.play('fx-laugh-behind', { gain: 0.8 }, door.x, 1.3, door.z + 0.1);
-  yield* wait(1.6);
+  v.notice();
+  yield* wait(2.4);
 }

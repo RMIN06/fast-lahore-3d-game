@@ -112,7 +112,7 @@ function play(mode: string, seed: number, reaction: number, careless = false) {
     const bad = doing !== 'write';
     danger = bad ? danger + DT : 0;
     calm = bad ? 0 : calm + DT;
-    const want =
+    const want: boolean =
       phase === 'class' &&
       (careless || (down ? danger < reaction : calm > reaction + 0.3));
     if (want !== down) {

@@ -132,6 +132,8 @@ export class PaperThrow implements Session {
   private hideHead = false;
   private bodyThere = true;
   private carriedOut = false;
+  /** What stands in the notice. */
+  private why = '';
   private outcome: MiniGameResult | undefined;
   private readonly calm = typeof window !== 'undefined' && prefersStill();
   private readonly scare = mayScare();
@@ -255,6 +257,7 @@ export class PaperThrow implements Session {
       body: (there: boolean) => {
         this.bodyThere = there;
       },
+      notice: () => dcNotice(this.why),
       eyes: () => ({ ...this.eyes(), ...stage.view }),
     };
     this.out = () => (this.scare ? carried(thrower) : shown(thrower));
@@ -704,9 +707,9 @@ export class PaperThrow implements Session {
   private carry(why: string) {
     this.go('carried');
     this.carriedOut = true;
+    this.why = why;
     this.director.play(this.out(), () => {
       if (this.scare) lookTo({ black: 1 }, 0.4);
-      dcNotice(why);
       this.outcome = this.sum(
         why.startsWith('Threw')
           ? 'You hit the teacher. The class will tell this story for years'
@@ -795,7 +798,7 @@ export class PaperThrow implements Session {
 
   private goal(): string {
     const { phase, teacher } = this;
-    if (phase === 'carried') return this.scare ? 'Oh no' : 'Out you go';
+    if (phase === 'carried') return 'You are carried out of the class';
     if (phase === 'caught') return 'Sit still';
     if (phase === 'end')
       return this.next ? 'No paper left' : 'You hit everything!';

@@ -206,6 +206,7 @@ export class SneakGame implements Session {
       body: (there) => {
         this.bodyThere = there;
       },
+      notice: () => dcNotice('Used the phone in class three times'),
       lit: () => this.lit(0.4),
     };
     this.lit(0);
@@ -265,7 +266,6 @@ export class SneakGame implements Session {
     fright.shot.on = false;
     if (last) {
       if (this.scare) lookTo({ black: 1 }, 0.3);
-      dcNotice('Used the phone in class three times');
       this.outcome = this.sum('Sent out of the class');
       return;
     }
