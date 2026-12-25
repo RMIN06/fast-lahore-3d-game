@@ -515,9 +515,10 @@ const sport: RallySport = {
     },
     walk(g, t, eye, look) {
       const near = clamp(t / 3, 0, 1);
-      g.stage.p(-1.9 + near * 0.9, 3.4 - near * 0.3, 1.7, eye);
-      g.stage.p(0, 0.8, 1.05, look);
-      return 48;
+      // In front of the people who watch.
+      g.stage.p(-1.9 + near * 0.9, 3.5 - near * 0.2, 1.7, eye);
+      g.stage.p(0, 0.9, 1.32, look);
+      return 54;
     },
     play(g, eye, look) {
       const { stage } = g;
@@ -525,9 +526,9 @@ const sport: RallySport = {
       const a = stage.a(x, z),
         b = stage.b(x, z);
       // Over the right shoulder: your own body never stands before the ball.
-      stage.p(Math.min(-4.5, a - 2.1), b * 0.35 + 1.05, 2.05, eye);
-      stage.p(0.5, b * 0.12 - 0.05, 0.78, look);
-      return 40;
+      stage.p(Math.min(-5.5, a - 2.9), b * 0.35 + 1.3, 2.2, eye);
+      stage.p(0.3, b * 0.12 - 0.08, 0.6, look);
+      return 34;
     },
     encore(g, side, eye, look) {
       const { stage } = g;
@@ -572,9 +573,9 @@ const sport: RallySport = {
       : [];
   },
   canFetch: (a, b) =>
-    a < 3.2 &&
-    Math.abs(b) < 2.4 &&
-    ((a > L + 0.2 && a < 3.2) || (Math.abs(b) > W + 0.3 && a > 0.2)),
+    a < 4.6 &&
+    Math.abs(b) < 3.2 &&
+    (a > L + 0.2 || (Math.abs(b) > W + 0.3 && a > 0.2)),
   take: { move: TAKE_UP, near: 0.44, by: 'palm', hands: TAKE_UP.contact },
   nosed: false,
   readable: [2.6, 1.8],

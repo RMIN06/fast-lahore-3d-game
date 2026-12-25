@@ -54,6 +54,9 @@ export class Tape {
       at += (turn ? 4 : 0) + (place ? 3 : 0);
     };
     for (const p of this.players) {
+      // The body sets only the angle round the upright axis. In this order a
+      // turn of more than 90 degrees comes back from the tape as that angle.
+      p.root.rotation.order = 'YXZ';
       add(p.root, true, true);
       for (const [name, { bone }] of p.solver.joints)
         add(bone, true, name === 'pelvis');

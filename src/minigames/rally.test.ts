@@ -2,6 +2,9 @@ import { describe, expect, test } from 'vitest';
 import { badminton } from './badminton/game';
 import { campus, layouts } from './classroom/testing';
 import { RallyGame } from './rally-game';
+import { useAppStore } from '../state/app-store';
+import { DEFAULT_AVATAR } from '../systems/save';
+import { HAND_ON_HEART } from './sports/motion-cricket';
 import { Robot } from './sports/robot';
 import type { RobotOptions } from './sports/robot';
 import { tabletennis } from './tabletennis/game';
@@ -83,6 +86,31 @@ describe.each(['badminton', 'tabletennis'] as const)('%s', (id) => {
       expect(seen).toContain(kind);
     expect(seen).toContain('end');
   }, 60_000);
+  test('men shake hands, a woman puts the hand on her heart', () => {
+    const [def, venue] = GAMES[id];
+    const greeting = (body: 'male' | 'female') => {
+      const before = useAppStore.getState().profile;
+      useAppStore.setState({
+        profile: { avatar: { ...DEFAULT_AVATAR, body } } as typeof before,
+      });
+      const robot = new Robot({ seed: 1 });
+      const game = def.start(
+        robot.context(venue, { seed: 2 }),
+        'quick',
+      ) as RallyGame;
+      game.act('go');
+      for (let i = 0; i < 900 && !game.greeting.met; i += 1)
+        game.update(1 / 60);
+      const moves = game.players.map((p) => p.motion);
+      game.dispose();
+      useAppStore.setState({ profile: before });
+      return moves;
+    };
+    const men = greeting('male');
+    expect(men[0]).toBeDefined();
+    expect(men).not.toContain(HAND_ON_HEART);
+    expect(greeting('female')).toEqual([HAND_ON_HEART, HAND_ON_HEART]);
+  });
   test('good timing wins, bad timing loses', () => {
     const points = (timing: number) =>
       [1, 2, 3].reduce((n, seed) => {

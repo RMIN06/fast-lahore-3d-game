@@ -326,7 +326,7 @@ export class RallyGame implements Session {
   private readonly pause: Pause;
   private readonly arrival = new Arrival();
   private readonly tape: Tape;
-  private readonly greeting: Greeting;
+  readonly greeting: Greeting;
   private readonly fetching: Fetching;
   private readonly foes: Athlete[];
   private readonly rackets: Object3D[] = [];
@@ -458,6 +458,10 @@ export class RallyGame implements Session {
     this.greeting = new Greeting(this, sport.meeting);
     this.fetching = new Fetching(this);
     this.screen = new DuelScreen(sport.name);
+    this.serveKeys = [
+      ...BUTTONS.map((b) => ({ key: KEY[b], text: sport.serves[b].name })),
+      { key: 'A D', text: 'Aim' },
+    ];
     this.pause = new Pause(
       ctx,
       () =>
@@ -1658,13 +1662,7 @@ export class RallyGame implements Session {
   }
   private keys(): readonly Key[] {
     const { sport, phase, meet } = this;
-    if (phase === 'serve-you' && this.hitIn === Infinity)
-      return [
-        ...BUTTONS.filter(
-          (b) => b !== 'right' || sport.serves.right !== sport.serves.left,
-        ).map((b) => ({ key: KEY[b], text: sport.serves[b].name })),
-        { key: 'A D', text: 'Aim' },
-      ];
+    if (phase === 'serve-you' && this.hitIn === Infinity) return this.serveKeys;
     if (phase !== 'to-you' || !meet || this.fallen || this.swung) return [];
     if (this.keysFor === meet) return this.keyList;
     this.keysFor = meet;
@@ -1697,6 +1695,7 @@ export class RallyGame implements Session {
     ];
     return this.keyList;
   }
+  private readonly serveKeys: readonly Key[];
   private keysFor: Meet | undefined;
   private keyList: readonly Key[] = [];
 
