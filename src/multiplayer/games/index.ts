@@ -46,8 +46,7 @@ const rally = (id: 'badminton' | 'tabletennis'): SharedGame => ({
 export const SHARED_GAMES: readonly SharedGame[] = [
   {
     id: 'cricket',
-    title: 'Cricket',
-    modes: ['batting'],
+    modes: ['match'],
     sides: 'two',
     start: later('cricket', () =>
       import('./cricket').then((m) => m.startCricket),

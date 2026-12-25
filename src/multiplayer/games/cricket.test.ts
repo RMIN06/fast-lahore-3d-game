@@ -1,19 +1,22 @@
-import { Group, PerspectiveCamera } from 'three';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import campusJson from '../../../data/campus.json';
-import type { MiniGameContext } from '../../minigames/types';
+import { reachOf } from '../../minigames/cricket/ai';
+import { DEG, wrap } from '../../minigames/cricket/batting';
+import { batPlane } from '../../minigames/cricket/bowling';
+import { scoreOf } from '../../minigames/cricket/match';
+import { Robot } from '../../minigames/sports/robot';
 import { venueOf } from '../../minigames/venue';
 import { rng } from '../../systems/npc';
-import { InputState } from '../../systems/input-map';
 import { DEFAULT_AVATAR } from '../../systems/save';
 import { loadCampus } from '../../world/campus-loader';
 import type { SharedContext } from '../contract';
 import type { Match, Member } from '../protocol';
 import { SharedCricket, cricketEvent } from './cricket';
-import { inningsOf, nextBall, resultOf } from './cricket-rules';
+import { isOver, scoreAfter } from './cricket-rules';
 
 // Whole matches between computers that are only simulated: every friend has a
-// session of his own, a line with a delay, and his own frame rate.
+// session of his own, hands of his own (Robot), a line with a delay, and his
+// own frame rate.
 
 const { campus } = loadCampus(campusJson, { mode: 'site-plan' });
 const venue = venueOf(campus, [], { area: 'cricket-ground' })!;
@@ -21,19 +24,63 @@ const venue = venueOf(campus, [], { area: 'cricket-ground' })!;
 interface Friend {
   id: string;
   game: SharedCricket;
-  input: InputState;
-  /** Seconds of a frame. */
-  frame: number;
-  next: number;
-  last: number;
-  /** Page in the background, or no line. */
+  robot: Robot;
+  /** Page in the background, no line, or gone for good. */
   asleep: boolean;
   cut: boolean;
   gone: boolean;
+  /** Does nothing with his hands. */
+  idle: boolean;
+  /** Score on the screen after every ball. */
   scores: Map<number, string>;
 }
+interface Options {
+  /** Delay of the line, from and to (s). */
+  lag?: readonly [number, number];
+  seed?: number;
+}
 
-function room(friends: number, lag = 0.06) {
+/** What a person does who has read the help. */
+function hands(f: Friend) {
+  const { game: g, robot: r } = f;
+  if (f.idle) return;
+  if (!g.batting) {
+    if (g.phase !== 'ready' || g['wait'] > 0) return;
+    // Again when he had to stop.
+    r.once('bowl', `${g.at}`, () => {
+      r.press(r.now, `Digit${1 + (g.at % 4)}`);
+      r.look(...g.viewFor(batPlane(g.ground) - 5, -0.05));
+      r.charge(r.now + 0.7, 1.9);
+    });
+    return;
+  }
+  if (!g['yours']) return;
+  if (g.phase === 'ready' || g.phase === 'runup')
+    r.once('aim', g.at, () => {
+      let aim = 0,
+        best = -1;
+      for (let d = -80; d <= 80; d += 5) {
+        const a = d * DEG;
+        const near = Math.min(
+          ...g.play.men.map((m) =>
+            Math.abs(wrap(Math.atan2(-m.z, g.ground.crease - m.x) - a)),
+          ),
+        );
+        const v = Math.min(near, 0.25) + (reachOf(g.ground, a) > 38 ? 0.1 : 0);
+        if (v > best) {
+          best = v;
+          aim = a;
+        }
+      }
+      r.look(g.yawFor(aim));
+    });
+  if (g.phase !== 'play') return;
+  r.once('hit', g.at, () => r.press(r.now + g.play.plan.bat - g.clock));
+  if (g.play.phase === 'live' && !g.play.running && g.play.spare() > 0.35)
+    r.once('run', `${g.at}:${g.play.legs}`, () => r.press(r.now, 'KeyW'));
+}
+
+function room(friends: number, { lag = [0.06, 0.06], seed }: Options = {}) {
   const all: Member[] = Array.from({ length: friends }, (_, i) => ({
     id: `p${i + 1}`,
   }));
@@ -41,9 +88,9 @@ function room(friends: number, lag = 0.06) {
   let match: Match = {
     id: 1,
     game: 'cricket',
-    mode: 'batting',
+    mode: 'match',
     sides: 'two',
-    seed: 77 + friends,
+    seed: seed ?? 76 + friends,
     teams: [
       all.filter((_, i) => i % 2 === 0),
       all.filter((_, i) => i % 2 === 1),
@@ -52,22 +99,21 @@ function room(friends: number, lag = 0.06) {
   };
   let now = 0;
   const post: { at: number; to: Friend; from: string; text: string }[] = [];
+  const arrives = new Map<string, number>();
   const list: Friend[] = [];
   const listeners = new Map<string, (from: string, e: unknown) => void>();
-  const random = rng(friends);
+  const random = rng(friends + match.seed);
 
   for (let i = 1; i <= friends; i += 1) {
     const id = `p${i}`;
-    const input = new InputState();
-    input.setContext('minigame');
+    const robot = new Robot({
+      seed: i + match.seed,
+      timing: 0.04,
+      aim: 0.03,
+      fps: ([30, 24, [15, 60], 20] as const)[i % 4]!,
+    });
     const ctx = {
-      scene: new Group(),
-      camera: new PerspectiveCamera(),
-      input,
-      player: { teleport: () => {}, setYaw: () => {} },
-      venue,
-      random,
-      listen: () => {},
+      ...robot.context(venue, { seed: match.seed }),
       get match() {
         return match;
       },
@@ -84,50 +130,36 @@ function room(friends: number, lag = 0.06) {
       send: (e: unknown) => {
         const me = list.find((f) => f.id === id);
         if (me?.cut) return false;
-        expect(cricketEvent.safeParse(e).success).toBe(true);
+        const parsed = cricketEvent.safeParse(e);
+        expect(parsed.error).toBeUndefined();
+        const text = JSON.stringify(e);
+        expect(text.length).toBeLessThan(4096);
         for (const to of list)
-          if (to !== me && !to.cut && !to.gone)
-            post.push({ at: now + lag, to, from: id, text: JSON.stringify(e) });
+          if (to !== me && !to.cut && !to.gone) {
+            // Late, but in order, as on the real line.
+            const at = Math.max(
+              arrives.get(to.id) ?? 0,
+              now + lag[0] + random() * (lag[1] - lag[0]),
+            );
+            arrives.set(to.id, at);
+            post.push({ at, to, from: id, text });
+          }
         return true;
       },
       onEvent: (fn: (from: string, e: unknown) => void) => {
         listeners.set(id, fn);
       },
-    } as unknown as MiniGameContext as SharedContext;
+    } satisfies SharedContext;
     list.push({
       id,
-      input,
+      robot,
       game: new SharedCricket(ctx),
-      frame: [1 / 30, 1 / 24, 1 / 18, 1 / 21][i % 4]!,
-      next: 0,
-      last: 0,
       asleep: false,
       cut: false,
       gone: false,
+      idle: false,
       scores: new Map(),
     });
-  }
-
-  /** Clicks as a person does: a little beside the right moment, by the picture. */
-  function play(f: Friend) {
-    const { game, input } = f;
-    const { bowler, batter } = game['roles'];
-    if (game['aiming']) {
-      const held = game['held'];
-      if (held === undefined) {
-        input.up('Mouse0');
-        input.down('Mouse0');
-      } else if (held > 0.9) input.up('Mouse0');
-    } else if (
-      'id' in batter &&
-      batter.id === f.id &&
-      game.batting.phase === 'delivery' &&
-      !game['swings'].has(game.at) &&
-      game.batting.t > 0.72 + 0.16 * game['chance'].more[63]!
-    ) {
-      input.up('Mouse0');
-      input.down('Mouse0');
-    } else if (!('id' in bowler && bowler.id === f.id)) input.up('Mouse0');
   }
 
   return {
@@ -137,75 +169,111 @@ function room(friends: number, lag = 0.06) {
     match: () => match,
     tell: (from: string, to: Friend, e: unknown) =>
       listeners.get(to.id)!(from, e),
-    run(seconds: number, each?: () => void) {
+    run(seconds: number, each?: (f: Friend) => void) {
       const end = now + seconds;
       while (now < end) {
         now += 1 / 120;
-        while (post.length && post[0]!.at <= now) {
-          const { to, from, text } = post.shift()!;
+        for (let i = 0; i < post.length; i += 1) {
+          if (post[i]!.at > now) continue;
+          const [{ to, from, text }] = post.splice(i--, 1) as [
+            (typeof post)[0],
+          ];
           if (!to.cut && !to.gone)
             listeners.get(to.id)!(from, JSON.parse(text));
         }
         for (const f of list) {
-          if (f.asleep || f.gone || now < f.next) continue;
-          const dt = Math.min(0.25, now - f.last);
-          f.last = now;
-          f.next = now + f.frame;
-          play(f);
-          f.game.update(dt);
-          const [a, b] = f.game.log;
-          f.scores.set(a.length + b.length, `${a}|${b}`);
+          if (f.asleep || f.gone || f.game.result()) {
+            f.robot.now = now;
+            continue;
+          }
+          while (f.robot.now < now) {
+            hands(f);
+            f.robot.frame(f.game);
+          }
+          const { phase, match, at } = f.game;
+          if (phase === 'result' || phase === 'end')
+            f.scores.set(
+              at,
+              match!.innings.map((i) => `${i.side}${scoreOf(i)}`).join(),
+            );
+          each?.(f);
         }
-        each?.();
         if (list.every((f) => f.gone || f.game.result())) return;
       }
     },
+    dispose: () => list.forEach((f) => f.game.dispose()),
   };
 }
 type Room = ReturnType<typeof room>;
 
 function same(r: Room) {
   const here = r.list.filter((f) => !f.gone);
-  const [first] = here;
-  expect(nextBall(first!.game.log)).toBeUndefined();
+  const { log } = here[0]!.game;
+  expect(isOver(log)).toBe(true);
   for (const f of here) {
-    expect(f.game.log).toEqual(first!.game.log);
-    expect(f.game.result()?.summary).toBe(resultOf(first!.game.log));
+    const { game } = f;
+    expect(game.log).toBe(log);
+    // What stands on the last picture is the sum of the log.
+    const m = scoreAfter(log, game['sides']);
+    expect(game.match!.innings.map(scoreOf)).toEqual(m.innings.map(scoreOf));
+    expect(game.result()!.score.runs).toBe(
+      m.innings.find((i) => i.side === 'you')!.runs,
+    );
   }
+  return log;
+}
+/** Balls that somebody has seen end in another way than the log says. */
+function watch(differ: Set<string>) {
+  return ({ id, game }: Friend) => {
+    const { log, at, seen } = game;
+    if (seen && log.length > at && seen !== log[at])
+      differ.add(`${id} ${at}: ${seen}, not ${log[at]}`);
+  };
 }
 
 beforeAll(() => {
-  vi.stubGlobal('window', {});
+  vi.stubGlobal('window', undefined);
 });
 
 describe('cricket together', () => {
-  for (const n of [1, 2, 3, 8])
-    test(`${n} friends play a whole match and agree on every ball`, () => {
+  for (const n of [1, 2, 3, 4, 5, 6, 7, 8])
+    test(`${n} friends play a whole match and see the same balls`, () => {
       const r = room(n);
       const differ = new Set<string>();
-      r.run(400, () => {
-        for (const f of r.list) {
-          const { game } = f;
-          const seen = game['seen'];
-          const word = seen && nextWord(game);
-          if (word && word !== seen)
-            differ.add(
-              `${f.id} ball ${game.at}: ${word}, seen ${seen}, click ${game['swings'].get(game.at)}, bat ${JSON.stringify(game['roles'].batter)}, luck ${game['chance'].luck}`,
-            );
-        }
-      });
-      same(r);
-      // Everybody has seen the same score after every ball.
-      const [first] = r.list;
-      for (const f of r.list)
-        for (const [k, log] of f.scores) expect(first!.scores.get(k)).toBe(log);
-      // And the others saw what the batter saw, not only the same number.
+      r.run(600, watch(differ));
+      const log = same(r);
       expect([...differ]).toEqual([]);
-      console.log(
-        `${n}: ${r.list[0]!.game.result()!.summary}, ${inningsOf(first!.game.log[0]).runs} runs first, ${Math.round(r.now())} s`,
+      // Everybody has had every ball on the screen.
+      for (const f of r.list) expect(f.scores.size).toBe(log.length);
+      console.info(
+        `${n}: ${log}, ${r.list[0]!.game.result()!.summary}, ${Math.round(r.now())} s`,
       );
-      r.list.forEach((f) => f.game.dispose());
-    }, 60_000);
+      r.dispose();
+    }, 120_000);
+
+  test('many matches on a bad line with holes: one score at the end', () => {
+    let balls = 0,
+      other = 0;
+    for (let seed = 1; seed <= 6; seed += 1) {
+      const r = room(2 + (seed % 3), { seed, lag: [0.03, 0.4] });
+      const differ = new Set<string>();
+      const random = rng(seed);
+      // One at a time has no line for a while.
+      for (let k = 0; k < 6; k += 1) {
+        r.run(4 + random() * 12, watch(differ));
+        const f = r.list[Math.floor(random() * r.list.length)]!;
+        f.cut = true;
+        r.run(1 + random() * 6, watch(differ));
+        f.cut = false;
+      }
+      r.run(900, watch(differ));
+      balls += same(r).length * r.list.length;
+      other += differ.size;
+      r.dispose();
+    }
+    console.info(`${other} of ${balls} pictures of a ball had to be corrected`);
+    expect(other).toBeLessThan(balls * 0.1);
+  }, 400_000);
 
   test('the host leaves in the middle: the next one goes on', () => {
     const r = room(4);
@@ -215,30 +283,37 @@ describe('cricket together', () => {
       host: 'p2',
       teams: [[{ bot: 1 }, { id: 'p3' }], r.match().teams[1]],
     });
-    r.run(400);
-    same(r);
-  }, 60_000);
+    const known = r.list[1]!.game.log.length;
+    r.run(900);
+    expect(same(r).length).toBeGreaterThan(known);
+    r.dispose();
+  }, 120_000);
 
   test('nobody is left waiting for a page that sleeps, even the host', () => {
     for (const who of [0, 1]) {
       const r = room(2);
       r.run(9);
       r.list[who]!.asleep = true;
-      r.run(60);
-      const known = r.list[1 - who]!.game.log.join('').length;
-      expect(known).toBeGreaterThan(2);
+      r.run(90);
+      expect(r.list[1 - who]!.game.log.length).toBeGreaterThan(3);
       // He comes back and hears what he has missed.
       r.list[who]!.asleep = false;
-      r.run(400);
+      r.run(900);
       same(r);
+      r.dispose();
     }
-  }, 60_000);
+  }, 120_000);
 
-  test('a very slow line: pictures may differ, the score does not', () => {
-    const r = room(2, 0.45);
-    r.run(500);
-    same(r);
-  }, 60_000);
+  test('somebody who does nothing: the match goes on and ends', () => {
+    for (const who of [0, 1]) {
+      const r = room(2);
+      r.list[who]!.idle = true;
+      r.run(900);
+      same(r);
+      expect(r.now()).toBeLessThan(700);
+      r.dispose();
+    }
+  }, 120_000);
 
   test('a lost line: he comes back into the same match', () => {
     const r = room(3);
@@ -246,31 +321,30 @@ describe('cricket together', () => {
     r.list[1]!.cut = true;
     r.run(30);
     r.list[1]!.cut = false;
-    r.run(400);
+    r.run(900);
     same(r);
-  }, 60_000);
+    r.dispose();
+  }, 120_000);
 
   test('words of others out of turn, twice or without sense change nothing', () => {
-    const r = room(4);
-    r.run(3);
+    const r = room(4, { seed: 2 });
+    r.run(1);
     const [, p2, p3] = r.list;
-    const { at } = p3!.game;
-    const log = [...p3!.game.log];
-    // p3 bats later, p2 bowls: neither decides this ball.
-    r.tell('p2', p3!, { k: 'ball', b: at, code: '6' });
-    r.tell('p9', p3!, { k: 'ball', b: at, code: '6' });
-    r.tell('p1', p3!, { k: 'ball', b: at + 4, code: '6' });
-    r.tell('p1', p3!, { k: 'ball', b: at, code: '9' });
-    r.tell('p2', p3!, { k: 'here', log: ['666666', ''] });
+    const b = p3!.game.log.length;
+    expect(b).toBe(0);
+    // p1 bats and p2 bowls the first ball; p1 is the host, too.
+    r.tell('p2', p3!, { k: 'ball', b, code: '5' });
+    r.tell('p4', p3!, { k: 'bowl', b });
+    r.tell('p9', p3!, { k: 'ball', b, code: '5' });
+    r.tell('p1', p3!, { k: 'ball', b: b + 4, code: '5' });
+    r.tell('p1', p3!, { k: 'ball', b, code: 'z' });
+    r.tell('p2', p3!, { k: 'here', log: '555555' });
     r.tell('p1', p3!, 'hello');
-    expect(p3!.game.log).toEqual(log);
-    r.tell('p1', p3!, { k: 'ball', b: at, code: '1' });
-    r.tell('p1', p3!, { k: 'ball', b: at, code: '1' });
-    expect(p3!.game.log).toEqual([`${log[0]}1`, '']);
-    expect(p2!.game.log).toEqual(log);
+    expect(p3!.game.log).toBe('');
+    r.tell('p1', p3!, { k: 'ball', b, code: '1' });
+    r.tell('p1', p3!, { k: 'ball', b, code: '1' });
+    expect(p3!.game.log).toBe('1');
+    expect(p2!.game.log).toBe('');
+    r.dispose();
   });
 });
-
-/** The word of the batter for the ball that is on this screen. */
-const nextWord = (game: SharedCricket) =>
-  game.at < 12 ? game.log[0][game.at] : game.log[1][game.at - 12];

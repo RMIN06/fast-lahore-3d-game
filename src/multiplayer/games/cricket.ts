@@ -1,173 +1,257 @@
-import { CircleGeometry, Mesh, MeshBasicMaterial, Vector3 } from 'three';
-import type { PerspectiveCamera } from 'three';
 import { z } from 'zod';
-import { Batting } from '../../minigames/cricket/game';
-import type { Delivery } from '../../minigames/cricket/game';
-import { BALLS, overs } from '../../minigames/cricket/rules';
-import { CRICKET } from '../../minigames/sports/courts';
-import type {
-  MiniGameHud,
-  MiniGameResult,
-  Session,
-} from '../../minigames/types';
-import { InputState } from '../../systems/input-map';
-import { DEFAULT_AVATAR, OUTFIT_COLORS } from '../../systems/save';
-import type { Avatar } from '../../systems/save';
+import {
+  bowlerOf,
+  chooseBall,
+  chooseField,
+  moveField,
+  placeField,
+} from '../../minigames/cricket/ai';
+import type { FieldName } from '../../minigames/cricket/ai';
+import {
+  delivery,
+  kindOf,
+  release,
+  RUNUP,
+} from '../../minigames/cricket/bowling';
+import type { Delivery } from '../../minigames/cricket/bowling';
+import { Cricket, spotsOf } from '../../minigames/cricket/game';
+import { overs, now, situation } from '../../minigames/cricket/match';
+import { BOWLERS, US } from '../../minigames/cricket/people';
+import type { Batter } from '../../minigames/cricket/people';
+import { FIELDING } from '../../minigames/cricket/play';
+import type { Play, Setup } from '../../minigames/cricket/play';
+import type { Athlete } from '../../minigames/sports/athlete';
+import { STEP } from '../../minigames/sports/flight';
+import { clamp } from '../../minigames/sports/stage';
+import type { MiniGameHud, Session } from '../../minigames/types';
 import type { SharedContext } from '../contract';
 import type { Member } from '../protocol';
 import { hiddenFriends } from '../scene/hidden';
 import {
-  GOOD,
-  LENGTH,
-  LINE,
-  RATE,
-  TOUCH,
-  aim,
-  bar,
-  bowled,
-  chanceOf,
-  placed,
-} from './bowling';
-import type { Bowl, Chance, Mark } from './bowling';
-import {
-  LAST_BALL,
-  TEAM,
-  add,
-  codeAt,
+  LOG,
+  LONGEST,
   codeOf,
-  inningsOf,
-  labelOf,
+  face,
+  isOver,
   merge,
-  nextBall,
   resultOf,
   rolesOf,
-  targetOf,
-  until,
+  scoreAfter,
+  scoreBefore,
+  viewOf,
+  wordOf,
 } from './cricket-rules';
-import type { Code, Log, Roles } from './cricket-rules';
+import type { Roles, View } from './cricket-rules';
 
-// Cricket for two teams. Every computer plays the cricket game for one, ball by
-// ball, and this session puts in from outside what the friends do: the ball of
-// the bowler, then the click of the batter. The batter's computer sees the
-// ball first and decides it; the others see the same a moment later. All agree
-// on the log (cricket-rules.ts), and nothing waits for anybody for ever: the
-// "chief", the host or the next friend who is heard, plays for those who are gone.
+// Cricket for two teams: the cricket game for one, and this puts in from
+// outside what the friends do. The bowler's computer tells the run-up and the
+// ball, the batter's computer tells the clicks and how far it has played. The
+// others play the same ball from the same words, never further than the batter
+// has got, so all see the same. His result counts; all agree on the log
+// (cricket-rules.ts). Nothing waits for anybody for ever: the "chief", the host
+// or the next friend who is heard, plays for those who are gone.
 
-/** The others are behind the batter, so that his click is there in time (s). */
-const BEHIND = 0.5;
+/** So far the others are behind the batter (s). */
+const BEHIND = 0.15;
+/** The run-up starts this much later for the batter: the ball is there in time. */
+const BUFFER = 0.1;
+/** How often the batter tells how far he is (s). */
+const TELL = 0.1;
 /** Time to bowl a ball; then the computer bowls it. */
-const AIMING = 8;
+const AIMING = 12;
 const COMPUTER_THINKS = 1.2;
-/** Longer than a ball can take: then the chief decides it. */
-const LOST = 6;
-const BREAK = 5;
-/** The bowler looks through a longer lens (degrees) than the game's own camera. */
-const LENS = 17,
-  GAME_LENS = 40;
+/** The bowler waits so long for a batter who is not at the crease yet. */
+const READY = 8;
+/** The chief gives the bowler this much more, for the line. */
+const GRACE = 4;
+/** No word of the batter in the middle of a ball: the chief plays it on. */
+const STALL = 5;
+/** The run-up is over and no ball has come. */
+const NO_BALL = 1.5;
 /** Nothing heard from a friend for so long: the computer plays for him. */
 const SILENT = 15;
 const HERE = 2;
-/** Metres of the mark for a pixel of the mouse, and a second of the keys. */
-const MOUSE = { line: 0.003, length: 0.008 };
-const KEYS = { line: 0.7, length: 2.2 };
+/** Clicks and calls that one ball can need. */
+const INPUTS = 60;
 
-const ball = z.number().int().min(0).max(LAST_BALL);
-const range = (r: { min: number; max: number }) =>
-  z.number().min(r.min).max(r.max);
-const code = z.enum(['0', '1', '2', '4', '6', 'b', 'c']);
-const played = z.string().regex(/^[01246bc]{0,12}$/);
+/** All friends run and hit alike. */
+const FRIEND: Batter = US[0]!;
+const TEAM: readonly Batter[] = US.map(() => FRIEND);
+
+const ball = z
+  .number()
+  .int()
+  .min(0)
+  .max(LONGEST - 1);
+const seconds = z.number().min(0).max(60);
+const field = z.enum(['attack', 'normal', 'defend']);
+const input = z.discriminatedUnion('do', [
+  z.strictObject({
+    at: seconds,
+    do: z.literal('swing'),
+    aim: z.number().min(-10).max(10),
+    how: z.enum(['ground', 'loft', 'block']),
+  }),
+  z.strictObject({ at: seconds, do: z.enum(['run', 'back']) }),
+]);
 export const cricketEvent = z.discriminatedUnion('k', [
-  /** From the bowler. */
+  /** From the batter: he stands at the crease. */
+  z.strictObject({ k: z.literal('set'), b: ball }),
+  /** From the bowler: he runs in, or has stopped. */
+  z.strictObject({ k: z.literal('run'), b: ball, on: z.boolean(), field }),
+  /** From the bowler: the ball has left the hand. */
   z.strictObject({
     k: z.literal('bowl'),
     b: ball,
-    line: range(LINE),
-    length: range(LENGTH),
-    rate: range(RATE),
+    field,
+    kind: z.enum(['fast', 'swing', 'offspin', 'legspin']),
+    x: z.number().min(-20).max(20),
+    z: z.number().min(-3).max(3),
+    time: z.number().min(0.4).max(2.5),
+    noball: z.boolean(),
+    /** Where the last boundaries went: the computer moves its men there. */
+    hits: z
+      .array(
+        z.strictObject({
+          deg: z.number().min(-720).max(720),
+          high: z.boolean(),
+        }),
+      )
+      .max(2),
+    /** How far from the right moment (s). */
+    slip: z.number().min(-0.6).max(0.5),
   }),
-  /** From the batter: seconds of play after the release. */
+  /** From the batter: he has played until `t`, and these are his clicks. */
   z.strictObject({
-    k: z.literal('swing'),
+    k: z.literal('bat'),
     b: ball,
-    at: z.number().min(0).max(3),
+    t: seconds,
+    list: z.array(input).max(INPUTS),
   }),
   /** From the batter: what became of it. */
-  z.strictObject({ k: z.literal('ball'), b: ball, code }),
+  z.strictObject({
+    k: z.literal('ball'),
+    b: ball,
+    code: z.string().regex(/^[0-9a-y]$/),
+  }),
   /** From everybody, always again: I am here, and this is what I know. */
-  z.strictObject({ k: z.literal('here'), log: z.tuple([played, played]) }),
+  z.strictObject({ k: z.literal('here'), log: z.string().regex(LOG) }),
 ]);
 type CricketEvent = z.infer<typeof cricketEvent>;
+type Input = z.infer<typeof input>;
 
-const COMPUTER_LOOK: Avatar = {
-  ...DEFAULT_AVATAR,
-  outfitColor: OUTFIT_COLORS[3],
+type Hits = { deg: number; high: boolean }[];
+interface Bowl {
+  delivery: Delivery;
+  field: FieldName;
+  hits: Hits;
+  slip: number;
+}
+/** What the batter has told about one ball. */
+interface Told {
+  t: number;
+  heard: number;
+  list: Input[];
+  /** So many of them are in the play. */
+  used: number;
+}
+type Place = [team: 0 | 1, index: number];
+
+/** The figures of the game for one, for the friends beside you. */
+const SPARE = ['ours-1', 'ours-2', 'theirs-1', 'theirs-2'];
+const idOf = (i: number) => SPARE[i] ?? `friend-${i}`;
+
+const placesOf = ({ match, you }: SharedContext) => {
+  const all = match.teams.flatMap((t, side) =>
+    t.map((_, i): Place => [side as 0 | 1, i]),
+  );
+  const isYou = ([t, i]: Place) => {
+    const m = match.teams[t][i]!;
+    return 'id' in m && m.id === you;
+  };
+  return { you: all.find(isYou), others: all.filter((p) => !isYou(p)) };
 };
-const from = new Vector3(),
-  to = new Vector3();
-const nothing = () => undefined;
 
-export class SharedCricket implements Session {
-  readonly freeMovement = false;
-  readonly ownsCamera = true;
+export class SharedCricket extends Cricket {
   /** Every ball that is decided, as far as this computer knows. */
-  log: Log = ['', ''];
+  log = '';
   /** The ball on this screen. */
   at = 0;
-  batting!: Batting;
-  private cast = '';
-  /** Of the game for one, when this ball came up. */
-  private readonly before = { runs: 0, wickets: 0 };
-  private roles!: Roles;
-  private chance!: Chance;
+  roles: Roles;
+  private readonly sides: View;
   private time = 0;
-  /** When this ball came up, and when it was bowled here. */
+  /** When the bowler could begin. */
   private since = 0;
-  private begun: number | undefined;
-  private clicked = false;
-  /** Seen to its end; the next one waits for the word of the batter. */
-  private ended = false;
-  /** What this computer has seen, if nobody can tell. */
-  private seen: Code | undefined;
-  private readonly bowls = new Map<number, Bowl & { heard: number }>();
-  private readonly swings = new Map<number, number>();
+  /** When this ball came up. */
+  private came = 0;
+  /** The batter is at the crease for this ball. */
+  private set = -1;
+  private readonly runs = new Map<number, FieldName>();
+  private readonly deliveries = new Map<number, Bowl>();
+  private readonly words = new Map<number, Told>();
+  /** Taken over from a batter who went silent. */
+  private taken = -1;
+  /** Of your own batting: what the others have, and until when it was played. */
+  private sent = 0;
+  private sentAt = 0;
+  private before = 0;
+  /** When the ball left the hand here. */
+  private left = 0;
+  /** The log with this ball, as it was counted on this screen. */
+  private counted: string | undefined;
+  /** What this computer has seen itself, for tests. */
+  seen: string | undefined;
+  /** The men who have moved for this ball. */
+  private moved: Hits = [];
   private readonly heard = new Map<string, number>();
   private nextHere = 0;
-  private done: MiniGameResult | undefined;
-  /** What Batting reads instead of the mouse. */
-  private readonly hands = new InputState();
-  private picks = 0;
-  private readonly delivery: Delivery = { luck: 0, ...GOOD };
-  private readonly mark: Mark = { ...GOOD };
-  private held: number | undefined;
-  private readonly spot = new Mesh(
-    new CircleGeometry(0.28, 28).rotateX(-Math.PI / 2),
-    new MeshBasicMaterial({ transparent: true, opacity: 0.8 }),
-  );
   private readonly hidden: string[];
+  /** Everybody who plays, by team and place. */
+  private readonly figures: [Athlete[], Athlete[]] = [[], []];
+  /** Bats at the other end when a team has only one. */
+  private readonly spare: Athlete;
 
-  constructor(readonly ctx: SharedContext) {
-    this.hands.setContext('minigame');
-    this.spot.name = 'cricket-mark';
-    this.hidden = this.friends().filter((id) => id !== ctx.you);
-    this.hidden.forEach((id) => hiddenFriends.add(id));
-    this.come(0);
-    ctx.listen(window, 'mousemove', (e) => {
-      if (!this.aiming) return;
-      const { movementX, movementY } = e as MouseEvent;
-      this.move(movementX * MOUSE.line, -movementY * MOUSE.length);
+  constructor(readonly room: SharedContext) {
+    super(
+      {
+        ...room,
+        cast: (id) => {
+          const { you, others } = placesOf(room);
+          const place =
+            id === 'cricket-you'
+              ? you
+              : others.find((_, i) => id === `cricket-${idOf(i)}`);
+          return place && room.lookOf(room.match.teams[place[0]][place[1]]!);
+        },
+      },
+      'match',
+    );
+    const { you, others } = placesOf(room);
+    const base = [...this.ours.slice(1), ...this.theirs];
+    if (you) this.figures[you[0]][you[1]] = this.you;
+    others.forEach(([team, i], n) => {
+      this.figures[team][i] =
+        base[n] ?? this.batter(idOf(n), '#5f86a8', 0x16324f);
     });
-    ctx.onEvent((id, event) => this.hear(id, event));
+    this.spare = base[others.length] ?? this.keeper;
+    this.sides = viewOf(room.match, you?.[0] ?? 0, room.nameOf);
+    this.hidden = this.friends().filter((id) => id !== room.you);
+    this.hidden.forEach((id) => hiddenFriends.add(id));
+    this.roles = rolesOf(room.match, '');
+    this.nextBall();
+    room.onEvent((id, event) => this.listen(id, event));
   }
+  /** No questions: the seed has tossed, and the first ball is in the constructor. */
+  protected override begin() {}
 
   // ----------------------------------------------------------------- friends
 
   private friends = () =>
-    this.ctx.match.teams.flatMap((t) =>
+    this.room.match.teams.flatMap((t) =>
       t.flatMap((m) => ('id' in m ? m.id : [])),
     );
-
   private there(id: string) {
-    const { you, present } = this.ctx;
+    const { you, present } = this.room;
     return (
       id === you ||
       (present().has(id) && this.time - (this.heard.get(id) ?? 0) < SILENT)
@@ -175,383 +259,516 @@ export class SharedCricket implements Session {
   }
   /** The first who is there: the host, or whoever comes after him. */
   private chief(but?: string): string {
-    const { match, you } = this.ctx;
+    const { match, you } = this.room;
     if (match.host !== but && this.there(match.host)) return match.host;
     for (const team of match.teams)
       for (const m of team)
         if ('id' in m && m.id !== but && this.there(m.id)) return m.id;
     return you;
   }
-  /** This computer moves this player. */
-  private mine(m: Member) {
-    return 'id' in m && this.there(m.id)
-      ? m.id === this.ctx.you
-      : this.chief() === this.ctx.you;
+  private get isChief() {
+    return this.chief() === this.room.you;
   }
-  private isYou(m: Member | undefined) {
-    return m !== undefined && 'id' in m && m.id === this.ctx.you;
+  private isYou(m: Member) {
+    return 'id' in m && m.id === this.room.you;
+  }
+  private plays(m: Member) {
+    return 'id' in m && this.there(m.id);
+  }
+  /** You bowl this ball with your own hands. */
+  private get youBowl() {
+    const { bowler, helped } = this.roles;
+    return this.isYou(bowler) && !helped;
+  }
+  /** This computer decides what the batter does. */
+  private get decides() {
+    if (this.log.length !== this.at) return false;
+    const { batter } = this.roles;
+    return (
+      this.taken === this.at ||
+      (this.plays(batter) ? this.isYou(batter) : this.isChief)
+    );
+  }
+  protected override get yours() {
+    return this.isYou(this.roles.batter);
+  }
+  protected override get robotBats() {
+    return this.decides && !this.yours;
   }
 
   private send(event: CricketEvent) {
-    this.ctx.send(event);
+    this.room.send(event);
   }
 
-  private hear(id: string, raw: unknown) {
+  private listen(id: string, raw: unknown) {
     const parsed = cricketEvent.safeParse(raw);
     if (!parsed.success || !this.friends().includes(id)) return;
     this.heard.set(id, this.time);
     const e = parsed.data;
-    const { you } = this.ctx;
+    const { you, match } = this.room;
     const chief = this.chief();
     // After a pause the chief himself has to hear what happened without him.
     const trusted = id === chief || (chief === you && id === this.chief(you));
+    // Everybody decides the ball after the last one that is known.
+    const next = this.log.length;
+    const roles = isOver(this.log) ? undefined : rolesOf(match, this.log);
+    const his = (m: Member | undefined) => m && 'id' in m && m.id === id;
     if (e.k === 'here') {
-      if (trusted) {
+      if (trusted)
         this.log =
           id === chief ? merge(this.log, e.log) : merge(e.log, this.log);
-        return;
-      }
       // One ball more from its own batter: his word was lost on the way.
-      const next = nextBall(this.log);
-      const c = next === undefined ? undefined : codeAt(e.log, next);
-      if (c && this.turnOf(next!, 'batter') === id)
-        this.log = add(this.log, c as Code);
+      else if (
+        his(roles?.batter) &&
+        e.log.length > next &&
+        e.log.startsWith(this.log)
+      )
+        this.log += e.log[next]!;
       return;
     }
-    if (
-      e.b < this.at ||
-      (!trusted &&
-        this.turnOf(e.b, e.k === 'bowl' ? 'bowler' : 'batter') !== id)
-    )
-      return;
-    if (e.k === 'bowl') {
-      if (!this.bowls.has(e.b)) this.bowls.set(e.b, { ...e, heard: this.time });
-    } else if (e.k === 'swing') {
-      if (!this.swings.has(e.b)) this.swings.set(e.b, e.at);
-    } else if (nextBall(this.log) === e.b) this.log = add(this.log, e.code);
+    if (!roles || e.b !== next) return;
+    const bowls = e.k === 'run' || e.k === 'bowl';
+    if (!trusted && !his(bowls ? roles.bowler : roles.batter)) return;
+    switch (e.k) {
+      case 'set':
+        this.set = e.b;
+        break;
+      case 'run':
+        if (e.on) this.runs.set(e.b, e.field);
+        else this.runs.delete(e.b);
+        break;
+      case 'bowl': {
+        const { x, z, kind, time, noball, field, hits, slip } = e;
+        if (this.deliveries.has(e.b) || x < release(this.ground)[0] + 1) return;
+        const { swing, turn } = kindOf(kind);
+        this.deliveries.set(e.b, {
+          delivery: { kind, x, z, time, swing, turn, noball },
+          field,
+          hits,
+          slip,
+        });
+        break;
+      }
+      case 'bat': {
+        const told = this.toldOf(e.b);
+        told.t = Math.max(told.t, e.t);
+        told.heard = this.time;
+        if (told.list.length < INPUTS) told.list.push(...e.list);
+        break;
+      }
+      case 'ball':
+        this.log += e.code;
+    }
   }
-  private turnOf(b: number, role: 'batter' | 'bowler') {
-    const m = rolesOf(this.ctx.match.teams, b)[role];
-    return 'id' in m ? m.id : undefined;
+  private toldOf(b: number): Told {
+    let told = this.words.get(b);
+    if (!told) {
+      told = { t: 0, heard: this.time, list: [], used: 0 };
+      this.words.set(b, told);
+    }
+    return told;
   }
 
   // ------------------------------------------------------------------- balls
 
-  /** The next ball comes up on this screen. */
-  private come(b: number) {
-    const { ctx } = this;
-    const change = b >= BALLS && this.at < BALLS;
-    this.at = b;
-    this.since = this.time + (change ? BREAK : 0);
-    this.begun = this.seen = this.held = undefined;
-    this.clicked = this.ended = false;
-    this.chance = chanceOf(ctx.match.seed, b);
-    this.delivery.luck = this.chance.luck;
-    Object.assign(this.mark, GOOD);
-    // Nobody finds the good place by doing nothing.
-    aim(this.mark, 0.35, 1.3);
-    this.roles = rolesOf(ctx.match.teams, b);
-    const { side, batter, bowler } = this.roles;
-    const key = JSON.stringify([side, batter, bowler]);
-    if (key !== this.cast || !this.batting || this.batting.result()) {
-      this.cast = key;
-      this.dress();
+  /** The first ball that is not decided comes up on this screen. */
+  protected override nextBall() {
+    const { room, log } = this;
+    if (isOver(log)) {
+      this.at = log.length - 1;
+      this.counted = log;
+      this.match = scoreAfter(log, this.sides);
+      return super.onwards();
     }
-    // The game for one counts too, for its own end after the last ball.
-    const { runs, wickets, balls, log } = inningsOf(
-      until(this.log, b)[b < BALLS ? 0 : 1],
-    );
-    Object.assign(this.batting.innings, { runs, wickets, balls, log });
-    this.before.runs = runs;
-    this.before.wickets = wickets;
-    ctx.input.consume('primary');
+    this.at = log.length;
+    for (const m of [this.runs, this.deliveries, this.words])
+      for (const b of m.keys()) if (b < this.at) m.delete(b);
+    this.match = scoreBefore(log, this.sides);
+    if (now(this.match).marks.length === 0) {
+      this.past = [];
+      this.hits = [];
+    }
+    this.roles = rolesOf(room.match, log);
+    this.batting = !this.youBowl;
+    this.field = chooseField(this.state);
+    this.moved = [];
+    this.balls += 1;
+    this.counted = this.seen = undefined;
+    this.since = this.came = this.time;
+    this.mark.x = this.markX(0);
+    this.mark.z = -0.15;
+    this.next = this.myBall();
+    this.prepare();
+    const { batter, bowler, helped } = this.roles;
+    const who = (m: Member) => (this.isYou(m) ? 'you' : room.nameOf(m));
+    if (helped) this.word = 'Two extras: the computer bowls this ball';
+    else if (this.batting)
+      this.word = this.isYou(batter)
+        ? `${who(bowler)} bowls to you`
+        : `${who(bowler)} bowls to ${who(batter)}`;
   }
 
-  /** The people on the field: who bats, who bowls, who stands where. */
-  private dress() {
-    const { ctx, roles } = this;
-    this.batting?.dispose();
-    const [keeper, ...field] = roles.fielders;
-    const wears = new Map<string, Avatar | undefined>([
-      ['cricket-bowler', ctx.lookOf(roles.bowler)],
-      ['cricket-keeper', keeper && ctx.lookOf(keeper)],
-      ['cricket-partner', roles.partner && ctx.lookOf(roles.partner)],
-      ...field.map(
-        (m, i) => [`cricket-field-${i + 1}`, ctx.lookOf(m)] as const,
+  /** The same for everybody: only what came over the line may differ. */
+  protected override setup(): Setup {
+    return {
+      ground: this.ground,
+      delivery: this.next!,
+      field: placeField(
+        this.ground,
+        moveField(spotsOf(this.field), this.moved),
       ),
-    ]);
-    this.batting = new Batting({
-      ...ctx,
-      input: this.hands,
-      // The walking player stays where he is: many play here at once.
-      player: { ...ctx.player, teleport: nothing, setYaw: nothing },
-      random: () => {
-        const { more } = this.chance;
-        this.picks += 1;
-        return more[this.picks % more.length]!;
-      },
-      look: ctx.lookOf(roles.batter) ?? COMPUTER_LOOK,
-      cast: (id) => wears.get(id),
-      delivery: () => (this.running ? this.delivery : undefined),
+      legs: [FRIEND.legs, FRIEND.legs],
+      skill: FIELDING.normal,
+    };
+  }
+  protected override team() {
+    return TEAM;
+  }
+  protected override seat() {
+    const { side, bat } = this.roles;
+    const team = this.figures[side];
+    this.pair = [
+      team[bat]!,
+      team.length > 1 ? team[(bat + 1) % team.length]! : this.spare,
+    ];
+  }
+  /** The friends of the bowler field first, then the others. */
+  protected override side() {
+    const { side, bowl } = this.roles;
+    const team = this.figures[side === 0 ? 1 : 0];
+    return [
+      ...team.filter((_, i) => i !== bowl),
+      ...this.fielders.slice(team.length - 1),
+      this.keeper,
+      team[bowl]!,
+    ];
+  }
+  /** Only the side that bats wears pads (see `update`). */
+  protected override dress() {
+    for (const who of this.figures[this.roles.side])
+      for (const o of this.kit.get(who)!) o.visible = true;
+  }
+
+  // -------------------------------------------------------------- the bowler
+
+  /** Before the run-up: the bowler sets his mark, or somebody bowls for him. */
+  protected override ready() {
+    const { at, roles, time } = this;
+    const { batter, bowler } = roles;
+    if (this.yours && this.wait < 0 && this.set !== at) {
+      this.set = at;
+      this.send({ k: 'set', b: at });
+    }
+    if (
+      this.set !== at &&
+      this.plays(batter) &&
+      !this.yours &&
+      time - this.came < READY
+    ) {
+      this.since = time;
+      this.wait = Math.max(this.wait, 0.05);
+    }
+    const mine = this.youBowl && !this.deliveries.has(at);
+    if (mine) {
+      super.ready();
+      if (this.isReady) {
+        if (time - this.since > AIMING) this.robotBowls();
+      } else this.tellRun(true);
+      return;
+    }
+    this.ctx.input.consume('primary');
+    if (this.deliveries.has(at) || this.runs.has(at)) {
+      if (this.wait >= 0) return;
+      const b = this.deliveries.get(at);
+      this.field = b?.field ?? this.runs.get(at)!;
+      this.moved = b?.hits ?? [];
+      // His men take their places while he runs in: the batter looks for gaps.
+      this.play = this.newPlay();
+      this.phase = 'runup';
+      this.clock = -RUNUP - (this.decides ? BUFFER : BUFFER + BEHIND);
+    } else if (
+      this.isChief &&
+      time - this.since >
+        (this.plays(bowler) && !roles.helped ? AIMING + GRACE : COMPUTER_THINKS)
+    )
+      this.robotBowls();
+  }
+  /** Asked after calls that may change the phase. */
+  private get isReady() {
+    return this.phase === 'ready';
+  }
+  private tellRun(on: boolean) {
+    this.send({ k: 'run', b: this.at, on, field: this.field });
+  }
+
+  private robotBowls() {
+    const { ground, state, past, roles } = this;
+    const over = Math.floor(now(this.match!).balls / 6);
+    this.field = chooseField(state);
+    this.putBowl({
+      delivery: roles.helped
+        ? delivery(ground, 'fast', this.markX(0), -0.15)
+        : chooseBall(
+            ground,
+            bowlerOf(over, BOWLERS),
+            this.level,
+            state,
+            past,
+            this.ctx.random,
+          ),
+      field: this.field,
+      hits: this.hits.slice(-2),
+      slip: 0,
     });
-    this.batting.stage.root.add(this.spot);
+  }
+  private putBowl(b: Bowl) {
+    this.deliveries.set(this.at, b);
+    const { kind, x, z, time, noball } = b.delivery;
+    this.send({
+      k: 'bowl',
+      b: this.at,
+      field: b.field,
+      kind,
+      x,
+      z,
+      time,
+      noball,
+      hits: b.hits,
+      slip: clamp(b.slip, -0.6, 0.5),
+    });
   }
 
-  private get running() {
-    return this.begun !== undefined && this.time >= this.begun && !this.ended;
-  }
-  /** You bowl, and the ball is still in your hand. */
-  private get aiming() {
-    return (
-      this.isYou(this.roles.bowler) &&
-      !this.bowls.has(this.at) &&
-      this.time >= this.since &&
-      !this.done
-    );
-  }
-
-  private bowl(b: Bowl) {
-    const { line, length, rate } = b;
-    this.bowls.set(this.at, { line, length, rate, heard: this.time });
-    this.send({ k: 'bowl', b: this.at, line, length, rate });
-  }
-
-  private move(line: number, length: number) {
-    const { u, v } = this.batting.stage.court;
-    // To the right of somebody who looks along the pitch.
-    const right = Math.sign(v[1] * u[0] - v[0] * u[1]);
-    aim(this.mark, line * right, -length);
-  }
-
-  /** Before the run-up: the bowler aims, or somebody bowls for him. */
-  private wait(dt: number) {
-    const { input } = this.ctx;
-    const waited = this.time - this.since;
-    if (this.aiming) {
-      const { forward, right } = input.axes();
-      this.move(right * dt * KEYS.line, forward * dt * KEYS.length);
-      if (this.held === undefined) {
-        if (input.consume('primary')) this.held = 0;
-      } else if (input.isHeld('primary')) this.held += dt;
-      else if (this.held < TOUCH) this.held = undefined;
-      else return this.bowl(bowled(this.mark, this.held));
-      if (waited > AIMING) this.bowl(this.chance.bowl);
+  protected override runup() {
+    if (this.youBowl && !this.deliveries.has(this.at)) {
+      super.runup();
+      if (this.isReady) this.tellRun(false);
       return;
     }
-    const { bowler } = this.roles;
-    if (this.chief() !== this.ctx.you) return;
-    const plays = 'id' in bowler && this.there(bowler.id);
-    if (waited > (plays ? AIMING + 3 : COMPUTER_THINKS))
-      this.bowl(this.chance.bowl);
-  }
-
-  /** The game for one goes on by dt, with the click exactly where it belongs. */
-  private play(dt: number) {
-    const { batting: game, at, ctx, chance } = this;
-    const before = game.phase;
-    if (before !== 'delivery') {
-      ctx.input.consume('primary');
-      game.update(dt);
-      if (before !== 'result') return;
-      this.ended = game.phase !== before || game.result() !== undefined;
+    for (const a of ['primary', 'secondary', 'jump'] as const)
+      this.ctx.input.consume(a);
+    const b = this.deliveries.get(this.at);
+    if (!b) {
+      const late = this.clock > NO_BALL;
+      if (late) this.runs.delete(this.at);
+      if (this.runs.has(this.at)) return;
+      // He has stopped.
+      this.phase = 'ready';
+      this.wait = 0.25;
+      this.clock = -RUNUP;
+      this.place();
       return;
     }
-    // Every frame from the start: the shot is then the same on every computer,
-    // however many frames it has drawn before.
-    this.picks = 0;
-    const { batter } = this.roles;
-    if (!this.swings.has(at) && this.mine(batter)) {
-      const click = this.isYou(batter)
-        ? ctx.input.consume('primary')
-          ? game.t
-          : undefined
-        : chance.swing;
-      if (click !== undefined) {
-        this.swings.set(at, click);
-        this.send({ k: 'swing', b: at, at: click });
+    if (this.clock < b.slip) return;
+    // However long the word took: the ball begins now.
+    this.clock = this.clock - b.slip > 0.1 ? 0 : this.clock - b.slip;
+    this.next = b.delivery;
+    this.field = b.field;
+    this.moved = b.hits;
+    this.slip = b.slip;
+    this.play = this.newPlay();
+    this.answer();
+    this.leaves();
+    this.go(this.clock);
+  }
+
+  protected override answer() {
+    if (this.robotBats) super.answer();
+  }
+
+  /** The ball leaves the hand, on every screen. */
+  protected override leaves() {
+    if (!this.deliveries.has(this.at))
+      this.putBowl({
+        delivery: this.next!,
+        field: this.field,
+        hits: [],
+        slip: this.slip,
+      });
+    this.sent = this.before = 0;
+    this.sentAt = -1;
+    this.left = this.time;
+    super.leaves();
+  }
+
+  // -------------------------------------------------------------- the batter
+
+  protected override hands() {
+    if (this.decides && this.yours) return super.hands();
+    for (const a of ['primary', 'secondary', 'jump', 'moveForward'] as const)
+      this.ctx.input.consume(a);
+  }
+
+  /** Tells the others how far the ball is and what was done until then. */
+  private tellBat(always = false) {
+    const { play } = this;
+    if (
+      !always &&
+      play.inputs.length === this.sent &&
+      this.time - this.sentAt < TELL
+    )
+      return;
+    const fresh = play.inputs.slice(this.sent);
+    this.sent = play.inputs.length;
+    this.sentAt = this.time;
+    this.send({
+      k: 'bat',
+      b: this.at,
+      t: play.t,
+      // A call counts from the step in which it was heard here.
+      list: fresh.map((i) =>
+        i.do === 'swing' ? i : { ...i, at: Math.max(i.at, this.before) },
+      ),
+    });
+  }
+
+  /** Behind the batter: puts in his clicks, and never plays further than he. */
+  private follow(dt: number) {
+    const { play, at } = this;
+    const told = this.toldOf(at);
+    while (told.used < told.list.length) {
+      const i = told.list[told.used++]!;
+      if (i.do === 'swing') play.swing(i.at, i.aim, i.how);
+      else play.call(i.at, i.do);
+    }
+    this.sent = play.inputs.length;
+    if (this.log.length > at) return; // decided: nothing more can come
+    const quiet = this.time - Math.max(told.heard, this.left);
+    if (quiet > STALL && this.isChief) {
+      this.taken = at;
+      return;
+    }
+    // Until the ball is at the bat no click changes its way.
+    const { bat } = play.plan;
+    const most = Math.max(told.t, bat - 2 * STEP);
+    const rate = told.t
+      ? clamp(
+          1 +
+            (told.t + this.time - told.heard - this.clock - BEHIND) *
+              (this.clock < bat ? 1 : 2),
+          0.6,
+          1.5,
+        )
+      : this.batting
+        ? 1
+        : 0.75;
+    const step = clamp(most - this.clock, 0, dt * rate);
+    // The game itself adds a whole frame.
+    this.clock += step - dt;
+  }
+
+  // --------------------------------------------------------------- the result
+
+  protected override over(play: Play) {
+    const seen = (this.seen = codeOf(play.done!));
+    if (this.decides) {
+      this.tellBat(true);
+      this.log += seen;
+      this.send({ k: 'ball', b: this.at, code: seen });
+    }
+    // The word of the batter counts, whatever this computer has seen.
+    const code = this.log[this.at] ?? seen;
+    if (code !== seen) {
+      const r = resultOf(code);
+      play.done = { ...r, word: wordOf(r) };
+    }
+    this.counted = this.log.slice(0, this.at) + code;
+    super.over(play);
+    face(this.match!, this.sides);
+  }
+  /** His word came after the ball was over here, and it is another one. */
+  private correct() {
+    const { counted, log, at } = this;
+    if (counted === undefined || log.length <= at || log.startsWith(counted))
+      return;
+    this.counted = log.slice(0, at + 1);
+    if (this.phase === 'break' || this.phase === 'end') return this.nextBall();
+    this.match = scoreAfter(this.counted, this.sides);
+    this.told = { word: wordOf(resultOf(log[at]!)), sub: '', tone: 'plain' };
+  }
+
+  protected override onwards() {
+    if (this.log.length <= this.at) {
+      this.word = 'One moment…';
+      // The batter has gone silent after his last word.
+      if (this.isChief && this.counted !== undefined) {
+        const code = this.counted[this.at]!;
+        this.log += code;
+        this.send({ k: 'ball', b: this.at, code });
       }
+      return;
     }
-    const rate = this.bowls.get(at)!.rate;
-    const step = dt * rate;
-    const left = (this.swings.get(at) ?? Infinity) - game.t;
-    if (this.clicked || left > step) game.update(step);
-    else {
-      if (left > 0) game.update(left);
-      this.clicked = true;
-      this.hands.down('Mouse0');
-      this.hands.up('Mouse0');
-      game.update(Math.max(0, step - Math.max(0, left)));
-    }
-    if ((game.phase as string) === 'result') this.decide();
+    this.correct();
+    if (isOver(this.log)) this.send({ k: 'here', log: this.log });
+    super.onwards();
   }
-
-  /** The ball is over on this screen. */
-  private decide() {
-    const { innings } = this.batting;
-    const { before } = this;
-    const runs = (innings.runs - before.runs) as 0;
-    const caught = innings.log.at(-1)?.startsWith('Caught');
-    this.seen =
-      innings.wickets > before.wickets
-        ? caught
-          ? 'c'
-          : 'b'
-        : codeOf({ runs, label: '' });
-    if (this.mine(this.roles.batter)) this.tell(this.seen);
-  }
-  private tell(c: Code) {
-    if (nextBall(this.log) !== this.at) return;
-    this.log = add(this.log, c);
-    this.send({ k: 'ball', b: this.at, code: c });
+  /** Not after the last ball: all see the end together. */
+  protected override skips() {
+    return super.skips() && !isOver(this.log);
   }
 
   // ------------------------------------------------------------------- frame
 
-  update(dt: number) {
-    if (this.done) return;
-    const { ctx, at } = this;
+  override update(dt: number) {
+    if (this.result()) return;
     this.time += dt;
     if (this.time >= this.nextHere) {
       this.nextHere = this.time + HERE;
-      this.send({ k: 'here', log: [...this.log] });
+      this.send({ k: 'here', log: this.log });
     }
-    const known = codeAt(this.log, at) !== undefined;
-    if (this.begun === undefined) {
-      const b = this.bowls.get(at);
-      if (b) {
-        this.delivery.line = b.line;
-        this.delivery.length = b.length;
-        this.begun =
-          Math.max(this.time, this.since) +
-          (this.mine(this.roles.batter) ? 0 : BEHIND);
-      } else if (known)
-        this.ended = true; // came back when it was over
-      else this.wait(dt);
-    } else if (
-      !known &&
-      this.time > this.begun + LOST &&
-      this.chief() === ctx.you
+    this.correct();
+    // The others are a whole ball further, or it was over before it came here.
+    const waits = this.phase === 'ready' || this.phase === 'runup';
+    if (
+      this.phase !== 'end' &&
+      (this.log.length > this.at + 1 ||
+        this.log.length < this.at ||
+        (waits && this.log.length > this.at))
     )
-      this.tell(this.seen ?? '0');
-    // The game draws a far ball larger; through the long lens it is near.
-    if (this.behind)
-      ctx.camera.position.lerp(this.batting.ball, 1 - LENS / GAME_LENS);
-    this.play(dt);
-    this.film();
-    if (!this.ended || codeAt(this.log, at) === undefined) return;
-    const next = nextBall(this.log);
-    this.bowls.delete(at);
-    this.swings.delete(at);
-    if (next !== undefined) this.come(next);
-    else {
-      const [a, b] = this.log.map(inningsOf);
-      this.send({ k: 'here', log: [...this.log] });
-      this.done = {
-        summary: resultOf(this.log),
-        score: { a: a!.runs, b: b!.runs },
-        details: [a!, b!].map(
-          (i, k) =>
-            `${TEAM[k]}: ${i.runs}/${i.wickets} from ${overs(i.balls)} overs`,
-        ),
-      };
-    }
-  }
-
-  /** You look from behind your own run-up. */
-  private get behind() {
-    return (
-      this.isYou(this.roles.bowler) &&
-      this.batting.phase !== 'result' &&
-      !this.ended
-    );
-  }
-  /** The bowler sees the pitch from behind his own run-up. */
-  private film() {
-    const { batting: game, ctx, spot } = this;
-    spot.visible = this.aiming;
-    if (!this.behind) return;
-    const { stage } = game;
-    const half = stage.court.length / 2;
-    stage.p(-half - 13.5, -0.25, 3.1, from);
-    stage.p(half - 6, -0.2, 0.2, to);
-    const camera = ctx.camera as PerspectiveCamera;
-    camera.position.copy(from);
-    camera.lookAt(to);
-    camera.fov = LENS;
-    camera.updateProjectionMatrix();
-    if (!spot.visible) return;
-    const bat = half - CRICKET.crease.popping - 0.16;
-    stage.p(bat - this.mark.length, this.mark.line, 0.02, spot.position);
-    spot.material.color.setHSL(placed(this.mark) * 0.33, 0.9, 0.5);
+      this.nextBall();
+    if (this.phase === 'play' && !this.decides) this.follow(dt);
+    else if (this.phase === 'play') this.before = this.play.t;
+    super.update(dt);
+    if (this.phase === 'play' && this.decides) this.tellBat();
+    for (const who of this.figures[this.roles.side === 0 ? 1 : 0])
+      for (const o of this.kit.get(who)!) o.visible = false;
   }
 
   // --------------------------------------------------------------------- hud
 
-  hud(): MiniGameHud {
-    const { ctx, at, roles, batting: game } = this;
-    const over = game.phase === 'result' || this.ended;
-    const seen = over ? codeAt(this.log, at) : undefined;
-    const shown = until(this.log, seen === undefined ? at : at + 1);
-    const [a, b] = shown.map(inningsOf);
-    const team = (i: typeof a) => `${i!.runs}/${i!.wickets}`;
+  override hud(): MiniGameHud {
+    const { roles, room, phase } = this;
+    const base = super.hud();
     const who = (m: Member, does: string) =>
-      this.isYou(m) ? `you ${does}` : `${ctx.nameOf(m)} ${does}s`;
-    const now =
-      this.time < this.since
-        ? 'The teams change sides'
-        : over
-          ? seen === undefined
-            ? 'One moment…'
-            : labelOf(seen)
-          : game.phase === 'delivery'
-            ? this.isYou(roles.batter)
-              ? 'Swing!'
-              : 'The ball is on its way'
-            : this.running
-              ? 'Bowler running in…'
-              : this.aiming
-                ? `Your ball: ${Math.ceil(Math.max(0, AIMING - this.time + this.since))} s`
-                : 'The bowler takes aim';
-    const n = (at % BALLS) + (seen === undefined ? 0 : 1);
+      this.isYou(m) ? `you ${does}` : `${room.nameOf(m)} ${does}s`;
+    const waits = phase === 'ready' && this.youBowl && this.set === this.at;
+    const left = Math.ceil(Math.max(0, AIMING - this.time + this.since));
     return {
-      score: `A ${team(a)} – B ${team(b)}`,
+      ...base,
       status: [
-        `${TEAM[roles.side]} bats, over ${overs(n)} of 2.0`,
-        ...(roles.side ? [`Target ${targetOf(this.log)}`] : []),
-        `${who(roles.batter, 'bat')}, ${who(roles.bowler, 'bowl')}`,
-        now,
+        `Over ${overs(now(this.match!).balls)} of 2`,
+        `${who(roles.batter, 'bat')}, ${roles.helped ? 'the computer bowls' : who(roles.bowler, 'bowl')}`,
+        waits ? `your ball: ${left} s` : situation(this.match!),
       ].join(' · '),
-      help: `${this.help()} · Esc exit`,
-      ...(this.aiming ? { charge: bar(this.held ?? 0) } : {}),
+      help:
+        this.yours || !this.batting ? base.help : `${this.turn()} · Esc exit`,
     };
   }
-
-  private help(): string {
-    const { roles, ctx, at } = this;
-    if (this.isYou(roles.bowler))
-      return 'You bowl. Mouse: where the ball bounces, green is best. Hold the left button and let go when the bar is full';
-    if (this.isYou(roles.batter))
-      return 'You bat. Left mouse to swing as the ball reaches you';
-    // The next turn of yours in this innings.
-    for (let b = at + 1; b % BALLS !== 0; b += 1) {
-      const r = rolesOf(ctx.match.teams, b);
+  /** What a watcher waits for. */
+  private turn(): string {
+    const { match } = this.room;
+    // As if no ball would bring more than one legal ball.
+    for (let log = this.log; !isOver(log); log += '0') {
+      const r = rolesOf(match, log);
+      if (r.side !== this.roles.side) return 'Your team changes sides soon';
       if (this.isYou(r.batter)) return 'You bat next';
       if (this.isYou(r.bowler)) return 'You bowl next';
     }
-    return roles.side
-      ? 'Watch your friends play'
-      : 'Your team changes sides soon';
+    return 'Watch your friends play';
   }
 
-  result() {
-    return this.done;
-  }
-
-  dispose() {
+  override dispose() {
     this.hidden.forEach((id) => hiddenFriends.delete(id));
-    this.batting.dispose();
-    this.spot.geometry.dispose();
-    this.spot.material.dispose();
+    super.dispose();
   }
 }
 
