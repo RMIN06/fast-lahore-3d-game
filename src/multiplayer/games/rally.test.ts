@@ -2,7 +2,7 @@ import { Group, PerspectiveCamera } from 'three';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import campusJson from '../../../data/campus.json';
 import { BADMINTON, TABLE_TENNIS } from '../../minigames/rally';
-import type { MiniGameContext, Vec3 } from '../../minigames/types';
+import type { MiniGameContext } from '../../minigames/types';
 import { venueOf } from '../../minigames/venue';
 import { InputState } from '../../systems/input-map';
 import { rng } from '../../systems/npc';
@@ -66,7 +66,7 @@ function room(friends: number, sport: Sport, lag: () => number = () => 0.15) {
   const list: Friend[] = [];
   const listeners = new Map<string, (from: string, e: unknown) => void>();
   const random = rng(friends);
-  const places: Vec3[] = [];
+  const looks = new Map<string, number>();
   ids.forEach((id, i) => {
     const input = new InputState();
     input.setContext('minigame');
@@ -74,7 +74,11 @@ function room(friends: number, sport: Sport, lag: () => number = () => 0.15) {
       scene: new Group(),
       camera: new PerspectiveCamera(),
       input,
-      player: { teleport: (at: Vec3) => places.push(at), setYaw: () => {} },
+      player: {
+        teleport: () => {},
+        yaw: () => looks.get(id) ?? 0,
+        setYaw: (yaw: number) => looks.set(id, yaw),
+      },
       venue: venues[sport],
       random,
       listen: () => {},
@@ -136,7 +140,9 @@ function room(friends: number, sport: Sport, lag: () => number = () => 0.15) {
     const ball = `${game.at}:${game.stroke}`;
     if (ball !== f.ball) {
       f.ball = ball;
-      f.click = (random() + random() - 1) * 1.15 * game.sport.window;
+      // Now the left, now the right side.
+      looks.set(f.id, game.stage.yaw + (random() - 0.5) * 0.6);
+      f.click = (random() + random() - 1) * 1.3 * game.sport.window;
     }
     const ready =
       game.phase === 'serve-you'
@@ -148,7 +154,6 @@ function room(friends: number, sport: Sport, lag: () => number = () => 0.15) {
 
   return {
     list,
-    places,
     now: () => now,
     patch: (change: Partial<Match>) => (match = { ...match, ...change }),
     match: () => match,
@@ -180,6 +185,7 @@ function room(friends: number, sport: Sport, lag: () => number = () => 0.15) {
           f.last = now;
           f.next = now + f.frame;
           play(f);
+          f.input.frame(now * 1000, dt, { yaw: looks.get(f.id)!, pitch: 0 });
           f.game.update(dt);
           f.stands = f.game['rate'] < 0.1 ? f.stands + dt : 0;
           f.stood = Math.max(f.stood, f.stands);
@@ -193,7 +199,8 @@ function room(friends: number, sport: Sport, lag: () => number = () => 0.15) {
 }
 type Room = ReturnType<typeof room>;
 
-function same(r: Room, sport: Sport) {
+/** Without `always` only the end is the same: a cut line has two stories meanwhile. */
+function same(r: Room, sport: Sport, always = true) {
   const here = r.list.filter((f) => !f.gone);
   const { log } = here[0]!.game;
   const rules =
@@ -206,7 +213,7 @@ function same(r: Room, sport: Sport) {
     expect(f.game.log).toBe(log);
     expect(f.game.result()?.summary).toBe(resultOf(rallyOf(log, rules), rules));
     for (const [p, s] of f.scores) {
-      expect(s).toBe(scores.get(p) ?? s);
+      if (always) expect(s).toBe(scores.get(p) ?? s);
       scores.set(p, s);
     }
     f.game.dispose();
@@ -293,21 +300,6 @@ describe('a match together', () => {
   });
 });
 
-test('everybody waits at a place of his own', () => {
-  for (const sport of ['badminton', 'tabletennis'] as const) {
-    const { places, list } = room(8, sport);
-    expect(places).toHaveLength(8);
-    places.forEach(([x, , z], i) =>
-      places
-        .slice(i + 1)
-        .forEach((q) =>
-          expect(Math.hypot(q[0] - x, q[2] - z)).toBeGreaterThan(0.7),
-        ),
-    );
-    list.forEach((f) => f.game.dispose());
-  }
-});
-
 describe('nobody waits for ever', () => {
   test('a friend who does nothing: the computer serves for him', () => {
     const r = room(2, 'tabletennis');
@@ -347,7 +339,7 @@ describe('nobody waits for ever', () => {
       r.run(20);
       r.list[who]!.cut = false;
       r.run(900);
-      same(r, 'tabletennis');
+      same(r, 'tabletennis', false);
     }
   }, 60_000);
 });
