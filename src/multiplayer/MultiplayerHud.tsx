@@ -106,7 +106,7 @@ export default function MultiplayerHud() {
         )}
         {view === 'start' && wish && inside && <StartCard {...wish} />}
         {!view && !overlay && !playing && <WishCard />}
-        {match && <Teams key={match.id} match={match} />}
+        {match?.sides === 'two' && <Teams key={match.id} match={match} />}
         {inside && view === 'phrases' && <Phrases />}
         {inside && <Said />}
       </div>
