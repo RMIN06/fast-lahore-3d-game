@@ -556,6 +556,7 @@
 - **The clock on the back wall** shows the time of the game while a class game runs (`clock.ts`). The clock of the furniture itself still stands.
 - **Library:** the letters of the shelves and the call numbers belong to the game and are not the real ones of the campus library. The large signs on the shelves are there only during the hunt. In the story of the exam week the hunt has no such room yet.
 - **Difficulty is unchanged** in "Don't get caught", "Paper throw" and "Presentation day": in the paper throw nobody was added who could stop a paper, and the three parts of the audience are measured from the same chairs as before.
+
 ## M18 people and things round the small games — 2026-12-25
 
 - **Every sport has people who watch** (`src/minigames/sports/watchers.ts`). Their eyes follow the ball, most of them are for the player, and they clap, cheer or hold their heads after a point. They are there only while a game runs; the people of the campus are not drawn in the same places meanwhile.
@@ -570,3 +571,11 @@
 - **The chess clock shows the time really used** by each side and ends no game. Powder on the carrom board is wiped away where discs slide; it changes nothing in the physics.
 - **Chai rush:** what was served stands on a ledge until the guest goes. Hands and heads show how much patience is left; the patience itself is the same as before.
 - **Parking and repair:** the solid motorbike model is taken apart in the shader (`parkingpuzzle/bike.ts`): wheels, bars and stand move, still one draw call. The friend and the people who watch are invented.
+
+## M18 cricket by the owner's wishes — 2026-12-25
+
+- **Perfect is a promise.** Right side and green: a left click is always four along the ground, a right click always six (`Stroke.sure`). Fielders cannot stop these. The wrong side is decided by one number per ball (`setup.aid.luck`): miss, catch, thick edge for one, lucky four. The replay has the same number.
+- **The bar runs from the release** and is in the green when the ball is at the bat. The level changes the width of the green and the speed of the ball; the hard level has no green side on the ground.
+- **Menus free the mouse.** Every game that starts with a question shows it in the middle and can be clicked. Esc pauses cricket; the other games still end with Esc.
+- **The crowd is voices and hands only**, made by the code (`audio-synth-crowd.ts`): hum, roar, "ooh" and the appeal. The only instrument is the plain duff.
+- **Entrance** (`cricket/entrance.ts`): flight behind the questions, both teams walk in, coin toss in a whole match. A click skips the walk; Restart goes straight to the first ball. No handshake, because the captains can be a man and a woman.

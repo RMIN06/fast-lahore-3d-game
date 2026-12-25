@@ -296,9 +296,10 @@ describe('every mini-game runs headless, ends, and leaves nothing behind', () =>
         const hud = session.hud();
         if (hud.question) {
           const bank = [...data.data!.quiz, ...data.data!.labdebug];
-          const q = bank.find((x) => hud.question!.text.endsWith(x.text))!;
-          input.down(`Digit${q.answer + 1}`);
-          input.up(`Digit${q.answer + 1}`);
+          // A menu before the game (level, length) has no right answer: the first.
+          const q = bank.find((x) => hud.question!.text.endsWith(x.text));
+          input.down(`Digit${(q?.answer ?? 0) + 1}`);
+          input.up(`Digit${(q?.answer ?? 0) + 1}`);
         }
         const call = /shelf (\w+)\)/.exec(hud.status)?.[1];
         if (call) {

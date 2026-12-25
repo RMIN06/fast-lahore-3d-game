@@ -43,6 +43,19 @@ async function begin(page: Page, mode: string) {
     });
   return { errors, before };
 }
+/** Answers one question of the menu in the middle; the mouse is free for it. */
+async function answer(page: Page, question: string | RegExp, option: number) {
+  await expect(page.getByTestId('mg-question')).toContainText(question);
+  expect(await page.evaluate(() => document.pointerLockElement)).toBeNull();
+  await page.getByTestId(`mg-option-${option}`).click();
+}
+/** Level, length and target; then the teams walk in. */
+async function settings(page: Page) {
+  await answer(page, 'How good', 1);
+  await answer(page, 'How long', 1);
+  await answer(page, 'How many runs', 4);
+  await expect(page.getByTestId('cricket-big-word')).toContainText('24 runs');
+}
 /** The numbers of the panel in development. */
 const numbers = async (page: Page) =>
   `${await text(page, 'fps')} fps, ${await text(page, 'draw-calls')} calls, ${await text(page, 'triangles')} triangles`;
@@ -57,7 +70,7 @@ const shot = async (page: Page, name: string) => {
  * longest picture meanwhile (s).
  */
 async function bowl(page: Page, n: number) {
-  await page.keyboard.press(`Digit${1 + (n % 4)}`);
+  await page.keyboard.press(`Digit${1 + (n % 8)}`);
   return page.evaluate(
     () =>
       new Promise<{
@@ -102,10 +115,12 @@ async function bowl(page: Page, n: number) {
 test('bowling: two overs with the bar, to the end', async ({ page }) => {
   test.setTimeout(420_000);
   const { errors, before } = await begin(page, 'bowling');
-  await page.getByTestId('mg-option-1').click();
+  await settings(page);
   const word = page.getByTestId('cricket-word');
-  await expect(page.getByTestId('cricket-title')).toContainText('target');
-  await expect(page.getByTestId('cricket-keys')).toContainText('Leg spin');
+  await expect(page.getByTestId('cricket-title')).toContainText('target 24');
+  await expect(page.getByTestId('cricket-keys')).toContainText(
+    /Leg spin.*Yorker.*Bouncer.*Slower ball.*Googly/,
+  );
   const words = new Set<string>();
   let n = 0;
   let exact = 0;
@@ -153,22 +168,30 @@ test('a match starts with questions; batting has aim, plan and calls', async ({
 }) => {
   test.setTimeout(240_000);
   const { errors } = await begin(page, 'match');
-  await expect(page.getByTestId('mg-question')).toContainText('How long');
-  await page.getByTestId('mg-option-1').click();
-  await expect(page.getByTestId('mg-question')).toContainText('How good');
-  await page.getByTestId('mg-option-1').click();
-  await expect(page.getByTestId('mg-question')).toContainText('toss');
-  await page.getByTestId('mg-option-1').click();
-  await expect(page.getByTestId('mg-question')).toContainText(/won the toss/);
-  await page.getByTestId('mg-option-1').click();
+  await answer(page, 'How long', 1);
+  await answer(page, 'How good', 1);
+  await expect(page.getByTestId('cricket-big-word')).toContainText('2 overs');
+  await expect(page.getByTestId('mg-question')).toContainText('Heads or', {
+    timeout: 20_000,
+  });
+  await answer(page, 'Heads or tails', 1);
+  await answer(page, /won the toss/, 1);
   await expect(page.getByTestId('cricket-title')).toContainText('of 2');
   await expect(page.getByTestId('cricket-plan')).toBeVisible();
   await shot(page, 'match-first');
+  // Esc waits; go on, then leave.
   await page.keyboard.press('Escape');
+  await expect(page.getByTestId('mg-question')).toBeVisible();
+  await page.getByRole('button', { name: 'Resume' }).click();
+  await expect(page.getByTestId('mg-question')).toHaveCount(0);
+  await expect(page.getByTestId('cricket-title')).toContainText('of 2');
+  await page.waitForTimeout(1500);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Leave match' }).click();
   await expect(page.getByTestId('mg-last')).toHaveText('cricket:exited');
   await expect(page.getByTestId('cricket-screen')).toHaveCount(0);
 
-  // Batting: turn the aim with D, click with the closing ring.
+  // Batting: turn the arrow to the green side, click in the green of the bar.
   await page
     .getByTestId('mg-result')
     .getByRole('button', { name: 'Close' })
@@ -177,10 +200,11 @@ test('a match starts with questions; batting has aim, plan and calls', async ({
   const phone = page.getByRole('dialog', { name: 'Phone' });
   await phone.getByRole('tab', { name: 'Games' }).click();
   await phone.getByTestId('play-cricket-batting').click();
+  await settings(page);
   await expect(page.getByTestId('cricket-title')).toContainText('You 0/0');
-  const { met, called } = await page.evaluate(
+  const { met, called, runs } = await page.evaluate(
     () =>
-      new Promise<{ met: string; called: string }>((resolve) => {
+      new Promise<{ met: string; called: string; runs: string }>((resolve) => {
         const canvas = document.querySelector('canvas')!;
         const say = (id: string) =>
           document.querySelector(`[data-testid="cricket-${id}"]`)
@@ -194,17 +218,32 @@ test('a match starts with questions; batting has aim, plan and calls', async ({
         const from = performance.now();
         let met = '',
           called = '',
+          runs = '',
+          turning = '',
           last = 0;
         const watch = () => {
           const screen = document.querySelector<HTMLElement>('.cricket-screen');
           const now = performance.now();
-          if (!screen || now - from > 90_000 || (met && called))
-            return resolve({ met, called });
-          const due = screen.dataset.due;
+          if (!screen || now - from > 90_000 || (met && called && runs))
+            return resolve({ met, called, runs });
+          const { due, way, fit } = screen.dataset;
+          // The first ball the right way, the next ones just straight.
+          const turn =
+            !due || fit === 'right' || runs
+              ? ''
+              : way === 'off'
+                ? 'KeyD'
+                : 'KeyA';
+          if (turn !== turning) {
+            if (turning) key('keyup', turning);
+            if (turn) key('keydown', turn);
+            turning = turn;
+          }
           if (due && Number(due) < 0.012) {
             mouse('mousedown');
             mouse('mouseup');
           }
+          if (/FOUR|SIX/.test(say('big-word'))) runs = say('big-word');
           if (/Perfect|A little/.test(say('word'))) met = say('word');
           const call = say('call');
           if (call) called = call;
@@ -219,10 +258,12 @@ test('a match starts with questions; batting has aim, plan and calls', async ({
       }),
   );
   await shot(page, 'bat-call');
-  console.info(`met: ${met}; partner: ${called}`);
+  console.info(`met: ${met}; partner: ${called}; ${runs}`);
   expect(met).toMatch(/Perfect|A little/);
   expect(called).not.toBe('');
+  expect(runs).toMatch(/FOUR|SIX/);
   await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Leave match' }).click();
   await expect(page.getByTestId('mg-leaks')).toHaveText(
     'bodies 0 colliders 0 objects 0',
   );
