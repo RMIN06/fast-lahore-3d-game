@@ -1,6 +1,11 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { leaveCricket, startFutsal, startNewGame } from './helpers';
+import {
+  leaveCricket,
+  startBasketball,
+  startFutsal,
+  startNewGame,
+} from './helpers';
 
 // The five sports in the real game: each is played from start to finish with
 // mouse and keyboard, shows its score, and leaves nothing behind.
@@ -171,6 +176,7 @@ async function open(page: Page, area: string, id: string, mode: string) {
   await expect(phone).toBeHidden();
   await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
   if (id === 'futsal') await startFutsal(page);
+  if (id === 'basketball') await startBasketball(page);
   await expect(page.getByTestId('mg-status')).not.toHaveText('Starting…');
 }
 
@@ -259,5 +265,38 @@ test('the long modes start, and Esc leaves nothing behind', async ({
       .getByRole('button', { name: 'Close' })
       .click();
   }
+  expect(errors).toEqual([]);
+});
+
+test('basketball 1 v 1: setup, dribble, shot, pause and leave', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  const errors = await begin(page);
+  await open(page, 'area:basketball', 'basketball', 'duel');
+  await expect(page.getByTestId('mg-score')).toHaveText(/0\D+0/);
+  // A click skips the way in; then the ball is ours at the top.
+  await page.waitForTimeout(900);
+  await press(page, 60);
+  await page.waitForTimeout(2500);
+  const seen = new Set<string>();
+  for (let n = 0; n < 6; n += 1) {
+    await page.keyboard.down('KeyW');
+    await page.waitForTimeout(700);
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(500);
+    await page.keyboard.up('KeyW');
+    await press(page, 560);
+    await page.waitForTimeout(900);
+    seen.add(await text(page, 'mg-status'));
+  }
+  await page.screenshot({ path: 'test-results/sports-basketball-duel.png' });
+  expect(seen.size, 'the game reacted to play').toBeGreaterThan(1);
+  await page.keyboard.press('Escape');
+  await leaveCricket(page);
+  await expect(page.getByTestId('mg-last')).toHaveText('basketball:exited');
+  await expect(page.getByTestId('mg-leaks')).toHaveText(
+    'bodies 0 colliders 0 objects 0',
+  );
   expect(errors).toEqual([]);
 });

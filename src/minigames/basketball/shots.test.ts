@@ -3,7 +3,7 @@ import { campus, layouts } from '../classroom/testing';
 import { Robot } from '../sports/robot';
 import type { RobotOptions } from '../sports/robot';
 import { venueOf } from '../venue';
-import { Shooting } from './game';
+import { Shooting } from './shooting';
 
 const venue = venueOf(campus, layouts, { area: 'area:basketball' })!;
 
@@ -11,6 +11,7 @@ const venue = venueOf(campus, layouts, { area: 'area:basketball' })!;
 function play(options: RobotOptions, hold: number, turnAfter = 0) {
   const robot = new Robot({ seed: 3, reaction: 0.1, ...options });
   const game = new Shooting(robot.context(venue, { seed: 2 }), 'freethrows');
+  game.act('go');
   const speeds: number[][] = [];
   const told: string[] = [];
   let end = Infinity;

@@ -224,6 +224,7 @@ describe('every mini-game runs headless, ends, and leaves nothing behind', () =>
     ['futsal', 'quick', 420], // a draw goes on to golden goal and penalties
     ['futsal', 'penalties', 120],
     ['cricket', 'batting', 180],
+    ['basketball', 'duel', 900],
     ['basketball', 'freethrows', 120],
     ['basketball', 'shootout', 90],
     ['badminton', 'quick', 240],
@@ -294,6 +295,7 @@ describe('every mini-game runs headless, ends, and leaves nothing behind', () =>
         if (beat) input.down('Mouse0');
         else input.up('Mouse0');
         const hud = session.hud();
+        // A setup screen: on with what is chosen there.
         if (hud.setup) session.act?.('go');
         if (hud.question) {
           const bank = [...data.data!.quiz, ...data.data!.labdebug];

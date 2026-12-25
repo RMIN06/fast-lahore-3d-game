@@ -6,6 +6,7 @@ import {
   leaveCricket,
   startCricket,
   startFutsal,
+  startBasketball,
   startNewGame,
 } from './helpers';
 
@@ -99,6 +100,7 @@ async function play(page: Page, id: string, mode: string) {
   await button.click();
   await expect(phone).toBeHidden();
   await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
+  if (id === 'basketball') await startBasketball(page);
   await expect(page.getByTestId('minigame-hud')).toBeVisible();
   if (id === 'cricket') await startCricket(page);
   if (id === 'futsal') await startFutsal(page);
@@ -348,7 +350,7 @@ test('Esc always exits, from every game and mode, leaving nothing behind', async
     const before = await play(page, id, mode);
     await page.waitForTimeout(1500);
     await page.keyboard.press('Escape');
-    if (id === 'cricket' || id === 'futsal') await leaveCricket(page);
+    if (/^(basketball|cricket|futsal)$/.test(id)) await leaveCricket(page);
     await expectClean(page, id, 'exited', before);
     // Esc left the game only: no pause menu opened.
     await expect(page.getByRole('dialog', { name: 'Pause menu' })).toBeHidden();

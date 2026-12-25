@@ -4,6 +4,7 @@ import {
   goToPlace,
   leaveCricket,
   playerPosition,
+  startBasketball,
   startCricket,
   startFutsal,
   startNewGame,
@@ -367,12 +368,13 @@ test('sports and chess: arrows play the game', async ({ page }) => {
     await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
     if (id === 'cricket') await startCricket(page);
     if (id === 'futsal') await startFutsal(page);
+    if (id === 'basketball') await startBasketball(page);
     await expect(page.getByTestId('mg-status')).not.toHaveText('Starting…');
     await page.waitForTimeout(500);
   };
   const leave = async (id = '') => {
     await press(page, 'Escape');
-    if (id === 'cricket' || id === 'futsal') await leaveCricket(page);
+    if (/^(basketball|cricket|futsal)$/.test(id)) await leaveCricket(page);
     await expect(page.getByTestId('mg-id')).not.toContainText(':');
   };
 

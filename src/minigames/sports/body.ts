@@ -65,6 +65,9 @@ export interface Posture {
   reach: [number, number];
   /** Finger curl 0 open … 1 fist. */
   curl: [number, number];
+  /** Empty hands: wrist bent towards the palm, and palm turned down from facing in (rad). */
+  wrist: [number, number];
+  twist: [number, number];
   /** What the right hand holds: from the grip to the tip, and its front face. */
   propDir: Vector3;
   propFace: Vector3;
@@ -89,6 +92,8 @@ export const newPosture = (): Posture => ({
   elbows: [new Vector3(-0.35, -0.3, 1), new Vector3(0.35, -0.3, 1)],
   reach: [0, 0],
   curl: [0.25, 0.25],
+  wrist: [0, 0],
+  twist: [0, 0],
   propDir: new Vector3(0, 0.6, -0.8),
   propFace: new Vector3(-1, 0, 0),
   hold: 0,
@@ -504,6 +509,15 @@ export class BodySolver {
               : twist) * 0.55;
         l.b.q.multiply(q0.setFromAxisAngle(ax, part));
         this.set(l.b);
+      } else if (p.wrist[s] || p.twist[s]) {
+        // Half of the turning happens in the forearm here too.
+        const turn = -out * p.twist[s] * w;
+        l.b.q.multiply(q0.setFromAxisAngle(l.axis, turn * 0.5));
+        this.set(l.b);
+        l.c.q
+          .copy(l.b.q)
+          .multiply(q0)
+          .multiply(q1.setFromAxisAngle(this.curlAxis[s], p.wrist[s] * w));
       }
       this.set(l.c);
       const curl = p.curl[s];
@@ -527,6 +541,12 @@ export class BodySolver {
   handAt(s: Side, out: Vector3): Vector3 {
     const h = this.arms[s].c;
     return out.copy(this.palm[s]).applyQuaternion(h.q).add(h.at);
+  }
+  /** Direction the palm looks in, character space. */
+  palmFace(s: Side, out: Vector3): Vector3 {
+    return out
+      .crossVectors(this.curlAxis[s], this.fingerDir[s])
+      .applyQuaternion(this.arms[s].c.q);
   }
   joint(name: 'head' | 'chest' | 'pelvis'): { at: Vector3; q: Quaternion } {
     return name === 'head'
