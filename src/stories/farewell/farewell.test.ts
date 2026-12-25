@@ -1,93 +1,116 @@
-import { describe, expect, test } from 'vitest';
-import { gameClock, heldTime } from '../../state/clock-store';
-import { heldWeather } from '../../state/weather-store';
-import { AFTER_MAGHRIB, prayerTimes } from '../../systems/prayer-times';
-import { season } from '../../systems/time';
-import { spotOf } from '../kit/places';
-import { badTexts, playThrough } from '../kit/testing';
+import { describe, expect, it } from 'vitest';
+import { Vector3 } from 'three';
+import { yawTo } from '../../minigames/kit';
+import { badTexts, testContext } from '../kit/testing';
 import { farewellData } from './data';
-import { start } from './story';
+import {
+  EGGS,
+  flown,
+  FULL,
+  lob,
+  looksAt,
+  photoWord,
+  speedOf,
+  stirs,
+  Tally,
+} from './rules';
+import { now, start } from './story';
 
-const data = farewellData();
-
-describe('the last day', () => {
-  test('every place exists, and only friends speak', () => {
-    const known = [...data.friends, data.guard].map((p) => p.id);
-    for (const s of [...data.stops, data.end]) {
-      expect(() => spotOf(s.place), s.place.label).not.toThrow();
-      expect(known).toContain(s.ask.who);
-      for (const o of s.ask.options) expect(known).toContain(o.reply[0]);
+function day(busy: boolean) {
+  const { ctx, bodies } = testContext('farewell');
+  const session = start(ctx, 'walk');
+  const texts: string[] = [],
+    goals: string[] = [];
+  const it_ = now.it!;
+  let seconds = 0,
+    held = 0;
+  const dt = 0.05;
+  while (!session.result()) {
+    ctx.input.frame(seconds * 1000, dt);
+    session.update(dt);
+    seconds += dt;
+    if (seconds > 1200) throw new Error(`Still at "${session.hud().goal}"`);
+    const hud = session.hud(),
+      live = hud.story!.live!;
+    if (hud.goal && goals.at(-1) !== hud.goal) goals.push(hud.goal);
+    for (const t of [live.caption?.text, live.big?.text])
+      if (t && texts.at(-1) !== t) texts.push(t);
+    if (!busy || !live.aim) continue;
+    // Looks at the nearest friend and throws with half the strength.
+    const f = ctx.player.feet();
+    const p = [...it_.fray.targets]
+      .filter((q) => q.id !== 'you' && it_.tally.of(q.id) < FULL)
+      .sort((a, b) => a.far(f[0], f[2]) - b.far(f[0], f[2]))[0];
+    if (p) ctx.player.setYaw(yawTo(f, [p.at.x, 0, p.at.z]));
+    held += dt;
+    if (held > 0.05 && held <= 0.1) ctx.input.down('Mouse0');
+    else if (held > 0.6) {
+      ctx.input.up('Mouse0');
+      held = 0;
     }
-    const speakers = [
-      ...data.begin,
-      ...data.end.guard,
-      ...data.stops.flatMap((s) => s.lines),
-    ].map(([who]) => who);
-    for (const who of speakers) expect(known).toContain(who);
+  }
+  const result = session.result()!;
+  session.dispose();
+  return {
+    result,
+    texts,
+    goals,
+    seconds,
+    left: { bodies: bodies(), objects: ctx.scene.children.length },
+  };
+}
+
+describe('farewell day', () => {
+  it('has five friends of each kind, and says he or she only where it fits', () => {
+    const names = [...farewellData.men, ...farewellData.women].map((p) => p.id);
+    expect(new Set(names).size).toBe(10);
+    expect(farewellData.signed).toHaveLength(5);
+    expect(farewellData.awards).toHaveLength(farewellData.awarded.length);
   });
 
-  test('evening comes on the way: every stop is later than the one before', () => {
-    const before = data.stops.map((s) => s.before);
-    expect([...before].sort((a, b) => b - a)).toEqual(before);
+  it('throws to where it aims', () => {
+    const a = new Vector3(0, 1.6, 0),
+      b = new Vector3(3, 1.2, -7),
+      v = lob(a, b, 11, new Vector3()),
+      p = new Vector3();
+    let near = Infinity;
+    for (let t = 0; t < 3; t += 0.005)
+      near = Math.min(near, flown(a, v, t, p).distanceTo(b));
+    expect(near).toBeLessThan(0.05);
+    expect(v.length()).toBeCloseTo(11, 5);
+    // Longer held is faster.
+    expect(speedOf(1)).toBeGreaterThan(speedOf(0.2));
   });
 
-  test.each([0, 1, 2])(
-    'answer %i: what was said comes back at the end',
-    (n) => {
-      const played = playThrough(start, 'walk', (_s, _t, o) => n % o.length);
-      const end = played.texts.slice(-3).join(' ');
-      for (const s of [...data.stops, data.end])
-        expect(end).toContain(s.ask.options[n]!.keep);
-      expect(badTexts(played.texts)).toEqual([]);
-      expect(played.left).toEqual({ bodies: 0, objects: 0 });
-      expect(heldTime.current).toBeUndefined();
-      expect(heldWeather.current).toBeUndefined();
-    },
-  );
+  it('counts who is full', () => {
+    const t = new Tally();
+    for (let i = 0; i < FULL; i += 1) t.add('a');
+    t.add('b');
+    expect(t.full(['a', 'b', 'c'])).toBe(1);
+    expect(t.total).toBe(FULL + 1);
+  });
 
-  test.each([172, 358])(
-    'day %i of the year: nothing goes on while it is time for Maghrib',
-    (day) => {
-      const today = season.day;
-      season.day = day;
-      try {
-        const { maghrib } = prayerTimes();
-        const hours: number[] = [];
-        const { texts } = playThrough(start, 'walk', () => {
-          hours.push(gameClock.minutes);
-          return 0;
-        });
-        expect(hours.some((m) => m < maghrib)).toBe(true);
-        expect(hours.some((m) => m > maghrib)).toBe(true);
-        for (const m of hours)
-          expect(m < maghrib || m >= maghrib + AFTER_MAGHRIB, `${m}`).toBe(
-            true,
-          );
-        expect(texts).toContain(`${data.maghrib.title}: ${data.maghrib.text}`);
-      } finally {
-        season.day = today;
-      }
-    },
-  );
+  it('warns before the friend with the cake looks round', () => {
+    let warned = false;
+    for (let t = 0; t < 26; t += 0.02) {
+      if (stirs(t)) warned = true;
+      if (looksAt(t)) expect(warned, `${t}`).toBe(true);
+      else if (!stirs(t)) warned = false;
+    }
+    expect(photoWord(0.3, true)).toBe('good');
+    expect(photoWord(0.3, false)).toBe('late');
+    expect(photoWord(0, true)).toBe('late');
+  });
 
-  test('a slow reader needs about eight minutes', () => {
-    const words = [
-      data.intro.text,
-      ...data.begin.map((l) => l[1]),
-      ...[...data.stops, data.end].flatMap((s) => [
-        s.ask.text,
-        ...s.ask.options.map((o) => o.text),
-        s.ask.options[0]!.reply[1],
-        s.ask.options[0]!.keep,
-      ]),
-      ...data.stops.flatMap((s) => s.lines.map((l) => l[1])),
-      ...data.end.guard.map((l) => l[1]),
-    ]
-      .join(' ')
-      .split(' ').length;
-    // 190 words a minute, and about half a minute from place to place.
-    const minutes = words / 190 + 6 * 0.5;
-    expect(minutes).toBeGreaterThan(5.5);
-    expect(minutes).toBeLessThan(10);
+  it('goes to its end when somebody plays it', () => {
+    const p = day(true);
+    expect(p.result.score.hits).toBeGreaterThanOrEqual(FULL * 3);
+    expect(p.result.score.eggs).toBeGreaterThanOrEqual(EGGS);
+    expect(badTexts([...p.texts, ...p.goals])).toEqual([]);
+    expect(p.left).toEqual({ bodies: 0, objects: 0 });
+  });
+
+  it('goes to its end when somebody only looks on', () => {
+    expect(day(false).result.summary).toBeTruthy();
   });
 });

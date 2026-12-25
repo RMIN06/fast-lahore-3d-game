@@ -17,6 +17,8 @@ const STORIES = [
   ['societyweek', 'poems', 'area:lawns-central'],
   ['farewell', 'walk', 'area:lawns-central'],
 ] as const;
+/** These have a start card and no scene cards. */
+const BY_HAND = new Set<string>(['rumours', 'farewell']);
 
 async function setup(page: Page) {
   await page.routeWebSocket(/.*/, () => {});
@@ -70,15 +72,24 @@ test('every story starts from the phone, and Esc puts everything back', async ({
     await page.waitForTimeout(2500);
     const before = await minutes(page);
     await play(page, id, mode);
-    // The first scene card arrives, and goes at the press of a key.
-    await expect(page.getByTestId('story-veil')).toBeVisible({
-      timeout: 20_000,
-    });
-    await page.waitForTimeout(2500);
-    await page.keyboard.press('KeyE');
-    await page.waitForTimeout(1500);
-    await expect(page.getByTestId('minigame-hud')).toBeVisible();
-    await page.keyboard.press('Escape');
+    if (BY_HAND.has(id)) {
+      // Played by hand: a start card first, then straight into the picture.
+      await page.getByTestId('card-start').click({ timeout: 20_000 });
+      await page.waitForTimeout(2500);
+      await expect(page.getByTestId('minigame-hud')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await page.getByTestId('esc-leave').click();
+    } else {
+      // The first scene card arrives, and goes at the press of a key.
+      await expect(page.getByTestId('story-veil')).toBeVisible({
+        timeout: 20_000,
+      });
+      await page.waitForTimeout(2500);
+      await page.keyboard.press('KeyE');
+      await page.waitForTimeout(1500);
+      await expect(page.getByTestId('minigame-hud')).toBeVisible();
+      await page.keyboard.press('Escape');
+    }
     await expectClean(page, id, 'exited');
     await expect(page.getByRole('dialog', { name: 'Pause menu' })).toBeHidden();
     // A fast day passes a minute in a second; nothing of the story's own hour.

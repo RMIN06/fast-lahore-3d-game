@@ -93,6 +93,10 @@ export class Person {
   lift = 0;
   quiet = false;
   private dressed = false;
+  /** Height above the ground of a jump that runs now. */
+  private jump:
+    | { of: (t: number) => number; t: number; rate: number; end: number }
+    | undefined;
 
   constructor(
     private readonly drawn: boolean,
@@ -117,6 +121,7 @@ export class Person {
   }
   put(x: number, z: number, yaw: number): this {
     this.way = undefined;
+    this.jump = undefined;
     this.heading = yaw;
     this.athlete.place(x, this.ground(x, z), z, yaw);
     return this;
@@ -126,6 +131,9 @@ export class Person {
   }
   play(motion: Motion, rate = 1, at = 0): void {
     this.athlete.play(motion, at, rate);
+    const { hop } = motion as { hop?: (t: number) => number };
+    this.jump = hop && { of: hop, t: at, rate, end: motion.seconds };
+    if (!hop) this.athlete.hop = 0;
   }
   stand(stance: Stance): void {
     this.athlete.stand(stance);
@@ -171,6 +179,12 @@ export class Person {
     }
     const y = this.ground(who.at.x, who.at.z) + this.lift;
     who.at.y += (y - who.at.y) * Math.min(1, dt * 14);
+    const { jump } = this;
+    if (jump) {
+      jump.t += dt * jump.rate;
+      who.hop = jump.t < jump.end ? jump.of(jump.t) : 0;
+      if (jump.t >= jump.end) this.jump = undefined;
+    }
     who.update(dt);
     if (who.footfall && !this.quiet)
       fxPlay(who.footfall > 1.5 ? 'run-grass' : 'step-grass', {
