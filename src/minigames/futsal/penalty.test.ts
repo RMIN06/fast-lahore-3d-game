@@ -53,7 +53,7 @@ function play(
   wait: number,
 ) {
   const robot = new Robot({ seed, reaction: 0.05, ...options });
-  const game = new Penalties(robot.context(venue, { seed }));
+  const game = new Penalties(robot.context(venue, { seed }), 'normal');
   const marks: { b: number; h: number }[] = [];
   const log: string[] = [];
   const { result } = robot.play(
@@ -126,7 +126,7 @@ describe('penalty shootout', () => {
 
   test('the ball crosses the line at the ring', () => {
     const robot = new Robot({ fps: 30 });
-    const game = new Penalties(robot.context(venue));
+    const game = new Penalties(robot.context(venue), 'normal');
     let near = Infinity;
     robot.play(
       game,

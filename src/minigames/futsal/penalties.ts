@@ -13,24 +13,21 @@ import type {
   Session,
   Vec3,
 } from '../types';
-import type { Athlete } from '../sports/athlete';
+import { z } from 'zod';
+import { readKept, writeKept } from '../../systems/keep';
+import { Athlete } from '../sports/athlete';
 import { FUTSAL_GOAL, futsalCourt } from '../sports/courts';
 import { BALLS, Flight, STEP, meetPlane, solveLaunch } from '../sports/flight';
 import type { Meeting } from '../sports/flight';
 import { standFor } from '../sports/keeping';
-import {
-  CATCH,
-  CHEER,
-  DISMAY,
-  DIVE_LEFT,
-  DIVE_RIGHT,
-  FUTSAL_READY,
-  KEEPER_READY,
-  SAVE_LOW,
-  SHOOT,
-} from '../sports/motion';
+import { CATCH, EASY, FUTSAL_READY, SAVE_LOW } from '../sports/motion';
+import * as F from '../sports/motion-futsal';
+import { Pause } from '../sports/pause';
+import type { Key } from '../sports/tv';
 import { Stage, clamp } from '../sports/stage';
-import { KEEPER_COLORS, kitOf, TEAM_COLORS } from './colors';
+import { THEIRS as FOES } from './cast';
+import { kitOf, TEAM_COLORS } from './colors';
+import type { FutsalEvent, Who } from './events';
 import { Pitch } from './pitch';
 import {
   KICK_AFTER,
@@ -43,7 +40,9 @@ import {
   theirShot,
 } from './penalty';
 import type { Dive, Mark } from './penalty';
-import { aimWithMouse } from '../../state/mouse-lock';
+import type { Level } from './think';
+import { aimWithMouse, freeMouse } from '../../state/mouse-lock';
+import { FutsalScreen } from './screen';
 import { goalsOf, nextKicker, shootoutWinner } from './rules';
 import type { Shootout, Team } from './rules';
 
@@ -64,6 +63,24 @@ const DIVES = [
   [['moveLeft', 'turnLeft'], 1],
   [['moveRight', 'turnRight'], -1],
 ] as const;
+
+/** The other keeper is slower or quicker (s), their shots too (times). */
+const HARD: Record<Level, { late: number; air: number }> = {
+  easy: { late: 0.07, air: 1.14 },
+  normal: { late: 0, air: 1 },
+  hard: { late: -0.045, air: 0.93 },
+};
+const LEVELS = ['easy', 'normal', 'hard'] as const;
+const SETUP = 'futsal-penalties';
+const setupSchema = z.object({ level: z.number().int().min(0).max(2) });
+const YOURS: readonly Key[] = [{ key: 'left', text: 'Hold and let go: shoot' }];
+const DIVING: readonly Key[] = [
+  { key: 'A', text: 'Dive left' },
+  { key: 'D', text: 'Dive right' },
+];
+const YOU: Who = { name: 'You', team: 0, you: true, keeper: false };
+const KEEPER: Who = { name: 'Bilal', team: 1, you: false, keeper: true };
+const SHOOTER: Who = { name: 'Usman', team: 1, you: false, keeper: false };
 
 type Phase = 'aim' | 'flight' | 'their-aim' | 'their-flight' | 'over';
 interface Pending {
@@ -118,11 +135,35 @@ export class Penalties implements Session {
   private message =
     'Your kick: move the ring with the mouse, hold left mouse and let go';
   private done: MiniGameResult | undefined;
+  readonly screen = new FutsalScreen();
+  onEvent: ((e: FutsalEvent) => void) | undefined;
+  private readonly pause: Pause;
+  private readonly moves: F.Variants;
+  /** The screen before the first kick is open. */
+  private sets = false;
+  private level: Level = 'normal';
   readonly half: number;
   /** The penalty mark on the court. */
   private readonly spot: number;
 
-  constructor(private readonly ctx: MiniGameContext) {
+  constructor(
+    private readonly ctx: MiniGameContext,
+    /** Left out: you are asked. */
+    level?: Level,
+  ) {
+    // Looks only: they must not change the numbers of the shootout.
+    this.moves = new F.Variants(Math.random);
+    this.pause = new Pause(
+      ctx,
+      () =>
+        level
+          ? []
+          : [
+              ['Restart', () => this.begin()],
+              ['Change the level', () => this.open()],
+            ],
+      () => !this.sets,
+    );
     const stage = (this.stage = new Stage(ctx, futsalCourt(ctx.venue), 4));
     this.pitch = new Pitch(stage);
     stage.watch('futsal');
@@ -167,23 +208,68 @@ export class Penalties implements Session {
       FUTSAL_READY,
       'you',
       kitOf(0, false, 10),
+      { color: '#1d222c', stripe: TEAM_COLORS[0] },
     );
-    this.keeper = stage.athlete(
-      'pen-keeper',
-      KEEPER_COLORS[1],
-      KEEPER_READY,
-      'other',
-      kitOf(1, true, 1),
-    );
-    this.shooter = stage.athlete(
-      'pen-shooter',
-      TEAM_COLORS[1],
-      FUTSAL_READY,
-      'other',
-      kitOf(1, false, 9),
-    );
+    const other = (i: number) => {
+      const p = FOES[i]!;
+      const kit = kitOf(1, i === 0, p.number);
+      const who = new Athlete(
+        stage.players.figure({
+          id: `pen-${i}`,
+          body: 'male',
+          person: p.person,
+          shirt: kit.color,
+          bib: kit,
+          pants: { color: '#1d222c', stripe: TEAM_COLORS[1] },
+        }),
+        i === 0 ? F.KEEPER_SET : FUTSAL_READY,
+      );
+      stage.athletes.push(who);
+      stage.root.add(who.root);
+      return who;
+    };
+    this.keeper = other(0);
+    this.shooter = other(2);
+    this.level = level ?? 'normal';
+    if (level) {
+      this.yourKick();
+      aimWithMouse(ctx);
+    } else {
+      this.level = LEVELS[readKept(SETUP, setupSchema, { level: 1 }).level]!;
+      this.open();
+    }
+  }
+
+  private open() {
+    this.pause.close();
+    this.shootout.kicks.length = 0;
     this.yourKick();
-    aimWithMouse(ctx);
+    this.sets = true;
+    this.you.stand(EASY);
+    freeMouse();
+  }
+  private begin() {
+    this.pause.close();
+    this.sets = false;
+    this.shootout.kicks.length = 0;
+    this.message = 'Your kick: move the ring with the mouse';
+    aimWithMouse(this.ctx);
+    this.yourKick();
+  }
+  act(id: string) {
+    if (!this.sets) return;
+    if (id === 'go') return this.begin();
+    const [row, to] = id.split(':');
+    const level = LEVELS[Number(to)];
+    if (row !== 'level' || !level) return;
+    this.level = level;
+    writeKept(SETUP, { level: Number(to) });
+  }
+  escape(): boolean {
+    return this.done ? false : this.pause.toggle();
+  }
+  get quit() {
+    return this.pause.left;
   }
 
   private put(who: Athlete, a: number, b: number, yaw: number) {
@@ -228,7 +314,7 @@ export class Penalties implements Session {
     this.phase = 'their-aim';
     this.strike = THEIRS;
     this.put(this.you, half - 0.35, 0, stage.yaw + Math.PI);
-    this.you.stand(KEEPER_READY);
+    this.you.stand(F.KEEPER_SET);
     this.put(this.shooter, this.spot - 1.9, -0.6, stage.yaw);
     this.put(this.keeper, half - 9, 5, stage.yaw);
     ctx.player.teleport([this.you.at.x, stage.court.y, this.you.at.z]);
@@ -274,13 +360,14 @@ export class Penalties implements Session {
   private runUp(who: Athlete, dt: number, left: number) {
     const { ball } = this;
     const yaw = this.stage.yaw;
-    standFor(who, SHOOT, ball.x, ball.z, yaw, q);
+    const shoot = this.power > 0.6 ? F.SHOT_LACES : F.SHOT_PLACED;
+    standFor(who, shoot, ball.x, ball.z, yaw, q);
     // As fast as it takes to be there in time.
     const d = Math.hypot(q.x - who.at.x, q.z - who.at.z);
     who.go(dt, q.x, q.z, clamp(d / Math.max(0.12, left - 0.06), 0.4, 6), 22);
     who.face(dt, yaw, 9);
-    if (!who.busy && left <= SHOOT.contact) {
-      who.playFor(SHOOT, Math.max(0.05, left));
+    if (!who.busy && left <= shoot.contact) {
+      who.playFor(shoot, Math.max(0.05, left));
       who.aiming = true;
     }
     who.aim.set(ball.x, ball.y, ball.z);
@@ -330,8 +417,12 @@ export class Penalties implements Session {
           ? SAVE_LOW
           : CATCH
         : right > 0
-          ? DIVE_RIGHT
-          : DIVE_LEFT;
+          ? h < 0.8
+            ? F.SAVE_LOW_R
+            : F.SAVE_HIGH_R
+          : h < 0.8
+            ? F.SAVE_LOW_L
+            : F.SAVE_HIGH_L;
     who.playFor(motion, Math.max(0.14, left));
     who.aiming = true;
     stage.p(a - 0.3, b, Math.max(0.14, h), who.aim);
@@ -407,6 +498,12 @@ export class Penalties implements Session {
 
   update(dt: number) {
     if (this.done) return;
+    if (this.pause.holds(dt)) return this.draw(0);
+    if (this.sets) {
+      for (const who of this.stage.athletes) who.push(dt, 0, 0, 9);
+      this.stage.update(dt, this.ball);
+      return this.draw(dt);
+    }
     const { ctx, stage, you, keeper, shooter, ball } = this;
     this.t += dt;
     const yours = this.phase === 'aim' || this.phase === 'flight';
@@ -427,7 +524,7 @@ export class Penalties implements Session {
         );
         this.air = airTime(shot.power);
         this.dive = {
-          at: keeperReacts(ctx.random),
+          at: keeperReacts(ctx.random) + HARD[this.level].late,
           side: this.mark.b < 0 ? -1 : 1,
         };
         this.strike = this.t - shot.ago + KICK_AFTER;
@@ -444,8 +541,8 @@ export class Penalties implements Session {
         if (!yours) {
           const shot = theirShot(ctx.random, this.dive);
           this.mark = shot;
-          this.air = shot.time;
-          this.power = 0.6;
+          this.air = shot.time * HARD[this.level].air;
+          this.power = 0.65;
           this.phase = 'their-flight';
         }
         this.kick();
@@ -471,7 +568,7 @@ export class Penalties implements Session {
   /** While you hold the button you come closer to the ball. */
   private stepUp(dt: number) {
     const { you, ball, stage } = this;
-    standFor(you, SHOOT, ball.x, ball.z, stage.yaw, q);
+    standFor(you, F.SHOT_LACES, ball.x, ball.z, stage.yaw, q);
     const a = stage.a(q.x, q.z),
       b = stage.b(q.x, q.z);
     stage.p(a - 0.7, b - 0.2, 0, q);
@@ -505,9 +602,41 @@ export class Penalties implements Session {
     this.told = true;
     const { scored } = this.pending;
     this.message = this.pending.label;
-    if (!kicker.busy) kicker.play(scored ? CHEER : DISMAY, 0, 1);
-    if (!keeper.busy) keeper.play(scored ? DISMAY : CHEER, 0, 1);
-    const yours = this.phase === 'flight' ? scored : !scored;
+    const mine = this.phase === 'flight';
+    const by = mine ? YOU : SHOOTER,
+      other = mine ? KEEPER : { ...YOU, keeper: true };
+    if (scored)
+      this.onEvent?.({
+        type: 'goal',
+        team: by.team,
+        by,
+        own: false,
+        metres: 6,
+        score: [goalsOf(this.shootout, 0), goalsOf(this.shootout, 1)],
+      });
+    else if (/[Ss]aved/.test(this.pending.label))
+      this.onEvent?.({ type: 'save', by: other, from: by, how: 'parry' });
+    else
+      this.onEvent?.({
+        type: 'miss',
+        by,
+        way: /post/.test(this.pending.label)
+          ? 'post'
+          : /Over/.test(this.pending.label)
+            ? 'over'
+            : 'wide',
+      });
+    const sad = [F.HANDS_ON_HEAD, F.HANDS_ON_HIPS, F.WAVE_OFF];
+    // Who still finishes his kick or his dive has no time for it.
+    if (!kicker.busy || kicker.untilContact < -0.3)
+      kicker.play(
+        scored
+          ? this.moves.pick('glad', [F.LEAP, F.KEEPER_FIST])
+          : this.moves.pick('sad', sad),
+      );
+    if (!keeper.busy)
+      keeper.play(scored ? this.moves.pick('sad', sad) : F.KEEPER_FIST);
+    const yours = mine ? scored : !scored;
     this.stage.crowd?.react(yours ? 0 : 1, true);
     if (yours) this.stage.sound('applause', this.ball, { strength: 0.6 });
   }
@@ -539,14 +668,32 @@ export class Penalties implements Session {
   }
 
   private draw(dt: number) {
-    const { stage, ball, shown } = this;
+    const { stage, ball, shown, screen } = this;
     const { y } = stage.court;
+    const { value } = this.charger;
+    screen.bar(
+      value > 0
+        ? { fair: [0.25, 0.9], green: [0.5, 0.78], over: 0.95, needle: value }
+        : undefined,
+    );
     stage.show(shown, ball);
     this.showRing();
     stage.spots.put(0, ball.x, y, ball.z, 0.12, ball.y - y, 0.5);
     for (let i = 0; i < 3; i += 1) {
       const m = stage.athletes[i]!.at;
       stage.spots.put(i + 1, m.x, y, m.z, 0.34, 0, 0.32);
+    }
+    if (this.sets) {
+      const { at: me, yaw } = this.you;
+      const s = -Math.sin(yaw),
+        c = -Math.cos(yaw);
+      // The menu covers the left half: you stand right of the middle.
+      at.set(me.x + s * 3.9 - c * 0.72, y + 1.2, me.z + c * 3.9 + s * 0.72);
+      look.set(me.x - c * 0.72, y + 0.86, me.z + s * 0.72);
+      this.ring.visible = false;
+      stage.cutTo(at, look);
+      stage.film(1, at, look, 38);
+      return;
     }
     this.view(at, look);
     stage.film(
@@ -599,13 +746,76 @@ export class Penalties implements Session {
     const you = goalsOf(this.shootout, 0),
       them = goalsOf(this.shootout, 1);
     const round = Math.floor(this.shootout.kicks.length / 2) + 1;
+    const score = `You ${you} – ${them} Them`;
+    const paused = this.pause.hud(score, 'The shootout waits for you.');
+    if (paused) return paused;
+    if (this.sets)
+      return {
+        own: true,
+        score,
+        status: 'Before the shootout',
+        help: 'Arrow keys and Enter work too',
+        setup: {
+          title: 'Penalties',
+          lead: 'Five kicks each. You shoot, and you keep the goal for theirs.',
+          rows: [
+            {
+              id: 'level',
+              label: 'Level',
+              options: ['Easy', 'Normal', 'Hard'],
+              at: LEVELS.indexOf(this.level),
+            },
+          ],
+          go: 'Begin',
+          foes: {
+            title: 'The others',
+            names: [FOES[0]!, FOES[2]!].map((p) => [p.name, p.note] as const),
+          },
+        },
+      };
+    const dives = this.phase === 'their-aim' || this.phase === 'their-flight';
+    const { screen, pending } = this;
+    screen.duel({
+      us: { name: 'You', score: you, on: !dives, note: dives ? 'keeper' : '' },
+      them: {
+        name: 'Others',
+        score: them,
+        on: dives,
+        note: dives ? 'Usman' : '',
+      },
+      middle: [`Kick ${round}`, round > 5 ? 'Sudden death' : 'of 5'],
+      marks: this.shootout.kicks
+        .slice(-8)
+        .map((k) => (k.scored ? (k.team ? 'them' : 'us') : 'miss')),
+      colors: TEAM_COLORS,
+    });
+    if (pending && this.told) {
+      const { scored, label } = pending;
+      if (scored)
+        screen.big(
+          'GOAL',
+          dives ? 'Usman' : 'You scored!',
+          'plain',
+          dives ? 'is-them' : 'is-us',
+        );
+      else screen.big(label, '', dives ? 'good' : 'bad');
+      screen.word('');
+    } else {
+      screen.big('');
+      screen.word(
+        dives
+          ? 'Dive when you see the ball go'
+          : 'Your kick: move the ring with the mouse',
+      );
+    }
+    screen.keys(pending ? [] : dives ? DIVING : YOURS);
     return {
-      score: `You ${you} – ${them} Them`,
+      own: true,
+      score,
       status: `Kick ${round}${round > 5 ? ' (sudden death)' : ''} · ${this.message}`,
-      help:
-        this.phase === 'their-aim' || this.phase === 'their-flight'
-          ? 'A / D or arrows: dive when you see the ball go. Too early and he shoots the other way · Esc exit'
-          : 'The ball goes to the ring · hold left mouse for power, let go to shoot. Hard is quicker, too hard lifts the ball · Esc exit',
+      help: dives
+        ? 'A / D or arrows: dive when you see the ball go. Too early and he shoots the other way · Esc: pause'
+        : 'The ball goes to the ring · hold left mouse for power, let go to shoot. Hard is quicker, too hard lifts the ball · Esc: pause',
       ...(this.charger.value > 0 ? { charge: this.charger.value } : {}),
     };
   }
@@ -627,6 +837,7 @@ export class Penalties implements Session {
   }
 
   dispose() {
+    this.screen.dispose();
     this.ringLook.dispose();
     this.stage.dispose();
   }

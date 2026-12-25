@@ -446,19 +446,29 @@ describe('you play', () => {
     g.dispose();
   });
 
-  test('asked for time and level first; the numbers answer', () => {
+  test('one screen asks for players, time and level first', () => {
     const { match: g, robot } = openMatch(R, world, { size: 3, extra: 120 });
     robot.frame(g);
-    expect(g.hud().question?.options).toHaveLength(3);
-    robot.press(robot.now, 'Digit2');
+    expect(g.hud().setup?.rows.map((r) => r.id)).toEqual([
+      'players',
+      'time',
+      'level',
+    ]);
+    g.act('players:1');
+    g.act('time:2');
+    g.act('level:2');
     robot.frame(g);
-    robot.frame(g);
-    robot.press(robot.now, 'Digit3');
+    expect(g.men).toHaveLength(10);
+    expect(g.hud().setup?.foes.names).toHaveLength(5);
+    g.act('players:0');
+    expect(g.men).toHaveLength(6);
+    expect(g.you.you).toBe(true);
+    g.act('go');
     for (let i = 0; i < 8; i += 1) robot.frame(g);
-    expect(g.hud().question).toBeUndefined();
+    expect(g.hud().setup).toBeUndefined();
     expect(g.match.halfSeconds).toBe(300);
     expect(g.men.find((m) => m.team === 1)!.skill.run).toBeGreaterThan(4.3);
-    expect(g.hud().match?.clock).toMatch(/^(5:00|4:59)$/);
+    expect(g.hud().status).toMatch(/5:00|4:59|Kick-off/);
     g.dispose();
   });
 });
