@@ -27,6 +27,9 @@ export interface Tracks {
   step?: number[][];
   toe?: number[][];
   curl?: number[][];
+  /** [left, right] */
+  wrist?: number[][];
+  twist?: number[][];
   reach?: number[][];
   /** [both hands on the handle, gap] */
   both?: number[][];
@@ -112,6 +115,8 @@ function applyMotion(p: Posture, tracks: Tracks, t: number, w: number) {
   if (tracks.step) pairTo(p.step, tracks.step, t, w);
   if (tracks.toe) pairTo(p.toeDown, tracks.toe, t, w);
   if (tracks.curl) pairTo(p.curl, tracks.curl, t, w);
+  if (tracks.wrist) pairTo(p.wrist, tracks.wrist, t, w);
+  if (tracks.twist) pairTo(p.twist, tracks.twist, t, w);
   if (tracks.reach) pairTo(p.reach, tracks.reach, t, w);
   if (tracks.both) {
     p.both += (sample(tracks.both, t, 1) - p.both) * w;
@@ -128,6 +133,8 @@ function copyPosture(to: Posture, from: Posture) {
     to.step[s] = from.step[s];
     to.toeDown[s] = from.toeDown[s];
     to.curl[s] = from.curl[s];
+    to.wrist[s] = from.wrist[s];
+    to.twist[s] = from.twist[s];
     to.reach[s] = from.reach[s];
   }
   to.hold = from.hold;
@@ -668,6 +675,10 @@ export class Athlete {
     if (!s.tracks.step) {
       b.step[0] *= 1 - e;
       b.step[1] *= 1 - e;
+    }
+    for (const i of [0, 1] as const) {
+      if (!s.tracks.wrist) b.wrist[i] *= 1 - e;
+      if (!s.tracks.twist) b.twist[i] *= 1 - e;
     }
     if (!s.tracks.reach) {
       b.reach[0] *= 1 - e;
