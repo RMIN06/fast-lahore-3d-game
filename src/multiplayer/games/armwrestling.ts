@@ -499,12 +499,15 @@ export class SharedArm extends ArmSession {
           : `You wrestle in pair ${mine + 1}.`
         : 'You have wrestled. Watch your team.';
     return {
-      score: `${this.called(me)} ${this.wins[0]} – ${this.wins[1]} ${this.name}`,
+      // Nobody sits there before the pairs are known.
+      score: !bouts.length
+        ? 'A 0 – 0 B'
+        : `${this.called(me)} ${this.wins[0]} – ${this.wins[1]} ${this.name}`,
       status: `A ${score[0]} – ${score[1]} B · pair ${Math.min(now.bout + 1, bouts.length || 1)} of ${bouts.length || 1} · ${status}`,
       help: yours
         ? 'Left click (Space) pushes when the ring closes round the hands. The closer, the stronger. Esc leaves.'
         : `${place} You are in ${TEAM[near]}, on the near side. Esc leaves.`,
-      board: this.table(this.called(me), status),
+      ...(bouts.length ? { board: this.table(this.called(me), status) } : {}),
     };
   }
   private table(you: string, say: string): BoardHud {
