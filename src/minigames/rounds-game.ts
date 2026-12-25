@@ -13,7 +13,15 @@ import {
   tickHunt,
   tickRounds,
 } from './rounds';
-import type { Answered, Hunt, Question, Rounds, RoundsView } from './rounds';
+import type {
+  Answered,
+  Hunt,
+  HuntNews,
+  HuntView,
+  Question,
+  Rounds,
+  RoundsView,
+} from './rounds';
 
 // Question games (class quiz, CS lab debugging puzzle) and the library book
 // hunt. The rules and the HUD are here; the room around them comes a moment later
@@ -32,21 +40,24 @@ const CHOICES = [
 ] as const;
 
 /** Where the code of a room comes from; it is fetched when the game starts. */
-export type Scene<View> = () => Promise<(ctx: MiniGameContext) => View>;
+export type Scene<View, Rules = Rounds> = () => Promise<
+  (ctx: MiniGameContext, rules: Rules) => View
+>;
 
 /**
  * Fetches the room and starts it, unless the game is already over by then.
  * Without it (no net, no board in this room) the game still works.
  */
-function bring<View>(
-  scene: Scene<View> | undefined,
+function bring<View, Rules>(
+  scene: Scene<View, Rules> | undefined,
   ctx: MiniGameContext,
+  rules: Rules,
   wanted: () => boolean,
   here: (view: View) => void,
 ) {
   scene?.()
     .then((start) => {
-      if (wanted()) here(start(ctx));
+      if (wanted()) here(start(ctx, rules));
     })
     .catch((error: unknown) =>
       console.warn('The room of a game could not be shown:', error),
@@ -80,6 +91,7 @@ export class QuestionGame implements Session {
     bring(
       scene,
       ctx,
+      this.rounds,
       () => !this.gone,
       (view) => (this.view = view),
     );
@@ -187,6 +199,9 @@ export class BookHunt implements Session {
   readonly freeMovement = true;
   readonly ownsCamera = false;
   private hunt: Hunt;
+  private readonly seconds: number;
+  private view: HuntView | undefined;
+  private gone = false;
   private message = '';
   private done?: MiniGameResult;
 
@@ -194,24 +209,36 @@ export class BookHunt implements Session {
     private ctx: MiniGameContext,
     books: number,
     seconds: number,
+    scene?: Scene<HuntView, Hunt>,
   ) {
     this.hunt = newHunt(ctx.shelves, books, seconds, ctx.random);
+    this.seconds = seconds;
+    bring(
+      scene,
+      ctx,
+      this.hunt,
+      () => !this.gone,
+      (view) => (this.view = view),
+    );
   }
 
   update(dt: number) {
     if (this.done) return;
     const h = this.hunt;
     tickHunt(h, dt);
+    let news: HuntNews | undefined;
+    const f = this.ctx.focus();
     if (this.ctx.input.consume('interact')) {
-      const f = this.ctx.focus();
       if (f?.kind === 'shelf' && f.code) {
         const r = search(h, f.code);
+        news = { shelf: f.code, found: r === 'found' };
         this.message =
           r === 'found'
             ? `Found it on shelf ${f.code}!`
             : `Not on shelf ${f.code} (−5 s)`;
       } else this.message = 'Search a shelf: face it and press E';
     }
+    this.view?.update(dt, h, f?.kind === 'shelf' ? f.code : undefined, news);
     if (h.over)
       this.done = {
         summary:
@@ -234,6 +261,23 @@ export class BookHunt implements Session {
       score: `${h.found} / ${h.targets.length} books`,
       status: `${Math.ceil(h.clock)} s · ${t ? `Find ${t.call} (shelf ${t.shelf})` : 'All found'}${this.message ? ` · ${this.message}` : ''}`,
       help: 'Walk the shelves · E to search the one you face · Esc exit',
+      ...(this.view
+        ? {
+            classroom: {
+              chips: [
+                { label: 'Books', value: `${h.found} of ${h.targets.length}` },
+                { label: 'Number', value: t?.call ?? '✓', hot: true },
+                { label: 'Shelf', value: t?.shelf ?? '✓', hot: true },
+              ],
+              clock: { left: h.clock, total: this.seconds, label: 'seconds' },
+              meters: [],
+              captions: this.view.talk.shown,
+              toast: this.view.talk.toast,
+              keys: [{ key: 'E', label: 'take the book' }],
+              state: ['hunt', h.found, h.misses].join('|'),
+            },
+          }
+        : {}),
     };
   }
 
@@ -241,5 +285,9 @@ export class BookHunt implements Session {
     return this.done;
   }
 
-  dispose() {}
+  dispose() {
+    this.gone = true;
+    this.view?.dispose();
+    this.view = undefined;
+  }
 }

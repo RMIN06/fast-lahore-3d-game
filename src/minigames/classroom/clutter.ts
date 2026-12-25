@@ -62,7 +62,18 @@ export function clutterFor(
     const r = rng(hash(`things:${seat.id}`));
     const pick = (list: readonly string[]) =>
       list[Math.floor(r() * list.length)]!;
-    const add = (kind: Kind, x: number, y: number, z: number, turn: number) =>
+    const add = (kind: Kind, x: number, y: number, z: number, turn: number) => {
+      // Between two desks there is room for one bag.
+      if (
+        kind === 'bag' &&
+        out.some(
+          (t) =>
+            t.kind === 'bag' &&
+            Math.abs(t.x - x) < 0.2 &&
+            Math.abs(t.z - z) < 0.36,
+        )
+      )
+        return;
       out.push({
         kind,
         x,
@@ -72,6 +83,7 @@ export function clutterFor(
         color: pick(kind === 'bag' ? CLOTH : kind === 'books' ? COVERS : STEEL),
         trim: pick(COVERS),
       });
+    };
     const desk = room.boxes.find(
       (b) =>
         b.model === 'desk_two' &&

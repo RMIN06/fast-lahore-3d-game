@@ -113,6 +113,24 @@ export interface Hunt {
   over: boolean;
 }
 
+/** A shelf has been searched. */
+export interface HuntNews {
+  shelf: string;
+  found: boolean;
+}
+/** The library around the hunt; it only looks at the rules. */
+export interface HuntView {
+  readonly talk: Talk;
+  /** `facing`: the shelf that the player looks at. */
+  update(
+    dt: number,
+    hunt: Hunt,
+    facing: string | undefined,
+    news: HuntNews | undefined,
+  ): void;
+  dispose(): void;
+}
+
 export const MISS_PENALTY = 5;
 
 export function newHunt(
