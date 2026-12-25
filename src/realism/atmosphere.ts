@@ -74,6 +74,44 @@ float nValue(vec2 p){ vec2 i = floor(p), f = p - i; return textureLod(uNoise, (i
 float nFbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * nValue(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }
 `;
 
+/** How much haze lies before a point (hazeAmount) and its colour, from `vFogWorld`. */
+export const HAZE_GLSL = /* glsl */ `
+  vec3 hazeRay = vFogWorld - cameraPosition;
+  float hazeLen = length(hazeRay);
+  vec3 hazeDir = hazeRay / max(hazeLen, 1e-3);
+  float hazeK = uWeather.y * hazeRay.y;
+  float hazeH = abs(hazeK) < 1e-3 ? 1.0 : (1.0 - exp(-hazeK)) / hazeK;
+  float hazeAmount = 1.0 - exp(-fogDensity * hazeLen * exp(-uWeather.y * max(cameraPosition.y, 0.0)) * hazeH);
+  float hazeSun = pow(max(dot(hazeDir, uSunDir), 0.0), 6.0) * uDay;
+  vec3 hazeColor = mix(fogColor, uSunColor * 1.6, hazeSun * 0.75);
+`;
+
+/** Light of the garden lamps (lampSum) on a surface at `vFogWorld` that faces `lampN`. */
+export const LAMP_GLSL = /* glsl */ `
+    vec3 lampSum = vec3(0.0);
+    for (int i = 0; i < 8; i++) {
+      if (uLamps[i].w <= 0.0) break; // nearestLamps fills the slots from the front
+      vec3 toLamp = uLamps[i].xyz - vFogWorld;
+      float lampD2 = dot(toLamp, toLamp);
+      if (lampD2 >= 196.0) continue; // its light ends at 14 m
+      float lampFade = 1.0 - lampD2 / 196.0, lampR = inversesqrt(lampD2 + 1e-4);
+      // The hood of the lantern keeps its light off what is above it.
+      lampFade *= mix(0.3, 1.0, smoothstep(-0.75, -0.05, toLamp.y * lampR));
+      lampSum += uLamps[i].w * lampFade * lampFade / (lampD2 + 1.2) * max(dot(lampN, toLamp * lampR) * 0.85 + 0.15, 0.0);
+    }
+`;
+
+/** Light of the torch (torchLight) on the same surface. */
+export const TORCH_GLSL = /* glsl */ `
+      vec3 toTorch = uTorch.xyz - vFogWorld;
+      float torchD2 = dot(toTorch, toTorch);
+      vec3 torchL = toTorch * inversesqrt(torchD2 + 1e-4);
+      float torchAim = dot(-torchL, uTorchDir.xyz);
+      // A bright middle, a softer ring and a little spill, as from a phone.
+      float torchCone = smoothstep(uTorchDir.w, uTorchDir.w + 0.09, torchAim) * 0.75 + smoothstep(0.955, 0.992, torchAim) * 0.6 + smoothstep(0.2, 0.9, torchAim) * 0.05;
+      vec3 torchLight = vec3(0.92, 0.97, 1.0) * uTorch.w * torchCone * max(dot(lampN, torchL) * 0.9 + 0.1, 0.0) / (1.0 + torchD2 * 0.028);
+`;
+
 let installed = false;
 
 /**
@@ -145,43 +183,18 @@ export function installHaze(): void {
 #ifdef USE_FOG
   if (uDay < 0.7) {
     vec3 lampN = inverseTransformDirection(normal, viewMatrix);
-    vec3 lampSum = vec3(0.0);
-    for (int i = 0; i < 8; i++) {
-      if (uLamps[i].w <= 0.0) break; // nearestLamps fills the slots from the front
-      vec3 toLamp = uLamps[i].xyz - vFogWorld;
-      float lampD2 = dot(toLamp, toLamp);
-      if (lampD2 >= 196.0) continue; // its light ends at 14 m
-      float lampFade = 1.0 - lampD2 / 196.0, lampR = inversesqrt(lampD2 + 1e-4);
-      // The hood of the lantern keeps its light off what is above it.
-      lampFade *= mix(0.3, 1.0, smoothstep(-0.75, -0.05, toLamp.y * lampR));
-      lampSum += uLamps[i].w * lampFade * lampFade / (lampD2 + 1.2) * max(dot(lampN, toLamp * lampR) * 0.85 + 0.15, 0.0);
-    }
-    #ifdef LAMP_SHARE
+${LAMP_GLSL}    #ifdef LAMP_SHARE
       lampSum *= LAMP_SHARE; // plants-material.ts: little of it gets into a crown
     #endif
     reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.72, 0.43) * lampSum * 6.5;
     if (uTorch.w > 0.0) {
-      vec3 toTorch = uTorch.xyz - vFogWorld;
-      float torchD2 = dot(toTorch, toTorch);
-      vec3 torchL = toTorch * inversesqrt(torchD2 + 1e-4);
-      float torchAim = dot(-torchL, uTorchDir.xyz);
-      // A bright middle, a softer ring and a little spill, as from a phone.
-      float torchCone = smoothstep(uTorchDir.w, uTorchDir.w + 0.09, torchAim) * 0.75 + smoothstep(0.955, 0.992, torchAim) * 0.6 + smoothstep(0.2, 0.9, torchAim) * 0.05;
-      reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.92, 0.97, 1.0) * uTorch.w * torchCone * max(dot(lampN, torchL) * 0.9 + 0.1, 0.0) / (1.0 + torchD2 * 0.028);
+${TORCH_GLSL}      reflectedLight.directDiffuse += diffuseColor.rgb * torchLight;
     }
   }
 #endif`;
   THREE.ShaderChunk.fog_fragment = `
 #ifdef USE_FOG
-  vec3 hazeRay = vFogWorld - cameraPosition;
-  float hazeLen = length(hazeRay);
-  vec3 hazeDir = hazeRay / max(hazeLen, 1e-3);
-  float hazeK = uWeather.y * hazeRay.y;
-  float hazeH = abs(hazeK) < 1e-3 ? 1.0 : (1.0 - exp(-hazeK)) / hazeK;
-  float hazeAmount = 1.0 - exp(-fogDensity * hazeLen * exp(-uWeather.y * max(cameraPosition.y, 0.0)) * hazeH);
-  float hazeSun = pow(max(dot(hazeDir, uSunDir), 0.0), 6.0) * uDay;
-  vec3 hazeColor = mix(fogColor, uSunColor * 1.6, hazeSun * 0.75);
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, hazeColor, clamp(hazeAmount, 0.0, 0.94));
+${HAZE_GLSL}  gl_FragColor.rgb = mix(gl_FragColor.rgb, hazeColor, clamp(hazeAmount, 0.0, 0.94));
 #endif`;
 }
 
