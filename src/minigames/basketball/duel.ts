@@ -1697,6 +1697,11 @@ export class Duel implements Session {
           );
           m.who.look.y += this.phase === 'end' ? 0 : 1.5;
         }
+        // The winner is still glad while the words stand there.
+        if (this.phase === 'end') {
+          const winner = this.man(winnerOf(this.match) ?? 'you');
+          if (!winner.who.busy) winner.joy();
+        }
         if (this.phase === 'score') this.scored();
         else if (
           this.phase === 'end' &&

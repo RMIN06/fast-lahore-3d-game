@@ -99,9 +99,9 @@ async function play(page: Page, id: string, mode: string) {
   await button.click();
   await expect(phone).toBeHidden();
   await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
+  if (id === 'basketball') await startBasketball(page);
   await expect(page.getByTestId('minigame-hud')).toBeVisible();
   if (id === 'cricket') await startCricket(page);
-  if (id === 'basketball') await startBasketball(page);
   await expect(page.getByTestId('mg-status')).not.toHaveText('Starting…');
   return count;
 }

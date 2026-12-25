@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { leaveCricket, startNewGame } from './helpers';
+import { leaveCricket, startBasketball, startNewGame } from './helpers';
 
 // The small games answer to the moment and the place that was meant: one short
 // turn of each in the real page, with real events.
@@ -19,6 +19,7 @@ async function open(page: Page, area: string, id: string, mode: string) {
   await phone.getByRole('tab', { name: 'Games' }).click();
   await phone.getByTestId(`play-${id}-${mode}`).click();
   await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
+  if (id === 'basketball') await startBasketball(page);
   await expect(page.getByTestId('mg-status')).not.toHaveText('Starting…');
 }
 
@@ -64,7 +65,6 @@ const act = (page: Page, id: string) =>
       return { mark: game().state.mark, said: game().state.pending.label };
     }
     if (id === 'basketball') {
-      game().act('go');
       await until(() => game().seen.ready);
       await new Promise((r) => setTimeout(r, 500));
       await hold(0.78);
