@@ -341,13 +341,15 @@ class Host {
     // The code of the game came only now.
     if (
       now.ownsCamera !== session.ownsCamera ||
-      now.freeMovement !== session.freeMovement
+      now.freeMovement !== session.freeMovement ||
+      now.pace !== session.pace
     )
       useMiniGameStore.setState({
         active: {
           ...now,
           freeMovement: session.freeMovement,
           ownsCamera: session.ownsCamera,
+          pace: session.pace,
         },
       });
     const result = session.result();
