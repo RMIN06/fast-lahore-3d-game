@@ -216,10 +216,32 @@ describe('the line', () => {
     expect(ears.lost).toHaveBeenCalledOnce();
     expect(FakeSocket.all.length).toBeLessThan(12);
   });
-  it('without a server it ends at once in plain words', () => {
+  it('tries again when the very first connection is cut', () => {
+    FakeSocket.works = false;
+    const { ears, line } = start();
+    vi.advanceTimersByTime(1);
+    FakeSocket.works = true;
+    vi.advanceTimersByTime(600);
+    expect(FakeSocket.all).toHaveLength(2);
+    expect(JSON.parse(last().sent[0]!)).toMatchObject({ t: 'create' });
+    hear(welcome);
+    expect(line.send({ t: 'say', phrase: 'yes' })).toBe(true);
+    expect(ears.lost).not.toHaveBeenCalled();
+    expect(ears.ended).not.toHaveBeenCalled();
+  });
+  it('a player who closes the panel is not connected later', () => {
+    FakeSocket.works = false;
+    const { line } = start();
+    vi.advanceTimersByTime(1);
+    line.close();
+    vi.advanceTimersByTime(60_000);
+    expect(FakeSocket.all).toHaveLength(1);
+  });
+  it('without a server it ends after a few tries in plain words', () => {
     FakeSocket.works = false;
     const { ears } = start();
-    vi.advanceTimersByTime(1);
+    vi.advanceTimersByTime(4000);
+    expect(FakeSocket.all).toHaveLength(4);
     expect(ears.ended).toHaveBeenCalledWith(
       'The rooms cannot be reached. Try again later.',
     );

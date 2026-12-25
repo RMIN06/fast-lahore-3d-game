@@ -20,6 +20,9 @@ const TWICE = 'This room is open in another tab.';
 const GONE = 'The connection was lost for too long.';
 /** A server that is there answers sooner. */
 const ANSWER_MS = 10_000;
+/** A first connection that is cut is tried again: so often, and not after this. */
+const FIRST_RETRIES = 3;
+const FIRST_MS = 15_000;
 const waitMs = (tries: number) => Math.min(8000, 500 * 2 ** tries);
 
 export class RoomLine {
@@ -27,6 +30,7 @@ export class RoomLine {
   private timer?: ReturnType<typeof setTimeout> | undefined;
   private lostAt?: number | undefined;
   private tries = 0;
+  private readonly began = Date.now();
   /** Welcomed once: from then on a loss is repaired. */
   private inside = false;
   private over = false;
@@ -114,12 +118,16 @@ export class RoomLine {
   private failed(socket: WebSocket) {
     if (socket !== this.socket || this.over) return;
     this.drop();
-    if (!this.inside) return this.end(NO_ANSWER);
-    if (this.lostAt === undefined) {
-      this.lostAt = Date.now();
-      this.ears.lost();
+    if (!this.inside) {
+      if (this.tries >= FIRST_RETRIES || Date.now() - this.began >= FIRST_MS)
+        return this.end(NO_ANSWER);
+    } else {
+      if (this.lostAt === undefined) {
+        this.lostAt = Date.now();
+        this.ears.lost();
+      }
+      if (Date.now() - this.lostAt >= AWAY_MS) return this.end(GONE);
     }
-    if (Date.now() - this.lostAt >= AWAY_MS) return this.end(GONE);
     this.timer = setTimeout(() => this.open(), waitMs(this.tries));
     this.tries += 1;
   }
