@@ -56,6 +56,8 @@ const WAIT = 12;
 /** Nothing heard for so long: the computer moves his man, or somebody else leads. */
 const SILENT = 3;
 const LEADERLESS = 4;
+/** More messages than a host without a line can have counted alone. */
+const NAMED = 20_000;
 /** After your kick the ball you see is right until the leader can have heard of it. */
 const OWN_KICK = 0.45;
 /** Farther off than this is another place, not a small mistake (m). */
@@ -141,6 +143,8 @@ export class SharedFutsal extends FutsalMatch {
   /** Who moves which man. */
   private crew: (string | undefined)[];
   private teams: unknown;
+  /** The host as this computer knows him. */
+  private host: string;
   private readonly marks: Mark[];
   private readonly heard = new Map<string, number>();
   private readonly ages = new Map<string, Age>();
@@ -162,6 +166,7 @@ export class SharedFutsal extends FutsalMatch {
       room.match.mode === 'quick' ? 45 : 300,
     );
     this.teams = room.match.teams;
+    this.host = room.match.host;
     this.crew = drivers(room.match);
     this.marks = this.men.map(() => ({
       x: 0,
@@ -212,6 +217,16 @@ export class SharedFutsal extends FutsalMatch {
       if (id !== but && this.there(id, LEADERLESS, WAIT)) return id!;
     return you;
   }
+  /**
+   * The server names another host when the first one has lost the line: from
+   * then on the match of the new one is the newest, whatever the other counts.
+   */
+  private named() {
+    const { match, you } = this.room;
+    if (match.host === this.host) return;
+    this.host = match.host;
+    if (match.host === you) this.n += NAMED;
+  }
   /** Marks the men who are moved by a friend at the moment. */
   private meet() {
     const { match } = this.room;
@@ -238,6 +253,7 @@ export class SharedFutsal extends FutsalMatch {
     const parsed = futsalEvent.safeParse(raw);
     if (!parsed.success || i < 0 || this.done) return;
     const e = parsed.data;
+    this.named();
     if (e.k === 's') {
       if (e.m.length !== this.men.length) return;
       const { you } = this.room;
@@ -344,10 +360,9 @@ export class SharedFutsal extends FutsalMatch {
     const { match, ball, stage, pitch, men } = this;
     const who = (m: Man | undefined) => (m ? men.indexOf(m) : -1);
     const spin = (w: number) => Math.round(clamp(w, -999, 999)) || 0;
-    this.n += 1;
-    this.room.send({
+    const sent = this.room.send({
       k: 's',
-      n: this.n,
+      n: this.n + 1,
       t: Math.round(this.time * 1000),
       c: this.c,
       g: [
@@ -384,6 +399,8 @@ export class SharedFutsal extends FutsalMatch {
       ]),
       s: this.noises.splice(0),
     } satisfies FutsalState);
+    // What nobody has heard of does not count: the others play on meanwhile.
+    if (sent) this.n += 1;
   }
 
   /** The match as the leader has it, `age` seconds ago. */
@@ -610,6 +627,7 @@ export class SharedFutsal extends FutsalMatch {
   override update(dt: number) {
     if (this.done) return;
     this.time += dt;
+    this.named();
     const leads = this.leader() === this.room.you;
     if (leads && !this.leading) this.takeOver();
     this.leading = leads;

@@ -97,6 +97,9 @@ interface Friend {
   last: number;
   asleep: boolean;
   gone: boolean;
+  /** 'lost' sends nothing; 'frozen' still takes everything, and it all comes in the end. */
+  line: 'up' | 'lost' | 'frozen';
+  match: Match;
   sent: { count: number; bytes: number; most: number };
 }
 type Listener = (from: string, e: unknown) => void;
@@ -115,7 +118,9 @@ function room(friends: number, { lag = 0.05, mode = 'quick' } = {}) {
   names(friends).forEach((id, i) => match.teams[(i % 2) as 0 | 1].push({ id }));
   if (friends % 2) match.teams[1].push({ bot: 1 });
   let now = 0;
-  const post: { at: number; to: Friend; from: string; text: string }[] = [];
+  type Letter = { at: number; to: Friend; from: Friend; text: string };
+  const post: Letter[] = [];
+  let stuck: Letter[] = [];
   const list: Friend[] = [];
   const listeners = new Map<string, Listener>();
 
@@ -132,6 +137,8 @@ function room(friends: number, { lag = 0.05, mode = 'quick' } = {}) {
       last: now,
       asleep: false,
       gone: false,
+      line: 'up',
+      match,
       sent: { count: 0, bytes: 0, most: 0 },
     };
     const desc = { setTranslation: () => desc, setRotation: () => desc };
@@ -151,22 +158,29 @@ function room(friends: number, { lag = 0.05, mode = 'quick' } = {}) {
       venue,
       random: rng(9),
       get match() {
-        return match;
+        return me.match;
       },
       you: id,
-      isHost: () => match.host === id,
-      present: () => new Set(list.filter((f) => !f.gone).map((f) => f.id)),
+      isHost: () => me.match.host === id,
+      // Who has lost the line has not heard who else is away.
+      present: () =>
+        new Set(
+          list
+            .filter((f) => !f.gone && (f.line !== 'lost' || me.line === 'lost'))
+            .map((f) => f.id),
+        ),
       nameOf: (m: Member) => ('id' in m ? m.id : 'Computer player'),
       lookOf: (m: Member) => ('id' in m ? DEFAULT_AVATAR : undefined),
       send: (e: unknown) => {
         expect(futsalEvent.safeParse(e).error).toBeUndefined();
+        if (me.line === 'lost') return false;
         const text = JSON.stringify(e);
         me.sent.count += 1;
         me.sent.bytes += text.length;
         me.sent.most = Math.max(me.sent.most, text.length);
         for (const to of list)
           if (to.id !== id && !to.gone)
-            post.push({ at: now + lag, to, from: id, text });
+            post.push({ at: now + lag, to, from: me as Friend, text });
         return true;
       },
       onEvent: (fn: Listener) => listeners.set(id, fn),
@@ -183,7 +197,17 @@ function room(friends: number, { lag = 0.05, mode = 'quick' } = {}) {
     list,
     enter,
     now: () => now,
-    patch: (change: Partial<Match>) => (match = { ...match, ...change }),
+    patch: (change: Partial<Match>) => {
+      match = { ...match, ...change };
+      for (const f of list) if (f.line === 'up') f.match = match;
+    },
+    /** The line is good again; the news of the server comes first. */
+    back(f: Friend) {
+      f.line = 'up';
+      f.match = match;
+      post.push(...stuck.map((l) => ({ ...l, at: now + lag })));
+      stuck = [];
+    },
     tell: (from: string, to: Friend, e: unknown) =>
       listeners.get(to.id)!(from, e),
     run(seconds: number, each?: (dt: number) => void) {
@@ -192,8 +216,12 @@ function room(friends: number, { lag = 0.05, mode = 'quick' } = {}) {
         now += 1 / 120;
         each?.(1 / 120);
         while (post.length && post[0]!.at <= now) {
-          const { to, from, text } = post.shift()!;
-          if (!to.gone) listeners.get(to.id)!(from, JSON.parse(text));
+          const letter = post.shift()!;
+          const { to, from, text } = letter;
+          if (to.gone || to.line === 'lost') continue;
+          if (to.line === 'frozen' || from.line === 'frozen')
+            stuck.push(letter);
+          else listeners.get(to.id)!(from.id, JSON.parse(text));
         }
         for (const f of list) {
           if (f.asleep || f.gone || now < f.next) continue;
@@ -365,6 +393,58 @@ describe('one pitch, several computers', () => {
     expect(new Set(scores(r)).size).toBe(1);
     expect(r.list.every((f) => f.game.result())).toBe(true);
   });
+
+  // What the server does: a closed line names another host at once, a silent
+  // one after ten seconds, and a short loss it may not even see.
+  for (const n of [2, 3])
+    for (const [line, seconds, named] of [
+      ['lost', 7, 0],
+      ['lost', 7.5, undefined],
+      ['lost', 30, 0],
+      ['frozen', 12, 10],
+    ] as const)
+      test(`${n} friends, the line of the host is ${line} for ${seconds} s, ${named === undefined ? 'unseen' : `another host after ${named} s`}: the match of the others counts`, () => {
+        const r = room(n, { mode: '3v3' });
+        r.run(6);
+        const [host, ...others] = r.list;
+        host!.line = line;
+        if (named !== undefined) {
+          r.run(named);
+          r.patch({ host: 'p2' });
+        }
+        r.run(seconds - (named ?? 0) - 1);
+        const [leads, ...more] = others.filter((f) => f.game['leading']);
+        expect(more).toEqual([]);
+        leads!.game.match.score[1] += 5;
+        r.run(1);
+        const [a, b] = leads!.game.match.score;
+        r.back(host!);
+        r.run(1.5);
+        expect(new Set(scores(r)).size).toBe(1);
+        // Somebody may have scored since.
+        expect(host!.game.match.score[0] - a).toBeOneOf([0, 1]);
+        expect(host!.game.match.score[1] - b).toBeOneOf([0, 1]);
+        expect(r.list.filter((f) => f.game['leading'])).toHaveLength(1);
+        const clocks = r.list.map((f) => f.game.match.clock);
+        expect(Math.max(...clocks) - Math.min(...clocks)).toBeLessThan(0.5);
+      });
+
+  for (const line of ['lost', 'frozen'] as const)
+    test(`a guest whose line was ${line} comes back to the match of the host`, () => {
+      const r = room(2, { mode: '3v3' });
+      r.run(6);
+      const [host, guest] = r.list;
+      guest!.line = line;
+      r.run(8);
+      guest!.game.match.score[1] += 3;
+      r.run(1);
+      const { score } = host!.game.match;
+      const goals = score.join('-');
+      r.back(guest!);
+      r.run(1.5);
+      expect(scores(r)).toEqual([goals, goals]);
+      expect(r.list.map((f) => f.game['leading'])).toEqual([true, false]);
+    });
 
   test('a silent friend is moved by the computer and gets his man back', () => {
     const r = room(2);
