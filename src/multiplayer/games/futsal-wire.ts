@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { RestartKind } from '../../minigames/futsal/rules';
 import type { Match } from '../protocol';
 
 // What friends on one futsal pitch tell each other, in whole numbers:
@@ -12,7 +13,14 @@ export const FAST = 9;
 /** Guessing where somebody has run to ends here (s). */
 export const GUESS = 0.3;
 
-export const PHASES = ['play', 'goal', 'halftime', 'over'] as const;
+export const PHASES = ['play', 'restart', 'goal', 'halftime', 'over'] as const;
+export const KINDS: readonly RestartKind[] = [
+  'kickoff',
+  'kickin',
+  'corner',
+  'clearance',
+  'free',
+];
 
 const int = (min: number, max: number) => z.number().int().min(min).max(max);
 const flag = int(0, 1);
@@ -25,6 +33,8 @@ const man = int(-1, 9);
 const count = int(0, 1e7);
 /** The sender's own clock (ms). */
 const stamp = int(0, 1e9);
+/** Where a kick shall go: along, across, height. */
+const mark = z.tuple([cm, cm, int(0, 700)]);
 
 export const futsalEvent = z.discriminatedUnion('k', [
   /** The match as the leading computer has it. */
@@ -35,21 +45,32 @@ export const futsalEvent = z.discriminatedUnion('k', [
     t: stamp,
     /** Kick-offs so far. */
     c: count,
-    /** Goals, goals, half, clock and pause (1/100 s), phase, who kicks off, has it begun. */
+    /**
+     * Goals, goals, half (3 is the golden goal), clock and pause (1/100 s),
+     * phase, who kicks off, does the first team attack the far end, has it begun.
+     */
     g: z.tuple([
       int(0, 999),
       int(0, 999),
-      int(1, 2),
+      int(1, 3),
       int(0, 30_000),
       int(0, 1000),
       int(0, PHASES.length - 1),
       flag,
       flag,
+      flag,
     ]),
     /** Ball: along, across, height; its speed the same way; spin (rad/s). */
     b: z.tuple([cm, cm, cm, speed, speed, speed, spin, spin, spin]),
-    /** Rolls, is in a goal; who has it, who holds it, who kicked it last. */
-    h: z.tuple([flag, int(-1, 1), man, man, man]),
+    /**
+     * Rolls, is in a goal; who has it, who holds it, who kicked it last; the
+     * team that touched it last; is it carried, or does it come back by itself.
+     */
+    h: z.tuple([flag, int(-1, 1), man, man, man, flag, flag, flag]),
+    /** The restart: kind, team, place, may it be kicked, seconds left (1/100), who takes it. */
+    r: z
+      .tuple([int(0, KINDS.length - 1), flag, cm, cm, flag, int(0, 1000), man])
+      .nullable(),
     /** Every man: along, across, facing, his speed, his motion and how far it is (1/100 s). */
     m: z
       .array(z.tuple([cm, cm, angle, pace, pace, int(0, 20), int(0, 1000)]))
@@ -65,15 +86,22 @@ export const futsalEvent = z.discriminatedUnion('k', [
     c: count,
     p: z.tuple([cm, cm, angle, pace, pace]),
   }),
-  /** My own man kicks: direction (1/1000 rad), speed over the ground and up. */
+  /** My own man kicks: where it goes and how fast (cm/s). */
   z.strictObject({
-    k: z.literal('kick'),
+    k: z.literal('shot'),
     c: count,
-    shot: z.boolean(),
-    d: int(-3142, 3142),
-    v: int(500, 1650),
-    u: int(0, 1500),
+    to: mark,
+    v: int(750, 1650),
   }),
+  z.strictObject({
+    k: z.literal('pass'),
+    c: count,
+    to: mark,
+    v: int(700, 1200),
+  }),
+  /** His foot goes for the ball; or he asks for it. */
+  z.strictObject({ k: z.literal('tackle'), c: count }),
+  z.strictObject({ k: z.literal('call'), c: count }),
 ]);
 export type FutsalEvent = z.infer<typeof futsalEvent>;
 export type FutsalState = Extract<FutsalEvent, { k: 's' }>;
@@ -127,6 +155,6 @@ export function glide(gap: number, velocity: number, dt: number): number {
   return Math.min(FAST * dt, Math.max(-FAST * dt, step));
 }
 
-/** May he kick a ball so far away? It has rolled on while his word was on its way. */
-export const canReach = (far: number, ballSpeed: number) =>
-  far <= 1.6 + Math.min(1, ballSpeed * 0.2);
+/** May he kick a ball so far away? Ball or man have moved on while his word was on its way. */
+export const canReach = (far: number, speed: number) =>
+  far <= 1.6 + Math.min(1, speed * 0.2);

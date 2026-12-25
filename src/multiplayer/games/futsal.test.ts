@@ -1,6 +1,7 @@
 import { Group, PerspectiveCamera } from 'three';
 import { describe, expect, test } from 'vitest';
 import campusJson from '../../../data/campus.json';
+import { resume } from '../../minigames/futsal/rules';
 import type { MiniGameContext, Vec3 } from '../../minigames/types';
 import { venueOf } from '../../minigames/venue';
 import { InputState } from '../../systems/input-map';
@@ -92,6 +93,7 @@ interface Friend {
   input: InputState;
   feet: Vec3;
   yaw: number;
+  pitch: number;
   frame: number;
   next: number;
   last: number;
@@ -132,6 +134,7 @@ function room(friends: number, { lag = 0.05, mode = 'quick' } = {}) {
       input,
       feet: [0, 0, 0],
       yaw: 0,
+      pitch: 0,
       frame: [1 / 60, 1 / 30, 1 / 45, 1 / 20][Number(id.slice(1)) % 4]!,
       next: now,
       last: now,
@@ -151,7 +154,7 @@ function room(friends: number, { lag = 0.05, mode = 'quick' } = {}) {
       player: {
         feet: () => me.feet,
         yaw: () => me.yaw,
-        pitch: () => 0,
+        pitch: () => me.pitch,
         teleport: (to: Vec3) => (me.feet = [...to]),
         setYaw: (yaw: number) => (me.yaw = yaw),
       },
@@ -228,6 +231,7 @@ function room(friends: number, { lag = 0.05, mode = 'quick' } = {}) {
           const dt = Math.min(0.25, now - f.last);
           f.last = now;
           f.next = now + f.frame;
+          f.input.frame(now * 1000, dt, { yaw: f.yaw, pitch: f.pitch });
           f.game.update(dt);
         }
         if (list.every((f) => f.gone || f.game.result())) return;
@@ -238,25 +242,38 @@ function room(friends: number, { lag = 0.05, mode = 'quick' } = {}) {
 
 const own = (f: Friend) => f.game['you'];
 const shown = (f: Friend) => f.game['shown'].position;
-/** Runs after the ball and shoots at the other goal, like somebody who plays. */
+const tap = (f: Friend, code: string) => {
+  f.input.down(code);
+  f.input.up(code);
+};
+/** Runs after the ball, shoots, passes, tackles and takes kick-ins, like somebody who plays. */
 function chase(f: Friend, dt: number) {
   const { game } = f;
   const { stage, pitch, match } = game;
-  if (match.phase !== 'play') return f.input.up('Mouse0');
+  const { phase, restart } = match;
+  if (phase !== 'play' && phase !== 'restart') return f.input.up('Mouse0');
+  const me = own(f);
   const ball = shown(f);
-  const s = own(f).team === 0 ? 1 : -1;
-  const goal = stage.p(s * pitch.half, 0);
+  const goal = stage.p(game['dir'](me.team) * pitch.half, 0);
   const far = Math.hypot(ball.x - f.feet[0], ball.z - f.feet[2]);
-  const mine = game['owner'] === own(f);
+  const mine = game['owner'] === me;
   const [tx, tz] = mine ? [goal.x, goal.z] : [ball.x, ball.z];
   const dx = tx - f.feet[0],
     dz = tz - f.feet[2],
     d = Math.hypot(dx, dz) || 1;
-  if (d > 0.3) {
+  const theirs = phase === 'restart' && restart?.team !== me.team;
+  if (d > 0.3 && !theirs) {
     f.feet[0] += (dx / d) * 4 * dt;
     f.feet[2] += (dz / d) * 4 * dt;
   }
   f.yaw = Math.atan2(-(goal.x - f.feet[0]), -(goal.z - f.feet[2]));
+  if (theirs) return;
+  if (phase === 'restart') {
+    if (restart!.ready && far < 1.2 && !me.kicking) tap(f, 'Mouse2');
+    return;
+  }
+  const other = game['owner'] && game['owner'].team !== me.team;
+  if (other && far < 1.2) tap(f, 'KeyF');
   const near = Math.hypot(goal.x - f.feet[0], goal.z - f.feet[2]) < 9;
   if (far < 1.1 && near) f.input.down('Mouse0');
   else f.input.up('Mouse0');
@@ -314,28 +331,42 @@ describe('one pitch, several computers', () => {
       r.list.forEach((f) => f.game.dispose());
     }, 120_000);
 
+  /** Play goes on, and all men but the friends' stand far away. */
+  function clear(r: ReturnType<typeof room>) {
+    const g = r.list[0]!.game;
+    resume(g.match);
+    g['owner'] = g['holder'] = g['taker'] = undefined;
+    g['carried'] = g['homing'] = false;
+    let n = 0;
+    for (const m of g.men)
+      if (!r.list.some((f) => own(f).n === m.n)) {
+        g.stage.p(n * 1.2 - 15, 7.6, 0, m.who.at);
+        m.goal.copy(m.who.at);
+        m.cool = 9;
+        n += 1;
+      }
+  }
+  const stand = (f: Friend, a: number, b: number) => {
+    const spot = f.game.stage.p(a, b);
+    f.feet = [spot.x, spot.y, spot.z];
+  };
+  const facing = (f: Friend, a: number, b: number) => {
+    const to = f.game.stage.p(a, b);
+    f.yaw = Math.atan2(-(to.x - f.feet[0]), -(to.z - f.feet[2]));
+  };
+
   test('a guest shoots: the ball flies on both and the goal counts on both', () => {
     const r = room(2);
     r.run(2);
     const [host, guest] = r.list;
     const g = host!.game;
-    // The others are out of the way; the guest is in front of the open goal.
+    const s = g['dir'](own(guest!).team);
     const lay = () => {
-      const { stage, pitch } = g;
-      const s = own(guest!).team === 0 ? 1 : -1;
-      const spot = stage.p(s * (pitch.half - 5), 0);
-      guest!.feet = [spot.x, stage.court.y, spot.z];
-      guest!.yaw = stage.yaw + (s > 0 ? 0 : Math.PI);
-      for (const m of g.men)
-        if (m !== own(host!) && m !== g.men[5]) {
-          stage.p(-s * (pitch.half - 1), 0, 0, m.who.at);
-          m.goal.copy(m.who.at);
-        }
-      stage.p(-s * 5, 5, 0, spot);
-      host!.feet = [spot.x, stage.court.y, spot.z];
-      stage.p(s * (pitch.half - 4.4), 0, 0.1, spot);
-      g.ball.place(spot.x, spot.y, spot.z);
-      g['holder'] = undefined;
+      clear(r);
+      stand(host!, -s * 5, 5);
+      stand(guest!, s * (g.pitch.half - 5), 0);
+      facing(guest!, s * g.pitch.half, 0);
+      g.drop(s * (g.pitch.half - 4.4), 0);
     };
     r.run(1.5, lay);
     expect(guest!.game['distance'](own(guest!))).toBeLessThan(1.3);
@@ -347,10 +378,215 @@ describe('one pitch, several computers', () => {
     expect(guest!.game.ball.speed).toBeGreaterThan(4);
     r.run(1.2);
     expect(scores(r)).toEqual(['0-1', '0-1']);
-    expect(guest!.game.hud().status).toBe('GOAL! You scored');
-    expect(guest!.game.hud().score).toBe('You 1 – 0 Them');
-    expect(host!.game.hud().status).toBe('Goal for them by p2');
+    const [theirs, ours] = [host!.game.hud(), guest!.game.hud()];
+    expect(ours.match).toMatchObject({
+      you: 1,
+      them: 0,
+      text: 'GOAL! You scored',
+      tone: 'us',
+      colors: [...theirs.match!.colors].reverse(),
+    });
+    expect(theirs.match).toMatchObject({
+      you: 0,
+      them: 1,
+      text: 'Goal for them by p2',
+      tone: 'them',
+    });
   });
+
+  test('a guest passes to the friend he looks at', () => {
+    const r = room(4);
+    r.run(2);
+    const [host, guest, , mate] = r.list;
+    const g = host!.game;
+    expect(own(mate!).team).toBe(own(guest!).team);
+    const lay = () => {
+      clear(r);
+      stand(host!, -8, -6);
+      stand(r.list[2]!, -9, -6);
+      stand(guest!, 0, 0);
+      stand(mate!, 6, 5);
+      facing(guest!, 6, 5);
+      g.drop(0.6, 0);
+    };
+    r.run(1.5, lay);
+    tap(guest!, 'Mouse2');
+    r.run(0.1, lay);
+    const n = own(mate!).n;
+    let got = false;
+    r.run(1.8, () => (got ||= g['owner']?.n === n));
+    expect(got).toBe(true);
+    expect(guest!.game['owner']?.n).toBe(n);
+  });
+
+  test('a guest takes the ball away with F', () => {
+    const r = room(2);
+    r.run(2);
+    const [host, guest] = r.list;
+    const g = host!.game;
+    const lay = () => {
+      clear(r);
+      stand(host!, 0, 0);
+      stand(guest!, 1.4, 0);
+      facing(guest!, 0, 0);
+      g.drop(0.6, 0);
+      g['owner'] = g.men[own(host!).n];
+    };
+    r.run(1.5, lay);
+    tap(guest!, 'KeyF');
+    let took = false;
+    r.run(0.4, () => (took ||= g['owner']?.n === own(guest!).n));
+    expect(took).toBe(true);
+    expect(guest!.game['owner']).toBe(own(guest!));
+  });
+
+  for (const kind of ['kickin', 'corner', 'free'] as const)
+    test(`a guest takes a ${kind}: he goes there, kicks, and play goes on`, () => {
+      const r = room(2);
+      r.run(2);
+      const [host, guest] = r.list;
+      const g = host!.game;
+      const { team } = own(guest!);
+      const { lines } = g.pitch;
+      const s = g['dir'](team);
+      const a = kind === 'corner' ? s * lines.end : 2,
+        b = kind === 'free' ? 1 : lines.side;
+      clear(r);
+      stand(guest!, a - s * 0.5, b - 0.6);
+      g['award'](kind, team, a, b);
+      r.run(0.4);
+      const { match } = guest!.game;
+      expect(match.restart).toMatchObject({ kind, team });
+      expect(guest!.game.hud().match!.text).toMatch(/for you$|yellow ring$/);
+      expect(host!.game.hud().match!.text).toMatch(/for them$/);
+      let ready = 0;
+      r.run(6, () => {
+        if (match.restart?.ready) ready += 1 / 120;
+        facing(guest!, 0, 0);
+        if (ready > 0.5 && ready < 0.52) tap(guest!, 'Mouse2');
+      });
+      expect(g.tally.late).toBe(0);
+      expect(ready).toBeGreaterThan(0.5);
+      expect(ready).toBeLessThan(1.5);
+      expect(g.tally[kind]).toBeGreaterThan(0);
+    });
+
+  test('nobody takes a kick-in: after four seconds it is theirs', () => {
+    const r = room(4);
+    r.run(2);
+    const g = r.list[0]!.game;
+    for (const f of r.list) stand(f, -14, 0);
+    g['award']('kickin', 0, 5, g.pitch.lines.side);
+    r.run(14, () => r.list.forEach((f) => stand(f, -14, 0)));
+    expect(g.tally.late).toBe(1);
+    expect(g.match.restart?.team ?? 1).toBe(1);
+  });
+
+  for (const near of [true, false])
+    test(`a friend is the keeper and ${near ? 'stands in goal: he throws the clearance' : 'is away: the ball waits on its place, then it is theirs'}`, () => {
+      const r = room(6);
+      r.run(2);
+      const g = r.list[0]!.game;
+      const man = g.men[0]!;
+      const f = r.list.find((o) => own(o).n === 0)!;
+      expect(man.keeper && man.you).toBe(true);
+      const a = -g['dir'](0) * (near ? g.pitch.half - 1 : 0);
+      r.run(1, () => {
+        resume(g.match);
+        stand(f, a, 0);
+        g.drop(0, 5);
+      });
+      g['award']('clearance', 0, -g['dir'](0) * g.pitch.lines.end, 0);
+      let held = false;
+      r.run(near ? 5 : 16, () => {
+        stand(f, a, 0);
+        held ||= f.game['holder'] === own(f);
+      });
+      expect(held).toBe(near);
+      expect(g.tally.late).toBe(near ? 0 : 1);
+    });
+
+  test('who asks for the ball is heard by the leader', () => {
+    const r = room(4);
+    r.run(2);
+    const g = r.list[0]!.game;
+    const [, , third] = r.list;
+    r.run(1, () => {
+      clear(r);
+      stand(third!, 6, 5);
+      stand(r.list[0]!, 0, 0);
+      g.drop(0.5, 0);
+      g['owner'] = own(r.list[0]!);
+    });
+    tap(third!, 'Mouse2');
+    r.run(0.3);
+    expect(g['calling'](g.men[own(third!).n]!)).toBe(true);
+    r.run(1.6);
+    expect(g['calling'](g.men[own(third!).n]!)).toBe(false);
+  });
+
+  test('half-time changes the ends on every screen, a draw brings the golden goal', () => {
+    const r = room(2);
+    r.run(3);
+    const seen = r.list.map(() => new Set<string>());
+    const g = r.list[0]!.game;
+    r.run(200, () => {
+      g.match.score = [1, 1];
+      r.list.forEach((f, i) => {
+        const { half, text } = f.game.hud().match!;
+        seen[i]!.add(half).add(text);
+      });
+    });
+    for (const s of seen)
+      for (const what of [
+        '1st half',
+        'Half-time. Change of ends',
+        '2nd half',
+        'Level! The next goal wins',
+        'Golden goal',
+      ])
+        expect(s).toContain(what);
+    for (const f of r.list) {
+      expect(f.game.match.ends).toBe(-1);
+      expect(f.game.result()).toBeDefined();
+    }
+  });
+
+  test('E changes nobody, and the help does not offer it', () => {
+    const r = room(2);
+    r.run(3);
+    for (const f of r.list) {
+      const { n } = own(f);
+      tap(f, 'KeyE');
+      r.run(0.3);
+      expect(own(f).n).toBe(n);
+      expect(f.game.hud().help).not.toContain('E change');
+    }
+  });
+
+  for (const ready of [false, true])
+    test(`the host leaves while a kick-in ${ready ? 'lies ready' : 'is being fetched'}: play goes on`, () => {
+      const r = room(3);
+      r.run(3);
+      const [host, second] = r.list;
+      const g = host!.game;
+      g['award']('kickin', 1, 4, g.pitch.lines.side);
+      r.run(8, () => {
+        if (
+          g.match.restart?.kind === 'kickin' &&
+          g.match.restart.ready === ready
+        )
+          host!.gone = true;
+      });
+      expect(host!.gone).toBe(true);
+      r.patch({ host: 'p2' });
+      let played = 0;
+      r.run(14, (dt) => {
+        if (second!.game.match.phase === 'play') played += dt;
+      });
+      expect(second!.game['leading']).toBe(true);
+      expect(played).toBeGreaterThan(1);
+    });
 
   test('the host leaves: the same score and clock go on', () => {
     const r = room(3);
@@ -389,7 +625,7 @@ describe('one pitch, several computers', () => {
     expect(r.list.map((f) => f.game['leading'])).toEqual([true, false, false]);
     expect(host!.game.match.clock).toBeLessThan(clock);
     expect(new Set(scores(r)).size).toBe(1);
-    r.run(200);
+    r.run(260);
     expect(new Set(scores(r)).size).toBe(1);
     expect(r.list.every((f) => f.game.result())).toBe(true);
   });
@@ -498,7 +734,8 @@ describe('one pitch, several computers', () => {
     r.run(8);
     expect(r.list[0]!.game.hud().status).toBe('Waiting for your friends…');
     r.run(6);
-    expect(r.list[0]!.game.hud().status).toMatch(/^1st half/);
+    expect(r.list[0]!.game['started']).toBe(true);
+    expect(r.list[0]!.game.hud().match!.clock).toMatch(/^0:4/);
   });
 
   test('words that make no sense, or come from the wrong one, change nothing', () => {
@@ -515,7 +752,7 @@ describe('one pitch, several computers', () => {
     r.tell('p2', host!, 'hello');
     // Far away from the ball nobody can kick it.
     g.ball.place(x + 6, g.ball.y, z);
-    const kick = { k: 'kick', c: g['c'], shot: true, d: 0, v: 1600, u: 200 };
+    const kick = { k: 'shot', c: g['c'], to: [1500, 0, 100], v: 1600 };
     r.tell('p2', host!, kick);
     expect(man.kicking).toBe(false);
     // Nor does he fly across the pitch.
@@ -529,9 +766,10 @@ describe('one pitch, several computers', () => {
       n: 1e6,
       t: 1,
       c: 1,
-      g: [9, 0, 1, 100, 0, 0, 0, 1],
+      g: [9, 0, 1, 100, 0, 0, 0, 1, 1],
       b: [0, 0, 0, 0, 0, 0, 0, 0, 0],
-      h: [0, 0, -1, -1, -1],
+      h: [0, 0, -1, -1, -1, 0, 0, 0],
+      r: null,
       m: Array.from({ length: 6 }, () => [0, 0, 0, 0, 0, 0, 0]),
       s: [],
     };
