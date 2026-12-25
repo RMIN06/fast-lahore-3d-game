@@ -170,8 +170,8 @@ async function open(page: Page, area: string, id: string, mode: string) {
   await button.click();
   await expect(phone).toBeHidden();
   await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
-  await expect(page.getByTestId('mg-status')).not.toHaveText('Starting…');
   if (id === 'futsal') await startFutsal(page);
+  await expect(page.getByTestId('mg-status')).not.toHaveText('Starting…');
 }
 
 for (const s of SPORTS)
