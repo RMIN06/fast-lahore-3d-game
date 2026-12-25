@@ -54,6 +54,7 @@ const FREE: ReadonlySet<ClientMessage['t']> = new Set([
   'move',
   'say',
   'play',
+  'here',
   'leave',
 ]);
 

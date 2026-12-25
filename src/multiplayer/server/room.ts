@@ -47,10 +47,14 @@ export type Inside = Exclude<ClientMessage, { t: 'create' | 'join' }>;
 type Leaving = 'left' | 'lost' | 'removed';
 
 const MAX_REMOVED = 50;
+/** A host says something at least every BEAT_MS; after this he is not there (ms). */
+export const HOST_SILENT_MS = 10_000;
 
 export class Room {
   /** Something was changed that has to survive a sleep of the server. */
   changed = true;
+  /** Last word of each player. Unknown (new host, sleep of the server) counts as just now. */
+  private readonly heard = new Map<string, number>();
 
   constructor(
     readonly data: RoomData,
@@ -105,6 +109,7 @@ export class Room {
   greet(seat: Seat, now: number) {
     const { data } = this;
     seat.away = undefined;
+    this.heard.set(seat.id, now);
     data.empty = undefined;
     this.changed = true;
     this.all({ t: 'peer', peer: peerOf(seat) }, seat.id);
@@ -138,6 +143,7 @@ export class Room {
     const { data } = this;
     if (!this.seat(id)) return;
     this.changed = true;
+    this.heard.delete(id);
     this.all({ t: 'gone', id, why }, id);
     data.seats = data.seats.filter((s) => s.id !== id);
     this.checkEmpty(now);
@@ -161,6 +167,7 @@ export class Room {
     const seat = this.seat(id);
     if (!seat) return;
     const leads = data.leader === id;
+    this.heard.set(id, now);
     switch (m.t) {
       case 'move':
         seat.last = m.s.at(-1);
@@ -216,11 +223,14 @@ export class Room {
         if (match?.id !== m.match) return;
         const players = playersOf(match.teams);
         if (!players.includes(id)) return;
+        this.checkAwake(match, id, now);
         for (const p of players)
           if (p !== id && this.present(p))
             this.send(p, { t: 'play', match: m.match, from: id, e: m.e });
         return;
       }
+      case 'here':
+        return;
       case 'quit':
         if (data.match?.id === m.match) this.quit(id);
         return;
@@ -310,6 +320,7 @@ export class Room {
         ? data.leader
         : this.firstHere(players)!,
     };
+    this.heard.delete(data.match.host);
     this.all({ t: 'match', match: data.match });
     this.dropOffer();
   }
@@ -326,7 +337,10 @@ export class Room {
     match.teams = withoutPlayer(match.teams, id, match.sides);
     const left = playersOf(match.teams);
     if (!left.length) return this.endMatch();
-    if (match.host === id) match.host = this.firstHere(left) ?? left[0]!;
+    if (match.host === id) {
+      match.host = this.firstHere(left) ?? left[0]!;
+      this.heard.delete(match.host);
+    }
     this.all({ t: 'match', match });
   }
 
@@ -334,6 +348,17 @@ export class Room {
     this.changed = true;
     this.data.match = undefined;
     this.all({ t: 'match' });
+  }
+
+  /** The line of a sleeping computer stays open: who plays takes over from a silent host. */
+  private checkAwake(match: Match, player: string, now: number) {
+    const last = this.heard.get(match.host);
+    if (last === undefined) this.heard.set(match.host, now);
+    else if (now - last >= HOST_SILENT_MS) {
+      this.changed = true;
+      match.host = player;
+      this.all({ t: 'match', match });
+    }
   }
 
   /** A match never waits for a host who is not here. */
@@ -344,6 +369,7 @@ export class Room {
     if (!next) return;
     this.changed = true;
     match.host = next;
+    this.heard.delete(next);
     this.all({ t: 'match', match });
   }
 }

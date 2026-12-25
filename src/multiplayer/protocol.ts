@@ -203,6 +203,8 @@ export const clientMessage = z.discriminatedUnion('t', [
   z.strictObject({ t: z.literal('quit'), match: z.number().int() }),
   /** From the host: the game is over for everybody. */
   z.strictObject({ t: z.literal('done'), match: z.number().int() }),
+  /** From the host of a match, every BEAT_MS: his computer is awake. */
+  z.strictObject({ t: z.literal('here') }),
   z.strictObject({ t: z.literal('leave') }),
 ]);
 export type ClientMessage = z.infer<typeof clientMessage>;
@@ -274,5 +276,7 @@ export const speakerByte = (id: string): number => Number(id.slice(1)) % 256;
 /** How long an offer waits for answers, and a lost player's place is kept (ms). */
 export const OFFER_MS = 20_000;
 export const AWAY_MS = 45_000;
+/** How often the host of a match gives a sign of life (ms). */
+export const BEAT_MS = 4000;
 /** Nobody moved or spoke for this long: the room lets the player go (ms). */
 export const ASLEEP_MS = 15 * 60_000;

@@ -13,6 +13,7 @@ import {
 import type { ClientMessage, GroupSize, ServerMessage } from '../protocol';
 import { HELLO_MS, Hub, MAX_ROOMS } from './hub';
 import type { Line, Note } from './hub';
+import { HOST_SILENT_MS } from './room';
 import type { RoomData } from './room';
 
 const LOOK = {
@@ -392,6 +393,30 @@ describe('games', () => {
     hub.closed(c);
     const back = join(a.welcome().code, a.welcome().token);
     expect(back.welcome().match).toMatchObject({ id, host: a.id });
+  });
+  it('does not wait for a host whose computer sleeps', () => {
+    const all = group(3);
+    const [a, b, c] = all;
+    const { id } = play(all);
+    const hit = () => b.says({ t: 'play', match: id, e: 1 });
+    for (let s = 0; s < 40; s += 4) {
+      now += 4000;
+      a.says({ t: 'here' }); // quiet, but there
+      hit();
+    }
+    expect(c.last('match')!.match!.host).toBe(a.id);
+    now += HOST_SILENT_MS;
+    hit();
+    expect(c.last('match')!.match).toMatchObject({ id, host: b.id });
+    expect(c.last('match')!.match!.teams.flat()).toContainEqual({ id: a.id });
+  });
+  it('a host who stood still before the match is not a silent one', () => {
+    const [a, b] = group(2);
+    const id = offer(a);
+    now += OFFER_MS - 1;
+    b.says({ t: 'answer', offer: id, yes: true });
+    b.says({ t: 'play', match: id, e: 1 });
+    expect(b.last('match')!.match!.host).toBe(a.id);
   });
   it('ends when the host says so or all are out', () => {
     const all = group(3);
