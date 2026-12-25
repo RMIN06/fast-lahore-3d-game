@@ -21,7 +21,13 @@ import type {
 import { playSound } from '../../systems/audio-events';
 import { readKept, writeKept } from '../../systems/keep';
 import { CommentaryVoice } from '../../world/commentary-voice';
-import { CHOICES, Commentary, shotSlot } from './commentary';
+import {
+  CHOICES,
+  Commentary,
+  fourSlots,
+  shotSlot,
+  sixSlots,
+} from './commentary';
 import type { Choice } from './commentary';
 import type { Slot } from './commentary-lines';
 import { Entrance } from './entrance';
@@ -996,6 +1002,8 @@ export class Cricket implements Session {
               : 'near',
       );
   }
+  /** What the ball before brought: two in a row are worth a word. */
+  private hitBefore: 4 | 6 | undefined;
   /** After the ball: what came of it, what was bowled, and the answer. */
   private callBall(d: Done, real: ReturnType<typeof count>, kind: Slot) {
     const { talk } = this;
@@ -1008,7 +1016,14 @@ export class Cricket implements Session {
     } else if (d.extra) talk.say(d.extra, { now: true });
     else if (real.boundary) {
       const four = real.boundary === 4;
-      talk.say(four ? 'four' : 'six');
+      const again = this.hitBefore === real.boundary;
+      if (stroke)
+        talk.say(
+          four
+            ? fourSlots(stroke, again)
+            : sixSlots(stroke, d.over ?? 8, again),
+        );
+      else talk.say(four ? 'four' : 'six');
       talk.say(four ? 'four+' : 'six+', { fresh: 6 });
     } else if (real.runs)
       talk.say(real.runs === 1 ? 'one' : real.runs === 2 ? 'two' : 'three');
@@ -1021,6 +1036,7 @@ export class Cricket implements Session {
       else if (turn === 1) talk.say('dot');
       else talk.say('dot+', { fresh: 2.6 });
     }
+    this.hitBefore = real.boundary;
     const { balls } = now(m);
     if (balls % 6 === 0 && balls && !inningsOver(m))
       talk.say('over', { fresh: 5 });
@@ -1808,6 +1824,7 @@ export class Cricket implements Session {
         tone: 'plain',
       };
       this.phase = 'break';
+      this.hitBefore = undefined;
       this.talk.say('break', { now: true });
       this.wait = 5;
       this.skipAt = this.wait - 0.8;

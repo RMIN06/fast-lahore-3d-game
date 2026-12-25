@@ -14,6 +14,7 @@ import {
 } from './ai';
 import type { Spot } from './ai';
 import { DEG, SIDES, sideFit, stroke, wayFor, wrap } from './batting';
+import { HUGE, JUST } from './commentary';
 import { batPlane, delivery, forecast, KINDS, letGo, release } from './bowling';
 import { groundOf } from './ground';
 import { BOWLERS, THEM } from './people';
@@ -177,6 +178,16 @@ describe('your own shots', () => {
         });
       }
     }
+  });
+  test('the nearer the middle of the green, the further over the rope', () => {
+    const over = (late: number) => {
+      const p = yours(rng(5), 1, 'loft', (a, b) => (a + b) / 2, late);
+      return p.done!.over!;
+    };
+    expect(over(0)).toBeGreaterThan(HUGE);
+    expect(over(0.035)).toBeLessThan(HUGE);
+    expect(over(0.035)).toBeGreaterThan(JUST);
+    expect(over(0.062)).toBeLessThan(JUST);
   });
   test('the wrong side leaves it to luck: out, one, a miss, sometimes four', () => {
     const r = rng(23);

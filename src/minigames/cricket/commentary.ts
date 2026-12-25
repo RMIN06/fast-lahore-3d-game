@@ -1,4 +1,4 @@
-import type { ShotName } from './batting';
+import type { ShotName, Stroke } from './batting';
 import { canSay, LINES, NAMES, needText } from './commentary-lines';
 import type { Slot, Tongue } from './commentary-lines';
 
@@ -48,7 +48,9 @@ export class Commentary {
   /** Seconds until the present line is over. */
   private left = 0;
   private lead: Tongue = 'ur';
-  private readonly used = new Map<string, number>();
+  private count = 0;
+  /** When a line was last heard, counted in lines. */
+  private readonly heard = new Map<string, number>();
 
   constructor(
     public choice: Choice,
@@ -67,27 +69,30 @@ export class Commentary {
 
   /**
    * Says a line of this slot. `now` cuts in; a slot that ends in `+` is the
-   * answer of the second man.
+   * answer of the second man. Of several slots any line will do. What was heard
+   * lately waits until most of the others have had their turn.
    */
-  say(slot: Slot, how: { now?: boolean; fresh?: number } = {}) {
-    const tongue = this.tongueOf(slot.endsWith('+'));
+  say(
+    slots: Slot | readonly Slot[],
+    how: { now?: boolean; fresh?: number } = {},
+  ) {
+    const all = typeof slots === 'string' ? [slots] : slots;
+    const answer = all[0]!.endsWith('+');
+    const tongue = this.tongueOf(answer);
     if (!tongue) return;
-    const list = LINES[tongue][slot];
-    const key = `${tongue}:${slot}`;
-    const last = this.used.get(key) ?? -1;
-    // Never the same line twice in a row.
-    let i = Math.floor(this.random() * list.length);
-    if (i === last) i = (i + 1) % list.length;
-    this.used.set(key, i);
-    this.add(
-      {
-        tongue,
-        text: list[i]!.text,
-        ids: [`${slot}-${i}`],
-        answer: slot.endsWith('+'),
-      },
-      how,
-    );
+    const last = (id: string) => this.heard.get(`${tongue}:${id}`) ?? 0;
+    const lines = all
+      .flatMap((slot) =>
+        LINES[tongue][slot].map(({ text }, i) => ({
+          id: `${slot}-${i}`,
+          text,
+        })),
+      )
+      .sort((a, b) => last(a.id) - last(b.id));
+    const rested = Math.ceil(lines.length / 2);
+    const { id, text } = lines[Math.floor(this.random() * rested)]!;
+    this.heard.set(`${tongue}:${id}`, (this.count += 1));
+    this.add({ tongue, text, ids: [id], answer }, how);
   }
   /** "7 needed from 5 balls." */
   need(runs: number, balls: number) {
@@ -153,3 +158,33 @@ export const shotSlot = (shot: ShotName, up: number): Slot => {
   if (shot === 'pull' || shot === 'sweep' || shot === 'glance') return shot;
   return 'drive';
 };
+
+const DEG = Math.PI / 180;
+/** Metres over the rope: from here a six is a huge one, below a near thing. */
+export const HUGE = 15,
+  JUST = 9.5;
+
+/** The words for a six: how far, where to, and whether the last ball was one too. */
+export function sixSlots(
+  { angle }: Pick<Stroke, 'angle'>,
+  over: number,
+  again: boolean,
+): readonly Slot[] {
+  if (over > HUGE) return ['six-huge'];
+  if (again) return ['six-again'];
+  if (over < JUST) return ['six-just'];
+  const deg = angle / DEG;
+  return [deg > 10 ? 'six-off' : deg < -10 ? 'six-leg' : 'six-straight', 'six'];
+}
+/** The words for a four, by the shot. */
+export function fourSlots(
+  { grade, shot }: Pick<Stroke, 'grade' | 'shot'>,
+  again: boolean,
+): readonly Slot[] {
+  if (grade === 'edge') return ['four-lucky'];
+  if (again) return ['four-again', 'four'];
+  const kind = shotSlot(shot, 0);
+  if (kind === 'cut') return ['four-cut', 'four'];
+  if (kind === 'drive') return ['four-drive', 'four'];
+  return ['four-pull', 'four'];
+}

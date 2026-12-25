@@ -102,6 +102,8 @@ export interface Done extends BallResult {
   /** What happened, in words for the big line. */
   word: string;
   stroke?: Stroke | undefined;
+  /** How high the ball went over the rope (m). */
+  over?: number | undefined;
 }
 
 const PLAN = 12;
@@ -399,7 +401,10 @@ export class Play {
   private boundary(s: Stroke): { angle: number; speed: number; up: number } {
     const { crease } = this.setup.ground;
     if (s.sure === 6) {
-      // As hard as it needs to come down well behind the rope.
+      // As hard as it needs to come down well behind the rope; the cleaner
+      // it was hit, the further it goes.
+      const clean = s.clean ?? 0.3;
+      const more = clean > 0.6 ? 9 : clean > 0.25 ? 4 : 0.8;
       const { ball } = this;
       for (let v = 26; v < 60; v += 1) {
         const flat = v * Math.cos(s.up);
@@ -412,7 +417,7 @@ export class Play {
         for (let n = 0; n < 1600; n += 1) {
           probe.step(STEP);
           if (probe.y < 5 && probe.vy < 0) break;
-          if (this.leaves(probe)) return { ...s, speed: v + 1.5 };
+          if (this.leaves(probe)) return { ...s, speed: v + more };
         }
       }
       return s;
@@ -469,6 +474,7 @@ export class Play {
         this.finish({
           runs,
           boundary: runs,
+          over: ball.y,
           word:
             runs === 6
               ? 'SIX!'

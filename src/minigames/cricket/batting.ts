@@ -99,6 +99,8 @@ export interface Stroke {
   timed?: 'perfect' | 'good' | undefined;
   /** This one reaches the boundary, whoever stands there. */
   sure?: 4 | 6 | undefined;
+  /** 0..1: how near the very middle of the perfect moment it was. */
+  clean?: number | undefined;
 }
 
 export interface Meets {
@@ -296,7 +298,10 @@ export function yourStroke(
           ? 0.015 + 0.08 * k
           : 0.015,
   };
-  if (timed === 'perfect' && fit === 'right') s.sure = how === 'loft' ? 6 : 4;
+  if (timed === 'perfect' && fit === 'right') {
+    s.sure = how === 'loft' ? 6 : 4;
+    s.clean = 1 - e / perfect;
+  }
   return s;
 }
 

@@ -85,6 +85,8 @@ const EN = {
     'Straight to the fielder. No run.',
     'Nothing doing there.',
     "Can't get it away.",
+    'Well fielded.',
+    'Nothing off that one.',
   ),
   'dot+': en(
     "That's good, tight bowling. You have got to respect that.",
@@ -94,6 +96,8 @@ const EN = {
     'Just the one.',
     'They will take a single.',
     'Good running. One more to the total.',
+    'Pushed away, and they run.',
+    'Easy single there.',
   ),
   two: en(
     'They come back for a second! Good, sharp running.',
@@ -111,37 +115,109 @@ const EN = {
     "You don't have to hit it hard when you time it like that.",
     "That's just gorgeous. I could watch that all day.",
     "He saw that early. That's the key.",
+    "The fielder just gave up. I don't blame him!",
+    'Oh, the crowd love that.',
   ),
   six: en(
     "That's gone! That is gone all the way! Six!",
     'Oh, that is massive! Into the trees! Six runs!',
     'Six! What a strike! What a strike!',
     "It's up, it's still going, it's out of here! Six!",
+    'Six runs! And the whole ground is on its feet!',
+    "He's hit that beautifully! All the way! Six!",
   ),
   'six+': en(
     "I don't think we are getting that ball back!",
     "That's clean. That is as clean as you will ever see it.",
     'The bowler can only stand and watch.',
+    'Listen to that crowd! They want another one!',
+    'That is what we came here to see!',
+    'I felt that one from up here!',
+  ),
+  'six-huge': en(
+    'Oh my word! That is enormous! That has gone out of the campus! Six!',
+    'Huge! Absolutely huge! That one might land in the next city!',
+    'That is a monster! An absolute monster of a six!',
+    'Wow! Wow! Have you ever seen a ball hit that far? Six!',
+  ),
+  'six-just': en(
+    'Is it enough? Is it enough? Yes! Just over the rope! Six!',
+    'Up, up... and just over! By a whisker! Six!',
+    'Only just! But they all count the same! Six runs!',
+  ),
+  'six-straight': en(
+    "Straight back over the bowler's head! Six! Magnificent!",
+    "Down the ground, high and handsome! That's six!",
+    "Duck, umpire! Straight as an arrow, and it's six!",
+  ),
+  'six-leg': en(
+    'Picked up off his legs, and thrown into the crowd! Six!',
+    'Over the leg side! He swung so hard, and it has disappeared! Six!',
+    'He went after that one, and how! Six over the leg side!',
+  ),
+  'six-off': en(
+    'Over the covers! Oh, that is outrageous! Six!',
+    "Inside out, over the off side! You can't teach that! Six!",
+    'He gave himself room, and he has launched it! Six!',
+  ),
+  'six-again': en(
+    'Another one! He has done it again! Back to back sixes!',
+    'Not again! Yes, again! Six more! This is unbelievable!',
+    "It's raining sixes here! Somebody stop this man!",
+  ),
+  'four-drive': en(
+    'Glorious drive! Nobody moved! Four!',
+    'Timed to perfection, and nobody is going to catch that! Four!',
+    'Leans into it, and it flies through the gap! Four runs!',
+  ),
+  'four-cut': en(
+    'Cut away, so late, so clever! Four!',
+    'Width on offer, and he slashed it! Four runs!',
+  ),
+  'four-pull': en(
+    "Pulled away, with real power! That's four!",
+    'Swept off the stumps, and it runs away to the rope! Four!',
+  ),
+  'four-lucky': en(
+    'Off the edge... and it runs away for four! Oh, that is lucky!',
+    'Not where he wanted it at all! But he will take the four!',
+  ),
+  'four-again': en(
+    'And another! Two boundaries in two balls!',
+    'Four more! The bowler has no answer to this!',
   ),
   bowled: en(
     'Bowled him! Knocked him over! The stumps are everywhere!',
     "Through the gate, and he's gone! Clean bowled!",
+    'Timber! What a ball! He had no idea about that one!',
+    "Missed it, and it's hit the stumps! He's gone!",
   ),
   caught: en(
     "He's under it... and he takes it! That's out!",
     'In the air... taken! What a catch!',
+    'Up it goes... and safely held! He has to go!',
+    'Straight up in the air, and the hands are safe! Out!',
   ),
-  lbw: en("Big shout... and up goes the finger! He's got him, leg before!"),
-  runout: en("He's short! He is miles short! Run out!"),
+  lbw: en(
+    "Big shout... and up goes the finger! He's got him, leg before!",
+    "Right in front! He's given it! That is plumb!",
+  ),
+  runout: en(
+    "He's short! He is miles short! Run out!",
+    "Direct hit! He's gone! What a throw that is!",
+  ),
   'wicket+': en(
     'That could be the moment that turns this match.',
     "He'll be so disappointed with that. A long walk back.",
     "Look at the bowler's face! That means everything.",
+    'You could see that one coming, you know.',
+    'Oh, listen to them celebrate that one!',
   ),
   beaten: en(
     'Ooh! Past the outside edge! How did that miss?',
     'Beaten all ends up!',
     'Swing and a miss!',
+    'Oh, so close! How close was that?',
   ),
   edge: en('Edged...', 'Gets a thick edge on it...'),
   dropped: en("He's put it down! Oh no! That could cost them the match!"),
@@ -312,6 +388,8 @@ const UR = {
     ],
     ['Is par kuch nahi mila.', 'इस पर कुछ नहीं मिला।'],
     ['Koi run nahi.', 'कोई रन नहीं।'],
+    ['Achi fielding.', 'अच्छी फ़ील्डिंग।'],
+    ['Khaali gend.', 'ख़ाली गेंद।'],
   ),
   'dot+': ur(
     [
@@ -327,6 +405,8 @@ const UR = {
     ['Aur ek run.', 'और एक रन।'],
     ['Tezi se daure, ek run mukammal.', 'तेज़ी से दौड़े, एक रन मुकम्मल।'],
     ['Aaram se ek run.', 'आराम से एक रन।'],
+    ['Halka sa khela, aur ek run.', 'हल्का सा खेला, और एक रन।'],
+    ['Aasaan sa single.', 'आसान सा सिंगल।'],
   ),
   two: ur(
     ['Doosra bhi le liya! Kya tezi hai!', 'दूसरा भी ले लिया! क्या तेज़ी है!'],
@@ -361,6 +441,8 @@ const UR = {
       'ऐसा शॉट रोज़ रोज़ देखने को नहीं मिलता!',
     ],
     ['Wah wah wah! Dil khush kar diya!', 'वाह वाह वाह! दिल ख़ुश कर दिया!'],
+    ['Fielder ne to koshish hi chhor di!', 'फ़ील्डर ने तो कोशिश ही छोड़ दी!'],
+    ['Tamashai jhoom uthe hain!', 'तमाशाई झूम उठे हैं!'],
   ),
   six: ur(
     [
@@ -376,6 +458,11 @@ const UR = {
       'Gend gayi darakhton mein! Chhakka! Maza aa gaya!',
       'गेंद गई दरख़्तों में! छक्का! मज़ा आ गया!',
     ],
+    [
+      'Chhay run! Poora maidan khara ho gaya!',
+      'छह रन! पूरा मैदान खड़ा हो गया!',
+    ],
+    ['Kya khoobsurat hit hai! Chhakka!', 'क्या ख़ूबसूरत हिट है! छक्का!'],
   ),
   'six+': ur(
     ['Koi jaaye aur gend dhoond ke laaye!', 'कोई जाए और गेंद ढूँढ के लाए!'],
@@ -384,6 +471,142 @@ const UR = {
       'बॉलर का चेहरा देखिए! यक़ीन नहीं आ रहा!',
     ],
     ['Is ko kehte hain asal taaqat!', 'इसको कहते हैं असल ताक़त!'],
+    [
+      'Zara shor suniye! Sab ko aik aur chahiye!',
+      'ज़रा शोर सुनिए! सबको एक और चाहिए!',
+    ],
+    [
+      'Isi ke liye to log match dekhne aate hain!',
+      'इसी के लिए तो लोग मैच देखने आते हैं!',
+    ],
+    ['Balle ki awaaz suni aap ne? Kamaal!', 'बल्ले की आवाज़ सुनी आपने? कमाल!'],
+  ),
+  'six-huge': ur(
+    [
+      'Uff! Itna lamba chhakka! Campus se bahar!',
+      'उफ़! इतना लम्बा छक्का! कैंपस से बाहर!',
+    ],
+    [
+      'Bohat hi bara chhakka! Gend nazar hi nahi aa rahi!',
+      'बहुत ही बड़ा छक्का! गेंद नज़र ही नहीं आ रही!',
+    ],
+    [
+      'Kya maara hai! Kya maara hai! Itna lamba chhakka!',
+      'क्या मारा है! क्या मारा है! इतना लम्बा छक्का!',
+    ],
+    [
+      'Gend gayi asmaan mein! Yeh to campus se hi bahar!',
+      'गेंद गई आसमान में! ये तो कैंपस से ही बाहर!',
+    ],
+  ),
+  'six-just': ur(
+    [
+      'Jayegi? Jayegi? Haan! Chhakka! Bas zara sa fasla tha!',
+      'जाएगी? जाएगी? हाँ! छक्का! बस ज़रा सा फ़ासला था!',
+    ],
+    [
+      'Oonchi... aur bas nikal gayi! Baal baal! Chhakka!',
+      'ऊँची... और बस निकल गई! बाल बाल! छक्का!',
+    ],
+    [
+      'Bas rope ke paar! Lekin chhay to chhay hain!',
+      'बस रोप के पार! लेकिन छह तो छह हैं!',
+    ],
+  ),
+  'six-straight': ur(
+    [
+      'Bowler ke sar ke upar se! Seedha chhakka!',
+      'बॉलर के सर के ऊपर से! सीधा छक्का!',
+    ],
+    [
+      'Bilkul seedha! Teer ki tarah! Chhakka!',
+      'बिल्कुल सीधा! तीर की तरह! छक्का!',
+    ],
+    [
+      'Umpire sahab, sar bachaiye! Seedha chhakka!',
+      'अम्पायर साहब, सर बचाइए! सीधा छक्का!',
+    ],
+  ),
+  'six-leg': ur(
+    [
+      'Pairon se uthaya, aur seedha tamashaiyon mein! Chhakka!',
+      'पैरों से उठाया, और सीधा तमाशाइयों में! छक्का!',
+    ],
+    [
+      'Leg side par ghumaya! Aur gend ghayab! Chhakka!',
+      'लेग साइड पर घुमाया! और गेंद ग़ायब! छक्का!',
+    ],
+    [
+      'Is gend ko to chhora hi nahi! Leg side par chhakka!',
+      'इस गेंद को तो छोड़ा ही नहीं! लेग साइड पर छक्का!',
+    ],
+  ),
+  'six-off': ur(
+    [
+      'Covers ke upar se! Yeh shot nahi, jaadu hai! Chhakka!',
+      'कवर्स के ऊपर से! ये शॉट नहीं, जादू है! छक्का!',
+    ],
+    [
+      'Off side par chhakka! Kya kalaai hai! Kya kalaai hai!',
+      'ऑफ़ साइड पर छक्का! क्या कलाई है! क्या कलाई है!',
+    ],
+    ['Jagah banayi, aur uraa diya! Chhakka!', 'जगह बनाई, और उड़ा दिया! छक्का!'],
+  ),
+  'six-again': ur(
+    [
+      'Aik aur! Aik aur chhakka! Bowler pareshan!',
+      'एक और! एक और छक्का! बॉलर परेशान!',
+    ],
+    [
+      'Phir se chhakka! Lagataar doosra! Kya baat hai!',
+      'फिर से छक्का! लगातार दूसरा! क्या बात है!',
+    ],
+    [
+      'Chhakkon ki barsaat! Koi to roko in ko!',
+      'छक्कों की बरसात! कोई तो रोको इनको!',
+    ],
+  ),
+  'four-drive': ur(
+    [
+      'Kya drive hai! Koi hila tak nahi! Chauka!',
+      'क्या ड्राइव है! कोई हिला तक नहीं! चौका!',
+    ],
+    ['Sab ke beech se nikal gayi! Chaar run!', 'सबके बीच से निकल गई! चार रन!'],
+    [
+      'Fielders ko cheerti hui! Khoobsurat chauka!',
+      'फ़ील्डर्स को चीरती हुई! ख़ूबसूरत चौका!',
+    ],
+  ),
+  'four-cut': ur(
+    ['Cut! Aur gend rope tak! Chauka!', 'कट! और गेंद रोप तक! चौका!'],
+    [
+      'Jagah mili, aur poora faida uthaya! Chaar run!',
+      'जगह मिली, और पूरा फ़ायदा उठाया! चार रन!',
+    ],
+  ),
+  'four-pull': ur(
+    ['Zordaar pull! Aur yeh chauka!', 'ज़ोरदार पुल! और ये चौका!'],
+    [
+      'Leg side par ghumaya, aur koi fielder nahi! Chauka!',
+      'लेग साइड पर घुमाया, और कोई फ़ील्डर नहीं! चौका!',
+    ],
+  ),
+  'four-lucky': ur(
+    [
+      'Kinara laga... aur chaar run! Kya qismat hai!',
+      'किनारा लगा... और चार रन! क्या क़िस्मत है!',
+    ],
+    [
+      'Maara kahin, gayi kahin! Magar chauka to chauka hai!',
+      'मारा कहीं, गई कहीं! मगर चौका तो चौका है!',
+    ],
+  ),
+  'four-again': ur(
+    ['Aik aur chauka! Lagataar do!', 'एक और चौका! लगातार दो!'],
+    [
+      'Phir se chauka! Bowler ke paas koi jawab nahi!',
+      'फिर से चौका! बॉलर के पास कोई जवाब नहीं!',
+    ],
   ),
   bowled: ur(
     [
@@ -391,6 +614,14 @@ const UR = {
       'बोल्ड! उड़ा के रख दीं विकेटें! क्या गेंद थी!',
     ],
     ['Danda ukhaar diya! Clean bowled!', 'डंडा उखाड़ दिया! क्लीन बोल्ड!'],
+    [
+      'Wickets bikhar gayin! Kya gend thi yeh!',
+      'विकेटें बिखर गईं! क्या गेंद थी ये!',
+    ],
+    [
+      'Chook gaye! Aur gend wickets mein! Out!',
+      'चूक गए! और गेंद विकेटों में! आउट!',
+    ],
   ),
   caught: ur(
     [
@@ -401,15 +632,32 @@ const UR = {
       'Catch! Kya zabardast catch hai! Jaana parega!',
       'कैच! क्या ज़बरदस्त कैच है! जाना पड़ेगा!',
     ],
+    [
+      'Gend hawa mein... aur catch! Khel khatam!',
+      'गेंद हवा में... और कैच! खेल ख़त्म!',
+    ],
+    ['Mehfooz haathon mein! Out hain!', 'महफ़ूज़ हाथों में! आउट हैं!'],
   ),
-  lbw: ur([
-    'Zor ki appeal... aur ungli uth gayi! Out!',
-    'ज़ोर की अपील... और उँगली उठ गई! आउट!',
-  ]),
-  runout: ur([
-    'Seedha nishana! Aur woh bahar hai! Run out!',
-    'सीधा निशाना! और वो बाहर है! रन आउट!',
-  ]),
+  lbw: ur(
+    [
+      'Zor ki appeal... aur ungli uth gayi! Out!',
+      'ज़ोर की अपील... और उँगली उठ गई! आउट!',
+    ],
+    [
+      'Bilkul saamne! Umpire ne out de diya!',
+      'बिल्कुल सामने! अम्पायर ने आउट दे दिया!',
+    ],
+  ),
+  runout: ur(
+    [
+      'Seedha nishana! Aur woh bahar hai! Run out!',
+      'सीधा निशाना! और वो बाहर है! रन आउट!',
+    ],
+    [
+      'Seedhi throw! Wickets uraa di! Run out!',
+      'सीधी थ्रो! विकेटें उड़ा दीं! रन आउट!',
+    ],
+  ),
   'wicket+': ur(
     [
       'Yeh wicket match ka rukh badal sakti hai!',
@@ -420,6 +668,8 @@ const UR = {
       'बहुत मायूस होगा वो। लम्बा सफ़र है वापसी का।',
     ],
     ['Dekhiye bowler ki khushi!', 'देखिए बॉलर की ख़ुशी!'],
+    ['Yeh galti bohat mehngi paregi!', 'ये ग़लती बहुत महँगी पड़ेगी!'],
+    ['Zara jashn dekhiye! Kya khushi hai!', 'ज़रा जश्न देखिए! क्या ख़ुशी है!'],
   ),
   beaten: ur(
     [
@@ -428,6 +678,7 @@ const UR = {
     ],
     ['Oho! Baal baal bache!', 'ओहो! बाल बाल बचे!'],
     ['Ghumaya, magar kuch nahi laga!', 'घुमाया, मगर कुछ नहीं लगा!'],
+    ['Uff! Kitne qareeb se nikli!', 'उफ़! कितने क़रीब से निकली!'],
   ),
   edge: ur(['Kinara laga...', 'किनारा लगा...']),
   dropped: ur([
