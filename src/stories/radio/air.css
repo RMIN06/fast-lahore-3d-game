@@ -1,0 +1,189 @@
+/* Campus radio: words over the studio. Colours and letters of the campus signs. */
+.air {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  zoom: var(--ui, 1);
+}
+/* In the chair there is no campus clock, no compass and no aim. */
+:root:has(.air) :is(.hud-clock, .crosshair, .interact-prompt, .controls-hint) {
+  display: none;
+}
+/* Above the red lamp, where the compass was. */
+:root:has(.air) .goal-line {
+  top: 14px;
+}
+.air p,
+.air ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.air button {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 2px solid #ffcf5666;
+  border-radius: 12px;
+  background: #0c1130ea;
+  color: #fff6e4;
+  text-align: left;
+  cursor: pointer;
+}
+.air button:hover {
+  border-color: #ffcf56;
+  background: #1b2352;
+}
+.air kbd {
+  flex: none;
+  min-width: 28px;
+  padding: 3px 7px;
+  border-radius: 7px;
+  background: #ffcf56;
+  color: #1b1430;
+  font: 700 18px/1.2 var(--sign);
+  text-align: center;
+}
+.air__flash {
+  position: absolute;
+  top: 38%;
+  left: 25%;
+  padding: 7px 20px;
+  border-radius: 999px;
+  background: #0c1130e0;
+  color: #fff6e4;
+  font: 700 27px/1.2 var(--sign);
+  transform: translateX(-50%);
+  animation: air-pop 0.3s;
+}
+.air__flash.is-good {
+  background: #1f8a4c;
+}
+.air__flash.is-bad {
+  background: #c23a22;
+}
+.air__calls {
+  position: absolute;
+  bottom: 25%;
+  left: 50%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  width: min(900px, 94%);
+  transform: translateX(-50%);
+}
+.air__calls button {
+  position: relative;
+  height: 100%;
+  padding: 13px 14px 26px;
+}
+.air__calls strong {
+  display: block;
+  font: 700 21px/1.15 var(--sign);
+}
+.air__calls small {
+  display: block;
+  margin-top: 3px;
+  color: #cfd3ea;
+  font-size: 15px;
+}
+.air__calls em {
+  position: absolute;
+  right: 12px;
+  bottom: 7px;
+  color: #ffcf56;
+  font: 600 13px/1 var(--sign);
+}
+.air__talk {
+  position: absolute;
+  bottom: 22.5%;
+  left: 50%;
+  width: min(820px, 92%);
+  transform: translateX(-50%);
+}
+.air__talk p {
+  padding: 6px 18px 8px;
+  border-radius: 14px;
+  background: #0c1130dd;
+  color: #fff;
+  font-size: 20px;
+  line-height: 1.28;
+  text-align: center;
+}
+.air__talk p strong {
+  margin-right: 10px;
+  color: #ffcf56;
+  font: 700 18px/1.2 var(--sign);
+}
+.air__talk[data-you] p {
+  background: #1d5f45ee;
+}
+.air__rest {
+  opacity: 0;
+}
+.air__talk ol {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 10px;
+  margin-top: 6px;
+}
+.air__talk ol::after {
+  content: '';
+  grid-column: 1 / -1;
+  height: 5px;
+  border-radius: 3px;
+  background: #ffcf56;
+  transform: scaleX(var(--left));
+}
+.air__talk button {
+  height: 100%;
+  padding: 5px 11px;
+  font-size: 18px;
+  animation: air-rise 0.28s;
+}
+.air__talk button[aria-pressed='true'] {
+  border-color: #58e0b5;
+  background: #1d5f45;
+}
+.air__talk button[data-off='true'] {
+  opacity: 0.45;
+}
+.air__cue {
+  position: absolute;
+  right: 26px;
+  bottom: 30%;
+  padding: 12px 20px;
+  border-radius: 16px;
+  background: #e4572e;
+  color: #fff;
+  font: 700 34px/1.1 var(--sign);
+  animation: air-pulse 0.3s infinite alternate;
+}
+.air__cue kbd {
+  font-size: 32px;
+}
+@keyframes air-pop {
+  from {
+    scale: 0.7;
+    opacity: 0;
+  }
+}
+@keyframes air-rise {
+  from {
+    translate: 0 14px;
+    opacity: 0;
+  }
+}
+@keyframes air-pulse {
+  to {
+    scale: 1.08;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .air * {
+    animation: none !important;
+  }
+}

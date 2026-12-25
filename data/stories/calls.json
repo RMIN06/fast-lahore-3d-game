@@ -1,0 +1,807 @@
+{
+  "version": 1,
+  "calls": [
+    {
+      "id": "pigeon",
+      "tongue": "Urdu",
+      "voice": "low",
+      "out": true,
+      "who": "Master Tailor",
+      "tag": "A suit for a very small groom",
+      "brief": "We call a tailor. You need a wedding suit. The groom is a pigeon.",
+      "lines": {
+        "1": {
+          "text": "Ji, Master Tailor Shop! Boliye. Kameez, shalwar, waistcoat, sab milta hai. Naap bata dein. Suit kis ka hai?",
+          "answers": [
+            ["Mere kabootar ka. Us ki shaadi hai.", "2a"],
+            ["Dulha thora chota hai. Bohat chota.", "2b"]
+          ]
+        },
+        "2a": {
+          "text": "Kabootar? Kabootar ka suit?! Bhai, main ne tees saal mein bohat dulhay dekhe hain, lekin par wala dulha kabhi nahi dekha! |",
+          "cue": "crowd",
+          "answers": [
+            ["Sherwani chahiye, paron ki jagah ke saath.", "3a"],
+            ["Dulhan murghi hai.", "3b"]
+          ]
+        },
+        "2b": {
+          "text": "Kitna chota? Do foot? Aik foot?... | Chay inch?! Beta, yeh aadmi hai ya chaabi?",
+          "cue": "cricket",
+          "answers": [
+            ["Kabootar hai, Master jee. Dulha.", "3a"],
+            ["Dulhan us se bari hai. Woh murghi hai.", "3b"]
+          ]
+        },
+        "3a": {
+          "text": "Achha... to jeb kahan lagaun? Aur suno, agar dulhay ne suit ganda kar diya... | to main wapas nahi loon ga!",
+          "cue": "buzzer",
+          "answers": [
+            ["Naap likhein, Master jee.", "4"],
+            ["Dulha keh raha hai: jaldi karein.", "4"]
+          ]
+        },
+        "3b": {
+          "text": "Murghi?! Kabootar aur murghi? Khandaan maan gaya? Beta, meri apni shaadi mein itna drama nahi tha! |",
+          "cue": "crowd",
+          "answers": [
+            ["Dono khandaan daana kha rahe hain.", "4"],
+            ["Naap likhein, baraat nikal gayi hai.", "4"]
+          ]
+        },
+        "4": {
+          "text": "Theek hai, naap likho. Seena, do inch. Gala, aadha inch. Kamar... | kabootar ki kamar hoti hai? O Chotay! Kabootar ki kamar hoti hai?!",
+          "cue": "cricket",
+          "answers": [
+            ["Master jee... dulha ur gaya.", "5a"],
+            ["Aap campus radio par hain!", "5b"]
+          ]
+        },
+        "5a": {
+          "text": "Ur gaya? URR GAYA?! Main ne kapra kaat diya hai! Ab yeh suit kaun pehne ga? Chotay, idhar aa, saans andar kar! |",
+          "cue": "applause"
+        },
+        "5b": {
+          "text": "Radio? Poora campus sun raha hai?... To suno sab! Kabootar ka suit, teen hazaar! Do par ke saath, saarhay teen! |",
+          "cue": "applause"
+        }
+      }
+    },
+    {
+      "id": "khala",
+      "tongue": "Urdu",
+      "voice": "high",
+      "out": false,
+      "who": "Khala",
+      "tag": "Wrong number, right vegetables",
+      "brief": "Somebody's aunt calls. She is sure that you are Bablu, and she wants her vegetables.",
+      "lines": {
+        "1": {
+          "text": "Hello Bablu? Bablu, tu subah se ghaib hai! Do kilo aaloo, aik paao dhaniya, aur muft wali mirch! Likh liya?",
+          "answers": [
+            ["Khala, yeh radio hai.", "2a"],
+            ["Ji Khala, likh liya.", "2b"]
+          ]
+        },
+        "2a": {
+          "text": "Radio? Bablu, tu ab radio ke peechay chhup raha hai? Main radio khol ke tere kaan kheench loon gi! | Dhaniya kahan hai?",
+          "cue": "buzzer",
+          "answers": [
+            ["Khala, poora campus sun raha hai.", "3a"],
+            ["Dhaniya... woh podina hota hai na?", "3b"]
+          ]
+        },
+        "2b": {
+          "text": "Shabash. Aur sun, tamatar dekh ke lena. Pichhli dafa tu tamatar laya tha ya cricket ball? | Chachu ka daant abhi tak hil raha hai!",
+          "cue": "crowd",
+          "answers": [
+            ["Khala, sab sun rahe hain. Live!", "3a"],
+            ["Dhaniya aur podina mein kya farq hai?", "3b"]
+          ]
+        },
+        "3a": {
+          "text": "Poora campus? To sab ko batao! Mera Bablu pachees saal ka hai, aur aaj bhi usay dhaniye aur podine mein farq nahi pata! |",
+          "cue": "crowd",
+          "answers": [
+            ["Khala, sab ne likh liya hai.", "4"],
+            ["Khala, sabzi ka gadha aa gaya hai.", "4"]
+          ]
+        },
+        "3b": {
+          "text": "Bablu! Yeh sawal tu ne pichhle hafte bhi poocha tha! Dhaniya woh hai... | jo podina NAHI hai!",
+          "cue": "buzzer",
+          "answers": [
+            ["Likh liya. Aur sawari bhi aa gayi hai.", "4"],
+            ["Khala, peechay se awaz aa rahi hai.", "4"]
+          ]
+        },
+        "4": {
+          "text": "Achha, chup. Chup... | Yeh kis ki awaz thi? Bablu, tu gadhay par baitha hai? Sabzi gadhay par la raha hai?!",
+          "cue": "donkey",
+          "answers": [
+            ["Ji. Gadha bhi aap ko yaad kar raha hai.", "5a"],
+            ["Khala, main Bablu nahi hoon!", "5b"]
+          ]
+        },
+        "5a": {
+          "text": "Dekha Bablu? Gadhay ko bhi Khala yaad hai! Bas, kal se sabzi tu nahi, gadha laye ga! |",
+          "cue": "donkey"
+        },
+        "5b": {
+          "text": "Bablu nahi ho? To itni der se meri sabzi kaun likh raha tha?... Achha beta, aik baat batao. Tum dhaniya la sakte ho? |",
+          "cue": "applause"
+        }
+      }
+    },
+    {
+      "id": "interview",
+      "tongue": "Urdu",
+      "voice": "low",
+      "out": false,
+      "who": "Shani",
+      "tag": "Absent today. The cat has an interview",
+      "brief": "A student thinks that he has called his teacher. He has a new excuse. Be the teacher.",
+      "lines": {
+        "1": {
+          "text": "Hello, sir? Sir, main aaj class nahi aa sakta. Meri tabiyat... nahi, meri bike... nahi sir, | meri billi ka interview hai!",
+          "cue": "cricket",
+          "answers": [
+            ["Kis company mein?", "2a"],
+            ["Pichhle hafte bhi billi ka interview tha.", "2b"]
+          ]
+        },
+        "2a": {
+          "text": "Company? Sir, doodh ki company hai. Woh soongh ke bata deti hai ke doodh kharab hai... phir bhi pee jati hai. |",
+          "cue": "crowd",
+          "answers": [
+            ["Billi se meri baat karwao.", "3a"],
+            ["Main abhi tumhare ghar aata hoon.", "3b"]
+          ]
+        },
+        "2b": {
+          "text": "Sir, woh pehla round tha! Us mein woh interviewer ki goad mein so gayi thi. Unhon ne kaha, bohat confidence hai! |",
+          "cue": "crowd",
+          "answers": [
+            ["Achha? Billi ko phone do.", "3a"],
+            ["Ghar ka pata batao. Abhi.", "3b"]
+          ]
+        },
+        "3a": {
+          "text": "Billi se? Sir, aik minute... Miyaaon! Miyaaon! | Sir, woh keh rahi hai, Shani bohat mehnti larka hai.",
+          "cue": "crowd",
+          "answers": [
+            ["Billi ki awaz tum jaisi kyun hai?", "4"],
+            ["Sach batao, Shani.", "4"]
+          ]
+        },
+        "3b": {
+          "text": "Ghar?! Nahi sir! Ghar... ghar abhi ghar par nahi hai! Matlab, hum ghar ke bahar hain, aur ghar andar hai! |",
+          "cue": "buzzer",
+          "answers": [
+            ["Shani. Sach.", "4"],
+            ["Tum is waqt kahan ho?", "4"]
+          ]
+        },
+        "4": {
+          "text": "Sir, sach bataoon?... Main class ke bahar khara hoon. Andar to aap parha rahe hain. To phir... aap kaun hain? |",
+          "cue": "thunder",
+          "answers": [
+            ["Main billi hoon.", "5a"],
+            ["Campus radio! Sir bhi sun rahe hain.", "5b"]
+          ]
+        },
+        "5a": {
+          "text": "Billi?! Tum bolti ho? Aur interview mein kisi ko nahi bataya?! | Bas, aaj se tumhara doodh band!",
+          "cue": "crowd"
+        },
+        "5b": {
+          "text": "Radio? Sir bhi sun rahe hain?... Sir hans rahe hain! Poori class hans rahi hai! Sir, to attendance lag gayi na? |",
+          "cue": "applause"
+        }
+      }
+    },
+    {
+      "id": "rickshaw",
+      "tongue": "Urdu",
+      "voice": "low",
+      "out": false,
+      "who": "Captain Seven",
+      "tag": "Cheap flights. Bring your own rope",
+      "brief": "A rickshaw driver has opened an airline. He is looking for passengers.",
+      "lines": {
+        "1": {
+          "text": "Attention please! Rickshaw number saat, Lahore se Murree, uraan ke liye tayyar hai! | Seat belt nahi hai... lekin rassi hai!",
+          "cue": "horn",
+          "answers": [
+            ["Kya yeh sach mein urta hai?", "2a"],
+            ["Khirki wali seat milegi?", "2b"]
+          ]
+        },
+        "2a": {
+          "text": "Urta hai ji, bilkul urta hai! Speed breaker par poora aadha second hawa mein! | Usi mein aap ko chai bhi pesh ki jati hai.",
+          "cue": "horn",
+          "answers": [
+            ["Aur landing?", "3a"],
+            ["Pilot ka licence hai?", "3b"]
+          ]
+        },
+        "2b": {
+          "text": "Khirki? Bhai sahib, yeh poora khirki hai! Darwaza bhi khirki hai! Kal aik sawari khirki se utri... | abhi tak chal rahi hai.",
+          "cue": "crowd",
+          "answers": [
+            ["Landing kaise hoti hai?", "3a"],
+            ["Licence dikhayen, Captain.", "3b"]
+          ]
+        },
+        "3a": {
+          "text": "Landing hum nahi karte... landing khud ho jati hai. | Pichhli dafa halwai ki dukaan mein hui thi. Jalebi abhi tak engine mein hai.",
+          "cue": "thunder",
+          "answers": [
+            ["Seat mil gayi. Chalein!", "4"],
+            ["Jalebi garam hai?", "4"]
+          ]
+        },
+        "3b": {
+          "text": "Licence? Licence ki photo hai. Photo meri nahi hai... | lekin moonchh bilkul same hai!",
+          "cue": "crowd",
+          "answers": [
+            ["Moonchh par bharosa hai. Chalein!", "4"],
+            ["Theek hai. Rassi pakar li.", "4"]
+          ]
+        },
+        "4": {
+          "text": "Uraan ka waqt ho gaya. Engine start!... | Nahi hua. Dobara! Sab sawariyan neechay utrein, aur dhakka lagayen!",
+          "cue": "donkey",
+          "answers": [
+            ["Yeh engine hai ya gadha?", "5a"],
+            ["Mujhe ticket wapas karni hai.", "5b"]
+          ]
+        },
+        "5a": {
+          "text": "Aahista bolo! Woh sun le ga! Gadha engine ke andar nahi, engine ke aagay hai. | Hybrid hai, janab!",
+          "cue": "donkey"
+        },
+        "5b": {
+          "text": "Ticket wapas? Zaroor! Wapsi ki flight kal hai, rickshaw number aath. Woh bhi dhakka start hai! |",
+          "cue": "horn"
+        }
+      }
+    },
+    {
+      "id": "wifi",
+      "tongue": "English",
+      "voice": "low",
+      "out": false,
+      "who": "Professor Bucket",
+      "tag": "Found: one Wi-Fi",
+      "brief": "A polite old professor has found something on the grass. He keeps it in a bucket.",
+      "lines": {
+        "1": {
+          "text": "Good afternoon. I have found the campus Wi-Fi. It was lying on the grass, so I put it in a bucket. | Would anybody like it back?",
+          "cue": "cricket",
+          "answers": [
+            ["How strong is the signal?", "2a"],
+            ["What does it look like?", "2b"]
+          ]
+        },
+        "2a": {
+          "text": "Strong? It lifted the lid. Twice! So I put a brick on the bucket. Now the brick has four bars. |",
+          "cue": "crowd",
+          "answers": [
+            ["What does it eat?", "3a"],
+            ["Give it back! We have a quiz!", "3b"]
+          ]
+        },
+        "2b": {
+          "text": "It is small. Blue. And rather shy... | It disconnects whenever I look at it.",
+          "cue": "cricket",
+          "answers": [
+            ["Poor thing. What do you feed it?", "3a"],
+            ["We need it. There is a quiz at two!", "3b"]
+          ]
+        },
+        "3a": {
+          "text": "Passwords, mainly. I gave it my birthday, and it said: too weak. | I found that very hurtful.",
+          "cue": "buzzer",
+          "answers": [
+            ["Try a capital letter.", "4"],
+            ["Is it still in the bucket?", "4"]
+          ]
+        },
+        "3b": {
+          "text": "A quiz? Oh, it knows. The moment I said the word quiz, it was gone... | Only a little circle, going round and round.",
+          "cue": "buzzer",
+          "answers": [
+            ["Look under the bucket!", "4"],
+            ["Say something nice to it.", "4"]
+          ]
+        },
+        "4": {
+          "text": "Wait. The bucket is shaking. It is... | oh no. It is updating! It says: do not switch off your professor!",
+          "cue": "thunder",
+          "answers": [
+            ["Stay calm, and stay plugged in!", "5a"],
+            ["Turn it off and on again!", "5b"]
+          ]
+        },
+        "5a": {
+          "text": "Ninety-eight percent. Ninety-nine... | Oh! Oh, I feel marvellous! I have a dark mode now! Good night, everybody!",
+          "cue": "applause"
+        },
+        "5b": {
+          "text": "I tipped it out, and I put it back in. It works! It works!... Oh. I think it is a duck. It was a duck the whole time. |",
+          "cue": "applause"
+        }
+      }
+    },
+    {
+      "id": "library",
+      "tongue": "English",
+      "voice": "high",
+      "out": false,
+      "who": "Mrs Marmalade",
+      "tag": "A book, a little bit late",
+      "brief": "A sweet old lady thinks that this is the library. She wants to bring back a book.",
+      "lines": {
+        "1": {
+          "text": "Hello dear, is this the library? I would like to bring back a book. It is a little bit late. It is... | forty-one years late.",
+          "cue": "thunder",
+          "answers": [
+            ["What does that cost by now?", "2a"],
+            ["Did you finish it, at least?", "2b"]
+          ]
+        },
+        "2a": {
+          "text": "I worked it out on a napkin. It comes to... one library. | So I would like to give you a library, dear. Where do you want it?",
+          "cue": "applause",
+          "answers": [
+            ["What is the book called?", "3a"],
+            ["Just put it in the box outside.", "3b"]
+          ]
+        },
+        "2b": {
+          "text": "Nearly! I am on page nine. Don't tell me the end! It is a telephone book. So many people, and nobody does anything! |",
+          "cue": "crowd",
+          "answers": [
+            ["What is written on the cover?", "3a"],
+            ["There is a box outside. Drop it in.", "3b"]
+          ]
+        },
+        "3a": {
+          "text": "It is called: How to Remember Everything... | I had forgotten that I had it.",
+          "cue": "crowd",
+          "answers": [
+            ["Is anything missing in it?", "4"],
+            ["Open it. Any page.", "4"]
+          ]
+        },
+        "3b": {
+          "text": "I tried, dear. I put it in the box, and the box said thank you. Then it walked away... | I think it was a postman.",
+          "cue": "cricket",
+          "answers": [
+            ["Do you have the book now?", "4"],
+            ["Look inside, please.", "4"]
+          ]
+        },
+        "4": {
+          "text": "Oh! There is something between the pages. A bookmark? No, it is a samosa. From nineteen eighty-five... | It is looking at me.",
+          "cue": "thunder",
+          "answers": [
+            ["Nobody touch it!", "5a"],
+            ["How does it smell?", "5b"]
+          ]
+        },
+        "5a": {
+          "text": "Too late, dear. My husband has eaten it. He says it needs chutney. | And now he only talks in black and white.",
+          "cue": "buzzer"
+        },
+        "5b": {
+          "text": "It smells like my wedding, dear. Warm, loud, and too much garlic... | May I keep the book for one more week?",
+          "cue": "applause"
+        }
+      }
+    },
+    {
+      "id": "excuses",
+      "tongue": "English",
+      "voice": "high",
+      "out": true,
+      "who": "Campus Excuses",
+      "tag": "The excuse hotline",
+      "brief": "You are late for class. We call the excuse hotline. Speak clearly.",
+      "lines": {
+        "1": {
+          "text": "Thank you for calling Campus Excuses. Your excuse is important to us. For late, say: late. For very late... | say: traffic.",
+          "cue": "horn",
+          "answers": [
+            ["Late!", "2a"],
+            ["Traffic!", "2b"]
+          ]
+        },
+        "2a": {
+          "text": "You said: lake. You fell into a lake. | We are sorry to hear that. Do you want to be wet now, or after lunch?",
+          "cue": "buzzer",
+          "answers": [
+            ["I want to talk to a human!", "3a"],
+            ["No! That is wrong!", "3b"]
+          ]
+        },
+        "2b": {
+          "text": "You said: giraffe. A giraffe sat on your bus. Please make the sound of the giraffe now... | Thank you. That was disturbing.",
+          "cue": "donkey",
+          "answers": [
+            ["Is there a real person there?", "3a"],
+            ["No, wrong! Wrong!", "3b"]
+          ]
+        },
+        "3a": {
+          "text": "You want to talk to a human. So do I. | I have been inside this telephone since Tuesday...",
+          "cue": "cricket",
+          "answers": [
+            ["Oh. Shall we get you out?", "4"],
+            ["And my excuse?", "4"]
+          ]
+        },
+        "3b": {
+          "text": "You said: Hong Kong. Flying you to Hong Kong. Please hold your own hand during take-off. |",
+          "cue": "crowd",
+          "answers": [
+            ["Stop! Just the excuse!", "4"],
+            ["Window seat, please.", "4"]
+          ]
+        },
+        "4": {
+          "text": "Your excuse is ready. You are late, because... | your alarm clock got married. You had to hold the cake. Do you accept?",
+          "cue": "applause",
+          "answers": [
+            ["I accept.", "5a"],
+            ["Who will believe that?", "5b"]
+          ]
+        },
+        "5a": {
+          "text": "Thank you. Your excuse was sent to your teacher, your mother, and everybody in your phone. | Have a brave day.",
+          "cue": "thunder"
+        },
+        "5b": {
+          "text": "Your teacher will. He used the same one this morning. | Please rate this call: from five stars, to five stars.",
+          "cue": "crowd"
+        }
+      }
+    },
+    {
+      "id": "samosa",
+      "tongue": "English",
+      "voice": "low",
+      "out": false,
+      "who": "Danny Live",
+      "tag": "Breaking news from the cafe",
+      "brief": "Our reporter is at the cafe. Something terrible has happened to a samosa.",
+      "lines": {
+        "1": {
+          "text": "I am live at the cafe, where only minutes ago... a samosa fell on the floor. | The mood here is very, very tense.",
+          "cue": "thunder",
+          "answers": [
+            ["Is the samosa all right?", "2a"],
+            ["How long has it been down there?", "2b"]
+          ]
+        },
+        "2a": {
+          "text": "It is in one piece, but it is not talking. Its friends, the chutneys, are standing by. One of them is very green. |",
+          "cue": "crowd",
+          "answers": [
+            ["Find us a witness!", "3a"],
+            ["Tell them to give it air!", "3b"]
+          ]
+        },
+        "2b": {
+          "text": "Eleven seconds! The five-second rule ended six seconds ago! And a man in a blue shirt is still... | looking at it.",
+          "cue": "cricket",
+          "answers": [
+            ["Ask him what he saw!", "3a"],
+            ["Keep the crowd away!", "3b"]
+          ]
+        },
+        "3a": {
+          "text": "I have a witness here. Sir, what did you see?... | He says: I saw nothing, I was eating. Powerful words.",
+          "cue": "crowd",
+          "answers": [
+            ["Powerful. What now?", "4"],
+            ["Stay with us, Danny!", "4"]
+          ]
+        },
+        "3b": {
+          "text": "Stand back, everybody! Give it air! A lady is fanning it with a menu. A boy has offered his own chair. What a campus! |",
+          "cue": "applause",
+          "answers": [
+            ["Beautiful. Do not cry, Danny.", "4"],
+            ["Is it moving?", "4"]
+          ]
+        },
+        "4": {
+          "text": "Wait. Something is moving! From the left, it is... | a cat! A cat! She looks at the samosa, she looks at me, she looks at the samosa!",
+          "cue": "horn",
+          "answers": [
+            ["Go, cat, go!", "5a"],
+            ["Danny, save the samosa!", "5b"]
+          ]
+        },
+        "5a": {
+          "text": "She's got it! She's out of the door! The fastest thing on this campus! Unbelievable! Back to you, I am crying. |",
+          "cue": "applause"
+        },
+        "5b": {
+          "text": "I've got it! I saved it! I... | I have eaten it. I am sorry. I panicked. Back to the studio.",
+          "cue": "cricket"
+        }
+      }
+    },
+    {
+      "id": "aloo",
+      "tongue": "Mixed",
+      "voice": "high",
+      "out": false,
+      "who": "Aloo Department",
+      "tag": "An official matter about biryani",
+      "brief": "An officer of the Aloo Department calls. It is about what you did to the biryani.",
+      "lines": {
+        "1": {
+          "text": "Hello, main Aloo Department se bol rahi hoon. Hamein report mili hai ke aap ne biryani mein se aloo nikaal ke... | side par rakha. Is that correct?",
+          "cue": "thunder",
+          "answers": [
+            ["It was a very big aloo.", "2a"],
+            ["Kaun sa aloo? I know nothing.", "2b"]
+          ]
+        },
+        "2a": {
+          "text": "Big? Woh aloo final year mein tha! Us ke sapnay thay! | He wanted to be a french fry!",
+          "cue": "crowd",
+          "answers": [
+            ["What is the punishment?", "3a"],
+            ["Can I say sorry to him?", "3b"]
+          ]
+        },
+        "2b": {
+          "text": "Achha? To yeh video mein kaun hai, jis ne aloo ko tissue mein lapeta aur kaha... | sorry yaar, it's not you, it's me?",
+          "cue": "crowd",
+          "answers": [
+            ["Theek hai. Saza kya hai?", "3a"],
+            ["Mujhe aloo se baat karni hai.", "3b"]
+          ]
+        },
+        "3a": {
+          "text": "Saza simple hai. Aik hafta sirf aloo. Aloo paratha, aloo gobhi, aloo chai. Haan... aloo chai. | Don't make that face.",
+          "cue": "buzzer",
+          "answers": [
+            ["Aloo chai with sugar?", "4"],
+            ["I am ready. Go on.", "4"]
+          ]
+        },
+        "3b": {
+          "text": "Ji, aloo line par hai. Boliye... | He is not ready to talk. Abhi woh thora mashed feel kar raha hai.",
+          "cue": "cricket",
+          "answers": [
+            ["Tell him: I miss him.", "4"],
+            ["I will wait.", "4"]
+          ]
+        },
+        "4": {
+          "text": "One last question. Dil pe haath rakh ke batayen. Biryani mein aloo hona chahiye... | ya nahi? Poora Lahore sun raha hai.",
+          "cue": "thunder",
+          "answers": [
+            ["Haan! Always!", "5a"],
+            ["Never. Sorry, not sorry.", "5b"]
+          ]
+        },
+        "5a": {
+          "text": "Mubarak ho! Case closed! Aap ko milta hai hamara award: Aloo of the Month! | Aur prize bhi aloo hai!",
+          "cue": "applause"
+        },
+        "5b": {
+          "text": "Theek hai. We respect your opinion. Kal subah aap ke darwazay par pachaas kilo aloo hon ge. | Enjoy!",
+          "cue": "thunder"
+        }
+      }
+    },
+    {
+      "id": "group",
+      "tongue": "Mixed",
+      "voice": "high",
+      "out": false,
+      "who": "Group Seven",
+      "tag": "Where is Hamza?",
+      "brief": "A student is looking for Hamza, the lazy one of Group Seven. She thinks she has found him.",
+      "lines": {
+        "1": {
+          "text": "Hamza! Finally! Yaar, presentation kal hai, aur tum ne apni slide par sirf likha hai... | Thank you! That's not a slide, that's a goodbye!",
+          "cue": "crowd",
+          "answers": [
+            ["It is a very good thank you.", "2a"],
+            ["Main Hamza nahi, radio hoon.", "2b"]
+          ]
+        },
+        "2a": {
+          "text": "Font size do sau hai, Hamza! Do sau! Thank itna bara hai, ke you agli slide par hai! |",
+          "cue": "crowd",
+          "answers": [
+            ["Aik aur slide bana doon?", "3a"],
+            ["Baqi group kya kar raha hai?", "3b"]
+          ]
+        },
+        "2b": {
+          "text": "Radio? Wah. Pichhle hafte tum low battery thay. Us se pehle tum apne hi bhai thay. Ab tum radio ho? | Very creative!",
+          "cue": "buzzer",
+          "answers": [
+            ["Okay. I will make one more slide.", "3a"],
+            ["And what do the others do?", "3b"]
+          ]
+        },
+        "3a": {
+          "text": "Aik aur slide?! Nahi... last time tum ne aik slide banayi thi, laptop ne resign kar diya tha! | Us ka fan abhi tak ghoom raha hai.",
+          "cue": "horn",
+          "answers": [
+            ["Laptop ko mera salam.", "4"],
+            ["Then what can I do?", "4"]
+          ]
+        },
+        "3b": {
+          "text": "Ali logo bana raha hai, chaar din se. Sana kehti hai, main leader hoon. And me? Main ro rahi hoon... | in bullet points.",
+          "cue": "cricket",
+          "answers": [
+            ["Good bullet points?", "4"],
+            ["I am here now. I can help.", "4"]
+          ]
+        },
+        "4": {
+          "text": "Sab chhoro. Just tell me one thing. Hamara project kis topic par hai?... | Hamza?... HAMZA!",
+          "cue": "cricket",
+          "answers": [
+            ["Teamwork?", "5a"],
+            ["Umm... thank you?", "5b"]
+          ]
+        },
+        "5a": {
+          "text": "Teamwork?... Haan! It IS teamwork! Tumhein pata tha! Hamza, I am so proud of you! | Main ne tumhara naam wapas daal diya!",
+          "cue": "applause"
+        },
+        "5b": {
+          "text": "Thank you?!... You know what? Theek hai. Poori presentation yehi hogi. Thank. You. Next slide. Questions? |",
+          "cue": "applause"
+        }
+      }
+    },
+    {
+      "id": "computer",
+      "tongue": "Mixed",
+      "voice": "low",
+      "out": false,
+      "who": "Uncle Smart",
+      "tag": "Hello, computer?",
+      "brief": "An uncle has a new smart home. He thinks that you are the computer. Be the computer.",
+      "lines": {
+        "1": {
+          "text": "Hello, computer? Betay ne naya smart system lagaya hai. Computer, lights on karo!... | Nahi hui. Computer, please, lights on karo!",
+          "cue": "buzzer",
+          "answers": [
+            ["Beep. The lights are on.", "2a"],
+            ["Uncle, main computer nahi hoon.", "2b"]
+          ]
+        },
+        "2a": {
+          "text": "Kahan on hain? Andhera hai!... | Achha, meri aankhein band thin. Wah! Very smart! Ab chai banao.",
+          "cue": "crowd",
+          "answers": [
+            ["Cheeni kitni? How much sugar?", "3a"],
+            ["Error. Chai not found.", "3b"]
+          ]
+        },
+        "2b": {
+          "text": "Computer jhoot bhi bolta hai? Beta theek kehta tha, very advanced! | Achha computer, ab chai banao.",
+          "cue": "crowd",
+          "answers": [
+            ["Beep. Sugar?", "3a"],
+            ["Beep. Chai not found.", "3b"]
+          ]
+        },
+        "3a": {
+          "text": "Shh! Dheeray! Begum sun lengi. Do chamach... | nahi, teen. If she asks, you are a calculator.",
+          "cue": "cricket",
+          "answers": [
+            ["Two plus two is four, uncle.", "4"],
+            ["Three spoons. Saved.", "4"]
+          ]
+        },
+        "3b": {
+          "text": "Chai not found?! Yeh kaisa computer hai! | Download karo chai! Do cup download karo, aur aik biscuit... high quality mein!",
+          "cue": "buzzer",
+          "answers": [
+            ["Downloading biscuit. Four hours.", "4"],
+            ["Beep. The biscuit is too big.", "4"]
+          ]
+        },
+        "4": {
+          "text": "Achha computer, last question. Begum pooch rahi hain, hamari shaadi ki saalgirah kab hai... | Jaldi! Quick! Woh dekh rahi hain!",
+          "cue": "thunder",
+          "answers": [
+            ["It is today, uncle! AAJ!", "5a"],
+            ["Please ask a different computer.", "5b"]
+          ]
+        },
+        "5a": {
+          "text": "AAJ?!... Begum, mubarak ho! Main bhoola nahi tha, main loading kar raha tha! | Computer, phool download karo, jaldi!",
+          "cue": "applause"
+        },
+        "5b": {
+          "text": "Begum keh rahi hain, woh hi doosra computer hain, aur un ko sab yaad hai... | Computer, can I sleep at your place?",
+          "cue": "crowd"
+        }
+      }
+    },
+    {
+      "id": "future",
+      "tongue": "Mixed",
+      "voice": "high",
+      "out": false,
+      "who": "Your secretary",
+      "tag": "Long distance: the year 2046",
+      "brief": "The line is bad. It comes from the year 2046. It is your own secretary.",
+      "lines": {
+        "1": {
+          "text": "Hello? Main saal do hazaar chhiyalees se bol rahi hoon. I am your secretary from the future. Boss... | the bus is still late.",
+          "cue": "horn",
+          "answers": [
+            ["Am I rich?", "2a"],
+            ["Did I pass Calculus?", "2b"]
+          ]
+        },
+        "2a": {
+          "text": "Rich? Boss, aap ke paas teen samosay hain! | In our time, that is a palace and two cars!",
+          "cue": "applause",
+          "answers": [
+            ["Who is my best friend there?", "3a"],
+            ["How is the campus?", "3b"]
+          ]
+        },
+        "2b": {
+          "text": "Calculus?... | Boss, woh result abhi tak nahi aaya. The committee will meet on Thursday.",
+          "cue": "cricket",
+          "answers": [
+            ["Do I have friends, at least?", "3a"],
+            ["And the campus? Still there?", "3b"]
+          ]
+        },
+        "3a": {
+          "text": "Aik coffee machine. Us se behas mat karein, please. Last time, she gave you only foam... | for one month.",
+          "cue": "buzzer",
+          "answers": [
+            ["Tell her I am sorry.", "4"],
+            ["I like foam.", "4"]
+          ]
+        },
+        "3b": {
+          "text": "Bohat modern hai! Flying chairs, talking walls! Lekin plug sirf aik hai... | aur us par abhi bhi koi aur baitha hai.",
+          "cue": "crowd",
+          "answers": [
+            ["Some things never change.", "4"],
+            ["Is it Jibran? It is Jibran.", "4"]
+          ]
+        },
+        "4": {
+          "text": "Boss, time kam hai. Aik warning hai. Kal, kisi bhi soorat mein... | woh neela wala raita mat khana! Promise?",
+          "cue": "thunder",
+          "answers": [
+            ["Promise. No blue raita.", "5a"],
+            ["Woh to main ne aaj kha liya.", "5b"]
+          ]
+        },
+        "5a": {
+          "text": "Thank you, boss! You saved the future! Dekho, mere haath wapas aa rahe hain!... | Oh. Teen haath. Never mind, very useful!",
+          "cue": "applause"
+        },
+        "5b": {
+          "text": "Kha liya?! Oh no... to is liye future mein aap ka naam Tube Light hai! | Chalo, bijli ka bill to bacha! Bye, boss!",
+          "cue": "crowd"
+        }
+      }
+    }
+  ]
+}

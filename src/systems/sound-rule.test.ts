@@ -33,6 +33,11 @@ const ALLOWED: Record<string, RegExp> = {
     /^tea-(pour|boil|flame|fry|bottle|coins|till)$|^(sip|blow)$/,
   'clicks and knocks':
     /^ui-(click|toggle|confirm|back|error)$|^phone-(open|close|message|tap|sizzle|miss|buzz)$|^talk-(open|next|close)$|^(notice|your-turn|go-tick)$/,
+  "the heart in one's ears": /^fx-heart-beat$/,
+  'campus radio: seven silly buttons, a telephone, a lamp, throats':
+    /^fx-radio-(buzzer|crowd|donkey|horn|thunder|applause|cricket|giggle|gasp|ring|pickup|hangup|lamp|flip|button|howl|tape|low|high|line)$/,
+  'society week: paper, wind, water, a frog, a hall of people, and the duff':
+    /^fx-societyweek-(crease|sheet|throw|wind|land|tape|fry|dum|tak|wah|mutter|word|ball|bonk|shoe|blow|inhale|water|frog|plop|splash|bump|gurgle|whistle)$/,
   'the duff':
     /^duff-win$|^(well-done|too-bad|checkpoint|go-start)$|^rhythm-(courtyard|long-way|lamps-on|at-the-gate)$/,
 };
@@ -130,7 +135,7 @@ describe('nothing in the game plays or offers music', () => {
       /\.(mp3|ogg|oga|opus|wav|m4a|aac|flac|mid|midi|webm|mp4)$/i,
     );
     for (const f of recordings)
-      expect(f).toMatch(/^public\/audio\/(footsteps|voices)/);
+      expect(f).toMatch(/^public\/audio\/(footsteps|voices|radio)/);
   });
 });
 
