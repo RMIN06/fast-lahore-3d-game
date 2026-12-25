@@ -1,7 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import type { StoryHud } from '../../minigames/types';
 import { useMiniGameStore } from '../../state/minigame-store';
 import './story.css';
+
+const LivePanel = lazy(() => import('./LivePanel'));
 
 /** Goal, conversation, notebook and scene cards of a story. */
 export default function StoryPanel({
@@ -12,6 +14,19 @@ export default function StoryPanel({
   story: StoryHud;
 }) {
   const { talk, veil, toast, way, prompts, meters, notes, table } = story;
+  if (story.live)
+    return (
+      <div
+        className="story"
+        data-testid="minigame-hud"
+        data-story={title}
+        data-goal={story.goal}
+      >
+        <Suspense>
+          <LivePanel live={story.live} />
+        </Suspense>
+      </div>
+    );
   return (
     <div
       className="story"

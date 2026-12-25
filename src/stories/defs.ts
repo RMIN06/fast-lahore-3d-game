@@ -65,6 +65,12 @@ class Arriving implements Session {
   act(id: string) {
     this.inner?.act?.(id);
   }
+  whileCard(dt: number) {
+    this.inner?.whileCard?.(dt);
+  }
+  get pace() {
+    return this.inner?.pace;
+  }
   dispose() {
     this.gone = true;
     this.inner?.dispose();
@@ -76,10 +82,12 @@ const story = (
   title: string,
   modes: MiniGameDef['modes'],
   load: () => Promise<{ start: StoryStart }>,
+  card?: MiniGameDef['card'],
 ): MiniGameDef => ({
   id,
   title,
   modes,
+  ...(card ? { card } : {}),
   start: (ctx, mode) => new Arriving(ctx, mode, load),
 });
 

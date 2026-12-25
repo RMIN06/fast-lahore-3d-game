@@ -110,6 +110,32 @@ export interface StoryHud {
   toast?: { id: number; text: string };
   /** The whole screen between two scenes. */
   veil?: { title: string; text: string; open: boolean; flash?: boolean };
+  /** Stories played by hand (src/stories/ui/LivePanel.tsx): this instead of the goal card. */
+  live?: LiveHud;
+}
+
+/** Signs of a story that is played by hand, not by reading. */
+export interface LiveHud {
+  /** The point one aims with: 0..1 is the ring of power, `on` somebody is in it. */
+  aim?: { power?: number; on?: boolean };
+  /** What lies under the point. */
+  over?: string;
+  /** Somebody speaks. */
+  caption?: { id: number; who: string; text: string };
+  /** Small counters at the left: ["Hits", "3 of 8"]. */
+  chips?: [label: string, value: string][];
+  meter?: { label: string; value: number; tone: 'good' | 'warn' | 'bad' };
+  /** Distance and direction (radians, positive to the right). */
+  way?: { metres: number; turn: number };
+  keys?: [key: string, does: string][];
+  /** One big word for a moment. */
+  big?: { id: number; text: string; tone: 'good' | 'bad' | 'plain' };
+  /** A small photo to compare with; `large` while the key is held. */
+  photo?: { canvas: HTMLCanvasElement; label: string; large: boolean };
+  /** Lies over the whole picture: powder and cream on one's own eyes. */
+  glass?: HTMLCanvasElement;
+  /** A chapter begins: its number and name slide past. */
+  title?: { id: number; small: string; text: string };
 }
 
 /** What a game around the campus (src/minigames/world) shows besides score and status. */

@@ -33,6 +33,8 @@ const ALLOWED: Record<string, RegExp> = {
     /^tea-(pour|boil|flame|fry|bottle|coins|till)$|^(sip|blow)$/,
   'clicks and knocks':
     /^ui-(click|toggle|confirm|back|error)$|^phone-(open|close|message|tap|sizzle|miss|buzz)$|^talk-(open|next|close)$|^(notice|your-turn|go-tick)$/,
+  'rumours and farewell: laughing people, whispers, powder, eggs, an old bus':
+    /^fx-(laughs|rumours|farewell)-\w+$/,
   'the duff':
     /^duff-win$|^(well-done|too-bad|checkpoint|go-start)$|^rhythm-(courtyard|long-way|lamps-on|at-the-gate)$/,
 };
