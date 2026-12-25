@@ -15,6 +15,7 @@ import { useRoomStore, wire } from '../store';
 import { motionOf } from './gait';
 import { hiddenFriends } from './hidden';
 import { ownSample } from './sample';
+import { givesWay, SAME_CHAIR } from './seat';
 import { Sign } from './sign';
 
 /** A ready phrase stays over the head this long (ms). */
@@ -24,8 +25,6 @@ const FULL_DETAIL = 4;
 /** The sign floats this far over the head joint (m); without a body yet, at this height. */
 const OVER_HEAD = 0.36,
   NO_HEAD = 1.62;
-/** Closer than this two people would be on one chair (m). */
-const SAME_CHAIR = 0.45;
 
 interface Friend {
   peer: Peer;
@@ -81,7 +80,8 @@ export class Friends {
   update(dt: number, camera: Camera): void {
     const now = performance.now();
     this.tell(now);
-    const { peers, said } = useRoomStore.getState();
+    const { peers, said, you } = useRoomStore.getState();
+    const { seated, notify } = useTaskStore.getState();
     if (peers !== this.peers) this.sync(peers, now);
     let sits = false;
     for (const f of this.list) {
@@ -99,6 +99,13 @@ export class Friends {
       // list, which the crowd (src/game/Npcs.tsx) writes anew in every frame.
       if (!npcFeet.includes(f.feet)) npcFeet.push(f.feet);
       if (f.point.state === 'sit' || f.point.state === 'pray') sits = true;
+      if (seated && you && givesWay(you, f.peer.id, seated, f.point)) {
+        // The way the game itself stands somebody up beside the furniture.
+        usePlayerStore
+          .getState()
+          .requestTeleport({ position: seated.position, yaw: seated.yaw });
+        notify(`${f.peer.name} sits here too. Please take another seat.`);
+      }
       const line = said[f.peer.id];
       f.sign.say(
         f.peer.name,
@@ -125,6 +132,7 @@ export class Friends {
       position: [...f.feet],
       yaw: f.rig.group.rotation.y,
       state: f.point.state,
+      clip: f.rig.motion?.clip,
       visible: f.rig.group.visible && f.rig.ready,
       sign: f.sign.sprite.visible ? { ...f.sign.words } : undefined,
     }));
