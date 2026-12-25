@@ -206,7 +206,7 @@ describe('a quiz for each', () => {
     await run(0.2, [all[0]!]);
     expect(hiddenFriends.has('p3')).toBe(false);
     for (const f of all) f.session.dispose();
-    expect(hiddenFriends.size).toBe(0);
+    await vi.waitFor(() => expect(hiddenFriends.size).toBe(0), 3000);
   });
 });
 

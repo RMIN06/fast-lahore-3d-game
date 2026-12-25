@@ -37,6 +37,8 @@ export const LIMIT = 300,
 const SEND = 0.5,
   REPEAT = 2;
 
+const ASIDE_MS = 1000;
+
 export class SharedEach implements Session {
   private inner: Session | undefined;
   private opened = false;
@@ -233,6 +235,11 @@ export class SharedEach implements Session {
     this.gone = true;
     this.inner?.dispose();
     this.sign?.remove();
-    if (this.game.hides) this.others.forEach((id) => hiddenFriends.delete(id));
+    // Only when the news has come that they stepped aside.
+    if (this.game.hides)
+      setTimeout(
+        () => this.others.forEach((id) => hiddenFriends.delete(id)),
+        ASIDE_MS,
+      );
   }
 }
