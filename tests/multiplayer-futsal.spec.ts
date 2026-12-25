@@ -1,19 +1,18 @@
-import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Browser, Page } from '@playwright/test';
+import { createServer } from 'vite';
+import type { ViteDevServer } from 'vite';
 import type { SharedFutsal } from '../src/multiplayer/games/futsal';
-import { openFriends, startRooms } from './multiplayer-helpers';
+import type { Moment, Plain, Side } from './multiplayer-futsal-friend';
+import { ROOMS, openFriends, startRooms } from './multiplayer-helpers';
 
-// Futsal with friends: two real pages on one pitch, in a room of the real
-// server on this computer.
+// Futsal with friends in a room of the real server on this computer. Two
+// campuses at once need too much memory: so one page plays with a friend who
+// runs the same game without a picture, once for each of them as the host, and
+// two pages only with TWO_CAMPUSES=1.
 
 const SHOTS = '.superpowers/shots';
-const SCENE = 'src/multiplayer/MultiplayerScene.tsx';
 
-interface Moment {
-  t: number;
-  men: [number, number][];
-}
 declare global {
   interface Window {
     __futsal?: {
@@ -27,26 +26,26 @@ declare global {
 }
 
 let stop: (() => Promise<void>) | undefined;
+let vite: ViteDevServer | undefined;
 test.beforeAll(async () => {
   test.setTimeout(120_000);
   stop = await startRooms();
+  // The game imports data files as Vite does: Playwright alone cannot read it.
+  vite = await createServer({
+    configFile: false,
+    appType: 'custom',
+    logLevel: 'error',
+    optimizeDeps: { noDiscovery: true },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+  });
 });
-test.afterAll(async () => stop?.());
+test.afterAll(async () => {
+  await vite?.close();
+  await stop?.();
+});
 
 /** The parts for friends, by day, and a look into the match. */
 async function prepare(page: Page) {
-  // Until the scene for friends brings the host of the shared games itself.
-  if (!readFileSync(SCENE, 'utf8').includes('SharedGameHost'))
-    await page.route(
-      (url) => url.pathname === `/${SCENE}` && !url.search.includes('own'),
-      (route) =>
-        route.fulfill({
-          contentType: 'text/javascript',
-          body: `import Scene from '/${SCENE}?own';
-            import { SharedGameHost } from '/src/multiplayer/games/SharedGameHost.tsx';
-            export default () => [Scene({}), SharedGameHost({})];`,
-        }),
-    );
   await page.evaluate(async () => {
     const at = (path: string) => import(/* @vite-ignore */ path);
     const { gameClock } = await at('/src/state/clock-store.ts');
@@ -73,7 +72,7 @@ async function prepare(page: Page) {
     const tick = () => {
       requestAnimationFrame(tick);
       const g = game();
-      if (!g?.men || g.match.phase !== 'play') return;
+      if (!g?.men || !/play|restart/.test(g.match.phase)) return;
       past.push({
         t: Date.now(),
         men: g.men.map((m) => [m.who.at.x, m.who.at.z]),
@@ -84,7 +83,80 @@ async function prepare(page: Page) {
   });
 }
 
-const seen = (page: Page) =>
+/** A picture of the play; one without a campus is small (all white). */
+async function shoot(side: Side, name: string) {
+  if (!('screenshot' in side)) return;
+  const file = await (side as Page).screenshot({
+    path: `${SHOTS}/futsal-${name}.png`,
+  });
+  expect(file.length, `${name}: the picture is empty`).toBeGreaterThan(200_000);
+}
+
+/**
+ * Puts the leader's match and both players in a place, for a moment: the guest
+ * before the open goal, beside a free friend, or at the side line.
+ */
+const lay = (page: Side, what: 'shot' | 'pass' | 'kickin', leads: boolean) =>
+  page.evaluate(
+    ([kind, leader]) => {
+      const g = window.__futsal!.game()!;
+      const { stage, pitch, men, match } = g;
+      const mine = g['you'];
+      const team = leader ? (mine.team === 0 ? 1 : 0) : mine.team;
+      const s = g['dir'](team);
+      const { player } = g['room'];
+      const side = pitch.lines.side;
+      const [a, b] =
+        kind === 'shot'
+          ? [s * (pitch.half - 5), 0]
+          : kind === 'pass'
+            ? [0, 0]
+            : [2, side - 1];
+      const mate = men.findIndex((m) => m.team === team && !m.keeper && !m.you);
+      const until = Date.now() + (kind === 'kickin' ? 600 : 2100);
+      let first = true;
+      const put = () => {
+        if (Date.now() > until) return;
+        requestAnimationFrame(put);
+        if (!leader) {
+          player.teleport(stage.v3(a, b));
+          player.setYaw(
+            kind === 'shot'
+              ? stage.yawTo(a, b, s * pitch.half, 0)
+              : kind === 'pass'
+                ? stage.yawTo(a, b, 6 * s, 4)
+                : stage.yawTo(a, b, 0, 0),
+          );
+          return;
+        }
+        player.teleport(stage.v3(-s * 9, -6));
+        if (kind === 'kickin') {
+          if (!first) return;
+          first = false;
+          if (match.phase !== 'play') match.phase = 'play';
+          g['award']('kickin', team, 2, side);
+          return;
+        }
+        // Whatever is going on: play.
+        match.phase = 'play';
+        match.restart = undefined;
+        g['owner'] = g['holder'] = g['taker'] = undefined;
+        g['carried'] = g['homing'] = false;
+        for (const m of men) {
+          if (m.you) continue;
+          if (kind === 'pass' && m.n === mate) stage.p(6 * s, 4, 0, m.who.at);
+          else stage.p(-s * (pitch.half - 1 - m.n), 7, 0, m.who.at);
+          m.goal.copy(m.who.at);
+          m.cool = m.n === mate ? 0 : 3;
+        }
+        g.drop(a + s * 0.6, b);
+      };
+      put();
+    },
+    [what, leads] as const,
+  );
+
+const seen = (page: Side) =>
   page.evaluate(() => {
     const g = window.__futsal?.game();
     if (!g?.men) return undefined;
@@ -96,29 +168,32 @@ const seen = (page: Page) =>
       started: g['started'],
       leading: g['leading'],
       you: g.men.indexOf(g['you']),
-      ball: g.ball.speed,
+      kickin: g.match.restart?.kind === 'kickin',
+      late: g.tally.late,
+      colors: g.hud().match!.colors,
+      text: g.hud().match!.text,
+      /** A man of the other team, moved by the computer, has it. */
+      passed:
+        g.feet !== undefined && !g.feet.you && g.feet.team !== g['you'].team,
     };
   });
 
-test('two friends on one pitch: same men, same ball, same goals, and it goes on without the host', async ({
-  browser,
-}) => {
-  test.setTimeout(400_000);
-  const friends = await openFriends(browser, 2, {
-    games: [{ body: 'Male' }, { body: 'Female', roll: '23L-4321' }],
-  });
-  const [host, guest] = friends.pages as [Page, Page];
-  const errors: string[] = [];
-  for (const page of friends.pages) {
-    page.on('pageerror', (e) => errors.push(e.message));
-    await prepare(page);
-  }
-  await host.evaluate(() =>
-    window.__room!.store.getState().offerGame('futsal', '3v3', 'two'),
-  );
-  await guest.waitForFunction(() => window.__room!.store.getState().offer);
-  await guest.evaluate(() => window.__room!.store.getState().answer(true));
-  for (const page of friends.pages)
+/** On the board of a page, or what a plain friend would read there. */
+const says = (side: Side, text: RegExp) =>
+  expect
+    .poll(
+      async () =>
+        'getByTestId' in side
+          ? (side as Page).getByTestId('match-call').textContent()
+          : (await seen(side))?.text,
+      { timeout: 15_000 },
+    )
+    .toMatch(text);
+
+/** The whole match of two: `host` leads, `guest` does the playing. */
+async function play(host: Side, guest: Side) {
+  const sides = [host, guest];
+  for (const page of sides)
     await expect
       .poll(async () => (await seen(page))?.started, { timeout: 60_000 })
       .toBe(true);
@@ -128,7 +203,7 @@ test('two friends on one pitch: same men, same ball, same goals, and it goes on 
 
   // Both run about, and every man is at the same place on both screens.
   const before = await Promise.all(
-    friends.pages.map((p) =>
+    sides.map((p) =>
       p.evaluate(() => ({ ...window.__futsal!.sent, t: Date.now() })),
     ),
   );
@@ -144,10 +219,10 @@ test('two friends on one pitch: same men, same ball, same goals, and it goes on 
     await host.keyboard.up(keys[0]);
     await guest.keyboard.up(keys[1]);
   }
-  await host.screenshot({ path: `${SHOTS}/futsal-host.png` });
-  await guest.screenshot({ path: `${SHOTS}/futsal-guest.png` });
+  await shoot(host, 'host');
+  await shoot(guest, 'guest');
   const after = await Promise.all(
-    friends.pages.map((p) =>
+    sides.map((p) =>
       p.evaluate(() => ({ ...window.__futsal!.sent, t: Date.now() })),
     ),
   );
@@ -161,7 +236,7 @@ test('two friends on one pitch: same men, same ball, same goals, and it goes on 
     };
   });
   const [ours, theirs] = await Promise.all(
-    friends.pages.map((p) => p.evaluate(() => window.__futsal!.past)),
+    sides.map((p) => p.evaluate(() => window.__futsal!.past)),
   );
   const far: number[] = [];
   let k = 0;
@@ -189,62 +264,57 @@ test('two friends on one pitch: same men, same ball, same goals, and it goes on 
     expect(r.most).toBeLessThan(1024);
   }
 
-  // The ball lies in front of the open goal, and the guest stands behind it.
-  const scoreBefore = (await seen(host))!.score;
+  // The board shows the same clock to both, and each his own side first.
+  for (const page of sides)
+    if ('getByTestId' in page)
+      await expect((page as Page).getByTestId('match-board')).toBeVisible();
+  const [one, two] = await Promise.all(sides.map(seen));
+  expect(Math.abs(one!.clock - two!.clock)).toBeLessThan(1);
+  expect(one!.colors).toEqual([...two!.colors].reverse());
+
+  // A pass of the guest reaches the man he looks at.
+  await Promise.all([lay(host, 'pass', true), lay(guest, 'pass', false)]);
+  await guest.waitForTimeout(2200);
+  await shoot(guest, 'guest-pass');
+  await guest.mouse.click(480, 270, { button: 'right' });
   await expect
-    .poll(async () => (await seen(host))?.phase, { timeout: 30_000 })
-    .toBe('play');
-  const lay = (page: Page, leads: boolean) =>
-    page.evaluate((leader) => {
-      const g = window.__futsal!.game()!;
-      const { stage, pitch, men } = g;
-      const mine = g['you'];
-      const guestTeam = leader ? 1 - mine.team : mine.team;
-      const s = guestTeam === 0 ? 1 : -1;
-      const until = Date.now() + 2500;
-      const put = () => {
-        if (Date.now() > until) return;
-        requestAnimationFrame(put);
-        const { player } = g['room'];
-        if (!leader) {
-          player.teleport(stage.v3(s * (pitch.half - 5), 0));
-          player.setYaw(stage.yaw + (s > 0 ? 0 : Math.PI));
-          return;
-        }
-        player.teleport(stage.v3(-s * 5, 5));
-        men.forEach((m) => {
-          if (m.you) return;
-          stage.p(-s * (pitch.half - 1), 0, 0, m.who.at);
-          m.goal.copy(m.who.at);
-        });
-        g['holder'] = undefined;
-        const spot = stage.p(s * (pitch.half - 4.4), 0, 0.1);
-        g.ball.place(spot.x, spot.y, spot.z);
-      };
-      put();
-    }, leads);
-  await Promise.all([lay(host, true), lay(guest, false)]);
+    .poll(async () => (await seen(host))!.passed, {
+      timeout: 5000,
+      intervals: [50],
+    })
+    .toBe(true);
+
+  // The ball lies in front of the open goal, and the guest shoots.
+  const scoreBefore = (await seen(host))!.score;
+  await Promise.all([lay(host, 'shot', true), lay(guest, 'shot', false)]);
   await guest.waitForTimeout(1700);
-  await guest.mouse.move(640, 360);
   await guest.mouse.down();
-  await guest.waitForTimeout(900);
-  await guest.screenshot({ path: `${SHOTS}/futsal-guest-aims.png` });
+  await guest.waitForTimeout(700);
+  await shoot(guest, 'guest-aims');
   await guest.mouse.up();
-  for (const page of friends.pages)
-    await page.waitForFunction(
-      () => window.__futsal!.game()!.ball.speed > 4,
-      undefined,
-      { timeout: 5000 },
-    );
-  for (const page of friends.pages)
+  await says(guest, /^GOAL! You scored$/);
+  await says(host, /^Goal for them by Friend \d$/);
+  await shoot(guest, 'guest-goal');
+  await shoot(host, 'host-goal');
+  for (const page of sides)
     await expect
       .poll(async () => (await seen(page))!.score, { timeout: 10_000 })
       .not.toBe(scoreBefore);
-  await expect(guest.getByTestId('mg-status')).toHaveText('GOAL! You scored');
-  await guest.screenshot({ path: `${SHOTS}/futsal-guest-goal.png` });
-  await host.screenshot({ path: `${SHOTS}/futsal-host-goal.png` });
   const { score } = (await seen(host))!;
   expect((await seen(guest))!.score).toBe(score);
+
+  // A kick-in for the guest: he goes there and kicks, and play goes on.
+  await Promise.all([lay(host, 'kickin', true), lay(guest, 'kickin', false)]);
+  await says(host, /^Kick-in for them$/);
+  await says(guest, /^Kick-in: kick it/);
+  await shoot(guest, 'guest-kickin');
+  await shoot(host, 'host-kickin');
+  await guest.mouse.click(480, 270, { button: 'right' });
+  for (const page of sides)
+    await expect
+      .poll(async () => (await seen(page))!.kickin, { timeout: 3000 })
+      .toBe(false);
+  expect((await seen(host))!.late).toBe(0);
 
   // The host leaves with Esc; the match goes on where it was.
   const { clock } = (await seen(host))!;
@@ -257,7 +327,86 @@ test('two friends on one pitch: same men, same ball, same goals, and it goes on 
   expect(alone.score).toBe(score);
   expect(alone.clock).toBeLessThan(clock);
   expect(alone.clock).toBeGreaterThan(clock - 20);
-  await guest.screenshot({ path: `${SHOTS}/futsal-guest-alone.png` });
+  await shoot(guest, 'guest-alone');
+}
+
+/** The page errors, also what the graphics chip says. */
+function complaints(pages: Page[]) {
+  const errors: string[] = [];
+  for (const page of pages) {
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => {
+      if (m.type() === 'error' || /OUT_OF_MEMORY|CONTEXT_LOST/.test(m.text()))
+        errors.push(m.text());
+    });
+  }
+  return errors;
+}
+
+async function against(browser: Browser, leads: 'page' | 'friend') {
+  const friends = await openFriends(browser, 1, {
+    games: [{ graphics: 'low' }],
+  });
+  const page = friends.pages[0]!;
+  const errors = complaints([page]);
+  await prepare(page);
+  const { Plain: Friend } = (await vite!.ssrLoadModule(
+    '/tests/multiplayer-futsal-friend.ts',
+  )) as { Plain: new (rooms: string, code: string) => Plain };
+  const plain = new Friend(ROOMS, friends.code);
+  await page.waitForFunction(
+    () => window.__room!.store.getState().peers.length === 1,
+  );
+  if (leads === 'page') {
+    await page.evaluate(() =>
+      window.__room!.store.getState().offerGame('futsal', '3v3', 'two'),
+    );
+    await play(page, plain);
+  } else {
+    await page.evaluate(() => {
+      const { lead, peers } = window.__room!.store.getState();
+      lead(peers[0]!.id);
+    });
+    await expect.poll(() => plain.leader).toBe(plain.you);
+    plain.send({ t: 'offer', game: 'futsal', mode: '3v3', sides: 'two' });
+    await page.waitForFunction(() => window.__room!.store.getState().offer);
+    await page.evaluate(() => window.__room!.store.getState().answer(true));
+    await play(plain, page);
+  }
+  expect(errors).toEqual([]);
+  plain.close();
+  await friends.close();
+}
+
+for (const leads of ['page', 'friend'] as const)
+  test(`the ${leads} is the host: same men, same ball, same goals, and it goes on without him`, async ({
+    browser,
+  }) => {
+    test.setTimeout(400_000);
+    await against(browser, leads);
+  });
+
+test('two pages on one pitch', async ({ browser }) => {
+  test.skip(
+    !process.env.TWO_CAMPUSES,
+    'needs more than 2 GB for the second campus',
+  );
+  test.setTimeout(400_000);
+  const friends = await openFriends(browser, 2, {
+    games: [
+      { body: 'Male', graphics: 'low' },
+      { body: 'Female', roll: '23L-4321', graphics: 'low' },
+    ],
+  });
+  const [host, guest] = friends.pages as [Page, Page];
+  const errors = complaints(friends.pages);
+  for (const page of friends.pages) await prepare(page);
+  await host.evaluate(() =>
+    window.__room!.store.getState().offerGame('futsal', '3v3', 'two'),
+  );
+  await guest.waitForFunction(() => window.__room!.store.getState().offer);
+  await guest.evaluate(() => window.__room!.store.getState().answer(true));
+  await play(host, guest);
   expect(errors).toEqual([]);
   await friends.close();
 });
