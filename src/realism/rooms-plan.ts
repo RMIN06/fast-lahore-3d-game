@@ -49,6 +49,8 @@ export interface Opening {
   style?: WindowStyle;
   /** Which glass front (only of kind `glazing`). */
   front?: CellStyle['front'];
+  /** What the corner of the room took from each end. */
+  cut?: [number, number];
 }
 export interface Side {
   name: SideName;
@@ -307,6 +309,16 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
       [sides[name].from, sides[name].to] = alongU(name)
         ? [rect.u0, rect.u1]
         : [rect.v0, rect.v1];
+    // An opening in a corner ends where the wall beside it stands, or one looks out past its frame.
+    for (const name of SIDES)
+      for (const o of sides[name].openings) {
+        if (o.kind !== 'open') continue;
+        const { from, to } = sides[name];
+        if (o.a >= from && o.b <= to) continue;
+        o.cut = [Math.max(0, from - o.a), Math.max(0, o.b - to)];
+        o.a += o.cut[0];
+        o.b -= o.cut[1];
+      }
     // Glass fronts towards the corridor, seen from both sides.
     for (const name of SIDES)
       for (const o of [...sides[name].openings]) {

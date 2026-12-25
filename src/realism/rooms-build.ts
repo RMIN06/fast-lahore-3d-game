@@ -1377,10 +1377,12 @@ function portal(
     light,
   );
   // The passage behind is narrower by the thickness of its walls: close that step.
+  const [cutA, cutB] = o.cut ?? [0, 0];
   for (const [s0, s1] of [
-    [o.a, o.a + FACE],
-    [o.b - FACE, o.b],
-  ] as const)
+    [o.a, o.a + FACE - cutA],
+    [o.b - FACE + cutB, o.b],
+  ] as const) {
+    if (s1 - s0 < 0.001) continue;
     wall.quad(
       [
         board.at(s0, o.y0, -FACE),
@@ -1399,6 +1401,7 @@ function portal(
       light,
       [1, 0, 0, 0],
     );
+  }
   // Main openings carry a dark wooden architrave.
   const trim = b.mesh(part, 'trim'),
     w = 0.09;
