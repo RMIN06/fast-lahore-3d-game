@@ -410,6 +410,12 @@
   font-size: 15px;
 }
 
+/* The cheer stays off the board and the screen. */
+.class-hud:has(.is-slim) .class-hud__toast {
+  top: auto;
+  bottom: 150px;
+}
+
 /* --- cards ---- */
 .class-card {
   position: absolute;

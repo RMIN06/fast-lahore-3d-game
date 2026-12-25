@@ -82,6 +82,9 @@ export function paperMaterial(stage: ClassStage): Material {
   );
 }
 
+/** So many papers are in the bin before the first throw. */
+const HEAP = 11;
+
 /** A bin of grey steel with a rolled rim and paper from before. */
 export function binModel(
   stage: ClassStage,
@@ -117,11 +120,11 @@ export function binModel(
   rim.rotation.x = Math.PI / 2;
   rim.position.y = bin.h;
   g.add(wall, floor, rim);
-  for (let i = 0; i < 5; i += 1) {
+  for (let i = 0; i < HEAP; i += 1) {
     const m = new Mesh(ball, paper);
     m.position.set(
       Math.cos(i * 2.4) * bin.r * 0.45,
-      0.06 + i * 0.016,
+      0.05 + i * 0.017,
       Math.sin(i * 2.4) * bin.r * 0.45,
     );
     m.rotation.set(i, i * 2, i * 3);
@@ -132,5 +135,41 @@ export function binModel(
     o.castShadow = o.receiveShadow = true;
   });
   g.position.set(bin.x, 0, bin.z);
+  return g;
+}
+
+/** Where the n-th paper that went in comes to lie: the heap grows to the rim. */
+export function pileIn(bin: Bin, n: number) {
+  const a = n * 2.4,
+    out = bin.r * (n % 3 === 2 ? 0.12 : 0.5);
+  return {
+    x: bin.x + Math.cos(a) * out,
+    y: Math.min(bin.h + 0.02, 0.24 + n * 0.019),
+    z: bin.z + Math.sin(a) * out,
+  };
+}
+
+/** Others have tried before: papers on the floor round the bin. */
+export function oldPapers(
+  bin: Bin,
+  paper: Material,
+  shapes: readonly BufferGeometry[],
+): Group {
+  const g = new Group();
+  g.name = 'old-papers';
+  const r = rng(23);
+  for (let i = 0; i < 9; i += 1) {
+    const m = new Mesh(shapes[i % shapes.length], paper);
+    const a = r() * Math.PI * 2,
+      far = bin.r + 0.12 + r() * r() * 1.1;
+    m.position.set(
+      bin.x + Math.cos(a) * far,
+      RADIUS * 0.86,
+      Math.max(0.09, bin.z + Math.sin(a) * far),
+    );
+    m.rotation.set(r() * 6, r() * 6, r() * 6);
+    m.castShadow = m.receiveShadow = true;
+    g.add(m);
+  }
   return g;
 }

@@ -34,7 +34,10 @@ const NOTES = [
 export function ownDesk(
   stage: ClassStage,
   seat: Seat,
-  { paper = false }: { paper?: boolean } = {},
+  {
+    paper = false,
+    bottle: [bottleX, bottleZ] = [0.255, -0.66],
+  }: { paper?: boolean; bottle?: readonly [x: number, z: number] } = {},
 ) {
   if (typeof document === 'undefined' || stage.room.tablet) return;
   const g = new Group();
@@ -116,7 +119,7 @@ export function ownDesk(
       ),
     );
   const bottle = new Group();
-  bottle.position.set(0.255, 0, -0.66);
+  bottle.position.set(bottleX, 0, bottleZ);
   const inside = new Mesh(
     line([
       [0, 0.003],

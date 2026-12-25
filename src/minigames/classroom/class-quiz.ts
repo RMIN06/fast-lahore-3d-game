@@ -4,7 +4,7 @@ import { boardLines } from './board';
 import { NOD, SHAKE } from './poses';
 import { ownDesk } from './own-desk';
 import { Projector } from './projector';
-import { fillSeats, neighbours, pickSeat } from './room';
+import { fillSeats, pickSeat } from './room';
 import type { Seat } from './room';
 import { ClassStage, onStage } from './stage';
 import { TeacherActor } from './teacher';
@@ -16,8 +16,12 @@ import { TEACHERS } from './teachers';
 
 /** After an answer the class looks at it for so long before the next question (s). */
 const REACT = 2.1;
+/** So many come to this class. */
+const CLASS = 32;
 /** The question stands on the board after this time (s). */
 const WRITES = 4.5;
+/** Eyes of somebody who sits up straight (m). */
+const EYES = 1.36;
 const YES = [
   'Correct. Well done!',
   'Exactly right.',
@@ -41,13 +45,14 @@ export class ClassQuiz implements RoundsView {
     const { room } = stage;
     const seat = (this.seat = pickSeat(room, stage.ownSeat?.id));
     stage.work = 'write';
-    // The chair next to the player is taken, whatever the plan says.
-    const { left, right } = neighbours(room, seat);
-    const close = [left, right].filter((s) => s !== undefined);
-    const others = [
-      ...close,
-      ...fillSeats(room, seat, 18, `class:${room.spaceId}`, close),
-    ];
+    // A full class: the player sits high enough to look over the heads in front.
+    const others = fillSeats(
+      room,
+      undefined,
+      Math.min(CLASS, room.seats.length - 3),
+      `class:${room.spaceId}`,
+      [seat],
+    );
     stage.fill(others);
     stage.bring(others);
     ownDesk(stage, seat);
@@ -85,7 +90,8 @@ export class ClassQuiz implements RoundsView {
       stage.talk.cheer('Right!');
       stage.sound('ui-confirm');
       stage.glance(0.6, seat.x, 1.15, seat.z, 1.7);
-      stage.react('social.sitLaugh', 1, 2.4, ctx.random);
+      stage.react('crowd.sitApplaud', 7, 2.2, ctx.random);
+      stage.sound('applause', seat.x, 1, seat.z - 1.5, 0.3, 0.35);
     } else {
       stage.talk.cheer(
         option === undefined ? 'Too late' : 'Not this time',
@@ -93,12 +99,13 @@ export class ClassQuiz implements RoundsView {
       );
       stage.sound('ui-error');
       stage.glance(0.35, seat.x, 1.15, seat.z, 1.2);
-      stage.react('study.raise', 3, 2, ctx.random);
+      stage.react('crowd.sitOhNo', 3, 2.4, ctx.random);
     }
   }
 
   update(dt: number, r: Rounds, news: Answered | undefined) {
     const { stage, teacher, seat, ctx } = this;
+    const { room } = stage;
     if (news) {
       this.hear(news);
       this.slide.show({
@@ -124,7 +131,9 @@ export class ClassQuiz implements RoundsView {
         left: r.clock / r.perQuestion,
       });
       if (teacher.board.rest && teacher.doing === 'write') {
-        teacher.look(Infinity, 0.8, false);
+        // One step aside, so that everybody can read it.
+        const { x1, z } = room.board;
+        teacher.stay(x1 + 0.35, z + 0.95, seat.x, seat.z);
         this.hands = 0.9;
       }
       // The first hands go up; "Sir! Sir!"
@@ -149,10 +158,10 @@ export class ClassQuiz implements RoundsView {
     stage.film(
       dt,
       seat.x,
-      1.2,
-      seat.z - 0.06,
+      EYES,
+      seat.z + 0.04,
       stage.view.yaw,
-      -0.1 + stage.view.pitch,
+      -0.14 + stage.view.pitch,
       62,
       9,
     );

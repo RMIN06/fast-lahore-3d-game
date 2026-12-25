@@ -236,7 +236,12 @@ export function classroomOf(
     fans: mine
       .filter((i) => i.model === 'fan_ceiling')
       .map((i) => ({ ...local(i.position), y: top - 0.42 })),
-    aisles: aislesOf(seats, width, tablet ? 1.25 : 1.2),
+    aisles: aislesOf(
+      seats,
+      width,
+      // Two computers side by side are 1.2 m apart, and there is no way between.
+      tablet ? 1.25 : mine.some((i) => i.model === 'lab_bench') ? 1.55 : 1.2,
+    ),
     boxes,
   };
 }

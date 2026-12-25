@@ -18,7 +18,7 @@ const SIGN = "Bahnschrift, 'DIN Alternate', 'Roboto Condensed', sans-serif";
 const STEPS = 60;
 
 export interface Slide {
-  question: Question;
+  question: Pick<Question, 'text' | 'options' | 'answer'>;
   index: number;
   count: number;
   /** Share of the time that is left. */
@@ -32,7 +32,10 @@ export class Projector {
   private readonly texture: CanvasTexture | undefined;
   private key = '';
 
-  constructor(stage: ClassStage) {
+  constructor(
+    stage: ClassStage,
+    private readonly title = 'CLASS QUIZ',
+  ) {
     if (typeof document === 'undefined') return;
     const c = document.createElement('canvas');
     c.width = W;
@@ -67,7 +70,7 @@ export class Projector {
     g.fillStyle = '#ffffff';
     g.textBaseline = 'middle';
     g.font = `600 36px ${SIGN}`;
-    g.fillText('CLASS QUIZ', 40, 41);
+    g.fillText(this.title, 40, 41);
     g.textAlign = 'right';
     g.fillText(`${index + 1} / ${count}`, W - 40, 41);
     g.textAlign = 'left';

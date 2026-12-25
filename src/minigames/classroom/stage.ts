@@ -19,7 +19,7 @@ import { seatAt } from '../../state/seats';
 import { DEFAULT_AVATAR } from '../../systems/save';
 import { loadedCampus } from '../../world/campus';
 import { CharacterRig } from '../../world/character-mesh';
-import { npcLook } from '../../world/npc-meshes';
+import { npcLook, WORSHIPPERS } from '../../world/npc-meshes';
 import { actSpec } from '../../realism/acts';
 import type { ActName, HeldSpec } from '../../realism/acts';
 import { HeldThings } from '../../realism/held';
@@ -68,7 +68,8 @@ interface Mate {
   readonly turnTo: Vector3;
   /** Height of the chair (m). */
   readonly height: number;
-  /** Who sits on the next chair, if close enough to whisper. */
+  readonly body: 'male' | 'female';
+  /** Who sits on the next chair: men whisper with men, women with women. */
   friend: { side: 'L' | 'R'; first: boolean; habit: number } | undefined;
 }
 
@@ -171,7 +172,11 @@ export class ClassStage {
     ctx.scene.add(this.frame);
     this.hands = this.own(new HeldThings(this.things));
     this.things.name = 'classroom-things';
-    ctx.scene.add(this.things);
+    // Hands tell where they are in the world, so this group undoes the frame.
+    this.frame.updateWorldMatrix(true, false);
+    this.things.matrixAutoUpdate = false;
+    this.things.matrix.copy(this.frame.matrixWorld).invert();
+    this.frame.add(this.things);
     this.clock = WallClock.of(this, furniture);
 
     this.crowd();
@@ -296,6 +301,7 @@ export class ClassStage {
         actFor: 0,
         turn: 0,
         turnTo: new Vector3(),
+        body,
         height: seatAt(worldOf(this.room, seat.x, 0, seat.z))?.height ?? 0.46,
         friend: undefined,
       });
@@ -305,6 +311,7 @@ export class ClassStage {
         if (
           !a.friend &&
           !b.friend &&
+          a.body === b.body &&
           b.seat.x > a.seat.x &&
           b.seat.x - a.seat.x < NEXT &&
           Math.abs(a.seat.z - b.seat.z) < 0.2
@@ -315,14 +322,20 @@ export class ClassStage {
         }
   }
 
-  /** Everything that these people brought lies on their desks and beside them. */
+  /**
+   * Everything that these people brought lies on their desks and beside them.
+   * Bags only for those who surely wear none (npc-meshes.ts, WORSHIPPERS).
+   */
   bring(seats: readonly Seat[]) {
     if (typeof document === 'undefined') return;
     const { room } = this;
     const shape = clutterShape(
       room.pc
         ? labClutter(seats, room.pc === 'bench' ? 0.6 : 0.39)
-        : clutterFor(room, seats),
+        : clutterFor(room, seats, (seat) => {
+            const { body, look } = mateLook(seat);
+            return !WORSHIPPERS[body].includes(look.person!);
+          }),
     );
     if (!shape) return;
     const mesh = new Mesh(
@@ -596,7 +609,6 @@ export class ClassStage {
     for (const o of this.owned) o.dispose();
     this.owned.length = 0;
     this.frame.removeFromParent();
-    this.things.removeFromParent();
     this.frame.clear();
   }
 }
