@@ -1,3 +1,4 @@
+import drawn from '../../data/details/seats.json';
 import type { Campus, Vec2 } from '../types/campus';
 import { centroid } from './geometry-utils';
 import { gateSpawn, inwardOf, pointInPolygon } from './campus-geometry';
@@ -916,6 +917,10 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
     if (DAYS[day] === 'Sun') continue;
     const r = rng(hash(`shop-${area.id}:${day}`));
     const counter: Vec3 = [...centroidXZ(area.polygon!)];
+    // Looks over the counter at the customers.
+    const yaw = drawn.spots.find(
+      (s) => s.kind === 'counter' && s.area === area.id,
+    )?.yaw;
     // A street-side shop (outside the wall) closes up rather than walking in.
     const street = campus.boundary.polygon
       ? !pointInPolygon([counter[0], counter[2]], campus.boundary.polygon)
@@ -931,6 +936,7 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
           kind: 'work',
           label: area.label,
           position: counter,
+          ...(yaw === undefined ? {} : { yaw }),
           from: 8 * 60,
           until: 20 * 60,
         },

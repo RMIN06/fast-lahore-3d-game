@@ -13,6 +13,7 @@ import type { GroundMap } from '../world/ground-map';
 import { createNpcSim } from '../world/npc-world';
 import { navMeshInput, navMeshInputHash } from './navmesh';
 import { centroid } from './geometry-utils';
+import seats from '../../data/details/seats.json';
 import { planDay, STUDENT_POOL } from './npc';
 import type { NpcDay } from './npc';
 import { ACTIVE_CAP } from './npc-sim';
@@ -215,6 +216,23 @@ describe('daily plans (archetypes, schedules, density)', () => {
     );
     // Deterministic per day.
     expect(planDay(info, 0)).toEqual(monday);
+  });
+  test('who keeps a shop looks over the counter at the customers', () => {
+    for (const area of campus.areas.filter((a) => a.kind === 'shop')) {
+      const keeper = planDay(info, 0).find(
+        (p) => p.id === `shopkeeper-${area.id}`,
+      )!;
+      const { position, yaw } = keeper.activities[0]!;
+      const counter = seats.spots.find(
+        (s) => s.kind === 'counter' && s.area === area.id,
+      )!;
+      const [dx, dz] = [counter.x - position[0], counter.z - position[2]];
+      // The kiosk at Gate-5 is closed: its counter stands on the other side of it.
+      if (Math.hypot(dx, dz) > 3) continue;
+      const ahead =
+        (-Math.sin(yaw!) * dx - Math.cos(yaw!) * dz) / Math.hypot(dx, dz);
+      expect(ahead, area.id).toBeGreaterThan(0.5);
+    }
   });
   test('weekend: quieter Saturday, near-empty Sunday (guards remain)', () => {
     const sat = planDay(info, 5),
