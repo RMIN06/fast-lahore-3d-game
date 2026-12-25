@@ -92,6 +92,14 @@ export const SHARED_GAMES: readonly SharedGame[] = [
     sides: 'two',
     start: later('kites', () => import('./kites').then((m) => m.startKites)),
   },
+  {
+    id: 'streetcricket',
+    modes: ['three'],
+    sides: 'two',
+    start: later('streetcricket', () =>
+      import('./street').then((m) => m.startStreet),
+    ),
+  },
   rally('badminton'),
   rally('tabletennis'),
   // The game for one, for everybody at the same time, with one table of scores.
@@ -116,5 +124,4 @@ export const SHARED_GAMES: readonly SharedGame[] = [
   each('rumours', 'today', 'old'),
   each('farewell', 'walk'),
   each('societyweek', 'planes', 'poems', 'puddles'),
-  each('streetcricket', 'three'),
 ];
