@@ -30,6 +30,69 @@
     "apron": 0.09,
     "terrace": 0.45
   },
+  "low": {
+    "note": "The garden lies three steps below the Highway and below the floors round the blocks (owner, 24 December: 3 stairs from the CBD up to the Highway). Everything inside the outline is drawn `depth` lower; the ground height comes from src/world/outdoor.ts. The outline follows the edges of the concrete round the blocks. Depth, the places of the other steps and the ramp are guesses.",
+    "depth": 0.45,
+    "outline": [
+      [-27.3, -19.3],
+      [-10, -19.3],
+      [-10, -13.9],
+      [10, -13.9],
+      [10, -20.4],
+      [27.4, -20.4],
+      [27.4, -7.5],
+      [38.6, -7.5],
+      [38.6, -3],
+      [39.28, -3],
+      [39.28, 3],
+      [38.6, 3],
+      [38.6, 16.9],
+      [8, 16.9],
+      [8, 12.6],
+      [-10, 12.6],
+      [-10, 17.4],
+      [-27.3, 17.4]
+    ],
+    "flights": [
+      {
+        "note": "up to the Highway",
+        "from": [39.28, -3],
+        "to": [39.28, 3],
+        "down": [-1, 0],
+        "risers": 3,
+        "tread": 0.34
+      },
+      {
+        "note": "up to the door of Block C",
+        "from": [-27.3, -2.92],
+        "to": [-27.3, 8.5],
+        "down": [1, 0],
+        "risers": 3,
+        "tread": 0.34
+      },
+      {
+        "note": "from the washroom exit of the block signed BLOCK B to the prayer place",
+        "from": [15.2, -20.4],
+        "to": [17.8, -20.4],
+        "down": [0, 1],
+        "risers": 3,
+        "tread": 0.34
+      }
+    ],
+    "ramp": {
+      "note": "way without steps, from the garden path to the concrete before Block D and the car park (1 in 12)",
+      "rect": [33.6, 11.5, 36.2, 16.9]
+    },
+    "caps": {
+      "note": "brick kerb on the wall towards the bed along the Highway",
+      "rects": [
+        [38.6, -7.5, 38.86, -3.3],
+        [38.6, 3.3, 38.86, 16.9]
+      ],
+      "h": 0.14
+    },
+    "confidence": "estimated"
+  },
   "ground": [-30.2, -22.6, 44.5, 19.4],
   "path": {
     "edge": 0.25,
@@ -45,12 +108,12 @@
     "confidence": "estimated"
   },
   "tiles": [
-    [-27.6, -2.92, 38.6, 2.92],
+    [-27.3, -2.92, 38.6, 2.92],
     [-2.92, -12.9, 2.92, 11.6],
     [-4.4, -4.4, 4.4, 4.4],
     [-11.4, -12.9, 11.4, -11.2],
     [-11.4, 9.9, 9.6, 11.6],
-    [-27.4, 2.9, -23.8, 8.5]
+    [-27.3, 2.9, -23.8, 8.5]
   ],
   "keepClear": {
     "note": "doors and start points from campus.json: 3 m free of plants and furniture",
@@ -106,24 +169,13 @@
     [38.6, -9.0, 44.4, -2.92],
     [35.6, 16.9, 44.4, 19.2]
   ],
-  "highwaySteps": {
-    "note": "Three steps up from the garden path to the Highway, a short landing, then the paving falls gently to the road (owner, 24 December: 3 stairs from the CBD to the Highway). In reality the road lies higher; here the ground is flat. Sizes are guesses.",
-    "from": 38.6,
-    "half": 3.0,
-    "risers": 3,
-    "rise": 0.13,
-    "tread": 0.34,
-    "landing": 0.6,
-    "ramp": 4.0,
-    "confidence": "estimated"
-  },
   "mouths": [
     {
-      "rect": [43.88, -2.92, 44.5, 2.92],
-      "note": "meets the main road, at the foot of the ramp of highwaySteps"
+      "rect": [39.28, -2.92, 44.5, 2.92],
+      "note": "from the top of the steps to the main road"
     },
     {
-      "rect": [33.6, 2.92, 36.2, 16.9],
+      "rect": [33.6, 2.92, 36.2, 11.5],
       "note": "side path to Block D and the car park",
       "confidence": "placeholder"
     }
@@ -131,10 +183,10 @@
   "kerbs": [
     {
       "line": [
-        [38.6, -3.15],
+        [38.95, -3.15],
         [43.7, -3.15]
       ],
-      "h": 0.62
+      "h": 0.42
     },
     {
       "line": [
@@ -145,10 +197,10 @@
     },
     {
       "line": [
-        [38.6, 3.15],
+        [38.95, 3.15],
         [43.7, 3.15]
       ],
-      "h": 0.62
+      "h": 0.42
     },
     {
       "line": [
@@ -216,7 +268,7 @@
         "a1": 10,
         "b": -13.9,
         "dir": 1,
-        "risers": 4,
+        "risers": 5,
         "tread": 0.34
       },
       "inlay": [
@@ -289,7 +341,7 @@
         "a1": 8,
         "b": 12.6,
         "dir": -1,
-        "risers": 4,
+        "risers": 5,
         "tread": 0.34
       },
       "inlay": [

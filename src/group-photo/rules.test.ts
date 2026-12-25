@@ -5,6 +5,7 @@ import { parseTime, sunAt } from '../systems/time';
 import { SLOTS } from '../systems/timetable';
 import { groundAt, isClear, isPrayerPlace } from '../stories/kit/ground';
 import { loadedCampus } from '../world/campus';
+import { outdoorBaseAt } from '../world/interiors';
 import { LAWN_HEIGHT } from '../world/outdoor';
 import outdoor from '../../data/details/outdoor.json';
 import { groupPhoto } from './data';
@@ -21,7 +22,7 @@ describe('the place', () => {
     )!;
     const [x, y, z] = place.at;
     expect(pointInPolygon([x, z], lawn.polygon!)).toBe(true);
-    expect(y).toBeCloseTo(LAWN_HEIGHT);
+    expect(y - outdoorBaseAt(x, z)).toBeCloseTo(LAWN_HEIGHT);
     const [fx, fz] = photoLandmark();
     expect(Math.hypot(x - fx, z - fz)).toBeLessThan(groupPhoto().place.within);
   });

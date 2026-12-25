@@ -63,6 +63,46 @@ test('lawns, steps, solids and tree trunks become colliders', () => {
   });
 });
 
+test('lower ground takes its lawns, steps and trees along', () => {
+  const data = outdoorData(
+    [
+      {
+        ...part,
+        low: [
+          {
+            polygon: [
+              [-1, -1],
+              [5, -1],
+              [5, 5],
+              [-1, 5],
+            ],
+            y: -0.45,
+          },
+        ],
+      },
+    ],
+    boundary,
+  );
+  expect(data.walk.map((w) => w.y)).toEqual([-0.28, 0.45]); // lawns follow, steps give their own height
+  expect(groundHeightAt(data, 3, 3)).toBe(-0.28);
+  expect(groundHeightAt(data, 4.5, 4.5)).toBe(-0.45);
+  expect(groundHeightAt(data, 8, 8)).toBe(0);
+  const colliders = outdoorColliders(data);
+  expect(colliders.find((c) => c.id === 'low:0')).toMatchObject({
+    maxY: -0.45,
+    top: true,
+  });
+  expect(colliders.find((c) => c.id === 'bank:0')).toMatchObject({
+    minY: -0.45,
+    maxY: 0,
+  });
+  expect(colliders.find((c) => c.id === 'walk:0')).toMatchObject({
+    minY: -0.45,
+  });
+  const trunk = colliders.find((c) => c.id === 'trunk:0');
+  expect(trunk?.kind === 'box' && trunk.center[1]).toBeCloseTo(0.75);
+});
+
 test('walkable tops face up whichever way the outline runs', () => {
   for (const c of outdoorColliders(outdoorData([part], boundary))) {
     if (c.kind !== 'prism') continue;

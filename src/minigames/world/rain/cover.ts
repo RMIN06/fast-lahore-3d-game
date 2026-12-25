@@ -1,4 +1,5 @@
 import type { NavMeshQuery } from 'recast-navigation';
+import { outdoorBaseAt } from '../../../world/interiors';
 import type { Vec3 } from '../../types';
 import { ground } from '../routes';
 
@@ -28,7 +29,9 @@ export function dryUnderTrees(
   const out: Vec3[] = [];
   for (const [x, z, half] of crowns) {
     const at = ground(query, [x, 0, z], half * 0.6);
-    if (!at || at[1] > 0.5 || at[1] < -0.3) continue;
+    if (!at) continue;
+    const high = at[1] - outdoorBaseAt(at[0], at[2]);
+    if (high > 0.5 || high < -0.3) continue;
     if (out.every((o) => Math.hypot(o[0] - at[0], o[2] - at[2]) >= apart))
       out.push(at);
   }

@@ -11,6 +11,8 @@ import type { Manifest, P2, PlantKind } from '../realism/manifest';
 export interface OutdoorData {
   /** Walkable tops: polygon corners and height (m). */
   walk: { polygon: P2[]; y: number }[];
+  /** Lower ground: outline and height; everywhere else the ground is at 0. */
+  low: { polygon: P2[]; y: number }[];
   /** x, z, bottom, width (local x), depth (local z), height, turn (rad). */
   solids: number[][];
   /** x, z, radius of tree trunks. */
@@ -36,6 +38,24 @@ const TRUNK: Partial<Record<PlantKind, number>> = {
   lollipop: 0.1,
 };
 
+/** Height of the bare ground at a point: 0, or that of the lower ground. The one place that knows it. */
+export const baseHeightAt = (
+  { low }: Pick<OutdoorData, 'low'>,
+  x: number,
+  z: number,
+): number => low.find((l) => pointInPolygon([x, z], l.polygon))?.y ?? 0;
+
+const middle = (p: readonly P2[]): P2 => [
+  p.reduce((s, q) => s + q[0], 0) / p.length,
+  p.reduce((s, q) => s + q[1], 0) / p.length,
+];
+
+/** How far a walkable top rises over the ground it stands on (m). */
+export const riseOf = (
+  data: Pick<OutdoorData, 'low'>,
+  { polygon, y }: OutdoorData['walk'][number],
+): number => round(y - baseHeightAt(data, ...middle(polygon)));
+
 const round = (v: number) => Math.round(v * 1000) / 1000;
 const area = (p: readonly P2[]) =>
   Math.abs(
@@ -59,13 +79,20 @@ export function outdoorData(
   boundary: P2[],
 ): OutdoorData {
   const inside = (x: number, z: number) => pointInPolygon([x, z], boundary);
+  const low = manifests
+    .flatMap((m) => m.low ?? [])
+    .map(({ polygon, y }) => ({ polygon: clean(polygon), y: round(y) }));
   const lawns = manifests.flatMap((m) =>
-    m.lawns.map((polygon) => ({ polygon, y: LAWN_HEIGHT })),
+    m.lawns.map((polygon) => ({
+      polygon,
+      y: LAWN_HEIGHT + baseHeightAt({ low }, ...middle(polygon)),
+    })),
   );
   return {
     walk: [...lawns, ...manifests.flatMap((m) => m.walk ?? [])]
       .map(({ polygon, y }) => ({ polygon: clean(polygon), y: round(y) }))
       .filter((w) => w.polygon.length > 2 && area(w.polygon) > 0.05),
+    low,
     solids: manifests.flatMap((m) =>
       m.solids.map((s) => [s.x, s.z, s.y ?? 0, s.w, s.d, s.h, s.r].map(round)),
     ),
@@ -79,20 +106,32 @@ export function outdoorData(
   };
 }
 
-/** Height of the highest walkable top at a point outdoors (0 on plain ground). */
+/** Height of the highest walkable top at a point outdoors, or of the bare ground. */
 export const groundHeightAt = (data: OutdoorData, x: number, z: number) =>
   data.walk.reduce(
     (top, w) => (w.y > top && pointInPolygon([x, z], w.polygon) ? w.y : top),
-    0,
+    baseHeightAt(data, x, z),
   );
 
 export function outdoorColliders(data: OutdoorData): StaticCollider[] {
   return [
+    // The floor of the lower ground, and the wall round it. The flat ground has a hole there (campusPhysics).
+    ...data.low.flatMap(({ polygon, y }, i): StaticCollider[] => [
+      {
+        kind: 'prism',
+        id: `low:${i}`,
+        polygon,
+        minY: y - 0.5,
+        maxY: y,
+        top: true,
+      },
+      { kind: 'prism', id: `bank:${i}`, polygon, minY: y, maxY: 0 },
+    ]),
     ...data.walk.map(({ polygon, y }, i): StaticCollider => ({
       kind: 'prism',
       id: `walk:${i}`,
       polygon,
-      minY: 0,
+      minY: baseHeightAt(data, ...middle(polygon)),
       maxY: y,
       top: true,
     })),
@@ -106,7 +145,7 @@ export function outdoorColliders(data: OutdoorData): StaticCollider[] {
     ...data.trunks.map(([x, z, r], i): StaticCollider => ({
       kind: 'box',
       id: `trunk:${i}`,
-      center: [x!, TRUNK_HEIGHT / 2, z!],
+      center: [x!, baseHeightAt(data, x!, z!) + TRUNK_HEIGHT / 2, z!],
       halfExtents: [r! * 0.9, TRUNK_HEIGHT / 2, r! * 0.9],
       rotationY: 0,
     })),

@@ -13,7 +13,7 @@ import {
 } from '../systems/interior';
 import type { InteriorLayout, RoomLayout } from '../systems/interior';
 import type { Campus, Vec2 } from '../types/campus';
-import { LAWN_HEIGHT } from './outdoor';
+import { LAWN_HEIGHT, riseOf, type OutdoorData } from './outdoor';
 
 // Where the campus makes sound, worked out from the same data the pictures are
 // built from (campus.json, data/details, public/world/*.json). No coordinates
@@ -313,13 +313,14 @@ export function buildPlaces(
   manifests: readonly Pick<Manifest, 'pools'>[] = [],
 ): Places {
   const walk = outdoor.walk as { polygon: Vec2[]; y: number }[];
-  const lawns = walk.filter((w) => w.y === LAWN_HEIGHT).map((w) => w.polygon);
-  const edges = lawns.flatMap((polygon) => {
+  const rise = (w: (typeof walk)[number]) =>
+    riseOf(outdoor as unknown as OutdoorData, w);
+  const drawn = walk.filter((w) => rise(w) === LAWN_HEIGHT);
+  const lawns = drawn.map((w) => w.polygon);
+  const edges = drawn.flatMap(({ polygon, y }) => {
     // Every third corner is plenty; rounded corners have many.
     const step = Math.max(1, Math.floor(polygon.length / 6));
-    return polygon
-      .filter((_, i) => i % step === 0)
-      .map((p) => at(p, LAWN_HEIGHT + 0.1));
+    return polygon.filter((_, i) => i % step === 0).map((p) => at(p, y + 0.1));
   });
   const buildings = layouts.flatMap((l): Outline[] => {
     const polygon = campus.buildings.find(
@@ -348,7 +349,7 @@ export function buildPlaces(
     hums: humsOf(layouts),
     buildings,
     lawns,
-    raised: walk.filter((w) => w.y > LAWN_HEIGHT).map((w) => w.polygon),
+    raised: walk.filter((w) => rise(w) > LAWN_HEIGHT).map((w) => w.polygon),
   };
 }
 

@@ -5,6 +5,8 @@ import { freeSpans, picturesOn, planFloor } from '../realism/rooms-plan';
 import type { SideName } from '../realism/rooms-plan';
 import { cellStyleOf, ROOM_STYLES } from '../realism/rooms-style';
 import type { Campus, Vec2 } from '../types/campus';
+import { groundHeightAt } from '../world/outdoor';
+import type { OutdoorData } from '../world/outdoor';
 import { pointInPolygon } from './campus-geometry';
 import { centroid } from './geometry-utils';
 import type { FloorLayout, InteriorLayout, Rect, RoomLayout } from './interior';
@@ -1906,12 +1908,7 @@ function areaPoints(
 
 /** Height people stand at outdoors: lawns, terraces and steps lie above the paving. */
 const groundAt = (p: Vec2) =>
-  Math.max(
-    0,
-    ...outdoor.walk
-      .filter((w) => pointInPolygon(p, w.polygon as Vec2[]))
-      .map((w) => w.y),
-  );
+  groundHeightAt(outdoor as unknown as OutdoorData, ...p);
 
 /** Benches, chairs, prayer mats and counters the outdoor models already show (art/seats.py), nearest to the middle of their area first. */
 interface DrawnSpot {

@@ -61,7 +61,7 @@ async function dracoModule(): Promise<any> {
 /** Faces that look up and lie between `low` and `high` metres. */
 export async function groundFaces(
   file: URL,
-  low = -0.2,
+  low = -0.5,
   high = 0.5,
 ): Promise<GroundFace[]> {
   const bytes = await readFile(file);

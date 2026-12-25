@@ -310,7 +310,9 @@ export async function loadWorld(
   );
   const group = new THREE.Group();
   group.name = 'realistic-world';
-  const all = <K extends 'plants' | 'pools' | 'lawns' | 'lamps' | 'vehicles'>(
+  const all = <
+    K extends 'plants' | 'pools' | 'lawns' | 'lamps' | 'vehicles' | 'low',
+  >(
     k: K,
   ) =>
     described.flatMap(
@@ -336,7 +338,7 @@ export async function loadWorld(
     q.plants,
   );
   await breathe();
-  const grass = makeGrass(all('lawns'), MAX_GRASS);
+  const grass = makeGrass(all('lawns'), MAX_GRASS, all('low'));
   grass.layers.set(1); // left out of the water mirror
   await breathe();
   const pools = makePools(all('pools'), q.mirror);

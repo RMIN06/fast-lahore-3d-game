@@ -96,13 +96,13 @@ class Site:
         add("bare", [(a + ra * x * 1.4, -(b + rb * z * 1.4), y) for x, z in c], [tuple(range(n))[::-1]], self.m, [(x * 1.4, z * 1.4) for x, z in c])
 
     # -------------------------------------------------------- paving
-    def pave(self, regions, beds, holes=(), pool=(), edge=0.25, line=0.06):
+    def pave(self, regions, beds, holes=(), pool=(), edge=0.25, line=0.06, cuts=()):
         """Rectilinear paving. `regions`: (material, rects, height), first match wins. Every bed gets a soldier-brick
-        border and, on `tile_path`, a thin dark line; pool sides get a brick rim."""
+        border and, on `tile_path`, a thin dark line; pool sides get a brick rim. No face crosses the edges of the rects `cuts`."""
         grow = lambda r, d: (r[0] - d, r[1] - d, r[2] + d, r[3] + d)
         near = lambda r, a, b, d: r[0] - d < a < r[2] + d and r[1] - d < b < r[3] + d
         rings = [edge, edge + line]
-        lines = [r for _, rs, _ in regions for r in rs] + list(holes) + [grow(b, d) for b in beds for d in (0, *rings)] + \
+        lines = [r for _, rs, _ in regions for r in rs] + list(holes) + list(cuts) + [grow(b, d) for b in beds for d in (0, *rings)] + \
                 [grow(b, d) for b in pool for d in (0, edge, 0.5, 0.56)]
         xs, ys = (sorted({round(r[i + k], 3) for r in lines for k in (0, 2)}) for i in (0, 1))
         inside = lambda rs, a, b, d=0.0: next((r for r in rs if near(r, a, b, d)), None)
@@ -123,6 +123,7 @@ class Site:
                 return "stone_dark", hit[1], None
             return hit[0], hit[1], inside(next(rs for m, rs, _ in regions if m == "band"), a, b) if hit[0] == "band" else None
 
+        stops = {round(r[k], 3) for r in cuts for k in (0, 2)}
         grid = [[kind((a + a1) / 2, (b + b1) / 2) for a, a1 in zip(xs, xs[1:])] for b, b1 in zip(ys, ys[1:])]
 
         def border_uv(q):
@@ -136,7 +137,7 @@ class Site:
             while i < len(row):
                 k = row[i]
                 e = i + 1
-                while k and e < len(row) and row[e] == k and k[0] != "edging":
+                while k and e < len(row) and row[e] == k and k[0] != "edging" and xs[e] not in stops:
                     e += 1
                 if k:
                     r = (xs[i], ys[j], xs[e], ys[j + 1])
@@ -164,13 +165,72 @@ class Site:
                         self.flat(k[0], r, k[1], (lambda a, b: (a * 0.86, -b * 0.86)) if k[0] == "tile_path" else None)
                 i = e
 
-    def ground(self, mat, r, y, holes=()):
+    def ground(self, mat, r, y, holes=(), cuts=()):
         """Plain ground sheet with rectangular holes."""
-        self.pave([(mat, [r], y)], [], holes)
+        self.pave([(mat, [r], y)], [], holes, cuts=cuts)
+
+    # -------------------------------------------------------- lower ground
+    def sink(self, outline, depth):
+        """Lowers everything made so far that reaches into the outline, models and lists alike. What only touches it stays."""
+        back, ring = self.m.inverted(), [Vector(p) for p in outline]
+
+        def within(a, b):
+            """Inside the outline and more than 5 mm from its edge."""
+            q, odd, near = Vector((a, b)), False, 1e9
+            for p, r in zip(ring, ring[1:] + ring[:1]):
+                if (p.y > b) != (r.y > b) and a < (r.x - p.x) * (b - p.y) / (r.y - p.y) + p.x:
+                    odd = not odd
+                d = r - p
+                near = min(near, (q - p - d * max(0, min(1, (q - p).dot(d) / d.length_squared))).length)
+            return odd and near > 0.005
+
+        def local(x, z):
+            q = back @ Vector((x, -z, 0))
+            return q.x, -q.y
+
+        for parts in GROUPS.values():
+            for i, (v, f) in enumerate(parts):
+                near = [back @ p for p in v]
+                near.append(sum(near, Vector()) / len(v))
+                if any(within(q.x, -q.y) for q in near):
+                    parts[i] = ([Vector((p.x, p.y, p.z - depth)) for p in v], f)
+        for key in ("plants", "solids"):
+            for e in self.out[key]:
+                if within(*local(e["x"], e["z"])):
+                    e["y"] = round(e.get("y", 0) - depth, 3)
+        for e in self.out["lamps"]:
+            if within(*local(e[0], e[2])):
+                e[1] = round(e[1] - depth, 2)
+        for key in ("pools", "walk"):
+            for e in self.out[key]:
+                if any(within(*local(*p)) for p in e["polygon"]):
+                    e["y"] = round(e["y"] - depth, 4)
+        self.out["low"] = [{"polygon": [self.p(*p) for p in outline], "y": -depth}]
+
+    def flight(self, p, q, down, top, low, risers, tread, floor):
+        """Marble steps from the edge p -> q (height `top`) towards `down`, to the paving at `low`. Their sides reach down to `floor`."""
+        p, q, d = Vector(p), Vector(q), Vector(down)
+        if (q - p).cross(d) < 0:  # so that every face below looks the right way
+            p, q = q, p
+        length, rise, lip = (q - p).length, (top - low) / risers, d * 0.025
+        up = lambda r, h: (r.x, -r.y, h)
+        rect = lambda r, s: (min(r.x, s.x), min(r.y, s.y), max(r.x, s.x), max(r.y, s.y))
+        for k in range(risers):
+            y, e = top - k * rise, d * (k * tread + 0.01)  # just in front of the wall behind the steps
+            back = e - d * tread  # the first one is a marble edge on the higher floor
+            self.flat("terrace", rect(p + back, q + e + lip), y)
+            for off, hi, lo in ((e + lip, y, y - 0.035), (e, y - 0.035, y - rise)):  # nosing, then the riser
+                add("terrace", [up(p + off, hi), up(q + off, hi), up(q + off, lo), up(p + off, lo)], [(3, 2, 1, 0)], self.m,
+                    [(0, hi * 3), (length, hi * 3), (length, lo * 3), (0, lo * 3)])
+            if k:
+                self.walk(rect(p + back, q + e), y)
+                for c, face in ((p, (3, 2, 1, 0)), (q, (0, 1, 2, 3))):  # closed sides
+                    add("terrace", [up(c + back, y), up(c + e, y), up(c + e, floor), up(c + back, floor)], [face], self.m,
+                        [(0, y * 3), (tread, y * 3), (tread, floor * 3), (0, floor * 3)])
 
     # -------------------------------------------------------- terraces
-    def terrace(self, spec, top, low):
-        """Marble terrace with a flight of steps on one side. `rects` cover the top, `front` is the step edge."""
+    def terrace(self, spec, top, low, floor=0.0):
+        """Marble terrace with a flight of steps on one side. `rects` cover the top, `front` is the step edge, `floor` the foot of its sides."""
         for r in spec["rects"]:
             self.flat("terrace", r, top)
         a0, a1, b, out, n, tread = (spec["front"][k] for k in ("a0", "a1", "b", "dir", "risers", "tread"))
@@ -197,7 +257,7 @@ class Site:
             for k in range(1, n):
                 e = b + out * k * tread
                 pts += [(e - out * tread, top - k * rise), (e, top - k * rise)]
-            pts += [(b + out * (n - 1) * tread, 0.0), (back, 0.0)]
+            pts += [(b + out * (n - 1) * tread, floor), (back, floor)]
             f = tuple(range(len(pts)))
             add("terrace", [(a, -q, h) for q, h in pts], [f if (s > 0) == (out > 0) else f[::-1]], self.m, [(q, h * 3) for q, h in pts])
         for l in spec.get("inlay", ()):

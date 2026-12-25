@@ -76,10 +76,12 @@ for b in D["benches"]:
 # ---------------------------------------------------------------- fountain court
 D = part("courtyard")
 S = Frame(D["frame"])
+DEEP = D["low"]["depth"]  # benches and mats all stand in the lower garden
+assert all(distance(*p, D["low"]["outline"]) == 0 for p in [b["at"] for b in D["benches"]] + [D["stoneBench"][:2], D["prayerPlace"]["strip"]["at"]])
 for b in D["benches"]:
-    spot("bench", *S.p(*b["at"]), b.get("base", 0.03), S.r + b["yaw"], SEAT_SITE, top=TOP_SITE)
+    spot("bench", *S.p(*b["at"]), round(b.get("base", 0.03) - DEEP, 3), S.r + b["yaw"], SEAT_SITE, top=TOP_SITE)
 a, b, _ = D["stoneBench"]
-spot("bench", *S.p(a, b), 0.05, S.r + math.copysign(math.pi / 2, -a), top=TOP_STONE)  # no back: look at the fountain
+spot("bench", *S.p(a, b), round(0.05 - DEEP, 3), S.r + math.copysign(math.pi / 2, -a), top=TOP_STONE)  # no back: look at the fountain
 # One place per niche of the long mats under the big tree; the head of a mat is its local +y.
 # The place is near its foot end, like that of mat_prayer in furniture.py.
 P = D["prayerPlace"]
@@ -88,7 +90,7 @@ cx, cz = S.p(*R["at"])
 for q in P["mats"]:
     for i in range(q["places"]):
         x, y = q["from"] + (i + 0.5) * P["place"], R["size"][1] / 2 - 0.12 - P["matDepth"] / 2
-        spot("prayer", cx + x * math.cos(turn) - y * math.sin(turn), cz - x * math.sin(turn) - y * math.cos(turn), D["levels"]["apron"], turn + math.pi, -0.34, "prayer-tree")
+        spot("prayer", cx + x * math.cos(turn) - y * math.sin(turn), cz - x * math.sin(turn) - y * math.cos(turn), round(D["levels"]["apron"] - DEEP, 3), turn + math.pi, -0.34, "prayer-tree")
 
 # ---------------------------------------------------------------- north garden
 D = part("north")

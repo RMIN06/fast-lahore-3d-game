@@ -9,6 +9,7 @@ import { useWorldStore } from '../../../state/world-store';
 import { loadedCampus } from '../../../world/campus';
 import { groundTypeAt, HARD } from '../../../world/ground-map';
 import type { GroundMap } from '../../../world/ground-map';
+import { outdoorBaseAt } from '../../../world/interiors';
 import type { MiniGameContext, Vec3 } from '../../types';
 import { bestOf, clockText, noteBest, stars } from '../best';
 import { placeAt, worldGames } from '../data';
@@ -194,7 +195,8 @@ class RainDash extends WorldGame {
           continue;
         const at = query && ground(query, [x, 0, z], 0.4);
         // Out in the open: rooms are dry anyway, and so is what lies under a floor.
-        if (at && at[1] < 0.5 && at[1] > -0.3) spots.push({ at });
+        const high = at ? at[1] - outdoorBaseAt(at[0], at[2]) : 1;
+        if (at && high < 0.5 && high > -0.3) spots.push({ at });
       }
     const f = this.ctx.player.feet();
     spots.sort(

@@ -39,15 +39,16 @@ for (const id of ids.filter((i) => !only.length || only.includes(i))) {
     const { default: json } = await import('/data/campus.json');
     const { campus } = loadCampus(json, { mode: 'site-plan' });
     const s = spots.spotsOf(campus).find((o) => o.id === which);
-    const [x, , z] = s.at,
+    const [x, ground, z] = s.at,
+      eye = ground + spots.EYE,
       far = 20 * Math.cos(s.pitch);
     const [big] = window.drawShot({
       cam: [
         x,
-        spots.EYE,
+        eye,
         z,
         x - Math.sin(s.yaw) * far,
-        spots.EYE + 20 * Math.sin(s.pitch),
+        eye + 20 * Math.sin(s.pitch),
         z - Math.cos(s.yaw) * far,
       ],
       minutes: spots.photoHunt.minutes,

@@ -1,6 +1,7 @@
 import { pointInPolygon } from '../systems/campus-geometry';
 import type { Vec2 } from '../types/campus';
 import { loadedCampus } from '../world/campus';
+import { outdoorBaseAt } from '../world/interiors';
 import { LAWN_HEIGHT } from '../world/outdoor';
 import {
   groundAt,
@@ -46,7 +47,10 @@ export const photoLandmark = (): Vec2 =>
 
 const grass = (x: number, z: number, room: number): boolean => {
   const y = groundAt(x, z, 0);
-  return Math.abs(y - LAWN_HEIGHT) < 0.01 && isClear([x, y, z], room);
+  return (
+    Math.abs(y - outdoorBaseAt(x, z) - LAWN_HEIGHT) < 0.01 &&
+    isClear([x, y, z], room)
+  );
 };
 
 /** Free grass everywhere in a circle. */
