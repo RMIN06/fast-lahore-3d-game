@@ -210,7 +210,7 @@ export class Cricket implements Session {
   private bowlerNow: Bowler = BOWLERS[0]!;
   protected next: Delivery | undefined;
   protected past: Memory[] = [];
-  private hits: { deg: number; high: boolean }[] = [];
+  protected hits: { deg: number; high: boolean }[] = [];
   protected field: FieldName = 'normal';
   /** Index in KINDS of the ball you bowl. */
   private kind = 0;
