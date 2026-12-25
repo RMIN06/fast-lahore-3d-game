@@ -212,5 +212,5 @@ test('a crowd costs next to nothing', () => {
     });
   const each = (performance.now() - start) / 200;
   console.log(`60 people: ${each.toFixed(3)} ms a frame`);
-  expect(each).toBeLessThan(3);
+  expect(each).toBeLessThan(2);
 });

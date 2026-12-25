@@ -5,7 +5,7 @@ import { insideInterior } from '../systems/interior';
 import type { Vec3 } from '../systems/npc';
 import type { Vec2 } from '../types/campus';
 import { loadedCampus } from './campus';
-import { groundTypeAt, HARD, type GroundMap } from './ground-map';
+import { HARD, type GroundMap } from './ground-map';
 import { interiorLayouts, outdoorBaseAt } from './interiors';
 import type { OutdoorData } from './outdoor';
 
@@ -43,8 +43,26 @@ function tops(): Map<number, OutdoorData['walk']> {
   return table;
 }
 
-const hard = (x: number, z: number) =>
-  groundTypeAt(groundJson as GroundMap, x, z) === HARD;
+const map = groundJson as GroundMap;
+let squares: Uint8Array | undefined;
+/** 1 for every square of paving; the run lengths of the file are unpacked once. */
+function unpack(): Uint8Array {
+  const out = new Uint8Array(map.width * map.rows.length).fill(1);
+  map.rows.forEach((row, r) => {
+    let at = r * map.width;
+    row.forEach((n, i) => {
+      if (i % 3 !== HARD) out.fill(0, at, at + n);
+      at += n;
+    });
+  });
+  return out;
+}
+function hard(x: number, z: number): boolean {
+  const c = Math.floor((x - map.origin[0]) / map.cell),
+    r = Math.floor((z - map.origin[1]) / map.cell);
+  if (c < 0 || r < 0 || c >= map.width || r >= map.rows.length) return true;
+  return (squares ??= unpack())[r * map.width + c] === 1;
+}
 /** The map of paving has squares of 30 cm: its edge may lie half a square farther out. */
 const paved = (x: number, z: number) =>
   hard(x, z) ||
@@ -65,10 +83,29 @@ export function drawnGroundAt(x: number, z: number): number {
   return y;
 }
 
+/** People use the same ways all day: heights are kept by squares of 3 cm. */
+const FINE = 0.03,
+  KEPT = 60_000;
+const kept = new Map<number, number>();
+function keptGroundAt(x: number, z: number): number {
+  const i = Math.round(x / FINE),
+    j = Math.round(z / FINE),
+    k = (i + 50_000) * 100_000 + j + 50_000;
+  let y = kept.get(k);
+  if (y === undefined) {
+    if (kept.size >= KEPT) kept.clear();
+    kept.set(k, (y = drawnGroundAt(i * FINE, j * FINE)));
+  }
+  return y;
+}
+
 /** Half the length of a foot and the step it takes (m): over an edge the height changes along this way. */
 export const REACH = 0.15;
 const SAMPLES = 7;
 const heights = new Float64Array(SAMPLES + 2);
+/** Nobody treads into a gap a centimetre wide between two steps. */
+const closed = (i: number) =>
+  Math.max(heights[i]!, Math.min(heights[i - 1]!, heights[i + 1]!));
 /** Ground farther than this from the walking map is another level (m). */
 const SAME = 0.5;
 /** More than a step beside the feet is the edge of a terrace or a wall (m). */
@@ -87,17 +124,14 @@ export function footingAt(
   // One more at each end, for the narrow gaps.
   for (let i = -1; i <= SAMPLES; i += 1) {
     const along = REACH * ((2 * i) / (SAMPLES - 1) - 1);
-    heights[i + 1] = drawnGroundAt(x + dx * along, z + dz * along);
+    heights[i + 1] = keptGroundAt(x + dx * along, z + dz * along);
   }
-  // Nobody treads into a gap a centimetre wide between two steps.
-  const over = (i: number) =>
-    Math.max(heights[i]!, Math.min(heights[i - 1]!, heights[i + 1]!));
-  const middle = over((SAMPLES + 1) / 2);
+  const middle = closed((SAMPLES + 1) / 2);
   if (Math.abs(middle - y) > SAME) return undefined;
   let sum = 0,
     count = 0;
   for (let i = 1; i <= SAMPLES; i += 1) {
-    const h = over(i);
+    const h = closed(i);
     if (Math.abs(h - middle) > STEP) continue;
     sum += h;
     count += 1;
