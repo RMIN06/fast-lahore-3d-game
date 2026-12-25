@@ -1,60 +1,508 @@
+/* --- the confidence: small, beside the compass, clear of every game's own signs --- */
 .conduct {
   position: fixed;
-  top: 12px;
-  right: 20px;
+  top: 11px;
+  left: min(calc(50% + 208px), calc(100% - 156px));
   z-index: 9;
-  display: grid;
-  grid-template-columns: auto 130px auto;
+  display: flex;
   align-items: center;
   gap: 8px;
   color: var(--marble);
   pointer-events: none;
+  zoom: var(--ui);
 }
-.conduct span {
-  height: 8px;
-  background: #0c1130b0;
-}
-.conduct i {
-  display: block;
-  height: 100%;
-  background: var(--glaze-light);
-  transition: width 0.7s var(--out);
-}
-.conduct-won {
-  position: fixed;
-  top: 40px;
-  right: 20px;
-  z-index: 9;
+.conduct p {
+  display: grid;
   margin: 0;
-  color: var(--sun);
-  animation: conduct-won 4s forwards;
+  color: #fff;
+  line-height: 1;
+  text-shadow:
+    0 1px 2px #000,
+    0 0 4px #000c,
+    0 0 11px #000a;
 }
-@keyframes conduct-won {
-  85% {
+.conduct b {
+  font: 600 17px/1 var(--sign);
+  font-variant-numeric: tabular-nums;
+}
+.conduct span:not(.tiles) {
+  margin-top: 2px;
+  font-size: 11.5px;
+}
+.conduct[data-jolt] {
+  animation: conduct-jolt 0.5s;
+}
+@keyframes conduct-jolt {
+  0% {
+    transform: none;
+  }
+  12% {
+    transform: translate(3px, 8px) rotate(3deg);
+  }
+  34% {
+    transform: translate(-4px, -3px) rotate(-2.4deg);
+  }
+  58% {
+    transform: translate(3px, 2px) rotate(1.4deg);
+  }
+  80% {
+    transform: translate(-1px, 0) rotate(-0.6deg);
+  }
+}
+
+/* --- something won ---- */
+.won {
+  position: fixed;
+  top: 62px;
+  right: 20px;
+  z-index: 12;
+  padding: 8px 16px 9px;
+  border-radius: 7px;
+  background: linear-gradient(#1f2a6a, #131a48);
+  box-shadow:
+    inset 0 0 0 3px #161f52,
+    inset 0 0 0 4px #f3eee4b3,
+    0 3px 0 #070b26,
+    0 10px 18px #0007;
+  color: var(--marble);
+  pointer-events: none;
+  transform-origin: 50% -30px;
+  animation:
+    won-in 0.7s ease-out,
+    won-out 0.35s ease-in 5.2s forwards;
+  zoom: var(--ui);
+}
+.won p {
+  max-width: 250px;
+  margin: 0 0 4px;
+  color: #fff;
+  font: 600 16px/1.25 var(--sign);
+}
+.won div {
+  display: flex;
+  gap: 16px;
+  font: 600 20px/1 var(--sign);
+  font-variant-numeric: tabular-nums;
+}
+.won div.is-in {
+  animation: won-takes 0.36s var(--out);
+}
+.won span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.point {
+  width: 17px;
+  height: 17px;
+  border-radius: 3px;
+  background: linear-gradient(150deg, #fff3d8, var(--sun) 45%, #cf8a2e);
+  box-shadow: inset 0 -2px 1px #9b5f14;
+  transform: rotate(45deg) scale(0.86);
+}
+.won-fly {
+  position: fixed;
+  top: 88px;
+  right: 60px;
+  z-index: 13;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--sun);
+  pointer-events: none;
+  animation: won-fly 1.05s cubic-bezier(0.55, 0, 0.75, 0.4) both;
+  zoom: var(--ui);
+}
+.won-fly strong {
+  font: 700 34px/1 var(--sign);
+  text-shadow:
+    0 2px 0 #3a2208,
+    0 0 14px #0009;
+}
+@keyframes won-in {
+  from {
+    opacity: 0;
+    transform: perspective(500px) rotateX(-70deg);
+  }
+  45% {
     opacity: 1;
+    transform: perspective(500px) rotateX(18deg);
+  }
+  75% {
+    transform: perspective(500px) rotateX(-7deg);
+  }
+}
+@keyframes won-out {
+  to {
+    opacity: 0;
+    transform: translateY(-24px);
+  }
+}
+@keyframes won-takes {
+  40% {
+    transform: scale(1.16);
+  }
+}
+@keyframes won-fly {
+  0% {
+    opacity: 0;
+    transform: translate(calc(-46vw / var(--ui)), calc(46vh / var(--ui)))
+      scale(0.4);
+  }
+  28% {
+    opacity: 1;
+    transform: translate(calc(-46vw / var(--ui)), calc(38vh / var(--ui)))
+      scale(2.3);
+  }
+  48% {
+    transform: translate(calc(-45vw / var(--ui)), calc(38vh / var(--ui)))
+      scale(2.1);
   }
   100% {
+    opacity: 1;
+    transform: scale(0.7);
+  }
+}
+
+/* --- the letter of the office ---- */
+.dc-notice {
+  position: fixed;
+  top: 50%;
+  right: clamp(24px, 4.5vw, 90px);
+  z-index: 40;
+  width: 304px;
+  margin-top: -190px;
+  pointer-events: none;
+  zoom: var(--ui);
+}
+.dc-paper {
+  position: relative;
+  padding: 20px 24px 16px 34px;
+  background:
+    radial-gradient(circle at 15px 92px, #0000 5px, #0000 5px) 0 0,
+    linear-gradient(#0000 49.7%, #0000001c 50%, #ffffff80 50.4%, #0000 51.5%),
+    linear-gradient(100deg, #e6e9e4, #f7f8f4 40%, #e9ece7);
+  box-shadow:
+    0 1px 0 #fff inset,
+    0 18px 34px #0009,
+    0 3px 7px #0006;
+  color: #22252c;
+  font-family: 'Times New Roman', Tinos, serif;
+  /* Two holes for the file. */
+  mask: radial-gradient(circle 6px at 16px 31%, #0000 96%, #000) 0 0 / 100%
+    50.1% repeat-y;
+  animation:
+    dc-falls 0.5s cubic-bezier(0.3, 0.5, 0.4, 1) both,
+    dc-hit 0.34s 0.74s,
+    dc-filed 0.55s cubic-bezier(0.6, 0, 0.9, 0.5) 5s forwards;
+  transform: rotate(2.4deg);
+}
+.is-last .dc-paper {
+  animation:
+    dc-falls 0.5s cubic-bezier(0.3, 0.5, 0.4, 1) both,
+    dc-hit 0.34s 0.74s;
+}
+.dc-paper :is(h2, p, b, span, dt, dd) {
+  color: inherit;
+  font-family: inherit;
+}
+.dc-paper header {
+  padding-bottom: 7px;
+  border-bottom: 3px double #22252c;
+  text-align: center;
+}
+.dc-paper header b {
+  display: block;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.dc-paper header span {
+  font-size: 12.5px;
+  font-style: italic;
+}
+.dc-paper dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 5px 9px;
+  margin: 11px 0 10px;
+  font-size: 14px;
+}
+.dc-paper dd {
+  margin: 0;
+  border-bottom: 1.5px dotted #6a6e78;
+}
+.dc-paper :is(dd, .dc-reason) {
+  color: #1d3aa3;
+  font-family: 'Segoe Print', 'Ink Free', 'Comic Neue', cursive;
+  font-weight: 600;
+}
+.dc-paper dd {
+  font-size: 13.5px;
+  line-height: 1.25;
+}
+.dc-paper h2 {
+  margin: 0 0 5px;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.dc-paper p {
+  margin: 4px 0;
+  font-size: 15px;
+  line-height: 1.32;
+}
+.dc-paper .dc-reason {
+  margin: 2px 0 8px;
+  font-size: 18px;
+  line-height: 1.5;
+  text-decoration: underline dotted #6a6e78 1.5px;
+  text-underline-offset: 5px;
+}
+.dc-paper footer {
+  display: grid;
+  width: 118px;
+  margin: 8px 0 0;
+  font-size: 12.5px;
+}
+.dc-paper footer svg {
+  height: 32px;
+  margin-bottom: -6px;
+  fill: none;
+  stroke: #1d3aa3;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dc-paper footer span {
+  border-top: 1px solid #22252c;
+}
+.dc-stamp {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: grid;
+  gap: 1px;
+  padding: 6px 12px 7px;
+  border: 3px solid #b3142c;
+  outline: 1.5px solid #b3142c;
+  outline-offset: 2px;
+  border-radius: 5px;
+  color: #b3142c;
+  text-align: center;
+  filter: url(#dc-ink);
+  mix-blend-mode: multiply;
+  transform: rotate(-13deg);
+  animation: dc-inked 0.01s 0.76s backwards;
+}
+.dc-paper .dc-stamp :is(span, b) {
+  font-family: var(--sign);
+  font-weight: 700;
+  line-height: 1;
+}
+.dc-stamp span {
+  font-size: 16px;
+}
+.dc-stamp b {
+  font-size: 27px;
+}
+/* The wooden stamp comes down, stays for a moment, lifts away. */
+.dc-hand {
+  position: absolute;
+  right: -2px;
+  bottom: 14px;
+  width: 150px;
+  opacity: 0;
+  filter: drop-shadow(0 12px 9px #0007);
+  transform-origin: 50% 100%;
+  animation: dc-hand 0.72s 0.42s both;
+}
+@keyframes dc-falls {
+  0% {
+    opacity: 0;
+    transform: translate(70px, -78vh) rotate(-24deg);
+  }
+  30% {
+    opacity: 1;
+  }
+  55% {
+    transform: translate(-34px, -20vh) rotate(11deg);
+  }
+  100% {
+    transform: rotate(2.4deg);
+  }
+}
+@keyframes dc-hit {
+  0%,
+  100% {
+    transform: rotate(2.4deg);
+  }
+  22% {
+    transform: translate(2px, 11px) rotate(3.6deg) scale(0.985);
+  }
+  55% {
+    transform: translate(-1px, -4px) rotate(1.7deg);
+  }
+}
+@keyframes dc-filed {
+  20% {
+    opacity: 1;
+    transform: translateX(-16px) rotate(1deg);
+  }
+  100% {
+    opacity: 0.6;
+    transform: translateX(130%) rotate(9deg);
+  }
+}
+@keyframes dc-inked {
+  from {
     opacity: 0;
   }
 }
-.dc-notice {
-  position: fixed;
-  top: 18%;
-  left: 50%;
-  z-index: 40;
-  width: 320px;
-  margin-left: -160px;
-  padding: 22px;
-  background: #f4f0e2;
-  color: #1b1b1b;
+@keyframes dc-hand {
+  0% {
+    opacity: 0;
+    transform: translate(60px, -230px) rotate(16deg) scale(1.5);
+  }
+  25% {
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.7, 0, 1, 0.6);
+  }
+  46% {
+    opacity: 1;
+    transform: rotate(-13deg);
+  }
+  62% {
+    opacity: 1;
+    transform: rotate(-13deg);
+    animation-timing-function: ease-in;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(90px, -190px) rotate(12deg) scale(1.35);
+  }
 }
+
+/* --- WASTED: the same red stamp, on the whole world ---- */
 .wasted {
   position: fixed;
   inset: 0;
   z-index: 60;
   display: grid;
-  place-content: center;
+  align-content: center;
   justify-items: center;
-  background: #000c;
-  color: var(--marble);
+  gap: 26px;
+  overflow: hidden;
+  background: radial-gradient(#0a0c1470, #06070ce6 88%);
+  color: #fff;
+}
+.wasted h2 {
+  padding: 4px 34px 10px;
+  border: 9px solid #d3142f;
+  outline: 4px solid #d3142f;
+  outline-offset: 7px;
+  border-radius: 12px;
+  color: #d3142f;
+  font: 700 clamp(88px, 15.5vw, 300px) / 0.98 var(--sign);
+  letter-spacing: 0.01em;
+  filter: url(#dc-ink);
+  transform: rotate(-5deg);
+  animation: wasted-slam 0.3s cubic-bezier(0.7, 0, 0.9, 0.5) both;
+}
+@keyframes wasted-slam {
+  from {
+    opacity: 0;
+    transform: rotate(7deg) scale(3.4);
+  }
+  70% {
+    opacity: 1;
+  }
+}
+.wasted p,
+.wasted ul {
+  margin: 10px 0 0;
+  color: #fff;
+  font: 600 25px/1.3 var(--sign);
+  zoom: var(--ui);
+}
+.wasted ul {
+  display: flex;
+  gap: 40px;
+  padding: 0;
+  list-style: none;
+}
+.wasted li {
+  position: relative;
+  animation: wasted-line 0.25s both;
+}
+/* Struck off the list with a pen, one after the other. */
+.wasted li i {
+  position: absolute;
+  top: 54%;
+  right: -9px;
+  left: -9px;
+  height: 4px;
+  border-radius: 2px;
+  background: #d3142f;
+  transform: rotate(-3deg);
+  transform-origin: 0 50%;
+  animation: wasted-strike 0.2s ease-in both;
+}
+@keyframes wasted-line {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes wasted-strike {
+  from {
+    transform: rotate(-3deg) scaleX(0);
+  }
+}
+.wasted__go {
+  margin: 0;
+  zoom: var(--ui);
+  transition: opacity 0.3s;
+}
+.wasted__go button {
+  min-width: 230px;
+  min-height: 52px;
+  font-size: 21px;
+}
+.wasted__go button kbd {
+  margin-left: 10px;
+}
+.wasted.is-over .wasted__go {
+  opacity: 0;
+}
+.wasted::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+.wasted.is-dark::after {
+  opacity: 1;
+}
+.wasted-dawn {
+  position: fixed;
+  inset: 0;
+  z-index: 61;
+  background: #000;
+  pointer-events: none;
+  transition: opacity 0.8s;
+}
+.wasted-dawn.is-open {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Without movement the letter would never go, nor the flying points arrive. */
+  .won-fly,
+  .dc-hand {
+    display: none;
+  }
 }

@@ -25,7 +25,7 @@ import { interiorLayouts } from '../world/interiors';
 // under one group; the runner reports leaks (bodies, colliders, objects)
 // after every exit.
 
-const PAUSING = ['pause', 'settings'];
+const PAUSING = ['pause', 'settings', 'wasted'];
 
 export function MiniGameHost() {
   const { camera, gl } = useThree();

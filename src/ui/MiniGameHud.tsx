@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef } from 'react';
 import type { MouseEvent } from 'react';
 import type { BoardHud, MiniGameHud as Hud } from '../minigames/types';
 import { WORLD_GAMES } from '../minigames/schema';
+import { useConductStore } from '../state/conduct-store';
 import { useMiniGameStore } from '../state/minigame-store';
 import { useTaskStore } from '../state/task-store';
 import { MatchBoard } from './MatchBoard';
@@ -38,6 +39,7 @@ export function MiniGameHud() {
 function GameHud() {
   const active = useMiniGameStore((s) => s.active);
   const hud = useMiniGameStore((s) => s.hud);
+  const wasted = useConductStore((s) => s.wasted);
   const last = useMiniGameStore((s) => s.last);
   if (active && hud?.board)
     return <BoardPanel title={active.title} hud={hud} board={hud.board} />;
@@ -94,7 +96,7 @@ function GameHud() {
         <p className="panel__hint">{hud?.help}</p>
       </section>
     );
-  if (!last) return null;
+  if (!last || wasted) return null;
   return (
     <section
       className="minigame-hud minigame-hud--result"

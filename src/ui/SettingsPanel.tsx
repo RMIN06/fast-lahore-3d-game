@@ -147,6 +147,27 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
       <p className="panel__hint">
         Left and Right arrow then turn you round. A and D still step sideways.
       </p>
+      <label className="check">
+        <input
+          type="checkbox"
+          data-testid="set-scary"
+          checked={settings.scary ?? true}
+          onChange={(event) => setSettings({ scary: event.target.checked })}
+        />
+        Scary scenes
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          data-testid="set-shake"
+          checked={settings.shake ?? true}
+          onChange={(event) => setSettings({ shake: event.target.checked })}
+        />
+        Screen shake
+      </label>
+      <p className="panel__hint">
+        Without scary scenes the same moments are bright and short.
+      </p>
       <label>
         Mouse speed {Math.round((settings.mouse ?? 1) * 100)}%
         <input
