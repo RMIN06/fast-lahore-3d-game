@@ -1,147 +1,110 @@
 import * as THREE from 'three';
+import { pools } from '../fx/water';
+import type { RainHere } from '../fx/water';
+import { roof, roofHeight } from '../systems/roof-map';
+import type { RoofMap } from '../systems/roof-map';
 import { air } from './atmosphere';
-import { roof } from '../systems/roof-map';
+import { crowns, curtains, drips, drops } from './rain-drops';
+import { look } from './rain-look';
+import { Splashes } from './splashes';
+import { AREA, DEPTH, TOP } from './wet';
 
 /**
- * Rain round the player: falling drops and small splashes where they land. A
- * picture of the campus from above says how high everything is, so it stays dry
- * under roofs, trees and canopies, also when one looks out of a window.
+ * Rain round the player: drops of all sizes, curtains of it farther away, small
+ * crowns where they land and water dripping from every edge. A picture of the
+ * campus from above says how high everything is, so it stays dry under roofs,
+ * trees and canopies, also when one looks out of a window.
  */
-
-/** Side and height of the box of rain that moves along with the eye (m). */
-const BOX = new THREE.Vector3(30, 15, 30);
 const DROPS = 5200,
-  SPLASHES = 700;
-/** Side of the picture from above (m), its pixels, and how far one walks before a new one. */
-const AREA = 72,
-  PIXELS = 768,
+  NEAR = 70,
+  CROWNS = 1500,
+  DRIPS = 420;
+/** Pixels of the picture from above, and how far one walks before a new one. */
+const PIXELS = 768,
   RENEW = 14;
-const TOP = 45,
-  DEPTH = 60;
+/** Share of the wind that the drops take on. */
+const LEAN = 0.5;
+/** Drips are looked for this far around the eye (m). */
+const EDGES = 20;
 
-const uniforms = {
-  uClock: { value: 0 },
-  uRain: { value: 0 },
-  uEye: { value: new THREE.Vector3() },
-  uWind: { value: new THREE.Vector2() },
-  uRoof: { value: null as THREE.Texture | null },
-  /** Middle of the picture from above (x, z). */
-  uRoofAt: { value: new THREE.Vector2() },
-};
-
-const ROOF_GLSL = /* glsl */ `
-#include <packing>
-uniform sampler2D uRoof; uniform vec2 uRoofAt;
-float roofAt(vec2 at){
-  vec2 uv = (at - uRoofAt) / ${AREA.toFixed(1)} + 0.5;
-  return ${TOP.toFixed(1)} - ${DEPTH.toFixed(1)} * unpackRGBAToDepth(textureLod(uRoof, vec2(uv.x, 1.0 - uv.y), 0.0));
-}`;
-
-/** Copies of a small square; `seed` is all that differs. */
-function copies(count: number): THREE.InstancedBufferGeometry {
-  const g = new THREE.InstancedBufferGeometry();
-  g.setAttribute(
-    'position',
-    new THREE.BufferAttribute(
-      new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]),
-      3,
-    ),
-  );
-  g.setIndex([0, 1, 2, 0, 2, 3]);
-  const seed = new Float32Array(count * 4);
-  let s = 7;
-  for (let i = 0; i < seed.length; i++)
-    seed[i] = (s = (s * 16807) % 2147483647) / 2147483647;
-  g.setAttribute('seed', new THREE.InstancedBufferAttribute(seed, 4));
-  g.instanceCount = 0;
-  return g;
+/** Where water runs off: the nearest edges, for the drops and for the ear. */
+export interface Edge {
+  x: number;
+  /** Height of the edge and of the ground below it. */
+  y: number;
+  z: number;
+  ground: number;
 }
 
-function drops() {
-  const mesh = new THREE.Mesh(
-    copies(DROPS),
-    new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      uniforms: { ...uniforms, uHorizon: air.uHorizon },
-      vertexShader: /* glsl */ `
-attribute vec4 seed; uniform float uClock; uniform vec3 uEye; uniform vec2 uWind; varying float vA; varying float vAcross;
-${ROOF_GLSL}
-void main(){
-  const vec3 box = vec3(${BOX.x.toFixed(1)}, ${BOX.y.toFixed(1)}, ${BOX.z.toFixed(1)});
-  vec3 fall = vec3(uWind.x * 0.55, -7.6 - 1.8 * seed.w, uWind.y * 0.55);
-  vec3 low = uEye - box * vec3(0.5, 0.42, 0.5);
-  vec3 p = mod(seed.xyz * box + fall * uClock - low, box) + low;
-  vec3 toEye = uEye - p; float far = length(toEye);
-  vec3 way = normalize(fall), side = normalize(cross(way, toEye));
-  // Never thinner than a pixel: far drops get fainter instead.
-  float wide = max(0.0022, far * 0.0011);
-  vA = min(1.0, 0.0052 / wide) * smoothstep(0.35, 1.2, far) * smoothstep(15.0, 9.0, far);
-  vA *= step(roofAt(p.xz), p.y);
-  vAcross = position.x;
-  p += side * position.x * wide - way * position.y * (0.3 + 0.3 * seed.w);
-  gl_Position = vA < 0.01 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(p, 1.0);
-}`,
-      fragmentShader: /* glsl */ `
-uniform vec3 uHorizon; varying float vA; varying float vAcross;
-void main(){
-  gl_FragColor = vec4(uHorizon * 1.35 + 0.03, vA * 0.5 * (1.0 - vAcross * vAcross * 0.6));
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}`,
-    }),
-  );
-  mesh.frustumCulled = false;
-  mesh.renderOrder = 30;
-  return mesh;
-}
-
-function splashes() {
-  const mesh = new THREE.Mesh(
-    copies(SPLASHES),
-    new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: { ...uniforms, uHorizon: air.uHorizon },
-      vertexShader: /* glsl */ `
-attribute vec4 seed; uniform float uClock; uniform vec3 uEye; varying vec2 vAt; varying float vLife; varying float vA;
-${ROOF_GLSL}
-float hash(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
-void main(){
-  float beat = uClock * (2.6 + seed.w) + seed.z * 9.0, turn = mod(floor(beat), 512.0);
-  vLife = fract(beat);
-  // A new place for every splash, in squares that stay where they are while one walks.
-  vec2 at = vec2(hash(seed.xy * 91.0 + turn), hash(seed.yz * 57.0 + turn)) * 18.0;
-  vec2 low = uEye.xz - 9.0;
-  at = mod(at - low, 18.0) + low;
-  float ground = roofAt(at), far = distance(uEye.xz, at);
-  vA = smoothstep(9.0, 5.0, far) * step(ground, uEye.y - 0.4) * step(uEye.y - 4.5, ground);
-  float size = (0.018 + 0.03 * seed.w) * (0.35 + vLife);
-  vAt = vec2(position.x, position.y * 2.0 - 1.0);
-  gl_Position = vA < 0.01 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(at.x + vAt.x * size, ground + 0.02, at.y + vAt.y * size, 1.0);
-}`,
-      fragmentShader: /* glsl */ `
-uniform vec3 uHorizon; varying vec2 vAt; varying float vLife; varying float vA;
-void main(){
-  float r = length(vAt), ring = smoothstep(0.55, 0.8, r) * smoothstep(1.0, 0.85, r), dot0 = smoothstep(0.35, 0.0, r) * (1.0 - vLife);
-  gl_FragColor = vec4(uHorizon * 1.2 + 0.02, (ring * 0.55 + dot0 * 0.6) * (1.0 - vLife) * vA);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}`,
-    }),
-  );
-  mesh.frustumCulled = false;
-  mesh.renderOrder = 29;
-  // Both sides, as it is seen from above and the square may be turned over.
-  mesh.material.side = THREE.DoubleSide;
-  return mesh;
+/**
+ * Edges of roofs and crowns in the picture from above: a place that is much
+ * lower than its neighbour. `trees`: x, z, half width; water leaves a tree from
+ * its low branches, not from its top.
+ */
+export function edgesOf(
+  map: RoofMap,
+  eye: { x: number; z: number },
+  trees: readonly (readonly number[])[],
+  most: number,
+  random: () => number = Math.random,
+): Edge[] {
+  const out: Edge[] = [],
+    step = map.side / map.pixels,
+    under = trees.filter(
+      ([x, z, half]) => Math.hypot(x! - eye.x, z! - eye.z) < EDGES + half!,
+    );
+  let seen = 0;
+  // Every second row: an edge is never only one pixel long.
+  for (let z = eye.z - EDGES; z < eye.z + EDGES; z += step * 2) {
+    let before = roofHeight(map, eye.x - EDGES, z);
+    for (let x = eye.x - EDGES + step; x < eye.x + EDGES; x += step) {
+      const here = roofHeight(map, x, z);
+      if (here !== undefined && before !== undefined) {
+        const fall = Math.abs(here - before),
+          high = Math.max(here, before),
+          ground = Math.min(here, before);
+        if (fall > 1.6 && fall < 30) {
+          const far = Math.hypot(x - eye.x, z - eye.z);
+          // Near and low edges first: that is where one sees water drip.
+          const chance = (far < 8 ? 1 : 8 / far) * (fall < 5 ? 1 : 0.35);
+          if (random() < chance) {
+            const tree = under.some(
+              ([tx, tz, half]) => Math.hypot(tx! - x, tz! - z) < half! + 0.4,
+            );
+            const edge = {
+              x: here < before ? x + step * 0.4 : x - step * 1.4,
+              y: tree
+                ? Math.min(high, ground + 2.1 + random() * 1.8)
+                : high - 0.05,
+              z,
+              ground,
+            };
+            // A fair choice of `most` from all of them.
+            seen += 1;
+            if (out.length < most) out.push(edge);
+            else {
+              const i = Math.floor(random() * seen);
+              if (i < most) out[i] = edge;
+            }
+          }
+        }
+      }
+      before = here;
+    }
+  }
+  return out;
 }
 
 export class Rain {
   readonly group = new THREE.Group();
-  private readonly drops = drops();
-  private readonly splashes = splashes();
+  readonly splashes = new Splashes();
+  /** Newest edges that drip; the ear looks for the nearest one. */
+  edges: Edge[] = [];
+  private readonly near = drops(true, NEAR);
+  private readonly drops = drops(false, DROPS);
+  private readonly far = [curtains(1), curtains(3)] as const;
+  private readonly crowns = crowns(CROWNS);
+  private readonly drips = drips(DRIPS);
   private readonly above = new THREE.OrthographicCamera(
     -AREA / 2,
     AREA / 2,
@@ -157,72 +120,125 @@ export class Rain {
   private map: THREE.WebGLRenderTarget | undefined;
   private age = 0;
   private reading = false;
+  private read1: RoofMap | undefined;
+  private trees: readonly (readonly number[])[] | undefined;
+  private readonly before = new THREE.Vector3();
+  private readonly background = new THREE.Color();
+  private readonly hidden: THREE.Object3D[] = [];
 
   constructor() {
     this.group.name = 'rain';
     this.group.visible = false;
-    this.group.add(this.splashes, this.drops);
+    this.group.add(this.crowns, this.drips, ...this.far, this.drops, this.near);
     // Looking straight down, with north at the top of the picture.
     this.above.up.set(0, 0, -1);
   }
 
   /**
-   * One frame. `amount` 0..1, `share` how many of the drops this computer can
-   * afford, `skip` what is not a roof (people, birds, grass).
+   * One frame. `share` how much of the rain this computer can afford, `inside`
+   * whether the eye is in a room, `skip` what is not a roof (people, birds, grass).
    */
   update(
     gl: THREE.WebGLRenderer,
     scene: THREE.Scene,
-    eye: THREE.Vector3,
+    camera: THREE.PerspectiveCamera,
     delta: number,
-    weather: { rain: number; wind: readonly [number, number] },
+    now: Readonly<RainHere>,
     share: number,
+    inside: boolean,
     skip: (o: THREE.Object3D) => boolean,
   ): void {
-    const on = weather.rain > 0.01;
-    this.group.visible = on;
-    if (!on) return;
-    uniforms.uClock.value = (uniforms.uClock.value + delta) % 4096;
-    uniforms.uEye.value.copy(eye);
-    uniforms.uWind.value.set(...weather.wind);
-    const many = Math.pow(weather.rain, 0.8) * share;
-    this.drops.geometry.instanceCount = Math.round(DROPS * many);
-    this.splashes.geometry.instanceCount = Math.round(SPLASHES * many);
-    const at = uniforms.uRoofAt.value;
+    const eye = camera.position;
+    look.uClock.value = (look.uClock.value + delta) % 4096;
+    // Close to the ground the wind is weaker than above: rain leans, it does not lie.
+    const lean = LEAN / (1 + Math.hypot(now.wind[0], now.wind[1]) * 0.045);
+    look.uWind.value.set(now.wind[0], now.wind[1]).multiplyScalar(lean);
+    look.uDrift.value.addScaledVector(look.uWind.value, delta);
+    // The way since the last frame, smoothed; a jump to another place is no speed.
+    const go = look.uEyeGo.value,
+      k = Math.min(1, delta * 6);
+    this.before.subVectors(eye, look.uEye.value).divideScalar(delta || 1);
+    if (this.before.lengthSq() > 400) this.before.set(0, 0, 0);
+    go.lerp(this.before, k);
+    look.uEye.value.copy(eye);
+    look.uPixel.value =
+      (2 * Math.tan((camera.fov * Math.PI) / 360)) /
+      Math.max(1, gl.domElement.height);
+    air.uRain.value.set(now.rain, look.uClock.value, now.gust, inside ? 0 : 1);
+    air.uPools.value.forEach((slot, i) => {
+      const p = pools.list[i];
+      if (p) slot.set(p.x, p.z, p.r, p.full);
+      else slot.w = 0;
+    });
+    this.splashes.update();
+
+    const falls = now.rain > 0.01,
+      wet = falls || now.wet > 0.01;
+    this.group.visible = wet;
+    if (!wet) {
+      air.uRoofAt.value.z = 0;
+      return;
+    }
+    const many = Math.pow(now.rain, 0.8) * share;
+    const count = (m: { geometry: THREE.BufferGeometry }, most: number) => {
+      (m.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.round(
+        most * many,
+      );
+    };
+    count(this.drops, DROPS);
+    count(this.near, NEAR);
+    count(this.crowns, CROWNS);
+    const few = share < 0.7;
+    this.far[0].visible = falls && few;
+    this.far[1].visible = falls && !few;
+
+    const at = air.uRoofAt.value;
     this.age += delta;
     // Rooms and far buildings come and go: a new picture now and then even when standing still.
     if (
       !this.map ||
+      at.z === 0 ||
       this.age > 12 ||
       Math.hypot(eye.x - at.x, eye.z - at.y) > RENEW
     )
       this.look(gl, scene, eye, skip);
     // Read again as well when the picture moved on while the last one was read.
+    const last = this.read1;
     if (
-      roof.want &&
       !this.reading &&
-      (!roof.map || roof.map.at[0] !== at.x || roof.map.at[1] !== at.y)
+      (!last ||
+        last.at[0] !== at.x ||
+        last.at[1] !== at.y ||
+        (roof.want && !roof.map))
     )
-      this.read(gl);
+      this.read(gl, scene);
   }
 
   /** Hands the picture to the rules that ask for it, without holding up a frame. */
-  private read(gl: THREE.WebGLRenderer): void {
+  private read(gl: THREE.WebGLRenderer, scene: THREE.Scene): void {
     if (!this.map) return;
-    const { x, y } = uniforms.uRoofAt.value;
+    const { x, y } = air.uRoofAt.value;
     const data = new Uint8Array(PIXELS * PIXELS * 4);
     this.reading = true;
     gl.readRenderTargetPixelsAsync(this.map, 0, 0, PIXELS, PIXELS, data)
       .then(() => {
-        if (roof.want)
-          roof.map = {
-            at: [x, y],
-            side: AREA,
-            pixels: PIXELS,
-            top: TOP,
-            depth: DEPTH,
-            data,
-          };
+        const map: RoofMap = {
+          at: [x, y],
+          side: AREA,
+          pixels: PIXELS,
+          top: TOP,
+          depth: DEPTH,
+          data,
+        };
+        this.read1 = roof.map = map;
+        this.trees ??= scene.getObjectByName('plants')?.userData.crowns as
+          number[][] | undefined;
+        this.edges = edgesOf(map, look.uEye.value, this.trees ?? [], DRIPS);
+        const { edges } = this.drips;
+        this.edges.forEach((e, i) => edges.setXYZW(i, e.x, e.y, e.z, e.ground));
+        edges.needsUpdate = true;
+        (this.drips.geometry as THREE.InstancedBufferGeometry).instanceCount =
+          this.edges.length;
       })
       .catch(() => undefined) // the next picture may be readable
       .finally(() => (this.reading = false));
@@ -240,18 +256,19 @@ export class Rain {
       magFilter: THREE.NearestFilter,
       generateMipmaps: false,
     });
-    uniforms.uRoof.value = null;
+    air.uRoof.value = null;
+    air.uRoofAt.value.z = 0;
     this.above.position.set(eye.x, TOP, eye.z);
     this.above.lookAt(eye.x, 0, eye.z);
     this.above.updateMatrixWorld();
-    const hidden: THREE.Object3D[] = [];
+    const { hidden } = this;
     scene.traverseVisible((o) => {
       if (o === this.group || skip(o)) hidden.push(o);
     });
     hidden.forEach((o) => (o.visible = false));
+    gl.getClearColor(this.background);
     const before = {
       target: gl.getRenderTarget(),
-      color: gl.getClearColor(new THREE.Color()),
       alpha: gl.getClearAlpha(),
       auto: gl.autoClear,
       shadows: gl.shadowMap.needsUpdate,
@@ -264,20 +281,32 @@ export class Rain {
     gl.setRenderTarget(this.map);
     gl.render(scene, this.above);
     gl.setRenderTarget(before.target);
-    gl.setClearColor(before.color, before.alpha);
+    gl.setClearColor(this.background, before.alpha);
     gl.autoClear = before.auto;
     gl.shadowMap.needsUpdate = before.shadows;
     scene.overrideMaterial = before.material;
     hidden.forEach((o) => (o.visible = true));
-    uniforms.uRoof.value = this.map.texture;
-    uniforms.uRoofAt.value.set(eye.x, eye.z);
-    if (roof.want && !this.reading) this.read(gl);
+    hidden.length = 0;
+    air.uRoof.value = this.map.texture;
+    air.uRoofAt.value.set(eye.x, eye.z, 1, 0);
   }
 
   dispose(): void {
+    air.uRoof.value = null;
+    air.uRoofAt.value.z = 0;
+    roof.map = undefined;
     this.map?.dispose();
     this.height.dispose();
-    for (const m of [this.drops, this.splashes]) {
+    this.splashes.dispose();
+    for (const m of [
+      this.near,
+      this.drops,
+      ...this.far,
+      this.crowns,
+      this.drips,
+    ]) {
+      const { uStreaks } = m.material.uniforms;
+      (uStreaks?.value as THREE.Texture | undefined)?.dispose();
       m.geometry.dispose();
       m.material.dispose();
     }

@@ -358,6 +358,36 @@ export default {
       return mix(out, wet, 0, 0.35);
     },
   },
+  /** A small van honks: two reeds that beat against each other. */
+  horn: {
+    lufs: -22,
+    takes: 2,
+    out: 0.12,
+    make: (sr, r): Buf => {
+      const n = seconds(sr, 0.95),
+        out = buf(n),
+        f = range(r, 392, 410);
+      for (const [k, g] of [
+        [1, 1],
+        [1.247, 0.85],
+      ] as const)
+        for (let i = 0; i < n; i += 1) {
+          const t = i / sr;
+          // Two short pushes on the wheel.
+          const push =
+            t < 0.24
+              ? Math.min(1, t / 0.012) * Math.min(1, (0.24 - t) / 0.03)
+              : t > 0.34
+                ? Math.min(1, (t - 0.34) / 0.012) *
+                  Math.min(1, (0.93 - t) / 0.05)
+                : 0;
+          const x = Math.sin(TAU * f * k * t);
+          out[i] = out[i]! + g * Math.max(0, push) * Math.tanh(3.2 * x + 0.5);
+        }
+      band(out, sr, 1500, 0.5);
+      return low(out, sr, 4200, 0.7);
+    },
+  },
   /** Drops shaken off, a wet shirt wrung out. */
   shake: {
     lufs: -27,
