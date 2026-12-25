@@ -177,6 +177,12 @@ export class Turns<W> {
     return log;
   }
 
+  /** The chief has made the plan; the others take it from him. */
+  setPlan(plan: string) {
+    this.plan = plan;
+    this.nextHere = 0;
+  }
+
   say(p: number, w: W) {
     this.room.send({ k: 'do', p, w });
   }
