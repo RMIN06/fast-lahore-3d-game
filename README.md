@@ -84,7 +84,7 @@ Start a mini-game from **P → Games**. The keys for each game are shown on scre
 
 | Game                    | Keys                                                                                                       |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Futsal                  | W A S D or arrows move, Shift sprint, hold left mouse to shoot, right mouse pass                           |
+| Futsal                  | W A S D or arrows move, Shift sprint, hold left mouse to shoot, right mouse pass, Space feint, F tackle (with Shift: slide), Esc pause |
 | Penalty shootout        | Aim with the mouse, hold left mouse for power, let go to shoot. A and D or the arrows dive when you defend |
 | Basketball              | Aim with the mouse, hold left mouse for power, let go to shoot                                             |
 | Cricket                 | Left mouse swings the bat as the ball reaches you                                                          |

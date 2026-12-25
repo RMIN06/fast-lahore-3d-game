@@ -294,6 +294,7 @@ describe('every mini-game runs headless, ends, and leaves nothing behind', () =>
         if (beat) input.down('Mouse0');
         else input.up('Mouse0');
         const hud = session.hud();
+        if (hud.setup) session.act?.('go');
         if (hud.question) {
           const bank = [...data.data!.quiz, ...data.data!.labdebug];
           // A menu before the game (level, length) has no right answer: the first.
@@ -370,6 +371,7 @@ describe('every mini-game runs headless, ends, and leaves nothing behind', () =>
         focus: () => undefined,
         shelves,
       });
+      session.act?.('go');
       let far = 0;
       for (let i = 0; i < 8 * 260; i += 1) {
         // Run into every side and corner for nine seconds each.

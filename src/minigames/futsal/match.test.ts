@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { createPhysicsWorld, initRapier } from '../../systems/physics';
 import type { Rapier, World } from '../../systems/physics';
+import type { FutsalEvent } from './events';
 import type { FutsalMatch, MatchPlan } from './match';
 import { alone, closest, lookAt, openMatch, put } from './testing';
 
@@ -446,19 +447,98 @@ describe('you play', () => {
     g.dispose();
   });
 
-  test('asked for time and level first; the numbers answer', () => {
+  test('Space in front of somebody can send him the wrong way', () => {
+    let beaten = 0;
+    for (let seed = 1; seed <= 6; seed += 1) {
+      const { match: g, robot } = openMatch(R, world, PLAN, { seed });
+      robot.frame(g);
+      alone(robot, g, 0, 0);
+      g.drop(0.4, 0);
+      for (let i = 0; i < 4; i += 1) robot.frame(g);
+      expect(g.feet).toBe(g.you);
+      const foe = g.men.find((m) => m.team === 1 && !m.keeper)!;
+      put(robot, g, foe, 1.9, 0);
+      const events: FutsalEvent[] = [];
+      g.onEvent = (e) => events.push(e);
+      robot.press(robot.now, 'Space');
+      for (let i = 0; i < 3; i += 1) robot.frame(g);
+      const feint = events.find((e) => e.type === 'feint');
+      expect(feint).toBeDefined();
+      if (feint?.type === 'feint' && feint.past) {
+        beaten += 1;
+        expect(foe.stun).toBeGreaterThan(0.5);
+      }
+      g.dispose();
+    }
+    expect(beaten).toBeGreaterThan(1);
+  });
+
+  test('a ball in the air: held to the end is a header, not over the bar', () => {
+    const { match: g, robot } = openMatch(R, world, PLAN, { seed: 2 });
+    robot.frame(g);
+    const line = g.pitch.half;
+    alone(robot, g, line - 5, 0);
+    const events: FutsalEvent[] = [];
+    g.onEvent = (e) => events.push(e);
+    const to = lookAt(g, line, 0, 1);
+    robot.look(to.yaw, to.pitch);
+    // Held for 1.5 s while the ball is on its way.
+    const end = robot.charge(robot.now, 1.5);
+    while (robot.now < end) robot.frame(g);
+    g.drop(line - 4.6, 0);
+    g.ball.place(g.ball.x, g.stage.court.y + 1.6, g.ball.z);
+    for (let i = 0; i < 4; i += 1) robot.frame(g);
+    const shot = events.find((e) => e.type === 'shot');
+    expect(shot).toMatchObject({ how: 'header' });
+    if (shot?.type === 'shot') expect(shot.verdict).not.toBe('over');
+    g.dispose();
+  });
+
+  test('every match tells its story: kick-offs, shots, goals, the end', () => {
+    const { match: g, robot } = openMatch(
+      R,
+      world,
+      { ...PLAN, auto: true },
+      { seed: 3, fps: 30 },
+    );
+    const events: FutsalEvent[] = [];
+    g.onEvent = (e) => events.push(e);
+    robot.play(g, () => {}, 500);
+    const count = (type: FutsalEvent['type']) =>
+      events.filter((e) => e.type === type).length;
+    const [x, y] = g.match.score;
+    expect(count('goal')).toBe(x + y);
+    expect(count('kickoff')).toBeGreaterThanOrEqual(2);
+    expect(count('shot')).toBeGreaterThan(x + y - 1);
+    expect(count('pass')).toBeGreaterThan(5);
+    expect(count('halftime')).toBe(1);
+    expect(count('full-time')).toBe(1);
+    g.dispose();
+  });
+
+  test('one screen asks for players, time and level first', () => {
     const { match: g, robot } = openMatch(R, world, { size: 3, extra: 120 });
     robot.frame(g);
-    expect(g.hud().question?.options).toHaveLength(3);
-    robot.press(robot.now, 'Digit2');
+    expect(g.hud().setup?.rows.map((r) => r.id)).toEqual([
+      'players',
+      'time',
+      'level',
+    ]);
+    g.act('players:1');
+    g.act('time:2');
+    g.act('level:2');
     robot.frame(g);
-    robot.frame(g);
-    robot.press(robot.now, 'Digit3');
+    expect(g.men).toHaveLength(10);
+    expect(g.hud().setup?.foes.names).toHaveLength(5);
+    g.act('players:0');
+    expect(g.men).toHaveLength(6);
+    expect(g.you.you).toBe(true);
+    g.act('go');
     for (let i = 0; i < 8; i += 1) robot.frame(g);
-    expect(g.hud().question).toBeUndefined();
+    expect(g.hud().setup).toBeUndefined();
     expect(g.match.halfSeconds).toBe(300);
     expect(g.men.find((m) => m.team === 1)!.skill.run).toBeGreaterThan(4.3);
-    expect(g.hud().match?.clock).toMatch(/^(5:00|4:59)$/);
+    expect(g.hud().status).toMatch(/5:00|4:59|Kick-off/);
     g.dispose();
   });
 });

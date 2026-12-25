@@ -15,13 +15,12 @@ export const futsal: MiniGameDef = {
   ],
   start(ctx, mode) {
     if (mode === 'penalties') return new Penalties(ctx);
-    const shootout = () => new Penalties(ctx);
+    const shootout = () => new Penalties(ctx, 'normal');
     return mode === 'quick'
       ? new FutsalMatch(ctx, {
           size: 3,
-          half: 45,
-          level: 'normal',
-          extra: 30,
+          time: 0,
+          extra: 120,
           shootout,
         })
       : new FutsalMatch(ctx, {

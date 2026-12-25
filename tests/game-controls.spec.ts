@@ -19,6 +19,7 @@ async function open(page: Page, area: string, id: string, mode: string) {
   await phone.getByRole('tab', { name: 'Games' }).click();
   await phone.getByTestId(`play-${id}-${mode}`).click();
   await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
+  if (id === 'futsal') await page.getByTestId('set-go').click();
   await expect(page.getByTestId('mg-status')).not.toHaveText('Starting…');
 }
 

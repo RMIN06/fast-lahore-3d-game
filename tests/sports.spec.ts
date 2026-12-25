@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { startNewGame } from './helpers';
+import { leaveCricket, startFutsal, startNewGame } from './helpers';
 
 // The five sports in the real game: each is played from start to finish with
 // mouse and keyboard, shows its score, and leaves nothing behind.
@@ -170,6 +170,7 @@ async function open(page: Page, area: string, id: string, mode: string) {
   await button.click();
   await expect(phone).toBeHidden();
   await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
+  if (id === 'futsal') await startFutsal(page);
   await expect(page.getByTestId('mg-status')).not.toHaveText('Starting…');
 }
 
@@ -246,6 +247,7 @@ test('the long modes start, and Esc leaves nothing behind', async ({
       });
     }
     await page.keyboard.press('Escape');
+    if (id === 'futsal') await leaveCricket(page);
     await expect(page.getByTestId('mg-last')).toHaveText(`${id}:exited`);
     await expect(page.getByTestId('mg-leaks')).toHaveText(
       'bodies 0 colliders 0 objects 0',
