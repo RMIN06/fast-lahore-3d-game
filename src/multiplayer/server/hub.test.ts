@@ -321,16 +321,34 @@ describe('games', () => {
     expect(match!.teams.flat()).toHaveLength(2);
     expect(c.last('offer')!.offer).toBeUndefined();
   });
-  it('starts when the time is up, and alone against the computer', () => {
-    const [a] = group(2);
-    offer(a);
+  it('starts when the time is up, with those who joined', () => {
+    const [a, b] = group(3);
+    b.says({ t: 'answer', offer: offer(a), yes: true });
     pass(OFFER_MS - 1);
     expect(a.last('match')).toBeUndefined();
     pass(1);
-    expect(a.last('match')!.match!.teams).toEqual([
-      [{ id: a.id }],
-      [{ bot: 1 }],
-    ]);
+    expect(a.last('match')!.match!.teams.flat()).toHaveLength(2);
+  });
+  it('never becomes a game against the computer while friends are there', () => {
+    const [a, b] = group(2);
+    offer(a);
+    pass(OFFER_MS);
+    expect(a.last('match')).toBeUndefined();
+    expect(a.last('alone')).toBeDefined();
+    expect(b.last('alone')).toBeUndefined();
+    expect(b.last('offer')!.offer).toBeUndefined();
+    const id = offer(a);
+    b.says({ t: 'answer', offer: id, yes: false });
+    expect(a.last('match')).toBeUndefined();
+    expect(a.all('alone')).toHaveLength(2);
+  });
+  it('tells the leader what a friend would like to play', () => {
+    const [a, b, c] = group(3);
+    b.says({ t: 'wish', game: 'chess' });
+    expect(a.all('wished')).toEqual([{ t: 'wished', id: b.id, game: 'chess' }]);
+    expect(c.last('wished')).toBeUndefined();
+    a.says({ t: 'wish', game: 'chess' });
+    expect(a.all('wished')).toHaveLength(1);
   });
   it('the leader starts at once or calls it off', () => {
     const [a, b] = group(3);
@@ -340,6 +358,7 @@ describe('games', () => {
     a.says({ t: 'answer', offer: id, yes: false });
     expect(b.last('offer')!.offer).toBeUndefined();
     id = offer(a);
+    b.says({ t: 'answer', offer: id, yes: true });
     a.says({ t: 'begin', offer: id });
     expect(b.last('match')!.match!.id).toBe(id);
     offer(a);
@@ -353,8 +372,8 @@ describe('games', () => {
     expect(a.last('match')!.match!.id).toBe(id);
   });
   it('tells newcomers of the offer and the match', () => {
-    const [a] = group(2);
-    offer(a);
+    const [a, b] = group(3);
+    b.says({ t: 'answer', offer: offer(a), yes: true });
     now += 5000;
     expect(join(a.welcome().code).welcome().offer!.left).toBe(OFFER_MS - 5000);
     pass(OFFER_MS);

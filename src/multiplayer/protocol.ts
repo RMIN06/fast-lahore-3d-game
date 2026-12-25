@@ -187,6 +187,8 @@ export const clientMessage = z.discriminatedUnion('t', [
     mode: modeId,
     sides: z.enum(SIDES),
   }),
+  /** Not the leader: he would like this game; the leader is told. */
+  z.strictObject({ t: z.literal('wish'), game: gameId }),
   z.strictObject({
     t: z.literal('answer'),
     offer: z.number().int(),
@@ -249,6 +251,14 @@ export const serverMessage = z.discriminatedUnion('t', [
     id: playerIdSchema,
     phrase: z.enum(PHRASE_IDS),
   }),
+  /** To the leader: a friend would like this game. */
+  z.strictObject({
+    t: z.literal('wished'),
+    id: playerIdSchema,
+    game: gameId,
+  }),
+  /** Nobody else joined the offer in time: a game with friends needs friends. */
+  z.strictObject({ t: z.literal('alone') }),
   /** Without `offer` the last one is off. */
   z.strictObject({ t: z.literal('offer'), offer: offerSchema.optional() }),
   /** Without `match` the game is over or was called off. */
@@ -274,7 +284,7 @@ export type ServerMessage = z.infer<typeof serverMessage>;
 export const speakerByte = (id: string): number => Number(id.slice(1)) % 256;
 
 /** How long an offer waits for answers, and a lost player's place is kept (ms). */
-export const OFFER_MS = 20_000;
+export const OFFER_MS = 60_000;
 export const AWAY_MS = 45_000;
 /** How often the host of a match gives a sign of life (ms). */
 export const BEAT_MS = 4000;

@@ -202,6 +202,10 @@ export class Room {
         };
         this.tellOffer(now);
         return this.checkOffer(now);
+      case 'wish':
+        if (!leads && !data.match)
+          this.send(data.leader, { t: 'wished', id, game: m.game });
+        return;
       case 'answer': {
         const { offer } = data;
         if (offer?.id !== m.offer) return;
@@ -306,7 +310,12 @@ export class Room {
     const { offer } = data;
     if (!offer) return;
     const players = offer.joined.filter(this.present);
-    if (!players.length) return this.dropOffer();
+    // Friends who were here did not come: no game against the computer instead.
+    const others = data.seats.filter((s) => s.away === undefined).length > 1;
+    if (!players.length || (players.length < 2 && others)) {
+      if (this.present(data.leader)) this.send(data.leader, { t: 'alone' });
+      return this.dropOffer();
+    }
     const { id, game, mode, sides } = offer;
     const seed = Math.floor(Math.random() * 2 ** 31);
     data.match = {
