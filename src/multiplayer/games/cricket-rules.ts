@@ -92,7 +92,8 @@ export function viewOf(
 ): View {
   const names = (team: readonly Member[]) =>
     Array.from({ length: Math.max(RULES.wickets + 1, team.length) }, (_, i) =>
-      nameOf(team[i] ?? { bot: 1 }),
+      // The other end of the pitch needs somebody; he never faces a ball.
+      team[i] ? nameOf(team[i]) : 'Runner',
     );
   const you = match.teams[mine],
     them = match.teams[mine === 0 ? 1 : 0];
