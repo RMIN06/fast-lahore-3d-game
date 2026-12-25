@@ -48,7 +48,7 @@ export class Shelters {
     const a = stage.a(at.x, at.z),
       b = stage.b(at.x, at.z);
     const next = this.roofs.find(
-      (r) => Math.abs(a - r.a) < 3.4 && Math.abs(b - r.b) < 1.5,
+      (r) => Math.abs(a - r.a) < 4.6 && Math.abs(b - r.b) < 2.4,
     );
     if (next === this.open) return;
     this.dispose();

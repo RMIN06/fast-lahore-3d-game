@@ -105,8 +105,10 @@ test(`soak: ${MINUTES} minutes of play without console errors`, async ({
           await page.waitForTimeout(8000);
           await page.keyboard.press('Escape');
           await leaveCricket(page);
-        } else await page.waitForTimeout(8000);
-        await leave(page);
+        } else {
+          await page.waitForTimeout(8000);
+          await leave(page);
+        }
         games += 1;
       } else await page.keyboard.press('KeyP');
     }

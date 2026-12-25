@@ -2327,6 +2327,25 @@ export class FutsalMatch implements Session {
     who.face(dt, face, 9);
   }
 
+  /** Two who run side by side for the ball lean on each other. */
+  private shoulders(m: Man, n: Man, dx: number, dz: number) {
+    const a = m.who,
+      b = n.who;
+    if (this.shoved > 0 || m.team === n.team || this.match.phase !== 'play')
+      return;
+    if (a.busy || b.busy || m.kicking || n.kicking || m.keeper || n.keeper)
+      return;
+    // Both run, the same way.
+    if (Math.hypot(a.vx, a.vz) < 2 || Math.hypot(b.vx, b.vz) < 2) return;
+    if (a.vx * b.vx + a.vz * b.vz < 3) return;
+    const right = dx * Math.cos(a.yaw) - dz * Math.sin(a.yaw),
+      other = -dx * Math.cos(b.yaw) + dz * Math.sin(b.yaw);
+    if (Math.abs(right) < 0.7 || right * other > 0) return;
+    this.shoved = 1.6;
+    a.play(right > 0 ? F.SHOULDER : F.SHOULDER_L);
+    b.play(other > 0 ? F.SHOULDER : F.SHOULDER_L);
+  }
+
   /**
    * Nobody stands inside somebody else. From `ROOM` on they give way softly,
    * nearer than `BODY` at once. You are never pushed: the others step aside.
@@ -2354,6 +2373,7 @@ export class FutsalMatch implements Session {
           const fa = !this.ai(men[i]!) ? 0 : !this.ai(men[j]!) ? 1 : 0.5;
           let way = Math.max(0, BODY - d);
           if (round === 0) {
+            this.shoulders(men[i]!, men[j]!, dx, dz);
             way = Math.max(way, (ROOM - d) * soft);
             // They do not go on running into each other.
             const closing = (a.vx - b.vx) * dx + (a.vz - b.vz) * dz;
@@ -2868,6 +2888,8 @@ export class FutsalMatch implements Session {
   private goalFor: Team = 0;
   private goalTime = 0;
   /** Whose the goals were, oldest first. */
+  /** Until two may lean on each other again. */
+  private shoved = 0;
   /** Seconds of play so far. */
   private played = 0;
   private scorers: ('us' | 'them')[] = [];
@@ -2922,6 +2944,7 @@ export class FutsalMatch implements Session {
     this.toldTime -= dt;
     this.goalTime -= dt;
     this.shotAgo += dt;
+    this.shoved -= dt;
     if (this.match.phase === 'play') this.played += dt;
     this.lively -= dt;
     if (this.lively > 0) return;
@@ -3347,7 +3370,7 @@ export class FutsalMatch implements Session {
     const near = this.owner === you || value > 0 || this.reach;
     const { green, over } = POWER[this.level];
     screen.bar(
-      value > 0
+      value > 0 && !party
         ? { fair: [green[0] - 0.22, over], green, over, needle: value }
         : undefined,
     );
@@ -3506,7 +3529,9 @@ export class FutsalMatch implements Session {
     } else if (told && this.toldTime > 0)
       screen.big(told.word, told.sub, told.tone);
     else screen.big('');
-    screen.word(party || this.intro ? '' : text);
+    // Half-time and the end stand there in big letters already.
+    const ends = m.phase === 'over' || m.phase === 'halftime';
+    screen.word(party || this.intro || ends ? '' : text);
     screen.call(this.shoutTime > 0 && !party ? this.shout : '', 'yes');
     screen.keys(this.keys());
     screen.state(`${m.phase}|${r?.kind ?? ''}|${m.half}|${m.clock.toFixed(1)}`);
