@@ -315,7 +315,9 @@ class SocietyWeek {
       s.at(
         FRIDAY,
         society.time === 'after-maghrib'
-          ? prayerTimes().maghrib + AFTER_MAGHRIB
+          ? // This Friday is up to three days from today, and Maghrib moves by
+            // up to a minute a day: never begin inside the time of prayer.
+            prayerTimes().maghrib + AFTER_MAGHRIB + 4
           : parseTime(society.time),
         WEATHERS[society.weather],
       );

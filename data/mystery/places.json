@@ -308,7 +308,7 @@
     },
     {
       "id": "junction-post",
-      "area": "Road to Gate-3",
+      "area": "Road to Gate 2",
       "at": {
         "plan": "extras",
         "path": "signposts.list.1.at",
@@ -323,10 +323,10 @@
       },
       "ask": "How many plates are on this post?",
       "riddles": [
-        "Here the road must choose: {F} Block, or Gate-3?\nA tall one with many arms helps it.\nCount the arms.",
-        "At the corner where the road to Gate-3 begins,\nsomebody is pointing everywhere at once.\nHow many fingers?"
+        "Here the road must choose: {F} Block, or Gate 2?\nA tall one with many arms helps it.\nCount the arms.",
+        "At the corner where the road to Gate 2 begins,\nsomebody is pointing everywhere at once.\nHow many fingers?"
       ],
-      "easy": "Go to the corner of the main road and the Gate-3 road, near {F} Block. Count the plates on the signpost.",
+      "easy": "Go to the corner of the main road and the Gate 2 road, near {F} Block. Count the plates on the signpost.",
       "found": "That is right. The paper under the post agrees with you."
     },
     {
@@ -543,7 +543,7 @@
     },
     {
       "id": "tin-roof",
-      "area": "Gate-3 road",
+      "area": "Gate 2 road",
       "at": {
         "fixture": "bench:car-parking:6",
         "up": 0.5
@@ -551,17 +551,17 @@
       "show": "envelope",
       "do": "take",
       "riddles": [
-        "When it rains, nobody hears a word under my roof.\nI am low, I am made of brick, and I keep a bench by my wall.\nFind me on the way to Gate-3.",
-        "Big blocks have big names. I have none.\nTin on my head, bricks on my body, one bench for a friend.\nLook beside the road to the third gate."
+        "When it rains, nobody hears a word under my roof.\nI am low, I am made of brick, and I keep a bench by my wall.\nFind me on the way to Gate 2.",
+        "Big blocks have big names. I have none.\nTin on my head, bricks on my body, one bench for a friend.\nLook beside the road to the second gate."
       ],
-      "easy": "Beside the Gate-3 road is a small brick building with a tin roof. Look on the bench at its wall.",
+      "easy": "Beside the Gate 2 road is a small brick building with a tin roof. Look on the bench at its wall.",
       "found": "An envelope. It smells of rain and tin."
     },
     {
       "id": "photocopy",
       "area": "Books and Photocopy",
       "at": {
-        "fixture": "counter:book-photocopy:0",
+        "fixture": "counter:F-G-BOOKSHOP:0",
         "up": 0.91
       },
       "show": "note",
@@ -570,7 +570,7 @@
         "One goes in, a hundred come out,\nand the night before the exam there is a long line.\nThe answer lies on the counter.",
         "I have read every student's notes, and I have still not passed one exam.\nMy light runs from left to right.\nFind my shop."
       ],
-      "easy": "The Books and Photocopy kiosk is near Gate-3. Look on its counter.",
+      "easy": "The Books and Photocopy shop is in the far corner of the {F} Block cafe, behind a glass front. Look on its counter.",
       "found": "A paper on the counter. It is a copy, of course."
     },
     {
@@ -1058,7 +1058,7 @@
       "id": "box-photocopy",
       "area": "Books and Photocopy",
       "at": {
-        "fixture": "counter:book-photocopy:0",
+        "fixture": "counter:F-G-BOOKSHOP:0",
         "right": 1.7,
         "out": 0.9,
         "up": 0.0

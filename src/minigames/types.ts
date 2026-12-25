@@ -2,6 +2,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import type { Camera, Group, WebGLRenderer } from 'three';
 import type { GamesTable } from '../systems/fixtures';
 import type { InputState } from '../systems/input-map';
+import type { Pace } from '../systems/player-controller';
 import type { Rapier, World } from '../systems/physics';
 import type { ClassroomHud } from './classroom/hud';
 import type { Venue } from './venue';
@@ -33,6 +34,25 @@ export interface MiniGameHud {
   story?: StoryHud;
   /** Games around the campus: a bigger screen of their own (src/ui/world). */
   world?: WorldHud;
+  /** A match with two sides and a clock: big at the top of the picture. */
+  match?: MatchHud;
+}
+
+/** Score, clock and referee of a match (src/ui/MatchBoard.tsx). */
+export interface MatchHud {
+  you: number;
+  them: number;
+  /** Shirt colours of both sides. */
+  colors: [string, string];
+  clock: string;
+  half: string;
+  /** The last ten seconds, counted down. */
+  last?: number | undefined;
+  /** What the referee says, or what you have to do now; empty: nothing. */
+  text: string;
+  tone: 'us' | 'them' | 'plain';
+  /** Exact state for tests. */
+  state: string;
 }
 
 /** What a story shows on the screen. Every part is optional but the goal. */
@@ -221,6 +241,11 @@ export interface Session {
   readonly freeMovement: boolean;
   /** The session drives the camera this frame. */
   readonly ownsCamera: boolean;
+  /**
+   * How fast the player runs in this game (m/s): without a key and with Shift.
+   * Left out: the walking and running speed of the campus.
+   */
+  readonly pace?: Pace | undefined;
 }
 
 export interface MiniGameDef {

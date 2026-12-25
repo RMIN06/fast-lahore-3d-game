@@ -7,6 +7,8 @@ import { hash } from './npc';
 
 export const SALAM = 'Assalam-o-Alaikum';
 export const ANSWER = 'Wa Alaikum Assalam';
+/** Said between women who are friends. It is not a salam and nobody answers it with one. */
+export const HELLO = 'Hello';
 /** Answers a salam. No other part of the game listens to it. */
 export const ANSWER_KEY = { code: 'KeyG', label: 'G' } as const;
 
@@ -26,6 +28,8 @@ export interface Greeting {
   at: Vec3;
   /** False: only the text is shown, so a nod or a wave says it. */
   voiced: boolean;
+  /** `Hello` was said instead of the salam; only between women who are friends. */
+  hello?: boolean;
   /** In the library: hardly more than the lips. */
   whispered: boolean;
 }
@@ -57,7 +61,13 @@ export interface Cue {
   length: number;
   /** Very short: said in passing, never to open a conversation. */
   passing?: boolean;
+  /** Says "Hello" and no salam. */
+  hello?: boolean;
 }
+
+/** The words of a greeting, for the line on the screen. */
+export const wordsOf = ({ hello }: Pick<Greeting, 'hello'>): string =>
+  hello ? HELLO : SALAM;
 
 export interface Speaker {
   id: string;
@@ -91,7 +101,7 @@ export const roleOf = (s: Speaker): VoiceRole =>
   BY_PERSON[s.person ?? ''] ?? BY_WORK[s.archetype];
 
 /** The voice is at most this much higher or lower, so that few recordings make many people. */
-export const PITCH_SPREAD = 0.04;
+export const PITCH_SPREAD = { male: 0.04, female: 0.03 } as const;
 
 /** Share of people with another recording than the usual one of their role. */
 const OTHERS = 0.4;
@@ -105,16 +115,19 @@ export interface OwnVoice {
 /**
  * What somebody may say for a greeting of this kind, the best first; always the
  * same for the same person. People who meet a friend say the short salam, others
- * keep it for when their usual recording was just heard.
+ * keep it for when their usual recording was just heard. Half of the women say
+ * "Hello" to a woman who is their friend, the others only when their salam was just
+ * heard; `listener` is the body of who is greeted.
  */
 export function voicesOf(
   s: Speaker,
   cues: readonly Cue[],
   kind: GreetingKind,
+  listener?: Speaker['body'],
 ): OwnVoice[] {
   const own = voiceOf(
     s,
-    cues.filter((c) => !c.passing),
+    cues.filter((c) => !c.passing && !c.hello),
   );
   const quick =
     kind === 'talk'
@@ -123,8 +136,21 @@ export function voicesOf(
           s,
           cues.filter((c) => c.passing),
         );
-  const both = kind === 'friends' ? [quick, own] : [own, quick];
-  return both.filter((v) => v !== undefined);
+  const women = s.body === 'female' && listener === 'female';
+  const hello =
+    kind === 'friends' && women
+      ? voiceOf(
+          s,
+          cues.filter((c) => c.hello),
+        )
+      : undefined;
+  const all =
+    kind !== 'friends'
+      ? [own, quick]
+      : hash(`hello:${s.id}`) % 2
+        ? [hello, quick, own]
+        : [quick, own, hello];
+  return all.filter((v) => v !== undefined);
 }
 
 /**
@@ -147,7 +173,7 @@ export function voiceOf(
     ? fits[1 + Math.floor((dice / OTHERS) * (fits.length - 1))]!
     : fits[0]!;
   const tone = (hash(`tone:${s.id}`) % 1001) / 500 - 1;
-  return { cue, rate: 1 + tone * PITCH_SPREAD };
+  return { cue, rate: 1 + tone * PITCH_SPREAD[s.body] };
 }
 
 // ---- where and when ----
@@ -250,6 +276,8 @@ export const PAUSE = 12;
 export const FRIENDS_PAUSE = 25;
 /** The same person greets again after this long (s). */
 export const AGAIN = 5 * 60;
+/** The same recording is not heard again for this long, whoever says it (s). */
+export const REPEAT = 15;
 /** Nobody speaks into the end of the last voice (s). */
 const BREATH = 1.5;
 
@@ -258,6 +286,8 @@ export class GreetingPace {
   private last = -Infinity;
   private speaksUntil = -Infinity;
   private heard: string | undefined;
+  /** When each recording was over, by its id. */
+  private readonly ended = new Map<string, number>();
   private readonly people = new Map<string, number>();
 
   /** May this person greet now? */
@@ -268,9 +298,13 @@ export class GreetingPace {
     return now - this.last >= (kind === 'friends' ? FRIENDS_PAUSE : PAUSE);
   }
 
-  /** At most one voice at a time, and never the same recording twice in a row. */
+  /** At most one voice at a time, and never the same recording twice in a row or soon again. */
   mayVoice(cue: string, now: number): boolean {
-    return now >= this.speaksUntil + BREATH && cue !== this.heard;
+    return (
+      now >= this.speaksUntil + BREATH &&
+      cue !== this.heard &&
+      now >= (this.ended.get(cue) ?? -Infinity) + REPEAT
+    );
   }
 
   /** Somebody greets; `voice` when it is heard. A silent one lies between two equal voices. */
@@ -281,7 +315,10 @@ export class GreetingPace {
   ): void {
     this.last = now;
     this.heard = voice?.cue;
-    if (voice) this.speaksUntil = now + voice.length;
+    if (voice) {
+      this.speaksUntil = now + voice.length;
+      this.ended.set(voice.cue, this.speaksUntil);
+    }
     if (this.people.size > 200)
       for (const [id, at] of this.people)
         if (now - at > AGAIN) this.people.delete(id);

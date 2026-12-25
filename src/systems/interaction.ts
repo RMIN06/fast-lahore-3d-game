@@ -133,7 +133,7 @@ export function freeOnes(
 /** What using a fixture does outside a task: a short line, or a dialogue. */
 export function ambientLine(
   f: Fixture,
-  campus: { areas: { id: string; kind: string }[] },
+  campus: { areas: { id: string; kind: string; dialogue?: string }[] },
 ): { text: string; dialogue?: string } {
   const area = f.areaId
     ? campus.areas.find((a) => a.id === f.areaId)
@@ -143,6 +143,8 @@ export function ambientLine(
     (f.spaceId === 'F-G-CAFE' || area?.kind === 'cafe')
   )
     return { text: f.label, dialogue: 'order' };
+  if (f.kind === 'counter' && area?.dialogue)
+    return { text: f.label, dialogue: area.dialogue };
   switch (f.kind) {
     case 'shelf':
       return {

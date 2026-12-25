@@ -34,6 +34,8 @@ import {
 } from '../realism/rooms-doors';
 import { linkViews, roomGates, seesFar } from '../realism/rooms-links';
 import { BlockView } from '../realism/rooms-view';
+import { outlooksOf } from '../realism/outlook';
+import { leaveOutUnseen, outsideShows } from '../realism/unseen';
 import { setRoom } from '../realism/plants-material';
 import { leafCut } from '../realism/leaves-out';
 import { pretend, skyMinutes } from '../state/pretend';
@@ -222,12 +224,17 @@ export function Interiors() {
   const { campus } = loadedCampus;
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
   const worldReady = useSceneStore((s) => s.worldReady);
   const joined = useSceneStore((s) => s.joined);
   const layouts = useMemo(() => interiorLayouts(campus), [campus]);
   const active = useWorldStore((s) => s.activeInteriors);
   const confidence = useDebugStore((s) => s.confidenceColors);
-  const root = useMemo(() => new Group(), []);
+  const root = useMemo(() => {
+    const g = new Group();
+    g.name = 'interiors'; // looked up by src/realism/unseen.ts
+    return g;
+  }, []);
   const views = useMemo(() => new Map<string, BlockView>(), []);
   const doorways = useMemo(() => makeDoorways(layouts), [layouts]);
   const fill = useRef<HemisphereLight>(null);
@@ -256,6 +263,10 @@ export function Interiors() {
   });
 
   useEffect(() => () => doorways.dispose(), [doorways]);
+  useEffect(
+    () => leaveOutUnseen(gl, scene, camera, outlooksOf(layouts)),
+    [gl, scene, camera, layouts],
+  );
   // Blocks close to the player are in memory, others are freed.
   useEffect(() => {
     const keep = new Set(confidence ? [] : active);
@@ -361,7 +372,9 @@ export function Interiors() {
           : undefined;
       view.update(eye, inside, through);
       const seen =
-        inside || seesHall(sight.doors.get(l.buildingId)!, eye, sight.view);
+        inside ||
+        (outsideShows.now &&
+          seesHall(sight.doors.get(l.buildingId)!, eye, sight.view));
       view.group.visible = seen || Boolean(through);
       setHallSeen(l.buildingId, seen);
       if (seen && near < openAt) {

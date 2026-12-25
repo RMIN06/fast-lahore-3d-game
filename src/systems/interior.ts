@@ -46,6 +46,8 @@ export interface RoomLayout {
   /** Centre of the room at floor level, world [x, y, z]. */
   anchor: [number, number, number];
   polygon: Vec2[];
+  /** Places in it, where the data names them. */
+  capacity?: number;
   /** Behind walls on an open floor (the open room itself has none). */
   closed?: true;
   /** No wall between this room and the hall, so it is seen from there. */
@@ -54,8 +56,7 @@ export interface RoomLayout {
   doorless?: true;
   /** A corner of an upstairs hall that `boards` close off; also open and without a door. */
   corner?: true;
-  /** From the data: seats of a hall, and the words on its real sign. */
-  capacity?: number;
+  /** From the data: what one sits on in a hall, and the words on its real sign. */
   seating?: 'benches' | 'wooden_chairs';
   plate?: string;
 }
@@ -557,7 +558,7 @@ const slots = (a: number, b: number, n: number, shares: number[] = []) => {
  * Interior of one building. `ground` lifts the whole building (basements too)
  * so its ground floor sits that many metres above the site ground. Every
  * ground-floor entry (`main` or `side`) with a position becomes a door; the one
- * with id `main` decides where the hall lies. `atriums` names floors whose hall opens to the floor below (rails all round);
+ * with id `main` decides where the hall lies, unless `hallAt` names another place. `atriums` names floors whose hall opens to the floor below (rails all round);
  * `1/stairs` opens floor 1 only on the side of the stairs.
  * `stair` gives a block a two-storey hall with a stair up to a gallery; a first floor
  * level with that gallery opens onto it with its corridor. `cuts` are passages to other
@@ -585,7 +586,9 @@ export function generateInterior(
   const corridorWidth = defaults.corridorWidth;
 
   const main = entranceAt('main', entry, footprint, frame, interior);
-  const { vestibule, alongU, inwardLocal } = main;
+  const { vestibule, alongU, inwardLocal } = building.hallAt
+    ? entranceAt('hall', building.hallAt, footprint, frame, interior)
+    : main;
 
   // Entrance hall: a band across the interior at the vestibule, holding the shaft.
   const hallLength = SHAFT_LENGTH + LANDING * 2;
@@ -792,8 +795,18 @@ export function generateInterior(
               v1: v.v0 - interior.v1,
             }[side];
             if (Math.abs(at) >= 0.01) return [];
+            if (side === 'v0' || side === 'v1') return [[v.u0, v.u1]];
+            // At the end of a corridor no wider than the corridor: rooms lie beside it.
+            const end =
+              side === 'u0' ? hall.u0 - interior.u0 : interior.u1 - hall.u1;
+            if (!doubleLoaded || floor.layout !== 'corridor_spine' || end < 3)
+              return [[v.v0, v.v1]];
+            const mid = (interior.v0 + interior.v1) / 2;
             return [
-              side === 'v0' || side === 'v1' ? [v.u0, v.u1] : [v.v0, v.v1],
+              [
+                Math.max(v.v0, mid - corridorWidth / 2),
+                Math.min(v.v1, mid + corridorWidth / 2),
+              ],
             ];
           })),
     ];
@@ -1192,7 +1205,7 @@ export function generateInterior(
           doors.push([low + BAY_PIER, high - BAY_PIER]);
         }
         spans.forEach(([v0, v1], i) => {
-          const v = (v0 + v1) / 2;
+          const v = v0 + (v1 - v0) * (back[i]!.doorAt ?? 0.5);
           if (i > 0 && !cornered)
             walls.push(...wallAlongU(v0, strip.u0, strip.u1, y0, y1));
           if (cornered) {
@@ -1397,7 +1410,7 @@ export function generateInterior(
     ground,
     frame,
     interior,
-    vestibule,
+    vestibule: main.vestibule,
     hall,
     shaft,
     lane,

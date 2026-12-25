@@ -27,6 +27,16 @@ export function takeMouse(canvas: HTMLElement): void {
   }
 }
 
+/**
+ * For a game that is aimed with the mouse: takes it at the start, so that the
+ * first click already plays. Unit tests have no canvas.
+ */
+export const aimWithMouse = (ctx: {
+  renderer?: { domElement: HTMLElement } | undefined;
+}) => {
+  if (ctx.renderer) takeMouse(ctx.renderer.domElement);
+};
+
 /** Some browsers report Esc twice, as a key and as the lost mouse, in either order. */
 const SAME_PRESS_MS = 250;
 

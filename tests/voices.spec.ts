@@ -194,9 +194,8 @@ test('people greet with a salam, a voice and a text; G answers', async ({
   });
   await expect(line).toBeHidden({ timeout: 6000 });
 
-  // A woman greets with the text, never with one of these voices.
-  const hers = await meet(page, 'female');
-  expect(hers.voiced).toBe(false);
+  // A woman greets as well (her voices: tests/women-voices.spec.ts).
+  await meet(page, 'female');
   await expect(line).toContainText('Assalam-o-Alaikum');
   await page.screenshot({ path: 'reference/out/voices/salam-her.png' });
 
@@ -241,7 +240,6 @@ test('people greet with a salam, a voice and a text; G answers', async ({
   for (let i = 1; i < starts.length; i += 1)
     expect(starts[i]! - starts[i - 1]!).toBeGreaterThan(11_900);
   expect(all.some((g) => g.voiced && g.bodies[0] === 'male')).toBe(true);
-  expect(all.some((g) => g.voiced && g.bodies[0] === 'female')).toBe(false);
   expect(new Set(all.map((g) => g.speaker)).size).toBe(all.length);
   expect(fetched).toHaveLength(1);
   expect(errors).toEqual([]);

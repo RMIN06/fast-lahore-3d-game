@@ -16,7 +16,7 @@ import { centroid } from './geometry-utils';
 import { planDay, STUDENT_POOL } from './npc';
 import type { NpcDay } from './npc';
 import { ACTIVE_CAP } from './npc-sim';
-import { insideInterior } from './interior';
+import { insideInterior, toWorld } from './interior';
 import { atOnce } from './slices';
 
 const campus = loadCampus(campusJson, { mode: 'site-plan' }).campus;
@@ -47,7 +47,7 @@ test('navmesh reaches every room on every floor and the Masjid from Gate-5', () 
   const rooms = interiorLayouts(campus).flatMap((l) =>
     l.floors.flatMap((f) => f.rooms),
   );
-  expect(rooms.length).toBe(150);
+  expect(rooms.length).toBe(151);
   // List every room that fails, not only the first one.
   const masjid = centroid(
     campus.areas.find((a) => a.kind === 'masjid')!.polygon!,
@@ -96,6 +96,49 @@ test('people take the passages between the blocks, both ways', () => {
       );
     }
   crowd.destroy();
+});
+
+test('people walk in and out through every door of the blocks signed A and D', () => {
+  const { crowd } = createNpcSim(navMesh, campus);
+  const stuck: string[] = [];
+  for (const layout of info.layouts.filter((l) =>
+    ['B', 'D'].includes(l.buildingId),
+  ))
+    for (const door of layout.doors) {
+      const { u0, u1, v0, v1 } = door.vestibule;
+      const [mx, mz] = toWorld(layout.frame, (u0 + u1) / 2, (v0 + v1) / 2);
+      const [x, z] = door.position,
+        d = Math.hypot(x - mx, z - mz),
+        out = [(x - mx) / d, (z - mz) / d] as const;
+      const inside = { x: mx, y: layout.ground, z: mz },
+        outside = { x: x + out[0] * 1.3, y: 0, z: z + out[1] * 1.3 };
+      for (const [way, from, to] of [
+        ['in', outside, inside],
+        ['out', inside, outside],
+      ] as const) {
+        const agent = crowd.addAgent(from, {
+          radius: 0.3,
+          height: 1.7,
+          maxAcceleration: 8,
+          maxSpeed: 1.4,
+        });
+        agent.requestMoveTarget(to);
+        let t = 0;
+        const left = () => {
+          const p = agent.position();
+          return Math.hypot(p.x - to.x, p.z - to.z);
+        };
+        // Straight through, not round the block by another door.
+        for (; t < d / 1.4 + 6 && left() > 0.5; t += 0.1) crowd.update(0.1);
+        if (left() > 0.5)
+          stuck.push(
+            `${layout.buildingId} ${door.id} ${way}: ${left().toFixed(1)} m left`,
+          );
+        crowd.removeAgent(agent);
+      }
+    }
+  crowd.destroy();
+  expect(stuck).toEqual([]);
 });
 
 test(
@@ -166,8 +209,9 @@ describe('daily plans (archetypes, schedules, density)', () => {
     expect(count(monday, 'cafe_staff')).toBe(2);
     expect(count(monday, 'librarian')).toBe(1);
     expect(count(monday, 'medical')).toBe(1);
+    // One more in the book shop beside the cafe.
     expect(count(monday, 'shopkeeper')).toBe(
-      campus.areas.filter((a) => a.kind === 'shop').length,
+      campus.areas.filter((a) => a.kind === 'shop').length + 1,
     );
     // Deterministic per day.
     expect(planDay(info, 0)).toEqual(monday);

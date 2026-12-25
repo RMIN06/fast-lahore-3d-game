@@ -106,7 +106,7 @@ describe('things beside the roads', () => {
   });
 
   test('signs name blocks by their real letter and use plain words', () => {
-    const words = ['LIBRARY', 'CAFE', 'PARKING', 'GATE 3', 'GATE 5'];
+    const words = ['LIBRARY', 'CAFE', 'PARKING', 'GATE 2', 'GATE 3', 'GATE 5'];
     for (const post of details.signposts.list) {
       expect(
         extras.solids.some((s) => s.x === post.at[0] && s.z === post.at[1]),
@@ -120,7 +120,10 @@ describe('things beside the roads', () => {
 
   test('the lamp pole and the low building give light at night', () => {
     const { poles, building } = details;
-    expect(extras.lamps).toHaveLength(poles.at.length + building.lights.length);
+    // One more over the door of the faculty gym.
+    expect(extras.lamps).toHaveLength(
+      poles.at.length + building.lights.length + 1,
+    );
     for (const { campus: p } of poles.at)
       expect(
         Math.min(

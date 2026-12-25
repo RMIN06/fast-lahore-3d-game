@@ -38,6 +38,8 @@ export interface Figure {
   group: Object3D;
   /** Changes once, when the person has been loaded. */
   solver: BodySolver;
+  /** False while the body is still on its way. */
+  readonly ready?: boolean;
   /** Per-frame work of the character itself (eyes). */
   tick?: (dt: number) => void;
   dispose: () => void;
@@ -161,6 +163,10 @@ class PersonFigure implements Figure {
     this.solver = new BodySolver(standIn()[0]!, NO_FINGERS, 1.75);
     this.clock = seed * 40;
     this.blinkIn = 1 + seed * 4;
+  }
+
+  get ready(): boolean {
+    return this.skeleton !== undefined;
   }
 
   async load(): Promise<void> {

@@ -3,7 +3,7 @@
   "source": "own measurements of art/south.py and art/cafe.py; equipment sizes from the public rules of each sport",
   "cricket": {
     "surface": 0.182,
-    "batAt": 1,
+    "batAt": -1,
     "crease": { "popping": 1.22, "confidence": "rules" },
     "drawn": {
       "stumpGap": 0.1,
@@ -12,12 +12,32 @@
     },
     "fielders": {
       "confidence": "placeholder",
-      "note": "Metres from the striker's wicket: first towards the bowler, second towards the off side of a right-handed batter.",
-      "list": [
-        [-2.1, 0.35],
-        [15, 13],
-        [17, -12],
-        [27, 4.5]
+      "note": "Metres from the striker's wicket: first towards the bowler, second towards the off side of a right-handed batter. The keeper; the others stand in `fields`.",
+      "list": [[-2.6, 0.3]]
+    },
+    "fields": {
+      "confidence": "placeholder",
+      "note": "Three fields for the bowling side. Every place is [degrees, metres] as the striker sees it from the crease: 0 is straight over the bowler, + the off side, - the leg side. Nobody stands outside the boundary, so the near fence pulls them in.",
+      "attack": [
+        [60, 6.5],
+        [27, 21],
+        [-22, 20],
+        [-64, 11],
+        [4, 42]
+      ],
+      "normal": [
+        [48, 11],
+        [23, 25],
+        [-24, 26],
+        [-66, 9],
+        [2, 53]
+      ],
+      "defend": [
+        [52, 9],
+        [30, 52],
+        [9, 54],
+        [-14, 54],
+        [-36, 50]
       ]
     }
   },

@@ -196,8 +196,10 @@
 - **Held-still games still step physics** (the player is stepped with no movement), because the physics world advances with the player controller.
 - **Games start from the phone (Games tab) at their venue.** Venues are data (`data/minigames.json`): the futsal court, the cricket ground, the basketball and badminton courts, the C block table-tennis room, the library, any CS lab (lab puzzle) and any classroom (quiz). Validation checks every venue.
 - **Simplifications** (kept honest in the HUD and docs):
-  - **Futsal:** has boards around the court instead of kick-ins. NPC players are steering agents (not navmesh or physics bodies), and the ball and goals are Rapier physics.
+  - **Futsal:** had boards around the court instead of kick-ins (until M17, see below). NPC players are steering agents (not navmesh or physics bodies), and the ball and goals are Rapier physics.
   - **Penalty shootout:** you shoot (mouse aim plus power) and keep goal for their kicks (A/D to dive). Saves are decided by the rules (keeper reach against aim), with the ball animating the result.
+  - **Futsal:** has boards around the court instead of kick-ins. NPC players are steering agents (not navmesh or physics bodies), and the ball and goals are Rapier physics.
+  - **Penalty shootout:** you shoot (mouse aim plus power) and keep goal for their kicks (A/D to dive). Saves are decided by the rules (keeper reach against aim), with the ball animating the result. (Changed 25 December 2026: see "M17 controls of the small games".)
   - **Cricket:** you bat only, and the delivery follows a scripted path.
   - **Badminton and table tennis:** the shuttle and ball fly on scripted arcs between hit points, and the opponent's returns are seeded odds based on how hard your shot was.
   - **Basketball:** real ball physics against a rim of small colliders and a backboard.
@@ -368,7 +370,7 @@
 
 ## M16 salam voices — 2026-12-24
 
-- **People greet with real voices.** `src/systems/greetings.ts` decides who, when and in which voice; `src/world/voices.ts` plays `public/audio/voices.mp3` (fetched when the first person comes near). At most one voice at a time, 12 s between greetings, 5 minutes for the same person, no recording twice in a row: somebody whose recording was just heard uses the very short salam for passing by (`passing` in the sheet; friends who meet use it first, a conversation never opens with it), or the text only. Silent in the phone, menus, games, prayer places, washrooms, during Jummah and a recitation; a whisper in the library. Women greet with the text until a woman's recording is there.
+- **People greet with real voices.** `src/systems/greetings.ts` decides who, when and in which voice; `src/world/voices.ts` plays `public/audio/voices.mp3` (fetched when the first person comes near). At most one voice at a time, 12 s between greetings, 5 minutes for the same person, no recording twice in a row: somebody whose recording was just heard uses the very short salam for passing by (`passing` in the sheet; friends who meet use it first, a conversation never opens with it), or the text only. Silent in the phone, menus, games, prayer places, washrooms, during Jummah and a recitation; a whisper in the library. Women greet with the text until a woman's recording is there (they have three since M17, below).
 - **A new recording is one line** in `VOICES` of `scripts/build-voices.py` (very short ones also in `PASSING`); then run the script on the private folder. `onGreeting` tells other parts (waves, nods, handshakes) who greets whom, how, and whether it was heard. G answers a salam while it is on the screen.
 
 ## M16 group photo in the garden — 2026-12-24
@@ -422,6 +424,60 @@
 - **Prayer mats are 1.28 m long, like a real one for these bodies**, and every mat, also under the tree, is placed by a point 0.3 m from its foot end. Heels, knees, palms and forehead are on it; only the fingertips of the men reach 6 cm past it. Rows stay 1.34 m apart.
 - **From inside a block only its walls and roof are hidden** (`src/realism/shell.ts`). Porches, arcades, winding stairs and wings without rooms stay in the view through its doors; before, they jumped up when one stepped out.
 
+## M17 exact clicks — 2026-12-25
+
+- **A click counts at its own moment, not at the next picture.** `InputState` keeps the event's time stamp and the view; `frame()` puts both on the clock of the game. `take(action, keep)` gives `ago`, `yaw` and `pitch`, `released(action, keep)` also `held`. A game that goes from t to t + dt judges the press at t + dt - ago. `consume` and `isHeld` work as before.
+- **An early press may wait** (`keep`): the game asks only while it could use the press. An older press is dropped, so nothing from the run-up plays the ball.
+- **`Charger.fire` replaces `Charger.update`** game by game; the old one goes when the last game has moved over.
+- **Space belongs to the game when it places the player.** One it did not use is no jump afterwards.
+- **A game may set the player's speeds** (`Session.pace`, walking and Shift). Without it the campus speeds hold.
+- **`src/minigames/sports/robot.ts` plays games in unit tests** through the real input, with reaction time and errors that are the same at every frame rate. It is not in the published game.
+
+## M17 voices of women — 2026-12-25
+
+- **Women greet with recordings of women, men with those of men,** never the other way round. Teachers and staff mostly say the full salam, students and cafe staff the short one; the pitch changes by at most 3 % per woman (4 % for men).
+- **"Hello" is not a salam** (`hello` in the sheet): only a woman who is a student says it, only to a woman who is her friend, about half of them before their salam. The line on the screen says "Hello" then, and there is nothing to answer.
+- **No recording is heard again within 15 s of its end** (`REPEAT`), also when another voice was in between. Whoever would repeat it greets with the text.
+
+## M17 futsal with lines and a clock — 2026-12-25
+
+- **The painted line decides, not the fence** (`src/minigames/futsal/lines.ts`). The ball is out when all of it is over the line, on the ground or in the air, checked at every step of the ball (1/240 s), so the frame rate does not matter. The fence behind the line only stops it.
+- **A restart is walked to.** The nearest player of the side fetches the ball and puts it down; then four seconds count. After them the other side has it. The others stay 3 m away.
+- **A shot on its way counts after the whistle**; a drawn match goes on with a golden goal and then the penalties.
+- **What the computer players think is pure code** (`think.ts`): places, passing lanes and the chance of a shot, looked at about three times a second. Levels change speed, reaction and aim, never the rules.
+- **The aim mark is the target of the kick**: `strike` solves the launch that brings the ball there.
+
+## M17 sitting — 2026-12-25
+
+- **Hips come down to the real seat** (`src/realism/people-seat.ts`): the clips are made for one chair and one body. The height of each seat is measured in the finished models (`src/systems/seats.ts`, `top` in `data/details/seats.json`), the thickness of each sitting body is in `SITTING`. The feet stay on the floor and the knees find their place; short legs come up on the balls of the feet. Praying and squatting are not touched. After a new body or chair `people-seat.test.ts` says which number is wrong.
+- **Nobody is shown on a chair that is not drawn** (`src/state/seats.ts`): one rule for the people of the campus, of tasks and of stories. The gallery of F Block shows tables and chairs of the cafe within 25 m.
+- **People get up first and walk then**, and sit down only within 5 cm of the seat (`src/systems/npc-sim.ts`).
+
+## M17 cricket match — 2026-12-25
+
+- **A ball is worked out in plain TypeScript, not in the picture** (`src/minigames/cricket/play.ts`): flight, bat, fielders, throws and runners go in fixed steps of 1/240 s in the pitch's own frame. The same clicks give the same ball at every frame rate, a replay is the same ball played again, and unit tests play thousands.
+- **The right moment to click is when the ball is at the bat.** ±0.045 s is perfect and goes exactly where one aims, ±0.09 s good (up to 15° beside it), ±0.145 s an edge. The bat catches up by itself: the swing is wound up before the ball arrives.
+- **The view is the aim** (1.7 times the mouse), read from the moment of the click. All sides are open; the shot (drive, cut, pull, sweep, glance) follows from direction and length, and one that does not suit the ball has a smaller window.
+- **The fence close to the bat gives one run**, the far boundary four or six (`NEAR`, 38 m). On the real ground the fence is 4 to 18 m from the striker on some sides.
+- **Levels were set with robots** (80 matches of five overs each): a beginner wins most matches on easy, a normal player about half on normal, an expert does not always win.
+
+## M17 controls of the small games — 2026-12-25
+
+- **What you see is where it goes.** Penalties and the rally games draw a ring where the ball will go. In penalties the ball flies exactly there: height counts, and more than three quarters of the power lifts the ball, over the bar if you aim high. In badminton and table tennis a well timed stroke lands at the ring, a badly timed one beside it.
+- **Keepers react** (`futsal/penalty.ts`). The other keeper dives 0.14 to 0.26 s after the kick, always to the right side, and reaches as far as the time allows. For their kicks you see the ball first and then dive; whoever goes more than 0.12 s before the kick is sent the wrong way.
+- **Aim and power freeze when the button is let go** (basketball, penalties, paper throw), although the ball leaves a little later.
+- **Lane cricket: the best moment is when the ball is at the bat** (0.04 s before, was 0.12 s). Space, left and right click all count at their own moment.
+- **A stroke in a rally that comes far too early is no longer the end of the point:** the game says "Too early" and the right one still counts. The opponents return more balls than before, because exact clicks made the player stronger. A corner is only hard to return when the ball was met well, and the badminton window is 0.26 s (was 0.32).
+- **The age of the picture is not taken off a click.** Players move ahead of a ball they see coming, so on a slow laptop it would reward late clicks, and the same click would count differently at 20 and at 60 pictures per second.
+- **Games that are aimed take the mouse when they start.** If it is free again, for example after the pause menu, the first click only takes it and does not kick. Where the browser refuses the mouse, every click counts.
+- **Mouse speed is a setting** (25 to 300 %), for the view and for aiming.
+
+## M17 CBD, library, glass doors — 2026-12-25
+
+- **Glass main doors open for whoever is within 3.2 m and never block.** `src/systems/entrance-doors.ts` (state), `src/realism/glass-doors.ts` (one draw call for all of them, none when out of view). The blocks are listed in `swingDoors` of `data/details/interiors.json`; `art/blocks.py` reads the same list and leaves out its fixed leaves there. All six blocks are in it; a block that is added must be exported again.
+- **`hallAt` in `campus.json`** keeps the entrance hall of the library behind its old facade, so nothing inside moved when the door did.
+- **The courtyard is not lowered.** Steps go up 39 cm, then a ramp goes down to the road (OPEN_QUESTIONS #79).
+
 ## M17 rooms of the blocks signed B, C and D — 2026-12-25
 
 - **Rooms keep their ids when they move.** Stories, tasks, clues and saves name rooms by id, so only `side`, `half`, `order` and `share` changed. New keys of a room are in docs/CAMPUS_SPEC.md.
@@ -435,3 +491,32 @@
 - **The other block is drawn only when a straight line leads through every opening** (`src/realism/rooms-links.ts`), and then only the one floor behind the passage. So the draw calls of two blocks do not add up in the corridors and rooms.
 - **The Seminar Hall keeps its 130 places.** The passage on the second floor takes 2.4 m from that side, so the shares of the office, the hall, CS-13 and CS-14 changed.
 - **A passage may turn a corner** (`bend`): from the end of a corridor beside the outside wall to the wall of the other block. The one from the block signed B to Block C lies inside the outline of the wing that is already in the outside model, so no wall outside has to change.
+## M17 F Block inside — 2026-12-25
+
+- **The book shop is a `back` room of the cafe floor** (kind `shop`, `doorAt` = place of its door along the front). Washrooms and kitchen moved up so that it stands in the far corner beside the kitchen, as in the owner's video. The photocopy task, clue, box, cat and suspect use its counter. The area `book-photocopy` outside stays until the shops outside are rebuilt.
+- **The photo hunt has the brick gate of F Block instead of the outdoor book shop**: its pictures are drawn outdoors only.
+- **A lab with `capacity` in `data/campus.json` gets exactly that many computers**, half on each side of a 1.2 m walkway, on 0.78 m desks (`lab_desk`). Other labs stay as they were.
+- **Glass fronts have a look** (`front` in `data/details/interiors.json`): `glazing`, `counter` (book shop) and `frosted` (offices of F). `glassDoors` says which leaves go with them.
+- **Tall windows of F's upper halls begin at 1.05 m**, above the brown strip, as in the videos; not down to the floor.
+
+## M17 the campus halves joined — 2026-12-25
+
+- **What walls hide is not drawn** (`src/realism/outlook.ts`, `src/realism/unseen.ts`). Window panes are painted, so from inside a block the campus outside only shows through an entrance. Sight goes from cell to cell through doorways, glass fronts and floor openings; without a view out the campus and the other blocks are left out of the picture, and so are people in rooms that cannot be seen. Everything still throws its shadow, which keeps the sun out of the rooms. The rule is always on the safe side: doors count as open, and a gap that leads nowhere known counts as a view out. **A passage between two blocks is a way into the next block, not a view out** (`outlooksOf`): sight goes on through its rooms, and the other block is left out only when none of them can be seen. **A new opening to the outside must be an entrance or a gap in the walls of the layout, and a window with a real view needs a change there.**
+- **With an entrance in sight, only what lies behind its opening is drawn** (`Outlook.outThere`): parts of the campus and people outside are left out when no direction through the opening reaches them. Of parked vehicles each one is asked, because all car parks share a mesh; plants stay as they are.
+- **The way between the corner rooms of Block D is as far along the wall as the Highway door** (Old Auditorium 10.5 m deep, Electrical Engineering 8.7 m; both sizes are guesses). A window at the end of a corridor gives way to a door there.
+
+## M17 ground, gym and arm wrestling — 2026-12-25
+
+- **Arm wrestling is a game of beats** (`src/minigames/armwrestling`): one click when a ring closes round the hands pushes, holding the right button (or F) stops the other one's push and costs strength. After 35 seconds every push counts more, so that a round always ends. Robots in `rules.test.ts` keep the three opponents apart. Men wrestle with men, women with women, and nothing is at stake.
+- **The volleyball net is cut out of the picture during a cricket match** (`VOLLEYBALL_NET` in `sports/courts.ts`), like the drawn wicket; nothing has to be built twice.
+- **More doors for the blocks signed A and D are `porch` portals** in `data/details/blocks.json`: a wall may now have several portals (`portals_by_edge` in `art/blocks.py`), `depth` gives a landing with steps on three sides, `lights` a narrow window on each side. The parapet and the tile bands go on above such a door.
+- **A door at the end of a corridor opens as wide as the corridor**, not as wide as its passage: before, its collision opening reached some centimetres into the rooms beside it.
+- **Close trees are drawn from the front to the back** (`sortForSides` in `src/realism/plants-lod.ts`): every close model keeps its leaves in seven orders and draws the one for the side the player stands on. The picture is the same to the last pixel. They also change to the middle model 15 % sooner. Tried and dropped: drawing the depth of the trees first (12 more draw calls, slower, and soft leaf edges changed).
+
+## M17 gates and shops — 2026-12-25
+
+- **Gate 2 and Gate-3 changed places** in `data/campus.json`, in the order of the list: Gate 2 comes first, because people's ways start from the first gate. The road from Gate 2 to the Highway has the id `gate2-road` now, the way in from Gate-3 is the new area `gate3-road`. Clock and saved games name neither.
+- **Gate 2 has a barrier instead of closed leaves** (`gates.open` in `data/details/north.json`); its leaves stand open on the street side, where nobody can walk into them. The player still cannot leave through it.
+- **Juice corner and tuck shop stand against the boundary wall, right of Gate 2**, not between F Block and the wall where the student map draws two boxes: the owner says "right of the gate", and his photo shows a shop in a rendered wall with paving in front. The old photocopy shop can so be taken away on its own.
+- **A shop can have its own words**: `dialogue` of an area in `data/campus.json` names the file in `data/dialogue` that its counter opens when no task is waiting.
+- **The outdoor book and photocopy shop is gone** (area `book-photocopy`): the shop is the room `F-G-BOOKSHOP` in the F Block cafe. Task, clue, box, cat, suspect and photo hunt were moved there together with the room.

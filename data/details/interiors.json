@@ -6,6 +6,10 @@
     "B": ["1/stairs"],
     "D": ["1", "2"]
   },
+  "swingDoors": {
+    "note": "Blocks whose main and side entrances have two glass leaves that open in the middle when somebody comes near (owner, 24 December). art/blocks.py leaves out the fixed leaves of these blocks, so export a block again after changing this list.",
+    "blocks": ["A", "B", "C", "D", "E", "F"]
+  },
   "structures": {
     "F": {
       "note": "Columns, glass front, stepped ceiling and carved balcony follow owner photo fblock-atrium; spacing and exact places are guesses, set between the cafe tables; the piers in the glass front are placed by piersOf in rooms-structure.ts. Metres from the middle of the cafe. Even pale floor, plain cream columns, the flat tiled ceiling and its rows of light panels follow the owner photo of the cafe at lunch; only the hall has beams. Over the counter hang one thin dark menu board and a row of small round lamps, their places judged by eye.",
@@ -20,7 +24,7 @@
       ],
       "front": {
         "openings": [
-          [-9.6, 3],
+          [-10, 3.8],
           [0, 1.4],
           [6.72, 3]
         ],
@@ -117,7 +121,7 @@
         "room": "corridor",
         "side": "v0",
         "show": "star",
-        "at": [16.4, 21.8],
+        "at": [17.6, 23.0],
         "height": 1.66
       },
       {
@@ -125,7 +129,7 @@
         "room": "corridor",
         "side": "v0",
         "show": "waves",
-        "at": [17.8, 23.2],
+        "at": [19.0, 24.4],
         "height": 1.66
       },
       {
@@ -133,7 +137,7 @@
         "room": "corridor",
         "side": "v0",
         "show": "leaves",
-        "at": [19.2, 24.6],
+        "at": [20.4, 25.8],
         "height": 1.66
       },
       {
@@ -637,6 +641,15 @@
       "round": true,
       "blind": 0.6
     },
+    "hall_glass": {
+      "pitch": 1.5,
+      "width": 1.42,
+      "sill": 1.05,
+      "head": 2.95,
+      "bars": 1,
+      "depth": 0.34,
+      "frame": "#141517"
+    },
     "glass_wall": {
       "pitch": 1.5,
       "width": 1.42,
@@ -788,6 +801,15 @@
       "height": 3.1,
       "light": "led_pairs"
     },
+    "shop": {
+      "floor": "cafe_pale",
+      "wall": "cream_even",
+      "ceiling": "tiles",
+      "height": 3.05,
+      "light": "led_pairs",
+      "ac": 1,
+      "front": "counter"
+    },
     "parking": {
       "floor": "concrete",
       "wall": "garage",
@@ -923,7 +945,11 @@
         "ceiling": "gypsum",
         "height": 3.25,
         "light": "downlights",
-        "feature": "none"
+        "feature": "none",
+        "window": "hall_glass"
+      },
+      "office": {
+        "front": "frosted"
       },
       "corridor": {
         "floor": "cream_corridor",

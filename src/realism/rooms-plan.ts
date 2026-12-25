@@ -47,6 +47,8 @@ export interface Opening {
   room?: RoomLayout;
   /** A window of its own kind instead of the space's. */
   style?: WindowStyle;
+  /** Which glass front (only of kind `glazing`). */
+  front?: CellStyle['front'];
 }
 export interface Side {
   name: SideName;
@@ -308,12 +310,9 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
     // Glass fronts towards the corridor, seen from both sides.
     for (const name of SIDES)
       for (const o of [...sides[name].openings]) {
-        if (
-          o.kind !== 'door' ||
-          !o.room ||
-          cellStyleOf(layout.buildingId, o.room.kind).front !== 'glazing'
-        )
-          continue;
+        if (o.kind !== 'door' || !o.room) continue;
+        const { front } = cellStyleOf(layout.buildingId, o.room.kind);
+        if (front === 'wall') continue;
         const span = alongU(name)
           ? [o.room.rect.u0, o.room.rect.u1]
           : [o.room.rect.v0, o.room.rect.v1];
@@ -324,6 +323,7 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
             b,
             y0: GLAZING.from,
             y1: GLAZING.to,
+            front,
           });
       }
     // Windows on outside walls.
@@ -344,7 +344,11 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
       }
       if (!s.exterior || s.open || window.width <= 0 || kind === 'vestibule')
         continue;
-      const L = s.to - s.from;
+      const L = s.to - s.from,
+        // An outside door takes the place of the windows it meets.
+        doors = [...s.openings],
+        beside = (o: Opening) =>
+          doors.every((d) => o.b < d.a - 0.2 || o.a > d.b + 0.2);
       if (kind === 'corridor') {
         if (alongU(name)) continue;
         s.openings.push(
@@ -355,7 +359,7 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
             L > 6 ? windowCentres(L, 0, window) : [L / 2],
             window,
             L > 6 ? windowWidth(L, 0, window) : Math.min(window.width, L - 0.7),
-          ),
+          ).filter(beside),
         );
       } else if (kind === 'hall') {
         // Between the entrance and the corners; the stair wall stays closed.
@@ -381,9 +385,7 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
           );
         }
       } else {
-        const clear = s.front ? boardClear(L, style.board) : 0,
-          // An outside door takes the place of the windows it meets.
-          doors = [...s.openings];
+        const clear = s.front ? boardClear(L, style.board) : 0;
         s.openings.push(
           ...spread(
             s.from,
@@ -391,9 +393,7 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
             windowCentres(L, clear, window),
             window,
             windowWidth(L, clear, window),
-          ).filter((o) =>
-            doors.every((d) => o.b < d.a - 0.2 || o.a > d.b + 0.2),
-          ),
+          ).filter(beside),
         );
         s.regular = true;
       }

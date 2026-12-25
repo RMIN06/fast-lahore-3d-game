@@ -249,6 +249,11 @@ export class Mannequin {
     return posed;
   }
 
+  /** The points of the geometry as the rig has them now, after `rig.move`. */
+  now(out?: Float32Array): Float32Array {
+    return this.skin(out);
+  }
+
   /** Bend the right arm (both at a desk) so that the hand is where other movements will want it. */
   private reach(where: NonNullable<Moment['hands']>): void {
     const { names, parents } = this.clips.skeleton;

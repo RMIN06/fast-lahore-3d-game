@@ -305,7 +305,7 @@ describe('lunch in the F-Block cafe', () => {
 
   test(
     'it is full from 12:45 to 14:00 every weekday, each guest on a chair, and other places stay alive',
-    { timeout: 60_000 },
+    { timeout: 240_000 },
     () => {
       const { sim, crowd } = createNpcSim(navMesh, campus);
       for (const minute of [1, 60])

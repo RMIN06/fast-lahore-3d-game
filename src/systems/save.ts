@@ -75,6 +75,8 @@ export const settingsSchema = z.object({
   clock: z.enum(CLOCKS).optional(),
   /** Left and Right arrow turn the player; missing means they step sideways. */
   arrowKeysTurn: z.boolean().optional(),
+  /** How fast the mouse turns the view; missing means 1. */
+  mouse: z.number().min(0.25).max(3).optional(),
   /** Master volume 0..1 (M12 audio). */
   volume: z.number().min(0).max(1),
   /**

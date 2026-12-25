@@ -62,6 +62,11 @@ const QUEUE_ARRIVE_DISTANCE = 0.25;
 const FRONT_ARRIVE_DISTANCE = 0.5;
 /** So are the chairs of a table: walk up to the chair, then sit down on it. */
 const SEAT_ARRIVE_DISTANCE = 0.35;
+/** Nobody sits down further than this from the chair (m). */
+const ON_SEAT = 0.05;
+/** Standing up before the first step, and then moving from the chair to the way (s). */
+const RISE_SECONDS = 1.05,
+  STEP_OFF_SECONDS = 0.5;
 /** A chair further than this from walkable floor is left alone (m). */
 const CHAIR_OFF_FLOOR = 0.12;
 /** The crowd is sent along the planned route in stretches of this length (m):
@@ -124,6 +129,8 @@ export interface NpcState {
   stalled: number;
   /** Placed off the navmesh (a street-side shop): never a crowd agent. */
   offMesh: boolean;
+  /** Just got up from here: when that is done, `elapsed` of the simulation. */
+  rising?: { from: Vec3; until: number } | undefined;
   arrivals: { kind: Activity['kind']; spaceId?: string; at: number }[];
 }
 
@@ -562,6 +569,10 @@ export class NpcSim {
   }
 
   private nextActivity(npc: NpcState, minutes: number) {
+    npc.rising =
+      npc.agent && this.sitting(npc)
+        ? { from: npc.position, until: this.elapsed + RISE_SECONDS }
+        : undefined;
     npc.index += 1;
     let activity = this.activity(npc);
     if (activity?.kind === 'prayer' && this.missed(npc, activity, minutes)) {
@@ -832,11 +843,30 @@ export class NpcSim {
         }
         this.setPace(npc, minutes);
         if (npc.agent) {
+          const { rising } = npc;
+          if (rising && this.elapsed < rising.until) {
+            // Up from the chair first; only then does anybody walk.
+            npc.agent.maxSpeed = 0;
+            npc.speed = 0;
+            continue;
+          }
           const p = v3(npc.agent.position());
           const v = npc.agent.velocity();
           npc.speed = Math.hypot(v.x, v.z);
           if (npc.speed > 0.1) npc.heading = Math.atan2(-v.x, -v.z);
           npc.position = p;
+          if (rising) {
+            npc.agent.maxSpeed = npc.pace;
+            // The walking mesh begins beside the chair: no jump over to it.
+            const left = 1 - (this.elapsed - rising.until) / STEP_OFF_SECONDS;
+            if (left > 0)
+              npc.position = [
+                p[0] + (rising.from[0] - p[0]) * left,
+                p[1] + (rising.from[1] - p[1]) * left,
+                p[2] + (rising.from[2] - p[2]) * left,
+              ];
+            else npc.rising = undefined;
+          }
           if (
             npc.aim &&
             dist2(p, npc.aim) < (npc.turning ? TURN_LEFT : STRETCH_LEFT)
@@ -1034,8 +1064,18 @@ export class NpcSim {
     return activity?.dry && this.raining ? undefined : activity?.prayer;
   }
 
-  /** Is the NPC sitting (dwelling at a seated activity)? */
+  /**
+   * Is the NPC sitting (dwelling at a seated activity)? Only once on the chair:
+   * `takePlace` walks the last step in a straight line, so that is never long.
+   */
   sitting(npc: NpcState) {
-    return npc.status === 'dwell' && Boolean(this.activity(npc)?.sit);
+    if (npc.status !== 'dwell') return false;
+    const activity = this.activity(npc);
+    return (
+      Boolean(activity?.sit) &&
+      (activity!.yaw === undefined ||
+        npc.offMesh ||
+        dist2(npc.position, activity!.position) < ON_SEAT)
+    );
   }
 }

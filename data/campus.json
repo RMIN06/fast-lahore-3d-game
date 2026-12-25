@@ -72,14 +72,14 @@
   },
   "gates": [
     {
-      "id": "G3",
-      "label": "Gate-3",
+      "id": "G2",
+      "label": "Gate 2",
       "position": [139.28968805311976, 136.79536007994852],
       "heading": 249.4,
       "schematicPx": [215, 360],
       "confidence": "estimated",
       "source": "Esri World Imagery z19 (traced 2026-11-20)",
-      "notes": "map note: students arriving by bike/car enter here Where the paved road from the east street enters, north of F Block, beside a small booth; matches the map's Gate-3 path. Heading = compass bearing (degrees clockwise from north) faced when walking into campus through the gate."
+      "notes": "Gate for cars and faculty (owner, 24 December: near the front of F Block and the juice shop). Where the paved road from the east street enters, north of F Block, beside a small booth. The student map calls this road Gate-3 path; the owner's words win (OPEN_QUESTIONS #32). Heading = compass bearing (degrees clockwise from north) faced when walking into campus through the gate."
     },
     {
       "id": "G5",
@@ -107,13 +107,13 @@
       "notes": "map note: opens only at the time of Jummah North end of the Highway on the north-west wall, facing the Masjid across the road. Heading = compass bearing (degrees clockwise from north) faced when walking into campus through the gate."
     },
     {
-      "id": "G2",
-      "label": "Campus Gate 2",
-      "position": [130.22723698229203, 232.2513003658235],
+      "id": "G3",
+      "label": "Gate-3",
+      "position": [118, 236.3058],
       "heading": 341.7,
-      "confidence": "placeholder",
-      "source": "tour",
-      "notes": "Tour scene panorama_08304C62_13DE_37F4_41B1_0273D3A1D9E6. Named gate only; location, heading, relation to map gates and access policy unconfirmed. PLACEHOLDER position: a road opening in the south wall (OSM service way 561233053 crosses the wall here). Its identity as the tour's \"Campus Gate 2\" is unconfirmed (OPEN_QUESTIONS #32). Heading = compass bearing (degrees clockwise from north) faced when walking into campus through the gate."
+      "confidence": "estimated",
+      "source": "owner",
+      "notes": "Gate for motorbikes and people on foot, in the south wall behind F Block (owner, 24 December: straight on along the road beside F Block, past its second entrance). The place along the wall is an estimate: where that road meets the wall (OPEN_QUESTIONS #32). Heading = compass bearing (degrees clockwise from north) faced when walking into campus through the gate."
     }
   ],
   "buildings": [
@@ -505,6 +505,33 @@
           "label": "Main entrance",
           "confidence": "placeholder",
           "notes": "PLACEHOLDER: midpoint of the longest facade on the west side, facing the Highway, the side the student map marks with entry points. Exact door position unknown (OPEN_QUESTIONS #39)."
+        },
+        {
+          "id": "gate-side",
+          "position": [59.38, -27.29],
+          "floor": "G",
+          "kind": "side",
+          "label": "Gate end exit",
+          "confidence": "placeholder",
+          "notes": "The student map marks a door at this corner of the block; the wall and the exact place are guesses: the end of the corridor (OPEN_QUESTIONS #82)."
+        },
+        {
+          "id": "library-side",
+          "position": [82.89, 47.11],
+          "floor": "G",
+          "kind": "side",
+          "label": "Library side exit",
+          "confidence": "placeholder",
+          "notes": "Door at the corridor end that faces the library; the student map marks one near this corner (OPEN_QUESTIONS #82)."
+        },
+        {
+          "id": "highway-side",
+          "position": [67.52, 43.1],
+          "floor": "G",
+          "kind": "side",
+          "label": "Highway side exit",
+          "confidence": "placeholder",
+          "notes": "Door to the Highway near the library, beside the last lab; the student map marks one near this corner (OPEN_QUESTIONS #82)."
         }
       ],
       "floors": [
@@ -1169,6 +1196,15 @@
           "label": "Main entrance",
           "confidence": "estimated",
           "notes": "Portal at the end of the central garden axis, seen in owner photos (cbd-facing-d-block); not measured (OPEN_QUESTIONS #39)."
+        },
+        {
+          "id": "highway",
+          "position": [72.73, 113.39],
+          "floor": "G",
+          "kind": "side",
+          "label": "Highway exit",
+          "confidence": "placeholder",
+          "notes": "Glass door to the Highway from the owner's video (unnamed-1). Its place on the end wall is a guess (OPEN_QUESTIONS #83)."
         }
       ],
       "floors": [
@@ -1298,7 +1334,7 @@
               "kind": "auditorium",
               "side": "back",
               "half": "low",
-              "depth": 9.8,
+              "depth": 10.5,
               "order": 1,
               "seating": "wooden_chairs",
               "confidence": "estimated",
@@ -1311,7 +1347,7 @@
               "kind": "office",
               "side": "back",
               "half": "high",
-              "depth": 9.4,
+              "depth": 8.7,
               "order": 2,
               "confidence": "estimated",
               "source": "owner video 2026-12-24",
@@ -1610,14 +1646,15 @@
       "entries": [
         {
           "id": "main",
-          "position": [77.1, 74.5],
+          "position": [80.07, 63.75],
           "floor": "G",
           "kind": "main",
           "label": "Main entrance",
-          "confidence": "estimated",
-          "notes": "Library entrance on the rounded west end, seen in owner photos (library-front-and-pines, cbd-middle-library-block-e); not measured (OPEN_QUESTIONS #39)."
+          "confidence": "placeholder",
+          "notes": "Owner, 24 December: the main entrance is a little to the left of the library window, below the stairs. Placed in the middle of the wall left of the rounded west end; exact place not known (OPEN_QUESTIONS #39)."
         }
       ],
+      "hallAt": [77.1, 74.5],
       "floors": [
         {
           "id": "G",
@@ -1683,6 +1720,15 @@
           "label": "West entrance",
           "confidence": "estimated",
           "notes": "Big brick portal towards the ground and the car park, seen in owner photos; it opens straight into the cafe hall. The middle of the traced portal bay, not measured (OPEN_QUESTIONS #67)."
+        },
+        {
+          "id": "terrace",
+          "position": [104.2, 157.85],
+          "floor": "G",
+          "kind": "main",
+          "label": "Arch entrance",
+          "confidence": "estimated",
+          "notes": "The second tall arch above the raised terrace. The owner says that the arch of F Block is open; which of the two arches is meant and the exact place of the door are read from his video, not measured (OPEN_QUESTIONS #67)."
         }
       ],
       "floors": [
@@ -1751,7 +1797,18 @@
               "kind": "washroom",
               "side": "back",
               "order": 0,
-              "share": 3,
+              "share": 2.35,
+              "confidence": "placeholder",
+              "source": "owner",
+              "notes": "The owner says every floor of F has washrooms; where they are on this floor is a guess."
+            },
+            {
+              "id": "F-G-GIRLSWASH",
+              "name": "Girls Washroom",
+              "kind": "washroom",
+              "side": "back",
+              "order": 1,
+              "share": 2.35,
               "confidence": "placeholder",
               "source": "owner",
               "notes": "The owner says every floor of F has washrooms; where they are on this floor is a guess."
@@ -1761,21 +1818,22 @@
               "name": "Cafe Kitchen",
               "kind": "other",
               "side": "back",
-              "order": 1,
-              "share": 4,
+              "order": 2,
+              "share": 3,
               "confidence": "placeholder",
               "notes": "PLACEHOLDER: a cafe of this size has a kitchen; place and size are guesses."
             },
             {
-              "id": "F-G-GIRLSWASH",
-              "name": "Girls Washroom",
-              "kind": "washroom",
+              "id": "F-G-BOOKSHOP",
+              "name": "Books and Photocopy",
+              "kind": "shop",
               "side": "back",
-              "order": 2,
-              "share": 3,
-              "confidence": "placeholder",
+              "order": 3,
+              "share": 2.3,
+              "doorAt": 0.885,
+              "confidence": "estimated",
               "source": "owner",
-              "notes": "The owner says every floor of F has washrooms; where they are on this floor is a guess."
+              "notes": "In the far left corner of the cafe behind a glass front, seen in the owner's video; size and furniture are estimates (OPEN_QUESTIONS #68)."
             }
           ],
           "connectors": [
@@ -2210,6 +2268,7 @@
               "side": "middle",
               "order": 2,
               "share": 1,
+              "capacity": 50,
               "confidence": "estimated",
               "source": "owner description 2026-12-23",
               "notes": "Owner: labs 13 to 18 on this floor; the exact place is a guess."
@@ -2221,6 +2280,7 @@
               "kind": "lab",
               "side": "middle",
               "order": 2,
+              "capacity": 50,
               "confidence": "estimated",
               "source": "owner description 2026-12-23",
               "notes": "Owner: labs 13 to 18 on this floor; the exact place is a guess."
@@ -2254,6 +2314,7 @@
               "kind": "lab",
               "side": "left",
               "order": 0,
+              "capacity": 50,
               "confidence": "estimated",
               "source": "student_map"
             },
@@ -2264,6 +2325,7 @@
               "kind": "lab",
               "side": "left",
               "order": 1,
+              "capacity": 50,
               "confidence": "estimated",
               "source": "student_map"
             },
@@ -2274,6 +2336,7 @@
               "kind": "lab",
               "side": "left",
               "order": 2,
+              "capacity": 50,
               "confidence": "estimated",
               "source": "student_map"
             },
@@ -2284,6 +2347,7 @@
               "kind": "lab",
               "side": "left",
               "order": 3,
+              "capacity": 50,
               "confidence": "estimated",
               "source": "student_map"
             },
@@ -2355,8 +2419,8 @@
       "notes": "central north-south pedestrian path; vehicle use unknown Centreline runs through the gap between the west (A, C, D) and east (B, E) blocks; the 5 m width is estimated."
     },
     {
-      "id": "gate3-path",
-      "label": "Gate-3 path",
+      "id": "gate2-road",
+      "label": "Gate 2 road",
       "kind": "path",
       "polygon": [
         [138.61559589159486, 134.3428112665374],
@@ -2368,7 +2432,25 @@
       "surface": "paving",
       "confidence": "estimated",
       "source": "Esri World Imagery z19 (traced 2026-11-20)",
-      "notes": "connects Gate-3 to the Highway Follows the visible paved road from Gate-3 to the Highway; the 5 m width is estimated."
+      "notes": "Connects Gate 2 to the Highway (called Gate-3 path on the student map). Follows the visible paved road; the 5 m width is estimated."
+    },
+    {
+      "id": "gate3-road",
+      "label": "Way in from Gate-3",
+      "kind": "path",
+      "polygon": [
+        [121.4, 233.55],
+        [121.2, 235.1],
+        [114.9, 237.2],
+        [110.7, 233.75],
+        [109.3, 231.1],
+        [110.4, 227.2],
+        [116.4, 229.4]
+      ],
+      "surface": "paving",
+      "confidence": "estimated",
+      "source": "owner",
+      "notes": "From Gate-3 past the motorbikes to the lane beside F Block; outline estimated."
     },
     {
       "id": "cricket-ground",
@@ -2499,18 +2581,34 @@
       "notes": "food outlet beside Gate-5 PLACEHOLDER position just outside Gate-5 from the student map; not identified in the imagery (OPEN_QUESTIONS #34)."
     },
     {
-      "id": "book-photocopy",
-      "label": "Book PhotoCopy",
+      "id": "juice-corner",
+      "label": "Juice corner",
       "kind": "shop",
       "polygon": [
-        [138.62078936591632, 160.85687691300478],
-        [144.2164909549992, 159.07642640738752],
-        [142.18169037715086, 152.20897445714945],
-        [136.585988788068, 153.98942496276675]
+        [138.73, 146.94],
+        [137.18, 142.82],
+        [140.74, 141.49],
+        [142.29, 145.6]
       ],
-      "schematicBoxPx": [215, 215, 73, 107],
-      "confidence": "placeholder",
-      "notes": "next to F Block; two adjoining boxes on the map PLACEHOLDER position east of F Block from the student map; not identified in the imagery (OPEN_QUESTIONS #34)."
+      "confidence": "estimated",
+      "source": "owner",
+      "dialogue": "juice-corner",
+      "notes": "Right of Gate 2, seen from inside (owner, 24 December); after his photo it is a small shop with a roller shutter in a rendered wall, so it stands against the boundary wall. Exact place and size are estimates (OPEN_QUESTIONS #34). The first two corners are its front."
+    },
+    {
+      "id": "tuck-shop",
+      "label": "Tuck shop",
+      "kind": "shop",
+      "polygon": [
+        [140.28, 151.06],
+        [138.73, 146.94],
+        [142.29, 145.6],
+        [143.84, 149.72]
+      ],
+      "confidence": "estimated",
+      "source": "owner",
+      "dialogue": "tuck-shop",
+      "notes": "Right of the juice corner (owner, 24 December). No photo: its look is a guess (OPEN_QUESTIONS #34). The first two corners are its front."
     },
     {
       "id": "masjid",
@@ -2618,6 +2716,21 @@
       "confidence": "estimated",
       "source": "Esri World Imagery z19 (traced 2026-11-20)",
       "notes": "unknown; possibly fountain Circular feature on the Love Garden west path; whether it is a water feature is unconfirmed."
+    },
+    {
+      "id": "gym-yard",
+      "label": "Arm-wrestling table",
+      "kind": "other",
+      "polygon": [
+        [102.567, 123.149],
+        [105.412, 122.195],
+        [106.429, 125.229],
+        [103.585, 126.183]
+      ],
+      "surface": "concrete",
+      "confidence": "placeholder",
+      "source": "owner, 24 December 2026",
+      "notes": "Benches and a table beside the way down to the faculty gym; exact place is a guess (docs/OPEN_QUESTIONS.md)."
     }
   ],
   "props": [],

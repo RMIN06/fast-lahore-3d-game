@@ -97,6 +97,25 @@ export function shownFloors(
           link: false,
         });
       }
+  // Openings above each other show the hall two floors away as well.
+  const pierced = (f: FloorLayout | undefined) =>
+    Boolean(f && layout.voids.some((o) => o.floorId === f.floorId));
+  if (!room)
+    for (const [first, second, far] of [
+      [i, i - 1, i - 2],
+      [i + 1, i + 2, i + 2],
+    ] as const)
+      if (
+        layout.floors[far] &&
+        pierced(layout.floors[first]) &&
+        pierced(layout.floors[second])
+      )
+        out.set(layout.floors[far].floorId, {
+          core: true,
+          rooms: false,
+          upper: false,
+          link: false,
+        });
   return out;
 }
 

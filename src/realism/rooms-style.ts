@@ -97,8 +97,8 @@ const cellFields = z.strictObject({
   board: z.number().optional(),
   /** Ceiling air conditioners. */
   ac: z.number().int().optional(),
-  /** `glazing` = black framed glass towards the corridor. */
-  front: z.enum(['wall', 'glazing']).optional(),
+  /** Glass towards the corridor: `glazing` = black framed, `counter` = shop window over a low tiled wall, `frosted` = green frosted sheets without a frame. */
+  front: z.enum(['wall', 'glazing', 'counter', 'frosted']).optional(),
   /** Wall behind the stairs. */
   feature: z.enum(['none', 'brick']).optional(),
   /** Radius of a dome over the middle, and height of the gallery round the hall. */
@@ -264,6 +264,9 @@ const schema = z.strictObject({
   note: z.string(),
   confidence: z.literal('placeholder'),
   atriums: z.record(z.string(), z.array(z.string())),
+  swingDoors: z
+    .strictObject({ note: z.string(), blocks: z.array(z.string()) })
+    .default({ note: '', blocks: [] }),
   structures: z.record(z.string(), structure).default({}),
   skylights: z.record(z.string(), skylight).default({}),
   receptions: z.record(z.string(), reception).default({}),

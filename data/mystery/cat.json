@@ -203,14 +203,14 @@
         "fixture": "bench:car-parking:6",
         "out": 0.9
       },
-      "area": "Gate-3 road",
+      "area": "Gate 2 road",
       "pose": "lie",
       "diary": "Small house, tin roof, no mice. I left a bad review."
     },
     {
       "id": "photocopy",
       "at": {
-        "fixture": "counter:book-photocopy:0",
+        "fixture": "counter:F-G-BOOKSHOP:0",
         "out": 1.0,
         "right": 0.8
       },

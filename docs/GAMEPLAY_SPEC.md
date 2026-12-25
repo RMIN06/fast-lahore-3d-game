@@ -60,7 +60,7 @@ Each task: id, title, description, location anchor(s), time window, steps, compl
 - CS lab session: sit at a lab PC, solve a short debugging puzzle.
 - Submit an assignment at the Academic Office (F Block, 1st floor).
 - Visit a faculty office (F Block, 1st floor) during office hours.
-- Print/photocopy notes at the books and photocopy stall.
+- Print/photocopy notes at the books and photocopy shop in the F Block cafe.
 - Medical Centre visit (C Block, ground floor) - short scripted interaction.
 - Attend a society event or talk in the Auditorium (C Block, ground floor).
 - Seminar hall session (C Block, 2nd floor).
@@ -71,12 +71,12 @@ Each task: id, title, description, location anchor(s), time window, steps, compl
 - Play mini-games at the courts and grounds (below).
 - Pray at the Masjid; attend Jummah on Fridays.
 - Relax on lawn benches, wander the Highway path, people-watch.
-- Arrive by bike/car: enter via Gate-3 and park (Basement-2 student car parking, bike parking).
+- Arrive by bike/car: enter via Gate-3 (motorbikes) or Gate 2 (cars) and park (Basement-2 student car parking, bike parking).
 - Campus explorer: visit named landmarks (no rewards, just a checklist in the phone).
 
 ## 7. Mini-games (all session-only scoring)
-- **Futsal / football** (futsal court): 3v3 or 5v5 vs NPCs, 5-minute halves; penalty shootout variant. Left mouse charge-kick, right mouse pass, Shift sprint. Rapier ball physics.
-- **Cricket** (cricket ground): batting vs a bowling NPC; timing-based swing, 2 overs.
+- **Futsal / football** (futsal court): 3v3 or 5v5 vs NPCs, two halves of 2, 5 or 10 minutes (asked before the match), three levels; penalty shootout variant. A ball wholly over the line is a kick-in, a corner or a goal clearance. Hold and let go the left mouse to shoot at the mark, right mouse pass to the ringed friend, F tackle, E change player, Shift sprint.
+- **Cricket** (cricket ground): chase a target in two overs, defend one with the ball, or a whole match (2, 5 or 10 overs each, five wickets, three levels, toss). Batting: aim with the mouse all round, click when the ball is at the bat, call the runs. Bowling: set the mark, hold for the run-up, let go in the green.
 - **Basketball** (court): free-throw and 60-second shootout.
 - **Badminton** (court): 1v1 vs NPC rally, simple timing/aim.
 - **Table tennis** (C Block basement): 1v1 vs NPC.

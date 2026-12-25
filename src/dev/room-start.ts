@@ -6,6 +6,7 @@ import { interiorLayouts } from '../world/interiors';
 import { gameClock } from '../state/clock-store';
 import { useAppStore } from '../state/app-store';
 import { usePlayerStore } from '../state/player-store';
+import { DEFAULT_AVATAR } from '../systems/save';
 
 /**
  * Dev only: start the game inside a room with a fixed camera, for screenshots.
@@ -64,9 +65,8 @@ if (q.get('dev') === 'room') {
     useAppStore.getState().startNewGame({
       rollNumber: '00L-0000',
       departmentId: department,
-      body: 'male',
-      appearance: 0,
-    } as never);
+      avatar: DEFAULT_AVATAR,
+    });
     gameClock.setTime(Number(q.get('hour') ?? 12) * 60);
     gameClock.paused = true;
     const place = {

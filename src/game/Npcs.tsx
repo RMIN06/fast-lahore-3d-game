@@ -30,7 +30,6 @@ import { RUN_FROM, WALK_FROM } from '../systems/character';
 import { ACTIVE_CAP, ACTIVE_RADIUS } from '../systems/npc-sim';
 import type { NpcState } from '../systems/npc-sim';
 import { hash, rng } from '../systems/npc';
-import { outOfSight } from '../systems/npc-sight';
 import { inSlices } from '../systems/slices';
 import type { Vec3 } from '../systems/npc';
 import {
@@ -61,8 +60,10 @@ import { walkRef } from '../state/guide-store';
 import { pretend } from '../state/pretend';
 import { isWet } from '../state/weather-store';
 import { useDebugStore } from '../state/debug-store';
-import { useWorldStore } from '../state/world-store';
 import { crowd } from '../state/salam-store';
+import { seatAt, seatMissing } from '../state/seats';
+import { STOOL } from '../systems/seats';
+import type { Under } from '../systems/seats';
 import { actorPoses, useTaskStore } from '../state/task-store';
 import type { ActorPose } from '../state/task-store';
 
@@ -75,8 +76,6 @@ const EYES = 1.55;
 const RENDER_CAP = ACTIVE_CAP;
 const CHOOSE_EVERY = 0.25;
 const PUBLISH_EVERY = 0.5;
-/** Stool under seated NPCs, who sit anywhere in a room (seat top 0.45 m). */
-const STOOL = 0.45;
 /** The nearest few get every triangle, the next ones the middle level. */
 const FULL_DETAIL = 5;
 const MIDDLE_DETAIL = 19;
@@ -115,7 +114,9 @@ interface Shown {
   since: number;
   /** What stands on the table before them. */
   spread: readonly HeldSpec[] | undefined;
-  /** Floor under their chair (m), and how far they are let down to it by now. */
+  /** The chair or bench they have, and whether it is in the picture. */
+  under: Under | undefined;
+  /** Floor under their seat (m), and how far they are let down to it by now. */
   floor: number | undefined;
   drop: number | undefined;
   /** Turned away from where the plan says. */
@@ -228,7 +229,11 @@ export function Npcs() {
   const { camera } = useThree();
   const [world, setWorld] = useState<World>();
   const showNavmesh = useDebugStore((s) => s.navmesh);
-  const root = useMemo(() => new Group(), []);
+  const root = useMemo(() => {
+    const g = new Group();
+    g.name = 'npcs'; // looked up by src/realism/unseen.ts
+    return g;
+  }, []);
   const cache = useMemo(() => new NpcGeometryCache(), []);
   const shown = useRef(new Map<string, Shown>());
   // The people who may greet (src/game/Greetings.tsx).
@@ -376,12 +381,6 @@ export function Npcs() {
       t.choose = 0;
       const { engine, seated } = useTaskStore.getState();
       const actors = actorPoses(engine);
-      const { location, throughTo } = useWorldStore.getState();
-      const layouts = interiorLayouts(loadedCampus.campus),
-        viewer = {
-          id: player.mode === 'free' ? undefined : location.buildingId,
-          at: observer,
-        };
       const near = sim.present
         .map((npc) => ({
           npc,
@@ -392,8 +391,6 @@ export function Npcs() {
         }))
         .filter((x) => x.d <= ACTIVE_RADIUS)
         .filter((x) => !npcCurtain.current?.(x.npc.position))
-        // Ceilings and the walls of other blocks hide people from somebody indoors.
-        .filter((x) => !outOfSight(layouts, viewer, throughTo, x.npc.position))
         .filter(
           (x) => !(seated && x.d < SAME_CHAIR && onFloor(x.npc, observer)),
         )
@@ -433,6 +430,7 @@ export function Npcs() {
             wish: undefined,
             since: t.clock,
             spread: undefined,
+            under: undefined,
             floor: undefined,
             drop: undefined,
             turned: false,
@@ -496,7 +494,11 @@ export function Npcs() {
           s.since = t.clock;
         s.wish = wish;
         s.spread = chair && spreadOf(npc, wish?.act);
-        s.floor = chair?.position[1];
+        s.under = chair && doing?.sit ? seatAt(doing.position) : undefined;
+        s.floor =
+          s.under?.floor ?? (doing?.sit ? doing.position[1] : undefined);
+        // People on a stool of their own sit as high as it is.
+        if (doing?.sit) s.motion.seat = s.under?.height ?? STOOL;
         if (wish?.eyes) s.eyes.fromArray(wish.eyes);
       });
     }
@@ -530,13 +532,14 @@ export function Npcs() {
       if (s.turned)
         turn = Math.min(Math.max(turn, -TURN_SPEED * dt), TURN_SPEED * dt);
       s.yaw += turn;
-      // The walking mesh lies up to 10 cm above the floor; whoever sits on a chair
-      // must not, or plates and hands hang over the table.
+      // The walking mesh lies up to 10 cm above the floor; whoever sits must not,
+      // or seat, plates and hands hang in the air.
       const down = sits && s.floor !== undefined ? s.floor - p[1] : 0;
       const drop = Math.abs(down) < 0.3 ? down : 0;
       s.drop ??= drop;
       s.drop += (drop - s.drop) * Math.min(1, dt * 6);
       s.rig.group.position.set(p[0], p[1] + s.drop, p[2]);
+      s.rig.group.visible = !(sits && seatMissing(s.under));
       s.rig.group.rotation.y = s.yaw;
       // A glance when the player comes close, not a stare.
       const close =
@@ -582,6 +585,7 @@ export function Npcs() {
       }
       s.rig.move(s.motion);
       if (
+        s.rig.group.visible &&
         Math.hypot(p[0] - observer[0], p[2] - observer[2]) < HELD_NEAR &&
         Math.abs(p[1] - observer[1]) < 3
       ) {
@@ -612,7 +616,7 @@ export function Npcs() {
         s.rig.joint('pelvis', scratch.hips)
       ) {
         const d = scratch.dummy;
-        d.position.set(scratch.hips.x, p[1], scratch.hips.z);
+        d.position.set(scratch.hips.x, p[1] + s.drop, scratch.hips.z);
         d.rotation.set(0, s.yaw, 0);
         d.updateMatrix();
         stools.setMatrixAt(seated, d.matrix);

@@ -3,6 +3,7 @@ import cafe from '../../../data/details/cafe.json';
 import south from '../../../data/details/south.json';
 import sports from '../../../data/details/sports.json';
 import type { Venue } from '../venue';
+import type { CutBox } from './worldcut';
 
 // Exact playing frames of the drawn courts. The venue a game gets is only the
 // bounding rectangle of a traced area; the painted lines, hoops, goals and
@@ -94,21 +95,54 @@ const court = (
   edge,
 });
 
-/** Cricket: `length` is from stumps to stumps; +u is the batter's end. */
+/** Direction of the pitch in campus (x, z), from the futsal end to the north-east end. */
+function pitchLine(): Mutable {
+  const [ux, uz] = south.frame.u as Mutable;
+  const a = (south.cricket.pitch.yaw * Math.PI) / 180;
+  const c = Math.cos(a),
+    s = Math.sin(a);
+  return unit([ux * c + uz * s, uz * c - ux * s]);
+}
+
+/**
+ * Cricket: `length` is from stumps to stumps; +u is the batter's end. The
+ * concrete slab is shorter than that and lies towards the futsal end
+ * (`pitch.shift`), so `center` is the middle between the wickets.
+ */
 export function cricketCourt(venue: Venue): Court {
   const { pitch, boundary } = south.cricket;
   const s = sports.cricket.batAt;
-  const [ux, uz] = south.frame.u as Mutable;
+  const line = pitchLine();
   return court(
     venue,
-    southPoint(pitch.uv),
-    [ux * s, uz * s],
+    plus(southPoint(pitch.uv), line, pitch.shift),
+    [line[0] * s, line[1] * s],
     pitch.stumps,
     pitch.width,
     sports.cricket.surface,
-    grown(south.lawns.cricket.uv.map(southPoint), -boundary.inset),
+    boundary.uv.map(southPoint),
   );
 }
+
+/**
+ * The volleyball net on the ground, with its posts: a cricket match leaves it
+ * out of the picture (`stage.cut` with these materials of the part "south").
+ */
+export const VOLLEYBALL_NET: {
+  materials: readonly string[];
+  box: CutBox;
+} = (() => {
+  const { uv, w, h } = south.cricket.volleyball;
+  const [x, z] = southPoint(uv);
+  return {
+    materials: ['rust', 'goal_net', 'white'],
+    box: {
+      center: [x, h / 2, z],
+      u: unit(south.frame.u as Mutable),
+      half: [w / 2 + 0.2, h / 2 + 0.5, 0.3],
+    },
+  };
+})();
 
 /** Futsal: `length` is from goal line to goal line. */
 export function futsalCourt(venue: Venue): Court {

@@ -38,6 +38,7 @@ export const spaceSchema = z.strictObject({
     'parking',
     'open_seating',
     'student_centre',
+    'shop',
     'stairs',
     'other',
   ]),
@@ -59,8 +60,10 @@ export const spaceSchema = z.strictObject({
   seating: z.enum(['benches', 'wooden_chairs']).optional(),
   /** What the real sign at the door says, where that is not the code. */
   plate: text.optional(),
+  /** Middle of the door along a `back` room's front, 0 to 1 (default 0.5). */
+  doorAt: number.min(0.1).max(0.9).optional(),
   polygon: polygonSchema.optional(),
-  /** Most seats in a hall with a `seating`. */
+  /** Most seats in a hall with a `seating`; the number of computers in a lab. */
   capacity: number.int().nonnegative().optional(),
   confidence: confidenceSchema,
   ...provenance,
@@ -146,6 +149,8 @@ export const buildingSchema = z.strictObject({
       notes: text.optional(),
     }),
   ),
+  /** Point on the facade behind which the entrance hall lies, where that is not the main entrance. */
+  hallAt: vec2Schema.optional(),
   floors: z.array(floorSchema).min(1),
   links: z.array(linkSchema).optional(),
   // Confidence in the floor count itself (A and E upper floors are unknown).
@@ -260,6 +265,8 @@ export const campusSchema = z.strictObject({
       surface: z
         .enum(['grass', 'asphalt', 'paving', 'clay', 'turf', 'concrete'])
         .optional(),
+      /** What is said at the counter of a shop: a file of data/dialogue. */
+      dialogue: text.optional(),
       confidence: confidenceSchema,
       ...provenance,
     }),

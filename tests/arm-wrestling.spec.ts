@@ -1,0 +1,104 @@
+import { expect, test } from '@playwright/test';
+import { goToPlace, startNewGame } from './helpers';
+
+// Arm wrestling at the table beside the gym: E at the table asks for the
+// opponent, a robot clicks when the ring closes and holds when the other one
+// pushes, and nothing stays behind.
+//
+//   SHOTS=1 npx playwright test tests/arm-wrestling.spec.ts   also saves
+//     pictures to reference/out (that folder is never shipped)
+
+test.use({ viewport: { width: 1000, height: 600 } });
+
+test('a match against the easy opponent', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  const shot = async (name: string) => {
+    if (process.env.SHOTS)
+      await page.screenshot({
+        path: `reference/out/arm-${name}.png`,
+        style: '.dev-overlay { opacity: 0 }',
+      });
+  };
+  await startNewGame(page);
+  await goToPlace(page, 'area:gym-yard');
+  const focus = page.getByTestId('focus-id');
+  for (let side = 0; side < 8; side += 1) {
+    await page.evaluate(async (k) => {
+      const from = (path: string) => import(/* @vite-ignore */ path);
+      const { gameSpotsHere, physicsRef } = await from(
+        '/src/state/minigame-store.ts',
+      );
+      const { taskData } = await from('/src/state/task-store.ts');
+      const spot = gameSpotsHere(taskData().fixtures).find(
+        (s: { id: string }) => s.id === 'armwrestling',
+      );
+      const [x, y, z] = spot.position,
+        a = spot.yaw + ((k + 0.5) * Math.PI) / 4,
+        r = 1.5;
+      const { player } = physicsRef.current;
+      player.teleport([x + Math.sin(a) * r, y + 0.1, z + Math.cos(a) * r]);
+      player.setYaw(a);
+    }, side);
+    await page.waitForTimeout(500);
+    if ((await focus.textContent()) === 'game:armwrestling') break;
+  }
+  await expect(focus).toHaveText('game:armwrestling');
+  await shot('place');
+  await page.keyboard.press('KeyE');
+  await expect(page.getByTestId('mg-question')).toBeVisible();
+  await page.keyboard.press('Digit1');
+  const hud = page.getByTestId('minigame-hud');
+  await expect(hud).toHaveAttribute('data-state', /^(ready|play)\|easy/, {
+    timeout: 30_000,
+  });
+  await page.waitForTimeout(1200);
+  await shot('ready');
+  await page.evaluate(() => {
+    const canvas = document.querySelector('canvas')!;
+    const send = (type: string, button: number) =>
+      canvas.dispatchEvent(
+        new MouseEvent(type, { button, bubbles: true, clientX: 9, clientY: 9 }),
+      );
+    let holds = false,
+      done = '';
+    const look = () => {
+      const state =
+        document
+          .querySelector('[data-testid="minigame-hud"]')
+          ?.getAttribute('data-state')
+          ?.split('|') ?? [];
+      const [phase, , , kind, left] = state;
+      if (phase === 'ask' || phase === undefined) return;
+      const hold = phase === 'play' && kind === 'hold';
+      if (hold !== holds) {
+        holds = hold;
+        send(hold ? 'mousedown' : 'mouseup', 2);
+      }
+      if (kind !== 'push') done = '';
+      if (phase === 'play' && kind === 'push' && !done && Number(left) < 0.05) {
+        done = 'yes';
+        send('mousedown', 0);
+        send('mouseup', 0);
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  for (let i = 0; i < 6; i += 1) {
+    await page.waitForTimeout(1300);
+    await shot(`play-${i}`);
+  }
+  await expect(hud).toHaveAttribute('data-state', /^ask\|easy\|2-/, {
+    timeout: 120_000,
+  });
+  await shot('won');
+  await page.keyboard.press('Digit3');
+  await expect(page.getByTestId('mg-result')).toContainText('1 of 1 match won');
+  await expect(page.getByTestId('mg-leaks')).toHaveText(
+    'bodies 0 colliders 0 objects 0',
+  );
+  expect(errors).toEqual([]);
+});

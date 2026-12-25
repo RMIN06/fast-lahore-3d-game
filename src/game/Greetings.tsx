@@ -147,15 +147,20 @@ class Greeters {
   private settledAt = 0;
 
   /** Who would be heard with which recording now? */
-  private voice(speaker: Speaker, kind: GreetingKind, now: number) {
-    return voicesOf(speaker, CUES, kind).find((v) =>
+  private voice(
+    speaker: Speaker,
+    kind: GreetingKind,
+    now: number,
+    listener?: Speaker['body'],
+  ) {
+    return voicesOf(speaker, CUES, kind, listener).find((v) =>
       this.pace.mayVoice(v.cue.id, now),
     );
   }
 
   greet(turn: Turn, now: number) {
     const { kind, speaker, listener, manner, position } = turn;
-    const own = this.voice(speaker, kind, now);
+    const own = this.voice(speaker, kind, now, listener.body);
     const whispered = manner === 'whisper';
     const friends = kind === 'friends';
     const voiced =
@@ -182,6 +187,7 @@ class Greeters {
       at: [x, y, z] as Vec3,
       voiced,
       whispered,
+      ...(voiced && own.cue.hello ? { hello: true } : {}),
     };
     if (!turn.untold) useSalamStore.getState().show(turn.who, greeting);
     tellGreeting(greeting);
@@ -275,7 +281,12 @@ class Greeters {
             !inSight(a.p.npc.position)
           )
             continue;
-          const [first, other] = this.voice(speakerOf(a.p), 'friends', now)
+          const [first, other] = this.voice(
+            speakerOf(a.p),
+            'friends',
+            now,
+            b.p.npc.day.body,
+          )
             ? [a, b]
             : [b, a];
           const { npc } = first.p;

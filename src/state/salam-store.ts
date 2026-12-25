@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { MotionInput } from '../realism/people-motion';
-import { ANSWER, SALAM, tellGreeting } from '../systems/greetings';
+import { ANSWER, tellGreeting, wordsOf } from '../systems/greetings';
 import type { Greeting } from '../systems/greetings';
 import type { NpcState } from '../systems/npc-sim';
 import { useAppStore } from './app-store';
@@ -42,7 +42,13 @@ export const useSalamStore = create<GreetingState>((set, get) => ({
   line: undefined,
   show: (who, greeting) =>
     set({
-      line: { id: ++count, who, text: SALAM, greeting, answered: false },
+      line: {
+        id: ++count,
+        who,
+        text: wordsOf(greeting),
+        greeting,
+        answered: false,
+      },
     }),
   answer: () => {
     const { line } = get();

@@ -28,13 +28,13 @@ def distance(x, z, poly):
     return 0 if inside else best
 
 
-def spot(kind, x, z, y, turn, ahead=0.0, area=None):
-    """`turn` is the Blender z turn of a model whose front is its local -y; `ahead` moves towards that front."""
+def spot(kind, x, z, y, turn, ahead=0.0, area=None, top=None):
+    """`turn` is the Blender z turn of a model whose front is its local -y; `ahead` moves towards that front; `top` is the seat above y."""
     x, z = x + math.sin(turn) * ahead, z + math.cos(turn) * ahead
     if area is None:
         area = min((a for a, d in AREAS.items() if d["kind"] in ("lawn", "cafe", "court", "ground", "parking")), key=lambda a: distance(x, z, AREAS[a]["polygon"]))
     yaw = math.remainder(turn + math.pi, math.tau)  # three.js: 0 looks along -z
-    spots.append({"kind": kind, "area": area, "x": round(x, 3), "y": y, "z": round(z, 3), "yaw": round(yaw, 4)})
+    spots.append({"kind": kind, "area": area, "x": round(x, 3), "y": y, "z": round(z, 3), "yaw": round(yaw, 4), **({"top": top} if top else {})})
 
 
 class Frame:
@@ -52,6 +52,8 @@ class Frame:
 
 # Middle of the seat boards in front of the bench origin (Site.bench in cbd.py, bench in kit.py).
 SEAT_SITE, SEAT_KIT = 0.17, 0.19
+# Height of the seat above the foot of the model; src/realism/people-seat.test.ts measures them in the finished files.
+TOP_SITE, TOP_KIT, TOP_CHAIR, TOP_STONE, TOP_LOG = 0.441, 0.452, 0.455, 0.475, 0.489
 
 # ---------------------------------------------------------------- open cafe
 D = part("cafe")
@@ -67,17 +69,17 @@ for k, (a, b, yaw) in enumerate(D["tables"]):
     for i in range(4):
         t = yaw + math.pi / 2 * i + r.uniform(-0.25, 0.25)
         dx, dy, j = r.uniform(-0.06, 0.06), r.uniform(0.62, 0.86), r.uniform(-0.3, 0.3)
-        spot("seat", *S.p(a + dx * math.cos(t) - dy * math.sin(t), b - (dx * math.sin(t) + dy * math.cos(t))), GY, S.r + t + j, 0, "new-cafe")
+        spot("seat", *S.p(a + dx * math.cos(t) - dy * math.sin(t), b - (dx * math.sin(t) + dy * math.cos(t))), GY, S.r + t + j, 0, "new-cafe", TOP_CHAIR)
 for b in D["benches"]:
-    spot("bench", *S.p(*b["at"]), GY, S.r + math.radians(b["yaw"]), SEAT_SITE)
+    spot("bench", *S.p(*b["at"]), GY, S.r + math.radians(b["yaw"]), SEAT_SITE, top=TOP_SITE)
 
 # ---------------------------------------------------------------- fountain court
 D = part("courtyard")
 S = Frame(D["frame"])
 for b in D["benches"]:
-    spot("bench", *S.p(*b["at"]), b.get("base", 0.03), S.r + b["yaw"], SEAT_SITE)
+    spot("bench", *S.p(*b["at"]), b.get("base", 0.03), S.r + b["yaw"], SEAT_SITE, top=TOP_SITE)
 a, b, _ = D["stoneBench"]
-spot("bench", *S.p(a, b), 0.05, S.r + math.copysign(math.pi / 2, -a))  # no back: look at the fountain
+spot("bench", *S.p(a, b), 0.05, S.r + math.copysign(math.pi / 2, -a), top=TOP_STONE)  # no back: look at the fountain
 # One place per niche of the long mats under the big tree; the head of a mat is its local +y.
 # The place is near its foot end, like that of mat_prayer in furniture.py.
 P = D["prayerPlace"]
@@ -94,7 +96,7 @@ F, FR = D["furniture"], D["frame"]
 G = lambda u, v: (FR["origin"][0] + u * FR["u"][0] + v * FR["v"][0], FR["origin"][1] + u * FR["u"][1] + v * FR["v"][1])
 across = math.atan2(-FR["u"][1], FR["u"][0])
 for u, v, turn in [*F["benches"], *D["shortcut"]["benches"]]:
-    spot("bench", *G(u, v), 0.17, across + math.radians(turn), SEAT_KIT)
+    spot("bench", *G(u, v), 0.17, across + math.radians(turn), SEAT_KIT, top=TOP_KIT)
 road = AREAS["highway"]["polygon"]
 EDGE = {"west": road[:8], "east": road[8:][::-1]}  # as in north.py
 
@@ -110,9 +112,9 @@ for e in D["walkways"]["benches"]:
     (ax, az), (bx, bz), (x, z) = road_edge(e["side"], e["z"] - 2.5), road_edge(e["side"], e["z"] + 2.5), road_edge(e["side"], e["z"])
     s = (1 if e["side"] == "west" else -1) / math.dist((ax, az), (bx, bz))
     nx, nz = -(bz - az) * s, (bx - ax) * s
-    spot("bench", x + nx * e["out"], z + nz * e["out"], 0.17, math.atan2(nx, nz) + math.pi, SEAT_KIT)
+    spot("bench", x + nx * e["out"], z + nz * e["out"], 0.17, math.atan2(nx, nz) + math.pi, SEAT_KIT, top=TOP_KIT)
 u, v, turn = F["stone_bench"]
-spot("bench", *G(u, v), 0.17, across + math.radians(turn) + math.pi)
+spot("bench", *G(u, v), 0.17, across + math.radians(turn) + math.pi, top=TOP_LOG)
 # Fresh Friez: drawn a little along the wall from its place in campus.json.
 sx, sz = D["outside"]["kiosk_shift"]
 K = [(x + sx, z + sz) for x, z in AREAS["fresh-friez"]["polygon"]]
@@ -121,7 +123,7 @@ turn = math.atan2(-(az - bz), ax - bx)
 w, d, (cx, cz) = math.dist(K[0], K[1]), math.dist(K[2], K[1]), middle(K)
 spot("counter", cx - w * 0.12 * math.cos(turn), cz + w * 0.12 * math.sin(turn), 0.0, turn, d / 2 + 0.2, "fresh-friez")
 
-# ---------------------------------------------------------------- south: book shop and pitch-side benches
+# ---------------------------------------------------------------- south: shops and pitch-side benches
 D = part("south")
 FR = D["frame"]
 n = math.hypot(*FR["u"])
@@ -129,18 +131,17 @@ ux, uz = FR["u"][0] / n, FR["u"][1] / n
 along = math.atan2(-uz, ux)
 for e in D["furniture"]["benches"]:
     x, z = e["campus"] if "campus" in e else (FR["origin"][0] + ux * e["uv"][0] - uz * e["uv"][1], FR["origin"][1] + uz * e["uv"][0] + ux * e["uv"][1])
-    spot("bench", x, z, 0.17, along + math.radians(e["yaw"]), SEAT_KIT)
-K = sorted(AREAS["book-photocopy"]["polygon"], key=lambda p: p[1])
-(ax, az), (bx, bz) = sorted(K[:2])  # north side, towards the Gate-3 road
-back = sorted(K[2:])
-turn, w, d, (cx, cz) = math.atan2(-(bz - az), bx - ax), math.dist(K[0], K[1]), math.dist(back[0], (ax, az)), middle(K)
-mid = (-w / 2 + 0.5 + 0.7) / 2  # middle of the opening; local +y is the front here
-spot("counter", cx + mid * math.cos(turn), cz - mid * math.sin(turn), 0.14, turn + math.pi, d / 2 + 0.05, "book-photocopy")
+    spot("bench", x, z, 0.17, along + math.radians(e["yaw"]), SEAT_KIT, top=TOP_KIT)
+# Shops with a shutter: the first two corners of the footprint are the front, local +y looks at the customer.
+for e in D["shops"]["list"]:
+    P = AREAS[e["area"]]["polygon"]
+    (ax, az), (bx, bz) = P[0], P[1]
+    spot("counter", *middle(P), D["shops"]["floor"], math.atan2(-(bz - az), bx - ax) + math.pi, math.dist(P[1], P[2]) / 2 - D["shops"]["counter"] + 0.02, e["area"])
 
 # ---------------------------------------------------------------- low brick building by the Gate-3 road
 D = part("extras")["building"]
 (ox, oz), (ux, uz), (a, b) = D["at"], D["along"], D["bench"]
-spot("bench", ox + a * ux + b * uz, oz + a * uz - b * ux, D["apron"]["y"], math.atan2(-uz, ux), 0.165)
+spot("bench", ox + a * ux + b * uz, oz + a * uz - b * ux, D["apron"]["y"], math.atan2(-uz, ux), 0.165, top=TOP_SITE)
 
 # A bench with a hedge or wall where the knees go is only for looking at.
 OUT = part("outdoor")

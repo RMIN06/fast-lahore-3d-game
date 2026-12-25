@@ -20,7 +20,7 @@ hexa = lambda c, k=1.0: tuple(v * k for v in lin(c.lstrip("#")))
 rgb = {k: hexa(v) for k, v in {
     "black": "#17181a", "red": "#a11f2e", "navy": "#212a5e", "text": "#f2f0e8", "teal": "#2f625d", "cast": "#23292a", "tin": "#6f6a63", "tin_dark": "#2b2724",
     "timber": "#2a211b", "post": "#aaa89e", "wire": "#8d9193", "canopy": "#3f8f84", "canopy_top": "#56736c", "orange": "#e04a17", "white": "#e8e6de",
-    "roof": "#8c867c", "soil": "#46301f", "frame": "#1d1e20", "leaf": "#1b1614", "stone": "#9b948a", "flag": "#0b4a2c"}.items()}
+    "roof": "#8c867c", "roof_pale": "#c3b79f", "soil": "#46301f", "frame": "#1d1e20", "leaf": "#1b1614", "stone": "#9b948a", "flag": "#0b4a2c"}.items()}
 OLD = (0.86, 0.80, 0.79)                     # older, browner brick than the blocks
 shade = lambda k: tuple(c * k for c in OLD)
 
@@ -332,6 +332,161 @@ for c in B1["cars"]:
     MAN["vehicles"].append({"kind": c["kind"], "x": round(x, 2), "z": round(z, 2), "r": round(yaw, 3), "colour": c["colour"], "y": B1["apron"]["y"]})
     l, wd, h = SIZE[c["kind"]]
     MAN["solids"].append(solid(x, z, l, wd, h, yaw, 0.05))
+
+
+# ---------------------------------------------------------------- 1b. faculty gym in the hall behind, a few steps below the ground
+GYM = D["gym"]
+
+
+def cover(w, l, h, out=0.06):
+    """Coping on a wall of the hall."""
+    w.box(P, -out, l + out, -out, 0.24, h, h + 0.07, rgb["stone"])
+
+
+def hall():
+    H, G = GYM["hall"], GYM["door"]
+    (x0, x1), (y0, y1), (nx, ny), h = H["x"], H["y"], H["notch"], H["h"]
+    top = lambda _: h
+    west, east, north = W.at(x0, y1, 0, -math.pi / 2), W.at(x1, ny, 0, math.pi / 2), W.at(x1, y1, 0, math.pi)
+    door = y1 - G["y"]                               # along the west wall, counted from its north end
+    lo, hi = 2.35, 3.15                              # high windows: a hall for sport
+    for w, l in ((west, y1 - y0), (east, y1 - ny), (north, x1 - x0)):
+        n = max(1, round(l / H["step"]))
+        gap = l / n
+        holes = []
+        for i in range(n):
+            c = gap * (i + 0.5)
+            if w is west and abs(c - door) < 1.3:
+                continue
+            holes.append((c - 0.8, c + 0.8, lo, hi))
+        if w is west:
+            holes.append((door - G["w"] / 2, door + G["w"] / 2, 0, G["head"]))
+        wall_run(w, 0, l, 0, top, holes, deep=0.16)
+        for a, b, p, q in holes:
+            if p:
+                dark_window(w, a, b, p, q, 0.16, bars=9)
+        for i in range(n + 1):
+            c = min(max(gap * i, 0.2), l - 0.2)
+            if w is west and abs(c - door) < G["w"] / 2 + 0.35:
+                continue
+            pier(w, c - 0.2, c + 0.2, 0, 0.1, h - 0.1)
+        cover(w, l, h)
+    # The south side shows only above and beside the low building in front of it.
+    for a, b, y in ((x0, nx, y0), (nx, x1, ny)):
+        w = W.at(a, y)
+        wall_run(w, 0, b - a, 0, top)
+        cover(w, b - a, h)
+    side = W.at(nx, y0, 0, math.pi / 2)
+    side.front(B, 0, ny - y0, 0, h, 0, shade(0.8))
+    cover(side, ny - y0, h)
+    # Flat pale roof inside the coping, with the dark gutter along the middle.
+    z = h - 0.22
+    mid = (x0 + x1) / 2
+    for a, b, y, c in ((x0, nx, y0, "roof_pale"), (nx, x1, ny, "roof_pale")):
+        W.flat(P, a, b, y, y1, z, 1, rgb[c])
+    W.flat(P, mid - 0.22, mid + 0.22, ny + 0.2, y1 - 0.2, z + 0.012, 1, rgb["tin_dark"])
+    # Never seen: faces that look inwards and downwards, so that the hall casts a whole shadow and no light runs along its foot.
+    i, a0, a1, b0, b1 = 0.3, x0 + 0.3, x1 - 0.3, ny + 0.3, y1 - 0.3
+    W.side(P, a0, b0, b1, 0, h - i, 1, 0.1); W.side(P, a1, b0, b1, 0, h - i, -1, 0.1)
+    W.front(P, a0, a1, 0, h - i, b1, 0.1); W.front(P, a0, a1, 0, h - i, b0, 0.1, back=True)
+    W.flat(P, a0, a1, b0, b1, h - i, -1, 0.1)
+    solid_at(W, (x0 + x1) / 2, (ny + y1) / 2, x1 - x0 + 0.2, y1 - ny + 0.1, h)
+    solid_at(W, (x0 + nx) / 2, (y0 + ny) / 2, nx - x0 + 0.1, ny - y0 + 0.1, h)
+
+
+def way_down():
+    G, K, x0 = GYM["door"], GYM["pit"], GYM["hall"]["x"][0]
+    xa, half, k = K["x"], K["half"], K["kerb"]
+    w = W.at(x0, G["y"], 0, -math.pi / 2)            # local x along the wall (to the south), -y out to the Highway
+    deep, floor, rise = x0 - xa, -G["drop"], G["drop"] / G["steps"]
+    conc = lambda v: tuple(c * v for c in rgb["post"])
+    # Steps from the gate down to the floor before the door.
+    for i in range(1, G["steps"] + 1):
+        a = -deep + (i - 1) * G["tread"]
+        b = 0.16 if i == G["steps"] else a + G["tread"]
+        w.flat(P, -half, half, a, b, -rise * i, 1, conc(0.85 if i % 2 else 0.78))
+        w.front(P, -half, half, -rise * i, -rise * (i - 1), a, conc(0.5), back=True)
+        w.flat(P, -half, half, a - 0.05, a, -rise * (i - 1) + 0.004, 1, conc(0.55))   # darker nose
+    g = G["w"] / 2
+    for a, b in ((-half, -g), (g, half)):             # foot of the wall below the ground
+        w.front(P, a, b, floor, 0, 0, [conc(0.45), conc(0.7)])
+    for s in (-1, 1):
+        w.side(P, s * g, 0, 0.16, floor, 0, -s, conc(0.5))
+        w.side(P, s * half, -deep, 0, floor, 0, -s, [conc(0.42), conc(0.72)])
+        a, b = sorted((s * half, s * (half + k)))
+        w.box(P, a, b, -deep - k, 0, -0.05, 0.15, conc(0.95), skip="KB")
+    # Closed steel door with two leaves.
+    y = 0.13
+    w.front(P, -g, g, floor, G["head"], y, rgb["teal"])
+    for a, b in ((-g, -0.02), (0.02, g)):
+        for lo, hi in ((floor + 0.12, floor + 0.95), (floor + 1.08, G["head"] - 0.12)):
+            w.box(P, a + 0.07, b - 0.07, y - 0.02, y, lo, hi, tuple(v * 0.8 for v in rgb["teal"]), skip="K")
+    w.box(P, -0.01, 0.01, y - 0.012, y, floor, G["head"], rgb["frame"], skip="K")
+    for s in (-1, 1):
+        w.box(P, s * 0.1 - 0.015, s * 0.1 + 0.015, y - 0.07, y - 0.02, floor + 0.98, floor + 1.2, rgb["wire"], skip="K")
+    # Plain sign over the door, and a lamp.
+    z = G["head"] + 0.62
+    w.box(P, -1.05, 1.05, -0.05, 0, z - 0.19, z + 0.19, rgb["navy"], skip="K")
+    letters(w, GYM["sign"], 0, -0.056, z - 0.085, 0.25, rgb["text"])
+    w.box(P, -0.16, 0.16, -0.1, 0, z + 0.3, z + 0.46, rgb["frame"], skip="K")
+    w.front("lamp", -0.13, 0.13, z + 0.32, z + 0.44, -0.104)
+    a, b = w.world(0, -0.9)
+    MAN["lamps"].append([round(a, 2), round(z + 0.38, 2), round(b, 2)])
+    # Rail on both sides and a low closed gate before the first step.
+    r, e = GYM["rail"], half + k / 2
+    for s in (-1, 1):
+        for i in range(3):
+            q = -0.06 - (deep + k / 2 - 0.06) * i / 2
+            rod(w, (s * e, q, 0.1), (s * e, q, r), 0.024, rgb["cast"], 8)
+        for z in (0.42, 0.68, r):
+            rod(w, (s * e, -0.02, z), (s * e, -deep - k / 2, z), 0.022 if z == r else 0.013, rgb["cast"], 6)
+    q = -deep - k / 2
+    for z in (0.16, r - 0.03):
+        rod(w, (-e, q, z), (e, q, z), 0.018, rgb["cast"], 6)
+    for i in range(1, 15):
+        x = -e + 2 * e * i / 15
+        rod(w, (x, q, 0.16), (x, q, r - 0.03), 0.008 if i not in (7, 8) else 0.016, rgb["cast"], 5)
+    solid_at(w, 0, -(deep + k) / 2, 2 * (half + k), deep + k, r)
+    for poly in GYM["path"]["polygons"]:
+        put("concrete_pale", W.m, [(a, b, GYM["path"]["y"]) for a, b in poly], (0, 0, 1), 1.0, [(a / 3, b / 3) for a, b in poly])
+
+
+def arm_table():
+    """Concrete table with the painted mark, and a bench on either side."""
+    A = D["armwrestling"]
+    (cx, cy), (tw, tl), h, y = A["at"], A["table"]["size"], A["table"]["h"], GYM["path"]["y"]
+    w = W.at(cx, cy, y)
+    conc = lambda v: tuple(c * v for c in rgb["post"])
+    w.box(P, -tw / 2, tw / 2, -tl / 2, tl / 2, h - 0.07, h, conc(1.0))
+    for s in (-1, 1):
+        w.box(P, -tw / 2 + 0.12, tw / 2 - 0.12, s * (tl / 2 - 0.25) - 0.06, s * (tl / 2 - 0.25) + 0.06, 0, h - 0.07, conc(0.7), skip="TB")
+    z, p = h + 0.003, A["pad"]
+    white, line = rgb["white"], 0.022
+    for s, c in ((-1, "red"), (1, "navy")):          # one square for every elbow
+        x = s * (tw / 2 - p / 2 - 0.05)
+        w.flat(P, x - p / 2, x + p / 2, -p / 2, p / 2, z, 1, white)
+        w.flat(P, x - p / 2 + line, x + p / 2 - line, -p / 2 + line, p / 2 - line, z + 0.002, 1, rgb[c])
+    w.flat(P, -line / 2, line / 2, -0.42, 0.42, z, 1, white)   # middle line between two touch lines
+    for s in (-1, 1):
+        w.flat(P, -0.2, 0.2, s * 0.42 - line / 2, s * 0.42 + line / 2, z, 1, white)
+    n = 24
+    for i in range(n):                                # ring round the hands
+        q = [(r * math.cos(t), r * math.sin(t), z + 0.004) for r, t in ((0.095, math.tau * i / n), (0.095, math.tau * (i + 1) / n), (0.075, math.tau * (i + 1) / n), (0.075, math.tau * i / n))]
+        put(P, w.m, q, (0, 0, 1), rgb["orange"])
+    solid_at(w, 0, 0, tw, tl, h + y)
+    b = A["bench"]
+    (bw, bl), out, bh = b["size"], b["out"], b["h"]
+    for s in (-1, 1):
+        x = s * out
+        w.box(P, x - bw / 2, x + bw / 2, -bl / 2, bl / 2, bh - 0.06, bh, conc(0.96))
+        for t in (-1, 1):
+            w.box(P, x - bw / 2 + 0.05, x + bw / 2 - 0.05, t * (bl / 2 - 0.2) - 0.05, t * (bl / 2 - 0.2) + 0.05, 0, bh - 0.06, conc(0.68), skip="TB")
+        solid_at(w, x, 0, bw, bl, bh + y)
+
+
+hall()
+way_down()
+arm_table()
 
 # ---------------------------------------------------------------- 2. direction posts
 S = D["signposts"]
