@@ -30,6 +30,8 @@ export interface RoomState {
   match?: Match | undefined;
   /** Why the last try failed or the room ended, in words for the player. */
   problem?: string | undefined;
+  /** For the leader: the last game that a friend asked for. */
+  wished?: { id: string; game: string } | undefined;
   /** Last ready phrase of each player ('you' too), and when (performance.now()). */
   said: Readonly<Record<string, { phrase: PhraseId; at: number } | undefined>>;
 
@@ -41,6 +43,8 @@ export interface RoomState {
   remove: (id: string) => void;
   lead: (id: string) => void;
   offerGame: (game: string, mode: string, sides: Sides) => void;
+  /** Not the leader: asks the leader for this game. */
+  wish: (game: string) => void;
   begin: () => void;
   answer: (yes: boolean) => void;
   /** Out of the game, still in the room. */

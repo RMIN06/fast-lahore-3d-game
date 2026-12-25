@@ -46,11 +46,14 @@ function Card(p: {
     return () => window.clearInterval(timer);
   }, [offer]);
 
-  // A game starts only for those at its place, so joining goes there first.
+  // The way there begins now; whoever is still elsewhere at the start is brought
+  // by SharedGameHost, also out of a game of his own.
   const join = () => {
-    if (here || useGuideStore.getState().goNow(words.id)) answer(true);
+    if (!here && !playing) useGuideStore.getState().goNow(words.id);
+    answer(true);
   };
-  const yes = joined ? (leads ? begin : undefined) : playing ? undefined : join;
+  const ready = offer.joined.length > 1;
+  const yes = joined ? (leads && ready ? begin : undefined) : join;
   // The leader's no takes the whole offer back.
   const no = () => answer(false);
   useEffect(() => {
@@ -85,12 +88,17 @@ function Card(p: {
         <span data-testid="offer-left">{Math.ceil(left / 1000)} s</span>
       </p>
       {joined && !leads && <p>You are in. Waiting for the others.</p>}
-      {playing && !joined && <p>Leave your game (Esc) to join.</p>}
+      {joined && leads && !ready && <p>Your friends see this card now.</p>}
+      {playing && !joined && <p>Your own game ends when you join.</p>}
       <div className="friends-card__do">
         {yes && (
           <button className="primary" onClick={yes}>
             {p.keys && <kbd>Y</kbd>}{' '}
-            {joined ? 'Start now' : here ? 'Join' : 'Take me there and join'}
+            {joined
+              ? 'Start now'
+              : here || playing
+                ? 'Join'
+                : 'Take me there and join'}
           </button>
         )}
         <button onClick={no}>

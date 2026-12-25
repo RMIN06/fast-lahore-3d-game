@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAppStore } from '../state/app-store';
-import { useMiniGameStore } from '../state/minigame-store';
+import { friendsFirst, useMiniGameStore } from '../state/minigame-store';
 import { useTaskStore } from '../state/task-store';
 import { keepsKey } from '../ui/arrow-focus';
 import { mayOpen, useFriendsStore } from './open';
@@ -9,6 +9,8 @@ import { useRoomStore } from './store';
 import { OfferCard, Teams } from './ui/Offer';
 import { Panel } from './ui/Panel';
 import { Phrases } from './ui/Phrases';
+import { askFriends } from './ui/start';
+import { StartCard, WishCard } from './ui/StartCard';
 import { startVoice, useVoiceStore } from './voice';
 import './ui/friends.css';
 
@@ -28,6 +30,7 @@ export default function MultiplayerHud() {
   const problem = useRoomStore((s) => s.problem);
   const talking = useVoiceStore((s) => s.talking);
   const view = useFriendsStore((s) => s.view);
+  const wish = useFriendsStore((s) => s.wish);
   const overlay = useAppStore((s) => s.overlay !== null);
   const playing = useMiniGameStore((s) => Boolean(s.active));
   const inside = there > 0;
@@ -36,6 +39,15 @@ export default function MultiplayerHud() {
   useEffect(() => (inside ? startVoice() : undefined), [inside]);
 
   useEffect(() => useFriendsStore.setState({ there }), [there]);
+
+  // Whoever starts a game in a room is asked first: with everybody, or alone?
+  useEffect(() => {
+    if (!inside) return;
+    friendsFirst.current = askFriends;
+    return () => {
+      friendsFirst.current = undefined;
+    };
+  }, [inside]);
 
   // The phone, a menu or a game takes the screen.
   useEffect(() => {
@@ -92,6 +104,8 @@ export default function MultiplayerHud() {
         {offer && (
           <OfferCard offer={offer} keys={!overlay && !view && !playing} />
         )}
+        {view === 'start' && wish && inside && <StartCard {...wish} />}
+        {!view && !overlay && !playing && <WishCard />}
         {match && <Teams key={match.id} match={match} />}
         {inside && view === 'phrases' && <Phrases />}
         {inside && <Said />}

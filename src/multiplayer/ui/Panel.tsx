@@ -251,8 +251,8 @@ function Room() {
       {peers.length === 0 && (
         <p>Nobody else is here yet. Send the link to your friends.</p>
       )}
-      <Voice />
       <Together leads={leads} />
+      <Voice />
       <div className="friends__part">
         <button className="leave" onClick={leave}>
           Leave the room
@@ -358,6 +358,7 @@ function Together({ leads }: { leads: boolean }) {
   const match = useRoomStore((s) => s.match);
   const offer = useRoomStore((s) => s.offer);
   const lost = useRoomStore((s) => s.status === 'lost');
+  const friends = useRoomStore((s) => s.peers.some((p) => !p.away));
   return (
     <div className="friends__part">
       <h3>Play together</h3>
@@ -376,6 +377,8 @@ function Together({ leads }: { leads: boolean }) {
         <p>A game is offered. See the card beside this.</p>
       ) : !leads ? (
         <p>The leader chooses the game. You get a card to join.</p>
+      ) : !friends ? (
+        <p>You choose the games here as soon as a friend is in the room.</p>
       ) : (
         <ul className="friends__games">
           {SHARED_GAMES.map((g) => (
@@ -399,36 +402,28 @@ function Game({ game, off }: { game: SharedGame; off: boolean }) {
     if (how(game.id)) close();
     else setStuck(true);
   };
-  const { showWay, goNow } = useGuideStore.getState();
+  const { showWay } = useGuideStore.getState();
   return (
     <li data-testid={`shared-${game.id}`}>
       <b>{title}</b>
       <small>{place}</small>
       <div className="friends__line">
-        {here ? (
-          modes
-            .filter((m) => game.modes.includes(m.id))
-            .map((m) => (
-              <button
-                key={m.id}
-                className="primary"
-                disabled={off}
-                onClick={() => {
-                  useRoomStore.getState().offerGame(game.id, m.id, game.sides);
-                  close();
-                }}
-              >
-                Offer: {modeLabel(game.id, m.id)}
-              </button>
-            ))
-        ) : (
-          <>
-            <button className="primary" onClick={() => go(goNow)}>
-              Take me there
+        {modes
+          .filter((m) => game.modes.includes(m.id))
+          .map((m) => (
+            <button
+              key={m.id}
+              className="primary"
+              disabled={off}
+              onClick={() => {
+                useRoomStore.getState().offerGame(game.id, m.id, game.sides);
+                close();
+              }}
+            >
+              Offer: {modeLabel(game.id, m.id)}
             </button>
-            <button onClick={() => go(showWay)}>Show the way</button>
-          </>
-        )}
+          ))}
+        {!here && <button onClick={() => go(showWay)}>Show the way</button>}
       </div>
       {stuck && (
         <p role="alert">There is no free place to stand there right now.</p>

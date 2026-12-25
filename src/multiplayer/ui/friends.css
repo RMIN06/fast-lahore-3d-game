@@ -234,3 +234,11 @@ html:is([data-photo], [data-camera]) .friends-side {
 :root:has(.panel.friends) .hud-clock {
   opacity: 0;
 }
+
+/* One choice under the other, with its number. */
+.friends-card__list {
+  display: grid;
+}
+.friends-card__list button {
+  text-align: left;
+}

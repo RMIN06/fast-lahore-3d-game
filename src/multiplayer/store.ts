@@ -52,6 +52,7 @@ const ALONE = {
   peers: [],
   offer: undefined,
   match: undefined,
+  wished: undefined,
   said: {},
 } satisfies Partial<RoomState>;
 
@@ -165,6 +166,13 @@ export const useRoomStore = create<RoomState>((set, get) => {
         });
       case 'offer':
         return set({ offer: m.offer });
+      case 'wished':
+        return set({ wished: { id: m.id, game: m.game } });
+      case 'alone':
+        return set({
+          problem:
+            'Nobody joined. Offer the game again when your friends are ready.',
+        });
       case 'match':
         set({ match: m.match });
         return sayOut();
@@ -229,6 +237,7 @@ export const useRoomStore = create<RoomState>((set, get) => {
       set({ problem: undefined });
       send({ t: 'offer', game, mode, sides });
     },
+    wish: (game) => send({ t: 'wish', game }),
     begin: () => {
       const { offer } = get();
       if (offer) send({ t: 'begin', offer: offer.id });

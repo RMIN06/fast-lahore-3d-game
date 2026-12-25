@@ -1,5 +1,6 @@
 import { createElement, useEffect } from 'react';
 import type { CSSProperties } from 'react';
+import type { MiniGameId } from '../minigames/schema';
 import { create } from 'zustand';
 import { useAppStore } from '../state/app-store';
 import { useCameraStore } from '../state/camera-store';
@@ -14,7 +15,9 @@ import { keepsKey } from '../ui/arrow-focus';
 interface FriendsState {
   /** The player opened it once: the rest is there and mounted. */
   on: boolean;
-  view: 'panel' | 'phrases' | undefined;
+  view: 'panel' | 'phrases' | 'start' | undefined;
+  /** The game of the view 'start'. */
+  wish: { game: MiniGameId; mode: string } | undefined;
   /** Room code of an invite link that has not been used yet. */
   invited: string | undefined;
   /** How many are in the room, you too; 0 without a room. */
@@ -37,6 +40,7 @@ function cleanAddress() {
 export const useFriendsStore = create<FriendsState>((set, get) => ({
   on: false,
   view: undefined,
+  wish: undefined,
   invited: invited(),
   there: 0,
   open: async () => {
