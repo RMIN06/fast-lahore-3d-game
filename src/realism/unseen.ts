@@ -1,5 +1,12 @@
-import { Box3, Frustum, Matrix4 } from 'three';
-import type { Camera, Mesh, Object3D, Scene, WebGLRenderer } from 'three';
+import { Box3, Frustum, Matrix4, Sphere } from 'three';
+import type {
+  Camera,
+  InstancedMesh,
+  Mesh,
+  Object3D,
+  Scene,
+  WebGLRenderer,
+} from 'three';
 import type { Outlook } from './outlook';
 
 /** Can the campus outside show in this picture? Written while it is drawn, read by Interiors. */
@@ -22,11 +29,33 @@ export function leaveOutUnseen(
   const hidden: Object3D[] = [],
     view = new Frustum(),
     lens = new Matrix4(),
-    box = new Box3();
+    box = new Box3(),
+    place = new Matrix4(),
+    ball = new Sphere();
   const hide = (o: Object3D) => {
     if (!o.visible) return;
     o.visible = false;
     hidden.push(o);
+  };
+  /** Parked cars share one mesh over all car parks: is one of them in a direction that shows? */
+  const oneShows = (mesh: InstancedMesh, own: Outlook): boolean => {
+    const { geometry, instanceMatrix, count } = mesh;
+    if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+    for (let i = 0; i < count; i += 1) {
+      place.fromArray(instanceMatrix.array, i * 16);
+      ball
+        .copy(geometry.boundingSphere!)
+        .applyMatrix4(place)
+        .applyMatrix4(mesh.matrixWorld);
+      const { x, z } = ball.center,
+        r = ball.radius;
+      if (
+        view.intersectsSphere(ball) &&
+        own.outThere(x - r, z - r, x + r, z + r)
+      )
+        return true;
+    }
+    return false;
   };
   /** Of the campus only what lies in the directions of the openings; what three.js never leaves out stays. */
   const narrow = (o: Object3D, own: Outlook) => {
@@ -36,10 +65,13 @@ export function leaveOutUnseen(
     if (
       !children.length &&
       mesh.isMesh &&
-      !mesh.isInstancedMesh &&
       !mesh.isSkinnedMesh &&
       mesh.frustumCulled
     ) {
+      if (mesh.isInstancedMesh) {
+        if (!oneShows(o as InstancedMesh, own)) hide(o);
+        return;
+      }
       const { geometry } = mesh;
       if (!geometry.boundingBox) geometry.computeBoundingBox();
       box.copy(geometry.boundingBox!).applyMatrix4(mesh.matrixWorld);
