@@ -36,6 +36,13 @@ const each = (id: MiniGameId, ...modes: string[]): SharedGame => ({
   start: later(id, () => import('./each-games').then((m) => m.startEach)),
 });
 
+const rally = (id: 'badminton' | 'tabletennis'): SharedGame => ({
+  id,
+  modes: ['game', 'quick'],
+  sides: 'two',
+  start: later(id, () => import('./rally').then((m) => m.startRally(id))),
+});
+
 export const SHARED_GAMES: readonly SharedGame[] = [
   {
     id: 'cricket',
@@ -52,6 +59,8 @@ export const SHARED_GAMES: readonly SharedGame[] = [
     sides: 'two',
     start: later('futsal', () => import('./futsal').then((m) => m.startFutsal)),
   },
+  rally('badminton'),
+  rally('tabletennis'),
   // The game for one, for everybody at the same time, with one table of scores.
   each('quiz', 'five'),
   each('labdebug', 'four'),
