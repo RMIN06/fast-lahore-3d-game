@@ -162,7 +162,8 @@
           "label": "Chai rush at the counter",
           "verb": "Help out",
           "counter": 0,
-          "beside": 3.6
+          "beside": 3.6,
+          "within": 6
         }
       }
     },
@@ -252,7 +253,7 @@
       "venue": {
         "place": "arm-table",
         "confidence": "placeholder",
-        "spot": { "label": "Arm wrestling", "at": [0, 0] }
+        "spot": { "label": "Arm wrestling", "at": [0, 0], "within": 3 }
       }
     }
   ],

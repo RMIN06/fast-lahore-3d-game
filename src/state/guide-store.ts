@@ -4,6 +4,7 @@ import type { Arrival } from '../minigames/arrival';
 import { arrivalAt } from '../minigames/arrival';
 import type { MiniGameId } from '../minigames/schema';
 import { MINIGAMES } from '../minigames/registry';
+import { offeredAt } from '../minigames/spots';
 import { departmentSpawn } from '../systems/campus-geometry';
 import { loadedCampus } from '../world/campus';
 import { interiorLayouts, outdoorGroundAt } from '../world/interiors';
@@ -114,10 +115,18 @@ export function arrived(id: MiniGameId) {
 }
 
 /** Games of this very place (not those that go anywhere), in the phone's order. */
-export const gamesHere = (): MiniGameId[] =>
-  minigameData()
-    .games.filter((g) => !g.venue.anywhere && venueHere(g.id).venue)
+export const gamesHere = (): MiniGameId[] => {
+  const { position } = usePlayerStore.getState(),
+    spots = gameSpotsHere(taskData().fixtures);
+  return minigameData()
+    .games.filter(
+      (g) =>
+        !g.venue.anywhere &&
+        venueHere(g.id).venue &&
+        offeredAt(g, spots, position),
+    )
     .map((g) => g.id);
+};
 
 /** E at a venue: starts the game, or asks which one. False when there is none. */
 export function playHere(): boolean {

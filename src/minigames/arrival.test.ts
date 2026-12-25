@@ -9,7 +9,7 @@ import { interiorLayouts } from '../world/interiors';
 import { arrivalAt, nearestRoom } from './arrival';
 import { validateMinigames } from './data';
 import { nearPlace } from './places';
-import { gameSpots, nearestSpot } from './spots';
+import { gameSpots, nearestSpot, offeredAt } from './spots';
 
 const campus = loadCampus(campusJson, { mode: 'site-plan' }).campus;
 const layouts = interiorLayouts(campus);
@@ -24,6 +24,21 @@ const STARTS = [
   [0, 0, 0],
   [-120, 0, 90],
 ] as const;
+
+test('"E Play" shows at the place of a game, not all over the cafe or at the rail of the gym', () => {
+  const game = (id: string) => games.find((g) => g.id === id)!;
+  for (const [id, far] of [
+    ['chairush', [143.6, 1.2, 204.6]],
+    ['armwrestling', [102, 0, 120.3]],
+  ] as const) {
+    const g = game(id);
+    expect(offeredAt(g, spots, [...far]), id).toBe(false);
+    const at = nearestSpot(spots, g.id, [0, 0, 0])!.position;
+    const there = arrivalAt(campus, layouts, g.venue, [0, 0, 0], at)!;
+    expect(offeredAt(g, spots, there.position), id).toBe(true);
+  }
+  expect(offeredAt(game('futsal'), spots, [0, 0, 0])).toBe(true);
+});
 
 describe('take me there', () => {
   for (const g of games.filter((x) => !x.venue.anywhere))

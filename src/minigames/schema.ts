@@ -88,6 +88,8 @@ export const minigamesSchema = z.strictObject({
                 /** Which counter of the room or area, and how far beside it (m). */
                 counter: z.number().int().min(0).optional(),
                 beside: z.number().default(0),
+                /** "E Play" shows this near to it (m); without it, in the whole room or place. */
+                within: z.number().positive().optional(),
                 /** In a place: metres along and across. */
                 at: z.tuple([z.number(), z.number()]).optional(),
               })

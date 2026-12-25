@@ -85,6 +85,20 @@ export function gameSpots(
   });
 }
 
+/** Is a point near enough for "E Play"? A game without a limit is offered all over its room or place. */
+export function offeredAt(
+  { id, venue }: MiniGamesData['games'][number],
+  spots: readonly GameSpot[],
+  at: Vec3,
+): boolean {
+  const within = venue.spot?.within,
+    spot = within && nearestSpot(spots, id, at);
+  return (
+    !spot ||
+    Math.hypot(spot.position[0] - at[0], spot.position[2] - at[2]) < within
+  );
+}
+
 /** The place of a game nearest to a point: a game can wait at two tables. */
 export function nearestSpot(
   spots: readonly GameSpot[],
