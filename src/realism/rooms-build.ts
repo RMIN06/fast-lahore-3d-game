@@ -69,7 +69,7 @@ import {
  * All shapes come from the layout and data/details/interiors.json. Main thread only.
  *
  * @example
- * const model = buildFloor(layout, layout.floors[1]!, signSheet(layout));
+ * const model = atOnce(buildFloor(layout, layout.floors[1]!, signSheet(layout)));
  * model.pieces.filter((p) => p.part === 'core'); // hall, corridors, stairs
  */
 
@@ -315,14 +315,15 @@ function wallParts(
   return out;
 }
 
-export function buildFloor(
+export function* buildFloor(
   layout: InteriorLayout,
   floor: FloorLayout,
   sheet: SignSheet,
-): FloorModel {
+): Generator<undefined, FloorModel> {
   const cells = planFloor(layout, floor);
   const b = new Builder(layout, floor, sheet, cells, lightGroups(cells));
   for (const cell of cells) {
+    yield;
     floorOf(b, cell);
     if (cell.style.dome) domeCeiling(b, cell);
     else ceilingOf(b, cell);
@@ -335,6 +336,7 @@ export function buildFloor(
     for (const name of SIDES) picturesOf(b, cell, name);
     airCon(b, cell);
   }
+  yield;
   holesOf(b);
   const look = hallLook(b);
   if (look) structureOf(b, look);
@@ -353,6 +355,7 @@ export function buildFloor(
   railingsOf(b);
   cornerSign(b);
   linksOf(b);
+  yield;
   return b.finish();
 }
 

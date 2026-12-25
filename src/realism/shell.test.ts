@@ -7,7 +7,7 @@ import {
 } from 'three';
 import type { Material } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { openShell, outsideBy, prepareShell } from './shell';
 import type { Shape } from './shell';
 
@@ -130,6 +130,39 @@ test('somebody may be inside before the block is prepared', async () => {
   expect(seen(mesh)).toHaveLength(12);
   undo();
   expect(mesh.material).toBe(own);
+});
+
+test('a big part is split in pieces, also when somebody walks in meanwhile', async () => {
+  const big = () =>
+    new Mesh(
+      mergeGeometries([
+        new BoxGeometry(0.3, 3, 10, 1, 40, 40).translate(0.15, 1.5, 5),
+        box(3, 3, 5, 12),
+      ]),
+      own,
+    );
+  const order = (m: Mesh) => [...m.geometry.index!.array];
+  const once = big();
+  openShell(new Group().add(once), shape);
+  // Every look at the clock is 10 ms later.
+  let now = 0;
+  const clock = vi
+    .spyOn(performance, 'now')
+    .mockImplementation(() => (now += 10));
+  for (const early of [false, true]) {
+    const mesh = big(),
+      block = new Group().add(mesh);
+    let rests = 0;
+    await prepareShell(block, shape, () => {
+      rests += 1;
+      if (early && rests === 2) openShell(block, shape);
+      else if (rests < 3) expect(mesh.geometry.groups).toEqual([]);
+      return Promise.resolve();
+    });
+    expect(rests).toBeGreaterThan(3);
+    expect(order(mesh)).toEqual(order(once));
+  }
+  clock.mockRestore();
 });
 
 test('a passage through the wing takes the walls away that cross it, on its floor only', () => {

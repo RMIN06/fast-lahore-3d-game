@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { floorAt, inRect, toLocal } from '../systems/interior';
 import type { FloorLayout, InteriorLayout } from '../systems/interior';
+import { atOnce } from '../systems/slices';
 import { balusterGeometry, buildFloor } from './rooms-build';
 import type { FloorModel, Part } from './rooms-build';
 import { roomMaterials } from './rooms-materials';
@@ -46,6 +47,9 @@ export function flatOf(
   if (up === p.count) return { up: true, y: low };
   return down === p.count ? { up: false, y: high } : undefined;
 }
+
+/** Work on a floor nobody sees yet, for each frame (ms); one room can take longer. */
+const SLICE = 3;
 
 /** What of one floor is drawn. */
 export type Shown = {
@@ -161,6 +165,8 @@ export class BlockView {
   private readonly floors = new Map<string, FloorView>();
   private readonly sheet: SignSheet;
   private posts?: THREE.BufferGeometry;
+  /** The floor that is being built ahead, a little in every frame. */
+  private ahead?: { floor: FloorLayout; work: Generator<unknown, FloorModel> };
   /** Time spent building the last floor (ms), for the dev view. */
   buildMs = 0;
 
@@ -176,10 +182,20 @@ export class BlockView {
     this.sheet = signSheet(layout);
   }
 
-  private build(floor: FloorLayout): FloorView {
+  private build(floor: FloorLayout): void {
     const start = performance.now();
-    const model = buildFloor(this.layout, floor, this.sheet),
-      materials = roomMaterials(this.aniso);
+    // Begun already: only the rest is left.
+    const begun = this.ahead?.floor === floor ? this.ahead.work : undefined;
+    if (begun) this.ahead = undefined;
+    this.show(
+      floor,
+      atOnce(begun ?? buildFloor(this.layout, floor, this.sheet)),
+    );
+    this.buildMs = performance.now() - start;
+  }
+
+  private show(floor: FloorLayout, model: FloorModel): void {
+    const materials = roomMaterials(this.aniso);
     const parts = {
       core: new THREE.Group(),
       rooms: new THREE.Group(),
@@ -249,8 +265,6 @@ export class BlockView {
       this.group.add(g);
     }
     this.floors.set(floor.floorId, view);
-    this.buildMs = performance.now() - start;
-    return view;
   }
 
   /**
@@ -278,6 +292,34 @@ export class BlockView {
       for (const { mesh, up, y } of view.flat)
         mesh.visible = up ? eye.y > y : eye.y < y;
     }
+    if (inside && !built) this.lookAhead(eye.y);
+  }
+
+  /**
+   * Builds the other floors of the block, the nearest first, so that the next stairs find
+   * them ready: an opening can bring two new ones into view at the same moment.
+   */
+  private lookAhead(y: number): void {
+    const { floors } = this.layout,
+      here = floors.indexOf(floorAt(this.layout, y - 0.4));
+    for (let i = 2; i < floors.length * 2 && !this.ahead; i += 1) {
+      const floor = floors[here + (i % 2 ? -1 : 1) * (i >> 1)];
+      if (floor && !this.floors.has(floor.floorId))
+        this.ahead = {
+          floor,
+          work: buildFloor(this.layout, floor, this.sheet),
+        };
+    }
+    if (!this.ahead) return;
+    const { floor, work } = this.ahead,
+      end = performance.now() + SLICE;
+    do {
+      const { done, value } = work.next();
+      if (!done) continue;
+      this.ahead = undefined;
+      this.show(floor, value);
+      return;
+    } while (performance.now() < end);
   }
 
   /** Builds a floor before it is seen; says whether that took place now. */
@@ -295,6 +337,7 @@ export class BlockView {
       posts?.dispose();
     }
     this.floors.clear();
+    this.ahead = undefined;
     this.posts?.dispose();
     this.sheet.dispose();
   }
