@@ -32,6 +32,9 @@ export class Pause {
   toggle(): true {
     if (this.open) this.resume();
     else {
+      // A number pressed during play is no answer to this menu.
+      for (let i = 1; i <= NUMBERS; i += 1)
+        this.ctx.input.consume(`choice${i as 1}`);
       this.show();
       freeMouse();
     }

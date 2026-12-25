@@ -621,6 +621,7 @@ export class RallyGame implements Session {
     this.rules.target = this.sport.points[this.chosen.points]!;
     Object.assign(this.rally, newRally());
     this.marks = [];
+    this.wordLeft = 0;
     this.habits.forEach((h) => h.clear());
     this.told = this.last = undefined;
     this.done = undefined;
@@ -684,7 +685,7 @@ export class RallyGame implements Session {
     for (const s of [0, 1] as const) {
       const g = signOf(s);
       const a = g * (s === server ? sport.serveAt[0] : sport.home);
-      const b = (s === server ? -g : g) * -odd * sport.serveAt[1];
+      const b = -g * odd * sport.serveAt[1];
       stage.p(a, b, 0, this.goal[s]);
       const m = this.players[s];
       if (jump)
@@ -947,6 +948,8 @@ export class RallyGame implements Session {
     this.last = call;
     this.phase = 'point';
     this.t = 0;
+    // A late click belongs to the rally: it must not skip what comes now.
+    this.forget();
     this.encore = 0;
     this.fetched = false;
     this.marks.push(winner ? 'them' : 'us');

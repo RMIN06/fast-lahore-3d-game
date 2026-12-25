@@ -425,6 +425,8 @@ const sport: RallySport = {
           coming = 'high';
           t = Math.max(t, 0.72);
           deep = 0.7;
+          // No backspin in a high ball: it would drop dead behind the table.
+          topspin(g, s, 40, out.spin);
         }
       }
       stage.p(s * (deep + random() * 0.3), b, TOP + 0.02, at).toArray(target);
@@ -437,8 +439,9 @@ const sport: RallySport = {
     probe.copy(flight).launch(...out.v, ...out.spin);
     return meetAt(g, to, probe, coming, TAKE[coming]!, 0);
   },
+  // A ball with backspin never comes so far: the lob is played at the table.
   retreat: (g, meet, now) =>
-    meet.coming === 'high' || meet.time - now < 0.2
+    meet.coming === 'high' || meet.coming === 'back' || meet.time - now < 0.2
       ? undefined
       : { ...meetAt(g, 0, g.flight, meet.coming, FAR, now) },
   fault(g, from, aim, kind, out) {
