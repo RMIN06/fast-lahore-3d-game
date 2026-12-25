@@ -421,3 +421,14 @@
 - **On the fast day (one second per minute) only the prayer tree fills at Zuhr.** The way to the prayer rooms takes 65 to 280 game minutes there; nobody could have lunch as well. On Lahore time, the normal clock, the rooms have their rows.
 - **Prayer mats are 1.28 m long, like a real one for these bodies**, and every mat, also under the tree, is placed by a point 0.3 m from its foot end. Heels, knees, palms and forehead are on it; only the fingertips of the men reach 6 cm past it. Rows stay 1.34 m apart.
 - **From inside a block only its walls and roof are hidden** (`src/realism/shell.ts`). Porches, arcades, winding stairs and wings without rooms stay in the view through its doors; before, they jumped up when one stepped out.
+
+## Playing with friends — 2026-12-25
+
+- **Rooms run on Cloudflare, the game stays on Vercel** (`docs/MULTIPLAYER.md`). A Worker with Durable Objects keeps open lines for little money: many rooms share one object, messages from players count one twentieth, messages to players nothing. Vercel's functions are not made for lines that stay open.
+- **Private rooms only, for 5 or 8, by code or link.** No list of rooms and no strangers, no typed chat. Names are free: original or invented, as the player likes. The roll number is never offered as a name and never sent.
+- **Positions are taken ten times a second and sent four times a second**, and not at all while somebody stands still. The others are shown about 0.4 s behind, which nobody sees while walking and which hides uneven lines.
+- **The voice goes over the same line as everything else**, as Opus packets of the browser (WebCodecs). A voice service would add a second account, a secret key and a bill by the gigabyte; direct connections would show the players' internet addresses to each other. Hold Z to talk, or always open; the microphone is off until it is turned on. `vercel.json` allows the microphone for the game's own page.
+- **One computer decides, the others follow.** In cricket the batter's computer decides his ball, in futsal the host's computer runs the match. The room server knows only teams and turns of messages, so a new game needs no change on it. This trusts friends: a changed game could cheat in a private room.
+- **The mini-games are not copied.** Friends play the sessions of `src/minigames/` through a host of their own (`src/multiplayer/games/SharedGameHost.tsx`). The few doors in cricket, futsal and the sports stage do nothing in a game for one.
+- **Cricket for two teams:** two overs and three wickets for each side as in the game for one, the balls shared evenly among the players in order. The other side bowls, which is new: aim with the mouse, let go at the right moment. After a time limit the computer bowls or bats, so nobody waits for somebody who is gone.
+- **Nothing is added to `package.json`.** The tool that runs the room server is called by its version with `npx`.

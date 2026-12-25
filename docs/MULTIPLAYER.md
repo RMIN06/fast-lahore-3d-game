@@ -1,0 +1,48 @@
+# Playing with friends
+
+A room for 5 or 8 friends on the same campus, by code or invite link. One of them leads: the leader offers the games, can take somebody out of the room and can hand the lead on. Everything of the game for one works as before; the new thing is that the others are there.
+
+## What travels, and what does not
+
+- The game stays a static page on Vercel. Rooms live in a small program of their own on Cloudflare (`src/multiplayer/server/`, a Worker with Durable Objects). Without it, or without internet, the game is played alone as always.
+- The room gets: the name typed in the panel, the look of the avatar, position and pose, ready phrases, events of a game, and the voice while somebody talks. It never gets the roll number, the department or anything of the saved game, and it writes down nothing about players.
+- There are no direct connections between players, so nobody sees the internet address of another. Voices are passed on and never recorded.
+- `src/multiplayer/protocol.ts` holds every message with its Zod schema. Both sides check what arrives and drop the rest.
+
+## How it is built
+
+| Part | Where |
+|---|---|
+| Messages, limits, phrases | `protocol.ts` |
+| Types between the parts | `contract.ts` |
+| Rules of a room, teams, limits | `server/room.ts`, `server/teams.ts`, `server/hub.ts` (plain TypeScript with tests) |
+| Cloudflare around it | `server/worker.ts`, `server/wrangler.jsonc` |
+| Connection, coming back, smooth movement | `net/`, `store.ts` |
+| Bodies, names, seats, clock | `scene/`, `MultiplayerScene.tsx` |
+| Panel, phrases, cards | `ui/`, `MultiplayerHud.tsx` |
+| Voice | `voice/` |
+| Shared games | `games/` |
+| The door, the only part in the first download | `open.ts` |
+
+- **Clock:** in a room everybody has real Lahore time. The own clock comes back on leaving.
+- **Crowd:** every computer moves its own students, so they differ from friend to friend. Friends walk through each other.
+- **Games:** the leader offers, everybody says yes or not now. For two teams the friends are split evenly and an odd number gets one computer player. A computer that leaves hands its work to the next friend.
+
+## Trying it on one computer
+
+The room server needs no account for this. It is not in `package.json`, because the game itself does not need it.
+
+```sh
+npx wrangler@4.177.0 dev --config src/multiplayer/server/wrangler.jsonc --port 8787 --local
+npm run dev
+```
+
+Open the game in two windows, press **O** and make a room in one of them. The browser tests `tests/multiplayer-*.spec.ts` start the server themselves; `WRANGLER` names the program when it is installed somewhere else.
+
+## Opening it for players
+
+1. A Cloudflare account (the free plan is enough to begin; it stops at its daily limit and costs nothing).
+2. `npx wrangler@4.177.0 login`, then `npx wrangler@4.177.0 deploy --config src/multiplayer/server/wrangler.jsonc`. It prints the address of the room server.
+3. On Vercel set `VITE_ROOMS_URL` to that address with `wss://` in front, and publish the game again.
+
+Until step 3 the panel says that playing with friends is not open yet.
