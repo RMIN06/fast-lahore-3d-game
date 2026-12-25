@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FAST_NOISE_GLSL } from './atmosphere';
 import { LAWN_GLSL } from './lawn';
-import type { P2 } from './manifest';
+import type { P2, Walk } from './manifest';
 import { patch, time } from './materials';
 import { seeded } from './plants-lod';
 
@@ -36,22 +36,37 @@ const COARSE = 64;
 function lawnMask(
   lawns: readonly P2[][],
   sq: { x: number; z: number; size: number },
+  low: readonly Walk[],
 ): { texture: THREE.Texture; coarse: Uint8Array } {
   const N = 1024,
     el = document.createElement('canvas');
   el.width = el.height = N;
   const c = el.getContext('2d', { willReadFrequently: true })!;
-  c.fillStyle = '#fff';
-  for (const bed of lawns) {
-    c.beginPath();
-    for (const [x, z] of bed)
-      c.lineTo(((x - sq.x) / sq.size) * N, ((z - sq.z) / sq.size) * N);
-    c.fill();
-  }
+  const draw = (beds: readonly P2[][], color: string) => {
+    c.fillStyle = color;
+    for (const bed of beds) {
+      c.beginPath();
+      for (const [x, z] of bed)
+        c.lineTo(((x - sq.x) / sq.size) * N, ((z - sq.z) / sq.size) * N);
+      c.fill();
+    }
+  };
+  // Red: lawn. Green: lower ground.
+  draw(lawns, '#f00');
+  c.globalCompositeOperation = 'lighter';
+  draw(
+    low.map((l) => l.polygon),
+    '#0f0',
+  );
   const rgba = c.getImageData(0, 0, N, N).data,
-    one = new Uint8Array(N * N);
-  for (let i = 0; i < one.length; i++) one[i] = rgba[i * 4 + 3]!;
-  const t = new THREE.DataTexture(one, N, N, THREE.RedFormat);
+    one = new Uint8Array(N * N),
+    two = new Uint8Array(N * N * 2);
+  for (let i = 0; i < one.length; i++) {
+    const a = rgba[i * 4 + 3]! / 255;
+    one[i] = two[i * 2] = rgba[i * 4]! * a;
+    two[i * 2 + 1] = rgba[i * 4 + 1]! * a;
+  }
+  const t = new THREE.DataTexture(two, N, N, THREE.RGFormat);
   t.minFilter = t.magFilter = THREE.LinearFilter;
   t.needsUpdate = true;
   const coarse = new Uint8Array(COARSE * COARSE),
@@ -66,7 +81,11 @@ function lawnMask(
  * Short mown grass around the camera. Each instance is a tuft of four one-triangle blades.
  * Tufts shrink and take the colour of the ground texture with distance, so no ring shows.
  */
-export function makeGrass(lawns: P2[][], count: number): GrassMesh {
+export function makeGrass(
+  lawns: P2[][],
+  count: number,
+  low: readonly Walk[] = [],
+): GrassMesh {
   let mask: ReturnType<typeof lawnMask> | undefined;
   const sq = lawnSquare(lawns),
     rnd = seeded(77),
@@ -87,7 +106,7 @@ export function makeGrass(lawns: P2[][], count: number): GrassMesh {
   mat.defines = { ...mat.defines, FEW_SHADOW_READS: '' }; // see shadow-reads.ts
   patch(mat, 'grass', (s) => {
     s.uniforms.uTime = time;
-    s.uniforms.uMask = { value: (mask ??= lawnMask(lawns, sq)).texture };
+    s.uniforms.uMask = { value: (mask ??= lawnMask(lawns, sq, low)).texture };
     s.uniforms.uRadius = radius;
     s.vertexShader = s.vertexShader
       .replace(
@@ -110,7 +129,8 @@ export function makeGrass(lawns: P2[][], count: number): GrassMesh {
         vec2 off = abs(base - mid) / uRadius;
         float near = 1.0 - smoothstep(0.55, 1.0, max(off.x, off.y));
         float dist = length(base - cameraPosition.xz);
-        float in01 = smoothstep(0.5, 0.75, texture2D(uMask, (base - vec2(${sq.x.toFixed(2)}, ${sq.z.toFixed(2)})) / ${sq.size.toFixed(2)}).r);
+        vec2 mask = texture2D(uMask, (base - vec2(${sq.x.toFixed(2)}, ${sq.z.toFixed(2)})) / ${sq.size.toFixed(2)}).rg;
+        float in01 = smoothstep(0.5, 0.75, mask.r);
         vec3 lawn = lawnState(base);
         float b = position.z, straw = step(0.94, fract(seed.w * 7.31));
         float r1 = fract(seed.z * 13.7 + b * 0.37), r2 = fract(seed.w * 17.3 + b * 0.61);
@@ -121,7 +141,7 @@ export function makeGrass(lawns: P2[][], count: number): GrassMesh {
         float gust = sin(uTime * 1.6 + base.x * 0.5 + base.y * 0.35) * 0.12;
         // Far blades get wider, so the carpet keeps its density with fewer of them.
         float wide = (0.0022 + 0.0009 * dist) * step(0.001, hgt) * mix(0.6, 1.0, near);
-        vec3 transformed = vec3(base.x, ${LAWN_Y}, base.y);
+        vec3 transformed = vec3(base.x, ${LAWN_Y} + step(0.5, mask.g) * ${(low[0]?.y ?? 0).toFixed(2)}, base.y);
         transformed.xz += (vec2(r1, r2) - 0.5) * 0.09 + vec2(-dirv.y, dirv.x) * position.x * wide + dirv * position.y * hgt * (lean + gust);
         transformed.y += position.y * hgt * mix(1.0, 0.25, straw) + 0.004 * straw * hgt / 0.05;
         vec3 fresh = LAWN_MEAN * mix(vec3(0.80, 0.86, 0.75), vec3(1.35, 1.25, 1.30), r2);
