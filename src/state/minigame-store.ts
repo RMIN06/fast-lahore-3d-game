@@ -114,6 +114,11 @@ export function venueHere(id: MiniGameId): { venue?: Venue; why: string } {
   return { why: `Go to: ${label}` };
 }
 
+/** In a room of friends a game that is started goes to them first (src/multiplayer): true when it did. */
+export const friendsFirst: {
+  current?: ((id: MiniGameId, mode: string) => boolean) | undefined;
+} = {};
+
 interface MiniGameState {
   active?: {
     id: MiniGameId;
@@ -147,6 +152,7 @@ interface MiniGameState {
 
 export const useMiniGameStore = create<MiniGameState>((set) => ({
   start: (id, mode) => {
+    if (friendsFirst.current?.(id, mode)) return undefined;
     const { venue, why } = venueHere(id);
     if (!venue) return why;
     set({ request: { id, mode, venue }, last: undefined });
