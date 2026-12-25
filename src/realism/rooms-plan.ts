@@ -4,6 +4,7 @@ import type {
   FloorLayout,
   InteriorLayout,
   LinkLeg,
+  Opening as FloorOpening,
   Rect,
   RoomLayout,
 } from '../systems/interior';
@@ -84,8 +85,8 @@ export interface Cell {
   y0: number;
   y1: number;
   sides: Record<SideName, Side>;
-  floorHoles: Rect[];
-  ceilingHoles: Rect[];
+  floorHoles: FloorOpening[];
+  ceilingHoles: FloorOpening[];
 }
 
 const near = (a: number, b: number) => Math.abs(a - b) < 0.01;

@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { LEAF } from './glass-doors';
-import { BOARD, inRect } from '../systems/interior';
+import { BOARD, cornersOf, inRect, outlineOf } from '../systems/interior';
 import type {
   FloorLayout,
   InteriorLayout,
+  Opening as FloorOpening,
   Ramp,
   Rect,
 } from '../systems/interior';
@@ -434,6 +435,25 @@ function floorOf(b: Builder, c: Cell): void {
       light,
     );
   }
+  cornerPieces(c.floorHoles, (points) =>
+    m.patch(
+      points.map(([u, v]): V3 => [u, c.y0, v]) as [V3, V3, V3],
+      [0, 1, 0],
+      STEP,
+      ([u, , v]) => [u - box.u0, v - box.v0, W, D],
+      info,
+      more,
+      light,
+    ),
+  );
+}
+
+/** Floor or ceiling is there in the corners of eight-sided openings. */
+function cornerPieces(
+  holes: readonly FloorOpening[],
+  draw: (points: [number, number][]) => void,
+): void {
+  for (const hole of holes) for (const points of cornersOf(hole)) draw(points);
 }
 
 /** Floor of one part of a hall, with its own inlay; `open` is the side where the hall goes on. */
@@ -484,6 +504,17 @@ function ceilingOf(b: Builder, c: Cell): void {
     );
   };
   for (const r of cut(rect, c.ceilingHoles)) patch(r, c.y1);
+  cornerPieces(c.ceilingHoles, (points) =>
+    m.patch(
+      points.map(([u, v]): V3 => [u, c.y1, v]) as [V3, V3, V3],
+      [0, -1, 0],
+      STEP * 1.6,
+      ([u, , v]) => [u - box.u0, v - box.v0, W, D],
+      info,
+      more,
+      light,
+    ),
+  );
   if (c.style.ceiling !== 'gypsum' || c.y1 - c.y0 < 2.9) return;
   // A lowered band along the walls with hidden light above its edge.
   const trim = b.mesh(partOf(c), 'trim'),
@@ -1954,6 +1985,38 @@ function holesIn(b: Builder, hall: Cell): void {
   hall.ceilingHoles.forEach((h) => {
     const atrium = b.layout.voids.some((v) => v.rect === h);
     const row = atrium && b.frieze ? FRIEZE : SOFFIT;
+    if (h.corner) {
+      const line = outlineOf(h);
+      line.forEach(([u, v], i) => {
+        const [p, q] = line[(i + 1) % line.length]!,
+          L = Math.hypot(p - u, q - v),
+          // Towards the middle of the opening.
+          n: V3 = [-(q - v) / L, 0, (p - u) / L];
+        wall.grid(
+          [u, y0, v],
+          [p - u, 0, q - v],
+          [0, y1 - y0, 0],
+          n,
+          STEP,
+          (x, y) => [L * x, (y1 - y0) * y, L, y1 - y0],
+          [row, 0, 0, 0],
+          [1, 0, 0, 0],
+          light,
+        );
+        const back = 0.05,
+          mid = (y0 + hall.y1) / 2;
+        barOf(
+          trim,
+          [u - n[0] * back, mid, v - n[2] * back],
+          [p - n[0] * back, mid, q - n[2] * back],
+          0.1,
+          hall.y1 - y0,
+          WHITE,
+          light,
+        );
+      });
+      return;
+    }
     const q = clipTo(h, r);
     // Each side: the visible face looks into the hole.
     for (const name of SIDES) {
@@ -2275,6 +2338,61 @@ function skylightsOf(b: Builder): boolean {
     // The glass hides the lamps drawn on the ceiling; frame and bars hang below it.
     y = y1 - 0.03,
     low = y1 - 0.09;
+  /** Eight panes' worth of glass in one frame, with a lattice in the shape of a star. */
+  const eightSided = (o: FloorOpening) => {
+    const line = outlineOf(o),
+      c = o.corner!,
+      W = o.u1 - o.u0,
+      D = o.v1 - o.v0;
+    for (const [p, q, from, to] of [
+      [o.v0, o.v0 + c, c, 0],
+      [o.v0 + c, o.v1 - c, 0, 0],
+      [o.v1 - c, o.v1, 0, c],
+    ] as const) {
+      const at = (u: number, v: number): [V3, V4] => [
+        [u, y, v],
+        [u - o.u0, v - o.v0, W, D],
+      ];
+      const four = [
+        at(o.u0 + from, p),
+        at(o.u1 - from, p),
+        at(o.u1 - to, q),
+        at(o.u0 + to, q),
+      ] as const;
+      pane.quad(
+        four.map((x) => x[0]) as [V3, V3, V3, V3],
+        [0, -1, 0],
+        four.map((x) => x[1]) as [V4, V4, V4, V4],
+        [1, 0.4, 0, 0],
+        light,
+      );
+    }
+    line.forEach(([u, v], i) => {
+      const to = (k: number, h: number): V3 => {
+        const [p, q] = line[(i + k) % 8]!;
+        return [p, h, q];
+      };
+      barOf(
+        m,
+        [u, (low + y1) / 2, v],
+        to(1, (low + y1) / 2),
+        0.09,
+        y1 - low,
+        WHITE,
+        light,
+      );
+      // The star: every corner joined to the third one from it.
+      barOf(
+        m,
+        [u, low + 0.04, v],
+        to(3, low + 0.04),
+        0.045,
+        0.04,
+        WHITE,
+        light,
+      );
+    });
+  };
   for (const { rect: r } of b.layout.voids.filter(
     (v) => v.floorId === look.floor,
   )) {
@@ -2285,6 +2403,16 @@ function skylightsOf(b: Builder): boolean {
       W = u1 - u0,
       D = v1 - v0;
     if (W < 0.6 || D < 0.6) continue;
+    if (r.corner) {
+      eightSided({
+        u0,
+        u1,
+        v0,
+        v1,
+        corner: Math.min(W, D) * (1 - Math.SQRT1_2),
+      });
+      continue;
+    }
     pane.quad(
       [
         [u0, y, v0],

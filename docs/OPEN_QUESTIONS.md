@@ -177,7 +177,7 @@ Items 1, 2 and 28–30 are now answered by imagery: orientation is a 180° rotat
 
 80. **Which door the new rooms have.** Known: the Seminar Hall (130 people, benches) comes after a teacher's office on the left upstairs in C; the old auditorium with wooden chairs is on the left before the Highway exit of D; the carved door leads to the auditorium of C; signs name an Executive Center (2nd floor) and the Electrical Engineering department in D. Guessed: the exact doors, widths, furniture and wall colours of all of them, and that the wood-panelled faculty offices are on the 2nd floor of D.
 81. **Washrooms of C and D.** One was seen at the end of the upper corridor of C. The split into two rooms, and those in the basement of D, are guesses.
-82. **Halls of C and D.** The wall of the academic office window in C, the length and place of the lockers in D, the posters (invented pictures) and the shape of the railed opening and its skylight in D (really eight-sided with a lattice) are guesses.
+82. **Halls of C and D.** The wall of the academic office window in C, the length and place of the lockers in D, the posters (invented pictures) the size of the eight-sided railed openings in D, their number (two on each upper floor) and the star pattern of the skylight are guesses. In reality the entrance of D to the courtyard lies on a half level between two floors; in the game it is level with the ground floor (see `docs/DECISIONS.md`).
 
 ## Passages between the blocks — 2026-12-25
 
