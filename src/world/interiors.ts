@@ -66,6 +66,7 @@ export function interiorLayouts(campus: Campus): InteriorLayout[] {
         ROOM_STYLES.structures[id],
         grandStairOf(id),
         cuts,
+        ROOM_STYLES.exitStairs[id],
       );
     };
     const plain = INTERIOR_BLOCKS.map((id) => make(id)),

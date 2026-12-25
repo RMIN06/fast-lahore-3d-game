@@ -1,5 +1,5 @@
 import { toWorld } from '../systems/interior';
-import type { InteriorLayout, LinkEnd } from '../systems/interior';
+import type { InteriorLayout, LinkEnd, Rect } from '../systems/interior';
 
 /** The way through one passage between two blocks, for tests: feet positions, corner by corner. */
 export interface PassageRoute {
@@ -77,4 +77,57 @@ export function passageRoutes(
       ];
     }),
   );
+}
+
+/** Ways over the second staircase of a block: out of the door at its top, and round its rails into the hall. */
+export function exitRoutes(
+  layouts: readonly InteriorLayout[],
+  aside = 0,
+): PassageRoute[] {
+  return layouts.flatMap((l): PassageRoute[] => {
+    const { exit, doors, interior } = l;
+    if (!exit) return [];
+    const { rect: r, y0, y1 } = exit,
+      mid = (r.v0 + r.v1) / 2 + aside;
+    const on = (u: number, v: number, y: number): [number, number, number] => {
+      const [x, z] = toWorld(l.frame, u, v);
+      return [x, y, z];
+    };
+    const top = (r.u1 + interior.u1) / 2,
+      up = [on(r.u0 - 5, mid, y0), on(r.u0 - 0.6, mid, y0), on(top, mid, y1)];
+    const beside = l.floors
+      .find((f) => f.floorId === exit.toFloor)!
+      .ways!.find((w) => w.u1 > r.u1)!;
+    // The door is not quite in line with the stairs.
+    const gate = (d: Rect) => Math.min(Math.max(mid, d.v0 + 0.6), d.v1 - 0.6);
+    // The free side of the opening.
+    const free =
+        beside.v1 - r.v1 > r.v0 - beside.v0
+          ? (beside.v1 + r.v1) / 2
+          : (beside.v0 + r.v0) / 2,
+      out = doors.find((d) => d.vestibule.u0 >= interior.u1 - 0.01);
+    return [
+      {
+        id: `${l.buildingId}:stairs-hall`,
+        points: [
+          ...up,
+          on(top, free, y1),
+          on(r.u0 - 1.5, free, y1),
+          on(r.u0 - 5, free, y1),
+        ],
+      },
+      ...(out
+        ? [
+            {
+              id: `${l.buildingId}:stairs-${out.id}`,
+              points: [
+                ...up,
+                on(out.vestibule.u1 - 0.3, gate(out.vestibule), y1),
+                on(out.vestibule.u1 + 2.5, gate(out.vestibule), 0),
+              ],
+            },
+          ]
+        : []),
+    ];
+  });
 }

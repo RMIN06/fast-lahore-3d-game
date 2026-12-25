@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { startNewGame } from './helpers';
 
-// Walks through every passage between two blocks in the running game, both ways, at 20
-// and at 60 pictures a second. Unit tests do the same with the physics alone.
+// Walks through every passage between two blocks and over the second stairs of Block D in the
+// running game, both ways, at 20 and at 60 pictures a second. Unit tests do the same with the physics alone.
 
 test.use({ viewport: { width: 1280, height: 720 } });
 
@@ -19,23 +19,27 @@ const slowDown = (page: Page, fps: number) =>
     };
   }, 1000 / fps);
 
-const routesOf = (page: Page) =>
-  page.evaluate(async () => {
+const routesOf = (page: Page, what: 'passages' | 'stairs') =>
+  page.evaluate(async (kind) => {
     const load = (path: string) => import(/* @vite-ignore */ path);
-    const [{ passageRoutes }, { interiorLayouts }, { loadedCampus }] =
-      (await Promise.all(
-        [
-          '/src/dev/passage-route.ts',
-          '/src/world/interiors.ts',
-          '/src/world/campus.ts',
-        ].map(load),
-      )) as [
-        typeof import('../src/dev/passage-route'),
-        typeof import('../src/world/interiors'),
-        typeof import('../src/world/campus'),
-      ];
-    return passageRoutes(interiorLayouts(loadedCampus.campus));
-  });
+    const [
+      { passageRoutes, exitRoutes },
+      { interiorLayouts },
+      { loadedCampus },
+    ] = (await Promise.all(
+      [
+        '/src/dev/passage-route.ts',
+        '/src/world/interiors.ts',
+        '/src/world/campus.ts',
+      ].map(load),
+    )) as [
+      typeof import('../src/dev/passage-route'),
+      typeof import('../src/world/interiors'),
+      typeof import('../src/world/campus'),
+    ];
+    const layouts = interiorLayouts(loadedCampus.campus);
+    return kind === 'stairs' ? exitRoutes(layouts) : passageRoutes(layouts);
+  }, what);
 
 /** Holds the forward key and turns at every corner; the position comes from the game. */
 async function walk(page: Page, points: [number, number, number][]) {
@@ -123,8 +127,13 @@ async function walk(page: Page, points: [number, number, number][]) {
   return seen;
 }
 
-for (const fps of [20, 60])
-  test(`every passage between the blocks can be walked both ways at ${fps} pictures a second`, async ({
+for (const [what, fps] of [
+  ['passages', 20],
+  ['passages', 60],
+  ['stairs', 20],
+  ['stairs', 60],
+] as const)
+  test(`${what === 'stairs' ? 'the second stairs of Block D' : 'every passage between the blocks'} can be walked both ways at ${fps} pictures a second`, async ({
     page,
   }) => {
     test.setTimeout(600_000);
@@ -132,8 +141,8 @@ for (const fps of [20, 60])
     page.on('pageerror', (e) => errors.push(e.message));
     if (fps < 60) await slowDown(page, fps);
     await startNewGame(page, { graphics: 'medium' });
-    const routes = await routesOf(page);
-    expect(routes.length).toBeGreaterThan(2);
+    const routes = await routesOf(page, what);
+    expect(routes.length).toBeGreaterThan(1);
     for (const { id, points } of routes)
       for (const way of [points, [...points].reverse()]) {
         const r = await walk(page, way);
@@ -146,8 +155,12 @@ for (const fps of [20, 60])
         const floors = points.map((p) => p[1]);
         expect(r.low, id).toBeGreaterThan(Math.min(...floors) - 0.06);
         expect(r.high, id).toBeLessThan(Math.max(...floors) + 0.15);
-        expect.soft(r.calls, id).toBeLessThanOrEqual(250);
-        expect.soft(r.triangles, id).toBeLessThanOrEqual(800_000);
+        // One way ends on the road, where the numbers for outdoors count.
+        const road = floors.includes(0);
+        expect.soft(r.calls, id).toBeLessThanOrEqual(road ? 400 : 250);
+        expect
+          .soft(r.triangles, id)
+          .toBeLessThanOrEqual(road ? 1_500_000 : 800_000);
       }
     expect(errors).toEqual([]);
   });

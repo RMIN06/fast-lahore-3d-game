@@ -179,6 +179,15 @@
       "height": 1.72
     }
   },
+  "exitStairs": {
+    "D": {
+      "note": "The lower corridor of Block D ends in wide steps up to the door to the Highway, after the owner's video of 24 December. The video shows about ten steps, a landing and three more; ours is one straight flight, because one floor is 3.4 m high here. Length and landing are judged by eye (OPEN_QUESTIONS #83).",
+      "confidence": "estimated",
+      "from": "B1",
+      "run": 5.6,
+      "landing": 1.24
+    }
+  },
   "stairs": {
     "A": {
       "note": "Two-storey entrance hall of the block signed Block B, after the owner's video of 23 December: a straight flight of about 15 steps to a landing at the courtyard wall, a flight left and right, a gallery round the hall. Counted and judged by eye from the video, never measured (OPEN_QUESTIONS #61). Metres; distances run from the courtyard wall. The gallery leads to the upstairs offices the owner described; their order is a guess.",

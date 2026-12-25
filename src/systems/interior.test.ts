@@ -81,8 +81,10 @@ describe('generated interiors (all blocks)', () => {
     for (const layout of Object.values(layouts)) {
       // A big hall stair links the floors instead (grand-stair.test.ts).
       if (layout.grand) continue;
-      expect(layout.ramps.length).toBe(layout.floors.length - 1);
-      layout.ramps.forEach((r, i) => {
+      // The second stairs of a block come on top of these (exit-stairs.test.ts).
+      const ramps = layout.ramps.filter((r) => r !== layout.exit);
+      expect(ramps.length).toBe(layout.floors.length - 1);
+      ramps.forEach((r, i) => {
         expect(r.fromFloor).toBe(layout.floors[i]!.floorId);
         expect(r.toFloor).toBe(layout.floors[i + 1]!.floorId);
         const slope =
@@ -218,14 +220,16 @@ describe('generated interiors (all blocks)', () => {
     expect(room('D', '2', 'D-2-EXECUTIVE').rect.u0).toBeGreaterThanOrEqual(
       hall.u1,
     );
-    // depth: two corner rooms with a way between them, their doors on that way.
+    // depth: two corner rooms with a way between them; doorAt puts a door on the open hall.
     const old = room('D', 'G', 'D-G-OLDHALL'),
       office = room('D', 'G', 'D-G-EEOFFICE');
     const [way] = layouts.D!.floors.find((f) => f.floorId === 'G')!.ways!;
     expect(way!.v0).toBeCloseTo(old.rect.v1);
     expect(way!.v1).toBeCloseTo(office.rect.v0);
     expect(way!.v1 - way!.v0).toBeGreaterThan(2);
-    expect([old.doorFacing.v, office.doorFacing.v]).toEqual([1, -1]);
+    expect(office.doorFacing.v).toBe(-1);
+    expect(old.doorFacing).toEqual({ u: -1, v: 0 });
+    expect(old.door.u).toBeCloseTo(old.rect.u0);
     // Upstairs in C the teacher's office comes first on the left, then the Seminar Hall.
     const left = roomsOf('C', '2')
       .filter((r) => r.doorFacing.v === 1)
@@ -709,9 +713,13 @@ function route(
   const between = L.floors[ground]!.ways?.find(
     (w) => innerU > w.u0 && innerU < w.u1 && innerV > w.v0 && innerV < w.v1,
   );
-  if (between)
+  if (between) {
+    // Past the opening of the stairs that come up there.
+    const v = L.exit ? (L.exit.rect.v1 + between.v1) / 2 : innerV;
+    if (L.exit) pts.push([(L.exit.rect.u1 + between.u1) / 2, v]);
     // Out from between the two corner rooms first.
-    pts.push([innerU < L.hall.u0 ? between.u1 + 1 : between.u0 - 1, innerV]);
+    pts.push([innerU < L.hall.u0 ? between.u1 + 1 : between.u0 - 1, v]);
+  }
   const nearLanding: [number, number] = [s.u0 - 1, L.lane];
   const farLanding: [number, number] = [s.u1 + 1, L.lane];
   pts.push(nearLanding);
@@ -759,7 +767,7 @@ test('nobody walks or jumps through the rail beside the stairs', () => {
       side = Math.abs(shaft.v1 - interior.v1) < 0.01 ? -1 : 1,
       edge = side < 0 ? shaft.v0 : shaft.v1;
     const physics = campusPhysicsInput(campus, [layout], staticColliders);
-    for (const ramp of layout.ramps)
+    for (const ramp of layout.ramps.filter((r) => r !== layout.exit))
       for (const part of [0.1, 0.25, 0.35, 0.45, 0.6, 0.8])
         for (const jump of [false, true]) {
           const u = shaft.u0 + (shaft.u1 - shaft.u0) * part,

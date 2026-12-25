@@ -260,6 +260,14 @@ const stair = z.strictObject({
   /** Window styles over the landing and behind the gallery; sill and head count from there. */
   windows: z.strictObject({ landing: z.string(), gallery: z.string() }),
 });
+/** Second staircase, from the end of a corridor up to a door; see `ExitStairs` in src/systems/interior.ts. */
+const exitStairs = z.strictObject({
+  note: z.string(),
+  confidence: z.literal('estimated'),
+  from: z.string(),
+  run: z.number().min(3),
+  landing: z.number().min(1),
+});
 const schema = z.strictObject({
   note: z.string(),
   confidence: z.literal('placeholder'),
@@ -275,6 +283,7 @@ const schema = z.strictObject({
   pictures: z.record(z.string(), z.array(picture)).default({}),
   prints: z.record(z.string(), prints).default({}),
   stairs: z.record(z.string(), stair).default({}),
+  exitStairs: z.record(z.string(), exitStairs).default({}),
   floors: z.record(z.string(), floorStyle),
   walls: z.record(z.string(), wallStyle),
   lights: z.record(z.string(), lightStyle),

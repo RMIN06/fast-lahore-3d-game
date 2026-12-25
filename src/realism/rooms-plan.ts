@@ -510,6 +510,19 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
   floor.ways?.forEach((rect, i) =>
     add(`${floor.floorId}:way${i}`, 'corridor', rect, 'core', {}),
   );
+  // The second staircase comes up from the end of one corridor to the floor above it.
+  const { exit } = layout;
+  if (exit)
+    for (const c of cells) {
+      const { u0, u1, v0, v1 } = exit.rect,
+        [u, v] = [(u0 + u1) / 2, (v0 + v1) / 2];
+      if (u < c.rect.u0 || u > c.rect.u1 || v < c.rect.v0 || v > c.rect.v1)
+        continue;
+      // Between the faces of the walls below.
+      const hole = { u0, u1, v0: v0 + FACE, v1: v1 - FACE };
+      if (floor.floorId === exit.fromFloor) c.ceilingHoles.push(hole);
+      if (floor.floorId === exit.toFloor) c.floorHoles.push(hole);
+    }
   // Passages to other blocks: between the rooms, then between the two walls.
   for (const l of layout.links) {
     if (l.floorId !== floor.floorId) continue;
@@ -669,7 +682,7 @@ const PRINT_GAP = { way: 1.25, glass: 0.2 };
 export function picturesOn(
   buildingId: string,
   floorId: string,
-  cell: Pick<Cell, 'kind' | 'sides'>,
+  cell: Pick<Cell, 'kind' | 'sides' | 'ceilingHoles'>,
   name: SideName,
 ): WallPicture[] {
   const { from, to, open, openings } = cell.sides[name];
@@ -703,6 +716,9 @@ export function picturesOn(
         : PRINT_GAP.way;
     return [o.a - gap, o.b + gap];
   });
+  // Nothing hangs behind the steps that rise at the end of a corridor.
+  if (alongU(name))
+    for (const h of cell.ceilingHoles) blocked.push([h.u0 - 0.1, to]);
   const spots = freeSpans(from + 0.2, to - 0.2, blocked).flatMap(([a, b]) => {
     const n = Math.max(0, Math.floor((b - a - wide) / row.every) + 1),
       first = (a + b) / 2 - ((n - 1) * row.every) / 2;

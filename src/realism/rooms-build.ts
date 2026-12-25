@@ -1,7 +1,12 @@
 import * as THREE from 'three';
 import { LEAF } from './glass-doors';
-import { BOARD } from '../systems/interior';
-import type { FloorLayout, InteriorLayout, Rect } from '../systems/interior';
+import { BOARD, inRect } from '../systems/interior';
+import type {
+  FloorLayout,
+  InteriorLayout,
+  Ramp,
+  Rect,
+} from '../systems/interior';
 import { boxOf, barOf, finish, PATTERN, RoomMesh } from './rooms-mesh';
 import type { Finish, LightSource, V3, V4 } from './rooms-mesh';
 import { lightAt, lightGroups } from './rooms-light';
@@ -1935,8 +1940,9 @@ function linksOf(b: Builder): void {
 
 /** Closes the edge of every hole in the ceiling up to the floor above. */
 function holesOf(b: Builder): void {
-  const hall = b.cells.find((c) => c.kind === 'hall');
-  if (!hall?.ceilingHoles.length) return;
+  for (const c of b.cells) if (c.ceilingHoles.length) holesIn(b, c);
+}
+function holesIn(b: Builder, hall: Cell): void {
   const above = b.layout.floors[b.layout.floors.indexOf(b.floor) + 1]!;
   const light = b.lights.get(hall)!,
     wall = b.mesh('core', 'wall'),
@@ -2005,17 +2011,29 @@ function holesOf(b: Builder): void {
 }
 
 function stairsOf(b: Builder): void {
-  const ramp = b.layout.ramps.find((r) => r.fromFloor === b.floor.floorId);
-  if (!ramp) return;
-  const hall = b.cells.find((c) => c.kind === 'hall')!,
-    light = b.lights.get(hall)!;
+  const hall = b.cells.find((c) => c.kind === 'hall')!;
+  for (const ramp of b.layout.ramps)
+    if (ramp.fromFloor === b.floor.floorId)
+      flightOf(
+        b,
+        ramp,
+        ramp === b.layout.exit
+          ? b.cells.find((c) => c.kind === 'corridor' && c.ceilingHoles.length)!
+          : hall,
+      );
+}
+function flightOf(b: Builder, ramp: Ramp, cell: Cell): void {
+  const light = b.lights.get(cell)!,
+    /** Between two walls: no open side, a rail on both. */
+    walled = ramp === b.layout.exit;
   const m = b.mesh('core', 'trim'),
     wall = b.mesh('core', 'wall');
-  const { shaft, interior } = b.layout,
+  const { interior } = b.layout,
+    shaft = ramp.rect,
     high = Math.abs(shaft.v1 - interior.v1) < 0.01;
   // The stairs run from the wall face to the open side.
   const v0 = high ? shaft.v0 : shaft.v0 + FACE,
-    v1 = high ? shaft.v1 - FACE : shaft.v1;
+    v1 = high || walled ? shaft.v1 - FACE : shaft.v1;
   const openV = high ? v0 : v1,
     dir = high ? -1 : 1;
   const rise = ramp.y1 - ramp.y0,
@@ -2077,6 +2095,7 @@ function stairsOf(b: Builder): void {
       light,
       'y',
     );
+    if (walled) continue;
     // Side of the step down to the soffit, or to the ground under the first flight.
     const low0 = lowest ? ramp.y0 : Math.max(soffit(u0), ramp.y0 - 0.2),
       low1 = lowest ? ramp.y0 : Math.max(soffit(u1), ramp.y0 - 0.2);
@@ -2118,7 +2137,7 @@ function stairsOf(b: Builder): void {
         [1, 0, 0, 0],
       );
   }
-  if (lowest)
+  if (lowest && !walled)
     // The space under the first flight is walled up.
     wall.grid(
       [shaft.u1, ramp.y0, v0],
@@ -2135,6 +2154,26 @@ function stairsOf(b: Builder): void {
   const slope = rise / L,
     y = (u: number) => ramp.y0 + (u - shaft.u0) * slope;
   const inset = openV - dir * 0.05;
+  if (walled) {
+    const [a, z] = [shaft.u0 + 0.12, shaft.u1 - 0.12];
+    for (const [v, off] of [
+      [v0 + 0.07, -0.07],
+      [v1 - 0.07, 0.07],
+    ] as const)
+      if (b.steel)
+        steelWallRail(b, [a, y(a) + 0.9, v], [z, y(z) + 0.9, v], off, light);
+      else
+        barOf(
+          m,
+          [a, y(a) + 0.9, v],
+          [z, y(z) + 0.9, v],
+          0.05,
+          0.05,
+          b.wood,
+          light,
+        );
+    return;
+  }
   barOf(
     m,
     [shaft.u0, y(shaft.u0) - 0.02, openV + dir * 0.012],
@@ -2215,7 +2254,12 @@ function railingsOf(b: Builder): void {
       from[0] += (shaft.u1 - shaft.u0) * 0.3;
     if (byShaft && b.steel)
       steelRail(b, [from[0], w.y0, from[1]], [w.b[0], w.y0, w.b[1]], light);
-    else balustrade(b, from, w.b, w.y0, light);
+    else {
+      const at = b.cells.find((c) =>
+        inRect(c.rect, (w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2),
+      );
+      balustrade(b, from, w.b, w.y0, (at && b.lights.get(at)) ?? light);
+    }
   }
 }
 
