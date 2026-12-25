@@ -40,6 +40,9 @@ export const inviteLink = (code: string, address: string): string =>
 /** Friends are not asked what a player alone is asked. */
 const FRIENDS: Partial<Record<string, string>> = {
   'cricket match': 'Two overs and three wickets each',
+  'chess medium': 'Two teams, partners move in turns',
+  'carrom two': 'Two teams at one table',
+  'armwrestling medium': 'Team against team, pair by pair',
   'futsal 3v3': 'Only friends (2 x 2 minutes)',
   'futsal quick': 'Only friends, quick (2 x 45 seconds)',
   'futsal 5v5': '5 v 5, filled up with computer players',

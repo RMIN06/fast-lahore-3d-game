@@ -66,6 +66,26 @@ export const SHARED_GAMES: readonly SharedGame[] = [
       import('./basketball').then((m) => m.startBasketball),
     ),
   },
+  {
+    id: 'chess',
+    modes: ['medium'],
+    sides: 'two',
+    start: later('chess', () => import('./chess').then((m) => m.startChess)),
+  },
+  {
+    id: 'carrom',
+    modes: ['two'],
+    sides: 'two',
+    start: later('carrom', () => import('./carrom').then((m) => m.startCarrom)),
+  },
+  {
+    id: 'armwrestling',
+    modes: ['medium'],
+    sides: 'two',
+    start: later('armwrestling', () =>
+      import('./armwrestling').then((m) => m.startArmwrestling),
+    ),
+  },
   rally('badminton'),
   rally('tabletennis'),
   // The game for one, for everybody at the same time, with one table of scores.
