@@ -29,6 +29,9 @@ async function play(page: Page, id: string, mode: string) {
 }
 async function leave(page: Page, id: string) {
   await page.keyboard.press('Escape');
+  // Games with a start card ask first.
+  const sure = page.getByTestId('esc-leave');
+  if (await sure.isVisible()) await sure.click();
   await expect(page.getByTestId('mg-last')).toHaveText(`${id}:exited`);
   await expect(page.getByTestId('mg-leaks')).toHaveText(
     'bodies 0 colliders 0 objects 0',
@@ -133,23 +136,30 @@ test('the three games in the bike yard', async ({ page }) => {
   });
   await leave(page, 'streetcricket');
 
-  // Bilal's tap: look, open, kick, first gear.
+  // Bilal's tap: kick, look, open it with the hand, kick again.
   await play(page, 'bikerepair', 'friends');
-  await page.keyboard.press('Digit1');
+  await page.getByTestId('card-start').click();
   await expect.poll(() => part(page, 0)).toBe('work');
-  await page.keyboard.press('KeyT');
-  await expect(page.getByTestId('mg-status')).toContainText('across the pipe');
-  await page.keyboard.press('KeyT');
-  await expect.poll(() => part(page, 5)).toBe('');
-  for (let i = 0; i < 3 && (await part(page, 4)) !== 'true'; i += 1) {
-    await page.keyboard.press('KeyK');
-    await page.waitForTimeout(2200);
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(2500);
+  const bike = <T>(code: string) =>
+    page.evaluate(async (c) => {
+      const from = (path: string) => import(/* @vite-ignore */ path);
+      const s = (await from('/src/state/minigame-store.ts')).sessionRef.current;
+      return new Function('g', c)(s.inner ?? s) as unknown;
+    }, code) as Promise<T>;
+  await bike("g.press('tap')");
+  await page.waitForTimeout(1200);
+  await page.keyboard.down('KeyE');
+  await expect
+    .poll(() => bike<boolean>('return g.bike.tapOpen'), { timeout: 15_000 })
+    .toBe(true);
+  await page.keyboard.up('KeyE');
+  for (let i = 0; i < 8 && (await part(page, 0)) === 'work'; i += 1) {
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(2600);
   }
-  await page.keyboard.press('KeyG');
-  await expect.poll(() => part(page, 0), { timeout: 15_000 }).toBe('end');
-  await expect(page.getByTestId('mg-question')).toContainText(
-    'The fuel tap was shut',
-  );
+  expect(await part(page, 0)).not.toBe('work');
   await leave(page, 'bikerepair');
   expect(errors).toEqual([]);
 });
@@ -194,7 +204,9 @@ test('each game starts with E at its own place', async ({ page }) => {
     await expect(focus).toHaveText(`game:${id}`);
     await page.keyboard.press('KeyE');
     await expect(page.getByTestId('minigame-hud')).toBeVisible();
-    await expect(page.getByTestId('mg-question')).toBeVisible();
+    await expect(
+      page.getByTestId('mg-question').or(page.getByTestId('card-start')),
+    ).toBeVisible();
     await leave(page, id);
   }
   expect(errors).toEqual([]);

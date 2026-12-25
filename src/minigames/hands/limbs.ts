@@ -179,6 +179,8 @@ export class Tread {
   readonly knee = new Vector3(0, 0, -1);
 }
 
+/** How much longer an arm may get. */
+const STRETCH = 1.28;
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
 /** Keeps only what hangs on the arms and legs, in one small mesh. */
@@ -531,15 +533,19 @@ export class OwnLimbs {
       .addScaledVector(this.up, -shoulders.down * k)
       .addScaledVector(this.ahead, -shoulders.back);
     a.subVectors(arm.wrist, c);
-    if (a.length() > reach)
-      c.copy(arm.wrist).addScaledVector(a.normalize(), -reach);
+    // Too far: the arm grows by a fifth, which nobody sees; then the shoulder comes along.
+    const big = Math.min(STRETCH, Math.max(1, a.length() / reach));
+    hand.one.scale.setScalar(big);
+    hand.end.scale.setScalar(1 / big);
+    if (a.length() > reach * big)
+      c.copy(arm.wrist).addScaledVector(a.normalize(), -reach * big);
     if (goal.elbow && !arm.free) b.copy(goal.elbow);
     else
       b.copy(this.right)
         .multiplyScalar(out)
         .addScaledVector(this.up, -1)
         .addScaledVector(this.ahead, -0.25);
-    this.bend(hand, c, arm.wrist, b, q1, q2);
+    this.bend(hand, c, arm.wrist, b, q1, q2, big);
     // Half of the wrist's turning happens in the forearm, as in a real arm.
     q0.copy(q2).invert().multiply(arm.q);
     const { axis } = hand;
@@ -582,9 +588,11 @@ export class OwnLimbs {
     pole: Vector3,
     upper: Quaternion,
     lower: Quaternion,
+    big = 1,
   ) {
     a.subVectors(to, from);
-    const [la, lb] = l.long,
+    const la = l.long[0] * big,
+      lb = l.long[1] * big,
       far = Math.min(Math.max(a.length(), (la + lb) * 0.2), (la + lb) * 0.999);
     a.normalize();
     d.copy(pole).addScaledVector(a, -pole.dot(a));

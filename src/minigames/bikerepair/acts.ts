@@ -359,9 +359,9 @@ const bottle: Act = {
       'r',
       'bottle',
       'bottle',
-      [-0.006, 0.075, 0],
-      [0.12, 0.16, 1],
-      [1, 0, -0.1],
+      [0, 0.066, 0.004],
+      [0.97, 0, 0.24],
+      [0.24, 0, -0.97],
       'bottle',
       0.5,
     );
@@ -420,7 +420,8 @@ const cap: Act = {
 export function plugHand(f: Fixer) {
   const o = f.m.plug;
   n.set(0, -0.022, 0).applyQuaternion(o.quaternion).add(o.position);
-  f.hand('l', 'plug', 'pinch', n, [-0.62, 0.42, 0.66], [-0.55, -0.72, -0.1]);
+  // Its palm to you, so that you see what you hold.
+  f.hand('l', 'plug', 'pinch', n, [-0.72, 0.5, 0.42], [-0.35, 0.05, -0.93]);
 }
 
 const SPAN = new THREE.Quaternion().setFromUnitVectors(Y, V(0, 0, -1));
