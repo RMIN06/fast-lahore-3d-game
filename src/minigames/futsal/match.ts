@@ -283,6 +283,14 @@ export class FutsalMatch implements Session {
     ));
     this.pitch = new Pitch(stage);
     stage.watch('futsal');
+    stage.equip('futsal', () => {
+      const { score, clock, half } = this.match;
+      return {
+        left: String(score[0]),
+        right: String(score[1]),
+        line: `${half === 3 ? 'Extra time' : half === 2 ? '2nd half' : '1st half'}  ${clockText(clock)}`,
+      };
+    });
     this.half = this.pitch.half;
     this.field = {
       half: this.half,

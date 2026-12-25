@@ -208,6 +208,7 @@ export class StreetSession implements Session {
     const stage = (this.stage = new Stage(ctx, court, 6));
     stage.hidePlayer();
     stage.watch('streetcricket');
+    stage.equip('streetcricket');
     this.half = court.length / 2;
     this.wide = court.width / 2;
     this.stumps = this.half - BEHIND;

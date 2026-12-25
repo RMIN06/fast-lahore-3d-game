@@ -269,6 +269,16 @@ export class Cricket implements Session {
     this.screen = new Screen(this.ground);
     stage.hidePlayer();
     stage.watch('cricket');
+    stage.equip('cricket', () => {
+      const m = this.match;
+      if (!m) return { left: '0/0', line: 'Overs 0.0' };
+      const i = now(m),
+        aim = target(m);
+      return {
+        left: scoreOf(i),
+        line: `Overs ${overs(i.balls)}${aim === undefined ? '' : `   Target ${aim}`}`,
+      };
+    });
     const { half } = this.ground;
 
     // The still stumps of the campus, and the concrete block that stands for

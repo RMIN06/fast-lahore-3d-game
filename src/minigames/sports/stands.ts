@@ -3,6 +3,7 @@ import south from '../../../data/details/south.json';
 import sports from '../../../data/details/sports.json';
 import { hash } from '../../systems/npc';
 import type { Court } from './courts';
+import { planOf } from './equipment';
 import type { Place } from './watchers';
 
 // Where people can watch a sport: on the team benches art/south.py draws, on
@@ -16,6 +17,8 @@ interface Watch {
   stand?: { at: number[]; n: number; out?: number }[];
   /** Benches of seats.json up to this far from the middle of the court (m). */
   benches?: number;
+  /** Single places on benches of the room: where, which way, how high. */
+  sit?: { at: number[]; to: number[]; top: number }[];
   /** Share of the bench places that are taken. */
   full?: number;
 }
@@ -101,6 +104,40 @@ export function places(sport: Sport, court: Court): Place[] {
           });
     });
   group += 200;
+
+  // Chairs that are put up for the game, and the high one of the referee.
+  const { items = [] } = planOf(sport);
+  const north = Math.atan2(-u[0], -u[1]);
+  items.forEach(({ what, at, turn = 0 }, i) => {
+    const high = what === 'highchair';
+    if (!high && (what !== 'chair' || !taken(`chair:${i}`))) return;
+    const [a, b] = at as [number, number];
+    out.push({
+      x: center[0] + u[0] * a + v[0] * b,
+      z: center[1] + u[1] * a + v[1] * b,
+      y: y + (high ? 0.965 : 0),
+      yaw: north + (turn * Math.PI) / 180,
+      seat: high ? 0.475 : 0.445,
+      group: high ? 900 + i : 800,
+    });
+  });
+  watch.sit?.forEach(({ at, to, top }) => {
+    const [a, b] = at as [number, number];
+    const dir = [
+      u[0] * to[0]! + v[0] * to[1]!,
+      u[1] * to[0]! + v[1] * to[1]!,
+    ] as const;
+    const x = center[0] + u[0] * a + v[0] * b,
+      z = center[1] + u[1] * a + v[1] * b;
+    out.push({
+      x,
+      z,
+      y,
+      yaw: faces(x, z, x + dir[0], z + dir[1]),
+      seat: top,
+      group: 700,
+    });
+  });
 
   watch.stand?.forEach(({ at, n }, g) => {
     const [a, b] = at as [number, number];

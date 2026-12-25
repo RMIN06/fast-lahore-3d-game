@@ -86,8 +86,15 @@ export class Watchers {
     root: Object3D,
     readonly places: readonly Place[],
     seed: string,
-    /** The nearest few cast a shadow; it costs a second draw call each. */
-    shadows = 8,
+    {
+      shadows = 8,
+      body: all,
+    }: {
+      /** The first few cast a shadow; it costs a second draw call each. */
+      shadows?: number;
+      /** Only men or only women, where people stand close together. */
+      body?: Body;
+    } = {},
   ) {
     this.uncurtain = this.curtain();
     // Without a browser there is nobody to draw.
@@ -96,7 +103,7 @@ export class Watchers {
       const id = `watch:${seed}:${i}`;
       const habit = (hash(id) % 1000) / 1000;
       const body: Body =
-        hash(`${seed}:${place.group}`) % 5 < 2 ? 'female' : 'male';
+        all ?? (hash(`${seed}:${place.group}`) % 5 < 2 ? 'female' : 'male');
       const { body: shape, look } = npcLook({
         id,
         archetype: 'student',
