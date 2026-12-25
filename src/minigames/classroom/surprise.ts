@@ -10,6 +10,8 @@ import type { Athlete } from '../sports/athlete';
 import type { MiniGameContext, MiniGameResult, Session } from '../types';
 import { HAND } from './board';
 import type { Card, ClassroomHud } from './hud';
+import { ownDesk } from './own-desk';
+import { Projector } from './projector';
 import { Mind, newWatch, sight, starsFor, tickWatch } from './mind';
 import type { Step } from './mind';
 import { SIT_LISTEN, whisper } from './poses';
@@ -51,6 +53,8 @@ interface Mate {
 }
 
 const LEAN = 0.75;
+/** Above the heads of those in front (m). */
+const EYES = 1.34;
 const SHOW = 3;
 const SURE = [
   'Pakka: @',
@@ -67,6 +71,7 @@ export class SurpriseQuiz implements Session {
   private readonly stage: ClassStage;
   private readonly seat: Seat;
   private readonly teacher: TeacherActor;
+  private readonly slide: Projector;
   private readonly mind: Mind;
   readonly mates: Mate[] = [];
   private readonly watch = newWatch();
@@ -126,15 +131,26 @@ export class SurpriseQuiz implements Session {
         wrong: 0,
       });
     });
-    stage.fill(
-      fillSeats(
-        room,
+    stage.work = 'write';
+    const near3 = this.mates.map((m) => m.seat);
+    const others = fillSeats(
+      room,
+      undefined,
+      Math.min(24, room.seats.length - 5),
+      `quiz:${room.spaceId}`,
+      // The teacher's hands stay in sight.
+      [
         seat,
-        13,
-        `quiz:${room.spaceId}`,
-        this.mates.map((m) => m.seat),
-      ),
+        ...near3,
+        ...room.seats.filter(
+          (s) => s.row === 0 && Math.abs(s.x - seat.x) < 0.9,
+        ),
+      ],
     );
+    stage.fill(others);
+    stage.bring([...others, ...near3]);
+    ownDesk(stage, seat, { paper: true });
+    this.slide = new Projector(stage, 'SURPRISE QUIZ');
     this.teacher = new TeacherActor(stage, TEACHERS[1]!, ctx.random);
     this.teacher.board.fill(1);
     this.teacher.write(Infinity);
@@ -246,12 +262,14 @@ export class SurpriseQuiz implements Session {
     if (right) {
       this.correct += 1;
       this.streak += 1;
+      stage.react('crowd.sitApplaud', 4, 2, this.ctx.random);
       const won = quizPoints(this.left, secondsFor(this.index), this.streak);
       this.points += won;
       stage.talk.cheer(`Right! +${won}`);
       stage.sound('ui-confirm');
     } else {
       this.streak = 0;
+      stage.react('crowd.sitOhNo', 2, 2.4, this.ctx.random);
       stage.talk.cheer(option === undefined ? 'Too late!' : 'Wrong', false);
       stage.sound('ui-error');
     }
@@ -323,6 +341,14 @@ export class SurpriseQuiz implements Session {
       else if (this.phase === 'caught') m.body.look.copy(stage.attention);
       else m.body.look.set(m.seat.x, 0.72, m.seat.z - 0.6);
     }
+    if (this.phase !== 'intro' && this.phase !== 'end')
+      this.slide.show({
+        question: this.question,
+        index: this.index,
+        count: this.questions.length,
+        left: this.phase === 'ask' ? this.left / secondsFor(this.index) : 0,
+        picked: this.phase === 'shown' ? (this.picked ?? -1) : undefined,
+      });
     this.camera(dt);
     stage.update(dt);
   }
@@ -368,6 +394,7 @@ export class SurpriseQuiz implements Session {
       this.streak = 0;
       this.leaning = undefined;
       watch.suspicion = 0;
+      stage.glance(0.9, seat.x, 1.1, seat.z, 2.6);
       teacher.scold(seat.x, seat.z, 2.9, true);
       stage.sound('desk-slap');
       stage.talk.clear();
@@ -405,11 +432,11 @@ export class SurpriseQuiz implements Session {
     stage.film(
       dt,
       seat.x + this.lean * 0.2,
-      1.16 + back * 0.4 - Math.abs(this.lean) * 0.04,
+      EYES + back * 0.4 - Math.abs(this.lean) * 0.04,
       seat.z - 0.14 + back + Math.abs(this.lean) * 0.16,
       // The neighbour at one edge of the picture, the teacher at the other.
       stage.view.yaw + this.lean * 0.84,
-      -0.12 + stage.view.pitch + back,
+      -0.15 + stage.view.pitch + back,
       64,
       9,
     );
@@ -524,6 +551,7 @@ export class SurpriseQuiz implements Session {
               picked: phase === 'shown' ? this.picked : undefined,
               right: phase === 'shown' ? q.answer : undefined,
               note: phase === 'shown' ? q.explain : undefined,
+              slim: true,
             }
           : undefined,
       keys:

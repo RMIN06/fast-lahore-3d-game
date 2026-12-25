@@ -12,6 +12,8 @@ export const bookhunt: MiniGameDef = {
     const { books, seconds } = (
       ctx.data as { bookhunt: { books: number; seconds: number } }
     ).bookhunt;
-    return new BookHunt(ctx, books, seconds);
+    return new BookHunt(ctx, books, seconds, () =>
+      import('./library').then((m) => m.startLibrary),
+    );
   },
 };

@@ -19,5 +19,6 @@ export const quiz: MiniGameDef = {
           5,
           20,
           'answers',
+          () => import('../classroom/class-quiz').then((m) => m.startClassQuiz),
         ),
 };

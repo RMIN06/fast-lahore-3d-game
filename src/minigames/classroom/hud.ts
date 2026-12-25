@@ -42,6 +42,8 @@ export interface ClassroomHud {
         picked?: number | undefined;
         right?: number | undefined;
         note?: string | undefined;
+        /** Low and flat: the question also stands in the room. */
+        slim?: boolean | undefined;
       }
     | undefined;
   /** A short cheer or shout in the middle; `id` changes for a new one. */

@@ -25,6 +25,7 @@ import {
   playerStance,
   whisper,
 } from './poses';
+import { ownDesk } from './own-desk';
 import { fillSeats, neighbours, pickSeat } from './room';
 import type { Seat } from './room';
 import { ClassStage, clamp, ease, onStage } from './stage';
@@ -181,7 +182,11 @@ export class SneakGame implements Session {
     const taken = [this.warner, this.joker, this.teller].flatMap((f) =>
       f ? [f.seat] : [],
     );
-    stage.fill(fillSeats(room, seat, 14, room.spaceId, taken));
+    stage.work = 'write';
+    const others = fillSeats(room, seat, 22, room.spaceId, taken);
+    stage.fill(others);
+    stage.bring([...others, ...taken]);
+    ownDesk(stage, seat);
     this.enter(0);
   }
 
@@ -288,6 +293,7 @@ export class SneakGame implements Session {
     stage.talk.cheer('Caught!', false, 1.6);
     this.joker?.body.play(GIGGLE);
     stage.attention.set(seat.x, 1.1, seat.z);
+    stage.glance(0.9, seat.x, 1.1, seat.z, 3.4);
     this.go('caught');
   }
 

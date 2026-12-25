@@ -13,7 +13,7 @@ import type { MiniGameContext, MiniGameResult, Session } from '../types';
 import type { Card, ClassroomHud } from './hud';
 import { Mind, newWatch, sight, starsFor, tickWatch } from './mind';
 import type { Step } from './mind';
-import { binModel, crumple, paperMaterial } from './paper';
+import { binModel, crumple, oldPapers, paperMaterial, pileIn } from './paper';
 import { GIGGLE, SIT_BORED, throwStance } from './poses';
 import { fillSeats } from './room';
 import type { Seat } from './room';
@@ -180,7 +180,10 @@ export class PaperThrow implements Session {
     this.friend = stage.athlete('friend:Tipu', 'male', '#c77b3b', SIT_BORED);
     this.friend.place(this.friendSeat.x, 0, this.friendSeat.z, 0);
     const rest = crowd.filter((s) => s !== this.friendSeat).slice(0, 13);
+    stage.work = 'write';
     stage.fill(rest);
+    stage.bring([...rest, this.friendSeat]);
+    stage.frame.add(oldPapers(this.bin, this.paper, this.shapes));
     for (const s of [...rest, this.friendSeat])
       this.people.push({ x: s.x, z: s.z - 0.02, r: 0.19, h: 1.24, id: 'mate' });
     this.people.push(this.wall);
@@ -386,7 +389,21 @@ export class PaperThrow implements Session {
       stage.sound('paper-crumple', undefined, 0, 0, 0.5, 0.35);
   }
 
+  /** Heads go with the paper that is in the air. */
+  private follow() {
+    const { flying, stage } = this;
+    const f = flying[flying.length - 1];
+    if (!f || f.flight.over) return;
+    const { ball } = f.flight;
+    for (const m of stage.mates)
+      if (m.habit < 0.8) {
+        m.turn = 0.35 + m.habit * 0.5;
+        m.turnTo.set(ball.x, ball.y, ball.z);
+      }
+  }
+
   private papers(dt: number) {
+    this.follow();
     for (let i = 0; i < this.flying.length; i += 1) {
       const f = this.flying[i]!;
       if (!f.flight.over) f.flight.update(dt, (h) => this.touched(f, h));
@@ -403,9 +420,11 @@ export class PaperThrow implements Session {
     if (h.what === 'bin') {
       f.told = true;
       // It lies in the bin, with the others.
-      ball.x = this.bin.x + (this.ctx.random() - 0.5) * 0.14;
-      ball.z = this.bin.z + (this.ctx.random() - 0.5) * 0.14;
-      ball.y = 0.16 + (this.scored % 5) * 0.03;
+      const at = pileIn(this.bin, this.scored);
+      ball.x = at.x;
+      ball.z = at.z;
+      ball.y = at.y;
+      stage.react('crowd.sitCheer', touches === 0 ? 5 : 3, 2, this.ctx.random);
       this.scored += 1;
       this.streak += 1;
       this.bestStreak = Math.max(this.bestStreak, this.streak);
@@ -427,6 +446,8 @@ export class PaperThrow implements Session {
       if (f.told) return;
       f.told = true;
       this.streak = 0;
+      // Somebody always finds that funny.
+      stage.react('social.sitLaugh', 3, 2.6, this.ctx.random);
       if (this.ctx.random() < 0.5) this.say(SIGH);
       this.check();
       return;
@@ -501,6 +522,7 @@ export class PaperThrow implements Session {
     );
     stage.talk.cheer('Caught! −2 sheets', false, 1.6);
     stage.attention.set(seat.x, 1.1, seat.z);
+    stage.glance(0.9, seat.x, 1.1, seat.z, 3);
     this.go('caught');
   }
 

@@ -148,7 +148,9 @@ export class TeacherActor {
     const aisle = aisles.length
       ? aisles.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a))
       : 0;
-    const front = desk && aisle < -1 ? 2.3 : 2.05;
+    const home = this.board.mesh.position.z + REACH;
+    // In a lab the first desks stand close to the board.
+    const front = this.room.pc ? home : desk && aisle < -1 ? 2.3 : 2.05;
     const end = Math.min(depth - 0.6, z + 1.5);
     this.route = [
       [clamp(this.x, -0.4, 1.6), front],
@@ -156,7 +158,7 @@ export class TeacherActor {
       [aisle, end],
       [aisle, front + 0.1],
       [clamp(this.standAt(), -0.4, 1.6), front],
-      [this.standAt(), this.board.mesh.position.z + REACH],
+      [this.standAt(), home],
     ];
     this.leg = 0;
     this.pauseLeft = 0;

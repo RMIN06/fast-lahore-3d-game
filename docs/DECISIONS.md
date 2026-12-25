@@ -546,6 +546,16 @@
 - **Keepers of the shops** have their person, cloth and, where needed, their place in `data/details/keepers.json`; the other people still get their look by chance.
 - **`within` of a game's spot** (`data/minigames.json`) limits only the line "E Play": the phone and "take me there" still know the whole room.
 
+## M18 classroom games: a living class — 2026-12-25
+
+- **Rules first, room second.** "Five questions", the lab puzzle and the book hunt keep their rules, ids and keys in `rounds.ts` / `rounds-game.ts` and are on the screen at once. The room (`classroom/class-quiz.ts`, `classroom/lab-class.ts`, `bookhunt/library.ts`) is a view that is fetched when the game starts and only reads the rules. If it cannot be fetched, the game still works.
+- **After the last answer the room stays 2.6 to 2.8 s**, so that the reaction is seen. The answer itself counts at once, as before.
+- **The class works.** `ClassStage` has `work` (`write` or `type`), `play`, `react` and `glance`; the acts are those of the packs `study`, `social` and `crowd`. Two who whisper are always two men or two women. The seated camera is at 1.34 to 1.36 m, so that a full class does not hide the board.
+- **Things on desks are one mesh** for the whole room (`clutter.ts`), own shapes. Only people whose model surely wears no backpack get a bag beside the chair.
+- **The question stands in the room:** in handwriting on the board, with its answers on the projector screen; code stands on the player's own monitor. The panel is a flat strip with the answer buttons.
+- **The clock on the back wall** shows the time of the game while a class game runs (`clock.ts`). The clock of the furniture itself still stands.
+- **Library:** the letters of the shelves and the call numbers belong to the game and are not the real ones of the campus library. The large signs on the shelves are there only during the hunt. In the story of the exam week the hunt has no such room yet.
+- **Difficulty is unchanged** in "Don't get caught", "Paper throw" and "Presentation day": in the paper throw nobody was added who could stop a paper, and the three parts of the audience are measured from the same chairs as before.
 ## M18 people and things round the small games — 2026-12-25
 
 - **Every sport has people who watch** (`src/minigames/sports/watchers.ts`). Their eyes follow the ball, most of them are for the player, and they clap, cheer or hold their heads after a point. They are there only while a game runs; the people of the campus are not drawn in the same places meanwhile.
