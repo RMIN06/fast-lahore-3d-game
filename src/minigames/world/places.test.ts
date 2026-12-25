@@ -11,6 +11,7 @@ import { loadCampus } from '../../world/campus-loader';
 import { loadedCampus } from '../../world/campus';
 import { groundTypeAt, PLANTED } from '../../world/ground-map';
 import type { GroundMap } from '../../world/ground-map';
+import { outdoorBaseAt } from '../../world/interiors';
 import { createNpcSim } from '../../world/npc-world';
 import type { Vec3 } from '../types';
 import { placeAt, worldGames } from './data';
@@ -48,7 +49,11 @@ describe('photo hunt', () => {
     const wrong: string[] = [];
     for (const s of spots) {
       const g = ground(query, s.at, 0.6);
-      if (!g || apart(g, s.at) > 0.4 || Math.abs(g[1]) > 0.4)
+      if (
+        !g ||
+        apart(g, s.at) > 0.4 ||
+        Math.abs(g[1] - outdoorBaseAt(g[0], g[2])) > 0.4
+      )
         wrong.push(`${s.id}: nobody can stand at ${s.at} (${g})`);
       else if (!walk(query, gate, g)) wrong.push(`${s.id}: no way there`);
       if (inHoly(s.at)) wrong.push(`${s.id}: place of prayer`);
@@ -114,7 +119,10 @@ describe('campus after dark', () => {
       const want = placeAt(campus, b.at);
       const at = ground(query, want, 5)!;
       expect(at, b.at.ref).toBeDefined();
-      expect(Math.abs(at[1]), b.at.ref).toBeLessThan(0.4);
+      expect(
+        Math.abs(at[1] - outdoorBaseAt(at[0], at[2])),
+        b.at.ref,
+      ).toBeLessThan(0.4);
       expect(inHoly(at)).toBe(false);
       const way = walk(query, here, at);
       expect(way, b.at.ref).toBeDefined();

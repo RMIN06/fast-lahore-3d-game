@@ -2,6 +2,7 @@ import { z } from 'zod';
 import json from '../../../../data/details/photo-hunt.json';
 import type { Campus } from '../../../types/campus';
 import { place, placeAt } from '../data';
+import { outdoorBaseAt } from '../../../world/interiors';
 import type { Vec3 } from '../../types';
 
 // data/details/photo-hunt.json: where the pictures of the photo hunt were taken
@@ -19,7 +20,7 @@ export const photoHuntSchema = z.strictObject({
         id: z.string().regex(/^[a-z0-9-]+$/),
         title: z.string(),
         stand: place,
-        /** Looks at this place, at this height (m). */
+        /** Looks at this place, at this height over the ground there (m). */
         look: place,
         height: z.number(),
         zoom: z.number().min(1).max(3),
@@ -43,6 +44,8 @@ export function spotsOf(campus: Campus): Spot[] {
   return photoHunt.spots.map((s) => {
     const at = placeAt(campus, s.stand),
       look = placeAt(campus, s.look);
+    at[1] = outdoorBaseAt(at[0], at[2]);
+    look[1] = outdoorBaseAt(look[0], look[2]) + s.height;
     const dx = look[0] - at[0],
       dz = look[2] - at[2];
     return {
@@ -50,7 +53,7 @@ export function spotsOf(campus: Campus): Spot[] {
       title: s.title,
       at,
       yaw: Math.atan2(-dx, -dz),
-      pitch: Math.atan2(s.height - EYE, Math.hypot(dx, dz)),
+      pitch: Math.atan2(look[1] - at[1] - EYE, Math.hypot(dx, dz)),
       zoom: s.zoom,
     };
   });
