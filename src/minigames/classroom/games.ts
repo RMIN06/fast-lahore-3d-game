@@ -1,4 +1,6 @@
+import { lazyGame as wholeGame } from '../lazy';
 import { lazyGame } from './lazy';
+import type { MiniGameDef } from '../types';
 
 // The classroom games for the list of mini-games. Their code comes with the
 // first start (lazy.ts).
@@ -73,20 +75,42 @@ export const surprise = lazyGame(
   () => import('./surprise').then((m) => m.startSurprise),
 );
 
-export const attendance = lazyGame(
-  'attendance',
-  'Attendance rush',
-  [
+export const attendance: MiniGameDef = wholeGame({
+  id: 'attendance',
+  title: 'Attendance rush',
+  modes: [
     { id: 'arrows', label: 'With arrows' },
     { id: 'memory', label: 'Without arrows' },
   ],
-  () => import('./attendance').then((m) => m.startAttendance),
-  { walks: true },
-);
+  about: 'Your class is reading the register, and you are not there.',
+  card: (mode) => ({
+    goal: `Your class is somewhere else and the register is being read. ${
+      mode === 'memory' ? 'Find the room without arrows' : 'Follow the arrows'
+    } and be there before your name.`,
+    keys: [
+      ['W + Shift', 'run (the mouse steers)'],
+      ['A D', 'dodge people, keep your balance'],
+      ['E', '"Side please!"'],
+      ['Space', 'slide through the door, say "Present!"'],
+    ],
+  }),
+  load: () =>
+    import('./attendance').then((m) => ({ ...attendance, ...m.game })),
+});
 
-export const presentation = lazyGame(
-  'presentation',
-  'Presentation day',
-  [{ id: 'talk', label: 'My turn' }],
-  () => import('./presentation').then((m) => m.startPresentation),
-);
+export const presentation: MiniGameDef = wholeGame({
+  id: 'presentation',
+  title: 'Presentation day',
+  modes: [{ id: 'talk', label: 'My turn' }],
+  about: 'Your turn at the front. Say what fits the slide.',
+  card: {
+    goal: 'Your turn at the front. Say the sentence that fits each of the five slides, and the class will stand up for you.',
+    keys: [
+      ['W', 'hold: walk to the front'],
+      ['1 2 3', 'say a sentence'],
+      ['Space', 'hold: breathe, when you cannot read'],
+    ],
+  },
+  load: () =>
+    import('./presentation').then((m) => ({ ...presentation, ...m.game })),
+});

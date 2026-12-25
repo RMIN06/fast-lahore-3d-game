@@ -1,0 +1,224 @@
+import type { NavMeshQuery } from 'recast-navigation';
+import type { Vec3 } from '../types';
+import { pointAlong, wayLength } from '../world/routes';
+
+// What stands and walks in the way of somebody who is late: planned along the
+// real way on the walking map, with a free gap beside everybody. Pure logic,
+// tested on the real campus.
+
+/** Shoulder room somebody needs who runs past (m). */
+export const GAP = 0.95;
+/** Nothing stands in the way before and after these (m). */
+export const CLEAR_START = 13,
+  CLEAR_END = 12;
+const LOOK = 3;
+
+export interface Free {
+  /** Metres to the wall at the left and at the right of the way. */
+  left: number;
+  right: number;
+}
+export interface Walker {
+  /** Metres along the way, and beside it (right is positive). */
+  at: number;
+  lat: number;
+  /** Along the way (m/s); negative comes towards the player. */
+  speed: number;
+}
+export type Mark =
+  | {
+      kind: 'crowd';
+      at: number;
+      who: 'pair' | 'stream' | 'group' | 'reader';
+      people: Walker[];
+    }
+  | { kind: 'wet'; at: number; long: number; lat: number; wide: number };
+
+export interface Course {
+  path: Vec3[];
+  length: number;
+  marks: Mark[];
+}
+
+const xyz = (x: number, y: number, z: number) => ({ x, y, z });
+/** Room to both sides of a point of the way; 1.6 m without a walking map. */
+export function freeAt(
+  query: NavMeshQuery | undefined,
+  at: readonly number[],
+  yaw: number,
+): Free {
+  if (!query) return { left: 1.6, right: 1.6 };
+  const [x, y, z] = at as Vec3;
+  const near = query.findNearestPoly(xyz(x, y, z), {
+    halfExtents: { x: 0.5, y: 1, z: 0.5 },
+  });
+  if (!near.success || !near.nearestRef) return { left: 0, right: 0 };
+  // To the right of somebody who looks along the way.
+  const rx = Math.cos(yaw),
+    rz = -Math.sin(yaw);
+  const side = (s: number) => {
+    const hit = query.raycast(
+      near.nearestRef,
+      near.nearestPoint,
+      xyz(x + rx * LOOK * s, y, z + rz * LOOK * s),
+    );
+    return hit.success ? Math.min(1, hit.t) * LOOK : 0;
+  };
+  return { left: side(-1), right: side(1) };
+}
+
+const turnBetween = (a: number, b: number) =>
+  Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
+/** Flat and straight from a little before `at` to `long` metres behind it. */
+export function plainAt(path: readonly Vec3[], at: number, long: number) {
+  const first = pointAlong(path, at);
+  for (let d = -1.5; d <= long + 1; d += 0.5) {
+    const p = pointAlong(path, at + d);
+    if (
+      turnBetween(p.yaw, first.yaw) > 0.2 ||
+      Math.abs(p.at[1] - first.at[1]) > 0.06 + Math.abs(d) * 0.045
+    )
+      return false;
+  }
+  return true;
+}
+
+export const WET_LONG = 3;
+/** Metres one slides on behind the water. */
+export const RUN_OUT = 3;
+/** Nobody of the crowd walks farther than this from their place (m). */
+export const ROAM = 6;
+const WHO = ['stream', 'pair', 'reader', 'group'] as const;
+
+export function planCourse(
+  path: Vec3[],
+  query: NavMeshQuery | undefined,
+  random: () => number,
+  /** Floors that can be mopped: indoors. */
+  indoors: (at: Vec3) => boolean = () => true,
+): Course {
+  const length = wayLength(path);
+  const marks: Mark[] = [];
+  const end = length - CLEAR_END;
+  let last = -Infinity,
+    n = Math.floor(random() * WHO.length),
+    wet = 0;
+  // Water first: there are few places for it.
+  for (let at = CLEAR_START + 5; at < end - WET_LONG && wet < 2; at += 1) {
+    if (at < last + 34 || !plainAt(path, at, WET_LONG + RUN_OUT)) continue;
+    const p = pointAlong(path, at + WET_LONG / 2);
+    if (!indoors(p.at)) continue;
+    const { left, right } = freeAt(query, p.at, p.yaw);
+    const wide = left + right;
+    if (wide < 1.3) continue;
+    marks.push({
+      kind: 'wet',
+      at,
+      long: WET_LONG,
+      lat: (right - left) / 2,
+      wide: Math.min(3.6, wide + 0.5),
+    });
+    last = at;
+    wet += 1;
+  }
+  for (let at = CLEAR_START; at < end; at += 1) {
+    if (
+      marks.some((m) =>
+        m.kind === 'wet'
+          ? at > m.at - 9 && at < m.at + m.long + 8
+          : Math.abs(m.at - at) < 10,
+      ) ||
+      !plainAt(path, at, 1.5)
+    )
+      continue;
+    const p = pointAlong(path, at);
+    const free = freeAt(query, p.at, p.yaw);
+    // They only walk where it is straight and flat, and as wide as here.
+    const roam =
+      plainAt(path, at - ROAM, ROAM * 2) &&
+      [-ROAM, -ROAM / 2, ROAM / 2, ROAM].every((d) => {
+        const q = pointAlong(path, at + d);
+        const f = freeAt(query, q.at, q.yaw);
+        return f.left > free.left - 0.25 && f.right > free.right - 0.25;
+      });
+    const people = crowdOf(WHO[n % WHO.length]!, at, free, random, roam);
+    if (!people) continue;
+    marks.push({ kind: 'crowd', at, who: WHO[n % WHO.length]!, people });
+    n += 1;
+    at += 3 + random() * 4;
+  }
+  marks.sort((a, b) => a.at - b.at);
+  return { path, length, marks };
+}
+
+/** People with a gap beside them, or nothing when it is too narrow. */
+function crowdOf(
+  who: (typeof WHO)[number],
+  at: number,
+  { left, right }: Free,
+  random: () => number,
+  roam: boolean,
+): Walker[] | undefined {
+  const wide = left + right;
+  // Bodies stand 0.3 m from the walls at least.
+  const from = -left + 0.3,
+    to = right - 0.3;
+  const count = who === 'reader' ? 1 : who === 'group' ? 3 : 2;
+  const need = who === 'reader' || who === 'group' ? 0.35 : 0.95;
+  if (wide < need + GAP + 0.6) return undefined;
+  // They keep to one side; the gap is at the other one.
+  const atRight = who === 'group' ? right > left : random() < 0.5;
+  const edge = atRight ? to : from,
+    into = atRight ? -1 : 1;
+  const inner = Math.min(0.5, Math.max(0, wide - need - GAP - 0.6));
+  return Array.from({ length: count }, (_, i): Walker => {
+    const lat =
+      who === 'group'
+        ? edge + into * (i === 1 ? 0.35 : 0)
+        : edge + into * (inner * random() + i * 0.62);
+    return {
+      at: at + (who === 'group' ? (i - 1) * 0.75 : i * (random() * 0.5)),
+      lat,
+      speed: !roam
+        ? 0
+        : who === 'stream'
+          ? -1.25 - random() * 0.2
+          : who === 'pair'
+            ? 0.75
+            : who === 'reader'
+              ? -0.55
+              : 0,
+    };
+  });
+}
+
+/** The widest gap beside people at one place of the way (m). */
+export function gapAt(free: Free, people: readonly Walker[]): number {
+  const edges = [
+    -free.left - 0.3,
+    ...people.map((p) => p.lat).sort((a, b) => a - b),
+    free.right + 0.3,
+  ];
+  let best = 0;
+  for (let i = 1; i < edges.length; i += 1)
+    best = Math.max(best, edges[i]! - edges[i - 1]! - 0.6);
+  return best;
+}
+
+/** A point beside the way. */
+export function beside(
+  path: readonly Vec3[],
+  at: number,
+  lat: number,
+): { at: Vec3; yaw: number } {
+  const p = pointAlong(path, at);
+  return {
+    at: [
+      p.at[0] + Math.cos(p.yaw) * lat,
+      p.at[1],
+      p.at[2] - Math.sin(p.yaw) * lat,
+    ],
+    yaw: p.yaw,
+  };
+}
