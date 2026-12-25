@@ -127,11 +127,13 @@ class FakeSocket {
   bufferedAmount = 0;
   sent: string[] = [];
   onopen?: () => void;
-  onclose?: () => void;
+  onclose?: (e: { reason: string }) => void;
   onmessage?: (e: { data: unknown }) => void;
   constructor(readonly url: string) {
     FakeSocket.all.push(this);
-    setTimeout(() => (FakeSocket.works ? this.onopen?.() : this.onclose?.()));
+    setTimeout(() =>
+      FakeSocket.works ? this.onopen?.() : this.onclose?.({ reason: '' }),
+    );
   }
   send = (text: string) => this.sent.push(text);
   close = () => undefined;
@@ -189,7 +191,7 @@ describe('the line', () => {
     expect(line.send({ t: 'say', phrase: 'yes' })).toBe(false);
     hear(welcome);
     expect(line.send({ t: 'say', phrase: 'yes' })).toBe(true);
-    last().onclose!();
+    last().onclose!({ reason: '' });
     expect(ears.lost).toHaveBeenCalledOnce();
     expect(line.send({ t: 'say', phrase: 'yes' })).toBe(false);
     vi.advanceTimersByTime(600);
@@ -206,7 +208,7 @@ describe('the line', () => {
     vi.advanceTimersByTime(1);
     hear(welcome);
     FakeSocket.works = false;
-    last().onclose!();
+    last().onclose!({ reason: '' });
     vi.advanceTimersByTime(AWAY_MS - 1000);
     expect(ears.ended).not.toHaveBeenCalled();
     vi.advanceTimersByTime(10_000);
@@ -220,6 +222,18 @@ describe('the line', () => {
     vi.advanceTimersByTime(1);
     expect(ears.ended).toHaveBeenCalledWith(
       'The rooms cannot be reached. Try again later.',
+    );
+  });
+  it('does not fight with a second tab for the place', () => {
+    const { ears } = start();
+    vi.advanceTimersByTime(1);
+    hear(welcome);
+    last().onclose!({ reason: 'replaced' });
+    vi.advanceTimersByTime(60_000);
+    expect(FakeSocket.all).toHaveLength(1);
+    expect(ears.lost).not.toHaveBeenCalled();
+    expect(ears.ended).toHaveBeenCalledWith(
+      'This room is open in another tab.',
     );
   });
   it('a refusal ends it, nonsense does not', () => {

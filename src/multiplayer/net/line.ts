@@ -16,6 +16,7 @@ export interface LineEars {
 }
 
 const NO_ANSWER = 'The rooms cannot be reached. Try again later.';
+const TWICE = 'This room is open in another tab.';
 const GONE = 'The connection was lost for too long.';
 /** A server that is there answers sooner. */
 const ANSWER_MS = 10_000;
@@ -84,7 +85,11 @@ export class RoomLine {
     socket.onmessage = (e: MessageEvent<unknown>) => {
       if (socket === this.socket) this.hear(e.data);
     };
-    socket.onclose = () => this.failed(socket);
+    socket.onclose = (e) => {
+      // Coming back would throw the other tab out, and so on without end.
+      if (socket === this.socket && e.reason === 'replaced') this.end(TWICE);
+      else this.failed(socket);
+    };
   }
 
   private hear(data: unknown) {
