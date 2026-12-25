@@ -339,7 +339,7 @@ test('two games in one room, a way back after a loss, and no server', async ({
   const offerOf = () => b.evaluate(() => window.__room!.store.getState().offer);
   await inGame(true);
   await a.evaluate(() =>
-    window.__room!.store.getState().offerGame('cricket', 'batting', 'two'),
+    window.__room!.store.getState().offerGame('cricket', 'match', 'two'),
   );
   await expect(b.getByTestId('friends-offer')).toBeVisible({ timeout: 30_000 });
   await b.keyboard.press('n');
