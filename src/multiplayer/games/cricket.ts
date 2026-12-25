@@ -64,6 +64,8 @@ const COMPUTER_THINKS = 1.2;
 const READY = 8;
 /** The chief gives the bowler this much more, for the line. */
 const GRACE = 4;
+/** He may still watch the last ball and the break: so long for his word that he can begin. */
+const WATCHING = 15;
 /** No word of the batter in the middle of a ball: the chief plays it on. */
 const STALL = 5;
 /** The run-up is over and no ball has come. */
@@ -97,6 +99,8 @@ const input = z.discriminatedUnion('do', [
 export const cricketEvent = z.discriminatedUnion('k', [
   /** From the batter: he stands at the crease. */
   z.strictObject({ k: z.literal('set'), b: ball }),
+  /** From the bowler: the ball is up on his screen, his time runs. */
+  z.strictObject({ k: z.literal('up'), b: ball }),
   /** From the bowler: he runs in, or has stopped. */
   z.strictObject({ k: z.literal('run'), b: ball, on: z.boolean(), field }),
   /** From the bowler: the ball has left the hand. */
@@ -186,6 +190,8 @@ export class SharedCricket extends Cricket {
   private came = 0;
   /** The batter is at the crease for this ball. */
   private set = -1;
+  /** The bowler can begin with this ball. */
+  private up = -1;
   private readonly runs = new Map<number, FieldName>();
   private readonly deliveries = new Map<number, Bowl>();
   private readonly words = new Map<number, Told>();
@@ -327,11 +333,15 @@ export class SharedCricket extends Cricket {
       return;
     }
     if (!roles || e.b !== next) return;
-    const bowls = e.k === 'run' || e.k === 'bowl';
+    const bowls = e.k === 'up' || e.k === 'run' || e.k === 'bowl';
     if (!trusted && !his(bowls ? roles.bowler : roles.batter)) return;
     switch (e.k) {
       case 'set':
         this.set = e.b;
+        break;
+      case 'up':
+        this.up = e.b;
+        if (this.at === e.b) this.since = this.time;
         break;
       case 'run':
         if (e.on) this.runs.set(e.b, e.field);
@@ -470,6 +480,10 @@ export class SharedCricket extends Cricket {
     }
     const mine = this.youBowl && !this.deliveries.has(at);
     if (mine) {
+      if (this.since < time && this.up !== at) {
+        this.up = at;
+        this.send({ k: 'up', b: at });
+      }
       super.ready();
       if (this.isReady) {
         if (time - this.since > AIMING) this.robotBowls();
@@ -489,7 +503,9 @@ export class SharedCricket extends Cricket {
     } else if (
       this.isChief &&
       time - this.since >
-        (this.plays(bowler) && !roles.helped ? AIMING + GRACE : COMPUTER_THINKS)
+        (this.plays(bowler) && !roles.helped
+          ? AIMING + GRACE + (this.up === at ? 0 : WATCHING)
+          : COMPUTER_THINKS)
     )
       this.robotBowls();
   }

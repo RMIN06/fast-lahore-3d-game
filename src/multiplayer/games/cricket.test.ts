@@ -315,6 +315,26 @@ describe('cricket together', () => {
     }
   }, 120_000);
 
+  test('the bowler has all the time that his screen promises', () => {
+    // He bowls first in one match and after the break in the other.
+    for (const seed of [6, 1]) {
+      const r = room(2, { seed });
+      const [chief, bowler] = r.list as [Friend, Friend];
+      // One clicks everything away; the other one watches and does nothing.
+      chief.game['skips'] = () => !isOver(chief.game.log);
+      bowler.idle = true;
+      const left = new Map<number, number>();
+      r.run(900, (f) => {
+        const s = /your ball: (\d+) s/.exec(f.game.hud().status);
+        if (f === bowler && s) left.set(f.game.at, Number(s[1]));
+      });
+      same(r);
+      expect(left.size).toBeGreaterThan(0);
+      expect(Math.max(...left.values())).toBeLessThan(2);
+      r.dispose();
+    }
+  }, 120_000);
+
   test('a lost line: he comes back into the same match', () => {
     const r = room(3);
     r.run(12);
