@@ -45,7 +45,7 @@ export interface RoomState {
   answer: (yes: boolean) => void;
   /** Out of the game, still in the room. */
   quitMatch: () => void;
-  /** Host only: over for everybody. */
+  /** Host or leader: over for everybody. */
   endMatch: () => void;
 }
 
