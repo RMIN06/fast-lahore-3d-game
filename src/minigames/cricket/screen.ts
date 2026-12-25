@@ -1,9 +1,9 @@
 import type { Ground, Play } from './play';
 import './screen.css';
 
-// The match on the screen: the board of the ground with its number plates at the
-// lower left and what the commentators say on top of it, the keys and the bar in
-// the middle, the field at the lower right. Written
+// The match on the screen, the way television shows cricket: one strip along the
+// lower edge with score, batters, over and what is needed; the commentators, the
+// bar and the field from above stand on it. Written
 // straight to the page, because a bar that has to be hit cannot wait for the
 // slower HUD. In unit tests there is no page and nothing happens.
 
@@ -29,8 +29,12 @@ export interface Score {
   /** "Need 7", "from 5 balls". */
   need: readonly [big: string, small: string];
   marks: readonly string[];
-  /** Who bats. */
-  line: string;
+  /** The two who bat, the striker first. */
+  pair: readonly (readonly [name: string, runs: string, balls: string])[];
+  /** Who bowls this over. */
+  bowler: string;
+  /** The other side bats: their colour. */
+  theirs: boolean;
 }
 export interface Key {
   /** `left` and `right` are drawn as the buttons of a mouse. */
@@ -44,6 +48,16 @@ const MOUSE = (side: 'left' | 'right') =>
   `<svg viewBox="0 0 18 24" width="18" height="24" aria-hidden="true"><path d="${side === 'left' ? 'M9 1.5A7.5 7.5 0 0 0 1.5 9v1.5H9z' : 'M9 1.5A7.5 7.5 0 0 1 16.5 9v1.5H9z'}" class="is-pressed"/><rect x="1.5" y="1.5" width="15" height="21" rx="7.5"/><path d="M9 1.5v9M1.5 10.5h15"/></svg>`;
 
 const SIZE = 380;
+
+/** Comes in from somewhere else; not for people who want no movement. */
+const jump = (e: HTMLElement, from: string, ms = 260) => {
+  if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+    return;
+  e.animate?.([{ transform: from, opacity: 0 }, {}], {
+    duration: ms,
+    easing: 'cubic-bezier(0.2, 0.9, 0.25, 1)',
+  });
+};
 
 export class Screen {
   private readonly root: HTMLElement | undefined;
@@ -75,21 +89,21 @@ export class Screen {
       this.parts.set(name, e);
       return e;
     };
-    const corner = add('corner', 'div', 'cricket-corner', root);
-    const talk = add('talk', 'p', 'cricket-talk', corner);
+    const talk = add('talk', 'p', 'cricket-talk', root);
     add('talk-who', 'b', '', talk);
     add('talk-text', 'span', '', talk);
-    const board = add('board', 'div', 'cricket-board', corner);
+    const board = add('board', 'div', 'cricket-board', root);
+    add('score', 'strong', '', board);
     const title = add('title', 'div', 'cricket-title', board);
     add('team', 'b', '', title);
     add('overs', 'span', '', title);
-    const row = add('row', 'div', 'cricket-row', board);
-    add('plates', 'div', 'cricket-plates', row);
-    const need = add('need', 'div', 'cricket-need', row);
+    add('pair', 'div', 'cricket-pair', board);
+    const over = add('bowls', 'div', 'cricket-over', board);
+    add('bowler', 'span', '', over);
+    add('over', 'div', '', over);
+    const need = add('need', 'div', 'cricket-need', board);
     add('need-big', 'b', '', need);
     add('need-small', 'span', '', need);
-    add('over', 'div', 'cricket-over', board);
-    add('line', 'small', '', board);
     const big = add('big', 'div', 'cricket-big', root);
     add('big-word', 'strong', '', big);
     add('big-sub', 'span', '', big);
@@ -100,7 +114,7 @@ export class Screen {
     const bar = add('bar', 'div', 'cricket-bar', low);
     for (const n of ['fair', 'green', 'over', 'needle'])
       add(`bar-${n}`, 'i', `is-${n}`, bar);
-    for (const n of ['Early', 'Perfect', 'Late'])
+    for (const n of ['Early', 'Late'])
       add(`bar-${n}`, 'b', `is-${n.toLowerCase()}`, bar).textContent = n;
     add('balls', 'div', 'cricket-balls', low);
     const plan = add('plan', 'canvas', 'cricket-plan', root);
@@ -150,8 +164,27 @@ export class Screen {
     this.write('overs', `Over ${s.over}`);
     this.write('need-big', s.need[0]);
     this.write('need-small', s.need[1]);
-    this.write('line', s.line);
-    this.plates(s.runs, s.wickets);
+    this.write('bowler', s.bowler);
+    this.kind('board', 'cricket-board', s.theirs ? 'is-theirs' : '');
+    const score = `${s.runs}/${s.wickets}`;
+    if (this.is('score', score)) {
+      const e = this.parts.get('score')!;
+      e.textContent = score;
+      jump(e, 'translateY(-0.5em)');
+    }
+    if (this.is('pair', s.pair.join('|')))
+      this.parts.get('pair')!.replaceChildren(
+        ...s.pair.map(([name, runs, balls], i) => {
+          const e = document.createElement('span');
+          const b = document.createElement('b');
+          b.textContent = runs;
+          const small = document.createElement('small');
+          small.textContent = `(${balls})`;
+          e.append(`${name} `, b, ' ', small);
+          if (!i) e.className = 'is-on';
+          return e;
+        }),
+      );
     if (!this.is('marks', marks.join(' '))) return;
     // Empty places for the balls that are still to come.
     const legal = marks.filter((m) => !/^(nb|wd)/.test(m)).length;
@@ -173,27 +206,6 @@ export class Screen {
       }),
     );
   }
-  /** One plate for each digit; a new number is hung up with a small turn. */
-  private plates(runs: number, wickets: number) {
-    const text = `${runs}/${wickets}`;
-    if (!this.is('plates', text)) return;
-    const box = this.parts.get('plates')!;
-    const old = [...box.children].map((e) => e.textContent);
-    const fresh = [...text];
-    let out = false;
-    box.replaceChildren(
-      ...fresh.map((d, i) => {
-        const e = document.createElement('i');
-        e.textContent = d;
-        if (d === '/') out = true;
-        const cls = d === '/' ? 'is-gap' : out ? 'is-out' : '';
-        // Counted from the right: a third digit moves nothing.
-        const same = old[old.length - fresh.length + i] === d;
-        e.className = `${cls}${old.length && !same ? ' is-new' : ''}`.trim();
-        return e;
-      }),
-    );
-  }
   /** What a commentator says. */
   talk(who: string, text: string) {
     if (!this.root) return;
@@ -205,9 +217,24 @@ export class Screen {
   big(word: string, sub = '', tone: Tone = 'plain') {
     if (!this.root) return;
     this.show('big', word !== '');
-    this.write('big-word', word);
+    // Four, six and wicket have the colours of their balls in the strip.
+    const sort = /^FOUR/.test(word)
+      ? 'is-four'
+      : /^SIX/.test(word)
+        ? 'is-six'
+        : /^(BOWLED|CAUGHT|LBW|RUN OUT|OUT)/.test(word)
+          ? 'is-out'
+          : '';
     this.write('big-sub', sub);
-    this.kind('big', 'cricket-big', tone === 'plain' ? '' : `is-${tone}`);
+    this.kind(
+      'big',
+      'cricket-big',
+      [tone === 'plain' ? '' : `is-${tone}`, sort].join(' ').trim(),
+    );
+    if (!this.is('big-word', word)) return;
+    const e = this.parts.get('big-word')!;
+    e.textContent = word;
+    if (word && sort) jump(e, 'translateX(-40vw) skewX(-24deg)', 320);
   }
   /** Exact state for tests: seconds until the ball is at the bat. */
   due(seconds: number | undefined, way = '', fit = '') {
@@ -234,11 +261,6 @@ export class Screen {
     this.show('bar', b !== undefined);
     if (!b) return;
     this.kind('bar', 'cricket-bar', b.bat ? 'is-bat' : '');
-    if (b.bat) {
-      const mid = `${((b.green[0] + b.green[1]) * 50).toFixed(1)}%`;
-      if (this.is('bar-mid', mid))
-        this.parts.get('bar-Perfect')!.style.left = mid;
-    }
     const part = (name: string, from: number, to: number) => {
       const k = `${(from * 100).toFixed(1)}%`,
         w = `${((to - from) * 100).toFixed(1)}%`;
@@ -311,14 +333,14 @@ export class Screen {
     g.beginPath();
     for (const [x, z] of this.ground.edge) g.lineTo(X(z), Y(x));
     g.closePath();
-    g.fillStyle = '#123c2ee6';
+    g.fillStyle = '#2c6b3fd9';
     g.fill();
     g.lineWidth = 3;
     g.strokeStyle = '#ffffff';
     g.stroke();
     const { half, crease } = this.ground;
     g.lineWidth = 9;
-    g.strokeStyle = '#b8a079';
+    g.strokeStyle = '#e0c48f';
     g.beginPath();
     g.moveTo(X(0), Y(-half));
     g.lineTo(X(0), Y(half));
@@ -333,7 +355,7 @@ export class Screen {
     }
     for (const m of play.men) dot(m.x, m.z, 9, '#ffffff');
     for (const r of play.runners) dot(r.x, 1, 8, '#ffcf3a');
-    dot(play.ball.x, play.ball.z, 6, '#ff5b4d');
+    dot(play.ball.x, play.ball.z, 7, '#c4202f');
   }
 
   dispose() {

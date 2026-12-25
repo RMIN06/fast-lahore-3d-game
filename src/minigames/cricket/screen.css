@@ -1,254 +1,299 @@
 /*
- * What the cricket match shows over the picture, in the colours of a ground:
- * a painted green board with white number plates, the red of the ball for
- * wickets, the yellow of the lamps for sixes. Below menus and phone.
+ * What the cricket match shows over the picture, the way television does it:
+ * one light strip along the lower edge, cut at the slant of a bowler's arm. The
+ * side that bats gives it its colour. Below menus and phone.
  */
-.cricket-screen,
-.game-menu--ground {
-  --board: #123c2e;
-  --board-light: #1f5542;
-  --plate: #fbfcf8;
-  --ink: #0f241c;
-  --soft: #cfe3d9;
-  --red: #b3262c;
-  --lamp: #ffcf3a;
-  --four: #2b6fd6;
-  --go: #35b56a;
-}
 .cricket-screen {
+  --kit: #17409c;
+  --theirs: #9a3b22;
+  --chalk: #f7f6f1;
+  --ink: #101a33;
+  --leather: #a91f2c;
+  --lamp: #ffd23f;
+  --go: #2fae5f;
+  --slant: -10deg;
+  --edge: 22px;
+  /* Where things stand that rest on the strip. */
+  --above: 98px;
   position: fixed;
   inset: 0;
   z-index: 7;
   zoom: var(--ui, 1);
   pointer-events: none;
-  color: #fff;
+  color: var(--chalk);
+  font-family: var(--sign, sans-serif);
+  font-variant-numeric: tabular-nums;
 }
 .cricket-screen [hidden] {
   display: none !important;
 }
 
-/* ---- the corner: the commentators over the board */
-.cricket-corner {
-  position: absolute;
-  bottom: 24px;
-  left: 24px;
-  width: 284px;
-}
-.cricket-talk {
-  margin: 0;
-  padding: 10px 14px 11px;
-  border-radius: 8px 8px 0 0;
-  background: var(--plate);
-  color: var(--ink);
-  font-size: 16px;
-  line-height: 1.35;
-  text-wrap: pretty;
-}
-.cricket-talk b {
-  display: block;
-  color: #1c6a4b;
-  font: 600 14px/1.3 var(--sign, sans-serif);
-}
+/* ---- the strip */
 .cricket-board {
-  padding: 11px 14px 12px;
-  border-radius: 8px;
-  background: var(--board);
+  position: absolute;
+  right: var(--edge);
+  bottom: var(--edge);
+  left: var(--edge);
+  display: flex;
+  align-items: stretch;
+  height: 60px;
+  color: var(--ink);
+  filter: drop-shadow(0 6px 14px #0006);
 }
-.cricket-talk:not([hidden]) + .cricket-board {
-  border-radius: 0 0 8px 8px;
+.cricket-board::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--chalk);
+  transform: skewX(var(--slant));
+}
+.cricket-board > * {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  white-space: nowrap;
+}
+.cricket-board > strong {
+  z-index: 0;
+  min-width: 128px;
+  padding: 0 26px;
+  color: var(--chalk);
+  font: 700 44px/1 var(--sign, sans-serif);
+  text-align: center;
+}
+.cricket-board > strong::before,
+.cricket-need::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--kit);
+  transform: skewX(var(--slant));
+}
+.cricket-board.is-theirs > strong::before {
+  background: var(--theirs);
 }
 .cricket-title {
-  display: flex;
-  justify-content: space-between;
-  font: 400 15px/1.2 var(--sign, sans-serif);
-  font-variant-numeric: tabular-nums;
+  padding: 0 24px 0 22px;
+  font-size: 16px;
+  line-height: 1.3;
 }
 .cricket-title b {
   font-weight: 600;
 }
-.cricket-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 9px 0 10px;
+.cricket-pair {
+  padding-right: 28px;
+  font-size: 17px;
+  line-height: 1.35;
 }
-.cricket-plates {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+.cricket-pair span {
+  color: #4b5672;
 }
-.cricket-plates i {
-  width: 36px;
-  height: 50px;
-  border-radius: 4px;
-  background: var(--plate);
+.cricket-pair span.is-on {
   color: var(--ink);
-  font: 700 40px/50px var(--sign, sans-serif);
-  text-align: center;
+  font-weight: 600;
 }
-.cricket-plates i.is-gap {
-  width: 16px;
-  background: none;
-  color: #fff;
+.cricket-pair small {
+  font-size: 14px;
   font-weight: 400;
 }
-.cricket-plates i.is-out {
-  background: var(--red);
-  color: #fff;
+.cricket-board > .cricket-over {
+  flex: 1;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  padding-right: 26px;
 }
-/* A new plate is hung on its hooks. */
-.cricket-plates i.is-new {
-  transform-origin: top;
-  animation: cricket-plate 0.45s cubic-bezier(0.3, 1.5, 0.5, 1);
+.cricket-over span {
+  font-size: 17px;
 }
-@keyframes cricket-plate {
-  from {
-    transform: rotateX(-88deg);
-  }
+.cricket-over div {
+  display: flex;
+  gap: 6px;
+}
+.cricket-over i {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 6px;
+  border-radius: 17px;
+  background: #dfe0e2;
+  font: 600 17px/34px var(--sign, sans-serif);
+  text-align: center;
+}
+.cricket-over i.is-four {
+  background: var(--kit);
+  color: var(--chalk);
+}
+.cricket-over i.is-six {
+  background: var(--lamp);
+}
+.cricket-over i.is-out {
+  background: var(--leather);
+  color: var(--chalk);
+}
+.cricket-over i.is-open {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px #101a3338;
 }
 .cricket-need {
-  text-align: right;
+  z-index: 0;
+  min-width: 132px;
+  padding: 0 24px;
+  text-align: center;
+}
+.cricket-need::before {
+  background: var(--lamp);
 }
 .cricket-need b {
-  display: block;
-  font: 700 25px/1.1 var(--sign, sans-serif);
+  font: 700 26px/1.05 var(--sign, sans-serif);
 }
 .cricket-need span {
   font-size: 15px;
 }
-.cricket-over {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
+
+/* ---- the commentators: subtitles on the strip */
+.cricket-talk {
+  position: absolute;
+  /* Clear of the bar and the keys. */
+  bottom: calc(var(--above) + 70px);
+  left: var(--edge);
+  width: 330px;
+  margin: 0;
+  color: #fff;
+  font:
+    400 20px/1.32 'Segoe UI Variable Text',
+    'Segoe UI',
+    system-ui,
+    sans-serif;
+  text-shadow:
+    0 0 3px #000,
+    0 1px 10px #000c;
+  text-wrap: pretty;
 }
-.cricket-over i {
-  min-width: 30px;
-  height: 30px;
-  padding: 0 5px;
-  border-radius: 15px;
-  background: var(--board-light);
-  font: 600 15px/30px var(--sign, sans-serif);
-  text-align: center;
-}
-.cricket-over i.is-four {
-  background: var(--four);
-}
-.cricket-over i.is-six {
-  background: var(--lamp);
-  color: #33250a;
-}
-.cricket-over i.is-out {
-  background: var(--red);
-}
-.cricket-over i.is-open {
-  background: none;
-  box-shadow: inset 0 0 0 1.5px #ffffff4d;
-}
-.cricket-board small {
+.cricket-talk b {
   display: block;
-  margin-top: 9px;
-  color: var(--soft);
-  font-size: 14.5px;
+  color: var(--lamp);
+  font: 600 16px/1.3 var(--sign, sans-serif);
 }
 
-/* ---- big words, and the call of the partner */
+/* ---- big moments */
 .cricket-big {
   position: absolute;
-  top: 15%;
+  top: 13%;
   left: 50%;
-  transform: translateX(-50%);
   text-align: center;
-  text-shadow: 0 2px 12px #000000cc;
+  text-shadow: 0 2px 12px #000c;
+  transform: translateX(-50%);
 }
 .cricket-big strong {
   display: block;
-  font: 700 58px/1.02 var(--sign, sans-serif);
-}
-:root:has(.game-menu) .cricket-big {
-  display: none;
+  font: 700 54px/1.05 var(--sign, sans-serif);
+  white-space: nowrap;
 }
 .cricket-big span {
-  font-size: 19px;
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 20px;
 }
-.cricket-big.is-good strong {
-  color: var(--lamp);
+.cricket-big:is(.is-four, .is-six, .is-out) strong {
+  padding: 4px 64px 10px;
+  background: var(--kit);
+  font-size: 118px;
+  line-height: 1;
+  text-shadow: none;
+  clip-path: polygon(24px 0, 100% 0, calc(100% - 24px) 100%, 0 100%);
 }
-.cricket-big.is-bad strong {
-  color: #ffa39b;
+.cricket-big.is-six strong {
+  background: var(--lamp);
+  color: var(--ink);
 }
-.cricket-call {
-  position: absolute;
-  bottom: 172px;
-  left: 50%;
-  padding: 7px 20px 8px;
-  border-radius: 8px;
-  background: var(--board);
-  font: 600 24px/1.25 var(--sign, sans-serif);
-  transform: translateX(-50%);
+.cricket-big.is-out strong {
+  background: var(--leather);
 }
-.cricket-call.is-yes {
-  background: #1d8a4c;
+:root:has(.ground) .cricket-screen {
+  visibility: hidden;
 }
-.cricket-call.is-no {
-  background: var(--red);
+:root:has(.ground)
+  :is(.crosshair, .hud-heading, .hud-location, .hud-task, .hud-clock) {
+  visibility: hidden;
 }
 
-/* ---- the middle: hint, keys, bar */
+/* ---- the partner, the hint, the bar */
+.cricket-call {
+  position: absolute;
+  bottom: calc(var(--above) + 128px);
+  left: 50%;
+  padding: 8px 26px 10px;
+  background: var(--ink);
+  font: 700 28px/1.2 var(--sign, sans-serif);
+  transform: translateX(-50%) skewX(var(--slant));
+}
+.cricket-call.is-yes {
+  background: #15803f;
+}
+.cricket-call.is-no {
+  background: var(--leather);
+}
 .cricket-low {
   position: absolute;
-  bottom: 24px;
+  bottom: var(--above);
   left: 50%;
   display: grid;
   justify-items: center;
-  gap: 9px;
+  gap: 12px;
   transform: translateX(-50%);
 }
 .cricket-word {
-  padding: 5px 14px 6px;
-  border-radius: 7px;
-  background: var(--lamp);
-  color: #33250a;
-  font: 600 18px/1.25 var(--sign, sans-serif);
+  max-width: 640px;
+  color: #fff;
+  font: 600 23px/1.25 var(--sign, sans-serif);
+  text-align: center;
+  text-shadow:
+    0 0 3px #000,
+    0 1px 10px #000c;
+  text-wrap: balance;
 }
 .cricket-word:empty {
   display: none;
 }
-.cricket-keys,
-.cricket-balls {
-  display: flex;
-  border-radius: 8px;
-  background: var(--board);
-}
 .cricket-keys {
-  gap: 13px;
-  padding: 6px 12px;
+  display: flex;
+  gap: 20px;
 }
-.cricket-keys span,
-.cricket-balls span {
+.cricket-keys span {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 15px;
+  color: #fff;
+  font-size: 16px;
+  text-shadow:
+    0 0 3px #000,
+    0 1px 8px #000c;
   white-space: nowrap;
 }
 .cricket-keys kbd,
 .cricket-balls kbd {
   min-width: 24px;
-  padding: 0 6px;
+  padding: 0 7px;
   border-radius: 4px;
-  background: var(--plate);
+  background: var(--chalk);
   color: var(--ink);
-  font: 600 14px/24px var(--sign, sans-serif);
+  font: 600 15px/25px var(--sign, sans-serif);
   text-align: center;
+  text-shadow: none;
 }
 .cricket-keys kbd.is-mouse {
   min-width: 0;
   padding: 0;
   background: none;
+  filter: drop-shadow(0 0 2px #000);
   line-height: 0;
 }
 .cricket-keys svg {
-  fill: none;
+  fill: #101a3399;
   stroke: #fff;
   stroke-width: 1.6;
 }
@@ -257,30 +302,46 @@
   stroke: none;
 }
 .cricket-balls {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  overflow: hidden;
+  display: flex;
+  background: var(--ink);
+  transform: skewX(var(--slant));
 }
 .cricket-balls span {
-  padding: 4px 12px 5px 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 13px 0 9px;
+  font-size: 16px;
+  white-space: nowrap;
+}
+.cricket-balls kbd {
+  min-width: 20px;
+  padding: 0 4px;
+  background: #ffffff26;
+  color: inherit;
+  line-height: 22px;
 }
 /* A good idea against the man who bats now. */
 .cricket-balls span.is-tip {
-  box-shadow: inset 0 -4px 0 var(--go);
+  background: #15803f;
 }
 .cricket-balls span.is-on {
   background: var(--lamp);
-  color: #33250a;
+  color: var(--ink);
   font-weight: 600;
 }
+
+/* The bar is the pitch, and a ball runs along it. */
 .cricket-bar {
   position: relative;
-  width: 420px;
-  height: 26px;
-  border-radius: 7px;
-  background: var(--board);
-  box-shadow: 0 0 0 2px #ffffffd9;
-  overflow: hidden;
+  width: 440px;
+  height: 18px;
+  border-radius: 9px;
+  background: #c9ac78;
+  box-shadow:
+    0 0 0 3px var(--chalk),
+    0 4px 16px #0007;
 }
 .cricket-bar i {
   position: absolute;
@@ -294,104 +355,140 @@
   background: var(--go);
 }
 .cricket-bar .is-over {
-  background: var(--red);
+  border-radius: 0 9px 9px 0;
+  background: var(--leather);
 }
 .cricket-bar .is-needle {
-  width: 5px;
-  margin-left: -2.5px;
-  background: #fff;
-  box-shadow: 0 0 0 1.5px var(--ink);
+  top: 50%;
+  bottom: auto;
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+  border-radius: 50%;
+  background:
+    linear-gradient(
+      90deg,
+      transparent 13.5px,
+      #fff 13.5px 16.5px,
+      transparent 16.5px
+    ),
+    radial-gradient(circle at 34% 28%, #e8535d, #a91f2c 58%, #6e1019);
+  box-shadow: 0 2px 6px #0009;
 }
 .cricket-bar b {
   display: none;
 }
-/* The batter's bar is what one looks at: larger, with its words on it. */
+/* The batter's bar is what one looks at. */
 .cricket-bar.is-bat {
-  width: 500px;
-  height: 34px;
+  width: 540px;
+  height: 22px;
+  border-radius: 11px;
+}
+.cricket-bar.is-bat .is-needle {
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
+  background:
+    linear-gradient(
+      90deg,
+      transparent 16.5px,
+      #fff 16.5px 19.5px,
+      transparent 19.5px
+    ),
+    radial-gradient(circle at 34% 28%, #e8535d, #a91f2c 58%, #6e1019);
 }
 .cricket-bar.is-bat b {
   position: absolute;
   top: 0;
   display: block;
-  font: 600 16px/34px var(--sign, sans-serif);
+  color: var(--ink);
+  font: 600 15px/22px var(--sign, sans-serif);
 }
 .cricket-bar b.is-early {
   left: 14px;
 }
-.cricket-bar b.is-late {
+.cricket-bar.is-bat b.is-late {
   right: 12px;
-}
-.cricket-bar b.is-perfect {
-  color: #06240f;
-  transform: translateX(-50%);
-}
-.cricket-bar.is-bat .is-needle {
-  width: 7px;
-  margin-left: -3.5px;
+  color: #fff;
 }
 .cricket-plan {
   position: absolute;
-  right: 24px;
-  bottom: 24px;
-  width: 200px;
-  height: 200px;
-}
-
-/* ---- the questions before a match and the pause, on the same board */
-.game-menu.game-menu--ground {
-  border: 0;
-  border-radius: 10px;
-  background: var(--board);
-  color: #fff;
-}
-.game-menu.game-menu--ground h2 {
-  color: #fff;
-}
-.game-menu.game-menu--ground button {
-  border-color: transparent;
-  background: var(--board-light);
-}
-.game-menu.game-menu--ground button:hover,
-.game-menu.game-menu--ground button:focus-visible {
-  border-color: transparent;
-  background: var(--plate);
-  color: var(--ink);
-}
-.game-menu.game-menu--ground kbd {
-  background: var(--plate);
-  color: var(--ink);
-}
-.game-menu.game-menu--ground .game-menu__help {
-  color: var(--soft);
+  right: var(--edge);
+  bottom: var(--above);
+  width: 180px;
+  height: 180px;
 }
 
 @media (max-width: 1400px) {
-  .cricket-corner {
-    left: 16px;
-    width: 264px;
-  }
-  .cricket-keys span {
-    font-size: 13.5px;
-  }
-  .cricket-bar.is-bat {
-    width: 440px;
+  .cricket-talk {
+    width: 250px;
+    font-size: 18px;
   }
   .cricket-plan {
-    width: 160px;
-    height: 160px;
+    width: 150px;
+    height: 150px;
   }
-  .cricket-keys {
-    gap: 10px;
-    padding: 5px 10px;
+  .cricket-bar.is-bat {
+    width: 460px;
+  }
+  .cricket-balls {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
   }
   .cricket-balls span {
-    padding: 5px 7px;
-    font-size: 13.5px;
+    height: 34px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .cricket-plates i.is-new {
-    animation: none;
+@media (max-width: 1000px) {
+  .cricket-screen {
+    --edge: 10px;
+    --above: 72px;
+  }
+  .cricket-board {
+    height: 50px;
+  }
+  .cricket-board > strong {
+    min-width: 90px;
+    padding: 0 14px;
+    font-size: 32px;
+  }
+  .cricket-title {
+    padding: 0 12px;
+    font-size: 14px;
+  }
+  .cricket-pair {
+    padding-right: 10px;
+    font-size: 14px;
+  }
+  .cricket-over i {
+    min-width: 24px;
+    height: 24px;
+    padding: 0 4px;
+    font-size: 13px;
+    line-height: 24px;
+  }
+  .cricket-need {
+    min-width: 90px;
+    padding: 0 12px;
+  }
+  .cricket-need b {
+    font-size: 20px;
+  }
+  .cricket-talk {
+    bottom: auto;
+    top: 90px;
+  }
+  .cricket-plan {
+    width: 110px;
+    height: 110px;
+  }
+  .cricket-word {
+    font-size: 18px;
+  }
+  .cricket-bar.is-bat {
+    width: 380px;
+  }
+  .cricket-big:is(.is-four, .is-six, .is-out) strong {
+    font-size: 70px;
   }
 }

@@ -591,3 +591,8 @@
 - **Handshake after all:** two men shake hands; when the captains are a man and a woman, both put a hand on the heart.
 - **Before the first ball of an innings** the batters walk in and the fielders run out (3.4 s, a click skips it).
 - **The voices are made by a computer** (`scripts/commentary-lines.mjs`, `scripts/build-commentary.py`), offline and only once; the game carries two finished files (1.5 and 1 MB) and fetches only the chosen language when a match begins. A real recording can replace any single line. The crowd is a little quieter while somebody speaks.
+- **One screen before the match** (`src/ui/GroundMenu.tsx`): bowlers, overs, target and commentary together, your player beside it, the last choice is kept. `hud.setup` describes it and `act('row:choice')` / `act('go')` answers. Pause and toss have the same look: the blue of your side, the slant of a bowler's arm, the seam of the ball.
+- **The match on the screen is one strip** along the lower edge, as on television (score, both batters, bowler, this over, what is needed). The bar is the pitch with a ball running along it. The keys are shown in the first over only.
+- **Second set of voices:** the owner found the first ones flat and wrong. English is now `bm_fable`; Urdu is `hm_omega`, read from Devanagari and made 14 % deeper. Both sound close to a microphone. No voice of a real commentator is copied.
+- **The words flow:** the line of the shot ends open and the result follows at once; the second man waits 0.6 s; quiet balls get few words or none. "7 needed from 5 balls" is one whole sentence for up to 12 runs and 6 balls, not put together from pieces.
+- **The crowd is at 30 %** of what it was (`CROWD` in `game.ts`), and half of that while somebody speaks.

@@ -10,6 +10,9 @@ import './minigame-hud.css';
 const ClassHud = lazy(() => import('./ClassHud'));
 const SeatMenu = lazy(() => import('./SeatMenu'));
 
+/** The menus of the cricket match. */
+const GroundMenu = lazy(() => import('./GroundMenu'));
+
 const StoryPanel = lazy(() => import('../stories/ui/StoryPanel'));
 
 /** The screen of the games around the campus, fetched with the first of them. */
@@ -59,6 +62,12 @@ function GameHud() {
     return (
       <Suspense fallback={null}>
         <WorldHud title={active.title} hud={hud} world={hud.world} />
+      </Suspense>
+    );
+  if (active && hud?.own && (hud.setup || hud.question))
+    return (
+      <Suspense fallback={null}>
+        <GroundMenu hud={hud} />
       </Suspense>
     );
   if (active && hud?.question?.menu)
@@ -123,7 +132,7 @@ function GameMenu({ title, hud }: { title: string; hud: Hud }) {
   const question = hud.question!;
   return (
     <section
-      className={hud.own ? 'game-menu game-menu--ground' : 'game-menu'}
+      className="game-menu"
       aria-label={title}
       data-testid="minigame-hud"
     >

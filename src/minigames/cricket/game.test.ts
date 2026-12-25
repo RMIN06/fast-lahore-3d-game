@@ -14,13 +14,14 @@ const venue = { id: 'x', label: 'x', y: 0, center: [0, 0] } as unknown as Venue;
 const player =
   (smart: number, level = 1): Brain<Cricket> =>
   (r, g) => {
-    if (g.phase === 'menu' || g.phase === 'toss') {
-      const text = g.hud().question?.text;
-      r.once('ask', text, () =>
-        r.press(
-          r.now + 0.3,
-          text?.startsWith('How good') ? `Digit${level}` : 'Digit1',
-        ),
+    if (g.phase === 'menu') {
+      g.act(`level:${level - 1}`);
+      g.act('go');
+      return;
+    }
+    if (g.phase === 'toss') {
+      r.once('ask', g.hud().question?.text, () =>
+        r.press(r.now + 0.3, 'Digit1'),
       );
       return;
     }
@@ -132,9 +133,17 @@ describe('a cricket match from the first question to the last ball', () => {
     const go = (seconds: number, brain: Brain<Cricket> = () => {}) =>
       robot.play(game, brain, seconds);
     // Easy, two overs, 24 runs.
-    ['Digit1', 'Digit1', 'Digit4'].forEach((key, i) =>
-      go(0.3, (r) => r.once(`ask${i}`, 1, () => r.press(r.now + 0.1, key))),
-    );
+    expect(game.hud().setup?.rows.map((r) => r.id)).toEqual([
+      'level',
+      'overs',
+      'goal',
+      'voice',
+    ]);
+    ['level:0', 'overs:0', 'goal:3'].forEach((choice) => game.act(choice));
+    expect(game.hud().setup?.rows[2]!.options[3]).toBe('24');
+    go(0.3);
+    expect(game.phase).toBe('menu');
+    game.act('go');
     // The teams walk in first, then the match is there.
     expect(game.phase).toBe('walk');
     go(9);
@@ -176,9 +185,7 @@ describe('a cricket match from the first question to the last ball', () => {
       robot.play(
         game,
         (r) => {
-          r.once('ask', game.hud().question?.text, () =>
-            r.press(r.now + 0.3, 'Digit1'),
-          );
+          if (game.phase === 'menu') game.act('go');
           // In the short pause before he may run in.
           const { wait } = game as unknown as { wait: number };
           if (game.phase !== 'ready' || wait < 0.15 || since >= 0) return;

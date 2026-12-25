@@ -49,11 +49,18 @@ async function answer(page: Page, question: string | RegExp, option: number) {
   expect(await page.evaluate(() => document.pointerLockElement)).toBeNull();
   await page.getByTestId(`mg-option-${option}`).click();
 }
-/** Level, length and target; then the teams walk in. */
+/** Everything on one screen; then the teams walk in. */
 async function settings(page: Page) {
-  await answer(page, 'How good', 1);
-  await answer(page, 'How long', 1);
-  await answer(page, 'How many runs', 4);
+  await expect(page.getByTestId('cricket-setup')).toBeVisible();
+  expect(await page.evaluate(() => document.pointerLockElement)).toBeNull();
+  await page.getByTestId('set-level-0').click();
+  await page.getByTestId('set-overs-0').click();
+  await page.getByTestId('set-goal-3').click();
+  await expect(page.getByTestId('set-goal-3')).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await page.getByTestId('set-go').click();
   await expect(page.getByTestId('cricket-big-word')).toContainText('24 runs');
   // A click goes on to the first ball.
   await page.waitForTimeout(600);
@@ -171,8 +178,15 @@ test('a match starts with questions; batting has aim, plan and calls', async ({
 }) => {
   test.setTimeout(240_000);
   const { errors } = await begin(page, 'match');
-  await answer(page, 'How long', 1);
-  await answer(page, 'How good', 1);
+  // With the keys: one row down, one to the right and back, begin.
+  await expect(page.getByTestId('cricket-setup')).toBeVisible();
+  await page.getByTestId('set-level-0').click();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByTestId('set-overs-1')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await shot(page, 'setup');
+  await page.keyboard.press('Enter');
   await expect(page.getByTestId('cricket-big-word')).toContainText('2 overs');
   await expect(page.getByTestId('mg-question')).toContainText('Heads or', {
     timeout: 20_000,

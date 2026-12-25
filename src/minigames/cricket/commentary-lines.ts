@@ -1,63 +1,14 @@
 // What the two commentators say. Both are invented: Edward speaks English,
 // Zubair Urdu. `text` is what stands on the screen (Urdu in Roman letters, the
-// way students write it), `script` what the voice reads. The recordings are made
-// from this list by scripts/build-commentary.py; the id of a line is its place.
+// way students write it), `script` the same words in Devanagari, which the voice
+// reads best. The recordings are made from this list (scripts/commentary-lines.mjs
+// and build-commentary.py); the id of a line is its place.
+//
+// A line about a shot ends in dots: the voice stays up, and what comes of the
+// shot follows in the same breath.
 
 export type Tongue = 'en' | 'ur';
 export const NAMES: Record<Tongue, string> = { en: 'Edward', ur: 'Zubair' };
-
-/** When something is said. A slot that ends in `+` is the answer of the second man. */
-export type Slot =
-  | 'intro'
-  | 'intro+'
-  | 'toss'
-  | 'start'
-  | 'over'
-  | 'lastover'
-  | 'lastball'
-  | 'near'
-  | 'tight'
-  | 'easy'
-  | 'fast'
-  | 'swing'
-  | 'offspin'
-  | 'legspin'
-  | 'yorker'
-  | 'bouncer'
-  | 'slower'
-  | 'googly'
-  | 'drive'
-  | 'cut'
-  | 'pull'
-  | 'sweep'
-  | 'glance'
-  | 'block'
-  | 'high'
-  | 'dot'
-  | 'dot+'
-  | 'one'
-  | 'two'
-  | 'three'
-  | 'four'
-  | 'four+'
-  | 'six'
-  | 'six+'
-  | 'bowled'
-  | 'caught'
-  | 'lbw'
-  | 'runout'
-  | 'wicket+'
-  | 'beaten'
-  | 'edge'
-  | 'dropped'
-  | 'noball'
-  | 'wide'
-  | 'saved'
-  | 'break'
-  | 'won'
-  | 'lost'
-  | 'tie'
-  | 'end+';
 
 export interface Line {
   text: string;
@@ -67,351 +18,517 @@ const en = (...list: string[]): Line[] => list.map((text) => ({ text }));
 const ur = (...list: [text: string, script: string][]): Line[] =>
   list.map(([text, script]) => ({ text, script }));
 
+const EN = {
+  intro: en(
+    'Good evening from the FAST ground in Lahore! Full house, lovely night, and we have got a game of cricket for you.',
+    'Hello and welcome to FAST Lahore! Here come the players, and just listen to that reception!',
+  ),
+  'intro+': en(
+    'It looks a belter of a pitch to me. There are runs out there, if you are brave enough.',
+  ),
+  toss: en(
+    'Good to see that. The captains greet each other, and up goes the coin.',
+  ),
+  start: en(
+    "Right then, the field is set, the umpire is happy. Let's play!",
+    'Everybody is ready. Here comes the first ball!',
+  ),
+  over: en(
+    "And that's the end of the over.",
+    "That's over. A chance for everybody to catch their breath.",
+  ),
+  lastover: en(
+    'So, it all comes down to this. The last over!',
+    'Here we go then. Six balls to settle it!',
+  ),
+  lastball: en('One ball left! Can you believe it? One ball!'),
+  near: en('They can almost touch it now. One good hit will do it.'),
+  tight: en(
+    'The rate is climbing. Somebody has got to take a risk here.',
+    'They need a big one, and they need it soon.',
+  ),
+  easy: en('No panic needed. Knock it around, and this one is theirs.'),
+  fast: en(
+    'That was properly quick, that one.',
+    'Real pace there. He hardly saw it.',
+  ),
+  swing: en(
+    'Look at that shape. It went away from him at the very last moment.',
+  ),
+  offspin: en('Nice bit of off spin, and it gripped.'),
+  legspin: en('Beautiful leg break. That turned a mile!'),
+  yorker: en(
+    "What a yorker! Right in the blockhole. You just can't hit those.",
+    'Straight at his toes! That is so hard to play.',
+  ),
+  bouncer: en(
+    "Ooh, that's a nasty one! Short, and it flew at him.",
+    "He gave him the bouncer, and he didn't fancy it at all.",
+  ),
+  slower: en(
+    "Oh, that's clever. All the arm speed, none of the pace.",
+    'The slower ball, and he was through it far too early.',
+  ),
+  googly: en("It's the googly! He picked the wrong one, completely."),
+  drive: en('Drives...', 'Driven, hard...', 'Lovely drive...'),
+  cut: en('Cuts...', 'Cracked away square...'),
+  pull: en('Pulls it...', 'Swivels and pulls...'),
+  sweep: en('Down on one knee, sweeps...'),
+  glance: en('Just helps it on its way...'),
+  block: en('Solid. Straight bat, no nonsense.', 'Keeps it out.'),
+  high: en(
+    "Goes for it! It's up in the air...",
+    'Oh, he has got hold of that...',
+    "That's high, that's very high...",
+  ),
+  dot: en(
+    'Straight to the fielder. No run.',
+    'Nothing doing there.',
+    "Can't get it away.",
+  ),
+  'dot+': en(
+    "That's good, tight bowling. You have got to respect that.",
+    'He is getting stuck here. Just knock it into the gap and run!',
+  ),
+  one: en(
+    'Just the one.',
+    'They will take a single.',
+    'Good running. One more to the total.',
+  ),
+  two: en(
+    'They come back for a second! Good, sharp running.',
+    "Two more. That's well judged.",
+  ),
+  three: en('They are going to get three! Brilliant running!'),
+  four: en(
+    "And that's four! No stopping that!",
+    'Finds the gap, and it races away for four!',
+    "That's in the gap, that's four runs! What a shot!",
+    'Four! He has absolutely creamed that!',
+    'Away it goes, to the rope! Four more!',
+  ),
+  'four+': en(
+    "You don't have to hit it hard when you time it like that.",
+    "That's just gorgeous. I could watch that all day.",
+    "He saw that early. That's the key.",
+  ),
+  six: en(
+    "That's gone! That is gone all the way! Six!",
+    'Oh, that is massive! Into the trees! Six runs!',
+    'Six! What a strike! What a strike!',
+    "It's up, it's still going, it's out of here! Six!",
+  ),
+  'six+': en(
+    "I don't think we are getting that ball back!",
+    "That's clean. That is as clean as you will ever see it.",
+    'The bowler can only stand and watch.',
+  ),
+  bowled: en(
+    'Bowled him! Knocked him over! The stumps are everywhere!',
+    "Through the gate, and he's gone! Clean bowled!",
+  ),
+  caught: en(
+    "He's under it... and he takes it! That's out!",
+    'In the air... taken! What a catch!',
+  ),
+  lbw: en("Big shout... and up goes the finger! He's got him, leg before!"),
+  runout: en("He's short! He is miles short! Run out!"),
+  'wicket+': en(
+    'That could be the moment that turns this match.',
+    "He'll be so disappointed with that. A long walk back.",
+    "Look at the bowler's face! That means everything.",
+  ),
+  beaten: en(
+    'Ooh! Past the outside edge! How did that miss?',
+    'Beaten all ends up!',
+    'Swing and a miss!',
+  ),
+  edge: en('Edged...', 'Gets a thick edge on it...'),
+  dropped: en("He's put it down! Oh no! That could cost them the match!"),
+  noball: en('No-ball! And that means a free hit. Swing away!'),
+  wide: en("Wide called. That's a gift."),
+  saved: en("But it's a free hit, he can't be out! What a let-off!"),
+  break: en(
+    "And that's the innings done. We have got a proper chase on our hands.",
+  ),
+  won: en(
+    "They've done it! What a win! Just look at those celebrations!",
+    "That's it, that's the match! What a performance!",
+  ),
+  lost: en("It's all over. They gave it everything, but not today."),
+  tie: en("It's a tie! Would you believe it? Nobody can split these two!"),
+  'end+': en('What a game of cricket. Thank you for watching, good night.'),
+  'by-Danial': en('Danial has the ball now, and he is quick.'),
+  'by-Rafay': en("Rafay to bowl. He'll give you nothing for free."),
+  'by-Shayan': en("Here's Shayan. Watch it swing."),
+  'by-Moiz': en('Moiz comes on. Leg spin, and plenty of tricks.'),
+  'in-Taimoor': en('Taimoor on strike. He loves to drive.'),
+  'in-Sarim': en('In comes Sarim, so quick between the wickets.'),
+  'in-Zohaib': en('Zohaib is in, and he only knows one way to play!'),
+  'in-Haris': en("Haris now. Give him room, and he'll cut you all day."),
+  'in-Fahad': en('Here is Fahad. Straight, high, and a long way.'),
+  'in-Ahsan': en("Ahsan, the last man. It's all on him."),
+} satisfies Record<string, readonly Line[]>;
+
+/**
+ * When something is said. A slot that ends in `+` is the answer of the second
+ * man; `by-` a bowler who begins, `in-` a batter of theirs who comes in.
+ */
+export type Slot = keyof typeof EN;
+
+const UR = {
+  intro: ur(
+    [
+      'Assalam o alaikum! FAST Lahore ke maidan se Zubair aap ke saath, aur tamashaiyon ka josh dekhne wala hai!',
+      'अस्सलाम अलैकुम! फ़ास्ट लाहौर के मैदान से ज़ुबैर आपके साथ, और तमाशाइयों का जोश देखने वाला है!',
+    ],
+    [
+      'Khush aamdeed nazreen! Dono teamein maidan mein utar rahi hain, aur mahaul bilkul garam hai!',
+      'ख़ुश आमदीद नाज़रीन! दोनों टीमें मैदान में उतर रही हैं, और माहौल बिल्कुल गरम है!',
+    ],
+  ),
+  'intro+': ur([
+    'Pitch dekh kar lagta hai aaj runs ki barsaat hogi!',
+    'पिच देख कर लगता है, आज रनों की बरसात होगी!',
+  ]),
+  toss: ur([
+    'Dono kaptaan aamne saamne, aur sikka hawa mein!',
+    'दोनों कप्तान आमने सामने, और सिक्का हवा में!',
+  ]),
+  start: ur(
+    [
+      'Field set hai, umpire ka ishara ho gaya. Khel shuru!',
+      'फ़ील्ड सेट है, अम्पायर का इशारा हो गया। खेल शुरू!',
+    ],
+    [
+      'Sab tayyar, aur yeh match ki pehli gend!',
+      'सब तैयार, और ये मैच की पहली गेंद!',
+    ],
+  ),
+  over: ur(
+    ['Aur isi ke saath over mukammal.', 'और इसी के साथ ओवर मुकम्मल।'],
+    ['Over khatam. Zara saans le lein!', 'ओवर ख़त्म। ज़रा साँस ले लें!'],
+  ),
+  lastover: ur(
+    [
+      'Aur ab aakhri over! Dil thaam ke baithiye!',
+      'और अब आख़िरी ओवर! दिल थाम के बैठिए!',
+    ],
+    [
+      'Sirf chhay gendein, aur faisla ho jayega!',
+      'सिर्फ़ छह गेंदें, और फ़ैसला हो जाएगा!',
+    ],
+  ),
+  lastball: ur([
+    'Aakhri gend! Sirf aur sirf ek gend baqi hai!',
+    'आख़िरी गेंद! सिर्फ़ और सिर्फ़ एक गेंद बाक़ी है!',
+  ]),
+  near: ur([
+    'Manzil saamne hai! Bas ek achi hit chahiye!',
+    'मंज़िल सामने है! बस एक अच्छी हिट चाहिए!',
+  ]),
+  tight: ur(
+    [
+      'Run rate barhta ja raha hai, ab khatra to mol lena parega!',
+      'रन रेट बढ़ता जा रहा है, अब ख़तरा तो मोल लेना पड़ेगा!',
+    ],
+    [
+      'Ab ek bara shot chahiye, aur jaldi chahiye!',
+      'अब एक बड़ा शॉट चाहिए, और जल्दी चाहिए!',
+    ],
+  ),
+  easy: ur([
+    'Koi jaldi nahi. Aaram se khelein, match haath mein hai.',
+    'कोई जल्दी नहीं। आराम से खेलें, मैच हाथ में है।',
+  ]),
+  fast: ur(
+    [
+      'Kya raftaar thi! Balle baaz ko sambhalne ka mauqa hi nahi mila.',
+      'क्या रफ़्तार थी! बल्लेबाज़ को सँभलने का मौक़ा ही नहीं मिला।',
+    ],
+    ['Bohat tez gend thi yeh!', 'बहुत तेज़ गेंद थी ये!'],
+  ),
+  swing: ur([
+    'Hawa mein lehrai aur bahar nikal gayi! Kamaal ki swing!',
+    'हवा में लहराई और बाहर निकल गई! कमाल की स्विंग!',
+  ]),
+  offspin: ur([
+    'Off spin, aur gend andar ki taraf ghoomi.',
+    'ऑफ़ स्पिन, और गेंद अंदर की तरफ़ घूमी।',
+  ]),
+  legspin: ur([
+    'Leg spin! Dekhiye kitna ghoomi hai yeh gend!',
+    'लेग स्पिन! देखिए कितना घूमी है ये गेंद!',
+  ]),
+  yorker: ur(
+    [
+      'Yorker! Seedhi pairon mein! Is ka koi jawab nahi!',
+      'यॉर्कर! सीधी पैरों में! इसका कोई जवाब नहीं!',
+    ],
+    ['Kya nishana hai! Bilkul jarr mein!', 'क्या निशाना है! बिल्कुल जड़ में!'],
+  ),
+  bouncer: ur(
+    [
+      'Bouncer! Sar ke bilkul paas se guzri!',
+      'बाउंसर! सर के बिल्कुल पास से गुज़री!',
+    ],
+    [
+      'Khatarnaak gend! Balle baaz hil ke reh gaya!',
+      'ख़तरनाक गेंद! बल्लेबाज़ हिल के रह गया!',
+    ],
+  ),
+  slower: ur([
+    'Slower ball! Bohat chalaki se dhoka diya!',
+    'स्लोअर बॉल! बहुत चालाकी से धोका दिया!',
+  ]),
+  googly: ur([
+    'Googly! Samajh hi nahi aayi ke kahan ja rahi hai!',
+    'गूगली! समझ ही नहीं आई कि कहाँ जा रही है!',
+  ]),
+  drive: ur(
+    ['Drive kiya...', 'ड्राइव किया...'],
+    ['Aur yeh khoobsurat drive...', 'और ये ख़ूबसूरत ड्राइव...'],
+  ),
+  cut: ur(['Cut kiya...', 'कट किया...']),
+  pull: ur(
+    ['Pull kiya...', 'पुल किया...'],
+    ['Zor se ghumaya...', 'ज़ोर से घुमाया...'],
+  ),
+  sweep: ur(['Ghutne par baith ke sweep...', 'घुटने पर बैठ के स्वीप...']),
+  glance: ur(['Halke haath se khela...', 'हल्के हाथ से खेला...']),
+  block: ur(
+    ['Seedhe balle se rok liya.', 'सीधे बल्ले से रोक लिया।'],
+    ['Mazboot difaa!', 'मज़बूत दिफ़ा!'],
+  ),
+  high: ur(
+    ['Uthaa ke maara! Gend hawa mein...', 'उठा के मारा! गेंद हवा में...'],
+    ['Bohat ooncha! Bohat ooncha...', 'बहुत ऊँचा! बहुत ऊँचा...'],
+    ['Yeh khela bara shot...', 'ये खेला बड़ा शॉट...'],
+  ),
+  dot: ur(
+    [
+      'Seedha fielder ke haath mein. Koi run nahi.',
+      'सीधा फ़ील्डर के हाथ में। कोई रन नहीं।',
+    ],
+    ['Is par kuch nahi mila.', 'इस पर कुछ नहीं मिला।'],
+    ['Koi run nahi.', 'कोई रन नहीं।'],
+  ),
+  'dot+': ur(
+    [
+      'Bohat umda bowling! Haath kholne ka mauqa hi nahi de raha.',
+      'बहुत उम्दा बॉलिंग! हाथ खोलने का मौक़ा ही नहीं दे रहा।',
+    ],
+    [
+      'Aisi gend par single lena seekhna hoga!',
+      'ऐसी गेंद पर सिंगल लेना सीखना होगा!',
+    ],
+  ),
+  one: ur(
+    ['Aur ek run.', 'और एक रन।'],
+    ['Tezi se daure, ek run mukammal.', 'तेज़ी से दौड़े, एक रन मुकम्मल।'],
+    ['Aaram se ek run.', 'आराम से एक रन।'],
+  ),
+  two: ur(
+    ['Doosra bhi le liya! Kya tezi hai!', 'दूसरा भी ले लिया! क्या तेज़ी है!'],
+    ['Do run! Bohat achi daur.', 'दो रन! बहुत अच्छी दौड़।'],
+  ),
+  three: ur([
+    'Teen run! Kya daur lagayi hai dono ne!',
+    'तीन रन! क्या दौड़ लगाई है दोनों ने!',
+  ]),
+  four: ur(
+    [
+      'Aur yeh chauka! Kya shaandaar shot hai!',
+      'और ये चौका! क्या शानदार शॉट है!',
+    ],
+    [
+      'Gap mil gaya! Gend boundary ke bahar! Chaar run!',
+      'गैप मिल गया! गेंद बाउंड्री के बाहर! चार रन!',
+    ],
+    [
+      'Fielder dekhta reh gaya! Zabardast chauka!',
+      'फ़ील्डर देखता रह गया! ज़बरदस्त चौका!',
+    ],
+    ['Goli ki tarah nikli gend! Chaar run!', 'गोली की तरह निकली गेंद! चार रन!'],
+  ),
+  'four+': ur(
+    [
+      'Taaqat nahi, sirf timing! Yahi hai asal khoobsurti!',
+      'ताक़त नहीं, सिर्फ़ टाइमिंग! यही है असल ख़ूबसूरती!',
+    ],
+    [
+      'Aisa shot roz roz dekhne ko nahi milta!',
+      'ऐसा शॉट रोज़ रोज़ देखने को नहीं मिलता!',
+    ],
+    ['Wah wah wah! Dil khush kar diya!', 'वाह वाह वाह! दिल ख़ुश कर दिया!'],
+  ),
+  six: ur(
+    [
+      'Aur yeh gaya! Boundary ke bahar! Chhakka!',
+      'और ये गया! बाउंड्री के बाहर! छक्का!',
+    ],
+    [
+      'Chhakka! Kya zabardast chhakka maara hai!',
+      'छक्का! क्या ज़बरदस्त छक्का मारा है!',
+    ],
+    ['Bohat lamba! Bohat bara! Chhay run!', 'बहुत लम्बा! बहुत बड़ा! छह रन!'],
+    [
+      'Gend gayi darakhton mein! Chhakka! Maza aa gaya!',
+      'गेंद गई दरख़्तों में! छक्का! मज़ा आ गया!',
+    ],
+  ),
+  'six+': ur(
+    ['Koi jaaye aur gend dhoond ke laaye!', 'कोई जाए और गेंद ढूँढ के लाए!'],
+    [
+      'Bowler ka chehra dekhiye! Yaqeen nahi aa raha!',
+      'बॉलर का चेहरा देखिए! यक़ीन नहीं आ रहा!',
+    ],
+    ['Is ko kehte hain asal taaqat!', 'इसको कहते हैं असल ताक़त!'],
+  ),
+  bowled: ur(
+    [
+      'Bowled! Uraa ke rakh di wickets! Kya gend thi!',
+      'बोल्ड! उड़ा के रख दीं विकेटें! क्या गेंद थी!',
+    ],
+    ['Danda ukhaar diya! Clean bowled!', 'डंडा उखाड़ दिया! क्लीन बोल्ड!'],
+  ),
+  caught: ur(
+    [
+      'Fielder neeche... aur pakar liya! Out!',
+      'फ़ील्डर नीचे... और पकड़ लिया! आउट!',
+    ],
+    [
+      'Catch! Kya zabardast catch hai! Jaana parega!',
+      'कैच! क्या ज़बरदस्त कैच है! जाना पड़ेगा!',
+    ],
+  ),
+  lbw: ur([
+    'Zor ki appeal... aur ungli uth gayi! Out!',
+    'ज़ोर की अपील... और उँगली उठ गई! आउट!',
+  ]),
+  runout: ur([
+    'Seedha nishana! Aur woh bahar hai! Run out!',
+    'सीधा निशाना! और वो बाहर है! रन आउट!',
+  ]),
+  'wicket+': ur(
+    [
+      'Yeh wicket match ka rukh badal sakti hai!',
+      'ये विकेट मैच का रुख़ बदल सकती है!',
+    ],
+    [
+      'Bohat maayoos hoga woh. Lamba safar hai wapsi ka.',
+      'बहुत मायूस होगा वो। लम्बा सफ़र है वापसी का।',
+    ],
+    ['Dekhiye bowler ki khushi!', 'देखिए बॉलर की ख़ुशी!'],
+  ),
+  beaten: ur(
+    [
+      'Beat ho gaye! Balle ke bilkul paas se nikli!',
+      'बीट हो गए! बल्ले के बिल्कुल पास से निकली!',
+    ],
+    ['Oho! Baal baal bache!', 'ओहो! बाल बाल बचे!'],
+    ['Ghumaya, magar kuch nahi laga!', 'घुमाया, मगर कुछ नहीं लगा!'],
+  ),
+  edge: ur(['Kinara laga...', 'किनारा लगा...']),
+  dropped: ur([
+    'Catch chhoot gaya! Ohoho! Yeh bohat mehnga par sakta hai!',
+    'कैच छूट गया! ओहो हो! ये बहुत महँगा पड़ सकता है!',
+  ]),
+  noball: ur([
+    'No ball! Aur ab free hit! Khul ke maarein!',
+    'नो बॉल! और अब फ़्री हिट! खुल के मारें!',
+  ]),
+  wide: ur(['Wide! Ek run tohfe mein.', 'वाइड! एक रन तोहफ़े में।']),
+  saved: ur([
+    'Magar free hit hai! Bach gaye, bach gaye!',
+    'मगर फ़्री हिट है! बच गए, बच गए!',
+  ]),
+  break: ur([
+    'Innings khatam! Ab asal imtihaan shuru hoga!',
+    'इनिंग्स ख़त्म! अब असल इम्तिहान शुरू होगा!',
+  ]),
+  won: ur(
+    ['Jeet gaye! Jeet gaye! Kya match tha!', 'जीत गए! जीत गए! क्या मैच था!'],
+    [
+      'Aur yeh match apne naam kar liya! Mubarak ho!',
+      'और ये मैच अपने नाम कर लिया! मुबारक हो!',
+    ],
+  ),
+  lost: ur([
+    'Match khatam. Jaan laga di, magar aaj qismat saath nahi thi.',
+    'मैच ख़त्म। जान लगा दी, मगर आज क़िस्मत साथ नहीं थी।',
+  ]),
+  tie: ur([
+    'Match barabar! Yaqeen nahi aata! Barabar!',
+    'मैच बराबर! यक़ीन नहीं आता! बराबर!',
+  ]),
+  'end+': ur([
+    'Yaadgaar match tha. Apna khayal rakhiye, Allah Hafiz!',
+    'यादगार मैच था। अपना ख़याल रखिए, अल्लाह हाफ़िज़!',
+  ]),
+  'by-Danial': ur([
+    'Danial gend ke saath, aur raftaar in ki pehchaan hai.',
+    'दानियाल गेंद के साथ, और रफ़्तार इनकी पहचान है।',
+  ]),
+  'by-Rafay': ur([
+    'Ab Rafay aaye hain, apni off spin ke saath.',
+    'अब राफ़े आए हैं, अपनी ऑफ़ स्पिन के साथ।',
+  ]),
+  'by-Shayan': ur([
+    'Shayan aa rahe hain. In ki swing se bach ke!',
+    'शायान आ रहे हैं। इनकी स्विंग से बच के!',
+  ]),
+  'by-Moiz': ur([
+    'Ab Moiz ki baari. Leg spin aur googly ke ustaad!',
+    'अब मोइज़ की बारी। लेग स्पिन और गूगली के उस्ताद!',
+  ]),
+  'in-Taimoor': ur([
+    'Saamne Taimoor hain. Drive in ka pasandeeda shot hai.',
+    'सामने तैमूर हैं। ड्राइव इनका पसंदीदा शॉट है।',
+  ]),
+  'in-Sarim': ur([
+    'Sarim aaye hain. Bijli ki tarah daurte hain!',
+    'सारिम आए हैं। बिजली की तरह दौड़ते हैं!',
+  ]),
+  'in-Zohaib': ur([
+    'Zohaib maidan mein! Yeh rukne wale nahi!',
+    'ज़ोहैब मैदान में! ये रुकने वाले नहीं!',
+  ]),
+  'in-Haris': ur([
+    'Ab Haris. In ko jagah di, to cut kar denge!',
+    'अब हारिस। इनको जगह दी, तो कट कर देंगे!',
+  ]),
+  'in-Fahad': ur([
+    'Fahad aa gaye! Seedhe aur lambe chhakke maarte hain!',
+    'फ़हद आ गए! सीधे और लम्बे छक्के मारते हैं!',
+  ]),
+  'in-Ahsan': ur([
+    'Aakhri balle baaz Ahsan. Ab sab kuch in par hai!',
+    'आख़िरी बल्लेबाज़ अहसन। अब सब कुछ इन पर है!',
+  ]),
+} satisfies Record<Slot, readonly Line[]>;
+
 export const LINES: Record<Tongue, Record<Slot, readonly Line[]>> = {
-  en: {
-    intro: en(
-      'Hello from FAST Lahore! What a crowd we have for this one.',
-      'Welcome to the FAST cricket ground. The players are on their way out.',
-    ),
-    'intro+': en('It is a lovely pitch, Zubair. Runs for the brave today.'),
-    toss: en('The captains shake hands, and up goes the coin.'),
-    start: en(
-      'Everybody is in place. Here we go!',
-      'The umpire is ready. Let us play!',
-    ),
-    over: en(
-      'That is the end of the over.',
-      'End of the over. Time for a new bowler.',
-    ),
-    lastover: en('This is it, the last over!'),
-    lastball: en('One ball to go! Nobody is sitting down now.'),
-    near: en('They are so close now. One good shot could do it.'),
-    tight: en(
-      'They need boundaries from here.',
-      'The pressure is building, and the rate is climbing.',
-    ),
-    easy: en('No need to hurry. Singles will do the job.'),
-    fast: en('Good pace on that one.', 'Quick, and right on the money.'),
-    swing: en('That one swung away late.', 'Lovely shape through the air.'),
-    offspin: en('Off spin, turning in to the batter.'),
-    legspin: en('Leg spin, and it turned away sharply.'),
-    yorker: en(
-      'A yorker, right at the toes!',
-      'That is the yorker. So hard to hit.',
-    ),
-    bouncer: en(
-      'Short, and it climbed on him.',
-      'The bouncer! That is a message.',
-    ),
-    slower: en(
-      'The slower ball. Very clever.',
-      'He took the pace off that one.',
-    ),
-    googly: en('The googly! It turned the other way.'),
-    drive: en('Driven!', 'Lovely drive!'),
-    cut: en('Cut away!'),
-    pull: en('He pulls it!'),
-    sweep: en('Swept away!'),
-    glance: en('Just a little touch.'),
-    block: en('Solid defence.', 'He blocks it.'),
-    high: en('In the air!', 'That has gone up high!', 'He goes big!'),
-    dot: en('No run.', 'Straight to the fielder.', 'Nothing from that ball.'),
-    'dot+': en(
-      'Good bowling. He gave him no room at all.',
-      'He has to turn those into singles.',
-    ),
-    one: en('They take the single.', 'Quick single, well run.'),
-    two: en('They come back for the second!', 'Two more to the total.'),
-    three: en('Three! Superb running.'),
-    four: en(
-      'Four! He found the gap perfectly.',
-      'That is four! No need to run for those.',
-      'Beautiful shot, and it races away for four!',
-      'Four more! The fielder just watched it go.',
-    ),
-    'four+': en(
-      'The timing, not the power. That is what I love.',
-      'He saw it early and picked his side.',
-    ),
-    six: en(
-      'Six! That is enormous!',
-      'It is up, it is over, it is six!',
-      'Oh, what a hit! Six runs!',
-      'Into the crowd! Six!',
-    ),
-    'six+': en(
-      'Somebody will have to go and find that ball.',
-      'You will not see a cleaner hit than that.',
-    ),
-    bowled: en(
-      'Bowled him! The stumps are all over the place!',
-      'Clean bowled! What a delivery!',
-    ),
-    caught: en(
-      'Caught! He has got him!',
-      'In the air, and taken! That is out!',
-    ),
-    lbw: en('Big appeal, and up goes the finger! Leg before!'),
-    runout: en('Direct hit, and he is gone! Run out!'),
-    'wicket+': en(
-      'That is exactly what they needed.',
-      'He will not want to watch that one again.',
-    ),
-    beaten: en('Beaten! That went past the bat.', 'Oh, so close to the edge!'),
-    edge: en('Off the edge!', 'He got a thick edge on that.'),
-    dropped: en('Dropped! That could be the match.'),
-    noball: en('No-ball! And a free hit to come.'),
-    wide: en('Wide. That is a free run.'),
-    saved: en('Not out! He gets away with it.'),
-    break: en('That is the innings. A good target to chase.'),
-    won: en(
-      'They have done it! What a win!',
-      'That is the match! The crowd goes wild!',
-    ),
-    lost: en('It is all over. So close, but not today.'),
-    tie: en('It is a tie! You could not write it better.'),
-    'end+': en('What a game of cricket. Thank you for being with us.'),
-  },
-  ur: {
-    intro: ur(
-      [
-        'Assalam o alaikum FAST Lahore se! Kya mahaul hai aaj, kya mahaul hai!',
-        'السلام علیکم فاسٹ لاہور سے! کیا ماحول ہے آج، کیا ماحول ہے!',
-      ],
-      [
-        'Khush aamdeed! Khilari maidan mein aa rahe hain, aur josh dekhiye!',
-        'خوش آمدید! کھلاڑی میدان میں آ رہے ہیں، اور جوش دیکھیے!',
-      ],
-    ),
-    'intro+': ur([
-      'Pitch bohat achi lag rahi hai. Aaj runs banenge!',
-      'پچ بہت اچھی لگ رہی ہے۔ آج رنز بنیں گے!',
-    ]),
-    toss: ur([
-      'Dono kaptaan haath mila rahe hain, aur ab sikka uchhla!',
-      'دونوں کپتان ہاتھ ملا رہے ہیں، اور اب سکہ اچھلا!',
-    ]),
-    start: ur(
-      [
-        'Sab tayyar hain. Chaliye, shuru karte hain!',
-        'سب تیار ہیں۔ چلیے، شروع کرتے ہیں!',
-      ],
-      [
-        'Umpire tayyar, bowler tayyar. Khel shuru!',
-        'امپائر تیار، بولر تیار۔ کھیل شروع!',
-      ],
-    ),
-    over: ur(
-      ['Over khatam hua.', 'اوور ختم ہوا۔'],
-      [
-        'Aur isi ke saath over mukammal. Ab naya bowler aayega.',
-        'اور اسی کے ساتھ اوور مکمل۔ اب نیا بولر آئے گا۔',
-      ],
-    ),
-    lastover: ur([
-      'Aakhri over! Dil thaam ke baithiye!',
-      'آخری اوور! دل تھام کے بیٹھیے!',
-    ]),
-    lastball: ur([
-      'Sirf ek gend baqi! Kya hoga ab?',
-      'صرف ایک گیند باقی! کیا ہوگا اب؟',
-    ]),
-    near: ur([
-      'Manzil bohat qareeb hai. Bas ek acha shot!',
-      'منزل بہت قریب ہے۔ بس ایک اچھا شاٹ!',
-    ]),
-    tight: ur(
-      [
-        'Ab chauke chahiye, singles se kaam nahi chalega.',
-        'اب چوکے چاہییں، سنگلز سے کام نہیں چلے گا۔',
-      ],
-      ['Dabao barhta ja raha hai.', 'دباؤ بڑھتا جا رہا ہے۔'],
-    ),
-    easy: ur([
-      'Koi jaldi nahi. Aaram se ek ek run lein.',
-      'کوئی جلدی نہیں۔ آرام سے ایک ایک رن لیں۔',
-    ]),
-    fast: ur(
-      ['Kya raftaar thi is gend mein!', 'کیا رفتار تھی اس گیند میں!'],
-      ['Tez gend, bilkul nishane par.', 'تیز گیند، بالکل نشانے پر۔'],
-    ),
-    swing: ur([
-      'Hawa mein ghoom gayi! Kamaal ki swing.',
-      'ہوا میں گھوم گئی! کمال کی سوئنگ۔',
-    ]),
-    offspin: ur([
-      'Off spin, gend andar ki taraf aayi.',
-      'آف اسپن، گیند اندر کی طرف آئی۔',
-    ]),
-    legspin: ur([
-      'Leg spin! Gend bahar nikal gayi.',
-      'لیگ اسپن! گیند باہر نکل گئی۔',
-    ]),
-    yorker: ur(
-      ['Yorker! Seedhi pairon mein!', 'یارکر! سیدھی پیروں میں!'],
-      [
-        'Yeh hai yorker. Khelna bohat mushkil.',
-        'یہ ہے یارکر۔ کھیلنا بہت مشکل۔',
-      ],
-    ),
-    bouncer: ur([
-      'Bouncer! Sar ke paas se guzri!',
-      'باؤنسر! سر کے پاس سے گزری!',
-    ]),
-    slower: ur([
-      'Slower ball! Bohat chalaki se ki.',
-      'سلوور بال! بہت چالاکی سے کی۔',
-    ]),
-    googly: ur(['Googly! Ulti taraf ghoom gayi.', 'گوگلی! الٹی طرف گھوم گئی۔']),
-    drive: ur(
-      ['Kya drive hai!', 'کیا ڈرائیو ہے!'],
-      ['Khoobsurat drive!', 'خوبصورت ڈرائیو!'],
-    ),
-    cut: ur(['Cut kar diya!', 'کٹ کر دیا!']),
-    pull: ur(['Pull shot!', 'پل شاٹ!']),
-    sweep: ur(['Sweep khela!', 'سویپ کھیلا!']),
-    glance: ur(['Halka sa haath lagaya.', 'ہلکا سا ہاتھ لگایا۔']),
-    block: ur(['Mazboot difaa.', 'مضبوط دفاع۔'], ['Rok liya.', 'روک لیا۔']),
-    high: ur(
-      ['Hawa mein!', 'ہوا میں!'],
-      ['Uthaa ke maara!', 'اٹھا کے مارا!'],
-      ['Bohat ooncha gaya hai!', 'بہت اونچا گیا ہے!'],
-    ),
-    dot: ur(
-      ['Koi run nahi.', 'کوئی رن نہیں۔'],
-      ['Seedha fielder ke paas.', 'سیدھا فیلڈر کے پاس۔'],
-      ['Is gend par kuch nahi mila.', 'اس گیند پر کچھ نہیں ملا۔'],
-    ),
-    'dot+': ur(
-      [
-        'Bohat achi bowling! Jagah hi nahi di.',
-        'بہت اچھی بولنگ! جگہ ہی نہیں دی۔',
-      ],
-      [
-        'Aisi gendon par single lena chahiye.',
-        'ایسی گیندوں پر سنگل لینا چاہیے۔',
-      ],
-    ),
-    one: ur(
-      ['Ek run le liya.', 'ایک رن لے لیا۔'],
-      ['Tez daure, aur ek run mil gaya.', 'تیز دوڑے، اور ایک رن مل گیا۔'],
-    ),
-    two: ur([
-      'Doosre ke liye bhi aa gaye! Do run.',
-      'دوسرے کے لیے بھی آ گئے! دو رن۔',
-    ]),
-    three: ur(['Teen run! Kya daur lagayi hai!', 'تین رن! کیا دوڑ لگائی ہے!']),
-    four: ur(
-      ['Chauka! Kya shot hai, kya shot hai!', 'چوکا! کیا شاٹ ہے، کیا شاٹ ہے!'],
-      [
-        'Aur yeh lagaa chaar runs ke liye! Zabardast!',
-        'اور یہ لگا چار رنز کے لیے! زبردست!',
-      ],
-      [
-        'Gap mil gaya, aur gend boundary ke bahar! Chauka!',
-        'گیپ مل گیا، اور گیند باؤنڈری کے باہر! چوکا!',
-      ],
-      ['Fielder dekhta reh gaya! Chaar run!', 'فیلڈر دیکھتا رہ گیا! چار رن!'],
-    ),
-    'four+': ur(
-      [
-        'Taaqat nahi, timing! Yehi to khoobsurti hai.',
-        'طاقت نہیں، ٹائمنگ! یہی تو خوبصورتی ہے۔',
-      ],
-      ['Pehle se parh liya tha is gend ko.', 'پہلے سے پڑھ لیا تھا اس گیند کو۔'],
-    ),
-    six: ur(
-      ['Chhakka! Aasmaan mein pohancha diya!', 'چھکا! آسمان میں پہنچا دیا!'],
-      [
-        'Yeh gaya, yeh gaya, aur yeh gaya! Chhay run!',
-        'یہ گیا، یہ گیا، اور یہ گیا! چھ رن!',
-      ],
-      ['O ho ho! Kya chhakka maara hai!', 'اوہو ہو! کیا چھکا مارا ہے!'],
-      ['Gend tamashaiyon mein! Chhakka!', 'گیند تماشائیوں میں! چھکا!'],
-    ),
-    'six+': ur(
-      [
-        'Ab gend dhoondne jana parega bhai!',
-        'اب گیند ڈھونڈنے جانا پڑے گا بھائی!',
-      ],
-      ['Is se saaf hit aap nahi dekhenge.', 'اس سے صاف ہٹ آپ نہیں دیکھیں گے۔'],
-    ),
-    bowled: ur(
-      ['Bowled! Wickets bikhar gayin!', 'بولڈ! وکٹیں بکھر گئیں!'],
-      [
-        'Uraa ke rakh di wickets! Kya gend thi!',
-        'اڑا کے رکھ دیں وکٹیں! کیا گیند تھی!',
-      ],
-    ),
-    caught: ur(
-      ['Hawa mein, aur catch! Out ho gaye!', 'ہوا میں، اور کیچ! آؤٹ ہو گئے!'],
-      ['Pakar liya! Zabardast catch!', 'پکڑ لیا! زبردست کیچ!'],
-    ),
-    lbw: ur([
-      'Zor ki appeal, aur umpire ki ungli uth gayi! Out!',
-      'زور کی اپیل، اور امپائر کی انگلی اٹھ گئی! آؤٹ!',
-    ]),
-    runout: ur([
-      'Seedha nishana! Run out! Wapas jana parega!',
-      'سیدھا نشانہ! رن آؤٹ! واپس جانا پڑے گا!',
-    ]),
-    'wicket+': ur(
-      ['Isi wicket ki talaash thi inhein.', 'اسی وکٹ کی تلاش تھی انہیں۔'],
-      ['Yeh wicket match badal sakti hai.', 'یہ وکٹ میچ بدل سکتی ہے۔'],
-    ),
-    beaten: ur(
-      [
-        'Beat ho gaye! Balle ke paas se nikli!',
-        'بیٹ ہو گئے! بلے کے پاس سے نکلی!',
-      ],
-      ['Baal baal bache!', 'بال بال بچے!'],
-    ),
-    edge: ur(
-      ['Kinara laga!', 'کنارہ لگا!'],
-      ['Balle ka kinara le gayi gend.', 'بلے کا کنارہ لے گئی گیند۔'],
-    ),
-    dropped: ur([
-      'Catch chhoot gaya! Yeh mehnga par sakta hai.',
-      'کیچ چھوٹ گیا! یہ مہنگا پڑ سکتا ہے۔',
-    ]),
-    noball: ur([
-      'No ball! Aur agli gend free hit hai.',
-      'نو بال! اور اگلی گیند فری ہٹ ہے۔',
-    ]),
-    wide: ur(['Wide! Ek run muft mein.', 'وائیڈ! ایک رن مفت میں۔']),
-    saved: ur(['Not out! Bach gaye!', 'ناٹ آؤٹ! بچ گئے!']),
-    break: ur([
-      'Innings khatam. Ab dekhte hain hadaf mil pata hai ya nahi.',
-      'اننگز ختم۔ اب دیکھتے ہیں ہدف مل پاتا ہے یا نہیں۔',
-    ]),
-    won: ur(
-      [
-        'Jeet gaye! Kya match tha, kya match tha!',
-        'جیت گئے! کیا میچ تھا، کیا میچ تھا!',
-      ],
-      [
-        'Aur match jeet liya! Tamashai jhoom uthe!',
-        'اور میچ جیت لیا! تماشائی جھوم اٹھے!',
-      ],
-    ),
-    lost: ur([
-      'Match khatam. Bohat qareeb aaye, magar aaj nahi.',
-      'میچ ختم۔ بہت قریب آئے، مگر آج نہیں۔',
-    ]),
-    tie: ur(['Match barabar! Yaqeen nahi aata!', 'میچ برابر! یقین نہیں آتا!']),
-    'end+': ur([
-      'Lajawab cricket dekhne ko mili. Allah Hafiz!',
-      'لاجواب کرکٹ دیکھنے کو ملی۔ اللہ حافظ!',
-    ]),
-  },
+  en: EN,
+  ur: UR,
 };
 
-/** "12 runs needed" and "from 9 balls": two recordings behind each other. */
-export const MOST_RUNS = 36,
-  MOST_BALLS = 24;
+/** What is needed is said in the last over: a whole sentence for every case. */
+export const MOST_RUNS = 12,
+  MOST_BALLS = 6;
+export const canSay = (runs: number, balls: number) =>
+  runs >= 1 &&
+  balls >= 1 &&
+  balls <= MOST_BALLS &&
+  runs <= Math.min(MOST_RUNS, balls * 6);
 export const needText: Record<Tongue, (runs: number, balls: number) => string> =
   {
     en: (r, b) =>
-      `${r} run${r === 1 ? '' : 's'} needed from ${b} ball${b === 1 ? '' : 's'}.`,
-    ur: (r, b) => `${b} ${b === 1 ? 'gend' : 'gendon'} par ${r} run darkaar.`,
+      b === 1
+        ? `${r} needed off the last ball!`
+        : `${r} needed from ${b} balls.`,
+    ur: (r, b) =>
+      b === 1
+        ? `Aakhri gend par ${r} run chahiye!`
+        : `${b} gendon par ${r} run chahiye.`,
   };

@@ -14,7 +14,7 @@ interface Sheet {
   cues: Record<string, readonly [at: number, length: number]>;
 }
 const SHEETS = sheet as unknown as Partial<Record<Tongue, Sheet>>;
-const LEVEL = 0.85;
+const LEVEL = 1.1;
 /** Of the files (scripts/build-commentary.py). */
 const RATE = 24000;
 /** Decoders put a few hundredths of a second in front of an MP3. */

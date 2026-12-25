@@ -14,6 +14,7 @@ import type {
   MiniGameContext,
   MiniGameDef,
   MiniGameHud,
+  SetupHud,
   MiniGameResult,
   Session,
 } from '../types';
@@ -23,7 +24,7 @@ import { CommentaryVoice } from '../../world/commentary-voice';
 import { CHOICES, Commentary, shotSlot } from './commentary';
 import type { Choice } from './commentary';
 import type { Slot } from './commentary-lines';
-import { Entrance, flight } from './entrance';
+import { Entrance } from './entrance';
 import { Arrival } from '../sports/athlete';
 import type { Athlete, Motion, Stance } from '../sports/athlete';
 import { CRICKET, VOLLEYBALL_NET, cricketCourt } from '../sports/courts';
@@ -176,6 +177,7 @@ const HARD_EYE = 0.5;
 const CATCH_UP = 1.3;
 /** Runs an over to choose from; the first answer is a surprise. */
 const RATES = [6, 9, 12, 15, 18] as const;
+const OVERS = [2, 5, 10] as const;
 
 /** Metres the bowler still has to run, `t` seconds after he set off. */
 const RUN = (() => {
@@ -212,8 +214,7 @@ type Phase =
   | 'end';
 
 interface Ask {
-  /** Over the question; left out: the name of the game. */
-  title?: string;
+  title: string;
   text: string;
   options: string[];
   pick: (i: number) => void;
@@ -239,6 +240,16 @@ const VOICE_KEY = 'cricket-commentary';
 const savedVoice = () =>
   readKept<Choice>(VOICE_KEY, z.enum(['both', 'en', 'ur', 'off']), 'both');
 
+const SETUP_KEY = 'cricket-setup';
+const upTo = (n: number) => z.number().int().min(0).max(n);
+const setupSchema = z.object({
+  level: upTo(2),
+  overs: upTo(OVERS.length - 1),
+  goal: upTo(RATES.length),
+});
+/** The people round the ground stay behind the commentators (share). */
+const CROWD = 0.3;
+
 export class Cricket implements Session {
   readonly freeMovement = false;
   readonly ownsCamera = true;
@@ -263,6 +274,13 @@ export class Cricket implements Session {
   last: { word: string; stroke?: Stroke | undefined } | undefined;
 
   private ask: Ask | undefined;
+  /** The setup screen is open. */
+  private sets = false;
+  private chosen = readKept(SETUP_KEY, setupSchema, {
+    level: 0,
+    overs: 0,
+    goal: 0,
+  });
   /** Esc: the match stands still behind this menu. */
   private paused: Ask | undefined;
   /** Seconds until it goes on after the pause. */
@@ -507,7 +525,7 @@ export class Cricket implements Session {
     // A click beside a menu must not take the mouse away from it.
     if (typeof document !== 'undefined')
       ctx.listen(document, 'pointerlockchange', () => {
-        if (this.asks) freeMouse();
+        if (this.asks || this.sets) freeMouse();
       });
 
     this.begin();
@@ -541,82 +559,115 @@ export class Cricket implements Session {
   // ------------------------------------------------------------ before a match
 
   private begin() {
-    const r = this.ctx.random;
     this.left = false;
-    const level = (text: string, go: () => void): Ask => ({
-      text,
-      options: [...Object.values(LEVELS).map((l) => l.name), this.voiced()],
-      pick: (i) => {
-        const picked = (Object.keys(LEVELS) as Level[])[i];
-        if (!picked) {
-          // The next choice of commentary; the question stays.
-          this.nextVoice();
-          this.ask = level(text, go);
-          return;
-        }
-        this.level = picked;
-        go();
-      },
-    });
-    const length = (each: string, go: (overs: number) => void): Ask => ({
-      text: 'How long is the match?',
-      options: [2, 5, 10].map((o) => `${o} overs${each}`),
-      pick: (i) => go([2, 5, 10][i]!),
-    });
-    const goal = (
-      text: string,
-      o: number,
-      go: (runs: number) => void,
-    ): Ask => ({
-      text,
-      options: ['Random', ...RATES.map((n) => `${n * o} runs`)],
-      pick: (i) => go(i ? RATES[i - 1]! * o : Math.round((6.5 + r() * 10) * o)),
-    });
-    const wickets = (o: number) => (o > 2 ? 5 : 3);
-    if (this.mode === 'match')
-      this.ask = length(' each', (o) => {
-        this.ask = level('How good is the other side?', () =>
-          this.walkIn(`${o} overs each`, () => this.toss(o)),
-        );
-      });
-    else {
-      const bats = this.mode !== 'bowling';
-      this.ask = level(
-        bats ? 'How good are the bowlers?' : 'How good are the batters?',
-        () => {
-          this.ask = length('', (o) => {
-            this.ask = goal(
-              bats
-                ? 'How many runs do you want to chase?'
-                : 'How many runs do you want to defend?',
-              o,
-              (runs) =>
-                this.walkIn(
-                  bats ? `Chase ${runs} runs` : `Defend ${runs} runs`,
-                  () => this.start(o, wickets(o), bats ? 'you' : 'them', runs),
-                  bats,
-                ),
-            );
-          });
-        },
-      );
-    }
+    this.ask = undefined;
+    this.sets = true;
     freeMouse();
-    // Something to look at behind the questions.
+    // Your player in front of the camera: with the bat, or with the ball.
     this.match = undefined;
-    this.batting = true;
+    this.batting = this.mode !== 'bowling';
     this.next = delivery(this.ground, 'fast', 0, 0);
     this.play = this.newPlay();
     this.place();
+  }
+
+  /** The screen before the match. */
+  private settings(): SetupHud {
+    const { mode, chosen } = this;
+    const o = OVERS[chosen.overs]!;
+    const bats = mode !== 'bowling';
+    const choices = Object.keys(CHOICES) as Choice[];
+    return {
+      title:
+        mode === 'match'
+          ? 'Play a match'
+          : bats
+            ? 'Chase it down'
+            : 'Defend it',
+      lead:
+        mode === 'match'
+          ? 'Toss the coin, bat and bowl. Whoever has more runs at the end wins.'
+          : bats
+            ? 'They have set the target. Get there before the overs or your wickets run out.'
+            : 'Your runs are on the board. Do not let them get there.',
+      rows: [
+        {
+          id: 'level',
+          label: mode === 'match' ? 'Other side' : bats ? 'Bowlers' : 'Batters',
+          options: Object.values(LEVELS).map((l) => l.name),
+          at: chosen.level,
+        },
+        {
+          id: 'overs',
+          label: mode === 'match' ? 'Overs for each side' : 'Overs',
+          options: OVERS.map(String),
+          at: chosen.overs,
+        },
+        ...(mode === 'match'
+          ? []
+          : [
+              {
+                id: 'goal',
+                label: 'Target',
+                options: ['Random', ...RATES.map((n) => String(n * o))],
+                at: chosen.goal,
+              },
+            ]),
+        {
+          id: 'voice',
+          label: 'Commentary',
+          options: ['Both', 'English', 'Urdu', 'Off'],
+          at: choices.indexOf(this.talk.choice),
+        },
+      ],
+      go:
+        mode === 'match'
+          ? 'To the toss'
+          : bats
+            ? 'Walk out to bat'
+            : 'Take the ball',
+      foes: {
+        title: bats ? 'You face' : 'You bowl to',
+        names: (bats ? BOWLERS : THEM.slice(0, 5)).map((w) => [w.name, w.note]),
+      },
+    };
+  }
+  /** A choice of the setup screen, or its button. */
+  act(id: string) {
+    if (!this.sets || this.paused) return;
+    if (id === 'go') return this.walkOut();
+    const [row, to] = id.split(':');
+    const i = Number(to);
+    if (row === 'voice') return this.voices(i);
+    if (row !== 'level' && row !== 'overs' && row !== 'goal') return;
+    this.chosen = { ...this.chosen, [row]: i };
+    writeKept(SETUP_KEY, this.chosen);
+  }
+  private walkOut() {
+    const { mode, chosen } = this;
+    const o = OVERS[chosen.overs]!;
+    this.sets = false;
+    this.level = (Object.keys(LEVELS) as Level[])[chosen.level]!;
+    if (mode === 'match')
+      return this.walkIn(`${o} overs each`, () => this.toss(o));
+    const bats = mode !== 'bowling';
+    const runs = chosen.goal
+      ? RATES[chosen.goal - 1]! * o
+      : Math.round((6.5 + this.ctx.random() * 10) * o);
+    this.walkIn(
+      `${bats ? 'Chase' : 'Defend'} ${runs} runs`,
+      () => this.start(o, o > 2 ? 5 : 3, bats ? 'you' : 'them', runs),
+      bats,
+    );
   }
 
   /** The commentary in words, for the menus. */
   private voiced() {
     return `Commentary: ${CHOICES[this.talk.choice]}`;
   }
-  private nextVoice() {
+  private voices(i: number) {
     const all = Object.keys(CHOICES) as Choice[];
-    const next = all[(all.indexOf(this.talk.choice) + 1) % all.length]!;
+    const next = all[i % all.length]!;
     this.talk.choose(next);
     writeKept(VOICE_KEY, next);
     this.fetchVoices();
@@ -649,9 +700,9 @@ export class Cricket implements Session {
     else this.entrance.begin([you, keeper, ...fielders.slice(0, 4)], theirs);
     this.entrance.view(at, look);
     this.stage.cutTo(at, look);
-    playSound('crowd-roar', { strength: 0.8 });
+    playSound('crowd-roar', { strength: 0.8 * CROWD });
     playSound('duff-win', { delay: 0.3 });
-    playSound('applause', { strength: 0.8, delay: 1.4 });
+    playSound('applause', { strength: 0.8 * CROWD, delay: 1.4 });
     this.stage.crowd?.applaud();
     this.talk.say('intro', { now: true });
     this.talk.say('intro+', { fresh: 7 });
@@ -725,7 +776,10 @@ export class Cricket implements Session {
     this.newInnings();
     this.talk.say('start', { now: true });
   }
+  /** Batters of theirs who were introduced. */
+  private readonly met = new Set<number>();
   private newInnings() {
+    this.met.clear();
     this.past = [];
     this.hits = [];
     this.field = 'normal';
@@ -749,7 +803,7 @@ export class Cricket implements Session {
     return true;
   }
   private pauseMenu() {
-    const asked = this.ask;
+    const asked = this.ask ?? this.sets;
     const again = asked ? undefined : this.again;
     const picks: [string, () => void][] = [
       [asked ? 'Go on' : 'Resume', () => this.resume()],
@@ -768,7 +822,8 @@ export class Cricket implements Session {
       [
         this.voiced(),
         () => {
-          this.nextVoice();
+          const all = Object.keys(CHOICES);
+          this.voices(all.indexOf(this.talk.choice) + 1);
           this.pauseMenu();
         },
       ],
@@ -784,7 +839,7 @@ export class Cricket implements Session {
   private resume() {
     this.paused = undefined;
     // Before the match the mouse stays with the questions.
-    if (this.ask) return;
+    if (this.ask || this.sets) return;
     this.resumeIn = CATCH_UP;
     aimWithMouse(this.ctx);
     // The button is no longer held: the bowler starts his run again.
@@ -916,14 +971,21 @@ export class Cricket implements Session {
     talk.clear();
     const left = ballsLeft(m),
       n = needed(m);
-    const { balls, freeHit } = now(m);
-    if (freeHit || !balls) return;
-    if (left === 1) talk.say('lastball', { fresh: 2 });
-    else if (left === 6 && m.rules.overs > 1)
+    const { balls, freeHit, striker } = now(m);
+    if (freeHit) return;
+    if (left === 1) {
+      talk.say('lastball', { fresh: 2 });
+      if (n !== undefined) talk.need(n, 1);
+    } else if (left === 6 && m.rules.overs > 1)
       talk.say('lastover', { fresh: 2 });
-    else if (n !== undefined && (left <= 5 || balls % 3 === 2))
-      talk.need(n, left);
-    else if (n !== undefined && balls % 6 === 4)
+    else if (n !== undefined && left <= 5) talk.need(n, left);
+    // Who comes on: a bowler of theirs with the over, a batter of theirs when he comes in.
+    else if (this.batting && balls % 6 === 0)
+      talk.say(`by-${this.bowlerNow.name}` as Slot, { fresh: 3 });
+    else if (!this.batting && !this.met.has(striker)) {
+      this.met.add(striker);
+      talk.say(`in-${THEM[striker]!.name}` as Slot, { fresh: 3 });
+    } else if (n !== undefined && balls % 6 === 4)
       talk.say(
         n <= 6
           ? 'near'
@@ -942,20 +1004,22 @@ export class Cricket implements Session {
     if (d.out && !real.out) talk.say('saved', { now: true });
     else if (real.out) {
       talk.say(real.out, { now: true });
-      talk.say(kind, { fresh: 5 });
       talk.say('wicket+', { fresh: 7 });
     } else if (d.extra) talk.say(d.extra, { now: true });
     else if (real.boundary) {
       const four = real.boundary === 4;
-      talk.say(four ? 'four' : 'six', { now: true });
+      talk.say(four ? 'four' : 'six');
       talk.say(four ? 'four+' : 'six+', { fresh: 6 });
     } else if (real.runs)
       talk.say(real.runs === 1 ? 'one' : real.runs === 2 ? 'two' : 'three');
     else {
+      // A good one has its name; a quiet ball needs few words, or none.
       const missed = stroke?.grade === 'miss';
-      talk.say(missed ? 'beaten' : 'dot', { now: missed });
-      if (!missed && this.balls % 3 === 0) talk.say('dot+', { fresh: 2.6 });
-      else talk.say(kind, { fresh: 2.6 });
+      const turn = this.balls % 3;
+      if (missed) talk.say('beaten', { now: true });
+      if (missed || turn === 0) talk.say(kind, { fresh: 3 });
+      else if (turn === 1) talk.say('dot');
+      else talk.say('dot+', { fresh: 2.6 });
     }
     const { balls } = now(m);
     if (balls % 6 === 0 && balls && !inningsOver(m))
@@ -1148,7 +1212,6 @@ export class Cricket implements Session {
     switch (this.phase) {
       case 'menu':
         this.flown += dt;
-        if (this.ask) this.choose(this.ask);
         break;
       case 'walk':
       case 'toss':
@@ -1224,15 +1287,16 @@ export class Cricket implements Session {
     playSound('crowd-hum', {
       // They hush a little for the loudspeakers.
       strength:
+        CROWD *
         clamp(0.5 + close + run + this.heat * 0.4, 0, 1) *
-        (this.talk.busy ? 0.6 : 1),
+        (this.talk.busy ? 0.5 : 1),
     });
   }
   /** They shout: at the ear, because they stand all round. */
   private roar(id: 'crowd-roar' | 'crowd-ooh', strength: number, delay = 0) {
     if (this.phase === 'replay') return;
     this.heat = Math.min(1, this.heat + strength * 0.6);
-    playSound(id, { strength, delay });
+    playSound(id, { strength: strength * CROWD, delay });
   }
   /** Clicks skip from here on (seconds before the end). */
   private skipAt = 0;
@@ -1446,8 +1510,8 @@ export class Cricket implements Session {
           this.barAt = s.error;
           this.word =
             s.fit === 'right' || s.shot === 'block'
-              ? `${timingWord(s)} · ${s.shot}`
-              : `${timingWord(s)} · ${this.hint(play)}`;
+              ? `${timingWord(s)}, ${s.shot}`
+              : `${timingWord(s)}, ${this.hint(play)}`;
         }
         break;
       }
@@ -1578,10 +1642,10 @@ export class Cricket implements Session {
     if (d.stroke && batting && d.stroke.grade !== 'miss')
       sub =
         d.stroke.fit === 'right' || d.stroke.shot === 'block'
-          ? `${d.stroke.shot} · ${timingWord(d.stroke)}`
-          : `${timingWord(d.stroke)} · ${this.hint(play)}`;
+          ? `${timingWord(d.stroke)}, ${d.stroke.shot}`
+          : `${timingWord(d.stroke)}, ${this.hint(play)}`;
     if (batting)
-      sub = `${sub ? `${sub} · ` : ''}${KINDS.find((k) => k.id === b.kind)!.name} from ${this.bowlerNow.name}`;
+      sub = `${sub ? `${sub}. ` : ''}${KINDS.find((k) => k.id === b.kind)!.name} from ${this.bowlerNow.name}`;
     else
       sub = `${sub ? `${sub}, ` : ''}${kindOf(b.kind).name.toLowerCase()} at ${this.speed} km/h`;
     if (d.out && !real.out)
@@ -1734,7 +1798,7 @@ export class Cricket implements Session {
       this.wait = 3.2;
       this.skipAt = this.wait - 0.8;
       this.roar('crowd-roar', won === 'you' ? 1 : 0.7);
-      playSound('applause', { strength: 1, delay: 1.2 });
+      playSound('applause', { strength: CROWD, delay: 1.2 });
       if (won === 'you') playSound('duff-win', { delay: 0.6 });
     } else if (inningsOver(m)) {
       const i = now(m);
@@ -1795,7 +1859,8 @@ export class Cricket implements Session {
       q.copy(bowler.at).setY(stage.court.y + 1.3);
     else stage.p(ball.x, ball.z, ball.y, q);
     for (const who of stage.athletes) who.look.copy(q);
-    if (before) stage.p(ground.crease, 0, 1, bowler.look);
+    if (before || this.phase === 'menu')
+      stage.p(ground.crease, 0, 1.4, bowler.look);
     for (let k = 0; k < this.men.length; k += 1)
       if (k === play.bowler) this.bowls(dt, bowler);
       else this.fields(dt, k);
@@ -2156,6 +2221,23 @@ export class Cricket implements Session {
     return this.level !== 'hard';
   }
 
+  /** Your player beside the menu, which has the left of the picture. */
+  private portrait(from: Vector3, to: Vector3) {
+    const { stage, ground, batting } = this;
+    const t = Math.min(1, this.flown / 9);
+    const drift = 0.5 * (1 - (1 - t) ** 2);
+    const [a, b] = batting
+      ? [ground.crease - 0.02, 0.36]
+      : [-ground.crease - runLeft(RUNUP), -0.75];
+    if (batting) {
+      stage.p(a - 3.6 + drift, b + 2.3 - drift, 1.05, from);
+      stage.p(a + 0.35, b - 1.65, 1.12, to);
+    } else {
+      stage.p(a + 3.6 - drift, b - 2.1 + drift, 1.2, from);
+      stage.p(a - 0.4, b + 1.65, 1.2, to);
+    }
+  }
+
   /** The place the ball is played from: behind the striker or the bowler. */
   private view(from: Vector3, to: Vector3) {
     const { stage, ground } = this;
@@ -2165,7 +2247,7 @@ export class Cricket implements Session {
       const k = clamp((this.wait - this.pauseBefore) / TAKE, 0, 1);
       stage.p(half + 3.6, 2.9 - 1.2 * k, 1.35 + 0.5 * k, from);
       stage.p(half - 7, 0.7, 1.3, to);
-    } else if (this.phase === 'menu') flight(stage, this.flown, from, to);
+    } else if (this.phase === 'menu') this.portrait(from, to);
     else if (this.intro) this.entrance.view(from, to);
     else if (this.phase === 'replay') {
       const out = this.play.done?.out ?? this.last?.word;
@@ -2188,7 +2270,8 @@ export class Cricket implements Session {
   private film(dt: number) {
     const { stage, play, ground, shown } = this;
     this.view(at, look);
-    let fov = this.intro ? 44 : this.batting ? 42 : 28,
+    let fov =
+        this.phase === 'menu' ? 34 : this.intro ? 44 : this.batting ? 42 : 28,
       gaze = 3;
     if (this.intro) return stage.film(dt, at, look, fov, 5, 5);
     if (this.taking !== this.took) {
@@ -2292,7 +2375,7 @@ export class Cricket implements Session {
       screen.plan(undefined, 1);
       screen.big(
         this.told?.word ?? '',
-        this.told ? `${this.told.sub} · Click to skip` : '',
+        this.told ? `${this.told.sub}. Click to skip` : '',
       );
       return;
     }
@@ -2313,7 +2396,12 @@ export class Cricket implements Session {
           ? [String(left), left === 1 ? 'ball left' : 'balls left']
           : [`Need ${runs}`, `from ${count}`],
       marks: thisOver(i),
-      line: this.names(),
+      pair: [i.striker, i.other].map((n) => {
+        const { name, runs, balls } = i.batters[n]!;
+        return [name, String(runs), String(balls)] as const;
+      }),
+      theirs: i.side === 'them',
+      bowler: this.batting ? this.bowlerNow.name : 'You',
     });
     const waits =
       !this.taking && (this.phase === 'ready' || this.phase === 'runup');
@@ -2397,9 +2485,10 @@ export class Cricket implements Session {
       `#${this.arrow.material.color.getHexString()}`,
     );
   }
-  /** Only what helps at this moment. */
+  /** Only what helps at this moment, and only in the first over. */
   private keys(waits: boolean): Key[] {
     const { play, phase } = this;
+    if (now(this.match!).balls >= 6) return [];
     if (!this.batting)
       return waits
         ? [
@@ -2471,13 +2560,6 @@ export class Cricket implements Session {
             : undefined,
     };
   }
-  private names() {
-    const i = now(this.match!);
-    const a = i.batters[i.striker]!,
-      b = i.batters[i.other]!;
-    return `${a.name}* ${a.runs}, ${b.name} ${b.runs}`;
-  }
-
   hud(): MiniGameHud {
     const { match: m, asks: ask } = this;
     if (ask)
@@ -2486,13 +2568,22 @@ export class Cricket implements Session {
         score: 'Cricket',
         status: '',
         help: this.paused
-          ? 'Click, or press a number · Esc: go on'
+          ? 'Click, or press a number. Esc goes on'
           : 'Click, or press a number',
         question: {
           text: ask.text,
           options: ask.options,
-          menu: ask.title ?? 'Cricket',
+          menu: ask.title,
+          low: !this.paused,
         },
+      };
+    if (this.sets)
+      return {
+        own: true,
+        score: 'Cricket',
+        status: '',
+        help: 'Arrow keys and Enter work too',
+        setup: this.settings(),
       };
     if (!m) return { score: '', status: '', help: '' };
     const i = now(m);

@@ -1,13 +1,14 @@
 """Builds public/audio/commentary-en.mp3 and -ur.mp3 (docs/ASSET_LICENSES.md).
 
   node scripts/commentary-lines.mjs <folder>       the lines, en.json and ur.json
-  (speak them: Kokoro bm_* for English, Piper ur_PK-fasih for Urdu, one WAV
+  (speak them: Kokoro bm_fable for English, Kokoro hm_omega for Urdu, one WAV
    for each line in <folder>/en and <folder>/ur, named after its id)
   python -I scripts/build-commentary.py <folder>
 
 Needs numpy, scipy and ffmpeg. The voices are made by a computer; both men are
-invented. Every line is trimmed and brought to one loudness. Where something
-great happens the voice is a little higher, faster and louder. All lines of a
+invented. Every line gets the sound of a man close to a broadcast microphone, is
+trimmed and brought to one loudness. The Urdu voice is made deeper. Where
+something great happens the voice is a little higher, faster and louder. All lines of a
 language stand behind each other in one file; src/world/commentary-sheet.json
 tells where each begins. A recording of a real person can replace any line:
 put it in the folder under the same name.
@@ -28,7 +29,8 @@ voices = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(voices)
 RATE = voices.RATE
 GAP = 0.25
-CALM = -20.0  # LUFS
+CALM = -17.0  # LUFS
+DEEP = {"en": 1.0, "ur": 1.14}  # longer waves: a lower voice from a bigger chest
 
 # How much higher and faster (1 = as spoken), and how much louder (dB).
 THRILL = {
@@ -39,11 +41,30 @@ THRILL = {
 }
 
 
-def line(path: pathlib.Path, slot: str) -> np.ndarray:
+def bell(x: np.ndarray, hz: float, db: float, q: float) -> np.ndarray:
+    """One band of an equaliser."""
+    a = 10 ** (db / 40)
+    w = 2 * np.pi * hz / RATE
+    al, c = np.sin(w) / (2 * q), np.cos(w)
+    return signal.lfilter([1 + al * a, -2 * c, 1 - al * a], [1 + al / a, -2 * c, 1 - al / a], x)
+
+
+def close(x: np.ndarray) -> np.ndarray:
+    """Chest and clear words; the quiet syllables come up to the loud ones."""
+    x = bell(bell(bell(x, 125, 4, 0.8), 320, -2.5, 1), 3000, 4.5, 0.8)
+    e = np.maximum(voices.envelope(x, 0.03), 1e-4)
+    level = np.sqrt(np.mean(x**2)) * 0.7
+    gain = np.where(e > level, (level / e) ** 0.6, 1)
+    n = int(0.04 * RATE)
+    return x * np.convolve(gain, np.ones(n) / n, "same")
+
+
+def line(path: pathlib.Path, slot: str, deep: float) -> np.ndarray:
     fast, loud = THRILL.get(slot, (1.0, 0.0))
     x = voices.read(path)
-    if fast != 1:
-        x = signal.resample(x, int(len(x) / fast))
+    if fast != deep:
+        x = signal.resample(x, int(len(x) * deep / fast))
+    x = close(x)
     voices.LEVEL = CALM + loud
     return voices.cut(x, (0, len(x) / RATE))
 
@@ -53,7 +74,7 @@ def build(folder: pathlib.Path, tongue: str) -> dict:
     parts, cues, at = [gap], {}, GAP
     for item in json.loads((folder / f"{tongue}.json").read_text(encoding="utf8")):
         name = item["id"]
-        x = line(folder / tongue / f"{name}.wav", name.rsplit("-", 1)[0])
+        x = line(folder / tongue / f"{name}.wav", name.rsplit("-", 1)[0], DEEP[tongue])
         cues[name] = [round(at, 3), round(len(x) / RATE, 3)]
         parts += [x, gap]
         at += (len(x) + len(gap)) / RATE

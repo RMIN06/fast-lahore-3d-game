@@ -1,11 +1,5 @@
 import type { ShotName } from './batting';
-import {
-  LINES,
-  MOST_BALLS,
-  MOST_RUNS,
-  NAMES,
-  needText,
-} from './commentary-lines';
+import { canSay, LINES, NAMES, needText } from './commentary-lines';
 import type { Slot, Tongue } from './commentary-lines';
 
 // Who says what, and when. One man leads, the other answers; with both
@@ -36,6 +30,8 @@ interface Saying {
   tongue: Tongue;
   text: string;
   ids: string[];
+  /** The second man: he lets the first one finish and the crowd have a moment. */
+  answer?: boolean;
   /** Seconds after which nobody wants to hear it any more. */
   fresh: number;
 }
@@ -43,7 +39,8 @@ interface Saying {
 /** Reading time of a line without a voice (s). */
 const readFor = (text: string) => 0.9 + text.length * 0.052;
 /** A breath between two lines (s). */
-const BREATH = 0.12;
+const BREATH = 0.05;
+const MOMENT = 0.6;
 
 export class Commentary {
   caption: Caption | undefined;
@@ -82,15 +79,21 @@ export class Commentary {
     let i = Math.floor(this.random() * list.length);
     if (i === last) i = (i + 1) % list.length;
     this.used.set(key, i);
-    this.add({ tongue, text: list[i]!.text, ids: [`${slot}-${i}`] }, how);
+    this.add(
+      {
+        tongue,
+        text: list[i]!.text,
+        ids: [`${slot}-${i}`],
+        answer: slot.endsWith('+'),
+      },
+      how,
+    );
   }
-  /** "7 runs needed from 5 balls." */
+  /** "7 needed from 5 balls." */
   need(runs: number, balls: number) {
     const tongue = this.tongueOf(false);
     if (!tongue || runs < 1 || balls < 1) return;
-    const spoken = runs <= MOST_RUNS && balls <= MOST_BALLS;
-    const ids = spoken ? [`runs-${runs}`, `balls-${balls}`] : [];
-    if (tongue === 'ur') ids.reverse();
+    const ids = canSay(runs, balls) ? [`need-${runs}-${balls}`] : [];
     this.add(
       { tongue, text: needText[tongue](runs, balls), ids },
       { fresh: 3 },
@@ -116,6 +119,7 @@ export class Commentary {
     for (const s of this.queue) s.fresh -= dt;
     if (this.left > 0) return;
     this.queue = this.queue.filter((s) => s.fresh > 0);
+    if (this.queue[0]?.answer && this.left > -MOMENT) return;
     const next = this.queue.shift();
     if (!next) {
       if (this.left < -0.7) this.caption = undefined;

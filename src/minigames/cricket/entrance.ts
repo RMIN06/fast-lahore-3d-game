@@ -44,21 +44,6 @@ const smooth = (k: number) => {
 const mixed = (a: number, b: number, k: number) => a + (b - a) * k;
 const p = new Vector3();
 
-/** The camera over the ground, `t` seconds after the game was started. */
-export function flight(stage: Stage, t: number, at: Vector3, look: Vector3) {
-  const k = 1 - (1 - clamp(t / 7, 0, 1)) ** 3;
-  // In from the far rope, then slowly round.
-  const turn = Math.max(0, t - 4) * 0.035;
-  const away = mixed(52, 19, k);
-  stage.p(
-    -Math.cos(turn) * away,
-    mixed(16, 5, k) + Math.sin(turn) * away * 0.55,
-    mixed(17, 6.2, k),
-    at,
-  );
-  stage.p(0, 0, 1, look);
-}
-
 export class Entrance {
   t = 0;
   private readonly walkers: Walker[] = [];

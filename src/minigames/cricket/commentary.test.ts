@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { Commentary, shotSlot } from './commentary';
 import type { Choice } from './commentary';
-import { LINES, NAMES } from './commentary-lines';
+import { canSay, LINES, NAMES } from './commentary-lines';
 import type { Slot } from './commentary-lines';
 
 const quiet = { say: () => undefined, hush: () => undefined };
@@ -21,11 +21,11 @@ test('both languages have the same slots, and Urdu has a script to read', () => 
   expect(Object.keys(LINES.ur).sort()).toEqual(Object.keys(LINES.en).sort());
   for (const list of Object.values(LINES.ur))
     for (const line of list) {
-      expect(line.script).toMatch(/[\u0600-\u06ff]/);
+      expect(line.script).toMatch(/[\u0900-\u097f]/);
       expect(line.text).toMatch(/^[\u0020-\u007e]+$/);
     }
   for (const list of [...Object.values(LINES.en), ...Object.values(LINES.ur)])
-    for (const line of list) expect(line.text.length).toBeLessThan(80);
+    for (const line of list) expect(line.text.length).toBeLessThan(120);
 });
 
 test('with both on, one calls the ball and the other answers; then they swap', () => {
@@ -67,7 +67,7 @@ test('never the same line twice in a row, and old news is dropped', () => {
   expect(run(c, 6)).toHaveLength(1);
 });
 
-test('the need is spoken from two recordings, in the order of the language', () => {
+test('the need is one whole sentence, in the last over only', () => {
   const asked: string[][] = [];
   const mouth = {
     say: (_: string, ids: readonly string[]) => (asked.push([...ids]), 1),
@@ -78,11 +78,13 @@ test('the need is spoken from two recordings, in the order of the language', () 
     c.need(7, 5);
     c.update(0.05);
     expect(c.caption?.text).toMatch(/7.*5|5.*7/);
+    c.silence();
+    c.need(30, 20);
+    c.update(0.05);
+    expect(c.caption?.text).toMatch(/30.*20|20.*30/);
   }
-  expect(asked).toEqual([
-    ['runs-7', 'balls-5'],
-    ['balls-5', 'runs-7'],
-  ]);
+  expect(asked).toEqual([['need-7-5'], ['need-7-5']]);
+  expect(canSay(13, 2)).toBe(false);
 });
 
 test('every shot has its word', () => {

@@ -28,7 +28,11 @@ export interface MiniGameHud {
     options: string[];
     /** A menu in the middle of the picture, with this title, for the mouse. */
     menu?: string;
+    /** Low on the picture, so that the people behind it can be seen. */
+    low?: boolean;
   };
+  /** Everything that can be set before a match, on one screen. */
+  setup?: SetupHud;
   /** The game draws score and keys itself: these words are for screen readers. */
   own?: boolean;
   /** Charge meter 0..1 while holding the mouse. */
@@ -43,6 +47,16 @@ export interface MiniGameHud {
   world?: WorldHud;
   /** A match with two sides and a clock: big at the top of the picture. */
   match?: MatchHud;
+}
+
+/** Before a cricket match (src/ui/GroundMenu.tsx). `act` takes "row:choice" and "go". */
+export interface SetupHud {
+  title: string;
+  lead: string;
+  rows: { id: string; label: string; options: string[]; at: number }[];
+  /** The button that begins. */
+  go: string;
+  foes: { title: string; names: (readonly [name: string, note: string])[] };
 }
 
 /** Score, clock and referee of a match (src/ui/MatchBoard.tsx). */
