@@ -234,7 +234,7 @@
       "id": "photocopy",
       "title": "Print or photocopy notes",
       "category": "daily",
-      "description": "Get your notes photocopied at the Books and Photocopy shop.",
+      "description": "Get your notes photocopied at the Books and Photocopy shop in the F Block cafe.",
       "window": {
         "days": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
         "from": "08:00",
@@ -245,7 +245,7 @@
           "id": "copy",
           "kind": "use",
           "text": "Ask at the counter of the Books and Photocopy shop",
-          "at": { "area": "book-photocopy" },
+          "at": { "space": "F-G-BOOKSHOP" },
           "fixture": "counter",
           "dialogue": "photocopy"
         }
@@ -514,13 +514,13 @@
       "id": "park",
       "title": "Find a parking place",
       "category": "daily",
-      "description": "Come in through Gate-3 on foot and find a free place: a car bay in Basement 2 of F block or a rack at the bike parking.",
+      "description": "Come in where the vehicles do, Gate-2 for cars or Gate-3 for motorbikes, and find a free place: a car bay in Basement 2 of F block or a rack at the bike parking.",
       "steps": [
         {
           "id": "gate",
           "kind": "go",
-          "text": "Come in through Gate-3",
-          "at": { "gate": "G3" }
+          "text": "Come in through Gate-2 or Gate-3",
+          "at": [{ "gate": "G3" }, { "gate": "G2" }]
         },
         {
           "id": "park",

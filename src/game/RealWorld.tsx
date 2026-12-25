@@ -31,7 +31,12 @@ import { loadWorld, PARTS, swingGate } from '../realism/world';
 import type { World } from '../realism/world';
 import { loadFurniture } from '../realism/furniture';
 import { roomSamples } from '../realism/rooms-materials';
-import { openShell, prepareShell } from '../realism/shell';
+import {
+  openShell,
+  passagesOf,
+  prepareShell,
+  shellSample,
+} from '../realism/shell';
 import type { Shape } from '../realism/shell';
 import { loadedCampus } from '../world/campus';
 import { interiorLayouts } from '../world/interiors';
@@ -45,16 +50,24 @@ import { onNewGame, startPlaces } from '../state/start-places';
 let shapes: Map<string, Shape> | undefined;
 const blockShapes = (): Map<string, Shape> =>
   (shapes ??= new Map(
-    interiorLayouts(loadedCampus.campus).map((layout) => [
+    interiorLayouts(loadedCampus.campus).map((layout, _, layouts) => [
       layout.buildingId,
       {
         layout,
         outline: loadedCampus.campus.buildings.find(
           (b) => b.id === layout.buildingId,
         )!.footprint!,
+        passages: passagesOf(layouts, layout.buildingId),
       },
     ]),
   ));
+
+/** Opens the shell of one block, if it is there; the result closes it again. */
+function openBlock(world: World | undefined, id: string | undefined) {
+  const block = id && world?.parts.get(`block-${id}`)?.group,
+    shape = id && blockShapes().get(id);
+  return block && shape ? openShell(block, shape) : undefined;
+}
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -122,6 +135,7 @@ export function RealWorld({ visible }: { visible: boolean }) {
   const step = useSceneStore((s) => s.step);
   const joined = useSceneStore((s) => s.joined);
   const inside = useWorldStore((s) => s.location.buildingId);
+  const throughTo = useWorldStore((s) => s.throughTo);
   const [world, setWorld] = useState<World>();
   const [failure, setFailure] = useState<unknown>();
   if (failure) throw failure; // shown by GameErrorBoundary
@@ -143,6 +157,7 @@ export function RealWorld({ visible }: { visible: boolean }) {
     const aniso = Math.min(8, gl.capabilities.getMaxAnisotropy());
     // The driver builds the shaders of rooms and people while the campus is on its way.
     const samples = { rooms: roomSamples(aniso), person: personSample() };
+    samples.rooms.add(shellSample());
     for (const sample of Object.values(samples))
       void ask(sample).catch(() => undefined);
     // Pictures of what has come go to the graphics chip while the rest is on its way.
@@ -239,16 +254,17 @@ export function RealWorld({ visible }: { visible: boolean }) {
       live = false;
     };
   }, [world, joined]);
-  useEffect(() => {
-    const block = inside && world?.parts.get(`block-${inside}`)?.group;
-    const shape = inside && blockShapes().get(inside);
-    return block && shape ? openShell(block, shape) : undefined;
-  }, [world, inside, joined]);
+  useEffect(() => openBlock(world, inside), [world, inside, joined]);
+  // So does the next one while a passage leads the eye into it.
+  useEffect(
+    () => (throughTo === inside ? undefined : openBlock(world, throughTo)),
+    [world, inside, throughTo, joined],
+  );
 
   useFrame((_, delta) => {
     time.value += Math.min(delta, 0.05);
     if (!world || !visible) return;
-    world.update(camera);
+    world.update(camera, Boolean(inside));
     const { gatesOpen } = useClockStore.getState();
     for (const gate of world.gates)
       swingGate(gate, Boolean(gatesOpen[gate.id]), delta);

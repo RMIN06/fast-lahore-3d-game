@@ -111,6 +111,7 @@ const GAME_SOUNDS: Record<string, readonly Group[]> = {
   parkingpuzzle: ['moto'],
   bikerepair: ['moto'],
   streetcricket: ['sports', 'moto'],
+  armwrestling: ['sports', 'classroom'],
 };
 
 export function createDirector(engine: AudioEngine): Director {

@@ -116,4 +116,16 @@ export const MINIGAMES: Record<MiniGameId, MiniGameDef> = {
   ghostrace,
   kites,
   afterdark,
+  armwrestling: lazyGame({
+    id: 'armwrestling',
+    title: 'Arm wrestling',
+    about:
+      'Best of three. A ring closes round the hands: click when it meets them to push. When the other one pushes, hold the right button.',
+    modes: [
+      { id: 'easy', label: 'Easy opponent' },
+      { id: 'medium', label: 'Medium opponent' },
+      { id: 'strong', label: 'Strong opponent' },
+    ],
+    load: () => import('./armwrestling/game').then((m) => m.armwrestling),
+  }),
 };

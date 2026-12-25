@@ -8,6 +8,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from facade import *
 
 DATA = details("blocks")
+SWING = details("interiors")["swingDoors"]["blocks"]  # their leaves move, so the game draws them (glass-doors.ts)
+NOW = [None]                                          # id of the block that is being built
 for _id, _y in details("levels")["ground"].items():  # door thresholds follow the indoor floors
     DATA["blocks"][_id]["floor"] = _y
 MAN = {}
@@ -83,24 +85,25 @@ def steel_grid(w, pts, z0, y, xs, zs, col=("frame", 1.0), t=0.03):
 OPEN, OPEN_H = 1.25, 2.65   # half width and height of every walk-through door
 
 
-def open_doorway(w, F, y, wood=False, out=False):
+def open_doorway(w, F, y, wood=False, out=False, dark="doorway"):
     """A real opening: two leaves folded inwards against the sides and a dark box behind it.
-    The box has its own material (`doorway`) so the game can hide it while the interior is shown.
-    `out`: the leaves stand folded back flat on the outside, where the passage behind is too short for them."""
+    The box has its own material (`doorway`, upstairs `doorway_up`) so the game can hide it while the interior is shown.
+    `out`: the leaves stand folded back flat on the outside, where the passage behind is too short for them.
+    Blocks in SWING get no leaves here: the game hangs moving ones."""
     for s in (-1, 1):
         if out:
             a, b = sorted((s * (OPEN + 0.14), s * (2 * OPEN + 0.11)))
             w.box("window", a, b, y - 0.11, y - 0.06, F + 0.01, F + OPEN_H - 0.04, skip="FKB")
             door_leaf(w, a, b, F + 0.01, F + OPEN_H - 0.04, y - 0.11, wood, flip=s > 0)
-        for x, d in () if out else ((s * (OPEN - 0.02), -s), (s * (OPEN + 0.02), s)):
+        for x, d in () if out or NOW[0] in SWING else ((s * (OPEN - 0.02), -s), (s * (OPEN + 0.02), s)):
             W, H, a, b = OPEN - 0.03, OPEN_H - 0.05, y + 0.04, y + 0.01 + OPEN
             put("door", w.m, [(x, a, F + 0.01), (x, b, F + 0.01), (x, b, F + 0.01 + H), (x, a, F + 0.01 + H)], (d, 0, 0), (W / 4, H / 4, 1.0 if wood else 0.0), [(0, 0), (W, 0), (W, H), (0, H)])
         w.box("window", *sorted((s * (OPEN + 0.03), s * (OPEN + 0.12))), y - 0.05, y + 0.1, F, F + OPEN_H + 0.09, skip="KB")
     w.box("window", -OPEN - 0.03, OPEN + 0.03, y - 0.05, y + 0.1, F + OPEN_H, F + OPEN_H + 0.09, skip="KLR")
     q, d, h = 1.7, y + 1.6, F + 3.1
-    w.front("doorway", -q, q, F - 0.03, h, d)
-    w.side("doorway", -q, y, d, F - 0.03, h, 1); w.side("doorway", q, y, d, F - 0.03, h, -1)
-    w.flat("doorway", -q, q, y, d, h, -1); w.flat("doorway", -q, q, y, d, F - 0.01, 1)
+    w.front(dark, -q, q, F - 0.03, h, d)
+    w.side(dark, -q, y, d, F - 0.03, h, 1); w.side(dark, q, y, d, F - 0.03, h, -1)
+    w.flat(dark, -q, q, y, d, h, -1); w.flat(dark, -q, q, y, d, F - 0.01, 1)
 
 
 def pier_solids(w, spans, h=4.0):
@@ -459,6 +462,18 @@ def stepped_balcony(w, a, z, yf, yb):
         w.box("paint", -a - 0.04 + d, a + 0.04 - d, yf - 0.05 + d, yb, top - (0.075 if i else 0.13), top, tint("cream", 1.0 if i % 2 == 0 else 0.86), skip="K" if i == 0 else "KT")
 
 
+def wide_window(w, F, y, half, z1):
+    """Dark-framed window over the whole width of a recess: four tall panes under a row of small ones."""
+    z0, zt, f = F + 0.12, z1 - 0.62, tint("frame")
+    pane(w, [(-half, z0), (half, z0), (half, z1), (-half, z1)], y + 0.03, 0.0)
+    w.box("marble", -half, half, y - 0.1, y + 0.03, F, z0, 0.9, skip="KB")
+    for i in range(5):
+        x, t = -half + half * i / 2, 0.05 if 0 < i < 4 else 0.08
+        w.box("paint", max(-half, x - t), min(half, x + t), y - 0.06, y + 0.03, z0, z1, f, skip="KTB")
+    for z in (z0 + 0.04, zt, z1 - 0.04):
+        w.box("paint", -half, half, y - 0.05, y + 0.03, z - 0.04, z + 0.04, f, skip="KLR")
+
+
 def library_portal(w, p, st, edge, block):
     F, H, hw, bands = block["floor"], p["height"], p["half"], st["bands"]
     y0, y1 = -1.0, -0.52
@@ -477,18 +492,23 @@ def library_portal(w, p, st, edge, block):
     yc = y1 + 0.5
     top = F + OPEN_H + 0.09
     w.front(B, -r, r, top, zs, yc, [0.88, 0.7])
-    for s in (-1, 1):
-        w.front(B, *sorted((s * (OPEN + 0.1), s * r)), 0, top, yc, 0.88)
+    if not p.get("window"):
+        for s in (-1, 1):
+            w.front(B, *sorted((s * (OPEN + 0.1), s * r)), 0, top, yc, 0.88)
     put(B, w.m, [(x, yc, z) for x, z in pts], (0, -1, 0), 0.6)
     head = arc(0, 5.85, 0.8, 0.75, 6, 0.3)
     arch_window(w.at(0, yc - 0.04), head, 4.35, 0.0, 0.0)
     strip(w, B, grow(head, 0.0), grow(head, HEADER), yc - 0.03)
     w.box(B, -1.0, 1.0, yc - 0.3, yc, 4.1, 4.3, 1.0, skip="K", header=4.1); w.box(B, -0.8, 0.8, yc - 0.18, yc, 3.95, 4.1, 0.8, skip="KT")
     letters(w, p["letters"], 0, yc - 0.03, 3.42, 0.34, tint("frame"))
-    open_doorway(w, F, yc)
+    if p.get("window"):
+        wide_window(w, F, yc, r, top)
+        w.front("paint", -OPEN - 0.2, OPEN + 0.2, 0, top, 0.12, tint("dark"))
+    else:
+        open_doorway(w, F, yc)
     threshold(w, rx, y0, F)
     core(w, hw - 0.05, F, H - 0.5)
-    pier_solids(w, [(X, hw, y0, 2.4), (r, X, y1, 2.4), (OPEN + 0.15, r, yc, 2.4)])
+    pier_solids(w, [(X, hw, y0, 2.4), (r, X, y1, 2.4), (0 if p.get("window") else OPEN + 0.15, r, yc, 2.4)])
     w.front(B, -hw, hw, H - 0.02, H, y0 - 0.05)
     scallops(w, -hw, hw, H, st["scallop"], y0, y0 + 0.28)
     for s in (-1, 1):
@@ -645,8 +665,9 @@ def plinth(w, st, a0, a1, windows=()):
             w.front("steel_f", a, b, c + (d - c) * k - 0.012, c + (d - c) * k + 0.012, y + 0.1)
 
 
-def arch_bay(c, a, st, fine=True, end=0.25, sill=None, door=False):
-    """Tall pointed glass wall in a stepped frame, centred on c, half width a (or left and right half widths)."""
+def arch_bay(c, a, st, fine=True, end=0.25, sill=None, door=None):
+    """Tall pointed glass wall in a stepped frame, centred on c, half width a (or left and right half widths).
+    door = distance of a walk-through door from the middle."""
     al, ar = a if isinstance(a, tuple) else (a, a)
     z0, zs, rise, y, n = st["plinth"], st["spring"], st["rise"], OUTER, 3 if fine else 2
     r = min(al, ar) - st["pier"]
@@ -664,13 +685,14 @@ def arch_bay(c, a, st, fine=True, end=0.25, sill=None, door=False):
     pts = stepped(c, "paint", pts, sill, y, 0.17, dy, end, n, CREAM, SHADE, foot, st["bands"] if fine else ())
     c.front("paint", -r, r, z0, sill - foot * n, y, CREAM)
     q = pts[0][0]
-    if not door:
+    if door is None:
         glaze(c, [(-q, sill), (q, sill), *pts], end, 5, 9)
         return
-    # The same glass wall with a walk-through door in the middle.
+    # The same glass wall with a walk-through door.
+    d0, d1 = door - OPEN - 0.1, door + OPEN + 0.1
     zt, nx, nz, H = sill + OPEN_H + 0.09, 5, 9, max(p[1] for p in pts) - sill
     uv = lambda x, z: ((x + q) / (2 * q) * nx, (z - sill) / H * nz)
-    for poly in ([(-q, sill), (-OPEN - 0.1, sill), (-OPEN - 0.1, zt), (-q, zt)], [(OPEN + 0.1, sill), (q, sill), (q, zt), (OPEN + 0.1, zt)], [(-q, zt), (q, zt), *pts]):
+    for poly in ([(-q, sill), (d0, sill), (d0, zt), (-q, zt)], [(d1, sill), (q, sill), (q, zt), (d1, zt)], [(-q, zt), (q, zt), *pts]):
         put("glass_green", c.m, [(x, end, z) for x, z in poly], (0, -1, 0), 1.0, [uv(*p) for p in poly])
 
 
@@ -727,9 +749,9 @@ def modern_wall(w, st, plan, side):
         x += W
 
 
-def backing(w, st, x0, x1, z0=0.0):
+def backing(w, st, x0, x1, z0=0.0, z1=None):
     """Sheet behind everything, so hairline cracks between the wall parts never show the sky."""
-    w.front("paint", x0, x1, z0, st["top"] - 0.6, 0.95, CREAM)
+    w.front("paint", x0, x1, z0, z1 or st["top"] - 0.6, 0.95, CREAM)
 
 
 def corner_panel(w, st, x0, x1, side):
@@ -754,9 +776,28 @@ def corbel(w, x, z, y):
         w.box("paint", x - 0.19, x + 0.19, y - d, y, z - 0.21 * i - h, z - 0.21 * i, tint("cream_f", 0.86), skip="KT")
 
 
+def terrace_floor(w, ends, inner, out, yb, deep, f):
+    """Pale beige slabs between grey bands, over the balcony and the recess behind it."""
+    (p, q), (a, b), y = ends, inner, OUTER
+    z = f + 0.004
+    for x0, x1, y0, y1 in ((p, q, out, y), (a, b, y, deep)):
+        w.flat("paint", x0, x1, y0, y1, z, 1, tint("band_f"))
+    band, pitch = 0.24, 1.3
+    n = round((q - p) / pitch)
+    side = (q - p) / n
+    for y0, y1 in ((out + 0.1, out + 1.2), (out + 1.2 + band, deep - 0.12)):
+        for i in range(n):
+            x0, x1 = p + side * i + band / 2, p + side * (i + 1) - band / 2
+            if y1 > y:
+                x0, x1 = max(x0, a + 0.05), min(x1, b - 0.05)
+            if x1 - x0 > 0.15:
+                w.flat("paint", x0, x1, y0, y1, z + 0.003, 1, tint("tile_f", (1.0, 0.95, 1.03)[i % 3]))
+
+
 def balcony_centre(w, st, x0, x1, F):
     """The middle of the balcony side: two stacked balconies, a strip window above and windows on the terrace."""
-    y, S, top, mid = OUTER, st["storey"], st["top"], (x0 + x1) / 2
+    T = details("interiors")["terraces"]["F"]      # the same numbers the player walks on (src/systems/terrace.ts)
+    y, S, top, mid = OUTER, T["storey"], st["top"], (x0 + x1) / 2
     pts = stepped(w, "paint", frame_of(x0 + 0.35, x1 - 0.35, st["wall"] - 0.1), st["plinth"], y, 0.17, 0.1, 0.05, 2, CREAM, SHADE, 0.0, st["bands"])
     w.front("paint", x0, x0 + 0.35, st["plinth"], top, y, CREAM); w.front("paint", x1 - 0.35, x1, st["plinth"], top, y, CREAM)
     w.front("paint", x0 + 0.35, x1 - 0.35, st["wall"] - 0.1, top, y, CREAM)
@@ -775,24 +816,44 @@ def balcony_centre(w, st, x0, x1, F):
         rail(w, [(h[0], yb + 0.06, h[2] - 0.05), (h[1], yb + 0.06, h[2] - 0.05)], 0.5, 1.75, 2)
     for z in st["bands"][:1]:
         teal(w, a, low[0][0], z, yb); teal(w, low[0][1], low[1][0], z, yb); teal(w, low[1][1], b, z, yb)
-    # Two open storeys behind the balconies.
-    deep = 0.85
-    for f, head in ((f1, f1 + 3.05), (f2, f2 + 2.95)):
+    # Two open storeys behind the balconies: terraces one can walk out on.
+    deep, high, door = T["back"], T["height"], T["door"]
+    assert math.dist((a, b), T["recess"]) < 0.05, (a, b)
+    for f, ends in zip((f1, f2), T["balcony"]):
+        head = f + high
         hollow(w, a, b, f, head, yb, deep)
-        w.front("paint", a, b, f, f + 0.25, deep - 0.01, CREAM); box_glass(w, a + 0.5, b - 0.5, f + 0.05, head - 0.35, deep - 0.02, 8, 1)
-        w.front("paint", a, b, head - 0.35, head, deep - 0.01, SHADE)
-        for x in (a + 0.25, mid, b - 0.25):
-            w.box("paint", x - 0.25, x + 0.25, deep - 0.4, deep, f, head, tint("cream_f", 0.9), skip="KTB")
-    w.front("paint", a, b, f1 + 3.05, f2, yb, CREAM)
-    z2, z3 = f2 + 2.95, st["wall"] - 0.4
+        g0, g1 = door - OPEN - 0.12, door + OPEN + 0.12
+        for s0, s1 in ((a, g0), (g1, b)):          # cream wall, brown below, a tall window right of the door
+            wide = s1 - s0 > 3
+            glass = [(s0 + 0.35, s1 - 0.6, f + 0.25, head - 0.35)] if wide else []
+            holed(w, "paint", s0, s1, f + 1.05, head, deep - 0.01, glass, CREAM); holed(w, "paint", s0, s1, f, f + 1.05, deep - 0.01, glass, tint("brown_f"))
+            for h in glass:
+                box_glass(w, *h, deep - 0.005, 5, 1)
+        w.front("paint", g0, g1, f + OPEN_H + 0.09, head, deep - 0.01, CREAM)
+        open_doorway(w.at(door), f, deep - 0.01, dark="doorway_up")
+        for s, x in ((1, a + 0.004), (-1, b - 0.004)):
+            w.side("paint", x, yb, deep, f, f + 1.05, s, tint("brown_f", 0.8))
+        cw, cd = T["column"]
+        for x in T["columns"]:
+            w.box("paint", x - cw / 2, x + cw / 2, deep - cd, deep, f + 1.05, head, tint("cream_f", 0.9), skip="KTB")
+            w.box("paint", x - cw / 2, x + cw / 2, deep - cd, deep, f, f + 1.05, tint("brown_f", 0.9), skip="KTB")
+        terrace_floor(w, ends, (a, b), -T["out"], yb, deep, f)
+        for x, q in T["pots"]:
+            p = w.at(x, q, f)
+            lathe(p, "paint", [(0.12, 0), (0.17, 0.26), (0.2, 0.27), (0.2, 0.33), (0.15, 0.33), (0.0, 0.3)], 10, tint("maroon_f", 1.7), smooth_group())
+            x_, z_ = p.world(0, 0)
+            MAN["plants"].append({"kind": "ladypalm", "x": round(x_, 2), "z": round(z_, 2), "y": round(f + 0.28, 2), "s": 0.62})
+        for x in (a + 2.2, b - 2.2):               # flat round lamps under the ceiling
+            lathe(w.at(x, -0.6, head - 0.05), "paint", [(0.0, 0), (0.13, 0.01), (0.15, 0.05)], 10, tint("white"), smooth_group())
+    w.front("paint", a, b, f1 + high, f2, yb, CREAM)
+    z2, z3 = f2 + high, st["wall"] - 0.4
     s0, s1 = z3 - 2.35, pts[1][1] - 0.1
     holed(w, "paint", a, b, z2, pts[1][1], yb, [(a + 0.12, b - 0.12, s0, s1)], CREAM)
     hollow(w, a + 0.12, b - 0.12, s0, s1, yb, yb + 0.15); box_glass(w, a + 0.12, b - 0.12, s0, s1, yb + 0.15, 12, 1)
-    for f, wide in ((f1, 0.95), (f2, 0.8)):
-        p, q, out, lo, hi = x0 - wide, x1 + 0.25, -1.75, f - 0.38, f + 0.62
+    for f, (p, q) in zip((f1, f2), T["balcony"]):
+        out, lo, hi = -T["out"], f - 0.38, f + 0.62
         w.box("paint", p, q, out, y, lo, hi, CREAM, skip="B"); w.flat("paint", p, q, out, yb, lo, -1, SOFFIT)
-        w.flat("paint", p, q, y, yb, hi - 0.6, 1, CREAM)
-        for x in (x0 - wide + 0.35, mid, x1 - 0.1):
+        for x in (p + 0.35, mid, x1 - 0.1):
             corbel(w, x, lo, y)
         rail(w, [(p + 0.08, y, hi), (p + 0.08, out + 0.08, hi), (q - 0.08, out + 0.08, hi), (q - 0.08, y, hi)], 0.85, 1.3, 5)
 
@@ -809,7 +870,7 @@ def balcony_side(block, st):
     p = next(q for q in block["portals"] if q["id"] == d["portal"])
     c, a, x1 = centre(p, e, "F"), d["arch"] / 2, d["centre"]
     left = c - a
-    arch_bay(w.at(c), (a, x1 - c), st, True, -0.02, F + 0.02, True); open_doorway(w.at(c), F, -0.02); threshold(w.at(c), OPEN + 0.3, OUTER - 0.05, F)
+    arch_bay(w.at(c), (a, x1 - c), st, True, -0.02, F + 0.02, 0.0); open_doorway(w.at(c), F, -0.02); threshold(w.at(c), OPEN + 0.3, OUTER - 0.05, F)
     lx, lz = w.world(c, OUTER - 1.2)
     MAN["lamps"].append([round(lx, 2), round(F + 3.1, 2), round(lz, 2)])
     corner_panel(w, st, 0, left, 1); balcony_centre(w, st, x1, L, F)
@@ -820,8 +881,11 @@ def balcony_side(block, st):
     q = v.m.inverted() @ w.m @ Vector((L, OUTER, 0))
     for z0, z1, o, col in ((0, st["top"], 0, tint("cream_f", 0.92)), *((z - 0.11, z + 0.11, 0.012, TEAL) for z in st["bands"])):
         v.quad("paint", [(q.x + o, q.y - o, z0), (o, OUTER, z0), (o, OUTER, z1), (q.x + o, q.y - o, z1)], (1, 0, 0), col, [(q.y, z0), (OUTER, z0), (OUTER, z1), (q.y, z1)])
-    arch_bay(v.at(b), b, st, True, 0.1, F + 0.02)
-    double_door(v.at(b), 0, F + 0.02, 1.7, 2.35, 0.05)
+    # The door stands off the middle of the arch, where the hall behind has room for it.
+    o = centre({"entry": d["wingEntry"]}, g, "F")
+    arch_bay(v.at(b), b, st, True, -0.02, F + 0.02, o - b); open_doorway(v.at(o), F, -0.02); threshold(v.at(o), OPEN + 0.3, OUTER - 0.05, F)
+    lx, lz = v.world(o, OUTER - 1.2)
+    MAN["lamps"].append([round(lx, 2), round(F + 3.1, 2), round(lz, 2)])
     corner_panel(v, st, 2 * b, K, -1)
     plinth(v, st, 0, K + 0.30 * v.t1, [2 * b + 2.6, 2 * b + 4.9]); v.front("paint", K, K + 0.30 * v.t1, st["plinth"], st["wall"], OUTER, CREAM)
     cornice(v, st, 0, K, 0.0, v.t1, (True, False)); v.front("paint", 0, K, st["top"] - 0.6, st["top"], 0.05, CREAM, back=True)
@@ -830,7 +894,14 @@ def balcony_side(block, st):
     for s, x in ((w, left - 0.38), (v, 2 * b + 0.42)):
         block_sign(s, x, F + 2.35, OUTER, block["sign"])
         camera_notice(s, x, F + 2.8, OUTER)
-    backing(w, st, 0, c - 2.6); backing(w, st, c + 2.6, L); backing(w, st, c - 2.6, c + 2.6, F + 3.4); backing(v, st, 0, K)
+    # Open at the doors to the terraces, too.
+    T = details("interiors")["terraces"]["F"]
+    d0, d1, low = T["door"] - OPEN - 0.1, T["door"] + OPEN + 0.1, 0.0
+    backing(w, st, 0, c - 2.6); backing(w, st, c - 2.6, c + 2.6, F + 3.4); backing(w, st, c + 2.6, d0); backing(w, st, d1, L)
+    for f in (F + T["storey"], F + 2 * T["storey"]):
+        backing(w, st, d0, d1, low, f); low = f + OPEN_H + 0.05
+    backing(w, st, d0, d1, low)
+    backing(v, st, o + 2.6, K); backing(v, st, 0, o + 2.6, F + 3.4)
     terrace(w, v, block, st)
 
 
@@ -1090,6 +1161,12 @@ def finish_modern():
         STORE["door"].uvs = [(u, 1 - v) for u, v in STORE["door"].uvs]
 
 
+def doors_upright():
+    """Same turn of the door picture for the brick blocks: rail and handle at their height above the floor."""
+    if "door" in STORE:
+        STORE["door"].uvs = [(u, 1 - v) for u, v in STORE["door"].uvs]
+
+
 def build_modern(block, st):
     d = block["balconySide"]
     own = [orient(d[k]) for k in ("edge", "wing", "jog")]
@@ -1135,7 +1212,8 @@ def far_modern(block, st):
                 glass(w, c - 5.3, c - 4.0, z - 1.05, z + 1.1)
             a, b = d["centre"] + 0.8, L - 0.8
             glass(w, a, b, wall - 2.7, wall - 0.4)
-            for f in (F + st["storey"], F + 2 * st["storey"]):
+            for k in (1, 2):
+                f = F + k * details("interiors")["terraces"]["F"]["storey"]
                 glass(w, a + 0.4, b - 0.4, f + 0.62, f + 2.7); w.box("paint", a - 1.5, b + 0.9, -1.75, -0.3, f - 0.38, f + 0.62, CREAM, skip="K")
             glass(w, a + 0.4, a + 3.9, F + 0.75, F + 3.05); glass(w, b - 3.9, b - 0.4, F + 0.75, F + 3.05)
             t = block["terrace"]
@@ -1162,30 +1240,69 @@ def far_modern(block, st):
 
 
 def porch_door(w, p, st, edge, block):
-    """Plain wooden doorway in a brick wall below a porch roof: no canopy of its own, a few steps up."""
-    F, half, top = block["floor"], p["half"], st["registers"][-1]["z"][1]
-    z = F + OPEN_H + 0.09
+    """Plain glass doorway in a brick wall: no canopy of its own, a landing and a few steps up.
+    `depth` makes the landing deeper, with steps on three sides; `lights` adds a tall narrow window on each side."""
+    F, half, last = block["floor"], p["half"], st["registers"][-1]
+    z, y, x1 = F + OPEN_H + 0.09, -0.02, OPEN + 0.12
+    if p.get("lights"):
+        post, light = 0.3, 0.32
+        x1 += post + light
+        for s in (-1, 1):
+            a, b = sorted((s * (OPEN + 0.12), s * (OPEN + 0.12 + post)))
+            w.box("paint", a, b, y - 0.16, y, F, z, tint("cream"), skip="KTB")
+            a, b = sorted((s * (OPEN + 0.12 + post), s * x1))
+            w.front("glass", a, b, F, z, y)
+            for q in (F, F + 0.42 * OPEN_H, z - 0.34, z - 0.05):
+                w.front("window", a, b, q, q + 0.05, y - 0.02)
+            for q in (a, b - 0.05):
+                w.front("window", q, q + 0.05, F, z, y - 0.024)
+    top = last["z"][1] + (PINK if last.get("every") else 0)
     for s in (-1, 1):
-        w.front(B, *sorted((s * (OPEN + 0.12), s * half)), 0, z, OUTER)
-        w.side(B, s * (OPEN + 0.12), OUTER, -0.02, F, z, -s, 0.8)
+        w.front(B, *sorted((s * x1, s * half)), 0, z, OUTER)
+        w.side(B, s * x1, OUTER, y, F, z, -s, 0.8)
     w.front(B, -half, half, z, top, OUTER)
-    w.flat("paint", -OPEN - 0.12, OPEN + 0.12, OUTER, -0.02, z, -1, tint("trim", 0.7))
-    open_doorway(w, F, -0.02, True)
+    for q in st["bands"]:
+        if q - BAND_H > z:
+            w.band(-half, half, q, OUTER)
+    if last.get("every"):
+        pink_band(w, -half, half, top - PINK)
+    coping(w, st, -half, half, top, st["top"] - 0.55, (-half, half))
+    if st["parapet"] == "scallop":
+        scallops(w, -half, half, st["top"], st["scallop"])
+    w.flat("paint", -x1, x1, OUTER, y, z, -1, tint("trim", 0.7))
+    open_doorway(w, F, y)
+    lx, lz = w.world(0, OUTER - 0.5)
+    MAN["lamps"].append([round(lx, 2), round(F + 3.0, 2), round(lz, 2)])
+    if not p.get("landing", True):  # the floor of a porch lies level with this door
+        return
+
+    def slab(pts, z):
+        MAN["walk"].append({"polygon": [[round(v, 3) for v in w.world(*q)] for q in pts], "y": round(z, 3)})
+
+    n = round(F / 0.15)
+    if p.get("depth"):  # landing with cut corners and steps all round it, like the steps inside this door in the owner's video
+        for i in range(n):
+            z, hw, front, cut = F - 0.15 * i, half + 0.32 * i, OUTER - p["depth"] - 0.32 * i, 0.55 + 0.13 * i
+            pts = [(-hw, 0.05), (-hw, front + cut), (-hw + cut, front), (hw - cut, front), (hw, front + cut), (hw, 0.05)]
+            for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+                d = math.dist((ax, ay), (bx, by))
+                put("marble", w.m, [(ax, ay, z - 0.15), (bx, by, z - 0.15), (bx, by, z), (ax, ay, z)], ((by - ay) / d, (ax - bx) / d, 0), 0.85, [(0, 0), (d / 1.5, 0), (d / 1.5, 0.1), (0, 0.1)])
+            put("marble", w.m, [(*q, z + 0.003) for q in pts], (0, 0, 1), 1.0, [(q[0] / 1.5, q[1] / 1.5) for q in pts])
+            slab(pts, z)
+        return
     front = OUTER - 0.3
     w.front("marble", -half, half, 0, F, front, 0.85)
     for s in (-1, 1):
         w.side("marble", s * half, front, 0.05, 0, F, s, 0.85)
     w.flat("marble", -half, half, front, 0.05, F + 0.003)
-    MAN["walk"].append({"polygon": [[round(v, 3) for v in w.world(x, y)] for x, y in ((-half, front), (half, front), (half, 0.05), (-half, 0.05))], "y": F})
-    for i in range(1, round(F / 0.15) if p.get("steps", True) else 1):  # marble steps up to the landing: nobody climbs 45 cm at once
+    slab(((-half, front), (half, front), (half, 0.05), (-half, 0.05)), F)
+    for i in range(1, n if p.get("steps", True) else 1):  # marble steps up to the landing: nobody climbs 45 cm at once
         z, y = F - 0.15 * i, front - 0.32 * i
         w.front("marble", -half, half, 0, z, y, 0.85)
         for s in (-1, 1):
             w.side("marble", s * half, y, y + 0.32, 0, z, s, 0.85)
         w.flat("marble", -half, half, y, y + 0.32, z + 0.003)
-        MAN["walk"].append({"polygon": [[round(v, 3) for v in w.world(x, v_)] for x, v_ in ((-half, y), (half, y), (half, y + 0.32), (-half, y + 0.32))], "y": round(z, 3)})
-    lx, lz = w.world(0, OUTER - 0.5)
-    MAN["lamps"].append([round(lx, 2), round(F + 3.0, 2), round(lz, 2)])
+        slab(((-half, y), (half, y), (half, y + 0.32), (-half, y + 0.32)), z)
 
 
 # ---------------------------------------------------------------- covered twin spiral stair
@@ -1243,7 +1360,8 @@ def arcade(w, L, piers, arches, z0, top, yf, yb, bands):
             w.band(0, L, z, yf)
 
 
-def portico(p, st):
+def portico(p, st, bid):
+    """Brick porch with one or two curved white stairs (`stairs`) before a side door."""
     m, L = wall_matrix(*orient(p["back"]))
     w, D, F, top, bands = Wall(m, L), p["depth"], p["floor"], st["top"], st["bands"]
     yf, T = -D, 0.85
@@ -1253,7 +1371,7 @@ def portico(p, st):
     arcs = [(pier + r, r, 4.4, 1.75), (2 * pier + 3 * r, r, 4.4, 1.75)]
     arcade(f, L, None, arcs, 0, top, 0, T, bands)
     # Which end is open? The one whose corner is not on the footprint wall.
-    fp = BUILDINGS["A"]["footprint"]
+    fp = BUILDINGS[bid]["footprint"]
     d0, d1 = (min(math.dist(w.world(x, -D), q) for q in fp) for x in (0, L))
     s = 1 if d1 > d0 else 0
     e = Wall(w.m @ Matrix.Translation((L if s else 0, yf if s else 0, 0)) @ Matrix.Rotation(math.pi / 2 if s else -math.pi / 2, 4, "Z"), D)
@@ -1277,17 +1395,19 @@ def portico(p, st):
         w.box("paint", 0, L, y - 0.08, y + 0.08, 6.69, 6.95, tint("trim", 0.92), skip="LRT")
     w.flat("paint", 0, L, yf + 0.02, 0, top - 0.4, 1, tint("roof"))
     a, b = (0, L + 0.5) if s else (-0.5, L)
-    for g, z in ((0.45, 0.15), (0.0, F)):
+    n = round(F / 0.15)
+    for g, z in ((0.45 if n == 2 else 0.32 * (n - 1 - i), F * (i + 1) / n) for i in range(n)):
         x0, x1 = (a - (0 if s else g), b + (g if s else 0))
-        w.flat("marble", x0, x1, yf - 0.5 - g, 0, z); w.front("marble", x0, x1, z - 0.15, z, yf - 0.5 - g, 0.85)
-        w.side("marble", x1 if s else x0, yf - 0.5 - g, 0, z - 0.15, z, 1 if s else -1, 0.85)
+        w.flat("marble", x0, x1, yf - 0.5 - g, 0, z); w.front("marble", x0, x1, z - F / n, z, yf - 0.5 - g, 0.85)
+        w.side("marble", x1 if s else x0, yf - 0.5 - g, 0, z - F / n, z, 1 if s else -1, 0.85)
+        w.side("marble", x0 if s else x1, yf - 0.5 - g, 0, z - F / n, z, -1 if s else 1, 0.85)
         MAN["walk"].append({"polygon": [[round(v, 3) for v in w.world(x, y)] for x, y in ((x0, yf - 0.5 - g), (x1, yf - 0.5 - g), (x1, 0), (x0, 0))], "y": z})
     for y in (yf - 0.3, yf + T + 0.35):
         w.flat("paint", a + 0.2, b - 0.2, y - 0.06, y + 0.06, F + 0.012, 1, tint("inlay"))
     w.flat("paint", (b if s else a) - 0.26, (b if s else a) - 0.14 , yf - 0.3, -0.3, F + 0.012, 1, tint("inlay"))
     # Two mirrored stairs, each half a turn without a centre pole (photo spiral-stair-portico), from the front up to a
     # railed landing over a brick arch between them.
-    z1, n, cy, r0, r1 = 4.05, 22, -2.2, 0.7, 1.7
+    z1, n, cy, r0, r1 = 4.05, 22, min(-1.95, 2.7 - D), 0.7, 1.7
     c0, c1, lip, under = L * 0.27, L * 0.73, cy + r0, z1 - 0.35
     w.box(B, c0, c1, lip, 0, under, z1, 0.9, skip="KT")
     w.flat("marble", c0, c1, lip, 0, z1)
@@ -1301,13 +1421,22 @@ def portico(p, st):
     for i in range(int((c1 - c0) / 0.24)):
         baluster(w, c0 + 0.12 + i * 0.24, lip + 0.07, z1, 0.85)
     w.box("paint", c0, c1, lip + 0.02, lip + 0.12, z1 + 0.85, z1 + 0.93, tint("rail"))
-    for c, sgn in ((c0, 1), (c1, -1)):
+    if p.get("stairs", 2) == 1:  # the other side stays open: that is the way to the door
+        posts = [(c0 + 0.2, lip + 0.2), (c1 - 0.2, lip + 0.2)]
+        for q in posts:
+            MAN["solids"].append(solid(*w.world(*q), 0.4, 0.4, 3.0, yaw_of(w), F))
+        w.side(B, c1, lip, 0, under, z1, 1, 0.9)
+        for y in (0.13 * i for i in range(1, int(-lip / 0.13))):
+            if round(y / 0.13) % 2:
+                baluster(w, c1 - 0.06, -y, z1, 0.85)
+        w.box("paint", c1 - 0.11, c1 - 0.01, lip, 0, z1 + 0.85, z1 + 0.93, tint("rail"), skip="K")
+    for c, sgn in ((c0, 1), (c1, -1))[:p.get("stairs", 2)]:
         spiral(w.at(c, cy), F, z1, r0, r1, math.pi * 0.5 + sgn * math.pi, -sgn * math.pi, n)
         for y in (-0.38, -0.13):  # short rail beside the head of the stair
             baluster(w, c + sgn * 0.06, y, z1, 0.85)
         w.box("paint", c + sgn * 0.06 - 0.05, c + sgn * 0.06 + 0.05, cy + r1, 0, z1 + 0.85, z1 + 0.93, tint("rail"), skip="K")
         # The collider stays as it was, so the ways through the porch do too: the stair is a little wider only high up.
-        x, z = w.world(c, -2.45)
+        x, z = w.world(c, cy - 0.25)
         MAN["solids"].append(solid(x, z, 2.7, 2.7, 3.0, yaw_of(w), F))
     camera_notice(f, pier / 2, 3.0, 0)
     if p.get("sign"):  # white board with a blue frame on the middle pier
@@ -1341,6 +1470,7 @@ def orient(edge):
 
 def load(bid):
     global FP
+    NOW[0] = bid
     FP = [tuple(p) for p in BUILDINGS[bid]["footprint"]]
     if sum(FP[i][0] * FP[(i + 1) % len(FP)][1] - FP[(i + 1) % len(FP)][0] * FP[i][1] for i in range(len(FP))) > 0:
         FP = FP[::-1]
@@ -1406,8 +1536,8 @@ def wing(w, st, x0, x1, slit0, slit1, plain=False, low_arch=False, lit=0.3):
     return a0, a1, zhigh
 
 
-def crown(w, st, a0, a1, zhigh, base, towers=(False, False)):
-    """Everything above the bays: lintels, string course, parapet."""
+def coping(w, st, a0, a1, zhigh, base, ends=None):
+    """Lintels, string course and parapet above the bays or a plain door."""
     top = st["top"]
     lintel = 0 if st["registers"][-1].get("every") else 2 * HEADER
     w.front(B, a0, a1, zhigh, zhigh + lintel, OUTER, 0.97, header=zhigh)
@@ -1415,7 +1545,13 @@ def crown(w, st, a0, a1, zhigh, base, towers=(False, False)):
     w.front(B, a0, a1, top - 0.28, top - 0.14, OUTER, 0.9, header=top - 0.28)
     w.front(B, a0, a1, top - 0.14, top, OUTER - 0.05, 0.98, header=top - 0.14); w.flat(B, a0, a1, OUTER - 0.05, OUTER, top - 0.14, -1, 0.5)
     w.flat("paint" if st["parapet"] == "plain" else B, a0, a1, OUTER - 0.05, 0.05, top, 1, tint("coping") if st["parapet"] == "plain" else 0.95)
-    w.front(B, max(0, a0), min(w.L, a1), base, top, 0.05, 0.85, back=True)
+    w.front(B, *(ends or (max(0, a0), min(w.L, a1))), base, top, 0.05, 0.85, back=True)
+
+
+def crown(w, st, a0, a1, zhigh, base, towers=(False, False)):
+    """Everything above and below the bays."""
+    top = st["top"]
+    coping(w, st, a0, a1, zhigh, base)
     w.front(B, a0, a1, 0, st["plinth"] - HEADER, OUTER - 0.03, 0.88)
     w.front(B, a0, a1, st["plinth"] - HEADER, st["plinth"], OUTER - 0.07, 0.95, header=st["plinth"] - HEADER)
     w.flat(B, a0, a1, OUTER - 0.07, PANEL + 0.16, st["plinth"], 1, 0.9); w.flat(B, a0, a1, OUTER - 0.07, OUTER - 0.03, st["plinth"] - HEADER, -1, 0.5)
@@ -1488,6 +1624,14 @@ def same(e, edges):
     return any(orient(x) == e for x in edges)
 
 
+def portals_by_edge(block):
+    """All portals of each wall, the projecting one before plain doors."""
+    out = {}
+    for p in sorted(block["portals"], key=lambda p: p["kind"] in ("side", "porch")):
+        out.setdefault(orient(p["edge"]), []).append(p)
+    return out
+
+
 def build(bid):
     block, seed = DATA["blocks"][bid], ord(bid)
     st = DATA["styles"][block["style"]]
@@ -1499,11 +1643,11 @@ def build(bid):
         build_modern(block, st); roofs(bid, block, st, base); top_storey(block, st); finish_modern()
         export(f"block-{bid}", {**MAN, "far": True})
         return
-    portals = {orient(p["edge"]): p for p in block["portals"]}
+    portals = portals_by_edge(block)
     n = len(EDGES)
     towers = {min(range(n), key=lambda k: math.dist(FP[k], q)) for q in block["turrets"]}
     returns = set()
-    for e, p in portals.items():  # short side walls of a projecting portal are drawn with the portal
+    for e, (p, *_) in portals.items():  # short side walls of a projecting portal are drawn with the portal
         i = EDGES.index(e)
         if p.get("whole"):
             returns |= {j % n for j in (i - 1, i + 1) if math.dist(*EDGES[j % n]) < 2.2}
@@ -1514,18 +1658,19 @@ def build(bid):
         t0 = 0.0 if (i - 1) % n in returns else turn(i)
         t1 = 0.0 if (i + 1) % n in returns else turn((i + 1) % n)
         w = Wall(m, L, t0, t1)
-        p = portals.get(e)
+        here = portals.get(e, [])
+        p = here[0] if here else None
         plain = same(e, block.get("plain", []))
         feature = next((f["kind"] for f in block["features"] if orient(f["edge"]) == e), None)
         if p and (p.get("whole") or p["kind"] == "library"):
             PORTALS[p["kind"]](w.at(centre(p, e, bid)), p, st, L, block)
             continue
         spans = [(0.0, L)]
-        if p:
+        for p in here:
             c = centre(p, e, bid)
             g = p["half"] + p["shoulder"]
             PORTALS[p["kind"]](w.at(c), p, st, L, block)
-            spans = [(0.0, c - g), (c + g, L)]
+            spans = [q for a, b in spans for q in (((a, c - g), (c + g, b)) if a < c < b else ((a, b),))]
         near = [(i - 1) % n in returns, (i + 1) % n in returns]
         for a, b in spans:
             if feature:
@@ -1551,7 +1696,8 @@ def build(bid):
                     pipe(w, x, 0.1, st["top"] - 0.9, OUTER - 0.02, 0.04, "pipe" if j % 2 == 0 else "pvc")
     roofs(bid, block, st, base)
     if block.get("portico"):
-        portico(block["portico"], st)
+        portico(block["portico"], st, bid)
+    doors_upright()
     export(f"block-{bid}", {**MAN, "far": True})
 
 
@@ -1599,7 +1745,7 @@ def far(bid):
     if block["style"] == "modern":
         far_modern(block, st); roofs(bid, {**block, "tanks": [], "huts": []}, st, base); finish_modern(); export(f"block-{bid}-far")
         return
-    portals = {orient(p["edge"]): p for p in block["portals"]}
+    portals = {e: p for e, (p, *_) in portals_by_edge(block).items()}
     for i, e in enumerate(EDGES):
         if same(e, block.get("skip", [])):
             continue

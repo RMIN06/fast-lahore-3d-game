@@ -38,6 +38,7 @@ export const spaceSchema = z.strictObject({
     'parking',
     'open_seating',
     'student_centre',
+    'shop',
     'stairs',
     'other',
   ]),
@@ -46,7 +47,26 @@ export const spaceSchema = z.strictObject({
   order: number.int().nonnegative().optional(),
   /** Length along the corridor compared with its neighbours (default 1). */
   share: positive.optional(),
+  /**
+   * Which end of the building, seen from the entrance hall along the longest wall: `low` or
+   * `high`. Without it the generator picks. A `back` room with a `depth` stands at that wall.
+   */
+  half: z.enum(['low', 'high']).optional(),
+  /** Only a `back` room: its length across the building (m); what is left over stays open floor. */
+  depth: positive.optional(),
+  /** A bay without a front wall and without a door, open to its corridor. */
+  openFront: z.literal(true).optional(),
+  /** What people sit on in a hall, if not on theatre seats. */
+  seating: z.enum(['benches', 'wooden_chairs']).optional(),
+  /** What the real sign at the door says, where that is not the code. */
+  plate: text.optional(),
+  /**
+   * Middle of the door along a `back` room's front, 0 to 1 (default 0.5). A room with a
+   * `depth` has its door on the way beside it unless this is given.
+   */
+  doorAt: number.min(0.1).max(0.9).optional(),
   polygon: polygonSchema.optional(),
+  /** Most seats in a hall with a `seating`; the number of computers in a lab. */
   capacity: number.int().nonnegative().optional(),
   confidence: confidenceSchema,
   ...provenance,
@@ -88,6 +108,32 @@ export const floorSchema = z.strictObject({
     )
     .optional(),
 });
+/**
+ * A passage inside from an upstairs or basement corridor of this block to the corridor of
+ * another one. Where exactly follows from the two layouts (src/systems/links.ts).
+ */
+export const linkSchema = z.strictObject({
+  id: text,
+  floor: text,
+  to: text,
+  toFloor: text,
+  /** What the sign over the way says, in this block and in the other one. */
+  signs: z.tuple([text, text]),
+  /**
+   * Set when the passage turns outside this block: it leaves the end of the corridor,
+   * runs beside the outside wall (`gap` m away, `width` m wide) and enters the other
+   * block through the wall it meets. `windows` is a window style for its open side.
+   */
+  bend: z
+    .strictObject({
+      width: z.number().min(1.6).max(4),
+      gap: z.number().min(0).max(3),
+      windows: text.optional(),
+    })
+    .optional(),
+  confidence: confidenceSchema,
+  ...provenance,
+});
 export const buildingSchema = z.strictObject({
   id: text,
   label: text,
@@ -106,7 +152,10 @@ export const buildingSchema = z.strictObject({
       notes: text.optional(),
     }),
   ),
+  /** Point on the facade behind which the entrance hall lies, where that is not the main entrance. */
+  hallAt: vec2Schema.optional(),
   floors: z.array(floorSchema).min(1),
+  links: z.array(linkSchema).optional(),
   // Confidence in the floor count itself (A and E upper floors are unknown).
   floorsConfidence: confidenceSchema.optional(),
   roomCodePrefix: text.optional(),
@@ -219,6 +268,8 @@ export const campusSchema = z.strictObject({
       surface: z
         .enum(['grass', 'asphalt', 'paving', 'clay', 'turf', 'concrete'])
         .optional(),
+      /** What is said at the counter of a shop: a file of data/dialogue. */
+      dialogue: text.optional(),
       confidence: confidenceSchema,
       ...provenance,
     }),

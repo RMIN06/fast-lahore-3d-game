@@ -321,6 +321,29 @@ def flat_up(mat, pts, y, uv=None):
     add(mat, [(x, -z, y) for x, z in pts], [tuple(range(len(pts)))], uv=uv)
 
 
+def outside(pts, hole):
+    """What is left of a convex polygon outside a convex hole, in convex pieces."""
+    left, mid = [Vector(p) for p in pts], sum((Vector(p) for p in hole), Vector((0, 0))) / len(hole)
+    for a, b in zip(hole, hole[1:] + hole[:1]):
+        a, d = Vector(a), Vector(b) - Vector(a)
+        s = 1 if d.cross(mid - a) > 0 else -1
+
+        def side(keep):
+            out = []
+            for p, q in zip(left, left[1:] + left[:1]):
+                h, k = keep * s * d.cross(p - a), keep * s * d.cross(q - a)
+                if h >= 0:
+                    out.append(p)
+                if h * k < 0:
+                    out.append(p.lerp(q, h / (h - k)))
+            return out
+        rest, left = side(-1), side(1)
+        if len(rest) > 2:
+            yield rest
+        if len(left) < 3:
+            return
+
+
 def upright(mat, a, b, y0, y1, out):
     """Vertical face from a to b that looks towards campus direction `out`."""
     if (b[0] - a[0]) * -out[1] - -(b[1] - a[1]) * out[0] > 0:
@@ -348,7 +371,9 @@ for r in WW["runs"]:
 for e in WW["soil"]:  # trodden earth and fallen leaves under the trees behind the walkway
     zs = [e["z"][0] + (e["z"][1] - e["z"][0]) * i / 8 for i in range(9)]
     for za, zb in zip(zs, zs[1:]):
-        flat_up("soil", [beside(e["side"], z, o)[0] for z, o in ((za, e["out"][0]), (zb, e["out"][0]), (zb, e["out"][1]), (za, e["out"][1]))], 0.045)
+        strip_ = [beside(e["side"], z, o)[0] for z, o in ((za, e["out"][0]), (zb, e["out"][0]), (zb, e["out"][1]), (za, e["out"][1]))]
+        for piece in outside(strip_, details("extras")["gym"]["soil_hole"]):  # the steps down to the gym stay open
+            flat_up("soil", piece, 0.045)
 
 
 def stations(e):
@@ -639,7 +664,7 @@ def gate(g, a, b):
     gap, lh = GA["hinge_gap"], GA["leaf_height"]
     lw = clear / 2 - gap - 0.02
     opened = g["id"] in GA["open"]
-    into = yaw_of((0, 0), inward)
+    into = yaw_of((0, 0), -inward if opened else inward)  # a gate with a barrier has its leaves out of the way, on the street side
     for s in (-1, 1):
         hinge = c - d * s * (clear / 2 - gap)
         shut = yaw if s > 0 else yaw + math.pi
@@ -658,12 +683,25 @@ def gate(g, a, b):
             MOVING.setdefault(g["id"], {})[name] = (hinge, {m: p for m, p in parts.items() if p}, math.copysign(math.radians(GA["moving"]["degrees"]), turn))
         else:
             leaf(at(hinge.x, hinge.y, LIFT, into if opened else shut), lw, lh)
-    if opened:  # striped barrier instead
-        p0, p1 = c - d * clear / 2, c + d * clear / 2
-        for i in range(10):
-            u, v = p0.lerp(p1, i / 10), p0.lerp(p1, (i + 1) / 10)
+    if opened:  # striped barrier instead: motor post on the right of who comes in, fork on the left
+        r = Vector((-inward.y, inward.x))
+        p0, p1 = c + r * (clear / 2 - 0.35), c - r * (clear / 2 - 0.3)
+        turn = yaw_of(p0, p1)
+        q = at(p0.x, p0.y, 0, turn)
+        with colour("#d9a21b"):
+            box("paint", (0.34, 0.36, 0.98), (0, 0, 0.51), q)
+        box("iron", (0.4, 0.42, 0.05), (0, 0, 1.02), q)
+        box("cement", (0.6, 0.6, 0.06), (0, 0, 0.02), q)
+        box("iron", (0.34, 0.1, 0.24), (-0.42, 0.24, 0.92), q)  # weight behind the hinge
+        long = (p1 - p0).length
+        for i in range(12):
+            x0, x1 = -0.3 + (long + 0.3) * i / 12, -0.3 + (long + 0.3) * (i + 1) / 12
             with colour("#e8e6df" if i % 2 else "#b3271e"):
-                tube("paint", (u.x, -u.y, 1.0), (v.x, -v.y, 1.0), 0.05, 6)
+                box("paint", (x1 - x0, 0.045, 0.11), ((x0 + x1) / 2, 0.24, 0.94), q)
+        q = at(p1.x, p1.y, 0, turn)
+        box("iron", (0.08, 0.08, 0.86), (0, 0.24, 0.43), q)
+        for y in (0.19, 0.29):
+            box("iron", (0.08, 0.02, 0.16), (0, y, 0.93), q)
     # No solid across the opening: the game has its own collider `gate:<id>` there.
     name = GA["signs"].get(g["id"])
     if name:
@@ -695,26 +733,39 @@ for a, b in zip(boundary, boundary[1:] + boundary[:1]):
         start = t + w
     wall_run(a + d * start, b)
 
-# Guard cabin inside Gate-5: brick, a flat slab roof, glass on three sides.
-cab = GA["cabin"]
-w, dep, h = cab["size"]
-q = at(*G(*cab["at"]), 0, ALONG)
-for z0, z1 in ((0, 0.95), (2.1, h)):
-    box("brick", (w, dep, z1 - z0), (0, 0, (z0 + z1) / 2), q)
-for x in (-1, 1):
+
+def cabin(x, z, size, turn, lamp=False):
+    """Guard cabin: brick, a flat slab roof, glass on three sides; the door on its local -y."""
+    w, dep, h = size
+    q = at(x, z, 0, turn)
+    for z0, z1 in ((0, 0.95), (2.1, h)):
+        box("brick", (w, dep, z1 - z0), (0, 0, (z0 + z1) / 2), q)
+    for x in (-1, 1):
+        for y in (-1, 1):
+            box("brick", (0.32, 0.32, 1.2), (x * (w / 2 - 0.16), y * (dep / 2 - 0.16), 1.5), q)
+    box("glass", (w - 0.2, dep - 0.2, 1.16), (0, 0, 1.52), q)
     for y in (-1, 1):
-        box("brick", (0.32, 0.32, 1.2), (x * (w / 2 - 0.16), y * (dep / 2 - 0.16), 1.5), q)
-box("glass", (w - 0.2, dep - 0.2, 1.16), (0, 0, 1.52), q)
-for y in (-1, 1):
-    for x in (-0.44, 0, 0.44):
-        box("window", (0.05, 0.05, 1.15), (x * 1.6, y * (dep / 2 - 0.09), 1.52), q)
-for x in (-1, 1):
-    box("window", (0.05, 0.05, 1.15), (x * (w / 2 - 0.09), 0, 1.52), q)
-box("cement", (w + 0.7, dep + 0.7, 0.14), (0, 0, h + 0.07), q)
-box("tile_band", (w + 0.02, dep + 0.02, 0.2), (0, 0, 2.32), q)
-box("cement", (w + 0.16, dep + 0.16, 0.06), (0, 0, 0.98), q)
-box("wood", (0.85, 0.04, 2.0), (-0.5, -dep / 2 - 0.02, 1.02), q)
-solids.append(solid(*G(*cab["at"]), w, dep, h, ALONG))
+        for x in (-0.44, 0, 0.44):
+            box("window", (0.05, 0.05, 1.15), (x * 1.6, y * (dep / 2 - 0.09), 1.52), q)
+    for x in (-1, 1):
+        box("window", (0.05, 0.05, 1.15), (x * (w / 2 - 0.09), 0, 1.52), q)
+    box("cement", (w + 0.7, dep + 0.7, 0.14), (0, 0, h + 0.07), q)
+    box("tile_band", (w + 0.02, dep + 0.02, 0.2), (0, 0, 2.32), q)
+    box("cement", (w + 0.16, dep + 0.16, 0.06), (0, 0, 0.98), q)
+    box("wood", (0.85, 0.04, 2.0), (-0.5, -dep / 2 - 0.02, 1.02), q)
+    if lamp:  # small light under the roof, on the side of the door
+        box("lamp", (0.5, 0.1, 0.05), (0, -dep / 2 - 0.2, h - 0.03), q)
+        p = q @ Vector((0, -dep / 2 - 0.5, h - 0.25))
+        lamps.append([round(p.x, 2), round(p.z, 2), round(-p.y, 2)])
+    solids.append(solid(x, z, w, dep, h, turn))
+
+
+cabin(*G(*GA["cabin"]["at"]), GA["cabin"]["size"], ALONG)
+for e in GA["booths"]:
+    g = gates[e["gate"]]
+    n = Vector((math.sin(math.radians(g["heading"])), -math.cos(math.radians(g["heading"]))))
+    p = Vector(g["position"]) + Vector((-n.y, n.x)) * e["along"] + n * e["in"]
+    cabin(p.x, p.y, e["size"], yaw_of((0, 0), -n), True)  # its door looks at the road
 
 # ---------------------------------------------------------------- 8. garden furniture
 F = D["furniture"]
@@ -1349,15 +1400,18 @@ def off_way(p):
 
 
 cut = [p for p in plants if any((Vector((p["x"], p["z"])) - h).length < r for h, r in SWEEP) or off_way(Vector((p["x"], p["z"]))) < MW["clear"]]
+cut += [p for p in plants if p not in cut and inside((p["x"], p["z"]), details("extras")["gym"]["clear"])]  # nor on the way to the gym
 plants = [p for p in plants if p not in cut]
 print("SWING cleared", [(p["kind"], p["x"], p["z"]) for p in cut])
 
 # ---------------------------------------------------------------- finish
 for f in FOOT:  # nothing under the blocks: basements and stairs stay open
     ground(None, f)
-for p in json.loads((ROOT / "public/world/courtyard.json").read_text(encoding="utf-8"))["pools"]:  # the courtyard pool is below ground
+for p in json.loads((ROOT / "public/world/courtyard.json").read_text(encoding="utf-8"))["low"]:  # the CBD garden with its pool lies below ground
     ground(None, [tuple(q) for q in p["polygon"]])
 ground(None, [tuple(q) for q in details("south")["car_ramp"]["soil_hole"]])  # so is the car ramp of block F (art/south.py)
+GYM = details("extras")["gym"]
+ground(None, [tuple(q) for q in GYM["soil_hole"]])  # and the steps down to the faculty gym (art/extras.py)
 lay_ground()
 paint_mesh()
 count = {}

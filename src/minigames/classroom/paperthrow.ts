@@ -5,6 +5,7 @@ import {
   MeshBasicMaterial,
   SphereGeometry,
 } from 'three';
+import type { Look } from '../../systems/input-map';
 import type { BufferGeometry, Material } from 'three';
 import { prefersStill } from '../../ui/motion';
 import type { Athlete } from '../sports/athlete';
@@ -51,12 +52,14 @@ const SIGH = [
 
 type Phase = 'intro' | 'play' | 'move' | 'caught' | 'end';
 const m4 = new Matrix4();
+/** Seconds until the next sheet is in the hand. */
+const READY = 0.55;
 const wave = (t: number) => {
   const k = (t / CHARGE) % 2;
   return k < 1 ? k : 2 - k;
 };
 
-interface Flying {
+export interface Flying {
   mesh: Mesh;
   flight: Flight;
   told: boolean;
@@ -91,7 +94,7 @@ export class PaperThrow implements Session {
     spin: 0,
   };
   private readonly still: Air = { x: 0, z: 0, fans: [] };
-  private readonly flying: Flying[] = [];
+  readonly flying: Flying[] = [];
   private readonly watch = newWatch();
   private step: Step | undefined;
   private phase: Phase = 'intro';
@@ -106,6 +109,8 @@ export class PaperThrow implements Session {
   private caught = 0;
   /** Seconds the button has been held; below 0 nothing is held. */
   private held = -1;
+  /** Seconds since a press that waits for the next sheet; below 0 none does. */
+  private wait = -1;
   /** Seconds since the last throw. */
   private thrown = 9;
   private rise = 0;
@@ -213,7 +218,7 @@ export class PaperThrow implements Session {
   private go(phase: Phase) {
     this.phase = phase;
     this.t = 0;
-    this.held = -1;
+    this.held = this.wait = -1;
     this.stage.forget();
   }
 
@@ -292,17 +297,32 @@ export class PaperThrow implements Session {
     const { input } = ctx;
     const down =
       input.isHeld('primary') || input.isHeld('jump') || stage.held('Enter');
+    const press =
+      stage.strike() ?? (stage.pressed('Enter') ? { ago: 0 } : undefined);
+    const end = stage.released();
     if (this.held < 0) {
-      const press =
-        input.consume('primary') || stage.space() || stage.pressed('Enter');
-      if (press && this.phase === 'play' && this.sheets > 0) {
-        if (teacher.facing) stage.talk.cheer('Sit still!', false, 0.8);
-        else if (this.thrown > 0.55) this.held = 0;
+      if (press) this.wait = press.ago;
+      else if (this.wait >= 0) this.wait += dt;
+      if (this.wait >= 0 && this.phase === 'play' && this.sheets > 0) {
+        if (teacher.facing) {
+          this.wait = -1;
+          stage.talk.cheer('Sit still!', false, 0.8);
+        } else if (this.thrown > READY) {
+          // Pressed while the hand was still fetching a sheet: it starts now.
+          this.held = Math.min(this.wait, this.thrown - READY);
+          this.wait = -1;
+        }
       }
-    } else {
-      this.held += dt;
+      if (!down) this.wait = -1;
+    } else this.held += dt;
+    if (this.held >= 0) {
       if (input.consume('secondary') || stage.pressed('KeyQ')) this.held = -1;
-      else if (!down) this.throwIt();
+      else if (!down)
+        // Power and view of the moment you let go.
+        this.throwIt(
+          wave(Math.max(0, this.held - (end?.ago ?? 0))),
+          end && stage.viewAt(end),
+        );
     }
     watch.wanted = this.held >= 0;
     // An arm in the air is seen faster than a phone.
@@ -323,8 +343,7 @@ export class PaperThrow implements Session {
   }
 
   /** Where the paper leaves the hand. */
-  private start(out: Ball, power: number) {
-    const { view } = this.stage;
+  private start(out: Ball, power: number, view: Look = this.stage.view) {
     const { seat } = this;
     return Object.assign(
       out,
@@ -341,14 +360,14 @@ export class PaperThrow implements Session {
   }
 
   /** Throws now with this power (tests use it, too). */
-  throwIt(power = wave(this.held)) {
+  throwIt(power = wave(this.held), view?: Look) {
     const { stage, shapes } = this;
     this.held = -1;
     this.thrown = 0;
     this.sheets -= 1;
     const mesh = new Mesh(shapes[this.sheets % shapes.length], this.paper);
     mesh.castShadow = true;
-    const ball = this.start({ ...this.dot }, power);
+    const ball = this.start({ ...this.dot }, power, view);
     this.flying.push({
       mesh,
       told: false,

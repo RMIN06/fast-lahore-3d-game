@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import campusJson from '../../data/campus.json';
+import keepers from '../../data/details/keepers.json';
 import { loadCampus } from './campus-loader';
 import { interiorLayouts } from './interiors';
 import { CharacterRig } from './character-mesh';
@@ -35,6 +36,23 @@ test('roles are played by fitting people', () => {
   // All nine students walk the campus.
   const students = plans.filter((p) => p.archetype === 'student');
   expect(new Set(students.map((p) => npcLook(p).look.person)).size).toBe(9);
+});
+
+test('every shop is kept by somebody who looks different', () => {
+  const men = plans.filter(
+    (p) => p.archetype === 'shopkeeper' && p.body === 'male',
+  );
+  expect(men.length).toBeGreaterThanOrEqual(3);
+  expect(new Set(men.map((p) => npcLook(p).key)).size).toBe(men.length);
+  // The two stalls beside each other: two men, not one in other clothes.
+  const of = (id: string) =>
+    npcLook(plans.find((p) => p.id === `shopkeeper-${id}`)!).look.person;
+  expect(of('juice-corner')).not.toBe(of('tuck-shop'));
+  for (const id of Object.keys(keepers.keepers))
+    expect(
+      plans.some((p) => p.id === id),
+      id,
+    ).toBe(true);
 });
 
 test('NPCs wearing the same look share one entry, and the cache frees their rigs', () => {

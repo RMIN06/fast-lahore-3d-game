@@ -16,7 +16,7 @@ Heights: ground 0, roads and paths 0.05-0.10, lawns 0.17, terraces and block flo
 Building letters: ids in `data/campus.json` stay as they are. Id `A` (faces Gate-5) is signed **BLOCK B** and
 id `B` (east, along the road) is signed **BLOCK A** in reality. Other letters match.
 
-Walkable heights: the physics ground is flat at y 0. Everything higher than 0.10 that people step on must be in the
+Walkable heights: the physics ground is flat at y 0, except inside the outlines of `low` in a manifest (the garden of the CBD, y -0.45). Everything higher than 0.10 that people step on must be in the
 manifest as `walk: [{ "polygon": [[x,z],...], "y": 0.45 }]`: one entry per terrace or landing and ONE PER STAIR STEP
 (steps at most 0.17 high, at least 0.28 deep). Lawns are added at 0.17 automatically. Surfaces up to 0.10 need nothing.
 Indoor ground floors sit at the level in `data/details/levels.json` (A, D, E = 0.45; B, C = 0.15, one doorstep; F = 1.2, eight steps), so a terrace,

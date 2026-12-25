@@ -44,6 +44,7 @@ export const MINIGAME_IDS = [
   'ghostrace',
   'kites',
   'afterdark',
+  'armwrestling',
 ] as const;
 export type MiniGameId = (typeof MINIGAME_IDS)[number];
 /** Games around the campus (src/minigames/world): they explain themselves and have a screen of their own. */
@@ -74,7 +75,7 @@ export const minigamesSchema = z.strictObject({
             /** The real place is not known yet (docs/OPEN_QUESTIONS.md). */
             confidence: z.literal('placeholder').optional(),
             /** A spot of its own in data/details (src/minigames/places.ts). */
-            place: z.enum(['lane', 'bike-yard']).optional(),
+            place: z.enum(['lane', 'bike-yard', 'arm-table']).optional(),
             /** Pressing E here starts the game. */
             spot: z
               .strictObject({
@@ -87,6 +88,8 @@ export const minigamesSchema = z.strictObject({
                 /** Which counter of the room or area, and how far beside it (m). */
                 counter: z.number().int().min(0).optional(),
                 beside: z.number().default(0),
+                /** "E Play" shows this near to it (m); without it, in the whole room or place. */
+                within: z.number().positive().optional(),
                 /** In a place: metres along and across. */
                 at: z.tuple([z.number(), z.number()]).optional(),
               })

@@ -10,7 +10,7 @@
     },
     {
       "id": "cricket",
-      "title": "Cricket (batting)",
+      "title": "Cricket",
       "venue": {
         "area": "cricket-ground"
       }
@@ -162,7 +162,8 @@
           "label": "Chai rush at the counter",
           "verb": "Help out",
           "counter": 0,
-          "beside": 3.6
+          "beside": 3.6,
+          "within": 6
         }
       }
     },
@@ -244,6 +245,15 @@
       "title": "Campus after dark",
       "venue": {
         "anywhere": "campus"
+      }
+    },
+    {
+      "id": "armwrestling",
+      "title": "Arm wrestling",
+      "venue": {
+        "place": "arm-table",
+        "confidence": "placeholder",
+        "spot": { "label": "Arm wrestling", "at": [0, 0], "within": 3 }
       }
     }
   ],

@@ -147,6 +147,23 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
       <p className="panel__hint">
         Left and Right arrow then turn you round. A and D still step sideways.
       </p>
+      <label>
+        Mouse speed {Math.round((settings.mouse ?? 1) * 100)}%
+        <input
+          type="range"
+          min={25}
+          max={300}
+          step={5}
+          value={Math.round((settings.mouse ?? 1) * 100)}
+          onChange={(event) =>
+            setSettings({ mouse: Number(event.target.value) / 100 })
+          }
+          aria-label="Mouse speed"
+        />
+      </label>
+      <p className="panel__hint">
+        How fast the mouse turns the view and aims in the games.
+      </p>
       <ClockChoice name="clock-settings" />
       <p className="panel__hint">
         Lahore time shows the hour, the sun and the crowd of the real campus

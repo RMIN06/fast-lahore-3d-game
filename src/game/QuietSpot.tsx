@@ -15,8 +15,8 @@ import { useWorldStore } from '../state/world-store';
 import { quietSeats } from '../systems/quiet-spot';
 import { loadedCampus } from '../world/campus';
 
-// Sitting under the big tree the eyes come down to where a sitter's are and the
-// campus grows softer. It also tells the recitation when to wait. Mounted after
+// Sitting down the eyes come down to where a sitter's are; under the big tree the
+// campus grows softer as well. It also tells the recitation when to wait. Mounted after
 // the player, whose camera it lowers.
 
 /** From a standing person's eyes down to a sitting one's (m). */
@@ -56,9 +56,11 @@ export function QuietSpot() {
     const s = state.current;
     const { seated } = useTaskStore.getState();
     const quiet = Boolean(seated && seats.has(seated.id));
-    const target = quiet ? LOWER : 0;
+    // On every seat, not on a prayer mat: the praying body has its own ways.
+    const low = quiet || (seated && seated.kind !== 'prayer');
+    const target = low ? LOWER : 0;
     // Getting up is quicker than settling down.
-    s.down += (target - s.down) * Math.min(1, delta * (quiet ? 2.2 : 8));
+    s.down += (target - s.down) * Math.min(1, delta * (low ? 2.2 : 8));
     if (
       s.down > 0.002 &&
       usePlayerStore.getState().mode === 'first' &&

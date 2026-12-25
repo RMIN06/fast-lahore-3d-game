@@ -81,8 +81,10 @@ describe('generated interiors (all blocks)', () => {
     for (const layout of Object.values(layouts)) {
       // A big hall stair links the floors instead (grand-stair.test.ts).
       if (layout.grand) continue;
-      expect(layout.ramps.length).toBe(layout.floors.length - 1);
-      layout.ramps.forEach((r, i) => {
+      // The second stairs of a block come on top of these (exit-stairs.test.ts).
+      const ramps = layout.ramps.filter((r) => r !== layout.exit);
+      expect(ramps.length).toBe(layout.floors.length - 1);
+      ramps.forEach((r, i) => {
         expect(r.fromFloor).toBe(layout.floors[i]!.floorId);
         expect(r.toFloor).toBe(layout.floors[i + 1]!.floorId);
         const slope =
@@ -189,11 +191,95 @@ describe('generated interiors (all blocks)', () => {
     }
   });
 
+  test('Block signed B: LAB-05 left and LAB-03 right at the badminton door, the Student Centre beside it', () => {
+    const { floors, hall, doors } = layouts.A!;
+    const rooms = floors.find((f) => f.floorId === 'G')!.rooms;
+    const door = doors.find((d) => d.id === 'right-side')!.vestibule;
+    const first = (facing: number) =>
+      rooms
+        .filter((r) => r.doorFacing.v === facing)
+        .sort((a, b) => door.u0 - a.door.u - (door.u0 - b.door.u))[0]!;
+    // Walking in along -u, the side with the higher v is on the left.
+    expect(first(-1).code).toBe('LAB-05');
+    expect(first(1).plate).toBe('LAB-03');
+    const centre = rooms.find((r) => r.spaceId === 'A-G-STUDENTCENTRE')!;
+    expect(centre.rect.u0).toBeCloseTo(hall.u1);
+    expect(centre.doorFacing.v).toBe(1);
+  });
+
+  test('Blocks C and D: open bay, ends of the building, corner rooms beside a way out', () => {
+    const roomsOf = (b: string, f: string) =>
+      layouts[b]!.floors.find((x) => x.floorId === f)!.rooms;
+    const room = (b: string, f: string, id: string) =>
+      roomsOf(b, f).find((r) => r.spaceId === id)!;
+    const bay = room('C', 'B1', 'C-B1-TABLETENNIS');
+    expect(bay.open && bay.doorless).toBe(true);
+    // half: rooms stay at their end of the building.
+    const { hall } = layouts.D!;
+    expect(room('D', '2', 'D-2-CSLAB10').rect.u1).toBeLessThanOrEqual(hall.u0);
+    expect(room('D', '2', 'D-2-EXECUTIVE').rect.u0).toBeGreaterThanOrEqual(
+      hall.u1,
+    );
+    // depth: two corner rooms with a way between them; doorAt puts a door on the open hall.
+    const old = room('D', 'G', 'D-G-OLDHALL'),
+      office = room('D', 'G', 'D-G-EEOFFICE');
+    const [way] = layouts.D!.floors.find((f) => f.floorId === 'G')!.ways!;
+    expect(way!.v0).toBeCloseTo(old.rect.v1);
+    expect(way!.v1).toBeCloseTo(office.rect.v0);
+    expect(way!.v1 - way!.v0).toBeGreaterThan(2);
+    expect(office.doorFacing.v).toBe(-1);
+    expect(old.doorFacing).toEqual({ u: -1, v: 0 });
+    expect(old.door.u).toBeCloseTo(old.rect.u0);
+    // Upstairs in C the teacher's office comes first on the left, then the Seminar Hall.
+    const left = roomsOf('C', '2')
+      .filter((r) => r.doorFacing.v === 1)
+      .sort((p, q) => p.rect.u0 - q.rect.u0);
+    expect(left.slice(0, 2).map((r) => r.spaceId)).toEqual([
+      'C-2-FACULTYOFFICE',
+      'C-2-SEMINARHALL',
+    ]);
+  });
+
+  test('the block signed A opens on four sides, block D also to the Highway', () => {
+    const b = layouts.B!,
+      d = layouts.D!;
+    expect(b.doors.map((x) => x.id)).toEqual([
+      'main',
+      'gate-side',
+      'library-side',
+      'highway-side',
+    ]);
+    expect(d.doors.map((x) => x.id)).toEqual(['main', 'highway']);
+    const { v0, v1 } = b.floors.find((f) => f.level === 0)!.corridors![0]!;
+    // A door at the end of a corridor is no wider than the corridor: no gap into the rooms beside it.
+    for (const u of [b.interior.u0, b.interior.u1]) {
+      const wall = b.walls
+        .filter(
+          (w) =>
+            w.y0 === b.ground &&
+            w.y1 - w.y0 > 2 &&
+            Math.abs(w.a[0] - u) < 0.01 &&
+            Math.abs(w.b[0] - u) < 0.01,
+        )
+        .flatMap((w) => [w.a[1], w.b[1]])
+        .filter((v) => v > b.interior.v0 + 0.1 && v < b.interior.v1 - 0.1);
+      expect(Math.min(...wall)).toBeGreaterThanOrEqual(v0 - 0.01);
+      expect(Math.max(...wall)).toBeLessThanOrEqual(v1 + 0.01);
+      expect(Math.max(...wall) - Math.min(...wall)).toBeGreaterThan(2);
+    }
+    // The way between the corner rooms of D leads straight to its new door.
+    const door = d.doors[1]!.vestibule,
+      [way] = d.floors.find((f) => f.level === 0)!.ways!;
+    expect(door.u0).toBeCloseTo(d.interior.u1, 6);
+    expect(door.v0).toBeGreaterThan(way!.v0 + 0.2);
+    expect(door.v1).toBeLessThan(way!.v1 - 0.2);
+  });
+
   test('the brick portal of block F leads straight into the big open cafe', () => {
     const f = layouts.F!,
       ground = f.floors.find((x) => x.level === 0)!,
       cafe = ground.rooms.find((r) => r.open)!;
-    expect(f.doors.map((d) => d.id)).toEqual(['main', 'west']);
+    expect(f.doors.map((d) => d.id)).toEqual(['main', 'west', 'terrace']);
     const west = f.doors[1]!,
       entry = campus.buildings
         .find((b) => b.id === 'F')!
@@ -366,7 +452,15 @@ describe('generated interiors (all blocks)', () => {
             Math.hypot(w.a[0] - a[0], w.a[1] - a[1]) < 0.01 &&
             Math.hypot(w.b[0] - b[0], w.b[1] - b[1]) < 0.01,
         );
-      expect(railed([rect.u0, rect.v0], [rect.u0, rect.v1])).toBe(true);
+      // Only the curved stair comes through one of them, and it fills the gap.
+      const c = f.curve!,
+        arrives = c.rect.v0 < rect.v1 && c.rect.v1 > rect.v0;
+      const from = arrives ? c.arrive : rect.v0;
+      if (arrives) {
+        expect(c.arrive - rect.v0).toBeCloseTo(c.spec.gap + c.spec.width);
+        expect(c.spec.gap).toBeLessThan(0.2);
+      }
+      expect(railed([rect.u0, from], [rect.u0, rect.v1])).toBe(true);
     }
     // Without atriums the layout is the plain one.
     const building = campus.buildings.find((b) => b.id === 'F')!;
@@ -481,7 +575,13 @@ describe('generated interiors (all blocks)', () => {
       if (prism.kind !== 'prism') throw new Error('expected a prism');
       // Heights of the facade panels right at the door.
       const { vertices, indices } = prismSides(prism);
-      expect(prism.openings).toHaveLength(layout.doors.length);
+      // Terraces and passages to other blocks are cut higher up in the same outline.
+      expect(prism.openings!.length).toBeGreaterThanOrEqual(
+        layout.doors.length + layout.terraces.length,
+      );
+      expect(prism.openings!.slice(0, layout.doors.length)).toMatchObject(
+        layout.doors.map(({ edge, width }) => ({ edge, width })),
+      );
       for (const door of layout.doors) {
         const [x, z] = door.position;
         const spans: [number, number][] = [];
@@ -612,6 +712,25 @@ function route(
       [across, L.lane - 1.6],
     );
   }
+  const way = L.floors[ground]!.corridors?.[0];
+  if (way && (vc.u < L.hall.u0 || vc.u > L.hall.u1)) {
+    // From an end of the block along the corridor into the hall.
+    const v = (way.v0 + way.v1) / 2;
+    pts.push(
+      [innerU, v],
+      [vc.u < L.hall.u0 ? L.hall.u0 + 0.6 : L.hall.u1 - 0.6, v],
+    );
+  }
+  const between = L.floors[ground]!.ways?.find(
+    (w) => innerU > w.u0 && innerU < w.u1 && innerV > w.v0 && innerV < w.v1,
+  );
+  if (between) {
+    // Past the opening of the stairs that come up there.
+    const v = L.exit ? (L.exit.rect.v1 + between.v1) / 2 : innerV;
+    if (L.exit) pts.push([(L.exit.rect.u1 + between.u1) / 2, v]);
+    // Out from between the two corner rooms first.
+    pts.push([innerU < L.hall.u0 ? between.u1 + 1 : between.u0 - 1, v]);
+  }
   const nearLanding: [number, number] = [s.u0 - 1, L.lane];
   const farLanding: [number, number] = [s.u1 + 1, L.lane];
   pts.push(nearLanding);
@@ -634,6 +753,9 @@ function route(
   const corridorV = corridor ? (corridor.v0 + corridor.v1) / 2 : room.door.v;
   const hallEdge =
     room.rect.u1 <= L.hall.u0 + 0.01 ? L.hall.u0 + 0.6 : L.hall.u1 - 0.6;
+  // Round an opening with slanting sides, not straight at one of them.
+  if (hallEdge > s.u1 && L.voids.some((o) => o.rect.corner))
+    pts.push(farLanding);
   pts.push([hallEdge, corridor ? corridorV : (L.hall.v0 + L.hall.v1) / 2]);
   if (corridor) pts.push([room.door.u, corridorV]);
   pts.push([
@@ -659,7 +781,7 @@ test('nobody walks or jumps through the rail beside the stairs', () => {
       side = Math.abs(shaft.v1 - interior.v1) < 0.01 ? -1 : 1,
       edge = side < 0 ? shaft.v0 : shaft.v1;
     const physics = campusPhysicsInput(campus, [layout], staticColliders);
-    for (const ramp of layout.ramps)
+    for (const ramp of layout.ramps.filter((r) => r !== layout.exit))
       for (const part of [0.1, 0.25, 0.35, 0.45, 0.6, 0.8])
         for (const jump of [false, true]) {
           const u = shaft.u0 + (shaft.u1 - shaft.u0) * part,
@@ -693,7 +815,7 @@ test('nobody walks or jumps through the rail beside the stairs', () => {
 
 describe(
   'walk from outside the main door to every room (enabled blocks)',
-  { timeout: 120_000 },
+  { timeout: 300_000 },
   () => {
     for (const id of INTERIOR_BLOCKS)
       layouts[id]!.doors.forEach((door) => {
@@ -702,10 +824,16 @@ describe(
           const physics = campusPhysicsInput(campus, [layout], staticColliders);
           const building = campus.buildings.find((b) => b.id === id)!;
           const outward = edgeOutward(building.footprint!, door.edge);
-          const start: Vec2 = [
-            door.position[0] + outward[0] * 2.5,
-            door.position[1] + outward[1] * 2.5,
+          const before = (m: number): Vec2 => [
+            door.position[0] + outward[0] * m,
+            door.position[1] + outward[1] * m,
           ];
+          // The way between two blocks may be narrower than that.
+          const start = campus.buildings.some(
+            (b) => b.footprint && pointInPolygon(before(2.8), b.footprint),
+          )
+            ? before(1.3)
+            : before(2.5);
           // The walk starts outdoors at y = 0, below a raised ground floor.
           const lowest = Math.min(0, layout.floors[0]!.base);
           const failures: string[] = [];

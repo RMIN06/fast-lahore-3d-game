@@ -33,6 +33,8 @@ import { useMiniGameStore } from '../state/minigame-store';
 import { npcFeet } from '../state/npc-store';
 import { usePlayerStore } from '../state/player-store';
 import { useWorldStore } from '../state/world-store';
+import { furnitureShown, seatAt, seatMissing } from '../state/seats';
+import type { Under } from '../systems/seats';
 import { actorPoses, taskData, useTaskStore } from '../state/task-store';
 import { SPOKEN_TO } from '../state/acts-store';
 
@@ -76,9 +78,24 @@ function makeFields(gl: Parameters<typeof roomLight>[0]) {
     indoor,
     glassDoors(layouts),
   );
+  // An open hall under a floor with an atrium (the cafe of F Block) is seen from there.
+  const below = new Map<string, string>();
+  for (const l of layouts)
+    l.floors.forEach((f, i) => {
+      const under = l.floors[i - 1];
+      if (
+        under?.rooms.some((r) => r.open && r.kind === 'cafe') &&
+        l.voids.some((v) => v.floorId === f.floorId)
+      )
+        below.set(
+          `${l.buildingId}:${f.floorId}`,
+          `${l.buildingId}:${under.floorId}`,
+        );
+    });
   return {
     furniture,
     doorways,
+    below,
     materials: [...indoor.list, ...outdoor.list],
     /** "building:ground floor" of each block, drawn from outside. */
     ground: new Map(
@@ -121,6 +138,8 @@ export function Fixtures() {
         if (!live) return;
         made = makeFields(gl);
         root.add(made.furniture.group, made.doorways.group);
+        const { furniture } = made;
+        furnitureShown.shows = (item) => furniture.shows(item);
         setFields(made);
       })
       .catch((e: unknown) =>
@@ -130,6 +149,7 @@ export function Fixtures() {
     return () => {
       live = false;
       if (!made) return;
+      furnitureShown.shows = () => false;
       root.remove(made.furniture.group, made.doorways.group);
       made.dispose();
     };
@@ -200,7 +220,7 @@ export function Fixtures() {
         // Furniture of a hall whose doors are out of sight cannot be seen.
         near.keys = activeInteriors
           .filter((id) => halls.seen.has(id))
-          .map((id) => fields.ground.get(id)!);
+          .map((id) => halls.seen.get(id) || fields.ground.get(id)!);
       }
       const v = view.current;
       v.x = camera.position.x;
@@ -209,13 +229,17 @@ export function Fixtures() {
       v.buildingId = location.buildingId;
       v.floorId = location.floorId;
       v.spaceId = location.spaceId;
+      v.below =
+        location.buildingId && !location.spaceId
+          ? fields.below.get(`${location.buildingId}:${location.floorId}`)
+          : undefined;
       // The table tennis game brings its own table.
       fields.furniture.hide(
         'table_tennis',
         useMiniGameStore.getState().active?.id === 'tabletennis',
       );
-      fields.furniture.update(v, near.keys);
-      fields.doorways.update(v, near.keys, openOf);
+      fields.furniture.update(v, near.keys, halls.through);
+      fields.doorways.update(v, near.keys, openOf, halls.through);
     }
 
     // Markers: nearest targets of the current step (4 Hz), bobbing.
@@ -290,7 +314,12 @@ function TaskActors() {
   const rigs = useRef(
     new Map<
       string,
-      { rig: CharacterRig; animator: CharacterAnimator; sitting: boolean }
+      {
+        rig: CharacterRig;
+        animator: CharacterAnimator;
+        sitting: boolean;
+        under?: Under | undefined;
+      }
     >(),
   );
 
@@ -337,7 +366,9 @@ function TaskActors() {
         root.add(rig.group);
       }
       r.sitting = p.sitting;
+      r.under = p.sitting ? seatAt(p.position) : undefined;
       r.rig.group.position.set(...p.position);
+      if (r.under) r.rig.group.position.y = r.under.floor;
       r.rig.group.rotation.y = p.yaw;
     }
   }, [rev, engine, cache, root]);
@@ -356,6 +387,7 @@ function TaskActors() {
     const [x, , z] = usePlayerStore.getState().position;
     for (const r of rigs.current.values()) {
       const at = r.rig.group.position;
+      r.rig.group.visible = !seatMissing(r.under);
       r.rig.applyPose(
         r.animator.update({
           distance: 0,
@@ -367,6 +399,7 @@ function TaskActors() {
         talking && Math.hypot(at.x - x, at.z - z) < SPOKEN_TO
           ? 'social.heart'
           : undefined,
+        r.under?.height,
       );
     }
   });

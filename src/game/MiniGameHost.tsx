@@ -135,6 +135,7 @@ export function MiniGameHost() {
           mode: request.mode,
           freeMovement: session.freeMovement,
           ownsCamera: session.ownsCamera,
+          pace: session.pace,
         },
       });
     }
@@ -148,13 +149,16 @@ export function MiniGameHost() {
     if (
       now &&
       (now.ownsCamera !== session.ownsCamera ||
-        now.freeMovement !== session.freeMovement)
+        now.freeMovement !== session.freeMovement ||
+        now.pace?.walk !== session.pace?.walk ||
+        now.pace?.sprint !== session.pace?.sprint)
     )
       useMiniGameStore.setState({
         active: {
           ...now,
           freeMovement: session.freeMovement,
           ownsCamera: session.ownsCamera,
+          pace: session.pace,
         },
       });
     const result = session.result();
@@ -179,8 +183,9 @@ export function MiniGameHost() {
       return;
     }
     hudTimer.current += delta;
-    // A needle one has to stop must not lag behind.
-    const quick = store.hud?.world?.panel?.needle;
+    // A needle one has to stop must not lag behind, nor the bar of a shot.
+    const quick =
+      store.hud?.world?.panel?.needle ?? store.hud?.charge !== undefined;
     if (hudTimer.current >= (quick ? 0.03 : 0.1)) {
       hudTimer.current = 0;
       useMiniGameStore.setState({ hud: session.hud() });

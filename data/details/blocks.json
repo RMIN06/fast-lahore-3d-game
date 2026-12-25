@@ -221,7 +221,7 @@
             [49.27, 64.28]
           ],
           "half": 1.5,
-          "shoulder": 0.3,
+          "shoulder": 0,
           "confidence": "estimated",
           "note": "Exit beside the washrooms to the garden with the big tree, from the owner's description."
         },
@@ -330,9 +330,9 @@
         ],
         "depth": 4.9,
         "floor": 0.3,
-        "sign": "LIBRARY",
+        "sign": null,
         "confidence": "placeholder",
-        "note": "Covered twin spiral stair. Seen in photos beside the library and this block; the exact place is a guess."
+        "note": "Covered twin spiral stair. Seen in photos beside the library and this block; the exact place is a guess. The LIBRARY board hangs on the porch of the library itself (block E)."
       },
       "acRuns": [
         {
@@ -382,10 +382,49 @@
           "sign": "BLOCK A",
           "signSide": 1,
           "balcony": "ledge",
-          "doorKind": "wood",
+          "doorKind": "glass",
           "door": 2.2,
           "niche": true,
           "confidence": "estimated"
+        },
+        {
+          "id": "gate-side",
+          "entry": "gate-side",
+          "kind": "porch",
+          "edge": [
+            [61.09, -27.9],
+            [52.47, -24.82]
+          ],
+          "half": 1.5,
+          "shoulder": 0,
+          "confidence": "placeholder",
+          "note": "Plain glass door at the gate end of the corridor. Student map; the wall is a guess."
+        },
+        {
+          "id": "library-side",
+          "entry": "library-side",
+          "kind": "porch",
+          "edge": [
+            [76.33, 49.1],
+            [94.97, 43.45]
+          ],
+          "half": 1.5,
+          "shoulder": 0,
+          "confidence": "placeholder",
+          "note": "Plain glass door at the library end of the corridor. Student map; the wall is a guess."
+        },
+        {
+          "id": "highway-side",
+          "entry": "highway-side",
+          "kind": "porch",
+          "edge": [
+            [49.27, -17.82],
+            [68.09, 45.0]
+          ],
+          "half": 1.5,
+          "shoulder": 0,
+          "confidence": "placeholder",
+          "note": "Plain glass door to the Highway near the library. Student map; the exact place is a guess."
         }
       ],
       "plain": [
@@ -440,7 +479,7 @@
           "balcony": "stepped",
           "pierNiche": 7.65,
           "medallion": true,
-          "doorKind": "wood",
+          "doorKind": "glass",
           "door": 2.0,
           "confidence": "estimated",
           "note": "Stands at the entry in campus.json: where the courtyard path axis meets this wall, as in the photos.",
@@ -513,6 +552,21 @@
           "door": 2.0,
           "confidence": "traced",
           "note": "Blue tiled arch, aqua panels, three-part lattice window and niches from the courtyard video; heights read off the stills against the blue bands (COURT3 in art/blocks.py), not measured."
+        },
+        {
+          "id": "highway",
+          "entry": "highway",
+          "kind": "porch",
+          "edge": [
+            [76.58, 124.33],
+            [68.22, 100.6]
+          ],
+          "half": 2.2,
+          "shoulder": 0,
+          "depth": 1.5,
+          "lights": true,
+          "confidence": "placeholder",
+          "note": "Glass door with a tall narrow window on each side, as in the owner's video unnamed-1. Landing and steps outside are the simple version: in reality the steps lie inside, up from the lower corridor."
         }
       ],
       "skip": [
@@ -570,10 +624,22 @@
     "E": {
       "style": "hall",
       "sign": "BLOCK E",
+      "portico": {
+        "back": [
+          [78.49, 59.19],
+          [81.65, 68.3]
+        ],
+        "depth": 4.5,
+        "floor": 0.45,
+        "stairs": 1,
+        "sign": "LIBRARY",
+        "confidence": "placeholder",
+        "note": "Brick porch with one white curved stair before the library door, after photos spiral-stair-portico and set3-16. The stair is only to look at. Place and size are guesses; the depth ends where the rounded west end stands, so the two meet."
+      },
       "portals": [
         {
           "id": "library",
-          "entry": "main",
+          "window": true,
           "kind": "library",
           "edge": [
             [76.79, 72.67],
@@ -587,7 +653,22 @@
           "letters": "LIBRARY",
           "door": 1.9,
           "confidence": "estimated",
-          "note": "Flat front standing on the rounded west bulge of the traced outline."
+          "note": "Flat front standing on the rounded west bulge of the traced outline. A wide window under the letters, no door (owner, 24 December; photo library-front-and-pines)."
+        },
+        {
+          "id": "main",
+          "entry": "main",
+          "kind": "porch",
+          "edge": [
+            [78.49, 59.19],
+            [81.65, 68.3]
+          ],
+          "half": 1.5,
+          "shoulder": 0,
+          "steps": false,
+          "landing": false,
+          "confidence": "placeholder",
+          "note": "Library entrance below the curved stair (owner, 24 December). The wall is a guess."
         }
       ],
       "plain": [
@@ -687,6 +768,7 @@
       },
       "balconySide": {
         "portal": "north",
+        "wingEntry": "terrace",
         "edge": [
           [134.37, 149.95],
           [106.57, 155.41]

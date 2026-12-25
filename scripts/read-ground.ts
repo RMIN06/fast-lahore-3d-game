@@ -5,10 +5,11 @@ import type { P2 } from '../src/realism/manifest';
 // Node only: the ground faces of a finished part, read from its .glb, so the
 // walking map always follows the pictures (new paths need no second list).
 
-/** One upward face near the ground: material name, corners and mean height. */
+/** One upward face near the ground: material name, corners, their heights and the mean height. */
 export interface GroundFace {
   material: string;
   points: [P2, P2, P2];
+  heights: [number, number, number];
   y: number;
 }
 
@@ -61,7 +62,7 @@ async function dracoModule(): Promise<any> {
 /** Faces that look up and lie between `low` and `high` metres. */
 export async function groundFaces(
   file: URL,
-  low = -0.2,
+  low = -0.5,
   high = 0.5,
 ): Promise<GroundFace[]> {
   const bytes = await readFile(file);
@@ -122,6 +123,7 @@ export async function groundFaces(
           points: [a!, b!, c!].map(
             (p) => [p[0]!, p[2]!] as P2,
           ) as GroundFace['points'],
+          heights: [a![1]!, b![1]!, c![1]!],
           y,
         });
       }

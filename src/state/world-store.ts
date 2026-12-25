@@ -15,6 +15,8 @@ interface WorldState {
   location: Location;
   /** Buildings whose interiors are currently streamed in. */
   activeInteriors: string[];
+  /** The block next door, while its floor can be seen through a passage. */
+  throughTo: string | undefined;
   setLocation: (location: Location) => void;
   setActiveInteriors: (ids: string[]) => void;
 }
@@ -27,6 +29,7 @@ const same = (a: Location, b: Location) =>
 export const useWorldStore = create<WorldState>((set, get) => ({
   location: {},
   activeInteriors: [],
+  throughTo: undefined,
   setLocation: (location) => {
     if (!same(get().location, location)) set({ location });
   },
@@ -37,15 +40,30 @@ export const useWorldStore = create<WorldState>((set, get) => ({
   },
 }));
 
+/** Does the name say no more than the plate at the door? "CS LAB-1" and "CS Lab 1", "LAB-05" and "CS Lab 5". */
+const sameWords = (code: string, name: string) => {
+  const words = (text: string) =>
+    (text.toLowerCase().match(/[a-z]+|\d+/g) ?? []).map((w) =>
+      w.replace(/^0+(?=\d)/, ''),
+    );
+  const said = words(name);
+  return words(code).every((w) => said.includes(w));
+};
+
 /** "F · 2nd Floor · F201" style text for the HUD. */
 export const locationLabel = (l: Location) =>
   !l.buildingId
     ? 'Outdoors'
     : [
-        `Block ${signLetter(l.buildingId)} · ${l.buildingLabel}`,
+        `Block ${signLetter(l.buildingId)}`,
+        // "Block F" is already "F Block".
+        l.buildingLabel !== `${signLetter(l.buildingId)} Block` &&
+          l.buildingLabel,
         l.floorLabel,
         l.roomCode
-          ? `${l.roomCode} ${l.roomName !== l.roomCode ? l.roomName : ''}`.trim()
+          ? sameWords(l.roomCode, l.roomName ?? '')
+            ? l.roomCode
+            : `${l.roomCode} ${l.roomName ?? ''}`.trim()
           : l.roomName,
       ]
         .filter(Boolean)

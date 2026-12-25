@@ -44,8 +44,23 @@ function AreaName({ area }: { area: Area }) {
   const left =
     side &&
     loadedCampus.campus.gates.some(
-      ({ position: at }) => at && Math.hypot(at[0] - cx, at[1] - cz) < 12,
+      ({ position: at }) =>
+        at && cx < at[0] && Math.hypot(at[0] - cx, at[1] - cz) < 12,
     );
+  // Of two stalls side by side, the second is named below the first.
+  const areas = loadedCampus.campus.areas;
+  const above = !side
+    ? 0
+    : areas
+        .slice(
+          0,
+          areas.findIndex((a) => a.id === area.id),
+        )
+        .filter((a) => {
+          if (a.kind !== area.kind || !a.polygon) return false;
+          const [x, z] = centroid(a.polygon);
+          return Math.hypot(x - cx, z - cz) < 8;
+        }).length;
   const lines =
     side || words.join(' ').length * size * 0.52 > wide - 2
       ? words
@@ -60,7 +75,11 @@ function AreaName({ area }: { area: Area }) {
         <tspan
           key={line}
           x={left ? cx - 6 : side ? cx + 6 : cx}
-          y={cz + (side ? 8 : 0) + (i - (lines.length - 1) / 2) * size * 1.05}
+          y={
+            cz +
+            (side ? 8 + above * 8 : 0) +
+            (i - (lines.length - 1) / 2) * size * 1.05
+          }
         >
           {line}
         </tspan>

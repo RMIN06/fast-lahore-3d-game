@@ -29,6 +29,8 @@ import type {
   Vec3,
 } from '../types';
 import type { Place } from '../places';
+import { lookSpeed } from '../../state/look-speed';
+import { aimWithMouse, freeMouse } from '../../state/mouse-lock';
 import type { Venue } from '../venue';
 import {
   count,
@@ -65,7 +67,10 @@ const BEHIND = 1.5,
   CREASE = 1.05;
 /** From the hand of the bowler to the bat (m). */
 const PITCH = 12.5;
-const SWING = 0.12;
+/** The bat needs this long: click when you see the ball at the bat. */
+const SWING = 0.04;
+/** Turning the arrow with the keys (rad/s). */
+const TURN = 1.9;
 const RUNUP = 1.15,
   WALK = 3.4;
 /** Half width and height of the crate. */
@@ -163,6 +168,12 @@ export class StreetSession implements Session {
   private judge = new Judge();
   private last: Call | undefined;
   private swungAt: number | undefined;
+  /** Where the shot was meant to go when the button went down. */
+  private shotAim = 0;
+  /** What the mouse has turned since the last click. */
+  private since = 0;
+  /** Part of a physics step that had passed when the ball was let go. */
+  private offset = 0;
   private hard = true;
   private contact = 1;
   private meets = false;
@@ -383,6 +394,7 @@ export class StreetSession implements Session {
     const r = ctx.random;
     this.phase = 'flight';
     this.t = 0;
+    this.offset = stage.ticker.share;
     this.holder = undefined;
     this.slower = r() < level.slower;
     const pace =
@@ -432,14 +444,15 @@ export class StreetSession implements Session {
     this.predict();
   }
 
-  /** The player swings: hard, or a soft push. */
-  swing(hard: boolean) {
+  /** The player swings: hard, or a soft push; `at` is the moment of the click. */
+  swing(hard: boolean, at = this.t, aim = this.aim) {
     if (this.phase !== 'flight' || this.swungAt !== undefined || this.passed)
       return;
     this.hard = hard;
-    this.swungAt = this.t;
+    this.swungAt = at;
+    this.shotAim = aim;
     this.stage.sound('swing', this.you.at, { strength: hard ? 0.6 : 0.3 });
-    const error = this.t + SWING - this.contact;
+    const error = at + SWING - this.contact;
     const s = stroke(error, 0, hard, () => 0.5);
     this.meets = s !== undefined;
     this.you.playFor(
@@ -452,8 +465,10 @@ export class StreetSession implements Session {
   private hit() {
     const { stage, ball, you } = this;
     const error = this.swungAt! + SWING - this.contact;
-    const s = stroke(error, this.aim, this.hard, this.ctx.random)!;
+    const s = stroke(error, this.shotAim, this.hard, this.ctx.random);
     this.meets = false;
+    // The bounce made it slower than it looked.
+    if (!s) return;
     you.aim.set(ball.x, ball.y, ball.z);
     stage.sound(s.feel === 'thin' ? 'cricket-edge' : 'cricket-bat', ball, {
       strength: this.hard ? (s.feel === 'middle' ? 1 : 0.7) : 0.45,
@@ -751,8 +766,10 @@ export class StreetSession implements Session {
     this.steer(dt);
     if (this.phase === 'round') {
       input.consume('primary');
-      if (input.consume('choice1')) this.phase = 'ready';
-      else if (input.consume('choice2')) this.phase = 'done';
+      if (input.consume('choice1')) {
+        this.phase = 'ready';
+        aimWithMouse(ctx);
+      } else if (input.consume('choice2')) this.phase = 'done';
     } else if (this.phase === 'ready') {
       this.forget();
       this.t += dt;
@@ -768,13 +785,24 @@ export class StreetSession implements Session {
         this.release();
       }
     } else {
-      if (this.phase === 'flight') {
-        if (input.consume('secondary')) this.swing(false);
-        else if (input.consume('primary') || input.consume('jump'))
-          this.swing(!input.isHeld('sprint'));
-      }
       const n = stage.ticker.due(dt);
-      for (let i = 0; i < n; i += 1) this.step();
+      const click = this.phase === 'flight' ? this.click() : undefined;
+      // The moment of the click on the clock of the ball: it is judged there,
+      // before the ball goes on.
+      const at = click
+        ? this.t + (n + stage.ticker.share - this.offset) * STEP - click.ago
+        : Infinity;
+      let due = click;
+      const swing = () => {
+        if (!due) return;
+        this.swing(due.hard, at, due.aim);
+        due = undefined;
+      };
+      for (let i = 0; i < n; i += 1) {
+        if (this.t + STEP / 2 >= at) swing();
+        this.step();
+      }
+      swing();
       if (this.phase === 'called' && this.t > (this.last?.out ? 2 : 1.5))
         this.next();
     }
@@ -784,6 +812,28 @@ export class StreetSession implements Session {
     if (this.holder) carry(this.holder.who, this.holder.both, this.ball, p);
     this.draw(dt);
     this.film(dt);
+  }
+
+  /** The first click or Space since the last frame. */
+  private click() {
+    const { input } = this.ctx;
+    const soft = input.take('secondary');
+    let press = soft;
+    for (const k of ['primary', 'jump'] as const) {
+      const other = input.take(k);
+      if (other && (!press || other.ago > press.ago)) press = other;
+    }
+    if (!press) return undefined;
+    return {
+      ago: press.ago,
+      hard: press !== soft && !input.isHeld('sprint'),
+      // Without what the mouse and the keys have turned since then.
+      aim: clamp(
+        this.aim - this.since - this.keys * TURN * press.ago,
+        -AIM,
+        AIM,
+      ),
+    };
   }
 
   /** Clicks before the ball is on its way do not count. */
@@ -798,13 +848,18 @@ export class StreetSession implements Session {
       this.ctx.input.consume(k);
   }
 
-  private steer(dt: number) {
+  /** −1 left, +1 right, from the keys. */
+  private get keys() {
     const { input } = this.ctx,
       { arrows } = this;
-    const by =
+    return (
       Number(input.isHeld('moveRight') || arrows.has('ArrowRight')) -
-      Number(input.isHeld('moveLeft') || arrows.has('ArrowLeft'));
-    if (by) this.aim = clamp(this.aim + by * dt * 1.9, -AIM, AIM);
+      Number(input.isHeld('moveLeft') || arrows.has('ArrowLeft'))
+    );
+  }
+  private steer(dt: number) {
+    const { keys } = this;
+    if (keys) this.aim = clamp(this.aim + keys * dt * TURN, -AIM, AIM);
   }
   private readonly arrows = new Set<string>();
   /** The mouse turns the arrow; the arrow keys do it too. */
@@ -812,12 +867,18 @@ export class StreetSession implements Session {
     if (typeof window === 'undefined') return;
     const { ctx, arrows } = this;
     ctx.listen(window, 'mousemove', (e) => {
+      const was = this.aim;
       this.aim = document.pointerLockElement
-        ? clamp(this.aim + e.movementX * 0.0022, -AIM, AIM)
+        ? clamp(this.aim + e.movementX * lookSpeed(), -AIM, AIM)
         : clamp((e.clientX / window.innerWidth - 0.5) * 2.4 * AIM, -AIM, AIM);
+      this.since += this.aim - was;
+    });
+    ctx.listen(window, 'mousedown', () => {
+      this.since = 0;
     });
     ctx.listen(window, 'keydown', (e) => {
       if (e.code.startsWith('Arrow')) arrows.add(e.code);
+      if (e.code === 'Space' && !e.repeat) this.since = 0;
     });
     ctx.listen(window, 'keyup', (e) => arrows.delete(e.code));
     ctx.listen(window, 'blur', () => arrows.clear());
@@ -836,6 +897,7 @@ export class StreetSession implements Session {
       this.before = { ...this.score };
       this.score = newScore();
       this.phase = 'round';
+      if (typeof document !== 'undefined') freeMouse();
     }
   }
   private before: Score | undefined;
@@ -903,7 +965,7 @@ export class StreetSession implements Session {
     const rules =
       'Fence or bikes on the full: out. Over the fence: out. One hand, one bounce: out. Past the line 1, fence or bikes 2, lost behind the bikes 3, far fence 4.';
     const help =
-      'Mouse or A D: where to. Left click or Space: hit hard. Right click, or Shift and Space: soft push. Early goes up, late goes aside. Esc leaves.';
+      'Mouse or A D: where to. Left click or Space: hit hard. Right click, or Shift and Space: soft push. Swing when the ball is at the bat, the arrow turns green. Early goes up, late goes aside. Esc leaves.';
     if (this.phase === 'round') {
       const b = this.before,
         was = ROUNDS[this.round - 1];
@@ -940,6 +1002,12 @@ export class StreetSession implements Session {
       t: this.t,
       call: this.last,
       swing: SWING,
+      shotAim: this.shotAim,
+      /** Of the last swing: seconds after the right moment. */
+      error:
+        this.swungAt === undefined
+          ? undefined
+          : this.swungAt + SWING - this.contact,
     };
   }
 

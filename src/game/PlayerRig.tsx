@@ -22,8 +22,10 @@ import {
   FixedStepper,
   PlayerController,
   playerConfigFor,
+  speedOf,
 } from '../systems/player-controller';
 import type { Vec3 } from '../systems/player-controller';
+import { MAX_FRAME } from '../systems/input-map';
 import { ArrowTurn } from '../systems/arrow-turn';
 import { keepsKey } from '../ui/arrow-focus';
 import {
@@ -36,6 +38,7 @@ import { toggledMode, usePlayerStore } from '../state/player-store';
 import { useClockStore, gameClock } from '../state/clock-store';
 import { PAUSING, useAppStore } from '../state/app-store';
 import type { Overlay } from '../state/app-store';
+import { seatAt } from '../state/seats';
 import { actorPoses, taskData, useTaskStore } from '../state/task-store';
 import {
   ambientLine,
@@ -69,12 +72,12 @@ import {
   OneEsc,
   takeMouse,
 } from '../state/mouse-lock';
+import { lookSpeed } from '../state/look-speed';
 
 // Player: Rapier kinematic capsule, pointer-lock mouse look, first/third
 // person (V), overlays (Esc pause, T time, P phone, M map). Logic lives in
 // src/systems; this component only wires it up.
 
-const LOOK_SPEED = 0.0022;
 const MAX_PITCH = 1.45;
 const ARM_LENGTH = 3.5;
 const SHOULDER = 0.35;
@@ -201,6 +204,8 @@ export function PlayerRig() {
     until: 0,
   });
   const pausedBefore = useRef<boolean>();
+  /** A game placed the player in the last frame. */
+  const placed = useRef(false);
   const mode = usePlayerStore((s) => s.mode);
   const overlay = useAppStore((s) => s.overlay);
   const avatar = useAppStore((s) => s.profile?.avatar ?? DEFAULT_AVATAR);
@@ -363,12 +368,16 @@ export function PlayerRig() {
       // Esc closes the panel even from a list or a text field in it.
       if (keepsKey(event) && event.code !== 'Escape') return;
       if (event.code === 'Escape' && !esc.first('key', event.timeStamp)) return;
-      const action = input.down(event.code);
+      const action = input.down(event.code, event.timeStamp, look.current);
       if (action && action !== 'pause') event.preventDefault();
     };
-    const up = (event: KeyboardEvent) => input.up(event.code);
+    const up = (event: KeyboardEvent) =>
+      input.up(event.code, event.timeStamp, look.current);
     const blur = () => input.clear();
+    // The click that ends a game must not catch the mouse again: the result card has buttons.
+    let pressedInGame = false;
     const click = () => {
+      if (pressedInGame && !useMiniGameStore.getState().active) return;
       if (
         usePlayerStore.getState().mode !== 'free' &&
         !useAppStore.getState().overlay
@@ -381,6 +390,7 @@ export function PlayerRig() {
     const lockChange = (event: Event) => {
       const app = useAppStore.getState();
       if (document.pointerLockElement) {
+        gives = true;
         if (app.overlay) freeMouse(); // a click from just before the menu opened
         return;
       }
@@ -398,23 +408,42 @@ export function PlayerRig() {
     const move = (event: MouseEvent) => {
       if (document.pointerLockElement !== canvas) return;
       const l = look.current;
-      const speed = LOOK_SPEED * phoneLens.look;
+      const speed = lookSpeed() * phoneLens.look;
       l.yaw -= event.movementX * speed;
       l.pitch = Math.max(
         -MAX_PITCH,
         Math.min(MAX_PITCH, l.pitch - event.movementY * speed),
       );
     };
+    // The first click after a menu only takes the mouse again: it was no kick.
+    // Where the browser refuses the mouse, every click counts.
+    let gives = false;
+    const refused = () => {
+      gives = false;
+    };
+    const onlyCatches = (event: MouseEvent) =>
+      gives &&
+      event.button === 0 &&
+      event.target === canvas &&
+      !document.pointerLockElement &&
+      usePlayerStore.getState().mode !== 'free' &&
+      !useAppStore.getState().overlay &&
+      Boolean(useMiniGameStore.getState().active?.ownsCamera);
     const press = (event: MouseEvent) => {
+      pressedInGame = Boolean(useMiniGameStore.getState().active);
       // A button on the screen does its own work when the click is complete.
       if (event.target instanceof Element && event.target.closest('button'))
         return;
-      if (event.button === 0) input.down('Mouse0');
-      if (event.button === 2) input.down('Mouse2');
+      if (onlyCatches(event)) return;
+      // With the moment and the view: the next frame may come much later.
+      if (event.button === 0)
+        input.down('Mouse0', event.timeStamp, look.current);
+      if (event.button === 2)
+        input.down('Mouse2', event.timeStamp, look.current);
     };
     const release = (event: MouseEvent) => {
-      if (event.button === 0) input.up('Mouse0');
-      if (event.button === 2) input.up('Mouse2');
+      if (event.button === 0) input.up('Mouse0', event.timeStamp, look.current);
+      if (event.button === 2) input.up('Mouse2', event.timeStamp, look.current);
     };
     const menu = (event: MouseEvent) => {
       if (input.context === 'minigame') event.preventDefault();
@@ -427,6 +456,7 @@ export function PlayerRig() {
     window.addEventListener('blur', blur);
     canvas.addEventListener('click', click);
     document.addEventListener('pointerlockchange', lockChange);
+    document.addEventListener('pointerlockerror', refused);
     document.addEventListener('mousemove', move);
     return () => {
       window.removeEventListener('mousedown', press);
@@ -437,6 +467,7 @@ export function PlayerRig() {
       window.removeEventListener('blur', blur);
       canvas.removeEventListener('click', click);
       document.removeEventListener('pointerlockchange', lockChange);
+      document.removeEventListener('pointerlockerror', refused);
       document.removeEventListener('mousemove', move);
       input.clear();
       freeMouse();
@@ -460,7 +491,10 @@ export function PlayerRig() {
     lens.updateProjectionMatrix();
   }, [camera, mode, settings]);
 
-  useFrame((_, delta) => {
+  useFrame(({ clock }, delta) => {
+    // Before everything that reads the input: this component comes before the
+    // host of the games. The clock's time is the one `delta` was measured at.
+    input.frame(clock.oldTime, Math.min(delta, MAX_FRAME), look.current);
     const s = sim.current;
     if (!s) return;
     const state = usePlayerStore.getState();
@@ -495,11 +529,14 @@ export function PlayerRig() {
     const current = state.mode;
 
     const steps = stepper.advance(Math.min(delta, 0.25));
-    // Keep a jump press pending until a physics step actually runs.
-    let jump = steps > 0 && input.consume('jump');
-    // In a game that places the player the same keys aim or move a piece.
+    // In a game that places the player the same keys aim or move a piece, and
+    // the press of Space is left for the game.
     const still = Boolean(game && !game.freeMovement);
-    if (still) jump = false;
+    // One it did not want is no jump when the player walks again.
+    if (placed.current && !still) input.consume('jump');
+    placed.current = still;
+    // Keep a jump press pending until a physics step actually runs.
+    let jump = !still && steps > 0 && input.consume('jump');
     const axes = input.axes();
     const forward = still ? 0 : axes.forward,
       right = still ? 0 : axes.right;
@@ -521,6 +558,7 @@ export function PlayerRig() {
           sprint,
           jump,
           yaw: look.current.yaw,
+          pace: game?.pace,
         });
         jump = false;
       }
@@ -555,6 +593,7 @@ export function PlayerRig() {
     motion.distance = moved;
     motion.dt = dt;
     motion.activity = praying ? 'pray' : 'none';
+    if (seat && !praying) motion.seat = seatAt(seat.position)?.height;
     motion.prayed = praying ? (motion.prayed ?? 0) + dt : 0;
     motion.prayer = OPEN_END;
     character.shoesOff = praying;
@@ -562,8 +601,7 @@ export function PlayerRig() {
     // For the footsteps: what the keys asked for and what came of it.
     const push = still || seat || current === 'free' ? 0 : steps * stepper.dt;
     const length = Math.hypot(forward, right);
-    const asked =
-      length > 0 ? push * (sprint ? config.sprintSpeed : config.walkSpeed) : 0;
+    const asked = length > 0 ? push * speedOf(config, sprint, game?.pace) : 0;
     const sin = Math.sin(look.current.yaw),
       cos = Math.cos(look.current.yaw);
     playerMove.moved = moved;

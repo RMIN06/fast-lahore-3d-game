@@ -68,7 +68,8 @@ export function standingSpot(campus: Campus, saved: Spot): Spot | undefined {
   // Stairs lie between two floors: only ever lift, never lower.
   const on = (x: number, z: number): Spot => [
     x,
-    Math.max(y0, home ? floorAt(home, y0).base : outdoorGroundAt(x, z)),
+    // Outdoors there is one ground, which may lie lower today (the garden of the CBD).
+    home ? Math.max(y0, floorAt(home, y0).base) : outdoorGroundAt(x, z),
     z,
   ];
   // A room was here once, but its place is closed today: out into the corridor beside it.

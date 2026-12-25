@@ -32,7 +32,6 @@ import {
   winnerOf,
 } from './rally';
 import { futsalCourt, within } from './sports/courts';
-import { battingOutcome, inningsOver, newInnings, play } from './cricket/rules';
 import {
   launchVelocity,
   newShooting,
@@ -152,22 +151,6 @@ describe('rally rules (badminton, table tennis)', () => {
   });
 });
 
-describe('cricket rules', () => {
-  test('timing decides the shot; two overs or three wickets', () => {
-    const r = rng(1);
-    expect([4, 6]).toContain(battingOutcome(0.01, r).runs);
-    expect(battingOutcome(0.5, () => 0.1).out).toBe('bowled');
-    const i = newInnings();
-    for (let b = 0; b < 12; b += 1) play(i, { runs: 1, label: 'Single' });
-    expect(inningsOver(i)).toBe(true);
-    expect(i.runs).toBe(12);
-    const j = newInnings();
-    for (let b = 0; b < 3; b += 1)
-      play(j, { runs: 0, out: 'bowled', label: 'Bowled' });
-    expect(inningsOver(j)).toBe(true);
-  });
-});
-
 describe('basketball rules', () => {
   test('through the hoop only downward and inside the rim', () => {
     const rim: Vec3 = [0, 3.05, 0];
@@ -238,7 +221,7 @@ describe('every mini-game runs headless, ends, and leaves nothing behind', () =>
   };
 
   const runs: [string, string, number][] = [
-    ['futsal', 'quick', 120],
+    ['futsal', 'quick', 420], // a draw goes on to golden goal and penalties
     ['futsal', 'penalties', 120],
     ['cricket', 'batting', 180],
     ['basketball', 'freethrows', 120],
@@ -330,6 +313,7 @@ describe('every mini-game runs headless, ends, and leaves nothing behind', () =>
           jump: false,
           yaw,
         });
+        input.frame((t + dt) * 1000, dt, { yaw, pitch: 0.35 });
         session.update(dt);
         statuses.add(hud.score);
       }

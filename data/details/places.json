@@ -10,6 +10,12 @@
       "r": 11
     },
     {
+      "name": "Gate-2",
+      "x": 137.4,
+      "z": 137.5,
+      "r": 5
+    },
+    {
       "name": "Love Garden",
       "x": 9.5,
       "z": 32,
@@ -22,16 +28,40 @@
       "r": 4
     },
     {
-      "name": "Books and Photocopy",
-      "x": 140.4,
-      "z": 156.5,
-      "r": 6.5
+      "name": "Juice corner",
+      "x": 137.6,
+      "z": 144.8,
+      "r": 2.4
+    },
+    {
+      "name": "Tuck shop",
+      "x": 139.2,
+      "z": 149.0,
+      "r": 2.4
     },
     {
       "name": "F Block · Doors on the Gate-3 side",
       "x": 104,
       "z": 193.4,
       "r": 9
+    },
+    {
+      "name": "Faculty gym",
+      "x": 101.4,
+      "z": 120.6,
+      "r": 2.6
+    },
+    {
+      "name": "Beside the faculty gym",
+      "x": 102.8,
+      "z": 125,
+      "r": 3
+    },
+    {
+      "name": "Library entrance",
+      "x": 77.2,
+      "z": 65,
+      "r": 3.6
     }
   ],
   "yards": [
@@ -65,17 +95,20 @@
   ],
   "areas": {
     "highway": "Campus road",
-    "gate3-path": "Gate-3 path",
+    "gate2-road": "Gate-2 road",
+    "gate3-road": "Gate-3",
     "cricket-ground": "F-Block ground",
     "futsal": "Futsal court",
     "basketball": "Basketball court",
     "bike-parking": "Bike parking",
     "car-parking": "Car parking",
     "badminton": "Badminton courts",
+    "gym-yard": "Beside the faculty gym",
     "new-cafe": "Open Cafe",
     "fresh-friez": "Snack kiosk",
-    "book-photocopy": "Books and Photocopy",
     "masjid": "Masjid",
+    "juice-corner": "Juice corner",
+    "tuck-shop": "Tuck shop",
     "lawns-central": "CBD gardens",
     "lawns-south": "Love Garden",
     "prayer-tree": "Prayer Area",

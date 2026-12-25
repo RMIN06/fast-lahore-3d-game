@@ -87,13 +87,16 @@ export class Kitten {
   private hearts: THREE.Sprite[] = [];
   private heartMap: THREE.Texture | undefined;
 
-  constructor(private readonly parent: THREE.Group) {
+  constructor(
+    private readonly parent: THREE.Group,
+    private readonly warm: (o: THREE.Object3D) => Promise<unknown>,
+  ) {
     this.holder.name = 'mystery-cat';
     this.holder.scale.setScalar(SIZE);
   }
 
   get ready(): boolean {
-    return Boolean(this.at && this.body);
+    return Boolean(this.at && this.body?.group.parent);
   }
 
   place(at: CatPlace | undefined, spot: Spot) {
@@ -114,13 +117,12 @@ export class Kitten {
     if (this.body) this.body.forget();
     else
       void loadModel()
-        .then((source) => {
+        .then(async (source) => {
           if (this.body) return;
-          this.body = new CatBody(source);
-          (this.body.mesh.material as THREE.MeshStandardMaterial).color.set(
-            FUR,
-          );
-          this.holder.add(this.body.group);
+          const body = (this.body = new CatBody(source));
+          (body.mesh.material as THREE.MeshStandardMaterial).color.set(FUR);
+          await this.warm(body.group).catch(() => undefined);
+          this.holder.add(body.group);
         })
         .catch(() => {
           // Without the file there is simply no cat today.

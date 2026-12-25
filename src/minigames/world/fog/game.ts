@@ -8,6 +8,7 @@ import { WEATHERS } from '../../../systems/weather';
 import { walkMap } from '../../../state/npc-store';
 import { pretend, skyMinutes } from '../../../state/pretend';
 import { loadedCampus } from '../../../world/campus';
+import { outdoorBaseAt } from '../../../world/interiors';
 import type { MiniGameContext, Vec3, WorldHud } from '../../types';
 import { bestOf, clockText, noteBest, stars } from '../best';
 import { placeAt, worldGames } from '../data';
@@ -57,7 +58,9 @@ export function fogSpots(from: Vec3): Vec3[] {
     for (let x = -24; x <= 24; x += 8)
       for (let dz = -24; dz <= 24; dz += 8) {
         const at = ground(query, [middle[0] + x, 0, middle[2] + dz], 2);
-        if (!at || at[1] > 0.6 || at[1] < -0.3) continue;
+        if (!at) continue;
+        const high = at[1] - outdoorBaseAt(at[0], at[2]);
+        if (high > 0.6 || high < -0.3) continue;
         const p: [number, number] = [at[0], at[2]];
         if (!pointInPolygon(p, boundary)) continue;
         if (closed.some((a) => pointInPolygon(p, a.polygon!))) continue;

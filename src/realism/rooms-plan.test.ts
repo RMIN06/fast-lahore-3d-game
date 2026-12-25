@@ -49,20 +49,37 @@ describe('room styles', () => {
 });
 
 describe('cells', () => {
-  test('all 139 rooms with walls, one hall per floor and one entrance per door', () => {
+  test('no opening reaches past the corner of its room, where one would look out beside the frame', () => {
+    const past = floors.flatMap((f) =>
+      f.cells.flatMap((c) =>
+        SIDES.flatMap((n) => {
+          const { from, to, openings } = c.sides[n];
+          return openings
+            .filter((o) => o.kind === 'open')
+            .filter((o) => o.a < from - 0.001 || o.b > to + 0.001)
+            .map((o) => `${c.id} ${n} ${o.a - from} ${to - o.b}`);
+        }),
+      ),
+    );
+    expect(past).toEqual([]);
+  });
+
+  test('all 150 rooms with walls, one hall per floor and one entrance per door or terrace', () => {
     const all = floors.flatMap((f) => f.cells);
-    // The 140th is only a corner of a hall behind boards.
-    expect(all.filter((c) => c.room)).toHaveLength(139);
+    // The 151st is only a corner of a hall behind boards.
+    expect(all.filter((c) => c.room)).toHaveLength(150);
     expect(all.filter((c) => c.kind === 'hall')).toHaveLength(
       floors.length - 1, // the hall of the block signed B reaches through both floors
     );
     expect(all.filter((c) => c.kind === 'vestibule')).toHaveLength(
-      layouts.flatMap((l) => l.doors).length,
+      layouts.flatMap((l) => [...l.doors, ...l.terraces]).length,
     );
   });
   test('each room with a door has exactly one door opening, where the layout says', () => {
     for (const { cells } of floors)
-      for (const c of cells.filter((x) => x.room && x.zone === 'rooms')) {
+      for (const c of cells.filter(
+        (x) => x.room && x.zone === 'rooms' && !x.room.doorless,
+      )) {
         const doors = SIDES.flatMap((s) =>
           c.sides[s].openings
             .filter((o) => o.kind === 'door')
@@ -78,7 +95,7 @@ describe('cells', () => {
   test('the corridor (or open hall) sees the same doors as the rooms do', () => {
     for (const { cells } of floors) {
       const rooms = cells
-        .filter((c) => c.zone === 'rooms')
+        .filter((c) => c.zone === 'rooms' && !c.room?.doorless)
         .map((c) => c.id)
         .sort();
       const seen = cells

@@ -5,6 +5,7 @@ import type { NavMesh } from 'recast-navigation';
 import campusJson from '../../data/campus.json';
 import groundJson from '../../data/details/ground.json';
 import navMeta from '../../public/navmesh/campus.json';
+import { exitRoutes, passageRoutes } from '../dev/passage-route';
 import { loadCampus } from '../world/campus-loader';
 import { campusPhysics, interiorLayouts } from '../world/interiors';
 import { groundTypeAt, PLANTED, SOFT } from '../world/ground-map';
@@ -12,10 +13,11 @@ import type { GroundMap } from '../world/ground-map';
 import { createNpcSim } from '../world/npc-world';
 import { navMeshInput, navMeshInputHash } from './navmesh';
 import { centroid } from './geometry-utils';
+import seats from '../../data/details/seats.json';
 import { planDay, STUDENT_POOL } from './npc';
 import type { NpcDay } from './npc';
 import { ACTIVE_CAP } from './npc-sim';
-import { insideInterior } from './interior';
+import { insideInterior, toWorld } from './interior';
 import { atOnce } from './slices';
 
 const campus = loadCampus(campusJson, { mode: 'site-plan' }).campus;
@@ -46,7 +48,7 @@ test('navmesh reaches every room on every floor and the Masjid from Gate-5', () 
   const rooms = interiorLayouts(campus).flatMap((l) =>
     l.floors.flatMap((f) => f.rooms),
   );
-  expect(rooms.length).toBe(140);
+  expect(rooms.length).toBe(151);
   // List every room that fails, not only the first one.
   const masjid = centroid(
     campus.areas.find((a) => a.kind === 'masjid')!.polygon!,
@@ -68,6 +70,76 @@ test('navmesh reaches every room on every floor and the Masjid from Gate-5', () 
   });
   crowd.destroy();
   expect(unreachable).toEqual([]);
+});
+
+test('people take the passages between the blocks and the second stairs of Block D, both ways', () => {
+  const { query, crowd } = createNpcSim(navMesh, campus);
+  const he = { halfExtents: { x: 1, y: 0.6, z: 1 } };
+  const routes = [...passageRoutes(info.layouts), ...exitRoutes(info.layouts)];
+  expect(routes.length).toBeGreaterThan(4);
+  for (const { id, points } of routes)
+    for (const way of [points, [...points].reverse()]) {
+      const [a, b] = [way[0]!, way.at(-1)!].map(([x, y, z]) => ({ x, y, z }));
+      const { success, path } = query.computePath(a!, b!, he);
+      expect(success, id).toBe(true);
+      const last = path.at(-1)!;
+      expect(Math.hypot(last.x - b!.x, last.z - b!.z), id).toBeLessThan(0.5);
+      // Straight through, not down the stairs and around outside.
+      const length = (line: { x: number; y: number; z: number }[]) =>
+        line
+          .slice(1)
+          .reduce(
+            (sum, p, i) => sum + Math.hypot(p.x - line[i]!.x, p.z - line[i]!.z),
+            0,
+          );
+      expect(length(path), id).toBeLessThan(
+        length(way.map(([x, y, z]) => ({ x, y, z }))) + 1,
+      );
+    }
+  crowd.destroy();
+});
+
+test('people walk in and out through every door of the blocks signed A and D', () => {
+  const { crowd } = createNpcSim(navMesh, campus);
+  const stuck: string[] = [];
+  for (const layout of info.layouts.filter((l) =>
+    ['B', 'D'].includes(l.buildingId),
+  ))
+    for (const door of layout.doors) {
+      const { u0, u1, v0, v1 } = door.vestibule;
+      const [mx, mz] = toWorld(layout.frame, (u0 + u1) / 2, (v0 + v1) / 2);
+      const [x, z] = door.position,
+        d = Math.hypot(x - mx, z - mz),
+        out = [(x - mx) / d, (z - mz) / d] as const;
+      const inside = { x: mx, y: layout.ground, z: mz },
+        outside = { x: x + out[0] * 1.3, y: 0, z: z + out[1] * 1.3 };
+      for (const [way, from, to] of [
+        ['in', outside, inside],
+        ['out', inside, outside],
+      ] as const) {
+        const agent = crowd.addAgent(from, {
+          radius: 0.3,
+          height: 1.7,
+          maxAcceleration: 8,
+          maxSpeed: 1.4,
+        });
+        agent.requestMoveTarget(to);
+        let t = 0;
+        const left = () => {
+          const p = agent.position();
+          return Math.hypot(p.x - to.x, p.z - to.z);
+        };
+        // Straight through, not round the block by another door.
+        for (; t < d / 1.4 + 6 && left() > 0.5; t += 0.1) crowd.update(0.1);
+        if (left() > 0.5)
+          stuck.push(
+            `${layout.buildingId} ${door.id} ${way}: ${left().toFixed(1)} m left`,
+          );
+        crowd.removeAgent(agent);
+      }
+    }
+  crowd.destroy();
+  expect(stuck).toEqual([]);
 });
 
 test(
@@ -138,11 +210,31 @@ describe('daily plans (archetypes, schedules, density)', () => {
     expect(count(monday, 'cafe_staff')).toBe(2);
     expect(count(monday, 'librarian')).toBe(1);
     expect(count(monday, 'medical')).toBe(1);
+    // One more in the book shop beside the cafe.
     expect(count(monday, 'shopkeeper')).toBe(
-      campus.areas.filter((a) => a.kind === 'shop').length,
+      campus.areas.filter((a) => a.kind === 'shop').length + 1,
     );
     // Deterministic per day.
     expect(planDay(info, 0)).toEqual(monday);
+  });
+  test('who keeps a shop looks over the counter at the customers', () => {
+    for (const area of campus.areas.filter((a) => a.kind === 'shop')) {
+      const keeper = planDay(info, 0).find(
+        (p) => p.id === `shopkeeper-${area.id}`,
+      )!;
+      const { position, yaw } = keeper.activities[0]!;
+      const counter = seats.spots.find(
+        (s) => s.kind === 'counter' && s.area === area.id,
+      )!;
+      const [dx, dz] = [counter.x - position[0], counter.z - position[2]];
+      // Nobody keeps a shop from the other side of the street.
+      expect(Math.hypot(dx, dz), area.id).toBeLessThan(4);
+      // The kiosk at Gate-5 is closed: its keeper stands at the end of the counter.
+      if (area.id === 'fresh-friez') continue;
+      const ahead =
+        (-Math.sin(yaw!) * dx - Math.cos(yaw!) * dz) / Math.hypot(dx, dz);
+      expect(ahead, area.id).toBeGreaterThan(0.5);
+    }
   });
   test('weekend: quieter Saturday, near-empty Sunday (guards remain)', () => {
     const sat = planDay(info, 5),

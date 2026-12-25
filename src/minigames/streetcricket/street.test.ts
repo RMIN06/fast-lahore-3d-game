@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { rng } from '../../systems/npc';
 import { bareContext } from '../board/testing';
+import { Robot } from '../sports/robot';
+import type { RobotOptions } from '../sports/robot';
 import { StreetSession } from './game';
 import {
   count,
@@ -147,4 +149,57 @@ describe('street cricket session', () => {
     expect(idle.runs).toBe(0);
     expect(idle.rounds).toBe(0);
   }, 60_000);
+});
+
+describe('a click in the lane', () => {
+  const venue = { ...bareContext(1).venue, length: 24.6, width: 6.9 };
+  /** Bats with this spread of timing; every click at its own moment. */
+  function bats(options: RobotOptions, seed: number, early = 0) {
+    const robot = new Robot({ seed, reaction: 0.1, ...options });
+    const game = new StreetSession(robot.context(venue, { seed }));
+    const errors: number[] = [];
+    const aims: number[] = [];
+    robot.play(
+      game,
+      (r, g) => {
+        const { contact, t, swing, phase, error, shotAim, call } = g.state;
+        if (phase === 'round')
+          r.once('round', g.round, () => r.press(r.now, 'Digit1'));
+        if (phase === 'flight' && t > 0.45 * contact)
+          r.once(`ball ${g.round}`, g.score.balls, () => {
+            g.aim = r.miss();
+            r.press(r.now + contact - swing - t - early, 'Space');
+          });
+        r.once('call', call, () => {
+          if (error === undefined) return;
+          errors.push(error);
+          aims.push(shotAim);
+        });
+      },
+      300,
+    );
+    const out = { errors, aims, runs: game.total, rounds: game.roundsWon };
+    game.dispose();
+    return out;
+  }
+  it('is judged at its own moment at 20, 30, 60 and uneven pictures', () => {
+    for (const fps of [20, 30, 60, [20, 144]] as const) {
+      const { errors, aims } = bats({ fps, reaction: 0 }, 3);
+      expect(errors.length).toBeGreaterThan(5);
+      // The ball may still turn a little when it bounces after the plan.
+      const exact = errors.filter((e) => Math.abs(e) < 0.006).length;
+      expect(exact / errors.length, String(fps)).toBeGreaterThan(0.9);
+      expect(new Set(aims)).toEqual(new Set([0]));
+    }
+  }, 60_000);
+  it('gives a good eye clearly more runs than a bad one, on any laptop', () => {
+    const runs = (options: RobotOptions, early = 0) =>
+      [1, 2, 3, 4, 5, 6].reduce((n, s) => n + bats(options, s, early).runs, 0);
+    const slow = runs({ fps: 20, timing: 0.02, aim: 0.3 }),
+      fast = runs({ fps: 60, timing: 0.02, aim: 0.3 }),
+      bad = runs({ fps: 60, timing: 0.1, aim: 0.3 }, 0.12);
+    if (process.env.SHOW) console.log(JSON.stringify({ slow, fast, bad }));
+    expect(Math.abs(slow - fast)).toBeLessThan(0.3 * fast);
+    expect(fast).toBeGreaterThan(bad * 1.5);
+  }, 120_000);
 });

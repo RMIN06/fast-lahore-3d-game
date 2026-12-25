@@ -21,11 +21,13 @@ class Court(Site):
 
 S = Court(D["frame"])
 LV, PO = D["levels"], D["pool"]
+LOW = D["low"]  # the garden is built level with the floors round it and lowered at the end of this script
+CUTS = [(min(p[0], q[0]), min(p[1], q[1]), max(p[0], q[0]), max(p[1], q[1])) for p, q in zip(LOW["outline"], LOW["outline"][1:] + LOW["outline"][:1])]
 ATLAS = details("cafe")["signs"]
 
 # ---------------------------------------------------------------- ground and paving
 grown = [[r[0] - 0.1, r[1] - 0.1, r[2] + 0.1, r[3] + 0.1] for r in PO["rects"]]
-S.ground("soil", D["ground"], LV["soil"], grown)
+S.ground("soil", D["ground"], LV["soil"], grown, CUTS)
 covers = [r for t in D["terraces"].values() for r in t["rects"]]
 steps = []
 for t in D["terraces"].values():
@@ -34,7 +36,7 @@ for t in D["terraces"].values():
     steps.append([f["a0"], min(f["b"], far), f["a1"], max(f["b"], far)])
 S.pave([("zigzag", [m["rect"] for m in D["mouths"]], LV["path"]), ("tile_path", D["tiles"], LV["path"]), ("terrace", D["landings"]["rects"], LV["apron"]),
         ("concrete", D["aprons"], LV["apron"])],
-       [*D["beds"], *D["strips"], *D["roadside"]], [*covers, *steps], PO["rects"], D["path"]["edge"], D["path"]["line"])
+       [*D["beds"], *D["strips"], *D["roadside"]], [*covers, *steps], PO["rects"], D["path"]["edge"], D["path"]["line"], CUTS)
 for r in D["strips"]:
     S.flat("soil", r, LV["path"] - 0.02)
 for r in D["dusty"]["rects"]:  # a worn patch without its ragged rim: every corner is its centre
@@ -92,9 +94,6 @@ def weather_slabs(rects, spec):
 
 weather_slabs(S.slabs, D["slabs"])
 
-for t in D["terraces"].values():
-    S.terrace(t, LV["terrace"], LV["path"])
-
 # Library steps follow the rounded wall.
 E = D["terraceE"]
 S.shape("terrace", E["outline"], LV["terrace"])
@@ -115,6 +114,7 @@ for b, flip in ((E["b0"], 1), (E["b1"], -1)):
 S.line("stone_dark", [(E["edge"] + 0.3, E["b0"] + 0.25), (E["edge"] + 0.3, E["b1"] - 0.25)], 0.07, LV["terrace"] + 0.004)
 for q in E["walk"]:
     S.out["walk"].append({"polygon": [S.p(*p) for p in q], "y": LV["terrace"]})
+
 
 # Low brick kerb walls at the path mouths, topped with standing bricks.
 for kerb in D["kerbs"]:
@@ -418,6 +418,37 @@ for b in D["planting"]["roundBeds"]:  # low clipped ring round a palm
         S.plant(q, a + r * 0.6 * math.cos(t), c + r * 0.6 * math.sin(t), b["fill"], y=0.03)
     S.plant(b["middle"], a, c, b["middleSize"])
     S.solid(a, c, r * 1.8, r * 1.8, 0.6)
+
+# ---------------------------------------------------------------- the garden lies lower than the floors round it
+S.sink(LOW["outline"], LOW["depth"])
+foot, floor = LV["path"] - LOW["depth"], -LOW["depth"]
+for t in D["terraces"].values():
+    S.terrace(t, LV["terrace"], foot, floor)
+for f in LOW["flights"]:
+    S.flight(f["from"], f["to"], f["down"], LV["apron"] + 0.004, foot, f["risers"], f["tread"], floor)
+ring = LOW["outline"]
+turned = sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(ring, ring[1:] + ring[:1])) < 0
+for p, q in zip(ring, ring[1:] + ring[:1]):  # low brick wall that holds the higher ground, seen from the garden
+    a, b = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2
+    if any(r[0] <= a <= r[2] and r[1] <= b <= r[3] for t in D["terraces"].values() for r in t["walk"]):
+        continue  # the terraces have marble sides of their own
+    add("brick", [(a, -b, h) for (a, b), h in ((p, floor), (q, floor), (q, LV["path"]), (p, LV["path"]))], [(3, 2, 1, 0) if turned else (0, 1, 2, 3)], S.m)
+for a0, b0, a1, b1 in LOW["caps"]["rects"]:
+    box("brick", (a1 - a0, b1 - b0, LOW["caps"]["h"]), (0, 0, LOW["caps"]["h"] / 2), S.at((a0 + a1) / 2, (b0 + b1) / 2))
+
+
+def slope(r, high, low, floor):
+    """Paved ramp, up towards the larger b. Walking uses flat strips of it, brick walls close its sides."""
+    a0, b0, a1, b1 = r
+    add("zigzag", [(a0, -b0, low), (a0, -b1, high), (a1, -b1, high), (a1, -b0, low)], [(0, 1, 2, 3)], S.m, [(a0, -b0), (a0, -b1), (a1, -b1), (a1, -b0)])
+    for a, f in ((a0, (3, 2, 1, 0)), (a1, (0, 1, 2, 3))):
+        add("brick", [(a, -b0, low), (a, -b1, high), (a, -b1, floor), (a, -b0, floor)], [f], S.m)
+    parts = max(1, math.ceil((high - low) / 0.05))
+    for i in range(parts):
+        S.walk((a0, b0 + (b1 - b0) * i / parts, a1, b0 + (b1 - b0) * (i + 1) / parts), low + (high - low) * (i + 0.5) / parts)
+
+
+slope(LOW["ramp"]["rect"], LV["path"], foot, floor)
 
 merge_plain()
 finish("courtyard", S.out)

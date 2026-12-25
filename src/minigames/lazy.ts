@@ -60,6 +60,9 @@ export class LazySession implements Session {
   get ownsCamera() {
     return this.inner?.ownsCamera ?? false;
   }
+  get pace() {
+    return this.inner?.pace;
+  }
 
   update(dt: number) {
     if (this.inner) return this.inner.update(dt);

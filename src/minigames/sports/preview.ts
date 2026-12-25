@@ -20,6 +20,7 @@ import { venueOf } from '../venue';
 import { Athlete } from './athlete';
 import type { Motion, Stance } from './athlete';
 import * as motions from './motion';
+import * as cricket from './motion-cricket';
 import { Players } from './players';
 import { Workshop, trianglesOf } from './props';
 import { Stage } from './stage';
@@ -187,7 +188,10 @@ const pose = params.get('pose');
 if (pose) {
   const shop = new Workshop();
   const players = new Players();
-  const all = motions as unknown as Record<string, Motion & Stance>;
+  const all = { ...motions, ...cricket } as unknown as Record<
+    string,
+    Motion & Stance
+  >;
   const m = all[pose]!;
   const a = new Athlete(
     players.figure({ id: 'x', body: 'male', shirt: '#b8442f' }),
@@ -323,6 +327,7 @@ if (game) {
   api.step = (seconds: number, script?: Script, dt = 1 / 60) => {
     for (let left = seconds; left > 1e-6; left -= dt) {
       script?.(session, input, t);
+      input.frame((t + Math.min(dt, left)) * 1000, Math.min(dt, left), me);
       session.update(Math.min(dt, left));
       t += Math.min(dt, left);
     }

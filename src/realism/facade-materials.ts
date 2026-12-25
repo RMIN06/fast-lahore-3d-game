@@ -12,6 +12,7 @@ import { powered } from './power';
  *    height / 4; UV in metres from the middle of the sill (v arrives as 1 - height, as in every .glb)
  *  - `door`: door leaves. Vertex colour = (width / 4, height / 4, 0 glass or 1 wood), UV in metres
  *  - `doorway`: dark box behind an open door. Hide it while that block's interior is shown.
+ *  - `doorway_up`: the same upstairs, at a terrace. Hide it for somebody on that terrace or inside.
  *  - `dome_stone`: cream stone slabs. UV in metres
  * Block F only:
  *  - `brick_f`: its brick portal, data as in `block_brick`; brighter orange-red, paler joints, few dark bricks
@@ -384,7 +385,9 @@ export function facadeMaterial(
           `vec2 leaf = vData.rg * 4.0;
           float rim = min(min(vMetre.x, leaf.x - vMetre.x), min(vMetre.y, leaf.y - vMetre.y));
           float bar = max(1.0 - smoothstep(0.065, 0.07, rim), 1.0 - smoothstep(0.05, 0.055, abs(vMetre.y - 1.0)));
-          float pull = (1.0 - smoothstep(0.014, 0.018, abs(vMetre.x - leaf.x + 0.12))) * (1.0 - smoothstep(0.24, 0.245, abs(vMetre.y - 1.12)));
+          // Long push handle straight across the leaf, with a short post at each end.
+          float side = abs(vMetre.x - leaf.x * 0.5) - leaf.x * 0.5 + 0.11;
+          float pull = (1.0 - smoothstep(0.0, 0.005, side)) * (1.0 - smoothstep(0.018, 0.022, abs(vMetre.y - 1.08 + 0.03 * smoothstep(-0.04, -0.03, side))));
           vec3 pane = vec3(0.012, 0.015, 0.018);
           if (vData.b > 0.5) {
             vec2 q = abs(fract(vMetre / vec2(leaf.x * 0.5, leaf.y * 0.25)) - 0.5);
@@ -399,6 +402,7 @@ export function facadeMaterial(
       return m;
     }
     case 'doorway':
+    case 'doorway_up':
       return new THREE.MeshStandardMaterial({
         name,
         color: 0x14110e,

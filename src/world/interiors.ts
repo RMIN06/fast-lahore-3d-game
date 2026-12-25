@@ -4,12 +4,16 @@ import type { Campus } from '../types/campus';
 import { cellStyleOf, ROOM_STYLES } from '../realism/rooms-style';
 import type { GrandStairSpec } from '../systems/grand-stair';
 import { generateInterior } from '../systems/interior';
-import type { InteriorLayout } from '../systems/interior';
+import type { InteriorLayout, LinkCut } from '../systems/interior';
+import { linkCuts } from '../systems/links';
 import { staticColliders } from '../systems/campus-geometry';
 import { campusPhysicsInput } from '../systems/interior';
 import { campusFurniture } from '../systems/fixtures';
-import { furnitureColliders } from '../systems/furniture-colliders';
-import { groundHeightAt, outdoorColliders } from './outdoor';
+import {
+  furnitureColliders,
+  lockerColliders,
+} from '../systems/furniture-colliders';
+import { baseHeightAt, groundHeightAt, outdoorColliders } from './outdoor';
 import type { OutdoorData } from './outdoor';
 
 /**
@@ -51,7 +55,7 @@ const cache = new WeakMap<Campus, InteriorLayout[]>();
 export function interiorLayouts(campus: Campus): InteriorLayout[] {
   let layouts = cache.get(campus);
   if (!layouts) {
-    layouts = INTERIOR_BLOCKS.map((id) => {
+    const make = (id: string, cuts?: readonly LinkCut[]) => {
       const building = campus.buildings.find((b) => b.id === id);
       if (!building) throw new Error(`Unknown interior block ${id}`);
       return generateInterior(
@@ -61,16 +65,30 @@ export function interiorLayouts(campus: Campus): InteriorLayout[] {
         ROOM_STYLES.atriums[id],
         ROOM_STYLES.structures[id],
         grandStairOf(id),
+        ROOM_STYLES.terraces[id],
+        ROOM_STYLES.curves[id],
+        cuts,
+        ROOM_STYLES.exitStairs[id],
       );
+    };
+    const plain = INTERIOR_BLOCKS.map((id) => make(id)),
+      cuts = linkCuts(campus, plain);
+    layouts = plain.map((l) => {
+      const own = cuts.get(l.buildingId);
+      return own ? make(l.buildingId, own) : l;
     });
     cache.set(campus, layouts);
   }
   return layouts;
 }
 
-/** Height of the outdoor surface people stand on (terrace, step, lawn or 0). */
+/** Height of the outdoor surface people stand on (terrace, step, lawn or bare ground). */
 export const outdoorGroundAt = (x: number, z: number) =>
   groundHeightAt(outdoor as unknown as OutdoorData, x, z);
+
+/** Height of the bare ground there: 0, or that of the lower garden of the CBD. */
+export const outdoorBaseAt = (x: number, z: number) =>
+  baseHeightAt(outdoor as unknown as OutdoorData, x, z);
 
 /** Colliders and ground holes for the whole campus, indoors and outdoors. */
 export function campusPhysics(campus: Campus) {
@@ -81,11 +99,16 @@ export function campusPhysics(campus: Campus) {
   );
   return {
     ...physics,
+    groundHoles: [
+      ...physics.groundHoles,
+      ...(outdoor as unknown as OutdoorData).low.map((l) => l.polygon),
+    ],
     colliders: [
       ...physics.colliders,
       ...outdoorColliders(outdoor as unknown as OutdoorData),
       // Player only: navMeshInput leaves these out.
       ...furnitureColliders(campusFurniture(campus, interiorLayouts(campus))),
+      ...lockerColliders(interiorLayouts(campus)),
     ],
   };
 }

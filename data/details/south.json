@@ -113,9 +113,26 @@
           [161.3, 214.6],
           [159.6, 221.2],
           [131.9, 230.2],
-          [132.6, 232.4],
-          [127.6, 234.0],
           [126.9, 231.8],
+          [118.0, 234.6]
+        ],
+        "confidence": "placeholder"
+      },
+      {
+        "id": "gate-3-way",
+        "note": "From Gate-3 to the car park and the lane beside F Block, with room for motorbikes along the wall on the left (owner, 24 December). Outline is a guess.",
+        "campus": [
+          [116.4, 229.4],
+          [110.4, 227.2],
+          [103.0, 228.62],
+          [103.4, 231.0],
+          [107.3, 230.3],
+          [109.3, 231.1],
+          [110.68, 233.72],
+          [95.6, 238.7],
+          [97.05, 243.05],
+          [121.45, 234.95],
+          [121.4, 233.53],
           [118.0, 234.6]
         ],
         "confidence": "placeholder"
@@ -132,16 +149,16 @@
         "confidence": "estimated"
       },
       {
-        "id": "kiosk-yard",
+        "id": "shop-yard",
         "campus": [
           [134.8, 140.7],
           [139.9, 139.3],
           [144.6, 151.4],
           [148.6, 162.2],
           [145.9, 159.8],
-          [144.2, 159.1],
-          [142.2, 152.2],
-          [136.6, 154],
+          [139.7, 161.6],
+          [137.3, 161.6],
+          [134.1, 150.6],
           [134.6, 150]
         ],
         "confidence": "placeholder"
@@ -225,9 +242,11 @@
         "id": "south-east-field",
         "campus": [
           [70.4, 237.4],
-          [107.5, 230.4],
-          [116.2, 233.6],
-          [116.6, 235.4],
+          [107.3, 230.45],
+          [109.2, 231.2],
+          [110.55, 233.65],
+          [95.5, 238.63],
+          [96.65, 242.0],
           [70.8, 250.4]
         ],
         "confidence": "placeholder"
@@ -252,40 +271,70 @@
     ],
     "cricket": {
       "uv": [
-        [-53.6, 2.0],
+        [-60.4, 2.4],
         [-1.7, 2.0],
-        [8.4, 66.3],
-        [-63.6, 66.3]
+        [8.5, 67.15],
+        [-68.7, 67.15]
       ],
       "skirt": 0.55
     }
   },
   "cricket": {
     "confidence": "placeholder",
-    "note": "Pitch line taken from the pale strip in f-ground-near-cricket-pitch; its exact place on the ground is a guess. As in that photo it is a pale concrete slab with a square concrete block for a wicket and loose bricks beside it; which end the block stands at is a guess, the stumps at the other end are for the game.",
-    "pitch": { "uv": [-32, 31], "length": 24, "width": 3.05, "stumps": 20.12 },
-    "boundary": { "inset": 3.6, "round": 14, "width": 0.09 },
+    "note": "Where the pale strip lies is measured on a satellite picture (only looked at): ends at campus (-7.5, 239.1) and (2.0, 228.5), 2.8 m wide. As in f-ground-near-cricket-pitch it is a concrete slab with a square concrete block for a wicket at the futsal end and loose bricks beside it. `yaw` turns the line of the pitch from the frame's u towards north, in degrees; `length` runs from the futsal end to the north-east end. The strip is only 14 m long, the game needs 20.12 m from wicket to wicket: the block stands 0.5 m inside the futsal end, and the bowler's stumps (only for the game) on the worn ground behind the other end. `shift` is the way from the middle of the slab to the middle between the wickets. The boundary is 62 m round the block and runs along the fences of the courts behind it; the line itself is a guess.",
+    "pitch": {
+      "uv": [-54.26, 61.63],
+      "yaw": 38.1,
+      "length": 14.23,
+      "width": 2.8,
+      "stumps": 20.12,
+      "shift": 3.44,
+      "confidence": "traced"
+    },
+    "boundary": {
+      "uv": [
+        [-50.0, 5.6],
+        [-44.3, 5.6],
+        [-35.0, 8.8],
+        [-26.2, 13.4],
+        [-18.3, 19.3],
+        [-11.5, 26.4],
+        [-5.9, 34.5],
+        [-1.6, 43.4],
+        [1.2, 52.9],
+        [2.5, 62.7],
+        [-66.4, 70.6]
+      ],
+      "width": 0.09
+    },
     "bare": [
-      [-43.6, 32.2, 2.2, 1.3],
-      [-20.4, 29.6, 2.0, 1.2],
-      [-45.5, 31, 1.8, 1.0],
+      [-46.6, 55.8, 3.4, 1.7, 38],
+      [-43.1, 52.8, 2.9, 1.6, 38],
+      [-39.6, 49.2, 2.8, 0.8, 38],
+      [-60.7, 66.8, 1.3, 1.3, 38],
       [3.2, 43.8, 2.6, 4.0],
       [-24, 64.6, 7, 0.8],
       [-46, 64.7, 6, 0.8],
-      [-31, 7.4, 2.6, 0.9],
-      [-31, 11.4, 2.6, 0.9]
+      [-8, 39.9, 2.6, 0.9],
+      [-8, 43.9, 2.6, 0.9]
     ],
-    "block": { "end": 1, "size": [0.35, 0.35, 0.86] },
+    "block": { "end": -1, "size": [0.35, 0.35, 0.86] },
     "bricks": [
-      [-20.0, 31.7, 20],
-      [-20.3, 31.2, 65],
-      [-20.7, 30.6, 5]
+      [-57.4, 65.6, 20],
+      [-57.2, 65.2, 65],
+      [-56.5, 64.9, 5]
     ],
     "rusty_goals": [
       { "uv": [-10, 14.5], "yaw": 168, "w": 3.2, "h": 1.9, "d": 1.3 },
-      { "uv": [-47, 62.6], "yaw": 2, "w": 4.6, "h": 2.0, "d": 0.0 }
+      { "uv": [-9.5, 65.9], "yaw": 2, "w": 4.6, "h": 2.0, "d": 0.0 }
     ],
-    "volleyball": { "uv": [-31, 9.5], "w": 8.6, "h": 2.35 }
+    "volleyball": {
+      "confidence": "placeholder",
+      "note": "Only a net between two posts, no court and no lines (owner, 25 December: it stands inside the cricket ground on its left side seen towards the futsal court). Not visible on the satellite picture, so the exact place is a guess. During a cricket match the game leaves it out (VOLLEYBALL_NET in src/minigames/sports/courts.ts).",
+      "uv": [-8, 42],
+      "w": 8.6,
+      "h": 2.35
+    }
   },
   "futsal": {
     "area": "futsal",
@@ -433,8 +482,11 @@
     "campus": [
       [
         [70.3, 237.2],
-        [107.5, 230.2],
-        [116.3, 233.4]
+        [107.32, 230.25],
+        [109.35, 231.05],
+        [110.8, 233.72],
+        [95.62, 238.76],
+        [96.8, 242.2]
       ],
       [
         [162.5, 214.3],
@@ -450,6 +502,60 @@
         [7.5, 48.8],
         [9.9, 65.6]
       ]
+    ]
+  },
+  "nursery": {
+    "confidence": "placeholder",
+    "note": "Corner with potted plants in rows, like a plant nursery, at the left end of the grounds seen from the cricket ground (owner, 24 December). The satellite picture shows a clump of trees about 20 m east of the basketball court beside the car park; rows, kinds and number of the pots are guesses. Every row is drawn from `from` to `to` with a gap in the middle to walk through.",
+    "seed": 11,
+    "y": 0.05,
+    "pot": { "h": 0.3, "r": 0.2 },
+    "step": 0.82,
+    "gap": [20.0, 21.6],
+    "rows": [
+      { "from": [15.0, 57.0], "to": [26.4, 57.0], "kinds": ["poinsettia"] },
+      { "from": [15.0, 59.3], "to": [26.4, 59.3], "kinds": ["pot"] },
+      {
+        "from": [15.0, 61.6],
+        "to": [26.4, 61.6],
+        "kinds": ["marigold", "petunia", "magenta", "cockscomb"]
+      },
+      { "from": [15.0, 63.9], "to": [26.4, 63.9], "kinds": ["rose", "ball"] },
+      {
+        "from": [15.0, 66.2],
+        "to": [26.4, 66.2],
+        "kinds": ["yucca", "pot", "ladypalm"]
+      }
+    ],
+    "scale": {
+      "poinsettia": 0.7,
+      "pot": 1.05,
+      "marigold": 0.9,
+      "petunia": 0.8,
+      "magenta": 0.9,
+      "cockscomb": 0.95,
+      "rose": 0.75,
+      "ball": 0.42,
+      "yucca": 0.75,
+      "ladypalm": 0.7
+    },
+    "trees": [
+      { "kind": "mango", "uv": [15.2, 68.8], "s": 1.0 },
+      { "kind": "shade", "uv": [21.0, 69.6], "s": 0.95 },
+      { "kind": "mango", "uv": [27.2, 68.4], "s": 1.05 }
+    ]
+  },
+  "slope": {
+    "confidence": "placeholder",
+    "note": "The small slope one goes up at Gate-3 (owner: \"thora sa opr\", about 2 metres; read as its length). `rows`: metres from the wall line into the campus and height; `w` across the way.",
+    "gate": "G3",
+    "w": 5.6,
+    "rows": [
+      [-2.0, 0.005],
+      [0.0, 0.09],
+      [0.5, 0.115],
+      [3.4, 0.115],
+      [5.6, 0.056]
     ]
   },
   "cars": {
@@ -524,18 +630,9 @@
         "nose": "e",
         "fill": 0.72,
         "y": 0.17
-      },
-      {
-        "id": "ground-south-west",
-        "from": [-60.3, 52.0],
-        "to": [-61.2, 57.6],
-        "nose": "w",
-        "fill": 1,
-        "y": 0.17
       }
     ],
     "single": [
-      { "uv": [17.4, 57.0], "yaw": 80, "kind": "van", "colour": "white" },
       { "uv": [-8.6, -4.6], "yaw": 178, "kind": "sedan", "colour": "black" }
     ]
   },
@@ -574,6 +671,14 @@
         "to": [0.9, 0.475],
         "nose": "s",
         "fill": 0.85
+      },
+      {
+        "id": "gate-3",
+        "note": "Left of the way in from Gate-3, noses to the wall (owner, 24 December).",
+        "from": [58.2, 84.55],
+        "to": [43.2, 86.75],
+        "nose": "s",
+        "fill": 0.9
       }
     ]
   },
@@ -601,13 +706,11 @@
     ],
     "ac_units": [
       { "uv": [-16.6, 70.35], "yaw": 0 },
-      { "uv": [-39.7, 71.0], "yaw": 0 },
-      { "campus": [145.2, 156.4], "yaw": 107 },
-      { "campus": [144.6, 154.4], "yaw": 107 }
+      { "uv": [-39.7, 71.0], "yaw": 0 }
     ],
     "benches": [
-      { "uv": [-44.0, 64.9], "yaw": 180 },
-      { "uv": [-28.0, 64.9], "yaw": 180 },
+      { "uv": [-20, 66.75], "yaw": 180 },
+      { "uv": [-28, 66.75], "yaw": 180 },
       { "uv": [-6.4, -12.2], "yaw": 180 },
       { "uv": [-19.0, -12.2], "yaw": 180 },
       { "uv": [-33.0, -12.2], "yaw": 180 },
@@ -661,12 +764,38 @@
       [50.2, 21.7]
     ]
   },
-  "kiosk": {
-    "area": "book-photocopy",
-    "confidence": "placeholder",
-    "h": 3.2,
-    "sign": "BOOKS  AND  PHOTOCOPY",
-    "note": "Shop look and side are invented; only the footprint comes from campus.json."
+  "shops": {
+    "confidence": "estimated",
+    "note": "Small shops with a roller shutter, footprints in campus.json (their first two corners are the front). The juice corner follows the owner's photo in form and colours, with a sign and a list of our own; the tuck shop beside it is a guess. `counter`: metres from the front to the counter. The keeper stands in the middle of the footprint.",
+    "h": 3.4,
+    "opening": 2.6,
+    "pier": 0.4,
+    "floor": 0.14,
+    "counter": 1.0,
+    "list": [
+      {
+        "area": "juice-corner",
+        "stock": "juice",
+        "board": "yellow",
+        "text": "maroon",
+        "sign": "JUICE CORNER",
+        "seed": 31,
+        "rows": [
+          ["BANANA SHAKE", "APPLE SHAKE", "MANGO SHAKE", "PEACH SHAKE"],
+          ["MILK SHAKE", "COLD COFFEE", "MINT LEMON", "DATE SHAKE"],
+          ["ORANGE JUICE", "APPLE JUICE", "CARROT JUICE", "POMEGRANATE"]
+        ]
+      },
+      {
+        "area": "tuck-shop",
+        "stock": "tuck",
+        "board": "canopy",
+        "text": "white",
+        "sign": "TUCK SHOP",
+        "seed": 32,
+        "rows": [["CHIPS", "BISCUITS", "NIMKO", "COLD DRINKS"]]
+      }
+    ]
   },
   "minaret": {
     "campus": [-1.6, 317],
@@ -744,9 +873,9 @@
           [74.5, 246.4],
           [83.8, 243.0],
           [92.4, 240.6],
-          [101.6, 236.8],
+          [101.0, 234.4],
           [79.0, 238.6],
-          [111.0, 235.0]
+          [107.0, 232.7]
         ]
       },
       {
@@ -768,12 +897,12 @@
           [93.4, 118.0],
           [97.6, 129.4],
           [102.0, 139.6],
-          [107.4, 124.0],
+          [120.79, 109.86],
           [114.0, 132.8],
           [121.6, 126.0],
           [127.8, 134.6],
-          [116.0, 112.6],
-          [108.6, 104.8]
+          [118.05, 102.34],
+          [105.9, 95.35]
         ]
       },
       {
@@ -783,7 +912,7 @@
         "campus": [
           [-17.0, 185.6],
           [122.0, 117.0],
-          [97.0, 238.8]
+          [95.2, 236.2]
         ]
       },
       {

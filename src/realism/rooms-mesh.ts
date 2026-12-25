@@ -125,6 +125,48 @@ export class RoomMesh {
       }
   }
 
+  /** Flat triangle, split like `grid`; `box` gets the place itself. */
+  patch(
+    [p, q, r]: readonly [V3, V3, V3],
+    n: V3,
+    step: number,
+    box: (at: V3) => V4,
+    info: V4,
+    more: V4,
+    light: LightSource,
+  ): void {
+    const ea: V3 = [q[0] - p[0], q[1] - p[1], q[2] - p[2]],
+      eb: V3 = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
+    const k = Math.max(
+      1,
+      Math.round(Math.max(Math.hypot(...ea), Math.hypot(...eb)) / step),
+    );
+    const flip = RoomMesh.flipped(ea, eb, n),
+      rows: number[][] = [];
+    for (let j = 0; j <= k; j += 1) {
+      rows.push([]);
+      for (let i = 0; i <= k - j; i += 1) {
+        const at: V3 = [
+          p[0] + (ea[0] * i + eb[0] * j) / k,
+          p[1] + (ea[1] * i + eb[1] * j) / k,
+          p[2] + (ea[2] * i + eb[2] * j) / k,
+        ];
+        rows[j]!.push(this.vertex(at, n, box(at), info, more, light));
+      }
+    }
+    for (let j = 0; j < k; j += 1)
+      for (let i = 0; i < k - j; i += 1) {
+        this.triangle(rows[j]![i]!, rows[j]![i + 1]!, rows[j + 1]![i]!, flip);
+        if (i < k - j - 1)
+          this.triangle(
+            rows[j]![i + 1]!,
+            rows[j + 1]![i + 1]!,
+            rows[j + 1]![i]!,
+            flip,
+          );
+      }
+  }
+
   /** One four-cornered face with its own texture place. */
   quad(
     corners: readonly [V3, V3, V3, V3],

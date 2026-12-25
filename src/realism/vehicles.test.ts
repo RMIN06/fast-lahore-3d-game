@@ -8,6 +8,7 @@ const south = JSON.parse(
 ) as Manifest;
 const campus = JSON.parse(readFileSync('data/campus.json', 'utf8')) as {
   boundary: { polygon: [number, number][] };
+  gates: { id: string; position: [number, number] }[];
   buildings: {
     id: string;
     footprint?: [number, number][];
@@ -81,11 +82,17 @@ describe('near and far lists', () => {
 });
 
 describe('parked vehicles', () => {
-  test('about 70 cars and 170 bikes', () => {
+  test('about 70 cars and 195 bikes, 22 of them at Gate-3', () => {
     expect(cars.length).toBeGreaterThan(60);
     expect(cars.length).toBeLessThan(85);
-    expect(south.vehicles!.length - cars.length).toBeGreaterThan(135);
-    expect(south.vehicles!.length - cars.length).toBeLessThan(185);
+    expect(south.vehicles!.length - cars.length).toBeGreaterThan(160);
+    const [x, z] = campus.gates.find((g) => g.id === 'G3')!.position;
+    expect(
+      south.vehicles!.filter(
+        (v) => v.kind === 'bike' && Math.hypot(v.x - x, v.z - z) < 25,
+      ),
+    ).toHaveLength(22);
+    expect(south.vehicles!.length - cars.length).toBeLessThan(210);
   });
   test('cars do not touch each other', () => {
     const hits: string[] = [];

@@ -13,6 +13,7 @@ import type { Fixture } from './fixtures';
 import {
   freeFeet,
   furnitureColliders,
+  lockerColliders,
   FurnitureSwitch,
   INSET,
   isFurnitureId,
@@ -32,7 +33,7 @@ import type { Vec3 } from './player-controller';
 const campus = loadCampus(campusJson, { mode: 'site-plan' }).campus;
 const layouts = interiorLayouts(campus);
 const items = campusFurniture(campus, layouts);
-const boxes = furnitureColliders(items);
+const boxes = [...furnitureColliders(items), ...lockerColliders(layouts)];
 const fixtures = campusFixtures(campus, layouts);
 const physics = campusPhysics(campus);
 

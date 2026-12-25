@@ -11,9 +11,12 @@ import {
   lodOf,
   MID,
   NEAR,
+  orderFor,
   packShelves,
   reach,
   seeded,
+  SIDES,
+  sortForSides,
   wedge,
 } from './plants-lod';
 import {
@@ -335,6 +338,51 @@ class Batch {
   }
 }
 
+/** Close trees: the triangles lie in the buffer in several orders, and the one for the nearest tree's side is drawn. */
+class CrownBatch extends Batch {
+  private corners = 0;
+  private stale = true;
+  constructor(
+    private readonly model: THREE.BufferGeometry,
+    capacity: number,
+    material: THREE.Material,
+  ) {
+    const g = new THREE.BufferGeometry(),
+      from = model.index!;
+    for (const [name, a] of Object.entries(model.attributes))
+      g.setAttribute(name, a);
+    const Numbers =
+      from.array instanceof Uint32Array ? Uint32Array : Uint16Array;
+    g.setIndex(
+      new THREE.BufferAttribute(new Numbers(from.count * (SIDES + 1)), 1),
+    );
+    super(g, capacity, material);
+  }
+  /** Draws only the first `count` corners of the model. */
+  setCount(count: number): void {
+    this.corners = count;
+    this.stale = true;
+  }
+  /** Sorting waits until such a tree is near: a change of detail stays a matter of a moment. */
+  face(order: number): void {
+    const g = this.mesh.geometry;
+    if (this.stale) {
+      this.stale = false;
+      sortForSides(
+        this.model.index!.array,
+        this.model.getAttribute('position').array,
+        this.corners,
+        g.index!.array as Uint16Array | Uint32Array,
+      );
+      g.index!.needsUpdate = true;
+    }
+    g.setDrawRange(order * this.corners, this.corners);
+  }
+}
+
+/** Trees with a middle model take it a little sooner: side by side at this distance the two look the same. */
+const CLOSE_TREES = 0.85;
+
 /** Shadows are drawn for plants this close to the camera (the sun's shadow box ends there). */
 const SHADOW_REACH = 115;
 
@@ -445,7 +493,14 @@ export function makePlants(
     ROOFS.includes(s.kind) ? [[s.x, s.z, place[i * 4 + 2]!]] : [],
   );
 
-  const near = used.map((m, i) => new Batch(m.near, perModel[i]!, material)),
+  const near = used.map(
+      (m, i) =>
+        new (SPECIES[m.kind].box ? Batch : CrownBatch)(
+          m.near,
+          perModel[i]!,
+          material,
+        ),
+    ),
     mid = used.map((m, i) => m.mid && new Batch(m.mid, perModel[i]!, material));
   const farCards = new Cards(n - boxes, 1, far),
     shade = new Cards(
@@ -531,13 +586,12 @@ export function makePlants(
     used.forEach((m, i) => {
       const solid = m.near.userData.solid as number,
         all = m.near.index!.count;
+      const batch = near[i]!;
       // Whole triangles only.
-      near[i]!.mesh.geometry.setDrawRange(
-        0,
-        SPECIES[m.kind].box
-          ? all
-          : solid + Math.floor(((all - solid) * fullness(d)) / 6) * 6,
-      );
+      if (batch instanceof CrownBatch)
+        batch.setCount(
+          solid + Math.floor(((all - solid) * fullness(d)) / 6) * 6,
+        );
     });
   };
 
@@ -577,7 +631,7 @@ export function makePlants(
       const l = (level[i] = lodOf(
         Math.max(0, d - r * 0.5),
         level[i]!,
-        s.near * far0,
+        s.near * far0 * (s.mid ? CLOSE_TREES : 1),
         s.mid * far0,
         s.gone * far0,
       ));
@@ -590,8 +644,19 @@ export function makePlants(
         } else shade.add(cards, i);
       }
       if (!inWedge(dx, dz, r, fx, fz, half)) continue;
-      if (l === NEAR) near[m]!.add(matrix, color, i);
-      else if (l === MID || s.box) mid[m]!.add(matrix, color, i);
+      if (l === NEAR) {
+        const batch = near[m]!,
+          a = i * 16;
+        if (!batch.mesh.count && batch instanceof CrownBatch)
+          batch.face(
+            orderFor(
+              -(dx * matrix[a]! + dz * matrix[a + 2]!),
+              -(dx * matrix[a + 8]! + dz * matrix[a + 10]!),
+              r * matrix[a + 5]!,
+            ),
+          );
+        batch.add(matrix, color, i);
+      } else if (l === MID || s.box) mid[m]!.add(matrix, color, i);
       else if (l === FAR) farCards.add(cards, i);
     }
     for (const b of batches) b.flush();
@@ -628,6 +693,7 @@ export function makePlants(
     },
     dispose: () => {
       for (const b of batches) b.mesh.dispose();
+      for (const b of near) b.mesh.geometry.dispose();
       block.dispose();
       farCards.mesh.geometry.dispose();
       shade.mesh.geometry.dispose();

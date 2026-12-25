@@ -1737,6 +1737,107 @@ for _i in range(56):
     _z = math.sqrt(1 - (_i + .5) / 56)
     _r = math.sqrt(1 - _z * _z)
     DIRS.append(Vector((_r * cos(_i * 2.399963), _r * sin(_i * 2.399963), _z)))
+@model
+def lab_desk():
+    """One computer place of the full labs in F, 0.78 m wide; the sitter is at the origin."""
+    y = .60
+    rbox("laminate", (.778, .60, .028), (0, y, .746), .006)
+    for s in (-1, 1):
+        rbox("grey_paint", (.026, .50, .72), (s * .374, y, .366), .004)
+    rbox("laminate", (.72, .018, .36), (0, y + .22, .55), .003)
+    monitor(T(-.02, y + .11, .76), .92)
+    keyboard(T(-.05, y - .16, .76))
+    mouse(T(.26, y - .15, .76))
+    tower(T(.255, y + .03, .0))
+
+
+@model
+def copier():
+    """Office photocopier on wheels; the front with panel and trays at +Y."""
+    rbox("painted", (.60, .62, .82), (0, 0, .45), .012)
+    rbox("grey_paint", (.56, .58, .05), (0, 0, .03), .006)
+    for i, z in enumerate((.19, .37, .55)):
+        rbox("painted", (.555, .02, .165), (0, .312, z), .006, c=(1.1, 1.1, 1.1))
+        if not FAR:
+            box("black", (.20, .008, .022), (0, .324, z + .045), drop="b")
+    # Slot where the copies come out, then the scanner and its lid.
+    rbox("black", (.52, .50, .12), (-.02, .02, .92), .008)
+    rbox("painted", (.62, .60, .09), (0, 0, 1.02), .012)
+    rbox("black", (.58, .52, .055), (0, -.02, 1.095), .014)
+    rbox("grey_paint", (.40, .34, .05), (-.05, -.05, 1.145), .012)
+    rbox("black", (.36, .13, .03), (.12, .335, 1.03), .008, T(0, 0, 0))
+    if not FAR:
+        rbox("screen", (.13, .07, .004), (.06, .335, 1.047), .001)
+        rbox("glow", (.02, .02, .006), (.24, .335, 1.048), .002, c=col("#58c46a"))
+        rbox("paper", (.21, .30, .02), (-.02, .06, .87), .002)
+
+
+@model
+def counter_books():
+    """Glass sales counter of the book shop, 1.7 m: goods on two shelves, stacks of books on top; buyers at +Y."""
+    w = 1.7
+    rbox("steel", (w, .52, .10), (0, 0, .05), .006)
+    box("laminate", (w - .03, .02, .80), (0, -.24, .50), drop="lrtd")
+    for z in (.12, .47):
+        rbox("laminate", (w - .03, .48, .02), (0, 0, z), .003)
+    rbox("glass_top", (w, .54, .014), (0, 0, .90), .003)
+    for s in (-1, 1):
+        for d in (-1, 1):
+            rbox("steel", (.022, .022, .80), (s * (w / 2 - .011), d * .25, .50), .003)
+        rbox("steel", (w, .022, .022), (0, s * .25, .885), .003)
+    for z, h in ((.13, .27), (.48, .30)):
+        if FAR:
+            emit("book_row", [(w / 2 - .04, .16, z), (-w / 2 + .04, .16, z), (-w / 2 + .04, .16, z + h), (w / 2 - .04, .16, z + h)], [(0, 1, 2, 3)],
+                 [(0, 1, 0)] * 4, [(z * 5, 0), (w + z * 5, 0), (w + z * 5, 1), (z * 5, 1)])
+        else:
+            book_row(-w / 2 + .04, w / 2 - .04, z, .2, h, .17)
+    # Uneven stacks of exercise books and text books.
+    for i in (0, 6) if FAR else (0, 1, 2, 4, 5, 6):  # the middle stays free to sell over
+        x = -w / 2 + .16 + (w - .32) * i / 6
+        z = .907
+        for k in range(1 if FAR else RND.randint(2, 6)):
+            h = .14 if FAR else RND.uniform(.018, .04)
+            rbox("book", (.17, .24, h - .001), (x, -.03 + RND.uniform(-.02, .02), z + h / 2), .003, T(0, 0, 0), col(RND.choice(BOOKS + ["#d8d2c0", "#e9e4d6", "#d8d2c0"])))
+            z += h
+
+
+@model
+def freezer_ice():
+    """Red chest freezer with sliding glass lids, no name on it; buyers at +Y."""
+    w = 1.25
+    rbox("red_paint", (w, .62, .76), (0, 0, .47), .02)
+    rbox("black", (w - .06, .56, .08), (0, 0, .05), .006)
+    rbox("painted", (w + .01, .64, .05), (0, 0, .875), .012)
+    rbox("glass_dark", (w - .12, .50, .012), (0, 0, .902), .003)
+    if FAR:
+        return
+    rbox("painted", (.03, .52, .02), (0, 0, .908), .004)
+    for s in (-1, 1):
+        rbox("steel", (.10, .02, .015), (s * .10, .20, .914), .004)
+        for d in (-1, 1):
+            lathe("rubber", [(0, 0), (.028, 0), (.03, .04), (0, .04)], 10, T(s * (w / 2 - .1), d * .22, 0))
+    # A plain picture of two ice creams on the front.
+    for x, t in ((-.22, "#f1e6cf"), (.12, "#5b2f1c")):
+        plate("paper", rpoly([(-.07, -.13), (.07, -.13), (.07, .15), (-.07, .15)], .065), .004, up(x, .313, .50, 0, 8), c=col(t), back=False)
+        rbox("oak", (.022, .004, .09), (x, .314, .325), .001)
+
+
+@model
+def desk_fastfood():
+    """Red and white order desk of the fast food corner; buyers at +Y."""
+    w = 1.7
+    rbox("red_paint", (w, .05, 1.02), (0, .27, .57), .006)
+    for s in (-1, 1):
+        rbox("painted", (.04, .56, 1.0), (s * (w / 2 - .02), -.01, .57), .006)
+    rbox("painted", (w - .34, .012, .62), (0, .300, .57), .004)
+    rbox("wood", (w + .02, .62, .05), (0, 0, .055), .006)
+    rbox("red_paint", (w + .02, .20, .035), (0, .21, 1.095), .008)
+    rbox("laminate", (w - .1, .5, .026), (0, -.03, .80), .005)
+    if not FAR:
+        rbox("black", (.30, .22, .06), (.35, -.05, .845), .012)
+        rbox("paper", (.21, .297, .012), (-.3, -.05, .82), .001)
+
+
 HANGS = {"projector", "fan_ceiling", "screen_pull"}
 
 

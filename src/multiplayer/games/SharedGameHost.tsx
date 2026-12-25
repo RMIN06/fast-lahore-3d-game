@@ -286,6 +286,7 @@ class Host {
         mode: match.mode,
         freeMovement: session.freeMovement,
         ownsCamera: session.ownsCamera,
+        pace: session.pace,
       },
     });
   }

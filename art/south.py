@@ -256,7 +256,7 @@ assert all(inside(p, CR["soil_hole"]) for p in ramp_hole), "car_ramp.soil_hole (
 
 # ---------------------------------------------------------------- 1. open ground, pavers, lawns
 indoors = [Vector(p) for p in D["base"]["indoors"]["F"]]  # the stairs of F Block go down through the ground
-flat("grass_dry", D["base"]["campus"], D["base"]["y"], hole=[ramp_hole, indoors])
+flat("grass_dry", D["base"]["campus"], D["base"]["y"], hole=[ramp_hole, indoors, [Vector(p) for p in details("extras")["gym"]["soil_hole"]]])  # and the steps down to the gym
 for e in D["pavers"]["areas"]:
     flat("carpark", pts_of(e), e.get("y", D["pavers"]["y"]), (1, 1), ramp_hole if e["id"] == "car-park" else None)
 for u0, v0, u1, v1 in D["pavers"]["bands"]["uv"]:  # reddish rows that divide the yard
@@ -265,6 +265,28 @@ for e in D["concrete"]["areas"]:
     flat("concrete_pale", pts_of(e), D["concrete"]["y"])
 for e in D["lawns"]["list"]:
     grass(pts_of(e))
+
+
+def slope_at_gate(e):
+    """Small concrete slope one goes up behind a gate: rows of (metres from the wall line into the campus, height)."""
+    g = next(g for g in campus["gates"] if g["id"] == e["gate"])
+    h = math.radians(g["heading"])
+    n, c = Vector((math.sin(h), -math.cos(h))), Vector(g["position"])
+    r, w = Vector((-n.y, n.x)), e["w"] / 2
+    at_ = lambda s, d: c + r * s + n * d
+    rows = [(d, y, [at_(s, d) for s in (-w, w)]) for d, y in e["rows"]]
+    for (d0, y0, (a, b)), (d1, y1, (f, q)) in zip(rows, rows[1:]):
+        v = [(p.x, -p.y, y) for p, y in ((a, y0), (b, y0), (q, y1), (f, y1))] + [(p.x, -p.y, -0.03) for p in (a, b, q, f)]
+        add("concrete_pale", v, [(3, 2, 1, 0) if (Vector(v[1]) - Vector(v[0])).cross(Vector(v[3]) - Vector(v[0])).z < 0 else (0, 1, 2, 3)])
+        add("concrete_pale", v, [(5, 6, 2, 1), (7, 4, 0, 3)])
+        k = max(1, math.ceil(abs(y1 - y0) / 0.02))
+        for i in range(k):  # flat strips to walk on, each as high as its middle
+            d, f_ = d0 + (d1 - d0) * i / k, d0 + (d1 - d0) * (i + 1) / k
+            if f_ > 0:
+                walk.append({"polygon": [[round(p.x, 2), round(p.y, 2)] for p in (at_(-w, d), at_(w, d), at_(w, f_), at_(-w, f_))], "y": round(y0 + (y1 - y0) * (i + 0.5) / k, 3)})
+
+
+slope_at_gate(D["slope"])
 
 
 def zigzag_walk(a, b, grey, red, y):
@@ -306,63 +328,77 @@ for a, b in D["kerbs"]["painted"]:
 C = D["cricket"]
 field = [W(p) for p in D["lawns"]["cricket"]["uv"]]
 grass(field, 0.17, D["lawns"]["cricket"]["skirt"], manifest=False)
-pu, pv = C["pitch"]["uv"]
-pl, pw = C["pitch"]["length"] / 2, C["pitch"]["width"] / 2
-# Blades grow round the pitch: four pieces that share their edges.
-fu = D["lawns"]["cricket"]["uv"]
+PT = C["pitch"]
+pl, pw, py = PT["length"] / 2, PT["width"] / 2, math.radians(PT["yaw"])
+PX, PY = UX * math.cos(py) - VX * math.sin(py), VX * math.cos(py) + UX * math.sin(py)  # along the pitch, across it
+pyaw = yaw_of(PX)
 
 
-def edge_u(v, west):
-    a, b = (fu[0], fu[3]) if west else (fu[1], fu[2])
-    return a[0] + (b[0] - a[0]) * (v - a[1]) / (b[1] - a[1])
+def on_pitch(a, b):
+    """Metres from the middle of the slab along the pitch (towards its north-east end) and across it, to campus (x, z).
+    The same steps as cricketCourt in src/minigames/sports/courts.ts."""
+    return W(PT["uv"]) + PX * a + PY * b
 
 
-v0, v1, v2, v3 = fu[0][1], pv - pw, pv + pw, fu[3][1]
-for piece in ([(edge_u(v0, 1), v0), (edge_u(v0, 0), v0), (edge_u(v1, 0), v1), (edge_u(v1, 1), v1)],
-              [(edge_u(v1, 1), v1), (pu - pl, v1), (pu - pl, v2), (edge_u(v2, 1), v2)],
-              [(pu + pl, v1), (edge_u(v1, 0), v1), (edge_u(v2, 0), v2), (pu + pl, v2)],
-              [(edge_u(v2, 1), v2), (edge_u(v2, 0), v2), (edge_u(v3, 0), v3), (edge_u(v3, 1), v3)]):
-    lawns.append([[round(c, 2) for c in W(p)] for p in piece])
+def clipped(pts, n, d):
+    """The part of a convex polygon where n.p <= d."""
+    out = []
+    for a, b in zip(pts, pts[1:] + pts[:1]):
+        da, db = a.dot(n) - d, b.dot(n) - d
+        if da <= 0:
+            out.append(a)
+        if da * db < 0:
+            out.append(a.lerp(b, da / (da - db)))
+    return out
+
+
+half, mid_ = PT["stumps"] / 2, PT["shift"]
+# Blades grow round the slab and the worn ground up to the bowler's wicket: four pieces that share their edges.
+p0, a0, a1_ = W(PT["uv"]), -pl, max(pl, mid_ + half + 1.4)
+strip = clipped(clipped(field, PY, p0.dot(PY) + pw), -PY, pw - p0.dot(PY))
+for piece in (clipped(field, PY, p0.dot(PY) - pw), clipped(field, -PY, -p0.dot(PY) - pw),
+              clipped(strip, PX, p0.dot(PX) + a0), clipped(strip, -PX, -p0.dot(PX) - a1_)):
+    if len(piece) > 2 and abs(sum(a.x * b.y - b.x * a.y for a, b in zip(piece, piece[1:] + piece[:1]))) > 1:
+        lawns.append([[round(c, 2) for c in p] for p in piece])
 rng = random.Random(3)
-ragged = [(pu + s * pl * (i / 9) if t else pu + s * pl, pv + t * (pw + rng.uniform(-0.06, 0.1))) for s, t, ks in ((-1, -1, range(9, 0, -1)), (1, -1, range(0, 10)), (1, 1, range(9, 0, -1)), (-1, 1, range(0, 10))) for i in ks]
-flat("concrete_pale", [W(p) for p in ragged], 0.182)
-walk.append({"polygon": [[round(c, 2) for c in W(p)] for p in ((pu - pl, v1), (pu + pl, v1), (pu + pl, v2), (pu - pl, v2))], "y": 0.18})
-half = C["pitch"]["stumps"] / 2
+ragged = [(s * pl * (i / 9) if t else s * pl, t * (pw + rng.uniform(-0.06, 0.1))) for s, t, ks in ((-1, -1, range(9, 0, -1)), (1, -1, range(0, 10)), (1, 1, range(9, 0, -1)), (-1, 1, range(0, 10))) for i in ks]
+flat("concrete_pale", [on_pitch(*p) for p in ragged], 0.182)
+walk.append({"polygon": [[round(c, 2) for c in on_pitch(*p)] for p in ((-pl, -pw), (pl, -pw), (pl, pw), (-pl, pw))], "y": 0.18})
 for s in (-1, 1):
-    x = pu + s * half
-    for a, b in (((x, pv - 1.32), (x, pv + 1.32)), ((x - s * 1.22, pv - 1.45), (x - s * 1.22, pv + 1.45)),
-                 ((x + s * 1.0, pv - 1.32), (x - s * 1.22, pv - 1.32)), ((x + s * 1.0, pv + 1.32), (x - s * 1.22, pv + 1.32))):
-        stripe("line", W(a), W(b), 0.05, 0.187)
+    x = mid_ + s * half
+    for a, b in (((x, -1.32), (x, 1.32)), ((x - s * 1.22, -1.45), (x - s * 1.22, 1.45)),
+                 ((x + s * (1.0 if abs(x + s) < pl else 0.45), -1.32), (x - s * 1.22, -1.32)), ((x + s * (1.0 if abs(x + s) < pl else 0.45), 1.32), (x - s * 1.22, 1.32))):
+        stripe("line", on_pitch(*a), on_pitch(*b), 0.05, 0.187)
     if s == C["block"]["end"]:
         # A concrete block is the wicket here. The mini-game leaves block and stumps out of the picture while it
-        # shows its own (src/minigames/cricket/game.ts cuts "cream" and "cement"): keep it within 0.24 m of (x, pv).
+        # shows its own (src/minigames/cricket/game.ts cuts "cream" and "cement"): keep it within 0.24 m of (x, 0).
         bw, bd, bh = C["block"]["size"]
-        box("cement", (bw, bd, bh), (0, 0, 0.16 + bh / 2), place(W((x, pv)), yaw_of(UX) + 0.06))
-        solids.append(solid(*W((x, pv)), bw, bd, bh, yaw_of(UX), 0.17))
+        box("cement", (bw, bd, bh), (0, 0, 0.16 + bh / 2), place(on_pitch(x, 0), pyaw + 0.06))
+        solids.append(solid(*on_pitch(x, 0), bw, bd, bh, pyaw, 0.17))
         continue
     for k in (-1, 0, 1):
-        p = W((x, pv + k * 0.1))
+        p = on_pitch(x, k * 0.1)
         tube("cream", (p.x, -p.y, 0.17), (p.x, -p.y, 0.88), 0.019, 6)
-    bar("cream", W((x, pv - 0.11)), W((x, pv + 0.11)), 0.022, 0.878, 0.9)
-    solids.append(solid(*W((x, pv)), 0.12, 0.26, 0.9, yaw_of(UX), 0.17))
-for i, (u, v, ru, rv) in enumerate(C["bare"] + D["lawns"]["worn"]):
+    bar("cream", on_pitch(x, -0.11), on_pitch(x, 0.11), 0.022, 0.878, 0.9)
+    solids.append(solid(*on_pitch(x, 0), 0.12, 0.26, 0.9, pyaw, 0.17))
+for i, (u, v, ru, rv, *turn) in enumerate(C["bare"] + D["lawns"]["worn"]):  # turn: degrees from u towards north
     n, k = 16, 1.4
     c = W((u, v))
     ring_ = [(math.cos(math.tau * j / n) * k, math.sin(math.tau * j / n) * k) for j in range(n)]
-    q = [c + UX * (ru * a) + VX * (rv * b) for a, b in ring_]
+    w = math.radians(turn[0] if turn else 0)
+    ru_, rv_ = UX * math.cos(w) - VX * math.sin(w), VX * math.cos(w) + UX * math.sin(w)
+    q = [c + ru_ * (ru * a) + rv_ * (rv * b) for a, b in ring_]
     y = 0.176 + 0.0006 * (i % 4)
     add("bare", [(p.x, -p.y, y) for p in q][::-1], [tuple(range(n))], uv=ring_[::-1])
-# Worn white boundary line with rounded corners.
-inset = grown(field, -C["boundary"]["inset"])
-loop = []
-for i in range(4):
-    a, b, c = inset[i - 1], inset[i], inset[(i + 1) % 4]
-    r = C["boundary"]["round"]
-    s, e = b + (a - b).normalized() * r, b + (c - b).normalized() * r
-    loop += [s.lerp(b, t).lerp(b.lerp(e, t), t) for t in (j / 7 for j in range(8))]
+# Worn white boundary line, only where there is grass: behind the block the fences of the courts are the boundary.
+loop = [W(p) for p in C["boundary"]["uv"]]
+rim_ = grown(field, -0.4)
 for a, b in zip(loop, loop[1:] + loop[:1]):
-    if (b - a).length > 0.05:
-        stripe("line", a, b, C["boundary"]["width"], 0.18)
+    n = max(1, round((b - a).length / 1.5))
+    for i in range(n):
+        p, q = a.lerp(b, i / n), a.lerp(b, (i + 1) / n)
+        if inside(p, rim_) and inside(q, rim_):
+            stripe("line", p, q, C["boundary"]["width"], 0.18)
 for u, v, a in C["bricks"]:
     box("terracotta", (0.23, 0.11, 0.075), (0, 0, 0.21), place(W((u, v)), math.radians(a)))
 for g in C["rusty_goals"]:
@@ -662,49 +698,149 @@ for e in LT["uv"]:  # the same post as the kerb lanterns of the main road (art/n
     lamps.append([round(p.x, 2), round(LT["y"] + 3.05, 2), round(p.y, 2)])
     solids.append(solid(p.x, p.y, 0.34, 0.34, 3.2, 0, LT["y"]))
 
-# ---------------------------------------------------------------- 8. book and photocopy shop
-K = D["kiosk"]
-k0, k1, k2, k3 = (Vector(p) for p in sorted(AREAS[K["area"]], key=lambda p: p[1]))
-front = sorted((k0, k1), key=lambda p: p.x)       # north side, towards the Gate-3 road
-back = sorted((k2, k3), key=lambda p: p.x)
-c = (k0 + k1 + k2 + k3) / 4
-w, d = (front[1] - front[0]).length, (back[0] - front[0]).length
-m, h = place(c, yaw_of(front[1] - front[0])), K["h"]  # local +y looks north, at the customer
-fy = d / 2
-# Front wall with the counter opening and a door; the other three walls plain with a brick foot.
-ox0, ox1, dx0, dx1 = -w / 2 + 0.5, 0.7, 1.35, 2.3
-for x0, x1, z0, z1 in ((-w / 2, ox0, 0, h), (ox1, dx0, 0, h), (dx1, w / 2, 0, h), (ox0, ox1, 0, 1.0), (ox0, ox1, 2.3, h), (dx0, dx1, 2.15, h)):
-    box("plaster", (x1 - x0, 0.2, z1 - z0), ((x0 + x1) / 2, fy - 0.1, (z0 + z1) / 2), m)
-for size, at in (((w, 0.2, h), (0, -fy + 0.1, h / 2)), ((0.2, d, h), (-w / 2 + 0.1, 0, h / 2)), ((0.2, d, h), (w / 2 - 0.1, 0, h / 2))):
-    box("plaster", size, at, m)
-    box("brick", (size[0] + 0.05, size[1] + 0.05, 0.7), (at[0], at[1], 0.35), m)
-for x0, x1 in ((-w / 2 - 0.02, dx0), (dx1, w / 2 + 0.02)):
-    box("brick", (x1 - x0, 0.25, 0.7), ((x0 + x1) / 2, fy - 0.1, 0.35), m)
-box("cement", (w + 0.7, d + 1.0, 0.16), (0, 0.25, h + 0.08), m)
-box("cement", (w + 0.7, 0.14, 0.4), (0, fy + 0.68, h + 0.12), m)
-box("wood", (ox1 - ox0 + 0.2, 0.55, 0.05), ((ox0 + ox1) / 2, fy + 0.05, 1.02), m)
-box("galv", (ox1 - ox0, 0.22, 0.26), ((ox0 + ox1) / 2, fy + 0.02, 2.4), m)
-box("wood", (dx1 - dx0, 0.05, 2.1), ((dx0 + dx1) / 2, fy - 0.14, 1.09), m)
-box("frame", (ox1 - ox0, 0.05, 1.32), ((ox0 + ox1) / 2, fy - 1.6, 1.66), m)
-stock = random.Random(9)
-for row in range(3):
-    x = ox0 + 0.1
-    while x < ox1 - 0.2:
-        wd = stock.uniform(0.08, 0.3)
-        hh = stock.uniform(0.2, 0.33)
-        box(stock.choice(["white", "cream", "maroon", "blue", "canopy", "cloth", "yellow"]), (wd, 0.2, hh), (x + wd / 2, fy - 1.45, 1.12 + row * 0.42 + hh / 2), m)
-        x += wd + 0.02
-    box("wood", (ox1 - ox0, 0.28, 0.03), ((ox0 + ox1) / 2, fy - 1.45, 1.1 + row * 0.42), m)
-box("white", (0.62, 0.5, 0.42), (ox0 + 0.6, fy - 0.42, 1.24), m)
-box("frame", (0.62, 0.46, 0.05), (ox0 + 0.6, fy - 0.42, 1.48), m)
-box("sign", (w - 0.5, 0.06, 0.6), (0, fy + 0.02, 2.85), m)
-letters("white", K["sign"], 0.34, m @ Matrix.Translation((0, fy + 0.06, 2.73)) @ Matrix.Rotation(math.pi, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "X"))
-box("cement", (w + 0.4, 1.1, 0.14), (0, fy + 0.55, 0.07), m)
-q = [m @ Vector(p) for p in ((-w / 2 - 0.2, fy, 0), (w / 2 + 0.2, fy, 0), (w / 2 + 0.2, fy + 1.1, 0), (-w / 2 - 0.2, fy + 1.1, 0))]
-walk.append({"polygon": [[round(p.x, 2), round(-p.y, 2)] for p in q], "y": 0.14})
-solids.append(solid(c.x, c.y, w, d, h, yaw_of(front[1] - front[0])))
-q = m @ Vector((0, fy + 0.4, h - 0.2))
-lamps.append([round(q.x, 2), round(q.z, 2), round(-q.y, 2)])
+# ---------------------------------------------------------------- 8. juice corner and tuck shop
+SH = D["shops"]
+
+
+def fruit_(mat, at_, r, m):
+    lathe(mat, [(0, -r), (r * 0.75, -r * 0.66), (r, 0), (r * 0.75, r * 0.66), (0, r)], 8, m @ Matrix.Translation(at_))
+
+
+for e in SH["list"]:
+    P_ = [Vector(p) for p in AREAS[e["area"]]]
+    m = place(sum(P_, Vector((0, 0))) / 4, yaw_of(P_[1] - P_[0]))  # local +y looks at the customer, whose right hand is at -x
+    w, d, h, up, fl = (P_[1] - P_[0]).length, (P_[2] - P_[1]).length, SH["h"], SH["opening"], SH["floor"]
+    fy, half = d / 2, w / 2 - SH["pier"]
+    cy, iw = fy - SH["counter"], w - 0.36  # front of the counter, width between the side walls
+    rr = random.Random(e["seed"])
+    facing = lambda x, y, z: m @ Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.pi, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "X")
+
+    # Rendered walls, floor with a worn lip, shutter rails and the rolled-up shutter, a thin roof that gives shade.
+    box("cream", (w, 0.18, h), (0, -fy + 0.09, h / 2), m)
+    for s in (-1, 1):
+        box("cream", (0.18, d - 0.2, h), (s * (w / 2 - 0.09), -0.1, h / 2), m)
+        box("cream", (SH["pier"], 0.2, h), (s * (w / 2 - SH["pier"] / 2), fy - 0.1, h / 2), m)
+        box("frame", (0.09, 0.1, up), (s * (half - 0.045), fy - 0.03, up / 2 + 0.02), m)
+    box("cream", (2 * half, 0.2, h - up), (0, fy - 0.1, (h + up) / 2), m)
+    box("frame", (2 * half, 0.2, 0.17), (0, fy - 0.26, up - 0.06), m)
+    box("galv", (2 * half - 0.18, 0.03, 0.12), (0, fy - 0.08, up - 0.05), m)
+    box("clay", (iw, d - 0.3, 0.02), (0, 0, 0.05), m)
+    box("clay", (iw, SH["counter"] - 0.2, fl), (0, (cy + fy - 0.2) / 2, fl / 2), m)
+    box("cement", (2 * half, 0.22, fl), (0, fy - 0.1, fl / 2), m)
+    box("cement", (w, d + 1.0, 0.1), (0, 0.5, h + 0.05), m)
+    for x in (-w / 2 + 0.2, 0, w / 2 - 0.2):
+        box("frame", (0.06, 1.0, 0.06), (x, fy + 0.5, h - 0.03), m)
+    box("lamp", (1.2, 0.09, 0.05), (0, fy - 0.75, h - 0.06), m)
+    q = m @ Vector((0, fy + 0.35, up + 0.15))
+    lamps.append([round(q.x, 2), round(q.z, 2), round(-q.y, 2)])
+    box(e["board"], (w - 0.08, 0.08, 0.62), (0, fy + 0.05, 2.98), m)
+    for z in (2.66, 3.3):
+        box(e["text"], (w - 0.08, 0.09, 0.03), (0, fy + 0.05, z), m)
+    letters(e["text"], e["sign"], 0.44, facing(0, fy + 0.096, 2.83))
+
+    # Counter over the whole width with a dark top; its front carries the list.
+    top = fl + 0.98
+    box(e["board"], (iw, 0.4, top), (0, cy - 0.2, top / 2), m)
+    box("stone_dark", (iw, 0.5, 0.04), (0, cy - 0.22, top + 0.02), m)
+    cols = max(len(r) for r in e["rows"])
+    juice = e["stock"] == "juice"
+    x0, wide = iw / 2 - 0.12, iw - (0.95 if juice else 0.24)  # the list begins at the customer's left
+    for r, row in enumerate(e["rows"]):
+        for c_, word in enumerate(row):
+            x, z = x0 - wide * (c_ + 0.5) / cols, fl + 0.5 - r * 0.15
+            if juice:
+                box("maroon", (wide / cols - 0.05, 0.012, 0.115), (x, cy + 0.004, z), m)
+            letters("white", word, 0.062 if juice else 0.13, facing(x, cy + 0.013, z - (0.022 if juice else 0.05)))
+    shelves = (1.55, 1.95, 2.35)
+    for z in shelves:
+        box("wood" if not juice else "galv", (iw - 0.5, 0.26, 0.03), (0, -fy + 0.33, z), m)
+    T = m @ Matrix.Translation((0, cy - 0.22, top + 0.04))
+    if juice:
+        letters("maroon", e["sign"], 0.22, facing(x0 - wide / 2, cy + 0.006, fl + 0.7))
+        # Drinks painted on the front at the customer's right.
+        box("maroon", (0.72, 0.012, 0.8), (-iw / 2 + 0.44, cy + 0.004, fl + 0.48), m)
+        for i, mat in enumerate(("net_orange", "white", "turf_light", "yellow", "net_orange", "white")):
+            x, z = -iw / 2 + 0.22 + 0.22 * (i % 3), fl + 0.27 + 0.38 * (i // 3)
+            add(mat, [(x + a, cy + 0.012, z + b) for a, b in ((-0.05, -0.12), (0.05, -0.12), (0.075, 0.12), (-0.075, 0.12))], [(3, 2, 1, 0)], m)
+            box("white", (0.012, 0.004, 0.14), (x + 0.02, cy + 0.013, z + 0.17), m)
+        # Fruit in steel baskets, the machine, glasses.
+        for x, fruit in ((-iw / 2 + 0.45, ("net_orange", "yellow")), (-iw / 2 + 0.95, ("net_green", "maroon"))):
+            for t, mat in enumerate(fruit):
+                z, r = 0.05 + t * 0.32, 0.2 - 0.05 * t
+                ring("galv", (x, 0, z), r - 0.012, r, 0, 0.03, 12, T)
+                lathe("galv", [(0, z), (r * 0.8, z + 0.005), (r, z + 0.03)], 12, T @ Matrix.Translation((x, 0, 0)))
+                for i in range(9 - 3 * t):
+                    a = math.tau * i / max(1, 6 - 2 * t)
+                    k = i < 6 - 2 * t
+                    fruit_(mat, (x + math.cos(a) * r * 0.66 * k + rr.uniform(-0.02, 0.02) + (0 if k else 0.05 * math.cos(i * 2.1)), math.sin(a) * r * 0.66 * k + (0 if k else 0.05 * math.sin(i * 2.1)), z + (0.055 if k else 0.12)), 0.046, T)
+            tube("galv", T @ Vector((x, 0, 0)), T @ Vector((x, 0, 0.62)), 0.008, 5)
+        lathe("white", [(0.11, 0), (0.11, 0.2), (0.06, 0.24)], 10, T @ Matrix.Translation((0.7, 0, 0)))
+        lathe("galv", [(0.065, 0.24), (0.09, 0.5), (0.09, 0.53), (0, 0.55)], 10, T @ Matrix.Translation((0.7, 0, 0)))
+        box("galv", (0.3, 0.28, 0.36), (1.25, 0, 0.18), T)
+        fruit_("net_orange", (1.25, 0, 0.42), 0.05, T)
+        for i in range(6):
+            lathe("dome", [(0.028, 0), (0.036, 0.13), (0.03, 0.13)], 7, T @ Matrix.Translation((0.05 + 0.09 * (i % 3), -0.08 + 0.1 * (i // 3), 0)))
+        for z in shelves:
+            x = -iw / 2 + 0.4
+            while x < iw / 2 - 0.4:
+                mat = rr.choice(("stone_dark", "stone_dark", "maroon", "net_green", "net_orange"))
+                lathe(mat, [(0.036, 0), (0.036, 0.16), (0.014, 0.21), (0.014, 0.26), (0, 0.26)], 6, m @ Matrix.Translation((x, -fy + 0.33, z + 0.015)))
+                x += rr.choice((0.1, 0.1, 0.1, 0.34))
+    else:
+        packs = ("maroon", "net_orange", "net_green", "blue", "yellow", "white", "turf_light")
+        for z in shelves:  # biscuits and boxes
+            x = -iw / 2 + 0.3
+            while x < iw / 2 - 1.15:
+                wd, hh = rr.uniform(0.12, 0.26), rr.uniform(0.16, 0.3)
+                box(rr.choice(packs), (wd, 0.18, hh), (x + wd / 2, -fy + 0.34, z + 0.015 + hh / 2), m)
+                x += wd + 0.015
+        for k in range(8):  # strips of chips packets that hang from the top of the opening
+            x, mat = half - 0.35 - k * (2 * half - 0.7) / 7, packs[(k * 3) % 7]
+            if 2 < k < 5:
+                continue  # room to see the keeper
+            for i in range(4):
+                t = m @ Matrix.Translation((x, cy - 0.1, up - 0.18 - 0.2 * i)) @ Matrix.Rotation(rr.uniform(-0.2, 0.2), 4, "Z")
+                lathe(mat, [(0, -0.09), (0.05, -0.085), (0.075, 0), (0.05, 0.085), (0, 0.09)], 6, t @ Matrix.Diagonal((1, 0.4, 1, 1)))
+        for i in range(5):  # jars with sweets, a tray
+            t = T @ Matrix.Translation((iw / 2 - 0.35 - i * 0.24, 0.05, 0))
+            lathe(packs[i], [(0.08, 0.01), (0.08, 0.17), (0, 0.17)], 9, t)
+            lathe("dome", [(0.09, 0), (0.09, 0.03)], 9, t)
+            lathe(packs[(i + 2) % 7], [(0.085, 0.17), (0.085, 0.22), (0, 0.22)], 9, t)
+        box("galv", (0.5, 0.3, 0.04), (-0.9, 0.02, 0.02), T)
+        for i in range(8):
+            box(packs[i % 5], (0.09, 0.12, 0.05), (-1.09 + 0.12 * (i % 4), -0.05 + 0.14 * (i // 4), 0.065), T)
+        # Fridge with cold drinks behind the counter at the customer's right.
+        x = -iw / 2 + 0.42
+        box("blue", (0.7, 0.5, 0.3), (x, -fy + 0.45, 1.95), m)
+        box("white", (0.7, 0.06, 1.8), (x, -fy + 0.23, 0.95), m)
+        for s in (-1, 1):
+            box("blue", (0.04, 0.5, 1.8), (x + s * 0.33, -fy + 0.45, 0.95), m)
+        for z in (0.95, 1.28, 1.6):
+            box("galv", (0.62, 0.4, 0.02), (x, -fy + 0.45, z), m)
+            for i in range(6):
+                lathe(packs[(i // 2 + int(z * 3)) % 4], [(0.035, 0), (0.035, 0.15), (0.015, 0.2), (0.015, 0.24), (0, 0.24)], 6, m @ Matrix.Translation((x - 0.25 + 0.1 * i, -fy + 0.6, z + 0.01)))
+        box("lamp", (0.6, 0.03, 0.03), (x, -fy + 0.68, 1.79), m)
+    # Beside the opening, before the pier at the customer's right: a steel cupboard on legs, or crates.
+    x, y = -w / 2 + 0.3, fy + 0.3
+    if juice:
+        box("galv", (0.56, 0.46, 0.5), (x, y, 0.86), m)
+        box("glass", (0.48, 0.01, 0.4), (x, y + 0.235, 0.87), m)
+        for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            box("frame", (0.03, 0.03, 0.62), (x + a * 0.25, y + b * 0.2, 0.31), m)
+    else:
+        for i, mat in enumerate(("maroon", "blue", "maroon", "net_orange")):
+            box(mat, (0.52, 0.36, 0.25), (x, y, 0.18 + 0.27 * i), m)
+            box("stone_dark", (0.46, 0.3, 0.012), (x, y, 0.309 + 0.27 * i), m)
+    q = m @ Vector((x, y, 0))
+    solids.append(solid(q.x, -q.y, 0.6, 0.5, 1.15, yaw_of(P_[1] - P_[0])))
+
+    # Walls, piers and counter stop people; the floor before the counter is a step up.
+    for x, y, sx, sy, hh in ((0, -fy + 0.09, w, 0.18, h), (-w / 2 + 0.09, 0, 0.18, d, h), (w / 2 - 0.09, 0, 0.18, d, h),
+                             (-w / 2 + SH["pier"] / 2, fy - 0.1, SH["pier"], 0.2, h), (w / 2 - SH["pier"] / 2, fy - 0.1, SH["pier"], 0.2, h), (0, cy - 0.22, iw, 0.5, top)):
+        q = m @ Vector((x, y, 0))
+        solids.append(solid(q.x, -q.y, sx, sy, hh, yaw_of(P_[1] - P_[0])))
+    q = [m @ Vector(p) for p in ((-half, cy, 0), (half, cy, 0), (half, fy, 0), (-half, fy, 0))]
+    walk.append({"polygon": [[round(p.x, 2), round(-p.y, 2)] for p in q], "y": fl})
 
 # ---------------------------------------------------------------- 9. minaret of a mosque outside the wall
 N = D["minaret"]
@@ -755,6 +891,37 @@ for g in P["groups"]:
 for e in P["swaps"]["list"]:
     p = W(e["uv"])
     plants[first[e["group"]] + e["nth"]] = {"kind": e["kind"], "x": round(p.x, 2), "z": round(p.y, 2), "s": e["s"], "r": e["r"], "y": e["y"]}
+# Corner with pots in rows, like a nursery. It has random numbers of its own and stands last in the list, for the same reason.
+NU = D["nursery"]
+nr, (ph, pr_) = random.Random(NU["seed"]), (NU["pot"]["h"], NU["pot"]["r"])
+for row in NU["rows"]:
+    a, b = Vector(row["from"]), Vector(row["to"])
+    n = round((b - a).length / NU["step"])
+    halves = {}
+    for i in range(n + 1):
+        q = a.lerp(b, i / n)
+        if NU["gap"][0] < q.x < NU["gap"][1]:
+            continue
+        halves.setdefault(q.x > NU["gap"][1], []).append(q)
+        kind = row["kinds"][i % len(row["kinds"])]
+        p, own = W(q) + UX * nr.uniform(-0.05, 0.05) + VX * nr.uniform(-0.07, 0.07), kind == "pot"  # that kind brings its own pot
+        k = nr.uniform(0.92, 1.12)
+        plants.append({"kind": kind, "x": round(p.x, 2), "z": round(p.y, 2), "y": round(NU["y"] + (0 if own else ph * k - 0.03), 2),
+                       "s": round(NU["scale"][kind] * nr.uniform(0.92, 1.1), 2), "r": round(nr.uniform(0, 6.28), 2)})
+        if not own:
+            m = place(p, nr.uniform(0, 1), NU["y"])
+            lathe("terracotta", [(pr_ * 0.62 * k, 0), (pr_ * 0.95 * k, ph * 0.8 * k), (pr_ * 1.1 * k, ph * 0.8 * k), (pr_ * 1.1 * k, ph * k), (pr_ * 0.92 * k, ph * k)], 10, m)
+            lathe("soil", [(pr_ * 0.95 * k, ph * 0.93 * k), (0, ph * 0.93 * k)], 10, m)
+    for part_ in halves.values():
+        wall_solid(W(part_[0]) - UX * 0.25, W(part_[-1]) + UX * 0.25, 0.5, 0.8, NU["y"])
+for e in NU["trees"]:
+    p = W(e["uv"])
+    plants.append({"kind": e["kind"], "x": round(p.x, 2), "z": round(p.y, 2), "s": e["s"], "r": round(nr.uniform(0, 6.28), 2)})
+    trunks.append(p)
+    e_ = [p + UX * a * 0.62 + VX * b * 0.62 for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    flat("soil", e_, 0.075)
+    for a, b in zip(e_, e_[1:] + e_[:1]):
+        bar("cement", a, b, 0.1, 0, 0.1)
 for e in P["hedges"]:
     a, b = Vector(e["a"]), Vector(e["b"])
     n = int((b - a).length / 0.95)

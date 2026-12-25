@@ -49,12 +49,15 @@ interface Building {
   features?: string[];        // "marble_dome", "brick_facade"
   entries: Entry[];
   floors: Floor[];
+  links?: Link[];             // indoor passages to other blocks
   floorsConfidence?: Confidence; // confidence in the floor count itself (M3)
   roomCodePrefix?: string;    // e.g. "F", "CE", "E&M", "CS"
   confidence: Confidence;
 }
 
 interface Entry { id: string; position: Vec2 | null; floor: string; kind: "main" | "side" | "stair" | "ramp"; label?: string; confidence?: Confidence; notes?: string }
+
+interface Link { id: string; floor: string; to: string; toFloor: string; signs: [string, string]; bend?: { width: number; gap: number; windows?: string }; confidence: Confidence; notes?: string }  // corridor of this block's `floor` to the corridor of `to`; signs: over the way here, over the way there. The place follows from both layouts; at most 0.32 m between the floors. `bend`: turns at the end of the corridor, runs `gap` m beside the outside wall and enters the wall of the other block across the way; `windows` is a style from data/details/interiors.json
 
 interface Floor {
   id: string;                // "B2","B1","G","1","2","3"
@@ -77,6 +80,11 @@ interface Space {
   share?: number;            // length along the corridor against its neighbours, default 1
   polygon?: Vec2[];          // when known
   capacity?: number;
+  half?: "low" | "high";     // only the part of the building before or after the hall
+  depth?: number;            // rooms at the end of an open hall: how deep they are
+  openFront?: true;          // open bay on the corridor, without wall and door
+  seating?: "benches" | "wooden_chairs";  // halls: instead of theatre seats, at most `capacity`
+  plate?: string;            // words on the door plate instead of the code
   notes?: string;
   confidence: Confidence;
 }

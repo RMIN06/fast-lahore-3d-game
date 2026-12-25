@@ -102,3 +102,69 @@ export function packShelves(
   }
   return { places, height: y + row };
 }
+
+/** A crown is kept in this many orders for an eye around it, and in one more for an eye below it. */
+export const SIDES = 6;
+
+/** Which of these orders suits an eye at `x, z` from the trunk, in the model's own axes. */
+export const orderFor = (x: number, z: number, radius: number): number =>
+  Math.hypot(x, z) < radius * 0.6
+    ? SIDES
+    : (Math.round((Math.atan2(x, z) / (2 * Math.PI)) * SIDES) + SIDES) % SIDES;
+
+const SHELVES = 256,
+  /** Corners of two triangles. */
+  LEAF = 6,
+  /** How much deeper than wide the way of the eye looks up into a crown. */
+  TILT = 0.35,
+  EYE = 1.6;
+
+/**
+ * Writes the first `count` corners of `index` into `out` once for each order, nearest leaf
+ * first: leaves in front then hide those behind them before their light is worked out.
+ * Two triangles stay together: they are one leaf and share corners.
+ */
+export function sortForSides(
+  index: ArrayLike<number>,
+  position: ArrayLike<number>,
+  count: number,
+  out: Uint16Array | Uint32Array,
+): void {
+  const n = Math.floor(count / LEAF),
+    depth = new Float32Array(n),
+    shelf = new Uint32Array(SHELVES + 1);
+  for (let side = 0; side <= SIDES; side++) {
+    const angle = (side / SIDES) * 2 * Math.PI,
+      sin = Math.sin(angle),
+      cos = Math.cos(angle);
+    let low = Infinity,
+      high = -Infinity;
+    for (let t = 0; t < n; t++) {
+      let x = 0,
+        y = 0,
+        z = 0;
+      for (let k = 0; k < LEAF; k++) {
+        const v = index[t * LEAF + k]! * 3;
+        x += position[v]! / LEAF;
+        y += position[v + 1]! / LEAF;
+        z += position[v + 2]! / LEAF;
+      }
+      depth[t] =
+        side === SIDES
+          ? Math.hypot(x, y - EYE, z)
+          : TILT * y - x * sin - z * cos;
+      // Read back: the list holds shorter numbers.
+      low = Math.min(low, depth[t]!);
+      high = Math.max(high, depth[t]!);
+    }
+    const scale = (SHELVES - 1) / Math.max(1e-6, high - low),
+      on = (t: number) => Math.floor((depth[t]! - low) * scale);
+    shelf.fill(0);
+    for (let t = 0; t < n; t++) shelf[on(t) + 1]!++;
+    for (let i = 1; i <= SHELVES; i++) shelf[i]! += shelf[i - 1]!;
+    for (let t = 0; t < n; t++) {
+      const to = (side * n + shelf[on(t)]!++) * LEAF;
+      for (let k = 0; k < LEAF; k++) out[to + k] = index[t * LEAF + k]!;
+    }
+  }
+}

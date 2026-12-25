@@ -13,9 +13,12 @@ import {
   lodOf,
   MID,
   NEAR,
+  orderFor,
   packShelves,
   reach,
   seeded,
+  SIDES,
+  sortForSides,
   wedge,
 } from './plants-lod';
 
@@ -60,6 +63,46 @@ describe('view wedge', () => {
   });
   it('sees everything when looking straight down', () => {
     expect(wedge(55, 1.7, -0.9)).toBe(Math.PI);
+  });
+});
+
+describe('orders of a crown', () => {
+  const g = (() => {
+      const m = new Mesher(3);
+      SPECIES.shade.build(m, 0, 0);
+      return m.build();
+    })(),
+    index = g.index!.array,
+    p = g.getAttribute('position').array,
+    count = index.length,
+    out = new Uint32Array(count * (SIDES + 1));
+  sortForSides(index, p, count, out);
+  it('keeps every triangle once in every order', () => {
+    const names = (a: ArrayLike<number>, from: number) =>
+      Array.from({ length: count / 3 }, (_, t) =>
+        [0, 1, 2].map((k) => a[from + t * 3 + k]).join(),
+      ).sort();
+    const all = names(index, 0);
+    for (let side = 0; side <= SIDES; side++)
+      expect(names(out, side * count)).toEqual(all);
+  });
+  it('starts on the side of the eye', () => {
+    for (let side = 0; side < SIDES; side++) {
+      const a = (side / SIDES) * 2 * Math.PI,
+        x = Math.sin(a) * 20,
+        z = Math.cos(a) * 20;
+      expect(orderFor(x, z, 5)).toBe(side);
+      const mean = (from: number) => {
+        let sum = 0;
+        for (let i = 0; i < count / 4; i++) {
+          const v = out[side * count + from + i]! * 3;
+          sum += Math.hypot(p[v]! - x, p[v + 1]! - 1.6, p[v + 2]! - z);
+        }
+        return sum / (count / 4);
+      };
+      expect(mean(0)).toBeLessThan(mean((count * 3) / 4) - 2);
+    }
+    expect(orderFor(1, 1, 5)).toBe(SIDES);
   });
 });
 

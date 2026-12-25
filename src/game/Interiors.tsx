@@ -22,6 +22,7 @@ import {
 } from '../world/interior-meshes';
 import { floorAt, insideInterior, roomAt } from '../systems/interior';
 import type { InteriorLayout } from '../systems/interior';
+import { onTerrace } from '../systems/terrace';
 import { roomLevels, seenFromOutside } from '../realism/rooms-light';
 import type { Levels } from '../realism/rooms-light';
 import { roomUniforms, setRoomLevels } from '../realism/rooms-materials';
@@ -30,8 +31,12 @@ import {
   halls,
   seesHall,
   setHallSeen,
+  setThrough,
 } from '../realism/rooms-doors';
+import { linkViews, roomGates, seesFar } from '../realism/rooms-links';
 import { BlockView } from '../realism/rooms-view';
+import { outlooksOf } from '../realism/outlook';
+import { leaveOutUnseen, outsideShows } from '../realism/unseen';
 import { setRoom } from '../realism/plants-material';
 import { leafCut } from '../realism/leaves-out';
 import { pretend, skyMinutes } from '../state/pretend';
@@ -54,6 +59,8 @@ const RoomCamera = import.meta.env.DEV
 
 const LOAD_DISTANCE = 40;
 const UNLOAD_DISTANCE = 70;
+/** The floor behind a passage is built when the player comes this close to it (m). */
+const LINK_DISTANCE = 16;
 const CONFIDENCE: Record<Confidence, string> = {
   measured: '#7fd6ab',
   traced: '#82bbec',
@@ -192,6 +199,15 @@ function openDoors(scene: Object3D, loaded: readonly string[]): void {
     });
 }
 
+/** The same for the doors to the terraces: open for somebody on one of them or inside. */
+function openUpstairs(scene: Object3D, building: string): void {
+  for (const id of INTERIOR_BLOCKS)
+    scene.getObjectByName(`part:block-${id}`)?.traverse((o) => {
+      if (o instanceof Mesh && (o.material as Material).name === 'doorway_up')
+        o.visible = id !== building;
+    });
+}
+
 /** Soft shadows on the floor under the player and the nearest people. */
 function placeFeet(x: number, y: number, z: number): void {
   const feet = roomUniforms.uFeet.value;
@@ -218,12 +234,17 @@ export function Interiors() {
   const { campus } = loadedCampus;
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
   const worldReady = useSceneStore((s) => s.worldReady);
   const joined = useSceneStore((s) => s.joined);
   const layouts = useMemo(() => interiorLayouts(campus), [campus]);
   const active = useWorldStore((s) => s.activeInteriors);
   const confidence = useDebugStore((s) => s.confidenceColors);
-  const root = useMemo(() => new Group(), []);
+  const root = useMemo(() => {
+    const g = new Group();
+    g.name = 'interiors'; // looked up by src/realism/unseen.ts
+    return g;
+  }, []);
   const views = useMemo(() => new Map<string, BlockView>(), []);
   const doorways = useMemo(() => makeDoorways(layouts), [layouts]);
   const fill = useRef<HemisphereLight>(null);
@@ -232,6 +253,14 @@ export function Interiors() {
       doors: new Map(layouts.map((l) => [l.buildingId, hallDoors(l)])),
       view: new Frustum(),
       lens: new Matrix4(),
+      // Passages, the rooms' doorways and the "block:floor" each one shows.
+      links: linkViews(layouts).map((link) => ({
+        link,
+        gates: roomGates(
+          layouts.find((l) => l.buildingId === link.buildingId)!,
+        ),
+        shows: [`${link.far.buildingId}:${link.far.floorId}`],
+      })),
     }),
     [layouts],
   );
@@ -241,9 +270,14 @@ export function Interiors() {
     levels: undefined as Levels | undefined,
     seen: 1,
     cut: '',
+    upstairs: '',
   });
 
   useEffect(() => () => doorways.dispose(), [doorways]);
+  useEffect(
+    () => leaveOutUnseen(gl, scene, camera, outlooksOf(layouts)),
+    [gl, scene, camera, layouts],
+  );
   // Blocks close to the player are in memory, others are freed.
   useEffect(() => {
     const keep = new Set(confidence ? [] : active);
@@ -278,7 +312,10 @@ export function Interiors() {
   useEffect(() => {
     if (!worldReady) return;
     const loaded = confidence ? [] : active;
-    const frame = requestAnimationFrame(() => openDoors(scene, loaded));
+    const frame = requestAnimationFrame(() => {
+      openDoors(scene, loaded);
+      openUpstairs(scene, state.current.upstairs);
+    });
     return () => cancelAnimationFrame(frame);
   }, [worldReady, joined, active, confidence, scene]);
 
@@ -303,33 +340,80 @@ export function Interiors() {
       toDoor = Infinity,
       // The block whose rooms are seen; of several, the one with the nearest door.
       open: InteriorLayout | undefined,
-      openAt = Infinity;
+      openAt = Infinity,
+      upstairs = '';
     sight.view.setFromProjectionMatrix(
       sight.lens.multiplyMatrices(
         camera.projectionMatrix,
         camera.matrixWorldInverse,
       ),
     );
+    const isIn = (l: InteriorLayout) =>
+      insideInterior(l, [eye.x, eye.z]) &&
+      eye.y > l.floors[0]!.base &&
+      eye.y < l.floors.at(-1)!.top + 4;
+    // The block next door, seen through a passage.
+    let next: (typeof sight.links)[number] | undefined,
+      whole = false,
+      throughTo: string | undefined;
+    for (const link of sight.links) {
+      const { buildingId, far, ball } = link.link,
+        l = views.get(buildingId)?.layout;
+      if (!l || !views.has(far.buildingId) || !isIn(l)) continue;
+      const away = Math.hypot(eye.x - ball.center.x, eye.z - ball.center.z);
+      if (away < LINK_DISTANCE && Math.abs(eye.y - ball.center.y) < 2)
+        views.get(far.buildingId)!.prepare(far.floorId);
+      const much = seesFar(link.link, l, link.gates, eye);
+      if (!much || (next && whole)) continue;
+      throughTo = far.buildingId;
+      if (away > 2 && !sight.view.intersectsSphere(ball)) continue;
+      next = link;
+      whole = much > 1;
+    }
+    setThrough(whole ? next?.shows : undefined);
+    if (useWorldStore.getState().throughTo !== throughTo)
+      useWorldStore.setState({ throughTo });
     for (const view of views.values()) {
       const l = view.layout;
-      const inside =
-        insideInterior(l, [eye.x, eye.z]) &&
-        eye.y > l.floors[0]!.base &&
-        eye.y < l.floors.at(-1)!.top + 4;
+      const inside = isIn(l);
       indoors ||= inside;
       let near = inside ? -1 : Infinity;
       for (const { position: p } of l.doors)
         near = Math.min(near, Math.hypot(eye.x - p[0], eye.z - p[1]));
+      // The camera may hang a little outside the rail.
+      const terrace = inside
+        ? undefined
+        : l.terraces.find((t) => onTerrace(t, eye.x, eye.y, eye.z, 3));
+      if (terrace) {
+        const { position: p } = terrace;
+        near = Math.min(near, Math.hypot(eye.x - p[0], eye.z - p[1]));
+      }
+      if (inside || terrace) upstairs = l.buildingId;
       if (!inside) toDoor = Math.min(toDoor, near);
-      view.update(eye, inside);
+      const through =
+        next?.link.far.buildingId === l.buildingId
+          ? { floorId: next.link.far.floorId, whole }
+          : undefined;
+      view.update(eye, inside || Boolean(terrace), through);
       const seen =
-        inside || seesHall(sight.doors.get(l.buildingId)!, eye, sight.view);
-      view.group.visible = seen;
-      setHallSeen(l.buildingId, seen);
+        inside ||
+        Boolean(terrace) ||
+        (outsideShows.now &&
+          seesHall(sight.doors.get(l.buildingId)!, eye, sight.view));
+      view.group.visible = seen || Boolean(through);
+      setHallSeen(
+        l.buildingId,
+        seen,
+        terrace && `${l.buildingId}:${terrace.floorId}`,
+      );
       if (seen && near < openAt) {
         open = l;
         openAt = near;
       }
+    }
+    if (upstairs !== s.upstairs) {
+      s.upstairs = upstairs;
+      openUpstairs(scene, upstairs);
     }
     const cut = open ? `${open.buildingId} ${openAt < 0}` : '';
     if (cut !== s.cut) {
@@ -361,6 +445,9 @@ export function Interiors() {
       const distance = Math.min(
         ...layout.doors.map((d) =>
           Math.hypot(x - d.position[0], z - d.position[1]),
+        ),
+        ...layout.links.map((d) =>
+          Math.hypot(x - d.position[0], z - d.position[2]),
         ),
       );
       if (inside || distance < LOAD_DISTANCE) current.add(layout.buildingId);

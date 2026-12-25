@@ -1,3 +1,4 @@
+import keepers from '../../data/details/keepers.json';
 import { personFor } from './character-mesh';
 import type { Look, SharedCharacter } from './character-mesh';
 import type { Body } from '../systems/character';
@@ -19,6 +20,12 @@ const UNIFORMS: Partial<Record<Archetype, readonly string[]>> = {
   faculty: ['#4a4f57', '#6d5c46', '#3d4a5a', '#5a4650'],
   shopkeeper: ['#8a6d4b', '#5f6b4a'],
 };
+
+/** The men who keep a shop have a look of their own (data/details/keepers.json). */
+const KEEPERS: Record<
+  string,
+  { person: string; cloth: string; skin: number } | undefined
+> = keepers.keepers;
 
 /** Which people can have a role; students are any of the nine. */
 const CAST: Record<Body, Partial<Record<Archetype, readonly PersonId[]>>> = {
@@ -58,18 +65,21 @@ export function npcLook(npc: NpcDay): { body: Body; look: Look; key: string } {
   const r = rng(hash(`look:${npc.id}`));
   const pick = <T>(list: readonly T[]) => list[Math.floor(r() * list.length)]!;
   const { body } = npc;
-  const skinTone = pick(SKIN_TONES);
+  const keeper = body === 'male' ? KEEPERS[npc.id] : undefined;
+  const skinTone = SKIN_TONES[keeper?.skin ?? -1] ?? pick(SKIN_TONES);
   const prays =
     (npc.archetype === 'student' || body === 'female') &&
     npc.activities.some((a) => a.kind === 'prayer');
   const cast =
+    (keeper && [keeper.person as PersonId]) ??
     (prays ? WORSHIPPERS[body] : CAST[body][npc.archetype]) ??
     (body === 'female' ? STAFF_WOMEN : CAST.male.student!);
   const built = cast.filter(isBuilt);
   const person = built.length
     ? pick(built)
     : personFor(body, { skinTone, hair: pick(HAIR_STYLES), outfitColor: '' });
-  const outfitColor = pick(UNIFORMS[npc.archetype] ?? personInfo(person).tint);
+  const outfitColor =
+    keeper?.cloth ?? pick(UNIFORMS[npc.archetype] ?? personInfo(person).tint);
   const hair =
     HAIR_STYLES.find(
       (h) => personFor(body, { skinTone, hair: h, outfitColor }) === person,

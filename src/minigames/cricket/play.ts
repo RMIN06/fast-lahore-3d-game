@@ -1,0 +1,895 @@
+import { BALLS, Flight, solveLaunch, STEP } from '../sports/flight';
+import type { BallSpec } from '../sports/flight';
+import type { Vec3 } from '../types';
+import { stroke, TOO_SOON } from './batting';
+import type { How, Stroke } from './batting';
+import { Bowled, forecast, WICKET } from './bowling';
+import type { Delivery, Forecast, Pitch } from './bowling';
+import type { BallResult } from './match';
+
+// One ball from the hand until it is dead: flight, bat, fielders, throws and
+// the two who run. Fixed steps, no luck and no pictures: the same clicks give
+// the same ball at every frame rate, so a slow laptop, a replay and the robot
+// all see the same thing. x along the pitch, z across, see bowling.ts.
+
+export interface Ground extends Pitch {
+  /** The boundary, corner points in order. */
+  edge: readonly (readonly [number, number])[];
+}
+/** Seconds in hand from which the partner says yes: time to hear it, too. */
+export const SURE = 0.4;
+/** Fences nearer to the bat than this give only one run (m). */
+export const NEAR = 38;
+
+/** The outfield is dry and short: a hard shot along the ground runs on. */
+export const GRASS: BallSpec = {
+  ...BALLS.cricket,
+  bounce: 0.3,
+  grip: 0.34,
+  roll: 6.2,
+};
+
+export type Job = 'wait' | 'chase' | 'catch' | 'back' | 'stumps' | 'hold';
+export interface Fielder {
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
+  readonly home: readonly [number, number];
+  job: Job;
+  /** Where he runs to. */
+  tx: number;
+  tz: number;
+}
+export interface Runner {
+  x: number;
+  v: number;
+  /** End he goes to or stands at: 1 is the striker's end, −1 the bowler's. */
+  end: 1 | -1;
+  legs: number;
+}
+export interface Skill {
+  /** Speed of the fielders (m/s). */
+  speed: number;
+  /** Fastest ball a diving hand can hold (m/s). */
+  hands: number;
+  /** Speed of the throw (m/s). */
+  arm: number;
+}
+export const FIELDING: Record<'easy' | 'normal' | 'hard', Skill> = {
+  easy: { speed: 5.4, hands: 13, arm: 15.5 },
+  normal: { speed: 5.9, hands: 18, arm: 17 },
+  hard: { speed: 6.8, hands: 24, arm: 21.5 },
+};
+
+export interface Setup {
+  ground: Ground;
+  delivery: Delivery;
+  /** Fielders without the keeper and the bowler, who come last in `men`. */
+  field: readonly (readonly [number, number])[];
+  /** Running speed of the striker and the partner (m/s). */
+  legs: readonly [number, number];
+  power?: number;
+  skill?: Skill;
+  /** The keeper stands this far behind the stumps. */
+  back?: number;
+}
+
+export type Event =
+  | { type: 'land'; speed: number }
+  | { type: 'swing'; stroke: Stroke; in: number }
+  | { type: 'hit'; stroke: Stroke }
+  | { type: 'pads' }
+  | { type: 'stumps'; end: 1 | -1; line: number }
+  | { type: 'bounce'; speed: number }
+  | { type: 'spill'; man: number }
+  | { type: 'pick'; man: number; air: boolean }
+  | { type: 'throw'; man: number; end: 1 | -1 }
+  | { type: 'take'; man: number }
+  | { type: 'fence' }
+  | { type: 'rope'; runs: 4 | 6 }
+  | { type: 'run' }
+  | { type: 'back' }
+  | { type: 'dead' };
+
+type Input =
+  | { at: number; do: 'swing'; aim: number; how: How }
+  | { at: number; do: 'run' | 'back' };
+
+export interface Done extends BallResult {
+  /** What happened, in words for the big line. */
+  word: string;
+  stroke?: Stroke | undefined;
+}
+
+const PLAN = 12;
+const GAP = PLAN * STEP;
+const MOST = 200;
+/** Seconds the bat needs when the click comes with the ball. */
+const BAT = 0.028;
+/** The bat may be this far short of the crease (m). */
+const REACH = 0.95;
+/** A picked up ball leaves the hand after this (s); breaking the wicket. */
+const HOLD = 0.5,
+  BREAK = 0.12;
+/** From a full run he has to stop and turn first (s for each m/s). */
+const TURN = 0.075;
+
+/** How far to the side a man stops a ball along the ground (m). */
+const stopsAt = (v: number) =>
+  0.75 - 0.4 * Math.min(1, Math.max(0, v - 9) / 13);
+
+const speed: Vec3 = [0, 0, 0],
+  goal: Vec3 = [0, 0, 0];
+const probe = new Flight(GRASS);
+
+export class Play {
+  readonly ball = new Flight(BALLS.cricket);
+  readonly bowled: Bowled;
+  readonly plan: Forecast;
+  readonly men: Fielder[] = [];
+  readonly keeper: number;
+  readonly bowler: number;
+  readonly runners: [Runner, Runner];
+  readonly skill: Skill;
+  /** Whole steps since the hand let go. */
+  steps = 0;
+  phase: 'flight' | 'live' | 'dead' = 'flight';
+  done: Done | undefined;
+  stroke: Stroke | undefined;
+  /** Every input, for the replay. */
+  readonly inputs: Input[] = [];
+  /** Hears what happens, in order. */
+  on: ((e: Event) => void) | undefined;
+  /** Who holds the ball. */
+  holder = -1;
+  chaser = -1;
+  /** When the chaser gets the ball, or the throw arrives. */
+  due = Infinity;
+  /** Runs the two want to have run at the end. */
+  wanted = 0;
+  bounces = 0;
+  /** When bat and ball meet. */
+  hitAt = Infinity;
+  private next = 0;
+  /** The chaser goes for a catch; he has to dive for it. */
+  catching = false;
+  diving = false;
+  /** End a throw is on its way to. */
+  flying: 1 | -1 | 0 = 0;
+  private stop = Infinity;
+  /** The ball is past the bat. */
+  passed = false;
+  private readonly way = new Float32Array(MOST * 3);
+  private wayFrom = 0;
+  private firstBounce = 0;
+  private wayEnd = 0;
+  private readonly inside: { x: number; z: number; d: number }[];
+
+  constructor(readonly setup: Setup) {
+    const { ground, delivery, field } = setup;
+    this.skill = setup.skill ?? FIELDING.normal;
+    this.plan = forecast(ground, delivery);
+    this.bowled = new Bowled(this.ball, ground, delivery).start();
+    const man = (x: number, z: number): Fielder => ({
+      x,
+      z,
+      vx: 0,
+      vz: 0,
+      home: [x, z],
+      job: 'wait',
+      tx: x,
+      tz: z,
+    });
+    for (const [x, z] of field) this.men.push(man(x, z));
+    this.keeper =
+      this.men.push(man(ground.half + (setup.back ?? 2.6), -0.3)) - 1;
+    this.bowler = this.men.push(man(2.4 - ground.half, -1.1)) - 1;
+    const c = ground.crease;
+    this.runners = [
+      { x: c, v: 0, end: 1, legs: 0 },
+      { x: -c, v: 0, end: -1, legs: 0 },
+    ];
+    // Inward normals of the boundary.
+    const { edge } = ground;
+    let area = 0;
+    edge.forEach((p, i) => {
+      const q = edge[(i + 1) % edge.length]!;
+      area += p[0] * q[1] - q[0] * p[1];
+    });
+    const s = Math.sign(area);
+    this.inside = edge.map((p, i) => {
+      const q = edge[(i + 1) % edge.length]!;
+      const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      const x = (-(q[1] - p[1]) / l) * s,
+        z = ((q[0] - p[0]) / l) * s;
+      return { x, z, d: p[0] * x + p[1] * z };
+    });
+  }
+
+  get t() {
+    return this.steps * STEP;
+  }
+  /** Both have finished what they wanted. */
+  get running() {
+    return this.legs < this.wanted;
+  }
+  /** Somebody is not at home. */
+  get away() {
+    return this.running || this.home;
+  }
+  /** Runs that both have completed. */
+  get legs() {
+    return Math.min(this.runners[0].legs, this.runners[1].legs);
+  }
+
+  // ------------------------------------------------------------------- inputs
+
+  swing(at: number, aim: number, how: How) {
+    this.input({ at, do: 'swing', aim, how });
+  }
+  call(at: number, what: 'run' | 'back') {
+    this.input({ at, do: what });
+  }
+  private input(i: Input) {
+    if (this.phase === 'dead') return;
+    // Later ones wait behind earlier ones, whatever order they came in.
+    let k = this.inputs.length;
+    while (k > this.next && this.inputs[k - 1]!.at > i.at) k -= 1;
+    this.inputs.splice(k, 0, i);
+  }
+  private act(i: Input) {
+    if (i.do !== 'swing') {
+      if (this.phase === 'live') this.order(i.do);
+      else if (i.do === 'run' && this.hitAt < Infinity) this.wanted = 1;
+      return;
+    }
+    const error = i.at - this.plan.bat;
+    if (this.phase !== 'flight' || this.stroke || this.passed) return;
+    if (error < -TOO_SOON) return;
+    const { plan } = this;
+    const s = stroke(
+      error,
+      i.aim,
+      i.how,
+      {
+        length: plan.length,
+        line: plan.line,
+      },
+      this.setup.power,
+    );
+    this.stroke = s;
+    if (s.grade !== 'miss')
+      // Late ones are met further back, but still before the stumps.
+      this.hitAt = Math.min(
+        Math.max(plan.bat, i.at + BAT),
+        plan.stumps - 3 * STEP,
+      );
+    this.on?.({
+      type: 'swing',
+      stroke: s,
+      in: Math.max(0.03, Math.min(this.hitAt, plan.bat + BAT) - this.t),
+    });
+  }
+
+  // -------------------------------------------------------------------- steps
+
+  /** Plays on until `t` seconds after the hand let go. */
+  until(t: number) {
+    const n = Math.floor(t / STEP + 1e-6);
+    while (this.steps < n) this.step();
+  }
+
+  step() {
+    const { ball } = this;
+    const end = this.t + STEP;
+    while (
+      this.next < this.inputs.length &&
+      this.inputs[this.next]!.at < end - 1e-7
+    )
+      this.act(this.inputs[this.next++]!);
+    this.steps += 1;
+    if (this.phase === 'flight') this.fly();
+    else if (this.holder < 0) this.roll();
+    if (this.phase !== 'dead') this.think();
+    for (let k = 0; k < this.men.length; k += 1) this.move(k);
+    if (this.phase === 'live') {
+      this.runs();
+      if (this.t >= this.stop) this.end();
+    } else if (this.phase === 'dead') this.settle();
+    if (this.holder >= 0) {
+      const m = this.men[this.holder]!;
+      ball.place(m.x, 1.1, m.z);
+    }
+  }
+
+  // ------------------------------------------------------- from hand to bat
+
+  private fly() {
+    const { ball, bowled, plan, setup } = this;
+    const { half, crease } = setup.ground;
+    const landed = bowled.bounced;
+    const before = ball.x;
+    const down = -ball.vy;
+    bowled.step();
+    if (bowled.bounced && !landed) this.on?.({ type: 'land', speed: down });
+    if (this.t >= this.hitAt) {
+      this.hit();
+      return;
+    }
+    if (this.passed) {
+      const k = this.men[this.keeper]!;
+      if (ball.x >= k.x - 0.45 || (ball.rolling && ball.speed < 0.6)) {
+        this.holder = this.keeper;
+        this.on?.({ type: 'take', man: this.keeper });
+        this.finish(this.missed());
+      }
+      return;
+    }
+    // The pads stand in the way of what comes on the leg side.
+    const pads = crease + 0.62;
+    if (
+      before < pads &&
+      ball.x >= pads &&
+      this.hitAt === Infinity &&
+      ball.z > 0 &&
+      ball.z < 0.46 &&
+      ball.y < 0.62
+    ) {
+      this.passed = true;
+      this.on?.({ type: 'pads' });
+      ball.spec = GRASS;
+      ball.launch(-1.6, 0.6, ball.vz * 0.3 + 1.1);
+      const pitched = plan.land?.z ?? 0;
+      if (plan.hits && pitched < WICKET.half)
+        this.finish({ runs: 0, out: 'lbw', word: 'LBW! Leg before wicket' });
+      else this.finish({ runs: 0, word: 'Off the pads' });
+      return;
+    }
+    if (ball.x < half) return;
+    this.passed = true;
+    if (Math.abs(ball.z) < WICKET.half && ball.y < WICKET.high) {
+      this.on?.({ type: 'stumps', end: 1, line: ball.z });
+      ball.spec = GRASS;
+      ball.launch(ball.vx * 0.36, 1.4, ball.vz * 0.36);
+      this.finish({ runs: 0, out: 'bowled', word: 'BOWLED!' });
+    }
+  }
+
+  private missed(): Done {
+    const { plan, stroke: s } = this;
+    if (!s && (plan.line < -0.95 || plan.line > 0.62))
+      return { runs: 0, extra: 'wide', word: 'Wide ball' };
+    return {
+      runs: 0,
+      word: !s ? 'Left alone' : 'Swing and a miss',
+    };
+  }
+
+  // -------------------------------------------------------------------- shot
+
+  private hit() {
+    const { ball, setup } = this;
+    const s = this.stroke!;
+    this.hitAt = Infinity;
+    this.phase = 'live';
+    const flat = s.speed * Math.cos(s.up);
+    const dx = -Math.cos(s.angle),
+      dz = -Math.sin(s.angle);
+    ball.spec = GRASS;
+    ball.rolling = false;
+    ball.y = Math.max(ball.y, 0.12);
+    ball.launch(
+      dx * flat,
+      s.speed * Math.sin(s.up),
+      dz * flat,
+      dz * 30,
+      0,
+      -dx * 30,
+    );
+    this.runners[0].x = Math.min(setup.ground.crease, this.runners[0].x);
+    // The partner has come out a little.
+    this.runners[1].x += 0.9;
+    this.on?.({ type: 'hit', stroke: s });
+    this.send(true);
+  }
+
+  private roll() {
+    const { ball } = this;
+    const down = -ball.vy;
+    const flew = !ball.rolling;
+    ball.step(STEP);
+    if (flew && ball.y <= ball.spec.radius + 1e-4 && down > 0) {
+      this.bounces += 1;
+      this.on?.({ type: 'bounce', speed: down });
+    }
+    const side = this.leaves(ball);
+    if (side) {
+      this.meetFence(ball, side);
+      if (this.phase !== 'live' || this.flying) return;
+      const { crease } = this.setup.ground;
+      if (Math.hypot(ball.x - crease, ball.z) < NEAR) {
+        this.on?.({ type: 'fence' });
+        this.finish({
+          runs: Math.max(1, this.legs),
+          word: 'Into the fence: one run',
+        });
+      } else {
+        const runs = this.bounces ? 4 : 6;
+        this.on?.({ type: 'rope', runs });
+        this.finish({
+          runs,
+          boundary: runs,
+          word: runs === 6 ? 'SIX!' : 'FOUR!',
+        });
+      }
+    }
+  }
+  /** The side of the ground the ball has just gone over. */
+  private leaves(f: Flight) {
+    for (const n of this.inside)
+      if (f.x * n.x + f.z * n.z - n.d < 0 && f.vx * n.x + f.vz * n.z < 0)
+        return n;
+    return undefined;
+  }
+  private meetFence(f: Flight, n: { x: number; z: number; d: number }) {
+    // The near fence is high; at the long side only the rope lies there.
+    const near = Math.hypot(f.x - this.setup.ground.crease, f.z) < NEAR;
+    if (!near || f.y > 3) return;
+    const out = n.d - (f.x * n.x + f.z * n.z);
+    f.x += n.x * out;
+    f.z += n.z * out;
+    const rolls = f.rolling;
+    f.collide(n.x, 0, n.z, 0.25, 0.25);
+    f.rolling = rolls;
+  }
+
+  // ---------------------------------------------------------------- fielders
+
+  /** Looks ahead along the ball. */
+  private look() {
+    const { way } = this;
+    probe.spec = this.ball.spec;
+    probe.copy(this.ball);
+    this.wayFrom = this.t;
+    this.firstBounce = this.bounces ? 0 : MOST;
+    this.wayEnd = MOST;
+    for (let i = 0; i < MOST; i += 1) {
+      way[i * 3] = probe.x;
+      way[i * 3 + 1] = probe.y;
+      way[i * 3 + 2] = probe.z;
+      for (let k = 0; k < PLAN; k += 1) {
+        const falls = probe.vy < 0 && !probe.rolling;
+        probe.step(STEP);
+        if (falls && (probe.vy >= 0 || probe.rolling))
+          this.firstBounce = Math.min(this.firstBounce, i + 1);
+        if (this.leaves(probe)) {
+          this.wayEnd = i + 1;
+          return;
+        }
+      }
+    }
+  }
+
+  /** Who goes: a catch if there is one, else whoever stops it first. */
+  private send(first: boolean) {
+    this.look();
+    const { way, men, skill, wayEnd, firstBounce } = this;
+    let best = Infinity,
+      who = -1,
+      air = false,
+      dive = false;
+    let second = -1,
+      later = Infinity;
+    for (let k = 0; k < men.length; k += 1) {
+      const m = men[k]!;
+      const keeps = k === this.keeper;
+      const ready = first
+        ? keeps
+          ? 0.1
+          : k === this.bowler
+            ? 0.6
+            : 0.42
+        : 0.1;
+      let mine = Infinity;
+      for (let i = 1; i < wayEnd; i += 1) {
+        const x = way[i * 3]!,
+          y = way[i * 3 + 1]!,
+          z = way[i * 3 + 2]!;
+        const d = Math.hypot(x - m.x, z - m.z),
+          t = i * GAP;
+        const need = (reach: number) =>
+          d <= reach ? ready : ready + 0.16 + (d - reach) / skill.speed;
+        if (i <= firstBounce) {
+          if (y > 2.45 || y < 0.12) continue;
+          const stands = need(keeps ? 0.75 : 0.5) <= t;
+          const dives = y < 1.4 && need(1.35) <= t;
+          if (!stands && !dives) continue;
+          mine = t;
+          if (t < best || (!air && t < best + 0.6)) {
+            best = t;
+            who = k;
+            air = true;
+            dive = !stands;
+          }
+          break;
+        }
+        const j = Math.min(i + 1, wayEnd - 1) * 3 - 3;
+        const v = Math.hypot(way[j + 3]! - way[j]!, way[j + 5]! - way[j + 2]!);
+        if (y > 1.3 || need(stopsAt(v / GAP)) > t) continue;
+        mine = t;
+        if (t < best && !(air && t > best - 0.6)) {
+          best = t;
+          who = k;
+          air = dive = false;
+        }
+        break;
+      }
+      if (mine < later && k !== who) {
+        later = mine;
+        second = k;
+      }
+    }
+    if (who < 0) {
+      // Over the boundary: the nearest one runs all the same.
+      const i = (wayEnd - 1) * 3;
+      let near = Infinity;
+      men.forEach((m, k) => {
+        const d = Math.hypot(way[i]! - m.x, way[i + 2]! - m.z);
+        if (d < near && k !== this.keeper) {
+          near = d;
+          who = k;
+        }
+      });
+      best = Infinity;
+    }
+    const at = Number.isFinite(best)
+      ? Math.min(wayEnd - 1, Math.round(best / GAP))
+      : wayEnd - 1;
+    this.chaser = who;
+    this.catching = air;
+    this.diving = dive;
+    this.due = this.t + best;
+    const goes = men[who]!;
+    goes.job = air ? 'catch' : 'chase';
+    this.aim(goes, way[at * 3]!, way[at * 3 + 2]!, 0.42);
+    men.forEach((m, k) => {
+      if (k === who) return;
+      if (k === this.keeper) {
+        m.job = 'stumps';
+        m.tx = this.setup.ground.half + 0.45;
+        m.tz = 0;
+      } else if (k === this.bowler) {
+        m.job = 'stumps';
+        m.tx = -this.setup.ground.half - 0.45;
+        m.tz = 0;
+      } else if (k === second) {
+        // Backs up: behind the one who goes, on the line of the ball.
+        m.job = 'back';
+        const j = Math.min(wayEnd - 1, at + 8) * 3;
+        m.tx = way[j]!;
+        m.tz = way[j + 2]!;
+      } else {
+        m.job = 'wait';
+        [m.tx, m.tz] = m.home;
+      }
+    });
+  }
+  /** Stop a little short of the ball, on the own side of it. */
+  private aim(m: Fielder, x: number, z: number, short: number) {
+    const d = Math.hypot(x - m.x, z - m.z);
+    const k = d > short ? (d - short) / d : 0;
+    m.tx = m.x + (x - m.x) * k;
+    m.tz = m.z + (z - m.z) * k;
+  }
+
+  private think() {
+    if (this.phase !== 'live') return;
+    const { ball, men } = this;
+    if (this.flying) {
+      if (this.t >= this.due) this.arrives();
+      return;
+    }
+    if (this.holder >= 0) {
+      if (this.t < this.due) return;
+      if (this.away) this.throwIn();
+      else if (this.stop === Infinity) this.stop = this.t;
+      return;
+    }
+    const m = men[this.chaser];
+    if (!m) return;
+    const d = Math.hypot(ball.x - m.x, ball.z - m.z);
+    if (this.catching) {
+      if (this.t < this.due) return;
+      if (d > 1.9 || ball.y > 2.7) return this.again();
+      const hard = this.diving && ball.speed > this.skill.hands;
+      if (hard) {
+        this.on?.({ type: 'spill', man: this.chaser });
+        ball.launch(ball.vx * 0.2, 0.8, ball.vz * 0.2);
+        this.bounces = Math.max(1, this.bounces);
+        return this.again(0.55);
+      }
+      this.holder = this.chaser;
+      this.on?.({ type: 'pick', man: this.chaser, air: true });
+      this.finish({ runs: 0, out: 'caught', word: 'CAUGHT!' });
+      return;
+    }
+    if (
+      ball.y < 1.35 &&
+      (this.t >= this.due ? d < 1.45 : d < 0.75 && ball.speed < 7)
+    ) {
+      this.holder = this.chaser;
+      this.on?.({ type: 'pick', man: this.chaser, air: false });
+      m.job = 'hold';
+      // A ball that is still rolling fast costs a moment more.
+      this.due =
+        this.t +
+        HOLD +
+        Math.min(0.2, ball.speed * 0.012) +
+        TURN * Math.hypot(m.vx, m.vz);
+      return;
+    }
+    if (
+      this.t > this.due + 0.05 ||
+      (ball.speed < 0.05 && this.due === Infinity)
+    )
+      this.again();
+    else if (ball.rolling && ball.speed < 1.2) this.aim(m, ball.x, ball.z, 0.4);
+  }
+  private again(wait = 0) {
+    this.send(false);
+    this.due += wait;
+  }
+
+  private throwIn() {
+    const { men, ball } = this;
+    const { half } = this.setup.ground;
+    const from = men[this.holder]!;
+    // To the end where the runner has further to go.
+    const end = this.weaker(from);
+    this.flying = end;
+    ball.place(from.x, 1.75, from.z);
+    goal[0] = end * (half + 0.05);
+    goal[1] = 0.85;
+    goal[2] = 0;
+    const time = Math.max(
+      0.3,
+      Math.hypot(goal[0] - from.x, from.z) / this.skill.arm,
+    );
+    solveLaunch(ball, goal, time, speed);
+    ball.launch(speed[0], speed[1], speed[2], 0, 0, 0);
+    this.on?.({ type: 'throw', man: this.holder, end });
+    from.job = 'wait';
+    from.tx = from.x;
+    from.tz = from.z;
+    this.holder = -1;
+    this.due = this.t + time;
+  }
+  /** Seconds a runner needs until his bat is down at the end he runs to. */
+  private left(r: Runner) {
+    const { crease } = this.setup.ground;
+    const way = Math.max(0, Math.abs(r.end * crease - r.x) - REACH);
+    const top = this.setup.legs[r === this.runners[0] ? 0 : 1]!;
+    return way / Math.max(top * 0.7, Math.min(top, r.v + 1.5));
+  }
+  private weaker(m: { x: number; z: number }): 1 | -1 {
+    const { half } = this.setup.ground;
+    const spare = (end: 1 | -1) => {
+      const r = this.runners.find((x) => x.end === end)!;
+      return this.left(r) - Math.hypot(end * half - m.x, m.z) / this.skill.arm;
+    };
+    return spare(1) >= spare(-1) ? 1 : -1;
+  }
+
+  private arrives() {
+    const end = this.flying as 1 | -1;
+    const man = end === 1 ? this.keeper : this.bowler;
+    const m = this.men[man]!;
+    const { half } = this.setup.ground;
+    // Somebody at the stumps takes it; else it hits them by itself.
+    const there = Math.hypot(m.x - end * half, m.z) < 1.6;
+    const r = this.runners.find((x) => x.end === end)!;
+    this.flying = 0;
+    if (there) {
+      this.holder = man;
+      m.job = 'hold';
+      this.on?.({ type: 'take', man });
+    }
+    const wait = there ? BREAK : 0;
+    const out = this.away && this.left(r) > wait;
+    if (this.away) this.on?.({ type: 'stumps', end, line: 0 });
+    if (!there) {
+      this.ball.launch(this.ball.vx * 0.3, 1.2, this.ball.vz * 0.3);
+      this.chaser = man;
+      m.job = 'chase';
+      this.catching = false;
+    }
+    if (out) {
+      // The names have changed ends with every run before this one.
+      const partner = r === this.runners[1];
+      this.finish({
+        runs: this.legs,
+        out: 'runout',
+        partner,
+        word: 'RUN OUT!',
+      });
+    } else {
+      this.wanted = Math.min(this.wanted, this.legs + Number(this.moving));
+      // The last step into the crease still counts.
+      this.stop = this.t + 0.2;
+    }
+  }
+
+  // ----------------------------------------------------------------- running
+
+  private order(what: 'run' | 'back') {
+    const { crease } = this.setup.ground;
+    if (what === 'run') {
+      const was = this.wanted;
+      this.wanted = Math.min(3, Math.max(this.wanted, this.legs + 1));
+      // Already on the way: one more after this one.
+      if (this.wanted === was && this.running)
+        this.wanted = Math.min(3, this.legs + 2);
+      this.stop = Infinity;
+      this.on?.({ type: 'run' });
+      return;
+    }
+    if (!this.running) return;
+    const legs = this.legs;
+    const gone = Math.max(
+      ...this.runners.map((r) =>
+        r.legs > legs ? 1 : 1 - Math.abs(r.end * crease - r.x) / (2 * crease),
+      ),
+    );
+    this.wanted = legs + (gone > 0.55 ? 1 : 0);
+    if (gone > 0.55 || !this.moving) return;
+    // Turn round: the same end as before.
+    for (const r of this.runners) {
+      r.end = -r.end as 1 | -1;
+      r.v = 0;
+    }
+    this.moving = false;
+    this.home = true;
+    this.on?.({ type: 'back' });
+  }
+  /** A leg has begun. */
+  private moving = false;
+  /** Sent back: on the way home, no run. */
+  private home = false;
+
+  private runs() {
+    const { crease } = this.setup.ground;
+    if (!this.moving && this.legs < this.wanted) {
+      this.moving = true;
+      this.home = false;
+      for (const r of this.runners) r.end = -r.end as 1 | -1;
+    }
+    let ready = true;
+    this.runners.forEach((r, i) => {
+      const to = r.end * crease;
+      const d = to - r.x;
+      const goes = this.moving || this.home;
+      const top = goes ? this.setup.legs[i]! : 1.6;
+      if (Math.abs(d) > 0.02) {
+        const more = this.wanted > this.legs + 1;
+        const v = more || goes ? top : Math.min(top, Math.abs(d) * 3);
+        r.v += Math.max(-14 * STEP, Math.min(9 * STEP, v - r.v));
+        r.x += Math.sign(d) * Math.min(Math.abs(d), r.v * STEP);
+      } else r.v = 0;
+      if (Math.abs(to - r.x) > REACH) ready = false;
+    });
+    if (!ready) return;
+    this.home = false;
+    if (!this.moving) return;
+    this.moving = false;
+    for (const r of this.runners) r.legs += 1;
+    // Turning takes the speed out of the legs.
+    if (this.running) for (const r of this.runners) r.v *= 0.25;
+  }
+
+  /** Seconds in hand if they ran one more now: the partner's call. */
+  spare(): number {
+    if (this.phase !== 'live') return -9;
+    const { half, crease } = this.setup.ground;
+    const slow = Math.min(...this.setup.legs);
+    const begun = this.moving
+      ? Math.max(this.left(this.runners[0]), this.left(this.runners[1]))
+      : 0;
+    const again = (2 * crease - REACH - (this.legs ? 0 : 0.9)) / slow + 0.38;
+    const need = begun + again;
+    if (this.flying) return this.due - this.t - need;
+    let from: { x: number; z: number },
+      at = 0;
+    if (this.holder >= 0) {
+      from = this.men[this.holder]!;
+      at = Math.max(0, this.due - this.t);
+    } else if (Number.isFinite(this.due)) {
+      const i =
+        Math.min(
+          this.wayEnd - 1,
+          Math.max(0, Math.round((this.due - this.wayFrom) / GAP)),
+        ) * 3;
+      from = { x: this.way[i]!, z: this.way[i + 2]! };
+      const m = this.men[this.chaser]!;
+      // How fast he will be when he gets there.
+      const far = Math.hypot(from.x - m.x, from.z - m.z);
+      const v = Math.min(this.skill.speed, 5 * Math.max(0, far - 0.42));
+      at = Math.max(0, this.due - this.t) + HOLD + 0.08 + TURN * v;
+      if (this.catching && this.phase === 'live') return -5;
+    } else return 5;
+    const near = Math.min(
+      Math.hypot(half - from.x, from.z),
+      Math.hypot(half + from.x, from.z),
+    );
+    return at + Math.max(0.3, near / this.skill.arm) + BREAK - need;
+  }
+
+  /** On the way already, and there is time for one more after this one. */
+  get more() {
+    return (
+      this.moving &&
+      this.wanted === this.legs + 1 &&
+      this.wanted < 3 &&
+      this.spare() > SURE
+    );
+  }
+
+  // ---------------------------------------------------------------- the end
+
+  private move(k: number) {
+    const m = this.men[k]!;
+    const dx = m.tx - m.x,
+      dz = m.tz - m.z;
+    const d = Math.hypot(dx, dz);
+    const top =
+      m.job === 'wait' ? 2 : m.job === 'back' ? 4.8 : this.skill.speed;
+    const grip = 13 * STEP;
+    const v =
+      this.phase === 'flight' || m.job === 'hold'
+        ? 0
+        : Math.min(top, Math.sqrt(11 * d), d / STEP);
+    const ax = (d > 1e-4 ? (dx / d) * v : 0) - m.vx,
+      az = (d > 1e-4 ? (dz / d) * v : 0) - m.vz;
+    const a = Math.hypot(ax, az),
+      s = a > grip ? grip / a : 1;
+    m.vx += ax * s;
+    m.vz += az * s;
+    m.x += m.vx * STEP;
+    m.z += m.vz * STEP;
+  }
+
+  private end() {
+    this.finish({ runs: this.legs, word: '' });
+  }
+  private finish(d: Done) {
+    if (this.phase === 'dead') return;
+    this.phase = 'dead';
+    const noball = this.setup.delivery.noball;
+    this.done = {
+      ...d,
+      extra: noball ? 'noball' : d.extra,
+      stroke: this.stroke,
+      word:
+        d.word ||
+        (d.runs
+          ? d.runs === 1
+            ? 'One run'
+            : `${d.runs} runs`
+          : this.stroke?.shot === 'block'
+            ? 'Blocked'
+            : 'No run'),
+    };
+    this.on?.({ type: 'dead' });
+  }
+  /** After the end the runners only walk out what they had begun. */
+  private settle() {
+    const { crease } = this.setup.ground;
+    this.runners.forEach((r) => {
+      const d = r.end * crease - r.x;
+      r.v = Math.max(1.2, r.v - 4 * STEP);
+      if (Math.abs(d) > 0.05)
+        r.x += Math.sign(d) * Math.min(Math.abs(d), r.v * STEP);
+      else r.v = 0;
+    });
+  }
+}

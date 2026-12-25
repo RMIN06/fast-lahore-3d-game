@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import details from '../../data/details/furniture.json';
+import { ROOM_STYLES } from './rooms-style';
 import type { FurnitureItem, FurnitureKind } from '../systems/fixtures';
 import { loadOnce } from '../systems/load-once';
+import type { GlassLook } from './rooms-doors';
 import { gltfLoader } from './world';
 import { loadFile } from '../world/downloads';
 
@@ -547,6 +549,8 @@ export interface Viewpoint {
   buildingId?: string | undefined;
   floorId?: string | undefined;
   spaceId?: string | undefined;
+  /** "building:floor" of an open hall below that is seen from a gallery. */
+  below?: string | undefined;
 }
 export interface RoomDoor {
   spaceId: string;
@@ -555,6 +559,10 @@ export interface RoomDoor {
 }
 
 const OUTDOOR = 'outdoor';
+/** What a gallery shows of the hall below it: where people sit. */
+const BELOW = new Set<FurnitureKind>(['table_cafe', 'chair_cafe']);
+/** Further away the floor hides it (m). */
+const BELOW_FAR = 25;
 const LARGE = new Set<FurnitureKind>([
   'bookshelf',
   'counter_library',
@@ -562,6 +570,10 @@ const LARGE = new Set<FurnitureKind>([
   'counter_office',
   'counter_cafe',
   'counter_food',
+  'counter_books',
+  'desk_fastfood',
+  'freezer_ice',
+  'copier',
   'screen_wood',
   'stall_wood',
   'fridge',
@@ -625,7 +637,12 @@ interface Pool {
   matrix: THREE.InstancedBufferAttribute;
   color: THREE.InstancedBufferAttribute;
   used: number;
+  /** Radius of the model round its own origin, and the ball round all that is drawn of it. */
+  reach: number;
+  ball: THREE.Sphere;
 }
+/** So few far pieces are drawn with the full model when that is drawn anyway: a call less. */
+const FEW = 4;
 
 /**
  * Draws the furniture around the viewer: the floor they are on, their own room
@@ -646,6 +663,10 @@ export class FurnitureField {
   private readonly hidden = new Set<FurnitureKind>();
   private dirty = true;
   private gapChanges = 0;
+  /** The update in which each item was drawn last, to answer `shows`. */
+  private readonly drawnIn: Uint32Array;
+  private readonly indexOf = new Map<FurnitureItem, number>();
+  private updates = 1;
   /** For the report and tests: what was drawn last. */
   readonly stats = { calls: 0, triangles: 0, items: 0 };
 
@@ -664,6 +685,8 @@ export class FurnitureField {
       .sort((a, b) => scopeOf(a).localeCompare(scopeOf(b)));
     const n = this.items.length;
     this.matrices = new Float32Array(n * 16);
+    this.drawnIn = new Uint32Array(n);
+    this.items.forEach((item, i) => this.indexOf.set(item, i));
     this.colors = new Float32Array(n * 3).fill(1);
     this.shadowMatrices = new Float32Array(n * 16);
     const m = new THREE.Matrix4(),
@@ -746,7 +769,9 @@ export class FurnitureField {
       color = new THREE.InstancedBufferAttribute(new Float32Array(size * 3), 3);
     matrix.setUsage(THREE.DynamicDrawUsage);
     color.setUsage(THREE.DynamicDrawUsage);
-    const outside = material === this.outdoor;
+    const outside = material === this.outdoor,
+      ball = new THREE.Sphere();
+    let reach = 0;
     const meshes = furnitureParts(kind, lod).map(({ geometry, leaf }) => {
       const mesh = new THREE.InstancedMesh(
         geometry,
@@ -756,14 +781,58 @@ export class FurnitureField {
       mesh.instanceMatrix = matrix;
       mesh.instanceColor = color;
       mesh.name = `furniture:${kind}:${lod}`;
-      mesh.frustumCulled = false;
+      mesh.boundingSphere = ball; // kept by `update`
+      geometry.computeBoundingSphere();
+      const { center, radius } = geometry.boundingSphere!;
+      reach = Math.max(reach, center.length() + radius);
       mesh.receiveShadow = true;
       mesh.castShadow = outside && kind !== 'mat_prayer';
       mesh.visible = false;
       this.group.add(mesh);
       return mesh;
     });
-    return { meshes, matrix, color, used: 0 };
+    return { meshes, matrix, color, used: 0, reach, ball };
+  }
+
+  /** Round everything the pool draws, so that what is behind the viewer costs nothing. */
+  private enclose({ matrix: { array: m }, used, reach, ball }: Pool): void {
+    const low = [Infinity, Infinity, Infinity],
+      high = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < used; i += 1)
+      for (let k = 0; k < 3; k += 1) {
+        const at = m[i * 16 + 12 + k]!;
+        low[k] = Math.min(low[k]!, at);
+        high[k] = Math.max(high[k]!, at);
+      }
+    ball.center.set(
+      (low[0]! + high[0]!) / 2,
+      (low[1]! + high[1]!) / 2,
+      (low[2]! + high[2]!) / 2,
+    );
+    ball.radius =
+      Math.hypot(high[0]! - low[0]!, high[1]! - low[1]!, high[2]! - low[2]!) /
+        2 +
+      reach;
+  }
+
+  /** Moves a few far pieces over to the full model, if that is drawn anyway. */
+  private gather({ near, far }: Record<Lod, Pool>): void {
+    if (
+      !near.used ||
+      !far.used ||
+      far.used > FEW ||
+      near.used + far.used > near.matrix.count
+    )
+      return;
+    const { used } = far;
+    for (const [to, from, size] of [
+      [near.matrix.array, far.matrix.array, 16],
+      [near.color.array, far.color.array, 3],
+    ] as const)
+      for (let k = 0; k < used * size; k += 1)
+        to[near.used * size + k] = from[k]!;
+    near.used += used;
+    far.used = 0;
   }
 
   /** Leaves one kind out, e.g. while a mini-game brings its own table. */
@@ -772,6 +841,12 @@ export class FurnitureField {
     if (hide) this.hidden.add(kind);
     else this.hidden.delete(kind);
     this.dirty = true;
+  }
+
+  /** Is this very piece in the picture now? People do not sit on what is not there. */
+  shows(item: FurnitureItem): boolean {
+    const i = this.indexOf.get(item);
+    return i !== undefined && this.drawnIn[i] === this.updates;
   }
 
   private push(i: number, lod: Lod): boolean {
@@ -784,10 +859,18 @@ export class FurnitureField {
     for (let k = 0, a = pool.used * 3, b = i * 3; k < 3; k += 1)
       c[a + k] = this.colors[b + k]!;
     pool.used += 1;
+    this.drawnIn[i] = this.updates;
     return true;
   }
 
-  private scan(key: string, view: Viewpoint, indoors: boolean): void {
+  private scan(
+    key: string,
+    view: Viewpoint,
+    indoors: boolean,
+    below = false,
+    /** Seen through a passage: only what stands in the corridor and right behind it. */
+    beyond = false,
+  ): void {
     const scope = this.scopes.get(key);
     if (!scope) return;
     const shade = this.shadows.instanceMatrix.array;
@@ -799,6 +882,12 @@ export class FurnitureField {
         item.position[0] - view.x,
         item.position[2] - view.z,
       );
+      if (below) {
+        // Tables and chairs of the hall under a gallery, all in the simple shape.
+        if (item.open && BELOW.has(item.model) && d < BELOW_FAR)
+          this.push(i, 'far');
+        continue;
+      }
       const own = item.spaceId === view.spaceId;
       const vehicle = isVehicle(item.model);
       let near = vehicle
@@ -819,7 +908,7 @@ export class FurnitureField {
       } else if (item.spaceId) {
         // Another room: seen only through its doorway.
         const door = this.doors.get(item.spaceId);
-        const reach = view.spaceId ? DOOR / 2 : DOOR;
+        const reach = view.spaceId || beyond ? DOOR / 2 : DOOR;
         if (!door || Math.hypot(door.x - view.x, door.z - view.z) > reach)
           continue;
         near = Math.min(near, 5);
@@ -841,9 +930,13 @@ export class FurnitureField {
   }
 
   /** Call every frame; does nothing until the viewer has moved half a metre or changed room. */
-  update(view: Viewpoint, nearby: readonly string[]): void {
+  update(
+    view: Viewpoint,
+    nearby: readonly string[],
+    through: readonly string[] = [],
+  ): void {
     const key = view.buildingId
-      ? `${view.buildingId}:${view.floorId}:${view.spaceId ?? ''}`
+      ? `${view.buildingId}:${view.floorId}:${view.spaceId ?? ''}:${view.below ?? ''}:${through[0] ?? ''}`
       : nearby.join();
     const { last } = this;
     if (
@@ -861,9 +954,12 @@ export class FurnitureField {
     Object.assign(last, { x: view.x, y: view.y, z: view.z, key });
     for (const pool of this.pools.values()) pool.near.used = pool.far.used = 0;
     this.shadows.count = 0;
-    if (view.buildingId)
+    this.updates += 1;
+    if (view.buildingId) {
       this.scan(`${view.buildingId}:${view.floorId}`, view, true);
-    else {
+      if (view.below) this.scan(view.below, view, true, true);
+      for (const scope of through) this.scan(scope, view, true, false, true);
+    } else {
       for (const scope of nearby) this.scan(scope, view, false);
       this.scan(OUTDOOR, view, false);
     }
@@ -873,7 +969,8 @@ export class FurnitureField {
     stats.calls = this.shadows.visible ? 1 : 0;
     stats.triangles = this.shadows.count * 2;
     stats.items = 0;
-    for (const lods of this.pools.values())
+    for (const lods of this.pools.values()) {
+      this.gather(lods);
       for (const pool of [lods.near, lods.far]) {
         for (const mesh of pool.meshes) {
           mesh.count = pool.used;
@@ -883,6 +980,7 @@ export class FurnitureField {
           stats.triangles += (mesh.geometry.index!.count / 3) * pool.used;
         }
         if (!pool.used) continue;
+        this.enclose(pool);
         stats.items += pool.used;
         pool.matrix.clearUpdateRanges();
         pool.matrix.addUpdateRange(0, pool.used * 16);
@@ -891,6 +989,7 @@ export class FurnitureField {
         pool.color.addUpdateRange(0, pool.used * 3);
         pool.color.needsUpdate = true;
       }
+    }
   }
 
   dispose(): void {
@@ -906,38 +1005,190 @@ export interface DoorSpot {
   yaw: number;
   buildingId: string;
   floorId: string;
+  spaceId?: string;
+}
+
+/** A plain box of a door leaf made in code, turned by `turn` round its middle. */
+function leafBox(
+  [x0, x1]: [number, number],
+  [y0, y1]: [number, number],
+  [z0, z1]: [number, number],
+  tone: string,
+  surf: readonly [number, number, (typeof DETAIL)[number]],
+  turn = 0,
+): THREE.BufferGeometry {
+  const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0);
+  if (turn) g.rotateZ(turn);
+  g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  const n = g.getAttribute('position').count,
+    color = new THREE.Color(tone);
+  const colors = new Float32Array(n * 3),
+    look = new Uint8Array(n * 4);
+  for (let i = 0; i < n; i += 1) {
+    color.toArray(colors, i * 3);
+    look.set([surf[0], surf[1], DETAIL.indexOf(surf[2]), 0], i * 4);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  g.setAttribute('surf', new THREE.BufferAttribute(look, 4, true));
+  return g;
+}
+
+/** Carved wooden leaf: a lattice of diamonds above, two panels with a diamond in a raised frame below. Sized like `door_leaf`. */
+function carvedLeaf(): THREE.BufferGeometry {
+  const w = 0.69,
+    h = 2.1,
+    dark = '#4a2413',
+    wood = '#7a4322',
+    pale = '#96592f';
+  const grain = [120, 0, 'grain'] as const;
+  const parts = [
+    leafBox([0.003, w], [0.008, h - 0.006], [-0.018, 0.018], dark, grain),
+  ];
+  for (const s of [-1, 1]) {
+    const z = (d: number): [number, number] =>
+      s > 0 ? [0.018, 0.018 + d] : [-0.018 - d, -0.018];
+    const add = (
+      x: [number, number],
+      y: [number, number],
+      d: number,
+      tone: string,
+      turn = 0,
+    ) => parts.push(leafBox(x, y, z(d), tone, grain, turn));
+    const frame = (
+      [x0, x1]: [number, number],
+      [y0, y1]: [number, number],
+      t: number,
+      d: number,
+      tone: string,
+    ) => {
+      add([x0, x0 + t], [y0, y1], d, tone);
+      add([x1 - t, x1], [y0, y1], d, tone);
+      add([x0 + t, x1 - t], [y0, y0 + t], d, tone);
+      add([x0 + t, x1 - t], [y1 - t, y1], d, tone);
+    };
+    frame([0.003, w], [0.008, h - 0.006], 0.085, 0.014, wood);
+    add([0.088, w - 0.085], [0.56, 0.62], 0.014, wood);
+    add([0.088, w - 0.085], [1.12, 1.18], 0.014, wood);
+    const mid = 0.346;
+    // Lattice: crossed bars, all inside the frame.
+    for (let i = 0; i < 4; i += 1)
+      for (const turn of [-1, 1])
+        for (const x of [mid - 0.125, mid + 0.125]) {
+          const y = 1.305 + i * 0.205;
+          add(
+            [x - 0.156, x + 0.156],
+            [y - 0.011, y + 0.011],
+            0.01,
+            pale,
+            turn * 0.68,
+          );
+        }
+    for (const [y0, y1] of [
+      [0.125, 0.53],
+      [0.65, 1.09],
+    ] as const) {
+      frame([0.115, w - 0.112], [y0, y1], 0.022, 0.011, pale);
+      const y = (y0 + y1) / 2;
+      add([mid - 0.12, mid + 0.12], [y - 0.12, y + 0.12], 0.007, wood, 0.785);
+      add([mid - 0.075, mid + 0.075], [y - 0.075, y + 0.075], 0.013, pale);
+      add(
+        [mid - 0.045, mid + 0.045],
+        [y - 0.045, y + 0.045],
+        0.019,
+        wood,
+        0.785,
+      );
+    }
+    // Handle.
+    const at = s * 0.05;
+    parts.push(
+      leafBox(
+        [w - 0.052, w - 0.03],
+        [0.86, 1.1],
+        [at - 0.01, at + 0.01],
+        '#b08a4a',
+        [80, 255, 'brushed'],
+      ),
+    );
+  }
+  const all = mergeGeometries(parts);
+  parts.forEach((g) => g.dispose());
+  return all;
+}
+
+type Span = [number, number];
+/** One bar or handle of a glass leaf, black or brushed steel. */
+function leafPart(
+  [x0, x1]: Span,
+  [y0, y1]: Span,
+  [z0, z1]: Span,
+  steel = false,
+): THREE.BufferGeometry {
+  const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate(
+      (x0 + x1) / 2,
+      (y0 + y1) / 2,
+      (z0 + z1) / 2,
+    ),
+    n = g.getAttribute('position').count,
+    color = new THREE.Color(steel ? '#b4b7ba' : '#17181a'),
+    look = steel
+      ? [80, 255, DETAIL.indexOf('brushed'), 0]
+      : [110, 70, DETAIL.indexOf('none'), 0];
+  const colors = new Float32Array(n * 3),
+    surf = new Uint8Array(n * 4);
+  for (let i = 0; i < n; i += 1) {
+    color.toArray(colors, i * 3);
+    surf.set(look, i * 4);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  g.setAttribute('surf', new THREE.BufferAttribute(surf, 4, true));
+  return g;
+}
+
+/** Frosted sheet without a frame, same size and hinge as `glassLeaf`: steel shoes and a long upright handle on both sides. */
+function frostedLeaf(): Record<'frame' | 'pane', THREE.BufferGeometry> {
+  const w = 0.69,
+    h = 2.1,
+    t: Span = [-0.016, 0.016];
+  const parts = [
+    leafPart([0.003, w], [0.008, 0.075], t, true),
+    leafPart([0.003, w], [h - 0.05, h - 0.006], t, true),
+    ...[-1, 1].flatMap((s) => {
+      const at = s * 0.06;
+      return [
+        leafPart(
+          [w - 0.1, w - 0.072],
+          [0.55, 1.65],
+          [at - 0.014, at + 0.014],
+          true,
+        ),
+        ...[0.7, 1.5].map((y) =>
+          leafPart(
+            [w - 0.095, w - 0.077],
+            [y - 0.009, y + 0.009],
+            s > 0 ? [0, at] : [at, 0],
+            true,
+          ),
+        ),
+      ];
+    }),
+  ];
+  const frame = mergeGeometries(parts);
+  parts.forEach((g) => g.dispose());
+  const pane = new THREE.PlaneGeometry(w - 0.006, h - 0.1).translate(
+    w / 2,
+    h / 2,
+    0,
+  );
+  return { frame, pane };
 }
 
 /** Black-framed glass leaf, placed and sized like the model `door_leaf`: hinge at the origin, 0.69 x 2.1 m along +X. */
-function glassLeaf(): Record<'frame' | 'pane', THREE.BufferGeometry> {
-  const w = 0.69,
-    h = 2.1;
-  const part = (
-    [x0, x1]: [number, number],
-    [y0, y1]: [number, number],
-    [z0, z1]: [number, number],
-    steel = false,
-  ) => {
-    const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate(
-        (x0 + x1) / 2,
-        (y0 + y1) / 2,
-        (z0 + z1) / 2,
-      ),
-      n = g.getAttribute('position').count,
-      color = new THREE.Color(steel ? '#b4b7ba' : '#17181a'),
-      look = steel
-        ? [80, 255, DETAIL.indexOf('brushed'), 0]
-        : [110, 70, DETAIL.indexOf('none'), 0];
-    const colors = new Float32Array(n * 3),
-      surf = new Uint8Array(n * 4);
-    for (let i = 0; i < n; i += 1) {
-      color.toArray(colors, i * 3);
-      surf.set(look, i * 4);
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    g.setAttribute('surf', new THREE.BufferAttribute(surf, 4, true));
-    return g;
-  };
+export function glassLeaf(
+  w = 0.69,
+  h = 2.1,
+): Record<'frame' | 'pane', THREE.BufferGeometry> {
+  const part = leafPart;
   const t: [number, number] = [-0.021, 0.021],
     across: [number, number] = [0.07, w - 0.07];
   const parts = [
@@ -949,17 +1200,13 @@ function glassLeaf(): Record<'frame' | 'pane', THREE.BufferGeometry> {
     ...[-1, 1].flatMap((s) => {
       const at = s * 0.058;
       return [
-        part(
-          [w - 0.047, w - 0.023],
-          [0.8, 1.25],
-          [at - 0.012, at + 0.012],
-          true,
-        ),
-        ...[0.86, 1.19].map((y) =>
+        // The long push handle lies straight across the leaf, on a post at each end.
+        part([0.1, w - 0.1], [1.05, 1.08], [at - 0.014, at + 0.014], true),
+        ...[0.13, w - 0.13].map((x) =>
           part(
-            [w - 0.043, w - 0.027],
-            [y - 0.008, y + 0.008],
-            s > 0 ? [0.02, at] : [at, -0.02],
+            [x - 0.01, x + 0.01],
+            [1.0, 1.06],
+            s > 0 ? [0.02, at + 0.01] : [at - 0.01, -0.02],
             true,
           ),
         ),
@@ -980,9 +1227,13 @@ function glassLeaf(): Record<'frame' | 'pane', THREE.BufferGeometry> {
 export class DoorField {
   readonly group = new THREE.Group();
   private readonly meshes: Record<Lod, THREE.InstancedMesh>;
-  /** Doors in a glass front: frames and their see-through panes. */
-  private readonly glazed:
-    Record<'frame' | 'pane', THREE.InstancedMesh> | undefined;
+  /** Doors in a glass front: frames and their see-through panes, by look. */
+  private readonly glazed: Partial<
+    Record<GlassLook, Record<'frame' | 'pane', THREE.InstancedMesh>>
+  > = {};
+  /** The carved doors of `carvedDoors` in data/details/interiors.json. */
+  private readonly carved: THREE.InstancedMesh | undefined;
+  private readonly carvedIds: ReadonlySet<string>;
   private readonly shown: DoorSpot[] = [];
   private readonly openness: Float32Array;
   private readonly last = { x: NaN, z: NaN, key: '' };
@@ -994,8 +1245,8 @@ export class DoorField {
     private readonly width: number,
     height: number,
     material: FurnitureMaterials,
-    /** Ids of the doors with glass leaves. */
-    private readonly glass: ReadonlySet<string> = new Set(),
+    /** Doors with glass leaves, by id. */
+    private readonly glass: ReadonlyMap<string, GlassLook> = new Map(),
   ) {
     this.group.name = 'doors';
     this.openness = new Float32Array(doors.length).fill(-1);
@@ -1019,15 +1270,37 @@ export class DoorField {
       return mesh;
     };
     this.meshes = { near: make('near'), far: make('far') };
-    if (!glass.size) return;
-    const { frame, pane } = glassLeaf(),
-      solid = material.list[0];
+    const solid = material.list[0];
+    this.carvedIds = new Set(
+      doors
+        .filter(
+          (d) =>
+            d.spaceId &&
+            ROOM_STYLES.carvedDoors[d.buildingId]?.space === d.spaceId,
+        )
+        .map((d) => d.id),
+    );
+    if (this.carvedIds.size) {
+      const mesh = new THREE.InstancedMesh(
+        carvedLeaf(),
+        solid,
+        this.carvedIds.size * 2,
+      );
+      mesh.name = 'doors:carved';
+      mesh.count = 0;
+      mesh.visible = false;
+      mesh.frustumCulled = false;
+      mesh.receiveShadow = true;
+      this.group.add(mesh);
+      this.carved = mesh;
+    }
     const add = (
       name: string,
       geometry: THREE.BufferGeometry,
       look: THREE.Material,
+      count: number,
     ) => {
-      const mesh = new THREE.InstancedMesh(geometry, look, glass.size * 2);
+      const mesh = new THREE.InstancedMesh(geometry, look, count * 2);
       mesh.name = `doors:${name}`;
       mesh.count = 0;
       mesh.visible = false;
@@ -1036,29 +1309,36 @@ export class DoorField {
       this.group.add(mesh);
       return mesh;
     };
-    this.glazed = {
-      frame: add('glass-frame', frame, solid),
-      pane: add(
-        'glass-pane',
-        pane,
-        new THREE.MeshStandardMaterial({
-          name: 'door-glass',
-          color: '#0c1112',
-          roughness: 0.06,
-          transparent: true,
-          opacity: 0.3,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-          envMap: solid.envMap,
-          envMapIntensity: solid.envMapIntensity,
-        }),
-      ),
-    };
-    // Reflections in the panes darken with the hall round them.
-    this.glazed.pane.onBeforeRender = (_r, _s, _c, _g, look) => {
-      (look as THREE.MeshStandardMaterial).envMapIntensity =
-        solid.envMapIntensity * material.seen.value;
-    };
+    for (const look of ['clear', 'frosted'] as const) {
+      const count = [...glass.values()].filter((l) => l === look).length;
+      if (!count) continue;
+      const { frame, pane } = look === 'clear' ? glassLeaf() : frostedLeaf();
+      const meshes = {
+        frame: add(`${look}-frame`, frame, solid, count),
+        pane: add(
+          `${look}-pane`,
+          pane,
+          new THREE.MeshStandardMaterial({
+            name: `door-${look}`,
+            color: look === 'clear' ? '#0c1112' : '#a3c6b6',
+            roughness: look === 'clear' ? 0.06 : 0.45,
+            transparent: true,
+            opacity: look === 'clear' ? 0.3 : 0.94,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+            envMap: solid.envMap,
+            envMapIntensity: solid.envMapIntensity,
+          }),
+          count,
+        ),
+      };
+      // Reflections in the panes darken with the hall round them.
+      meshes.pane.onBeforeRender = (_r, _s, _c, _g, own) => {
+        (own as THREE.MeshStandardMaterial).envMapIntensity =
+          solid.envMapIntensity * material.seen.value;
+      };
+      this.glazed[look] = meshes;
+    }
   }
   private readonly scale: THREE.Matrix4;
 
@@ -1066,10 +1346,11 @@ export class DoorField {
     view: Viewpoint,
     nearby: readonly string[],
     openOf: (id: string) => number,
+    through: readonly string[] = [],
   ): void {
     const { last, shown } = this;
     const key = view.buildingId
-      ? `${view.buildingId}:${view.floorId}`
+      ? `${view.buildingId}:${view.floorId}:${through[0] ?? ''}`
       : nearby.join();
     let dirty = false;
     if (
@@ -1080,7 +1361,9 @@ export class DoorField {
       shown.length = 0;
       for (const d of this.doors) {
         const here = view.buildingId
-          ? d.buildingId === view.buildingId && d.floorId === view.floorId
+          ? (d.buildingId === view.buildingId && d.floorId === view.floorId) ||
+            (through.length > 0 &&
+              through.includes(`${d.buildingId}:${d.floorId}`))
           : nearby.includes(`${d.buildingId}:${d.floorId}`);
         if (
           here &&
@@ -1098,15 +1381,20 @@ export class DoorField {
     }
     if (!dirty) return;
     const { near, far } = this.meshes,
-      { glazed } = this;
+      { glazed, carved } = this;
     near.count = far.count = 0;
-    if (glazed) glazed.frame.count = glazed.pane.count = 0;
+    if (carved) carved.count = 0;
+    for (const g of [glazed.clear, glazed.frosted])
+      if (g) g.frame.count = g.pane.count = 0;
     for (let i = 0; i < shown.length; i += 1) {
       const d = shown[i]!;
-      const pane = this.glass.has(d.id) ? glazed?.pane : undefined;
-      const mesh =
-        pane && glazed
-          ? glazed.frame
+      const look = this.glass.get(d.id),
+        own = look && glazed[look],
+        pane = own?.pane;
+      const mesh = own
+        ? own.frame
+        : carved && this.carvedIds.has(d.id)
+          ? carved
           : Math.hypot(d.position[0] - view.x, d.position[2] - view.z) < 9
             ? near
             : far;
@@ -1129,7 +1417,15 @@ export class DoorField {
         pane.count += 1;
       }
     }
-    for (const mesh of [near, far, glazed?.frame, glazed?.pane]) {
+    for (const mesh of [
+      near,
+      far,
+      carved,
+      glazed.clear?.frame,
+      glazed.clear?.pane,
+      glazed.frosted?.frame,
+      glazed.frosted?.pane,
+    ]) {
       if (!mesh) continue;
       mesh.visible = mesh.count > 0;
       mesh.instanceMatrix.needsUpdate = true;
@@ -1139,13 +1435,15 @@ export class DoorField {
   dispose(): void {
     this.meshes.near.dispose();
     this.meshes.far.dispose();
-    if (!this.glazed) return;
-    const { frame, pane } = this.glazed;
-    for (const mesh of [frame, pane]) {
-      mesh.geometry.dispose();
-      mesh.dispose();
+    this.carved?.geometry.dispose();
+    this.carved?.dispose();
+    for (const { frame, pane } of Object.values(this.glazed)) {
+      for (const mesh of [frame, pane]) {
+        mesh.geometry.dispose();
+        mesh.dispose();
+      }
+      // The frame shares the material of all furniture.
+      (pane.material as THREE.Material).dispose();
     }
-    // The frame shares the material of all furniture.
-    (pane.material as THREE.Material).dispose();
   }
 }

@@ -10,6 +10,7 @@ import {
   Vector3,
 } from 'three';
 import type { MeshStandardMaterial, Object3D } from 'three';
+import { outdoorBaseAt } from '../../../world/interiors';
 import type { Kite } from './rules';
 
 /** Directions of the game: along the wind, to its right, and the hand. */
@@ -152,9 +153,10 @@ export class PaperKite {
     this.speed.y = Math.max(-2.6, this.speed.y - 2.2 * dt);
     this.at.addScaledVector(this.speed, dt);
     this.at.x += Math.sin(this.t * 1.7) * dt * 1.5;
-    this.at.y = Math.max(0.4, this.at.y);
+    const ground = outdoorBaseAt(this.at.x, this.at.z);
+    this.at.y = Math.max(ground + 0.4, this.at.y);
     this.mesh.position.copy(this.at);
-    if (this.at.y > 0.45) {
+    if (this.at.y > ground + 0.45) {
       this.goal.setFromAxisAngle(
         p.set(0.4, 0.8, 0.45).normalize(),
         dt * (1.6 + Math.sin(this.t * 3)),

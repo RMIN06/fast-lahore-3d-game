@@ -72,11 +72,11 @@ const netHeight = (g: RallyGame, launch: Launch) => {
   return y === undefined ? 0 : y - court.y;
 };
 
-export const sport: RallySport = {
+const sport: RallySport = {
   name: 'tabletennis',
   rules: TABLE_TENNIS,
   window: 0.22,
-  skill: 0.8,
+  skill: 0.92,
   ball: BALLS.tabletennis,
   court: (ctx) => tableCourt(ctx.venue),
   build(stage) {
@@ -122,6 +122,7 @@ export const sport: RallySport = {
   run: 3.4,
   nosed: false,
   readable: [2.6, 1.7],
+  mark: [0.8, 0.52, TOP, 0.1],
   shot(g, to, across, hard, serve, out): Meet {
     const s = signOf(to);
     const { stage, flight, random } = g;

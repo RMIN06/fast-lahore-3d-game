@@ -16,6 +16,7 @@ import {
   DEFAULT_PLAYER,
   FixedStepper,
   PlayerController,
+  speedOf,
 } from './player-controller';
 import type { MoveInput } from './player-controller';
 
@@ -110,6 +111,19 @@ describe('kinematic capsule (synthetic world)', () => {
     expect(peak).toBeGreaterThan(0.4);
     expect(player.grounded).toBe(true);
     expect(player.feet()[1]).toBeCloseTo(0, 1);
+  });
+
+  test('a game may set its own speeds', () => {
+    expect(speedOf(DEFAULT_PLAYER, false)).toBe(DEFAULT_PLAYER.walkSpeed);
+    expect(speedOf(DEFAULT_PLAYER, true)).toBe(DEFAULT_PLAYER.sprintSpeed);
+    const pace = { walk: 4.2, sprint: 5.2 };
+    expect(speedOf(DEFAULT_PLAYER, false, pace)).toBe(4.2);
+    expect(speedOf(DEFAULT_PLAYER, true, pace)).toBe(5.2);
+    const player = new PlayerController(R, testWorld([]), [0, 0.1, 0]);
+    run(player, 0.5, {});
+    const from = player.feet();
+    run(player, 1, { forward: 1, pace });
+    expect(from[2] - player.feet()[2]).toBeCloseTo(4.2, 0);
   });
 
   test('no tunnelling: even absurd speed cannot pass a 0.25 m wall', () => {

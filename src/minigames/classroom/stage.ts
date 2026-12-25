@@ -1,4 +1,5 @@
 import { Group, MathUtils, Vector3 } from 'three';
+import type { Look, Press } from '../../systems/input-map';
 import type {
   BufferGeometry,
   Material,
@@ -65,6 +66,9 @@ export function mateLook({ id: seat }: Pick<Seat, 'id'>) {
     activities: [],
   });
 }
+
+const earlier = (a: Press | undefined, b: Press | undefined) =>
+  !a ? b : !b || a.ago > b.ago ? a : b;
 
 /** Stages in use, until they are disposed. */
 const open = new Set<ClassStage>();
@@ -292,12 +296,38 @@ export class ClassStage {
     return hit;
   }
   /**
-   * Space, once per press. The player's rig takes the jump of every key press
-   * for itself, so with a page the stage's own list counts.
+   * Space, once per press; with a page the stage's own list counts. Where the
+   * moment matters, use `strike`.
    */
   space() {
     const jump = this.ctx.input.consume('jump');
     return typeof window === 'undefined' ? jump : this.pressed('Space');
+  }
+  /** Space or a click with its own moment; the earlier one of two. */
+  strike(): Press | undefined {
+    this.fresh.delete('Space');
+    const { input } = this.ctx;
+    return earlier(input.take('jump'), input.take('primary'));
+  }
+  /** Letting go of either. */
+  released(): Press | undefined {
+    const { input } = this.ctx;
+    return earlier(input.released('jump'), input.released('primary'));
+  }
+  /** The view at the moment of a press, before this frame has turned it. */
+  viewAt(look: Look): Look {
+    return {
+      yaw: clamp(
+        this.view.yaw - wrap(look.yaw - this.last.yaw),
+        -this.limit.yaw,
+        this.limit.yaw,
+      ),
+      pitch: clamp(
+        this.view.pitch + look.pitch - this.last.pitch,
+        -this.limit.down,
+        this.limit.up,
+      ),
+    };
   }
   /** −1…1 from A/D and the arrow keys; up is positive. */
   axes() {
