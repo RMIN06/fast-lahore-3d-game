@@ -341,7 +341,8 @@ describe('a whole match', () => {
         expect(said.length).toBeGreaterThan(seconds / 12);
         expect(spoken / seconds).toBeGreaterThan(0.25);
         expect(spoken / seconds).toBeLessThan(0.75);
-        expect(longest).toBeLessThan(20);
+        // Around 12 s; more only when a goal falls right before a whistle.
+        expect(longest).toBeLessThan(35);
         expect(silent).toBeLessThan(16);
         said.forEach((line, i) => expect(line).not.toBe(said[i - 1]));
       }

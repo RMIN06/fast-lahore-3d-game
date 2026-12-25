@@ -23,6 +23,16 @@ const PASSES = 3;
 const QUIET = 9;
 /** A breath before something small (s). */
 const BREATHER = 0.7;
+/** After so long without a break the second man keeps quiet (s). */
+const ENOUGH = 8;
+/** Then these pass without a word too: nothing has been decided yet. */
+const CAN_WAIT: ReadonlySet<Slot> = new Set<Slot>([
+  'shoot',
+  'long-shot',
+  'save-catch',
+  'foul',
+  'corner',
+]);
 /** Seconds until the same small thing is worth a word again. */
 const EVERY: Partial<Record<Slot, number>> = {
   build: 6,
@@ -63,6 +73,8 @@ export class Commentary extends Commentator<Slot> {
   /** Seconds since the beginning, and since somebody last spoke. */
   private time = 0;
   private still = 0;
+  /** They have been speaking without a break for so long. */
+  private talking = 0;
   /** When something small was last said. */
   private readonly at = new Map<Slot, number>();
   private answered = -Infinity;
@@ -97,8 +109,9 @@ export class Commentary extends Commentator<Slot> {
     slots: Slot | readonly Slot[],
     how: { now?: boolean; fresh?: number; within?: number } = {},
   ): boolean {
-    const said = super.say(slots, how);
     const first = typeof slots === 'string' ? slots : slots[0]!;
+    if (this.talking > ENOUGH && CAN_WAIT.has(first)) return false;
+    const said = super.say(slots, how);
     if (said && !first.endsWith('+')) this.spoke = true;
     return said;
   }
@@ -111,6 +124,7 @@ export class Commentary extends Commentator<Slot> {
     super.update(dt);
     this.time += dt;
     this.still = this.busy ? 0 : this.still + dt;
+    this.talking = this.busy ? this.talking + dt : 0;
     if (!playing || this.busy) return;
     if (run > 0) this.small('attack', { within: run, fresh: 0.3 });
     if (this.still > QUIET) this.small('quiet');
@@ -126,7 +140,7 @@ export class Commentary extends Commentator<Slot> {
     return said;
   }
   private answer(slot: Slot) {
-    if (this.time - this.answered < ANSWERS) return;
+    if (this.time - this.answered < ANSWERS || this.talking > ENOUGH) return;
     this.answered = this.time;
     this.say(slot, { fresh: 4 });
   }
