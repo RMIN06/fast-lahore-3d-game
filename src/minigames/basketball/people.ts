@@ -1,8 +1,12 @@
 // The other side: invented first names, each with a way of playing. Numbers
 // around 1 say how much better or worse than the level they are at something.
 
+import type { PersonId } from '../../realism/people';
+
 export interface Foe {
   name: string;
+  /** His looks: somebody in shirt and trousers. */
+  person: PersonId;
   number: number;
   /** Speed of the feet. */
   feet: number;
@@ -19,6 +23,7 @@ export interface Foe {
 export const FOES: readonly Foe[] = [
   {
     name: 'Zain',
+    person: 'student_m4',
     number: 15,
     feet: 0.94,
     shot: 0.95,
@@ -29,6 +34,7 @@ export const FOES: readonly Foe[] = [
   },
   {
     name: 'Rehan',
+    person: 'student_m1',
     number: 3,
     feet: 1.1,
     shot: 0.85,
@@ -39,6 +45,7 @@ export const FOES: readonly Foe[] = [
   },
   {
     name: 'Faizan',
+    person: 'student_m2',
     number: 30,
     feet: 0.98,
     shot: 1.3,
@@ -49,6 +56,7 @@ export const FOES: readonly Foe[] = [
   },
   {
     name: 'Daud',
+    person: 'student_m1',
     number: 9,
     feet: 1.03,
     shot: 1,

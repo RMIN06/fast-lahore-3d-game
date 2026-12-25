@@ -55,6 +55,7 @@ import type { Cross } from './hooper';
 import { Man } from './man';
 import type { Shot } from './man';
 import type { Moment } from './moments';
+import { bodyOf } from './body';
 import { FOES } from './people';
 import type { Foe } from './people';
 import { Replay } from './replay';
@@ -237,11 +238,12 @@ export class Duel implements Session {
       (foe, i) =>
         new Man(
           'them',
-          stage.athlete(
+          bodyOf(
+            stage,
             `basketball-${foe.name}`,
+            foe.person,
             SLEEVES[i]!,
             COURT_EASY,
-            'other',
             { color: KITS[1], number: foe.number },
             PANTS.them,
           ),

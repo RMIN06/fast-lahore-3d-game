@@ -1,4 +1,5 @@
 import './basketball.css';
+import { bodyOf } from './body';
 import { Mesh, MeshBasicMaterial, RingGeometry, Vector3 } from 'three';
 import type { Object3D } from 'three';
 import { z } from 'zod';
@@ -197,11 +198,12 @@ export class Shooting implements Session {
         surface: 'concrete',
         strength: 0.3,
       });
-    this.friend = stage.athlete(
+    this.friend = bodyOf(
+      stage,
       'basketball-friend',
+      'student_m2',
       '#6f7f8c',
       EASY,
-      'other',
       { color: '#c9a227', number: 4 },
       PANTS,
     );
