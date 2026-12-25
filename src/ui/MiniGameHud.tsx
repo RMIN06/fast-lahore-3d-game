@@ -68,7 +68,7 @@ function GameHud() {
   if (active)
     return (
       <section
-        className="minigame-hud"
+        className={hud?.own ? 'gone' : 'minigame-hud'}
         aria-label="Mini-game"
         data-testid="minigame-hud"
       >
@@ -123,7 +123,7 @@ function GameMenu({ title, hud }: { title: string; hud: Hud }) {
   const question = hud.question!;
   return (
     <section
-      className="game-menu"
+      className={hud.own ? 'game-menu game-menu--ground' : 'game-menu'}
       aria-label={title}
       data-testid="minigame-hud"
     >

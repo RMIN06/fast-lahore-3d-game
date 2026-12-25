@@ -29,6 +29,8 @@ export interface MiniGameHud {
     /** A menu in the middle of the picture, with this title, for the mouse. */
     menu?: string;
   };
+  /** The game draws score and keys itself: these words are for screen readers. */
+  own?: boolean;
   /** Charge meter 0..1 while holding the mouse. */
   charge?: number;
   /** Table games: a panel beside the board instead of the sign above the play. */

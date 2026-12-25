@@ -1,7 +1,9 @@
 import type { Ground, Play } from './play';
 import './screen.css';
 
-// The match on the screen: scoreboard, big words, bar and field plan. Written
+// The match on the screen: the board of the ground with its number plates at the
+// lower left and what the commentators say on top of it, the keys and the bar in
+// the middle, the field at the lower right. Written
 // straight to the page, because a bar that has to be hit cannot wait for the
 // slower HUD. In unit tests there is no page and nothing happens.
 
@@ -16,6 +18,28 @@ export interface Bar {
   needle?: number | undefined;
 }
 export type Tone = 'plain' | 'good' | 'bad';
+/** What stands on the board. */
+export interface Score {
+  team: string;
+  target?: number | undefined;
+  runs: number;
+  wickets: number;
+  /** "1.3 of 5" */
+  over: string;
+  /** "Need 7", "from 5 balls". */
+  need: readonly [big: string, small: string];
+  marks: readonly string[];
+  /** Who bats. */
+  line: string;
+}
+export interface Key {
+  /** `left` and `right` are drawn as the buttons of a mouse. */
+  key: string;
+  text: string;
+  on?: boolean;
+}
+const MOUSE = (side: 'left' | 'right') =>
+  `<svg viewBox="0 0 18 24" width="18" height="24" aria-hidden="true"><path d="${side === 'left' ? 'M9 1.5A7.5 7.5 0 0 0 1.5 9v1.5H9z' : 'M9 1.5A7.5 7.5 0 0 1 16.5 9v1.5H9z'}" class="is-pressed"/><rect x="1.5" y="1.5" width="15" height="21" rx="7.5"/><path d="M9 1.5v9M1.5 10.5h15"/></svg>`;
 
 const SIZE = 380;
 
@@ -49,8 +73,19 @@ export class Screen {
       this.parts.set(name, e);
       return e;
     };
-    const board = add('board', 'div', 'cricket-board', root);
-    add('title', 'b', '', board);
+    const corner = add('corner', 'div', 'cricket-corner', root);
+    const talk = add('talk', 'p', 'cricket-talk', corner);
+    add('talk-who', 'b', '', talk);
+    add('talk-text', 'span', '', talk);
+    const board = add('board', 'div', 'cricket-board', corner);
+    const title = add('title', 'div', 'cricket-title', board);
+    add('team', 'b', '', title);
+    add('overs', 'span', '', title);
+    const row = add('row', 'div', 'cricket-row', board);
+    add('plates', 'div', 'cricket-plates', row);
+    const need = add('need', 'div', 'cricket-need', row);
+    add('need-big', 'b', '', need);
+    add('need-small', 'span', '', need);
     add('over', 'div', 'cricket-over', board);
     add('line', 'small', '', board);
     const big = add('big', 'div', 'cricket-big', root);
@@ -59,18 +94,28 @@ export class Screen {
     add('call', 'div', 'cricket-call', root);
     const low = add('low', 'div', 'cricket-low', root);
     add('word', 'div', 'cricket-word', low);
+    add('keys', 'div', 'cricket-keys', low);
     const bar = add('bar', 'div', 'cricket-bar', low);
     for (const n of ['fair', 'green', 'over', 'needle'])
       add(`bar-${n}`, 'i', `is-${n}`, bar);
     for (const n of ['Early', 'Perfect', 'Late'])
       add(`bar-${n}`, 'b', `is-${n.toLowerCase()}`, bar).textContent = n;
-    add('keys', 'div', 'cricket-keys', low);
+    add('balls', 'div', 'cricket-balls', low);
     const plan = add('plan', 'canvas', 'cricket-plan', root);
     const c = plan as HTMLCanvasElement;
     c.width = c.height = SIZE;
     this.pen = c.getContext('2d') ?? undefined;
     page.body.append(root);
-    for (const n of ['big', 'call', 'bar', 'keys', 'board', 'plan'])
+    for (const n of [
+      'big',
+      'call',
+      'bar',
+      'keys',
+      'balls',
+      'board',
+      'plan',
+      'talk',
+    ])
       this.show(n, false);
   }
 
@@ -91,14 +136,26 @@ export class Screen {
       this.parts.get(name)!.className = extra ? `${base} ${extra}` : base;
   }
 
-  board(title: string, line: string, marks: readonly string[]) {
+  board(s: Score | undefined) {
     if (!this.root) return;
-    this.show('board', title !== '');
-    this.write('title', title);
-    this.write('line', line);
+    this.show('board', s !== undefined);
+    if (!s) return;
+    const { marks } = s;
+    this.write(
+      'team',
+      s.target === undefined ? s.team : `${s.team}, target ${s.target}`,
+    );
+    this.write('overs', `Over ${s.over}`);
+    this.write('need-big', s.need[0]);
+    this.write('need-small', s.need[1]);
+    this.write('line', s.line);
+    this.plates(s.runs, s.wickets);
     if (!this.is('marks', marks.join(' '))) return;
+    // Empty places for the balls that are still to come.
+    const legal = marks.filter((m) => !/^(nb|wd)/.test(m)).length;
+    const rest = Array.from({ length: Math.max(0, 6 - legal) }, () => '');
     this.parts.get('over')!.replaceChildren(
-      ...marks.map((m) => {
+      ...[...marks, ...rest].map((m) => {
         const e = document.createElement('i');
         e.textContent = m;
         e.className = m.endsWith('W')
@@ -107,10 +164,41 @@ export class Screen {
             ? 'is-six'
             : m.endsWith('4')
               ? 'is-four'
-              : '';
+              : m
+                ? ''
+                : 'is-open';
         return e;
       }),
     );
+  }
+  /** One plate for each digit; a new number is hung up with a small turn. */
+  private plates(runs: number, wickets: number) {
+    const text = `${runs}/${wickets}`;
+    if (!this.is('plates', text)) return;
+    const box = this.parts.get('plates')!;
+    const old = [...box.children].map((e) => e.textContent);
+    const fresh = [...text];
+    let out = false;
+    box.replaceChildren(
+      ...fresh.map((d, i) => {
+        const e = document.createElement('i');
+        e.textContent = d;
+        if (d === '/') out = true;
+        const cls = d === '/' ? 'is-gap' : out ? 'is-out' : '';
+        // Counted from the right: a third digit moves nothing.
+        const same = old[old.length - fresh.length + i] === d;
+        e.className = `${cls}${old.length && !same ? ' is-new' : ''}`.trim();
+        return e;
+      }),
+    );
+  }
+  /** What a commentator says. */
+  talk(who: string, text: string) {
+    if (!this.root) return;
+    this.show('talk', text !== '');
+    if (!text) return;
+    this.write('talk-who', who);
+    this.write('talk-text', text);
   }
   big(word: string, sub = '', tone: Tone = 'plain') {
     if (!this.root) return;
@@ -165,16 +253,33 @@ export class Screen {
       this.parts.get('bar-needle')!.style.left =
         `${Math.max(0, Math.min(1, b.needle)) * 100}%`;
   }
-  keys(list: readonly { key: string; text: string; on: boolean }[]) {
+  /** What the mouse and the keys do now. */
+  keys(list: readonly Key[]) {
+    this.list('keys', list);
+  }
+  /** The balls to choose from. */
+  balls(list: readonly Key[]) {
+    this.list('balls', list);
+  }
+  private list(name: 'keys' | 'balls', list: readonly Key[]) {
     if (!this.root) return;
-    this.show('keys', list.length > 0);
-    if (!this.is('keys', list.map((k) => k.text + String(k.on)).join('|')))
+    this.show(name, list.length > 0);
+    if (!list.length) return;
+    if (
+      !this.is(
+        name,
+        list.map((k) => k.key + k.text + String(Boolean(k.on))).join('|'),
+      )
+    )
       return;
-    this.parts.get('keys')!.replaceChildren(
+    this.parts.get(name)!.replaceChildren(
       ...list.map((k) => {
         const e = document.createElement('span');
         const b = document.createElement('kbd');
-        b.textContent = k.key;
+        if (k.key === 'left' || k.key === 'right') {
+          b.className = 'is-mouse';
+          b.innerHTML = MOUSE(k.key);
+        } else b.textContent = k.key;
         e.append(b, k.text);
         if (k.on) e.className = 'is-on';
         return e;
@@ -186,7 +291,7 @@ export class Screen {
    * The field from above, the way the player looks: `side` 1 has the bowler at
    * the top (batting), −1 the batter (bowling).
    */
-  plan(play: Play | undefined, side: 1 | -1, aim?: number, color = '#ffc978') {
+  plan(play: Play | undefined, side: 1 | -1, aim?: number, color = '#ffcf3a') {
     const g = this.pen;
     if (!this.root) return;
     this.show('plan', play !== undefined);
@@ -204,10 +309,10 @@ export class Screen {
     g.beginPath();
     for (const [x, z] of this.ground.edge) g.lineTo(X(z), Y(x));
     g.closePath();
-    g.fillStyle = '#23432fd9';
+    g.fillStyle = '#123c2ee6';
     g.fill();
     g.lineWidth = 3;
-    g.strokeStyle = '#f3eee4b0';
+    g.strokeStyle = '#ffffff';
     g.stroke();
     const { half, crease } = this.ground;
     g.lineWidth = 9;
@@ -224,9 +329,9 @@ export class Screen {
       g.lineTo(X(-Math.sin(aim) * 30), Y(crease - Math.cos(aim) * 30));
       g.stroke();
     }
-    for (const m of play.men) dot(m.x, m.z, 8, '#f3eee4');
-    for (const r of play.runners) dot(r.x, 1, 7, '#4fa3ff');
-    dot(play.ball.x, play.ball.z, 5, '#ff5b4d');
+    for (const m of play.men) dot(m.x, m.z, 9, '#ffffff');
+    for (const r of play.runners) dot(r.x, 1, 8, '#ffcf3a');
+    dot(play.ball.x, play.ball.z, 6, '#ff5b4d');
   }
 
   dispose() {

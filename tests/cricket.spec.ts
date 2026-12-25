@@ -121,7 +121,7 @@ test('bowling: two overs with the bar, to the end', async ({ page }) => {
   await settings(page);
   const word = page.getByTestId('cricket-word');
   await expect(page.getByTestId('cricket-title')).toContainText('target 24');
-  await expect(page.getByTestId('cricket-keys')).toContainText(
+  await expect(page.getByTestId('cricket-balls')).toContainText(
     /Leg spin.*Yorker.*Bouncer.*Slower ball.*Googly/,
   );
   const words = new Set<string>();
@@ -204,7 +204,7 @@ test('a match starts with questions; batting has aim, plan and calls', async ({
   await phone.getByRole('tab', { name: 'Games' }).click();
   await phone.getByTestId('play-cricket-batting').click();
   await settings(page);
-  await expect(page.getByTestId('cricket-title')).toContainText('You 0/0');
+  await expect(page.getByTestId('cricket-title')).toContainText('You bat');
   const { met, called, runs } = await page.evaluate(
     () =>
       new Promise<{ met: string; called: string; runs: string }>((resolve) => {
