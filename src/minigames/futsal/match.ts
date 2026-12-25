@@ -3264,7 +3264,11 @@ export class FutsalMatch implements Session {
   private getUp(dt: number) {
     for (const { who } of this.men) {
       const shift = (who.motion as F.Move | undefined)?.shift;
-      if (!shift || who.t + dt * who.rate < who.motion!.seconds) continue;
+      // Before it fades: the fading would draw the body back again.
+      const end = shift
+        ? who.motion!.seconds - (who.motion!.fade?.[1] ?? 0.25)
+        : 0;
+      if (!shift || who.t + dt * who.rate < end) continue;
       const k = shift * who.solver.scale;
       const { x, y, z } = who.at,
         { look: eyes } = who;
