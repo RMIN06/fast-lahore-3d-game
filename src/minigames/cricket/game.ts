@@ -22,7 +22,12 @@ import { playSound } from '../../systems/audio-events';
 import { readKept, writeKept } from '../../systems/keep';
 import { CommentaryVoice, stylesOf } from '../../world/commentary-voice';
 import { STYLES } from '../sports/commentary';
-import type { Style } from '../sports/commentary';
+import {
+  savedStyle,
+  savedVoice,
+  STYLE_KEY,
+  VOICE_KEY,
+} from '../sports/commentary-setup';
 import {
   CHOICES,
   Commentary,
@@ -245,20 +250,7 @@ const spotsOf = (f: FieldName) =>
   CRICKET.fields[f] as unknown as readonly Spot[];
 
 /** What the player chose the last time. */
-const VOICE_KEY = 'cricket-commentary';
-const savedVoice = () =>
-  readKept<Choice>(VOICE_KEY, z.enum(['both', 'en', 'ur', 'off']), 'both');
-
-const STYLE_KEY = 'commentary-style';
 const MANNERS = stylesOf('cricket');
-const savedStyle = (): Style => {
-  const kept = readKept<Style>(
-    STYLE_KEY,
-    z.enum(['standard', 'funky']),
-    'funky',
-  );
-  return MANNERS.includes(kept) ? kept : (MANNERS[0] ?? 'funky');
-};
 
 const SETUP_KEY = 'cricket-setup';
 const upTo = (n: number) => z.number().int().min(0).max(n);
@@ -276,7 +268,7 @@ export class Cricket implements Session {
   readonly stage: Stage;
   readonly ground: Ground;
   private readonly screen: Screen;
-  private readonly voice = new CommentaryVoice('cricket', savedStyle());
+  private readonly voice = new CommentaryVoice('cricket', savedStyle(MANNERS));
   private readonly talk = new Commentary(
     savedVoice(),
     this.voice,

@@ -1,31 +1,36 @@
-// The lines of the two cricket commentators, from scripts/commentary/en.json and
-// ur.json: { slot: [{ text, beats: [{ s, t }] }] }. `s` is what the voice reads
+// The lines of the two commentators, from scripts/commentary/en.json and ur.json
+// (cricket), futsal-en.json and futsal-ur.json: { slot: [{ text, beats: [{ s, t }] }] }. `s` is what the voice reads
 // (Urdu in Devanagari), `t` how it is said: low, calm, rise, hold, burst, fall, fast.
-//   node scripts/commentary-lines.mjs            the words for the game
-//   node scripts/commentary-lines.mjs <folder>   and the lists for the voices
+//   node scripts/commentary-lines.mjs            the words for both games
+//   node scripts/commentary-lines.mjs <folder>   and the lists for the voices of cricket
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
-const read = (tongue) =>
+const read = (name) =>
   JSON.parse(
-    readFileSync(new URL(`./commentary/${tongue}.json`, import.meta.url)),
+    readFileSync(new URL(`./commentary/${name}.json`, import.meta.url)),
   );
-const lines = { en: read('en'), ur: read('ur') };
 
-const words = Object.fromEntries(
-  Object.entries(lines).map(([tongue, slots]) => [
-    tongue,
-    Object.fromEntries(
-      Object.keys(lines.en).map((slot) => [
-        slot,
-        slots[slot].map((l) => l.text),
-      ]),
-    ),
-  ]),
-);
-writeFileSync(
-  new URL('../src/minigames/cricket/commentary-words.json', import.meta.url),
-  JSON.stringify(words, null, 2) + '\n',
-);
+/** The words of one game in both languages, the slots in the order of the English file. */
+const write = (sport, lines) => {
+  const words = Object.fromEntries(
+    Object.entries(lines).map(([tongue, slots]) => [
+      tongue,
+      Object.fromEntries(
+        Object.keys(lines.en).map((slot) => [
+          slot,
+          slots[slot].map((l) => l.text),
+        ]),
+      ),
+    ]),
+  );
+  writeFileSync(
+    new URL(`../src/minigames/${sport}/commentary-words.json`, import.meta.url),
+    JSON.stringify(words, null, 2) + '\n',
+  );
+};
+const lines = { en: read('en'), ur: read('ur') };
+write('cricket', lines);
+write('futsal', { en: read('futsal-en'), ur: read('futsal-ur') });
 
 const out = process.argv[2];
 if (out) {

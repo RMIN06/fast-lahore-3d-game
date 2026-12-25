@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { Look } from '../../systems/input-map';
 import { aimWithMouse, freeMouse } from '../../state/mouse-lock';
 import { readKept, writeKept } from '../../systems/keep';
+import { CommentaryVoice, stylesOf } from '../../world/commentary-voice';
 import { lighterPicture } from '../cricket/sharpness';
 import { Charger } from '../kit';
 import type {
@@ -16,6 +17,7 @@ import type {
 } from '../types';
 import { Arrival, Athlete, sample } from '../sports/athlete';
 import type { Motion, Stance } from '../sports/athlete';
+import { Booth, savedStyle, savedVoice } from '../sports/commentary-setup';
 import { futsalCourt, toEdge } from '../sports/courts';
 import { BALLS, Flight, STEP, meetPlane, solveLaunch } from '../sports/flight';
 import type { Meeting } from '../sports/flight';
@@ -35,6 +37,7 @@ import { Stage, clamp, ease } from '../sports/stage';
 import type { Key } from '../sports/tv';
 import { gifted, OURS, THEIRS } from './cast';
 import { KEEPER_COLORS, kitOf, TEAM_COLORS } from './colors';
+import { Commentary } from './commentary';
 import { Entrance } from './entrance';
 import { feedback } from './events';
 import type { FutsalEvent, Kicked, Said, Who } from './events';
@@ -121,7 +124,8 @@ const KEYS = 45;
 /** The view turns by itself when the mouse has rested this long (s). */
 const RESTED = 1.1;
 /** Full time is seen for a moment before the result card comes. */
-const OUTRO = 3;
+const OUTRO = 3,
+  LAST_WORDS = 5;
 const RUBBER = 0x24241f;
 
 /** The kick a foot is on its way to. */
@@ -185,7 +189,7 @@ export interface MatchPlan {
   /** Seconds of golden goal after a draw. */
   extra: number;
   /** Penalties, when it is still level after that. */
-  shootout?: () => Session;
+  shootout?: (level: Level) => Session;
   /** The computer plays for you too (tests). */
   auto?: boolean;
 }
@@ -228,6 +232,7 @@ const choice = newChoice();
 const HALVES = [45, 120, 300, 600] as const;
 const TIMES = ['2 x 45 s', '2 x 2 min', '2 x 5 min', '2 x 10 min'];
 const LEVELS = ['easy', 'normal', 'hard'] as const;
+const VOICES = stylesOf('futsal');
 const SETUP = 'futsal-setup';
 const setupSchema = z.object({
   time: z.number().int().min(0).max(3),
@@ -287,6 +292,10 @@ export class FutsalMatch implements Session {
   readonly screen = new FutsalScreen();
   /** Everything that happens passes here once (events.ts). */
   onEvent: ((e: FutsalEvent) => void) | undefined;
+  private readonly voice = new CommentaryVoice('futsal', savedStyle(VOICES));
+  /** What the commentators say. */
+  readonly talk = new Commentary(savedVoice(), this.voice, undefined, true);
+  private readonly booth = new Booth(this.talk, this.voice, VOICES);
   private readonly people = new Map<string, Athlete>();
   /** Those who are on the court now, with the referee. */
   private readonly playing: Athlete[] = [];
@@ -474,6 +483,7 @@ export class FutsalMatch implements Session {
       () => [
         ['Restart', () => this.again()],
         ['Change the match', () => this.open()],
+        ...this.booth.picks(() => this.pause.show()),
       ],
       () => !this.sets,
     );
@@ -593,6 +603,7 @@ export class FutsalMatch implements Session {
   /** Opens the screen on which everything can be set. */
   private open() {
     this.pause.close();
+    this.myself();
     this.sets = true;
     this.intro = false;
     this.party = undefined;
@@ -600,6 +611,7 @@ export class FutsalMatch implements Session {
     const { match } = this;
     Object.assign(match, newMatch(match.halfSeconds, match.extra));
     this.lineUp();
+    this.talk.begin();
     freeMouse();
   }
   private settings(): SetupHud {
@@ -621,6 +633,7 @@ export class FutsalMatch implements Session {
           options: ['Easy', 'Normal', 'Hard'],
           at: chosen.level,
         },
+        ...this.booth.rows(),
       ],
       go: 'Kick off',
       foes: {
@@ -635,6 +648,7 @@ export class FutsalMatch implements Session {
     if (id === 'go') return this.begin();
     const [row, to] = id.split(':');
     const i = Number(to);
+    if (this.booth.act(row, i)) return;
     if (row === 'players') {
       this.cast(i ? 5 : 3);
       return this.lineUp();
@@ -648,6 +662,8 @@ export class FutsalMatch implements Session {
   private begin() {
     const { ctx, match, plan, chosen } = this;
     this.sets = false;
+    // An old click must not end the entrance at once.
+    this.skips();
     match.halfSeconds = HALVES[chosen.time]!;
     // A short match has a short golden goal.
     match.extra = chosen.time === 0 ? Math.min(30, plan.extra) : plan.extra;
@@ -665,10 +681,18 @@ export class FutsalMatch implements Session {
     this.shown.visible = false;
     this.tell({ type: 'walkin' });
   }
+  /** Into your own body again, if you went on as a friend (E). */
+  private myself() {
+    if (this.you.who === this.people.get('you')) return;
+    this.cast(this.size);
+    this.setLevel(this.level);
+  }
   /** The same match from the start. */
   private again(loud = true) {
     const { match, ctx } = this;
     this.pause.close();
+    this.myself();
+    this.goalTime = 0;
     Object.assign(match, newMatch(match.halfSeconds, match.extra));
     this.party = undefined;
     this.intro = false;
@@ -682,22 +706,25 @@ export class FutsalMatch implements Session {
     for (const k of Object.keys(this.tally) as (keyof typeof this.tally)[])
       this.tally[k] = 0;
     this.charger.reset(ctx.input);
+    this.talk.begin();
     this.lineUp();
     if (loud) this.whistle();
   }
   /** The two files walk to the middle; a click goes on. */
   private walkIn(dt: number) {
-    const { entrance, stage, ctx } = this;
+    const { entrance, stage } = this;
     entrance.update(dt);
     stage.update(dt, this.ball);
     this.draw(dt);
     if (!entrance.over && !this.skips()) return;
     this.intro = false;
     this.shown.visible = true;
-    this.charger.reset(ctx.input);
+    this.lift = true;
     this.lineUp();
     this.whistle();
   }
+  /** The button that went on is still down: letting it go is no shot. */
+  private lift = false;
   private skips() {
     const { input } = this.ctx;
     let hit = false;
@@ -710,6 +737,7 @@ export class FutsalMatch implements Session {
   escape(): boolean {
     if (this.done) return false;
     if (this.inner) return this.inner.escape?.() ?? false;
+    this.talk.silence();
     return this.pause.toggle();
   }
   get quit(): boolean {
@@ -719,6 +747,7 @@ export class FutsalMatch implements Session {
   /** Everything worth a word goes through here. */
   private tell(e: FutsalEvent) {
     this.onEvent?.(e);
+    this.talk.hear(e);
     const said = feedback(e);
     if (said) {
       this.told = said;
@@ -1456,6 +1485,10 @@ export class FutsalMatch implements Session {
     const can = playing && this.reach;
     // The ball is seen where it was at the end of the last frame.
     const keep = EARLY + dt;
+    if (this.lift) {
+      this.lift = input.isHeld('primary');
+      this.charger.reset(input);
+    }
     const shot = this.charger.fire(input, can, keep);
     const click = input.take('secondary', keep);
     if (click && playing) {
@@ -1482,6 +1515,8 @@ export class FutsalMatch implements Session {
       const stabs =
         input.take('tackle', 0.1) ??
         (click && this.owner?.team === 1 ? click : undefined);
+      // A ball won with the right button is not passed on at once.
+      if (stabs && stabs === click) this.early = 0;
       if (
         stabs &&
         input.isHeld('sprint') &&
@@ -1797,6 +1832,8 @@ export class FutsalMatch implements Session {
     this.bodies[best.n]!.you = true;
     you.id.you = false;
     best.id.you = true;
+    // The names stay with who plays: "You" is always the one you move.
+    [you.id.name, best.id.name] = [best.id.name, you.id.name];
     you.who.relax();
     you.goal.copy(you.who.at);
     you.top = 3;
@@ -2044,6 +2081,7 @@ export class FutsalMatch implements Session {
     const rx = ball.x - who.at.x,
       rz = ball.z - who.at.z;
     this.last = m.team;
+    this.kicker = m;
     m.touch -= dt;
     m.still = s < 0.7 ? m.still + dt : 0;
     if (s < 0.7) {
@@ -2120,6 +2158,23 @@ export class FutsalMatch implements Session {
       o.va = who.vx * u[0] + who.vz * u[1];
       o.vb = who.vx * w[0] + who.vz * w[1];
     }
+  }
+
+  /** Seconds until a man who runs free is in front of the goal; 0: nobody is. */
+  private get running() {
+    const { owner, bodies, half } = this;
+    if (!owner || owner.keeper || this.match.phase !== 'play') return 0;
+    const dir = this.dir(owner.team);
+    const { a, b, va } = bodies[owner.n]!;
+    const left = half - a * dir - 5;
+    if (left < 1 || left > 13 || va * dir < 2.6) return 0;
+    for (const o of bodies) {
+      const ahead = (o.a - a) * dir;
+      if (o.team === owner.team || o.keeper || ahead < -0.4 || ahead > 5)
+        continue;
+      if (Math.abs(o.b - b) < 2.2) return 0;
+    }
+    return left / (va * dir);
   }
 
   /** Seconds until somebody can be at the ball. */
@@ -2818,6 +2873,8 @@ export class FutsalMatch implements Session {
     const { kicker, shotFrom, passer, match, stage, men, ctx, ball } = this;
     if (!goal(match, team)) return;
     const last = kicker ?? shotFrom;
+    // Run over the line with the ball: no shot to tell about.
+    const shot = this.owner !== last;
     const own = last !== undefined && last.team !== team;
     const by = own ? undefined : last;
     const pass =
@@ -2839,7 +2896,9 @@ export class FutsalMatch implements Session {
     this.told = undefined;
     this.whistle(0.8);
     this.referee.signal('goal', this.dir(other(team)));
-    stage.sound('applause', ball, { strength: team === 0 ? 0.8 : 0.35 });
+    stage.sound('applause', ball, {
+      strength: (team === 0 ? 0.8 : 0.35) * this.booth.crowd,
+    });
     for (const m of men) {
       m.kicking = false;
       m.slide = -1;
@@ -2851,8 +2910,8 @@ export class FutsalMatch implements Session {
       by: by?.id,
       pass: pass?.id,
       own,
-      how: by ? this.shotHow : undefined,
-      metres: by ? this.shotFar : undefined,
+      how: by && shot ? this.shotHow : undefined,
+      metres: by && shot ? this.shotFar : undefined,
       score: [match.score[0], match.score[1]],
     });
     if (!ctx.renderer) return this.feel(team);
@@ -2906,6 +2965,7 @@ export class FutsalMatch implements Session {
     this.referee.update(dt, ball);
     if (!party.again) {
       party.update(dt, skip, shown);
+      this.jumps();
       stage.update(dt, ball);
       stage.show(shown, ball);
       if (party.live) this.replay.record(dt, shown);
@@ -2916,6 +2976,7 @@ export class FutsalMatch implements Session {
     this.draw(dt);
     if (!party.over) return false;
     this.party = undefined;
+    this.lift = true;
     this.match.pause = 0;
     this.goalTime = 0;
     return true;
@@ -3023,7 +3084,7 @@ export class FutsalMatch implements Session {
     if (you === them && this.plan.shootout) {
       // Same court, other game: its result ends the match.
       this.clean();
-      this.inner = this.plan.shootout();
+      this.inner = this.plan.shootout(this.level);
       return;
     }
     this.done = { summary: matchSummary(match), score: { you, them } };
@@ -3049,12 +3110,18 @@ export class FutsalMatch implements Session {
       this.rest(dt, true);
       return;
     }
+    this.talk.update(dt, match.phase === 'play', this.running);
     if (this.intro) return this.walkIn(dt);
     this.smallThings(dt);
     if (this.party && !this.celebrate(dt)) return;
     if (match.phase === 'over') {
       this.outro -= dt;
-      if (this.outro <= 0) return this.finish();
+      // The commentators may finish; a click goes on.
+      if (
+        this.outro <= 0 &&
+        (!this.talk.busy || this.outro < -LAST_WORDS || this.skips())
+      )
+        return this.finish();
       this.controls(dt);
       this.roll(dt);
       this.apart(dt);
@@ -3270,11 +3337,17 @@ export class FutsalMatch implements Session {
     }
   }
 
+  /** Headers and leaps leave the ground. */
+  private jumps() {
+    for (const { who } of this.men)
+      who.hop = (who.motion as F.Move | undefined)?.hop?.(who.t) ?? 0;
+  }
   /** Bodies, hands and picture. */
   private rest(dt: number, still = false) {
     const { stage, men, ball, match } = this;
     if (match.phase === 'over' || still)
       for (const m of men) if (this.ai(m)) m.who.push(dt, 0, 0, 5);
+    this.jumps();
     stage.update(dt, this.ball);
     if (match.phase === 'play')
       for (const m of men) if (m.keeper) this.hands(m);
@@ -3543,6 +3616,7 @@ export class FutsalMatch implements Session {
 
   hud(): MiniGameHud {
     if (this.inner) return this.inner.hud();
+    this.booth.write(this.screen);
     const m = this.match;
     const score = `You ${m.score[0]} – ${m.score[1]} Them`;
     const paused = this.pause.hud(score, 'The match waits for you.');
@@ -3596,6 +3670,7 @@ export class FutsalMatch implements Session {
   }
 
   private clean() {
+    this.talk.silence();
     this.sharpAgain();
     this.shelters.dispose();
     this.screen.dispose();

@@ -523,6 +523,7 @@ describe('you play', () => {
       'players',
       'time',
       'level',
+      'voice',
     ]);
     g.act('players:1');
     g.act('time:2');
