@@ -58,12 +58,19 @@ export const SHARED_GAMES: readonly SharedGame[] = [
     sides: 'two',
     start: later('futsal', () => import('./futsal').then((m) => m.startFutsal)),
   },
+  {
+    id: 'basketball',
+    modes: ['freethrows', 'shootout'],
+    sides: 'two',
+    start: later('basketball', () =>
+      import('./basketball').then((m) => m.startBasketball),
+    ),
+  },
   rally('badminton'),
   rally('tabletennis'),
   // The game for one, for everybody at the same time, with one table of scores.
   each('quiz', 'five'),
   each('labdebug', 'four'),
   each('bookhunt', 'timed'),
-  each('basketball', 'freethrows', 'shootout'),
   each('streetcricket', 'three'),
 ];
