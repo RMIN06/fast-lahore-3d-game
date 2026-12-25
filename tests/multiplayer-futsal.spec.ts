@@ -197,6 +197,12 @@ async function play(host: Side, guest: Side) {
     await expect
       .poll(async () => (await seen(page))?.started, { timeout: 60_000 })
       .toBe(true);
+  // The mouse aims from the start: the first click already plays.
+  for (const page of sides)
+    if ('getByTestId' in page)
+      expect(
+        await page.evaluate(() => document.pointerLockElement?.tagName),
+      ).toBe('CANVAS');
   expect((await seen(host))!.leading).toBe(true);
   expect((await seen(guest))!.leading).toBe(false);
   expect((await seen(host))!.you).not.toBe((await seen(guest))!.you);

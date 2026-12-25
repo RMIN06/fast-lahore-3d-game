@@ -24,6 +24,7 @@ import {
 import { clamp } from '../../minigames/sports/stage';
 import type { MiniGameHud, Session } from '../../minigames/types';
 import type { SoundId, SoundOptions } from '../../systems/audio-events';
+import { aimWithMouse } from '../../state/mouse-lock';
 import { DEFAULT_AVATAR } from '../../systems/save';
 import type { Avatar } from '../../systems/save';
 import type { SharedContext } from '../contract';
@@ -207,6 +208,7 @@ export class SharedFutsal extends FutsalMatch {
     // Nothing is kicked before everybody is there.
     this.match.phase = 'goal';
     room.onEvent((id, event) => this.hear(id, event));
+    aimWithMouse(room);
   }
 
   // ----------------------------------------------------------------- friends
