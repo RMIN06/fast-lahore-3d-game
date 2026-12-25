@@ -3446,17 +3446,19 @@ export class FutsalMatch implements Session {
     }
     const { back } = this;
     const k = back / BACK;
-    // A little to the right, so that the ball is not hidden behind you.
+    // A little to the right, so that the ball is not hidden behind you; close
+    // to the goal more, for the keeper.
+    const aside = 0.6 + Math.min(0.5, (1 - k) * 2.4);
     from.set(
-      x + s * back + c * 0.6,
+      x + s * back + c * aside,
       y + 1.75 + (HIGH - 1.75) * k + (1 - k) * 0.7 - pitch * 1.1,
-      z + c * back - s * 0.6,
+      z + c * back - s * aside,
     );
     this.pitch.keepInside(from, 0.4);
     to.set(
-      x - s * 6 + c * 0.4,
+      x - s * 6 + c * (aside - 0.2),
       y + 0.12 + Math.tan(pitch) * 8,
-      z - c * 6 - s * 0.4,
+      z - c * 6 - s * (aside - 0.2),
     );
   }
 
