@@ -5,6 +5,7 @@ import {
   isRally,
   leaveCricket,
   startBasketball,
+  startCricket,
   startFutsal,
   startNewGame,
   startRally,
@@ -178,6 +179,7 @@ async function open(page: Page, area: string, id: string, mode: string) {
   await button.click();
   await expect(phone).toBeHidden();
   await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
+  if (id === 'cricket') await startCricket(page);
   if (id === 'futsal') await startFutsal(page);
   if (id === 'basketball') await startBasketball(page);
   if (isRally(id)) await startRally(page);
