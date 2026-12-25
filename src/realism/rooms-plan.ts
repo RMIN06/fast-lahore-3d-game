@@ -3,6 +3,8 @@ import { hasDoorLeaf } from '../systems/interior';
 import type {
   FloorLayout,
   InteriorLayout,
+  LinkLeg,
+  Opening as FloorOpening,
   Rect,
   RoomLayout,
 } from '../systems/interior';
@@ -48,6 +50,8 @@ export interface Opening {
   style?: WindowStyle;
   /** Which glass front (only of kind `glazing`). */
   front?: CellStyle['front'];
+  /** What the corner of the room took from each end. */
+  cut?: [number, number];
 }
 export interface Side {
   name: SideName;
@@ -65,7 +69,8 @@ export interface Side {
   /** Windows follow the regular pattern of `windowCentres` (used for sun patches). */
   regular: boolean;
 }
-export type Zone = 'core' | 'rooms';
+/** `link`: a passage to another block, which is seen from there without the rest. */
+export type Zone = 'core' | 'rooms' | 'link';
 export interface Cell {
   id: string;
   kind: string;
@@ -82,8 +87,8 @@ export interface Cell {
   y0: number;
   y1: number;
   sides: Record<SideName, Side>;
-  floorHoles: Rect[];
-  ceilingHoles: Rect[];
+  floorHoles: FloorOpening[];
+  ceilingHoles: FloorOpening[];
 }
 
 const near = (a: number, b: number) => Math.abs(a - b) < 0.01;
@@ -231,7 +236,12 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
     kind: string,
     area: Rect,
     zone: Zone,
-    extra: { room?: RoomLayout; box?: Rect },
+    extra: {
+      room?: RoomLayout;
+      box?: Rect;
+      rise?: number;
+      windows?: LinkLeg['windows'];
+    },
   ): Cell => {
     // A hall with columns has its lamps between the beams, the open room its own rows.
     const hallLights =
@@ -245,7 +255,9 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
     const own = cellStyleOf(layout.buildingId, kind),
       style = hallLights ? { ...own, light: hallLights } : own;
     const below = floor.level < 0;
-    const window = ROOM_STYLES.windows[below ? 'none' : style.window]!;
+    const row = extra.windows;
+    const window =
+      ROOM_STYLES.windows[below ? 'none' : (row?.style ?? style.window)]!;
     const doorSide = extra.room && doorSideOf(extra.room);
     const sides = {} as Record<SideName, Side>;
     for (const name of SIDES) {
@@ -298,6 +310,16 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
       [sides[name].from, sides[name].to] = alongU(name)
         ? [rect.u0, rect.u1]
         : [rect.v0, rect.v1];
+    // An opening in a corner ends where the wall beside it stands, or one looks out past its frame.
+    for (const name of SIDES)
+      for (const o of sides[name].openings) {
+        if (o.kind !== 'open') continue;
+        const { from, to } = sides[name];
+        if (o.a >= from && o.b <= to) continue;
+        o.cut = [Math.max(0, from - o.a), Math.max(0, o.b - to)];
+        o.a += o.cut[0];
+        o.b -= o.cut[1];
+      }
     // Glass fronts towards the corridor, seen from both sides.
     for (const name of SIDES)
       for (const o of [...sides[name].openings]) {
@@ -320,6 +342,19 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
     // Windows on outside walls.
     for (const name of SIDES) {
       const s = sides[name];
+      if (row?.side === name) {
+        s.exterior = true;
+        s.openings.push(
+          ...spread(
+            row.from,
+            row.to,
+            windowCentres(row.to - row.from, 0, window),
+            window,
+            windowWidth(row.to - row.from, 0, window),
+          ),
+        );
+        continue;
+      }
       if (!s.exterior || s.open || window.width <= 0 || kind === 'vestibule')
         continue;
       const L = s.to - s.from,
@@ -388,8 +423,8 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
       level: floor.level,
       rect,
       box: extra.box ?? rect,
-      y0: floor.base,
-      y1: floor.base + style.height,
+      y0: floor.base + (extra.rise ?? 0),
+      y1: floor.base + (extra.rise ?? 0) + style.height,
       sides,
       floorHoles: [],
       ceilingHoles: [],
@@ -488,6 +523,30 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
   floor.ways?.forEach((rect, i) =>
     add(`${floor.floorId}:way${i}`, 'corridor', rect, 'core', {}),
   );
+  // The second staircase comes up from the end of one corridor to the floor above it.
+  const { exit } = layout;
+  if (exit)
+    for (const c of cells) {
+      const { u0, u1, v0, v1 } = exit.rect,
+        [u, v] = [(u0 + u1) / 2, (v0 + v1) / 2];
+      if (u < c.rect.u0 || u > c.rect.u1 || v < c.rect.v0 || v > c.rect.v1)
+        continue;
+      // Between the faces of the walls below.
+      const hole = { u0, u1, v0: v0 + FACE, v1: v1 - FACE };
+      if (floor.floorId === exit.fromFloor) c.ceilingHoles.push(hole);
+      if (floor.floorId === exit.toFloor) c.floorHoles.push(hole);
+    }
+  // Passages to other blocks: between the rooms, then between the two walls.
+  for (const l of layout.links) {
+    if (l.floorId !== floor.floorId) continue;
+    if (l.way) add(`${l.id}:way`, 'corridor', l.way, 'link', {});
+    l.legs?.forEach(({ rect, rise, windows }, i) =>
+      add(`${l.id}:leg${i}`, 'corridor', rect, 'link', {
+        rise,
+        ...(windows ? { windows } : {}),
+      }),
+    );
+  }
   if (floor.level === 0)
     for (const door of layout.doors) {
       const c = add(
@@ -512,6 +571,20 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
           });
       }
     }
+  // The passage out to a terrace has its door at the far end too.
+  for (const t of layout.terraces) {
+    if (t.floorId !== floor.floorId) continue;
+    const s = add(`terrace:${t.floorId}`, 'vestibule', t.passage, 'core', {})
+      .sides.u1;
+    s.exterior = false;
+    s.openings.push({
+      kind: 'entrance',
+      a: s.from,
+      b: s.to,
+      y0: 0,
+      y1: layout.doors[0]!.height,
+    });
+  }
   return cells;
 }
 
@@ -636,7 +709,7 @@ const PRINT_GAP = { way: 1.25, glass: 0.2 };
 export function picturesOn(
   buildingId: string,
   floorId: string,
-  cell: Pick<Cell, 'kind' | 'sides'>,
+  cell: Pick<Cell, 'kind' | 'sides' | 'ceilingHoles'>,
   name: SideName,
 ): WallPicture[] {
   const { from, to, open, openings } = cell.sides[name];
@@ -670,6 +743,9 @@ export function picturesOn(
         : PRINT_GAP.way;
     return [o.a - gap, o.b + gap];
   });
+  // Nothing hangs behind the steps that rise at the end of a corridor.
+  if (alongU(name))
+    for (const h of cell.ceilingHoles) blocked.push([h.u0 - 0.1, to]);
   const spots = freeSpans(from + 0.2, to - 0.2, blocked).flatMap(([a, b]) => {
     const n = Math.max(0, Math.floor((b - a - wide) / row.every) + 1),
       first = (a + b) / 2 - ((n - 1) * row.every) / 2;

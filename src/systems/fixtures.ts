@@ -11,6 +11,7 @@ import { pointInPolygon } from './campus-geometry';
 import { centroid } from './geometry-utils';
 import type { FloorLayout, InteriorLayout, Rect, RoomLayout } from './interior';
 import { BOARD, hasDoorLeaf, inRect, toLocal, toWorld } from './interior';
+import { curveAt } from './curved-stair';
 import { hash, rng } from './npc';
 
 // M10 fixtures: the things the player can use (seats, PCs, shelves, counters,
@@ -573,7 +574,8 @@ function chairRows(ctx: Ctx) {
   const { depth, width } = roomAxes(ctx.room);
   const cols = seatColumns(width, 0.62, 99, { aisle: 1.2, side: 0.5 });
   let n = 0;
-  for (const d of seatRows(depth, 1.05, 1.75, 3.3, 9))
+  // A hall that is wider than deep keeps less free floor before the table.
+  for (const d of seatRows(depth, 1.05, 1.75, depth < 8 ? 2.6 : 3.3, 9))
     for (const w of cols)
       place(
         ctx,
@@ -870,7 +872,8 @@ function smallOffice(ctx: Ctx) {
     put(ctx, 'wall_clock', WALL_FACE, -2, 'front');
     return;
   }
-  const desks = width > 9 ? [-width / 4, width / 4] : [0.6];
+  // In a narrow room the desk and the files leave the corner to the plant.
+  const desks = width > 9 ? [-width / 4, width / 4] : [Math.min(0.6, edge - 2)];
   desks.forEach((w, i) => {
     const parts: Part[] = [
       ['desk_office'],
@@ -898,8 +901,8 @@ function smallOffice(ctx: Ctx) {
   put(ctx, 'plant_palm_pot', 0.7, -(edge - 0.65), 'front', { turn: 3 });
   put(ctx, 'plant_pothos_pot', back - 0.4, edge - 0.4, 'back', { turn: 3 });
   put(ctx, 'water_cooler', 0.42, edge - 0.6, 'front');
-  put(ctx, 'notice_board', WALL_FACE, 1.9, 'front');
-  put(ctx, 'wall_clock', back, -1.8, 'back');
+  if (edge > 2.6) put(ctx, 'notice_board', WALL_FACE, 1.9, 'front');
+  put(ctx, 'wall_clock', back, -Math.min(1.8, edge - 0.4), 'back');
   put(ctx, 'bin_small', back - 1.4, edge - 0.3, 'back');
 }
 
@@ -1623,6 +1626,23 @@ const HALL_SWAPS: Record<
   Partial<Record<FurnitureKind, FurnitureKind>> | undefined
 > = { A: { plant_palm_pot: 'plant_palm_drum', bin_blue: 'bin_small' } };
 
+/** Whether a thing would stand in or right before a curved stair of this floor. */
+function onCurveWay(
+  { curve: c }: InteriorLayout,
+  floor: FloorLayout,
+  u: number,
+  v: number,
+  pad: number,
+): boolean {
+  if (!c) return false;
+  if (floor.floorId === c.floorId) {
+    const [fu, fv] = curveAt(c, 0, 0);
+    return inRect(c.rect, u, v, pad) || Math.hypot(u - fu, v - fv) < pad + 1.8;
+  }
+  const [tu, tv] = curveAt(c, c.length, 0);
+  return floor.floorId === c.toFloor && Math.hypot(u - tu, v - tv) < pad + 1.5;
+}
+
 /** Halls and corridors: benches, plants and boards flat against the walls. */
 function passages(
   layout: InteriorLayout,
@@ -1660,6 +1680,10 @@ function passages(
     (corner && inRect(corner, u, v, pad + 1)) ||
     (floor.level === 0 &&
       doors.some((d) => inRect(d.vestibule, u, v, pad + 0.5))) ||
+    onCurveWay(layout, floor, u, v, pad) ||
+    layout.terraces.some(
+      (t) => t.floorId === floor.floorId && inRect(t.passage, u, v, pad + 0.5),
+    ) ||
     layout.voids.some(
       (o) => o.floorId === floor.floorId && inRect(o.rect, u, v, pad + 0.1),
     );
@@ -1688,13 +1712,16 @@ function passages(
     const alongU = near(wall.a[1], wall.b[1]);
     const line = alongU ? wall.a[1] : wall.a[0];
     const lo = Math.min(
-        alongU ? wall.a[0] : wall.a[1],
-        alongU ? wall.b[0] : wall.b[1],
-      ),
-      hi = Math.max(
-        alongU ? wall.a[0] : wall.a[1],
-        alongU ? wall.b[0] : wall.b[1],
-      );
+      alongU ? wall.a[0] : wall.a[1],
+      alongU ? wall.b[0] : wall.b[1],
+    );
+    let hi = Math.max(
+      alongU ? wall.a[0] : wall.a[1],
+      alongU ? wall.b[0] : wall.b[1],
+    );
+    // Where the corridor ends in stairs its walls stay bare.
+    if (alongU && layout.exit?.fromFloor === floor.floorId)
+      hi = Math.min(hi, layout.exit.rect.u0);
     const point = (t: number, off: number, n: number): [number, number] =>
       alongU ? [t, line + n * off] : [line + n * off, t];
     // Hall walls: a loose sequence of things to sit on, read or drink from.
@@ -2063,6 +2090,9 @@ function clearWalls(
           : at > h.u0 - 0.3 && at < h.u1 + 0.3,
       )
       .map((h): [number, number] => (alongU ? [h.u0, h.u1] : [h.v0, h.v1]));
+    // Nor on the steps that rise at the end of a corridor.
+    if (alongU && cell.kind === 'corridor')
+      for (const h of cell.ceilingHoles) drops.push([h.u0 - 0.1, side.to]);
     const pictures = picturesOn(layout.buildingId, floor.floorId, cell, name)
       .filter((p) => p.y0 < high && p.y1 > low)
       .map((p): [number, number] => [p.a - 0.1, p.b + 0.1]);

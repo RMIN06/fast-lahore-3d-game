@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { air } from './atmosphere';
+import { air, HAZE_GLSL, LAMP_GLSL, TORCH_GLSL } from './atmosphere';
 import type { LeafCut } from './leaves-out';
 import { patch } from './materials';
 import info from './plants-layers.json';
@@ -186,6 +186,74 @@ const LEAF_AMBIENT = /* glsl */ `
 const add = (src: string, chunk: string, code: string) =>
   src.replace(`#include <${chunk}>`, `#include <${chunk}>\n${code}`);
 
+/**
+ * What a corner of a leaf passes on: the light of the sky and of the lamps, the haze before it and how
+ * wet it is. All of it changes slowly over a card, so no pixel has to work it out again.
+ */
+const CORNER_PARS = /* glsl */ `
+flat varying vec2 vPart; // tile, kind of surface
+varying vec2 vPuv; varying vec4 vTint; // colour, openness
+varying vec4 vSky; // light from all around, and the share of it that is mirrored
+varying float vRough;
+#ifdef USE_FOG
+varying vec4 vHaze;
+#endif`;
+const CORNER_USES = /* glsl */ `
+#include <lights_pars_begin>
+vec3 vFogWorld;
+#ifdef USE_FOG
+uniform vec3 fogColor, uSunColor; uniform float fogDensity, uDay; uniform vec4 uWeather, uLamps[8];
+#endif
+#ifdef USE_ENVMAP
+  #define ENVMAP_TYPE_CUBE_UV
+  // three.js tells only the fragment shader how large the picture of the sky is.
+  #define CUBEUV_MAX_MIP (log2(float(textureSize(envMap, 0).y)) - 2.0)
+  #define CUBEUV_TEXEL_WIDTH (1.0 / float(textureSize(envMap, 0).x))
+  #define CUBEUV_TEXEL_HEIGHT (1.0 / float(textureSize(envMap, 0).y))
+  #include <envmap_common_pars_fragment>
+  #include <cube_uv_reflection_fragment>
+  #include <envmap_physical_pars_fragment>
+#endif`;
+const CORNER_LIGHT = /* glsl */ `
+{
+  float part = aux.z, leafy = step(0.5, part), hollow = tint.a;
+  vec3 n = normalize(vNormal), lampN = inverseTransformDirection(n, viewMatrix);
+  vFogWorld = cameraPosition + mvPosition.xyz * mat3(viewMatrix);
+  vPart = aux.xz; vPuv = uv; vTint = vec4(tint.rgb * 2.0, hollow);
+  #ifdef USE_INSTANCING_COLOR
+  // The colour of a single plant is meant for its leaves: wood takes only the usual small differences.
+  vTint.rgb *= part < 0.5 ? min(instanceColor, vec3(1.3)) : instanceColor;
+  #endif
+  vRough = part < 0.5 ? 0.85 : (part > 1.5 && part < 2.5 ? 0.8 : (${DULL.map((n) => `aux.x == ${n}.0`).join(' || ')} ? 0.82 : 0.58));
+  #ifdef USE_FOG
+  float wetUp = smoothstep(0.6, 0.96, lampN.y) * uWeather.z; // rain, as in atmosphere.ts
+  vTint.rgb *= 1.0 - 0.5 * wetUp;
+  vRough = mix(vRough, 0.34, wetUp * 0.85);
+  #endif
+  vec3 light = ambientLightColor;
+  #if NUM_HEMI_LIGHTS > 0
+  for (int i = 0; i < NUM_HEMI_LIGHTS; i++) light += getHemisphereLightIrradiance(hemisphereLights[i], n);
+  #endif
+  // The mirrored share as in three.js, for a surface that mirrors 4 %.
+  vec4 r = vRough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+  float edge = min(r.x * r.x, exp2(-9.28 * saturate(dot(n, normalize(vViewPosition))))) * r.x + r.y;
+  vec2 ab = vec2(-1.04, 1.04) * edge + r.zw;
+  float once = 0.04 * ab.x + ab.y, rest = 1.0 - ab.x - ab.y, gloss = once * (1.0 + 0.0857 * rest / (1.0 - 0.0857 * rest));
+  #ifdef USE_ENVMAP
+  light += getIBLIrradiance(n) * (1.0 - gloss);
+  #endif
+  float share = mix(0.4, 1.0, hollow);
+  vSky = vec4(light * share, gloss * hollow * hollow * mix(0.8, 0.4, leafy) / share);
+  #ifdef USE_FOG
+  if (uDay < 0.7) {
+    ${LAMP_GLSL}
+    vSky.rgb += vec3(1.0, 0.72, 0.43) * lampSum * (0.75 * hollow * 6.5 * PI); // little of it gets into a crown
+  }
+  ${HAZE_GLSL}
+  vHaze = vec4(hazeColor, clamp(hazeAmount, 0.0, 0.94));
+  #endif
+}`;
+
 const WIND = /* glsl */ `
 vec3 windPush(vec3 local, vec3 root, float reachM) {
   float ph = root.x * 0.35 + root.z * 0.27;
@@ -235,6 +303,73 @@ export const ROOM_CUT = `
   if (vW.y < uRoomTop && q.x > uRoomSize.x && q.x < uRoomSize.y && q.y > uRoomSize.z && q.y < uRoomSize.w) discard;
 }`;
 
+/**
+ * Every close or middle plant pixel. The same light as three.js gives its standard material, written out
+ * for one sun and rough surfaces: leaves lie in many layers, and the general shader was half their cost.
+ */
+const LEAF_PIXEL = /* glsl */ `
+#include <common>
+#include <packing>
+#include <lights_pars_begin>
+varying vec3 vViewPosition, vNormal;
+${CORNER_PARS}
+${LEAF_AT}
+#include <shadowmap_pars_fragment>
+uniform vec4 uRoomAt, uRoomSize; uniform float uRoomTop;
+#ifdef USE_FOG
+uniform float uDay; uniform vec4 uTorch, uTorchDir;
+#endif
+#define vW (cameraPosition - vViewPosition * mat3(viewMatrix))
+void main() {
+  if (uRoomTop > 0.0) ${ROOM_CUT}
+  float tile = vPart.x, part = vPart.y, leafy = step(0.5, part), hollow = vTint.a;
+  vec4 leaf = leafAt(vPuv, tile);
+  vec3 posDx = dFdx(vViewPosition), posDy = dFdy(vViewPosition), eye = normalize(vViewPosition);
+  if (part > 0.5 && part < 1.5) leaf.a *= smoothstep(0.05, 0.30, abs(dot(normalize(cross(posDx, posDy)), eye)));
+  float seen = smoothstep(0.4, 0.4 + fwidth(leaf.a), leaf.a);
+  if (seen == 0.0) discard;
+  vec3 color = leaf.rgb * vTint.rgb * RECIPROCAL_PI, normal = normalize(vNormal);
+  // Leaf normals are bent outwards from the crown on purpose: ignore which side faces us.
+  if (leafy < 0.5 && !gl_FrontFacing) normal = -normal;
+  vec2 bump = texture(uLeafN, vec3(vPuv, tile)).xy * 2.0 - 1.0, uvDx = dFdx(vPuv), uvDy = dFdy(vPuv);
+  float det = sign(uvDx.y * uvDy.x - uvDx.x * uvDy.y);
+  vec3 T = (posDx * uvDy.y - posDy * uvDx.y) * det, B = (posDy * uvDx.x - posDx * uvDy.x) * det;
+  float len = max(dot(T, T), dot(B, B));
+  if (len > 0.0) normal = normalize(normal + (T * bump.x + B * bump.y) * inversesqrt(len) * mix(0.9, 0.75, leafy));
+  vec3 light = vSky.rgb, gloss = vSky.rgb * (vSky.a * RECIPROCAL_PI);
+  #if NUM_DIR_LIGHTS > 0
+  {
+    vec3 sunDir = directionalLights[0].direction, sun = directionalLights[0].color, way = normalize(sunDir + eye);
+    float lit = 1.0, facing = dot(normal, sunDir), into = saturate(-dot(eye, sunDir)), occ = smoothstep(0.12, 0.85, hollow);
+    #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+    if (receiveShadow) lit = getShadow(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize, directionalLightShadows[0].shadowIntensity, directionalLightShadows[0].shadowBias, directionalLightShadows[0].shadowRadius, vDirectionalShadowCoord[0]);
+    #endif
+    float direct = saturate(facing) * occ * lit, through = saturate(-facing) * 0.35 + into * into * into * into * 0.55 + 0.06;
+    vec3 throughTint = part > 1.5 && part < 2.5 ? vec3(1.1, 0.9, 0.9) : vec3(1.15, 1.3, 0.35);
+    // Sun through leaves, and light handed on from leaf to leaf: the underside of a crown glows a little by day.
+    light += sun * (direct + throughTint * (leafy * (through * occ * lit * 2.5 + mix(0.08, 0.24, hollow))));
+    float a = vRough * vRough, a2 = a * a, nh = saturate(dot(normal, way)), vh = saturate(dot(eye, way)), d = nh * nh * (a2 - 1.0) + 1.0;
+    float shine = (0.04 + 0.96 * exp2((-5.55473 * vh - 6.98316) * vh)) * a2 * RECIPROCAL_PI / (d * d);
+    shine *= 0.5 / max(mix(2.0 * saturate(facing) * saturate(dot(normal, eye)), saturate(facing) + saturate(dot(normal, eye)), a), 1e-3);
+    // Bent normals would mirror the sun from the shaded side: no gloss when looking into the light.
+    gloss += sun * (direct * occ * shine * mix(1.0, 0.6 - 0.57 * smoothstep(0.2, 0.7, into), leafy));
+  }
+  #endif
+  #ifdef USE_FOG
+  if (uDay < 0.7 && uTorch.w > 0.0) {
+    vec3 vFogWorld = vW, lampN = inverseTransformDirection(normal, viewMatrix);
+    ${TORCH_GLSL}
+    light += torchLight * PI;
+  }
+  #endif
+  gl_FragColor = vec4(color * light + gloss, seen);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #ifdef USE_FOG
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, vHaze.rgb, vHaze.a);
+  #endif
+}`;
+
 let plantMat: THREE.MeshStandardMaterial | undefined;
 
 /** One material for every close and middle plant model: wood, leaves, petals and pots. */
@@ -252,13 +387,12 @@ export function plantMaterial(): THREE.MeshStandardMaterial {
         '#include <common>',
         `#include <common>
 attribute vec4 tint; attribute vec4 aux; uniform float uTime; uniform vec3 uSunDir;
-varying vec2 vPuv; varying vec4 vTint; varying vec2 vPart;
+${CORNER_PARS}
 ${WIND}`,
       )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-vPuv = uv; vTint = vec4(tint.rgb * 2.0, tint.a); vPart = aux.xz;
 {
   vec3 root = vec3(0.0);
   #ifdef USE_INSTANCING
@@ -271,51 +405,10 @@ vPuv = uv; vTint = vec4(tint.rgb * 2.0, tint.a); vPart = aux.xz;
         '#include <worldpos_vertex>',
         '#include <worldpos_vertex>\n#ifdef USE_SHADOWMAP\nworldPosition.xyz += uSunDir * (aux.w / 255.0 * 5.0);\n#endif',
       );
-    let f = add(
-      s.fragmentShader,
-      'common',
-      `${LEAF_AT}\nvarying vec2 vPuv; varying vec4 vTint; varying vec2 vPart; uniform vec4 uRoomAt, uRoomSize; uniform float uRoomTop;`,
-    );
-    f = f.replace(
-      '#include <map_fragment>',
-      `${ROOM_CUT}
-float part = floor(vPart.y + 0.5), tile = floor(vPart.x + 0.5);
-float leafy = step(0.5, part), hollow = vTint.a;
-vec3 throughTint = part > 1.5 && part < 2.5 ? vec3(1.1, 0.9, 0.9) : vec3(1.15, 1.3, 0.35);
-vec4 leafTexel = leafAt(vPuv, tile);
-vec3 posDx = dFdx(vViewPosition), posDy = dFdy(vViewPosition);
-if (part > 0.5 && part < 1.5) leafTexel.a *= smoothstep(0.05, 0.30, abs(dot(normalize(cross(posDx, posDy)), normalize(vViewPosition))));
-diffuseColor *= vec4(leafTexel.rgb * vTint.rgb, leafTexel.a);`,
-    );
-    f = f.replace(
-      '#include <color_fragment>',
-      `#ifdef USE_COLOR
-// The colour of a single plant is meant for its leaves: wood takes only the usual small differences.
-diffuseColor.rgb *= part < 0.5 ? min(vColor.rgb, vec3(1.3)) : vColor.rgb;
-#endif`,
-    );
-    f = f.replace(
-      '#include <normal_fragment_begin>',
-      `#include <normal_fragment_begin>
-// Leaf normals are bent outwards from the crown on purpose: ignore which side faces us.
-if (leafy > 0.5) normal = normalize(vNormal);
-{
-  vec2 bump = texture(uLeafN, vec3(vPuv, tile)).xy * 2.0 - 1.0;
-  vec2 uvDx = dFdx(vPuv), uvDy = dFdy(vPuv);
-  float det = uvDx.x * uvDy.y - uvDx.y * uvDy.x;
-  vec3 T = (posDx * uvDy.y - posDy * uvDx.y) * -sign(det), B = (posDy * uvDx.x - posDx * uvDy.x) * -sign(det);
-  float len = max(dot(T, T), dot(B, B));
-  if (len > 0.0) normal = normalize(normal + (T * bump.x + B * bump.y) * inversesqrt(len) * mix(0.9, 0.75, leafy));
-}`,
-    );
-    f = add(
-      f,
-      'roughnessmap_fragment',
-      `roughnessFactor = part < 0.5 ? 0.85 : (part > 1.5 && part < 2.5 ? 0.8 : (${DULL.map((n) => `tile == ${n}.0`).join(' || ')} ? 0.82 : 0.58));`,
-    );
-    f = add(f, 'lights_fragment_begin', LEAF_LIGHT);
-    f = add(f, 'lights_fragment_end', LEAF_AMBIENT);
-    s.fragmentShader = f;
+    s.vertexShader = s.vertexShader
+      .replace('#include <fog_pars_vertex>', CORNER_USES)
+      .replace('#include <fog_vertex>', CORNER_LIGHT);
+    s.fragmentShader = LEAF_PIXEL;
   });
   return m;
 }

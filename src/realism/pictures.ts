@@ -62,11 +62,17 @@ export function picture(
   return t;
 }
 
+/**
+ * Reads along the slant of a surface: many for the colour, fewer for the bumps, one for the
+ * gloss, where nobody sees them. On a laptop they cost more than all the rest of the ground.
+ */
+const SLANT = { c: 16, n: 4, m: 1 } as const;
+
 function make(name: string, kind: 'c' | 'n' | 'm', aniso: number): Texture {
   const t = new Texture(new ImageData(new Uint8ClampedArray(FLAT[kind]), 1, 1));
   t.needsUpdate = true;
   t.wrapS = t.wrapT = RepeatWrapping;
-  t.anisotropy = aniso;
+  t.anisotropy = Math.min(aniso, SLANT[kind]);
   known.set(name, t);
   let full = false;
   if (kind === 'c')

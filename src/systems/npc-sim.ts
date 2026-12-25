@@ -747,10 +747,23 @@ export class NpcSim {
       this.query.findClosestPoint(xyz(npc.position), {
         halfExtents: COLUMN_EXTENTS,
       });
-    const at =
+    let at =
       floor && floor.success && dist2(v3(floor.point), npc.position) < 0.3
         ? v3(floor.point)
         : this.snap(npc.position);
+    // Halfway up a long stretch the nearest floor may be the roof of a porch, which has no way down.
+    if (
+      npc.status === 'travel' &&
+      Math.abs(at[1] - npc.position[1]) > 0.5 &&
+      !this.findPath(at, npc.target)
+    ) {
+      const [x, y, z] = npc.position;
+      const below = this.query.findClosestPoint(
+        { x, y: y - 1.5, z },
+        { halfExtents: { x: 0.3, y: 1.5, z: 0.3 } },
+      );
+      if (below.success) at = v3(below.point);
+    }
     npc.agent = this.crowd.addAgent(xyz(at), {
       radius: 0.28,
       height: 1.75,

@@ -102,14 +102,28 @@ export function prismSides(prism: Prism) {
             along - opening.width / 2 < length - 0.01),
       )
       .sort((p, q) => p.along - q.along);
+    const sillOf = (o: (typeof doors)[number]) =>
+      minY + (o.opening.bottom ?? 0);
     let cursor = 0;
-    for (const { opening, along } of doors) {
-      const g0 = Math.max(cursor, along - opening.width / 2),
-        g1 = Math.min(length, along + opening.width / 2);
+    for (const [n, door] of doors.entries()) {
+      // Openings on several floors stand above each other.
+      const over = doors.filter(
+        (o) =>
+          Math.abs(o.along - door.along) < 0.05 &&
+          Math.abs(o.opening.width - door.opening.width) < 0.05,
+      );
+      if (doors.indexOf(over[0]!) < n) continue;
+      const { width } = door.opening,
+        g0 = Math.max(cursor, door.along - width / 2),
+        g1 = Math.min(length, door.along + width / 2);
       if (g0 - cursor > 0.01) quad(at(cursor), at(g0), minY, maxY);
-      const sill = minY + (opening.bottom ?? 0);
-      if (sill > minY) quad(at(g0), at(g1), minY, sill); // below a raised door
-      quad(at(g0), at(g1), Math.min(maxY, sill + opening.height), maxY); // lintel
+      let done = minY;
+      for (const o of over.sort((p, q) => sillOf(p) - sillOf(q))) {
+        const sill = sillOf(o);
+        if (sill > done) quad(at(g0), at(g1), done, sill); // below a raised door
+        done = Math.min(maxY, sill + o.opening.height);
+      }
+      quad(at(g0), at(g1), done, maxY); // lintel
       cursor = g1;
     }
     if (length - cursor > 0.01) quad(at(cursor), b, minY, maxY);

@@ -9,6 +9,10 @@ import {
   slopeBox,
 } from './grand-stair';
 import type { GrandStair, GrandStairSpec } from './grand-stair';
+import { curvedStair, curveSlopes, onCurve } from './curved-stair';
+import type { CurvedStair, CurvedStairSpec } from './curved-stair';
+import { terraceColliders, terraceOf } from './terrace';
+import type { Terrace, TerraceSpec } from './terrace';
 
 // M7 interior generator (ARCHITECTURE §4): per floor, a corridor spine with
 // rooms on its sides, an entrance hall with a stair shaft linking all floors,
@@ -96,6 +100,61 @@ export interface FloorLayout {
   /** Open floor between two back rooms of an open hall, up to the end wall. */
   ways?: Rect[];
 }
+/** An opening in a floor. With `corner` it has eight sides: that much is cut off along both edges of each corner (m). */
+export interface Opening extends Rect {
+  corner?: number;
+}
+/** The outline of an opening, once round: four corners, or eight. */
+export function outlineOf(o: Opening): [number, number][] {
+  const { u0, u1, v0, v1, corner: c = 0 } = o;
+  return c
+    ? [
+        [u0 + c, v0],
+        [u1 - c, v0],
+        [u1, v0 + c],
+        [u1, v1 - c],
+        [u1 - c, v1],
+        [u0 + c, v1],
+        [u0, v1 - c],
+        [u0, v0 + c],
+      ]
+    : [
+        [u0, v0],
+        [u1, v0],
+        [u1, v1],
+        [u0, v1],
+      ];
+}
+/** The floor in the four corners of an eight-sided opening, as triangles; the corner itself comes first. */
+export function cornersOf(o: Opening): [number, number][][] {
+  const { u0, u1, v0, v1, corner: c } = o;
+  if (!c) return [];
+  return (
+    [
+      [u0, v0, c, c],
+      [u1, v0, -c, c],
+      [u1, v1, -c, -c],
+      [u0, v1, c, -c],
+    ] as const
+  ).map(([u, v, du, dv]) => [
+    [u, v],
+    [u + du, v],
+    [u, v + dv],
+  ]);
+}
+/** Strips of floor for one such corner. */
+const CORNER_STRIPS = 6;
+/**
+ * A second staircase: the corridor of floor `from` ends in steps as wide as itself that
+ * come out on the floor above, before the door at the high end of the block.
+ */
+export interface ExitStairs {
+  from: string;
+  /** Level length of the flight (m). */
+  run: number;
+  /** Level floor between the last step and the end wall (m). */
+  landing: number;
+}
 /** One way in from outside: the facade opening and the passage behind it. */
 export interface Entrance {
   /** Entry id in campus data (`main` is always first). */
@@ -136,6 +195,48 @@ export interface HallStructure {
     height: number;
   };
 }
+/** One piece of a passage between two blocks, outside the rooms of the block that builds it. */
+export interface LinkLeg {
+  rect: Rect;
+  /** Height of its floor above the floor of the block (m), one low step at a time. */
+  rise: number;
+  /** A row of windows in one of its walls, where that looks into the open. */
+  windows?: {
+    side: 'u0' | 'u1' | 'v0' | 'v1';
+    style: string;
+    from: number;
+    to: number;
+  };
+}
+/** What `linkCuts` (links.ts) works out for one end of a passage, in the frame of that block. */
+export interface LinkCut {
+  id: string;
+  floorId: string;
+  /** Block and floor at the other end. */
+  leads: { buildingId: string; floorId: string };
+  words: string;
+  /** Outside wall that opens, and the ends of the opening along it. */
+  side: 'u0' | 'u1' | 'v0' | 'v1';
+  from: number;
+  to: number;
+  /** The passage itself; only at the end that builds it. */
+  legs?: LinkLeg[];
+  /** Where the last leg opens into the other block: a line in this frame and its ends. */
+  mouth?: {
+    side: 'u0' | 'u1' | 'v0' | 'v1';
+    at: number;
+    from: number;
+    to: number;
+  };
+  /** Height of the step at that end up into the other block (m). */
+  up?: number;
+}
+export interface LinkEnd extends LinkCut {
+  /** Middle of the opening on the floor, world [x, y, z]. */
+  position: [number, number, number];
+  /** The way between the rooms from the corridor to the opening, unless that is the corridor's end. */
+  way?: Rect;
+}
 export interface InteriorLayout {
   buildingId: string;
   /** Height of the indoor ground floor above the site ground (m). */
@@ -158,8 +259,10 @@ export interface InteriorLayout {
   walls: Wall[];
   slabs: Slab[];
   ramps: Ramp[];
+  /** The flight of these that fills the end of a corridor and comes out before a door. */
+  exit?: Ramp;
   /** Railed openings in a floor (atriums), beside the stair shaft. */
-  voids: { floorId: string; rect: Rect }[];
+  voids: { floorId: string; rect: Opening }[];
   /** Square columns, floor to slab. They block walking. */
   columns: (Slab & { floorId: string })[];
   /** Glass fronts between an open room and the hall. They block walking. */
@@ -168,6 +271,12 @@ export interface InteriorLayout {
   boards: (Wall & { floorId: string })[];
   /** Stair and gallery of a two-storey entrance hall, if the block has one. */
   grand?: GrandStair;
+  /** Curved stair in an opening of the hall, if the block has one. */
+  curve?: CurvedStair;
+  /** Open terraces of the upper floors, each with the passage that leads out to it. */
+  terraces: (Terrace & { passage: Rect })[];
+  /** Passages to other blocks that begin or end here. */
+  links: LinkEnd[];
   /** Outdoor steps up to a raised door (empty when the door is at ground level). */
   steps: Slab[];
   /** Everything here is generated: layout confidence is placeholder. */
@@ -515,9 +624,13 @@ const slots = (a: number, b: number, n: number, shares: number[] = []) => {
  * so its ground floor sits that many metres above the site ground. Every
  * ground-floor entry (`main` or `side`) with a position becomes a door; the one
  * with id `main` decides where the hall lies, unless `hallAt` names another place. `atriums` names floors whose hall opens to the floor below (rails all round);
- * `1/stairs` opens floor 1 only on the side of the stairs.
+ * `1/stairs` opens floor 1 only on the side of the stairs, `1/octagon` gives its openings
+ * eight sides and a gallery all round.
  * `stair` gives a block a two-storey hall with a stair up to a gallery; a first floor
- * level with that gallery opens onto it with its corridor.
+ * level with that gallery opens onto it with its corridor. `terrace` lets the hall of
+ * some upper floors open onto a terrace in the facade. `curve` puts a curved stair into
+ * the first opening of the floor above it. `cuts` are passages to other blocks; rooms in
+ * their way move together. `exit` adds a second staircase at the high end.
  *
  * @example
  * const layout = generateInterior(building, campus.meta.defaults, 0.45);
@@ -530,6 +643,10 @@ export function generateInterior(
   atriums: readonly string[] = [],
   structure?: HallStructure,
   stair?: GrandStairSpec,
+  terrace?: TerraceSpec,
+  curve?: CurvedStairSpec,
+  cuts: readonly LinkCut[] = [],
+  exit?: ExitStairs,
 ): InteriorLayout {
   const footprint = building.footprint;
   if (!footprint) throw new Error(`${building.id} has no footprint`);
@@ -591,6 +708,8 @@ export function generateInterior(
   const floors: FloorLayout[] = [];
   const voids: InteriorLayout['voids'] = [];
   const boards: InteriorLayout['boards'] = [];
+  let curved: CurvedStair | undefined;
+  const links: LinkEnd[] = [];
   const grand = stair && grandStair(stair, hall, lowest.base);
   const upstairs = stack[1];
   if (
@@ -607,6 +726,25 @@ export function generateInterior(
 
   const width = interior.v1 - interior.v0;
   const doubleLoaded = width >= corridorWidth + 2 * MIN_ROOM_DEPTH;
+
+  const from = exit ? stack.findIndex((s) => s.floorId === exit.from) : -1,
+    way = (interior.v0 + interior.v1) / 2;
+  if (exit && (!doubleLoaded || !stack[from + 1] || from < 0))
+    throw new Error(
+      `${building.id}: the second stairs need a corridor on floor ${exit.from} and a floor above it`,
+    );
+  const second: Ramp | undefined = exit && {
+    rect: {
+      u0: interior.u1 - exit.landing - exit.run,
+      u1: interior.u1 - exit.landing,
+      v0: way - corridorWidth / 2,
+      v1: way + corridorWidth / 2,
+    },
+    y0: stack[from]!.base,
+    y1: stack[from + 1]!.base,
+    fromFloor: exit.from,
+    toFloor: stack[from + 1]!.floorId,
+  };
 
   // Segments of the interior outside the hall, where corridors and rooms go.
   const segments = [
@@ -661,8 +799,26 @@ export function generateInterior(
     entrances.push(other);
   }
 
+  const terraces = stack
+    .filter((s) => terrace?.floors.includes(s.floorId))
+    .map((s): InteriorLayout['terraces'][number] => {
+      const made = terraceOf(terrace!, footprint, s.floorId, s.base);
+      const [u, v] = toLocal(frame, made.position),
+        half = ENTRY_WIDTH / 2;
+      // Only from the end of the hall that looks at that facade.
+      if (u < interior.u1 || hall.u1 < interior.u1 - 0.01)
+        throw new Error(
+          `${building.id}: the terrace of floor ${s.floorId} does not meet the hall`,
+        );
+      return {
+        ...made,
+        passage: { u0: interior.u1, u1: u, v0: v - half, v1: v + half },
+      };
+    });
+
   stack.forEach((slab, index) => {
     const floor = building.floors.find((f) => f.id === slab.floorId)!;
+    const way = terraces.find((t) => t.floorId === slab.floorId)?.passage;
     const y0 = slab.base,
       y1 = slab.top - SLAB;
     const isLowest = slab === lowest,
@@ -673,10 +829,11 @@ export function generateInterior(
     // Atrium: the hall on both sides of the corridor opens to the floor below.
     // A gallery stays along the rooms, the corridor (a bridge) and the stairs.
     const openings: Rect[] = [];
-    const bySide = atriums.includes(`${slab.floorId}/stairs`);
+    const bySide = atriums.includes(`${slab.floorId}/stairs`),
+      eight = atriums.includes(`${slab.floorId}/octagon`);
     if (
       !isLowest &&
-      (bySide || atriums.includes(slab.floorId)) &&
+      (bySide || eight || atriums.includes(slab.floorId)) &&
       doubleLoaded
     ) {
       const mid = (interior.v0 + interior.v1) / 2;
@@ -688,25 +845,69 @@ export function generateInterior(
         u1: hall.u1 - (both || !roomsLow ? GALLERY + 0.4 : 0),
       };
       const stairs = shaftOnHighV ? lane - GALLERY : lane + GALLERY;
+      // Eight sides stand free of the outside wall as well.
+      const free = eight ? GALLERY : 0;
       const near = mid - corridorWidth / 2 - GALLERY,
         far = mid + corridorWidth / 2 + GALLERY;
       openings.push(
-        { ...span, v0: shaftOnHighV ? interior.v0 : stairs, v1: near },
-        { ...span, v0: far, v1: shaftOnHighV ? stairs : interior.v1 },
+        { ...span, v0: shaftOnHighV ? interior.v0 + free : stairs, v1: near },
+        { ...span, v0: far, v1: shaftOnHighV ? stairs : interior.v1 - free },
       );
       if (bySide) openings.splice(shaftOnHighV ? 0 : 1, 1);
     }
-    for (const rect of openings.filter(
+    for (const o of openings.filter(
       (o) => o.u1 - o.u0 >= MIN_VOID && o.v1 - o.v0 >= MIN_VOID,
     )) {
+      // All sides alike, as far as the shorter pair allows.
+      const rect: Opening = eight
+        ? {
+            ...o,
+            corner: Math.min(o.u1 - o.u0, o.v1 - o.v0) * (1 - Math.SQRT1_2),
+          }
+        : o;
       voids.push({ floorId: slab.floorId, rect });
+      const below = stack[index - 1];
+      const mine =
+        curve && !curved && below?.floorId === curve.floor
+          ? (curved = curvedStair(curve, rect, slab.floorId, below.base, y0))
+          : undefined;
       const rail = (a: [number, number], b: [number, number]) =>
         walls.push(wallSeg(a, b, y0, y0 + RAIL_HEIGHT, 0.12));
+      if (rect.corner) {
+        const line = outlineOf(rect);
+        line.forEach((a, i) => rail(a, line[(i + 1) % line.length]!));
+        // The corners are floor: strips that end on the slanting edge.
+        for (const [p, q, r] of cornersOf(rect) as [number, number][][] as [
+          [number, number],
+          [number, number],
+          [number, number],
+        ][])
+          for (let i = 0; i < CORNER_STRIPS; i += 1) {
+            const at = (k: number) =>
+                p[0] + ((q[0] - p[0]) * k) / CORNER_STRIPS,
+              end = r[1] + ((p[1] - r[1]) * (i + 0.5)) / CORNER_STRIPS;
+            slabs.push({
+              rect: {
+                u0: Math.min(at(i), at(i + 1)),
+                u1: Math.max(at(i), at(i + 1)),
+                v0: Math.min(p[1], end),
+                v1: Math.max(p[1], end),
+              },
+              top: slab.base,
+              thickness: SLAB,
+            });
+          }
+        continue;
+      }
       const inside = (x: number, low: number, high: number) =>
         x > low + 0.05 && x < high - 0.05;
       for (const u of [rect.u0, rect.u1])
         if (inside(u, interior.u0, interior.u1))
-          rail([u, rect.v0], [u, rect.v1]);
+          // The stair arrives through a gap in the rail.
+          rail(
+            [u, mine && u === rect.u0 ? mine.arrive : rect.v0],
+            [u, rect.v1],
+          );
       for (const v of [rect.v0, rect.v1])
         if (inside(v, interior.v0, interior.v1))
           rail([rect.u0, v], [rect.u1, v]);
@@ -716,6 +917,7 @@ export function generateInterior(
     const holes = [
       ...(isLowest ? [] : [grand ? hall : shaft]),
       ...voids.filter((o) => o.floorId === slab.floorId).map((o) => o.rect),
+      ...(second?.toFloor === slab.floorId ? [second.rect] : []),
     ];
     for (const r of subtractAll(interior, holes))
       slabs.push({ rect: r, top: slab.base, thickness: SLAB });
@@ -728,9 +930,15 @@ export function generateInterior(
         slabs.push({ rect: e.vestibule, top: ground, thickness: SLAB });
 
     // Perimeter walls (opening into the vestibules on the ground floor).
-    const doorways = (side: 'u0' | 'u1' | 'v0' | 'v1'): [number, number][] =>
-      slab.level !== 0
-        ? []
+    const here = cuts.filter((c) => c.floorId === slab.floorId);
+    const doorways = (side: 'u0' | 'u1' | 'v0' | 'v1'): [number, number][] => [
+      ...here
+        .filter((c) => c.side === side)
+        .map((c): [number, number] => [c.from, c.to]),
+      ...(slab.level !== 0
+        ? way && side === 'u1'
+          ? [[way.v0, way.v1] as [number, number]]
+          : []
         : entrances.flatMap(({ vestibule: v, through }): [number, number][] => {
             if (through)
               return (side === 'v0' && v.v0 < interior.v0) ||
@@ -757,7 +965,8 @@ export function generateInterior(
                 Math.min(v.v1, mid + corridorWidth / 2),
               ],
             ];
-          });
+          })),
+    ];
     for (const side of ['v0', 'v1'] as const)
       walls.push(
         ...wallAlongU(
@@ -780,6 +989,20 @@ export function generateInterior(
           doorways(side),
         ),
       );
+    for (const cut of here) {
+      const middle = (cut.from + cut.to) / 2,
+        [x, z] = cut.side.startsWith('u')
+          ? toWorld(frame, interior[cut.side], middle)
+          : toWorld(frame, middle, interior[cut.side]);
+      links.push({ ...cut, position: [x, slab.base, z] });
+      walls.push(...legWalls(cut, interior, y0, y1));
+      for (const leg of cut.legs ?? [])
+        slabs.push({
+          rect: leg.rect,
+          top: slab.base + leg.rise,
+          thickness: SLAB + leg.rise,
+        });
+    }
     if (slab.level === 0)
       for (const e of entrances) {
         // Vestibule side walls up to the facade.
@@ -812,6 +1035,19 @@ export function generateInterior(
           thickness: SLAB,
         });
       }
+
+    if (way) {
+      for (const v of [way.v0, way.v1])
+        walls.push(wallSeg([way.u0, v], [way.u1, v], y0, y1));
+      slabs.push(
+        { rect: way, top: slab.base, thickness: SLAB },
+        {
+          rect: way,
+          top: slab.base + ENTRY_HEIGHT + SLAB,
+          thickness: SLAB,
+        },
+      );
+    }
 
     // Shaft rails: along the hall side always; across the near end on the top
     // floor (drop) and across the far end on the lowest floor (low headroom).
@@ -1142,7 +1378,7 @@ export function generateInterior(
           const v = v0 + (v1 - v0) * (back[i]!.doorAt ?? 0.5);
           if (i > 0 && !cornered)
             walls.push(...wallAlongU(v0, strip.u0, strip.u1, y0, y1));
-          if (cornered) {
+          if (cornered && back[i]!.doorAt === undefined) {
             // Its door is in the side wall, on the way between the two rooms.
             const high = back[i]!.half === 'high',
               u = (strip.u0 + strip.u1) / 2,
@@ -1169,6 +1405,10 @@ export function generateInterior(
             { u: facing, v: 0 },
           );
           rooms.at(-1)!.closed = true;
+          if (cornered) {
+            const side = back[i]!.half === 'high' ? v0 : v1;
+            walls.push(...wallAlongU(side, strip.u0, strip.u1, y0, y1));
+          }
         });
         walls.push(...wallAlongV(line, strip.v0, strip.v1, y0, y1, doors));
       }
@@ -1258,8 +1498,40 @@ export function generateInterior(
       queue.left!.forEach((s) => place(s, 'left'));
       queue.right!.forEach((s) => place(s, 'right'));
       queue.any!.forEach((s) => place(s));
-      for (const [strip, list] of assigned)
-        fillStrip(strip.rect, strip.side === 'right' ? -1 : 1, list);
+      for (const [strip, list] of assigned) {
+        const facing = strip.side === 'right' ? -1 : 1,
+          { rect } = strip;
+        // A passage to the next block takes a slice out of the row of rooms.
+        const cut = links.find(
+          (l) =>
+            l.floorId === floor.id &&
+            l.side === (facing < 0 ? 'v1' : 'v0') &&
+            l.from > rect.u0 - 0.01 &&
+            l.to < rect.u1 + 0.01,
+        );
+        if (!cut) {
+          fillStrip(rect, facing, list);
+          continue;
+        }
+        const { from, to } = cut;
+        cut.way = { ...rect, u0: from, u1: to };
+        const part = (from - rect.u0) / (from - rect.u0 + rect.u1 - to),
+          k = nearestSplit(
+            list.map((x) => x.share ?? 1),
+            part,
+          );
+        fillStrip({ ...rect, u1: from }, facing, list.slice(0, k));
+        fillStrip({ ...rect, u0: to }, facing, list.slice(k));
+      }
+      for (const l of links)
+        if (
+          l.floorId === floor.id &&
+          !l.way &&
+          !opensFreely(l, hall, corridorV, interior)
+        )
+          throw new Error(
+            `${building.id}: passage ${l.id} would open into a room`,
+          );
       floors.push({
         floorId: floor.id,
         level: floor.level,
@@ -1289,6 +1561,25 @@ export function generateInterior(
     });
   });
 
+  if (second) {
+    ramps.push(second);
+    // Rails round the opening, but not where people come up and not along a room.
+    const { rect, y1 } = second,
+      { rooms } = floors[from + 1]!;
+    const rail = (a: [number, number], b: [number, number]) =>
+      walls.push(wallSeg(a, b, y1, y1 + RAIL_HEIGHT, 0.12));
+    rail([rect.u0, rect.v0], [rect.u0, rect.v1]);
+    for (const v of [rect.v0, rect.v1])
+      if (
+        !rooms.some(
+          ({ rect: r }) =>
+            r.u0 < rect.u0 + 0.2 &&
+            r.u1 > rect.u1 &&
+            Math.min(Math.abs(r.v0 - v), Math.abs(r.v1 - v)) < 0.02,
+        )
+      )
+        rail([rect.u0, v], [rect.u1, v]);
+  }
   if (grand) {
     const parts = grandStairParts(
       grand,
@@ -1299,6 +1590,10 @@ export function generateInterior(
     slabs.push(...parts.slabs);
     walls.push(...parts.walls);
   }
+  if (curve && !curved)
+    throw new Error(
+      `${building.id}: no opening over floor ${curve.floor} for the curved stair`,
+    );
   const steps = entrances.flatMap((e) => outdoorSteps(e, ground));
   const { columns, screens } = hallStructure(
     structure,
@@ -1338,15 +1633,77 @@ export function generateInterior(
     walls,
     slabs,
     ramps,
+    ...(second ? { exit: second } : {}),
     voids,
     columns,
     screens,
     boards,
     ...(grand ? { grand } : {}),
+    ...(curved ? { curve: curved } : {}),
+    terraces,
+    links,
     steps,
     layoutConfidence: 'placeholder',
   };
 }
+
+/** How many of the rooms in a row stand before a gap that has `part` of the free length on that side. */
+function nearestSplit(shares: readonly number[], part: number): number {
+  const total = shares.reduce((t, s) => t + s, 0);
+  let best = 0,
+    off = part,
+    sum = 0;
+  shares.forEach((s, i) => {
+    sum += s / total;
+    if (Math.abs(sum - part) >= off) return;
+    off = Math.abs(sum - part);
+    best = i + 1;
+  });
+  return best;
+}
+
+/** A passage that opens into the hall or at the end of the corridor needs no way between rooms. */
+const opensFreely = (
+  { side, from, to }: LinkCut,
+  hall: Rect,
+  corridor: readonly number[],
+  interior: Rect,
+) =>
+  side.startsWith('u')
+    ? (from > corridor[0]! - 0.05 && to < corridor[1]! + 0.05) ||
+      Math.abs(hall[side as 'u0' | 'u1'] - interior[side]) < 3
+    : from > hall.u0 - 3 && to < hall.u1 + 3;
+
+/** Walls round the legs of a passage, open where two legs meet and at both ends. */
+function legWalls(cut: LinkCut, interior: Rect, y0: number, y1: number) {
+  const legs = cut.legs ?? [];
+  return legs.flatMap(({ rect }) =>
+    (['u0', 'u1', 'v0', 'v1'] as const).flatMap((side) => {
+      const at = rect[side],
+        long = side.startsWith('v'),
+        [from, to] = long ? [rect.u0, rect.u1] : [rect.v0, rect.v1];
+      const open: [number, number][] = legs.flatMap(({ rect: r }) =>
+        r !== rect && Math.abs(r[OPPOSITE[side]] - at) < 0.01
+          ? [long ? [r.u0, r.u1] : [r.v0, r.v1]]
+          : [],
+      );
+      if (cut.mouth?.side === side && Math.abs(cut.mouth.at - at) < 0.01)
+        open.push([cut.mouth.from, cut.mouth.to]);
+      if (
+        side === OPPOSITE[cut.side] &&
+        Math.abs(interior[cut.side] - at) < 0.01
+      )
+        open.push([cut.from, cut.to]);
+      const inside = open
+        .map(([a, b]): [number, number] => [Math.max(a, from), Math.min(b, to)])
+        .filter(([a, b]) => b - a > 0.05);
+      return long
+        ? wallAlongU(at, from, to, y0, y1, inside)
+        : wallAlongV(at, from, to, y0, y1, inside);
+    }),
+  );
+}
+const OPPOSITE = { u0: 'u1', u1: 'u0', v0: 'v1', v1: 'v0' } as const;
 
 /** Columns and glass front of the open floors named in `spec`. */
 function hallStructure(
@@ -1468,21 +1825,31 @@ export function floorAt(layout: InteriorLayout, y: number): FloorLayout {
 
 /** Whether feet at local (u, v) and height y are on a stair of this building. */
 export const onStairs = (
-  layout: Pick<InteriorLayout, 'shaft' | 'grand'>,
+  layout: Pick<InteriorLayout, 'shaft' | 'grand' | 'curve' | 'exit'>,
   u: number,
   v: number,
   y: number,
 ): boolean =>
   layout.grand
     ? onGrandStair(layout.grand, u, v, y)
-    : inRect(layout.shaft, u, v);
+    : inRect(layout.shaft, u, v) ||
+      Boolean(layout.curve && onCurve(layout.curve, u, v, y)) ||
+      // Under the second stairs is nobody, above them they are open.
+      Boolean(
+        layout.exit &&
+        inRect(layout.exit.rect, u, v) &&
+        y > layout.exit.y0 - 0.1 &&
+        y < layout.exit.y1 + 0.1,
+      );
 
 /** True when a world point is inside the interior (or vestibule) of the building. */
 export function insideInterior(layout: InteriorLayout, point: Vec2): boolean {
   const [u, v] = toLocal(layout.frame, point);
   return (
     inRect(layout.interior, u, v) ||
-    layout.doors.some((d) => inRect(d.vestibule, u, v, 0.05))
+    layout.doors.some((d) => inRect(d.vestibule, u, v, 0.05)) ||
+    layout.terraces.some((t) => inRect(t.passage, u, v, 0.05)) ||
+    layout.links.some((l) => l.legs?.some((leg) => inRect(leg.rect, u, v)))
   );
 }
 
@@ -1571,6 +1938,7 @@ export function interiorColliders(layout: InteriorLayout): StaticCollider[] {
       rotationY: yaw,
       tiltZ: angle,
     });
+    if (r === layout.exit) return; // walls on both sides
     // Rail beside the steps. The level one of the floor only reaches to its own height;
     // this one starts where its top end does not stick out in front of the first step.
     const { shaft, interior } = layout,
@@ -1592,6 +1960,16 @@ export function interiorColliders(layout: InteriorLayout): StaticCollider[] {
       ),
     );
   });
+  if (layout.curve)
+    curveSlopes(layout.curve).forEach((s, i) =>
+      out.push(
+        slopeBox(s, `interior:${layout.buildingId}:curve:${i}`, (u, v) =>
+          toWorld(f, u, v),
+        ),
+      ),
+    );
+  for (const t of layout.terraces)
+    out.push(...terraceColliders(t, layout.buildingId));
   if (layout.grand)
     grandStairSlopes(layout.grand).forEach((s, i) =>
       out.push(
@@ -1600,6 +1978,69 @@ export function interiorColliders(layout: InteriorLayout): StaticCollider[] {
         ),
       ),
     );
+  return out;
+}
+
+/** Part of the way from `a` to `b` (0..1) inside a rectangle, if any. */
+function clipLine(
+  r: Rect,
+  [au, av]: readonly [number, number],
+  [bu, bv]: readonly [number, number],
+): [number, number] | undefined {
+  let t0 = 0,
+    t1 = 1;
+  for (const [p, d, low, high] of [
+    [au, bu - au, r.u0, r.u1],
+    [av, bv - av, r.v0, r.v1],
+  ] as const) {
+    if (Math.abs(d) < 1e-9) {
+      if (p < low || p > high) return undefined;
+      continue;
+    }
+    const s = (low - p) / d,
+      e = (high - p) / d;
+    t0 = Math.max(t0, Math.min(s, e));
+    t1 = Math.min(t1, Math.max(s, e));
+  }
+  return t1 > t0 ? [t0, t1] : undefined;
+}
+
+/** Holes that passages between blocks make in the outlines they cross, by building. */
+function passageOpenings(campus: Campus, layouts: readonly InteriorLayout[]) {
+  type Hole = {
+    edge: number;
+    center: Vec2;
+    width: number;
+    height: number;
+    bottom: number;
+  };
+  const out = new Map<string, Hole[]>();
+  for (const l of layouts)
+    for (const link of l.links)
+      for (const { rect } of link.legs ?? []) {
+        const floor = l.floors.find((f) => f.floorId === link.floorId)!;
+        // Nothing of the outline reaches below the ground.
+        if (floor.top <= l.ground + 0.01) continue;
+        for (const { id, footprint } of campus.buildings)
+          footprint?.forEach((a, edge) => {
+            const b = footprint[(edge + 1) % footprint.length]!,
+              part = clipLine(rect, toLocal(l.frame, a), toLocal(l.frame, b));
+            if (!part) return;
+            const at = (part[0] + part[1]) / 2,
+              width =
+                (part[1] - part[0]) * Math.hypot(b[0] - a[0], b[1] - a[1]);
+            if (width < 0.05) return;
+            const holes = out.get(id) ?? [];
+            out.set(id, holes);
+            holes.push({
+              edge,
+              center: [a[0] + (b[0] - a[0]) * at, a[1] + (b[1] - a[1]) * at],
+              width,
+              bottom: floor.base,
+              height: floor.top - SLAB - floor.base,
+            });
+          });
+      }
   return out;
 }
 
@@ -1621,16 +2062,21 @@ export function campusPhysicsInput(
     >,
   ) => StaticCollider[],
 ) {
+  const passages = passageOpenings(campus, layouts);
   const doors = Object.fromEntries(
     layouts.map((l) => [
       l.buildingId,
-      l.doors.map((d) => ({
-        edge: d.edge,
-        center: d.position,
-        width: d.width,
-        height: d.height,
-        ...(l.ground ? { bottom: l.ground } : {}),
-      })),
+      [
+        ...l.doors.map((d) => ({
+          edge: d.edge,
+          center: d.position,
+          width: d.width,
+          height: d.height,
+          ...(l.ground ? { bottom: l.ground } : {}),
+        })),
+        ...l.terraces.map((t) => t.opening),
+        ...(passages.get(l.buildingId) ?? []),
+      ],
     ]),
   );
   return {

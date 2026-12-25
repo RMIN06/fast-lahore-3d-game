@@ -4,7 +4,7 @@
   "atriums": {
     "F": ["1"],
     "B": ["1/stairs"],
-    "D": ["1", "2"]
+    "D": ["1/octagon", "2/octagon"]
   },
   "swingDoors": {
     "note": "Blocks whose main and side entrances have two glass leaves that open in the middle when somebody comes near (owner, 24 December). art/blocks.py leaves out the fixed leaves of these blocks, so export a block again after changing this list.",
@@ -51,7 +51,7 @@
       "bars": 1.2
     },
     "D": {
-      "note": "Skylight over the railed openings of Block D, after the owner's videos of 24 December. The real opening has eight sides and a lattice; ours is square and simpler.",
+      "note": "Skylight over the railed openings of Block D, after the owner's videos of 24 December. Eight sides and a lattice like the real one; the pattern of the lattice, a star, is a guess.",
       "floor": "2",
       "inset": 0.5,
       "bars": 0.9
@@ -179,6 +179,15 @@
       "height": 1.72
     }
   },
+  "exitStairs": {
+    "D": {
+      "note": "The lower corridor of Block D ends in wide steps up to the door to the Highway, after the owner's video of 24 December. The video shows about ten steps, a landing and three more; ours is one straight flight, because one floor is 3.4 m high here. Length and landing are judged by eye (OPEN_QUESTIONS #83).",
+      "confidence": "estimated",
+      "from": "B1",
+      "run": 5.6,
+      "landing": 1.24
+    }
+  },
   "stairs": {
     "A": {
       "note": "Two-storey entrance hall of the block signed Block B, after the owner's video of 23 December: a straight flight of about 15 steps to a landing at the courtyard wall, a flight left and right, a gallery round the hall. Counted and judged by eye from the video, never measured (OPEN_QUESTIONS #61). Metres; distances run from the courtyard wall. The gallery leads to the upstairs offices the owner described; their order is a guess.",
@@ -197,6 +206,48 @@
         "landing": "stair_band",
         "gallery": "stair_fan"
       }
+    }
+  },
+  "terraces": {
+    "F": {
+      "note": "Open covered terraces on the two upper floors, after the owner's videos of 24 December (stairs upwards, faculty offices) and photo set3-24: tiles in grey and beige, low wall with a steel rail, fan palms in red pots. Metres: x along the balcony side from its north-east corner, y into the building. Sizes follow the balconies of the block model and are judged by eye, never measured; in the videos the stairs end on the terrace itself, here the hall opens onto it (OPEN_QUESTIONS #67).",
+      "confidence": "estimated",
+      "floors": ["1", "2"],
+      "storey": 3.6,
+      "edge": [
+        [134.37314315965796, 149.9452588142932],
+        [106.57268026480538, 155.41378536726054]
+      ],
+      "recess": [18.09, 27.64],
+      "back": 0.85,
+      "height": 2.95,
+      "balcony": [
+        [16.45, 28.58],
+        [16.6, 28.58]
+      ],
+      "out": 1.75,
+      "parapet": 1.47,
+      "door": 20.84,
+      "width": 2.5,
+      "columns": [18.34, 22.87, 27.39],
+      "column": [0.5, 0.4],
+      "pots": [
+        [18.5, 0.1],
+        [27.2, 0.1]
+      ]
+    }
+  },
+  "curves": {
+    "F": {
+      "note": "Curved dark wooden stair with a green carpet from the entrance hall to the gallery, after the owner's video of 24 December (stairs upwards): it starts free in the hall, turns by about a quarter and runs up along the outer wall. That it exists and how it looks is sure; its corner, the way it turns, the number of steps and all sizes are judged by eye (OPEN_QUESTIONS #68).",
+      "confidence": "estimated",
+      "floor": "G",
+      "width": 1.5,
+      "risers": 21,
+      "tread": 0.31,
+      "radius": 2.2,
+      "straight": 2.5,
+      "gap": 0.12
     }
   },
   "floors": {

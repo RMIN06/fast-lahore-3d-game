@@ -220,7 +220,7 @@ export function Fixtures() {
         // Furniture of a hall whose doors are out of sight cannot be seen.
         near.keys = activeInteriors
           .filter((id) => halls.seen.has(id))
-          .map((id) => fields.ground.get(id)!);
+          .map((id) => halls.seen.get(id) || fields.ground.get(id)!);
       }
       const v = view.current;
       v.x = camera.position.x;
@@ -238,8 +238,8 @@ export function Fixtures() {
         'table_tennis',
         useMiniGameStore.getState().active?.id === 'tabletennis',
       );
-      fields.furniture.update(v, near.keys);
-      fields.doorways.update(v, near.keys, openOf);
+      fields.furniture.update(v, near.keys, halls.through);
+      fields.doorways.update(v, near.keys, openOf, halls.through);
     }
 
     // Markers: nearest targets of the current step (4 Hz), bobbing.

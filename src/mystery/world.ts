@@ -17,6 +17,7 @@ import {
   glintTexture,
 } from './models';
 import type { Thing } from './models';
+import { mysterySamples } from './prepare';
 import type { At, Clue } from './schema';
 import { chime } from './sounds';
 import { lookHeight, spotAt, spotOf } from './spots';
@@ -64,7 +65,11 @@ export class MysteryWorld {
   private readonly things = new Map<string, Shown>();
   private readonly people = new Map<string, Person>();
   private readonly looks = new NpcGeometryCache();
-  private readonly kitten = new Kitten(this.group);
+  private readonly kitten: Kitten;
+  /** Holds the shaders of all things for as long as the mystery lasts. */
+  private readonly samples = mysterySamples();
+  /** Nothing is put into the world before the shaders are there. */
+  private open = false;
   private readonly glintMap = glintTexture();
   private readonly glints: THREE.Sprite[] = [];
   /** What may shine now, nearest first. */
@@ -89,8 +94,13 @@ export class MysteryWorld {
   private seconds = 0;
   private readonly still: boolean;
 
-  constructor(still: boolean) {
+  constructor(
+    still: boolean,
+    /** Has the shaders of an object built in the background. */
+    warm: (o: THREE.Object3D) => Promise<unknown>,
+  ) {
     this.still = still;
+    this.kitten = new Kitten(this.group, warm);
     this.group.name = 'mystery';
     for (let i = 0; i < GLINTS; i += 1) {
       const sprite = new THREE.Sprite(
@@ -109,6 +119,10 @@ export class MysteryWorld {
       this.group.add(sprite);
     }
     this.sky = useMysteryStore.getState().sky;
+    this.group.add(this.samples);
+    void warm(this.group)
+      .catch(() => undefined) // then each is built when it is first seen
+      .then(() => (this.open = true));
   }
 
   // ---- twice a second: what is there ----
@@ -163,6 +177,7 @@ export class MysteryWorld {
   }
 
   private sweep(x: number, y: number, z: number) {
+    if (!this.open) return;
     const s = useMysteryStore.getState();
     const targets: Interactable[] = [];
     const things = new Set<string>(),
@@ -557,6 +572,9 @@ export class MysteryWorld {
     this.looks.dispose();
     this.kitten.dispose();
     this.lanterns?.dispose();
+    this.samples.traverse((o) => {
+      if (o instanceof THREE.Mesh) (o.material as THREE.Material).dispose();
+    });
     this.glints.forEach((g) => g.material.dispose());
     this.glintMap.dispose();
     this.group.removeFromParent();

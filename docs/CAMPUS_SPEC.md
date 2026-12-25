@@ -49,12 +49,15 @@ interface Building {
   features?: string[];        // "marble_dome", "brick_facade"
   entries: Entry[];
   floors: Floor[];
+  links?: Link[];             // indoor passages to other blocks
   floorsConfidence?: Confidence; // confidence in the floor count itself (M3)
   roomCodePrefix?: string;    // e.g. "F", "CE", "E&M", "CS"
   confidence: Confidence;
 }
 
 interface Entry { id: string; position: Vec2 | null; floor: string; kind: "main" | "side" | "stair" | "ramp"; label?: string; confidence?: Confidence; notes?: string }
+
+interface Link { id: string; floor: string; to: string; toFloor: string; signs: [string, string]; bend?: { width: number; gap: number; windows?: string }; confidence: Confidence; notes?: string }  // corridor of this block's `floor` to the corridor of `to`; signs: over the way here, over the way there. The place follows from both layouts; at most 0.32 m between the floors. `bend`: turns at the end of the corridor, runs `gap` m beside the outside wall and enters the wall of the other block across the way; `windows` is a style from data/details/interiors.json
 
 interface Floor {
   id: string;                // "B2","B1","G","1","2","3"

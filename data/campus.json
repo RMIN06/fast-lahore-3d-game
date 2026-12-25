@@ -456,6 +456,18 @@
           ]
         }
       ],
+      "links": [
+        {
+          "id": "a-c-1",
+          "floor": "1",
+          "to": "C",
+          "toFloor": "1",
+          "signs": ["To Blocks C and D", "To Block B"],
+          "bend": { "width": 2.4, "gap": 1.5, "windows": "slim_pointed" },
+          "confidence": "estimated",
+          "notes": "Owner, 24 December 2026: a white passage with pointed windows joins the offices of the block signed B to the upper floor of Block C. Its course beside the courtyard is a guess, and the real one has about eleven steps (OPEN_QUESTIONS #84)."
+        }
+      ],
       "floorsConfidence": "placeholder",
       "roomCodePrefix": "CS LAB",
       "confidence": "traced",
@@ -1070,6 +1082,7 @@
               "kind": "classroom",
               "side": "left",
               "order": 2,
+              "share": 1.05,
               "confidence": "estimated",
               "source": "student_map"
             },
@@ -1080,6 +1093,7 @@
               "kind": "classroom",
               "side": "left",
               "order": 3,
+              "share": 1.5,
               "confidence": "estimated",
               "source": "student_map"
             },
@@ -1092,7 +1106,7 @@
               "notes": "Owner, 24 December: seats 130 people on benches; on the left after the first office. Student map: reached by the stairs from the entrance near the badminton court. How the benches stand is a guess.",
               "side": "left",
               "order": 1,
-              "share": 1.8,
+              "share": 2.75,
               "capacity": 130,
               "seating": "benches"
             },
@@ -1102,7 +1116,7 @@
               "kind": "office",
               "side": "left",
               "order": 0,
-              "share": 0.65,
+              "share": 0.75,
               "confidence": "estimated",
               "source": "owner description 2026-12-24",
               "notes": "Owner: up here a teacher's office comes first on the left, then the Seminar Hall. Named by role only."
@@ -1116,6 +1130,35 @@
               "connects": ["2"]
             }
           ]
+        }
+      ],
+      "links": [
+        {
+          "id": "c-d-1",
+          "floor": "1",
+          "to": "D",
+          "toFloor": "1",
+          "signs": ["To Block D", "To Block C"],
+          "confidence": "estimated",
+          "notes": "Owner, 24 December 2026: from the corridor of Block C one walks over a low step into Block D, upstairs and in the basement (video block-C-1st-floor-to-block-D). Which place along the corridor is worked out from where the corridor of D ends, not measured (OPEN_QUESTIONS #83)."
+        },
+        {
+          "id": "c-d-2",
+          "floor": "2",
+          "to": "D",
+          "toFloor": "2",
+          "signs": ["To Block D", "To Block C"],
+          "confidence": "placeholder",
+          "notes": "Same way as on the floor below. The owner said upstairs; whether the second floor is joined as well is not known (OPEN_QUESTIONS #83)."
+        },
+        {
+          "id": "c-d-b1",
+          "floor": "B1",
+          "to": "D",
+          "toFloor": "B1",
+          "signs": ["To Block D", "To Block C"],
+          "confidence": "estimated",
+          "notes": "Owner, 24 December 2026: from the corridor of Block C one walks over a low step into Block D, upstairs and in the basement (video block-C-1st-floor-to-block-D). Which place along the corridor is worked out from where the corridor of D ends, not measured (OPEN_QUESTIONS #83)."
         }
       ],
       "floorsConfidence": "estimated",
@@ -1190,7 +1233,7 @@
               "confidence": "estimated",
               "source": "student_map",
               "half": "high",
-              "order": 1,
+              "order": 3,
               "share": 4
             },
             {
@@ -1243,7 +1286,7 @@
               "kind": "washroom",
               "side": "right",
               "half": "high",
-              "order": 2,
+              "order": 1,
               "share": 0.8,
               "confidence": "placeholder",
               "source": "placeholder",
@@ -1255,7 +1298,7 @@
               "kind": "washroom",
               "side": "right",
               "half": "high",
-              "order": 3,
+              "order": 2,
               "share": 0.8,
               "confidence": "placeholder",
               "source": "placeholder",
@@ -1291,7 +1334,8 @@
               "kind": "auditorium",
               "side": "back",
               "half": "low",
-              "depth": 10.5,
+              "depth": 10.3,
+              "doorAt": 0.5,
               "order": 1,
               "seating": "wooden_chairs",
               "confidence": "estimated",
@@ -1304,7 +1348,7 @@
               "kind": "office",
               "side": "back",
               "half": "high",
-              "depth": 8.7,
+              "depth": 8.4,
               "order": 2,
               "confidence": "estimated",
               "source": "owner video 2026-12-24",

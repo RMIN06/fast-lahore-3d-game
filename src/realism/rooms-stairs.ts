@@ -1,3 +1,11 @@
+import {
+  CURVE_DECK,
+  CURVE_RAIL,
+  curveAt,
+  curveHeight,
+  curveSide,
+  curveStep,
+} from '../systems/curved-stair';
 import { WIDE_STEPS } from '../systems/grand-stair';
 import type { Flight, GrandStair, Rail } from '../systems/grand-stair';
 import { RAIL_HEIGHT } from '../systems/interior';
@@ -195,6 +203,186 @@ export function steelWallRail(
     tubeOf(m, [x, y - 0.01, a[2]], [x, foot, a[2]], 0.009, STEEL, light, 6);
     tubeOf(m, [x, foot, a[2]], [x, foot, wall], 0.009, STEEL, light, 6);
     plate(x, foot, 0.032);
+  }
+}
+
+const CARPET = finish('#1f3d2e', 0.05),
+  /** Bare wood left and right of the carpet. */
+  EDGE = 0.2;
+
+/** Curved wooden stair with a green carpet, turned posts on both sides (`layout.curve`). */
+export function curvedStairOf(b: Builder, light: RoomLight): void {
+  const c = b.layout.curve!,
+    m = b.mesh('core', 'trim'),
+    half = c.spec.width / 2,
+    { tread, risers } = c.spec,
+    rise = (c.y1 - c.y0) / risers;
+  const at = (s: number, w: number, y: number): V3 => {
+    const [u, v] = curveAt(c, s, w);
+    return [u, y, v];
+  };
+  /** Backwards along the stair, towards who comes up, at `s`. */
+  const back = (s: number): V3 => {
+    const [x, z] = curveSide(c, s);
+    return [-z, 0, x];
+  };
+  const under = CURVE_DECK * Math.hypot(1, (c.y1 - c.y0) / c.length);
+  for (let i = 1; i <= risers; i += 1) {
+    const a = (i - 0.5) * tread,
+      z = i === risers ? c.length : a + tread,
+      nose = a - 0.025,
+      y = c.y0 + i * rise,
+      face = back(a);
+    const strip = (w0: number, w1: number, f: Finish, lift: number) => {
+      plate(
+        m,
+        [
+          at(nose, w0, y + lift),
+          at(nose, w1, y + lift),
+          at(z, w1, y + lift),
+          at(z, w0, y + lift),
+        ],
+        [0, 1, 0],
+        f,
+        light,
+      );
+      plate(
+        m,
+        [
+          at(nose - lift, w0, y - rise),
+          at(nose - lift, w1, y - rise),
+          at(nose - lift, w1, y + lift),
+          at(nose - lift, w0, y + lift),
+        ],
+        face,
+        f,
+        light,
+      );
+    };
+    strip(-half, half, b.wood, 0);
+    strip(-half + EDGE, half - EDGE, CARPET, 0.008);
+  }
+  // Side boards, the walls under the low part and the plaster under the rest.
+  const n = Math.round(c.length / (tread / 2)),
+    /** The walls end at a cut, so that they meet the plaster without a gap. */
+    closed = (Math.round((c.closed / c.length) * n) * c.length) / n;
+  const cuts = Array.from({ length: n + 1 }, (_, i) => (c.length * i) / n);
+  const top = (s: number) => curveHeight(c, s) + rise * 0.5 + 0.05,
+    low = (s: number) => curveHeight(c, s) - under;
+  for (let i = 0; i < n; i += 1) {
+    const a = cuts[i]!,
+      z = cuts[i + 1]!,
+      mid = (a + z) / 2,
+      [x, k] = curveSide(c, mid),
+      walled = mid < closed;
+    for (const s of [-1, 1] as const) {
+      const w = s * (half + 0.012),
+        out: V3 = [x * s, 0, k * s];
+      const face = (
+        y0: (s: number) => number,
+        y1: (s: number) => number,
+        f: Finish,
+        across = w,
+        normal = out,
+      ) =>
+        plate(
+          m,
+          [
+            at(a, across, y0(a)),
+            at(z, across, y0(z)),
+            at(z, across, y1(z)),
+            at(a, across, y1(a)),
+          ],
+          normal,
+          f,
+          light,
+        );
+      const board = (q: number) => Math.max(c.y0, low(q));
+      face(board, top, b.wood);
+      face(curveHeight.bind(undefined, c), top, b.wood, w - s * 0.05, [
+        -out[0],
+        0,
+        -out[2],
+      ]);
+      plate(
+        m,
+        [
+          at(a, w, top(a)),
+          at(z, w, top(z)),
+          at(z, w - s * 0.05, top(z)),
+          at(a, w - s * 0.05, top(a)),
+        ],
+        [0, 1, 0],
+        b.wood,
+        light,
+      );
+      // It goes a little up behind the board.
+      if (walled && low(z) > c.y0)
+        face(
+          () => c.y0,
+          (q) => board(q) + 0.03,
+          PEACH,
+          s * half,
+        );
+    }
+    if (!walled)
+      plate(
+        m,
+        [
+          at(a, -half - 0.012, low(a)),
+          at(a, half + 0.012, low(a)),
+          at(z, half + 0.012, low(z)),
+          at(z, -half - 0.012, low(z)),
+        ],
+        [0, -1, 0],
+        PEACH,
+        light,
+      );
+  }
+  if (closed < c.length) {
+    const to = back(closed);
+    plate(
+      m,
+      [
+        at(closed, -half, c.y0),
+        at(closed, half, c.y0),
+        at(closed, half, low(closed) + 0.03),
+        at(closed, -half, low(closed) + 0.03),
+      ],
+      [-to[0], 0, -to[2]],
+      PEACH,
+      light,
+    );
+  }
+  // Hand rails on turned posts.
+  const h = CURVE_RAIL - 0.08;
+  for (const w of [-half + 0.05, half - 0.05]) {
+    const rail = (s: number) => at(s, w, curveHeight(c, s) + h);
+    const from = 0.12,
+      to = c.length - 0.06;
+    for (let i = 0; i < n; i += 1)
+      barOf(
+        m,
+        rail(from + ((to - from) * i) / n),
+        rail(from + ((to - from) * (i + 1)) / n),
+        0.085,
+        0.065,
+        b.wood,
+        light,
+      );
+    for (const s of [from, to]) {
+      const foot = curveStep(c, s),
+        p = at(s, w, foot);
+      newel(b, p[0], p[2], foot, curveHeight(c, s) + h + 0.08 - foot, light);
+    }
+    // As many posts as the outer side needs.
+    const posts = Math.round(c.length / POSTS);
+    for (let i = 1; i < posts; i += 1) {
+      const s = from + ((to - from) * i) / posts,
+        foot = curveStep(c, s),
+        p = at(s, w, foot);
+      b.baluster(p[0], foot, p[2], curveHeight(c, s) + h - 0.03 - foot, light);
+    }
   }
 }
 

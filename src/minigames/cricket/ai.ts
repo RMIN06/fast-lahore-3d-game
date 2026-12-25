@@ -11,7 +11,7 @@ import {
 import type { Delivery, Forecast, Pitch } from './bowling';
 import type { BallKind, Batter, Bowler } from './people';
 import type { Ground, Play } from './play';
-import { NEAR } from './play';
+import { NEAR, SURE } from './play';
 
 // The computer's side: which ball to bowl, where to stand, what to hit and
 // when to run. It decides from what a player could see too, and its mistakes
@@ -36,7 +36,7 @@ export const LEVELS: Record<
 > = {
   easy: {
     name: 'Easy',
-    timing: 0.084,
+    timing: 0.086,
     scatter: 1.35,
     time: 1.16,
     eyes: 0.2,
@@ -44,19 +44,19 @@ export const LEVELS: Record<
   },
   normal: {
     name: 'Normal',
-    timing: 0.057,
-    scatter: 0.9,
-    time: 0.97,
-    eyes: 0.5,
+    timing: 0.058,
+    scatter: 0.85,
+    time: 0.96,
+    eyes: 0.45,
     want: 0.05,
   },
   hard: {
     name: 'Hard',
-    timing: 0.05,
+    timing: 0.048,
     scatter: 0.65,
     time: 0.9,
-    eyes: 0.64,
-    want: 0.09,
+    eyes: 0.7,
+    want: 0.12,
   },
 };
 
@@ -341,7 +341,7 @@ export function wantsRun(p: Play, risk: number): boolean {
 }
 /** The partner's call for the player. */
 export const callFor = (spare: number): 'YES' | 'WAIT' | 'NO' =>
-  spare > 0.3 ? 'YES' : spare > -0.15 ? 'WAIT' : 'NO';
+  spare > SURE ? 'YES' : spare > -0.15 ? 'WAIT' : 'NO';
 
 /** Which bowler bowls which over: never two in a row. */
 export const bowlerOf = (over: number, list: readonly Bowler[]) =>

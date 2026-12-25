@@ -61,7 +61,10 @@ export class GlassDoorField {
   }
 
   /** Hangs the leaves of the doors whose hall is in view; the others cost nothing. */
-  update(openness: ArrayLike<number>, seen: ReadonlySet<string>): void {
+  update(
+    openness: ArrayLike<number>,
+    seen: Pick<ReadonlySet<string>, 'has'>,
+  ): void {
     const { mesh, a, b } = this;
     let n = 0;
     for (let i = 0; i < this.doors.length; i += 1) {
