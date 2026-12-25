@@ -103,6 +103,8 @@ export interface Manifest {
   solids: Solid[];
   /** Raised walkable surfaces. Lawns are added at 0.17 automatically. */
   walk?: Walk[];
+  /** Ground that lies lower than the campus around it (the garden of the CBD): outline and height. */
+  low?: Walk[];
   /** True when `<part>-far.glb` exists: a light model for long distances. */
   far?: boolean;
   /** Gates that open: `gate-<id>.glb` with nodes leaf_l and leaf_r; `open` is their turned rotation.y. */

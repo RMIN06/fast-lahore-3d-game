@@ -1407,7 +1407,7 @@ print("SWING cleared", [(p["kind"], p["x"], p["z"]) for p in cut])
 # ---------------------------------------------------------------- finish
 for f in FOOT:  # nothing under the blocks: basements and stairs stay open
     ground(None, f)
-for p in json.loads((ROOT / "public/world/courtyard.json").read_text(encoding="utf-8"))["pools"]:  # the courtyard pool is below ground
+for p in json.loads((ROOT / "public/world/courtyard.json").read_text(encoding="utf-8"))["low"]:  # the CBD garden with its pool lies below ground
     ground(None, [tuple(q) for q in p["polygon"]])
 ground(None, [tuple(q) for q in details("south")["car_ramp"]["soil_hole"]])  # so is the car ramp of block F (art/south.py)
 GYM = details("extras")["gym"]

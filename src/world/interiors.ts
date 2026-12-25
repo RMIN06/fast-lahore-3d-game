@@ -12,7 +12,7 @@ import {
   furnitureColliders,
   lockerColliders,
 } from '../systems/furniture-colliders';
-import { groundHeightAt, outdoorColliders } from './outdoor';
+import { baseHeightAt, groundHeightAt, outdoorColliders } from './outdoor';
 import type { OutdoorData } from './outdoor';
 
 /**
@@ -71,9 +71,13 @@ export function interiorLayouts(campus: Campus): InteriorLayout[] {
   return layouts;
 }
 
-/** Height of the outdoor surface people stand on (terrace, step, lawn or 0). */
+/** Height of the outdoor surface people stand on (terrace, step, lawn or bare ground). */
 export const outdoorGroundAt = (x: number, z: number) =>
   groundHeightAt(outdoor as unknown as OutdoorData, x, z);
+
+/** Height of the bare ground there: 0, or that of the lower garden of the CBD. */
+export const outdoorBaseAt = (x: number, z: number) =>
+  baseHeightAt(outdoor as unknown as OutdoorData, x, z);
 
 /** Colliders and ground holes for the whole campus, indoors and outdoors. */
 export function campusPhysics(campus: Campus) {
@@ -84,6 +88,10 @@ export function campusPhysics(campus: Campus) {
   );
   return {
     ...physics,
+    groundHoles: [
+      ...physics.groundHoles,
+      ...(outdoor as unknown as OutdoorData).low.map((l) => l.polygon),
+    ],
     colliders: [
       ...physics.colliders,
       ...outdoorColliders(outdoor as unknown as OutdoorData),
