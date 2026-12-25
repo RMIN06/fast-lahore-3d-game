@@ -370,6 +370,8 @@ export class RallyGame implements Session {
     this.phase = 'point';
     this.t = 0;
     this.stage.crowd?.react(winner, this.rally.over);
+    if (!this.rally.over)
+      this.stage.sound('applause', this.players[winner].at, { strength: 0.2 });
     if (this.rally.over) {
       const w = winnerOf(this.rally, this.rules);
       const [a, b] = this.rally.score;

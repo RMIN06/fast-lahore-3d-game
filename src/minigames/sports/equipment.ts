@@ -424,20 +424,6 @@ export function shamiana(
       );
     }
   });
-  quad(
-    [
-      [-w / 2, low, d / 2],
-      [-w / 2, 0.05, d / 2],
-      [w / 2, 0.05, d / 2],
-      [w / 2, low, d / 2],
-    ],
-    [
-      [0, 1],
-      [0, 0],
-      [w * 0.4, 0],
-      [w * 0.4, 1],
-    ],
-  );
   const g = new BufferGeometry();
   g.setAttribute('position', new Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
@@ -451,12 +437,14 @@ export function shamiana(
   mesh.name = 'shamiana';
   mesh.castShadow = mesh.receiveShadow = true;
   const poles = new Mesh(
-    fuse(
-      corner.flatMap(([x, z]) => [
+    fuse([
+      // The back is plain, so that the people in front of it are seen.
+      box([w, low - 0.3, 0.015], 0xeadfc4, [0, (low + 0.3) / 2, d / 2], 0.95),
+      ...corner.flatMap(([x, z]) => [
         pole([x, 0, z], [x, low + 0.06, z], 0.035, 0x7a5a34, 0),
         pole([x, low, z], [x * 1.28, 0, z * 1.3], 0.008, WHITE, 0),
       ]),
-    ),
+    ]),
     paintLook(),
   );
   poles.castShadow = true;
@@ -574,10 +562,9 @@ export class ScoreBoard {
     const [tx, tz] = world(court, plan.to[0]!, plan.to[1]!);
     this.mesh.position.set(x, court.y + up + h / 2, z);
     this.mesh.rotation.y = Math.atan2(tx - x, tz - z);
-    this.refresh();
   }
 
-  /** Draws again when the score has changed. */
+  /** Draws again when the score has changed; the first time once the game runs. */
   refresh() {
     const { left, right, line } = this.read();
     const key = `${left}|${right}|${line}`;

@@ -336,7 +336,7 @@ export const netLook = (
 export const tableLook = () =>
   look(
     'table-top',
-    { color: 0x123f74, roughness: 0.55 },
+    { color: 0x123f74, roughness: 0.8 },
     {
       map: `
     vec2 h = vec2(1.37, 0.7625) - abs(vO.xz);
@@ -346,7 +346,7 @@ export const tableLook = () =>
     float wear = nFbm(vO.xz * 3.0);
     diffuseColor.rgb *= 0.86 + 0.28 * wear;
     if (vOn.y > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.87, 0.86), line * 0.94);
-    rough = 0.42 + 0.25 * wear;`,
+    rough = 0.74 + 0.16 * wear;`,
     },
   );
 
