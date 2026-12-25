@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { Frustum, Matrix4, PerspectiveCamera } from 'three';
 import campusJson from '../../data/campus.json';
 import { rng } from '../systems/npc';
-import { toLocal, toWorld } from '../systems/interior';
+import { inRect, toLocal, toWorld } from '../systems/interior';
 import type { InteriorLayout } from '../systems/interior';
 import { loadCampus } from '../world/campus-loader';
 import { interiorLayouts } from '../world/interiors';
@@ -29,6 +29,33 @@ function blocked(l: InteriorLayout, p: P, q: P): boolean {
       s = upright ? x[2] : x[0],
       [a, b] = upright ? [w.a[1], w.b[1]] : [w.a[0], w.b[0]];
     if (s > Math.min(a, b) && s < Math.max(a, b) && x[1] > w.y0 && x[1] < w.y1)
+      return true;
+  }
+  // The outer wall is whole from floor to floor, also over the doors and where an
+  // opening in a floor reaches it: only a door or a way to a terrace leads through.
+  const { interior: i } = l,
+    ways = [
+      ...l.doors.map((d) => ({ r: d.vestibule, y: l.ground, h: d.height })),
+      ...l.terraces.map((t) => ({
+        r: t.passage,
+        y: t.base,
+        h: l.doors[0]!.height,
+      })),
+    ];
+  for (const [n, line, a, b] of [
+    [0, i.u0, i.v0, i.v1],
+    [0, i.u1, i.v0, i.v1],
+    [2, i.v0, i.u0, i.u1],
+    [2, i.v1, i.u0, i.u1],
+  ] as const) {
+    if (p[n] < line === q[n] < line) continue;
+    const [u, y, v] = at((line - p[n]) / (q[n] - p[n])),
+      s = n ? u : v;
+    if (
+      s > a &&
+      s < b &&
+      !ways.some((w) => inRect(w.r, u, v, 0.01) && y > w.y && y < w.y + w.h)
+    )
       return true;
   }
   // Both faces of a floor: its edge closes the gap over the wall below.
