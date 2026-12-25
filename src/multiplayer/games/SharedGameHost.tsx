@@ -363,6 +363,8 @@ class Host {
         last: {
           id: now.id as MiniGameId,
           title: now.title,
+          // "Play again" offers it to everybody once more.
+          mode: now.mode,
           summary: result.summary,
           finished: true,
           details: result.details ?? [],
