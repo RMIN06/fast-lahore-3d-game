@@ -26,6 +26,8 @@ import type { Look } from '../../world/character-mesh';
 import { BodySolver, PEOPLE_JOINTS } from './body';
 import { cleanShirt, forSport } from './outfit';
 import type { Outfit } from './outfit';
+import { TrackPants } from './trackpants';
+import type { PantsLook } from './trackpants';
 
 // THE ONLY PLACE where the sports know which characters the game uses.
 // Everything else works with a Figure: a group standing at its feet, facing
@@ -58,6 +60,8 @@ export interface PlayerSpec {
   person?: PersonId;
   /** A training bib over the shirt, in the colour and with the number of the team. */
   bib?: BibLook | undefined;
+  /** Track pants instead of jeans; under a long kameez nothing changes. */
+  pants?: PantsLook | undefined;
 }
 
 const eye = new Vector3();
@@ -153,6 +157,7 @@ class PersonFigure implements Figure {
   private skeleton: Skeleton | undefined;
   private lids: Bone[] = [];
   private bib: Bib | undefined;
+  private pants: TrackPants | undefined;
   private level = 1;
   private gone = false;
   private clock: number;
@@ -164,6 +169,7 @@ class PersonFigure implements Figure {
     private readonly skin: string | undefined,
     seed: number,
     private readonly bibLook?: BibLook,
+    private readonly pantsLook?: PantsLook,
   ) {
     this.group.name = `player:${person}`;
     this.solver = new BodySolver(standIn()[0]!, NO_FINGERS, 1.75);
@@ -243,6 +249,11 @@ class PersonFigure implements Figure {
       this.bib.mesh.boundingSphere = BOUNDS;
       this.group.add(this.bib.mesh);
     }
+    if (this.pantsLook && !shape.long) {
+      this.pants = new TrackPants(shape, this.pantsLook, skeleton);
+      this.pants.mesh.boundingSphere = BOUNDS;
+      this.group.add(this.pants.mesh);
+    }
     this.solver = new BodySolver(
       bones[0]!,
       PEOPLE_JOINTS,
@@ -280,6 +291,7 @@ class PersonFigure implements Figure {
     this.gone = true;
     this.group.clear();
     this.bib?.dispose();
+    this.pants?.dispose();
     this.skeleton?.dispose();
     const { asset } = this;
     if (!asset) return;
@@ -344,6 +356,7 @@ export class Players {
       avatar?.skinTone,
       (hash(spec.id) % 997) / 997,
       spec.bib,
+      spec.pants,
     );
     this.made.push(figure);
     // Without a browser there is nothing to load or to draw.

@@ -1,9 +1,10 @@
 /*
- * What the cricket match shows over the picture, the way television does it:
- * one light strip along the lower edge, cut at the slant of a bowler's arm. The
- * side that bats gives it its colour. Below menus and phone.
+ * What a match shows over the picture, the way television does it: one light
+ * strip along the lower edge, cut at the slant of a bowler's arm. The colour of
+ * the shirts goes into the strip (--kit, --theirs). Below menus and phone.
+ * cricket/screen.ts and sports/duel.ts fill it.
  */
-.cricket-screen {
+.tv {
   --kit: #17409c;
   --theirs: #9a3b22;
   --chalk: #f7f6f1;
@@ -24,12 +25,12 @@
   font-family: var(--sign, sans-serif);
   font-variant-numeric: tabular-nums;
 }
-.cricket-screen [hidden] {
+.tv [hidden] {
   display: none !important;
 }
 
 /* ---- the strip */
-.cricket-board {
+.tv-board {
   position: absolute;
   right: var(--edge);
   bottom: var(--edge);
@@ -40,7 +41,7 @@
   color: var(--ink);
   filter: drop-shadow(0 6px 14px #0006);
 }
-.cricket-board::before {
+.tv-board::before {
   content: '';
   position: absolute;
   z-index: -1;
@@ -48,14 +49,14 @@
   background: var(--chalk);
   transform: skewX(var(--slant));
 }
-.cricket-board > * {
+.tv-board > * {
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
   white-space: nowrap;
 }
-.cricket-board > strong {
+.tv-board > strong {
   z-index: 0;
   min-width: 128px;
   padding: 0 26px;
@@ -63,8 +64,8 @@
   font: 700 44px/1 var(--sign, sans-serif);
   text-align: center;
 }
-.cricket-board > strong::before,
-.cricket-need::before {
+.tv-board > strong::before,
+.tv-need::before {
   content: '';
   position: absolute;
   z-index: -1;
@@ -72,34 +73,34 @@
   background: var(--kit);
   transform: skewX(var(--slant));
 }
-.cricket-board.is-theirs > strong::before {
+.tv-board.is-theirs > strong::before {
   background: var(--theirs);
 }
-.cricket-title {
+.tv-title {
   padding: 0 24px 0 22px;
   font-size: 16px;
   line-height: 1.3;
 }
-.cricket-title b {
+.tv-title b {
   font-weight: 600;
 }
-.cricket-pair {
+.tv-pair {
   padding-right: 28px;
   font-size: 17px;
   line-height: 1.35;
 }
-.cricket-pair span {
+.tv-pair span {
   color: #4b5672;
 }
-.cricket-pair span.is-on {
+.tv-pair span.is-on {
   color: var(--ink);
   font-weight: 600;
 }
-.cricket-pair small {
+.tv-pair small {
   font-size: 14px;
   font-weight: 400;
 }
-.cricket-board > .cricket-over {
+.tv-board > .tv-over {
   flex: 1;
   flex-direction: row;
   align-items: center;
@@ -107,14 +108,14 @@
   gap: 14px;
   padding-right: 26px;
 }
-.cricket-over span {
+.tv-over span {
   font-size: 17px;
 }
-.cricket-over div {
+.tv-over div {
   display: flex;
   gap: 6px;
 }
-.cricket-over i {
+.tv-over i {
   min-width: 34px;
   height: 34px;
   padding: 0 6px;
@@ -123,39 +124,39 @@
   font: 600 17px/34px var(--sign, sans-serif);
   text-align: center;
 }
-.cricket-over i.is-four {
+.tv-over i.is-four {
   background: var(--kit);
   color: var(--chalk);
 }
-.cricket-over i.is-six {
+.tv-over i.is-six {
   background: var(--lamp);
 }
-.cricket-over i.is-out {
+.tv-over i.is-out {
   background: var(--leather);
   color: var(--chalk);
 }
-.cricket-over i.is-open {
+.tv-over i.is-open {
   background: none;
   box-shadow: inset 0 0 0 1.5px #101a3338;
 }
-.cricket-need {
+.tv-need {
   z-index: 0;
   min-width: 132px;
   padding: 0 24px;
   text-align: center;
 }
-.cricket-need::before {
+.tv-need::before {
   background: var(--lamp);
 }
-.cricket-need b {
+.tv-need b {
   font: 700 26px/1.05 var(--sign, sans-serif);
 }
-.cricket-need span {
+.tv-need span {
   font-size: 15px;
 }
 
 /* ---- the commentators: subtitles on the strip */
-.cricket-talk {
+.tv-talk {
   position: absolute;
   /* Clear of the bar and the keys. */
   bottom: calc(var(--above) + 70px);
@@ -173,14 +174,14 @@
     0 1px 10px #000c;
   text-wrap: pretty;
 }
-.cricket-talk b {
+.tv-talk b {
   display: block;
   color: var(--lamp);
   font: 600 16px/1.3 var(--sign, sans-serif);
 }
 
 /* ---- big moments */
-.cricket-big {
+.tv-big {
   position: absolute;
   top: 13%;
   left: 50%;
@@ -188,17 +189,17 @@
   text-shadow: 0 2px 12px #000c;
   transform: translateX(-50%);
 }
-.cricket-big strong {
+.tv-big strong {
   display: block;
   font: 700 54px/1.05 var(--sign, sans-serif);
   white-space: nowrap;
 }
-.cricket-big span {
+.tv-big span {
   display: inline-block;
   margin-top: 8px;
   font-size: 20px;
 }
-.cricket-big:is(.is-four, .is-six, .is-out) strong {
+.tv-big:is(.is-four, .is-six, .is-out) strong {
   padding: 4px 64px 10px;
   background: var(--kit);
   font-size: 118px;
@@ -206,14 +207,14 @@
   text-shadow: none;
   clip-path: polygon(24px 0, 100% 0, calc(100% - 24px) 100%, 0 100%);
 }
-.cricket-big.is-six strong {
+.tv-big.is-six strong {
   background: var(--lamp);
   color: var(--ink);
 }
-.cricket-big.is-out strong {
+.tv-big.is-out strong {
   background: var(--leather);
 }
-:root:has(.ground) .cricket-screen {
+:root:has(.ground) .tv {
   visibility: hidden;
 }
 :root:has(.ground)
@@ -222,7 +223,7 @@
 }
 
 /* ---- the partner, the hint, the bar */
-.cricket-call {
+.tv-call {
   position: absolute;
   bottom: calc(var(--above) + 128px);
   left: 50%;
@@ -231,13 +232,13 @@
   font: 700 28px/1.2 var(--sign, sans-serif);
   transform: translateX(-50%) skewX(var(--slant));
 }
-.cricket-call.is-yes {
+.tv-call.is-yes {
   background: #15803f;
 }
-.cricket-call.is-no {
+.tv-call.is-no {
   background: var(--leather);
 }
-.cricket-low {
+.tv-low {
   position: absolute;
   bottom: var(--above);
   left: 50%;
@@ -246,7 +247,7 @@
   gap: 12px;
   transform: translateX(-50%);
 }
-.cricket-word {
+.tv-word {
   max-width: 640px;
   color: #fff;
   font: 600 23px/1.25 var(--sign, sans-serif);
@@ -256,14 +257,14 @@
     0 1px 10px #000c;
   text-wrap: balance;
 }
-.cricket-word:empty {
+.tv-word:empty {
   display: none;
 }
-.cricket-keys {
+.tv-keys {
   display: flex;
   gap: 20px;
 }
-.cricket-keys span {
+.tv-keys span {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -274,8 +275,8 @@
     0 1px 8px #000c;
   white-space: nowrap;
 }
-.cricket-keys kbd,
-.cricket-balls kbd {
+.tv-keys kbd,
+.tv-balls kbd {
   min-width: 24px;
   padding: 0 7px;
   border-radius: 4px;
@@ -285,28 +286,28 @@
   text-align: center;
   text-shadow: none;
 }
-.cricket-keys kbd.is-mouse {
+.tv-keys kbd.is-mouse {
   min-width: 0;
   padding: 0;
   background: none;
   filter: drop-shadow(0 0 2px #000);
   line-height: 0;
 }
-.cricket-keys svg {
+.tv-keys svg {
   fill: #101a3399;
   stroke: #fff;
   stroke-width: 1.6;
 }
-.cricket-keys svg .is-pressed {
+.tv-keys svg .is-pressed {
   fill: var(--lamp);
   stroke: none;
 }
-.cricket-balls {
+.tv-balls {
   display: flex;
   background: var(--ink);
   transform: skewX(var(--slant));
 }
-.cricket-balls span {
+.tv-balls span {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -315,7 +316,7 @@
   font-size: 16px;
   white-space: nowrap;
 }
-.cricket-balls kbd {
+.tv-balls kbd {
   min-width: 20px;
   padding: 0 4px;
   background: #ffffff26;
@@ -323,17 +324,17 @@
   line-height: 22px;
 }
 /* A good idea against the man who bats now. */
-.cricket-balls span.is-tip {
+.tv-balls span.is-tip {
   background: #15803f;
 }
-.cricket-balls span.is-on {
+.tv-balls span.is-on {
   background: var(--lamp);
   color: var(--ink);
   font-weight: 600;
 }
 
 /* The bar is the pitch, and a ball runs along it. */
-.cricket-bar {
+.tv-bar {
   position: relative;
   width: 440px;
   height: 18px;
@@ -343,22 +344,22 @@
     0 0 0 3px var(--chalk),
     0 4px 16px #0007;
 }
-.cricket-bar i {
+.tv-bar i {
   position: absolute;
   top: 0;
   bottom: 0;
 }
-.cricket-bar .is-fair {
+.tv-bar .is-fair {
   background: var(--lamp);
 }
-.cricket-bar .is-green {
+.tv-bar .is-green {
   background: var(--go);
 }
-.cricket-bar .is-over {
+.tv-bar .is-over {
   border-radius: 0 9px 9px 0;
   background: var(--leather);
 }
-.cricket-bar .is-needle {
+.tv-bar .is-needle {
   top: 50%;
   bottom: auto;
   width: 30px;
@@ -375,16 +376,16 @@
     radial-gradient(circle at 34% 28%, #e8535d, #a91f2c 58%, #6e1019);
   box-shadow: 0 2px 6px #0009;
 }
-.cricket-bar b {
+.tv-bar b {
   display: none;
 }
 /* The batter's bar is what one looks at. */
-.cricket-bar.is-bat {
+.tv-bar.is-bat {
   width: 540px;
   height: 22px;
   border-radius: 11px;
 }
-.cricket-bar.is-bat .is-needle {
+.tv-bar.is-bat .is-needle {
   width: 36px;
   height: 36px;
   margin: -18px 0 0 -18px;
@@ -397,21 +398,21 @@
     ),
     radial-gradient(circle at 34% 28%, #e8535d, #a91f2c 58%, #6e1019);
 }
-.cricket-bar.is-bat b {
+.tv-bar.is-bat b {
   position: absolute;
   top: 0;
   display: block;
   color: var(--ink);
   font: 600 15px/22px var(--sign, sans-serif);
 }
-.cricket-bar b.is-early {
+.tv-bar b.is-early {
   left: 14px;
 }
-.cricket-bar.is-bat b.is-late {
+.tv-bar.is-bat b.is-late {
   right: 12px;
   color: #fff;
 }
-.cricket-plan {
+.tv-plan {
   position: absolute;
   right: var(--edge);
   bottom: var(--above);
@@ -420,75 +421,162 @@
 }
 
 @media (max-width: 1400px) {
-  .cricket-talk {
+  .tv-talk {
     width: 250px;
     font-size: 18px;
   }
-  .cricket-plan {
+  .tv-plan {
     width: 150px;
     height: 150px;
   }
-  .cricket-bar.is-bat {
+  .tv-bar.is-bat {
     width: 460px;
   }
-  .cricket-balls {
+  .tv-balls {
     display: grid;
     grid-template-columns: repeat(4, auto);
   }
-  .cricket-balls span {
+  .tv-balls span {
     height: 34px;
   }
 }
 @media (max-width: 1000px) {
-  .cricket-screen {
+  .tv {
     --edge: 10px;
     --above: 72px;
   }
-  .cricket-board {
+  .tv-board {
     height: 50px;
   }
-  .cricket-board > strong {
+  .tv-board > strong {
     min-width: 90px;
     padding: 0 14px;
     font-size: 32px;
   }
-  .cricket-title {
+  .tv-title {
     padding: 0 12px;
     font-size: 14px;
   }
-  .cricket-pair {
+  .tv-pair {
     padding-right: 10px;
     font-size: 14px;
   }
-  .cricket-over i {
+  .tv-over i {
     min-width: 24px;
     height: 24px;
     padding: 0 4px;
     font-size: 13px;
     line-height: 24px;
   }
-  .cricket-need {
+  .tv-need {
     min-width: 90px;
     padding: 0 12px;
   }
-  .cricket-need b {
+  .tv-need b {
     font-size: 20px;
   }
-  .cricket-talk {
+  .tv-talk {
     bottom: auto;
     top: 90px;
   }
-  .cricket-plan {
+  .tv-plan {
     width: 110px;
     height: 110px;
   }
-  .cricket-word {
+  .tv-word {
     font-size: 18px;
   }
-  .cricket-bar.is-bat {
+  .tv-bar.is-bat {
     width: 380px;
   }
-  .cricket-big:is(.is-four, .is-six, .is-out) strong {
+  .tv-big:is(.is-four, .is-six, .is-out) strong {
     font-size: 70px;
+  }
+}
+
+/* ---- two sides against each other (duel.ts) */
+.tv-board.is-duel {
+  /* No wider than what it says needs. */
+  left: 50%;
+  right: auto;
+  width: min(920px, calc(100% - 2 * var(--edge)));
+  transform: translateX(-50%);
+}
+.is-duel > strong {
+  min-width: 96px;
+}
+.is-duel > strong:last-child::before {
+  background: var(--theirs);
+}
+.is-duel .tv-title {
+  min-width: 150px;
+}
+.is-duel .tv-title.is-them {
+  text-align: right;
+}
+.is-duel .tv-title b {
+  font-size: 20px;
+}
+.is-duel .tv-title.is-on b::before,
+.is-duel .tv-title.is-them.is-on b::after {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--leather);
+}
+.is-duel .tv-title.is-them.is-on b::before {
+  display: none;
+}
+.is-duel .tv-title.is-them.is-on b::after {
+  margin: 0 0 0 8px;
+}
+.is-duel > .tv-marks {
+  flex: 1;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+}
+.tv-marks i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #cfd2da;
+}
+.tv-marks i.is-us {
+  background: var(--kit);
+}
+.tv-marks i.is-them {
+  background: var(--theirs);
+}
+.tv-need.is-last {
+  color: var(--chalk);
+}
+.tv-need.is-last::before {
+  background: var(--leather);
+}
+.tv-big:is(.is-us, .is-them) strong {
+  padding: 4px 64px 10px;
+  background: var(--kit);
+  font-size: 104px;
+  line-height: 1;
+  text-shadow: none;
+  clip-path: polygon(24px 0, 100% 0, calc(100% - 24px) 100%, 0 100%);
+}
+.tv-big.is-them strong {
+  background: var(--theirs);
+}
+@media (max-width: 1000px) {
+  .is-duel .tv-title {
+    min-width: 84px;
+  }
+  .is-duel > .tv-marks {
+    gap: 3px;
+  }
+  .tv-big:is(.is-us, .is-them) strong {
+    font-size: 64px;
   }
 }

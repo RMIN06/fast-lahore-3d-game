@@ -333,6 +333,7 @@ export class FutsalMatch implements Session {
           keeper ? KEEPER_READY : FUTSAL_READY,
           you ? 'you' : 'other',
           kitOf(team, keeper, you ? 10 : i + 1),
+          { color: '#1d222c', stripe: TEAM_COLORS[team] },
         );
         this.men.push({
           n: this.men.length,

@@ -18,6 +18,8 @@ export interface Cut {
 export interface Outfit extends Cut {
   /** A bag was taken off: its shadow is still in the picture of the shirt. */
   bag: boolean;
+  /** A long kameez: it hides the trousers. */
+  long: boolean;
 }
 
 /** How far the trousers under a long kameez are taken in (share of the leg). */
@@ -156,7 +158,7 @@ export function forSport(
     }
     return { start: from, count: kept.length - from };
   });
-  if (!bag && !cloaked) return { geometry, ranges, bag };
+  if (!bag && !cloaked) return { geometry, ranges, bag, long: false };
 
   const g = new BufferGeometry();
   for (const [name, a] of Object.entries(geometry.attributes))
@@ -185,7 +187,7 @@ export function forSport(
       at.z + (axis(2) - at.z) * deep,
     );
   }
-  return { geometry: g, ranges: cut, bag };
+  return { geometry: g, ranges: cut, bag, long: cloaked };
 }
 
 /**

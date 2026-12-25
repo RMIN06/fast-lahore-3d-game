@@ -3,7 +3,7 @@ import type { MiniGameHud, SetupHud } from '../minigames/types';
 import { useMiniGameStore } from '../state/minigame-store';
 import './ground-menu.css';
 
-// The menus of the cricket match. Before it: one screen with everything that
+// The menus of a match (cricket, futsal and the other sports). Before it: one screen with everything that
 // can be set, your player beside it. The pause stands on the same side; the
 // questions of the toss lie low, so that the captains stay in the picture.
 
@@ -14,6 +14,7 @@ export default function GroundMenu({ hud }: { hud: MiniGameHud }) {
 
 function Setup({ setup, help }: { setup: SetupHud; help: string }) {
   const act = useMiniGameStore((s) => s.act);
+  const game = useMiniGameStore((s) => s.active?.id);
   const box = useRef<HTMLElement>(null);
   const { rows } = setup;
 
@@ -52,7 +53,7 @@ function Setup({ setup, help }: { setup: SetupHud; help: string }) {
       aria-label={setup.title}
       data-testid="minigame-hud"
     >
-      <div className="ground__side" data-testid="cricket-setup">
+      <div className="ground__side" data-testid={`${game}-setup`}>
         <h2>{setup.title}</h2>
         <p className="ground__lead">{setup.lead}</p>
         <div className="ground__rows">

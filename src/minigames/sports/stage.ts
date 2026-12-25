@@ -24,6 +24,7 @@ import type { Flight } from './flight';
 import { Net } from './net';
 import type { NetPlan } from './net';
 import { Players } from './players';
+import type { PantsLook } from './trackpants';
 import { Workshop } from './props';
 import { places } from './stands';
 import type { Sport } from './stands';
@@ -127,6 +128,7 @@ export class Stage {
     stance: Stance,
     role: 'you' | 'other' = 'other',
     bib?: BibLook,
+    pants?: PantsLook,
   ): Athlete {
     const you = role === 'you';
     const a = new Athlete(
@@ -136,6 +138,7 @@ export class Stage {
         shirt,
         avatar: you ? this.avatar : undefined,
         bib,
+        pants,
       }),
       stance,
     );
