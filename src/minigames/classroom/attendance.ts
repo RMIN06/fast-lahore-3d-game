@@ -134,7 +134,7 @@ export class AttendanceRush implements Session {
     const rooms = layouts
       .flatMap((l) => l.floors.flatMap((f) => f.rooms))
       .filter((r) => r.kind === 'classroom');
-    const from = ctx.player.feet();
+    const from = ctx.from ?? ctx.player.feet();
     let best: { venue: Venue; path: Vec3[]; off: number } | undefined;
     for (let i = 0; i < 14 && best?.off !== 0; i += 1) {
       const r = rooms[Math.floor(ctx.random() * rooms.length)]!;

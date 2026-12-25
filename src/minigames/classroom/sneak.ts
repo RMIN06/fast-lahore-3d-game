@@ -228,8 +228,8 @@ export class SneakGame implements Session {
     actor.body.root.visible = actor.board.mesh.visible = true;
     this.teacher = actor;
     actor.write(Infinity);
-    this.mind = new Mind(who.habits, ctx.random);
-    this.game = new Parathas(ctx.random);
+    this.mind = new Mind(who.habits, ctx.luck?.('teacher') ?? ctx.random);
+    this.game = new Parathas(ctx.luck?.('parathas') ?? ctx.random);
     this.watch = newWatch();
     this.step = undefined;
     this.left = CLASS_SECONDS;

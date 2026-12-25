@@ -17,6 +17,7 @@ import type { Step } from './mind';
 import { SIT_LISTEN, whisper } from './poses';
 import {
   COUNT,
+  DEPARTMENTS,
   HONESTY,
   QUIZ_GOALS,
   quizFor,
@@ -163,7 +164,7 @@ export class SurpriseQuiz implements Session {
         ],
         walk: 0.2,
       },
-      ctx.random,
+      ctx.luck?.('teacher') ?? ctx.random,
     );
     if (!room.tablet) this.sheet();
     this.deal();
@@ -204,7 +205,12 @@ export class SurpriseQuiz implements Session {
 
   private deal() {
     const { profile } = useAppStore.getState();
-    this.questions = quizFor(profile?.departmentId ?? 'cs', this.ctx.random);
+    const { luck, random } = this.ctx;
+    // Friends of all departments get the questions of one.
+    const department = luck
+      ? shuffled(DEPARTMENTS.slice(1), luck('department'))[0]!
+      : (profile?.departmentId ?? 'cs');
+    this.questions = quizFor(department, random);
     this.index = this.points = this.correct = this.streak = this.caught = 0;
     for (const m of this.mates) m.right = m.wrong = 0;
   }
@@ -223,12 +229,14 @@ export class SurpriseQuiz implements Session {
     this.left = secondsFor(this.index);
     this.picked = undefined;
     this.leaning = undefined;
+    const { index, ctx } = this;
+    const luck = ctx.luck?.(`question ${index}`) ?? ctx.random;
     for (const m of this.mates) {
-      m.tip = tipOf(this.question, m.honesty, this.ctx.random);
+      m.tip = tipOf(this.question, m.honesty, luck);
       m.told = false;
     }
     // Sometimes a neighbour helps (or "helps") without being asked.
-    this.offer = this.ctx.random() < 0.5 ? 3 + this.ctx.random() * 4 : Infinity;
+    this.offer = luck() < 0.5 ? 3 + luck() * 4 : Infinity;
     this.stage.sound('map-open', undefined, 0, 0, 0.5);
     this.go('ask');
   }
@@ -471,7 +479,7 @@ export class SurpriseQuiz implements Session {
         kicker: `${this.teacher.who.name} closes the door`,
         title: 'Surprise quiz!',
         lines: [
-          `${COUNT} questions from your own subject, and less time for each.`,
+          `${COUNT} questions from ${this.ctx.luck ? 'one subject, the same for all of you' : 'your own subject'}, and less time for each.`,
           'Your neighbours whisper if you lean over. One of them is nearly always right. One of them is very sure and very wrong. Find out who.',
         ],
         keys: [

@@ -164,7 +164,9 @@ export class Presentation implements Session {
 
   /** The next phrase comes along the bar. */
   private next() {
-    this.beat = beatFor(this.slide, this.hall.nerves, this.ctx.random);
+    const { slide, phrase, ctx } = this;
+    const luck = ctx.luck?.(`beat ${slide}.${phrase}`) ?? ctx.random;
+    this.beat = beatFor(slide, this.hall.nerves, luck);
     this.mark = -0.28;
   }
 

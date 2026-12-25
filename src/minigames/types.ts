@@ -229,6 +229,13 @@ export interface MiniGameContext {
   /** Friends play along: who is "you" on this screen, and who the others are. */
   look?: Avatar | undefined;
   cast?: ((athleteId: string) => Avatar | undefined) | undefined;
+  /**
+   * Friends play the same game side by side: random numbers for one thing,
+   * the same for all, whatever each of them has done before.
+   */
+  luck?: ((what: string) => () => number) | undefined;
+  /** The place from which the ways of all these friends are measured. */
+  from?: Vec3 | undefined;
 }
 
 export interface Session {

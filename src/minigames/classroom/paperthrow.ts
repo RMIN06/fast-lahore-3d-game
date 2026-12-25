@@ -155,7 +155,7 @@ export class PaperThrow implements Session {
     this.teacher = new TeacherActor(stage, who, ctx.random);
     this.teacher.board.fill(2);
     this.teacher.write(Infinity);
-    this.mind = new Mind(who.habits, ctx.random);
+    this.mind = new Mind(who.habits, ctx.luck?.('teacher') ?? ctx.random);
     this.wall = { x: 0, z: 0, r: 0.25, h: 1.72, id: 'teacher' };
 
     // The class sits where it is not in the way of any of the five desks.
@@ -211,9 +211,10 @@ export class PaperThrow implements Session {
   private sit(stop: number) {
     this.stop = stop;
     this.hits = 0;
-    const { seat, bin, stage } = this;
+    const { seat, bin, stage, ctx } = this;
     this.you.place(seat.x, 0, seat.z, 0);
-    Object.assign(this.air, draught(stop, this.ctx.random));
+    const luck = ctx.luck?.(`draught ${stop}`) ?? ctx.random;
+    Object.assign(this.air, draught(stop, luck));
     stage.view.yaw = Math.atan2(bin.x - seat.x, seat.z - bin.z);
     stage.view.pitch = Math.atan2(bin.h - EYES, seat.z - bin.z);
   }
