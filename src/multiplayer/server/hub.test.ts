@@ -421,6 +421,16 @@ describe('sleep of the server', () => {
     offer(a);
     expect(writes).toBe(before + 1);
   });
+  it('one player cannot make it write all day', () => {
+    const [a] = group(2);
+    const before = writes;
+    for (let i = 0; i < 60 * 14; i += 1) {
+      now += 1000 / 14;
+      offer(a);
+      a.says({ t: 'done', match: a.last('match')?.match?.id ?? 0 });
+    }
+    expect(writes - before).toBeLessThan(80);
+  });
   it('goes on after it with the same lines', () => {
     const all = group(3);
     const [a, b, c] = all;

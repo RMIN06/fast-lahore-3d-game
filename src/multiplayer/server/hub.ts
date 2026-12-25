@@ -49,6 +49,14 @@ const SPEAKING_MS = 400;
 /** A sign of life is written down this often at most. */
 const NOTE_MS = 60_000;
 
+/** These change nothing that is stored; `leave` comes only once. */
+const FREE: ReadonlySet<ClientMessage['t']> = new Set([
+  'move',
+  'say',
+  'play',
+  'leave',
+]);
+
 /** So many a second, and `burst` at once. */
 class Bucket {
   private left: number;
@@ -72,6 +80,8 @@ class Bucket {
 class Guest {
   readonly messages = new Bucket(30, 60);
   readonly says = new Bucket(2, 2);
+  /** What changes the room is written to the store, and that is dear. */
+  readonly changes = new Bucket(1, 10);
   readonly voice = new Bucket(6 * 1024, 12 * 1024);
   /** What was dropped; when this is used up the line is closed. */
   readonly patience = new Bucket(15, 200);
@@ -241,6 +251,8 @@ export class Hub {
     const open = this.rooms.get(guest.note.code!);
     if (!open || m.t === 'create' || m.t === 'join') return;
     if (m.t === 'say' && !guest.says.take(1, now)) return;
+    if (!FREE.has(m.t) && !guest.changes.take(1, now))
+      return this.tooMuch(line, guest, now);
     if (m.t === 'play' && (JSON.stringify(m.e) ?? '').length > MAX_EVENT)
       return;
     if (m.t === 'move') guest.note.last = m.s.at(-1);
