@@ -509,8 +509,9 @@ const sport: RallySport = {
   },
   views: {
     menu(g, eye, look) {
-      g.stage.p(-4.9, 0.35, 1.45, eye);
-      g.stage.p(-1.2, -0.05, 0.95, look);
+      // Both to the right of the panel.
+      g.stage.p(-5.3, 0.35, 1.45, eye);
+      g.stage.p(-1.2, -1.15, 0.95, look);
       return 40;
     },
     walk(g, t, eye, look) {
