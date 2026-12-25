@@ -13,6 +13,5 @@ test('every game that friends are offered exists, with its modes, once', () => {
 test('no game is left out', () => {
   const ids: string[] = SHARED_GAMES.map((g) => g.id);
   const missing = Object.keys(MINIGAMES).filter((id) => !ids.includes(id));
-  // Comes with its match.
-  expect(missing).toEqual(['kites']);
+  expect(missing).toEqual([]);
 });

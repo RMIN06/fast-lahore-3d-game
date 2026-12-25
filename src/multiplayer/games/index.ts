@@ -86,6 +86,12 @@ export const SHARED_GAMES: readonly SharedGame[] = [
       import('./armwrestling').then((m) => m.startArmwrestling),
     ),
   },
+  {
+    id: 'kites',
+    modes: ['day'],
+    sides: 'two',
+    start: later('kites', () => import('./kites').then((m) => m.startKites)),
+  },
   rally('badminton'),
   rally('tabletennis'),
   // The game for one, for everybody at the same time, with one table of scores.
