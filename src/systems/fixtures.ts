@@ -1884,10 +1884,17 @@ function halls(
     };
     if (p.sit) {
       const kind = p.loose ? 'seat' : 'bench';
+      // On a cushion of a sofa, not on the gap between the two.
+      const side = p.model === 'sofa_two' ? CUSHION : 0;
+      const [sx, sz] = toWorld(
+        layout.frame,
+        p.u - p.dv * side,
+        p.v + p.du * side,
+      );
       out.push({
         id: `${kind}:hall-${buildingId}-${floorId}:${i}`,
         kind,
-        position: [x, base, z],
+        position: [sx, base, sz],
         yaw,
         label: p.sit,
         ...where,
