@@ -738,7 +738,7 @@ export class Penalties implements Session {
       stage.p(spot - 4.3, 0.75 - b * 0.12, 1.95, from);
     } else {
       stage.p(half + 2.25, 0.3, 3, from);
-      stage.p(spot + 2, 0, 0.75, to);
+      stage.p(spot + 3.2, 0, 0.2, to);
     }
   }
 
@@ -802,13 +802,16 @@ export class Penalties implements Session {
       screen.word('');
     } else {
       screen.big('');
+      // Told once for each task: then the feet and the ball need the room.
       screen.word(
-        dives
-          ? 'Dive when you see the ball go'
-          : 'Your kick: move the ring with the mouse',
+        round > 1
+          ? ''
+          : dives
+            ? 'Dive when you see the ball go'
+            : 'Your kick: move the ring with the mouse',
       );
     }
-    screen.keys(pending ? [] : dives ? DIVING : YOURS);
+    screen.keys(pending || round > 2 ? [] : dives ? DIVING : YOURS);
     return {
       own: true,
       score,

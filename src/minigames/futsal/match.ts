@@ -116,6 +116,8 @@ const BACK = 5.9,
   CLOSER = 4.7,
   HIGH = 2.95,
   FOV = 41;
+/** The keys are shown for so many seconds of play. */
+const KEYS = 45;
 /** The view turns by itself when the mouse has rested this long (s). */
 const RESTED = 1.1;
 /** Full time is seen for a moment before the result card comes. */
@@ -675,6 +677,7 @@ export class FutsalMatch implements Session {
     this.told = undefined;
     this.message = '';
     this.outro = 0;
+    this.scorers.length = 0;
     this.counted = 11;
     for (const k of Object.keys(this.tally) as (keyof typeof this.tally)[])
       this.tally[k] = 0;
@@ -2865,6 +2868,8 @@ export class FutsalMatch implements Session {
   private goalFor: Team = 0;
   private goalTime = 0;
   /** Whose the goals were, oldest first. */
+  /** Seconds of play so far. */
+  private played = 0;
   private scorers: ('us' | 'them')[] = [];
 
   /** The scorer's run and the replay; true when it is over. */
@@ -2917,6 +2922,7 @@ export class FutsalMatch implements Session {
     this.toldTime -= dt;
     this.goalTime -= dt;
     this.shotAgo += dt;
+    if (this.match.phase === 'play') this.played += dt;
     this.lively -= dt;
     if (this.lively > 0) return;
     this.lively = 0.9 + ctx.random() * 1.4;
@@ -3433,6 +3439,8 @@ export class FutsalMatch implements Session {
   private keys(): readonly Key[] {
     const { owner, you, match } = this;
     if (this.intro || this.party) return SKIP;
+    // They are known after a while.
+    if (this.played > KEYS) return NOTHING;
     const r = match.restart;
     if (match.phase === 'halftime' || match.phase === 'over') return NOTHING;
     if (r && r.kind !== 'kickoff') return r.team === 0 ? DEAD : NOTHING;
