@@ -7,8 +7,8 @@ import type { PhraseId } from '../protocol';
 
 // Small rules of the screens, without React.
 
-/** Anything that looks like a roll number: never sent as a name. */
-const ROLL = /\d{2}\s*[a-z]\s*-?\s*\d{4}/i;
+/** Anything that looks like a roll number, also as in the e-mail address: never sent as a name. */
+const ROLL = /\d{2}\s*[a-z]\s*-?\s*\d{4}|[a-z]\s*\d{2}\s*-?\s*\d{4}/i;
 
 /** The name of the profile for the room, or nothing. */
 export const firstName = (displayName: string | undefined): string =>

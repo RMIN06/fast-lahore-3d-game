@@ -18,6 +18,10 @@ describe('words of the friends screens', () => {
     );
     for (const roll of ['23L-1234', '23l1234', 'Ali 23L-1234', undefined])
       expect(firstName(roll)).toBe('');
+    // As it stands in the e-mail address.
+    for (const roll of ['l211234', 'L21-1234', 'ali l211234'])
+      expect(nameProblem(roll)).toMatch(/roll number/);
+    expect(nameProblem('Ali 2004')).toBeUndefined();
     expect(nameProblem('23L-1234')).toMatch(/roll number/);
     expect(nameProblem('   ')).toMatch(/name/);
     expect(nameProblem('Ali')).toBeUndefined();
