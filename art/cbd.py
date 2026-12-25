@@ -222,6 +222,9 @@ class Site:
             for off, hi, lo in ((e + lip, y, y - 0.035), (e, y - 0.035, y - rise)):  # nosing, then the riser
                 add("terrace", [up(p + off, hi), up(q + off, hi), up(q + off, lo), up(p + off, lo)], [(3, 2, 1, 0)], self.m,
                     [(0, hi * 3), (length, hi * 3), (length, lo * 3), (0, lo * 3)])
+            for c, face in ((p, (3, 2, 1, 0)), (q, (0, 1, 2, 3))):  # ends of the nosing
+                add("terrace", [up(c + e, y), up(c + e + lip, y), up(c + e + lip, y - 0.035), up(c + e, y - 0.035)], [face], self.m,
+                    [(0, y * 3), (0.025, y * 3), (0.025, y * 3 - 0.1), (0, y * 3 - 0.1)])
             if k:
                 self.walk(rect(p + back, q + e), y)
                 for c, face in ((p, (3, 2, 1, 0)), (q, (0, 1, 2, 3))):  # closed sides
@@ -251,6 +254,9 @@ class Site:
             r = (a0, min(edge, edge + out * lip), a1, max(edge, edge + out * lip))
             self.flat("terrace", r, y)
             face(edge, y - 0.035, y - rise)
+            for a, s in ((a0, -1), (a1, 1)):  # ends of the nosing
+                pts = [(edge, y), (edge + out * lip, y), (edge + out * lip, y - 0.035), (edge, y - 0.035)]
+                add("terrace", [(a, -q, h) for q, h in pts], [(0, 1, 2, 3) if (s > 0) == (out > 0) else (3, 2, 1, 0)], self.m, [(q, h * 3) for q, h in pts])
         for a, s in ((a0, -1), (a1, 1)):  # closed ends
             back = spec["side"]
             pts = [(back, top), (b, top)]
