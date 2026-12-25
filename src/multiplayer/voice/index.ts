@@ -9,6 +9,12 @@ export { useVoiceStore } from './store';
 
 const TALK = 'KeyZ';
 
+// Not in startVoice: a world that is built again must not unmute anybody.
+useRoomStore.subscribe((s, was) => {
+  if (s.status === 'off' && was.status !== 'off')
+    useVoiceStore.setState({ muted: {} });
+});
+
 /**
  * Voices of the room and the key to talk, from now until the returned function
  * is called: `useEffect(startVoice, [])`. The microphone stays off.
@@ -38,7 +44,7 @@ export function startVoice(): () => void {
     closeDesk();
     holdToTalk(false);
     useVoiceStore.getState().turnOff();
-    useVoiceStore.setState({ speaking: {}, muted: {} });
+    useVoiceStore.setState({ speaking: {} });
   };
 
   const stops = [
