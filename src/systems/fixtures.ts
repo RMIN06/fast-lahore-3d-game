@@ -572,7 +572,8 @@ function chairRows(ctx: Ctx) {
   const { depth, width } = roomAxes(ctx.room);
   const cols = seatColumns(width, 0.62, 99, { aisle: 1.2, side: 0.5 });
   let n = 0;
-  for (const d of seatRows(depth, 1.05, 1.75, 3.3, 9))
+  // A hall that is wider than deep keeps less free floor before the table.
+  for (const d of seatRows(depth, 1.05, 1.75, depth < 8 ? 2.6 : 3.3, 9))
     for (const w of cols)
       place(
         ctx,
@@ -1709,13 +1710,16 @@ function passages(
     const alongU = near(wall.a[1], wall.b[1]);
     const line = alongU ? wall.a[1] : wall.a[0];
     const lo = Math.min(
-        alongU ? wall.a[0] : wall.a[1],
-        alongU ? wall.b[0] : wall.b[1],
-      ),
-      hi = Math.max(
-        alongU ? wall.a[0] : wall.a[1],
-        alongU ? wall.b[0] : wall.b[1],
-      );
+      alongU ? wall.a[0] : wall.a[1],
+      alongU ? wall.b[0] : wall.b[1],
+    );
+    let hi = Math.max(
+      alongU ? wall.a[0] : wall.a[1],
+      alongU ? wall.b[0] : wall.b[1],
+    );
+    // Where the corridor ends in stairs its walls stay bare.
+    if (alongU && layout.exit?.fromFloor === floor.floorId)
+      hi = Math.min(hi, layout.exit.rect.u0);
     const point = (t: number, off: number, n: number): [number, number] =>
       alongU ? [t, line + n * off] : [line + n * off, t];
     // Hall walls: a loose sequence of things to sit on, read or drink from.
@@ -2089,6 +2093,9 @@ function clearWalls(
           : at > h.u0 - 0.3 && at < h.u1 + 0.3,
       )
       .map((h): [number, number] => (alongU ? [h.u0, h.u1] : [h.v0, h.v1]));
+    // Nor on the steps that rise at the end of a corridor.
+    if (alongU && cell.kind === 'corridor')
+      for (const h of cell.ceilingHoles) drops.push([h.u0 - 0.1, side.to]);
     const pictures = picturesOn(layout.buildingId, floor.floorId, cell, name)
       .filter((p) => p.y0 < high && p.y1 > low)
       .map((p): [number, number] => [p.a - 0.1, p.b + 0.1]);

@@ -86,6 +86,12 @@ export function shownFloors(
     const above = layout.floors[layout.floors.indexOf(ground) + 1];
     if (above && layout.voids.some((o) => o.floorId === above.floorId))
       out.set(above.floorId, hall);
+    // The stairs behind the door at the end of the block go down from there.
+    if (
+      layout.exit &&
+      toLocal(layout.frame, [eye.x, eye.z])[0] > layout.interior.u1
+    )
+      out.set(layout.exit.fromFloor, hall);
     return out;
   }
   const floor = floorAt(layout, eye.y - 0.4),
@@ -119,6 +125,15 @@ export function shownFloors(
           link: false,
         });
       }
+  // Through the open door of a room beside the second stairs.
+  const { exit } = layout;
+  if (room && exit)
+    for (const [here, there] of [
+      [exit.fromFloor, exit.toFloor],
+      [exit.toFloor, exit.fromFloor],
+    ] as const)
+      if (floor.floorId === here)
+        out.set(there, { core: true, rooms: false, upper: true, link: false });
   // Openings above each other show the hall two floors away as well.
   const pierced = (f: FloorLayout | undefined) =>
     Boolean(f && layout.voids.some((o) => o.floorId === f.floorId));

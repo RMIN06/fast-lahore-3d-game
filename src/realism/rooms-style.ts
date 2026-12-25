@@ -301,6 +301,14 @@ const curve = z
     (c) => c.risers * c.tread - c.straight < c.radius * 2.4,
     'the arc turns too far',
   );
+/** Second staircase, from the end of a corridor up to a door; see `ExitStairs` in src/systems/interior.ts. */
+const exitStairs = z.strictObject({
+  note: z.string(),
+  confidence: z.literal('estimated'),
+  from: z.string(),
+  run: z.number().min(3),
+  landing: z.number().min(1),
+});
 const schema = z.strictObject({
   note: z.string(),
   confidence: z.literal('placeholder'),
@@ -318,6 +326,7 @@ const schema = z.strictObject({
   stairs: z.record(z.string(), stair).default({}),
   terraces: z.record(z.string(), terrace).default({}),
   curves: z.record(z.string(), curve).default({}),
+  exitStairs: z.record(z.string(), exitStairs).default({}),
   floors: z.record(z.string(), floorStyle),
   walls: z.record(z.string(), wallStyle),
   lights: z.record(z.string(), lightStyle),

@@ -5,7 +5,7 @@ import type { NavMesh } from 'recast-navigation';
 import campusJson from '../../data/campus.json';
 import groundJson from '../../data/details/ground.json';
 import navMeta from '../../public/navmesh/campus.json';
-import { passageRoutes } from '../dev/passage-route';
+import { exitRoutes, passageRoutes } from '../dev/passage-route';
 import { loadCampus } from '../world/campus-loader';
 import { campusPhysics, interiorLayouts } from '../world/interiors';
 import { groundTypeAt, PLANTED, SOFT } from '../world/ground-map';
@@ -71,11 +71,11 @@ test('navmesh reaches every room on every floor and the Masjid from Gate-5', () 
   expect(unreachable).toEqual([]);
 });
 
-test('people take the passages between the blocks, both ways', () => {
+test('people take the passages between the blocks and the second stairs of Block D, both ways', () => {
   const { query, crowd } = createNpcSim(navMesh, campus);
   const he = { halfExtents: { x: 1, y: 0.6, z: 1 } };
-  const routes = passageRoutes(info.layouts);
-  expect(routes.length).toBeGreaterThan(2);
+  const routes = [...passageRoutes(info.layouts), ...exitRoutes(info.layouts)];
+  expect(routes.length).toBeGreaterThan(4);
   for (const { id, points } of routes)
     for (const way of [points, [...points].reverse()]) {
       const [a, b] = [way[0]!, way.at(-1)!].map(([x, y, z]) => ({ x, y, z }));

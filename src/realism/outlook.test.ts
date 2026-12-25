@@ -37,9 +37,12 @@ function blockedBy(l: InteriorLayout, p: P, q: P): boolean {
     p[1] + (q[1] - p[1]) * t,
     p[2] + (q[2] - p[2]) * t,
   ];
-  for (const w of l.walls) {
+  // Both faces count: a slanting look past a corner meets the thickness of the wall.
+  for (const [w, face] of l.walls.flatMap((x) =>
+    (x.thickness > 0.15 ? [0, -0.09, 0.09] : [0]).map((d) => [x, d] as const),
+  )) {
     const upright = Math.abs(w.a[0] - w.b[0]) < 1e-6,
-      line = upright ? w.a[0] : w.a[1],
+      line = (upright ? w.a[0] : w.a[1]) + face,
       [from, to] = upright ? [p[0], q[0]] : [p[2], q[2]];
     if (from < line === to < line) continue;
     const x = at((line - from) / (to - from)),

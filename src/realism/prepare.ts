@@ -9,6 +9,7 @@ import {
   Points,
   ShaderMaterial,
   SkinnedMesh,
+  Sprite,
   Texture,
   WebGLRenderTarget,
 } from 'three';
@@ -50,7 +51,12 @@ export function texturesOf(
 export function shaderSamples(root: Object3D): Object3D[] {
   const found = new Map<string, Object3D>();
   root.traverse((o) => {
-    if (!(o instanceof Mesh || o instanceof Points || o instanceof Line))
+    if (!(
+      o instanceof Mesh ||
+      o instanceof Points ||
+      o instanceof Line ||
+      o instanceof Sprite
+    ))
       return;
     const { attributes } = o.geometry as BufferGeometry;
     const kind = [
