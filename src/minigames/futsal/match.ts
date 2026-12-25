@@ -117,6 +117,8 @@ export interface Man {
   touch: number;
   /** How long this player has been nearer to the ball than its owner. */
   near: number;
+  /** A person: how long he has not gone for a ball that is his to get. */
+  lazy: number;
   /** Where to run and how fast. */
   goal: Vector3;
   top: number;
@@ -193,8 +195,8 @@ export class FutsalMatch implements Session {
   readonly pitch: Pitch;
   readonly ball = new Flight(BALLS.futsal);
   readonly men: Man[] = [];
-  private readonly arrival = new Arrival();
-  private coming = false;
+  protected readonly arrival = new Arrival();
+  protected coming = false;
   readonly match: Match;
   /** The one you are now (E changes it). */
   you!: Man;
@@ -210,48 +212,46 @@ export class FutsalMatch implements Session {
     kickoff: 0,
     late: 0,
   };
-  private readonly bodies: Body[] = [];
+  protected readonly bodies: Body[] = [];
   private readonly field: Field;
   private readonly goals: Float32Array;
-  private readonly shown: Mesh;
+  protected readonly shown: Mesh;
   private readonly path: Path;
   private readonly marks: Marks;
-  private readonly charger = new Charger(0.8);
+  protected readonly charger = new Charger(0.8);
   private readonly half: number;
   /** Who has the ball at the feet, and which keeper holds it. */
-  private owner: Man | undefined;
-  private holder: Man | undefined;
+  protected owner: Man | undefined;
+  protected holder: Man | undefined;
   /** Who kicked the ball last, and which team touched it last. */
-  private kicker: Man | undefined;
-  private last: Team = 0;
+  protected kicker: Man | undefined;
+  protected last: Team = 0;
   /** Nobody has touched the ball since this restart. */
   private direct: RestartKind | undefined;
   /** Seconds a shot may still be on its way. */
   private shot = 0;
-  private holding = 0;
-  private planning = 0;
-  private sorting = 0;
+  protected holding = 0;
+  protected planning = 0;
+  protected sorting = 0;
   /** Of each team: who goes for the ball. */
   private readonly first: [Man | undefined, Man | undefined] = [
     undefined,
     undefined,
   ];
-  /** How long you have not gone for a ball that is yours to get. */
-  private lazy = 0;
   /** You asked for the ball: seconds left. */
-  private call = 0;
+  protected call = 0;
   /** A pass clicked a little too early: seconds left, and its view. */
   private early = 0;
   private readonly earlyLook: Look = { yaw: 0, pitch: 0 };
 
   // A restart: who takes it and how far that is.
-  private taker: Man | undefined;
-  private job: 'ball' | 'spot' | 'down' = 'ball';
-  private carried = false;
+  protected taker: Man | undefined;
+  protected job: 'ball' | 'spot' | 'down' = 'ball';
+  protected carried = false;
   /** The ball rolls to its place by itself (yours to take). */
-  private homing = false;
-  private since = 0;
-  private patience = 0;
+  protected homing = false;
+  protected since = 0;
+  protected patience = 0;
 
   // The ball before the present step (court metres).
   private wasA = 0;
@@ -260,10 +260,10 @@ export class FutsalMatch implements Session {
 
   private message = '';
   private tone: 'us' | 'them' | 'plain' = 'plain';
-  private messageTime = 0;
+  protected messageTime = 0;
   private asking: 'time' | 'level' | undefined;
-  private outro = 0;
-  private done: MiniGameResult | undefined;
+  protected outro = 0;
+  protected done: MiniGameResult | undefined;
   private inner: Session | undefined;
   /** Direction your player runs or looks. */
   private heading = 0;
@@ -336,6 +336,7 @@ export class FutsalMatch implements Session {
           think: 0,
           touch: 0,
           near: 0,
+          lazy: 0,
           goal: new Vector3(),
           top: 0,
           kick: { what: 'pass', x: 0, y: 0, z: 0, speed: 0, wait: 0 },
@@ -370,15 +371,39 @@ export class FutsalMatch implements Session {
   }
 
   /** The way a team attacks: +1 or −1 along the court. */
-  private dir(team: Team) {
+  protected dir(team: Team) {
     return attacks(this.match, team);
   }
   /** Does the computer move this one? */
-  private ai(m: Man) {
+  protected ai(m: Man) {
     return !m.you || this.plan.auto === true;
   }
 
-  private setBall(x: number, y: number, z: number, rolling = true) {
+  /** Who takes the kick-off. */
+  protected starter(team: Team): Man {
+    return team === 0
+      ? this.you
+      : this.men.filter((m) => m.team === 1 && !m.keeper).at(-1)!;
+  }
+  /** The person who may take this restart. */
+  protected person(): Man {
+    return this.you;
+  }
+  /** Does this one ask for the ball? */
+  protected calling(m: Man) {
+    return m.you && this.call > 0;
+  }
+  /** A keeper takes a clearance with the hands. */
+  protected inGoal(m: Man) {
+    return m.keeper;
+  }
+  /** Goals of your side first. */
+  protected get ours(): [number, number] {
+    const [a, b] = this.match.score;
+    return this.you.team === 0 ? [a, b] : [b, a];
+  }
+
+  protected setBall(x: number, y: number, z: number, rolling = true) {
     const { ball, stage } = this;
     ball.place(x, y, z);
     ball.rolling = rolling;
@@ -414,16 +439,13 @@ export class FutsalMatch implements Session {
   }
 
   /** Everybody to their places for a kick-off. */
-  private lineUp() {
+  protected lineUp() {
     const { stage, ball, match, ctx, half } = this;
     const team = match.kickoff;
     this.letGo();
     stage.p(0, 0, ball.spec.radius, p);
     this.setBall(p.x, p.y, p.z);
-    const taker =
-      team === 0
-        ? this.you
-        : this.men.filter((m) => m.team === 1 && !m.keeper).at(-1)!;
+    const taker = this.starter(team);
     for (const m of this.men) {
       const dir = this.dir(m.team);
       const a = m === taker ? -dir * 1.1 : m.home[0] * dir,
@@ -453,7 +475,7 @@ export class FutsalMatch implements Session {
     stage.cutTo(at, look);
   }
 
-  private say(
+  protected say(
     text: string,
     tone: 'us' | 'them' | 'plain' = 'plain',
     time = 2.2,
@@ -462,7 +484,7 @@ export class FutsalMatch implements Session {
     this.tone = tone;
     this.messageTime = time;
   }
-  private whistle(strength = 0.6, long = false) {
+  protected whistle(strength = 0.6, long = false) {
     this.stage.sound(long ? 'whistle-long' : 'whistle', this.ball, {
       strength,
     });
@@ -470,18 +492,24 @@ export class FutsalMatch implements Session {
 
   // --------------------------------------------------------------- restarts
 
+  protected awarded(kind: RestartKind, team: Team, why = '') {
+    const ours = team === this.you.team;
+    const name = RESTART_NAME[kind];
+    this.say(
+      `${why ? why + name.toLowerCase() : name} ${ours ? 'for you' : 'for them'}`,
+      ours ? 'us' : 'them',
+    );
+  }
+
   /** The referee stopped play: the ball goes to `team` at (a, b). */
-  private award(kind: RestartKind, team: Team, a: number, b: number) {
+  protected award(kind: RestartKind, team: Team, a: number, b: number) {
     const { match, men } = this;
     this.letGo();
     stop(match, kind, team, a, b);
     this.tally[kind] += 1;
     this.job = 'ball';
     this.whistle(kind === 'kickin' ? 0.45 : 0.6);
-    this.say(
-      `${RESTART_NAME[kind]} ${team === 0 ? 'for you' : 'for them'}`,
-      team === 0 ? 'us' : 'them',
-    );
+    this.awarded(kind, team);
     if (kind === 'clearance')
       this.taker = men.find((m) => m.team === team && m.keeper);
     else {
@@ -558,9 +586,12 @@ export class FutsalMatch implements Session {
     const sx = q.x,
       sy = q.y,
       sz = q.z;
-    const { you } = this;
+    const you = this.person();
     const yours =
-      r.team === 0 && r.kind !== 'clearance' && !this.ai(you) && !this.carried;
+      r.team === you.team &&
+      r.kind !== 'clearance' &&
+      !this.ai(you) &&
+      !this.carried;
     if (yours) {
       const d = this.distance(you, sx, sz);
       if (d < 1.6 && this.job === 'ball') this.taker = you;
@@ -575,7 +606,7 @@ export class FutsalMatch implements Session {
             // You have something better to do: a friend takes it.
             let least = Infinity;
             for (const m of men)
-              if (m.team === 0 && !m.you && !m.keeper) {
+              if (m.team === r.team && !m.you && !m.keeper) {
                 const n = this.distance(m, sx, sz);
                 if (n < least) {
                   least = n;
@@ -587,11 +618,17 @@ export class FutsalMatch implements Session {
       }
     }
     const m = this.taker!;
+    const hands = r.kind === 'clearance' && this.inGoal(m);
     // Far behind the goal or over the fence: it comes back by itself.
     if (this.pitch.lost(ball) || (this.since > 7 && !this.carried))
       this.homing = true;
+    // A person does not pick it up: it comes to him.
+    if (!this.ai(m) && (hands || this.carried)) {
+      if (hands && this.carried) return this.keeps(m);
+      this.homing = true;
+      this.carried = false;
+    }
     if (this.homing) {
-      const hands = r.kind === 'clearance';
       if (this.ai(m) && !hands) {
         m.who.go(dt, sx, sz + 0.5, 4.8, 12);
         this.turn(m, dt, sx, sz);
@@ -628,6 +665,13 @@ export class FutsalMatch implements Session {
     this.job = 'spot';
     this.stage.sound('ball-catch', this.ball, { strength: 0.3 });
     if (m.keeper) this.last = m.team;
+  }
+
+  /** The keeper stands ready with the ball in the hands. */
+  private keeps(m: Man) {
+    this.ready();
+    this.holder = m;
+    this.holding = 0.5 + this.ctx.random() * 0.8;
   }
 
   /** The computer's taker: to the ball, to the place, down with it. */
@@ -683,9 +727,7 @@ export class FutsalMatch implements Session {
       const there = p.x === gx && p.z === gz && left < 0.22;
       if (r.kind === 'clearance') {
         if (!there && this.since < 9) return;
-        this.ready();
-        this.holder = m;
-        this.holding = 0.5 + this.ctx.random() * 0.8;
+        this.keeps(m);
         return;
       }
       if (there || this.since > 9) {
@@ -778,7 +820,7 @@ export class FutsalMatch implements Session {
 
   // ------------------------------------------------------------------- kicks
 
-  private distance(m: Man, x = this.ball.x, z = this.ball.z) {
+  protected distance(m: Man, x = this.ball.x, z = this.ball.z) {
     return Math.hypot(x - m.who.at.x, z - m.who.at.z);
   }
 
@@ -791,7 +833,7 @@ export class FutsalMatch implements Session {
   }
 
   /** Swing the foot; the ball leaves when it arrives. */
-  private swing(
+  protected swing(
     m: Man,
     motion: Motion,
     what: Kick['what'],
@@ -870,9 +912,8 @@ export class FutsalMatch implements Session {
   }
 
   /** Your foot goes for the ball: right place and moment, and it is yours. */
-  private stab(m: Man) {
+  protected stab(m: Man, d = this.distance(m)) {
     const { ball, stage, owner } = this;
-    const d = this.distance(m);
     m.cool = 0.35;
     if (d > 1.35 || ball.y - stage.court.y > 0.6 || this.holder) return;
     if (owner && owner.team !== m.team) {
@@ -951,7 +992,7 @@ export class FutsalMatch implements Session {
     let best: Man | undefined,
       least = Infinity;
     for (const m of this.men) {
-      if (m.team !== 0 || m === you) continue;
+      if (m.team !== you.team || m === you) continue;
       const dx = m.who.at.x - you.who.at.x,
         dz = m.who.at.z - you.who.at.z;
       const d = Math.hypot(dx, dz) || 1;
@@ -978,17 +1019,20 @@ export class FutsalMatch implements Session {
     const r = match.restart;
     if (match.phase === 'restart')
       return Boolean(
-        r!.ready && r!.team === 0 && d < KICK_REACH + 0.25 && !this.kicks(0),
+        r!.ready &&
+        r!.team === you.team &&
+        d < KICK_REACH + 0.25 &&
+        !this.kicks(you.team),
       );
     if (match.phase !== 'play') return false;
-    return d < (owner && owner.team === 1 ? CONTROL : KICK_REACH);
+    return d < (owner && owner.team !== you.team ? CONTROL : KICK_REACH);
   }
-  private kicks(team: Team) {
+  protected kicks(team: Team) {
     for (const m of this.men) if (m.kicking && m.team === team) return true;
     return false;
   }
 
-  private controls(dt: number) {
+  protected controls(dt: number) {
     const { ctx, you, ball, match, stage } = this;
     const { who } = you;
     const { input } = ctx;
@@ -1013,7 +1057,7 @@ export class FutsalMatch implements Session {
       this.early = EARLY - click.ago + dt;
       this.earlyLook.yaw = click.yaw;
       this.earlyLook.pitch = click.pitch;
-      if (!can && this.owner?.team === 0) this.call = 1.5;
+      if (!can && this.owner?.team === you.team) this.call = 1.5;
     }
     if (shot && can) {
       this.aimAt(shot.yaw, shot.pitch, p);
@@ -1037,7 +1081,9 @@ export class FutsalMatch implements Session {
       this.early -= dt;
       const stabs =
         input.take('tackle', 0.1) ??
-        (click && this.owner?.team === 1 ? click : undefined);
+        (click && this.owner && this.owner.team !== you.team
+          ? click
+          : undefined);
       if (
         stabs &&
         match.phase === 'play' &&
@@ -1072,7 +1118,7 @@ export class FutsalMatch implements Session {
   }
 
   /** E: you go on as the friend nearest to the ball. */
-  private change() {
+  protected change() {
     const { men, you, ctx } = this;
     if (you.kicking || (this.match.restart && this.taker === you)) return;
     let best: Man | undefined,
@@ -1095,7 +1141,7 @@ export class FutsalMatch implements Session {
     you.top = 3;
     you.think = 0.1;
     this.you = best;
-    this.lazy = 0;
+    best.lazy = 0;
     ctx.player.teleport([best.who.at.x, this.stage.court.y, best.who.at.z]);
     this.sorting = 0;
   }
@@ -1217,7 +1263,7 @@ export class FutsalMatch implements Session {
   }
 
   /** Small pushes that keep the ball half a metre ahead. */
-  private dribble(m: Man, dt: number) {
+  protected dribble(m: Man, dt: number) {
     const { ball, stage } = this;
     const { who } = m;
     const s = Math.hypot(who.vx, who.vz);
@@ -1264,7 +1310,7 @@ export class FutsalMatch implements Session {
   // ------------------------------------------------------------------ brains
 
   /** Everybody as think.ts sees them. */
-  private sense() {
+  protected sense() {
     const { stage } = this;
     const { u, v: w } = stage.court;
     for (const m of this.men) {
@@ -1311,7 +1357,7 @@ export class FutsalMatch implements Session {
         for (const m of men) {
           if (m.team !== team || m.keeper) continue;
           // You go yourself, or a friend does when you do not.
-          if (m.you && !this.ai(m) && this.lazy > 0.5) continue;
+          if (m.you && !this.ai(m) && m.lazy > 0.5) continue;
           let t = this.timeTo(m);
           if (owner) {
             // Best from between the ball and the own goal.
@@ -1387,7 +1433,7 @@ export class FutsalMatch implements Session {
         ask.dead = false;
         ask.noShot = false;
         ask.clock = match.clock;
-        ask.call = m.team === 0 && this.call > 0;
+        ask.call = this.men.some((o) => o.team === m.team && this.calling(o));
         decide(
           this.field,
           this.bodies,
@@ -1484,6 +1530,8 @@ export class FutsalMatch implements Session {
           }
           dx /= d;
           dz /= d;
+          // Two people: neither is pushed.
+          if (!this.ai(men[i]!) && !this.ai(men[j]!)) continue;
           const fa = !this.ai(men[i]!) ? 0 : !this.ai(men[j]!) ? 1 : 0.5;
           let way = Math.max(0, BODY - d);
           if (round === 0) {
@@ -1522,7 +1570,7 @@ export class FutsalMatch implements Session {
 
   // ----------------------------------------------------------------- keepers
 
-  private keep(m: Man, dt: number) {
+  protected keep(m: Man, dt: number) {
     const { stage, ball, half, ctx } = this;
     const { who } = m;
     // s: the way to the own goal.
@@ -1742,7 +1790,7 @@ export class FutsalMatch implements Session {
           space(this.bodies, m.team, this.bodies[o.n]!.a, this.bodies[o.n]!.b),
         ) -
         Math.abs(d - 7) * 0.2 +
-        (o.you && this.call > 0 ? 3 : 0);
+        (this.calling(o) ? 3 : 0);
       if (n > score) {
         score = n;
         best = o;
@@ -1810,7 +1858,7 @@ export class FutsalMatch implements Session {
   }
 
   /** The referee looks at the lines after every small step of the ball. */
-  private watch() {
+  protected watch() {
     const { ball, pitch, stage, match } = this;
     const a = stage.a(ball.x, ball.z),
       b = stage.b(ball.x, ball.z),
@@ -1827,26 +1875,28 @@ export class FutsalMatch implements Session {
     else this.award(said.kind, said.team, said.a, said.b);
   }
 
-  private scored(team: Team) {
+  protected scored(team: Team) {
     const { kicker } = this;
     if (!goal(this.match, team)) return;
     const own = kicker && kicker.team !== team;
     this.say(
       own
         ? 'Own goal'
-        : team === 1
+        : team !== this.you.team
           ? 'Goal for them'
           : kicker === this.you
             ? 'GOAL! You scored'
             : 'GOAL for your team!',
-      team === 0 ? 'us' : 'them',
+      team === this.you.team ? 'us' : 'them',
       2.5,
     );
     const { stage } = this;
     this.owner = undefined;
     this.shot = 0;
     this.whistle(0.8);
-    stage.sound('applause', this.ball, { strength: team === 0 ? 0.8 : 0.35 });
+    stage.sound('applause', this.ball, {
+      strength: team === this.you.team ? 0.8 : 0.35,
+    });
     for (const m of this.men) m.kicking = false;
     this.feel(team);
   }
@@ -1886,16 +1936,45 @@ export class FutsalMatch implements Session {
     }
   }
 
-  private finish() {
+  /** What the referee says when a half is over. */
+  protected announce(event: 'halftime' | 'extra' | 'over') {
+    if (event !== 'over')
+      return this.say(
+        event === 'extra'
+          ? 'Level! The next goal wins'
+          : 'Half-time. Change of ends',
+        'plain',
+        3,
+      );
+    this.outro = OUTRO;
+    const [a, b] = this.ours;
+    this.say(
+      a === b
+        ? this.plan.shootout
+          ? 'Full time. It goes to penalties'
+          : 'Full time'
+        : a > b
+          ? 'Full time. You win!'
+          : 'Full time. They win',
+      a === b ? 'plain' : a > b ? 'us' : 'them',
+      OUTRO,
+    );
+  }
+
+  protected finish() {
     const { match } = this;
-    const [you, them] = match.score;
+    const score = this.ours;
+    const [you, them] = score;
     if (you === them && this.plan.shootout) {
       // Same court, other game: its result ends the match.
       this.clean();
       this.inner = this.plan.shootout();
       return;
     }
-    this.done = { summary: matchSummary(match), score: { you, them } };
+    this.done = {
+      summary: matchSummary({ ...match, score }),
+      score: { you, them },
+    };
   }
 
   update(dt: number) {
@@ -1930,32 +2009,15 @@ export class FutsalMatch implements Session {
     this.shot -= dt;
     const event = tick(match, dt, this.flying);
     if (event === 'over') {
-      this.outro = OUTRO;
       this.whistle(0.9, true);
       const [a, b] = match.score;
       this.letGo();
-      this.say(
-        a === b
-          ? this.plan.shootout
-            ? 'Full time. It goes to penalties'
-            : 'Full time'
-          : a > b
-            ? 'Full time. You win!'
-            : 'Full time. They win',
-        a === b ? 'plain' : a > b ? 'us' : 'them',
-        OUTRO,
-      );
+      this.announce(event);
       if (a !== b) this.feel(a > b ? 0 : 1);
     } else if (event === 'halftime' || event === 'extra') {
       this.letGo();
       this.whistle(0.8, true);
-      this.say(
-        event === 'extra'
-          ? 'Level! The next goal wins'
-          : 'Half-time. Change of ends',
-        'plain',
-        3,
-      );
+      this.announce(event);
     } else if (event === 'kickoff') {
       this.lineUp();
       this.whistle();
@@ -1963,10 +2025,7 @@ export class FutsalMatch implements Session {
       const r = late(match.restart!, this.half);
       this.tally.late += 1;
       this.award(r.kind, r.team, r.a, r.b);
-      this.say(
-        `Four seconds are over: ${RESTART_NAME[r.kind].toLowerCase()} ${r.team === 0 ? 'for you' : 'for them'}`,
-        r.team === 0 ? 'us' : 'them',
-      );
+      this.awarded(r.kind, r.team, 'Four seconds are over: ');
     }
 
     this.controls(dt);
@@ -1991,11 +2050,11 @@ export class FutsalMatch implements Session {
       else {
         this.since += dt;
         // Walk off with it at the kick-off, or wait too long: play goes on.
-        const { you } = this;
+        const you = this.person();
         if (
           r.kind === 'kickoff' &&
           (this.since > 6 ||
-            (r.team === 0 &&
+            (r.team === you.team &&
               !this.ai(you) &&
               this.distance(you) < 0.75 &&
               Math.hypot(you.who.vx, you.who.vz) > 1))
@@ -2024,14 +2083,17 @@ export class FutsalMatch implements Session {
 
   /** Do you go for the ball when you are the one to go? */
   private idle(dt: number) {
-    const { you, ball } = this;
-    const { who } = you;
-    const dx = ball.x - who.at.x,
-      dz = ball.z - who.at.z,
-      d = Math.hypot(dx, dz) || 1;
-    const closing = (who.vx * dx + who.vz * dz) / d;
-    if (closing > 1.2 || d < 1.4) this.lazy = 0;
-    else this.lazy += dt;
+    const { ball } = this;
+    for (const m of this.men) {
+      if (!m.you) continue;
+      const { who } = m;
+      const dx = ball.x - who.at.x,
+        dz = ball.z - who.at.z,
+        d = Math.hypot(dx, dz) || 1;
+      const closing = (who.vx * dx + who.vz * dz) / d;
+      if (closing > 1.2 || d < 1.4) m.lazy = 0;
+      else m.lazy += dt;
+    }
   }
 
   private move(m: Man, dt: number) {
@@ -2067,7 +2129,7 @@ export class FutsalMatch implements Session {
   }
 
   /** A foot on its way takes the ball with it. */
-  private foot(m: Man, dt: number) {
+  protected foot(m: Man, dt: number) {
     const { ball, match } = this;
     const { who, kick } = m;
     kick.wait -= dt;
@@ -2090,7 +2152,7 @@ export class FutsalMatch implements Session {
   }
 
   /** The ball goes on for this frame. */
-  private roll(dt: number) {
+  protected roll(dt: number) {
     const n = this.stage.ticker.due(dt);
     for (let i = 0; i < n; i += 1) {
       const r = this.match.restart;
@@ -2118,7 +2180,7 @@ export class FutsalMatch implements Session {
     this.draw(dt);
   }
 
-  private draw(dt: number) {
+  protected draw(dt: number) {
     const { stage, ball, men, shown, marks, you, ctx, match } = this;
     const { y } = stage.court;
     stage.show(shown, ball);
@@ -2139,7 +2201,7 @@ export class FutsalMatch implements Session {
     const r = match.restart;
     if (r && r.kind !== 'kickoff') {
       stage.p(r.a, r.b, 0, p);
-      marks.place(p.x, y, p.z, r.team === 1);
+      marks.place(p.x, y, p.z, r.team !== you.team);
     }
     const near =
       this.owner === you ||
@@ -2196,7 +2258,9 @@ export class FutsalMatch implements Session {
   hud(): MiniGameHud {
     if (this.inner) return this.inner.hud();
     const m = this.match;
-    const score = `You ${m.score[0]} – ${m.score[1]} Them`;
+    const [us, them] = this.ours,
+      { team } = this.you;
+    const score = `You ${us} – ${them} Them`;
     if (this.asking)
       return {
         score,
@@ -2217,7 +2281,7 @@ export class FutsalMatch implements Session {
     const half =
       m.half === 3 ? 'Golden goal' : m.half === 1 ? '1st half' : '2nd half';
     const clock = clockText(m.clock);
-    const mine = r && r.kind !== 'kickoff' && r.team === 0 ? r : undefined;
+    const mine = r && r.kind !== 'kickoff' && r.team === team ? r : undefined;
     const youTake = mine && this.taker === this.you;
     const text =
       this.messageTime > 0 && !(youTake && mine.ready)
@@ -2227,7 +2291,7 @@ export class FutsalMatch implements Session {
             ? `${RESTART_NAME[mine.kind]}: kick it, ${Math.ceil(mine.left)}`
             : `${RESTART_NAME[mine.kind]}: go to the yellow ring`
           : r
-            ? `${RESTART_NAME[r.kind]} ${r.team === 0 ? 'for you' : 'for them'}`
+            ? `${RESTART_NAME[r.kind]} ${r.team === team ? 'for you' : 'for them'}`
             : '';
     return {
       score,
@@ -2236,9 +2300,9 @@ export class FutsalMatch implements Session {
         : text || `${half} · ${clock}`,
       help: HELP,
       match: {
-        you: m.score[0],
-        them: m.score[1],
-        colors: [TEAM_COLORS[0], TEAM_COLORS[1]],
+        you: us,
+        them,
+        colors: [TEAM_COLORS[team], TEAM_COLORS[other(team)]],
         clock,
         half: m.phase === 'halftime' ? 'Half-time' : half,
         // The last ten seconds are counted.
