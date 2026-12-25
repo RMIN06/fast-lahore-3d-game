@@ -17,8 +17,12 @@
 .playing-rush :is(.hud-task, .controls-hint, .interact-prompt) {
   display: none;
 }
+/* The book hunt still needs the hint of the shelf in front. */
+.playing-hunt .hud-task {
+  display: none;
+}
 /* Below the sign with the name of the place. */
-.playing-rush .class-hud__talk.is-top {
+:is(.playing-rush, .playing-hunt) .class-hud__talk.is-top {
   top: 124px;
 }
 .class-hud {
@@ -64,10 +68,6 @@
   border-radius: 10px;
   background: #0c1130e0;
   zoom: var(--ui, 1);
-}
-/* While the player walks, the task of the day stands above it. */
-html:not(.playing-class) .class-hud__slip {
-  top: 146px;
 }
 .class-hud__slip h2 {
   color: var(--glaze-light);

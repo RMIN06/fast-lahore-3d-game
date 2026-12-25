@@ -36,7 +36,6 @@ const SHELF = {
   depth: 0.19,
   plate: { x: 0.55, y: 2, z: 0.2035 },
 };
-const READERS = 22;
 /** Top of the reading tables (m). */
 const TABLE = 0.757;
 const SPINES = ['#8c2f2b', '#1f5a6b', '#7a5a1e'];
@@ -46,6 +45,8 @@ const CELL = { w: 256, h: 94, across: 6 };
 interface Reader {
   rig: CharacterRig;
   habit: number;
+  /** Sits up, or is bent over the book. */
+  upright: boolean;
   look: Vector3;
   height: number;
   /** Looks up for so long (s). */
@@ -92,6 +93,7 @@ export class Library implements HuntView {
     for (const f of mine)
       if (f.kind === 'shelf' && f.code) this.shelves.set(f.code, f);
     if (typeof document === 'undefined') return;
+    document.documentElement?.classList.add('playing-hunt');
     this.signs();
     hunt.targets.forEach((t, i) => this.book(t.shelf, t.call, i));
     this.arm.visible = false;
@@ -236,8 +238,8 @@ export class Library implements HuntView {
 
   /** People at the tables, always the same ones. */
   private sit(chairs: readonly Fixture[]) {
-    const list = pickChairs(chairs, READERS);
-    for (const chair of list) {
+    const list = pickChairs(chairs);
+    for (const { chair, upright } of list) {
       const { body, look } = mateLook(chair);
       const rig = new CharacterRig(body, look);
       const [x, y, z] = chair.position;
@@ -249,6 +251,7 @@ export class Library implements HuntView {
       this.readers.push({
         rig,
         habit: rng(hash(`habit:${chair.id}`))(),
+        upright,
         look: new Vector3(),
         height: seatAt(chair.position)?.height ?? 0.49,
         up: 0,
@@ -301,7 +304,7 @@ export class Library implements HuntView {
       near = Math.min(near, d);
       if (d < 12) r.up = 1.4 + r.habit * 1.6;
     }
-    if (near < 12) talk.say('A reader', 'Shhh!', 'right', 'whisper', 1.6);
+    if (near < 12) talk.say('A reader', 'Shhh!', 'top', 'whisper', 1.6);
   }
 
   /** It stands out a little, and more when the player is before the right shelf. */
@@ -378,7 +381,7 @@ export class Library implements HuntView {
     const { moving, eye } = this;
     r.up -= dt;
     const act: ActName | undefined =
-      r.up > 0 ? undefined : readerAct(r.habit, this.time);
+      r.up > 0 ? undefined : readerAct(r.habit, r.upright, this.time);
     r.look.copy(eye);
     r.rig.lookAt = act ? undefined : r.look;
     moving.dt = dt;
@@ -391,6 +394,7 @@ export class Library implements HuntView {
 
   dispose() {
     npcCurtain.current = this.curtain;
+    globalThis.document?.documentElement?.classList.remove('playing-hunt');
     for (const r of this.readers) r.rig.dispose();
     this.readers.length = 0;
     for (const o of this.owned) o.dispose();
