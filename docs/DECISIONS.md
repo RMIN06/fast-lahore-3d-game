@@ -476,7 +476,7 @@
 
 - **Glass main doors open for whoever is within 3.2 m and never block.** `src/systems/entrance-doors.ts` (state), `src/realism/glass-doors.ts` (one draw call for all of them, none when out of view). The blocks are listed in `swingDoors` of `data/details/interiors.json`; `art/blocks.py` reads the same list and leaves out its fixed leaves there. All six blocks are in it; a block that is added must be exported again.
 - **`hallAt` in `campus.json`** keeps the entrance hall of the library behind its old facade, so nothing inside moved when the door did.
-- **The courtyard is not lowered.** Steps go up 39 cm, then a ramp goes down to the road (OPEN_QUESTIONS #79).
+- **The garden of the CBD lies 45 cm lower than the campus** (this replaces the short ramp behind the steps). `low` in `data/details/courtyard.json` gives the outline and the depth. `art/courtyard.py` builds everything as before and lowers it at the end (`sink` in `art/cbd.py`); terraces, steps, ramp and wall come after that. The part's manifest carries the outline as `low`, `npm run build:outdoor` copies it into `outdoor.json`, and `baseHeightAt` in `src/world/outdoor.ts` is the only function that knows the height of bare ground: physics, walking map, trunks, seats, sounds and starting points ask it or read numbers made with it. The flat ground has a hole there, like under the blocks. No block, door, road or area moved.
 
 ## M17 rooms of the blocks signed B, C and D — 2026-12-25
 
