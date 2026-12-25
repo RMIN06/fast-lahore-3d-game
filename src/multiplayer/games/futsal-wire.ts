@@ -136,16 +136,21 @@ export function drivers(
   );
 }
 
-/** How old a message is, measured by the quickest one of the same sender. */
+/**
+ * How old a message is, measured by the quickest one of the same sender in the
+ * last second: a game that stood still for a moment is behind from then on, and
+ * its messages must not count as old for longer than that.
+ */
 export class Age {
-  private offset = Infinity;
+  private readonly offs: number[] = [];
   /** Both in seconds: when it was sent on his clock, and now on ours. */
   of(sent: number, now: number): number {
+    const { offs } = this;
     const off = now - sent;
-    if (off < this.offset || off > this.offset + 1) this.offset = off;
-    // Two clocks do not run quite alike.
-    else this.offset += (off - this.offset) * 0.02;
-    return Math.min(GUESS, off - this.offset);
+    // His page was loaded again: his clock starts anew.
+    if (off > Math.min(...offs) + 1) offs.length = 0;
+    if (offs.push(off) > PER_SECOND) offs.shift();
+    return Math.min(GUESS, off - Math.min(...offs));
   }
 }
 

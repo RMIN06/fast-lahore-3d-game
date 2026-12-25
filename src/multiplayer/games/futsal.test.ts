@@ -16,6 +16,7 @@ import {
   Age,
   FAST,
   GUESS,
+  PER_SECOND,
   canReach,
   drivers,
   futsalEvent,
@@ -69,6 +70,15 @@ describe('numbers on the way', () => {
     expect(age.of(13, 103.8)).toBe(GUESS);
     // His page was loaded again: his clock starts anew.
     expect(age.of(0, 104)).toBe(0);
+  });
+  test('a game that stood still is not old for longer than a second', () => {
+    const age = new Age();
+    const at = (i: number) => i / PER_SECOND;
+    for (let i = 0; i < 24; i += 1) age.of(at(i), at(i));
+    // His clock lost 0.2 s, and his messages come as quickly as before.
+    expect(age.of(at(24) - 0.2, at(24))).toBeCloseTo(0.2);
+    for (let i = 25; i < 36; i += 1) age.of(at(i) - 0.2, at(i));
+    expect(age.of(at(36) - 0.2, at(36))).toBeCloseTo(0);
   });
   test('gliding keeps up with a runner, closes a gap and never flies', () => {
     let at = 1;
