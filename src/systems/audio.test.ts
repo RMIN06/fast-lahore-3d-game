@@ -129,7 +129,7 @@ test('mixer buses multiply and clamp', () => {
   expect(busGain(2, 1)).toBe(1);
 });
 
-test('audio payload: footsteps and salams (300 KB); the commentary of cricket comes only with a match (5.8 MB)', async () => {
+test('audio payload: footsteps and salams (300 KB); the commentary of cricket comes only with a match (6 MB for each game and style)', async () => {
   const { readdirSync, statSync } = await import('node:fs');
   const { join } = await import('node:path');
   const walk = (dir: string): string[] =>
@@ -137,18 +137,20 @@ test('audio payload: footsteps and salams (300 KB); the commentary of cricket co
       e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)],
     );
   const all = walk('public').filter((f) =>
-    /\.(mp3|ogg|wav|m4a|aac|flac|opus|webm)$/i.test(f),
+    /\.(mp3|ogg|wav|m4a|aac|flac|opus|webm)$|commentary-/i.test(f),
   );
   const size = (files: string[]) =>
     files.reduce((sum, f) => sum + statSync(f).size, 0);
   const spoken = all.filter((f) => f.includes('commentary-'));
   const audio = all.filter((f) => !spoken.includes(f));
   expect(size(audio)).toBeLessThan(300 * 1024);
-  expect(size(spoken)).toBeLessThan(5.8 * 1024 * 1024);
-  expect(spoken).toEqual([
-    join('public', 'audio', 'commentary-en.mp3'),
-    join('public', 'audio', 'commentary-ur.mp3'),
-  ]);
+  const sets = new Set(spoken.map((f) => f.replace(/-(en|ur)\.bin$/, '')));
+  expect(sets).toContain(join('public', 'audio', 'commentary-cricket-funky'));
+  for (const set of sets) {
+    const both = ['en', 'ur'].map((t) => `${set}-${t}.bin`);
+    expect(spoken).toEqual(expect.arrayContaining(both));
+    expect(size(both)).toBeLessThan(6 * 1024 * 1024);
+  }
   // Everything else is synthesised at runtime.
   expect(audio).toEqual([
     join('public', 'audio', 'footsteps.mp3'),

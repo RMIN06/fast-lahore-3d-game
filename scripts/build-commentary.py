@@ -1,16 +1,16 @@
-"""Builds public/audio/commentary-en.mp3 and -ur.mp3 (docs/ASSET_LICENSES.md).
+"""Builds public/audio/commentary-<sport>-<style>-<en|ur>.bin (docs/ASSET_LICENSES.md).
 
   node scripts/commentary-lines.mjs <folder>       the lines, en.json and ur.json
   (speak them beat by beat, low, rising, held, shouted: one WAV for each line in
    <folder>/en and <folder>/ur, named after its id)
-  python -I scripts/build-commentary.py <folder>
+  python -I scripts/build-commentary.py <folder> <cricket|futsal> <standard|funky>
 
 Needs numpy, scipy and ffmpeg. The voices are made by a computer; both men are
 invented. How a line goes up and down is in the recording already, so here it only
 gets the sound of a man close to a broadcast microphone, is trimmed and brought to
-the loudness of its moment: a huge six is louder than a single. All lines of a
-language stand behind each other in one file; src/world/commentary-sheet.json
-tells where each begins. A recording of a real person can replace any line:
+the loudness of its moment: a huge six is louder than a single. The lines of a
+language stand behind each other in one file, each an Ogg Opus file of its own;
+src/world/commentary-sheet.json tells where each begins. A recording of a real person can replace any line:
 put it in the folder under the same name.
 """
 
@@ -37,7 +37,7 @@ def load(name: str, file: str):
 
 voices = load("voices", "build-voices.py")
 RATE = voices.RATE
-GAP = 0.25
+KBPS = 18
 CALM = -17.0  # LUFS
 
 # How much he is carried away, 0 to 1; everything else is said calmly.
@@ -71,46 +71,46 @@ def close(x: np.ndarray) -> np.ndarray:
     return x * np.convolve(gain, np.ones(n) / n, "same")
 
 
-def line(path: pathlib.Path, slot: str) -> np.ndarray:
+def line(path: pathlib.Path, slot: str) -> tuple[bytes, float]:
     x = close(voices.read(path))
     voices.LEVEL = CALM + LOUD * FEEL.get(slot, 0.0)
-    return voices.cut(x, (0, len(x) / RATE))
+    x = voices.cut(x, (0, len(x) / RATE))
+    packed = subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(RATE), "-ac", "1", "-i", "-",
+         "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", "-ar", "24000",
+         "-c:a", "libopus", "-b:a", f"{KBPS}k", "-application", "voip", "-frame_duration", "40",
+         "-f", "ogg", "-"],
+        input=x.astype("<f4").tobytes(), check=True, stdout=subprocess.PIPE,
+    ).stdout
+    return packed, round(len(x) / RATE, 3)
 
 
-def build(folder: pathlib.Path, tongue: str) -> dict:
-    gap = np.zeros(int(GAP * RATE))
-    parts, cues, at = [gap], {}, GAP
+def build(folder: pathlib.Path, tongue: str, kind: str) -> dict:
     items = json.loads((folder / f"{tongue}.json").read_text(encoding="utf8"))
     names = [f"{slot}-{i}" for slot, all_ in items.items() for i, item in enumerate(all_) if item]
-    with ProcessPoolExecutor(max(1, (os.cpu_count() or 2) // 2)) as pool:
-        sounds = pool.map(
-            line,
-            [folder / tongue / f"{n}.wav" for n in names],
-            [n.rsplit("-", 1)[0] for n in names],
-        )
-        sounds = list(sounds)
-    for name, x in zip(names, sounds):
-        cues[name] = [round(at, 3), round(len(x) / RATE, 3)]
-        parts += [x, gap]
-        at += (len(x) + len(gap)) / RATE
-    file = f"audio/commentary-{tongue}.mp3"
-    out = ROOT / "public" / file
-    subprocess.run(
-        ["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "1", "-i", "-",
-         "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", "-ar", "24000",
-         "-c:a", "libmp3lame", "-b:a", "32k", "-id3v2_version", "0", "-write_xing", "0", str(out)],
-        input=np.concatenate(parts).astype("<f4").tobytes(), check=True,
-    )
-    print(f"{file}: {len(cues)} lines, {at:.0f} s, {out.stat().st_size / 1000:.0f} KB; "
-          f"longest {max(cues, key=lambda k: cues[k][1])} {max(c[1] for c in cues.values())} s")
+    with ProcessPoolExecutor(max(1, (os.cpu_count() or 2) // 3)) as pool:
+        lines = list(pool.map(line, [folder / tongue / f"{n}.wav" for n in names],
+                              [n.rsplit("-", 1)[0] for n in names], chunksize=8))
+    cues, at = {}, 0
+    for name, (packed, seconds) in zip(names, lines):
+        cues[name] = [at, len(packed), seconds]
+        at += len(packed)
+    file = f"audio/commentary-{kind}.bin"
+    (ROOT / "public" / file).write_bytes(b"".join(p for p, _ in lines))
+    long = max(cues, key=lambda k: cues[k][2])
+    print(f"{file}: {len(cues)} lines, {sum(c[2] for c in cues.values()):.0f} s, {at / 1000:.0f} KB; "
+          f"longest {long} {cues[long][2]} s")
     return {"file": file, "cues": cues}
 
 
 def main() -> None:
-    folder = pathlib.Path(sys.argv[1])
-    sheet = {t: build(folder, t) for t in ("en", "ur") if (folder / t).is_dir()}
-    (ROOT / "src/world/commentary-sheet.json").write_text(
-        json.dumps(sheet) + "\n", encoding="utf8", newline="\n")
+    folder, kind = pathlib.Path(sys.argv[1]), "-".join(sys.argv[2:4])
+    path = ROOT / "src/world/commentary-sheet.json"
+    sheet = json.loads(path.read_text(encoding="utf8"))
+    for t in ("en", "ur"):
+        if (folder / t).is_dir():
+            sheet[f"{kind}-{t}"] = build(folder, t, f"{kind}-{t}")
+    path.write_text(json.dumps(sheet) + "\n", encoding="utf8", newline="\n")
 
 
 if __name__ == "__main__":

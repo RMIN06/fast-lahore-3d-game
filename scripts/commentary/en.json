@@ -31,6 +31,20 @@
         { "s": "Past the umpire...", "t": "low" },
         { "s": "and...", "t": "rise" }
       ]
+    },
+    {
+      "text": "Quiet, everybody... he's off...",
+      "beats": [
+        { "s": "Quiet, everybody...", "t": "low" },
+        { "s": "he's off...", "t": "rise" }
+      ]
+    },
+    {
+      "text": "Deep breath... and he runs...",
+      "beats": [
+        { "s": "Deep breath...", "t": "low" },
+        { "s": "and he runs...", "t": "rise" }
+      ]
     }
   ],
   "high": [
@@ -63,6 +77,10 @@
         { "s": "Crack!", "t": "burst" },
         { "s": "Where is it...", "t": "rise" }
       ]
+    },
+    {
+      "text": "That's in the sky...",
+      "beats": [{ "s": "That's in the sky...", "t": "hold" }]
     }
   ],
   "air": [
@@ -90,6 +108,17 @@
       "beats": [
         { "s": "Climbing...", "t": "low" },
         { "s": "climbing...", "t": "rise" }
+      ]
+    },
+    {
+      "text": "It's still up there...",
+      "beats": [{ "s": "It's still up there...", "t": "hold" }]
+    },
+    {
+      "text": "Not down yet... not yet...",
+      "beats": [
+        { "s": "Not down yet...", "t": "rise" },
+        { "s": "not yet...", "t": "low" }
       ]
     }
   ],
@@ -123,6 +152,13 @@
     {
       "text": "One man, one ball...",
       "beats": [{ "s": "One man, one ball...", "t": "low" }]
+    },
+    {
+      "text": "Steady, man... steady...",
+      "beats": [
+        { "s": "Steady, man...", "t": "low" },
+        { "s": "steady...", "t": "hold" }
+      ]
     }
   ],
   "six-huge": [
@@ -165,6 +201,22 @@
         { "s": "And it's still going!", "t": "fast" },
         { "s": "Still going!", "t": "hold" }
       ]
+    },
+    {
+      "text": "Somebody warn the library! Six! Incoming!",
+      "beats": [
+        { "s": "Somebody warn the library!", "t": "hold" },
+        { "s": "Six!", "t": "burst" },
+        { "s": "Incoming!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "Call the airport... there's something up there... Six!",
+      "beats": [
+        { "s": "Call the airport...", "t": "rise" },
+        { "s": "there's something up there...", "t": "low" },
+        { "s": "Six!", "t": "burst" }
+      ]
     }
   ],
   "six-just": [
@@ -199,6 +251,22 @@
         { "s": "Just, just, just made it!", "t": "fast" },
         { "s": "Six!", "t": "hold" }
       ]
+    },
+    {
+      "text": "An inch in it... Six! Somebody measure that rope!",
+      "beats": [
+        { "s": "An inch in it...", "t": "low" },
+        { "s": "Six!", "t": "burst" },
+        { "s": "Somebody measure that rope!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Short? Is it short? No! It's six! Cruel on the fielder.",
+      "beats": [
+        { "s": "Short? Is it short?", "t": "rise" },
+        { "s": "No! It's six!", "t": "burst" },
+        { "s": "Cruel on the fielder.", "t": "fall" }
+      ]
     }
   ],
   "six-straight": [
@@ -224,6 +292,30 @@
         { "s": "Over the bowler!", "t": "fast" },
         { "s": "Six!", "t": "burst" }
       ]
+    },
+    {
+      "text": "Six! Straight as a ruler! Full marks, that man.",
+      "beats": [
+        { "s": "Six!", "t": "burst" },
+        { "s": "Straight as a ruler!", "t": "fast" },
+        { "s": "Full marks, that man.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Down, umpire, down! Six! Right over everyone's head!",
+      "beats": [
+        { "s": "Down, umpire, down!", "t": "fast" },
+        { "s": "Six!", "t": "burst" },
+        { "s": "Right over everyone's head!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Look at the line on that... Straight! Six! Beautiful.",
+      "beats": [
+        { "s": "Look at the line on that...", "t": "hold" },
+        { "s": "Straight! Six!", "t": "burst" },
+        { "s": "Beautiful.", "t": "low" }
+      ]
     }
   ],
   "six-leg": [
@@ -248,6 +340,30 @@
         { "s": "and gone!", "t": "hold" },
         { "s": "Six, over the leg side!", "t": "burst" }
       ]
+    },
+    {
+      "text": "Leg side... oh, dear me... Six!",
+      "beats": [
+        { "s": "Leg side...", "t": "rise" },
+        { "s": "oh, dear me...", "t": "low" },
+        { "s": "Six!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Picked it up, sent it off! Six! Leg side, first class post.",
+      "beats": [
+        { "s": "Picked it up, sent it off!", "t": "fast" },
+        { "s": "Six!", "t": "burst" },
+        { "s": "Leg side, first class post.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Round comes the bat... six! The leg side needs a hard hat!",
+      "beats": [
+        { "s": "Round comes the bat...", "t": "hold" },
+        { "s": "six!", "t": "burst" },
+        { "s": "The leg side needs a hard hat!", "t": "fall" }
+      ]
     }
   ],
   "six-off": [
@@ -271,6 +387,30 @@
       "beats": [
         { "s": "Six over the off side!", "t": "burst" },
         { "s": "Oh, that's cheeky.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Opens up... throws his arms at it... Six! Off side!",
+      "beats": [
+        { "s": "Opens up...", "t": "rise" },
+        { "s": "throws his arms at it...", "t": "hold" },
+        { "s": "Six! Off side!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Off side, and six! Who taught him that? Give that teacher a raise!",
+      "beats": [
+        { "s": "Off side, and six!", "t": "burst" },
+        { "s": "Who taught him that?", "t": "low" },
+        { "s": "Give that teacher a raise!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "Room to swing... Six! Over the off side, neat as you like.",
+      "beats": [
+        { "s": "Room to swing...", "t": "low" },
+        { "s": "Six!", "t": "burst" },
+        { "s": "Over the off side, neat as you like.", "t": "fall" }
       ]
     }
   ],
@@ -305,6 +445,22 @@
         { "s": "Not another?", "t": "rise" },
         { "s": "Another! Six!", "t": "burst" },
         { "s": "Ridiculous!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Somebody stop him... Six again! Nobody can!",
+      "beats": [
+        { "s": "Somebody stop him...", "t": "low" },
+        { "s": "Six again!", "t": "burst" },
+        { "s": "Nobody can!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "One more, says the crowd... Six! Always polite, this man.",
+      "beats": [
+        { "s": "One more, says the crowd...", "t": "rise" },
+        { "s": "Six!", "t": "burst" },
+        { "s": "Always polite, this man.", "t": "fall" }
       ]
     }
   ],
@@ -354,6 +510,22 @@
         { "s": "That's six!", "t": "burst" },
         { "s": "Just enjoy it.", "t": "fall" }
       ]
+    },
+    {
+      "text": "Good night, little ball... Six! Sleep well.",
+      "beats": [
+        { "s": "Good night, little ball...", "t": "low" },
+        { "s": "Six!", "t": "burst" },
+        { "s": "Sleep well.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Everybody look up... Six! Now everybody scream!",
+      "beats": [
+        { "s": "Everybody look up...", "t": "rise" },
+        { "s": "Six!", "t": "burst" },
+        { "s": "Now everybody scream!", "t": "fast" }
+      ]
     }
   ],
   "caught": [
@@ -395,6 +567,21 @@
         { "s": "Not even a wobble.", "t": "fall" },
         { "s": "He's out!", "t": "burst" }
       ]
+    },
+    {
+      "text": "Settles... settles... Caught! Safe as a bank!",
+      "beats": [
+        { "s": "Settles... settles...", "t": "low" },
+        { "s": "Caught!", "t": "burst" },
+        { "s": "Safe as a bank!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Out! He's held it! Nobody take it off him!",
+      "beats": [
+        { "s": "Out! He's held it!", "t": "burst" },
+        { "s": "Nobody take it off him!", "t": "fast" }
+      ]
     }
   ],
   "dropped": [
@@ -420,6 +607,30 @@
         { "s": "In...", "t": "low" },
         { "s": "and out again!", "t": "burst" },
         { "s": "Dropped! It was right there!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "Oh, butterfingers! It's on the floor! Don't look at the replay.",
+      "beats": [
+        { "s": "Oh, butterfingers!", "t": "hold" },
+        { "s": "It's on the floor!", "t": "fast" },
+        { "s": "Don't look at the replay.", "t": "low" }
+      ]
+    },
+    {
+      "text": "Surely... surely... Dropped! Listen how quiet it's gone.",
+      "beats": [
+        { "s": "Surely... surely...", "t": "rise" },
+        { "s": "Dropped!", "t": "burst" },
+        { "s": "Listen how quiet it's gone.", "t": "low" }
+      ]
+    },
+    {
+      "text": "One grab, two grabs... gone! Dropped it! That'll hurt tomorrow.",
+      "beats": [
+        { "s": "One grab, two grabs...", "t": "fast" },
+        { "s": "gone! Dropped it!", "t": "burst" },
+        { "s": "That'll hurt tomorrow.", "t": "fall" }
       ]
     }
   ],
@@ -447,6 +658,29 @@
         { "s": "not in the hands!", "t": "burst" },
         { "s": "Lucky man.", "t": "fall" }
       ]
+    },
+    {
+      "text": "All that height... and nobody home! He lives.",
+      "beats": [
+        { "s": "All that height...", "t": "low" },
+        { "s": "and nobody home!", "t": "rise" },
+        { "s": "He lives.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Nobody there! Lots and lots of lovely grass!",
+      "beats": [
+        { "s": "Nobody there!", "t": "burst" },
+        { "s": "Lots and lots of lovely grass!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "Who's under it? No one! That's luck with a capital L.",
+      "beats": [
+        { "s": "Who's under it?", "t": "rise" },
+        { "s": "No one!", "t": "burst" },
+        { "s": "That's luck with a capital L.", "t": "fall" }
+      ]
     }
   ],
   "drive": [
@@ -458,17 +692,49 @@
     {
       "text": "Lovely drive...",
       "beats": [{ "s": "Lovely drive...", "t": "burst" }]
+    },
+    {
+      "text": "Strokes it...",
+      "beats": [{ "s": "Strokes it...", "t": "fall" }]
+    },
+    {
+      "text": "Through the line...",
+      "beats": [{ "s": "Through the line...", "t": "rise" }]
+    },
+    {
+      "text": "Sweetly hit...",
+      "beats": [{ "s": "Sweetly hit...", "t": "hold" }]
     }
   ],
   "cut": [
     { "text": "Cuts hard...", "beats": [{ "s": "Cuts hard...", "t": "fast" }] },
-    { "text": "Slashes...", "beats": [{ "s": "Slashes...", "t": "burst" }] }
+    { "text": "Slashes...", "beats": [{ "s": "Slashes...", "t": "burst" }] },
+    { "text": "Chops it...", "beats": [{ "s": "Chops it...", "t": "fast" }] },
+    { "text": "Slices...", "beats": [{ "s": "Slices...", "t": "hold" }] },
+    {
+      "text": "Carves it...",
+      "beats": [{ "s": "Carves it...", "t": "burst" }]
+    },
+    {
+      "text": "Room, and bang...",
+      "beats": [{ "s": "Room, and bang...", "t": "rise" }]
+    }
   ],
   "pull": [
     { "text": "Pulls it...", "beats": [{ "s": "Pulls it...", "t": "burst" }] },
     {
       "text": "Swings round...",
       "beats": [{ "s": "Swings round...", "t": "fast" }]
+    },
+    { "text": "Hauls it...", "beats": [{ "s": "Hauls it...", "t": "hold" }] },
+    { "text": "Swats it...", "beats": [{ "s": "Swats it...", "t": "fast" }] },
+    {
+      "text": "Rocks back...",
+      "beats": [{ "s": "Rocks back...", "t": "rise" }]
+    },
+    {
+      "text": "Whips round...",
+      "beats": [{ "s": "Whips round...", "t": "burst" }]
     }
   ],
   "sweep": [
@@ -476,6 +742,22 @@
     {
       "text": "Broom's out...",
       "beats": [{ "s": "Broom's out...", "t": "fast" }]
+    },
+    {
+      "text": "On one knee...",
+      "beats": [{ "s": "On one knee...", "t": "low" }]
+    },
+    {
+      "text": "Dusts the pitch...",
+      "beats": [{ "s": "Dusts the pitch...", "t": "fast" }]
+    },
+    {
+      "text": "Gets down low...",
+      "beats": [{ "s": "Gets down low...", "t": "rise" }]
+    },
+    {
+      "text": "Brushes it...",
+      "beats": [{ "s": "Brushes it...", "t": "hold" }]
     }
   ],
   "glance": [
@@ -486,6 +768,19 @@
     {
       "text": "Tickles it...",
       "beats": [{ "s": "Tickles it...", "t": "calm" }]
+    },
+    {
+      "text": "Soft hands...",
+      "beats": [{ "s": "Soft hands...", "t": "low" }]
+    },
+    { "text": "Flicks it...", "beats": [{ "s": "Flicks it...", "t": "rise" }] },
+    {
+      "text": "Whispers it...",
+      "beats": [{ "s": "Whispers it...", "t": "low" }]
+    },
+    {
+      "text": "Off his toes...",
+      "beats": [{ "s": "Off his toes...", "t": "fall" }]
     }
   ],
   "chase": [
@@ -507,6 +802,14 @@
     {
       "text": "Him or the rope?",
       "beats": [{ "s": "Him or the rope?", "t": "fast" }]
+    },
+    {
+      "text": "Legs against leather...",
+      "beats": [{ "s": "Legs against leather...", "t": "fast" }]
+    },
+    {
+      "text": "Somebody cut it off...",
+      "beats": [{ "s": "Somebody cut it off...", "t": "rise" }]
     }
   ],
   "four": [
@@ -545,6 +848,29 @@
         { "s": "Don't bother, don't bother!", "t": "fast" },
         { "s": "That's four!", "t": "burst" }
       ]
+    },
+    {
+      "text": "Slower... slower... it gets there! Four!",
+      "beats": [
+        { "s": "Slower... slower...", "t": "rise" },
+        { "s": "it gets there!", "t": "low" },
+        { "s": "Four!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "On rails... all the way... Four!",
+      "beats": [
+        { "s": "On rails...", "t": "rise" },
+        { "s": "all the way...", "t": "hold" },
+        { "s": "Four!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Four! Would somebody fetch that, please?",
+      "beats": [
+        { "s": "Four!", "t": "burst" },
+        { "s": "Would somebody fetch that, please?", "t": "fall" }
+      ]
     }
   ],
   "four-drive": [
@@ -570,6 +896,29 @@
         { "s": "Just leaned on it...", "t": "low" },
         { "s": "and it's four!", "t": "burst" }
       ]
+    },
+    {
+      "text": "Hardly a sound... Four! Drives don't come sweeter.",
+      "beats": [
+        { "s": "Hardly a sound...", "t": "low" },
+        { "s": "Four!", "t": "burst" },
+        { "s": "Drives don't come sweeter.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Elbow up, head down... Four! Right out of the textbook!",
+      "beats": [
+        { "s": "Elbow up, head down...", "t": "hold" },
+        { "s": "Four!", "t": "burst" },
+        { "s": "Right out of the textbook!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "Driven! Four! Did the fielder even wave?",
+      "beats": [
+        { "s": "Driven! Four!", "t": "burst" },
+        { "s": "Did the fielder even wave?", "t": "fast" }
+      ]
     }
   ],
   "four-cut": [
@@ -586,6 +935,37 @@
         { "s": "Oh, he's carved that!", "t": "burst" },
         { "s": "Four!", "t": "hold" },
         { "s": "Sharp as a knife.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Too much room! Four! He's cut that in half.",
+      "beats": [
+        { "s": "Too much room!", "t": "fast" },
+        { "s": "Four!", "t": "burst" },
+        { "s": "He's cut that in half.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Snip! Four! Finest tailor in Lahore!",
+      "beats": [
+        { "s": "Snip!", "t": "fast" },
+        { "s": "Four!", "t": "burst" },
+        { "s": "Finest tailor in Lahore!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Waits... waits... cuts it! Four!",
+      "beats": [
+        { "s": "Waits... waits...", "t": "low" },
+        { "s": "cuts it! Four!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Slapped away! Four! That'll sting the rope!",
+      "beats": [
+        { "s": "Slapped away!", "t": "hold" },
+        { "s": "Four!", "t": "burst" },
+        { "s": "That'll sting the rope!", "t": "fast" }
       ]
     }
   ],
@@ -613,6 +993,29 @@
         { "s": "Four!", "t": "burst" },
         { "s": "And don't come back.", "t": "low" }
       ]
+    },
+    {
+      "text": "Sees it early... pulls it... Four!",
+      "beats": [
+        { "s": "Sees it early...", "t": "low" },
+        { "s": "pulls it...", "t": "hold" },
+        { "s": "Four!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Bang! Four! Get out of the road!",
+      "beats": [
+        { "s": "Bang! Four!", "t": "burst" },
+        { "s": "Get out of the road!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "Who wants a pull shot? Everybody! Four!",
+      "beats": [
+        { "s": "Who wants a pull shot?", "t": "rise" },
+        { "s": "Everybody!", "t": "fast" },
+        { "s": "Four!", "t": "burst" }
+      ]
     }
   ],
   "four-lucky": [
@@ -639,6 +1042,29 @@
         { "s": "Four!", "t": "burst" },
         { "s": "Wrong shot, wrong place, right answer!", "t": "fast" }
       ]
+    },
+    {
+      "text": "Edged, and four! Don't tell his coach.",
+      "beats": [
+        { "s": "Edged, and four!", "t": "burst" },
+        { "s": "Don't tell his coach.", "t": "low" }
+      ]
+    },
+    {
+      "text": "Off the wrong bit of bat... Four! They all count.",
+      "beats": [
+        { "s": "Off the wrong bit of bat...", "t": "hold" },
+        { "s": "Four!", "t": "burst" },
+        { "s": "They all count.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Is that luck? Of course that's luck! Four!",
+      "beats": [
+        { "s": "Is that luck?", "t": "rise" },
+        { "s": "Of course that's luck!", "t": "fast" },
+        { "s": "Four!", "t": "burst" }
+      ]
     }
   ],
   "four-again": [
@@ -662,6 +1088,29 @@
       "beats": [
         { "s": "Four, and four more!", "t": "fast" },
         { "s": "He just can't miss!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Here we go again... Four! He's in a mood tonight!",
+      "beats": [
+        { "s": "Here we go again...", "t": "low" },
+        { "s": "Four!", "t": "burst" },
+        { "s": "He's in a mood tonight!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "Can they stop him? No! Four! Next question.",
+      "beats": [
+        { "s": "Can they stop him?", "t": "rise" },
+        { "s": "No! Four!", "t": "burst" },
+        { "s": "Next question.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "That's another four! Write faster, scorer!",
+      "beats": [
+        { "s": "That's another four!", "t": "burst" },
+        { "s": "Write faster, scorer!", "t": "fast" }
       ]
     }
   ],
@@ -697,6 +1146,14 @@
         { "s": "One more.", "t": "low" },
         { "s": "Tick, tick, tick.", "t": "fall" }
       ]
+    },
+    { "text": "Easy single.", "beats": [{ "s": "Easy single.", "t": "calm" }] },
+    {
+      "text": "Nudge... jog... thank you. One.",
+      "beats": [
+        { "s": "Nudge... jog...", "t": "low" },
+        { "s": "thank you. One.", "t": "fall" }
+      ]
     }
   ],
   "two": [
@@ -722,6 +1179,29 @@
         { "s": "Off, touch, turn!", "t": "fast" },
         { "s": "Two runs, and both puffing.", "t": "fall" }
       ]
+    },
+    {
+      "text": "Push it, push it! Two! Good legs.",
+      "beats": [
+        { "s": "Push it, push it!", "t": "fast" },
+        { "s": "Two!", "t": "burst" },
+        { "s": "Good legs.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Coming back? Yes! Two, with a bit to spare.",
+      "beats": [
+        { "s": "Coming back?", "t": "rise" },
+        { "s": "Yes!", "t": "burst" },
+        { "s": "Two, with a bit to spare.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Nicely judged. That's a couple.",
+      "beats": [
+        { "s": "Nicely judged.", "t": "calm" },
+        { "s": "That's a couple.", "t": "fall" }
+      ]
     }
   ],
   "three": [
@@ -739,6 +1219,22 @@
         { "s": "They've run three!", "t": "fast" },
         { "s": "Somebody fetch them a chair.", "t": "fall" }
       ]
+    },
+    {
+      "text": "One... two... don't stop now... Three!",
+      "beats": [
+        { "s": "One... two...", "t": "rise" },
+        { "s": "don't stop now...", "t": "hold" },
+        { "s": "Three!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Legs, legs, legs! Three! That's exercise for the week.",
+      "beats": [
+        { "s": "Legs, legs, legs!", "t": "fast" },
+        { "s": "Three!", "t": "burst" },
+        { "s": "That's exercise for the week.", "t": "fall" }
+      ]
     }
   ],
   "throw": [
@@ -753,6 +1249,18 @@
     {
       "text": "This is close...",
       "beats": [{ "s": "This is close...", "t": "low" }]
+    },
+    {
+      "text": "Throw's in...",
+      "beats": [{ "s": "Throw's in...", "t": "fast" }]
+    },
+    {
+      "text": "At the stumps...",
+      "beats": [{ "s": "At the stumps...", "t": "rise" }]
+    },
+    {
+      "text": "Now, now, now...",
+      "beats": [{ "s": "Now, now, now...", "t": "burst" }]
     }
   ],
   "runout": [
@@ -778,6 +1286,29 @@
         { "s": "Run out!", "t": "burst" },
         { "s": "Whose call was that?", "t": "low" }
       ]
+    },
+    {
+      "text": "Where's the bat? Where's the line? Out! Run out!",
+      "beats": [
+        { "s": "Where's the bat? Where's the line?", "t": "rise" },
+        { "s": "Out! Run out!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "No! Go back! Too late! Run out! Two men, one bad idea.",
+      "beats": [
+        { "s": "No! Go back! Too late!", "t": "hold" },
+        { "s": "Run out!", "t": "burst" },
+        { "s": "Two men, one bad idea.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Half a step... Out! That's all it takes. Run out.",
+      "beats": [
+        { "s": "Half a step...", "t": "low" },
+        { "s": "Out!", "t": "burst" },
+        { "s": "That's all it takes. Run out.", "t": "fall" }
+      ]
     }
   ],
   "home": [
@@ -802,6 +1333,30 @@
         { "s": "Home, home, home!", "t": "fast" },
         { "s": "By a bootlace!", "t": "fall" }
       ]
+    },
+    {
+      "text": "Made it! Don't ask me how! He's home.",
+      "beats": [
+        { "s": "Made it!", "t": "burst" },
+        { "s": "Don't ask me how!", "t": "fast" },
+        { "s": "He's home.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "That's tight... he's there! Fastest legs on campus.",
+      "beats": [
+        { "s": "That's tight...", "t": "rise" },
+        { "s": "he's there!", "t": "burst" },
+        { "s": "Fastest legs on campus.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "The umpire's happy... he's in! I need to sit down.",
+      "beats": [
+        { "s": "The umpire's happy...", "t": "fast" },
+        { "s": "he's in!", "t": "burst" },
+        { "s": "I need to sit down.", "t": "fall" }
+      ]
     }
   ],
   "block": [
@@ -819,6 +1374,18 @@
     {
       "text": "Shuts the door.",
       "beats": [{ "s": "Shuts the door.", "t": "low" }]
+    },
+    {
+      "text": "Straight bat, soft hands.",
+      "beats": [{ "s": "Straight bat, soft hands.", "t": "fall" }]
+    },
+    {
+      "text": "Dead at his feet.",
+      "beats": [{ "s": "Dead at his feet.", "t": "calm" }]
+    },
+    {
+      "text": "All yours, bowler.",
+      "beats": [{ "s": "All yours, bowler.", "t": "calm" }]
     }
   ],
   "dot": [
@@ -851,6 +1418,20 @@
         { "s": "Sharp in the field!", "t": "fast" },
         { "s": "Nothing doing.", "t": "fall" }
       ]
+    },
+    {
+      "text": "Nothing there. Nothing at all.",
+      "beats": [
+        { "s": "Nothing there.", "t": "calm" },
+        { "s": "Nothing at all.", "t": "low" }
+      ]
+    },
+    {
+      "text": "Run? Don't you dare.",
+      "beats": [
+        { "s": "Run?", "t": "rise" },
+        { "s": "Don't you dare.", "t": "fast" }
+      ]
     }
   ],
   "beaten": [
@@ -882,6 +1463,21 @@
         { "s": "Oh, so close!", "t": "hold" },
         { "s": "You couldn't slide a sheet of paper in there.", "t": "low" }
       ]
+    },
+    {
+      "text": "How is that not out? Somebody explain it to me.",
+      "beats": [
+        { "s": "How is that not out?", "t": "hold" },
+        { "s": "Somebody explain it to me.", "t": "low" }
+      ]
+    },
+    {
+      "text": "Bat here... ball there... strangers, those two.",
+      "beats": [
+        { "s": "Bat here...", "t": "rise" },
+        { "s": "ball there...", "t": "low" },
+        { "s": "strangers, those two.", "t": "fall" }
+      ]
     }
   ],
   "edge": [
@@ -893,6 +1489,15 @@
     {
       "text": "Off the edge...",
       "beats": [{ "s": "Off the edge...", "t": "fast" }]
+    },
+    { "text": "Thin edge...", "beats": [{ "s": "Thin edge...", "t": "low" }] },
+    {
+      "text": "Nibbles at it...",
+      "beats": [{ "s": "Nibbles at it...", "t": "fast" }]
+    },
+    {
+      "text": "Found the edge...",
+      "beats": [{ "s": "Found the edge...", "t": "burst" }]
     }
   ],
   "bowled": [
@@ -933,6 +1538,22 @@
         { "s": "Bowled! Out!", "t": "burst" },
         { "s": "What a mess.", "t": "fall" }
       ]
+    },
+    {
+      "text": "Listen... Bowled him! Every bowler dreams of that sound.",
+      "beats": [
+        { "s": "Listen...", "t": "low" },
+        { "s": "Bowled him!", "t": "burst" },
+        { "s": "Every bowler dreams of that sound.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Knock, knock... who's there? Bowled him!",
+      "beats": [
+        { "s": "Knock, knock...", "t": "low" },
+        { "s": "who's there?", "t": "rise" },
+        { "s": "Bowled him!", "t": "burst" }
+      ]
     }
   ],
   "lbw": [
@@ -959,6 +1580,30 @@
         { "s": "Come on, umpire...", "t": "low" },
         { "s": "Given! Leg before!", "t": "burst" }
       ]
+    },
+    {
+      "text": "Is that dead in front? It is! Out! Leg before, no complaints.",
+      "beats": [
+        { "s": "Is that dead in front?", "t": "rise" },
+        { "s": "It is! Out!", "t": "burst" },
+        { "s": "Leg before, no complaints.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "They're all shouting! Slow, slow finger... Out! Leg before!",
+      "beats": [
+        { "s": "They're all shouting!", "t": "fast" },
+        { "s": "Slow, slow finger...", "t": "low" },
+        { "s": "Out! Leg before!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "That looked plumb... Given! His pads are in trouble tonight.",
+      "beats": [
+        { "s": "That looked plumb...", "t": "hold" },
+        { "s": "Given!", "t": "burst" },
+        { "s": "His pads are in trouble tonight.", "t": "fall" }
+      ]
     }
   ],
   "saved": [
@@ -968,6 +1613,21 @@
         { "s": "Hold on, hold on!", "t": "fast" },
         { "s": "Free hit! He can't be out!", "t": "burst" },
         { "s": "What an escape.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Out! No! Free hit! He gets to stay!",
+      "beats": [
+        { "s": "Out!", "t": "burst" },
+        { "s": "No! Free hit!", "t": "hold" },
+        { "s": "He gets to stay!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Don't walk, don't walk! It's a free hit. Not out!",
+      "beats": [
+        { "s": "Don't walk, don't walk!", "t": "rise" },
+        { "s": "It's a free hit. Not out!", "t": "fall" }
       ]
     }
   ],
@@ -979,6 +1639,22 @@
         { "s": "Big step, big mistake...", "t": "low" },
         { "s": "Free hit!", "t": "burst" }
       ]
+    },
+    {
+      "text": "Check the foot... over the line! No-ball! Free hit coming.",
+      "beats": [
+        { "s": "Check the foot...", "t": "rise" },
+        { "s": "over the line! No-ball!", "t": "burst" },
+        { "s": "Free hit coming.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Free hit! The bowler's gone too far! That's a no-ball.",
+      "beats": [
+        { "s": "Free hit!", "t": "burst" },
+        { "s": "The bowler's gone too far!", "t": "fast" },
+        { "s": "That's a no-ball.", "t": "fall" }
+      ]
     }
   ],
   "wide": [
@@ -987,6 +1663,21 @@
       "beats": [
         { "s": "Wide!", "t": "hold" },
         { "s": "Arms out, and one for nothing.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Where's that going? Wide! Thank you very much.",
+      "beats": [
+        { "s": "Where's that going?", "t": "rise" },
+        { "s": "Wide! Thank you very much.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Too far away. Wide ball. Nobody's reaching that.",
+      "beats": [
+        { "s": "Too far away.", "t": "calm" },
+        { "s": "Wide ball.", "t": "fall" },
+        { "s": "Nobody's reaching that.", "t": "low" }
       ]
     }
   ],
@@ -1024,6 +1715,21 @@
         { "s": "Again, please!", "t": "hold" },
         { "s": "Do that again!", "t": "fast" }
       ]
+    },
+    {
+      "text": "I'm calm. I'm perfectly calm. I am not calm!",
+      "beats": [
+        { "s": "I'm calm.", "t": "calm" },
+        { "s": "I'm perfectly calm.", "t": "low" },
+        { "s": "I am not calm!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Can we keep him? Please, can we keep him?",
+      "beats": [
+        { "s": "Can we keep him?", "t": "rise" },
+        { "s": "Please, can we keep him?", "t": "fast" }
+      ]
     }
   ],
   "four+": [
@@ -1054,6 +1760,17 @@
         { "s": "That ball was in a hurry!", "t": "fast" },
         { "s": "Late for class, I think.", "t": "fall" }
       ]
+    },
+    {
+      "text": "Lovely. I'd pay to see that again.",
+      "beats": [
+        { "s": "Lovely.", "t": "fall" },
+        { "s": "I'd pay to see that again.", "t": "low" }
+      ]
+    },
+    {
+      "text": "Did the grass even feel that?",
+      "beats": [{ "s": "Did the grass even feel that?", "t": "rise" }]
     }
   ],
   "wicket+": [
@@ -1084,6 +1801,28 @@
         { "s": "Oh, that hurts.", "t": "hold" },
         { "s": "That really hurts.", "t": "fall" }
       ]
+    },
+    {
+      "text": "High fives for everybody! Even me.",
+      "beats": [
+        { "s": "High fives for everybody!", "t": "fast" },
+        { "s": "Even me.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "One ball. That's all it takes. One ball!",
+      "beats": [
+        { "s": "One ball.", "t": "low" },
+        { "s": "That's all it takes.", "t": "rise" },
+        { "s": "One ball!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Poor fellow. He'll be up all night thinking about that.",
+      "beats": [
+        { "s": "Poor fellow.", "t": "fall" },
+        { "s": "He'll be up all night thinking about that.", "t": "low" }
+      ]
     }
   ],
   "dot+": [
@@ -1107,6 +1846,21 @@
         { "s": "Getting tense, isn't it?", "t": "rise" },
         { "s": "I like it.", "t": "low" }
       ]
+    },
+    {
+      "text": "You could hear a pen drop.",
+      "beats": [{ "s": "You could hear a pen drop.", "t": "low" }]
+    },
+    {
+      "text": "The bowler likes that. Oh, he likes that a lot.",
+      "beats": [
+        { "s": "The bowler likes that.", "t": "calm" },
+        { "s": "Oh, he likes that a lot.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Somebody's got to blink first.",
+      "beats": [{ "s": "Somebody's got to blink first.", "t": "rise" }]
     }
   ],
   "intro+": [
@@ -1115,6 +1869,20 @@
       "beats": [
         { "s": "Lights on, crowd in.", "t": "calm" },
         { "s": "I've been waiting all day for this!", "t": "rise" }
+      ]
+    },
+    {
+      "text": "My hands are shaking! And I'm only talking.",
+      "beats": [
+        { "s": "My hands are shaking!", "t": "fast" },
+        { "s": "And I'm only talking.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Don't tell anyone... but I've got a feeling about tonight.",
+      "beats": [
+        { "s": "Don't tell anyone...", "t": "low" },
+        { "s": "but I've got a feeling about tonight.", "t": "hold" }
       ]
     }
   ],
@@ -1125,6 +1893,20 @@
         { "s": "Well, I've no voice left.", "t": "low" },
         { "s": "Good night from FAST.", "t": "calm" },
         { "s": "Good night, everybody.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Same time tomorrow? I'll save you a seat.",
+      "beats": [
+        { "s": "Same time tomorrow?", "t": "fall" },
+        { "s": "I'll save you a seat.", "t": "low" }
+      ]
+    },
+    {
+      "text": "Go home, sleep well. I certainly won't.",
+      "beats": [
+        { "s": "Go home, sleep well.", "t": "calm" },
+        { "s": "I certainly won't.", "t": "low" }
       ]
     }
   ],
@@ -1149,6 +1931,20 @@
         { "s": "End of the over.", "t": "calm" },
         { "s": "Quick change, quick word, off we go.", "t": "fast" }
       ]
+    },
+    {
+      "text": "Over. Swap ends, everybody.",
+      "beats": [
+        { "s": "Over.", "t": "fall" },
+        { "s": "Swap ends, everybody.", "t": "calm" }
+      ]
+    },
+    {
+      "text": "Shake out the legs, gentlemen. That's another over done.",
+      "beats": [
+        { "s": "Shake out the legs, gentlemen.", "t": "fast" },
+        { "s": "That's another over done.", "t": "fall" }
+      ]
     }
   ],
   "lastover": [
@@ -1167,6 +1963,20 @@
         { "s": "Just six balls.", "t": "low" },
         { "s": "Nobody sit down!", "t": "burst" }
       ]
+    },
+    {
+      "text": "Six more chances... then it's all over.",
+      "beats": [
+        { "s": "Six more chances...", "t": "rise" },
+        { "s": "then it's all over.", "t": "low" }
+      ]
+    },
+    {
+      "text": "Final over! If you're sitting, stand up!",
+      "beats": [
+        { "s": "Final over!", "t": "burst" },
+        { "s": "If you're sitting, stand up!", "t": "fast" }
+      ]
     }
   ],
   "lastball": [
@@ -1184,6 +1994,20 @@
         { "s": "Last ball...", "t": "hold" },
         { "s": "I can't look! I'm looking!", "t": "fast" }
       ]
+    },
+    {
+      "text": "Everything... everything on this one...",
+      "beats": [
+        { "s": "Everything...", "t": "rise" },
+        { "s": "everything on this one...", "t": "low" }
+      ]
+    },
+    {
+      "text": "Fingers crossed, toes crossed! Final ball...",
+      "beats": [
+        { "s": "Fingers crossed, toes crossed!", "t": "fast" },
+        { "s": "Final ball...", "t": "low" }
+      ]
     }
   ],
   "near": [
@@ -1199,6 +2023,18 @@
       "beats": [
         { "s": "Nearly there, nearly there!", "t": "fast" },
         { "s": "Don't rush it...", "t": "low" }
+      ]
+    },
+    {
+      "text": "They can smell it now...",
+      "beats": [{ "s": "They can smell it now...", "t": "rise" }]
+    },
+    {
+      "text": "Nobody panic. Nobody panic! Almost home.",
+      "beats": [
+        { "s": "Nobody panic.", "t": "calm" },
+        { "s": "Nobody panic!", "t": "fast" },
+        { "s": "Almost home.", "t": "low" }
       ]
     }
   ],
@@ -1216,6 +2052,20 @@
         { "s": "Time's running out...", "t": "low" },
         { "s": "Somebody swing!", "t": "burst" }
       ]
+    },
+    {
+      "text": "That's a steep hill to climb... better start running!",
+      "beats": [
+        { "s": "That's a steep hill to climb...", "t": "hold" },
+        { "s": "better start running!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "The sums are ugly. Hit something!",
+      "beats": [
+        { "s": "The sums are ugly.", "t": "low" },
+        { "s": "Hit something!", "t": "burst" }
+      ]
     }
   ],
   "easy": [
@@ -1224,6 +2074,20 @@
       "beats": [
         { "s": "No hurry at all.", "t": "calm" },
         { "s": "They could walk home from here.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Feet up, everyone. This one's under control.",
+      "beats": [
+        { "s": "Feet up, everyone.", "t": "fall" },
+        { "s": "This one's under control.", "t": "calm" }
+      ]
+    },
+    {
+      "text": "Plenty of balls, hardly any runs. Lovely evening.",
+      "beats": [
+        { "s": "Plenty of balls, hardly any runs.", "t": "calm" },
+        { "s": "Lovely evening.", "t": "low" }
       ]
     }
   ],
@@ -1241,6 +2105,21 @@
         { "s": "Blink and it's gone!", "t": "fast" },
         { "s": "Serious pace!", "t": "hold" }
       ]
+    },
+    {
+      "text": "Rapid! The bat was still saying hello!",
+      "beats": [
+        { "s": "Rapid!", "t": "burst" },
+        { "s": "The bat was still saying hello!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "Heard it... never saw it. That's pace.",
+      "beats": [
+        { "s": "Heard it...", "t": "rise" },
+        { "s": "never saw it.", "t": "low" },
+        { "s": "That's pace.", "t": "fall" }
+      ]
     }
   ],
   "swing": [
@@ -1250,6 +2129,21 @@
         { "s": "Bending...", "t": "rise" },
         { "s": "bending...", "t": "hold" },
         { "s": "oh, that's nasty swing.", "t": "low" }
+      ]
+    },
+    {
+      "text": "Starts straight... and wanders off! Big swing.",
+      "beats": [
+        { "s": "Starts straight...", "t": "rise" },
+        { "s": "and wanders off!", "t": "hold" },
+        { "s": "Big swing.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "That ball changed its mind! Swing, and plenty of it.",
+      "beats": [
+        { "s": "That ball changed its mind!", "t": "hold" },
+        { "s": "Swing, and plenty of it.", "t": "low" }
       ]
     }
   ],
@@ -1261,6 +2155,21 @@
         { "s": "turns in...", "t": "rise" },
         { "s": "lovely off spin.", "t": "fall" }
       ]
+    },
+    {
+      "text": "Slow, loopy... bites... and turns in at him.",
+      "beats": [
+        { "s": "Slow, loopy...", "t": "low" },
+        { "s": "bites...", "t": "rise" },
+        { "s": "and turns in at him.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Off spin. Look at it turn!",
+      "beats": [
+        { "s": "Off spin.", "t": "calm" },
+        { "s": "Look at it turn!", "t": "hold" }
+      ]
     }
   ],
   "legspin": [
@@ -1270,6 +2179,22 @@
         { "s": "Floats up...", "t": "low" },
         { "s": "and rips away!", "t": "fast" },
         { "s": "That's leg spin for you.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Out of the wrist... fizz! Leg spin, and lots of it.",
+      "beats": [
+        { "s": "Out of the wrist...", "t": "low" },
+        { "s": "fizz!", "t": "hold" },
+        { "s": "Leg spin, and lots of it.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Drifts in... spins out! Good luck reading that leg spin.",
+      "beats": [
+        { "s": "Drifts in...", "t": "rise" },
+        { "s": "spins out!", "t": "fast" },
+        { "s": "Good luck reading that leg spin.", "t": "fall" }
       ]
     }
   ],
@@ -1288,6 +2213,21 @@
         { "s": "fuller...", "t": "rise" },
         { "s": "Yorker! Mind your feet!", "t": "burst" }
       ]
+    },
+    {
+      "text": "Right in the blockhole... Yorker! Dig that out, if you can.",
+      "beats": [
+        { "s": "Right in the blockhole...", "t": "low" },
+        { "s": "Yorker!", "t": "burst" },
+        { "s": "Dig that out, if you can.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Toes! Toes! Yorker!",
+      "beats": [
+        { "s": "Toes! Toes!", "t": "fast" },
+        { "s": "Yorker!", "t": "burst" }
+      ]
     }
   ],
   "bouncer": [
@@ -1305,6 +2245,20 @@
         { "s": "and at his head!", "t": "burst" },
         { "s": "Good evening to you, too.", "t": "low" }
       ]
+    },
+    {
+      "text": "Bouncer! That's not very friendly.",
+      "beats": [
+        { "s": "Bouncer!", "t": "burst" },
+        { "s": "That's not very friendly.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Up, up, past his nose... he felt the breeze.",
+      "beats": [
+        { "s": "Up, up, past his nose...", "t": "rise" },
+        { "s": "he felt the breeze.", "t": "low" }
+      ]
     }
   ],
   "slower": [
@@ -1315,6 +2269,21 @@
         { "s": "and no pace...", "t": "low" },
         { "s": "Oh, you clever man.", "t": "fall" }
       ]
+    },
+    {
+      "text": "That one took the stairs. Slower ball.",
+      "beats": [
+        { "s": "That one took the stairs.", "t": "low" },
+        { "s": "Slower ball.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Wait for it... wait for it... slower ball!",
+      "beats": [
+        { "s": "Wait for it...", "t": "rise" },
+        { "s": "wait for it...", "t": "low" },
+        { "s": "slower ball!", "t": "fall" }
+      ]
     }
   ],
   "googly": [
@@ -1324,6 +2293,22 @@
         { "s": "Leg spin?", "t": "rise" },
         { "s": "No! Googly!", "t": "burst" },
         { "s": "Other way, my friend.", "t": "low" }
+      ]
+    },
+    {
+      "text": "Wrong one! It's the googly! Did he spot it?",
+      "beats": [
+        { "s": "Wrong one!", "t": "fast" },
+        { "s": "It's the googly!", "t": "burst" },
+        { "s": "Did he spot it?", "t": "low" }
+      ]
+    },
+    {
+      "text": "Same wrist... different story. Googly!",
+      "beats": [
+        { "s": "Same wrist...", "t": "low" },
+        { "s": "different story.", "t": "rise" },
+        { "s": "Googly!", "t": "burst" }
       ]
     }
   ],
@@ -1343,6 +2328,21 @@
         { "s": "That's FAST Lahore, under the lights...", "t": "rise" },
         { "s": "and we've got cricket!", "t": "burst" }
       ]
+    },
+    {
+      "text": "Evening, all. Books closed, phones away... it's time for cricket!",
+      "beats": [
+        { "s": "Evening, all.", "t": "calm" },
+        { "s": "Books closed, phones away...", "t": "low" },
+        { "s": "it's time for cricket!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Find a seat, find a friend! It's cricket night at FAST!",
+      "beats": [
+        { "s": "Find a seat, find a friend!", "t": "fast" },
+        { "s": "It's cricket night at FAST!", "t": "burst" }
+      ]
     }
   ],
   "toss": [
@@ -1352,6 +2352,20 @@
         { "s": "Captains in the middle.", "t": "calm" },
         { "s": "Up goes the coin...", "t": "rise" },
         { "s": "spinning, spinning...", "t": "low" }
+      ]
+    },
+    {
+      "text": "Heads? Tails? Somebody's about to look clever.",
+      "beats": [
+        { "s": "Heads? Tails?", "t": "rise" },
+        { "s": "Somebody's about to look clever.", "t": "low" }
+      ]
+    },
+    {
+      "text": "Shiny coin, two captains. Up it goes...",
+      "beats": [
+        { "s": "Shiny coin, two captains.", "t": "calm" },
+        { "s": "Up it goes...", "t": "rise" }
       ]
     }
   ],
@@ -1370,6 +2384,21 @@
         { "s": "Here we go, then...", "t": "low" },
         { "s": "the very first ball...", "t": "rise" }
       ]
+    },
+    {
+      "text": "Pads on, nerves on... Play!",
+      "beats": [
+        { "s": "Pads on, nerves on...", "t": "rise" },
+        { "s": "Play!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "No more talking! Well, except me. Game on!",
+      "beats": [
+        { "s": "No more talking!", "t": "fast" },
+        { "s": "Well, except me.", "t": "low" },
+        { "s": "Game on!", "t": "burst" }
+      ]
     }
   ],
   "break": [
@@ -1379,6 +2408,21 @@
         { "s": "That's the innings.", "t": "calm" },
         { "s": "There's the target.", "t": "low" },
         { "s": "Now, can they chase it?", "t": "rise" }
+      ]
+    },
+    {
+      "text": "Halfway. Stretch your legs, clear your throat! There's a chase coming.",
+      "beats": [
+        { "s": "Halfway.", "t": "fall" },
+        { "s": "Stretch your legs, clear your throat!", "t": "fast" },
+        { "s": "There's a chase coming.", "t": "calm" }
+      ]
+    },
+    {
+      "text": "One half written. Who finishes the story?",
+      "beats": [
+        { "s": "One half written.", "t": "calm" },
+        { "s": "Who finishes the story?", "t": "rise" }
       ]
     }
   ],
@@ -1406,6 +2450,13 @@
         { "s": "Every one of them, winners!", "t": "fast" },
         { "s": "What a night at FAST.", "t": "fall" }
       ]
+    },
+    {
+      "text": "Victory! Nobody's doing homework tonight!",
+      "beats": [
+        { "s": "Victory!", "t": "burst" },
+        { "s": "Nobody's doing homework tonight!", "t": "fast" }
+      ]
     }
   ],
   "lost": [
@@ -1423,6 +2474,20 @@
         { "s": "Oh, that's hard to take.", "t": "low" },
         { "s": "Heads up, lads. You gave us a match.", "t": "fall" }
       ]
+    },
+    {
+      "text": "No shame in that. Chin up, and come back tomorrow.",
+      "beats": [
+        { "s": "No shame in that.", "t": "calm" },
+        { "s": "Chin up, and come back tomorrow.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Quiet now. Sometimes the game just says no.",
+      "beats": [
+        { "s": "Quiet now.", "t": "low" },
+        { "s": "Sometimes the game just says no.", "t": "fall" }
+      ]
     }
   ],
   "tie": [
@@ -1434,6 +2499,21 @@
         { "s": "it's a tie!", "t": "burst" },
         { "s": "Nobody's won! Everybody's won!", "t": "fast" }
       ]
+    },
+    {
+      "text": "Level! Dead level! Shake hands, gentlemen. It's a tie.",
+      "beats": [
+        { "s": "Level! Dead level!", "t": "hold" },
+        { "s": "Shake hands, gentlemen. It's a tie.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Who won? Nobody! It's a tie! Do it all again!",
+      "beats": [
+        { "s": "Who won?", "t": "rise" },
+        { "s": "Nobody! It's a tie!", "t": "burst" },
+        { "s": "Do it all again!", "t": "fast" }
+      ]
     }
   ],
   "by-Danial": [
@@ -1442,6 +2522,13 @@
       "beats": [
         { "s": "Danial has the ball.", "t": "low" },
         { "s": "This will be quick...", "t": "rise" }
+      ]
+    },
+    {
+      "text": "Hold on to your bat. It's Danial.",
+      "beats": [
+        { "s": "Hold on to your bat.", "t": "fast" },
+        { "s": "It's Danial.", "t": "fall" }
       ]
     }
   ],
@@ -1452,6 +2539,13 @@
         { "s": "Rafay now.", "t": "calm" },
         { "s": "Off spin... and he gives you nothing.", "t": "low" }
       ]
+    },
+    {
+      "text": "Slow and sneaky... that's Rafay, with his off spin.",
+      "beats": [
+        { "s": "Slow and sneaky...", "t": "low" },
+        { "s": "that's Rafay, with his off spin.", "t": "fall" }
+      ]
     }
   ],
   "by-Shayan": [
@@ -1460,6 +2554,13 @@
       "beats": [
         { "s": "Here's Shayan.", "t": "low" },
         { "s": "Watch it swing...", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Shayan to bowl. That ball never goes straight.",
+      "beats": [
+        { "s": "Shayan to bowl.", "t": "calm" },
+        { "s": "That ball never goes straight.", "t": "low" }
       ]
     }
   ],
@@ -1470,6 +2571,13 @@
         { "s": "Moiz!", "t": "rise" },
         { "s": "Leg spin, googly, and a very straight face.", "t": "low" }
       ]
+    },
+    {
+      "text": "Which one is it, Moiz? Leg spin, or googly?",
+      "beats": [
+        { "s": "Which one is it, Moiz?", "t": "rise" },
+        { "s": "Leg spin, or googly?", "t": "low" }
+      ]
     }
   ],
   "in-Taimoor": [
@@ -1479,6 +2587,13 @@
         { "s": "Taimoor's in.", "t": "calm" },
         { "s": "Oh, he loves a drive.", "t": "hold" }
       ]
+    },
+    {
+      "text": "Make way for Taimoor. He'd drive a bus, if you let him.",
+      "beats": [
+        { "s": "Make way for Taimoor.", "t": "calm" },
+        { "s": "He'd drive a bus, if you let him.", "t": "fall" }
+      ]
     }
   ],
   "in-Sarim": [
@@ -1487,6 +2602,13 @@
       "beats": [
         { "s": "Sarim!", "t": "burst" },
         { "s": "Don't blink, he's run two already!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "Stretch those hamstrings, fielders. It's Sarim!",
+      "beats": [
+        { "s": "Stretch those hamstrings, fielders.", "t": "fast" },
+        { "s": "It's Sarim!", "t": "burst" }
       ]
     }
   ],
@@ -1498,6 +2620,13 @@
         { "s": "it's Zohaib.", "t": "rise" },
         { "s": "Everybody back!", "t": "burst" }
       ]
+    },
+    {
+      "text": "Hide the windows! Zohaib's got a bat.",
+      "beats": [
+        { "s": "Hide the windows!", "t": "fast" },
+        { "s": "Zohaib's got a bat.", "t": "low" }
+      ]
     }
   ],
   "in-Haris": [
@@ -1506,6 +2635,13 @@
       "beats": [
         { "s": "Haris next.", "t": "calm" },
         { "s": "Give him room, and he'll cut it to bits.", "t": "low" }
+      ]
+    },
+    {
+      "text": "Keep it tight, bowler. Haris loves to cut.",
+      "beats": [
+        { "s": "Keep it tight, bowler.", "t": "low" },
+        { "s": "Haris loves to cut.", "t": "fall" }
       ]
     }
   ],
@@ -1516,6 +2652,13 @@
         { "s": "Here comes Fahad.", "t": "rise" },
         { "s": "Long, straight, and over your head.", "t": "hold" }
       ]
+    },
+    {
+      "text": "Fahad's walking in. Bowlers, learn to duck.",
+      "beats": [
+        { "s": "Fahad's walking in.", "t": "calm" },
+        { "s": "Bowlers, learn to duck.", "t": "low" }
+      ]
     }
   ],
   "in-Ahsan": [
@@ -1524,6 +2667,13 @@
       "beats": [
         { "s": "Ahsan. The last man.", "t": "low" },
         { "s": "It's all on him now...", "t": "rise" }
+      ]
+    },
+    {
+      "text": "Nobody left after this one. Come on, Ahsan.",
+      "beats": [
+        { "s": "Nobody left after this one.", "t": "low" },
+        { "s": "Come on, Ahsan.", "t": "rise" }
       ]
     }
   ]

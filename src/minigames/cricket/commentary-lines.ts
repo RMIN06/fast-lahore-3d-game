@@ -1,4 +1,5 @@
 import words from './commentary-words.json';
+import type { Tongue } from '../sports/commentary';
 
 export { canSay, MOST_BALLS, MOST_RUNS, needText } from './commentary-need';
 
@@ -12,8 +13,8 @@ export { canSay, MOST_BALLS, MOST_RUNS, needText } from './commentary-need';
 // A line about a ball on its way ends open: the voice stays up, and what comes
 // of it follows in the same breath.
 
-export type Tongue = 'en' | 'ur';
-export const NAMES: Record<Tongue, string> = { en: 'Edward', ur: 'Zubair' };
+export { NAMES } from '../sports/commentary';
+export type { Tongue } from '../sports/commentary';
 
 /**
  * When something is said. A slot that ends in `+` is the answer of the second

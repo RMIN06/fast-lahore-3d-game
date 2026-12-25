@@ -20,7 +20,9 @@ import type {
 } from '../types';
 import { playSound } from '../../systems/audio-events';
 import { readKept, writeKept } from '../../systems/keep';
-import { CommentaryVoice } from '../../world/commentary-voice';
+import { CommentaryVoice, stylesOf } from '../../world/commentary-voice';
+import { STYLES } from '../sports/commentary';
+import type { Style } from '../sports/commentary';
 import {
   CHOICES,
   Commentary,
@@ -247,6 +249,17 @@ const VOICE_KEY = 'cricket-commentary';
 const savedVoice = () =>
   readKept<Choice>(VOICE_KEY, z.enum(['both', 'en', 'ur', 'off']), 'both');
 
+const STYLE_KEY = 'commentary-style';
+const MANNERS = stylesOf('cricket');
+const savedStyle = (): Style => {
+  const kept = readKept<Style>(
+    STYLE_KEY,
+    z.enum(['standard', 'funky']),
+    'funky',
+  );
+  return MANNERS.includes(kept) ? kept : (MANNERS[0] ?? 'funky');
+};
+
 const SETUP_KEY = 'cricket-setup';
 const upTo = (n: number) => z.number().int().min(0).max(n);
 const setupSchema = z.object({
@@ -263,8 +276,13 @@ export class Cricket implements Session {
   readonly stage: Stage;
   readonly ground: Ground;
   private readonly screen: Screen;
-  private readonly voice = new CommentaryVoice();
-  private readonly talk = new Commentary(savedVoice(), this.voice);
+  private readonly voice = new CommentaryVoice('cricket', savedStyle());
+  private readonly talk = new Commentary(
+    savedVoice(),
+    this.voice,
+    undefined,
+    true,
+  );
   private readonly live = new LiveCall(this.talk);
 
   phase: Phase = 'menu';
@@ -627,6 +645,16 @@ export class Cricket implements Session {
           options: ['Both', 'English', 'Urdu', 'Off'],
           at: choices.indexOf(this.talk.choice),
         },
+        ...(MANNERS.length > 1
+          ? [
+              {
+                id: 'style',
+                label: 'Voices',
+                options: MANNERS.map((m) => STYLES[m]),
+                at: MANNERS.indexOf(this.voice.style),
+              },
+            ]
+          : []),
       ],
       go:
         mode === 'match'
@@ -647,6 +675,7 @@ export class Cricket implements Session {
     const [row, to] = id.split(':');
     const i = Number(to);
     if (row === 'voice') return this.voices(i);
+    if (row === 'style') return this.manner(i);
     if (row !== 'level' && row !== 'overs' && row !== 'goal') return;
     this.chosen = { ...this.chosen, [row]: i };
     writeKept(SETUP_KEY, this.chosen);
@@ -678,6 +707,14 @@ export class Cricket implements Session {
     const next = all[i % all.length]!;
     this.talk.choose(next);
     writeKept(VOICE_KEY, next);
+    this.fetchVoices();
+  }
+  private manner(i: number) {
+    const next = MANNERS[i % MANNERS.length];
+    if (!next) return;
+    this.talk.silence();
+    this.voice.style = next;
+    writeKept(STYLE_KEY, next);
     this.fetchVoices();
   }
   private fetchVoices() {
@@ -835,6 +872,17 @@ export class Cricket implements Session {
           this.pauseMenu();
         },
       ],
+      ...(MANNERS.length > 1
+        ? [
+            [
+              `Voices: ${STYLES[this.voice.style]}`,
+              () => {
+                this.manner(MANNERS.indexOf(this.voice.style) + 1);
+                this.pauseMenu();
+              },
+            ] as [string, () => void],
+          ]
+        : []),
       ['Leave match', () => (this.left = true)],
     ];
     this.paused = {
