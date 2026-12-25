@@ -446,6 +446,10 @@ export class Athlete {
     this.stance = stance;
   }
 
+  /** Has something in the right hand. */
+  get holds(): boolean {
+    return this.held.some((o) => o.visible);
+  }
   /** Something in the right hand: tip along +Y, front face +Z. */
   holdThing(o: Object3D) {
     this.held.push(o);

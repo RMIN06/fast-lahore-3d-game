@@ -14,7 +14,7 @@ const venue = { id: 'x', label: 'x', y: 0, center: [0, 0] } as unknown as Venue;
 const player =
   (smart: number, level = 1): Brain<Cricket> =>
   (r, g) => {
-    if (g.phase === 'menu') {
+    if (g.phase === 'menu' || g.phase === 'toss') {
       const text = g.hud().question?.text;
       r.once('ask', text, () =>
         r.press(
@@ -135,6 +135,9 @@ describe('a cricket match from the first question to the last ball', () => {
     ['Digit1', 'Digit1', 'Digit4'].forEach((key, i) =>
       go(0.3, (r) => r.once(`ask${i}`, 1, () => r.press(r.now + 0.1, key))),
     );
+    // The teams walk in first, then the match is there.
+    expect(game.phase).toBe('walk');
+    go(7);
     expect(game.match).toBeDefined();
     const goal = target(game.match!);
     expect(goal).toBe(24);

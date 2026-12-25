@@ -63,6 +63,8 @@ function GameHud() {
     );
   if (active && hud?.question?.menu)
     return <GameMenu title={hud.question.menu} hud={hud} />;
+  // Nothing to say: a film before the game.
+  if (active && hud && !hud.score && !hud.status && !hud.help) return null;
   if (active)
     return (
       <section

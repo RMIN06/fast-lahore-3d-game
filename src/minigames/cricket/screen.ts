@@ -120,9 +120,14 @@ export class Screen {
     this.kind('big', 'cricket-big', tone === 'plain' ? '' : `is-${tone}`);
   }
   /** Exact state for tests: seconds until the ball is at the bat. */
-  due(seconds: number | undefined) {
+  due(seconds: number | undefined, way = '', fit = '') {
     const value = seconds === undefined ? '' : seconds.toFixed(3);
     if (this.root && this.is('due', value)) this.root.dataset.due = value;
+    // For tests: the right side for this ball, and how the arrow suits it.
+    const dataset = this.root?.dataset;
+    if (!dataset) return;
+    if (dataset.way !== way) dataset.way = way;
+    if (dataset.fit !== fit) dataset.fit = fit;
   }
   /** What the partner calls. */
   call(text: string, sort: '' | 'yes' | 'no' = '') {
