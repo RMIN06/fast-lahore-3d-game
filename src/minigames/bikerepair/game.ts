@@ -37,7 +37,12 @@ type View =
 
 /** In the frame of the bike: x forward, z to its right; one looks from its left. */
 const VIEWS: Record<View, { at: P3; look: P3; fov: number; wide: number }> = {
-  whole: { at: [0.02, 1.18, -2.75], look: [-0.06, 0.745, 0], fov: 43.4, wide: 0.6 },
+  whole: {
+    at: [0.02, 1.18, -2.75],
+    look: [-0.06, 0.745, 0],
+    fov: 43.4,
+    wide: 0.6,
+  },
   dash: {
     at: [-0.16, 1.4, -0.2],
     look: [0.33, 0.94, 0.06],
@@ -390,7 +395,7 @@ export class RepairSession implements Session {
 
   private next(): Job {
     return this.mode === 'mystery'
-      ? mystery(this.ctx.random)
+      ? mystery(this.ctx.luck?.(`bike ${this.round}`) ?? this.ctx.random)
       : JOBS[this.round % JOBS.length]!;
   }
   private begin(job: Job) {
