@@ -135,6 +135,11 @@ test('friends see each other walk, turn, sit and leave', async ({
   await openScene(a);
   await openScene(b);
 
+  // Both began at the same door, and do not stand in each other.
+  await expect
+    .poll(async () => apart((await own(a)).position, (await own(b)).position))
+    .toBeGreaterThan(0.7);
+
   // B sees A, with the name over the head.
   const start = await own(b);
   const ahead = (d: number): Vec3 => [

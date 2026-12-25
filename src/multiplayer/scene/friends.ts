@@ -3,9 +3,12 @@ import type { Camera, Object3D, Scene } from 'three';
 import type { MotionInput } from '../../realism/people-motion';
 import { OPEN_END } from '../../realism/people-prayer';
 import { npcCurtain, npcFeet } from '../../state/npc-store';
+import { physicsRef } from '../../state/minigame-store';
 import { usePlayerStore } from '../../state/player-store';
 import { useTaskStore } from '../../state/task-store';
+import { loadedCampus } from '../../world/campus';
 import { CharacterRig } from '../../world/character-mesh';
+import { placeRound } from '../games/aside';
 import { Bundler } from '../net/bundle';
 import { Track } from '../net/track';
 import type { TrackPoint } from '../net/track';
@@ -25,6 +28,11 @@ const FULL_DETAIL = 4;
 /** The sign floats this far over the head joint (m); without a body yet, at this height. */
 const OVER_HEAD = 0.36,
   NO_HEAD = 1.62;
+/** Friends walk through each other: nobody looks at a head from inside (m). */
+const IN_THE_EYE = 0.45;
+/** Whoever comes in on the spot of a friend is put beside them, in this time (ms). */
+const ARRIVING_MS = 3000,
+  ON_THE_SPOT = 0.8;
 
 interface Friend {
   peer: Peer;
@@ -53,6 +61,7 @@ export class Friends {
   private bundler = new Bundler();
   private readonly joined = performance.now();
   private nextSample = 0;
+  private arriving = true;
   private body: Object3D | undefined;
   private readonly stops: (() => void)[];
 
@@ -118,7 +127,14 @@ export class Friends {
         f.head += (joint.y - y - f.head) * Math.min(1, dt * 8);
       f.sign.sprite.position.set(x, y + f.head + OVER_HEAD, z);
       f.sign.place(camera.position.distanceTo(f.sign.sprite.position));
+      const eye = camera.position;
+      if (
+        Math.hypot(eye.x - x, eye.z - z) < IN_THE_EYE &&
+        Math.abs(eye.y - y - 1) < 1.2
+      )
+        group.visible = f.sign.sprite.visible = false;
     }
+    if (this.arriving) this.arrive(now);
     // Everybody has an own crowd: somebody of yours may sit where a friend sits down.
     // A game that keeps the crowd out of its place goes first.
     if (sits) npcCurtain.current ??= this.curtain;
@@ -143,6 +159,26 @@ export class Friends {
     while (this.list.length) this.drop(this.list.length - 1);
     this.openCurtain();
     this.group.removeFromParent();
+  }
+
+  /** Everybody begins at the same door: the newcomer steps out of the others. */
+  private arrive(now: number): void {
+    const { player } = physicsRef.current ?? {};
+    const there = this.list.filter((f) => f.known);
+    if (!this.peers.length || now - this.joined > ARRIVING_MS)
+      this.arriving = false;
+    if (!this.arriving || !player || !there.length) return;
+    this.arriving = false;
+    const feet = player.feet();
+    const free = (at: readonly number[], gap: number) =>
+      there.every(
+        (f) => Math.hypot(f.feet[0] - at[0]!, f.feet[2] - at[2]!) > gap,
+      );
+    if (free(feet, ON_THE_SPOT) || useTaskStore.getState().seated) return;
+    usePlayerStore.getState().requestTeleport({
+      position: placeRound(loadedCampus.campus, feet, 1, (at) => free(at, 1)),
+      yaw: player.yaw(),
+    });
   }
 
   /** Your own place, ten times a second. */
