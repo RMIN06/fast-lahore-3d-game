@@ -14,6 +14,8 @@ import type {
 } from '../../minigames/parkingpuzzle/game';
 import type { StreetSession } from '../../minigames/streetcricket/game';
 import type { MiniGameContext, Session } from '../../minigames/types';
+import type { StoryStart } from '../../stories/defs';
+import type { StorySession } from '../../stories/kit/stage';
 import { minigameData } from '../../state/minigame-store';
 import { usePlayerStore } from '../../state/player-store';
 import { useTaskStore } from '../../state/task-store';
@@ -106,6 +108,22 @@ const lesson = (id: MiniGameId, limit: number): EachGame => ({
   place: placeInRoom,
   unit: 'points',
   hides: true,
+  limit,
+});
+
+/**
+ * A story that all live through at the same time, from where the host stands.
+ * `limit` is twice the time of somebody who reads everything and walks.
+ */
+const story = (
+  load: () => Promise<{ start: StoryStart }>,
+  unit: string,
+  limit: number,
+): EachGame => ({
+  open: async (ctx, mode) => (await load()).start(ctx, mode),
+  place: placeAtHost,
+  points: (s) => (s as StorySession).stage.count(),
+  unit,
   limit,
 });
 
@@ -211,6 +229,36 @@ const GAMES: Partial<Record<MiniGameId, EachGame>> = {
     unit: 'rupees',
     hides: true,
   },
+  // At one table, one microphone, one chair in the exam: there nobody sees the others.
+  fypdemo: {
+    ...story(() => import('../../stories/fypdemo/story'), 'points', 480),
+    hides: true,
+  },
+  examweek: {
+    ...story(() => import('../../stories/examweek/story'), 'marks', 1200),
+    hides: true,
+  },
+  radio: {
+    ...story(() => import('../../stories/radio/story'), 'points', 360),
+    hides: true,
+  },
+  rumours: {
+    ...story(() => import('../../stories/rumours/story'), 'points', 600),
+    // One for everybody asked. Who finds the source gets much more, and most
+    // with the first name and few questions.
+    points: (s) => {
+      const { found, tries = 1, asked = 0 } = s.result()?.score ?? {};
+      if (!found) return (s as StorySession).stage.count();
+      return (tries === 1 ? 100 : 60) + 5 * left(8, asked);
+    },
+  },
+  // Nobody wins the last walk: five places for everybody who comes along.
+  farewell: story(() => import('../../stories/farewell/story'), 'places', 720),
+  societyweek: story(
+    () => import('../../stories/societyweek/story'),
+    'points',
+    660,
+  ),
   streetcricket: {
     open: async (ctx) => {
       const game = await import('../../minigames/streetcricket/game');

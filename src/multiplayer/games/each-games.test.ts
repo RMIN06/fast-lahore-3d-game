@@ -14,11 +14,15 @@ import { walkMap } from '../../state/npc-store';
 import { usePlayerStore } from '../../state/player-store';
 import { advanceWeather } from '../../state/weather-store';
 import { roomContext } from '../../minigames/classroom/testing';
+import { yawTo } from '../../minigames/kit';
 import { pointAlong, wayLength } from '../../minigames/world/routes';
 import { rng } from '../../systems/npc';
 import { loadedCampus } from '../../world/campus';
 import { createNpcSim } from '../../world/npc-world';
+import type { StorySession } from '../../stories/kit/stage';
 import { testContext } from '../../stories/kit/testing';
+import { readKept, writeKept } from '../../systems/keep';
+import { z } from 'zod';
 import type { SharedContext } from '../contract';
 import type { Match, Member } from '../protocol';
 import { hiddenFriends } from '../scene/hidden';
@@ -547,4 +551,163 @@ describe('in the bike yard and at the cafe', () => {
     expect(m.a.points).toBeGreaterThan(200);
     expect(table[2]).toBe('2. Friend: 0 rupees');
   });
+});
+
+describe('stories', () => {
+  const stage = (f: Friend) => inside<StorySession>(f).stage;
+  /** Goes where the story wants him and answers; notes every question. */
+  function player(answer: (options: string[]) => number) {
+    const asked: { text: string; options: string[] }[] = [];
+    let line = -1,
+      reply = 0;
+    const play = (f: Friend) => {
+      const s = stage(f);
+      const { talk, prompts } = s.hud();
+      if (talk) {
+        if (talk.id !== line) {
+          line = talk.id;
+          asked.push({ text: talk.text, options: [...talk.options].sort() });
+          reply = talk.options.length ? answer(talk.options) : 0;
+        }
+        return f.press(`Digit${reply + 1}`);
+      }
+      f.press(prompts.some(([k]) => k === '1') ? 'Digit1' : 'KeyE');
+      const to =
+        s.aim ?? s.cast.actors.find((a) => a.calls && !a.hidden)?.position;
+      if (!to || prompts.length) return;
+      const [x, y, z] = s.feet;
+      const d = Math.hypot(to[0] - x, to[2] - z);
+      const k = Math.min(1, 0.5 / Math.max(d, 0.01));
+      if (d > 0.6 || Math.abs(to[1] - y) > 0.5)
+        f.ctx.player.teleport([
+          x + (to[0] - x) * k,
+          d < 3 ? to[1] : y + (to[1] - y) * k,
+          z + (to[2] - z) * k,
+        ]);
+      f.ctx.player.setYaw(yawTo([x, y, z], to));
+    };
+    return { play, asked };
+  }
+  /** Both to the end: one takes the first answer, the other one the last. */
+  async function through(game: string, mode: string) {
+    const m = friends(game, mode);
+    await m.open();
+    const first = player(() => 0),
+      last = player((o) => o.length - 1);
+    const counts = new Set<number>();
+    const { seconds, table } = await m.end((f) => {
+      (f === m.a ? first : last).play(f);
+      if (f === m.a) counts.add(f.points);
+    });
+    // The points are told on the way, not only at the end.
+    expect(counts.size).toBeGreaterThan(2);
+    return { m, seconds, table, asked: [first.asked, last.asked] };
+  }
+  /** Questions of the exam and the judges: the same ones for both. */
+  const same = (
+    asked: { text: string; options: string[] }[][],
+    known: (text: string) => boolean,
+  ) => {
+    const [a, b] = asked.map((x) => x.filter((q) => known(q.text)));
+    expect(a!.length).toBeGreaterThan(0);
+    expect(b).toEqual(a);
+  };
+
+  test.each(['chai', 'bus', 'plant'])(
+    'fypdemo %s: the judges ask both the same',
+    async (mode) => {
+      const m = friends('fypdemo', mode);
+      await m.open();
+      const data = (await import('../../stories/fypdemo/data')).fypData();
+      const { questions } = data.projects.find((p) => p.id === mode)!;
+      const first = player(() => 0),
+        other = player((o) => Math.min(1, o.length - 1));
+      const { seconds } = await m.end((f) =>
+        (f === m.a ? first : other).play(f),
+      );
+      same([first.asked, other.asked], (text) =>
+        questions.some((q) => q.text === text),
+      );
+      expect(seconds).toBeLessThan(480);
+      expect(m.a.points + m.b.points).toBeGreaterThan(0);
+    },
+  );
+
+  test('examweek: a new week for all, and your own one is still there', async () => {
+    const page = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => page.get(k) ?? null,
+      setItem: (k: string, v: string) => void page.set(k, v),
+      removeItem: (k: string) => void page.delete(k),
+    });
+    try {
+      writeKept('examweek', 'my own week');
+      const { asked, seconds, table } = await through('examweek', 'new');
+      const data = (await import('../../stories/examweek/data')).examData();
+      const papers = data.subjects.flatMap((x) => x.questions);
+      same(asked, (text) => papers.some((q) => q.text === text));
+      expect(seconds).toBeLessThan(1200);
+      expect(table[1]).toMatch(/^1\. \w+: \d+ marks$/);
+      expect(readKept('examweek', z.string(), '')).toBe('my own week');
+      // Also when somebody goes away in the middle.
+      const m = friends('examweek', 'go');
+      await m.open();
+      expect(stage(m.a).count()).toBe(0);
+      writeKept('examweek', 'the week of the friends');
+      m.all.forEach((f) => f.session.dispose());
+      expect(readKept('examweek', z.string(), '')).toBe('my own week');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test.each(['today', 'old'])(
+    'rumours %s: the same rumour, and the source counts most',
+    async (mode) => {
+      const m = friends('rumours', mode);
+      await m.open();
+      const told = m.all.map(() => [] as string[]);
+      const plays = m.all.map(() => player(() => 0));
+      const { table } = await m.end((f) => {
+        const i = m.all.indexOf(f);
+        plays[i]!.play(f);
+        if (stage(f).kicker) told[i]![0] = stage(f).kicker;
+      });
+      expect(told[1]).toEqual(told[0]);
+      expect(plays[1]!.asked.length).toBe(plays[0]!.asked.length);
+      expect(m.a.points).toBeGreaterThanOrEqual(8);
+      expect(table[1]).toMatch(/points$/);
+    },
+  );
+
+  test('radio: the same letters, cards and trouble', async () => {
+    const { m, asked, seconds } = await through('radio', 'show');
+    const { radioData } = await import('../../stories/radio/data');
+    const { requests, cards, trouble } = radioData();
+    same(asked, (text) =>
+      [...requests, ...cards, ...trouble].some((x) => x.text === text),
+    );
+    expect(m.a.points).toBeGreaterThan(0);
+    expect(seconds).toBeLessThan(360);
+  });
+
+  test('farewell: everybody reaches the five places', async () => {
+    const { seconds, table } = await through('farewell', 'walk');
+    expect(seconds).toBeLessThan(720);
+    expect(table).toEqual([
+      'Everybody:',
+      '1. You: 5 places',
+      '1. Friend: 5 places',
+    ]);
+  });
+
+  test.each(['planes', 'poems', 'puddles'])(
+    'societyweek %s: members, signs and guests count on the way',
+    async (mode) => {
+      const { m, seconds } = await through('societyweek', mode);
+      expect(m.a.points).toBeGreaterThan(5);
+      expect(m.b.points).toBeGreaterThan(5);
+      expect(seconds).toBeLessThan(660);
+    },
+  );
 });
