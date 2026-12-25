@@ -74,8 +74,8 @@ const schema = z.object({
   foe: upTo(FOES.length - 1),
 });
 export const KITS = ['#1f56b3', '#b23a26'] as const;
-/** Shirts under the red bibs. */
-const SLEEVES = ['#d9d5cb', '#8c2f26', '#2d3138', '#a8402c'];
+/** Shirts under the red bibs: red too, for where the cloth looks through. */
+const SLEEVES = ['#b23a26', '#a03222', '#aa3725', '#b8412b'];
 export const PANTS = {
   you: { color: '#1b2230', stripe: '#e8eef6' },
   them: { color: '#2a2224', stripe: '#f0d9cf' },
@@ -226,7 +226,7 @@ export class Duel implements Session {
       'you',
       stage.athlete(
         'basketball-you',
-        stage.avatar.outfitColor,
+        KITS[0],
         COURT_EASY,
         'you',
         { color: KITS[0], number: 10 },

@@ -13,7 +13,7 @@ import type { Stage } from '../sports/stage';
 import type { RestartKind } from './rules';
 
 // The referee runs along one side line, level with the ball, and shows what he
-// has whistled. He decides nothing: rules.ts and lines.ts do.
+// has blown the whistle. He decides nothing: rules.ts and lines.ts do.
 
 /** He stands this far outside the line (m). */
 const OUT = 0.75;

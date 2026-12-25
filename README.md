@@ -82,17 +82,17 @@ menus the arrows move from button to button and Enter presses it.
 
 Start a mini-game from **P → Games**. The keys for each game are shown on screen while you play:
 
-| Game                    | Keys                                                                                                       |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Game                    | Keys                                                                                                                                   |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | Futsal                  | W A S D or arrows move, Shift sprint, hold left mouse to shoot, right mouse pass, Space feint, F tackle (with Shift: slide), Esc pause |
-| Penalty shootout        | Aim with the mouse, hold left mouse for power, let go to shoot. A and D or the arrows dive when you defend |
-| Basketball              | Aim with the mouse, hold left mouse for power, let go to shoot                                             |
-| Cricket                 | Left mouse swings the bat as the ball reaches you                                                          |
-| Badminton, table tennis | Left mouse hits (timing matters), hold A or D or an arrow key to aim                                       |
-| Chess                   | Click or drag a piece, or use the arrow keys and Enter. Right drag turns the view, wheel zooms             |
-| Carrom                  | Aim with the mouse or the keys, hold left mouse or Space for power, let go to flick                        |
-| Book hunt               | Walk along the shelves, E searches the one you face                                                        |
-| Quiz, lab puzzle        | 1 to 9 or a click                                                                                          |
+| Penalty shootout        | Aim with the mouse, hold left mouse for power, let go to shoot. A and D or the arrows dive when you defend                             |
+| Basketball              | W A S D move, hold left mouse to shoot, right mouse fake, Space crossover or jump, F steal, Shift burst, Esc pause                     |
+| Cricket                 | Left mouse swings the bat as the ball reaches you                                                                                      |
+| Badminton, table tennis | Left mouse, right mouse and Space are three strokes, A D aim, Esc pause                                                                |
+| Chess                   | Click or drag a piece, or use the arrow keys and Enter. Right drag turns the view, wheel zooms                                         |
+| Carrom                  | Aim with the mouse or the keys, hold left mouse or Space for power, let go to flick                                                    |
+| Book hunt               | Walk along the shelves, E searches the one you face                                                                                    |
+| Quiz, lab puzzle        | 1 to 9 or a click                                                                                                                      |
 
 ## Time and weather
 

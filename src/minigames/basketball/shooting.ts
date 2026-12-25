@@ -185,7 +185,7 @@ export class Shooting implements Session {
     this.hoop = new Hoop(stage);
     this.you = stage.athlete(
       'basketball-you',
-      stage.avatar.outfitColor,
+      COLORS[0],
       COURT_EASY,
       'you',
       { color: COLORS[0], number: 10 },
@@ -202,7 +202,7 @@ export class Shooting implements Session {
       stage,
       'basketball-friend',
       'student_m2',
-      '#6f7f8c',
+      '#c9a227',
       EASY,
       { color: '#c9a227', number: 4 },
       PANTS,

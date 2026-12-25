@@ -150,5 +150,8 @@ test('of the words for a six, none comes back before four others were heard', ()
   said.forEach((line, i) =>
     expect(said.slice(Math.max(0, i - 4), i)).not.toContain(line),
   );
-  expect(new Set(said).size).toBe(9);
+  // Every line had its turn.
+  expect(new Set(said).size).toBe(
+    LINES.ur['six-straight'].length + LINES.ur.six.length,
+  );
 });

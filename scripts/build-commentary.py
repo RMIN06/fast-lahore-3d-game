@@ -49,6 +49,14 @@ FEEL = {
     "lastover": 0.35, "noball": 0.35, "three": 0.35, "yorker": 0.35, "bouncer": 0.35, "six+": 0.35,
     "googly": 0.3, "wicket+": 0.3, "four+": 0.25, "intro": 0.25, "start": 0.2, "two": 0.2, "tight": 0.2,
     "legspin": 0.2, "drive": 0.2, "cut": 0.2, "pull": 0.25, "sweep": 0.2, "edge": 0.3, "break": 0.2,
+    # futsal
+    "goal-us": 0.95, "goal-us-again": 1, "goal-late": 1, "goal-long": 1, "goal-header-or-volley": 0.95,
+    "goal-equal": 0.95, "goal-them": 0.7, "goal-own": 0.6, "goal+": 0.35, "golden": 0.5, "kickoff": 0.25,
+    "second-half": 0.2, "attack": 0.45, "feint": 0.4, "shoot": 0.55, "long-shot": 0.55, "save-dive": 0.75,
+    "save-catch": 0.45, "save-feet": 0.7, "save+": 0.25, "post": 0.8, "wide": 0.5, "over": 0.45, "miss+": 0.2,
+    "block": 0.5, "tackle": 0.35, "slide": 0.4, "foul": 0.35, "four-seconds": 0.35, "last-seconds": 0.55,
+    "lost": 0.3, "draw": 0.4, "welcome": 0.25, "pen-ready": 0.15, "pen-goal": 0.85, "pen-saved": 0.85,
+    "pen-missed": 0.65, "pen-last": 0.4,
 }
 LOUD = 3.5  # dB more with the greatest feeling
 

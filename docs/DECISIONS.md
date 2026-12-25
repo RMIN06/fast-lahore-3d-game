@@ -610,3 +610,18 @@
 - **A goal is shown twice:** the scorer's run, then the last two seconds slowly from beside the net (`replay.ts` keeps joints, not a film). A click skips either. No prostration among the celebrations: prayer is not a game. Men hug men; for a woman everybody claps.
 - **One list of events** (`futsal/events.ts`): kick-off, pass, shot, save, goal and so on pass once through `tell`, with an optional `onEvent`. The words on the screen come from it; a commentary can listen to the same list.
 - **Nobody plays in a long kurta:** the bodies are chosen in `cast.ts`. The referee wears black, runs along the side line and only shows what `rules.ts` and `lines.ts` have decided.
+- **Edward and Zubair call the futsal too** (`futsal/commentary.ts`, lines in `scripts/commentary/futsal-*.json`): the same two invented men, 209 lines in each language. They listen to the one list of events. A shot, save or goal cuts in; small things are said only when nobody speaks.
+- **Two reviews before joining** found faults that no test had seen: the click that skips the entrance also kicked the ball away; a goal run over the line went to the last one who had kicked; a click held early froze the player in the basketball shootout on screens with more than 60 pictures a second. All three are repaired, the last one with a test.
+
+## M20 basketball, badminton and table tennis like cricket — 2026-12-26
+
+- **The same frame for every ground game** (`sports/tv.ts`, `duel.ts`, `pause.ts`, `GroundMenu.tsx`): one screen before the game, a short entrance with a handshake (hand on the heart between a man and a woman), a strip along the lower edge, keys as pictures, Esc pauses. A click skips entrance and repeat.
+- **Basketball has 1 v 1** (`basketball/duel.ts`): dribble, burst, crossover, fake, block, steal, layup and rebound against one of four opponents. A ball won inside the arc must go out first, except on the easy level. In the shootout the last ball counts when it left the hand in time.
+- **Badminton and table tennis have three strokes for each ball** (`rally-game.ts`): the clever one is marked green, the bar shows early and late. The opponent gets used to a stroke that is repeated.
+- **Everybody plays in track pants** (`sports/trackpants.ts`), laid over the trousers of the model. Shirt and bib have the same colour, so that nothing looks torn where the cloth shows through.
+
+## M20 two kinds of commentary — 2026-12-26
+
+- **The owner wants both sets of voices to choose from:** "Funky" is the set spoken beat by beat, "Standard" the calmer one. The menu shows the choice only when recordings of both are there (`stylesOf`). Funky ships first.
+- **More dialogues:** at least seven for every moment of the match. A line comes back only from the third that was heard longest ago, also in the next match.
+- **One file for each game, kind and language** (`audio/commentary-<game>-<kind>-<language>.bin`): every line is its own small Opus file inside it and is unpacked only when it is spoken. Together they are half as large as before, and the long unpacking at the start is gone.
