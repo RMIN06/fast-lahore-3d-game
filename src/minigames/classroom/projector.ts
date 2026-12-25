@@ -117,8 +117,16 @@ export class Projector {
       g.fillStyle = light ? '#ffffff' : '#262b4c';
       let s = 40;
       do g.font = `600 ${s}px ${SIGN}`;
-      while (g.measureText(o).width > 360 && (s -= 2) > 20);
-      g.fillText(o, x + 78, y + high / 2 + 1);
+      while (g.measureText(o).width > 366 && (s -= 2) > 30);
+      const rows = wrap(g, o, 366).slice(0, 3);
+      if (rows.length > 2) g.font = `600 24px ${SIGN}`;
+      rows.forEach((l, k) =>
+        g.fillText(
+          l,
+          x + 78,
+          y + high / 2 + 1 + (k - (rows.length - 1) / 2) * (s + 4),
+        ),
+      );
     });
     g.textBaseline = 'alphabetic';
     this.texture!.needsUpdate = true;

@@ -65,6 +65,10 @@
   background: #0c1130e0;
   zoom: var(--ui, 1);
 }
+/* While the player walks, the task of the day stands above it. */
+html:not(.playing-class) .class-hud__slip {
+  top: 146px;
+}
 .class-hud__slip h2 {
   color: var(--glaze-light);
   font-size: 16px;

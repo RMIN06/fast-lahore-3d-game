@@ -20,7 +20,7 @@ import type { ClassStage } from './stage';
 /** Middle and size of the picture, seen from the chair (m); art/furniture.py, `monitor`. */
 export const SCREENS = {
   bench: { x: -0.04, y: 1.063, z: -0.7035, w: 0.515, h: 0.295 },
-  desk: { x: -0.02, y: 1.0388, z: -0.695, w: 0.4738, h: 0.2714 },
+  desk: { x: -0.02, y: 1.063, z: -0.6938, w: 0.4738, h: 0.2714 },
 } as const;
 
 const MONO = "Consolas, 'Cascadia Mono', 'DejaVu Sans Mono', monospace";
