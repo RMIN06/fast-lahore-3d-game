@@ -130,7 +130,8 @@ export interface Man {
 }
 
 export interface MatchPlan {
-  size: 3 | 5;
+  /** Two: one in front of the keeper, for two friends. */
+  size: 2 | 3 | 5;
   /** Seconds of a half and how good the others are; left out: you are asked. */
   half?: number;
   level?: Level;
@@ -149,17 +150,19 @@ export function formation(
   half: number,
 ): [number, number][] {
   const field: [number, number][] =
-    n === 3
-      ? [
-          [0.45, -3],
-          [0.15, 3],
-        ]
-      : [
-          [0.55, -4],
-          [0.55, 4],
-          [0.2, -2.5],
-          [0.1, 2.5],
-        ];
+    n === 2
+      ? [[0.3, 0]]
+      : n === 3
+        ? [
+            [0.45, -3],
+            [0.15, 3],
+          ]
+        : [
+            [0.55, -4],
+            [0.55, 4],
+            [0.2, -2.5],
+            [0.1, 2.5],
+          ];
   return [
     [-dir * (half - 0.8), 0],
     ...field.map(([a, b]): [number, number] => [-dir * half * a, b * dir]),
