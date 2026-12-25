@@ -1,0 +1,23 @@
+/* The ring hangs in the middle of the picture: great words stand beside it. */
+.tv-big.is-court {
+  top: 20%;
+  left: 4%;
+  text-align: left;
+  transform: none;
+}
+.tv-big.is-court:is(.is-us, .is-them) strong {
+  padding: 2px 48px 8px;
+  font-size: 80px;
+}
+.tv-big.is-court:is(.is-us, .is-them) span {
+  margin-left: 26px;
+}
+@media (max-width: 1000px) {
+  .tv-big.is-court strong {
+    font-size: 38px;
+  }
+  .tv-big.is-court:is(.is-us, .is-them) strong {
+    padding: 2px 32px 6px;
+    font-size: 54px;
+  }
+}

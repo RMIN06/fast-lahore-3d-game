@@ -1,3 +1,4 @@
+import './basketball.css';
 import { Vector3 } from 'three';
 import type { Object3D } from 'three';
 import { z } from 'zod';
@@ -72,6 +73,8 @@ const schema = z.object({
   foe: upTo(FOES.length - 1),
 });
 export const KITS = ['#1f56b3', '#b23a26'] as const;
+/** Shirts under the red bibs. */
+const SLEEVES = ['#d9d5cb', '#8c2f26', '#2d3138', '#a8402c'];
 export const PANTS = {
   you: { color: '#1b2230', stripe: '#e8eef6' },
   them: { color: '#2a2224', stripe: '#f0d9cf' },
@@ -125,7 +128,9 @@ export class Duel implements Session {
   readonly stage: Stage;
   readonly hoop: Hoop;
   readonly you: Man;
-  readonly them: Man;
+  /** The chosen one of `foes`. */
+  them: Man;
+  private readonly foes: readonly Man[];
   readonly f = new Flight(BALLS.basketball);
   phase: Phase = 'menu';
   match: DuelMatch = newDuel(11);
@@ -222,26 +227,30 @@ export class Duel implements Session {
       ),
       ctx.random,
     );
-    this.them = new Man(
-      'them',
-      stage.athlete(
-        'basketball-them',
-        '#d9d5cb',
-        COURT_EASY,
-        'other',
-        { color: KITS[1], number: 15 },
-        PANTS.them,
-      ),
-      ctx.random,
+    this.foes = FOES.map(
+      (foe, i) =>
+        new Man(
+          'them',
+          stage.athlete(
+            `basketball-${foe.name}`,
+            SLEEVES[i]!,
+            COURT_EASY,
+            'other',
+            { color: KITS[1], number: foe.number },
+            PANTS.them,
+          ),
+          ctx.random,
+        ),
     );
-    for (const m of this.men)
+    this.them = this.foes[this.chosen.foe]!;
+    for (const m of [this.you, ...this.foes])
       m.h.onBounce = () =>
         stage.sound('ball-bounce', this.f, {
           ball: 'basketball',
           surface: 'concrete',
           strength: m.h.cross ? 0.42 : 0.32,
         });
-    this.replay = new Replay([this.you.who, this.them.who]);
+    this.replay = new Replay(this.you.who);
     this.entrance = new Entrance(stage, this.hoop.a - 5.4);
     this.pause = new Pause(
       ctx,
@@ -267,19 +276,29 @@ export class Duel implements Session {
   // ------------------------------------------------------------------- menu
 
   private menu() {
-    const { stage, you, them } = this;
+    const { stage, you } = this;
     this.pause.close();
     this.phase = 'menu';
     this.t = 0;
     freeMouse();
     for (const m of this.men) m.reset();
-    stage.p(this.hoop.a - 5.2, 0.3, 0, p);
-    you.who.place(p.x, stage.court.y, p.z, stage.yaw + Math.PI + 0.35);
-    them.who.root.visible = false;
+    this.invite();
+    stage.p(this.hoop.a - 5.2, 0.35, 0, p);
+    you.who.place(p.x, stage.court.y, p.z, stage.yaw + Math.PI + 0.25);
     you.h.put(1);
     this.owner = you;
     this.place = 'held';
     this.cut = true;
+  }
+
+  /** The chosen opponent stands beside you while you choose. */
+  private invite() {
+    const { stage } = this;
+    this.them = this.foes[this.chosen.foe]!;
+    for (const m of this.foes) m.who.root.visible = m === this.them;
+    this.them.reset();
+    stage.p(this.hoop.a - 4.3, -0.75, 0, p);
+    this.them.who.place(p.x, stage.court.y, p.z, stage.yaw + Math.PI - 0.15);
   }
 
   private settings(): SetupHud {
@@ -325,6 +344,7 @@ export class Duel implements Session {
     if (row !== 'level' && row !== 'points' && row !== 'foe') return;
     this.chosen = { ...this.chosen, [row]: Number(to) };
     writeKept(KEY, this.chosen);
+    if (row === 'foe') this.invite();
   }
 
   private begin() {
@@ -333,7 +353,7 @@ export class Duel implements Session {
     this.plan = LEVELS[this.level];
     this.foe = FOES[chosen.foe]!;
     this.match = newDuel(POINTS[chosen.points]!);
-    this.them.who.root.visible = true;
+    this.invite();
     this.phase = 'walk';
     this.t = 0;
     this.entrance.begin(this.you, this.them);
@@ -523,6 +543,7 @@ export class Duel implements Session {
     const { stage, hoop } = this;
     this.phase = 'check';
     this.t = 0;
+    this.toldFor = 0;
     this.attack = ball;
     this.cleared = true;
     this.next = otherSide(ball);
@@ -559,7 +580,7 @@ export class Duel implements Session {
     this.jumpAt = undefined;
     this.faked = 0;
     this.sees.copy(this.you.at);
-    this.replay.clear();
+    this.replay.clear(this.them.who);
     const { x, z } = this.you.at;
     this.ctx.player.teleport([x, stage.court.y, z]);
     this.moment({ what: 'check', ball });
@@ -1635,6 +1656,8 @@ export class Duel implements Session {
       case 'menu':
         you.who.push(dt, 0, 0);
         you.who.look.copy(ctx.camera.position);
+        them.who.push(dt, 0, 0);
+        them.who.look.copy(ctx.camera.position);
         // A small show: the ball changes hands now and then.
         if (this.t > 3.1) {
           this.t = 0;
@@ -1743,8 +1766,9 @@ export class Duel implements Session {
     let fov = 50,
       rate = 6;
     if (this.phase === 'menu') {
-      stage.p(hoop.a - 5.2 + 3.2, 0.9, 1.35, at);
-      stage.p(hoop.a - 5.2, 0.25, 1.02, look);
+      // Both a little right of the middle: the left belongs to the choices.
+      stage.p(hoop.a - 9.1, -0.5, 1.45, at);
+      stage.p(hoop.a - 5, -1.25, 0.82, look);
       fov = 42;
     } else if (this.phase === 'walk') this.entrance.view(at, look);
     else if (this.phase === 'end') {
@@ -1762,7 +1786,10 @@ export class Duel implements Session {
     } else {
       // Behind the one with the ball, a little beside him, ring in the picture.
       const m =
-        this.owner ?? (this.place === 'shot' ? this.from?.man : undefined);
+        this.owner ??
+        (this.place === 'shot' || this.phase === 'score'
+          ? this.from?.man
+          : undefined);
       const main = this.phase === 'check' ? this.man(this.attack) : m;
       if (main) p.copy(main.at);
       else p.set(f.x, 0, f.z).lerp(you.at, 0.5);
@@ -1777,16 +1804,19 @@ export class Duel implements Session {
       q.normalize();
       if (this.cut) dir.copy(q);
       dir.lerp(q, 1 - Math.exp(-5 * dt)).normalize();
-      const back = 4.9,
-        beside = 0.85;
+      // Near the ring the picture looks up a little, far away it looks down.
+      const far = clamp((this.toRing(focus) - 1.5) / 5, 0, 1);
+      const back = 4,
+        beside = 1.05,
+        drop = 1.3 + 0.95 * far;
       at.set(
         focus.x - dir.x * back - dir.z * beside,
-        stage.court.y + 2.3,
+        stage.court.y + 2.45,
         focus.z - dir.z * back + dir.x * beside,
       );
       look.set(
         at.x + dir.x * 9 + dir.z * beside * 0.9,
-        at.y - 1.02,
+        at.y - drop,
         at.z + dir.z * 9 - dir.x * beside * 0.9,
       );
       rate = 16;
@@ -1842,10 +1872,16 @@ export class Duel implements Session {
       colors: KITS,
     });
     const { told } = this;
-    if (phase === 'replay') screen.big('Replay', 'Click to skip');
+    if (phase === 'replay')
+      screen.big('Replay', 'Click to skip', 'plain', 'is-court');
     else if (phase === 'walk' && this.toldFor <= 0) screen.big('');
     else if (this.toldFor > 0)
-      screen.big(told.word, told.sub, told.tone, told.sort);
+      screen.big(
+        told.word,
+        told.sub,
+        told.tone,
+        phase === 'end' ? told.sort : `${told.sort} is-court`.trim(),
+      );
     else screen.big('');
     const shot = you.shot;
     const bar = shot && owner === you;

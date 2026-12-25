@@ -22,7 +22,8 @@ interface Track {
 }
 
 export class Replay {
-  private readonly tracks: Track[] = [];
+  private tracks: Track[] = [];
+  private them: Athlete | undefined;
   private readonly ball = new Float32Array(N * BALL);
   private count = 0;
   private due = 0;
@@ -31,20 +32,24 @@ export class Replay {
   /** Speed of the ball in the picture shown last. */
   readonly speed = new Vector3();
 
-  constructor(private readonly people: readonly Athlete[]) {}
+  constructor(private readonly you: Athlete) {}
 
   /** Bodies come late: the bones are listed when everybody is there. */
   private list() {
-    if (this.tracks.length || !this.people.every((w) => w.here)) return;
-    for (const who of this.people) {
+    const { you, them } = this;
+    if (this.tracks.length || !them || !you.here || !them.here) return;
+    for (const who of [you, them]) {
       const bones = [...who.solver.joints.values()].map((j) => j.bone);
       const row = 8 + bones.length * 4;
       this.tracks.push({ who, bones, row, data: new Float32Array(N * row) });
     }
   }
 
-  clear() {
+  /** A new ball; `them` is the opponent of this match. */
+  clear(them: Athlete) {
     this.count = 0;
+    if (them !== this.them) this.tracks = [];
+    this.them = them;
   }
 
   /** After everything of this frame has been moved. */
