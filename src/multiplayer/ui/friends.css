@@ -120,6 +120,21 @@
   top: auto;
   bottom: 24px;
 }
+/* The sign with the answers stands in the middle, 520px wide: beside it, not over it. */
+@media (max-width: 1160px) {
+  .friends-side[data-playing='true'] {
+    left: 10px;
+    width: clamp(150px, calc(50vw - 280px), 290px);
+  }
+  .friends-side[data-playing='true'] .friends-card {
+    padding: 8px 10px;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+  .friends-side[data-playing='true'] .friends-teams {
+    gap: 8px;
+  }
+}
 .friends-side > div {
   display: grid;
   gap: 6px;
