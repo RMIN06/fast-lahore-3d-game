@@ -189,37 +189,41 @@ export function chooseBall(
 ): Delivery {
   const l = LEVELS[level];
   const last = past.at(-1);
-  let kind = who.kinds[Math.floor(random() * who.kinds.length)]!;
-  // Hit away for four? Then something else.
-  if (last && last.runs >= 4 && last.kind === kind)
-    kind = who.kinds.find((k) => k !== kind) ?? kind;
+  // Hit away for four, or twice the same? Then something else.
+  const tired =
+    last && (last.runs >= 4 || past.at(-2)?.kind === last.kind)
+      ? last.kind
+      : undefined;
+  const list = who.kinds.filter((k) => k !== tired);
+  const kind = list[Math.floor(random() * list.length)] ?? who.kinds[0]!;
+  const { up } = kindOf(kind);
   const way = batPlane(p) - release(p)[0];
   const hurry = (rate(s) ?? 0) > 1.5 || s.balls <= 6;
   const plan = random() + who.taste * 0.18;
   // Shares of the way before the bat: a good length most of the time, a
   // yorker when runs are wanted, a short one for a change.
   const before =
-    hurry && plan < 0.38
-      ? 0.06
-      : plan < 0.24
-        ? 0.14
-        : plan < 0.78
-          ? 0.27 + 0.08 * random()
-          : 0.45 + 0.05 * random();
+    up !== undefined
+      ? 0.28 - up * 0.3 + 0.03 * random()
+      : hurry && plan < 0.38
+        ? 0.06
+        : plan < 0.24
+          ? 0.14
+          : plan < 0.78
+            ? 0.27 + 0.08 * random()
+            : 0.45 + 0.05 * random();
   const line =
     random() < 0.55 ? -0.12 - 0.16 * random() : (random() - 0.5) * 0.3;
   const x = batPlane(p) - before * way;
   const z = markFor(p, kind, x, line);
   const spread = who.scatter * l.scatter;
-  // Sometimes a slower one, to spoil the moment.
-  const slower = kind === 'fast' && random() < 0.16 ? 1.2 : 1;
   return delivery(
     p,
     kind,
     x + bell(random, spread),
     z + bell(random, spread * 0.3),
     {
-      time: who.time * l.time * slower,
+      time: who.time * l.time * (0.96 + 0.08 * random()),
       noball: random() < 0.012 * l.scatter,
     },
   );
@@ -253,6 +257,7 @@ export function chooseShot(
   if (before > 0 && before < 0.1) spread *= 1.4;
   else if (f.length === 'good') spread *= 1.12;
   else if (f.length === 'toss' || f.length === 'full') spread *= 0.85;
+  spread *= kindOf(d.kind).hard ?? 1;
   if (d.time > kindOf(d.kind).time * 1.12)
     spread *= f.length === 'short' ? 0.8 : 1.15;
   const a = past.at(-1),
@@ -348,7 +353,15 @@ export function wantsRun(p: Play, risk: number): boolean {
 export const callFor = (spare: number): 'YES' | 'WAIT' | 'NO' =>
   spare > SURE ? 'YES' : spare > -0.15 ? 'WAIT' : 'NO';
 
-/** Which bowler bowls which over: never two in a row. */
+/** Who bowls when: a new order for every innings, never two overs in a row. */
+export function orderOf(list: readonly Bowler[], random: () => number) {
+  const order = [...list];
+  for (let i = order.length - 1; i > 0; i -= 1) {
+    const k = Math.floor(random() * (i + 1));
+    [order[i], order[k]] = [order[k]!, order[i]!];
+  }
+  return order;
+}
 export const bowlerOf = (over: number, list: readonly Bowler[]) =>
   list[over % list.length]!;
 export const FIRST_KIND = KINDS[0]!.id;

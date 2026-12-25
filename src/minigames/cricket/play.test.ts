@@ -44,7 +44,13 @@ describe('bowling', () => {
       expect(['perfect', 'good']).toContain(l.grade);
       const f = forecast(
         ground,
-        delivery(ground, KINDS[i % 4]!.id, x + l.fuller, z + l.wide, l),
+        delivery(
+          ground,
+          KINDS[i % KINDS.length]!.id,
+          x + l.fuller,
+          z + l.wide,
+          l,
+        ),
       );
       expect(Math.hypot(f.land!.x - x, f.land!.z - z)).toBeLessThan(0.25);
     }
@@ -241,7 +247,7 @@ test('a thousand balls bowled at the computer: runs, and every way to get out', 
     const who = THEM[i % 5]!;
     const way = batPlane(ground) - release(ground)[0];
     const x = batPlane(ground) - way * (0.03 + 0.45 * r());
-    const kind = KINDS[Math.floor(r() * 4)]!.id;
+    const kind = KINDS[Math.floor(r() * KINDS.length)]!.id;
     const l = letGo(bell(r, 0.045));
     const z = markFor(ground, kind, x, -0.05) + l.wide;
     const d = delivery(ground, kind, x + l.fuller, z, l);

@@ -288,7 +288,7 @@ function astray(
 ): Stroke {
   const clean = base.timed === 'perfect';
   const high = how === 'loft';
-  const [miss, sky, thick] = clean ? [0.12, 0.42, 0.82] : [0.3, 0.62, 0.9];
+  const [miss, sky, thick] = clean ? [0.14, 0.44, 0.9] : [0.3, 0.62, 0.94];
   const side = aim < 0 ? 1 : -1;
   if (luck < miss)
     return { ...base, grade: 'miss', speed: 0, angle: wrap(aim), up: 0 };

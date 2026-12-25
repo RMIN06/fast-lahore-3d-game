@@ -61,6 +61,7 @@ import {
   placeField,
   reachOf,
   nerveOf,
+  orderOf,
   wantsRun,
 } from './ai';
 import type { FieldName, Level, Memory, Spot, State } from './ai';
@@ -234,6 +235,8 @@ export class Cricket implements Session {
   private wait = 0;
   private share = 0;
   private bowlerNow: Bowler = BOWLERS[0]!;
+  /** In which order they bowl in this innings. */
+  private bowlers: readonly Bowler[] = BOWLERS;
   private next: Delivery | undefined;
   private past: Memory[] = [];
   private hits: { deg: number; high: boolean }[] = [];
@@ -573,6 +576,7 @@ export class Cricket implements Session {
     this.hits = [];
     this.field = 'normal';
     this.seats = new Map();
+    this.bowlers = orderOf(BOWLERS, this.ctx.random);
     this.nextBall();
   }
 
@@ -691,7 +695,7 @@ export class Cricket implements Session {
     this.batting = i.side === 'you';
     this.balls += 1;
     if (this.batting) {
-      this.bowlerNow = bowlerOf(Math.floor(i.balls / 6), BOWLERS);
+      this.bowlerNow = bowlerOf(Math.floor(i.balls / 6), this.bowlers);
       this.field = chooseField(this.state);
       this.next = chooseBall(
         ground,
@@ -866,8 +870,13 @@ export class Cricket implements Session {
       -1.05,
       0.8,
     );
+    // A yorker or a bouncer brings its own length; the mouse only corrects it.
+    const { up } = KINDS[this.kind]!;
+    const more = player.pitch() * 3.2 + this.keyLong;
     this.mark.x = this.markX(
-      clamp(player.pitch() * 3.2 + this.keyLong, -1.1, 1.1),
+      up === undefined
+        ? clamp(more, -1.1, 1.1)
+        : clamp(up + clamp(more, -0.6, 0.6) * 0.35, -1.1, 0.95),
     );
   }
   private keyLong = 0;
@@ -967,12 +976,11 @@ export class Cricket implements Session {
     }
     for (let i = 0; i < KINDS.length; i += 1)
       if (input.consume(`choice${(i + 1) as 1}`)) this.kind = i;
-    FIELDS.forEach((f, i) => {
-      if (!input.consume(`choice${(i + 5) as 5}`) || f.id === this.field)
-        return;
-      this.field = f.id;
+    if (input.consume('choice9')) {
+      const i = FIELDS.findIndex((f) => f.id === this.field);
+      this.field = FIELDS[(i + 1) % FIELDS.length]!.id;
       this.play = this.newPlay();
-    });
+    }
     if (this.wait >= 0) return;
     // Held a little too early: he runs in as soon as he may.
     const e = input.take('primary', 0.6);
@@ -1251,6 +1259,8 @@ export class Cricket implements Session {
         d.stroke.fit === 'right' || d.stroke.shot === 'block'
           ? `${d.stroke.shot} · ${timingWord(d.stroke)}`
           : `${timingWord(d.stroke)} · ${this.hint(play)}`;
+    if (batting)
+      sub = `${sub ? `${sub} · ` : ''}${KINDS.find((k) => k.id === b.kind)!.name} from ${this.bowlerNow.name}`;
     if (d.out && !real.out)
       sub = free ? 'Free hit: not out' : 'No-ball: not out';
     else if (d.extra === 'noball') sub = 'No-ball: one run and a free hit';
@@ -1830,11 +1840,11 @@ export class Cricket implements Session {
               text: k.name,
               on: n === this.kind,
             })),
-            ...FIELDS.map((f, n) => ({
-              key: String(n + 5),
-              text: f.name,
-              on: f.id === this.field,
-            })),
+            {
+              key: '9',
+              text: FIELDS.find((f) => f.id === this.field)!.name,
+              on: false,
+            },
           ]
         : [],
     );
@@ -1918,7 +1928,7 @@ export class Cricket implements Session {
       status: `Over ${overs(i.balls)} of ${m.rules.overs} · ${this.told?.word ?? situation(m)}`,
       help: this.batting
         ? 'Mouse or A/D: turn the arrow until it is green · Click when the needle is in the green: left for a four, right for a six · Space: block · W: run · S: go back · Esc: pause'
-        : 'Mouse or WASD: where it lands · 1–4 ball · 5–7 field · Hold left to run in, let go in the green · Esc: pause',
+        : 'Mouse or WASD: where it lands · 1–8 ball · 9 field · Hold left to run in, let go in the green · Esc: pause',
     };
   }
 
