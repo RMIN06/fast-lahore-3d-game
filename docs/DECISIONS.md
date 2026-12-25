@@ -513,8 +513,12 @@
 - **Juice corner and tuck shop stand against the boundary wall, right of Gate 2**, not between F Block and the wall where the student map draws two boxes: the owner says "right of the gate", and his photo shows a shop in a rendered wall with paving in front. The old photocopy shop can so be taken away on its own.
 - **A shop can have its own words**: `dialogue` of an area in `data/campus.json` names the file in `data/dialogue` that its counter opens when no task is waiting.
 - **The outdoor book and photocopy shop is gone** (area `book-photocopy`): the shop is the room `F-G-BOOKSHOP` in the F Block cafe. Task, clue, box, cat, suspect and photo hunt were moved there together with the room.
+
+## M17 terraces and curved stair of F Block — 2026-12-25
+
 - **The terraces of F are outdoors.** Who stands on one is outside: the whole facade is drawn, and the hall is seen through its open door. `terraces` in `data/details/interiors.json` holds the measures for the block model, the colliders and the rules; `src/systems/terrace.ts` explains the fields. The way out is a passage from the hall, as at the entrances.
 - **The curved stair is data too** (`curves` in the same file, `src/systems/curved-stair.ts`): the drawing and the colliders come from the same line. It stands in the first opening of the hall and is an extra way; the main stairs stay.
 - **Plain colours outside share one mesh per part** (`src/realism/plain.ts`, material `plain`): the picture stays the same, with about 20 draw calls less. Meshes that a game takes pieces out of (`ALONE` there) keep their own.
 - **From a room, blocks further than about 70 to 80 m away use their light model**, 35 m nearer than outdoors.
 - **The light models of all blocks are drawn as one mesh per material** (`src/realism/far-blocks.ts`); which of them show is a matter of the index. Six draw calls instead of up to 28.
+- **Terrace doors count as openings for what shows from inside** (`src/realism/outlook.ts`), like the entrances; so do the openings in the floors between the storeys. Somebody out on a terrace is outside, and nothing is left out there.
