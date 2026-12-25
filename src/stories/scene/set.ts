@@ -41,6 +41,7 @@ export class FilmSet {
   readonly group = new Group();
   readonly players = new Players();
   readonly people: Athlete[] = [];
+  private readonly byId = new Map<string, Athlete>();
   readonly talk = new Talk();
   readonly avatar = useAppStore.getState().profile?.avatar ?? DEFAULT_AVATAR;
   readonly camera: PerspectiveCamera;
@@ -79,6 +80,10 @@ export class FilmSet {
     this.onEnd(() => {
       npcCurtain.current = undefined;
     });
+    // The signs and hints of the campus stay away (ui/class-hud.css).
+    const page = globalThis.document?.documentElement;
+    page?.classList.add('playing-class');
+    this.onEnd(() => page?.classList.remove('playing-class'));
   }
 
   /** Runs once at the end, the last one first. */
@@ -104,6 +109,13 @@ export class FilmSet {
     stance: Stance,
     more: { person?: PersonId; you?: boolean; parent?: Object3D } = {},
   ): Athlete {
+    const known = this.byId.get(id);
+    if (known) {
+      known.stand(stance);
+      known.motion = undefined;
+      known.root.visible = true;
+      return known;
+    }
     const a = new Athlete(
       this.players.figure({
         id,
@@ -115,6 +127,7 @@ export class FilmSet {
       stance,
     );
     this.people.push(a);
+    this.byId.set(id, a);
     (more.parent ?? this.group).add(a.root);
     return a;
   }
@@ -185,6 +198,9 @@ export class FilmSet {
 
   update(dt: number) {
     this.talk.update(dt);
+    // The hidden player stands beside chairs and doors: no "Sit" on the screen.
+    const tasks = useTaskStore.getState();
+    if (tasks.focus) tasks.setFocus(undefined);
     for (let i = 0; i < this.people.length; i += 1) {
       const a = this.people[i]!;
       if (a.root.visible) a.update(dt);
@@ -230,6 +246,6 @@ export function handTo(
 }
 
 /** First person: the head of this body would be in front of the camera. */
-export function headless(who: Athlete) {
-  who.root.getObjectByName('head')?.scale.setScalar(1e-3);
+export function headless(who: Athlete, without = true) {
+  who.root.getObjectByName('head')?.scale.setScalar(without ? 1e-3 : 1);
 }

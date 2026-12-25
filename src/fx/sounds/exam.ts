@@ -198,7 +198,18 @@ export default {
     takes: 3,
     make: (sr, r) => {
       const out = buf(seconds(sr, 0.42));
-      burst(out, sr, r, 0.003, 0.05, 'band', range(r, 900, 1200), 0.6, 1, 0.001);
+      burst(
+        out,
+        sr,
+        r,
+        0.003,
+        0.05,
+        'band',
+        range(r, 900, 1200),
+        0.6,
+        1,
+        0.001,
+      );
       mix(out, knock(sr, r, range(r, 128, 150), 0.13, 0.003), 0, 0.8);
       return blur(out, sr, 0.35, 0.12, 0.5);
     },
@@ -308,7 +319,18 @@ export default {
     takes: 5,
     make: (sr, r) => {
       const out = buf(seconds(sr, 0.3));
-      burst(out, sr, r, 0.003, 0.05, 'band', range(r, 1700, 2500), 0.7, 1, 0.002);
+      burst(
+        out,
+        sr,
+        r,
+        0.003,
+        0.05,
+        'band',
+        range(r, 1700, 2500),
+        0.7,
+        1,
+        0.002,
+      );
       mix(out, rustle(sr, r, 0.16, [1500, 5200], 520), 0.008 * sr, 0.9);
       return burst(out, sr, r, 0.004, 0.07, 'low', 420, 0.8, 0.4, 0.003);
     },
@@ -434,13 +456,7 @@ export default {
     takes: 2,
     make: (sr, r) => {
       const n = seconds(sr, 1.05);
-      const x = sweep(
-        pink(n, r),
-        sr,
-        'band',
-        (i) => 1500 - (900 * i) / n,
-        0.7,
-      );
+      const x = sweep(pink(n, r), sr, 'band', (i) => 1500 - (900 * i) / n, 0.7);
       const wob = drift(n, sr, 26, r);
       shape(x, (i) => attackDecay(sr, 0.05, 1.5)(i) * (0.6 + 0.6 * wob[i]!));
       const squeak = reed(n, sr, (i) => 640 + (300 * i) / n + 60 * wob[i]!);
@@ -566,14 +582,12 @@ export default {
     make: (sr, r) => {
       const n = seconds(sr, 0.34);
       const out = buf(seconds(sr, 0.5));
-      const x = sweep(
-        pink(n, r),
-        sr,
-        'band',
-        (i) => 900 + (4200 * i) / n,
-        0.8,
+      const x = sweep(pink(n, r), sr, 'band', (i) => 900 + (4200 * i) / n, 0.8);
+      mix(
+        out,
+        shape(x, (i) => (i / n) ** 0.7 * hump(n, 0.4)(i)),
+        0.002 * sr,
       );
-      mix(out, shape(x, (i) => (i / n) ** 0.7 * hump(n, 0.4)(i)), 0.002 * sr);
       return mix(out, rustle(sr, r, 0.2, [1500, 5600], 420), 0.2 * sr, 0.7);
     },
   },

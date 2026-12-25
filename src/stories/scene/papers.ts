@@ -56,7 +56,7 @@ export function fly(s: Sheet, dt: number): boolean {
   s.x += (s.vx + Math.cos(s.turn) * glide) * dt;
   s.z += (s.vz + Math.sin(s.turn) * glide) * dt;
   // At the turning points of the swing it nearly stands still in the air.
-  s.y += (s.vy * (calm < 1 ? 1 : 0.55 + 0.9 * Math.abs(Math.cos(p)))) * dt;
+  s.y += s.vy * (calm < 1 ? 1 : 0.55 + 0.9 * Math.abs(Math.cos(p))) * dt;
   s.tilt = calm < 1 ? s.tilt + s.spin * dt : Math.sin(p) * 0.75;
   if (s.y > s.floor + 0.012) return false;
   s.y = s.floor + 0.012;
@@ -103,9 +103,13 @@ export function notesTexture(): Texture | null {
   g.fillRect(34, 0, 1.6, 362);
   g.fillStyle = '#23357a';
   g.font = `21px ${HAND}`;
-  ['Chapter 7!!', 'very important', '(maybe)', 'see page 112', 'ask Hira'].forEach(
-    (t, i) => g.fillText(t, 44, 50 + i * 40),
-  );
+  [
+    'Chapter 7!!',
+    'very important',
+    '(maybe)',
+    'see page 112',
+    'ask Hira',
+  ].forEach((t, i) => g.fillText(t, 44, 50 + i * 40));
   g.strokeStyle = '#23357a';
   g.lineWidth = 2;
   g.strokeRect(60, 252, 60, 44);

@@ -1,146 +1,124 @@
-import { z } from 'zod';
+import type { Fact } from './data';
 
-// Exam week as numbers: what a choice does to energy, calm, friends and
-// knowledge, how a paper goes, and which ending fits. Pure logic; the test plays
-// all 16,384 ways through the week to see that no single habit always wins.
+// The rules of the exam week without a picture: the clock of the night, tired
+// eyes, what one still knows in the morning, and the marks.
 
-export const DOINGS = [
-  'library',
-  'group',
-  'chai',
-  'rest',
-  'sleep',
-  'late',
-  'allnight',
-  'friend',
-] as const;
-export type Doing = (typeof DOINGS)[number];
+/** The night in the library: from nine in the evening to six in the morning. */
+export const NIGHT = { from: 21, hours: 9 };
+/** Real seconds of one hour of the night. */
+export const HOUR = 6.4;
+export const GLASSES = 3;
 
-export interface Effect {
-  energy?: number | undefined;
-  calm?: number | undefined;
-  friends?: number | undefined;
-  know?: number | undefined;
-}
-
-export interface Week {
-  /** Next part of the week: 0–6 are choices, and a paper follows 0, 3 and 6. */
-  step: number;
-  /** Whether the paper after this step is written already. */
-  energy: number;
-  calm: number;
-  friends: number;
-  /** For the next paper only. */
-  know: number;
-  /** Study without a break makes less and less sense. */
-  tiredOfBooks: number;
-  marks: number[];
-  /** Ids of the choices so far. */
-  chosen: string[];
-}
-
-const share = z.number().min(0).max(100);
-export const weekSchema = z.strictObject({
-  step: z.number().int().min(0).max(7),
-  energy: share,
-  calm: share,
-  friends: share,
-  know: share,
-  tiredOfBooks: z.number().min(0),
-  marks: z.array(share).max(3),
-  chosen: z.array(z.string()).max(7),
-});
-
-export const newWeek = (): Week => ({
-  step: 0,
-  energy: 66,
-  calm: 58,
-  friends: 34,
-  know: 16,
-  tiredOfBooks: 0,
-  marks: [],
-  chosen: [],
-});
-
-const BASE: Record<Doing, Required<Effect>> = {
-  library: { energy: -14, calm: -10, friends: -4, know: 34 },
-  group: { energy: -13, calm: -5, friends: 8, know: 22 },
-  chai: { energy: 6, calm: 15, friends: 10, know: 0 },
-  rest: { energy: 19, calm: 13, friends: 2, know: 0 },
-  sleep: { energy: 46, calm: 12, friends: -3, know: 0 },
-  late: { energy: 12, calm: -5, friends: 0, know: 26 },
-  allnight: { energy: -24, calm: -14, friends: 1, know: 44 },
-  friend: { energy: 13, calm: 8, friends: 17, know: 3 },
+export const clockText = (hour: number): string => {
+  const h = Math.floor(hour) % 24,
+    m = Math.floor((hour % 1) * 60);
+  return `${String(h).padStart(2, '0')}:${String(m - (m % 5)).padStart(2, '0')}`;
 };
-const STUDY: readonly Doing[] = ['library', 'group', 'late', 'allnight'];
 
-const clamp = (n: number) => Math.min(100, Math.max(0, n));
+/** Eyes that want to close. */
+export class Drowsy {
+  /** 0 wide awake … 1 asleep. */
+  value = 0;
+  /** How strongly they close (1/s); chai makes it less for a while. */
+  private calm = 0;
 
-/** How well a head works: tired or worried ones take in less. */
-export const focus = (w: Pick<Week, 'energy' | 'calm'>): number =>
-  (0.45 + 0.55 * Math.min(1, w.energy / 60)) *
-  (0.6 + 0.4 * Math.min(1, w.calm / 45));
-
-export function give(w: Week, e: Effect): void {
-  w.energy = clamp(w.energy + (e.energy ?? 0));
-  w.calm = clamp(w.calm + (e.calm ?? 0));
-  w.friends = clamp(w.friends + (e.friends ?? 0));
-  w.know = clamp(w.know + (e.know ?? 0));
+  /** True at the moment when one falls asleep. */
+  update(dt: number, tired: number): boolean {
+    this.calm = Math.max(0, this.calm - dt);
+    const pull = (0.045 + 0.15 * tired) * (this.calm > 0 ? 0.25 : 1);
+    // The heavier the lids, the faster they come down.
+    this.value += dt * pull * (0.7 + this.value * 1.3);
+    if (this.value < 1) return false;
+    this.value = 1;
+    return true;
+  }
+  /** Head up! Counts only when the eyes are closing. */
+  jerk(): boolean {
+    if (this.value < 0.4) return false;
+    this.value = Math.max(0.08, this.value - 0.6);
+    return true;
+  }
+  chai() {
+    this.value = 0;
+    this.calm = 11;
+  }
+  /** How far the lids are down, 0..1. */
+  get lids(): number {
+    const v = Math.max(0, (this.value - 0.34) / 0.66);
+    return v * v * (3 - 2 * v);
+  }
 }
 
-/** One choice of the week. */
-export function live(w: Week, id: string, doing: Doing): void {
-  const b = BASE[doing];
-  const learned = b.know * focus(w) * 0.78 ** w.tiredOfBooks;
-  give(w, { ...b, know: learned });
-  if (STUDY.includes(doing)) w.tiredOfBooks += 1;
-  else w.tiredOfBooks = 0;
-  w.chosen.push(id);
+export interface Night {
+  /** Numbers of the facts that were read. */
+  read: number[];
+  glasses: number;
+  /** Hours of sleep, and how good it was (0..1). */
+  slept: number;
+  deep: number;
 }
 
-/** Papers are written after these steps. */
-export const PAPERS = [0, 3, 6] as const;
-export const paperAfter = (step: number): number =>
-  PAPERS.indexOf(step as (typeof PAPERS)[number]);
+/** 0 falls asleep over the paper … 1 fresh. */
+export const energyOf = ({ slept, deep, glasses }: Night): number =>
+  Math.min(1, 0.12 + (slept / 5) * (0.55 + 0.45 * deep) + glasses * 0.05);
+/** 0 calm … 1: the pen dances. */
+export const shakeOf = ({ glasses }: Night): number =>
+  Math.max(0, glasses - 1) / (GLASSES - 1);
 
-/** Seconds for one question: a rested head reads faster. */
-export const secondsPerQuestion = (w: Week) => Math.round(11 + 0.15 * w.energy);
-/** Wrong answers one can cross out, one in each of so many questions. */
-export const crossedOut = (w: Week) => Math.min(5, Math.floor(w.know / 14));
-
-export const QUESTIONS = 5;
-
-/** The mark of a paper from what one knew, the answers, and the state of the head. */
-export function mark(w: Week, right: number): number {
-  const known = Math.min(1, w.know / 60) * 46;
-  const answers = (right / QUESTIONS) * 40;
-  const head = focus(w) * 14;
-  return Math.round(clamp(known + answers + head));
+/**
+ * Three questions of the six facts. Every second person has bad luck: one of
+ * them is always something that was not read, if there is any.
+ */
+export function questionsOf(
+  facts: readonly Fact[],
+  read: readonly number[],
+  random: () => number,
+): number[] {
+  const mix = (list: number[]) => {
+    for (let i = list.length - 1; i > 0; i -= 1) {
+      const k = Math.floor(random() * (i + 1));
+      [list[i], list[k]] = [list[k]!, list[i]!];
+    }
+    return list;
+  };
+  const all = facts.map((_, i) => i);
+  const known = mix(all.filter((i) => read.includes(i))),
+    open = mix(all.filter((i) => !read.includes(i)));
+  const asked = known.slice(0, open.length ? 2 : 3);
+  while (asked.length < 3) asked.push((open.shift() ?? known[asked.length])!);
+  return mix(asked);
 }
 
-/** The paper is over: write the mark, and forget most of it by the evening. */
-export function sit(w: Week, right: number): number {
-  const m = mark(w, right);
-  w.marks.push(m);
-  w.know = clamp(8 + w.know * 0.12);
-  w.tiredOfBooks = 0;
-  give(w, { energy: -12, calm: m >= 60 ? 6 : -6 });
-  return m;
+export interface Answer {
+  /** Undefined: nothing was written. */
+  right: boolean | undefined;
+  /** 0..1 of the word that is on the paper. */
+  done: number;
+  neat: number;
+}
+/** Out of ten: three for each answer, one for the handwriting. */
+export function markOf(answers: readonly Answer[]): number {
+  let mark = 0,
+    neat = 0,
+    n = 0;
+  for (const a of answers) {
+    if (a.right && a.done > 0.6) mark += a.done >= 0.99 ? 3 : 2;
+    if (a.done > 0.5) {
+      neat += a.neat;
+      n += 1;
+    }
+  }
+  return mark + (n === 3 && neat / n > 0.45 ? 1 : 0);
 }
 
-export type EndingId =
-  'balance' | 'topper' | 'friends' | 'asleep' | 'steady' | 'again';
+/** Seconds of the exam; whoever comes late has less. */
+export const EXAM = 64;
+export const LATE = 9;
 
-export const average = (w: Week) =>
-  w.marks.reduce((a, b) => a + b, 0) / Math.max(1, w.marks.length);
-
-export function ending(w: Week): EndingId {
-  const m = average(w);
-  if (Math.min(...w.marks) < 45) return 'again';
-  if (w.energy < 14 || w.calm < 12) return 'asleep';
-  if (m >= 77 && w.friends >= 55 && w.calm >= 45 && w.energy >= 36)
-    return 'balance';
-  if (m >= 80) return 'topper';
-  if (w.friends >= 72) return 'friends';
-  return 'steady';
+/** The hall door: open (1) until one is near, then it closes. */
+export function doorOpen(left: number, inTime: number): number {
+  // `left`: metres to the door; it is just open enough for a good runner.
+  if (left > 16) return 1;
+  const gap = 0.24 + 0.5 * inTime;
+  return Math.max(0.12, gap + (1 - gap) * Math.max(0, (left - 4) / 12));
 }
