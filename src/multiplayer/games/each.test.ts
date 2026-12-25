@@ -1,0 +1,222 @@
+import { describe, expect, test, vi } from 'vitest';
+import campusJson from '../../../data/campus.json';
+import minigamesJson from '../../../data/minigames.json';
+import { quiz } from '../../minigames/quiz/game';
+import type { Session } from '../../minigames/types';
+import { rng } from '../../systems/npc';
+import { InputState } from '../../systems/input-map';
+import { loadCampus } from '../../world/campus-loader';
+import type { SharedContext } from '../contract';
+import type { Match, Member } from '../protocol';
+import { hiddenFriends } from '../scene/hidden';
+import { GATHER, GRACE, LIMIT, SharedEach } from './each';
+import type { EachGame } from './each';
+import { placeRound } from './each-games';
+import { eachEvent, finalLines, pointsIn, tableOf } from './each-table';
+import type { EachEvent } from './each-table';
+
+const e = (n: number, over = false): EachEvent => ({ n, over });
+
+describe('the table', () => {
+  test('the best first, the same rank for the same score', () => {
+    const rows = tableOf(
+      ['p1', 'p2', 'p3', 'p4'],
+      new Map([
+        ['p1', e(2, true)],
+        ['p2', e(4)],
+        ['p3', e(2)],
+      ]),
+      new Set(['p1', 'p2']),
+    );
+    expect(rows.map((r) => [r.id, r.rank, r.state])).toEqual([
+      ['p2', 1, 'plays'],
+      ['p1', 2, 'done'],
+      ['p3', 2, 'left'],
+      ['p4', 4, 'left'],
+    ]);
+    expect(finalLines(rows, (id) => id.toUpperCase())).toEqual([
+      '1. P2: 4 (not finished)',
+      '2. P1: 2',
+      '2. P3: 2 (left)',
+      '4. P4: 0 (left)',
+    ]);
+  });
+  test('reads the score on the sign', () => {
+    expect(['3 / 5', '12 pts', '2 / 5 books', ''].map(pointsIn)).toEqual([
+      3, 12, 2, 0,
+    ]);
+  });
+  test('takes nothing but numbers and a room', () => {
+    for (const bad of [
+      { n: -1, over: false },
+      { n: 1.5, over: false },
+      { n: 1, over: false, text: 'hello' },
+      { n: 1, over: false, room: 'a b' },
+    ])
+      expect(eachEvent.safeParse(bad).success).toBe(false);
+  });
+});
+
+/** Friends with a quiz each, and a line between them. */
+function friends(count: number, game: Partial<EachGame> = {}) {
+  const ids = Array.from({ length: count }, (_, i) => `p${i + 1}`);
+  const match: Match = {
+    id: 1,
+    game: 'quiz',
+    mode: 'five',
+    sides: 'each',
+    seed: 5,
+    teams: [ids.map((id) => ({ id })), []],
+    host: 'p1',
+  };
+  const here = new Set(ids);
+  const heard = new Map<string, (from: string, event: unknown) => void>();
+  const place = vi.fn();
+  const all = ids.map((you) => {
+    const input = new InputState();
+    input.setContext('minigame');
+    const line = { up: true, sent: 0 };
+    const ctx = {
+      input,
+      random: rng(match.seed),
+      data: minigamesJson,
+      venue: { spaceId: `ROOM-${you}` },
+      match,
+      you,
+      present: () => here,
+      nameOf: (m: Member) => ('id' in m && m.id === you ? 'You' : 'Friend'),
+      send: (event: unknown) => {
+        if (!line.up) return false;
+        line.sent += 1;
+        for (const [id, fn] of heard) if (id !== you) fn(you, event);
+        return true;
+      },
+      onEvent: (fn: (from: string, event: unknown) => void) =>
+        void heard.set(you, fn),
+    } as unknown as SharedContext;
+    const session = new SharedEach(ctx, {
+      open: async (c, mode): Promise<Session> => quiz.start(c, mode),
+      place,
+      ...game,
+    });
+    return {
+      session,
+      line,
+      press: (n: number) => {
+        input.down(`Digit${n}`);
+        input.up(`Digit${n}`);
+      },
+    };
+  });
+  const run = async (seconds: number, who = all) => {
+    for (let t = 0; t < seconds; t += 0.1) {
+      for (const f of who) f.session.update(0.1);
+      await Promise.resolve();
+    }
+  };
+  return { all, run, here, place };
+}
+type Friend = ReturnType<typeof friends>['all'][number];
+
+/** Answers all five questions, `right` of them well. */
+async function answer(f: Friend, right: number, run: () => Promise<void>) {
+  for (let i = 0; i < 5; i += 1) {
+    const { question } = f.session.hud();
+    const known = minigamesJson.quiz.find((q) => q.text === question!.text)!;
+    f.press(1 + (i < right ? known.answer : (known.answer + 1) % 4));
+    await run();
+  }
+}
+
+describe('a quiz for each', () => {
+  test('same questions, one table, and it ends when all are done', async () => {
+    const { all, run, place } = friends(2);
+    const [a, b] = all as [Friend, Friend];
+    await run(1);
+    expect(place.mock.calls.map((c) => c.slice(1)).sort()).toEqual([
+      [0, 'ROOM-p1'],
+      [1, 'ROOM-p1'],
+    ]);
+    expect(a.session.hud().question).toBeDefined();
+    expect(b.session.hud().question).toEqual(a.session.hud().question);
+    await answer(a, 4, () => run(0.2));
+    await run(1);
+    expect(a.session.result()).toBeUndefined();
+    expect(a.session.hud().status).toBe('You are done. Waiting for Friend…');
+    await answer(b, 2, () => run(0.2));
+    await run(1);
+    expect(a.session.result()!.details).toEqual([
+      'Everybody:',
+      '1. You: 4',
+      '2. Friend: 2',
+    ]);
+    expect(b.session.result()!.details).toEqual([
+      'Everybody:',
+      '1. Friend: 4',
+      '2. You: 2',
+    ]);
+  });
+
+  test('at most two scores a second, and the last one is not lost', async () => {
+    const { all, run } = friends(2);
+    const [a, b] = all as [Friend, Friend];
+    await run(1);
+    a.line.sent = 0;
+    a.line.up = false;
+    await answer(a, 5, () => run(0.1));
+    await answer(b, 1, () => run(0.1));
+    await run(3);
+    expect(a.session.result()).toBeUndefined();
+    a.line.up = true;
+    await run(1);
+    expect(a.line.sent).toBeLessThanOrEqual(2);
+    expect(b.session.result()!.details).toContain('1. Friend: 5');
+    expect(a.session.result()!.details).toContain('1. You: 5');
+  });
+
+  test('does not wait for somebody who has left', async () => {
+    const { all, run, here } = friends(2);
+    const [a] = all as [Friend, Friend];
+    await run(1);
+    await answer(a, 3, () => run(0.1));
+    here.delete('p2');
+    await run(1, [a]);
+    expect(a.session.result()!.details).toContain('2. Friend: 0 (left)');
+  });
+
+  test('nobody waits for ever: not for the start, not for the end', async () => {
+    const { all, run } = friends(2);
+    const [a] = all as [Friend, Friend];
+    await run(GATHER - 1, [a]);
+    expect(a.session.hud().question).toBeUndefined();
+    await run(2, [a]);
+    expect(a.session.hud().question).toBeDefined();
+    await run(LIMIT + GRACE, [a]);
+    expect(a.session.result()!.details).toContain(
+      '1. Friend: 0 (not finished)',
+    );
+  });
+
+  test('friends on the same spot are not drawn while they play', async () => {
+    const { all, run, here, place } = friends(3, { hides: true });
+    await run(1);
+    expect(hiddenFriends.has('p2')).toBe(true);
+    expect(place).not.toHaveBeenCalled();
+    here.delete('p3');
+    await run(0.2, [all[0]!]);
+    expect(hiddenFriends.has('p3')).toBe(false);
+    for (const f of all) f.session.dispose();
+    expect(hiddenFriends.size).toBe(0);
+  });
+});
+
+test('eight friends stand apart from each other in the open', () => {
+  const { campus } = loadCampus(campusJson, { mode: 'site-plan' });
+  const [x, z] = campus.areas.find((a) => a.id === 'basketball')!.polygon![0]!;
+  const spots = Array.from({ length: 8 }, (_, i) =>
+    placeRound(campus, [x, 0, z], i),
+  );
+  for (const [i, p] of spots.entries())
+    for (const q of spots.slice(i + 1))
+      expect(Math.hypot(p[0] - q[0], p[2] - q[2])).toBeGreaterThan(0.7);
+});
