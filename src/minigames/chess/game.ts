@@ -5,6 +5,7 @@ import { Friends } from '../board/friends';
 import type { Spot as Stool } from '../board/friends';
 import { TableLight } from '../board/light';
 import { Hands } from '../board/motion';
+import { Steam } from '../board/puffs';
 import { BETWEEN, keepClear, REACH, Rival } from '../board/rival';
 import type { Spot } from '../board/rival';
 import { Seat } from '../board/seat';
@@ -13,7 +14,6 @@ import {
   ChessClock,
   notebook,
   phone,
-  Steam,
   teaCup,
   teaGlass,
   thingsMesh,
@@ -202,7 +202,7 @@ export class ChessSession implements Session {
       [0.322, 0.07, 0.29, 0.03],
       [0.302, 0.052, -0.3, 0.036],
     ]);
-    this.seat.root.add(this.things, this.clock.group, this.steam.group);
+    this.seat.root.add(this.things, this.clock.group, this.steam.puffs.points);
     this.casters = [...this.set.casters, this.things, ...this.rival.shadows];
     this.seat.reveal((renderer, first) => this.set.board.draw(renderer, first));
   }
@@ -711,7 +711,7 @@ export class ChessSession implements Session {
       rival.castShadow(seat.root);
       this.light.touch();
     }
-    this.steam.update(dt, Math.atan2(seat.eye.x, seat.eye.z));
+    this.steam.update(dt);
   }
 
   // ------------------------------------------------------------ every frame

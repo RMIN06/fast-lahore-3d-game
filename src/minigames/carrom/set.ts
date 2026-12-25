@@ -8,6 +8,7 @@ import type { Movable } from '../board/motion';
 import { WOOD_GLSL } from '../board/wood';
 import type { AimLine } from './aim';
 import { BOARD, POCKETS } from './physics';
+import { Powder } from './powder';
 import { BASE, COINS, kindOf, STRIKER } from './rules';
 
 // The carrom board: polished ply with printed lines, a sheesham frame, net
@@ -315,6 +316,7 @@ export class CarromSet {
   private readonly one = new THREE.Vector3(1, 1, 1);
   private readonly up = new THREE.Vector3(0, 1, 0);
   private readonly guide: Guide;
+  readonly powder = new Powder();
 
   constructor(light: TableLight) {
     this.group.name = 'carrom-set';
@@ -346,10 +348,11 @@ export class CarromSet {
     });
     light.apply(surface, 'carrom-board', true, (s) => {
       s.uniforms.uWood = { value: this.wood.texture };
+      s.uniforms.uPowder = { value: this.powder.texture };
       vertex(s, 'varying vec3 vPos;', 'vPos = position;');
       fragment(
         s,
-        'varying vec3 vPos; uniform sampler2D uWood; float tRough = 0.3;',
+        `varying vec3 vPos; uniform sampler2D uWood, uPowder;\n${WOOD_GLSL}\nfloat tRough = 0.3;`,
         `{
           vec2 q = abs(vPos.xz) - ${(BOARD.half - BOARD.pocket).toFixed(5)};
           float hole = length(q) - ${BOARD.pocket.toFixed(5)};
@@ -358,7 +361,12 @@ export class CarromSet {
           // Rounded, darker rim of the holes; the frame shades the edge.
           float rim = smoothstep(0.0016, 0.0, hole);
           diffuseColor.rgb = wood.rgb * (1.0 - 0.65 * rim);
-          tRough = wood.a;
+          // Powder: fine grains that lie in clouds, dull where they are thick.
+          float dust = texture2D(uPowder, vPos.xz / ${(BOARD.half * 2).toFixed(4)} + 0.5).r;
+          float grain = 0.55 + 0.9 * twNoise(vPos.xzy * 900.0) * twNoise(vPos.xzy * 260.0 + 3.0) * 1.6;
+          dust = clamp(dust * grain, 0.0, 1.0);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.86, 0.85), dust * 0.5);
+          tRough = mix(wood.a, 0.85, min(1.0, dust * 1.5));
           float edge = ${BOARD.half.toFixed(4)} - max(abs(vPos.x), abs(vPos.z));
           tShade = mix(0.62, 1.0, smoothstep(0.0, 0.012, edge));
         }`,
@@ -494,6 +502,7 @@ export class CarromSet {
       m.dispose();
     }
     this.ink?.dispose();
+    this.powder.dispose();
     this.wood.dispose();
   }
 }

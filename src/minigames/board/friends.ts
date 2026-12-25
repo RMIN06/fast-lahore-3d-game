@@ -89,6 +89,8 @@ export class Friends {
   readonly watchers: Watchers;
   private readonly stools?: InstancedMesh;
   private readonly at = new Vector3();
+  /** Top of the spare stool (table frame). */
+  readonly beside?: readonly [x: number, y: number, z: number];
 
   constructor(
     ctx: MiniGameContext,
@@ -96,6 +98,8 @@ export class Friends {
     spots: readonly Spot[],
     most: number,
     rival: { id: string; body: 'male' | 'female'; person?: PersonId },
+    /** A stool for things, if there is room. */
+    spare?: Spot,
   ) {
     const free = spots.filter((p) => fits(ctx, table, p)).slice(0, most);
     const places = free.map(([x, z]): Place => {
@@ -115,8 +119,13 @@ export class Friends {
       seedFor(rival.id, rival.body, rival.person, free.length),
       3,
     );
+    const all = [...free];
+    if (spare && fits(ctx, table, spare, 0.18)) {
+      this.beside = [spare[0], FLOOR + SEAT, spare[1]];
+      all.push(spare);
+    }
     // Unit tests have no page to draw anything on.
-    if (typeof document === 'undefined' || !free.length) return;
+    if (typeof document === 'undefined' || !all.length) return;
     const stools = new InstancedMesh(
       stool(),
       [
@@ -127,12 +136,12 @@ export class Friends {
           metalness: 0.85,
         }),
       ],
-      free.length,
+      all.length,
     );
     stools.name = 'friends-stools';
     stools.castShadow = stools.receiveShadow = true;
     const m = new Matrix4();
-    free.forEach(([x, z], i) =>
+    all.forEach(([x, z], i) =>
       stools.setMatrixAt(i, m.makeTranslation(x, FLOOR, z)),
     );
     table.add(stools);
@@ -159,7 +168,12 @@ export class Friends {
 }
 
 /** Is there room for a stool and somebody on it, with no wall in between? */
-function fits(ctx: MiniGameContext, table: Group, [x, z]: Spot): boolean {
+function fits(
+  ctx: MiniGameContext,
+  table: Group,
+  [x, z]: Spot,
+  room = ROOM,
+): boolean {
   const { R, world, player } = ctx;
   if (!world) return true;
   const notYou = (c: { handle: number }) =>
@@ -169,7 +183,7 @@ function fits(ctx: MiniGameContext, table: Group, [x, z]: Spot): boolean {
     world.intersectionWithShape(
       to,
       { x: 0, y: 0, z: 0, w: 1 },
-      new R.Cylinder(0.55, ROOM),
+      new R.Cylinder(0.55, room),
       undefined,
       undefined,
       undefined,

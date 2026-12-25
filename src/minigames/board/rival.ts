@@ -44,8 +44,6 @@ interface Grip {
   at: Spot;
   from: number;
   until: number;
-  /** Lies behind the thing and flicks it away instead of holding it. */
-  flick?: Spot;
 }
 
 export interface RivalLook {
@@ -168,12 +166,11 @@ export class Rival {
   // ------------------------------------------------------------- what to do
 
   /** The hand is at `at` from `from` until `until` (seconds from now). */
-  take(at: Spot, from: number, until: number, flick?: Spot) {
+  take(at: Spot, from: number, until: number) {
     this.grips.push({
       at,
       from: this.t + from,
       until: this.t + until,
-      ...(flick ? { flick } : {}),
     });
   }
   /** Lets go of everything and goes home. */

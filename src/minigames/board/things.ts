@@ -4,17 +4,13 @@ import {
   CircleGeometry,
   Color,
   CylinderGeometry,
-  DoubleSide,
   ExtrudeGeometry,
   Float32BufferAttribute,
   Group,
   LatheGeometry,
   Mesh,
-  MeshBasicMaterial,
   MeshStandardMaterial,
-  NormalBlending,
   PlaneGeometry,
-  RepeatWrapping,
   Shape,
   SRGBColorSpace,
   TorusGeometry,
@@ -120,8 +116,8 @@ export function teaGlass(full = 0.82): BufferGeometry {
         [0.0232, 0.006],
         [0, 0.006],
       ]),
-      '#b9c3c0',
-      0.08,
+      '#7f918b',
+      0.06,
     ),
     part(
       turned([
@@ -131,8 +127,8 @@ export function teaGlass(full = 0.82): BufferGeometry {
         [r(h) - 0.0018, h - 0.001],
         [r(y) - 0.0016, y + 0.001],
       ]),
-      '#cfd8d4',
-      0.06,
+      '#7f918b',
+      0.05,
     ),
   ]);
 }
@@ -315,6 +311,46 @@ export function powderTin(): BufferGeometry {
   return join(parts);
 }
 
+/** The same colours in the light of the room. */
+export function plainMaterial(): MeshStandardMaterial {
+  const m = new MeshStandardMaterial({ envMapIntensity: 0.7 });
+  m.onBeforeCompile = (s) => {
+    vertex(s, 'attribute vec4 tint; varying vec4 vTint;', 'vTint = tint;');
+    fragment(
+      s,
+      'varying vec4 vTint; float tRough = 0.5;',
+      'diffuseColor.rgb = vTint.rgb; tRough = vTint.a;',
+    );
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <roughnessmap_fragment>',
+      ROUGH,
+    );
+  };
+  m.customProgramCacheKey = () => 'things-plain';
+  return m;
+}
+
+/** A round steel tray. */
+export function tray(r = 0.15): BufferGeometry {
+  return part(
+    turned(
+      [
+        [0, 0],
+        [r - 0.012, 0],
+        [r, 0.014],
+        [r + 0.002, 0.0145],
+        [r + 0.0015, 0.0155],
+        [r - 0.001, 0.0148],
+        [r - 0.0125, 0.0014],
+        [0, 0.0014],
+      ],
+      40,
+    ),
+    '#b8bdc2',
+    0.24,
+  );
+}
+
 /** Vertex colours under the table's own lamp. */
 export function thingMaterial(light: TableLight): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ envMapIntensity: 0.7 });
@@ -333,115 +369,16 @@ export function thingMaterial(light: TableLight): MeshStandardMaterial {
 }
 
 export function thingsMesh(
-  light: TableLight,
+  /** The lamp over the table; undefined for things that stand beside it. */
+  light: TableLight | undefined,
   parts: readonly BufferGeometry[],
 ): Mesh {
-  const mesh = new Mesh(join(parts), thingMaterial(light));
+  const mesh = new Mesh(
+    join(parts),
+    light ? thingMaterial(light) : plainMaterial(),
+  );
   mesh.name = 'table-things';
   return mesh;
-}
-
-/** Warm air over tea: two thin veils that rise, turned to the eye. */
-export class Steam {
-  readonly group = new Group();
-  private readonly material: MeshBasicMaterial;
-  private readonly map?: CanvasTexture;
-  private readonly shape: PlaneGeometry;
-  private t = 0;
-
-  /** @param cups Where it rises, and how wide the cup is (m). */
-  constructor(
-    cups: readonly (readonly [x: number, y: number, z: number, r: number])[],
-    strength = 0.34,
-    height = 0.13,
-  ) {
-    this.group.name = 'steam';
-    this.map = veil();
-    this.material = new MeshBasicMaterial({
-      ...(this.map ? { map: this.map } : {}),
-      color: '#ffffff',
-      transparent: true,
-      opacity: strength,
-      depthWrite: false,
-      side: DoubleSide,
-      blending: NormalBlending,
-      fog: false,
-      toneMapped: false,
-    });
-    this.material.onBeforeCompile = (s) => {
-      // Wisps move up inside the veil and fade at its top.
-      s.uniforms.uT = this.clock;
-      s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float uT;')
-        .replace(
-          '#include <map_fragment>',
-          `#ifdef USE_MAP
-            vec2 q = vMapUv; float up = q.y;
-            q.x += 0.07 * sin(up * 5.0 - uT * 1.1) * up;
-            float a = texture2D(map, vec2(q.x * 0.5, up * 0.45 - uT * 0.11)).r;
-            float b = texture2D(map, vec2(q.x * 0.6 + 0.4, up * 0.6 - uT * 0.17)).r;
-            float side = smoothstep(0.0, 0.42, q.x) * smoothstep(1.0, 0.58, q.x);
-            diffuseColor.a *= smoothstep(0.42, 1.05, a + b * 0.75) * side * smoothstep(0.0, 0.12, up) * pow(1.0 - up, 1.35);
-          #endif`,
-        );
-    };
-    this.material.customProgramCacheKey = () => 'table-steam';
-    this.shape = new PlaneGeometry(1, 1).translate(0, 0.5, 0);
-    for (const [x, y, z, r] of cups) {
-      const m = new Mesh(this.shape, this.material);
-      m.position.set(x, y, z);
-      m.scale.set(r * 2.6, height, 1);
-      m.renderOrder = 4;
-      this.group.add(m);
-    }
-  }
-  private readonly clock = { value: 0 };
-
-  /** `yaw`: way to the eye in the parent's frame. */
-  update(dt: number, yaw = 0) {
-    this.t += dt;
-    this.clock.value = this.t;
-    for (const m of this.group.children) m.rotation.y = yaw;
-  }
-  set strength(v: number) {
-    this.material.opacity = v;
-    this.group.visible = v > 0.01;
-  }
-
-  dispose() {
-    this.group.removeFromParent();
-    this.shape.dispose();
-    this.material.dispose();
-    this.map?.dispose();
-  }
-}
-
-/** Soft clouds that repeat, 64 x 64. */
-function veil(): CanvasTexture | undefined {
-  if (typeof document === 'undefined') return undefined;
-  const n = 64;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = n;
-  const c = canvas.getContext('2d')!;
-  c.fillStyle = '#000';
-  c.fillRect(0, 0, n, n);
-  c.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 26; i += 1) {
-    const x = (i * 23.7) % n,
-      y = (i * 41.3) % n,
-      r = 7 + ((i * 5.1) % 9);
-    for (const dx of [-n, 0, n])
-      for (const dy of [-n, 0, n]) {
-        const g = c.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
-        g.addColorStop(0, 'rgba(120,120,120,0.75)');
-        g.addColorStop(1, 'rgba(120,120,120,0)');
-        c.fillStyle = g;
-        c.fillRect(x + dx - r, y + dy - r, r * 2, r * 2);
-      }
-  }
-  const t = new CanvasTexture(canvas);
-  t.wrapS = t.wrapT = RepeatWrapping;
-  return t;
 }
 
 /** The two dials of a chess clock show the time each side has really used. */
