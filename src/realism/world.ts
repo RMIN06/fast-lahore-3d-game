@@ -135,7 +135,8 @@ async function loadModel(name: string, aniso: number): Promise<THREE.Group> {
     o.material = sharedMaterial(key, aniso);
     o.castShadow = !NO_SHADOW.has(key);
     o.receiveShadow = true;
-    if (GROUND.has(key)) o.renderOrder = 1;
+    // The base sheets lie under the lawns and pitches: last of all.
+    if (GROUND.has(key)) o.renderOrder = o.name.endsWith('-ground') ? 1.5 : 1;
     o.matrixAutoUpdate = false;
     o.updateMatrix();
   });

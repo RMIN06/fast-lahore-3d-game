@@ -33,7 +33,7 @@ const OFF = 15 * DEG;
 /** Clicks earlier than this are not meant for this ball. */
 export const TOO_SOON = 0.36;
 
-const POWER = { ground: 25.5, loft: 30, block: 3.4 } as const;
+const POWER = { ground: 30.5, loft: 30, block: 3.4 } as const;
 const FITS: Record<Fit, { window: number; speed: number }> = {
   right: { window: 1.2, speed: 1 },
   fair: { window: 1, speed: 0.93 },
@@ -150,7 +150,7 @@ export function stroke(
     return {
       ...base,
       grade: 'good',
-      speed: full * (1 - 0.2 * k),
+      speed: full * (0.86 - 0.24 * k),
       angle: wrap(aim + side * OFF * k),
       // Early gets under it, late squeezes it down.
       up:
