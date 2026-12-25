@@ -122,3 +122,20 @@ export async function forceAct(
     );
   return id;
 }
+
+/** Cricket asks for level, length and target; a click then skips the walk of the teams. */
+export async function startCricket(page: Page): Promise<void> {
+  for (const question of ['How good', 'How long', 'How many runs']) {
+    await expect(page.getByTestId('mg-question')).toContainText(question);
+    await page.keyboard.press('Digit1');
+  }
+  await expect(page.getByTestId('cricket-big-word')).toContainText('runs');
+  await page.waitForTimeout(500);
+  await page.mouse.click(400, 260);
+  await expect(page.getByTestId('mg-status')).toContainText('Over');
+}
+/** Esc pauses a cricket match; leaving is a choice of its own. */
+export async function leaveCricket(page: Page): Promise<void> {
+  await expect(page.getByTestId('mg-question')).toBeVisible();
+  await page.getByRole('button', { name: 'Leave match' }).click();
+}

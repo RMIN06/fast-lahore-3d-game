@@ -1,6 +1,13 @@
 import { expect as strict, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { goToPlace, playerPosition, startNewGame, teleport } from './helpers';
+import {
+  goToPlace,
+  leaveCricket,
+  playerPosition,
+  startCricket,
+  startNewGame,
+  teleport,
+} from './helpers';
 
 // Arrow keys: walking and running beside W A S D, turning (a setting), the
 // phone and the menus, and everything that keeps its own arrows.
@@ -357,11 +364,13 @@ test('sports and chess: arrows play the game', async ({ page }) => {
     await phone.getByRole('tab', { name: 'Games' }).click();
     await phone.getByTestId(`play-${id}-${mode}`).click();
     await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
+    if (id === 'cricket') await startCricket(page);
     await expect(page.getByTestId('mg-status')).not.toHaveText('Starting…');
     await page.waitForTimeout(500);
   };
-  const leave = async () => {
+  const leave = async (id = '') => {
     await press(page, 'Escape');
+    if (id === 'cricket') await leaveCricket(page);
     await expect(page.getByTestId('mg-id')).not.toContainText(':');
   };
 
@@ -393,7 +402,7 @@ test('sports and chess: arrows play the game', async ({ page }) => {
         if (mode === 'batting' || mode === 'freethrows')
           expect(await walk(page, ['ArrowUp'], 400)).toBeLessThan(0.05);
       }
-      await leave();
+      await leave(id);
     });
 
   await test.step('chess', async () => {
