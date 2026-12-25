@@ -52,7 +52,10 @@ export const locationLabel = (l: Location) =>
   !l.buildingId
     ? 'Outdoors'
     : [
-        `Block ${signLetter(l.buildingId)} · ${l.buildingLabel}`,
+        `Block ${signLetter(l.buildingId)}`,
+        // "Block F" is already "F Block".
+        l.buildingLabel !== `${signLetter(l.buildingId)} Block` &&
+          l.buildingLabel,
         l.floorLabel,
         l.roomCode
           ? sameWords(l.roomCode, l.roomName ?? '')

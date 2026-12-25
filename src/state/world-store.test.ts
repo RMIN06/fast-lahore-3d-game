@@ -17,3 +17,12 @@ test('a room is not named twice on the sign of the place', () => {
   expect(inLab('CE-1', 'CE-1')).toBe(`${block} · CE-1`);
   expect(inLab('CS-1', 'Lecture room')).toBe(`${block} · CS-1 Lecture room`);
 });
+
+test('the F Block is named once', () => {
+  const at = {
+    buildingId: 'F',
+    buildingLabel: 'F Block',
+    floorLabel: 'Ground Floor',
+  };
+  expect(locationLabel(at)).toBe('Block F · Ground Floor');
+});
