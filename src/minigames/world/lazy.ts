@@ -1,3 +1,4 @@
+import { patient } from '../ahead';
 import { walkMap } from '../../state/npc-store';
 import type {
   MiniGameContext,
@@ -40,7 +41,7 @@ class LazySession implements Session {
   ) {
     this.freeMovement = !def.camera;
     this.ownsCamera = Boolean(def.camera);
-    def.load().then(
+    patient(def.load).then(
       (file) => {
         if (!this.gone) this.file = file;
       },
