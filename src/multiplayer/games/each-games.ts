@@ -4,51 +4,19 @@ import { yawTo } from '../../minigames/kit';
 import { MINIGAMES } from '../../minigames/registry';
 import type { MiniGameId } from '../../minigames/schema';
 import type { StreetSession } from '../../minigames/streetcricket/game';
-import type { Session, Vec3 } from '../../minigames/types';
+import type { Session } from '../../minigames/types';
 import { minigameData } from '../../state/minigame-store';
 import { usePlayerStore } from '../../state/player-store';
 import { useTaskStore } from '../../state/task-store';
 import { pointInPolygon } from '../../systems/campus-geometry';
-import type { Campus } from '../../types/campus';
 import { loadedCampus } from '../../world/campus';
 import { interiorLayouts } from '../../world/interiors';
-import { standingSpot } from '../../world/standing-spot';
 import type { SharedContext } from '../contract';
+import { placeRound } from './aside';
 import { SharedEach } from './each';
 import type { EachGame } from './each';
 
 // The games for one that friends play side by side, and where each of them stands.
-
-/** Nobody stands closer to a friend than this (m). */
-const APART = 1.3;
-
-/** The place of the player with this number round the first one; the same on every computer. */
-export function placeRound(
-  campus: Campus,
-  first: Vec3,
-  index: number,
-  allowed: (at: Vec3) => boolean = () => true,
-): Vec3 {
-  const places: Vec3[] = [first];
-  for (let ring = 1; ring <= 4 && places.length <= index; ring += 1)
-    for (let i = 0; i < 8 && places.length <= index; i += 1) {
-      const a = (i * Math.PI) / 4;
-      const free = standingSpot(campus, [
-        first[0] + Math.cos(a) * ring * APART,
-        first[1],
-        first[2] + Math.sin(a) * ring * APART,
-      ]);
-      if (
-        free &&
-        allowed(free) &&
-        places.every(
-          (p) => Math.hypot(p[0] - free[0], p[2] - free[2]) > APART - 0.1,
-        )
-      )
-        places.push(free);
-    }
-  return places[index] ?? first;
-}
 
 /** Into the room of the host, if this game is played in such a room. */
 function placeInRoom(ctx: SharedContext, index: number, wish?: string) {
@@ -77,14 +45,6 @@ function placeInRoom(ctx: SharedContext, index: number, wish?: string) {
     .requestTeleport({ position, yaw: yawTo(position, room.anchor) });
 }
 
-/** After a game that had put everybody on the same spot. */
-function placeAside(ctx: SharedContext, index: number) {
-  usePlayerStore.getState().requestTeleport({
-    position: placeRound(loadedCampus.campus, ctx.player.feet(), index),
-    yaw: ctx.player.yaw(),
-  });
-}
-
 const same = (id: MiniGameId): EachGame['open'] =>
   async function open(ctx, mode) {
     return MINIGAMES[id].start(ctx, mode);
@@ -94,7 +54,7 @@ const GAMES: Partial<Record<MiniGameId, EachGame>> = {
   quiz: { open: same('quiz'), place: placeInRoom },
   labdebug: { open: same('labdebug'), place: placeInRoom },
   bookhunt: { open: same('bookhunt'), place: placeInRoom },
-  basketball: { open: same('basketball'), place: placeAside, hides: true },
+  basketball: { open: same('basketball'), hides: true },
   streetcricket: {
     open: async (ctx) => {
       const game = await import('../../minigames/streetcricket/game');
@@ -102,7 +62,6 @@ const GAMES: Partial<Record<MiniGameId, EachGame>> = {
     },
     // The sign shows one round; the runs of all three count.
     points: (s) => (s as StreetSession).total,
-    place: placeAside,
     hides: true,
   },
 };

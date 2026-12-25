@@ -9,9 +9,9 @@ import { loadCampus } from '../../world/campus-loader';
 import type { SharedContext } from '../contract';
 import type { Match, Member } from '../protocol';
 import { hiddenFriends } from '../scene/hidden';
-import { GATHER, GRACE, LIMIT, SharedEach } from './each';
+import { placeAside, placeRound } from './aside';
+import { ASIDE, GATHER, GRACE, LIMIT, SharedEach } from './each';
 import type { EachGame } from './each';
-import { placeRound } from './each-games';
 import { eachEvent, finalLines, pointsIn, tableOf } from './each-table';
 import type { EachEvent } from './each-table';
 
@@ -197,6 +197,21 @@ describe('a quiz for each', () => {
     );
   });
 
+  test('scores and table ten times a second, not in every picture', async () => {
+    const points = vi.fn(() => 0);
+    const { all } = friends(1, { points });
+    const { session } = all[0]!;
+    const tables = new Set<unknown>();
+    for (let i = 0; i < 120; i += 1) {
+      session.update(1 / 60);
+      tables.add(session['rows']);
+      await Promise.resolve();
+    }
+    expect(tables.size).toBeLessThan(23);
+    expect(points.mock.calls.length).toBeGreaterThan(10);
+    expect(points.mock.calls.length).toBeLessThan(23);
+  });
+
   test('friends on the same spot are not drawn while they play', async () => {
     const { all, run, here, place } = friends(3, { hides: true });
     await run(1);
@@ -204,9 +219,11 @@ describe('a quiz for each', () => {
     expect(place).not.toHaveBeenCalled();
     here.delete('p3');
     await run(0.2, [all[0]!]);
+    expect(hiddenFriends.has('p3')).toBe(true);
+    await run(ASIDE + 0.2, [all[0]!]);
     expect(hiddenFriends.has('p3')).toBe(false);
     for (const f of all) f.session.dispose();
-    await vi.waitFor(() => expect(hiddenFriends.size).toBe(0), 3000);
+    expect(hiddenFriends.size).toBe(0);
   });
 });
 
@@ -218,5 +235,16 @@ test('eight friends stand apart from each other in the open', () => {
   );
   for (const [i, p] of spots.entries())
     for (const q of spots.slice(i + 1))
+      expect(Math.hypot(p[0] - q[0], p[2] - q[2])).toBeGreaterThan(0.7);
+});
+
+test('after a game on one spot all stand apart, and nobody on the spot', () => {
+  const { campus } = loadCampus(campusJson, { mode: 'site-plan' });
+  const [x, z] = campus.areas.find((a) => a.id === 'basketball')!.polygon![0]!;
+  const spots = Array.from({ length: 8 }, (_, i) =>
+    placeAside(campus, [x, 0, z], i),
+  );
+  for (const [i, p] of spots.entries())
+    for (const q of [[x, 0, z] as const, ...spots.slice(i + 1)])
       expect(Math.hypot(p[0] - q[0], p[2] - q[2])).toBeGreaterThan(0.7);
 });

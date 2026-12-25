@@ -25,7 +25,7 @@ export interface EachGame {
   /** The game puts all players on one spot: the others are not drawn there. */
   hides?: boolean;
   /** Gives everybody a place of his own, in the room of the host if there is one. */
-  place: (ctx: SharedContext, index: number, room?: string) => void;
+  place?: (ctx: SharedContext, index: number, room?: string) => void;
 }
 
 /** Nobody waits longer than this for the others to arrive (s). */
@@ -37,7 +37,10 @@ export const LIMIT = 300,
 const SEND = 0.5,
   REPEAT = 2;
 
-const ASIDE_MS = 1000;
+/** Who leaves is drawn again when the news has come that he stepped aside (s). */
+export const ASIDE = 1;
+/** The scores and the table are looked at so often (s). */
+const LOOK = 0.1;
 
 export class SharedEach implements Session {
   private inner: Session | undefined;
@@ -46,10 +49,12 @@ export class SharedEach implements Session {
   private gone = false;
   private readonly ids: string[];
   private readonly others: string[];
+  private readonly lastHere = new Map<string, number>();
   private readonly said = new Map<string, EachEvent>();
   private readonly mine: EachEvent;
   private rows: Row[] = [];
   private t = 0;
+  private sinceLook = LOOK;
   /** Seconds since your own score went out, and whether it is the newest. */
   private since = Infinity;
   private told = false;
@@ -90,17 +95,28 @@ export class SharedEach implements Session {
   update(dt: number) {
     if (this.done) return;
     this.t += dt;
+    if (!this.mine.over) this.inner?.update(dt);
+    this.sinceLook += dt;
+    if (this.sinceLook < LOOK) return;
+    this.look(this.sinceLook);
+    this.sinceLook = 0;
+  }
+
+  private look(dt: number) {
     const { ctx, mine } = this;
     const here = ctx.present();
     if (this.game.hides)
       for (const id of this.others)
-        if (here.has(id)) hiddenFriends.add(id);
-        else hiddenFriends.delete(id);
+        if (here.has(id)) {
+          hiddenFriends.add(id);
+          this.lastHere.set(id, this.t);
+        } else if (this.t > (this.lastHere.get(id) ?? 0) + ASIDE)
+          hiddenFriends.delete(id);
     if (!this.opened) {
       const all = this.others.every((id) => !here.has(id) || this.said.has(id));
       if (all || this.t > GATHER) this.open();
     }
-    if (!mine.over) this.play(dt);
+    if (!mine.over) this.count();
     this.tell(dt);
     this.rows = tableOf(this.ids, this.said, here);
     this.write();
@@ -120,7 +136,7 @@ export class SharedEach implements Session {
     this.opened = true;
     const { ctx, game } = this;
     if (!game.hides)
-      game.place(ctx, this.index(), this.said.get(ctx.match.host)?.room);
+      game.place?.(ctx, this.index(), this.said.get(ctx.match.host)?.room);
     game.open(ctx, ctx.match.mode).then(
       (session) => {
         if (this.gone) session.dispose();
@@ -133,13 +149,11 @@ export class SharedEach implements Session {
     );
   }
 
-  private play(dt: number) {
+  private count() {
     const { inner, mine } = this;
-    let n = mine.n;
-    if (inner) {
-      inner.update(dt);
-      n = this.game.points?.(inner) ?? pointsIn(inner.hud().score);
-    }
+    const n = inner
+      ? (this.game.points?.(inner) ?? pointsIn(inner.hud().score))
+      : mine.n;
     this.own =
       inner?.result() ??
       (this.failed
@@ -168,8 +182,6 @@ export class SharedEach implements Session {
       ...own,
       details: ['Everybody:', ...finalLines(this.rows, this.nameOf)],
     };
-    // They would all stand in one another.
-    if (this.game.hides) this.game.place(this.ctx, this.index());
   }
 
   /** The table beside the sign of the game. */
@@ -235,11 +247,6 @@ export class SharedEach implements Session {
     this.gone = true;
     this.inner?.dispose();
     this.sign?.remove();
-    // Only when the news has come that they stepped aside.
-    if (this.game.hides)
-      setTimeout(
-        () => this.others.forEach((id) => hiddenFriends.delete(id)),
-        ASIDE_MS,
-      );
+    if (this.game.hides) this.others.forEach((id) => hiddenFriends.delete(id));
   }
 }

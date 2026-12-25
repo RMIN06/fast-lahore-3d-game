@@ -150,7 +150,18 @@ test('quiz: the same questions, both scores on both screens, one final table', a
       table(page).locator('tr', { hasText: 'Friend' }),
     ).toContainText(String(other));
   }
-  await a.screenshot({ path: `${SHOTS}/together-quiz-a.png` });
+  // Table and teams stand beside the answers, also on a small screen.
+  for (const [width, height] of [
+    [1366, 768],
+    [960, 540],
+  ] as const) {
+    await a.setViewportSize({ width, height });
+    await a.waitForTimeout(1000);
+    const side = (await a.getByTestId('friends-side').boundingBox())!;
+    const sign = (await a.getByTestId('minigame-hud').boundingBox())!;
+    expect(side.x + side.width).toBeLessThanOrEqual(sign.x);
+    await a.screenshot({ path: `${SHOTS}/together-quiz-${width}.png` });
+  }
   await b.screenshot({ path: `${SHOTS}/together-quiz-b.png` });
   for (let n = 0; n < 2; n += 1) await answer(0, true);
   await expect(a.getByTestId('mg-status')).toContainText(
@@ -271,6 +282,18 @@ for (const [game, mode] of [
       const book = async (page: Page) =>
         /Find \S+/.exec(await page.getByTestId('mg-status').innerText())![0];
       expect(await book(b)).toBe(await book(a));
+      // Out of the match without Esc, as after a long time in a hidden tab.
+      await b.evaluate(() => window.__room!.store.getState().quitMatch());
+      await expect(b.getByTestId('mg-result')).toContainText(
+        'You left the game.',
+      );
+      await expect(table(a)).toContainText('(left)');
+      await a.keyboard.press('Escape');
+      await expect
+        .poll(async () => (await matchOf(a)) === undefined)
+        .toBe(true);
+      expect(errors).toEqual([]);
+      return close();
     }
     await a.screenshot({ path: `${SHOTS}/together-${game}.png` });
     await a.keyboard.press('Escape');
@@ -278,6 +301,16 @@ for (const [game, mode] of [
       'You left the game.',
     );
     await expect(table(b)).toContainText('(left)');
+    if (game === 'streetcricket') {
+      // Who leaves does not stay on the spot where the other one plays on.
+      await expect.poll(async () => (await seen(b))!.visible).toBe(true);
+      await b.waitForTimeout(1000);
+      expect(
+        apart((await seen(b))!.position, (await own(b)).position),
+      ).toBeGreaterThan(1);
+      for (const [i, page] of pages.entries())
+        await page.screenshot({ path: `${SHOTS}/together-esc-${i}.png` });
+    }
     await b.keyboard.press('Escape');
     for (const page of pages) {
       await expect(table(page)).toHaveCount(0);

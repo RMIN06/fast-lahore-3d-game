@@ -19,15 +19,18 @@ import {
   useMiniGameStore,
   venueHere,
 } from '../../state/minigame-store';
+import { usePlayerStore } from '../../state/player-store';
 import { taskData, useTaskStore } from '../../state/task-store';
 import { gamesTables } from '../../systems/fixtures';
 import { rng } from '../../systems/npc';
 import { DEFAULT_AVATAR } from '../../systems/save';
 import { loadedCampus } from '../../world/campus';
 import { interiorLayouts } from '../../world/interiors';
-import type { SharedContext, SharedGame } from '../contract';
+import type { RoomState, SharedContext, SharedGame } from '../contract';
 import type { Match, Peer } from '../protocol';
 import { useRoomStore, wire } from '../store';
+import { hiddenFriends } from '../scene/hidden';
+import { placeAside } from './aside';
 import { SHARED_GAMES, titleOf } from './index';
 
 // Runs the game that friends play together, like src/game/MiniGameHost.tsx
@@ -40,6 +43,8 @@ const BRINGS = 4;
 /** The host ends the match for all when the others have seen the end, too. */
 const HOST_ENDS_MS = 3000;
 const LEAVE_MS = 10_000;
+/** Friends are drawn again when the news has come that they stepped aside. */
+const ASIDE_MS = 1000;
 
 const isIn = (match: Match, id: string) =>
   match.teams.some((t) => t.some((m) => 'id' in m && m.id === id));
@@ -55,6 +60,10 @@ class Host {
   private id: number | undefined;
   private over = false;
   private finished = 0;
+  /** You are out of the match, and the others play on. */
+  private left = false;
+  private place = 0;
+  private shy: ReturnType<typeof setTimeout> | undefined;
   private brought = 0;
   private broughtAt = -Infinity;
   private queue: [from: string, event: unknown][] = [];
@@ -84,7 +93,7 @@ class Host {
   private take(match: Match) {
     if (match.id === this.id) return;
     this.id = match.id;
-    this.over = false;
+    this.over = this.left = false;
     this.brought = this.finished = 0;
     this.broughtAt = -Infinity;
     this.queue = [];
@@ -104,13 +113,39 @@ class Host {
     return this.there;
   };
 
-  private stop() {
+  /** Also while this tab is hidden and draws nothing. */
+  watch = ({ match, you }: RoomState) => {
+    if (match && you && match.id === this.id) this.left = !isIn(match, you);
+  };
+
+  private stop(aside = true) {
     this.listener = undefined;
     this.queue = [];
     if (this.runner.session === sessionRef.current)
       sessionRef.current = undefined;
-    return this.runner.stop();
+    const { session } = this.runner;
+    const hidden = [...hiddenFriends];
+    this.runner.stop();
+    if (aside && hidden.length && session && !session.freeMovement)
+      this.stepAside(hidden);
   }
+
+  /** The game had put everybody on one spot: they would stand in one another. */
+  private stepAside(hidden: string[]) {
+    const { player } = physicsRef.current ?? {};
+    if (!player) return;
+    hidden.forEach((id) => hiddenFriends.add(id));
+    this.shy = setTimeout(this.show, ASIDE_MS);
+    if (useTaskStore.getState().seated) return;
+    usePlayerStore.getState().requestTeleport({
+      position: placeAside(loadedCampus.campus, player.feet(), this.place),
+      yaw: player.yaw(),
+    });
+  }
+  private show = () => {
+    clearTimeout(this.shy);
+    hiddenFriends.clear();
+  };
 
   /** Out of a match that does not work here. */
   private giveUp(why: string) {
@@ -147,7 +182,7 @@ class Host {
             id,
             title,
             summary: 'The game is over for everybody.',
-            finished: true,
+            finished: !this.left,
           },
         });
         return;
@@ -223,6 +258,10 @@ class Host {
       renderer: this.gl,
       ...(spot ? { spot } : {}),
     };
+    this.show();
+    this.place = match.teams
+      .flat()
+      .findIndex((m) => 'id' in m && m.id === useRoomStore.getState().you);
     let session;
     try {
       session = this.runner.start(
@@ -339,8 +378,8 @@ class Host {
 
   /** The world goes, or the player leaves everything. */
   dispose() {
-    if (!this.runner.session) return;
-    this.stop();
+    if (this.runner.session) this.stop(false);
+    else return this.show();
     useMiniGameStore.setState({ active: undefined, hud: undefined });
   }
 }
@@ -349,9 +388,9 @@ export function SharedGameHost() {
   const { camera, gl } = useThree();
   const host = useMemo(() => new Host(camera, gl), [camera, gl]);
   useEffect(() => {
-    const stop = wire.onPlay(host.hear);
+    const stops = [wire.onPlay(host.hear), useRoomStore.subscribe(host.watch)];
     return () => {
-      stop();
+      stops.forEach((stop) => stop());
       host.dispose();
     };
   }, [host]);
