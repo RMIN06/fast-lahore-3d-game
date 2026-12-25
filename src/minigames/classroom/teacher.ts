@@ -57,6 +57,10 @@ export class TeacherActor {
   private pauseLeft = 0;
   private glance = 0;
   private readonly height: number;
+  /** Hears the steps instead of the usual quiet ones. */
+  onStep: (() => void) | undefined;
+  /** How long a walk stops behind the player (s). */
+  private linger = 0.9;
 
   constructor(
     private readonly stage: ClassStage,
@@ -143,7 +147,8 @@ export class TeacherActor {
     this.gazeRate = this.turnRate;
   }
   /** Down the aisle nearest to `x`, past row `z`, and back. */
-  walk(x: number, z: number) {
+  walk(x: number, z: number, linger = 0.9) {
+    this.linger = linger;
     const { aisles, depth, desk } = this.room;
     const aisle = aisles.length
       ? aisles.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a))
@@ -182,6 +187,13 @@ export class TeacherActor {
     this.yaw = this.targetGaze = Math.atan2(-(lookX - x), -(lookZ - z));
     this.turnRate = 4;
     this.gazeRate = 6;
+  }
+  /** At once back at the board, writing (after a cut). */
+  home(seconds: number) {
+    this.body.place(this.standAt(), 0, this.board.mesh.position.z + REACH, 0);
+    this.yaw = this.gaze = this.targetGaze = 0;
+    this.body.root.visible = true;
+    this.write(seconds);
   }
   /** The order has been carried out. */
   get done() {
@@ -283,7 +295,9 @@ export class TeacherActor {
       body.look.y + (low - body.look.y) * ease(6, dt),
       this.z - Math.cos(this.gaze) * far,
     );
-    if (body.footfall) this.stage.sound('step-tile', this.x, 0, this.z, 0.5);
+    if (body.footfall)
+      if (this.onStep) this.onStep();
+      else this.stage.sound('step-tile', this.x, 0, this.z, 0.5);
   }
 
   /** The palm goes behind the tip of the marker. */
@@ -329,7 +343,7 @@ export class TeacherActor {
         return 0;
       }
       this.leg += 1;
-      if (this.leg === 3 && !back) this.pauseLeft = 0.9;
+      if (this.leg === 3 && !back) this.pauseLeft = this.linger;
     }
     return 1;
   }

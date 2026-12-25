@@ -186,7 +186,7 @@
   zoom: var(--ui, 1);
 }
 .class-hud__talk.is-top {
-  top: 86px;
+  top: 112px;
   left: 50%;
   max-width: 520px;
   transform: translateX(-50%);

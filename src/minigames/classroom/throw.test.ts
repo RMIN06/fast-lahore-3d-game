@@ -1,23 +1,14 @@
 import { describe, expect, test } from 'vitest';
 import { campusFixtures, campusFurniture } from '../../systems/fixtures';
-import { rng } from '../../systems/npc';
+import { useConductStore } from '../../state/conduct-store';
 import { venueOf } from '../venue';
 import { Robot } from '../sports/robot';
 import { PaperThrow, SHEETS } from './paperthrow';
 import { classroomOf } from './room';
 import { campus, layouts, roomContext } from './testing';
-import {
-  EYES,
-  Flight,
-  TERMINAL_SPEED,
-  binPlace,
-  draught,
-  fly,
-  reward,
-  throwSeats,
-  toss,
-} from './throw';
-import type { Air, Hit } from './throw';
+import { EYES, Flight, TERMINAL_SPEED, RADIUS, fly, toss } from './throw';
+import type { Air } from './throw';
+import { touches } from './targets';
 
 const read = (space: string) =>
   classroomOf(
@@ -44,84 +35,103 @@ test('the draught carries the paper to its side', () => {
   expect(end(-1)).toBeCloseTo(-end(1), 3);
 });
 
+/** Can a throw from the chair touch it, without the teacher in the way? */
+function reachable(space: string) {
+  const game = new PaperThrow(roomContext(space, 5));
+  const { seat, people, bin, targets } = game;
+  const room = read(space);
+  const mates = people.filter((p) => p.id !== 'teacher');
+  const air: Air = { x: 0, z: 0, fans: room.fans };
+  const ways = targets.map((t) => {
+    const yaw = Math.atan2(t.x - seat.x, seat.z - t.z);
+    let n = 0;
+    for (let p = 0.05; p <= 1; p += 0.07)
+      for (let up = -0.45; up <= 0.5; up += 0.09)
+        for (let side = -0.12; side <= 0.12; side += 0.06) {
+          const flight = new Flight(
+            toss(seat.x, EYES, seat.z - 0.3, yaw + side, up, p),
+            room,
+            room.boxes,
+            mates,
+            bin,
+            air,
+          );
+          let hit = false;
+          const was = { ...flight.ball };
+          while (!flight.over && !hit) {
+            Object.assign(was, flight.ball);
+            flight.update(1 / 120, (h) => {
+              hit ||=
+                (h.what === 'bin' && t.id === 'bin') ||
+                (h.what === 'person' && h.id === t.id);
+            });
+            if (t.id !== 'bin' && t.id !== 'sleeper')
+              hit ||= touches(t, was, flight.ball, RADIUS);
+          }
+          if (hit) n += 1;
+        }
+    return [t.id, n] as const;
+  });
+  game.dispose();
+  return ways;
+}
+
 describe.each(['C-1-CS1', 'D-1-EM5', 'F-2-NB201', 'B-B1-CE5', 'F-2-NB207'])(
   '%s',
   (space) => {
-    const room = read(space);
-    const bin = binPlace(room);
-    const seats = throwSeats(room, bin);
-    test('five different desks, further and further', () => {
-      expect(new Set(seats.map((s) => s.id)).size).toBe(5);
-      const far = seats.map((s) => Math.hypot(s.x - bin.x, s.z - bin.z));
-      expect([...far].sort((a, b) => a - b)).toEqual(far);
-      expect(far[4]!).toBeGreaterThan(far[0]! + 1.5);
-      expect(far[4]!).toBeLessThan(10.5);
-    });
-    test('every desk can be scored from, with fans and draught', () => {
-      seats.forEach((s, stop) => {
-        const air = { ...draught(stop, rng(stop + 3)), fans: room.fans };
-        let hits = 0;
-        for (let p = 0.05; p <= 1; p += 0.025)
-          for (let up = -0.3; up <= 0.3; up += 0.1)
-            for (let side = -0.12; side <= 0.12; side += 0.02) {
-              const yaw = Math.atan2(bin.x - s.x, s.z - bin.z) + side;
-              const flight = new Flight(
-                toss(s.x, EYES, s.z - 0.3, yaw, up, p),
-                room,
-                room.boxes,
-                [],
-                bin,
-                air,
-              );
-              let last: Hit | undefined;
-              while (!flight.over)
-                flight.update(1 / 30, (h) => {
-                  last = h;
-                });
-              if (last?.what === 'bin') hits += 1;
-            }
-        expect(hits, `${space} desk ${stop}`).toBeGreaterThan(4);
-      });
+    test('everything that is asked for can be hit from the chair', () => {
+      const ways = reachable(space);
+      if (process.env.SHOW) console.log(space, JSON.stringify(ways));
+      expect(ways.length).toBeGreaterThanOrEqual(4);
+      for (const [id, n] of ways)
+        expect(n, `${space} ${id}`).toBeGreaterThan(1);
     }, 60_000); // thousands of flights, slow on a busy computer
   },
 );
 
-test('harder throws pay more', () => {
-  expect(reward(4, 0, 1)).toBeGreaterThan(reward(0, 0, 1));
-  expect(reward(1, 0, 6)).toBeGreaterThan(reward(1, 0, 1));
-  expect(reward(1, 2, 1)).toBeGreaterThan(reward(1, 1, 1));
-});
-
-test('a game ends when the paper is used up and leaves nothing behind', () => {
-  const ctx = roomContext('C-1-CS1', 5);
-  const game = new PaperThrow(ctx, 'khansi');
-  const tap = (code: string) => {
-    ctx.input.down(code);
-    ctx.input.up(code);
-  };
-  let held = 0;
+/** Plays with `act` until the game is over; everything must be gone then. */
+function run(seed: number, act: (g: PaperThrow, doing: string) => void) {
+  useConductStore.setState({ notices: 0 });
+  const ctx = roomContext('C-1-CS1', seed);
+  const game = new PaperThrow(ctx);
   for (let i = 0; i < 30 * 400 && !game.result(); i += 1) {
     const [phase, , doing] = game.hud().classroom.state.split('|');
-    if (phase === 'intro') tap('Space');
-    else if (phase === 'end') tap('Digit2');
-    else if (phase === 'play' && doing === 'write') {
-      if (held === 0) ctx.input.down('Space');
-      held += 1;
-      if (held > 14) {
-        ctx.input.up('Space');
-        held = 0;
-      }
-    } else {
-      ctx.input.up('Space');
-      held = 0;
-    }
+    act(game, phase === 'play' ? doing! : '');
     game.update(1 / 30);
   }
-  const { score } = game.result()!;
-  expect(score.hits).toBeGreaterThanOrEqual(0);
-  expect(score.hits).toBeLessThanOrEqual(SHEETS);
+  const result = game.result()!;
   game.dispose();
   expect(ctx.scene.children.length).toBe(0);
+  return result;
+}
+
+test('the last sheet is the end, without a notice', () => {
+  let t = 0;
+  const { score, summary } = run(5, (g, doing) => {
+    t += 1;
+    // Into the free corner on the right.
+    if (doing === 'write' && t % 20 === 0)
+      g.throwIt(0.05, { yaw: 1.2, pitch: -0.6 });
+  });
+  expect(score.throws).toBe(SHEETS);
+  expect(summary).toBe('No paper left');
+  expect(useConductStore.getState().notices).toBe(0);
+});
+
+test('paper on the teacher: carried out, one notice', () => {
+  let t = 0;
+  const { summary } = run(5, (g, doing) => {
+    t += 1;
+    if (doing !== 'write' || t % 20) return;
+    const { x, z } = g.people.find((p) => p.id === 'teacher')!;
+    const yaw = Math.atan2(x - g.seat.x, g.seat.z - z);
+    g.throwIt(0.85 + 0.15 * ((t / 20) % 2), {
+      yaw,
+      pitch: -0.32 + 0.04 * ((t / 20) % 5),
+    });
+  });
+  expect(summary).toContain('hit the teacher');
+  expect(useConductStore.getState().notices).toBe(1);
 });
 
 /** The first throw of a robot, and a second one pressed much too soon. */
@@ -129,15 +139,12 @@ function throws(fps: number | readonly [number, number]) {
   const robot = new Robot({ fps, reaction: 0 });
   const game = new PaperThrow(
     robot.context(roomContext('C-1-CS1', 5).venue, { seed: 5 }),
-    'khansi',
   );
   const out: number[][] = [];
   robot.play(
     game,
     (r, g) => {
       const [phase, , doing] = g.hud().classroom.state.split('|');
-      if (phase === 'intro' && r.now > 0.8)
-        r.once('go', 0, () => r.press(r.now, 'Space'));
       if (phase !== 'play') return;
       if (doing === 'write' && r.now > 2)
         r.once('throw', 0, () => {

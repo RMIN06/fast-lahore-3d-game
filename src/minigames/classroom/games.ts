@@ -18,13 +18,13 @@ export const SEAT_MENU = [
     id: 'sneakphone',
     mode: 'day',
     title: "Don't get caught",
-    text: 'Phone in your lap, teacher at the board',
+    text: 'A silent class, a phone, and steps behind you',
   },
   {
     id: 'paperthrow',
     mode: 'round',
     title: 'Paper throw',
-    text: 'The bin, the fan and fourteen sheets',
+    text: 'Hit everything. But never the teacher',
   },
   {
     id: 'quiz',
@@ -50,19 +50,43 @@ export const sneakphone = lazyGame(
   'sneakphone',
   "Don't get caught",
   [
-    { id: 'day', label: 'All three teachers' },
-    { id: 'khansi', label: 'Sir Khansi (easy)' },
-    { id: 'achanak', label: "Ma'am Achanak" },
-    { id: 'radar', label: 'Sir Radar (hard)' },
+    { id: 'day', label: 'My class' },
+    { id: 'khansi', label: 'Sir Khamosh' },
+    { id: 'achanak', label: "Ma'am Saaya" },
+    { id: 'radar', label: 'Sir Nazar (hard)' },
   ],
   () => import('./sneak').then((m) => m.startSneak),
+  {
+    card: {
+      goal: 'Save five courses on your phone before the bell. If the teacher sees the phone three times, you are out.',
+      keys: [
+        ['Hold Space', 'phone out: it saves'],
+        ['Let go', 'hide the phone'],
+        ['Mouse', 'look around, also behind you'],
+        ['E', 'silence a call'],
+      ],
+      picture: '/games/cards/sneakphone.webp',
+    },
+  },
 );
 
 export const paperthrow = lazyGame(
   'paperthrow',
   'Paper throw',
-  [{ id: 'round', label: 'Five desks' }],
+  [{ id: 'round', label: 'My class' }],
   () => import('./paperthrow').then((m) => m.startPaper),
+  {
+    card: {
+      goal: 'Hit everything with a ball of paper: bin, sleeper, bottle, fan and a hand. Never hit the teacher.',
+      keys: [
+        ['Mouse', 'aim'],
+        ['Hold Space', 'more power'],
+        ['Let go', 'throw'],
+        ['Q', 'put the arm down'],
+      ],
+      picture: '/games/cards/paperthrow.webp',
+    },
+  },
 );
 
 /** A mode of the class quiz, which has its own entry. */

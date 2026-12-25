@@ -1,82 +1,98 @@
 import {
+  CylinderGeometry,
+  Group,
   InstancedMesh,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
+  MeshStandardMaterial,
+  RingGeometry,
   SphereGeometry,
 } from 'three';
-import type { Look } from '../../systems/input-map';
 import type { BufferGeometry, Material } from 'three';
+import { clearFx, lookTo, mayScare } from '../../fx/screen';
+import { fxPlay, fxWant } from '../../fx/sound';
+import { dcNotice, reward } from '../../state/conduct-store';
+import type { Look } from '../../systems/input-map';
 import { prefersStill } from '../../ui/motion';
 import type { Athlete } from '../sports/athlete';
 import type { MiniGameContext, MiniGameResult, Session } from '../types';
-import type { Card, ClassroomHud } from './hud';
-import { Mind, newWatch, sight, starsFor, tickWatch } from './mind';
+import { carried, shown } from './carried';
+import { Fright } from './fright';
+import type { ClassroomHud } from './hud';
+import { Mind, newWatch, sight, tickWatch } from './mind';
 import type { Step } from './mind';
 import { binModel, crumple, oldPapers, paperMaterial, pileIn } from './paper';
-import { GIGGLE, SIT_BORED, throwStance } from './poses';
+import { GOT_IT, HAND_UP, SLEEP, WAKE } from './paper-poses';
+import { SIT_LISTEN, throwStance } from './poses';
 import { fillSeats } from './room';
 import type { Seat } from './room';
+import { Director } from './script';
 import { ClassStage, clamp, ease, onStage } from './stage';
+import { bounce, setTargets, touches } from './targets';
+import type { Set as Targets, Target, TargetId } from './targets';
 import { TeacherActor } from './teacher';
 import { TEACHERS } from './teachers';
-import {
-  EYES,
-  Flight,
-  binPlace,
-  draught,
-  fly,
-  reward,
-  throwSeats,
-  toss,
-} from './throw';
+import { EYES, Flight, RADIUS, binPlace, fly, throwSeats, toss } from './throw';
 import type { Air, Ball, Bin, Hit, Person } from './throw';
 
-// Paper throw: from desk to desk, always further from the bin, while the
-// teacher writes. Aim, power, arc; the fans and the draught carry the paper.
+// Paper throw: the bin, a boy who sleeps, a bottle, the fan, a friend's hand,
+// all from one chair, with a real paper ball. The teacher writes at the board
+// and looks round now and then. Whoever hits the teacher is carried out of the
+// class; that story is told in carried.ts.
 
-export const SHEETS = 14;
-export const NEEDED = 2;
-const STOPS = 5;
-export const PAPER_GOALS = [60, 150, 260] as const;
-/** From nothing to full power (s); then it falls again. */
-const CHARGE = 1.05;
-const DOTS = 15;
-const CHEER = ['Shabash!', 'Kya baat hai!', 'Oho! Again!', 'Straight in!'];
-const SIGH = [
-  'Haye…',
-  'So close!',
-  'Fan ki ghalti.',
-  'My grandmother throws better.',
-];
-
-type Phase = 'intro' | 'play' | 'move' | 'caught' | 'end';
-const m4 = new Matrix4();
+export const SHEETS = 16;
+/** Seconds from nothing to full power; then it falls again. */
+const CHARGE = 1.15;
+const DOTS = 18;
 /** Seconds until the next sheet is in the hand. */
-const READY = 0.55;
+const READY = 0.5;
+/** A caught throw costs so many sheets. */
+const FINE = 2;
 const wave = (t: number) => {
   const k = (t / CHARGE) % 2;
   return k < 1 ? k : 2 - k;
 };
+const m4 = new Matrix4();
+const was = { x: 0, y: 0, z: 0 };
 
+type Phase = 'wait' | 'play' | 'caught' | 'carried' | 'end';
 export interface Flying {
   mesh: Mesh;
   flight: Flight;
   told: boolean;
 }
 
+/** The chair from which most of the targets can be reached. */
+export function throwPlace(room: ClassStage['room'], bin: Bin) {
+  let best: { seat: Seat; set: Targets } | undefined,
+    most = -Infinity;
+  for (const seat of throwSeats(room, bin, 5)) {
+    const set = setTargets(room, seat, bin);
+    const value = set.targets.length * 3 - Math.abs(seat.z - 6);
+    if (value > most) {
+      most = value;
+      best = { seat, set };
+    }
+  }
+  return best!;
+}
+
 export class PaperThrow implements Session {
   readonly freeMovement = false;
   readonly ownsCamera = true;
   private readonly stage: ClassStage;
+  private readonly fright: Fright;
+  private readonly director = new Director();
   private readonly teacher: TeacherActor;
   private readonly mind: Mind;
   private readonly you: Athlete;
   private readonly pose = throwStance();
-  private readonly friend: Athlete;
-  private readonly friendSeat: Seat;
+  private readonly sleeper: Athlete | undefined;
+  private readonly friend: Athlete | undefined;
   readonly bin: Bin;
-  readonly seats: Seat[];
+  readonly seat: Seat;
+  readonly targets: Target[];
   readonly people: Person[] = [];
   readonly air: Air;
   private readonly wall: Person;
@@ -84,6 +100,9 @@ export class PaperThrow implements Session {
   private readonly paper: Material;
   private readonly inHand: Mesh;
   private readonly dots: InstancedMesh;
+  private readonly ring: Mesh;
+  private readonly bottle: Group | undefined;
+  private bottleFalls = -1;
   private readonly dot: Ball = {
     x: 0,
     y: 0,
@@ -97,15 +116,10 @@ export class PaperThrow implements Session {
   readonly flying: Flying[] = [];
   private readonly watch = newWatch();
   private step: Step | undefined;
-  private phase: Phase = 'intro';
+  private phase: Phase = 'wait';
   private t = 0;
-  stop = 0;
-  private hits = 0;
   private sheets = SHEETS;
-  private points = 0;
-  private streak = 0;
-  private bestStreak = 0;
-  private scored = 0;
+  private thrownAll = 0;
   private caught = 0;
   /** Seconds the button has been held; below 0 nothing is held. */
   private held = -1;
@@ -116,108 +130,152 @@ export class PaperThrow implements Session {
   private rise = 0;
   private seen = 0;
   private hideHead = false;
-  private eyeX = 0;
-  private eyeZ = 0;
+  private bodyThere = true;
+  private carriedOut = false;
   private outcome: MiniGameResult | undefined;
   private readonly calm = typeof window !== 'undefined' && prefersStill();
+  private readonly scare = mayScare();
+  private readonly out: () => ReturnType<typeof carried>;
 
-  constructor(
-    private readonly ctx: MiniGameContext,
-    mode: string,
-  ) {
+  constructor(private readonly ctx: MiniGameContext) {
     const stage = (this.stage = new ClassStage(ctx));
     const { room } = stage;
+    this.fright = new Fright(stage);
+    fxWant('paper');
+    this.fright.ticking = false;
+    this.fright.air(0.5, 0);
     this.bin = binPlace(room);
-    this.seats = throwSeats(room, this.bin, STOPS);
+    const { seat, set } = throwPlace(room, this.bin);
+    this.seat = seat;
+    this.targets = set.targets;
     this.air = { x: 0, z: 0, fans: room.fans };
     this.shapes = [11, 12, 13].map((s) => stage.own(crumple(s)));
     this.paper = paperMaterial(stage);
     stage.frame.add(binModel(stage, this.bin, this.paper, this.shapes[0]!));
+    stage.frame.add(oldPapers(this.bin, this.paper, this.shapes));
     this.inHand = new Mesh(this.shapes[0], this.paper);
+    const glow = stage.own(
+      new MeshBasicMaterial({
+        color: '#ffc978',
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false,
+      }),
+    );
     this.dots = new InstancedMesh(
       stage.own(new SphereGeometry(0.014, 8, 6)),
-      stage.own(
-        new MeshBasicMaterial({
-          color: '#ffc978',
-          transparent: true,
-          opacity: 0.85,
-          depthWrite: false,
-        }),
-      ),
+      glow,
       DOTS,
     );
     this.dots.frustumCulled = false;
     this.dots.visible = false;
     stage.own(this.dots);
     stage.frame.add(this.dots);
+    this.ring = new Mesh(
+      stage.own(new RingGeometry(0.93, 1, 48)),
+      stage.own(
+        new MeshBasicMaterial({
+          color: '#ffc978',
+          transparent: true,
+          opacity: 0.7,
+          depthTest: false,
+          depthWrite: false,
+        }),
+      ),
+    );
+    this.ring.rotation.order = 'YXZ';
+    this.ring.visible = false;
+    this.ring.renderOrder = 5;
+    stage.frame.add(this.ring);
 
-    const who = TEACHERS.find((t) => t.id === mode) ?? TEACHERS[0]!;
+    const own = stage.avatar.body === 'female' ? 'achanak' : 'khansi';
+    const who = TEACHERS.find((t) => t.id === own) ?? TEACHERS[0]!;
     this.teacher = new TeacherActor(stage, who, ctx.random);
     this.teacher.board.fill(2);
     this.teacher.write(Infinity);
     this.mind = new Mind(who.habits, ctx.random);
-    this.wall = { x: 0, z: 0, r: 0.25, h: 1.72, id: 'teacher' };
+    this.wall = { x: 0, z: 0, r: 0.24, h: 1.76, id: 'teacher' };
 
-    // The class sits where it is not in the way of any of the five desks.
-    const taken = [...this.seats];
-    const crowd = fillSeats(room, undefined, 60, room.spaceId, taken).filter(
-      (s) =>
-        this.seats.every((from) => {
-          if (s.z >= from.z - 0.2)
-            return Math.hypot(s.x - from.x, s.z - from.z) > 0.5;
-          const k = (from.z - s.z) / (from.z - this.bin.z);
-          return Math.abs(from.x + (this.bin.x - from.x) * k - s.x) > 0.5;
-        }),
-    );
-    // One of them has something to say about every throw.
-    const middle = this.seats[1]!;
-    this.friendSeat = crowd.reduce((a, b) =>
-      Math.hypot(b.x - middle.x, b.z - middle.z) <
-      Math.hypot(a.x - middle.x, a.z - middle.z)
-        ? b
-        : a,
-    );
-    this.friend = stage.athlete('friend:Tipu', 'male', '#c77b3b', SIT_BORED);
-    this.friend.place(this.friendSeat.x, 0, this.friendSeat.z, 0);
-    const rest = crowd.filter((s) => s !== this.friendSeat).slice(0, 13);
+    // ---- the class: nobody sits in the way of a throw
+    const parts = [set.sleeper, set.hand].filter((s) => s !== undefined);
+    const crowd = fillSeats(room, undefined, 60, room.spaceId, [seat, ...parts])
+      .filter((s) => this.targets.every((t) => !blocks(s, seat, t)))
+      .slice(0, 16);
     stage.work = 'write';
-    stage.fill(rest);
-    stage.bring([...rest, this.friendSeat]);
-    stage.frame.add(oldPapers(this.bin, this.paper, this.shapes));
-    for (const s of [...rest, this.friendSeat])
-      this.people.push({ x: s.x, z: s.z - 0.02, r: 0.19, h: 1.24, id: 'mate' });
+    stage.fill(crowd);
+    stage.bring(crowd);
+    for (const s of [...crowd, ...parts])
+      this.people.push({
+        x: s.x,
+        z: s.z - 0.02,
+        r: 0.19,
+        h: s === set.sleeper ? 1.02 : 1.24,
+        id: s === set.sleeper ? 'sleeper' : s === set.hand ? 'hand' : 'mate',
+      });
     this.people.push(this.wall);
+    if (set.sleeper) {
+      this.sleeper = stage.athlete('sleeper', 'male', '#5f7d4e', SLEEP);
+      this.sleeper.place(set.sleeper.x, 0, set.sleeper.z, 0);
+    }
+    if (set.hand) {
+      this.friend = stage.athlete('friend:Tipu', 'male', '#c77b3b', HAND_UP);
+      this.friend.place(set.hand.x, 0, set.hand.z, 0);
+    }
+    if (set.bottle) {
+      this.bottle = bottleModel(stage);
+      const { x, y, z } = set.bottle;
+      this.bottle.position.set(x, y, z);
+      stage.frame.add(this.bottle);
+    }
 
     this.you = stage.athlete(
       'you',
       'male',
       stage.avatar.outfitColor,
       this.pose,
-      {
-        you: true,
-      },
+      { you: true },
     );
     this.you.holdThing(this.inHand);
-    stage.limit.yaw = 1.25;
-    this.sit(0);
-    this.eyeX = this.seats[0]!.x;
-    this.eyeZ = this.seats[0]!.z;
-  }
-
-  private get seat() {
-    return this.seats[this.stop]!;
-  }
-
-  private sit(stop: number) {
-    this.stop = stop;
-    this.hits = 0;
-    const { seat, bin, stage } = this;
     this.you.place(seat.x, 0, seat.z, 0);
-    Object.assign(this.air, draught(stop, this.ctx.random));
-    stage.view.yaw = Math.atan2(bin.x - seat.x, seat.z - bin.z);
-    stage.view.pitch = Math.atan2(bin.h - EYES, seat.z - bin.z);
+    stage.limit.yaw = 1.3;
+    this.aimAt(this.targets[0]!);
+
+    const aisle = room.aisles.length
+      ? room.aisles.reduce((a, b) =>
+          Math.abs(b - seat.x) < Math.abs(a - seat.x) ? b : a,
+        )
+      : 0;
+    const thrower = {
+      fright: this.fright,
+      teacher: this.teacher,
+      seat,
+      aisle,
+      say: (text: string, seconds?: number) =>
+        stage.talk.say(who.name, text, 'top', 'say', seconds),
+      body: (there: boolean) => {
+        this.bodyThere = there;
+      },
+      eyes: () => ({ ...this.eyes(), ...stage.view }),
+    };
+    this.out = () => (this.scare ? carried(thrower) : shown(thrower));
   }
 
+  private get next(): Target | undefined {
+    return this.targets.find((t) => !t.hit);
+  }
+  private aimAt(t: Target) {
+    const { stage, seat } = this;
+    const far = Math.hypot(t.x - seat.x, seat.z - t.z);
+    stage.view.yaw = clamp(Math.atan2(t.x - seat.x, seat.z - t.z), -1.2, 1.2);
+    stage.view.pitch = clamp(Math.atan2(t.y - EYES, far), -0.6, 0.3) * 0.6;
+  }
+  private eyes() {
+    return {
+      x: this.seat.x,
+      y: 1.17 + (EYES - 1.17) * this.rise,
+      z: this.seat.z - 0.14,
+    };
+  }
   private go(phase: Phase) {
     this.phase = phase;
     this.t = 0;
@@ -227,67 +285,95 @@ export class PaperThrow implements Session {
 
   // ------------------------------------------------------------------- frame
 
+  whileCard(dt: number) {
+    if (this.phase === 'wait') this.frame(dt);
+    else this.look(dt);
+  }
+
   update(dt: number) {
-    const { stage, teacher, watch } = this;
+    if (this.outcome) return;
+    if (this.phase === 'wait') {
+      this.go('play');
+      this.teacher.write(7);
+      this.step = { do: 'write', seconds: 7 };
+    }
     this.t += dt;
     this.thrown += dt;
-    this.wall.x = teacher.x;
-    this.wall.z = teacher.z;
-    if (this.phase === 'play' || this.phase === 'move') this.lesson(dt);
+    const { teacher, watch } = this;
+    if (this.phase === 'play') this.lesson(dt);
     else {
       tickWatch(watch, dt, 0, 0);
+      if (this.phase === 'caught' && this.t - dt < 1.4 && this.t >= 1.4)
+        lookTo({ red: 0, edges: 0 }, 0.6);
       if (this.phase === 'caught' && teacher.done) {
-        watch.suspicion = 0;
-        teacher.write(4);
-        this.step = { do: 'write', seconds: 4 };
+        teacher.write(5);
+        this.step = { do: 'write', seconds: 5 };
         this.go('play');
         this.check();
-      } else if (
-        (this.phase === 'intro' || this.phase === 'end') &&
-        this.t > 0.5
-      )
-        this.cardKeys();
+      } else if (this.phase === 'end' && this.t > 2.4) this.finish();
     }
-    if (this.phase === 'move' && this.t > 0.9) this.go('play');
-    teacher.update(dt, this.seat.x, this.seat.z);
-    if (this.phase !== 'caught') {
-      const writes = teacher.doing === 'write';
-      stage.attention.set(
-        writes ? teacher.board.pen.x : teacher.x,
-        1.5,
-        writes ? 0.15 : teacher.z,
-      );
+    this.frame(dt);
+  }
+
+  private frame(dt: number) {
+    const { stage, teacher, fright, seat, director } = this;
+    this.wall.x = teacher.x;
+    this.wall.z = teacher.z;
+    if (this.phase === 'carried') director.update(dt);
+    else {
+      teacher.update(dt, seat.x, seat.z);
+      if (this.phase !== 'caught') {
+        const writes = teacher.doing === 'write';
+        stage.attention.set(
+          writes ? teacher.board.pen.x : teacher.x,
+          1.5,
+          writes ? 0.15 : teacher.z,
+        );
+      }
     }
-    if (this.friend.busy) this.friend.look.set(this.seat.x, 1.15, this.seat.z);
-    else this.friend.look.copy(stage.attention);
-    this.papers(dt);
+    this.friend?.look.set(seat.x, 1.3, seat.z);
+    this.sleeper?.look.set(
+      this.sleeper.at.x,
+      this.sleeper.busy ? 1.6 : 0.5,
+      this.sleeper.at.z - 3,
+    );
+    if (!stage.frozen) this.papers(dt);
+    this.bottleRolls(dt);
+    fright.update(dt);
     this.body(dt);
+    this.look(dt);
+    this.arc();
+    this.mark();
+    stage.update(dt);
+    if (this.hideHead) return;
+    const head = this.you.root.getObjectByName('head');
+    if (!head) return;
+    head.scale.setScalar(1e-3);
+    this.hideHead = true;
+  }
+
+  private look(dt: number) {
+    const { stage, fright } = this;
+    if (fright.shot.on) {
+      fright.film(dt);
+      return;
+    }
     // Keys can aim as well: slowly, for exact throws.
     if (this.phase === 'play') {
       const { right, up } = stage.axes();
-      stage.view.yaw = clamp(stage.view.yaw + right * dt * 0.45, -1.25, 1.25);
+      stage.view.yaw = clamp(stage.view.yaw + right * dt * 0.45, -1.3, 1.3);
       stage.view.pitch = clamp(stage.view.pitch + up * dt * 0.4, -0.7, 0.5);
     }
-    this.eyeX += (this.seat.x - this.eyeX) * ease(5, dt);
-    this.eyeZ += (this.seat.z - this.eyeZ) * ease(5, dt);
+    const e = this.eyes();
     stage.film(
       dt,
-      this.eyeX,
-      1.17 + (EYES - 1.17) * this.rise,
-      this.eyeZ - 0.14,
+      e.x,
+      e.y,
+      e.z,
       stage.view.yaw,
       stage.view.pitch,
-      this.held >= 0 && !this.calm ? 52 : 57,
+      this.held >= 0 && !this.calm ? 51 : 57,
     );
-    this.arc();
-    stage.update(dt);
-    if (!this.hideHead) {
-      const head = this.you.root.getObjectByName('head');
-      if (head) {
-        head.scale.setScalar(1e-3);
-        this.hideHead = true;
-      }
-    }
   }
 
   private lesson(dt: number) {
@@ -306,15 +392,11 @@ export class PaperThrow implements Session {
     if (this.held < 0) {
       if (press) this.wait = press.ago;
       else if (this.wait >= 0) this.wait += dt;
-      if (this.wait >= 0 && this.phase === 'play' && this.sheets > 0) {
-        if (teacher.facing) {
-          this.wait = -1;
-          stage.talk.cheer('Sit still!', false, 0.8);
-        } else if (this.thrown > READY) {
-          // Pressed while the hand was still fetching a sheet: it starts now.
-          this.held = Math.min(this.wait, this.thrown - READY);
-          this.wait = -1;
-        }
+      if (this.wait >= 0 && this.sheets > 0 && this.thrown > READY) {
+        // Pressed while the hand was still fetching a sheet: it starts now.
+        this.held = Math.min(this.wait, this.thrown - READY);
+        this.wait = -1;
+        stage.sound('paper-crumple', undefined, 0, 0, 0.35);
       }
       if (!down) this.wait = -1;
     } else this.held += dt;
@@ -327,22 +409,22 @@ export class PaperThrow implements Session {
           end && stage.viewAt(end),
         );
     }
-    watch.wanted = this.held >= 0;
-    // An arm in the air is seen faster than a phone.
-    if (tickWatch(watch, dt, this.seen, teacher.who.habits.eyes * 1.5))
+    // The arm in the air, and a little while after a throw.
+    watch.wanted = this.held >= 0 || this.thrown < 0.25;
+    if (tickWatch(watch, dt, this.seen, teacher.who.habits.eyes * 1.35))
       this.wasCaught();
   }
 
   private decide() {
     const { teacher } = this;
     const step = (this.step = this.mind.next(1 - this.sheets / SHEETS));
-    if (step.do === 'write') teacher.write(step.seconds);
+    const { turn } = teacher.who.habits;
+    if (step.do === 'write') teacher.write(step.seconds * 1.2);
     else if (step.do === 'tell') teacher.tell(step.tell, step.seconds);
-    else if (step.do === 'half') teacher.half(teacher.who.habits.turn);
-    else if (step.do === 'walk')
-      // Nobody could throw for half a minute: here a walk is only a look.
-      teacher.look(3.5, teacher.who.habits.turn, false);
-    else teacher.look(step.seconds, teacher.who.habits.turn, step.quick);
+    else if (step.do === 'half') teacher.half(turn);
+    // Nobody could throw for half a minute: here a walk is only a look.
+    else if (step.do === 'walk') teacher.look(3, turn, false);
+    else teacher.look(Math.min(3.5, step.seconds), turn, step.quick);
   }
 
   /** Where the paper leaves the hand. */
@@ -366,8 +448,10 @@ export class PaperThrow implements Session {
   throwIt(power = wave(this.held), view?: Look) {
     const { stage, shapes } = this;
     this.held = -1;
+    if (this.sheets <= 0) return;
     this.thrown = 0;
     this.sheets -= 1;
+    this.thrownAll += 1;
     const mesh = new Mesh(shapes[this.sheets % shapes.length], this.paper);
     mesh.castShadow = true;
     const ball = this.start({ ...this.dot }, power, view);
@@ -384,16 +468,18 @@ export class PaperThrow implements Session {
       ),
     });
     stage.frame.add(mesh);
-    stage.sound('swing', undefined, 0, 0, 0.25);
+    stage.sound('swing', undefined, 0, 0, 0.25 + 0.2 * power);
     if (this.sheets > 0)
       stage.sound('paper-crumple', undefined, 0, 0, 0.5, 0.35);
   }
+
+  // ------------------------------------------------------------------ papers
 
   /** Heads go with the paper that is in the air. */
   private follow() {
     const { flying, stage } = this;
     const f = flying[flying.length - 1];
-    if (!f || f.flight.over) return;
+    if (!f || f.flight.over || this.phase !== 'play') return;
     const { ball } = f.flight;
     for (const m of stage.mates)
       if (m.habit < 0.8) {
@@ -406,49 +492,55 @@ export class PaperThrow implements Session {
     this.follow();
     for (let i = 0; i < this.flying.length; i += 1) {
       const f = this.flying[i]!;
-      if (!f.flight.over) f.flight.update(dt, (h) => this.touched(f, h));
       const { ball } = f.flight;
+      // Small steps: a fast ball would jump over a hand.
+      for (let left = dt; left > 1e-6 && !f.flight.over; left -= 1 / 120) {
+        was.x = ball.x;
+        was.y = ball.y;
+        was.z = ball.z;
+        f.flight.update(Math.min(left, 1 / 120), (h) => this.touched(f, h));
+        if (!f.told && this.phase === 'play') this.reaches(f);
+      }
       f.mesh.position.set(ball.x, ball.y, ball.z);
       if (!f.flight.over)
         f.mesh.rotation.set(ball.spin * 1.3, ball.spin, ball.spin * 0.7);
     }
   }
 
+  /** The things that are not walls: bottle, fan, hand. */
+  private reaches(f: Flying) {
+    for (const t of this.targets) {
+      if (t.id === 'bin' || !touches(t, was, f.flight.ball, RADIUS)) continue;
+      if (t.hit && t.id !== 'fan') continue;
+      f.told = true;
+      bounce(t.id, f.flight.ball, this.ctx.random);
+      if (t.id === 'hand') {
+        // It stays in the hand.
+        f.flight.over = true;
+        f.mesh.visible = false;
+      }
+      this.scored(t);
+      return;
+    }
+  }
+
   private touched(f: Flying, h: Hit) {
-    const { stage, teacher } = this;
-    const { ball, touches } = f.flight;
+    const { stage } = this;
+    const { ball } = f.flight;
     if (h.what === 'bin') {
       f.told = true;
       // It lies in the bin, with the others.
-      const at = pileIn(this.bin, this.scored);
-      ball.x = at.x;
-      ball.z = at.z;
-      ball.y = at.y;
-      stage.react('crowd.sitCheer', touches === 0 ? 5 : 3, 2, this.ctx.random);
-      this.scored += 1;
-      this.streak += 1;
-      this.bestStreak = Math.max(this.bestStreak, this.streak);
-      this.hits += 1;
-      const points = reward(this.stop, touches, this.streak);
-      this.points += points;
+      const n = this.flying.filter((p) => p.flight.over).length;
+      Object.assign(ball, pileIn(this.bin, n));
       stage.sound('paper-bin', ball.x, 0.3, ball.z, 1);
-      stage.talk.cheer(
-        `${touches === 0 ? 'Swish!' : touches >= 2 ? 'What a bounce!' : 'In!'} +${points}`,
-      );
-      if (this.streak >= 3 || touches !== 1) {
-        this.friend.play(GIGGLE);
-        this.say(CHEER);
-      }
-      this.check();
+      this.scored(this.targets[0]!);
       return;
     }
     if (h.what === 'rest') {
-      if (f.told) return;
-      f.told = true;
-      this.streak = 0;
-      // Somebody always finds that funny.
-      stage.react('social.sitLaugh', 3, 2.6, this.ctx.random);
-      if (this.ctx.random() < 0.5) this.say(SIGH);
+      if (!f.told) {
+        f.told = true;
+        stage.react('social.sitLaugh', 2, 2.4, this.ctx.random);
+      }
       this.check();
       return;
     }
@@ -459,105 +551,203 @@ export class PaperThrow implements Session {
       ball.z,
       clamp(h.speed / 6, 0.15, 1),
     );
-    if (h.what === 'person' && h.id === 'teacher' && this.phase === 'play') {
-      stage.talk.say(teacher.who.name, 'WHO threw that?!', 'top', 'shout');
-      this.mind.alarm();
-      this.decide();
-      this.friend.play(GIGGLE);
-    } else if (h.what === 'person' && h.speed > 1.5)
+    if (h.what !== 'person' || this.phase !== 'play') return;
+    if (h.id === 'teacher') this.hitTeacher();
+    else if (h.id === 'sleeper' && !f.told) {
+      const t = this.targets.find((q) => q.id === 'sleeper');
+      if (t && !t.hit) {
+        f.told = true;
+        this.scored(t);
+      }
+    } else if (h.id === 'mate' && h.speed > 1.5)
       stage.talk.say('A classmate', 'Oye!', 'top', 'whisper', 1.2);
   }
 
-  private say(lines: readonly string[]) {
-    const { x, z } = this.friendSeat;
-    this.stage.talk.say(
-      'Tipu',
-      lines[Math.floor(this.ctx.random() * lines.length)]!,
-      this.stage.sideOf(x, z, this.seat.x, this.seat.z),
-      'whisper',
-    );
+  /** Something was hit: everybody sees what comes of it. */
+  private scored(t: Target) {
+    const { stage, ctx, fright } = this;
+    const first = !t.hit;
+    t.hit = true;
+    const at = stage.world(t.x, t.y, t.z);
+    const react: Record<TargetId, () => void> = {
+      bin: () => {
+        stage.react('crowd.sitApplaud', 5, 1.8, ctx.random);
+      },
+      sleeper: () => {
+        fxPlay('fx-paper-wake', { at, vital: true });
+        this.sleeper?.play(WAKE);
+        stage.talk.say('The sleeper', 'Present, sir!', this.side(t), 'shout');
+        fright.play('fx-laugh-one', { delay: 0.5 }, t.x + 1, 1.2, t.z + 1);
+        fright.play('fx-laugh-giggle', { delay: 0.7 }, t.x - 1, 1.2, t.z + 1.4);
+        stage.react('social.sitLaugh', 8, 2.6, ctx.random);
+      },
+      bottle: () => {
+        fxPlay('fx-paper-bottle', { at, vital: true });
+        this.bottleFalls = 0;
+        stage.react('crowd.sitOhNo', 6, 1.8, ctx.random);
+      },
+      fan: () => {
+        fxPlay('fx-paper-fan', { at, vital: true });
+        stage.react('crowd.sitOhNo', 9, 1.6, ctx.random);
+        if (first) stage.talk.say('Tipu', 'Duck!', 'right', 'whisper', 1.4);
+      },
+      hand: () => {
+        fxPlay('fx-paper-catch', { at, vital: true });
+        this.friend?.play(GOT_IT);
+        this.friend?.stand(SIT_LISTEN);
+        stage.talk.say('Tipu', 'Howzat!', this.side(t), 'whisper');
+        stage.react('crowd.sitApplaud', 7, 1.8, ctx.random);
+      },
+    };
+    react[t.id]();
+    if (!first) return;
+    const n = this.targets.filter((q) => q.hit).length;
+    stage.talk.cheer(`${n} of ${this.targets.length}`);
+    this.check();
   }
 
-  /** Next desk, or the end. */
+  private side(t: Target) {
+    return this.stage.sideOf(t.x, t.z, this.seat.x, this.seat.z);
+  }
+
+  private bottleRolls(dt: number) {
+    const { bottle } = this;
+    if (!bottle || this.bottleFalls < 0 || this.bottleFalls > 1.7) return;
+    const t = (this.bottleFalls += dt);
+    const k = Math.min(1, t / 0.18);
+    // Over it goes, along the desk, and down in front of it.
+    bottle.rotation.x = (-Math.PI / 2) * k * k;
+    const at = this.targets.find((q) => q.id === 'bottle')!;
+    const roll = clamp((t - 0.18) / 0.72, 0, 1);
+    bottle.position.z = at.z - 0.62 * roll - 0.3 * clamp(t - 0.9, 0, 0.8);
+    bottle.rotation.y = roll * 0.5;
+    const fall = clamp(t - 0.72, 0, 1);
+    const top = at.y - 0.13 + 0.035;
+    bottle.position.y = Math.max(0.035, top - 4.9 * fall * fall);
+  }
+
+  /** The end when all is hit, or when the last sheet lies on the floor. */
   private check() {
-    if (this.phase === 'end' || this.phase === 'caught') return;
-    if (this.hits >= NEEDED) {
-      if (this.stop + 1 >= STOPS) {
-        this.points += this.sheets * 10;
-        this.finish();
-      } else {
-        this.sit(this.stop + 1);
-        this.stage.sound('sit', this.seat.x, 0.2, this.seat.z, 0.6);
-        this.go('move');
-      }
-    } else if (this.sheets <= 0 && this.flying.every((f) => f.flight.over))
-      this.finish();
-  }
-
-  private finish() {
+    if (this.phase !== 'play') return;
+    if (this.next) {
+      if (this.sheets > 0 || this.flying.some((f) => !f.flight.over)) return;
+    } else this.stage.react('crowd.sitCheer', 12, 2.6, this.ctx.random);
     this.stage.sound('bell', 0, 2.8, this.stage.room.depth, 0.45);
     this.go('end');
   }
 
+  private finish() {
+    const n = this.targets.filter((t) => t.hit).length,
+      all = this.targets.length;
+    const won = n === all;
+    if (won)
+      reward({
+        mission: 'paperthrow',
+        points: 10,
+        bombs: 1,
+        text: 'Mission done: +1 bomb',
+      });
+    this.outcome = this.sum(
+      won ? 'You hit everything, and never the teacher' : 'No paper left',
+    );
+  }
+  private sum(summary: string): MiniGameResult {
+    const n = this.targets.filter((t) => t.hit).length;
+    return {
+      summary,
+      score: { hits: n, throws: this.thrownAll, caught: this.caught },
+      details: [
+        `Hit: ${n} of ${this.targets.length}`,
+        `Paper balls thrown: ${this.thrownAll}`,
+      ],
+    };
+  }
+
+  // ------------------------------------------------------------------ caught
+
+  /** Seen with the arm in the air. The second time is one too many. */
   private wasCaught() {
     const { stage, teacher, seat } = this;
     this.caught += 1;
-    this.sheets = Math.max(0, this.sheets - 2);
-    this.streak = 0;
     this.watch.wanted = false;
-    const lines = [
-      'Paper is for writing, beta. TWO sheets, give them to me.',
-      'Is this a class or a cricket ground? Two sheets, please.',
-      'Good arm. Wrong place. Two sheets less!',
-    ];
-    teacher.scold(seat.x, seat.z, 3.4, this.caught > 1);
-    stage.sound('desk-slap');
+    this.watch.suspicion = 0;
     stage.talk.clear();
+    if (this.caught > 1) {
+      this.carry('Caught throwing paper again');
+      return;
+    }
+    dcNotice('Caught throwing paper in class');
+    this.sheets = Math.max(0, this.sheets - FINE);
+    teacher.scold(seat.x, seat.z, 3.2, true);
+    stage.sound('desk-slap');
+    this.fright.play('gasp');
+    if (this.scare) {
+      lookTo({ red: 0.3, edges: 0.7 }, 0.1);
+    }
     stage.talk.say(
       teacher.who.name,
-      lines[(this.caught - 1) % lines.length]!,
+      'I saw that. Next time you leave this room.',
       'top',
       'shout',
-      3.3,
+      3,
     );
-    stage.talk.cheer('Caught! −2 sheets', false, 1.6);
-    stage.attention.set(seat.x, 1.1, seat.z);
-    stage.glance(0.9, seat.x, 1.1, seat.z, 3);
+    stage.talk.cheer(`Caught! −${FINE} sheets`, false, 1.8);
+    stage.stare(seat.x, 1.1, seat.z, 2.6);
     this.go('caught');
+  }
+
+  private hitTeacher() {
+    this.stage.talk.clear();
+    this.carry('Threw paper at the teacher');
+  }
+
+  private carry(why: string) {
+    this.go('carried');
+    this.carriedOut = true;
+    this.director.play(this.out(), () => {
+      if (this.scare) lookTo({ black: 1 }, 0.4);
+      dcNotice(why);
+      this.outcome = this.sum(
+        why.startsWith('Threw')
+          ? 'You hit the teacher. The class will tell this story for years'
+          : 'Thrown out of the class',
+      );
+    });
   }
 
   // ------------------------------------------------------------ hand and arc
 
   private body(dt: number) {
-    // The result is not hidden behind an arm.
-    this.you.root.visible = this.phase !== 'end';
-    const low = this.teacher.facing || this.phase === 'caught';
-    this.rise += ((low ? 0 : 1) - this.rise) * ease(low ? 9 : 5, dt);
+    const { you } = this;
+    you.root.visible = this.bodyThere && this.phase !== 'end';
+    const low = this.teacher.facing || this.phase !== 'play';
+    if (this.phase !== 'carried')
+      this.rise += ((low ? 0 : 1) - this.rise) * ease(low ? 9 : 5, dt);
     const { tracks } = this.pose;
-    const k = this.you.solver.scale;
+    const k = you.solver.scale;
     tracks.hip[0]![2] = -0.385 + 0.24 * this.rise;
     const row = tracks.handR[0]!;
     const { yaw } = this.stage.view;
     // The body turns with the eyes, but not all the way.
-    this.you.face(dt, -yaw * 0.8, 6);
-    const turn = yaw + this.you.yaw;
+    if (this.phase !== 'carried') you.face(dt, -yaw * 0.8, 6);
+    const turn = yaw + you.yaw;
     const c = Math.cos(turn),
       s = Math.sin(turn);
     // Low enough to see the teacher over it.
     let side = 0.25,
-      up = 1.02 + 0.14 * this.rise,
+      up = 1.0 + 0.14 * this.rise,
       ahead = 0.46;
     if (this.held >= 0) {
-      // Back over the shoulder as the power grows.
+      // Back over the shoulder as the power grows; it trembles at the end.
       const p = wave(this.held);
-      side = 0.24;
+      side = 0.24 + 0.004 * p * Math.sin(this.t * 40);
       up = 1.46 + p * 0.06;
       ahead = 0.3 - p * 0.24;
     } else if (this.thrown < 0.3) {
       side = 0.12;
       up = 1.52 - this.thrown;
       ahead = 0.62;
-    } else if (this.thrown < 0.75) {
+    } else if (this.thrown < 0.7) {
       // Below the desk for the next page.
       up = 0.85;
       ahead = 0.3;
@@ -565,10 +755,10 @@ export class PaperThrow implements Session {
     row[1] = (side * c + ahead * s) / k;
     row[2] = up / k;
     row[3] = (side * s - ahead * c) / k;
-    this.inHand.visible = this.thrown > 0.6 && this.sheets > 0;
+    this.inHand.visible = this.thrown > 0.55 && this.sheets > 0;
   }
 
-  /** The first part of the way, in still air: the rest is feeling. */
+  /** The way of the ball, in still air: the rest is feeling. */
   private arc() {
     const on = this.held >= 0;
     this.dots.visible = on;
@@ -576,129 +766,67 @@ export class PaperThrow implements Session {
     const b = this.start(this.dot, wave(this.held));
     for (let i = 0; i < DOTS; i += 1) {
       for (let j = 0; j < 5; j += 1) fly(b, this.still, 0.0085);
-      const s = 1.15 - i * 0.05;
+      const s = 1.15 - i * 0.045;
       m4.makeScale(s, s, s).setPosition(b.x, b.y, b.z);
       this.dots.setMatrixAt(i, m4);
     }
     this.dots.instanceMatrix.needsUpdate = true;
   }
 
+  /** A soft ring round what is next. */
+  private mark() {
+    const t = this.next;
+    const on = t !== undefined && this.phase === 'play';
+    this.ring.visible = on;
+    if (!on) return;
+    const e = this.eyes();
+    const size = (t.r + 0.06) * (1 + 0.06 * Math.sin(this.t * 4));
+    this.ring.position.set(t.x, t.y, t.z);
+    this.ring.scale.setScalar(size);
+    // Always round for the player's eyes.
+    this.ring.rotation.y = Math.atan2(e.x - t.x, e.z - t.z);
+    this.ring.rotation.x = -Math.atan2(
+      e.y - t.y,
+      Math.hypot(e.x - t.x, e.z - t.z),
+    );
+  }
+
   // --------------------------------------------------------------------- hud
 
-  private cardKeys() {
-    const { input } = this.ctx;
-    if (
-      this.stage.space() ||
-      input.consume('primary') ||
-      input.consume('choice1') ||
-      this.stage.pressed('Enter')
-    )
-      this.act(this.phase === 'intro' ? 'go' : 'again');
-    else if (input.consume('choice2') && this.phase === 'end')
-      this.act('leave');
-  }
-
-  act(id: string) {
-    if (id === 'go' && this.phase === 'intro') this.go('play');
-    else if (id === 'again' && this.phase === 'end') {
-      for (const f of this.flying) f.mesh.removeFromParent();
-      this.flying.length = 0;
-      this.sheets = SHEETS;
-      this.points = this.streak = this.bestStreak = this.scored = 0;
-      this.caught = 0;
-      this.watch.suspicion = 0;
-      this.step = undefined;
-      this.sit(0);
-      this.go('play');
-    } else if (id === 'leave' && this.phase === 'end')
-      this.outcome = {
-        summary: `${this.points} points, ${this.scored} in the bin`,
-        score: {
-          points: this.points,
-          hits: this.scored,
-          caught: this.caught,
-          stars: starsFor(this.points, PAPER_GOALS),
-        },
-      };
-  }
-
-  private card(): Card | undefined {
-    if (this.phase === 'intro')
-      return {
-        kicker: `${this.teacher.who.subject} · ${this.teacher.who.name}`,
-        title: 'Paper throw',
-        lines: [
-          `${SHEETS} sheets, five desks. Two hits and you move further back.`,
-          'Mind the draught and the fans, and sit still when the teacher turns round.',
-        ],
-        keys: [
-          { key: 'Mouse', label: 'aim at the bin (or W A S D)' },
-          { key: 'Space', label: 'hold for power, let go to throw' },
-          { key: 'Q', label: 'put it down again' },
-        ],
-        actions: [{ id: 'go', label: 'Tear out a page', key: 'Space' }],
-      };
-    if (this.phase !== 'end') return undefined;
-    const all = this.stop === STOPS - 1 && this.hits >= NEEDED;
-    return {
-      kicker: all
-        ? `All five desks, ${this.sheets} sheets left`
-        : 'No paper left',
-      title: all
-        ? 'The bin has met its master'
-        : this.stop >= 2
-          ? 'A good arm'
-          : 'The floor is full of paper',
-      lines: all ? [] : [`You reached desk ${this.stop + 1} of ${STOPS}.`],
-      stars: starsFor(this.points, PAPER_GOALS),
-      stats: [
-        { label: 'Points', value: String(this.points) },
-        { label: 'In the bin', value: String(this.scored) },
-        { label: 'Best streak', value: String(this.bestStreak) },
-      ],
-      actions: [
-        { id: 'again', label: 'Play again', key: 'Space' },
-        { id: 'leave', label: 'Leave the class', key: '2' },
-      ],
-    };
-  }
-
-  /** Draught as the player feels it: arrows to the side it pushes. */
-  private draughtText() {
-    const { x } = this.air;
-    const n = Math.min(3, Math.ceil(Math.abs(x) / 0.5));
-    return n === 0 ? 'none' : (x > 0 ? '→' : '←').repeat(n);
+  private goal(): string {
+    const { phase, teacher } = this;
+    if (phase === 'carried') return this.scare ? 'Oh no' : 'Out you go';
+    if (phase === 'caught') return 'Sit still';
+    if (phase === 'end')
+      return this.next ? 'No paper left' : 'You hit everything!';
+    if (teacher.facing)
+      return this.held >= 0
+        ? 'Arm down! Press Q'
+        : 'Sit still: the teacher looks';
+    return this.next?.goal ?? '';
   }
 
   hud() {
-    const live = this.phase !== 'intro' && this.phase !== 'end';
+    const live = this.phase === 'play' || this.phase === 'caught';
     const classroom: ClassroomHud = {
       chips: live
         ? [
-            { label: 'Points', value: String(this.points) },
             {
               label: 'Sheets',
               value: String(this.sheets),
               hot: this.sheets < 4,
             },
-            { label: 'Desk', value: `${this.stop + 1} of ${STOPS}` },
             {
-              label: 'Hits here',
-              value:
-                '●'.repeat(Math.min(NEEDED, this.hits)) +
-                '○'.repeat(Math.max(0, NEEDED - this.hits)),
+              label: 'Hit',
+              value: this.targets.map((t) => (t.hit ? '●' : '○')).join(''),
             },
-            { label: 'Draught', value: this.draughtText() },
-            ...(this.streak > 1
-              ? [{ label: 'Streak', value: String(this.streak) }]
-              : []),
           ]
         : [],
       meters: live
         ? [
             {
               id: 'suspicion',
-              label: 'Suspicion',
+              label: 'Noticed',
               value: this.watch.suspicion,
               tone: 'danger',
             },
@@ -716,7 +844,6 @@ export class PaperThrow implements Session {
         : [],
       captions: this.stage.talk.shown,
       toast: this.stage.talk.toast,
-      card: this.card(),
       keys:
         this.phase === 'play'
           ? this.held >= 0
@@ -726,21 +853,23 @@ export class PaperThrow implements Session {
               ]
             : [{ key: 'Space', label: 'hold to throw' }]
           : [],
+      compact: true,
       watched: live && this.held >= 0 ? Math.min(1, this.seen) : 0,
       state: [
         this.phase,
         this.teacher.who.id,
         this.teacher.doing,
-        this.stop,
+        this.targets.filter((t) => t.hit).length,
         this.sheets,
-        this.scored,
         this.caught,
+        this.carriedOut ? 'out' : 'in',
       ].join('|'),
     };
     return {
-      score: `${this.points} points`,
+      score: `${this.targets.filter((t) => t.hit).length} of ${this.targets.length} hit`,
       status: live ? `${this.sheets} sheets left` : '',
-      help: 'Hold Space, let go to throw · Q put it down · Esc exit',
+      goal: this.goal(),
+      help: 'Hold Space, let go to throw · Q put it down',
       classroom,
     };
   }
@@ -750,9 +879,44 @@ export class PaperThrow implements Session {
   }
 
   dispose() {
+    clearFx(0.2);
     this.stage.dispose();
   }
 }
 
-export const startPaper = (ctx: MiniGameContext, mode: string): Session =>
-  onStage(() => new PaperThrow(ctx, mode));
+/** Does this chair stand in the way of a throw? */
+function blocks(s: Seat, from: Seat, t: Target): boolean {
+  if (t.id === 'fan') return false;
+  const dx = t.x - from.x,
+    dz = t.z - from.z;
+  const k = clamp(
+    ((s.x - from.x) * dx + (s.z - from.z) * dz) / (dx * dx + dz * dz),
+    0,
+    1,
+  );
+  const room = t.id === 'sleeper' || t.id === 'hand' ? 0.42 : 0.5;
+  return Math.hypot(from.x + dx * k - s.x, from.z + dz * k - s.z) < room;
+}
+
+function bottleModel(stage: ClassStage): Group {
+  const g = new Group();
+  const water = stage.own(
+      new MeshStandardMaterial({ color: '#5fa8c9', roughness: 0.2 }),
+    ),
+    cap = stage.own(
+      new MeshStandardMaterial({ color: '#d2452f', roughness: 0.5 }),
+    );
+  const part = (r: number, top: number, h: number, y: number, m: Material) => {
+    const mesh = new Mesh(stage.own(new CylinderGeometry(top, r, h, 20)), m);
+    mesh.position.y = y;
+    mesh.castShadow = true;
+    g.add(mesh);
+  };
+  part(0.036, 0.036, 0.17, 0.085, water);
+  part(0.036, 0.014, 0.045, 0.1925, water);
+  part(0.016, 0.016, 0.022, 0.226, cap);
+  return g;
+}
+
+export const startPaper = (ctx: MiniGameContext): Session =>
+  onStage(() => new PaperThrow(ctx));
