@@ -50,7 +50,7 @@ import {
 } from './duel-rules';
 import type { DuelMatch, Level, LevelPlan, ShotKind, Side } from './duel-rules';
 import { Entrance } from './entrance';
-import { Hoop } from './hoop';
+import { Hoop, inside } from './hoop';
 import type { Cross } from './hooper';
 import { Man } from './man';
 import type { Shot } from './man';
@@ -91,6 +91,10 @@ const TOP = 7.3;
 const BODY = 0.62;
 /** How exact your jump at his shot must be (s). */
 const WINDOW: Record<Level, number> = { easy: 0.21, normal: 0.16, hard: 0.12 };
+/** A layup leaves this far from the middle of the ring (m). */
+const UNDER = 1.05;
+/** Ways to throw the same shot, flat to high (share of the usual time). */
+const ARCS = [1, 1.12, 1.25, 1.4, 1.6];
 /** Slow repeat: share of the normal speed. */
 const SLOW = 0.5;
 
@@ -164,6 +168,8 @@ export class Duel implements Session {
   private lost = 0;
   private from: { man: Man; shot: Shot; points: number } | undefined;
   private touched = false;
+  /** For tests: 0 the good shot could not go in, 1 it touches, 2 clean. */
+  tested = 2;
   /** The ball goes over from the air into the hands. */
   private readonly caught = new Vector3();
   private glue = 0;
@@ -460,8 +466,7 @@ export class Duel implements Session {
         crowd?.react(mine ? 0 : 1);
         break;
       case 'reach':
-        if (mine)
-          this.say('Too early: wait until the ball is away from his hand');
+        if (mine) this.say('Reach when the ball is at the ground');
         break;
       case 'cross':
         if (mine && m.fooled) {
@@ -747,30 +752,6 @@ export class Duel implements Session {
     if (l < 1e-3) m.who.push(dt, 0, 0, grip);
     else m.who.push(dt, (dx / l) * speed, (dz / l) * speed, grip);
   }
-  /** The fence stops people too. */
-  private wire(o: Vector3) {
-    const { edge } = this.stage.court;
-    let area = 0;
-    for (let i = 0; i < edge.length; i += 1) {
-      const a = edge[i]!,
-        b = edge[(i + 1) % edge.length]!;
-      area += a[0] * b[1] - b[0] * a[1];
-    }
-    const s = area > 0 ? 1 : -1;
-    for (let i = 0; i < edge.length; i += 1) {
-      const a = edge[i]!,
-        b = edge[(i + 1) % edge.length]!;
-      const ex = b[0] - a[0],
-        ez = b[1] - a[1],
-        l = Math.hypot(ex, ez);
-      const nx = (-ez / l) * s,
-        nz = (ex / l) * s;
-      const d = (o.x - a[0]) * nx + (o.z - a[1]) * nz - 0.45;
-      if (d >= 0) continue;
-      o.x -= nx * d;
-      o.z -= nz * d;
-    }
-  }
   /** Inside the court, not through the post, not through each other. */
   private bounds(dt: number) {
     const { stage, hoop } = this;
@@ -785,7 +766,7 @@ export class Duel implements Session {
         m.at.x = p.x;
         m.at.z = p.z;
       }
-      this.wire(m.at);
+      inside(stage.court, m.at, 0.45);
     }
     const { you, them } = this;
     const dx = them.at.x - you.at.x,
@@ -982,18 +963,16 @@ export class Duel implements Session {
     );
     this.judged = undefined;
     if (kind === 'layup') {
-      // To the side of the ring he comes from, the ball a hand before it.
+      // To the side of the ring he comes from, and never right under it: the
+      // ball needs a way round the ring.
       const { stage, hoop } = this;
-      const a = stage.a(m.at.x, m.at.z),
+      let a = Math.min(0, stage.a(m.at.x, m.at.z) - hoop.a),
         b = stage.b(m.at.x, m.at.z);
-      const l = Math.hypot(hoop.a - a, b) || 1;
-      const near = Math.min(0.78, d);
-      stage.p(
-        Math.min(hoop.a + 0.05, hoop.a - ((hoop.a - a) / l) * near),
-        (b / l) * near,
-        0,
-        m.way,
-      );
+      if (Math.hypot(a, b) < 0.2) a = -0.2;
+      const l = Math.hypot(a, b);
+      a *= UNDER / l;
+      b *= UNDER / l;
+      stage.p(hoop.a + a, b, 0, m.way);
     } else m.way.set(m.at.x, 0, m.at.z);
   }
 
@@ -1124,8 +1103,22 @@ export class Duel implements Session {
     f.place(f.x, f.y, f.z);
     const w = 12;
     const spin: Vec3 = [(-dz / d) * -w, 0, (-dx / d) * w];
-    solveLaunch(f, target, time, v, spin);
-    f.launch(v[0], v[1], v[2], ...spin);
+    // A good shot is flown in advance: higher until it clears the ring.
+    this.tested = 0;
+    let best: { how: number; time: number } | undefined;
+    for (const more of outcome.good ? ARCS : ARCS.slice(0, 1)) {
+      solveLaunch(f, target, time * more, v, spin);
+      f.launch(v[0], v[1], v[2], ...spin);
+      if (!outcome.good) break;
+      const how = ['out', 'in', 'clean'].indexOf(this.hoop.tries(f));
+      if (!best || how > best.how) best = { how, time: time * more };
+      if (how === 2) break;
+    }
+    if (best) this.tested = best.how;
+    if (best && best.how < 2) {
+      solveLaunch(f, target, best.time, v, spin);
+      f.launch(v[0], v[1], v[2], ...spin);
+    }
     this.place = 'shot';
     stage.sound('swing', f, { strength: 0.25 });
   }
@@ -1825,6 +1818,7 @@ export class Duel implements Session {
       );
       rate = 16;
     }
+    inside(stage.court, at, 0.3);
     if (this.cut) {
       this.cut = false;
       stage.cutTo(at, look);

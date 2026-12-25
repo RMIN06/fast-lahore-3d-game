@@ -2,8 +2,8 @@ import type { Mesh } from 'three';
 import { Vector3 } from 'three';
 import type { Vec3 } from '../types';
 import { hoopSpots, within } from '../sports/courts';
-import { STEP, solveLaunch } from '../sports/flight';
-import type { Flight } from '../sports/flight';
+import type { Court } from '../sports/courts';
+import { BALLS, Flight, STEP, solveLaunch } from '../sports/flight';
 import { netLook } from '../sports/look';
 import type { Net } from '../sports/net';
 import { clamp } from '../sports/stage';
@@ -30,11 +30,38 @@ export interface Touch {
 
 const p = new Vector3(),
   q = new Vector3();
+/** The ball that is flown in advance. */
+const trial = new Flight(BALLS.basketball);
 const before: Vec3 = [0, 0, 0],
   now: Vec3 = [0, 0, 0],
   target: Vec3 = [0, 0, 0],
   v: Vec3 = [0, 0, 0];
 const touch: Touch = { ring: 0, board: 0, through: false };
+
+/** Keeps somebody, or the camera, this far inside the fence. */
+export function inside(court: Court, o: Vector3, room: number) {
+  const { edge } = court;
+  let area = 0;
+  for (let i = 0; i < edge.length; i += 1) {
+    const a = edge[i]!,
+      b = edge[(i + 1) % edge.length]!;
+    area += a[0] * b[1] - b[0] * a[1];
+  }
+  const s = area > 0 ? 1 : -1;
+  for (let i = 0; i < edge.length; i += 1) {
+    const a = edge[i]!,
+      b = edge[(i + 1) % edge.length]!;
+    const ex = b[0] - a[0],
+      ez = b[1] - a[1],
+      l = Math.hypot(ex, ez);
+    const nx = (-ez / l) * s,
+      nz = (ex / l) * s;
+    const d = (o.x - a[0]) * nx + (o.z - a[1]) * nz - room;
+    if (d >= 0) continue;
+    o.x -= nx * d;
+    o.z -= nz * d;
+  }
+}
 
 export class Hoop {
   readonly rim: Vec3;
@@ -110,10 +137,59 @@ export class Hoop {
       this.pull(f, vx, vy, vz);
   }
 
+  /**
+   * Flies a copy of the ball to the end: does it fall through, and without
+   * touching anything? No sound, nothing moves.
+   */
+  tries(f: Flight): 'clean' | 'in' | 'out' {
+    const { rim } = this;
+    trial.copy(f);
+    let clean = true;
+    for (let t = 0; t < 2.6; t += STEP) {
+      before[0] = trial.x;
+      before[1] = trial.y;
+      before[2] = trial.z;
+      trial.step(STEP);
+      if (this.meets(trial)) clean = false;
+      now[0] = trial.x;
+      now[1] = trial.y;
+      now[2] = trial.z;
+      if (throughHoop(before, now, rim)) return clean ? 'clean' : 'in';
+      if (trial.vy < 0 && trial.y < rim[1] - 0.5) break;
+    }
+    return 'out';
+  }
+  /** Ring and board, as in `step`, without a sound. */
+  private meets(f: Flight): boolean {
+    const { rim } = this;
+    if (Math.hypot(f.x - rim[0], f.z - rim[2]) > 1.8) return false;
+    return this.onRing(f) + this.onBoard(f) > 0.25;
+  }
+  private onRing(f: Flight) {
+    const { rim } = this;
+    return f.hitRing(rim[0], rim[1], rim[2], RIM_RADIUS, 0.0095, 0.5, 0.35);
+  }
+  /** Board 1.8 × 1.05 m; its face is TO_BOARD behind the ring's middle. */
+  private onBoard(f: Flight) {
+    const { rim } = this;
+    const { u } = this.stage.court;
+    const a = TO_BOARD + 0.025;
+    return f.hitBox(
+      rim[0] + u[0] * a,
+      rim[1] + 0.375,
+      rim[2] + u[1] * a,
+      u[0],
+      u[1],
+      0.025,
+      0.525,
+      0.9,
+      0.62,
+    );
+  }
+
   /** One physics step of a loose ball; the answer is used again next time. */
   step(f: Flight): Touch {
     const { stage, rim } = this;
-    const { u } = stage.court;
     touch.ring = touch.board = 0;
     touch.through = false;
     before[0] = f.x;
@@ -122,15 +198,7 @@ export class Hoop {
     f.step(STEP);
     const high = f.y - rim[1];
     if (high > -1.2 && Math.hypot(f.x - rim[0], f.z - rim[2]) < 1.8) {
-      const onRing = f.hitRing(
-        rim[0],
-        rim[1],
-        rim[2],
-        RIM_RADIUS,
-        0.0095,
-        0.5,
-        0.35,
-      );
+      const onRing = this.onRing(f);
       if (onRing > 0.25) {
         touch.ring = onRing;
         stage.sound('basket-rim', f, { strength: clamp(onRing / 6, 0.12, 1) });
@@ -145,19 +213,7 @@ export class Hoop {
           f.vz * 0.15,
         );
       }
-      // Board 1.8 × 1.05 m; its face is TO_BOARD behind the ring's middle.
-      const a = TO_BOARD + 0.025;
-      const onBoard = f.hitBox(
-        rim[0] + u[0] * a,
-        rim[1] + 0.375,
-        rim[2] + u[1] * a,
-        u[0],
-        u[1],
-        0.025,
-        0.525,
-        0.9,
-        0.62,
-      );
+      const onBoard = this.onBoard(f);
       if (onBoard > 0.25) {
         touch.board = onBoard;
         stage.sound('basket-board', f, {

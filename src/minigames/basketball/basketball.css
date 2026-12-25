@@ -21,3 +21,7 @@
     font-size: 54px;
   }
 }
+/* The point in the middle belongs to walking; here a circle shows the aim. */
+:root:has([data-testid='basketball-score-us']) .crosshair {
+  visibility: hidden;
+}

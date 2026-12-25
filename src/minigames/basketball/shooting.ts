@@ -33,7 +33,7 @@ import {
 import { Pause } from '../sports/pause';
 import { Stage, clamp } from '../sports/stage';
 import type { Key, Tone } from '../sports/tv';
-import { Hoop } from './hoop';
+import { Hoop, inside } from './hoop';
 import { Man } from './man';
 import type { Moment } from './moments';
 import { Racks } from './racks';
@@ -222,11 +222,11 @@ export class Shooting implements Session {
     if (mode === 'shootout') this.racks = new Racks(stage, this.hoop.a);
     // A thin ring in the air shows where you aim.
     this.mark = new Mesh(
-      new RingGeometry(0.05, 0.066, 28),
+      new RingGeometry(0.085, 0.108, 32),
       new MeshBasicMaterial({
-        color: 0xffffff,
+        color: 0xffc928,
         transparent: true,
-        opacity: 0.85,
+        opacity: 0.95,
         depthTest: false,
         fog: false,
       }),
@@ -282,7 +282,7 @@ export class Shooting implements Session {
       foes: {
         title: 'Good to know',
         names: [
-          ['White circle', 'that is where you aim'],
+          ['Yellow circle', 'that is where you aim'],
           ['Power', free ? 'a bit more than half' : 'more than from the line'],
         ],
       },
@@ -895,21 +895,21 @@ export class Shooting implements Session {
     const yaw = ctx.player.yaw(),
       s = Math.sin(yaw),
       c = Math.cos(yaw);
-    // From far away a little nearer to the ring, so that it stays large.
     const back = 3.9,
       beside = 0.95;
     at.set(
       you.at.x + s * back + c * beside,
-      stage.court.y + 1.75,
+      stage.court.y + 2.2,
       you.at.z + c * back - s * beside,
     );
     this.aimPoint(look);
-    // Aimed at the ring, the feet are at the lower end of the picture.
+    inside(stage.court, at, 0.3);
+    // Lower than the aim: the feet stand above the strip, the ring is high up.
     const d = Math.hypot(look.x - at.x, look.z - at.z);
-    look.y = at.y + (look.y - at.y) * 0.75 - d * 0.075;
+    look.y = at.y + (look.y - at.y) * 0.75 - d * 0.265;
     if (this.here < 0.05 && this.spot === 0) stage.cutTo(at, look);
     // The picture follows the hand at once, except on the way to a new place.
-    stage.film(dt, at, look, 50, 7, 16 + 60 * clamp(this.here - 0.5, 0, 1));
+    stage.film(dt, at, look, 52, 7, 16 + 60 * clamp(this.here - 0.5, 0, 1));
   }
 
   private finish() {
@@ -949,14 +949,14 @@ export class Shooting implements Session {
             ? `${this.row} in a row`
             : free
               ? 'baskets'
-              : `${s.made} baskets`,
+              : `${s.made} in`,
       },
       them: {
         name: free ? 'Missed' : 'Balls left',
         score: free ? s.attempts - s.made : RACK - (this.spot % RACK),
         on: false,
         note: free
-          ? 'try again'
+          ? this.miss || 'so far'
           : `rack ${rack + 1} of ${SHOOTOUT_SPOTS.length}`,
       },
       middle: free

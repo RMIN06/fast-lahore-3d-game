@@ -41,7 +41,12 @@ function play({
   const robot = new Robot({ seed, fps });
   const game = new Duel(robot.context(venue, { seed: seed + 40 }));
   const seen: Moment[] = [];
-  game.onMoment = (m) => seen.push(m);
+  let unfair = 0;
+  game.onMoment = (m) => {
+    seen.push(m);
+    // Perfect timing must go in.
+    if (m.what === 'miss' && m.timing === 'perfect') unfair += 1;
+  };
   game.act(`level:${level}`);
   game.act('points:1');
   game.act(`foe:${foe}`);
@@ -125,36 +130,10 @@ function play({
         }
       } else go(stage.a(f.x, f.z), stage.b(f.x, f.z));
     },
-    Number(process.env.TIME ?? 1500),
+    1500,
   );
-  if (!result && process.env.TELL) {
-    const { you, them, f, stage } = game;
-    const at = (m: typeof you) => ({
-      a: stage.a(m.at.x, m.at.z).toFixed(2),
-      b: stage.b(m.at.x, m.at.z).toFixed(2),
-      pose: m.h.pose,
-      stun: m.stun,
-      shy: m.shy,
-      shot: m.shot && { t: m.shot.t, at: m.shot.at, plan: m.shot.plan },
-      busy: m.who.busy,
-      t: m.who.t,
-      rate: m.who.rate,
-      hop: m.who.hop,
-    });
-    console.log(
-      game.phase,
-      game.place,
-      game.attack,
-      game.cleared,
-      game.owner?.side,
-      at(you),
-      at(them),
-      [stage.a(f.x, f.z), stage.b(f.x, f.z), f.y, f.vx, f.vy, f.vz, f.rolling],
-      JSON.stringify(seen.slice(-4)),
-    );
-  }
   game.dispose();
-  return { result, seen, bad, time: robot.now };
+  return { result, seen, bad, unfair, time: robot.now };
 }
 
 describe('1 v 1', () => {
@@ -173,4 +152,32 @@ describe('1 v 1', () => {
     },
     60_000,
   );
+  test('fair on easy, hard on hard', () => {
+    let missed = 0;
+    const share = (level: number) => {
+      let you = 0,
+        all = 0;
+      for (let seed = 1; seed <= 8; seed += 1) {
+        const { result, unfair } = play({
+          level,
+          seed,
+          spread: 0.12,
+          foe: seed % 4,
+        });
+        missed += unfair;
+        const score = result!.score as Record<string, number>;
+        you += score.you!;
+        all += score.you! + score.them!;
+      }
+      return you / all;
+    };
+    const easy = share(0),
+      normal = share(1),
+      hard = share(2);
+    const told = `share of the points: ${easy}, ${normal}, ${hard}`;
+    if (process.env.TELL) console.log(told);
+    expect(missed, 'perfect shots that did not go in').toBeLessThan(3);
+    expect(easy, told).toBeGreaterThan(0.52);
+    expect(hard, told).toBeLessThan(easy - 0.12);
+  }, 100_000);
 });

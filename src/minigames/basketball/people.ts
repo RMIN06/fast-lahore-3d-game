@@ -23,7 +23,7 @@ export const FOES: readonly Foe[] = [
     feet: 0.94,
     shot: 0.95,
     drive: 0.55,
-    block: 1.5,
+    block: 1.35,
     hands: 0.7,
     note: 'tall, blocks everything. Fake first',
   },
