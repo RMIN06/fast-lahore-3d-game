@@ -1,37 +1,34 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { BALLS, overs } from '../src/minigames/cricket/rules';
+import type { SharedCricket } from '../src/multiplayer/games/cricket';
+import { now, overs, scoreOf } from '../src/minigames/cricket/match';
 import {
-  TEAM,
-  add,
-  inningsOf,
+  isOver,
   merge,
-  nextBall,
   rolesOf,
+  scoreAfter,
 } from '../src/multiplayer/games/cricket-rules';
-import type { Log } from '../src/multiplayer/games/cricket-rules';
 import { PROTOCOL, serverMessage } from '../src/multiplayer/protocol';
 import type { ClientMessage, Match } from '../src/multiplayer/protocol';
 import { OUTFIT_COLORS, SKIN_TONES } from '../src/systems/save';
 import { ROOMS, openFriends, startRooms } from './multiplayer-helpers';
 
-// Cricket with friends: real pages, the real room server on this computer.
-// Every page plays by itself with the mouse, as a person would.
+// Cricket with friends: a real page, the real room server on this computer. The
+// page plays by itself with mouse and keys, as a person would. Two campuses at
+// once need more memory than a small laptop has left: so the friends of the page
+// have none, and two real pages play only with TWO_CAMPUSES=1.
 
 const SHOTS = '.superpowers/shots';
 
-interface Seen {
-  phase: string;
-  at: number;
-  role: 'bat' | 'bowl' | 'watch';
-  aiming: boolean;
-  bodies: number;
-}
 declare global {
   interface Window {
-    __cricket?: () => Seen | undefined;
-    /** Score on the screen after every ball: "Team A over 0.3" to "A 7/0 – B 0/0". */
-    __scores?: Record<string, string>;
+    __cricket?: {
+      game: () => SharedCricket | undefined;
+      /** What the board on the screen says after every ball. */
+      scores: Record<number, string>;
+      /** Longest time a flying ball stood still on this screen (s). */
+      stood: number;
+    };
   }
 }
 
@@ -45,10 +42,8 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => stop?.());
 
-/** The parts for friends, by day, with somebody who clicks. */
+/** The parts for friends, by day, with somebody who plays. */
 async function prepare(page: Page) {
-  // Several campuses at once need much graphics memory.
-  await page.setViewportSize({ width: 960, height: 540 });
   page.on('console', (m) => {
     if (/OUT_OF_MEMORY|context lost/i.test(m.text())) memory.push(m.text());
   });
@@ -62,86 +57,138 @@ async function prepare(page: Page) {
     useFriendsStore.getState().close();
 
     const { sessionRef } = await at('/src/state/minigame-store.ts');
-    const press = (type: string) =>
-      window.dispatchEvent(new MouseEvent(type, { button: 0 }));
-    const scores: Record<string, string> = (window.__scores = {});
-    let clicked = -1,
-      wish = 0.8;
-    const game = () => sessionRef.current?.inner;
-    window.__cricket = () => {
-      const g = game();
-      return (
-        g && {
-          phase: g.batting.phase,
-          at: g.at,
-          role: g.isYou(g.roles.batter)
-            ? 'bat'
-            : g.isYou(g.roles.bowler)
-              ? 'bowl'
-              : 'watch',
-          aiming: g.aiming,
-          bodies: g.batting.stage.athletes.length,
-        }
-      );
+    const game = () => {
+      const g = sessionRef.current?.inner as SharedCricket | undefined;
+      return g?.play ? g : undefined;
     };
+    const mine: NonNullable<typeof window.__cricket> = {
+      game,
+      scores: {},
+      stood: 0,
+    };
+    window.__cricket = mine;
+    const canvas = document.querySelector('canvas')!;
+    const mouse = (type: string) =>
+      canvas.dispatchEvent(new MouseEvent(type, { button: 0, bubbles: true }));
+    const key = (type: string, code: string) =>
+      window.dispatchEvent(new KeyboardEvent(type, { code }));
+    let held = false,
+      clicked = -1,
+      called = 0,
+      wish = 0,
+      stands = 0,
+      step = 0,
+      last = performance.now();
     const tick = () => {
       requestAnimationFrame(tick);
-      const status = document.querySelector(
-        '[data-testid="mg-status"]',
-      )?.textContent;
-      const over = /^(Team .) bats, (over \d\.\d)/.exec(status ?? '');
-      const score = document.querySelector('[data-testid="mg-score"]');
-      if (over && score) scores[`${over[1]} ${over[2]}`] = score.textContent!;
+      const now = performance.now(),
+        dt = (now - last) / 1000;
+      last = now;
       const g = game();
-      if (!g?.batting) return;
-      if (g.aiming) {
-        // Holds until the bar is nearly full.
-        if (g.held === undefined) {
-          press('mouseup');
-          press('mousedown');
-        } else if (g.held > 0.92) press('mouseup');
-      } else if (
-        g.isYou(g.roles.batter) &&
-        g.batting.phase === 'delivery' &&
-        clicked !== g.at &&
-        g.batting.t > wish
-      ) {
-        clicked = g.at;
-        wish = 0.68 + Math.random() * 0.22;
-        press('mouseup');
-        press('mousedown');
-        press('mouseup');
+      if (!g) return;
+      const { phase, play, clock, at: ball } = g;
+      const title = document.querySelector('[data-testid="cricket-title"]');
+      if (phase === 'result' && title) mine.scores[ball] = title.textContent!;
+      stands = phase === 'play' && play.steps === step ? stands + dt : 0;
+      step = play.steps;
+      mine.stood = Math.max(mine.stood, stands);
+      if (!g.batting) {
+        if (phase === 'ready' && g['wait'] < 0 && !held) {
+          held = true;
+          mouse('mousedown');
+        } else if (held && (phase !== 'runup' || clock > -0.02)) {
+          if (phase === 'ready') return;
+          held = false;
+          mouse('mouseup');
+        }
+        return;
+      }
+      if (!g['yours'] || phase !== 'play') return;
+      if (clicked !== ball && clock > play.plan.bat + wish) {
+        clicked = ball;
+        wish = (Math.random() - 0.5) * 0.12;
+        mouse('mousedown');
+        mouse('mouseup');
+      }
+      if (play.phase === 'live' && play.spare() > 0.4 && now - called > 400) {
+        called = now;
+        key('keydown', 'KeyW');
+        key('keyup', 'KeyW');
       }
     };
     tick();
   });
 }
 
-const seen = (page: Page) => page.evaluate(() => window.__cricket?.());
+const seen = (page: Page) =>
+  page.evaluate(() => {
+    const g = window.__cricket?.game();
+    return g
+      ? {
+          at: g.at,
+          log: g.log,
+          phase: g.phase as string,
+          role: g['yours'] ? 'bat' : g.batting ? 'watch' : 'bowl',
+        }
+      : undefined;
+  });
 const matchOf = (page: Page) =>
   page.evaluate(() => window.__room!.store.getState().match);
-const scoresOf = (page: Page) => page.evaluate(() => ({ ...window.__scores! }));
+const scoresOf = (page: Page) =>
+  page.evaluate(() => ({ ...window.__cricket!.scores }));
+/** Waits for a moment of the game on this page. */
+const until = (
+  page: Page,
+  want: { at?: number; role?: string; phase?: string; live?: boolean },
+) =>
+  page.waitForFunction(
+    (w) => {
+      const g = window.__cricket?.game();
+      if (!g || g.at < (w.at ?? 0)) return false;
+      const role = g['yours'] ? 'bat' : g.batting ? 'watch' : 'bowl';
+      return (
+        (!w.role || role === w.role) &&
+        (!w.phase || g.phase === w.phase) &&
+        (w.live === undefined || (g.play.phase === 'live') === w.live)
+      );
+    },
+    want,
+    { timeout: 300_000 },
+  );
 
 /** The leader offers, the others say yes, everybody stands on the ground. */
 async function begin(pages: Page[]) {
   const [leader, ...others] = pages;
   await leader!.evaluate(() =>
-    window.__room!.store.getState().offerGame('cricket', 'batting', 'two'),
+    window.__room!.store.getState().offerGame('cricket', 'match', 'two'),
   );
   for (const page of others) {
     await page.waitForFunction(() => window.__room!.store.getState().offer);
     await page.evaluate(() => window.__room!.store.getState().answer(true));
   }
-  for (const page of pages)
-    await expect
-      .poll(async () => (await seen(page))?.bodies ?? 0, { timeout: 60_000 })
-      .toBeGreaterThan(6);
+  for (const page of pages) await until(page, {});
 }
 
+/** "You" here are "they" for the other team. */
+const swap = (s: string) =>
+  s.replace(/^(You|They)/, (w) => (w === 'You' ? 'They' : 'You'));
+const feet = (page: Page) =>
+  page.evaluate(async () => {
+    const path = '/src/state/player-store.ts';
+    const { usePlayerStore } = (await import(
+      /* @vite-ignore */ path
+    )) as typeof import('../src/state/player-store');
+    return usePlayerStore.getState().position;
+  });
 /** Balls that both have on the screen, with the same score. */
-function compare(a: Record<string, string>, b: Record<string, string>) {
+function compare(
+  a: Record<number, string>,
+  b: Record<number, string>,
+  against: boolean,
+) {
   const both = Object.keys(a).filter((k) => k in b);
-  for (const k of both) expect(`${k}: ${b[k]}`).toBe(`${k}: ${a[k]}`);
+  for (const k of both)
+    expect(`${k}: ${against ? swap(b[+k]!) : b[+k]}`).toBe(`${k}: ${a[+k]}`);
   return both.length;
 }
 
@@ -153,26 +200,29 @@ async function shoot(page: Page, name: string) {
 }
 
 /**
- * A friend without a campus: three of them do not fit into the memory of a
- * laptop. Speaks the same words on the same line, and times his balls like the game.
+ * A friend without a campus. Speaks the same words on the same line, and takes
+ * his time as a person. As the host he plays for the computer's players, too.
  */
 class Plain {
-  log: Log = ['', ''];
+  log = '';
   match: Match | undefined;
-  readonly scores: Record<string, string> = {};
-  private you = '';
-  private busy = -1;
+  you = '';
+  private leader = '';
+  private busy = '';
+  private set = -1;
+  /** Seconds from the hand of the bowler to the bat. */
+  private flight = 0.74;
   private readonly socket: WebSocket;
   private readonly timer: NodeJS.Timeout;
 
-  constructor(code: string) {
+  constructor(code: string, name: string) {
     this.socket = new WebSocket(`${ROOMS}/room/${code}`);
     this.socket.onopen = () =>
       this.send({
         t: 'join',
         v: PROTOCOL,
         code,
-        name: 'Friend 3',
+        name,
         look: {
           body: 'male',
           skinTone: SKIN_TONES[1],
@@ -193,6 +243,15 @@ class Plain {
     clearInterval(this.timer);
     this.socket.close();
   }
+  get leads() {
+    return this.leader !== '' && this.leader === this.you;
+  }
+  offer() {
+    this.send({ t: 'offer', game: 'cricket', mode: 'match', sides: 'two' });
+  }
+  quit() {
+    if (this.match) this.send({ t: 'quit', match: this.match.id });
+  }
   private send(m: ClientMessage) {
     this.socket.send(JSON.stringify(m));
   }
@@ -200,138 +259,234 @@ class Plain {
     if (this.match) this.send({ t: 'play', match: this.match.id, e });
   }
   private hear(m: ReturnType<typeof serverMessage.parse>) {
-    if (m.t === 'welcome') this.you = m.you;
+    if (m.t === 'welcome') {
+      this.you = m.you;
+      this.leader = m.leader;
+    } else if (m.t === 'leader') this.leader = m.id;
     else if (m.t === 'offer' && m.offer && !m.offer.joined.includes(this.you))
       this.send({ t: 'answer', offer: m.offer.id, yes: true });
     else if (m.t === 'match') {
+      if (m.match && m.match.id !== this.match?.id) this.log = '';
       this.match = m.match;
-      this.bowl();
+      this.act('');
     } else if (m.t === 'play') {
-      const e = m.e as { k: string; b: number; code: '0'; log: Log };
-      if (e.k === 'ball' && e.b === nextBall(this.log))
-        this.know(add(this.log, e.code));
+      const e = m.e as {
+        k: string;
+        b: number;
+        code: string;
+        log: string;
+        time: number;
+      };
+      if (e.k === 'bowl') this.flight = e.time;
+      if (e.k === 'ball' && e.b === this.log.length) this.log += e.code;
       else if (e.k === 'here' && m.from === this.match?.host)
-        this.know(merge(this.log, e.log));
-      else if (e.k === 'bowl' && this.turn('batter')) this.bat();
+        this.log = merge(this.log, e.log);
+      this.act(e.k);
     }
   }
-  private turn(role: 'batter' | 'bowler') {
-    const ball = nextBall(this.log);
-    if (!this.match || ball === undefined) return false;
-    const m = rolesOf(this.match.teams, ball)[role];
-    return 'id' in m && m.id === this.you;
+  private later(ms: number, what: () => unknown) {
+    const b = this.log.length;
+    setTimeout(() => this.log.length === b && what(), ms);
   }
-  private know(log: Log) {
-    this.log = log;
-    const [a, b] = log.map(inningsOf);
-    const side = log[1] ? 1 : 0;
-    this.scores[`${TEAM[side]} over ${overs(log[side].length % (BALLS + 1))}`] =
-      `A ${a!.runs}/${a!.wickets} – B ${b!.runs}/${b!.wickets}`;
-    this.bowl();
-  }
-  private bowl() {
-    const b = nextBall(this.log)!;
-    if (!this.turn('bowler') || this.busy === b) return;
-    this.busy = b;
-    setTimeout(
-      () => this.play({ k: 'bowl', b, line: -0.2, length: 5.2, rate: 1 }),
-      6000,
-    );
-  }
-  /** One run every time; the others follow that, whatever they have seen. */
-  private bat() {
-    const b = nextBall(this.log)!;
-    setTimeout(() => this.play({ k: 'swing', b, at: 0.8 }), 2950);
-    setTimeout(() => {
-      this.play({ k: 'ball', b, code: '1' });
-      this.know(add(this.log, '1'));
-    }, 3150);
+  private act(heard: string) {
+    const { match, you } = this;
+    if (!match || isOver(this.log)) return;
+    if (!match.teams.some((t) => t.some((m) => 'id' in m && m.id === you)))
+      return;
+    const b = this.log.length;
+    const { batter, bowler } = rolesOf(match, this.log);
+    const mine = (m: typeof batter) =>
+      'id' in m ? m.id === you : match.host === you;
+    const once = (what: string) =>
+      this.busy !== what + b && Boolean((this.busy = what + b));
+    if (
+      mine(bowler) &&
+      (mine(batter) || 'bot' in batter || heard === 'set') &&
+      once('bowl')
+    ) {
+      this.later(1500, () =>
+        this.play({ k: 'run', b, on: true, field: 'normal' }),
+      );
+      this.later(3400, () => {
+        this.play({
+          k: 'bowl',
+          b,
+          field: 'normal',
+          kind: 'fast',
+          x: 4,
+          z: -0.15,
+          time: 0.74,
+          noball: false,
+          hits: [],
+          slip: 0,
+        });
+        this.act('bowl');
+      });
+    }
+    if (!mine(batter)) return;
+    if (heard === 'bowl') {
+      if (this.busy === `bat${b}`) return;
+      this.busy = `bat${b}`;
+      // One run every time; the others follow that, whatever they have seen.
+      const swing = { at: this.flight, do: 'swing', aim: 0.4, how: 'ground' };
+      const hit = Math.ceil(this.flight * 10);
+      for (let k = 1; k <= 30; k += 1)
+        this.later(200 + k * 100, () =>
+          this.play({
+            k: 'bat',
+            b,
+            t: k / 10,
+            list: k === hit ? [swing] : [],
+          }),
+        );
+      this.later(3300, () => {
+        this.play({ k: 'ball', b, code: '1' });
+        this.log += '1';
+        this.act('');
+      });
+    } else if (this.set !== b) {
+      this.set = b;
+      this.later(1300, () => this.play({ k: 'set', b }));
+    }
   }
 }
+
+/** The board of the page says after every ball what the friend has counted. */
+function agree(scores: Record<number, string>, log: string, first: string) {
+  const plain = {
+    first: 'you',
+    names: NAMES,
+    size: { you: 1, them: 1 },
+  } as const;
+  const balls = Object.keys(scores).map(Number);
+  for (const b of balls.filter((n) => n < log.length)) {
+    const m = scoreAfter(log.slice(0, b + 1), plain);
+    const i = now(m);
+    const who = i.side === 'you' ? first : first === 'You' ? 'They' : 'You';
+    expect(`${b}: ${scores[b]}`).toContain(
+      `${b}: ${who} ${scoreOf(i)} · ${overs(i.balls)}`,
+    );
+  }
+  return balls.length;
+}
+const four = ['', '', '', ''];
+const NAMES = { you: four, them: four };
+/** Who bats first, in the words of the page. */
+const firstOnPage = (page: Page) =>
+  page.evaluate(() =>
+    window.__cricket!.game()!.match!.first === 'you' ? 'You' : 'They',
+  );
+const peers = (page: Page, n: number) =>
+  expect
+    .poll(() =>
+      page.evaluate(() => window.__room!.store.getState().peers.length),
+    )
+    .toBe(n);
+
+test('a page and a friend play a whole match: the same score after every ball', async ({
+  browser,
+}) => {
+  test.setTimeout(900_000);
+  const friends = await openFriends(browser, 1);
+  const page = friends.pages[0]!;
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await prepare(page);
+  const friend = new Plain(friends.code, 'Friend 2');
+  await peers(page, 1);
+  await begin([page]);
+  const first = await firstOnPage(page);
+  // The seed says which comes first.
+  await Promise.all([
+    until(page, { role: 'bat', phase: 'runup' }).then(() =>
+      shoot(page, 'batter'),
+    ),
+    until(page, { role: 'bowl', phase: 'play', live: true }).then(() =>
+      shoot(page, 'bowler'),
+    ),
+  ]);
+  const spot = await feet(page);
+  const card = page.getByTestId('mg-result');
+  await expect(card).toBeVisible({ timeout: 700_000 });
+  await shoot(page, 'result');
+  await expect(card).toContainText(/You win|They win|A tie/);
+  const scores = await scoresOf(page);
+  expect(isOver(friend.log)).toBe(true);
+  expect(agree(scores, friend.log, first)).toBe(friend.log.length);
+  console.info(
+    friend.log,
+    await card.innerText(),
+    await page.evaluate(() => window.__cricket!.stood),
+  );
+  // No ball hangs in the air while the words of the friend are on their way.
+  expect(await page.evaluate(() => window.__cricket!.stood)).toBeLessThan(0.5);
+  // The page is the host and ends it for the room; it has stepped aside.
+  await expect
+    .poll(async () => (await matchOf(page)) === undefined, { timeout: 15_000 })
+    .toBe(true);
+  await expect
+    .poll(async () => {
+      const p = await feet(page);
+      return Math.hypot(p[0] - spot[0], p[2] - spot[2]);
+    })
+    .toBeGreaterThan(1);
+  friend.close();
+  expect(errors).toEqual([]);
+  await friends.close();
+});
 
 test('three friends and a computer player: the host leaves, the others play on', async ({
   browser,
 }) => {
-  test.setTimeout(600_000);
-  const friends = await openFriends(browser, 2);
-  const { pages, ids } = friends;
-  for (const page of pages) await prepare(page);
-  const third = new Plain(friends.code);
-  await expect
-    .poll(() =>
-      pages[0]!.evaluate(() => window.__room!.store.getState().peers.length),
-    )
-    .toBe(2);
-  await begin(pages);
-  const { teams, host } = (await matchOf(pages[0]!))!;
-  expect(teams.map((t) => t.length)).toEqual([2, 2]);
-  expect(teams.flat().filter((m) => 'bot' in m)).toHaveLength(1);
-  expect(host).toBe(ids[0]);
-
-  const reach = (page: Page, ball: number) =>
-    page.waitForFunction((n) => (window.__cricket?.()?.at ?? 0) >= n, ball, {
-      timeout: 200_000,
-    });
-  for (const page of pages) await reach(page, 3);
-  await shoot(pages[0]!, 'three');
-  const [a, b] = await Promise.all(pages.map(scoresOf));
-  expect(compare(a!, b!)).toBeGreaterThan(2);
-  expect(compare(a!, third.scores)).toBeGreaterThan(1);
-
-  await pages[0]!.keyboard.press('Escape');
-  await expect(pages[0]!.getByTestId('mg-result')).toContainText(
-    'You left the game.',
+  test.setTimeout(900_000);
+  const friends = await openFriends(browser, 1);
+  const page = friends.pages[0]!;
+  await prepare(page);
+  const host = new Plain(friends.code, 'Friend 2');
+  await peers(page, 1);
+  const third = new Plain(friends.code, 'Friend 3');
+  await peers(page, 2);
+  await page.evaluate(
+    (id) => window.__room!.store.getState().lead(id),
+    host.you,
   );
-  await expect
-    .poll(async () => (await matchOf(pages[1]!))?.host)
-    .not.toBe(ids[0]);
+  await expect.poll(() => host.leads).toBe(true);
+  host.offer();
+  await page.waitForFunction(() => window.__room!.store.getState().offer);
+  await page.evaluate(() => window.__room!.store.getState().answer(true));
+  await until(page, {});
+  const first = await firstOnPage(page);
+  const match = (await matchOf(page))!;
+  expect(match.teams.map((t) => t.length)).toEqual([2, 2]);
+  expect(match.teams.flat().filter((m) => 'bot' in m)).toHaveLength(1);
+  expect(match.host).toBe(host.you);
+  await until(page, { role: 'watch', phase: 'play', live: true });
+  await shoot(page, 'watcher');
+  await until(page, { at: 3, phase: 'ready' });
+
+  host.quit();
+  await expect.poll(async () => (await matchOf(page))?.host).not.toBe(host.you);
   // Past the next change of players: everybody has had a turn.
-  const from = (await seen(pages[1]!))!.at;
-  await reach(pages[1]!, from + 4);
-  expect(
-    compare(await scoresOf(pages[1]!), third.scores),
-  ).toBeGreaterThanOrEqual(from + 3);
+  const from = (await seen(page))!.at;
+  await until(page, { at: from + 7, phase: 'ready' });
+  const { log } = (await seen(page))!;
+  expect(third.log.slice(0, log.length)).toBe(log);
+  expect(agree(await scoresOf(page), third.log, first)).toBeGreaterThan(
+    from + 5,
+  );
+  host.close();
   third.close();
   await friends.close();
 });
 
-test('alone against the computer: how batting and bowling look', async ({
+test('two real pages play a whole match: the same score after every ball', async ({
   browser,
 }) => {
-  test.setTimeout(600_000);
-  const friends = await openFriends(browser, 1);
-  const page = friends.pages[0]!;
-  await prepare(page);
-  await begin([page]);
-  const see = (role: string, phase: string, aiming = false) =>
-    page.waitForFunction(
-      ([r, p, a]) => {
-        const s = window.__cricket?.();
-        // The bodies have come by the second ball.
-        return (
-          s && s.at % 12 > 0 && s.role === r && s.phase === p && s.aiming === a
-        );
-      },
-      [role, phase, aiming] as const,
-      { timeout: 300_000 },
-    );
-  await see('bat', 'delivery');
-  await shoot(page, 'you-bat');
-  await see('bat', 'result');
-  await shoot(page, 'you-bat-result');
-  await see('bowl', 'runup', true);
-  await shoot(page, 'you-aim');
-  await see('bowl', 'delivery');
-  await shoot(page, 'you-bowl');
-  await see('bowl', 'result');
-  await shoot(page, 'you-watch');
-  await friends.close();
-});
-
-test('two friends play a whole match: the same score after every ball', async ({
-  browser,
-}) => {
-  test.setTimeout(600_000);
+  test.skip(
+    !process.env.TWO_CAMPUSES,
+    'two campuses need more memory than a small laptop has left',
+  );
+  test.setTimeout(900_000);
   const friends = await openFriends(browser, 2, {
     games: [{ body: 'Male' }, { body: 'Female', roll: '23L-4321' }],
   });
@@ -342,52 +497,82 @@ test('two friends play a whole match: the same score after every ball', async ({
     await prepare(page);
   }
   await begin(pages);
-
   const roles = await Promise.all(
     pages.map(async (p) => (await seen(p))!.role),
   );
+  expect([...roles].sort()).toEqual(['bat', 'bowl']);
   const bowler = pages[roles.indexOf('bowl')]!,
     batter = pages[roles.indexOf('bat')]!;
-  await bowler.waitForFunction(() => window.__cricket?.()?.aiming);
-  await shoot(bowler, 'bowler-aims');
-  // The bodies have come by the third ball.
-  await batter.waitForFunction(
-    () => {
-      const s = window.__cricket?.();
-      return s && s.at >= 2 && s.phase === 'delivery';
-    },
-    undefined,
-    { timeout: 90_000 },
-  );
-  await shoot(batter, 'batter');
-  await bowler.waitForFunction(
-    () => window.__cricket?.()?.phase === 'result',
-    undefined,
-    { timeout: 30_000 },
-  );
-  await shoot(bowler, 'watcher');
+  await until(bowler, { at: 1, phase: 'ready' });
+  await shoot(bowler, 'two-bowler-aims');
+  await until(batter, { at: 2, phase: 'runup' });
+  await shoot(batter, 'two-batter');
+  await until(bowler, { at: 2, phase: 'play', live: true });
+  await shoot(bowler, 'two-bowler-after');
 
   const results = await Promise.all(
     pages.map(async (page, i) => {
       const card = page.getByTestId('mg-result');
-      await expect(card).toBeVisible({ timeout: 420_000 });
+      await expect(card).toBeVisible({ timeout: 700_000 });
       const text = await card.innerText();
       await shoot(page, `result-${i}`);
       return text;
     }),
   );
-  expect(results[1]).toBe(results[0]);
-  expect(results[0]).toMatch(/Team [AB] won by \d+ (run|wicket)s?|It is a tie/);
+  console.info(results.join('\n---\n'));
+  const won = results.filter((t) => /You win/.test(t)).length,
+    lost = results.filter((t) => /They win/.test(t)).length;
+  if (results.some((t) => /tie/.test(t))) expect(won + lost).toBe(0);
+  else expect([won, lost]).toEqual([1, 1]);
   const [a, b] = await Promise.all(pages.map(scoresOf));
-  console.log(results[0], a);
-  expect(compare(a!, b!)).toBeGreaterThan(5);
-  // The host ends it for the room.
+  console.info(
+    a,
+    await Promise.all(
+      pages.map((p) => p.evaluate(() => window.__cricket!.stood)),
+    ),
+  );
+  expect(Object.keys(b!)).toEqual(Object.keys(a!));
+  expect(compare(a!, b!, true)).toBeGreaterThan(5);
+  // The host ends it for the room, and nobody stands in his friend.
   for (const page of pages)
     await expect
       .poll(async () => (await matchOf(page)) === undefined, {
         timeout: 15_000,
       })
       .toBe(true);
+  await expect
+    .poll(async () => {
+      const [p, q] = await Promise.all(pages.map(feet));
+      return Math.hypot(p![0] - q![0], p![2] - q![2]);
+    })
+    .toBeGreaterThan(1);
   expect(errors).toEqual([]);
+  await friends.close();
+});
+
+test('alone against the computer: batting and bowling, and a second match', async ({
+  browser,
+}) => {
+  test.setTimeout(900_000);
+  const friends = await openFriends(browser, 1);
+  const page = friends.pages[0]!;
+  await prepare(page);
+  await begin([page]);
+  await Promise.all(
+    ['bat', 'bowl'].map((role) =>
+      until(page, { role, phase: 'play', live: true }).then(() =>
+        shoot(page, `you-${role}`),
+      ),
+    ),
+  );
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('mg-result')).toContainText(
+    'You left the game.',
+  );
+  await expect(page.getByTestId('cricket-screen')).toHaveCount(0);
+  await expect.poll(async () => await matchOf(page)).toBeUndefined();
+  await begin([page]);
+  await until(page, { at: 1 });
+  await expect(page.getByTestId('cricket-screen')).toHaveCount(1);
   await friends.close();
 });
