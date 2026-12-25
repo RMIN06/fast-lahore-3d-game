@@ -20,6 +20,7 @@ import { actorPoses, useTaskStore } from '../state/task-store';
 import type { Interactable } from '../systems/interaction';
 import { cameraArmLength } from '../systems/player-controller';
 import type { Vec3 } from '../systems/player-controller';
+import type { World } from '../systems/physics';
 import type { Avatar } from '../systems/save';
 import { loadedCampus } from '../world/campus';
 import { interiorLayouts } from '../world/interiors';
@@ -79,6 +80,7 @@ const blend = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 export class Drive {
   readonly garage = new Garage();
   readonly effects = new DriveEffects();
+  private readonly world: World;
   private readonly fleet: Fleet;
   private readonly around: Around;
   private readonly people = new Crowd();
@@ -147,6 +149,7 @@ export class Drive {
     const { R, world, player } = physicsRef.current!;
     const { campus } = loadedCampus;
     const layouts = interiorLayouts(campus);
+    this.world = world;
     this.fleet = new Fleet(R, world);
     this.around = new Around(
       R,
@@ -394,6 +397,11 @@ export class Drive {
     if (this.vehicle) this.finish(undefined);
   }
 
+  /** The world of the physics goes first when a visit ends. */
+  private alive(): boolean {
+    return physicsRef.current?.world === this.world;
+  }
+
   private finish(at: Vec3 | undefined): void {
     const v = this.vehicle!;
     const m = v.motion;
@@ -405,7 +413,7 @@ export class Drive {
     this.sounds.get(v)?.off();
     this.rider?.show(false, false);
     this.vehicle = undefined;
-    this.fleet.settle(v);
+    if (this.alive()) this.fleet.settle(v);
     driver.seat = undefined;
     air.uTorch.value.set(0, -1000, 0, 0);
     const { mode, setMode } = usePlayerStore.getState();
@@ -426,7 +434,7 @@ export class Drive {
       const yaw = player.yaw();
       player.teleport(at);
       driver.rig?.setBody(yaw);
-    } else physicsRef.current?.world.step();
+    } else if (this.alive()) this.world.step();
     gameInput.consume('jump');
   }
 
@@ -808,10 +816,7 @@ export class Drive {
     for (const [id, a] of this.alarms) {
       a.left -= dt;
       const p = a.at;
-      noise.x = p.x;
-      noise.y = p.y;
-      noise.z = p.z;
-      a.sound.ring(a.left > 0 && !p.gone, noise as never);
+      a.sound.ring(a.left > 0 && !p.gone, p);
       if (flash) this.blinkers(SPECS[p.kind], p);
       if (a.left <= 0 || p.gone) {
         a.sound.dispose();
@@ -1168,7 +1173,7 @@ export class Drive {
     for (const a of this.alarms.values()) a.sound.dispose();
     this.people.clear();
     this.rider?.dispose();
-    this.fleet.dispose();
+    this.fleet.dispose(this.alive());
     this.effects.dispose();
     this.signs.dispose();
     this.garage.dispose();
@@ -1181,7 +1186,6 @@ const CORNERS = [
   [-1, 1],
   [-1, -1],
 ] as const;
-const noise = { x: 0, y: 0, z: 0 };
 const smooth = (k: number) => {
   const t = Math.min(1, Math.max(0, k));
   return t * t * (3 - 2 * t);

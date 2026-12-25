@@ -83,6 +83,9 @@ export class Fleet {
   private readonly owner = new Map<number, Parked[]>();
   private readonly bodies: RAPIER.RigidBody[] = [];
   private readonly undo: (() => void)[] = [];
+  /** Boxes of the campus that are switched off, and those made here. */
+  private readonly off: number[] = [];
+  private readonly own = new Set<number>();
   private count = 0;
 
   constructor(
@@ -188,6 +191,7 @@ export class Fleet {
       for (const [handle, list] of this.owner) {
         if (!list.includes(p)) continue;
         this.world.getCollider(handle)?.setEnabled(false);
+        if (!this.own.has(handle)) this.off.push(handle);
         this.owner.delete(handle);
         // The others of the row each get their own.
         for (const other of list) {
@@ -195,6 +199,7 @@ export class Fleet {
           const made = this.box(SPECS[other.kind], other);
           this.bodies.push(made.body);
           this.owner.set(made.handle, [other]);
+          this.own.add(made.handle);
         }
       }
     } else if (p.model) {
@@ -311,9 +316,11 @@ export class Fleet {
     return out;
   }
 
-  dispose(): void {
-    // The world may be gone already; then there is nothing to take out of it.
-    if (driver.rig) {
+  /** @param world still there? Otherwise there is nothing to take out of it. */
+  dispose(world: boolean): void {
+    if (world) {
+      for (const handle of this.off)
+        this.world.getCollider(handle)?.setEnabled(true);
       for (const v of this.real) this.free(v);
       for (const b of this.bodies) this.world.removeRigidBody(b);
     }

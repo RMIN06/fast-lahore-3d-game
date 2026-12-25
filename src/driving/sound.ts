@@ -22,6 +22,12 @@ const HORN: Record<VehicleKind, string> = {
   bike: 'fx-drive-horn-bike',
 };
 
+interface Place {
+  x: number;
+  y: number;
+  z: number;
+}
+
 export const wantDriveSounds = () => fxWant('drive');
 
 export class VehicleSound {
@@ -38,20 +44,20 @@ export class VehicleSound {
 
   constructor(private readonly kind: VehicleKind) {}
 
-  private place(m: Motion): readonly [number, number, number] {
+  private place(m: Place): readonly [number, number, number] {
     this.at[0] = m.x;
     this.at[1] = m.y + 0.6;
     this.at[2] = m.z;
     return this.at;
   }
 
-  start(m: Motion): void {
+  start(m: Place): void {
     const at = this.place(m);
     fxPlay(this.kind === 'bike' ? 'fx-drive-kick' : 'fx-drive-starter', { at });
   }
 
   /** The engine has caught. */
-  runs(m: Motion): void {
+  runs(m: Place): void {
     const at = this.place(m);
     this.catching = 1;
     this.engine ??= fxLoop(`fx-drive-${this.kind}`, {
@@ -106,7 +112,7 @@ export class VehicleSound {
     });
   }
 
-  blow(on: boolean, m: Motion): void {
+  blow(on: boolean, m: Place): void {
     if (on) {
       const at = this.place(m);
       if (this.horn) this.horn.set({ at });
@@ -117,7 +123,7 @@ export class VehicleSound {
     }
   }
 
-  ring(on: boolean, m: Motion): void {
+  ring(on: boolean, m: Place): void {
     if (on) {
       const at = this.place(m);
       if (this.alarm) this.alarm.set({ at });
@@ -141,4 +147,4 @@ export class VehicleSound {
     this.alarm = undefined;
   }
 }
-const noWhere = { x: 0, y: 0, z: 0 } as Motion;
+const noWhere: Place = { x: 0, y: 0, z: 0 };
