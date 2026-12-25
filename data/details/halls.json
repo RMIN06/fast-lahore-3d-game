@@ -123,6 +123,280 @@
           "face": "v-"
         }
       ]
+    },
+    {
+      "building": "C",
+      "floor": "G",
+      "room": "C-G-MEDICAL",
+      "ways": [
+        [
+          [33.6, -14.8],
+          [17.6, -17]
+        ],
+        [
+          [33.6, -14.8],
+          [33.6, -19.5]
+        ],
+        [
+          [33.6, -14.8],
+          [49, -19.4]
+        ]
+      ],
+      "pieces": [
+        {
+          "model": "bed_medical",
+          "at": [20.5, -23.6],
+          "face": "v-",
+          "n": 3,
+          "step": [2.6, 0]
+        },
+        {
+          "model": "stool_low",
+          "at": [21.25, -22.9],
+          "face": "v-",
+          "n": 3,
+          "step": [2.6, 0]
+        },
+        {
+          "model": "screen_wood",
+          "at": [21.8, -23.8],
+          "face": "u+",
+          "n": 3,
+          "step": [2.6, 0]
+        },
+        {
+          "model": "bed_medical",
+          "at": [41.5, -23.6],
+          "face": "v-",
+          "n": 3,
+          "step": [2.6, 0]
+        },
+        {
+          "model": "stool_low",
+          "at": [42.25, -22.9],
+          "face": "v-",
+          "n": 3,
+          "step": [2.6, 0]
+        },
+        {
+          "model": "screen_wood",
+          "at": [40.2, -23.8],
+          "face": "u+",
+          "n": 3,
+          "step": [2.6, 0]
+        },
+        {
+          "model": "bench_steel",
+          "at": [22.5, -18.7],
+          "face": "u-",
+          "n": 2,
+          "step": [0, -2.0],
+          "sit": "Waiting bench"
+        },
+        {
+          "model": "bench_steel",
+          "at": [24.3, -18.7],
+          "face": "u-",
+          "n": 2,
+          "step": [0, -2.0],
+          "sit": "Waiting bench"
+        },
+        {
+          "model": "sofa_two",
+          "at": [41.2, -14.62],
+          "face": "v-",
+          "n": 2,
+          "step": [2.2, 0],
+          "sit": "Sofa"
+        },
+        {
+          "model": "table_coffee",
+          "at": [42.3, -15.95],
+          "face": "v-"
+        },
+        {
+          "model": "plant_palm_pot",
+          "at": [39.5, -14.75],
+          "face": "v-"
+        },
+        {
+          "model": "cabinet_medical",
+          "at": [46.4, -14.34],
+          "face": "v-",
+          "n": 3,
+          "step": [1.0, 0]
+        },
+        {
+          "model": "water_cooler",
+          "at": [30.4, -14.45],
+          "face": "v-"
+        },
+        {
+          "model": "bin_small",
+          "at": [29.7, -14.4],
+          "face": "v-"
+        },
+        {
+          "model": "desk_office",
+          "at": [46.5, -20.9],
+          "face": "u-"
+        },
+        {
+          "model": "chair_office",
+          "at": [47.22, -20.9],
+          "face": "u-"
+        },
+        {
+          "model": "chair_shell",
+          "at": [45.5, -20.9],
+          "face": "u+"
+        }
+      ]
+    },
+    {
+      "building": "D",
+      "floor": "G",
+      "ways": [
+        [
+          [-4.6, -23],
+          [-4.6, -12.5]
+        ],
+        [
+          [-10, -12.5],
+          [-31, -12.5]
+        ]
+      ],
+      "pieces": [
+        {
+          "model": "bench_wood",
+          "at": [-14.95, -19.6],
+          "face": "u+",
+          "n": 2,
+          "step": [-6, 0],
+          "sit": "Bench"
+        },
+        {
+          "model": "bench_steel",
+          "at": [-13.05, -19.6],
+          "face": "u-",
+          "n": 2,
+          "step": [-6, 0],
+          "sit": "Bench"
+        },
+        {
+          "model": "bench_steel",
+          "at": [-14.95, -15.9],
+          "face": "u+",
+          "n": 2,
+          "step": [-6, 0],
+          "sit": "Bench"
+        },
+        {
+          "model": "bench_wood",
+          "at": [-13.05, -15.9],
+          "face": "u-",
+          "n": 2,
+          "step": [-6, 0],
+          "sit": "Bench"
+        },
+        {
+          "model": "bench_steel",
+          "at": [-14.95, -9.1],
+          "face": "u+",
+          "n": 2,
+          "step": [-6, 0],
+          "sit": "Bench"
+        },
+        {
+          "model": "bench_wood",
+          "at": [-13.05, -9.1],
+          "face": "u-",
+          "n": 2,
+          "step": [-6, 0],
+          "sit": "Bench"
+        },
+        {
+          "model": "bench_wood",
+          "at": [-14.95, -5.4],
+          "face": "u+",
+          "n": 2,
+          "step": [-6, 0],
+          "sit": "Bench"
+        },
+        {
+          "model": "bench_steel",
+          "at": [-13.05, -5.4],
+          "face": "u-",
+          "n": 2,
+          "step": [-6, 0],
+          "sit": "Bench"
+        },
+        {
+          "model": "plant_palm_box",
+          "at": [-14, -17.75],
+          "face": "u+",
+          "n": 2,
+          "step": [-6, 0]
+        },
+        {
+          "model": "plant_palm_box",
+          "at": [-14, -7.25],
+          "face": "u+",
+          "n": 2,
+          "step": [-6, 0]
+        },
+        {
+          "model": "table_library",
+          "at": [-28, -20.4],
+          "face": "u+",
+          "n": 3,
+          "step": [0, 1.82],
+          "chairs": "Study table"
+        },
+        {
+          "model": "table_library",
+          "at": [-28, -8.3],
+          "face": "u+",
+          "n": 3,
+          "step": [0, 1.82],
+          "chairs": "Study table"
+        },
+        {
+          "model": "notice_board",
+          "at": [-32.055, -18],
+          "face": "u+"
+        },
+        {
+          "model": "notice_board",
+          "at": [-32.055, -7],
+          "face": "u+"
+        },
+        {
+          "model": "notice_board",
+          "at": [-20, -23.915],
+          "face": "v+"
+        },
+        {
+          "model": "bin_blue",
+          "at": [-31.6, -14.2],
+          "face": "u+"
+        },
+        {
+          "model": "water_cooler",
+          "at": [-31.7, -10.8],
+          "face": "u+"
+        },
+        {
+          "model": "plant_palm_pot",
+          "at": [-31.3, -23.2],
+          "face": "u+"
+        },
+        {
+          "model": "plant_palm_pot",
+          "at": [-31.3, -1.8],
+          "face": "u+"
+        }
+      ]
     }
   ]
 }
