@@ -199,8 +199,11 @@ export interface Aid {
   /** 0..1, drawn once for each ball. */
   luck: number;
 }
-/** The best moment is this long before the ball is at the bat (s). */
-export const LEAD = 0.03;
+/**
+ * The best moment is this long before the ball is at the bat (s): the bat
+ * starts with the click, and the whole way down is seen before they meet.
+ */
+export const LEAD = 0.13;
 /** This far beside the right side a shot is still a fair one (degrees). */
 const BESIDE = 24;
 
@@ -219,6 +222,24 @@ export function sideFit(aim: number, ball: Meets): Fit {
   const [from, to] = SIDES[wayFor(ball)];
   const beside = Math.max(from - d, d - to);
   return beside <= 0 ? 'right' : beside <= BESIDE ? 'fair' : 'wrong';
+}
+/** What a good eye tells the batter about this ball, in a few words. */
+export function adviceFor(ball: Meets): string {
+  const way = wayFor(ball);
+  const long = ball.length === 'full' || ball.length === 'toss';
+  if (ball.length === 'short')
+    return way === 'off'
+      ? 'Short and wide: cut it right'
+      : 'Short: pull it left';
+  if (way === 'off')
+    return long
+      ? 'Full and wide: drive it right'
+      : 'Outside off: play it right';
+  if (way === 'leg')
+    return long
+      ? 'Full at the legs: flick it left'
+      : 'At the legs: play it left';
+  return long ? 'Full: drive it straight' : 'Good length: play it straight';
 }
 /** Half widths of the player's bar (s). */
 export const windows = (aid: Pick<Aid, 'window'>) => ({

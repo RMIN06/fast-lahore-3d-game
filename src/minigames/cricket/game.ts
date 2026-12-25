@@ -76,6 +76,7 @@ import {
   sideFit,
   timingWord,
   TOO_SOON,
+  adviceFor,
   wayFor,
   windows,
   wrap,
@@ -153,6 +154,8 @@ const ARROW: Record<Fit | 'open', number> = {
   fair: 0xffc04a,
   wrong: 0xff5a45,
 };
+/** On the hard level the landing spot shows this long before he lets go (s). */
+const HARD_EYE = 0.5;
 /** Seconds to find the mouse again after the pause. */
 const CATCH_UP = 1.3;
 /** Runs an over to choose from; the first answer is a surprise. */
@@ -305,6 +308,8 @@ export class Cricket implements Session {
   private carried = false;
   private readonly arrow: Mesh<PlaneGeometry, MeshBasicMaterial>;
   private readonly ring: Mesh<RingGeometry, MeshBasicMaterial>;
+  /** The middle of the landing spot. */
+  private readonly spot: Mesh<RingGeometry, MeshBasicMaterial>;
   private readonly closing: Mesh<RingGeometry, MeshBasicMaterial>;
   /** The right side for a ball, drawn on the ground. */
   private readonly fans: Record<Way, Mesh<RingGeometry, MeshBasicMaterial>>;
@@ -432,7 +437,11 @@ export class Cricket implements Session {
     this.arrow = new Mesh(blade, flat(ARROW.open, 0.9));
     this.ring = new Mesh(
       new RingGeometry(0.13, 0.2, 28).rotateX(-Math.PI / 2),
-      flat(0xffe0a0, 0.85),
+      flat(0xffcf3a, 0.95),
+    );
+    this.spot = new Mesh(
+      new RingGeometry(0.005, 0.07, 20).rotateX(-Math.PI / 2),
+      flat(0xd8322a, 0.95),
     );
     this.closing = new Mesh(
       new RingGeometry(0.92, 1, 40).rotateX(-Math.PI / 2),
@@ -472,8 +481,8 @@ export class Cricket implements Session {
   }
 
   private get marks() {
-    const { arrow, ring, closing, fans } = this;
-    return [arrow, ring, closing, fans.off, fans.straight, fans.leg];
+    const { arrow, ring, spot, closing, fans } = this;
+    return [arrow, ring, spot, closing, fans.off, fans.straight, fans.leg];
   }
   /** The menu that is open. */
   private get asks(): Ask | undefined {
@@ -1736,9 +1745,10 @@ export class Cricket implements Session {
         !striker.busy &&
         !play.stroke &&
         !play.passed &&
-        this.clock > play.plan.bat - 0.5
+        this.clock > play.plan.bat - 0.62
       )
-        striker.windUp(BAT_DRIVE, 0.14);
+        // High at the back, so that the click brings a whole swing down.
+        striker.windUp(BAT_DRIVE, 0.2);
       if (play.passed) striker.relax();
       striker.push(dt, 0, 0);
       // The partner backs up while the ball is on its way.
@@ -1820,11 +1830,12 @@ export class Cricket implements Session {
     for (; n < 14; n += 1) stage.spots.hide(n);
 
     // ---- marks on the ground
-    const { arrow, ring, closing, ground } = this;
+    const { arrow, ring, spot, closing, ground } = this;
     const flies = this.phase === 'play' && play.phase === 'flight';
     const aims = this.batting && (waits || flies) && !intro;
     arrow.visible = aims;
-    const way = aims && flies && !play.stroke ? wayFor(play.plan) : undefined;
+    const way =
+      aims && this.seen && !play.stroke ? wayFor(play.plan) : undefined;
     for (const k of ['off', 'straight', 'leg'] as const) {
       const fan = this.fans[k];
       // On the hard level the arrow alone has to do.
@@ -1841,20 +1852,26 @@ export class Cricket implements Session {
       stage.p(ground.crease, 0, 0.012, arrow.position);
       arrow.rotation.y = stage.yaw + Math.PI - aim;
     }
-    ring.visible = false;
+    ring.visible = spot.visible = false;
     if (!this.batting && (waits || flies) && !intro) {
       // Seen from far behind: large enough to steer.
       ring.scale.set(1.7, 1, 2.4);
       ring.rotation.y = stage.yaw + Math.PI / 2;
       stage.p(this.mark.x, this.mark.z, 0.014, ring.position);
       ring.visible = true;
-    } else if (this.batting && flies && this.level !== 'hard') {
-      // Where it lands, as a good eye reads it from the hand.
+    } else if (this.batting && this.seen) {
+      // Where it lands: from his first step, so a shot can be chosen in peace.
       const { land } = play.plan;
-      if (land && !play.bowled.bounced && this.clock > 0.08) {
-        ring.scale.setScalar(1);
+      if (land && !play.bowled.bounced) {
+        // Closes in while he runs. Long along the pitch: seen from low down.
+        const s = 1.5 + 1.1 * clamp(-this.clock / RUNUP, 0, 1);
+        ring.scale.set(s, 1, s * 1.5);
+        ring.rotation.y = stage.yaw + Math.PI / 2;
         stage.p(land.x, land.z, 0.014, ring.position);
-        ring.visible = true;
+        spot.scale.set(1.2, 1, 1.8);
+        spot.rotation.y = ring.rotation.y;
+        spot.position.copy(ring.position);
+        ring.visible = spot.visible = true;
       }
     }
     const helps = this.batting && flies && !play.stroke && this.helped;
@@ -1864,6 +1881,12 @@ export class Cricket implements Session {
       stage.p(batPlane(ground), play.plan.line, 0.016, closing.position);
       closing.scale.setScalar(0.22 + left * 2.2);
     }
+  }
+  /** You can see where this ball will land: at once, on hard only at the end. */
+  private get seen() {
+    if (this.phase === 'runup')
+      return this.level !== 'hard' || this.clock > -HARD_EYE;
+    return this.phase === 'play' && this.play.phase === 'flight';
   }
   /** Before the first ball. */
   private get intro() {
@@ -2047,6 +2070,9 @@ export class Cricket implements Session {
     );
     screen.word(
       (this.told ? '' : this.word) ||
+        (this.batting && this.seen && !play.stroke && this.level !== 'hard'
+          ? adviceFor(play.plan)
+          : '') ||
         (this.phase === 'ready'
           ? this.coming
             ? 'The players are coming…'
