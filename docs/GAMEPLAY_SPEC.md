@@ -76,7 +76,7 @@ Each task: id, title, description, location anchor(s), time window, steps, compl
 
 ## 7. Mini-games (all session-only scoring)
 - **Futsal / football** (futsal court): 3v3 or 5v5 vs NPCs, two halves of 2, 5 or 10 minutes (asked before the match), three levels; penalty shootout variant. A ball wholly over the line is a kick-in, a corner or a goal clearance. Hold and let go the left mouse to shoot at the mark, right mouse pass to the ringed friend, F tackle, E change player, Shift sprint.
-- **Cricket** (cricket ground): chase a target or defend one (2, 5 or 10 overs, three levels, target chosen or random), or a whole match with a toss. Batting: a bar runs from the hand of the bowler; turn the arrow to the green side and click in the green: left is a four, right is a six; the wrong side is left to luck. Eight kinds of balls. Bowling: set the mark, hold for the run-up, let go in the green. Esc pauses: resume, restart, leave.
+- **Cricket** (cricket ground): chase a target or defend one (2, 5 or 10 overs, three levels, target chosen or random), or a whole match with a toss. Batting: a bar runs from the hand of the bowler; turn the arrow to the green side and click in the green: left is a four, right is a six; the wrong side is left to luck. Eight kinds of balls. Bowling: set the mark, hold for the run-up, let go in the green; every batter has a ball he likes least, and a tip names it. The landing spot shows from the run-up (hard: only at its end). Two invented commentators speak English and Urdu, both, one or none. Esc pauses: resume, restart, commentary, leave.
 - **Basketball** (court): free-throw and 60-second shootout.
 - **Badminton** (court): 1v1 vs NPC rally, simple timing/aim.
 - **Table tennis** (C Block basement): 1v1 vs NPC.

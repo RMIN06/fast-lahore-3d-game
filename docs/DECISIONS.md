@@ -579,3 +579,14 @@
 - **Menus free the mouse.** Every game that starts with a question shows it in the middle and can be clicked. Esc pauses cricket; the other games still end with Esc.
 - **The crowd is voices and hands only**, made by the code (`audio-synth-crowd.ts`): hum, roar, "ooh" and the appeal. The only instrument is the plain duff.
 - **Entrance** (`cricket/entrance.ts`): flight behind the questions, both teams walk in, coin toss in a whole match. A click skips the walk; Restart goes straight to the first ball. No handshake, because the captains can be a man and a woman.
+
+## M19 cricket, second round — 2026-12-25
+
+- **The landing spot and a short hint show from the first step of the run-up.** The ball is drawn before he runs in, so nothing is guessed. On the hard level both wait until the last half second, and there is no hint.
+- **The bat starts with the click.** It waits high at the back and needs 0.13 s to the ball.
+- **The screen is the board of a ground:** score on number plates at the lower left, keys as pictures over the bar, field at the lower right. The panel at the side is only for screen readers in this game (`own` in `MiniGameHud`).
+- **Commentary** (`cricket/commentary.ts`, lines in `commentary-lines.ts`): Edward (English) and Zubair (Urdu) are invented; no voice or saying of a real commentator is copied. With both on, one calls the ball and the other answers, and they swap after every ball. The words stand on the screen; recordings are optional (`src/world/commentary-voice.ts`), and without them everything works in silence. The choice stays in the browser.
+- **Weak balls** (`weak` in `people.ts`): the timing of a batter is a quarter worse against the ball he likes least, in the right place. After two in a row he waits for it, and the tip changes.
+- **The trail shows the kind of ball**, but the googly has the colour of leg spin and the slower ball that of a fast one.
+- **Handshake after all:** two men shake hands; when the captains are a man and a woman, both put a hand on the heart.
+- **Before the first ball of an innings** the batters walk in and the fielders run out (3.4 s, a click skips it).
