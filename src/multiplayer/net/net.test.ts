@@ -155,7 +155,7 @@ describe('the line', () => {
     leader: 'p1',
     peers: [],
   };
-  const start = () => {
+  const start = (url = 'ws://x') => {
     const ears = {
       message: vi.fn(),
       voice: vi.fn(),
@@ -169,7 +169,7 @@ describe('the line', () => {
       name: 'A',
       look,
     } as const;
-    return { ears, line: new RoomLine('ws://x', hello, ears) };
+    return { ears, line: new RoomLine(url, hello, ears) };
   };
   const last = () => FakeSocket.all.at(-1)!;
   const hear = (m: unknown) => last().onmessage!({ data: JSON.stringify(m) });
@@ -228,6 +228,18 @@ describe('the line', () => {
     expect(line.send({ t: 'say', phrase: 'yes' })).toBe(true);
     expect(ears.lost).not.toHaveBeenCalled();
     expect(ears.ended).not.toHaveBeenCalled();
+  });
+  it('takes the other way when the first does not open, and keeps it', () => {
+    FakeSocket.works = false;
+    start('ws://x,ws://x:8443');
+    vi.advanceTimersByTime(1);
+    FakeSocket.works = true;
+    vi.advanceTimersByTime(600);
+    expect(last().url).toBe('ws://x:8443/new');
+    hear(welcome);
+    last().onclose!({ reason: '' });
+    vi.advanceTimersByTime(600);
+    expect(last().url).toBe('ws://x:8443/room/KAAAA');
   });
   it('a player who closes the panel is not connected later', () => {
     FakeSocket.works = false;

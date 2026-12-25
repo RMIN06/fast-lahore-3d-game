@@ -43,6 +43,8 @@ Open the game in two windows, press **O** and make a room in one of them. The br
 
 1. A Cloudflare account (the free plan is enough to begin; it stops at its daily limit and costs nothing).
 2. `npx wrangler@4.177.0 login`, then `npx wrangler@4.177.0 deploy --config src/multiplayer/server/wrangler.jsonc`. It prints the address of the room server.
-3. On Vercel set `VITE_ROOMS_URL` to that address with `wss://` in front, and publish the game again.
+3. On Vercel set `VITE_ROOMS_URL` to that address with `wss://` in front, then a comma and the same address with `:8443` at the end, and publish the game again: `wss://<address>,wss://<address>:8443`.
+
+Why two ways: some internet lines in Pakistan cut the encrypted hello (ECH) that Chrome uses with Cloudflare on the normal port. On port 8443 Chrome does not use it. The game tries the normal way first and then the other, and keeps the one that worked.
 
 Until step 3 the panel says that playing with friends is not open yet.

@@ -31,16 +31,21 @@ export class RoomLine {
   private lostAt?: number | undefined;
   private tries = 0;
   private readonly began = Date.now();
+  private readonly urls: string[];
+  /** The address in use: the next one when this one does not open. */
+  private at = 0;
   /** Welcomed once: from then on a loss is repaired. */
   private inside = false;
   private over = false;
 
   constructor(
-    private readonly url: string,
+    /** Ways to the same server, with commas between them (docs/MULTIPLAYER.md). */
+    url: string,
     /** After the welcome it becomes the way back to the own place. */
     private hello: Hello,
     private readonly ears: LineEars,
   ) {
+    this.urls = url.split(',');
     // A dead network closes a socket only after minutes.
     globalThis.addEventListener?.('offline', this.offline);
     globalThis.addEventListener?.('online', this.online);
@@ -77,22 +82,31 @@ export class RoomLine {
     let socket: WebSocket;
     try {
       socket = new WebSocket(
-        `${this.url}/${hello.t === 'create' ? 'new' : `room/${hello.code}`}`,
+        `${this.urls[this.at]}/${hello.t === 'create' ? 'new' : `room/${hello.code}`}`,
       );
     } catch {
       return this.end(NO_ANSWER);
     }
     this.socket = socket;
     socket.binaryType = 'arraybuffer';
-    this.timer = setTimeout(() => this.failed(socket), ANSWER_MS);
-    socket.onopen = () => socket.send(JSON.stringify(hello));
+    const failed = () => {
+      if (socket === this.socket && !opened)
+        this.at = (this.at + 1) % this.urls.length;
+      this.failed(socket);
+    };
+    this.timer = setTimeout(failed, ANSWER_MS);
+    let opened = false;
+    socket.onopen = () => {
+      opened = true;
+      socket.send(JSON.stringify(hello));
+    };
     socket.onmessage = (e: MessageEvent<unknown>) => {
       if (socket === this.socket) this.hear(e.data);
     };
     socket.onclose = (e) => {
       // Coming back would throw the other tab out, and so on without end.
       if (socket === this.socket && e.reason === 'replaced') this.end(TWICE);
-      else this.failed(socket);
+      else failed();
     };
   }
 
