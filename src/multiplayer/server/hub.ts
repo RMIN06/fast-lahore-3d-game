@@ -290,7 +290,13 @@ export class Hub {
   /** Close, and the place is kept as after any lost connection. */
   private drop(line: Line, why: string) {
     this.closed(line);
+    this.forget(line);
     line.close(1008, why);
+  }
+
+  /** A dead line may stay "closing" over a sleep: then it must not get the place. */
+  private forget(line: Line) {
+    line.keep({ letter: '', active: this.now() });
   }
 
   /** Close a line that has no place any more. */
@@ -302,6 +308,7 @@ export class Hub {
       open.speakers.delete(note.id);
     }
     this.guests.delete(line);
+    this.forget(line);
     line.close(1000, why);
   }
 }

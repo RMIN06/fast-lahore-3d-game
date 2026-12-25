@@ -438,6 +438,19 @@ describe('sleep of the server', () => {
     expect(d.welcome().peers[0]!.last).toEqual([50, 7, 0, 7, 0, 0]);
     expect(c.last('peer')!.peer.id).toBe('p4');
   });
+  it('forgets a replaced line that is still closing', () => {
+    const [a, b] = group(2);
+    const again = join(a.welcome().code, a.welcome().token);
+    hub = newHub();
+    hub.restore(
+      structuredClone([...stored.values()]),
+      [again, b, a].map((p) => [p, p.note]),
+    );
+    b.says({ t: 'say', phrase: 'salam' });
+    expect(again.last('said')).toBeDefined();
+    hub.closed(a);
+    expect(b.last('peer')!.peer.away).toBe(false);
+  });
   it('after a new start the lines are gone, the places are not', () => {
     const [a] = group(2);
     const { code, token } = a.welcome();
