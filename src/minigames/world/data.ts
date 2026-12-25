@@ -22,6 +22,9 @@ export const worldGamesSchema = z.strictObject({
         id: z.string(),
         label: z.string(),
         from: place,
+        /** A friend waits here with one more page. */
+        via: place,
+        viaName: z.string(),
         to: place,
         /** What the goal is called in a sentence. */
         end: z.string(),
