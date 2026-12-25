@@ -642,7 +642,7 @@ export class Duel implements Session {
       this.mind = this.cleared ? 'drive' : 'clear';
       this.mindIn = 2;
     } else if (m === this.them) {
-      this.mind = 'wait';
+      this.mind = this.cleared ? 'wait' : 'clear';
       this.mindIn = 0.25;
     }
   }

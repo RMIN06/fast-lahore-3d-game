@@ -92,7 +92,8 @@ export const newShooting = (
 });
 
 export function recordShot(s: ShootingState, made: boolean, distance: number) {
-  if (s.over) return;
+  // The last ball of the shootout may still be in the air when the time is up.
+  if (s.over && s.mode === 'freethrows') return;
   s.attempts += 1;
   if (made) {
     s.made += 1;

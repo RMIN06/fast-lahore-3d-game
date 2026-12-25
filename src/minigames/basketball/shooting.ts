@@ -618,7 +618,10 @@ export class Shooting implements Session {
     if (you.motion === shot && you.busy && !this.fired && mine) {
       const low = shot.contact * 0.48;
       // Slowly down while the power grows; let go of nothing: back again.
-      if (!down) you.relax();
+      if (!down) {
+        you.rate = 1;
+        you.t = Math.max(you.t, shot.seconds - (shot.fade?.[1] ?? 0.25));
+      }
       else you.rate = you.t < low ? 1.15 : 0;
       if (down && you.t > low) you.t = low;
     }
@@ -671,6 +674,7 @@ export class Shooting implements Session {
         far = Math.hypot(dx, dz);
       const stop = Math.max(0, far - 0.42) / (far || 1);
       friend.go(dt, friend.at.x + dx * stop, friend.at.z + dz * stop, 5.4);
+      inside(stage.court, friend.at, 0.45);
       friend.face(
         dt,
         Math.atan2(-(f.x - friend.at.x), -(f.z - friend.at.z)),
@@ -796,8 +800,9 @@ export class Shooting implements Session {
       return;
     }
     if (this.state.over) return;
-    // You may hold the button while the ball is still coming.
-    const near = Math.hypot(you.at.x - goal.x, you.at.z - goal.z) < 0.12;
+    // You may hold the button while the ball is still coming. As far as the
+    // knees bend (shoots) the ball must leave too, or nobody ever gets up again.
+    const near = Math.hypot(you.at.x - goal.x, you.at.z - goal.z) < 0.32;
     const shot = this.charger.fire(ctx.input, Boolean(mine) && near, KEEP);
     if (!shot) return;
     this.fired = shot;
