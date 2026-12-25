@@ -70,4 +70,28 @@ describe('basketball', () => {
     expect(good, `${good} and ${bad} of 30`).toBeGreaterThan(20);
     expect(bad, `${good} and ${bad} of 30`).toBeLessThan(good * 0.6);
   }, 60_000);
+  test.each([60, 144])(
+    'nobody freezes in the shootout at %i pictures: the button may be down early',
+    (fps) => {
+      const robot = new Robot({ seed: 3, reaction: 0, timing: 0, aim: 0, fps });
+      const game = new Shooting(robot.context(venue, { seed: 2 }), 'shootout');
+      game.act('go');
+      const { result } = robot.play(
+        game,
+        (r, g) => {
+          const { ready, attempts, goal, rim } = g.seen;
+          if (!ready) return;
+          r.once('shot', attempts, () => {
+            r.look(Math.atan2(goal.x - rim[0], goal.z - rim[2]));
+            r.charge(r.now, 0.72);
+          });
+        },
+        120,
+      );
+      game.dispose();
+      expect(result).toBeDefined();
+      expect(result!.score.attempts).toBeGreaterThan(12);
+    },
+    60_000,
+  );
 });
