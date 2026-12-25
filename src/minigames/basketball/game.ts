@@ -132,6 +132,12 @@ export class Shooting implements Session {
     const stage = (this.stage = new Stage(ctx, court, 5, true));
     const { shop } = stage;
     stage.watch('basketball');
+    stage.equip('basketball', () => {
+      const s = this.state;
+      return s.mode === 'freethrows'
+        ? { left: `${s.made} / ${s.attempts}`, line: 'Free throws' }
+        : { left: String(s.points), line: `Time ${Math.ceil(s.clock)}` };
+    });
     const spots = hoopSpots(court);
     this.state = newShooting(mode);
     this.rimA = spots.rim;

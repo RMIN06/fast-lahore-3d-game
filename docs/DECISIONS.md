@@ -556,3 +556,10 @@
 - **The clock on the back wall** shows the time of the game while a class game runs (`clock.ts`). The clock of the furniture itself still stands.
 - **Library:** the letters of the shelves and the call numbers belong to the game and are not the real ones of the campus library. The large signs on the shelves are there only during the hunt. In the story of the exam week the hunt has no such room yet.
 - **Difficulty is unchanged** in "Don't get caught", "Paper throw" and "Presentation day": in the paper throw nobody was added who could stop a paper, and the three parts of the audience are measured from the same chairs as before.
+## M18 people and things round the small games — 2026-12-25
+
+- **Every sport has people who watch** (`src/minigames/sports/watchers.ts`). Their eyes follow the ball, most of them are for the player, and they clap, cheer or hold their heads after a point. They are there only while a game runs; the people of the campus are not drawn in the same places meanwhile.
+- **Places and things beside the courts are data** (`watch` and `things` in `data/details/sports.json`): benches that are already drawn, standing groups, scoreboards, boundary rope, shamiana, bags and bottles. All of it is a placeholder: nobody has said that the real courts have a scoreboard. `stands.test.ts` keeps people and things off the playing areas and people apart from each other.
+- **A group is only men or only women**, as people stand together on the campus. At the arm wrestling table everybody is like the players.
+- **Boards show the real score** of the game, drawn again only when it changes. Shirts have numbers (`src/minigames/sports/bib.ts`), no names and no brands.
+- **What a crowd costs:** four of them cast a shadow, bodies start at the middle model except where they stand right before the camera, and bodies behind the camera move only about twice a second. The things of one sport are one mesh.

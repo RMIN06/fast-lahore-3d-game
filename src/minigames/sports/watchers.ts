@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import type { Object3D } from 'three';
+import type { Camera, Object3D } from 'three';
 import type { ActName } from '../../realism/acts';
 import { npcCurtain } from '../../state/npc-store';
 import { CharacterRig } from '../../world/character-mesh';
@@ -41,6 +41,8 @@ interface Watcher {
   /** Seconds until the act begins, and until it is over. */
   wait: number;
   left: number;
+  /** Time that has passed since the body was moved last (s). */
+  owed: number;
   /** Seconds until the next small thing somebody does by themselves. */
   next: number;
 }
@@ -54,6 +56,10 @@ const ACTS: Record<Mood, readonly [stand: ActName, sit: ActName]> = {
 const ONCE = 3.4;
 /** Nobody of the campus crowd is drawn this close to a watcher (m). */
 const ROOM = 1.1;
+/** Bodies outside the picture move this seldom (s). */
+const UNSEEN = 0.4;
+const ahead = new Vector3(),
+  from = new Vector3();
 /** This share is for the player. */
 const YOURS = 0.62;
 
@@ -86,8 +92,18 @@ export class Watchers {
     root: Object3D,
     readonly places: readonly Place[],
     seed: string,
-    /** The nearest few cast a shadow; it costs a second draw call each. */
-    shadows = 8,
+    {
+      shadows = 4,
+      close = false,
+      body: all,
+    }: {
+      /** The first few cast a shadow; it costs a second draw call each. */
+      shadows?: number;
+      /** They stand right before the camera: the finest bodies. */
+      close?: boolean;
+      /** Only men or only women, where people stand close together. */
+      body?: Body;
+    } = {},
   ) {
     this.uncurtain = this.curtain();
     // Without a browser there is nobody to draw.
@@ -96,7 +112,7 @@ export class Watchers {
       const id = `watch:${seed}:${i}`;
       const habit = (hash(id) % 1000) / 1000;
       const body: Body =
-        hash(`${seed}:${place.group}`) % 5 < 2 ? 'female' : 'male';
+        all ?? (hash(`${seed}:${place.group}`) % 5 < 2 ? 'female' : 'male');
       const { body: shape, look } = npcLook({
         id,
         archetype: 'student',
@@ -110,6 +126,7 @@ export class Watchers {
       rig.group.position.set(place.x, place.y, place.z);
       rig.group.rotation.y = place.yaw;
       rig.castShadow = i < shadows;
+      rig.minLevel = close ? 0 : 1;
       const eyes = (rig.lookAt = new Vector3(
         place.x - Math.sin(place.yaw) * 6,
         place.y + 1.2,
@@ -125,6 +142,7 @@ export class Watchers {
         act: undefined,
         wait: 0,
         left: 0,
+        owed: 0,
         next: 2 + habit * 14,
       });
     });
@@ -170,9 +188,17 @@ export class Watchers {
   }
 
   /** Every frame; `ball` is what everybody looks at. */
-  update(dt: number, ball: { x: number; y: number; z: number }): void {
+  update(
+    dt: number,
+    ball: { x: number; y: number; z: number },
+    camera?: Camera,
+  ): void {
     const { input } = this;
     const k = 1 - Math.exp(-7 * dt);
+    if (camera) {
+      camera.getWorldDirection(ahead);
+      from.setFromMatrixPosition(camera.matrixWorld);
+    }
     for (const w of this.people) {
       w.look.x += (ball.x - w.look.x) * k;
       w.look.y += (ball.y - w.look.y) * k;
@@ -181,9 +207,17 @@ export class Watchers {
       else if (w.act && (w.left -= dt) <= 0) w.act = undefined;
       w.next -= dt;
       if (w.next < -3) w.next = 9 + w.habit * 16;
+      // Nobody sees them: they keep the time, their bodies wait.
+      w.owed += dt;
+      if (camera && w.owed < UNSEEN) {
+        const dx = w.place.x - from.x,
+          dz = w.place.z - from.z;
+        if (dx * ahead.x + dz * ahead.z < 0.35 * Math.hypot(dx, dz)) continue;
+      }
       const sits = w.place.seat !== undefined;
       input.state = sits ? 'sit' : 'idle';
-      input.dt = dt;
+      input.dt = w.owed;
+      w.owed = 0;
       input.seat = w.place.seat;
       input.act = w.wait > 0 ? undefined : w.act;
       input.activity = w.next < 0 && !w.act ? 'talk' : 'none';

@@ -11,7 +11,15 @@ import type { Stance } from './athlete';
 import type { Court } from './courts';
 import type { BibLook } from './bib';
 import { Dust, Spots, Streak } from './effects';
-import { Ticker } from './flight';
+import {
+  equipment,
+  planOf,
+  ScoreBoard,
+  shamiana,
+  spareBalls,
+} from './equipment';
+import type { Score } from './equipment';
+import { BALLS, Ticker } from './flight';
 import type { Flight } from './flight';
 import { Net } from './net';
 import type { NetPlan } from './net';
@@ -48,6 +56,8 @@ export class Stage {
   readonly athletes: Athlete[] = [];
   /** People beside the court, once `watch` has been called. */
   crowd: Watchers | undefined;
+  private board: ScoreBoard | undefined;
+  private boardIn = 0;
   private readonly nets: Net[] = [];
   private readonly streaks: Streak[] = [];
   private readonly undo: (() => void)[] = [];
@@ -136,9 +146,42 @@ export class Stage {
 
   /** Fills the places beside the court (data/details/sports.json, `watch`). */
   watch(sport: Sport): Watchers {
-    const crowd = new Watchers(this.root, places(sport, this.court), sport);
+    const crowd = new Watchers(this.root, places(sport, this.court), sport, {
+      close: sport === 'tabletennis',
+    });
     this.undo.push(() => crowd.dispose());
     return (this.crowd = crowd);
+  }
+
+  /**
+   * The things beside the court (`things` in the same file); `read` tells the
+   * board the score, a few times a second.
+   */
+  equip(sport: Sport, read?: () => Score) {
+    const { court, shop, root } = this;
+    const things = equipment(sport, court, shop);
+    if (things) root.add(things);
+    // Pictures drawn by the page itself: not in unit tests.
+    if (typeof document === 'undefined') return;
+    for (const { ball, at, turn: angle } of spareBalls(sport, court)) {
+      const kind = ball as 'basketball' | 'futsal';
+      const o = shop.ball(kind);
+      o.position.copy(at);
+      o.position.y += BALLS[kind].radius;
+      o.rotation.set(angle, angle * 2, 0);
+      root.add(o);
+    }
+    const { tent, board } = planOf(sport);
+    if (tent) {
+      const { mesh, dispose } = shamiana(court, tent);
+      root.add(mesh);
+      this.undo.push(dispose);
+    }
+    if (board && read) {
+      const b = (this.board = new ScoreBoard(court, board, read));
+      root.add(b.mesh);
+      this.undo.push(() => b.dispose());
+    }
   }
 
   /** Third-person sports show an athlete instead of the walking player. */
@@ -302,7 +345,12 @@ export class Stage {
    * `ball` is what the people beside the court look at.
    */
   update(dt: number, ball?: { x: number; y: number; z: number }) {
-    if (ball) this.crowd?.update(dt, ball);
+    if (ball) this.crowd?.update(dt, ball, this.ctx.camera);
+    this.boardIn -= dt;
+    if (this.boardIn < 0) {
+      this.boardIn = 0.3;
+      this.board?.refresh();
+    }
     for (let i = 0; i < this.athletes.length; i += 1) {
       const m = this.athletes[i]!;
       if (m.root.visible) m.update(dt);

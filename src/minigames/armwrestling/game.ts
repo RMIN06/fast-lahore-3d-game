@@ -36,9 +36,9 @@ const SHIRTS = { easy: '#4d7fa8', medium: '#7a5b3a', strong: '#3c4a3f' };
 
 const VIEW = {
   // Over the right shoulder: the heads are to the left of the line to the hands.
-  at: new THREE.Vector3(0.46, 1.74, 0.9),
-  look: new THREE.Vector3(0.02, 0.99, -0.12),
-  fov: 48,
+  at: new THREE.Vector3(0.5, 1.7, 1.12),
+  look: new THREE.Vector3(0, 1.1, -0.14),
+  fov: 52,
 };
 const RING = 0.17,
   WIDE = 0.42;
@@ -124,6 +124,9 @@ export class ArmSession implements Session {
     ctx.scene.add(this.root);
     this.undoBody = hideBody(ctx.scene);
     this.undoCrowd = this.curtain(at[0], at[2]);
+
+    const avatar = useAppStore.getState().profile?.avatar ?? DEFAULT_AVATAR;
+    this.body = avatar.body;
     this.crowd = new Watchers(
       ctx.scene,
       places('armwrestling', {
@@ -133,10 +136,8 @@ export class ArmSession implements Session {
         edge: [],
       }),
       'arm-table',
+      { shadows: 6, close: true, body: avatar.body },
     );
-
-    const avatar = useAppStore.getState().profile?.avatar ?? DEFAULT_AVATAR;
-    this.body = avatar.body;
     this.you = new Wrestler(
       this.players,
       { id: 'you', body: avatar.body, shirt: '#8c2f2f', avatar },

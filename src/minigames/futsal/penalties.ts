@@ -126,6 +126,11 @@ export class Penalties implements Session {
     const stage = (this.stage = new Stage(ctx, futsalCourt(ctx.venue), 4));
     this.pitch = new Pitch(stage);
     stage.watch('futsal');
+    stage.equip('futsal', () => ({
+      left: String(goalsOf(this.shootout, 0)),
+      right: String(goalsOf(this.shootout, 1)),
+      line: 'Penalties',
+    }));
     this.half = this.pitch.half;
     this.spot = this.half - 6;
     stage.hidePlayer();
