@@ -39,7 +39,7 @@ export class Party {
   private readonly target = new Vector3();
   private readonly cam = new Vector3();
   private readonly eye = new Vector3();
-  private readonly side: number;
+  private side: number;
   private readonly hero: Guest;
   private hugged = false;
 
