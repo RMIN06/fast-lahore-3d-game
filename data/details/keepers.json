@@ -1,0 +1,28 @@
+{
+  "note": "Who keeps which shop, so that the stalls side by side are not kept by the same man. `person` is one of the invented people of src/realism/people.ts, `cloth` the colour of the tinted cloth, `skin` a number in the list of skin tones. `at` is for a keeper who stands somewhere else than in the middle of the area. Keys are the ids of the people in src/systems/npc.ts. All of it is invented.",
+  "confidence": "placeholder",
+  "keepers": {
+    "shopkeeper-juice-corner": {
+      "person": "cafe",
+      "cloth": "#6e2f2a",
+      "skin": 1
+    },
+    "shopkeeper-tuck-shop": {
+      "person": "gardener",
+      "cloth": "#5f6b4a",
+      "skin": 2
+    },
+    "shopkeeper-bookshop": {
+      "person": "teacher",
+      "cloth": "#3d4a5a",
+      "skin": 2
+    },
+    "shopkeeper-fresh-friez": {
+      "note": "The kiosk is closed walls, so he stands before its door at the end of the counter.",
+      "person": "cafe",
+      "cloth": "#2f4f4a",
+      "skin": 3,
+      "at": [-9.88, -3.08]
+    }
+  }
+}
