@@ -12,6 +12,12 @@ import type { StartPlace } from './start-files';
  */
 const AT_ONCE = 12;
 
+/** A line on which nothing at all arrives for this long is stuck (ms); longer at every try. */
+const SILENCE = 12_000;
+const TRIES = 5;
+/** When the last bytes of any file came. */
+let heard = 0;
+
 interface Job {
   file: string;
   /** Somebody waits for it; else it is only fetched for later. */
@@ -61,6 +67,7 @@ export function startAt(places: readonly StartPlace[]): void {
 async function read(file: string, response: Response): Promise<ArrayBuffer> {
   if (!response.ok) throw new Error(`${file}: ${response.status}`);
   const count = (bytes: number) => {
+    heard = performance.now();
     if (!complete.has(file)) line.bytes += bytes; // else the browser had it stored
     arrived.set(file, (arrived.get(file) ?? 0) + bytes);
   };
@@ -109,6 +116,38 @@ function next(): void {
   }
 }
 
+/**
+ * Downloads a file. A connection can hang without an error, and then the campus would load
+ * for ever: when the whole line has been silent for a while, this asks again. One slow file
+ * among others that arrive is left alone.
+ */
+async function insist(file: string): Promise<ArrayBuffer> {
+  for (let turn = 1; ; turn += 1) {
+    const stop = new AbortController();
+    let since = performance.now(),
+      last = since;
+    const watch = setInterval(() => {
+      const now = performance.now();
+      // The page itself stood still (a long frame, a sleeping laptop): count anew.
+      if (now - last > 3000) since = now;
+      last = now;
+      if (now - Math.max(since, heard) > SILENCE * turn) stop.abort();
+    }, 1000);
+    try {
+      return await download(
+        fileUrl(file),
+        (response) => read(file, response),
+        undefined,
+        stop.signal,
+      );
+    } catch (error) {
+      if (!stop.signal.aborted || turn === TRIES) throw error;
+    } finally {
+      clearInterval(watch);
+    }
+  }
+}
+
 function add(file: string, wanted: boolean): Job {
   let give!: Job['give'];
   const data = new Promise<ArrayBuffer>((done) => (give = done));
@@ -123,7 +162,7 @@ function add(file: string, wanted: boolean): Job {
     start: () => {
       job.running = true;
       if (!running++) line.since = performance.now();
-      const work = download(fileUrl(file), (response) => read(file, response));
+      const work = insist(file);
       job.give(work);
       work
         .then(

@@ -119,3 +119,43 @@ test('the bar counts what play needs, and the time left follows the line', async
   expect(d.secondsLeft(['world/cat.glb'], big)).toBeGreaterThan(20 * left);
   expect(d.secondsLeft(['world/courtyard.glb'], big)).toBe(0);
 });
+
+test('a silent line is asked again, a slow one is left alone', async () => {
+  vi.useFakeTimers();
+  try {
+    const asked: string[] = [];
+    let drip: ReadableStreamDefaultController<Uint8Array> | undefined;
+    vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+      asked.push(url.slice(1));
+      if (asked.length === 3) return Promise.resolve(new Response('data'));
+      const body = new ReadableStream<Uint8Array>({
+        start: (controller) => {
+          drip = controller;
+          init.signal!.addEventListener('abort', () =>
+            controller.error(new DOMException('stopped', 'AbortError')),
+          );
+        },
+      });
+      return Promise.resolve(new Response(body));
+    });
+    const data = d.fetched('world/north.glb');
+    // A little every ten seconds is slow, but it comes.
+    for (let i = 0; i < 6; i += 1) {
+      await vi.advanceTimersByTimeAsync(10_000);
+      drip!.enqueue(new Uint8Array(1));
+    }
+    expect(asked).toHaveLength(1);
+    // Now nothing at all: asked again, and once more after a longer wait.
+    await vi.advanceTimersByTimeAsync(14_000);
+    expect(asked).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(asked).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(asked).toHaveLength(3);
+    // The bytes of the first tries are not in the file.
+    expect(new TextDecoder().decode(await data)).toBe('data');
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});

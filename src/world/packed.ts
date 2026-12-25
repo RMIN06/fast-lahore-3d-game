@@ -44,14 +44,16 @@ export async function download<T>(
   url: string,
   read: (response: Response) => Promise<T>,
   wait = 1200,
+  signal?: AbortSignal,
 ): Promise<T> {
+  const ask = () => (signal ? fetch(url, { signal }) : fetch(url));
   try {
-    return await read(await fetch(url));
+    return await read(await ask());
   } catch (error) {
     // fetch reports a broken connection as a TypeError; a wrong answer stays wrong.
     if (!(error instanceof TypeError)) throw error;
     await new Promise((resolve) => setTimeout(resolve, wait));
-    return read(await fetch(url));
+    return read(await ask());
   }
 }
 
