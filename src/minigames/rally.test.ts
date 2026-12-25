@@ -15,14 +15,32 @@ const GAMES = {
   ],
 } as const;
 
-/** Hits every ball `off` seconds from the right moment, plus its error. */
-function play(id: keyof typeof GAMES, options: RobotOptions, off = 0) {
+const CODES: Record<string, string> = {
+  left: 'Mouse0',
+  right: 'Mouse2',
+  Space: 'Space',
+};
+
+/**
+ * Hits every ball `off` seconds from the right moment, plus its error, with
+ * the stroke the game marks as the clever one.
+ */
+function play(
+  id: keyof typeof GAMES,
+  options: RobotOptions & { level?: number; points?: number },
+  off = 0,
+) {
   const [def, venue] = GAMES[id];
   const robot = new Robot({ seed: 4, reaction: 0.15, ...options });
   const game = def.start(
     robot.context(venue, { seed: 9 }),
     'quick',
   ) as RallyGame;
+  game.act(`level:${options.level ?? 0}`);
+  game.act(`points:${options.points ?? 0}`);
+  const seen = new Set<string>();
+  game.onMoment = (m) => seen.add(m.kind);
+  game.act('go');
   let n = 0,
     was: number | undefined;
   const { result } = robot.play(
@@ -37,14 +55,18 @@ function play(id: keyof typeof GAMES, options: RobotOptions, off = 0) {
       if (left !== undefined && !busy)
         r.once('ball', n, () => {
           r.look(g.stage.yaw - (n % 2 ? 0.25 : -0.25));
-          r.press(r.now + left + off);
+          r.press(r.now + left + off, CODES[g.state.tip ?? 'left']);
         });
     },
-    400,
+    900,
   );
   game.dispose();
   expect(result, id).toBeDefined();
-  return { ...(result!.score as { you: number; them: number }), n };
+  return {
+    ...(result!.score as { you: number; them: number }),
+    n,
+    seen: [...seen].sort(),
+  };
 }
 
 describe.each(['badminton', 'tabletennis'] as const)('%s', (id) => {
@@ -55,6 +77,12 @@ describe.each(['badminton', 'tabletennis'] as const)('%s', (id) => {
     );
     for (const run of runs) expect(run).toEqual(runs[0]);
   }, 90_000);
+  test('every kind of moment is told', () => {
+    const { seen } = play(id, { timing: 0.05 });
+    for (const kind of ['begin', 'serve', 'stroke', 'point', 'match-point'])
+      expect(seen).toContain(kind);
+    expect(seen).toContain('end');
+  }, 60_000);
   test('good timing wins, bad timing loses', () => {
     const points = (timing: number) =>
       [1, 2, 3].reduce((n, seed) => {

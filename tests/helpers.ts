@@ -134,7 +134,16 @@ export async function startCricket(page: Page): Promise<void> {
   await page.mouse.click(400, 260);
   await expect(page.getByTestId('mg-status')).toContainText('Over');
 }
-/** Esc pauses a cricket match; leaving is a choice of its own. */
+/** Badminton and table tennis: Play on the setup screen; a click then skips the walk in. */
+export async function startRally(page: Page): Promise<void> {
+  await page.getByTestId('set-go').click();
+  await page.waitForTimeout(900);
+  await page.mouse.click(400, 260);
+  await expect(page.getByTestId('mg-status')).toContainText('serve');
+}
+export const isRally = (id: string) =>
+  id === 'badminton' || id === 'tabletennis';
+/** Esc pauses a match; leaving is a choice of its own. */
 export async function leaveCricket(page: Page): Promise<void> {
   await expect(page.getByTestId('mg-question')).toBeVisible();
   await page.getByRole('button', { name: 'Leave match' }).click();

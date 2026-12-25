@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { startNewGame } from './helpers';
+import { isRally, leaveCricket, startNewGame, startRally } from './helpers';
 
 // The small games answer to the moment and the place that was meant: one short
 // turn of each in the real page, with real events.
@@ -19,6 +19,7 @@ async function open(page: Page, area: string, id: string, mode: string) {
   await phone.getByRole('tab', { name: 'Games' }).click();
   await phone.getByTestId(`play-${id}-${mode}`).click();
   await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
+  if (isRally(id)) await startRally(page);
   await expect(page.getByTestId('mg-status')).not.toHaveText('Starting…');
 }
 
@@ -161,6 +162,7 @@ test('six games answer to the moment and the aim', async ({ page }) => {
         expect(Math.abs(done.error as number)).toBeLessThan(0.09);
       else expect(done.speed).toBeGreaterThan(4);
       await page.keyboard.press('Escape');
+      if (isRally(id)) await leaveCricket(page);
       await expect(page.getByTestId('mg-last')).toHaveText(`${id}:exited`);
       await expect(page.getByTestId('mg-leaks')).toHaveText(
         'bodies 0 colliders 0 objects 0',

@@ -294,6 +294,8 @@ describe('every mini-game runs headless, ends, and leaves nothing behind', () =>
         if (beat) input.down('Mouse0');
         else input.up('Mouse0');
         const hud = session.hud();
+        // The setup screen: play as it stands.
+        if (hud.setup) session.act?.('go');
         if (hud.question) {
           const bank = [...data.data!.quiz, ...data.data!.labdebug];
           // A menu before the game (level, length) has no right answer: the first.
