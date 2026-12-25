@@ -706,7 +706,11 @@ export class ChessSession implements Session {
     rival.thinking = on && this.game.moves.length > 1;
     rival.update(dt, seat.eye);
     this.focus.set(0, 0.03, -0.02);
-    this.friends.update(dt, rival.moving ? rival.tips : this.focus);
+    this.friends.update(
+      dt,
+      rival.moving ? rival.tips : this.focus,
+      this.ctx.camera,
+    );
     if (rival.moving) {
       rival.castShadow(seat.root);
       this.light.touch();

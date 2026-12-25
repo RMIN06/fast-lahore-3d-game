@@ -754,7 +754,7 @@ export class CarromSession implements Session {
         this.light.touch();
       }
     }
-    this.friends.update(dt, this.focus);
+    this.friends.update(dt, this.focus, this.ctx.camera);
     this.puffs.update(dt);
     this.steam?.update(dt);
   }

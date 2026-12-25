@@ -3,8 +3,12 @@ import { playSound } from '../../systems/audio-events';
 import type { SoundId } from '../../systems/audio-events';
 import { Pointing } from '../free/pointing';
 import type { Shot } from '../free/pointing';
-import { drawKey, hideBody, Puffs, Tag } from '../free/tag';
+import { Puffs } from '../board/puffs';
+import { softEdge } from '../board/soft';
+import { HIPS, WATCH } from '../chairush/moods';
+import { drawKey, hideBody, Tag } from '../free/tag';
 import { Athlete } from '../sports/athlete';
+import type { Motion } from '../sports/athlete';
 import { CHEER, DISMAY, EASY } from '../sports/motion';
 import { Players } from '../sports/players';
 import type {
@@ -15,6 +19,8 @@ import type {
   MiniGameResult,
   Session,
 } from '../types';
+import { Watchers } from '../sports/watchers';
+import { Corner } from './corner';
 import { AT, CloseBike } from './model';
 import { Bike, grade, JOBS, mystery, PRAISE } from './rules';
 import type { Job, Kick, Part } from './rules';
@@ -228,9 +234,26 @@ const SPOTS: readonly Spot[] = [
 ];
 const spotOf = (part: Part) => SPOTS.find((s) => s.part === part)!;
 
-const blue = new THREE.Color(0.1, 0.1, 0.12),
-  black = new THREE.Color(0.05, 0.05, 0.05),
-  white = new THREE.Color(0.2, 0.2, 0.2);
+/** Still nothing: a slow shake of the head. */
+const NO: Motion = {
+  seconds: 1.5,
+  contact: 0,
+  fade: [0.2, 0.3],
+  tracks: {
+    head: [
+      [0, 0.12, 0, 0],
+      [0.25, 0.12, 0.34, 0],
+      [0.6, 0.12, -0.34, 0],
+      [0.95, 0.12, 0.28, 0],
+      [1.3, 0.12, 0, 0],
+    ],
+  },
+};
+/** Two more who had nothing better to do: x, z in the frame of the bike. */
+const OTHERS = [
+  [1.32, 0.98],
+  [1.86, 0.72],
+] as const;
 
 export class RepairSession implements Session {
   readonly freeMovement = false;
@@ -252,7 +275,16 @@ export class RepairSession implements Session {
   private friend: Athlete | undefined;
   private readonly friends = new Map<string, Athlete>();
   private readonly tags = new Map<Part, Tag>();
-  private readonly puffs = new Puffs(60, 0.22);
+  private readonly smokes = {
+    blue: new Puffs(56, '#74777f'),
+    black: new Puffs(24, '#191817'),
+  };
+  private readonly corner: Corner;
+  private readonly others: Watchers;
+  /** What everybody looks at, and seconds until your friend moves. */
+  private readonly focus = new THREE.Vector3();
+  private bored = 7;
+  private moods = 0;
   private readonly shadow: THREE.Mesh;
   private readonly edge = softEdge();
   private readonly undoBody: () => void;
@@ -291,7 +323,14 @@ export class RepairSession implements Session {
     this.root.name = 'bike-repair';
     this.root.position.set(...spot.position);
     this.root.rotation.y = spot.yaw + Math.PI;
-    this.root.add(this.frame, this.model.root, this.puffs.points);
+    this.corner = new Corner(this.model.shop);
+    this.root.add(
+      this.frame,
+      this.model.root,
+      this.corner.root,
+      this.smokes.blue.points,
+      this.smokes.black.points,
+    );
     const flat = this.model.shop.own(new THREE.PlaneGeometry(1.9, 0.62));
     this.shadow = new THREE.Mesh(
       flat.rotateX(-Math.PI / 2),
@@ -313,6 +352,21 @@ export class RepairSession implements Session {
     this.back.copy(this.root.matrixWorld).invert();
     ctx.scene.add(this.root);
     this.undoBody = hideBody(ctx.scene);
+    this.others = new Watchers(
+      ctx.scene,
+      OTHERS.map(([x, z]) => {
+        const p = this.world(x, 0, z);
+        return {
+          x: p.x,
+          y: p.y,
+          z: p.z,
+          yaw: this.root.rotation.y + Math.atan2(x, z),
+          group: 0,
+        };
+      }),
+      'repair',
+      { shadows: 2, body: 'male' },
+    );
     for (const s of SPOTS) {
       const tag = new Tag(212, 52, 0.2);
       this.tags.set(s.part, tag);
@@ -623,12 +677,11 @@ export class RepairSession implements Session {
         this.model.spark();
         this.sound('moto-spark', AT.test, 1);
       }
-      const color = p.kick.smoke === 'black' ? black : white;
       if (p.kick.smoke)
         for (let i = 0; i < 9; i += 1)
           this.puff(
-            p.kick.smoke === 'black' ? 0.9 : 0.55,
-            color,
+            p.kick.smoke === 'black' ? 0.8 : 0.4,
+            p.kick.smoke === 'black' ? 'black' : 'blue',
             this.bike.plugIn ? AT.pipeEnd : AT.plug,
           );
     }
@@ -636,11 +689,16 @@ export class RepairSession implements Session {
     if (p.t < slow) return;
     this.pending = undefined;
     this.tell(p.kick.text);
-    if (p.kick.sound === 'kick' && this.bike.kicks % 4 === 0)
-      this.friend?.play(DISMAY);
+    if (p.kick.sound === 'kick') {
+      this.friend?.play(this.bike.kicks % 4 ? NO : DISMAY);
+      if (this.bike.kicks % 3 === 0) this.others.gasp();
+    }
     if (p.kick.sound === 'start') {
       this.friend?.play(CHEER);
+      this.others.applaud();
       this.view = 'whole';
+      // The first breath of the engine.
+      for (let i = 0; i < 10; i += 1) this.puff(0.55, 'blue', AT.pipeEnd);
     }
   }
   private finish() {
@@ -652,24 +710,33 @@ export class RepairSession implements Session {
     playSound(g === 'ustad' ? 'applause' : 'ui-confirm', { strength: 0.6 });
   }
 
-  private puff(strength: number, color: THREE.Color, [x, y, z]: P3) {
-    this.puffs.add(
-      x + (Math.random() - 0.5) * 0.05,
+  private puff(strength: number, color: 'blue' | 'black', [x, y, z]: P3) {
+    const a = Math.random() - 0.5,
+      b = Math.random() - 0.5;
+    // Out of the pipe to the back; from the open head to the side.
+    const pipe = x < 0;
+    this.smokes[color].emit({
+      x: x + a * 0.03,
       y,
-      z + (Math.random() - 0.5) * 0.05,
-      color,
-      1.5 * strength,
-      0.2,
-      0.35,
-    );
+      z: z + b * 0.03,
+      vx: pipe ? -0.75 - 0.5 * Math.random() : a * 0.3,
+      vy: 0.1 + 0.12 * Math.random(),
+      vz: pipe ? b * 0.3 : -0.35,
+      life: 1.3 + 0.7 * Math.random(),
+      from: 0.045,
+      to: 0.42,
+      thick: strength,
+    });
   }
   private smoke(dt: number) {
     this.smokeIn -= dt;
     if (this.bike.running && this.smokeIn <= 0) {
       this.smokeIn = this.phase === 'runs' ? 0.07 : 0.13;
-      this.puff(0.8, blue, AT.pipeEnd);
+      this.puff(0.3, 'blue', AT.pipeEnd);
     }
-    this.puffs.update(dt);
+    this.smokes.blue.update(dt);
+    this.smokes.black.update(dt);
+    this.corner.update(dt);
   }
   private people(dt: number) {
     const a = this.friend;
@@ -678,7 +745,22 @@ export class RepairSession implements Session {
     // Looks at the bike, and at you while talking.
     const talks = this.phase === 'story' || this.phase === 'end';
     if (talks) this.world(0.1, 1.5, -2, a.look);
-    else this.world(0.1, 0.6, 0, a.look);
+    else {
+      const at = this.near ? spotOf(this.near).at : VIEWS.whole.look;
+      this.world(at[0], at[1], at[2], a.look);
+    }
+    // They look at what you touch, and the time gets long.
+    this.focus.lerp(
+      talks ? this.world(0.4, 1.3, 0.4, this.v) : a.look,
+      1 - Math.exp(-dt * 5),
+    );
+    this.others.update(dt, this.focus, this.ctx.camera);
+    this.bored -= dt;
+    if (this.phase === 'work' && this.bored < 0 && !a.busy && !this.pending) {
+      a.play(this.moods % 2 ? HIPS : WATCH);
+      this.moods += 1;
+      this.bored = 10 + (this.moods % 3) * 4;
+    }
     a.push(dt, 0, 0);
     a.update(dt);
   }
@@ -841,29 +923,16 @@ export class RepairSession implements Session {
     this.pointing.dispose();
     this.undoBody();
     for (const t of this.tags.values()) t.dispose();
-    this.puffs.dispose();
+    this.smokes.blue.dispose();
+    this.smokes.black.dispose();
+    this.corner.dispose();
+    this.others.dispose();
     this.model.dispose();
     this.edge.dispose();
     for (const a of this.friends.values()) a.root.removeFromParent();
     this.players.dispose();
     this.root.removeFromParent();
   }
-}
-
-/** Dark in the middle, nothing at the edge: the ground under the bike. */
-function softEdge(): THREE.Texture {
-  const n = 32,
-    data = new Uint8Array(n * n * 4);
-  for (let i = 0; i < n * n; i += 1) {
-    const x = ((i % n) + 0.5) / (n / 2) - 1,
-      y = (Math.floor(i / n) + 0.5) / (n / 2) - 1;
-    const k = Math.max(0, 1 - x * x) * Math.max(0, 1 - y * y);
-    data.set([k * 255, k * 255, k * 255, 255], i * 4);
-  }
-  const t = new THREE.DataTexture(data, n, n);
-  t.magFilter = t.minFilter = THREE.LinearFilter;
-  t.needsUpdate = true;
-  return t;
 }
 
 export const bikerepair: MiniGameDef = {

@@ -7,7 +7,7 @@ import {
   Vector2,
   Vector3,
 } from 'three';
-import type { Group } from 'three';
+import type { Camera, Group } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PersonId } from '../../realism/people';
 import { hash } from '../../systems/npc';
@@ -23,6 +23,28 @@ import type { MiniGameContext } from '../types';
 /** The stool of the room's furniture (art/furniture.py, stool_low), seen from the table top. */
 const FLOOR = -0.729,
   SEAT = 0.468;
+/** Nobody is drawn this close to the camera (m). */
+const NEAR = 0.9;
+/** Height of a sitting head over the floor. */
+const HEAD = 1.22;
+const head = new Vector3(),
+  lens = new Vector3();
+
+/**
+ * Whoever sits so close to the camera, or so far at the side, that only hands
+ * and knees would hang in the picture is left out.
+ * @param at Head in the world. `seen`: was drawn until now (a little slack).
+ */
+export function inPicture(at: Vector3, camera: Camera, seen: boolean): boolean {
+  lens.setFromMatrixPosition(camera.matrixWorld);
+  const slack = seen ? 0.05 : 0;
+  if (Math.hypot(at.x - lens.x, at.z - lens.z) < NEAR - slack) return false;
+  lens.copy(at).applyMatrix4(camera.matrixWorldInverse);
+  if (lens.z > -0.3) return false;
+  lens.applyMatrix4(camera.projectionMatrix);
+  return Math.abs(lens.x) < 0.94 + slack && Math.abs(lens.y) < 1.05 + slack;
+}
+
 /** Free space somebody who sits needs around the middle of the stool (m). */
 const ROOM = 0.27;
 
@@ -117,7 +139,7 @@ export class Friends {
       ctx.scene,
       places,
       seedFor(rival.id, rival.body, rival.person, free.length),
-      3,
+      { shadows: 3, close: true, body: rival.body },
     );
     const all = [...free];
     if (spare && fits(ctx, table, spare, 0.18)) {
@@ -149,11 +171,18 @@ export class Friends {
   }
 
   /** @param at What they watch (table frame). */
-  update(dt: number, at: Vector3) {
+  update(dt: number, at: Vector3, camera: Camera) {
     this.watchers.update(
       dt,
       this.at.copy(at).applyMatrix4(this.table.matrixWorld),
+      camera,
     );
+    for (const { rig, place } of this.watchers.people)
+      rig.group.visible = inPicture(
+        head.set(place.x, place.y + HEAD, place.z),
+        camera,
+        rig.group.visible,
+      );
   }
 
   dispose() {

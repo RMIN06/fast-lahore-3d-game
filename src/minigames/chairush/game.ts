@@ -183,7 +183,7 @@ export class RushSession implements Session {
         };
       }),
       'chai',
-      0,
+      { shadows: 0, close: true },
     );
     this.plan();
     this.pointing = new Pointing(ctx, {
@@ -776,7 +776,7 @@ export class RushSession implements Session {
     this.walk(dt);
     this.carry(dt);
     this.world(PLACE_X[1], TOP + 0.1, 0, this.shelfAt);
-    this.behind.update(dt, this.shelfAt);
+    this.behind.update(dt, this.shelfAt, this.ctx.camera);
     this.film(dt);
   }
 
