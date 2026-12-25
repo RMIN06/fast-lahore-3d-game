@@ -63,7 +63,7 @@ The two teams never work on the same topic, the same branch or the same files at
 1. **Data-driven world.** No coordinates of buildings, rooms, gates or tasks in code. They come from `data/`.
 2. **Never invent facts about the real campus.** What nobody knows gets a plain placeholder (`confidence: "placeholder"`) and a line in `docs/OPEN_QUESTIONS.md`.
 3. **Units are metres**, Y is up. Axes and origin: `docs/CAMPUS_SPEC.md`.
-4. **No progression:** no XP, levels, unlocks, achievements or lasting scores. Scores live only within a session.
+4. **Small progression only** (owner's decision, 26 December 2026): missions done, points and bombs, kept in this browser, and the confidence meter with DC notices (`src/state/conduct-store.ts`). Three notices in one visit: WASTED, and this progress is gone. No XP, levels or achievements beyond that, and never anything about prayer or Quran. Name, settings, photos and bookmarks are never deleted.
 5. **Desktop only:** keyboard and mouse.
 6. **Invented people only.** No real students, teachers, names, voices without permission, faces, number plates or shop names. Never look for people on social media.
 7. **Nothing that is not permissible in Islam.** No music and no melody, only a plain duff. No betting, no dice, no ludo. Prayer and Quran are never a joke and never a score. Handshakes only between men or between women.

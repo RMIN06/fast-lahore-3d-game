@@ -625,3 +625,10 @@
 - **The owner wants both sets of voices to choose from:** "Funky" is the set spoken beat by beat, "Standard" the calmer one. The menu shows the choice only when recordings of both are there (`stylesOf`). Funky ships first.
 - **More dialogues:** at least seven for every moment of the match. A line comes back only from the third that was heard longest ago, also in the next match.
 - **One file for each game, kind and language** (`audio/commentary-<game>-<kind>-<language>.bin`): every line is its own small Opus file inside it and is unpacked only when it is spoken. Together they are half as large as before, and the long unpacking at the start is gone.
+
+## M21 small games, second life: the shared parts — 2026-12-26
+
+- **Confidence and DC notices** (`src/state/conduct-store.ts`): the owner wants consequences. Every notice takes a third of the confidence, the third one is WASTED and takes the progress (missions, points, bombs). Notices count for one visit. This replaces the old rule "no progression"; name, settings, photos and bookmarks stay untouched.
+- **A start card and an Esc menu for every remade game** (`MiniGameDef.card`, `src/ui/StartCard.tsx`): the host shows them and holds the game; a game without a card behaves as before. `hud().goal` is the one line at the top.
+- **Film tricks in one place** (`src/fx/screen.ts`): black, red, grey, dark edges, shaking, slow motion, heartbeat. The host clears them after every game. Horror scenes and shaking can be switched off in the settings; no light flashes more than three times a second.
+- **Sounds of a topic live in a file of their own** (`src/fx/sounds/<topic>.ts`) and are found by the library without a list.

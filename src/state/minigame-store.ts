@@ -7,7 +7,12 @@ import { matchesRoom, validateMinigames } from '../minigames/data';
 import { MINIGAMES } from '../minigames/registry';
 import type { LeakReport } from '../minigames/runner';
 import type { MiniGameId } from '../minigames/schema';
-import type { MiniGameHud, PlayerHandle, Session } from '../minigames/types';
+import type {
+  GameCard,
+  MiniGameHud,
+  PlayerHandle,
+  Session,
+} from '../minigames/types';
 import { nearPlace, placeOf } from '../minigames/places';
 import { gameSpots } from '../minigames/spots';
 import type { GameSpot } from '../minigames/spots';
@@ -123,7 +128,15 @@ interface MiniGameState {
     ownsCamera: boolean;
     /** Speeds of the player in this game, if it has its own. */
     pace?: Pace | undefined;
+    /** Where it was started, for "Start again". */
+    venue: Venue;
+    /** It has a start card, and so the Esc menu. */
+    card: boolean;
   };
+  /** The start card is open: the game waits. */
+  card?: GameCard | undefined;
+  /** The Esc menu is open: the game waits. */
+  menu: boolean;
   hud?: MiniGameHud;
   /** Last finished or exited game. */
   last?: {
@@ -140,12 +153,19 @@ interface MiniGameState {
   request?: { id: MiniGameId; mode: string; venue: Venue } | 'exit';
   start: (id: MiniGameId, mode: string) => string | undefined;
   exit: () => void;
+  /** Start on the start card. */
+  begin: () => void;
+  openMenu: () => void;
+  closeMenu: () => void;
+  /** The same game from the beginning. */
+  again: () => void;
   choose: (index: number) => void;
   /** A button of the board panel (`BoardHud.actions`). */
   act: (id: string) => void;
 }
 
-export const useMiniGameStore = create<MiniGameState>((set) => ({
+export const useMiniGameStore = create<MiniGameState>((set, get) => ({
+  menu: false,
   start: (id, mode) => {
     const { venue, why } = venueHere(id);
     if (!venue) return why;
@@ -153,6 +173,20 @@ export const useMiniGameStore = create<MiniGameState>((set) => ({
     return undefined;
   },
   exit: () => set({ request: 'exit' }),
+  begin: () => {
+    gameInput.consume('interact');
+    gameInput.consume('primary');
+    gameInput.consume('jump');
+    set({ card: undefined });
+  },
+  openMenu: () => set({ menu: true }),
+  closeMenu: () => set({ menu: false }),
+  again: () => {
+    const { active } = get();
+    if (!active) return;
+    const { id, mode, venue } = active;
+    set({ request: { id, mode, venue }, menu: false, card: undefined });
+  },
   choose: (index) => {
     gameInput.down(`Digit${index + 1}`);
     gameInput.up(`Digit${index + 1}`);

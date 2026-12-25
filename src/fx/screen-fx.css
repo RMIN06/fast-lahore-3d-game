@@ -1,0 +1,32 @@
+/* Film tricks over the 3D picture and under every word of a game. */
+.screen-fx,
+.screen-fx i {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+.screen-fx {
+  z-index: 1;
+}
+.screen-fx__red {
+  background: #a00808;
+  mix-blend-mode: multiply;
+  opacity: var(--red, 0);
+}
+.screen-fx__edges {
+  background: radial-gradient(
+    ellipse at center,
+    #0000 32%,
+    #120203b8 78%,
+    #0a0001 100%
+  );
+  opacity: var(--edges, 0);
+}
+.screen-fx__black {
+  background: #000;
+  opacity: var(--black, 0);
+}
+.screen-fx__white {
+  background: #fff;
+  opacity: var(--white, 0);
+}

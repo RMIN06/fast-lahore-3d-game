@@ -1,8 +1,10 @@
 import type { Surface } from '../systems/audio';
 import type { BallKind, BounceSurface } from '../systems/audio-events';
+import type { Recipe } from '../fx/recipe';
+import { TOPICS } from '../fx/sounds';
 import { RHYTHMS } from '../systems/duff';
 import { level, seeded, tidy } from './audio-dsp';
-import type { Buf, Rng } from './audio-dsp';
+import type { Buf } from './audio-dsp';
 import * as cafe from './audio-synth-cafe';
 import * as crowd from './audio-synth-crowd';
 import * as duff from './audio-synth-duff';
@@ -17,18 +19,6 @@ import { impulse, SPACES } from './audio-impulse';
 // The list of every sound buffer the game renders at start (in a worker), with
 // the loudness it is brought to. `lufs` IS the mix: how loud the sound is at
 // its reference distance with all volumes at 1 (one-shots: loudest 400 ms).
-
-interface Recipe {
-  lufs: number;
-  /** Different takes; the engine never plays the same one twice in a row. */
-  takes: number;
-  loop?: boolean;
-  /** Dull sounds are stored at half the sample rate. */
-  half?: boolean;
-  /** Fade to zero at the end of a one-shot (s). */
-  out?: number;
-  make: (sr: number, r: Rng, take: number) => Buf | Buf[];
-}
 
 const once = (
   lufs: number,
@@ -87,7 +77,7 @@ export const FLOORS: readonly BounceSurface[] = [
  * Sounds are rendered a group at a time, when the player gets near a place
  * that needs them, so nothing is computed or kept in memory for no reason.
  */
-export const GROUPS = [
+const BASE = [
   'start',
   'ui',
   'street',
@@ -106,7 +96,12 @@ export const GROUPS = [
   'world',
   'duff',
 ] as const;
-export type Group = (typeof GROUPS)[number];
+/** Topics of src/fx/sounds come after the fixed groups. */
+export type Group = (typeof BASE)[number] | `fx-${string}`;
+export const GROUPS: readonly Group[] = [
+  ...BASE,
+  ...TOPICS.map(({ topic }) => `fx-${topic}` as const),
+];
 
 const recipes = new Map<string, Recipe>();
 const groups = new Map<Group, string[]>(GROUPS.map((g) => [g, []]));
@@ -476,6 +471,12 @@ const HALF = { half: true };
       `rhythm-${rhythm.id}`,
       loop(-25, (sr, r) => duff.duffLoop(sr, r, rhythm), true),
     );
+}
+
+for (const { topic, recipes: made } of TOPICS) {
+  const add = within(`fx-${topic}`);
+  for (const [name, recipe] of Object.entries(made))
+    add(`fx-${topic}-${name}`, recipe);
 }
 
 export const namesOf = (group: Group): readonly string[] => groups.get(group)!;

@@ -20,6 +20,7 @@ export interface LazyGame {
   id: string;
   title: string;
   modes: MiniGameDef['modes'];
+  card?: MiniGameDef['card'];
   /** Rules in a sentence or two, read while choosing. */
   about: string;
   load: () => Promise<MiniGameDef>;
@@ -75,6 +76,9 @@ export class LazySession implements Session {
     return this.inner?.pace;
   }
 
+  whileCard(dt: number) {
+    this.inner?.whileCard?.(dt);
+  }
   update(dt: number) {
     if (this.inner) return this.inner.update(dt);
     if (this.chosen || this.error) return;
@@ -137,6 +141,7 @@ export const lazyGame = (game: LazyGame): MiniGameDef => {
     id: game.id,
     title: game.title,
     modes: game.modes,
+    ...(game.card ? { card: game.card } : {}),
     start: (ctx, mode) => new LazySession(game, ctx, mode),
   };
 };

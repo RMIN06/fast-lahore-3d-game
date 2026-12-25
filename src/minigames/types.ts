@@ -22,6 +22,8 @@ export interface MiniGameHud {
   status: string;
   /** Controls reminder. */
   help: string;
+  /** One short line at the top: what to do now (src/ui/StartCard.tsx). */
+  goal?: string | undefined;
   /** Numbered choices (quiz, lab puzzle): 1–9 answer. */
   question?: {
     text: string;
@@ -263,6 +265,8 @@ export interface Session {
   escape?(): boolean;
   /** The player chose to leave in the game's own menu. */
   readonly quit?: boolean | undefined;
+  /** Every frame while the start card or the Esc menu is open: camera only, no clock. */
+  whileCard?(dt: number): void;
   /** Remove everything the session created (bodies, colliders, objects). */
   dispose(): void;
   /** The player moves freely (futsal, book hunt) or is placed (batting…). */
@@ -276,9 +280,19 @@ export interface Session {
   readonly pace?: Pace | undefined;
 }
 
+/** What the start card says. With a card, Esc opens Go on / Start again / Leave. */
+export interface GameCard {
+  /** One plain sentence: what you do and when you have won. */
+  goal: string;
+  keys: readonly (readonly [key: string, does: string])[];
+  /** A picture of the game: '/games/cards/<id>.webp', 16:9, under 40 kB. */
+  picture?: string;
+}
+
 export interface MiniGameDef {
   id: string;
   title: string;
   modes: { id: string; label: string }[];
+  card?: GameCard | ((mode: string) => GameCard);
   start(ctx: MiniGameContext, mode: string): Session;
 }

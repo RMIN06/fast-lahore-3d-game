@@ -514,7 +514,13 @@ export function PlayerRig() {
         useCameraStore.getState().lower();
       } else if (!app.overlay && game) {
         // Some games have a pause menu of their own.
-        if (!sessionRef.current?.escape?.()) useMiniGameStore.getState().exit();
+        const games = useMiniGameStore.getState();
+        if (games.menu) games.closeMenu();
+        else if (games.card) games.exit();
+        else if (sessionRef.current?.escape?.()) {
+          /* taken */
+        } else if (game.card) games.openMenu();
+        else games.exit();
       } else if (app.overlay === 'dialogue') tasks.leaveDialogue();
       else app.setOverlay(app.overlay ? null : 'pause');
     } else if (input.consume('timePanel')) toggle('time');
