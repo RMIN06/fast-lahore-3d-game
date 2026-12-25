@@ -4,6 +4,8 @@ import type {
   MiniGameResult,
   Session,
 } from '../../minigames/types';
+import type { Vec3 } from '../../minigames/types';
+import type { Venue } from '../../minigames/venue';
 import type { SharedContext } from '../contract';
 import { hiddenFriends } from '../scene/hidden';
 import {
@@ -22,10 +24,25 @@ export interface EachGame {
   open: (ctx: MiniGameContext, mode: string) => Promise<Session>;
   /** When the score on the sign is not the one that counts. */
   points?: (session: Session) => number;
+  /** The number of the finished game, where the sign shows no points on the way. */
+  final?: (result: MiniGameResult) => number;
+  /** Less is better, as with a time. */
+  low?: boolean;
+  /** What is counted: "points", "s". */
+  unit?: string;
+  /** Longer than LIMIT (s). */
+  limit?: number;
   /** The game puts all players on one spot: the others are not drawn there. */
   hides?: boolean;
-  /** Gives everybody a place of his own, in the room of the host if there is one. */
-  place?: (ctx: SharedContext, index: number, room?: string) => void;
+  /**
+   * Gives everybody a place of his own beside the host, and the venue of the
+   * host, so that the same luck makes the same game for all.
+   */
+  place?: (
+    ctx: SharedContext,
+    index: number,
+    host?: Pick<EachEvent, 'room' | 'at'>,
+  ) => Venue | undefined;
 }
 
 /** Nobody waits longer than this for the others to arrive (s). */
@@ -70,7 +87,13 @@ export class SharedEach implements Session {
     this.ids = ctx.match.teams[0].flatMap((m) => ('id' in m ? [m.id] : []));
     this.others = this.ids.filter((id) => id !== ctx.you);
     const room = ctx.venue.spaceId;
-    this.mine = { n: 0, over: false, ...(room ? { room } : {}) };
+    const at = ctx.player.feet().map((m) => Math.round(m * 100) / 100);
+    this.mine = {
+      n: 0,
+      over: false,
+      at: at as Vec3,
+      ...(room ? { room } : {}),
+    };
     this.said.set(ctx.you, this.mine);
     // No page in unit tests.
     this.sign = globalThis.document?.createElement('section');
@@ -118,9 +141,9 @@ export class SharedEach implements Session {
     }
     if (!mine.over) this.count();
     this.tell(dt);
-    this.rows = tableOf(this.ids, this.said, here);
+    this.rows = tableOf(this.ids, this.said, here, this.game.low);
     this.write();
-    const late = this.t > LIMIT + GRACE;
+    const late = this.t > (this.game.limit ?? LIMIT) + GRACE;
     if (
       this.own &&
       (late || (this.told && !waitsFor(this.rows, ctx.you).length))
@@ -135,9 +158,16 @@ export class SharedEach implements Session {
   private open() {
     this.opened = true;
     const { ctx, game } = this;
-    if (!game.hides)
-      game.place?.(ctx, this.index(), this.said.get(ctx.match.host)?.room);
-    game.open(ctx, ctx.match.mode).then(
+    const venue = game.place?.(
+      ctx,
+      this.index(),
+      this.said.get(ctx.match.host),
+    );
+    // The getters of `ctx` (host, teams) stay alive behind the other venue.
+    const mine: SharedContext = venue
+      ? (Object.create(ctx, { venue: { value: venue } }) as SharedContext)
+      : ctx;
+    game.open(mine, ctx.match.mode).then(
       (session) => {
         if (this.gone) session.dispose();
         else this.inner = session;
@@ -151,17 +181,20 @@ export class SharedEach implements Session {
 
   private count() {
     const { inner, mine } = this;
-    const n = inner
-      ? (this.game.points?.(inner) ?? pointsIn(inner.hud().score))
-      : mine.n;
+    const { points, final, limit = LIMIT } = this.game;
     this.own =
       inner?.result() ??
       (this.failed
         ? { summary: 'The game could not be loaded.', score: {} }
-        : this.t > LIMIT
+        : this.t > limit
           ? { summary: 'The time is over.', score: {} }
           : undefined);
     const over = this.own !== undefined;
+    let n = mine.n;
+    if (inner && points) n = points(inner);
+    else if (inner && !final) n = pointsIn(inner.hud().score);
+    else if (this.own && inner?.result()) n = final!(this.own);
+    n = Math.max(0, Math.min(9999, Math.round(n)));
     if (n === mine.n && over === mine.over) return;
     mine.n = n;
     mine.over = over;
@@ -180,7 +213,10 @@ export class SharedEach implements Session {
   private finish(own: MiniGameResult) {
     this.done = {
       ...own,
-      details: ['Everybody:', ...finalLines(this.rows, this.nameOf)],
+      details: [
+        'Everybody:',
+        ...finalLines(this.rows, this.nameOf, this.game.unit),
+      ],
     };
   }
 
@@ -198,7 +234,10 @@ export class SharedEach implements Session {
           r.state === 'plays'
             ? this.nameOf(r.id)
             : `${this.nameOf(r.id)} (${r.state})`,
-          String(r.n),
+          // Nothing to compare before the end.
+          this.game.final && !this.game.points && r.state === 'plays'
+            ? '…'
+            : String(r.n),
         ] as const,
     );
     const text = JSON.stringify(lines);

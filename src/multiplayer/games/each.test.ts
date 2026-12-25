@@ -57,6 +57,8 @@ describe('the table', () => {
   });
 });
 
+const at = { n: 0, over: false, at: [1, 0, 2] };
+
 /** Friends with a quiz each, and a line between them. */
 function friends(count: number, game: Partial<EachGame> = {}) {
   const ids = Array.from({ length: count }, (_, i) => `p${i + 1}`);
@@ -81,6 +83,7 @@ function friends(count: number, game: Partial<EachGame> = {}) {
       random: rng(match.seed),
       data: minigamesJson,
       venue: { spaceId: `ROOM-${you}` },
+      player: { feet: () => [1, 0, 2] },
       match,
       you,
       present: () => here,
@@ -134,8 +137,8 @@ describe('a quiz for each', () => {
     const [a, b] = all as [Friend, Friend];
     await run(1);
     expect(place.mock.calls.map((c) => c.slice(1)).sort()).toEqual([
-      [0, 'ROOM-p1'],
-      [1, 'ROOM-p1'],
+      [0, { ...at, room: 'ROOM-p1' }],
+      [1, { ...at, room: 'ROOM-p1' }],
     ]);
     expect(a.session.hud().question).toBeDefined();
     expect(b.session.hud().question).toEqual(a.session.hud().question);
@@ -213,10 +216,9 @@ describe('a quiz for each', () => {
   });
 
   test('friends on the same spot are not drawn while they play', async () => {
-    const { all, run, here, place } = friends(3, { hides: true });
+    const { all, run, here } = friends(3, { hides: true });
     await run(1);
     expect(hiddenFriends.has('p2')).toBe(true);
-    expect(place).not.toHaveBeenCalled();
     here.delete('p3');
     await run(0.2, [all[0]!]);
     expect(hiddenFriends.has('p3')).toBe(true);

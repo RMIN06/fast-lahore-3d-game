@@ -3,10 +3,14 @@ import { z } from 'zod';
 // The table of a game that everybody plays for himself. It lives as long as
 // the match: nothing of it is kept.
 
+const spot = z.number().min(-2000).max(2000);
+
 /** What a player says of his own game: the newest word counts. */
 export const eachEvent = z.strictObject({
   n: z.number().int().min(0).max(9999),
   over: z.boolean(),
+  /** Where he stands: a game without a place of its own begins at the host. */
+  at: z.tuple([spot, spot, spot]).optional(),
   /** The room where he stands; that of the host is the room for all. */
   room: z
     .string()
@@ -28,6 +32,8 @@ export function tableOf(
   ids: readonly string[],
   said: ReadonlyMap<string, EachEvent>,
   present: ReadonlySet<string>,
+  /** Less is better (a time); nothing to show before the end. */
+  low = false,
 ): Row[] {
   const rows = ids.map((id) => {
     const e = said.get(id);
@@ -41,8 +47,10 @@ export function tableOf(
           : ('left' as const),
     };
   });
+  const before = (a: (typeof rows)[number], b: (typeof rows)[number]) =>
+    low ? a.state === 'done' && (b.state !== 'done' || a.n < b.n) : a.n > b.n;
   return rows
-    .map((r) => ({ ...r, rank: 1 + rows.filter((o) => o.n > r.n).length }))
+    .map((r) => ({ ...r, rank: 1 + rows.filter((o) => before(o, r)).length }))
     .sort((a, b) => a.rank - b.rank);
 }
 
@@ -55,7 +63,12 @@ const NOTE = { plays: ' (not finished)', done: '', left: ' (left)' };
 export const finalLines = (
   rows: readonly Row[],
   nameOf: (id: string) => string,
-) => rows.map((r) => `${r.rank}. ${nameOf(r.id)}: ${r.n}${NOTE[r.state]}`);
+  unit = '',
+) =>
+  rows.map(
+    (r) =>
+      `${r.rank}. ${nameOf(r.id)}: ${r.n}${unit && ` ${unit}`}${NOTE[r.state]}`,
+  );
 
 /** "3 / 5", "12 pts", "2 / 5 books": the first number is what one has. */
 export const pointsIn = (score: string) =>
