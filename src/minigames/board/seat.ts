@@ -13,9 +13,21 @@ interface View {
   pitch: number;
   /** Eye to the middle of the board. */
   far: number;
+  /** The eyes are lifted so far above the board: the other player is seen too. */
+  tilt: number;
+  fov: number;
 }
-const SEATED: View = { yaw: 0, pitch: 47 * RAD, far: 0.75 },
-  ABOVE: View = { yaw: 0, pitch: 86 * RAD, far: 0.8 };
+const SEATED: View = {
+    yaw: 0,
+    pitch: 42 * RAD,
+    far: 0.95,
+    tilt: 13 * RAD,
+    fov: 56,
+  },
+  ABOVE: View = { yaw: 0, pitch: 86 * RAD, far: 0.8, tilt: 0, fov: 40 };
+const WAYS = ['yaw', 'pitch', 'far', 'tilt', 'fov'] as const;
+const eye = new THREE.Vector3(),
+  at = new THREE.Vector3();
 
 export interface SeatHandlers {
   /** The mouse points here now; undefined when it left the board. */
@@ -33,11 +45,7 @@ export class Seat {
   private readonly canvas?: HTMLCanvasElement | undefined;
   private readonly before: { fov: number };
   private readonly goal: View = { ...SEATED };
-  private readonly view: View = {
-    ...SEATED,
-    pitch: SEATED.pitch + 0.22,
-    far: SEATED.far + 0.5,
-  };
+  private readonly view: View = { ...SEATED };
   private readonly ray = new THREE.Raycaster();
   private readonly pointer = new THREE.Vector2(9, 9);
   private readonly toTable = new THREE.Matrix4();
@@ -49,6 +57,10 @@ export class Seat {
   /** 0 at the player's side of the table, 1 across from it; and where it goes. */
   private side = 0;
   private across = 0;
+  /** The player's eyes in the table's frame. */
+  readonly eye = new THREE.Vector3(0, 0.5, 0.5);
+  /** How far the view still has to go. */
+  private gap = 1;
   /** The mouse is in use (not the keyboard). */
   mouse = false;
 
@@ -58,11 +70,15 @@ export class Seat {
     private readonly handlers: SeatHandlers,
     /** Middle of the picture on the table: a little right, so the panel covers no squares. */
     private readonly middle = new THREE.Vector3(0.095, 0, 0.012),
-    /** Eye to the middle of the board (m). */
-    far = SEATED.far,
+    /** What this table changes about the usual view. */
+    view: Partial<View> = {},
   ) {
-    this.home = { ...SEATED, far };
+    this.home = { ...SEATED, ...view };
     Object.assign(this.goal, this.home);
+    Object.assign(this.view, this.home, {
+      pitch: this.home.pitch + 0.22,
+      far: this.home.far + 0.5,
+    });
     this.root.name = 'table-game';
     this.root.position.set(...spot.top);
     this.root.rotation.y = spot.yaw;
@@ -204,6 +220,14 @@ export class Seat {
   get settled() {
     return Math.abs(this.across - this.side) < 0.02;
   }
+  /** Nothing moves the picture any more. */
+  get still() {
+    return this.settled && this.gap < 0.003;
+  }
+  /** 0 on the player's side of the table … 1 on the far side. */
+  get round() {
+    return this.side;
+  }
 
   /** Mouse pointer over the board. */
   cursor(kind: '' | 'pointer' | 'grabbing') {
@@ -245,32 +269,38 @@ export class Seat {
     this.showWhenReady();
     const { camera, goal, view } = this;
     const k = 1 - Math.exp(-dt * (this.turning ? 22 : 5.5));
-    for (const key of ['yaw', 'pitch', 'far'] as const)
-      view[key] += (goal[key] - view[key]) * k;
+    let gap = 0;
+    for (const key of WAYS) {
+      const d = goal[key] - view[key];
+      gap = Math.max(gap, Math.abs(d) / (key === 'fov' ? 50 : 1));
+      view[key] += d * k;
+    }
+    this.gap = gap;
     // Narrow windows: step back until the board fits across.
-    const fov = 40,
-      aspect = camera.aspect || 1.6,
+    const aspect = camera.aspect || 1.6,
       far = view.far * Math.max(1, 1.36 / aspect);
     this.side += (this.across - this.side) * (1 - Math.exp(-dt * 4));
     if (Math.abs(this.across - this.side) < 0.0005) this.side = this.across;
     const round = this.side * Math.PI,
       yaw = view.yaw + round;
-    const middle = this.middle.clone();
-    if (round) middle.applyAxisAngle(camera.up.set(0, 1, 0), round);
-    const eye = new THREE.Vector3(
-      Math.sin(yaw) * Math.cos(view.pitch),
-      Math.sin(view.pitch),
-      Math.cos(yaw) * Math.cos(view.pitch),
-    )
-      .multiplyScalar(far)
-      .add(middle)
-      .applyMatrix4(this.root.matrixWorld);
-    const at = middle.applyMatrix4(this.root.matrixWorld);
     camera.up.set(0, 1, 0);
+    at.copy(this.middle);
+    if (round) at.applyAxisAngle(camera.up, round);
+    this.eye
+      .set(
+        Math.sin(yaw) * Math.cos(view.pitch),
+        Math.sin(view.pitch),
+        Math.cos(yaw) * Math.cos(view.pitch),
+      )
+      .multiplyScalar(far)
+      .add(at);
+    eye.copy(this.eye).applyMatrix4(this.root.matrixWorld);
+    at.applyMatrix4(this.root.matrixWorld);
     camera.position.copy(eye);
     camera.lookAt(at);
-    if (camera.fov !== fov) {
-      camera.fov = fov;
+    camera.rotateX(view.tilt);
+    if (Math.abs(camera.fov - view.fov) > 0.01) {
+      camera.fov = view.fov;
       camera.updateProjectionMatrix();
     }
     camera.updateMatrixWorld();

@@ -270,6 +270,17 @@ export class Cricket implements Session {
     this.ground = groundOf(court);
     this.screen = new Screen(this.ground);
     stage.hidePlayer();
+    stage.watch('cricket');
+    stage.equip('cricket', () => {
+      const m = this.match;
+      if (!m) return { left: '0/0', line: 'Overs 0.0' };
+      const i = now(m),
+        aim = target(m);
+      return {
+        left: scoreOf(i),
+        line: `Overs ${overs(i.balls)}${aim === undefined ? '' : `   Target ${aim}`}`,
+      };
+    });
     const { half } = this.ground;
 
     // The still stumps of the campus, and the concrete block that stands for
@@ -786,7 +797,7 @@ export class Cricket implements Session {
     if (this.done) return;
     this.people(d);
     for (const w of this.wickets) w.update(d);
-    this.stage.update(d);
+    this.stage.update(d, this.shown.position);
     if (!this.geared) for (const o of this.gear) o.visible = false;
     this.draw(d);
     this.film(dt);
@@ -1120,6 +1131,8 @@ export class Cricket implements Session {
     this.wait = real.out ? 2.6 : real.boundary ? 2.5 : 1.5;
     this.skipAt = this.wait - 0.6;
     this.calls = '';
+    if (good !== undefined) stage.crowd?.react(good ? 0 : 1, true);
+    else if (real.runs) stage.crowd?.react(batting ? 0 : 1);
     const { umpire } = this;
     if (real.out) {
       umpire.play(SIGNAL_OUT);

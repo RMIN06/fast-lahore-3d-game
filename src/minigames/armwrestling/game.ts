@@ -7,7 +7,9 @@ import { DEFAULT_AVATAR } from '../../systems/save';
 import { Pointing } from '../free/pointing';
 import type { Shot } from '../free/pointing';
 import { drawKey, hideBody, Tag } from '../free/tag';
-import { Players } from '../sports/players';
+import { places } from '../sports/stands';
+import { Watchers } from '../sports/watchers';
+import { Players, playersHere } from '../sports/players';
 import type {
   BoardHud,
   MiniGameContext,
@@ -34,9 +36,9 @@ const SHIRTS = { easy: '#4d7fa8', medium: '#7a5b3a', strong: '#3c4a3f' };
 
 const VIEW = {
   // Over the right shoulder: the heads are to the left of the line to the hands.
-  at: new THREE.Vector3(0.46, 1.74, 0.9),
-  look: new THREE.Vector3(0.02, 0.99, -0.12),
-  fov: 48,
+  at: new THREE.Vector3(0.5, 1.7, 1.12),
+  look: new THREE.Vector3(0, 1.1, -0.14),
+  fov: 52,
 };
 const RING = 0.17,
   WIDE = 0.42;
@@ -50,6 +52,10 @@ const WHITE = new THREE.Color('#ffffff'),
   GREEN = new THREE.Color('#7dff9b'),
   AMBER = new THREE.Color('#ffb347'),
   RED = new THREE.Color('#ff5a4a');
+
+/** Longest wait for a body that is still being downloaded (s). */
+const PATIENCE = 20;
+const HANDS = 'Hands together. Elbows stay on the pads.';
 
 type Phase = 'ready' | 'play' | 'down' | 'ask' | 'done';
 
@@ -73,6 +79,7 @@ export class ArmSession implements Session {
   private readonly pointing: Pointing;
   private readonly undoBody: () => void;
   private readonly undoCrowd: () => void;
+  private readonly crowd: Watchers;
   private readonly ringShape = new THREE.RingGeometry(0.93, 1, 72);
   private readonly target: THREE.Mesh<
     THREE.RingGeometry,
@@ -89,6 +96,7 @@ export class ArmSession implements Session {
     fov: VIEW.fov,
   };
   private readonly hands = new THREE.Vector3();
+  private readonly seen = new THREE.Vector3();
   private readonly eyes = new THREE.Vector3();
   private readonly back = new THREE.Quaternion();
   private readonly held = { mouse: false, key: false };
@@ -123,6 +131,17 @@ export class ArmSession implements Session {
 
     const avatar = useAppStore.getState().profile?.avatar ?? DEFAULT_AVATAR;
     this.body = avatar.body;
+    this.crowd = new Watchers(
+      ctx.scene,
+      places('armwrestling', {
+        ...venue,
+        center: [at[0], at[2]],
+        y: at[1],
+        edge: [],
+      }),
+      'arm-table',
+      { shadows: 6, close: true, body: avatar.body },
+    );
     this.you = new Wrestler(
       this.players,
       { id: 'you', body: avatar.body, shirt: '#8c2f2f', avatar },
@@ -203,7 +222,7 @@ export class ArmSession implements Session {
     this.round = new Round(OPPONENTS[this.opponent], this.ctx.random);
     this.phase = 'ready';
     this.t = 0;
-    this.message = 'Hands together. Elbows stay on the pads.';
+    this.message = HANDS;
   }
   /** Another match, perhaps against somebody else. */
   private challenge(id: OpponentId) {
@@ -264,7 +283,14 @@ export class ArmSession implements Session {
     const chosen = ([1, 2, 3] as const).find((n) =>
       input.consume(`choice${n}`),
     );
-    if (this.phase === 'ready' && this.t > 1.6) {
+    // On a slow line the other one still has to arrive: no push before that.
+    const alone = this.phase === 'ready' && this.t < PATIENCE && !playersHere();
+    if (alone) this.message = `${this.name} is coming…`;
+    else if (this.message.endsWith('is coming…')) {
+      this.message = HANDS;
+      this.t = 0;
+    }
+    if (this.phase === 'ready' && !alone && this.t > 1.6) {
       this.phase = 'play';
       this.message = 'Go!';
       this.sound('go-start', 0.7);
@@ -293,6 +319,7 @@ export class ArmSession implements Session {
     if (!round.winner) return;
     const won = round.winner > 0;
     this.wins[won ? 0 : 1] += 1;
+    this.crowd.react(won ? 0 : 1, true);
     this.phase = 'down';
     this.t = 0;
     this.message = won ? 'Down! Your round.' : `Down. ${this.name}’s round.`;
@@ -340,6 +367,10 @@ export class ArmSession implements Session {
       turn,
       busy,
       round.attacked || phase === 'ask' ? this.eyes : hands,
+    );
+    this.crowd.update(
+      dt,
+      this.seen.copy(hands).applyMatrix4(this.root.matrixWorld),
     );
     this.rings();
   }
@@ -469,6 +500,7 @@ export class ArmSession implements Session {
 
   dispose() {
     this.pointing.dispose();
+    this.crowd.dispose();
     this.undoCrowd();
     this.undoBody();
     this.players.dispose();

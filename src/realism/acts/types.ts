@@ -6,7 +6,7 @@ import type { MeetSpec } from '../people-meet';
 // while standing or sitting still: a handshake, a sip of tea, taking notes.
 
 /** Each pack is one file, public/world/people/acts-<pack>.glb, and belongs to one branch. */
-export const PACKS = ['photo', 'social', 'cafe', 'study'] as const;
+export const PACKS = ['photo', 'social', 'cafe', 'study', 'crowd'] as const;
 export type Pack = (typeof PACKS)[number];
 /** '<pack>.<name>', for example 'social.handshake'. */
 export type ActName<P extends string = string> = `${P}.${string}`;

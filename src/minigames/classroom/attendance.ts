@@ -214,7 +214,10 @@ export class AttendanceRush implements Session {
   private people() {
     if (this.stage) return;
     const stage = (this.stage = new ClassStage(this.ctx, this.room, true));
-    stage.fill(fillSeats(stage.room, undefined, 15, this.room.id));
+    const seats = fillSeats(stage.room, undefined, 22, this.room.id);
+    stage.work = 'write';
+    stage.fill(seats);
+    stage.bring(seats);
     const teacher = (this.teacher = new TeacherActor(
       stage,
       this.who,
@@ -257,6 +260,7 @@ export class AttendanceRush implements Session {
       if (this.phase === 'in') {
         // Everybody turns to the one who comes in.
         teacher.stay(teacher.x, teacher.z, px, pz);
+        stage.glance(0.85, px, 1.5, pz, 0.4);
         stage.attention.set(px, 1.5, pz);
       } else stage.attention.set(teacher.x, 1.5, teacher.z);
       teacher.update(dt, px, pz);

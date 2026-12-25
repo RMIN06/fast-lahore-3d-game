@@ -3,6 +3,7 @@ import { parseMotions, sameSkeleton } from '../people-clips';
 import type { Clip, ClipSet } from '../people-clips';
 import { patiently } from '../patiently';
 import { CAFE_ACTS } from './cafe';
+import { CROWD_ACTS } from './crowd';
 import { PHOTO_ACTS } from './photo';
 import { SOCIAL_ACTS } from './social';
 import { STUDY_ACTS } from './study';
@@ -41,7 +42,13 @@ export function registerActs(record: ActRecord): void {
   for (const [name, spec] of Object.entries(record))
     specs.set(name as ActName, spec);
 }
-for (const record of [PHOTO_ACTS, SOCIAL_ACTS, CAFE_ACTS, STUDY_ACTS])
+for (const record of [
+  PHOTO_ACTS,
+  SOCIAL_ACTS,
+  CAFE_ACTS,
+  STUDY_ACTS,
+  CROWD_ACTS,
+])
   registerActs(record);
 
 export const actNames = (): ActName[] => [...specs.keys()];

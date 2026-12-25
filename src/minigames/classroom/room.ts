@@ -45,6 +45,8 @@ export interface Classroom {
   ceiling: number;
   /** Chairs with a writing arm instead of desks. */
   tablet: boolean;
+  /** The computers of a lab: wide places or the narrow ones of the full labs. */
+  pc: 'bench' | 'desk' | undefined;
   seats: Seat[];
   rows: number[];
   /** Part of the whiteboard that the projector screen leaves free. */
@@ -114,7 +116,7 @@ export function classroomOf(
   const mine = items.filter((i) => i.spaceId === spaceId);
   const whiteboard = mine.find((i) => i.model === 'whiteboard');
   const chairs = fixtures.filter(
-    (f) => f.kind === 'seat' && f.spaceId === spaceId,
+    (f) => (f.kind === 'seat' || f.kind === 'pc') && f.spaceId === spaceId,
   );
   if (!spaceId || !whiteboard || !chairs.length) return undefined;
   // The board looks at the class, so the class looks the other way.
@@ -214,6 +216,11 @@ export function classroomOf(
     depth,
     ceiling: top,
     tablet,
+    pc: mine.some((i) => i.model === 'lab_bench')
+      ? 'bench'
+      : mine.some((i) => i.model === 'lab_desk')
+        ? 'desk'
+        : undefined,
     seats,
     rows,
     board: { x0, x1, y0: 0.96, y1: 2.05, z: wb.z + 0.03 },
@@ -229,7 +236,12 @@ export function classroomOf(
     fans: mine
       .filter((i) => i.model === 'fan_ceiling')
       .map((i) => ({ ...local(i.position), y: top - 0.42 })),
-    aisles: aislesOf(seats, width, tablet ? 1.25 : 1.2),
+    aisles: aislesOf(
+      seats,
+      width,
+      // Two computers side by side are 1.2 m apart, and there is no way between.
+      tablet ? 1.25 : mine.some((i) => i.model === 'lab_bench') ? 1.55 : 1.2,
+    ),
     boxes,
   };
 }

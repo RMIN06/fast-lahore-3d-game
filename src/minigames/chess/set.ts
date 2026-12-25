@@ -38,10 +38,14 @@ export interface Piece extends Movable {
   slot?: number;
 }
 
+/** How long a captured piece is on its way beside the board (s). */
+export const CAPTURE_TIME = 0.62;
 const TOP = MAT.thick + BOARD.thick;
 const TYPES = [PAWN, KNIGHT, 3, 4, QUEEN, KING];
 /** Most pieces of one kind that can be on the table (promotions included). */
 const ROOM = 20;
+
+const seconds = (far: number) => 0.42 + far * 0.9;
 
 /** Where a piece stands on a square. */
 export const standing = (square: number) => {
@@ -159,6 +163,11 @@ export class ChessSet {
     );
   }
 
+  /** How long a move between two squares takes (s). */
+  secondsTo(a: number, z: number) {
+    return seconds(standing(a).distanceTo(standing(z)));
+  }
+
   /** Lifts a piece and sets it down on a square. */
   move(
     p: Piece,
@@ -180,7 +189,7 @@ export class ChessSet {
       lift: options.quick
         ? 0
         : 0.03 + Math.min(0.045, far * 0.2) + (p.type === KNIGHT ? 0.03 : 0),
-      time: options.quick ? 0.13 : 0.42 + far * 0.9,
+      time: options.quick ? 0.13 : seconds(far),
       delay: options.delay ?? 0,
       ...(options.begin ? { begin: options.begin } : {}),
       ...(options.end ? { end: options.end } : {}),
@@ -193,7 +202,7 @@ export class ChessSet {
     this.hands.carry(p, {
       to: this.beside(p),
       lift: 0.09,
-      time: 0.62,
+      time: CAPTURE_TIME,
       turn: p.turn + (this.random() - 0.5) * 1.6,
       ...options,
     });

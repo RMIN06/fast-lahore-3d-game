@@ -16,5 +16,7 @@ export const labdebug: MiniGameDef = {
       4,
       45,
       'bugs fixed',
+      () => import('../classroom/lab-class').then((m) => m.startLabClass),
+      true,
     ),
 };

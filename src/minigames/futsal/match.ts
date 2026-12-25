@@ -31,7 +31,7 @@ import {
   THROW,
 } from '../sports/motion';
 import { Stage, clamp, ease } from '../sports/stage';
-import { KEEPER_COLORS, TEAM_COLORS } from './colors';
+import { KEEPER_COLORS, kitOf, TEAM_COLORS } from './colors';
 import { crossed, ruling } from './lines';
 import type { Out } from './lines';
 import { Marks } from './marks';
@@ -282,6 +282,15 @@ export class FutsalMatch implements Session {
       true,
     ));
     this.pitch = new Pitch(stage);
+    stage.watch('futsal');
+    stage.equip('futsal', () => {
+      const { score, clock, half } = this.match;
+      return {
+        left: String(score[0]),
+        right: String(score[1]),
+        line: `${half === 3 ? 'Extra time' : half === 2 ? '2nd half' : '1st half'}  ${clockText(clock)}`,
+      };
+    });
     this.half = this.pitch.half;
     this.field = {
       half: this.half,
@@ -323,6 +332,7 @@ export class FutsalMatch implements Session {
           keeper ? KEEPER_COLORS[team] : TEAM_COLORS[team],
           keeper ? KEEPER_READY : FUTSAL_READY,
           you ? 'you' : 'other',
+          kitOf(team, keeper, you ? 10 : i + 1),
         );
         this.men.push({
           n: this.men.length,
@@ -1899,6 +1909,7 @@ export class FutsalMatch implements Session {
     });
     for (const m of this.men) m.kicking = false;
     this.feel(team);
+    stage.crowd?.react(team, true);
   }
   /** One side is happy, the other is not. */
   private feel(team: Team) {
@@ -2166,7 +2177,7 @@ export class FutsalMatch implements Session {
     const { stage, men, ball, match } = this;
     if (match.phase === 'over' || still)
       for (const m of men) if (this.ai(m)) m.who.push(dt, 0, 0, 5);
-    stage.update(dt);
+    stage.update(dt, this.ball);
     if (match.phase === 'play')
       for (const m of men) if (m.keeper) this.hands(m);
     const held = this.holder ?? (this.carried ? this.taker : undefined);

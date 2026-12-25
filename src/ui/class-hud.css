@@ -17,8 +17,12 @@
 .playing-rush :is(.hud-task, .controls-hint, .interact-prompt) {
   display: none;
 }
+/* The book hunt still needs the hint of the shelf in front. */
+.playing-hunt .hud-task {
+  display: none;
+}
 /* Below the sign with the name of the place. */
-.playing-rush .class-hud__talk.is-top {
+:is(.playing-rush, .playing-hunt) .class-hud__talk.is-top {
   top: 124px;
 }
 .class-hud {
@@ -388,6 +392,32 @@
   margin: 10px 0 0;
   color: var(--marble);
   font-size: 15px;
+}
+
+/* The question also stands on the board: one flat strip is enough. */
+.class-question.is-slim {
+  bottom: 14px;
+  width: min(900px, 94vw);
+  padding: 13px 14px 11px;
+  background: #0c1130d9;
+}
+.class-question.is-slim pre {
+  margin-bottom: 9px;
+  font-size: 17px;
+}
+.class-question.is-slim ol {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+.class-question.is-slim button {
+  min-height: 36px;
+  padding: 5px 10px;
+  font-size: 15px;
+}
+
+/* The cheer stays off the board and the screen. */
+.class-hud:has(.is-slim) .class-hud__toast {
+  top: auto;
+  bottom: 150px;
 }
 
 /* --- cards ---- */

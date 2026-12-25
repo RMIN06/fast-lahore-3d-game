@@ -30,7 +30,7 @@ import {
   SHOOT,
 } from '../sports/motion';
 import { Stage, clamp } from '../sports/stage';
-import { KEEPER_COLORS, TEAM_COLORS } from './match';
+import { KEEPER_COLORS, kitOf, TEAM_COLORS } from './colors';
 import { Pitch } from './pitch';
 import {
   KICK_AFTER,
@@ -125,6 +125,12 @@ export class Penalties implements Session {
   constructor(private readonly ctx: MiniGameContext) {
     const stage = (this.stage = new Stage(ctx, futsalCourt(ctx.venue), 4));
     this.pitch = new Pitch(stage);
+    stage.watch('futsal');
+    stage.equip('futsal', () => ({
+      left: String(goalsOf(this.shootout, 0)),
+      right: String(goalsOf(this.shootout, 1)),
+      line: 'Penalties',
+    }));
     this.half = this.pitch.half;
     this.spot = this.half - 6;
     stage.hidePlayer();
@@ -155,9 +161,27 @@ export class Penalties implements Session {
           strength: clamp(speed / 8, 0.1, 0.8),
         });
     };
-    this.you = stage.athlete('futsal-you', TEAM_COLORS[0], FUTSAL_READY, 'you');
-    this.keeper = stage.athlete('pen-keeper', KEEPER_COLORS[1], KEEPER_READY);
-    this.shooter = stage.athlete('pen-shooter', TEAM_COLORS[1], FUTSAL_READY);
+    this.you = stage.athlete(
+      'futsal-you',
+      TEAM_COLORS[0],
+      FUTSAL_READY,
+      'you',
+      kitOf(0, false, 10),
+    );
+    this.keeper = stage.athlete(
+      'pen-keeper',
+      KEEPER_COLORS[1],
+      KEEPER_READY,
+      'other',
+      kitOf(1, true, 1),
+    );
+    this.shooter = stage.athlete(
+      'pen-shooter',
+      TEAM_COLORS[1],
+      FUTSAL_READY,
+      'other',
+      kitOf(1, false, 9),
+    );
     this.yourKick();
     aimWithMouse(ctx);
   }
@@ -439,7 +463,7 @@ export class Penalties implements Session {
       if (since > AFTER) this.record(yours ? 0 : 1);
     }
     if (this.done) return;
-    stage.update(dt);
+    stage.update(dt, this.ball);
     this.draw(dt);
   }
   private told = false;
@@ -484,6 +508,7 @@ export class Penalties implements Session {
     if (!kicker.busy) kicker.play(scored ? CHEER : DISMAY, 0, 1);
     if (!keeper.busy) keeper.play(scored ? DISMAY : CHEER, 0, 1);
     const yours = this.phase === 'flight' ? scored : !scored;
+    this.stage.crowd?.react(yours ? 0 : 1, true);
     if (yours) this.stage.sound('applause', this.ball, { strength: 0.6 });
   }
 

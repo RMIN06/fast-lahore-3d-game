@@ -1225,6 +1225,8 @@ export class CloseBike {
   private sparkT = 9;
   private turn = 0;
   private shake = 0;
+  /** Seconds since the engine runs. */
+  private ran = 0;
   private chainKey = '';
   private readonly o = new THREE.Object3D();
   private readonly a = new THREE.Vector3();
@@ -1800,7 +1802,7 @@ export class CloseBike {
         rot(0, 0.2, Math.PI / 2),
         10,
       ),
-      // Wire brush and rag.
+      // Wire brush.
       soft(
         [0.13, 0.013, 0.02],
         0.005,
@@ -1827,15 +1829,6 @@ export class CloseBike {
           0.9,
         );
       }),
-      soft(
-        [0.1, 0.02, 0.075],
-        0.009,
-        [0.2, 0.014, -0.71],
-        0xcfcabb,
-        0.98,
-        0,
-        rot(0.1, 0.5),
-      ),
     ]);
     const bottle = own(
       new THREE.MeshStandardMaterial({
@@ -1939,10 +1932,16 @@ export class CloseBike {
     const t = this.kickT;
     const down = t < 0.16 ? t / 0.16 : Math.max(0, 1 - (t - 0.3) / 0.35);
     this.lever.rotation.z = 1.45 * Math.min(1, down);
-    this.shake = bike.running ? 0.0011 : t < 0.35 ? 0.003 : 0;
+    // It catches with a jerk and then runs on, never quite still.
+    this.ran = bike.running ? this.ran + dt : 0;
+    this.shake = bike.running
+      ? 0.0018 + 0.006 * Math.exp(-this.ran * 2.2)
+      : t < 0.35
+        ? 0.004
+        : 0;
     const w = performance.now() / 1000;
     this.root.position.y = still ? 0 : this.shake * Math.sin(w * 95);
-    this.root.rotation.x = still ? 0 : this.shake * 0.7 * Math.sin(w * 61);
+    this.root.rotation.x = still ? 0 : this.shake * 1.1 * Math.sin(w * 61);
 
     this.keyM.rotation.set(0, bike.key ? 1.35 : 0, 0.42);
     this.tapM.rotation.z +=

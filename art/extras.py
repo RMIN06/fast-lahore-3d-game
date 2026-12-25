@@ -464,8 +464,10 @@ def arm_table():
     white, line = rgb["white"], 0.022
     for s, c in ((-1, "red"), (1, "navy")):          # one square for every elbow
         x = s * (tw / 2 - p / 2 - 0.05)
-        w.flat(P, x - p / 2, x + p / 2, -p / 2, p / 2, z, 1, white)
-        w.flat(P, x - p / 2 + line, x + p / 2 - line, -p / 2 + line, p / 2 - line, z + 0.002, 1, rgb[c])
+        for t in (-1, 1):                         # a white frame, never a square under the colour: they would flicker
+            w.flat(P, x - p / 2, x + p / 2, *sorted((t * p / 2, t * (p / 2 - line))), z, 1, white)
+            w.flat(P, *sorted((x + t * p / 2, x + t * (p / 2 - line))), -p / 2 + line, p / 2 - line, z, 1, white)
+        w.flat(P, x - p / 2 + line, x + p / 2 - line, -p / 2 + line, p / 2 - line, z, 1, rgb[c])
     w.flat(P, -line / 2, line / 2, -0.42, 0.42, z, 1, white)   # middle line between two touch lines
     for s in (-1, 1):
         w.flat(P, -0.2, 0.2, s * 0.42 - line / 2, s * 0.42 + line / 2, z, 1, white)

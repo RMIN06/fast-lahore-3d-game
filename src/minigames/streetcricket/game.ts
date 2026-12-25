@@ -207,6 +207,8 @@ export class StreetSession implements Session {
     const court = courtOf(ctx.venue);
     const stage = (this.stage = new Stage(ctx, court, 6));
     stage.hidePlayer();
+    stage.watch('streetcricket');
+    stage.equip('streetcricket');
     this.half = court.length / 2;
     this.wide = court.width / 2;
     this.stumps = this.half - BEHIND;
@@ -609,6 +611,8 @@ export class StreetSession implements Session {
     this.last = c;
     count(this.score, c);
     this.total += c.runs;
+    if (c.out) stage.crowd?.react(1, true);
+    else if (c.runs) stage.crowd?.react(0, c.runs >= 3);
     // The call stands where it happened.
     this.sign.sprite.visible = true;
     this.sign.sprite.position.set(
@@ -808,7 +812,7 @@ export class StreetSession implements Session {
     }
     this.people(dt);
     this.crate.update(dt);
-    stage.update(dt);
+    stage.update(dt, this.ball);
     if (this.holder) carry(this.holder.who, this.holder.both, this.ball, p);
     this.draw(dt);
     this.film(dt);

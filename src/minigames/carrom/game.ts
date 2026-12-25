@@ -1,10 +1,17 @@
 import * as THREE from 'three';
 import { impactStrength, playSound } from '../../systems/audio-events';
 import type { SoundId } from '../../systems/audio-events';
+import { Friends } from '../board/friends';
+import type { Spot as Stool } from '../board/friends';
 import { TableLight } from '../board/light';
 import { Hands } from '../board/motion';
+import { Puffs, Steam } from '../board/puffs';
+import { keepClear, Rival } from '../board/rival';
+import type { RivalLook } from '../board/rival';
 import { hitLevel, Seat } from '../board/seat';
 import { bringTable, release, tableFor } from '../board/table';
+import { powderTin, teaGlass, thingsMesh, tray } from '../board/things';
+import { Players } from '../sports/players';
 import type {
   BoardHud,
   MiniGameContext,
@@ -47,11 +54,41 @@ type Phase =
   'aim' | 'charge' | 'slide' | 'collect' | 'think' | 'show' | 'over' | 'done';
 
 /** Invented opponents. */
-const RIVAL: Record<Level, string> = {
-  easy: 'Hamza',
-  medium: 'Areeba',
-  hard: 'Ustad Rafiq',
+const RIVAL: Record<Level, RivalLook> = {
+  easy: { id: 'Hamza', body: 'male', shirt: '#b5563c', person: 'student_m1' },
+  medium: {
+    id: 'Areeba',
+    body: 'female',
+    shirt: '#7a4f8c',
+    person: 'student_f1',
+  },
+  hard: {
+    id: 'Ustad Rafiq',
+    body: 'male',
+    shirt: '#6d5c46',
+    person: 'teacher',
+  },
 };
+/** Two who play at one computer see each other across the board. */
+const PAIR: readonly RivalLook[] = [
+  { id: 'Player 2', body: 'male', shirt: '#2f6f9a', person: 'student_m4' },
+  { id: 'Player 1', body: 'male', shirt: '#9a7a2f', person: 'student_m2' },
+];
+/** Where friends may sit and watch, best places first (table frame). */
+const STOOLS: readonly Stool[] = [
+  [-0.95, -0.6],
+  [0.66, -1.2],
+  [0.98, -0.66],
+  [-0.62, -1.26],
+  [-1.08, 0.1],
+];
+/** A stool with tea stands here if the room has space. */
+const TEA: Stool = [0.69, 0.04];
+/** The tin stands on the rail where no coins are laid down. */
+const TIN = { x: 0.3955, z: -0.24 };
+/** The finger is behind the striker, and goes this far when it flicks (m). */
+const BEHIND = 0.034,
+  FLICK = 0.05;
 const INK = { white: '#e8d3a4', black: '#26221f' };
 const LIMIT = 1.5;
 const AIMING = new Set([
@@ -96,6 +133,19 @@ export class CarromSession implements Session {
   private readonly loud = { coin: 0, cushion: 0 };
   private readonly where = new THREE.Vector3();
   private strokes = 0;
+  /** Who sits across; with two players the first one is on the near side. */
+  readonly rivals: Rival[];
+  readonly friends: Friends;
+  private readonly players = new Players();
+  private readonly undoCrowd: () => void;
+  private readonly things: THREE.Mesh;
+  private readonly tea?: THREE.Mesh;
+  private readonly steam?: Steam;
+  private readonly puffs = new Puffs(28, '#efece4', 0.9);
+  private readonly casters: THREE.Mesh[];
+  private readonly focus = new THREE.Vector3();
+  /** Seconds since the other one flicked. */
+  private flicked = 9;
 
   constructor(
     private readonly ctx: MiniGameContext,
@@ -113,7 +163,7 @@ export class CarromSession implements Session {
       { venue: ctx.venue, tables: table ? [table] : [] },
       2,
     );
-    this.names = level ? ['You', RIVAL[level]] : ['Player 1', 'Player 2'];
+    this.names = level ? ['You', RIVAL[level].id] : ['Player 1', 'Player 2'];
     this.chair = new Seat(
       ctx,
       spot,
@@ -124,7 +174,7 @@ export class CarromSession implements Session {
         key: (code) => this.key(code),
       },
       new THREE.Vector3(0.15, 0, 0.015),
-      1.22,
+      { far: 1.12, pitch: 0.8, tilt: 0.17, fov: 59 },
     );
     this.light = new TableLight(ctx.renderer, {
       x: 0,
@@ -136,6 +186,57 @@ export class CarromSession implements Session {
     this.set = new CarromSet(this.light);
     if (spot.bring) this.table = bringTable();
     this.chair.root.add(this.set.group, ...(this.table ? [this.table] : []));
+    const [x, y, z] = spot.top;
+    this.undoCrowd = keepClear(x, y, z);
+    this.rivals = (level ? [RIVAL[level]] : PAIR).map(
+      (look, i) =>
+        new Rival(
+          this.players,
+          look,
+          this.chair.root,
+          {
+            left: [0.17, RAIL + 0.022, -0.415],
+            right: [-0.15, RAIL + 0.02, -0.415],
+          },
+          i ? 1 : -1,
+        ),
+    );
+    this.friends = new Friends(
+      ctx,
+      this.chair.root,
+      STOOLS,
+      3,
+      level ? RIVAL[level] : PAIR[0]!,
+      TEA,
+    );
+    this.things = thingsMesh(this.light, [
+      powderTin().translate(TIN.x, RAIL, TIN.z),
+    ]);
+    this.chair.root.add(this.things, this.puffs.points);
+    if (this.friends.beside) {
+      const [tx, ty, tz] = this.friends.beside,
+        glasses = [
+          [-0.05, -0.045],
+          [0.056, -0.03],
+          [-0.004, 0.058],
+        ] as const;
+      this.tea = thingsMesh(undefined, [
+        tray().translate(tx, ty, tz),
+        ...glasses.map(([gx, gz], i) =>
+          teaGlass(0.84 - i * 0.13).translate(tx + gx, ty + 0.0014, tz + gz),
+        ),
+      ]);
+      this.tea.castShadow = this.tea.receiveShadow = true;
+      this.steam = new Steam(
+        glasses.map(([gx, gz]) => [tx + gx, ty + 0.07, tz + gz, 0.028]),
+      );
+      this.chair.root.add(this.tea, this.steam.puffs.points);
+    }
+    this.casters = [
+      ...this.set.casters,
+      this.things,
+      ...this.rivals.flatMap((r) => r.shadows),
+    ];
     if (typeof window !== 'undefined') {
       ctx.listen(window, 'keydown', (e) => {
         if (AIMING.has(e.code) || e.code.startsWith('Shift'))
@@ -173,6 +274,7 @@ export class CarromSession implements Session {
     this.discs = setUp((this.ctx.random() * Math.PI) / 3);
     this.slide = new Slide(this.discs);
     this.hands.clear();
+    this.set.powder.dust(this.ctx.random);
     this.boards += 1;
     for (const d of this.discs) {
       const p = this.set.pieces.get(d.id)!;
@@ -246,6 +348,30 @@ export class CarromSession implements Session {
     this.message = '';
     for (const p of this.set.pieces.values()) p.wantGlow = 0;
     this.sound('carrom-flick', d.x, d.z, 0.35 + 0.65 * s.power);
+    this.flicked = 0;
+    this.cloud(d.x, d.z, d.vx, d.vz, 0.35 + 0.65 * s.power);
+  }
+
+  /** Powder flies up behind the striker and where discs hit hard. */
+  private cloud(x: number, z: number, vx: number, vz: number, hard: number) {
+    const fast = Math.hypot(vx, vz) || 1,
+      n = Math.round(3 + 5 * hard);
+    for (let i = 0; i < n; i += 1) {
+      const side = Math.sin(i * 2.4 + x * 50),
+        on = (i / n) * 0.05;
+      this.puffs.emit({
+        x: x + (vx / fast) * on + (vz / fast) * side * 0.014,
+        y: TOP + 0.004,
+        z: z + (vz / fast) * on - (vx / fast) * side * 0.014,
+        vx: (vx / fast) * 0.1 * hard + (vz / fast) * side * 0.09,
+        vy: 0.05 + 0.05 * hard,
+        vz: (vz / fast) * 0.1 * hard - (vx / fast) * side * 0.09,
+        life: 0.55 + 0.4 * hard,
+        from: 0.018,
+        to: 0.05 + 0.05 * hard,
+        thick: 0.3 + 0.45 * hard,
+      });
+    }
   }
 
   private readonly heard = (h: Hit) => {
@@ -287,6 +413,7 @@ export class CarromSession implements Session {
     });
     this.phase = 'collect';
     this.collect(outcome);
+    this.feel(me, outcome);
     if (board.over) {
       this.score = addPoints(this.score, board);
       if (board.over.winner === 0 || !this.level)
@@ -296,6 +423,26 @@ export class CarromSession implements Session {
     }
     if (outcome.queen === 'covered') playSound('your-turn', { strength: 0.6 });
     this.message = this.tell(me, outcome, queenWas === 'open');
+  }
+
+  /** What the others think of this stroke. */
+  private feel(me: Side, o: Outcome) {
+    const { watchers } = this.friends,
+      [across] = this.rivals,
+      mine = me === 0;
+    if (this.board.over) {
+      const { winner } = this.board.over;
+      watchers.react(winner, true);
+      if (winner === 0) across!.shake();
+      else across!.nod();
+    } else if (o.foul) {
+      watchers.gasp();
+      if (!mine) across!.shake();
+    } else if (o.own || o.queen === 'covered') {
+      watchers.react(me, o.own > 1 || o.queen === 'covered');
+      if (mine) across!.nod();
+      else across!.lookUp(1.2);
+    } else if (mine) across!.lookUp(0.9);
   }
 
   /** Hands take what fell out of the pockets, and put back what is owed. */
@@ -542,7 +689,8 @@ export class CarromSession implements Session {
     this.showAim();
     this.set.update(dt);
     if (moving || this.phase === 'slide') this.light.touch();
-    this.light.update(this.chair.root, this.set.casters);
+    this.people(dt);
+    this.light.update(this.chair.root, this.casters);
     this.chair.update(dt);
   }
 
@@ -556,7 +704,59 @@ export class CarromSession implements Session {
     if (this.planned && this.wait <= 0) {
       this.phase = 'show';
       this.wait = 0.95;
+      // The hand goes behind the striker, flicks and stays a moment.
+      this.flicked = -9;
+      this.rivals[0]!.take(this.finger, 0.55, 0.95 + 0.32);
     }
+  }
+
+  /** Where the other one's finger is: behind the striker, then through. */
+  private readonly finger = (out: THREE.Vector3) => {
+    const s = this.planned ?? this.shot,
+      through =
+        this.flicked < 0
+          ? 0
+          : Math.min(1, this.flicked / 0.05) *
+            (1 - 0.35 * Math.min(1, this.flicked / 0.3)),
+      way = through * FLICK - BEHIND;
+    // The far side plays towards +z.
+    out.set(
+      this.shot.x + Math.sin(s.angle) * way,
+      TOP + 0.013,
+      baseZ(1) + Math.cos(s.angle) * way,
+    );
+  };
+
+  private people(dt: number) {
+    const { chair, rivals } = this,
+      { eye, round } = chair;
+    this.flicked += dt;
+    // The eyes of all follow the fastest disc.
+    let fast = 0.05;
+    this.focus.set(0, TOP, this.phase === 'aim' ? 0.05 : -0.04);
+    if (this.phase === 'slide')
+      for (const d of this.discs) {
+        const v = Math.hypot(d.vx, d.vz);
+        if (d.out || v < fast) continue;
+        fast = v;
+        this.focus.set(d.x, TOP, d.z);
+      }
+    for (let i = 0; i < rivals.length; i += 1) {
+      const r = rivals[i]!;
+      // Nobody looks out of a player's own head.
+      const there = i ? round > 0.32 : round < 0.68;
+      r.athlete.root.visible = there;
+      if (!there) continue;
+      if (this.level) r.thinking = this.phase === 'think';
+      r.update(dt, eye, this.focus);
+      if (r.moving) {
+        r.castShadow(chair.root);
+        this.light.touch();
+      }
+    }
+    this.friends.update(dt, this.focus, this.ctx.camera);
+    this.puffs.update(dt);
+    this.steam?.update(dt);
   }
 
   /** The discs on the table follow the physics. */
@@ -564,9 +764,26 @@ export class CarromSession implements Session {
     for (const d of this.discs) {
       const p = this.set.pieces.get(d.id)!;
       if (d.out) continue;
+      if (p.at.x !== d.x || p.at.z !== d.z)
+        this.set.powder.wipe(
+          p.at.x,
+          p.at.z,
+          d.x,
+          d.z,
+          d.id === STRIKER ? BOARD.striker : BOARD.coin,
+          0.3,
+        );
       p.at.set(d.x, TOP, d.z);
       p.turn = d.turn;
     }
+    if (this.loud.coin > 1.1)
+      this.cloud(
+        this.where.x,
+        this.where.z,
+        0,
+        0.01,
+        Math.min(0.8, this.loud.coin / 5),
+      );
     if (this.loud.coin > 0.04)
       this.sound(
         'carrom-hit',
@@ -748,6 +965,17 @@ export class CarromSession implements Session {
   dispose() {
     this.hands.clear();
     this.held.clear();
+    this.friends.dispose();
+    this.undoCrowd();
+    for (const r of this.rivals) r.dispose();
+    this.players.dispose();
+    for (const m of [this.things, this.tea]) {
+      m?.removeFromParent();
+      m?.geometry.dispose();
+      (m?.material as THREE.Material | undefined)?.dispose();
+    }
+    this.puffs.dispose();
+    this.steam?.dispose();
     this.set.dispose();
     if (this.table) release(this.table);
     this.light.dispose();

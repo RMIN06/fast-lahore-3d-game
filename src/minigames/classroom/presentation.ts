@@ -108,7 +108,15 @@ export class Presentation implements Session {
     this.base = (from + to) / 2;
     const third = (to - from) / 6;
     this.spread = [-third, third];
-    for (const a of angles) this.zones.push(this.zoneOf(a - this.base));
+    // The rest of a full class; the three parts stay where they are.
+    const taken = this.close.map((c) => c.seat);
+    const more = fillSeats(room, undefined, 32, `talk:${room.spaceId}`, taken)
+      .filter((s) => !stage.mates.some((m) => m.seat === s))
+      .slice(0, 12);
+    stage.fill(more);
+    for (const m of stage.mates)
+      this.zones.push(this.zoneOf(this.angle(m.seat) - this.base));
+    stage.bring([...stage.mates.map((m) => m.seat), ...taken]);
 
     this.teacher = new TeacherActor(stage, TEACHERS[0]!, ctx.random);
     this.teacher.board.fill(2);
@@ -375,6 +383,7 @@ export class Presentation implements Session {
   private finish() {
     const stars = starsFor(this.hall.points, TALK_GOALS);
     for (const c of this.close) c.body.play(CLAP);
+    this.stage.react('crowd.sitApplaud', 8 + stars * 8, 5, this.ctx.random);
     this.stage.sound('applause', 0, 1, 5, 0.3 + stars * 0.23);
     this.go('end');
   }

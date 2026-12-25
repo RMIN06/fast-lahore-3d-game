@@ -1,10 +1,24 @@
 import * as THREE from 'three';
 import { playSound } from '../../systems/audio-events';
 import type { SoundId } from '../../systems/audio-events';
+import { Friends } from '../board/friends';
+import type { Spot as Stool } from '../board/friends';
 import { TableLight } from '../board/light';
 import { Hands } from '../board/motion';
+import { Steam } from '../board/puffs';
+import { BETWEEN, keepClear, REACH, Rival } from '../board/rival';
+import type { Spot } from '../board/rival';
 import { Seat } from '../board/seat';
 import { bringTable, makeMat, MAT, release, tableFor } from '../board/table';
+import {
+  ChessClock,
+  notebook,
+  phone,
+  teaCup,
+  teaGlass,
+  thingsMesh,
+} from '../board/things';
+import { Players } from '../sports/players';
 import type {
   BoardHud,
   MiniGameContext,
@@ -16,6 +30,7 @@ import type {
 import { BOARD } from './board';
 import { acceptsDraw } from './engine';
 import type { Level, Question } from './engine';
+import { SIZE } from './pieces';
 import { ComputerPlayer } from './player';
 import {
   BISHOP,
@@ -40,7 +55,7 @@ import {
   WHITE,
 } from './rules';
 import type { Color, Move } from './rules';
-import { ChessSet, standing } from './set';
+import { CAPTURE_TIME, ChessSet, standing } from './set';
 import type { Piece } from './set';
 
 // Chess at a games table against the computer: click, drag or use the keys.
@@ -50,10 +65,34 @@ const LEVEL_NAMES: Record<Level, string> = {
   medium: 'Medium',
   hard: 'Hard',
 };
+/** Invented students; the moves are the computer's. */
+const RIVAL = {
+  easy: { id: 'Omer', body: 'male', shirt: '#4d7fa8', person: 'student_m2' },
+  medium: {
+    id: 'Mahnoor',
+    body: 'female',
+    shirt: '#2f7d5b',
+    person: 'student_f4',
+  },
+  hard: { id: 'Faizan', body: 'male', shirt: '#cfc7b4', person: 'student_m3' },
+} as const;
+/** Where friends may sit and watch, best places first (table frame). */
+const STOOLS: readonly Stool[] = [
+  [-0.88, -0.72],
+  [0.62, -1.22],
+  [0.88, -0.72],
+  [-0.6, -1.25],
+  [-1.04, 0.02],
+];
+/** Beside the board, both dials where the player can read them. */
+const CLOCK = { x: -0.305, z: -0.29, turn: 0.42 };
+const WORTH = [0, 1, 3, 3, 5, 9, 0];
 const PROMOTIONS = [QUEEN, ROOK, BISHOP, KNIGHT];
 const SIDE_NAME = (side: Color) => (side === WHITE ? 'White' : 'Black');
 /** The computer never moves faster than this (s): it should feel like a person. */
 const THINK_AT_LEAST = 0.55;
+/** Finger tips hold a piece this far below its top (m). */
+const HELD = 0.013;
 
 /** What happened on the board in one move, so that it can be taken back. */
 interface Step {
@@ -87,6 +126,17 @@ export class ChessSession implements Session {
   private wantsHint = false;
   private hint?: Move;
   private wait = 0;
+  readonly rival: Rival;
+  readonly friends: Friends;
+  private readonly players = new Players();
+  private readonly undoCrowd: () => void;
+  private readonly things: THREE.Mesh;
+  private readonly clock: ChessClock;
+  private readonly steam: Steam;
+  private readonly casters: THREE.Mesh[];
+  private readonly focus = new THREE.Vector3();
+  /** The move the hand is on its way to make, and in how many seconds. */
+  private coming?: { move: Move; in: number; byHand: boolean };
   private steps: Step[] = [];
   private pendingPromotion?: [from: number, to: number, quick: boolean];
   private drag?: {
@@ -128,6 +178,32 @@ export class ChessSession implements Session {
       ...(this.table ? [this.table] : []),
     );
     this.set.setUp(this.game.position, WHITE);
+    // Somebody sits across, friends look on, and the table is lived at.
+    const [x, y, z] = spot.top;
+    this.undoCrowd = keepClear(x, y, z);
+    this.rival = new Rival(this.players, RIVAL[level], this.seat.root, {
+      left: [0.16, 0.036, -0.292],
+      right: [-0.12, 0.034, -0.292],
+    });
+    this.friends = new Friends(ctx, this.seat.root, STOOLS, 3, RIVAL[level]);
+    const put = (g: THREE.BufferGeometry, px: number, pz: number, turn = 0) =>
+      g.rotateY(turn).translate(px, MAT.thick, pz);
+    this.things = thingsMesh(this.light, [
+      put(teaGlass(), 0.322, 0.29),
+      put(teaCup(), 0.302, -0.3, 2.6),
+      put(phone(), 0.316, -0.165, 0.16),
+      put(notebook(), -0.288, 0.312, 0.12),
+      put(ChessClock.body(), CLOCK.x, CLOCK.z, CLOCK.turn),
+    ]);
+    this.clock = new ChessClock(this.light);
+    this.clock.group.position.set(CLOCK.x, MAT.thick, CLOCK.z);
+    this.clock.group.rotation.y = CLOCK.turn;
+    this.steam = new Steam([
+      [0.322, 0.07, 0.29, 0.03],
+      [0.302, 0.052, -0.3, 0.036],
+    ]);
+    this.seat.root.add(this.things, this.clock.group, this.steam.puffs.points);
+    this.casters = [...this.set.casters, this.things, ...this.rival.shadows];
     this.seat.reveal((renderer, first) => this.set.board.draw(renderer, first));
   }
 
@@ -140,12 +216,15 @@ export class ChessSession implements Session {
     this.steps = [];
     this.selected = this.hint = this.pendingPromotion = this.drag = undefined;
     this.computer.cancel();
+    this.letGo();
+    this.clock.used.fill(0);
+    this.rival.lookUp(1.6);
     this.asked = this.wantsHint = false;
     this.wait = 0;
     this.phase = 'play';
     this.cursor = side === WHITE ? squareAt(4, 1) : squareAt(3, 6);
     this.set.setUp(this.game.position, side);
-    this.say = `You play ${SIDE_NAME(side)}. ${this.myTurn ? 'Your move.' : 'The computer moves first.'}`;
+    this.say = `You play ${SIDE_NAME(side)}. ${this.myTurn ? 'Your move.' : `${this.name} moves first.`}`;
     this.marks();
     this.sound('your-turn', squareAt(3, 3), 0.4);
     if (this.game.end) this.finish();
@@ -403,7 +482,10 @@ export class ChessSession implements Session {
       if (acceptsDraw(this.question(this.level))) {
         this.game.agreeDraw();
         this.finish();
-      } else this.tell('The computer plays on: no draw yet.', 3);
+      } else {
+        this.rival.shake();
+        this.tell(`${this.name} plays on: no draw yet.`, 3);
+      }
     }
     if (id === 'resign') {
       this.phase = 'resign';
@@ -425,6 +507,7 @@ export class ChessSession implements Session {
     if (!this.steps.length || (this.steps.length === 1 && this.side === BLACK))
       return;
     this.computer.cancel();
+    this.letGo();
     this.asked = this.wantsHint = false;
     this.wait = 0;
     do this.undoStep();
@@ -446,7 +529,7 @@ export class ChessSession implements Session {
 
   // ------------------------------------------------------------ playing a move
 
-  play(m: Move, quick = false) {
+  play(m: Move, quick = false, byHand = false) {
     const a = from(m),
       z = to(m);
     const mover = this.set.on(a)!;
@@ -458,6 +541,10 @@ export class ChessSession implements Session {
     this.selected = this.hint = undefined;
     const last = this.game.moves.at(-1)!;
     this.say = `${SIDE_NAME(mover.side)}: ${last.san}`;
+    // One hand does it all: it takes the piece away, then moves its own.
+    let wait = 0;
+    if (victim && byHand) wait = CAPTURE_TIME + BETWEEN;
+    else if (victim && !quick) wait = 0.16;
     if (victim) {
       step.captured = { piece: victim, square: victimAt };
       this.set.capture(victim, {
@@ -465,9 +552,11 @@ export class ChessSession implements Session {
       });
     }
     if (!quick) this.sound('piece-lift', a, 0.4);
+    if (mover.side === this.side) this.rival.lookUp(1.1);
+    this.judge(mover, victim);
     this.set.move(mover, z, {
       quick,
-      delay: victim && !quick ? 0.16 : 0,
+      delay: wait,
       end: () => {
         this.sound('piece-place', z, mover.type === KING ? 0.75 : 0.6);
         if (promotion(m)) this.set.become(mover, promotion(m));
@@ -482,7 +571,7 @@ export class ChessSession implements Session {
       const [rookFrom, rookTo] = [rook.square!, squareAt(right ? 5 : 3, rank)];
       step.moved.push([rook, rookFrom, rookTo]);
       this.set.move(rook, rookTo, {
-        delay: 0.34,
+        delay: byHand ? this.set.secondsTo(a, z) + BETWEEN : 0.34,
         end: () => this.sound('piece-place', rookTo, 0.6),
       });
     }
@@ -518,6 +607,11 @@ export class ChessSession implements Session {
         this.sound('piece-topple', at, 0.7, 0.35);
       }
     }
+    this.letGo();
+    if (end.winner === this.side) this.rival.shake();
+    else this.rival.nod();
+    if (end.winner === undefined) this.friends.watchers.applaud();
+    else this.friends.watchers.react(end.winner === this.side ? 0 : 1, true);
     if (end.winner === this.side)
       playSound('applause', { strength: 0.5, delay: 0.7 });
     this.say = this.verdict;
@@ -534,6 +628,96 @@ export class ChessSession implements Session {
       : `You ${won ? 'won' : 'lost'} by ${end.reason}`;
   }
 
+  // ------------------------------------------------------------ the people
+
+  get name() {
+    return RIVAL[this.level].id;
+  }
+
+  /** The friends have an eye for what a move is worth. */
+  private judge(mover: Piece, victim: Piece | undefined) {
+    const won = victim ? WORTH[victim.type]! : 0;
+    if (won < 3) return;
+    const mine = mover.side === this.side;
+    this.friends.watchers.react(mine ? 0 : 1, won >= 5);
+    if (mine && won >= 5) this.rival.shake();
+  }
+
+  /** The other one's hand goes home, and what it was about to do is off. */
+  private letGo() {
+    this.coming = undefined;
+    this.rival.drop();
+  }
+
+  /** The set is turned half round when the player has Black. */
+  private get turned() {
+    return this.side === WHITE ? 1 : -1;
+  }
+  /** Where the finger tips hold a piece, wherever it is carried. */
+  private gripOf(p: Piece): Spot {
+    const { turned } = this,
+      high = SIZE[p.type]!.height / 1000 - HELD;
+    return (out) => out.set(p.at.x * turned, p.at.y + high, p.at.z * turned);
+  }
+  private canHold(p: Piece, square: number) {
+    const { turned } = this,
+      at = standing(square);
+    at.y += SIZE[p.type]!.height / 1000 - HELD;
+    return this.rival.reaches(at.set(at.x * turned, at.y, at.z * turned));
+  }
+
+  /** The hand sets off; the move itself is played when it has arrived. */
+  private reachFor(m: Move) {
+    const { set, rival } = this;
+    const a = from(m),
+      z = to(m),
+      mover = set.on(a)!;
+    const victimAt = isEnPassant(m) ? squareAt(fileOf(z), rankOf(a)) : z,
+      victim = set.on(victimAt);
+    // Too far for this arm: better no hand than one that does not arrive.
+    const byHand =
+      this.canHold(mover, a) &&
+      this.canHold(mover, z) &&
+      (!victim || this.canHold(victim, victimAt));
+    this.coming = { move: m, in: byHand ? REACH : 0, byHand };
+    if (!byHand) return;
+    let t = REACH;
+    if (victim) {
+      rival.take(this.gripOf(victim), t, t + CAPTURE_TIME);
+      t += CAPTURE_TIME + BETWEEN;
+    }
+    rival.take(this.gripOf(mover), t, t + set.secondsTo(a, z));
+    if (!isCastle(m)) return;
+    t += set.secondsTo(a, z) + BETWEEN;
+    const right = fileOf(z) === 6,
+      r0 = squareAt(right ? 7 : 0, rankOf(z)),
+      r1 = squareAt(right ? 5 : 3, rankOf(z));
+    rival.take(this.gripOf(set.on(r0)!), t, t + set.secondsTo(r0, r1));
+  }
+
+  private people(dt: number) {
+    const { seat, rival } = this;
+    const on = this.phase !== 'side' && !this.game.end;
+    // The left dial is the player's.
+    this.clock.update(
+      dt,
+      on ? (this.game.turn === this.side ? 0 : 1) : undefined,
+    );
+    rival.thinking = on && this.game.moves.length > 1;
+    rival.update(dt, seat.eye);
+    this.focus.set(0, 0.03, -0.02);
+    this.friends.update(
+      dt,
+      rival.moving ? rival.tips : this.focus,
+      this.ctx.camera,
+    );
+    if (rival.moving) {
+      rival.castShadow(seat.root);
+      this.light.touch();
+    }
+    this.steam.update(dt);
+  }
+
   // ------------------------------------------------------------ every frame
 
   update(dt: number) {
@@ -542,7 +726,8 @@ export class ChessSession implements Session {
     this.think(dt);
     const moving = this.hands.update(dt);
     if (this.set.update(dt, moving)) this.light.touch();
-    this.light.update(this.seat.root, this.set.casters);
+    this.people(dt);
+    this.light.update(this.seat.root, this.casters);
     this.seat.update(dt);
   }
 
@@ -562,6 +747,14 @@ export class ChessSession implements Session {
     }
     if (this.phase !== 'play' || this.game.end || this.game.turn === this.side)
       return;
+    if (this.coming) {
+      this.coming.in -= dt;
+      if (this.coming.in > 0) return;
+      const { move, byHand } = this.coming;
+      this.coming = undefined;
+      this.play(move, false, byHand);
+      return;
+    }
     if (!this.asked) {
       if (this.hands.busy) return;
       this.asked = true;
@@ -572,7 +765,7 @@ export class ChessSession implements Session {
     const reply = this.computer.poll();
     if (!reply) return;
     const m = this.game.legal.find((x) => coordinates(x) === reply.move);
-    if (m !== undefined) this.play(m);
+    if (m !== undefined) this.reachFor(m);
     else this.asked = false;
   }
 
@@ -720,7 +913,7 @@ export class ChessSession implements Session {
               ? 'Check! Your move'
               : 'Check!'
             : thinking
-              ? 'Computer’s move'
+              ? `${this.name}’s move`
               : 'Your move';
     const number = Math.floor(this.game.moves.length / 2) + 1;
     const status = !this.seat.root.visible
@@ -728,7 +921,7 @@ export class ChessSession implements Session {
       : this.noticeFor > 0
         ? this.notice
         : this.phase === 'side'
-          ? `Computer: ${LEVEL_NAMES[this.level]}`
+          ? `Against ${this.name}: ${LEVEL_NAMES[this.level]}`
           : this.game.end
             ? `After ${number === 1 ? 'one move' : `${Math.ceil(this.game.moves.length / 2)} moves`}.`
             : `Move ${number}`;
@@ -750,7 +943,7 @@ export class ChessSession implements Session {
       );
     const playing = this.phase === 'play' || this.phase === 'promote';
     const player = (side: Color) => ({
-      name: side === this.side ? 'You' : 'Computer',
+      name: side === this.side ? 'You' : this.name,
       note:
         this.phase !== 'side' && side !== this.side && thinking
           ? 'thinking…'
@@ -797,7 +990,7 @@ export class ChessSession implements Session {
               },
             ],
       say: this.say,
-      state: `${this.phase}|${this.side === WHITE ? 'w' : 'b'}|${this.hands.busy ? 'moving' : 'still'}|${this.game.position.fen()}`,
+      state: `${this.phase}|${this.side === WHITE ? 'w' : 'b'}|${this.hands.busy || !this.seat.still ? 'moving' : 'still'}|${this.game.position.fen()}`,
     };
   }
 
@@ -829,6 +1022,15 @@ export class ChessSession implements Session {
     this.computer.dispose();
     this.hands.clear();
     this.set.dispose();
+    this.friends.dispose();
+    this.undoCrowd();
+    this.rival.dispose();
+    this.players.dispose();
+    this.things.removeFromParent();
+    this.things.geometry.dispose();
+    (this.things.material as THREE.Material).dispose();
+    this.clock.dispose();
+    this.steam.dispose();
     this.mat.removeFromParent();
     this.mat.geometry.dispose();
     (this.mat.material as THREE.Material).dispose();

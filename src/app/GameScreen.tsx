@@ -22,6 +22,7 @@ import {
 } from '../ui/ReleaseScreens';
 import { webglAvailable } from '../ui/release-helpers';
 import { MiniGameHud } from '../ui/MiniGameHud';
+import { startFetching } from '../minigames/ahead';
 import { Environment } from '../game/Environment';
 import { Weather } from '../game/Weather';
 import { Interiors } from '../game/Interiors';
@@ -181,6 +182,11 @@ function Screens() {
   const worldReady = useSceneStore((s) => s.worldReady);
   const overlay = useAppStore((s) => s.overlay);
   const friends = useFriendsStore((s) => s.on);
+  // Only in the published game: in development every file is a request of its own.
+  useEffect(
+    () => (worldReady && import.meta.env.PROD ? startFetching() : undefined),
+    [worldReady],
+  );
   return (
     <>
       {mode === 'first' && !overlay && (

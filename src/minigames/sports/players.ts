@@ -19,6 +19,8 @@ import type { PersonAsset, PersonId } from '../../realism/people';
 import type { ClipSet } from '../../realism/people-clips';
 import type { Body } from '../../systems/character';
 import { hash } from '../../systems/npc';
+import { Bib } from './bib';
+import type { BibLook } from './bib';
 import { personFor } from '../../world/character-mesh';
 import type { Look } from '../../world/character-mesh';
 import { BodySolver, PEOPLE_JOINTS } from './body';
@@ -54,6 +56,8 @@ export interface PlayerSpec {
   avatar?: Omit<Look, 'outfitColor'> | undefined;
   /** Somebody in particular instead of a student (a teacher). */
   person?: PersonId;
+  /** A training bib over the shirt, in the colour and with the number of the team. */
+  bib?: BibLook | undefined;
 }
 
 const eye = new Vector3();
@@ -148,6 +152,7 @@ class PersonFigure implements Figure {
   private shape: Kit | undefined;
   private skeleton: Skeleton | undefined;
   private lids: Bone[] = [];
+  private bib: Bib | undefined;
   private level = 1;
   private gone = false;
   private clock: number;
@@ -158,6 +163,7 @@ class PersonFigure implements Figure {
     private readonly shirt: string,
     private readonly skin: string | undefined,
     seed: number,
+    private readonly bibLook?: BibLook,
   ) {
     this.group.name = `player:${person}`;
     this.solver = new BodySolver(standIn()[0]!, NO_FINGERS, 1.75);
@@ -232,6 +238,11 @@ class PersonFigure implements Figure {
     mesh.onBeforeShadow = (_r, _o, camera) =>
       this.range(Math.max(this.choose(camera), 1));
     this.group.add(mesh);
+    if (this.bibLook) {
+      this.bib = new Bib(shape, this.bibLook, skeleton);
+      this.bib.mesh.boundingSphere = BOUNDS;
+      this.group.add(this.bib.mesh);
+    }
     this.solver = new BodySolver(
       bones[0]!,
       PEOPLE_JOINTS,
@@ -268,6 +279,7 @@ class PersonFigure implements Figure {
     if (this.gone) return;
     this.gone = true;
     this.group.clear();
+    this.bib?.dispose();
     this.skeleton?.dispose();
     const { asset } = this;
     if (!asset) return;
@@ -294,6 +306,14 @@ const students = (body: Body) =>
   );
 
 /** Figures for one game, freed together. */
+/** Bodies of players that are still being downloaded. */
+const coming = new Set<Promise<void>>();
+/**
+ * Is every player of the running game there? Games wait with the start, and
+ * the crowd is asked for after the players: on a slow line they share it.
+ */
+export const playersHere = (): boolean => coming.size === 0;
+
 export class Players {
   private readonly made: PersonFigure[] = [];
   private readonly loads: Promise<void>[] = [];
@@ -323,16 +343,21 @@ export class Players {
       spec.shirt,
       avatar?.skinTone,
       (hash(spec.id) % 997) / 997,
+      spec.bib,
     );
     this.made.push(figure);
     // Without a browser there is nothing to load or to draw.
-    if (typeof document !== 'undefined')
-      this.loads.push(
-        figure.load().catch((error: unknown) => {
+    if (typeof document !== 'undefined') {
+      const load = figure
+        .load()
+        .catch((error: unknown) => {
           if (!this.warned) console.warn('Players could not be loaded:', error);
           this.warned = true;
-        }),
-      );
+        })
+        .finally(() => coming.delete(load));
+      coming.add(load);
+      this.loads.push(load);
+    }
     return figure;
   }
 
@@ -342,6 +367,7 @@ export class Players {
   }
 
   dispose() {
+    for (const load of this.loads) coming.delete(load);
     for (const f of this.made) f.dispose();
     this.made.length = 0;
   }

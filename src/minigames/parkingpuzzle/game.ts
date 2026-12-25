@@ -4,8 +4,14 @@ import { playSound } from '../../systems/audio-events';
 import type { SoundId } from '../../systems/audio-events';
 import { Pointing } from '../free/pointing';
 import type { Shot } from '../free/pointing';
-import { FONT, hideBody, Puffs, Tag } from '../free/tag';
+import { Puffs } from '../board/puffs';
+import { HIPS, WATCH } from '../chairush/moods';
+import { FONT, hideBody, Tag } from '../free/tag';
 import { rounded } from '../free/shapes';
+import { Athlete } from '../sports/athlete';
+import { CHEER, DISMAY, EASY } from '../sports/motion';
+import { Players } from '../sports/players';
+import { Watchers } from '../sports/watchers';
 import type {
   BoardHud,
   MiniGameContext,
@@ -14,6 +20,7 @@ import type {
   MiniGameResult,
   Session,
 } from '../types';
+import { PIPE } from './bike';
 import { Parking } from './rules';
 import type { Move } from './rules';
 import { HALF, Yard } from './yard';
@@ -43,7 +50,16 @@ const ROLL = 0.16;
 
 const p3 = new THREE.Vector3();
 const ground = new THREE.Plane();
-const smoke = new THREE.Color(0.11, 0.11, 0.12);
+
+/** Your friend waits for the red bike here, in the frame of the yard. */
+const FRIEND = { x: -3.72, z: -0.15, yaw: -Math.PI / 2 };
+/** People who watch: x, z, where they look, who came together. */
+const WATCH_FROM = [
+  [3.75, 1.35, 1.35, 1],
+  [3.95, 2.15, 1.05, 1],
+  [-1.35, -3.85, Math.PI - 0.2, 2],
+  [-0.55, -3.95, Math.PI + 0.15, 2],
+] as const;
 
 export class ParkingSession implements Session {
   readonly freeMovement = false;
@@ -71,7 +87,18 @@ export class ParkingSession implements Session {
   private readonly arrowLook: THREE.MeshBasicMaterial;
   private readonly owned: THREE.BufferGeometry[] = [];
   private readonly yours = new Tag(220, 64, 0.95, 30);
-  private readonly puffs = new Puffs(24, 0.5);
+  private readonly smoke = new Puffs(48, '#4c4f57');
+  private readonly dust = new Puffs(64, '#d6c4a6', 0.9);
+  private readonly players = new Players();
+  private readonly friend: Athlete;
+  private readonly watchers: Watchers;
+  /** What everybody looks at, and seconds until your friend moves. */
+  private readonly focus = new THREE.Vector3();
+  private readonly goal = new THREE.Vector3();
+  private bored = 6;
+  private moods = 0;
+  /** Way since the last cloud, for every vehicle. */
+  private dusty = 0;
   private readonly shot: Shot = {
     at: new THREE.Vector3(),
     look: new THREE.Vector3(),
@@ -102,7 +129,32 @@ export class ParkingSession implements Session {
     this.back.copy(this.root.matrixWorld).invert();
     ctx.scene.add(this.root);
     this.undoBody = hideBody(ctx.scene);
-    this.root.add(this.yard.root, this.yours.sprite, this.puffs.points);
+    this.root.add(
+      this.yard.root,
+      this.yours.sprite,
+      this.smoke.points,
+      this.dust.points,
+    );
+    this.friend = new Athlete(
+      this.players.figure({
+        id: 'parking-friend',
+        body: 'male',
+        shirt: '#b8191c',
+      }),
+      EASY,
+    );
+    ctx.scene.add(this.friend.root);
+    p3.set(FRIEND.x, 0, FRIEND.z).applyMatrix4(this.root.matrixWorld);
+    this.friend.place(p3.x, p3.y, p3.z, spot.yaw + FRIEND.yaw);
+    this.friend.stand(EASY);
+    this.watchers = new Watchers(
+      ctx.scene,
+      WATCH_FROM.map(([x, z, yaw, group]) => {
+        p3.set(x, 0, z).applyMatrix4(this.root.matrixWorld);
+        return { x: p3.x, y: p3.y, z: p3.z, yaw: spot.yaw + yaw, group };
+      }),
+      'yard',
+    );
     const flat = (color: string, opacity: number) =>
       new THREE.MeshBasicMaterial({
         color,
@@ -195,6 +247,7 @@ export class ParkingSession implements Session {
     if (!this.game.roll(k, at + by)) {
       this.sound('moto-clunk', k, 0.5);
       this.message = 'No room there.';
+      if (!this.friend.busy) this.friend.play(DISMAY, 0, 1.2);
       return false;
     }
     this.rolled(k);
@@ -414,28 +467,83 @@ export class ParkingSession implements Session {
     if (this.phase === 'leaving') this.leave(dt);
     this.draw(dt);
     this.film(dt);
-    this.puffs.update(dt);
+    this.smoke.update(dt);
+    this.dust.update(dt);
+    this.people(dt);
+  }
+  /** Blue grey smoke out of the exhaust of your bike. */
+  private puff(x: number, thick: number) {
+    const a = Math.random() - 0.5;
+    this.smoke.emit({
+      x: x + PIPE[0],
+      y: PIPE[1],
+      z: -0.5 + PIPE[2],
+      vx: -0.9 + a * 0.4,
+      vy: 0.12,
+      vz: a * 0.35,
+      life: 1.6,
+      from: 0.09,
+      to: 0.62,
+      thick,
+    });
+  }
+  /** A little dust behind the wheels of what rolls. */
+  private kickUp(x: number, z: number, flat: boolean, s: number, half: number) {
+    for (const end of [-0.75, 0.6]) {
+      const a = Math.random() - 0.5,
+        along = end * half * s;
+      this.dust.emit({
+        x: x + (flat ? along : a * 0.2),
+        y: 0.05,
+        z: z + (flat ? a * 0.2 : along),
+        vx: flat ? -0.3 * s : a * 0.5,
+        vy: 0.12,
+        vz: flat ? a * 0.5 : -0.3 * s,
+        life: 1.1,
+        from: 0.1,
+        to: 0.48,
+        thick: 0.62,
+      });
+    }
+  }
+  private people(dt: number) {
+    const { friend, focus } = this;
+    const k = 1 - Math.exp(-dt * 6);
+    if (this.phase !== 'play')
+      this.goal.set(this.middle(0) + this.out, 0.7, -0.5);
+    focus.lerp(p3.copy(this.goal).applyMatrix4(this.root.matrixWorld), k);
+    // Glad when it runs; before that the time gets long.
+    this.bored -= dt;
+    if (this.phase === 'leaving' && this.t > 0.7 && !friend.busy)
+      friend.play(CHEER);
+    else if (this.phase === 'play' && this.bored < 0 && !friend.busy) {
+      friend.play(this.moods % 2 ? HIPS : WATCH);
+      this.moods += 1;
+      this.bored = 9 + (this.moods % 3) * 3;
+    }
+    friend.look.copy(focus);
+    friend.push(dt, 0, 0);
+    friend.update(dt);
+    this.watchers.update(dt, focus, this.ctx.camera);
   }
   private leave(dt: number) {
     // The engine catches, then it rolls out with a proud little cloud.
     const t = this.t;
+    this.yard.buzz = t > 0.5 ? 0.012 * Math.max(0.35, 1.5 - t) : 0.004;
     if (t < 1.1) {
       this.rolling -= dt;
       if (this.rolling <= 0 && t > 0.5) {
         this.rolling = 0.09;
-        this.puffs.add(
-          this.middle(0) - 0.95,
-          0.34,
-          -0.36,
-          smoke,
-          1.1,
-          0.25,
-          0.5,
-        );
+        this.puff(this.middle(0), t < 0.85 ? 0.95 : 0.6);
       }
       return;
     }
     const s = t - 1.1;
+    this.rolling -= dt;
+    if (this.rolling <= 0 && s < 1.5) {
+      this.rolling = 0.07;
+      this.puff(this.middle(0) + this.out, 0.5);
+    }
     this.out = Math.min(4.6, 0.9 * s * s + 0.5 * s);
     if (t < 3.1) return;
     const best = LEVELS[this.level]!.moves;
@@ -444,6 +552,7 @@ export class ParkingSession implements Session {
       Math.min(this.solved.get(this.level) ?? Infinity, this.game.moves),
     );
     this.phase = 'won';
+    this.watchers.applaud();
     playSound(this.game.moves <= best ? 'applause' : 'ui-confirm', {
       strength: 0.6,
     });
@@ -467,7 +576,16 @@ export class ParkingSession implements Session {
         drag?.k === k ||
         Math.abs(left) > 0.02 ||
         (k === 0 && this.phase !== 'play');
-      yard.place(k, v.flat ? a : b, v.flat ? b : a, held, dt);
+      const x = v.flat ? a : b,
+        z = v.flat ? b : a;
+      const way = yard.place(k, x, z, held, dt);
+      if (!way) return;
+      this.goal.set(x, 0.6, z);
+      this.dusty += Math.abs(way);
+      if (this.dusty > 0.1) {
+        this.dusty = 0;
+        this.kickUp(x, z, v.flat, Math.sign(want - now) || 1, v.length / 2);
+      }
     });
     // What is chosen, and where it can go.
     const k = this.drag?.k ?? (this.hover >= 0 ? this.hover : this.selected);
@@ -611,7 +729,11 @@ export class ParkingSession implements Session {
     this.pointing.dispose();
     this.undoBody();
     this.yours.dispose();
-    this.puffs.dispose();
+    this.smoke.dispose();
+    this.dust.dispose();
+    this.watchers.dispose();
+    this.friend.root.removeFromParent();
+    this.players.dispose();
     this.yard.dispose();
     this.plateLook.dispose();
     this.arrowLook.dispose();

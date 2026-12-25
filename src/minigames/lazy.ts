@@ -1,3 +1,4 @@
+import { fetchAhead } from './ahead';
 import type {
   MiniGameContext,
   MiniGameDef,
@@ -113,12 +114,15 @@ export class LazySession implements Session {
   }
 }
 
-export const lazyGame = (game: LazyGame): MiniGameDef => ({
-  id: game.id,
-  title: game.title,
-  modes: game.modes,
-  start: (ctx, mode) => new LazySession(game, ctx, mode),
-});
+export const lazyGame = (game: LazyGame): MiniGameDef => {
+  fetchAhead(game.load);
+  return {
+    id: game.id,
+    title: game.title,
+    modes: game.modes,
+    start: (ctx, mode) => new LazySession(game, ctx, mode),
+  };
+};
 
 /** Games that were there before: the same question when they start with E. */
 export const askFirst = (def: MiniGameDef, about: string): MiniGameDef => ({

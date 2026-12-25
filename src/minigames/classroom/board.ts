@@ -30,6 +30,10 @@ export class BoardWriting {
   /** Set for one frame when a stroke begins (for the sound). */
   stroke = false;
   wiping = 0;
+  /** All of `ask` is written; the board waits. */
+  rest = false;
+  private once = false;
+  private pace = PACE;
   private readonly canvas: HTMLCanvasElement | undefined;
   private readonly g: CanvasRenderingContext2D | undefined;
   private readonly texture: CanvasTexture | undefined;
@@ -46,7 +50,7 @@ export class BoardWriting {
 
   constructor(
     private readonly room: Classroom,
-    private readonly pages: readonly (readonly string[])[],
+    private pages: readonly (readonly string[])[],
   ) {
     const { board: b } = room;
     this.w = b.x1 - b.x0;
@@ -98,6 +102,23 @@ export class BoardWriting {
     this.aim();
   }
 
+  /**
+   * Wipes the board and writes only these lines, in about `seconds`; then the
+   * board stays as it is (`rest`).
+   */
+  ask(lines: readonly string[], seconds: number) {
+    const letters = lines.reduce((n, l) => n + l.length, 0);
+    this.pages = [lines];
+    this.page = 0;
+    this.once = true;
+    this.rest = false;
+    this.pace = Math.max(PACE, letters / seconds);
+    const used = this.line > 0 || this.drawn > 0;
+    this.line = 0;
+    if (used || this.wiping > 0) this.wiping = WIPE * 0.6;
+    else this.begin();
+  }
+
   /** Where the tip is for the letters written so far. */
   private aim() {
     const { board: b } = this.room;
@@ -118,6 +139,7 @@ export class BoardWriting {
   /** Writes on for `dt` seconds. */
   write(dt: number) {
     this.stroke = false;
+    if (this.rest) return;
     this.clock += dt;
     if (this.wiping > 0) {
       this.wipe(dt);
@@ -127,7 +149,7 @@ export class BoardWriting {
     const { text } = this;
     // Gaps between words go quicker; the marker is lifted there.
     const space = text[before] === ' ';
-    this.done += dt * PACE * (space ? 1.8 : 1);
+    this.done += dt * this.pace * (space ? 1.8 : 1);
     this.down = !space;
     if (Math.floor(this.done) !== before && !space) this.stroke = true;
     this.aim();
@@ -136,8 +158,11 @@ export class BoardWriting {
       this.down = false;
       this.line += 1;
       if (this.line >= Math.min(LINES, this.pages[this.page]!.length)) {
-        this.wiping = WIPE;
-        this.line = 0;
+        if (this.once) this.rest = true;
+        else {
+          this.wiping = WIPE;
+          this.line = 0;
+        }
       } else this.begin();
     } else if (this.clock >= REFRESH) {
       this.clock = 0;
@@ -215,4 +240,25 @@ export class BoardWriting {
     this.mesh.material.dispose();
     this.texture?.dispose();
   }
+}
+
+/**
+ * Breaks a sentence into lines for the board: as few letters in the longest line
+ * as possible, so that the writing is as large as possible.
+ */
+export function boardLines(text: string, most = LINES): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  const wrap = (width: number) => {
+    const out: string[] = [];
+    for (const w of words) {
+      const last = out[out.length - 1];
+      if (last !== undefined && last.length + 1 + w.length <= width)
+        out[out.length - 1] = `${last} ${w}`;
+      else out.push(w);
+    }
+    return out;
+  };
+  let width = words.reduce((n, w) => Math.max(n, w.length), 8);
+  while (wrap(width).length > most) width += 1;
+  return wrap(width);
 }

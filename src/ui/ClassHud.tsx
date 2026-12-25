@@ -126,7 +126,10 @@ export default function ClassHud({
       )}
 
       {question && (
-        <div className="class-question" style={share(question.left)}>
+        <div
+          className={`class-question${question.slim ? ' is-slim' : ''}`}
+          style={share(question.left)}
+        >
           <i aria-hidden />
           <pre data-testid="mg-question">{question.text}</pre>
           <ol>
