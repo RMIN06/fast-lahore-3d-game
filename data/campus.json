@@ -73,7 +73,7 @@
   "gates": [
     {
       "id": "G2",
-      "label": "Gate 2",
+      "label": "Gate-2",
       "position": [139.28968805311976, 136.79536007994852],
       "heading": 249.4,
       "schematicPx": [215, 360],
@@ -2421,7 +2421,7 @@
     },
     {
       "id": "gate2-road",
-      "label": "Gate 2 road",
+      "label": "Gate-2 road",
       "kind": "path",
       "polygon": [
         [138.61559589159486, 134.3428112665374],

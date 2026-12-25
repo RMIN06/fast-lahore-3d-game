@@ -227,8 +227,10 @@ describe('daily plans (archetypes, schedules, density)', () => {
         (s) => s.kind === 'counter' && s.area === area.id,
       )!;
       const [dx, dz] = [counter.x - position[0], counter.z - position[2]];
-      // The kiosk at Gate-5 is closed: its counter stands on the other side of it.
-      if (Math.hypot(dx, dz) > 3) continue;
+      // Nobody keeps a shop from the other side of the street.
+      expect(Math.hypot(dx, dz), area.id).toBeLessThan(4);
+      // The kiosk at Gate-5 is closed: its keeper stands at the end of the counter.
+      if (area.id === 'fresh-friez') continue;
       const ahead =
         (-Math.sin(yaw!) * dx - Math.cos(yaw!) * dz) / Math.hypot(dx, dz);
       expect(ahead, area.id).toBeGreaterThan(0.5);

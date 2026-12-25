@@ -1,3 +1,4 @@
+import keepers from '../../data/details/keepers.json';
 import drawn from '../../data/details/seats.json';
 import type { Campus, Vec2 } from '../types/campus';
 import { centroid } from './geometry-utils';
@@ -15,6 +16,10 @@ import { DAYS, parseTime } from './time';
 
 // M9 NPC population and daily plans (GAMEPLAY_SPEC §8). Pure and seeded:
 // the same day always produces the same plans.
+
+/** Shopkeepers who stand somewhere else than in the middle of their stall. */
+const KEEPERS: Record<string, { person: string; at?: number[] } | undefined> =
+  keepers.keepers;
 
 export type Archetype =
   | 'student'
@@ -916,7 +921,11 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
   )) {
     if (DAYS[day] === 'Sun') continue;
     const r = rng(hash(`shop-${area.id}:${day}`));
-    const counter: Vec3 = [...centroidXZ(area.polygon!)];
+    // The middle of a stall is behind its counter; a closed kiosk has its keeper at the door.
+    const at = KEEPERS[`shopkeeper-${area.id}`]?.at;
+    const counter: Vec3 = at
+      ? [at[0]!, 0, at[1]!]
+      : [...centroidXZ(area.polygon!)];
     // Looks over the counter at the customers.
     const yaw = drawn.spots.find(
       (s) => s.kind === 'counter' && s.area === area.id,

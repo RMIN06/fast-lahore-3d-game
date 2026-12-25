@@ -10,7 +10,7 @@
       "r": 11
     },
     {
-      "name": "Gate 2",
+      "name": "Gate-2",
       "x": 137.4,
       "z": 137.5,
       "r": 5
@@ -52,6 +52,12 @@
       "r": 2.6
     },
     {
+      "name": "Beside the faculty gym",
+      "x": 102.8,
+      "z": 125,
+      "r": 3
+    },
+    {
       "name": "Library entrance",
       "x": 77.2,
       "z": 65,
@@ -89,7 +95,7 @@
   ],
   "areas": {
     "highway": "Campus road",
-    "gate2-road": "Gate 2 road",
+    "gate2-road": "Gate-2 road",
     "gate3-road": "Gate-3",
     "cricket-ground": "F-Block ground",
     "futsal": "Futsal court",
