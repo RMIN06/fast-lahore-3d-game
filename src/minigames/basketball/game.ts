@@ -14,6 +14,7 @@ import type {
 import type { Athlete } from '../sports/athlete';
 import { basketballCourt, hoopSpots, within } from '../sports/courts';
 import { BALLS, Flight, STEP, solveLaunch } from '../sports/flight';
+import type { Score } from '../sports/equipment';
 import { Path, carry } from '../sports/keeping';
 import { netLook } from '../sports/look';
 import {
@@ -90,17 +91,18 @@ export class Shooting implements Session {
   readonly ownsCamera = true;
   readonly stage: Stage;
   readonly balls: Ball[] = [];
-  private readonly you: Athlete;
+  /** Who shoots. Protected parts are for friends who play together. */
+  protected you: Athlete;
   private readonly friend: Athlete;
   private readonly ring: Mesh;
   private readonly net: Net;
   private readonly path: Path;
-  private readonly rim: Vec3;
-  private readonly rimA: number;
-  private readonly state: ShootingState;
-  private readonly charger = new Charger(1.1);
+  protected readonly rim: Vec3;
+  protected readonly rimA: number;
+  protected state: ShootingState;
+  protected readonly charger = new Charger(1.1);
   /** The shot being made: power and view of the moment you let go. */
-  private fired: Shot | undefined;
+  protected fired: Shot | undefined;
   /** Seconds until it leaves the hands. */
   private leave = 0;
   /** Seconds at this place, for the camera. */
@@ -111,12 +113,12 @@ export class Shooting implements Session {
   private decided = false;
   private settle = 0;
   private miss = '';
-  private spot = 0;
+  protected spot = 0;
   private distance = FREE_THROW_DISTANCE;
   private message = '';
-  private done: MiniGameResult | undefined;
+  protected done: MiniGameResult | undefined;
   /** Where you shoot from. */
-  private readonly goal = new Vector3();
+  protected readonly goal = new Vector3();
   /** The ring bends a little under a hard hit. */
   private flex = 0;
   private flexing = 0;
@@ -132,12 +134,7 @@ export class Shooting implements Session {
     const stage = (this.stage = new Stage(ctx, court, 5, true));
     const { shop } = stage;
     stage.watch('basketball');
-    stage.equip('basketball', () => {
-      const s = this.state;
-      return s.mode === 'freethrows'
-        ? { left: `${s.made} / ${s.attempts}`, line: 'Free throws' }
-        : { left: String(s.points), line: `Time ${Math.ceil(s.clock)}` };
-    });
+    stage.equip('basketball', () => this.sign());
     const spots = hoopSpots(court);
     this.state = newShooting(mode);
     this.rimA = spots.rim;
@@ -207,12 +204,20 @@ export class Shooting implements Session {
     aimWithMouse(ctx);
   }
 
-  private ball(place: Place) {
+  /** On the board beside the court. */
+  protected sign(): Score {
+    const s = this.state;
+    return s.mode === 'freethrows'
+      ? { left: `${s.made} / ${s.attempts}`, line: 'Free throws' }
+      : { left: String(s.points), line: `Time ${Math.ceil(s.clock)}` };
+  }
+
+  protected ball(place: Place) {
     return this.balls.find((b) => b.place === place);
   }
 
-  private toSpot(first = false) {
-    const { stage, ctx } = this;
+  protected toSpot(first = false) {
+    const { stage } = this;
     let d = FREE_THROW_DISTANCE,
       angle = 0,
       from = this.rimA - this.distance;
@@ -225,27 +230,33 @@ export class Shooting implements Session {
       from = hoopSpots(stage.court).freeThrow - 0.24;
     this.side = angle > 0.2 ? -1 : 1;
     stage.p(from, Math.sin(angle) * d, 0, this.goal);
-    const yaw = yawTo(this.goal.toArray(), this.rim);
-    if (first) this.you.place(this.goal.x, stage.court.y, this.goal.z, yaw);
-    if (first || this.state.mode === 'shootout') {
-      ctx.player.teleport([this.goal.x, stage.court.y, this.goal.z]);
-      ctx.player.setYaw(yaw);
-      // The view has turned: what was held for the old place is over.
-      this.charger.reset(ctx.input);
-      this.here = 0;
-      // You start out looking at the ring; the mouse moves on from there.
-      const far = Math.hypot(
-        this.rim[0] - this.goal.x,
-        this.rim[2] - this.goal.z,
+    if (first)
+      this.you.place(
+        this.goal.x,
+        stage.court.y,
+        this.goal.z,
+        yawTo(this.goal.toArray(), this.rim),
       );
-      this.lift =
-        Math.atan2(this.rim[1] - stage.court.y - EYES, far) -
-        ctx.player.pitch();
-    }
+    if (first || this.state.mode === 'shootout') this.turnToRing();
   }
-  private lift = 0;
+  protected turnToRing() {
+    const { stage, ctx } = this;
+    ctx.player.teleport([this.goal.x, stage.court.y, this.goal.z]);
+    ctx.player.setYaw(yawTo(this.goal.toArray(), this.rim));
+    // The view has turned: what was held for the old place is over.
+    this.charger.reset(ctx.input);
+    this.here = 0;
+    // You start out looking at the ring; the mouse moves on from there.
+    const far = Math.hypot(
+      this.rim[0] - this.goal.x,
+      this.rim[2] - this.goal.z,
+    );
+    this.lift =
+      Math.atan2(this.rim[1] - stage.court.y - EYES, far) - ctx.player.pitch();
+  }
+  protected lift = 0;
   /** How far up you look, or looked when you let go. */
-  private up(pitch = this.ctx.player.pitch()) {
+  protected up(pitch = this.ctx.player.pitch()) {
     return clamp(pitch + this.lift, -1, 1.1);
   }
 
@@ -571,11 +582,16 @@ export class Shooting implements Session {
     stage.sound('swing', b.f, { strength: 0.2 });
   }
 
+  /** The shot that is let go in this frame; `can`: the ball is in the hands. */
+  protected aimed(can: boolean): Shot | undefined {
+    return this.charger.fire(this.ctx.input, can, KEEP);
+  }
+
   // ------------------------------------------------------------------ frame
 
   update(dt: number) {
     if (this.done) return;
-    const { ctx, stage, you, state } = this;
+    const { stage, you, state } = this;
     tickShooting(state, dt);
     const mine = this.ball('you');
     this.here += dt;
@@ -584,7 +600,7 @@ export class Shooting implements Session {
       // You may hold the button while the ball is still coming.
       const near =
         Math.hypot(you.at.x - this.goal.x, you.at.z - this.goal.z) < 0.12;
-      const shot = this.charger.fire(ctx.input, Boolean(mine) && near, KEEP);
+      const shot = this.aimed(Boolean(mine) && near);
       if (shot) {
         this.fired = shot;
         // An early one starts when the ball is there.
@@ -665,7 +681,7 @@ export class Shooting implements Session {
       const { f, shown } = this.balls[i]!;
       stage.show(shown, f);
       stage.spots.put(i, f.x, y, f.z, 0.13, f.y - y, 0.5);
-      const m = stage.athletes[i]!;
+      const m = i ? this.friend : this.you;
       stage.spots.put(i + 2, m.at.x, y, m.at.z, 0.34, m.hop, 0.32);
     }
   }
@@ -686,7 +702,7 @@ export class Shooting implements Session {
     stage.film(dt, at, look, 54, 7, 16 + 60 * clamp(this.here - 0.5, 0, 1));
   }
 
-  private finish() {
+  protected finish() {
     const s = this.state;
     if (s.made >= 5)
       this.stage.sound('applause', this.friend.at, { strength: 0.5 });
