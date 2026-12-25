@@ -1,8 +1,10 @@
 import { MINIGAMES } from '../../minigames/registry';
+import { patient } from '../../minigames/ahead';
 import { LazySession } from '../../minigames/lazy';
 import type { MiniGameId } from '../../minigames/schema';
 import type { Session } from '../../minigames/types';
 import type { SharedContext, SharedGame } from '../contract';
+import { useRoomStore } from '../store';
 
 // The games that friends can play together. SharedGameHost runs them.
 
@@ -16,7 +18,11 @@ export const later =
         ...about,
         about: '',
         load: async () => {
-          const start = await load();
+          const start = await patient(load).catch((error: unknown) => {
+            // The others must not wait for him.
+            useRoomStore.getState().quitMatch();
+            throw error;
+          });
           return { ...about, start: () => start(ctx) };
         },
       },

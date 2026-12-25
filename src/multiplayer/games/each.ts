@@ -5,6 +5,7 @@ import type {
   Session,
 } from '../../minigames/types';
 import type { Vec3 } from '../../minigames/types';
+import { LazySession } from '../../minigames/lazy';
 import type { Venue } from '../../minigames/venue';
 import type { SharedContext } from '../contract';
 import { hiddenFriends } from '../scene/hidden';
@@ -184,7 +185,7 @@ export class SharedEach implements Session {
     const { points, final, limit = LIMIT } = this.game;
     this.own =
       inner?.result() ??
-      (this.failed
+      (this.failed || (inner instanceof LazySession && inner.error)
         ? { summary: 'The game could not be loaded.', score: {} }
         : this.t > limit
           ? { summary: 'The time is over.', score: {} }
