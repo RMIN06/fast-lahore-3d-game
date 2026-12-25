@@ -3,7 +3,7 @@ import { Frustum, Matrix4, PerspectiveCamera } from 'three';
 import campusJson from '../../data/campus.json';
 import { rng } from '../systems/npc';
 import { inRect, toLocal, toWorld } from '../systems/interior';
-import type { InteriorLayout } from '../systems/interior';
+import type { InteriorLayout, Rect } from '../systems/interior';
 import { loadCampus } from '../world/campus-loader';
 import { interiorLayouts } from '../world/interiors';
 import { passageRoutes } from '../dev/passage-route';
@@ -286,6 +286,48 @@ describe('what shows from inside a block', () => {
     expect(o.sees(x, up + 1, z)).toBe(true);
     o.look({ x, y: up + 1.6, z });
     expect(o.sees(x, base + 1, z)).toBe(true);
+  });
+
+  test('the eight-sided openings and both staircases of D show the floor above and below', () => {
+    const o = outlooks.find((x) => x.layout.buildingId === 'D')!,
+      { layout: l } = o,
+      base = (id: string) => l.floors.find((f) => f.floorId === id)!.base;
+    expect(l.exit).toBeDefined();
+    const eight = l.voids.filter((v) => v.rect.corner);
+    expect(eight.length).toBeGreaterThan(0);
+    const middle = (r: Rect) =>
+      toWorld(l.frame, (r.u0 + r.u1) / 2, (r.v0 + r.v1) / 2);
+    const holes = [
+      ...eight.map(({ floorId, rect }) => ({
+        rect,
+        high: base(floorId),
+        low: l.floors[l.floors.findIndex((f) => f.floorId === floorId) - 1]!
+          .base,
+      })),
+      ...l.ramps.map((r) => ({
+        rect: r === l.exit ? r.rect : l.shaft,
+        high: base(r.toFloor),
+        low: base(r.fromFloor),
+      })),
+    ];
+    for (const { rect, low, high } of holes) {
+      const [x, z] = middle(rect);
+      o.look({ x, y: low + 1.6, z });
+      expect(o.sees(x, high + 1, z)).toBe(true);
+      o.look({ x, y: high + 1.6, z });
+      expect(o.sees(x, low + 1, z)).toBe(true);
+    }
+    // All the way up the second stairs one is inside.
+    const { rect: r, y0, y1 } = l.exit!;
+    for (let t = 0; t <= 1; t += 0.02) {
+      const [x, z] = toWorld(
+        l.frame,
+        r.u0 + (r.u1 - r.u0) * t,
+        (r.v0 + r.v1) / 2,
+      );
+      o.look({ x, y: y0 + (y1 - y0) * t + 1.6, z });
+      expect(o.inside, String(t)).toBe(true);
+    }
   });
 
   test('a passage shows the next block, not the campus outside', () => {
