@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { leaveCricket, startBasketball, startNewGame } from './helpers';
+import {
+  hasPause,
+  isRally,
+  leaveCricket,
+  startBasketball,
+  startNewGame,
+  startRally,
+} from './helpers';
 
 // The small games answer to the moment and the place that was meant: one short
 // turn of each in the real page, with real events.
@@ -21,6 +28,7 @@ async function open(page: Page, area: string, id: string, mode: string) {
   await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
   if (id === 'futsal') await page.getByTestId('set-go').click();
   if (id === 'basketball') await startBasketball(page);
+  if (isRally(id)) await startRally(page);
   await expect(page.getByTestId('mg-status')).not.toHaveText('Starting…');
 }
 
@@ -163,7 +171,7 @@ test('six games answer to the moment and the aim', async ({ page }) => {
         expect(Math.abs(done.error as number)).toBeLessThan(0.09);
       else expect(done.speed).toBeGreaterThan(4);
       await page.keyboard.press('Escape');
-      if (id === 'basketball') await leaveCricket(page);
+      if (hasPause(id)) await leaveCricket(page);
       await expect(page.getByTestId('mg-last')).toHaveText(`${id}:exited`);
       await expect(page.getByTestId('mg-leaks')).toHaveText(
         'bodies 0 colliders 0 objects 0',

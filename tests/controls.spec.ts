@@ -2,11 +2,14 @@ import { expect as strict, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import {
   goToPlace,
+  isRally,
   leaveCricket,
   playerPosition,
   startBasketball,
   startCricket,
+  hasPause,
   startFutsal,
+  startRally,
   startNewGame,
   teleport,
 } from './helpers';
@@ -369,12 +372,13 @@ test('sports and chess: arrows play the game', async ({ page }) => {
     if (id === 'cricket') await startCricket(page);
     if (id === 'futsal') await startFutsal(page);
     if (id === 'basketball') await startBasketball(page);
+    if (isRally(id)) await startRally(page);
     await expect(page.getByTestId('mg-status')).not.toHaveText('Starting…');
     await page.waitForTimeout(500);
   };
   const leave = async (id = '') => {
     await press(page, 'Escape');
-    if (/^(basketball|cricket|futsal)$/.test(id)) await leaveCricket(page);
+    if (hasPause(id)) await leaveCricket(page);
     await expect(page.getByTestId('mg-id')).not.toContainText(':');
   };
 

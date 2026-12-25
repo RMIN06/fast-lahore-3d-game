@@ -3,11 +3,14 @@ import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { chooseMove } from '../src/minigames/chess/engine';
 import {
+  hasPause,
+  isRally,
   leaveCricket,
+  startBasketball,
   startCricket,
   startFutsal,
-  startBasketball,
   startNewGame,
+  startRally,
 } from './helpers';
 
 // M11 acceptance: each mini-game starts, plays, ends and exits cleanly; Esc
@@ -104,6 +107,7 @@ async function play(page: Page, id: string, mode: string) {
   await expect(page.getByTestId('minigame-hud')).toBeVisible();
   if (id === 'cricket') await startCricket(page);
   if (id === 'futsal') await startFutsal(page);
+  if (isRally(id)) await startRally(page);
   await expect(page.getByTestId('mg-status')).not.toHaveText('Starting…');
   return count;
 }
@@ -350,7 +354,7 @@ test('Esc always exits, from every game and mode, leaving nothing behind', async
     const before = await play(page, id, mode);
     await page.waitForTimeout(1500);
     await page.keyboard.press('Escape');
-    if (/^(basketball|cricket|futsal)$/.test(id)) await leaveCricket(page);
+    if (hasPause(id)) await leaveCricket(page);
     await expectClean(page, id, 'exited', before);
     // Esc left the game only: no pause menu opened.
     await expect(page.getByRole('dialog', { name: 'Pause menu' })).toBeHidden();

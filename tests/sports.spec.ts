@@ -1,10 +1,13 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import {
+  hasPause,
+  isRally,
   leaveCricket,
   startBasketball,
   startFutsal,
   startNewGame,
+  startRally,
 } from './helpers';
 
 // The five sports in the real game: each is played from start to finish with
@@ -177,6 +180,7 @@ async function open(page: Page, area: string, id: string, mode: string) {
   await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
   if (id === 'futsal') await startFutsal(page);
   if (id === 'basketball') await startBasketball(page);
+  if (isRally(id)) await startRally(page);
   await expect(page.getByTestId('mg-status')).not.toHaveText('Starting…');
 }
 
@@ -253,7 +257,7 @@ test('the long modes start, and Esc leaves nothing behind', async ({
       });
     }
     await page.keyboard.press('Escape');
-    if (id === 'futsal') await leaveCricket(page);
+    if (hasPause(id)) await leaveCricket(page);
     await expect(page.getByTestId('mg-last')).toHaveText(`${id}:exited`);
     await expect(page.getByTestId('mg-leaks')).toHaveText(
       'bodies 0 colliders 0 objects 0',
