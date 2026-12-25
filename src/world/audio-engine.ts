@@ -105,6 +105,7 @@ const RANGES: readonly [RegExp, number, number][] = [
   [/^(racket|shuttle|swing)/, 3, 75],
   [/^whistle/, 9, 260],
   [/^applause/, 6, 140],
+  [/^crowd-/, 40, 260],
   [/^bell/, 9, 210],
   [/^piece-/, 1.2, 16],
   [/^(marker|cough|paper)-/, 3, 40],
@@ -133,7 +134,7 @@ export const DUFF =
 const INTERFACE = /^(ui|phone|map|talk)-|^notice$|^your-turn$/;
 /** Sounds where `strength` also makes the hit brighter. */
 const STEADY =
-  /^(ui|phone|map|talk|whistle|bell|notice|your-turn|call-|clap-|go-|checkpoint|well-done|too-bad|power-|duff-)/;
+  /^(ui|phone|map|talk|whistle|bell|notice|your-turn|call-|crowd-|cricket-appeal|clap-|go-|checkpoint|well-done|too-bad|power-|duff-)/;
 
 /** Overall loudness of each group on the way out (see reference/shots/sound). */
 const DESK = { ambience: 2.4, effects: 1.7, steps: 1.7, ui: 1.7, echo: 1 };

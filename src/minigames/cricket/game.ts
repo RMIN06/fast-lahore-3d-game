@@ -16,6 +16,7 @@ import type {
   MiniGameResult,
   Session,
 } from '../types';
+import { playSound } from '../../systems/audio-events';
 import { Arrival } from '../sports/athlete';
 import type { Athlete, Motion, Stance } from '../sports/athlete';
 import { CRICKET, VOLLEYBALL_NET, cricketCourt } from '../sports/courts';
@@ -897,6 +898,7 @@ export class Cricket implements Session {
     }
     const slow = this.phase === 'replay' ? SLOW : 1;
     const d = dt * slow;
+    this.noise(dt);
     this.steer(dt);
     this.coming =
       this.phase === 'ready' &&
@@ -953,6 +955,34 @@ export class Cricket implements Session {
     this.draw(d);
     this.film(dt);
     this.tell(dt);
+  }
+  /** Seconds until the next piece of the crowd's hum. */
+  private humAt = 0;
+  /** How excited they are just now, 0..1; a boundary lifts it, it sinks slowly. */
+  private heat = 0;
+  /** The people round the ground are never silent, least of all at the end. */
+  private noise(dt: number) {
+    this.heat = Math.max(0, this.heat - dt / 14);
+    if ((this.humAt -= dt) > 0) return;
+    this.humAt = 3.6;
+    const m = this.match;
+    let close = 0;
+    if (m && !matchOver(m)) {
+      // The last over, most of all when it can still go either way.
+      if (ballsLeft(m) <= 6) close = 0.15;
+      const need = needed(m);
+      if (need !== undefined && close && need <= ballsLeft(m) * 3) close = 0.3;
+    }
+    const run = this.phase === 'runup' || this.phase === 'play' ? 0.12 : 0;
+    playSound('crowd-hum', {
+      strength: clamp(0.5 + close + run + this.heat * 0.4, 0, 1),
+    });
+  }
+  /** They shout: at the ear, because they stand all round. */
+  private roar(id: 'crowd-roar' | 'crowd-ooh', strength: number, delay = 0) {
+    if (this.phase === 'replay') return;
+    this.heat = Math.min(1, this.heat + strength * 0.6);
+    playSound(id, { strength, delay });
   }
   /** Clicks skip from here on (seconds before the end). */
   private skipAt = 0;
@@ -1155,13 +1185,19 @@ export class Cricket implements Session {
               s.shot === 'block' ? 0.4 : s.grade === 'perfect' ? 1 : 0.7,
           },
         );
+        // A clean one: they know it at once.
+        if (live && s.grade === 'perfect' && s.shot !== 'block')
+          this.roar('crowd-ooh', 0.5, 0.15);
         this.cutIn = Math.abs(s.angle) > 75 * DEG ? play.t + 0.16 : Infinity;
         break;
       }
       case 'pads':
         stage.sound('ball-catch', where, { strength: 0.8 });
+        if (live) stage.sound('cricket-appeal', where, { delay: 0.12 });
         break;
       case 'stumps':
+        if (live && e.end === -1)
+          stage.sound('cricket-appeal', where, { delay: 0.1 });
         this.breakWicket(e.end, e.line, play.done === undefined && e.end === 1);
         break;
       case 'pick':
@@ -1170,7 +1206,10 @@ export class Cricket implements Session {
         break;
       case 'spill':
         stage.sound('ball-catch', where, { strength: 0.5 });
-        if (live) this.word = 'Dropped!';
+        if (live) {
+          this.word = 'Dropped!';
+          this.roar('crowd-ooh', 1);
+        }
         break;
       case 'throw':
         stage.sound('swing', where, { strength: 0.4 });
@@ -1180,9 +1219,7 @@ export class Cricket implements Session {
         break;
       case 'rope':
         if (!live) break;
-        stage.sound('applause', this.pair[0]!.at, {
-          strength: e.runs === 6 ? 0.9 : 0.6,
-        });
+        this.roar('crowd-roar', e.runs === 6 ? 1 : 0.8);
         break;
       case 'dead':
         if (live) this.over(play);
@@ -1288,7 +1325,9 @@ export class Cricket implements Session {
         if (f !== holder && !f.busy && f !== this.you)
           f.play(CHEER, this.ctx.random() * 0.2);
       this.pair[real.partner ? 1 : 0]!.play(DISMAY, 0, 0.9);
-      stage.sound('applause', this.men[play.bowler]!.at, { strength: 0.45 });
+      if (d.out === 'caught')
+        stage.sound('cricket-appeal', this.men[play.holder]!.at);
+      this.roar('crowd-roar', batting ? 0.75 : 1, 0.1);
     } else if (real.boundary)
       umpire.play(real.boundary === 6 ? SIGNAL_SIX : SIGNAL_FOUR);
     this.replayed = !(real.out || real.boundary === 6);
@@ -1346,7 +1385,9 @@ export class Cricket implements Session {
       this.phase = 'end';
       this.wait = 3.2;
       this.skipAt = this.wait - 0.8;
-      this.stage.sound('applause', this.you.at, { strength: 0.7 });
+      this.roar('crowd-roar', won === 'you' ? 1 : 0.7);
+      playSound('applause', { strength: 1, delay: 1.2 });
+      if (won === 'you') playSound('duff-win', { delay: 0.6 });
     } else if (inningsOver(m)) {
       const i = now(m);
       this.told = {

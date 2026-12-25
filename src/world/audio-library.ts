@@ -4,6 +4,7 @@ import { RHYTHMS } from '../systems/duff';
 import { level, seeded, tidy } from './audio-dsp';
 import type { Buf, Rng } from './audio-dsp';
 import * as cafe from './audio-synth-cafe';
+import * as crowd from './audio-synth-crowd';
 import * as duff from './audio-synth-duff';
 import * as games from './audio-synth-games';
 import * as life from './audio-synth-life';
@@ -320,7 +321,7 @@ const HALF = { half: true };
 }
 {
   const add = within('sports');
-  add('cricket-bat', once(-24, 4, games.bat));
+  add('cricket-bat', once(-19, 4, games.bat));
   add('cricket-edge', once(-29, 3, games.edge));
   add('cricket-stumps', once(-24, 3, games.stumps));
   add('racket-hit', once(-25, 5, games.racket));
@@ -343,6 +344,10 @@ const HALF = { half: true };
     once(-26, 2, (sr, r) => games.whistle(sr, r, 1.15)),
   );
   add('applause', once(-27, 3, games.applause, { out: 0.2 }));
+  add('crowd-hum', once(-25, 3, crowd.crowdHum, { out: 0.2, half: true }));
+  add('crowd-roar', once(-17, 3, crowd.crowdRoar, { out: 0.2 }));
+  add('crowd-ooh', once(-21, 2, crowd.crowdOoh, { out: 0.2 }));
+  add('cricket-appeal', once(-19, 3, crowd.appeal, { out: 0.1 }));
   for (const b of BALLS)
     for (const s of FLOORS)
       add(

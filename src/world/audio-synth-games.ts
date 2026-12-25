@@ -263,7 +263,7 @@ export function catchBall(sr: number, r: Rng): Buf {
 // ---- cricket ----
 
 const WILLOW: Mode[] = [
-  [138, 0.5, 0.05],
+  [138, 0.9, 0.07],
   [445, 0.75, 0.045],
   [690, 1, 0.038],
   [1240, 0.7, 0.026],

@@ -33,6 +33,10 @@ export const SOUNDS = {
   whistle: 'referee: one short whistle (foul, start)',
   'whistle-long': 'referee: long whistle (half or full time)',
   applause: 'a few people clap (no voices)',
+  'crowd-hum': 'many people beside the ground talk: six seconds, soft ends',
+  'crowd-roar': 'the crowd shouts and claps: boundary or wicket',
+  'crowd-ooh': 'the crowd: that was close',
+  'cricket-appeal': 'the fielders shout for a wicket',
   // Chess
   'piece-lift': 'wooden piece picked up',
   'piece-place': 'wooden piece with felt set down',
