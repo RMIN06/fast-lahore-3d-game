@@ -1222,7 +1222,10 @@ export class Cricket implements Session {
     }
     const run = this.phase === 'runup' || this.phase === 'play' ? 0.12 : 0;
     playSound('crowd-hum', {
-      strength: clamp(0.5 + close + run + this.heat * 0.4, 0, 1),
+      // They hush a little for the loudspeakers.
+      strength:
+        clamp(0.5 + close + run + this.heat * 0.4, 0, 1) *
+        (this.talk.busy ? 0.6 : 1),
     });
   }
   /** They shout: at the ear, because they stand all round. */

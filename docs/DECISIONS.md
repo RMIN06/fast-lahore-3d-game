@@ -590,3 +590,4 @@
 - **The trail shows the kind of ball**, but the googly has the colour of leg spin and the slower ball that of a fast one.
 - **Handshake after all:** two men shake hands; when the captains are a man and a woman, both put a hand on the heart.
 - **Before the first ball of an innings** the batters walk in and the fielders run out (3.4 s, a click skips it).
+- **The voices are made by a computer** (`scripts/commentary-lines.mjs`, `scripts/build-commentary.py`), offline and only once; the game carries two finished files (1.5 and 1 MB) and fetches only the chosen language when a match begins. A real recording can replace any single line. The crowd is a little quieter while somebody speaks.

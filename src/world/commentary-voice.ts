@@ -15,6 +15,8 @@ interface Sheet {
 }
 const SHEETS = sheet as unknown as Partial<Record<Tongue, Sheet>>;
 const LEVEL = 0.85;
+/** Of the files (scripts/build-commentary.py). */
+const RATE = 24000;
 /** Decoders put a few hundredths of a second in front of an MP3. */
 const SLACK = 0.05;
 
@@ -30,9 +32,11 @@ export class CommentaryVoice {
     if (!ctx || !from || this.asked.has(tongue)) return;
     this.asked.add(tongue);
     try {
+      // Kept at the rate of the file: half the memory of the usual one.
+      const small = new OfflineAudioContext(1, 1, RATE);
       this.files.set(
         tongue,
-        await ctx.decodeAudioData(await loadFile(from.file)),
+        await small.decodeAudioData(await loadFile(from.file)),
       );
     } catch (error) {
       this.asked.delete(tongue);
