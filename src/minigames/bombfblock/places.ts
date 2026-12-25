@@ -109,7 +109,7 @@ export function placesOf(campus: Campus, query: NavMeshQuery): Places {
     round,
     line,
     toBlock: Math.atan2(-(middle[0] - line[0]), -(middle[2] - line[2])),
-    gate: spot((x0 + x1) / 2 + 7, z0 - 17),
+    gate: spot((x0 + x1) / 2 - 2, z0 - 17),
     outs: outs.length ? outs : [spot((x0 + x1) / 2, z0 - 6)],
     middle,
     round4: (

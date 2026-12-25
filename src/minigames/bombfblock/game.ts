@@ -140,7 +140,14 @@ export class BombGame extends WorldGame {
   private chasing = 0;
   private readonly hero: Hero;
   private planting?:
-    { corner: number; box: ToyBox; t: number; heard: number } | undefined;
+    | {
+        corner: number;
+        box: ToyBox;
+        t: number;
+        heard: number;
+        eye: readonly [number, number];
+      }
+    | undefined;
   private safe?: SafeLine;
   private readonly crowd: Runner[] = [];
   private inside = PEOPLE;
@@ -150,6 +157,8 @@ export class BombGame extends WorldGame {
   private flock?: Flock;
   private count = COUNT + 1;
   private beepAt = 0;
+  /** Way from the box in the countdown to its camera. */
+  private near4?: readonly [number, number];
   /** Seconds since the first blast. */
   private bang = -1;
   private shots: Shot[] = [];
@@ -244,6 +253,48 @@ export class BombGame extends WorldGame {
     this.own = on;
     this.page?.classList.toggle('playing-film', on);
     if (!on) this.lens(this.fov);
+  }
+  /**
+   * Where a low camera sees `at` without a wall, tree or car between: the way
+   * from there to the camera (x, z). `yaw` is the direction of the block,
+   * `turn` the angle to it that would be nicest (degrees).
+   */
+  private clear(
+    at: Vec3,
+    yaw: number,
+    far: number,
+    turn: number,
+  ): readonly [number, number] {
+    const { R, world, player } = this.ctx;
+    let best: readonly [number, number] = [
+        Math.sin(yaw) * far,
+        Math.cos(yaw) * far,
+      ],
+      most = -Infinity;
+    for (let a = -165; a <= 180; a += 15) {
+      const b = yaw + (a * Math.PI) / 180,
+        dx = -Math.sin(b),
+        dz = -Math.cos(b);
+      const hit = world.castRay(
+        new R.Ray(
+          { x: at[0], y: at[1] + 0.5, z: at[2] },
+          { x: dx, y: 0, z: dz },
+        ),
+        far + 0.5,
+        true,
+        undefined,
+        undefined,
+        player.collider,
+      );
+      const free = hit ? Math.max(0, hit.timeOfImpact - 0.4) : far;
+      const good =
+        Math.min(1, free / far) * 3 - Math.abs(Math.abs(a) - turn) / 90;
+      if (good <= most) continue;
+      most = good;
+      const d = Math.max(0.9, Math.min(far, free));
+      best = [dx * d, dz * d];
+    }
+    return best;
   }
   private lens(fov: number) {
     const cam = this.ctx.camera as THREE.PerspectiveCamera;
@@ -380,9 +431,9 @@ export class BombGame extends WorldGame {
       const k = Math.min(1, p.t / PLANT);
       this.look(
         [
-          c.at[0] + fx * (1.0 + 0.1 * k) - fz * (1.75 - 0.35 * k),
-          c.at[1] + 0.52 - 0.1 * k,
-          c.at[2] + fz * (1.0 + 0.1 * k) + fx * (1.75 - 0.35 * k),
+          c.at[0] + fx * 0.45 + p.eye[0] * (1 - 0.18 * k),
+          c.at[1] + 0.56 - 0.1 * k,
+          c.at[2] + fz * 0.45 + p.eye[1] * (1 - 0.18 * k),
         ],
         [c.at[0] + fx * 0.35, c.at[1] + 0.62 - 0.2 * k, c.at[2] + fz * 0.35],
         52,
@@ -426,7 +477,22 @@ export class BombGame extends WorldGame {
     if (this.away(c.at) < REACH && input.isHeld('interact')) {
       input.consume('interact');
       const box = new ToyBox(this.root, this.kit);
-      this.planting = { corner: n, box, t: 0, heard: 0 };
+      this.planting = {
+        corner: n,
+        box,
+        t: 0,
+        heard: 0,
+        eye: this.clear(
+          [
+            c.at[0] - Math.sin(c.yaw) * 0.45,
+            c.at[1],
+            c.at[2] - Math.cos(c.yaw) * 0.45,
+          ],
+          c.yaw,
+          2.1,
+          75,
+        ),
+      };
       this.hero.show(true);
       this.hero.plant(c.at, c.yaw, box);
       this.film(true);
@@ -740,12 +806,10 @@ export class BombGame extends WorldGame {
         k = (8.6 - left) / 2.4;
       const fx = -Math.sin(c.yaw),
         fz = -Math.cos(c.yaw);
+      // From outside, the wall behind it.
+      const e = (this.near4 ??= this.clear(box.at, c.yaw, 1.7, 155));
       return this.look(
-        [
-          bx - fx * (1.5 - 0.3 * k) + fz * 0.5,
-          by + 0.26,
-          bz - fz * (1.5 - 0.3 * k) - fx * 0.5,
-        ],
+        [bx + e[0] * (1 - 0.2 * k), by + 0.28, bz + e[1] * (1 - 0.2 * k)],
         [bx + fx * 0.6, by + 0.75, bz + fz * 0.6],
         50,
       );
