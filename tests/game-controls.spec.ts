@@ -20,6 +20,7 @@ async function open(page: Page, area: string, id: string, mode: string) {
   await phone.getByTestId(`play-${id}-${mode}`).click();
   await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
   await expect(page.getByTestId('mg-status')).not.toHaveText('Starting…');
+  if (id === 'futsal') await page.getByTestId('set-go').click();
 }
 
 /** Runs in the page: waits for a moment of the game and acts in that picture. */

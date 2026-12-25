@@ -134,6 +134,13 @@ export async function startCricket(page: Page): Promise<void> {
   await page.mouse.click(400, 260);
   await expect(page.getByTestId('mg-status')).toContainText('Over');
 }
+/** Futsal opens with one screen; a click then skips the walk of the teams. */
+export async function startFutsal(page: Page): Promise<void> {
+  await page.getByTestId('set-go').click();
+  await page.waitForTimeout(900);
+  await page.mouse.click(400, 260);
+  await expect(page.getByTestId('futsal-board')).toBeVisible();
+}
 /** Esc pauses a cricket match; leaving is a choice of its own. */
 export async function leaveCricket(page: Page): Promise<void> {
   await expect(page.getByTestId('mg-question')).toBeVisible();
