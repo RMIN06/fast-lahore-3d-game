@@ -1,0 +1,213 @@
+import * as THREE from 'three';
+import { air } from '../../realism/atmosphere';
+import type { MiniGameContext, Vec3 } from '../types';
+import { Somebody } from '../world/people';
+import { pointAlong, wayLength } from '../world/routes';
+
+// Chacha with the torch: he walks round the block and must not see the bag.
+
+/** How strongly he sees somebody: 0 not at all .. 1 right in his light. */
+export function seen(
+  guard: Vec3,
+  /** Direction of his torch (yaw). */
+  yaw: number,
+  player: readonly number[],
+  far: number,
+  /** Half the angle of the torch (degrees). */
+  wide: number,
+): number {
+  const dx = player[0]! - guard[0],
+    dz = player[2]! - guard[2],
+    d = Math.hypot(dx, dz);
+  // Whoever bumps into him is noticed from behind as well.
+  if (d < 1.3) return 1;
+  if (d > far) return 0;
+  const off =
+    Math.abs(
+      Math.atan2(
+        Math.sin(Math.atan2(-dx, -dz) - yaw),
+        Math.cos(Math.atan2(-dx, -dz) - yaw),
+      ),
+    ) *
+    (180 / Math.PI);
+  if (off > wide) return 0;
+  return 1 - 0.65 * (d / far);
+}
+
+/** Light on the ground and in the air: what his torch shows. */
+function beam(far: number, wide: number): THREE.Mesh {
+  const r = Math.tan((wide * Math.PI) / 180) * far;
+  const g = new THREE.CylinderGeometry(0.05, r, far, 28, 1, true)
+    .translate(0, -far / 2, 0)
+    .rotateX(Math.PI / 2)
+    .rotateX(0.13);
+  // The upper half would shine into the trees.
+  g.scale(1, 0.42, 1);
+  return new THREE.Mesh(
+    g,
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      uniforms: { uWarn: { value: 0 } },
+      vertexShader: `varying float vFar; varying float vEdge;
+void main(){ vFar = -position.z / ${far.toFixed(1)}; vec4 e = modelViewMatrix * vec4(position, 1.0);
+vEdge = abs(dot(normalize(normalMatrix * normal), normalize(e.xyz))); gl_Position = projectionMatrix * e; }`,
+      fragmentShader: `uniform float uWarn; varying float vFar; varying float vEdge;
+void main(){ float a = pow(1.0 - clamp(vFar, 0.0, 1.0), 1.6) * smoothstep(0.0, 0.7, vEdge) * 0.2;
+gl_FragColor = vec4(mix(vec3(1.0, 0.93, 0.72), vec3(1.0, 0.3, 0.16), uWarn) * a, a);
+#include <colorspace_fragment>
+}`,
+    }),
+  );
+}
+
+export interface GuardPlan {
+  pace: number;
+  sees: number;
+  wide: number;
+}
+
+export class Guard {
+  readonly body: Somebody;
+  private readonly light: THREE.Mesh;
+  private readonly long: number;
+  private along: number;
+  private wait = 0;
+  private swing = 0;
+  private way: 'round' | 'after' = 'round';
+  private readonly ray;
+  /** Yaw of his torch. */
+  yaw = 0;
+  /** 0..1: how sure he is; at 1 he has seen the player. */
+  sure = 0;
+
+  constructor(
+    private readonly ctx: MiniGameContext,
+    parent: THREE.Object3D,
+    /** His round, closed. */
+    private readonly round: readonly Vec3[],
+    private readonly plan: GuardPlan,
+    from = 0,
+  ) {
+    this.long = wayLength(round);
+    this.along = from * this.long;
+    const { at, yaw } = pointAlong(round, this.along);
+    this.body = new Somebody(parent, 'guard', '#39424c', at, yaw);
+    this.yaw = yaw;
+    this.light = beam(plan.sees, plan.wide);
+    this.light.renderOrder = 18;
+    parent.add(this.light);
+    this.ray = new ctx.R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
+  }
+  get at(): Vec3 {
+    return this.body.at;
+  }
+  /** Anything between his lamp and the player? */
+  private clear(p: readonly number[]): boolean {
+    const [x, y, z] = this.body.at,
+      { ray } = this;
+    ray.origin.x = x;
+    ray.origin.y = y + 1.45;
+    ray.origin.z = z;
+    const dx = p[0]! - x,
+      dy = p[1]! + 1.1 - y - 1.45,
+      dz = p[2]! - z,
+      d = Math.hypot(dx, dy, dz) || 1;
+    ray.dir.x = dx / d;
+    ray.dir.y = dy / d;
+    ray.dir.z = dz / d;
+    return !this.ctx.world.castRay(
+      ray,
+      Math.max(0, d - 0.4),
+      true,
+      undefined,
+      undefined,
+      this.ctx.player.collider,
+    );
+  }
+
+  /** He runs towards the player and shouts. */
+  chase() {
+    this.way = 'after';
+  }
+  /** Back to his round, on the far side of the block. */
+  again(player: readonly number[]) {
+    this.way = 'round';
+    this.sure = 0;
+    let best = 0,
+      far = -1;
+    for (let i = 0; i < 12; i += 1) {
+      const { at } = pointAlong(this.round, (i / 12) * this.long);
+      const d = Math.hypot(at[0] - player[0]!, at[2] - player[2]!);
+      if (d > far) {
+        far = d;
+        best = i / 12;
+      }
+    }
+    this.along = best * this.long;
+    this.wait = 0;
+    this.body.put(pointAlong(this.round, this.along).at);
+  }
+
+  update(dt: number, player: readonly number[]) {
+    const { body, plan } = this;
+    this.swing += dt;
+    if (this.way === 'after') {
+      const [x, y, z] = body.at,
+        d = Math.hypot(player[0]! - x, player[2]! - z);
+      this.yaw = Math.atan2(-(player[0]! - x), -(player[2]! - z));
+      if (d > 1.7) {
+        const s = Math.min(d - 1.6, 5.2 * dt) / d;
+        body.goto(
+          [
+            [x, y, z],
+            [x + (player[0]! - x) * s, y, z + (player[2]! - z) * s],
+          ],
+          5.2,
+        );
+      } else body.face(player);
+    } else {
+      this.wait -= dt;
+      const before = pointAlong(this.round, this.along);
+      if (this.wait <= 0) {
+        const step = plan.pace * dt;
+        this.along = (this.along + step) % this.long;
+        const now = pointAlong(this.round, this.along);
+        body.goto([body.at, now.at], plan.pace);
+        // At every corner he stands and looks around.
+        const turn = Math.abs(Math.sin((now.yaw - before.yaw) / 2));
+        if (turn > 0.45) this.wait = 2.2;
+      }
+      const ahead = pointAlong(this.round, (this.along + 1.5) % this.long).yaw;
+      const want =
+        ahead + Math.sin(this.swing * (this.wait > 0 ? 1.9 : 0.8)) * (this.wait > 0 ? 0.75 : 0.22);
+      this.yaw +=
+        Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw)) *
+        Math.min(1, dt * 3.2);
+      const s = seen(body.at, this.yaw, player, plan.sees, plan.wide);
+      this.sure =
+        s > 0 && this.clear(player)
+          ? Math.min(1, this.sure + dt * s * 2.3)
+          : Math.max(0, this.sure - dt * 0.7);
+    }
+    body.update(dt);
+    const [x, y, z] = body.at;
+    const hx = x + Math.cos(this.yaw) * 0.24 - Math.sin(this.yaw) * 0.3,
+      hz = z - Math.sin(this.yaw) * 0.24 - Math.cos(this.yaw) * 0.3;
+    this.light.position.set(hx, y + 1.12, hz);
+    this.light.rotation.y = this.yaw;
+    (this.light.material as THREE.ShaderMaterial).uniforms.uWarn!.value = this.sure;
+    // The one torch that lights the campus is his.
+    air.uTorch.value.set(hx, y + 1.12, hz, 6);
+    air.uTorchDir.value.set(-Math.sin(this.yaw) * 0.985, -0.17, -Math.cos(this.yaw) * 0.985, 0.9);
+  }
+  dispose() {
+    air.uTorch.value.set(0, -1000, 0, 0);
+    this.body.dispose();
+    this.light.removeFromParent();
+    this.light.geometry.dispose();
+    (this.light.material as THREE.Material).dispose();
+  }
+}

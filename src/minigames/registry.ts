@@ -128,4 +128,11 @@ export const MINIGAMES: Record<MiniGameId, MiniGameDef> = {
     ],
     load: () => import('./armwrestling/game').then((m) => m.armwrestling),
   }),
+  bombfblock: lazyGame({
+    id: 'bombfblock',
+    title: 'Bomb F Block',
+    about: 'x',
+    modes: [{ id: 'boom', label: 'The big boom' }],
+    load: () => import('./bombfblock/game').then((m) => m.bombfblock),
+  }),
 };

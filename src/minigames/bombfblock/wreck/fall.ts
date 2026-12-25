@@ -346,6 +346,15 @@ export function* fall(
       const m = moving[i]!;
       if (!m.free) continue;
       const v = m.body.linvel();
+      // Nothing is shot into the sky, however hard it was squeezed.
+      const flat = Math.hypot(v.x, v.z);
+      if (v.y > 3.2 || flat > 11) {
+        const k = flat > 11 ? 11 / flat : 1;
+        v.x *= k;
+        v.z *= k;
+        v.y = Math.min(v.y, 3.2);
+        m.body.setLinvel(v, true);
+      }
       const jolt = Math.hypot(v.x - m.vx, v.y - m.vy + 9.81 / 60, v.z - m.vz);
       m.since += 1;
       if (m.since > 3) {

@@ -45,11 +45,12 @@ export interface Leaf {
 export interface Batch {
   name: string;
   position: Float32Array;
-  normal: Float32Array;
+  /** Four numbers each, 1 = 127. */
+  normal: Int8Array;
   uv?: Float32Array | undefined;
   color?: Float32Array | undefined;
-  /** `Look` of each corner, for broken faces. */
-  look?: Float32Array | undefined;
+  /** Colour (square root of it) and `Look` x 40 of each corner, for broken faces. */
+  paint?: Uint8Array | undefined;
   /** Which leaf a corner belongs to. */
   leaf: Float32Array;
   index: Uint32Array;
@@ -141,14 +142,23 @@ class Pen {
       this.i.push(from, from + i - 1, from + i);
   }
   batch(): Batch {
+    const n = this.k.length,
+      normal = new Int8Array(n * 4),
+      paint = this.rubble ? new Uint8Array(n * 4) : undefined;
+    for (let i = 0; i < n; i += 1) {
+      for (let a = 0; a < 3; a += 1) {
+        normal[i * 4 + a] = Math.round(this.n[i * 3 + a]! * 127);
+        if (paint)
+          paint[i * 4 + a] = Math.round(Math.sqrt(this.c[i * 3 + a]!) * 255);
+      }
+      if (paint) paint[i * 4 + 3] = this.l[i]! * 40;
+    }
     return {
       name: this.name,
       position: new Float32Array(this.p),
-      normal: new Float32Array(this.n),
-      ...(this.rubble
-        ? { look: new Float32Array(this.l) }
-        : { uv: new Float32Array(this.t) }),
-      ...(this.rubble || this.colored
+      normal,
+      ...(paint ? { paint } : { uv: new Float32Array(this.t) }),
+      ...(this.colored && !this.rubble
         ? { color: new Float32Array(this.c) }
         : {}),
       leaf: new Float32Array(this.k),
@@ -176,6 +186,80 @@ function clip(poly: readonly Row[], n: P3, d: number): Row[] {
   return out;
 }
 const at = (r: Row): P3 => [r[0]!, r[1]!, r[2]!];
+
+/** A piece of glass: its plane, and the planes along its edges. */
+interface Hole {
+  n: P3;
+  d: number;
+  edges: Plane[];
+  low: P3;
+  high: P3;
+}
+/** How deep behind the glass the model closes the wall (m). */
+const BEHIND = 1.1;
+/** All glass; the model has a plain wall behind it, and there the wall must be open. */
+function holesOf(skins: readonly Skin[]): Hole[] {
+  const out: Hole[] = [];
+  for (const s of skins) {
+    if (!GLASS.has(s.name)) continue;
+    for (let t = 0; t < s.index.length; t += 3) {
+      const p = [0, 1, 2].map((k): P3 => {
+        const i = s.index[t + k]! * 3;
+        return [s.position[i]!, s.position[i + 1]!, s.position[i + 2]!];
+      });
+      const [a, b, c] = p as [P3, P3, P3];
+      const n = unit(
+        cross(
+          [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+          [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
+        ),
+      );
+      if (!Number.isFinite(n[0])) continue;
+      const edges = p.map((q, k): Plane => {
+        const e = p[(k + 1) % 3]!,
+          side = unit(cross([e[0] - q[0], e[1] - q[1], e[2] - q[2]], n));
+        return { n: side, d: dot(side, q) + 0.02 };
+      });
+      const low = [0, 1, 2].map(
+          (k) => Math.min(...p.map((q) => q[k]!)) - BEHIND * Math.abs(n[k]!) - 0.02,
+        ) as [number, number, number],
+        high = [0, 1, 2].map(
+          (k) => Math.max(...p.map((q) => q[k]!)) + BEHIND * Math.abs(n[k]!) + 0.02,
+        ) as [number, number, number];
+      out.push({ n, d: dot(n, a), edges, low, high });
+    }
+  }
+  return out;
+}
+/** A triangle of the wall without the parts that lie behind glass. */
+function open(tri: Row[], n: P3, holes: readonly Hole[]): Row[][] {
+  let parts = [tri];
+  const low = [0, 1, 2].map((a) => Math.min(...tri.map((p) => p[a]!))),
+    high = [0, 1, 2].map((a) => Math.max(...tri.map((p) => p[a]!)));
+  for (const h of holes) {
+    if (dot(h.n, n) < 0.97) continue;
+    if ([0, 1, 2].some((a) => h.low[a]! > high[a]! || h.high[a]! < low[a]!))
+      continue;
+    const deep = h.d - dot(h.n, at(tri[0]!));
+    if (deep < 0.01 || deep > BEHIND) continue;
+    const left: Row[][] = [];
+    for (const part of parts) {
+      let rest: Row[] = part;
+      const outside: Row[][] = [];
+      for (const e of h.edges) {
+        const off = clip(rest, [-e.n[0], -e.n[1], -e.n[2]], -e.d);
+        rest = clip(rest, e.n, e.d);
+        if (off.length > 2) outside.push(off);
+        if (rest.length < 3) break;
+      }
+      // Not touched at all: it stays in one piece.
+      if (rest.length < 3) left.push(part);
+      else left.push(...outside);
+    }
+    parts = left;
+  }
+  return parts;
+}
 
 interface Cell {
   lump: number;
@@ -282,6 +366,7 @@ export function takeApart(skins: readonly Skin[], plan: Plan): Pieces {
     while (i < cuts.length - 2 && v > cuts[i + 1]!) i += 1;
     return i;
   };
+  const holes = holesOf(skins);
   for (const s of skins) {
     if (DROPPED.test(s.name)) continue;
     const pen = new Pen(s.name, false, Boolean(s.color));
@@ -300,7 +385,24 @@ export function takeApart(skins: readonly Skin[], plan: Plan): Pieces {
         : []),
     ];
     for (let t = 0; t < s.index.length; t += 3) {
-      const tri = [0, 1, 2].map((k) => row(s.index[t + k]!));
+      const whole = [0, 1, 2].map((k) => row(s.index[t + k]!));
+      const flat = unit(
+        cross(
+          [
+            whole[1]![0]! - whole[0]![0]!,
+            whole[1]![1]! - whole[0]![1]!,
+            whole[1]![2]! - whole[0]![2]!,
+          ],
+          [
+            whole[2]![0]! - whole[0]![0]!,
+            whole[2]![1]! - whole[0]![1]!,
+            whole[2]![2]! - whole[0]![2]!,
+          ],
+        ),
+      );
+      for (const tri of WALLS.has(s.name) && Number.isFinite(flat[0])
+        ? open(whole, flat, holes)
+        : [whole]) {
       const least = (a: number) => Math.min(...tri.map((p) => p[a]!)),
         most = (a: number) => Math.max(...tri.map((p) => p[a]!));
       const outside =
@@ -317,20 +419,6 @@ export function takeApart(skins: readonly Skin[], plan: Plan): Pieces {
         pen.skin(tri, 0);
         continue;
       }
-      const flat = unit(
-        cross(
-          [
-            tri[1]![0]! - tri[0]![0]!,
-            tri[1]![1]! - tri[0]![1]!,
-            tri[1]![2]! - tri[0]![2]!,
-          ],
-          [
-            tri[2]![0]! - tri[0]![0]!,
-            tri[2]![1]! - tri[0]![1]!,
-            tri[2]![2]! - tri[0]![2]!,
-          ],
-        ),
-      );
       if (!Number.isFinite(flat[0])) continue;
       const lows = clip(tri, [0, 1, 0], base);
       if (lows.length > 2) pen.skin(lows, 0);
@@ -390,7 +478,7 @@ export function takeApart(skins: readonly Skin[], plan: Plan): Pieces {
                 }
               }
               if (GLASS.has(s.name) && s.name !== 'door') {
-                const m = points.reduce(
+                const m = points.reduce<number[]>(
                   (sum, p) => sum.map((v, q) => v + p[q]! / points.length),
                   [0, 0, 0],
                 );
@@ -399,6 +487,7 @@ export function takeApart(skins: readonly Skin[], plan: Plan): Pieces {
             }
           }
         }
+      }
       }
     }
   }
@@ -449,6 +538,15 @@ export function takeApart(skins: readonly Skin[], plan: Plan): Pieces {
   }
 
   // ---- floors, columns and inner walls
+  // The ground floor stays, and nobody looks down into the garage.
+  for (const f of box(
+    [x0 - 0.55, base - 1.4, z0 - 0.55],
+    [x1 + 0.55, base - 0.01, z1 + 0.55],
+    [Look.Floor, FLOOR],
+    [Look.Raw, CONCRETE],
+    [Look.Raw, CONCRETE],
+  ))
+    rubble.face(f.points, f.n, f.look, f.color, 0);
   const inVoid = (x: number, z: number) =>
     plan.voids.some(([a, b, c, d]) => x > a && x < b && z > c && z < d);
   const solid = (
