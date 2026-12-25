@@ -1,0 +1,128 @@
+{
+  "note": "Furniture in the big ground-floor halls that the layouts of src/systems/fixtures.ts leave empty: the entrance hall of the library, the long Medical Centre and the west half of the hall of Block D. Metres in the frame of the building (u, v as in src/systems/interior.ts). `face`: where somebody looks who sits on it or stands behind it; `n` pieces every `step`; `chairs` puts three chairs on both long sides of a table; `sit` makes a seat of it. `ways` stay free, people walk there. The library is furnished like the reading hall in the owner's photo (long tables, carrels, dark sofas); which things stand in which hall and where is a guess (OPEN_QUESTIONS #85).",
+  "confidence": "placeholder",
+  "halls": [
+    {
+      "building": "E",
+      "floor": "G",
+      "ways": [
+        [
+          [33.7, -18.5],
+          [19.2, -9.5]
+        ],
+        [
+          [33.7, -18.5],
+          [24.5, -4.1]
+        ]
+      ],
+      "pieces": [
+        {
+          "model": "table_library",
+          "at": [34.2, -11.8],
+          "face": "u+",
+          "n": 4,
+          "step": [0, 1.82],
+          "chairs": "Study desk"
+        },
+        {
+          "model": "table_library",
+          "at": [38.4, -11.8],
+          "face": "u+",
+          "n": 4,
+          "step": [0, 1.82],
+          "chairs": "Study desk"
+        },
+        {
+          "model": "carrel",
+          "at": [43.0, -15.4],
+          "face": "u+",
+          "n": 10,
+          "step": [0, 1.03]
+        },
+        {
+          "model": "chair_swivel",
+          "at": [42.86, -15.4],
+          "face": "u+",
+          "n": 10,
+          "step": [0, 1.03]
+        },
+        {
+          "model": "bookshelf",
+          "at": [33.0, -3.1],
+          "face": "v-",
+          "n": 4,
+          "step": [2.21, 0]
+        },
+        {
+          "model": "bookshelf",
+          "at": [33.0, -2.7],
+          "face": "v+",
+          "n": 4,
+          "step": [2.21, 0]
+        },
+        {
+          "model": "counter_library",
+          "at": [39.6, -16.6],
+          "face": "v+"
+        },
+        {
+          "model": "chair_office",
+          "at": [39.1, -17.55],
+          "face": "v+"
+        },
+        {
+          "model": "notice_board",
+          "at": [37.4, -18.415],
+          "face": "v+"
+        },
+        {
+          "model": "notice_board",
+          "at": [42.2, -18.415],
+          "face": "v+"
+        },
+        {
+          "model": "sofa_two",
+          "at": [43.4, -4.0],
+          "face": "u-",
+          "sit": "Sofa"
+        },
+        {
+          "model": "sofa_two",
+          "at": [43.4, -2.2],
+          "face": "u-",
+          "sit": "Sofa"
+        },
+        {
+          "model": "table_coffee",
+          "at": [41.9, -3.1],
+          "face": "u-"
+        },
+        {
+          "model": "plant_palm_drum",
+          "at": [31.3, -17.8],
+          "face": "v+"
+        },
+        {
+          "model": "plant_palm_drum",
+          "at": [36.3, -17.8],
+          "face": "v+"
+        },
+        {
+          "model": "plant_pothos_drum",
+          "at": [43.3, -1.0],
+          "face": "v-"
+        },
+        {
+          "model": "bin_blue",
+          "at": [31.0, -1.0],
+          "face": "v-"
+        },
+        {
+          "model": "water_cooler",
+          "at": [32.4, -0.96],
+          "face": "v-"
+        }
+      ]
+    }
+  ]
+}

@@ -18,6 +18,7 @@ import {
 import type { FixtureKind } from './fixtures';
 import { pointInPolygon } from './campus-geometry';
 import { SOLID } from './furniture-colliders';
+import { HALLS } from './halls';
 import { hasDoorLeaf, toLocal, toWorld } from './interior';
 import type { InteriorLayout, Rect } from './interior';
 import { picturesOn, planFloor } from '../realism/rooms-plan';
@@ -579,6 +580,51 @@ describe('room for everything', () => {
         }
     }
     expect(bad).toEqual([]);
+  });
+});
+
+describe('halls', () => {
+  const at = (l: InteriorLayout, i: { position: readonly number[] }) =>
+    toLocal(l.frame, [i.position[0]!, i.position[2]!]);
+  test('nothing stands where people walk through a big hall', () => {
+    for (const hall of HALLS) {
+      const l = layouts.find((x) => x.buildingId === hall.building)!;
+      const here = campusFurniture(campus, layouts).filter(
+        (i) =>
+          i.buildingId === hall.building &&
+          i.floorId === hall.floor &&
+          i.spaceId === hall.room,
+      );
+      for (const [[u0, v0], [u1, v1]] of hall.ways)
+        for (const i of here) {
+          const [u, v] = at(l, i),
+            [du, dv] = [u1 - u0, v1 - v0];
+          const t = Math.min(
+            1,
+            Math.max(0, ((u - u0) * du + (v - v0) * dv) / (du * du + dv * dv)),
+          );
+          const gap = Math.hypot(u - u0 - t * du, v - v0 - t * dv);
+          const [w, front, back] = SOLID[i.model] ?? [0.5, -0.25, 0.25];
+          if (/board|clock|extinguisher/.test(i.model)) continue;
+          expect(
+            gap,
+            `${hall.building}: ${i.model} at ${u.toFixed(1)}, ${v.toFixed(1)}`,
+          ).toBeGreaterThan(0.4 + Math.min(w, back - front) / 2);
+        }
+    }
+  });
+  test('the hall of the library is a reading hall, with places to sit', () => {
+    const items = campusFurniture(campus, layouts).filter(
+      (i) => i.buildingId === 'E' && !i.spaceId,
+    );
+    const count = (model: string) =>
+      items.filter((i) => i.model === model).length;
+    expect(count('table_library')).toBe(8);
+    expect(count('bookshelf')).toBe(8);
+    expect(count('counter_library')).toBe(1);
+    expect(count('notice_board')).toBeGreaterThan(0);
+    const seats = fixtures.filter((f) => f.id.startsWith('seat:hall-E-G:'));
+    expect(seats).toHaveLength(48);
   });
 });
 

@@ -12,6 +12,7 @@ import { centroid } from './geometry-utils';
 import type { FloorLayout, InteriorLayout, Rect, RoomLayout } from './interior';
 import { BOARD, hasDoorLeaf, inRect, toLocal, toWorld } from './interior';
 import { curveAt } from './curved-stair';
+import { hallPieces } from './halls';
 import { hash, rng } from './npc';
 
 // M10 fixtures: the things the player can use (seats, PCs, shelves, counters,
@@ -1861,6 +1862,57 @@ function passages(
   }
 }
 
+/** What data/details/halls.json puts into the halls that are empty otherwise. */
+function halls(
+  layout: InteriorLayout,
+  floor: FloorLayout,
+  out: Fixture[],
+  items: FurnitureItem[],
+) {
+  const { buildingId } = layout,
+    { floorId, base } = floor;
+  const random = rng(hash(`halls:${buildingId}:${floorId}`));
+  const loose = (by: number) => (random() * 2 - 1) * by;
+  hallPieces(buildingId, floorId, FURNITURE).forEach((p, i) => {
+    const [x, z] = toWorld(layout.frame, p.u, p.v);
+    const yaw = worldYaw(layout, p.du, p.dv),
+      tint = pickTint(p.model, random);
+    const where = {
+      buildingId,
+      floorId,
+      ...(p.room ? { spaceId: p.room } : {}),
+    };
+    if (p.sit) {
+      const kind = p.loose ? 'seat' : 'bench';
+      out.push({
+        id: `${kind}:hall-${buildingId}-${floorId}:${i}`,
+        kind,
+        position: [x, base, z],
+        yaw,
+        label: p.sit,
+        ...where,
+      });
+    }
+    items.push({
+      model: p.model,
+      position: [
+        x + (p.loose ? loose(0.02) : 0),
+        base,
+        z + (p.loose ? loose(0.02) : 0),
+      ],
+      yaw:
+        yaw +
+        (p.loose
+          ? loose(0.08)
+          : p.model.startsWith('plant')
+            ? random() * 6
+            : 0),
+      ...(tint ? { tint } : {}),
+      ...where,
+    });
+  });
+}
+
 /** Room for a bench: away from walls, planters, lamps and trees of the outdoor models. */
 const clearOutside = (x: number, z: number) =>
   outdoor.solids.every(([sx, sz, , w, d, , turn]) => {
@@ -2149,6 +2201,7 @@ function furnish(campus: Campus, layouts: InteriorLayout[]): Furnishing {
       }
       landingPrayer(layout, floor, all.fixtures, items);
       passages(layout, floor, items);
+      halls(layout, floor, all.fixtures, items);
       all.items.push(...clearWalls(layout, floor, items));
     }
   }
