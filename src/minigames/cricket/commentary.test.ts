@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { Commentary, fourSlots, shotSlot, sixSlots } from './commentary';
 import type { Choice } from './commentary';
@@ -17,15 +18,33 @@ const run = (c: Commentary, seconds: number) => {
   return heard;
 };
 
-test('both languages have the same slots, and Urdu has a script to read', () => {
+type Spoken = Record<
+  string,
+  { text: string; beats: { s: string; t: string }[] }[]
+>;
+const spoken = (tongue: 'en' | 'ur') =>
+  JSON.parse(
+    readFileSync(`scripts/commentary/${tongue}.json`, 'utf8'),
+  ) as Spoken;
+
+test('both languages have the same slots, and every line says how it is spoken', () => {
   expect(Object.keys(LINES.ur).sort()).toEqual(Object.keys(LINES.en).sort());
-  for (const list of Object.values(LINES.ur))
-    for (const line of list) {
-      expect(line.script).toMatch(/[\u0900-\u097f]/);
-      expect(line.text).toMatch(/^[\u0020-\u007e]+$/);
+  for (const tongue of ['en', 'ur'] as const) {
+    const source = spoken(tongue);
+    for (const [slot, texts] of Object.entries(LINES[tongue])) {
+      // Made with scripts/commentary-lines.mjs.
+      expect(source[slot]!.map((l) => l.text)).toEqual(texts);
+      expect(new Set(texts).size).toBe(texts.length);
+      for (const { text, beats } of source[slot]!) {
+        expect(text).toMatch(/^[\u0020-\u007e]{2,95}$/);
+        expect(beats.length).toBeGreaterThan(0);
+        for (const { s, t } of beats) {
+          expect(t).toMatch(/^(low|calm|rise|hold|burst|fall|fast)$/);
+          if (tongue === 'ur') expect(s).toMatch(/[\u0900-\u097f]/);
+        }
+      }
     }
-  for (const list of [...Object.values(LINES.en), ...Object.values(LINES.ur)])
-    for (const line of list) expect(line.text.length).toBeLessThan(120);
+  }
 });
 
 test('with both on, one calls the ball and the other answers; then they swap', () => {

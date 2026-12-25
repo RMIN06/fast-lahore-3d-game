@@ -94,6 +94,19 @@ export type Event =
   | { type: 'back' }
   | { type: 'dead' };
 
+/** What a commentator sees while the ball is live. */
+export interface News {
+  /**
+   * A man waits under it; it flies over the rope; it is up and nobody is there;
+   * it runs and somebody is after it; a throw that will be close.
+   */
+  kind: 'catch' | 'over' | 'up' | 'chase' | 'throw';
+  /** Seconds until everybody knows what became of it. */
+  left: number;
+  /** Somebody is close to where it comes down. */
+  near?: boolean;
+}
+
 type Input =
   | { at: number; do: 'swing'; aim: number; how: How }
   | { at: number; do: 'run' | 'back' };
@@ -883,6 +896,37 @@ export class Play {
       Math.hypot(half + from.x, from.z),
     );
     return at + Math.max(0.3, near / this.skill.arm) + BREAK - need;
+  }
+
+  /** How it stands just now, for the commentary. */
+  news(): News | undefined {
+    if (this.phase !== 'live' || !this.stroke) return undefined;
+    const { t, way, wayEnd } = this;
+    if (this.flying) {
+      const r = this.runners.find((x) => x.end === this.flying)!;
+      const left = this.due - t;
+      return this.away && Math.abs(this.left(r) - left - BREAK) < 0.5
+        ? { kind: 'throw', left }
+        : undefined;
+    }
+    if (this.holder >= 0) return undefined;
+    const rope =
+      wayEnd < MOST
+        ? this.wayFrom + wayEnd * GAP - t
+        : Number.POSITIVE_INFINITY;
+    if (!this.bounces && this.stroke.up > 0.3) {
+      if (this.catching) return { kind: 'catch', left: this.due - t };
+      const down = this.wayFrom + this.firstBounce * GAP - t;
+      const i = (Math.min(wayEnd, this.firstBounce, MOST) - 1) * 3;
+      const near = this.men.some(
+        (m) => Math.hypot(way[i]! - m.x, way[i + 2]! - m.z) < 13,
+      );
+      return rope <= down
+        ? { kind: 'over', left: rope, near }
+        : { kind: 'up', left: down, near };
+    }
+    const left = Math.min(rope, this.due - t);
+    return Number.isFinite(left) ? { kind: 'chase', left } : undefined;
   }
 
   /** On the way already, and there is time for one more after this one. */

@@ -1,0 +1,1618 @@
+{
+  "high": [
+    {
+      "text": "Utha ke khel diya...",
+      "beats": [{ "s": "उठा के खेल दिया...", "t": "rise" }]
+    },
+    {
+      "text": "Hawa mein gayi...",
+      "beats": [{ "s": "हवा में गई...", "t": "hold" }]
+    },
+    {
+      "text": "Oho! Oonchi hai...",
+      "beats": [
+        { "s": "ओहो!", "t": "burst" },
+        { "s": "ऊँची है...", "t": "rise" }
+      ]
+    },
+    {
+      "text": "Haath khol diye...",
+      "beats": [{ "s": "हाथ खोल दिए...", "t": "burst" }]
+    },
+    {
+      "text": "Poori jaan se maara...",
+      "beats": [{ "s": "पूरी जान से मारा...", "t": "rise" }]
+    },
+    {
+      "text": "Maar to diya hai...",
+      "beats": [{ "s": "मार तो दिया है...", "t": "low" }]
+    }
+  ],
+  "air": [
+    {
+      "text": "Gayi... gayi... gayi...",
+      "beats": [
+        { "s": "गई...", "t": "low" },
+        { "s": "गई...", "t": "rise" },
+        { "s": "गई...", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Utregi kahan...",
+      "beats": [{ "s": "उतरेगी कहाँ...", "t": "rise" }]
+    },
+    {
+      "text": "Jayegi? Jayegi?",
+      "beats": [
+        { "s": "जाएगी?", "t": "rise" },
+        { "s": "जाएगी?", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Abhi bhi oopar... aur oopar...",
+      "beats": [
+        { "s": "अभी भी ऊपर...", "t": "low" },
+        { "s": "और ऊपर...", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Saans ruk gayi sab ki...",
+      "beats": [{ "s": "साँस रुक गई सब की...", "t": "low" }]
+    }
+  ],
+  "under": [
+    {
+      "text": "Catch hoga? Nahi hoga?",
+      "beats": [
+        { "s": "कैच होगा?", "t": "rise" },
+        { "s": "नहीं होगा?", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Neeche fielder hai...",
+      "beats": [{ "s": "नीचे फ़ील्डर है...", "t": "low" }]
+    },
+    {
+      "text": "Pakar lega? Pakar lega?",
+      "beats": [
+        { "s": "पकड़ लेगा?", "t": "low" },
+        { "s": "पकड़ लेगा?", "t": "rise" }
+      ]
+    },
+    {
+      "text": "Fielder bhaaga... pohanch payega?",
+      "beats": [
+        { "s": "फ़ील्डर भागा...", "t": "fast" },
+        { "s": "पहुँच पाएगा?", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Mauqa hai... mauqa hai...",
+      "beats": [
+        { "s": "मौक़ा है...", "t": "low" },
+        { "s": "मौक़ा है...", "t": "rise" }
+      ]
+    },
+    {
+      "text": "Gend neeche... fielder neeche...",
+      "beats": [
+        { "s": "गेंद नीचे...", "t": "rise" },
+        { "s": "फ़ील्डर नीचे...", "t": "hold" }
+      ]
+    }
+  ],
+  "chase": [
+    {
+      "text": "Rok lega? Rok lega?",
+      "beats": [
+        { "s": "रोक लेगा?", "t": "rise" },
+        { "s": "रोक लेगा?", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Koi pakre is ko...",
+      "beats": [{ "s": "कोई पकड़े इस को...", "t": "fast" }]
+    },
+    {
+      "text": "Gend aage, fielder peeche...",
+      "beats": [
+        { "s": "गेंद आगे,", "t": "fast" },
+        { "s": "फ़ील्डर पीछे...", "t": "rise" }
+      ]
+    },
+    {
+      "text": "Rope qareeb hai... bohat qareeb...",
+      "beats": [
+        { "s": "रोप क़रीब है...", "t": "low" },
+        { "s": "बहुत क़रीब...", "t": "rise" }
+      ]
+    }
+  ],
+  "throw": [
+    { "text": "Throw aayi...", "beats": [{ "s": "थ्रो आई...", "t": "hold" }] },
+    {
+      "text": "Bhaago, bhaago...",
+      "beats": [{ "s": "भागो, भागो...", "t": "fast" }]
+    },
+    { "text": "Pohanchega?", "beats": [{ "s": "पहुँचेगा?", "t": "rise" }] }
+  ],
+  "runup": [
+    {
+      "text": "Bowler chal para... dekhte hain...",
+      "beats": [
+        { "s": "बॉलर चल पड़ा...", "t": "low" },
+        { "s": "देखते हैं...", "t": "rise" }
+      ]
+    },
+    {
+      "text": "Zara khamoshi... aa raha hai...",
+      "beats": [
+        { "s": "ज़रा ख़ामोशी...", "t": "low" },
+        { "s": "आ रहा है...", "t": "low" }
+      ]
+    },
+    {
+      "text": "Nazrein gend par... aur yeh aaya...",
+      "beats": [
+        { "s": "नज़रें गेंद पर...", "t": "low" },
+        { "s": "और ये आया...", "t": "rise" }
+      ]
+    },
+    {
+      "text": "Ab kya soch ke aa raha hai...",
+      "beats": [{ "s": "अब क्या सोच के आ रहा है...", "t": "low" }]
+    },
+    {
+      "text": "Aaya... aaya...",
+      "beats": [
+        { "s": "आया...", "t": "low" },
+        { "s": "आया...", "t": "rise" }
+      ]
+    }
+  ],
+  "six-huge": [
+    {
+      "text": "Chhakka! Campus ke bahar koi hai? Gend pakarna!",
+      "beats": [
+        { "s": "छक्का!", "t": "burst" },
+        { "s": "कैंपस के बाहर कोई है?", "t": "rise" },
+        { "s": "गेंद पकड़ना!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "Yeh... kya... maar diya! Itna bara chhakka!",
+      "beats": [
+        { "s": "ये...", "t": "low" },
+        { "s": "क्या...", "t": "hold" },
+        { "s": "मार दिया!", "t": "burst" },
+        { "s": "इतना बड़ा छक्का!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Chhakka! Yeh ground chhota par gaya bhai! Bohat chhota!",
+      "beats": [
+        { "s": "छक्का!", "t": "burst" },
+        { "s": "ये ग्राउंड छोटा पड़ गया भाई!", "t": "fast" },
+        { "s": "बहुत छोटा!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Bohat door... bohat hi door! Is ko kehte hain chhakka!",
+      "beats": [
+        { "s": "बहुत दूर...", "t": "rise" },
+        { "s": "बहुत ही दूर!", "t": "hold" },
+        { "s": "इस को कहते हैं छक्का!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Dikh rahi hai? Nahi! Gend ghayab! Chhakka!",
+      "beats": [
+        { "s": "दिख रही है?", "t": "low" },
+        { "s": "नहीं!", "t": "burst" },
+        { "s": "गेंद ग़ायब!", "t": "burst" },
+        { "s": "छक्का!", "t": "hold" }
+      ]
+    }
+  ],
+  "six-just": [
+    {
+      "text": "Rope ke paas... rope ke... paar! Chhakka!",
+      "beats": [
+        { "s": "रोप के पास...", "t": "low" },
+        { "s": "रोप के...", "t": "rise" },
+        { "s": "पार!", "t": "burst" },
+        { "s": "छक्का!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Kam par rahi hai... nahi! Nikal gayi! Chhakka!",
+      "beats": [
+        { "s": "कम पड़ रही है...", "t": "low" },
+        { "s": "नहीं!", "t": "burst" },
+        { "s": "निकल गई!", "t": "fast" },
+        { "s": "छक्का!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Bas zara sa faasla! Magar chhakka hai, chhakka!",
+      "beats": [
+        { "s": "बस ज़रा सा फ़ासला!", "t": "low" },
+        { "s": "मगर छक्का है, छक्का!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Dil ruk gaya tha mera! Paar hai! Paar hai! Chhakka!",
+      "beats": [
+        { "s": "दिल रुक गया था मेरा!", "t": "low" },
+        { "s": "पार है!", "t": "burst" },
+        { "s": "पार है!", "t": "burst" },
+        { "s": "छक्का!", "t": "hold" }
+      ]
+    }
+  ],
+  "six-straight": [
+    {
+      "text": "Seedha! Bilkul seedha! Jaise lakeer kheench di! Chhakka!",
+      "beats": [
+        { "s": "सीधा!", "t": "burst" },
+        { "s": "बिल्कुल सीधा!", "t": "rise" },
+        { "s": "जैसे लकीर खींच दी!", "t": "calm" },
+        { "s": "छक्का!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Bowler ke sar ke oopar se... woh dekhta reh gaya! Chhakka!",
+      "beats": [
+        { "s": "बॉलर के सर के ऊपर से...", "t": "rise" },
+        { "s": "वो देखता रह गया!", "t": "fall" },
+        { "s": "छक्का!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Umpire sahab, zara bach ke! Seedha... chhakka!",
+      "beats": [
+        { "s": "अंपायर साहब, ज़रा बच के!", "t": "fast" },
+        { "s": "सीधा...", "t": "rise" },
+        { "s": "छक्का!", "t": "burst" }
+      ]
+    }
+  ],
+  "six-leg": [
+    {
+      "text": "Leg side par... utha ke... phaink diya! Chhakka!",
+      "beats": [
+        { "s": "लेग साइड पर...", "t": "low" },
+        { "s": "उठा के...", "t": "rise" },
+        { "s": "फेंक दिया!", "t": "burst" },
+        { "s": "छक्का!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Kalai ghumayi... aur leg side ke paar! Itna aasaan? Chhakka!",
+      "beats": [
+        { "s": "कलाई घुमाई...", "t": "low" },
+        { "s": "और लेग साइड के पार!", "t": "rise" },
+        { "s": "इतना आसान?", "t": "calm" },
+        { "s": "छक्का!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Leg side walo, sambhal ke! Aa gaya chhakka!",
+      "beats": [
+        { "s": "लेग साइड वालो, सँभल के!", "t": "fast" },
+        { "s": "आ गया", "t": "rise" },
+        { "s": "छक्का!", "t": "burst" }
+      ]
+    }
+  ],
+  "six-off": [
+    {
+      "text": "Off side par chhakka! Bhai, yeh maara kaise? Maara kaise?",
+      "beats": [
+        { "s": "ऑफ़ साइड पर छक्का!", "t": "burst" },
+        { "s": "भाई, ये मारा कैसे?", "t": "low" },
+        { "s": "मारा कैसे?", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Jagah banayi... aur off side ke oopar se... chhakka!",
+      "beats": [
+        { "s": "जगह बनाई...", "t": "low" },
+        { "s": "और ऑफ़ साइड के ऊपर से...", "t": "rise" },
+        { "s": "छक्का!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Off side ke oopar se! Is ke liye jigar chahiye! Chhakka!",
+      "beats": [
+        { "s": "ऑफ़ साइड के ऊपर से!", "t": "rise" },
+        { "s": "इस के लिए जिगर चाहिए!", "t": "calm" },
+        { "s": "छक्का!", "t": "burst" }
+      ]
+    }
+  ],
+  "six-again": [
+    {
+      "text": "Pichli gend abhi mili nahi... yeh bhi gayi! Chhakka!",
+      "beats": [
+        { "s": "पिछली गेंद अभी मिली नहीं...", "t": "low" },
+        { "s": "ये भी गई!", "t": "rise" },
+        { "s": "छक्का!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Ek aur! Arrey, ek aur! Chhakke par chhakka!",
+      "beats": [
+        { "s": "एक और!", "t": "burst" },
+        { "s": "अरे, एक और!", "t": "fast" },
+        { "s": "छक्के पर छक्का!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Dobara? Nahi bhai... haan! Dobara! Chhakka!",
+      "beats": [
+        { "s": "दोबारा?", "t": "low" },
+        { "s": "नहीं भाई...", "t": "calm" },
+        { "s": "हाँ! दोबारा!", "t": "burst" },
+        { "s": "छक्का!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Phir se maar diya! Phir se! Chhakka! Koi roke is ko!",
+      "beats": [
+        { "s": "फिर से मार दिया!", "t": "burst" },
+        { "s": "फिर से!", "t": "rise" },
+        { "s": "छक्का!", "t": "burst" },
+        { "s": "कोई रोके इस को!", "t": "fast" }
+      ]
+    }
+  ],
+  "six": [
+    {
+      "text": "Aur yeh... chhakka! Kya maara hai!",
+      "beats": [
+        { "s": "और ये...", "t": "hold" },
+        { "s": "छक्का!", "t": "burst" },
+        { "s": "क्या मारा है!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Balle ki awaaz ne hi bata diya tha... chhakka!",
+      "beats": [
+        { "s": "बल्ले की आवाज़ ने ही बता दिया था...", "t": "low" },
+        { "s": "छक्का!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Utri... lekin boundary ke us paar! Chhay run!",
+      "beats": [
+        { "s": "उतरी...", "t": "low" },
+        { "s": "लेकिन बाउंड्री के उस पार!", "t": "rise" },
+        { "s": "छे रन!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Oye hoye hoye! Yeh to gayi! Chhakka!",
+      "beats": [
+        { "s": "ओए होए होए!", "t": "fast" },
+        { "s": "ये तो गई!", "t": "rise" },
+        { "s": "छक्का!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Paar... paar... boundary paar! Chhakka!",
+      "beats": [
+        { "s": "पार...", "t": "rise" },
+        { "s": "पार...", "t": "rise" },
+        { "s": "बाउंड्री पार!", "t": "hold" },
+        { "s": "छक्का!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Chhakka! Bhaagna chhoro... aaram se khare raho!",
+      "beats": [
+        { "s": "छक्का!", "t": "burst" },
+        { "s": "भागना छोड़ो...", "t": "calm" },
+        { "s": "आराम से खड़े रहो!", "t": "fall" }
+      ]
+    }
+  ],
+  "caught": [
+    {
+      "text": "Pakar liya! Pakar liya! Out!",
+      "beats": [
+        { "s": "पकड़ लिया!", "t": "burst" },
+        { "s": "पकड़ लिया!", "t": "burst" },
+        { "s": "आउट!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Haan... haan... catch! Kya catch pakra hai!",
+      "beats": [
+        { "s": "हाँ...", "t": "low" },
+        { "s": "हाँ...", "t": "rise" },
+        { "s": "कैच!", "t": "burst" },
+        { "s": "क्या कैच पकड़ा है!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Chhoot gayi? Nahi! Thaam li! Out hai, out!",
+      "beats": [
+        { "s": "छूट गई?", "t": "low" },
+        { "s": "नहीं!", "t": "burst" },
+        { "s": "थाम ली!", "t": "burst" },
+        { "s": "आउट है, आउट!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Ho gaya catch! Ho gaya! Ab jaana parega!",
+      "beats": [
+        { "s": "हो गया कैच!", "t": "burst" },
+        { "s": "हो गया!", "t": "hold" },
+        { "s": "अब जाना पड़ेगा!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Seedhi haathon mein... aur wahin reh gayi! Out!",
+      "beats": [
+        { "s": "सीधी हाथों में...", "t": "rise" },
+        { "s": "और वहीं रह गई!", "t": "fall" },
+        { "s": "आउट!", "t": "burst" }
+      ]
+    }
+  ],
+  "dropped": [
+    {
+      "text": "Haathon mein... aur chhoot gayi! Arrey yaar!",
+      "beats": [
+        { "s": "हाथों में...", "t": "rise" },
+        { "s": "और छूट गई!", "t": "burst" },
+        { "s": "अरे यार!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Pakar liya... nahi! Nahi! Catch gira diya!",
+      "beats": [
+        { "s": "पकड़ लिया...", "t": "rise" },
+        { "s": "नहीं!", "t": "burst" },
+        { "s": "नहीं!", "t": "burst" },
+        { "s": "कैच गिरा दिया!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Gir gaya catch! Ab yeh fielder raat bhar nahi soyega!",
+      "beats": [
+        { "s": "गिर गया कैच!", "t": "burst" },
+        { "s": "अब ये फ़ील्डर रात भर नहीं सोएगा!", "t": "low" }
+      ]
+    }
+  ],
+  "safe": [
+    {
+      "text": "Gir gayi! Kisi ke haath nahi aayi! Jaan mein jaan aayi!",
+      "beats": [
+        { "s": "गिर गई!", "t": "burst" },
+        { "s": "किसी के हाथ नहीं आई!", "t": "fast" },
+        { "s": "जान में जान आई!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Aur giri... khaali jagah par! Wahan koi tha hi nahi!",
+      "beats": [
+        { "s": "और गिरी...", "t": "rise" },
+        { "s": "ख़ाली जगह पर!", "t": "burst" },
+        { "s": "वहाँ कोई था ही नहीं!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Bach gaya! Bach gaya! Fielder se door giri!",
+      "beats": [
+        { "s": "बच गया!", "t": "burst" },
+        { "s": "बच गया!", "t": "hold" },
+        { "s": "फ़ील्डर से दूर गिरी!", "t": "fall" }
+      ]
+    }
+  ],
+  "home": [
+    {
+      "text": "Pohanch gaya! Pohanch gaya! Baal baal bacha!",
+      "beats": [
+        { "s": "पहुँच गया!", "t": "burst" },
+        { "s": "पहुँच गया!", "t": "burst" },
+        { "s": "बाल बाल बचा!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Andar hai! Andar hai! Jaan nikaal di thi is ne!",
+      "beats": [
+        { "s": "अंदर है!", "t": "burst" },
+        { "s": "अंदर है!", "t": "hold" },
+        { "s": "जान निकाल दी थी इस ने!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Throw tez thi... magar yeh us se bhi tez! Bach gaya!",
+      "beats": [
+        { "s": "थ्रो तेज़ थी...", "t": "low" },
+        { "s": "मगर ये उस से भी तेज़!", "t": "rise" },
+        { "s": "बच गया!", "t": "burst" }
+      ]
+    }
+  ],
+  "runout": [
+    {
+      "text": "Nahi pohancha! Nahi pohancha! Run out!",
+      "beats": [
+        { "s": "नहीं पहुँचा!", "t": "burst" },
+        { "s": "नहीं पहुँचा!", "t": "rise" },
+        { "s": "रन आउट!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Seedhi stumps par! Gaya! Run out!",
+      "beats": [
+        { "s": "सीधी स्टंप्स पर!", "t": "burst" },
+        { "s": "गया!", "t": "hold" },
+        { "s": "रन आउट!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Ek qadam... bas ek qadam reh gaya! Run out!",
+      "beats": [
+        { "s": "एक क़दम...", "t": "low" },
+        { "s": "बस एक क़दम रह गया!", "t": "rise" },
+        { "s": "रन आउट!", "t": "burst" }
+      ]
+    }
+  ],
+  "four": [
+    {
+      "text": "Nahi rukegi... nahi rukegi... nahi ruki! Chauka!",
+      "beats": [
+        { "s": "नहीं रुकेगी...", "t": "rise" },
+        { "s": "नहीं रुकेगी...", "t": "rise" },
+        { "s": "नहीं रुकी!", "t": "burst" },
+        { "s": "चौका!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Gend jeet gayi... fielder haar gaya! Chauka!",
+      "beats": [
+        { "s": "गेंद जीत गई...", "t": "rise" },
+        { "s": "फ़ील्डर हार गया!", "t": "fall" },
+        { "s": "चौका!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Aur yeh... chauka! Kitni safai se nikaal diya!",
+      "beats": [
+        { "s": "और ये...", "t": "hold" },
+        { "s": "चौका!", "t": "burst" },
+        { "s": "कितनी सफ़ाई से निकाल दिया!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Rope tak... rope tak... pohanch gayi! Chaar run!",
+      "beats": [
+        { "s": "रोप तक...", "t": "rise" },
+        { "s": "रोप तक...", "t": "rise" },
+        { "s": "पहुँच गई!", "t": "burst" },
+        { "s": "चार रन!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Chauka! Haath malte reh gaye sab!",
+      "beats": [
+        { "s": "चौका!", "t": "burst" },
+        { "s": "हाथ मलते रह गए सब!", "t": "fall" }
+      ]
+    }
+  ],
+  "four-drive": [
+    {
+      "text": "Dekhte jaiye... bas dekhte jaiye... chauka! Kya drive thi!",
+      "beats": [
+        { "s": "देखते जाइए...", "t": "low" },
+        { "s": "बस देखते जाइए...", "t": "rise" },
+        { "s": "चौका!", "t": "burst" },
+        { "s": "क्या ड्राइव थी!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Makkhan! Bilkul makkhan! Chauka!",
+      "beats": [
+        { "s": "मक्खन!", "t": "calm" },
+        { "s": "बिल्कुल मक्खन!", "t": "hold" },
+        { "s": "चौका!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Is drive ke to poore number bante hain! Chauka!",
+      "beats": [
+        { "s": "इस ड्राइव के तो पूरे नंबर बनते हैं!", "t": "rise" },
+        { "s": "चौका!", "t": "burst" }
+      ]
+    }
+  ],
+  "four-cut": [
+    {
+      "text": "Zara si jagah mili... bas zara si... kaat diya! Chauka!",
+      "beats": [
+        { "s": "ज़रा सी जगह मिली...", "t": "low" },
+        { "s": "बस ज़रा सी...", "t": "low" },
+        { "s": "काट दिया!", "t": "burst" },
+        { "s": "चौका!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Chhuri ki tarah tez! Kya cut hai! Chaar run!",
+      "beats": [
+        { "s": "छुरी की तरह तेज़!", "t": "fast" },
+        { "s": "क्या कट है!", "t": "rise" },
+        { "s": "चार रन!", "t": "burst" }
+      ]
+    }
+  ],
+  "four-pull": [
+    {
+      "text": "Kheench ke maara! Kheench ke! Chauka!",
+      "beats": [
+        { "s": "खींच के मारा!", "t": "burst" },
+        { "s": "खींच के!", "t": "hold" },
+        { "s": "चौका!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Kamzor gend... aur poori saza! Chauka!",
+      "beats": [
+        { "s": "कमज़ोर गेंद...", "t": "low" },
+        { "s": "और पूरी सज़ा!", "t": "rise" },
+        { "s": "चौका!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Poore haq se maara hai yeh! Chaar run!",
+      "beats": [
+        { "s": "पूरे हक़ से मारा है ये!", "t": "fall" },
+        { "s": "चार रन!", "t": "burst" }
+      ]
+    }
+  ],
+  "four-lucky": [
+    {
+      "text": "Maara kahin, gayi kahin! Magar chauka to chauka hai!",
+      "beats": [
+        { "s": "मारा कहीं, गई कहीं!", "t": "fast" },
+        { "s": "मगर चौका तो चौका है!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Nikal gayi! Chauka! Qismat saath hai aaj!",
+      "beats": [
+        { "s": "निकल गई!", "t": "rise" },
+        { "s": "चौका!", "t": "burst" },
+        { "s": "क़िस्मत साथ है आज!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Yeh kaise hua? Batsman se mat poochhiye! Chauka!",
+      "beats": [
+        { "s": "ये कैसे हुआ?", "t": "low" },
+        { "s": "बैट्समैन से मत पूछिए!", "t": "calm" },
+        { "s": "चौका!", "t": "burst" }
+      ]
+    }
+  ],
+  "four-again": [
+    {
+      "text": "Ek aur chauka! Aaj rukna nahi hai kya?",
+      "beats": [
+        { "s": "एक और चौका!", "t": "burst" },
+        { "s": "आज रुकना नहीं है क्या?", "t": "calm" }
+      ]
+    },
+    {
+      "text": "Phir wahi! Phir chauka! Yeh ho kya raha hai bhai!",
+      "beats": [
+        { "s": "फिर वही!", "t": "burst" },
+        { "s": "फिर चौका!", "t": "burst" },
+        { "s": "ये हो क्या रहा है भाई!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "Chauke ke baad chauka! Bowler soch mein par gaya!",
+      "beats": [
+        { "s": "चौके के बाद चौका!", "t": "burst" },
+        { "s": "बॉलर सोच में पड़ गया!", "t": "low" }
+      ]
+    }
+  ],
+  "bowled": [
+    {
+      "text": "Bowled! Uraa diye danday! Uraa diye!",
+      "beats": [
+        { "s": "बोल्ड!", "t": "burst" },
+        { "s": "उड़ा दिए डंडे!", "t": "burst" },
+        { "s": "उड़ा दिए!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Balla yahan... gend wahan... wicket gayi! Bowled!",
+      "beats": [
+        { "s": "बल्ला यहाँ...", "t": "low" },
+        { "s": "गेंद वहाँ...", "t": "rise" },
+        { "s": "विकेट गई!", "t": "burst" },
+        { "s": "बोल्ड!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Andar ghus gayi... aur danda gaya! Clean bowled!",
+      "beats": [
+        { "s": "अंदर घुस गई...", "t": "rise" },
+        { "s": "और डंडा गया!", "t": "burst" },
+        { "s": "क्लीन बोल्ड!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Peeche mat dekho... stumps bikhar chuke hain! Bowled!",
+      "beats": [
+        { "s": "पीछे मत देखो...", "t": "low" },
+        { "s": "स्टंप्स बिखर चुके हैं!", "t": "rise" },
+        { "s": "बोल्ड!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Kaam tamaam! Bowled! Balla aata hi reh gaya!",
+      "beats": [
+        { "s": "काम तमाम!", "t": "burst" },
+        { "s": "बोल्ड!", "t": "hold" },
+        { "s": "बल्ला आता ही रह गया!", "t": "fall" }
+      ]
+    }
+  ],
+  "lbw": [
+    {
+      "text": "Umpire soch raha hai... de diya! De diya! Out!",
+      "beats": [
+        { "s": "अंपायर सोच रहा है...", "t": "low" },
+        { "s": "दे दिया!", "t": "burst" },
+        { "s": "दे दिया!", "t": "burst" },
+        { "s": "आउट!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Zor ki appeal... aur ungli... uth gayi! LBW!",
+      "beats": [
+        { "s": "ज़ोर की अपील...", "t": "rise" },
+        { "s": "और उँगली...", "t": "hold" },
+        { "s": "उठ गई!", "t": "burst" },
+        { "s": "एलबीडब्ल्यू!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Stumps ke bilkul saamne! Shak kaisa? Out!",
+      "beats": [
+        { "s": "स्टंप्स के बिल्कुल सामने!", "t": "rise" },
+        { "s": "शक कैसा?", "t": "low" },
+        { "s": "आउट!", "t": "burst" }
+      ]
+    }
+  ],
+  "six+": [
+    {
+      "text": "Main to apni kursi se khara ho gaya hoon!",
+      "beats": [{ "s": "मैं तो अपनी कुर्सी से खड़ा हो गया हूँ!", "t": "fast" }]
+    },
+    {
+      "text": "Bowler ko dekhiye... bechara kare bhi to kya kare!",
+      "beats": [
+        { "s": "बॉलर को देखिए...", "t": "low" },
+        { "s": "बेचारा करे भी तो क्या करे!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Koi jaaye bhai... gend dhoond ke laaye!",
+      "beats": [
+        { "s": "कोई जाए भाई...", "t": "calm" },
+        { "s": "गेंद ढूँढ के लाए!", "t": "rise" }
+      ]
+    },
+    {
+      "text": "Shor sun rahe hain? Sab ko ek aur chahiye!",
+      "beats": [
+        { "s": "शोर सुन रहे हैं?", "t": "rise" },
+        { "s": "सब को एक और चाहिए!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Dobara dikhao yaar! Dil nahi bhara abhi!",
+      "beats": [
+        { "s": "दोबारा दिखाओ यार!", "t": "fast" },
+        { "s": "दिल नहीं भरा अभी!", "t": "fall" }
+      ]
+    }
+  ],
+  "four+": [
+    {
+      "text": "Fielder ne bhi dil mein kaha hoga... wah!",
+      "beats": [
+        { "s": "फ़ील्डर ने भी दिल में कहा होगा...", "t": "low" },
+        { "s": "वाह!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Zor kahan lagaya? Timing thi yeh... sirf timing!",
+      "beats": [
+        { "s": "ज़ोर कहाँ लगाया?", "t": "rise" },
+        { "s": "टाइमिंग थी ये...", "t": "calm" },
+        { "s": "सिर्फ़ टाइमिंग!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Wah wah wah! Dil khush kar diya!",
+      "beats": [
+        { "s": "वाह वाह वाह!", "t": "rise" },
+        { "s": "दिल ख़ुश कर दिया!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Isi ke liye to hum yahan baithe hain!",
+      "beats": [{ "s": "इसी के लिए तो हम यहाँ बैठे हैं!", "t": "burst" }]
+    }
+  ],
+  "wicket+": [
+    {
+      "text": "Yahan se match palat sakta hai... likh lijiye aap!",
+      "beats": [
+        { "s": "यहाँ से मैच पलट सकता है...", "t": "low" },
+        { "s": "लिख लीजिए आप!", "t": "rise" }
+      ]
+    },
+    {
+      "text": "Lamba rasta hai wapsi ka... bohat lamba.",
+      "beats": [
+        { "s": "लंबा रास्ता है वापसी का...", "t": "low" },
+        { "s": "बहुत लंबा।", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Bowler ko dekho! Paaon zameen par nahi tik rahe!",
+      "beats": [
+        { "s": "बॉलर को देखो!", "t": "burst" },
+        { "s": "पाँव ज़मीन पर नहीं टिक रहे!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "Uff... kis waqt wicket gayi hai... kis waqt!",
+      "beats": [
+        { "s": "उफ़...", "t": "low" },
+        { "s": "किस वक़्त विकेट गई है...", "t": "calm" },
+        { "s": "किस वक़्त!", "t": "fall" }
+      ]
+    }
+  ],
+  "dot+": [
+    {
+      "text": "Ek ek run ke liye tarsa diya hai bowler ne!",
+      "beats": [{ "s": "एक एक रन के लिए तरसा दिया है बॉलर ने!", "t": "rise" }]
+    },
+    {
+      "text": "Single lo bhai, single! Har gend par chhakka nahi lagta!",
+      "beats": [
+        { "s": "सिंगल लो भाई, सिंगल!", "t": "fast" },
+        { "s": "हर गेंद पर छक्का नहीं लगता!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Dabao barh raha hai... ahista ahista...",
+      "beats": [
+        { "s": "दबाव बढ़ रहा है...", "t": "low" },
+        { "s": "आहिस्ता आहिस्ता...", "t": "low" }
+      ]
+    }
+  ],
+  "dot": [
+    {
+      "text": "Seedhi fielder ke paas. Koi run nahi.",
+      "beats": [
+        { "s": "सीधी फ़ील्डर के पास।", "t": "calm" },
+        { "s": "कोई रन नहीं।", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Run? Nahi! Wapas, wapas!",
+      "beats": [
+        { "s": "रन?", "t": "rise" },
+        { "s": "नहीं!", "t": "burst" },
+        { "s": "वापस, वापस!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "Kuch nahi mila. Bilkul kuch nahi.",
+      "beats": [
+        { "s": "कुछ नहीं मिला।", "t": "calm" },
+        { "s": "बिल्कुल कुछ नहीं।", "t": "low" }
+      ]
+    },
+    {
+      "text": "Fielder jaag raha tha. Khaali gend.",
+      "beats": [
+        { "s": "फ़ील्डर जाग रहा था।", "t": "calm" },
+        { "s": "ख़ाली गेंद।", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Nahi bhai... yahan se rasta band hai.",
+      "beats": [
+        { "s": "नहीं भाई...", "t": "rise" },
+        { "s": "यहाँ से रास्ता बंद है।", "t": "fall" }
+      ]
+    }
+  ],
+  "one": [
+    {
+      "text": "Ek run. Chalta hai.",
+      "beats": [
+        { "s": "एक रन।", "t": "calm" },
+        { "s": "चलता है।", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Chupke se ek chura liya!",
+      "beats": [{ "s": "चुपके से एक चुरा लिया!", "t": "low" }]
+    },
+    {
+      "text": "Aaram aaram se... ek run.",
+      "beats": [
+        { "s": "आराम आराम से...", "t": "calm" },
+        { "s": "एक रन।", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Daur pare... aur ek run mil gaya.",
+      "beats": [
+        { "s": "दौड़ पड़े...", "t": "fast" },
+        { "s": "और एक रन मिल गया।", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Wahan khela... yahan bhaage! Ek run.",
+      "beats": [
+        { "s": "वहाँ खेला...", "t": "low" },
+        { "s": "यहाँ भागे!", "t": "fast" },
+        { "s": "एक रन।", "t": "fall" }
+      ]
+    }
+  ],
+  "two": [
+    {
+      "text": "Ek... aur doosra bhi! Do run!",
+      "beats": [
+        { "s": "एक...", "t": "rise" },
+        { "s": "और दूसरा भी!", "t": "fast" },
+        { "s": "दो रन!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Wapas mur gaye! Doosra run! Kya tezi hai!",
+      "beats": [
+        { "s": "वापस मुड़ गए!", "t": "fast" },
+        { "s": "दूसरा रन!", "t": "burst" },
+        { "s": "क्या तेज़ी है!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Do run! Fielder ko thaka diya inhon ne!",
+      "beats": [
+        { "s": "दो रन!", "t": "burst" },
+        { "s": "फ़ील्डर को थका दिया इन्हों ने!", "t": "fall" }
+      ]
+    }
+  ],
+  "three": [
+    {
+      "text": "Teesra bhi? Haan, teesra bhi! Teen run!",
+      "beats": [
+        { "s": "तीसरा भी?", "t": "low" },
+        { "s": "हाँ, तीसरा भी!", "t": "fast" },
+        { "s": "तीन रन!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Bhaage ja rahe hain... bhaage ja rahe hain... teen run!",
+      "beats": [
+        { "s": "भागे जा रहे हैं...", "t": "fast" },
+        { "s": "भागे जा रहे हैं...", "t": "fast" },
+        { "s": "तीन रन!", "t": "burst" }
+      ]
+    }
+  ],
+  "beaten": [
+    {
+      "text": "Uff! Yeh kahan se nikal gayi!",
+      "beats": [
+        { "s": "उफ़!", "t": "burst" },
+        { "s": "ये कहाँ से निकल गई!", "t": "rise" }
+      ]
+    },
+    {
+      "text": "Balla ghooma... aur mili kya? Hawa! Sirf hawa!",
+      "beats": [
+        { "s": "बल्ला घूमा...", "t": "low" },
+        { "s": "और मिली क्या?", "t": "rise" },
+        { "s": "हवा!", "t": "burst" },
+        { "s": "सिर्फ़ हवा!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Lagi? Nahi lagi! Bowler ka dil toot gaya!",
+      "beats": [
+        { "s": "लगी?", "t": "low" },
+        { "s": "नहीं लगी!", "t": "burst" },
+        { "s": "बॉलर का दिल टूट गया!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Oho ho ho! Itne qareeb se? Bach gaye!",
+      "beats": [
+        { "s": "ओहो हो हो!", "t": "rise" },
+        { "s": "इतने क़रीब से?", "t": "low" },
+        { "s": "बच गए!", "t": "fall" }
+      ]
+    }
+  ],
+  "block": [
+    {
+      "text": "Achi gend thi. Izzat se rok li.",
+      "beats": [
+        { "s": "अच्छी गेंद थी।", "t": "calm" },
+        { "s": "इज़्ज़त से रोक ली।", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Balla seedha. Baat khatam.",
+      "beats": [
+        { "s": "बल्ला सीधा।", "t": "calm" },
+        { "s": "बात ख़त्म।", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Rok li... deewar ki tarah.",
+      "beats": [
+        { "s": "रोक ली...", "t": "low" },
+        { "s": "दीवार की तरह।", "t": "fall" }
+      ]
+    }
+  ],
+  "edge": [
+    { "text": "Kinara...", "beats": [{ "s": "किनारा...", "t": "hold" }] },
+    {
+      "text": "Oho! Kinara...",
+      "beats": [
+        { "s": "ओहो!", "t": "burst" },
+        { "s": "किनारा...", "t": "low" }
+      ]
+    },
+    {
+      "text": "Kinara laga...",
+      "beats": [{ "s": "किनारा लगा...", "t": "rise" }]
+    }
+  ],
+  "drive": [
+    {
+      "text": "Kya drive hai...",
+      "beats": [{ "s": "क्या ड्राइव है...", "t": "hold" }]
+    },
+    {
+      "text": "Aur yeh drive...",
+      "beats": [{ "s": "और ये ड्राइव...", "t": "rise" }]
+    },
+    {
+      "text": "Pyar se drive...",
+      "beats": [{ "s": "प्यार से ड्राइव...", "t": "low" }]
+    }
+  ],
+  "cut": [
+    {
+      "text": "Cut kar diya...",
+      "beats": [{ "s": "कट कर दिया...", "t": "burst" }]
+    },
+    { "text": "Kaat diya...", "beats": [{ "s": "काट दिया...", "t": "rise" }] }
+  ],
+  "pull": [
+    {
+      "text": "Ghuma diya...",
+      "beats": [{ "s": "घुमा दिया...", "t": "hold" }]
+    },
+    {
+      "text": "Zor se pull...",
+      "beats": [{ "s": "ज़ोर से पुल...", "t": "burst" }]
+    }
+  ],
+  "sweep": [
+    {
+      "text": "Baith ke sweep...",
+      "beats": [{ "s": "बैठ के स्वीप...", "t": "rise" }]
+    },
+    {
+      "text": "Aur yeh sweep...",
+      "beats": [{ "s": "और ये स्वीप...", "t": "hold" }]
+    }
+  ],
+  "glance": [
+    {
+      "text": "Bas mor diya...",
+      "beats": [{ "s": "बस मोड़ दिया...", "t": "low" }]
+    },
+    {
+      "text": "Halka sa chhua...",
+      "beats": [{ "s": "हल्का सा छुआ...", "t": "rise" }]
+    }
+  ],
+  "saved": [
+    {
+      "text": "Out? Nahi ji, nahi! Free hit hai! Bach gaya!",
+      "beats": [
+        { "s": "आउट?", "t": "low" },
+        { "s": "नहीं जी, नहीं!", "t": "fast" },
+        { "s": "फ़्री हिट है!", "t": "burst" },
+        { "s": "बच गया!", "t": "fall" }
+      ]
+    }
+  ],
+  "noball": [
+    {
+      "text": "No ball! Ab aayega maza... free hit!",
+      "beats": [
+        { "s": "नो बॉल!", "t": "burst" },
+        { "s": "अब आएगा मज़ा...", "t": "rise" },
+        { "s": "फ़्री हिट!", "t": "burst" }
+      ]
+    }
+  ],
+  "wide": [
+    {
+      "text": "Wide! Itni bahar? Muft ka ek run!",
+      "beats": [
+        { "s": "वाइड!", "t": "burst" },
+        { "s": "इतनी बाहर?", "t": "low" },
+        { "s": "मुफ़्त का एक रन!", "t": "fall" }
+      ]
+    }
+  ],
+  "over": [
+    {
+      "text": "Over khatam. Zara saans le lijiye.",
+      "beats": [
+        { "s": "ओवर ख़त्म।", "t": "calm" },
+        { "s": "ज़रा साँस ले लीजिए।", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Chhay gendein poori... magar abhi bohat kuch baaqi hai.",
+      "beats": [
+        { "s": "छे गेंदें पूरी...", "t": "calm" },
+        { "s": "मगर अभी बहुत कुछ बाक़ी है।", "t": "low" }
+      ]
+    },
+    {
+      "text": "Yeh over bhi gaya! Pata hi nahi chala!",
+      "beats": [
+        { "s": "ये ओवर भी गया!", "t": "rise" },
+        { "s": "पता ही नहीं चला!", "t": "fall" }
+      ]
+    }
+  ],
+  "lastover": [
+    {
+      "text": "Aakhri over! Ab koi palak nahi jhapkega!",
+      "beats": [
+        { "s": "आख़िरी ओवर!", "t": "burst" },
+        { "s": "अब कोई पलक नहीं झपकेगा!", "t": "low" }
+      ]
+    },
+    {
+      "text": "Chhay gendein... sirf chhay... aur sab kuch in mein hai!",
+      "beats": [
+        { "s": "छे गेंदें...", "t": "low" },
+        { "s": "सिर्फ़ छे...", "t": "low" },
+        { "s": "और सब कुछ इन में है!", "t": "burst" }
+      ]
+    }
+  ],
+  "lastball": [
+    {
+      "text": "Ek gend... poore match ki... ek gend!",
+      "beats": [
+        { "s": "एक गेंद...", "t": "low" },
+        { "s": "पूरे मैच की...", "t": "rise" },
+        { "s": "एक गेंद!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Aakhri gend... mera dil to zor zor se dharak raha hai!",
+      "beats": [
+        { "s": "आख़िरी गेंद...", "t": "low" },
+        { "s": "मेरा दिल तो ज़ोर ज़ोर से धड़क रहा है!", "t": "fast" }
+      ]
+    }
+  ],
+  "near": [
+    {
+      "text": "Qareeb hain... bohat qareeb... bas ek acha shot!",
+      "beats": [
+        { "s": "क़रीब हैं...", "t": "low" },
+        { "s": "बहुत क़रीब...", "t": "rise" },
+        { "s": "बस एक अच्छा शॉट!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Jeet saamne khari hai! Haath barhao aur le lo!",
+      "beats": [
+        { "s": "जीत सामने खड़ी है!", "t": "rise" },
+        { "s": "हाथ बढ़ाओ और ले लो!", "t": "burst" }
+      ]
+    }
+  ],
+  "tight": [
+    {
+      "text": "Gendein kam... run zyada... ab to maarna parega!",
+      "beats": [
+        { "s": "गेंदें कम...", "t": "low" },
+        { "s": "रन ज़्यादा...", "t": "low" },
+        { "s": "अब तो मारना पड़ेगा!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Ek ek se kaam nahi chalega! Bara shot chahiye... abhi!",
+      "beats": [
+        { "s": "एक एक से काम नहीं चलेगा!", "t": "fast" },
+        { "s": "बड़ा शॉट चाहिए...", "t": "rise" },
+        { "s": "अभी!", "t": "burst" }
+      ]
+    }
+  ],
+  "easy": [
+    {
+      "text": "Aaram se bhai, aaram se... match jeb mein hai.",
+      "beats": [
+        { "s": "आराम से भाई, आराम से...", "t": "calm" },
+        { "s": "मैच जेब में है।", "t": "fall" }
+      ]
+    }
+  ],
+  "fast": [
+    {
+      "text": "Dekhi aap ne? Nahi? Main ne bhi nahi dekhi!",
+      "beats": [
+        { "s": "देखी आप ने?", "t": "low" },
+        { "s": "नहीं?", "t": "rise" },
+        { "s": "मैं ने भी नहीं देखी!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Tez! Bohat tez! Goli thi, goli!",
+      "beats": [
+        { "s": "तेज़!", "t": "burst" },
+        { "s": "बहुत तेज़!", "t": "rise" },
+        { "s": "गोली थी, गोली!", "t": "fast" }
+      ]
+    }
+  ],
+  "swing": [
+    {
+      "text": "Seedhi aa rahi thi... seedhi... aur mur gayi!",
+      "beats": [
+        { "s": "सीधी आ रही थी...", "t": "low" },
+        { "s": "सीधी...", "t": "rise" },
+        { "s": "और मुड़ गई!", "t": "burst" }
+      ]
+    }
+  ],
+  "offspin": [
+    {
+      "text": "Giri... aur andar ko ghoom gayi! Yeh hai off spin!",
+      "beats": [
+        { "s": "गिरी...", "t": "low" },
+        { "s": "और अंदर को घूम गई!", "t": "rise" },
+        { "s": "ये है ऑफ़ स्पिन!", "t": "fall" }
+      ]
+    }
+  ],
+  "legspin": [
+    {
+      "text": "Giri kahan... gayi kahan! Leg spin ka kamaal!",
+      "beats": [
+        { "s": "गिरी कहाँ...", "t": "low" },
+        { "s": "गई कहाँ!", "t": "hold" },
+        { "s": "लेग स्पिन का कमाल!", "t": "fall" }
+      ]
+    }
+  ],
+  "yorker": [
+    {
+      "text": "Yorker! Paaon ke neeche se zameen nikaal di!",
+      "beats": [
+        { "s": "यॉर्कर!", "t": "burst" },
+        { "s": "पाँव के नीचे से ज़मीन निकाल दी!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "Seedhi jarr mein... kya yorker hai! Kya yorker!",
+      "beats": [
+        { "s": "सीधी जड़ में...", "t": "low" },
+        { "s": "क्या यॉर्कर है!", "t": "burst" },
+        { "s": "क्या यॉर्कर!", "t": "hold" }
+      ]
+    }
+  ],
+  "bouncer": [
+    {
+      "text": "Bouncer! Sar bachao bhai, sar!",
+      "beats": [
+        { "s": "बाउंसर!", "t": "burst" },
+        { "s": "सर बचाओ भाई, सर!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "Uff... kaan ke paas se guzri! Kya bouncer tha!",
+      "beats": [
+        { "s": "उफ़...", "t": "low" },
+        { "s": "कान के पास से गुज़री!", "t": "rise" },
+        { "s": "क्या बाउंसर था!", "t": "fall" }
+      ]
+    }
+  ],
+  "slower": [
+    {
+      "text": "Haath tez... gend ahista! Chakma de diya!",
+      "beats": [
+        { "s": "हाथ तेज़...", "t": "fast" },
+        { "s": "गेंद आहिस्ता!", "t": "low" },
+        { "s": "चकमा दे दिया!", "t": "burst" }
+      ]
+    }
+  ],
+  "googly": [
+    {
+      "text": "Ghoomni thi udhar... ghoom gayi idhar! Googly!",
+      "beats": [
+        { "s": "घूमनी थी उधर...", "t": "low" },
+        { "s": "घूम गई इधर!", "t": "rise" },
+        { "s": "गुगली!", "t": "burst" }
+      ]
+    }
+  ],
+  "intro": [
+    {
+      "text": "Assalam o alaikum! FAST Lahore ka ground, floodlights ki roshni, aur aap ke saath Zubair!",
+      "beats": [
+        { "s": "अस्सलाम ओ अलैकुम!", "t": "calm" },
+        { "s": "फ़ास्ट लाहौर का ग्राउंड,", "t": "rise" },
+        { "s": "फ़्लडलाइट्स की रोशनी,", "t": "rise" },
+        { "s": "और आप के साथ ज़ुबैर!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Yeh shor sun rahe hain? FAST Lahore mein aaj cricket hai... aur main hoon Zubair!",
+      "beats": [
+        { "s": "ये शोर सुन रहे हैं?", "t": "low" },
+        { "s": "फ़ास्ट लाहौर में आज क्रिकेट है...", "t": "burst" },
+        { "s": "और मैं हूँ ज़ुबैर!", "t": "fall" }
+      ]
+    }
+  ],
+  "intro+": [
+    {
+      "text": "Pitch dekhi hai aap ne? Aaj chhakke lagenge bhai... chhakke!",
+      "beats": [
+        { "s": "पिच देखी है आप ने?", "t": "low" },
+        { "s": "आज छक्के लगेंगे भाई...", "t": "rise" },
+        { "s": "छक्के!", "t": "burst" }
+      ]
+    }
+  ],
+  "toss": [
+    {
+      "text": "Dono kaptaan aamne saamne... aur sikka... hawa mein!",
+      "beats": [
+        { "s": "दोनों कप्तान आमने सामने...", "t": "low" },
+        { "s": "और सिक्का...", "t": "rise" },
+        { "s": "हवा में!", "t": "hold" }
+      ]
+    }
+  ],
+  "start": [
+    {
+      "text": "Bowler tayyar... batsman tayyar... aur Lahore? Lahore to kab se tayyar hai!",
+      "beats": [
+        { "s": "बॉलर तैयार...", "t": "low" },
+        { "s": "बैट्समैन तैयार...", "t": "low" },
+        { "s": "और लाहौर?", "t": "rise" },
+        { "s": "लाहौर तो कब से तैयार है!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Baatein bohat ho gayin... ab khel shuru!",
+      "beats": [
+        { "s": "बातें बहुत हो गईं...", "t": "calm" },
+        { "s": "अब खेल शुरू!", "t": "burst" }
+      ]
+    }
+  ],
+  "break": [
+    {
+      "text": "Innings khatam! Aadhi kahani ho gayi... asal imtihaan ab hai!",
+      "beats": [
+        { "s": "इनिंग्स ख़त्म!", "t": "calm" },
+        { "s": "आधी कहानी हो गई...", "t": "low" },
+        { "s": "असल इम्तिहान अब है!", "t": "burst" }
+      ]
+    }
+  ],
+  "won": [
+    {
+      "text": "Jeet gaye! Jeet gaye! Jeet gaye! Kya shaam hai yeh!",
+      "beats": [
+        { "s": "जीत गए!", "t": "burst" },
+        { "s": "जीत गए!", "t": "burst" },
+        { "s": "जीत गए!", "t": "hold" },
+        { "s": "क्या शाम है ये!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Kar dikhaya! Kar dikhaya! Yeh match... apna hua!",
+      "beats": [
+        { "s": "कर दिखाया!", "t": "burst" },
+        { "s": "कर दिखाया!", "t": "burst" },
+        { "s": "ये मैच...", "t": "rise" },
+        { "s": "अपना हुआ!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Lahore, shor machao! Yeh jeet yaad rahegi... bohat yaad rahegi!",
+      "beats": [
+        { "s": "लाहौर, शोर मचाओ!", "t": "burst" },
+        { "s": "ये जीत याद रहेगी...", "t": "rise" },
+        { "s": "बहुत याद रहेगी!", "t": "fall" }
+      ]
+    }
+  ],
+  "lost": [
+    {
+      "text": "Nahi ho saka aaj... magar sar ooncha rakhna, sar ooncha!",
+      "beats": [
+        { "s": "नहीं हो सका आज...", "t": "low" },
+        { "s": "मगर सर ऊँचा रखना,", "t": "rise" },
+        { "s": "सर ऊँचा!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Khatam... dil to toota hai... magar laray khoob!",
+      "beats": [
+        { "s": "ख़त्म...", "t": "low" },
+        { "s": "दिल तो टूटा है...", "t": "low" },
+        { "s": "मगर लड़े ख़ूब!", "t": "fall" }
+      ]
+    }
+  ],
+  "tie": [
+    {
+      "text": "Barabar! Match barabar! Na koi jeeta, na koi haara!",
+      "beats": [
+        { "s": "बराबर!", "t": "burst" },
+        { "s": "मैच बराबर!", "t": "hold" },
+        { "s": "न कोई जीता, न कोई हारा!", "t": "fast" }
+      ]
+    }
+  ],
+  "end+": [
+    {
+      "text": "Kya match tha! Meri to awaaz baith gayi. Apna khayal rakhiye!",
+      "beats": [
+        { "s": "क्या मैच था!", "t": "rise" },
+        { "s": "मेरी तो आवाज़ बैठ गई।", "t": "low" },
+        { "s": "अपना ख़याल रखिए!", "t": "fall" }
+      ]
+    }
+  ],
+  "by-Danial": [
+    {
+      "text": "Danial ke haath mein gend... ab raftaar dekhiye!",
+      "beats": [
+        { "s": "दानियाल के हाथ में गेंद...", "t": "low" },
+        { "s": "अब रफ़्तार देखिए!", "t": "burst" }
+      ]
+    }
+  ],
+  "by-Rafay": [
+    {
+      "text": "Rafay aa gaye... ab gend ghoomegi... andar ki taraf!",
+      "beats": [
+        { "s": "राफ़े आ गए...", "t": "calm" },
+        { "s": "अब गेंद घूमेगी...", "t": "low" },
+        { "s": "अंदर की तरफ़!", "t": "rise" }
+      ]
+    }
+  ],
+  "by-Shayan": [
+    {
+      "text": "Shayan aa rahe hain... in ki gend hawa mein raasta badalti hai!",
+      "beats": [
+        { "s": "शायान आ रहे हैं...", "t": "calm" },
+        { "s": "इन की गेंद हवा में रास्ता बदलती है!", "t": "rise" }
+      ]
+    }
+  ],
+  "by-Moiz": [
+    {
+      "text": "Moiz aaye hain! Leg spin ya googly? Boojho to jaanein!",
+      "beats": [
+        { "s": "मोइज़ आए हैं!", "t": "calm" },
+        { "s": "लेग स्पिन या गुगली?", "t": "low" },
+        { "s": "बूझो तो जानें!", "t": "rise" }
+      ]
+    }
+  ],
+  "in-Taimoor": [
+    {
+      "text": "Taimoor aaye hain. Drive khelein... to bas dekhte raho!",
+      "beats": [
+        { "s": "तैमूर आए हैं।", "t": "calm" },
+        { "s": "ड्राइव खेलें...", "t": "low" },
+        { "s": "तो बस देखते रहो!", "t": "rise" }
+      ]
+    }
+  ],
+  "in-Sarim": [
+    {
+      "text": "Sarim! Palak jhapki... aur woh doosri taraf!",
+      "beats": [
+        { "s": "सारिम!", "t": "burst" },
+        { "s": "पलक झपकी...", "t": "low" },
+        { "s": "और वो दूसरी तरफ़!", "t": "fast" }
+      ]
+    }
+  ],
+  "in-Zohaib": [
+    {
+      "text": "Zohaib aa gaye! Peeche ho jao sab... aur peeche!",
+      "beats": [
+        { "s": "ज़ोहैब आ गए!", "t": "burst" },
+        { "s": "पीछे हो जाओ सब...", "t": "fast" },
+        { "s": "और पीछे!", "t": "hold" }
+      ]
+    }
+  ],
+  "in-Haris": [
+    {
+      "text": "Ab Haris. Zara si jagah do... aur cut!",
+      "beats": [
+        { "s": "अब हारिस।", "t": "calm" },
+        { "s": "ज़रा सी जगह दो...", "t": "low" },
+        { "s": "और कट!", "t": "burst" }
+      ]
+    }
+  ],
+  "in-Fahad": [
+    {
+      "text": "Fahad aa gaye! Seedha maarte hain... aur bohat door!",
+      "beats": [
+        { "s": "फ़हद आ गए!", "t": "burst" },
+        { "s": "सीधा मारते हैं...", "t": "low" },
+        { "s": "और बहुत दूर!", "t": "hold" }
+      ]
+    }
+  ],
+  "in-Ahsan": [
+    {
+      "text": "Aakhri batsman... Ahsan. Ab sab kuch... in par hai.",
+      "beats": [
+        { "s": "आख़िरी बैट्समैन...", "t": "low" },
+        { "s": "अहसन।", "t": "calm" },
+        { "s": "अब सब कुछ...", "t": "rise" },
+        { "s": "इन पर है।", "t": "fall" }
+      ]
+    }
+  ]
+}

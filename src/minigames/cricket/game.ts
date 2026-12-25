@@ -31,6 +31,7 @@ import {
 import type { Choice } from './commentary';
 import type { Slot } from './commentary-lines';
 import { Entrance } from './entrance';
+import { LiveCall } from './live';
 import { Arrival } from '../sports/athlete';
 import type { Athlete, Motion, Stance } from '../sports/athlete';
 import { CRICKET, VOLLEYBALL_NET, cricketCourt } from '../sports/courts';
@@ -264,6 +265,7 @@ export class Cricket implements Session {
   private readonly screen: Screen;
   private readonly voice = new CommentaryVoice();
   private readonly talk = new Commentary(savedVoice(), this.voice);
+  private readonly live = new LiveCall(this.talk);
 
   phase: Phase = 'menu';
   level: Level = 'normal';
@@ -920,6 +922,7 @@ export class Cricket implements Session {
     const { ctx, ground } = this;
     this.batting = i.side === 'you';
     this.balls += 1;
+    this.live.begin();
     this.before(m);
     if (this.batting) {
       this.bowlerNow = bowlerOf(Math.floor(i.balls / 6), this.bowlers);
@@ -1001,6 +1004,8 @@ export class Cricket implements Session {
               ? 'easy'
               : 'near',
       );
+    // Else a word while he runs in, not before every ball.
+    else if (balls % 2) talk.say('runup', { fresh: 2 });
   }
   /** What the ball before brought: two in a row are worth a word. */
   private hitBefore: 4 | 6 | undefined;
@@ -1025,7 +1030,8 @@ export class Cricket implements Session {
         );
       else talk.say(four ? 'four' : 'six');
       talk.say(four ? 'four+' : 'six+', { fresh: 6 });
-    } else if (real.runs)
+    } else if (this.live.close) talk.say('home');
+    else if (real.runs)
       talk.say(real.runs === 1 ? 'one' : real.runs === 2 ? 'two' : 'three');
     else {
       // A good one has its name; a quiet ball needs few words, or none.
@@ -1245,6 +1251,7 @@ export class Cricket implements Session {
         this.clock += d;
         this.hands();
         this.go(this.clock);
+        this.live.follow(this.play.news());
         break;
       case 'result':
         this.clock += d;
@@ -1499,6 +1506,7 @@ export class Cricket implements Session {
         break;
       case 'bounce':
         this.bounce(e.speed, false);
+        if (live && play.bounces === 1) this.live.landed();
         break;
       case 'swing': {
         const who = this.pair[0]!;

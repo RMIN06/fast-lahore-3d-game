@@ -19,6 +19,8 @@ export const CHOICES: Record<Choice, string> = {
 export interface Mouth {
   /** Seconds the recordings last together; undefined when there are none. */
   say(tongue: Tongue, ids: readonly string[]): number | undefined;
+  /** Seconds one recording lasts; undefined when there is none. */
+  length?(tongue: Tongue, id: string): number | undefined;
   hush(): void;
 }
 export interface Caption {
@@ -41,6 +43,8 @@ const readFor = (text: string) => 0.9 + text.length * 0.052;
 /** A breath between two lines (s). */
 const BREATH = 0.05;
 const MOMENT = 0.6;
+/** This much of a line is still heard out when something urgent comes (s). */
+const LAST_WORD = 0.35;
 
 export class Commentary {
   caption: Caption | undefined;
@@ -70,29 +74,34 @@ export class Commentary {
   /**
    * Says a line of this slot. `now` cuts in; a slot that ends in `+` is the
    * answer of the second man. Of several slots any line will do. What was heard
-   * lately waits until most of the others have had their turn.
+   * lately waits until most of the others have had their turn. `within`: only a
+   * line that is over after so many seconds. False when there was none.
    */
   say(
     slots: Slot | readonly Slot[],
-    how: { now?: boolean; fresh?: number } = {},
-  ) {
+    how: { now?: boolean; fresh?: number; within?: number } = {},
+  ): boolean {
     const all = typeof slots === 'string' ? [slots] : slots;
     const answer = all[0]!.endsWith('+');
     const tongue = this.tongueOf(answer);
-    if (!tongue) return;
+    if (!tongue) return false;
     const last = (id: string) => this.heard.get(`${tongue}:${id}`) ?? 0;
     const lines = all
       .flatMap((slot) =>
-        LINES[tongue][slot].map(({ text }, i) => ({
-          id: `${slot}-${i}`,
-          text,
-        })),
+        LINES[tongue][slot].map((text, i) => ({ id: `${slot}-${i}`, text })),
       )
-      .sort((a, b) => last(a.id) - last(b.id));
+      .sort((a, b) => last(a.id) - last(b.id))
+      .filter(
+        ({ id, text }) =>
+          how.within === undefined ||
+          (this.mouth.length?.(tongue, id) ?? readFor(text)) <= how.within,
+      );
+    if (!lines.length) return false;
     const rested = Math.ceil(lines.length / 2);
     const { id, text } = lines[Math.floor(this.random() * rested)]!;
     this.heard.set(`${tongue}:${id}`, (this.count += 1));
     this.add({ tongue, text, ids: [id], answer }, how);
+    return true;
   }
   /** "7 needed from 5 balls." */
   need(runs: number, balls: number) {
@@ -145,7 +154,10 @@ export class Commentary {
     s: Omit<Saying, 'fresh'>,
     { now = false, fresh = 2.4 }: { now?: boolean; fresh?: number },
   ) {
-    if (now) this.silence();
+    if (now) {
+      if (this.left > LAST_WORD) this.silence();
+      else this.clear();
+    }
     this.queue.push({ ...s, fresh });
   }
 }

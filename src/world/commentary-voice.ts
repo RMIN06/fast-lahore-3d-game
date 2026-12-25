@@ -76,6 +76,10 @@ export class CommentaryVoice {
     return wait || undefined;
   }
 
+  length(tongue: Tongue, id: string): number | undefined {
+    return this.files.has(tongue) ? SHEETS[tongue]?.cues[id]?.[1] : undefined;
+  }
+
   hush() {
     const { ctx } = audioEngine;
     if (!ctx) return;

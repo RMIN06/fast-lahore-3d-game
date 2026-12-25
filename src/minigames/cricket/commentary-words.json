@@ -1,0 +1,586 @@
+{
+  "en": {
+    "runup": [
+      "Here he comes...",
+      "Hush now... he's on his way...",
+      "In he comes... closer...",
+      "Ball in hand... off he goes...",
+      "Past the umpire... and..."
+    ],
+    "high": [
+      "Up! Up it goes...",
+      "Oh, that's high...",
+      "Look at it go...",
+      "Into the lights...",
+      "He's gone for it...",
+      "Crack! Where is it..."
+    ],
+    "air": [
+      "Going... still going...",
+      "Nobody's moving...",
+      "Has it got the legs?",
+      "Hang on, hang on...",
+      "Climbing... climbing..."
+    ],
+    "under": [
+      "Will he catch it?",
+      "Can he get there? Can he?",
+      "He thinks he's got it...",
+      "Hold your breath...",
+      "Is it his? Is it?",
+      "One man, one ball..."
+    ],
+    "six-huge": [
+      "Gone! Six! Right out of the campus! Bye-bye.",
+      "Six! Enormous! Give that one a roll number!",
+      "Oh, that's a monster! Six! Where does he keep all that?",
+      "I've lost it... really, I've lost it... Six!",
+      "Six! And it's still going! Still going!"
+    ],
+    "six-just": [
+      "Has it carried? Yes! Six! By a whisker!",
+      "Dropping... over! Six! Just over the rope!",
+      "Is it over? Six! Only just. Oh, my heart.",
+      "It's made it! Just, just, just made it! Six!"
+    ],
+    "six-straight": [
+      "Mind your head, bowler! Straight over the top! Six!",
+      "Straight... dead straight... Six!",
+      "Back where it came from! Over the bowler! Six!"
+    ],
+    "six-leg": [
+      "Six! Over the leg side, no stopping that!",
+      "Over the leg side... way over! Six!",
+      "Swung hard, and gone! Six, over the leg side!"
+    ],
+    "six-off": [
+      "You can't hit that there... Six, over the off side!",
+      "Oh, lovely... over the off side... Six!",
+      "Six over the off side! Oh, that's cheeky."
+    ],
+    "six-again": [
+      "Again! He's done it again! Six more!",
+      "He wouldn't... he couldn't... he has! Six!",
+      "Same again! Six, and then six! That bowler needs a hug.",
+      "Not another? Another! Six! Ridiculous!"
+    ],
+    "six": [
+      "Six! Oh, what a hit!",
+      "That's not coming down... Six! Not in here.",
+      "He knew it. We all knew it. Six!",
+      "Gone... gone! Six! And everybody's up!",
+      "Forget the catch, forget the ball! Six!",
+      "Don't chase it, lads! That's six! Just enjoy it."
+    ],
+    "caught": [
+      "Taken! Oh, he's taken it! And off he goes.",
+      "In the hands... staying there? Yes! Out!",
+      "Caught it, squeezed it, kept it! Out!",
+      "He's got it! He's only gone and got it! That's out.",
+      "Swallowed it. Not even a wobble. He's out!"
+    ],
+    "dropped": [
+      "Down! It's down! He's dropped it! Oh no, no, no!",
+      "He's got it... he hasn't! Oh, you poor man.",
+      "In... and out again! Dropped! It was right there!"
+    ],
+    "safe": [
+      "Short! It's dropped short! Phew!",
+      "Safe! It's on the grass! He got away with that.",
+      "Down it comes... not in the hands! Lucky man."
+    ],
+    "drive": ["Drives...", "Leans on it...", "Lovely drive..."],
+    "cut": ["Cuts hard...", "Slashes..."],
+    "pull": ["Pulls it...", "Swings round..."],
+    "sweep": ["Sweeps...", "Broom's out..."],
+    "glance": ["Just a touch...", "Tickles it..."],
+    "chase": [
+      "Will he stop it?",
+      "Run, man, run...",
+      "Rolling... still rolling...",
+      "Him or the rope?"
+    ],
+    "four": [
+      "Four! Found the gap, found the rope!",
+      "Go on, go on... go on! Four!",
+      "Beats him, beats them all! Four!",
+      "There's the rope! Four! Easy on the eye, that.",
+      "Don't bother, don't bother! That's four!"
+    ],
+    "four-drive": [
+      "Oh, that drive... Four! Put it in a frame.",
+      "Drilled it! Four! Didn't even need to run.",
+      "Just leaned on it... and it's four!"
+    ],
+    "four-cut": [
+      "Cut, crack, gone! Four!",
+      "Oh, he's carved that! Four! Sharp as a knife."
+    ],
+    "four-pull": [
+      "Smacked away! Four! He hated that ball!",
+      "Round he swings! Four! No arguments.",
+      "Dismissed! Four! And don't come back."
+    ],
+    "four-lucky": [
+      "Past one... past everybody... four! How?",
+      "Ooh, he didn't mean that... Four! He'll tell you he did.",
+      "Four! Wrong shot, wrong place, right answer!"
+    ],
+    "four-again": [
+      "Four again! Same man, same rope!",
+      "And another? Yes, another! Four! Poor bowler.",
+      "Four, and four more! He just can't miss!"
+    ],
+    "one": [
+      "Just the one.",
+      "Quick, quick, quick! One run.",
+      "Only one, says the fielder.",
+      "Is there one? There's one.",
+      "One more. Tick, tick, tick."
+    ],
+    "two": [
+      "Turn, turn! Back for two! Well run.",
+      "One's not enough! They want two... they've got two.",
+      "Off, touch, turn! Two runs, and both puffing."
+    ],
+    "three": [
+      "Two... no, they're coming again! Three!",
+      "Three! They've run three! Somebody fetch them a chair."
+    ],
+    "throw": ["Here's the throw...", "Get in, get in...", "This is close..."],
+    "runout": [
+      "He's short! Run out! Oh, that's cruel.",
+      "Hit! Is he in? He's out! Run out!",
+      "The throw beats the man! Run out! Whose call was that?"
+    ],
+    "home": [
+      "He's in! Just. Only just.",
+      "In or out? In! He's in! And breathe...",
+      "Home, home, home! By a bootlace!"
+    ],
+    "block": ["Blocked. Not today.", "Thank you, but no.", "Shuts the door."],
+    "dot": [
+      "No run.",
+      "One there? No! Back you go.",
+      "Straight to him. Nothing.",
+      "Nope. Not this time.",
+      "Sharp in the field! Nothing doing."
+    ],
+    "beaten": [
+      "Ooh! Past the bat! How did that miss?",
+      "Swings... and hits fresh air.",
+      "Missed it, missed it! Missed everything!",
+      "Oh, so close! You couldn't slide a sheet of paper in there."
+    ],
+    "edge": ["Edged it...", "Uh-oh, nicked...", "Off the edge..."],
+    "bowled": [
+      "Bowled him! Stumps everywhere!",
+      "Through him... Bowled! Not a thing he could do.",
+      "Knocked him over! Oh, listen to that rattle!",
+      "He missed... it didn't... Bowled him!",
+      "Look at those stumps! Bowled! Out! What a mess."
+    ],
+    "lbw": [
+      "Big shout! He's thinking... finger's up! Out!",
+      "That's hit him in front! Umpire? Out!",
+      "Pad first! Come on, umpire... Given! Leg before!"
+    ],
+    "saved": ["Hold on, hold on! Free hit! He can't be out! What an escape."],
+    "noball": ["No-ball! Big step, big mistake... Free hit!"],
+    "wide": ["Wide! Arms out, and one for nothing."],
+    "six+": [
+      "I'm not sure that ball wants to come back.",
+      "Did you hear that? Right off the middle!",
+      "Ha! The bowler's still looking up!",
+      "I stood up! I never stand up.",
+      "Again, please! Do that again!"
+    ],
+    "four+": [
+      "He didn't hit that. He just asked it to go.",
+      "Where do you even put a fielder for that? I'd need twenty.",
+      "I've dropped my pen! Somebody write that down.",
+      "That ball was in a hurry! Late for class, I think."
+    ],
+    "wicket+": [
+      "Long walk, that. Longest on campus.",
+      "Listen to them! Like somebody cancelled the exams!",
+      "He can't believe it. I can't believe it!",
+      "Oh, that hurts. That really hurts."
+    ],
+    "dot+": [
+      "Squeeze, squeeze... he's feeling it now.",
+      "Patience, my friend. Or panic. Panic works too.",
+      "Getting tense, isn't it? I like it."
+    ],
+    "intro+": ["Lights on, crowd in. I've been waiting all day for this!"],
+    "end+": [
+      "Well, I've no voice left. Good night from FAST. Good night, everybody."
+    ],
+    "over": [
+      "That's the over. And relax...",
+      "Six balls, all done. Who's next?",
+      "End of the over. Quick change, quick word, off we go."
+    ],
+    "lastover": [
+      "This is it. Last over... Here we go!",
+      "Six balls. Just six balls. Nobody sit down!"
+    ],
+    "lastball": [
+      "One ball. That's all that's left. One ball...",
+      "Last ball... I can't look! I'm looking!"
+    ],
+    "near": [
+      "So close now... one good hit...",
+      "Nearly there, nearly there! Don't rush it..."
+    ],
+    "tight": [
+      "Singles won't do it now. Go big!",
+      "Time's running out... Somebody swing!"
+    ],
+    "easy": ["No hurry at all. They could walk home from here."],
+    "fast": [
+      "Whoa, that's quick! Did he even see it?",
+      "Blink and it's gone! Serious pace!"
+    ],
+    "swing": ["Bending... bending... oh, that's nasty swing."],
+    "offspin": ["Grips... turns in... lovely off spin."],
+    "legspin": ["Floats up... and rips away! That's leg spin for you."],
+    "yorker": [
+      "Yorker! Right on his toes!",
+      "Full... fuller... Yorker! Mind your feet!"
+    ],
+    "bouncer": [
+      "Duck! Oh, that's flown past him!",
+      "Short... and at his head! Good evening to you, too."
+    ],
+    "slower": ["All that arm... and no pace... Oh, you clever man."],
+    "googly": ["Leg spin? No! Googly! Other way, my friend."],
+    "intro": [
+      "Good evening, Lahore! Floodlights on, crowd roaring, it's match night at FAST!",
+      "Can you hear that? That's FAST Lahore, under the lights... and we've got cricket!"
+    ],
+    "toss": [
+      "Captains in the middle. Up goes the coin... spinning, spinning..."
+    ],
+    "start": [
+      "Field's set, umpire's ready, are you ready? Let's play!",
+      "Here we go, then... the very first ball..."
+    ],
+    "break": [
+      "That's the innings. There's the target. Now, can they chase it?"
+    ],
+    "won": [
+      "They've won it! They have won it! Look at them go!",
+      "Is that it? That's it! They've done it!",
+      "Winners! Every one of them, winners! What a night at FAST."
+    ],
+    "lost": [
+      "And that's that. So much heart. Just not tonight.",
+      "Oh, that's hard to take. Heads up, lads. You gave us a match."
+    ],
+    "tie": [
+      "Wait... count it again... it's a tie! Nobody's won! Everybody's won!"
+    ],
+    "by-Danial": ["Danial has the ball. This will be quick..."],
+    "by-Rafay": ["Rafay now. Off spin... and he gives you nothing."],
+    "by-Shayan": ["Here's Shayan. Watch it swing..."],
+    "by-Moiz": ["Moiz! Leg spin, googly, and a very straight face."],
+    "in-Taimoor": ["Taimoor's in. Oh, he loves a drive."],
+    "in-Sarim": ["Sarim! Don't blink, he's run two already!"],
+    "in-Zohaib": ["Uh-oh... it's Zohaib. Everybody back!"],
+    "in-Haris": ["Haris next. Give him room, and he'll cut it to bits."],
+    "in-Fahad": ["Here comes Fahad. Long, straight, and over your head."],
+    "in-Ahsan": ["Ahsan. The last man. It's all on him now..."]
+  },
+  "ur": {
+    "runup": [
+      "Bowler chal para... dekhte hain...",
+      "Zara khamoshi... aa raha hai...",
+      "Nazrein gend par... aur yeh aaya...",
+      "Ab kya soch ke aa raha hai...",
+      "Aaya... aaya..."
+    ],
+    "high": [
+      "Utha ke khel diya...",
+      "Hawa mein gayi...",
+      "Oho! Oonchi hai...",
+      "Haath khol diye...",
+      "Poori jaan se maara...",
+      "Maar to diya hai..."
+    ],
+    "air": [
+      "Gayi... gayi... gayi...",
+      "Utregi kahan...",
+      "Jayegi? Jayegi?",
+      "Abhi bhi oopar... aur oopar...",
+      "Saans ruk gayi sab ki..."
+    ],
+    "under": [
+      "Catch hoga? Nahi hoga?",
+      "Neeche fielder hai...",
+      "Pakar lega? Pakar lega?",
+      "Fielder bhaaga... pohanch payega?",
+      "Mauqa hai... mauqa hai...",
+      "Gend neeche... fielder neeche..."
+    ],
+    "six-huge": [
+      "Chhakka! Campus ke bahar koi hai? Gend pakarna!",
+      "Yeh... kya... maar diya! Itna bara chhakka!",
+      "Chhakka! Yeh ground chhota par gaya bhai! Bohat chhota!",
+      "Bohat door... bohat hi door! Is ko kehte hain chhakka!",
+      "Dikh rahi hai? Nahi! Gend ghayab! Chhakka!"
+    ],
+    "six-just": [
+      "Rope ke paas... rope ke... paar! Chhakka!",
+      "Kam par rahi hai... nahi! Nikal gayi! Chhakka!",
+      "Bas zara sa faasla! Magar chhakka hai, chhakka!",
+      "Dil ruk gaya tha mera! Paar hai! Paar hai! Chhakka!"
+    ],
+    "six-straight": [
+      "Seedha! Bilkul seedha! Jaise lakeer kheench di! Chhakka!",
+      "Bowler ke sar ke oopar se... woh dekhta reh gaya! Chhakka!",
+      "Umpire sahab, zara bach ke! Seedha... chhakka!"
+    ],
+    "six-leg": [
+      "Leg side par... utha ke... phaink diya! Chhakka!",
+      "Kalai ghumayi... aur leg side ke paar! Itna aasaan? Chhakka!",
+      "Leg side walo, sambhal ke! Aa gaya chhakka!"
+    ],
+    "six-off": [
+      "Off side par chhakka! Bhai, yeh maara kaise? Maara kaise?",
+      "Jagah banayi... aur off side ke oopar se... chhakka!",
+      "Off side ke oopar se! Is ke liye jigar chahiye! Chhakka!"
+    ],
+    "six-again": [
+      "Pichli gend abhi mili nahi... yeh bhi gayi! Chhakka!",
+      "Ek aur! Arrey, ek aur! Chhakke par chhakka!",
+      "Dobara? Nahi bhai... haan! Dobara! Chhakka!",
+      "Phir se maar diya! Phir se! Chhakka! Koi roke is ko!"
+    ],
+    "six": [
+      "Aur yeh... chhakka! Kya maara hai!",
+      "Balle ki awaaz ne hi bata diya tha... chhakka!",
+      "Utri... lekin boundary ke us paar! Chhay run!",
+      "Oye hoye hoye! Yeh to gayi! Chhakka!",
+      "Paar... paar... boundary paar! Chhakka!",
+      "Chhakka! Bhaagna chhoro... aaram se khare raho!"
+    ],
+    "caught": [
+      "Pakar liya! Pakar liya! Out!",
+      "Haan... haan... catch! Kya catch pakra hai!",
+      "Chhoot gayi? Nahi! Thaam li! Out hai, out!",
+      "Ho gaya catch! Ho gaya! Ab jaana parega!",
+      "Seedhi haathon mein... aur wahin reh gayi! Out!"
+    ],
+    "dropped": [
+      "Haathon mein... aur chhoot gayi! Arrey yaar!",
+      "Pakar liya... nahi! Nahi! Catch gira diya!",
+      "Gir gaya catch! Ab yeh fielder raat bhar nahi soyega!"
+    ],
+    "safe": [
+      "Gir gayi! Kisi ke haath nahi aayi! Jaan mein jaan aayi!",
+      "Aur giri... khaali jagah par! Wahan koi tha hi nahi!",
+      "Bach gaya! Bach gaya! Fielder se door giri!"
+    ],
+    "drive": ["Kya drive hai...", "Aur yeh drive...", "Pyar se drive..."],
+    "cut": ["Cut kar diya...", "Kaat diya..."],
+    "pull": ["Ghuma diya...", "Zor se pull..."],
+    "sweep": ["Baith ke sweep...", "Aur yeh sweep..."],
+    "glance": ["Bas mor diya...", "Halka sa chhua..."],
+    "chase": [
+      "Rok lega? Rok lega?",
+      "Koi pakre is ko...",
+      "Gend aage, fielder peeche...",
+      "Rope qareeb hai... bohat qareeb..."
+    ],
+    "four": [
+      "Nahi rukegi... nahi rukegi... nahi ruki! Chauka!",
+      "Gend jeet gayi... fielder haar gaya! Chauka!",
+      "Aur yeh... chauka! Kitni safai se nikaal diya!",
+      "Rope tak... rope tak... pohanch gayi! Chaar run!",
+      "Chauka! Haath malte reh gaye sab!"
+    ],
+    "four-drive": [
+      "Dekhte jaiye... bas dekhte jaiye... chauka! Kya drive thi!",
+      "Makkhan! Bilkul makkhan! Chauka!",
+      "Is drive ke to poore number bante hain! Chauka!"
+    ],
+    "four-cut": [
+      "Zara si jagah mili... bas zara si... kaat diya! Chauka!",
+      "Chhuri ki tarah tez! Kya cut hai! Chaar run!"
+    ],
+    "four-pull": [
+      "Kheench ke maara! Kheench ke! Chauka!",
+      "Kamzor gend... aur poori saza! Chauka!",
+      "Poore haq se maara hai yeh! Chaar run!"
+    ],
+    "four-lucky": [
+      "Maara kahin, gayi kahin! Magar chauka to chauka hai!",
+      "Nikal gayi! Chauka! Qismat saath hai aaj!",
+      "Yeh kaise hua? Batsman se mat poochhiye! Chauka!"
+    ],
+    "four-again": [
+      "Ek aur chauka! Aaj rukna nahi hai kya?",
+      "Phir wahi! Phir chauka! Yeh ho kya raha hai bhai!",
+      "Chauke ke baad chauka! Bowler soch mein par gaya!"
+    ],
+    "one": [
+      "Ek run. Chalta hai.",
+      "Chupke se ek chura liya!",
+      "Aaram aaram se... ek run.",
+      "Daur pare... aur ek run mil gaya.",
+      "Wahan khela... yahan bhaage! Ek run."
+    ],
+    "two": [
+      "Ek... aur doosra bhi! Do run!",
+      "Wapas mur gaye! Doosra run! Kya tezi hai!",
+      "Do run! Fielder ko thaka diya inhon ne!"
+    ],
+    "three": [
+      "Teesra bhi? Haan, teesra bhi! Teen run!",
+      "Bhaage ja rahe hain... bhaage ja rahe hain... teen run!"
+    ],
+    "throw": ["Throw aayi...", "Bhaago, bhaago...", "Pohanchega?"],
+    "runout": [
+      "Nahi pohancha! Nahi pohancha! Run out!",
+      "Seedhi stumps par! Gaya! Run out!",
+      "Ek qadam... bas ek qadam reh gaya! Run out!"
+    ],
+    "home": [
+      "Pohanch gaya! Pohanch gaya! Baal baal bacha!",
+      "Andar hai! Andar hai! Jaan nikaal di thi is ne!",
+      "Throw tez thi... magar yeh us se bhi tez! Bach gaya!"
+    ],
+    "block": [
+      "Achi gend thi. Izzat se rok li.",
+      "Balla seedha. Baat khatam.",
+      "Rok li... deewar ki tarah."
+    ],
+    "dot": [
+      "Seedhi fielder ke paas. Koi run nahi.",
+      "Run? Nahi! Wapas, wapas!",
+      "Kuch nahi mila. Bilkul kuch nahi.",
+      "Fielder jaag raha tha. Khaali gend.",
+      "Nahi bhai... yahan se rasta band hai."
+    ],
+    "beaten": [
+      "Uff! Yeh kahan se nikal gayi!",
+      "Balla ghooma... aur mili kya? Hawa! Sirf hawa!",
+      "Lagi? Nahi lagi! Bowler ka dil toot gaya!",
+      "Oho ho ho! Itne qareeb se? Bach gaye!"
+    ],
+    "edge": ["Kinara...", "Oho! Kinara...", "Kinara laga..."],
+    "bowled": [
+      "Bowled! Uraa diye danday! Uraa diye!",
+      "Balla yahan... gend wahan... wicket gayi! Bowled!",
+      "Andar ghus gayi... aur danda gaya! Clean bowled!",
+      "Peeche mat dekho... stumps bikhar chuke hain! Bowled!",
+      "Kaam tamaam! Bowled! Balla aata hi reh gaya!"
+    ],
+    "lbw": [
+      "Umpire soch raha hai... de diya! De diya! Out!",
+      "Zor ki appeal... aur ungli... uth gayi! LBW!",
+      "Stumps ke bilkul saamne! Shak kaisa? Out!"
+    ],
+    "saved": ["Out? Nahi ji, nahi! Free hit hai! Bach gaya!"],
+    "noball": ["No ball! Ab aayega maza... free hit!"],
+    "wide": ["Wide! Itni bahar? Muft ka ek run!"],
+    "six+": [
+      "Main to apni kursi se khara ho gaya hoon!",
+      "Bowler ko dekhiye... bechara kare bhi to kya kare!",
+      "Koi jaaye bhai... gend dhoond ke laaye!",
+      "Shor sun rahe hain? Sab ko ek aur chahiye!",
+      "Dobara dikhao yaar! Dil nahi bhara abhi!"
+    ],
+    "four+": [
+      "Fielder ne bhi dil mein kaha hoga... wah!",
+      "Zor kahan lagaya? Timing thi yeh... sirf timing!",
+      "Wah wah wah! Dil khush kar diya!",
+      "Isi ke liye to hum yahan baithe hain!"
+    ],
+    "wicket+": [
+      "Yahan se match palat sakta hai... likh lijiye aap!",
+      "Lamba rasta hai wapsi ka... bohat lamba.",
+      "Bowler ko dekho! Paaon zameen par nahi tik rahe!",
+      "Uff... kis waqt wicket gayi hai... kis waqt!"
+    ],
+    "dot+": [
+      "Ek ek run ke liye tarsa diya hai bowler ne!",
+      "Single lo bhai, single! Har gend par chhakka nahi lagta!",
+      "Dabao barh raha hai... ahista ahista..."
+    ],
+    "intro+": ["Pitch dekhi hai aap ne? Aaj chhakke lagenge bhai... chhakke!"],
+    "end+": ["Kya match tha! Meri to awaaz baith gayi. Apna khayal rakhiye!"],
+    "over": [
+      "Over khatam. Zara saans le lijiye.",
+      "Chhay gendein poori... magar abhi bohat kuch baaqi hai.",
+      "Yeh over bhi gaya! Pata hi nahi chala!"
+    ],
+    "lastover": [
+      "Aakhri over! Ab koi palak nahi jhapkega!",
+      "Chhay gendein... sirf chhay... aur sab kuch in mein hai!"
+    ],
+    "lastball": [
+      "Ek gend... poore match ki... ek gend!",
+      "Aakhri gend... mera dil to zor zor se dharak raha hai!"
+    ],
+    "near": [
+      "Qareeb hain... bohat qareeb... bas ek acha shot!",
+      "Jeet saamne khari hai! Haath barhao aur le lo!"
+    ],
+    "tight": [
+      "Gendein kam... run zyada... ab to maarna parega!",
+      "Ek ek se kaam nahi chalega! Bara shot chahiye... abhi!"
+    ],
+    "easy": ["Aaram se bhai, aaram se... match jeb mein hai."],
+    "fast": [
+      "Dekhi aap ne? Nahi? Main ne bhi nahi dekhi!",
+      "Tez! Bohat tez! Goli thi, goli!"
+    ],
+    "swing": ["Seedhi aa rahi thi... seedhi... aur mur gayi!"],
+    "offspin": ["Giri... aur andar ko ghoom gayi! Yeh hai off spin!"],
+    "legspin": ["Giri kahan... gayi kahan! Leg spin ka kamaal!"],
+    "yorker": [
+      "Yorker! Paaon ke neeche se zameen nikaal di!",
+      "Seedhi jarr mein... kya yorker hai! Kya yorker!"
+    ],
+    "bouncer": [
+      "Bouncer! Sar bachao bhai, sar!",
+      "Uff... kaan ke paas se guzri! Kya bouncer tha!"
+    ],
+    "slower": ["Haath tez... gend ahista! Chakma de diya!"],
+    "googly": ["Ghoomni thi udhar... ghoom gayi idhar! Googly!"],
+    "intro": [
+      "Assalam o alaikum! FAST Lahore ka ground, floodlights ki roshni, aur aap ke saath Zubair!",
+      "Yeh shor sun rahe hain? FAST Lahore mein aaj cricket hai... aur main hoon Zubair!"
+    ],
+    "toss": ["Dono kaptaan aamne saamne... aur sikka... hawa mein!"],
+    "start": [
+      "Bowler tayyar... batsman tayyar... aur Lahore? Lahore to kab se tayyar hai!",
+      "Baatein bohat ho gayin... ab khel shuru!"
+    ],
+    "break": ["Innings khatam! Aadhi kahani ho gayi... asal imtihaan ab hai!"],
+    "won": [
+      "Jeet gaye! Jeet gaye! Jeet gaye! Kya shaam hai yeh!",
+      "Kar dikhaya! Kar dikhaya! Yeh match... apna hua!",
+      "Lahore, shor machao! Yeh jeet yaad rahegi... bohat yaad rahegi!"
+    ],
+    "lost": [
+      "Nahi ho saka aaj... magar sar ooncha rakhna, sar ooncha!",
+      "Khatam... dil to toota hai... magar laray khoob!"
+    ],
+    "tie": ["Barabar! Match barabar! Na koi jeeta, na koi haara!"],
+    "by-Danial": ["Danial ke haath mein gend... ab raftaar dekhiye!"],
+    "by-Rafay": ["Rafay aa gaye... ab gend ghoomegi... andar ki taraf!"],
+    "by-Shayan": [
+      "Shayan aa rahe hain... in ki gend hawa mein raasta badalti hai!"
+    ],
+    "by-Moiz": ["Moiz aaye hain! Leg spin ya googly? Boojho to jaanein!"],
+    "in-Taimoor": ["Taimoor aaye hain. Drive khelein... to bas dekhte raho!"],
+    "in-Sarim": ["Sarim! Palak jhapki... aur woh doosri taraf!"],
+    "in-Zohaib": ["Zohaib aa gaye! Peeche ho jao sab... aur peeche!"],
+    "in-Haris": ["Ab Haris. Zara si jagah do... aur cut!"],
+    "in-Fahad": ["Fahad aa gaye! Seedha maarte hain... aur bohat door!"],
+    "in-Ahsan": ["Aakhri batsman... Ahsan. Ab sab kuch... in par hai."]
+  }
+}
