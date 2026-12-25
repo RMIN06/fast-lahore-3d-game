@@ -166,9 +166,9 @@ function BoardPanel({
       <h2>{title}</h2>
       {board.players.length > 0 && (
         <ul className="board-panel__players">
-          {board.players.map((p) => (
+          {board.players.map((p, i) => (
             <li
-              key={p.name}
+              key={i}
               className={p.active ? 'is-active' : undefined}
               aria-current={p.active || undefined}
             >
