@@ -3,6 +3,7 @@ import type { PersonId } from '../../realism/people';
 import type { MotionInput } from '../../realism/people-motion';
 import { DEFAULT_AVATAR } from '../../systems/save';
 import type { Object3D } from 'three';
+import { footingAt } from '../../world/footing';
 import type { Vec3 } from '../types';
 import { pointAlong, wayLength } from './routes';
 
@@ -29,7 +30,7 @@ export class Somebody {
       { ...DEFAULT_AVATAR, person, outfitColor: color },
     );
     this.want = yaw;
-    this.rig.group.position.set(...at);
+    this.stand(at, yaw);
     this.rig.group.rotation.y = yaw;
     parent.add(this.rig.group);
   }
@@ -52,7 +53,11 @@ export class Somebody {
   }
   put(at: Vec3) {
     this.way = undefined;
-    this.rig.group.position.set(...at);
+    this.stand(at, this.want);
+  }
+  /** Outdoors on the ground, not on the walking map above it. */
+  private stand(at: Readonly<Vec3>, yaw: number) {
+    this.rig.group.position.set(at[0], footingAt(at, yaw) ?? at[1], at[2]);
   }
   update(dt: number) {
     const { group } = this.rig;
@@ -62,7 +67,7 @@ export class Somebody {
       this.gone = Math.min(this.long, this.gone + this.pace * dt);
       moved = this.gone - before;
       const { at, yaw } = pointAlong(this.way, this.gone);
-      group.position.set(...at);
+      this.stand(at, yaw);
       this.want = yaw;
       if (this.gone >= this.long) this.way = undefined;
     }

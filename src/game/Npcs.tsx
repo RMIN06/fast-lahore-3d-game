@@ -21,6 +21,7 @@ import {
 } from 'recast-navigation';
 import { CharacterRig } from '../world/character-mesh';
 import { NpcGeometryCache, npcLook } from '../world/npc-meshes';
+import { Footing } from '../world/footing';
 import { createNpcSim, wayBetween } from '../world/npc-world';
 import { loadFile } from '../world/packed';
 import { loadedCampus } from '../world/campus';
@@ -119,6 +120,8 @@ interface Shown {
   /** Floor under their seat (m), and how far they are let down to it by now. */
   floor: number | undefined;
   drop: number | undefined;
+  /** Outdoors they stand on the ground, not on the walking map. */
+  footing: Footing;
   /** Turned away from where the plan says. */
   turned: boolean;
   /** Where the wish wants them to look. */
@@ -433,6 +436,7 @@ export function Npcs() {
             under: undefined,
             floor: undefined,
             drop: undefined,
+            footing: new Footing(),
             turned: false,
             eyes: new Vector3(),
           };
@@ -538,7 +542,10 @@ export function Npcs() {
       const drop = Math.abs(down) < 0.3 ? down : 0;
       s.drop ??= drop;
       s.drop += (drop - s.drop) * Math.min(1, dt * 6);
-      s.rig.group.position.set(p[0], p[1] + s.drop, p[2]);
+      // Behind a counter off the map the place itself has the right height.
+      const y =
+        p[1] + s.drop + s.footing.update(p, s.yaw, !sits && !s.npc.offMesh, dt);
+      s.rig.group.position.set(p[0], y, p[2]);
       s.rig.group.visible = !(sits && seatMissing(s.under));
       s.rig.group.rotation.y = s.yaw;
       // A glance when the player comes close, not a stare.
@@ -616,7 +623,7 @@ export function Npcs() {
         s.rig.joint('pelvis', scratch.hips)
       ) {
         const d = scratch.dummy;
-        d.position.set(scratch.hips.x, p[1] + s.drop, scratch.hips.z);
+        d.position.set(scratch.hips.x, y, scratch.hips.z);
         d.rotation.set(0, s.yaw, 0);
         d.updateMatrix();
         stools.setMatrixAt(seated, d.matrix);
