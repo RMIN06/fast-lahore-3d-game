@@ -24,6 +24,7 @@ import type { Athlete } from '../../minigames/sports/athlete';
 import { STEP } from '../../minigames/sports/flight';
 import { clamp } from '../../minigames/sports/stage';
 import type { MiniGameHud, Session } from '../../minigames/types';
+import { aimWithMouse } from '../../state/mouse-lock';
 import type { SharedContext } from '../contract';
 import type { Member } from '../protocol';
 import { hiddenFriends } from '../scene/hidden';
@@ -246,6 +247,7 @@ export class SharedCricket extends Cricket {
     this.roles = rolesOf(room.match, '');
     this.nextBall();
     room.onEvent((id, event) => this.listen(id, event));
+    aimWithMouse(room);
   }
   /** No questions: the seed has tossed, and the first ball is in the constructor. */
   protected override begin() {}

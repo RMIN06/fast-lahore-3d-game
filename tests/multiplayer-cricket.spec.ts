@@ -557,7 +557,21 @@ test('alone against the computer: batting and bowling, and a second match', asyn
   const friends = await openFriends(browser, 1);
   const page = friends.pages[0]!;
   await prepare(page);
-  await begin([page]);
+  // From the panel, where the mouse is free: the game takes it by itself.
+  const panel = page.getByTestId('friends-panel');
+  const row = panel.getByTestId('shared-cricket');
+  const locked = () =>
+    page.evaluate(() => Boolean(document.pointerLockElement));
+  await page.keyboard.press('o');
+  await row.getByRole('button', { name: 'Take me there' }).click();
+  await expect(panel).toHaveCount(0);
+  await page.keyboard.press('o');
+  const offer = row.getByRole('button', { name: /^Offer/ });
+  await expect(offer).toBeEnabled();
+  expect(await locked()).toBe(false);
+  await offer.click();
+  await until(page, {});
+  await expect.poll(locked).toBe(true);
   await Promise.all(
     ['bat', 'bowl'].map((role) =>
       until(page, { role, phase: 'play', live: true }).then(() =>
