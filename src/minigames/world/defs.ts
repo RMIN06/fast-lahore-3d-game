@@ -1,5 +1,6 @@
 import data from '../../../data/world-games.json';
 import { lazyGame } from './lazy';
+import { card as afterdarkCard } from './night/card';
 
 // The games around the campus as the phone lists them. Their code is fetched
 // when one is started, so the first load stays as it was.
@@ -41,6 +42,7 @@ export const kites = lazyGame({
 export const afterdark = lazyGame({
   id: 'afterdark',
   title: 'Campus after dark',
-  modes: [{ id: 'night', label: 'Four breakers' }],
+  modes: [{ id: 'night', label: 'Four switch boxes' }],
+  card: afterdarkCard,
   load: () => import('./night/game'),
 });

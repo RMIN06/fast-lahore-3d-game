@@ -60,7 +60,8 @@ export abstract class WorldGame implements Session {
 
   constructor(
     protected readonly ctx: MiniGameContext,
-    private readonly brief: Brief,
+    /** Left out: the start card of the host has said it all, and the game begins at once. */
+    private readonly brief?: Brief,
   ) {
     this.root.name = 'world-game';
     ctx.scene.add(this.root);
@@ -108,6 +109,10 @@ export abstract class WorldGame implements Session {
   update(dt: number) {
     this.shown += dt;
     if (this.phase === 'over') return;
+    if (this.phase === 'brief' && !this.brief) {
+      this.phase = 'play';
+      this.begin();
+    }
     if (this.phase === 'brief') {
       this.wait(dt);
       const { input } = this.ctx;
@@ -147,7 +152,7 @@ export abstract class WorldGame implements Session {
   }
 
   hud(): MiniGameHud {
-    const brief = this.phase === 'brief';
+    const brief = this.phase === 'brief' && this.brief;
     const { text, tone, key, until } = this.note;
     return {
       score: this.score(),
@@ -155,7 +160,7 @@ export abstract class WorldGame implements Session {
       help: this.help(),
       world: {
         ...this.extra(),
-        ...(brief ? { brief: this.brief } : {}),
+        ...(brief ? { brief } : {}),
         ...(this.shown < until ? { flash: { text, tone, key } } : {}),
       },
     };

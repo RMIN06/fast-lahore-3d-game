@@ -98,11 +98,17 @@ async function open(page: Page, id: string, mode = MODES[id]!) {
   await phone.getByTestId(`play-${id}-${mode}`).click();
   await expect(phone).toBeHidden();
   await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
-  await expect(page.getByTestId('world-brief')).toBeVisible({
-    timeout: 30_000,
-  });
+  await expect(
+    page.getByTestId(id === 'afterdark' ? 'card-start' : 'world-brief'),
+  ).toBeVisible({ timeout: 30_000 });
 }
 const begin = async (page: Page) => {
+  const card = page.getByTestId('card-start');
+  if (await card.isVisible()) {
+    await card.click();
+    await expect(card).toBeHidden();
+    return;
+  }
   await page.keyboard.press('KeyE');
   await expect(page.getByTestId('world-brief')).toBeHidden();
 };
@@ -404,10 +410,10 @@ test('kites: keys fly the kite, a cut line ends the duel', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('campus after dark: four breakers, then the light is back', async ({
+test('campus after dark: four boxes, then the light is back', async ({
   page,
 }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(300_000);
   const errors = await setup(page);
   const before = await world(page);
   await open(page, 'afterdark');
@@ -415,36 +421,34 @@ test('campus after dark: four breakers, then the light is back', async ({
   await expect
     .poll(() => state(page), { timeout: 15_000 })
     .toContain('dark true');
-  for (let box = 0; box < 4; box += 1) {
-    await inside(
+  // Walks from box to box and works with the keys that the game itself names.
+  let down = false;
+  await expect(async () => {
+    const todo = await inside<string>(
       page,
-      `const b = game.boxes[game.done]; const y = b.group.rotation.y;
-       player.teleport([b.at[0] - Math.sin(y) * 1.2, b.at[1] + 0.05, b.at[2] - Math.cos(y) * 1.2]);
-       player.setYaw(y + Math.PI);`,
+      `if (!game) return 'over';
+       const b = game.boxes[game.done];
+       if (game.todo === 'walk' && b && !game.cinema) {
+         // Past the bin and the cardboard, then to the door of the box.
+         const from = game.steps || game.done !== 1 ? undefined : game.bin.fallen ? game.board.position : game.bin.group.position;
+         const p = from && game.boardT < 0 ? { x: from.x + 1.5, z: from.z + 1.5 } : b.world(0, 0, -1.2);
+         player.teleport([p.x, b.at[1] + 0.05, p.z]);
+         player.setYaw(b.yaw + Math.PI);
+       }
+       const n = Number(/^do (\\d+)/.exec(game.todo)?.[1] ?? -1), t = n < 0 ? undefined : game.open.targets()[n];
+       if (t) game.pointer.set(-t.x, t.y);
+       return t ? (game.picked === n ? 'press' : 'wait') : game.todo;`,
     );
-    await page.waitForTimeout(500);
-    await page.keyboard.press('KeyE');
-    await expect(page.getByTestId('world-panel')).toBeVisible();
-    await expect(async () => {
-      const answer = await inside<{
-        needle: boolean;
-        key?: number;
-        done: number;
-      }>(
-        page,
-        `if (!game.puzzle) return { needle: false, done: game.done };
-         const needle = Boolean(game.puzzle.view().needle), key = game.puzzle.solution()[0];
-         if (needle && key !== undefined) game.ctx.input.down('KeyE'), game.ctx.input.up('KeyE');
-         return { needle, key, done: game.done };`,
-      );
-      if (!answer.needle && answer.key !== undefined)
-        await page.keyboard.press(`Digit${answer.key + 1}`);
-      await page.waitForTimeout(answer.needle ? 15 : 160);
-      expect(
-        await inside<number>(page, 'return game?.done ?? 4'),
-      ).toBeGreaterThan(box);
-    }).toPass({ timeout: 60_000, intervals: [10] });
-  }
+    const pull = todo === 'lever' || todo === 'cord';
+    if (pull !== down || todo === 'cord') {
+      if (down) await page.keyboard.up('KeyE');
+      if (pull && !(down && todo === 'cord')) await page.keyboard.down('KeyE');
+      down = pull && !(down && todo === 'cord');
+    }
+    if (todo === 'press' || todo === 'open') await page.keyboard.press('KeyE');
+    await page.waitForTimeout(todo === 'cord' ? 650 : 120);
+    expect(todo).toBe('over');
+  }).toPass({ timeout: 200_000, intervals: [10] });
   await expect(page.getByTestId('mg-last')).toHaveText('afterdark:finished', {
     timeout: 40_000,
   });

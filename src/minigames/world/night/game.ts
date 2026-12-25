@@ -1,120 +1,189 @@
-import { Vector3 } from 'three';
-import { air } from '../../../realism/atmosphere';
-import { playSound } from '../../../systems/audio-events';
-import { WEATHERS } from '../../../systems/weather';
+import {
+  AdditiveBlending,
+  BufferAttribute,
+  BufferGeometry,
+  Group,
+  LineBasicMaterial,
+  LineSegments,
+  Mesh,
+  MeshBasicMaterial,
+  Quaternion,
+  RingGeometry,
+  Vector2,
+  Vector3,
+} from 'three';
+import type { PerspectiveCamera } from 'three';
+import { fxLoop, fxPlay, fxWant } from '../../../fx/sound';
+import type { FxLoop } from '../../../fx/sound';
+import {
+  clearFx,
+  heartbeat,
+  lookTo,
+  mayScare,
+  shake,
+} from '../../../fx/screen';
+import { useAppStore } from '../../../state/app-store';
+import { reward } from '../../../state/conduct-store';
 import { walkMap } from '../../../state/npc-store';
 import { pretend, showPower } from '../../../state/pretend';
+import { playSound } from '../../../systems/audio-events';
+import type { Body } from '../../../systems/character';
+import { DEFAULT_AVATAR } from '../../../systems/save';
+import { WEATHERS } from '../../../systems/weather';
 import { loadedCampus } from '../../../world/campus';
+import { drawnGroundAt } from '../../../world/footing';
+import { Puffs } from '../../board/puffs';
+import { OwnLimbs } from '../../hands/limbs';
 import { yawTo } from '../../kit';
-import type { MiniGameContext, Vec3, WorldHud } from '../../types';
-import { bestOf, clockText, noteBest, stars } from '../best';
+import { Athlete } from '../../sports/athlete';
+import { CHEER, EASY } from '../../sports/motion';
+import { Players } from '../../sports/players';
+import { Workshop } from '../../sports/props';
+import type { MiniGameContext, MiniGameHud, Vec3, WorldHud } from '../../types';
+import { clockText, noteBest, stars } from '../best';
 import { placeAt, worldGames } from '../data';
 import { WorldGame } from '../flow';
 import { Beacon } from '../marks';
-import { Somebody } from '../people';
-import { ground, walk, wayLength } from '../routes';
-import { BreakerBox } from './box';
-import { newPuzzle, PUZZLES, starsOf } from './puzzles';
-import type { Answer, Puzzle } from './puzzles';
+import { ground, pointAlong, walk, wayLength } from '../routes';
+import { Cabinet, LEVER } from './box';
+import type { Job } from './box';
+import { Cord, Lever, starsOf } from './jobs';
+import type { Did } from './jobs';
+import { BHAO, CHUCKLE, FRIGHT, LAUGH, LIGHTS, UNDER_CHIN } from './moves';
+import { Bin, Dynamo, makeBoard, makeMop, NightCat } from './things';
+import { torchModel, TorchLight } from './torch';
+
+// A power cut in the evening: quiet, a noise, the search, a fright, laughter.
+// The whole night is one story told by `night()`; every `yield` waits, for
+// seconds or until something is true. Rules of the work: jobs.ts.
 
 export const start = (ctx: MiniGameContext) => new AfterDark(ctx);
+
+type Story = Generator<number | (() => boolean), void, void>;
 
 const KEY = 'afterdark';
 /** Twenty to ten in the evening. */
 const LATE = 21 * 60 + 40;
-const REACH = 2;
+const REACH = 2.1;
 const GUARD = 'Chacha Rafiq';
-const CHOICES = [
-  'choice1',
-  'choice2',
-  'choice3',
-  'choice4',
-  'choice5',
-] as const;
-/** Brightness of the phone's torch. */
 const TORCH = 5.5;
-const HUSH = 14;
+const EYES = 1.56;
+/** Where one stands to work, in the frame of the box. */
+const STAND = -1.12;
+const WORK: readonly Job[] = ['cables', 'fuses', 'cables', 'generator'];
+const LEVER_WEIGHT = [0.85, 1, 1.15, 1.3];
+/** The generator stands beside the last box. */
+const GENERATOR = [1.05, -0.1] as const;
+const CORD_WAY = new Vector3(0.12, 0.62, -0.77);
 
-/** What one hears on the way to a breaker, and what it was. */
-const NOISES = [
-  undefined,
-  {
-    share: 0.45,
-    sound: 'bin' as const,
-    then: 'meow' as const,
-    first: 'What was that?!',
-    truth: 'Only the campus cat and a bin.',
-  },
-  {
-    share: 0.5,
-    sound: 'rattle' as const,
-    then: 'rattle' as const,
-    first: 'Something rattles over there …',
-    truth: 'A loose shutter in the wind.',
-  },
-  {
-    share: 0.4,
-    sound: 'owl' as const,
-    then: 'owl' as const,
-    first: 'Who is calling?',
-    truth: 'An owl. It asks the same.',
-  },
-] as const;
+const MAKE: Record<Job, string> = {
+  cables: 'Put every torn cable back into the clamp of its own colour.',
+  fuses: 'Pull the black fuses out and put new ones in.',
+  generator:
+    'Start the generator: hold E to pull the cord, let go, pull again.',
+};
+
+type Hands = 'none' | 'walk' | 'work' | 'lever' | 'cord' | 'empty';
 
 class AfterDark extends WorldGame {
-  private readonly boxes: BreakerBox[];
+  override freeMovement = false;
+  override ownsCamera = true;
+  private readonly shop = new Workshop();
+  private readonly boxes: Cabinet[];
   private readonly beacon: Beacon;
-  private readonly from: Vec3;
-  private readonly aim = new Vector3(0, 0, -1);
-  private readonly look = new Vector3();
+  private readonly body: Body;
+  private readonly friendName: string;
+  private readonly limbs: OwnLimbs;
+  private readonly torch = torchModel(this.shop);
+  private readonly light: TorchLight;
+  private readonly players = new Players();
+  private readonly friend: Athlete;
+  private readonly guard: Athlete;
+  private readonly guardTorch = torchModel(this.shop);
+  private readonly paper: Athlete;
+  private readonly board = new Group();
+  private readonly bin: Bin;
+  private readonly cat: NightCat;
+  private readonly mop: Mesh;
+  private readonly generator: Dynamo;
+  private readonly ring: Mesh;
+  private readonly smoke = new Puffs(40, '#8d8a86');
+  private readonly sparks: LineSegments;
+  private readonly loops: Record<'crickets' | 'hum', FxLoop>;
+  private strain: FxLoop | undefined;
+  private motor: FxLoop | undefined;
+
+  private readonly story: Story;
+  private until: number | (() => boolean) = 0;
+  private hands: Hands = 'none';
+  /** The torch has been found. */
+  private has = false;
+  private torchOn = false;
+  private flicker = 0;
+  private boost = 0;
+  /** The light comes from somebody else's torch. */
+  private stranger = false;
   private done = 0;
   private dark = false;
-  private torch = true;
-  private puzzle: Puzzle | undefined;
-  private open = false;
-  private mistakes = 0;
-  /** Way to the next box when it became the next one (m). */
-  private legLength = 1;
-  private heard = 0;
-  private truthAt = Infinity;
-  /** Lights that come back flicker for a moment. */
-  private rising: { zone: number; t: number } | undefined;
-  private lines: { key: number; who?: string; text: string; until: number }[] =
+  private open: Cabinet | undefined;
+  private lever: Lever | undefined;
+  private cord: Cord | undefined;
+  private lastCord = 0;
+  private sparked = 0;
+  private wrongs = 0;
+  private quietSince = 0;
+  private together = false;
+  private guardHere = false;
+  private talk: { key: number; who?: string; text: string; until: number }[] =
     [];
   private key = 0;
-  // Somebody walks behind the player and stops when the player stops.
+  private goal = 'Enjoy the quiet evening.';
+  private todo = 'watch';
+  /** Hand on the plate of a box: right of the middle, and height. */
+  private readonly pointer = new Vector2(0, 1);
+  private readonly hand = new Vector3(0, 1, -0.05);
+  private picked = -1;
+  private near = false;
+  private readonly now = { at: new Vector3(), look: new Vector3() };
+  private readonly from = { at: new Vector3(), look: new Vector3() };
+  private readonly to = { at: new Vector3(), look: new Vector3() };
+  private shotT = 1;
+  private shotLong = 1;
+  private turning: { yaw: number; left: number } | undefined;
+  private flash: { t: number; zone: number }[] = [];
+  private mopT = -1;
+  private boardT = -1;
   private behind = 0;
-  private last: Vec3;
   private stopped = 0;
-  private asked = false;
-  private guard: Somebody | undefined;
-  private goodbye = 0;
+  private last: Vec3;
+  private cardT = 0;
+  private readonly scare = mayScare();
+  private readonly way: (Vec3[] | undefined)[];
+  private readonly v = new Vector3();
+  private readonly w = new Vector3();
+  private readonly q = new Quaternion();
+  private readonly aim = new Vector3(0, 0, -1);
+  private readonly right = new Vector3();
+  private readonly up = new Vector3();
+  private readonly ahead = new Vector3();
 
   constructor(ctx: MiniGameContext) {
-    const best = bestOf(KEY);
-    super(ctx, {
-      goal: 'The power is gone. Bring the light back to the campus: four breakers.',
-      steps: [
-        'Your phone is your torch. Follow the arrow from box to box, 1 to 4.',
-        'At a box press E and solve a small puzzle with the number keys.',
-        'Each breaker brings back the lights of one part of the campus.',
-        'You will hear things. Everything has an explanation. Everything.',
-      ],
-      keys: [
-        ['E', 'open a box'],
-        ['1 – 5', 'choose'],
-        ['Right click', 'torch on or off'],
-      ],
-      best: `Not a horror game. ${best ? `Your best: ${clockText(best, false)}` : 'Real switches are for electricians only.'}`,
-    });
-    const { campus } = loadedCampus;
-    const query = walkMap.query!;
-    this.from = ground(query, placeAt(campus, worldGames.night.start))!;
-    this.last = this.from;
-    const spots = worldGames.night.breakers.map((b) => ({
+    super(ctx);
+    fxWant('night');
+    const avatar = useAppStore.getState().profile?.avatar ?? DEFAULT_AVATAR;
+    this.body = avatar.body as Body;
+    this.friendName = this.woman ? 'Hira' : 'Hamza';
+    const { campus } = loadedCampus,
+      query = walkMap.query!,
+      { night } = worldGames;
+    const from = (this.last = ground(query, placeAt(campus, night.start))!);
+    const spots = night.breakers.map((b) => ({
       at: ground(query, placeAt(campus, b.at), 5)!,
       toward: placeAt(campus, b.faces),
     }));
+    this.way = spots.map(({ at }, i) =>
+      walk(query, i ? spots[i - 1]!.at : from, at),
+    );
     this.pretend({
       minutes: LATE,
       weather: { ...WEATHERS.fair, cloud: 0.2 },
@@ -122,218 +191,1142 @@ class AfterDark extends WorldGame {
       empty: true,
       power: spots.map(({ at }) => ({ x: at[0], z: at[2], on: 1 })),
     });
-    this.undo.push(() => air.uTorch.value.set(0, -1000, 0, 0));
-    this.boxes = spots.map(
-      ({ at, toward }, i) =>
-        new BreakerBox(ctx, this.root, i + 1, at, yawTo(at, toward)),
-    );
+    this.view('first');
+    this.boxes = spots.map(({ at, toward }, i) => {
+      const y = drawnGroundAt(at[0], at[2]);
+      return new Cabinet(
+        ctx,
+        this.root,
+        i + 1,
+        [at[0], y, at[2]],
+        yawTo(at, toward),
+        WORK[i]!,
+        i === 0 ? 3 : 4,
+      );
+    });
     this.undo.push(() => this.boxes.forEach((b) => b.dispose()));
     this.boxes.forEach((b) => b.light(true));
-    this.beacon = new Beacon(this.root, 0xffc978, 1.1, 5);
+    this.beacon = new Beacon(this.root, 0xffc978, 0.9, 4);
     this.beacon.group.visible = false;
-    this.undo.push(() => this.guard?.dispose());
-    this.place(this.from, spots[0]!.at);
+
+    this.light = new TorchLight(this.root);
+    this.undo.push(() => this.light.dispose());
+    this.limbs = new OwnLimbs(avatar);
+    this.root.add(this.limbs.root, this.torch.group);
+    this.torch.group.visible = false;
+    this.undo.push(() => this.limbs.dispose());
+
+    // --- people: a friend, the guard, and a teacher of cardboard
+    const person = (id: string, shirt: string, who?: 'guard' | 'teacher') => {
+      const a = new Athlete(
+        this.players.figure({
+          id,
+          body: who ? 'male' : this.body,
+          shirt,
+          ...(who ? { person: who } : {}),
+        }),
+        EASY,
+      );
+      a.root.visible = false;
+      return a;
+    };
+    this.friend = person('night-friend', this.woman ? '#8c3f5e' : '#c98a2b');
+    this.guard = person('night-guard', '#27324a', 'guard');
+    this.guardTorch.group.rotation.x = -Math.PI / 2;
+    const held = new Group();
+    this.guardTorch.group.rotation.set(Math.PI / 2, 0, 0);
+    held.add(this.guardTorch.group);
+    this.guard.holdThing(held);
+    this.paper = person('night-paper', '#6d7785', 'teacher');
+    this.root.add(this.friend.root, this.guard.root);
+    this.undo.push(() => this.players.dispose());
+    this.board.add(this.paper.root, makeBoard(this.shop));
+    this.paper.root.visible = true;
+    this.paper.place(0, 0, 0, 0);
+    this.root.add(this.board);
+    this.standBoard(this.boxes[1]!, this.way[1]);
+
+    // --- things
+    const b = this.binPlace(this.way[1], this.boxes[1]!);
+    this.bin = new Bin(this.shop, this.root, b.at, b.yaw);
+    this.cat = new NightCat(this.root);
+    this.undo.push(() => this.cat.dispose());
+    this.mop = makeMop(this.shop);
+    this.boxes[2]!.group.add(this.mop);
+    this.stir(0);
+    this.generator = new Dynamo(this.shop, this.boxes[3]!.group);
+    this.generator.group.position.set(GENERATOR[0], 0, GENERATOR[1]);
+    this.generator.pull(0, CORD_WAY);
+    this.ring = new Mesh(
+      new RingGeometry(0.03, 0.036, 32),
+      new MeshBasicMaterial({
+        color: 0xffd98a,
+        transparent: true,
+        opacity: 0.85,
+        depthTest: false,
+        fog: false,
+      }),
+    );
+    this.ring.visible = false;
+    this.ring.renderOrder = 20;
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(90), 3));
+    this.sparks = new LineSegments(
+      g,
+      new LineBasicMaterial({
+        color: 0xbfe0ff,
+        transparent: true,
+        blending: AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      }),
+    );
+    this.sparks.visible = this.sparks.castShadow = false;
+    this.sparks.frustumCulled = false;
+    this.root.add(this.ring, this.sparks, this.smoke.points);
+    this.undo.push(() => this.shop.dispose());
+
+    this.loops = {
+      crickets: fxLoop('fx-night-crickets', { gain: 0.5 }),
+      hum: fxLoop('fx-night-hum', { gain: 0.22 }),
+    };
+    this.undo.push(() => {
+      for (const l of [...Object.values(this.loops), this.strain, this.motor])
+        l?.stop(0.4);
+      clearFx(0);
+    });
+
+    this.place(from, spots[0]!.at);
+    if (typeof window !== 'undefined') this.listen();
+    this.story = this.night();
+  }
+  private get woman() {
+    return this.body === 'female';
   }
 
-  protected override begin() {
-    this.message(
-      'A quiet evening. The last class ended long ago …',
-      undefined,
-      3,
+  /** The camera belongs to the story; the player stands. */
+  private get cinema() {
+    return this.ownsCamera;
+  }
+  private set cinema(on: boolean) {
+    this.ownsCamera = on;
+    this.freeMovement = !on;
+  }
+
+  private listen() {
+    this.ctx.listen(document, 'mousemove', (e) => {
+      if (this.hands !== 'work') return;
+      this.pointer.x += e.movementX * 0.0011;
+      this.pointer.y -= e.movementY * 0.0011;
+      this.pointer.x = Math.min(0.42, Math.max(-0.42, this.pointer.x));
+      this.pointer.y = Math.min(1.35, Math.max(0.55, this.pointer.y));
+      this.quietSince = 0;
+    });
+    this.ctx.listen(window, 'keydown', (e) => {
+      if (this.hands !== 'work' || e.repeat) return;
+      if (e.code === 'KeyA' || e.code === 'ArrowLeft') this.step(-1);
+      if (e.code === 'KeyD' || e.code === 'ArrowRight') this.step(1);
+      if (e.code === 'KeyW' || e.code === 'ArrowUp') this.step(1);
+      if (e.code === 'KeyS' || e.code === 'ArrowDown') this.step(-1);
+    });
+  }
+  /** The keyboard moves the hand from one thing to the next, left to right. */
+  private step(by: number) {
+    const spots = this.open?.targets() ?? [];
+    if (!spots.length) return;
+    const order = spots
+      .map((p, i) => ({ i, x: -p.x + (p.y < 0.8 ? 5 : 0) }))
+      .sort((a, b) => a.x - b.x);
+    const at = order.findIndex((o) => o.i === this.picked);
+    const next =
+      order[
+        (Math.max(at, by > 0 ? -1 : 0) + by + order.length) % order.length
+      ]!;
+    const p = spots[next.i]!;
+    this.pointer.set(-p.x, p.y);
+    this.quietSince = 0;
+  }
+
+  // ------------------------------------------------------------- the places
+
+  /** Beside the way to the second box, so that one comes past it. */
+  private binPlace(way: Vec3[] | undefined, box: Cabinet) {
+    const query = walkMap.query!;
+    if (way) {
+      const long = wayLength(way);
+      for (const share of [0.5, 0.42, 0.6, 0.35, 0.7])
+        for (const side of [1, -1]) {
+          const p = pointAlong(way, long * share);
+          const want: Vec3 = [
+            p.at[0] + Math.cos(p.yaw) * 1.5 * side,
+            p.at[1],
+            p.at[2] - Math.sin(p.yaw) * 1.5 * side,
+          ];
+          const at = ground(query, want, 0.3);
+          if (at) return { at, yaw: p.yaw + (side > 0 ? Math.PI : 0) };
+        }
+    }
+    const at = box.world(-1.6, 0, -2.4);
+    return { at: [at.x, at.y, at.z] as Vec3, yaw: box.yaw };
+  }
+  private standBoard(box: Cabinet, way: Vec3[] | undefined) {
+    const query = walkMap.query!;
+    // Not far from the box, looking at who comes.
+    const from = way
+      ? pointAlong(way, Math.max(0, wayLength(way) - 9)).at
+      : box.at;
+    let at: Vec3 | undefined;
+    for (const [x, z] of [
+      [1.7, -1.3],
+      [-1.7, -1.3],
+      [1.4, -2.2],
+      [-1.4, -2.2],
+    ] as const) {
+      const p = box.world(x, 0, z);
+      at = ground(query, [p.x, p.y, p.z], 0.35);
+      if (at) break;
+    }
+    at ??= box.at;
+    this.board.position.set(at[0], drawnGroundAt(at[0], at[2]), at[2]);
+    this.board.rotation.y = yawTo(at, from);
+  }
+  /** Somebody stands at a place of a box, looking at another one. */
+  private put(a: Athlete, box: Cabinet, x: number, z: number, look: Vector3) {
+    const p = box.world(x, 0, z, this.w);
+    const y = drawnGroundAt(p.x, p.z);
+    a.place(p.x, y, p.z, yawTo([p.x, 0, p.z], [look.x, 0, look.z]));
+    a.look.copy(look);
+    a.root.visible = true;
+  }
+
+  // -------------------------------------------------------------- the camera
+
+  /** From where the eyes are now to another place, in seconds. */
+  private shot(at: Vector3, look: Vector3, seconds: number) {
+    if (!this.cinema) {
+      const { camera } = this.ctx;
+      camera.updateMatrixWorld();
+      this.now.at.setFromMatrixPosition(camera.matrixWorld);
+      camera.getWorldDirection(this.now.look).add(this.now.at);
+      this.cinema = true;
+    }
+    this.from.at.copy(this.now.at);
+    // The same direction, as far away as the new thing: so it turns evenly.
+    this.from.look
+      .copy(this.now.look)
+      .sub(this.now.at)
+      .setLength(at.distanceTo(look))
+      .add(this.now.at);
+    this.to.at.copy(at);
+    this.to.look.copy(look);
+    this.shotT = seconds > 0 ? 0 : 1;
+    this.shotLong = Math.max(seconds, 0.001);
+  }
+  private inBox(
+    box: Cabinet,
+    at: readonly [number, number, number],
+    look: readonly [number, number, number],
+    seconds: number,
+  ) {
+    this.shot(
+      box.world(...at, new Vector3()),
+      box.world(...look, new Vector3()),
+      seconds,
     );
   }
-  private message(text: string, who?: string, seconds = 5.5) {
+  /** Back into your own head, where you stand. */
+  private *home(seconds = 0.5): Story {
+    const f = this.ctx.player.feet(),
+      yaw = this.ctx.player.yaw();
+    const eye = new Vector3(f[0], f[1] + EYES, f[2]);
+    this.shot(
+      eye,
+      new Vector3(eye.x - Math.sin(yaw) * 2, eye.y, eye.z - Math.cos(yaw) * 2),
+      seconds,
+    );
+    this.hands = 'walk';
+    yield seconds;
+    this.cinema = false;
+  }
+  private film(dt: number) {
+    if (!this.cinema) return;
+    this.shotT = Math.min(1, this.shotT + dt / this.shotLong);
+    const s = this.shotT * this.shotT * (3 - 2 * this.shotT);
+    this.now.at.lerpVectors(this.from.at, this.to.at, s);
+    this.now.look.lerpVectors(this.from.look, this.to.look, s);
+    const camera = this.ctx.camera as PerspectiveCamera;
+    camera.position.copy(this.now.at);
+    camera.lookAt(this.now.look);
+  }
+  /** Slowly over the quiet campus while the card is read. */
+  whileCard(dt: number) {
+    this.cardT += dt;
+    const box = this.boxes[1]!,
+      a = this.cardT * 0.05 + 0.6;
+    const middle = this.middle(this.w);
+    this.now.look.copy(middle).setY(box.at[1] + 5);
+    this.now.at.set(
+      middle.x + Math.sin(a) * 46,
+      box.at[1] + 19,
+      middle.z + Math.cos(a) * 46,
+    );
+    const camera = this.ctx.camera as PerspectiveCamera;
+    camera.position.copy(this.now.at);
+    camera.lookAt(this.now.look);
+  }
+  private middle(out: Vector3) {
+    out.set(0, 0, 0);
+    for (const b of this.boxes) out.add(this.v.set(...b.at));
+    return out.divideScalar(this.boxes.length);
+  }
+
+  // --------------------------------------------------------------- the night
+
+  protected override begin() {
+    this.ctx.input.clear();
+    this.cinema = false;
+    this.t = 0;
+  }
+  private message(text: string, who?: string, seconds = 5) {
     this.key += 1;
-    this.lines = [
-      ...this.lines,
+    this.talk = [
+      ...this.talk.filter((l) => l.until > this.t),
       { key: this.key, text, until: this.t + seconds, ...(who ? { who } : {}) },
     ].slice(-2);
   }
-
-  private blackout() {
-    this.dark = true;
-    for (const z of pretend.power) z.on = 0;
-    showPower();
-    this.boxes.forEach((b) => b.light(false));
-    playSound('power-down');
-    this.say('Light chali gayi!', 'bad', 2.4);
-    playSound('phone-message', { delay: 1.9 });
-    this.message(
-      'Beta, four breakers tripped. Start with box 1, please. I am coming!',
-      GUARD,
-      8,
-    );
-    this.nextBox();
+  /** A voice of your own kind: `boo`, `laugh`, `gasp`. */
+  private voice(
+    what: 'boo' | 'laugh' | 'gasp',
+    at?: Vec3,
+    man = !this.woman,
+    delay = 0,
+  ) {
+    fxPlay(`fx-night-${what}-${man ? 'man' : 'woman'}`, {
+      ...(at ? { at } : {}),
+      gain: 1,
+      delay,
+    });
   }
-  private nextBox() {
-    const box = this.boxes[this.done];
-    if (!box) return;
-    this.beacon.move(box.at);
+
+  private *night(): Story {
+    this.message(
+      'A quiet evening. The last class ended long ago …',
+      undefined,
+      4,
+    );
+    yield 3.6;
+    // One block after the other, and each one nearer.
+    const f = this.ctx.player.feet();
+    const order = this.boxes
+      .map((b, i) => ({ i, d: Math.hypot(b.at[0] - f[0], b.at[2] - f[2]) }))
+      .sort((a, b) => b.d - a.d);
+    for (const { i } of order) {
+      this.power(i, 0);
+      fxPlay('fx-night-out', { at: this.boxes[i]!.at, gain: 1 });
+      this.boxes[i]!.light(false);
+      yield 0.62;
+    }
+    this.dark = true;
+    this.loops.crickets.set({ gain: 0 });
+    this.loops.hum.set({ gain: 0 });
+    lookTo({ black: 0.92 }, 0.12);
+    yield 0.5;
+    this.voice('gasp');
+    this.say('Light chali gayi!', 'bad', 2.4);
+    this.goal = 'Find your torch.';
+    yield 1.1;
+    // The torch has a loose contact, like every torch.
+    lookTo({ black: 0 }, 1.6);
+    this.has = true;
+    this.hands = 'walk';
+    fxPlay('fx-night-click');
+    yield 0.8;
+    fxPlay('fx-night-click');
+    this.message('Not now, please …', undefined, 2);
+    yield 0.6;
+    for (const last of [false, true]) {
+      this.slap = 0.34;
+      yield 0.24;
+      fxPlay('fx-night-slap');
+      this.torchOn = true;
+      this.flicker = last ? 0.35 : 0.2;
+      yield 0.2;
+      if (!last) this.torchOn = false;
+      yield 0.35;
+    }
+    playSound('phone-message');
+    this.message(
+      'Beta, four boxes tripped. Box 1 first, please. I am coming! I am … somewhere.',
+      GUARD,
+      7,
+    );
+    this.loops.crickets.set({ gain: 0.22 });
+
+    yield* this.walkTo(0);
+    yield* this.unlock(0);
+    yield* this.repair(0);
+    yield* this.pull(0);
+    this.message(
+      'One. This is easy. Why do people say it is scary?',
+      undefined,
+      4,
+    );
+
+    this.next(1);
+    yield* this.catJumps();
+    yield* this.paperTeacher();
+    yield* this.walkTo(1);
+    yield* this.unlock(1);
+    yield* this.repair(1);
+    yield* this.pull(1);
+    this.message('Do you hear steps? I am quite alone here …', undefined, 4);
+
+    this.steps = true;
+    yield* this.walkTo(2);
+    this.steps = false;
+    yield* this.unlock(2, this.mopFalls());
+    yield* this.repair(2);
+    yield* this.bhao();
+    yield* this.pull(2);
+    this.together = true;
+    this.message(
+      'Last box. I walk behind you. Because … of ghosts? No. Dogs.',
+      this.friendName,
+      5,
+    );
+
+    yield* this.walkTo(3);
+    yield* this.unlock(3);
+    yield* this.startIt();
+    yield* this.pull(3);
+    yield* this.finale();
+  }
+
+  private next(i: number) {
+    this.beacon.move(this.boxes[i]!.at);
     this.beacon.group.visible = true;
-    const way = walk(walkMap.query!, this.ctx.player.feet(), box.at);
-    this.legLength = way ? wayLength(way) : this.away(box.at);
-    this.heard = 0;
-    this.truthAt = Infinity;
-    this.puzzle = undefined;
+    this.goal = `Go to switch box ${i + 1}.`;
+    this.todo = 'walk';
+  }
+  /** Until the player stands before the box and opens it. */
+  private *walkTo(i: number): Story {
+    const box = this.boxes[i]!;
+    this.next(i);
+    this.ctx.input.consume('interact');
+    yield () => {
+      this.near = this.away(box.at) < REACH;
+      this.todo = this.near ? 'open' : 'walk';
+      this.goal = this.near
+        ? 'Press E to open the box.'
+        : `Go to switch box ${i + 1}.`;
+      if (!this.near) {
+        this.ctx.input.consume('interact');
+        return false;
+      }
+      return this.ctx.input.consume('interact');
+    };
+    this.near = false;
+    this.beacon.group.visible = false;
+  }
+  private *unlock(i: number, surprise?: Story): Story {
+    const box = this.boxes[i]!;
+    this.open = box;
+    this.todo = 'watch';
+    this.goal = 'Open the switch box.';
+    // You stand before it; the eyes go close.
+    const p = box.world(0, 0, STAND);
+    const at = ground(walkMap.query!, [p.x, p.y, p.z], 0.6);
+    if (at) this.place(at, box.at);
+    else this.ctx.player.setYaw(yawTo(this.ctx.player.feet(), box.at));
+    this.inBox(box, [0.02, 1.36, -1.12], [0, 1.0, 0], 0.7);
+    this.hands = 'empty';
+    yield 0.6;
+    fxPlay('fx-night-click', { at: box.at });
+    yield 0.18;
+    fxPlay('fx-night-creak', { at: box.at });
+    this.swing = 1;
+    if (surprise) yield* surprise;
+    else yield 0.95;
+    this.inBox(box, [0.02, 1.2, -0.84], [0, 0.98, 0.02], 0.5);
+    yield 0.4;
+  }
+  private *repair(i: number): Story {
+    const box = this.boxes[i]!;
+    this.hands = 'work';
+    this.goal = MAKE[box.job];
+    this.pointer.set(0, 0.98);
+    this.quietSince = 0;
+    this.ctx.input.clear();
+    if (i === 0)
+      this.message(
+        'In a game only! Real boxes are for electricians.',
+        undefined,
+        5,
+      );
+    yield () => (box.cables ?? box.fuses)!.done;
+    this.picked = -1;
+    this.todo = 'watch';
+    yield 0.5;
+  }
+  private *pull(i: number): Story {
+    const box = this.boxes[i]!;
+    this.inBox(box, [-0.2, 1.42, -1.12], [-0.42, 1.0, -0.1], 0.55);
+    this.hands = 'lever';
+    this.goal = 'Pull the big lever down: hold E.';
+    this.todo = 'lever';
+    this.lever = new Lever(LEVER_WEIGHT[i]);
+    this.ctx.input.clear();
+    this.strain = fxLoop('fx-night-strain', { gain: 0 });
+    yield () => this.lever!.home;
+    this.strain.stop(0.1);
+    this.strain = undefined;
+    fxPlay('fx-night-clunk', { at: box.at, gain: 1.1 });
+    shake(0.05, 0.25);
+    this.todo = 'watch';
+    this.done += 1;
+    if (i === 3) return;
+    box.light(true);
+    yield 0.35;
+    // Look round: the lamps of this part come on.
+    this.hands = 'none';
+    this.inBox(box, [0.35, 1.75, -1.25], [-3, 2.8, -14], 0.8);
+    yield 0.45;
+    this.flash.push({ t: 0, zone: i });
+    fxPlay('fx-night-block', { at: box.at, gain: 1 });
+    this.loops.hum.set({ gain: 0.12 });
+    this.say(['One!', 'Two!', 'Three!'][i]!, 'good', 1.6);
+    yield 1.9;
+    this.swing = 0;
+    fxPlay('fx-night-creak', { at: box.at, rate: 1.2, gain: 0.6 });
+    this.lever = undefined;
+    this.ctx.player.setYaw(box.yaw);
+    this.open = undefined;
+    yield* this.home(0.6);
+  }
+
+  // -------------------------------------------------------------- the frights
+
+  private *catJumps(): Story {
+    const { bin } = this,
+      p = bin.group.position,
+      at: Vec3 = [p.x, p.y, p.z];
+    yield () => this.away(at) < 5.2 || this.away(this.boxes[1]!.at) < 6;
+    this.goal = 'What was that?';
+    this.loops.crickets.set({ gain: 0 });
+    if (this.scare) {
+      this.flicker = 1.1;
+      heartbeat(96, 0.7);
+    }
+    fxPlay('fx-night-paws', { at, gain: 0.8 });
+    this.message('Something is there …', undefined, 2);
+    this.lookAt(at);
+    yield 1.35;
+    // Bang.
+    bin.fallen = 0.001;
+    fxPlay('fx-night-bin', { at, gain: 1.2 });
+    fxPlay('fx-night-yowl', { at, gain: 1.1, delay: 0.06 });
+    const f = this.ctx.player.feet();
+    const dx = f[0] - at[0],
+      dz = f[2] - at[2],
+      d = Math.max(0.5, Math.hypot(dx, dz));
+    // Across right before your feet, and a few steps on.
+    const over: Vec3 = [
+      at[0] + dx * 0.92 + dz * 0.12,
+      0,
+      at[2] + dz * 0.92 - dx * 0.12,
+    ];
+    const side = Math.min(3.2, d);
+    const away: Vec3 = [
+      at[0] + dx * 0.55 + (dz / d) * side,
+      0,
+      at[2] + dz * 0.55 - (dx / d) * side,
+    ];
+    this.cat.leap(
+      [at[0], 0, at[2]],
+      over,
+      ground(walkMap.query!, away, 1.2) ?? away,
+    );
+    if (this.scare) {
+      shake(0.12, 0.4);
+      fxPlay('fx-night-fright', { gain: 0.7 });
+    }
+    this.voice('gasp', undefined, undefined, 0.1);
+    yield 0.5;
+    heartbeat(0);
+    const { cat } = this;
+    yield 0.9;
+    this.lookAt(cat.at);
+    yield 0.7;
+    this.message('The campus cat. It was only the campus cat.', undefined, 4);
+    this.voice('laugh');
+    playSound('meow', { at: cat.at, strength: 0.8, delay: 1 });
+    this.loops.crickets.set({ gain: 0.25 });
+    yield 1.4;
+    this.next(1);
+  }
+
+  private *paperTeacher(): Story {
+    const p = this.board.position,
+      at: Vec3 = [p.x, p.y, p.z];
+    yield () => this.away(at) < 8.5 || this.away(this.boxes[1]!.at) < 3;
+    if (this.scare) heartbeat(84, 0.5);
+    this.message('Somebody stands there. Sir? So late?', undefined, 3);
+    this.goal = 'Somebody stands at the box.';
+    yield () => this.away(at) < 3.2 || this.away(this.boxes[1]!.at) < 1.6;
+    this.message('Assalam o alaikum, sir … ?', undefined, 2);
+    this.lookAt(at);
+    yield 1.3;
+    this.boardT = 0;
+    if (this.scare) shake(0.04, 0.3);
+    yield 0.62;
+    fxPlay('fx-night-flop', { at, gain: 1.1 });
+    this.voice('gasp');
+    heartbeat(0);
+    yield 0.9;
+    this.message(
+      'Cardboard! From the open house. I said salam to cardboard.',
+      undefined,
+      4,
+    );
+    this.voice('laugh');
+    yield 0.8;
+  }
+
+  private *mopFalls(): Story {
+    const box = this.boxes[2]!;
+    yield 0.42;
+    this.mopT = 0;
+    if (this.scare) {
+      fxPlay('fx-night-fright', { gain: 0.8 });
+      shake(0.14, 0.5);
+    }
+    fxPlay('fx-night-mop', { at: box.at, gain: 1.2 });
+    this.voice('gasp', undefined, undefined, 0.08);
+    yield 1.3;
+    this.message(
+      'A mop. Of course. Where else would one keep a mop?',
+      undefined,
+      4,
+    );
+    yield 0.7;
+    // Out of the way with it.
+    this.mopT = 10;
+    fxPlay('fx-night-flop', { at: box.at, gain: 0.5, delay: 0.25 });
+    yield 0.6;
+  }
+
+  private *bhao(): Story {
+    const box = this.boxes[2]!;
+    this.hands = 'empty';
+    this.goal = 'Who breathes there?';
+    if (this.scare) heartbeat(104, 0.8);
+    const back = box.world(-0.1, 0, -2.2);
+    fxPlay('fx-night-steps', { at: [back.x, back.y, back.z], gain: 0.7 });
+    this.message('… did somebody breathe behind me?', undefined, 2);
+    yield 1.2;
+    const { friend } = this;
+    const eye = box.world(0, 1.5, -1.0, new Vector3());
+    this.put(friend, box, -0.08, -2.12, eye);
+    friend.stand(BHAO);
+    friend.update(0.5);
+    const face = box.world(-0.08, 1.52, -2.12, new Vector3());
+    this.shot(eye, face, this.scare ? 0.2 : 0.7);
+    yield this.scare ? 0.13 : 0.5;
+    this.voice('boo', [face.x, face.y, face.z]);
+    this.message('BHAOOO!', this.friendName, 1.6);
+    if (this.scare) {
+      fxPlay('fx-night-fright', { gain: 0.9 });
+      shake(0.16, 0.5);
+      this.flicker = 0.4;
+    }
+    this.voice('gasp', undefined, undefined, 0.12);
+    yield 1.15;
+    heartbeat(0);
+    friend.stand(EASY);
+    friend.play(LAUGH);
+    this.voice('laugh', [face.x, face.y, face.z]);
+    yield 1.1;
+    this.message('Your face! Yaar, your FACE!', this.friendName, 3.5);
+    yield 2.2;
+  }
+
+  // -------------------------------------------------------------- the last box
+
+  private *startIt(): Story {
+    const box = this.boxes[3]!,
+      { generator: g } = this;
+    const [gx, gz] = GENERATOR;
+    this.inBox(box, [gx - 0.18, 1.5, -1.3], [gx - 0.06, 0.42, gz - 0.12], 0.7);
+    this.hands = 'cord';
+    this.goal = MAKE.generator;
+    this.todo = 'cord';
+    this.cord = new Cord();
+    this.ctx.input.clear();
+    const { cord } = this;
+    const eye = box.world(gx - 0.18, 1.45, -1.3, new Vector3());
+    this.put(
+      this.friend,
+      box,
+      gx + 1.1,
+      -1.5,
+      box.world(gx, 0.5, gz, new Vector3()),
+    );
+    this.message('Pull! With your whole weight!', this.friendName, 3);
+    yield () => cord.pulls >= 2 && cord.p < 0.3;
+
+    // The torch gives up. Then somebody stands there.
+    this.todo = 'watch';
+    this.hands = 'empty';
+    this.message('Uff. Who invented this cord?', undefined, 2);
+    yield 0.8;
+    this.flicker = 0.5;
+    yield 0.45;
+    this.torchOn = false;
+    fxPlay('fx-night-click');
+    if (this.scare) {
+      lookTo({ black: 0.75 }, 0.05);
+      heartbeat(112, 1);
+      yield 1.5;
+    } else yield 0.3;
+    this.put(this.guard, box, gx - 1.15, -2.15, eye);
+    this.guardHere = true;
+    this.guard.stand(UNDER_CHIN);
+    this.guard.update(0.5);
+    const face = box.world(gx - 1.15, 1.56, -2.15, new Vector3());
+    this.shot(eye, face, this.scare ? 0.25 : 0.8);
+    yield 0.22;
+    fxPlay('fx-night-click', { at: [face.x, face.y, face.z] });
+    lookTo({ black: 0 }, 0.05);
+    this.stranger = true;
+    this.message('KAUN HAI?!', GUARD, 1.8);
+    this.voice('boo', [face.x, face.y, face.z], true);
+    if (this.scare) {
+      fxPlay('fx-night-fright', { gain: 1 });
+      shake(0.18, 0.6);
+    }
+    const f = this.friend;
+    f.look.copy(face);
+    f.play(FRIGHT);
+    this.voice('gasp', undefined, undefined, 0.15);
+    yield 1.5;
+    heartbeat(0);
+    this.guard.play(FRIGHT);
+    this.message('AAAH! … Oh. It is only you, beta.', GUARD, 3.4);
+    this.voice('gasp', [face.x, face.y, face.z], true);
+    yield 2;
+    this.guard.stand(LIGHTS);
+    this.guard.play(CHUCKLE);
+    f.play(LAUGH);
+    this.voice('laugh', [face.x, face.y, face.z], true);
+    this.voice('laugh', undefined, undefined, 0.3);
+    yield 1.9;
+    this.message(
+      'The battery is dead, I held it wrong. Pull, beta, I give you light.',
+      GUARD,
+      5,
+    );
+    this.guard.look.copy(box.world(gx, 0.4, gz, new Vector3()));
+    this.inBox(box, [gx - 0.18, 1.5, -1.3], [gx - 0.06, 0.42, gz - 0.12], 0.8);
+    this.hands = 'cord';
+    this.goal = MAKE.generator;
+    this.todo = 'cord';
+    this.ctx.input.clear();
+    yield () => cord.runs;
+    this.todo = 'watch';
+    this.goal = 'It runs!';
+    const m = g.group.getWorldPosition(new Vector3());
+    this.motor = fxLoop('fx-night-generator', {
+      gain: 0.8,
+      at: [m.x, m.y + 0.4, m.z],
+    });
+    shake(0.03, 0.8);
+    this.say('It runs!', 'good', 1.8);
+    f.play(CHEER);
+    yield 1.4;
+    this.message('Now the big one. The main lever!', GUARD, 4);
+  }
+
+  private *finale(): Story {
+    const box = this.boxes[3]!;
+    // For a moment even the last lamps go out.
+    this.hands = 'none';
+    for (let i = 0; i < 4; i += 1) this.power(i, 0);
+    fxPlay('fx-night-out', { gain: 1 });
+    this.boxes.forEach((b) => b.light(false));
+    this.motor?.set({ rate: 0.6 });
+    this.goal = 'Oh no …';
+    this.message('… that was not me.', this.friendName, 1.8);
+    yield 1.7;
+    this.motor?.set({ rate: 1 });
+    const middle = this.middle(new Vector3());
+    const high = box.world(0, 0, -2, new Vector3());
+    high.lerp(middle, -0.35).setY(box.at[1] + 30);
+    this.has = false;
+    this.shot(high, middle.setY(box.at[1] + 2), 3.4);
+    this.goal = 'Look!';
+    yield 2.2;
+    for (const i of [3, 0, 2, 1]) {
+      this.flash.push({ t: 0, zone: i });
+      this.boxes[i]!.light(true);
+      fxPlay('fx-night-block', { gain: 1, delay: 0.05 });
+      yield 0.95;
+    }
+    this.say('Light aa gayi!', 'good', 3);
+    this.loops.crickets.set({ gain: 0.45 });
+    this.loops.hum.set({ gain: 0.2 });
+    yield 1.6;
+    // Down again to the people.
+    const cam = box.world(0.25, 1.62, -5.4, new Vector3());
+    this.put(this.guard, box, -0.75, -2.1, cam);
+    this.put(this.friend, box, 0.8, -2.0, cam);
+    this.stranger = false;
+    this.guard.stand(LIGHTS);
+    this.friend.stand(EASY);
+    this.shot(cam, box.world(0.05, 1.12, -1.6, new Vector3()), 2.4);
+    yield 1.9;
+    this.friend.play(CHEER);
+    this.voice('laugh', box.at);
+    this.message('Four boxes, one cat and one mop. Shabash!', GUARD, 4);
+    yield 3.1;
+    this.guard.play(CHUCKLE);
+    this.message(
+      'Come. The chai is hot, and nobody needs a torch now.',
+      GUARD,
+      4,
+    );
+    yield 3.4;
+    this.end();
+  }
+
+  private end() {
+    const time = this.t;
+    const n = starsOf(time, this.wrongs);
+    const best = noteBest(KEY, time, true);
+    playSound('well-done');
+    reward({
+      mission: KEY,
+      points: 10,
+      bombs: 1,
+      text: 'Mission done: +1 bomb',
+    });
+    this.finish({
+      summary: `${stars(n)} The campus shines again`,
+      score: { time, mistakes: this.wrongs, stars: n },
+      details: [
+        `${clockText(time, false)} with ${this.wrongs} ${this.wrongs === 1 ? 'spark' : 'sparks'}${best ? ' · your best so far' : ''}`,
+        `The steps behind you were ${this.friendName}.`,
+      ],
+    });
+  }
+
+  // ------------------------------------------------------------- every frame
+
+  private swing = 0;
+  private slap = 0;
+  private steps = false;
+
+  /** The eyes go there by themselves; the feet stay free. */
+  private lookAt(at: readonly number[]) {
+    this.turning = { yaw: yawTo(this.ctx.player.feet(), at), left: 0.45 };
   }
 
   protected play(dt: number) {
-    this.lines = this.lines.filter((l) => l.until > this.t);
-    this.shine(dt);
-    this.beacon.update(dt);
-    if (!this.dark) {
-      if (this.t > 2.6) this.blackout();
-      return;
+    this.talk = this.talk.filter((l) => l.until > this.t);
+    // At most a few steps of the story in one picture.
+    for (let i = 0; i < 6 && this.phase === 'play'; i += 1) {
+      if (typeof this.until === 'number') {
+        this.until -= i ? 0 : dt;
+        if (this.until > 0) break;
+      } else if (!this.until()) break;
+      const next = this.story.next();
+      this.until = next.done ? Infinity : next.value;
     }
-    this.rise(dt);
-    if (this.goodbye > 0) return this.farewell(dt);
-    this.steps(dt);
-    const box = this.boxes[this.done];
+    if (this.turning) {
+      const { player } = this.ctx,
+        { turning: o } = this;
+      const d = Math.atan2(
+        Math.sin(o.yaw - player.yaw()),
+        Math.cos(o.yaw - player.yaw()),
+      );
+      player.setYaw(player.yaw() + d * (1 - Math.exp(-dt * 13)));
+      if ((o.left -= dt) < 0) this.turning = undefined;
+    }
+    this.film(dt);
+    this.ctx.camera.updateMatrixWorld();
+    this.beacon.update(dt);
+    this.lamps(dt);
+    this.follow(dt);
+    this.bin.update(dt);
+    this.cat.update(dt, this.ctx.player.feet());
+    this.stir(dt);
+    if (this.steps) this.footsteps(dt);
+    else this.last = this.ctx.player.feet();
+    const box = this.open;
     if (box) {
-      this.noise(box);
+      box.open += (this.swing - box.open) * (1 - Math.exp(-dt * 4.5));
       this.work(box, dt);
     }
+    for (const b of this.boxes) b.update(dt);
+    this.crank(dt);
+    this.shine(dt);
+    this.arms(dt);
+    this.smoke.update(dt);
+    if (this.sparks.visible && (this.sparked -= dt) < 0)
+      this.sparks.visible = false;
   }
 
-  /** The torch follows the eyes, a little late like a hand. */
-  private shine(dt: number) {
-    if (this.ctx.input.consume('secondary')) {
-      this.torch = !this.torch;
-      playSound('ui-toggle');
-    }
-    const { camera, player } = this.ctx;
-    camera.getWorldDirection(this.look);
-    const f = player.feet(),
-      yaw = player.yaw();
-    // Somebody comes: the light goes to his chest, not into his eyes.
-    if (this.guard) {
-      const [x, y, z] = this.guard.at;
-      this.look.set(x - f[0], y - f[1] - 0.3, z - f[2]).normalize();
-    }
-    this.aim
-      .lerp(this.look, 1 - Math.exp(-dt * (this.guard ? 4 : 11)))
-      .normalize();
-    air.uTorch.value.set(
-      f[0] + Math.cos(yaw) * 0.22,
-      f[1] + 1.38,
-      f[2] - Math.sin(yaw) * 0.22,
-      this.torch && this.dark ? (this.guard ? TORCH * 0.4 : TORCH) : 0,
-    );
-    air.uTorchDir.value.set(this.aim.x, this.aim.y, this.aim.z, 0.86);
-  }
-
-  private work(box: BreakerBox, dt: number) {
-    const { input } = this.ctx;
-    const near = this.away(box.at) < REACH;
-    if (this.open && !near) {
-      this.open = false;
-      playSound('ui-back');
-    }
-    if (near && !this.open) {
-      if (input.consume('interact')) {
-        this.open = true;
-        // A number pressed on the way here is no answer.
-        CHOICES.forEach((c) => input.consume(c));
-        this.puzzle ??= newPuzzle(PUZZLES[this.done]!, this.ctx.random);
-        playSound('breaker', { strength: 0.5 });
-      }
-      return;
-    }
-    if (!this.open || !this.puzzle) return;
-    let answer: Answer;
-    const { puzzle } = this;
-    const go = (seconds: number) => {
-      if (puzzle.update(seconds) === 'blink')
-        playSound('go-tick', { strength: 0.5 });
-    };
-    // The needle is judged where it was at the moment of the key.
-    const press = input.take('interact');
-    const before = press ? Math.max(0, dt - press.ago) : 0;
-    if (press) {
-      go(before);
-      answer = puzzle.press();
-    }
-    go(dt - before);
-    CHOICES.forEach((c, i) => {
-      if (input.consume(c)) answer = this.puzzle!.choose(i) ?? answer;
-    });
-    if (!answer) return;
-    if (answer === 'bad') {
-      this.mistakes += 1;
-      playSound('sparks');
-      this.say('Bzzt! Try again', 'bad', 1.2);
-    } else if (answer === 'good') playSound('breaker', { strength: 0.7 });
-    else this.restore();
-  }
-
-  private restore() {
-    this.open = false;
-    this.puzzle = undefined;
-    this.boxes[this.done]!.light(true);
-    playSound('breaker', { strength: 1 });
-    playSound('power-up', { delay: 0.15 });
-    this.rising = { zone: this.done, t: 0 };
-    this.done += 1;
-    if (this.done === this.boxes.length) {
-      this.beacon.group.visible = false;
-      this.say('All the lights are back!', 'good', 3);
-      this.goodbye = 0.01;
-      return;
-    }
-    this.say(`Breaker ${this.done} is on`, 'good', 2);
-    this.nextBox();
-    if (this.done === 1)
-      this.message('Do you hear steps? I am quite alone here …', undefined, 5);
+  private power(i: number, on: number) {
+    pretend.power[i]!.on = on;
+    showPower();
   }
   /** Tubes flicker before they burn. */
-  private rise(dt: number) {
-    const r = this.rising;
-    if (!r) return;
-    r.t += dt;
-    const zone = pretend.power[r.zone]!;
-    zone.on =
-      r.t > 1
-        ? 1
-        : r.t < 0.18
-          ? 0.7
-          : r.t < 0.36
-            ? 0
-            : r.t < 0.5
-              ? 0.85
-              : r.t < 0.68
-                ? 0.1
-                : 0.9;
-    showPower();
-    if (r.t > 1) this.rising = undefined;
+  private lamps(dt: number) {
+    if (!this.flash.length) return;
+    for (const r of this.flash) {
+      r.t += dt;
+      const s = r.t;
+      this.power(
+        r.zone,
+        s > 0.9
+          ? 1
+          : s < 0.16
+            ? 0.7
+            : s < 0.34
+              ? 0
+              : s < 0.5
+                ? 0.85
+                : s < 0.66
+                  ? 0.1
+                  : 0.9,
+      );
+    }
+    this.flash = this.flash.filter((r) => r.t <= 0.9);
   }
 
-  private noise(box: BreakerBox) {
-    const noise = NOISES[this.done];
-    if (!noise) return;
-    const left = this.away(box.at);
-    if (this.heard === 0 && left < this.legLength * (1 - noise.share)) {
-      this.heard = 1;
-      // Beside the way, some metres off, where nothing can be seen.
-      const yaw = this.ctx.player.yaw() - 1.1,
-        f = this.ctx.player.feet();
-      const at: Vec3 = [
-        f[0] - Math.sin(yaw) * 13,
-        0.4,
-        f[2] - Math.cos(yaw) * 13,
-      ];
-      playSound(noise.sound, { at, strength: 0.9 });
-      playSound(noise.then, { at, strength: 0.8, delay: 2.4 });
-      this.message(noise.first, undefined, 3);
-      this.truthAt = this.t + 3.4;
+  private work(box: Cabinet, dt: number) {
+    const { input } = this.ctx;
+    const pulls = input.isHeld('interact') || input.isHeld('primary');
+    if (this.hands === 'lever' && this.lever) {
+      const l = this.lever;
+      l.update(dt, pulls);
+      box.lever = l.p;
+      this.strain?.set({ gain: l.load * 0.8, rate: 0.85 + l.p * 0.3 });
+      if (l.load > 0.6) shake(0.012 * l.load, 0.1, 26);
+      return;
     }
-    if (this.t > this.truthAt) {
-      this.truthAt = Infinity;
-      this.message(noise.truth, undefined, 3.5);
+    if (this.hands !== 'work') return;
+    this.quietSince += dt;
+    const spots = box.targets();
+    let best = -1,
+      far = 0.115;
+    spots.forEach((p, i) => {
+      const d = Math.hypot(-p.x - this.pointer.x, p.y - this.pointer.y);
+      const taken = box.cables?.hand !== undefined && box.cables.used(i);
+      const empty =
+        box.cables?.hand === undefined && box.cables?.in[i] !== undefined;
+      if (d < far && !taken && !empty) [best, far] = [i, d];
+    });
+    this.picked = best;
+    const spot = spots[best];
+    const { ring } = this;
+    // Somebody who does nothing for a while is shown the next thing.
+    const { cables: c, fuses: f } = box;
+    const next = c
+      ? (c.next().clamp ?? c.next().end ?? -1)
+      : f
+        ? f.next() < 0
+          ? f.holders.length
+          : f.next()
+        : -1;
+    this.todo = `do ${next}`;
+    const shown = spot ?? (this.quietSince > 7 ? spots[next] : undefined);
+    ring.visible = Boolean(shown);
+    if (shown) {
+      box.world(shown.x, shown.y, shown.z - 0.03, ring.position);
+      ring.quaternion.copy(this.ctx.camera.quaternion);
+      ring.scale.setScalar(1 + Math.sin(this.t * 6) * 0.08);
+    }
+    this.v.set(-this.pointer.x, this.pointer.y, -0.05);
+    if (spot) this.v.lerp(this.w.copy(spot).setZ(spot.z - 0.02), 0.6);
+    this.hand.lerp(this.v, 1 - Math.exp(-dt * 18));
+    box.carried.copy(this.hand);
+    const e = input.consume('interact'),
+      click = input.consume('primary');
+    if (!e && !click) return;
+    this.quietSince = 0;
+    let did: Did;
+    let sound = 'plug';
+    if (c) {
+      if (c.hand === undefined) {
+        if (spot && c.take(best)) [did, sound] = ['good', 'wire'];
+      } else if (spot) did = c.put(best);
+      else {
+        c.drop();
+        fxPlay('fx-night-wire', { at: box.at, gain: 0.5 });
+      }
+    } else if (f && spot) {
+      sound = 'fuse';
+      did = best === f.holders.length ? f.reach() : f.touch(best);
+    }
+    if (did === 'good') fxPlay(`fx-night-${sound}`, { at: box.at });
+    if (did === 'bad') this.zap(box, spot!);
+  }
+  private zap(box: Cabinet, spot: Vector3) {
+    this.wrongs += 1;
+    fxPlay('fx-night-zap', { at: box.at, gain: 1 });
+    this.voice('gasp', undefined, undefined, 0.05);
+    shake(0.06, 0.25);
+    this.boost = 1;
+    this.say(
+      box.fuses ? 'Ouch! That one is still good' : 'Bzzt! Wrong colour',
+      'bad',
+      1.5,
+    );
+    const p = this.sparks.geometry.getAttribute('position') as BufferAttribute;
+    box.world(spot.x, spot.y, spot.z - 0.04, this.v);
+    for (let i = 0; i < p.count; i += 2) {
+      const a = this.ctx.random() * Math.PI * 2,
+        r = 0.02 + this.ctx.random() * 0.05,
+        long = 0.02 + this.ctx.random() * 0.06;
+      this.ctx.camera.getWorldDirection(this.w);
+      this.right.crossVectors(this.w, UP).normalize();
+      this.w
+        .copy(this.right)
+        .multiplyScalar(Math.cos(a))
+        .addScaledVector(UP, Math.sin(a));
+      p.setXYZ(
+        i,
+        this.v.x + this.w.x * r,
+        this.v.y + this.w.y * r,
+        this.v.z + this.w.z * r,
+      );
+      p.setXYZ(
+        i + 1,
+        this.v.x + this.w.x * (r + long),
+        this.v.y + this.w.y * (r + long),
+        this.v.z + this.w.z * (r + long),
+      );
+    }
+    p.needsUpdate = true;
+    this.sparks.visible = true;
+    this.sparked = 0.12;
+    this.puff(this.v, 3, 0.05);
+    this.pointer.y = 0.98;
+  }
+  private puff(at: Vector3, n: number, size: number) {
+    for (let i = 0; i < n; i += 1)
+      this.smoke.emit({
+        x: at.x + (this.ctx.random() - 0.5) * size,
+        y: at.y,
+        z: at.z + (this.ctx.random() - 0.5) * size,
+        vy: 0.25 + this.ctx.random() * 0.2,
+        vx: (this.ctx.random() - 0.5) * 0.2,
+        life: 1.6,
+        from: size,
+        to: size * 6,
+        thick: 0.35,
+      });
+  }
+
+  /** Cord, wheel, smoke of the generator. */
+  private crank(dt: number) {
+    const { cord, generator: g } = this;
+    g.update(dt);
+    if (!cord) return;
+    const { input } = this.ctx;
+    const pulls =
+      this.hands === 'cord' &&
+      this.todo === 'cord' &&
+      (input.isHeld('interact') || input.isHeld('primary'));
+    if (pulls && this.lastCord < 0.02 && !cord.runs)
+      fxPlay('fx-night-pull', { at: this.boxes[3]!.at });
+    const did = cord.update(dt, pulls);
+    if (!pulls && this.lastCord > 0.5 && cord.p <= 0.5)
+      fxPlay('fx-night-rewind', { at: this.boxes[3]!.at, gain: 0.8 });
+    this.lastCord = cord.p;
+    g.pull(cord.p, CORD_WAY);
+    g.turning +=
+      ((cord.runs ? 14 : cord.wheel * 6) - g.turning) * Math.min(1, dt * 5);
+    g.shaking += ((cord.runs ? 1 : 0) - g.shaking) * Math.min(1, dt * 4);
+    if (did === 'cough' || did === 'start') {
+      fxPlay('fx-night-cough', { at: this.boxes[3]!.at, gain: 1 });
+      g.group.localToWorld(this.v.set(0.28, 0.42, 0.22));
+      this.puff(this.v, 7, 0.08);
+      g.shaking = 1.6;
+    }
+    if (did) shake(0.03, 0.15);
+    if (did === 'pull') this.message('Nothing. Again!', undefined, 2);
+    if (did === 'cough') this.message('It coughs! Again!', this.friendName, 2);
+    if (cord.runs && Math.floor(this.t * 9) !== Math.floor((this.t - dt) * 9)) {
+      g.group.localToWorld(this.v.set(0.28, 0.42, 0.22));
+      this.puff(this.v, 1, 0.05);
     }
   }
 
-  /** Steps behind, from the second box on: they stop a moment after the player does. */
-  private steps(dt: number) {
+  /** Mop and cardboard fall. */
+  private stir(dt: number) {
+    const { mop } = this;
+    if (this.mopT < 0) {
+      mop.position.set(0.18, 0.17, -0.02);
+      mop.rotation.set(-0.02, 0, 0.05);
+      mop.visible = true;
+    } else if (this.mopT < 9) {
+      this.mopT += dt;
+      // Out of the door, hair first, right before your face.
+      const s = Math.min(1, (this.mopT / 0.36) ** 2);
+      const swing =
+        Math.exp(-this.mopT * 2.2) * Math.sin(this.mopT * 11) * 0.12;
+      mop.rotation.set(-0.02 - s * (0.62 + swing), 0, 0.05 - s * 0.2);
+      mop.position.set(0.18 - s * 0.08, 0.17 + s * 0.12, -0.02 - s * 0.08);
+    } else {
+      this.mopT += dt;
+      const s = Math.min(1, (this.mopT - 10) / 0.55);
+      mop.rotation.set(-0.64 - s * 0.9, 0, -0.15 + s * 1.2);
+      mop.position.set(0.1 + s * 0.8, 0.29 - s * 0.25, -0.1 - s * 0.35);
+    }
+    // Printed on cardboard: flat, and it does not breathe.
+    if (!this.paper.here || this.boardT < 0) this.paper.update(0.02);
+    this.paper.root.scale.z = 0.02;
+    if (this.boardT >= 0) {
+      this.boardT += dt;
+      const s = Math.min(1, (this.boardT / 0.62) ** 2.2);
+      this.board.rotation.order = 'YXZ';
+      this.board.rotation.x = s * 1.54;
+      this.board.position.y =
+        drawnGroundAt(this.board.position.x, this.board.position.z) + s * 0.03;
+    }
+  }
+
+  /** Friends and guards: they live, look and, if together, come along. */
+  private follow(dt: number) {
+    const { friend, guard } = this;
+    if (friend.root.visible) {
+      if (this.together && !this.cinema) {
+        const f = this.ctx.player.feet();
+        const d = Math.hypot(f[0] - friend.at.x, f[2] - friend.at.z);
+        if (d > 16) {
+          // Lost in the dark: comes running from behind.
+          const yaw = this.ctx.player.yaw();
+          const at = ground(
+            walkMap.query!,
+            [f[0] + Math.sin(yaw) * 6, f[1], f[2] + Math.cos(yaw) * 6],
+            4,
+          );
+          if (at) friend.place(at[0], drawnGroundAt(at[0], at[2]), at[2], yaw);
+        } else if (d > 2.1)
+          friend.go(dt, f[0], f[2], Math.min(5.5, (d - 1.7) * 1.9), 9);
+        else friend.push(dt, 0, 0);
+        friend.at.y = drawnGroundAt(friend.at.x, friend.at.z);
+        friend.face(dt, yawTo([friend.at.x, 0, friend.at.z], f), 5);
+        friend.look.set(f[0], f[1] + 1.5, f[2]);
+      }
+      friend.update(dt);
+    }
+    if (this.guardHere) guard.update(dt);
+  }
+
+  /** Steps behind you, from the second box on: they stop a moment after you do. */
+  private footsteps(dt: number) {
     const f = this.ctx.player.feet();
     const moved = Math.min(
       2,
@@ -341,110 +1334,241 @@ class AfterDark extends WorldGame {
     );
     const moving = moved / Math.max(dt, 1e-3) > 0.6;
     this.last = f;
-    if (this.done < 1) return;
     this.stopped = moving ? 0 : this.stopped + dt;
     if (this.stopped > 0.75) {
-      if (!this.asked && this.behind > HUSH * 1.5) {
-        this.asked = true;
-        this.message('… and now it stopped too.', undefined, 3);
+      if (this.behind > 20) {
+        this.behind = -1e6;
+        this.message('… and now they stopped too.', undefined, 3);
       }
       return;
     }
-    this.behind += moving ? moved : dt * 1.4;
-    if (this.behind % 1.5 < (moving ? moved : dt * 1.4)) {
-      const yaw = this.ctx.player.yaw();
-      const at: Vec3 = [
-        f[0] + Math.sin(yaw) * 7,
-        f[1],
-        f[2] + Math.cos(yaw) * 7,
-      ];
-      playSound('follow-step', { at, strength: 0.55 });
-      if (this.ctx.random() < 0.3) playSound('keyring', { at, strength: 0.35 });
-    }
-  }
-
-  /** The steps come nearer, and it was the guard all the time. */
-  private farewell(dt: number) {
-    const before = this.goodbye;
-    this.goodbye += dt;
-    const at = (s: number) => before < s && this.goodbye >= s;
-    if (at(1.6)) {
-      const f = this.ctx.player.feet(),
-        yaw = this.ctx.player.yaw();
-      const { stand, way } = comesTo(f, yaw);
-      this.guard = new Somebody(
-        this.root,
-        'guard',
-        '#27324a',
-        way[0] ?? stand,
-        yawTo(stand, f),
-      );
-      this.guard.goto(way, Math.max(1.5, wayLength(way) / 4.6));
-      this.message('Steps again. And they come closer …', undefined, 3);
-    }
-    if (this.guard) {
-      this.guard.update(dt);
-      const g = this.guard.at;
-      if (
-        this.guard.walking &&
-        Math.floor(before * 2) !== Math.floor(this.goodbye * 2)
-      ) {
-        playSound('follow-step', { at: g, strength: 0.6 });
-        playSound('keyring', { at: g, strength: 0.5 });
-      }
-      if (!this.guard.walking) this.guard.face(this.ctx.player.feet());
-    }
-    if (at(6.8))
-      this.message(
-        'Beta! You dropped your student card at the gate. I ran after you the whole night!',
-        GUARD,
-        6,
-      );
-    if (at(12))
-      this.message(
-        'And four breakers alone? Shabash! Come, the chai is hot.',
-        GUARD,
-        5,
-      );
-    if (at(16.5)) this.end();
-  }
-
-  private end() {
-    // Without the talk at the end.
-    const time = this.t - this.goodbye - 2.6;
-    const n = starsOf(time, this.mistakes);
-    const best = noteBest(KEY, time, true);
-    playSound('well-done');
-    this.finish({
-      summary: `${stars(n)} The campus shines again`,
-      score: { time, mistakes: this.mistakes, stars: n },
-      details: [
-        `${clockText(time, false)} with ${this.mistakes} ${this.mistakes === 1 ? 'spark' : 'sparks'}${best ? ' · your best so far' : ''}`,
-        `The steps behind you were ${GUARD}, with your student card.`,
-      ],
+    const go = moving ? moved : dt * 1.4;
+    this.behind += go;
+    if (((this.behind % 1.5) + 1.5) % 1.5 >= go) return;
+    const yaw = this.ctx.player.yaw();
+    fxPlay('fx-night-steps', {
+      at: [f[0] + Math.sin(yaw) * 6, f[1], f[2] + Math.cos(yaw) * 6],
+      gain: 0.7,
     });
   }
 
+  // --------------------------------------------------------- torch and hands
+
+  private axes() {
+    const e = this.ctx.camera.matrixWorld.elements;
+    this.right.set(e[0]!, e[1]!, e[2]!).normalize();
+    this.up.set(e[4]!, e[5]!, e[6]!).normalize();
+    this.ahead.set(-e[8]!, -e[9]!, -e[10]!).normalize();
+    return this.v.set(e[12]!, e[13]!, e[14]!);
+  }
+
+  private shine(dt: number) {
+    const { light, torch, open: box } = this;
+    if (this.stranger) return this.strangerShines(dt);
+    const eye = this.axes();
+    const left = this.hands !== 'walk';
+    // Walking: low in the right hand. At a box: in the left one, beside the face.
+    const { group } = torch;
+    const bob = left ? 0 : Math.sin(this.t * 1.7) * 0.004;
+    if (left)
+      group.position
+        .copy(eye)
+        .addScaledVector(this.right, -0.24)
+        .addScaledVector(this.up, -0.13)
+        .addScaledVector(this.ahead, 0.36);
+    else
+      group.position
+        .copy(eye)
+        .addScaledVector(this.right, 0.19)
+        .addScaledVector(this.up, -0.2 + bob)
+        .addScaledVector(this.ahead, 0.42);
+    // It points where the eyes look, a little late like a hand.
+    if (box && this.hands === 'work')
+      box.world(this.hand.x * 0.5, 0.5 + this.hand.y * 0.5, 0.05, this.w);
+    else this.w.copy(eye).addScaledVector(this.ahead, this.cinema ? 1.4 : 7);
+    this.w.sub(group.position).normalize();
+    this.aim.lerp(this.w, 1 - Math.exp(-dt * 12)).normalize();
+    this.flicker = Math.max(0, this.flicker - dt);
+    this.boost = Math.max(0, this.boost - dt * 9);
+    const shaky =
+      this.flicker > 0
+        ? Math.sin(this.t * 61) * Math.sin(this.t * 23) > -0.1
+          ? 1
+          : 0.08
+        : 1;
+    const near = this.cinema ? 0.62 : 1;
+    light.strength =
+      this.torchOn && this.dark
+        ? TORCH * shaky * near * (1 + this.boost * 2)
+        : this.boost * 4;
+    torch.glass.emissiveIntensity = this.torchOn ? 2.6 * shaky : 0;
+    light.dir.copy(this.aim);
+    light.turn(group.quaternion);
+    light.at.copy(group.position).addScaledVector(this.aim, 0.085);
+    light.shine();
+  }
+  /** The guard's torch lights his own face, later the work. */
+  private strangerShines(dt: number) {
+    const { light, guard, guardTorch } = this;
+    const { group } = this.torch;
+    const eye = this.axes();
+    group.position
+      .copy(eye)
+      .addScaledVector(this.right, -0.24)
+      .addScaledVector(this.up, -0.5)
+      .addScaledVector(this.ahead, 0.36);
+    const chin = this.hands === 'empty' && !guard.busy;
+    guardTorch.group.updateWorldMatrix(true, false);
+    if (chin) {
+      this.w.set(0.04, 1.36, -0.27);
+      guard.world(this.w, light.at);
+      this.w.set(0, 1.62, -0.06);
+      guard.world(this.w, this.w).sub(light.at);
+      light.strength = 2.6;
+    } else {
+      this.w.set(0.24, 1.2, -0.45);
+      guard.world(this.w, light.at);
+      const box = this.boxes[3]!;
+      if (this.hands === 'lever') box.world(LEVER.x, LEVER.y, 0, this.w);
+      else if (this.hands === 'empty') this.w.copy(eye).setY(eye.y - 0.7);
+      else box.world(GENERATOR[0], 0.4, GENERATOR[1], this.w);
+      this.w.sub(light.at);
+      light.strength = TORCH * 0.8;
+    }
+    light.dir
+      .lerp(this.w.normalize(), chin ? 1 : 1 - Math.exp(-dt * 7))
+      .normalize();
+    guardTorch.glass.emissiveIntensity = 2.6;
+    this.torch.glass.emissiveIntensity = 0;
+    light.shine();
+  }
+
+  private arms(dt: number) {
+    const { limbs, torch, open: box } = this;
+    this.axes();
+    limbs.look(this.ctx.camera);
+    const side = this.hands === 'walk' ? 'r' : 'l',
+      other = side === 'r' ? 'l' : 'r',
+      out = side === 'r' ? 1 : -1;
+    const holds = this.has && this.hands !== 'none' && !this.stranger;
+    torch.group.visible = holds;
+    if (holds) {
+      const goal = limbs.hold(side, 'torch', 0.3);
+      goal.grip = 'bar';
+      goal.at.copy(torch.group.position);
+      // Round the torch from outside and below, the thumb in front.
+      goal.fingers
+        .copy(this.right)
+        .multiplyScalar(-out * 0.93)
+        .addScaledVector(this.up, -0.36);
+      goal.palm
+        .copy(this.up)
+        .multiplyScalar(0.93)
+        .addScaledVector(this.right, -out * 0.36);
+      goal.elbow = undefined;
+    } else limbs.rest(side);
+    this.slap = Math.max(0, this.slap - dt);
+    if (this.slap > 0) {
+      const goal = limbs.hold(other, 'slap', 0.2);
+      goal.grip = 'flat';
+      goal.at
+        .copy(torch.group.position)
+        .addScaledVector(this.up, 0.02 + Math.max(0, this.slap - 0.1) * 0.6);
+      goal.fingers
+        .copy(this.ahead)
+        .addScaledVector(this.right, 0.5)
+        .normalize();
+      goal.palm.copy(this.up).negate();
+    } else if (box && this.hands === 'work') {
+      const full = box.cables?.hand !== undefined || Boolean(box.fuses?.hand);
+      const goal = limbs.hold(other, 'work', 0.35);
+      goal.grip = full ? 'pinch' : 'claw';
+      box.world(
+        this.hand.x,
+        this.hand.y,
+        this.hand.z - (full ? 0 : 0.035),
+        goal.at,
+      );
+      box.toward(0.3, 0.52, 0.8, goal.fingers).normalize();
+      box.toward(0.12, -0.84, 0.52, goal.palm).normalize();
+      goal.elbow = undefined;
+    } else if (box && this.hands === 'lever') {
+      const goal = limbs.hold(other, 'lever', 0.4);
+      goal.grip = 'bar';
+      box.world(...box.gripAt(this.w).toArray(), goal.at);
+      box
+        .toward(0, 0.45 - (this.lever?.p ?? 0) * 0.5, 0.88, goal.fingers)
+        .normalize();
+      box
+        .toward(0, -0.88, 0.45 - (this.lever?.p ?? 0) * 0.5, goal.palm)
+        .normalize();
+      limbs[other].strain = (this.lever?.load ?? 0) * 0.005;
+    } else if (this.hands === 'cord') {
+      const g = this.generator;
+      const goal = limbs.hold(other, 'cord', 0.4);
+      goal.grip = 'bar';
+      g.group.localToWorld(goal.at.copy(g.grip));
+      this.boxes[3]!.toward(0, -0.5, 0.86, goal.fingers).normalize();
+      this.boxes[3]!.toward(0, -0.86, -0.5, goal.palm).normalize();
+      limbs[other].strain =
+        this.lastCord > 0.05 && this.lastCord < 1 ? 0.004 : 0;
+    } else limbs.rest(other);
+    limbs.update(dt);
+    if (holds) {
+      this.q.copy(torch.group.quaternion);
+      limbs.bring(side, torch.group.position, this.q);
+      torch.group.quaternion.copy(this.q);
+    }
+  }
+
+  // ------------------------------------------------------------------- words
+
+  override hud(): MiniGameHud {
+    return { ...super.hud(), goal: this.goal };
+  }
   protected score() {
-    return `${this.done} of ${this.boxes.length} breakers`;
+    return `${this.done} of ${this.boxes.length} boxes`;
   }
   protected status() {
-    if (!this.dark) return 'All is well';
-    const box = this.boxes[this.done];
-    if (!box) return 'The lights are back';
-    return this.away(box.at) < REACH
-      ? 'E: open the box'
-      : `Go to box ${this.done + 1}`;
+    const c = this.open?.cables;
+    if (this.hands === 'work' && c?.hand !== undefined)
+      return `In your hand: the ${c.ends[c.hand]} cable`;
+    if (this.hands === 'work' && this.open?.fuses?.hand)
+      return this.open.fuses.hand === 'new'
+        ? 'In your hand: a new fuse'
+        : 'In your hand: a burnt fuse';
+    return this.dark ? '' : 'All is well';
   }
   protected help() {
-    return this.open
-      ? 'Walk away to close the box · Esc: leave the game'
-      : 'E: open a box · Right click: torch · Shift: run · Esc: leave';
+    switch (this.hands) {
+      case 'work': {
+        const c = this.open?.cables,
+          f = this.open?.fuses;
+        const what = c
+          ? c.hand === undefined
+            ? 'take the cable'
+            : 'put it in'
+          : f?.hand === 'burnt'
+            ? 'at the tray: throw it away'
+            : f?.hand
+              ? 'put it in'
+              : 'pull it out, or take a new one';
+        return `Mouse or A / D: move your hand · E or click: ${what}`;
+      }
+      case 'lever':
+        return 'Hold E or the mouse button: pull';
+      case 'cord':
+        return 'Hold E: pull the cord out · let go: it runs back';
+      default:
+        return this.near
+          ? 'E: open the box'
+          : 'W A S D: walk · Shift: run · Mouse: look';
+    }
   }
   protected extra(): Omit<WorldHud, 'brief' | 'flash'> {
     const box = this.boxes[this.done];
     return {
-      captions: this.lines.map(({ key, who, text }) => ({
+      captions: this.talk.map(({ key, who, text }) => ({
         key,
         text,
         ...(who ? { who } : {}),
@@ -454,8 +1578,7 @@ class AfterDark extends WorldGame {
         state:
           i < this.done ? 'on' : i === this.done && this.dark ? 'now' : 'next',
       })),
-      ...(this.open && this.puzzle ? { panel: this.puzzle.view() } : {}),
-      ...(this.dark && box
+      ...(this.dark && box && !this.cinema
         ? {
             arrow: {
               angle: this.toward(box.at),
@@ -463,34 +1586,8 @@ class AfterDark extends WorldGame {
             },
           }
         : {}),
-      state: `${this.phase} done ${this.done} dark ${this.dark} box ${box ? box.at.map((v) => v.toFixed(2)).join(',') : '-'} keys ${this.open && this.puzzle ? this.puzzle.solution().join('') || '-' : 'shut'} power ${pretend.power.map((p) => p.on).join(',')}`,
+      state: `${this.phase} done ${this.done} dark ${this.dark} box ${box ? box.at.map((v) => v.toFixed(2)).join(',') : '-'} todo ${this.todo} picked ${this.picked} power ${pretend.power.map((p) => p.on).join(',')}`,
     };
   }
 }
-
-/**
- * Where somebody comes to stand in the player's view, and their way there from
- * some metres off: the box is usually in front of a wall, so sides are tried.
- */
-function comesTo(f: Vec3, yaw: number): { stand: Vec3; way: Vec3[] } {
-  const query = walkMap.query!;
-  const beside = (from: Vec3, angle: number, d: number, within: number) =>
-    ground(
-      query,
-      [from[0] - Math.sin(angle) * d, from[1], from[2] - Math.cos(angle) * d],
-      within,
-    );
-  let found: { stand: Vec3; way: Vec3[] } | undefined;
-  for (const side of [0.5, -0.5, 0.75, -0.75, 1, -1]) {
-    const stand = beside(f, yaw + side, 2.6, 0.35);
-    if (!stand || !walk(query, f, stand)) continue;
-    // The longest straight way in counts: one sees more of the walk.
-    for (const turn of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2]) {
-      const from = beside(stand, yaw + side + turn, 9, 1.5);
-      const way = from && walk(query, from, stand);
-      if (way && wayLength(way) < 13) return { stand, way };
-    }
-    found ??= { stand, way: [stand] };
-  }
-  return found ?? { stand: beside(f, yaw, 2, 5) ?? f, way: [f] };
-}
+const UP = new Vector3(0, 1, 0);
