@@ -125,12 +125,11 @@ function shellOf(block: Object3D): Mesh[] {
   const found: Mesh[] = [];
   block.updateMatrixWorld();
   block.traverse((o) => {
+    if (!(o instanceof Mesh)) return;
+    // Two materials: the block is open already, somebody went in very early.
+    const { name } = ([o.material] as Material[]).flat()[0]!;
     // Interiors hides the dark boxes behind open doors by this name.
-    if (
-      o instanceof Mesh &&
-      !(o.material as Material).name.startsWith('doorway')
-    )
-      found.push(o);
+    if (!name.startsWith('doorway')) found.push(o);
   });
   return found;
 }

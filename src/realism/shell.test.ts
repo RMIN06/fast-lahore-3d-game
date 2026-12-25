@@ -8,7 +8,7 @@ import {
 import type { Material } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { expect, test } from 'vitest';
-import { openShell, outsideBy } from './shell';
+import { openShell, outsideBy, prepareShell } from './shell';
 import type { Shape } from './shell';
 
 /** A house of 20 x 10 m with rooms in its middle 10 m, and a door to the south. */
@@ -116,4 +116,18 @@ test('from inside, walls are gone; the porch and the wing without rooms stay', (
   undo();
   expect(mesh.material).toBe(own);
   expect(pane.material).toBe(own);
+});
+
+test('somebody may be inside before the block is prepared', async () => {
+  const mesh = new Mesh(
+    mergeGeometries([box(0.3, 10, 0.15, 5), box(3, 3, 5, 12)]),
+    own,
+  );
+  const block = new Group().add(mesh);
+  const undo = openShell(block, shape);
+  expect(mesh.material).toHaveLength(2);
+  await prepareShell(block, shape, () => Promise.resolve());
+  expect(seen(mesh)).toHaveLength(12);
+  undo();
+  expect(mesh.material).toBe(own);
 });
