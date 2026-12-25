@@ -13,7 +13,11 @@ const press = (page: Page, name: string | RegExp) =>
   panel(page).getByRole('button', { name }).click();
 /** The panel of the friends, whatever was open before. */
 async function openPanel(page: Page) {
-  if (!(await panel(page).isVisible())) await page.keyboard.press('o');
+  if (!(await panel(page).isVisible())) {
+    // Shown exactly when O works: a game that just ended is still there for a frame.
+    await expect(page.getByTestId('friends-button')).toBeVisible();
+    await page.keyboard.press('o');
+  }
   await expect(panel(page)).toBeVisible({ timeout: 20_000 });
 }
 const typeName = (page: Page, name: string) =>
@@ -249,8 +253,6 @@ test('two friends press every button', async ({ browser }) => {
     await a.evaluate(() => window.__room!.store.getState().endMatch());
     await expect(a.getByTestId('friends-teams')).toHaveCount(0);
 
-    if (await a.getByTestId('minigame-hud').isVisible())
-      await a.keyboard.press('Escape');
     await openPanel(a);
     await offer();
     await expect(card(b)).toBeVisible();
