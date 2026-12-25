@@ -4,6 +4,7 @@ import {
   goToPlace,
   leaveCricket,
   playerPosition,
+  startBasketball,
   startCricket,
   startNewGame,
   teleport,
@@ -365,12 +366,13 @@ test('sports and chess: arrows play the game', async ({ page }) => {
     await phone.getByTestId(`play-${id}-${mode}`).click();
     await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
     if (id === 'cricket') await startCricket(page);
+    if (id === 'basketball') await startBasketball(page);
     await expect(page.getByTestId('mg-status')).not.toHaveText('Starting…');
     await page.waitForTimeout(500);
   };
   const leave = async (id = '') => {
     await press(page, 'Escape');
-    if (id === 'cricket') await leaveCricket(page);
+    if (id === 'cricket' || id === 'basketball') await leaveCricket(page);
     await expect(page.getByTestId('mg-id')).not.toContainText(':');
   };
 

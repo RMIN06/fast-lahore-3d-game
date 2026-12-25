@@ -1,8 +1,7 @@
 import { InstancedMesh, Matrix4, Vector3 } from 'three';
 import type { BufferGeometry, Mesh } from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { paintLook } from '../sports/look';
-import { piece, rod } from '../sports/props';
+import { fuse, piece, rod } from '../sports/props';
 import type { Stage } from '../sports/stage';
 import type { Vec3 } from '../types';
 import { RACK, SHOOTOUT_SPOTS } from './rules';
@@ -40,9 +39,7 @@ function frame(): BufferGeometry {
     bar([-0.085, HIGH - 0.09, end], [0.085, HIGH - 0.09, end], 0.012, red);
     bar([-0.16, 0.3, end], [0.16, 0.3, end], 0.01, steel);
   }
-  const all = mergeGeometries(parts)!;
-  parts.forEach((g) => g.dispose());
-  return all;
+  return fuse(parts);
 }
 
 export class Racks {

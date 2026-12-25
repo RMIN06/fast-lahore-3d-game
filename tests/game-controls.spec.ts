@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { startNewGame } from './helpers';
+import { leaveCricket, startNewGame } from './helpers';
 
 // The small games answer to the moment and the place that was meant: one short
 // turn of each in the real page, with real events.
@@ -64,6 +64,7 @@ const act = (page: Page, id: string) =>
       return { mark: game().state.mark, said: game().state.pending.label };
     }
     if (id === 'basketball') {
+      game().act('go');
       await until(() => game().seen.ready);
       await new Promise((r) => setTimeout(r, 500));
       await hold(0.78);
@@ -161,6 +162,7 @@ test('six games answer to the moment and the aim', async ({ page }) => {
         expect(Math.abs(done.error as number)).toBeLessThan(0.09);
       else expect(done.speed).toBeGreaterThan(4);
       await page.keyboard.press('Escape');
+      if (id === 'basketball') await leaveCricket(page);
       await expect(page.getByTestId('mg-last')).toHaveText(`${id}:exited`);
       await expect(page.getByTestId('mg-leaks')).toHaveText(
         'bodies 0 colliders 0 objects 0',

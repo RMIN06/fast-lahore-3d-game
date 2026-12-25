@@ -170,7 +170,7 @@ export class Shooting implements Session {
     private readonly mode: ShootingState['mode'],
   ) {
     const court = basketballCourt(ctx.venue);
-    const stage = (this.stage = new Stage(ctx, court, 6, true));
+    const stage = (this.stage = new Stage(ctx, court, 8, true));
     const { shop } = stage;
     this.state = newShooting(mode);
     stage.watch('basketball');
@@ -997,6 +997,8 @@ export class Shooting implements Session {
   }
 
   escape() {
+    // At the setup screen there is nothing to lose: out at once.
+    if (this.done || (this.phase === 'menu' && !this.pause.open)) return false;
     return this.pause.toggle();
   }
   get quit() {

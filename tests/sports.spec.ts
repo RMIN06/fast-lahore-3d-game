@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { startNewGame } from './helpers';
+import { startBasketball, startNewGame } from './helpers';
 
 // The five sports in the real game: each is played from start to finish with
 // mouse and keyboard, shows its score, and leaves nothing behind.
@@ -171,6 +171,7 @@ async function open(page: Page, area: string, id: string, mode: string) {
   await expect(phone).toBeHidden();
   await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
   await expect(page.getByTestId('mg-status')).not.toHaveText('Starting…');
+  if (id === 'basketball') await startBasketball(page);
 }
 
 for (const s of SPORTS)

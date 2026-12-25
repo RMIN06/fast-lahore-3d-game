@@ -134,6 +134,12 @@ export async function startCricket(page: Page): Promise<void> {
   await page.mouse.click(400, 260);
   await expect(page.getByTestId('mg-status')).toContainText('Over');
 }
+/** Basketball begins with a setup screen: on with what is chosen there. */
+export async function startBasketball(page: Page): Promise<void> {
+  await page.getByTestId('set-go').click();
+  await expect(page.getByTestId('basketball-setup')).toBeHidden();
+  await page.waitForTimeout(300);
+}
 /** Esc pauses a cricket match; leaving is a choice of its own. */
 export async function leaveCricket(page: Page): Promise<void> {
   await expect(page.getByTestId('mg-question')).toBeVisible();

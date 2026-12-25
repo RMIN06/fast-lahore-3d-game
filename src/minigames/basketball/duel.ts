@@ -381,6 +381,8 @@ export class Duel implements Session {
   }
 
   escape() {
+    // At the setup screen there is nothing to lose: out at once.
+    if (this.done || (this.phase === 'menu' && !this.pause.open)) return false;
     return this.pause.toggle();
   }
   get quit() {
@@ -627,9 +629,11 @@ export class Duel implements Session {
     this.rival(m).h.pose = 'guard';
     if (m.side !== this.attack) {
       this.attack = m.side;
-      this.cleared = this.isOutside(m.at);
+      // On the easy level the ball need not go out first.
+      this.cleared = this.level === 'easy' || this.isOutside(m.at);
       this.clock = 0;
-      this.mind = 'clear';
+      this.mind = this.cleared ? 'drive' : 'clear';
+      this.mindIn = 2;
     } else if (m === this.them) {
       this.mind = 'wait';
       this.mindIn = 0.25;
