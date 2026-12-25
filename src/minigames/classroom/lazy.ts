@@ -1,3 +1,4 @@
+import { fetchAhead } from '../ahead';
 import type { MiniGameContext, MiniGameDef, Session } from '../types';
 
 // The classroom games arrive when one is started, so they cost nothing at the
@@ -59,9 +60,12 @@ export const lazyGame = (
   modes: MiniGameDef['modes'],
   load: () => Promise<Start>,
   { walks = false } = {},
-): MiniGameDef => ({
-  id,
-  title,
-  modes,
-  start: (ctx, mode) => new LazySession(load, ctx, mode, walks, !walks),
-});
+): MiniGameDef => {
+  fetchAhead(load);
+  return {
+    id,
+    title,
+    modes,
+    start: (ctx, mode) => new LazySession(load, ctx, mode, walks, !walks),
+  };
+};

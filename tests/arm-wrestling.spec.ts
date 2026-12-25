@@ -102,3 +102,35 @@ test('a match against the easy opponent', async ({ page }) => {
   );
   expect(errors).toEqual([]);
 });
+
+test('on a slow line the match waits for the other one', async ({ page }) => {
+  test.setTimeout(180_000);
+  // No student arrives before the line works again.
+  let works = () => {};
+  const line = new Promise<void>((done) => (works = done));
+  await page.route(/people\/student_/, async (route) => {
+    await line;
+    await route.continue();
+  });
+  await startNewGame(page);
+  await page.keyboard.press('KeyP');
+  const phone = page.getByRole('dialog', { name: 'Phone' });
+  await phone.getByRole('tab', { name: 'Games' }).click();
+  await phone.getByTestId('go-armwrestling').click();
+  await phone.getByTestId('now-armwrestling').click();
+  await page.waitForTimeout(3000);
+  await page.keyboard.press('KeyP');
+  await phone.getByRole('tab', { name: 'Games' }).click();
+  await phone.getByTestId('play-armwrestling-medium').click();
+  const hud = page.getByTestId('minigame-hud');
+  await expect(hud).toContainText('is coming…', { timeout: 30_000 });
+  await page.waitForTimeout(3000);
+  await expect(hud).toHaveAttribute('data-state', /^ready\|medium\|0-0/);
+  works();
+  await expect(hud).not.toContainText('is coming…', { timeout: 30_000 });
+  await expect(hud).toHaveAttribute('data-state', /^play\|medium/);
+  if (process.env.SHOTS) {
+    await page.waitForTimeout(5000);
+    await page.screenshot({ path: 'reference/out/arm-late.png' });
+  }
+});

@@ -9,7 +9,7 @@ import type { Shot } from '../free/pointing';
 import { drawKey, hideBody, Tag } from '../free/tag';
 import { places } from '../sports/stands';
 import { Watchers } from '../sports/watchers';
-import { Players } from '../sports/players';
+import { Players, playersHere } from '../sports/players';
 import type {
   BoardHud,
   MiniGameContext,
@@ -52,6 +52,10 @@ const WHITE = new THREE.Color('#ffffff'),
   GREEN = new THREE.Color('#7dff9b'),
   AMBER = new THREE.Color('#ffb347'),
   RED = new THREE.Color('#ff5a4a');
+
+/** Longest wait for a body that is still being downloaded (s). */
+const PATIENCE = 20;
+const HANDS = 'Hands together. Elbows stay on the pads.';
 
 type Phase = 'ready' | 'play' | 'down' | 'ask' | 'done';
 
@@ -218,7 +222,7 @@ export class ArmSession implements Session {
     this.round = new Round(OPPONENTS[this.opponent], this.ctx.random);
     this.phase = 'ready';
     this.t = 0;
-    this.message = 'Hands together. Elbows stay on the pads.';
+    this.message = HANDS;
   }
   /** Another match, perhaps against somebody else. */
   private challenge(id: OpponentId) {
@@ -279,7 +283,14 @@ export class ArmSession implements Session {
     const chosen = ([1, 2, 3] as const).find((n) =>
       input.consume(`choice${n}`),
     );
-    if (this.phase === 'ready' && this.t > 1.6) {
+    // On a slow line the other one still has to arrive: no push before that.
+    const alone = this.phase === 'ready' && this.t < PATIENCE && !playersHere();
+    if (alone) this.message = `${this.name} is coming…`;
+    else if (this.message.endsWith('is coming…')) {
+      this.message = HANDS;
+      this.t = 0;
+    }
+    if (this.phase === 'ready' && !alone && this.t > 1.6) {
       this.phase = 'play';
       this.message = 'Go!';
       this.sound('go-start', 0.7);

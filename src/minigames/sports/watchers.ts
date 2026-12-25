@@ -6,6 +6,7 @@ import { CharacterRig } from '../../world/character-mesh';
 import { npcLook } from '../../world/npc-meshes';
 import type { Body } from '../../systems/character';
 import { hash } from '../../systems/npc';
+import { playersHere } from './players';
 
 // People who watch a small game: they follow the ball with their eyes, talk a
 // little, and clap, cheer or hold their heads when something happens. The
@@ -56,6 +57,8 @@ const ACTS: Record<Mood, readonly [stand: ActName, sit: ActName]> = {
 const ONCE = 3.4;
 /** Nobody of the campus crowd is drawn this close to a watcher (m). */
 const ROOM = 1.1;
+/** They come after this time even when a player is still missing (s). */
+const PATIENCE = 12;
 /** Bodies outside the picture move this seldom (s). */
 const UNSEEN = 0.4;
 const ahead = new Vector3(),
@@ -87,6 +90,10 @@ export class Watchers {
     seat: undefined as number | undefined,
   };
   private readonly uncurtain: () => void;
+  /** Brings the people, once the players of the game are there. */
+  private invite: (() => void) | undefined;
+  /** Seconds they have waited for that. */
+  private waited = 0;
 
   constructor(
     root: Object3D,
@@ -108,44 +115,46 @@ export class Watchers {
     this.uncurtain = this.curtain();
     // Without a browser there is nobody to draw.
     if (typeof document === 'undefined') return;
-    places.forEach((place, i) => {
-      const id = `watch:${seed}:${i}`;
-      const habit = (hash(id) % 1000) / 1000;
-      const body: Body =
-        all ?? (hash(`${seed}:${place.group}`) % 5 < 2 ? 'female' : 'male');
-      const { body: shape, look } = npcLook({
-        id,
-        archetype: 'student',
-        body,
-        spawn: [0, 0, 0],
-        spawnAt: 0,
-        activities: [],
+    this.invite = () => {
+      places.forEach((place, i) => {
+        const id = `watch:${seed}:${i}`;
+        const habit = (hash(id) % 1000) / 1000;
+        const body: Body =
+          all ?? (hash(`${seed}:${place.group}`) % 5 < 2 ? 'female' : 'male');
+        const { body: shape, look } = npcLook({
+          id,
+          archetype: 'student',
+          body,
+          spawn: [0, 0, 0],
+          spawnAt: 0,
+          activities: [],
+        });
+        const rig = new CharacterRig(shape, look);
+        rig.group.name = `watcher:${i}`;
+        rig.group.position.set(place.x, place.y, place.z);
+        rig.group.rotation.y = place.yaw;
+        rig.castShadow = i < shadows;
+        rig.minLevel = close ? 0 : 1;
+        const eyes = (rig.lookAt = new Vector3(
+          place.x - Math.sin(place.yaw) * 6,
+          place.y + 1.2,
+          place.z - Math.cos(place.yaw) * 6,
+        ));
+        root.add(rig.group);
+        this.people.push({
+          rig,
+          place,
+          fan: (hash(`${id}:fan`) % 1000) / 1000 < YOURS ? 0 : 1,
+          look: eyes,
+          habit,
+          act: undefined,
+          wait: 0,
+          left: 0,
+          owed: 0,
+          next: 2 + habit * 14,
+        });
       });
-      const rig = new CharacterRig(shape, look);
-      rig.group.name = `watcher:${i}`;
-      rig.group.position.set(place.x, place.y, place.z);
-      rig.group.rotation.y = place.yaw;
-      rig.castShadow = i < shadows;
-      rig.minLevel = close ? 0 : 1;
-      const eyes = (rig.lookAt = new Vector3(
-        place.x - Math.sin(place.yaw) * 6,
-        place.y + 1.2,
-        place.z - Math.cos(place.yaw) * 6,
-      ));
-      root.add(rig.group);
-      this.people.push({
-        rig,
-        place,
-        fan: (hash(`${id}:fan`) % 1000) / 1000 < YOURS ? 0 : 1,
-        look: eyes,
-        habit,
-        act: undefined,
-        wait: 0,
-        left: 0,
-        owed: 0,
-        next: 2 + habit * 14,
-      });
-    });
+    };
   }
 
   private curtain() {
@@ -193,6 +202,10 @@ export class Watchers {
     ball: { x: number; y: number; z: number },
     camera?: Camera,
   ): void {
+    if (this.invite && (playersHere() || (this.waited += dt) > PATIENCE)) {
+      this.invite();
+      this.invite = undefined;
+    }
     const { input } = this;
     const k = 1 - Math.exp(-7 * dt);
     if (camera) {
@@ -226,6 +239,7 @@ export class Watchers {
   }
 
   dispose(): void {
+    this.invite = undefined;
     this.uncurtain();
     for (const w of this.people) {
       w.rig.group.removeFromParent();

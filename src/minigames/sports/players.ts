@@ -306,6 +306,14 @@ const students = (body: Body) =>
   );
 
 /** Figures for one game, freed together. */
+/** Bodies of players that are still being downloaded. */
+const coming = new Set<Promise<void>>();
+/**
+ * Is every player of the running game there? Games wait with the start, and
+ * the crowd is asked for after the players: on a slow line they share it.
+ */
+export const playersHere = (): boolean => coming.size === 0;
+
 export class Players {
   private readonly made: PersonFigure[] = [];
   private readonly loads: Promise<void>[] = [];
@@ -339,13 +347,17 @@ export class Players {
     );
     this.made.push(figure);
     // Without a browser there is nothing to load or to draw.
-    if (typeof document !== 'undefined')
-      this.loads.push(
-        figure.load().catch((error: unknown) => {
+    if (typeof document !== 'undefined') {
+      const load = figure
+        .load()
+        .catch((error: unknown) => {
           if (!this.warned) console.warn('Players could not be loaded:', error);
           this.warned = true;
-        }),
-      );
+        })
+        .finally(() => coming.delete(load));
+      coming.add(load);
+      this.loads.push(load);
+    }
     return figure;
   }
 
@@ -355,6 +367,7 @@ export class Players {
   }
 
   dispose() {
+    for (const load of this.loads) coming.delete(load);
     for (const f of this.made) f.dispose();
     this.made.length = 0;
   }
