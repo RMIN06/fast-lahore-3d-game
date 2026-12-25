@@ -446,6 +446,20 @@ describe('one pitch, several computers', () => {
       expect(r.list.map((f) => f.game['leading'])).toEqual([true, false]);
     });
 
+  test('friends who do nothing: the computer players go for the ball', () => {
+    const r = room(2);
+    r.run(2);
+    const { game } = r.list[0]!;
+    let still = 0,
+      longest = 0;
+    r.run(20, (dt) => {
+      if (game.match.phase !== 'play') return;
+      still = game.ball.speed < 0.2 ? still + dt : 0;
+      longest = Math.max(longest, still);
+    });
+    expect(longest).toBeLessThan(5);
+  });
+
   test('a silent friend is moved by the computer and gets his man back', () => {
     const r = room(2);
     r.run(3);

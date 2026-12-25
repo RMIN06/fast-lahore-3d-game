@@ -62,6 +62,8 @@ const NAMED = 20_000;
 const OWN_KICK = 0.45;
 /** Farther off than this is another place, not a small mistake (m). */
 const JUMP = 3;
+/** Who has not moved for so long leaves the ball to the others (s). */
+const IDLE = 3;
 /** A friend in goal catches only so near to it (m). */
 const BOX = 5;
 
@@ -105,6 +107,10 @@ interface Mark {
   vx: number;
   vz: number;
   at: number;
+  /** Where he last came to a new place, and when. */
+  x0: number;
+  z0: number;
+  moved: number;
 }
 
 const p = new Vector3(),
@@ -175,6 +181,9 @@ export class SharedFutsal extends FutsalMatch {
       vx: 0,
       vz: 0,
       at: 0,
+      x0: 0,
+      z0: 0,
+      moved: 0,
     }));
     this.hidden = this.crew.flatMap((id) => (id && id !== room.you ? id : []));
     this.hidden.forEach((id) => hiddenFriends.add(id));
@@ -575,6 +584,17 @@ export class SharedFutsal extends FutsalMatch {
     if (m.saving || m.react !== 0 || this.holder === m) return true;
     who.yaw = yaw;
     return false;
+  }
+
+  protected override plays(m: Man) {
+    const mark = this.marks[this.men.indexOf(m)]!;
+    const { x, z } = m.who.at;
+    if (m.kicking || Math.hypot(x - mark.x0, z - mark.z0) > 0.3) {
+      mark.x0 = x;
+      mark.z0 = z;
+      mark.moved = this.time;
+    }
+    return this.time - mark.moved < IDLE;
   }
 
   /** Runs on from the last mark. */
