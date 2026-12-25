@@ -742,6 +742,9 @@ function route(
   const corridorV = corridor ? (corridor.v0 + corridor.v1) / 2 : room.door.v;
   const hallEdge =
     room.rect.u1 <= L.hall.u0 + 0.01 ? L.hall.u0 + 0.6 : L.hall.u1 - 0.6;
+  // Round an opening with slanting sides, not straight at one of them.
+  if (hallEdge > s.u1 && L.voids.some((o) => o.rect.corner))
+    pts.push(farLanding);
   pts.push([hallEdge, corridor ? corridorV : (L.hall.v0 + L.hall.v1) / 2]);
   if (corridor) pts.push([room.door.u, corridorV]);
   pts.push([
