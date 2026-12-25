@@ -79,11 +79,12 @@ class RainDash extends WorldGame {
       ...(best ? { best: `Your best: ${best} points` } : {}),
     });
     this.key = `raindash:${route.id}`;
-    // Real rain stays as it is; otherwise it rains for practice.
+    // Real rain stays as it is; otherwise, and for friends, it rains for practice.
     this.pretend({
-      weather: isWet()
-        ? { ...weatherNow(), rain: Math.max(0.4, weatherLook.rain) }
-        : { ...WEATHERS.rain, rain: 0.75 },
+      weather:
+        isWet() && !ctx.luck
+          ? { ...weatherNow(), rain: Math.max(0.4, weatherLook.rain) }
+          : { ...WEATHERS.rain, rain: 0.75 },
     });
     roof.map = undefined;
     roof.want = true;

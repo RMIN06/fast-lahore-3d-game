@@ -234,7 +234,10 @@ class AfterDark extends WorldGame {
         this.open = true;
         // A number pressed on the way here is no answer.
         CHOICES.forEach((c) => input.consume(c));
-        this.puzzle ??= newPuzzle(PUZZLES[this.done]!, this.ctx.random);
+        this.puzzle ??= newPuzzle(
+          PUZZLES[this.done]!,
+          this.ctx.luck?.(`box ${this.done}`) ?? this.ctx.random,
+        );
         playSound('breaker', { strength: 0.5 });
       }
       return;

@@ -71,7 +71,7 @@ class PhotoHunt extends WorldGame {
     });
     this.spots = chooseSpots(
       spotsOf(loadedCampus.campus),
-      ctx.player.feet(),
+      ctx.from ?? ctx.player.feet(),
       ctx.random,
     );
     ctx.listen(window, 'wheel', (e) => {
