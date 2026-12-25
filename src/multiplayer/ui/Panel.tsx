@@ -14,7 +14,7 @@ import { useRoomStore } from '../store';
 import { useVoiceStore } from '../voice/store';
 import { useFreeMouse } from './mouse';
 import { useVenue } from './venue';
-import { firstName, inviteLink, nameProblem } from './words';
+import { firstName, inviteLink, modeLabel, nameProblem } from './words';
 
 const close = () => useFriendsStore.getState().close();
 
@@ -418,7 +418,7 @@ function Game({ game, off }: { game: SharedGame; off: boolean }) {
                   close();
                 }}
               >
-                Offer: {m.label}
+                Offer: {modeLabel(game.id, m.id)}
               </button>
             ))
         ) : (

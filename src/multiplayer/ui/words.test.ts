@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { SHARED_GAMES } from '../games';
 import { PHRASE_IDS } from '../protocol';
 import {
   firstName,
   gameWords,
   inviteLink,
   memberName,
+  modeLabel,
   nameProblem,
   PHRASE_KEYS,
   phraseOf,
@@ -44,6 +46,11 @@ describe('words of the friends screens', () => {
       id: 'cricket',
       label: '',
     });
+    for (const { id, modes } of SHARED_GAMES)
+      for (const mode of modes) {
+        expect(modeLabel(id, mode)).not.toBe('');
+        expect(modeLabel(id, mode)).not.toContain('choose');
+      }
     expect(gameWords('toString', 'x')).toBeUndefined();
     expect(memberName({ bot: 1 }, () => 'Ali')).toBe('Computer player');
     expect(memberName({ id: 'p1' }, () => 'Ali')).toBe('Ali');

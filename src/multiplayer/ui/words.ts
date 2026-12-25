@@ -37,15 +37,25 @@ export const phraseOf = (code: string): PhraseId | undefined =>
 export const inviteLink = (code: string, address: string): string =>
   new URL(`/?room=${code}`, address).href;
 
+/** Friends are not asked what a player alone is asked. */
+const FRIENDS: Partial<Record<string, string>> = {
+  'cricket match': 'Two overs and three wickets each',
+  'futsal 3v3': '3 v 3 (2 x 2 minutes)',
+  'futsal 5v5': '5 v 5 (2 x 2 minutes)',
+};
+export const modeLabel = (id: MiniGameId, mode: string): string =>
+  FRIENDS[`${id} ${mode}`] ??
+  MINIGAMES[id].modes.find((m) => m.id === mode)?.label ??
+  '';
+
 /** Title and mode of a game that came over the line; it may be unknown here. */
 export function gameWords(game: string, mode: string) {
   if (!Object.hasOwn(MINIGAMES, game)) return undefined;
   const id = game as MiniGameId;
-  const { modes } = MINIGAMES[id];
   return {
     id,
     title: titleOf(id),
-    label: modes.find((m) => m.id === mode)?.label ?? '',
+    label: modeLabel(id, mode),
   };
 }
 
