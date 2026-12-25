@@ -142,6 +142,9 @@
 }
 .friends-card {
   width: 100%;
+  /* A low window still reaches the last button. */
+  max-height: calc(100vh - 150px);
+  overflow-y: auto;
   padding: 12px 14px;
   border: 1px solid var(--keyline);
   border-radius: 10px;
