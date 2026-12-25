@@ -172,6 +172,11 @@ export class RallyGame implements Session {
     const stage = (this.stage = new Stage(ctx, sport.court(ctx), 3));
     stage.hidePlayer();
     stage.watch(sport.name);
+    stage.equip(sport.name, () => ({
+      left: String(this.rally.score[0]),
+      right: String(this.rally.score[1]),
+      line: `First to ${target}`,
+    }));
     const { ball, net } = sport.build(stage);
     this.shown = ball;
     stage.root.add(ball);
@@ -365,6 +370,8 @@ export class RallyGame implements Session {
     this.phase = 'point';
     this.t = 0;
     this.stage.crowd?.react(winner, this.rally.over);
+    if (!this.rally.over)
+      this.stage.sound('applause', this.players[winner].at, { strength: 0.2 });
     if (this.rally.over) {
       const w = winnerOf(this.rally, this.rules);
       const [a, b] = this.rally.score;
