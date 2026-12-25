@@ -1,8 +1,9 @@
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { Box3, Mesh, Vector3 } from 'three';
-import type { Object3D } from 'three';
+import type { Material, Object3D } from 'three';
 import { ITEMS } from './data';
 import {
+  buildAnswer,
   buildBox,
   buildClue,
   buildItem,
@@ -10,6 +11,7 @@ import {
   ITEM_MODELS,
   wheelTurn,
 } from './models';
+import { mysterySamples, shaderKind } from './prepare';
 import { SHOWN } from './schema';
 
 // Pictures are drawn on a canvas; here every drawing call simply does nothing.
@@ -74,6 +76,40 @@ test('the box has four wheels and a lid; ten digits go once around', () => {
     ['lid', 'treasure', 'wheel0', 'wheel1', 'wheel2', 'wheel3'].sort(),
   );
   expect(wheelTurn(9) - wheelTurn(0)).toBeCloseTo(Math.PI * 1.8);
+});
+
+test('the shader of every thing is prepared before play', () => {
+  const kinds = (o: Object3D) => {
+    const found = new Set<string>();
+    o.traverse((m) => {
+      if (m instanceof Mesh)
+        for (const x of [m.material].flat() as Material[])
+          found.add(shaderKind(m, x));
+    });
+    return [...found];
+  };
+  const prepared = new Set(kinds(mysterySamples()));
+  const things: [string, Object3D][] = [
+    ...ITEM_MODELS.map((id): [string, Object3D] => [id, buildItem(id).group]),
+    ...SHOWN.flatMap((show) =>
+      [true, false].map((up): [string, Object3D] => [
+        show,
+        buildClue(show, up).group,
+      ]),
+    ),
+    ['box', buildBox('key').group],
+    ['box', buildBox('letter').group],
+    ['box', buildBox('medal').group],
+    ['answer', buildAnswer(7).group],
+    ['lanterns', buildLanterns(2).group],
+  ];
+  const used = new Set<string>();
+  for (const [name, o] of things)
+    for (const kind of kinds(o)) {
+      expect(prepared, `${name} needs its own sample`).toContain(kind);
+      used.add(kind);
+    }
+  expect(prepared.size).toBe(used.size);
 });
 
 test('lanterns only rise', () => {

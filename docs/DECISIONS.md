@@ -520,3 +520,7 @@
 - **Juice corner and tuck shop stand against the boundary wall, right of Gate 2**, not between F Block and the wall where the student map draws two boxes: the owner says "right of the gate", and his photo shows a shop in a rendered wall with paving in front. The old photocopy shop can so be taken away on its own.
 - **A shop can have its own words**: `dialogue` of an area in `data/campus.json` names the file in `data/dialogue` that its counter opens when no task is waiting.
 - **The outdoor book and photocopy shop is gone** (area `book-photocopy`): the shop is the room `F-G-BOOKSHOP` in the F Block cafe. Task, clue, box, cat, suspect and photo hunt were moved there together with the room.
+
+## M17 inside of Block D, second part — 2026-12-25
+
+- **The things of the mystery have their shaders built before they appear** (`src/mystery/prepare.ts`). A clue is built when the player comes near and freed when they leave, so its shader was built in the middle of a walk: one picture of a full second at the tea glass. One unseen sample for each kind of material now stays for as long as the mystery lasts, and nothing is put into the world before these are ready. A test compares the samples with all things.

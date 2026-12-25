@@ -1,11 +1,13 @@
 import { useEffect, useRef } from 'react';
 import type { Group } from 'three';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
+import { askShaders, shadersReady } from '../realism/prepare';
 import { useAppStore } from '../state/app-store';
 import { useInviteStore } from '../state/invite-store';
 import { useMiniGameStore } from '../state/minigame-store';
 import { usePhoneStore } from '../state/phone-store';
 import { prefersStill } from '../ui/motion';
+import { presetOf } from '../systems/presets';
 import { STORY } from './data';
 import { photo } from './photo';
 import { chime } from './sounds';
@@ -23,6 +25,7 @@ const openApp = () => {
 
 /** Loaded after the campus: the mystery's things in the world, and its clock. */
 export default function MysteryScene() {
+  const { gl, scene, camera } = useThree();
   const root = useRef<Group>(null);
   const live = useRef<MysteryWorld>();
   const played = useRef(0);
@@ -30,7 +33,16 @@ export default function MysteryScene() {
   const offered = useRef(false);
 
   useEffect(() => {
-    const world = new MysteryWorld(prefersStill());
+    const world = new MysteryWorld(prefersStill(), async (o) => {
+      await askShaders(
+        gl,
+        scene,
+        camera,
+        o,
+        presetOf(useAppStore.getState().settings).post,
+      );
+      await shadersReady(gl);
+    });
     live.current = world;
     root.current!.add(world.group);
     circle();
@@ -39,9 +51,9 @@ export default function MysteryScene() {
       live.current = undefined;
       world.dispose();
     };
-  }, []);
+  }, [gl, scene, camera]);
 
-  useFrame(({ gl, scene }, delta) => {
+  useFrame((_, delta) => {
     const world = live.current;
     if (!world) return;
     const dt = Math.min(delta, 0.25);
