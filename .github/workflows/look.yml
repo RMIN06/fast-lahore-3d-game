@@ -1,0 +1,35 @@
+# Prints what the browser showed in a failed test of an earlier run.
+# Runs only when the branch feature/look is pushed.
+name: Look
+on:
+  push:
+    branches: [feature/look]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: gh run download 51943780637 -n failed-2 -D out -R ${{ github.repository }}
+      - run: |
+          cd out; ls -R | head -40
+          D=$(ls -d *retry1); echo "== $D"; head -c 5000 "$D/error-context.md"
+          mkdir t; cd t; unzip -q "../$D/trace.zip"; ls | head -20
+          python3 - <<'P'
+          import json,glob
+          rows=[]
+          for f in glob.glob('*.trace'):
+              for l in open(f,encoding='utf8'):
+                  try: e=json.loads(l)
+                  except Exception: continue
+                  k=e.get('type')
+                  if k=='console': rows.append((e.get('time',0),'console',e.get('messageType'),e.get('text','')[:300]))
+                  elif k=='event': rows.append((e.get('time',0),'event',e.get('method'),json.dumps(e.get('params',{}))[:300]))
+                  elif k=='before' and e.get('method') not in ('evaluateExpression','waitForTimeout'): rows.append((e.get('startTime',0),'act',e.get('method'),json.dumps(e.get('params',{}))[:140]))
+          rows.sort(key=lambda r:r[0])
+          for r in rows[-160:]: print(round(r[0]/1000,2),*r[1:])
+          P
