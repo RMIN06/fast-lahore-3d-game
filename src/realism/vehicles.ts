@@ -11,7 +11,7 @@ import {
 } from './manifest';
 
 /** Paint as seen on dusty cars, not showroom ones. */
-const PAINT: Record<VehicleColour, number> = {
+export const PAINT: Record<VehicleColour, number> = {
   white: 0xd9d8d3,
   silver: 0xa3a6a8,
   black: 0x14151a,
@@ -61,6 +61,9 @@ export function splitByDistance(
   }
   return n;
 }
+
+/** Of no size and under the ground: nothing of it is seen. */
+const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0).setPosition(0, -60, 0);
 
 /** Longest half length of a vehicle (m), with some room for its shadow's soft edge. */
 const REACH = 3;
@@ -211,6 +214,8 @@ export async function loadVehicle(kind: VehicleKind) {
 }
 
 interface Row {
+  /** Indices of `spots` in this row. */
+  ids: readonly number[];
   limit: number;
   /** x, z of every instance. */
   at: Float32Array;
@@ -227,6 +232,25 @@ export interface VehicleField {
   /** Resolves when the models are in the scene. */
   ready: Promise<void>;
   update: (camera: THREE.Camera) => void;
+  spots: readonly VehicleSpot[];
+  /** Somebody drives away with it: it and its shade are no longer drawn here. */
+  take: (index: number) => void;
+  /** Leans one on its wheels (rad): sideways and nose up. A knock, an alarm. */
+  rock: (index: number, roll: number, pitch: number) => void;
+  /** All of them back in their places. */
+  home: () => void;
+}
+
+/** The parked vehicles of the campus that is on the screen now. */
+export const parkedField: { current?: VehicleField | undefined } = {};
+/** Those somebody drove away with stay away, also when the campus is drawn anew. */
+const taken = new Set<string>();
+const nameOf = (s: VehicleSpot) => `${s.kind}:${s.x}:${s.z}`;
+/** The visit is over: everything stands where it was. */
+export function vehiclesHome(): void {
+  if (!taken.size) return;
+  taken.clear();
+  parkedField.current?.home();
 }
 
 /** Parked cars and motorbikes: 2 draw calls per kind (near and far) plus one for the shade under them. */
@@ -240,7 +264,15 @@ export function makeVehicles(
   const last = new THREE.Vector3(1e9, 0, 0),
     eye = new THREE.Vector3();
   if (!spots.length)
-    return { group, ready: Promise.resolve(), update: () => {} };
+    return {
+      group,
+      ready: Promise.resolve(),
+      update: () => {},
+      spots,
+      take: () => {},
+      rock: () => {},
+      home: () => {},
+    };
 
   // Everything shares one bounding sphere, so culling stays right while the lists change.
   const box = new THREE.Box3();
@@ -259,6 +291,7 @@ export function makeVehicles(
     o.rotation.set(0, s.r, 0);
     o.scale.set(SHADE[s.kind][0], 1, SHADE[s.kind][1]);
     o.updateMatrix();
+    if (taken.has(nameOf(s))) o.matrix.copy(NOWHERE);
     shade.setMatrixAt(i, o.matrix);
   });
   shade.boundingSphere = sphere;
@@ -286,10 +319,21 @@ export function makeVehicles(
     mesh.instanceColor!.needsUpdate = true;
   };
 
+  /** One has moved: the lists stay, the pictures are written again. */
+  let moved = false;
   const update = (camera: THREE.Camera) => {
     if (!rows.length) return;
     camera.getWorldPosition(eye);
-    if (eye.distanceToSquared(last) < STEP * STEP) return;
+    if (eye.distanceToSquared(last) < STEP * STEP) {
+      if (!moved) return;
+      moved = false;
+      for (const row of rows) {
+        draw(row.near, row.nearIds, row.near.count, row);
+        draw(row.far, row.farIds, row.far.count, row);
+      }
+      return;
+    }
+    moved = false;
     last.copy(eye);
     for (const row of rows) {
       const n = splitByDistance(
@@ -316,7 +360,8 @@ export function makeVehicles(
       const material = bodyMaterial();
       material.userData.aniso = aniso; // no textures here; kept so quality changes can see what was asked for
       for (const kind of VEHICLE_KINDS) {
-        const mine = spots.filter((s) => s.kind === kind);
+        const ids = spots.flatMap((s, i) => (s.kind === kind ? [i] : []));
+        const mine = ids.map((i) => spots[i]!);
         if (!mine.length) continue;
         const mesh = (name: string) => {
           const source = gltf.scene.getObjectByName(name);
@@ -355,6 +400,7 @@ export function makeVehicles(
           return m;
         };
         const row: Row = {
+          ids,
           limit: FAR[kind],
           at: new Float32Array(mine.flatMap((s) => [s.x, s.z])),
           matrices: new Float32Array(mine.length * 16),
@@ -368,6 +414,7 @@ export function makeVehicles(
           o.position.set(s.x, s.y ?? 0.05, s.z);
           o.rotation.set(0, s.r, 0);
           o.updateMatrix();
+          if (taken.has(nameOf(s))) o.matrix.copy(NOWHERE);
           o.matrix.toArray(row.matrices, i * 16);
           tint.setHex(PAINT[s.colour]).toArray(row.colours, i * 3);
         });
@@ -377,5 +424,47 @@ export function makeVehicles(
       draco.dispose();
     });
   ready.catch((e: unknown) => console.warn('Vehicles are not available', e));
-  return { group, ready, update };
+  const write = (index: number, m: THREE.Matrix4) => {
+    for (const row of rows) {
+      const i = row.ids.indexOf(index);
+      if (i >= 0) m.toArray(row.matrices, i * 16);
+    }
+    moved = true;
+  };
+  const field: VehicleField = {
+    group,
+    ready,
+    update,
+    spots,
+    take(index) {
+      const s = spots[index];
+      if (!s) return;
+      taken.add(nameOf(s));
+      shade.setMatrixAt(index, NOWHERE);
+      shade.instanceMatrix.needsUpdate = true;
+      write(index, NOWHERE);
+    },
+    rock(index, roll, pitch) {
+      const s = spots[index];
+      if (!s || taken.has(nameOf(s))) return;
+      o.position.set(s.x, s.y ?? 0.05, s.z);
+      o.rotation.set(roll, s.r, pitch, 'YXZ');
+      o.updateMatrix();
+      write(index, o.matrix);
+    },
+    home() {
+      spots.forEach((s, i) => {
+        o.scale.set(SHADE[s.kind][0], 1, SHADE[s.kind][1]);
+        o.position.set(s.x, (s.y ?? 0.05) + 0.012, s.z);
+        o.rotation.set(0, s.r, 0);
+        o.updateMatrix();
+        shade.setMatrixAt(i, o.matrix);
+        o.scale.setScalar(1);
+        field.rock(i, 0, 0);
+      });
+      shade.instanceMatrix.needsUpdate = true;
+    },
+  };
+  parkedField.current = field;
+  return field;
 }
