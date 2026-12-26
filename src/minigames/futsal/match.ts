@@ -274,6 +274,10 @@ const HAVE: readonly Key[] = [
   { key: 'Space', text: 'Trick' },
   { key: 'Shift', text: 'Sprint' },
 ];
+/** Near the goal the shot is what one should think of. */
+const NEAR: readonly Key[] = HAVE.map((k) =>
+  k.key === 'K' ? { ...k, tip: true } : k,
+);
 const PUT: readonly Key[] = [
   { key: 'WASD', text: 'Aim' },
   { key: 'J', text: 'Pass' },
@@ -2404,7 +2408,8 @@ export class FutsalMatch implements Session {
     if (match.phase === 'halftime' || match.phase === 'over') return NOTHING;
     if (r && r.kind !== 'kickoff')
       return r.team === 0 && this.taker === you ? PUT : WAIT;
-    if (owner === you || (r && r.team === 0)) return HAVE;
+    if (owner === you || (r && r.team === 0))
+      return !r && this.toGoal(you) < 9 ? NEAR : HAVE;
     if (owner?.team === 1) return HUNT;
     if (holder || r) return WAIT;
     return this.guide.pass && this.guide.left > 0 ? COMES : HUNT;
