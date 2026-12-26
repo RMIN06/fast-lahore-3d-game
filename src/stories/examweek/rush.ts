@@ -161,6 +161,14 @@ export class RushScene implements Scene {
   private called = false;
   /** Everybody else sits already. */
   private readonly hall: CharacterRig[] = [];
+  private readonly writes = {
+    state: 'sit' as const,
+    distance: 0,
+    dt: 0,
+    act: 'study.headDown' as const,
+    table: 0.76,
+    seat: 0.45,
+  };
 
   constructor(
     private readonly w: World,
@@ -1170,15 +1178,8 @@ export class RushScene implements Scene {
       );
       this.shut += (open - this.shut) * Math.min(1, dt * 6);
     }
-    for (const rig of this.hall)
-      rig.move({
-        state: 'sit',
-        distance: 0,
-        dt,
-        act: 'study.headDown',
-        table: 0.76,
-        seat: 0.45,
-      });
+    this.writes.dt = dt;
+    for (const rig of this.hall) rig.move(this.writes);
     if (this.slide >= 0) {
       this.slide += dt;
     }

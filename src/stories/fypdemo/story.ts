@@ -448,7 +448,7 @@ export class ProjectDemo implements Session {
     this.hum.set({ gain: this.on ? 0.12 : 0 });
     if (!this.on && this.said < 1) {
       this.said = 1;
-      this.zoyaSays('Off. Good. Now the red tags!');
+      this.zoyaSays('Off. Good. Now the red arrows!');
     }
     if (this.on && this.fixed === 5) {
       // Everything works: why wait?
