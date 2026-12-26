@@ -81,7 +81,7 @@ export const paperthrow = lazyGame(
     card: {
       goal: 'Hit everything with a ball of paper: bin, sleeper, bottle, fan and a hand. Never hit the teacher.',
       keys: [
-        ['Mouse', 'aim'],
+        ['Mouse', 'aim (or the arrow keys)'],
         ['Hold Space', 'more power'],
         ['Let go', 'throw'],
         ['Q', 'put the arm down'],
@@ -108,6 +108,7 @@ export const attendance: MiniGameDef = wholeGame({
       ['A D', 'dodge people, keep your balance'],
       ['E', '"Side please!"'],
       ['Space', 'slide through the door, say "Present!"'],
+      ['F', 'once: Zain asks for more time'],
     ],
     picture: '/games/cards/attendance.webp',
   }),
