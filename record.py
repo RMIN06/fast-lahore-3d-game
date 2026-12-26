@@ -21,7 +21,7 @@ report = []
 for k, x in enumerate(todo):
     out = pathlib.Path("out") / x["game"] / x["tongue"]; out.mkdir(parents=True, exist_ok=True)
     best = None; t = time.time()
-    for turn in range(4):
+    for turn in range(7):
         p = out / f"{x['name']}.{turn}.tmp.wav"
         try:
             r = subprocess.run(["llama/llama-tts", "-m", "model/lm.gguf", "-mm", "model/mm.gguf", "-t", "4", "--seed", str(x["seed"] + 100 * turn),
@@ -31,7 +31,7 @@ for k, x in enumerate(todo):
         if r.returncode or not p.exists() or p.stat().st_size < 8000: print("ERR", r.stderr[-600:].decode("utf8", "replace"), flush=True); continue
         s, n = seconds(p), len(x["text"]); text = heard(p, x["tongue"])
         match = difflib.SequenceMatcher(None, plain(x["say"]), plain(text)).ratio()
-        fits = 0.03 * n <= s <= 1.8 + 0.15 * n
+        fits = 0.03 * n <= s <= x.get("limit", 1.8 + 0.15 * n)
         score = match - (0 if fits else 0.6)
         if best is None or score > best[0]:
             if best: best[1].unlink()
