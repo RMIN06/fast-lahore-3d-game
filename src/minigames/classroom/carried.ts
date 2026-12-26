@@ -3,7 +3,7 @@ import type { Fright } from './fright';
 import { CARRY, DUST, GRAB, STILL, THROW } from './fright-poses';
 import { POINT, STERN } from './poses';
 import type { Seat } from './room';
-import { faceOf } from './scare';
+import { faceOf, lightFace } from './scare';
 import { over, wait } from './script';
 import type { Scene } from './script';
 import { ease } from './stage';
@@ -40,25 +40,11 @@ function follow(v: Thrower, dt: number, rate: number, low = 0.05) {
   shot.pitch += (to.pitch - shot.pitch) * ease(rate, dt);
 }
 
-/** Red light from above, only on the teacher. */
+/** A red light for the face of the teacher, and for nothing else. */
 function red(v: Thrower, power: number) {
   const { fright, teacher } = v;
-  const { x, z } = teacher;
-  // A little in front, on the side of the player: the face is seen.
-  const dx = v.seat.x - x,
-    dz = v.seat.z - z,
-    d = Math.hypot(dx, dz) || 1;
-  // Nearly straight down and without spill, or the board would be lit as well.
-  fright.gloom.shine(
-    x + (dx / d) * 0.46,
-    2.72,
-    z + (dz / d) * 0.46,
-    x + (dx / d) * 0.24,
-    1.1,
-    z + (dz / d) * 0.24,
-    power,
-    0.92,
-  );
+  const { shot } = fright;
+  lightFace(fright, teacher, shot.x, shot.z, power);
 }
 
 export function* carried(v: Thrower): Scene {
@@ -95,6 +81,7 @@ export function* carried(v: Thrower): Scene {
   yield* wait(0.9);
   // ---- a red light, and a head that turns
   gloom.to(0, 0, 0);
+  fright.cloak.on(teacher);
   shot.fov = 34;
   lookTo({ black: 0, red: 0.96, edges: 0.6 }, 0.9);
   fright.play('swell', { gain: 0.7 });
@@ -104,7 +91,7 @@ export function* carried(v: Thrower): Scene {
   const way = wrap(to - from) || Math.PI;
   heartbeat(98, 1);
   yield* over(2.3, (k, dt) => {
-    red(v, 3.9);
+    red(v, 2.4);
     const a = from + way * k;
     // The neck first; the shoulders come when it cannot go further.
     if (Math.abs(wrap(a - body.yaw)) > 0.95) body.face(dt, a, 1.6);
@@ -120,7 +107,7 @@ export function* carried(v: Thrower): Scene {
   });
   heartbeat(118, 1);
   yield* over(0.8, (_k, dt) => {
-    red(v, 3.9);
+    red(v, 2.4);
     body.face(dt, to, 3);
     fright.hold(teacher, dt, seat.x, 1.2, seat.z);
     follow(v, dt, 4);
@@ -145,7 +132,7 @@ export function* carried(v: Thrower): Scene {
     ],
     2.05,
     (dt) => {
-      red(v, 3.9);
+      red(v, 2.4);
       follow(v, dt, 7);
       const left = Math.hypot(sx - teacher.x, sz - teacher.z);
       shot.fov = wide + (47 - wide) * (1 - Math.min(1, left / reach));
@@ -161,7 +148,7 @@ export function* carried(v: Thrower): Scene {
   body.stand(STERN);
   const face = Math.atan2(-(seat.x - sx), -(seat.z - 0.13 - sz));
   yield* over(0.75, (_k, dt) => {
-    red(v, 3.9);
+    red(v, 2.4);
     body.face(dt, face, 6);
     fright.hold(teacher, dt, shot.x, shot.y, shot.z);
     follow(v, dt, 8, -0.06);
@@ -169,7 +156,7 @@ export function* carried(v: Thrower): Scene {
   // ---- up
   body.play(GRAB);
   yield* over(0.4, (_k, dt) => {
-    red(v, 3.9);
+    red(v, 2.4);
     fright.hold(teacher, dt, shot.x, shot.y, shot.z);
     follow(v, dt, 8, -0.06);
   });
@@ -180,7 +167,7 @@ export function* carried(v: Thrower): Scene {
   v.body(false);
   const low = { ...shot };
   yield* over(0.75, (k, dt) => {
-    red(v, 3.9);
+    red(v, 2.4);
     fright.hold(teacher, dt, shot.x, shot.y, shot.z);
     follow(v, dt, 9, -0.04);
     shot.y = low.y + 0.62 * k;
@@ -195,6 +182,7 @@ export function* carried(v: Thrower): Scene {
   gloom.to(0.42, 0.62, 0);
   gloom.shine(0, 0, 0, 0, 0, 1, 0);
   fright.air(0.6, 0.15);
+  fright.cloak.off();
   body.place(aisle, 0, sz, Math.PI);
   body.stand(CARRY);
   lookTo({ black: 0, edges: 0.35 }, 0.25);
@@ -268,6 +256,8 @@ export function* carried(v: Thrower): Scene {
     shot.z = at.z - 0.22 * k;
     shot.y = at.y - 0.18 * k;
   });
+  // She stands in the door against the light: wide cloth, no outline.
+  fright.cloak.on(teacher, true);
   body.root.visible = true;
   fright.play('fly', { vital: true });
   slowMotion(0.55, 0.6);
@@ -290,7 +280,7 @@ export function* carried(v: Thrower): Scene {
   fright.play('land', { vital: true });
   shake(0.12, 0.5);
   lookTo({ black: 0.35, edges: 0.6 }, 0.04);
-  body.stand(STERN);
+  body.stand(teacher.who.body === 'female' ? STILL : STERN);
   const aim = { z: shot.z };
   yield* over(0.7, (k, dt) => {
     // A little slide on the tiles, and the head comes up.

@@ -44,6 +44,43 @@ export function faceOf(t: TeacherActor, out = head): Vector3 {
   return out;
 }
 
+/**
+ * A small light for the face alone, seen from (x, z). From the collar down and
+ * behind the head everything stays black: no shape of a body is drawn.
+ */
+export function lightFace(
+  fright: Fright,
+  t: TeacherActor,
+  x: number,
+  z: number,
+  power: number,
+  low = false,
+) {
+  const f = faceOf(t);
+  const d = Math.hypot(x - f.x, z - f.z) || 1,
+    dx = (x - f.x) / d,
+    dz = (z - f.z) / d;
+  fright.gloom.shine(
+    f.x + dx * 0.62,
+    f.y + (low ? -0.3 : 0.46),
+    f.z + dz * 0.62,
+    f.x,
+    f.y + 0.05,
+    f.z,
+    power,
+    0.92,
+  );
+  // From under the chin up to behind the crown.
+  fright.gloom.cut(
+    f.x + dx * 0.13,
+    f.y - 0.17,
+    f.z + dz * 0.13,
+    -dx * 0.29,
+    -0.33,
+    -dz * 0.29,
+  );
+}
+
 const eyes = (v: Victim) => ({ x: v.seat.x, y: 1.17, z: v.seat.z - 0.13 });
 /** Where the teacher stands to bend down to the player. */
 const beside = (v: Victim) =>
@@ -71,6 +108,7 @@ function bend(v: Victim) {
   teacher.body.root.visible = true;
   teacher.body.place(x, 0, z, Math.atan2(-(seat.x - x), -(seat.z - 0.24 - z)));
   teacher.body.stand(LEAN);
+  v.fright.cloak.off();
 }
 
 /** The phone lights up, and there is the face. The hand takes the phone. */
@@ -85,17 +123,7 @@ function* face(v: Victim, words: string, long = 1.5): Scene {
   v.body(true);
   fright.take({ ...e, yaw: v.side * 1.1, pitch: -0.1, roll: 0, fov: 41 });
   const light = (power: number) => {
-    const f = faceOf(teacher);
-    gloom.shine(
-      e.x + v.side * 0.05,
-      0.92,
-      e.z - 0.2,
-      f.x,
-      f.y - 0.02,
-      f.z,
-      power,
-      0.9,
-    );
+    lightFace(fright, teacher, e.x, e.z - 0.1, power, true);
   };
   const look = (dt: number, rate: number) => {
     const f = faceOf(teacher);
@@ -140,6 +168,7 @@ function* light(v: Victim, words: string): Scene {
   yield* wait(0.9);
   heartbeat(0);
   teacher.home(4.5);
+  fright.cloak.off();
   fright.door.release();
   fright.shot.on = false;
   fright.ticking = true;
@@ -168,6 +197,7 @@ export function* first(v: Victim): Scene {
   teacher.body.place(door.x, 0, door.z + 0.75, 0);
   teacher.body.stand(STILL);
   teacher.body.root.visible = false;
+  fright.cloak.on(teacher);
   door.open = 0;
   v.body(false);
   const e = eyes(v);
@@ -220,12 +250,12 @@ export function* first(v: Victim): Scene {
   shot.yaw = near.yaw;
   shot.pitch = near.pitch;
   door.glow(0.5);
-  gloom.shine(door.x, 1.9, door.z + 0.4, aisle, 1, seat.z, 0.7, 0.4);
   lookTo({ black: 0.1 }, 0.06);
   fright.play('swell', { gain: 0.8 });
   yield* over(0.95, (k, dt) => {
     fright.hold(teacher, dt, seat.x, 1.15, seat.z);
     shot.fov = 44 - 4 * k;
+    lightFace(fright, teacher, shot.x, shot.z, 0.35);
   });
   lookTo({ black: 1 }, 0.06);
   door.glow(0);
@@ -267,6 +297,7 @@ export function* second(v: Victim): Scene {
     teacher.body.root.visible = true;
     teacher.body.place(x, 0, z, Math.atan2(-(seat.x - x), -(seat.z - z)));
     teacher.body.stand(STILL);
+    fright.cloak.on(teacher);
     // Everybody looks at you, and nobody moves.
     stage.stare(seat.x, 1.15, seat.z, 30);
     const to = fright.toward(x, 1.42, z);
@@ -278,16 +309,14 @@ export function* second(v: Victim): Scene {
     );
     fright.play('flicker');
     gloom.to(0.035, 0.022, 0);
-    // One lamp, right over the head: the face stays half dark.
-    const far = Math.hypot(seat.x - x, seat.z - z);
-    const dx = (seat.x - x) / far,
-      dz = (seat.z - z) / far;
-    gloom.shine(x + dx * 0.4, 2.78, z + dz * 0.4, x, 1, z, 3, 0.86);
+    // Only the face, and all the others who look.
+    lightFace(fright, teacher, shot.x, shot.z, 1.5);
     lookTo({ black: 0, edges: 0.7 }, 0.03);
     if (i) fright.play('breath', { rate: 1.1 });
     yield* over(0.95 - i * 0.12, (k, dt) => {
       fright.hold(teacher, dt, seat.x, 1.16, seat.z - 0.1);
       shot.fov = 52 - i * 3 - 2 * k;
+      lightFace(fright, teacher, shot.x, shot.z, 1.5);
     });
     fright.play('flicker', { gain: 0.7, rate: 0.8 });
     lookTo({ black: 1 }, 0.03);
@@ -312,6 +341,10 @@ export function* second(v: Victim): Scene {
 export function* third(v: Victim): Scene {
   const { fright, teacher } = v;
   const { door, shot, stage } = fright;
+  const stern = (dt: number) => {
+    fright.hold(teacher, dt, shot.x, shot.y, shot.z);
+    lightFace(fright, teacher, shot.x, shot.z, 1.1);
+  };
   yield* seen(v, 0.45);
   yield* out(v, 0);
   heartbeat(66, 1);
@@ -346,35 +379,22 @@ export function* third(v: Victim): Scene {
   });
   v.lit();
   fright.gloom.to(0.2, 0.13, 0);
-  fright.gloom.shine(
-    door.x,
-    2.6,
-    door.z + 1.1,
-    door.x,
-    0.9,
-    door.z - 0.4,
-    0.75,
-    0,
-  );
+  fright.cloak.on(teacher);
   stage.stare(door.x, 1.5, door.z + 2, 30);
   const aim = fright.toward(door.x, 1.42, door.z - 0.3);
   shot.yaw = aim.yaw;
   shot.pitch = aim.pitch;
-  yield* over(0.25, (_k, dt) =>
-    fright.hold(teacher, dt, shot.x, shot.y, shot.z),
-  );
+  yield* over(0.25, (_k, dt) => stern(dt));
   lookTo({ black: 0, edges: 0.7 }, 0.2);
   fright.air(0.2, 0.3);
   fright.play('breath', { rate: 1.15 });
   yield* over(1.5, (k, dt) => {
-    fright.hold(teacher, dt, shot.x, shot.y, shot.z);
+    stern(dt);
     shot.z = door.z + 1.95 + 0.12 * k;
   });
   v.say('Out. The DC office will write to you.', 2.6);
   heartbeat(90, 0.7);
-  yield* over(1.5, (_k, dt) =>
-    fright.hold(teacher, dt, shot.x, shot.y, shot.z),
-  );
+  yield* over(1.5, (_k, dt) => stern(dt));
   yield* over(0.3, (k) => {
     door.open = 1 - k;
   });
