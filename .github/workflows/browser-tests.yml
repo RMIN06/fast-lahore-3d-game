@@ -1,5 +1,6 @@
-# The browser tests on GitHub's own computers, many at the same time.
-# Runs only when the branch feature/browser-tests is pushed.
+# All browser tests on GitHub's own computers, many at the same time.
+# Runs only when the branch feature/browser-tests is pushed. Macs, because they
+# have a real graphics chip; Linux and Windows there draw in software.
 name: Browser tests
 on:
   push:
@@ -10,13 +11,13 @@ concurrency:
   group: browser-tests
   cancel-in-progress: true
 jobs:
-  try:
+  part:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    runs-on: macos-15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -25,22 +26,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - name: Which graphics
-        shell: bash
-        run: |
-          cat > gl.mjs <<'X'
-          import { chromium } from '@playwright/test';
-          const b = await chromium.launch({ channel: 'chromium', args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=default'] });
-          const p = await b.newPage();
-          console.log(await p.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2'); const e = g?.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'no webgl2'; }));
-          await b.close();
-          X
-          node gl.mjs
-      - name: Three tests
-        run: npx playwright test tests/smoke.spec.ts tests/phone.spec.ts tests/classroom.spec.ts --reporter=list
+      - run: npx playwright test --shard=${{ matrix.part }}/10 --retries=1 --reporter=list
       - uses: actions/upload-artifact@v5
         if: failure()
         with:
-          name: failed-${{ matrix.os }}
+          name: failed-${{ matrix.part }}
           path: test-results
           retention-days: 3
