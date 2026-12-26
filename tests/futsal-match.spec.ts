@@ -40,10 +40,16 @@ const robot = async (page: Page) =>
       key(code, true);
       setTimeout(() => key(code, false), 60);
     };
+    const phases = new Set<string>();
+    Object.assign(window, { futsalPhases: phases });
     const frame = (now: number) => {
       const s = sessionRef.current;
       if (!s) return;
       requestAnimationFrame(frame);
+      if (s.match)
+        phases.add(
+          `${s.match.phase}-${s.match.restart?.kind ?? ''}-${s.match.half}`,
+        );
       if (!s.match || s.inner || !physicsRef.current) return;
       const { ball, match, stage, owner, you } = s;
       // As on the screen: right is towards the goal you attack.
@@ -172,7 +178,12 @@ test('a whole quick match with kick-in, corner and final whistle', async ({
     description: `${[...seen.keys()].join(' ')}; frames per second: middle ${fps[fps.length >> 1]}, lowest ${fps[2]}`,
   });
   console.log(test.info().annotations.at(-1)!.description);
-  const kinds = [...seen.keys()].join(' ');
+  // Noted in every frame: a look from here can take longer than the half-time.
+  const kinds = await page.evaluate(() =>
+    [...(window as unknown as { futsalPhases: Set<string> }).futsalPhases].join(
+      ' ',
+    ),
+  );
   expect(kinds).toContain('kickoff');
   expect(kinds).toContain('restart-corner');
   expect(kinds).toContain('halftime');

@@ -150,6 +150,14 @@ export class SideView {
         `futsal-roofs-${want}`,
       ),
     ];
+    // The back of the score board would stand before the players.
+    const board = stage.root.getObjectByName('scoreboard');
+    if (board && stage.b(board.position.x, board.position.z) * want > 0) {
+      board.visible = false;
+      undo.push(() => {
+        board.visible = true;
+      });
+    }
     this.restore = () => undo.forEach((fn) => fn());
   }
 

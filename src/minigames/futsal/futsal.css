@@ -141,7 +141,13 @@
 .futsal-screen.is-side .tv-keys {
   position: absolute;
   right: var(--edge);
-  bottom: calc(var(--edge) + 4px);
+  bottom: var(--edge);
+  padding: 7px 14px 10px;
+  border-radius: 10px;
+  background: #0b1420a8;
+}
+.futsal-screen.is-side .tv-keys:empty {
+  display: none;
 }
 .futsal-screen .tv-keys span {
   gap: 9px;

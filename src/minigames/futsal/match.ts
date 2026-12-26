@@ -890,6 +890,7 @@ export class FutsalMatch implements Session {
    */
   private fixEnds() {
     if (this.side) this.match.ends = -1;
+    this.referee.line = this.side ? 1 : -1;
   }
   private dir(team: Team) {
     return attacks(this.match, team);
