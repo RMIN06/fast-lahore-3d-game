@@ -262,6 +262,55 @@ function week(lazy: boolean) {
   };
 }
 
+test('two fall in the middle of the picture, and nobody stands inside another', () => {
+  const { ctx } = testContext('exam');
+  const game = new ExamWeek(ctx, 'new');
+  const at = new Vector3();
+  const inPicture = (p: Vector3) => {
+    ctx.camera.updateMatrixWorld();
+    return at.set(p.x, p.y + 0.6, p.z).project(ctx.camera);
+  };
+  let seen = 0,
+    inside = 0,
+    frames = 0;
+  const act = () => {
+    const s = game.scene;
+    if (s instanceof NightScene) {
+      const doing = s.state.split(':')[1];
+      if (doing !== 'read') s.key('Space');
+      return;
+    }
+    if (!(s instanceof RushScene)) return;
+    const { crowd, cast } = s.people;
+    frames += 1;
+    if (
+      crowd.some((a, i) =>
+        crowd.some(
+          (b, k) => k > i && Math.hypot(a.at.x - b.at.x, a.at.z - b.at.z) < 0.3,
+        ),
+      )
+    )
+      inside += 1;
+    if (!s.state.startsWith('rush:collide')) return;
+    seen += 1;
+    if (seen < 75 || cast.length < 2) return;
+    // You are at the edge and both on the floor are in the middle.
+    for (const who of cast) {
+      const p = inPicture(who.at);
+      expect(p.z).toBeLessThan(1);
+      expect(Math.abs(p.x)).toBeLessThan(0.45);
+      expect(Math.abs(p.y)).toBeLessThan(0.8);
+    }
+  };
+  for (let t = 0; t < 200 && !(game.scene instanceof ExamScene); t += 1 / 30) {
+    act();
+    game.update(1 / 30);
+  }
+  expect(seen).toBeGreaterThan(100);
+  expect(inside / frames).toBeLessThan(0.06);
+  game.dispose();
+}, 60_000);
+
 describe('a whole week', () => {
   test('a good student reads, runs, writes, and gets good marks', () => {
     const w = week(false);

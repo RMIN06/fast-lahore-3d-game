@@ -603,7 +603,7 @@ export class RushScene implements Scene {
         const to = (o.s - r.s) * Math.sign(r.speed);
         if (to < gap && to > gap - 1) {
           v = 0;
-          r.want = (n % 2 ? 1 : -1) * (1.4 + (n % 3) * 0.4);
+          if (r.pace) r.want = (n % 2 ? 1 : -1) * (1.4 + (n % 3) * 0.4);
         }
       }
       if (r.speed > 0 && r.s > this.door.s - 5.5) {
@@ -1349,6 +1349,13 @@ export class RushScene implements Scene {
       { key: 'A D', label: 'Past people' },
       { key: 'Space', label: 'Jump' },
     ];
+  }
+  /** Tests and films: the runners one can see, and the two who fall. */
+  get people(): { crowd: Athlete[]; cast: readonly Athlete[] } {
+    return {
+      crowd: this.crowd.filter((r) => r.who.root.visible).map((r) => r.who),
+      cast: this.cast,
+    };
   }
   get state() {
     return `rush:${this.on?.kind ?? 'run'}:${this.s.toFixed(0)}`;
