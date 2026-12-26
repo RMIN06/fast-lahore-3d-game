@@ -85,7 +85,16 @@ export class VoiceStream {
   /** One connection. Comes back when it ends, whole or not. */
   private async take(round: number): Promise<void> {
     const ask = (this.asking = new AbortController());
-    let watch = setTimeout(() => ask.abort(), SILENCE);
+    let since = performance.now(),
+      last = since;
+    const watch = setInterval(() => {
+      const now = performance.now();
+      // The page itself stood still (a long frame, a sleeping laptop): what arrived
+      // meanwhile is not read yet, so count anew.
+      if (now - last > 3000) since = now;
+      last = now;
+      if (now - since > SILENCE) ask.abort();
+    }, 1000);
     try {
       const { here, size } = this;
       const answer = await fetch(fileUrl(this.file), {
@@ -122,12 +131,11 @@ export class VoiceStream {
             throw new Wrong(`${this.file}: shorter than the sheet says`);
           return;
         }
-        clearTimeout(watch);
-        watch = setTimeout(() => ask.abort(), SILENCE);
+        since = performance.now();
         put(value);
       }
     } finally {
-      clearTimeout(watch);
+      clearInterval(watch);
       ask.abort(); // a wrong answer is not read to its end
     }
   }

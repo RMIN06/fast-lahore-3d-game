@@ -194,3 +194,22 @@ test('without a network it waits for it, and then goes on at once', async () => 
   expect(asked).toHaveLength(1);
   s.stop();
 });
+
+test('a page that stood still does not take that for a silent connection', async () => {
+  const s = new VoiceStream('a.bin', 100);
+  s.start();
+  await vi.advanceTimersByTimeAsync(2000);
+  // Seventeen seconds in which nothing of the page runs, no timer either.
+  const now = performance.now.bind(performance);
+  const clock = vi
+    .spyOn(performance, 'now')
+    .mockImplementation(() => now() + 17_000);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(asked).toHaveLength(1);
+  expect(asked[0]!.signal.aborted).toBe(false);
+  // Really silent from then on: asked again.
+  await vi.advanceTimersByTimeAsync(13_000);
+  expect(asked).toHaveLength(2);
+  s.stop();
+  clock.mockRestore();
+});

@@ -673,3 +673,9 @@
 - **Room windows of F Block** stand 18 cm deep instead of 34: their black frames came through the glass outside.
 - **Blocks A to E** keep their shape: piers, bands, windows and portals were compared with the photos and fit.
 - **Two voice sets for futsal and cricket:** Funky and Standard, chosen in the commentary menu; Funky stays the default. Standard is VoxCPM2 (Apache-2.0), both men invented. Every line was recorded on GitHub machines and compared with its text by speech recognition; lines with long pauses were recorded again and stray sounds behind the last word cut. The credits say that the voices are computer voices.
+
+## M23 commentary on a slow line — 2026-12-27
+
+- **Only the chosen voices are fetched** (`src/world/voice-stream.ts`), from the moment the setup screen opens, beside the queue of the campus files. Another choice, or leaving the game, gives up what is still on its way.
+- **A line is spoken as soon as it has arrived.** The files begin with what a match begins with, then one line for every moment, then the second ones (`python -I scripts/build-commentary.py order`); the sound of every line is unchanged.
+- **A cut or silent connection goes on by itself where it stopped;** until then the words stand on the screen. A page that stood still for a while is not taken for a silent connection.
