@@ -728,7 +728,18 @@ export class PersonRig {
     this.change();
   }
   get shoesOff(): boolean {
-    return this.shown !== undefined && this.shown !== this.asset;
+    return this.shown !== undefined && this.shown === this.asset?.barefoot;
+  }
+
+  /**
+   * Another cut of this same body, and its cloth, for as long as this rig lives:
+   * a class sits without backpacks. Whoever made the cut also frees it.
+   */
+  wear(cut: Body, cloth?: MeshStandardMaterial): void {
+    if (!this.mesh) return;
+    this.shown = cut;
+    this.mesh.geometry = cut.geometry;
+    if (cloth) this.mesh.material = cloth;
   }
 
   private change(): void {

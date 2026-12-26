@@ -244,6 +244,8 @@ export class QuizPaper {
         stage.own(
           new MeshStandardMaterial({
             map: map ?? null,
+            // Pure white shines over its own words where the picture glows.
+            color: '#cfceca',
             roughness: 0.94,
             ...(page ? { side: BackSide } : {}),
           }),

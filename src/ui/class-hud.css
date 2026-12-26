@@ -266,6 +266,19 @@
 .class-hud__toast.is-bad {
   color: #ff8f7a;
 }
+/* Over a sheet or a screen that one reads: a plate, not loose letters. */
+.class-hud.is-read .class-hud__toast {
+  top: 178px;
+  right: auto;
+  left: 50%;
+  padding: 9px 18px 10px;
+  border-radius: 10px;
+  background: #0c1130e8;
+  font-size: 24px;
+  text-shadow: none;
+  white-space: nowrap;
+  translate: -50% 0;
+}
 @keyframes class-pop {
   from {
     opacity: 0;

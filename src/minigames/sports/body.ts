@@ -537,6 +537,59 @@ export class BodySolver {
     }
   }
 
+  /**
+   * Every finger by itself, after `apply`, in rad. Index, middle, ring and
+   * little finger: three bends, then to the side. Thumb: turned at its root
+   * about the hand's own axes (`own`), then the bends of its two other joints.
+   * `w`: how much of it, 0..1.
+   */
+  digits(s: Side, bends: readonly (readonly number[])[], w = 1) {
+    const chains = this.fingers[s]!,
+      dir = this.fingerDir[s],
+      face = V1.crossVectors(this.curlAxis[s], dir),
+      side = V2.crossVectors(dir, face);
+    for (let i = 0; i < chains.length; i += 1) {
+      const chain = chains[i]!,
+        want = bends[i]!;
+      const isThumb = i === chains.length - 1;
+      if (isThumb && chain.length > 2)
+        // The pad of the thumb looks at the palm and at the fingers.
+        V4.subVectors(chain[2]!.rest, chain[1]!.rest)
+          .cross(V5.subVectors(face, side))
+          .normalize();
+      for (let n = 0; n < chain.length; n += 1) {
+        if (!isThumb) {
+          q0.setFromAxisAngle(this.curlAxis[s], want[n]!);
+          if (n === 0) q0.premultiply(q1.setFromAxisAngle(face, want[3]!));
+        } else if (n === 0) {
+          V3.copy(dir)
+            .multiplyScalar(want[0]!)
+            .addScaledVector(face, want[1]!)
+            .addScaledVector(side, want[2]!);
+          const turn = V3.length();
+          q0.setFromAxisAngle(V3.multiplyScalar(1 / (turn || 1)), turn);
+        } else q0.setFromAxisAngle(V4, want[2 + n]!);
+        chain[n]!.bone.quaternion.slerp(q0, w);
+      }
+    }
+  }
+  /** `propDir` for a hand whose fingers point along `dir` and whose palm looks along `face`. */
+  aim(s: Side, dir: Vector3, face: Vector3, out: Vector3): Vector3 {
+    V3.set(1, 0, 0).applyQuaternion(q0.copy(this.handRest[s]).invert());
+    this.own(s, V3);
+    return out
+      .crossVectors(dir, face)
+      .multiplyScalar(V3.z)
+      .addScaledVector(dir, V3.x);
+  }
+  /** A direction in the resting hand as: along the fingers, out of the palm, to the thumb side. */
+  own(s: Side, v: Vector3): Vector3 {
+    const dir = this.fingerDir[s],
+      face = V1.crossVectors(this.curlAxis[s], dir),
+      side = V2.crossVectors(dir, face);
+    return v.set(v.dot(dir), v.dot(face), v.dot(side));
+  }
+
   /** Solved joint in character space: hand (palm), foot, head… */
   handAt(s: Side, out: Vector3): Vector3 {
     const h = this.arms[s].c;

@@ -67,6 +67,8 @@
   min-height: 0;
   aspect-ratio: 16 / 9;
   object-fit: cover;
+  /* A low window takes from the picture before it takes from the keys. */
+  flex: 0 99 auto;
   border-bottom: 15px solid #1aa6b4;
   border-image: url('../ui/assets/band.webp') 0 0 96 0 / 0 0 15px repeat;
   border-radius: 4px 4px 0 0;
@@ -173,6 +175,60 @@
 @keyframes sign-goes {
   from {
     transform: none;
+  }
+}
+
+/* A low window: the picture hangs beside the words, Start stays in sight. */
+@media (max-height: 660px) {
+  .start-card:has(.start-card__picture) {
+    width: min(740px, calc(100vw - 40px));
+  }
+  .start-card__plate:has(.start-card__picture) {
+    display: grid;
+    grid-template-rows: auto auto minmax(0, auto) auto;
+    grid-template-columns: 45% minmax(0, 1fr);
+  }
+  .start-card__plate:has(.start-card__picture) > :not(.start-card__picture) {
+    grid-column: 2;
+  }
+  .start-card__picture {
+    grid-row: 1 / -1;
+    height: 100%;
+    aspect-ratio: auto;
+    border-radius: 4px 0 0 4px;
+  }
+  .start-card__plate {
+    max-height: calc(var(--screen-h) - 28px);
+  }
+  .start-card__plate > h2,
+  .start-card--menu .start-card__plate > h2 {
+    margin-top: 13px;
+    font-size: 28px;
+  }
+  .start-card__plate > p {
+    margin-top: 6px;
+    font-size: 15px;
+  }
+  .start-card__keys {
+    gap: 4px 11px;
+    margin-top: 10px;
+  }
+  .start-card__go,
+  .start-card__choices {
+    gap: 7px;
+    margin-top: 11px;
+    margin-bottom: 13px;
+  }
+  .start-card__go .primary {
+    min-height: 44px;
+    font-size: 20px;
+  }
+  .start-card__go .start-card__leave {
+    margin-left: 11px;
+  }
+  .start-card__choices button {
+    min-height: 38px;
+    font-size: 17px;
   }
 }
 

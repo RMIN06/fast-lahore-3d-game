@@ -32,9 +32,11 @@ function Prompt() {
   const focus = useTaskStore((s) => s.focus);
   const seated = useTaskStore((s) => s.seated);
   const overlay = useAppStore((s) => s.overlay);
-  // The start card has an E of its own.
-  const card = useMiniGameStore((m) => Boolean(m.card));
-  if (overlay || card) return null;
+  // The start card has an E of its own, and so has a game without walking.
+  const game = useMiniGameStore((m) =>
+    Boolean(m.card || (m.active && !m.active.freeMovement)),
+  );
+  if (overlay || game) return null;
   const [verb, label] = seated
     ? ['Stand up', seated.label]
     : focus
