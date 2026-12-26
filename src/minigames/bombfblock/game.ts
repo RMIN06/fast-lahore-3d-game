@@ -1042,6 +1042,25 @@ export class BombGame extends WorldGame {
     const shut: { setEnabled(on: boolean): void }[] = [];
     ctx.world.forEachCollider((c) => {
       if (!c.isEnabled() || c.handle === ctx.player.collider.handle) return;
+      // Round pillars and walls are nets: they stand where their corners are.
+      const corners = c.vertices() as Float32Array | null | undefined;
+      if (corners?.length) {
+        let top = -Infinity;
+        for (let i = 0; i < corners.length; i += 3) {
+          const [u, , v] = into(block, [
+            corners[i]!,
+            corners[i + 1]!,
+            corners[i + 2]!,
+          ]);
+          if (u < x0 - 2.5 || u > x1 + 3.5 || v < z0 - 3.5 || v > z1 + 2.5)
+            return;
+          top = Math.max(top, corners[i + 1]!);
+        }
+        if (top < base + 0.35) return;
+        c.setEnabled(false);
+        shut.push(c);
+        return;
+      }
       const { x, y, z } = c.translation();
       const [u, , v] = into(block, [x, y, z]);
       if (u < x0 - 2.5 || u > x1 + 3.5 || v < z0 - 3.5 || v > z1 + 2.5) return;
@@ -1203,13 +1222,14 @@ export class BombGame extends WorldGame {
     const n = this.placed.filter(Boolean).length;
     if (this.step === 'find') return `${this.have} / ${NEED}`;
     if (this.step === 'plant') return `${n} / ${NEED}`;
-    if (this.step === 'out') return String(this.inside);
+    if (this.step === 'out' || this.step === 'button')
+      return String(this.inside);
     return this.step === 'ruins' ? '50' : '';
   }
   protected status() {
     if (this.step === 'find') return 'boxes in your bag';
     if (this.step === 'plant') return 'corners ready';
-    if (this.step === 'out')
+    if (this.step === 'out' || this.step === 'button')
       return this.inside ? 'people still inside' : 'nobody inside';
     return this.step === 'ruins' ? 'points' : '';
   }

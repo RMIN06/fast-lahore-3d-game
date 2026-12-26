@@ -27,6 +27,7 @@ import { interiorLayouts } from '../world/interiors';
 import { letDrive, mayDrive, mayUseKey } from './api';
 import type { PlacedVehicle, VehicleNow } from './api';
 import { Around } from './around';
+import { dashOff } from './dash';
 import { Crowd, safeSpeed } from './dodge';
 import type { Walker } from './dodge';
 import { DriveEffects } from './effects';
@@ -427,6 +428,7 @@ export class Drive {
     this.vehicle = undefined;
     if (this.alive()) this.fleet.settle(v);
     driver.seat = undefined;
+    dashOff();
     air.uTorch.value.set(0, -1000, 0, 0);
     const { mode, setMode } = usePlayerStore.getState();
     if (this.viewBefore && mode !== 'free') setMode(this.viewBefore);
@@ -922,6 +924,8 @@ export class Drive {
     lamps.back = v.engine && m.reversing && m.ahead < 0.05 ? 1 : 0;
     lamps.blink = 0;
     model?.set(m, lamps, v.stand, v.door);
+    if (lit && model?.shine) model.shine();
+    else dashOff();
     const rider = this.rider;
     const first = usePlayerStore.getState().mode === 'first';
     if (rider && model) {

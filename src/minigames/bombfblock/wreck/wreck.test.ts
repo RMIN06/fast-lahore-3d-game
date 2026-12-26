@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { beforeAll, describe, expect, test } from 'vitest';
+import { DEFAULT_PLAYER } from '../../../systems/player-controller';
 import { takeApart } from './cut';
 import type { Pieces, Plan } from './cut';
 import { makeClouds, puffAt } from './clouds';
@@ -68,6 +69,24 @@ describe('a house falls', () => {
     const net = netOf(heap, (a, b, c) => [a, b, c]);
     expect(net.index.length).toBeGreaterThan(300);
     expect(net.points.every(Number.isFinite)).toBe(true);
+    // Not one triangle is steeper than what a player climbs.
+    const { maxSlopeDeg } = DEFAULT_PLAYER;
+    let slope = 0;
+    const p = (n: number) => [...net.points.subarray(n * 3, n * 3 + 3)];
+    for (let t = 0; t < net.index.length; t += 3) {
+      const [a, b, c] = [0, 1, 2].map((n) => p(net.index[t + n]!)) as [
+        number[],
+        number[],
+        number[],
+      ];
+      const u = b.map((v, n) => v - a[n]!),
+        v = c.map((w, n) => w - a[n]!);
+      const x = u[1]! * v[2]! - u[2]! * v[1]!,
+        y = u[2]! * v[0]! - u[0]! * v[2]!,
+        z = u[0]! * v[1]! - u[1]! * v[0]!;
+      slope = Math.max(slope, Math.atan2(Math.hypot(x, z), Math.abs(y)));
+    }
+    expect((slope * 180) / Math.PI).toBeLessThan(maxSlopeDeg);
   });
 });
 
