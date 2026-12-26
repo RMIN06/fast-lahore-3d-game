@@ -526,7 +526,7 @@ export class PigeonSet extends RumourSet {
   /** Hat and card follow the head and the neck. */
   private dress(t: number): void {
     const { group: g, head } = this.bird;
-    g.updateMatrixWorld(true);
+    g.updateWorldMatrix(true, true);
     const { at } = this.kit;
     this.p.set(0, 0.03, 0.002).applyMatrix4(head.matrixWorld).sub(at);
     this.hat.position.copy(this.p);

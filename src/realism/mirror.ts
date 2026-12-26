@@ -22,6 +22,45 @@ const SKIP =
 /** Farther than this only the sky is mirrored (m). */
 const FAR = 170;
 
+/** Where the ground in view is looked up: metres ahead, and how much each place counts. */
+const AHEAD = [0, 2, 4, 6, 9, 13] as const,
+  COUNTS = [1, 1, 1.5, 1.5, 1, 1] as const;
+/** Heights that differ less are the same floor (m). */
+const SAME = 0.06;
+const found = new Float64Array(AHEAD.length);
+
+/**
+ * One mirror, but steps and terraces lie at several heights: it takes the floor
+ * that fills most of the view, not the step one stands on. `before` keeps it
+ * from jumping to and fro. (dx, dz): where one looks, flat, length 1.
+ */
+export function levelAhead(
+  ground: (x: number, z: number) => number,
+  x: number,
+  z: number,
+  dx: number,
+  dz: number,
+  below: number,
+  before: number,
+): number {
+  AHEAD.forEach((d, i) => {
+    found[i] = Math.max(0, ground(x + dx * d, z + dz * d));
+  });
+  const votes = (y: number) => {
+    let sum = 0;
+    for (let i = 0; i < found.length; i += 1)
+      if (Math.abs(found[i]! - y) < SAME) sum += COUNTS[i]!;
+    return sum;
+  };
+  let best = found[0]!,
+    most = votes(best);
+  for (const y of found) {
+    const n = y < below ? votes(y) : 0;
+    if (n > most) [best, most] = [y, n];
+  }
+  return before < below && votes(before) > most * 0.7 ? before : best;
+}
+
 export class GroundMirror {
   private target: THREE.WebGLRenderTarget | undefined;
   private readonly eye = new THREE.PerspectiveCamera();

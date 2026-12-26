@@ -72,7 +72,7 @@ export default function LivePanel({ live }: { live: LiveHud }) {
       {photo && (
         <figure className="live__photo" data-large={photo.large}>
           <Picture canvas={photo.canvas} className="live__print" />
-          <figcaption>{photo.label}</figcaption>
+          {photo.label && <figcaption>{photo.label}</figcaption>}
         </figure>
       )}
       {caption && (

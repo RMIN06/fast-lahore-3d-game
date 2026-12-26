@@ -632,3 +632,20 @@
 - **A start card and an Esc menu for every remade game** (`MiniGameDef.card`, `src/ui/StartCard.tsx`): the host shows them and holds the game; a game without a card behaves as before. `hud().goal` is the one line at the top.
 - **Film tricks in one place** (`src/fx/screen.ts`): black, red, grey, dark edges, shaking, slow motion, heartbeat. The host clears them after every game. Horror scenes and shaking can be switched off in the settings; no light flashes more than three times a second.
 - **Sounds of a topic live in a file of their own** (`src/fx/sounds/<topic>.ts`) and are found by the library without a list.
+
+## M21 small games, second life: each game — 2026-12-26
+
+- **Everything is played with hands and bodies**, not with buttons on a panel. The old question-and-answer versions of rumours, farewell, the night puzzles and the torn photo are gone; their places and people stay.
+- **Mystery:** a torn photo in pieces hidden on the campus replaces the riddles. H costs 10 points. Things of rain, night and fog can always be found now. Old saves with all 20 things get no second bomb.
+- **Class quiz and CS lab:** the quiz is a paper on the desk, pass at 5 of 10; a look at the neighbour only rules out one box. Lab programs run in a small Python of our own, pass at 3 of 5.
+- **Don't get caught and Paper throw:** darkness is made by turning lights down while drawing (`gloom.ts`), without new lights or shaders. In the dark only face and scarf of the teacher are lit, never the shape of the body. A notice comes only the third time. With horror scenes switched off both games stay bright.
+- **Presentation and Attendance:** voices are computed murmurs. Campus people are hidden during the race. The crowd that celebrates is only of the player's gender.
+- **Driving** (`src/driving/`): any parked car or motorbike with E. Vehicles never enter buildings or prayer areas, never leave the campus, and brake by themselves before people. The ramp to the basement is a fade.
+- **Campus rumours is now Catch the whisper, Farewell day is played by hand;** both use `src/stories/live`. No prayer caps where eggs fly or people are laughed at.
+- **Campus radio:** the cabin is an invented prop. A prank call is spoken only when all its lines are recorded, otherwise it is written. Speech only, a plain duff, no melody.
+- **Exam week and project demo:** marks come from what the player has read; in the demo the power must be off before a repair. No DC notices in either.
+- **Bomb F Block:** the owner asked for it, for the game only. The block is empty, everybody stands behind a safe line before the count can start, the reason (a cheap demolition offer) is invented. The fall is worked out in a worker and played back; the real block is only hidden, generated files stay untouched.
+- **The bike won't start, Campus after dark:** hand work. The switch boxes are placeholders. The shadow of the torch is drawn every second frame, outside the lights of the scene.
+- **Rain:** one mirror on the ground at medium and higher quality, drawn every second frame; none at low.
+- **Size limits:** first download 40 MB, everything together 50 MB (`npm run check:bundle`).
+- **Browser tests on GitHub's Mac computers** (branch `feature/browser-tests`): Linux and Windows machines there have no graphics chip and are far too slow. Exact moments are still checked on a real laptop.

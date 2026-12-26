@@ -1,9 +1,10 @@
 import { useEffect, useMemo } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
+import { Vector3 } from 'three';
 import type { Mesh, Object3D, PerspectiveCamera } from 'three';
 import { rainNow, splash, stepRain, waterAt } from '../fx/water';
 import { Lightning } from '../realism/lightning';
-import { GroundMirror, mirrorSize } from '../realism/mirror';
+import { GroundMirror, levelAhead, mirrorSize } from '../realism/mirror';
 import { Rain } from '../realism/rain';
 import { RainSound } from '../realism/rain-sound';
 import { curtainOpen } from '../state/curtain';
@@ -45,6 +46,8 @@ export function Weather() {
       mirror: new GroundMirror(),
       sound: new RainSound(),
       feet: new WetFeet(),
+      level: 0,
+      ahead: new Vector3(),
       trees: undefined as readonly (readonly number[])[] | undefined,
     };
   }, []);
@@ -93,10 +96,21 @@ export function Weather() {
       wet = now.wet > 0.05;
     if (!wet || inside) return own.mirror.off();
     own.feet.update(dt, player.position, npcFeet, waterAt, splash);
-    const [x, , z] = player.position;
+    const { x, y, z } = eye.position,
+      look = eye.getWorldDirection(own.ahead),
+      flat = Math.hypot(look.x, look.z) || 1;
+    own.level = levelAhead(
+      drawnGroundAt,
+      x,
+      z,
+      look.x / flat,
+      look.z / flat,
+      y - 0.4,
+      own.level,
+    );
     own.mirror.update(gl, scene, eye, {
       ...mirrorSize(quality),
-      level: Math.max(0, drawnGroundAt(x, z)),
+      level: own.level,
       film: film.on,
       skip: nothing,
     });

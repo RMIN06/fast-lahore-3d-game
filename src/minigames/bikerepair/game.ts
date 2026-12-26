@@ -203,6 +203,8 @@ const FRIEND = [0.62, 0.86] as const;
 /** Seconds of a kick: foot up, down it goes, and what comes of it. */
 const STAMP = 0.62,
   HEARD = 1.35;
+/** Seconds without a touch until your friend says something. */
+const IDLE = 15;
 const SPLASH_WAIT = 0.75,
   WIPE = 1.7;
 
@@ -276,6 +278,12 @@ export class RepairSession implements Session {
   /** A kick on its way: what it brings is told after the lever is down. */
   private pending:
     { kick: Kick; t: number; from: View; near: Part | undefined } | undefined;
+  /** Seconds until an engine that turns nothing dies. */
+  private stall = 0;
+  /** Seconds in which the player has touched nothing. */
+  private idle = 0;
+  /** Seconds since the horn sticks. */
+  private honked = 0;
   private smokeIn = 0;
   private engine: FxLoop | undefined;
   private revs = 0;
@@ -370,6 +378,8 @@ export class RepairSession implements Session {
     );
     this.undoBody = hideBody(ctx.scene);
     this.limbs = new OwnLimbs(avatar);
+    this.limbs.thin = 0.8;
+    this.limbs.most = 1.03;
     ctx.scene.add(this.limbs.root);
     this.fixer = new Fixer(this.model, this.limbs, this.stand);
     this.fixer.onCue = (cue, at) => this.cue(cue, at);
@@ -461,6 +471,7 @@ export class RepairSession implements Session {
     this.held = 0;
     this.pressing = false;
     this.way = this.rolled = this.lean = this.t = 0;
+    this.stall = this.idle = this.honked = 0;
     this.nextTell = 7;
     this.push = new PushStart();
     this.honour = new Honour(this.lap);
@@ -603,7 +614,8 @@ export class RepairSession implements Session {
 
   /** Goes near and looks; kept down, the hands begin. */
   press(part: Part) {
-    if (this.phase !== 'work' || this.pending) return;
+    if (this.phase !== 'work' || this.pending || this.stall > 0) return;
+    this.idle = 0;
     if (part === 'kick') {
       this.kick();
       return;
@@ -735,7 +747,14 @@ export class RepairSession implements Session {
   }
 
   kick() {
-    if (this.phase !== 'work' || this.pending || this.splash.on) return;
+    if (
+      this.phase !== 'work' ||
+      this.pending ||
+      this.splash.on ||
+      this.stall > 0
+    )
+      return;
+    this.idle = 0;
     if (this.bike.wants) {
       this.getOn();
       return;
@@ -759,11 +778,22 @@ export class RepairSession implements Session {
     const done = bike.gear();
     if (!done.ok) {
       this.say(done.text, undefined, 6);
-      if (rolls) {
+      if (rolls && !bike.running) {
+        // It roars for a moment, and only then it dies.
+        bike.running = true;
+        this.stall = 1.3;
         this.revs = 1.9;
         this.sound('moto-chain', AT.chain, 1);
+        this.friendSays(SAID.chain);
         this.look('chain');
-      } else playSound('ui-error', { strength: 0.3 });
+        return;
+      }
+      playSound('ui-error', { strength: 0.3 });
+      // The open tank is all that is left: the eyes go there.
+      if (!bike.lidOn) {
+        this.view = 'tank';
+        this.near = this.hover = 'lid';
+      }
       return;
     }
     this.fixer.stop();
@@ -848,6 +878,7 @@ export class RepairSession implements Session {
   help() {
     if (this.phase !== 'work' || this.pending || this.fixer.act) return;
     this.hints += 1;
+    this.idle = 0;
     const h = this.bike.hint();
     this.say(h.text, this.name, 8);
     this.hover = h.part;
@@ -1035,6 +1066,7 @@ export class RepairSession implements Session {
     if (this.phase === 'work') {
       if (this.pending) this.wait(dt, this.pending);
       this.tells(dt);
+      this.waits(dt);
       if (this.splash.on) this.wipe(dt);
       else this.hands(dt);
       if (this.glance && (this.glance.t += dt) > 2.4) this.glance = undefined;
@@ -1053,6 +1085,37 @@ export class RepairSession implements Session {
     this.fixer.bring();
     this.splash.update(dt, (this.ctx.camera as THREE.PerspectiveCamera).aspect);
     this.loops(dt);
+  }
+
+  /** Somebody who does nothing gets a word from the friend, later the next step. */
+  private waits(dt: number) {
+    const { bike } = this;
+    this.honked = bike.honks ? this.honked + dt : 0;
+    if (this.stall > 0 && (this.stall -= dt) <= 0) {
+      bike.running = false;
+      this.sound('moto-cough', AT.pipeEnd, 0.8);
+      this.cloud(6, 0.4, 'blue');
+    }
+    if (this.pending || this.splash.on || this.fixer.act || this.holding) {
+      this.idle = 0;
+      return;
+    }
+    const before = this.idle;
+    this.idle += dt;
+    const at = (when: number) => before < when && this.idle >= when;
+    const tell = bike.tell();
+    if (at(IDLE) && bike.kicks && tell) {
+      this.say(tell.text, this.name, 7);
+      this.hover = tell.part;
+      if (this.view === 'whole') this.look(tell.part);
+    } else if (at(IDLE * (bike.kicks && tell ? 2 : 1))) {
+      const h = bike.hint();
+      this.say(bike.kicks ? h.text : 'Go on, give it one kick!', this.name, 7);
+      this.hover = spotOf(h.part) && bike.kicks ? h.part : undefined;
+      if (this.view !== 'whole' && spotOf(h.part)?.view !== this.view)
+        this.away();
+      this.idle = 0.01;
+    }
   }
 
   /** The faulty part gives itself away while nobody asks. */
@@ -1142,7 +1205,9 @@ export class RepairSession implements Session {
       ease(p.t, STAMP - 0.12, STAMP) - ease(p.t, STAMP + 0.12, STAMP + 0.5);
     model.down = down;
     const leg = limbs.legs.r;
-    leg.on = p.t > 0.12;
+    // Only when the eyes are over the bike: from aside it would be a leg without a body.
+    this.world(...VIEWS.kick.at, this.w);
+    leg.on = this.w.distanceTo(this.ctx.camera.position) < 0.3;
     const lift =
       0.16 * (1 - ease(p.t, 0.15, 0.42)) +
       0.12 * ease(p.t, STAMP + 0.35, STAMP + 0.7);
@@ -1236,7 +1301,8 @@ export class RepairSession implements Session {
     const extra = kickSays(p.kick, this.lines);
     if (extra) this.friendSays(extra);
     else if (f && bike.kicks === 1) this.friendSays(SAID[f], 6);
-    else if (!f) this.friendSays(PUSH.cough[0]);
+    else if (!f)
+      this.friendSays(p.kick.sound === 'cough' ? PUSH.cough[0] : 'Once more!');
     else this.friendSays(DEAD);
     // Twice in vain: your friend points at what is odd.
     if (f && bike.kicks >= 2 && bike.plugIn && p.from === 'whole') {
@@ -1260,6 +1326,7 @@ export class RepairSession implements Session {
   /** Puts the bike on its line. */
   private along(steer: number) {
     const { place, here } = this;
+    this.model.parked = false;
     this.lap.at(this.way, here);
     const [x, , z] = place.point(here.x, here.z);
     this.stand.position.set(x, this.root.position.y, z);
@@ -1312,8 +1379,9 @@ export class RepairSession implements Session {
     if (hoots !== Boolean(this.horn)) this.setHorn(hoots);
     if (Math.floor(this.t / 4.2) !== Math.floor((this.t - dt) / 4.2))
       this.friendSays(RIDE, 3);
-    const skip =
-      this.t > 2.5 && (ctx.input.consume('interact') || held.has('KeyE'));
+    // An E from the repair is still waiting there: it must not end the lap.
+    const enough = ctx.input.consume('interact');
+    const skip = this.t > 2.5 && (enough || held.has('KeyE'));
     if (
       (this.stopAt - this.way < 0.12 && honour.v < 0.4) ||
       skip ||
@@ -1325,6 +1393,7 @@ export class RepairSession implements Session {
     this.setHorn(false);
     this.phase = 'end';
     this.t = 0;
+    this.model.parked = true;
     this.cut = true;
     this.view = 'whole';
     this.way = this.rolled = this.lean = 0;
@@ -1530,7 +1599,12 @@ export class RepairSession implements Session {
     }
     if (this.phase === 'end' && !still) {
       const a = -Math.PI / 2 + 0.35 * Math.sin(this.t * 0.3);
-      shot.at.set(Math.cos(a) * 2.6, 1.25, Math.sin(a) * 2.6);
+      // The menu stands in the middle: bike and friend beside it, at the left.
+      const x = Math.cos(a),
+        z = Math.sin(a);
+      shot.at.set(x * 3.3, 1.3, z * 3.3);
+      shot.look.x += z * 1.25;
+      shot.look.z -= x * 1.25;
     }
     shot.at.applyMatrix4(this.root.matrixWorld);
     shot.look.applyMatrix4(this.root.matrixWorld);
@@ -1592,9 +1666,12 @@ export class RepairSession implements Session {
       return 'It runs! Once round the yard. W: more gas, H: horn.';
     if (this.phase !== 'work') return undefined;
     if (this.splash.on) return 'Wipe your face.';
+    if (this.stall > 0) return 'It runs, but nothing moves …';
+    if (!bike.lidOn && (bike.running || bike.wants))
+      return 'Shut the tank first: hold the mouse on its lid.';
     if (bike.running) return 'It runs! Get on: Space.';
     if (bike.wants) return `Get on, ${name} pushes: Space.`;
-    if (bike.honks) return 'The horn is stuck. Hit it!';
+    if (bike.honks && this.honked < 4) return 'The horn is stuck. Hit it!';
     if (!bike.kicks) return 'Kick the bike once: Space. Then look and listen.';
     if (this.fixer.act) return 'Keep holding.';
     if (this.fine && !bike.faults.length) return 'Try it: kick with Space.';
@@ -1608,7 +1685,11 @@ export class RepairSession implements Session {
     const total = this.mode === 'mystery' ? '' : ` of ${JOBS.length}`;
     const score = `${name}’s bike`,
       status =
-        this.phase === 'end' ? 'It runs.' : `Bike ${this.round + 1}${total}`;
+        this.phase === 'end'
+          ? 'It runs.'
+          : this.bike.honks
+            ? 'The horn is stuck: hit it!'
+            : `Bike ${this.round + 1}${total}`;
     if (this.phase === 'end') {
       const last = this.mode === 'friends' && this.round === JOBS.length - 1;
       return {

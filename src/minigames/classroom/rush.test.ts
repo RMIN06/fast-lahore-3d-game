@@ -207,6 +207,8 @@ describe('on the real campus', () => {
         balance: true,
         slides: true,
       });
+      // Space in time: nobody who slides stands before a shut door.
+      if (r.seen.has('push')) late.push(`${r.room}: shut`);
       if (r.present !== 1 || r.spare <= 0)
         late.push(
           `${from.map((n) => n.toFixed(0))} → ${r.room}: ${r.present} ${r.spare}`,

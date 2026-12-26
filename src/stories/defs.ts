@@ -148,6 +148,7 @@ export const rumours = story(
   ],
   () => import('./rumours/story'),
   {
+    picture: '/games/cards/rumours.webp',
     goal: 'Run after the whisper, and in every telling click the one thing that was added. You win when you catch the one who began it.',
     keys: [
       ['W A S D', 'Walk'],
@@ -182,6 +183,7 @@ export const farewell = story(
   [{ id: 'walk', label: 'The last day' }],
   () => import('./farewell/story'),
   {
+    picture: '/games/cards/farewell.webp',
     goal: 'Colour, eggs and cake with your friends, a shirt to write on, one photo, and the last bus. Hit them before they hit you.',
     keys: [
       ['Hold click', 'Throw: longer is farther'],

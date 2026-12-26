@@ -14,7 +14,7 @@ import {
   LEAP,
   OUT_OF_BREATH,
 } from '../../minigames/sports/motion-futsal';
-import { DISMAY } from '../../minigames/sports/motion';
+import { DISMAY, EASY } from '../../minigames/sports/motion';
 import {
   CLAP,
   EXPLAIN,
@@ -120,7 +120,6 @@ class Whisperer {
   readonly whisperAt = new Vector3();
   /** Photo of the telling before. */
   private photo: HTMLCanvasElement | undefined;
-  private photoLabel = '';
   private noise: FxLoop | undefined;
   private readonly bodies: ReturnType<
     Stage['ctx']['world']['createRigidBody']
@@ -385,8 +384,7 @@ class Whisperer {
     live.photo = undefined;
     const canvas = yield* capture(s, 480, 300);
     if (canvas) this.photo = polaroid(canvas, label);
-    this.photoLabel = label;
-    if (this.photo) live.photo = { canvas: this.photo, label, large: true };
+    if (this.photo) live.photo = { canvas: this.photo, label: '', large: true };
     s.sound('shutter', 0.7);
     lookTo({ white: 0.8 }, 0);
     lookTo({ white: 0 }, 0.35);
@@ -399,6 +397,7 @@ class Whisperer {
   private *chase(from: Vec3, to: Vec3, level: number): Step {
     const { s, live, rumour, case_ } = this;
     const { player, input } = s.ctx;
+    this.rest();
     const teller = this.person(rumour.tellings[level - 1]!.who);
     const path = route(from, to);
     const long = wayLength(path);
@@ -618,17 +617,14 @@ class Whisperer {
     fxPlay('fx-rumours-freeze', { vital: true });
     lookTo({ grey: 0.32, edges: 0.35 }, 0.5);
     live.big('Stop!', 'plain');
-    const old = this.photo,
-      label = this.photoLabel;
+    const old = this.photo;
     yield* s.wait(0.35);
     live.hush();
     const now = yield* capture(s, 480, 300);
     this.next = now ? polaroid(now, `As ${teller.name} tells it`) : undefined;
-    this.nextLabel = `As ${teller.name} tells it`;
-    if (old) live.photo = { canvas: old, label, large: false };
+    if (old) live.photo = { canvas: old, label: '', large: false };
   }
   private next: HTMLCanvasElement | undefined;
-  private nextLabel = '';
 
   // ---- walking through it ----
 
@@ -775,10 +771,7 @@ class Whisperer {
         );
     }
     this.walls([]);
-    if (this.next) {
-      this.photo = this.next;
-      this.photoLabel = this.nextLabel;
-    }
+    if (this.next) this.photo = this.next;
   }
 
   /** Wrong: the rumour takes it up, and everybody points at you. */
@@ -809,6 +802,15 @@ class Whisperer {
     if (notice) dcNotice('Blamed the wrong thing twice');
     this.frozen = true;
     fxPlay('fx-rumours-freeze', { gain: 0.6 });
+  }
+
+  /** Down from bicycles and out of poses: the scene is over. */
+  private rest(): void {
+    for (const p of this.troupe.people) {
+      p.lift = 0;
+      p.quiet = false;
+      p.stand(EASY);
+    }
   }
 
   // ---- the one who began it ----
@@ -860,6 +862,7 @@ class Whisperer {
     path.push(...route(to, this.places[1]!).slice(1));
     const long = wayLength(path);
     const crowd = this.troupe.people.filter((p) => p !== who && p !== this.you);
+    this.rest();
     crowd.forEach((p, i) => {
       const { at: q, yaw } = pointAlong(path, 9 + i * 7.5);
       const side = (i % 2 ? 1 : -1) * (0.55 + (i % 3) * 0.35);
@@ -874,6 +877,9 @@ class Whisperer {
     s.still = false;
     live.pace = PACE.chase;
     player.teleport([at.x + 0.4, at.y, at.z + 4.6]);
+    // Bad conscience has a good start.
+    const lead = pointAlong(path, Math.min(9, long / 4));
+    who.put(lead.at[0], lead.at[2], lead.yaw);
     player.setYaw(yawTo(s.feet, vec(who.at)));
     input.consume('interact');
     input.consume('primary');
@@ -885,7 +891,7 @@ class Whisperer {
       ...(same ? ([['E', 'Tap on the shoulder']] as [string, string][]) : []),
     ];
     let d = 0,
-      puff = 5,
+      puff = 6.5,
       spent = 0,
       gaveUp = false;
     for (;;) {
@@ -910,7 +916,7 @@ class Whisperer {
         }
         const tired = Math.min(1, spent / BREATH_S);
         const speed =
-          puff < 0 ? 1.7 : (6.1 - 2.2 * tired) * (near > 14 ? 0.6 : 1);
+          puff < 0 ? 1.7 : (6.3 - 2.3 * tired) * (near > 14 ? 0.6 : 1);
         d = Math.min(long, progressOn(path, who.at.x, who.at.z).along + 1.6);
         const { at: p } = pointAlong(path, d);
         who.go(p[0], p[2], speed);

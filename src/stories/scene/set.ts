@@ -1,3 +1,4 @@
+import './scene.css';
 import { Group, MathUtils, Object3D, Vector3 } from 'three';
 import type {
   BufferGeometry,
@@ -82,8 +83,8 @@ export class FilmSet {
     });
     // The signs and hints of the campus stay away (ui/class-hud.css).
     const page = globalThis.document?.documentElement;
-    page?.classList.add('playing-class');
-    this.onEnd(() => page?.classList.remove('playing-class'));
+    page?.classList.add('playing-class', 'playing-story');
+    this.onEnd(() => page?.classList.remove('playing-class', 'playing-story'));
   }
 
   /** Runs once at the end, the last one first. */

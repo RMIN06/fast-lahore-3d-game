@@ -320,7 +320,7 @@ class Farewell {
           );
           this.fray.throwAt(p, mode, m.dye, v, 9.5 + s.random() * 2);
           this.fray.hold(p, undefined);
-          m.next = 5 + s.random() * 5;
+          m.next = 7 + s.random() * 6;
         }
         continue;
       }
@@ -1209,6 +1209,9 @@ class Farewell {
         h.beginPath();
         h.rect(-INK_WIDE / 2, -60, INK_WIDE * Math.min(1, t / 1.25), 120);
         h.clip();
+        h.strokeStyle = h.fillStyle;
+        h.lineWidth = 3.5;
+        h.strokeText(text, 0, 0, INK_WIDE * 0.94);
         h.fillText(text, 0, 0, INK_WIDE * 0.94);
         h.restore();
         back.needsUpdate = true;
@@ -1265,12 +1268,12 @@ class Farewell {
     row.forEach((p, i) => {
       p.stand(EASY);
       p.hidden = false;
-      p.put(at[0] - 2.7 + i * 1.8, at[2] - 2.1 - (i % 2) * 0.35, Math.PI);
+      p.put(at[0] - 1.9 + i * 1.35, at[2] - 0.5 - (i % 2) * 0.3, Math.PI);
     });
     host.stand(EASY);
-    host.put(at[0] + 1.5, at[2] + 2.6, 0.4);
+    host.put(at[0] + 3.1, at[2] + 0.7, 1.1);
     host.watch(at[0], at[1] + 1.4, at[2] - 2);
-    player.teleport([at[0], at[1], at[2] + 3]);
+    player.teleport([at[0], at[1], at[2] + 2.3]);
     player.setYaw(0);
     // What each of them always does.
     const eat = eats();
@@ -1445,7 +1448,8 @@ class Farewell {
           // Seen through the lens for the last moment.
           player.setYaw(Math.PI);
           live.film((eye, target) => {
-            eye.set(cam[0], at[1] + 1.42, cam[2] - 0.05);
+            // Nearer than the phone: faces matter more than grass.
+            eye.set(at[0] + 0.12, at[1] + 1.5, z + 3.5);
             target.set(at[0] + 0.1, at[1] + 1.32, z);
           });
           s.still = true;
@@ -1469,7 +1473,7 @@ class Farewell {
       const text = word === 'good' ? data.photoGood : data.photoLate;
       if (shot) {
         this.photo = polaroid(shot, 'Farewell Day');
-        live.photo = { canvas: this.photo, label: 'The photo', large: true };
+        live.photo = { canvas: this.photo, label: '', large: true };
       }
       fxPlay('fx-laughs-crowd', { vital: true, gain: 0.9 });
       live.say(friends[2]!.name, text, 3);
@@ -1606,7 +1610,7 @@ class Farewell {
     });
     for (const p of friends) {
       p.heading = undefined;
-      p.go(door[0], door[2], 2.6);
+      p.go(door[0], door[2], 1.7);
     }
     const waiting = new Set(friends);
     yield* this.until(() => {
@@ -1626,7 +1630,7 @@ class Farewell {
           break;
         }
       return waiting.size === 0;
-    }, 9);
+    }, 11);
     for (const p of waiting) {
       const i = friends.indexOf(p);
       const q = place(0.62, seats[i]!);
@@ -1736,7 +1740,7 @@ class Farewell {
     yield* live.says('You', data.last[0]!, 0.3);
     you.play(NOD, 0.7);
     if (this.photo)
-      live.photo = { canvas: this.photo, label: 'Farewell Day', large: false };
+      live.photo = { canvas: this.photo, label: '', large: false };
     s.sound('well-done', 0.7);
     yield* live.says('You', data.last[1]!, 0.8);
     yield* s.wait(1.2);

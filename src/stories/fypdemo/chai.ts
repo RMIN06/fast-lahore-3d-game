@@ -205,6 +205,8 @@ export class ChaiMachine extends Machine {
       lid,
       new Vector3(-0.21, 0.372, 0.03),
     );
+    kit.fuse(this.head);
+    kit.fuse(group);
   }
 
   /** The hose lies as it should: from the kettle up to the spout. */

@@ -97,7 +97,9 @@ test('registration: fields keep their arrows, buttons and choices use them', asy
   await department.focus();
   await press(page, 'ArrowDown');
   await expect(department).toBeFocused();
-  await expect(department).not.toHaveValue('');
+  // On a Mac the arrow opens the list instead of taking the next one.
+  if (process.platform !== 'darwin')
+    await expect(department).not.toHaveValue('');
 
   await page.getByRole('radio', { name: 'Male', exact: true }).focus();
   await press(page, 'ArrowRight');

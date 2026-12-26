@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { face } from '../live/faces';
 import json from '../../../data/stories/rumours.json';
 import { personSchema } from '../kit/schema';
 
@@ -73,7 +74,12 @@ const dataSchema = z
       )
       .length(4),
     cast: z
-      .array(personSchema.extend({ shirt: z.string().regex(/^#[0-9a-f]{6}$/) }))
+      .array(
+        personSchema.extend({
+          shirt: z.string().regex(/^#[0-9a-f]{6}$/),
+          person: face,
+        }),
+      )
       .length(9),
     rumours: z.array(rumourSchema).length(6),
   })

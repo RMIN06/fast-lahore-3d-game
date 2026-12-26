@@ -62,7 +62,13 @@ export class ExamWeek implements Session {
     this.set = new FilmSet(ctx);
     this.set.group.add(this.eyes.mesh);
     const { set } = this;
-    set.onEnd(() => this.time.release());
+    // Cheers stand low: there is always something to read or to catch in the middle.
+    const page = globalThis.document?.documentElement;
+    page?.classList.add('playing-rush');
+    set.onEnd(() => {
+      this.time.release();
+      page?.classList.remove('playing-rush');
+    });
     this.point = new Pointing(ctx, {
       move: (ray) => this.scene?.move?.(ray),
       press: (ray) => {
