@@ -530,6 +530,16 @@ class RainDash extends WorldGame {
     const reach = reachOf(lane, feet[0], feet[2], van.speed);
     if (reach < 0.05) return this.say('Bach gaye! Not a drop', 'good', 1.8);
     fxPlay('fx-rain-drench', { gain: 0.5 + 0.5 * reach });
+    // The sheet comes down right in front of the eyes, from the pool towards them.
+    const tx = feet[0] - x,
+      tz = feet[2] - z,
+      tl = Math.hypot(tx, tz) || 1;
+    for (const near of [0.35, 0.6, 0.85])
+      splash('wheel', [x + tx * near, Math.max(y, 0) + 0.05, z + tz * near], {
+        strength: 1.5 * reach,
+        dir: [(tx / tl) * 0.7, (tz / tl) * 0.7],
+        silent: true,
+      });
     const safe = this.tight && !this.dash.over;
     this.happened(drench(this.dash, reach, this.tight), feet);
     shake(safe ? 0.03 : 0.08, 0.4);
