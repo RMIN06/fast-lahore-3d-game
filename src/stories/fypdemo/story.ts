@@ -534,6 +534,8 @@ export class ProjectDemo implements Session {
     if (this.warn > 0 && (this.warn -= dt) <= 0 && this.act_ === 'work')
       this.zoyaSays(this.warning, this.judges.leg > 1);
     const { act_ } = this;
+    // Hidden behind the Esc menu.
+    this.you.root.visible = true;
     if (act_ === 'work') this.work(dt);
     else {
       this.judges.update(dt, act_ === 'greet');
@@ -558,7 +560,6 @@ export class ProjectDemo implements Session {
 
   private work(dt: number) {
     const { judges, grabbed: p, want, mouse } = this;
-    this.you.root.visible = true;
     judges.update(dt);
     if (this.jerk > 0) this.jerk -= dt;
     // The hand: at the mouse, or exactly on what it holds.
@@ -824,9 +825,11 @@ export class ProjectDemo implements Session {
     };
   }
 
+  /** Seconds behind the start card and the Esc menu: no act goes on there. */
+  private waited = 0;
   /** Behind the start card the camera looks at the machine. */
   whileCard(dt: number) {
-    const a = (this.t += dt);
+    const a = (this.waited += dt);
     // Your own head would hide the machine.
     this.you.root.visible = false;
     this.eye.set(Math.sin(a * 0.2) * 0.5, 0.72, 1.15);

@@ -166,6 +166,30 @@ describe.each(MODES)('%s', (mode) => {
   });
 });
 
+test('the show waits behind the Esc menu, and you are there again after it', () => {
+  const { ctx } = testContext('demo:pause');
+  const demo = new ProjectDemo(ctx, 'chai');
+  const you = ctx.scene.getObjectByName('film-set')!;
+  const shown = () => {
+    let n = 0;
+    you.traverseVisible(() => (n += 1));
+    return n;
+  };
+  for (let t = 0; t < 120 && demo.act_ !== 'show'; t += 1 / 30)
+    demo.update(1 / 30);
+  demo.update(1 / 30);
+  expect(demo.act_).toBe('show');
+  const before = shown();
+  for (let t = 0; t < 30; t += 1 / 30) demo.whileCard(1 / 30);
+  demo.update(1 / 30);
+  expect(demo.act_).toBe('show');
+  expect(shown()).toBeGreaterThanOrEqual(before);
+  let left = 0;
+  for (; left < 30 && demo.act_ === 'show'; left += 1 / 30) demo.update(1 / 30);
+  expect(left).toBeGreaterThan(9);
+  demo.dispose();
+});
+
 test('a hand on a wire with power: a spark, lost time, nothing repaired', () => {
   const { ctx } = testContext('spark');
   const demo = new ProjectDemo(ctx, 'chai');
