@@ -218,6 +218,18 @@ export class MysteryPlay {
       this.phase !== 'none' && this.phase !== 'walk' && this.phase !== 'take'
     );
   }
+  /** The photo is before the eyes, by itself or because the player wants it. */
+  raised = false;
+  /** E with the photo before the eyes: down with it. */
+  readonly lower = () => {
+    if (this.phase === 'take') {
+      if (this.t < 1.3) return;
+      useMysteryStore.getState().hush();
+      this.go('walk');
+    }
+    this.lifted = 9;
+    if (useMysteryStore.getState().up) useMysteryStore.setState({ up: false });
+  };
   /** A press of E during a scene, also one that is shorter than a picture. */
   readonly tap = () => {
     if (this.phase === 'gift' && this.t > 1) this.tapped = true;
@@ -357,6 +369,7 @@ export class MysteryPlay {
   /** A mini-game runs, or the mystery is off: nothing of it is seen or heard. */
   rest() {
     if (this.scene) this.stop();
+    this.raised = false;
     this.rig.visible = false;
     this.halo.visible = false;
     if (this.beating) heartbeat(0);
@@ -606,6 +619,7 @@ export class MysteryPlay {
   /** Walking: the paper in the right hand, or held up to the eyes. */
   private inHand(dt: number) {
     const { hunt, up, say } = useMysteryStore.getState();
+    this.raised = false;
     if (!hunt || !this.photo || !this.hunt) return;
     const { step } = hunt;
     if (this.phase === 'take') {
@@ -643,8 +657,8 @@ export class MysteryPlay {
       this.photo.clear(Math.min(step, PIECES), level, true);
     }
     this.lifted += dt;
-    const raised = up || this.phase === 'take' || this.lifted < 2.4;
-    this.carry(step, raised, dt);
+    this.raised = up || this.phase === 'take' || this.lifted < 2.4;
+    this.carry(step, this.raised, dt);
     if (this.phase === 'take') this.fallIn(step);
   }
 
