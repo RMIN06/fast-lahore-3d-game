@@ -1475,7 +1475,6 @@ function legBefore(c: C, s: number, t: number) {
 
 function strip(
   c: C,
-  t: number,
   s: {
     score: string;
     over: string;
@@ -1585,7 +1584,7 @@ function win(c: C, t: number) {
   }
   burst(c, 287, foot - 58, between(t, HIT, HIT + 0.35), 50);
   const done = t > OVER + 0.1;
-  strip(c, t, {
+  strip(c, {
     score: done ? '18/2' : '12/2',
     over: done ? '1.5' : '1.4',
     marks: ['1', 'W', '•', '4', done ? '6' : '', ''],

@@ -38,7 +38,15 @@ import {
 import type { Choice } from './commentary';
 import type { Slot } from './commentary-lines';
 import { Entrance } from './entrance';
-import { BAT, BOWL as BOWLING, LET_GO, MORE, NONE, RUN as RUNS, SKIP } from './keys';
+import {
+  BAT,
+  BOWL as BOWLING,
+  LET_GO,
+  MORE,
+  NONE,
+  RUN as RUNS,
+  SKIP,
+} from './keys';
 import type { Keys } from './keys';
 import { LiveCall } from './live';
 import { Arrival } from '../sports/athlete';
