@@ -1231,6 +1231,11 @@ def far_modern(block, st):
             arch(w, c, d["arch"] / 2 - 1.1, F)
             for z in st["bands"]:
                 glass(w, c - 5.3, c - 4.0, z - 1.05, z + 1.1)
+            x = c - d["arch"] / 2 - d["panel"] # the bay left of the corner panel, as in balcony_side
+            if x > 4:
+                x, q, (b0, b1) = (x + 0.5) / 2, (x - 0.5) / 2 - 0.28, st["balcony"]
+                glass(w, x - q, x + q, st["sill"], b0 - 1.0); glass(w, x - q, x + q, b1, b1 + 1.7); glass(w, x - q, x + q, wall - 3.0, wall - 1.3)
+                w.box("paint", x - q - 0.3, x + q + 0.3, -1.25, -0.3, b0, b1, CREAM, skip="K")
             a, b = d["centre"] + 0.8, L - 0.8
             glass(w, a, b, wall - 2.7, wall - 0.4)
             for k in (1, 2):
