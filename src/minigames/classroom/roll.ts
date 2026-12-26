@@ -72,20 +72,25 @@ export const lengthOf = (path: readonly Vec3[]) =>
     return q ? n + Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) : n;
   }, 0);
 
+/** What a normal runner loses at people, water and the door (s). */
+export const COST = { crowd: 0.7, wet: 2.2, door: 1.6 } as const;
+
 /**
  * Seconds until the own name is read: the way at a run that is not perfect,
- * plus doors, stairs and a look around. Without arrows there is more time.
+ * plus stairs, a look around and what stands in the way. Without arrows there
+ * is more time.
  */
 export function fairSeconds(
   path: readonly Vec3[],
   sprint: number,
   arrows: boolean,
+  trouble = 0,
 ): number {
   let climb = 0;
   for (let i = 1; i < path.length; i += 1)
     climb += Math.abs(path[i]![1] - path[i - 1]![1]);
-  const run = lengthOf(path) / (sprint * 0.82) + climb * 0.7;
-  return Math.round(arrows ? run + 9 : run * 1.35 + 16);
+  const run = lengthOf(path) / (sprint * 0.88) + climb * 0.4 + trouble;
+  return Math.round(arrows ? run + 2 : run * 1.35 + 15);
 }
 
 export interface Roll {

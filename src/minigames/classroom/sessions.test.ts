@@ -5,13 +5,20 @@ import { AttendanceRush } from './attendance';
 import { LabDebug } from './lab-class';
 import { Presentation } from './presentation';
 import {
-  beatFor,
-  hang,
-  newHall,
-  speak,
-  tickHall,
-  timing,
+  FRONT,
+  TOO_MANY,
+  breathe,
+  choicesOf,
+  fogOf,
+  lost,
+  newNerves,
+  sayRight,
+  sayWrong,
+  starsOf,
+  stretch,
+  walkFear,
 } from './presentation-rules';
+import { drawingsOf } from './slide-art';
 import { ClassStage, mateLook, onStage } from './stage';
 import { SurpriseQuiz } from './surprise';
 import { TOPICS } from './talks';
@@ -167,75 +174,120 @@ describe('CS lab debugging', () => {
 });
 
 describe('presentation', () => {
-  test('beats, nerves and a class that wants to be looked at', () => {
-    const r = () => 0.5;
-    expect(beatFor(0, 0, r).half).toBeGreaterThan(beatFor(0, 1, r).half);
-    const b = beatFor(4, 0, r);
-    expect(timing(b, b.at)).toBe('great');
-    expect(timing(b, b.at + b.half * 0.9)).toBe('good');
-    expect(timing(b, b.at + b.half * 1.1)).toBe('off');
-    const h = newHall();
-    for (let i = 0; i < 300; i += 1) tickHall(h, DT, 0, false);
-    expect(h.interest[0]).toBeGreaterThan(0.95);
-    expect(h.interest[2]).toBeLessThan(0.3);
-    expect(speak(newHall(), 'great')).toBeGreaterThan(speak(newHall(), 'good'));
+  test('fear makes the room long and the words hard to read', () => {
+    expect(walkFear(1)).toBeCloseTo(FRONT);
+    expect(walkFear(0.5)).toBeGreaterThan(walkFear(0));
+    expect(stretch(0.9).fov).toBeGreaterThan(stretch(0.1).fov + 25);
+    expect(fogOf(0.2, 1, 0)).toBe(0);
+    expect(fogOf(0.9, 1, 0)).toBeGreaterThan(0.6);
+    // A breath brings nearly every word back, even in the worst moment.
+    expect(fogOf(1, 1, 1)).toBeLessThan(0.1);
   });
-  test('the choices at the hung projector follow what is on the screen', () => {
-    const calm = newHall();
-    calm.nerves = 0.2;
-    expect(hang(calm, 2)).toBe(true);
-    const nervous = newHall();
-    nervous.nerves = 0.8;
-    expect(hang(nervous, 2)).toBe(false);
-    expect(nervous.nerves).toBeGreaterThan(0.9);
+  test('right sentences calm down, wrong ones do the opposite', () => {
+    const n = newNerves();
+    n.fear = FRONT;
+    for (let i = 0; i < 5; i += 1) sayRight(n);
+    expect(n.fear).toBeLessThan(0.1);
+    expect(starsOf(n)).toBe(3);
+    sayWrong(n);
+    expect(starsOf(n)).toBe(2);
+    expect(lost(n)).toBe(false);
+    for (let i = 1; i < TOO_MANY; i += 1) sayWrong(n);
+    expect(lost(n)).toBe(true);
+    const calm = newNerves();
+    calm.fear = 0.9;
+    for (let i = 0; i < 300; i += 1) breathe(calm, DT, 0.55);
+    expect(calm.fear).toBeCloseTo(0.55);
   });
-  test('the hard question has three different answers', () => {
+  test('every slide has a drawing and three different sentences', () => {
     for (const t of TOPICS) {
       expect(new Set(t.question.options).size).toBe(3);
       expect(t.slides.length).toBe(5);
+      expect(drawingsOf(t.id)).toBe(5);
+      for (const s of t.slides) {
+        const c = choicesOf(s, () => 0.3);
+        expect(new Set(c.map((x) => x.text)).size).toBe(3);
+        expect(c.filter((x) => x.right).length).toBe(1);
+        // Short enough for one button.
+        for (const x of c) expect(x.text.length).toBeLessThan(84);
+      }
     }
   });
 
-  /** `error`: how far from the middle of the window the robot speaks. */
-  function play(seed: number, error: number, looks: boolean) {
-    const ctx = roomContext('C-1-CS1', seed);
+  /** `wrong`: so many wrong sentences first; `wake`: key against the sleeper. */
+  function play(seed: number, wrong: number, wake: string, space = 'C-1-CS1') {
+    const ctx = roomContext(space, seed);
     const game = new Presentation(ctx);
     const press = presser(ctx);
-    const view = (game as unknown as { stage: { view: { yaw: number } } }).stage
-      .view;
-    for (let i = 0; i < 30 * 400 && !game.result(); i += 1) {
-      const phase = game.hud().classroom.state.split('|')[0];
-      if (phase === 'intro' && i > 30) press('Space');
-      if (phase === 'end' && i % 20 === 0) press('Digit2');
-      if (phase === 'turn') press('KeyE');
-      if ((phase === 'hang' || phase === 'question') && i % 30 === 0)
-        press('Digit1');
-      if (looks) view.yaw = [-0.45, 0, 0.45, 0][Math.floor(i / 45) % 4]!;
-      const d = game.mark - game.beat.at - error * game.beat.half;
-      if (phase === 'talk' && d > 0 && d < 0.03) press('Space');
+    const seen = new Set<string>();
+    let slips = wrong;
+    ctx.input.down('KeyW');
+    ctx.input.down('Space');
+    for (let i = 0; i < 30 * 300 && !game.result(); i += 1) {
+      const { classroom } = game.hud();
+      const [phase, , right] = classroom.state.split('|');
+      seen.add(phase!);
+      if (i % 40 === 39) {
+        if (phase === 'end') press('Digit2');
+        if (phase === 'sleeper') press(wake);
+        if (phase === 'choose' || phase === 'question') {
+          let n = Number(right);
+          if (slips > 0 && phase === 'choose') {
+            slips -= 1;
+            const struck = classroom.question!.struck!;
+            n = [1, 2, 3].find((x) => x !== n && !struck.includes(x - 1)) ?? n;
+          }
+          press(`Digit${n}`);
+        }
+      }
       game.update(DT);
     }
     const { score } = game.result()!;
     game.dispose();
     expect(ctx.scene.children.length).toBe(0);
-    return score;
+    return { stars: score.stars, mistakes: score.mistakes, seen };
   }
-  test('good timing and eye contact win, bad timing does not', () => {
-    const best = play(1, 0, true),
-      fair = play(1, 0.7, true),
-      blind = play(1, 0.7, false),
-      bad = play(1, 1.6, false);
-    if (process.env.SHOW)
-      console.log(JSON.stringify({ best, fair, blind, bad }));
-    expect(best.stars).toBe(3);
-    expect(fair.points).toBeGreaterThan(blind.points!);
-    expect(fair.stars).toBeGreaterThanOrEqual(1);
+  test('the right sentences end with everybody on their feet', () => {
+    for (const wake of ['Digit2', 'KeyE']) {
+      const won = play(1, 0, wake);
+      expect(won.stars).toBe(3);
+      expect(won.seen).toContain('ovation');
+      expect(won.seen).not.toContain('flop');
+    }
+    const slip = play(2, 1, 'KeyE');
+    expect(slip.stars).toBe(2);
+    expect(slip.mistakes).toBe(1);
+  });
+  test('too many wrong ones end with a paper ball, never in a dead end', () => {
+    const bad = play(3, 9, 'KeyE');
     expect(bad.stars).toBe(0);
+    expect(bad.seen).toContain('flop');
+  });
+  test('it can be held in other rooms too', () => {
+    for (const space of ['D-2-EM10', 'F-2-NB201'])
+      expect(play(4, 0, 'KeyE', space).stars, space).toBe(3);
+  });
+  test('nobody speaks: the silence counts, and there is still an end', () => {
+    const ctx = roomContext('C-1-CS1', 6);
+    const game = new Presentation(ctx);
+    ctx.input.down('KeyW');
+    ctx.input.down('Space');
+    let i = 0;
+    for (; i < 30 * 300 && game.phase !== 'end'; i += 1) {
+      if (game.phase === 'choose') ctx.input.up('Space');
+      game.update(DT);
+    }
+    expect(game.phase).toBe('end');
+    expect(lost(game.nerves)).toBe(true);
+    game.act('again');
+    expect(game.phase).toBe('called');
+    expect(game.nerves.fear).toBeLessThan(0.3);
+    game.dispose();
   });
 });
 
 describe('attendance rush', () => {
-  // Straight lines instead of the walking map.
+  // Straight lines instead of the walking map; the real one: rush.test.ts.
   beforeAll(() => {
     walkMap.route = (a, b) => [a, b];
   });
@@ -251,55 +303,64 @@ describe('attendance rush', () => {
     ctx.player.teleport = (to) => {
       feet = [to[0], to[1], to[2]];
     };
-    let people = 0;
+    const phases = new Set<string>();
     for (let i = 0; i < 30 * 400 && !game.result(); i += 1) {
-      const phase = game.hud().classroom.state.split('|')[0];
-      if (phase === 'intro' && i > 30) press('Digit1');
+      const { phase } = game;
+      phases.add(phase);
       if (phase === 'end') press('Digit2');
+      if (phase === 'in') press('Space');
       if (phase === 'run') {
-        const [x, y, z] = ctx.player.feet();
+        const [x, y, z] = feet;
         const to = [game.room.center[0], game.room.y, game.room.center[1]];
         const d = Math.hypot(to[0]! - x, to[1]! - y, to[2]! - z);
         const k = Math.min(1, (speed * DT) / Math.max(d, 1e-6));
-        ctx.player.teleport([
+        feet = [
           x + (to[0]! - x) * k,
           y + (to[1]! - y) * k,
           z + (to[2]! - z) * k,
-        ]);
+        ];
       }
       game.update(DT);
-      people = Math.max(people, ctx.scene.children.length);
     }
     const { score } = game.result()!;
     game.dispose();
     expect(ctx.scene.children.length).toBe(0);
-    return { present: score.present!, stars: score.stars!, people };
+    expect(npcCurtain.current).toBeUndefined();
+    return { present: score.present!, stars: score.stars!, phases };
   }
   test('a runner arrives in time, a walker does not', () => {
     for (const seed of [1, 2, 3]) {
-      const run = play(seed, 4.6);
+      const run = play(seed, 5.2);
       expect(run.present).toBe(1);
-      expect(run.stars).toBeGreaterThanOrEqual(2);
-      expect(run.people).toBe(2);
-      expect(play(seed, 1.2).present).toBe(0);
+      expect(run.stars).toBeGreaterThanOrEqual(1);
+      for (const p of ['run', 'dive', 'in', 'said', 'end'])
+        expect(run.phases).toContain(p);
+      const slow = play(seed, 1.2);
+      expect(slow.present).toBe(0);
+      expect(slow.phases).toContain('lost');
     }
   });
   test('without the walking map there is no next class, and no error', () => {
     const ctx = roomContext('C-1-CS1', 4);
     const game = new AttendanceRush(ctx, 'arrows');
-    const phase = () => game.hud().classroom.state.split('|')[0];
     const { route } = walkMap;
     try {
-      game.act('go');
+      game.update(DT);
+      game.update(0.2);
       const { center, y } = game.room;
-      ctx.player.feet = () => [center[0], y, center[1]];
-      for (let i = 0; i < 30 * 5; i += 1) game.update(DT);
+      let feet: [number, number, number] = [center[0], y, center[1]];
+      ctx.player.feet = () => feet;
+      ctx.player.teleport = (to) => {
+        feet = [to[0], to[1], to[2]];
+      };
+      for (let i = 0; i < 30 * 20 && game.phase !== 'end'; i += 1)
+        game.update(DT);
       // The people of the campus are being made again.
       walkMap.route = undefined;
-      expect(phase()).toBe('end');
+      expect(game.phase).toBe('end');
       game.act('again');
       game.update(DT);
-      expect(phase()).toBe('end');
+      expect(game.phase).toBe('end');
       const other = roomContext('C-1-CS1', 5);
       expect(() => new AttendanceRush(other, 'arrows')).toThrow(/not ready/);
       expect(other.scene.children.length).toBe(0);
@@ -307,7 +368,7 @@ describe('attendance rush', () => {
       walkMap.route = route;
     }
     game.act('again');
-    expect(phase()).toBe('intro');
+    expect(game.phase).toBe('ready');
     game.dispose();
     expect(ctx.scene.children.length).toBe(0);
   });

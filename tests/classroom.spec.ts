@@ -64,6 +64,9 @@ const world = (page: Page) =>
     marks: document.documentElement.classList.contains('playing-class'),
   }));
 
+/** Games with a start card of the host: picture, keys, Start. */
+const CARDS = ['quiz', 'presentation', 'attendance'];
+
 async function play(page: Page, id: string, mode: string) {
   const before = await world(page);
   await page.keyboard.press('KeyP');
@@ -72,8 +75,17 @@ async function play(page: Page, id: string, mode: string) {
   await page.waitForTimeout(300);
   await phone.getByTestId(`play-${id}-${mode}`).click();
   await expect(phone).toBeHidden();
-  await expect.poll(async () => (await state(page))[0]).toBe('intro');
+  if (CARDS.includes(id)) await begin(page);
+  else await expect.poll(async () => (await state(page))[0]).toBe('intro');
   return before;
+}
+
+/** No clock runs behind the card; Start does it. */
+async function begin(page: Page) {
+  await expect(page.getByTestId('start-card')).toBeVisible();
+  await page.getByTestId('card-start').click();
+  await expect(page.getByTestId('start-card')).toBeHidden();
+  await expect.poll(async () => (await state(page))[0]).toMatch(/\w/);
 }
 
 async function expectClean(
@@ -128,19 +140,23 @@ test('sit down, choose a game with a number, Esc leaves every one cleanly', asyn
   ].entries()) {
     await page.keyboard.press(`Digit${i + 1}`);
     await expect(page.getByTestId('mg-id')).toContainText(id);
-    await expect(menu).toBeHidden();
-    if (id === 'quiz') {
-      await expect(page.getByTestId('start-card')).toBeVisible();
-      await page.waitForTimeout(700);
-      await page.keyboard.press('KeyE');
+    if (CARDS.includes(id)) {
+      await expect(menu).toBeHidden();
+      await begin(page);
       await page.waitForTimeout(1200);
       await page.keyboard.press('Escape');
       await page.getByTestId('esc-leave').click();
+      // The late one has stood up and is on the way.
+      if (id === 'attendance') {
+        await expectClean(page, id, 'exited', before);
+        break;
+      }
     } else {
       await expect.poll(async () => (await state(page))[0]).toBe('intro');
+      await expect(menu).toBeHidden();
       // Into the game, not only its first card.
       await page.waitForTimeout(700);
-      await page.keyboard.press(id === 'attendance' ? 'Digit1' : 'Space');
+      await page.keyboard.press('Space');
       await expect.poll(async () => (await state(page))[0]).not.toBe('intro');
       await page.waitForTimeout(1200);
       await page.keyboard.press('Escape');
@@ -149,7 +165,6 @@ test('sit down, choose a game with a number, Esc leaves every one cleanly', asyn
     await expect(menu).toBeVisible();
     await expectClean(page, id, 'exited', before);
   }
-  await page.keyboard.press('KeyE');
   await expect(menu).toBeHidden();
   expect(errors).toEqual([]);
 });
@@ -193,7 +208,7 @@ test('paper throw: fourteen sheets and a result', async ({ page }) => {
 });
 
 /** Games with a start card: phone, card, E. */
-async function begin(page: Page, id: string, mode: string) {
+async function open(page: Page, id: string, mode: string) {
   const before = await world(page);
   await page.keyboard.press('KeyP');
   const phone = page.getByRole('dialog', { name: 'Phone' });
@@ -218,7 +233,7 @@ test('class quiz: books, papers, a whisper, ten ticks, the red pen', async ({
   test.setTimeout(300_000);
   const errors = await setup(page);
   await goTo(page, `space:${ROOM}`);
-  const before = await begin(page, 'quiz', 'surprise');
+  const before = await open(page, 'quiz', 'surprise');
   let heard = false;
   const seen = new Set<string>();
   const end = Date.now() + 240_000;
@@ -257,7 +272,7 @@ test('CS lab: one computer burns, four programs run', async ({ page }) => {
   test.setTimeout(300_000);
   const errors = await setup(page);
   await goTo(page, 'space:A-G-CSLAB1');
-  const before = await begin(page, 'labdebug', 'lab');
+  const before = await open(page, 'labdebug', 'lab');
   const seen = new Set<string>();
   const end = Date.now() + 240_000;
   while (Date.now() < end) {
@@ -279,7 +294,7 @@ test('CS lab: one computer burns, four programs run', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('presentation day: slides, the hung projector and the question', async ({
+test('presentation day: the walk, five slides, the sleeper and the question', async ({
   page,
 }) => {
   test.setTimeout(300_000);
@@ -287,18 +302,32 @@ test('presentation day: slides, the hung projector and the question', async ({
   await goTo(page, `space:${ROOM}`);
   const before = await play(page, 'presentation', 'talk');
   const seen = new Set<string>();
-  await finish(page, async ([phase, , , mark, at]) => {
+  let held = '';
+  const hold = async (key: string) => {
+    if (held === key) return;
+    if (held) await page.keyboard.up(held);
+    if (key) await page.keyboard.down(key);
+    held = key;
+  };
+  await finish(page, async ([phase, , right]) => {
     seen.add(phase!);
-    if (phase === 'turn') await page.keyboard.press('KeyE');
-    else if (phase === 'hang' || phase === 'question')
-      await page.keyboard.press('Digit1');
-    else if (phase === 'talk' && Number(mark) > Number(at) - 0.1)
-      await page.keyboard.press('Space');
+    await hold(phase === 'walk' ? 'KeyW' : phase === 'front' ? 'Space' : '');
+    if (phase === 'sleeper') await page.keyboard.press('KeyC');
+    if (phase === 'choose' || phase === 'question')
+      await page.keyboard.press(`Digit${right}`);
   });
+  await hold('');
   expect([...seen]).toEqual(
-    expect.arrayContaining(['talk', 'turn', 'hang', 'question']),
+    expect.arrayContaining([
+      'walk',
+      'choose',
+      'sleeper',
+      'question',
+      'ovation',
+    ]),
   );
   await expectClean(page, 'presentation', 'finished', before);
+  await expect(page.getByTestId('mg-result')).toContainText('stood up');
   expect(errors).toEqual([]);
 });
 
@@ -313,16 +342,41 @@ test('attendance rush: names are read until the player is in the room', async ({
     timeout: 60_000,
   });
   const before = await play(page, 'attendance', 'arrows');
-  await finish(
-    page,
-    async ([phase, room, read]) => {
-      if (phase !== 'run' || Number(read) < 3) return;
-      await expect(page.locator('.class-hud__talk.is-top li')).toBeVisible();
-      await goTo(page, `space:${room}`);
-    },
-    'Digit1',
-  );
+  await finish(page, async ([phase, room, read]) => {
+    if (phase === 'in') await page.keyboard.press('Space');
+    if (phase !== 'run' || Number(read) < 3) return;
+    await expect(page.locator('.class-hud__talk.is-top li')).toBeVisible();
+    await goTo(page, `space:${room}`);
+  });
   await expectClean(page, 'attendance', 'finished', before);
   await expect(page.getByTestId('mg-result')).toContainText('Present');
+  expect(errors).toEqual([]);
+});
+
+test('attendance rush: W and Shift alone lead along the arrows', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const errors = await setup(page);
+  await expect(page.getByTestId('npc-status')).toHaveText('ready', {
+    timeout: 60_000,
+  });
+  await play(page, 'attendance', 'arrows');
+  await page.keyboard.down('KeyW');
+  await page.keyboard.down('ShiftLeft');
+  // Not one key more: over the water, against the door, and into the class.
+  await expect
+    .poll(async () => (await state(page))[0], { timeout: 180_000 })
+    .toMatch(/in|said|end/);
+  await page.keyboard.up('ShiftLeft');
+  await page.keyboard.up('KeyW');
+  await expect
+    .poll(async () => (await state(page))[0], { timeout: 60_000 })
+    .toBe('end');
+  await expect(page.locator('.class-card')).toContainText(/resent/);
+  await page.getByTestId('mg-act-leave').click();
+  await expect(page.getByTestId('mg-leaks')).toHaveText(
+    'bodies 0 colliders 0 objects 0',
+  );
   expect(errors).toEqual([]);
 });

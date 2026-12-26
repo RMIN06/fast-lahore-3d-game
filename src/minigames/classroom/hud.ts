@@ -44,6 +44,10 @@ export interface ClassroomHud {
         note?: string | undefined;
         /** Low and flat: the question also stands in the room. */
         slim?: boolean | undefined;
+        /** 0..1: this share of the words cannot be read for a moment. */
+        fog?: number | undefined;
+        /** Answers that have been tried already. */
+        struck?: readonly number[] | undefined;
       }
     | undefined;
   /** A short cheer or shout in the middle; `id` changes for a new one. */
@@ -57,6 +61,8 @@ export interface ClassroomHud {
   keys: { key: string; label: string }[];
   /** Small panels leave the lower middle free (a phone is there). */
   compact?: boolean | undefined;
+  /** A small ring in the middle: something is thrown there. */
+  aim?: boolean | undefined;
   /** Red edge: somebody is looking. */
   watched?: number | undefined;
   /** Exact state, for tests. */
