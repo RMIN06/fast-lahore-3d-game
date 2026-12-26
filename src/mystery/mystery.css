@@ -351,3 +351,12 @@
   border: 2px dashed #ff6b6b;
   background: #c81f2b40;
 }
+
+/* The words of what one has found lie where salams stand: those go above them,
+   and what friends say to each other is not written then. */
+:root:has(.mystery-caption:not(.is-top)) .greeting:not(.greeting--talk) {
+  bottom: calc(9% + 128px);
+}
+:root:has(.mystery-caption:not(.is-top)) .greeting--aside {
+  display: none;
+}

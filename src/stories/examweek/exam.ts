@@ -176,14 +176,14 @@ export class ExamScene implements Scene {
     this.you = w.you;
     this.you.root.visible = true;
     this.you.stand(SEATED);
-    root.localToWorld(this.tmp.set(0.12, 0, 0.03 - nearer(this.you)));
+    // So near that the arm reaches the first line without being stretched.
+    root.localToWorld(this.tmp.set(0.12, 0, -0.07 - nearer(this.you)));
     this.you.place(this.tmp.x, spot[1], this.tmp.z, room.yaw);
     this.hands = new PenHands(this.you, root, ballPen(this.kit), 0.0605, [
       0.13,
       DESK + 0.008,
       -0.46,
     ]);
-    this.hands.back = 0.112;
     this.you.play(this.hands.motion);
 
     const asked = questionsOf(day.facts, night.read, random);
@@ -941,6 +941,11 @@ export class ExamScene implements Scene {
     if (!tracer || !s || this.rest > 0) return undefined;
     this.toDesk(s[Math.min(s.length - 1, tracer.at + ahead)]!, this.tmp);
     return this.root.localToWorld(this.tmp);
+  }
+
+  /** After the bodies have moved. */
+  after() {
+    if (this.you.root.visible) this.hands.grip();
   }
 
   dispose() {

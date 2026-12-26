@@ -21,6 +21,8 @@ export interface Offer {
   title: string;
   text: string;
   when: (m: Moment) => boolean;
+  /** Asked once in a visit, unless it was taken: rain can last all day. */
+  once?: boolean;
 }
 
 /** The first one that fits is offered; each keeps quiet for ten minutes afterwards. */
@@ -31,6 +33,7 @@ export const OFFERS: readonly Offer[] = [
     title: 'It is raining!',
     text: 'Rain dash: get your assignment across the campus and keep it dry.',
     when: (m) => m.raining && !m.indoors,
+    once: true,
   },
   {
     id: 'fogfriend',
@@ -88,4 +91,5 @@ export const inviteOf = (offer: Offer, start: () => void): Invite => ({
   title: offer.title,
   text: offer.text,
   accept: start,
+  ...(offer.once ? { once: true } : {}),
 });
