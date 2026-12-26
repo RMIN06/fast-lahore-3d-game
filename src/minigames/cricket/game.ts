@@ -21,7 +21,7 @@ import type {
 import { playSound } from '../../systems/audio-events';
 import { readKept, writeKept } from '../../systems/keep';
 import { CommentaryVoice, stylesOf } from '../../world/commentary-voice';
-import { STYLES } from '../sports/commentary';
+import { STYLES, tonguesOf } from '../sports/commentary';
 import {
   savedStyle,
   savedVoice,
@@ -710,9 +710,7 @@ export class Cricket implements Session {
     this.fetchVoices();
   }
   private fetchVoices() {
-    const { choice } = this.talk;
-    for (const t of ['en', 'ur'] as const)
-      if (choice === 'both' || choice === t) void this.voice.load(t);
+    this.voice.want(tonguesOf(this.talk.choice));
   }
 
   /** Both teams walk in; then the toss or the first ball. */
@@ -2669,6 +2667,7 @@ export class Cricket implements Session {
   dispose() {
     this.sharpAgain();
     this.talk.silence();
+    this.voice.leave();
     this.entrance.dispose();
     this.screen.dispose();
     for (const m of this.marks) {
