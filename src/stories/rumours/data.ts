@@ -1,82 +1,92 @@
 import { z } from 'zod';
 import json from '../../../data/stories/rumours.json';
-import { personSchema, placeSchema } from '../kit/schema';
+import { personSchema } from '../kit/schema';
 
-const text = z.string().min(1);
-/** Four ways to tell one detail: as said, and as noted. */
-const detail = z
-  .array(z.strictObject({ say: text, short: text.max(18) }))
-  .length(4)
-  .refine(
-    (v) =>
-      new Set(v.map((x) => x.say)).size === 4 &&
-      new Set(v.map((x) => x.short)).size === 4,
-    'Details must differ',
-  );
+// Six rumours of one shape: what really happened, three tellings with exactly
+// one new thing each, and the one who began it. The scenes are in `sets/`.
 
-export const rumoursSchema = z.strictObject({
-  version: z.literal(1),
-  people: z
-    .array(
-      z.strictObject({
-        ...personSchema.shape,
-        place: placeSchema,
-        openers: z.array(text).min(2),
-      }),
-    )
-    .length(8),
-  scene: z.strictObject({
-    day: z.number().int().min(0).max(6),
-    time: z.string().regex(/^\d\d:\d\d$/),
-  }),
-  texts: z.strictObject({
-    intro: text,
-    rule: text,
-    goal: text,
-    source: z.array(text).min(1),
-    told: z.array(text).min(1),
-    toldNobody: z.array(text).min(1),
-    next: text,
-    known: text,
-    accuse: text,
-    back: text,
-    confront: text,
-    same: text,
-    innocent: text,
-    caught: text,
-    missed: text,
-  }),
-  endings: z
-    .array(
-      z.strictObject({
-        id: z.enum(['sharp', 'good', 'missed']),
-        title: text,
-        text,
-        summary: text,
-      }),
-    )
-    .length(3),
-  rumours: z
-    .array(
-      z.strictObject({
-        id: text,
-        title: text,
-        who: detail,
-        what: detail,
-        where: detail,
-        when: detail,
-        /** What people add to it. */
-        after: z.array(text).length(4),
-        truth: text,
-        moral: text,
-      }),
-    )
-    .min(10)
-    .refine(
-      (r) => new Set(r.map((x) => x.id)).size === r.length,
-      'Every rumour once',
-    ),
+const thing = z.strictObject({
+  id: z.string().min(1),
+  label: z.string().min(1),
 });
-export type RumoursData = z.infer<typeof rumoursSchema>;
-export type Rumour = RumoursData['rumours'][number];
-export const rumoursData = (): RumoursData => rumoursSchema.parse(json);
+const telling = z.strictObject({
+  /** Who tells it (cast). */
+  who: z.string(),
+  /** Said when the player has caught the whisper. */
+  hello: z.string().min(1),
+  /** Said while it is acted out. */
+  lines: z.array(z.string().min(1)).min(1).max(3),
+  /** The one thing that is new. */
+  add: z.string(),
+  /** What it turns out to be, when it is found. */
+  why: z.string().min(1),
+});
+export const rumourSchema = z
+  .strictObject({
+    id: z.enum(['samosa', 'cat', 'bicycle', 'cooler', 'robot', 'pigeon']),
+    title: z.string().min(1),
+    truth: z.strictObject({
+      when: z.string().min(1),
+      lines: z.array(z.string().min(1)).min(1).max(3),
+      /** What the witness whispers to the first ear. */
+      whisper: z.string().min(1),
+    }),
+    /** Whispers it into the first ear. */
+    witness: z.string(),
+    /** To whom it happens in the scenes. */
+    main: z.string(),
+    things: z.array(thing).min(6),
+    tellings: z.tuple([telling, telling, telling]),
+    /** The rumour gets worse: one line for every wrong click. */
+    worse: z.array(z.string().min(1)).min(3),
+    /** Words that fly with the whisper. */
+    words: z.array(z.string().min(1)).min(6),
+    starter: z.string(),
+    confession: z.array(z.string().min(1)).min(2).max(3),
+    ending: z.string().min(1),
+  })
+  .superRefine((r, ctx) => {
+    const known = new Set(r.things.map((t) => t.id));
+    for (const t of r.tellings)
+      if (!known.has(t.add))
+        ctx.addIssue(`${r.id}: "${t.add}" is not one of the things`);
+    if (new Set(r.tellings.map((t) => t.add)).size !== 3)
+      ctx.addIssue(`${r.id}: every telling adds something else`);
+    if (r.tellings.some((t) => t.who === r.starter || t.who === r.main))
+      ctx.addIssue(`${r.id}: who began it, or was in it, does not tell it`);
+    if (r.witness === r.main) ctx.addIssue(`${r.id}: the witness looks on`);
+  });
+export type Rumour = z.infer<typeof rumourSchema>;
+export type RumourId = Rumour['id'];
+
+const dataSchema = z
+  .strictObject({
+    version: z.literal(2),
+    /** Outdoor areas with an open place: where it is told, in this order. */
+    places: z
+      .array(
+        z.strictObject({
+          area: z.string(),
+          /** Share of the area's box where the search for open ground begins. */
+          at: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]),
+        }),
+      )
+      .length(4),
+    cast: z
+      .array(personSchema.extend({ shirt: z.string().regex(/^#[0-9a-f]{6}$/) }))
+      .length(9),
+    rumours: z.array(rumourSchema).length(6),
+  })
+  .superRefine((d, ctx) => {
+    const names = new Set(d.cast.map((c) => c.id));
+    for (const r of d.rumours)
+      for (const who of [
+        r.witness,
+        r.main,
+        r.starter,
+        ...r.tellings.map((t) => t.who),
+      ])
+        if (!names.has(who)) ctx.addIssue(`${r.id}: nobody is called ${who}`);
+  });
+export type RumourData = z.infer<typeof dataSchema>;
+export const rumourData: RumourData = dataSchema.parse(json);

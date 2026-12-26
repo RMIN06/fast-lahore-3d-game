@@ -1,62 +1,55 @@
 import { z } from 'zod';
 import json from '../../../data/stories/farewell.json';
-import { AFTER_MAGHRIB } from '../../systems/prayer-times';
-import { personSchema, placeSchema } from '../kit/schema';
 
 const text = z.string().min(1);
-/** [who, text] */
-const line = z.tuple([text, text]);
-const ask = z.strictObject({
-  who: text,
-  text,
-  options: z
+const lines = z.array(text).min(2);
+const place = z.strictObject({
+  area: text,
+  /** Share of the area's box where the search for open ground begins. */
+  at: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]),
+});
+const friends = z.array(z.strictObject({ id: text, name: text })).length(5);
+
+export const farewellSchema = z.strictObject({
+  version: z.literal(2),
+  /** The lawn of the day, and where the bus stands. */
+  place,
+  road: place,
+  /** A man plays among men, a woman among women. */
+  men: friends,
+  women: friends,
+  colours: z.array(z.string().regex(/^#[0-9a-f]{6}$/)).length(6),
+  begin: lines,
+  hit: lines,
+  gotYou: lines,
+  together: text,
+  eggs: lines,
+  egged: lines,
+  eggedYou: lines,
+  /** For men, for women. */
+  cake: z.tuple([text, text]),
+  cakeSpeech: lines,
+  seen: lines,
+  caked: text,
+  revenge: text,
+  sign: text,
+  signed: z.array(text).length(5),
+  awards: z
     .array(
       z.strictObject({
-        text,
-        reply: line,
-        /** What of it is told at the end. */
-        keep: text,
+        prize: text,
+        for: text,
+        does: z.enum(['sleep', 'phone', 'eat']),
       }),
     )
     .length(3),
-});
-
-export const farewellSchema = z.strictObject({
-  version: z.literal(1),
-  day: z.number().int().min(0).max(6),
-  friends: z.array(personSchema).length(3),
-  guard: personSchema,
-  intro: z.strictObject({ title: text, text }),
-  begin: z.array(line).min(1),
-  stops: z
-    .array(
-      z.strictObject({
-        id: text,
-        goal: text,
-        place: placeSchema,
-        /** Minutes before sunset. */
-        before: z.number().min(0),
-        lines: z.array(line).min(1),
-        ask,
-      }),
-    )
-    .length(5),
-  picture: z.strictObject({ count: text, caption: text, look: line, text }),
-  /** Between the picture and the way to the gate everybody prays. */
-  maghrib: z.strictObject({ title: text, text }),
-  end: z.strictObject({
-    goal: text,
-    place: placeSchema,
-    /** Minutes after sunset: time for Maghrib in between. */
-    after: z.number().min(AFTER_MAGHRIB),
-    guard: z.array(line).min(1),
-    ask,
-  }),
-  endings: z.strictObject({
-    cards: z.array(z.strictObject({ title: text, text })).length(3),
-    summary: text,
-  }),
+  awarded: z.array(text).length(3),
+  wrongAward: lines,
+  photo: text,
+  photoGood: text,
+  photoLate: text,
+  bus: z.array(text).length(3),
+  last: lines,
 });
 export type FarewellData = z.infer<typeof farewellSchema>;
-export type Line = z.infer<typeof line>;
-export const farewellData = (): FarewellData => farewellSchema.parse(json);
+export const farewellData: FarewellData = farewellSchema.parse(json);

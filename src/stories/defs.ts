@@ -84,6 +84,9 @@ class Arriving implements Session {
   escape() {
     return this.inner?.escape?.() ?? false;
   }
+  get pace() {
+    return this.inner?.pace;
+  }
   dispose() {
     this.gone = true;
     this.inner?.dispose();
@@ -147,9 +150,19 @@ export const rumours = story(
   'Campus rumours',
   [
     { id: 'today', label: 'The rumour of today' },
-    { id: 'old', label: 'An older one' },
+    { id: 'old', label: 'Another one' },
   ],
   () => import('./rumours/story'),
+  {
+    goal: 'Run after the whisper, and in every telling click the one thing that was added. You win when you catch the one who began it.',
+    keys: [
+      ['W A S D', 'Walk'],
+      ['Shift', 'Run'],
+      ['Mouse', 'Look round'],
+      ['Click or E', 'Grab the whisper, or say: that one!'],
+      ['F (hold)', 'See the photo of the telling before'],
+    ],
+  },
 );
 
 export const radio = story(
@@ -172,8 +185,18 @@ export const radio = story(
 export const farewell = story(
   'farewell',
   'Farewell day',
-  [{ id: 'walk', label: 'The last walk' }],
+  [{ id: 'walk', label: 'The last day' }],
   () => import('./farewell/story'),
+  {
+    goal: 'Colour, eggs and cake with your friends, a shirt to write on, one photo, and the last bus. Hit them before they hit you.',
+    keys: [
+      ['Hold click', 'Throw: longer is farther'],
+      ['Mouse', 'Aim, write, wipe, wave'],
+      ['W A S D', 'Run and dodge'],
+      ['F', 'Duck'],
+      ['Space', 'Jump in the photo'],
+    ],
+  },
 );
 
 const SOCIETY_CARDS: Record<string, GameCard> = {

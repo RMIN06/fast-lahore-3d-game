@@ -1,1191 +1,484 @@
 {
-  "version": 1,
-  "people": [
-    {
-      "id": "sana",
-      "name": "Sana",
-      "body": "female",
-      "about": "always in a hurry",
-      "place": {
-        "label": "the fountain-side lawn",
-        "area": "lawns-central",
-        "kind": "bench",
-        "pick": 0.1
-      },
-      "openers": [
-        "Okay, quickly, I have class.",
-        "Walk with me. No? Fine, listen."
-      ]
-    },
-    {
-      "id": "omer",
-      "name": "Omer",
-      "body": "male",
-      "about": "plays futsal, badly and with joy",
-      "place": {
-        "label": "the sports side",
-        "area": "basketball"
-      },
-      "openers": [
-        "You will not believe this.",
-        "So. Sit down first. No, stand. Okay."
-      ]
-    },
-    {
-      "id": "iqra",
-      "name": "Iqra",
-      "body": "female",
-      "about": "knows every shelf",
-      "place": {
-        "label": "the library",
-        "space": "E-G-LIBRARY",
-        "kind": "seat",
-        "pick": 0.35
-      },
-      "openers": [
-        "Psst. Quietly. This is a library.",
-        "I do not gossip. I only repeat, very exactly."
-      ]
-    },
-    {
-      "id": "taha",
-      "name": "Taha",
-      "body": "male",
-      "about": "is always eating",
-      "place": {
-        "label": "the F Block cafe",
-        "space": "F-G-CAFE",
-        "kind": "seat",
-        "pick": 0.35
-      },
-      "openers": ["Mmf. Wait. Now.", "I tell you, but you hold my plate."]
-    },
-    {
-      "id": "noor",
-      "name": "Noor",
-      "body": "female",
-      "about": "draws in every notebook",
-      "place": {
-        "label": "the south lawn",
-        "area": "lawns-south",
-        "kind": "bench",
-        "pick": 0.6
-      },
-      "openers": [
-        "I have drawn it. Look. That is the scene.",
-        "I was only sitting here, and it came to me."
-      ]
-    },
-    {
-      "id": "faizan",
-      "name": "Faizan",
-      "body": "male",
-      "about": "member of eight societies",
-      "place": {
-        "label": "the student centre",
-        "space": "A-G-STUDENTCENTRE",
-        "kind": "bench",
-        "pick": 0.3
-      },
-      "openers": [
-        "This is confidential. I told only the whole committee.",
-        "As a man of eight societies, I must inform you."
-      ]
-    },
-    {
-      "id": "mina",
-      "name": "Mina",
-      "body": "female",
-      "about": "asks one more question, always",
-      "place": {
-        "label": "Block D",
-        "space": "D-G-BENCHES",
-        "kind": "bench",
-        "pick": 0.6
-      },
-      "openers": [
-        "First: who sent you? Second: never mind.",
-        "I have questions about this story, but here it is."
-      ]
-    },
-    {
-      "id": "rafay",
-      "name": "Rafay",
-      "body": "male",
-      "about": "calls everybody \"boss\"",
-      "place": {
-        "label": "the open cafe",
-        "area": "new-cafe",
-        "kind": "seat",
-        "pick": 0.2
-      },
-      "openers": [
-        "Boss. Boss! Listen.",
-        "Boss, ask anybody you like. This one is true."
-      ]
-    }
+  "version": 2,
+  "places": [
+    { "area": "lawns-south", "at": [0.5, 0.5] },
+    { "area": "gym-yard", "at": [0.5, 0.5] },
+    { "area": "cricket-ground", "at": [0.25, 0.5] },
+    { "area": "cricket-ground", "at": [0.75, 0.5] }
   ],
-  "scene": {
-    "day": 2,
-    "time": "11:20"
-  },
-  "texts": {
-    "intro": "Something is going round. Everybody tells it, everybody swears to it, and no two people tell it the same.",
-    "rule": "I love this. You know how it works, yes? Everybody who passes it on changes exactly ONE thing. Never two. It is like a law of nature.",
-    "goal": "So go and ask. Write down what each one says and who told them. Whoever began it will name somebody too, but their story will not fit that person's story.",
-    "source": [
-      "{name} told me.",
-      "I have it from {name}. Directly.",
-      "Who? {name}, of course.",
-      "{name} said it, with that face, you know the face."
-    ],
-    "told": [
-      "And I told it to {names}.",
-      "I only told {names}. Only.",
-      "Now {names} knows too. Oops."
-    ],
-    "toldNobody": [
-      "I have told nobody. Yet. The day is young.",
-      "I wanted to tell somebody, but then you came."
-    ],
-    "next": "Whom do you ask next?",
-    "known": "I know who began it",
-    "accuse": "Who began it?",
-    "back": "Not yet",
-    "confront": "\"You say {source} told you,\" you begin. \"But {count} things in your story are different from {source}'s. Nobody changes {count}.\"",
-    "same": "\"You say {source} told you,\" you begin. \"But look at the two stories.\"",
-    "innocent": "Me? No, no. Put my story next to {source}'s. One thing is different, and that one I… improved. The one who began it cannot have that.",
-    "caught": "…You wrote it all DOWN?",
-    "missed": "The day ends, and the rumour goes home with everybody. At the gate {name} catches up with you, laughing: \"You asked everybody, and you believed ME?\""
-  },
-  "endings": [
-    {
-      "id": "sharp",
-      "title": "Case closed",
-      "text": "First try. They look at your notebook as if it were a weapon.",
-      "summary": "Traced it at the first try"
-    },
-    {
-      "id": "good",
-      "title": "Found, after all",
-      "text": "Second try, and there it is. {wrong} has already forgiven you, for the price of one tea.",
-      "summary": "Traced it at the second try"
-    },
-    {
-      "id": "missed",
-      "title": "It got away",
-      "text": "No harm done. Tomorrow there will be another one. There is always another one.",
-      "summary": "The rumour got away this time"
-    }
+  "cast": [
+    { "id": "bilal", "name": "Bilal", "body": "male", "shirt": "#5b8fb0" },
+    { "id": "hamza", "name": "Hamza", "body": "male", "shirt": "#b5673e" },
+    { "id": "usman", "name": "Usman", "body": "male", "shirt": "#6d7f4e" },
+    { "id": "danish", "name": "Danish", "body": "male", "shirt": "#8b4a5e" },
+    { "id": "saad", "name": "Saad", "body": "male", "shirt": "#d2b98a" },
+    { "id": "ayesha", "name": "Ayesha", "body": "female", "shirt": "#3f8f86" },
+    { "id": "hira", "name": "Hira", "body": "female", "shirt": "#a9637f" },
+    { "id": "zara", "name": "Zara", "body": "female", "shirt": "#d08b3c" },
+    { "id": "mahnoor", "name": "Mahnoor", "body": "female", "shirt": "#6a6aa8" }
   ],
   "rumours": [
     {
-      "id": "goat",
-      "title": "The goat in section B",
-      "who": [
-        {
-          "say": "a goat",
-          "short": "a goat"
-        },
-        {
-          "say": "two goats",
-          "short": "two goats"
-        },
-        {
-          "say": "a small horse",
-          "short": "a small horse"
-        },
-        {
-          "say": "a very calm sheep",
-          "short": "a calm sheep"
-        }
-      ],
-      "what": [
-        {
-          "say": "was given a student card",
-          "short": "student card"
-        },
-        {
-          "say": "was made class representative",
-          "short": "class rep"
-        },
-        {
-          "say": "got full attendance",
-          "short": "full attendance"
-        },
-        {
-          "say": "passed the entry test",
-          "short": "entry test"
-        }
-      ],
-      "where": [
-        {
-          "say": "in the library",
-          "short": "library"
-        },
-        {
-          "say": "in the computer lab",
-          "short": "computer lab"
-        },
-        {
-          "say": "at the photocopy shop",
-          "short": "photocopy shop"
-        },
-        {
-          "say": "in the car park",
-          "short": "car park"
-        }
-      ],
-      "when": [
-        {
-          "say": "on Monday",
-          "short": "Monday"
-        },
-        {
-          "say": "last night",
-          "short": "last night"
-        },
-        {
-          "say": "before the first class",
-          "short": "before class"
-        },
-        {
-          "say": "during the power cut",
-          "short": "power cut"
-        }
-      ],
-      "after": [
-        "Honestly, better attendance than mine.",
-        "And nobody asked if it had paid the fees.",
-        "I only want to know what it wrote under \"hobbies\".",
-        "My cousin says it has a higher GPA than him. I believe my cousin."
-      ],
-      "truth": "All right, all right! A goat looked in through the gate for one minute, and the guard said: \"Card, please.\" That was the whole thing! I told it with a bit more… goat.",
-      "moral": "The guard has been asked for the goat's roll number eleven times today. He now gives one."
-    },
-    {
-      "id": "wifi",
-      "title": "The secret Wi-Fi",
-      "who": [
-        {
-          "say": "the old gardener",
-          "short": "the gardener"
-        },
-        {
-          "say": "a first-year",
-          "short": "a first-year"
-        },
-        {
-          "say": "the photocopy man",
-          "short": "photocopy man"
-        },
-        {
-          "say": "somebody's grandmother",
-          "short": "a grandmother"
-        }
-      ],
-      "what": [
-        {
-          "say": "found a Wi-Fi that never stops",
-          "short": "endless Wi-Fi"
-        },
-        {
-          "say": "found the password on a leaf",
-          "short": "password on a leaf"
-        },
-        {
-          "say": "downloaded the whole internet",
-          "short": "whole internet"
-        },
-        {
-          "say": "gets a signal with a steel spoon",
-          "short": "steel spoon"
-        }
-      ],
-      "where": [
-        {
-          "say": "behind the big tree",
-          "short": "big tree"
-        },
-        {
-          "say": "on the cricket ground",
-          "short": "cricket ground"
-        },
-        {
-          "say": "under the stairs",
-          "short": "under the stairs"
-        },
-        {
-          "say": "on the roof",
-          "short": "the roof"
-        }
-      ],
-      "when": [
-        {
-          "say": "at sunrise",
-          "short": "sunrise"
-        },
-        {
-          "say": "every Thursday",
-          "short": "Thursdays"
-        },
-        {
-          "say": "when it rains",
-          "short": "when it rains"
-        },
-        {
-          "say": "exactly at noon",
-          "short": "noon"
-        }
-      ],
-      "after": [
-        "I went there. I stood on one leg. One bar. ONE BAR!",
-        "I have borrowed a spoon, just in case.",
-        "If it is true, I will never go home again.",
-        "Do not tell the final-years. They will move in."
-      ],
-      "truth": "Fine, it was me. My phone connected by itself, and I was so happy that I told people. It was my own hotspot. I had connected to myself.",
-      "moral": "Four people still stand there every day. They say the air is good."
-    },
-    {
-      "id": "teacher",
-      "title": "The teacher with a secret",
-      "who": [
-        {
-          "say": "a very serious professor",
-          "short": "serious professor"
-        },
-        {
-          "say": "the head of the exam hall",
-          "short": "exam head"
-        },
-        {
-          "say": "a quiet lab assistant",
-          "short": "lab assistant"
-        },
-        {
-          "say": "the librarian",
-          "short": "librarian"
-        }
-      ],
-      "what": [
-        {
-          "say": "recites poems to empty chairs",
-          "short": "poems to chairs"
-        },
-        {
-          "say": "bats sixes with a ruler",
-          "short": "sixes with ruler"
-        },
-        {
-          "say": "gives a speech to a broom",
-          "short": "speech to broom"
-        },
-        {
-          "say": "does bird voices",
-          "short": "bird voices"
-        }
-      ],
-      "where": [
-        {
-          "say": "in the empty auditorium",
-          "short": "auditorium"
-        },
-        {
-          "say": "in the lift",
-          "short": "lift"
-        },
-        {
-          "say": "in the last classroom",
-          "short": "last classroom"
-        },
-        {
-          "say": "in the parking basement",
-          "short": "basement"
-        }
-      ],
-      "when": [
-        {
-          "say": "after five",
-          "short": "after five"
-        },
-        {
-          "say": "every lunch break",
-          "short": "lunch break"
-        },
-        {
-          "say": "early on Fridays",
-          "short": "early Fridays"
-        },
-        {
-          "say": "before each exam",
-          "short": "before exams"
-        }
-      ],
-      "after": [
-        "And it is GOOD. That is the frightening part.",
-        "I will never be able to look serious in that class again.",
-        "I went there to laugh. I stayed until the end. It is that good.",
-        "Somebody should book them for the annual dinner."
-      ],
-      "truth": "It was me who began it, sorry! I heard a great voice behind a door and ran to tell everybody. Then I went back and opened the door. It was a radio. The cleaner's radio, with the cricket on. He offered me tea.",
-      "moral": "The professor heard it too, and gave the next lecture like a cricket commentary. So now it is true."
-    },
-    {
       "id": "samosa",
-      "title": "The golden samosa",
-      "who": [
+      "title": "The samosa",
+      "witness": "hamza",
+      "main": "bilal",
+      "truth": {
+        "when": "What really happened, 9:12 this morning",
+        "lines": ["Bilal buys one samosa.", "Bilal has no samosa."],
+        "whisper": "Bilal dropped a samosa. A big one."
+      },
+      "things": [
+        { "id": "samosa", "label": "The samosa" },
+        { "id": "chutney", "label": "A lake of green chutney" },
+        { "id": "plate", "label": "A number plate: TASTY 1" },
+        { "id": "paper", "label": "A paper plate" },
+        { "id": "bench", "label": "A bench" },
+        { "id": "bin", "label": "A dustbin" },
+        { "id": "bag", "label": "A school bag" },
+        { "id": "umbrella", "label": "A sunshade" }
+      ],
+      "tellings": [
         {
-          "say": "the canteen uncle",
-          "short": "canteen uncle"
+          "who": "ayesha",
+          "hello": "Suno, suno! The samosa was not big. It was HUGE.",
+          "lines": [
+            "It fell from Bilal's hand and the ground shook.",
+            "As big as a car! With four doors, nearly."
+          ],
+          "add": "samosa",
+          "why": "It was as big as a samosa. Six bites."
         },
         {
-          "say": "a student from Civil",
-          "short": "Civil student"
+          "who": "usman",
+          "hello": "You only heard half of it, yaar. Come here.",
+          "lines": [
+            "The car-samosa rolls, everybody jumps...",
+            "...and you know what it rolls through?"
+          ],
+          "add": "chutney",
+          "why": "There was no lake. Bilal did not even get chutney."
         },
         {
-          "say": "the new cook",
-          "short": "new cook"
-        },
-        {
-          "say": "a boy with a red bag",
-          "short": "boy, red bag"
+          "who": "mahnoor",
+          "hello": "I have it from somebody who has it from somebody.",
+          "lines": [
+            "Same samosa. Same lake. Same Bilal.",
+            "But they say it was registered. Look from behind!"
+          ],
+          "add": "plate",
+          "why": "Nobody registers a samosa. Not even in Lahore."
         }
       ],
-      "what": [
-        {
-          "say": "hid a coin in one samosa",
-          "short": "coin in samosa"
-        },
-        {
-          "say": "made a samosa as big as a cushion",
-          "short": "giant samosa"
-        },
-        {
-          "say": "gives free samosas for a joke",
-          "short": "joke = samosa"
-        },
-        {
-          "say": "sold a samosa with nothing inside",
-          "short": "empty samosa"
-        }
+      "worse": [
+        "Now they say it had a driver.",
+        "Now they say it was parked in two places.",
+        "Now they say it runs on ketchup.",
+        "Now they say it failed the smog test."
       ],
-      "where": [
-        {
-          "say": "at the open cafe",
-          "short": "open cafe"
-        },
-        {
-          "say": "at the F Block cafe",
-          "short": "F Block cafe"
-        },
-        {
-          "say": "outside the exam room",
-          "short": "exam room"
-        },
-        {
-          "say": "next to the basketball court",
-          "short": "basketball"
-        }
+      "words": [
+        "samosa!",
+        "kitna bara?",
+        "like a car!",
+        "sach?",
+        "chutney!",
+        "I saw it!",
+        "arrey!",
+        "four doors!"
       ],
-      "when": [
-        {
-          "say": "yesterday",
-          "short": "yesterday"
-        },
-        {
-          "say": "this morning",
-          "short": "this morning"
-        },
-        {
-          "say": "on the first of the month",
-          "short": "first of month"
-        },
-        {
-          "say": "just before closing",
-          "short": "closing time"
-        }
+      "starter": "saad",
+      "confession": [
+        "Okay, okay! It was me!",
+        "I said it was big. I was hungry! Everything looks big when you are hungry."
       ],
-      "after": [
-        "I have eaten six today. For research.",
-        "I bit into mine like it was made of glass.",
-        "My joke got me half a samosa. Half! It was a good joke!",
-        "Ali has stopped chewing. He only swallows now. For safety."
-      ],
-      "truth": "Guilty. I found a button in my samosa, my OWN shirt button, and I shouted \"I won!\" before I looked down at my shirt.",
-      "moral": "The canteen uncle has sold more samosas today than in the whole week. He sends his thanks."
+      "ending": "Bilal got a new samosa from Saad. A normal one."
     },
     {
       "id": "cat",
-      "title": "The cat with an office",
-      "who": [
+      "title": "The cat in the office",
+      "witness": "zara",
+      "main": "saad",
+      "truth": {
+        "when": "What really happened, 10:05 this morning",
+        "lines": [
+          "An office chair stands outside to dry.",
+          "The campus cat likes it."
+        ],
+        "whisper": "The cat has got an office chair now."
+      },
+      "things": [
+        { "id": "cat", "label": "The cat" },
+        { "id": "desk", "label": "A desk with a name plate" },
+        { "id": "fish", "label": "A fish in the letter tray" },
+        { "id": "chair", "label": "An office chair" },
+        { "id": "bench", "label": "A bench" },
+        { "id": "bin", "label": "A dustbin" },
+        { "id": "bag", "label": "A school bag" },
+        { "id": "cone", "label": "A traffic cone" }
+      ],
+      "tellings": [
         {
-          "say": "the grey cat",
-          "short": "grey cat"
+          "who": "bilal",
+          "hello": "Have you heard who runs the exams now? She has whiskers.",
+          "lines": [
+            "She came in, sat down, and she did not stop growing.",
+            "Glasses, tie, everything. Nobody said a word."
+          ],
+          "add": "cat",
+          "why": "She weighs four kilos. With the glasses."
         },
         {
-          "say": "three kittens",
-          "short": "three kittens"
+          "who": "hira",
+          "hello": "Of course it is true. My cousin's friend stood in the queue!",
+          "lines": [
+            "Everybody stood in line, very quiet.",
+            "And she looked at them over... well, look for yourself."
+          ],
+          "add": "desk",
+          "why": "A cat needs no desk. A cat needs a sunny chair."
         },
         {
-          "say": "a cat in a sweater",
-          "short": "cat in sweater"
-        },
-        {
-          "say": "a cat nobody has seen before",
-          "short": "unknown cat"
+          "who": "danish",
+          "hello": "Psst. I know how you get your marks up.",
+          "lines": [
+            "She reads every form. She says nothing.",
+            "But something small on the desk helps. They say."
+          ],
+          "add": "fish",
+          "why": "Fish does not help. Studying does. Sadly."
         }
       ],
-      "what": [
-        {
-          "say": "has its own office",
-          "short": "own office"
-        },
-        {
-          "say": "signs the leave forms",
-          "short": "signs forms"
-        },
-        {
-          "say": "sleeps on the answer papers",
-          "short": "on the papers"
-        },
-        {
-          "say": "decides who gets a seat",
-          "short": "gives out seats"
-        }
+      "worse": [
+        "Now they say she wants the fee slip in mice.",
+        "Now they say she sleeps on the answer sheets.",
+        "Now they say she gave herself an A.",
+        "Now they say she has a cousin in the library."
       ],
-      "where": [
-        {
-          "say": "on the ground floor of Block A",
-          "short": "Block A"
-        },
-        {
-          "say": "behind the library counter",
-          "short": "library counter"
-        },
-        {
-          "say": "in the teachers' room",
-          "short": "teachers' room"
-        },
-        {
-          "say": "in a drawer of the lab",
-          "short": "lab drawer"
-        }
+      "words": [
+        "billi!",
+        "with glasses?",
+        "exam office!",
+        "pakka?",
+        "meow",
+        "she signed it!",
+        "haan haan!",
+        "new timetable!"
       ],
-      "when": [
-        {
-          "say": "since last week",
-          "short": "last week"
-        },
-        {
-          "say": "only on Tuesdays",
-          "short": "Tuesdays"
-        },
-        {
-          "say": "until four o'clock",
-          "short": "until four"
-        },
-        {
-          "say": "during the mid-terms",
-          "short": "mid-terms"
-        }
+      "starter": "mahnoor",
+      "confession": [
+        "Fine! I only said she looks strict!",
+        "She DOES look strict! Look at her face!"
       ],
-      "after": [
-        "My leave was refused. With a paw print. I am not even angry.",
-        "I brought fish. It is not a bribe. It is a gift with timing.",
-        "It looked at my marks and looked away. I felt that.",
-        "At least it answers. The office never picks up the phone."
-      ],
-      "truth": "Me. I taped a paper to a cardboard box: \"OFFICE. PLEASE KNOCK.\" For the cat! For one picture! And then somebody knocked.",
-      "moral": "The box is still there. There is a queue."
+      "ending": "The chair is dry. The cat has not moved."
     },
     {
-      "id": "exam",
-      "title": "The exam with one question",
-      "who": [
+      "id": "bicycle",
+      "title": "The flying bicycle",
+      "witness": "usman",
+      "main": "danish",
+      "truth": {
+        "when": "What really happened, 11:20 this morning",
+        "lines": [
+          "Danish ties a birthday balloon to his bicycle.",
+          "The balloon is very proud."
+        ],
+        "whisper": "Danish's bicycle nearly took off."
+      },
+      "things": [
+        { "id": "balloons", "label": "The balloons" },
+        { "id": "banner", "label": "A banner: CYCLE AIR" },
+        { "id": "suitcase", "label": "A suitcase with a flight tag" },
+        { "id": "bicycle", "label": "A bicycle" },
+        { "id": "bench", "label": "A bench" },
+        { "id": "bin", "label": "A dustbin" },
+        { "id": "bag", "label": "A school bag" },
+        { "id": "ball", "label": "A football" }
+      ],
+      "tellings": [
         {
-          "say": "a teacher from another city",
-          "short": "guest teacher"
+          "who": "zara",
+          "hello": "Look up when you go out. No, really, look UP.",
+          "lines": [
+            "He rings the bell once, and his wheels leave the ground.",
+            "Danish is late for class. By air."
+          ],
+          "add": "balloons",
+          "why": "It was one balloon. It lifted nobody."
         },
         {
-          "say": "a retired professor",
-          "short": "retired professor"
+          "who": "saad",
+          "hello": "It is a company now. I nearly bought a ticket.",
+          "lines": [
+            "Up he goes, over the cricket ground.",
+            "And behind him, in big letters, for everybody to read..."
+          ],
+          "add": "banner",
+          "why": "There is no Cycle Air. There is a flat tyre."
         },
         {
-          "say": "somebody from the head office",
-          "short": "head office"
-        },
-        {
-          "say": "the youngest lecturer",
-          "short": "young lecturer"
+          "who": "ayesha",
+          "hello": "Flight one to Murree. Window seat only.",
+          "lines": [
+            "The same bicycle. The same balloons.",
+            "But he was going for longer than one lecture. He had packed!"
+          ],
+          "add": "suitcase",
+          "why": "He never packs. He forgets even his pen."
         }
       ],
-      "what": [
-        {
-          "say": "set a paper with one question",
-          "short": "one question"
-        },
-        {
-          "say": "gives marks for handwriting only",
-          "short": "handwriting"
-        },
-        {
-          "say": "lets you bring one friend",
-          "short": "bring a friend"
-        },
-        {
-          "say": "accepts answers as drawings",
-          "short": "drawings"
-        }
+      "worse": [
+        "Now they say lunch is served on board.",
+        "Now they say the pigeons asked for his licence.",
+        "Now they say it has business class.",
+        "Now they say he landed in Multan by mistake."
       ],
-      "where": [
-        {
-          "say": "in the big hall",
-          "short": "big hall"
-        },
-        {
-          "say": "in the seminar room",
-          "short": "seminar room"
-        },
-        {
-          "say": "on the lawn",
-          "short": "the lawn"
-        },
-        {
-          "say": "on the bus",
-          "short": "the bus"
-        }
+      "words": [
+        "he flies!",
+        "ur gaya!",
+        "Murree!",
+        "ting ting!",
+        "no brakes!",
+        "sach mein?",
+        "I waved!",
+        "window seat!"
       ],
-      "when": [
-        {
-          "say": "next Wednesday",
-          "short": "Wednesday"
-        },
-        {
-          "say": "in the last week",
-          "short": "last week of term"
-        },
-        {
-          "say": "at seven in the morning",
-          "short": "seven a.m."
-        },
-        {
-          "say": "without telling anybody",
-          "short": "unannounced"
-        }
+      "starter": "hamza",
+      "confession": [
+        "It was a joke, yaar! A small one!",
+        "I said the bicycle feels light today. That is ALL I said!"
       ],
-      "after": [
-        "I have practised drawing. I can do a house. And a sun.",
-        "Which friend, though? This will end friendships.",
-        "My handwriting looks like a spider with a deadline. I am finished.",
-        "One question! But what if it is the one from chapter nine?"
-      ],
-      "truth": "Yes, it was me. I dreamed it. I woke up, and it was so clear that I wrote it in the group: \"ONE QUESTION!!\" I forgot to write \"I dreamed\".",
-      "moral": "Half of the class has studied for the dream exam. The teacher is delighted and will not say anything."
+      "ending": "Danish wants to paint CYCLE AIR on it now."
     },
     {
-      "id": "statue",
-      "title": "The statue",
-      "who": [
+      "id": "cooler",
+      "title": "The leaking water cooler",
+      "witness": "mahnoor",
+      "main": "hamza",
+      "truth": {
+        "when": "What really happened, 8:40 this morning",
+        "lines": ["The water cooler drips.", "Drip. Drip. That was all."],
+        "whisper": "The water cooler is leaking a bit."
+      },
+      "things": [
+        { "id": "water", "label": "The water" },
+        { "id": "crocodile", "label": "A crocodile" },
+        { "id": "card", "label": "A student card on the crocodile" },
+        { "id": "cooler", "label": "A water cooler" },
+        { "id": "duck", "label": "A rubber duck" },
+        { "id": "bench", "label": "A bench" },
+        { "id": "cone", "label": "A traffic cone" },
+        { "id": "bag", "label": "A school bag" }
+      ],
+      "tellings": [
         {
-          "say": "a rich old student",
-          "short": "rich old student"
+          "who": "saad",
+          "hello": "Can you swim? You should learn it. Today.",
+          "lines": [
+            "First it dripped. Then it went BOOM.",
+            "Water up to the roof! Shoes swam away!"
+          ],
+          "add": "water",
+          "why": "One small puddle. A sparrow took a bath in it."
         },
         {
-          "say": "the football team",
-          "short": "football team"
+          "who": "hira",
+          "hello": "It is a lake now. And where there is a lake...",
+          "lines": [
+            "Everybody stands in the water and laughs.",
+            "Then somebody asks: who left that log in here?"
+          ],
+          "add": "crocodile",
+          "why": "It was a wet school bag. A green one."
         },
         {
-          "say": "an artist from Karachi",
-          "short": "Karachi artist"
-        },
-        {
-          "say": "the class of last year",
-          "short": "last year's class"
+          "who": "bilal",
+          "hello": "Do not be afraid of it. It has every right to be here.",
+          "lines": [
+            "It came by itself. It hurt nobody.",
+            "And it even waited at the gate. You know what that means!"
+          ],
+          "add": "card",
+          "why": "Crocodiles did not pass the entry test this year."
         }
       ],
-      "what": [
-        {
-          "say": "will put up a statue of a cup of tea",
-          "short": "tea statue"
-        },
-        {
-          "say": "will paint everything yellow",
-          "short": "all in yellow"
-        },
-        {
-          "say": "will build a slide from the third floor",
-          "short": "a slide"
-        },
-        {
-          "say": "will give every bench a name",
-          "short": "bench names"
-        }
+      "worse": [
+        "Now they say there is a boat to Block C.",
+        "Now they say it has the best attendance.",
+        "Now they say swimming counts as a lab.",
+        "Now they say the towels are sold out."
       ],
-      "where": [
-        {
-          "say": "in the middle of the lawn",
-          "short": "middle of lawn"
-        },
-        {
-          "say": "by the main gate",
-          "short": "main gate"
-        },
-        {
-          "say": "next to the fountain",
-          "short": "fountain"
-        },
-        {
-          "say": "in front of Block C",
-          "short": "Block C"
-        }
+      "words": [
+        "paani!",
+        "a lake!",
+        "bachao!",
+        "teeth!",
+        "splash!",
+        "really?",
+        "bring a boat!",
+        "sach keh rahi hun!"
       ],
-      "when": [
-        {
-          "say": "before winter",
-          "short": "before winter"
-        },
-        {
-          "say": "tomorrow at ten",
-          "short": "tomorrow at ten"
-        },
-        {
-          "say": "as soon as the paint dries",
-          "short": "when paint dries"
-        },
-        {
-          "say": "on the last day of term",
-          "short": "last day"
-        }
+      "starter": "zara",
+      "confession": [
+        "All right! It was me!",
+        "I said: bring a boat. My socks were wet! I was angry with my socks!"
       ],
-      "after": [
-        "Finally art that I understand.",
-        "I have already told my mother. She wants a picture with it.",
-        "I hope they do not name a bench after me. It will be the broken one.",
-        "A slide! I would never miss a class again. I would be early to go down."
-      ],
-      "truth": "It was me. I only said there SHOULD be one. By lunch, there WAS one. By two o'clock somebody had seen the plans!",
-      "moral": "On the lawn now stands one real cup of tea, with a card: \"Statue, small version\". Nobody touches it."
+      "ending": "The cooler has a new washer. It cost forty rupees."
     },
     {
-      "id": "bus",
-      "title": "The bus to the mountains",
-      "who": [
+      "id": "robot",
+      "title": "The project robot",
+      "witness": "danish",
+      "main": "bilal",
+      "truth": {
+        "when": "What really happened, 12:15 today",
+        "lines": [
+          "A project robot carries out its first order.",
+          "It meets a flowerpot. Sorry, says the robot."
+        ],
+        "whisper": "The project robot attacked a flowerpot."
+      },
+      "things": [
+        { "id": "robot", "label": "The robot" },
+        { "id": "board", "label": "A whiteboard: SURPRISE QUIZ" },
+        { "id": "flower", "label": "A flower behind the robot's ear" },
+        { "id": "pot", "label": "A flowerpot" },
+        { "id": "bench", "label": "A bench" },
+        { "id": "bin", "label": "A dustbin" },
+        { "id": "cone", "label": "A traffic cone" },
+        { "id": "bag", "label": "A school bag" }
+      ],
+      "tellings": [
         {
-          "say": "Chacha the driver",
-          "short": "Chacha the driver"
+          "who": "mahnoor",
+          "hello": "Do you feel the floor shaking? No? You will.",
+          "lines": [
+            "It got up. And up. And up.",
+            "Taller than a bus stop! Everybody ran."
+          ],
+          "add": "robot",
+          "why": "It reaches to your knee. And it says sorry."
         },
         {
-          "say": "a new driver with a hat",
-          "short": "driver with hat"
+          "who": "hamza",
+          "hello": "It is not only big. It has become a TEACHER.",
+          "lines": [
+            "It walks over the campus, boom, boom.",
+            "And it holds up something worse than a sword."
+          ],
+          "add": "board",
+          "why": "Robots give no quiz. People do that to people."
         },
         {
-          "say": "the sports teacher",
-          "short": "sports teacher"
-        },
-        {
-          "say": "two final-years",
-          "short": "two final-years"
+          "who": "zara",
+          "hello": "Everybody runs. I say it has a good heart.",
+          "lines": [
+            "Big feet, yes. The board, yes.",
+            "But look closely. It is dressed up for the day!"
+          ],
+          "add": "flower",
+          "why": "It never picked a flower. It only fell on one."
         }
       ],
-      "what": [
-        {
-          "say": "takes a bus to the mountains",
-          "short": "to the mountains"
-        },
-        {
-          "say": "stops wherever somebody is hungry",
-          "short": "stops for snacks"
-        },
-        {
-          "say": "drives the long way for the view",
-          "short": "long way round"
-        },
-        {
-          "say": "serves tea on the bus",
-          "short": "tea on board"
-        }
+      "worse": [
+        "Now they say it takes attendance twice.",
+        "Now they say it eats calculators.",
+        "Now they say it wants a seat in the bus.",
+        "Now they say it marks with minus points."
       ],
-      "where": [
-        {
-          "say": "from gate three",
-          "short": "gate three"
-        },
-        {
-          "say": "from the parking",
-          "short": "the parking"
-        },
-        {
-          "say": "from behind Block F",
-          "short": "behind F"
-        },
-        {
-          "say": "from the sports ground",
-          "short": "sports ground"
-        }
+      "words": [
+        "robot!",
+        "boom boom!",
+        "bhaago!",
+        "a quiz?!",
+        "iron feet!",
+        "run!",
+        "four metres!",
+        "it said sorry!"
       ],
-      "when": [
-        {
-          "say": "at five in the morning",
-          "short": "five a.m."
-        },
-        {
-          "say": "on every full moon",
-          "short": "full moon"
-        },
-        {
-          "say": "when class is cancelled",
-          "short": "class cancelled"
-        },
-        {
-          "say": "on the day after results",
-          "short": "after results"
-        }
+      "starter": "usman",
+      "confession": [
+        "Stop, stop! I can explain!",
+        "I wrote the code. I said: this robot will be big one day. That is a DREAM, not a news!"
       ],
-      "after": [
-        "I have packed. I have only packed snacks, but I have packed.",
-        "I asked him. He only smiled. That is a yes!",
-        "If it is true, I will be sick on every turn, and happy.",
-        "Bring a jacket. And do not tell the ones who snore."
-      ],
-      "truth": "It was me… I saw \"MURREE\" on a bus at our gate. I did not see that it was an advertisement. For biscuits. On the back of the bus.",
-      "moral": "Chacha has asked how many would come. He wrote it down. He looked serious. Pack a jacket."
+      "ending": "The flowerpot is fine. The robot waters it now."
     },
     {
-      "id": "ghost",
-      "title": "The knocking on the third floor",
-      "who": [
+      "id": "pigeon",
+      "title": "Why the Wi-Fi is slow",
+      "witness": "hira",
+      "main": "usman",
+      "truth": {
+        "when": "What really happened, 9:55 this morning",
+        "lines": [
+          "No Wi-Fi for ten seconds.",
+          "A pigeon sits on the aerial. It looks nice up there."
+        ],
+        "whisper": "A bird is sitting on the Wi-Fi."
+      },
+      "things": [
+        { "id": "pigeon", "label": "The pigeon" },
+        { "id": "dish", "label": "A satellite dish worn as a hat" },
+        { "id": "card", "label": "A visitor card round the neck" },
+        { "id": "aerial", "label": "A Wi-Fi aerial" },
+        { "id": "bench", "label": "A bench" },
+        { "id": "bin", "label": "A dustbin" },
+        { "id": "umbrella", "label": "A sunshade" },
+        { "id": "bag", "label": "A school bag" }
+      ],
+      "tellings": [
         {
-          "say": "something heavy",
-          "short": "something heavy"
+          "who": "danish",
+          "hello": "You want to know why nothing loads? Come. Slowly.",
+          "lines": [
+            "There is a shadow. There is wind.",
+            "And then it lands. As big as a university bus."
+          ],
+          "add": "pigeon",
+          "why": "Three hundred grams of pigeon. Fluffy ones."
         },
         {
-          "say": "a student from 2011",
-          "short": "student of 2011"
+          "who": "zara",
+          "hello": "It does not block the Wi-Fi. It takes it. Personally.",
+          "lines": [
+            "It sits there and all the bars go into the bird.",
+            "It even has the right equipment. On its head!"
+          ],
+          "add": "dish",
+          "why": "No hat. No dish. Only a pigeon and its thoughts."
         },
         {
-          "say": "a chair with one short leg",
-          "short": "a chair"
-        },
-        {
-          "say": "somebody in slippers",
-          "short": "slippers"
+          "who": "bilal",
+          "hello": "Leave the poor bird alone. It came through the gate like everybody.",
+          "lines": [
+            "Same bird. Same hat.",
+            "But the guard is a careful man. He let nobody in without one."
+          ],
+          "add": "card",
+          "why": "Pigeons do not sign the visitors' book."
         }
       ],
-      "what": [
-        {
-          "say": "knocks three times",
-          "short": "three knocks"
-        },
-        {
-          "say": "corrects the whiteboard",
-          "short": "corrects board"
-        },
-        {
-          "say": "switches the fans on",
-          "short": "fans on"
-        },
-        {
-          "say": "asks for a pen",
-          "short": "asks for pen"
-        }
+      "worse": [
+        "Now they say it knows every password.",
+        "Now they say it downloads bread.",
+        "Now they say it has a million followers.",
+        "Now they say it answers e-mails."
       ],
-      "where": [
-        {
-          "say": "on the third floor",
-          "short": "third floor"
-        },
-        {
-          "say": "in the empty lab",
-          "short": "empty lab"
-        },
-        {
-          "say": "at the end of the corridor",
-          "short": "end of corridor"
-        },
-        {
-          "say": "under the last row",
-          "short": "last row"
-        }
+      "words": [
+        "kabootar!",
+        "no signal!",
+        "so big!",
+        "guter goon",
+        "the password!",
+        "arrey wah!",
+        "it landed!",
+        "ten bars!"
       ],
-      "when": [
-        {
-          "say": "when the lights go",
-          "short": "lights out"
-        },
-        {
-          "say": "at half past four",
-          "short": "half past four"
-        },
-        {
-          "say": "in the quiet week",
-          "short": "quiet week"
-        },
-        {
-          "say": "just before the bell",
-          "short": "before the bell"
-        }
+      "starter": "ayesha",
+      "confession": [
+        "Yes, yes, it was me!",
+        "My video stopped. I needed somebody to blame, and the bird did not complain!"
       ],
-      "after": [
-        "It corrected MY spelling. I am more hurt than scared.",
-        "I left a pen there. Next day: gone. So it is a student.",
-        "I am not afraid. I just take the other stairs now. All the time.",
-        "Anybody who switches the fans on is a friend of mine."
-      ],
-      "truth": "Sorry, that was me. A door knocked in the wind, and I ran down three floors and arrived with a whole story. The running made it bigger.",
-      "moral": "Somebody has put a folded paper under the door now. It is quiet. A few people miss it."
-    },
-    {
-      "id": "bell",
-      "title": "The bell that is late",
-      "who": [
-        {
-          "say": "the guard with the moustache",
-          "short": "guard, moustache"
-        },
-        {
-          "say": "the man from the workshop",
-          "short": "workshop man"
-        },
-        {
-          "say": "a sleepy sparrow",
-          "short": "a sparrow"
-        },
-        {
-          "say": "the exam office",
-          "short": "exam office"
-        }
-      ],
-      "what": [
-        {
-          "say": "sets the bell five minutes late",
-          "short": "bell late"
-        },
-        {
-          "say": "eats lunch by the wrong clock",
-          "short": "wrong clock"
-        },
-        {
-          "say": "rings twice for good luck",
-          "short": "rings twice"
-        },
-        {
-          "say": "has lost the only key",
-          "short": "lost the key"
-        }
-      ],
-      "where": [
-        {
-          "say": "in the tower",
-          "short": "tower"
-        },
-        {
-          "say": "in the control room",
-          "short": "control room"
-        },
-        {
-          "say": "at the back gate",
-          "short": "back gate"
-        },
-        {
-          "say": "in Block E",
-          "short": "Block E"
-        }
-      ],
-      "when": [
-        {
-          "say": "on cold mornings",
-          "short": "cold mornings"
-        },
-        {
-          "say": "since the holidays",
-          "short": "since holidays"
-        },
-        {
-          "say": "after his second tea",
-          "short": "after 2nd tea"
-        },
-        {
-          "say": "every other day",
-          "short": "every other day"
-        }
-      ],
-      "after": [
-        "So I was never late. I was EARLY on another clock.",
-        "I want my five minutes back. All of them. With interest.",
-        "I told my teacher. He looked at his watch, and then at me, for a long time.",
-        "Whoever it is, please, do not repair it."
-      ],
-      "truth": "I said it! I was late, I needed a reason, and \"the bell is wrong\" came out of my mouth. The teacher believed me. Then he told the others!",
-      "moral": "The bell was checked this afternoon. It was right to the second. It has never been looked at with so much love."
-    },
-    {
-      "id": "rain",
-      "title": "The class that floats",
-      "who": [
-        {
-          "say": "the ladies from Architecture",
-          "short": "architects"
-        },
-        {
-          "say": "the robotics club",
-          "short": "robotics club"
-        },
-        {
-          "say": "one very bored engineer",
-          "short": "bored engineer"
-        },
-        {
-          "say": "the first-years",
-          "short": "first-years"
-        }
-      ],
-      "what": [
-        {
-          "say": "built a boat from chairs",
-          "short": "boat of chairs"
-        },
-        {
-          "say": "planted rice",
-          "short": "planted rice"
-        },
-        {
-          "say": "keep a duck",
-          "short": "a duck"
-        },
-        {
-          "say": "opened a swimming school",
-          "short": "swim school"
-        }
-      ],
-      "where": [
-        {
-          "say": "in the car park",
-          "short": "car park"
-        },
-        {
-          "say": "behind the gym",
-          "short": "behind the gym"
-        },
-        {
-          "say": "on the futsal court",
-          "short": "futsal court"
-        },
-        {
-          "say": "in the lower corridor",
-          "short": "lower corridor"
-        }
-      ],
-      "when": [
-        {
-          "say": "after the big rain",
-          "short": "after big rain"
-        },
-        {
-          "say": "on Sunday",
-          "short": "Sunday"
-        },
-        {
-          "say": "for a dare",
-          "short": "for a dare"
-        },
-        {
-          "say": "for three marks",
-          "short": "for 3 marks"
-        }
-      ],
-      "after": [
-        "The duck is called Professor. That part I believe.",
-        "I asked for a ticket. They said it is only for members.",
-        "If there is rice, there will be biryani. I can wait.",
-        "They are more organised than my whole department."
-      ],
-      "truth": "It was me. There was ONE puddle, and in it swam ONE slipper. I said \"look, a boat\". That is all I said. And it was MY slipper.",
-      "moral": "The puddle has dried. Somebody has drawn a small anchor on the ground."
-    },
-    {
-      "id": "chair",
-      "title": "The lucky chair",
-      "who": [
-        {
-          "say": "a girl with the best marks",
-          "short": "top girl"
-        },
-        {
-          "say": "a boy who never studied",
-          "short": "boy, no study"
-        },
-        {
-          "say": "a teacher as a student",
-          "short": "teacher, long ago"
-        },
-        {
-          "say": "a cricketer",
-          "short": "a cricketer"
-        }
-      ],
-      "what": [
-        {
-          "say": "sat on the lucky chair",
-          "short": "lucky chair"
-        },
-        {
-          "say": "left all the answers under a chair",
-          "short": "answers under it"
-        },
-        {
-          "say": "carved a formula into a chair",
-          "short": "carved formula"
-        },
-        {
-          "say": "fell asleep on a chair and passed",
-          "short": "slept and passed"
-        }
-      ],
-      "where": [
-        {
-          "say": "in room CS-1",
-          "short": "room CS-1"
-        },
-        {
-          "say": "in the library corner",
-          "short": "library corner"
-        },
-        {
-          "say": "in the seminar hall",
-          "short": "seminar hall"
-        },
-        {
-          "say": "in the old store",
-          "short": "old store"
-        }
-      ],
-      "when": [
-        {
-          "say": "in the last finals",
-          "short": "last finals"
-        },
-        {
-          "say": "ten years ago",
-          "short": "ten years ago"
-        },
-        {
-          "say": "on a Friday",
-          "short": "a Friday"
-        },
-        {
-          "say": "with a fever",
-          "short": "with a fever"
-        }
-      ],
-      "after": [
-        "I have tried forty chairs since morning. My back hurts. No formula yet.",
-        "It squeaks when you are wrong. That is how you know it.",
-        "I do not believe in it. I only sat on it for a minute. Or an hour.",
-        "If you find it, save it for me. I will save you a samosa."
-      ],
-      "truth": "Yes, me. I wanted ONE chair by the window. So I told ONE person that the chair by the wall was lucky. Now both are taken, and so is mine!",
-      "moral": "All the chairs were moved for cleaning tonight. From tomorrow, every chair may be the lucky one."
+      "ending": "The pigeon sits there again. The Wi-Fi is fine."
     }
   ]
 }

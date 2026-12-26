@@ -41,6 +41,8 @@ const ALLOWED: Record<string, RegExp> = {
     /^fx-radio-(buzzer|crowd|donkey|horn|thunder|applause|cricket|giggle|gasp|ring|pickup|hangup|lamp|flip|button|howl|tape|low|high|line)$/,
   'society week: paper, wind, water, a frog, a hall of people, and the duff':
     /^fx-societyweek-(crease|sheet|throw|wind|land|tape|fry|dum|tak|wah|mutter|word|ball|bonk|shoe|blow|inhale|water|frog|plop|splash|bump|gurgle|whistle)$/,
+  'rumours and farewell: laughing people, whispers, powder, eggs, an old bus':
+    /^fx-(laughs|rumours|farewell)-\w+$/,
   'the duff':
     /^duff-win$|^(well-done|too-bad|checkpoint|go-start)$|^rhythm-(courtyard|long-way|lamps-on|at-the-gate)$/,
 };

@@ -4,6 +4,7 @@ import { useMiniGameStore } from '../../state/minigame-store';
 import './story.css';
 
 const AirPanel = lazy(() => import('../radio/AirPanel'));
+const LivePanel = lazy(() => import('./LivePanel'));
 
 /** Goal, conversation, notebook and scene cards of a story. */
 export default function StoryPanel({
@@ -19,6 +20,19 @@ export default function StoryPanel({
       <Suspense fallback={null}>
         <AirPanel title={title} air={story.air} />
       </Suspense>
+    );
+  if (story.live)
+    return (
+      <div
+        className="story"
+        data-testid="minigame-hud"
+        data-story={title}
+        data-goal={story.goal}
+      >
+        <Suspense>
+          <LivePanel live={story.live} />
+        </Suspense>
+      </div>
     );
   return (
     <div
