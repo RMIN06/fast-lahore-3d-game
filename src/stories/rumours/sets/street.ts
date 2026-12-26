@@ -588,7 +588,6 @@ export class CoolerSet extends RumourSet {
       false,
     );
     this.column.position.set(0, 1.35, -2.4);
-    this.column.userData.air = true;
     this.rings = [0, 1, 2].map(() => {
       const r = ripple(shop);
       r.userData.air = true;

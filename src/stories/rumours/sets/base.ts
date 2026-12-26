@@ -1,6 +1,7 @@
 import {
   Box3,
   Group,
+  InstancedMesh,
   Matrix4,
   Mesh,
   Ray,
@@ -241,8 +242,10 @@ export abstract class RumourSet {
         size = 0;
       for (const m of list) {
         if (m.userData.air) continue;
-        if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
-        box.copy(m.geometry.boundingBox!);
+        // Many of one shape: the box round all of them, not round the first.
+        const shape = m instanceof InstancedMesh ? m : m.geometry;
+        if (!shape.boundingBox) shape.computeBoundingBox();
+        box.copy(shape.boundingBox!);
         const s = m.matrixWorld.getMaxScaleOnAxis();
         // Small and thin things are easier to point at than they look.
         box.expandByScalar(0.05 / s);
