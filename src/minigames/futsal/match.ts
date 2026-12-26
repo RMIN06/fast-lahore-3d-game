@@ -4275,6 +4275,7 @@ export class FutsalMatch implements Session {
 
   private clean() {
     this.talk.silence();
+    this.booth.leave();
     this.sharpAgain();
     this.tv.dispose();
     this.shelters.dispose();

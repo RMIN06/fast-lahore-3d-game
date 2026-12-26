@@ -941,6 +941,7 @@ export class Penalties implements Session {
 
   dispose() {
     this.talk.silence();
+    this.booth.leave();
     this.screen.dispose();
     this.ringLook.dispose();
     this.stage.dispose();

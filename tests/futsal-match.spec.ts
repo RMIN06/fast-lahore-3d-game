@@ -7,6 +7,8 @@ import { startFutsal, startNewGame } from './helpers';
 // final whistle ends it.
 
 const SHOTS = process.env.SHOTS_DIR ?? 'test-results';
+// On a laptop that others use: each half ends soon after the kick-off.
+const SHORT = process.env.FUTSAL_SHORT === '1';
 const text = async (page: Page, id: string) =>
   (await page.getByTestId(id).textContent()) ?? '';
 
@@ -136,7 +138,12 @@ test('a whole quick match with kick-in, corner and final whistle', async ({
         path: `${SHOTS}/futsal-${what}-${String(n).padStart(3, '0')}.png`,
       });
     // Chance does not give a corner in every short match: ask for one.
-    if (!cornered && half === '1' && phase === 'play' && Number(clock) < 28) {
+    if (
+      !cornered &&
+      half === '1' &&
+      phase === 'play' &&
+      Number(clock) < (SHORT ? 55 : 28)
+    ) {
       cornered = true;
       await page.evaluate(async () => {
         const path = '/src/state/minigame-store.ts';
@@ -150,6 +157,13 @@ test('a whole quick match with kick-in, corner and final whistle', async ({
         );
       });
     }
+    if (SHORT && cornered && n === 12 && phase === 'play')
+      await page.evaluate(async () => {
+        const path = '/src/state/minigame-store.ts';
+        const { sessionRef } = await import(/* @vite-ignore */ path);
+        const { match } = sessionRef.current;
+        match.clock = Math.min(match.clock, 6);
+      });
     await page.waitForTimeout(150);
   }
   fps.sort((a, b) => a - b);
