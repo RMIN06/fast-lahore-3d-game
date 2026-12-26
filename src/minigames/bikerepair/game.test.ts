@@ -79,6 +79,43 @@ describe('bike repair session', () => {
     s.dispose();
     expect(ctx.scene.children).toHaveLength(0);
   }, 90_000);
+  it('with the real keys the chain that is off is no dead end', () => {
+    const ctx = bareContext();
+    const s = new RepairSession(ctx, 'friends');
+    const inside = s as unknown as {
+      begin(job: (typeof JOBS)[number]): void;
+      key(code: string, again: boolean): boolean;
+    };
+    inside.begin(JOBS.find((j) => j.faults.includes('chain'))!);
+    for (const goal of ['It runs!', 'Find what is wrong']) {
+      inside.key('Space', false);
+      run(s, 3);
+      expect(s.hud().goal).toContain(goal);
+    }
+    expect(s.bike.running).toBe(false);
+    work(s, 'chain');
+    for (let i = 0; i < 2 && s.phase === 'work'; i += 1) {
+      inside.key('Space', false);
+      run(s, 3);
+    }
+    expect(s.phase).toBe('ride');
+    s.dispose();
+  });
+  it('somebody who only waits is told more and more, and it is free', () => {
+    const ctx = bareContext();
+    const s = new RepairSession(ctx, 'friends');
+    const words = () => JSON.stringify(s.hud().world!.captions);
+    run(s, 16);
+    expect(words()).toMatch(/one kick/);
+    s.press('kick');
+    run(s, 3);
+    run(s, 15);
+    expect(words()).toMatch(/clear pipe/);
+    run(s, 15.5);
+    expect(words()).toMatch(/Follow the petrol/);
+    expect(s.hints).toBe(0);
+    s.dispose();
+  });
   it('mysteries end as well, and a dirty face is wiped by itself', () => {
     let seed = 7;
     const ctx = bareContext();

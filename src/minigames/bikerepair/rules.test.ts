@@ -76,9 +76,10 @@ describe('the motorbike', () => {
   it('chain off: runs but does not go', () => {
     const b = new Bike(['chain']);
     expect(b.kick().sound).toBe('start');
-    expect(b.gear().ok).toBe(false);
     expect(b.use('chain').ok).toBe(false); // not while it runs
-    b.kick();
+    // Getting on shows it, and stops it: now one can reach the chain.
+    expect(b.gear().ok).toBe(false);
+    expect(b.running).toBe(false);
     b.use('chain');
     b.kick();
     expect(b.gear().ok).toBe(true);
