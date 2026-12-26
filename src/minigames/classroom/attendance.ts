@@ -506,7 +506,7 @@ export class AttendanceRush implements Session {
     if (this.arrows && along(this.path, 1.2, this.spot)) {
       this.ctx.player.setYaw(this.spot.yaw);
       this.yawSeen = this.spot.yaw;
-    }
+    } else this.ctx.player.setYaw(this.ctx.player.yaw());
     this.phone.draw(this.roll, this.me);
     this.steps = fxLoop('fx-class-tense', { gain: 0 });
     this.go('run');
@@ -701,7 +701,12 @@ export class AttendanceRush implements Session {
     const moved = wrap(yaw - this.yawSeen);
     if (Math.abs(moved) > 0.002) this.mouse = 0.8;
     else this.mouse -= dt;
-    this.pitch = clamp(this.pitch + player.pitch(), -0.4, 0.45);
+    // Only what the mouse has moved since the last frame: `setYaw` levels the view.
+    const up = player.pitch();
+    if (up) {
+      this.pitch = clamp(this.pitch + up, -0.4, 0.45);
+      player.setYaw(yaw);
+    }
     this.yawSeen = yaw;
     if (!this.arrows || this.mouse > 0) return;
     if (input.axes().forward <= 0) return;
