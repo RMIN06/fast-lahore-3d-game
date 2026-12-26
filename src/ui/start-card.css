@@ -308,3 +308,7 @@
 .has-goal .match-board {
   top: 68px;
 }
+/* The Esc menu hangs where the board of a class game is. */
+:root:has(.start-card--menu) .class-hud__slip {
+  visibility: hidden;
+}
