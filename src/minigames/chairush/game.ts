@@ -21,6 +21,7 @@ import type {
 import { BUBBLE, bubbleKey, drawBubble, drawGauge } from './bubble';
 import { CARRY, next } from './moods';
 import { REGULARS } from './guests';
+import { keysNow } from './keys';
 import type { Regular } from './guests';
 import {
   CASH,
@@ -1019,6 +1020,12 @@ export class RushSession implements Session {
             ? 'The flames are on. The first ones are looking through the glass.'
             : `${day.name} is over.`,
       help: 'Click things, or use the keys on the signs. Tea: Q milk, W leaves, E sugar, R light, R again pours. 1 to 4 serve. U I O P give change. X throws away. Arrows and Enter work too. Esc leaves.',
+      keys:
+        this.phase === 'open'
+          ? keysNow(c)
+          : question
+            ? [['1 / 2', 'choose']]
+            : [],
       ...(question ? { question } : {}),
       board: this.panel(clock),
     };

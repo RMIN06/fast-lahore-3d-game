@@ -1680,6 +1680,50 @@ export class RepairSession implements Session {
     return 'Find what is wrong. Click a part to look at it.';
   }
 
+  /** What a key or the mouse does at this moment. */
+  private keysNow(): [key: string, does: string][] {
+    const { bike, phase } = this;
+    if (phase === 'push')
+      return this.push.puffed
+        ? []
+        : [['Space', this.push.ready ? 'NOW!' : 'wait for the green']];
+    if (phase === 'ride') {
+      const out: [string, string][] = [
+        ['Hold W', 'more gas'],
+        ['Hold H', 'horn'],
+      ];
+      if (this.t > 2.5) out.push(['E', 'end the lap']);
+      return out;
+    }
+    if (phase !== 'work' || this.splash.on || this.pending || this.stall > 0)
+      return [];
+    const { act } = this.fixer;
+    if (act)
+      return act.rub
+        ? [
+            ['Hold click or E', 'keep holding'],
+            ['Mouse', 'rub it'],
+          ]
+        : [['Hold click or E', 'keep holding']];
+    const goes: [string, string] = [
+      'Space',
+      bike.running || bike.wants ? 'get on' : 'kick start',
+    ];
+    const near = this.near && spotOf(this.near),
+      repaired = this.fine && !bike.faults.length;
+    // Hands work on the part one is bent over. What is repaired is left alone.
+    const work: [string, string] =
+      near && !repaired && this.view === near.view && bike.can(near.part).ok
+        ? ['Hold click or E', lower(near.name(bike))]
+        : ['Click', 'look at a part'];
+    const out: [string, string][] =
+      repaired || !bike.kicks || bike.running ? [goes, work] : [work, goes];
+    out.push(['A / D', 'next part']);
+    if (this.view !== 'whole') out.push(['S', 'step back']);
+    out.push(['H', 'ask your friend']);
+    return out;
+  }
+
   hud(): MiniGameHud {
     const { job, name } = this;
     const total = this.mode === 'mystery' ? '' : ` of ${JOBS.length}`;
@@ -1696,6 +1740,7 @@ export class RepairSession implements Session {
         score,
         status,
         help: 'Press a number or click',
+        keys: [['1 / 2', 'choose']],
         question: {
           menu: 'It runs!',
           text: `${job.answer}. ${PRAISE[this.grades.at(-1) as keyof typeof PRAISE]} ${name}: “${job.thanks}”`,
@@ -1717,6 +1762,7 @@ export class RepairSession implements Session {
           : this.phase === 'ride'
             ? 'W more gas · H horn · E enough'
             : 'Click: look · Hold: do it · Space: kick · S: step back · H: ask your friend',
+      keys: this.keysNow(),
       ...(goal ? { goal } : {}),
       ...(act && p > 0 ? { charge: p } : {}),
       world: {
