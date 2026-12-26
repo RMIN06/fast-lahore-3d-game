@@ -187,7 +187,10 @@ export function GameEscMenu() {
 /** One line at the top: what to do now. A story card that says the same is enough. */
 export function GoalLine() {
   const goal = useMiniGameStore((s) =>
-    s.card || s.menu || s.hud?.goal === s.hud?.story?.goal
+    s.card ||
+    s.menu ||
+    // A story played by hand has no card of its own.
+    (!s.hud?.story?.live && s.hud?.goal === s.hud?.story?.goal)
       ? undefined
       : s.hud?.goal,
   );
