@@ -1,0 +1,37 @@
+# A few chosen browser tests again, on the newest version.
+# Runs only when the branch feature/repeat is pushed.
+name: Repeat
+on:
+  push:
+    branches: [feature/repeat]
+permissions:
+  contents: read
+concurrency:
+  group: repeat
+  cancel-in-progress: true
+jobs:
+  again:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: presentation
+            what: tests/classroom.spec.ts -g "presentation day" --repeat-each=4
+          - name: stories
+            what: tests/campus-stories.spec.ts --retries=1
+          - name: part8
+            what: --shard=8/10 --retries=1
+    name: ${{ matrix.name }}
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test ${{ matrix.what }} --reporter=list
+      - if: failure()
+        run: for f in $(find test-results -name error-context.md); do echo "== $f"; head -c 6000 "$f"; done
