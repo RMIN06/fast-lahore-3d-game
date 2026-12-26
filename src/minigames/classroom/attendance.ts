@@ -1077,7 +1077,7 @@ export class AttendanceRush implements Session {
     this.go('dive');
   }
   private dived = false;
-  /** The lens already looks through the door. */
+  /** The lens stands still and looks after the player. */
   private round = false;
 
   private entering(dt: number) {
@@ -1557,20 +1557,20 @@ export class AttendanceRush implements Session {
         const { through, inside, way } = this;
         const dx = inside.x - through.x,
           dz = inside.z - through.z;
-        // Just before the door frame the picture cuts to the view through the
-        // door: along the wall there is no room behind the back any more.
+        aim.set(feet.x, feet.y + (this.dived ? 0.62 : 1.1), feet.z);
+        // A door at the side: the corridor is too narrow for a lens behind the
+        // back. It stays where it is and looks after the one who slides in.
         if (
-          !this.round &&
-          Math.hypot(through.x - feet.x, through.z - feet.z) < 0.8
+          !this.cut &&
+          Math.hypot(through.x - feet.x, through.z - feet.z) < 0.8 &&
+          (this.round || way.x * dx + way.z * dz < 0.8 * Math.hypot(dx, dz))
         ) {
           this.round = true;
-          this.cut ||= way.x * dx + way.z * dz < 0.8 * Math.hypot(dx, dz);
+          this.ctx.camera.position.copy(this.eye);
+          this.ctx.camera.lookAt(aim);
+          break;
         }
-        const yaw = this.round
-          ? Math.atan2(-dx, -dz)
-          : Math.atan2(-way.x, -way.z);
-        aim.set(feet.x, feet.y + (this.dived ? 0.62 : 1.1), feet.z);
-        this.shot(dt, yaw, 0.03, 2.3, 74, 16);
+        this.shot(dt, Math.atan2(-way.x, -way.z), 0.03, 2.3, 74, 16);
         break;
       }
       case 'in':
