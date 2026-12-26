@@ -560,10 +560,14 @@ export class AttendanceRush implements Session {
     this.move(dt);
     this.lesson(dt);
     this.passers?.update(dt, this.ctx.player.feet());
-    for (const f of this.floors) f.update(dt);
+    for (const f of this.floors) {
+      f.things.visible = this.phase !== 'fall';
+      f.update(dt);
+    }
     this.papers.update(dt);
     this.sense(dt);
     this.camera(dt);
+    this.passers?.clearLens(this.ctx.camera.position);
     this.show(dt);
     this.spaced = false;
   }
@@ -942,6 +946,15 @@ export class AttendanceRush implements Session {
       ? Infinity
       : Math.hypot(feet.x - door!.at[0], feet.z - door!.at[2]);
   }
+  /** Round the corner it is farther than as the crow flies. */
+  private wayToDoor() {
+    const last = this.path[this.path.length - 1]!,
+      { at } = this.door!;
+    return Math.max(
+      this.toDoor(),
+      this.distance - Math.hypot(last[0] - at[0], last[2] - at[2]) - 1,
+    );
+  }
   private get open() {
     return this.door?.state?.forced ?? this.door?.state?.openness ?? 1;
   }
@@ -951,10 +964,10 @@ export class AttendanceRush implements Session {
   }
 
   private atDoor(dt: number) {
-    const d = this.toDoor();
+    const d = this.wayToDoor();
     const { door } = this;
     if (door!.state && !this.pushed) {
-      if (this.closing < 0 && d < CLOSING && this.leads(d)) {
+      if (this.closing < 0 && d < CLOSING && this.leads(this.toDoor())) {
         this.closing = 0;
         fxPlay('fx-class-closing', { at: this.high(door!.at), gain: 1.3 });
         this.talk.say('Zain', 'The door! THE DOOR!', 'right', 'shout', 2);
@@ -969,9 +982,9 @@ export class AttendanceRush implements Session {
     }
     if (this.within([this.feet.x, this.feet.y, this.feet.z], 0.15))
       return this.enter(false);
-    if (d < CLOSING && this.leads(d)) {
+    if (d < CLOSING && this.leads(this.toDoor())) {
       // Pressed a little early counts as well.
-      if (this.space()) this.ready = 1.2;
+      if (this.space()) this.ready = 1.6;
       this.ready -= dt;
       if (
         this.ready > 0 &&
@@ -981,7 +994,7 @@ export class AttendanceRush implements Session {
       )
         return this.enter(true);
     }
-    if (d < 0.95 && this.open < 0.45 && door!.state && !this.pushed)
+    if (this.toDoor() < 0.95 && this.open < 0.45 && door!.state && !this.pushed)
       this.go('push');
   }
   private ready = 0;
@@ -1726,7 +1739,7 @@ export class AttendanceRush implements Session {
       case 'run': {
         const { feet } = this;
         const at: Vec3 = [feet.x, feet.y, feet.z];
-        if (this.toDoor() < CLOSING && this.leads(this.toDoor()))
+        if (this.wayToDoor() < CLOSING && this.leads(this.toDoor()))
           return this.closing >= 0 && !this.pushed
             ? 'The door is closing! Press Space to slide in'
             : `Into ${this.room.label}!`;

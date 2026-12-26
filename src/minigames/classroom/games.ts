@@ -93,6 +93,7 @@ export const attendance: MiniGameDef = wholeGame({
       ['E', '"Side please!"'],
       ['Space', 'slide through the door, say "Present!"'],
     ],
+    picture: '/games/cards/attendance.webp',
   }),
   load: () =>
     import('./attendance').then((m) => ({ ...attendance, ...m.game })),
@@ -110,6 +111,7 @@ export const presentation: MiniGameDef = wholeGame({
       ['1 2 3', 'say a sentence'],
       ['Space', 'hold: breathe, when you cannot read'],
     ],
+    picture: '/games/cards/presentation.webp',
   },
   load: () =>
     import('./presentation').then((m) => ({ ...presentation, ...m.game })),

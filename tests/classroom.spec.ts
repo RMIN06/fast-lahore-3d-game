@@ -19,7 +19,8 @@ async function setup(page: Page) {
       EventTarget.prototype;
     const seen = new WeakMap<object, Set<string>>();
     EventTarget.prototype.addEventListener = function (type, fn, opts) {
-      if (fn) {
+      // React's load and error on a card's picture die with the picture.
+      if (fn && !(this instanceof HTMLImageElement)) {
         const set = seen.get(fn) ?? new Set<string>();
         if (!set.has(type)) w.__listeners += 1;
         seen.set(fn, set.add(type));
