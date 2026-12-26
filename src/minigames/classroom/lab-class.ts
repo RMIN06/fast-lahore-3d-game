@@ -819,6 +819,7 @@ export class LabDebug implements Session {
               ? [{ key: 'E', label: 'stand up' }]
               : [],
       compact: true,
+      reads: true,
       watched: 0,
       state: [
         phase,

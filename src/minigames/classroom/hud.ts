@@ -61,6 +61,8 @@ export interface ClassroomHud {
   keys: { key: string; label: string }[];
   /** Small panels leave the lower middle free (a phone is there). */
   compact?: boolean | undefined;
+  /** There is something to read in the picture: short news stand on a plate. */
+  reads?: boolean;
   /** A small ring in the middle: something is thrown there. */
   aim?: boolean | undefined;
   /** Red edge: somebody is looking. */

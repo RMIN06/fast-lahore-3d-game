@@ -69,6 +69,11 @@ const REFUSE = [
   'Yaar, no. She saw us.',
   'I do not know you.',
 ];
+const AFTER = [
+  'Number three was a trick, no?',
+  'What did you tick in number five?',
+  'Yaar, I turned two pages at once.',
+];
 const HINTS = [
   'Not @. That is all I say.',
   '@ is wrong. Now look away!',
@@ -110,6 +115,8 @@ const hand = new Vector3(),
   reach = new Vector3(),
   from = new Vector3(),
   to = new Vector3();
+/** Leaning over to a neighbour: metres and radians. */
+const LEANS = { back: 0.1, down: 0.05, ahead: 0.2, turn: 1.3 };
 const smooth = (k: number) => k * k * (3 - 2 * k);
 
 export class SurpriseQuiz implements Session {
@@ -158,6 +165,11 @@ export class SurpriseQuiz implements Session {
   private leaning: Mate | undefined;
   private leanFor = 0;
   private lean = 0;
+  /** The eyes follow the papers: to the side and down (rad). */
+  private follow = 0;
+  private dip = 0;
+  /** A step back from the desk: sheet and bundle in one picture, 0..1. */
+  private wide = 0;
   private up = 1;
   private headUp = true;
   private seen = 0;
@@ -251,7 +263,13 @@ export class SurpriseQuiz implements Session {
     this.teacher.body.stand(CARRY);
     const d = room.desk;
     this.big = d
-      ? { x: d.x + 0.05, z: d.z - 0.12, top: 0.7715, yaw: Math.PI }
+      ? {
+          // Beside the pile of paper that lies on this desk (art/furniture.py).
+          x: d.x + Math.cos(d.yaw) * 0.08,
+          z: d.z - 0.12,
+          top: 0.7715,
+          yaw: Math.PI,
+        }
       : this.desk;
     stage.work = 'write';
     this.look(true);
@@ -852,10 +870,25 @@ export class SurpriseQuiz implements Session {
       this.look(true);
       mine.hold = 1;
       this.t = 0;
+      // She comes for this one herself, and the neighbour wants to know.
+      this.teacher.stay(
+        this.aisle(),
+        this.seat.z - 0.3,
+        this.seat.x,
+        this.seat.z,
+      );
+      const m = this.mates[0];
+      if (m)
+        this.later(0.5, () => {
+          m.body.play(whisper(m.side === 'left' ? 1 : -1));
+          this.stage.talk.say(m.name, this.pick(AFTER), m.side, 'whisper', 2.6);
+        });
       return;
     }
+    // Whatever is in her way, nobody waits longer than this.
+    if (this.t > 2.6) mine.hold = undefined;
     const teacherHas = mine.at <= 0;
-    if ((teacherHas && this.t > 1.2) || this.t > 8) {
+    if ((teacherHas && this.t > 1.6) || this.t > 4) {
       if (this.marking < 0) {
         this.marking = 0;
         this.t = Math.max(this.t, 1.3);
@@ -1124,7 +1157,10 @@ export class SurpriseQuiz implements Session {
       writes ? 0.15 : teacher.z,
     );
     for (const m of this.mates) {
-      if (m === this.leaning || (m.body.busy && this.phase !== 'write'))
+      if (m === this.leaning)
+        // Into the eyes that have come over (camera below).
+        m.body.look.set(seat.x, 1.22, seat.z - 0.13 - LEANS.ahead);
+      else if (m.body.busy && this.phase !== 'write')
         m.body.look.set(seat.x, 1.05, seat.z - 0.2);
       else if (this.scolded > 0 || this.phase === 'count')
         m.body.look.copy(stage.attention);
@@ -1133,6 +1169,8 @@ export class SurpriseQuiz implements Session {
     if (this.phase === 'write') this.wall.time(this.left);
     this.camera(dt);
     stage.update(dt);
+    if (this.red && this.red !== h) this.red.grip();
+    h.grip();
     this.sheets();
   }
 
@@ -1180,22 +1218,43 @@ export class SurpriseQuiz implements Session {
               : 0.3
             : this.phase === 'count'
               ? 0.12
-              : this.got > 0
-                ? 0.5
+              : // The whole sheet and the bundle beside it are in the picture.
+                this.got > 0
+                ? 1
                 : 0;
     this.up += (1 - low - this.up) * ease(7, dt);
     const u = smooth(clamp(this.up, 0, 1)),
       d = 1 - u;
     const p = this.penAt;
-    const l = this.lean;
+    const l = this.lean,
+      over = Math.abs(l);
+    // Papers that go: the eyes follow the bundle to the teacher.
+    let follow = 0,
+      low2 = 0;
+    if (this.phase === 'collect' && this.got === 0) {
+      from.set(this.teacher.x, 1.2, this.teacher.z);
+      this.papers.where(this.mine, from, to);
+      follow = clamp(Math.atan2(to.x - seat.x, seat.z - 0.1 - to.z), -1.1, 1.1);
+      low2 = -0.16;
+    }
+    this.wide +=
+      (Number(this.phase === 'collect' && this.got > 0) - this.wide) *
+      ease(5, dt);
+    const w = this.wide;
+    this.follow += (follow - this.follow) * ease(3.2, dt);
+    this.dip += (low2 - this.dip) * ease(3.2, dt);
+    // Leaning over: a little back from the neighbour and over the own desk, so
+    // that one looks into a face and not into hair.
+    this.you.root.visible = over < 0.25;
     stage.film(
       dt,
-      (seat.x + l * 0.12) * u + (desk.x + (p.x - 0.5) * 0.09) * d,
-      (1.3 - Math.abs(l) * 0.04) * u + (desk.top + 0.42) * d,
-      (seat.z - 0.13 + Math.abs(l) * 0.14) * u +
-        (desk.z + (p.y - 0.5) * 0.2 + 0.18) * d,
-      (this.headUp ? view.yaw : 0) * u + l * 0.84,
-      (-0.12 + (this.headUp ? view.pitch : 0)) * u - 1.16 * d,
+      (seat.x - l * LEANS.back) * u +
+        (desk.x + (p.x - 0.5) * 0.09 * (1 - w) + 0.09 * w) * d,
+      (1.3 - over * LEANS.down) * u + (desk.top + 0.42 + 0.24 * w) * d,
+      (seat.z - 0.13 - over * LEANS.ahead) * u +
+        (desk.z + (p.y - 0.5) * 0.2 * (1 - w) + 0.18 + 0.1 * w) * d,
+      ((this.headUp ? view.yaw : 0) + this.follow) * u + l * LEANS.turn,
+      (-0.12 + this.dip + (this.headUp ? view.pitch : 0)) * u - 1.16 * d,
       60 * u + 31 * d,
       10,
     );
@@ -1267,8 +1326,11 @@ export class SurpriseQuiz implements Session {
               { key: 'E', label: 'stand up' },
               { key: 'Space', label: 'turn the sheet' },
             ]
-          : [],
+          : phase === 'mark'
+            ? [{ key: 'E', label: 'mark it faster' }]
+            : [],
       compact: true,
+      reads: true,
       watched: live && this.leaning ? Math.min(1, this.seen) : 0,
       state: [
         phase,

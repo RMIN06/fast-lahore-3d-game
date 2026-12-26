@@ -1,4 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
+import { CONE } from '../systems/interaction';
 import type { Interactable } from '../systems/interaction';
 import { campusFurniture } from '../systems/fixtures';
 import { FURNITURE_GROUPS } from '../systems/furniture-colliders';
@@ -75,6 +76,47 @@ export function nearestPoint(
   const ax = Math.min(Math.max((x - v.x) * cos - (z - v.z) * sin, -hx), hx),
     az = Math.min(Math.max((x - v.x) * sin + (z - v.z) * cos, -hz), hz);
   return [v.x + cos * ax + sin * az, v.z - sin * ax + cos * az];
+}
+
+/**
+ * The place of a vehicle that E means: the nearest one, or, for somebody who stands
+ * beside it and looks along it, the part that is before the eyes.
+ */
+export function placeInView(
+  spec: VehicleSpec,
+  v: { x: number; z: number; yaw: number },
+  feet: Vec3,
+  yaw: number,
+): [number, number] {
+  const best = nearestPoint(spec, v, feet[0], feet[2]);
+  const off = (p: readonly [number, number]) => {
+    const dx = p[0] - feet[0],
+      dz = p[1] - feet[2],
+      d = Math.hypot(dx, dz);
+    if (d < 0.35) return 0;
+    if (d > REACH - 0.05) return 9;
+    return Math.acos(
+      Math.min(1, Math.max(-1, (-dx * Math.sin(yaw) - dz * Math.cos(yaw)) / d)),
+    );
+  };
+  let least = off(best);
+  if (least < CONE * 0.9) return best;
+  let out = best;
+  // Points before the eyes, pulled onto the vehicle.
+  for (let far = 0.6; far < REACH; far += 0.3) {
+    const p = nearestPoint(
+      spec,
+      v,
+      feet[0] - Math.sin(yaw) * far,
+      feet[2] - Math.cos(yaw) * far,
+    );
+    const a = off(p);
+    if (a < least - 0.02) {
+      least = a;
+      out = p;
+    }
+  }
+  return least < CONE ? out : best;
 }
 
 export class Fleet {
@@ -285,7 +327,11 @@ export class Fleet {
   };
 
   /** What E would get into, for the look of the player (interaction.ts). */
-  near(feet: Vec3, use: (v: Parked | Vehicle) => void): Interactable[] {
+  near(
+    feet: Vec3,
+    use: (v: Parked | Vehicle) => void,
+    yaw?: number,
+  ): Interactable[] {
     const out: Interactable[] = [];
     const add = (
       id: string,
@@ -299,8 +345,9 @@ export class Fleet {
         Math.abs(at.y - feet[1]) > 1.2
       )
         return;
-      const [x, z] = nearestPoint(spec, at, feet[0], feet[2]);
+      let [x, z] = nearestPoint(spec, at, feet[0], feet[2]);
       if (Math.hypot(x - feet[0], z - feet[2]) > REACH) return;
+      if (yaw !== undefined) [x, z] = placeInView(spec, at, feet, yaw);
       out.push({
         id: `drive:${id}`,
         type: 'fixture',

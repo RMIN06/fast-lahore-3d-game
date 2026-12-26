@@ -19,7 +19,7 @@ import { seatAt } from '../../state/seats';
 import { DEFAULT_AVATAR } from '../../systems/save';
 import { loadedCampus } from '../../world/campus';
 import { CharacterRig } from '../../world/character-mesh';
-import { npcLook, WORSHIPPERS } from '../../world/npc-meshes';
+import { npcLook } from '../../world/npc-meshes';
 import { actSpec } from '../../realism/acts';
 import type { ActName, HeldSpec } from '../../realism/acts';
 import { HeldThings } from '../../realism/held';
@@ -29,8 +29,10 @@ import type { Stance } from '../sports/athlete';
 import { Players } from '../sports/players';
 import type { MiniGameContext, Vec3 } from '../types';
 import type { Venue } from '../venue';
+import { bagDown } from './bag-down';
 import { WallClock } from './clock';
 import { clutterFor, clutterShape, labClutter } from './clutter';
+import { closeUp } from './fine-hands';
 import { Talk } from './hud';
 import { actOf, pairAct } from './mates';
 import type { Work } from './mates';
@@ -123,6 +125,8 @@ export class ClassStage {
   readonly players = new Players();
   readonly talk = new Talk();
   readonly athletes: Athlete[] = [];
+  /** Bodies whose hands are seen from close by, until they have fine ones. */
+  readonly close: Athlete[] = [];
   readonly mates: Mate[] = [];
   readonly avatar = useAppStore.getState().profile?.avatar ?? DEFAULT_AVATAR;
   /** Where the class looks (room frame). */
@@ -284,6 +288,7 @@ export class ClassStage {
     );
     this.athletes.push(a);
     this.frame.add(a.root);
+    if (more.you) this.close.push(a);
     return a;
   }
 
@@ -293,6 +298,7 @@ export class ClassStage {
     seats.forEach((seat, i) => {
       const { body, look } = mateLook(seat);
       const rig = new CharacterRig(body, look);
+      this.undo.push(bagDown(rig));
       rig.group.name = `classmate:${i}`;
       rig.group.position.set(seat.x, 0, seat.z);
       rig.minLevel = i < 4 ? 0 : 1;
@@ -333,8 +339,8 @@ export class ClassStage {
   }
 
   /**
-   * Everything that these people brought lies on their desks and beside them.
-   * Bags only for those who surely wear none (npc-meshes.ts, WORSHIPPERS).
+   * Everything that these people brought lies on their desks and beside them;
+   * nobody has a bag on the back (bag-down.ts).
    */
   bring(seats: readonly Seat[]) {
     if (typeof document === 'undefined') return;
@@ -342,10 +348,7 @@ export class ClassStage {
     const shape = clutterShape(
       room.pc
         ? labClutter(seats, room.pc === 'bench' ? 0.6 : 0.39)
-        : clutterFor(room, seats, (seat) => {
-            const { body, look } = mateLook(seat);
-            return !WORSHIPPERS[body].includes(look.person!);
-          }),
+        : clutterFor(room, seats),
     );
     if (!shape) return;
     const mesh = new Mesh(
@@ -572,6 +575,8 @@ export class ClassStage {
       const a = this.athletes[i]!;
       if (a.root.visible) a.update(dt);
     }
+    for (let i = this.close.length - 1; i >= 0; i -= 1)
+      if (closeUp(this.close[i]!, (g) => this.own(g))) this.close.splice(i, 1);
     this.clock?.update();
     const { frame, hands } = this;
     hands.begin();

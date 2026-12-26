@@ -10,12 +10,15 @@
 :root:has(.air) :is(.hud-clock, .crosshair, .interact-prompt, .controls-hint) {
   display: none;
 }
+/* The light that says which sound comes hangs where the confidence is: that goes to the clock's place. */
+:root:has(.air) .conduct {
+  left: 20px;
+}
 /* Above the red lamp, where the compass was. */
 :root:has(.air) .goal-line {
   top: 14px;
 }
-.air p,
-.air ol {
+:where(.air) :is(p, ol) {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -30,6 +33,7 @@
   border-radius: 12px;
   background: #0c1130ea;
   color: #fff6e4;
+  font-family: inherit;
   text-align: left;
   cursor: pointer;
 }
@@ -49,8 +53,8 @@
 }
 .air__flash {
   position: absolute;
-  top: 38%;
-  left: 25%;
+  top: 4%; /* over the trees, not over the faces and their bubbles */
+  left: 29%;
   padding: 7px 20px;
   border-radius: 999px;
   background: #0c1130e0;

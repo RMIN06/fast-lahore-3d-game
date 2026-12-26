@@ -25,7 +25,7 @@ export default function ClassHud({
   const { clock, card, question, beat, toast } = hud;
   return (
     <section
-      className={`class-hud${hud.compact ? ' is-compact' : ''}`}
+      className={`class-hud${hud.compact ? ' is-compact' : ''}${hud.reads ? ' is-read' : ''}`}
       aria-label={title}
       data-testid="minigame-hud"
       data-state={hud.state}

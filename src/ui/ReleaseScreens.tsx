@@ -12,16 +12,20 @@ import { useSceneStore } from '../state/scene-store';
 // error handling, credits and the controls help (built from the one input
 // map, so it never drifts from the real bindings).
 
+const TABLES = {
+  explore: 'On campus',
+  drive: 'In a car or on a motorbike',
+  minigame: 'In a mini-game',
+};
+
 export function ControlsPanel({ onClose }: { onClose: () => void }) {
   const arrowsTurn = useAppStore((s) => s.settings.arrowKeysTurn ?? false);
   return (
     <section className="panel" role="dialog" aria-label="Controls">
       <h2>Controls</h2>
-      {(['explore', 'minigame'] as const).map((context) => (
+      {(['explore', 'drive', 'minigame'] as const).map((context) => (
         <table key={context} className="controls-table">
-          <caption>
-            {context === 'explore' ? 'On campus' : 'In a mini-game'}
-          </caption>
+          <caption>{TABLES[context]}</caption>
           <tbody>
             {controlsTable(context, arrowsTurn).map((row) => (
               <tr key={row.action}>

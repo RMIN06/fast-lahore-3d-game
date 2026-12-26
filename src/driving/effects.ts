@@ -16,7 +16,11 @@ interface Water {
   splash(
     kind: 'wheel',
     at: readonly [number, number, number],
-    more?: { strength?: number },
+    more?: {
+      strength?: number;
+      dir?: readonly [number, number];
+      silent?: boolean;
+    },
   ): void;
 }
 const files = import.meta.glob<Partial<Water>>('../fx/water.ts');
@@ -35,6 +39,8 @@ const MARKS = 700;
 const MARK_LIFE = 45;
 const GLOWS = 24;
 const SHADES = 12;
+const ONE = [1],
+  BOTH = [1, -1];
 
 /** Light round a lamp: a round spot with a small bright middle. */
 function halo(): THREE.DataTexture {
@@ -107,6 +113,11 @@ export class DriveEffects {
   private time = 0;
   private wait = 0;
   private wheelWait = 0;
+  /** Till the next splash of each wheel, and till one is heard again (s). */
+  private readonly splashWait = [0, 0, 0, 0];
+  private washWait = 0;
+  private readonly fan: [number, number] = [0, 0];
+  private readonly spot: [number, number, number] = [0, 0, 0];
 
   constructor() {
     this.root.name = 'driving-effects';
@@ -306,17 +317,19 @@ export class DriveEffects {
         spec.tyre * (spec.kind === 'bike' ? 0.9 : 0.72),
         ink,
       );
+      this.splashWait[i]! -= dt;
       if (!throws || m.airborne) continue;
-      const pool = water?.waterAt(x, z, y).depth ?? 0;
-      if (pool > 0.006 && v > 1.2)
-        water!.splash('wheel', [x, y, z], { strength: Math.min(1.6, v / 9) });
       const rear = i >= 2;
+      if (v > 1.2) this.wade(m, i, x, y, z, side, v);
       const cloud =
         soft && wet < 0.4
           ? Math.min(1, v / 9) * (rear ? 1 : 0.4) + slip
           : slip > 0.3
             ? slip
-            : 0;
+            : // Fine spray behind the wheels on a wet road.
+              wet > 0.35 && rear && v > 5
+              ? Math.min(0.5, (v - 4) / 22) * wet
+              : 0;
       if (cloud < 0.08) continue;
       puff.x = x + (Math.random() - 0.5) * 0.2;
       puff.y = y + 0.08;
@@ -330,6 +343,40 @@ export class DriveEffects {
       puff.thick =
         Math.min(0.42, 0.34 * cloud) * (spec.kind === 'bike' ? 0.75 : 1);
       (soft ? this.dust : this.smoke).emit(puff);
+    }
+  }
+  /** Through a puddle: a fan of water to the outer side of the wheel. */
+  private wade(
+    m: Motion,
+    i: number,
+    x: number,
+    y: number,
+    z: number,
+    side: number,
+    v: number,
+  ): void {
+    if (!water || this.splashWait[i]! > 0) return;
+    if (water.waterAt(x, z, y).depth < 0.006) return;
+    // The rear wheels roll through what the front ones have left.
+    const strength = Math.min(1.4, 0.25 + v / 11) * (i < 2 ? 1 : 0.6);
+    this.splashWait[i] = 0.12;
+    const { fan, spot } = this;
+    spot[0] = x;
+    spot[1] = y;
+    spot[2] = z;
+    const cos = Math.cos(m.yaw),
+      sin = Math.sin(m.yaw);
+    const silent = this.washWait > this.time;
+    if (!silent) this.washWait = this.time + 0.34;
+    // A motorbike has no outer side: both.
+    for (const s of m.spec.track ? ONE : BOTH) {
+      fan[0] = sin * side * s + 0.35 * cos;
+      fan[1] = cos * side * s - 0.35 * sin;
+      water.splash('wheel', spot, {
+        strength: m.spec.track ? strength : strength * 0.7,
+        dir: fan,
+        silent: silent || s < 0,
+      });
     }
   }
   private readonly pair = {
