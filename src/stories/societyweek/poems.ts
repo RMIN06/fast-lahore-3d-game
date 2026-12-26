@@ -73,7 +73,7 @@ const CROWD: readonly (readonly [string, 'male' | 'female'])[] = [
 ];
 
 /** Where the duff is played, and where it is held before the body. */
-const PARTNER = { x: -2.05, z: -0.6, yaw: -1.2 };
+const PARTNER = { x: -2.05, z: -0.6, yaw: -0.55 };
 const SKIN = { x: -0.06, y: 1.22, z: -0.37, r: 0.19 };
 const striking = (): Stance & { tracks: { handR: number[][] } } => ({
   width: 0.16,
