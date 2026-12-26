@@ -98,6 +98,7 @@ export class ExamWeek implements Session {
     this.open('night');
     lookTo({ black: 0 }, 0);
     this.eyes.lids = 0;
+    void this.set.warm();
   }
   private readonly seat: { position: Vec3; yaw: number };
 
@@ -192,11 +193,22 @@ export class ExamWeek implements Session {
   private titleIn = 0;
 
   private marked(mark: number) {
-    this.week.marks.push(mark);
+    const { marks } = this.week;
+    marks.push(mark);
     keepWeek(this.week);
+    // At once: whoever leaves during the last cheer has done the week too.
+    if (marks.length !== 3) return;
+    reward({
+      mission: 'examweek',
+      points: 10,
+      bombs: 1,
+      text: 'Mission done: +1 bomb',
+    });
   }
 
   update(dt: number) {
+    // Start was faster than the graphics chip: the night waits a moment.
+    if (this.set.cold) return this.whileCard(dt);
     this.time.tick(dt);
     const { ctx, scene, set } = this;
     for (let i = 0; i < 3; i += 1)
@@ -247,12 +259,6 @@ export class ExamWeek implements Session {
     const sum = marks.reduce((a, b) => a + b, 0);
     const end =
       this.data.endings.find((e) => sum >= e.from) ?? this.data.endings.at(-1)!;
-    reward({
-      mission: 'examweek',
-      points: 10,
-      bombs: 1,
-      text: 'Mission done: +1 bomb',
-    });
     this.over = {
       summary: end.title,
       score: { marks: sum, days: marks.length },
