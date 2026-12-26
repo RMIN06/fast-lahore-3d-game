@@ -1,0 +1,39 @@
+# Records the second set of commentary lines of the game. Runs only when this branch is pushed.
+name: Record
+on:
+  push:
+    branches: [feature/voice-recording]
+permissions:
+  contents: read
+jobs:
+  record:
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: |
+          set -e
+          mkdir -p model llama
+          B=https://huggingface.co/ggml-org/VoxCPM2-GGUF/resolve/7ea3060b0878d56dc14325b24daadd18de7a943c
+          pip install -q faster-whisper &
+          curl -sfL --retry 8 --retry-all-errors -o model/lm.gguf $B/VoxCPM2-Q8_0.gguf &
+          curl -sfL --retry 8 --retry-all-errors -o model/mm.gguf $B/mmproj-VoxCPM2-BF16.gguf &
+          curl -sfL --retry 8 --retry-all-errors https://github.com/ggml-org/llama.cpp/releases/download/b13712/llama-b13712-bin-ubuntu-x64.tar.gz | tar xz -C llama --strip-components=1
+          wait
+          echo "b09cd3afab454f23922632fd474aa0d5d667e128e8bf36e81e77ec7e71fac64b  model/lm.gguf" | sha256sum -c
+          echo "2d0be367461d11e12a8544487491936a8f1d61d70d5313bb25dd50a4693be2ee  model/mm.gguf" | sha256sum -c
+          ls llama | head -40
+      - run: LD_LIBRARY_PATH=llama timeout 300m python record.py ${{ matrix.share }} 20
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: voices-${{ matrix.share }}
+          path: out
+          retention-days: 3
