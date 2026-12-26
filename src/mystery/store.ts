@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { useAppStore } from '../state/app-store';
 import { useExtrasStore } from '../state/extras-store';
 import type { MapCircle } from '../state/extras-store';
+import { useInviteStore } from '../state/invite-store';
 import { reward, useConductStore } from '../state/conduct-store';
 import { takeMouse } from '../state/mouse-lock';
 import { BOXES, CASES, CLUES, clueById, itemById, ITEMS, STORY } from './data';
@@ -62,6 +63,8 @@ export const THINGS = 'things';
 export const THINGS_STEP = 5,
   THINGS_POINTS = 25,
   ALL_POINTS = 100;
+/** After a find nobody is called to another game for so long (ms). */
+export const FIND_REST_MS = 20_000;
 
 /** Words under a scene: what one found, and what is written on it. */
 export interface Caption {
@@ -349,6 +352,7 @@ export const useMysteryStore = create<MysteryState>((set, get) => {
       if (items.includes(id) || !itemById.has(id)) return false;
       const all = [...items, id];
       keep({ items: all });
+      useInviteStore.getState().rest(FIND_REST_MS);
       if (thing === id) set({ thing: undefined });
       circle();
       if (all.length === ITEMS.length) {
