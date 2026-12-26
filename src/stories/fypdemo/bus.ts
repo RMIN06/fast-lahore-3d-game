@@ -217,7 +217,8 @@ export class BusMachine extends Machine {
         z,
       );
     this.bag.position.copy(BAG);
-    group.add(this.bag);
+    group.add(kit.fuse(this.bag));
+    kit.fuse(group);
   }
 
   private shelter() {
@@ -260,7 +261,7 @@ export class BusMachine extends Machine {
       );
     }
     g.position.set(-0.17, 0.014, -0.17);
-    group.add(g);
+    group.add(kit.fuse(g));
   }
 
   private build() {
@@ -325,10 +326,10 @@ export class BusMachine extends Machine {
         );
         kit.add(w, kit.box(0.02, 0.003, 0.0165), '#33373d');
         w.position.set(x, 0.024, z);
-        bus.add(w);
+        bus.add(kit.fuse(w));
         this.wheels.push(w);
       }
-    this.group.add(bus);
+    this.group.add(kit.fuse(bus, [this.doors]));
   }
   /** The loose wheel looks at you while the bus waits. */
   private wheelAt() {

@@ -21,7 +21,7 @@ import {
 import type { Night } from './rules';
 import { RushScene } from './rush';
 import { ExamWeek } from './story';
-import { pillarOf, Track } from './track';
+import { blocksOf, pillarOf, round, Track } from './track';
 
 const data = examData();
 const store = new Map<string, string>();
@@ -135,6 +135,30 @@ describe('the way to the hall', () => {
     }
     const st = way.stairs()!;
     expect(st.foot).toBeLessThan(st.top);
+  });
+  test('goes round the plants in the middle of a hall', () => {
+    // Three beside each other, as in the foyer of Block C.
+    const row = [
+      { s: 20, off: -0.75 },
+      { s: 20, off: 0 },
+      { s: 20, off: 0.75 },
+    ];
+    for (const from of [-0.4, 0, 0.4]) {
+      let off = from,
+        jump = 0;
+      for (let s = 10; s < 30; s += 0.1) {
+        const to = round(blocksOf(row), s, off, 2.4, 2.4);
+        jump = Math.max(jump, Math.abs(to - off));
+        off = to;
+        for (const p of row)
+          expect(Math.hypot(p.s - s, p.off - off)).toBeGreaterThan(0.6);
+      }
+      expect(jump).toBeLessThan(0.5);
+    }
+    // A wall at the right: past it on the left.
+    const one = blocksOf([{ s: 5, off: 0.2 }]);
+    expect(round(one, 5, 0.5, 2, 0.6)).toBeLessThan(-0.7);
+    expect(round(blocksOf(row), 5, 0.3, 2, 2)).toBe(0.3);
   });
   test('finds a pillar beside it to walk into', () => {
     const solids = [
@@ -261,6 +285,55 @@ function week(lazy: boolean) {
     left: ctx.scene.children.length,
   };
 }
+
+test('two fall in the middle of the picture, and nobody stands inside another', () => {
+  const { ctx } = testContext('exam');
+  const game = new ExamWeek(ctx, 'new');
+  const at = new Vector3();
+  const inPicture = (p: Vector3) => {
+    ctx.camera.updateMatrixWorld();
+    return at.set(p.x, p.y + 0.6, p.z).project(ctx.camera);
+  };
+  let seen = 0,
+    inside = 0,
+    frames = 0;
+  const act = () => {
+    const s = game.scene;
+    if (s instanceof NightScene) {
+      const doing = s.state.split(':')[1];
+      if (doing !== 'read') s.key('Space');
+      return;
+    }
+    if (!(s instanceof RushScene)) return;
+    const { crowd, cast } = s.people;
+    frames += 1;
+    if (
+      crowd.some((a, i) =>
+        crowd.some(
+          (b, k) => k > i && Math.hypot(a.at.x - b.at.x, a.at.z - b.at.z) < 0.3,
+        ),
+      )
+    )
+      inside += 1;
+    if (!s.state.startsWith('rush:collide')) return;
+    seen += 1;
+    if (seen < 95 || cast.length < 2) return;
+    // You are at the edge and both on the floor are in the middle.
+    for (const who of cast) {
+      const p = inPicture(who.at);
+      expect(p.z).toBeLessThan(1);
+      expect(Math.abs(p.x)).toBeLessThan(0.45);
+      expect(Math.abs(p.y)).toBeLessThan(0.8);
+    }
+  };
+  for (let t = 0; t < 220 && !(game.scene instanceof ExamScene); t += 1 / 30) {
+    act();
+    game.update(1 / 30);
+  }
+  expect(seen).toBeGreaterThan(100);
+  expect(inside / frames).toBeLessThan(0.06);
+  game.dispose();
+}, 60_000);
 
 describe('a whole week', () => {
   test('a good student reads, runs, writes, and gets good marks', () => {

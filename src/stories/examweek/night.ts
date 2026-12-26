@@ -17,19 +17,12 @@ import type { Vec3 } from '../../minigames/types';
 import type { Athlete, Stance } from '../../minigames/sports/athlete';
 import { CharacterRig } from '../../world/character-mesh';
 import { npcLook } from '../../world/npc-meshes';
-import {
-  clamp,
-  handTo,
-  headless,
-  lerp,
-  pose,
-  smooth,
-  wrap,
-} from '../scene/set';
+import { clamp, headless, lerp, smooth, wrap } from '../scene/set';
 import { ChaiGlass, Kit, lamp, markerPen, shutBook } from '../scene/things';
 import { Book, PAGE, roundTexture, TOP } from './book';
 import type { ExamDay } from './data';
 import { clockText, Drowsy, GLASSES, HOUR, NIGHT } from './rules';
+import { PenHands } from './pen';
 import type { Night } from './rules';
 import type { Scene, World } from './scene';
 
@@ -57,18 +50,10 @@ const SEAT: Stance['tracks'] = {
 export const SEATED: Stance = {
   width: 0.13,
   stagger: 0,
-  hold: true,
-  tracks: { ...SEAT, handR: [[0, 0.2, 0.8, -0.3]], curl: [[0, 0.35, 0.8]] },
+  hold: false,
+  tracks: { ...SEAT, handR: [[0, 0.2, 0.8, -0.3]], curl: [[0, 0.2, 0.5]] },
 };
 
-type Row = [number, number, number, number];
-/** How a pen is held for writing on a table; `dir` has length 1. */
-export const GRIP = {
-  dir: [0, -0.67, -0.57, -0.47],
-  face: [0, 0.5, -0.85, 0.15],
-  /** From the fingers to the tip (m). */
-  tip: 0.095,
-};
 type Doing = 'read' | 'fall' | 'lie' | 'sleep' | 'alarm' | 'over';
 
 export class NightScene implements Scene {
@@ -83,10 +68,7 @@ export class NightScene implements Scene {
   readonly book: Book;
   readonly drowsy = new Drowsy();
   private readonly you: Athlete;
-  private readonly pen: Group;
-  private readonly hand: Row = [0, 0.2, 0.8, -0.3];
-  private readonly left: Row = [0, -0.27, 0.8, -0.3];
-  private readonly motion;
+  private readonly hands: PenHands;
   private readonly glass: ChaiGlass;
   private readonly glassHome = new Vector3(0.25, TABLE, -0.68);
   private readonly steam = new Puffs(26, '#f4ece0', 0.6);
@@ -97,7 +79,7 @@ export class NightScene implements Scene {
   private readonly tmp = new Vector3();
   private readonly spot = { x: 0, z: 0 };
   /** Where the mouse is on the table (local). */
-  private readonly at = new Vector3(0.1, TABLE + TOP, BOOK_Z);
+  private readonly at = new Vector3(0.1, TABLE + TOP, BOOK_Z + 0.09);
   private down = false;
   private turning = false;
   /** Seconds of the sip, or below 0. */
@@ -114,6 +96,8 @@ export class NightScene implements Scene {
   private sat = 0;
   private rounds = 0;
   private slapAt = -1;
+  /** Seconds since the hand went for the alarm, or below 0. */
+  private hitAt = -1;
   private killed = false;
   private ring: FxLoop | undefined;
   private readonly phone = new Group();
@@ -147,20 +131,12 @@ export class NightScene implements Scene {
     // Whoever writes with the right hand has the book a little to the left.
     root.localToWorld(this.tmp.set(ASIDE, 0, 0.04));
     this.you.place(this.tmp.x, seat.position[1], this.tmp.z, seat.yaw);
-    this.pen = markerPen(kit);
-    // Held far back, so that the tip looks out of the hand.
-    for (const o of this.pen.children) o.position.y += GRIP.tip - 0.069;
-    this.you.holdThing(this.pen);
-    this.motion = pose(
-      {
-        handR: [this.hand],
-        handL: [this.left],
-        dir: [GRIP.dir],
-        face: [GRIP.face],
-      },
-      0.12,
-    );
-    this.you.play(this.motion);
+    this.hands = new PenHands(this.you, root, markerPen(kit), 0.069, [
+      0.13,
+      TABLE + TOP,
+      BOOK_Z + 0.02,
+    ]);
+    this.you.play(this.hands.motion);
 
     const light = lamp(kit);
     light.position.set(-0.36, TABLE, -0.68);
@@ -495,19 +471,9 @@ export class NightScene implements Scene {
     this.flip(dt);
     const hold = this.down ? 0 : 0.018;
     if (this.sip < 0) {
-      // The tip of the marker is 0.066 m from the grip.
-      const tipX = this.turning ? at.x : at.x,
-        z = at.z;
-      this.reach(
-        this.hand,
-        tipX - GRIP.dir[1]! * GRIP.tip,
-        TABLE + TOP + hold - GRIP.dir[2]! * GRIP.tip,
-        z - GRIP.dir[3]! * GRIP.tip,
-        dt,
-        26,
-      );
+      this.hands.write(dt, at.x, TABLE + TOP + hold, at.z, 26);
     }
-    this.reach(this.left, -0.24, TABLE + 0.035, BOOK_Z + 0.1, dt, 5);
+    this.hands.other(dt, -0.27, TABLE + 0.035, BOOK_Z + 0.16, 5);
 
     if (book.last && book.done && !this.finished) {
       this.finished = true;
@@ -559,23 +525,6 @@ export class NightScene implements Scene {
   }
   private paged = false;
 
-  private reach(
-    row: Row,
-    x: number,
-    y: number,
-    z: number,
-    dt: number,
-    rate: number,
-  ) {
-    const [, a, b, c] = row;
-    this.root.localToWorld(this.tmp.set(x, y, z));
-    handTo(this.you, row, this.tmp.x, this.tmp.y, this.tmp.z);
-    const k = 1 - Math.exp(-rate * dt);
-    row[1] = a + (row[1] - a) * k;
-    row[2] = b + (row[2] - b) * k;
-    row[3] = c + (row[3] - c) * k;
-  }
-
   /** The hand takes the glass, it comes up, everything is steam, and back. */
   private cup(dt: number) {
     const { glass, eyes } = { glass: this.glass, eyes: this.w.eyes };
@@ -593,14 +542,14 @@ export class NightScene implements Scene {
     p.lerpVectors(this.glassHome, this.tmp.set(-0.01, 0.97, -0.25), up);
     glass.group.rotation.x = up * (0.35 + 0.75 * smooth((s - 1.2) / 0.5));
     const take = smooth(s / 0.4) * (1 - smooth((s - 2.75) / 0.35));
-    const row = this.hand;
-    this.reach(
-      row,
-      lerp(this.at.x + 0.05, p.x + 0.045, take),
-      lerp(TABLE + TOP + 0.05, p.y + 0.05, take),
-      lerp(this.at.z + 0.036, p.z + 0.015, take),
+    this.hands.empty(
       dt,
+      lerp(this.at.x + 0.1, p.x + 0.075, take),
+      lerp(TABLE + TOP + 0.05, p.y + 0.05, take),
+      lerp(this.at.z + 0.12, p.z + 0.075, take),
       18,
+      0,
+      TABLE + TOP,
     );
     if (before < 1.25 && s >= 1.25) {
       this.w.set.sound('sip', undefined, 0.8);
@@ -752,8 +701,7 @@ export class NightScene implements Scene {
 
   private lying(dt: number) {
     const { fly } = this;
-    this.reach(this.hand, 0.2, TABLE + 0.04, -0.72, dt, 4);
-    this.reach(this.left, -0.2, TABLE + 0.04, -0.5, dt, 4);
+    this.asleep(dt, this.slapAt < 0);
     const k = this.t * 1.7 + this.rounds * 2;
     if (this.slapAt >= 0) return this.slapping(dt);
     if (this.flyFor > 0) {
@@ -819,12 +767,21 @@ export class NightScene implements Scene {
     this.slapAt = 0;
     this.killed = this.flyFor <= 0.12;
   }
+  /** The palm comes down on a place of the table. */
+  private flat(dt: number, x: number, up: number, z: number, rate: number) {
+    this.hands.empty(dt, x + 0.06, TABLE + up + 0.012, z + 0.1, rate, 1, TABLE);
+  }
+  /** The head lies on the table; the arms lie where they hide nothing. */
+  private asleep(dt: number, still: boolean) {
+    if (still) this.hands.empty(dt, 0.5, TABLE + 0.04, -0.2, 5, 1, TABLE + TOP);
+    this.hands.other(dt, -0.3, TABLE + 0.04, -0.42, 4);
+  }
   private slapping(dt: number) {
     const before = this.slapAt;
     this.slapAt += dt;
     const s = this.seatOf();
     const up = this.slapAt < 0.1 ? 0.13 : 0.022;
-    this.reach(this.hand, s.x + 0.01, TABLE + up, s.z + 0.03, dt, 40);
+    this.flat(dt, s.x, up, s.z, 40);
     if (before < 0.17 && this.slapAt >= 0.17) {
       const w = this.root.localToWorld(this.tmp.copy(s));
       fxPlay('fx-exam-slap', { at: [w.x, w.y, w.z] });
@@ -871,16 +828,31 @@ export class NightScene implements Scene {
 
   private ringing(dt: number) {
     const { phone } = this;
-    this.reach(this.hand, 0.2, TABLE + 0.04, -0.72, dt, 6);
+    this.asleep(dt, this.hitAt < 0);
+    if (this.hitAt >= 0) {
+      // The hand comes down on it. Then it is quiet.
+      const before = this.hitAt;
+      this.hitAt += dt;
+      const { x, z } = phone.position;
+      this.flat(dt, x, this.hitAt < 0.13 ? 0.12 : 0.025, z, 34);
+      if (before < 0.2 && this.hitAt >= 0.2) {
+        this.ring?.stop(0.03);
+        this.ring = undefined;
+        fxPlay('fx-exam-slap', { gain: 0.9 });
+        shake(0.02, 0.3);
+      }
+      if (this.hitAt > 0.2) phone.rotation.y = -0.22;
+      if (this.hitAt > 0.55) this.morning();
+      return;
+    }
     phone.rotation.y = -0.3 + Math.sin(this.t * 80) * 0.03;
     phone.position.x = 0.36 + Math.sin(this.t * 63) * 0.0016;
     if (this.t > 5) this.stopAlarm();
   }
   private stopAlarm() {
-    this.ring?.stop(0.03);
-    this.ring = undefined;
-    fxPlay('fx-exam-slap', { gain: 0.9 });
-    shake(0.02, 0.3);
+    if (this.hitAt < 0) this.hitAt = 0;
+  }
+  private morning() {
     this.begin('over');
     this.goal = 'The exam is at eight!';
     lookTo({ black: 1 }, 0.35);
@@ -936,7 +908,6 @@ export class NightScene implements Scene {
     this.friend?.dispose();
     this.root.removeFromParent();
     this.friend?.group.removeFromParent();
-    this.pen.visible = false;
     this.you.root.visible = false;
     this.w.set.roll = 0;
   }

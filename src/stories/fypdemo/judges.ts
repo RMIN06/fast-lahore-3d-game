@@ -148,7 +148,7 @@ export class Judges {
       0.009,
       -0.16,
     );
-    this.pad.add(pad);
+    this.pad.add(kit.fuse(pad));
     pad.rotation.x = 0.55;
     pad.position.set(0.05, 0.02, -0.03);
     this.pad.rotation.order = this.bag.rotation.order = 'YXZ';
@@ -170,6 +170,7 @@ export class Judges {
     kit.add(this.glasses, kit.box(0.018, 0.003, 0.003), frame, 0, 0.004);
     for (const x of [-0.06, 0.06])
       kit.add(this.glasses, kit.box(0.003, 0.003, 0.1), frame, x, 0.004, 0.05);
+    kit.fuse(this.glasses);
     this.people[1]!.wear(
       this.glasses,
       'head',
@@ -190,6 +191,7 @@ export class Judges {
     for (const x of [-0.07, 0.07])
       kit.add(this.bag, kit.pipe(0.006, 0.18), red, x, -0.1, 0);
     kit.add(this.bag, kit.box(0.15, 0.012, 0.012), red, 0, -0.01, 0);
+    kit.fuse(this.bag);
   }
 
   /** Real ways through the hall, round benches and pillars. */

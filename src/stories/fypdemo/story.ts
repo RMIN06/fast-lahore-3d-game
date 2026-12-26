@@ -448,7 +448,7 @@ export class ProjectDemo implements Session {
     this.hum.set({ gain: this.on ? 0.12 : 0 });
     if (!this.on && this.said < 1) {
       this.said = 1;
-      this.zoyaSays('Off. Good. Now the red tags!');
+      this.zoyaSays('Off. Good. Now the red arrows!');
     }
     if (this.on && this.fixed === 5) {
       // Everything works: why wait?
@@ -539,7 +539,16 @@ export class ProjectDemo implements Session {
       this.judges.update(dt, act_ === 'greet');
       this.play(dt);
     }
-    this.machine.update(dt, this.grabbed);
+    // First the switch, then the parts, then the switch again.
+    this.machine.update(
+      dt,
+      this.grabbed,
+      this.act_ !== 'work' || this.called
+        ? undefined
+        : this.on || this.fixed === 5
+          ? 'switch'
+          : 'parts',
+    );
     this.bench.update(dt);
     this.steam.update(dt);
     this.drops.update(dt);
@@ -631,9 +640,15 @@ export class ProjectDemo implements Session {
     this.turned += (aside - this.turned) * Math.min(1, dt * (p ? 12 : 5));
     if (this.turned > 0.01) {
       this.top.worldToLocal(this.tmp.copy(judges.at));
-      this.look.lerp(this.tmp.setY(0.45), 0.93 * smooth(this.turned));
+      const k = smooth(this.turned);
+      this.look.lerp(this.tmp.setY(0.45), 0.93 * k);
+      // One leans over the table: past Zoya or Hamza, not into the shoulder.
+      this.eye.lerp(
+        this.tmp.set(0.62 * MathUtils.clamp(this.tmp.x, -1, 1), 0.98, -0.45),
+        k,
+      );
     }
-    this.film(dt, 62, 6);
+    this.film(dt, 62 - 12 * this.turned, 6);
     if (judges.leg === 3 && judges.stands) {
       this.forced = !(this.on && this.fixed === 5);
       this.release();
@@ -834,7 +849,8 @@ export class ProjectDemo implements Session {
       return this.on ? 'Ready!' : 'Everything is repaired. Switch it on!';
     if (this.on) return 'First of all: click the red switch, power off';
     if (p) return p.job.how;
-    if (hot && hot !== 'switch') return `${hot.job.fault}. ${hot.job.how}`;
+    if (hot && hot !== 'switch' && !hot.done)
+      return `${hot.job.fault}. ${hot.job.how}`;
     const left = 5 - this.fixed;
     return left === 1
       ? 'One red arrow is left. Repair it'
