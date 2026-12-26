@@ -71,6 +71,8 @@ export class Fray {
   private readonly dots: InstancedMesh | undefined;
   private readonly waiting: { in: number; go: () => void }[] = [];
   private readonly held = new Map<string, Mesh>();
+  /** Where the throw of the player is meant to land. */
+  private readonly goal = new Vector3();
 
   constructor(
     private readonly ctx: MiniGameContext,
@@ -138,16 +140,20 @@ export class Fray {
     const you = this.troupe.you!;
     camera.getWorldDirection(look);
     you.athlete.palm(1, a);
-    // The nearest person near the middle, else ten metres on.
+    // The person nearest to the middle of the view, else ten metres on.
     let far = 11,
+      best = 0.8,
       near: Person | undefined;
     for (const p of this.targets) {
       if (p === you) continue;
       b.set(p.at.x, p.at.y + 1.25, p.at.z).sub(camera.position);
       const along = b.dot(look);
       if (along < 1 || along > 16) continue;
-      if (b.addScaledVector(look, -along).length() < 0.8 && along < far)
-        [far, near] = [along, p];
+      // Of two in one line it is the front one.
+      const off =
+        b.addScaledVector(look, -along).length() +
+        Math.max(0, along - 4) * 0.04;
+      if (off < best) [best, far, near] = [off, along, p];
     }
     b.copy(camera.position).addScaledVector(look, far);
     const s = speedOf(power);
@@ -162,6 +168,7 @@ export class Fray {
       b.z += near.athlete.vz * time * 0.8;
     }
     // Strength: how fast it flies, so how far it gets and how little time there is to duck.
+    this.goal.copy(b);
     lob(a, b, s, out);
     return out;
   }
@@ -185,11 +192,14 @@ export class Fray {
       const kind = load!;
       this.left -= 1;
       this.thrown += 1;
-      const v = this.aim(shot.power, new Vector3());
+      this.aim(shot.power, c);
+      const to = this.goal.clone(),
+        speed = speedOf(shot.power);
       you.athlete.playFor(THROW, RELEASE);
       this.later(RELEASE, () => {
+        // The hand is in front now, no longer drawn back: from there it goes.
         you.athlete.palm(1, a);
-        this.launch(kind, dye, you, a, v);
+        this.launch(kind, dye, you, a, lob(a, to, speed, new Vector3()));
       });
     }
     const power = holding ? this.charger.value : 0;
