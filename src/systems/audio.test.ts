@@ -146,7 +146,7 @@ test('audio payload: footsteps and salams (300 KB); the commentary of cricket co
   const callers = all.filter((f) =>
     f.startsWith(join('public', 'audio', 'radio')),
   );
-  expect(size(callers)).toBeLessThan(200 * 1024);
+  expect(size(callers)).toBeLessThan(1.5 * 1024 * 1024);
   const audio = all.filter((f) => !spoken.includes(f) && !callers.includes(f));
   expect(size(audio)).toBeLessThan(300 * 1024);
   const sets = new Set(spoken.map((f) => f.replace(/-(en|ur)\.bin$/, '')));

@@ -96,7 +96,7 @@ export class VehicleSound {
     const v = m.speed,
       soft = m.surface === 'grass' || m.surface === 'dirt';
     const touch = m.airborne ? 0 : 1;
-    // The pads sing for a moment where a firm stop ends.
+    // The pads squeal for a moment where a firm stop ends.
     const drop = dt > 0 ? (this.last - v) / dt : 0;
     this.last = v;
     this.slowing = drop > 3 && drop < 25 ? this.slowing + dt : 0;
