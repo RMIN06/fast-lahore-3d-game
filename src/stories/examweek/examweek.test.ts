@@ -2,6 +2,7 @@ import { Raycaster, Vector3 } from 'three';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { heldTime } from '../../state/clock-store';
 import { badTexts, testContext } from '../kit/testing';
+import { useConductStore } from '../../state/conduct-store';
 import { taskData } from '../../state/task-store';
 import { Papers } from '../scene/papers';
 import { examData } from './data';
@@ -361,4 +362,24 @@ describe('a whole week', () => {
     store.clear();
     expect(keptWeek().marks).toEqual([]);
   });
+});
+
+test('the third mark brings the reward at once, also to somebody who leaves then', () => {
+  const { ctx } = testContext('exam');
+  const game = new ExamWeek(ctx, 'new');
+  const seen = vi.spyOn(useConductStore.getState(), 'reward');
+  const give = (mark: number) =>
+    (game as unknown as { marked(mark: number): void }).marked(mark);
+  give(8);
+  give(7);
+  expect(seen).not.toHaveBeenCalled();
+  give(9);
+  expect(seen).toHaveBeenCalledTimes(1);
+  expect(seen.mock.calls[0]![0]).toMatchObject({ points: 10, bombs: 1 });
+  // The end of the week does not give it again.
+  (game as unknown as { finish(): void }).finish();
+  expect(game.result()?.score).toMatchObject({ marks: 24 });
+  expect(seen).toHaveBeenCalledTimes(1);
+  game.dispose();
+  seen.mockRestore();
 });

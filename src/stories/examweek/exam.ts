@@ -55,6 +55,12 @@ import type { Scene, World } from './scene';
 const DESK = 0.762;
 /** At most so many others sit in the hall. */
 const CLASS = 48;
+/**
+ * Where the eye is while one writes, from the middle of the sheet to the right
+ * and from the line towards you (m). The hand is nearer to the eye than the paper
+ * and hides what lies behind it, so one looks nearly straight down, from the left.
+ */
+export const ABOVE = { side: -0.1, back: 0.02, look: -0.03 };
 const SHEET = { x: -0.03, z: -0.47, px: 1024, py: 1448 };
 const LINE = { w: 0.172, px: 768, py: 176, base: 132, tall: 96, x: 24 };
 const UNIT = LINE.w / LINE.px;
@@ -863,8 +869,8 @@ export class ExamScene implements Scene {
     } else if (this.part === 'turn' || this.part === 'write') {
       const z = this.line;
       const sink = this.drowsy.lids * 0.09;
-      eye.set(SHEET.x + 0.005, 1.17 - sink, z + 0.21 - sink * 0.3);
-      look.set(SHEET.x + 0.005, DESK, z - 0.012);
+      eye.set(SHEET.x + ABOVE.side, 1.17 - sink, z + ABOVE.back - sink * 0.3);
+      look.set(SHEET.x + ABOVE.side, DESK, z + ABOVE.look);
       if (this.part === 'write') fov = 36;
       set.roll = sink * 1.2 * Math.sin(this.time * 1.3);
     } else if (this.part === 'down') {
