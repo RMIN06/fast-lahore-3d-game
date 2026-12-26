@@ -1,23 +1,34 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { MiniGameId } from '../../minigames/schema';
 import type { MiniGameHud, WorldHud as World } from '../../minigames/types';
+import { themeOf, themeStyle } from '../game-themes';
+import { Keycaps } from '../Keycaps';
+import { KeysBar } from '../KeysBar';
+import { watchKeys } from '../keys-press';
 import { side } from './side';
 import './world-hud.css';
 
 // The screen of the games around the campus: score plate at the left, what
-// happens in the middle, help at the bottom, and first of all how to play.
+// happens in the middle, the keys at the right, and first of all how to play.
 
 const turned = (angle: number) => ({ transform: `rotate(${angle}rad)` });
 
 function Brief({
+  id,
   title,
   brief,
 }: {
+  id: MiniGameId;
   title: string;
   brief: NonNullable<World['brief']>;
 }) {
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => watchKeys(card.current!), []);
   return (
     <section
+      ref={card}
       className="world-brief"
+      style={themeStyle(themeOf(id))}
       role="dialog"
       aria-label={`${title}: how to play`}
       data-testid="world-brief"
@@ -33,7 +44,7 @@ function Brief({
         {brief.keys.map(([key, what]) => (
           <div key={key}>
             <dt>
-              <kbd>{key}</kbd>
+              <Keycaps name={key} />
             </dt>
             <dd>{what}</dd>
           </div>
@@ -41,7 +52,12 @@ function Brief({
       </dl>
       {brief.best && <p className="world-brief__best">{brief.best}</p>}
       <p className="world-brief__go">
-        <kbd>E</kbd> or click to start <span>Esc leaves the game</span>
+        <span>
+          <Keycaps name="E or click" /> start
+        </span>
+        <span>
+          <Keycaps name="Esc" /> leave the game
+        </span>
       </p>
     </section>
   );
@@ -108,10 +124,12 @@ function Photo({ photo }: { photo: NonNullable<World['photo']> }) {
 }
 
 export default function WorldHud({
+  id,
   title,
   hud,
   world,
 }: {
+  id: MiniGameId;
   title: string;
   hud: MiniGameHud;
   world: World;
@@ -226,9 +244,9 @@ export default function WorldHud({
         <Panel panel={world.panel} low={world.low} />
       )}
       {world.brief ? (
-        <Brief title={title} brief={world.brief} />
+        <Brief id={id} title={title} brief={world.brief} />
       ) : (
-        <p className="world-help">{hud.help}</p>
+        <KeysBar id={id} keys={hud.keys} help={hud.help} />
       )}
     </div>
   );
