@@ -17,8 +17,13 @@ export interface Heap {
 const STEP = 0.8;
 /** Ruins roll this far beyond the walls (m). */
 const ROUND = 21;
-/** Rise for each metre: about 33 degrees. */
-export const STEEP = 0.65;
+/**
+ * Rise for each metre along x or z. Both together make a slope of 38 degrees;
+ * a player climbs 40 (player-controller.ts).
+ */
+export const STEEP = 0.55;
+/** The net around the ruins lies this far under the ground (m): no step at the foot. */
+const UNDER = 0.02;
 
 export function heapOf(
   { leaves }: Pick<Pieces, 'leaves'>,
@@ -141,7 +146,7 @@ export function netOf(
     for (let i = 0; i < h.nx; i += 1) {
       const c = k * h.nx + i;
       points.set(
-        out(h.x + i * h.step, empty(c) ? -0.3 : h.high[c]!, h.z + k * h.step),
+        out(h.x + i * h.step, empty(c) ? -UNDER : h.high[c]!, h.z + k * h.step),
         c * 3,
       );
       if (i === h.nx - 1 || k === h.nz - 1) continue;
