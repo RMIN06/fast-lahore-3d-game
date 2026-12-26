@@ -53,6 +53,8 @@ const US = team('#2f6fb0', { number: '7' }),
   KEEPER = team('#4a7d5b', { number: '1' });
 /** The goal the blue ones attack (m along the court). */
 const GOAL = 20;
+/** The ring under the one who gets the pass (src/minigames/futsal/marks.ts). */
+const GREEN = '#8dffb4';
 
 /** Metres: `s` along the court to the right, `d` away from us. */
 type Place = readonly [s: number, d: number];
@@ -298,7 +300,7 @@ const tutorial: Tutorial = {
           [4.2, 1, 2.2],
           [6, 5, 2.2],
         ]);
-        const view = scene(c, t, 0.8, 11.5, 44);
+        const view = scene(c, t, 0.9, 11.5, 48);
         const ways: Point[] = [
           view.to(-3, -2),
           view.to(-1, -2),
@@ -343,7 +345,7 @@ const tutorial: Tutorial = {
         { key: 'J', down: [[2.4, 2.75]] },
       ],
       draw(c, t) {
-        const view = scene(c, t, 1, 12, 46);
+        const view = scene(c, t, 0.3 + 2.8 * between(t, 3.6, 6.6), 11, 46);
         const me = runOf(t, [
           [0, -3.4, -1.6],
           [0.8, -3.4, -1.6],
@@ -361,10 +363,11 @@ const tutorial: Tutorial = {
         const [mx, my] = view.to(...mate.at),
           k = view.px(...mate.at);
         if (chosen > 0) {
-          ring(c, mx, my, 0.75 * k, t, { color: ink.green, show: chosen });
+          ring(c, mx, my, 0.8 * k, t, { color: GREEN, show: chosen });
           path(c, [view.to(...me.at), view.to(...mate.at)], {
             t,
-            color: ink.green,
+            color: GREEN,
+            width: 7,
             show: between(t, 1, 1.4) * mine,
           });
         }
@@ -436,8 +439,8 @@ const tutorial: Tutorial = {
         if (fly > 0.85) football(c, view, s, d, 0.75, s);
         player(c, view, t, {
           look: KEEPER,
-          at: [19.3, lerp(0, 0.5, between(t, 2.2, 2.7))],
-          turn: 180 + 80 * between(t, 2.15, 2.3),
+          at: [19, lerp(0, 0.5, between(t, 2.2, 2.7))],
+          turn: 180 + 115 * between(t, 2.12, 2.3),
           pose: dive(between(t, 2.2, 3, ease.linear) * 0.98),
         });
         if (mark > 0) {
@@ -465,7 +468,7 @@ const tutorial: Tutorial = {
         if (fly <= 0.85) football(c, view, s, d, 0.75 * fly, s);
         if (t > 1.15 && t < 2.7)
           timingBar(c, {
-            x: me.x,
+            x: Math.max(150, me.x),
             y: me.y - me.h - 46,
             w: 230,
             at: shown,
@@ -487,7 +490,7 @@ const tutorial: Tutorial = {
       seconds: 6,
       keys: [{ key: 'Hold J', down: [[0.9, 3.4]] }],
       draw(c, t) {
-        const view = scene(c, t, 0, 10.5, 44);
+        const view = scene(c, t, -0.2, 10.5, 47);
         const foe = runOf(t, [
           [0, 3.6, 0.5],
           [3.2, 0.6, 0.2],
@@ -619,7 +622,7 @@ const tutorial: Tutorial = {
         },
       ],
       draw(c, t) {
-        const view = scene(c, t, 0, 12.5, 46);
+        const view = scene(c, t, 0.6, 10.5, 46);
         const far: Place = [-3.4, 2.6],
           near: Place = [-1.2, -1.8];
         const second = t > 1.55 && t < 3.65 ? 1 : 0;
