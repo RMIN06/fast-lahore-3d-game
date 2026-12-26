@@ -41,6 +41,8 @@ export class Actor {
   nameless = false;
   /** Sits behind a window: a smaller bubble, in front of the frame. */
   behind = false;
+  /** Is seen through a window: the bubble lies over its frame, as large as ever. */
+  through = false;
   /** Said into the round, in a bubble over the head, for so many seconds. */
   says?: { text: string; left: number } | undefined;
   /** Somebody nearer in the same direction is speaking: the remark waits. */
@@ -407,7 +409,7 @@ export class Cast {
         a.bubble.sprite.visible = !a.hidden && d < 20 && !a.waits;
         const size =
           Math.min(1, Math.max(0.35, d / 3.2)) * (a.behind ? 0.64 : 1);
-        if (a.behind) a.bubble.sprite.material.depthTest = false;
+        a.bubble.sprite.material.depthTest = !a.behind && !a.through;
         a.bubble.sprite.scale.set(1.7 * size, 0.85 * size, 1);
         a.bubble.sprite.position.set(x, y + (a.sitting ? 1.62 : 2.1), z);
       }

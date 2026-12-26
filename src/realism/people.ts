@@ -306,6 +306,8 @@ export function mergeLevels(
   return { geometry, ranges };
 }
 
+/** How much denser hair gets with every halving of its picture. */
+const HAIR_STAYS = 0.35;
 /** Plain charcoal socks and an undyed cotton dupatta (linear). */
 const SOCK = 'vec3(0.045, 0.047, 0.055)';
 const VEIL = 'vec3(0.66, 0.61, 0.53)';
@@ -357,6 +359,15 @@ export function personSurface(
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
+        #ifdef USE_MAP
+        { // From some metres away the picture of the hair is a small one, in which single
+          // hairs are half clear: without this the head looks nearly bald from there.
+          vec2 texel = vMapUv * vec2(textureSize(map, 0));
+          vec2 across = dFdx(texel), up = dFdy(texel);
+          float small = 0.5 * log2(max(max(dot(across, across), dot(up, up)), 1.0));
+          diffuseColor.a *= 1.0 + ${HAIR_STAYS} * small;
+        }
+        #endif
         // The scalp (people-scalp.ts) keeps only the shade of the hair above it.
         float scalp = vMask.g > 0.5 ? saturate((1.0 - vMask.g) / ${(1 - SCALP / 255).toFixed(3)}) : 0.0;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b))), scalp);

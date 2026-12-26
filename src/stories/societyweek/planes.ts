@@ -25,6 +25,7 @@ import type { Athlete, Stance } from '../../minigames/sports/athlete';
 import type { ActName } from '../../realism/acts';
 import { parseTime } from '../../systems/time';
 import { FAIR } from '../../systems/weather';
+import { npcLook } from '../../world/npc-meshes';
 import type { Actor } from '../kit/cast';
 import { groundAt, isClear, isPrayerPlace } from '../kit/ground';
 import { spotOf } from '../kit/places';
@@ -64,8 +65,23 @@ const WARM: readonly Warm[] = [
 const UMPIRE = { x: 0.9, z: -25 };
 const GOOD = 0.7,
   TOO_MUCH = 0.88;
+/** Shorter than this the button was only clicked (s). */
+const TAP = 0.2;
 const COLOURS = { you: '#f4f0e2', saad: '#d9594c', iqra: '#f0b93a' } as const;
 type Who = keyof typeof COLOURS;
+/** Saad wears the colour of his plane: in blue he looked like the player's twin. */
+const inRed = (who: { name: string; body: 'male' | 'female' }) => {
+  const { body, look, key } = npcLook({
+    id: `story:${who.name}`,
+    archetype: 'student',
+    body: who.body,
+    spawn: [0, 0, 0],
+    spawnAt: 0,
+    activities: [],
+  });
+  const outfitColor = '#a8473c';
+  return { body, look: { ...look, outfitColor }, key: `${key}|${outfitColor}` };
+};
 /** Sideways further than this, and the wind brings it back (m). */
 const WIDE_LANE = 13;
 
@@ -83,6 +99,7 @@ const throwing = (): Stance & { tracks: { handR: number[][] } } => ({
     elbowL: [[0, -0.7, -0.6, 0.3]],
     elbowR: [[0, 0.8, -0.4, 0.5]],
     curl: [[0, 0.25, 0.6]],
+    reach: [[0, 1, 1]], // without it both arms only hang
   },
 });
 
@@ -185,8 +202,9 @@ export class Planes implements Club {
       info: Parameters<typeof s.cast.add>[0],
       x: number,
       z: number,
+      wears?: Parameters<typeof s.cast.add>[1],
     ) => {
-      const a = s.cast.add(info);
+      const a = s.cast.add(info, wears);
       a.put(this.frame.free(x, z), this.frame.yaw);
       a.face = this.frame.world(0, 0, -6);
       return a;
@@ -194,7 +212,9 @@ export class Planes implements Club {
     this.nimra = put(data.helper, -2.7, -0.75);
     this.nimra.face = this.frame.world(-2.7, 0, 1);
     d.rivals.forEach((r, i) =>
-      this.rivals.push(put(r, 1.9 + i * 0.9, 0.5 + i * 0.5)),
+      this.rivals.push(
+        put(r, 1.9 + i * 0.9, 0.5 + i * 0.5, i ? undefined : inRed(r)),
+      ),
     );
     const places = [
       [-3.9, -2.6],
@@ -647,7 +667,11 @@ export class Planes implements Club {
 
   release(): void {
     if (this.phase === 'aim' && this.held >= 0) {
-      this.let_ = true;
+      // A short click is no throw: nobody loses one by it.
+      if (this.held < TAP) {
+        this.held = -1;
+        this.words.say('Hold the button, then let go');
+      } else this.let_ = true;
       return;
     }
     const { grip } = this;
@@ -994,7 +1018,9 @@ export class Planes implements Club {
     const far = distance(p);
     const flag = ['you', 'saad', 'iqra'].indexOf(who) * THROWS + this.round;
     const at = this.frame.world(p.x, 0, p.z);
-    s.goal = quick ? '' : 'Nimra measures it';
+    s.goal = quick
+      ? `How far did ${who === 'saad' ? 'Saad' : 'Iqra'} get?`
+      : 'Nimra measures it';
     if (!quick) {
       s.ctx.player.teleport(this.frame.world(p.x, 0, p.z + 3));
       this.nimra.put(this.frame.free(p.x + 1.6, p.z + 1.3), this.frame.yaw);
@@ -1166,16 +1192,18 @@ export class Planes implements Club {
       fov = 46;
       rate = 9;
     } else if (phase === 'fly' || (phase === 'rival' && !p.down)) {
-      const back = phase === 'fly' ? 1.02 : 2.1;
+      // Near and from above, so that its wings are seen and not their edge.
+      const near = phase === 'fly';
+      const back = near ? 0.74 : 1.5;
       const c = Math.cos(p.climb * 0.5);
       eye.set(
-        p.x + Math.sin(p.yaw) * back * c + (phase === 'rival' ? 1.2 : 0),
-        Math.max(0.3, p.y + 0.3 - Math.sin(p.climb) * 0.5),
+        p.x + Math.sin(p.yaw) * back * c + (near ? 0 : 0.8),
+        Math.max(0.34, p.y + (near ? 0.36 : 0.45) - Math.sin(p.climb) * 0.4),
         p.z + Math.cos(p.yaw) * back * c,
       );
       look.set(
         p.x - Math.sin(p.yaw) * 3,
-        Math.max(0.2, p.y + p.climb * 1.6),
+        Math.max(-0.5, p.y - 0.75 + p.climb * 1.6),
         p.z - Math.cos(p.yaw) * 3,
       );
       fov = 56 + Math.min(12, p.speed * 1.1);
@@ -1190,7 +1218,7 @@ export class Planes implements Club {
     } else {
       const t = Math.min(1, this.endFor / 6);
       this.endFor += this.dt;
-      eye.set(3.1 - t * 1.4, 1.7, -5.4 - t * 0.7);
+      eye.set(-1.2 + t * 0.9, 1.6, -4.1 - t * 0.6); // past the wind sock
       look.set(-0.1, 1.25, 0.2);
       fov = 48;
       rate = 2.6;
@@ -1231,7 +1259,7 @@ export class Planes implements Club {
     if (this.phase === 'fold' || this.phase === 'card')
       return 'Fold your plane';
     const { saad, iqra } = this.best;
-    return `Throw ${Math.min(this.round + 1, THROWS)} of ${THROWS} · Iqra ${iqra ? iqra.toFixed(1) : '–'} · Saad ${saad ? saad.toFixed(1) : '–'}`;
+    return `${Math.min(this.round + 1, THROWS)} of ${THROWS} · Iqra ${iqra ? iqra.toFixed(1) : '–'} · Saad ${saad ? saad.toFixed(1) : '–'}`;
   }
   world(): WorldHud {
     const { phase, plane: p, strength } = this;
@@ -1350,13 +1378,13 @@ export class Planes implements Club {
       place === 0 ? 'You won the Great Throw' : 'What a day for old paper';
     s.ctx.player.teleport(this.frame.at);
     this.you.root.visible = true;
-    this.you.place(-0.55, 0, 0.3, Math.PI);
+    this.you.place(-0.55, 0, 0.3, 0); // they look at the crowd and into the picture
     this.pose.tracks.handR[0] =
       place === 0 ? [0, 0.3, 1.95, -0.1] : [0, 0.25, 1.05, -0.25];
     const [saadA, iqraA] = this.rivals;
-    iqraA!.put(this.frame.world(0.35, 0, 0.45), this.frame.yaw + Math.PI);
-    saadA!.put(this.frame.world(1.15, 0, 0.55), this.frame.yaw + Math.PI);
-    this.nimra.put(this.frame.world(-1.4, 0, 0.5), this.frame.yaw + Math.PI);
+    iqraA!.put(this.frame.world(0.35, 0, 0.45), this.frame.yaw);
+    saadA!.put(this.frame.world(1.15, 0, 0.55), this.frame.yaw);
+    this.nimra.put(this.frame.world(-1.4, 0, 0.5), this.frame.yaw);
     for (const a of [saadA!, iqraA!, this.nimra]) a.face = undefined;
     this.nimra.remark(s.pick(place === 0 ? says.win : says.lose), 5);
     this.acting.play(this.nimra, 'crowd.applaud', 5);

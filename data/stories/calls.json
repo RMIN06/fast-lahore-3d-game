@@ -494,7 +494,7 @@
           ]
         },
         "2b": {
-          "text": "Eleven seconds! The five-second rule ended six seconds ago! And a man in a blue shirt is still... | looking at it.",
+          "text": "Eleven seconds! The five-second rule ended six seconds ago! | And a man in a blue shirt is still... looking at it.",
           "cue": "cricket",
           "answers": [
             ["Ask him what he saw!", "3a"],

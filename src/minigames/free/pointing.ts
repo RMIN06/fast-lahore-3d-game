@@ -78,6 +78,8 @@ export class Pointing {
     ctx.listen(window, 'blur', () => this.held.clear());
     if (!canvas) return;
     freeMouse();
+    // The mouse itself points: no dot in the middle of the picture.
+    document.documentElement.classList.add('free-mouse');
     // A click from just before the game can still take the mouse.
     ctx.listen(document, 'pointerlockchange', freeMouse);
     const aim = (e: MouseEvent) => {
@@ -153,6 +155,7 @@ export class Pointing {
   }
 
   dispose() {
+    if (this.canvas) document.documentElement.classList.remove('free-mouse');
     this.cursor('');
     this.held.clear();
     this.camera.fov = this.fov;
