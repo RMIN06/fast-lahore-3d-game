@@ -96,10 +96,10 @@ export function shotsOf(block: Block, line: Vec3, yaw: number): Shot[] {
     // Everybody believes that it is over.
     {
       from: LATE - 1.1,
-      eye: p(mx - 1, 2.1, z0 - 31),
+      eye: p(mx + 1.5, 2.1, z0 - 26),
       aim: p(mx, 6.5, z0),
-      fov: 48,
-      eye2: p(mx - 1, 1.9, z0 - 33),
+      fov: 56,
+      eye2: p(mx + 1.5, 1.9, z0 - 27.5),
       aim2: p(mx, 4, z0),
     },
     {

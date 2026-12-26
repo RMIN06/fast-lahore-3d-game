@@ -795,8 +795,8 @@ export class BombGame extends WorldGame {
     const { line, toBlock, block, corners } = this.at,
       { button } = this.safe!;
     if (left > 8.6) {
-      const e = lineView(line, toBlock, -1.75, 1.3, 0.75);
-      return this.look(e, [button.x, button.y + 0.12, button.z], 40);
+      const e = lineView(line, toBlock, -2.2, 1.5, 0.95);
+      return this.look(e, [button.x, button.y + 0.3, button.z], 44);
     }
     if (left > 6.2) {
       // A box from near, the block above it.
@@ -1051,7 +1051,11 @@ export class BombGame extends WorldGame {
       c.setEnabled(false);
       shut.push(c);
     });
-    this.undo.push(() => shut.forEach((c) => c.setEnabled(true)));
+    this.undo.push(() => {
+      shut.forEach((c) => c.setEnabled(true));
+      // The walls are back: nobody may stand in the middle of a room or a wall.
+      this.place(this.at.back, this.at.middle);
+    });
     const { points, index } = netOf(heap, (x, y, z) => outOf(block, x, y, z));
     const net = ctx.world.createCollider(
       ctx.R.ColliderDesc.trimesh(points, index).setFriction(0.9),
