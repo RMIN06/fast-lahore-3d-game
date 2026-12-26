@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Vector3 } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
+import type { Object3D } from 'three';
 import { yawTo } from '../../minigames/kit';
 import type { MiniGameContext } from '../../minigames/types';
 import { useConductStore } from '../../state/conduct-store';
@@ -9,6 +10,44 @@ import { Case, choose, NOTICE_AT } from './rules';
 import { now, start } from './story';
 
 const ids = rumourData.rumours.map((r) => r.id);
+
+/**
+ * Can one point at the added thing? Something is under the point in its middle,
+ * and from one side at least a good part of the looks round it find the thing.
+ */
+function pointable(
+  scene: Object3D,
+  middle: Vector3,
+  at: Vector3,
+  right: string,
+  under: (camera: PerspectiveCamera) => string | undefined,
+): { middle: boolean; share: number } {
+  scene.updateMatrixWorld(true);
+  const camera = new PerspectiveCamera(60, 16 / 9, 0.05, 200);
+  const look = (yaw: number, pitch: number) => {
+    camera.lookAt(middle);
+    camera.rotateY(yaw);
+    camera.rotateX(pitch);
+    camera.updateMatrixWorld(true);
+    return under(camera);
+  };
+  const out = { middle: true, share: 0 };
+  for (const [x, z] of [
+    [0, 6.2],
+    [5, 2],
+    [-5, 2],
+    [0, -7],
+  ] as const) {
+    camera.position.set(at.x + x, at.y + 1.65, at.z + z);
+    out.middle &&= look(0, 0) !== undefined;
+    let found = 0;
+    for (let i = -4; i <= 4; i += 1)
+      for (let j = -4; j <= 4; j += 1)
+        if (look(i * 0.03, j * 0.03) === right) found += 1;
+    out.share = Math.max(out.share, found / 81);
+  }
+  return out;
+}
 
 /** Plays by hand without a screen: runs after the whisper, clicks as told. */
 function play(
@@ -24,10 +63,25 @@ function play(
   let seconds = 0,
     tries = 0,
     level = 0;
+  const under = it_.set.under.bind(it_.set);
+  const found: ({ id: string } & ReturnType<typeof pointable>)[] = [];
   // Without a picture nothing is under the point: the player says what it is.
   it_.set.under = () => {
     const { case_ } = it_;
-    if (case_.level !== level) [level, tries] = [case_.level, 0];
+    if (case_.level !== level) {
+      [level, tries] = [case_.level, 0];
+      const id = case_.telling.add;
+      found.push({
+        id,
+        ...pointable(
+          ctx.scene,
+          it_.set.middle(id, new Vector3()),
+          (it_ as unknown as { kit: { at: Vector3 } }).kit.at,
+          id,
+          under,
+        ),
+      });
+    }
     return click(case_.telling.add, case_.shown(), tries);
   };
   (it_.s as { drawn: boolean }).drawn = false;
@@ -74,6 +128,7 @@ function play(
     result,
     texts,
     goals,
+    found,
     seconds,
     left: { bodies: bodies(), objects: ctx.scene.children.length },
   };
@@ -126,6 +181,11 @@ describe('campus rumours', () => {
     const p = play(id, (right) => right);
     expect(p.result.score.wrong ?? 0).toBe(0);
     expect(badTexts([...p.texts, ...p.goals])).toEqual([]);
+    expect(p.found).toHaveLength(3);
+    for (const f of p.found) {
+      expect(f.middle, `${f.id}: nothing under the point`).toBe(true);
+      expect(f.share, `${f.id}: hard to point at`).toBeGreaterThan(0.05);
+    }
     expect(p.seconds).toBeLessThan(420);
     expect(p.left).toEqual({ bodies: 0, objects: 0 });
     expect(useConductStore.getState().notices).toBe(0);
