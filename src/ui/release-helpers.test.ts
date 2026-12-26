@@ -16,6 +16,18 @@ test('controls help comes from the input map (every binding, readable keys)', ()
   expect(minigame.find((r) => r.action === 'Pass')?.keys).toBe('Right mouse');
 });
 
+test('the help lists the keys at the wheel, each with what it does there', () => {
+  const drive = controlsTable('drive');
+  const row = (action: string) => drive.find((r) => r.action === action)?.keys;
+  expect(row('Gas')).toBe('W / ↑');
+  expect(row('Brake, then reverse')).toBe('S / ↓');
+  expect(row('Handbrake (hold)')).toBe('Space');
+  expect(row('View from inside or from behind')).toBe('C / V');
+  expect(row('Horn')).toBe('H');
+  // Plain words everywhere, no name of an action from the code.
+  for (const r of drive) expect(r.action).toMatch(/^[A-Z][^A-Z]/);
+});
+
 test('with "Arrow keys turn" the help says what Left and Right do', () => {
   const explore = controlsTable('explore', true);
   expect(explore[0]).toEqual({ action: 'Walk', keys: 'W A S D or ↑ ↓' });

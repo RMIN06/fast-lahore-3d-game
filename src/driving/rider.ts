@@ -84,9 +84,11 @@ export class Rider {
     this.figure.group.visible = false;
   }
 
+  private inside = false;
   /** @param inside only the hands and legs are seen: the eyes are in the head. */
   show(on: boolean, inside: boolean): void {
     this.figure.group.visible = on;
+    this.inside = inside;
     const head = this.figure.solver.joints.get('head')?.bone;
     head?.scale.setScalar(inside ? 0.001 : 1);
   }
@@ -196,7 +198,8 @@ export class Rider {
     // Beside it, looking half to the front; then along.
     p.yaw = mix(FORWARD - 0.75, FORWARD, part(k, 0.1, 0.7));
     p.hips = mix(STANDS, sy, over) + 0.05 * Math.sin(Math.PI * over);
-    const calm = clamp(Math.abs(m.ahead) / 14);
+    // Whoever looks through these eyes sits up: else the bars slip out of the picture.
+    const calm = this.inside ? 0 : clamp(Math.abs(m.ahead) / 14);
     p.lean = mix(0.05, 0.1 + 0.08 * calm, over);
     p.spine = mix(
       0.1,

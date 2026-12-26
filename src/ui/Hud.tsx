@@ -10,6 +10,7 @@ import { locationLabel, useWorldStore } from '../state/world-store';
 import { placeName } from '../world/places';
 import { plainNames } from './plain-names';
 import { SkyWindow } from './SkyWindow';
+import { useDriveStore } from '../driving/store';
 
 const DAY_TYPE = {
   weekday: 'Class day',
@@ -97,14 +98,15 @@ function ControlsHint() {
   const people = useNpcStore((s) => s.status !== 'loading');
   const ready = standing && world && people;
   const playing = useMiniGameStore((s) => Boolean(s.active));
+  const driving = useDriveStore((s) => s.on);
   const [shown, setShown] = useState(true);
   useEffect(() => {
     if (!ready) return;
     const timer = setTimeout(() => setShown(false), HINT_MS);
     return () => clearTimeout(timer);
   }, [ready]);
-  // A game tells its own keys.
-  if (!shown || !ready || playing) return null;
+  // A game tells its own keys, and so does a vehicle.
+  if (!shown || !ready || playing || driving) return null;
   return (
     <p className="controls-hint" data-testid="controls-hint">
       {mode === 'free' ? (

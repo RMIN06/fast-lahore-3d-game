@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { INPUT_MAP } from '../systems/input-map';
 import { Crowd, pushOut, safeSpeed } from './dodge';
 import type { Mover, Walker } from './dodge';
-import { exitPlace, exitPlaces } from './exit';
+import { exitPlace, exitPlaces, wayOut } from './exit';
 import { Motion } from './motion';
 import type { Contact, Controls, GroundAt, Surroundings } from './motion';
 import { SPECS } from './specs';
@@ -195,6 +195,21 @@ describe('getting out', () => {
       },
     );
     expect(found!.z).toBeLessThan(0);
+  });
+  test('shut in on all sides, one stands where the vehicle came from', () => {
+    const spec = SPECS.sedan,
+      here = { x: 20, y: 0, z: 0, yaw: 0 };
+    const past = [18, 10, 2].map((x) => ({ x, y: 0, z: 0, yaw: 0 }));
+    const narrow = world((x) => x > 13);
+    expect(exitPlace(spec, here, narrow)).toBeUndefined();
+    const out = wayOut(spec, here, past, narrow)!;
+    expect(out.x).toBeLessThan(13);
+    expect(out.x).toBeGreaterThan(5);
+    // Never into the vehicle itself.
+    expect(
+      pushOut({ x: here.x, z: here.z, yaw: 0, spec }, out.x, out.z, 0.3),
+    ).toBeUndefined();
+    expect(wayOut(spec, here, [], narrow)).toBeUndefined();
   });
   test('all places lie outside the vehicle', () => {
     for (const kind of KINDS)

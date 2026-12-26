@@ -548,6 +548,11 @@ export class Motion {
     this.trail.push(pose);
   }
 
+  /** Where it stood well before, the last place first. */
+  *past(): Generator<Readonly<Pose>> {
+    for (let i = this.trail.length - 1; i >= 0; i -= 1) yield this.trail[i]!;
+  }
+
   /** R: back to a place where it stood well, on its wheels. Tells whether it moved. */
   rescue(): boolean {
     const back = this.trail.length > 2 ? 2 : this.trail.length;

@@ -1,3 +1,4 @@
+import { pushOut } from './dodge';
 import type { VehicleSpec } from './specs';
 
 // Where somebody stands who gets out: beside the door, else the other side,
@@ -37,6 +38,30 @@ export function* exitPlaces(
       yield [-hx - GAP - 0.1 - far, z];
       yield [hx + GAP + 0.1 + far, z];
     }
+}
+
+/**
+ * Shut in on all sides, and out one must: a place the vehicle came past, the last
+ * first. It drove there, so no wall lies in between.
+ */
+export function wayOut(
+  spec: VehicleSpec,
+  at: Spot & { yaw: number },
+  past: Iterable<Readonly<Spot & { yaw: number }>>,
+  world: ExitWorld,
+): Spot | undefined {
+  const here = exitPlace(spec, at, world);
+  if (here) return here;
+  for (const p of past) {
+    const there = exitPlace(spec, p, world);
+    // Not inside the vehicle as it stands now.
+    if (
+      there &&
+      !pushOut({ x: at.x, z: at.z, yaw: at.yaw, spec }, there.x, there.z, 0.3)
+    )
+      return there;
+  }
+  return undefined;
 }
 
 /** The best free place; undefined when the vehicle is shut in on all sides. */

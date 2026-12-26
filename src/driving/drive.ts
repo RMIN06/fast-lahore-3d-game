@@ -30,7 +30,7 @@ import { Around } from './around';
 import { Crowd, safeSpeed } from './dodge';
 import type { Walker } from './dodge';
 import { DriveEffects } from './effects';
-import { exitPlace } from './exit';
+import { exitPlace, wayOut } from './exit';
 import { Fleet } from './fleet';
 import type { Parked, Vehicle } from './fleet';
 import { driver } from './hook';
@@ -56,6 +56,8 @@ type Phase = 'walk' | 'in' | 'drive' | 'stop' | 'out';
 const IN = { car: 1.35, bike: 1.15 },
   OUT = { car: 1.15, bike: 0.95 };
 const HURRY = 3.4;
+/** From the saddle: a little behind the own eyes, wide and lower, so that bars and hands show. */
+export const ON_BIKE = { back: 0.12, up: 0.03, down: -0.52, wide: 8 };
 /** The screen needs this long to go dark (s). */
 const FADE = 0.36;
 const LINES = [
@@ -135,6 +137,8 @@ export class Drive {
   private stuck = 0;
   private started = false;
   private wasDark = false;
+  /** The lamps went on by themselves. */
+  private ownLights = false;
   /** The view on foot, for afterwards, and the one the driver likes. */
   private viewBefore: 'first' | 'third' | undefined;
   private inside = false;
@@ -269,8 +273,10 @@ export class Drive {
   private near(feet: Vec3): readonly Interactable[] {
     if (this.vehicle || !this.allowed()) return [];
     if (useMiniGameStore.getState().active && !mayUseKey()) return [];
-    const list = this.fleet.near(feet, (v) =>
-      this.begin('gone' in v ? this.fleet.take(v) : v),
+    const list = this.fleet.near(
+      feet,
+      (v) => this.begin('gone' in v ? this.fleet.take(v) : v),
+      driver.rig?.look().yaw,
     );
     if (list.length && !this.started) {
       this.started = true;
@@ -314,6 +320,7 @@ export class Drive {
     this.t = 0;
     this.seconds = 0;
     this.wasDark = false;
+    this.ownLights = false;
     this.seat.at = [feet[0], feet[1], feet[2]];
     this.seat.yaw = ref.player.yaw();
     this.seat.walks = true;
@@ -381,8 +388,8 @@ export class Drive {
     const v = this.vehicle;
     if (!v) return;
     if (atOnce) {
-      const at = this.placeToStand(v);
-      this.finish(at);
+      const at = wayOut(v.spec, v.motion, v.motion.past(), this.around);
+      this.finish(at && [at.x, at.y, at.z]);
       return;
     }
     if (this.phase === 'drive') {
@@ -551,6 +558,8 @@ export class Drive {
         v.engine = true;
         sound.runs(m);
         shake(0.006, 0.25, 40);
+        if (this.shutIn(v, 1) && !this.shutIn(v, -1))
+          this.hint('Something is in front of you. S goes back.', 3.2);
       }
       if (listens) {
         const axes = gameInput.axes();
@@ -563,6 +572,7 @@ export class Drive {
         keys.hand ||= gameInput.isHeld('handbrake');
         if (gameInput.consume('headlights')) {
           v.lights = !v.lights;
+          this.ownLights = false;
           fxPlay('fx-drive-gear', { gain: 1 });
         }
         if (gameInput.consume('reset')) this.upright(v);
@@ -641,6 +651,17 @@ export class Drive {
     }
     this.draw(v, dt, sits);
     if (v.engine) this.effects.trail(m, dt, m.gas, this.around.wet);
+  }
+
+  /** Is there something solid close before the nose (1) or behind (-1)? */
+  private shutIn(v: Vehicle, way: 1 | -1): boolean {
+    const m = v.motion,
+      [hx] = v.spec.half;
+    const far = way * (hx + 1.1);
+    return !this.around.open(
+      { x: m.x, y: m.y, z: m.z },
+      { x: m.worldX(far, 0), y: m.y, z: m.worldZ(far, 0) },
+    );
   }
 
   /** On foot to the door; the walking body of the player goes there itself. */
@@ -724,7 +745,9 @@ export class Drive {
     // By themselves when it gets dark; F is for those who know better.
     const dark = air.uDay.value < 0.45 || v.motion.y < -1;
     if (v.engine && dark !== this.wasDark) {
-      if (dark) v.lights = true;
+      // Out of the basement into the sun they go off again, if nobody touched them.
+      if (dark && !v.lights) v.lights = this.ownLights = true;
+      else if (!dark && this.ownLights) v.lights = this.ownLights = false;
       this.wasDark = dark;
     }
   }
@@ -888,7 +911,12 @@ export class Drive {
     const { model, motion: m, spec } = v;
     const { lamps, effects } = this;
     const lit = v.lights && v.engine;
-    lamps.head = lit ? 1 : 0;
+    // From inside one sees the light on the road, not the glowing glass.
+    lamps.head = lit
+      ? usePlayerStore.getState().mode === 'first'
+        ? 0.1
+        : 1
+      : 0;
     lamps.tail = lit ? 1 : 0;
     lamps.brake = v.engine && (m.braking > 0.1 || this.keys.hand) ? 1 : 0;
     lamps.back = v.engine && m.reversing && m.ahead < 0.05 ? 1 : 0;
@@ -899,7 +927,7 @@ export class Drive {
     if (rider && model) {
       const on = this.phase !== 'walk' && this.vehicle === v;
       rider.sit(model.body);
-      rider.show(on, first && sits > 0.8);
+      rider.show(on, first);
       if (on) {
         const look = wrap(driver.rig!.look().yaw - (m.yaw - Math.PI / 2));
         const back = m.reversing && m.ahead < -0.3 && !first ? 1.1 : 0;
@@ -933,7 +961,8 @@ export class Drive {
     model.lenses.forEach((lens, i) => {
       this.eye.copy(lens).applyMatrix4(model.body.matrixWorld);
       if (i < half) {
-        if (lit)
+        // From the seat the glow would lie on the bonnet.
+        if (lit && !first)
           effects.lamp(
             this.eye.x,
             this.eye.y,
@@ -1058,9 +1087,10 @@ export class Drive {
       Math.PI / 2 +
       (m.ahead > 1 ? Math.max(-0.5, Math.min(0.5, drift)) * 0.55 : 0);
     // On a motorbike one sees the handlebar and the own hands.
-    const down = inside ? (bike ? -0.38 : -0.08) : -0.17;
+    const down = inside ? (bike ? ON_BIKE.down : -0.08) : -0.17;
     if (inside !== this.wasInside) {
       this.wasInside = inside;
+      this.wide = inside && bike ? ON_BIKE.wide : 0;
       if (this.phase !== 'out') {
         look.yaw = behind;
         look.pitch = down;
@@ -1075,13 +1105,20 @@ export class Drive {
     this.seenPitch = look.pitch;
     const { camera } = this;
     const fast = Math.min(1, m.speed / spec.top);
-    this.wide += (fast * fast * (inside ? 6 : 11) - this.wide) * blend(3, dt);
+    const wide =
+      fast * fast * (inside ? 6 : 11) + (inside && bike ? ON_BIKE.wide : 0);
+    this.wide += (wide - this.wide) * blend(3, dt);
     this.fov(this.wide);
 
     camera.rotation.order = 'YXZ';
     if (inside && v.model) {
       if (!this.rider?.eyes(m.yaw, this.eye)) return false;
       camera.position.copy(this.eye);
+      if (bike) {
+        camera.position.x -= Math.cos(m.yaw) * ON_BIKE.back;
+        camera.position.z += Math.sin(m.yaw) * ON_BIKE.back;
+        camera.position.y += ON_BIKE.up;
+      }
       camera.rotation.set(
         look.pitch + (m.slope + m.nod) * 0.7,
         look.yaw,
@@ -1159,7 +1196,7 @@ export class Drive {
     const speed = Math.round(m.speed * KMH);
     const gear = !v.engine ? 'N' : m.ahead < -0.2 ? 'R' : String(m.gear + 1);
     const s = useDriveStore.getState();
-    const keys = this.seconds < 14;
+    const keys = this.seconds < 18;
     if (
       s.speed !== speed ||
       s.gear !== gear ||
