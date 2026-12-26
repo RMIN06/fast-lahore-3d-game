@@ -1379,8 +1379,9 @@ export class RepairSession implements Session {
     if (hoots !== Boolean(this.horn)) this.setHorn(hoots);
     if (Math.floor(this.t / 4.2) !== Math.floor((this.t - dt) / 4.2))
       this.friendSays(RIDE, 3);
-    const skip =
-      this.t > 2.5 && (ctx.input.consume('interact') || held.has('KeyE'));
+    // An E from the repair is still waiting there: it must not end the lap.
+    const enough = ctx.input.consume('interact');
+    const skip = this.t > 2.5 && (enough || held.has('KeyE'));
     if (
       (this.stopAt - this.way < 0.12 && honour.v < 0.4) ||
       skip ||

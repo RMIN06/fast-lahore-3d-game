@@ -93,12 +93,21 @@ describe('bike repair session', () => {
       expect(s.hud().goal).toContain(goal);
     }
     expect(s.bike.running).toBe(false);
+    // Hands that work with E: that press must not end the lap later on.
+    ctx.input.down('KeyE');
+    ctx.input.up('KeyE');
     work(s, 'chain');
     for (let i = 0; i < 2 && s.phase === 'work'; i += 1) {
       inside.key('Space', false);
       run(s, 3);
     }
     expect(s.phase).toBe('ride');
+    run(s, 5);
+    expect(s.phase).toBe('ride');
+    ctx.input.down('KeyE');
+    ctx.input.up('KeyE');
+    run(s, 0.2);
+    expect(s.phase).toBe('end');
     s.dispose();
   });
   it('somebody who only waits is told more and more, and it is free', () => {
