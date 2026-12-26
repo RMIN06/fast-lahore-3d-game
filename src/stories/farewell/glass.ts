@@ -51,40 +51,75 @@ export class Glass {
     }
     this.fade = 3.5;
   }
+  /** One egg at a time, or one sees nothing any more. */
   egg(): void {
     const { g, random } = this;
     if (!g) return;
-    const x = GLASS_W * (0.25 + random() * 0.5),
-      y = GLASS_H * (0.2 + random() * 0.3);
-    g.fillStyle = 'rgba(255,252,240,.5)';
-    this.blob(x, y, 74, 12);
-    g.fillStyle = 'rgba(255,178,22,.9)';
-    this.blob(x + 8, y + 4, 34, 9);
-    g.fillStyle = 'rgba(255,240,190,.75)';
-    g.beginPath();
-    g.ellipse(x - 2, y - 8, 8, 5, -0.5, 0, 7);
-    g.fill();
-    // Bits of shell.
-    for (let i = 0; i < 7; i += 1) {
-      g.fillStyle = '#efd8ba';
+    this.clear();
+    const right = random() < 0.5;
+    const x = GLASS_W * (right ? 0.68 + random() * 0.2 : 0.12 + random() * 0.2),
+      y = GLASS_H * (0.16 + random() * 0.26);
+    // The white: clear in the middle, milky at the rim, with arms.
+    const milk = g.createRadialGradient(x, y, 8, x, y, 74);
+    milk.addColorStop(0, 'rgba(255,253,244,.12)');
+    milk.addColorStop(0.72, 'rgba(255,253,244,.3)');
+    milk.addColorStop(1, 'rgba(255,255,250,.62)');
+    g.fillStyle = milk;
+    this.blob(x, y, 62, 15);
+    for (let i = 0; i < 9; i += 1) {
       const a = random() * 6.283,
-        d = 30 + random() * 60;
-      g.beginPath();
-      g.moveTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
-      g.lineTo(x + Math.cos(a) * d + 9 * random(), y + Math.sin(a) * d + 8);
-      g.lineTo(x + Math.cos(a) * d - 7, y + Math.sin(a) * d + 6 * random());
-      g.fill();
+        d = 58 + random() * 46;
+      this.blob(x + Math.cos(a) * d, y + Math.sin(a) * d, 3 + random() * 8, 8);
     }
-    for (let i = 0; i < 6; i += 1)
+    // The yolk has burst and runs.
+    const yx = x + 5,
+      yy = y + 4;
+    const yolk = g.createRadialGradient(yx - 8, yy - 9, 2, yx, yy, 34);
+    yolk.addColorStop(0, '#ffe07a');
+    yolk.addColorStop(0.35, '#ffbe2e');
+    yolk.addColorStop(0.85, '#f39a12');
+    yolk.addColorStop(1, 'rgba(214,120,8,.85)');
+    g.fillStyle = yolk;
+    this.blob(yx, yy, 27, 11);
+    this.blob(yx + 15, yy + 13, 13, 9);
+    g.fillStyle = 'rgba(255,255,255,.8)';
+    g.beginPath();
+    g.ellipse(yx - 9, yy - 11, 5.5, 2.6, -0.6, 0, 7);
+    g.fill();
+    // Bits of shell, bent: light above, dark below.
+    for (let i = 0; i < 6; i += 1) {
+      const a = random() * 6.283,
+        d = 22 + random() * 52,
+        r = 5 + random() * 6,
+        sx = x + Math.cos(a) * d,
+        sy = y + Math.sin(a) * d;
+      g.save();
+      g.translate(sx, sy);
+      g.rotate(random() * 6);
+      g.fillStyle = '#b98f66';
+      g.beginPath();
+      g.moveTo(-r, 1.5);
+      g.lineTo(r * 0.4, r * 0.9 + 1.5);
+      g.lineTo(r, -r * 0.4 + 1.5);
+      g.fill();
+      g.fillStyle = '#efd9bd';
+      g.beginPath();
+      g.moveTo(-r, 0);
+      g.lineTo(r * 0.4, r * 0.9);
+      g.lineTo(r, -r * 0.4);
+      g.fill();
+      g.restore();
+    }
+    for (let i = 0; i < 5; i += 1)
       this.runs.push({
-        x: x + (random() - 0.5) * 100,
-        y: y + 20 + random() * 30,
-        r: 4 + random() * 6,
-        v: 26 + random() * 46,
-        to: y + 90 + random() * 200,
-        dye: i % 2 ? 'rgba(255,186,40,.5)' : 'rgba(255,250,235,.35)',
+        x: x + (random() - 0.5) * 76,
+        y: y + 26 + random() * 22,
+        r: 1.6 + random() * 2.6,
+        v: 18 + random() * 34,
+        to: y + 70 + random() * 130,
+        dye: i % 2 ? 'rgba(250,178,40,.5)' : 'rgba(255,252,240,.34)',
       });
-    this.fade = 5;
+    this.fade = 3.6;
   }
   cream(): void {
     const { g, random } = this;

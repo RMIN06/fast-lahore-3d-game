@@ -46,6 +46,7 @@ const GROWN = 3.7;
 export class CatSet extends RumourSet {
   private readonly puss = new Group();
   private readonly dress = new Group();
+  private readonly specs = new Group();
   private readonly desk: Object3D;
   private readonly tray: Object3D;
   private doll: CatDoll | undefined;
@@ -55,15 +56,16 @@ export class CatSet extends RumourSet {
     const { shop } = this;
     this.own('chair', officeChair(shop), 0, -1.2, Math.PI);
     // A box where the cat is, for the pointer: her own body bends too much for one.
-    const specs = glasses(shop);
-    specs.scale.setScalar(0.1);
-    specs.rotation.y = Math.PI;
-    specs.position.set(0.0, 0.325, 0.128);
+    const { specs } = this;
+    specs.add(glasses(shop));
+    specs.scale.setScalar(0.095);
+    // She looks along x, before she is turned.
+    specs.rotation.y = -Math.PI / 2;
     const tie = necktie(shop);
     tie.scale.setScalar(0.21);
     tie.rotation.set(-0.12, Math.PI, 0, 'YXZ');
     tie.position.set(0, 0.215, 0.105);
-    this.dress.add(specs, tie);
+    this.dress.add(tie);
     this.puss.add(this.dress);
     this.own('cat', this.puss, 0, -1.2);
     this.desk = this.own(
@@ -78,6 +80,7 @@ export class CatSet extends RumourSet {
       (doll) => {
         this.doll = doll;
         if (doll) {
+          doll.wear(specs, -0.019, 0.017);
           doll.mind.heading = -Math.PI / 2;
           doll.pose(0, 1);
         }
@@ -104,7 +107,7 @@ export class CatSet extends RumourSet {
     this.stamps = 0;
     puss.position.set(0, level === 0 ? 0 : 0.515, level === 0 ? -1.2 : -1.12);
     puss.scale.setScalar(level > 1 ? GROWN : 1);
-    dress.visible = level > 0;
+    dress.visible = this.specs.visible = level > 0;
     table.position.set(0, 0, 0.35);
     tray.position.set(-0.3, 0.79, 0.16);
     tray.rotation.y = 0.2;
@@ -177,7 +180,7 @@ export class CatSet extends RumourSet {
           });
         }
         puss.scale.setScalar(size);
-        this.dress.visible = t > 3.5;
+        this.dress.visible = this.specs.visible = t > 3.5;
         this.cue(3.55, () => this.sound('fx-rumours-pop', 0, 2, -1));
         this.cue(4.3, () => {
           this.walk(1, 1.6, 1.9, 1.6);
@@ -304,7 +307,7 @@ export class RobotSet extends RumourSet {
     bot.body.rotation.z = s * 0.05 * amount;
     bot.head.rotation.x = nod;
   }
-  protected act(t: number, _dt: number): void {
+  protected act(t: number): void {
     const { bot, pot, level } = this;
     const g = bot.group;
     if (level === 0) {
@@ -412,7 +415,7 @@ export class RobotSet extends RumourSet {
         this.who(1).play(RAISE);
         this.who(3).play(level === 3 ? CLAP : ARGUE);
       });
-      g.updateMatrixWorld(true);
+      g.updateWorldMatrix(true, true);
       this.p
         .set(0, 0.36, -0.42)
         .multiplyScalar(TALL)
@@ -480,13 +483,17 @@ export class PigeonSet extends RumourSet {
     return this.level === 0
       ? [[0, -1.6, 0.3]]
       : [
-          [0, -1.6, 0.3],
+          [-2.3, -2.4, 0.3],
           [0, -3.4, 1.0],
         ];
   }
   protected open(level: number): void {
     const g = this.bird.group;
     this.fold(0);
+    // The big one needs the room.
+    this.things
+      .get('aerial')
+      ?.position.set(level ? -2.3 : 0, 0, level ? -2.4 : -1.6);
     if (level === 0) {
       g.scale.setScalar(1);
       g.position.set(-2.6, 3.6, 0.4);
@@ -530,7 +537,7 @@ export class PigeonSet extends RumourSet {
     this.card.rotation.set(0, g.rotation.y, 0);
     this.card.scale.setScalar(1.75);
   }
-  protected act(t: number, _dt: number): void {
+  protected act(t: number): void {
     const { bird, level } = this;
     const g = bird.group;
     if (level === 0) {

@@ -77,6 +77,17 @@ export class PropShop extends Shop {
       if (o instanceof SkinnedMesh) source = o;
     });
     if (!source || this.gone) return undefined;
+    // How far the tip of the nose is from the joint of the head: glasses sit there.
+    source.updateWorldMatrix(true, false);
+    const nose = new Vector3(-Infinity, 0, 0),
+      corner = new Vector3(),
+      places = source.geometry.getAttribute('position');
+    for (let i = 0; i < places.count; i += 1)
+      if (corner.fromBufferAttribute(places, i).x > nose.x) nose.copy(corner);
+    source.skeleton.bones
+      .find((b) => b.name === 'head')
+      ?.getWorldPosition(corner);
+    nose.sub(corner);
     const body = new CatBody(source);
     this.geometries.push(source.geometry);
     body.group.traverse((o) => {
@@ -89,7 +100,7 @@ export class PropShop extends Shop {
     });
     (source.material as Material).dispose();
     parent.add(body.group);
-    return new CatDoll(body);
+    return new CatDoll(body, nose);
   }
 }
 
@@ -107,7 +118,15 @@ export class CatDoll {
     lookPitch: 0,
     ground: { height: () => 0 },
   };
-  constructor(readonly body: CatBody) {}
+  constructor(
+    readonly body: CatBody,
+    readonly nose: Vector3,
+  ) {}
+  /** Something the head carries, seen from the tip of the nose: `ahead`, `up`. */
+  wear(o: Object3D, ahead: number, up: number): void {
+    o.position.copy(this.nose).add(new Vector3(ahead, up, 0));
+    this.body.group.getObjectByName('head')?.add(o);
+  }
   pose(dt: number, seconds: number): void {
     // The model asks for these few numbers and the ground, nothing else.
     this.body.pose(this.mind as unknown as CatMind, dt, seconds);
@@ -1385,7 +1404,7 @@ export function whiteboard(shop: PropShop, text: readonly string[]): Group {
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.font = `700 ${h * 0.24}px "Segoe Print", "Comic Sans MS", cursive`;
-      c.fillText(text[0]!, w / 2, h * 0.32);
+      c.fillText(text[0]!, w / 2, h * 0.32, w * 0.9);
       c.fillStyle = '#1c3f94';
       c.font = `600 ${h * 0.13}px "Segoe Print", "Comic Sans MS", cursive`;
       c.fillText(text[1]!, w / 2, h * 0.62);
@@ -1478,7 +1497,8 @@ export function pigeon(shop: PropShop) {
         ring(0.118, -0.01, 0.068, 0.062, -0.2),
         ring(0.14, -0.055, 0.058, 0.056, -0.7),
         ring(0.178, -0.082, 0.04, 0.04, -1.1),
-        ring(0.218, -0.088, 0.028, 0.029, -1.4),
+        ring(0.214, -0.088, 0.029, 0.03, -1.35),
+        ring(0.246, -0.091, 0.026, 0.028, -1.5),
       ],
       1.2,
     ),
@@ -1492,19 +1512,20 @@ export function pigeon(shop: PropShop) {
   // The shader of the feathers reads places of the whole bird.
   skull.translate(0, 0.258, 0);
   const ball = shop.mesh(skull, feathers, head, [0, -0.244, 0]);
-  ball.scale.set(0.9, 1, 1.12);
+  ball.scale.set(0.84, 0.92, 1.16);
+  ball.position.y = -0.244 + 0.258 * 0.08;
   shop.painted(
     [
       piece(
-        new ConeGeometry(0.0095, 0.036, 10),
+        new ConeGeometry(0.0105, 0.05, 12),
         0x2c2f36,
         0.35,
         0,
-        [0, 0.006, -0.05],
-        rot(-Math.PI / 2 - 0.15),
+        [0, 0.002, -0.056],
+        rot(-Math.PI / 2 - 0.22),
       ),
       piece(
-        new SphereGeometry(0.0085, 10, 7),
+        new SphereGeometry(0.0078, 10, 7),
         0xf0ede6,
         0.8,
         0,
@@ -1515,16 +1536,16 @@ export function pigeon(shop: PropShop) {
   );
   for (const s of [-1, 1]) {
     shop.mesh(
-      new SphereGeometry(0.0095, 16, 10),
+      new SphereGeometry(0.0095, 16, 10).scale(0.34, 1, 1),
       shop.plain('#f08a24', 0.12),
       head,
-      [s * 0.0245, 0.017, -0.014],
+      [s * 0.0262, 0.016, -0.012],
     );
     shop.mesh(
-      new SphereGeometry(0.0058, 12, 8),
+      new SphereGeometry(0.0055, 12, 8).scale(0.4, 1, 1),
       shop.plain('#0a0a0a', 0.05),
       head,
-      [s * 0.0295, 0.0175, -0.0155],
+      [s * 0.0284, 0.0162, -0.0126],
     );
   }
   const wings = [-1, 1].map((s) => {
@@ -1534,7 +1555,7 @@ export function pigeon(shop: PropShop) {
     const fan: Vector3[][] = [];
     for (let i = 0; i <= 9; i += 1) {
       const t = i / 9,
-        h = 0.05 * Math.sin(Math.PI * (0.16 + t * 0.8)) ** 0.8 + 0.004;
+        h = 0.053 * Math.min(1, 0.45 + t * 3) * (1 - t) ** 0.62 + 0.004;
       fan.push(
         Array.from({ length: 10 }, (_, k) => {
           const a = (-k / 10) * Math.PI * 2;

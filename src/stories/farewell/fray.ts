@@ -53,7 +53,7 @@ const m = new Matrix4(),
   b = new Vector3(),
   c = new Vector3(),
   look = new Vector3();
-const SIZE: Record<Load, number> = { powder: 0.13, egg: 0.045, garland: 0.24 };
+const SIZE: Record<Load, number> = { powder: 0.16, egg: 0.085, garland: 0.24 };
 
 export class Fray {
   readonly charger = new Charger(0.85);
@@ -139,16 +139,24 @@ export class Fray {
     camera.getWorldDirection(look);
     you.athlete.palm(1, a);
     // The nearest person near the middle, else ten metres on.
-    let far = 11;
+    let far = 11,
+      near: Person | undefined;
     for (const p of this.targets) {
+      if (p === you) continue;
       b.set(p.at.x, p.at.y + 1.25, p.at.z).sub(camera.position);
       const along = b.dot(look);
       if (along < 1 || along > 16) continue;
-      if (b.addScaledVector(look, -along).length() < 0.7)
-        far = Math.min(far, along);
+      if (b.addScaledVector(look, -along).length() < 0.8 && along < far)
+        [far, near] = [along, p];
     }
     b.copy(camera.position).addScaledVector(look, far);
     const s = speedOf(power);
+    // An arm throws a little ahead of somebody who runs, by itself.
+    if (near) {
+      const time = far / s + RELEASE;
+      b.x += near.athlete.vx * time * 0.8;
+      b.z += near.athlete.vz * time * 0.8;
+    }
     // The thrower gives it a little height, as a hand does; strength decides the rest.
     out.copy(b).sub(a).normalize().multiplyScalar(s);
     out.y += (GRAVITY / 2) * Math.min(0.55, far / 13);

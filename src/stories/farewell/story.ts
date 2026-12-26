@@ -320,7 +320,7 @@ class Farewell {
           );
           this.fray.throwAt(p, mode, m.dye, v, 9.5 + s.random() * 2);
           this.fray.hold(p, undefined);
-          m.next = 3.4 + s.random() * 3.4;
+          m.next = 5 + s.random() * 5;
         }
         continue;
       }
@@ -336,7 +336,7 @@ class Farewell {
         continue;
       }
       if (m.roam < 0) {
-        m.roam = 1.6 + s.random() * 2.2;
+        m.roam = 2.4 + s.random() * 2.6;
         const a = s.random() * Math.PI * 2,
           r = 3.4 + s.random() * 2.6;
         let x = you.at.x + Math.sin(a) * r,
@@ -352,7 +352,7 @@ class Farewell {
           (q) => q !== p && Math.hypot(q.at.x - x, q.at.z - z) < 1.1,
         );
         if (!crowded && Math.hypot(x - you.at.x, z - you.at.z) > 2.6)
-          p.go(x, z, 2.4 + s.random() * 1.6);
+          p.go(x, z, 1.9 + s.random() * 1.2);
       }
       if (!p.way) p.see(you);
       else p.athlete.look.set(you.at.x, you.head, you.at.z);

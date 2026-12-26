@@ -89,7 +89,7 @@ export class Whisper {
     g.setIndex(index);
     const uniforms = {
       uTime: { value: 0 },
-      uGlow: { value: 0 },
+      uShine: { value: 0 },
       uTint: { value: new Color() },
     };
     this.ribbon = new Mesh(
@@ -101,13 +101,13 @@ export class Whisper {
         side: DoubleSide,
         vertexShader:
           'attribute vec2 share; varying vec2 vS; void main() { vS = share; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: `uniform float uTime, uGlow; uniform vec3 uTint; varying vec2 vS;
+        fragmentShader: `uniform float uTime, uShine; uniform vec3 uTint; varying vec2 vS;
           void main() {
             float d = abs(vS.y), tail = pow(1.0 - vS.x, 1.3);
             float pulse = 0.75 + 0.25 * sin(vS.x * 46.0 + uTime * 16.0);
             float core = smoothstep(0.16, 0.05, d), halo = exp(-d * d * 7.0) * (1.0 - smoothstep(0.8, 1.0, d));
             vec3 c = mix(uTint, vec3(1.0, 0.97, 0.88), core * 0.85);
-            float a = (core * 0.95 + halo * 0.5 * pulse) * tail * uGlow;
+            float a = (core * 0.95 + halo * 0.5 * pulse) * tail * uShine;
             if (a < 0.004) discard;
             gl_FragColor = vec4(c, a);
             #include <colorspace_fragment>
@@ -151,6 +151,8 @@ export class Whisper {
           transparent: true,
           depthWrite: false,
           opacity: 0,
+          // The fog of the campus needs values that a sprite does not have.
+          fog: false,
         }),
       );
       sprite.visible = false;
@@ -204,7 +206,7 @@ export class Whisper {
     const { ribbon, bits, trail, head } = this;
     const u = ribbon.material.uniforms;
     u.uTime!.value = this.time;
-    u.uGlow!.value = this.glow;
+    u.uShine!.value = this.glow;
     (u.uTint!.value as Color).set(COLORS[Math.min(3, Math.round(this.heat))]!);
     bits.material.uniforms.uHigh!.value = screen;
     ribbon.visible = this.glow > 0.01;

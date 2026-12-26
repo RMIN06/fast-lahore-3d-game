@@ -279,8 +279,8 @@ export class SamosaSet extends RumourSet {
     if (level === 3) {
       // On the far side, low on the wall, turning with the pastry.
       this.plate.visible = k >= 0.995;
-      this.plate.position.set(1.5, 0.52, -1.2 - CAR * 0.545);
-      this.plate.rotation.set(0.42, Math.PI, 0, 'YXZ');
+      this.plate.position.set(2.54, 0.68, -1.8);
+      this.plate.rotation.set(-0.37, 2.096, 0, 'YXZ');
     }
     void dt;
   }
@@ -332,7 +332,10 @@ export class BicycleSet extends RumourSet {
   private readonly flag = new Group();
   private readonly case_: Object3D;
   private readonly lines: LineSegments[] = [];
-  private readonly rope = new LineBasicMaterial({ color: '#e8e2d2' });
+  private readonly rope = new LineBasicMaterial({
+    color: '#e8e2d2',
+    fog: false,
+  });
   constructor(kit: Kit) {
     super(kit);
     const { shop } = this;
@@ -370,12 +373,13 @@ export class BicycleSet extends RumourSet {
       m.compose(p, q, s.setScalar(1.45));
       this.many.setMatrixAt(i, m);
       this.many.setColorAt(i, new Color(BALLOONS[i % BALLOONS.length]));
-      strings.push(p.x, p.y, p.z, 0, 0.97, 0);
+      // All tied to the carrier behind the saddle.
+      strings.push(p.x, p.y, p.z, 0, 0.8, 0.6);
     }
     this.bunch.add(this.many, this.line(strings));
     const single = new Group();
     this.one.position.y = 1.75;
-    single.add(this.one, this.line([0, 1.75, 0, 0, 0.98, 0]));
+    single.add(this.one, this.line([0, 1.75, 0, 0, 0.8, 0.6]));
     single.name = 'single';
     const all = new Group();
     all.add(this.bunch, single);
@@ -664,7 +668,7 @@ export class CoolerSet extends RumourSet {
       (o, i) => (o.rotation.y = Math.sin(t * 2.4 - i * 0.8) * 0.28),
     );
     // Round the neck, the card on the side that nobody sees at once.
-    croc.updateMatrixWorld(true);
+    croc.updateWorldMatrix(true, true);
     p.set(0, 0.42, -0.5).applyQuaternion(croc.quaternion).add(croc.position);
     card.position.copy(p);
     card.rotation.set(0, croc.rotation.y + Math.PI / 2, 0);
