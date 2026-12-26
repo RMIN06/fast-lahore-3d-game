@@ -13,6 +13,8 @@ import type { NavMeshQuery } from 'recast-navigation';
 import { loadVehicle } from '../../../realism/vehicles';
 import { fxLoop, fxPlay } from '../../../fx/sound';
 import type { FxLoop } from '../../../fx/sound';
+import { pointInPolygon } from '../../../systems/campus-geometry';
+import type { Campus } from '../../../types/campus';
 import { groundTypeAt, HARD } from '../../../world/ground-map';
 import type { GroundMap } from '../../../world/ground-map';
 import type { MiniGameContext, Vec3 } from '../../types';
@@ -28,6 +30,8 @@ const ROOM = [
   [11, 8],
 ] as const;
 const WIDE = 1.05;
+/** Pools lie on the ground of the campus, not on terraces (m). */
+const LOW = 0.2;
 
 export interface Lane {
   from: Vec3;
@@ -44,20 +48,29 @@ export interface Lane {
   along: number;
 }
 
+export const insideBuilding = (campus: Campus, x: number, z: number) =>
+  campus.buildings.some(
+    (b) => b.footprint && pointInPolygon([x, z], b.footprint),
+  );
+
 /** Straight pieces of paving beside the way, wide enough for a van and somebody walking. */
 export function lanesBeside(
   query: NavMeshQuery,
   map: GroundMap,
   way: readonly Vec3[],
+  /** Under a roof or in a building no van drives. */
+  indoors: (x: number, z: number) => boolean,
   most = 2,
   apart = 45,
 ): Lane[] {
   const out: Lane[] = [],
     long = wayLength(way);
   const free = (x: number, y: number, z: number) => {
-    if (groundTypeAt(map, x, z) !== HARD) return undefined;
+    if (groundTypeAt(map, x, z) !== HARD || indoors(x, z)) return undefined;
     const at = ground(query, [x, y, z], 0.35);
-    return at && Math.hypot(at[0] - x, at[2] - z) < 0.12 ? at : undefined;
+    return at && at[1] < LOW && Math.hypot(at[0] - x, at[2] - z) < 0.12
+      ? at
+      : undefined;
   };
   for (const [before, after] of ROOM)
     for (
@@ -70,7 +83,7 @@ export function lanesBeside(
       const fx = -Math.sin(yaw),
         fz = -Math.cos(yaw);
       const lane = ((): Lane | undefined => {
-        for (const side of [2.1, -2.1, 2.7, -2.7, 1.6, -1.6])
+        for (const side of [2.1, -2.1, 2.7, -2.7, 1.6, -1.6, 3.6, -3.6])
           // The way itself is never quite straight: a few directions near it.
           for (const turn of [0, 0.12, -0.12, 0.25, -0.25])
             for (const way1 of [-1, 1]) {

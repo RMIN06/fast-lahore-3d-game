@@ -91,6 +91,10 @@ const state = async (page: Page) =>
     .getAttribute('data-state', { timeout: 4000 })
     .catch(() => '')) ?? '';
 
+/** What a game shows before its clock runs: the start card, or its own brief. */
+const card = (page: Page) =>
+  page.getByTestId('start-card').or(page.getByTestId('world-brief'));
+
 async function open(page: Page, id: string, mode = MODES[id]!) {
   await page.keyboard.press('KeyP');
   const phone = page.getByRole('dialog', { name: 'Phone' });
@@ -98,14 +102,20 @@ async function open(page: Page, id: string, mode = MODES[id]!) {
   await phone.getByTestId(`play-${id}-${mode}`).click();
   await expect(phone).toBeHidden();
   await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
-  await expect(page.getByTestId('world-brief')).toBeVisible({
-    timeout: 30_000,
-  });
+  await expect(card(page)).toBeVisible({ timeout: 30_000 });
 }
 const begin = async (page: Page) => {
   await page.keyboard.press('KeyE');
-  await expect(page.getByTestId('world-brief')).toBeHidden();
+  await expect(card(page)).toBeHidden();
 };
+/** Out of a game: from its card at once, else by way of the Esc menu if it has one. */
+async function leave(page: Page) {
+  await page.keyboard.press('Escape');
+  const menu = page.getByTestId('esc-leave');
+  await expect(menu.or(page.getByTestId('mg-last'))).toBeAttached();
+  await page.waitForTimeout(300);
+  if (await menu.isVisible()) await menu.click();
+}
 
 /** `crossed`: the player has been to another part of the campus. */
 async function expectBack(
@@ -155,7 +165,7 @@ test('Esc leaves every game, and everything is as it was', async ({ page }) => {
             (before as { pretend: object }).pretend,
           );
       }
-      await page.keyboard.press('Escape');
+      await leave(page);
       await expectBack(page, id, 'exited', before, false);
     }
   }
@@ -209,16 +219,33 @@ test('rain dash: from roof to roof to the goal', async ({ page }) => {
       timeout: 20_000,
     })
     .toBe(0);
+  // A gust turns the umbrella over; three presses bring it back.
+  await inside(
+    page,
+    'player.teleport([...game.from]); game.storm.nextGust = 0.1; game.storm.nextBurst = 60;',
+  );
+  await expect.poll(() => state(page), { timeout: 20_000 }).toContain(' over');
+  for (let i = 0; i < 3; i += 1) {
+    await page.keyboard.press('KeyE');
+    await page.waitForTimeout(250);
+  }
+  expect(await inside(page, 'return game.dash.over')).toBe(false);
+  // The goal does not count before the friend has given the last page.
+  await inside(page, 'player.teleport([...game.to])');
+  await page.waitForTimeout(800);
+  expect(await inside(page, 'return game.stage')).toBe('play');
+  await inside(page, 'player.teleport([...game.via])');
+  await expect.poll(() => state(page), { timeout: 10_000 }).toContain(' met');
   await inside(page, 'player.teleport([...game.to])');
   await expect(page.getByTestId('mg-last')).toHaveText('raindash:finished', {
-    timeout: 15_000,
+    timeout: 25_000,
   });
   await expect(page.getByText(/pages dry in/)).toBeVisible();
   await expectBack(page, 'raindash', 'finished', before);
   // Another round from the card.
   await page.getByTestId('mg-again').click();
-  await expect(page.getByTestId('world-brief')).toBeVisible();
-  await page.keyboard.press('Escape');
+  await expect(card(page)).toBeVisible({ timeout: 30_000 });
+  await leave(page);
   await expectBack(page, 'raindash', 'exited', before);
   expect(errors).toEqual([]);
 });

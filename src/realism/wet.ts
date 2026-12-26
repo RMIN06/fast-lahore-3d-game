@@ -5,10 +5,11 @@ import { POOL_GLSL, PUDDLE_GLSL } from '../fx/water-shape';
 // and the campus upside down in the water. Written for atmosphere.ts, which puts
 // it into three.js' own shaders. All of it is skipped while the campus is dry.
 
-/** Side of the picture from above (m), height of its camera and how far down it sees. */
+/** Side of the picture from above (m), height of its camera, how far down it sees, and its size. */
 export const AREA = 72,
   TOP = 45,
-  DEPTH = 60;
+  DEPTH = 60,
+  PIXELS = 768;
 
 /** Height of the highest thing at a point (m); needs \`uRoof\` and \`uRoofAt\`. */
 export const ROOF_GLSL = /* glsl */ `
@@ -26,6 +27,21 @@ export const WET_PARS_GLSL = /* glsl */ `
   ${ROOF_GLSL}
   ${PUDDLE_GLSL}
   ${POOL_GLSL}
+  /** Share of open sky over a point at height y: 0 dry .. 1, soft between the texels. */
+  float openAt(vec2 at, float y){
+    const float texel = ${(AREA / PIXELS).toFixed(5)};
+    vec2 g = (at - uRoofAt.xy) / texel - 0.5, f = fract(g), o = uRoofAt.xy + (floor(g) + 0.5) * texel;
+    f = f * f * (3.0 - 2.0 * f);
+    vec4 s = step(vec4(roofAt(o), roofAt(o + vec2(texel, 0.0)), roofAt(o + vec2(0.0, texel)), roofAt(o + vec2(texel))), vec4(y));
+    return mix(mix(s.x, s.y, f.x), mix(s.z, s.w, f.x), f.y);
+  }
+  /** The first drops: round spots, one in each small square, each at its own moment. */
+  float firstDrops(vec2 at){
+    vec2 q = at * 17.0, id = floor(q);
+    float h = nHash(id);
+    vec2 d = fract(q) - 0.5 - (vec2(nHash(id + 7.1), nHash(id + 3.7)) - 0.5) * 0.5;
+    return mix(h * 0.9, 1.0, smoothstep(0.14, 0.24, length(d) * (0.7 + 0.6 * h)));
+  }
   /** One drop after the other falls into each square; its ring runs outwards. Slope of the water. */
   vec2 dropRing(vec2 p, float cell, float turn){
     vec2 q = p / cell + turn * 7.3, id = floor(q);
@@ -51,12 +67,11 @@ export const WET_GLSL = /* glsl */ `
     // Under roofs and trees it stays dry; the rain blows in a little, not everywhere the same.
     float wetOpen = uRain.w;
     if (roofKnown(wetAt)) {
-      vec2 wetIn = wetAt + wetN.xz * 0.3 + (vec2(wetWide, nValue(wetAt * 1.3 + 40.0)) - 0.5) * 0.9;
-      vec2 wetBy = vec2(0.16, 0.09) + 0.22 * (nHash(floor(wetAt * 60.0)) - 0.5);
-      wetOpen = 0.34 * step(roofAt(wetIn), vFogWorld.y + 0.7) + 0.33 * step(roofAt(wetIn + wetBy), vFogWorld.y + 0.7) + 0.33 * step(roofAt(wetIn - wetBy.yx * vec2(1.0, -1.0)), vFogWorld.y + 0.7);
+      vec2 wetIn = wetAt + wetN.xz * 0.3 + (vec2(wetWide, nValue(wetAt * 1.3 + 40.0)) - 0.5) * 0.9 + (vec2(nValue(wetAt * 9.0), nValue(wetAt * 9.0 + 31.0)) - 0.5) * 0.24;
+      wetOpen = openAt(wetIn, vFogWorld.y + 0.7);
     }
     // First single dark spots, then all of it; it dries in patches.
-    float wetFine = mix(nHash(floor(wetAt * 26.0 + wetWide)), 0.5, smoothstep(4.0, 14.0, wetFar));
+    float wetFine = mix(firstDrops(wetAt), 0.75, smoothstep(4.0, 14.0, wetFar));
     float wetFrom = (0.62 * wetWide + 0.38 * wetFine) * 0.75;
     float wetFilm = smoothstep(wetFrom, wetFrom + 0.25, uWeather.z) * wetOpen;
     if (vFogWorld.y < 0.24 && wetN.y > 0.5) {
@@ -98,20 +113,31 @@ export const MIRROR_GLSL = /* glsl */ `
   if (wetShine > 0.01 && uMirrorInfo.x > 0.0) {
     vec4 wetClip = uMirrorAt * vec4(vFogWorld.x, uMirrorInfo.z, vFogWorld.z, 1.0);
     vec2 wetUv = wetClip.xy / wetClip.w + wetRipple * vec2(0.5, 0.9);
-    vec2 wetEdge = smoothstep(vec2(0.0), vec2(0.03), wetUv) * smoothstep(vec2(1.0), vec2(0.97), wetUv);
+    // The mirror sees exactly what the screen sees; only waves look past its edge.
+    wetUv = clamp(wetUv, 0.004, 0.996);
     float wetSharp = smoothstep(0.15, 0.7, wetPool);
     vec3 wetSeen = textureLod(uMirror, wetUv, mix(2.5, 0.0, wetSharp)).rgb;
     // A thin film smears everything up and down, as wet roads do.
-    if (wetSharp < 0.99) wetSeen = mix((wetSeen + textureLod(uMirror, wetUv + vec2(0.0, 0.05), 3.0).rgb + textureLod(uMirror, wetUv - vec2(0.0, 0.05), 3.0).rgb) / 3.0, wetSeen, wetSharp);
+    if (wetSharp < 0.99) {
+      vec3 wetLong = wetSeen;
+      for (int i = 1; i < 4; i++) {
+        vec2 wetOff = vec2(0.0, 0.045 * float(i));
+        wetLong += textureLod(uMirror, min(wetUv + wetOff, 0.996), 3.0).rgb + textureLod(uMirror, max(wetUv - wetOff, 0.004), 3.0).rgb;
+      }
+      wetSeen = mix(wetLong / 7.0, wetSeen, wetSharp);
+    }
     if (uMirrorInfo.y > 0.0) {
       // The picture is finished for the screen: back to light (the film curve turned round).
       wetSeen = pow(wetSeen, vec3(2.2)) * 0.97;
       wetSeen = (0.59 * wetSeen - 0.03 + sqrt(max(vec3(0.0), (0.03 - 0.59 * wetSeen) * (0.03 - 0.59 * wetSeen) + 0.56 * wetSeen * (2.51 - 2.43 * wetSeen)))) / (2.0 * (2.51 - 2.43 * wetSeen)) / uMirrorInfo.y;
     }
-    // The eye meets water at a flat angle: there it shines more than the model says.
-    radiance *= 1.0 + 1.7 * wetShine;
-    wetSeen *= 1.0 + 1.7 * wetShine;
-    radiance = mix(radiance, wetSeen, min(1.0, wetShine * 1.2) * wetEdge.x * wetEdge.y * uMirrorInfo.x);
+    // Water has a skin of its own over the stone: at a flat angle it shines much
+    // more than rough stone would, so it is added here and not left to the stone.
+    vec3 wetEye = normalize(cameraPosition - vFogWorld);
+    float wetFresnel = 0.03 + 0.97 * pow(1.0 - clamp(wetEye.y + (wetRipple.x + wetRipple.y) * 0.6, 0.0, 1.0), mix(3.6, 4.4, wetSharp));
+    float wetOver = min(1.0, wetShine * 1.15);
+    radiance *= 1.0 - wetOver;
+    reflectedLight.indirectSpecular += wetSeen * min(0.85, wetFresnel) * wetOver;
   }
 #endif
 `;

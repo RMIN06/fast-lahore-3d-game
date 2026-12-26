@@ -7,7 +7,7 @@ import { air } from './atmosphere';
 import { crowns, curtains, drips, drops } from './rain-drops';
 import { look } from './rain-look';
 import { Splashes } from './splashes';
-import { AREA, DEPTH, TOP } from './wet';
+import { AREA, DEPTH, PIXELS, TOP } from './wet';
 
 /**
  * Rain round the player: drops of all sizes, curtains of it farther away, small
@@ -20,8 +20,7 @@ const DROPS = 5200,
   CROWNS = 1500,
   DRIPS = 420;
 /** Pixels of the picture from above, and how far one walks before a new one. */
-const PIXELS = 768,
-  RENEW = 14;
+const RENEW = 14;
 /** Share of the wind that the drops take on. */
 const LEAN = 0.5;
 /** Drips are looked for this far around the eye (m). */

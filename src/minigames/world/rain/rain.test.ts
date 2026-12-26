@@ -11,7 +11,7 @@ import type { GroundMap } from '../../../world/ground-map';
 import { createNpcSim } from '../../../world/npc-world';
 import type { Vec3 } from '../../types';
 import { placeAt, worldGames } from '../data';
-import { ground, walkVia, wayLength } from '../routes';
+import { ground, pointAlong, walkVia, wayLength } from '../routes';
 import {
   closing,
   drench,
@@ -33,7 +33,7 @@ import {
 } from './rules';
 import type { Dash, DashEvent, StormEvent, Surroundings } from './rules';
 import { clothAt } from './umbrella';
-import { lanesBeside, reachOf } from './van';
+import { insideBuilding, lanesBeside, reachOf } from './van';
 import type { Lane } from './van';
 
 const campus = loadCampus(campusJson, { mode: 'site-plan' }).campus;
@@ -49,6 +49,7 @@ beforeAll(async () => {
     campus,
   ).query;
 });
+const indoors = (x: number, z: number) => insideBuilding(campus, x, z);
 const wayOf = (r: (typeof worldGames.rain)[number]): Vec3[] =>
   walkVia(
     query,
@@ -92,7 +93,18 @@ describe('the ways', () => {
   test('a van has room beside the way: its lane is paved and free', () => {
     const found = worldGames.rain.map((r) => {
       const way = wayOf(r);
-      const lanes = lanesBeside(query, GROUND, way);
+      const lanes = lanesBeside(query, GROUND, way, indoors);
+      const dry = Array.from({ length: Math.floor(wayLength(way)) }, (_, i) =>
+        pointAlong(way, i),
+      ).filter((p) => indoors(p.at[0], p.at[2])).length;
+      console.info(
+        r.id,
+        'indoors',
+        dry,
+        'of',
+        wayLength(way) | 0,
+        lanes.map((l) => [l.along, l.before]),
+      );
       for (const l of lanes) {
         expect(Math.hypot(l.dx, l.dz)).toBeCloseTo(1);
         // Never over the start or the goal.
@@ -135,7 +147,7 @@ describe('umbrella', () => {
   test('three presses bring it back, one more does nothing', () => {
     const d = newDash();
     run(d, 4, { gust: 1 });
-    expect(shelter(d, 0, false)).toBeLessThan(0.15);
+    expect(shelter(d, 0, false)).toBeLessThan(0.25);
     for (let i = 1; i < TURNS; i += 1) expect(turnBack(d)).toBe(false);
     expect(turnBack(d)).toBe(true);
     expect(turnBack(d)).toBe(false);
@@ -292,7 +304,7 @@ describe('the storm', () => {
       const roof = careful && s.burst > 0 && gone % 25 < 2;
       const tight =
         careful && !d.over && (gust > 0 || (gustSoon > 0 && gustSoon < 1));
-      const wading = !careful && random() < 0.008;
+      const wading = !careful && random() < 0.003; // a deep puddle every 50 m
       const speed = d.down > 0 || roof ? 0 : tight ? 1.7 : careful ? 4.2 : 4.8;
       stepDash(d, dt, {
         cover: roof ? 1 : 0,
@@ -325,9 +337,10 @@ describe('the storm', () => {
     }
   });
   test('a careless one arrives as well, mostly, but with fewer pages', () => {
-    const metres = wayLength(wayOf(worldGames.rain[0]!));
-    const ends = Array.from({ length: 40 }, (_, i) =>
-      play(metres, i + 1, false),
+    const all = worldGames.rain.map((r) => wayLength(wayOf(r)));
+    console.info('ways', all);
+    const ends = Array.from({ length: 60 }, (_, i) =>
+      play(all[i % 3]!, i + 1, false),
     );
     const mean = ends.reduce((n, e) => n + e.pages, 0) / ends.length;
     console.info(
@@ -337,7 +350,7 @@ describe('the storm', () => {
       ends.filter((e) => e.there).length,
     );
     expect(mean).toBeLessThan(4);
-    expect(ends.filter((e) => e.there).length).toBeGreaterThan(20);
+    expect(ends.filter((e) => e.there).length).toBeGreaterThan(40);
   });
   test('nobody waits for ever: standing still ends the round too', () => {
     const d = newDash(),

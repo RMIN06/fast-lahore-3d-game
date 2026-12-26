@@ -10,7 +10,7 @@ export const PAGES = 5;
 export const LOST_AT = [28, 46, 64, 82, 100] as const;
 
 /** Full rain on somebody without an umbrella soaks everything in this time (s). */
-const SOAK_S = 34;
+const SOAK_S = 54;
 /** Running into the rain one meets more of it. */
 const RUNNING = 1.15,
   SPRINT = 4.8;
@@ -26,7 +26,7 @@ const SPLASH = 3,
 const CLOTH = 0.88,
   BENT = 0.3,
   SIDE = 0.42,
-  TURNED = 0.12;
+  TURNED = 0.2;
 /** A gust weaker than this only makes the cloth flap. */
 const CALM = 0.42;
 /** Presses of E that turn the umbrella back. */

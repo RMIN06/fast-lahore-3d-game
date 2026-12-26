@@ -183,7 +183,7 @@ export class Umbrella {
       c = new Color();
     for (let r = 0; r <= RINGS; r += 1)
       for (let s = 0; s <= SEGS; s += 1) {
-        c.copy(r >= RINGS - 1 ? light : dark);
+        c.copy(r === RINGS ? light : dark);
         if (Math.floor(s / PER) % 2) c.multiplyScalar(1.22);
         // The seams over the ribs are darker.
         if (s % PER === 0) c.multiplyScalar(0.78);

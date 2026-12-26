@@ -52,7 +52,7 @@ import {
   turnBack,
 } from './rules';
 import { fist, Umbrella } from './umbrella';
-import { lanesBeside, reachOf, Van } from './van';
+import { insideBuilding, lanesBeside, reachOf, Van } from './van';
 
 const GROUND = groundJson as GroundMap;
 /** Roofs are looked for on a grid (m); dry places are shown when they are this far apart. */
@@ -209,7 +209,7 @@ class RainDash extends WorldGame {
       : { friend: 'Hamza', clerk: 'Usman sahib' };
     const people: [PersonId, PersonId] = woman
       ? ['student_f2', 'student_f3']
-      : ['student_m2', 'student_m4'];
+      : ['student_m2', 'teacher'];
     this.friend = this.waiting(people[0], '#6b3f3a', this.via, way, true);
     this.clerk = this.waiting(people[1], '#3c4654', this.to, way, false);
     this.undo.push(() => {
@@ -217,7 +217,9 @@ class RainDash extends WorldGame {
       this.clerk.dispose();
     });
 
-    for (const lane of lanesBeside(walkMap.query!, GROUND, way)) {
+    for (const lane of lanesBeside(walkMap.query!, GROUND, way, (x, z) =>
+      insideBuilding(loadedCampus.campus, x, z),
+    )) {
       const van = new Van(ctx, this.root as never, lane, drawnGroundAt);
       this.vans.push(van);
       this.undo.push(
@@ -563,21 +565,26 @@ class RainDash extends WorldGame {
       wb = wx * sin + wz * cos,
       wl = Math.hypot(wr, wb) || 1;
     c.wind = Math.atan2(wb, wr);
-    const pull = Math.min(1, c.strain * 1.1 + c.gust * 0.35) * (1 - this.hold);
+    // Inside out it hangs ahead, where one sees what has happened to it.
+    const o = smooth(c.over * 1.6);
+    const pull =
+      Math.min(1, c.strain * 1.1 + c.gust * 0.35) *
+      (1 - this.hold) *
+      (1 - 0.75 * o);
 
     const step = Math.sin(this.bob) * 0.012,
       low = 1 - Math.abs(Math.cos(this.bob)) * 0.012;
     const h = this.hold;
     // Hand low on the right, tip over the head; tight: lower and against the rain ahead.
     a.set(
-      0.2 - 0.06 * h + (wr / wl) * 0.05 * pull,
-      (-0.4 + 0.03 * h) * low,
-      -0.37 - 0.03 * h + step,
+      0.21 - 0.06 * h - 0.03 * o + (wr / wl) * 0.05 * pull,
+      (-0.25 - 0.02 * h - 0.03 * o) * low,
+      -0.43 - 0.03 * h - 0.05 * o + step,
     );
     b.set(
-      0.1 - 0.02 * h + (wr / wl) * 0.24 * pull,
-      0.35 - 0.08 * h - 0.05 * pull,
-      -0.24 - 0.13 * h + (wb / wl) * 0.24 * pull + step,
+      0.1 - 0.02 * h - 0.06 * o + (wr / wl) * 0.24 * pull,
+      0.5 - 0.1 * h - 0.05 * pull - 0.24 * o,
+      -0.28 - 0.17 * h - 0.66 * o + (wb / wl) * 0.24 * pull + step,
     );
     if (c.shut > 0) {
       a.lerp(this.fallEye.set(0.26, -0.5, -0.45), c.shut);
@@ -610,7 +617,11 @@ class RainDash extends WorldGame {
       .applyQuaternion(q)
       .add(u.group.position);
     const f = folder.group;
-    a.set(-0.27 - 0.1 * h, -0.27 - 0.34 * h + Math.cos(this.bob) * 0.008, -0.5);
+    a.set(
+      -0.3 - 0.08 * h,
+      -0.29 - 0.32 * h + Math.cos(this.bob) * 0.008,
+      -0.56,
+    );
     f.position.copy(a).applyQuaternion(q).add(camera.position);
     q2.setFromAxisAngle(SIDE, -0.42);
     f.quaternion.multiplyQuaternions(q, q2);
