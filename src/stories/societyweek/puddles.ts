@@ -149,7 +149,7 @@ export class Puddles implements Club {
     // Those who folded the other boats, and Nimra at the string.
     const fans = data.planes.crowd;
     const places = [
-      [-7.9, 1.6],
+      [-3.6, 6.3],
       [-3.4, 2.1],
       [2.2, 0.4],
       [-7.2, -3.6],
@@ -979,9 +979,11 @@ export class Puddles implements Club {
         .map((q, i) => ({
           name: i ? data.puddles.boats[i - 1]!.name : 'You',
           place: q.place || 4,
+          way: q.way,
         }))
-        .sort((a, c) => a.place - c.place)
-        .map((q) => `${q.place}. ${q.name}`),
+        // Two may still be on their way: the nearer one is before the other.
+        .sort((a, c) => a.place - c.place || c.way - a.way)
+        .map((q, i) => `${i + 1}. ${q.name}`),
     };
   }
   private *drift(seconds: number): Step {

@@ -73,7 +73,7 @@ const CROWD: readonly (readonly [string, 'male' | 'female'])[] = [
 ];
 
 /** Where the duff is played, and where it is held before the body. */
-const PARTNER = { x: -2.05, z: -0.6, yaw: -0.55 };
+const PARTNER = { x: -2.25, z: -0.55, yaw: -1.7 };
 const SKIN = { x: -0.06, y: 1.22, z: -0.37, r: 0.19 };
 const striking = (): Stance & { tracks: { handR: number[][] } } => ({
   width: 0.16,
@@ -86,6 +86,7 @@ const striking = (): Stance & { tracks: { handR: number[][] } } => ({
     elbowL: [[0, -0.8, -0.6, 0.1]],
     elbowR: [[0, 0.8, -0.35, 0.3]],
     curl: [[0, 0.6, 0.1]],
+    reach: [[0, 1, 1]], // without it both arms only hang
   },
 });
 /** How far the hand is from the skin when it is struck at 0, 1, 2 … `last` beats. */
@@ -114,6 +115,7 @@ const speaking = (): Stance & {
     elbowL: [[0, -0.8, -0.6, 0.2]],
     elbowR: [[0, 0.8, -0.6, 0.2]],
     curl: [[0, 0.5, 0.15]],
+    reach: [[0, 1, 1]],
   },
 });
 
@@ -460,6 +462,7 @@ export class Poems implements Club {
     one!.visible = false;
     return {
       board,
+      frame,
       ball,
       duff,
       page: page.mesh,
@@ -672,6 +675,9 @@ export class Poems implements Club {
       art.page.position.copy(this.at).add(this.size.set(0.03, 0.07, 0.0));
       art.page.rotation.set(-0.5, 0.15, 0);
       this.hop(art.ball);
+      // Read only from the stage; from the rows its back would hide everything.
+      if (this.view === 'end')
+        art.board.mesh.visible = art.frame.visible = art.ball.visible = false;
       this.play(dt, art.duff);
     }
   }
