@@ -57,7 +57,7 @@ const IN = { car: 1.35, bike: 1.15 },
   OUT = { car: 1.15, bike: 0.95 };
 const HURRY = 3.4;
 /** From the saddle: a little behind the own eyes, wide and lower, so that bars and hands show. */
-export const ON_BIKE = { back: 0.12, up: 0, down: -0.42, wide: 7 };
+export const ON_BIKE = { back: 0.12, up: 0.03, down: -0.52, wide: 8 };
 /** The screen needs this long to go dark (s). */
 const FADE = 0.36;
 const LINES = [
@@ -927,7 +927,7 @@ export class Drive {
     if (rider && model) {
       const on = this.phase !== 'walk' && this.vehicle === v;
       rider.sit(model.body);
-      rider.show(on, first && sits > 0.8);
+      rider.show(on, first);
       if (on) {
         const look = wrap(driver.rig!.look().yaw - (m.yaw - Math.PI / 2));
         const back = m.reversing && m.ahead < -0.3 && !first ? 1.1 : 0;
@@ -961,7 +961,8 @@ export class Drive {
     model.lenses.forEach((lens, i) => {
       this.eye.copy(lens).applyMatrix4(model.body.matrixWorld);
       if (i < half) {
-        if (lit)
+        // From the seat the glow would lie on the bonnet.
+        if (lit && !first)
           effects.lamp(
             this.eye.x,
             this.eye.y,
@@ -1089,6 +1090,7 @@ export class Drive {
     const down = inside ? (bike ? ON_BIKE.down : -0.08) : -0.17;
     if (inside !== this.wasInside) {
       this.wasInside = inside;
+      this.wide = inside && bike ? ON_BIKE.wide : 0;
       if (this.phase !== 'out') {
         look.yaw = behind;
         look.pitch = down;
