@@ -112,9 +112,13 @@ const begin = async (page: Page) => {
 async function leave(page: Page) {
   await page.keyboard.press('Escape');
   const menu = page.getByTestId('esc-leave');
-  await expect(menu.or(page.getByTestId('mg-last'))).toBeAttached();
-  await page.waitForTimeout(300);
+  const gone = async () =>
+    (await page.getByTestId('mg-id').textContent())?.trim() === 'none';
+  await expect
+    .poll(async () => (await menu.isVisible()) || (await gone()))
+    .toBe(true);
   if (await menu.isVisible()) await menu.click();
+  await expect.poll(gone).toBe(true);
 }
 
 /** `crossed`: the player has been to another part of the campus. */
