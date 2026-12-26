@@ -220,11 +220,16 @@ export class LiveSession extends StorySession {
     // The body of the campus is drawn in third person only; the story has its own.
     const player = usePlayerStore.getState();
     const { mode } = player;
+    // The script puts the player elsewhere already behind the start card.
+    const feet = ctx.player.feet(),
+      yaw = ctx.player.yaw();
     super(ctx, (stage) => {
       live = new Live(stage);
       stage.onEnd(() => {
         live!.lensBack();
         usePlayerStore.getState().setMode(mode);
+        ctx.player.teleport(feet);
+        ctx.player.setYaw(yaw);
       });
       return script(stage, live);
     });

@@ -1,5 +1,5 @@
 import { Ray, Vector3 } from 'three';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import type { Session } from '../../minigames/types';
 import { isPrayerPlace } from '../kit/ground';
 import { badTexts, testContext } from '../kit/testing';
@@ -273,6 +273,24 @@ describe('every game can be played to its end', () => {
     expect(result?.score.wahs).toBe(0);
   });
 
+  test('poems: a click in the Esc menu is no word of the poem', () => {
+    const { ctx } = testContext('menu');
+    const session = new SocietySession(ctx, 'poems');
+    const club = session.club as Poems;
+    session.whileCard(0.1);
+    for (let i = 0; i < 400 && !club.line; i += 1) session.update(1 / 20);
+    const heard = vi.spyOn(club.line!, 'press');
+    session.whileCard(0.1);
+    club.speak();
+    session.whileCard(0.1);
+    session.update(1 / 20);
+    expect(heard).not.toHaveBeenCalled();
+    club.speak();
+    session.update(1 / 20);
+    expect(heard).toHaveBeenCalledOnce();
+    session.dispose();
+  });
+
   test('puddles: blowing from behind wins time', () => {
     const { result } = run('puddles', (session) => {
       const club = session.club as Puddles;
@@ -301,5 +319,16 @@ describe('every game can be played to its end', () => {
   test('puddles: without a breath the race still ends', () => {
     const { result } = run('puddles', () => undefined);
     expect(result?.score.place).toBe(4);
+  });
+  test('puddles: when every boat hangs somewhere the race is over in time', () => {
+    const { result } = run('puddles', (session) => {
+      const { boats } = session.club as Puddles;
+      boats.forEach((b, i) => {
+        [b.x, b.z] = pointAt(6 - i);
+        b.vx = b.vz = 0;
+      });
+    });
+    expect(result?.score.seconds).toBeGreaterThanOrEqual(240);
+    expect(result?.score.seconds).toBeLessThan(242);
   });
 });

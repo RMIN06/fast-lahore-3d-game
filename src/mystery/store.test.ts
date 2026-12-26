@@ -12,6 +12,7 @@ import {
   ALL_POINTS,
   firstTab,
   huntById,
+  isOwed,
   messages,
   targetNow,
   THINGS,
@@ -282,4 +283,31 @@ test('only a search that goes on takes the mouse, leaving does not', () => {
   s().close();
   expect(requestPointerLock).toHaveBeenCalledTimes(1);
   stage.current = undefined;
+});
+
+test('all things on the shelf without their mission: the reward is owed, once', () => {
+  expect(isOwed()).toBe(false);
+  for (const i of ITEMS) s().find(i.id);
+  expect(points().missions).toContain('hidden-things');
+  expect(isOwed()).toBe(false);
+  // WASTED takes the mission, but the things stay on the shelf.
+  useConductStore.setState({ progress: structuredClone(NONE) });
+  expect(s().find(ITEMS[0]!.id)).toBe(false);
+  expect(isOwed()).toBe(true);
+  s().reap();
+  expect(points()).toEqual({
+    missions: ['hidden-things'],
+    points: ALL_POINTS,
+    bombs: 1,
+  });
+  expect(isOwed()).toBe(false);
+});
+
+test('back to the title: the photo goes into the pocket', () => {
+  useAppStore.setState({ screen: 'game' });
+  s().start('story');
+  s().solve();
+  useAppStore.getState().exitToTitle();
+  expect(s().hunt).toBeUndefined();
+  expect(s().resting).toMatchObject({ id: 'story', step: 1 });
 });

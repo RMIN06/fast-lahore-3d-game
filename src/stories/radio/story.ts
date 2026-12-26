@@ -265,7 +265,7 @@ class Show {
   // ------------------------------------------------------------------ buttons
 
   private click(ray: Ray) {
-    if (this.view !== 'seat') return;
+    if (this.view !== 'seat' || this.held) return;
     const on = this.booth.under(ray);
     if (!on) return;
     if (on.startsWith('phone')) this.picked = Number(on.at(-1)) - 1;
@@ -273,7 +273,7 @@ class Show {
   }
 
   private push(target: Exclude<Target, `phone${number}`>) {
-    if (this.view !== 'seat') return;
+    if (this.view !== 'seat' || this.held) return;
     const { booth, s } = this;
     booth.finger(target, this.finger);
     this.pressing = 0;

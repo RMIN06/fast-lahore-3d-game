@@ -31,7 +31,7 @@ export class SocietySession extends SceneSession {
         box.club = new Kind(s, societyData());
         return box.club.play_();
       },
-      { hold: () => box.club?.hold() },
+      { hold: () => box.club?.hold(), go: () => box.club?.go?.() },
     );
   }
   get club(): Club {
