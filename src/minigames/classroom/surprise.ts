@@ -493,8 +493,9 @@ export class SurpriseQuiz implements Session {
   private deal(dt: number) {
     const { mine, stage } = this;
     this.papersMove(dt, 1);
+    // A press counts only when the bundle is here; an early one is forgotten.
+    const pressed = this.key;
     if (!this.taking && waits(mine)) {
-      const pressed = this.key;
       if (this.here < 0) this.here = this.t;
       const waited = this.t - this.here;
       if (waited > 4 && !this.nudged) {
@@ -808,6 +809,8 @@ export class SurpriseQuiz implements Session {
     stage.work = undefined;
     this.papers.show(true);
     this.page = 0;
+    // The own sheet is handed in with a key, like it was taken.
+    this.taking = false;
     for (const b of this.papers.bundles) {
       b.at = b.seats.length;
       b.on = true;
@@ -823,8 +826,9 @@ export class SurpriseQuiz implements Session {
     if (this.got > 0) {
       const ready = waits(mine);
       if (!this.taking) {
-        const pressed = ready && this.t > 0.6 && this.key;
-        if (pressed || this.t > 9) {
+        // Read it every time: a press from before the bundle came is no answer.
+        const pressed = this.key;
+        if ((pressed && ready && this.t > 0.6) || this.t > 9) {
           this.taking = true;
           fxPlay('fx-quiz-sheet', this.atDesk());
         }
@@ -1218,7 +1222,7 @@ export class SurpriseQuiz implements Session {
           ? 'All ticked. Look over it, then hand it in: E'
           : `Question ${answers.at + 1} of ${COUNT}: tick a box, 1 to 4`;
       case 'collect':
-        return this.got > 0 && !this.taking
+        return this.got > 0 && !this.taking && waits(this.mine)
           ? 'Put your paper on the bundle: E'
           : 'The teacher collects the papers';
       case 'mark':

@@ -32,11 +32,13 @@ describe('surprise quiz', () => {
     const ctx = roomContext(seed % 2 ? 'C-1-CS1' : 'D-2-EM10', seed);
     const game = new SurpriseQuiz(ctx);
     const press = presser(ctx);
-    const phases = new Set<string>();
+    const phases = new Set<string>(),
+      goals = new Set<string>();
     let t = 0;
     for (; t < 420 && !game.result(); t += DT) {
       const [phase, , at] = game.hud().classroom.state.split('|');
       phases.add(phase!);
+      goals.add(game.hud().goal);
       expect(game.hud().goal.length).toBeGreaterThan(5);
       if (!idle && t % 1 < DT) {
         if (phase === 'write' && !game.answers.full) {
@@ -54,7 +56,7 @@ describe('surprise quiz', () => {
     ).toBeDefined();
     game.dispose();
     expect(ctx.scene.children.length).toBe(0);
-    return { ...result!.score, phases, t };
+    return { ...result!.score, phases, goals, t };
   }
   test('ten right: three stars, a bomb, and home in under two minutes', () => {
     useConductStore.getState().again();
@@ -71,6 +73,9 @@ describe('surprise quiz', () => {
       'back',
     ]);
     expect(useConductStore.getState().progress.bombs).toBe(1);
+    // The own paper is taken and handed in by the player.
+    expect(good.goals).toContain('Take one paper and pass the rest on: E');
+    expect(good.goals).toContain('Put your paper on the bundle: E');
   });
   test('five are enough, four are not', () => {
     expect(play(3, 5)).toMatchObject({ correct: 5, stars: 1 });

@@ -777,6 +777,7 @@ export class LabDebug implements Session {
           ? 'Choose the new line: 1, 2 or 3'
           : 'Press Run: R';
       case 'type':
+        return `Line ${puzzle.program.line} is written new`;
       case 'run':
         return 'Let us see what it does';
       case 'good':
