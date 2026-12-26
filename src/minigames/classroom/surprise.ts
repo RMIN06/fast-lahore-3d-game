@@ -1,374 +1,641 @@
 import {
   CanvasTexture,
+  DoubleSide,
+  Group,
   Mesh,
-  MeshStandardMaterial,
+  MeshBasicMaterial,
   PlaneGeometry,
   SRGBColorSpace,
+  Vector3,
 } from 'three';
+import type { MeshStandardMaterial, Object3D } from 'three';
+import { heartbeat, lookTo } from '../../fx/screen';
+import { fxPlay, fxWant } from '../../fx/sound';
 import { useAppStore } from '../../state/app-store';
-import type { Athlete } from '../sports/athlete';
+import { dcNotice, reward } from '../../state/conduct-store';
+import type { Athlete, Motion, Stance } from '../sports/athlete';
+import { nextSet } from '../sets';
 import type { MiniGameContext, MiniGameResult, Session } from '../types';
-import { HAND } from './board';
-import type { Card, ClassroomHud } from './hud';
+import type { ClassroomHud } from './hud';
+import { newWatch, sight, tickWatch } from './mind';
 import { ownDesk } from './own-desk';
-import { Projector } from './projector';
-import { Mind, newWatch, sight, starsFor, tickWatch } from './mind';
-import type { Step } from './mind';
-import { SIT_LISTEN, whisper } from './poses';
+import { POINT, SIT_LISTEN, STROLL, TEACH, whisper } from './poses';
+import { QuizPaper, boxAt, startOf, under } from './quiz-paper';
+import { Papers, pass, waits } from './quiz-pass';
+import type { Bundle } from './quiz-pass';
 import {
+  Answers,
   COUNT,
-  HONESTY,
-  QUIZ_GOALS,
-  quizFor,
-  quizPoints,
-  secondsFor,
-  shuffled,
-  tipOf,
+  PASS,
+  SECONDS,
+  paperOf,
+  quizSets,
+  remark,
+  starsOf,
 } from './quiz-rules';
-import type { QuizQuestion, Tip } from './quiz-rules';
 import { fillSeats, neighbours, pickSeat } from './room';
 import type { Seat } from './room';
-import { ClassStage, ease, onStage } from './stage';
+import { ClassStage, clamp, ease, onStage } from './stage';
 import { TeacherActor } from './teacher';
 import { TEACHERS } from './teachers';
+import { WritingHand } from './writing-hand';
+import type { Desk } from './writing-hand';
 
-// Surprise quiz: eight questions, a clock that gets shorter, and neighbours who
-// whisper. One of them is nearly always right, one guesses, one is wrong with
-// great confidence; who is who changes every time.
+// The class quiz. Books are shut, papers go along the rows from hand to hand,
+// three, two, one, and everybody writes on their own sheet. Nobody says an
+// answer: a neighbour only tells which box is wrong, and the teacher walks. At
+// the end the papers go back the same way and the red pen comes.
 
-type Phase = 'intro' | 'ask' | 'shown' | 'caught' | 'end';
-type Side = 'left' | 'right' | 'back';
+type Phase = 'books' | 'deal' | 'count' | 'write' | 'collect' | 'mark' | 'back';
+type Side = 'left' | 'right';
 
 interface Mate {
   name: string;
   side: Side;
   seat: Seat;
   body: Athlete;
-  honesty: number;
-  tip: Tip | undefined;
-  /** Has whispered for this question. */
-  told: boolean;
-  right: number;
-  wrong: number;
 }
 
-const LEAN = 0.75;
-/** Above the heads of those in front (m). */
-const EYES = 1.34;
-const SHOW = 3;
-const SURE = [
-  'Pakka: @',
-  '@. Trust me.',
-  "It's @, I am sure.",
-  '@, hundred per cent!',
+/** Leaning over so long before the neighbour whispers (s). */
+const LEAN = 0.9;
+/** A tick: the pen goes there, then writes (s). */
+const GO = 0.2,
+  TICK = 0.3;
+/** Half the way of the mouse over the sheet (rad). */
+const PAGE = 0.42;
+const POWER = 6.5;
+const REFUSE = [
+  'Shh! Not again.',
+  'Yaar, no. She saw us.',
+  'I do not know you.',
 ];
-const UNSURE = ['Umm… @?', 'Maybe @?', '@, I think…', 'Shayad @?'];
-const KEY: Record<Side, string> = { left: 'A', right: 'D', back: 'S' };
+const HINTS = [
+  'Not @. That is all I say.',
+  '@ is wrong. Now look away!',
+  'Anything but @, yaar.',
+  'I am not telling you. But not @.',
+];
+
+/** The left arm carries the bundle. */
+const CARRY: Stance = {
+  ...STROLL,
+  tracks: {
+    ...STROLL.tracks,
+    handL: [[0, -0.1, 1.06, -0.27]],
+    elbowL: [[0, -0.75, -0.6, 0.35]],
+    twist: [[0, -1.2, 0]],
+    reach: [[0, 1, 0.55]],
+    curl: [[0, 0.35, 0.6]],
+  },
+};
+/** Reaches over to the next desk with a bundle; −1 to the left, 1 to the right. */
+const give = (side: number): Motion => ({
+  seconds: 1.15,
+  contact: 0.6,
+  fade: [0.2, 0.35],
+  tracks: {
+    spine: [[0, 0.24, -side * 0.24, -side * 0.12]],
+    [side > 0 ? 'handR' : 'handL']: [
+      [0, side * 0.16, 0.86, -0.38],
+      [0.55, side * 0.46, 0.9, -0.42],
+      [0.8, side * 0.48, 0.83, -0.42],
+      [1.15, side * 0.2, 0.84, -0.38],
+    ],
+    reach: [[0, 1, 1]],
+    curl: [[0, 0.3, 0.3]],
+  },
+});
+
+const hand = new Vector3(),
+  reach = new Vector3(),
+  from = new Vector3(),
+  to = new Vector3();
+const smooth = (k: number) => k * k * (3 - 2 * k);
 
 export class SurpriseQuiz implements Session {
   readonly freeMovement = false;
   readonly ownsCamera = true;
+  readonly answers: Answers;
   private readonly stage: ClassStage;
   private readonly seat: Seat;
+  private readonly you: Athlete;
   private readonly teacher: TeacherActor;
-  private readonly slide: Projector;
-  private readonly mind: Mind;
-  readonly mates: Mate[] = [];
+  private readonly mates: Mate[] = [];
+  private readonly papers: Papers;
+  private readonly mine: Bundle;
+  /** Place of the player's chair in the bundle, from 1. */
+  private readonly place: number;
+  private readonly desk: Desk;
+  private readonly big: Desk;
+  private readonly paper: QuizPaper;
+  private readonly hand: WritingHand;
+  private red: WritingHand | undefined;
+  private readonly wall: Wall;
+  private readonly book: Book | undefined;
+  /** Seconds since the pen had something to do, and where it pointed. */
+  private reads = 9;
+  private pointed = { x: 0.5, y: 0.5 };
+  /** The mouse led the pen last. */
+  private moused = false;
+  /** The pen on the desk, while it is not in the hand. */
+  private readonly pencil: Object3D | undefined;
   private readonly watch = newWatch();
-  private step: Step | undefined;
-  private questions: QuizQuestion[] = [];
-  private index = 0;
-  private phase: Phase = 'intro';
+  private readonly set: number;
+  private phase: Phase = 'books';
   private t = 0;
-  private left = 1;
-  private points = 0;
-  private correct = 0;
-  private streak = 0;
-  private caught = 0;
-  private picked: number | undefined;
+  private time = 0;
+  private left = SECONDS;
+  /** The page that is up, and where the sheet turns to. */
+  private page: 0 | 1 = 0;
+  /** The player has the paper: 0 not yet … 1 on the desk. */
+  private got = 0;
+  private taking = false;
+  private ticking: { question: number; option: number; t: number } | undefined;
+  private byMouse = false;
+  private wantHand = false;
+  /** Seconds until the pen goes on to the next question. */
+  private goOn = Infinity;
   private leaning: Mate | undefined;
   private leanFor = 0;
   private lean = 0;
-  private offer = 0;
+  private up = 1;
+  private headUp = true;
   private seen = 0;
+  private caught = 0;
+  private scolded = 0;
+  private asked = new Set<string>();
+  private counted = 4;
+  private patrol = 0;
+  private dark = 0;
+  private events = 0;
+  private lastTick = 99;
+  private marking = -1;
+  private hideHead = false;
+  private nudged = false;
+  private shutting = false;
+  /** Since then the bundle waits at the player's desk (s, of the phase). */
+  private here = -1;
+  private readonly paged = { yaw: 0, pitch: 0 };
+  private readonly looked = { yaw: 0, pitch: 0 };
   private outcome: MiniGameResult | undefined;
 
   constructor(private readonly ctx: MiniGameContext) {
     const stage = (this.stage = new ClassStage(ctx));
     const { room } = stage;
+    fxWant('quiz');
     const seat = (this.seat = pickSeat(room, stage.ownSeat?.id));
-    const you = stage.athlete(
+    const top = (room.tablet ? 0.7135 : 0.7608) + 0.0012;
+    this.desk = {
+      x: seat.x + (room.tablet ? 0.06 : 0),
+      z: seat.z - (room.tablet ? 0.36 : 0.47),
+      top,
+      yaw: 0,
+    };
+    this.you = stage.athlete(
       'you',
       'male',
       stage.avatar.outfitColor,
       SIT_LISTEN,
       { you: true },
     );
-    you.place(seat.x, 0, seat.z, 0);
-    // Seen from inside the head: only arms and desk are wanted.
-    you.root.visible = false;
+    this.you.place(seat.x, 0, seat.z, 0);
     const near = neighbours(room, seat);
-    const honesty = shuffled(HONESTY, ctx.random);
-    (
-      [
-        ['left', near.left, 'Zoya', 'female', '#2c7a80'],
-        ['right', near.right, 'Danish', 'male', '#8a3b34'],
-        ['back', near.back, 'Usman', 'male', '#33415c'],
-      ] as const
-    ).forEach(([side, at, name, body, shirt], i) => {
-      if (!at) return;
+    for (const [side, at, name, body, shirt] of [
+      ['left', near.left, 'Zoya', 'female', '#2c7a80'],
+      ['right', near.right, 'Danish', 'male', '#8a3b34'],
+    ] as const) {
+      if (!at) continue;
       const a = stage.athlete(`mate:${name}`, body, shirt, SIT_LISTEN);
       a.place(at.x, 0, at.z, 0);
-      this.mates.push({
-        name,
-        side,
-        seat: at,
-        body: a,
-        honesty: honesty[i]!,
-        tip: undefined,
-        told: false,
-        right: 0,
-        wrong: 0,
-      });
-    });
-    stage.work = 'write';
-    const near3 = this.mates.map((m) => m.seat);
+      this.mates.push({ name, side, seat: at, body: a });
+    }
+    const beside = this.mates.map((m) => m.seat);
     const others = fillSeats(
       room,
       undefined,
-      Math.min(24, room.seats.length - 5),
+      Math.min(24, room.seats.length - 4),
       `quiz:${room.spaceId}`,
-      // The teacher's hands stay in sight.
-      [
-        seat,
-        ...near3,
-        ...room.seats.filter(
-          (s) => s.row === 0 && Math.abs(s.x - seat.x) < 0.9,
-        ),
-      ],
+      [seat, ...beside],
     );
     stage.fill(others);
-    stage.bring([...others, ...near3]);
-    ownDesk(stage, seat, { paper: true });
-    this.slide = new Projector(stage, 'SURPRISE QUIZ');
-    this.teacher = new TeacherActor(stage, TEACHERS[1]!, ctx.random);
-    this.teacher.board.fill(1);
-    this.teacher.write(Infinity);
-    this.mind = new Mind(
-      {
-        ...TEACHERS[1]!.habits,
-        write: [
-          [3.5, 6],
-          [2.5, 4.5],
-        ],
-        walk: 0.2,
-      },
-      ctx.random,
-    );
-    if (!room.tablet) this.sheet();
-    this.deal();
-  }
+    stage.bring([...others, ...beside]);
+    ownDesk(stage, seat);
+    this.book = Book.of(stage);
+    this.pencil = stage.frame.getObjectByName('own-desk')?.children[1];
 
-  /** The quiz paper on the desk. */
-  private sheet() {
-    if (typeof document === 'undefined') return;
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 362;
-    const g = c.getContext('2d')!;
-    g.fillStyle = '#f7f5ee';
-    g.fillRect(0, 0, 256, 362);
-    g.fillStyle = '#20264d';
-    g.font = `600 22px ${HAND}`;
-    g.fillText('Surprise quiz', 22, 36);
-    g.fillStyle = '#7a7f98';
-    for (let i = 0; i < 8; i += 1) {
-      g.fillRect(22, 66 + i * 36, 190 - ((i * 37) % 60), 4);
-      for (let k = 0; k < 4; k += 1) {
-        g.strokeStyle = '#7a7f98';
-        g.strokeRect(24 + k * 48, 78 + i * 36, 9, 9);
-      }
-    }
-    const map = this.stage.own(new CanvasTexture(c));
-    map.colorSpace = SRGBColorSpace;
-    map.anisotropy = 4;
-    const m = new Mesh(
-      this.stage.own(new PlaneGeometry(0.21, 0.297)),
-      this.stage.own(new MeshStandardMaterial({ map, roughness: 0.9 })),
-    );
-    m.rotation.set(-Math.PI / 2, 0, 0.06);
-    m.position.set(this.seat.x, 0.766, this.seat.z - 0.52);
-    m.receiveShadow = true;
-    this.stage.frame.add(m);
-  }
-
-  private deal() {
+    this.set = nextSet('quiz', quizSets().length, ctx.random);
+    const set = quizSets()[this.set]!;
+    this.answers = new Answers(paperOf(set, ctx.random));
     const { profile } = useAppStore.getState();
-    this.questions = quizFor(profile?.departmentId ?? 'cs', this.ctx.random);
-    this.index = this.points = this.correct = this.streak = this.caught = 0;
-    for (const m of this.mates) m.right = m.wrong = 0;
+    this.paper = new QuizPaper(stage, this.answers, {
+      set: set.name,
+      name: profile?.displayName || 'A student',
+      roll: profile?.rollNumber ?? '',
+    });
+    this.paper.over = 1;
+    this.paper.bend();
+    this.paper.root.visible = false;
+    stage.frame.add(this.paper.root);
+    this.hand = new WritingHand(stage, this.you, this.desk, true);
+
+    const aisle = this.aisle();
+    this.papers = new Papers(stage, [...others, ...beside], seat, aisle, top);
+    this.mine = this.papers.bundles.find((b) => b.seats.includes(seat))!;
+    this.place = this.mine.seats.indexOf(seat) + 1;
+    this.mine.hold = this.place;
+
+    this.wall = new Wall(stage, set.name);
+    this.teacher = new TeacherActor(stage, TEACHERS[1]!, ctx.random);
+    this.teacher.body.place(0.5, 0, this.front, Math.PI);
+    this.teacher.stay(0.35, this.front, seat.x, seat.z);
+    this.teacher.body.stand(CARRY);
+    const d = room.desk;
+    this.big = d
+      ? { x: d.x + 0.05, z: d.z - 0.12, top: 0.7715, yaw: Math.PI }
+      : this.desk;
+    stage.work = 'write';
+    this.look(true);
   }
 
-  get question() {
-    return this.questions[this.index]!;
+  private get front() {
+    const { room } = this.stage;
+    return Math.max(1.1, room.rows[0]! - 1.35);
+  }
+  /** The way of the teacher that passes nearest to the player. */
+  private aisle() {
+    const { aisles } = this.stage.room;
+    const { x } = this.seat;
+    return aisles.length
+      ? aisles.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a))
+      : 0;
+  }
+  private pick<T>(list: readonly T[]) {
+    return list[Math.floor(this.ctx.random() * list.length)]!;
+  }
+  private say(text: string, tone: 'say' | 'shout' = 'say', seconds?: number) {
+    this.stage.talk.say(this.teacher.who.name, text, 'top', tone, seconds);
+  }
+  private at(x: number, y: number, z: number) {
+    return { at: this.stage.world(x, y, z) };
+  }
+  private atDesk() {
+    return this.at(this.desk.x, this.desk.top, this.desk.z);
   }
 
   private go(phase: Phase) {
     this.phase = phase;
     this.t = 0;
+    this.nudged = false;
     this.stage.forget();
   }
 
-  private ask() {
-    this.left = secondsFor(this.index);
-    this.picked = undefined;
-    this.leaning = undefined;
-    for (const m of this.mates) {
-      m.tip = tipOf(this.question, m.honesty, this.ctx.random);
-      m.told = false;
-    }
-    // Sometimes a neighbour helps (or "helps") without being asked.
-    this.offer = this.ctx.random() < 0.5 ? 3 + this.ctx.random() * 4 : Infinity;
-    this.stage.sound('map-open', undefined, 0, 0, 0.5);
-    this.go('ask');
+  // -------------------------------------------------------------- the player
+
+  /** Head up: the mouse looks round. Head down: it moves the pen. */
+  private look(up: boolean) {
+    const { view, limit } = this.stage;
+    if (up === this.headUp && this.time > 0) return;
+    const keep = this.headUp ? this.looked : this.paged,
+      next = up ? this.looked : this.paged;
+    keep.yaw = view.yaw;
+    keep.pitch = view.pitch;
+    this.headUp = up;
+    view.yaw = next.yaw;
+    view.pitch = next.pitch;
+    limit.yaw = up ? 1.1 : PAGE;
+    limit.up = up ? 0.4 : PAGE;
+    limit.down = up ? 0.5 : PAGE;
+  }
+  private get pen() {
+    return this.headUp ? this.paged : this.stage.view;
+  }
+  private penTo(x: number, y: number) {
+    this.pen.yaw = (x - 0.5) * 2 * PAGE;
+    this.pen.pitch = (0.5 - y) * 2 * PAGE;
+    this.pointed = this.penAt;
+    this.moused = false;
+  }
+  private get penAt() {
+    return {
+      x: 0.5 + this.pen.yaw / (2 * PAGE),
+      y: 0.5 - this.pen.pitch / (2 * PAGE),
+    };
   }
 
-  private tell(m: Mate) {
-    if (m.told || !m.tip) return;
-    m.told = true;
-    const lines = m.tip.sure ? SURE : UNSURE;
-    const line = lines[Math.floor(this.ctx.random() * lines.length)]!;
-    const side = m.side === 'back' ? 'top' : m.side;
-    this.stage.talk.say(
-      m.name,
-      line.replace(
-        '@',
-        `${m.tip.option + 1}, "${this.question.options[m.tip.option]}"`,
-      ),
-      side,
-      'whisper',
-      6,
+  /** The pen goes to a question, on the other page if it is there. */
+  private toQuestion(n: number) {
+    this.answers.at = n;
+    const p = startOf(n);
+    this.turnTo(p.page);
+    this.penTo(p.x, p.y);
+  }
+  private turnTo(page: 0 | 1) {
+    if (page === this.page) return;
+    this.page = page;
+    fxPlay('fx-quiz-flip', this.atDesk());
+  }
+  /** Ticks a box of the question the pen is at, or of any other. */
+  tick(question: number, option: number, byMouse = false) {
+    if (this.phase !== 'write' || this.ticking) return;
+    if (this.answers.tick[question] === option) return;
+    this.answers.at = question;
+    const p = boxAt(question, option);
+    this.turnTo(p.page);
+    this.penTo(p.x, p.y);
+    this.byMouse = byMouse;
+    this.ticking = { question, option, t: 0 };
+    this.goOn = Infinity;
+    this.wantHand = false;
+  }
+  private writeTick(dt: number) {
+    const w = this.ticking!;
+    const { answers, paper } = this;
+    // The page has to lie first.
+    if (Math.abs(paper.over - this.page) > 0.02) return;
+    const before = w.t;
+    w.t += dt;
+    if (before < GO && w.t >= GO) {
+      const old = answers.tick[w.question];
+      answers.write(w.question, w.option);
+      if (old !== undefined) fxPlay('fx-quiz-scribble', this.atDesk());
+      fxPlay('fx-quiz-tick', {
+        ...this.atDesk(),
+        delay: old === undefined ? 0 : 0.4,
+      });
+    }
+    const k = clamp((w.t - GO) / TICK, 0, 1);
+    const p = boxAt(w.question, w.option);
+    // Down and up again, like the ink.
+    const down = Math.min(1, k * 2.6),
+      rise = Math.max(0, (k - 0.38) / 0.62);
+    this.penTo(
+      p.x + (-0.02 + 0.018 * down + 0.034 * rise) * Number(k > 0),
+      p.y + (0.014 * down - 0.038 * rise) * Number(k > 0),
     );
+    paper.moving.question = w.question;
+    paper.moving.tick = k;
+    if (w.t >= GO) paper.touch(w.question);
+    if (k < 1) return;
+    this.ticking = undefined;
+    this.goOn = 0.45;
+  }
+
+  /** Neighbours never say an answer. They say what is wrong, once a question. */
+  private tell(m: Mate) {
+    const { answers, stage } = this;
+    const n = answers.at;
+    const key = `${n}:${m.name}`;
+    if (this.asked.has(key)) return;
+    this.asked.add(key);
+    const line = (text: string) =>
+      stage.talk.say(m.name, text, m.side, 'whisper', 3.6);
     m.body.play(whisper(m.side === 'left' ? 1 : -1));
-    this.stage.sound('whisper', m.seat.x, 1.1, m.seat.z, 0.9);
-  }
-
-  answer(option: number | undefined) {
-    if (this.phase !== 'ask') return;
-    const { question, stage, mates } = this;
-    this.picked = option;
-    this.leaning = undefined;
-    const right = option === question.answer;
-    if (right) {
-      this.correct += 1;
-      this.streak += 1;
-      stage.react('crowd.sitApplaud', 4, 2, this.ctx.random);
-      const won = quizPoints(this.left, secondsFor(this.index), this.streak);
-      this.points += won;
-      stage.talk.cheer(`Right! +${won}`);
-      stage.sound('ui-confirm');
-    } else {
-      this.streak = 0;
-      stage.react('crowd.sitOhNo', 2, 2.4, this.ctx.random);
-      stage.talk.cheer(option === undefined ? 'Too late!' : 'Wrong', false);
-      stage.sound('ui-error');
-    }
-    for (const m of mates)
-      if (m.told) {
-        if (m.tip!.option === question.answer) m.right += 1;
-        else m.wrong += 1;
-      }
-    this.go('shown');
-  }
-
-  private next() {
-    this.watch.suspicion = Math.min(this.watch.suspicion, 0.3);
-    if (this.index + 1 >= this.questions.length) {
-      this.stage.sound('bell', 0, 2.8, this.stage.room.depth, 0.45);
-      this.go('end');
-    } else {
-      this.index += 1;
-      this.ask();
-    }
+    stage.sound('whisper', m.seat.x, 1.1, m.seat.z, 0.9);
+    if (this.caught > 1) return line(this.pick(REFUSE));
+    const out = answers.rule(n, this.ctx.random);
+    if (out === undefined) return line('I told you all I know.');
+    const hint = this.pick(HINTS).replace('@', `number ${out + 1}`);
+    line(hint[0]!.toUpperCase() + hint.slice(1));
+    this.paper.touch(n);
   }
 
   // ------------------------------------------------------------------- frame
 
-  update(dt: number) {
-    const { stage, teacher, seat, watch, ctx } = this;
-    this.t += dt;
-    if (this.phase === 'ask') this.asking(dt);
-    else if (this.phase === 'shown' && this.t > SHOW) this.next();
-    else if (this.phase === 'caught' && teacher.done) {
-      teacher.write(3);
-      this.step = { do: 'write', seconds: 3 };
-      this.next();
-    } else if (
-      (this.phase === 'intro' || this.phase === 'end') &&
-      this.t > 0.5
-    ) {
-      if (
-        stage.space() ||
-        ctx.input.consume('primary') ||
-        ctx.input.consume('choice1') ||
-        stage.pressed('Enter')
-      )
-        this.act(this.phase === 'intro' ? 'go' : 'again');
-      else if (this.phase === 'end' && ctx.input.consume('choice2'))
-        this.act('leave');
-    }
-    if (this.phase === 'ask' || this.phase === 'shown') {
-      if (!this.step || teacher.done) this.decide();
-    }
-    if (this.phase !== 'ask') {
-      watch.wanted = false;
-      tickWatch(watch, dt, 0, 0);
-      this.seen = 0;
-    }
-    teacher.update(dt, seat.x, seat.z);
-    const writes = teacher.doing === 'write';
-    if (this.phase === 'caught') stage.attention.set(seat.x, 1.1, seat.z);
-    else
-      stage.attention.set(
-        writes ? teacher.board.pen.x : teacher.x,
-        1.5,
-        writes ? 0.15 : teacher.z,
-      );
-    for (const m of this.mates) {
-      // They look at their paper, or at somebody who asks.
-      if (m === this.leaning || m.body.busy)
-        m.body.look.set(seat.x, 1.1, seat.z - 0.2);
-      else if (this.phase === 'caught') m.body.look.copy(stage.attention);
-      else m.body.look.set(m.seat.x, 0.72, m.seat.z - 0.6);
-    }
-    if (this.phase !== 'intro' && this.phase !== 'end')
-      this.slide.show({
-        question: this.question,
-        index: this.index,
-        count: this.questions.length,
-        left: this.phase === 'ask' ? this.left / secondsFor(this.index) : 0,
-        picked: this.phase === 'shown' ? (this.picked ?? -1) : undefined,
-      });
-    this.camera(dt);
-    stage.update(dt);
+  /** Under the start card: the lesson goes on, nothing has begun. */
+  whileCard(dt: number) {
+    this.scene(dt);
   }
 
-  private asking(dt: number) {
-    const { stage, ctx, watch, seat, teacher } = this;
-    this.left -= dt;
-    if (this.left <= 0) return this.answer(undefined);
-    for (let i = 0; i < 4; i += 1)
-      if (ctx.input.consume(`choice${(i + 1) as 1 | 2 | 3 | 4}`))
-        return this.answer(i);
-    // ---- leaning over
+  update(dt: number) {
+    this.t += dt;
+    this.time += dt;
+    this[this.phase](dt);
+    this.scene(dt);
+  }
+
+  private get key() {
+    const e = this.ctx.input.consume('interact');
+    return this.stage.pressed('KeyE', 'Enter') || e;
+  }
+
+  // ---- books shut
+  private books(dt: number) {
+    const { stage, seat } = this;
+    if (this.t - dt <= 0) {
+      fxPlay('fx-quiz-bundle', this.at(this.teacher.x, 1.1, this.teacher.z));
+      this.say('Books closed, please. Surprise quiz!', 'shout', 3.4);
+      stage.react('crowd.sitOhNo', 7, 2.4, this.ctx.random);
+      stage.glance(0.8, this.teacher.x, 1.5, this.teacher.z, 3);
+    }
+    if (!this.shutting) {
+      const pressed = this.t > 0.4 && this.key;
+      if (this.t > 5 && !this.nudged) {
+        this.nudged = true;
+        this.say('You too, in the middle. The book.', 'say', 3);
+      }
+      // Without a book of one's own there is nothing to wait for.
+      if (!pressed && this.t < (this.book ? 8.5 : 2.2)) return;
+      this.shutting = true;
+      if (this.book) this.book.shut = 0.001;
+      stage.notes = false;
+      stage.work = undefined;
+      fxPlay('fx-quiz-book', { ...this.atDesk(), delay: 0.28 });
+      fxPlay('fx-quiz-books', {
+        ...this.at(seat.x, 1, seat.z - 2),
+        delay: 0.3,
+      });
+    }
+    if (this.book && this.book.shut < 1) {
+      this.hand.reach = this.book.grip(this.desk, reach);
+      return;
+    }
+    this.hand.reach = undefined;
+    this.teacher.walk(this.aisle(), seat.z);
+    this.teacher.body.stand(CARRY);
+    this.say('Take one, pass it on. Face down!', 'say', 3.6);
+    this.go('deal');
+  }
+
+  // ---- papers go along the rows
+  private papersMove(dt: number, way: 1 | -1) {
+    const { papers, teacher } = this;
+    for (const b of papers.bundles) {
+      const z = b.seats[0]!.z;
+      const here =
+        Math.abs(teacher.z - z) < 0.55 ||
+        // Behind the player the walk is over.
+        (z > this.seat.z + 0.9 && teacher.z > this.seat.z + 0.9);
+      if (way > 0 && b.at === 0 && !b.on && here) {
+        b.on = true;
+        fxPlay('fx-quiz-sheet', this.at(b.seats[0]!.x, 0.9, z));
+      }
+      if (
+        way < 0 &&
+        b.hold === 1 &&
+        here &&
+        (b !== this.mine || this.got === 0)
+      )
+        b.hold = undefined;
+      const got = pass(b, dt, way);
+      if (got === undefined) continue;
+      const who = b.seats[got - 1];
+      if (!who || who === this.seat) continue;
+      if (way > 0) papers.give(who);
+      else papers.take(who);
+      if (Math.abs(b.row - this.seat.row) < 2)
+        fxPlay('fx-quiz-sheet', this.at(who.x, 0.8, who.z - 0.4));
+      const near = this.mates.find((m) => m.seat === who);
+      const side = (Math.sign(b.seats[0]!.x - this.aisle()) || 1) * way;
+      if (near) near.body.play(give(side), 0.1);
+    }
+  }
+
+  private deal(dt: number) {
+    const { mine, stage } = this;
+    this.papersMove(dt, 1);
+    if (!this.taking && waits(mine)) {
+      const pressed = this.key;
+      if (this.here < 0) this.here = this.t;
+      const waited = this.t - this.here;
+      if (waited > 4 && !this.nudged) {
+        this.nudged = true;
+        const m = this.mates[0];
+        if (m)
+          stage.talk.say(m.name, 'Yaar, take one!', m.side, 'whisper', 2.4);
+      }
+      if (pressed || waited > 8) {
+        this.taking = true;
+        this.t = 0;
+        fxPlay('fx-quiz-sheet', this.atDesk());
+      }
+    }
+    if (this.taking && this.got < 1) this.take(dt);
+    const all =
+      this.got >= 1 && this.papers.bundles.every((b) => b.at >= b.seats.length);
+    // The last row must not keep everybody waiting.
+    if (all || (this.got >= 1 && this.t > 4.5)) {
+      for (const b of this.papers.bundles)
+        for (const s of b.seats) if (s !== this.seat) this.papers.give(s);
+      this.go('count');
+    }
+  }
+  /** One sheet from the bundle to the middle of the desk. */
+  private take(dt: number) {
+    const { mine, papers, paper, desk } = this;
+    const before = this.got;
+    this.got = Math.min(1, this.got + dt / 0.75);
+    from.set(this.teacher.x, 1, this.teacher.z);
+    papers.where(mine, from, to);
+    const k = smooth(clamp(this.got * 1.3 - 0.3, 0, 1));
+    paper.root.visible = this.got > 0.23;
+    paper.root.position.set(
+      to.x + (desk.x - to.x) * k,
+      desk.top + (1 - k) * 0.035 + Math.sin(k * Math.PI) * 0.05,
+      to.z + (desk.z - to.z) * k,
+    );
+    paper.root.rotation.y = (1 - k) * 0.3 + 0.02;
+    this.hand.reach = reach
+      .copy(paper.root.position)
+      .add(to.set(0.05, 0.022, 0.07));
+    if (this.got < 1 || before === 1) return;
+    mine.hold = undefined;
+    this.hand.reach = undefined;
+  }
+
+  // ---- three, two, one
+  private count(dt: number) {
+    const now = 3 - Math.floor((this.t - 0.7) / 0.85);
+    if (this.t - dt <= 0) this.say('Ten questions, four minutes.', 'say', 2);
+    if (this.t > 0.7 && now < this.counted && now >= 0) {
+      this.counted = now;
+      if (now) {
+        this.wall.big(String(now));
+        this.stage.sound('go-tick');
+        this.stage.talk.cheer(String(now), true, 0.7);
+      } else {
+        this.wall.big('Start');
+        this.stage.sound('go-start');
+        this.say('Start!', 'shout', 1.6);
+        this.stage.talk.cheer('Start!', true, 0.8);
+        fxPlay('fx-quiz-flip', this.atDesk());
+        fxPlay('fx-quiz-books', this.at(this.seat.x, 1, this.seat.z - 2));
+        this.page = 0;
+        this.papers.show(false);
+        this.stage.work = 'write';
+        this.toQuestion(0);
+        this.patrol = 5;
+        this.go('write');
+      }
+    }
+  }
+
+  // ---- everybody writes
+  private write(dt: number) {
+    const { stage, ctx, answers, paper } = this;
+    // The other side is printed too, once nobody sees it change.
+    if (paper.covered && paper.over < 0.45) {
+      paper.covered = false;
+      paper.touch();
+    }
+    this.left = Math.max(0, this.left - dt);
+    this.happen(dt);
+    this.ask(dt);
+    if (this.ticking) this.writeTick(dt);
+    else if (this.t > 0.7) {
+      for (let i = 0; i < 4; i += 1)
+        if (ctx.input.consume(`choice${(i + 1) as 1 | 2 | 3 | 4}`))
+          this.tick(answers.at, i);
+      const clicked = ctx.input.consume('primary');
+      if (clicked && !this.headUp) {
+        const { x, y } = this.penAt;
+        const hit = under(this.page, x, y);
+        if (hit) this.tick(hit.question, hit.option, true);
+      }
+      if (stage.space() || stage.pressed('KeyR'))
+        this.toQuestion(this.page ? 0 : 5);
+      if (this.key) {
+        if (answers.full || this.wantHand) return this.pensDown(false);
+        this.wantHand = true;
+        stage.talk.cheer(
+          `${COUNT - answers.done} still empty. E again to hand in`,
+          false,
+          2.6,
+        );
+      }
+    }
+    this.goOn -= dt;
+    if (this.goOn <= 0) {
+      this.goOn = Infinity;
+      const next = answers.empty(answers.at);
+      // A pen that a mouse leads stays where it is, on the same page.
+      if (next === undefined) return;
+      if (this.byMouse && Math.floor(next / 5) === this.page) answers.at = next;
+      else this.toQuestion(next);
+    }
+    if (this.left <= 60 && this.lastTick > 60) {
+      this.lastTick = 60;
+      this.say('One minute!', 'shout', 2.2);
+    }
+    if (this.left <= 10 && Math.ceil(this.left) < this.lastTick) {
+      if (this.lastTick === 60) heartbeat(96, 0.5);
+      this.lastTick = Math.ceil(this.left);
+      stage.sound('go-tick', undefined, 0, 0, 0.55);
+    }
+    if (this.left <= 0) this.pensDown(true);
+  }
+
+  /** Leaning over, and who sees it. */
+  private ask(dt: number) {
+    const { stage, watch, seat, teacher } = this;
+    this.scolded = Math.max(0, this.scolded - dt);
     const by = (side: Side) => this.mates.find((m) => m.side === side);
     const who =
-      stage.held('KeyA', 'ArrowLeft') && by('left')
-        ? by('left')
-        : stage.held('KeyD', 'ArrowRight') && by('right')
-          ? by('right')
-          : stage.held('KeyS', 'ArrowDown')
-            ? by('back')
+      this.scolded > 0 || this.ticking
+        ? undefined
+        : stage.held('KeyA', 'ArrowLeft')
+          ? by('left')
+          : stage.held('KeyD', 'ArrowRight')
+            ? by('right')
             : undefined;
     if (who !== this.leaning) {
       this.leaning = who;
@@ -378,205 +645,642 @@ export class SurpriseQuiz implements Session {
       this.leanFor += dt;
       if (this.leanFor > LEAN) this.tell(who);
     }
-    if (this.left < secondsFor(this.index) - this.offer) {
-      this.offer = Infinity;
-      const quiet = this.mates.filter((m) => !m.told);
-      const m = quiet[Math.floor(ctx.random() * quiet.length)];
-      if (m) this.tell(m);
-    }
-    this.seen = sight(
-      teacher.angleTo(seat.x, seat.z),
-      Math.hypot(seat.x - teacher.x, seat.z - teacher.z),
+    this.look(
+      Boolean(who) || stage.held('KeyW', 'ArrowUp') || this.scolded > 0.6,
     );
+    this.seen =
+      this.dark > 0
+        ? 0
+        : sight(
+            teacher.angleTo(seat.x, seat.z),
+            Math.hypot(seat.x - teacher.x, seat.z - teacher.z),
+          );
     watch.wanted = Boolean(who);
-    if (tickWatch(watch, dt, this.seen, teacher.who.habits.eyes)) {
-      this.caught += 1;
-      this.streak = 0;
-      this.leaning = undefined;
-      watch.suspicion = 0;
-      stage.glance(0.9, seat.x, 1.1, seat.z, 2.6);
-      teacher.scold(seat.x, seat.z, 2.9, true);
-      stage.sound('desk-slap');
-      stage.talk.clear();
-      stage.talk.say(
-        teacher.who.name,
-        [
-          'Eyes on your own paper! This question is gone.',
-          'Is it a quiz or a group project? Next question!',
-          'Your neighbour does not know it either, beta. Next!',
-        ][(this.caught - 1) % 3]!,
-        'top',
+    if (!tickWatch(watch, dt, this.seen, teacher.who.habits.eyes)) return;
+    this.caught += 1;
+    this.scolded = 3;
+    this.leaning = undefined;
+    watch.suspicion = 0;
+    stage.glance(0.9, seat.x, 1.1, seat.z, 2.6);
+    teacher.scold(seat.x, seat.z, 2.9, this.caught > 1);
+    this.patrol = 3.2;
+    stage.sound('desk-slap');
+    if (this.caught === 1)
+      this.say(
+        'Eyes on your own paper! Once more, and I write it down.',
         'shout',
-        2.8,
+        3.4,
       );
-      this.go('caught');
+    else if (this.caught === 2) {
+      this.say('Twice! The office will write you a letter.', 'shout', 3.4);
+      dcNotice('Whispered in the quiz and was seen twice');
+    } else
+      this.say('Your neighbour does not know it either, beta.', 'shout', 3);
+  }
+
+  /** The teacher walks, stands, writes the time; and it is still Lahore. */
+  private happen(dt: number) {
+    const { stage, teacher, seat, ctx, answers } = this;
+    const spent = SECONDS - this.left;
+    if (this.dark > 0) {
+      const before = this.dark;
+      this.dark -= dt;
+      if (before > 3.4 && this.dark <= 3.4)
+        this.say('Nobody moves. I can hear your eyes.', 'say', 2.8);
+      if (this.dark <= 0) {
+        lookTo({ black: 0 }, 0.12);
+        stage.sound('power-up');
+        this.wall.power(true);
+        stage.react('crowd.sitApplaud', 9, 1.8, ctx.random);
+        stage.glance(0.7, 0, 2.9, seat.z - 2, 1.4);
+      }
+    }
+    this.patrol -= dt;
+    const free =
+      teacher.done || teacher.doing === 'free' || teacher.doing === 'write';
+    if (this.patrol <= 0 && free && this.dark <= 0) {
+      const r = ctx.random();
+      const { aisles } = stage.room;
+      if (teacher.doing !== 'walk' && r < 0.5) {
+        teacher.walk(this.pick(aisles.length ? aisles : [0]), seat.z);
+        this.patrol = 1;
+      } else if (r < 0.75) {
+        const m = Math.floor(this.left / 60),
+          s = Math.floor((this.left % 60) / 10) * 10;
+        teacher.board.ask(
+          ['Time left', `${m}:${String(s).padStart(2, '0')}`],
+          2.6,
+        );
+        teacher.write(6);
+        this.patrol = 6;
+      } else {
+        teacher.stay((ctx.random() - 0.5) * 3, this.front, seat.x, seat.z);
+        this.patrol = 4 + ctx.random() * 3;
+      }
+    }
+    const due = [
+      [2, 24],
+      [4, 58],
+      [7, 112],
+    ][this.events];
+    if (!due || this.scolded > 0 || this.dark > 0) return;
+    if (answers.done < due[0]! && spent < due[1]!) return;
+    this.events += 1;
+    if (this.events === 1) this.extraSheet();
+    else if (this.events === 2) this.powerCut();
+    else this.phoneRings();
+  }
+
+  /** There is one in every class. */
+  private extraSheet() {
+    const { stage } = this;
+    const m = [...stage.mates].sort((a, b) => a.seat.z - b.seat.z)[0];
+    if (m) stage.play(m, 'study.raise', 4.6);
+    const x = m?.seat.x ?? 0,
+      z = m?.seat.z ?? 2;
+    stage.talk.say(
+      'Topper in the first row',
+      "Ma'am, extra sheet please!",
+      'top',
+      'say',
+      3,
+    );
+    stage.glance(0.6, x, 1.2, z, 3.4);
+    this.later(2.4, () => {
+      this.say('It has boxes, beta. Only boxes.', 'say', 3);
+      stage.react('study.whisperR', 4, 1.8, this.ctx.random);
+    });
+  }
+  private powerCut() {
+    const { stage } = this;
+    this.dark = POWER;
+    stage.sound('power-down');
+    lookTo({ black: 0.8 }, 0.06);
+    this.wall.power(false);
+    stage.talk.say('Everybody', 'Bijli gayi!', 'top', 'shout', 2.2);
+    stage.react('crowd.sitCheer', 8, 2.6, this.ctx.random);
+  }
+  private phoneRings() {
+    const { stage, teacher } = this;
+    const m = stage.mates[Math.floor(this.ctx.random() * stage.mates.length)];
+    const x = m?.seat.x ?? 1,
+      z = m?.seat.z ?? 3;
+    for (let i = 0; i < 4; i += 1)
+      stage.sound('phone-buzz', x, 0.5, z, 1, i * 0.75);
+    stage.glance(1, x, 0.8, z, 3.6);
+    if (m) this.later(1.1, () => stage.play(m, 'crowd.sitOhNo', 2.4));
+    this.later(1.4, () => {
+      if (teacher.doing !== 'scold') {
+        teacher.scold(x, z, 3, false);
+        teacher.body.play(POINT);
+        this.patrol = 3;
+      }
+      this.say('Whose bag is singing? Switch it off!', 'say', 3);
+    });
+  }
+  private soon: { t: number; run: () => void }[] = [];
+  private later(seconds: number, run: () => void) {
+    this.soon.push({ t: seconds, run });
+  }
+
+  // ---- papers go back
+  private pensDown(late: boolean) {
+    const { stage, seat } = this;
+    if (this.dark > 0) {
+      this.dark = 0;
+      lookTo({ black: 0 }, 0.12);
+      this.wall.power(true);
+    }
+    heartbeat(0);
+    this.ticking = undefined;
+    this.leaning = undefined;
+    this.watch.suspicion = 0;
+    this.look(false);
+    stage.sound('bell', 0, 2.8, stage.room.depth, late ? 0.6 : 0.35);
+    this.say(
+      late
+        ? 'Pens down! Pass the papers.'
+        : 'Finished? Good. Everybody: pens down!',
+      'shout',
+      3,
+    );
+    this.wall.big(late ? 'Time' : 'Stop');
+    stage.work = undefined;
+    this.papers.show(true);
+    this.page = 0;
+    for (const b of this.papers.bundles) {
+      b.at = b.seats.length;
+      b.on = true;
+      b.hold = b === this.mine ? this.place : 1;
+    }
+    this.teacher.walk(this.aisle(), seat.z);
+    this.teacher.body.stand(CARRY);
+    this.go('collect');
+  }
+  private collect(dt: number) {
+    const { mine, papers, paper, desk } = this;
+    this.papersMove(dt, -1);
+    if (this.got > 0) {
+      const ready = waits(mine);
+      if (!this.taking) {
+        const pressed = ready && this.t > 0.6 && this.key;
+        if (pressed || this.t > 9) {
+          this.taking = true;
+          fxPlay('fx-quiz-sheet', this.atDesk());
+        }
+        return;
+      }
+      this.got = Math.max(0, this.got - dt / 0.6);
+      from.set(this.teacher.x, 1, this.teacher.z);
+      papers.where(mine, from, to);
+      const k = smooth(this.got);
+      paper.root.position.set(
+        to.x + (desk.x - to.x) * k,
+        desk.top + (1 - k) * 0.03 + Math.sin(k * Math.PI) * 0.05,
+        to.z + (desk.z - to.z) * k,
+      );
+      this.hand.reach = reach
+        .copy(paper.root.position)
+        .add(to.set(0.05, 0.022, 0.07));
+      if (this.got > 0) return;
+      paper.root.visible = false;
+      this.hand.reach = undefined;
+      this.look(true);
+      mine.hold = 1;
+      this.t = 0;
+      return;
+    }
+    const teacherHas = mine.at <= 0;
+    if ((teacherHas && this.t > 1.2) || this.t > 8) {
+      if (this.marking < 0) {
+        this.marking = 0;
+        this.t = Math.max(this.t, 1.3);
+        lookTo({ black: 1 }, 0.45);
+        this.later(0.55, () => this.toTeacher());
+      }
     }
   }
 
-  private decide() {
-    const { teacher } = this;
-    const step = (this.step = this.mind.next(this.index / COUNT));
-    if (step.do === 'write') teacher.write(step.seconds);
-    else if (step.do === 'tell') teacher.tell(step.tell, step.seconds);
-    else if (step.do === 'half') teacher.half(teacher.who.habits.turn);
-    else if (step.do === 'walk') teacher.walk(this.seat.x, this.seat.z);
-    else teacher.look(step.seconds, teacher.who.habits.turn, step.quick);
+  // ---- the red pen
+  /** One pen in one hand. */
+  private marker(here: boolean) {
+    const m = this.teacher.body.root.getObjectByName('marker');
+    if (m) m.visible = here;
+  }
+  private toTeacher() {
+    const { stage, paper, big, teacher } = this;
+    this.go('mark');
+    this.marking = 0;
+    this.papers.bundles.forEach((b) => (b.at = 0));
+    this.papers.show(false);
+    paper.root.visible = true;
+    paper.over = 0;
+    paper.root.position.set(big.x, big.top, big.z);
+    paper.root.rotation.y = big.yaw;
+    if (big !== this.desk) {
+      teacher.body.place(big.x - 0.03, 0, big.z - 0.42, Math.PI);
+      teacher.stay(big.x - 0.03, big.z - 0.42, big.x, big.z + 2);
+      this.red = new WritingHand(stage, teacher.body, big, false, '#b3202a');
+      this.marker(false);
+    } else this.red = this.hand;
+    this.head(teacher.body, big !== this.desk);
+    stage.talk.clear();
+    stage.talk.say(
+      'Ten minutes later',
+      'At the big desk, with a red pen',
+      'top',
+      'sound',
+      2.6,
+    );
+    this.later(0.35, () => lookTo({ black: 0 }, 0.5));
+  }
+  private mark(dt: number) {
+    const { answers, paper, red } = this;
+    if (!red) return;
+    red.lift = 0.02;
+    if (this.marking < COUNT && this.t > 0.8 && this.key) {
+      this.marking = paper.marked = COUNT;
+      this.moment = 0;
+      paper.moving.question = -1;
+      paper.touch();
+    }
+    if (this.t < 1.3) {
+      red.goal.x = 0.95;
+      red.goal.y = 0.3;
+      return;
+    }
+    const n = this.marking;
+    if (n < COUNT) {
+      const right = answers.tick[n] === answers.questions[n]!.answer;
+      const page = n < 5 ? 0 : 1;
+      if (page !== this.page) this.turnTo(page as 0 | 1);
+      const y = (196 + (n % 5) * 246 + 56) / 1448;
+      red.goal.x = 0.91;
+      red.goal.y = y;
+      if (Math.abs(paper.over - page) > 0.02) {
+        this.moment = 0;
+        return;
+      }
+      const was = this.moment;
+      this.moment += dt;
+      // It gets quicker: she has thirty of them.
+      const reachIt = 0.26 - n * 0.012,
+        long = right ? 0.3 : 0.5;
+      if (was < reachIt && this.moment >= reachIt) {
+        paper.marked = n + 1;
+        fxPlay(right ? 'fx-quiz-tick' : 'fx-quiz-cross', {
+          ...this.at(this.big.x, this.big.top, this.big.z),
+          gain: 1.4,
+        });
+      }
+      const k = clamp((this.moment - reachIt) / long, 0, 1);
+      if (this.moment >= reachIt) {
+        red.lift = 0;
+        paper.moving.question = n;
+        paper.moving.tick = k;
+        paper.touch(n);
+        red.goal.x += right ? -0.03 + 0.07 * k : -0.03 + 0.06 * ((k * 2) % 1);
+        red.goal.y += right
+          ? 0.02 - 0.05 * Math.max(0, k - 0.3)
+          : -0.02 + 0.04 * ((k * 2) % 1);
+      }
+      if (this.moment > reachIt + long + (right ? 0.1 : 0.42)) {
+        this.marking += 1;
+        this.moment = 0;
+      }
+      return;
+    }
+    // The number at the top of the first page.
+    if (this.page) this.turnTo(0);
+    red.goal.x = 0.87;
+    red.goal.y = 0.065;
+    if (paper.over > 0.02) return;
+    const was = this.moment;
+    this.moment += dt;
+    if (was < 0.3 && this.moment >= 0.3) fxPlay('fx-quiz-cross');
+    paper.total = clamp((this.moment - 0.3) / 0.7, 0, 1);
+    if (paper.total > 0 && paper.total < 1) {
+      red.lift = 0;
+      const a = -2 + paper.total * 6.6;
+      red.goal.x += Math.cos(a) * 0.085;
+      red.goal.y += Math.sin(a) * 0.045;
+    }
+    if (paper.total > 0) paper.touch(0);
+    if (was < 1.9 && this.moment >= 1.9) {
+      lookTo({ black: 1 }, 0.35);
+      this.later(0.45, () => this.toDesk());
+    }
+  }
+  private moment = 0;
+
+  /** The paper is back on the player's desk. */
+  private toDesk() {
+    const { stage, paper, desk, teacher, seat, answers } = this;
+    const { right } = answers;
+    this.go('back');
+    this.marker(true);
+    this.head(teacher.body, false);
+    if (this.red && this.red !== this.hand) this.red.pen.visible = false;
+    teacher.body.place(0.35, 0, this.front, Math.PI);
+    teacher.stay(0.35, this.front, seat.x, seat.z);
+    teacher.body.stand(TEACH);
+    paper.root.position.set(desk.x, desk.top, desk.z);
+    paper.root.rotation.y = 0.02;
+    this.wall.big('Results');
+    lookTo({ black: 0 }, 0.4);
+    this.look(false);
+    this.penTo(0.8, 0.12);
+    const good = right >= PASS;
+    this.say(remark(right), 'say', 5);
+    fxPlay('fx-quiz-sheet', this.atDesk());
+    if (good) {
+      stage.react('crowd.sitApplaud', 11, 2.8, this.ctx.random);
+      stage.sound('applause', seat.x, 1, seat.z - 1.5, 0.5, 0.35);
+      stage.glance(0.7, seat.x, 1.1, seat.z, 3);
+      this.later(0.9, () => this.pay());
+    } else stage.react('crowd.sitOhNo', 6, 2.4, this.ctx.random);
+    const m = this.mates[this.mates.length - 1];
+    if (m)
+      this.later(1.8, () => {
+        m.body.play(whisper(m.side === 'left' ? 1 : -1));
+        stage.talk.say(
+          m.name,
+          right >= 9
+            ? 'Topper! Party tonight, and you pay.'
+            : good
+              ? 'Passed! Samosa on you.'
+              : 'It was the fan. Nobody could think.',
+          m.side,
+          'say',
+          4,
+        );
+      });
+  }
+  private paid = false;
+  private pay() {
+    if (this.paid || this.answers.right < PASS) return;
+    this.paid = true;
+    reward({
+      mission: 'quiz',
+      points: 10,
+      bombs: 1,
+      text: 'Mission done: +1 bomb',
+    });
+  }
+  private back() {
+    const { stage, ctx, answers } = this;
+    if (this.t < 0.8) return;
+    if (stage.space() || stage.pressed('KeyR')) {
+      this.turnTo(this.page ? 0 : 1);
+      this.penTo(0.5, 0.3);
+    }
+    if (!this.key && !ctx.input.consume('choice1')) return;
+    const { right } = answers;
+    // Whoever is quick must not lose it.
+    this.pay();
+    this.outcome = {
+      summary: `${right} of ${COUNT} right. ${remark(right)}`,
+      score: { correct: right, caught: this.caught, stars: starsOf(right) },
+      details: [
+        `Paper: ${quizSets()[this.set]!.name}`,
+        right >= PASS
+          ? 'The next quiz has other questions.'
+          : `${PASS} right are enough. The next paper has other questions.`,
+      ],
+    };
+  }
+
+  // ------------------------------------------------------- people and camera
+
+  private scene(dt: number) {
+    const { stage, teacher, seat, hand: h, paper } = this;
+    if (this.soon.length) {
+      const due = this.soon.filter((s) => (s.t -= dt) <= 0);
+      if (due.length) {
+        this.soon = this.soon.filter((s) => s.t > 0);
+        for (const d of due) d.run();
+      }
+    }
+    teacher.update(dt, seat.x, seat.z);
+    // ---- the sheet turns
+    if (
+      this.phase !== 'deal' &&
+      this.phase !== 'books' &&
+      this.phase !== 'count'
+    ) {
+      const way = this.page - paper.over;
+      if (way)
+        paper.over = clamp(
+          paper.over + Math.sign(way) * Math.min(Math.abs(way), dt / 0.5),
+          0,
+          1,
+        );
+    }
+    paper.bend();
+    paper.redraw();
+    this.book?.update(dt);
+    // ---- hands
+    const p = this.penAt;
+    const works = this.phase === 'write';
+    // The hand comes to write or to follow the mouse. While the player reads it
+    // waits beside the sheet, so that nothing is covered.
+    if (Math.hypot(p.x - this.pointed.x, p.y - this.pointed.y) > 0.004) {
+      this.moused = true;
+      this.reads = 0;
+      this.pointed = p;
+    } else this.reads = this.ticking ? 0 : this.reads + dt;
+    const waits = this.reads > (this.moused ? 1.3 : 0.25);
+    h.goal.x = works ? (waits ? 1.07 : clamp(p.x, 0.02, 1.06)) : 1.32;
+    h.goal.y = works ? clamp(p.y + (waits ? 0.06 : 0), 0.02, 1.02) : 0.78;
+    h.lift = this.ticking && this.ticking.t > GO * 0.8 ? 0 : 0.011;
+    if (this.red !== h) h.update(dt, works);
+    if (this.pencil) this.pencil.visible = !works;
+    this.red?.update(dt, this.phase === 'mark');
+    this.head(this.you, true);
+    this.you.look.set(seat.x, 1, seat.z - 2);
+    // ---- bundles
+    teacher.body.palm(0, hand);
+    from.copy(hand);
+    hand.y += 0.035;
+    this.papers.draw(
+      from,
+      this.phase === 'books' ||
+        this.phase === 'deal' ||
+        this.phase === 'collect'
+        ? hand
+        : undefined,
+      teacher.body.yaw,
+      this.phase === 'collect',
+    );
+    // ---- everybody else
+    const writes = teacher.doing === 'write';
+    stage.attention.set(
+      writes ? teacher.board.pen.x : teacher.x,
+      1.5,
+      writes ? 0.15 : teacher.z,
+    );
+    for (const m of this.mates) {
+      if (m === this.leaning || (m.body.busy && this.phase !== 'write'))
+        m.body.look.set(seat.x, 1.05, seat.z - 0.2);
+      else if (this.scolded > 0 || this.phase === 'count')
+        m.body.look.copy(stage.attention);
+      else m.body.look.set(m.seat.x, 0.72, m.seat.z - 0.6);
+    }
+    if (this.phase === 'write') this.wall.time(this.left);
+    this.camera(dt);
+    stage.update(dt);
+    this.sheets();
+  }
+
+  /** Whoever the camera looks out of has no head. */
+  private head(who: Athlete, off: boolean) {
+    if (who === this.you && this.hideHead) return;
+    const o = who.root.getObjectByName('head');
+    if (!o) return;
+    o.scale.setScalar(off ? 1e-3 : 1);
+    if (who === this.you) this.hideHead = true;
+  }
+
+  /** During the quiz the class writes on quiz papers, not in notebooks. */
+  private sheets() {
+    const things = this.stage.frame.getObjectByName('classroom-things');
+    if (!things || this.phase === 'books') return;
+    for (const o of things.children) {
+      if (o.name !== 'held:study.notebook' || !(o instanceof Mesh)) continue;
+      if (this.phase === 'write') this.papers.dress(o);
+      else o.visible = false;
+    }
   }
 
   private camera(dt: number) {
-    const { stage, seat, leaning } = this;
-    const side =
-      leaning?.side === 'left' ? -1 : leaning?.side === 'right' ? 1 : 0;
+    const { stage, seat, leaning, desk } = this;
+    const { view } = stage;
+    if (this.phase === 'mark') {
+      const d = this.big,
+        r = this.red!;
+      onPaper(dt, stage, d, r.at.x * 0.4 + 0.3, r.at.y);
+      return;
+    }
+    const side = leaning ? (leaning.side === 'left' ? -1 : 1) : 0;
     this.lean += (side - this.lean) * ease(6, dt);
-    const back = leaning?.side === 'back' ? 0.14 : 0;
+    const low =
+      this.phase === 'write' || this.phase === 'back'
+        ? this.headUp
+          ? 0
+          : 1
+        : this.phase === 'books'
+          ? 0.34
+          : this.phase === 'deal'
+            ? this.taking
+              ? 0.62
+              : 0.3
+            : this.phase === 'count'
+              ? 0.12
+              : this.got > 0
+                ? 0.5
+                : 0;
+    this.up += (1 - low - this.up) * ease(7, dt);
+    const u = smooth(clamp(this.up, 0, 1)),
+      d = 1 - u;
+    const p = this.penAt;
+    const l = this.lean;
     stage.film(
       dt,
-      seat.x + this.lean * 0.2,
-      EYES + back * 0.4 - Math.abs(this.lean) * 0.04,
-      seat.z - 0.14 + back + Math.abs(this.lean) * 0.16,
-      // The neighbour at one edge of the picture, the teacher at the other.
-      stage.view.yaw + this.lean * 0.84,
-      -0.15 + stage.view.pitch + back,
-      64,
-      9,
+      (seat.x + l * 0.2) * u + (desk.x + (p.x - 0.5) * 0.09) * d,
+      (1.3 - Math.abs(l) * 0.04) * u + (desk.top + 0.42) * d,
+      (seat.z - 0.13 + Math.abs(l) * 0.14) * u +
+        (desk.z + (p.y - 0.5) * 0.2 + 0.18) * d,
+      (this.headUp ? view.yaw : 0) * u + l * 0.84,
+      (-0.12 + (this.headUp ? view.pitch : 0)) * u - 1.16 * d,
+      60 * u + 31 * d,
+      10,
     );
   }
 
   // --------------------------------------------------------------------- hud
 
-  act(id: string) {
-    if (id === 'go' && this.phase === 'intro') this.ask();
-    else if (id === 'again' && this.phase === 'end') {
-      const honesty = shuffled(HONESTY, this.ctx.random);
-      this.mates.forEach((m, i) => {
-        m.honesty = honesty[i]!;
-      });
-      this.deal();
-      this.ask();
-    } else if (id === 'leave' && this.phase === 'end')
-      this.outcome = {
-        summary: `${this.correct} of ${this.questions.length} right, ${this.points} points`,
-        score: {
-          correct: this.correct,
-          points: this.points,
-          caught: this.caught,
-          stars: starsFor(this.points, QUIZ_GOALS),
-        },
-      };
-  }
-
-  private card(): Card | undefined {
-    if (this.phase === 'intro')
-      return {
-        kicker: `${this.teacher.who.name} closes the door`,
-        title: 'Surprise quiz!',
-        lines: [
-          `${COUNT} questions from your own subject, and less time for each.`,
-          'Your neighbours whisper if you lean over. One of them is nearly always right. One of them is very sure and very wrong. Find out who.',
-        ],
-        keys: [
-          { key: '1 – 4', label: 'answer' },
-          {
-            key: 'A D S',
-            label: 'hold: lean left, right or back for a whisper',
-          },
-        ],
-        actions: [{ id: 'go', label: 'Turn the paper over', key: 'Space' }],
-      };
-    if (this.phase !== 'end') return undefined;
-    const best = [...this.mates].sort((a, b) => b.honesty - a.honesty);
-    const share = this.correct / this.questions.length;
-    return {
-      kicker: `${this.correct} of ${this.questions.length} right`,
-      title:
-        share >= 0.9
-          ? 'Topper of the class'
-          : share >= 0.6
-            ? 'Passed, and nobody is more surprised'
-            : 'See you in the retake',
-      lines: [
-        `The one to trust was ${best[0]!.name}. ${best[best.length - 1]!.name} was only confident.`,
-      ],
-      stars: starsFor(this.points, QUIZ_GOALS),
-      stats: [
-        { label: 'Points', value: String(this.points) },
-        { label: 'Right', value: `${this.correct}` },
-        { label: 'Caught', value: String(this.caught) },
-      ],
-      actions: [
-        { id: 'again', label: 'New quiz', key: 'Space' },
-        { id: 'leave', label: 'Hand it in', key: '2' },
-      ],
-    };
+  private get goal(): string {
+    const { answers, phase } = this;
+    switch (phase) {
+      case 'books':
+        return this.book?.shut ? 'Look at the teacher' : 'Close your book: E';
+      case 'deal':
+        return this.got >= 1
+          ? 'Leave it face down until “Start”'
+          : this.taking || !waits(this.mine)
+            ? 'Papers are coming along the row'
+            : 'Take one paper and pass the rest on: E';
+      case 'count':
+        return 'Wait for “Start”';
+      case 'write':
+        if (this.leaning) return 'They only say which box is wrong';
+        return answers.full
+          ? 'All ticked. Look over it, then hand it in: E'
+          : `Question ${answers.at + 1} of ${COUNT}: tick a box, 1 to 4`;
+      case 'collect':
+        return this.got > 0 && !this.taking
+          ? 'Put your paper on the bundle: E'
+          : 'The teacher collects the papers';
+      case 'mark':
+        return 'The red pen is at work';
+      default:
+        return 'Your paper is back. Stand up: E';
+    }
   }
 
   hud() {
-    const { phase, stage } = this;
-    const live = phase === 'ask' || phase === 'shown' || phase === 'caught';
-    const q = this.question;
+    const { phase, stage, answers } = this;
+    const live = phase === 'write';
     const classroom: ClassroomHud = {
       chips: live
-        ? [
-            { label: 'Points', value: String(this.points) },
-            {
-              label: 'Question',
-              value: `${this.index + 1} of ${this.questions.length}`,
-            },
-            // What the player has found out about everybody.
-            ...this.mates.map((m) => ({
-              label: `${KEY[m.side]} · ${m.name}`,
-              value: m.right + m.wrong ? `${m.right}✓ ${m.wrong}✗` : '?',
-            })),
-          ]
+        ? [{ label: 'Ticked', value: `${answers.done} of ${COUNT}` }]
         : [],
-      meters: live
-        ? [
-            {
-              id: 'suspicion',
-              label: 'Suspicion',
-              value: this.watch.suspicion,
-              tone: 'danger',
-            },
-          ]
-        : [],
+      clock: live
+        ? { left: this.left, total: SECONDS, label: 'seconds left' }
+        : undefined,
+      meters:
+        live && (this.leaning || this.watch.suspicion > 0.02)
+          ? [
+              {
+                id: 'suspicion',
+                label: 'Suspicion',
+                value: this.watch.suspicion,
+                tone: 'danger',
+              },
+            ]
+          : [],
       captions: stage.talk.shown,
       toast: stage.talk.toast,
-      card: this.card(),
-      question:
-        phase === 'ask' || phase === 'shown'
-          ? {
-              text: q.text,
-              options: q.options,
-              left: phase === 'ask' ? this.left / secondsFor(this.index) : 0,
-              picked: phase === 'shown' ? this.picked : undefined,
-              right: phase === 'shown' ? q.answer : undefined,
-              note: phase === 'shown' ? q.explain : undefined,
-              slim: true,
-            }
-          : undefined,
-      keys:
-        phase === 'ask'
-          ? this.mates.map((m) => ({
-              key: KEY[m.side],
-              label: `lean to ${m.name}`,
-            }))
+      keys: live
+        ? [
+            { key: '1 – 4', label: 'or click: tick' },
+            { key: 'Space', label: 'turn the sheet' },
+            { key: 'W', label: 'hold: look up' },
+            { key: 'A D', label: 'hold: ask a neighbour' },
+          ]
+        : phase === 'back'
+          ? [
+              { key: 'E', label: 'stand up' },
+              { key: 'Space', label: 'turn the sheet' },
+            ]
           : [],
-      watched: phase === 'ask' && this.leaning ? Math.min(1, this.seen) : 0,
+      compact: true,
+      watched: live && this.leaning ? Math.min(1, this.seen) : 0,
       state: [
         phase,
         this.teacher.doing,
-        this.index,
-        this.correct,
-        q.answer,
+        answers.at,
+        answers.done,
+        answers.questions[answers.at]!.answer,
         this.caught,
+        waits(this.mine) ? 'here' : '',
       ].join('|'),
     };
     return {
-      score: `${this.points} points`,
-      status: live
-        ? `Question ${this.index + 1} of ${this.questions.length}`
-        : '',
-      help: '1–4 answer · hold A, D or S for a whisper · Esc exit',
+      score: `${answers.done} of ${COUNT} ticked`,
+      status: this.goal,
+      help: '1–4 tick · Esc menu',
+      goal: this.goal,
       classroom,
     };
   }
@@ -587,6 +1291,119 @@ export class SurpriseQuiz implements Session {
 
   dispose() {
     this.stage.dispose();
+  }
+}
+
+/** Straight over a sheet, a little behind the pen. */
+function onPaper(dt: number, stage: ClassStage, d: Desk, x: number, y: number) {
+  const c = Math.cos(d.yaw);
+  const lx = (x - 0.5) * 0.09,
+    lz = (y - 0.5) * 0.2 + 0.18;
+  stage.film(dt, d.x + c * lx, d.top + 0.42, d.z + c * lz, d.yaw, -1.16, 33, 9);
+}
+
+/** The notebook of the player (own-desk.ts): its left half folds over. */
+class Book {
+  /** 0 open … 1 shut and pushed away. */
+  shut = 0;
+  private readonly fold = new Group();
+
+  private constructor(private readonly book: Group) {
+    // Left leaf and left cover come first (own-desk.ts).
+    this.fold.add(...book.children.slice(0, 2));
+    // Shut, the cover shows its other side.
+    for (const o of this.fold.children)
+      if (o instanceof Mesh)
+        (o.material as MeshStandardMaterial).side = DoubleSide;
+    book.add(this.fold);
+  }
+  static of(stage: ClassStage): Book | undefined {
+    const desk = stage.frame.getObjectByName('own-desk');
+    const book = desk?.children[0];
+    return book instanceof Group && book.children.length === 4
+      ? new Book(book)
+      : undefined;
+  }
+  update(dt: number) {
+    if (this.shut <= 0 || this.shut >= 1) return;
+    this.shut = Math.min(1, this.shut + dt / 1.15);
+    const k = smooth(clamp(this.shut / 0.42, 0, 1)),
+      away = smooth(clamp((this.shut - 0.5) / 0.5, 0, 1));
+    this.fold.rotation.z = -Math.PI * k;
+    this.fold.position.y = 0.012 * k;
+    this.book.position.set(-0.03 - 0.3 * away, 0, -0.5 - 0.02 * away);
+    this.book.rotation.y = 0.07 + 0.2 * away;
+  }
+  /** Where the hand has it, in the room. */
+  grip(d: Desk, out: Vector3) {
+    const k = smooth(clamp(this.shut / 0.42, 0, 1)),
+      away = smooth(clamp((this.shut - 0.5) / 0.5, 0, 1));
+    return out.set(
+      d.x - 0.03 + Math.cos(Math.PI * (1 - k)) * 0.11 - 0.3 * away,
+      d.top + 0.035 + Math.sin(Math.PI * k) * 0.13,
+      d.z + 0.02,
+    );
+  }
+}
+
+const SIGN = "Bahnschrift, 'DIN Alternate', 'Roboto Condensed', sans-serif";
+/** On the projector: the count at the start, then the time that is left. */
+class Wall {
+  private readonly g: CanvasRenderingContext2D | undefined;
+  private readonly texture: CanvasTexture | undefined;
+  private readonly light: MeshBasicMaterial | undefined;
+  private shown = '';
+
+  constructor(
+    stage: ClassStage,
+    private readonly name: string,
+  ) {
+    if (typeof document === 'undefined') return;
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 320;
+    this.g = c.getContext('2d', { alpha: false })!;
+    this.texture = stage.own(new CanvasTexture(c));
+    this.texture.colorSpace = SRGBColorSpace;
+    const s = stage.room.screen;
+    this.light = stage.own(
+      new MeshBasicMaterial({ map: this.texture, color: 0xeeeeee }),
+    );
+    const m = new Mesh(
+      stage.own(new PlaneGeometry(s.width, s.height)),
+      this.light,
+    );
+    m.position.set(s.x, s.y, s.z + 0.012);
+    m.name = 'quiz-slide';
+    stage.frame.add(m);
+    this.big('Quiz');
+  }
+  big(text: string) {
+    const { g } = this;
+    if (!g || text === this.shown) return;
+    this.shown = text;
+    g.fillStyle = '#f5f2e6';
+    g.fillRect(0, 0, 512, 320);
+    g.fillStyle = '#1d3f94';
+    g.fillRect(0, 0, 512, 46);
+    g.fillStyle = '#fff';
+    g.font = `600 24px ${SIGN}`;
+    g.fillText('Class quiz', 20, 32);
+    g.textAlign = 'right';
+    g.fillText(this.name, 492, 32);
+    g.textAlign = 'center';
+    g.fillStyle = '#1b2148';
+    g.font = `700 ${text.length > 5 ? 96 : 170}px ${SIGN}`;
+    g.fillText(text, 256, text.length > 5 ? 215 : 242);
+    g.textAlign = 'left';
+    this.texture!.needsUpdate = true;
+  }
+  time(left: number) {
+    const s = Math.ceil(left);
+    this.big(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
+  }
+  power(on: boolean) {
+    this.light?.color.setHex(on ? 0xeeeeee : 0x050505);
   }
 }
 

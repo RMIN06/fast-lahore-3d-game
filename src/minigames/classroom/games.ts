@@ -30,7 +30,7 @@ export const SEAT_MENU = [
     id: 'quiz',
     mode: 'surprise',
     title: 'Surprise quiz',
-    text: 'Three neighbours whisper. Trust whom?',
+    text: 'Books closed! Ten questions on paper',
   },
   {
     id: 'presentation',
@@ -63,14 +63,6 @@ export const paperthrow = lazyGame(
   'Paper throw',
   [{ id: 'round', label: 'Five desks' }],
   () => import('./paperthrow').then((m) => m.startPaper),
-);
-
-/** A mode of the class quiz, which has its own entry. */
-export const surprise = lazyGame(
-  'surprise',
-  'Surprise quiz',
-  [{ id: 'surprise', label: 'Surprise quiz' }],
-  () => import('./surprise').then((m) => m.startSurprise),
 );
 
 export const attendance = lazyGame(

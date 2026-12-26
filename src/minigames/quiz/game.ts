@@ -1,24 +1,33 @@
-import { surprise } from '../classroom/games';
-import { QuestionGame } from '../rounds-game';
-import type { Question } from '../rounds';
+import { lazyGame } from '../lazy';
 import type { MiniGameDef } from '../types';
 
-// Class quiz (GAMEPLAY_SPEC §6–7): five questions from data/minigames.json,
-// 20 seconds each, answered with 1–9. Played in a classroom.
+// Class quiz: a surprise paper of ten questions, played in a real class
+// (src/minigames/classroom/surprise.ts). There is one way to play it, so nobody
+// is asked for one.
 
-export const quiz: MiniGameDef = {
+const MODE = 'surprise';
+const def = lazyGame({
   id: 'quiz',
   title: 'Class quiz',
-  modes: [{ id: 'five', label: 'Five questions' }, ...surprise.modes],
-  start: (ctx, mode) =>
-    mode === 'surprise'
-      ? surprise.start(ctx, mode)
-      : new QuestionGame(
-          ctx,
-          (ctx.data as { quiz: Question[] }).quiz,
-          5,
-          20,
-          'answers',
-          () => import('../classroom/class-quiz').then((m) => m.startClassQuiz),
-        ),
+  modes: [{ id: MODE, label: 'Ten questions' }],
+  card: {
+    goal: 'Tick five of ten boxes right before the papers are collected.',
+    keys: [
+      ['1 2 3 4', 'tick a box (or click it)'],
+      ['A D', 'hold: ask a neighbour'],
+      ['W', 'hold: look up'],
+      ['E', 'hand in'],
+    ],
+  },
+  about: 'Ten questions, four minutes, and the teacher walks around.',
+  load: () =>
+    import('../classroom/surprise').then((m) => ({
+      ...quiz,
+      start: m.startSurprise,
+    })),
+});
+
+export const quiz: MiniGameDef = {
+  ...def,
+  start: (ctx) => def.start(ctx, MODE),
 };

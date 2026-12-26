@@ -241,24 +241,3 @@ export class BoardWriting {
     this.texture?.dispose();
   }
 }
-
-/**
- * Breaks a sentence into lines for the board: as few letters in the longest line
- * as possible, so that the writing is as large as possible.
- */
-export function boardLines(text: string, most = LINES): string[] {
-  const words = text.split(/\s+/).filter(Boolean);
-  const wrap = (width: number) => {
-    const out: string[] = [];
-    for (const w of words) {
-      const last = out[out.length - 1];
-      if (last !== undefined && last.length + 1 + w.length <= width)
-        out[out.length - 1] = `${last} ${w}`;
-      else out.push(w);
-    }
-    return out;
-  };
-  let width = words.reduce((n, w) => Math.max(n, w.length), 8);
-  while (wrap(width).length > most) width += 1;
-  return wrap(width);
-}

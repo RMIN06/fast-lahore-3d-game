@@ -338,6 +338,7 @@ export class TeacherActor {
 /** A board marker: grip at the origin, the tip along +Y. */
 function marker(stage: ClassStage) {
   const g = new Group();
+  g.name = 'marker';
   const part = (
     radius: number,
     length: number,

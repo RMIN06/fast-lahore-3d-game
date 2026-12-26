@@ -39,6 +39,7 @@ export function MiniGameHud() {
 function GameHud() {
   const active = useMiniGameStore((s) => s.active);
   const hud = useMiniGameStore((s) => s.hud);
+  const card = useMiniGameStore((s) => Boolean(s.card));
   const wasted = useConductStore((s) => s.wasted);
   const last = useMiniGameStore((s) => s.last);
   if (active && hud?.board)
@@ -76,6 +77,8 @@ function GameHud() {
     return <GameMenu title={hud.question.menu} hud={hud} />;
   // Nothing to say: a film before the game.
   if (active && hud && !hud.score && !hud.status && !hud.help) return null;
+  // Under the start card nothing has begun.
+  if (active && card && !hud) return null;
   if (active)
     return (
       <section

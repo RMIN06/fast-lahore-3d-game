@@ -31,7 +31,9 @@ function Prompt() {
   const focus = useTaskStore((s) => s.focus);
   const seated = useTaskStore((s) => s.seated);
   const overlay = useAppStore((s) => s.overlay);
-  if (overlay) return null;
+  // The start card has an E of its own.
+  const card = useMiniGameStore((m) => Boolean(m.card));
+  if (overlay || card) return null;
   const [verb, label] = seated
     ? ['Stand up', seated.label]
     : focus
