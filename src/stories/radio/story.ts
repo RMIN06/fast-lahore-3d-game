@@ -240,7 +240,7 @@ class Show {
     });
     if (!near.length) return;
     const a = s.pick(near);
-    a.through = seat;
+    a.through = true;
     this.say(a, s.pick(list), seconds);
   }
   /** A share of the lawn laughs, one of them says something. */
@@ -465,8 +465,9 @@ class Show {
       fov = 60;
     } else {
       const k = Math.min(1, this.endFor / 5);
-      this.eye.set(3.3 - k * 0.9, 1.62 + k * 0.4, -4.9 - k * 0.6);
-      this.aim.set(-1.1, 1.25, -3);
+      // Out on the planks before the window: all of them, from the front.
+      this.eye.set(-0.5 - k * 0.3, 1.72 + k * 0.16, -1.85 - k * 0.2);
+      this.aim.set(-0.95, 1.12, -6.5);
       this.endFor += dt;
       fov = 60;
     }
@@ -570,15 +571,14 @@ class Show {
     fxPlay('fx-radio-applause', { gain: 0.8, delay: 1.7 });
     this.lawn.forEach((a, i) => {
       a.stop();
-      a.through = false;
       this.play(
         a,
         i % 2 ? 'crowd.applaud' : 'crowd.cheer',
         5.5,
         s.random() * 0.4,
       );
-      if (i % 4 === 1) this.say(a, s.pick(data.lawn.end), 4);
     });
+    for (let i = 0; i < 2; i += 1) this.lawnSays(data.lawn.end, 4.5);
     this.play(this.zara, 'crowd.sitCheer', 5);
     yield* s.wait(5.6);
     const e = data.endings.find((x) => air.stars >= x.from)!;

@@ -53,8 +53,8 @@
 }
 .air__flash {
   position: absolute;
-  top: 9%; /* over the trees, not over the faces at the window */
-  left: 24%;
+  top: 4%; /* over the trees, not over the faces and their bubbles */
+  left: 29%;
   padding: 7px 20px;
   border-radius: 999px;
   background: #0c1130e0;
