@@ -73,9 +73,9 @@ const CROWD: readonly (readonly [string, 'male' | 'female'])[] = [
 ];
 
 /** Where the duff is played, and where it is held before the body. */
-const DRUMMER = { x: -2.05, z: -0.6, yaw: -0.55 };
+const PARTNER = { x: -2.05, z: -0.6, yaw: -1.2 };
 const SKIN = { x: -0.06, y: 1.22, z: -0.37, r: 0.19 };
-const drumming = (): Stance & { tracks: { handR: number[][] } } => ({
+const striking = (): Stance & { tracks: { handR: number[][] } } => ({
   width: 0.16,
   stagger: 0.1,
   hold: false,
@@ -170,8 +170,8 @@ export class Poems implements Club {
   private readonly you: Athlete;
   private readonly pose = speaking();
   /** Holds the duff on the left of the stage. */
-  private readonly drummer: Athlete;
-  private readonly beating = drumming();
+  private readonly partner: Athlete;
+  private readonly beating = striking();
   /** 0 the hand lies on the skin … 1 far from it. */
   private swing = 1;
   private readonly nimra: Actor;
@@ -241,9 +241,9 @@ export class Poems implements Club {
     const bodies = new Bodies(s, this.root);
     this.you = bodies.you(this.pose);
     this.you.place(0, 0, 0, 0);
-    const { drummer: d1 } = d;
-    this.drummer = bodies.add(d1.id, d1.body, d1.shirt, this.beating);
-    this.drummer.place(DRUMMER.x, 0, DRUMMER.z, DRUMMER.yaw);
+    const { partner: d1 } = d;
+    this.partner = bodies.add(d1.id, d1.body, d1.shirt, this.beating);
+    this.partner.place(PARTNER.x, 0, PARTNER.z, PARTNER.yaw);
     if (s.drawn) this.art = this.draw();
     this.mouse = new Pointing(s.ctx, {
       press: () => this.speak(),
@@ -398,7 +398,7 @@ export class Poems implements Club {
       ]);
     }
     ring.into(s, duff);
-    duff.rotation.y = DRUMMER.yaw + 0.2;
+    duff.rotation.y = PARTNER.yaw + 0.2;
     root.add(duff);
     // The poem in the hand.
     const page = props.picture(0.15, 0.21, 96, (g, w, h) => {
@@ -676,17 +676,17 @@ export class Poems implements Club {
     }
   }
 
-  /** The hand of the drummer comes down exactly on the beat. */
+  /** The hand of the partner comes down exactly on the beat. */
   private play(dt: number, duff: Group) {
     const hand = this.beating.tracks.handR[0]!;
     const out = 0.03 + 0.2 * this.swing;
     hand[1] = SKIN.x + 0.93 * out;
     hand[2] = SKIN.y + 0.12 * out;
     hand[3] = SKIN.z - 0.2 * out;
-    const { drummer } = this;
-    drummer.look.set(this.x, 1.5, 0.2);
-    drummer.update(dt);
-    drummer.palm(0, this.at);
+    const { partner } = this;
+    partner.look.set(this.x, 1.5, 0.2);
+    partner.update(dt);
+    partner.palm(0, this.at);
     duff.position.copy(this.at);
     duff.position.y += SKIN.r;
     // The skin gives a little.
@@ -813,7 +813,7 @@ export class Poems implements Club {
 
   /** The duff: open on one and three of the poem, at the rim while the hall answers. */
   private duff(i: number) {
-    const at = this.frame.world(DRUMMER.x, 1.2, DRUMMER.z);
+    const at = this.frame.world(PARTNER.x, 1.2, PARTNER.z);
     fxPlay(
       i < BEATS && i % 2 === 0 ? 'fx-societyweek-dum' : 'fx-societyweek-tak',
       {

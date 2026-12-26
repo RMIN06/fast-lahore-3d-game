@@ -64,7 +64,7 @@ import type { Boat } from './stream';
 // stones, the frog and the drain.
 
 /** Water stands so high above the asphalt (m). */
-const LEVEL = 0.014;
+const LEVEL = 0.022;
 const FORCE = 2.4,
   RIVAL = 2.2;
 /** How long the winner waits for the others (s). */
@@ -264,8 +264,7 @@ export class Puddles implements Club {
         alphaMap: mask(0.2, 14),
         depthWrite: false,
         polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -2,
+        polygonOffsetUnits: -1,
       }),
     ).renderOrder = 1;
     const waves = ripples();
@@ -284,8 +283,7 @@ export class Puddles implements Club {
         bumpScale: 0.6,
         depthWrite: false,
         polygonOffset: true,
-        polygonOffsetFactor: -4,
-        polygonOffsetUnits: -4,
+        polygonOffsetUnits: -1,
       }),
     ).renderOrder = 2;
 

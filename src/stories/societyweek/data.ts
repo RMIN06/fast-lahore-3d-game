@@ -60,7 +60,7 @@ export const societySchema = z.strictObject({
     good: lines,
     bad: lines,
     crowd: z.number().int().min(6).max(20),
-    drummer: z.object({
+    partner: z.object({
       id: z.string(),
       body: z.enum(['male', 'female']),
       shirt: z.string(),

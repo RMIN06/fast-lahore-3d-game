@@ -132,7 +132,7 @@
       "Paper! Give me paper!"
     ],
     "crowd": 20,
-    "drummer": { "id": "danish", "body": "male", "shirt": "#8c3b2e" }
+    "partner": { "id": "danish", "body": "male", "shirt": "#8c3b2e" }
   },
   "puddles": {
     "place": { "label": "the car park", "area": "car-parking" },
