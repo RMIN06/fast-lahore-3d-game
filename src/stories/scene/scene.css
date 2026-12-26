@@ -2,6 +2,8 @@
 .playing-story .entry-fade {
   display: none;
 }
-.playing-exam .class-hud__toast {
-  top: 13%;
+/* Between the line that says what to do and the paper. */
+.playing-exam.playing-rush .class-hud__toast {
+  top: 14%;
+  bottom: auto;
 }

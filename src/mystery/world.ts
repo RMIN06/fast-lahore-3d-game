@@ -85,6 +85,9 @@ export class MysteryWorld {
   ];
   private tickIn = 0;
   private hands = false;
+  private raised = false;
+  /** Where the player is now: E during a scene is always nearest. */
+  private readonly feet: [number, number, number] = [0, 0, 0];
   private seconds = 0;
 
   constructor(
@@ -309,20 +312,24 @@ export class MysteryWorld {
         p.rig.dispose();
         this.people.delete(id);
       }
-    // With both hands full E belongs to them, not to the campus.
-    extras.targets = this.play.scene
-      ? [
-          {
-            id: 'mystery:hands',
-            type: 'actor',
-            position: [x, y, z],
-            height: 1.5,
-            verb: '',
-            label: '',
-            use: this.play.tap,
-          },
-        ]
-      : targets;
+    // With both hands full E belongs to them, not to the campus. The words of
+    // the prompt would also lie on the photo before the eyes.
+    const { scene, raised } = this.play;
+    const clue = raised && targets.find((t) => t.id.startsWith('clue:'));
+    extras.targets =
+      scene || raised
+        ? [
+            {
+              id: 'mystery:hands',
+              type: 'actor',
+              position: this.feet,
+              height: 1.5,
+              verb: '',
+              label: '',
+              use: scene ? this.play.tap : clue ? clue.use! : this.play.lower,
+            },
+          ]
+        : targets;
     const d = (at: P3) => Math.hypot(at[0] - x, at[2] - z);
     this.shining.sort((a, b) => d(a.at) - d(b.at));
   }
@@ -341,14 +348,22 @@ export class MysteryWorld {
     if (!player) return;
     this.seconds += dt;
     const [x, y, z] = player.feet();
+    this.feet[0] = x;
+    this.feet[1] = y;
+    this.feet[2] = z;
     const next = this.unknown.pop();
     if (next) {
       spotAt(next);
       return;
     }
     this.sweepIn -= dt;
-    if (this.sweepIn <= 0 || this.hands !== this.play.scene) {
+    if (
+      this.sweepIn <= 0 ||
+      this.hands !== this.play.scene ||
+      this.raised !== this.play.raised
+    ) {
       this.hands = this.play.scene;
+      this.raised = this.play.raised;
       this.sweepIn = SWEEP_S;
       this.sweep(x, y, z);
     }

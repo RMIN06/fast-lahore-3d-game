@@ -1,52 +1,54 @@
 import { Quaternion, Vector3 } from 'three';
 import type { Group, Object3D } from 'three';
-import type { Athlete } from '../../minigames/sports/athlete';
-import type { Motion } from '../../minigames/sports/athlete';
+import { PALM, PEN } from '../../minigames/classroom/writing-hand';
+import type { Athlete, Motion } from '../../minigames/sports/athlete';
 import { handTo, pose } from '../scene/set';
 
 // The two hands of somebody who writes at a table, seen by themselves. The tip
-// of the pen leads; the hand lies below and to the right of it, so that the
-// words before the pen can be read. The pen is a thing of its own: it leans in
-// the hand, or it lies on the table while the hand does something else.
+// of the pen leads; three fingers hold it as in the classroom, and the hand
+// lies below and to the right of it, so that the words before the pen can be
+// read. The pen is a thing of its own: it leans in the hand, or it lies on the
+// table while the hand does something else.
+// The body must stand with `hold: true`: fingers and palm are turned by hand.
 
 type Row = [number, number, number, number];
 
-/** How the hand lies on the paper. Metres and radians. */
-export const HOLD = {
-  /** From the tip of the pen to the wrist: along the forearm, and up. */
-  back: 0.142,
-  up: 0.05,
-  /** Where the end of the pen points to: back along the arm, and up. */
-  lean: [0.62, 0.8],
-  /** The palm turned down, the wrist bent, the fingers closed. */
-  twist: 1,
-  bend: 0,
-  curl: 0.44,
-};
 const DOWN = new Vector3(0, -1, 0);
+/** How the pen lies on the table. */
+const LIES = new Vector3(0.31, 0.01, 0.53);
+
+const F = new Vector3(),
+  P = new Vector3(),
+  S = new Vector3(),
+  end = new Vector3();
 
 /** Shorter arms: so much nearer (m) somebody sits, that the pen stays in the hand. */
 export const nearer = (you: Athlete) => Math.max(0, 1 - you.solver.scale) * 1.3;
 
 export class PenHands {
   readonly motion: Motion;
-  /** A thin pen sits deeper in the hand than a marker. */
-  back = HOLD.back;
   private readonly right: Row = [0, 0.2, 0.8, -0.3];
   private readonly left: Row = [0, -0.27, 0.8, -0.3];
-  private readonly twist: [number, number, number] = [0, 0.7, HOLD.twist];
-  private readonly bend: [number, number, number] = [0, -0.1, HOLD.bend];
-  private readonly curl: [number, number, number] = [0, 0.16, HOLD.curl];
+  private readonly dir: Row = [0, 0, 0, -1];
+  private readonly face: Row = [0, 0, -1, 0];
+  private readonly curl: [number, number, number] = [0, 0.16, 0.42];
   /** 0: the pen is in the hand, 1: it lies there. */
   private laid = 1;
+  /** Where it lies, where its tip is, and the wrist without it. */
   private readonly rest = new Vector3();
   private readonly now = new Vector3();
-  private readonly lean = new Vector3();
-  /** From the tip along the arm (unit): right and towards you. */
-  private bx = 0.5;
-  private bz = 0.86;
+  private readonly far = new Vector3(0.2, 0.8, -0.3);
+  /** From the tip to the fingers, as they are. */
+  private readonly lean = new Vector3(0.3, 0.8, 0.5);
+  /** The tip of the pen seen from the wrist (writing-hand.ts). */
+  private readonly nib = PEN.tip.clone();
+  /** Where the forearm points to. */
+  private readonly arm = new Vector3(-0.35, -0.1, -0.93);
+  /** The empty hand: palm down 1, round a glass 0. */
+  private flat = 1;
   private readonly turn = new Quaternion();
   private readonly tmp = new Vector3();
+  private readonly wrist = new Vector3();
 
   constructor(
     private readonly you: Athlete,
@@ -59,69 +61,67 @@ export class PenHands {
   ) {
     for (const o of pen.children) o.position.y -= tip;
     this.rest.set(...lies);
+    this.now.copy(this.rest);
     root.add(pen);
     this.motion = pose(
       {
         handR: [this.right],
         handL: [this.left],
-        twist: [this.twist],
-        wrist: [this.bend],
+        dir: [this.dir],
+        face: [this.face],
         curl: [this.curl],
       },
       0.12,
     );
-    this.place(1);
+    this.place();
   }
 
-  private reach(row: Row, x: number, y: number, z: number, k: number) {
-    const [, a, b, c] = row;
-    this.root.localToWorld(this.tmp.set(x, y, z));
+  private reach(row: Row, p: Vector3) {
+    this.root.localToWorld(this.tmp.copy(p));
     handTo(this.you, row, this.tmp.x, this.tmp.y, this.tmp.z);
-    row[1] = a + (row[1] - a) * k;
-    row[2] = b + (row[2] - b) * k;
-    row[3] = c + (row[3] - c) * k;
-  }
-  private shape(twist: number, bend: number, curl: number, k: number) {
-    this.twist[2] += (twist - this.twist[2]) * k;
-    this.bend[2] += (bend - this.bend[2]) * k;
-    this.curl[2] += (curl - this.curl[2]) * k;
   }
 
-  /** Which way the hand points on the table now: from the palm to the wrist. */
-  private point(dt: number) {
+  /** Turns the hand and brings it to the pen, or to its place without one. */
+  private hand() {
+    const { laid, nib, wrist } = this;
     const { solver } = this.you;
-    this.you.world(this.tmp.copy(solver.hand(1).at), this.tmp);
-    this.root.worldToLocal(this.tmp);
-    this.you.palm(1, this.lean);
-    this.root.worldToLocal(this.lean);
-    const dx = this.tmp.x - this.lean.x,
-      dz = Math.max(0.02, this.tmp.z - this.lean.z);
-    const l = Math.hypot(dx, dz),
-      k = Math.min(1, dt * 8);
-    this.bx += (dx / l - this.bx) * k;
-    this.bz += (dz / l - this.bz) * k;
+    const elbow = solver.joints.get('lowerarm_r')?.at;
+    if (elbow) {
+      S.subVectors(solver.hand(1).at, elbow);
+      if (S.lengthSq() > 1e-4) this.arm.lerp(S.normalize(), 0.2).normalize();
+    }
+    const down = this.flat * 1.35;
+    P.set(-Math.cos(down), -Math.sin(down), 0);
+    F.copy(PEN.fingers).lerp(this.arm, laid).normalize();
+    P.lerp(PEN.palm, 1 - laid);
+    P.addScaledVector(F, -P.dot(F)).normalize();
+    S.crossVectors(F, P);
+    solver.aim(1, F, P, end);
+    this.dir[1] = end.x;
+    this.dir[2] = end.y;
+    this.dir[3] = end.z;
+    this.face[1] = P.x;
+    this.face[2] = P.y;
+    this.face[3] = P.z;
+    wrist
+      .copy(this.now)
+      .addScaledVector(F, -nib.x)
+      .addScaledVector(P, -nib.y)
+      .addScaledVector(S, -nib.z);
+    if (laid === 0) this.far.copy(wrist);
+    wrist.lerp(this.far, laid);
+    // The body leads the middle of the palm.
+    wrist.addScaledVector(F, PALM[0]).addScaledVector(P, PALM[1]);
+    this.reach(this.right, wrist);
+    this.curl[2] = 0.62 + (0.42 - 0.3 * this.flat - 0.62) * laid;
+    this.place();
   }
+
   /** The tip of the pen goes to a place; `rate` per second. */
   write(dt: number, x: number, y: number, z: number, rate: number) {
-    this.point(dt);
-    // Far to the right the arm comes from the side: more room for the words.
-    // Far to the left it is stretched, and the hand comes nearer to the pen.
-    const back = this.back + Math.min(0.15, Math.max(-0.15, x)) * 0.13;
-    const a = this.bx * back,
-      b = HOLD.up,
-      c = this.bz * back;
-    this.reach(this.right, x + a, y + b, z + c, 1 - Math.exp(-rate * dt));
-    this.shape(HOLD.twist, HOLD.bend, HOLD.curl, Math.min(1, dt * 9));
+    this.now.lerp(this.tmp.set(x, y, z), 1 - Math.exp(-rate * dt));
     this.laid = Math.max(0, this.laid - dt * 5);
-    // Where the hand really is, so that pen and fingers stay together.
-    const k = this.you.solver.scale;
-    const [, rx, ry, rz] = this.right;
-    this.you.world(this.now.set(rx * k, ry * k, rz * k), this.now);
-    this.root.worldToLocal(this.now);
-    this.now.x -= a;
-    this.now.y -= b;
-    this.now.z -= c;
-    this.place(this.laid);
+    this.hand();
     if (this.laid === 0) this.rest.copy(this.now);
   }
   /**
@@ -137,20 +137,57 @@ export class PenHands {
     flat: number,
     table: number,
   ) {
-    this.reach(this.right, x, y, z, 1 - Math.exp(-rate * dt));
-    this.shape(flat * 1.35, flat * -0.15, 0.42 - 0.3 * flat, dt * 9);
+    this.far.lerp(this.tmp.set(x, y, z), 1 - Math.exp(-rate * dt));
+    this.flat += (flat - this.flat) * Math.min(1, dt * 9);
     this.laid = Math.min(1, this.laid + dt * 5);
     this.rest.y = table + 0.008;
-    this.place(this.laid);
+    this.hand();
   }
   other(dt: number, x: number, y: number, z: number, rate: number) {
-    this.reach(this.left, x, y, z, 1 - Math.exp(-rate * dt));
+    const [, a, b, c] = this.left;
+    this.reach(this.left, this.wrist.set(x, y, z));
+    const k = 1 - Math.exp(-rate * dt);
+    this.left[1] = a + (this.left[1] - a) * k;
+    this.left[2] = b + (this.left[2] - b) * k;
+    this.left[3] = c + (this.left[3] - c) * k;
   }
-  private place(laid: number) {
-    const { pen, lean } = this;
-    const [back, up] = HOLD.lean as [number, number];
+  private place() {
+    const { pen, laid } = this;
     pen.position.copy(this.now).lerp(this.rest, laid);
-    lean.set(this.bx * back, up * (1 - laid) + 0.01, this.bz * back);
-    pen.quaternion.copy(this.turn.setFromUnitVectors(DOWN, lean.normalize()));
+    end.copy(this.lean).normalize().lerp(LIES, laid).normalize();
+    pen.quaternion.copy(this.turn.setFromUnitVectors(DOWN, end));
+  }
+
+  /** After the body has moved: fingers round the pen, the pen through them. */
+  grip() {
+    const { you, nib, lean } = this,
+      { solver } = you;
+    solver.digits(1, PEN.bends, 1 - this.laid);
+    const wrist = solver.joints.get('hand_r')?.bone;
+    if (!wrist || this.laid > 0.5 || !solver.joints.has('thumb_03_r')) return;
+    wrist.updateWorldMatrix(true, true);
+    // Between the pads of thumb and index finger, in the hand's own axes.
+    this.pads(lean);
+    F.copy(lean);
+    solver.own(1, wrist.worldToLocal(F));
+    solver.own(1, wrist.worldToLocal(this.pad('index_01_r', 0, P)));
+    P.add(PEN.rests).sub(F).normalize();
+    if (this.laid === 0) nib.copy(F).addScaledVector(P, -PEN.up);
+    this.root.worldToLocal(lean).sub(this.now);
+    if (lean.length() < 0.008) lean.set(0.3, 0.8, 0.5);
+    this.place();
+  }
+  private pads(out: Vector3) {
+    this.pad('index_03_r', 0.55, out)
+      .add(this.pad('thumb_03_r', 0.55, end))
+      .multiplyScalar(0.5);
+  }
+  /** The end of a finger in the world. */
+  private pad(name: string, share: number, out: Vector3) {
+    const { bone } = this.you.solver.joints.get(name)!;
+    return out
+      .copy(bone.position)
+      .multiplyScalar(share)
+      .applyMatrix4(bone.matrixWorld);
   }
 }

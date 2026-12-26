@@ -31,6 +31,8 @@ export interface Scene {
   readonly clock?: ClassroomHud['clock'];
   readonly question?: ClassroomHud['question'];
   update(dt: number): void;
+  /** Once the bodies have moved: what lies in their fingers. */
+  after?(): void;
   move?(ray: Ray): void;
   press?(ray: Ray): void;
   release?(): void;

@@ -216,11 +216,13 @@ export class ExamWeek implements Session {
       if (this.wait <= 0) lookTo({ black: 0 }, 0.7);
       this.scene?.update(Math.min(dt, 0.02));
       set.update(dt);
+      this.scene?.after?.();
       this.eyes.update(dt);
       return;
     }
     scene?.update(dt);
     set.update(dt);
+    scene?.after?.();
     this.eyes.update(dt);
     if (!scene?.done || this.over) return;
     if (this.act_ === 'night') {
@@ -235,6 +237,7 @@ export class ExamWeek implements Session {
   whileCard(dt: number) {
     this.scene?.update(Math.min(dt, 0.05) * 0.05);
     this.set.update(dt);
+    this.scene?.after?.();
     this.eyes.lids = 0;
     this.eyes.update(dt);
   }
