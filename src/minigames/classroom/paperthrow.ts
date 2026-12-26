@@ -308,6 +308,9 @@ export class PaperThrow implements Session {
       tickWatch(watch, dt, 0, 0);
       if (this.phase === 'caught' && this.t - dt < 1.4 && this.t >= 1.4)
         lookTo({ red: 0, edges: 0 }, 0.6);
+      // First the words of the teacher, then the paper from the office.
+      if (this.phase === 'caught' && this.t - dt < 2.4 && this.t >= 2.4)
+        dcNotice('Caught throwing paper in class');
       if (this.phase === 'caught' && teacher.done) {
         teacher.write(5);
         this.step = { do: 'write', seconds: 5 };
@@ -679,7 +682,6 @@ export class PaperThrow implements Session {
       this.carry('Caught throwing paper again');
       return;
     }
-    dcNotice('Caught throwing paper in class');
     this.sheets = Math.max(0, this.sheets - FINE);
     teacher.scold(seat.x, seat.z, 3.2, true);
     stage.sound('desk-slap');
