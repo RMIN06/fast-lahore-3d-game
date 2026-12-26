@@ -316,7 +316,8 @@ export class AttendanceRush implements Session {
         transparent: true,
         opacity: 0.8,
         depthWrite: false,
-        side: 2,
+        // Seen from above only. Both sides of something see-through would be drawn
+        // twice, and three.js looks up the shader anew each time.
       }),
       ARROWS,
     );
