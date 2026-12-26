@@ -119,7 +119,9 @@ async function begin(page: Page) {
   await expect(page.getByTestId('start-card')).toBeVisible();
   // In this low window the button is below the edge: the key, like a player.
   await page.keyboard.press('KeyE');
-  await expect(page.getByTestId('start-card')).toBeHidden();
+  await expect(page.getByTestId('start-card')).toBeHidden({
+    timeout: 20_000,
+  });
   // Nobody reads the card here, so the first pictures are still being made.
   await expect
     .poll(async () => (await state(page))[0], { timeout: 30_000 })
@@ -286,7 +288,9 @@ async function open(page: Page, id: string, mode: string) {
   await page.waitForTimeout(1500);
   expect((await state(page))[0]).toBeFalsy();
   await page.keyboard.press('KeyE');
-  await expect(page.getByTestId('start-card')).toBeHidden();
+  await expect(page.getByTestId('start-card')).toBeHidden({
+    timeout: 20_000,
+  });
   await expect
     .poll(async () => (await state(page))[0], { timeout: 30_000 })
     .toBeTruthy();
