@@ -162,6 +162,7 @@
 }
 .live__caption {
   position: absolute;
+  z-index: 3;
   bottom: 13%;
   left: 50%;
   width: max-content;

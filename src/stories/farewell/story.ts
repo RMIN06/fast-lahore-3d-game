@@ -1283,7 +1283,7 @@ class Farewell {
       p.put(at[0] - 1.65 + i * 1.12, at[2] - 0.5 - (i % 2) * 0.22, Math.PI);
     });
     host.stand(EASY);
-    host.put(at[0] + 2.75, at[2] + 0.1, 1.1);
+    host.put(at[0] + 2.95, at[2] - 0.75, 1.1);
     host.watch(at[0], at[1] + 1.4, at[2] - 2);
     player.teleport([at[0] - 0.35, at[1], at[2] + 1.75]);
     player.setYaw(0);
@@ -1328,12 +1328,14 @@ class Farewell {
     this.free('', 0);
     s.still = true;
     // Nearer than in a fight: here one looks at what each of them does.
-    const near = { far: 1.45, side: 0.72, up: 1.6 };
+    const near = { far: 1.45, side: 0.92, up: 1.6 };
     live.shoulder(near);
     lookTo({ black: 0 }, 0.4);
     fray.targets = row;
     const winners = { sleep: sleeper, phone: caller, eat: eater };
     live.keys = [['Hold click', 'Throw the garland over the head']];
+    // First the name of the chapter, then the first prize.
+    yield* s.wait(1.9);
     for (const [i, prize] of data.awards.entries()) {
       this.winner = winners[prize.does];
       this.crowned = this.wrong = undefined;
@@ -1472,8 +1474,8 @@ class Farewell {
           player.setYaw(Math.PI);
           live.film((eye, target) => {
             // Nearer than the phone: faces matter more than grass.
-            eye.set(at[0] + 0.12, at[1] + 1.5, z + 3.5);
-            target.set(at[0] + 0.1, at[1] + 1.32, z);
+            eye.set(at[0] + 0.12, at[1] + 1.45, z + 2.75);
+            target.set(at[0] + 0.1, at[1] + 1.4, z);
           });
           s.still = true;
         }
@@ -1502,6 +1504,7 @@ class Farewell {
       live.say(friends[2]!.name, text, 3);
       yield* s.wait(3.1);
       live.photo = undefined;
+      live.chips = [];
       if (word === 'good' || round) break;
       live.goal = 'E: one more photo. Click: this one is perfect.';
       live.keys = [

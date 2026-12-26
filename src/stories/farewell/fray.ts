@@ -138,16 +138,20 @@ export class Fray {
     const you = this.troupe.you!;
     camera.getWorldDirection(look);
     you.athlete.palm(1, a);
-    // The nearest person near the middle, else ten metres on.
+    // The person nearest to the middle of the view, else ten metres on.
     let far = 11,
+      best = 0.8,
       near: Person | undefined;
     for (const p of this.targets) {
       if (p === you) continue;
       b.set(p.at.x, p.at.y + 1.25, p.at.z).sub(camera.position);
       const along = b.dot(look);
       if (along < 1 || along > 16) continue;
-      if (b.addScaledVector(look, -along).length() < 0.8 && along < far)
-        [far, near] = [along, p];
+      // Of two in one line it is the front one.
+      const off =
+        b.addScaledVector(look, -along).length() +
+        Math.max(0, along - 4) * 0.04;
+      if (off < best) [best, far, near] = [off, along, p];
     }
     b.copy(camera.position).addScaledVector(look, far);
     const s = speedOf(power);
