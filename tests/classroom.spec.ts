@@ -84,7 +84,8 @@ async function play(page: Page, id: string, mode: string) {
 /** No clock runs behind the card; Start does it. */
 async function begin(page: Page) {
   await expect(page.getByTestId('start-card')).toBeVisible();
-  await page.getByTestId('card-start').click();
+  // In this low window the button is below the edge: the key, like a player.
+  await page.keyboard.press('KeyE');
   await expect(page.getByTestId('start-card')).toBeHidden();
   await expect.poll(async () => (await state(page))[0]).toMatch(/\w/);
 }

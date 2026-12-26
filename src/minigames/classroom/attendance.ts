@@ -1081,7 +1081,11 @@ export class AttendanceRush implements Session {
       ]);
       const [x, y, z] = this.ctx.player.feet();
       this.feet.set(x, y, z);
+      // Round the door frame the picture cuts: swinging, it would hit the back.
+      const { x: wx, z: wz } = this.way;
       this.way.set(q.x - p.x, 0, q.z - p.z).normalize();
+      if (this.phase === 'dive' && wx * this.way.x + wz * this.way.z < 0.8)
+        this.cut = true;
       // Nobody closes a door on somebody who is under way.
       if (this.phase === 'dive') this.swing(Math.max(this.open, 0.5));
       if (this.phase === 'dive' && !first && s > 0.25) {
