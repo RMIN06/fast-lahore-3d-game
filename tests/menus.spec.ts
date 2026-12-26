@@ -314,6 +314,8 @@ test('table games and bike repair: which way, questions, Esc menu', async ({
   };
   await goToPlace(page, 'space:A-G-STUDENTCENTRE');
   await start(page, 'chess', 'easy');
+  await opens(page, /^Start/, 'chess-card');
+  await press(page, 'Enter');
   await opens(page, /White/, 'chess-side');
   await press(page, 'ArrowDown');
   await at(page, /Black/);
@@ -332,6 +334,8 @@ test('table games and bike repair: which way, questions, Esc menu', async ({
   await press(page, 'ArrowUp');
   await expect(say).toContainText('e4');
   await press(page, 'Escape');
+  await opens(page, /Go on/, 'chess-esc');
+  await press(page, 'ArrowUp', 'Enter');
   await close();
 
   // Started with E at the table: the way to play is a question.
@@ -340,10 +344,12 @@ test('table games and bike repair: which way, questions, Esc menu', async ({
   await press(page, 'ArrowDown');
   await at(page, /Medium/);
   await press(page, 'Enter');
-  await expect(page.locator('.game-menu')).toBeHidden();
+  await expect(page.getByTestId('start-card')).toBeHidden();
   await strict(page.locator('.board-panel')).toBeVisible({ timeout: 20_000 });
   await at(page, /^$/);
   await press(page, 'Escape');
+  await opens(page, /Go on/);
+  await press(page, 'ArrowUp', 'Enter');
   await close();
 
   await goToPlace(page, 'area:bike-parking');
@@ -386,8 +392,12 @@ test('classroom, a story, a talk and WASTED', async ({ page }) => {
   await opens(page, /Go on/, 'quiz-esc');
   await press(page, 'ArrowUp', 'Enter');
   await strict(running(page)).not.toContainText(':');
+  // The result first, then the menu of the chair again.
   await opens(page, 'Close');
   await press(page, 'Enter');
+  await opens(page, /^1 /);
+  await press(page, 'KeyE');
+  await expect(page.getByTestId('seat-menu')).toBeHidden();
 
   await start(page, 'fypdemo', 'bus');
   await opens(page, /^Start/);

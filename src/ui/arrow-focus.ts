@@ -101,18 +101,21 @@ export function keepsKey(event: KeyboardEvent): boolean {
 const PAGES = '.screen, .panel[role="alert"]';
 /** After a game: the player walks already, so it only borrows the keys. */
 const RESULT = '.minigame-hud--result';
+const SEAT = '.seat-menu';
 /** Come by themselves in the middle of the play, maybe under a finger on Space. */
 const SUDDEN = `${RESULT}, .minigame-hud__question, .class-question, .class-card, .story__talk`;
 /** Everything with buttons to choose from. The later one on the page lies on top. */
-const PANELS = `[role="dialog"], [role="alertdialog"], ${PAGES}, ${RESULT}, .game-menu, .ground, .minigame-hud__question, .class-question, .seat-menu`;
+const PANELS = `[role="dialog"], [role="alertdialog"], ${PAGES}, ${RESULT}, .game-menu, .ground, .minigame-hud__question, .class-question, ${SEAT}`;
 /** The player walked on past this result card. */
 const passed = new WeakSet<Element>();
 
 /** The panel the arrows work in; none while the player is walking or playing. */
 function openPanel(): HTMLElement | undefined {
-  return [...document.querySelectorAll<HTMLElement>(PANELS)]
+  const open = [...document.querySelectorAll<HTMLElement>(PANELS)]
     .reverse()
-    .find((el) => !passed.has(el) && el.checkVisibility());
+    .filter((el) => !passed.has(el) && el.checkVisibility());
+  // Back in the chair after a game its result comes first, then the next offer.
+  return open.find((el) => !el.matches(SEAT)) ?? open[0];
 }
 
 /** What can be focused now. A group of radio buttons counts once. */
