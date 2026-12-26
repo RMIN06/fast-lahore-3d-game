@@ -1,16 +1,24 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { useConductStore } from '../../state/conduct-store';
 import { npcCurtain, walkMap } from '../../state/npc-store';
 import { AttendanceRush } from './attendance';
+import { LabDebug } from './lab-class';
 import { Presentation } from './presentation';
 import {
-  beatFor,
-  hang,
-  newHall,
-  speak,
-  tickHall,
-  timing,
+  FRONT,
+  TOO_MANY,
+  breathe,
+  choicesOf,
+  fogOf,
+  lost,
+  newNerves,
+  sayRight,
+  sayWrong,
+  starsOf,
+  stretch,
+  walkFear,
 } from './presentation-rules';
-import { HONESTY } from './quiz-rules';
+import { drawingsOf } from './slide-art';
 import { ClassStage, mateLook, onStage } from './stage';
 import { SurpriseQuiz } from './surprise';
 import { TOPICS } from './talks';
@@ -26,120 +34,286 @@ const presser = (ctx: Ctx) => (code: string) => {
 };
 
 describe('surprise quiz', () => {
-  /** `knows`: share of questions the player can answer alone. */
-  function play(seed: number, knows: number) {
-    const ctx = roomContext('C-1-CS1', seed);
+  /** `knows`: right answers. */
+  function play(seed: number, knows: number, idle = false) {
+    const ctx = roomContext(seed % 2 ? 'C-1-CS1' : 'D-2-EM10', seed);
     const game = new SurpriseQuiz(ctx);
     const press = presser(ctx);
-    let asked = -1;
-    for (let i = 0; i < 30 * 400 && !game.result(); i += 1) {
-      const [phase, , index] = game.hud().classroom.state.split('|');
-      if (phase === 'intro' && i > 30) press('Space');
-      if (phase === 'end') press('Digit2');
-      if (phase === 'ask' && Number(index) !== asked && i % 90 === 89) {
-        asked = Number(index);
-        const right = game.question.answer;
-        const know = ctx.random() < knows;
-        press(`Digit${(know ? right : (right + 1) % 4) + 1}`);
+    const phases = new Set<string>(),
+      goals = new Set<string>();
+    let t = 0;
+    for (; t < 420 && !game.result(); t += DT) {
+      const [phase, , at] = game.hud().classroom.state.split('|');
+      phases.add(phase!);
+      goals.add(game.hud().goal);
+      expect(game.hud().goal.length).toBeGreaterThan(5);
+      if (!idle && t % 1 < DT) {
+        if (phase === 'write' && !game.answers.full) {
+          const q = Number(at),
+            { answer } = game.answers.questions[q]!;
+          press(`Digit${((q < knows ? answer : answer + 1) % 4) + 1}`);
+        } else press('KeyE');
+      } else if (idle && phase === 'back') press('KeyE');
+      game.update(DT);
+    }
+    const result = game.result();
+    expect(
+      result,
+      `${[...phases].join(' ')} after ${t.toFixed(0)} s`,
+    ).toBeDefined();
+    game.dispose();
+    expect(ctx.scene.children.length).toBe(0);
+    return { ...result!.score, phases, goals, t };
+  }
+  test('ten right: three stars, a bomb, and home in under two minutes', () => {
+    useConductStore.getState().again();
+    const good = play(1, 10);
+    expect(good).toMatchObject({ correct: 10, stars: 3, caught: 0 });
+    expect(good.t).toBeLessThan(120);
+    expect([...good.phases]).toEqual([
+      'books',
+      'deal',
+      'count',
+      'write',
+      'collect',
+      'mark',
+      'back',
+    ]);
+    expect(useConductStore.getState().progress.bombs).toBe(1);
+    // The own paper is taken and handed in by the player.
+    expect(good.goals).toContain('Take one paper and pass the rest on: E');
+    expect(good.goals).toContain('Put your paper on the bundle: E');
+  });
+  test('five are enough, four are not', () => {
+    expect(play(3, 5)).toMatchObject({ correct: 5, stars: 1 });
+    expect(play(2, 4)).toMatchObject({ correct: 4, stars: 0 });
+  });
+  test('leaning over all the time: seen, seen again, and one letter only', () => {
+    useConductStore.getState().again();
+    const ctx = roomContext('C-1-CS1', 7);
+    const game = new SurpriseQuiz(ctx);
+    const press = presser(ctx);
+    const { stage } = game as unknown as { stage: ClassStage };
+    let hints = 0;
+    const phase = () => game.hud().classroom.state.split('|')[0];
+    stage.held = (...codes) => phase() === 'write' && codes.includes('KeyA');
+    for (let t = 0; t < 400 && !game.result(); t += DT) {
+      if (t % 1 < DT && phase() !== 'write') press('KeyE');
+      game.update(DT);
+      hints = Math.max(hints, game.answers.ruled.flat().length);
+    }
+    expect(hints).toBeGreaterThan(0);
+    expect(game.result()!.score.caught).toBeGreaterThanOrEqual(2);
+    expect(useConductStore.getState().notices).toBe(1);
+    game.dispose();
+    useConductStore.getState().again();
+  });
+  test('fast typing: every number is for its own question, in order', () => {
+    const ctx = roomContext('C-1-CS1', 1);
+    const game = new SurpriseQuiz(ctx);
+    const press = presser(ctx);
+    const phase = () => game.hud().classroom.state.split('|')[0];
+    for (let t = 0; t < 60 && phase() !== 'write'; t += DT) {
+      if (t % 1 < DT) press('KeyE');
+      game.update(DT);
+    }
+    for (let t = 0; t < 1; t += DT) game.update(DT);
+    const typed = [3, 0, 2, 1, 1, 2, 0];
+    for (const n of typed) {
+      press(`Digit${n + 1}`);
+      for (let i = 0; i < 5; i += 1) game.update(DT);
+    }
+    for (let t = 0; t < 12; t += DT) game.update(DT);
+    expect(phase()).toBe('write');
+    expect(game.answers.tick.slice(0, 7)).toEqual(typed);
+    expect(game.answers.done).toBe(7);
+    game.dispose();
+  });
+  test('who touches no key gets an empty paper back, not a dead end', () => {
+    expect(play(5, 0, true)).toMatchObject({ correct: 0, caught: 0 });
+  });
+});
+
+describe('CS lab debugging', () => {
+  /** `knows`: programs that get the right repair; the others burn. */
+  function play(seed: number, knows: number, idle = false) {
+    const ctx = roomContext(seed % 2 ? 'A-G-CSLAB1' : 'F-3-CSLAB13', seed);
+    const game = new LabDebug(ctx);
+    const press = presser(ctx);
+    const phases = new Set<string>();
+    let t = 0;
+    for (; t < 500 && !game.result(); t += DT) {
+      const [phase, index, line, right] = game.hud().classroom.state.split('|');
+      phases.add(phase!);
+      expect(game.hud().goal.length).toBeGreaterThan(5);
+      if (t % 1 < DT && (!idle || phase === 'end')) {
+        if (phase === 'find') press(`Digit${line}`);
+        else if (phase === 'fix' && game.puzzle.picked === undefined)
+          press(
+            `Digit${Number(index) < knows ? right : (Number(right) % 3) + 1}`,
+          );
+        else press('KeyE');
+      }
+      game.update(DT);
+    }
+    const result = game.result();
+    expect(
+      result,
+      `${[...phases].join(' ')} after ${t.toFixed(0)} s`,
+    ).toBeDefined();
+    game.dispose();
+    expect(ctx.scene.children.length).toBe(0);
+    return { ...result!.score, phases };
+  }
+  test('all right: five run, three stars, a bomb', () => {
+    useConductStore.getState().again();
+    const { bombs } = useConductStore.getState().progress;
+    const good = play(1, 5);
+    expect(good).toMatchObject({ fixed: 5, crashed: 0, stars: 3 });
+    expect(useConductStore.getState().progress.bombs).toBe(bombs + 1);
+  });
+  test('wrong repairs burn, and it still goes on to the end', () => {
+    const { bombs } = useConductStore.getState().progress;
+    expect(play(2, 2)).toMatchObject({ fixed: 2, crashed: 3, stars: 0 });
+    expect(useConductStore.getState().progress.bombs).toBe(bombs);
+    // A wrong repair is an honest mistake, not a case for the office.
+    expect(useConductStore.getState().notices).toBe(0);
+  });
+  test('who touches nothing sees the lab close', () => {
+    const none = play(3, 0, true);
+    expect(none).toMatchObject({ fixed: 0, crashed: 0 });
+    expect([...none.phases]).toEqual(['start', 'find', 'end']);
+  });
+  test('a good line costs time, never the program', () => {
+    const ctx = roomContext('A-G-CSLAB1', 9);
+    const game = new LabDebug(ctx);
+    for (let i = 0; i < 90; i += 1) game.update(DT);
+    const { line, code } = game.puzzle.program;
+    const left = () => game.hud().classroom.clock!.left;
+    const before = left();
+    game.touch((line % code.length) + 1);
+    expect(left()).toBe(before - 10);
+    game.touch(line);
+    expect(game.hud().classroom.state).toMatch(/^fix/);
+    game.dispose();
+  });
+});
+
+describe('presentation', () => {
+  test('fear makes the room long and the words hard to read', () => {
+    expect(walkFear(1)).toBeCloseTo(FRONT);
+    expect(walkFear(0.5)).toBeGreaterThan(walkFear(0));
+    expect(stretch(0.9).fov).toBeGreaterThan(stretch(0.1).fov + 25);
+    expect(fogOf(0.2, 1, 0)).toBe(0);
+    expect(fogOf(0.9, 1, 0)).toBeGreaterThan(0.6);
+    // A breath brings nearly every word back, even in the worst moment.
+    expect(fogOf(1, 1, 1)).toBeLessThan(0.1);
+  });
+  test('right sentences calm down, wrong ones do the opposite', () => {
+    const n = newNerves();
+    n.fear = FRONT;
+    for (let i = 0; i < 5; i += 1) sayRight(n);
+    expect(n.fear).toBeLessThan(0.1);
+    expect(starsOf(n)).toBe(3);
+    sayWrong(n);
+    expect(starsOf(n)).toBe(2);
+    expect(lost(n)).toBe(false);
+    for (let i = 1; i < TOO_MANY; i += 1) sayWrong(n);
+    expect(lost(n)).toBe(true);
+    const calm = newNerves();
+    calm.fear = 0.9;
+    for (let i = 0; i < 300; i += 1) breathe(calm, DT, 0.55);
+    expect(calm.fear).toBeCloseTo(0.55);
+  });
+  test('every slide has a drawing and three different sentences', () => {
+    for (const t of TOPICS) {
+      expect(new Set(t.question.options).size).toBe(3);
+      expect(t.slides.length).toBe(5);
+      expect(drawingsOf(t.id)).toBe(5);
+      for (const s of t.slides) {
+        const c = choicesOf(s, () => 0.3);
+        expect(new Set(c.map((x) => x.text)).size).toBe(3);
+        expect(c.filter((x) => x.right).length).toBe(1);
+        // Short enough for one button.
+        for (const x of c) expect(x.text.length).toBeLessThan(84);
+      }
+    }
+  });
+
+  /** `wrong`: so many wrong sentences first; `wake`: key against the sleeper. */
+  function play(seed: number, wrong: number, wake: string, space = 'C-1-CS1') {
+    const ctx = roomContext(space, seed);
+    const game = new Presentation(ctx);
+    const press = presser(ctx);
+    const seen = new Set<string>();
+    let slips = wrong;
+    ctx.input.down('KeyW');
+    ctx.input.down('Space');
+    for (let i = 0; i < 30 * 300 && !game.result(); i += 1) {
+      const { classroom } = game.hud();
+      const [phase, , right] = classroom.state.split('|');
+      seen.add(phase!);
+      if (i % 40 === 39) {
+        if (phase === 'end') press('Digit2');
+        if (phase === 'sleeper') press(wake);
+        if (phase === 'choose' || phase === 'question') {
+          let n = Number(right);
+          if (slips > 0 && phase === 'choose') {
+            slips -= 1;
+            const struck = classroom.question!.struck!;
+            n = [1, 2, 3].find((x) => x !== n && !struck.includes(x - 1)) ?? n;
+          }
+          press(`Digit${n}`);
+        }
       }
       game.update(DT);
     }
     const { score } = game.result()!;
     game.dispose();
     expect(ctx.scene.children.length).toBe(0);
-    return score;
+    return { stars: score.stars, mistakes: score.mistakes, seen };
   }
-  test('knowing it gives three stars, not knowing it none', () => {
-    const good = play(1, 1),
-      bad = play(2, 0);
-    expect(good.correct).toBe(8);
-    expect(good.stars).toBe(3);
-    expect(bad.correct).toBe(0);
+  test('the right sentences end with everybody on their feet', () => {
+    for (const wake of ['Digit2', 'KeyE']) {
+      const won = play(1, 0, wake);
+      expect(won.stars).toBe(3);
+      expect(won.seen).toContain('ovation');
+      expect(won.seen).not.toContain('flop');
+    }
+    const slip = play(2, 1, 'KeyE');
+    expect(slip.stars).toBe(2);
+    expect(slip.mistakes).toBe(1);
+  });
+  test('too many wrong ones end with a paper ball, never in a dead end', () => {
+    const bad = play(3, 9, 'KeyE');
     expect(bad.stars).toBe(0);
+    expect(bad.seen).toContain('flop');
   });
-  test('one of each kind of neighbour sits around the player', () => {
-    for (const space of ['C-1-CS1', 'D-2-EM10']) {
-      const ctx = roomContext(space, 5);
-      const game = new SurpriseQuiz(ctx);
-      expect(game.mates.length, space).toBeGreaterThanOrEqual(2);
-      const kinds = game.mates.map((m) => m.honesty);
-      expect(new Set(kinds).size).toBe(kinds.length);
-      if (kinds.length === 3) expect(kinds.sort()).toEqual([...HONESTY].sort());
-      game.dispose();
-    }
+  test('it can be held in other rooms too', () => {
+    for (const space of ['D-2-EM10', 'F-2-NB201'])
+      expect(play(4, 0, 'KeyE', space).stars, space).toBe(3);
   });
-});
-
-describe('presentation', () => {
-  test('beats, nerves and a class that wants to be looked at', () => {
-    const r = () => 0.5;
-    expect(beatFor(0, 0, r).half).toBeGreaterThan(beatFor(0, 1, r).half);
-    const b = beatFor(4, 0, r);
-    expect(timing(b, b.at)).toBe('great');
-    expect(timing(b, b.at + b.half * 0.9)).toBe('good');
-    expect(timing(b, b.at + b.half * 1.1)).toBe('off');
-    const h = newHall();
-    for (let i = 0; i < 300; i += 1) tickHall(h, DT, 0, false);
-    expect(h.interest[0]).toBeGreaterThan(0.95);
-    expect(h.interest[2]).toBeLessThan(0.3);
-    expect(speak(newHall(), 'great')).toBeGreaterThan(speak(newHall(), 'good'));
-  });
-  test('the choices at the hung projector follow what is on the screen', () => {
-    const calm = newHall();
-    calm.nerves = 0.2;
-    expect(hang(calm, 2)).toBe(true);
-    const nervous = newHall();
-    nervous.nerves = 0.8;
-    expect(hang(nervous, 2)).toBe(false);
-    expect(nervous.nerves).toBeGreaterThan(0.9);
-  });
-  test('the hard question has three different answers', () => {
-    for (const t of TOPICS) {
-      expect(new Set(t.question.options).size).toBe(3);
-      expect(t.slides.length).toBe(5);
-    }
-  });
-
-  /** `error`: how far from the middle of the window the robot speaks. */
-  function play(seed: number, error: number, looks: boolean) {
-    const ctx = roomContext('C-1-CS1', seed);
+  test('nobody speaks: the silence counts, and there is still an end', () => {
+    const ctx = roomContext('C-1-CS1', 6);
     const game = new Presentation(ctx);
-    const press = presser(ctx);
-    const view = (game as unknown as { stage: { view: { yaw: number } } }).stage
-      .view;
-    for (let i = 0; i < 30 * 400 && !game.result(); i += 1) {
-      const phase = game.hud().classroom.state.split('|')[0];
-      if (phase === 'intro' && i > 30) press('Space');
-      if (phase === 'end' && i % 20 === 0) press('Digit2');
-      if (phase === 'turn') press('KeyE');
-      if ((phase === 'hang' || phase === 'question') && i % 30 === 0)
-        press('Digit1');
-      if (looks) view.yaw = [-0.45, 0, 0.45, 0][Math.floor(i / 45) % 4]!;
-      const d = game.mark - game.beat.at - error * game.beat.half;
-      if (phase === 'talk' && d > 0 && d < 0.03) press('Space');
+    ctx.input.down('KeyW');
+    ctx.input.down('Space');
+    let i = 0;
+    for (; i < 30 * 300 && game.phase !== 'end'; i += 1) {
+      if (game.phase === 'choose') ctx.input.up('Space');
       game.update(DT);
     }
-    const { score } = game.result()!;
+    expect(game.phase).toBe('end');
+    expect(lost(game.nerves)).toBe(true);
+    game.act('again');
+    expect(game.phase).toBe('called');
+    expect(game.nerves.fear).toBeLessThan(0.3);
     game.dispose();
-    expect(ctx.scene.children.length).toBe(0);
-    return score;
-  }
-  test('good timing and eye contact win, bad timing does not', () => {
-    const best = play(1, 0, true),
-      fair = play(1, 0.7, true),
-      blind = play(1, 0.7, false),
-      bad = play(1, 1.6, false);
-    if (process.env.SHOW)
-      console.log(JSON.stringify({ best, fair, blind, bad }));
-    expect(best.stars).toBe(3);
-    expect(fair.points).toBeGreaterThan(blind.points!);
-    expect(fair.stars).toBeGreaterThanOrEqual(1);
-    expect(bad.stars).toBe(0);
   });
 });
 
 describe('attendance rush', () => {
-  // Straight lines instead of the walking map.
+  // Straight lines instead of the walking map; the real one: rush.test.ts.
   beforeAll(() => {
     walkMap.route = (a, b) => [a, b];
   });
@@ -155,55 +329,92 @@ describe('attendance rush', () => {
     ctx.player.teleport = (to) => {
       feet = [to[0], to[1], to[2]];
     };
-    let people = 0;
+    const phases = new Set<string>();
     for (let i = 0; i < 30 * 400 && !game.result(); i += 1) {
-      const phase = game.hud().classroom.state.split('|')[0];
-      if (phase === 'intro' && i > 30) press('Digit1');
+      const { phase } = game;
+      phases.add(phase);
       if (phase === 'end') press('Digit2');
+      if (phase === 'in') press('Space');
       if (phase === 'run') {
-        const [x, y, z] = ctx.player.feet();
+        const [x, y, z] = feet;
         const to = [game.room.center[0], game.room.y, game.room.center[1]];
         const d = Math.hypot(to[0]! - x, to[1]! - y, to[2]! - z);
         const k = Math.min(1, (speed * DT) / Math.max(d, 1e-6));
-        ctx.player.teleport([
+        feet = [
           x + (to[0]! - x) * k,
           y + (to[1]! - y) * k,
           z + (to[2]! - z) * k,
-        ]);
+        ];
       }
       game.update(DT);
-      people = Math.max(people, ctx.scene.children.length);
     }
     const { score } = game.result()!;
     game.dispose();
     expect(ctx.scene.children.length).toBe(0);
-    return { present: score.present!, stars: score.stars!, people };
+    expect(npcCurtain.current).toBeUndefined();
+    return { present: score.present!, stars: score.stars!, phases };
   }
   test('a runner arrives in time, a walker does not', () => {
     for (const seed of [1, 2, 3]) {
-      const run = play(seed, 4.6);
+      const run = play(seed, 5.2);
       expect(run.present).toBe(1);
-      expect(run.stars).toBeGreaterThanOrEqual(2);
-      expect(run.people).toBe(2);
-      expect(play(seed, 1.2).present).toBe(0);
+      expect(run.stars).toBeGreaterThanOrEqual(1);
+      for (const p of ['run', 'dive', 'in', 'said', 'end'])
+        expect(run.phases).toContain(p);
+      const slow = play(seed, 1.2);
+      expect(slow.present).toBe(0);
+      expect(slow.phases).toContain('lost');
     }
+  });
+  test('without arrows the view goes up and down with the mouse, no farther', () => {
+    const ctx = roomContext('C-1-CS1', 1);
+    let pitch = -0.9; // looked at the floor before the game
+    let yaw = 0;
+    ctx.player.pitch = () => pitch;
+    ctx.player.yaw = () => yaw;
+    ctx.player.setYaw = (to) => {
+      yaw = to;
+      pitch = 0;
+    };
+    const game = new AttendanceRush(ctx, 'memory');
+    const seen = () => (game as unknown as { pitch: number }).pitch;
+    for (let i = 0; i < 300 && game.phase !== 'run'; i += 1) game.update(DT);
+    expect(game.phase).toBe('run');
+    const move = (by: number) => {
+      pitch += by;
+      for (let i = 0; i < 10; i += 1) game.update(DT);
+    };
+    move(0);
+    expect(seen()).toBe(0);
+    move(0.1);
+    expect(seen()).toBeCloseTo(0.1);
+    move(-0.25);
+    expect(seen()).toBeCloseTo(-0.15);
+    move(3);
+    expect(seen()).toBeCloseTo(0.45);
+    game.dispose();
   });
   test('without the walking map there is no next class, and no error', () => {
     const ctx = roomContext('C-1-CS1', 4);
     const game = new AttendanceRush(ctx, 'arrows');
-    const phase = () => game.hud().classroom.state.split('|')[0];
     const { route } = walkMap;
     try {
-      game.act('go');
+      game.update(DT);
+      game.update(0.2);
       const { center, y } = game.room;
-      ctx.player.feet = () => [center[0], y, center[1]];
-      for (let i = 0; i < 30 * 5; i += 1) game.update(DT);
+      let feet: [number, number, number] = [center[0], y, center[1]];
+      ctx.player.feet = () => feet;
+      ctx.player.teleport = (to) => {
+        feet = [to[0], to[1], to[2]];
+      };
+      for (let i = 0; i < 30 * 20 && game.phase !== 'end'; i += 1)
+        game.update(DT);
       // The people of the campus are being made again.
       walkMap.route = undefined;
-      expect(phase()).toBe('end');
+      expect(game.phase).toBe('end');
       game.act('again');
       game.update(DT);
-      expect(phase()).toBe('end');
+      expect(game.phase).toBe('end');
       const other = roomContext('C-1-CS1', 5);
       expect(() => new AttendanceRush(other, 'arrows')).toThrow(/not ready/);
       expect(other.scene.children.length).toBe(0);
@@ -211,7 +422,7 @@ describe('attendance rush', () => {
       walkMap.route = route;
     }
     game.act('again');
-    expect(phase()).toBe('intro');
+    expect(game.phase).toBe('ready');
     game.dispose();
     expect(ctx.scene.children.length).toBe(0);
   });

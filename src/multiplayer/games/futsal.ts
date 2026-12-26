@@ -1,11 +1,7 @@
 import { Vector3 } from 'three';
-import {
-  FutsalMatch,
-  KEEPER_COLORS,
-  TEAM_COLORS,
-} from '../../minigames/futsal/match';
-import type { Man } from '../../minigames/futsal/match';
-import type { Restart, Team } from '../../minigames/futsal/rules';
+import { FutsalMatch, KEEPER_COLORS, TEAM_COLORS } from '../match/futsal/match';
+import type { Man } from '../match/futsal/match';
+import type { Restart, Team } from '../match/futsal/rules';
 import type { Motion } from '../../minigames/sports/athlete';
 import { STEP } from '../../minigames/sports/flight';
 import { carry } from '../../minigames/sports/keeping';

@@ -14,7 +14,7 @@ type P3 = readonly [number, number, number];
 const RED = 0xa8231d,
   STEEL = 0xa9aeb3,
   DARK = 0x1a1b1d;
-const STOOL = [1.12, 0.02] as const,
+const STOOL = [1.34, 0.74] as const,
   SEAT = 0.42;
 /** The cloth lies here on the mat. */
 const CLOTH = [0.205, -0.725] as const;
@@ -120,12 +120,12 @@ function dish(): THREE.BufferGeometry[] {
   const out = [
     piece(
       lathe([
-        [0, 0.002],
-        [0.045, 0.002],
-        [0.062, 0.02],
-        [0.064, 0.02],
-        [0.047, 0],
         [0, 0],
+        [0.047, 0],
+        [0.064, 0.02],
+        [0.062, 0.02],
+        [0.045, 0.002],
+        [0, 0.002],
       ]),
       STEEL,
       0.28,

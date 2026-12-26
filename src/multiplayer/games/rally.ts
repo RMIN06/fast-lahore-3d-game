@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { RallyGame } from '../../minigames/rally-game';
-import type { RallySport, Side } from '../../minigames/rally-game';
-import { sport as badminton } from '../../minigames/badminton/game';
-import { sport as tabletennis } from '../../minigames/tabletennis/game';
+import { RallyGame } from '../match/rally-game';
+import type { RallySport, Side } from '../match/rally-game';
+import { sport as badminton } from '../match/badminton/game';
+import { sport as tabletennis } from '../match/tabletennis/game';
 import type { Athlete } from '../../minigames/sports/athlete';
 import type { MiniGameHud, Session } from '../../minigames/types';
 import { rng } from '../../systems/npc';

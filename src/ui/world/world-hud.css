@@ -364,6 +364,16 @@
     0 16px 50px #000a;
   transform: translate(-50%, -50%);
 }
+/* Low at the right, out of the way of what happens. */
+.world-panel.is-low {
+  top: auto;
+  right: 24px;
+  bottom: 84px;
+  left: auto;
+  width: 300px;
+  padding: 12px 16px;
+  transform: none;
+}
 .world-panel h3 {
   color: var(--sun, #ffc978);
   font: 600 20px/1.2 var(--sign, sans-serif);

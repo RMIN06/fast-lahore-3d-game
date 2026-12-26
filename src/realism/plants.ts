@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { razed } from '../state/razed';
 import { breathe } from '../systems/slices';
 import { PLANT_KINDS, type PlantKind, type PlantSpot } from './manifest';
 import { Mesher } from './plants-build';
@@ -595,11 +596,17 @@ export function makePlants(
     });
   };
 
+  /** Blocks that a game has taken away, as last drawn. */
+  let blocksGone = 0;
   const update = (camera: THREE.Camera) => {
     if (!group.visible) return;
     camera.updateWorldMatrix(true, false);
     at.setFromMatrixPosition(camera.matrixWorld);
     camera.getWorldDirection(dir);
+    if (razed.count !== blocksGone) {
+      blocksGone = razed.count;
+      dirty = true;
+    }
     if (!dirty && at.distanceToSquared(eye) < 4 && dir.dot(view) > 0.99) return;
     // The order hardly changes within a step, and not at all while only looking around.
     if (at.distanceToSquared(sortedAt) > 1) {
@@ -636,6 +643,11 @@ export function makePlants(
         s.gone * far0,
       ));
       if (l === GONE) continue;
+      if (
+        blocksGone &&
+        razed.plant(place[i * 4]!, matrix[i * 16 + 13]!, place[i * 4 + 1]!)
+      )
+        continue;
       if (d < SHADOW_REACH) {
         if (s.box) {
           const to = blocks++ * 16,

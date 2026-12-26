@@ -1,0 +1,14 @@
+/* While the block falls the picture belongs to the block alone. */
+.playing-film
+  :is(
+    .world-plate,
+    .world-help,
+    .world-arrow,
+    .hud-heading,
+    .hud-clock,
+    .conduct,
+    .crosshair,
+    .controls-hint
+  ) {
+  opacity: 0;
+}

@@ -1,0 +1,9 @@
+/* One runs through doors in one take: the picture does not go dark at each. */
+.playing-story .entry-fade {
+  display: none;
+}
+/* Between the line that says what to do and the paper. */
+.playing-exam.playing-rush .class-hud__toast {
+  top: 14%;
+  bottom: auto;
+}

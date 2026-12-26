@@ -18,8 +18,19 @@ export interface Kind {
   turn: number;
   /** How high it jumps. */
   bounce: number;
+  /** Its own length: 1 is at the feet, −1 short; left out: anywhere. */
+  up?: number;
+  /** How much harder it is to read for a batter. */
+  hard?: number;
   hint: string;
+  /** Colour of the trail. The googly looks like leg spin, the slower ball like a fast one. */
+  tint: number;
 }
+const PACE = 0xffe9e0,
+  BENDS = 0x7fd4ff,
+  TURNS_IN = 0xffcf3a,
+  TURNS_AWAY = 0xff9f2e,
+  DANGER = 0xff6a5a;
 export const KINDS: readonly Kind[] = [
   {
     id: 'fast',
@@ -29,6 +40,7 @@ export const KINDS: readonly Kind[] = [
     turn: 0,
     bounce: 1.12,
     hint: 'straight and quick',
+    tint: PACE,
   },
   {
     id: 'swing',
@@ -38,6 +50,7 @@ export const KINDS: readonly Kind[] = [
     turn: 0,
     bounce: 1,
     hint: 'bends away in the air',
+    tint: BENDS,
   },
   {
     id: 'offspin',
@@ -47,6 +60,7 @@ export const KINDS: readonly Kind[] = [
     turn: 0.07,
     bounce: 0.92,
     hint: 'turns in to the bat',
+    tint: TURNS_IN,
   },
   {
     id: 'legspin',
@@ -56,6 +70,52 @@ export const KINDS: readonly Kind[] = [
     turn: -0.085,
     bounce: 0.98,
     hint: 'turns away from the bat',
+    tint: TURNS_AWAY,
+  },
+  {
+    id: 'yorker',
+    name: 'Yorker',
+    time: 0.72,
+    swing: 0,
+    turn: 0,
+    bounce: 1,
+    up: 0.78,
+    hint: 'fast, right at the feet',
+    tint: DANGER,
+  },
+  {
+    id: 'bouncer',
+    name: 'Bouncer',
+    time: 0.76,
+    swing: 0,
+    turn: 0,
+    bounce: 1.5,
+    up: -0.76,
+    hard: 1.1,
+    hint: 'short, up at the chest',
+    tint: DANGER,
+  },
+  {
+    id: 'slower',
+    name: 'Slower ball',
+    time: 1,
+    swing: 0,
+    turn: 0.02,
+    bounce: 0.95,
+    hard: 1.25,
+    hint: 'looks fast and comes late',
+    tint: PACE,
+  },
+  {
+    id: 'googly',
+    name: 'Googly',
+    time: 1.1,
+    swing: 0,
+    turn: 0.08,
+    bounce: 1,
+    hard: 1.3,
+    hint: 'looks like leg spin, turns the other way',
+    tint: TURNS_AWAY,
   },
 ];
 export const kindOf = (id: BallKind) => KINDS.find((k) => k.id === id)!;

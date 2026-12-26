@@ -224,12 +224,11 @@ describe('every mini-game runs headless, ends, and leaves nothing behind', () =>
     ['futsal', 'quick', 420], // a draw goes on to golden goal and penalties
     ['futsal', 'penalties', 120],
     ['cricket', 'batting', 180],
+    ['basketball', 'duel', 900],
     ['basketball', 'freethrows', 120],
     ['basketball', 'shootout', 90],
     ['badminton', 'quick', 240],
     ['tabletennis', 'quick', 240],
-    ['quiz', 'five', 30],
-    ['labdebug', 'four', 30],
     ['bookhunt', 'timed', 30],
   ];
 
@@ -280,9 +279,9 @@ describe('every mini-game runs headless, ends, and leaves nothing behind', () =>
             : undefined,
         shelves,
       });
-      // Sports bring things into the scene; these three only ask.
+      // Sports bring things into the scene; this one only asks.
       expect(scene.children.length > 0, `${id} brings things`).toBe(
-        !['quiz', 'labdebug', 'bookhunt'].includes(id),
+        id !== 'bookhunt',
       );
       const dt = 1 / 20;
       const statuses = new Set<string>();
@@ -294,11 +293,14 @@ describe('every mini-game runs headless, ends, and leaves nothing behind', () =>
         if (beat) input.down('Mouse0');
         else input.up('Mouse0');
         const hud = session.hud();
+        // A setup screen: on with what is chosen there.
+        if (hud.setup) session.act?.('go');
         if (hud.question) {
           const bank = [...data.data!.quiz, ...data.data!.labdebug];
-          const q = bank.find((x) => hud.question!.text.endsWith(x.text))!;
-          input.down(`Digit${q.answer + 1}`);
-          input.up(`Digit${q.answer + 1}`);
+          // A menu before the game (level, length) has no right answer: the first.
+          const q = bank.find((x) => hud.question!.text.endsWith(x.text));
+          input.down(`Digit${(q?.answer ?? 0) + 1}`);
+          input.up(`Digit${(q?.answer ?? 0) + 1}`);
         }
         const call = /shelf (\w+)\)/.exec(hud.status)?.[1];
         if (call) {
@@ -369,6 +371,7 @@ describe('every mini-game runs headless, ends, and leaves nothing behind', () =>
         focus: () => undefined,
         shelves,
       });
+      session.act?.('go');
       let far = 0;
       for (let i = 0; i < 8 * 260; i += 1) {
         // Run into every side and corner for nine seconds each.

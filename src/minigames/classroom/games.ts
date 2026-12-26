@@ -1,4 +1,6 @@
+import { lazyGame as wholeGame } from '../lazy';
 import { lazyGame } from './lazy';
+import type { MiniGameDef } from '../types';
 
 // The classroom games for the list of mini-games. Their code comes with the
 // first start (lazy.ts).
@@ -18,19 +20,19 @@ export const SEAT_MENU = [
     id: 'sneakphone',
     mode: 'day',
     title: "Don't get caught",
-    text: 'Phone in your lap, teacher at the board',
+    text: 'A silent class, a phone, and steps behind you',
   },
   {
     id: 'paperthrow',
     mode: 'round',
     title: 'Paper throw',
-    text: 'The bin, the fan and fourteen sheets',
+    text: 'Hit everything. But never the teacher',
   },
   {
     id: 'quiz',
     mode: 'surprise',
     title: 'Surprise quiz',
-    text: 'Three neighbours whisper. Trust whom?',
+    text: 'Books closed! Ten questions on paper',
   },
   {
     id: 'presentation',
@@ -50,43 +52,83 @@ export const sneakphone = lazyGame(
   'sneakphone',
   "Don't get caught",
   [
-    { id: 'day', label: 'All three teachers' },
-    { id: 'khansi', label: 'Sir Khansi (easy)' },
-    { id: 'achanak', label: "Ma'am Achanak" },
-    { id: 'radar', label: 'Sir Radar (hard)' },
+    { id: 'day', label: 'My class' },
+    { id: 'khansi', label: 'Sir Khamosh' },
+    { id: 'achanak', label: "Ma'am Saaya" },
+    { id: 'radar', label: 'Sir Nazar (hard)' },
   ],
   () => import('./sneak').then((m) => m.startSneak),
+  {
+    card: {
+      goal: 'Save five courses on your phone before the bell. If the teacher sees the phone three times, you are out.',
+      keys: [
+        ['Hold Space', 'phone out: it saves'],
+        ['Let go', 'hide the phone'],
+        ['Mouse', 'look around, also behind you'],
+        ['E', 'silence a call'],
+      ],
+      picture: '/games/cards/sneakphone.webp',
+    },
+  },
 );
 
 export const paperthrow = lazyGame(
   'paperthrow',
   'Paper throw',
-  [{ id: 'round', label: 'Five desks' }],
+  [{ id: 'round', label: 'My class' }],
   () => import('./paperthrow').then((m) => m.startPaper),
+  {
+    card: {
+      goal: 'Hit everything with a ball of paper: bin, sleeper, bottle, fan and a hand. Never hit the teacher.',
+      keys: [
+        ['Mouse', 'aim'],
+        ['Hold Space', 'more power'],
+        ['Let go', 'throw'],
+        ['Q', 'put the arm down'],
+      ],
+      picture: '/games/cards/paperthrow.webp',
+    },
+  },
 );
 
-/** A mode of the class quiz, which has its own entry. */
-export const surprise = lazyGame(
-  'surprise',
-  'Surprise quiz',
-  [{ id: 'surprise', label: 'Surprise quiz' }],
-  () => import('./surprise').then((m) => m.startSurprise),
-);
-
-export const attendance = lazyGame(
-  'attendance',
-  'Attendance rush',
-  [
+export const attendance: MiniGameDef = wholeGame({
+  id: 'attendance',
+  title: 'Attendance rush',
+  modes: [
     { id: 'arrows', label: 'With arrows' },
     { id: 'memory', label: 'Without arrows' },
   ],
-  () => import('./attendance').then((m) => m.startAttendance),
-  { walks: true },
-);
+  about: 'Your class is reading the register, and you are not there.',
+  card: (mode) => ({
+    goal: `Your class is somewhere else and the register is being read. ${
+      mode === 'memory' ? 'Find the room without arrows' : 'Follow the arrows'
+    } and be there before your name.`,
+    keys: [
+      ['W + Shift', 'run (the mouse steers)'],
+      ['A D', 'dodge people, keep your balance'],
+      ['E', '"Side please!"'],
+      ['Space', 'slide through the door, say "Present!"'],
+    ],
+    picture: '/games/cards/attendance.webp',
+  }),
+  load: () =>
+    import('./attendance').then((m) => ({ ...attendance, ...m.game })),
+});
 
-export const presentation = lazyGame(
-  'presentation',
-  'Presentation day',
-  [{ id: 'talk', label: 'My turn' }],
-  () => import('./presentation').then((m) => m.startPresentation),
-);
+export const presentation: MiniGameDef = wholeGame({
+  id: 'presentation',
+  title: 'Presentation day',
+  modes: [{ id: 'talk', label: 'My turn' }],
+  about: 'Your turn at the front. Say what fits the slide.',
+  card: {
+    goal: 'Your turn at the front. Say the sentence that fits each of the five slides, and the class will stand up for you.',
+    keys: [
+      ['W', 'hold: walk to the front'],
+      ['1 2 3', 'say a sentence'],
+      ['Space', 'hold: breathe, when you cannot read'],
+    ],
+    picture: '/games/cards/presentation.webp',
+  },
+  load: () =>
+    import('./presentation').then((m) => ({ ...presentation, ...m.game })),
+});

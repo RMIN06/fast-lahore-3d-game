@@ -65,6 +65,9 @@ export interface Posture {
   reach: [number, number];
   /** Finger curl 0 open … 1 fist. */
   curl: [number, number];
+  /** Empty hands: wrist bent towards the palm, and palm turned down from facing in (rad). */
+  wrist: [number, number];
+  twist: [number, number];
   /** What the right hand holds: from the grip to the tip, and its front face. */
   propDir: Vector3;
   propFace: Vector3;
@@ -89,6 +92,8 @@ export const newPosture = (): Posture => ({
   elbows: [new Vector3(-0.35, -0.3, 1), new Vector3(0.35, -0.3, 1)],
   reach: [0, 0],
   curl: [0.25, 0.25],
+  wrist: [0, 0],
+  twist: [0, 0],
   propDir: new Vector3(0, 0.6, -0.8),
   propFace: new Vector3(-1, 0, 0),
   hold: 0,
@@ -504,6 +509,15 @@ export class BodySolver {
               : twist) * 0.55;
         l.b.q.multiply(q0.setFromAxisAngle(ax, part));
         this.set(l.b);
+      } else if (p.wrist[s] || p.twist[s]) {
+        // Half of the turning happens in the forearm here too.
+        const turn = -out * p.twist[s] * w;
+        l.b.q.multiply(q0.setFromAxisAngle(l.axis, turn * 0.5));
+        this.set(l.b);
+        l.c.q
+          .copy(l.b.q)
+          .multiply(q0)
+          .multiply(q1.setFromAxisAngle(this.curlAxis[s], p.wrist[s] * w));
       }
       this.set(l.c);
       const curl = p.curl[s];
@@ -523,10 +537,69 @@ export class BodySolver {
     }
   }
 
+  /**
+   * Every finger by itself, after `apply`, in rad. Index, middle, ring and
+   * little finger: three bends, then to the side. Thumb: turned at its root
+   * about the hand's own axes (`own`), then the bends of its two other joints.
+   * `w`: how much of it, 0..1.
+   */
+  digits(s: Side, bends: readonly (readonly number[])[], w = 1) {
+    const chains = this.fingers[s]!,
+      dir = this.fingerDir[s],
+      face = V1.crossVectors(this.curlAxis[s], dir),
+      side = V2.crossVectors(dir, face);
+    for (let i = 0; i < chains.length; i += 1) {
+      const chain = chains[i]!,
+        want = bends[i]!;
+      const isThumb = i === chains.length - 1;
+      if (isThumb && chain.length > 2)
+        // The pad of the thumb looks at the palm and at the fingers.
+        V4.subVectors(chain[2]!.rest, chain[1]!.rest)
+          .cross(V5.subVectors(face, side))
+          .normalize();
+      for (let n = 0; n < chain.length; n += 1) {
+        if (!isThumb) {
+          q0.setFromAxisAngle(this.curlAxis[s], want[n]!);
+          if (n === 0) q0.premultiply(q1.setFromAxisAngle(face, want[3]!));
+        } else if (n === 0) {
+          V3.copy(dir)
+            .multiplyScalar(want[0]!)
+            .addScaledVector(face, want[1]!)
+            .addScaledVector(side, want[2]!);
+          const turn = V3.length();
+          q0.setFromAxisAngle(V3.multiplyScalar(1 / (turn || 1)), turn);
+        } else q0.setFromAxisAngle(V4, want[2 + n]!);
+        chain[n]!.bone.quaternion.slerp(q0, w);
+      }
+    }
+  }
+  /** `propDir` for a hand whose fingers point along `dir` and whose palm looks along `face`. */
+  aim(s: Side, dir: Vector3, face: Vector3, out: Vector3): Vector3 {
+    V3.set(1, 0, 0).applyQuaternion(q0.copy(this.handRest[s]).invert());
+    this.own(s, V3);
+    return out
+      .crossVectors(dir, face)
+      .multiplyScalar(V3.z)
+      .addScaledVector(dir, V3.x);
+  }
+  /** A direction in the resting hand as: along the fingers, out of the palm, to the thumb side. */
+  own(s: Side, v: Vector3): Vector3 {
+    const dir = this.fingerDir[s],
+      face = V1.crossVectors(this.curlAxis[s], dir),
+      side = V2.crossVectors(dir, face);
+    return v.set(v.dot(dir), v.dot(face), v.dot(side));
+  }
+
   /** Solved joint in character space: hand (palm), foot, head… */
   handAt(s: Side, out: Vector3): Vector3 {
     const h = this.arms[s].c;
     return out.copy(this.palm[s]).applyQuaternion(h.q).add(h.at);
+  }
+  /** Direction the palm looks in, character space. */
+  palmFace(s: Side, out: Vector3): Vector3 {
+    return out
+      .crossVectors(this.curlAxis[s], this.fingerDir[s])
+      .applyQuaternion(this.arms[s].c.q);
   }
   joint(name: 'head' | 'chest' | 'pelvis'): { at: Vector3; q: Quaternion } {
     return name === 'head'

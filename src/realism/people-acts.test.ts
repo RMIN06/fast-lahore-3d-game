@@ -232,6 +232,32 @@ describe('performing', () => {
     expect(motion.clip).toBe('StandUp');
   });
 
+  test('somebody who jumps up to applaud does not bow over the knees', async () => {
+    const lowest = async (lively: boolean) => {
+      await person();
+      const rig = new PersonRig('student_m1', 0.4);
+      rig.attach(standIn(clips), clips);
+      rig.level = 0;
+      const head = new Vector3();
+      let low = Infinity;
+      const go = (state: 'sit' | 'idle', seconds: number) => {
+        for (let t = 0; t < seconds; t += STEP) {
+          rig.move({ ...still, state, dt: STEP, seat: 0.45, lively });
+          rig.group.updateMatrixWorld(true);
+          if (rig.joint('head', head)) low = Math.min(low, head.y);
+        }
+      };
+      go('sit', 1);
+      const sat = low;
+      go('idle', 3);
+      expect(head.y).toBeGreaterThan(sat + 0.3); // on the feet at the end
+      rig.dispose();
+      return sat - low;
+    };
+    expect(await lowest(true)).toBeLessThan(0.05);
+    expect(await lowest(false)).toBeGreaterThan(0.1);
+  });
+
   test('walking and praying win; a turn comes before an act but does not break it off', async () => {
     const motion = await person();
     play(motion, { act: 'example.wave', turning: 2 }, 0.5);

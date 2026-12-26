@@ -24,15 +24,20 @@ export function mysterySamples(): THREE.Group {
     plain({ map, side }),
     plain({ map, side, flatShading: true }),
     plain({ map, emissiveMap: map }),
-    plain({ map, emissiveMap: map, side, transparent: true }),
     // The tea glass.
     new THREE.MeshPhysicalMaterial({ side, transparent: true, clearcoat: 1 }),
-    // The star on the floor and the one overhead.
-    new THREE.MeshBasicMaterial({ map, transparent: true }),
-    new THREE.MeshBasicMaterial({ map, transparent: true, fog: false }),
+    // The pieces of the photo, the tape and the dust.
+    plain({ map, emissiveMap: map, alphaTest: 0.5 }),
+    plain({ transparent: true }),
+    plain({ map, transparent: true }),
   ])
     group.add(new THREE.Mesh(shape, material));
-  // Lanterns.
+  // Leaves and crumbs.
+  const litter = new THREE.InstancedMesh(shape, plain({ side }), 1);
+  litter.setColorAt(0, new THREE.Color());
+  litter.castShadow = litter.receiveShadow = true;
+  group.add(litter);
+  // Lanterns, confetti and paper butterflies.
   const coloured = new THREE.BufferGeometry();
   coloured.setAttribute(
     'color',

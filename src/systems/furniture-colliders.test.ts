@@ -21,6 +21,7 @@ import {
   SOLID,
 } from './furniture-colliders';
 import type { BoxCollider } from './furniture-colliders';
+import { raze } from '../state/razed';
 import { FOCUS_HEIGHT, REACH } from './interaction';
 import { interiorColliders, toLocal, toWorld } from './interior';
 import type { FloorLayout, InteriorLayout, RoomLayout } from './interior';
@@ -580,6 +581,18 @@ describe('only the furniture of the floor the player is on is there', () => {
     expect(own.count).toBe(0);
     expect(small.colliders.len()).toBe(bare + 1); // and the player
     console.log(`outdoors: player step ${cost().toFixed(2)} ms`);
+  });
+
+  test('none in the air over a block that a game has taken away', () => {
+    const { buildingId, floors: all } = layouts[0]!,
+      at: Vec3 = [...all[0]!.rooms[0]!.anchor];
+    const back = raze(buildingId, []);
+    own.update(at);
+    expect(own.count).toBe(0);
+    back();
+    own.update(at);
+    expect(own.count).toBeGreaterThan(0);
+    own.update([2, 0, 3.5]);
   });
 
   test('indoors exactly the boxes of that floor, in every room', () => {

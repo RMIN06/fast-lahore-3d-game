@@ -1,0 +1,582 @@
+/*
+ * What a match shows over the picture, the way television does it: one light
+ * strip along the lower edge, cut at the slant of a bowler's arm. The colour of
+ * the shirts goes into the strip (--kit, --theirs). Below menus and phone.
+ * cricket/screen.ts and sports/duel.ts fill it.
+ */
+.tv {
+  --kit: #17409c;
+  --theirs: #9a3b22;
+  --chalk: #f7f6f1;
+  --ink: #101a33;
+  --leather: #a91f2c;
+  --lamp: #ffd23f;
+  --go: #2fae5f;
+  --slant: -10deg;
+  --edge: 22px;
+  /* Where things stand that rest on the strip. */
+  --above: 98px;
+  position: fixed;
+  inset: 0;
+  z-index: 7;
+  zoom: var(--ui, 1);
+  pointer-events: none;
+  color: var(--chalk);
+  font-family: var(--sign, sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+.tv [hidden] {
+  display: none !important;
+}
+
+/* ---- the strip */
+.tv-board {
+  position: absolute;
+  right: var(--edge);
+  bottom: var(--edge);
+  left: var(--edge);
+  display: flex;
+  align-items: stretch;
+  height: 60px;
+  color: var(--ink);
+  filter: drop-shadow(0 6px 14px #0006);
+}
+.tv-board::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--chalk);
+  transform: skewX(var(--slant));
+}
+.tv-board > * {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  white-space: nowrap;
+}
+.tv-board > strong {
+  z-index: 0;
+  min-width: 128px;
+  padding: 0 26px;
+  color: var(--chalk);
+  font: 700 44px/1 var(--sign, sans-serif);
+  text-align: center;
+}
+.tv-board > strong::before,
+.tv-need::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--kit);
+  transform: skewX(var(--slant));
+}
+.tv-board.is-theirs > strong::before {
+  background: var(--theirs);
+}
+.tv-title {
+  padding: 0 24px 0 22px;
+  font-size: 16px;
+  line-height: 1.3;
+}
+.tv-title b {
+  font-weight: 600;
+}
+.tv-pair {
+  padding-right: 28px;
+  font-size: 17px;
+  line-height: 1.35;
+}
+.tv-pair span {
+  color: #4b5672;
+}
+.tv-pair span.is-on {
+  color: var(--ink);
+  font-weight: 600;
+}
+.tv-pair small {
+  font-size: 14px;
+  font-weight: 400;
+}
+.tv-board > .tv-over {
+  flex: 1;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  padding-right: 26px;
+}
+.tv-over span {
+  font-size: 17px;
+}
+.tv-over div {
+  display: flex;
+  gap: 6px;
+}
+.tv-over i {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 6px;
+  border-radius: 17px;
+  background: #dfe0e2;
+  font: 600 17px/34px var(--sign, sans-serif);
+  text-align: center;
+}
+.tv-over i.is-four {
+  background: var(--kit);
+  color: var(--chalk);
+}
+.tv-over i.is-six {
+  background: var(--lamp);
+}
+.tv-over i.is-out {
+  background: var(--leather);
+  color: var(--chalk);
+}
+.tv-over i.is-open {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px #101a3338;
+}
+.tv-need {
+  z-index: 0;
+  min-width: 132px;
+  padding: 0 24px;
+  text-align: center;
+}
+.tv-need::before {
+  background: var(--lamp);
+}
+.tv-need b {
+  font: 700 26px/1.05 var(--sign, sans-serif);
+}
+.tv-need span {
+  font-size: 15px;
+}
+
+/* ---- the commentators: subtitles on the strip */
+.tv-talk {
+  position: absolute;
+  /* Clear of the bar and the keys. */
+  bottom: calc(var(--above) + 70px);
+  left: var(--edge);
+  width: 330px;
+  margin: 0;
+  color: #fff;
+  font:
+    400 20px/1.32 'Segoe UI Variable Text',
+    'Segoe UI',
+    system-ui,
+    sans-serif;
+  text-shadow:
+    0 0 3px #000,
+    0 1px 10px #000c;
+  text-wrap: pretty;
+}
+.tv-talk b {
+  display: block;
+  color: var(--lamp);
+  font: 600 16px/1.3 var(--sign, sans-serif);
+}
+
+/* ---- big moments */
+.tv-big {
+  position: absolute;
+  top: 13%;
+  left: 50%;
+  text-align: center;
+  text-shadow: 0 2px 12px #000c;
+  transform: translateX(-50%);
+}
+.tv-big strong {
+  display: block;
+  font: 700 54px/1.05 var(--sign, sans-serif);
+  white-space: nowrap;
+}
+.tv-big span {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 20px;
+}
+.tv-big:is(.is-four, .is-six, .is-out) strong {
+  padding: 4px 64px 10px;
+  background: var(--kit);
+  font-size: 118px;
+  line-height: 1;
+  text-shadow: none;
+  clip-path: polygon(24px 0, 100% 0, calc(100% - 24px) 100%, 0 100%);
+}
+.tv-big.is-six strong {
+  background: var(--lamp);
+  color: var(--ink);
+}
+.tv-big.is-out strong {
+  background: var(--leather);
+}
+:root:has(.ground) .tv {
+  visibility: hidden;
+}
+:root:has(.ground)
+  :is(.crosshair, .hud-heading, .hud-location, .hud-task, .hud-clock) {
+  visibility: hidden;
+}
+
+/* ---- the partner, the hint, the bar */
+.tv-call {
+  position: absolute;
+  bottom: calc(var(--above) + 128px);
+  left: 50%;
+  padding: 8px 26px 10px;
+  background: var(--ink);
+  font: 700 28px/1.2 var(--sign, sans-serif);
+  transform: translateX(-50%) skewX(var(--slant));
+}
+.tv-call.is-yes {
+  background: #15803f;
+}
+.tv-call.is-no {
+  background: var(--leather);
+}
+.tv-low {
+  position: absolute;
+  bottom: var(--above);
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  transform: translateX(-50%);
+}
+.tv-word {
+  max-width: 640px;
+  color: #fff;
+  font: 600 23px/1.25 var(--sign, sans-serif);
+  text-align: center;
+  text-shadow:
+    0 0 3px #000,
+    0 1px 10px #000c;
+  text-wrap: balance;
+}
+.tv-word:empty {
+  display: none;
+}
+.tv-keys {
+  display: flex;
+  gap: 20px;
+}
+.tv-keys span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #fff;
+  font-size: 16px;
+  text-shadow:
+    0 0 3px #000,
+    0 1px 8px #000c;
+  white-space: nowrap;
+}
+.tv-keys kbd,
+.tv-balls kbd {
+  min-width: 24px;
+  padding: 0 7px;
+  border-radius: 4px;
+  background: var(--chalk);
+  color: var(--ink);
+  font: 600 15px/25px var(--sign, sans-serif);
+  text-align: center;
+  text-shadow: none;
+}
+.tv-keys kbd.is-mouse {
+  min-width: 0;
+  padding: 0;
+  background: none;
+  filter: drop-shadow(0 0 2px #000);
+  line-height: 0;
+}
+.tv-keys svg {
+  fill: #101a3399;
+  stroke: #fff;
+  stroke-width: 1.6;
+}
+.tv-keys svg .is-pressed {
+  fill: var(--lamp);
+  stroke: none;
+}
+.tv-balls {
+  display: flex;
+  background: var(--ink);
+  transform: skewX(var(--slant));
+}
+.tv-balls span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 13px 0 9px;
+  font-size: 16px;
+  white-space: nowrap;
+}
+.tv-balls kbd {
+  min-width: 20px;
+  padding: 0 4px;
+  background: #ffffff26;
+  color: inherit;
+  line-height: 22px;
+}
+/* A good idea against the man who bats now. */
+.tv-balls span.is-tip {
+  background: #15803f;
+}
+.tv-balls span.is-on {
+  background: var(--lamp);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* The bar is the pitch, and a ball runs along it. */
+.tv-bar {
+  position: relative;
+  width: 440px;
+  height: 18px;
+  border-radius: 9px;
+  background: #c9ac78;
+  box-shadow:
+    0 0 0 3px var(--chalk),
+    0 4px 16px #0007;
+}
+.tv-bar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.tv-bar .is-fair {
+  background: var(--lamp);
+}
+.tv-bar .is-green {
+  background: var(--go);
+}
+.tv-bar .is-over {
+  border-radius: 0 9px 9px 0;
+  background: var(--leather);
+}
+.tv-bar .is-needle {
+  top: 50%;
+  bottom: auto;
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+  border-radius: 50%;
+  background:
+    linear-gradient(
+      90deg,
+      transparent 13.5px,
+      #fff 13.5px 16.5px,
+      transparent 16.5px
+    ),
+    radial-gradient(circle at 34% 28%, #e8535d, #a91f2c 58%, #6e1019);
+  box-shadow: 0 2px 6px #0009;
+}
+.tv-bar b {
+  display: none;
+}
+/* The batter's bar is what one looks at. */
+.tv-bar.is-bat {
+  width: 540px;
+  height: 22px;
+  border-radius: 11px;
+}
+.tv-bar.is-bat .is-needle {
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
+  background:
+    linear-gradient(
+      90deg,
+      transparent 16.5px,
+      #fff 16.5px 19.5px,
+      transparent 19.5px
+    ),
+    radial-gradient(circle at 34% 28%, #e8535d, #a91f2c 58%, #6e1019);
+}
+.tv-bar.is-bat b {
+  position: absolute;
+  top: 0;
+  display: block;
+  color: var(--ink);
+  font: 600 15px/22px var(--sign, sans-serif);
+}
+.tv-bar b.is-early {
+  left: 14px;
+}
+.tv-bar.is-bat b.is-late {
+  right: 12px;
+  color: #fff;
+}
+.tv-plan {
+  position: absolute;
+  right: var(--edge);
+  bottom: var(--above);
+  width: 180px;
+  height: 180px;
+}
+
+@media (max-width: 1400px) {
+  .tv-talk {
+    width: 250px;
+    font-size: 18px;
+  }
+  .tv-plan {
+    width: 150px;
+    height: 150px;
+  }
+  .tv-bar.is-bat {
+    width: 460px;
+  }
+  .tv-balls {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+  }
+  .tv-balls span {
+    height: 34px;
+  }
+}
+@media (max-width: 1000px) {
+  .tv {
+    --edge: 10px;
+    --above: 72px;
+  }
+  .tv-board {
+    height: 50px;
+  }
+  .tv-board > strong {
+    min-width: 90px;
+    padding: 0 14px;
+    font-size: 32px;
+  }
+  .tv-title {
+    padding: 0 12px;
+    font-size: 14px;
+  }
+  .tv-pair {
+    padding-right: 10px;
+    font-size: 14px;
+  }
+  .tv-over i {
+    min-width: 24px;
+    height: 24px;
+    padding: 0 4px;
+    font-size: 13px;
+    line-height: 24px;
+  }
+  .tv-need {
+    min-width: 90px;
+    padding: 0 12px;
+  }
+  .tv-need b {
+    font-size: 20px;
+  }
+  .tv-talk {
+    bottom: auto;
+    top: 90px;
+  }
+  .tv-plan {
+    width: 110px;
+    height: 110px;
+  }
+  .tv-word {
+    font-size: 18px;
+  }
+  .tv-bar.is-bat {
+    width: 380px;
+  }
+  .tv-big:is(.is-four, .is-six, .is-out) strong {
+    font-size: 70px;
+  }
+}
+
+/* ---- two sides against each other (duel.ts) */
+.tv-board.is-duel {
+  /* No wider than what it says needs. */
+  left: 50%;
+  right: auto;
+  width: min(920px, calc(100% - 2 * var(--edge)));
+  transform: translateX(-50%);
+}
+.is-duel > strong {
+  min-width: 96px;
+}
+.is-duel > strong:last-child::before {
+  background: var(--theirs);
+}
+.is-duel .tv-title {
+  min-width: 150px;
+}
+.is-duel .tv-title.is-them {
+  text-align: right;
+}
+.is-duel .tv-title b {
+  font-size: 20px;
+}
+.is-duel .tv-title.is-on b::before,
+.is-duel .tv-title.is-them.is-on b::after {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--leather);
+}
+.is-duel .tv-title.is-them.is-on b::before {
+  display: none;
+}
+.is-duel .tv-title.is-them.is-on b::after {
+  margin: 0 0 0 8px;
+}
+.is-duel > .tv-marks {
+  flex: 1;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+}
+.tv-marks i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #cfd2da;
+}
+.tv-marks i.is-us {
+  background: var(--kit);
+}
+.tv-marks i.is-them {
+  background: var(--theirs);
+}
+.tv-need.is-last {
+  color: var(--chalk);
+}
+.tv-need.is-last::before {
+  background: var(--leather);
+}
+.tv-big:is(.is-us, .is-them) strong {
+  padding: 4px 64px 10px;
+  background: var(--kit);
+  font-size: 104px;
+  line-height: 1;
+  text-shadow: none;
+  clip-path: polygon(24px 0, 100% 0, calc(100% - 24px) 100%, 0 100%);
+}
+.tv-big.is-them strong {
+  background: var(--theirs);
+}
+@media (max-width: 1000px) {
+  .is-duel .tv-title {
+    min-width: 84px;
+  }
+  .is-duel > .tv-marks {
+    gap: 3px;
+  }
+  .tv-big:is(.is-us, .is-them) strong {
+    font-size: 64px;
+  }
+}

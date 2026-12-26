@@ -1,96 +1,56 @@
 import { z } from 'zod';
-import json from '../../../data/stories/examweek.json';
-import { personSchema, placeSchema } from '../kit/schema';
-import { DOINGS } from './rules';
+import raw from '../../../data/stories/examweek.json';
+import { GLYPHS } from './letters';
 
-const text = z.string().min(1);
-const effect = z.strictObject({
-  energy: z.number().min(-10).max(10).optional(),
-  calm: z.number().min(-10).max(10).optional(),
-  friends: z.number().min(-10).max(10).optional(),
-  know: z.number().min(-10).max(10).optional(),
+// Subjects, facts and rooms of the exam week. Everything one can be asked is a
+// sentence that stood in the book the night before.
+
+/** Something that can be written by hand here. */
+const written = z
+  .string()
+  .min(1)
+  .max(6)
+  .refine((t) => [...t].every((c) => c === ' ' || c in GLYPHS), 'no letter');
+const fact = z.object({
+  title: z.string().min(2).max(20),
+  /** Printed in the book; short enough for two lines. */
+  line: z.string().min(10).max(44),
+  ask: z.string().min(5).max(46),
+  answer: written,
+  wrong: z.tuple([written, written]),
 });
-const time = z.string().regex(/^\d\d:\d\d$/);
+export type Fact = z.infer<typeof fact>;
+const piece = z.enum(['collide', 'reader', 'sleeper', 'copier']);
+/** What happens on the way to the hall. */
+export type Piece = z.infer<typeof piece>;
 
-export const examSchema = z.strictObject({
-  version: z.literal(1),
-  people: z.array(personSchema).length(5),
-  intro: z.strictObject({ title: text, text }),
-  exam: z.strictObject({
-    place: placeSchema,
-    before: z.array(text).length(3),
-    tired: text,
-    helped: text,
-    after: z.strictObject({ good: text, fair: text, poor: text }),
-  }),
-  subjects: z
+const schema = z.object({
+  version: z.literal(2),
+  library: z.string(),
+  days: z
     .array(
-      z.strictObject({
-        name: text,
-        questions: z
-          .array(
-            z
-              .strictObject({
-                text,
-                options: z.array(text).length(4),
-                answer: z.number().int().min(0).max(3),
-              })
-              .refine(
-                (q) => new Set(q.options).size === 4,
-                'Answers must differ',
-              ),
-          )
-          .min(6),
+      z.object({
+        subject: z.string(),
+        /** 0 Monday. */
+        day: z.number().int().min(0).max(4),
+        room: z.string(),
+        rush: z.array(piece).min(2),
+        facts: z.array(fact).length(6),
       }),
     )
     .length(3),
-  /** The seven choices of the week, in order. */
-  slots: z
-    .array(
-      z.strictObject({
-        when: text,
-        day: z.number().int().min(0).max(2),
-        time,
-        text,
-        options: z
-          .array(
-            z.strictObject({
-              id: text,
-              label: text,
-              do: z.enum(DOINGS),
-              place: placeSchema,
-              with: text,
-              lines: z.array(text).length(2),
-              ask: z.strictObject({
-                text,
-                options: z
-                  .array(z.strictObject({ text, reply: text, give: effect }))
-                  .length(2),
-              }),
-            }),
-          )
-          .length(4),
-      }),
-    )
-    .length(7),
-  results: z.strictObject({ place: placeSchema, text }),
   endings: z
     .array(
-      z.strictObject({
-        id: z.enum([
-          'balance',
-          'topper',
-          'friends',
-          'asleep',
-          'steady',
-          'again',
-        ]),
-        title: text,
-        text,
-        summary: text,
+      z.object({
+        from: z.number().int().min(0).max(30),
+        title: z.string(),
+        text: z.string(),
       }),
     )
-    .length(6),
+    .min(2),
 });
-export type ExamData = z.infer<typeof examSchema>;
-export const examData = (): ExamData => examSchema.parse(json);
+export type ExamData = z.infer<typeof schema>;
+export type ExamDay = ExamData['days'][number];
+
+let data: ExamData | undefined;
+export const examData = (): ExamData => (data ??= schema.parse(raw));

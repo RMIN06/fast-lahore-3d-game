@@ -861,6 +861,9 @@ input[type='range']::-moz-range-thumb {
   box-shadow: 0 0 0 1.5px #0006;
   pointer-events: none;
 }
+.free-mouse :is(.crosshair, .interact-prompt) {
+  display: none;
+}
 .hud-clock {
   position: fixed;
   inset: 0 0 auto;
@@ -1949,6 +1952,7 @@ input[type='range']::-moz-range-thumb {
 .time-panel,
 .dialogue,
 .phone,
+.minigame-hud,
 .map-overlay__side {
   zoom: var(--ui);
 }

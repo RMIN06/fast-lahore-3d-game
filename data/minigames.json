@@ -255,6 +255,13 @@
         "confidence": "placeholder",
         "spot": { "label": "Arm wrestling", "at": [0, 0], "within": 3 }
       }
+    },
+    {
+      "id": "bombfblock",
+      "title": "Bomb F Block",
+      "venue": {
+        "anywhere": "campus"
+      }
     }
   ],
   "quiz": [

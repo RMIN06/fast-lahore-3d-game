@@ -317,7 +317,7 @@ ${LEAF_AT}
 #include <shadowmap_pars_fragment>
 uniform vec4 uRoomAt, uRoomSize; uniform float uRoomTop;
 #ifdef USE_FOG
-uniform float uDay; uniform vec4 uTorch, uTorchDir;
+uniform float uDay; uniform vec4 uTorch, uTorchDir; uniform sampler2D uTorchMap; uniform mat4 uTorchAt; uniform float uTorchShade;
 #endif
 #define vW (cameraPosition - vViewPosition * mat3(viewMatrix))
 void main() {

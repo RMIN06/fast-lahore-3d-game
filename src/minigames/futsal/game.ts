@@ -1,4 +1,5 @@
 import type { MiniGameDef } from '../types';
+import type { Level } from './think';
 import { FutsalMatch } from './match';
 import { Penalties } from './penalties';
 
@@ -15,13 +16,12 @@ export const futsal: MiniGameDef = {
   ],
   start(ctx, mode) {
     if (mode === 'penalties') return new Penalties(ctx);
-    const shootout = () => new Penalties(ctx);
+    const shootout = (level: Level) => new Penalties(ctx, level);
     return mode === 'quick'
       ? new FutsalMatch(ctx, {
           size: 3,
-          half: 45,
-          level: 'normal',
-          extra: 30,
+          time: 0,
+          extra: 120,
           shootout,
         })
       : new FutsalMatch(ctx, {

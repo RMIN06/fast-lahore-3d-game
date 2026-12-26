@@ -1,0 +1,73 @@
+.progress-app {
+  display: grid;
+  gap: 20px;
+  padding: 4px 4px 20px;
+}
+.progress-app p {
+  margin: 0;
+}
+.progress-app section:first-child {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 12px 14px;
+}
+.progress-app section:first-child strong {
+  display: block;
+  color: #fff;
+  font: 600 32px/1 var(--sign);
+  font-variant-numeric: tabular-nums;
+}
+.progress-app .progress-app__note {
+  grid-column: 1 / -1;
+  color: var(--marble-dim);
+  font-size: 14px;
+}
+.progress-app__bombs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 9px;
+}
+.progress-app__bombs .bomb {
+  width: 46px;
+  height: 46px;
+}
+.progress-app__bombs strong {
+  margin-left: auto;
+  color: #fff;
+  font: 600 32px/1 var(--sign);
+}
+.progress-app h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.progress-app__points {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.progress-app ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.progress-app li {
+  padding: 9px 2px 9px 28px;
+  border-top: 1px solid #f3eee426;
+  background: no-repeat 3px 50% / 14px
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M1.500 7.500l4 4 7-9' fill='none' stroke='%237fe3e0' stroke-width='2.400' stroke-linecap='round'/%3E%3C/svg%3E");
+  color: var(--marble);
+  font-size: 16px;
+}
+/* The styles of the sign with something won are also wanted here. */
+.progress-app .point {
+  width: 17px;
+  height: 17px;
+  border-radius: 3px;
+  background: linear-gradient(150deg, #fff3d8, var(--sun) 45%, #cf8a2e);
+  transform: rotate(45deg) scale(0.86);
+}

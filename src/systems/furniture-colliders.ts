@@ -6,6 +6,7 @@ import { floorAt, insideInterior, toWorld } from './interior';
 import type { InteriorLayout } from './interior';
 import type { Rapier, World } from './physics';
 import type { PlayerConfig, Vec3 } from './player-controller';
+import { razed } from '../state/razed';
 
 // Big indoor furniture blocks the player: one simple box per piece, built from
 // the same list that is drawn (fixtures.ts). Loose and small things (chairs,
@@ -195,14 +196,37 @@ export class FurnitureSwitch {
     return this.body?.numColliders() ?? 0;
   }
 
+  /** Somebody drives off with it: its box is gone for good. Tells whether there was one. */
+  remove(model: string, x: number, z: number): boolean {
+    for (const [key, list] of this.floors) {
+      const i = list.findIndex(
+        (b) =>
+          b.id.split(':')[4] === model &&
+          Math.hypot(b.center[0] - x, b.center[2] - z) < 0.3,
+      );
+      if (i < 0) continue;
+      list.splice(i, 1);
+      if (key === this.on) this.build(key);
+      return true;
+    }
+    return false;
+  }
+
   /** Costs next to nothing while the player stays on the same floor. */
   update(feet: Vec3): void {
     const layout = this.layouts.find((l) =>
       insideInterior(l, [feet[0], feet[2]]),
     );
+    // Over the ruins of a block one walks through the air of its rooms.
     const key =
-      layout && `${layout.buildingId}:${floorAt(layout, feet[1]).floorId}`;
+      layout && !razed.has(layout.buildingId)
+        ? `${layout.buildingId}:${floorAt(layout, feet[1]).floorId}`
+        : undefined;
     if (key === this.on) return;
+    this.build(key);
+  }
+
+  private build(key: string | undefined): void {
     this.on = key;
     const { R, world } = this;
     if (this.body) world.removeRigidBody(this.body); // with its colliders

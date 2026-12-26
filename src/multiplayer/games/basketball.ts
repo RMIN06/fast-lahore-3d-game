@@ -1,12 +1,12 @@
 import { z } from 'zod';
-import { Shooting } from '../../minigames/basketball/game';
+import { Shooting } from '../match/basketball/game';
 import {
   FREE_THROWS,
   SHOOTOUT_SECONDS,
   SHOT_ARC,
   newShooting,
-} from '../../minigames/basketball/rules';
-import type { ShootingState } from '../../minigames/basketball/rules';
+} from '../match/basketball/rules';
+import type { ShootingState } from '../match/basketball/rules';
 import type { Shot } from '../../minigames/kit';
 import type { Athlete } from '../../minigames/sports/athlete';
 import type { Score } from '../../minigames/sports/equipment';

@@ -41,6 +41,7 @@ import { setRoom } from '../realism/plants-material';
 import { leafCut } from '../realism/leaves-out';
 import { pretend, skyMinutes } from '../state/pretend';
 import { npcFeet } from '../state/npc-store';
+import { razed } from '../state/razed';
 import { usePlayerStore } from '../state/player-store';
 import { useSceneStore } from '../state/scene-store';
 import { useWorldStore } from '../state/world-store';
@@ -438,6 +439,10 @@ export function Interiors() {
     const current = new Set(world.activeInteriors);
     let location = {};
     for (const layout of layouts) {
+      if (razed.has(layout.buildingId)) {
+        current.delete(layout.buildingId);
+        continue;
+      }
       const inside =
         insideInterior(layout, [x, z]) &&
         y > layout.floors[0]!.base - 1 &&

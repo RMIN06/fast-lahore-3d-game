@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import campusJson from '../../../data/campus.json';
-import { reachOf } from '../../minigames/cricket/ai';
-import { DEG, wrap } from '../../minigames/cricket/batting';
-import { batPlane } from '../../minigames/cricket/bowling';
-import { scoreOf } from '../../minigames/cricket/match';
+import { reachOf } from '../match/cricket/ai';
+import { DEG, wrap } from '../match/cricket/batting';
+import { batPlane } from '../match/cricket/bowling';
+import { scoreOf } from '../match/cricket/match';
 import { Robot } from '../../minigames/sports/robot';
 import { venueOf } from '../../minigames/venue';
 import { rng } from '../../systems/npc';

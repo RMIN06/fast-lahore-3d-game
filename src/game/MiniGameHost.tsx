@@ -5,9 +5,10 @@ import { MINIGAMES } from '../minigames/registry';
 import { MiniGameRunner } from '../minigames/runner';
 import { nearestSpot } from '../minigames/spots';
 import { gamesTables } from '../systems/fixtures';
+import { clearFx, gameSpeed } from '../fx/screen';
 import { rng, hash } from '../systems/npc';
 import { gameClock } from '../state/clock-store';
-import { useAppStore } from '../state/app-store';
+import { PAUSING, useAppStore } from '../state/app-store';
 import {
   gameInput,
   gameSpotsHere,
@@ -23,8 +24,6 @@ import { interiorLayouts } from '../world/interiors';
 // M11: runs the active mini-game session inside the 3D scene. Sessions draw
 // under one group; the runner reports leaks (bodies, colliders, objects)
 // after every exit.
-
-const PAUSING = ['pause', 'settings'];
 
 export function MiniGameHost() {
   const { camera, gl } = useThree();
@@ -52,6 +51,8 @@ export function MiniGameHost() {
         active: undefined,
         hud: undefined,
         request: undefined,
+        card: undefined,
+        menu: false,
         last: undefined, // no old result card in the next new game
       });
     },
@@ -66,10 +67,13 @@ export function MiniGameHost() {
       const id = store.active?.id;
       sessionRef.current = undefined;
       const leaks = runner.stop();
+      clearFx();
       useMiniGameStore.setState({
         request: undefined,
         active: undefined,
         hud: undefined,
+        card: undefined,
+        menu: false,
         ...(id
           ? {
               last: {
@@ -127,10 +131,21 @@ export function MiniGameHost() {
         ...(spot ? { spot } : {}),
       });
       sessionRef.current = session;
+      const card =
+        typeof def.card === 'function' ? def.card(request.mode) : def.card;
+      clearFx(0);
+      // A key pressed in the round before would start this one behind its card.
+      gameInput.clear();
       useMiniGameStore.setState({
         request: undefined,
+        card,
+        // Nothing of the round before stands behind the start card.
+        hud: undefined,
+        menu: false,
         active: {
           id: request.id,
+          venue: request.venue,
+          card: Boolean(card),
           title: def.title,
           mode: request.mode,
           freeMovement: session.freeMovement,
@@ -142,8 +157,19 @@ export function MiniGameHost() {
     const session = runner.session;
     if (!session) return;
     const overlay = useAppStore.getState().overlay;
-    if (overlay && PAUSING.includes(overlay)) return;
-    session.update(Math.min(delta, 0.25));
+    if (PAUSING.includes(overlay)) return;
+    if (store.card || store.menu) {
+      if (store.card) {
+        if (gameInput.consume('interact') || gameInput.consume('jump'))
+          store.begin();
+      } else if (gameInput.consume('choice1')) store.closeMenu();
+      else if (gameInput.consume('choice2')) store.again();
+      else if (gameInput.consume('choice3')) store.exit();
+      session.whileCard?.(Math.min(delta, 0.25));
+      return;
+    }
+    session.update(Math.min(delta, 0.25) * gameSpeed());
+    if (session.quit) return store.exit();
     // A game that had to be downloaded first takes the camera only now.
     const now = useMiniGameStore.getState().active;
     if (
@@ -166,9 +192,11 @@ export function MiniGameHost() {
       const id = store.active!.id;
       sessionRef.current = undefined;
       const leaks = runner.stop();
+      clearFx();
       useMiniGameStore.setState({
         active: undefined,
         hud: undefined,
+        menu: false,
         last: {
           id,
           title: MINIGAMES[id].title,

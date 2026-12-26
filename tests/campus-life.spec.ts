@@ -20,15 +20,29 @@ async function play(page: Page, id: string, mode: string) {
   await button.click();
   await expect(phone).toBeHidden();
   await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
-  await expect(page.getByTestId('minigame-hud')).toBeVisible();
+  // Under a start card there is no score yet.
+  await expect(
+    page.getByTestId('minigame-hud').or(page.getByTestId('card-start')).first(),
+  ).toBeVisible();
   // The game itself is downloaded now.
-  await expect(page.getByTestId('minigame-hud')).not.toContainText(
-    'One moment',
-    { timeout: 30_000 },
-  );
+  // A game with a start card shows that first; the screen behind it waits.
+  await expect(
+    page
+      .getByTestId('card-start')
+      .or(page.getByTestId('minigame-hud').filter({ hasNotText: 'One moment' }))
+      .first(),
+  ).toBeVisible({ timeout: 30_000 });
 }
 async function leave(page: Page, id: string) {
   await page.keyboard.press('Escape');
+  // Games with a start card ask first.
+  const sure = page.getByTestId('esc-leave');
+  await expect(
+    sure
+      .or(page.getByTestId('mg-last').filter({ hasText: `${id}:exited` }))
+      .first(),
+  ).toBeVisible();
+  if (await sure.isVisible()) await sure.click();
   await expect(page.getByTestId('mg-last')).toHaveText(`${id}:exited`);
   await expect(page.getByTestId('mg-leaks')).toHaveText(
     'bodies 0 colliders 0 objects 0',
@@ -44,6 +58,8 @@ const state = async (page: Page) =>
 const part = async (page: Page, i: number) => (await state(page)).split('|')[i];
 
 async function begin(page: Page) {
+  // Files saved while a test runs must not reload its page.
+  await page.routeWebSocket(/.*/, () => {});
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -133,23 +149,31 @@ test('the three games in the bike yard', async ({ page }) => {
   });
   await leave(page, 'streetcricket');
 
-  // Bilal's tap: look, open, kick, first gear.
+  // Bilal's tap: kick, look, open it with the hand, kick again.
   await play(page, 'bikerepair', 'friends');
-  await page.keyboard.press('Digit1');
+  await page.getByTestId('card-start').click();
+  await expect(page.getByTestId('minigame-hud')).toBeVisible();
   await expect.poll(() => part(page, 0)).toBe('work');
-  await page.keyboard.press('KeyT');
-  await expect(page.getByTestId('mg-status')).toContainText('across the pipe');
-  await page.keyboard.press('KeyT');
-  await expect.poll(() => part(page, 5)).toBe('');
-  for (let i = 0; i < 3 && (await part(page, 4)) !== 'true'; i += 1) {
-    await page.keyboard.press('KeyK');
-    await page.waitForTimeout(2200);
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(2500);
+  const bike = <T>(code: string) =>
+    page.evaluate(async (c) => {
+      const from = (path: string) => import(/* @vite-ignore */ path);
+      const s = (await from('/src/state/minigame-store.ts')).sessionRef.current;
+      return new Function('g', c)(s.inner ?? s) as unknown;
+    }, code) as Promise<T>;
+  await bike("g.press('tap')");
+  await page.waitForTimeout(1200);
+  await page.keyboard.down('KeyE');
+  await expect
+    .poll(() => bike<boolean>('return g.bike.tapOpen'), { timeout: 15_000 })
+    .toBe(true);
+  await page.keyboard.up('KeyE');
+  for (let i = 0; i < 8 && (await part(page, 0)) === 'work'; i += 1) {
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(2600);
   }
-  await page.keyboard.press('KeyG');
-  await expect.poll(() => part(page, 0), { timeout: 15_000 }).toBe('end');
-  await expect(page.getByTestId('mg-question')).toContainText(
-    'The fuel tap was shut',
-  );
+  expect(await part(page, 0)).not.toBe('work');
   await leave(page, 'bikerepair');
   expect(errors).toEqual([]);
 });
@@ -193,8 +217,13 @@ test('each game starts with E at its own place', async ({ page }) => {
     }
     await expect(focus).toHaveText(`game:${id}`);
     await page.keyboard.press('KeyE');
+    const card = page.getByTestId('card-start');
+    await expect(page.getByTestId('mg-question').or(card).first()).toBeVisible({
+      timeout: 30_000,
+    });
+    // The score comes with the game, not with its card.
+    if (await card.isVisible()) await card.click();
     await expect(page.getByTestId('minigame-hud')).toBeVisible();
-    await expect(page.getByTestId('mg-question')).toBeVisible();
     await leave(page, id);
   }
   expect(errors).toEqual([]);

@@ -29,7 +29,7 @@
       "to": "18:00",
       "days": [0, 1, 2, 3, 4, 5],
       "title": "Have you heard?",
-      "text": "Something is going round the campus today, and nobody tells it the same. Find out who began it?"
+      "text": "A whisper runs round the campus today, and it grows with every ear. Run after it and catch the one who began it?"
     },
     {
       "game": "radio",
@@ -39,7 +39,7 @@
       "to": "17:00",
       "days": [0, 1, 2, 3, 4],
       "title": "The red lamp is on",
-      "text": "The campus radio needs a voice. Sit down at the microphone?"
+      "text": "The campus radio has a cabin on the south lawn today, and the telephone rings already. Take the calls?"
     },
     {
       "game": "societyweek",
@@ -49,7 +49,7 @@
       "to": "17:00",
       "days": [0, 1, 2, 3, 4],
       "title": "Society week",
-      "text": "Nimra has a cash box and an idea about paper planes. Found a society with her?"
+      "text": "Nimra has a stack of old exam papers and a measuring tape. How far does yours fly?"
     },
     {
       "game": "farewell",
@@ -59,7 +59,7 @@
       "to": "19:00",
       "days": [0, 1, 2, 3, 4, 5, 6],
       "title": "The last day",
-      "text": "Imagine it is your last day here. One slow walk with three friends, about eight minutes?"
+      "text": "Imagine it is your last day here. Colour, eggs, cake in the face, and the last bus with your friends. About ten minutes?"
     }
   ]
 }

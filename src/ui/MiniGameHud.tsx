@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef } from 'react';
 import type { MouseEvent } from 'react';
 import type { BoardHud, MiniGameHud as Hud } from '../minigames/types';
 import { WORLD_GAMES } from '../minigames/schema';
+import { useConductStore } from '../state/conduct-store';
 import { useMiniGameStore } from '../state/minigame-store';
 import { useTaskStore } from '../state/task-store';
 import { MatchBoard } from './MatchBoard';
@@ -9,6 +10,9 @@ import './minigame-hud.css';
 
 const ClassHud = lazy(() => import('./ClassHud'));
 const SeatMenu = lazy(() => import('./SeatMenu'));
+
+/** The menus of the cricket match. */
+const GroundMenu = lazy(() => import('./GroundMenu'));
 
 const StoryPanel = lazy(() => import('../stories/ui/StoryPanel'));
 
@@ -35,6 +39,8 @@ export function MiniGameHud() {
 function GameHud() {
   const active = useMiniGameStore((s) => s.active);
   const hud = useMiniGameStore((s) => s.hud);
+  const card = useMiniGameStore((s) => Boolean(s.card));
+  const wasted = useConductStore((s) => s.wasted);
   const last = useMiniGameStore((s) => s.last);
   if (active && hud?.board)
     return <BoardPanel title={active.title} hud={hud} board={hud.board} />;
@@ -61,10 +67,22 @@ function GameHud() {
         <WorldHud title={active.title} hud={hud} world={hud.world} />
       </Suspense>
     );
+  if (active && hud?.own && (hud.setup || hud.question))
+    return (
+      <Suspense fallback={null}>
+        <GroundMenu hud={hud} />
+      </Suspense>
+    );
+  if (active && hud?.question?.menu)
+    return <GameMenu title={hud.question.menu} hud={hud} />;
+  // Nothing to say: a film before the game.
+  if (active && hud && !hud.score && !hud.status && !hud.help) return null;
+  // Under the start card nothing has begun.
+  if (active && card && !hud) return null;
   if (active)
     return (
       <section
-        className="minigame-hud"
+        className={hud?.own ? 'gone' : 'minigame-hud'}
         aria-label="Mini-game"
         data-testid="minigame-hud"
       >
@@ -81,7 +99,7 @@ function GameHud() {
         <p className="panel__hint">{hud?.help}</p>
       </section>
     );
-  if (!last) return null;
+  if (!last || wasted) return null;
   return (
     <section
       className="minigame-hud minigame-hud--result"
@@ -109,6 +127,35 @@ function GameHud() {
       <button onClick={() => useMiniGameStore.setState({ last: undefined })}>
         Close
       </button>
+    </section>
+  );
+}
+
+/** Questions before a game and its pause: a menu for the mouse and the keys. */
+function GameMenu({ title, hud }: { title: string; hud: Hud }) {
+  const choose = useMiniGameStore((s) => s.choose);
+  const question = hud.question!;
+  return (
+    <section
+      className="game-menu"
+      aria-label={title}
+      data-testid="minigame-hud"
+    >
+      <h2>{title}</h2>
+      <p data-testid="mg-question">{question.text}</p>
+      <ol data-many={question.options.length > 4 || undefined}>
+        {question.options.map((o, i) => (
+          <li key={`${question.text}:${i}`}>
+            <button
+              data-testid={`mg-option-${i + 1}`}
+              onClick={() => choose(i)}
+            >
+              <kbd>{i + 1}</kbd> {o}
+            </button>
+          </li>
+        ))}
+      </ol>
+      <p className="game-menu__help">{hud.help}</p>
     </section>
   );
 }

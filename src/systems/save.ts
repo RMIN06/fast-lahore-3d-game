@@ -75,6 +75,10 @@ export const settingsSchema = z.object({
   clock: z.enum(CLOCKS).optional(),
   /** Left and Right arrow turn the player; missing means they step sideways. */
   arrowKeysTurn: z.boolean().optional(),
+  /** Horror scenes in small games (teacher catches you); missing means yes. */
+  scary: z.boolean().optional(),
+  /** The picture shakes at explosions and falls; missing means yes. */
+  shake: z.boolean().optional(),
   /** How fast the mouse turns the view; missing means 1. */
   mouse: z.number().min(0.25).max(3).optional(),
   /** Master volume 0..1 (M12 audio). */

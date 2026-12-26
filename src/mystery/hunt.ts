@@ -1,20 +1,21 @@
 import { hash, rng } from '../systems/npc';
 import { lahoreTime } from '../systems/time';
-import type { BoxPlace, Clue, FixedHunt } from './schema';
+import type { FixedHunt, Place } from './schema';
 
 /**
- * The rules of a hunt: which places a day gets, what a step needs, hints and
- * badges. Pure: no 3D, no store. Everything a day decides comes from its number,
- * so every player has the same hunt that day without any server.
+ * The rules of the torn photo: which places a day gets, how the picture gets
+ * clear, what help costs and how near one is. Pure: no 3D, no store. Everything
+ * a day decides comes from its number, so every player has the same hunt that
+ * day without any server.
  *
  * @example
- * const hunt = dailyHunt(lahoreDay(Date.now()), CLUES, BOXES, spotOf);
+ * const hunt = dailyHunt(lahoreDay(Date.now()), CLUES, BOXES, positionOf);
  */
 export interface HuntStep {
   clue: string;
-  riddle: string;
+  /** Written on the rim of the piece; the four open the lock. */
   digit: number;
-  /** Letter of the story, shown instead of the clue's own text. */
+  /** What Zaryab wrote on this piece. */
   letter?: string;
 }
 export interface Hunt {
@@ -23,8 +24,9 @@ export interface Hunt {
   title: string;
   steps: HuntStep[];
   box: string;
-  boxRiddle: string;
 }
+/** Pieces of a photo, and so places before the box. */
+export const PIECES = 4;
 
 /** Days since 1 January 1970 in Lahore. */
 export const lahoreDay = (now: number): number =>
@@ -83,10 +85,10 @@ type P3 = readonly [number, number, number];
 const flat = (a: P3, b: P3) =>
   Math.hypot(a[0] - b[0], a[2] - b[2]) + Math.abs(a[1] - b[1]) * 4;
 /** Shortest order of four places that ends at the box. */
-function route(clues: Clue[], end: P3, spot: (id: string) => P3): Clue[] {
+function route(clues: Place[], end: P3, spot: (id: string) => P3): Place[] {
   let best = clues,
     length = Infinity;
-  const walk = (done: Clue[], left: Clue[]) => {
+  const walk = (done: Place[], left: Place[]) => {
     if (!left.length) {
       let sum = flat(spot(done.at(-1)!.id), end);
       for (let i = 1; i < done.length; i += 1)
@@ -105,32 +107,25 @@ function route(clues: Clue[], end: P3, spot: (id: string) => P3): Clue[] {
   return best;
 }
 
-/** What is written in the world: a list's length, or the number itself. */
-export type CountOf = (clue: Clue) => number | undefined;
-
 export function dailyHunt(
   day: number,
-  clues: readonly Clue[],
-  boxes: readonly BoxPlace[],
+  clues: readonly Place[],
+  boxes: readonly Place[],
   spot: (id: string) => P3,
-  countOf: CountOf,
 ): Hunt {
   const random = rng(hash(`mystery:${day}`));
-  const { cards, round } = deal(clues, 4, day, 'clues');
+  const { cards } = deal(clues, PIECES, day, 'clues');
   const box = deal(boxes, 1, day, 'boxes').cards[0]!;
   const order = route(cards, spot(box.id), spot);
   return {
     id: `daily:${day}`,
     kind: 'daily',
-    title: `Mystery of ${dayName(day)}`,
+    title: `The photo of ${dayName(day)}`,
     steps: order.map((clue) => ({
       clue: clue.id,
-      // The next time a place comes, it asks in other words.
-      riddle: clue.riddles[Math.abs(round) % clue.riddles.length]!,
-      digit: countOf(clue) ?? Math.floor(random() * 10),
+      digit: Math.floor(random() * 10),
     })),
     box: box.id,
-    boxRiddle: box.riddle,
   };
 }
 
@@ -138,34 +133,35 @@ export const fixedHunt = (kind: 'story' | 'final', from: FixedHunt): Hunt => ({
   id: kind,
   kind,
   title: from.title,
-  steps: from.steps.map(({ clue, riddle, digit, letter }) => ({
-    clue,
-    riddle,
-    digit,
-    letter,
-  })),
+  steps: from.steps.map(({ clue, digit, letter }) => ({ clue, digit, letter })),
   box: from.box,
-  boxRiddle: from.riddle,
 });
 
-export const codeOf = (hunt: Hunt): string =>
-  hunt.steps.map((s) => s.digit).join('');
+// ---- the picture gets clear, and help ----
 
-// ---- hints and badges ----
+/** Seconds on a step after which the picture is one step clearer. */
+export const CLEARER_EVERY = 30;
+/** 0 only colours, 1 shapes, 2 nearly, 3 sharp. */
+export const SHARP = 3;
+/** After this long the name of the place comes by itself and costs nothing (s). */
+export const TOLD_AFTER = 150;
+export const clearness = (p: Pick<Progress, 'seconds' | 'hints'>): number =>
+  p.hints > 0 ? SHARP : Math.min(SHARP, Math.floor(p.seconds / CLEARER_EVERY));
+/** Is the place told in words, with a circle on the map? */
+export const isTold = (p: Pick<Progress, 'seconds' | 'hints'>): boolean =>
+  p.hints >= 2 || p.seconds >= TOLD_AFTER;
+/** What H would do now: the clear picture, the name of the place, nothing. */
+export const nextHelp = (p: Progress): 'clear' | 'tell' | undefined =>
+  isTold(p) ? undefined : clearness(p) < SHARP ? 'clear' : 'tell';
 
-/** Seconds on a step before each hint may be asked for: easier riddle, picture, circle. */
-export const HINT_AFTER = [120, 240, 360] as const;
-export const HINT_NAMES = [
-  'an easier riddle',
-  'a blurred picture',
-  'a circle on the map',
-] as const;
-/** How many hints are ready after so many seconds on a step. */
-export const hintsReady = (seconds: number): number =>
-  HINT_AFTER.filter((s) => seconds >= s).length;
+/** A photo brings this much, less for every H. */
+export const PHOTO_POINTS = 100,
+  HELP_COSTS = 10;
+export const pointsFor = (used: number): number =>
+  Math.max(HELP_COSTS, PHOTO_POINTS - used * HELP_COSTS);
 
 export type Badge = 'gold' | 'silver' | 'bronze';
-/** Gold: no hint at all. Silver: up to three. Bronze: found is found. */
+/** Gold: never H. Silver: up to three. Bronze: found is found. */
 export const badgeFor = (hints: number): Badge =>
   hints === 0 ? 'gold' : hints <= 3 ? 'silver' : 'bronze';
 const BADGES: readonly Badge[] = ['gold', 'silver', 'bronze'];
@@ -176,11 +172,11 @@ export const betterBadge = (now: Badge, was?: Badge): Badge =>
 /** Progress of the running hunt, kept between visits. */
 export interface Progress {
   id: string;
-  /** 0..3 clues, 4 the box. */
+  /** 0..3 the piece whose place one looks for, 4 the box. */
   step: number;
   /** Seconds on this step while playing. */
   seconds: number;
-  /** Hints taken on this step, and in all. */
+  /** Help on this step (1 clear, 2 told), and how often H was pressed in all. */
   hints: number;
   used: number;
   /** Seconds in all. */
@@ -200,20 +196,11 @@ export const nextStep = (p: Progress): Progress => ({
   seconds: 0,
   hints: 0,
 });
-/** Takes the next hint when its time has come. */
-export const takeHint = (p: Progress): Progress =>
-  p.hints < hintsReady(p.seconds)
-    ? {
-        ...p,
-        // The box has no easier riddle and its circle is there already, so its
-        // one hint is the picture.
-        hints: p.step === 4 ? 3 : p.hints + 1,
-        used: p.used + 1,
-      }
-    : p;
-/** What the next hint is. */
-export const nextHintName = (p: Progress): string =>
-  HINT_NAMES[p.step === 4 ? 1 : p.hints]!;
+/** H: it always helps, and costs nothing but points. */
+export const takeHelp = (p: Progress): Progress => {
+  const help = nextHelp(p);
+  return help ? { ...p, hints: help === 'clear' ? 1 : 2, used: p.used + 1 } : p;
+};
 
 // ---- hot and cold ----
 
@@ -222,61 +209,22 @@ export const farness = (a: P3, b: P3): number => {
   const up = Math.abs(a[1] - b[1]);
   return Math.hypot(a[0] - b[0], a[2] - b[2]) + (up > 1.6 ? up * 4 : 0);
 };
-/** 0 cold .. 5 burning. */
-export const warmth = (metres: number): number =>
-  metres > 38
-    ? 0
-    : metres > 26
-      ? 1
-      : metres > 17
-        ? 2
-        : metres > 10
-          ? 3
-          : metres > 4.5
-            ? 4
-            : 5;
-export const WARMTH_WORDS = [
-  'Cold',
-  'Not so cold',
-  'Warm',
-  'Warmer',
-  'Hot',
-  'Very hot',
-] as const;
-/** Seconds between two buzzes of the phone; undefined while it is cold. */
-export const buzzEvery = (warm: number): number | undefined =>
-  [undefined, 6, 3.6, 2, 1.1, 0.55][warm];
+/** Where the heart begins to beat (m), and where one can search. */
+export const HEART_FROM = 32,
+  AT_IT = 2.4;
+/** 0 far away .. 1 right at it; the heart and the glow follow it. */
+export const nearness = (metres: number): number => {
+  const k = 1 - (metres - AT_IT) / (HEART_FROM - AT_IT);
+  return Math.max(0, Math.min(1, k));
+};
+/** Beats a minute: calm at the edge, fast at the place; 0 is silence. */
+export const beatsFor = (near: number): number =>
+  near <= 0 ? 0 : Math.round(52 + 70 * near * near);
 
-// ---- walking once around ----
-
-/** Adds up the way around a middle; a full round either way is done. */
-export class Lap {
-  private last: number | undefined;
-  private sum = 0;
-  /** 0..1 */
-  get share(): number {
-    return Math.min(1, Math.abs(this.sum) / (Math.PI * 2 * 0.97));
-  }
-  /** Outside the ring (or on top of the middle) the walk begins again. */
-  move(dx: number, dz: number, radius: number): number {
-    const far = Math.hypot(dx, dz);
-    if (far > radius || far < 0.8) {
-      this.reset();
-      return 0;
-    }
-    const at = Math.atan2(dz, dx);
-    if (this.last !== undefined) {
-      const turn = at - this.last;
-      this.sum += Math.atan2(Math.sin(turn), Math.cos(turn));
-    }
-    this.last = at;
-    return this.share;
-  }
-  reset(): void {
-    this.last = undefined;
-    this.sum = 0;
-  }
-}
+/** Seconds between two ticks of a hidden thing, undefined out of earshot. */
+export const TICK_FROM = 13;
+export const tickEvery = (metres: number): number | undefined =>
+  metres > TICK_FROM ? undefined : 0.16 + 1.05 * (metres / TICK_FROM);
 
 /** "north-east" from one place to another; x is east and z is south. */
 export const compassWay = (from: P3, to: P3): string => {

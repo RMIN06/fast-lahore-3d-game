@@ -6,11 +6,10 @@ import placesJson from '../../data/mystery/places.json';
 import storyJson from '../../data/mystery/story.json';
 import { signLetter } from '../world/signs';
 import {
-  boxSchema,
   caseSchema,
   catSchema,
-  clueSchema,
   itemSchema,
+  placeSchema,
   storySchema,
 } from './schema';
 
@@ -34,8 +33,8 @@ const signedAll = <T>(value: T): T => {
 const places = z
   .strictObject({
     note: z.string(),
-    clues: z.array(clueSchema),
-    boxes: z.array(boxSchema),
+    clues: z.array(placeSchema),
+    boxes: z.array(placeSchema),
   })
   .parse(signedAll(placesJson));
 

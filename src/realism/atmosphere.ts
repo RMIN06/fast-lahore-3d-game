@@ -1,23 +1,16 @@
 import * as THREE from 'three';
+import { LATTICE, LATTICE_DATA } from '../fx/water-shape';
 import { installShadowReads } from './shadow-reads';
-
-/** Side of the noise lattice; the pattern repeats after this many cells. */
-const LATTICE = 256;
+import { MIRROR_GLSL, WET_GLSL, WET_PARS_GLSL } from './wet';
 
 /** The random numbers of `nHash` at whole points, so a shader reads one texel instead of hashing four corners. */
 function lattice(): THREE.DataTexture {
-  const f = Math.fround,
-    fract = (v: number) => f(v - Math.floor(v)),
-    data = new Uint8Array(LATTICE * LATTICE);
-  for (let y = 0; y < LATTICE; y++)
-    for (let x = 0; x < LATTICE; x++) {
-      // Signed, because the campus lies on both sides of the origin; 32-bit steps as on the graphics chip.
-      const a = fract(f((x < LATTICE / 2 ? x : x - LATTICE) * f(123.34))),
-        b = fract(f((y < LATTICE / 2 ? y : y - LATTICE) * f(345.45)));
-      const d = f(f(a * f(a + f(34.345))) + f(b * f(b + f(34.345))));
-      data[y * LATTICE + x] = Math.round(fract(f(f(a + d) * f(b + d))) * 255);
-    }
-  const t = new THREE.DataTexture(data, LATTICE, LATTICE, THREE.RedFormat);
+  const t = new THREE.DataTexture(
+    LATTICE_DATA,
+    LATTICE,
+    LATTICE,
+    THREE.RedFormat,
+  );
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.minFilter = t.magFilter = THREE.LinearFilter;
   t.needsUpdate = true;
@@ -46,11 +39,26 @@ export const air = {
   uGlow: { value: new THREE.Vector4(-0.62, 0.52, 0.6, 0) },
   /** Weather: fog that fills the air up to the clouds (per metre), how fast haze thins with height, how wet the ground is, lightning. */
   uWeather: { value: new THREE.Vector4(0, 0.11, 0, 0) },
+  /** Rain: how much falls (0..1), its clock (s), the gust of the moment, how far drops may reach into the rooms (0 inside, 1 outside). */
+  uRain: { value: new THREE.Vector4(0, 0, 0, 1) },
+  /** Pools that a game put on the ground: x, z, radius, how full. */
+  uPools: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
+  /** The campus from above: how high everything is (rain.ts), its middle (x, z) and whether there is one. */
+  uRoof: { value: null as THREE.Texture | null },
+  uRoofAt: { value: new THREE.Vector4() },
+  /** The campus upside down, for water on the ground (mirror.ts): on, exposure of its colours (0: linear light), height of the water. */
+  uMirror: { value: null as THREE.Texture | null },
+  uMirrorAt: { value: new THREE.Matrix4() },
+  uMirrorInfo: { value: new THREE.Vector4() },
   /** The nearest garden lamps: x, y, z, brightness. All zero by day. */
   uLamps: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
   /** A torch in the hand: x, y, z, strength (0 off), and where it points with the cosine of its edge. */
   uTorch: { value: new THREE.Vector4(0, -1000, 0, 0) },
   uTorchDir: { value: new THREE.Vector4(0, 0, -1, 0.9) },
+  /** What the torch sees: a depth picture from its place, and how dark its shadows are (0: none). */
+  uTorchMap: { value: null as THREE.Texture | null },
+  uTorchAt: { value: new THREE.Matrix4() },
+  uTorchShade: { value: 0 },
   /** Parts of the campus with their own fuse box: x, z, power 0..1, in use. */
   uPower: {
     value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 1, 0)),
@@ -58,20 +66,26 @@ export const air = {
 };
 
 export const NOISE_GLSL = /* glsl */ `
+#ifndef HAS_NOISE
+#define HAS_NOISE
 float nHash(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
 float nValue(vec2 p){
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(nHash(i), nHash(i + vec2(1,0)), f.x), mix(nHash(i + vec2(0,1)), nHash(i + vec2(1,1)), f.x), f.y);
 }
 float nFbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * nValue(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }
+#endif
 `;
 
 /** The same noise as NOISE_GLSL for materials that carry the `air` uniforms: one texture read per octave. */
 export const FAST_NOISE_GLSL = /* glsl */ `
+#ifndef HAS_NOISE
+#define HAS_NOISE
 uniform sampler2D uNoise;
 float nHash(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
 float nValue(vec2 p){ vec2 i = floor(p), f = p - i; return textureLod(uNoise, (i + f * f * (3.0 - 2.0 * f) + 0.5) / ${LATTICE}.0, 0.0).r; }
 float nFbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * nValue(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }
+#endif
 `;
 
 /** How much haze lies before a point (hazeAmount) and its colour, from `vFogWorld`. */
@@ -101,6 +115,10 @@ export const LAMP_GLSL = /* glsl */ `
     }
 `;
 
+/** Nearest and farthest thing in the torch's own picture (m). */
+export const TORCH_NEAR = 0.12,
+  TORCH_FAR = 24;
+
 /** Light of the torch (torchLight) on the same surface. */
 export const TORCH_GLSL = /* glsl */ `
       vec3 toTorch = uTorch.xyz - vFogWorld;
@@ -108,7 +126,22 @@ export const TORCH_GLSL = /* glsl */ `
       vec3 torchL = toTorch * inversesqrt(torchD2 + 1e-4);
       float torchAim = dot(-torchL, uTorchDir.xyz);
       // A bright middle, a softer ring and a little spill, as from a phone.
-      float torchCone = smoothstep(uTorchDir.w, uTorchDir.w + 0.09, torchAim) * 0.75 + smoothstep(0.955, 0.992, torchAim) * 0.6 + smoothstep(0.2, 0.9, torchAim) * 0.05;
+      // A beam with an edge above 0.915 is a stage light: no spill at all.
+      float torchCone = smoothstep(uTorchDir.w, uTorchDir.w + 0.09, torchAim) * 0.75 + smoothstep(0.955, 0.992, torchAim) * 0.6 + smoothstep(0.2, 0.9, torchAim) * 0.05 * step(uTorchDir.w, 0.915);
+      if (uTorchShade > 0.0 && torchCone > 0.06 * step(uTorchShade, 0.95)) {
+        // Depths between TORCH_NEAR and TORCH_FAR as metres from the torch; five soft reads.
+        vec4 torchP = uTorchAt * vec4(vFogWorld + lampN * 0.02, 1.0);
+        vec3 torchQ = torchP.xyz / torchP.w;
+        if (torchP.w > 0.0 && torchQ.x > 0.0 && torchQ.x < 1.0 && torchQ.y > 0.0 && torchQ.y < 1.0 && torchQ.z < 1.0) {
+          float torchFar = torchP.w * 0.985 - 0.03, torchSeen = 0.0;
+          for (int i = 0; i < 5; i++) {
+            vec2 off = i == 0 ? vec2(0.0) : vec2(i < 3 ? -1.0 : 1.0, i == 1 || i == 3 ? -1.0 : 1.0) * 0.0011;
+            float d = unpackRGBAToDepth(textureLod(uTorchMap, torchQ.xy + off, 0.0));
+            torchSeen += step(torchFar, ${(TORCH_NEAR * TORCH_FAR).toFixed(4)} / (${TORCH_FAR.toFixed(2)} - d * ${(TORCH_FAR - TORCH_NEAR).toFixed(4)}));
+          }
+          torchCone *= 1.0 - uTorchShade * (1.0 - torchSeen * 0.2);
+        }
+      }
       vec3 torchLight = vec3(0.92, 0.97, 1.0) * uTorch.w * torchCone * max(dot(lampN, torchL) * 0.9 + 0.1, 0.0) / (1.0 + torchD2 * 0.028);
 `;
 
@@ -146,29 +179,17 @@ export function installHaze(): void {
   uniform vec4 uLamps[8];
   uniform vec4 uTorch;
   uniform vec4 uTorchDir;
+  uniform sampler2D uTorchMap;
+  uniform mat4 uTorchAt;
+  uniform float uTorchShade;
   uniform vec4 uWeather;
+${FAST_NOISE_GLSL}
+${WET_PARS_GLSL}
 #endif`;
-  // Rain darkens what faces the sky and leaves a film of water, with puddles where the ground is low.
+  // Rain darkens what faces the sky and leaves a film of water, with puddles where the ground is low (wet.ts).
   THREE.ShaderChunk.lights_physical_fragment =
-    `
-#if defined(USE_FOG) && !defined(STAYS_DRY)
-  if (uWeather.z > 0.0) {
-    float wetUp = smoothstep(0.6, 0.96, inverseTransformDirection(normal, viewMatrix).y) * uWeather.z;
-    // Water stands on the ground, not on leaves and benches: nothing to work out there, nor on walls.
-    if (wetUp > 0.0) {
-      float wetPool = 0.0;
-      if (vFogWorld.y < 0.24) {
-        vec2 wetAt = vFogWorld.xz;
-        wetPool = sin(wetAt.x * 0.83 + 1.7 * sin(wetAt.y * 0.47)) * sin(wetAt.y * 0.71 + 1.3 * sin(wetAt.x * 0.59)) + 0.35 * sin(wetAt.x * 2.9 + wetAt.y * 1.7) * sin(wetAt.y * 3.3 - wetAt.x);
-        wetPool = smoothstep(0.32, 0.6, wetPool) * wetUp * smoothstep(0.24, 0.14, vFogWorld.y);
-        normal = normalize(mix(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, wetPool * 0.9));
-      }
-      diffuseColor.rgb *= 1.0 - 0.5 * wetUp - 0.18 * wetPool;
-      roughnessFactor = mix(roughnessFactor, mix(0.34, 0.04, wetPool), wetUp * 0.85);
-    }
-  }
-#endif
-` + THREE.ShaderChunk.lights_physical_fragment;
+    WET_GLSL + THREE.ShaderChunk.lights_physical_fragment;
+  THREE.ShaderChunk.lights_fragment_maps += MIRROR_GLSL;
   // Walls, paving and leaves throw warm light into the shade, so it is far less
   // blue than the sky itself; reflections keep the blue.
   THREE.ShaderChunk.envmap_physical_pars_fragment =

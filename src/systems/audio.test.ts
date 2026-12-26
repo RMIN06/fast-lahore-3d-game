@@ -129,18 +129,33 @@ test('mixer buses multiply and clamp', () => {
   expect(busGain(2, 1)).toBe(1);
 });
 
-test('audio payload: footsteps and salams are the only recordings (budget 300 KB)', async () => {
+test('audio payload: footsteps and salams (300 KB); the commentary of cricket comes only with a match (6 MB for each game and style)', async () => {
   const { readdirSync, statSync } = await import('node:fs');
   const { join } = await import('node:path');
   const walk = (dir: string): string[] =>
     readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
       e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)],
     );
-  const audio = walk('public').filter((f) =>
-    /\.(mp3|ogg|wav|m4a|aac|flac|opus|webm)$/i.test(f),
+  const all = walk('public').filter((f) =>
+    /\.(mp3|ogg|wav|m4a|aac|flac|opus|webm)$|commentary-/i.test(f),
   );
-  const bytes = audio.reduce((sum, f) => sum + statSync(f).size, 0);
-  expect(bytes).toBeLessThan(300 * 1024);
+  const size = (files: string[]) =>
+    files.reduce((sum, f) => sum + statSync(f).size, 0);
+  const spoken = all.filter((f) => f.includes('commentary-'));
+  /** The people who ring the campus radio: only with that game. */
+  const callers = all.filter((f) =>
+    f.startsWith(join('public', 'audio', 'radio')),
+  );
+  expect(size(callers)).toBeLessThan(1.5 * 1024 * 1024);
+  const audio = all.filter((f) => !spoken.includes(f) && !callers.includes(f));
+  expect(size(audio)).toBeLessThan(300 * 1024);
+  const sets = new Set(spoken.map((f) => f.replace(/-(en|ur)\.bin$/, '')));
+  expect(sets).toContain(join('public', 'audio', 'commentary-cricket-funky'));
+  for (const set of sets) {
+    const both = ['en', 'ur'].map((t) => `${set}-${t}.bin`);
+    expect(spoken).toEqual(expect.arrayContaining(both));
+    expect(size(both)).toBeLessThan(6 * 1024 * 1024);
+  }
   // Everything else is synthesised at runtime.
   expect(audio).toEqual([
     join('public', 'audio', 'footsteps.mp3'),

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAppStore } from '../../../state/app-store';
 import {
+  boxById,
   CASES,
   CAT,
   clueById,
@@ -12,30 +13,37 @@ import type { Verdict } from '../../../mystery/detective';
 import {
   dayName,
   deal,
-  HINT_AFTER,
-  nextHintName,
-  hintsReady,
+  HELP_COSTS,
+  isTold,
   minutesLeft,
+  nextHelp,
+  PIECES,
 } from '../../../mystery/hunt';
 import type { Progress } from '../../../mystery/hunt';
-import { hintPicture } from '../../../mystery/hint-pictures';
 import { BadgeMark, Paper, Pips } from '../../../mystery/parts';
 import type { Case } from '../../../mystery/schema';
 import { whereIsAt } from '../../../mystery/spots';
 import {
   firstTab,
   targetNow,
+  THINGS,
   today,
   TRIES,
   useMysteryStore,
 } from '../../../mystery/store';
 import { thumbnails } from '../../../mystery/thumbs';
 import { ItemView } from '../../../mystery/Viewer';
-import { minutes, titleOf, WHEN_WORDS } from '../../../mystery/words';
+import { minutes, titleOf } from '../../../mystery/words';
 import '../../../mystery/mystery.css';
 
 const TABS = ['Hunt', 'Shelf', 'Cases', 'Cat'] as const;
 type Tab = (typeof TABS)[number];
+const TAB_WORDS: Record<Tab, string> = {
+  Hunt: 'Photo',
+  Shelf: 'Hidden',
+  Cases: 'Cases',
+  Cat: 'Cat',
+};
 
 const pocket = () => useAppStore.getState().setOverlay(null);
 
@@ -44,114 +52,113 @@ function HowTo() {
     <details className="mystery-how">
       <summary>How it works</summary>
       <ul>
-        <li>Read the riddle and go to the place it means.</li>
         <li>
-          Your phone buzzes faster when you are near. Look for a small light.
+          You hold one torn piece. It shows a place on the campus, blurred.
+          Every half minute it gets clearer.
         </li>
         <li>
-          Press <kbd>E</kbd> at the thing. Some places want something else: look
-          up, stand still, walk around it, knock.
+          Near the place your heart beats and something glows. Hold <kbd>E</kbd>{' '}
+          and move it all aside: there is the next piece.
         </li>
         <li>
-          Every clue gives a number. Four numbers open the box, in that order.
+          Four pieces and tape make the whole photo. On its back is the place of
+          a brass box. The four numbers on the pieces open it.
         </li>
         <li>
-          Stuck? <kbd>H</kbd> gives a hint after two, four and six minutes. Four
-          friends on the campus can be asked, too. One of them is always wrong.
+          <kbd>H</kbd> makes the picture clear at once. It only costs{' '}
+          {HELP_COSTS} points.
         </li>
-        <li>No hints: gold. Up to three: silver. More: bronze.</li>
+        <li>
+          Four friends on the campus can be asked, too. One of them is always
+          wrong.
+        </li>
       </ul>
     </details>
   );
 }
 
-function Running({ hunt }: { hunt: Progress }) {
-  const { hint, giveUp } = useMysteryStore.getState();
-  const [sure, setSure] = useState(false);
+const ask = (id: string) => () => useMysteryStore.getState().ask(id);
+
+/** A photo that is on, or waits in the pocket. */
+function Running({ hunt, on }: { hunt: Progress; on: boolean }) {
+  const { help, leave } = useMysteryStore.getState();
   const target = targetNow(hunt)!;
-  const clue = target.box ? undefined : clueById.get(target.id)!;
-  const ready = hintsReady(hunt.seconds);
+  const next = nextHelp(hunt);
+  const letters = target.hunt.steps
+    .slice(0, hunt.step)
+    .flatMap((s) => (s.letter ? [s.letter] : []));
   return (
-    <div data-testid="mystery-running">
+    <section
+      className="mystery-card mystery-card--first"
+      data-testid="mystery-running"
+    >
       <h3 className="mystery-title">{titleOf(hunt.id)}</h3>
       <Pips digits={target.hunt.steps.map((s) => s.digit)} step={hunt.step} />
-      <Paper
-        text={
-          target.box
-            ? target.hunt.boxRiddle
-            : target.hunt.steps[hunt.step]!.riddle
-        }
-      />
-      {clue && hunt.hints >= 1 && <p className="bubble">{clue.easy}</p>}
-      {hunt.hints >= 2 && (
-        <img
-          className="mystery-photo"
-          src={hintPicture(target.id)}
-          alt="A blurred picture of the place"
-        />
+      <p className="phone__lead">
+        {target.box
+          ? 'The photo is whole. The box is at the place on its back.'
+          : `You have ${hunt.step + 1} of ${PIECES} pieces. The front one shows where the next one is.`}
+      </p>
+      {isTold(hunt) && (
+        <p className="bubble">
+          {(clueById.get(target.id) ?? boxById.get(target.id))!.easy}
+        </p>
       )}
-      {(hunt.hints >= 3 || target.box) && (
-        <p className="phone__lead">The circle on your map is the place.</p>
-      )}
-      {hunt.hints < 3 && (
-        <button
-          disabled={hunt.hints >= ready}
-          onClick={hint}
-          data-testid="mystery-hint"
-        >
-          {hunt.hints < ready
-            ? `Hint: ${nextHintName(hunt)}`
-            : `Next hint in ${minutes(HINT_AFTER[hunt.hints]! - hunt.seconds)}`}
+      {on && next && (
+        <button onClick={help} data-testid="mystery-hint">
+          {next === 'clear' ? 'Clear picture now' : 'Tell me the place'} (−
+          {HELP_COSTS} points)
         </button>
       )}
-      {hunt.step > 0 && (
+      <div className="phone__modes">
+        <button
+          className="primary"
+          onClick={on ? pocket : ask(hunt.id)}
+          data-testid="mystery-go-on-hunt"
+        >
+          {on ? 'Go and look' : 'Go on'}
+        </button>
+        {on && (
+          <button
+            className="leave"
+            onClick={leave}
+            data-testid="mystery-give-up"
+          >
+            Leave
+          </button>
+        )}
+      </div>
+      {letters.length > 0 && (
         <details className="mystery-how">
-          <summary>What you found so far</summary>
-          {target.hunt.steps.slice(0, hunt.step).map((s, i) => (
-            <Paper
-              key={s.clue}
-              text={`${i + 1}. number: ${s.digit}\n${s.letter ?? clueById.get(s.clue)!.found}`}
-            />
+          <summary>What is written on the pieces</summary>
+          {letters.map((text) => (
+            <Paper key={text} text={text} />
           ))}
         </details>
       )}
-      <HowTo />
-      <div className="phone__modes">
-        <button className="primary" onClick={pocket}>
-          Go and look
-        </button>
-        <button
-          className="leave"
-          onClick={() => (sure ? giveUp() : setSure(true))}
-          data-testid="mystery-give-up"
-        >
-          {sure ? 'Really give up?' : 'Give up'}
-        </button>
-      </div>
-    </div>
+    </section>
   );
 }
 
 function HuntTab() {
   const hunt = useMysteryStore((s) => s.hunt);
+  const resting = useMysteryStore((s) => s.resting);
   const won = useMysteryStore((s) => s.won);
   const items = useMysteryStore((s) => s.items.length);
-  const { start, lanterns } = useMysteryStore.getState();
+  const { lanterns } = useMysteryStore.getState();
   const [letter, setLetter] = useState<'story' | 'final'>();
   const name = useAppStore((s) => s.profile?.displayName ?? 'You');
-  if (hunt) return <Running hunt={hunt} />;
-  const begin = (id: string) => () => {
-    start(id);
-    pocket();
-  };
+  const now = hunt ?? resting;
   const day = today(),
-    daily = won[`daily:${day}`];
+    dayId = `daily:${day}`,
+    daily = won[dayId];
   const left = minutesLeft(Date.now());
   const days = Object.keys(won).filter((id) => id.startsWith('daily:')).length;
   const all = items === ITEMS.length;
   return (
     <>
-      {!won.story && (
+      {now && <Running hunt={now} on={Boolean(hunt)} />}
+      {!hunt && !won.story && now?.id !== 'story' && (
         <section className="mystery-card mystery-card--first">
           {STORY.intro.map((line) => (
             <p className="bubble" key={line}>
@@ -160,76 +167,80 @@ function HuntTab() {
           ))}
           <button
             className="primary"
-            onClick={begin('story')}
+            onClick={ask('story')}
             data-testid="mystery-start-story"
           >
-            Send me the first riddle
+            Give me the first piece
           </button>
         </section>
       )}
-      {all && (
+      {!hunt && all && now?.id !== 'final' && (
         <section className="mystery-card">
           <h3 className="mystery-title">{STORY.final.title}</h3>
           {won.final ? (
-            <p className="phone__lead">
-              <BadgeMark badge={won.final.badge} /> in{' '}
-              {minutes(won.final.seconds)} minutes
-            </p>
+            <>
+              <p className="phone__lead">
+                <BadgeMark badge={won.final.badge} /> in{' '}
+                {minutes(won.final.seconds)} minutes
+              </p>
+              <div className="phone__modes">
+                <button onClick={() => setLetter('final')}>
+                  Read the letter
+                </button>
+                <button
+                  onClick={() => {
+                    lanterns();
+                    pocket();
+                  }}
+                >
+                  Lanterns again
+                </button>
+              </div>
+            </>
           ) : (
-            <p className="bubble">{STORY.final.message}</p>
-          )}
-          {won.final ? (
-            <div className="phone__modes">
-              <button onClick={() => setLetter('final')}>
-                Read the letter
-              </button>
+            <>
+              <p className="bubble">{STORY.final.message}</p>
               <button
-                onClick={() => {
-                  lanterns();
-                  pocket();
-                }}
+                className="primary"
+                onClick={ask('final')}
+                data-testid="mystery-start-final"
               >
-                Lanterns again
+                I am coming
               </button>
-            </div>
-          ) : (
-            <button
-              className="primary"
-              onClick={begin('final')}
-              data-testid="mystery-start-final"
-            >
-              I am coming
-            </button>
+            </>
           )}
         </section>
       )}
-      <section className="mystery-card">
-        <h3 className="mystery-title">Today&apos;s mystery</h3>
-        <p className="phone__lead">
-          {dayName(day)}. The same four clues for everybody, today only.
-        </p>
-        {daily ? (
-          <p className="phone__lead" data-testid="mystery-daily-done">
-            <BadgeMark badge={daily.badge} /> Found in {minutes(daily.seconds)}{' '}
-            minutes. The next one comes in{' '}
-            {left > 90 ? `${Math.round(left / 60)} hours` : `${left} minutes`}.
+      {!hunt && now?.id !== dayId && (
+        <section className="mystery-card">
+          <h3 className="mystery-title">Today&apos;s photo</h3>
+          <p className="phone__lead">
+            {dayName(day)}. The same four pieces for everybody, today only.
           </p>
-        ) : (
-          <button
-            className={won.story ? 'primary' : undefined}
-            onClick={begin(`daily:${day}`)}
-            data-testid="mystery-start-daily"
-          >
-            Start today&apos;s hunt
-          </button>
-        )}
-        {days > 0 && (
-          <small>
-            {days} daily {days === 1 ? 'mystery' : 'mysteries'} solved so far
-          </small>
-        )}
-      </section>
-      {won.story && (
+          {daily ? (
+            <p className="phone__lead" data-testid="mystery-daily-done">
+              <BadgeMark badge={daily.badge} /> Done in {minutes(daily.seconds)}{' '}
+              minutes. The next one comes in{' '}
+              {left > 90 ? `${Math.round(left / 60)} hours` : `${left} minutes`}
+              .
+            </p>
+          ) : (
+            <button
+              className={won.story ? 'primary' : undefined}
+              onClick={ask(dayId)}
+              data-testid="mystery-start-daily"
+            >
+              Take today&apos;s photo
+            </button>
+          )}
+          {days > 0 && (
+            <small>
+              {days} daily {days === 1 ? 'photo' : 'photos'} so far
+            </small>
+          )}
+        </section>
+      )}
+      {!hunt && won.story && now?.id !== 'story' && (
         <section className="mystery-card">
           <h3 className="mystery-title">{STORY.hunt.title}</h3>
           <p className="phone__lead">
@@ -238,7 +249,7 @@ function HuntTab() {
           </p>
           <div className="phone__modes">
             <button onClick={() => setLetter('story')}>Look at the key</button>
-            <button onClick={begin('story')}>Play it again</button>
+            <button onClick={ask('story')}>Play it again</button>
           </div>
         </section>
       )}
@@ -255,24 +266,49 @@ function HuntTab() {
   );
 }
 
+const ALL_IDS = ITEMS.map((i) => i.id);
+
 function ShelfTab() {
   const items = useMysteryStore((s) => s.items);
+  const seeking = useMysteryStore((s) => s.seeking);
+  const thing = useMysteryStore((s) => s.thing);
+  const { seek, start, leave } = useMysteryStore.getState();
   const [chosen, setChosen] = useState<string>();
-  const pictures = useMemo(() => new Map(thumbnails(items)), [items]);
+  const pictures = useMemo(() => thumbnails(ALL_IDS), []);
   const item = chosen ? itemById.get(chosen) : undefined;
   const have = item && items.includes(item.id);
+  const all = items.length === ITEMS.length;
   return (
     <>
       <p className="phone__lead">
-        <b>{items.length}</b> of {ITEMS.length} small things of the first batch.
-        {items.length === ITEMS.length
+        <b data-testid="shelf-count">{items.length}</b> of {ITEMS.length} hidden
+        things.
+        {all
           ? ' All of them!'
-          : ' Tap an empty place for a whisper.'}
+          : ' Every 5 bring points, all of them a bomb. Tap a shadow.'}
       </p>
+      {!all &&
+        (seeking ? (
+          <button
+            className="leave"
+            onClick={leave}
+            data-testid="mystery-leave-things"
+          >
+            Stop looking
+          </button>
+        ) : (
+          <button
+            className="primary"
+            onClick={ask(THINGS)}
+            data-testid="mystery-start-things"
+          >
+            Look for hidden things
+          </button>
+        ))}
       {item && (
         <section className="mystery-card" data-testid="shelf-item">
           <h3 className="mystery-title">
-            {have ? item.name : 'Not yet found'}
+            {have ? item.name : 'Only a shadow'}
           </h3>
           {have ? (
             <>
@@ -282,13 +318,16 @@ function ShelfTab() {
           ) : (
             <>
               <p className="bubble">{item.whisper}</p>
-              {item.when !== 'any' && (
-                <small>
-                  You find it {WHEN_WORDS[item.when]}. If real Lahore does not
-                  help, choose the fast day in the settings and the weather or
-                  hour with T.
-                </small>
-              )}
+              <button
+                onClick={() => {
+                  start(THINGS);
+                  seek(item.id);
+                  pocket();
+                }}
+                data-testid="shelf-seek"
+              >
+                {thing === item.id ? 'Go and look' : 'Look for this one'}
+              </button>
             </>
           )}
         </section>
@@ -299,12 +338,12 @@ function ShelfTab() {
           return (
             <li key={i.id}>
               <button
-                aria-label={found ? i.name : 'Empty place'}
+                aria-label={found ? i.name : 'A shadow'}
                 data-found={found}
                 data-chosen={i.id === chosen}
                 onClick={() => setChosen(i.id === chosen ? undefined : i.id)}
               >
-                {found && pictures.get(i.id) ? (
+                {pictures.get(i.id) ? (
                   <img src={pictures.get(i.id)} alt="" />
                 ) : (
                   <span>{found ? '★' : '?'}</span>
@@ -563,7 +602,7 @@ export default function MysteryApp() {
             onClick={() => setTab(t)}
             data-testid={`mystery-tab-${t.toLowerCase()}`}
           >
-            {t}
+            {TAB_WORDS[t]}
           </button>
         ))}
       </div>

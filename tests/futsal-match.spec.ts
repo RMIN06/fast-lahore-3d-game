@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { startNewGame } from './helpers';
+import { startFutsal, startNewGame } from './helpers';
 
 // A whole futsal match in the real game: a robot at the keyboard runs, shoots
 // and passes, the ball goes out and comes back, and the final whistle ends it.
@@ -98,20 +98,22 @@ test('a whole quick match with kick-in, corner and final whistle', async ({
   const button = phone.getByTestId('play-futsal-quick');
   await expect(button).toBeEnabled();
   await button.click();
-  await expect(page.getByTestId('match-board')).toBeVisible();
   await page.addStyleTag({
     content: '.dev-overlay { pointer-events: none; opacity: 0; }',
   });
+  await page.screenshot({ path: `${SHOTS}/futsal-setup.png` });
+  await startFutsal(page);
   await robot(page);
 
   const seen = new Map<string, number>();
   const fps: number[] = [];
-  const board = page.getByTestId('match-board');
+  const screen = page.getByTestId('futsal-screen');
   const began = Date.now();
   let cornered = false;
   while (Date.now() - began < 600_000) {
     if (await page.getByTestId('mg-result').isVisible()) break;
-    if (!(await board.isVisible())) {
+    const state = await screen.getAttribute('data-state').catch(() => '');
+    if (!state) {
       // Penalties after a draw: one shot after the other, dive to one side.
       await page.keyboard.down('KeyD');
       await page.mouse.move(700, 300);
@@ -122,9 +124,7 @@ test('a whole quick match with kick-in, corner and final whistle', async ({
       await page.waitForTimeout(300);
       continue;
     }
-    const [phase, kind, half, clock] = (
-      (await board.getAttribute('data-state').catch(() => '')) ?? ''
-    ).split('|');
+    const [phase, kind, half, clock] = state.split('|');
     fps.push(Number(await text(page, 'fps')));
     const what = `${phase}-${kind}-${half}`;
     const n = (seen.get(what) ?? 0) + 1;

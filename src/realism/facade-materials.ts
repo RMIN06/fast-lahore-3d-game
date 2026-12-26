@@ -282,8 +282,8 @@ export function facadeMaterial(
       m.name = name;
       m.vertexColors = true;
       // A little warmer than the raw texture, as in the photos; block F is clearly orange-red.
-      if (bright) m.color.setRGB(1.45, 1.12, 0.95);
-      else m.color.setRGB(1.06, 0.93, 0.85);
+      if (bright) m.color.setRGB(1.12, 0.8, 0.52);
+      else m.color.setRGB(1.12, 0.93, 0.82);
       // The walls in the photos are calmer than the texture: pull single bricks towards the mean, from afar
       // almost all the way, where the eye sees clumps of light and dark bricks instead of bricks. The colour there
       // is a brown between pink and tan (red to green 1.15 to 1.46 in seven photos), not the texture's deep red.
@@ -295,12 +295,12 @@ export function facadeMaterial(
           // Joints are grey, bricks are red or tan; the dark bricks of the other blocks are rare here.
           float cJoint = smoothstep(0.38, 0.55, cRaw.b / max(cRaw.r, 0.001));
           float cDark = 1.0 - smoothstep(0.4, 1.0, dot(diffuseColor.rgb, cLum) / max(dot(cMean, cLum), 0.001));
-          diffuseColor.rgb = mix(mix(diffuseColor.rgb, cMean, 0.12 + 0.6 * cDark), diffuse * cRaw * 1.25, cJoint);`
+          diffuseColor.rgb = mix(mix(diffuseColor.rgb, cMean, 0.4 * cDark), diffuse * cRaw * vec3(1.35, 1.7, 1.9), cJoint);`
         : /* glsl */ `
           float bFar = smoothstep(0.25, 1.2, fwidth(vMapUv.y) * 40.0);
-          diffuseColor.rgb = mix(diffuse * textureLod(map, vMapUv, 11.0).rgb, diffuseColor.rgb, mix(0.68, 0.3, bFar));
+          diffuseColor.rgb = mix(diffuse * textureLod(map, vMapUv, 11.0).rgb, diffuseColor.rgb, mix(0.95, 0.5, bFar));
           float bGrey = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
-          diffuseColor.rgb = mix(diffuseColor.rgb, bGrey * vec3(1.6, 0.82, 0.6), 0.8);`;
+          diffuseColor.rgb = mix(diffuseColor.rgb, bGrey * vec3(1.72, 0.8, 0.53), 0.68);`;
       m.onBeforeCompile = (q, renderer) => {
         weathered.call(m, q, renderer);
         q.fragmentShader = q.fragmentShader.replace(
@@ -368,6 +368,11 @@ export function facadeMaterial(
           '#include <emissivemap_fragment>',
           '#include <emissivemap_fragment>\ntotalEmissiveRadiance += gGlow;',
         );
+        // Sun on glazed tiles shines, but never bleaches the blue to white.
+        s.fragmentShader = s.fragmentShader.replace(
+          '#include <lights_fragment_end>',
+          '#include <lights_fragment_end>\nreflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.12));',
+        );
       });
       return m;
     }
@@ -428,7 +433,7 @@ export function facadeMaterial(
         metalness: 0.92,
         envMapIntensity: 1.25,
       });
-      m.color.setRGB(0.165, 0.2, 0.18);
+      m.color.setRGB(0.125, 0.16, 0.145);
       patch(m, 'glazing', (s) => {
         data(s);
         surface(s, '', GLAZING.bars);
@@ -457,6 +462,7 @@ export function facadeMaterial(
       const m = new THREE.MeshStandardMaterial({
         name,
         roughness: 0.86,
+        color: 0xf9eedd, // warm cream, as in the photos
         vertexColors: true,
       });
       patch(m, 'wall-f', (s) => {

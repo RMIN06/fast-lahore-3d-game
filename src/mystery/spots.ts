@@ -2,9 +2,9 @@ import { loadedCampus } from '../world/campus';
 import { placeName } from '../world/places';
 import { signLetter } from '../world/signs';
 import { BOXES, CLUES } from './data';
-import { detail, resolveAt } from './places';
+import { resolveAt } from './places';
 import type { Spot } from './places';
-import type { At, Clue } from './schema';
+import type { At } from './schema';
 
 // Places of clues and boxes on this campus, worked out once when asked for.
 
@@ -25,13 +25,6 @@ export function spotOf(id: string): Spot {
   return spotAt(found);
 }
 export const positionOf = (id: string) => spotOf(id).position;
-
-/** The number a counting clue asks for, read from the world's own data. */
-export function countOf(clue: Clue): number | undefined {
-  if (!clue.count) return undefined;
-  const value = detail(clue.count.plan, clue.count.path);
-  return Array.isArray(value) ? value.length : Number(value);
-}
 
 const FLOOR_WORDS: Record<string, string> = {
   B: 'basement',

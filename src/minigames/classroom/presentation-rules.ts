@@ -1,139 +1,83 @@
-// Rules of the presentation: say each phrase at the right moment, look at
-// everybody, keep calm. Pure logic, unit tested.
+import type { Slide } from './talks';
+import { shuffled } from './quiz-rules';
 
-export const ZONES = ['Left', 'Middle', 'Right'] as const;
-export const PHRASES = 3;
+// Presentation day as pure rules: one number, the fear, moves everything the
+// player sees and hears. The right sentence at the right slide brings it down
+// step by step, a wrong one or silence brings it up. Unit tested.
 
-export interface Beat {
-  /** Middle of the window and half its width, 0..1. */
-  at: number;
-  half: number;
-  /** Seconds from one end to the other. */
-  period: number;
+export interface Nerves {
+  /** 0 calm … 1 cannot speak any more. */
+  fear: number;
+  mistakes: number;
+  /** Right sentences so far. */
+  told: number;
 }
-/** Nervous people have a smaller window. */
-export function beatFor(
-  slide: number,
-  nerves: number,
-  random: () => number,
-): Beat {
-  return {
-    at: 0.5 + random() * 0.32,
-    half: 0.13 - 0.04 * nerves,
-    period: 1.95 - slide * 0.13,
-  };
-}
-export type Timing = 'great' | 'good' | 'off';
-export function timing(b: Beat, x: number): Timing {
-  const d = Math.abs(x - b.at) / b.half;
-  return d <= 0.38 ? 'great' : d <= 1 ? 'good' : 'off';
-}
+export const newNerves = (): Nerves => ({ fear: 0.2, mistakes: 0, told: 0 });
 
-export interface Hall {
-  /** How interested the three parts of the class are, 0..1. */
-  interest: [number, number, number];
-  /** 0 calm … 1 the voice breaks. */
-  nerves: number;
-  points: number;
-  great: number;
-  good: number;
-  missed: number;
-  breaks: number;
-}
-export const newHall = (): Hall => ({
-  interest: [0.7, 0.7, 0.7],
-  nerves: 0.25,
-  points: 0,
-  great: 0,
-  good: 0,
-  missed: 0,
-  breaks: 0,
-});
-const clip = (v: number) => Math.min(1, Math.max(0, v));
-export const mood = (h: Hall) =>
-  (h.interest[0] + h.interest[1] + h.interest[2]) / 3;
+/** At the end of the walk to the front. */
+export const FRONT = 0.78;
+/** The first deep breath, in seconds of holding the key. */
+export const BREATH = 1.7;
+/** Seconds to choose a sentence; the silence itself is a mistake. */
+export const PATIENCE = 16;
+/** Right sentences bring this much back; a wrong one costs more. */
+const EASE = 0.15,
+  FRIGHT = 0.19;
+/** That many mistakes and the class has had enough. */
+export const TOO_MANY = 4;
 
-/** Points of a phrase: a class that listens makes them worth more. */
-export function speak(h: Hall, t: Timing): number {
-  if (t === 'off') {
-    h.missed += 1;
-    h.nerves = clip(h.nerves + 0.11);
-    return 0;
-  }
-  const great = t === 'great';
-  h[great ? 'great' : 'good'] += 1;
-  h.nerves = clip(h.nerves - (great ? 0.09 : 0.03));
-  const won = Math.round((great ? 12 : 7) * (0.5 + mood(h)));
-  h.points += won;
-  return won;
+const clamp = (v: number) => Math.min(1, Math.max(0, v));
+
+/** `k`: how far the walk to the front has come (0..1). */
+export const walkFear = (k: number) => 0.2 + (FRONT - 0.2) * clamp(k) ** 0.8;
+
+export function breathe(n: Nerves, dt: number, least = 0.12): void {
+  if (n.fear > least) n.fear = Math.max(least, n.fear - 0.085 * dt);
 }
+export function sayRight(n: Nerves): void {
+  n.told += 1;
+  n.fear = clamp(n.fear - EASE);
+}
+export function sayWrong(n: Nerves): void {
+  n.mistakes += 1;
+  n.fear = clamp(n.fear + FRIGHT);
+}
+/** Nothing more comes out: the paper ball is on its way. */
+export const lost = (n: Nerves) => n.fear >= 1 || n.mistakes >= TOO_MANY;
+
+export const starsOf = (n: Nerves) =>
+  lost(n) ? 0 : n.mistakes === 0 ? 3 : n.mistakes === 1 ? 2 : 1;
+
+/** Beats a minute; 0: nobody hears it. */
+export const pulse = (fear: number) => (fear < 0.24 ? 0 : 58 + fear * 92);
 
 /**
- * Time passes. `zone` is where the speaker looks (0..2, undefined: nowhere);
- * `breath` is held. True when the voice breaks.
+ * The room gets long: a wider lens and a step into the picture. The front row
+ * keeps its size and everything behind it runs away.
  */
-export function tickHall(
-  h: Hall,
-  dt: number,
-  zone: number | undefined,
-  breath: boolean,
-): boolean {
-  let bored = 0;
-  for (const i of [0, 1, 2] as const) {
-    const v = h.interest[i];
-    h.interest[i] = clip(v + (i === zone ? 0.3 * (1.15 - v) : -0.042) * dt);
-    if (h.interest[i] < 0.3) bored += 1;
-  }
-  h.nerves = clip(h.nerves + (breath ? -0.2 : 0.006 + bored * 0.014) * dt);
-  if (h.nerves < 1) return false;
-  h.breaks += 1;
-  h.nerves = 0.55;
-  h.points = Math.max(0, h.points - 10);
-  return true;
+export function stretch(fear: number): { fov: number; forward: number } {
+  const k = clamp((fear - 0.12) / 0.88);
+  return { fov: 54 + 38 * k ** 1.15, forward: 0.3 * k };
+}
+
+/** How many words the heart covers (0..1); a breath lets them come back. */
+export function fogOf(fear: number, beat: number, breath: number): number {
+  const base = clamp((fear - 0.3) / 0.7);
+  return clamp((base * 0.55 + base * beat * 0.35) * (1 - breath * 0.9));
 }
 
 export interface Choice {
-  label: string;
-  /** Who can do it, in words, so that the choice is not a lottery. */
-  works: (h: Hall) => boolean;
-  good: string;
-  bad: string;
+  text: string;
+  right: boolean;
 }
-/** The projector hangs. */
-export const HANG: readonly Choice[] = [
-  {
-    label: 'Turn it off and on again',
-    works: () => true,
-    good: 'It comes back. The class is a little bored now.',
-    bad: '',
-  },
-  {
-    label: 'Tell a joke while it starts (the class must like you)',
-    works: (h) => mood(h) >= 0.55,
-    good: 'Everybody laughs. Even the projector works again.',
-    bad: 'Silence. Somebody coughs. The projector comes back first.',
-  },
-  {
-    label: 'Go on without slides (you must be calm)',
-    works: (h) => h.nerves <= 0.4,
-    good: 'You know your topic, and everybody can see it.',
-    bad: 'Umm… where was I? The slides come back just in time.',
-  },
-];
-export function hang(h: Hall, i: number): boolean {
-  const ok = HANG[i]!.works(h);
-  const add = (n: number) => {
-    for (const k of [0, 1, 2] as const) h.interest[k] = clip(h.interest[k] + n);
-  };
-  if (i === 0) add(-0.18);
-  else if (ok) {
-    h.points += i === 1 ? 25 : 30;
-    add(i === 1 ? 0.3 : 0.15);
-  } else {
-    h.nerves = clip(h.nerves + 0.2);
-    add(-0.12);
-  }
-  return ok;
-}
+export const choicesOf = (s: Slide, random: () => number): Choice[] =>
+  shuffled(
+    [
+      { text: s.right, right: true },
+      ...s.wrong.map((text) => ({ text, right: false })),
+    ],
+    random,
+  );
 
-export const TALK_GOALS = [70, 135, 200] as const;
+/** Chalk goes where one looks; so close to the head it hits (rad). */
+export const AIM = 0.085;

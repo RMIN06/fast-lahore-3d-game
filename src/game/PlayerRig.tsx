@@ -59,6 +59,7 @@ import {
   gameInput,
   gameSpotsHere,
   physicsRef,
+  sessionRef,
   useMiniGameStore,
 } from '../state/minigame-store';
 import { ASK } from '../minigames/lazy';
@@ -66,6 +67,8 @@ import type { MiniGameId } from '../minigames/schema';
 import { sfx } from '../state/audio-store';
 import { FOV, lens as phoneLens, useCameraStore } from '../state/camera-store';
 import { playHere } from '../state/guide-store';
+import { driver } from '../driving/hook';
+import { useDriveStore } from '../driving/store';
 import {
   freedOnPurpose,
   freeMouse,
@@ -118,15 +121,17 @@ function standClear(
 function findFocus(s: Sim, feet: Vec3, yaw: number): Interactable | undefined {
   const { fixtures } = taskData();
   // A desk or bench someone is using belongs to them: talk to the person.
-  const taken = useTaskStore.getState().engine.occupied();
+  let taken: Set<string> | undefined;
   const near: Interactable[] = [];
   for (const f of fixtures) {
-    if (taken.has(f.id) || sitsHere(f, npcFeet)) continue;
+    // The distance first: it leaves a few of some thousand for the rest.
     if (
       Math.abs(f.position[0] - feet[0]) > 3 ||
       Math.abs(f.position[2] - feet[2]) > 3
     )
       continue;
+    taken ??= useTaskStore.getState().engine.occupied();
+    if (taken.has(f.id) || sitsHere(f, npcFeet)) continue;
     near.push({
       id: f.id,
       type: 'fixture',
@@ -164,6 +169,8 @@ function findFocus(s: Sim, feet: Vec3, yaw: number): Interactable | undefined {
       Math.abs(t.position[2] - feet[2]) < 3
     )
       near.push(t);
+  // Parked cars and motorbikes.
+  if (driver.near) near.push(...driver.near(feet));
   const eye = { x: feet[0], y: feet[1] + 1.5, z: feet[2] };
   return pickFocus(feet, yaw, near, (c) => {
     const to = {
@@ -250,6 +257,7 @@ export function PlayerRig() {
   useEffect(() => {
     input.arrowsTurn = walking && (settings.arrowKeysTurn ?? false);
   }, [input, walking, settings.arrowKeysTurn]);
+  const riding = useDriveStore((s) => s.on);
   const minigameLast = useMiniGameStore((s) => s.last);
   useEffect(() => {
     if (minigameLast) freeMouse();
@@ -260,9 +268,11 @@ export function PlayerRig() {
         ? 'dialogue'
         : overlay
           ? 'menu'
-          : minigameActive
-            ? 'minigame'
-            : 'explore',
+          : riding
+            ? 'drive'
+            : minigameActive
+              ? 'minigame'
+              : 'explore',
     );
     if (overlay) freeMouse();
     const clock = useClockStore.getState();
@@ -275,7 +285,7 @@ export function PlayerRig() {
       pausedBefore.current = undefined;
     }
     // Another clock chosen in the settings would let the time run behind the menu.
-  }, [input, overlay, minigameActive, settings.clock]);
+  }, [input, overlay, minigameActive, riding, settings.clock]);
 
   const [failure, setFailure] = useState<unknown>();
   if (failure) throw failure; // shown by GameErrorBoundary
@@ -328,6 +338,7 @@ export function PlayerRig() {
               // On the way to the title the world is gone before the game that
               // still wants to put the player back.
               if (!sim.current) return;
+              driver.drop?.();
               player.teleport(feet);
               lastFeet.current = undefined;
             },
@@ -344,6 +355,14 @@ export function PlayerRig() {
             collider: player.collider,
           },
         };
+        driver.rig = {
+          colliders,
+          look: () => look.current,
+          setBody: (yaw) => {
+            bodyYaw.current = yaw;
+          },
+          clearFurniture: (model, x, z) => furniture.remove(model, x, z),
+        };
         applyGates(colliders, useClockStore.getState().gatesOpen);
         usePlayerStore.getState().setReady(true);
       })
@@ -353,6 +372,7 @@ export function PlayerRig() {
     return () => {
       disposed = true;
       physicsRef.current = undefined;
+      driver.rig = undefined;
       sim.current?.world.free();
       sim.current = undefined;
       usePlayerStore.getState().setReady(false);
@@ -376,25 +396,49 @@ export function PlayerRig() {
     const blur = () => input.clear();
     // The click that ends a game must not catch the mouse again: the result card has buttons.
     let pressedInGame = false;
+    // A menu, the start card of a game or its Esc menu: their buttons need the mouse.
+    const signs = () => {
+      const { card, menu } = useMiniGameStore.getState();
+      return Boolean(useAppStore.getState().overlay || card || menu);
+    };
     const click = () => {
       if (pressedInGame && !useMiniGameStore.getState().active) return;
-      if (
-        usePlayerStore.getState().mode !== 'free' &&
-        !useAppStore.getState().overlay
-      )
+      if (usePlayerStore.getState().mode !== 'free' && !signs())
         takeMouse(canvas);
     };
+    // Start and "Go on" take the mouse as a click on the picture would. Not where
+    // one points with a free mouse, nor where the answers are buttons.
+    let asked = false;
+    const unwatch = useMiniGameStore.subscribe((now, before) => {
+      if (!(before.card || before.menu) || !now.active || now.request) return;
+      if (
+        !gives ||
+        usePlayerStore.getState().mode === 'free' ||
+        signs() ||
+        now.active.id === 'presentation' ||
+        document.documentElement.classList.contains('free-mouse')
+      )
+        return;
+      asked = true;
+      takeMouse(canvas);
+    });
     // While the browser holds the mouse for us it keeps Esc to itself: all we see is the
     // mouse coming back. That does what the key would have done, with one press.
     const esc = new OneEsc();
+    let had = Boolean(document.pointerLockElement);
     const lockChange = (event: Event) => {
       const app = useAppStore.getState();
-      if (document.pointerLockElement) {
+      // P just after Start: taken and given back before the first report comes. Then
+      // two reports find no mouse, and only the first is known to be on purpose.
+      const never = !had;
+      had = Boolean(document.pointerLockElement);
+      if (had) {
         gives = true;
-        if (app.overlay) freeMouse(); // a click from just before the menu opened
+        asked = false;
+        if (signs()) freeMouse(); // a click from just before the menu opened
         return;
       }
-      if (freedOnPurpose()) return;
+      if (freedOnPurpose() || never) return;
       if (!esc.first('mouse', event.timeStamp)) return;
       // Another window came in front: the game waits.
       if (!document.hasFocus()) {
@@ -419,7 +463,9 @@ export function PlayerRig() {
     // Where the browser refuses the mouse, every click counts.
     let gives = false;
     const refused = () => {
-      gives = false;
+      // Just after Esc no browser gives it: the first click asks again.
+      if (!asked) gives = false;
+      asked = false;
     };
     const onlyCatches = (event: MouseEvent) =>
       gives &&
@@ -459,6 +505,7 @@ export function PlayerRig() {
     document.addEventListener('pointerlockerror', refused);
     document.addEventListener('mousemove', move);
     return () => {
+      unwatch();
       window.removeEventListener('mousedown', press);
       window.removeEventListener('mouseup', release);
       window.removeEventListener('contextmenu', menu);
@@ -511,14 +558,23 @@ export function PlayerRig() {
       if (useCameraStore.getState().up) {
         freeMouse();
         useCameraStore.getState().lower();
-      } else if (!app.overlay && game) useMiniGameStore.getState().exit();
-      else if (app.overlay === 'dialogue') tasks.leaveDialogue();
+      } else if (!app.overlay && game) {
+        // Some games have a pause menu of their own.
+        const games = useMiniGameStore.getState();
+        if (games.menu) games.closeMenu();
+        else if (games.card) games.exit();
+        else if (sessionRef.current?.escape?.()) {
+          /* taken */
+        } else if (game.card) games.openMenu();
+        else games.exit();
+      } else if (app.overlay === 'dialogue') tasks.leaveDialogue();
       else app.setOverlay(app.overlay ? null : 'pause');
     } else if (input.consume('timePanel')) toggle('time');
     else if (input.consume('phone')) toggle('phone');
     else if (input.consume('map')) toggle('map');
     if (input.consume('toggleCamera')) state.setMode(toggledMode(state.mode));
     if (state.teleport) {
+      driver.drop?.();
       if (tasks.seated) tasks.setSeated(undefined);
       s.furniture.update(state.teleport.position);
       s.player.teleport(state.teleport.position);
@@ -527,11 +583,13 @@ export function PlayerRig() {
       state.requestTeleport(undefined);
     }
     const current = state.mode;
+    // At the wheel (src/driving) the vehicle takes the player along.
+    const ride = driver.seat;
 
     const steps = stepper.advance(Math.min(delta, 0.25));
     // In a game that places the player the same keys aim or move a piece, and
     // the press of Space is left for the game.
-    const still = Boolean(game && !game.freeMovement);
+    const still = Boolean(ride || (game && !game.freeMovement));
     // One it did not want is no jump when the player walks again.
     if (placed.current && !still) input.consume('jump');
     placed.current = still;
@@ -541,7 +599,7 @@ export function PlayerRig() {
     const forward = still ? 0 : axes.forward,
       right = still ? 0 : axes.right;
     const sprint = !still && input.isHeld('sprint');
-    if (app.overlay || current === 'free') arrowTurn.stop();
+    if (app.overlay || current === 'free' || ride) arrowTurn.stop();
     else look.current.yaw += arrowTurn.step(input.turn(), delta);
     // Seated: any movement key (or jump) stands up; otherwise stay put.
     if (tasks.seated && (forward !== 0 || right !== 0 || jump)) {
@@ -550,7 +608,10 @@ export function PlayerRig() {
       tasks.setSeated(undefined);
       jump = false;
     }
-    if (current !== 'free' && !useTaskStore.getState().seated)
+    if (ride) {
+      s.player.teleport(ride.at);
+      if (!ride.walks) bodyYaw.current = ride.yaw;
+    } else if (current !== 'free' && !useTaskStore.getState().seated)
       for (let i = 0; i < steps; i += 1) {
         s.player.step(stepper.dt, {
           forward,
@@ -570,7 +631,7 @@ export function PlayerRig() {
     const dx = feet[0] - prev[0],
       dz = feet[2] - prev[2];
     let moved = Math.hypot(dx, dz);
-    if (moved > 2) moved = 0;
+    if (moved > 2 || (ride && !ride.walks)) moved = 0;
     lastFeet.current = feet;
     if (moved / Math.max(delta, 1e-3) > 0.3) {
       bodyYaw.current = towards(bodyYaw.current, Math.atan2(-dx, -dz), delta);
@@ -617,9 +678,9 @@ export function PlayerRig() {
     character.group.position.set(feet[0], feet[1], feet[2]);
     character.group.rotation.y = bodyYaw.current;
     // First person: hidden-body policy.
-    character.group.visible = current !== 'first';
+    character.group.visible = current !== 'first' && (!ride || ride.walks);
 
-    if (current !== 'free' && !game?.ownsCamera) {
+    if (current !== 'free' && !game?.ownsCamera && !ride) {
       const { yaw, pitch } = look.current;
       camera.rotation.set(0, 0, 0);
       if (current === 'first') {
@@ -665,7 +726,7 @@ export function PlayerRig() {
     if (focusTimer.current >= 0.1 && current !== 'free') {
       focusTimer.current = 0;
       tasks.setFocus(
-        tasks.seated || app.overlay
+        tasks.seated || app.overlay || ride
           ? undefined
           : findFocus(s, feet, look.current.yaw),
       );
@@ -678,9 +739,9 @@ export function PlayerRig() {
         last,
         until: last?.finished ? performance.now() + 1500 : 0,
       };
-    if (!game && performance.now() < played.current.until)
+    if (!game && !ride && performance.now() < played.current.until)
       input.consume('interact');
-    if (!game && current !== 'free' && input.consume('interact')) {
+    if (!game && !ride && current !== 'free' && input.consume('interact')) {
       const t = useTaskStore.getState();
       if (t.seated) {
         standClear(s, t.seated.yaw);

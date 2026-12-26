@@ -26,6 +26,8 @@ export const roomUniforms = {
   uFeet: {
     value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -1000, 0, 0)),
   },
+  /** Above 0 the torch of atmosphere.ts lights walls, floors and ceilings too. */
+  uTorchIn: { value: 0 },
 };
 const FEET = roomUniforms.uFeet.value.length;
 
@@ -105,7 +107,16 @@ uniform vec4 uWin[${windows.length}]; uniform vec2 uWinB[${windows.length}];`;
 const LIGHT_GLSL = `
 uniform vec3 uPanel, uDayL, uSunL; uniform float uEmit, uOutside;
 varying vec2 vLight;
-vec3 lit() { return uPanel * vLight.x + uDayL * vLight.y; }
+uniform vec4 uTorch, uTorchDir; uniform float uTorchIn;
+vec3 torchIn() {
+  vec3 t = uTorch.xyz - vWorld; float d2 = dot(t, t);
+  t *= inversesqrt(d2 + 1e-4);
+  float aim = dot(-t, uTorchDir.xyz);
+  float cone = smoothstep(uTorchDir.w, uTorchDir.w + 0.09, aim) * 0.75 + smoothstep(0.955, 0.992, aim) * 0.6 + smoothstep(0.2, 0.9, aim) * 0.05;
+  float face = abs(dot(normalize(cross(dFdx(vWorld), dFdy(vWorld))), t));
+  return vec3(0.92, 0.97, 1.0) * uTorch.w * uTorchIn * cone * (face * 0.9 + 0.1) / (1.0 + d2 * 0.028);
+}
+vec3 lit() { return uPanel * vLight.x + uDayL * vLight.y + (uTorchIn > 0.0 ? torchIn() : vec3(0.0)); }
 float corner(float d, float r) { return 1.0 - 0.3 * exp(-max(d, 0.0) / r) - 0.16 * exp(-max(d, 0.0) / (r * 0.18)); }
 float falling(float lo, float hi, float x) { return 1.0 - smoothstep(lo, hi, x); }
 // Mirror strength at a flat angle. pow() of a negative number is undefined, and rounding can put c just above 1.
@@ -190,6 +201,8 @@ const make = (
       uZenith: air.uZenith,
       uSunColor: air.uSunColor,
       uDay: air.uDay,
+      uTorch: air.uTorch,
+      uTorchDir: air.uTorchDir,
       ...uniforms,
     },
     ...extra,

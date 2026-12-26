@@ -325,6 +325,8 @@ export function plainLook(
   return new THREE.MeshStandardMaterial({ name, color, roughness, metalness });
 }
 
+const SOFT = /^(grass|grass_dry|soil|bare)$/;
+
 /** `stains`: strength of the large light and dark patches, when it differs from the row in SETS. */
 export function worldMaterial(
   name: string,
@@ -341,6 +343,7 @@ export function worldMaterial(
       roughness: 0.9,
       envMapIntensity: 0.6,
     });
+    m.defines = { ...m.defines, SOFT_GROUND: '' };
     patch(m, 'turf', (s) =>
       inject(
         s,
@@ -368,6 +371,8 @@ export function worldMaterial(
     });
     m.aoMap = m.roughnessMap;
     const extra = EXTRA[name];
+    // Loose ground drinks the water: no puddles there (wet.ts).
+    if (SOFT.test(name)) m.defines = { ...m.defines, SOFT_GROUND: '' };
     if (name === 'terrace')
       Object.assign(m, {
         roughnessMap: null,

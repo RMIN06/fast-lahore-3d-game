@@ -355,22 +355,3 @@ export function throwSeats(room: Classroom, bin: Bin, count = 5): Seat[] {
   }
   return out.sort((a, b) => far(a) - far(b));
 }
-
-/** Draught of a stop: none at first, then more and from both sides. */
-export function draught(stop: number, random: () => number) {
-  if (stop === 0) return { x: 0, z: 0 };
-  const most = 0.35 + stop * 0.33;
-  const side = random() < 0.5 ? -1 : 1;
-  return {
-    x: side * most * (0.55 + 0.45 * random()),
-    z: (random() - 0.5) * 0.4,
-  };
-}
-
-/** Points of a hit. */
-export function reward(stop: number, touches: number, streak: number) {
-  const base = 10 + stop * 5;
-  // Straight in is hard; over the wall or a desk is luck, but beautiful.
-  const style = touches === 0 ? 5 : touches >= 2 ? 10 : 0;
-  return (base + style) * Math.min(4, 1 + Math.floor(streak / 2));
-}

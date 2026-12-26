@@ -53,7 +53,7 @@ function play(
   wait: number,
 ) {
   const robot = new Robot({ seed, reaction: 0.05, ...options });
-  const game = new Penalties(robot.context(venue, { seed }));
+  const game = new Penalties(robot.context(venue, { seed }), 'normal');
   const marks: { b: number; h: number }[] = [];
   const log: string[] = [];
   const { result } = robot.play(
@@ -126,7 +126,7 @@ describe('penalty shootout', () => {
 
   test('the ball crosses the line at the ring', () => {
     const robot = new Robot({ fps: 30 });
-    const game = new Penalties(robot.context(venue));
+    const game = new Penalties(robot.context(venue), 'normal');
     let near = Infinity;
     robot.play(
       game,
@@ -168,5 +168,27 @@ describe('penalty shootout', () => {
     expect(soft.saves).toBeLessThan(0.35);
     expect(wild.goals).toBeLessThan(0.2);
     expect(wild.saves).toBeLessThan(good.saves);
+  });
+});
+
+describe('before the first kick', () => {
+  test('from the phone it asks for the level; Begin starts the kicks', () => {
+    const robot = new Robot({ seed: 1 });
+    const game = new Penalties(robot.context(venue, { seed: 1 }));
+    robot.frame(game);
+    const rows = game.hud().setup?.rows ?? [];
+    expect(rows.map((r) => r.id)).toContain('level');
+    game.act?.('level:hard');
+    game.act?.('go');
+    robot.frame(game);
+    expect(game.hud().setup).toBeUndefined();
+    game.dispose();
+  });
+  test('after a match the level is known: nothing is asked', () => {
+    const robot = new Robot({ seed: 1 });
+    const game = new Penalties(robot.context(venue, { seed: 1 }), 'easy');
+    robot.frame(game);
+    expect(game.hud().setup).toBeUndefined();
+    game.dispose();
   });
 });

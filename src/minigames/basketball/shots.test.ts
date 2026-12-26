@@ -3,7 +3,7 @@ import { campus, layouts } from '../classroom/testing';
 import { Robot } from '../sports/robot';
 import type { RobotOptions } from '../sports/robot';
 import { venueOf } from '../venue';
-import { Shooting } from './game';
+import { Shooting } from './shooting';
 
 const venue = venueOf(campus, layouts, { area: 'area:basketball' })!;
 
@@ -11,6 +11,7 @@ const venue = venueOf(campus, layouts, { area: 'area:basketball' })!;
 function play(options: RobotOptions, hold: number, turnAfter = 0) {
   const robot = new Robot({ seed: 3, reaction: 0.1, ...options });
   const game = new Shooting(robot.context(venue, { seed: 2 }), 'freethrows');
+  game.act('go');
   const speeds: number[][] = [];
   const told: string[] = [];
   let end = Infinity;
@@ -69,4 +70,28 @@ describe('basketball', () => {
     expect(good, `${good} and ${bad} of 30`).toBeGreaterThan(20);
     expect(bad, `${good} and ${bad} of 30`).toBeLessThan(good * 0.6);
   }, 60_000);
+  test.each([60, 144])(
+    'nobody freezes in the shootout at %i pictures: the button may be down early',
+    (fps) => {
+      const robot = new Robot({ seed: 3, reaction: 0, timing: 0, aim: 0, fps });
+      const game = new Shooting(robot.context(venue, { seed: 2 }), 'shootout');
+      game.act('go');
+      const { result } = robot.play(
+        game,
+        (r, g) => {
+          const { ready, attempts, goal, rim } = g.seen;
+          if (!ready) return;
+          r.once('shot', attempts, () => {
+            r.look(Math.atan2(goal.x - rim[0], goal.z - rim[2]));
+            r.charge(r.now, 0.72);
+          });
+        },
+        120,
+      );
+      game.dispose();
+      expect(result).toBeDefined();
+      expect(result!.score.attempts).toBeGreaterThan(12);
+    },
+    60_000,
+  );
 });

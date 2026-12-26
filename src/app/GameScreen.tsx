@@ -37,6 +37,9 @@ import { GuideCard, PlayPrompt, TravelFade } from '../ui/GuideCard';
 import { PhoneExtras } from '../ui/phone/PhoneExtras';
 import { WorldOffers } from '../ui/world/WorldOffers';
 import { TimePanel } from '../ui/TimePanel';
+import { CameraFx, CameraRest } from '../fx/CameraFx';
+import { ScreenFx } from '../fx/ScreenFx';
+import { GameEscMenu, GoalLine, StartCard } from '../ui/StartCard';
 import { Overlays } from '../ui/Overlays';
 import { usePlayerStore } from '../state/player-store';
 import { useAppStore } from '../state/app-store';
@@ -55,6 +58,9 @@ const GroupPhotoHud = lazy(() => import('../group-photo/GroupPhotoHud'));
 // Only once the player opens it: playing alone asks for nothing of it.
 const MultiplayerScene = lazy(() => import('../multiplayer/MultiplayerScene'));
 const MultiplayerHud = lazy(() => import('../multiplayer/MultiplayerHud'));
+const Driving = lazy(() => import('../driving/Driving'));
+const DrivingHud = lazy(() => import('../driving/DrivingHud'));
+const ConductHud = lazy(() => import('../ui/ConductHud'));
 
 const DevOverlay = import.meta.env.DEV
   ? lazy(() => import('../dev/DevOverlay'))
@@ -129,6 +135,7 @@ export function GameScreen() {
           aria-label="FAST Lahore campus in 3D"
           shadows
         >
+          <CameraRest />
           <Curtain />
           <Environment />
           <Weather />
@@ -153,6 +160,7 @@ export function GameScreen() {
                 <Suspense fallback={null}>
                   <Mystery />
                   <GroupPhoto />
+                  <Driving />
                 </Suspense>
               )}
               {worldReady && friends && (
@@ -160,6 +168,7 @@ export function GameScreen() {
                   <MultiplayerScene />
                 </Suspense>
               )}
+              <CameraFx />
             </>
           )}
           {MetricsSampler && (
@@ -192,8 +201,12 @@ function Screens() {
       {mode === 'first' && !overlay && (
         <div className="crosshair" aria-hidden />
       )}
+      <ScreenFx />
       <EntryFade />
       <MiniGameHud />
+      <GoalLine />
+      <StartCard />
+      <GameEscMenu />
       <Hud />
       <InviteCard />
       <PlayPrompt />
@@ -207,6 +220,8 @@ function Screens() {
         <Suspense fallback={null}>
           <MysteryHud />
           <GroupPhotoHud />
+          <DrivingHud />
+          <ConductHud />
         </Suspense>
       )}
       {worldReady && <FriendsButton />}

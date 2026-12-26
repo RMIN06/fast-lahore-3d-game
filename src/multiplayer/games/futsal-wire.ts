@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { RestartKind } from '../../minigames/futsal/rules';
+import type { RestartKind } from '../match/futsal/rules';
 import type { Match } from '../protocol';
 
 // What friends on one futsal pitch tell each other, in whole numbers:

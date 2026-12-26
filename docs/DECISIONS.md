@@ -569,6 +569,7 @@
 - **The clock on the back wall** shows the time of the game while a class game runs (`clock.ts`). The clock of the furniture itself still stands.
 - **Library:** the letters of the shelves and the call numbers belong to the game and are not the real ones of the campus library. The large signs on the shelves are there only during the hunt. In the story of the exam week the hunt has no such room yet.
 - **Difficulty is unchanged** in "Don't get caught", "Paper throw" and "Presentation day": in the paper throw nobody was added who could stop a paper, and the three parts of the audience are measured from the same chairs as before.
+
 ## M18 people and things round the small games — 2026-12-25
 
 - **Every sport has people who watch** (`src/minigames/sports/watchers.ts`). Their eyes follow the ball, most of them are for the player, and they clap, cheer or hold their heads after a point. They are there only while a game runs; the people of the campus are not drawn in the same places meanwhile.
@@ -583,3 +584,104 @@
 - **The chess clock shows the time really used** by each side and ends no game. Powder on the carrom board is wiped away where discs slide; it changes nothing in the physics.
 - **Chai rush:** what was served stands on a ledge until the guest goes. Hands and heads show how much patience is left; the patience itself is the same as before.
 - **Parking and repair:** the solid motorbike model is taken apart in the shader (`parkingpuzzle/bike.ts`): wheels, bars and stand move, still one draw call. The friend and the people who watch are invented.
+
+## M18 cricket by the owner's wishes — 2026-12-25
+
+- **Perfect is a promise.** Right side and green: a left click is always four along the ground, a right click always six (`Stroke.sure`). Fielders cannot stop these. The wrong side is decided by one number per ball (`setup.aid.luck`): miss, catch, thick edge for one, lucky four. The replay has the same number.
+- **The bar runs from the release** and is in the green when the ball is at the bat. The level changes the width of the green and the speed of the ball; the hard level has no green side on the ground.
+- **Menus free the mouse.** Every game that starts with a question shows it in the middle and can be clicked. Esc pauses cricket; the other games still end with Esc.
+- **The crowd is voices and hands only**, made by the code (`audio-synth-crowd.ts`): hum, roar, "ooh" and the appeal. The only instrument is the plain duff.
+- **Entrance** (`cricket/entrance.ts`): flight behind the questions, both teams walk in, coin toss in a whole match. A click skips the walk; Restart goes straight to the first ball. No handshake, because the captains can be a man and a woman.
+
+## M19 cricket, second round — 2026-12-25
+
+- **The landing spot and a short hint show from the first step of the run-up.** The ball is drawn before he runs in, so nothing is guessed. On the hard level both wait until the last half second, and there is no hint.
+- **The bat starts with the click.** It waits high at the back and needs 0.13 s to the ball.
+- **The screen is the board of a ground:** score on number plates at the lower left, keys as pictures over the bar, field at the lower right. The panel at the side is only for screen readers in this game (`own` in `MiniGameHud`).
+- **Commentary** (`cricket/commentary.ts`, lines in `commentary-lines.ts`): Edward (English) and Zubair (Urdu) are invented; no voice or saying of a real commentator is copied. With both on, one calls the ball and the other answers, and they swap after every ball. The words stand on the screen; recordings are optional (`src/world/commentary-voice.ts`), and without them everything works in silence. The choice stays in the browser.
+- **Weak balls** (`weak` in `people.ts`): the timing of a batter is a quarter worse against the ball he likes least, in the right place. After two in a row he waits for it, and the tip changes.
+- **The trail shows the kind of ball**, but the googly has the colour of leg spin and the slower ball that of a fast one.
+- **Handshake after all:** two men shake hands; when the captains are a man and a woman, both put a hand on the heart.
+- **Before the first ball of an innings** the batters walk in and the fielders run out (3.4 s, a click skips it).
+- **The voices are made by a computer** (`scripts/commentary-lines.mjs`, `scripts/build-commentary.py`), offline and only once; the game carries two finished files (about 2.8 MB each) and fetches only the chosen language when a match begins. A real recording can replace any single line. The crowd is a little quieter while somebody speaks.
+- **One screen before the match** (`src/ui/GroundMenu.tsx`): bowlers, overs, target and commentary together, your player beside it, the last choice is kept. `hud.setup` describes it and `act('row:choice')` / `act('go')` answers. Pause and toss have the same look: the blue of your side, the slant of a bowler's arm, the seam of the ball.
+- **The match on the screen is one strip** along the lower edge, as on television (score, both batters, bowler, this over, what is needed). The bar is the pitch with a ball running along it. The keys are shown in the first over only.
+- **Second set of voices:** the owner found the first ones flat and wrong. English is now `bm_fable`; Urdu is `hm_omega`, read from Devanagari and made 14 % deeper. Both sound close to a microphone. No voice of a real commentator is copied.
+- **The words flow:** the line of the shot ends open and the result follows at once; the second man waits 0.6 s; quiet balls get few words or none. "7 needed from 5 balls" is one whole sentence for up to 12 runs and 6 balls, not put together from pieces.
+- **The crowd is at 30 %** of what it was (`CROWD` in `game.ts`), and half of that while somebody speaks.
+- **Third set of voices, with feeling:** the owner chose the deep Urdu voice and a livelier English one, and wanted joy that fits the moment. English is spoken by Indic-Mio (asked to be happy); its voice pattern is our own computer voice `am_fenrir`, never a person. `scripts/feeling.py` then lifts both voices by what happened (`FEEL` in `build-commentary.py`): the voice rises, moves more, and the great word is drawn out. A huge six gets all of it, a single nothing.
+- **Fourth set of voices, spoken beat by beat:** the owner found the third set flat and lifeless. Every line now has beats (`scripts/commentary/en.json`, `ur.json`): low, calm, fast, rising, held, shouted, falling. Both men are spoken by Kokoro with length, pitch and strength set for every beat, so a line goes from a whisper to a shout. Indic-Mio is no longer used, and `scripts/feeling.py` is gone.
+- **The commentators follow the ball** (`cricket/live.ts`): while it is in the air or a fielder runs, a short line is called ("Up it goes...", "Will he catch it?"), only if it ends before the result, once for each moment of a ball.
+- **Six kinds of six, five kinds of four:** huge, just over, straight, leg side, off side, two in a row (`sixSlots`, `fourSlots`). The kind is measured, not drawn by lot: the nearer the click to the very middle of the green, the further the ball really flies (about 8, 14 or 20 m over the rope). A line comes back only after at least half of the lines for that moment were heard.
+
+## M20 futsal like cricket — 2026-12-26
+
+- **One screen before the match** (`FutsalMatch.settings`): players, time, level, and the opponents with one note each (`futsal/cast.ts`). The note is true: Hamza runs faster, Usman shoots harder, Talha passes better, Saad tackles sooner. `3v3`, `5v5` and `quick` open the same screen with another choice made; penalties have a small one of their own. Esc pauses.
+- **The bar decides the shot** (`futsal/plays.ts`): green is exact, a little more scatters, red goes over the bar. A shot just beside the post still finds the goal on easy and normal. The height of the ball chooses header, volley or foot; nobody has to know a key for it.
+- **Two new ways to win the ball or keep it:** Space is a feint that can send the man in front the wrong way (less often on hard, and less often when repeated); Shift + F is a slide. A slide that meets the man before the ball is a free kick for him.
+- **The camera turns by itself** towards ball and goal when the mouse has rested for a second, never while you aim. It stands higher and nearer, and comes closer in front of the goal. The roof of a team bench steps aside when the camera is behind it (`shelters.ts`).
+- **A goal is shown twice:** the scorer's run, then the last two seconds slowly from beside the net (`replay.ts` keeps joints, not a film). A click skips either. No prostration among the celebrations: prayer is not a game. Men hug men; for a woman everybody claps.
+- **One list of events** (`futsal/events.ts`): kick-off, pass, shot, save, goal and so on pass once through `tell`, with an optional `onEvent`. The words on the screen come from it; a commentary can listen to the same list.
+- **Nobody plays in a long kurta:** the bodies are chosen in `cast.ts`. The referee wears black, runs along the side line and only shows what `rules.ts` and `lines.ts` have decided.
+- **Edward and Zubair call the futsal too** (`futsal/commentary.ts`, lines in `scripts/commentary/futsal-*.json`): the same two invented men, 209 lines in each language. They listen to the one list of events. A shot, save or goal cuts in; small things are said only when nobody speaks.
+- **Two reviews before joining** found faults that no test had seen: the click that skips the entrance also kicked the ball away; a goal run over the line went to the last one who had kicked; a click held early froze the player in the basketball shootout on screens with more than 60 pictures a second. All three are repaired, the last one with a test.
+
+## M20 basketball, badminton and table tennis like cricket — 2026-12-26
+
+- **The same frame for every ground game** (`sports/tv.ts`, `duel.ts`, `pause.ts`, `GroundMenu.tsx`): one screen before the game, a short entrance with a handshake (hand on the heart between a man and a woman), a strip along the lower edge, keys as pictures, Esc pauses. A click skips entrance and repeat.
+- **Basketball has 1 v 1** (`basketball/duel.ts`): dribble, burst, crossover, fake, block, steal, layup and rebound against one of four opponents. A ball won inside the arc must go out first, except on the easy level. In the shootout the last ball counts when it left the hand in time.
+- **Badminton and table tennis have three strokes for each ball** (`rally-game.ts`): the clever one is marked green, the bar shows early and late. The opponent gets used to a stroke that is repeated.
+- **Everybody plays in track pants** (`sports/trackpants.ts`), laid over the trousers of the model. Shirt and bib have the same colour, so that nothing looks torn where the cloth shows through.
+
+## M20 two kinds of commentary — 2026-12-26
+
+- **The owner wants both sets of voices to choose from:** "Funky" is the set spoken beat by beat, "Standard" the calmer one. The menu shows the choice only when recordings of both are there (`stylesOf`). Funky ships first.
+- **More dialogues:** at least seven for every moment of the match. A line comes back only from the third that was heard longest ago, also in the next match.
+- **One file for each game, kind and language** (`audio/commentary-<game>-<kind>-<language>.bin`): every line is its own small Opus file inside it and is unpacked only when it is spoken. Together they are half as large as before, and the long unpacking at the start is gone.
+
+## M21 small games, second life: the shared parts — 2026-12-26
+
+- **Confidence and DC notices** (`src/state/conduct-store.ts`): the owner wants consequences. Every notice takes a third of the confidence, the third one is WASTED and takes the progress (missions, points, bombs). Notices count for one visit. This replaces the old rule "no progression"; name, settings, photos and bookmarks stay untouched.
+- **A start card and an Esc menu for every remade game** (`MiniGameDef.card`, `src/ui/StartCard.tsx`): the host shows them and holds the game; a game without a card behaves as before. `hud().goal` is the one line at the top.
+- **Film tricks in one place** (`src/fx/screen.ts`): black, red, grey, dark edges, shaking, slow motion, heartbeat. The host clears them after every game. Horror scenes and shaking can be switched off in the settings; no light flashes more than three times a second.
+- **Sounds of a topic live in a file of their own** (`src/fx/sounds/<topic>.ts`) and are found by the library without a list.
+
+## M21 small games, second life: each game — 2026-12-26
+
+- **Everything is played with hands and bodies**, not with buttons on a panel. The old question-and-answer versions of rumours, farewell, the night puzzles and the torn photo are gone; their places and people stay.
+- **Mystery:** a torn photo in pieces hidden on the campus replaces the riddles. H costs 10 points. Things of rain, night and fog can always be found now. Old saves with all 20 things get no second bomb.
+- **Class quiz and CS lab:** the quiz is a paper on the desk, pass at 5 of 10; a look at the neighbour only rules out one box. Lab programs run in a small Python of our own, pass at 3 of 5.
+- **Don't get caught and Paper throw:** darkness is made by turning lights down while drawing (`gloom.ts`), without new lights or shaders. In the dark only face and scarf of the teacher are lit, never the shape of the body. A notice comes only the third time. With horror scenes switched off both games stay bright.
+- **Presentation and Attendance:** voices are computed murmurs. Campus people are hidden during the race. The crowd that celebrates is only of the player's gender.
+- **Driving** (`src/driving/`): any parked car or motorbike with E. Vehicles never enter buildings or prayer areas, never leave the campus, and brake by themselves before people. The ramp to the basement is a fade.
+- **Campus rumours is now Catch the whisper, Farewell day is played by hand;** both use `src/stories/live`. No prayer caps where eggs fly or people are laughed at.
+- **Campus radio:** the cabin is an invented prop. A prank call is spoken only when all its lines are recorded, otherwise it is written. Speech only, a plain duff, no melody.
+- **Exam week and project demo:** marks come from what the player has read; in the demo the power must be off before a repair. No DC notices in either.
+- **Bomb F Block:** the owner asked for it, for the game only. The block is empty, everybody stands behind a safe line before the count can start, the reason (a cheap demolition offer) is invented. The fall is worked out in a worker and played back; the real block is only hidden, generated files stay untouched.
+- **The bike won't start, Campus after dark:** hand work. The switch boxes are placeholders. The shadow of the torch is drawn every second frame, outside the lights of the scene.
+- **Rain:** one mirror on the ground at medium and higher quality, drawn every second frame; none at low.
+- **Size limits:** first download 40 MB, everything together 50 MB (`npm run check:bundle`).
+- **Browser tests on GitHub's Mac computers** (branch `feature/browser-tests`): Linux and Windows machines there have no graphics chip and are far too slow. Exact moments are still checked on a real laptop.
+
+## M21 small games, second life: after the newcomer tests and the code checks — 2026-12-26
+
+- **Leaving gives the place back:** who leaves Bomb F Block, Rain dash, After dark, Catch the whisper or Farewell day without a result stands where they stood before. The older campus games stay as they were.
+- **Nothing sounds while a menu is open:** effects, engines and voices are silent in every menu and during WASTED; rain and birds go on. One switch in the audio engine for all games.
+- **Keys and clicks count only when no card and no menu is open** (`src/minigames/free/pointing.ts`). Start and "Go on" take the mouse again if the browser has given it once in this visit.
+- **Bomb F Block:** the four bombs are used, and the reward is given, together at the big blast. The ruins are one smooth net, at most 0.5 m up for every metre, because a player climbs 40 degrees.
+- **Exam week:** the reward comes with the third mark. The pictures of the night are prepared behind the start card, not in one go.
+- **Hidden things:** no invitations for 20 seconds after a find. The reward for all 20 is given again on the next visit if WASTED took it.
+- **Rain dash:** three stars need at most one fall, two stars at most four; paper soaks faster while the umbrella is inside out.
+- **Presentation day:** the class rises from front to back without the deep bow. **Attendance rush:** no dark blink at block doors.
+- **Catch the whisper:** giant things count only where one really sees them, not in the box round them.
+- **What can be used** (`findFocus`): the distance is asked first, then whether somebody sits there. It took up to a fifth of the time before.
+- **Speed measured alone** on the laptop with Intel Iris Xe, medium quality: 60 pictures per second in nearly every new game, 48 in a storm on foot, 55 in Attendance rush, 58 in Rain dash.
+
+## M22 buildings after the photos — 2026-12-26
+
+- **F Block, brick portal:** sizes measured in the photos. The glass arch fills about four fifths of the front, one metre of brick at each side, and the inner block steps back in four layers (`data/details/blocks.json`, `pier` and `block`). The front is 0.6 m higher than before.
+- **Colours are matched to the photos by numbers** (red to green to blue), not by eye: F Block darker and redder, the other blocks a warm brown, cream walls a little warmer. Glass of F Block is darker.
+- **Size of the bricks stays:** three rows are as high as the blue band, in the photos and in the game.
+- **Sun on the blue tiles** may shine but never turns them white.
+- **Room windows of F Block** stand 18 cm deep instead of 34: their black frames came through the glass outside.
+- **Blocks A to E** keep their shape: piers, bands, windows and portals were compared with the photos and fit.

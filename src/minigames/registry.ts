@@ -1,5 +1,6 @@
 import { badminton } from './badminton/game';
 import { basketball } from './basketball/game';
+import { card as bikeCard } from './bikerepair/card';
 import { bookhunt } from './bookhunt/game';
 import { chess } from './chess/game';
 import {
@@ -103,7 +104,8 @@ export const MINIGAMES: Record<MiniGameId, MiniGameDef> = {
     id: 'bikerepair',
     title: 'The bike won’t start',
     about:
-      'A friend’s motorbike is dead. Kick it, listen, look at the parts and find out why. First press looks, second press touches.',
+      'A friend’s motorbike is dead. Kick it, listen, look at the parts and find out why. Click looks, holding works.',
+    card: bikeCard,
     modes: [
       { id: 'friends', label: 'Seven friends' },
       { id: 'mystery', label: 'Mystery faults' },
@@ -127,5 +129,23 @@ export const MINIGAMES: Record<MiniGameId, MiniGameDef> = {
       { id: 'strong', label: 'Strong opponent' },
     ],
     load: () => import('./armwrestling/game').then((m) => m.armwrestling),
+  }),
+  bombfblock: lazyGame({
+    id: 'bombfblock',
+    title: 'Bomb F Block',
+    about:
+      'The university wants the old block gone and took the cheapest offer: the students. Four toy boxes, one guard, one red button.',
+    card: {
+      goal: 'Put a box at each corner of the empty F Block, get everybody behind the safe line and press the red button.',
+      keys: [
+        ['WASD', 'walk'],
+        ['Shift', 'run'],
+        ['E', 'pick up a box, press the button'],
+        ['Hold E', 'put a box down'],
+      ],
+      picture: '/games/cards/bombfblock.webp',
+    },
+    modes: [{ id: 'boom', label: 'The big boom' }],
+    load: () => import('./bombfblock/game').then((m) => m.bombfblock),
   }),
 };

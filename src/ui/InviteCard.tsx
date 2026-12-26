@@ -1,12 +1,15 @@
 import { useEffect } from 'react';
+import { useDriveStore } from '../driving/store';
 import { useAppStore } from '../state/app-store';
 import { INVITE_MS, resetInvites, useInviteStore } from '../state/invite-store';
 import { useMiniGameStore } from '../state/minigame-store';
 
-/** The offer of the moment. Hidden, and not accepted, in menus and games. */
+/** The offer of the moment. Hidden, and not accepted, in menus, games and at the wheel. */
 export function InviteCard() {
   const invite = useInviteStore((s) => s.invite);
-  const busy = useAppStore((s) => s.overlay !== null);
+  const menu = useAppStore((s) => s.overlay !== null);
+  const driving = useDriveStore((s) => s.on);
+  const busy = menu || driving;
   const playing = useMiniGameStore((s) => Boolean(s.active));
   useEffect(() => {
     if (!invite) return;

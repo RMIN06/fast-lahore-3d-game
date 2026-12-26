@@ -7,7 +7,7 @@ Tick each item before a public release. Items marked **owner** need the project 
 - [ ] `npm ci` on a clean checkout
 - [ ] `npm run typecheck`, `npm run lint`, `npm test`, `npm run validate:campus`
 - [ ] `npm run build:outdoor`, then `npm run build:navmesh`, both after the last change to a model or the campus plan: the bake must match the committed file (the unit test fails otherwise)
-- [ ] `npm run build`, then `npm run check:bundle`: the initial download stays under 40 MB
+- [ ] `npm run build`, then `npm run check:bundle`: the first download stays under 40 MB, with what a game loads later under 50 MB
 - [ ] `npm run test:e2e`: the full Playwright suite, including the 30-minute soak (`tests/soak.spec.ts`, run with `npm run test:soak`)
 - [ ] No console errors in the browser during a manual play-through of every milestone feature, once on real Lahore time and once on the fast day
 

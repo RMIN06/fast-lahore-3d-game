@@ -1,0 +1,1484 @@
+{
+  "welcome": [
+    {
+      "text": "Small pitch, big hearts... welcome to futsal at FAST!",
+      "beats": [
+        { "s": "Small pitch, big hearts...", "t": "calm" },
+        { "s": "welcome to futsal at FAST!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Boots on, lights on! It's futsal night in Lahore!",
+      "beats": [
+        { "s": "Boots on, lights on!", "t": "fast" },
+        { "s": "It's futsal night in Lahore!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "They're ready. I'm ready. Are you ready? Let's play futsal!",
+      "beats": [
+        { "s": "They're ready. I'm ready.", "t": "low" },
+        { "s": "Are you ready?", "t": "rise" },
+        { "s": "Let's play futsal!", "t": "burst" }
+      ]
+    }
+  ],
+  "welcome+": [
+    {
+      "text": "I've brought a spare voice! I'll need it.",
+      "beats": [
+        { "s": "I've brought a spare voice!", "t": "fast" },
+        { "s": "I'll need it.", "t": "low" }
+      ]
+    },
+    {
+      "text": "No long grass, no long passes. Just quick feet. My favourite.",
+      "beats": [
+        { "s": "No long grass, no long passes.", "t": "rise" },
+        { "s": "Just quick feet. My favourite.", "t": "fall" }
+      ]
+    }
+  ],
+  "kickoff": [
+    {
+      "text": "There's the whistle... and the ball's rolling!",
+      "beats": [
+        { "s": "There's the whistle...", "t": "rise" },
+        { "s": "and the ball's rolling!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "One little tap... and away we go.",
+      "beats": [
+        { "s": "One little tap...", "t": "low" },
+        { "s": "and away we go.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Blue, red, one ball! Go!",
+      "beats": [
+        { "s": "Blue, red, one ball!", "t": "fast" },
+        { "s": "Go!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Middle of the pitch. Everybody set? Play!",
+      "beats": [
+        { "s": "Middle of the pitch.", "t": "calm" },
+        { "s": "Everybody set?", "t": "rise" },
+        { "s": "Play!", "t": "burst" }
+      ]
+    }
+  ],
+  "second-half": [
+    {
+      "text": "Round two. Who's got legs left?",
+      "beats": [
+        { "s": "Round two.", "t": "calm" },
+        { "s": "Who's got legs left?", "t": "fast" }
+      ]
+    },
+    {
+      "text": "New half, same noise... off we go!",
+      "beats": [
+        { "s": "New half, same noise...", "t": "rise" },
+        { "s": "off we go!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Breathe in. The second half begins.",
+      "beats": [
+        { "s": "Breathe in.", "t": "low" },
+        { "s": "The second half begins.", "t": "fall" }
+      ]
+    }
+  ],
+  "golden": [
+    {
+      "text": "Next goal wins. One touch, one slip... and it's finished.",
+      "beats": [
+        { "s": "Next goal wins.", "t": "low" },
+        { "s": "One touch, one slip...", "t": "rise" },
+        { "s": "and it's finished.", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Golden goal! Score, and you go home heroes!",
+      "beats": [
+        { "s": "Golden goal!", "t": "burst" },
+        { "s": "Score, and you go home heroes!", "t": "fast" }
+      ]
+    }
+  ],
+  "build": [
+    {
+      "text": "Round the back... patient... no hurry at all.",
+      "beats": [
+        { "s": "Round the back...", "t": "low" },
+        { "s": "patient...", "t": "calm" },
+        { "s": "no hurry at all.", "t": "low" }
+      ]
+    },
+    {
+      "text": "Short one. Another short one. Nice and tidy.",
+      "beats": [
+        { "s": "Short one.", "t": "calm" },
+        { "s": "Another short one.", "t": "rise" },
+        { "s": "Nice and tidy.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Keep it, keep it... wait for the gap...",
+      "beats": [
+        { "s": "Keep it, keep it...", "t": "low" },
+        { "s": "wait for the gap...", "t": "rise" }
+      ]
+    },
+    {
+      "text": "Pass, move, pass. Like homework, but fun.",
+      "beats": [
+        { "s": "Pass, move, pass.", "t": "calm" },
+        { "s": "Like homework, but fun.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Side to side... like a man looking for his keys.",
+      "beats": [
+        { "s": "Side to side...", "t": "rise" },
+        { "s": "like a man looking for his keys.", "t": "low" }
+      ]
+    },
+    {
+      "text": "Everybody gets a touch. Very democratic.",
+      "beats": [
+        { "s": "Everybody gets a touch.", "t": "calm" },
+        { "s": "Very democratic.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Somebody's hiding a plan in there... where is it?",
+      "beats": [
+        { "s": "Somebody's hiding a plan in there...", "t": "low" },
+        { "s": "where is it?", "t": "rise" }
+      ]
+    }
+  ],
+  "attack": [
+    {
+      "text": "Here he goes...",
+      "beats": [{ "s": "Here he goes...", "t": "fast" }]
+    },
+    {
+      "text": "He's running at them...",
+      "beats": [{ "s": "He's running at them...", "t": "rise" }]
+    },
+    {
+      "text": "Space! He's got space...",
+      "beats": [
+        { "s": "Space!", "t": "fast" },
+        { "s": "He's got space...", "t": "rise" }
+      ]
+    },
+    {
+      "text": "On he comes... on he comes...",
+      "beats": [
+        { "s": "On he comes...", "t": "rise" },
+        { "s": "on he comes...", "t": "hold" }
+      ]
+    },
+    {
+      "text": "This looks good...",
+      "beats": [{ "s": "This looks good...", "t": "hold" }]
+    },
+    {
+      "text": "They're backing off...",
+      "beats": [{ "s": "They're backing off...", "t": "low" }]
+    },
+    {
+      "text": "Faster... faster...",
+      "beats": [
+        { "s": "Faster...", "t": "fast" },
+        { "s": "faster...", "t": "hold" }
+      ]
+    }
+  ],
+  "feint": [
+    {
+      "text": "Sent him the wrong way!",
+      "beats": [{ "s": "Sent him the wrong way!", "t": "burst" }]
+    },
+    {
+      "text": "Now you see it... now you don't!",
+      "beats": [
+        { "s": "Now you see it...", "t": "fast" },
+        { "s": "now you don't!", "t": "low" }
+      ]
+    },
+    {
+      "text": "Left him standing!",
+      "beats": [{ "s": "Left him standing!", "t": "burst" }]
+    },
+    {
+      "text": "Oh, that's naughty!",
+      "beats": [{ "s": "Oh, that's naughty!", "t": "hold" }]
+    },
+    {
+      "text": "Here... there... goodbye!",
+      "beats": [
+        { "s": "Here... there...", "t": "fast" },
+        { "s": "goodbye!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Past him! Too easy.",
+      "beats": [
+        { "s": "Past him!", "t": "burst" },
+        { "s": "Too easy.", "t": "low" }
+      ]
+    }
+  ],
+  "shoot": [
+    { "text": "Shoots...", "beats": [{ "s": "Shoots...", "t": "burst" }] },
+    {
+      "text": "He hits it...",
+      "beats": [{ "s": "He hits it...", "t": "fast" }]
+    },
+    { "text": "Lets fly...", "beats": [{ "s": "Lets fly...", "t": "hold" }] },
+    { "text": "Bang...", "beats": [{ "s": "Bang...", "t": "burst" }] },
+    {
+      "text": "Goes for goal...",
+      "beats": [{ "s": "Goes for goal...", "t": "fast" }]
+    },
+    { "text": "Strikes...", "beats": [{ "s": "Strikes...", "t": "burst" }] }
+  ],
+  "long-shot": [
+    {
+      "text": "From back there...",
+      "beats": [{ "s": "From back there...", "t": "hold" }]
+    },
+    {
+      "text": "All that way...",
+      "beats": [{ "s": "All that way...", "t": "rise" }]
+    },
+    {
+      "text": "Long range...",
+      "beats": [{ "s": "Long range...", "t": "burst" }]
+    },
+    {
+      "text": "He's miles out...",
+      "beats": [{ "s": "He's miles out...", "t": "fast" }]
+    }
+  ],
+  "goal-us": [
+    {
+      "text": "Goal! Goal for the blues! Shake that fence!",
+      "beats": [
+        { "s": "Goal!", "t": "hold" },
+        { "s": "Goal for the blues!", "t": "burst" },
+        { "s": "Shake that fence!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "Is it in? It's in! Blue have scored!",
+      "beats": [
+        { "s": "Is it in?", "t": "low" },
+        { "s": "It's in!", "t": "burst" },
+        { "s": "Blue have scored!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "The net's dancing... Goal! Dance with it, blues!",
+      "beats": [
+        { "s": "The net's dancing...", "t": "rise" },
+        { "s": "Goal!", "t": "burst" },
+        { "s": "Dance with it, blues!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "Past the keeper, into the net! Goal! Blues!",
+      "beats": [
+        { "s": "Past the keeper, into the net!", "t": "fast" },
+        { "s": "Goal! Blues!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Say it with me, blues... Goal!",
+      "beats": [
+        { "s": "Say it with me, blues...", "t": "low" },
+        { "s": "Goal!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "He's scored! Blue arms everywhere!",
+      "beats": [
+        { "s": "He's scored!", "t": "burst" },
+        { "s": "Blue arms everywhere!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "Yes! Yes! Get in there! That's a blue goal.",
+      "beats": [
+        { "s": "Yes! Yes!", "t": "burst" },
+        { "s": "Get in there!", "t": "hold" },
+        { "s": "That's a blue goal.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Oh, you beauty! Goal! Blue, and beautiful.",
+      "beats": [
+        { "s": "Oh, you beauty!", "t": "hold" },
+        { "s": "Goal!", "t": "burst" },
+        { "s": "Blue, and beautiful.", "t": "fall" }
+      ]
+    }
+  ],
+  "goal-them": [
+    {
+      "text": "Oh, no. Red have scored. That hurts.",
+      "beats": [
+        { "s": "Oh, no.", "t": "low" },
+        { "s": "Red have scored.", "t": "calm" },
+        { "s": "That hurts.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Goal for the reds. Fair play, that was good.",
+      "beats": [
+        { "s": "Goal for the reds.", "t": "burst" },
+        { "s": "Fair play, that was good.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "It's in! Not the end we wanted. Red goal.",
+      "beats": [
+        { "s": "It's in!", "t": "hold" },
+        { "s": "Not the end we wanted.", "t": "low" },
+        { "s": "Red goal.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Somebody stop that... nobody did! Red goal.",
+      "beats": [
+        { "s": "Somebody stop that...", "t": "rise" },
+        { "s": "nobody did!", "t": "burst" },
+        { "s": "Red goal.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Half the fence is jumping. The red half. Goal.",
+      "beats": [
+        { "s": "Half the fence is jumping.", "t": "calm" },
+        { "s": "The red half.", "t": "low" },
+        { "s": "Goal.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Well, that stings. Red score!",
+      "beats": [
+        { "s": "Well, that stings.", "t": "fall" },
+        { "s": "Red score!", "t": "burst" }
+      ]
+    }
+  ],
+  "goal-late": [
+    {
+      "text": "Goal! Now? Now! With seconds to go!",
+      "beats": [
+        { "s": "Goal!", "t": "burst" },
+        { "s": "Now? Now! With seconds to go!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "No time, no time... Goal! Unbelievable!",
+      "beats": [
+        { "s": "No time, no time...", "t": "fast" },
+        { "s": "Goal!", "t": "burst" },
+        { "s": "Unbelievable!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "The clock's nearly dead... and it's in! It's in!",
+      "beats": [
+        { "s": "The clock's nearly dead...", "t": "low" },
+        { "s": "and it's in!", "t": "burst" },
+        { "s": "It's in!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "At the very end! Goal! Check my pulse, somebody!",
+      "beats": [
+        { "s": "At the very end!", "t": "hold" },
+        { "s": "Goal!", "t": "burst" },
+        { "s": "Check my pulse, somebody!", "t": "fast" }
+      ]
+    }
+  ],
+  "goal-long": [
+    {
+      "text": "From there? Really, from there? Goal!",
+      "beats": [
+        { "s": "From there?", "t": "rise" },
+        { "s": "Really, from there?", "t": "fast" },
+        { "s": "Goal!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Goal! From another postcode!",
+      "beats": [
+        { "s": "Goal!", "t": "burst" },
+        { "s": "From another postcode!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Too far... surely too far... Goal!",
+      "beats": [
+        { "s": "Too far...", "t": "low" },
+        { "s": "surely too far...", "t": "rise" },
+        { "s": "Goal!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "All the way... and in! That ball needs a passport.",
+      "beats": [
+        { "s": "All the way...", "t": "hold" },
+        { "s": "and in!", "t": "burst" },
+        { "s": "That ball needs a passport.", "t": "fall" }
+      ]
+    }
+  ],
+  "goal-header-or-volley": [
+    {
+      "text": "Straight out of the air! Goal! Don't try that in the corridor.",
+      "beats": [
+        { "s": "Straight out of the air!", "t": "burst" },
+        { "s": "Goal!", "t": "hold" },
+        { "s": "Don't try that in the corridor.", "t": "low" }
+      ]
+    },
+    {
+      "text": "Meets it in the air... Goal! Perfect timing.",
+      "beats": [
+        { "s": "Meets it in the air...", "t": "rise" },
+        { "s": "Goal!", "t": "burst" },
+        { "s": "Perfect timing.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "First touch, last touch! Goal!",
+      "beats": [
+        { "s": "First touch, last touch!", "t": "burst" },
+        { "s": "Goal!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Didn't wait for it to land! Goal!",
+      "beats": [
+        { "s": "Didn't wait for it to land!", "t": "fast" },
+        { "s": "Goal!", "t": "burst" }
+      ]
+    }
+  ],
+  "goal-equal": [
+    {
+      "text": "Level! Rub it out, start again!",
+      "beats": [
+        { "s": "Level!", "t": "burst" },
+        { "s": "Rub it out, start again!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "We're all square! That's a whole new match.",
+      "beats": [
+        { "s": "We're all square!", "t": "hold" },
+        { "s": "That's a whole new match.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Equaliser! Who's breathing? I'm not breathing!",
+      "beats": [
+        { "s": "Equaliser!", "t": "burst" },
+        { "s": "Who's breathing? I'm not breathing!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "Behind? Not any more... Goal! It's level!",
+      "beats": [
+        { "s": "Behind?", "t": "rise" },
+        { "s": "Not any more...", "t": "low" },
+        { "s": "Goal! It's level!", "t": "burst" }
+      ]
+    }
+  ],
+  "goal-own": [
+    {
+      "text": "Oh, dear. That's his own net... Be kind to him.",
+      "beats": [
+        { "s": "Oh, dear.", "t": "low" },
+        { "s": "That's his own net...", "t": "hold" },
+        { "s": "Be kind to him.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Wrong way... wrong way... own goal!",
+      "beats": [
+        { "s": "Wrong way... wrong way...", "t": "rise" },
+        { "s": "own goal!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Own goal! Nobody say a word.",
+      "beats": [
+        { "s": "Own goal!", "t": "burst" },
+        { "s": "Nobody say a word.", "t": "low" }
+      ]
+    }
+  ],
+  "goal-us-again": [
+    {
+      "text": "Another! Blue again! They can't stop!",
+      "beats": [
+        { "s": "Another!", "t": "burst" },
+        { "s": "Blue again!", "t": "fast" },
+        { "s": "They can't stop!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Didn't we just do this? Blue goal, again!",
+      "beats": [
+        { "s": "Didn't we just do this?", "t": "low" },
+        { "s": "Blue goal, again!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Don't sit down! Goal! The blues again!",
+      "beats": [
+        { "s": "Don't sit down!", "t": "fast" },
+        { "s": "Goal!", "t": "burst" },
+        { "s": "The blues again!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Like buses, these goals... here's another! Blue, of course.",
+      "beats": [
+        { "s": "Like buses, these goals...", "t": "rise" },
+        { "s": "here's another!", "t": "burst" },
+        { "s": "Blue, of course.", "t": "fall" }
+      ]
+    }
+  ],
+  "goal+": [
+    {
+      "text": "I've dropped my notes. Worth it.",
+      "beats": [
+        { "s": "I've dropped my notes.", "t": "low" },
+        { "s": "Worth it.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Again, again! Show me that again!",
+      "beats": [
+        { "s": "Again, again!", "t": "fast" },
+        { "s": "Show me that again!", "t": "low" }
+      ]
+    },
+    {
+      "text": "The keeper's asking questions. Nobody has answers.",
+      "beats": [
+        { "s": "The keeper's asking questions.", "t": "calm" },
+        { "s": "Nobody has answers.", "t": "low" }
+      ]
+    },
+    {
+      "text": "That's why we come here!",
+      "beats": [{ "s": "That's why we come here!", "t": "hold" }]
+    },
+    {
+      "text": "Loud! So loud. I love this little pitch.",
+      "beats": [
+        { "s": "Loud!", "t": "burst" },
+        { "s": "So loud.", "t": "low" },
+        { "s": "I love this little pitch.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "They heard that in the library.",
+      "beats": [{ "s": "They heard that in the library.", "t": "rise" }]
+    },
+    {
+      "text": "Simple game, isn't it? No. No, it isn't.",
+      "beats": [
+        { "s": "Simple game, isn't it?", "t": "calm" },
+        { "s": "No. No, it isn't.", "t": "low" }
+      ]
+    }
+  ],
+  "save-dive": [
+    {
+      "text": "Saved! Full stretch!",
+      "beats": [
+        { "s": "Saved!", "t": "burst" },
+        { "s": "Full stretch!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "That's in... no! He's got a hand to it!",
+      "beats": [
+        { "s": "That's in...", "t": "rise" },
+        { "s": "no!", "t": "burst" },
+        { "s": "He's got a hand to it!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "Fingertips! Brilliant save!",
+      "beats": [
+        { "s": "Fingertips!", "t": "hold" },
+        { "s": "Brilliant save!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "He flies! He actually flies. Saved!",
+      "beats": [
+        { "s": "He flies!", "t": "burst" },
+        { "s": "He actually flies. Saved!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Quick as a cat! What a save!",
+      "beats": [
+        { "s": "Quick as a cat!", "t": "fast" },
+        { "s": "What a save!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Goal... not goal! Oh, what a stop!",
+      "beats": [
+        { "s": "Goal...", "t": "low" },
+        { "s": "not goal!", "t": "burst" },
+        { "s": "Oh, what a stop!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "How did he reach that? How?",
+      "beats": [
+        { "s": "How did he reach that?", "t": "rise" },
+        { "s": "How?", "t": "burst" }
+      ]
+    }
+  ],
+  "save-catch": [
+    {
+      "text": "Into the gloves. Good night.",
+      "beats": [
+        { "s": "Into the gloves.", "t": "fall" },
+        { "s": "Good night.", "t": "low" }
+      ]
+    },
+    {
+      "text": "Caught. No fuss.",
+      "beats": [
+        { "s": "Caught.", "t": "calm" },
+        { "s": "No fuss.", "t": "low" }
+      ]
+    },
+    {
+      "text": "Held it! Sticky hands, this keeper.",
+      "beats": [
+        { "s": "Held it!", "t": "burst" },
+        { "s": "Sticky hands, this keeper.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Mine, says the keeper.",
+      "beats": [{ "s": "Mine, says the keeper.", "t": "low" }]
+    },
+    {
+      "text": "Hit well... held better.",
+      "beats": [
+        { "s": "Hit well...", "t": "fast" },
+        { "s": "held better.", "t": "fall" }
+      ]
+    }
+  ],
+  "save-feet": [
+    {
+      "text": "Off his legs! Any way will do!",
+      "beats": [
+        { "s": "Off his legs!", "t": "burst" },
+        { "s": "Any way will do!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "Saved with his feet! Who needs gloves?",
+      "beats": [
+        { "s": "Saved with his feet!", "t": "hold" },
+        { "s": "Who needs gloves?", "t": "low" }
+      ]
+    },
+    {
+      "text": "Through him? No! The legs say no.",
+      "beats": [
+        { "s": "Through him?", "t": "rise" },
+        { "s": "No!", "t": "burst" },
+        { "s": "The legs say no.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Shin, boot, whatever! Kept it out!",
+      "beats": [
+        { "s": "Shin, boot, whatever!", "t": "fast" },
+        { "s": "Kept it out!", "t": "burst" }
+      ]
+    }
+  ],
+  "save+": [
+    {
+      "text": "Give that man a wall. No... he is the wall.",
+      "beats": [
+        { "s": "Give that man a wall.", "t": "low" },
+        { "s": "No... he is the wall.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "That's a goal, nine times out of ten.",
+      "beats": [{ "s": "That's a goal, nine times out of ten.", "t": "fall" }]
+    },
+    {
+      "text": "Buy that keeper dinner!",
+      "beats": [{ "s": "Buy that keeper dinner!", "t": "fast" }]
+    },
+    {
+      "text": "I'd already shouted goal. Embarrassing.",
+      "beats": [
+        { "s": "I'd already shouted goal.", "t": "low" },
+        { "s": "Embarrassing.", "t": "fall" }
+      ]
+    }
+  ],
+  "post": [
+    {
+      "text": "The post! Oh, the post!",
+      "beats": [
+        { "s": "The post!", "t": "burst" },
+        { "s": "Oh, the post!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Beats the keeper... hits the post!",
+      "beats": [
+        { "s": "Beats the keeper...", "t": "rise" },
+        { "s": "hits the post!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Clang! That's metal, not net.",
+      "beats": [
+        { "s": "Clang!", "t": "burst" },
+        { "s": "That's metal, not net.", "t": "low" }
+      ]
+    },
+    {
+      "text": "So, so close! There's paint on that ball now.",
+      "beats": [
+        { "s": "So, so close!", "t": "fast" },
+        { "s": "There's paint on that ball now.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Inside? No! The post says no, thank you.",
+      "beats": [
+        { "s": "Inside?", "t": "rise" },
+        { "s": "No!", "t": "burst" },
+        { "s": "The post says no, thank you.", "t": "fall" }
+      ]
+    }
+  ],
+  "wide": [
+    {
+      "text": "Wide. And he knows it.",
+      "beats": [
+        { "s": "Wide.", "t": "fall" },
+        { "s": "And he knows it.", "t": "low" }
+      ]
+    },
+    {
+      "text": "Is it... is it... no. Wide.",
+      "beats": [
+        { "s": "Is it... is it...", "t": "rise" },
+        { "s": "no. Wide.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "The wrong side of the post!",
+      "beats": [{ "s": "The wrong side of the post!", "t": "hold" }]
+    },
+    {
+      "text": "Good idea... bad address. Wide.",
+      "beats": [
+        { "s": "Good idea...", "t": "fast" },
+        { "s": "bad address. Wide.", "t": "low" }
+      ]
+    },
+    {
+      "text": "The fence makes the save.",
+      "beats": [{ "s": "The fence makes the save.", "t": "calm" }]
+    }
+  ],
+  "over": [
+    {
+      "text": "Over the bar. Way up into the night.",
+      "beats": [
+        { "s": "Over the bar.", "t": "fall" },
+        { "s": "Way up into the night.", "t": "low" }
+      ]
+    },
+    {
+      "text": "Up... up... and over.",
+      "beats": [
+        { "s": "Up... up...", "t": "hold" },
+        { "s": "and over.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Too much power! Over it goes.",
+      "beats": [
+        { "s": "Too much power!", "t": "fast" },
+        { "s": "Over it goes.", "t": "low" }
+      ]
+    },
+    {
+      "text": "Anyone seen that ball? Over the top.",
+      "beats": [
+        { "s": "Anyone seen that ball?", "t": "rise" },
+        { "s": "Over the top.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "The bar was lower than that, my friend.",
+      "beats": [{ "s": "The bar was lower than that, my friend.", "t": "calm" }]
+    }
+  ],
+  "miss+": [
+    {
+      "text": "He wants the ground to open up. So do I.",
+      "beats": [
+        { "s": "He wants the ground to open up.", "t": "low" },
+        { "s": "So do I.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "We'll pretend that didn't happen.",
+      "beats": [{ "s": "We'll pretend that didn't happen.", "t": "calm" }]
+    },
+    {
+      "text": "Next time. There's always a next time.",
+      "beats": [
+        { "s": "Next time.", "t": "rise" },
+        { "s": "There's always a next time.", "t": "low" }
+      ]
+    },
+    {
+      "text": "Oh, the groan from that fence!",
+      "beats": [{ "s": "Oh, the groan from that fence!", "t": "fast" }]
+    }
+  ],
+  "block": [
+    {
+      "text": "Blocked! Threw himself at it!",
+      "beats": [
+        { "s": "Blocked!", "t": "burst" },
+        { "s": "Threw himself at it!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "A body in the way!",
+      "beats": [{ "s": "A body in the way!", "t": "hold" }]
+    },
+    {
+      "text": "Goalwards... no! Charged down.",
+      "beats": [
+        { "s": "Goalwards...", "t": "rise" },
+        { "s": "no!", "t": "burst" },
+        { "s": "Charged down.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "That'll leave a mark. Good block.",
+      "beats": [
+        { "s": "That'll leave a mark.", "t": "low" },
+        { "s": "Good block.", "t": "fall" }
+      ]
+    }
+  ],
+  "tackle": [
+    {
+      "text": "Nicked it! Clean as a whistle.",
+      "beats": [
+        { "s": "Nicked it!", "t": "burst" },
+        { "s": "Clean as a whistle.", "t": "low" }
+      ]
+    },
+    {
+      "text": "Thank you, I'll have that.",
+      "beats": [{ "s": "Thank you, I'll have that.", "t": "calm" }]
+    },
+    {
+      "text": "Dawdling... robbed!",
+      "beats": [
+        { "s": "Dawdling...", "t": "rise" },
+        { "s": "robbed!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Lovely tackle. All ball.",
+      "beats": [
+        { "s": "Lovely tackle.", "t": "fall" },
+        { "s": "All ball.", "t": "calm" }
+      ]
+    },
+    {
+      "text": "In goes the foot... out comes the ball!",
+      "beats": [
+        { "s": "In goes the foot...", "t": "fast" },
+        { "s": "out comes the ball!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Where's it gone? He's got it now.",
+      "beats": [
+        { "s": "Where's it gone?", "t": "low" },
+        { "s": "He's got it now.", "t": "fall" }
+      ]
+    }
+  ],
+  "slide": [
+    {
+      "text": "Here comes the slide... got it!",
+      "beats": [
+        { "s": "Here comes the slide...", "t": "hold" },
+        { "s": "got it!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Slides in! Wins it! Burnt knees, big smile.",
+      "beats": [
+        { "s": "Slides in!", "t": "burst" },
+        { "s": "Wins it!", "t": "fast" },
+        { "s": "Burnt knees, big smile.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Down he goes, out it comes! Superb!",
+      "beats": [
+        { "s": "Down he goes, out it comes!", "t": "fast" },
+        { "s": "Superb!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Risky... perfect! What a slide.",
+      "beats": [
+        { "s": "Risky...", "t": "rise" },
+        { "s": "perfect!", "t": "burst" },
+        { "s": "What a slide.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Along the floor... takes it clean!",
+      "beats": [
+        { "s": "Along the floor...", "t": "low" },
+        { "s": "takes it clean!", "t": "burst" }
+      ]
+    }
+  ],
+  "foul": [
+    {
+      "text": "Whistle. That's a foul.",
+      "beats": [
+        { "s": "Whistle.", "t": "fall" },
+        { "s": "That's a foul.", "t": "calm" }
+      ]
+    },
+    {
+      "text": "Man first, ball second! Free kick.",
+      "beats": [
+        { "s": "Man first, ball second!", "t": "fast" },
+        { "s": "Free kick.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Got the ball? Got the man! Foul.",
+      "beats": [
+        { "s": "Got the ball?", "t": "rise" },
+        { "s": "Got the man!", "t": "burst" },
+        { "s": "Foul.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Naughty. The referee didn't like that one bit.",
+      "beats": [
+        { "s": "Naughty.", "t": "low" },
+        { "s": "The referee didn't like that one bit.", "t": "fall" }
+      ]
+    }
+  ],
+  "corner": [
+    {
+      "text": "Corner. Bodies in front of goal...",
+      "beats": [
+        { "s": "Corner.", "t": "calm" },
+        { "s": "Bodies in front of goal...", "t": "rise" }
+      ]
+    },
+    {
+      "text": "Everybody pick a man! Corner kick.",
+      "beats": [
+        { "s": "Everybody pick a man!", "t": "fast" },
+        { "s": "Corner kick.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Small corner... big chance...",
+      "beats": [
+        { "s": "Small corner...", "t": "low" },
+        { "s": "big chance...", "t": "rise" }
+      ]
+    },
+    {
+      "text": "Out for a corner... here's trouble.",
+      "beats": [
+        { "s": "Out for a corner...", "t": "rise" },
+        { "s": "here's trouble.", "t": "low" }
+      ]
+    }
+  ],
+  "kick-in": [
+    {
+      "text": "Over the line. Kick it back in.",
+      "beats": [
+        { "s": "Over the line.", "t": "calm" },
+        { "s": "Kick it back in.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Out of play. Foot on the ball...",
+      "beats": [
+        { "s": "Out of play.", "t": "low" },
+        { "s": "Foot on the ball...", "t": "rise" }
+      ]
+    },
+    {
+      "text": "From the side, then... quick one?",
+      "beats": [
+        { "s": "From the side, then...", "t": "rise" },
+        { "s": "quick one?", "t": "fast" }
+      ]
+    }
+  ],
+  "four-seconds": [
+    {
+      "text": "One, two, three, four! Too slow. Ball goes over.",
+      "beats": [
+        { "s": "One, two, three, four!", "t": "fast" },
+        { "s": "Too slow. Ball goes over.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "He's still thinking... Time! Ball to the others.",
+      "beats": [
+        { "s": "He's still thinking...", "t": "low" },
+        { "s": "Time!", "t": "burst" },
+        { "s": "Ball to the others.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Four seconds, that's the rule. Not four minutes.",
+      "beats": [
+        { "s": "Four seconds, that's the rule.", "t": "calm" },
+        { "s": "Not four minutes.", "t": "low" }
+      ]
+    }
+  ],
+  "last-seconds": [
+    {
+      "text": "Seconds left! Somebody do something!",
+      "beats": [
+        { "s": "Seconds left!", "t": "burst" },
+        { "s": "Somebody do something!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "Tick... tick... last chance, gentlemen.",
+      "beats": [
+        { "s": "Tick... tick...", "t": "rise" },
+        { "s": "last chance, gentlemen.", "t": "low" }
+      ]
+    },
+    {
+      "text": "Don't look at the clock. I looked at the clock!",
+      "beats": [
+        { "s": "Don't look at the clock.", "t": "low" },
+        { "s": "I looked at the clock!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "It's nearly over... run, run, run!",
+      "beats": [
+        { "s": "It's nearly over...", "t": "hold" },
+        { "s": "run, run, run!", "t": "fast" }
+      ]
+    }
+  ],
+  "half-time": [
+    {
+      "text": "Half-time. Sit down, you've earned it.",
+      "beats": [
+        { "s": "Half-time.", "t": "fall" },
+        { "s": "Sit down, you've earned it.", "t": "calm" }
+      ]
+    },
+    {
+      "text": "That's the first half gone. In a blink.",
+      "beats": [
+        { "s": "That's the first half gone.", "t": "calm" },
+        { "s": "In a blink.", "t": "low" }
+      ]
+    },
+    {
+      "text": "There goes the whistle... rest those legs.",
+      "beats": [
+        { "s": "There goes the whistle...", "t": "rise" },
+        { "s": "rest those legs.", "t": "fall" }
+      ]
+    }
+  ],
+  "half-time+": [
+    {
+      "text": "My voice needs the break, too.",
+      "beats": [{ "s": "My voice needs the break, too.", "t": "low" }]
+    },
+    {
+      "text": "I haven't sat down once! Neither have they.",
+      "beats": [
+        { "s": "I haven't sat down once!", "t": "fast" },
+        { "s": "Neither have they.", "t": "fall" }
+      ]
+    }
+  ],
+  "won": [
+    {
+      "text": "Full time! The blues have won it!",
+      "beats": [
+        { "s": "Full time!", "t": "burst" },
+        { "s": "The blues have won it!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Blue, blue, everywhere blue! Winners!",
+      "beats": [
+        { "s": "Blue, blue, everywhere blue!", "t": "fast" },
+        { "s": "Winners!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Blow it, referee... yes! Victory for the blues!",
+      "beats": [
+        { "s": "Blow it, referee...", "t": "rise" },
+        { "s": "yes!", "t": "burst" },
+        { "s": "Victory for the blues!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Well played, blues. Oh, forget calm! You've won!",
+      "beats": [
+        { "s": "Well played, blues.", "t": "calm" },
+        { "s": "Oh, forget calm! You've won!", "t": "burst" }
+      ]
+    }
+  ],
+  "lost": [
+    {
+      "text": "It's over. The reds take it tonight.",
+      "beats": [
+        { "s": "It's over.", "t": "low" },
+        { "s": "The reds take it tonight.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Handshakes now. Good match, blues. Wrong ending.",
+      "beats": [
+        { "s": "Handshakes now.", "t": "calm" },
+        { "s": "Good match, blues. Wrong ending.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Not our night. Same pitch, same time, try again.",
+      "beats": [
+        { "s": "Not our night.", "t": "fall" },
+        { "s": "Same pitch, same time, try again.", "t": "calm" }
+      ]
+    }
+  ],
+  "draw": [
+    {
+      "text": "Nobody loses. A draw. I can live with that.",
+      "beats": [
+        { "s": "Nobody loses.", "t": "calm" },
+        { "s": "A draw. I can live with that.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Can't split them! It ends level.",
+      "beats": [
+        { "s": "Can't split them!", "t": "hold" },
+        { "s": "It ends level.", "t": "fall" }
+      ]
+    }
+  ],
+  "end+": [
+    {
+      "text": "Turn the lights off gently. They've worked hard, too.",
+      "beats": [
+        { "s": "Turn the lights off gently.", "t": "low" },
+        { "s": "They've worked hard, too.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "I'm going home hoarse. And happy.",
+      "beats": [
+        { "s": "I'm going home hoarse.", "t": "calm" },
+        { "s": "And happy.", "t": "low" }
+      ]
+    },
+    {
+      "text": "Thank you, blues! Thank you, reds! Good night, FAST.",
+      "beats": [
+        { "s": "Thank you, blues! Thank you, reds!", "t": "fast" },
+        { "s": "Good night, FAST.", "t": "fall" }
+      ]
+    }
+  ],
+  "quiet": [
+    {
+      "text": "Quiet by the fence. Too quiet...",
+      "beats": [
+        { "s": "Quiet by the fence.", "t": "low" },
+        { "s": "Too quiet...", "t": "rise" }
+      ]
+    },
+    {
+      "text": "Floodlights humming... legs getting heavy.",
+      "beats": [
+        { "s": "Floodlights humming...", "t": "calm" },
+        { "s": "legs getting heavy.", "t": "low" }
+      ]
+    },
+    {
+      "text": "Catching their breath. I'll catch mine.",
+      "beats": [
+        { "s": "Catching their breath.", "t": "fall" },
+        { "s": "I'll catch mine.", "t": "calm" }
+      ]
+    },
+    {
+      "text": "Lovely evening for it... if you're not the one running.",
+      "beats": [
+        { "s": "Lovely evening for it...", "t": "calm" },
+        { "s": "if you're not the one running.", "t": "low" }
+      ]
+    },
+    {
+      "text": "You can hear every footstep out there.",
+      "beats": [{ "s": "You can hear every footstep out there.", "t": "low" }]
+    },
+    {
+      "text": "Somewhere on campus... someone's missing this for homework.",
+      "beats": [
+        { "s": "Somewhere on campus...", "t": "rise" },
+        { "s": "someone's missing this for homework.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Not much happening. That's usually when it happens.",
+      "beats": [
+        { "s": "Not much happening.", "t": "calm" },
+        { "s": "That's usually when it happens.", "t": "low" }
+      ]
+    }
+  ],
+  "pen-ready": [
+    {
+      "text": "Ball on the spot...",
+      "beats": [{ "s": "Ball on the spot...", "t": "low" }]
+    },
+    {
+      "text": "Him... and the keeper...",
+      "beats": [
+        { "s": "Him...", "t": "low" },
+        { "s": "and the keeper...", "t": "rise" }
+      ]
+    },
+    {
+      "text": "Nobody breathe...",
+      "beats": [{ "s": "Nobody breathe...", "t": "low" }]
+    },
+    {
+      "text": "Short steps... here he goes...",
+      "beats": [
+        { "s": "Short steps...", "t": "rise" },
+        { "s": "here he goes...", "t": "low" }
+      ]
+    },
+    {
+      "text": "Which corner...",
+      "beats": [{ "s": "Which corner...", "t": "low" }]
+    }
+  ],
+  "pen-goal": [
+    {
+      "text": "Scored! Ice in those boots.",
+      "beats": [
+        { "s": "Scored!", "t": "burst" },
+        { "s": "Ice in those boots.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Into the net! Never in doubt!",
+      "beats": [
+        { "s": "Into the net!", "t": "hold" },
+        { "s": "Never in doubt!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "He waits... he waits... he scores!",
+      "beats": [
+        { "s": "He waits... he waits...", "t": "rise" },
+        { "s": "he scores!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Buried it! Cool as a cucumber.",
+      "beats": [
+        { "s": "Buried it!", "t": "burst" },
+        { "s": "Cool as a cucumber.", "t": "low" }
+      ]
+    },
+    {
+      "text": "No mistake there! Goal!",
+      "beats": [
+        { "s": "No mistake there!", "t": "fast" },
+        { "s": "Goal!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "He makes it look easy. It isn't. Goal.",
+      "beats": [
+        { "s": "He makes it look easy.", "t": "low" },
+        { "s": "It isn't. Goal.", "t": "fall" }
+      ]
+    }
+  ],
+  "pen-saved": [
+    {
+      "text": "Saved! The keeper's done it!",
+      "beats": [
+        { "s": "Saved!", "t": "burst" },
+        { "s": "The keeper's done it!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Good penalty... better save!",
+      "beats": [
+        { "s": "Good penalty...", "t": "rise" },
+        { "s": "better save!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "He read it! Read it like the morning paper!",
+      "beats": [
+        { "s": "He read it!", "t": "hold" },
+        { "s": "Read it like the morning paper!", "t": "fast" }
+      ]
+    },
+    {
+      "text": "No! Kept out! Nerves of steel, that keeper.",
+      "beats": [
+        { "s": "No! Kept out!", "t": "burst" },
+        { "s": "Nerves of steel, that keeper.", "t": "low" }
+      ]
+    },
+    {
+      "text": "Right place, right time! Saved it!",
+      "beats": [
+        { "s": "Right place, right time!", "t": "fast" },
+        { "s": "Saved it!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Silence... and the keeper wins! Penalty saved.",
+      "beats": [
+        { "s": "Silence...", "t": "low" },
+        { "s": "and the keeper wins!", "t": "burst" },
+        { "s": "Penalty saved.", "t": "fall" }
+      ]
+    }
+  ],
+  "pen-missed": [
+    {
+      "text": "Missed! Oh, he's missed it.",
+      "beats": [
+        { "s": "Missed!", "t": "burst" },
+        { "s": "Oh, he's missed it.", "t": "low" }
+      ]
+    },
+    {
+      "text": "Not on target! Don't blame the boots.",
+      "beats": [
+        { "s": "Not on target!", "t": "hold" },
+        { "s": "Don't blame the boots.", "t": "low" }
+      ]
+    },
+    {
+      "text": "He looked so sure... and he's missed.",
+      "beats": [
+        { "s": "He looked so sure...", "t": "rise" },
+        { "s": "and he's missed.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Oh, my friend. That's a long walk back.",
+      "beats": [
+        { "s": "Oh, my friend.", "t": "low" },
+        { "s": "That's a long walk back.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "The keeper won't mind that. No goal.",
+      "beats": [
+        { "s": "The keeper won't mind that.", "t": "calm" },
+        { "s": "No goal.", "t": "fall" }
+      ]
+    }
+  ],
+  "pen-last": [
+    {
+      "text": "This one decides it. One kick...",
+      "beats": [
+        { "s": "This one decides it.", "t": "low" },
+        { "s": "One kick...", "t": "rise" }
+      ]
+    },
+    {
+      "text": "Score or miss... this is the whole night.",
+      "beats": [
+        { "s": "Score or miss...", "t": "rise" },
+        { "s": "this is the whole night.", "t": "low" }
+      ]
+    },
+    {
+      "text": "Nobody blink! This kick settles everything...",
+      "beats": [
+        { "s": "Nobody blink!", "t": "fast" },
+        { "s": "This kick settles everything...", "t": "low" }
+      ]
+    }
+  ]
+}

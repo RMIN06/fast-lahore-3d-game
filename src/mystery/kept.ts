@@ -22,6 +22,7 @@ const caseNotes = z.object({
 export const keptSchema = z.object({
   /** The message of the unknown number has arrived. */
   told: z.boolean(),
+  /** A hunt that waits: one left it, or closed the game. */
   hunt: progress.optional(),
   /** Finished hunts by id: badge and seconds. */
   won: z.record(z.string(), z.object({ badge, seconds: z.number() })),

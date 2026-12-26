@@ -3,8 +3,6 @@ import { rng } from '../../systems/npc';
 import type { Vec3 } from '../types';
 import { castOf, FRIEND, OTHERS, roundPoints, ROUNDS } from './fog/rules';
 import * as fog from './fog/rules';
-import { newPuzzle, PUZZLES } from './night/puzzles';
-import * as night from './night/puzzles';
 import {
   chooseSpots,
   HINT_COST,
@@ -151,37 +149,5 @@ describe('ghost race', () => {
     expect(deltaText(0.4)).toBe('+0.4');
     expect(race.starsOf(100 / 4.8, 100)).toBe(3);
     expect(race.starsOf(60, 100)).toBe(1);
-  });
-});
-
-describe('campus after dark', () => {
-  test.each(PUZZLES)('%s can be solved, for any numbers', (id) => {
-    for (let seed = 1; seed < 60; seed += 1) {
-      const p = newPuzzle(id, rng(seed));
-      let end: unknown;
-      for (let t = 0; t < 90 && end !== 'done'; t += 1 / 60) {
-        p.update(1 / 60);
-        const keys = p.solution();
-        if (!keys.length) continue;
-        end = id === 'needle' ? p.press() : p.choose(keys[0]!);
-        expect(end, `seed ${seed}`).not.toBe('bad');
-      }
-      expect(end, `seed ${seed}`).toBe('done');
-      expect(p.view().title.length).toBeGreaterThan(5);
-    }
-  });
-  test('mistakes are told, and never block', () => {
-    const loads = newPuzzle('loads', rng(1));
-    expect(loads.choose(loads.solution()[3]!)).toBe('bad');
-    expect(loads.choose(loads.solution()[0]!)).toBe('good');
-    expect(loads.choose(9)).toBeUndefined();
-    const fuses = newPuzzle('fuses', rng(2));
-    const right = fuses.solution()[0]!;
-    expect(fuses.choose((right + 1) % 5)).toBe('bad');
-    expect(fuses.choose(right)).toBe('good');
-    const memory = newPuzzle('memory', rng(3));
-    expect(memory.choose(0)).toBeUndefined(); // still showing
-    expect(night.starsOf(200, 0)).toBe(3);
-    expect(night.starsOf(9999, 50)).toBe(1);
   });
 });

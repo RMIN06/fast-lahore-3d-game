@@ -42,12 +42,29 @@ test('Acts: a pack is fetched when it is wanted and played by people of the crow
   await forceAct(page, { act: 'example.glass' }, 'sit');
   const waver = await forceAct(page, { act: 'example.wave' });
   await page.screenshot({ path: 'test-results/acts-cafe.png' });
-  // It ends by itself.
-  await page.waitForFunction(
-    (id) => window.__acts!.people().find((p) => p.id === id)?.ended,
-    waver,
-    { timeout: 20_000 },
-  );
+  // It ends by itself. Whoever walks on stops waving: then somebody else waves.
+  const seen: string[] = [];
+  const ended = (id: string) =>
+    page.evaluate(async (who) => {
+      const states: string[] = [];
+      for (let i = 0; i < 40; i += 1) {
+        const p = window.__acts!.people().find((q) => q.id === who);
+        if (p?.ended === 'example.wave') return { ok: true, states };
+        if (!p || p.state !== states.at(-1)) states.push(p?.state ?? 'gone');
+        if (!p || p.state === 'walk') break;
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      return { ok: false, states };
+    }, id);
+  let done = await ended(waver);
+  seen.push(done.states.join(' '));
+  for (let i = 0; i < 6 && !done.ok; i += 1) {
+    await page.evaluate(() => window.__acts!.release());
+    done = await ended(await forceAct(page, { act: 'example.wave' }));
+    seen.push(done.states.join(' '));
+  }
+  console.info('waved:', seen.join(' | '));
+  expect(done.ok).toBe(true);
   expect(packs.filter((url) => url.includes('example'))).toHaveLength(1);
   await page.evaluate(() => window.__acts!.release());
   expect(errors).toEqual([]);

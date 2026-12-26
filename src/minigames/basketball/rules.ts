@@ -48,15 +48,19 @@ export function throughHoop(
   return Math.hypot(x - rim[0], z - rim[2]) <= radius - BALL_RADIUS * 0.3;
 }
 
-/** Shootout spots: distance from the rim and angle (rad) around it. */
+/**
+ * Five racks round the arc, just outside it: distance from the rim and angle
+ * (rad) around it. You empty one, then run to the next.
+ */
 export const SHOOTOUT_SPOTS: readonly [number, number][] = [
-  [FREE_THROW_DISTANCE, 0],
-  [5, 0.6],
-  [5, -0.6],
+  [6.75, -1.15],
+  [6.75, -0.6],
   [6.75, 0],
-  [3, 1.1],
-  [3, -1.1],
+  [6.75, 0.6],
+  [6.75, 1.15],
 ];
+/** Balls on one rack. */
+export const RACK = 4;
 
 /** Points for a made shot: three from beyond 6.75 m, otherwise two (free throw: one). */
 export const pointsFor = (distance: number, freeThrow: boolean) =>
@@ -70,25 +74,32 @@ export interface ShootingState {
   /** Shootout seconds left. */
   clock: number;
   over: boolean;
+  /** Free throws of this round. */
+  shots: number;
 }
 
-export const newShooting = (mode: ShootingState['mode']): ShootingState => ({
+export const newShooting = (
+  mode: ShootingState['mode'],
+  shots = FREE_THROWS,
+): ShootingState => ({
   mode,
   attempts: 0,
   made: 0,
   points: 0,
   clock: SHOOTOUT_SECONDS,
   over: false,
+  shots,
 });
 
 export function recordShot(s: ShootingState, made: boolean, distance: number) {
-  if (s.over) return;
+  // The last ball of the shootout may still be in the air when the time is up.
+  if (s.over && s.mode === 'freethrows') return;
   s.attempts += 1;
   if (made) {
     s.made += 1;
     s.points += pointsFor(distance, s.mode === 'freethrows');
   }
-  if (s.mode === 'freethrows' && s.attempts >= FREE_THROWS) s.over = true;
+  if (s.mode === 'freethrows' && s.attempts >= s.shots) s.over = true;
 }
 
 export function tickShooting(s: ShootingState, dt: number) {

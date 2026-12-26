@@ -1,0 +1,87 @@
+import type { VehicleKind } from '../realism/manifest';
+import type { Vec3 } from '../systems/player-controller';
+import type { Drive } from './drive';
+
+// What other games may ask of driving (the escape from F Block, the friend with
+// the motorbike). Everything is safe to call at any time; before driving has been
+// loaded the answers are "nothing" and "no".
+//
+//   import * as driving from '../../driving/api';
+//   driving.letDrive(true);                       // while a small game runs
+//   const bike = driving.placeVehicle('bike', [x, 0, z], yaw);
+//   driving.current()?.speed                      // m/s
+//   driving.leave(); driving.letDrive(false);     // at its end
+
+export interface VehicleNow {
+  id: string;
+  kind: VehicleKind;
+  /** On the ground, under its middle. */
+  position: Vec3;
+  /** three.js rotation.y; the nose looks along (cos yaw, −sin yaw). */
+  yaw: number;
+  /** Over the ground (m/s). */
+  speed: number;
+  /** Along the nose, negative backwards (m/s). */
+  ahead: number;
+}
+export interface PlacedVehicle {
+  readonly id: string;
+  now(): VehicleNow;
+  /** Puts the player at the wheel; `at once` leaves the getting in out. */
+  enter(atOnce?: boolean): boolean;
+  /** Takes it out of the world. */
+  remove(): void;
+}
+
+let drive: Drive | undefined;
+let allowed = false;
+let withKey = true;
+const waiting: (() => void)[] = [];
+
+/** For src/driving/Driving.tsx only. */
+export function connect(d: Drive | undefined): void {
+  drive = d;
+  if (d) waiting.splice(0).forEach((f) => f());
+}
+/** Runs `f` as soon as vehicles can be placed: now, or when the campus is ready. */
+export function whenReady(f: () => void): void {
+  if (drive) f();
+  else waiting.push(f);
+}
+
+/** The vehicle the player sits in; undefined on foot. */
+export const current = (): VehicleNow | undefined => drive?.now();
+/** Is the player at the wheel, and are the keys those of the vehicle? */
+export const isDriving = (): boolean => drive?.driving ?? false;
+
+/**
+ * Small games: driving is off while one runs, unless it asks. `key: false`: only
+ * `enter` and `leave` of the game work, not E. The host of the games takes it
+ * back at the end of every game.
+ */
+export function letDrive(on: boolean, options: { key?: boolean } = {}): void {
+  allowed = on;
+  withKey = options.key ?? true;
+}
+export const mayDrive = (): boolean => allowed;
+export const mayUseKey = (): boolean => withKey;
+
+/**
+ * A vehicle of the game's own at a place on the ground: nose along (cos yaw,
+ * −sin yaw). Undefined when driving is not there yet: see `whenReady`.
+ */
+export function placeVehicle(
+  kind: VehicleKind,
+  at: Vec3,
+  yaw: number,
+  colour = 0x9c1a1c,
+): PlacedVehicle | undefined {
+  return drive?.place(kind, at, yaw, colour);
+}
+/** The player gets out here. `atOnce`: without the movement. */
+export function leave(atOnce = false): void {
+  drive?.leave(atOnce);
+}
+/** The nearest vehicle one could take now, within `reach` metres. */
+export const nearest = (at: Vec3, reach = 30): VehicleNow | undefined =>
+  drive?.nearest(at, reach);

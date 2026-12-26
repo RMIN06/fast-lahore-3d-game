@@ -1,7 +1,7 @@
 import { Group, PerspectiveCamera } from 'three';
 import { describe, expect, test } from 'vitest';
 import campusJson from '../../../data/campus.json';
-import { resume } from '../../minigames/futsal/rules';
+import { resume } from '../match/futsal/rules';
 import type { MiniGameContext, Vec3 } from '../../minigames/types';
 import { venueOf } from '../../minigames/venue';
 import { InputState } from '../../systems/input-map';

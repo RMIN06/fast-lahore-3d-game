@@ -13,7 +13,8 @@ import {
   wantsRun,
 } from './ai';
 import type { Spot } from './ai';
-import { DEG, stroke, wrap } from './batting';
+import { DEG, SIDES, sideFit, stroke, wayFor, wrap } from './batting';
+import { HUGE, JUST } from './commentary';
 import { batPlane, delivery, forecast, KINDS, letGo, release } from './bowling';
 import { groundOf } from './ground';
 import { BOWLERS, THEM } from './people';
@@ -44,7 +45,13 @@ describe('bowling', () => {
       expect(['perfect', 'good']).toContain(l.grade);
       const f = forecast(
         ground,
-        delivery(ground, KINDS[i % 4]!.id, x + l.fuller, z + l.wide, l),
+        delivery(
+          ground,
+          KINDS[i % KINDS.length]!.id,
+          x + l.fuller,
+          z + l.wide,
+          l,
+        ),
       );
       expect(Math.hypot(f.land!.x - x, f.land!.z - z)).toBeLessThan(0.25);
     }
@@ -122,6 +129,86 @@ describe('batting', () => {
   });
 });
 
+describe('your own shots', () => {
+  /** One ball from a bowler to you, clicked `late` seconds after the green. */
+  const yours = (
+    r: () => number,
+    i: number,
+    how: 'ground' | 'loft',
+    aimOf: (from: number, to: number) => number,
+    late = 0,
+  ) => {
+    const names = ['attack', 'normal', 'defend'] as const;
+    const d = chooseBall(ground, BOWLERS[i % 4]!, 'normal', FREE, [], r);
+    const p = new Play({
+      ...base,
+      field: placeField(
+        ground,
+        CRICKET.fields[names[i % 3]!] as unknown as readonly Spot[],
+      ),
+      delivery: { ...d, noball: false },
+      aid: { window: 1.5, luck: r() },
+      skill: FIELDING.hard,
+    });
+    const [from, to] = SIDES[wayFor(p.plan)];
+    p.swing(p.moment + late, aimOf(from, to) * DEG, how);
+    let asked = -1;
+    while (p.phase !== 'dead' && p.t < 25) {
+      p.step();
+      if (p.steps % 24 || asked === p.legs || p.running) continue;
+      if (callFor(p.spare()) !== 'YES') continue;
+      asked = p.legs;
+      p.call(p.t + 0.25, 'run');
+    }
+    expect(p.phase).toBe('dead');
+    return p;
+  };
+  test('the right side and the green: always a six, or a four along the ground', () => {
+    for (const [how, runs] of [
+      ['loft', 6],
+      ['ground', 4],
+    ] as const) {
+      const r = rng(17);
+      for (let i = 0; i < 400; i += 1) {
+        const late = (r() - 0.5) * 0.1;
+        const p = yours(r, i, how, (a, b) => a + (b - a) * r(), late);
+        expect(p.done, `${how} ${i} ${p.stroke?.angle}`).toMatchObject({
+          runs,
+          boundary: runs,
+        });
+      }
+    }
+  });
+  test('the nearer the middle of the green, the further over the rope', () => {
+    const over = (late: number) => {
+      const p = yours(rng(5), 1, 'loft', (a, b) => (a + b) / 2, late);
+      return p.done!.over!;
+    };
+    expect(over(0)).toBeGreaterThan(HUGE);
+    expect(over(0.035)).toBeLessThan(HUGE);
+    expect(over(0.035)).toBeGreaterThan(JUST);
+    expect(over(0.062)).toBeLessThan(JUST);
+  });
+  test('the wrong side leaves it to luck: out, one, a miss, sometimes four', () => {
+    const r = rng(23);
+    const seen: Record<string, number> = {};
+    for (let i = 0; i < 300; i += 1) {
+      const p = yours(r, i, i % 2 ? 'loft' : 'ground', (a, b) =>
+        (a + b) / 2 > 0 ? -60 : 75,
+      );
+      expect(sideFit((p.inputs[0] as { aim: number }).aim, p.plan)).toBe(
+        'wrong',
+      );
+      const { word } = p.done!;
+      seen[word] = (seen[word] ?? 0) + 1;
+    }
+    expect(seen['One run'], JSON.stringify(seen)).toBeGreaterThan(20);
+    expect(seen['CAUGHT!']).toBeGreaterThan(20);
+    expect(seen['LUCKY FOUR!']).toBeGreaterThan(20);
+    expect(seen['SIX!']).toBeUndefined();
+  });
+});
+
 describe('what a perfect shot along the ground is worth', () => {
   /** Runs and boundaries of 40 balls towards one direction, run as called. */
   const worth = (deg: number) => {
@@ -171,7 +258,7 @@ test('a thousand balls bowled at the computer: runs, and every way to get out', 
     const who = THEM[i % 5]!;
     const way = batPlane(ground) - release(ground)[0];
     const x = batPlane(ground) - way * (0.03 + 0.45 * r());
-    const kind = KINDS[Math.floor(r() * 4)]!.id;
+    const kind = KINDS[Math.floor(r() * KINDS.length)]!.id;
     const l = letGo(bell(r, 0.045));
     const z = markFor(ground, kind, x, -0.05) + l.wide;
     const d = delivery(ground, kind, x + l.fuller, z, l);

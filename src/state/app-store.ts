@@ -34,6 +34,7 @@ export type Overlay =
   | 'controls'
   | 'mystery'
   | 'play'
+  | 'wasted'
   | null;
 
 export interface Spawn {
@@ -111,7 +112,12 @@ const snapshotSave = (profile: Profile, settings: Settings): SaveGame => {
 };
 
 /** Menus that stop the game time while they are open. */
-export const PAUSING: Overlay[] = ['pause', 'settings', 'controls'];
+export const PAUSING: Overlay[] = [
+  'pause',
+  'settings',
+  'controls',
+  'wasted',
+];
 
 /** The clock the player chose; everything but the fast day shows Lahore time. */
 const applyClock = (settings: Settings) =>

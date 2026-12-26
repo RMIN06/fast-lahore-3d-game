@@ -287,7 +287,11 @@ class Host {
         freeMovement: session.freeMovement,
         ownsCamera: session.ownsCamera,
         pace: session.pace,
+        venue: base.venue,
+        card: false,
       },
+      card: undefined,
+      menu: false,
     });
   }
 

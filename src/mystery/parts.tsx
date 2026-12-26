@@ -1,4 +1,8 @@
+import { useEffect } from 'react';
+import type { ReactNode } from 'react';
+import { fxPlay, fxWant } from '../fx/sound';
 import type { Badge } from './hunt';
+import { usePageClass } from './page-class';
 
 /** A handwritten note. */
 export function Paper({ text }: { text: string }) {
@@ -18,7 +22,7 @@ export function BadgeMark({ badge }: { badge: Badge }) {
   );
 }
 
-/** Four numbers and the box: what is found so far. */
+/** The numbers on the pieces one has, and the box. */
 export function Pips({ digits, step }: { digits: number[]; step: number }) {
   return (
     <span className="mystery-pips" aria-label={`${step} of 5 steps done`}>
@@ -31,5 +35,55 @@ export function Pips({ digits, step }: { digits: number[]; step: number }) {
         ▣
       </i>
     </span>
+  );
+}
+
+/** The same sign on two chains that every small game has before and in the play. */
+export function Sign({
+  title,
+  label = title,
+  testId,
+  small = false,
+  children,
+}: {
+  title: string;
+  label?: string;
+  testId: string;
+  small?: boolean;
+  children: ReactNode;
+}) {
+  usePageClass('has-sign', true);
+  useEffect(() => {
+    fxWant('mystery');
+    fxPlay('fx-mystery-flutter', { gain: 0.6 });
+  }, []);
+  return (
+    <section
+      className={`start-card${small ? ' start-card--menu' : ''}`}
+      role="dialog"
+      aria-label={label}
+      data-testid={testId}
+    >
+      <div className="start-card__plate">
+        <h2>{title}</h2>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+/** What the keys do. */
+export function Keys({ keys }: { keys: readonly [string, string][] }) {
+  return (
+    <dl className="start-card__keys">
+      {keys.map(([key, does]) => (
+        <div key={key}>
+          <dt>
+            <kbd>{key}</kbd>
+          </dt>
+          <dd>{does}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

@@ -1,0 +1,29 @@
+/* Names over the players, on the picture of the match. */
+.tv-tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 1px 9px 2px;
+  background: var(--kit);
+  color: #fff;
+  font: 600 15px/1.3 var(--sign, sans-serif);
+  white-space: nowrap;
+  transform: translate(-50%, -100%) skewX(var(--slant));
+}
+.tv-tag.is-mate {
+  background: #15803fdd;
+}
+.tv-tag.is-foe {
+  background: var(--theirs);
+}
+/* The replay looks like one: a frame and a word in the corner. */
+.tv-again {
+  position: absolute;
+  top: 26px;
+  right: var(--edge);
+  padding: 5px 18px 6px;
+  background: var(--lamp);
+  color: var(--ink);
+  font: 700 22px/1.2 var(--sign, sans-serif);
+  transform: skewX(var(--slant));
+}

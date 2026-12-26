@@ -86,29 +86,28 @@ test('Esc needs one press, and no menu opens over a game', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('Esc while the box opens skips the lid, not the prize', async ({
+test('Esc in a torn photo is a small menu, and the prize comes once', async ({
   page,
 }) => {
   test.setTimeout(180_000);
   await startNewGame(page);
-  const code = await page.evaluate(async () => {
-    const load = (path: string) => import(/* @vite-ignore */ path);
-    const { useMysteryStore, huntById } = await load('/src/mystery/store.ts');
-    const { codeOf } = await load('/src/mystery/hunt.ts');
-    const s = useMysteryStore.getState();
-    s.start('story');
-    for (let i = 0; i < 4; i += 1) useMysteryStore.getState().solve();
-    s.show({ kind: 'box' });
-    return codeOf(huntById('story')) as string;
-  });
-  await expect(page.getByTestId('mystery-box')).toBeVisible();
-  for (const digit of code) await page.keyboard.press(`Digit${digit}`);
-  await page.keyboard.press('Enter');
-  await expect(page.getByTestId('mystery-box')).toHaveAttribute(
-    'data-open',
-    'true',
-  );
+  const mystery = (act: 'begin' | 'finish') =>
+    page.evaluate(async (what) => {
+      const path = '/src/mystery/store.ts';
+      const { useMysteryStore } = await import(/* @vite-ignore */ path);
+      const now = () => useMysteryStore.getState();
+      if (what === 'finish') return now().finish();
+      now().start('story');
+      for (let i = 0; i < 4; i += 1) now().solve();
+    }, act);
+  await mystery('begin');
+  await expect(page.getByTestId('mystery-hud')).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(page.getByTestId('mystery-esc')).toBeVisible();
+  await page.keyboard.press('Digit1');
+  await expect(page.getByTestId('mystery-esc')).toBeHidden();
+  await expect(page.getByTestId('mystery-hud')).toBeVisible();
+  await mystery('finish');
   const prize = page.getByTestId('mystery-prize');
   await expect(prize).toBeVisible({ timeout: 2_000 });
   await page.keyboard.press('Escape');

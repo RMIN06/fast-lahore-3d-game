@@ -26,6 +26,8 @@ import type { Look } from '../../world/character-mesh';
 import { BodySolver, PEOPLE_JOINTS } from './body';
 import { cleanShirt, forSport } from './outfit';
 import type { Outfit } from './outfit';
+import { TrackPants } from './trackpants';
+import type { PantsLook } from './trackpants';
 
 // THE ONLY PLACE where the sports know which characters the game uses.
 // Everything else works with a Figure: a group standing at its feet, facing
@@ -42,6 +44,8 @@ export interface Figure {
   solver: BodySolver;
   /** False while the body is still on its way. */
   readonly ready?: boolean;
+  /** Part of the shape that is drawn from close by (`setDrawRange`). */
+  readonly nearest?: { start: number; count: number } | undefined;
   /** Per-frame work of the character itself (eyes). */
   tick?: (dt: number) => void;
   dispose: () => void;
@@ -58,6 +62,8 @@ export interface PlayerSpec {
   person?: PersonId;
   /** A training bib over the shirt, in the colour and with the number of the team. */
   bib?: BibLook | undefined;
+  /** Track pants instead of jeans; under a long kameez nothing changes. */
+  pants?: PantsLook | undefined;
 }
 
 const eye = new Vector3();
@@ -131,13 +137,37 @@ function standIn(): Bone[] {
 const NO_FINGERS = { ...PEOPLE_JOINTS };
 delete NO_FINGERS.fingers;
 
-interface Kit extends Outfit {
+export interface Kit extends Outfit {
   users: number;
   /** Shirt without the shadow of the bag; undefined = the shared material. */
   clean: MeshStandardMaterial | undefined;
 }
 /** Bodies made ready for sport, shared by everybody with the same face. */
 const kits = new WeakMap<PersonAsset, Kit>();
+
+/** The body of this person made ready; `leaveKit` when it is not worn any more. */
+export function takeKit(asset: PersonAsset, names: readonly string[]): Kit {
+  const { joints } = asset;
+  let shape = kits.get(asset);
+  if (!shape) {
+    const o = forSport(
+      asset,
+      (name, k) => joints[names.indexOf(name) * 3 + k]!,
+    );
+    const clean = o.bag ? cleanShirt(asset.material, asset) : undefined;
+    shape = { ...o, users: 0, clean };
+    kits.set(asset, shape);
+  }
+  shape.users += 1;
+  return shape;
+}
+export function leaveKit(asset: PersonAsset, shape: Kit) {
+  shape.users -= 1;
+  if (shape.users > 0) return;
+  if (shape.geometry !== asset.geometry) shape.geometry.dispose();
+  shape.clean?.map?.dispose();
+  shape.clean?.dispose();
+}
 
 /** A dive reaches further than somebody standing. */
 const BOUNDS = new Sphere(new Vector3(0, 0.9, 0), 1.9);
@@ -153,6 +183,7 @@ class PersonFigure implements Figure {
   private skeleton: Skeleton | undefined;
   private lids: Bone[] = [];
   private bib: Bib | undefined;
+  private pants: TrackPants | undefined;
   private level = 1;
   private gone = false;
   private clock: number;
@@ -164,6 +195,7 @@ class PersonFigure implements Figure {
     private readonly skin: string | undefined,
     seed: number,
     private readonly bibLook?: BibLook,
+    private readonly pantsLook?: PantsLook,
   ) {
     this.group.name = `player:${person}`;
     this.solver = new BodySolver(standIn()[0]!, NO_FINGERS, 1.75);
@@ -173,6 +205,10 @@ class PersonFigure implements Figure {
 
   get ready(): boolean {
     return this.skeleton !== undefined;
+  }
+
+  get nearest() {
+    return this.shape?.ranges[0];
   }
 
   async load(): Promise<void> {
@@ -186,18 +222,7 @@ class PersonFigure implements Figure {
     const { joints } = asset;
     asset.users += 1;
     this.asset = asset;
-    let shape = kits.get(asset);
-    if (!shape) {
-      const o = forSport(
-        asset,
-        (name, k) => joints[names.indexOf(name) * 3 + k]!,
-      );
-      const clean = o.bag ? cleanShirt(asset.material, asset) : undefined;
-      shape = { ...o, users: 0, clean };
-      kits.set(asset, shape);
-    }
-    shape.users += 1;
-    this.shape = shape;
+    const shape = (this.shape = takeKit(asset, names));
     const bones = skeletonOf(
       names,
       (i) => parents[i]!,
@@ -243,6 +268,11 @@ class PersonFigure implements Figure {
       this.bib.mesh.boundingSphere = BOUNDS;
       this.group.add(this.bib.mesh);
     }
+    if (this.pantsLook && !shape.long) {
+      this.pants = new TrackPants(shape, this.pantsLook, skeleton);
+      this.pants.mesh.boundingSphere = BOUNDS;
+      this.group.add(this.pants.mesh);
+    }
     this.solver = new BodySolver(
       bones[0]!,
       PEOPLE_JOINTS,
@@ -280,16 +310,11 @@ class PersonFigure implements Figure {
     this.gone = true;
     this.group.clear();
     this.bib?.dispose();
+    this.pants?.dispose();
     this.skeleton?.dispose();
     const { asset } = this;
     if (!asset) return;
-    const shape = this.shape!;
-    shape.users -= 1;
-    if (shape.users === 0) {
-      if (shape.geometry !== asset.geometry) shape.geometry.dispose();
-      shape.clean?.map?.dispose();
-      shape.clean?.dispose();
-    }
+    leaveKit(asset, this.shape!);
     asset.users -= 1;
     if (asset.users > 0) return;
     // As PersonRig does: the files stay in memory, the graphics copies go.
@@ -344,6 +369,7 @@ export class Players {
       avatar?.skinTone,
       (hash(spec.id) % 997) / 997,
       spec.bib,
+      spec.pants,
     );
     this.made.push(figure);
     // Without a browser there is nothing to load or to draw.

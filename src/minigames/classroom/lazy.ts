@@ -47,6 +47,15 @@ export class LazySession implements Session {
   act(id: string) {
     this.real?.act?.(id);
   }
+  whileCard(dt: number) {
+    this.real?.whileCard?.(dt);
+  }
+  escape() {
+    return this.real?.escape?.() ?? false;
+  }
+  get quit() {
+    return this.real?.quit;
+  }
   dispose() {
     this.gone = true;
     this.real?.dispose();
@@ -59,13 +68,14 @@ export const lazyGame = (
   title: string,
   modes: MiniGameDef['modes'],
   load: () => Promise<Start>,
-  { walks = false } = {},
+  { walks = false, card }: { walks?: boolean; card?: MiniGameDef['card'] } = {},
 ): MiniGameDef => {
   fetchAhead(load);
   return {
     id,
     title,
     modes,
+    ...(card ? { card } : {}),
     start: (ctx, mode) => new LazySession(load, ctx, mode, walks, !walks),
   };
 };

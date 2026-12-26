@@ -192,3 +192,78 @@
     display: none;
   }
 }
+
+/* A menu of a game: before it starts and while it waits (Esc). */
+.game-menu {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 9;
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(var(--screen-h, 100vh) - 40px);
+  overflow-y: auto;
+  zoom: var(--ui, 1);
+  padding: 22px 26px 18px;
+  border: 1px solid var(--keyline, #f3eee459);
+  border-radius: 14px;
+  background: #0c1130f2;
+  color: var(--marble, #f3eee4);
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+.game-menu h2 {
+  margin: 0;
+  font: 700 30px/1.15 var(--sign, sans-serif);
+  color: var(--sun, #ffc978);
+}
+.game-menu p {
+  margin: 6px 0 14px;
+  font-size: 17px;
+  text-wrap: balance;
+}
+.game-menu ol {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.game-menu ol[data-many] {
+  grid-template-columns: 1fr 1fr;
+}
+.game-menu button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 1px solid #5a68b8;
+  border-radius: 9px;
+  background: var(--enamel, #151d4a);
+  color: inherit;
+  font: 600 17px/1.2 var(--sign, sans-serif);
+  text-align: left;
+  cursor: pointer;
+}
+.game-menu button:hover {
+  border-color: var(--sun, #ffc978);
+  background: var(--cobalt, #2a3f9e);
+}
+.game-menu kbd {
+  flex: none;
+  min-width: 1.7em;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: #ffffff1f;
+  font: 600 13px/1.4 var(--sign, sans-serif);
+  text-align: center;
+}
+.game-menu .game-menu__help {
+  margin: 14px 0 0;
+  font-size: 13.5px;
+  color: var(--marble-dim, #b9bfdc);
+}
+:root:has(.game-menu) :is(.crosshair, .hud-heading, .hud-location, .hud-task) {
+  display: none;
+}

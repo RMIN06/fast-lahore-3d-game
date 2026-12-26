@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { startNewGame } from './helpers';
+import {
+  hasPause,
+  isRally,
+  leaveCricket,
+  startBasketball,
+  startNewGame,
+  startRally,
+} from './helpers';
 
 // The small games answer to the moment and the place that was meant: one short
 // turn of each in the real page, with real events.
@@ -19,6 +26,11 @@ async function open(page: Page, area: string, id: string, mode: string) {
   await phone.getByRole('tab', { name: 'Games' }).click();
   await phone.getByTestId(`play-${id}-${mode}`).click();
   await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
+  if (id === 'futsal') await page.getByTestId('set-go').click();
+  if (id === 'basketball') await startBasketball(page);
+  if (isRally(id)) await startRally(page);
+  if (id === 'paperthrow')
+    await page.getByTestId('card-start').dispatchEvent('click');
   await expect(page.getByTestId('mg-status')).not.toHaveText('Starting…');
 }
 
@@ -103,10 +115,7 @@ const act = (page: Page, id: string) =>
     }
     // Paper throw.
     const state = () => game().hud().classroom.state.split('|');
-    await new Promise((r) => setTimeout(r, 900));
-    key('keydown', 'Space');
-    key('keyup', 'Space');
-    // The teacher may turn round in between: then once more.
+    // Held for 0.4 s. The teacher may turn round in between: then once more.
     for (let i = 0; i < 6 && !game().flying.length; i += 1) {
       await until(() => state()[0] === 'play' && state()[2] === 'write');
       await new Promise((r) => setTimeout(r, 300));
@@ -161,6 +170,9 @@ test('six games answer to the moment and the aim', async ({ page }) => {
         expect(Math.abs(done.error as number)).toBeLessThan(0.09);
       else expect(done.speed).toBeGreaterThan(4);
       await page.keyboard.press('Escape');
+      if (hasPause(id)) await leaveCricket(page);
+      if (id === 'paperthrow')
+        await page.getByTestId('esc-leave').dispatchEvent('click');
       await expect(page.getByTestId('mg-last')).toHaveText(`${id}:exited`);
       await expect(page.getByTestId('mg-leaks')).toHaveText(
         'bodies 0 colliders 0 objects 0',

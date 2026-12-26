@@ -18,6 +18,8 @@ export interface DoorState {
   held: number;
   /** 0 = shut, 1 = fully open (animated). */
   openness: number;
+  /** A mini-game moves this door itself (0..1); nobody is blocked meanwhile. */
+  forced?: number | undefined;
 }
 
 export class DoorSystem {
@@ -41,7 +43,7 @@ export class DoorSystem {
   /** Physically shut (blocks the player) right now? */
   blocking(id: string) {
     const d = this.doors.get(id);
-    return Boolean(d && d.closed && d.held <= 0);
+    return Boolean(d && d.closed && d.held <= 0 && d.forced === undefined);
   }
 
   /**
@@ -65,7 +67,10 @@ export class DoorSystem {
         d.held = near ? NPC_HOLD_SECONDS : Math.max(0, d.held - dt);
       }
       const target = d.closed && d.held <= 0 ? 0 : 1;
-      if (d.openness !== target) {
+      if (d.forced !== undefined) {
+        moving ||= d.openness !== d.forced;
+        d.openness = d.forced;
+      } else if (d.openness !== target) {
         const step = dt / SWING_SECONDS;
         d.openness =
           target > d.openness

@@ -35,9 +35,10 @@ export const later =
 export const titleOf = (id: MiniGameId): string =>
   SHARED_GAMES.find((g) => g.id === id)?.title ?? MINIGAMES[id].title;
 
-const each = (id: MiniGameId, ...modes: string[]): SharedGame => ({
+/** Everybody for himself, in all its modes or only in some of them. */
+const each = (id: MiniGameId, ...some: string[]): SharedGame => ({
   id,
-  modes,
+  modes: some.length ? some : MINIGAMES[id].modes.map((m) => m.id),
   sides: 'each',
   start: later(id, () => import('./each-games').then((m) => m.startEach)),
 });
@@ -109,25 +110,26 @@ export const SHARED_GAMES: readonly SharedGame[] = [
   rally('badminton'),
   rally('tabletennis'),
   // The game for one, for everybody at the same time, with one table of scores.
-  each('quiz', 'five', 'surprise'),
-  each('labdebug', 'four'),
-  each('bookhunt', 'timed'),
-  each('attendance', 'arrows', 'memory'),
-  each('presentation', 'talk'),
-  each('paperthrow', 'round'),
+  each('quiz'),
+  each('labdebug'),
+  each('bookhunt'),
+  each('attendance'),
+  each('presentation'),
+  each('paperthrow'),
   each('sneakphone', 'khansi', 'achanak', 'radar'),
-  each('raindash', 'gate-library', 'library-f', 'gate3-c'),
-  each('photohunt', 'round'),
-  each('fogfriend', 'rounds'),
-  each('ghostrace', 'gate5-f', 'garden-loop', 'gate3-cafe'),
-  each('afterdark', 'night'),
-  each('parkingpuzzle', 'first', 'middle', 'hard'),
-  each('bikerepair', 'friends', 'mystery'),
+  each('raindash'),
+  each('photohunt'),
+  each('fogfriend'),
+  each('ghostrace'),
+  each('afterdark'),
+  each('parkingpuzzle'),
+  each('bikerepair'),
   each('chairush', 'friday'),
-  each('fypdemo', 'chai', 'bus', 'plant'),
+  each('fypdemo'),
   each('examweek', 'new'),
-  each('radio', 'show'),
-  each('rumours', 'today', 'old'),
-  each('farewell', 'walk'),
-  each('societyweek', 'planes', 'poems', 'puddles'),
+  each('radio'),
+  each('rumours'),
+  each('farewell'),
+  each('societyweek'),
+  each('bombfblock'),
 ];

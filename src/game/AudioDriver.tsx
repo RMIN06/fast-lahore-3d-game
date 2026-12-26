@@ -16,6 +16,7 @@ import { quietNow } from '../state/quiet';
 import { loadedCampus } from '../world/campus';
 import { interiorLayouts } from '../world/interiors';
 import { useAppStore } from '../state/app-store';
+import { gameWaits } from '../state/game-waits';
 import { audioEngine, useAudioStore } from '../state/audio-store';
 import { gameClock } from '../state/clock-store';
 import { skyMinutes } from '../state/pretend';
@@ -128,6 +129,7 @@ export function AudioDriver() {
   useFrame((_, delta) => {
     const s = state.current;
     if (!audioEngine.ctx) return;
+    audioEngine.setHeld(gameWaits());
     audioEngine.setVolumes(volumes);
     const yaw = usePlayerStore.getState().yaw;
     audioEngine.setListener(

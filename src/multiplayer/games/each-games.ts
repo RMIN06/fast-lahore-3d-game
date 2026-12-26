@@ -14,8 +14,6 @@ import type {
 } from '../../minigames/parkingpuzzle/game';
 import type { StreetSession } from '../../minigames/streetcricket/game';
 import type { MiniGameContext, Session } from '../../minigames/types';
-import type { StoryStart } from '../../stories/defs';
-import type { StorySession } from '../../stories/kit/stage';
 import { minigameData } from '../../state/minigame-store';
 import { usePlayerStore } from '../../state/player-store';
 import { useTaskStore } from '../../state/task-store';
@@ -116,20 +114,15 @@ const lesson = (id: MiniGameId, limit: number): EachGame => ({
  * `limit` is twice the time of somebody who reads everything and walks.
  */
 const story = (
-  load: () => Promise<{ start: StoryStart }>,
+  id: MiniGameId,
+  points: EachGame['points'],
   unit: string,
   limit: number,
-): EachGame => ({
-  open: async (ctx, mode) => (await load()).start(ctx, mode),
-  place: placeAtHost,
-  points: (s) => (s as StorySession).stage.count(),
-  unit,
-  limit,
-});
+): EachGame => ({ open: same(id), place: placeAtHost, points, unit, limit });
 
 const GAMES: Partial<Record<MiniGameId, EachGame>> = {
-  quiz: { open: same('quiz'), place: placeInRoom },
-  labdebug: { open: same('labdebug'), place: placeInRoom },
+  quiz: lesson('quiz', 600),
+  labdebug: lesson('labdebug', 600),
   bookhunt: { open: same('bookhunt'), place: placeInRoom },
   // One class: 70 s, and three times a scolding.
   sneakphone: lesson('sneakphone', 150),
@@ -209,7 +202,7 @@ const GAMES: Partial<Record<MiniGameId, EachGame>> = {
     },
     points: (s) => {
       const { round, phase } = s as RepairSession;
-      const runs = phase === 'runs' || phase === 'end' ? 1 : 0;
+      const runs = phase === 'ride' || phase === 'end' ? 1 : 0;
       return s.result()?.score.repaired ?? round + runs;
     },
     unit: 'bikes',
@@ -231,34 +224,61 @@ const GAMES: Partial<Record<MiniGameId, EachGame>> = {
   },
   // At one table, one microphone, one chair in the exam: there nobody sees the others.
   fypdemo: {
-    ...story(() => import('../../stories/fypdemo/story'), 'points', 480),
+    // Two for each repaired part, as the game counts; the end adds the rest.
+    ...story(
+      'fypdemo',
+      (s) => {
+        const { answer = 0, sparks } = s.result()?.score ?? {};
+        return pointsIn(s.hud().score) * 2 + answer + (sparks === 0 ? 1 : 0);
+      },
+      'points',
+      480,
+    ),
     hides: true,
   },
   examweek: {
-    ...story(() => import('../../stories/examweek/story'), 'marks', 1200),
+    ...story(
+      'examweek',
+      scored(({ marks = 0 }) => marks),
+      'marks',
+      1200,
+    ),
     hides: true,
   },
   radio: {
-    ...story(() => import('../../stories/radio/story'), 'points', 360),
+    ...story(
+      'radio',
+      scored(({ listeners = 0 }) => listeners),
+      'listeners',
+      480,
+    ),
     hides: true,
   },
-  rumours: {
-    ...story(() => import('../../stories/rumours/story'), 'points', 600),
-    // One for everybody asked. Who finds the source gets much more, and most
-    // with the first name and few questions.
-    points: (s) => {
-      const { found, tries = 1, asked = 0 } = s.result()?.score ?? {};
-      if (!found) return (s as StorySession).stage.count();
-      return (tries === 1 ? 100 : 60) + 5 * left(8, asked);
-    },
-  },
-  // Nobody wins the last walk: five places for everybody who comes along.
-  farewell: story(() => import('../../stories/farewell/story'), 'places', 720),
-  societyweek: story(
-    () => import('../../stories/societyweek/story'),
+  // Five stars, and one more for each whisper that was caught.
+  rumours: story(
+    'rumours',
+    scored(({ stars = 0, caught = 0 }) => stars * 10 + caught),
     'points',
-    660,
+    900,
   ),
+  farewell: story(
+    'farewell',
+    scored(({ hits = 0, eggs = 0, prizes = 0 }) => hits + eggs + prizes * 5),
+    'points',
+    1200,
+  ),
+  societyweek: story('societyweek', undefined, 'points', 660),
+  bombfblock: {
+    ...story(
+      'bombfblock',
+      // A hundred for the boom, less for each time the guard caught you.
+      scored(({ points = 0, caught = 0 }) =>
+        points ? Math.max(10, 100 - caught * 10) : 0,
+      ),
+      'points',
+      900,
+    ),
+  },
   streetcricket: {
     open: async (ctx) => {
       const game = await import('../../minigames/streetcricket/game');

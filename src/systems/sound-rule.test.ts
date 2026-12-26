@@ -21,18 +21,32 @@ const ALLOWED: Record<string, RegExp> = {
   'bells and whistles of real things': /^bell$|^whistle(-long)?$/,
   'weather, water, air':
     /^(air|leaves|rain|room-rain|thunder|fountain|jets|puddle)$/,
+  'rain, an umbrella and wet cars': /^fx-rain-\w+$/,
   'rooms and machines': /^(room|corridor|hush|fans|ceiling-fan|ac|sizzle)$/,
   'the street': /^(traffic|car|bike|rickshaw|horn)$|^moto-\w+$/,
   animals:
     /^(sparrow|myna|crow|bulbul|dove|kite|parakeet|flutter|crickets|cricket-near|meow|owl)$/,
   'people: voices, claps, coughs':
-    /^(murmur|applause|whisper)$|^cough-(low|high)$|^call-(friend|deep|seller|high|you)$|^clap-(friend|other)$/,
+    /^(murmur|applause|whisper)$|^crowd-(hum|roar|ooh)$|^cricket-appeal$|^cough-(low|high)$|^call-(friend|deep|seller|high|you)$|^clap-(friend|other)$/,
   'games: balls, bats, wood, paper':
     /^bounce-\w+-\w+$|^ball-(kick|catch|bounce)$|^cricket-(bat|edge|stumps)$|^goal-(post|net)$|^basket-(rim|board|net)$|^(swing|racket-hit|shuttle-land|paddle-hit)$|^piece-(place|lift|slide|capture|topple)$|^carrom-(flick|hit|cushion|pocket|place)$|^marker-(write|cap)$|^paper-(wet|crumple|hit|bin)$|^desk-slap$/,
   'the tea counter':
     /^tea-(pour|boil|flame|fry|bottle|coins|till)$|^(sip|blow)$/,
   'clicks and knocks':
     /^ui-(click|toggle|confirm|back|error)$|^phone-(open|close|message|tap|sizzle|miss|buzz)$|^talk-(open|next|close)$|^(notice|your-turn|go-tick)$/,
+  "the heart in one's ears": /^fx-heart-beat$/,
+  'the class in close-up: throats, breath, a room that hums, chalk, paper, a floor':
+    /^fx-class-(mumble|name|here|present|oye|side)-(low|high)$|^fx-class-(giggle|laughter|snore|breath-in|breath-out|pant|tense|tick|remote|creak|clap|chalk|chalk-throw|stand|ovation|slip|fall|papers|bump|skid|closing|bang|tickoff|gasp)$/,
+  'campus radio: seven silly buttons, a telephone, a lamp, throats':
+    /^fx-radio-(buzzer|crowd|donkey|horn|thunder|applause|cricket|giggle|gasp|ring|pickup|hangup|lamp|flip|button|howl|tape|low|high|line)$/,
+  'society week: paper, wind, water, a frog, a hall of people, and the duff':
+    /^fx-societyweek-(crease|sheet|throw|wind|land|tape|fry|dum|tak|wah|mutter|word|ball|bonk|shoe|blow|inhale|water|frog|plop|splash|bump|gurgle|whistle)$/,
+  'rumours and farewell: laughing people, whispers, powder, eggs, an old bus':
+    /^fx-(laughs|rumours|farewell)-\w+$/,
+  'the torn photo: paper, leaves, dust, books, tape, a lock':
+    /^fx-mystery-(flutter|catch|develop|leaves|wipe|lift|book|drag|tape|press|tooth|bolt|lid|spring|wings|turn|tick|glitter|pocket)$/,
+  'the remade games: tools, engines, stones, glass, doors, paper, night animals':
+    /^fx-(bike|bomb|caught|demo|drive|exam|lab|laugh|night|paper|quiz|ui)-[\w-]+$/,
   'the duff':
     /^duff-win$|^(well-done|too-bad|checkpoint|go-start)$|^rhythm-(courtyard|long-way|lamps-on|at-the-gate)$/,
 };
@@ -130,7 +144,7 @@ describe('nothing in the game plays or offers music', () => {
       /\.(mp3|ogg|oga|opus|wav|m4a|aac|flac|mid|midi|webm|mp4)$/i,
     );
     for (const f of recordings)
-      expect(f).toMatch(/^public\/audio\/(footsteps|voices)/);
+      expect(f).toMatch(/^public\/audio\/(footsteps|voices|radio)/);
   });
 });
 
@@ -206,9 +220,7 @@ describe('clicks, knocks and the duff hold no notes', () => {
 
   test("the mystery's own sounds: a known list, never two notes", () => {
     expect(Object.keys(MYSTERY).sort()).toEqual(
-      'buzz found glint hollow item knock locked mew open purr shutter write wheel wrong'
-        .split(' ')
-        .sort(),
+      'buzz found glint item mew purr shutter write wrong'.split(' ').sort(),
     );
     for (const [id, sound] of Object.entries<Sound>(MYSTERY)) {
       const steady = (sound.notes ?? []).filter((n) => !n.to && n.f > 250);

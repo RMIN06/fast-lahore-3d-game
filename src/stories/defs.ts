@@ -1,4 +1,5 @@
 import type {
+  GameCard,
   MiniGameContext,
   MiniGameDef,
   MiniGameHud,
@@ -13,7 +14,6 @@ export type StoryStart = (ctx: MiniGameContext, mode: string) => Session;
 
 /** Stands in for a story until its module has arrived. */
 class Arriving implements Session {
-  readonly freeMovement = true;
   private inner?: Session;
   private failed = false;
   private gone = false;
@@ -39,8 +39,21 @@ class Arriving implements Session {
     );
   }
 
+  get freeMovement() {
+    return this.inner?.freeMovement ?? true;
+  }
   get ownsCamera() {
     return this.inner?.ownsCamera ?? false;
+  }
+  get quit() {
+    return this.inner?.quit;
+  }
+  escape() {
+    return this.inner?.escape?.() ?? false;
+  }
+  /** Behind the start card and the Esc menu. */
+  whileCard(dt: number) {
+    this.inner?.whileCard?.(dt);
   }
   update(dt: number) {
     this.inner?.update(dt);
@@ -65,6 +78,9 @@ class Arriving implements Session {
   act(id: string) {
     this.inner?.act?.(id);
   }
+  get pace() {
+    return this.inner?.pace;
+  }
   dispose() {
     this.gone = true;
     this.inner?.dispose();
@@ -76,10 +92,12 @@ const story = (
   title: string,
   modes: MiniGameDef['modes'],
   load: () => Promise<{ start: StoryStart }>,
+  card?: MiniGameDef['card'],
 ): MiniGameDef => ({
   id,
   title,
   modes,
+  ...(card ? { card } : {}),
   start: (ctx, mode) => new Arriving(ctx, mode, load),
 });
 
@@ -92,6 +110,14 @@ export const fypdemo = story(
     { id: 'plant', label: 'Plant robot' },
   ],
   () => import('./fypdemo/story'),
+  {
+    goal: 'Repair the machine before the judges reach your table.',
+    keys: [
+      ['Mouse', 'grab, pull and turn the parts'],
+      ['1 2 3', 'answer the judges'],
+    ],
+    picture: '/games/cards/fypdemo.webp',
+  },
 );
 
 export const examweek = story(
@@ -102,6 +128,15 @@ export const examweek = story(
     { id: 'new', label: 'Start the week again' },
   ],
   () => import('./examweek/story'),
+  {
+    goal: 'Read at night, run in the morning, write what you remember.',
+    keys: [
+      ['Mouse', 'mark, grab and write'],
+      ['Space', 'head up, jump, slide'],
+      ['A D', 'run to the side'],
+    ],
+    picture: '/games/cards/examweek.webp',
+  },
 );
 
 export const rumours = story(
@@ -109,9 +144,20 @@ export const rumours = story(
   'Campus rumours',
   [
     { id: 'today', label: 'The rumour of today' },
-    { id: 'old', label: 'An older one' },
+    { id: 'old', label: 'Another one' },
   ],
   () => import('./rumours/story'),
+  {
+    picture: '/games/cards/rumours.webp',
+    goal: 'Run after the whisper, and in every telling click the one thing that was added. You win when you catch the one who began it.',
+    keys: [
+      ['W A S D', 'Walk'],
+      ['Shift', 'Run'],
+      ['Mouse', 'Look round'],
+      ['Click or E', 'Grab the whisper, or say: that one!'],
+      ['F (hold)', 'See the photo of the telling before'],
+    ],
+  },
 );
 
 export const radio = story(
@@ -119,14 +165,66 @@ export const radio = story(
   'Campus radio',
   [{ id: 'show', label: 'Go on air' }],
   () => import('./radio/story'),
+  {
+    goal: 'Four prank calls, live on air. Answer while they talk, and press the right sound in the pause. Fill the meter.',
+    keys: [
+      ['1 2', 'Say this or that'],
+      ['Z … M', 'Sound buttons (or click them)'],
+      ['Mouse', 'Look and press'],
+      ['Red button', 'Do not'],
+    ],
+    picture: '/games/cards/radio.webp',
+  },
 );
 
 export const farewell = story(
   'farewell',
   'Farewell day',
-  [{ id: 'walk', label: 'The last walk' }],
+  [{ id: 'walk', label: 'The last day' }],
   () => import('./farewell/story'),
+  {
+    picture: '/games/cards/farewell.webp',
+    goal: 'Colour, eggs and cake with your friends, a shirt to write on, one photo, and the last bus. Hit them before they hit you.',
+    keys: [
+      ['Hold click', 'Throw: longer is farther'],
+      ['Mouse', 'Aim, write, wipe, wave'],
+      ['W A S D', 'Run and dodge'],
+      ['F', 'Duck'],
+      ['Space', 'Jump in the photo'],
+    ],
+  },
 );
+
+const SOCIETY_CARDS: Record<string, GameCard> = {
+  planes: {
+    goal: 'Fold a paper plane, throw it, and fly behind it. The longest of three throws wins.',
+    keys: [
+      ['Mouse', 'Fold along the line, then aim'],
+      ['Hold click', 'Throw: let go at the right power'],
+      ['A D', 'A little left or right in the air'],
+      ['W S', 'Nose down or up'],
+    ],
+    picture: '/games/cards/societyweek.webp',
+  },
+  poems: {
+    goal: 'Say your verse in time with the duff. If they do not like it, paper flies: get out of its way.',
+    keys: [
+      ['Space', 'Say the big word on the beat'],
+      ['A D', 'Step aside'],
+      ['S', 'Duck'],
+    ],
+    picture: '/games/cards/societyweek-poems.webp',
+  },
+  puddles: {
+    goal: 'Blow your paper boat through all the puddles, before the other three.',
+    keys: [
+      ['Mouse', 'Where you blow from'],
+      ['Hold click', 'Blow'],
+      ['Let go', 'Breathe in'],
+    ],
+    picture: '/games/cards/societyweek-puddles.webp',
+  },
+};
 
 export const societyweek = story(
   'societyweek',
@@ -137,4 +235,5 @@ export const societyweek = story(
     { id: 'puddles', label: 'Puddles' },
   ],
   () => import('./societyweek/story'),
+  (mode) => SOCIETY_CARDS[mode] ?? SOCIETY_CARDS.planes!,
 );

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { startNewGame } from './helpers';
+import { leaveCricket, startFutsal, startNewGame } from './helpers';
 
 // M14 acceptance: no console errors in a 30-minute soak. Runs only with
 // `npm run test:soak` (SOAK=1). The game runs at ×4 through a full day while
@@ -100,8 +100,15 @@ test(`soak: ${MINUTES} minutes of play without console errors`, async ({
       // The button is only there while the player stands at the venue.
       if (await play.isVisible()) {
         await play.click();
-        await page.waitForTimeout(8000);
-        await leave(page);
+        if (place === 'area:futsal') {
+          await startFutsal(page);
+          await page.waitForTimeout(8000);
+          await page.keyboard.press('Escape');
+          await leaveCricket(page);
+        } else {
+          await page.waitForTimeout(8000);
+          await leave(page);
+        }
         games += 1;
       } else await page.keyboard.press('KeyP');
     }

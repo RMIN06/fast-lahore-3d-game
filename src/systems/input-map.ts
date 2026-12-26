@@ -1,7 +1,8 @@
 // Single control table (GAMEPLAY_SPEC §2), layered by context. Inputs never
 // conflict within a layer; the same key may mean different things in different layers.
 
-export type InputContext = 'explore' | 'dialogue' | 'minigame' | 'menu';
+export type InputContext =
+  'explore' | 'dialogue' | 'minigame' | 'menu' | 'drive';
 
 export type InputAction =
   | 'moveForward'
@@ -22,6 +23,10 @@ export type InputAction =
   | 'pause'
   | 'primary'
   | 'secondary'
+  | 'handbrake'
+  | 'horn'
+  | 'headlights'
+  | 'reset'
   | `choice${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}`;
 
 /** Key codes use KeyboardEvent.code; mouse buttons use Mouse0 (left) / Mouse2 (right). */
@@ -63,6 +68,25 @@ export const INPUT_MAP: Record<InputContext, Record<string, InputAction>> = {
     Space: 'jump',
     KeyE: 'interact',
     KeyF: 'tackle',
+    Mouse0: 'primary',
+    Mouse2: 'secondary',
+    Escape: 'pause',
+  },
+  // At the wheel; W A S D and the arrows are gas, brake and steering. Also in
+  // a small game that lets the player drive, so its own keys stay.
+  drive: {
+    ...movement,
+    ...choices,
+    Space: 'handbrake',
+    KeyC: 'toggleCamera',
+    KeyV: 'toggleCamera',
+    KeyE: 'interact',
+    KeyH: 'horn',
+    KeyF: 'headlights',
+    KeyR: 'reset',
+    KeyP: 'phone',
+    KeyM: 'map',
+    KeyT: 'timePanel',
     Mouse0: 'primary',
     Mouse2: 'secondary',
     Escape: 'pause',

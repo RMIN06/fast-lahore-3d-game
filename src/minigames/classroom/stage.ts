@@ -1,4 +1,13 @@
-import { Group, MathUtils, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import {
+  Group,
+  HalfFloatType,
+  MathUtils,
+  Mesh,
+  MeshStandardMaterial,
+  PerspectiveCamera as Lens,
+  Vector3,
+  WebGLRenderTarget,
+} from 'three';
 import type { Look, Press } from '../../systems/input-map';
 import type {
   BufferGeometry,
@@ -19,7 +28,7 @@ import { seatAt } from '../../state/seats';
 import { DEFAULT_AVATAR } from '../../systems/save';
 import { loadedCampus } from '../../world/campus';
 import { CharacterRig } from '../../world/character-mesh';
-import { npcLook, WORSHIPPERS } from '../../world/npc-meshes';
+import { npcLook } from '../../world/npc-meshes';
 import { actSpec } from '../../realism/acts';
 import type { ActName, HeldSpec } from '../../realism/acts';
 import { HeldThings } from '../../realism/held';
@@ -29,8 +38,10 @@ import type { Stance } from '../sports/athlete';
 import { Players } from '../sports/players';
 import type { MiniGameContext, Vec3 } from '../types';
 import type { Venue } from '../venue';
+import { bagDown } from './bag-down';
 import { WallClock } from './clock';
 import { clutterFor, clutterShape, labClutter } from './clutter';
+import { closeUp } from './fine-hands';
 import { Talk } from './hud';
 import { actOf, pairAct } from './mates';
 import type { Work } from './mates';
@@ -58,6 +69,8 @@ interface Mate {
   habit: number;
   /** Takes out a phone instead of listening (presentation). */
   bored: boolean;
+  /** Stands in front of the chair (applause of the whole class). */
+  up: boolean;
   /** Something they do once, instead of their work. */
   act: ActName | undefined;
   /** Seconds since it began; it waits below 0. */
@@ -96,6 +109,9 @@ export function mateLook({ id: seat }: Pick<Seat, 'id'>) {
 const earlier = (a: Press | undefined, b: Press | undefined) =>
   !a ? b : !b || a.ago > b.ago ? a : b;
 
+/** `rate` of `film` for a cut to another place. */
+export const CUT = 1000;
+
 /** Stages in use, until they are disposed. */
 const open = new Set<ClassStage>();
 
@@ -118,6 +134,8 @@ export class ClassStage {
   readonly players = new Players();
   readonly talk = new Talk();
   readonly athletes: Athlete[] = [];
+  /** Bodies whose hands are seen from close by, until they have fine ones. */
+  readonly close: Athlete[] = [];
   readonly mates: Mate[] = [];
   readonly avatar = useAppStore.getState().profile?.avatar ?? DEFAULT_AVATAR;
   /** Where the class looks (room frame). */
@@ -128,8 +146,12 @@ export class ClassStage {
   readonly limit = { yaw: 1.1, up: 0.5, down: 0.7 };
   /** What the class does with its hands; undefined: only listens. */
   work: Work | undefined;
+  /** Everybody looks at `attention`, nobody into the notes. */
+  allEyes = false;
   /** Notebooks lie on the desks. */
   notes = true;
+  /** The class stops in the middle of its movement; the others go on. */
+  frozen = false;
   private readonly hands: HeldThings;
   private readonly clock: WallClock | undefined;
   private readonly keys = new Set<string>();
@@ -275,6 +297,7 @@ export class ClassStage {
     );
     this.athletes.push(a);
     this.frame.add(a.root);
+    if (more.you) this.close.push(a);
     return a;
   }
 
@@ -284,6 +307,7 @@ export class ClassStage {
     seats.forEach((seat, i) => {
       const { body, look } = mateLook(seat);
       const rig = new CharacterRig(body, look);
+      this.undo.push(bagDown(rig));
       rig.group.name = `classmate:${i}`;
       rig.group.position.set(seat.x, 0, seat.z);
       rig.minLevel = i < 4 ? 0 : 1;
@@ -296,6 +320,7 @@ export class ClassStage {
         look: rig.lookAt,
         habit: (hash(`habit:${seat.id}`) % 1000) / 1000,
         bored: false,
+        up: false,
         act: undefined,
         actTime: 0,
         actFor: 0,
@@ -323,8 +348,8 @@ export class ClassStage {
   }
 
   /**
-   * Everything that these people brought lies on their desks and beside them.
-   * Bags only for those who surely wear none (npc-meshes.ts, WORSHIPPERS).
+   * Everything that these people brought lies on their desks and beside them;
+   * nobody has a bag on the back (bag-down.ts).
    */
   bring(seats: readonly Seat[]) {
     if (typeof document === 'undefined') return;
@@ -332,10 +357,7 @@ export class ClassStage {
     const shape = clutterShape(
       room.pc
         ? labClutter(seats, room.pc === 'bench' ? 0.6 : 0.39)
-        : clutterFor(room, seats, (seat) => {
-            const { body, look } = mateLook(seat);
-            return !WORSHIPPERS[body].includes(look.person!);
-          }),
+        : clutterFor(room, seats),
     );
     if (!shape) return;
     const mesh = new Mesh(
@@ -363,6 +385,15 @@ export class ClassStage {
         m.turn = seconds * (0.7 + m.habit * 0.6);
         m.turnTo.set(x, y, z);
       }
+  }
+
+  /** Everybody stops working and looks at one place, for so long (s). */
+  stare(x: number, y: number, z: number, seconds: number) {
+    for (const m of this.mates) {
+      m.act = undefined;
+      m.turn = seconds;
+      m.turnTo.set(x, y, z);
+    }
   }
 
   /** Up to `count` people who are free do this, one after the other. */
@@ -509,6 +540,7 @@ export class ClassStage {
     pitch: number,
     fov: number,
     rate = 14,
+    roll = 0,
   ) {
     const camera = this.ctx.camera as PerspectiveCamera;
     this.eye.set(x, y, z);
@@ -528,6 +560,8 @@ export class ClassStage {
       camera.updateProjectionMatrix();
     }
     this.eyeNow.lerp(this.eye, ease(rate, dt));
+    // A cut: the lens is there at once as well.
+    if (rate >= CUT) this.fov = fov;
     this.fov += (fov - this.fov) * ease(5, dt);
     if (Math.abs(camera.fov - this.fov) > 0.02) {
       camera.fov = this.fov;
@@ -536,25 +570,61 @@ export class ClassStage {
     const p = worldOf(this.room, this.eyeNow.x, this.eyeNow.y, this.eyeNow.z);
     camera.position.set(p[0], p[1], p[2]);
     camera.rotation.order = 'YXZ';
-    camera.rotation.set(pitch, this.room.yaw - yaw, 0);
+    camera.rotation.set(pitch, this.room.yaw - yaw, roll);
   }
 
   // ------------------------------------------------------------------- frame
 
+  /**
+   * Draws the whole class once into a tiny picture that nobody sees: shaders,
+   * shapes and textures are ready before the lens turns to them, so the first
+   * look at thirty people does not freeze the game. For the start card.
+   */
+  warm() {
+    const { renderer } = this.ctx;
+    if (!renderer) return;
+    let top: Object3D = this.frame;
+    while (top.parent) top = top.parent;
+    const { frame, room } = this;
+    const shown = frame.visible;
+    frame.visible = true;
+    const lens = new Lens(95, 16 / 9, 0.05, 60);
+    lens.position.set(...worldOf(room, 0, 1.9, 0.2));
+    lens.lookAt(...worldOf(room, 0, 0.9, room.depth * 0.6));
+    lens.updateMatrixWorld();
+    // The same kind of picture as the film the game is drawn into.
+    const small = new WebGLRenderTarget(64, 36, { type: HalfFloatType });
+    const before = renderer.getRenderTarget();
+    renderer.setRenderTarget(small);
+    renderer.render(top, lens);
+    renderer.setRenderTarget(before);
+    small.dispose();
+    frame.visible = shown;
+  }
+  /** `warm` twice on the start card: the bodies may come a moment later. */
+  warmOnCard(clock: number) {
+    if (this.warmed > 1 || clock < (this.warmed ? 1.6 : 0.4)) return;
+    this.warmed += 1;
+    this.warm();
+  }
+  private warmed = 0;
+
   /** Everybody's body in this frame; call after the game has moved them. */
   update(dt: number) {
-    this.time += dt;
+    if (!this.frozen) this.time += dt;
     if (!this.guest) this.mouse();
     this.talk.update(dt);
     for (let i = 0; i < this.athletes.length; i += 1) {
       const a = this.athletes[i]!;
       if (a.root.visible) a.update(dt);
     }
+    for (let i = this.close.length - 1; i >= 0; i -= 1)
+      if (closeUp(this.close[i]!, (g) => this.own(g))) this.close.splice(i, 1);
     this.clock?.update();
     const { frame, hands } = this;
     hands.begin();
     for (let i = 0; i < this.mates.length; i += 1)
-      this.live(this.mates[i]!, dt);
+      this.live(this.mates[i]!, this.frozen ? 0 : dt);
     hands.end();
     frame.updateMatrixWorld();
   }
@@ -568,7 +638,7 @@ export class ClassStage {
       else if (m.actTime >= 0) act = m.act;
     }
     if (m.turn > 0) m.turn -= dt;
-    else if (!act && !m.bored && this.work)
+    else if (!act && !m.bored && !m.up && this.work)
       act =
         (m.friend && this.work === 'write'
           ? pairAct(m.friend.side, m.friend.first, m.friend.habit, this.time)
@@ -577,12 +647,22 @@ export class ClassStage {
     const beat = Math.sin(this.time * (0.13 + m.habit * 0.1) + m.habit * 40);
     // PersonRig reads the look in its parent's frame, like its own place.
     if (m.turn > 0) m.look.copy(m.turnTo);
-    else if (m.bored || (!this.work && beat > 0.55 - m.habit * 0.4))
+    else if (
+      m.bored ||
+      (!this.work && !this.allEyes && beat > 0.55 - m.habit * 0.4)
+    )
       m.look.set(m.seat.x + 0.05, 0.75, m.seat.z - 0.62);
     else m.look.copy(this.attention);
+    this.twist(m, act === undefined && this.allEyes, dt);
     // The head belongs to the clip while there is one.
     m.rig.lookAt = act ? undefined : m.look;
     const { moving } = this;
+    const place = m.rig.group.position;
+    // On the chair until the applause has reached this row.
+    const up = m.up && !(m.act && m.actTime < 0);
+    place.z += (m.seat.z - (up ? 0.3 : 0) - place.z) * ease(6, dt);
+    moving.state = up ? 'idle' : 'sit';
+    moving.lively = up;
     moving.dt = dt;
     moving.act = act;
     moving.actTime = act && act === m.act ? m.actTime : undefined;
@@ -590,7 +670,36 @@ export class ClassStage {
     moving.seat = m.height;
     moving.activity = m.bored ? 'phone' : 'none';
     m.rig.move(moving);
-    this.hands.add(m.rig, this.notes && !this.room.pc ? NOTEBOOK : undefined);
+    this.hands.add(
+      m.rig,
+      this.notes && !this.room.pc && !m.up ? NOTEBOOK : undefined,
+    );
+  }
+
+  /** Somebody behind the class: the whole body turns on the chair, then the head. */
+  private twist(m: Mate, on: boolean, dt: number) {
+    const { group } = m.rig;
+    const want = on
+      ? Math.atan2(-(m.look.x - m.seat.x), -(m.look.z - m.seat.z))
+      : 0;
+    const behind = Math.abs(want) > 1.2;
+    const body = behind
+      ? Math.sign(want) * Math.min(1.15, want * want * 0.4)
+      : 0;
+    group.rotation.y += (body - group.rotation.y) * ease(5 + m.habit * 3, dt);
+    if (!behind) return;
+    // As far round as a neck goes; the eyes do the rest.
+    const a = Math.sign(want) * Math.min(Math.abs(want), 1.15 + 1.5);
+    m.look.set(
+      m.seat.x - Math.sin(a) * 3,
+      m.look.y,
+      m.seat.z - Math.cos(a) * 3,
+    );
+  }
+
+  /** For things that a game changes outside of its own room. */
+  onEnd(undo: () => void) {
+    this.undo.push(undo);
   }
 
   /** Where a speaker is on the screen, for the captions. */

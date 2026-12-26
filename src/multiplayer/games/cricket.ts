@@ -5,21 +5,16 @@ import {
   chooseField,
   moveField,
   placeField,
-} from '../../minigames/cricket/ai';
-import type { FieldName } from '../../minigames/cricket/ai';
-import {
-  delivery,
-  kindOf,
-  release,
-  RUNUP,
-} from '../../minigames/cricket/bowling';
-import type { Delivery } from '../../minigames/cricket/bowling';
-import { Cricket, spotsOf } from '../../minigames/cricket/game';
-import { overs, now, situation } from '../../minigames/cricket/match';
-import { BOWLERS, US } from '../../minigames/cricket/people';
-import type { Batter } from '../../minigames/cricket/people';
-import { FIELDING } from '../../minigames/cricket/play';
-import type { Play, Setup } from '../../minigames/cricket/play';
+} from '../match/cricket/ai';
+import type { FieldName } from '../match/cricket/ai';
+import { delivery, kindOf, release, RUNUP } from '../match/cricket/bowling';
+import type { Delivery } from '../match/cricket/bowling';
+import { Cricket, spotsOf } from '../match/cricket/game';
+import { overs, now, situation } from '../match/cricket/match';
+import { BOWLERS, US } from '../match/cricket/people';
+import type { Batter } from '../match/cricket/people';
+import { FIELDING } from '../match/cricket/play';
+import type { Play, Setup } from '../match/cricket/play';
 import type { Athlete } from '../../minigames/sports/athlete';
 import { STEP } from '../../minigames/sports/flight';
 import { clamp } from '../../minigames/sports/stage';

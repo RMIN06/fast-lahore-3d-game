@@ -36,14 +36,17 @@ test('no private photo is named in the data as it is built', () => {
       'reference/maps/student-map.png',
       '',
     );
-    // Friends ask the player for a photo in this one: there it is a word of the
-    // game. Nothing else is let through, there or elsewhere.
-    const said = file === 'data/group-photo.json';
+    // People talk in these: friends ask for a photo, a torn one is looked for,
+    // somebody was filmed with a samosa. There it is a word of the game.
+    const said =
+      /^data\/(group-photo|mystery[\\/]story|stories[\\/]\w+)\.json$/.test(
+        file,
+      );
     // Prints the words around the find: put them under a key that ends in `note`.
     expect(
       built.match(
         said
-          ? /.{0,40}(\bowner\b|\bvideos?\b|reference\/).{0,40}/i
+          ? /.{0,40}(\bowner\b|reference\/).{0,40}/i
           : /.{0,40}(\bowner\b|\bphotos?\b|\bvideos?\b|reference\/).{0,40}/i,
       ),
       file,

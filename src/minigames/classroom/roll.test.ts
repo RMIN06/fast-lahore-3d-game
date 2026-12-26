@@ -65,6 +65,8 @@ test('time for the way is fair', () => {
   const s = fairSeconds(path, 4, true);
   expect(s).toBeGreaterThan(110 / 4);
   expect(fairSeconds(path, 4, false)).toBeGreaterThan(s);
+  // What stands in the way has its own time.
+  expect(fairSeconds(path, 4, true, 5)).toBe(s + 5);
   const p = { x: 0, y: 0, z: 0, yaw: 0 };
   expect(along(path, 40, p)).toBe(true);
   expect(p.x).toBeCloseTo(40);

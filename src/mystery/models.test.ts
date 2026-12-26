@@ -1,9 +1,8 @@
 import { beforeAll, describe, expect, test, vi } from 'vitest';
-import { Box3, Mesh, Vector3 } from 'three';
+import { Box3, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import type { Material, Object3D } from 'three';
 import { ITEMS } from './data';
 import {
-  buildAnswer,
   buildBox,
   buildClue,
   buildItem,
@@ -11,8 +10,12 @@ import {
   ITEM_MODELS,
   wheelTurn,
 } from './models';
+import { buildCover, STROKES } from './covers';
+import type { HandGoal } from './covers';
 import { mysterySamples, shaderKind } from './prepare';
-import { SHOWN } from './schema';
+import { buildRoll, buildSamosa, buildToyCamera, PaperSwarm } from './props';
+import { COVERS, SHOWN } from './schema';
+import { TornPhoto } from './torn-photo';
 
 // Pictures are drawn on a canvas; here every drawing call simply does nothing.
 beforeAll(() => {
@@ -78,6 +81,41 @@ test('the box has four wheels and a lid; ten digits go once around', () => {
   expect(wheelTurn(9) - wheelTurn(0)).toBeCloseTo(Math.PI * 1.8);
 });
 
+const photo = () => {
+  const group = new Group();
+  group.add(...new TornPhoto(['a', 'b', 'c', 'd'], 'e', [1, 2, 3, 4]).pieces);
+  // The strips of tape are made in play.ts.
+  group.add(
+    new Mesh(undefined, new MeshStandardMaterial({ transparent: true })),
+  );
+  return group;
+};
+
+describe.each(COVERS)('cover "%s"', (cover) => {
+  test('a whole search moves it aside, with a sound for every stroke', () => {
+    const thing = buildCover(cover);
+    const goal = (): HandGoal => ({
+      at: new Vector3(),
+      curl: 0,
+      twist: 0,
+      wrist: 0,
+    });
+    const hands: [HandGoal, HandGoal] = [goal(), goal()];
+    const heard: string[] = [];
+    let furthest = 0;
+    for (let i = 0; i <= 240; i += 1) {
+      thing.move(i / 240, 1 / 60, hands, (s) => heard.push(s));
+      for (const h of hands) furthest = Math.max(furthest, h.at.length());
+    }
+    expect(heard.length).toBeGreaterThanOrEqual(STROKES);
+    expect(Number.isFinite(furthest)).toBe(true);
+    // Arms are not longer than that from where one kneels.
+    expect(furthest).toBeLessThan(1.3);
+    thing.dispose();
+    expect(thing.group.parent).toBeNull();
+  });
+});
+
 test('the shader of every thing is prepared before play', () => {
   const kinds = (o: Object3D) => {
     const found = new Set<string>();
@@ -91,16 +129,22 @@ test('the shader of every thing is prepared before play', () => {
   const prepared = new Set(kinds(mysterySamples()));
   const things: [string, Object3D][] = [
     ...ITEM_MODELS.map((id): [string, Object3D] => [id, buildItem(id).group]),
-    ...SHOWN.flatMap((show) =>
-      [true, false].map((up): [string, Object3D] => [
-        show,
-        buildClue(show, up).group,
+    ...SHOWN.map((show): [string, Object3D] => [show, buildClue(show).group]),
+    ...COVERS.flatMap((cover) =>
+      [true, false].map((box): [string, Object3D] => [
+        cover,
+        buildCover(cover, box).group,
       ]),
     ),
+    ['roll', buildRoll().group],
+    ['samosa', buildSamosa().group],
+    ['toy camera', buildToyCamera().group],
+    ['confetti', new PaperSwarm('confetti', 3).group],
+    ['butterflies', new PaperSwarm('butterflies', 3).group],
+    ['photo', photo()],
     ['box', buildBox('key').group],
     ['box', buildBox('letter').group],
     ['box', buildBox('medal').group],
-    ['answer', buildAnswer(7).group],
     ['lanterns', buildLanterns(2).group],
   ];
   const used = new Set<string>();
@@ -109,7 +153,7 @@ test('the shader of every thing is prepared before play', () => {
       expect(prepared, `${name} needs its own sample`).toContain(kind);
       used.add(kind);
     }
-  expect(prepared.size).toBe(used.size);
+  expect([...prepared].filter((kind) => !used.has(kind))).toEqual([]);
 });
 
 test('lanterns only rise', () => {

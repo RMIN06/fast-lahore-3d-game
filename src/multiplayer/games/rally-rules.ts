@@ -1,5 +1,5 @@
-import { newRally, point, winnerOf } from '../../minigames/rally';
-import type { Rally, RallyRules } from '../../minigames/rally';
+import { newRally, point, winnerOf } from '../match/rally';
+import type { Rally, RallyRules } from '../match/rally';
 import type { Match, Member } from '../protocol';
 
 // Badminton and table tennis for two teams, with the points and the service of

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { startNewGame } from './helpers';
+import { leaveCricket, startNewGame } from './helpers';
 
 // The phone: home screen and apps, the Games app with "Take me there", the
 // games on the phone, camera and album, class group, duff.
@@ -144,7 +144,9 @@ test('Games app: show the way, go now, and E to play', async ({ page }) => {
   await chooser.getByTestId('choose-futsal-quick').click();
   await expect(chooser).toBeHidden();
   await expect(prompt).toBeHidden();
+  await expect(page.getByTestId('futsal-setup')).toBeVisible();
   await page.keyboard.press('Escape');
+  await leaveCricket(page);
   const result = page.getByTestId('mg-result');
   await expect(result).toBeVisible();
 

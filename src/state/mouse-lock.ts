@@ -6,7 +6,7 @@ let onPurpose = false;
 
 /** Gives the mouse back to the player: a menu opens, a game is played with the mouse. */
 export function freeMouse(): void {
-  if (!document.pointerLockElement) return;
+  if (!globalThis.document?.pointerLockElement) return;
   onPurpose = true;
   void document.exitPointerLock();
 }

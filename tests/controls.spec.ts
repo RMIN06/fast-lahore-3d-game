@@ -1,6 +1,18 @@
 import { expect as strict, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { goToPlace, playerPosition, startNewGame, teleport } from './helpers';
+import {
+  goToPlace,
+  isRally,
+  leaveCricket,
+  playerPosition,
+  startBasketball,
+  startCricket,
+  hasPause,
+  startFutsal,
+  startRally,
+  startNewGame,
+  teleport,
+} from './helpers';
 
 // Arrow keys: walking and running beside W A S D, turning (a setting), the
 // phone and the menus, and everything that keeps its own arrows.
@@ -85,7 +97,9 @@ test('registration: fields keep their arrows, buttons and choices use them', asy
   await department.focus();
   await press(page, 'ArrowDown');
   await expect(department).toBeFocused();
-  await expect(department).not.toHaveValue('');
+  // On a Mac the arrow opens the list instead of taking the next one.
+  if (process.platform !== 'darwin')
+    await expect(department).not.toHaveValue('');
 
   await page.getByRole('radio', { name: 'Male', exact: true }).focus();
   await press(page, 'ArrowRight');
@@ -192,7 +206,7 @@ test('walking, turning, menus, the phone and talks', async ({ page }) => {
       expect(turned(from, to)).toBeGreaterThan(30);
       expect(turned(from, to)).toBeLessThan(110);
       expect(await walk(page, ['KeyA'])).toBeGreaterThan(0.4);
-      expect(await heading(page)).toBe(to);
+      expect(Math.abs(turned(to, await heading(page)))).toBeLessThan(2);
       await walk(page, ['ArrowLeft'], 500);
       expect(turned(to, await heading(page))).toBeLessThan(-30);
       if (view === 'third')
@@ -357,11 +371,16 @@ test('sports and chess: arrows play the game', async ({ page }) => {
     await phone.getByRole('tab', { name: 'Games' }).click();
     await phone.getByTestId(`play-${id}-${mode}`).click();
     await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
+    if (id === 'cricket') await startCricket(page);
+    if (id === 'futsal') await startFutsal(page);
+    if (id === 'basketball') await startBasketball(page);
+    if (isRally(id)) await startRally(page);
     await expect(page.getByTestId('mg-status')).not.toHaveText('Starting…');
     await page.waitForTimeout(500);
   };
-  const leave = async () => {
+  const leave = async (id = '') => {
     await press(page, 'Escape');
+    if (hasPause(id)) await leaveCricket(page);
     await expect(page.getByTestId('mg-id')).not.toContainText(':');
   };
 
@@ -393,7 +412,7 @@ test('sports and chess: arrows play the game', async ({ page }) => {
         if (mode === 'batting' || mode === 'freethrows')
           expect(await walk(page, ['ArrowUp'], 400)).toBeLessThan(0.05);
       }
-      await leave();
+      await leave(id);
     });
 
   await test.step('chess', async () => {

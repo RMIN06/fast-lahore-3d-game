@@ -23,8 +23,21 @@ export interface MiniGameHud {
   status: string;
   /** Controls reminder. */
   help: string;
+  /** One short line at the top: what to do now (src/ui/StartCard.tsx). */
+  goal?: string | undefined;
   /** Numbered choices (quiz, lab puzzle): 1–9 answer. */
-  question?: { text: string; options: string[] };
+  question?: {
+    text: string;
+    options: string[];
+    /** A menu in the middle of the picture, with this title, for the mouse. */
+    menu?: string;
+    /** Low on the picture, so that the people behind it can be seen. */
+    low?: boolean;
+  };
+  /** Everything that can be set before a match, on one screen. */
+  setup?: SetupHud;
+  /** The game draws score and keys itself: these words are for screen readers. */
+  own?: boolean;
   /** Charge meter 0..1 while holding the mouse. */
   charge?: number;
   /** Table games: a panel beside the board instead of the sign above the play. */
@@ -37,6 +50,16 @@ export interface MiniGameHud {
   world?: WorldHud;
   /** A match with two sides and a clock: big at the top of the picture. */
   match?: MatchHud;
+}
+
+/** Before a cricket match (src/ui/GroundMenu.tsx). `act` takes "row:choice" and "go". */
+export interface SetupHud {
+  title: string;
+  lead: string;
+  rows: { id: string; label: string; options: string[]; at: number }[];
+  /** The button that begins. */
+  go: string;
+  foes: { title: string; names: (readonly [name: string, note: string])[] };
 }
 
 /** Score, clock and referee of a match (src/ui/MatchBoard.tsx). */
@@ -88,6 +111,54 @@ export interface StoryHud {
   toast?: { id: number; text: string };
   /** The whole screen between two scenes. */
   veil?: { title: string; text: string; open: boolean; flash?: boolean };
+  /** Campus radio, on air (src/stories/radio/AirPanel.tsx). */
+  air?: AirHud;
+  /** Stories played by hand (src/stories/ui/LivePanel.tsx): this instead of the goal card. */
+  live?: LiveHud;
+}
+
+/** The screen of the campus radio: the studio itself is the 3D scene. */
+export interface AirHud {
+  /** Who speaks now, and how much of it has been said (letters). */
+  line?: { id: number; who: string; text: string; said: number; you?: boolean };
+  /** What to say next; `left` 1..0 is the time for it. */
+  answers?: { id: number; options: string[]; left: number; chosen: number };
+  /** Telephone lines that wait. */
+  calls?: { who: string; tag: string; tongue: string }[];
+  /** 0..1 */
+  meter: number;
+  listeners: number;
+  combo: number;
+  /** A word about the last button. */
+  flash?: { id: number; text: string; tone: 'good' | 'bad' | 'plain' };
+  /** The button that is wanted now: its key and word, for those who look here. */
+  cue?: { key: string; word: string; now: boolean };
+  /** Exact state for tests. */
+  state: string;
+}
+
+/** Signs of a story that is played by hand, not by reading. */
+export interface LiveHud {
+  /** The point one aims with: 0..1 is the ring of power, `on` somebody is in it. */
+  aim?: { power?: number; on?: boolean };
+  /** What lies under the point. */
+  over?: string;
+  /** Somebody speaks. */
+  caption?: { id: number; who: string; text: string };
+  /** Small counters at the left: ["Hits", "3 of 8"]. */
+  chips?: [label: string, value: string][];
+  meter?: { label: string; value: number; tone: 'good' | 'warn' | 'bad' };
+  /** Distance and direction (radians, positive to the right). */
+  way?: { metres: number; turn: number };
+  keys?: [key: string, does: string][];
+  /** One big word for a moment. */
+  big?: { id: number; text: string; tone: 'good' | 'bad' | 'plain' };
+  /** A small photo to compare with; `large` while the key is held. */
+  photo?: { canvas: HTMLCanvasElement; label: string; large: boolean };
+  /** Lies over the whole picture: powder and cream on one's own eyes. */
+  glass?: HTMLCanvasElement;
+  /** A chapter begins: its number and name slide past. */
+  title?: { id: number; small: string; text: string };
 }
 
 /** What a game around the campus (src/minigames/world) shows besides score and status. */
@@ -246,6 +317,15 @@ export interface Session {
   result(): MiniGameResult | undefined;
   /** A button of the board panel was pressed (`BoardHud.actions`). */
   act?(id: string): void;
+  /**
+   * Esc was pressed. True: the game took it (it shows its own pause menu);
+   * without this the game ends at once.
+   */
+  escape?(): boolean;
+  /** The player chose to leave in the game's own menu. */
+  readonly quit?: boolean | undefined;
+  /** Every frame while the start card or the Esc menu is open: camera only, no clock. */
+  whileCard?(dt: number): void;
   /** Remove everything the session created (bodies, colliders, objects). */
   dispose(): void;
   /** The player moves freely (futsal, book hunt) or is placed (batting…). */
@@ -259,9 +339,19 @@ export interface Session {
   readonly pace?: Pace | undefined;
 }
 
+/** What the start card says. With a card, Esc opens Go on / Start again / Leave. */
+export interface GameCard {
+  /** One plain sentence: what you do and when you have won. */
+  goal: string;
+  keys: readonly (readonly [key: string, does: string])[];
+  /** A picture of the game: '/games/cards/<id>.webp', 16:9, under 40 kB. */
+  picture?: string;
+}
+
 export interface MiniGameDef {
   id: string;
   title: string;
   modes: { id: string; label: string }[];
+  card?: GameCard | ((mode: string) => GameCard);
   start(ctx: MiniGameContext, mode: string): Session;
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { useMiniGameStore } from '../../state/minigame-store';
 import { freeMouse } from '../../state/mouse-lock';
 import { prefersStill } from '../../ui/motion';
 import type { MiniGameContext } from '../types';
@@ -28,6 +29,12 @@ const typing = (t: EventTarget | null) =>
   t instanceof HTMLInputElement ||
   t instanceof HTMLTextAreaElement ||
   t instanceof HTMLSelectElement;
+
+/** The start card or the Esc menu is open: keys and clicks are for it. */
+const signOpen = () => {
+  const { card, menu } = useMiniGameStore.getState();
+  return Boolean(card) || menu;
+};
 
 export class Pointing {
   readonly camera: THREE.PerspectiveCamera;
@@ -60,6 +67,7 @@ export class Pointing {
     ctx.listen(window, 'keydown', (e) => {
       if (
         ctx.input.context !== 'minigame' ||
+        signOpen() ||
         typing(e.target) ||
         e.ctrlKey ||
         e.metaKey ||
@@ -78,6 +86,8 @@ export class Pointing {
     ctx.listen(window, 'blur', () => this.held.clear());
     if (!canvas) return;
     freeMouse();
+    // The mouse itself points: no dot in the middle of the picture.
+    document.documentElement.classList.add('free-mouse');
     // A click from just before the game can still take the mouse.
     ctx.listen(document, 'pointerlockchange', freeMouse);
     const aim = (e: MouseEvent) => {
@@ -93,6 +103,7 @@ export class Pointing {
       else if (e.target === canvas || e.buttons & 1) handlers.move?.(aim(e));
     });
     ctx.listen(canvas, 'mousedown', (e) => {
+      if (signOpen()) return;
       if (e.button === 2) this.turning = true;
       if (e.button === 0) handlers.press?.(aim(e));
     });
@@ -153,6 +164,7 @@ export class Pointing {
   }
 
   dispose() {
+    if (this.canvas) document.documentElement.classList.remove('free-mouse');
     this.cursor('');
     this.held.clear();
     this.camera.fov = this.fov;

@@ -1,3 +1,4 @@
+import { freeMouse } from '../state/mouse-lock';
 import { fetchAhead, patient } from './ahead';
 import type {
   MiniGameContext,
@@ -19,6 +20,7 @@ export interface LazyGame {
   id: string;
   title: string;
   modes: MiniGameDef['modes'];
+  card?: MiniGameDef['card'];
   /** Rules in a sentence or two, read while choosing. */
   about: string;
   load: () => Promise<MiniGameDef>;
@@ -38,7 +40,16 @@ export class LazySession implements Session {
     private readonly ctx: MiniGameContext,
     mode: string,
   ) {
-    if (mode !== ASK) this.begin(mode);
+    if (mode !== ASK) {
+      this.begin(mode);
+      return;
+    }
+    // The answers are buttons: the mouse belongs to the player until one is taken.
+    if (typeof document === 'undefined') return;
+    freeMouse();
+    ctx.listen(document, 'pointerlockchange', () => {
+      if (!this.chosen) freeMouse();
+    });
   }
 
   private begin(mode: string) {
@@ -66,6 +77,9 @@ export class LazySession implements Session {
     return this.inner?.pace;
   }
 
+  whileCard(dt: number) {
+    this.inner?.whileCard?.(dt);
+  }
   update(dt: number) {
     if (this.inner) return this.inner.update(dt);
     if (this.chosen || this.error) return;
@@ -81,6 +95,12 @@ export class LazySession implements Session {
 
   act(id: string) {
     this.inner?.act?.(id);
+  }
+  escape() {
+    return this.inner?.escape?.() ?? false;
+  }
+  get quit() {
+    return this.inner?.quit;
   }
 
   hud(): MiniGameHud {
@@ -98,7 +118,8 @@ export class LazySession implements Session {
       status: this.game.about,
       help: 'Press a number to choose · Esc leaves',
       question: {
-        text: 'Choose:',
+        text: this.game.about,
+        menu: this.game.title,
         options: [...this.game.modes.map((m) => m.label), LEAVE],
       },
     };
@@ -121,6 +142,7 @@ export const lazyGame = (game: LazyGame): MiniGameDef => {
     id: game.id,
     title: game.title,
     modes: game.modes,
+    ...(game.card ? { card: game.card } : {}),
     start: (ctx, mode) => new LazySession(game, ctx, mode),
   };
 };

@@ -11,6 +11,7 @@ import { worldMaterial } from './materials';
 import { joinFar } from './far-blocks';
 import { joinPlain } from './plain';
 import { breathe } from '../systems/slices';
+import { razed } from '../state/razed';
 import { loadFile } from '../world/downloads';
 import { growModels, makeGrass, makePlants, type PlantField } from './plants';
 import { leafSheets } from './plants-material';
@@ -386,7 +387,13 @@ export async function loadWorld(
       vehicles.update(camera);
       cat.update(camera);
       let swapped = false;
-      for (const { lod } of loaded) {
+      for (const part of loaded) {
+        const lod = part.lod,
+          here = !razed.has(part.name.replace('block-', ''));
+        if (part.group.visible !== here) {
+          part.group.visible = here;
+          swapped = true;
+        }
         if (!lod?.near) continue;
         const d =
           Math.hypot(camera.position.x - lod.x, camera.position.z - lod.z) -
@@ -405,7 +412,10 @@ export async function loadWorld(
         farBlocks.show(
           new Set(
             loaded
-              .filter(({ lod }) => lod?.near && !lod.near.visible)
+              .filter(
+                ({ lod, group }) =>
+                  group.visible && lod?.near && !lod.near.visible,
+              )
               .map((p) => p.name),
           ),
         );

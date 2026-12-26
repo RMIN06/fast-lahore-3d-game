@@ -122,3 +122,48 @@ export async function forceAct(
     );
   return id;
 }
+
+/** Cricket opens with one screen; a click then skips the walk of the teams. */
+export async function startCricket(page: Page): Promise<void> {
+  await page.getByTestId('set-level-0').click();
+  await page.getByTestId('set-overs-0').click();
+  await page.getByTestId('set-go').click();
+  await expect(page.getByTestId('cricket-big-word')).toContainText('runs');
+  await page.waitForTimeout(500);
+  await page.mouse.click(400, 260);
+  await expect(page.getByTestId('mg-status')).toContainText('Over');
+}
+/**
+ * Futsal opens with one screen; a click then skips the walk of the teams. The
+ * penalties begin at once: there the same click would already be a kick.
+ */
+export async function startFutsal(page: Page): Promise<void> {
+  await page.getByTestId('set-go').click();
+  await page.waitForTimeout(900);
+  const penalties = await page.getByTestId('mg-id').textContent();
+  if (!penalties?.endsWith(':penalties')) await page.mouse.click(400, 260);
+  await expect(page.getByTestId('futsal-board')).toBeVisible();
+}
+/** Basketball begins with a setup screen: on with what is chosen there. */
+export async function startBasketball(page: Page): Promise<void> {
+  await page.getByTestId('set-go').click();
+  await expect(page.getByTestId('basketball-setup')).toBeHidden();
+  await page.waitForTimeout(300);
+}
+/** Badminton and table tennis: Play on the setup screen; a click then skips the walk in. */
+export async function startRally(page: Page): Promise<void> {
+  await page.getByTestId('set-go').click();
+  await page.waitForTimeout(900);
+  await page.mouse.click(400, 260);
+  await expect(page.getByTestId('mg-status')).toContainText('serve');
+}
+export const isRally = (id: string) =>
+  id === 'badminton' || id === 'tabletennis';
+/** Games that Esc pauses first. */
+export const hasPause = (id: string) =>
+  /^(badminton|basketball|cricket|futsal|tabletennis)$/.test(id);
+/** Esc pauses a match; leaving is a choice of its own. */
+export async function leaveCricket(page: Page): Promise<void> {
+  await expect(page.getByTestId('mg-question')).toBeVisible();
+  await page.getByRole('button', { name: 'Leave match' }).click();
+}

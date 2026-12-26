@@ -62,6 +62,7 @@ import { pretend } from '../state/pretend';
 import { isWet } from '../state/weather-store';
 import { useDebugStore } from '../state/debug-store';
 import { crowd } from '../state/salam-store';
+import { driver } from '../driving/hook';
 import { seatAt, seatMissing } from '../state/seats';
 import { STOOL } from '../systems/seats';
 import type { Under } from '../systems/seats';
@@ -524,7 +525,10 @@ export function Npcs() {
       const sits = sim.sitting(s.npc);
       const wish =
         prayer || (!sits && s.speed > WALK_FROM) ? undefined : s.wish;
-      const facing = (sits ? undefined : wish?.yaw) ?? s.npc.heading;
+      // A car or a motorbike comes: they jump aside (src/driving/dodge.ts).
+      const aside = prayer || sits ? undefined : driver.dodge?.(s.npc.day.id);
+      const facing =
+        aside?.yaw ?? (sits ? undefined : wish?.yaw) ?? s.npc.heading;
       const diff = Math.atan2(
         Math.sin(facing - s.yaw),
         Math.cos(facing - s.yaw),
@@ -545,7 +549,11 @@ export function Npcs() {
       // Behind a counter off the map the place itself has the right height.
       const y =
         p[1] + s.drop + s.footing.update(p, s.yaw, !sits && !s.npc.offMesh, dt);
-      s.rig.group.position.set(p[0], y, p[2]);
+      s.rig.group.position.set(
+        p[0] + (aside?.x ?? 0),
+        y + (aside?.y ?? 0),
+        p[2] + (aside?.z ?? 0),
+      );
       s.rig.group.visible = !(sits && seatMissing(s.under));
       s.rig.group.rotation.y = s.yaw;
       // A glance when the player comes close, not a stare.
@@ -582,6 +590,12 @@ export function Npcs() {
         : wish?.quiet
           ? 'none'
           : activityOf(s, t.clock);
+      if (aside?.state) {
+        s.motion.state = aside.state;
+        s.motion.distance = aside.moved;
+        s.motion.act = undefined;
+        s.motion.activity = 'none';
+      }
       // Nobody stands on a mat with shoes on.
       s.rig.shoesOff = prayer !== undefined;
       if (prayer) {

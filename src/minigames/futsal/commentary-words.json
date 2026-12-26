@@ -1,0 +1,612 @@
+{
+  "en": {
+    "welcome": [
+      "Small pitch, big hearts... welcome to futsal at FAST!",
+      "Boots on, lights on! It's futsal night in Lahore!",
+      "They're ready. I'm ready. Are you ready? Let's play futsal!"
+    ],
+    "welcome+": [
+      "I've brought a spare voice! I'll need it.",
+      "No long grass, no long passes. Just quick feet. My favourite."
+    ],
+    "kickoff": [
+      "There's the whistle... and the ball's rolling!",
+      "One little tap... and away we go.",
+      "Blue, red, one ball! Go!",
+      "Middle of the pitch. Everybody set? Play!"
+    ],
+    "second-half": [
+      "Round two. Who's got legs left?",
+      "New half, same noise... off we go!",
+      "Breathe in. The second half begins."
+    ],
+    "golden": [
+      "Next goal wins. One touch, one slip... and it's finished.",
+      "Golden goal! Score, and you go home heroes!"
+    ],
+    "build": [
+      "Round the back... patient... no hurry at all.",
+      "Short one. Another short one. Nice and tidy.",
+      "Keep it, keep it... wait for the gap...",
+      "Pass, move, pass. Like homework, but fun.",
+      "Side to side... like a man looking for his keys.",
+      "Everybody gets a touch. Very democratic.",
+      "Somebody's hiding a plan in there... where is it?"
+    ],
+    "attack": [
+      "Here he goes...",
+      "He's running at them...",
+      "Space! He's got space...",
+      "On he comes... on he comes...",
+      "This looks good...",
+      "They're backing off...",
+      "Faster... faster..."
+    ],
+    "feint": [
+      "Sent him the wrong way!",
+      "Now you see it... now you don't!",
+      "Left him standing!",
+      "Oh, that's naughty!",
+      "Here... there... goodbye!",
+      "Past him! Too easy."
+    ],
+    "shoot": [
+      "Shoots...",
+      "He hits it...",
+      "Lets fly...",
+      "Bang...",
+      "Goes for goal...",
+      "Strikes..."
+    ],
+    "long-shot": [
+      "From back there...",
+      "All that way...",
+      "Long range...",
+      "He's miles out..."
+    ],
+    "goal-us": [
+      "Goal! Goal for the blues! Shake that fence!",
+      "Is it in? It's in! Blue have scored!",
+      "The net's dancing... Goal! Dance with it, blues!",
+      "Past the keeper, into the net! Goal! Blues!",
+      "Say it with me, blues... Goal!",
+      "He's scored! Blue arms everywhere!",
+      "Yes! Yes! Get in there! That's a blue goal.",
+      "Oh, you beauty! Goal! Blue, and beautiful."
+    ],
+    "goal-them": [
+      "Oh, no. Red have scored. That hurts.",
+      "Goal for the reds. Fair play, that was good.",
+      "It's in! Not the end we wanted. Red goal.",
+      "Somebody stop that... nobody did! Red goal.",
+      "Half the fence is jumping. The red half. Goal.",
+      "Well, that stings. Red score!"
+    ],
+    "goal-late": [
+      "Goal! Now? Now! With seconds to go!",
+      "No time, no time... Goal! Unbelievable!",
+      "The clock's nearly dead... and it's in! It's in!",
+      "At the very end! Goal! Check my pulse, somebody!"
+    ],
+    "goal-long": [
+      "From there? Really, from there? Goal!",
+      "Goal! From another postcode!",
+      "Too far... surely too far... Goal!",
+      "All the way... and in! That ball needs a passport."
+    ],
+    "goal-header-or-volley": [
+      "Straight out of the air! Goal! Don't try that in the corridor.",
+      "Meets it in the air... Goal! Perfect timing.",
+      "First touch, last touch! Goal!",
+      "Didn't wait for it to land! Goal!"
+    ],
+    "goal-equal": [
+      "Level! Rub it out, start again!",
+      "We're all square! That's a whole new match.",
+      "Equaliser! Who's breathing? I'm not breathing!",
+      "Behind? Not any more... Goal! It's level!"
+    ],
+    "goal-own": [
+      "Oh, dear. That's his own net... Be kind to him.",
+      "Wrong way... wrong way... own goal!",
+      "Own goal! Nobody say a word."
+    ],
+    "goal-us-again": [
+      "Another! Blue again! They can't stop!",
+      "Didn't we just do this? Blue goal, again!",
+      "Don't sit down! Goal! The blues again!",
+      "Like buses, these goals... here's another! Blue, of course."
+    ],
+    "goal+": [
+      "I've dropped my notes. Worth it.",
+      "Again, again! Show me that again!",
+      "The keeper's asking questions. Nobody has answers.",
+      "That's why we come here!",
+      "Loud! So loud. I love this little pitch.",
+      "They heard that in the library.",
+      "Simple game, isn't it? No. No, it isn't."
+    ],
+    "save-dive": [
+      "Saved! Full stretch!",
+      "That's in... no! He's got a hand to it!",
+      "Fingertips! Brilliant save!",
+      "He flies! He actually flies. Saved!",
+      "Quick as a cat! What a save!",
+      "Goal... not goal! Oh, what a stop!",
+      "How did he reach that? How?"
+    ],
+    "save-catch": [
+      "Into the gloves. Good night.",
+      "Caught. No fuss.",
+      "Held it! Sticky hands, this keeper.",
+      "Mine, says the keeper.",
+      "Hit well... held better."
+    ],
+    "save-feet": [
+      "Off his legs! Any way will do!",
+      "Saved with his feet! Who needs gloves?",
+      "Through him? No! The legs say no.",
+      "Shin, boot, whatever! Kept it out!"
+    ],
+    "save+": [
+      "Give that man a wall. No... he is the wall.",
+      "That's a goal, nine times out of ten.",
+      "Buy that keeper dinner!",
+      "I'd already shouted goal. Embarrassing."
+    ],
+    "post": [
+      "The post! Oh, the post!",
+      "Beats the keeper... hits the post!",
+      "Clang! That's metal, not net.",
+      "So, so close! There's paint on that ball now.",
+      "Inside? No! The post says no, thank you."
+    ],
+    "wide": [
+      "Wide. And he knows it.",
+      "Is it... is it... no. Wide.",
+      "The wrong side of the post!",
+      "Good idea... bad address. Wide.",
+      "The fence makes the save."
+    ],
+    "over": [
+      "Over the bar. Way up into the night.",
+      "Up... up... and over.",
+      "Too much power! Over it goes.",
+      "Anyone seen that ball? Over the top.",
+      "The bar was lower than that, my friend."
+    ],
+    "miss+": [
+      "He wants the ground to open up. So do I.",
+      "We'll pretend that didn't happen.",
+      "Next time. There's always a next time.",
+      "Oh, the groan from that fence!"
+    ],
+    "block": [
+      "Blocked! Threw himself at it!",
+      "A body in the way!",
+      "Goalwards... no! Charged down.",
+      "That'll leave a mark. Good block."
+    ],
+    "tackle": [
+      "Nicked it! Clean as a whistle.",
+      "Thank you, I'll have that.",
+      "Dawdling... robbed!",
+      "Lovely tackle. All ball.",
+      "In goes the foot... out comes the ball!",
+      "Where's it gone? He's got it now."
+    ],
+    "slide": [
+      "Here comes the slide... got it!",
+      "Slides in! Wins it! Burnt knees, big smile.",
+      "Down he goes, out it comes! Superb!",
+      "Risky... perfect! What a slide.",
+      "Along the floor... takes it clean!"
+    ],
+    "foul": [
+      "Whistle. That's a foul.",
+      "Man first, ball second! Free kick.",
+      "Got the ball? Got the man! Foul.",
+      "Naughty. The referee didn't like that one bit."
+    ],
+    "corner": [
+      "Corner. Bodies in front of goal...",
+      "Everybody pick a man! Corner kick.",
+      "Small corner... big chance...",
+      "Out for a corner... here's trouble."
+    ],
+    "kick-in": [
+      "Over the line. Kick it back in.",
+      "Out of play. Foot on the ball...",
+      "From the side, then... quick one?"
+    ],
+    "four-seconds": [
+      "One, two, three, four! Too slow. Ball goes over.",
+      "He's still thinking... Time! Ball to the others.",
+      "Four seconds, that's the rule. Not four minutes."
+    ],
+    "last-seconds": [
+      "Seconds left! Somebody do something!",
+      "Tick... tick... last chance, gentlemen.",
+      "Don't look at the clock. I looked at the clock!",
+      "It's nearly over... run, run, run!"
+    ],
+    "half-time": [
+      "Half-time. Sit down, you've earned it.",
+      "That's the first half gone. In a blink.",
+      "There goes the whistle... rest those legs."
+    ],
+    "half-time+": [
+      "My voice needs the break, too.",
+      "I haven't sat down once! Neither have they."
+    ],
+    "won": [
+      "Full time! The blues have won it!",
+      "Blue, blue, everywhere blue! Winners!",
+      "Blow it, referee... yes! Victory for the blues!",
+      "Well played, blues. Oh, forget calm! You've won!"
+    ],
+    "lost": [
+      "It's over. The reds take it tonight.",
+      "Handshakes now. Good match, blues. Wrong ending.",
+      "Not our night. Same pitch, same time, try again."
+    ],
+    "draw": [
+      "Nobody loses. A draw. I can live with that.",
+      "Can't split them! It ends level."
+    ],
+    "end+": [
+      "Turn the lights off gently. They've worked hard, too.",
+      "I'm going home hoarse. And happy.",
+      "Thank you, blues! Thank you, reds! Good night, FAST."
+    ],
+    "quiet": [
+      "Quiet by the fence. Too quiet...",
+      "Floodlights humming... legs getting heavy.",
+      "Catching their breath. I'll catch mine.",
+      "Lovely evening for it... if you're not the one running.",
+      "You can hear every footstep out there.",
+      "Somewhere on campus... someone's missing this for homework.",
+      "Not much happening. That's usually when it happens."
+    ],
+    "pen-ready": [
+      "Ball on the spot...",
+      "Him... and the keeper...",
+      "Nobody breathe...",
+      "Short steps... here he goes...",
+      "Which corner..."
+    ],
+    "pen-goal": [
+      "Scored! Ice in those boots.",
+      "Into the net! Never in doubt!",
+      "He waits... he waits... he scores!",
+      "Buried it! Cool as a cucumber.",
+      "No mistake there! Goal!",
+      "He makes it look easy. It isn't. Goal."
+    ],
+    "pen-saved": [
+      "Saved! The keeper's done it!",
+      "Good penalty... better save!",
+      "He read it! Read it like the morning paper!",
+      "No! Kept out! Nerves of steel, that keeper.",
+      "Right place, right time! Saved it!",
+      "Silence... and the keeper wins! Penalty saved."
+    ],
+    "pen-missed": [
+      "Missed! Oh, he's missed it.",
+      "Not on target! Don't blame the boots.",
+      "He looked so sure... and he's missed.",
+      "Oh, my friend. That's a long walk back.",
+      "The keeper won't mind that. No goal."
+    ],
+    "pen-last": [
+      "This one decides it. One kick...",
+      "Score or miss... this is the whole night.",
+      "Nobody blink! This kick settles everything..."
+    ]
+  },
+  "ur": {
+    "welcome": [
+      "Assalam o alaikum! Futsal ki shaam, aur main Zubair!",
+      "Roshni, josh, FAST Lahore... aaj futsal hai!",
+      "Jaali ke peeche dost jama hain... aur yahan Zubair hai!"
+    ],
+    "welcome+": [
+      "Chhota court, tez khel... saans lene ka waqt nahi milega!",
+      "Main goal ginne ke liye ungliyan garam kar raha hoon!"
+    ],
+    "kickoff": [
+      "Seeti baji... aur gend chal pari!",
+      "Chaliye ji, khel shuru! Nazar mat hataiye!",
+      "Beech mein gend... dono taraf josh... aur shuru!",
+      "Intezaar khatam! Ab sirf paaon bolenge!"
+    ],
+    "second-half": [
+      "Doosra half! Ab ghalati ki gunjaish nahi!",
+      "Sides badal gayin... iraade wahi hain! Phir shuru!",
+      "Thak gaye? Abhi nahi! Aadha match baaqi hai!"
+    ],
+    "golden": [
+      "Ab jo goal karega... woh jeetega! Bas ek goal!",
+      "Golden goal! Ek ghalati... aur kahani khatam!"
+    ],
+    "build": [
+      "Idhar... phir udhar... koi jaldi nahi.",
+      "Gend ghuma rahe hain... raasta dhoond rahe hain...",
+      "Ek pass... ek aur... sabr se khel rahe hain.",
+      "Peeche se dobara... aaram se bana rahe hain.",
+      "Chhote chhote pass... gend pairon se chipki hui.",
+      "Sar utha ke khel rahe hain... samajhdari se.",
+      "Doosri team daur rahi hai... gend nahi mil rahi."
+    ],
+    "attack": [
+      "Aage barha... aur aage...",
+      "Jagah mili... aur chala...",
+      "Goal saamne hai...",
+      "Kaun rokega is ko...",
+      "Khatra... khatra hai...",
+      "Nikla... nikal gaya...",
+      "Keeper, sambhal ja..."
+    ],
+    "feint": [
+      "Arrey! Kidhar gaya woh?",
+      "Idhar tha... udhar nikla!",
+      "Dhoondta reh gaya!",
+      "Chakma! Kya chakma!",
+      "Peeche chhor diya usay!",
+      "Pairon ka kamaal hai!"
+    ],
+    "shoot": [
+      "Maara...",
+      "Shot...",
+      "Chala di...",
+      "Goal par...",
+      "Yeh lo...",
+      "Maar di..."
+    ],
+    "long-shot": [
+      "Door se...",
+      "Wahin se...",
+      "Itni door se...",
+      "Lamba shot..."
+    ],
+    "goal-us": [
+      "Goal! Goal! Goal! Neeli team ne jaal hila diya!",
+      "Andar! Andar hai! Apne larkon ka goal!",
+      "Gend jaal mein... aur neeli team ki khushi dekho! Goal!",
+      "Likh do board par! Neeli team ka goal!",
+      "Dekha? Dekha aap ne? Yeh hota hai goal!",
+      "Haan bhai haan! Neeli team, goal! Kya baat hai!",
+      "Isi ka intezaar tha... isi ka! Goal!",
+      "Shor barhao! Neeli shirt walon ne goal maar diya!"
+    ],
+    "goal-them": [
+      "Nahi... nahi... goal ho gaya. Laal team khush hai.",
+      "Laal team ka goal! Ab jawab dena parega!",
+      "Dil baith gaya... gend jaal mein hai. Laal team ka goal.",
+      "Defence so gaya tha kya? Laal team ne goal kar diya!",
+      "Maanna parega, acha goal tha! Laal team ka.",
+      "Oho... rok nahi sake. Goal, laal shirt walon ka."
+    ],
+    "goal-late": [
+      "Aakhri lamhon mein... goal! Yeh kya ho gaya!",
+      "Ghari dekho! Ghari dekho! Is waqt goal!",
+      "Waqt khatam ho raha tha... aur goal aa gaya! Goal!",
+      "Seeti munh mein thi referee ke... aur goal! Goal!"
+    ],
+    "goal-long": [
+      "Wahan se koi maarta hai? Goal! Goal!",
+      "Door se chali... aur seedhi jaal mein! Goal!",
+      "Rocket tha yeh, rocket! Door se goal!",
+      "Keeper sochta reh gaya... itni door ka goal!"
+    ],
+    "goal-header-or-volley": [
+      "Aati hui gend par... seedha goal! Lajawab!",
+      "Hawa mein mili... aur jaal mein bheji! Goal!",
+      "Kya timing hai yaar! Urti hui gend... aur goal!",
+      "Rokna kaisa? Ek hi touch... aur goal!"
+    ],
+    "goal-equal": [
+      "Hisaab barabar! Na koi aage, na koi peeche!",
+      "Goal! Score barabar! Match phir se khul gaya!",
+      "Wapas aa gaye! Wapas aa gaye! Dono barabar!",
+      "Tarazu seedha ho gaya! Goal... aur barabari!"
+    ],
+    "goal-own": [
+      "Arrey! Apne hi goal mein! Yeh kya kar diya!",
+      "Haye bechara... apni hi team ke khilaaf goal.",
+      "Ghalat taraf! Ghalat taraf bhai! Own goal!"
+    ],
+    "goal-us-again": [
+      "Phir neeli team! Phir goal! Koi rok ke dikhaye!",
+      "Abhi jashn khatam nahi hua tha... ek aur goal!",
+      "Ruk hi nahi rahe yeh larke! Neeli team, goal!",
+      "Goal par goal! Neeli team ne darwaza tor diya!"
+    ],
+    "goal+": [
+      "Dobara chalao bhai! Main ne palak jhapak li thi!",
+      "Yeh goal main apne bachon ko sunaunga!",
+      "Keeper se mat poochhna abhi... bas mat poochhna.",
+      "Jaal abhi tak hil raha hai, dekhiye!",
+      "Itni si jagah thi... aur gend nikal gayi!",
+      "Poora campus sun le... yahan goal hua hai!",
+      "Mera gala gaya... lekin goal ke liye sab maaf!"
+    ],
+    "save-dive": [
+      "Ur gaya keeper! Ur gaya! Bacha liya!",
+      "Goal tha yeh! Goal tha... magar keeper nahi maana!",
+      "Poora khinch gaya... ungliyan laga deen! Kya save hai!",
+      "Nahi jaane di! Keeper ne jaan laga di!",
+      "Kahan se aaya yeh haath? Kahan se? Bacha liya!",
+      "Cheetay ki chhalaang! Zabardast save!",
+      "Main goal bolne hi wala tha... keeper ne rok li!"
+    ],
+    "save-catch": [
+      "Aaram se haathon mein. Keeper ka roz ka kaam.",
+      "Pakar ke seene se laga li! Gend keeper ki!",
+      "Thaam li keeper ne... jaise phool pakra ho.",
+      "Keeper jagah par tha. Gend haathon mein band.",
+      "Chipak gayi haathon se! Chhootne wali nahi!"
+    ],
+    "save-feet": [
+      "Pair se! Pair se rok li keeper ne!",
+      "Haath nahi, to taang sahi! Bacha liya!",
+      "Keeper ne taang ara di! Goal nahi hoga!",
+      "Joote ne kaam dikha diya! Keeper ne bacha li!"
+    ],
+    "save+": [
+      "Is keeper ka aaj khana meri taraf se!",
+      "Striker ko yaqeen nahi aa raha... mujhe bhi nahi!",
+      "Kehte hain keeper aadhi team hai... yeh to poori hai!",
+      "Goal bachana bhi goal karne jaisa hai bhai!"
+    ],
+    "post": [
+      "Post! Post se lagi! Itna qareeb!",
+      "Loha bol utha! Post ne bacha liya!",
+      "Keeper haar gaya tha... post nahi haari!",
+      "Ek inch andar hoti... to goal tha! Post!",
+      "Uff yeh post! Dil tor diya is ne!"
+    ],
+    "wide": [
+      "Bahar! Nishana zara sa chook gaya!",
+      "Goal wahan tha bhai... gend kahin aur gayi!",
+      "Post ke bahar se nikal gayi... haye!",
+      "Shot acha tha... raasta ghalat tha. Bahar.",
+      "Mauqa mila... aur mauqa nikal gaya! Bahar!"
+    ],
+    "over": [
+      "Oopar se! Goal ke oopar se nikal gayi!",
+      "Zara neeche rakhni thi... bar ke oopar chali gayi!",
+      "Goal neeche hai bhai! Gend oopar chali gayi!",
+      "Cricket mein chhakka hota... yahan kuch nahi!",
+      "Keeper ne sirf nazar uthai... gend oopar se gayi!"
+    ],
+    "miss+": [
+      "Aise mauqe roz nahi milte yaar... roz nahi milte!",
+      "Raat ko neend mein yeh shot yaad aayega!",
+      "Koi baat nahi... dobara maaro, dobara!",
+      "Sar pakar liya? Chhoro bhai, agla andar jayega!"
+    ],
+    "block": [
+      "Beech mein aa gaya! Jism se rok li!",
+      "Shot chala... aage deewar khari thi!",
+      "Khud ko gend ke aage daal diya! Shabash!",
+      "Raasta band! Defender ne seena taan ke roka!"
+    ],
+    "tackle": [
+      "Cheen li! Safai se cheen li!",
+      "Gend idhar do bhai! Kya tackle hai!",
+      "Jeb kaat li! Usay khabar bhi nahi hui!",
+      "Sahi waqt... sahi pair... gend le li!",
+      "Ruk jao janab! Yahan se aage raasta nahi!",
+      "Defender ne parh liya tha! Gend us ki!"
+    ],
+    "slide": [
+      "Zameen par phisal ke... gend nikaal li!",
+      "Kya slide hai! Gend saaf, aadmi mehfooz!",
+      "Lamba ho gaya court par! Aur gend mil gayi!",
+      "Ghutne chhil jayein... gend nahi jaane deni!",
+      "Phisalta hua aaya... aur gend le ura!"
+    ],
+    "foul": [
+      "Seeti! Pehle aadmi, phir gend. Foul hai.",
+      "Nahi bhai nahi, yeh tackle nahi tha! Foul!",
+      "Referee ne dekh liya! Foul... koi bahana nahi!",
+      "Ahista bhai, dost hain sab! Foul de diya."
+    ],
+    "corner": [
+      "Corner mila hai... sab goal ke saamne jama!",
+      "Kone se aayegi ab... keeper, nazar rakhna!",
+      "Gend kone par rakhi hai... khatra abhi tala nahi!",
+      "Ek aur mauqa! Corner! Jaldi karo, jaldi!"
+    ],
+    "kick-in": [
+      "Gend line se bahar. Ab pair se andar aayegi.",
+      "Side se kick... jaldi lo bhai, chaar second hain!",
+      "Bahar gayi... kick in. Kaun khaali khara hai?"
+    ],
+    "four-seconds": [
+      "Chaar second poore! Der kar di bhai... gend gayi!",
+      "Ek, do, teen, chaar... bas! Ab doosri team ki gend!",
+      "Sochte reh gaye... waqt nikal gaya! Gend doosron ki!"
+    ],
+    "last-seconds": [
+      "Chand second baaqi... ab sab kuch laga do!",
+      "Ghari bhaag rahi hai... aur dil us se bhi tez!",
+      "Aakhri mauqa hai shayad... maaro, maaro!",
+      "Referee ghari dekh raha hai... saansein ruki hui hain!"
+    ],
+    "half-time": [
+      "Half time! Thaki hui taangon ko aaram do!",
+      "Seeti baj gayi... aadha kaam ho gaya, aadha baaqi.",
+      "Pehla half khatam. Ab sides badlengi!"
+    ],
+    "half-time+": [
+      "Meri taangein baithe baithe thak gayin... in ka socho!",
+      "Pehle half mein itna shor... doosre mein kya hoga?"
+    ],
+    "won": [
+      "Final seeti! Neeli team jeet gayi! Jeet gayi!",
+      "Utha lo kandhon par in larkon ko! Jeet gaye!",
+      "Court apna, shaam apni... aur jeet bhi apni!",
+      "Pasina bahaya tha... inaam mil gaya! Jeet gaye!"
+    ],
+    "lost": [
+      "Aaj laal team aage nikal gayi. Himmat mat haarna.",
+      "Haar gaye aaj... magar aakhir tak daurte rahe.",
+      "Sar uthao larko! Agli baar apni hogi!"
+    ],
+    "draw": [
+      "Haath milao dono! Aaj faisla nahi ho saka!",
+      "Barabari par khatam... aur yehi insaaf hai!"
+    ],
+    "end+": [
+      "Joote utaro, ghar jao... kal phir khelenge!",
+      "Itna maza aaya ke waqt ka pata nahi chala!",
+      "Gala baith gaya, dil bhar gaya... ijazat dijiye!"
+    ],
+    "quiet": [
+      "Floodlights ke neeche... lambe lambe saaye.",
+      "Jaali ke peeche sab dam saadhe khare hain.",
+      "Taangein bhaari ho rahi hain... dikh raha hai.",
+      "Campus ki shaam... aur beech mein yeh chhota sa court.",
+      "Class mein itni tawajjo dete... to topper hote!",
+      "Khamoshi hai zara... kuch hone wala hai.",
+      "Jooton ki awaaz suniye... court bol raha hai."
+    ],
+    "pen-ready": [
+      "Sirf woh... aur keeper...",
+      "Koi awaaz nahi...",
+      "Gend rakh di... peeche hata...",
+      "Kis taraf maarega...",
+      "Lambi saans li..."
+    ],
+    "pen-goal": [
+      "Andar! Bilkul thande dimaagh se!",
+      "Goal! Penalty aise maarte hain!",
+      "Koi ghabrahat nahi... seedha jaal! Goal!",
+      "Keeper ne socha kuch... hua kuch aur! Goal!",
+      "Dabao? Kaisa dabao? Gend jaal mein!",
+      "Kar gaya! Dil mazboot hai is ka! Goal!"
+    ],
+    "pen-saved": [
+      "Rok li! Penalty rok li! Keeper hero hai!",
+      "Keeper ne parh liya! Bilkul parh liya! Bacha li!",
+      "Nahi hua goal! Keeper beech mein aa gaya!",
+      "Is keeper ke haath hain ya deewar? Bacha li!",
+      "Chhalaang... aur bacha li! Kya keeper hai yaar!",
+      "Maarne wala khara reh gaya... keeper jeet gaya!"
+    ],
+    "pen-missed": [
+      "Goal mein nahi gayi! Penalty zaya!",
+      "Haye haye... keeper ko kuch karna hi nahi para!",
+      "Dabao kha gaya is ko! Penalty gayi!",
+      "Yeh kya? Nahi! Nishana chook gaya!",
+      "Itna bara goal... aur gend andar nahi!"
+    ],
+    "pen-last": [
+      "Sab kuch is ek kick par... sab kuch!",
+      "Yeh kick faisla karegi... jeet ya haar!",
+      "Aakhri kick... poora court chup hai..."
+    ]
+  }
+}

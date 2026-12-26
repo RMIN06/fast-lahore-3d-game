@@ -1,0 +1,41 @@
+/* Badminton and table tennis on the strip of tv.css: the bar is a piece of the
+   court, and the shuttle or the ball runs along it into the green. */
+:is(.badminton-screen, .tabletennis-screen) .tv-bar {
+  background: #1f6f74;
+}
+.tabletennis-screen .tv-bar {
+  background: #1d4f9a;
+}
+:is(.badminton-screen, .tabletennis-screen) .tv-bar.is-bat b {
+  color: #fff;
+}
+:is(.badminton-screen, .tabletennis-screen) .tv-bar.is-bat .is-needle {
+  width: 32px;
+  height: 32px;
+  margin: -16px 0 0 -16px;
+  background: radial-gradient(
+    circle at 36% 30%,
+    #fff 20%,
+    #e9e4d6 60%,
+    #b9b19b
+  );
+}
+/* A shuttle seen from behind: feathers round the cork. */
+.badminton-screen .tv-bar.is-bat .is-needle {
+  background:
+    radial-gradient(circle, #c9a877 24%, transparent 26%),
+    repeating-conic-gradient(#fff 0 17deg, #cfd3d6 17deg 22.5deg);
+}
+/* The stroke that would be clever now. */
+:is(.badminton-screen, .tabletennis-screen) .tv-keys span {
+  padding: 3px 8px 3px 4px;
+  font-size: 18px;
+}
+:is(.badminton-screen, .tabletennis-screen) .tv-keys {
+  gap: 12px;
+}
+:is(.badminton-screen, .tabletennis-screen) .tv-keys .is-tip {
+  background: #15803f;
+  font-weight: 600;
+  text-shadow: none;
+}

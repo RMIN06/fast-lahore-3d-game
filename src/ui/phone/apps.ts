@@ -94,4 +94,12 @@ export const PHONE_APPS: readonly PhoneApp[] = [
     color: '#7a4b16',
     load: () => import('./mystery/MysteryApp'),
   },
+  {
+    id: 'progress',
+    title: 'Progress',
+    about: 'Missions done, points, bombs and your confidence',
+    icon: 'M4 5 h4.500 v4.500 h-4.500 Z M9.750 5 h4.500 v4.500 h-4.500 Z M15.500 5 h4.500 v4.500 h-4.500 Z M4.500 14 l1.500 1.500 l2.500 -3 M11 14 h9 M4.500 19 l1.500 1.500 l2.500 -3 M11 19 h9',
+    color: '#146c78',
+    load: () => import('./progress/ProgressApp'),
+  },
 ];

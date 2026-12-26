@@ -5,13 +5,13 @@ import {
   newMatch,
   nextInnings,
   now,
-} from '../../minigames/cricket/match';
+} from '../match/cricket/match';
 import type {
   BallResult,
   Match as Score,
   OutBy,
   Side,
-} from '../../minigames/cricket/match';
+} from '../match/cricket/match';
 import type { Match, Member } from '../protocol';
 
 // Cricket for two teams, counted with the rules of the game for one
