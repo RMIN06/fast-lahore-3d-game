@@ -23,7 +23,7 @@ import type { Stage } from './machine';
 // Paani Bot and Gulabo. She is a rose with character: she hangs her head, she
 // lifts it, or she grows until she can read the judges' notes.
 
-const POT = new Vector3(-0.3, 0, -0.06);
+const POT = new Vector3(-0.24, 0, -0.06);
 const LEAVES = 9;
 
 export class PlantMachine extends Machine {
@@ -323,7 +323,7 @@ export class PlantMachine extends Machine {
     const go = ramp(t, 0.6, 2.2);
     // The arm swings round to the pot and bows.
     arm.rotation.y =
-      lerp(-0.75, 0.06, go) +
+      lerp(-0.75, -0.12, go) +
       (broken ? 0.16 * Math.sin(t * 9) * ramp(t, 3, 4) : 0);
     fore.rotation.z = lerp(0.12, 0.02, go) + 0.02 * Math.sin(t * 5);
     const wet = broken

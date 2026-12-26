@@ -78,6 +78,8 @@ interface Runner {
   /** Seconds that they still stagger. */
   hurt: number;
   bag: Group;
+  /** In front of the lens: there, but not drawn. */
+  close: boolean;
 }
 interface Trap {
   s: number;
@@ -222,6 +224,7 @@ export class RushScene implements Scene {
         speed: 4,
         hurt: 0,
         bag,
+        close: false,
       };
       this.crowd.push(r);
       this.send(r, 5 + i * 3.4);
@@ -390,6 +393,7 @@ export class RushScene implements Scene {
     while (this.quiet(s) && s < this.door.s) s += 2;
     const show = s < this.door.s - 6 && s > this.s + 3;
     r.who.root.visible = r.bag.visible = show;
+    r.close = false;
     r.s = s;
     r.speed = random() < 0.25 ? -2.6 : 3.3 + random() * 1.9;
     r.off = r.want = this.lane(s, (random() - 0.5) * 3.4);
@@ -570,10 +574,10 @@ export class RushScene implements Scene {
       if (r.s < this.s - 6 || r.s > this.s + 46) {
         // Only while there is room before the door.
         if (this.s < this.door.s - 26) this.send(r, 22 + this.w.random() * 14);
-        else r.who.root.visible = r.bag.visible = false;
+        else r.who.root.visible = r.bag.visible = r.close = false;
         continue;
       }
-      if (!r.who.root.visible) continue;
+      if (!r.who.root.visible && !r.close) continue;
       r.hurt = Math.max(0, r.hurt - dt);
       let v = r.hurt > 0 ? 0.8 * Math.sign(r.speed) : r.speed;
       // They stop and stare when something happens before them, each in a place of their own.
@@ -592,10 +596,13 @@ export class RushScene implements Scene {
         r.want = 0;
         v *= 1.5;
         if (r.s > this.door.s + 0.8 || (this.ends >= 0 && !this.late)) {
-          r.who.root.visible = r.bag.visible = false;
+          r.who.root.visible = r.bag.visible = r.close = false;
           continue;
         }
       }
+      // Nobody runs over somebody who slides.
+      if (r.speed > 0 && this.s > this.door.s - 6 && r.s < this.s)
+        v = Math.min(v, Math.max(0, r.s > this.s - 1.6 ? 0 : this.speed * 0.7));
       r.s += v * dt;
       const ds = r.s - this.s,
         off = r.off - this.off;
@@ -623,6 +630,9 @@ export class RushScene implements Scene {
         z + Math.cos(yaw) * 0.2,
       );
       r.bag.rotation.set(-0.12, yaw + Math.PI, 0, 'YXZ');
+      const near = r.close ? 1.35 : 1.15;
+      r.close = Math.hypot(x - this.eye.x, z - this.eye.z) < near;
+      r.who.root.visible = r.bag.visible = !r.close;
       if (
         r.hurt <= 0 &&
         this.trip <= 0 &&
@@ -662,7 +672,7 @@ export class RushScene implements Scene {
     if (next.kind === 'collide') {
       for (const r of this.crowd)
         if (Math.abs(r.s - next.s) < 3.4)
-          r.who.root.visible = r.bag.visible = false;
+          r.who.root.visible = r.bag.visible = r.close = false;
       this.goal = 'Oh no…';
     }
   }
