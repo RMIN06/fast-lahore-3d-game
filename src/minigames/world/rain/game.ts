@@ -204,13 +204,13 @@ class RainDash extends WorldGame {
     this.root.add(this.second);
     this.undo.push(() => this.folder.dispose());
 
-    // Women meet women here, men meet men.
+    // Women meet women here, men meet men. In the office sits staff, no student.
     const woman = avatar.body === 'female';
     this.names = woman
       ? { friend: 'Areeba', clerk: 'Miss Sana' }
       : { friend: 'Hamza', clerk: 'Usman sahib' };
     const people: [PersonId, PersonId] = woman
-      ? ['student_f2', 'student_f3']
+      ? ['student_f2', 'student_f4']
       : ['student_m2', 'teacher'];
     this.friend = this.waiting(people[0], '#6b3f3a', this.via, way, true);
     this.clerk = this.waiting(people[1], '#3c4654', this.to, way, false);
