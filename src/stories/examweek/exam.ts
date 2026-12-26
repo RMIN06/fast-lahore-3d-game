@@ -181,6 +181,7 @@ export class ExamScene implements Scene {
       DESK + 0.008,
       -0.46,
     ]);
+    this.hands.back = 0.112;
     this.you.play(this.hands.motion);
 
     const asked = questionsOf(day.facts, night.read, random);
@@ -756,7 +757,7 @@ export class ExamScene implements Scene {
       if (g && texture) {
         g.strokeStyle = g.fillStyle = '#d3261f';
         g.lineWidth = 7;
-        g.font = `700 92px ${HAND}`;
+        g.font = `700 ${this.mark > 9 ? 74 : 92}px ${HAND}`;
         g.textAlign = 'center';
         g.fillText(`${this.mark}/10`, 150, 124);
         g.beginPath();

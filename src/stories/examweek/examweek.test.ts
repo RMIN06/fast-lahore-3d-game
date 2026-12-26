@@ -21,7 +21,7 @@ import {
 import type { Night } from './rules';
 import { RushScene } from './rush';
 import { ExamWeek } from './story';
-import { pillarOf, Track } from './track';
+import { blocksOf, pillarOf, round, Track } from './track';
 
 const data = examData();
 const store = new Map<string, string>();
@@ -135,6 +135,30 @@ describe('the way to the hall', () => {
     }
     const st = way.stairs()!;
     expect(st.foot).toBeLessThan(st.top);
+  });
+  test('goes round the plants in the middle of a hall', () => {
+    // Three beside each other, as in the foyer of Block C.
+    const row = [
+      { s: 20, off: -0.75 },
+      { s: 20, off: 0 },
+      { s: 20, off: 0.75 },
+    ];
+    for (const from of [-0.4, 0, 0.4]) {
+      let off = from,
+        jump = 0;
+      for (let s = 10; s < 30; s += 0.1) {
+        const to = round(blocksOf(row), s, off, 2.4, 2.4);
+        jump = Math.max(jump, Math.abs(to - off));
+        off = to;
+        for (const p of row)
+          expect(Math.hypot(p.s - s, p.off - off)).toBeGreaterThan(0.6);
+      }
+      expect(jump).toBeLessThan(0.5);
+    }
+    // A wall at the right: past it on the left.
+    const one = blocksOf([{ s: 5, off: 0.2 }]);
+    expect(round(one, 5, 0.5, 2, 0.6)).toBeLessThan(-0.7);
+    expect(round(blocksOf(row), 5, 0.3, 2, 2)).toBe(0.3);
   });
   test('finds a pillar beside it to walk into', () => {
     const solids = [

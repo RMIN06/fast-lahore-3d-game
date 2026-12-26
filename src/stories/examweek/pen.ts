@@ -27,11 +27,13 @@ const DOWN = new Vector3(0, -1, 0);
 
 export class PenHands {
   readonly motion: Motion;
+  /** A thin pen sits deeper in the hand than a marker. */
+  back = HOLD.back;
   private readonly right: Row = [0, 0.2, 0.8, -0.3];
   private readonly left: Row = [0, -0.27, 0.8, -0.3];
-  private readonly twist: [number, number, number] = [0, 1.15, HOLD.twist];
+  private readonly twist: [number, number, number] = [0, 0.7, HOLD.twist];
   private readonly bend: [number, number, number] = [0, -0.1, HOLD.bend];
-  private readonly curl: [number, number, number] = [0, 0.2, HOLD.curl];
+  private readonly curl: [number, number, number] = [0, 0.16, HOLD.curl];
   /** 0: the pen is in the hand, 1: it lies there. */
   private laid = 1;
   private readonly rest = new Vector3();
@@ -99,9 +101,11 @@ export class PenHands {
   /** The tip of the pen goes to a place; `rate` per second. */
   write(dt: number, x: number, y: number, z: number, rate: number) {
     this.point(dt);
-    const a = this.bx * HOLD.back,
+    // Far to the right the arm comes from the side: a little more room for the words.
+    const back = this.back + Math.min(0.15, Math.max(0, x)) * 0.13;
+    const a = this.bx * back,
       b = HOLD.up,
-      c = this.bz * HOLD.back;
+      c = this.bz * back;
     this.reach(this.right, x + a, y + b, z + c, 1 - Math.exp(-rate * dt));
     this.shape(HOLD.twist, HOLD.bend, HOLD.curl, Math.min(1, dt * 9));
     this.laid = Math.max(0, this.laid - dt * 5);

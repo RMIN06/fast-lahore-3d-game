@@ -10,6 +10,8 @@ import type { Vec3 } from '../../minigames/types';
 import { ground } from '../../minigames/world/routes';
 import { walkMap } from '../../state/npc-store';
 import { taskData, useTaskStore } from '../../state/task-store';
+import { campusFurniture } from '../../systems/fixtures';
+import { loadedCampus } from '../../world/campus';
 import { cameraArmLength } from '../../systems/player-controller';
 import type { SoundId } from '../../systems/audio-events';
 import { footingAt } from '../../world/footing';
@@ -40,8 +42,8 @@ import { npcLook } from '../../world/npc-meshes';
 import type { ExamDay, Piece } from './data';
 import { doorOpen } from './rules';
 import type { Scene, World } from './scene';
-import { pillarOf, Track } from './track';
-import type { Place } from './track';
+import { blocksOf, pillarOf, round, Track } from './track';
+import type { Block, Place, Pot } from './track';
 
 // 7:56 in the morning. Everybody runs. The way is the way people really walk
 // from the library to the room; what happens on it comes from the data.
@@ -128,6 +130,7 @@ export class RushScene implements Scene {
   private readonly spots: Spot[] = [];
   private readonly root = new Group();
   private readonly lanes: Float32Array;
+  private plants: Block[] = [];
   private readonly here: Place = { x: 0, y: 0, z: 0, tx: 0, tz: 1 };
   private readonly p: Place = { x: 0, y: 0, z: 0, tx: 0, tz: 1 };
   private readonly eye = new Vector3();
@@ -167,7 +170,7 @@ export class RushScene implements Scene {
     state: 'sit' as const,
     distance: 0,
     dt: 0,
-    act: 'study.headDown' as const,
+    act: 'study.write' as const,
     table: 0.76,
     seat: 0.45,
   };
@@ -199,6 +202,7 @@ export class RushScene implements Scene {
       s: track.length - 2,
     };
     this.lanes = this.measure();
+    this.plants = blocksOf(this.pots());
     this.plan();
     this.pillar = this.spots.some((p) => p.kind === 'reader')
       ? this.pillarHere()
@@ -329,8 +333,38 @@ export class RushScene implements Scene {
       lanes[(i + 2) * 2 + side]!,
     );
   }
-  private lane = (s: number, off: number) =>
-    clamp(off, -this.free(s, 0), this.free(s, 1));
+  private lane = (s: number, off: number) => {
+    const left = this.free(s, 0),
+      right = this.free(s, 1);
+    return clamp(round(this.plants, s, off, left, right), -left, right);
+  };
+  /** Plants on the way: how far along it and how far beside its middle. */
+  private pots() {
+    const { layouts } = taskData();
+    const way = Array.from(
+      { length: Math.floor(this.track.length * 2) },
+      (_, i) => {
+        const at: Place = { x: 0, y: 0, z: 0, tx: 0, tz: 0 };
+        this.track.at(i / 2, at);
+        return at;
+      },
+    );
+    const out: Pot[] = [];
+    for (const f of campusFurniture(loadedCampus.campus, layouts)) {
+      if (!f.model.startsWith('plant')) continue;
+      let least = 1.6,
+        best = { s: -1, off: 0 };
+      for (const [i, at] of way.entries()) {
+        const dx = f.position[0] - at.x,
+          dz = f.position[2] - at.z;
+        const d = Math.hypot(dx, dz);
+        if (d < least && Math.abs(f.position[1] - at.y) < 1)
+          [least, best] = [d, { s: i / 2, off: dz * at.tx - dx * at.tz }];
+      }
+      if (best.s >= 0) out.push(best);
+    }
+    return out;
+  }
   /** The side with more room: 1 or −1. */
   private roomy = (s: number) => (this.free(s, 1) >= this.free(s, 0) ? 1 : -1);
   private wide = (s: number) => this.free(s, 0) + this.free(s, 1);
