@@ -1,6 +1,9 @@
 // Arrow keys in the phone, menus and other panels: they move the focus to the
 // next button in that direction, or scroll when there is only text that way.
-// `nextBox` is the rule; the rest looks at the page.
+// `nextBox` is the rule; the rest looks at the page. Which button has the focus
+// when a menu opens: first-focus.ts.
+
+import { watchPanels } from './first-focus';
 
 export interface Box {
   left: number;
@@ -94,14 +97,22 @@ export function keepsKey(event: KeyboardEvent): boolean {
   );
 }
 
+/** These are the page itself; the page may scroll with them. */
+const PAGES = '.screen, .panel[role="alert"]';
+/** After a game: the player walks already, so it only borrows the keys. */
+const RESULT = '.minigame-hud--result';
+/** Come by themselves in the middle of the play, maybe under a finger on Space. */
+const SUDDEN = `${RESULT}, .minigame-hud__question, .class-question, .class-card, .story__talk`;
+/** Everything with buttons to choose from. The later one on the page lies on top. */
+const PANELS = `[role="dialog"], [role="alertdialog"], ${PAGES}, ${RESULT}, .game-menu, .ground, .minigame-hud__question, .class-question, .seat-menu`;
+/** The player walked on past this result card. */
+const passed = new WeakSet<Element>();
+
 /** The panel the arrows work in; none while the player is walking or playing. */
 function openPanel(): HTMLElement | undefined {
-  const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"]');
-  return (
-    dialogs[dialogs.length - 1] ??
-    document.querySelector<HTMLElement>('.screen, .panel[role="alert"]') ??
-    undefined
-  );
+  return [...document.querySelectorAll<HTMLElement>(PANELS)]
+    .reverse()
+    .find((el) => !passed.has(el) && el.checkVisibility());
 }
 
 /** What can be focused now. A group of radio buttons counts once. */
@@ -172,8 +183,7 @@ function focus(el: HTMLElement, panel: HTMLElement) {
       below = (box.bottom - page.bottom) / size + covered + RING;
     if (above > 0) view.scrollTop -= above;
     else if (below > 0) view.scrollTop += Math.min(below, -above);
-  } else if (panel.getAttribute('role') !== 'dialog')
-    el.scrollIntoView({ block: 'nearest' }); // the title pages are the page
+  } else if (panel.matches(PAGES)) el.scrollIntoView({ block: 'nearest' }); // the title pages are the page
 }
 
 /** Where the arrows begin when nothing in the panel has the focus. */
@@ -191,6 +201,8 @@ function begin(
   });
   return (
     (start && all.find((el) => start.contains(el))) ??
+    // A form begins with what still has to be filled in, not with "Start".
+    visible.find((el) => el.matches('input:required:placeholder-shown')) ??
     visible.find((el) => el.matches('[role="tab"][aria-selected="true"]')) ??
     visible.find((el) => el.matches('.primary')) ??
     visible[0] ??
@@ -332,32 +344,78 @@ function far(el: HTMLElement, view: Element, direction: Direction): boolean {
   return out > Math.max(160, (page.bottom - page.top) / 2);
 }
 
-/** Arrow keys and Enter for every panel; returns the way to stop listening. */
+const PRESSED = 'button, a[href], summary';
+const WALKING = /^Key[WASD]$/;
+/** A key hit for the game does not press a button that comes under it (ms). */
+const SUDDEN_MS = 400;
+
+/** Arrow keys, Enter and Space for every panel; returns the way to stop listening. */
 export function listenForArrows(): () => void {
   // A key still held from walking must not run through a menu that opens.
   let held: string | undefined;
+  let opened = -Infinity;
+  const unwatch = watchPanels({
+    selector: PANELS,
+    top: openPanel,
+    first: (panel) => begin(panel, stops(panel)),
+    changed: () => {
+      held = undefined;
+      opened = performance.now();
+    },
+  });
+  /** The key is the menu's alone: the game behind it does not hear it. */
+  const take = (event: KeyboardEvent, panel: HTMLElement) => {
+    event.preventDefault();
+    // The apps of the phone listen for keys of their own.
+    if (!panel.closest('.phone')) event.stopImmediatePropagation();
+  };
+
+  /** Enter or Space on what has the focus. */
+  const press = (event: KeyboardEvent, panel: HTMLElement, space: boolean) => {
+    const { target } = event;
+    if (!(target instanceof HTMLElement) || !panel.contains(target)) return;
+    if (
+      target instanceof HTMLInputElement &&
+      (target.type === 'checkbox' || target.type === 'radio')
+    ) {
+      // Space does this by itself.
+      if (space || event.repeat) return;
+      event.preventDefault();
+      target.click();
+      return;
+    }
+    if (!target.matches(PRESSED) || panel.closest('.phone')) return;
+    // Space is breathing there, or a jump: the game wants it.
+    if (space && panel.matches('.class-question')) return;
+    // Held down it would press the first button of the next menu too.
+    take(event, panel);
+    if (event.repeat) return;
+    if (panel.matches(SUDDEN) && performance.now() - opened < SUDDEN_MS) return;
+    target.click();
+  };
+
   const down = (event: KeyboardEvent) => {
     if (event.ctrlKey || event.altKey || event.metaKey) return;
     const direction = DIRECTIONS[event.code];
     const enter = event.code === 'Enter' || event.code === 'NumpadEnter';
-    if ((!direction && !enter) || event.defaultPrevented) return;
+    const space = event.code === 'Space';
+    const walks = WALKING.test(event.code) && !event.repeat;
+    if (!direction && !enter && !space && !walks) return;
+    if (event.defaultPrevented) return;
     const panel = openPanel();
     if (!panel || keepsKey(event)) return;
     const { target } = event;
     const within = target instanceof Element && panel.contains(target);
-    if (enter) {
-      // Buttons and links do this by themselves; boxes and circles do not.
-      if (
-        within &&
-        !event.repeat &&
-        target instanceof HTMLInputElement &&
-        (target.type === 'checkbox' || target.type === 'radio')
-      ) {
-        event.preventDefault();
-        target.click();
-      }
+    /** The result card gives the keys back: the player walks on. */
+    const walkOn = () => {
+      passed.add(panel);
+      if (within) (target as HTMLElement).blur();
+    };
+    if (walks) {
+      if (panel.matches(RESULT)) walkOn();
       return;
     }
+    if (enter || space) return press(event, panel, space);
     if (!direction) return;
     // A game in the phone has the arrows unless a button outside it is focused.
     if ((!within || target === panel) && panel.querySelector(OWN)) return;
@@ -369,14 +427,15 @@ export function listenForArrows(): () => void {
       (direction === 'left' || direction === 'right')
     )
       return;
-    if (event.repeat && held !== event.code) {
-      event.preventDefault();
-      return;
-    }
+    if (event.repeat && held !== event.code) return take(event, panel);
     held = event.code;
     const done = go(panel, direction, event.repeat);
+    if (done) return take(event, panel);
+    // Forwards and backwards lead nowhere on the result card, so they walk.
+    if (panel.matches(RESULT) && !event.repeat && /up|down/.test(direction))
+      return walkOn();
     // The title pages may scroll as a page; in the game nothing behind moves.
-    if (done || panel.getAttribute('role') === 'dialog') event.preventDefault();
+    if (!panel.matches(PAGES)) take(event, panel);
   };
   const release = () => {
     held = undefined;
@@ -385,6 +444,7 @@ export function listenForArrows(): () => void {
   window.addEventListener('keyup', release);
   window.addEventListener('blur', release);
   return () => {
+    unwatch();
     window.removeEventListener('keydown', down);
     window.removeEventListener('keyup', release);
     window.removeEventListener('blur', release);

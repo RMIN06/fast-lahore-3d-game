@@ -73,9 +73,8 @@ test('registration: fields keep their arrows, buttons and choices use them', asy
 }) => {
   const errors = watch(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'New game' }).waitFor();
-  await press(page, 'ArrowDown');
-  expect(await focused(page)).toBe('New game');
+  // It has the focus from the start (tests/menus.spec.ts looks at every menu).
+  await expect(page.getByRole('button', { name: 'New game' })).toBeFocused();
   await press(page, 'ArrowDown');
   // The middle one of the three below the wide button.
   expect(await focused(page)).toBe('Controls');
@@ -156,8 +155,7 @@ test('walking, turning, menus, the phone and talks', async ({ page }) => {
     await press(page, 'Escape');
     const menu = page.getByRole('dialog', { name: 'Pause menu' });
     await expect(menu).toBeVisible();
-    await press(page, 'ArrowDown');
-    expect(await focused(page)).toBe('Resume');
+    await expect(menu.getByRole('button', { name: 'Resume' })).toBeFocused();
     await press(page, 'ArrowUp');
     expect(await focused(page)).toBe('Exit to title');
     await page.screenshot({ path: 'test-results/controls-pause.png' });
@@ -329,7 +327,6 @@ test('walking, turning, menus, the phone and talks', async ({ page }) => {
     const box = page.getByTestId('dialogue');
     await expect(box).toBeVisible();
     const line = await page.getByTestId('dialogue-text').textContent();
-    await press(page, 'ArrowDown');
     await expect(page.getByTestId('dialogue-option-1')).toBeFocused();
     await press(page, 'ArrowDown');
     await expect(page.getByTestId('dialogue-option-2')).toBeFocused();
