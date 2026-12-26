@@ -45,7 +45,7 @@ import { mostHeld, NEED, URDU } from './rules';
 import { SafeLine } from './safe';
 import { ToyBox, ToyKit } from './toy';
 import { BIG, CORNERS, LATE, LONG } from './wreck/fall';
-import { heightAt, netOf } from './wreck/heap';
+import { cupPlace, openRuins } from './ruins';
 import { Show } from './wreck/show';
 
 // Bomb F Block. The university wants the old block gone and took the cheapest
@@ -1036,81 +1036,14 @@ export class BombGame extends WorldGame {
   private open() {
     const { ctx } = this,
       { block } = this.at,
-      [x0, x1, z0, z1] = block.plan.room,
       heap = this.show.heap!;
-    const base = block.plan.levels[0]!;
-    const shut: { setEnabled(on: boolean): void }[] = [];
-    ctx.world.forEachCollider((c) => {
-      if (!c.isEnabled() || c.handle === ctx.player.collider.handle) return;
-      // Round pillars and walls are nets: they stand where their corners are.
-      const corners = c.vertices() as Float32Array | null | undefined;
-      if (corners?.length) {
-        let top = -Infinity;
-        for (let i = 0; i < corners.length; i += 3) {
-          const [u, , v] = into(block, [
-            corners[i]!,
-            corners[i + 1]!,
-            corners[i + 2]!,
-          ]);
-          if (u < x0 - 2.5 || u > x1 + 3.5 || v < z0 - 3.5 || v > z1 + 2.5)
-            return;
-          top = Math.max(top, corners[i + 1]!);
-        }
-        if (top < base + 0.35) return;
-        c.setEnabled(false);
-        shut.push(c);
-        return;
-      }
-      const { x, y, z } = c.translation();
-      const [u, , v] = into(block, [x, y, z]);
-      const half = c.halfExtents() as {
-        x: number;
-        y: number;
-        z: number;
-      } | null;
-      if (!half) return;
-      const near =
-        u >= x0 - 2.5 && u <= x1 + 3.5 && v >= z0 - 3.5 && v <= z1 + 2.5;
-      // Floors, steps and the ground stay.
-      const wall = near && y + half.y >= base + 0.35;
-      // Rails in front of the block lie under the ruins now.
-      const rail =
-        Math.min(half.x, half.z) <= 0.2 &&
-        half.y < 1 &&
-        y + half.y > 0.35 &&
-        heightAt(heap, u, v) > 0.1;
-      if (!wall && !rail) return;
-      c.setEnabled(false);
-      shut.push(c);
-    });
+    const close = openRuins(ctx.R, ctx.world, block, heap, ctx.player.collider);
     this.undo.push(() => {
-      shut.forEach((c) => c.setEnabled(true));
+      close();
       // The walls are back: nobody may stand in the middle of a room or a wall.
       this.place(this.at.back, this.at.middle);
     });
-    const { points, index } = netOf(heap, (x, y, z) => outOf(block, x, y, z));
-    const net = ctx.world.createCollider(
-      ctx.R.ColliderDesc.trimesh(points, index).setFriction(0.9),
-    );
-    this.undo.push(() => ctx.world.removeCollider(net, false));
-    // Not far from the front, on a place where one can stand well.
-    let best = Infinity,
-      cx = (x0 + x1) / 2,
-      cz = z0 + 9;
-    for (let x = x0 + 14; x < x1 - 14; x += 1)
-      for (let z = z0 + 5; z < z0 + 15; z += 1) {
-        const y = heightAt(heap, x, z),
-          tilt =
-            Math.abs(heightAt(heap, x + 1, z) - heightAt(heap, x - 1, z)) +
-            Math.abs(heightAt(heap, x, z + 1) - heightAt(heap, x, z - 1));
-        const bad = tilt * 3 + Math.abs(x - (x0 + x1) / 2) * 0.05 - y * 0.15;
-        if (bad < best) {
-          best = bad;
-          cx = x;
-          cz = z;
-        }
-      }
-    this.cup = new Cup(this.root, outOf(block, cx, heightAt(heap, cx, cz), cz));
+    this.cup = new Cup(this.root, cupPlace(block, heap));
     this.film(false);
     this.place(this.at.back, this.cup.at);
     lookTo({ black: 0 }, 0.9);
