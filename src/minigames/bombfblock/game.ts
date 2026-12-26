@@ -6,6 +6,7 @@ import { lookTo, shake } from '../../fx/screen';
 import type { PersonId } from '../../realism/people';
 import { audioEngine } from '../../state/audio-store';
 import { reward, useConductStore } from '../../state/conduct-store';
+import { FOV } from '../../state/camera-store';
 import { walkMap } from '../../state/npc-store';
 import { playSound } from '../../systems/audio-events';
 import { FAIR } from '../../systems/weather';
@@ -101,6 +102,8 @@ const SHIRTS = [
 const DOOR_SHOT = 5;
 /** So long it stays black between the evening and the next day (s). */
 const NIGHT = 3.4;
+/** So long the fall may give no news before the game gives up (s). */
+const PATIENCE = 60;
 const COUNT = 10;
 const REACH = 2.6;
 
@@ -164,17 +167,19 @@ export class BombGame extends WorldGame {
   private shots: Shot[] = [];
   private cues: Cue[] = [];
   private cue = 0;
+  /** Seconds without news from the fall that is being worked out. */
   private waited = 0;
+  private share = 0;
   private warm = 0;
   private cup?: Cup;
   private lines: { key: number; who?: string; text: string; until: number }[] =
     [];
   private key = 0;
   private readonly view1: View = { eye: [0, 0, 0], aim: [0, 0, 0], fov: 50 };
-  private readonly fov: number;
   private own = false;
   private readonly page = globalThis.document?.documentElement;
   private paid = false;
+  private sign?: ReturnType<typeof useConductStore.getState>['won'];
 
   constructor(ctx: MiniGameContext) {
     super(ctx, { goal: '', steps: [], keys: [] });
@@ -183,7 +188,6 @@ export class BombGame extends WorldGame {
     this.undo.push(() => {
       if (live.game === this) live.game = undefined;
     });
-    this.fov = (ctx.camera as THREE.PerspectiveCamera).fov ?? 60;
     fxWant('bomb');
     const { campus } = loadedCampus;
     this.at = placesOf(campus, walkMap.query!);
@@ -208,8 +212,9 @@ export class BombGame extends WorldGame {
       this.cup?.dispose();
       Object.values(this.loops).forEach((l) => l.stop(0.4));
       audioEngine.setCalm(1);
+      this.showWon();
       this.page?.classList.remove('playing-film');
-      this.lens(this.fov);
+      this.lens(FOV.first);
     });
     this.have = mostHeld(useConductStore.getState().progress.bombs);
     this.rings = this.at.corners.map((c) => {
@@ -220,6 +225,7 @@ export class BombGame extends WorldGame {
     });
     if (this.have < NEED) this.hide();
     const look = this.have < NEED ? this.hidden[0]!.at : this.at.middle;
+    this.comeBack();
     this.place(this.at.start, look);
     this.tell(
       'The university wants F Block gone and took the cheapest offer. Us.',
@@ -252,7 +258,8 @@ export class BombGame extends WorldGame {
   private film(on: boolean) {
     this.own = on;
     this.page?.classList.toggle('playing-film', on);
-    if (!on) this.lens(this.fov);
+    // It is played with one's own eyes, whatever the view was before.
+    if (!on) this.lens(FOV.first);
   }
   /**
    * Where a low camera sees `at` without a wall, tree or car between: the way
@@ -569,16 +576,11 @@ export class BombGame extends WorldGame {
       this.film(true);
     }
     const { show } = this;
-    if (show.failed) {
-      lookTo({ black: 0 }, 0.5);
-      this.finish({
-        summary: 'The boxes only said "pop". Please try once more.',
-        score: { caught: this.caught },
-      });
-      return;
-    }
     if (!show.ready) {
+      if (show.share !== this.share) this.waited = 0;
+      this.share = show.share;
       this.waited += dt;
+      if (this.waited > PATIENCE) this.dud();
       return;
     }
     // Everything is drawn once behind the black: no hitch later.
@@ -588,6 +590,14 @@ export class BombGame extends WorldGame {
     }
     if (this.s < NIGHT) return;
     this.rush();
+  }
+  /** Without the fall there is nothing to play for: say so at once. */
+  private dud() {
+    lookTo({ black: 0 }, 0.5);
+    this.finish({
+      summary: 'The boxes only said "pop". Please try once more.',
+      score: { caught: this.caught },
+    });
   }
   /** Table, tape, people: all of it while it is black. */
   private stage() {
@@ -733,7 +743,6 @@ export class BombGame extends WorldGame {
     this.safe!.update(dt, this.t, true);
     if (this.away(this.at.line) > REACH || !this.ctx.input.consume('interact'))
       return;
-    for (let i = 0; i < NEED; i += 1) useConductStore.getState().takeBomb();
     this.go('count');
     this.film(true);
     this.lines = [];
@@ -862,6 +871,7 @@ export class BombGame extends WorldGame {
       }
     });
     if (at(BIG)) {
+      this.earn();
       lookTo({ white: 0.55 }, 0);
       lookTo({ white: 0 }, 0.5);
       shake(0.42, 5.2, 17);
@@ -946,7 +956,7 @@ export class BombGame extends WorldGame {
       if (t > LONG && before <= LONG) lookTo({ black: 1 }, 0.6);
       return;
     }
-    this.earn();
+    this.showWon();
     this.go('again');
     this.bang = REPLAY.from;
     this.cue = this.cues.findIndex((c) => c.t >= REPLAY.from);
@@ -963,15 +973,28 @@ export class BombGame extends WorldGame {
       [x, , z] = into(block, eye);
     return Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
   }
-  /** The block is down: this counts, also when somebody leaves now. */
+  /**
+   * The big blast: the four bombs are used up and the mission counts, both at
+   * once. Whoever leaves before keeps the bombs, whoever leaves after has won.
+   */
   private earn() {
     if (this.paid) return;
     this.paid = true;
+    const store = useConductStore;
+    for (let i = 0; i < NEED; i += 1) store.getState().takeBomb();
+    const { won } = store.getState();
     reward({
       mission: 'bombfblock',
       points: 50,
       text: 'F Block is gone: 50 points',
     });
+    // The picture belongs to the block now: the sign comes when it is down.
+    this.sign = store.getState().won;
+    store.setState({ won });
+  }
+  private showWon() {
+    if (this.sign) useConductStore.setState({ won: this.sign });
+    this.sign = undefined;
   }
   private replay(dt: number) {
     const slow = paceAt(this.bang);
@@ -1052,6 +1075,7 @@ export class BombGame extends WorldGame {
   // ---- every frame
 
   protected play(dt: number) {
+    if (this.show.failed) return this.dud();
     this.s += dt;
     if (this.lines.some((l) => l.until <= this.t))
       this.lines = this.lines.filter((l) => l.until > this.t);

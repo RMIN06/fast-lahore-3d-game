@@ -19,6 +19,7 @@ import {
   gain,
   gustOf,
   LOST_AT,
+  missing,
   newDash,
   newStorm,
   PAGES,
@@ -207,6 +208,14 @@ describe('getting wet', () => {
     expect(t).toBeGreaterThan(15);
     expect(t).toBeLessThan(60);
   });
+  test('inside out the umbrella lets the bag soak half as fast again', () => {
+    // On the ground both shelter the same; only one of them is a funnel.
+    const lying = { ...newDash(), down: 9 },
+      over = { ...newDash(), down: 9, over: true };
+    run(lying, 5);
+    run(over, 5);
+    expect(over.wet / lying.wet).toBeCloseTo(1.5);
+  });
   test('a puddle splashes once per step, not while standing', () => {
     const wade = { cover: 1, speed: 3, puddle: 0.8 };
     expect(run(newDash(), 1, wade).filter((e) => e === 'splash')).toHaveLength(
@@ -251,12 +260,37 @@ describe('getting wet', () => {
     expect(drench(newDash(), 0, false)).toEqual([]);
   });
   test('stars and points', () => {
-    expect(rate({ pages: 5, time: 40 }, 45)).toBe(3);
-    expect(rate({ pages: 5, time: 60 }, 45)).toBe(2);
-    expect(rate({ pages: 1, time: 20 }, 45)).toBe(1);
-    expect(rate({ pages: 0, time: 20 }, 45)).toBe(0);
+    const n = (pages: number, time: number, slips = 0) =>
+      rate({ pages, time, slips }, 45);
+    expect(n(5, 40)).toBe(3);
+    expect(n(5, 60)).toBe(2);
+    expect(n(1, 20)).toBe(1);
+    expect(n(0, 20)).toBe(0);
+    // Dry and quick is not enough for somebody who falls all the time.
+    expect(n(4, 40, 1)).toBe(3);
+    expect(n(4, 40, 2)).toBe(2);
+    expect(n(4, 40, 4)).toBe(2);
+    expect(n(4, 40, 5)).toBe(1);
     expect(points({ pages: 4, time: 45 }, 45)).toBe(500);
     expect(points({ pages: 4, time: 60 }, 45)).toBeLessThan(500);
+  });
+});
+
+describe('why a star is missing', () => {
+  const why = (pages: number, time: number, slips: number) =>
+    missing({ pages, time, slips }, 40, (s) => `${s} s`);
+  test('one plain line, about what the next star asks for', () => {
+    expect(why(4, 30, 1)).toBeUndefined();
+    expect(why(4, 30, 4)).toBe(
+      'Three stars: fall at most once. You fell 4 times.',
+    );
+    expect(why(3, 30, 4)).toBe('Three stars: bring at least 4 dry pages.');
+    expect(why(4, 50, 0)).toBe('Three stars: be there within 40 s.');
+    expect(why(4, 30, 5)).toBe(
+      'Two stars: fall at most 4 times. You fell 5 times.',
+    );
+    expect(why(4, 70, 0)).toBe('Two stars: be there within 60 s.');
+    expect(why(0, 70, 0)).toBe('Two stars: bring at least 3 dry pages.');
   });
 });
 

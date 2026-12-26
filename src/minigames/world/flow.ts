@@ -89,6 +89,20 @@ export abstract class WorldGame implements Session {
         usePlayerStore.getState().setMode(before);
     });
   }
+  /**
+   * Call it before the first `place`: whoever leaves before the end, also on the
+   * start card, stands again where they were. After a result they stay.
+   */
+  protected comeBack() {
+    const { player } = this.ctx;
+    const feet = player.feet(),
+      yaw = player.yaw();
+    this.undo.push(() => {
+      if (this.outcome) return;
+      player.teleport(feet);
+      player.setYaw(yaw);
+    });
+  }
   protected place(at: Vec3, look: readonly number[]) {
     this.ctx.player.teleport([at[0], at[1] + 0.02, at[2]]);
     this.ctx.player.setYaw(yawTo(at, look));
