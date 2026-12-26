@@ -64,6 +64,7 @@ export class Bench {
       if (i === 1) this.strip(g);
       else if (i === 0) this.books(g);
       else this.cooler(g);
+      this.kit.fuse(g);
     });
   }
 
@@ -219,7 +220,7 @@ export class Bench {
       0.055,
       lie,
     );
-    g.add(this.roll, this.driver);
+    g.add(this.roll, kit.fuse(this.driver));
     this.tools(1, undefined, undefined, 0);
     kit.add(
       g,
@@ -230,7 +231,7 @@ export class Bench {
       0.02,
       [0, 0.3, 0],
     );
-    to.add(g);
+    to.add(kit.fuse(g));
   }
   turn(on: boolean) {
     this.rocker.rotation.z = on ? -0.2 : 0.2;
@@ -288,9 +289,9 @@ export class Bench {
           0,
         ]);
     this.spin.position.set(0, 0, 0.08);
-    g.add(this.spin);
+    g.add(kit.fuse(this.spin));
     this.laptop(g, 0.5);
-    to.add(g);
+    to.add(kit.fuse(g));
   }
   private readonly fan = new Group();
   /** Cooler Watch: a water cooler with a thermometer for a face. */
@@ -318,9 +319,9 @@ export class Bench {
     kit.add(this.fan, kit.box(0.11, 0.016, 0.006), '#c33a2c', 0, 0);
     kit.add(this.fan, kit.box(0.016, 0.11, 0.006), '#c33a2c', 0, 0);
     this.fan.position.set(0.2, 0.27, -0.176);
-    g.add(this.fan);
+    g.add(kit.fuse(this.fan));
     this.laptop(g, -0.42);
-    to.add(g);
+    to.add(kit.fuse(g));
   }
   private laptop(g: Group, x: number) {
     const { kit } = this;

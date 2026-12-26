@@ -92,6 +92,7 @@ export abstract class Machine {
     kit.add(g, kit.pipe(0.0005, 0.034, 0.017, 4), this.red, 0, 0.017);
     kit.add(g, kit.box(0.011, 0.028, 0.011), this.red, 0, 0.046);
     g.traverse((o) => (o.castShadow = false));
+    kit.fuse(g);
     g.position.copy(at);
     g.userData.y = at.y + high;
     this.group.add(g);
@@ -99,6 +100,7 @@ export abstract class Machine {
   }
   private part(p: Omit<Part, 'done' | 'tag'>, high?: number): Part {
     const part: Part = { ...p, done: false, tag: this.tag(p.at, high) };
+    if (p.thing instanceof Group) this.kit.fuse(p.thing);
     this.parts.push(part);
     return part;
   }

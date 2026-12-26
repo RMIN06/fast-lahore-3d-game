@@ -631,9 +631,15 @@ export class ProjectDemo implements Session {
     this.turned += (aside - this.turned) * Math.min(1, dt * (p ? 12 : 5));
     if (this.turned > 0.01) {
       this.top.worldToLocal(this.tmp.copy(judges.at));
-      this.look.lerp(this.tmp.setY(0.45), 0.93 * smooth(this.turned));
+      const k = smooth(this.turned);
+      this.look.lerp(this.tmp.setY(0.45), 0.93 * k);
+      // One leans over the table: past Zoya or Hamza, not into the shoulder.
+      this.eye.lerp(
+        this.tmp.set(0.62 * MathUtils.clamp(this.tmp.x, -1, 1), 0.98, -0.45),
+        k,
+      );
     }
-    this.film(dt, 62, 6);
+    this.film(dt, 62 - 12 * this.turned, 6);
     if (judges.leg === 3 && judges.stands) {
       this.forced = !(this.on && this.fixed === 5);
       this.release();

@@ -207,6 +207,10 @@ export class PlantMachine extends Machine {
       lid,
       new Vector3(0.33, 0.325, -0.01),
     );
+    kit.fuse(this.fore);
+    kit.fuse(this.arm);
+    kit.fuse(this.glasses);
+    kit.fuse(group);
     this.grow();
   }
 
