@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
+import { LazySession } from '../minigames/lazy';
 import { MINIGAMES } from '../minigames/registry';
 import type { MiniGameId } from '../minigames/schema';
-import { gameInput, useMiniGameStore } from '../state/minigame-store';
+import {
+  gameInput,
+  sessionRef,
+  useMiniGameStore,
+} from '../state/minigame-store';
 import { freeMouse, takeMouse } from '../state/mouse-lock';
 import { CapRow } from '../ui/Keycaps';
 import { capsOf } from '../ui/keys-parse';
@@ -24,6 +29,11 @@ const STILL = 2.4,
 /** Presses at least this long show how long they are held (s). */
 const LONG_PRESS = 0.55;
 
+/** How many ways to play the start card asks about. */
+const asks = () => {
+  const session = sessionRef.current;
+  return session instanceof LazySession ? session.asks.length : 0;
+};
 const wantsStill = () =>
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -41,7 +51,8 @@ function Player({ id }: { id: MiniGameId }) {
   const dialog = useRef<HTMLDivElement>(null);
   /** Moves the film back to the beginning of the step. */
   const again = useRef<() => void>(() => undefined);
-  const atCard = useMiniGameStore((s) => s.card !== undefined);
+  // A card that still asks how to play is not skipped.
+  const atCard = useMiniGameStore((s) => s.card !== undefined) && asks() < 2;
   const last = tutorial ? at === tutorial.steps.length - 1 : false;
 
   useEffect(() => {
@@ -77,7 +88,10 @@ function Player({ id }: { id: MiniGameId }) {
   const play = useCallback(() => {
     close();
     const { card, begin } = useMiniGameStore.getState();
-    if (card) begin();
+    if (!card || asks() > 1) return;
+    const session = sessionRef.current;
+    if (session instanceof LazySession) session.pick(0);
+    begin();
   }, [close]);
   const go = useCallback(
     (by: number) => {

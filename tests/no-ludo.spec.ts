@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import minigames from '../data/minigames.json' with { type: 'json' };
-import { goToPlace, startNewGame, waitForGame } from './helpers';
+import { goToPlace, leaveByMenu, startNewGame, waitForGame } from './helpers';
 
 // Ludo is gone (owner's decision, 24 December 2026): the list of games, the
 // table where it was played, and what older versions left in the browser.
@@ -98,7 +98,7 @@ test('no ludo in the list, carrom at its table, old records still load', async (
   );
   await page.waitForTimeout(2500);
   await page.screenshot({ path: 'test-results/no-ludo-carrom.png' });
-  await page.keyboard.press('Escape');
+  await leaveByMenu(page);
   await expect(page.getByTestId('mg-last')).toHaveText('carrom:exited');
   await expect(page.getByTestId('mg-leaks')).toHaveText(
     'bodies 0 colliders 0 objects 0',

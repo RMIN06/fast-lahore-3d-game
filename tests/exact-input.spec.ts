@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { goToPlace, startNewGame } from './helpers';
+import { goToPlace, leaveByMenu, startCard, startNewGame } from './helpers';
 
 // Keys and clicks reach a game that places the player: Space strikes in lane
 // cricket, and a click keeps its own moment, however long a picture takes.
@@ -20,6 +20,7 @@ test('Space strikes in lane cricket; clicks keep their moment', async ({
   await phone.getByRole('tab', { name: 'Games' }).click();
   await page.waitForTimeout(300);
   await phone.getByTestId('play-streetcricket-three').click();
+  await startCard(page);
   await expect(page.getByTestId('mg-question')).toContainText('Make 8', {
     timeout: 30_000,
   });
@@ -70,7 +71,7 @@ test('Space strikes in lane cricket; clicks keep their moment', async ({
 
   // A Space the game did not need is no jump when the player walks again.
   await page.keyboard.press('Space');
-  await page.keyboard.press('Escape');
+  await leaveByMenu(page);
   await expect(page.getByTestId('mg-last')).toHaveText('streetcricket:exited');
   await page.waitForTimeout(400);
   await expect(page.getByTestId('player-grounded')).toHaveText('true');

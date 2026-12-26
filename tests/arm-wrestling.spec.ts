@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { goToPlace, startNewGame } from './helpers';
+import { goToPlace, startCard, startNewGame } from './helpers';
 
 // Arm wrestling at the table beside the gym: E at the table asks for the
 // opponent, a robot clicks when the ring closes and holds when the other one
@@ -122,6 +122,7 @@ test('on a slow line the match waits for the other one', async ({ page }) => {
   await page.keyboard.press('KeyP');
   await phone.getByRole('tab', { name: 'Games' }).click();
   await phone.getByTestId('play-armwrestling-medium').click();
+  await startCard(page);
   const hud = page.getByTestId('minigame-hud');
   await expect(hud).toContainText('is coming…', { timeout: 30_000 });
   await page.waitForTimeout(3000);

@@ -330,7 +330,7 @@ function plant(c: C, t: number) {
   // How long to hold: until the lamp is on.
   const show = pop(t, 1.45) * (1 - between(t, 4.9, 5.1));
   if (show > 0) {
-    at(c, 430, 176, { size: show }, () => {
+    at(c, 440, 252, { size: show }, () => {
       keycap(c, 'E', -128, 4, {
         down: during(t, HOLD[0], HOLD[1], 0.1),
         size: 1.15,
@@ -555,7 +555,7 @@ function rush(c: C, t: number) {
   c.lineTo(960, 520);
   c.quadraticCurveTo(230, 512, 130, 410);
   c.fill();
-  waves(c, 150, 100, t, { to: 0, r: 80, color: '#ff8a75', wide: 50 });
+  waves(c, 214, 70, t, { to: 0, r: 80, color: '#ff8a75', wide: 50 });
   // Those who come out, one after the other.
   CROWD.forEach((look, i) => {
     const from = i * 0.42 - 0.9,
