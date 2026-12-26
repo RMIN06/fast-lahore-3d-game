@@ -649,3 +649,17 @@
 - **Rain:** one mirror on the ground at medium and higher quality, drawn every second frame; none at low.
 - **Size limits:** first download 40 MB, everything together 50 MB (`npm run check:bundle`).
 - **Browser tests on GitHub's Mac computers** (branch `feature/browser-tests`): Linux and Windows machines there have no graphics chip and are far too slow. Exact moments are still checked on a real laptop.
+
+## M21 small games, second life: after the newcomer tests and the code checks — 2026-12-26
+
+- **Leaving gives the place back:** who leaves Bomb F Block, Rain dash, After dark, Catch the whisper or Farewell day without a result stands where they stood before. The older campus games stay as they were.
+- **Nothing sounds while a menu is open:** effects, engines and voices are silent in every menu and during WASTED; rain and birds go on. One switch in the audio engine for all games.
+- **Keys and clicks count only when no card and no menu is open** (`src/minigames/free/pointing.ts`). Start and "Go on" take the mouse again if the browser has given it once in this visit.
+- **Bomb F Block:** the four bombs are used, and the reward is given, together at the big blast. The ruins are one smooth net, at most 0.5 m up for every metre, because a player climbs 40 degrees.
+- **Exam week:** the reward comes with the third mark. The pictures of the night are prepared behind the start card, not in one go.
+- **Hidden things:** no invitations for 20 seconds after a find. The reward for all 20 is given again on the next visit if WASTED took it.
+- **Rain dash:** three stars need at most one fall, two stars at most four; paper soaks faster while the umbrella is inside out.
+- **Presentation day:** the class rises from front to back without the deep bow. **Attendance rush:** no dark blink at block doors.
+- **Catch the whisper:** giant things count only where one really sees them, not in the box round them.
+- **What can be used** (`findFocus`): the distance is asked first, then whether somebody sits there. It took up to a fifth of the time before.
+- **Speed measured alone** on the laptop with Intel Iris Xe, medium quality: 60 pictures per second in nearly every new game, 48 in a storm on foot, 55 in Attendance rush, 58 in Rain dash.
