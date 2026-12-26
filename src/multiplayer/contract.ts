@@ -10,8 +10,9 @@ import type {
   PhraseId,
   Sample,
   Sides,
+  TurnPick,
 } from './protocol';
-
+import type { TurnSign } from './games/order';
 import type { Plan } from './server/teams';
 
 // What the parts of multiplayer know of each other. Without a room nothing of
@@ -47,6 +48,8 @@ export interface RoomState {
   offerGame: (game: string, mode: string, sides: Sides, most: number) => void;
   /** Leader only: who plays with whom. */
   arrange: (plan: Plan) => void;
+  /** Captain only: who plays next. */
+  pick: (pick: TurnPick) => void;
   /** Not the leader: asks the leader for this game. */
   wish: (game: string) => void;
   begin: () => void;
@@ -85,6 +88,11 @@ export interface SharedContext extends MiniGameContext {
   onEvent: (fn: (from: string, event: unknown) => void) => void;
 }
 
+/** A game with turns also says who plays now and who is next. */
+export interface SharedSession extends Session {
+  turnSign?(): TurnSign | undefined;
+}
+
 export interface SharedGame {
   id: MiniGameId;
   /** Where the title of the game for one does not fit. */
@@ -95,5 +103,5 @@ export interface SharedGame {
   sides: Sides;
   /** Places in a team; more friends play on a court of their own. */
   most?: number;
-  start: (ctx: SharedContext) => Session;
+  start: (ctx: SharedContext) => SharedSession;
 }

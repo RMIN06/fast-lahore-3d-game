@@ -13,6 +13,7 @@ import type {
   Side,
 } from '../match/cricket/match';
 import type { Match, Member } from '../protocol';
+import { placeFor } from './order';
 
 // Cricket for two teams, counted with the rules of the game for one
 // (src/minigames/cricket/match.ts). Pure logic. A match is only its log, one
@@ -75,6 +76,8 @@ export const wordOf = (r: BallResult): string =>
 
 /** The match as one player sees it: his team is 'you'. */
 export interface View {
+  /** Who bats ball number `at`; `n` turns of his side are over. */
+  bat?: (side: Side, at: number, n: number) => number;
   first: Side;
   /** At least four each: one batter more than wickets. */
   names: Record<Side, readonly string[]>;
@@ -89,6 +92,7 @@ export function viewOf(
   match: Pick<Match, 'teams' | 'seed'>,
   mine: 0 | 1,
   nameOf: (m: Member) => string,
+  picks: () => Match['picks'] = () => undefined,
 ): View {
   const names = (team: readonly Member[]) =>
     Array.from({ length: Math.max(RULES.wickets + 1, team.length) }, (_, i) =>
@@ -101,41 +105,47 @@ export function viewOf(
     first: firstOf(match.seed) === mine ? 'you' : 'them',
     names: { you: names(you), them: names(them) },
     size: { you: Math.max(1, you.length), them: Math.max(1, them.length) },
+    bat: (side, at, n) => {
+      const team = side === 'you' ? mine : mine === 0 ? 1 : 0;
+      const size = Math.max(1, match.teams[team].length);
+      return placeFor(picks(), team, 'bat', at, n, size);
+    },
   };
 }
 
 /** Whose turn it is of `size` players: the same number of balls each, in order. */
-const turn = (size: number, ball: number) =>
+export const turn = (size: number, ball: number) =>
   Math.floor((Math.min(ball, BALLS - 1) * size) / BALLS);
 
 /** Puts the batter of the next ball at the bat. */
-export function face(m: Score, view: View) {
+export function face(m: Score, view: View, at: number) {
   const i = now(m);
   const size = view.size[i.side];
-  i.striker = turn(size, i.balls);
+  const n = turn(size, i.balls);
+  i.striker = view.bat?.(i.side, at, n) ?? n;
   i.other = size > 1 ? (i.striker + 1) % size : 1;
 }
 /** Everybody is in the list from the start: nobody "comes in". */
-function open(m: Score, view: View) {
+function open(m: Score, view: View, at: number) {
   const i = now(m);
   i.batters = view.names[i.side].map((name) => ({ name, runs: 0, balls: 0 }));
-  face(m, view);
+  face(m, view, at);
 }
 
 /** Counts a log; `used` is how many balls of it could have been bowled. */
 function tally(log: string, view: View): { score: Score; used: number } {
   const score = newMatch(RULES, view.first, view.names);
-  open(score, view);
+  open(score, view, 0);
   let used = 0;
   for (const code of log) {
     if (matchOver(score)) break;
     if (inningsOver(score)) {
       nextInnings(score);
-      open(score, view);
+      open(score, view, used);
     }
     count(score, resultOf(code));
-    face(score, view);
     used += 1;
+    face(score, view, used);
   }
   return { score, used };
 }
@@ -147,7 +157,7 @@ export function scoreBefore(log: string, view: View): Score {
   const m = scoreAfter(log, view);
   if (inningsOver(m) && !matchOver(m)) {
     nextInnings(m);
-    open(m, view);
+    open(m, view, log.length);
   }
   return m;
 }
@@ -177,7 +187,7 @@ export interface Roles {
 }
 /** Who plays the ball after this log. */
 export function rolesOf(
-  { teams, seed }: Pick<Match, 'teams' | 'seed'>,
+  { teams, seed, picks }: Pick<Match, 'teams' | 'seed' | 'picks'>,
   log: string,
 ): Roles {
   const m = scoreBefore(log, PLAIN);
@@ -186,8 +196,12 @@ export function rolesOf(
   const side = m.innings.length === 1 ? first : first === 0 ? 1 : 0;
   const batters = teams[side],
     bowlers = teams[side === 0 ? 1 : 0];
-  const bat = turn(Math.max(1, batters.length), i.balls),
-    bowl = turn(Math.max(1, bowlers.length), i.balls);
+  const place = (team: 0 | 1, role: 'bat' | 'bowl') => {
+    const size = Math.max(1, teams[team].length);
+    return placeFor(picks, team, role, log.length, turn(size, i.balls), size);
+  };
+  const bat = place(side, 'bat'),
+    bowl = place(side === 0 ? 1 : 0, 'bowl');
   return {
     side,
     bat,

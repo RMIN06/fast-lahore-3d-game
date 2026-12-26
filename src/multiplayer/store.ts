@@ -247,6 +247,10 @@ export const useRoomStore = create<RoomState>((set, get) => {
       const { offer } = get();
       if (offer) send({ t: 'answer', offer: offer.id, yes });
     },
+    pick: (pick) => {
+      const { match } = get();
+      if (match) send({ t: 'pick', match: match.id, pick });
+    },
     quitMatch: () => goOut(false),
     endMatch: () => goOut(true),
   };

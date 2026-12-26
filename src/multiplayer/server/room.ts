@@ -1,4 +1,10 @@
-import { AWAY_MS, OFFER_MS, speakerByte, TEAMS_MS } from '../protocol';
+import {
+  AWAY_MS,
+  MAX_PICKS,
+  OFFER_MS,
+  speakerByte,
+  TEAMS_MS,
+} from '../protocol';
 import type {
   ClientMessage,
   GroupSize,
@@ -257,6 +263,14 @@ export class Room {
       }
       case 'here':
         return;
+      case 'pick': {
+        const { match } = data;
+        if (match?.id !== m.match || match.captains[m.pick.team] !== id) return;
+        if ((match.picks?.length ?? 0) >= MAX_PICKS) return;
+        this.changed = true;
+        match.picks = [...(match.picks ?? []), m.pick];
+        return this.all({ t: 'match', match });
+      }
       case 'quit':
         if (data.match?.id === m.match) this.quit(id);
         return;

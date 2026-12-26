@@ -62,6 +62,20 @@ describe('cricket of two teams', () => {
     expect(isOver(first + c(1).repeat(11))).toBe(false);
   });
 
+  test('the captain puts in a bowler and a batter for this very ball', () => {
+    const m = matchOf(3, 0);
+    const log = c(1) + c(1);
+    const picks = [
+      { team: 1, role: 'bowl', from: 2, n: 0, who: 2 },
+      { team: 0, role: 'bat', from: 2, n: 0, who: 1 },
+    ] as const;
+    const r = rolesOf({ ...m, picks: [...picks] }, log);
+    expect([r.bat, r.bowl]).toEqual([1, 2]);
+    const view = viewOf(m, 0, name, () => [...picks]);
+    const i = now(scoreAfter(log + c(3), view));
+    expect(i.batters.map((b) => b.runs)).toEqual([2, 3, 0, 0]);
+  });
+
   test('everybody bats and bowls the same number of balls, in order', () => {
     for (const size of [1, 2, 3, 4])
       for (const seed of [0, 1]) {

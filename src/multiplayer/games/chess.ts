@@ -15,6 +15,8 @@ import type { Rival } from '../../minigames/board/rival';
 import { rng } from '../../systems/npc';
 import type { SharedContext } from '../contract';
 import type { Member } from '../protocol';
+import { does, placeFor } from './order';
+import type { TurnSign } from './order';
 import { other } from './rally-rules';
 import type { Team } from './rally-rules';
 import { Crew, Table } from './table';
@@ -85,9 +87,12 @@ export function moverAt(
   teams: SharedContext['match']['teams'],
   white: Team,
   ply: number,
+  picks?: SharedContext['match']['picks'],
 ): Member {
-  const team = teams[ply % 2 ? other(white) : white];
-  return team[(ply >> 1) % team.length] ?? { bot: 1 };
+  const side = ply % 2 ? other(white) : white,
+    n = ply >> 1;
+  const team = teams[side];
+  return team[placeFor(picks, side, 'play', n, n, team.length)] ?? { bot: 1 };
 }
 
 export class SharedChess extends ChessSession {
@@ -130,7 +135,12 @@ export class SharedChess extends ChessSession {
         const game = this.gameOf(log);
         return !game || game.end
           ? undefined
-          : moverAt(room.match.teams, this.white, game.moves.length);
+          : moverAt(
+              room.match.teams,
+              this.white,
+              game.moves.length,
+              room.match.picks,
+            );
       },
       wrap: ({ s }) => ({ k: 'chess', log: s }),
       valid: (log) => this.gameOf(log) !== undefined,
@@ -332,6 +342,32 @@ export class SharedChess extends ChessSession {
     return winner === WHITE ? this.white : other(this.white);
   }
 
+  turnSign(): TurnSign | undefined {
+    const { room, crew, game, white, turns } = this;
+    if (game.end || !turns.player) return undefined;
+    const { teams, picks } = room.match;
+    const { team } = crew;
+    const ply = game.moves.length;
+    const now = moverAt(teams, white, ply, picks),
+      then = moverAt(teams, white, ply + 1, picks);
+    const moves = (ply % 2 ? other(white) : white) === team;
+    const own = ply + (moves ? 2 : 1),
+      n = own >> 1;
+    const size = teams[team].length;
+    return {
+      now: does(room.nameOf(now), 'move'),
+      next: does(room.nameOf(then), 'move'),
+      you: crew.isYou(now) ? 'now' : crew.isYou(then) ? 'next' : undefined,
+      pick: {
+        does: 'moves next for your team',
+        who: placeFor(picks, team, 'play', n, n, size),
+        size,
+        open: true,
+        order: { team, role: 'play', from: n, n },
+      },
+    };
+  }
+
   override hud(): MiniGameHud {
     const { room, turns, crew, game } = this;
     const base = super.hud();
@@ -349,7 +385,14 @@ export class SharedChess extends ChessSession {
       let wait = 1;
       while (
         wait < all &&
-        !crew.isYou(moverAt(teams, this.white, game.moves.length + wait))
+        !crew.isYou(
+          moverAt(
+            teams,
+            this.white,
+            game.moves.length + wait,
+            room.match.picks,
+          ),
+        )
       )
         wait += 1;
       status += ` · ${wait === 1 ? 'You play next' : `You play in ${wait} moves`}`;

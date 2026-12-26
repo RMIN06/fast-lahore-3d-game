@@ -1170,6 +1170,7 @@ export class Cricket implements Session {
     play.on = (e) => this.hear(e, play);
     for (const i of old.inputs)
       if (i.do === 'swing') play.swing(i.at, i.aim, i.how);
+      else if (i.do === 'field') play.field(i.at, i.man, i.said);
       else play.call(i.at, i.do);
     // A run out is worth seeing at its end, everything else at the bat.
     const from =

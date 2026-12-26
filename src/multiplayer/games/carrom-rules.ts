@@ -19,6 +19,7 @@ import type { Board } from '../../minigames/carrom/rules';
 import { rng } from '../../systems/npc';
 import type { SharedContext } from '../contract';
 import type { Member } from '../protocol';
+import { placeFor } from './order';
 import type { Team } from './rally-rules';
 
 // One board of carrom between two teams, as numbers that travel. Whoever
@@ -209,7 +210,18 @@ export const strikerAt = (
   teams: SharedContext['match']['teams'],
   team: Team,
   visits: State['visits'],
-): Member => teams[team][visits[team] % teams[team].length] ?? { bot: 1 };
+  picks?: SharedContext['match']['picks'],
+): Member =>
+  teams[team][
+    placeFor(
+      picks,
+      team,
+      'play',
+      visits[team],
+      visits[team],
+      teams[team].length,
+    )
+  ] ?? { bot: 1 };
 
 /** Why the board ended, in words. */
 export function endOf({ over }: State): string {

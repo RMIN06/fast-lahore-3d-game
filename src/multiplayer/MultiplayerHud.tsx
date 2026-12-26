@@ -9,6 +9,7 @@ import { useRoomStore } from './store';
 import { OfferCard, Teams } from './ui/Offer';
 import { Panel } from './ui/Panel';
 import { Phrases } from './ui/Phrases';
+import { TurnCard } from './ui/TurnCard';
 import { askFriends } from './ui/start';
 import { StartCard, WishCard } from './ui/StartCard';
 import { startVoice, useVoiceStore } from './voice';
@@ -85,6 +86,7 @@ export default function MultiplayerHud() {
   return (
     <>
       {view === 'panel' && <Panel />}
+      {playing && !overlay && <TurnCard />}
       <div
         className="friends-side"
         data-view={view}

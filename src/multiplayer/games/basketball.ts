@@ -15,6 +15,8 @@ import type { MiniGameHud, Session } from '../../minigames/types';
 import { rng } from '../../systems/npc';
 import type { SharedContext } from '../contract';
 import type { Member } from '../protocol';
+import { does, placeFor } from './order';
+import type { TurnSign } from './order';
 import { TEAM } from './rally-rules';
 import type { Team } from './rally-rules';
 import { Turns, fair } from './turns';
@@ -141,11 +143,41 @@ export class SharedShooting extends Shooting {
 
   private teamAt = (p: number): Team => (p % 2 ? 1 : 0);
   private placeAt(p: number) {
-    const { length } = this.turns.roster[this.teamAt(p)];
-    return Math.floor(p / 2) % length;
+    const team = this.teamAt(p),
+      n = Math.floor(p / 2);
+    const { length } = this.turns.roster[team];
+    return placeFor(this.room.match.picks, team, 'play', n, n, length);
   }
   private memberAt(p: number): Member | undefined {
     return this.room.match.teams[this.teamAt(p)][this.placeAt(p)];
+  }
+  turnSign(): TurnSign | undefined {
+    const { turns, room, total } = this;
+    const p = turns.log.length;
+    if (p >= total) return undefined;
+    const name = (m: Member | undefined) => room.nameOf(m ?? { bot: 1 });
+    const m = this.memberAt(p),
+      then = p + 1 < total ? this.memberAt(p + 1) : undefined;
+    // The next turn of the own team that has not begun.
+    const { team } = turns;
+    const own = this.teamAt(p) === team ? p + 2 : p + 1;
+    const n = Math.floor(own / 2);
+    return {
+      now: does(name(m), 'throw'),
+      next: then && does(name(then), 'throw'),
+      you: turns.isYou(m) ? 'now' : turns.isYou(then) ? 'next' : undefined,
+      ...(own < total
+        ? {
+            pick: {
+              does: 'throws next for your team',
+              who: this.placeAt(own),
+              size: turns.roster[team].length,
+              open: true,
+              order: { team, role: 'play' as const, from: n, n },
+            },
+          }
+        : {}),
+    };
   }
   private get member() {
     return this.memberAt(this.turn);

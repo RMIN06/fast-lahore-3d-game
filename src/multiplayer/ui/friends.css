@@ -227,6 +227,47 @@
   gap: 12px;
   margin-top: 8px;
 }
+/* Whose turn it is: at the right edge, where no game has its signs. */
+.friends-turn {
+  position: fixed;
+  top: 170px;
+  right: 22px;
+  z-index: 14;
+  width: 270px;
+  padding: 10px 14px;
+  border: 1px solid var(--keyline);
+  border-radius: 10px;
+  background: #0c1130e0;
+  color: var(--marble);
+  font-size: 15px;
+  pointer-events: none;
+  zoom: var(--ui);
+}
+.friends-turn p {
+  margin: 3px 0 0;
+}
+.friends-turn b {
+  color: var(--sun);
+}
+.friends-turn strong {
+  display: block;
+  font: 700 22px/1.1 var(--sign);
+}
+.friends-turn[data-you='now'] {
+  border-color: #7be495;
+  background: #0d4a35f0;
+}
+.friends-turn[data-you='next'] {
+  border-color: var(--sun);
+}
+.friends-turn em {
+  color: #7be495;
+  font-style: normal;
+  font-weight: 700;
+}
+html:is([data-photo], [data-camera]) .friends-turn {
+  display: none;
+}
 /* The teams need more room than an answer. */
 .friends-side:has(.friends-card--teams) {
   top: 110px;

@@ -18,6 +18,7 @@ import { rng } from '../../systems/npc';
 import { OUTFIT_COLORS } from '../../systems/save';
 import type { SharedContext } from '../contract';
 import type { Member, PeerLook } from '../protocol';
+import type { TurnSign } from './order';
 import { TEAM, other } from './rally-rules';
 import type { Team } from './rally-rules';
 import { Turns } from './turns';
@@ -472,6 +473,32 @@ export class SharedArm extends ArmSession {
   }
   override result() {
     return this.end;
+  }
+
+  turnSign(): TurnSign | undefined {
+    const { turns, near, bouts } = this;
+    const { log } = turns;
+    const { bout } = standing(log, bouts);
+    if (!bouts.length || bout >= bouts.length) return undefined;
+    const pair = (n: number) =>
+      ([near, other(near)] as const).map((t) => {
+        const i = bouts[n]?.sides[t];
+        return i === undefined ? undefined : this.room.match.teams[t][i];
+      });
+    const words = (n: number) =>
+      pair(n)
+        .map((m) => this.called(m))
+        .join(' against ');
+    const more = bout + 1 < bouts.length;
+    return {
+      now: words(bout),
+      next: more ? words(bout + 1) : undefined,
+      you: pair(bout).some(turns.isYou)
+        ? 'now'
+        : more && pair(bout + 1).some(turns.isYou)
+          ? 'next'
+          : undefined,
+    };
   }
 
   override hud(): MiniGameHud {

@@ -16,6 +16,8 @@ import { aimWithMouse } from '../../state/mouse-lock';
 import { rng } from '../../systems/npc';
 import type { SharedContext } from '../contract';
 import type { Member } from '../protocol';
+import { does, placeFor } from './order';
+import type { TurnSign } from './order';
 import { TEAM, other } from './rally-rules';
 import type { Team } from './rally-rules';
 import { Turns, fair } from './turns';
@@ -234,14 +236,16 @@ export class SharedStreet extends StreetSession {
   // --------------------------------------------------------------------- roles
 
   private roles(p: number) {
-    const { teams, seed } = this.room.match;
+    const { teams, seed, picks } = this.room.match;
     const s = standing(this.turns.log.slice(0, p), this.size);
     const first = (seed % 2) as Team;
     const inn: 0 | 1 = s.now === 0 ? 0 : 1;
     const side = inn ? other(first) : first;
     const { balls } = s.innings[inn];
-    const bat = balls % teams[side].length,
-      bowl = balls % teams[other(side)].length;
+    const place = (team: Team, role: 'bat' | 'bowl') =>
+      placeFor(picks, team, role, p, balls, teams[team].length);
+    const bat = place(side, 'bat'),
+      bowl = place(other(side), 'bowl');
     return {
       side,
       bat,
@@ -249,6 +253,47 @@ export class SharedStreet extends StreetSession {
       inn,
       batter: teams[side][bat],
       bowler: teams[other(side)][bowl],
+    };
+  }
+  /** Who bats and bowls now and next; the captain may put in others for the next ball. */
+  turnSign(): TurnSign | undefined {
+    const { turns, size } = this;
+    const { log, team } = turns;
+    if (this.over) return undefined;
+    const p = log.length;
+    const r = this.roles(p);
+    const ends = standing(`${log}0`, size).now !== r.inn;
+    const count = standing(log, size).innings[r.inn].balls + 1;
+    const { teams, picks } = this.room.match;
+    const then = (t: Team, role: 'bat' | 'bowl') =>
+      placeFor(picks, t, role, p + 1, count, teams[t].length);
+    const bat = teams[r.side][then(r.side, 'bat')],
+      bowl = teams[other(r.side)][then(other(r.side), 'bowl')];
+    const role = team === r.side ? 'bat' : 'bowl';
+    return {
+      now: `${does(this.who(r.batter), 'bat')}, ${does(this.who(r.bowler), 'bowl')}`,
+      next: ends
+        ? r.inn
+          ? 'the last ball'
+          : 'the teams change sides'
+        : `${does(this.who(bat), 'bat')}, ${does(this.who(bowl), 'bowl')}`,
+      you:
+        turns.isYou(r.batter) || turns.isYou(r.bowler)
+          ? 'now'
+          : !ends && (turns.isYou(bat) || turns.isYou(bowl))
+            ? 'next'
+            : undefined,
+      ...(ends
+        ? {}
+        : {
+            pick: {
+              does: `${role}s next`,
+              who: then(team, role),
+              size: teams[team].length,
+              open: true,
+              order: { team, role, from: p + 1, n: count },
+            },
+          }),
     };
   }
   private who = (m: Member | undefined) => this.room.nameOf(m ?? { bot: 1 });

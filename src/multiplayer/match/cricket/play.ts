@@ -99,7 +99,9 @@ export type Event =
 
 type Input =
   | { at: number; do: 'swing'; aim: number; how: How }
-  | { at: number; do: 'run' | 'back' };
+  | { at: number; do: 'run' | 'back' }
+  /** A friend helps his fielder: he clicked at `said` on his own screen. */
+  | { at: number; do: 'field'; man: number; said: number };
 
 export interface Done extends BallResult {
   /** What happened, in words for the big line. */
@@ -117,6 +119,9 @@ const REACH = 0.95;
 /** A picked up ball leaves the hand after this (s); breaking the wicket. */
 const HOLD = 0.5,
   BREAK = 0.12;
+/** The same when a friend clicks while his man runs for it. Wide, because he sees the ball later (s). */
+const QUICK = 0.18,
+  READY = 3;
 /** From a full run he has to stop and turn first (s for each m/s). */
 const TURN = 0.075;
 
@@ -163,6 +168,9 @@ export class Play {
   /** End a throw is on its way to. */
   flying: 1 | -1 | 0 = 0;
   private stop = Infinity;
+  /** When friends clicked for their men, and when the ball was picked up. */
+  private readonly helped = new Map<number, number>();
+  private picked = Infinity;
   /** The ball is past the bat. */
   passed = false;
   private readonly way = new Float32Array(MOST * 3);
@@ -236,6 +244,9 @@ export class Play {
   call(at: number, what: 'run' | 'back') {
     this.input({ at, do: what });
   }
+  field(at: number, man: number, said: number) {
+    this.input({ at, do: 'field', man, said });
+  }
   private input(i: Input) {
     if (this.phase === 'dead') return;
     // Later ones wait behind earlier ones, whatever order they came in.
@@ -244,6 +255,14 @@ export class Play {
     this.inputs.splice(k, 0, i);
   }
   private act(i: Input) {
+    if (i.do === 'field') {
+      // One click for each man and ball: hammering the button helps nobody.
+      if (this.helped.has(i.man)) return;
+      this.helped.set(i.man, i.said);
+      if (this.holder === i.man && this.helps(i.man, this.picked))
+        this.due = Math.min(this.due, Math.max(this.t, this.picked + QUICK));
+      return;
+    }
     if (i.do !== 'swing') {
       if (this.phase === 'live') this.order(i.do);
       else if (i.do === 'run' && this.hitAt < Infinity) this.wanted = 1;
@@ -607,7 +626,10 @@ export class Play {
     if (this.catching) {
       if (this.t < this.due) return;
       if (d > 1.9 || ball.y > 2.7) return this.again();
-      const hard = this.diving && ball.speed > this.skill.hands;
+      const hard =
+        this.diving &&
+        ball.speed > this.skill.hands &&
+        !this.helps(this.chaser, this.due);
       if (hard) {
         this.on?.({ type: 'spill', man: this.chaser });
         ball.launch(ball.vx * 0.2, 0.8, ball.vz * 0.2);
@@ -626,10 +648,11 @@ export class Play {
       this.holder = this.chaser;
       this.on?.({ type: 'pick', man: this.chaser, air: false });
       m.job = 'hold';
+      this.picked = this.t;
       // A ball that is still rolling fast costs a moment more.
       this.due =
         this.t +
-        HOLD +
+        (this.helps(this.chaser, this.t) ? QUICK : HOLD) +
         Math.min(0.2, ball.speed * 0.012) +
         TURN * Math.hypot(m.vx, m.vz);
       return;
@@ -640,6 +663,11 @@ export class Play {
     )
       this.again();
     else if (ball.rolling && ball.speed < 1.2) this.aim(m, ball.x, ball.z, 0.4);
+  }
+  /** His friend clicked in time for what happens at `at`. */
+  helps(man: number, at: number) {
+    const said = this.helped.get(man);
+    return said !== undefined && said > at - READY && said < at + 0.3;
   }
   private again(wait = 0) {
     this.send(false);

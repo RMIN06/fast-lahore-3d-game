@@ -151,6 +151,17 @@ export const offerSchema = z.strictObject({
 });
 export type Offer = z.infer<typeof offerSchema>;
 
+/** A captain puts somebody in: from turn `from` on, when `n` of the team have played. */
+const pickSchema = z.strictObject({
+  team: z.union([z.literal(0), z.literal(1)]),
+  role: z.enum(['bat', 'bowl', 'play']),
+  from: z.number().int().min(0).max(400),
+  n: z.number().int().min(0).max(400),
+  who: z.number().int().min(0).max(7),
+});
+export type TurnPick = z.infer<typeof pickSchema>;
+export const MAX_PICKS = 60;
+
 export const matchSchema = z.strictObject({
   id: z.number().int(),
   game: gameId,
@@ -162,6 +173,7 @@ export const matchSchema = z.strictObject({
   teams,
   captains,
   second: teams.optional(),
+  picks: z.array(pickSchema).max(MAX_PICKS).optional(),
   /** The player whose computer decides what is not decided by the rules. */
   host: playerIdSchema,
 });
@@ -214,6 +226,12 @@ export const clientMessage = z.discriminatedUnion('t', [
     mode: modeId,
     sides: z.enum(SIDES),
     most: z.number().int().min(1).max(8),
+  }),
+  /** From a captain. */
+  z.strictObject({
+    t: z.literal('pick'),
+    match: z.number().int(),
+    pick: pickSchema,
   }),
   /** The leader puts the teams together. */
   z.strictObject({

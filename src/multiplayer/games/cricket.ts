@@ -1,3 +1,4 @@
+import { Mesh, MeshBasicMaterial, RingGeometry } from 'three';
 import { z } from 'zod';
 import {
   bowlerOf,
@@ -5,6 +6,7 @@ import {
   chooseField,
   moveField,
   placeField,
+  reachOf,
 } from '../match/cricket/ai';
 import type { FieldName } from '../match/cricket/ai';
 import { delivery, kindOf, release, RUNUP } from '../match/cricket/bowling';
@@ -21,7 +23,7 @@ import { clamp } from '../../minigames/sports/stage';
 import type { MiniGameHud, Session } from '../../minigames/types';
 import { aimWithMouse } from '../../state/mouse-lock';
 import type { SharedContext } from '../contract';
-import type { Member } from '../protocol';
+import type { Match, Member } from '../protocol';
 import { hiddenFriends } from '../scene/hidden';
 import {
   LOG,
@@ -34,10 +36,14 @@ import {
   rolesOf,
   scoreAfter,
   scoreBefore,
+  turn,
   viewOf,
   wordOf,
 } from './cricket-rules';
 import type { Roles, View } from './cricket-rules';
+import { Names } from './names';
+import { does } from './order';
+import type { TurnSign } from './order';
 
 // Cricket for two teams: the cricket game for one, and this puts in from
 // outside what the friends do. The bowler's computer tells the run-up and the
@@ -68,6 +74,8 @@ const STALL = 5;
 const NO_BALL = 1.5;
 /** Nothing heard from a friend for so long: the computer plays for him. */
 const SILENT = 15;
+/** A fielder walks to his place (m/s). */
+const WALK = 7;
 const HERE = 2;
 /** Clicks and calls that one ball can need. */
 const INPUTS = 60;
@@ -91,6 +99,17 @@ const input = z.discriminatedUnion('do', [
     how: z.enum(['ground', 'loft', 'block']),
   }),
   z.strictObject({ at: seconds, do: z.enum(['run', 'back']) }),
+  z.strictObject({
+    at: seconds,
+    do: z.literal('field'),
+    man: z.number().int().min(0).max(12),
+    said: seconds,
+  }),
+]);
+/** Where a friend stands in the field; null: his usual place. */
+const spot = z.tuple([
+  z.number().min(-120).max(120),
+  z.number().min(-120).max(120),
 ]);
 export const cricketEvent = z.discriminatedUnion('k', [
   /** From the batter: he stands at the crease. */
@@ -118,6 +137,8 @@ export const cricketEvent = z.discriminatedUnion('k', [
         }),
       )
       .max(2),
+    /** Where the friends of the bowler stand, in the order of his team. */
+    own: z.array(spot.nullable()).max(8),
     /** How far from the right moment (s). */
     slip: z.number().min(-0.6).max(0.5),
   }),
@@ -134,17 +155,23 @@ export const cricketEvent = z.discriminatedUnion('k', [
     b: ball,
     code: z.string().regex(/^[0-9a-y]$/),
   }),
+  /** From a fielder: he stands there now. */
+  z.strictObject({ k: z.literal('stand'), at: spot }),
+  /** From a fielder: he clicked so far into the ball. */
+  z.strictObject({ k: z.literal('field'), b: ball, said: seconds }),
   /** From everybody, always again: I am here, and this is what I know. */
   z.strictObject({ k: z.literal('here'), log: z.string().regex(LOG) }),
 ]);
 type CricketEvent = z.infer<typeof cricketEvent>;
 type Input = z.infer<typeof input>;
 
+type Spot = z.infer<typeof spot>;
 type Hits = { deg: number; high: boolean }[];
 interface Bowl {
   delivery: Delivery;
   field: FieldName;
   hits: Hits;
+  own: (Spot | null)[];
   slip: number;
 }
 /** What the batter has told about one ball. */
@@ -188,6 +215,7 @@ export class SharedCricket extends Cricket {
   private set = -1;
   /** The bowler can begin with this ball. */
   private up = -1;
+  private picks: Match['picks'];
   private readonly runs = new Map<number, FieldName>();
   private readonly deliveries = new Map<number, Bowl>();
   private readonly words = new Map<number, Told>();
@@ -203,6 +231,14 @@ export class SharedCricket extends Cricket {
   private counted: string | undefined;
   /** What this computer has seen itself, for tests. */
   seen: string | undefined;
+  /** Where friends stand in the field, by id; and as the bowler has seen it for this ball. */
+  private readonly stands = new Map<string, Spot>();
+  private own: (Spot | null)[] | undefined;
+  private walked = false;
+  private nextStand = 0;
+  private clicked = -1;
+  private readonly labels: Names;
+  private readonly ringOfYou: Mesh;
   /** The men who have moved for this ball. */
   private moved: Hits = [];
   private readonly heard = new Map<string, number>();
@@ -236,7 +272,30 @@ export class SharedCricket extends Cricket {
         base[n] ?? this.batter(idOf(n), '#5f86a8', 0x16324f);
     });
     this.spare = base[others.length] ?? this.keeper;
-    this.sides = viewOf(room.match, you?.[0] ?? 0, room.nameOf);
+    this.sides = viewOf(
+      room.match,
+      you?.[0] ?? 0,
+      room.nameOf,
+      () => room.match.picks,
+    );
+    this.labels = new Names(this.stage.root);
+    const { shop } = this.stage;
+    this.ringOfYou = new Mesh(
+      shop.own(new RingGeometry(0.5, 0.62, 40).rotateX(-Math.PI / 2)),
+      shop.material(
+        'own-mark',
+        () =>
+          new MeshBasicMaterial({
+            color: '#7be495',
+            transparent: true,
+            opacity: 0.8,
+            depthWrite: false,
+            toneMapped: false,
+          }),
+      ),
+    );
+    this.ringOfYou.renderOrder = 4;
+    this.stage.root.add(this.ringOfYou);
     this.hidden = this.friends().filter((id) => id !== room.you);
     this.hidden.forEach((id) => hiddenFriends.add(id));
     this.roles = rolesOf(room.match, '');
@@ -312,6 +371,19 @@ export class SharedCricket extends Cricket {
     const chief = this.chief();
     // After a pause the chief himself has to hear what happened without him.
     const trusted = id === chief || (chief === you && id === this.chief(you));
+    if (e.k === 'stand') {
+      this.stands.set(id, e.at);
+      return;
+    }
+    if (e.k === 'field') {
+      const team = match.teams[this.fielding];
+      const i = team.findIndex((m) => 'id' in m && m.id === id);
+      const { bowl } = this.roles;
+      if (i < 0 || !this.decides || e.b !== this.at) return;
+      const man = i === bowl ? this.play.bowler : i < bowl ? i : i - 1;
+      this.play.field(this.play.t, man, e.said);
+      return;
+    }
     // Everybody decides the ball after the last one that is known.
     const next = this.log.length;
     const roles = isOver(this.log) ? undefined : rolesOf(match, this.log);
@@ -345,13 +417,14 @@ export class SharedCricket extends Cricket {
         else this.runs.delete(e.b);
         break;
       case 'bowl': {
-        const { x, z, kind, time, noball, field, hits, slip } = e;
+        const { x, z, kind, time, noball, field, hits, own, slip } = e;
         if (this.deliveries.has(e.b) || x < release(this.ground)[0] + 1) return;
         const { swing, turn } = kindOf(kind);
         this.deliveries.set(e.b, {
           delivery: { kind, x, z, time, swing, turn, noball },
           field,
           hits,
+          own,
           slip,
         });
         break;
@@ -399,6 +472,7 @@ export class SharedCricket extends Cricket {
     this.batting = !this.youBowl;
     this.field = chooseField(this.state);
     this.moved = [];
+    this.own = undefined;
     this.balls += 1;
     this.counted = this.seen = undefined;
     this.since = this.came = this.time;
@@ -420,9 +494,8 @@ export class SharedCricket extends Cricket {
     return {
       ground: this.ground,
       delivery: this.next!,
-      field: placeField(
-        this.ground,
-        moveField(spotsOf(this.field), this.moved),
+      field: this.stood(
+        placeField(this.ground, moveField(spotsOf(this.field), this.moved)),
       ),
       legs: [FRIEND.legs, FRIEND.legs],
       skill: FIELDING.normal,
@@ -439,6 +512,81 @@ export class SharedCricket extends Cricket {
       team.length > 1 ? team[(bat + 1) % team.length]! : this.spare,
     ];
   }
+  /** The friends in the field stand where they have gone to. */
+  private stood(field: readonly (readonly [number, number])[]) {
+    const own = this.own ?? this.standing();
+    const { bowl } = this.roles;
+    const men = own.filter((_, i) => i !== bowl);
+    return field.map((f, k) => {
+      const at = men[k];
+      return at ? this.fit(at) : f;
+    });
+  }
+  private get fielding(): 0 | 1 {
+    return this.roles.side === 0 ? 1 : 0;
+  }
+  private standing(): (Spot | null)[] {
+    return this.room.match.teams[this.fielding].map(
+      (m) => ('id' in m && this.stands.get(m.id)) || null,
+    );
+  }
+  /** Inside the ground, and not in the way of those on the pitch. */
+  private fit([x, z]: Spot): Spot {
+    const { ground } = this;
+    const dx = ground.crease - x,
+      dz = -z;
+    const angle = Math.atan2(dz, dx);
+    const d = clamp(Math.hypot(dx, dz), 9, reachOf(ground, angle) - 1.5);
+    const to: Spot = [
+      ground.crease - Math.cos(angle) * d,
+      -Math.sin(angle) * d,
+    ];
+    if (Math.abs(to[0]) < ground.half + 2 && Math.abs(to[1]) < 5)
+      to[1] = to[1] < 0 ? -5 : 5;
+    return to;
+  }
+  /** Number of your own man in the field, if your team fields. */
+  private get myMan(): number | undefined {
+    const { bowl } = this.roles;
+    const i = this.room.match.teams[this.fielding].findIndex((m) =>
+      this.isYou(m),
+    );
+    if (i < 0) return undefined;
+    return i === bowl ? this.play.bowler : i < bowl ? i : i - 1;
+  }
+  /** Before the ball you walk to where you want to stand. */
+  private walk(dt: number) {
+    const k = this.myMan;
+    if (k === undefined || k === this.play.bowler) return;
+    const { forward, right } = this.ctx.input.axes();
+    const man = this.play.men[k]!;
+    if (forward || right) {
+      // Seen from behind the bat: forward is towards the bowler.
+      const to = this.fit([
+        man.x - forward * WALK * dt,
+        man.z - right * WALK * dt,
+      ]);
+      [man.x, man.z] = [man.tx, man.tz] = to;
+      this.stands.set(this.room.you, to);
+      this.walked = true;
+    }
+    if (!this.walked || this.time < this.nextStand) return;
+    this.walked = false;
+    this.nextStand = this.time + 0.25;
+    this.send({ k: 'stand', at: this.stands.get(this.room.you)! });
+  }
+  /** Your man runs for the ball: a click in time makes his hands sure and quick. */
+  private help() {
+    const k = this.myMan;
+    const { play, at } = this;
+    if (k === undefined || play.phase !== 'live') return;
+    if (k !== play.chaser && k !== play.holder) return;
+    if (this.clicked === at) return;
+    this.clicked = at;
+    if (this.decides) play.field(play.t, k, play.t);
+    else this.send({ k: 'field', b: at, said: play.t });
+  }
+
   /** The friends of the bowler field first, then the others. */
   protected override side() {
     const { side, bowl } = this.roles;
@@ -493,6 +641,7 @@ export class SharedCricket extends Cricket {
       const b = this.deliveries.get(at);
       this.field = b?.field ?? this.runs.get(at)!;
       this.moved = b?.hits ?? [];
+      this.own = b?.own;
       // His men take their places while he runs in: the batter looks for gaps.
       this.play = this.newPlay();
       this.phase = 'runup';
@@ -531,6 +680,7 @@ export class SharedCricket extends Cricket {
           ),
       field: this.field,
       hits: this.hits.slice(-2),
+      own: this.standing(),
       slip: 0,
     });
   }
@@ -547,6 +697,7 @@ export class SharedCricket extends Cricket {
       time,
       noball,
       hits: b.hits,
+      own: b.own,
       slip: clamp(b.slip, -0.6, 0.5),
     });
   }
@@ -577,6 +728,7 @@ export class SharedCricket extends Cricket {
     this.next = b.delivery;
     this.field = b.field;
     this.moved = b.hits;
+    this.own = b.own;
     this.slip = b.slip;
     this.play = this.newPlay();
     this.answer();
@@ -595,6 +747,7 @@ export class SharedCricket extends Cricket {
         delivery: this.next!,
         field: this.field,
         hits: [],
+        own: this.standing(),
         slip: this.slip,
       });
     this.sent = this.before = 0;
@@ -607,6 +760,7 @@ export class SharedCricket extends Cricket {
 
   protected override hands() {
     if (this.decides && this.yours) return super.hands();
+    if (this.ctx.input.consume('primary')) this.help();
     for (const a of ['primary', 'secondary', 'jump', 'moveForward'] as const)
       this.ctx.input.consume(a);
   }
@@ -641,6 +795,7 @@ export class SharedCricket extends Cricket {
     while (told.used < told.list.length) {
       const i = told.list[told.used++]!;
       if (i.do === 'swing') play.swing(i.at, i.aim, i.how);
+      else if (i.do === 'field') play.field(i.at, i.man, i.said);
       else play.call(i.at, i.do);
     }
     this.sent = play.inputs.length;
@@ -686,7 +841,7 @@ export class SharedCricket extends Cricket {
     }
     this.counted = this.log.slice(0, this.at) + code;
     super.over(play);
-    face(this.match!, this.sides);
+    face(this.match!, this.sides, this.at + 1);
   }
   /** His word came after the ball was over here, and it is another one. */
   private correct() {
@@ -714,6 +869,20 @@ export class SharedCricket extends Cricket {
     if (isOver(this.log)) this.send({ k: 'here', log: this.log });
     super.onwards();
   }
+  /** A captain has put somebody in for this very ball: it begins again. */
+  private heed() {
+    const { picks } = this.room.match;
+    if (picks === this.picks) return;
+    this.picks = picks;
+    if (this.log.length !== this.at || isOver(this.log)) return;
+    const { bat, bowl } = rolesOf(this.room.match, this.log);
+    if (bat === this.roles.bat && bowl === this.roles.bowl) return;
+    this.runs.delete(this.at);
+    this.deliveries.delete(this.at);
+    this.words.delete(this.at);
+    this.set = this.up = -1;
+    this.nextBall();
+  }
   /** Not after the last ball: all see the end together. */
   protected override skips() {
     return super.skips() && !isOver(this.log);
@@ -729,6 +898,7 @@ export class SharedCricket extends Cricket {
       this.send({ k: 'here', log: this.log });
     }
     this.correct();
+    this.heed();
     // The others are a whole ball further, or it was over before it came here.
     const waits = this.phase === 'ready' || this.phase === 'runup';
     if (
@@ -740,10 +910,31 @@ export class SharedCricket extends Cricket {
       this.nextBall();
     if (this.phase === 'play' && !this.decides) this.follow(dt);
     else if (this.phase === 'play') this.before = this.play.t;
+    if (this.phase === 'ready' && !this.runs.has(this.at)) this.walk(dt);
     super.update(dt);
+    this.label();
     if (this.phase === 'play' && this.decides) this.tellBat();
     for (const who of this.figures[this.roles.side === 0 ? 1 : 0])
       for (const o of this.kit.get(who)!) o.visible = false;
+  }
+
+  /** Names over the friends, and a ring round your own feet. */
+  private label() {
+    const { teams } = this.room.match;
+    for (const t of [0, 1] as const)
+      teams[t].forEach((m, i) => {
+        const man = this.figures[t][i];
+        if (!man) return;
+        this.labels.put(man.root, 'id' in m ? this.room.nameOf(m) : 'Computer');
+        if (!this.isYou(m)) return;
+        this.ringOfYou.visible = man.root.visible;
+        this.ringOfYou.position.set(
+          man.at.x,
+          this.stage.court.y + 0.015,
+          man.at.z,
+        );
+      });
+    this.labels.update(this.ctx.camera);
   }
 
   // --------------------------------------------------------------------- hud
@@ -760,27 +951,79 @@ export class SharedCricket extends Cricket {
       status: [
         `Over ${overs(now(this.match!).balls)} of 2`,
         `${who(roles.batter, 'bat')}, ${roles.helped ? 'the computer bowls' : who(roles.bowler, 'bowl')}`,
-        waits ? `your ball: ${left} s` : situation(this.match!),
+        waits
+          ? `your ball: ${left} s`
+          : this.phase === 'play' &&
+              this.play.phase === 'live' &&
+              this.play.chaser === this.myMan
+            ? this.clicked === this.at
+              ? 'your ball: you are ready for it'
+              : 'YOUR BALL! Click now for sure hands and a quick throw'
+            : situation(this.match!),
       ].join(' · '),
       help:
-        this.yours || !this.batting ? base.help : `${this.turn()} · Esc exit`,
+        this.yours || !this.batting
+          ? base.help
+          : this.myMan === undefined
+            ? 'Your team bats: watch your friends · Esc exit'
+            : 'You field. W A S D before the ball: walk to your place. When your man runs for the ball, click: sure hands and a quick throw · Esc exit',
     };
   }
-  /** What a watcher waits for. */
-  private turn(): string {
-    const { match } = this.room;
-    // As if no ball would bring more than one legal ball.
-    for (let log = this.log; !isOver(log); log += '0') {
-      const r = rolesOf(match, log);
-      if (r.side !== this.roles.side) return 'Your team changes sides soon';
-      if (this.isYou(r.batter)) return 'You bat next';
-      if (this.isYou(r.bowler)) return 'You bowl next';
-    }
-    return 'Watch your friends play';
+  /** Who bats and bowls now, and what changes with the next ball. */
+  turnSign(): TurnSign | undefined {
+    const { log, at, room } = this;
+    if (isOver(log)) return undefined;
+    // After a ball the sign is already about the next one.
+    const r = rolesOf(room.match, log);
+    const later = log + '0';
+    const then = isOver(later) ? undefined : rolesOf(room.match, later);
+    const name = (m: Member) => room.nameOf(m);
+    const change = !then
+      ? 'the last ball'
+      : then.side !== r.side
+        ? 'the teams change sides'
+        : [
+            then.bat !== r.bat && does(name(then.batter), 'bat'),
+            then.bowl !== r.bowl && does(name(then.bowler), 'bowl'),
+          ]
+            .filter(Boolean)
+            .join(', ');
+    const own = room.match.teams.findIndex((t) => t.some((m) => this.isYou(m)));
+    const bats = own === r.side;
+    const size = room.match.teams[own === 1 ? 1 : 0].length;
+    const m = scoreBefore(log, this.sides);
+    const undecided = log.length === at;
+    return {
+      now: `${does(name(r.batter), 'bat')}, ${r.helped ? 'the computer bowls' : does(name(r.bowler), 'bowl')}`,
+      next: change || undefined,
+      you:
+        this.isYou(r.batter) || this.isYou(r.bowler)
+          ? 'now'
+          : then && (this.isYou(then.batter) || this.isYou(then.bowler))
+            ? 'next'
+            : undefined,
+      pick: {
+        does: bats ? 'bats' : 'bowls',
+        who: bats ? r.bat : r.bowl,
+        size,
+        open:
+          !undecided ||
+          (this.phase === 'ready' &&
+            !this.runs.has(at) &&
+            !this.deliveries.has(at)),
+        order: {
+          team: own === 1 ? 1 : 0,
+          role: bats ? 'bat' : 'bowl',
+          from: log.length,
+          n: turn(size, now(m).balls),
+        },
+      },
+    };
   }
 
   override dispose() {
     this.hidden.forEach((id) => hiddenFriends.delete(id));
+    this.labels.dispose();
     super.dispose();
   }
 }

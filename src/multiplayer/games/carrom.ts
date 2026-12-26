@@ -23,6 +23,8 @@ import {
   strokeOf,
 } from './carrom-rules';
 import type { State, Stroke } from './carrom-rules';
+import { does, placeFor } from './order';
+import type { TurnSign } from './order';
 import { other } from './rally-rules';
 import type { Team } from './rally-rules';
 import { Crew, Table } from './table';
@@ -92,7 +94,9 @@ export class SharedCarrom extends CarromSession {
     this.turns = new Table(crew, opening(room.match.seed), {
       limit: STROKE_S,
       player: (s) =>
-        s.over ? undefined : strikerAt(room.match.teams, s.turn, s.visits),
+        s.over
+          ? undefined
+          : strikerAt(room.match.teams, s.turn, s.visits, room.match.picks),
       wrap: ({ n, s }) => ({ k: 'carrom', n, s }),
     });
     this.seen = this.turns.state;
@@ -139,7 +143,9 @@ export class SharedCarrom extends CarromSession {
   }
   protected override name(s: Side): string {
     if (!(this.crew as Crew | undefined)) return super.name(s);
-    return this.room.nameOf(strikerAt(this.room.match.teams, s, this.visits));
+    return this.room.nameOf(
+      strikerAt(this.room.match.teams, s, this.visits, this.room.match.picks),
+    );
   }
 
   // --------------------------------------------------------------- the board
@@ -331,22 +337,38 @@ export class SharedCarrom extends CarromSession {
     return `${who === 'You' ? 'Your turn' : `${who} plays`}: ${turns.left} s`;
   }
 
+  turnSign(): TurnSign | undefined {
+    const { turns, crew, room } = this;
+    const { state, player } = turns;
+    if (state.over || !player) return undefined;
+    const { teams, picks } = room.match;
+    const { team } = crew;
+    const moves = state.turn === team;
+    // Whoever sinks a coin goes on; else it is the other team.
+    const then = strikerAt(teams, other(state.turn), state.visits, picks);
+    const n = state.visits[team] + (moves ? 1 : 0);
+    const size = teams[team].length;
+    return {
+      now: does(room.nameOf(player), 'play'),
+      next: `${does(room.nameOf(then), 'play')} when no coin goes down`,
+      you: crew.isYou(player) ? 'now' : crew.isYou(then) ? 'next' : undefined,
+      pick: {
+        does: 'plays next for your team',
+        who: placeFor(picks, team, 'play', n, n, size),
+        size,
+        open: true,
+        order: { team, role: 'play', from: n, n },
+      },
+    };
+  }
+
   override hud(): MiniGameHud {
-    const { crew, turns, seen } = this;
+    const { crew } = this;
     const base = super.hud();
     delete base.question;
     const board = base.board!;
-    const { teams } = this.room.match;
-    let status = base.status;
-    if (!seen.over && !turns.yours) {
-      const mine = teams[crew.team];
-      const at = this.seen.visits[crew.team];
-      const wait = mine.findIndex((m) => crew.isYou(m)) - (at % mine.length);
-      status += ` · ${wait ? `You play in ${((wait + mine.length) % mine.length) + 1} turns of your team` : 'You play next for your team'}`;
-    }
     return {
       ...base,
-      status,
       board: {
         ...board,
         players: board.players.map((p, i) => ({

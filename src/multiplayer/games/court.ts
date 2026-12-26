@@ -19,13 +19,14 @@ export function courtOf(
   you: string,
   here: (id: string) => boolean,
 ): Match {
-  const { second, ...first } = match;
+  const { second, picks, ...first } = match;
   const aside = second && !on(match.teams, you) && on(second, you);
   const teams = aside ? second : match.teams;
   const ids = idsOf(teams);
   const captain = (i: 0 | 1) => idsOf([teams[i], []])[0] ?? null;
   return {
     ...first,
+    ...(picks && !aside ? { picks } : {}),
     teams,
     captains: aside ? [captain(0), captain(1)] : match.captains,
     host: ids.includes(match.host)

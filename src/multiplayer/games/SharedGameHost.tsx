@@ -26,13 +26,19 @@ import { rng } from '../../systems/npc';
 import { DEFAULT_AVATAR } from '../../systems/save';
 import { loadedCampus } from '../../world/campus';
 import { interiorLayouts } from '../../world/interiors';
-import type { RoomState, SharedContext, SharedGame } from '../contract';
+import type {
+  RoomState,
+  SharedContext,
+  SharedGame,
+  SharedSession,
+} from '../contract';
 import type { Match, Peer } from '../protocol';
 import { useRoomStore, wire } from '../store';
 import { hiddenFriends } from '../scene/hidden';
 import { placeAside } from './aside';
 import { courtOf, isIn } from './court';
 import { SHARED_GAMES, titleOf } from './index';
+import { hideTurn, showTurn } from './order';
 
 // Runs the game that friends play together, like src/game/MiniGameHost.tsx
 // runs the games for one: the same HUD, camera and Esc. It never pauses, the
@@ -128,6 +134,7 @@ class Host {
     const { session } = this.runner;
     const hidden = [...hiddenFriends];
     this.runner.stop();
+    hideTurn();
     hiddenFriends.clear();
     if (aside && hidden.length && session && !session.freeMovement)
       this.stepAside(hidden);
@@ -398,6 +405,9 @@ class Host {
     if (this.hudTimer < quick) return;
     this.hudTimer = 0;
     useMiniGameStore.setState({ hud: session.hud() });
+    const { you, pick } = useRoomStore.getState();
+    if (this.court && you)
+      showTurn((session as SharedSession).turnSign?.(), this.court, you, pick);
   }
 
   /** The world goes, or the player leaves everything. */
