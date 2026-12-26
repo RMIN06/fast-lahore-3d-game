@@ -44,7 +44,10 @@ test('the keys of a game: they light up, fold and come back', async ({
   await page.keyboard.press('Slash');
   await expect(bar).not.toHaveClass(/is-slim/);
   // Used three times: small. After a while the words go by themselves.
-  for (let i = 0; i < 3; i += 1) await page.keyboard.press('ShiftLeft');
+  await expect(bar.locator('[data-codes~="Space"]')).toBeVisible({
+    timeout: 15_000,
+  });
+  for (let i = 0; i < 3; i += 1) await page.keyboard.press('Space');
   await expect(bar.locator('li.is-known')).toHaveCount(1);
   await expect(bar).toHaveClass(/is-slim/, { timeout: 20_000 });
 
