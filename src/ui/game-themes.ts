@@ -250,7 +250,7 @@ export const GAME_THEMES: Record<MiniGameId, GameTheme> = {
     ground: '#4b2a14',
     trim: '#d8a55a',
   }),
-  armwrestling: theme('wood', { at: 'left' }),
+  armwrestling: theme('wood'),
   parkingpuzzle: theme('stripes', {
     at: 'left',
     ground: '#23303c',

@@ -280,6 +280,11 @@
 .world-brief dd {
   margin: 0;
 }
+.world-hud .world-brief__film {
+  margin-top: 12px;
+  color: var(--marble, #f3eee4);
+  pointer-events: auto;
+}
 .world-brief__best {
   margin-top: 12px !important;
   color: var(--glaze-light, #7fe3e0);

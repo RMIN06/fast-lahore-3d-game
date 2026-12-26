@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MiniGameId } from '../../minigames/schema';
 import type { MiniGameHud, WorldHud as World } from '../../minigames/types';
+import { TutorialButton } from '../../tutorials/TutorialButton';
 import { themeOf, themeStyle } from '../game-themes';
 import { Keycaps } from '../Keycaps';
 import { KeysBar } from '../KeysBar';
@@ -51,6 +52,7 @@ function Brief({
         ))}
       </dl>
       {brief.best && <p className="world-brief__best">{brief.best}</p>}
+      <TutorialButton id={id} className="world-brief__film" />
       <p className="world-brief__go">
         <span>
           <Keycaps name="E or click" /> start
