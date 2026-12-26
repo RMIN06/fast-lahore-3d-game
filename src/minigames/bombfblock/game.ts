@@ -249,6 +249,10 @@ export class BombGame extends WorldGame {
       { key: this.key, text, until: this.t + seconds, ...(who ? { who } : {}) },
     ].slice(-2);
   }
+  /** E just now. One pressed long before, or far away, must not set anything off. */
+  private pressed() {
+    return this.ctx.input.take('interact', 0.25) !== undefined;
+  }
   private go(step: Step) {
     this.step = step;
     this.s = 0;
@@ -352,7 +356,6 @@ export class BombGame extends WorldGame {
     this.hidden.sort((a, b) => d(a.at) - d(b.at));
   }
   private find(dt: number) {
-    const { input } = this.ctx;
     let close: (typeof this.hidden)[number] | undefined;
     for (const h of this.hidden) {
       const d = this.away(h.at);
@@ -369,7 +372,7 @@ export class BombGame extends WorldGame {
       if (d < REACH && (!close || d < this.away(close.at))) close = h;
     }
     if (this.s % 2 < dt) this.near();
-    if (close && input.consume('interact')) {
+    if (close && this.pressed()) {
       this.hidden.splice(this.hidden.indexOf(close), 1);
       close.box.dispose();
       this.have += 1;
@@ -741,8 +744,7 @@ export class BombGame extends WorldGame {
     this.run(dt);
     this.blink(dt);
     this.safe!.update(dt, this.t, true);
-    if (this.away(this.at.line) > REACH || !this.ctx.input.consume('interact'))
-      return;
+    if (this.away(this.at.line) > REACH || !this.pressed()) return;
     this.go('count');
     this.film(true);
     this.lines = [];
@@ -1009,8 +1011,7 @@ export class BombGame extends WorldGame {
     this.aim(this.view1);
     this.show.set(t, this.ctx.camera, this.sky(), 0);
     if (live.hold !== undefined) return;
-    if (t < REPLAY.to && !(this.s > 0.6 && this.ctx.input.consume('interact')))
-      return;
+    if (t < REPLAY.to && !(this.s > 0.6 && this.pressed())) return;
     // Everything lies still when one walks in: no second fall of the last pillar.
     this.bang = LONG;
     lookTo({ black: 1 }, 0.4);
@@ -1040,7 +1041,7 @@ export class BombGame extends WorldGame {
     cup.update(this.t);
     if (this.s > 3 && this.s - dt <= 3)
       this.tell('Something is still standing in there. It steams.', FRIEND, 7);
-    if (this.away(cup.at) < REACH && this.ctx.input.consume('interact')) {
+    if (this.away(cup.at) < REACH && this.pressed()) {
       playSound('piece-lift', { strength: 0.8 });
       this.finish({
         summary: 'F Block is gone. One cup of chai survived, still hot.',

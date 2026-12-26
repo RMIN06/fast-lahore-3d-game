@@ -68,11 +68,15 @@ test('four boxes, an empty block, a button, ruins to walk in, and F Block stands
 
   await game('g.jump("dark")');
   await expect.poll(step, { timeout: 150_000 }).toBe('out');
+  // Pressed too early: it must not press the button later.
+  await page.keyboard.press('KeyE');
   await game(
     'const l = g.at.line; setTimeout(() => g.ctx.player.teleport([l[0], l[1] + 0.1, l[2]]), 6000);',
   );
   await expect.poll(step, { timeout: 60_000 }).toBe('button');
   expect(await game<number>('return g.inside')).toBe(0);
+  await page.waitForTimeout(800);
+  expect(await step()).toBe('button');
   await page.keyboard.press('KeyE');
   await expect.poll(step).toBe('count');
   await expect.poll(step, { timeout: 40_000 }).toBe('show');
