@@ -27,7 +27,9 @@ A room for 5 or 8 friends on the same campus, by code or invite link. One of the
 
 - **Clock:** in a room everybody has real Lahore time. The own clock comes back on leaving.
 - **Crowd:** every computer moves its own students, so they differ from friend to friend. Friends walk through each other.
-- **Games:** the leader offers, everybody says yes or not now. For two teams the friends are split evenly and an odd number gets one computer player. A computer that leaves hands its work to the next friend.
+- **Games:** the leader offers, everybody says yes or not now. In a game of two teams the leader then makes the teams, names the captains and starts; an empty place gets a computer player, and who finds no place (badminton and table tennis take two a side) plays on a second court at the same time (`server/teams.ts`, `ui/Offer.tsx`). A computer that leaves hands its work to the next friend.
+- **Turns:** a game with turns says who plays now and who is next (`turnSign`, `ui/TurnCard.tsx`). A captain puts in somebody else with B: the message `pick` goes to the room server, which adds it to the match for all (`games/order.ts`).
+- **Vehicles:** the pose of a friend says bike or kind of car; `scene/ride.ts` draws it. The parked car he took still stands there for the others: parking places are not shared.
 
 ## Trying it on one computer
 

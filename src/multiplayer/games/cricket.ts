@@ -975,11 +975,18 @@ export class SharedCricket extends Cricket {
     if (isOver(log)) return undefined;
     // After a ball the sign is already about the next one.
     const r = rolesOf(room.match, log);
-    const later = log + '0';
-    const then = isOver(later) ? undefined : rolesOf(room.match, later);
+    let later = log,
+      then: Roles | undefined,
+      balls = 0;
+    // The first ball at which somebody else plays, if no more wickets fall.
+    do {
+      later += '0';
+      balls += 1;
+      then = isOver(later) ? undefined : rolesOf(room.match, later);
+    } while (then && then.bat === r.bat && then.bowl === r.bowl);
     const name = (m: Member) => room.nameOf(m);
     const change = !then
-      ? 'the last ball'
+      ? 'the match ends'
       : then.side !== r.side
         ? 'the teams change sides'
         : [
@@ -995,7 +1002,7 @@ export class SharedCricket extends Cricket {
     const undecided = log.length === at;
     return {
       now: `${does(name(r.batter), 'bat')}, ${r.helped ? 'the computer bowls' : does(name(r.bowler), 'bowl')}`,
-      next: change || undefined,
+      next: `${change} ${balls > 1 ? `in ${balls} balls` : 'after this ball'}`,
       you:
         this.isYou(r.batter) || this.isYou(r.bowler)
           ? 'now'
