@@ -301,9 +301,17 @@ for (const [id, mode, place] of [
     expect(errors).toEqual([]);
   });
 
-test('board games: start card, questions, Esc menu', async ({ page }) => {
+test('table games and bike repair: which way, questions, Esc menu', async ({
+  page,
+}) => {
   test.setTimeout(170_000);
   const errors = await setup(page);
+  const close = async () => {
+    await strict(running(page)).not.toContainText(':');
+    await opens(page, 'Close');
+    await press(page, 'Enter');
+    await expect(page.getByTestId('mg-result')).toBeHidden();
+  };
   await goToPlace(page, 'space:A-G-STUDENTCENTRE');
   await start(page, 'chess', 'easy');
   await opens(page, /White/, 'chess-side');
@@ -316,24 +324,47 @@ test('board games: start card, questions, Esc menu', async ({ page }) => {
   const say = page.locator('.board-panel [aria-live]');
   await press(page, 'ArrowUp', 'ArrowUp');
   await expect(say).toContainText('e3');
+  await press(page, 'KeyR');
+  await opens(page, /Yes, resign/);
+  await press(page, 'ArrowDown', 'Space');
+  await expect(page.getByTestId('mg-question')).toBeHidden();
+  await at(page, /^$/);
+  await press(page, 'ArrowUp');
+  await expect(say).toContainText('e4');
   await press(page, 'Escape');
-  await strict(running(page)).not.toContainText(':');
-  await opens(page, 'Close');
-  await press(page, 'Enter');
+  await close();
 
-  await start(page, 'carrom', 'easy');
-  await opens(page, /^Start/, 'carrom-card');
-  await press(page, 'ArrowRight');
-  await at(page, /Leave/);
-  await press(page, 'ArrowLeft', 'Enter');
+  // Started with E at the table: the way to play is a question.
+  await start(page, 'carrom', 'ask');
+  await opens(page, /Easy/, 'carrom-ask');
+  await press(page, 'ArrowDown');
+  await at(page, /Medium/);
+  await press(page, 'Enter');
+  await expect(page.locator('.game-menu')).toBeHidden();
+  await strict(page.locator('.board-panel')).toBeVisible({ timeout: 20_000 });
+  await at(page, /^$/);
+  await press(page, 'Escape');
+  await close();
+
+  await goToPlace(page, 'area:bike-parking');
+  await start(page, 'bikerepair', 'friends');
+  await opens(page, /^Start/, 'bike-card');
+  await reach(page, 'ArrowRight', page.getByTestId('card-leave'));
+  await reach(page, 'ArrowLeft', page.getByTestId('card-start'));
+  await press(page, 'Enter');
   await expect(page.getByTestId('start-card')).toBeHidden();
   await page.waitForTimeout(2500);
   await press(page, 'Escape');
-  await opens(page, /Go on/, 'carrom-esc');
-  await press(page, 'ArrowDown', 'ArrowDown');
+  await opens(page, /Go on/, 'bike-esc');
+  await press(page, 'Space');
+  await expect(page.getByTestId('game-esc')).toBeHidden();
+  await page.waitForTimeout(300);
+  await press(page, 'Escape');
+  await opens(page, /Go on/);
+  await press(page, 'ArrowUp');
   await at(page, /Leave/);
   await press(page, 'Space');
-  await strict(running(page)).not.toContainText(':');
+  await close();
   expect(errors).toEqual([]);
 });
 

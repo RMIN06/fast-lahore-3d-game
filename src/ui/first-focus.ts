@@ -41,6 +41,8 @@ export function watchPanels(panels: Panels): () => void {
       panels.changed(panel);
     } else if (had?.isConnected) return; // clicked away: that is the player's wish
     if (!panel || panel.closest(PHONE)) return;
+    // It takes the focus itself, for keys of its own: the film of a tutorial.
+    if (panel.hasAttribute('tabindex')) return;
     const active = document.activeElement;
     if (active?.matches(TYPING)) return;
     if (active && active !== panel && panel.contains(active)) {
