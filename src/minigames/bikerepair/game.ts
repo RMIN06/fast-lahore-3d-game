@@ -379,6 +379,7 @@ export class RepairSession implements Session {
     this.undoBody = hideBody(ctx.scene);
     this.limbs = new OwnLimbs(avatar);
     this.limbs.thin = 0.8;
+    this.limbs.most = 1.03;
     ctx.scene.add(this.limbs.root);
     this.fixer = new Fixer(this.model, this.limbs, this.stand);
     this.fixer.onCue = (cue, at) => this.cue(cue, at);
