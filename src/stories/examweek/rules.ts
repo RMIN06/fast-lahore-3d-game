@@ -112,7 +112,7 @@ export function markOf(answers: readonly Answer[]): number {
 }
 
 /** Seconds of the exam; whoever comes late has less. */
-export const EXAM = 54;
+export const EXAM = 44;
 export const LATE = 9;
 
 /** The hall door: open (1) until one is near, then it closes. */

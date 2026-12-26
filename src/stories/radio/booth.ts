@@ -33,7 +33,8 @@ import { drawFace, drawIdle, HIGH, WIDE } from './faces';
 
 /** The deck is this high over the grass (m). */
 export const DECK = 0.32;
-const WALL = -1.62;
+/** Where the wall with the window stands. */
+export const WALL = -1.62;
 const GLASS = { from: 0.8, to: 2.02 };
 const VIEW = { from: -2.02, to: 0.08, low: 0.82, high: 2.12 };
 
@@ -78,7 +79,7 @@ export class Booth {
   private light?: ReturnType<Props['picture']>;
   private count?: ReturnType<Props['picture']>;
   private readonly inverse = new Matrix4();
-  private readonly local = new Ray();
+  private readonly sight = new Ray();
   private readonly hit = new Vector3();
   private redDown = 0;
   private open = 0;
@@ -130,6 +131,15 @@ export class Booth {
       this.at[1] + DECK + y,
       this.at[2] - s * x + c * z,
     ];
+  }
+
+  /** A point of the world in the cabin's frame. */
+  local(at: Vec3, out: Vector3): Vector3 {
+    const c = Math.cos(this.yaw),
+      s = Math.sin(this.yaw);
+    const x = at[0] - this.at[0],
+      z = at[2] - this.at[2];
+    return out.set(c * x - s * z, at[1] - this.at[1] - DECK, s * x + c * z);
   }
 
   // ---------------------------------------------------------------- the house
@@ -1021,10 +1031,10 @@ export class Booth {
     }
     if (!this.rows.length || !this.screen) return undefined;
     this.inverse.copy(this.screen.mesh.matrixWorld).invert();
-    this.local.copy(ray).applyMatrix4(this.inverse);
-    const k = -this.local.origin.z / this.local.direction.z;
+    this.sight.copy(ray).applyMatrix4(this.inverse);
+    const k = -this.sight.origin.z / this.sight.direction.z;
     if (!(k > 0)) return undefined;
-    this.local.at(k, this.hit);
+    this.sight.at(k, this.hit);
     const h = 0.61 * (HIGH / WIDE);
     const v = 0.5 - this.hit.y / h;
     if (Math.abs(this.hit.x) > 0.3 || v < 0.18 || v > 0.98) return undefined;
@@ -1035,9 +1045,9 @@ export class Booth {
   /** Where a line of sight meets the plane at height `y` of something. */
   private on(ray: Ray, of: Object3D, y: number): Vector3 | undefined {
     this.inverse.copy(of.matrixWorld).invert();
-    this.local.copy(ray).applyMatrix4(this.inverse);
-    const k = (y - this.local.origin.y) / this.local.direction.y;
-    return k > 0 ? this.local.at(k, this.hit) : undefined;
+    this.sight.copy(ray).applyMatrix4(this.inverse);
+    const k = (y - this.sight.origin.y) / this.sight.direction.y;
+    return k > 0 ? this.sight.at(k, this.hit) : undefined;
   }
 
   /** Where the finger goes, in the cabin's frame. */

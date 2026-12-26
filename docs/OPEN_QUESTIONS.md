@@ -198,3 +198,8 @@ Items 1, 2 and 28–30 are now answered by imagery: orientation is a 180° rotat
 ## Big halls on the ground floor — 2026-12-25
 
 85. **What stands in the halls of the library, C and D.** The entrance hall of the library is furnished like the reading hall in the owner's photo (long tables, carrels, dark sofas, shelves), with a returns desk and boards; the length of that hall and the place of each thing are guesses. More beds behind screens, a waiting area and cabinets in the Medical Centre, and benches and study tables in the west half of the hall of Block D, are guesses too (`data/details/halls.json`). What is really there?
+
+## Small games, second life — 2026-12-26
+
+86. **Ramp to the basement car park.** Where cars drive down is a guess; the game fades to the parking level there. Where is it really, and is it one ramp or two?
+87. **Switch boxes.** The four boxes of Campus after dark stand at guessed places on the outside walls.

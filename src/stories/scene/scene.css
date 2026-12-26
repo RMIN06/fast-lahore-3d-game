@@ -1,0 +1,4 @@
+/* One runs through doors in one take: the picture does not go dark at each. */
+.playing-story .entry-fade {
+  display: none;
+}

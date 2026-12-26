@@ -136,9 +136,13 @@ export function MiniGameHost() {
       const card =
         typeof def.card === 'function' ? def.card(request.mode) : def.card;
       clearFx(0);
+      // A key pressed in the round before would start this one behind its card.
+      gameInput.clear();
       useMiniGameStore.setState({
         request: undefined,
         card,
+        // Nothing of the round before stands behind the start card.
+        hud: undefined,
         menu: false,
         active: {
           id: request.id,

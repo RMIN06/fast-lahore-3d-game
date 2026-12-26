@@ -16,7 +16,9 @@ import {
   SRGBColorSpace,
   Vector2,
 } from 'three';
+import { Float32BufferAttribute } from 'three';
 import type { BufferGeometry, Material } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { FilmSet } from './set';
 
@@ -25,6 +27,9 @@ import type { FilmSet } from './set';
 /** Builds things out of parts and remembers what must be freed. */
 export class Kit {
   private readonly paints = new Map<string, MeshStandardMaterial>();
+  private readonly fused = new Map<string, MeshStandardMaterial>();
+  /** Parts that `add` made with a plain paint: these can be fused. */
+  private readonly plain = new WeakSet<object>();
   constructor(readonly set: FilmSet) {}
 
   paint(color: string, roughness = 0.6, metalness = 0): MeshStandardMaterial {
@@ -58,7 +63,67 @@ export class Kit {
     shape.computeBoundingSphere();
     m.castShadow = shape.boundingSphere!.radius > 0.045;
     to.add(m);
+    if (this.painted(m.material as Material)) this.plain.add(m);
     return m;
+  }
+  private painted(m: Material) {
+    for (const p of this.paints.values()) if (p === m) return true;
+    return false;
+  }
+
+  /**
+   * Makes one or two meshes out of the painted parts that lie directly in a
+   * group and never move in it: a bag is one draw call then, not seven.
+   * `keep`: parts that do move, or change their material.
+   */
+  fuse(g: Group, keep: readonly Mesh[] = []): Group {
+    const kinds = new Map<string, Mesh[]>();
+    for (const o of g.children) {
+      const m = o as Mesh;
+      if (!m.isMesh || !this.plain.has(m) || keep.includes(m)) continue;
+      const paint = m.material as MeshStandardMaterial;
+      const kind =
+        paint.metalness > 0.4 ? 'metal' : paint.roughness < 0.46 ? 'gloss' : '';
+      const list = kinds.get(kind);
+      if (list) list.push(m);
+      else kinds.set(kind, [m]);
+    }
+    for (const [kind, parts] of kinds) {
+      if (parts.length < 2) continue;
+      const shapes = parts.map((m) => {
+        m.updateMatrix();
+        const shape = m.geometry.index
+          ? m.geometry.toNonIndexed()
+          : m.geometry.clone();
+        shape.applyMatrix4(m.matrix);
+        shape.deleteAttribute('uv');
+        const n = shape.getAttribute('position').count;
+        const { r, g: green, b } = (m.material as MeshStandardMaterial).color;
+        const colors = new Float32Array(n * 3);
+        for (let i = 0; i < n; i += 1) colors.set([r, green, b], i * 3);
+        shape.setAttribute('color', new Float32BufferAttribute(colors, 3));
+        return shape;
+      });
+      const all = mergeGeometries(shapes);
+      shapes.forEach((s) => s.dispose());
+      let paint = this.fused.get(kind);
+      if (!paint) {
+        paint = this.set.own(
+          new MeshStandardMaterial({
+            vertexColors: true,
+            roughness: { metal: 0.3, gloss: 0.36 }[kind] ?? 0.7,
+            metalness: kind === 'metal' ? 0.8 : 0,
+          }),
+        );
+        this.fused.set(kind, paint);
+      }
+      const one = new Mesh(this.set.own(all), paint);
+      one.receiveShadow = true;
+      one.castShadow = parts.some((m) => m.castShadow);
+      g.remove(...parts);
+      g.add(one);
+    }
+    return g;
   }
   box = (w: number, h: number, d: number, r = 0): BufferGeometry =>
     r ? new RoundedBoxGeometry(w, h, d, 3, r) : new BoxGeometry(w, h, d);
@@ -192,7 +257,7 @@ export function markerPen(kit: Kit, color = '#ffd21f'): Group {
   );
   kit.add(g, kit.box(0.0035, 0.012, 0.006), skin, 0, 0.063);
   kit.add(g, kit.pipe(0.0078, 0.014), kit.paint('#22252b', 0.5), 0, -0.053);
-  return g;
+  return kit.fuse(g);
 }
 /** Ball pen: the tip is at +y, held at the origin. */
 export function ballPen(kit: Kit, color = '#1d3f94'): Group {
@@ -207,7 +272,7 @@ export function ballPen(kit: Kit, color = '#1d3f94'): Group {
     0.0515,
   );
   kit.add(g, new CapsuleGeometry(0.0045, 0.004, 3, 12), skin, 0, -0.064);
-  return g;
+  return kit.fuse(g);
 }
 
 /** Desk lamp with a warm cone of light; the head is at 0, 0.4, 0. */
@@ -254,7 +319,7 @@ export function lamp(kit: Kit): Group {
   );
   bulb.castShadow = false;
   g.add(head);
-  return g;
+  return kit.fuse(g);
 }
 
 /** School bag that lies on its back or stands. */
@@ -268,7 +333,7 @@ export function schoolBag(kit: Kit, color: string): Group {
   for (const s of [-1, 1])
     kit.add(g, kit.box(0.05, 0.36, 0.02, 0.009), dark, s * 0.09, 0.22, 0.095);
   kit.add(g, kit.box(0.09, 0.03, 0.02, 0.009), dark, 0, 0.435, 0.04);
-  return g;
+  return kit.fuse(g);
 }
 
 /** Closed book, 0.17 x 0.235, thickness along y. */
@@ -286,5 +351,5 @@ export function shutBook(kit: Kit, color: string, thick = 0.028): Group {
     thick / 2,
     0,
   );
-  return g;
+  return kit.fuse(g);
 }
