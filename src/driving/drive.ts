@@ -30,7 +30,7 @@ import { Around } from './around';
 import { Crowd, safeSpeed } from './dodge';
 import type { Walker } from './dodge';
 import { DriveEffects } from './effects';
-import { exitPlace } from './exit';
+import { exitPlace, wayOut } from './exit';
 import { Fleet } from './fleet';
 import type { Parked, Vehicle } from './fleet';
 import { driver } from './hook';
@@ -388,8 +388,8 @@ export class Drive {
     const v = this.vehicle;
     if (!v) return;
     if (atOnce) {
-      const at = this.placeToStand(v);
-      this.finish(at);
+      const at = wayOut(v.spec, v.motion, v.motion.past(), this.around);
+      this.finish(at && [at.x, at.y, at.z]);
       return;
     }
     if (this.phase === 'drive') {
