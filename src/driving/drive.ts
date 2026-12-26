@@ -134,6 +134,7 @@ export class Drive {
   private scrape = 0;
   private stuck = 0;
   private started = false;
+  private wasDark = false;
   /** The view on foot, for afterwards, and the one the driver likes. */
   private viewBefore: 'first' | 'third' | undefined;
   private inside = false;
@@ -300,6 +301,8 @@ export class Drive {
     this.rider ??= new Rider(this.avatar);
     this.vehicle = v;
     this.fleet.free(v);
+    // The boxes that went must not push it away in the next picture.
+    this.world.step();
     if (!v.model) this.show(v);
     const m = v.motion;
     m.settleNow(this.around);
@@ -309,6 +312,7 @@ export class Drive {
     this.phase = 'walk';
     this.t = 0;
     this.seconds = 0;
+    this.wasDark = false;
     this.seat.at = [feet[0], feet[1], feet[2]];
     this.seat.yaw = ref.player.yaw();
     this.seat.walks = true;
@@ -524,6 +528,8 @@ export class Drive {
       v.door = bike ? 0 : hump(sits, 0, 0.16, 0.8, 0.98);
       if (this.crossed(sits, dt / long, 0.02) && !bike)
         fxPlay('fx-drive-door-open', { at: [m.x, m.y + 0.8, m.z] });
+      // It gives a little on its springs under the driver.
+      if (this.crossed(sits, dt / long, 0.55) && !bike) m.shove(0.22, -0.04);
       if (this.crossed(sits, dt / long, 0.95) && !bike)
         fxPlay('fx-drive-door-shut', { at: [m.x, m.y + 0.8, m.z] });
       if (this.crossed(sits, dt / long, 0.9) && bike)
@@ -584,6 +590,7 @@ export class Drive {
       sits = 1 - k;
       v.door = bike ? 0 : hump(k, 0, 0.18, 0.78, 1);
       if (bike) v.stand = smooth(k / 0.25);
+      if (this.crossed(k, dt / long, 0.45) && !bike) m.shove(-0.2, 0.04);
       if (this.crossed(k, dt / long, 0.03))
         fxPlay(bike ? 'fx-drive-stand' : 'fx-drive-door-open', {
           at: [m.x, m.y + 0.6, m.z],
@@ -608,8 +615,11 @@ export class Drive {
       m.vx *= k;
       m.vz *= k;
     }
-    const pieces = Math.ceil(dt * 60 - 0.01);
-    for (let i = 0; i < pieces; i += 1) m.step(dt / pieces, keys, this.around);
+    if (this.phase === 'drive' || this.phase === 'stop') {
+      const pieces = Math.ceil(dt * 60 - 0.01);
+      for (let i = 0; i < pieces; i += 1)
+        m.step(dt / pieces, keys, this.around);
+    } else m.rest(dt);
     this.knocks(v, dt);
 
     if (listens && this.phase === 'drive')
@@ -705,8 +715,12 @@ export class Drive {
   }
 
   private touchLights(v: Vehicle): void {
-    const dark = air.uDay.value < 0.45;
-    if (this.t < 1 && dark && !v.lights && v.engine) v.lights = true;
+    // By themselves when it gets dark; F is for those who know better.
+    const dark = air.uDay.value < 0.45 || v.motion.y < -1;
+    if (v.engine && dark !== this.wasDark) {
+      if (dark) v.lights = true;
+      this.wasDark = dark;
+    }
   }
 
   /** R: on its wheels, on free ground. */

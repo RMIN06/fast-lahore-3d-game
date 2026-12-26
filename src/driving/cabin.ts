@@ -85,12 +85,18 @@ export function makeCabin(spec: VehicleSpec): THREE.BufferGeometry {
       DARK,
       0.02,
     ],
+    [
+      [0.006, 0.048, 0.18],
+      [b.top[0] - b.top[1] + 0.086, b.roof - 0.09, 0],
+      0x9fb0ba,
+      0.002,
+    ],
   ];
   for (const side of [sz, -sz])
     pieces.push(
       [[0.5, 0.15, 0.47], [sx + 0.13, sy - 0.13, side], CLOTH, 0.05, 0.06],
-      [[0.15, 0.62, 0.46], [sx - 0.21, sy + 0.24, side], CLOTH, 0.06, 0.2],
-      [[0.09, 0.15, 0.26], [sx - 0.33, sy + 0.62, side], CLOTH_2, 0.04, 0.12],
+      [[0.14, 0.56, 0.42], [sx - 0.2, sy + 0.21, side], CLOTH, 0.06, 0.2],
+      [[0.08, 0.13, 0.22], [sx - 0.32, sy + 0.57, side], CLOTH_2, 0.04, 0.12],
     );
   // The bench behind.
   const bench = Math.max(sx - 0.86, b.top[2] + 0.36);

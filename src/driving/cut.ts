@@ -16,6 +16,8 @@ export const PARTS = [
   'wheelR',
   'door',
   'doorGlass',
+  // The rear wheels: the front ones are drawn there as well.
+  'spare',
 ] as const;
 export type Part = (typeof PARTS)[number];
 
@@ -91,7 +93,7 @@ export function partOf(spec: VehicleSpec, f: Face): Part {
       side < spec.track + spec.tyre * 0.62 &&
       f.y < spec.wheel * 2
     )
-      return f.z > 0 ? 'wheelR' : 'wheelL';
+      return at !== spec.front ? 'spare' : f.z > 0 ? 'wheelR' : 'wheelL';
   const glass = f.metal > 0.84 && f.metal < 0.96 && f.r < 0.14;
   const lens = f.metal > 0.68 && f.metal < 0.82 && f.r > 0.45;
   if (lens && f.y < 1.05) return f.x > 0 ? 'head' : 'back';
@@ -154,6 +156,7 @@ export function takeApart(
   }
   const out = new Map<Part, THREE.BufferGeometry>();
   for (const [part, corners] of lists) {
+    if (part === 'spare') continue;
     const g = new THREE.BufferGeometry();
     // Only the corners it needs.
     const place = new Map<number, number>();
@@ -170,7 +173,8 @@ export function takeApart(
     for (const [name, a, size] of [
       ['position', position, 3],
       ['normal', normal, 3],
-      ['color', color, 3],
+      // Four numbers in the file: the paint of vehicles.ts counts on that.
+      ['color', color, color.itemSize],
       ['aLook', look, 3],
     ] as const) {
       const data = new Float32Array(from.length * size);
