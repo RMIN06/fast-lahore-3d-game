@@ -74,9 +74,9 @@ export function torchModel(shop: Workshop) {
     piece(
       lathe(
         [
-          [0, 0.0045],
-          [0.005, 0.0045],
           [0.006, 0],
+          [0.005, 0.0045],
+          [0, 0.0045],
         ],
         14,
       ),
@@ -97,9 +97,9 @@ export function torchModel(shop: Workshop) {
     shop.own(
       lathe(
         [
-          [0, 0.0755],
-          [0.018, 0.075],
           [0.0245, 0.073],
+          [0.018, 0.075],
+          [0, 0.0755],
         ],
         24,
       ).applyMatrix4(turned),
