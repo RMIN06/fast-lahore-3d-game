@@ -66,7 +66,7 @@ export class Slides {
     const base = new Mesh(stage.own(new BoxGeometry(0.31, 0.014, 0.21)), shell);
     const lid = new Mesh(stage.own(new BoxGeometry(0.31, 0.2, 0.007)), shell);
     lid.position.set(0, 0.1, 0.125);
-    lid.rotation.x = 0.28;
+    lid.rotation.x = 0.52;
     const view = new Mesh(
       stage.own(new PlaneGeometry(0.29, 0.18)),
       light(0xffffff),
@@ -81,7 +81,9 @@ export class Slides {
     keys.rotation.x = -Math.PI / 2;
     keys.position.set(0, 0.0078, 0.035);
     laptop.add(base, lid, keys);
-    laptop.position.set(room.lectern.x, 1.165, room.lectern.z - 0.02);
+    laptop.position.set(room.lectern.x, 1.17, room.lectern.z - 0.02);
+    // The top of the lectern slopes by 14 degrees, down to the speaker.
+    laptop.rotation.x = -0.244;
     stage.frame.add(laptop);
   }
 

@@ -117,9 +117,13 @@ async function play(page: Page, id: string, mode: string) {
 /** No clock runs behind the card; Start does it. */
 async function begin(page: Page) {
   await expect(page.getByTestId('start-card')).toBeVisible();
-  await page.getByTestId('card-start').click();
+  // In this low window the button is below the edge: the key, like a player.
+  await page.keyboard.press('KeyE');
   await expect(page.getByTestId('start-card')).toBeHidden();
-  await expect.poll(async () => (await state(page))[0]).toMatch(/\w/);
+  // Nobody reads the card here, so the first pictures are still being made.
+  await expect
+    .poll(async () => (await state(page))[0], { timeout: 30_000 })
+    .toMatch(/\w/);
 }
 
 async function expectClean(
@@ -182,7 +186,11 @@ test('sit down, choose a game with a number, Esc leaves every one cleanly', asyn
       await page.getByTestId('esc-leave').click();
       // The late one has stood up and is on the way.
       if (id === 'attendance') {
-        await expectClean(page, id, 'exited', before);
+        // So the card of the chair is gone, and with it the one key it hears.
+        await expectClean(page, id, 'exited', {
+          ...before,
+          listeners: before.listeners - 1,
+        });
         break;
       }
     } else {

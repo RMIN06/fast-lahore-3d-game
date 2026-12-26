@@ -456,6 +456,10 @@
 }
 
 /* The cheer stays off the board and the screen. */
+/* Beside the phone in the hand, not on it. */
+.playing-rush .class-hud__talk.is-left {
+  left: 272px;
+}
 .playing-rush .class-hud__toast,
 .class-hud:has(.is-slim) .class-hud__toast {
   top: auto;
