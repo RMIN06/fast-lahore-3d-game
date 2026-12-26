@@ -81,6 +81,8 @@ export function* carried(v: Thrower): Scene {
   yield* wait(0.9);
   // ---- a red light, and a head that turns
   gloom.to(0, 0, 0);
+  // One step from the board, unseen: so the light on the face misses it.
+  body.place(teacher.x, 0, teacher.z + 0.32, body.yaw);
   fright.cloak.on(teacher);
   shot.fov = 34;
   lookTo({ black: 0, red: 0.96, edges: 0.6 }, 0.9);
