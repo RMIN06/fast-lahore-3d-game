@@ -440,6 +440,7 @@ export class Drive {
       driver.rig?.setBody(yaw);
     } else if (this.alive()) this.world.step();
     gameInput.consume('jump');
+    gameInput.consume('interact');
   }
 
   // ---- every picture ----
@@ -518,6 +519,8 @@ export class Drive {
     keys.hand = false;
     const listens = !useAppStore.getState().overlay;
     let sits = 1;
+    // An impatient second E on the way in or out means nothing.
+    if (this.phase !== 'drive') gameInput.consume('interact');
 
     if (this.phase === 'walk') {
       this.toDoor(v, dt);
