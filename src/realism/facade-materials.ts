@@ -368,6 +368,11 @@ export function facadeMaterial(
           '#include <emissivemap_fragment>',
           '#include <emissivemap_fragment>\ntotalEmissiveRadiance += gGlow;',
         );
+        // Sun on glazed tiles shines, but never bleaches the blue to white.
+        s.fragmentShader = s.fragmentShader.replace(
+          '#include <lights_fragment_end>',
+          '#include <lights_fragment_end>\nreflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.12));',
+        );
       });
       return m;
     }
@@ -457,6 +462,7 @@ export function facadeMaterial(
       const m = new THREE.MeshStandardMaterial({
         name,
         roughness: 0.86,
+        color: 0xf9eedd, // warm cream, as in the photos
         vertexColors: true,
       });
       patch(m, 'wall-f', (s) => {

@@ -663,3 +663,12 @@
 - **Catch the whisper:** giant things count only where one really sees them, not in the box round them.
 - **What can be used** (`findFocus`): the distance is asked first, then whether somebody sits there. It took up to a fifth of the time before.
 - **Speed measured alone** on the laptop with Intel Iris Xe, medium quality: 60 pictures per second in nearly every new game, 48 in a storm on foot, 55 in Attendance rush, 58 in Rain dash.
+
+## M22 buildings after the photos — 2026-12-26
+
+- **F Block, brick portal:** sizes measured in the photos. The glass arch fills about four fifths of the front, one metre of brick at each side, and the inner block steps back in four layers (`data/details/blocks.json`, `pier` and `block`). The front is 0.6 m higher than before.
+- **Colours are matched to the photos by numbers** (red to green to blue), not by eye: F Block darker and redder, the other blocks a warm brown, cream walls a little warmer. Glass of F Block is darker.
+- **Size of the bricks stays:** three rows are as high as the blue band, in the photos and in the game.
+- **Sun on the blue tiles** may shine but never turns them white.
+- **Room windows of F Block** stand 18 cm deep instead of 34: their black frames came through the glass outside.
+- **Blocks A to E** keep their shape: piers, bands, windows and portals were compared with the photos and fit.
