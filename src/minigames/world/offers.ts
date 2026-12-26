@@ -69,7 +69,7 @@ export const OFFERS: readonly Offer[] = [
     id: 'afterdark',
     mode: 'night',
     title: 'The lights flicker …',
-    text: 'Campus after dark: four breakers, one torch. Dare to?',
+    text: 'Campus after dark: four switch boxes, one torch. Dare to?',
     when: (m) => m.dark > 0.9 && !m.raining && !m.indoors,
   },
   {

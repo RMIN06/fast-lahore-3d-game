@@ -28,6 +28,10 @@ export type Part =
   | 'filter'
   | 'chain'
   | 'throttle'
+  /** The button of the horn, and the oil screw that nobody should touch. */
+  | 'horn'
+  | 'screw'
+  /** Get on and go. */
   | 'gear';
 
 export interface Kick {
@@ -35,6 +39,10 @@ export interface Kick {
   /** The spark at the plug, seen when it is out of the engine. */
   spark?: 'blue' | 'none';
   smoke?: 'black' | 'white';
+  /** It fires back through the exhaust. */
+  bang?: boolean;
+  /** Petrol flies out of the open cylinder, into your face. */
+  splash?: boolean;
   text: string;
 }
 export type Done = { ok: boolean; text: string };
@@ -64,8 +72,19 @@ export class Bike {
   /** It ran and pulled its wheel round: the job is done. */
   rolls = false;
   kicks = 0;
+  /** The horn does not stop any more. */
+  honks = false;
+  private pressed = 0;
+  /** Times the oil screw was opened. */
+  oiled = 0;
+  /** Kicks it still coughs at when nothing is wrong any more. */
+  cold: number;
+  /** It stood too long for one leg: somebody has to push. */
+  readonly push: boolean;
 
-  constructor(faults: readonly Fault[] = []) {
+  constructor(faults: readonly Fault[] = [], cold = 0) {
+    this.cold = cold;
+    this.push = cold > 0;
     for (const f of faults) {
       if (f === 'key') this.key = false;
       if (f === 'tap') this.tapOpen = false;
@@ -98,6 +117,11 @@ export class Bike {
     return FAULTS.filter((f) => is[f]);
   }
 
+  /** Repaired, and it has shown signs of life: get on, somebody pushes. */
+  get wants() {
+    return this.push && this.cold === 0 && !this.running && !this.faults.length;
+  }
+
   kick(): Kick {
     if (this.running) {
       this.running = false;
@@ -108,16 +132,20 @@ export class Bike {
     const fresh = this.flows,
       fuel = this.bowl > 0;
     if (!this.plugIn) {
+      const splash = this.wet >= FLOODED;
       this.wet = Math.max(0, this.wet - 0.5);
       return {
         sound: 'kick',
+        ...(splash ? { splash } : {}),
         spark: sparks ? 'blue' : 'none',
         ...(this.wet > 0 ? { smoke: 'white' as const } : {}),
-        text: !this.capOn
-          ? 'Air hisses out of the hole. The plug has no cap on, so no spark.'
-          : sparks
-            ? 'A fat blue spark jumps at the plug!'
-            : 'No spark at the plug.',
+        text: splash
+          ? 'Splash! All that petrol, right in your face. That is where it was!'
+          : !this.capOn
+            ? 'Air hisses out of the hole. The plug has no cap on, so no spark.'
+            : sparks
+              ? 'A fat blue spark jumps at the plug!'
+              : 'No spark at the plug.',
       };
     }
     this.bowl = fresh ? 1 : 0;
@@ -143,7 +171,9 @@ export class Bike {
     if (this.soot > 0.5)
       return {
         sound: 'cough',
-        text: 'It spits a few times, each bang weaker. Then it dies.',
+        bang: true,
+        smoke: 'black',
+        text: 'It spits, bangs and dies. Something burns badly in there.',
       };
     if (!fresh)
       return {
@@ -156,9 +186,19 @@ export class Bike {
         smoke: 'black',
         text: 'It chokes and blows black smoke. Too little air?',
       };
+    if (this.push) {
+      this.cold = Math.max(0, this.cold - 1);
+      return {
+        sound: 'cough',
+        smoke: 'white',
+        text: this.cold
+          ? 'It coughed! It lives! Once more!'
+          : 'It wants to, but it is stone cold. It needs a push!',
+      };
+    }
     this.running = true;
     this.throttle = false;
-    return { sound: 'start', text: 'It runs! Now put it in first gear.' };
+    return { sound: 'start', text: 'It runs! Get on!' };
   }
 
   /** What one sees there without touching anything. */
@@ -172,7 +212,9 @@ export class Bike {
         return `The lever points ${this.tapOpen ? 'down, along the pipe' : 'sideways, across the pipe'}. The thin pipe is ${this.flows ? 'full of petrol' : 'empty'}.`;
       case 'lid':
         return this.lidOn
-          ? 'The lid of the tank is shut.'
+          ? this.tank > 0
+            ? 'You knock on the tank. Dull: there is petrol in it.'
+            : 'You knock on the tank. Tok, tok: like a drum!'
           : this.tank > 0
             ? 'Petrol glitters inside.'
             : 'Dry. You see only the bottom and a little rust.';
@@ -208,15 +250,35 @@ export class Bike {
         return this.throttle
           ? 'The throttle is held wide open.'
           : 'The throttle is closed.';
+      case 'horn':
+        return this.honks
+          ? 'It is stuck. Hit it!'
+          : 'The horn. It looks a bit sticky.';
+      case 'screw':
+        return 'A big shiny screw. What could happen?';
       default:
         return '';
     }
   }
 
+  /** What `use` would say, without touching anything. */
+  can(part: Part): Done {
+    const copy = Object.assign(
+      Object.create(Bike.prototype) as Bike,
+      this,
+    ) as Bike;
+    return part === 'gear' ? copy.gear() : copy.use(part);
+  }
+
   /** Touches a part. Kicking is kick(), the gear is gear(). */
   use(part: Part): Done {
-    if (this.running && part !== 'lid' && part !== 'throttle')
-      return no('Not while the engine runs. K stops it.');
+    if (
+      this.running &&
+      part !== 'lid' &&
+      part !== 'throttle' &&
+      part !== 'horn'
+    )
+      return no('Fingers off while it runs! Kick it once more to stop it.');
     switch (part) {
       case 'key':
         this.key = !this.key;
@@ -297,20 +359,40 @@ export class Bike {
             ? 'You hold the throttle wide open: more air.'
             : 'You let the throttle go.',
         );
+      case 'horn':
+        if (this.honks) {
+          this.honks = false;
+          return yes('Silence. Beautiful silence.');
+        }
+        this.pressed += 1;
+        // The first time it always sticks, later now and then.
+        this.honks = this.pressed % 3 === 1;
+        return yes(this.honks ? 'It is stuck! Hit it again!' : 'Peep.');
+      case 'screw':
+        this.oiled += 1;
+        return yes(
+          'Pffft! Old oil, right in your face. Better leave that one.',
+        );
       default:
         return no('');
     }
   }
 
+  /** Get on and go; `rolls` when it really goes. */
   gear(): Done {
-    if (!this.running) return no('First the engine has to run.');
+    if (!this.running && this.wants) {
+      if (!this.lidOn)
+        return no('Shut the tank first, or you smell for a week.');
+      this.rolls = true;
+      return yes('You sit, your friend pushes.');
+    }
+    if (!this.running)
+      return no('First the engine has to give a sign of life.');
     if (!this.chainOn)
-      return no(
-        'It roars, something rattles, and the back wheel stands still.',
-      );
-    if (!this.lidOn) return no('Shut the tank first, or your friend smells.');
+      return no('It roars, something rattles, and nobody goes anywhere.');
+    if (!this.lidOn) return no('Shut the tank first, or you smell for a week.');
     this.rolls = true;
-    return yes('The back wheel turns. It goes!');
+    return yes('It pulls! It goes!');
   }
 
   /** The next sensible step, as a friend would say it. */
@@ -325,9 +407,13 @@ export class Bike {
             )
           : h('chain', 'Look at the chain.');
       return this.lidOn
-        ? h('gear', 'It runs! Try first gear.')
+        ? h('gear', 'It runs! Get on!')
         : h('lid', 'Shut the tank before you go.');
     }
+    if (this.wants)
+      return this.lidOn
+        ? h('gear', 'It only needs a push. Sit down, I push!')
+        : h('lid', 'Shut the tank before we go.');
     if (!this.key) return h('key', 'Are you sure the key is on?');
     if (!this.chainOn) return h('chain', 'What is that hanging down there?');
     if (this.tank <= 0) {
@@ -358,11 +444,33 @@ export class Bike {
         : h('filter', 'Knock the dust out of it.');
     return h('kick', 'Everything looks right. Kick it!');
   }
+
+  /** What gives itself away now, in words of somebody who never saw an engine. */
+  tell(): { part: Part; text: string } | undefined {
+    const [f] = this.faults;
+    return f && { part: TELLS[f][0], text: TELLS[f][1] };
+  }
 }
+
+const TELLS: Record<Fault, readonly [Part, string]> = {
+  key: [
+    'key',
+    'Look at the dial: every bike has a green lamp. This one is dark.',
+  ],
+  tap: ['tap', 'Petrol should run down that clear pipe. It is empty. Why?'],
+  empty: ['lid', 'Tok, tok. The tank sounds like a drum.'],
+  cap: ['cap', 'Tick … tick … A blue spark jumps where it should not.'],
+  soot: ['cap', 'Bang and black smoke: the fire in there burns badly.'],
+  flooded: ['cap', 'Drip … drip … It reeks of petrol down there.'],
+  filter: ['panel', 'It wheezes like an old man. Where does it breathe?'],
+  chain: ['chain', 'Something rattles and hangs down there.'],
+};
 
 export interface Job {
   faults: readonly Fault[];
   friend: string;
+  /** The same story, told by a woman to a woman. */
+  her: string;
   shirt: string;
   paint: number;
   /** What the friend says at first. */
@@ -373,23 +481,38 @@ export interface Job {
   answer: string;
   /** Touches (kicks included) somebody who knows needs. */
   par: number;
+  /** Coughs before it needs a push; 0: the kick is enough. */
+  cold: number;
 }
 const job = (
   faults: readonly Fault[],
   par: number,
-  friend: string,
+  cold: number,
+  [friend, her]: readonly [string, string],
   shirt: string,
   paint: number,
   story: string,
   thanks: string,
   answer: string,
-): Job => ({ faults, friend, shirt, paint, story, thanks, answer, par });
+): Job => ({
+  faults,
+  friend,
+  her,
+  shirt,
+  paint,
+  story,
+  thanks,
+  answer,
+  par,
+  cold,
+});
 
 export const JOBS: readonly Job[] = [
   job(
     ['tap'],
-    3,
-    'Bilal',
+    5,
+    2,
+    ['Bilal', 'Ayesha'],
     '#3c6e8f',
     0x1f4a86,
     'Yaar, I filled it up last night! It ran for two seconds, now nothing.',
@@ -399,7 +522,8 @@ export const JOBS: readonly Job[] = [
   job(
     ['cap'],
     3,
-    'Saad',
+    0,
+    ['Saad', 'Hira'],
     '#8c3b35',
     0x8f1d1f,
     'I washed it this morning. So clean! And so dead.',
@@ -408,8 +532,9 @@ export const JOBS: readonly Job[] = [
   ),
   job(
     ['soot'],
-    7,
-    'Umair',
+    9,
+    2,
+    ['Umair', 'Sana'],
     '#4d7a4a',
     0x16181c,
     'Every day a bit weaker. Today it only spits at me.',
@@ -418,8 +543,9 @@ export const JOBS: readonly Job[] = [
   ),
   job(
     ['flooded'],
-    9,
-    'Daniyal',
+    10,
+    2,
+    ['Daniyal', 'Maham'],
     '#6b4a86',
     0x9c1a1c,
     'I kicked it forty times! Forty! My leg is finished.',
@@ -429,7 +555,8 @@ export const JOBS: readonly Job[] = [
   job(
     ['filter'],
     5,
-    'Haris',
+    0,
+    ['Haris', 'Zara'],
     '#b5823a',
     0x2f5e3a,
     'The new road at home is only dust. It coughs like my grandfather.',
@@ -439,7 +566,8 @@ export const JOBS: readonly Job[] = [
   job(
     ['chain'],
     5,
-    'Faizan',
+    0,
+    ['Faizan', 'Iqra'],
     '#37454f',
     0x5a5e63,
     'It starts, believe me! It just does not go anywhere.',
@@ -448,8 +576,9 @@ export const JOBS: readonly Job[] = [
   ),
   job(
     ['empty', 'soot'],
-    10,
-    'Zain',
+    12,
+    2,
+    ['Zain', 'Fatima'],
     '#2d5d62',
     0xb8832a,
     'My little brother had it for one evening. ONE evening.',
@@ -486,7 +615,9 @@ export function mystery(random: () => number): Job {
   return {
     ...who,
     faults,
-    par: faults.length * 5 + 3,
+    par: faults.length * 5 + 5,
+    // A bike whose chain is off shows that it runs.
+    cold: faults.includes('chain') || random() < 0.4 ? 0 : 2,
     story: pick([
       'I touched nothing. It just stopped.',
       'It ran yesterday. I think. Maybe the day before.',
