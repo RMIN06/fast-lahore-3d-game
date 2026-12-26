@@ -108,7 +108,8 @@ export const TORCH_GLSL = /* glsl */ `
       vec3 torchL = toTorch * inversesqrt(torchD2 + 1e-4);
       float torchAim = dot(-torchL, uTorchDir.xyz);
       // A bright middle, a softer ring and a little spill, as from a phone.
-      float torchCone = smoothstep(uTorchDir.w, uTorchDir.w + 0.09, torchAim) * 0.75 + smoothstep(0.955, 0.992, torchAim) * 0.6 + smoothstep(0.2, 0.9, torchAim) * 0.05;
+      // A beam with an edge above 0.915 is a stage light: no spill at all.
+      float torchCone = smoothstep(uTorchDir.w, uTorchDir.w + 0.09, torchAim) * 0.75 + smoothstep(0.955, 0.992, torchAim) * 0.6 + smoothstep(0.2, 0.9, torchAim) * 0.05 * step(uTorchDir.w, 0.915);
       vec3 torchLight = vec3(0.92, 0.97, 1.0) * uTorch.w * torchCone * max(dot(lampN, torchL) * 0.9 + 0.1, 0.0) / (1.0 + torchD2 * 0.028);
 `;
 
