@@ -685,3 +685,9 @@
 - **Sun on the blue tiles** may shine but never turns them white.
 - **Room windows of F Block** stand 18 cm deep instead of 34: their black frames came through the glass outside.
 - **Blocks A to E** keep their shape: piers, bands, windows and portals were compared with the photos and fit.
+
+## Multiplayer on the version of 26 December — 2026-12-26
+
+- **Team sports with friends keep the match code they were tested with** (`src/multiplayer/match/`: cricket, futsal, basketball, badminton, table tennis), on the common parts in `src/minigames/sports/`. The rebuilt matches of `src/minigames/` are for one player so far; their 1v1, referee, replay and commentary do not come to friends yet. This replaces "the mini-games are not copied" for these five; all other games are still the sessions of `src/minigames/`.
+- **Voice:** pieces of sound are laid one behind the other and never on top of each other. A late line makes the wait longer (0.18 to 0.6 s) and only silence is left out to catch up. Measured online with two windows on one laptop and 25 s of speech: before, 738 of 1,223 pieces lay on others; afterwards none, with two short holes and 0.33 s of wait.
+- **Friends begin at the same moment**, so they see no start card. The aim and the keys stand on the card of the offer and on a card in the first 14 seconds.

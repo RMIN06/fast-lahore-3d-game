@@ -11,18 +11,19 @@ A room for 5 or 8 friends on the same campus, by code or invite link. One of the
 
 ## How it is built
 
-| Part | Where |
-|---|---|
-| Messages, limits, phrases | `protocol.ts` |
-| Types between the parts | `contract.ts` |
-| Rules of a room, teams, limits | `server/room.ts`, `server/teams.ts`, `server/hub.ts` (plain TypeScript with tests) |
-| Cloudflare around it | `server/worker.ts`, `server/wrangler.jsonc` |
-| Connection, coming back, smooth movement | `net/`, `store.ts` |
-| Bodies, names, seats, clock | `scene/`, `MultiplayerScene.tsx` |
-| Panel, phrases, cards | `ui/`, `MultiplayerHud.tsx` |
-| Voice | `voice/` |
-| Shared games | `games/` |
-| The door, the only part in the first download | `open.ts` |
+| Part                                          | Where                                                                              |
+| --------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Messages, limits, phrases                     | `protocol.ts`                                                                      |
+| Types between the parts                       | `contract.ts`                                                                      |
+| Rules of a room, teams, limits                | `server/room.ts`, `server/teams.ts`, `server/hub.ts` (plain TypeScript with tests) |
+| Cloudflare around it                          | `server/worker.ts`, `server/wrangler.jsonc`                                        |
+| Connection, coming back, smooth movement      | `net/`, `store.ts`                                                                 |
+| Bodies, names, seats, clock                   | `scene/`, `MultiplayerScene.tsx`                                                   |
+| Panel, phrases, cards                         | `ui/`, `MultiplayerHud.tsx`                                                        |
+| Voice                                         | `voice/`                                                                           |
+| Matches of the five team sports               | `match/`                                                                           |
+| Shared games                                  | `games/`                                                                           |
+| The door, the only part in the first download | `open.ts`                                                                          |
 
 - **Clock:** in a room everybody has real Lahore time. The own clock comes back on leaving.
 - **Crowd:** every computer moves its own students, so they differ from friend to friend. Friends walk through each other.
