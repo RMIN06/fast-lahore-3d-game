@@ -47,6 +47,8 @@ export interface MotionInput {
   table?: number | undefined;
   /** Height of the seat above the feet (m), for people who sit; once told it is remembered. */
   seat?: number | undefined;
+  /** Jumps up from the chair, chest upright, without the slow deep bow over the knees. */
+  lively?: boolean;
 }
 
 const FADE: Partial<Record<Clip['name'], number>> = {
@@ -70,6 +72,8 @@ const PRAYER_JUMP = 1.5;
 const ACT_AGAIN = 0.25;
 /** Nobody drops what they do faster than this, also at the first step (s). */
 const FADE_ACT = 0.3;
+/** From the chair to the feet for somebody who jumps up (s). */
+const FADE_UP = 0.62;
 /** Clips in which the feet are not planted side by side: the style leaves them alone. */
 const FREE_FEET: ReadonlySet<Clip['name']> = new Set([
   'SitIdle',
@@ -334,7 +338,12 @@ export class PersonMotion {
       default:
     }
     if (seated) {
-      this.play('StandUp');
+      if (input.lively) {
+        if (!this.perform(input, 'stand'))
+          this.play(IDLES[this.idle]!, false, this.seed * 7);
+        const up = this.layers[this.count - 1]!;
+        up.fade = Math.max(up.fade, FADE_UP);
+      } else this.play('StandUp');
       return;
     }
     if (name === 'JumpAir' && this.air > 0.25) {
