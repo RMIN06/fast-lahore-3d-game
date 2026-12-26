@@ -5,6 +5,7 @@ import type { Rapier, World } from '../../systems/physics';
 import { Commentary, goalSlot, LINES } from './commentary';
 import type { Slot } from './commentary';
 import type { FutsalEvent, Who } from './events';
+import sheet from '../../world/commentary-sheet.json';
 import { openMatch } from './testing';
 
 const quiet = { say: () => undefined, hush: () => undefined };
@@ -79,6 +80,32 @@ test('both languages have the same slots, and every line says how it is spoken',
     }
   }
   expect(slotOf.size).toBe(all);
+});
+
+test('every recording belongs to a line, and no line is without one', () => {
+  type Sheet = { file: string; cues: Record<string, [number, number, number]> };
+  const packs = Object.entries(
+    sheet as unknown as Record<string, Sheet>,
+  ).filter(([id]) => id.startsWith('futsal-'));
+  expect(packs.length).toBeGreaterThan(1);
+  for (const [id, { file, cues }] of packs) {
+    expect(file).toBe(`audio/commentary-${id}.bin`);
+    const lines = LINES[id.endsWith('-en') ? 'en' : 'ur'];
+    const names = Object.entries(lines).flatMap(([slot, texts]) =>
+      texts.map((_, i) => `${slot}-${i}`),
+    );
+    expect(Object.keys(cues).sort(), id).toEqual(names.sort());
+    const data = readFileSync(`public/${file}`);
+    let at = 0;
+    for (const [name, [from, bytes, seconds]] of Object.entries(cues)) {
+      expect(from, `${id} ${name}`).toBe(at);
+      expect(data.toString('latin1', from, from + 4)).toBe('OggS');
+      expect(seconds, `${id} ${name}`).toBeGreaterThan(0.3);
+      expect(seconds, `${id} ${name}`).toBeLessThan(12);
+      at += bytes;
+    }
+    expect(at, id).toBe(data.length);
+  }
 });
 
 test('every goal has its own words', () => {

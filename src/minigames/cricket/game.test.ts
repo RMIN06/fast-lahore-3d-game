@@ -138,6 +138,7 @@ describe('a cricket match from the first question to the last ball', () => {
       'overs',
       'goal',
       'voice',
+      'style',
     ]);
     ['level:0', 'overs:0', 'goal:3'].forEach((choice) => game.act(choice));
     expect(game.hud().setup?.rows[2]!.options[3]).toBe('24');
@@ -157,6 +158,7 @@ describe('a cricket match from the first question to the last ball', () => {
       'Resume',
       'Restart',
       expect.stringMatching(/^Commentary: /),
+      expect.stringMatching(/^Voices: /),
       'Leave match',
     ]);
     go(2);
@@ -171,7 +173,7 @@ describe('a cricket match from the first question to the last ball', () => {
     expect(game.match).not.toBe(old);
     expect(target(game.match!)).toBe(24);
     game.escape();
-    go(0.4, (r) => r.once('leave', 1, () => r.press(r.now + 0.1, 'Digit4')));
+    go(0.4, (r) => r.once('leave', 1, () => r.press(r.now + 0.1, 'Digit5')));
     expect(game.quit).toBe(true);
     game.dispose();
   });

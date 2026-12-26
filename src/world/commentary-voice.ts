@@ -28,9 +28,11 @@ export const stylesOf = (sport: Sport): Style[] =>
     (['en', 'ur'] as const).every((t) => SHEETS[`${sport}-${s}-${t}`]),
   );
 
+/** What has arrived stays for this visit: penalties after a draw begin with a voice. */
+const files = new Map<string, ArrayBuffer>();
+const asked = new Set<string>();
+
 export class CommentaryVoice {
-  private readonly files = new Map<string, ArrayBuffer>();
-  private readonly asked = new Set<string>();
   private playing: { source: AudioBufferSourceNode; gain: GainNode }[] = [];
   /** Counts up when all are silenced: what is still being unpacked is dropped. */
   private round = 0;
@@ -48,19 +50,21 @@ export class CommentaryVoice {
     const { ctx } = audioEngine;
     const id = this.id(tongue);
     const from = SHEETS[id];
-    if (!ctx || !from || this.asked.has(id)) return;
-    this.asked.add(id);
+    if (!ctx || !from || asked.has(id)) return;
+    asked.add(id);
     try {
-      this.files.set(id, await loadFile(from.file));
+      files.set(id, await loadFile(from.file));
     } catch (error) {
-      this.asked.delete(id);
+      asked.delete(id);
       console.warn('No commentary voice:', error);
     }
   }
 
   say(tongue: Tongue, ids: readonly string[]): number | undefined {
     const { ctx } = audioEngine;
-    const file = this.files.get(this.id(tongue));
+    const file = files.get(this.id(tongue));
+    // It did not arrive: asked for again, this line has only its words.
+    if (!file) void this.load(tongue);
     const cues = SHEETS[this.id(tongue)]?.cues;
     const port = audioEngine.port('effects', false);
     if (!ctx || !file || !cues || !port || !audioEngine.running)
@@ -105,7 +109,7 @@ export class CommentaryVoice {
 
   length(tongue: Tongue, id: string): number | undefined {
     const from = this.id(tongue);
-    return this.files.has(from) ? SHEETS[from]?.cues[id]?.[2] : undefined;
+    return files.has(from) ? SHEETS[from]?.cues[id]?.[2] : undefined;
   }
 
   hush() {

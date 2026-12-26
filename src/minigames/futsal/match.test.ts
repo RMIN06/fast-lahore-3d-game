@@ -525,6 +525,8 @@ describe('you play', () => {
       'time',
       'level',
       'voice',
+      // Funky or Standard: both are recorded.
+      'style',
     ]);
     g.act('players:1');
     g.act('time:2');
