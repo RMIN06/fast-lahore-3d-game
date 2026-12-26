@@ -64,8 +64,8 @@ export const SEATED: Stance = {
 type Row = [number, number, number, number];
 /** How a pen is held for writing on a table; `dir` has length 1. */
 export const GRIP = {
-  dir: [0, -0.5, -0.7, -0.51],
-  face: [0, -0.7, 0.1, 0.6],
+  dir: [0, -0.67, -0.57, -0.47],
+  face: [0, 0.5, -0.85, 0.15],
   /** From the fingers to the tip (m). */
   tip: 0.095,
 };

@@ -120,7 +120,7 @@ export class Judges {
     const looks = [
       ['#4a3f63', 'student_f3', WRITES],
       ['#e6e3da', 'teacher', STROLL],
-      ['#1f7a6c', 'student_f1', CARRIES],
+      ['#1f7a6c', 'student_f4', CARRIES],
     ] as const;
     data.people.judges.forEach((p, i) => {
       const [shirt, person, stance] = looks[i]!;
@@ -174,7 +174,7 @@ export class Judges {
       this.glasses,
       'head',
       undefined,
-      new Vector3(0, 0.075, -0.105),
+      new Vector3(0, 0.125, -0.085),
     );
 
     const red = kit.paint('#8a2f45', 0.5);

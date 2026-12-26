@@ -590,7 +590,8 @@ export class RushScene implements Scene {
       if (r.speed > 0 && r.s > this.door.s - 5.5) {
         // In through the door before you.
         r.want = 0;
-        if (r.s > this.door.s + 0.8) {
+        v *= 1.5;
+        if (r.s > this.door.s + 0.8 || (this.ends >= 0 && !this.late)) {
           r.who.root.visible = r.bag.visible = false;
           continue;
         }
@@ -1138,7 +1139,7 @@ export class RushScene implements Scene {
       const up =
         smooth((this.at - 1.1) / 0.5) * (1 - smooth((this.at - 4.8) / 1.8));
       // To the free side of the way; both on the ground stay in the picture.
-      const o = this.lane(this.s - 1.5, this.off > 0 ? -1.25 : 1.25);
+      const o = this.lane(this.s - 1.5, this.off > 0 ? -1.7 : 1.7);
       eye.set(p.x - p.tz * o, y + 1.78, p.z + p.tx * o);
       this.clear();
       track.at(on.s, p);

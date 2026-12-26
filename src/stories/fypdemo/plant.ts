@@ -375,7 +375,7 @@ export class PlantMachine extends Machine {
     }
     if (now(t, dt, 6.3)) for (const j of stage.judges) j.play(DUCK);
     if (now(t, dt, 7.4)) {
-      // Face to face with Sir Kitna: his glasses are hers now.
+      // Face to face with Sir Kitna: the second pair, up in his hair, is hers now.
       slowMotion(0.45, 1);
       this.took = true;
       this.glasses.visible = true;

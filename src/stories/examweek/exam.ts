@@ -673,7 +673,7 @@ export class ExamScene implements Scene {
     this.stage.attention.set(0, 1.5, 1);
     this.teacher.stay(
       clamp(this.seat.x - 0.75, -3, 3),
-      this.seat.z - 0.95,
+      this.seat.z - 1.25,
       this.seat.x,
       this.seat.z,
     );
@@ -886,9 +886,9 @@ export class ExamScene implements Scene {
       if (this.part === 'write') fov = 36;
       set.roll = sink * 1.2 * Math.sin(this.time * 1.3);
     } else if (this.part === 'down') {
-      eye.set(0, 1.23, 0);
-      look.set(-0.45, 1.02, -1.6);
-      fov = 54;
+      eye.set(0.1, 1.2, 0.05);
+      look.set(-0.35, 1.2, -1.6);
+      fov = 60;
     } else if (this.part === 'mark') {
       // The mark is written at the top: keep it below the lines of the HUD.
       eye.set(SHEET.x, 1.27 - 0.012 * this.t, SHEET.z + 0.05);

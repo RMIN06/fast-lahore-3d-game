@@ -157,7 +157,7 @@ export class ProjectDemo implements Session {
         EASY,
         {
           person: (
-            ['student_f4', 'student_m1', 'student_m4', 'student_f2'] as const
+            ['student_f1', 'student_m1', 'student_m4', 'student_f2'] as const
           )[i]!,
         },
       );
@@ -276,7 +276,7 @@ export class ProjectDemo implements Session {
     who.look.copy(b);
   }
   private placeYou() {
-    const p = this.root.localToWorld(this.tmp.set(this.bodyX, -SUNK, 0.6));
+    const p = this.root.localToWorld(this.tmp.set(this.bodyX, -SUNK, 0.68));
     // `place` stops every motion: the working hands come after it.
     const { motion } = this.you;
     this.you.place(p.x, p.y, p.z, this.root.rotation.y);
@@ -596,7 +596,7 @@ export class ProjectDemo implements Session {
     this.bodyX += (x - this.bodyX) * Math.min(1, dt * 7);
     this.reach(this.hand, want.x, want.y + 0.02, want.z + 0.05, dt, 22);
     this.reach(this.left, this.bodyX - 0.3, 0.04, 0.3, dt, 9);
-    const b = this.root.localToWorld(this.tmp.set(this.bodyX, -SUNK, 0.6));
+    const b = this.root.localToWorld(this.tmp.set(this.bodyX, -SUNK, 0.68));
     this.you.follow(dt, b.x, b.z);
     headless(this.you);
     if (p?.tape) {
@@ -619,9 +619,9 @@ export class ProjectDemo implements Session {
     // The picture leans in to what the hand does; the hall stays in sight.
     const close = p ? (p.home || p.ends ? 0.16 : 0.3) : 0;
     this.zoom += (close - this.zoom) * Math.min(1, dt * 5);
-    this.eye.set(this.bodyX * 0.4, 0.9, 0.78).lerp(this.focus, this.zoom);
+    this.eye.set(this.bodyX * 0.4, 0.9, 0.74).lerp(this.focus, this.zoom);
     this.look
-      .set(this.bodyX * 0.5, 0.3, -0.35)
+      .set(this.bodyX * 0.5, 0.22, -0.35)
       .lerp(this.focus, this.zoom * 1.5);
     // The judges are at a neighbour's table: a look over the shoulder.
     if (p) this.glance = 0;
