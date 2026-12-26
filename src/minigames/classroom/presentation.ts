@@ -242,7 +242,7 @@ export class Presentation implements Session {
       stage.own(new CylinderGeometry(0.009, 0.011, 0.075, 8)),
       stage.own(new MeshStandardMaterial({ color: '#fbfaf5', roughness: 0.9 })),
     );
-    const paper = new Mesh(stage.own(crumple(5, 0.055)), paperMaterial(stage));
+    const paper = new Mesh(stage.own(crumple(5, 0.07)), paperMaterial(stage));
     paper.castShadow = piece.castShadow = true;
     this.chalk = this.thing(piece);
     this.ball = this.thing(paper);
@@ -748,7 +748,6 @@ export class Presentation implements Session {
         m.up = true;
         stage.play(m, 'crowd.applaud', 60, wait);
       }
-      this.you.play(THANKS);
     }
     if (this.at(4.4, 4))
       stage.talk.say(teacher.who.name, 'Shabash! That was a talk.', 'top');
@@ -776,7 +775,9 @@ export class Presentation implements Session {
       this.hear('chalk-throw', thrower.x, thrower.z);
     if (this.at(THROWN, 3)) {
       ball.from.set(thrower.x + 0.2, 1.45, thrower.z - 0.3);
-      ball.to.set(eye.x, STANDING - 0.03, eye.z + 0.2);
+      // Right between the eyes, wherever fear has pushed the lens.
+      const { forward } = stretch(clamp(this.lens, 0, 1.15));
+      ball.to.set(eye.x, STANDING - 0.03, eye.z + 0.24 + forward);
       ball.time = FLIGHT;
       ball.high = 0.75;
       ball.k = 0;
@@ -969,6 +970,20 @@ export class Presentation implements Session {
         p = phase === 'question' ? -0.09 : -0.03;
         fov = 34 + 16 * sway;
       } else if (phase === 'front' && this.t < 1.4) quick = 2.6;
+      else if (phase === 'flop') {
+        // Who was that? Then down to what lies there, and up to thirty faces.
+        const t = this.t - THROWN;
+        if (t > -0.5 && t < FLIGHT) {
+          a = this.angle(this.thrower.x, this.thrower.z);
+          p = -0.06;
+          fov = Math.min(fov, 60);
+        } else if (t > FLIGHT + 0.3 && t < FLIGHT + 1.7) {
+          a = 0;
+          p = -0.8;
+          fov = 52;
+          quick = 5;
+        }
+      }
       if (cut) {
         this.yaw = Math.PI + a;
         this.pitch = p;

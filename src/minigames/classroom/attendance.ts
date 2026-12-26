@@ -635,6 +635,7 @@ export class AttendanceRush implements Session {
     }
     this.stun = Math.max(0, this.stun - dt / 0.75);
     this.steer(dt);
+    this.squeeze(dt);
     if (ctx.input.consume('tackle') && excuse(roll)) {
       const line = EXCUSES[Math.floor(ctx.random() * EXCUSES.length)]!;
       this.talk.say(
@@ -698,6 +699,33 @@ export class AttendanceRush implements Session {
     player.setYaw(yaw + by);
     this.yawSeen = player.yaw();
   }
+
+  /**
+   * A bench or a bin on the way holds the walking player, and the map does not
+   * know it: after a moment one squeezes past, along the way.
+   */
+  private squeeze(dt: number) {
+    const { feet, was, spot } = this;
+    const { forward } = this.ctx.input.axes();
+    const moved = Math.hypot(feet.x - was.x, feet.z - was.z);
+    const slow = forward > 0 && moved < 0.7 * dt && this.stun < 0.5;
+    this.jam = slow ? this.jam + dt : Math.max(0, this.jam - dt * 3);
+    if (this.jam < 0.3) return;
+    const first = this.path[0]!;
+    const gone = Math.hypot(feet.x - first[0], feet.z - first[2]);
+    if (!along(this.path, gone + 0.8, spot)) return;
+    const dx = spot.x - feet.x,
+      dz = spot.z - feet.z,
+      d = Math.hypot(dx, dz);
+    const yaw = this.ctx.player.yaw();
+    // Only for those who want to go there, not for a nose at a wall.
+    if (d < 0.05 || -dx * Math.sin(yaw) - dz * Math.cos(yaw) < d * 0.25) return;
+    this.jams += dt;
+    this.glide(dt, (dx / d) * 2.4, (dz / d) * 2.4);
+  }
+  private jam = 0;
+  /** Seconds spent squeezing (looked at in tests). */
+  jams = 0;
 
   /** The farthest point of the way that one can run to in a straight line. */
   private lookOut() {
@@ -1388,6 +1416,28 @@ export class AttendanceRush implements Session {
     }
   }
 
+  /** Over the right shoulder, as far as the wall there allows (m). */
+  private laneAt(yaw: number, dt: number) {
+    const { ctx, feet } = this;
+    let lane = 0.34;
+    if ((ctx.R as unknown) && (ctx.world as unknown))
+      lane =
+        cameraArmLength(
+          ctx.R,
+          ctx.world,
+          [feet.x, feet.y + 1.3, feet.z],
+          [Math.cos(yaw), 0, -Math.sin(yaw)],
+          lane + 0.2,
+          ctx.player.collider,
+        ) - 0.2;
+    lane = clamp(lane, 0, 0.34);
+    // Away from a wall at once, back slowly.
+    this.lane =
+      lane < this.lane ? lane : this.lane + (lane - this.lane) * ease(4, dt);
+    return this.lane;
+  }
+  private lane = 0.34;
+
   private camera(dt: number) {
     const { feet, phase, aim, you } = this;
     const view = this.ctx.player.yaw();
@@ -1401,8 +1451,8 @@ export class AttendanceRush implements Session {
         const slip = phase === 'slip' ? 1 : 0;
         const { steps } = you;
         const beat = Math.sin(steps.phase * Math.PI * 4);
-        const lane = 0.34;
         const yaw = slip ? Math.atan2(-this.way.x, -this.way.z) : view;
+        const lane = this.laneAt(yaw, dt);
         aim.set(
           feet.x + Math.cos(yaw) * lane,
           you.at.y + 1.32 - 0.14 * fast - 0.3 * slip + beat * 0.022 * fast,

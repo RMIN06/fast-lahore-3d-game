@@ -82,6 +82,8 @@ interface Skill {
   balance: boolean;
   /** Slides through the door. */
   slides: boolean;
+  /** Benches on the way that the walking map does not know. */
+  benches?: boolean;
 }
 /** Holds W and Shift and nothing else: the view turns with the arrows. */
 function run(start: Vec3, seed: number, skill: Skill) {
@@ -98,6 +100,16 @@ function run(start: Vec3, seed: number, skill: Skill) {
     input.down(code);
     input.up(code);
   };
+  const benches = skill.benches
+    ? [16, 30, 45].map((d) => pointAlong(game.course.path, d).at)
+    : [];
+  /** The walking player stops at a bench; who is in it may leave it. */
+  const barred = (to: readonly number[]) =>
+    benches.some((b) => {
+      const now = Math.hypot(feet[0] - b[0], feet[2] - b[2]),
+        then = Math.hypot(to[0]! - b[0], to[2]! - b[2]);
+      return Math.abs(b[1] - feet[1]) < 1 && then < 0.5 && then < now;
+    });
   const crowds = game.course.marks.filter((m) => m.kind === 'crowd');
   const met = new Set<unknown>();
   let hold = 0,
@@ -146,7 +158,7 @@ function run(start: Vec3, seed: number, skill: Skill) {
         throw new Error(
           `stuck at ${feet.map((n) => n.toFixed(1))} to ${game.room.id} way ${JSON.stringify(game.path.slice(0, 4))} yaw ${yaw.toFixed(2)} start ${start.map((n) => n.toFixed(1))}`,
         );
-      if (to) feet = to;
+      if (to && !barred(to)) feet = to;
     }
     game.update(DT);
   }
@@ -222,6 +234,18 @@ describe('on the real campus', () => {
     console.log('clumsy', clumsy.sort((a, b) => a - b).join(' '));
     expect(seen).toContain('fall');
     expect(seen).toContain('push');
+  }, 120_000);
+
+  test('a bench that the map does not know holds nobody for long', () => {
+    for (const [i, from] of starts.slice(0, 8).entries()) {
+      const r = run(from, i + 80, {
+        careful: true,
+        balance: true,
+        slides: true,
+        benches: true,
+      });
+      expect(`${r.room} ${r.present}`).toBe(`${r.room} 1`);
+    }
   }, 120_000);
 
   test('no way is longer than the register allows', () => {
