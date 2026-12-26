@@ -4,13 +4,16 @@ import type {
   BufferGeometry,
   Material,
   PerspectiveCamera,
+  Scene,
   Texture,
 } from 'three';
+import { askShaders, shadersReady } from '../../realism/prepare';
 import { useAppStore } from '../../state/app-store';
 import { npcCurtain } from '../../state/npc-store';
 import { useTaskStore } from '../../state/task-store';
 import { playSound } from '../../systems/audio-events';
 import type { SoundId } from '../../systems/audio-events';
+import { presetOf } from '../../systems/presets';
 import { DEFAULT_AVATAR } from '../../systems/save';
 import type { PersonId } from '../../realism/people';
 import { Talk } from '../../minigames/classroom/hud';
@@ -85,6 +88,39 @@ export class FilmSet {
     const page = globalThis.document?.documentElement;
     page?.classList.add('playing-class', 'playing-story');
     this.onEnd(() => page?.classList.remove('playing-class', 'playing-story'));
+  }
+
+  /** Its shaders are not built yet: nothing of it is seen. */
+  cold = false;
+  /**
+   * Has the driver build the shaders of all that stands here in the background.
+   * Built when it is first seen, they stop the picture for seconds, and the
+   * button of the start card with it.
+   */
+  async warm() {
+    const gl = this.ctx.renderer;
+    if (!gl || !this.drawn) return;
+    let top: Object3D = this.ctx.scene;
+    while (top.parent) top = top.parent;
+    this.cold = true;
+    this.group.visible = false;
+    this.onEnd(() => (this.cold = false));
+    try {
+      // The bodies come from a file of their own.
+      for (let i = 0; i < 100 && this.cold; i += 1) {
+        if (this.people.every((p) => p.here)) break;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      if (!this.cold) return;
+      const { post } = presetOf(useAppStore.getState().settings);
+      await askShaders(gl, top as Scene, this.camera, this.group, post);
+      await shadersReady(gl);
+    } catch {
+      // Then each is built when it is first seen.
+    } finally {
+      this.cold = false;
+      this.group.visible = true;
+    }
   }
 
   /** Runs once at the end, the last one first. */

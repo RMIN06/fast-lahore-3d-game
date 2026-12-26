@@ -938,7 +938,8 @@ export class Presentation implements Session {
     ) {
       // From behind and above: the speaker, and a class on its feet.
       this.head(true);
-      const t = phase === 'end' ? 5 + this.t * 0.2 : this.t - 5.2;
+      // It comes to rest: whoever leaves the card open stays inside the room.
+      const t = phase === 'end' ? Math.min(8, 5 + this.t * 0.2) : this.t - 5.2;
       const side = Math.sign(eye.x) || 1;
       stage.film(
         dt,
