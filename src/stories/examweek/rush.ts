@@ -49,6 +49,8 @@ import type { Place } from './track';
 const RUN = 6.3;
 /** Metres before a set piece where it starts. */
 const CROWD = 11;
+/** The camera follows so far behind you. */
+const BEHIND = 2.75;
 /** You stop so far before the two who fall. */
 const STAND = 2.9;
 /** The two who fall need a longer way to be seen: metres before, seconds until. */
@@ -1326,14 +1328,17 @@ export class RushScene implements Scene {
       fov = 62;
       rate = 6;
     } else {
-      track.at(this.s - 2.75, p);
-      const o = this.lane(this.s - 2.75, this.off * 0.75);
-      eye.set(
-        p.x - p.tz * o,
-        Math.max(p.y, y - 1.1) + 1.92 + bob,
-        p.z + p.tx * o,
-      );
+      // Behind you on the way itself; round a corner so near that one sees you.
+      let back = BEHIND;
+      for (; back > 1; back -= 0.35) {
+        this.follow(back, y + bob);
+        if (this.arm() > 0.98) break;
+      }
+      this.back +=
+        (back - this.back) * Math.min(1, dt * (back < this.back ? 14 : 2.5));
+      this.follow(this.back, y + bob);
       this.clear();
+      rate = lerp(16, 7, smooth((this.back - 1.4) / (BEHIND - 1.4)));
       track.at(this.s + 3.6, p);
       aim.set(
         p.x - p.tz * this.off * 0.6,
@@ -1357,26 +1362,35 @@ export class RushScene implements Scene {
     set.bring(here.x, here.y + 0.02, here.z);
     this.kitLook(pace);
   }
+  private back = BEHIND;
+  private follow(back: number, y: number) {
+    const { p, eye } = this;
+    this.track.at(this.s - back, p);
+    // In a door the camera goes through the middle.
+    const room = smooth((this.wide(this.s - back) - 1.2) / 1.6);
+    const o = this.lane(this.s - back, this.off * 0.75 * room);
+    eye.set(p.x - p.tz * o, Math.max(p.y, y - 1.1) + 1.92, p.z + p.tx * o);
+  }
   /** No wall between the camera and the runner. */
   private clear() {
     const { eye, you } = this;
+    const k = this.arm();
+    if (k >= 1) return;
+    this.tmp.set(you.at.x, you.at.y + 1.55, you.at.z);
+    eye.lerpVectors(this.tmp, eye, k);
+  }
+  /** The free share of the line from the runner to the camera, 0..1. */
+  private arm(): number {
+    const { eye, you } = this;
     const { R, world, player } = this.w.set.ctx;
-    if (!walkMap.query) return;
+    if (!walkMap.query) return 1;
     const pivot: Vec3 = [you.at.x, you.at.y + 1.55, you.at.z];
     const dx = eye.x - pivot[0],
       dy = eye.y - pivot[1],
       dz = eye.z - pivot[2];
     const l = Math.hypot(dx, dy, dz) || 1;
     const back: Vec3 = [dx / l, dy / l, dz / l];
-    const arm = Math.max(
-      0.9,
-      cameraArmLength(R, world, pivot, back, l, player.collider),
-    );
-    eye.set(
-      pivot[0] + back[0] * arm,
-      pivot[1] + back[1] * arm,
-      pivot[2] + back[2] * arm,
-    );
+    return cameraArmLength(R, world, pivot, back, l, player.collider) / l;
   }
   private kitLook(pace: number) {
     const hurry = this.left < 8 && this.ends < 0 ? 0.35 : 0;

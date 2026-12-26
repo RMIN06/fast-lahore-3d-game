@@ -79,7 +79,7 @@ export class NightScene implements Scene {
   private readonly tmp = new Vector3();
   private readonly spot = { x: 0, z: 0 };
   /** Where the mouse is on the table (local). */
-  private readonly at = new Vector3(0.1, TABLE + TOP, BOOK_Z);
+  private readonly at = new Vector3(0.1, TABLE + TOP, BOOK_Z + 0.09);
   private down = false;
   private turning = false;
   /** Seconds of the sip, or below 0. */

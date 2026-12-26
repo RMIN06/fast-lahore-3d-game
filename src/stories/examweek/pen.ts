@@ -16,8 +16,6 @@ export const HOLD = {
   /** From the tip of the pen to the wrist: along the forearm, and up. */
   back: 0.142,
   up: 0.05,
-  /** The elbow on the table: the hand points from here to the tip. */
-  elbow: [0.42, 0.02],
   /** Where the end of the pen points to: back along the arm, and up. */
   lean: [0.62, 0.8],
   /** The palm turned down, the wrist bent, the fingers closed. */
@@ -84,12 +82,23 @@ export class PenHands {
     this.curl[2] += (curl - this.curl[2]) * k;
   }
 
+  /** Which way the hand points on the table now: from the palm to the wrist. */
+  private point(dt: number) {
+    const { solver } = this.you;
+    this.you.world(this.tmp.copy(solver.hand(1).at), this.tmp);
+    this.root.worldToLocal(this.tmp);
+    this.you.palm(1, this.lean);
+    this.root.worldToLocal(this.lean);
+    const dx = this.tmp.x - this.lean.x,
+      dz = Math.max(0.02, this.tmp.z - this.lean.z);
+    const l = Math.hypot(dx, dz),
+      k = Math.min(1, dt * 8);
+    this.bx += (dx / l - this.bx) * k;
+    this.bz += (dz / l - this.bz) * k;
+  }
   /** The tip of the pen goes to a place; `rate` per second. */
   write(dt: number, x: number, y: number, z: number, rate: number) {
-    const [ex, ez] = HOLD.elbow as [number, number];
-    const l = Math.hypot(ex - x, ez - z) || 1;
-    this.bx = (ex - x) / l;
-    this.bz = (ez - z) / l;
+    this.point(dt);
     const a = this.bx * HOLD.back,
       b = HOLD.up,
       c = this.bz * HOLD.back;
