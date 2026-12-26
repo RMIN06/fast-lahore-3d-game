@@ -745,8 +745,9 @@ export class LabDebug implements Session {
     const w = this.low;
     const x = seat.x + at.x * (1 - w * 0.4);
     let yaw = (arrow.x - 0.5) * 0.05,
-      pitch = -0.235 - 0.13 * w - (arrow.y - 0.5) * 0.04,
-      fov = 40 + 24 * w;
+      pitch =
+        -0.235 - (phase === 'crash' ? 0.13 : 0.3) * w - (arrow.y - 0.5) * 0.04,
+      fov = 40 + (phase === 'crash' ? 24 : 32) * w;
     if (this.headUp) {
       yaw = view.yaw;
       pitch = -0.16 + view.pitch;
@@ -776,6 +777,7 @@ export class LabDebug implements Session {
           ? 'Choose the new line: 1, 2 or 3'
           : 'Press Run: R';
       case 'type':
+        return `Line ${puzzle.program.line} is written new`;
       case 'run':
         return 'Let us see what it does';
       case 'good':

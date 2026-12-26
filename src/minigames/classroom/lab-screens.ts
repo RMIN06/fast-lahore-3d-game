@@ -110,11 +110,14 @@ export class Editor {
     stage.frame.add(m);
     // The light of the screen on the desk.
     const soft = canvas(64, 64);
-    const fade = soft.createRadialGradient(32, 0, 2, 32, 0, 60);
-    fade.addColorStop(0, '#ffffff');
+    // Half an oval that has faded out before the edges of the plane.
+    soft.setTransform(1, 0, 0, 2, 32, 0);
+    const fade = soft.createRadialGradient(0, 0, 1, 0, 0, 31);
+    fade.addColorStop(0, '#8a8a8a');
+    fade.addColorStop(0.5, '#2c2c2c');
     fade.addColorStop(1, '#000000');
     soft.fillStyle = fade;
-    soft.fillRect(0, 0, 64, 64);
+    soft.fillRect(-32, 0, 64, 32);
     this.glow = stage.own(
       new MeshBasicMaterial({
         map: stage.own(new CanvasTexture(soft.canvas)),

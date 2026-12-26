@@ -21,7 +21,7 @@ import type { ClassStage } from './stage';
 // that rises. Everything is made once; a crash only starts it again.
 
 const SPARKS = 90,
-  PUFFS = 26;
+  PUFFS = 44;
 const G = 9.81;
 
 const hot = new Color('#fff3c4'),
@@ -211,7 +211,7 @@ export class Crash {
       this.wait -= dt;
       const free = this.wait <= 0 && puffs.find((p) => p.t < 0);
       if (free) {
-        this.wait = this.burns > 2.6 ? 0.05 : 0.15 + r() * 0.1;
+        this.wait = this.burns > 2.6 ? 0.035 : 0.08 + r() * 0.05;
         free.x = from.x + (r() - 0.5) * 0.3;
         free.y = from.y + 0.02;
         free.z = from.z + 0.02 + r() * 0.05;
@@ -230,7 +230,7 @@ export class Crash {
         continue;
       }
       // Thin at the start, thin at the end: the size does what alpha cannot.
-      const s = (0.1 + 0.42 * k) * Math.min(1, k * 8, (1 - k) * 3);
+      const s = (0.17 + 0.5 * k) * Math.min(1, k * 8, (1 - k) * 3);
       place.compose(
         spot.set(
           p.x + p.side * k * 2 + Math.sin(p.t * 2.3 + p.x * 40) * 0.02 * k,
@@ -262,7 +262,7 @@ function puff() {
     const x = 64 + Math.cos(a) * d,
       y = 64 + Math.sin(a) * d;
     const f = g.createRadialGradient(x, y, 0, x, y, size2);
-    f.addColorStop(0, `rgba(255,255,255,${0.035 + r() * 0.035})`);
+    f.addColorStop(0, `rgba(255,255,255,${0.022 + r() * 0.022})`);
     f.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = f;
     g.fillRect(0, 0, 128, 128);

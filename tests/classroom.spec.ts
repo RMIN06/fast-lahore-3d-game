@@ -18,8 +18,9 @@ async function setup(page: Page) {
     const { addEventListener: add, removeEventListener: remove } =
       EventTarget.prototype;
     const seen = new WeakMap<object, Set<string>>();
+    // A picture's own "load" and "error" (React adds them) go with the picture.
     EventTarget.prototype.addEventListener = function (type, fn, opts) {
-      if (fn) {
+      if (fn && !(this instanceof HTMLImageElement)) {
         const set = seen.get(fn) ?? new Set<string>();
         if (!set.has(type)) w.__listeners += 1;
         seen.set(fn, set.add(type));
@@ -268,12 +269,13 @@ async function open(page: Page, id: string, mode: string) {
   await expect(phone).toBeHidden();
   await expect(page.getByTestId('start-card')).toBeVisible();
   // No clock and no game behind the card.
-  await expect.poll(async () => (await state(page))[0]).toBeTruthy();
-  const waiting = await state(page);
-  await page.waitForTimeout(600);
-  expect((await state(page))[0]).toBe(waiting[0]);
+  await page.waitForTimeout(1500);
+  expect((await state(page))[0]).toBeFalsy();
   await page.keyboard.press('KeyE');
   await expect(page.getByTestId('start-card')).toBeHidden();
+  await expect
+    .poll(async () => (await state(page))[0], { timeout: 30_000 })
+    .toBeTruthy();
   return before;
 }
 
