@@ -61,8 +61,13 @@ export class Hands {
         this.ready = Boolean(this.figure.ready);
       });
     this.posture.reach = [1, 1];
-    this.posture.elbows[0].set(-0.8, -1, 0.35);
-    this.posture.elbows[1].set(0.8, -1, 0.35);
+    this.elbows();
+  }
+
+  /** How far to the side the elbows point; near 0 they hang down. */
+  elbows(out = 0.8) {
+    this.posture.elbows[0].set(-out, -1, 0.35);
+    this.posture.elbows[1].set(out, -1, 0.35);
   }
 
   /** `quick`: how fast the hands follow (1/s); Infinity puts them there. */

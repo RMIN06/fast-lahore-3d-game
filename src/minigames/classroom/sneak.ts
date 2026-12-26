@@ -520,7 +520,7 @@ export class SneakGame implements Session {
       },
       details: [
         `Courses saved: ${done} of ${COURSES.length}`,
-        `Caught: ${this.caught === 1 ? 'once' : `${this.caught} times`}`,
+        `Caught: ${['never', 'once', 'twice'][this.caught] ?? `${this.caught} times`}`,
       ],
     };
   }
@@ -579,7 +579,9 @@ export class SneakGame implements Session {
     }
     this.you.root.visible = this.bodyThere && Math.abs(view.yaw) < 1.45;
     const k = watch.phone;
-    const want = -0.03 - 0.27 * k;
+    // Down to the phone, but never so far that the teacher is lost behind the
+    // signs at the top: that is where the danger comes from.
+    const want = -0.03 - 0.14 * k;
     this.pitch += (want - this.pitch) * ease(9, dt);
     // A look over the shoulder takes the head along.
     const back = clamp((Math.abs(view.yaw) - 1.2) / 1.2, 0, 1);
@@ -590,7 +592,7 @@ export class SneakGame implements Session {
       seat.z - 0.13 - 0.03 * k,
       view.yaw,
       clamp(this.pitch + view.pitch, -1.1, 0.5),
-      54 + 5 * k,
+      54 + 8 * k,
     );
   }
 

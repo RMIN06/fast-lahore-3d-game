@@ -800,7 +800,10 @@ export class PaperThrow implements Session {
 
   private goal(): string {
     const { phase, teacher } = this;
-    if (phase === 'carried') return 'You are carried out of the class';
+    if (phase === 'carried')
+      return this.scare
+        ? 'You are carried out of the class'
+        : 'You are sent out of the class';
     if (phase === 'caught') return 'Sit still';
     if (phase === 'end')
       return this.next ? 'No paper left' : 'You hit everything!';

@@ -62,6 +62,8 @@
 }
 .start-card__picture {
   order: -1;
+  /* In a low window the picture gives way first, never the keys or Start. */
+  flex: 0 1000 auto;
   width: 100%;
   height: auto;
   min-height: 0;
@@ -307,4 +309,8 @@
 }
 .has-goal .match-board {
   top: 68px;
+}
+/* The Esc menu hangs where the board of a class game is. */
+:root:has(.start-card--menu) .class-hud__slip {
+  visibility: hidden;
 }

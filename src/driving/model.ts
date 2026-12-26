@@ -3,6 +3,7 @@ import { loadVehicle } from '../realism/vehicles';
 import type { VehicleKind } from '../realism/manifest';
 import { Bikes } from '../minigames/parkingpuzzle/bike';
 import { makeCabin, makeSteering, wheelPlace } from './cabin';
+import { catchesDash, Dials } from './dash';
 import { takeApart } from './cut';
 import type { Part } from './cut';
 import type { Motion } from './motion';
@@ -41,12 +42,14 @@ function lined(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
 class Kit {
   readonly cabin: THREE.BufferGeometry;
   readonly steering: THREE.BufferGeometry;
-  readonly inside = new THREE.MeshStandardMaterial({
-    name: 'cabin',
-    vertexColors: true,
-    roughness: 0.86,
-    metalness: 0,
-  });
+  readonly inside = catchesDash(
+    new THREE.MeshStandardMaterial({
+      name: 'cabin',
+      vertexColors: true,
+      roughness: 0.86,
+      metalness: 0,
+    }),
+  );
   readonly glass = new THREE.MeshStandardMaterial({
     name: 'car-glass',
     color: 0x10181a,
@@ -92,6 +95,8 @@ export interface VehicleModel {
   /** What sways on the springs; the driver sits in it. */
   readonly body: THREE.Object3D;
   set(m: Motion, lamps: Lamps, stand: number, door: number): void;
+  /** Lets the dials light up what is round them (cars only). */
+  shine?(): void;
   /** Lens positions in the frame of `body`: head right, head left, tail right, tail left. */
   readonly lenses: readonly THREE.Vector3[];
   dispose(): void;
@@ -110,6 +115,7 @@ class CarModel implements VehicleModel {
   private readonly tilt = new THREE.Group();
   private readonly wheels: THREE.InstancedMesh[] = [];
   private readonly steering: THREE.Mesh;
+  private readonly dials: Dials;
   private readonly door = new THREE.Group();
   private readonly lamps: Partial<
     Record<'head' | 'tail' | 'back', THREE.MeshStandardMaterial>
@@ -189,6 +195,7 @@ class CarModel implements VehicleModel {
     this.steering.position.set(w.x, w.y, w.z);
     this.steering.rotation.order = 'ZYX';
     this.body.add(this.steering);
+    this.dials = new Dials(spec, this.body);
     for (const [part, to] of [
       ['glass', this.body],
       ['doorGlass', this.door],
@@ -233,10 +240,15 @@ class CarModel implements VehicleModel {
       tail.emissiveIntensity =
         lamps.tail * 0.9 + lamps.brake * 5 + lamps.blink * 2;
     if (back) back.emissiveIntensity = lamps.back * 3;
+    this.dials.set(m.speed, m.revs, lamps.tail > 0);
+  }
+  shine(): void {
+    this.dials.shine();
   }
 
   dispose(): void {
     this.group.removeFromParent();
+    this.dials.dispose();
     this.own.forEach((o) => o.dispose());
     for (const m of Object.values(this.lamps)) m.dispose();
   }

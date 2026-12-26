@@ -137,6 +137,8 @@ class RainDash extends WorldGame {
     { key: number; who?: string; text: string; until: number } | undefined;
   private captions = 0;
   private readonly fallEye = new Vector3();
+  /** 0 upright .. 1 the umbrella lies beside somebody who fell. */
+  private tip = 0;
   private readonly endEye = new Vector3();
   private readonly endLook = new Vector3();
   private readonly a = new Vector3();
@@ -599,6 +601,13 @@ class RainDash extends WorldGame {
     if (c.shut > 0) {
       a.lerp(this.fallEye.set(0.26, -0.5, -0.45), c.shut);
       b.lerp(this.fallEye.set(0.2, -0.05, -0.75), c.shut);
+    }
+    // Whoever falls lets it tip over to the side, on the ground.
+    const lies = dash.down > 0 && FALL_S - dash.down < 1.25;
+    this.tip = ease(this.tip, lies ? 1 : 0, lies ? 8 : 5);
+    if (this.tip > 0.001) {
+      a.lerp(this.fallEye.set(0.5, -0.32, -0.62), this.tip);
+      b.lerp(this.fallEye.set(1.2, -0.12, -1.05), this.tip);
     }
     const shiver = c.strain * 0.008;
     a.x += Math.sin(c.time * 47) * shiver;

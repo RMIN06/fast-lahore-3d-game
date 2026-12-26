@@ -3,6 +3,8 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { importNavMesh, init } from 'recast-navigation';
 import type { NavMeshQuery } from 'recast-navigation';
 import { walkMap } from '../../state/npc-store';
+import { campusFurniture } from '../../systems/fixtures';
+import { furnitureColliders } from '../../systems/furniture-colliders';
 import { rng } from '../../systems/npc';
 import { loadedCampus } from '../../world/campus';
 import { createNpcSim } from '../../world/npc-world';
@@ -14,6 +16,8 @@ import {
   CLEAR_END,
   CLEAR_START,
   GAP,
+  RUN_OUT,
+  clearOf,
   freeAt,
   gapAt,
   planCourse,
@@ -174,13 +178,24 @@ describe('on the real campus', () => {
     expect(starts.length).toBeGreaterThan(9);
     let crowds = 0,
       wet = 0;
+    const clear = clearOf(
+      furnitureColliders(
+        campusFurniture(campus, layouts).filter((f) => !f.spaceId),
+      ),
+    );
     for (const [i, from] of starts.entries()) {
       const room = layouts
         .flatMap((l) => l.floors.flatMap((f) => f.rooms))
         .filter((r) => r.kind === 'classroom')[(i * 17) % 40]!;
       const path = walkMap.route?.(from, [...room.anchor]);
       if (!path || path.length < 2) continue;
-      const { marks, length } = planCourse(path, query, rng(i + 1));
+      const { marks, length } = planCourse(
+        path,
+        query,
+        rng(i + 1),
+        undefined,
+        clear,
+      );
       for (const m of marks) {
         expect(m.at).toBeGreaterThanOrEqual(CLEAR_START);
         expect(m.at).toBeLessThan(length - CLEAR_END);
@@ -189,7 +204,12 @@ describe('on the real campus', () => {
         if (m.kind === 'crowd') {
           crowds += 1;
           expect(gapAt(free, m.people)).toBeGreaterThanOrEqual(GAP - 0.4);
-        } else wet += 1;
+        } else {
+          wet += 1;
+          // Who slides over it ends on the floor, not in a bin.
+          for (let d = 0; d < m.long + RUN_OUT; d += 0.75)
+            expect(clear(pointAlong(path, m.at + d).at, 0.7)).toBe(true);
+        }
       }
     }
     console.log({ crowds, wet });

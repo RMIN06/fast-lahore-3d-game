@@ -34,7 +34,15 @@ export type Mark =
       aside: number;
       people: Walker[];
     }
-  | { kind: 'wet'; at: number; long: number; lat: number; wide: number };
+  | {
+      kind: 'wet';
+      at: number;
+      long: number;
+      lat: number;
+      wide: number;
+      /** From the middle of it to where a runner cannot come any more (m). */
+      edge: number;
+    };
 
 export interface Course {
   path: Vec3[];
@@ -69,6 +77,21 @@ export function freeAt(
   return { left: side(-1), right: side(1) };
 }
 
+/** Is there room round a point beside these boxes: bins, benches, plants? */
+export const clearOf =
+  (
+    things: readonly {
+      center: readonly number[];
+      halfExtents: readonly number[];
+    }[],
+  ) =>
+  ([x, y, z]: Vec3, room: number): boolean =>
+    !things.some(
+      ({ center: c, halfExtents: h }) =>
+        Math.abs(c[1]! - h[1]! - y) < 1 &&
+        Math.hypot(c[0]! - x, c[2]! - z) < room + Math.max(h[0]!, h[2]!),
+    );
+
 const turnBetween = (a: number, b: number) =>
   Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
@@ -99,6 +122,8 @@ export function planCourse(
   random: () => number,
   /** Floors that can be mopped: indoors. */
   indoors: (at: Vec3) => boolean = () => true,
+  /** Nothing of the furniture stands within `room` metres of this point. */
+  clear: (at: Vec3, room: number) => boolean = () => true,
 ): Course {
   const length = wayLength(path);
   const marks: Mark[] = [];
@@ -106,6 +131,12 @@ export function planCourse(
   let last = -Infinity,
     n = Math.floor(random() * WHO.length),
     wet = 0;
+  // Nobody shall slide into a bin or a plant.
+  const open = (at: number) => {
+    for (let d = 0; d <= WET_LONG + RUN_OUT; d += 0.75)
+      if (!clear(pointAlong(path, at + d).at, 0.8)) return false;
+    return true;
+  };
   // Water first: there are few places for it.
   for (let at = CLEAR_START + 5; at < end - WET_LONG && wet < 2; at += 1) {
     if (at < last + 34 || !plainAt(path, at, WET_LONG + RUN_OUT)) continue;
@@ -113,13 +144,14 @@ export function planCourse(
     if (!indoors(p.at)) continue;
     const { left, right } = freeAt(query, p.at, p.yaw);
     const wide = left + right;
-    if (wide < 1.3) continue;
+    if (wide < 1.3 || !open(at)) continue;
     marks.push({
       kind: 'wet',
       at,
       long: WET_LONG,
       lat: (right - left) / 2,
       wide: Math.min(3.6, wide + 0.5),
+      edge: wide / 2,
     });
     last = at;
     wet += 1;
@@ -146,7 +178,11 @@ export function planCourse(
       });
     const who = WHO[n % WHO.length]!;
     const crowd = crowdOf(who, at, free, random, roam);
-    if (!crowd) continue;
+    if (
+      !crowd ||
+      !crowd.people.every((w) => clear(beside(path, w.at, w.lat).at, 0.35))
+    )
+      continue;
     marks.push({ kind: 'crowd', at, who, ...crowd });
     n += 1;
     at += 3 + random() * 4;

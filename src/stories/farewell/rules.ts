@@ -5,6 +5,8 @@ import type { Vector3 } from 'three';
 /** Splashes until a friend is full of colour, and eggs that must land. */
 export const FULL = 3,
   EGGS = 6;
+/** After so many hits the friends begin to miss: a newcomer who stands still is not buried. */
+export const MERCY = 3;
 /** A chapter that somebody cannot finish goes on by itself after so long (s). */
 export const PATIENCE = 100;
 

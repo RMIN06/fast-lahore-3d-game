@@ -1,11 +1,12 @@
-import { Vector3 } from 'three';
-import type { Object3D } from 'three';
+import { SkinnedMesh, Vector3 } from 'three';
+import type { MeshStandardMaterial, Object3D } from 'three';
 import { newPosture } from '../minigames/sports/body';
 import type { Feet } from '../minigames/sports/body';
 import { Players } from '../minigames/sports/players';
 import type { Figure } from '../minigames/sports/players';
 import type { Avatar } from '../systems/save';
 import { wheelPlace } from './cabin';
+import { catchesDash } from './dash';
 import type { Motion } from './motion';
 import type { VehicleSpec } from './specs';
 
@@ -93,6 +94,20 @@ export class Rider {
     head?.scale.setScalar(inside ? 0.001 : 1);
   }
 
+  /** Hands and knees take a little light from the dials: with a material of their own. */
+  private cloth: MeshStandardMaterial | undefined;
+  private dress(): void {
+    this.figure.group.traverse((o) => {
+      if (this.cloth || !(o instanceof SkinnedMesh)) return;
+      const shared = o.material as MeshStandardMaterial;
+      const own = shared.clone();
+      // The clone leaves these two behind.
+      own.onBeforeCompile = shared.onBeforeCompile;
+      own.customProgramCacheKey = shared.customProgramCacheKey;
+      o.material = this.cloth = catchesDash(own);
+    });
+  }
+
   /** Between the eyes, in the world. */
   eyes(yaw: number, out: Vector3): Vector3 | undefined {
     const head = this.figure.solver.joints.get('head')?.bone;
@@ -120,6 +135,7 @@ export class Rider {
     glance: number,
     dt: number,
   ): void {
+    if (!this.cloth) this.dress();
     if (spec.kind === 'bike') this.onBike(spec, m, k, dt);
     else this.inCar(spec, m, k);
     this.gaze += (glance - this.gaze) * Math.min(1, dt * 6);
@@ -277,6 +293,7 @@ export class Rider {
 
   dispose(): void {
     this.figure.group.removeFromParent();
+    this.cloth?.dispose();
     this.players.dispose();
   }
 }

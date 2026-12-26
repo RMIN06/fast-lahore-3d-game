@@ -318,6 +318,7 @@ export class Presentation implements Session {
   /** Behind the start card: the player's own chair, a quiet class. */
   whileCard(dt: number) {
     this.clock += dt;
+    this.stage.warmOnCard(this.clock);
     this.stage.attention.set(this.eye.x * 0.4, 1.5, 0.6);
     this.picture(dt);
     // Mouse and keys of the card are not for the game.

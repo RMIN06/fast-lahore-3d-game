@@ -126,6 +126,12 @@
   text-align: center;
   white-space: pre-line;
 }
+/* Over the open box: its lock stays in sight. */
+.mystery-caption.is-top {
+  top: 14px;
+  bottom: auto;
+  max-width: 390px;
+}
 .mystery-caption b {
   color: var(--sun);
   font: 700 20px/1.2 var(--sign);
@@ -334,9 +340,14 @@
 }
 
 /* --- Search areas on the map ------------------------------------------------------ */
+/* A red pencil: roofs and paths are pale, lawns are green. */
 .map-circle {
-  fill: #ffc97840;
-  stroke: #ffc978;
-  stroke-width: 1.4;
-  stroke-dasharray: 4 2.6;
+  fill: #c81f2b2e;
+  stroke: #c81f2b;
+  stroke-width: 2;
+  stroke-dasharray: 4.4 2.4;
+}
+.mark--look {
+  border: 2px dashed #ff6b6b;
+  background: #c81f2b40;
 }

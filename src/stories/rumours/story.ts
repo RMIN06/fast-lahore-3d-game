@@ -45,6 +45,7 @@ import type { Person } from '../live/troupe';
 import { rumourData } from './data';
 import type { Rumour } from './data';
 import { noticeBoard } from './props';
+import { START, TAP } from './poses';
 import { Case, choose } from './rules';
 import { makeSet } from './sets';
 import type { Kit, RumourSet } from './sets/base';
@@ -69,6 +70,8 @@ const RUN = 5.5,
   TIRED = 4.7,
   EAR_S = 2.1,
   GRAB = 2.3;
+/** How far the runner is away when the last run begins (m). */
+const LEAD = 10;
 /** After so long the runner has no breath left (s). */
 const BREATH_S = 40;
 
@@ -864,7 +867,7 @@ class Whisperer {
     const crowd = this.troupe.people.filter((p) => p !== who && p !== this.you);
     this.rest();
     crowd.forEach((p, i) => {
-      const { at: q, yaw } = pointAlong(path, 9 + i * 7.5);
+      const { at: q, yaw } = pointAlong(path, 12 + i * 7.5);
       const side = (i % 2 ? 1 : -1) * (0.55 + (i % 3) * 0.35);
       const x = q[0] + Math.cos(yaw) * side,
         y = q[2] - Math.sin(yaw) * side;
@@ -878,7 +881,14 @@ class Whisperer {
     live.pace = PACE.chase;
     player.teleport([at.x + 0.4, at.y, at.z + 4.6]);
     // Bad conscience has a good start.
-    const lead = pointAlong(path, Math.min(9, long / 4));
+    let start = Math.min(9, long / 4),
+      lead = pointAlong(path, start);
+    // The way may lead past the player: the start counts from there.
+    while (
+      start < long / 3 &&
+      Math.hypot(lead.at[0] - (at.x + 0.4), lead.at[2] - (at.z + 4.6)) < LEAD
+    )
+      lead = pointAlong(path, (start += 0.5));
     who.put(lead.at[0], lead.at[2], lead.yaw);
     player.setYaw(yawTo(s.feet, vec(who.at)));
     input.consume('interact');
@@ -1002,26 +1012,29 @@ class Whisperer {
     const side = isClear(wide(1, 3.6, 0.4), 0.4) ? 1 : -1;
     const stand = same ? -0.62 : 1.5;
     you.hidden = false;
+    // Nobody stands between the two and the camera; they come running in a moment.
+    for (const p of crowd) if (p.far(x, zz) < 6) p.hidden = true;
     player.teleport([x + ax * stand, y, zz + az * stand]);
     player.setYaw(same ? yaw : yaw + Math.PI);
     you.put(x + ax * stand, zz + az * stand, same ? yaw : yaw + Math.PI);
     live.film((eye, target) => {
-      const e = wide(side, 3.1, 0.7);
-      eye.set(e[0], y + 1.55, e[2]);
-      target.set(x + ax * stand * 0.4, y + 1.3, zz + az * stand * 0.4);
+      // From half in front: the hand and the face it frightens.
+      const e = wide(side, 1.75, 1.05);
+      eye.set(e[0], y + 1.58, e[2]);
+      target.set(x + ax * stand * 0.35, y + 1.3, zz + az * stand * 0.35);
     });
     if (same) {
-      you.play(POINT, 1.3);
+      you.play(TAP);
       yield* s.wait(0.42);
       fxPlay('fx-rumours-tap', {
         at: [x, y + 1.4, zz],
         vital: true,
         gain: 1.2,
       });
-      who.play(LEAP);
+      who.play(START);
       live.big('Caught!', 'good');
     } else {
-      who.play(LEAP);
+      who.play(START);
       fxPlay('fx-laughs-yelp', { at: [x, y + 1.5, zz], vital: true });
       live.big('Stopped!', 'good');
       yield* s.wait(0.3);
@@ -1029,6 +1042,11 @@ class Whisperer {
     s.sound('checkpoint', 0.8);
     yield* s.wait(1);
     // Turns round to the player; the others come running.
+    live.film((eye, target) => {
+      const e = wide(side, 2.75, 0.5);
+      eye.set(e[0], y + 1.6, e[2]);
+      target.set(x + ax * stand * 0.3, y + 1.28, zz + az * stand * 0.3);
+    }, 0.9);
     who.heading = same ? yaw + Math.PI : yaw;
     crowd.forEach((p, i) => {
       const a = ((i - (crowd.length - 1) / 2) / crowd.length) * 2.5;

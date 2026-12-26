@@ -49,7 +49,7 @@ export const LEAN: Stance = {
     curl: [[0, 0.3, 0.3]],
   },
 };
-/** The hand comes for the phone and closes. */
+/** The hand comes for the phone, below the eyes, and closes. */
 export const TAKE: Motion = {
   seconds: 1.5,
   contact: 0.6,
@@ -57,8 +57,8 @@ export const TAKE: Motion = {
   tracks: {
     handR: [
       [0, 0.24, 0.95, -0.4],
-      [0.6, 0.06, 1.12, -0.62],
-      [0.85, 0.06, 1.12, -0.62],
+      [0.6, 0.1, 0.92, -0.44],
+      [0.85, 0.1, 0.92, -0.44],
       [1.5, 0.25, 1, -0.3],
     ],
     reach: [[0, 1, 1]],

@@ -119,6 +119,14 @@ describe('modesty in the dark scenes', () => {
     expect(max.y * cloak.mesh.scale.y).toBeCloseTo(NECK - 0.11);
     expect(min.y * cloak.mesh.scale.y).toBeLessThan(0.12);
     expect(max.x - min.x).toBeGreaterThan(0.7);
+    // It is wide at the hips and at the chest too, all the way round.
+    const p = cloak.mesh.geometry.getAttribute('position');
+    for (let i = 0; i < p.count; i += 1) {
+      const y = p.getY(i);
+      if (y > 0.88) continue;
+      const far = (p.getX(i) / 0.262) ** 2 + (p.getZ(i) / 0.172) ** 2;
+      expect(far).toBeGreaterThan(0.99);
+    }
     cloak.on(she, true);
     expect(cloak.mesh.material.color.r).toBeGreaterThan(0.1);
     ends.forEach((f) => f());
