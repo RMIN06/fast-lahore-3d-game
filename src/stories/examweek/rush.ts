@@ -304,6 +304,8 @@ export class RushScene implements Scene {
   }
   private lane = (s: number, off: number) =>
     clamp(off, -this.free(s, 0), this.free(s, 1));
+  /** The side with more room: 1 or −1. */
+  private roomy = (s: number) => (this.free(s, 1) >= this.free(s, 0) ? 1 : -1);
   private wide = (s: number) => this.free(s, 0) + this.free(s, 1);
 
   /** The ground under a place of the way. */
@@ -841,6 +843,9 @@ export class RushScene implements Scene {
     const { s } = this.on!;
     const HIT = 1.25;
     const { tmp } = this;
+    // You step aside: the camera sees both on the ground past your shoulder.
+    const place = this.lane(this.s, -0.75 * this.roomy(s));
+    this.off += (place - this.off) * Math.min(1, dt * 3);
     this.beside(s, 0, tmp);
     const mx = tmp.x,
       my = tmp.y,
@@ -1151,7 +1156,7 @@ export class RushScene implements Scene {
       const up =
         smooth((this.at - 1.1) / 0.5) * (1 - smooth((this.at - 4.8) / 1.8));
       // To the free side of the way; both on the ground stay in the picture.
-      const o = this.lane(this.s - 1.5, this.off > 0 ? -1.7 : 1.7);
+      const o = this.lane(this.s - 2.3, 1.1 * this.roomy(on.s));
       eye.set(p.x - p.tz * o, y + 1.78, p.z + p.tx * o);
       this.clear();
       track.at(on.s, p);
