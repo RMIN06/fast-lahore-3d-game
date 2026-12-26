@@ -1664,11 +1664,11 @@ export class RepairSession implements Session {
       return 'It runs! Once round the yard. W: more gas, H: horn.';
     if (this.phase !== 'work') return undefined;
     if (this.splash.on) return 'Wipe your face.';
+    if (this.stall > 0) return 'It runs, but nothing moves …';
     if (!bike.lidOn && (bike.running || bike.wants))
       return 'Shut the tank first: hold the mouse on its lid.';
     if (bike.running) return 'It runs! Get on: Space.';
     if (bike.wants) return `Get on, ${name} pushes: Space.`;
-    if (this.stall > 0) return 'It runs, but nothing moves …';
     if (bike.honks && this.honked < 4) return 'The horn is stuck. Hit it!';
     if (!bike.kicks) return 'Kick the bike once: Space. Then look and listen.';
     if (this.fixer.act) return 'Keep holding.';
