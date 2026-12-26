@@ -1,22 +1,31 @@
-import { QuestionGame } from '../rounds-game';
-import type { Question } from '../rounds';
+import { lazyGame } from '../lazy';
 import type { MiniGameDef } from '../types';
 
-// CS lab debugging puzzle: four buggy snippets from data/minigames.json,
-// 45 seconds each: pick what is wrong. Played in a CS lab.
+// CS lab debugging: five programs with one wrong line each, on a real screen in
+// a CS lab (src/minigames/classroom/lab-class.ts). One way to play it.
+
+const MODE = 'lab';
+const def = lazyGame({
+  id: 'labdebug',
+  title: 'CS lab debugging',
+  modes: [{ id: MODE, label: 'Five programs' }],
+  card: {
+    goal: 'Get three of five programs to run. A wrong repair burns the computer.',
+    keys: [
+      ['Mouse', 'point and click on the screen'],
+      ['1 2 3', 'choose the new line'],
+      ['R', 'run it'],
+    ],
+  },
+  about: 'Find the wrong line, write it new, and run the program.',
+  load: () =>
+    import('../classroom/lab-class').then((m) => ({
+      ...labdebug,
+      start: m.startLabDebug,
+    })),
+});
 
 export const labdebug: MiniGameDef = {
-  id: 'labdebug',
-  title: 'CS lab debugging puzzle',
-  modes: [{ id: 'four', label: 'Four bugs' }],
-  start: (ctx) =>
-    new QuestionGame(
-      ctx,
-      (ctx.data as { labdebug: Question[] }).labdebug,
-      4,
-      45,
-      'bugs fixed',
-      () => import('../classroom/lab-class').then((m) => m.startLabClass),
-      true,
-    ),
+  ...def,
+  start: (ctx) => def.start(ctx, MODE),
 };

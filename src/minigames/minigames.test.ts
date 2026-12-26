@@ -229,8 +229,6 @@ describe('every mini-game runs headless, ends, and leaves nothing behind', () =>
     ['basketball', 'shootout', 90],
     ['badminton', 'quick', 240],
     ['tabletennis', 'quick', 240],
-    ['quiz', 'five', 30],
-    ['labdebug', 'four', 30],
     ['bookhunt', 'timed', 30],
   ];
 
@@ -281,9 +279,9 @@ describe('every mini-game runs headless, ends, and leaves nothing behind', () =>
             : undefined,
         shelves,
       });
-      // Sports bring things into the scene; these three only ask.
+      // Sports bring things into the scene; this one only asks.
       expect(scene.children.length > 0, `${id} brings things`).toBe(
-        !['quiz', 'labdebug', 'bookhunt'].includes(id),
+        id !== 'bookhunt',
       );
       const dt = 1 / 20;
       const statuses = new Set<string>();

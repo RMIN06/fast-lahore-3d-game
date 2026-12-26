@@ -2,19 +2,15 @@ import { describe, expect, test } from 'vitest';
 import { actSpec } from '../../realism/acts';
 import { campusFixtures, campusFurniture } from '../../systems/fixtures';
 import { venueOf } from '../venue';
-import { BoardWriting, boardLines } from './board';
-import { startClassQuiz } from './class-quiz';
+import { BoardWriting } from './board';
 import { clutterFor, clutterShape, FOOT, HANDS, labClutter } from './clutter';
-import { codeLines, fileName, paintLine } from './code-view';
-import { startLabClass } from './lab-class';
+import { paintLine } from './code-view';
 import { actOf, pairAct } from './mates';
 import { pileIn } from './paper';
 import { classroomOf, fillSeats } from './room';
-import { campus, layouts, roomContext } from './testing';
+import { campus, layouts } from './testing';
 import { binPlace } from './throw';
-import { QuestionGame } from '../rounds-game';
-import type { Question } from '../rounds';
-import data from '../../../data/minigames.json';
+import { debugSets } from '../labdebug/puzzles';
 
 const fixtures = campusFixtures(campus, layouts),
   items = campusFurniture(campus, layouts);
@@ -105,21 +101,13 @@ describe('things on the desks', () => {
 });
 
 describe('the board', () => {
-  test('a question fits on four lines, none longer than it must be', () => {
-    for (const { text } of data.quiz) {
-      const lines = boardLines(`5) ${text}`);
-      expect(lines.length).toBeLessThanOrEqual(4);
-      expect(lines.join(' ')).toBe(`5) ${text}`);
-      expect(Math.max(...lines.map((l) => l.length))).toBeLessThan(24);
-    }
-  });
   test('it is written in time, stays, and is wiped for the next one', () => {
     const board = new BoardWriting(read('C-1-CS1'), [['x']]);
-    for (const question of [
-      'Which gas is it?',
-      'What is the binary form of 6?',
+    for (const lines of [
+      ['Which gas', 'is it?'],
+      ['Time left', '3:20'],
     ]) {
-      board.ask(boardLines(question), 4.5);
+      board.ask(lines, 4.5);
       expect(board.rest).toBe(false);
       let t = 0;
       while (!board.rest && t < 20) {
@@ -137,20 +125,15 @@ describe('the board', () => {
 
 describe('the editor', () => {
   test('nothing of the code is lost or changed', () => {
-    for (const { code } of data.labdebug as Question[]) {
-      const lines = codeLines(code!);
-      expect(lines.join('').replace(/\s/g, '')).toBe(code!.replace(/\s/g, ''));
-      for (const l of lines) {
-        expect(l.length).toBeLessThan(44);
+    for (const { code, fixes } of debugSets().flatMap((d) => d.programs))
+      for (const l of [...code, ...fixes])
         expect(
           paintLine(l)
             .map((p) => p.text)
             .join(''),
         ).toBe(l);
-      }
-    }
   });
-  test('colours and names', () => {
+  test('colours', () => {
     expect(paintLine('int a = 5; // five').map((p) => p.paint)).toEqual([
       'key',
       'sign',
@@ -163,13 +146,6 @@ describe('the editor', () => {
       'sign',
       'note',
     ]);
-    expect(codeLines('while (i < 10) { total += i; }')).toEqual([
-      'while (i < 10) {',
-      '    total += i;',
-      '}',
-    ]);
-    expect(fileName('def add(item):\n  return 1', 1)).toBe('task2.py');
-    expect(fileName('int a;', 0)).toBe('task1.cpp');
   });
 });
 
@@ -183,40 +159,4 @@ test('papers in the bin pile up inside it', () => {
     last = p.y;
   }
   expect(last).toBeGreaterThan(bin.h);
-});
-
-describe.each([
-  ['class quiz', 'C-1-CS1', data.quiz, startClassQuiz],
-  ['lab puzzle', 'A-G-CSLAB1', data.labdebug, startLabClass],
-] as const)('%s with its room', (_, space, bank, start) => {
-  test('same rules, the room stays for the last reaction, all is put back', async () => {
-    const ctx = roomContext(space, 5);
-    const game = new QuestionGame(
-      ctx,
-      bank as unknown as Question[],
-      4,
-      20,
-      'answers',
-      () => Promise.resolve(start),
-      true,
-    );
-    expect(game.ownsCamera).toBe(false);
-    expect(game.hud().question).toBeDefined();
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(game.ownsCamera).toBe(true);
-    for (let i = 0; i < 4; i += 1) {
-      for (let k = 0; k < 40; k += 1) game.update(0.05);
-      const { text } = game.hud().question!;
-      const q = bank.find((x) => x.text === text)!;
-      game.choose(i === 1 ? (q.answer + 1) % q.options.length : q.answer);
-      game.update(0.05);
-      expect(game.hud().classroom!.captions.length).toBeGreaterThan(i ? 0 : -1);
-    }
-    expect(game.result()).toBeUndefined();
-    for (let k = 0; k < 80; k += 1) game.update(0.05);
-    expect(game.result()?.summary).toBe('3 of 4 answers right');
-    game.dispose();
-    expect(ctx.scene.children).toHaveLength(0);
-  });
 });

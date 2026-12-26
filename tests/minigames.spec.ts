@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
 import { chooseMove } from '../src/minigames/chess/engine';
 import {
   hasPause,
@@ -15,15 +14,6 @@ import {
 
 // M11 acceptance: each mini-game starts, plays, ends and exits cleanly; Esc
 // always exits; no leaked listeners, physics bodies or scene objects.
-
-interface Q {
-  text: string;
-  options: string[];
-  answer: number;
-}
-const bank = JSON.parse(
-  readFileSync(new URL('../data/minigames.json', import.meta.url), 'utf8'),
-) as { quiz: Q[]; labdebug: Q[] };
 
 test.use({ viewport: { width: 800, height: 450 } });
 
@@ -140,47 +130,10 @@ const VENUES: Record<string, string> = {
   badminton: 'area:badminton',
   tabletennis: 'space:C-B1-TABLETENNIS',
   bookhunt: 'space:E-G-LIBRARY',
-  labdebug: 'space:A-G-CSLAB1',
-  quiz: 'space:C-1-CS1',
   chess: 'space:A-G-STUDENTCENTRE',
 };
 
 test.describe('each mini-game plays to the end and exits cleanly', () => {
-  test('class quiz and CS lab debugging puzzle (answers from the data)', async ({
-    page,
-  }) => {
-    test.setTimeout(240_000);
-    const errors = await setup(page);
-    for (const [id, mode, questions] of [
-      ['quiz', 'five', bank.quiz],
-      ['labdebug', 'four', bank.labdebug],
-    ] as const) {
-      await goTo(page, VENUES[id]!);
-      const before = await play(page, id, mode);
-      for (
-        let i = 0;
-        i < 10 && (await page.getByTestId('mg-question').isVisible());
-        i += 1
-      ) {
-        const shown = await text(page, 'mg-question');
-        const q = questions.find((x) => shown.endsWith(x.text))!;
-        expect(q, shown).toBeDefined();
-        await page.keyboard.press(`Digit${q.answer + 1}`);
-        await page.waitForTimeout(400);
-      }
-      await expectClean(page, id, 'finished', before);
-      await expect(page.getByTestId('mg-result')).toContainText(
-        id === 'quiz' ? '5 of 5' : '4 of 4',
-      );
-      await page.screenshot({ path: `test-results/m11-${id}.png` });
-      await page
-        .getByTestId('mg-result')
-        .getByRole('button', { name: 'Close' })
-        .click();
-    }
-    expect(errors).toEqual([]);
-  });
-
   test('library book hunt: find the books by call number', async ({ page }) => {
     test.setTimeout(240_000);
     const errors = await setup(page);
@@ -345,8 +298,6 @@ test('Esc always exits, from every game and mode, leaving nothing behind', async
     ['badminton', 'game'],
     ['tabletennis', 'game'],
     ['cricket', 'batting'],
-    ['quiz', 'five'],
-    ['labdebug', 'four'],
     ['bookhunt', 'timed'],
     ['chess', 'hard'],
   ] as const) {

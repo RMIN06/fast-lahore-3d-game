@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { useConductStore } from '../../state/conduct-store';
 import { npcCurtain, walkMap } from '../../state/npc-store';
 import { AttendanceRush } from './attendance';
+import { LabDebug } from './lab-class';
 import { Presentation } from './presentation';
 import {
   beatFor,
@@ -10,7 +12,6 @@ import {
   tickHall,
   timing,
 } from './presentation-rules';
-import { HONESTY } from './quiz-rules';
 import { ClassStage, mateLook, onStage } from './stage';
 import { SurpriseQuiz } from './surprise';
 import { TOPICS } from './talks';
@@ -26,47 +27,142 @@ const presser = (ctx: Ctx) => (code: string) => {
 };
 
 describe('surprise quiz', () => {
-  /** `knows`: share of questions the player can answer alone. */
-  function play(seed: number, knows: number) {
-    const ctx = roomContext('C-1-CS1', seed);
+  /** `knows`: right answers. */
+  function play(seed: number, knows: number, idle = false) {
+    const ctx = roomContext(seed % 2 ? 'C-1-CS1' : 'D-2-EM10', seed);
     const game = new SurpriseQuiz(ctx);
     const press = presser(ctx);
-    let asked = -1;
-    for (let i = 0; i < 30 * 400 && !game.result(); i += 1) {
-      const [phase, , index] = game.hud().classroom.state.split('|');
-      if (phase === 'intro' && i > 30) press('Space');
-      if (phase === 'end') press('Digit2');
-      if (phase === 'ask' && Number(index) !== asked && i % 90 === 89) {
-        asked = Number(index);
-        const right = game.question.answer;
-        const know = ctx.random() < knows;
-        press(`Digit${(know ? right : (right + 1) % 4) + 1}`);
+    const phases = new Set<string>();
+    let t = 0;
+    for (; t < 420 && !game.result(); t += DT) {
+      const [phase, , at] = game.hud().classroom.state.split('|');
+      phases.add(phase!);
+      expect(game.hud().goal.length).toBeGreaterThan(5);
+      if (!idle && t % 1 < DT) {
+        if (phase === 'write' && !game.answers.full) {
+          const q = Number(at),
+            { answer } = game.answers.questions[q]!;
+          press(`Digit${((q < knows ? answer : answer + 1) % 4) + 1}`);
+        } else press('KeyE');
+      } else if (idle && phase === 'back') press('KeyE');
+      game.update(DT);
+    }
+    const result = game.result();
+    expect(
+      result,
+      `${[...phases].join(' ')} after ${t.toFixed(0)} s`,
+    ).toBeDefined();
+    game.dispose();
+    expect(ctx.scene.children.length).toBe(0);
+    return { ...result!.score, phases, t };
+  }
+  test('ten right: three stars, a bomb, and home in under two minutes', () => {
+    useConductStore.getState().again();
+    const good = play(1, 10);
+    expect(good).toMatchObject({ correct: 10, stars: 3, caught: 0 });
+    expect(good.t).toBeLessThan(120);
+    expect([...good.phases]).toEqual([
+      'books',
+      'deal',
+      'count',
+      'write',
+      'collect',
+      'mark',
+      'back',
+    ]);
+    expect(useConductStore.getState().progress.bombs).toBe(1);
+  });
+  test('five are enough, four are not', () => {
+    expect(play(3, 5)).toMatchObject({ correct: 5, stars: 1 });
+    expect(play(2, 4)).toMatchObject({ correct: 4, stars: 0 });
+  });
+  test('leaning over all the time: seen, seen again, and one letter only', () => {
+    useConductStore.getState().again();
+    const ctx = roomContext('C-1-CS1', 7);
+    const game = new SurpriseQuiz(ctx);
+    const press = presser(ctx);
+    const { stage } = game as unknown as { stage: ClassStage };
+    let hints = 0;
+    const phase = () => game.hud().classroom.state.split('|')[0];
+    stage.held = (...codes) => phase() === 'write' && codes.includes('KeyA');
+    for (let t = 0; t < 400 && !game.result(); t += DT) {
+      if (t % 1 < DT && phase() !== 'write') press('KeyE');
+      game.update(DT);
+      hints = Math.max(hints, game.answers.ruled.flat().length);
+    }
+    expect(hints).toBeGreaterThan(0);
+    expect(game.result()!.score.caught).toBeGreaterThanOrEqual(2);
+    expect(useConductStore.getState().notices).toBe(1);
+    game.dispose();
+    useConductStore.getState().again();
+  });
+  test('who touches no key gets an empty paper back, not a dead end', () => {
+    expect(play(5, 0, true)).toMatchObject({ correct: 0, caught: 0 });
+  });
+});
+
+describe('CS lab debugging', () => {
+  /** `knows`: programs that get the right repair; the others burn. */
+  function play(seed: number, knows: number, idle = false) {
+    const ctx = roomContext(seed % 2 ? 'A-G-CSLAB1' : 'F-3-CSLAB13', seed);
+    const game = new LabDebug(ctx);
+    const press = presser(ctx);
+    const phases = new Set<string>();
+    let t = 0;
+    for (; t < 500 && !game.result(); t += DT) {
+      const [phase, index, line, right] = game.hud().classroom.state.split('|');
+      phases.add(phase!);
+      expect(game.hud().goal.length).toBeGreaterThan(5);
+      if (t % 1 < DT && (!idle || phase === 'end')) {
+        if (phase === 'find') press(`Digit${line}`);
+        else if (phase === 'fix' && game.puzzle.picked === undefined)
+          press(
+            `Digit${Number(index) < knows ? right : (Number(right) % 3) + 1}`,
+          );
+        else press('KeyE');
       }
       game.update(DT);
     }
-    const { score } = game.result()!;
+    const result = game.result();
+    expect(
+      result,
+      `${[...phases].join(' ')} after ${t.toFixed(0)} s`,
+    ).toBeDefined();
     game.dispose();
     expect(ctx.scene.children.length).toBe(0);
-    return score;
+    return { ...result!.score, phases };
   }
-  test('knowing it gives three stars, not knowing it none', () => {
-    const good = play(1, 1),
-      bad = play(2, 0);
-    expect(good.correct).toBe(8);
-    expect(good.stars).toBe(3);
-    expect(bad.correct).toBe(0);
-    expect(bad.stars).toBe(0);
+  test('all right: five run, three stars, a bomb', () => {
+    useConductStore.getState().again();
+    const { bombs } = useConductStore.getState().progress;
+    const good = play(1, 5);
+    expect(good).toMatchObject({ fixed: 5, crashed: 0, stars: 3 });
+    expect(useConductStore.getState().progress.bombs).toBe(bombs + 1);
   });
-  test('one of each kind of neighbour sits around the player', () => {
-    for (const space of ['C-1-CS1', 'D-2-EM10']) {
-      const ctx = roomContext(space, 5);
-      const game = new SurpriseQuiz(ctx);
-      expect(game.mates.length, space).toBeGreaterThanOrEqual(2);
-      const kinds = game.mates.map((m) => m.honesty);
-      expect(new Set(kinds).size).toBe(kinds.length);
-      if (kinds.length === 3) expect(kinds.sort()).toEqual([...HONESTY].sort());
-      game.dispose();
-    }
+  test('wrong repairs burn, and it still goes on to the end', () => {
+    const { bombs } = useConductStore.getState().progress;
+    expect(play(2, 2)).toMatchObject({ fixed: 2, crashed: 3, stars: 0 });
+    expect(useConductStore.getState().progress.bombs).toBe(bombs);
+    // A wrong repair is an honest mistake, not a case for the office.
+    expect(useConductStore.getState().notices).toBe(0);
+  });
+  test('who touches nothing sees the lab close', () => {
+    const none = play(3, 0, true);
+    expect(none).toMatchObject({ fixed: 0, crashed: 0 });
+    expect([...none.phases]).toEqual(['start', 'find', 'end']);
+  });
+  test('a good line costs time, never the program', () => {
+    const ctx = roomContext('A-G-CSLAB1', 9);
+    const game = new LabDebug(ctx);
+    for (let i = 0; i < 90; i += 1) game.update(DT);
+    const { line, code } = game.puzzle.program;
+    const left = () => game.hud().classroom.clock!.left;
+    const before = left();
+    game.touch((line % code.length) + 1);
+    expect(left()).toBe(before - 10);
+    game.touch(line);
+    expect(game.hud().classroom.state).toMatch(/^fix/);
+    game.dispose();
   });
 });
 

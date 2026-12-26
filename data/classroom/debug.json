@@ -1,0 +1,474 @@
+{
+  "version": 1,
+  "sets": [
+    {
+      "name": "First lab of the week",
+      "programs": [
+        {
+          "task": "Print 1 to 5",
+          "code": ["for i in range(1, 5):", "    print(i)"],
+          "line": 1,
+          "fixes": [
+            "for i in range(1, 6):",
+            "for i in range(5):",
+            "for i in range(1, 4):"
+          ],
+          "want": ["1", "2", "3", "4", "5"],
+          "why": "range stops before its last number"
+        },
+        {
+          "task": "Add up the bill",
+          "code": [
+            "prices = [120, 80, 50]",
+            "total = 0",
+            "for p in prices:",
+            "    total = p",
+            "print(total)"
+          ],
+          "line": 4,
+          "fixes": [
+            "    total = total + p",
+            "    total = total * p",
+            "    p = total"
+          ],
+          "want": ["250"],
+          "why": "the old total has to stay in the sum"
+        },
+        {
+          "task": "50 marks are a pass",
+          "code": [
+            "marks = 50",
+            "if marks > 50:",
+            "    print(\"Pass\")",
+            "else:",
+            "    print(\"Fail\")"
+          ],
+          "line": 2,
+          "fixes": ["if marks >= 50:", "if marks < 50:", "if marks == 5:"],
+          "want": ["Pass"],
+          "why": "> leaves out 50 itself, >= does not"
+        },
+        {
+          "task": "Greet Ayesha",
+          "code": ["name = \"Ayesha\"", "print(\"Salam, name\")"],
+          "line": 2,
+          "fixes": [
+            "print(\"Salam,\", name)",
+            "print(Salam, name)",
+            "print(\"Salam, \" name)"
+          ],
+          "want": ["Salam, Ayesha"],
+          "why": "inside the quotes a name is only text"
+        },
+        {
+          "task": "Count down from 3",
+          "code": [
+            "n = 3",
+            "while n > 0:",
+            "    print(n)",
+            "    n = n + 1",
+            "print(\"Go\")"
+          ],
+          "line": 4,
+          "fixes": ["    n = n - 1", "    n = 1", "    n = n - 3"],
+          "want": ["3", "2", "1", "Go"],
+          "why": "n went up, so the loop never ended"
+        }
+      ]
+    },
+    {
+      "name": "After the power cut",
+      "programs": [
+        {
+          "task": "Average of the marks",
+          "code": [
+            "marks = [70, 80, 90]",
+            "total = sum(marks)",
+            "print(total / 2)"
+          ],
+          "line": 3,
+          "fixes": [
+            "print(total / len(marks))",
+            "print(len(marks) / total)",
+            "print(total * len(marks))"
+          ],
+          "want": ["80.0"],
+          "why": "divide by how many there are"
+        },
+        {
+          "task": "Order the last thing on the menu",
+          "code": [
+            "menu = [\"chai\", \"samosa\", \"paratha\"]",
+            "last = menu[3]",
+            "print(last)"
+          ],
+          "line": 2,
+          "fixes": ["last = menu[2]", "last = menu[4]", "last = menu[1]"],
+          "want": ["paratha"],
+          "why": "a list counts from 0, so the third is 2"
+        },
+        {
+          "task": "Say the age",
+          "code": ["age = 19", "print(\"You are \" + age)"],
+          "line": 2,
+          "fixes": [
+            "print(\"You are\", age)",
+            "print(\"You are \" * age)",
+            "print(\"You are\" - age)"
+          ],
+          "want": ["You are 19"],
+          "why": "+ joins text only with text"
+        },
+        {
+          "task": "Find the best score",
+          "code": [
+            "best = 0",
+            "for n in [4, 9, 7]:",
+            "    if n < best:",
+            "        best = n",
+            "print(best)"
+          ],
+          "line": 3,
+          "fixes": [
+            "    if n > best:",
+            "    if n == best:",
+            "    if best > n:"
+          ],
+          "want": ["9"],
+          "why": "a better score is a bigger one"
+        },
+        {
+          "task": "Print both days",
+          "code": ["for day in [\"Mon\", \"Tue\"]", "    print(day)"],
+          "line": 1,
+          "fixes": [
+            "for day in [\"Mon\", \"Tue\"]:",
+            "for day in [\"Mon\", \"Tue\"];",
+            "for day = [\"Mon\", \"Tue\"]:"
+          ],
+          "want": ["Mon", "Tue"],
+          "why": "a line that opens a block ends with :"
+        }
+      ]
+    },
+    {
+      "name": "Due at midnight",
+      "programs": [
+        {
+          "task": "Even numbers up to 6",
+          "code": [
+            "for n in range(1, 7):",
+            "    if n % 2 == 1:",
+            "        print(n)"
+          ],
+          "line": 2,
+          "fixes": [
+            "    if n % 2 == 0:",
+            "    if n / 2 == 0:",
+            "    if n % 2 == 2:"
+          ],
+          "want": ["2", "4", "6"],
+          "why": "even: nothing is left after dividing by 2"
+        },
+        {
+          "task": "Double a number",
+          "code": ["def double(x):", "    x * 2", "print(double(21))"],
+          "line": 2,
+          "fixes": ["    return x * 2", "    x = x * 2", "    print(x + 2)"],
+          "want": ["42"],
+          "why": "without return nothing comes back"
+        },
+        {
+          "task": "Count the letter \"a\"",
+          "code": [
+            "word = \"banana\"",
+            "count = 0",
+            "for letter in word:",
+            "    if letter == \"b\":",
+            "        count = count + 1",
+            "print(count)"
+          ],
+          "line": 4,
+          "fixes": [
+            "    if letter == \"a\":",
+            "    if letter == a:",
+            "    if letter = \"a\":"
+          ],
+          "want": ["3"],
+          "why": "it counted the wrong letter"
+        },
+        {
+          "task": "Write Lahore backwards",
+          "code": [
+            "word = \"Lahore\"",
+            "out = \"\"",
+            "for letter in word:",
+            "    out = out + letter",
+            "print(out)"
+          ],
+          "line": 4,
+          "fixes": [
+            "    out = letter + out",
+            "    out = letter",
+            "    out = out * 2"
+          ],
+          "want": ["erohaL"],
+          "why": "every new letter goes to the front"
+        },
+        {
+          "task": "Take 25 % off 200",
+          "code": [
+            "price = 200",
+            "off = 25",
+            "price = price - off / 100",
+            "print(price)"
+          ],
+          "line": 3,
+          "fixes": [
+            "price = price - price * off / 100",
+            "price = price * off / 100",
+            "price = price - off"
+          ],
+          "want": ["150.0"],
+          "why": "25 % of the price, not 25 % of one"
+        }
+      ]
+    },
+    {
+      "name": "Before the holidays",
+      "programs": [
+        {
+          "task": "Table of 7",
+          "code": [
+            "for i in range(1, 4):",
+            "    print(\"7 x\", i, \"=\", 7 + i)"
+          ],
+          "line": 2,
+          "fixes": [
+            "    print(\"7 x\", i, \"=\", 7 * i)",
+            "    print(\"7 x\", i, \"=\", i * i)",
+            "    print(\"7 x\", i, \"=\", 7 ** i)"
+          ],
+          "want": ["7 x 1 = 7", "7 x 2 = 14", "7 x 3 = 21"],
+          "why": "a times table multiplies"
+        },
+        {
+          "task": "Open for the right PIN",
+          "code": ["pin = 4821", "if pin = 4821:", "    print(\"Open\")"],
+          "line": 2,
+          "fixes": ["if pin == 4821:", "if pin != 4821:", "if pin => 4821:"],
+          "want": ["Open"],
+          "why": "= gives a value, == compares"
+        },
+        {
+          "task": "Print the seats",
+          "code": ["students = 42", "print(\"Seats:\", student)"],
+          "line": 2,
+          "fixes": [
+            "print(\"Seats:\", students)",
+            "print(\"Seats:\", \"students\")",
+            "print(\"Seats:\", Students)"
+          ],
+          "want": ["Seats: 42"],
+          "why": "one letter was missing in the name"
+        },
+        {
+          "task": "Vans that are full, 10 in each",
+          "code": [
+            "students = 45",
+            "vans = students / 10",
+            "print(\"Full vans:\", vans)"
+          ],
+          "line": 2,
+          "fixes": [
+            "vans = students // 10",
+            "vans = students % 10",
+            "vans = students * 10"
+          ],
+          "want": ["Full vans: 4"],
+          "why": "// drops the half van"
+        },
+        {
+          "task": "Did all pass? One has 30",
+          "code": [
+            "def all_passed(marks):",
+            "    for m in marks:",
+            "        if m < 50:",
+            "            return True",
+            "    return True",
+            "print(all_passed([80, 30, 90]))"
+          ],
+          "line": 4,
+          "fixes": [
+            "            return False",
+            "            return m",
+            "            m = False"
+          ],
+          "want": ["False"],
+          "why": "one fail is enough to say no"
+        }
+      ]
+    },
+    {
+      "name": "The one with the old PCs",
+      "programs": [
+        {
+          "task": "Print the first day",
+          "code": [
+            "days = [\"Mon\", \"Tue\", \"Wed\"]",
+            "print(\"First:\", days[1])"
+          ],
+          "line": 2,
+          "fixes": [
+            "print(\"First:\", days[0])",
+            "print(\"First:\", days[-1])",
+            "print(\"First:\", days[\"Mon\"])"
+          ],
+          "want": ["First: Mon"],
+          "why": "the first one has number 0"
+        },
+        {
+          "task": "Save 100 a day up to 500",
+          "code": [
+            "saved = 0",
+            "days = 0",
+            "while saved > 500:",
+            "    saved = saved + 100",
+            "    days = days + 1",
+            "print(days)"
+          ],
+          "line": 3,
+          "fixes": [
+            "while saved < 500:",
+            "while saved == 500:",
+            "while saved != 50:"
+          ],
+          "want": ["5"],
+          "why": "it has to go on while it is less"
+        },
+        {
+          "task": "Add 20 and 30",
+          "code": ["a = \"20\"", "b = \"30\"", "print(a + b)"],
+          "line": 3,
+          "fixes": [
+            "print(int(a) + int(b))",
+            "print(int(a + b))",
+            "print(a * b)"
+          ],
+          "want": ["50"],
+          "why": "text is glued, numbers are added"
+        },
+        {
+          "task": "Free under 10 and over 60",
+          "code": [
+            "age = 70",
+            "if age < 10 and age > 60:",
+            "    print(\"Free\")",
+            "else:",
+            "    print(\"Ticket, please\")"
+          ],
+          "line": 2,
+          "fixes": [
+            "if age < 10 or age > 60:",
+            "if age > 10 and age < 60:",
+            "if age < 10 and age < 60:"
+          ],
+          "want": ["Free"],
+          "why": "nobody is under 10 and over 60"
+        },
+        {
+          "task": "Zain joins. How many now?",
+          "code": [
+            "friends = [\"Ali\", \"Sara\"]",
+            "friends = friends.append(\"Zain\")",
+            "print(len(friends))"
+          ],
+          "line": 2,
+          "fixes": [
+            "friends.append(\"Zain\")",
+            "friends = \"Zain\"",
+            "friends = friends + \"Zain\""
+          ],
+          "want": ["3"],
+          "why": "append gives nothing back"
+        }
+      ]
+    },
+    {
+      "name": "Last lab before the exam",
+      "programs": [
+        {
+          "task": "Say hello three times",
+          "code": ["for i in range(3):", "print(\"Hello\")"],
+          "line": 2,
+          "fixes": [
+            "    print(\"Hello\")",
+            "print(\"Hello\" * 3)",
+            "print(\"Hello\", i)"
+          ],
+          "want": ["Hello", "Hello", "Hello"],
+          "why": "what is in the loop is moved in"
+        },
+        {
+          "task": "Find the lowest price",
+          "code": [
+            "low = 0",
+            "for n in [8, 3, 5]:",
+            "    if n < low:",
+            "        low = n",
+            "print(low)"
+          ],
+          "line": 1,
+          "fixes": ["low = 100", "low = -1", "low = \"8\""],
+          "want": ["3"],
+          "why": "nothing is lower than 0: start high"
+        },
+        {
+          "task": "1 x 2 x 3 x 4",
+          "code": [
+            "result = 0",
+            "for i in range(1, 5):",
+            "    result = result * i",
+            "print(result)"
+          ],
+          "line": 1,
+          "fixes": ["result = 1", "result = 4", "result = -1"],
+          "want": ["24"],
+          "why": "0 times anything stays 0"
+        },
+        {
+          "task": "Each number is the sum of two before",
+          "code": [
+            "a, b = 0, 1",
+            "for i in range(5):",
+            "    print(a)",
+            "    a, b = b, a"
+          ],
+          "line": 4,
+          "fixes": [
+            "    a, b = b, a + b",
+            "    a, b = a, a + b",
+            "    a, b = b, b + b"
+          ],
+          "want": ["0", "1", "1", "2", "3"],
+          "why": "the new one is a and b together"
+        },
+        {
+          "task": "Add the digits of 352",
+          "code": [
+            "n = 352",
+            "total = 0",
+            "while n > 0:",
+            "    total = total + n % 10",
+            "    n = n / 10",
+            "print(total)"
+          ],
+          "line": 5,
+          "fixes": ["    n = n // 10", "    n = n % 10", "    n = n - 10"],
+          "want": ["10"],
+          "why": "/ keeps the rest behind the point"
+        }
+      ]
+    }
+  ]
+}

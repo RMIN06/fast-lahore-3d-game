@@ -128,14 +128,23 @@ test('sit down, choose a game with a number, Esc leaves every one cleanly', asyn
   ].entries()) {
     await page.keyboard.press(`Digit${i + 1}`);
     await expect(page.getByTestId('mg-id')).toContainText(id);
-    await expect.poll(async () => (await state(page))[0]).toBe('intro');
     await expect(menu).toBeHidden();
-    // Into the game, not only its first card.
-    await page.waitForTimeout(700);
-    await page.keyboard.press(id === 'attendance' ? 'Digit1' : 'Space');
-    await expect.poll(async () => (await state(page))[0]).not.toBe('intro');
-    await page.waitForTimeout(1200);
-    await page.keyboard.press('Escape');
+    if (id === 'quiz') {
+      await expect(page.getByTestId('start-card')).toBeVisible();
+      await page.waitForTimeout(700);
+      await page.keyboard.press('KeyE');
+      await page.waitForTimeout(1200);
+      await page.keyboard.press('Escape');
+      await page.getByTestId('esc-leave').click();
+    } else {
+      await expect.poll(async () => (await state(page))[0]).toBe('intro');
+      // Into the game, not only its first card.
+      await page.waitForTimeout(700);
+      await page.keyboard.press(id === 'attendance' ? 'Digit1' : 'Space');
+      await expect.poll(async () => (await state(page))[0]).not.toBe('intro');
+      await page.waitForTimeout(1200);
+      await page.keyboard.press('Escape');
+    }
     // The player sits in the same chair again.
     await expect(menu).toBeVisible();
     await expectClean(page, id, 'exited', before);
@@ -183,27 +192,90 @@ test('paper throw: fourteen sheets and a result', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('surprise quiz: whispers, and eight right answers', async ({ page }) => {
+/** Games with a start card: phone, card, E. */
+async function begin(page: Page, id: string, mode: string) {
+  const before = await world(page);
+  await page.keyboard.press('KeyP');
+  const phone = page.getByRole('dialog', { name: 'Phone' });
+  await phone.getByRole('tab', { name: 'Games' }).click();
+  await page.waitForTimeout(300);
+  await phone.getByTestId(`play-${id}-${mode}`).click();
+  await expect(phone).toBeHidden();
+  await expect(page.getByTestId('start-card')).toBeVisible();
+  // No clock and no game behind the card.
+  await expect.poll(async () => (await state(page))[0]).toBeTruthy();
+  const waiting = await state(page);
+  await page.waitForTimeout(600);
+  expect((await state(page))[0]).toBe(waiting[0]);
+  await page.keyboard.press('KeyE');
+  await expect(page.getByTestId('start-card')).toBeHidden();
+  return before;
+}
+
+test('class quiz: books, papers, a whisper, ten ticks, the red pen', async ({
+  page,
+}) => {
   test.setTimeout(300_000);
   const errors = await setup(page);
   await goTo(page, `space:${ROOM}`);
-  const before = await play(page, 'quiz', 'surprise');
-  let heard = 0,
-    last = '';
-  await finish(page, async ([phase, , index, , answer]) => {
-    if (phase !== 'ask' || index === last) return;
-    if (index === '0') {
-      await page.keyboard.down('KeyA');
-      await expect(page.locator('.class-hud__talk.is-left li')).toBeVisible();
-      await page.keyboard.up('KeyA');
-      heard += 1;
-    }
-    last = index!;
-    await page.keyboard.press(`Digit${Number(answer) + 1}`);
-  });
-  expect(heard).toBe(1);
+  const before = await begin(page, 'quiz', 'surprise');
+  let heard = false;
+  const seen = new Set<string>();
+  const end = Date.now() + 240_000;
+  while (Date.now() < end) {
+    const [phase, , at, done, answer, , here] = await state(page);
+    if (!phase) break;
+    seen.add(phase);
+    if (phase === 'write' && done !== '10') {
+      if (!heard) {
+        await page.keyboard.down('KeyA');
+        await expect(page.locator('.class-hud__talk.is-left li')).toBeVisible();
+        await page.keyboard.up('KeyA');
+        heard = true;
+      }
+      await page.keyboard.press(`Digit${Number(answer) + 1}`);
+      // The pen writes, then goes to the next question.
+      await expect
+        .poll(async () => {
+          const s = await state(page);
+          return s[0] !== 'write' || s[2] !== at || s[3] === '10';
+        })
+        .toBe(true);
+    } else if (phase !== 'deal' || here === 'here')
+      await page.keyboard.press('KeyE');
+    await page.waitForTimeout(250);
+  }
+  expect([...seen]).toEqual(
+    expect.arrayContaining(['books', 'deal', 'count', 'write', 'mark', 'back']),
+  );
   await expectClean(page, 'quiz', 'finished', before);
-  await expect(page.getByTestId('mg-result')).toContainText('8 of 8');
+  await expect(page.getByTestId('mg-result')).toContainText('10 of 10');
+  expect(errors).toEqual([]);
+});
+
+test('CS lab: one computer burns, four programs run', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errors = await setup(page);
+  await goTo(page, 'space:A-G-CSLAB1');
+  const before = await begin(page, 'labdebug', 'lab');
+  const seen = new Set<string>();
+  const end = Date.now() + 240_000;
+  while (Date.now() < end) {
+    const [phase, index, line, right] = await state(page);
+    if (!phase) break;
+    seen.add(phase);
+    if (phase === 'find') await page.keyboard.press(`Digit${line}`);
+    else if (phase === 'fix') {
+      const wrong = (Number(right) % 3) + 1;
+      await page.keyboard.press(`Digit${index === '1' ? wrong : right}`);
+      await page.waitForTimeout(1600);
+      await page.keyboard.press('KeyR');
+    } else if (phase === 'end') await page.keyboard.press('KeyE');
+    await page.waitForTimeout(400);
+  }
+  expect(seen).toContain('crash');
+  await expectClean(page, 'labdebug', 'finished', before);
+  await expect(page.getByTestId('mg-result')).toContainText('4 of 5');
   expect(errors).toEqual([]);
 });
 
