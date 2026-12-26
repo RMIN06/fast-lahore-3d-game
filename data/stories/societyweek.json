@@ -131,7 +131,8 @@
       "Is this the bus queue?",
       "Paper! Give me paper!"
     ],
-    "crowd": 14
+    "crowd": 20,
+    "drummer": { "id": "danish", "body": "male", "shirt": "#8c3b2e" }
   },
   "puddles": {
     "place": { "label": "the car park", "area": "car-parking" },

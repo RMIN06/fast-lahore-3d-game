@@ -28,13 +28,14 @@ import { Pointing } from '../../minigames/free/pointing';
 import type { WorldHud } from '../../minigames/types';
 import { parseTime } from '../../systems/time';
 import { FAIR } from '../../systems/weather';
+import { drawnGroundAt } from '../../world/footing';
 import type { Actor } from '../kit/cast';
 import { openPlace } from '../kit/ground';
 import { spotOf } from '../kit/places';
 import { Props, SIGN } from '../kit/props';
 import { Forge, own, visit } from '../kit/scene';
 import type { Script, Stage, Step } from '../kit/stage';
-import { Acting, Frame, missionDone, Words } from './club';
+import { Acting, aside, Frame, missionDone, Words } from './club';
 import type { Club } from './club';
 import type { SocietyData } from './data';
 import { quiz } from './sheet';
@@ -131,7 +132,10 @@ export class Puddles implements Club {
     fxWant('societyweek', 'radio');
     const { puddles: d } = data;
     const from = spotOf(d.place).position;
-    this.frame = new Frame(openPlace(from, 8, 30) ?? from, 0);
+    const at = openPlace(from, 8, 30) ?? from;
+    // People stand on the ground, the water lies on the paving as it is drawn.
+    const feet = new Frame(at, 0);
+    this.frame = new Frame([at[0], drawnGroundAt(at[0], at[2]), at[2]], 0);
     this.words = new Words(s);
     this.acting = new Acting(s);
     s.at(d.day, parseTime(d.time), { ...FAIR, cloud: 0.62, wind: [1.2, 0.6] });
@@ -145,24 +149,24 @@ export class Puddles implements Club {
     // Those who folded the other boats, and Nimra at the string.
     const fans = data.planes.crowd;
     const places = [
-      [-7.3, 1.9],
-      [-3.6, 5.9],
-      [1.5, 3.4],
-      [-6.6, -4.2],
-      [3.2, -5.6],
-      [7.4, 0.4],
+      [-7.9, 1.6],
+      [-3.4, 2.1],
+      [2.2, 0.4],
+      [-7.2, -3.6],
+      [3.6, -6.3],
+      [7.6, 2.4],
     ] as const;
     fans.slice(0, places.length).forEach((p, i) => {
       const a = s.cast.add(p);
       const [x, z] = places[i]!;
-      a.put(this.frame.free(x, z), 0);
+      a.put(feet.free(x, z), 0);
       a.nameless = true;
       a.face = this.frame.world(0, 0, 0);
       this.people.push(a);
     });
     this.nimra = s.cast.add(data.helper);
-    const end = pointAt(FINISH + 0.2, 1.7);
-    this.nimra.put(this.frame.free(...end), 0);
+    const end = pointAt(FINISH + 0.4, 2);
+    this.nimra.put(feet.free(...end), 0);
     this.nimra.face = this.frame.world(...triple(pointAt(FINISH - 1)));
     if (s.drawn) this.art = this.draw();
     for (const load of Object.values(water))
@@ -290,7 +294,7 @@ export class Puddles implements Club {
     STONES.forEach((p, i) => {
       f.add(
         'matte',
-        new DodecahedronGeometry(1, 1),
+        new DodecahedronGeometry(1, 0),
         i % 2 ? '#8b8478' : '#77736c',
         [p.x, 0.03, p.z],
         [i, i * 2.1, 0],
@@ -451,23 +455,34 @@ export class Puddles implements Club {
     puffs.frustumCulled = false;
     puffs.renderOrder = 4;
     root.add(puffs);
-    // The mouth: two pursed lips where the mouse is, turned to the boat.
+    // The mouth: two lips where the mouse is, turned to the player.
     const lips = new Group();
     const mouth = new Forge();
+    const lip = new SphereGeometry(1, 18, 12);
+    for (const x of [-1, 1])
+      mouth.add(
+        'glow',
+        lip.clone(),
+        '#e8615a',
+        [x * 0.021, 0.021, 0],
+        [0, 0, x * -0.42],
+        [0.034, 0.015, 0.013],
+      );
     mouth.add(
       'glow',
-      new TorusGeometry(0.036, 0.013, 10, 26),
-      '#e8615a',
-      [0, 0.075, 0],
+      lip.clone(),
+      '#d94f4b',
+      [0, -0.021, 0],
       [0, 0, 0],
-      [1.15, 0.85, 1],
+      [0.042, 0.017, 0.013],
     );
     mouth.add(
       'glow',
-      new CircleGeometry(0.03, 20),
-      '#5a1a1c',
-      [0, 0.075, 0.002],
-      [0, Math.PI, 0],
+      lip,
+      '#4a1418',
+      [0, 0.001, -0.006],
+      [0, 0, 0],
+      [0.034, 0.02, 0.006],
     );
     mouth.into(s, lips);
     root.add(lips);
@@ -485,7 +500,11 @@ export class Puddles implements Club {
     sign.mesh.position.set((ax + bx) / 2, 0.76, (az + bz) / 2);
     const bf = stream[Math.round(FINISH / STEP)]!;
     sign.mesh.rotation.y = Math.atan2(-bf.dx, -bf.dz);
-    (sign.mesh.material as MeshStandardMaterial).side = DoubleSide;
+    const plain = props.box([0.64, 0.26, 0.012], [0, 0, 0], '#efe9da');
+    plain.position.copy(sign.mesh.position);
+    plain.position.x += bf.dx * 0.01;
+    plain.position.z += bf.dz * 0.01;
+    plain.rotation.y = sign.mesh.rotation.y;
     return { shells, frog, rings, puffs, lips, waves };
   }
 
@@ -648,15 +667,15 @@ export class Puddles implements Club {
       );
     });
     const me = boats[0]!;
-    art.lips.position.set(this.mouth.x, 0.01, this.mouth.z);
-    art.lips.rotation.y = Math.atan2(
-      -(me.x - this.mouth.x),
-      -(me.z - this.mouth.z),
-    );
-    art.lips.visible = this.view === 'race';
-    art.lips.scale.setScalar(
-      me.blows ? 1.15 + 0.08 * Math.sin(t * 40) : me.empty ? 1.5 : 1,
-    );
+    // Pursed while it blows, wide open when the breath is gone.
+    const { lips } = art;
+    lips.position.set(this.mouth.x, 0.085, this.mouth.z);
+    lips.quaternion.copy(this.mouse.camera.quaternion);
+    lips.visible = this.view === 'race';
+    const shake = me.blows ? 0.06 * Math.sin(t * 40) : 0;
+    if (me.blows) lips.scale.set(0.95 + shake, 1.35 - shake, 1.4);
+    else if (me.empty) lips.scale.set(1.5, 2.3, 1.4);
+    else lips.scale.set(1.5, 1.4, 1.4);
     this.sits(art.frog);
   }
 
@@ -854,6 +873,7 @@ export class Puddles implements Club {
       eye.set(x + 1.5 + 0.35 * Math.sin(t), 0.5, z + 1.05 + 0.2 * Math.cos(t));
       look.set(x - 0.35, 0.08, z - 0.35);
       fov = 46;
+      aside(eye, look, 0.42);
     } else if (view === 'race') {
       const k = Math.min(1, this.dt * 2.6);
       ahead.x += (you.x - ahead.x) * Math.min(1, this.dt * 6);
@@ -1129,23 +1149,22 @@ function boat() {
       uv.push(0.25 + q[0] * 1.8 + q[1] * 0.4, 0.5 + q[2] * 2.6);
     }
   };
-  const bow = [0, 0.095, -0.165] as const,
-    stern = [0, 0.095, 0.165] as const;
-  const keelF = [0, 0, -0.075] as const,
-    keelB = [0, 0, 0.075] as const;
+  const bow = [0, 0.1, -0.17] as const,
+    stern = [0, 0.1, 0.17] as const,
+    keelF = [0, 0, -0.07] as const,
+    keelB = [0, 0, 0.07] as const,
+    top = [0, 0.2, 0] as const;
   for (const s of [-1, 1]) {
-    const rimF = [s * 0.058, 0.062, -0.03] as const,
-      rimB = [s * 0.058, 0.062, 0.03] as const;
-    // Side of the hull, folded twice.
-    add(bow, keelF, rimF);
-    add(keelF, keelB, rimB);
-    add(keelF, rimB, rimF);
-    add(keelB, stern, rimB);
-    // The sail in the middle.
-    add([0, 0.185, 0], [s * 0.03, 0.045, -0.085], [s * 0.03, 0.045, 0.085]);
-    // The deck between rim and sail.
-    add(rimF, rimB, [s * 0.026, 0.045, 0.05]);
-    add(rimF, [s * 0.026, 0.045, 0.05], [s * 0.026, 0.045, -0.05]);
+    const rim = [s * 0.066, 0.062, 0] as const;
+    // One side of the hull, from bow to stern.
+    add(bow, keelF, rim);
+    add(keelF, keelB, rim);
+    add(keelB, stern, rim);
+    // The sail stands in it like a small tent.
+    const f = [s * 0.02, 0.035, -0.1] as const,
+      q = [s * 0.02, 0.035, 0.1] as const;
+    add(top, f, q);
+    add(f, [0, 0.03, -0.12], q);
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(at), 3));

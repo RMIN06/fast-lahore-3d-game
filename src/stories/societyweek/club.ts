@@ -1,3 +1,4 @@
+import type { Vector3 } from 'three';
 import type { Vec3, WorldHud } from '../../minigames/types';
 import type { ActName } from '../../realism/acts';
 import { reward } from '../../state/conduct-store';
@@ -84,6 +85,16 @@ export class Frame {
     const p = this.world(x, 0, z);
     return clearNear(p, { to, open: false }) ?? p;
   }
+}
+
+/** Turns the view so that what it looked at stands beside the start card. */
+export function aside(eye: Vector3, look: Vector3, angle: number): void {
+  const x = look.x - eye.x,
+    z = look.z - eye.z,
+    c = Math.cos(angle),
+    n = Math.sin(angle);
+  look.x = eye.x + c * x + n * z;
+  look.z = eye.z - n * x + c * z;
 }
 
 export const missionDone = (): void =>
