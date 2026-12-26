@@ -413,6 +413,24 @@ export function slip(
         color: '#b9bfdd',
         weight: 600,
       });
+      // Circles are drawn: the font has no sign for them.
+      if (/^[●○]+$/.test(value)) {
+        const color = hot ? '#ff9d86' : ink.white;
+        [...value]
+          .reverse()
+          .forEach((sign, n) =>
+            circle(
+              c,
+              169 - n * 18,
+              y,
+              6,
+              sign === '●' ? color : PANEL,
+              color,
+              2,
+            ),
+          );
+        return;
+      }
       text(c, value, 176, y, {
         size: 21,
         align: 'right',

@@ -5,7 +5,6 @@ import {
   during,
   ease,
   glow,
-  hand,
   ink,
   label,
   lerp,
@@ -21,6 +20,9 @@ import {
   text,
   timer,
   waves,
+  circle,
+  oval,
+  shade,
 } from '../kit';
 import type { C } from '../kit';
 import type { Tutorial } from '../types';
@@ -144,29 +146,39 @@ function inHand(c: C, up: number, p: Page, w = 138, x = 480, y = 392) {
   if (up <= 0) return;
   const top = lerp(700, y, up);
   glow(c, x, top, w * 2.1, '#a9d8ff', 0.42 * up);
-  const wx = x + w * 0.92,
-    wy = top + w * 1.12,
-    turn = 222;
-  hand(c, {
-    x: wx,
-    y: wy,
-    size: w * 1.42,
-    turn,
-    palm: true,
-    shape: [p.holds ? 0.42 : 0.18, 0.5, 0.52, 0.56, 0.62],
-    sleeve: ink.teal,
-    arm: 1.2,
-    hold: () => {
-      // Back to the stage: the phone stands upright in the palm.
-      c.scale(1, -1);
-      c.rotate((-turn * Math.PI) / 180);
-      c.translate(-wx, -wy);
-      phone(c, x, top, w, { screen: () => page(c, w, p) });
-      c.translate(wx, wy);
-      c.rotate((turn * Math.PI) / 180);
-      c.scale(1, -1);
-    },
-  });
+  // The hand comes from the lower right: palm behind the phone, one thumb on it.
+  const skin = '#d39a6c',
+    dark = shade(skin, -0.45),
+    edge = Math.max(4, w * 0.036);
+  const limb = (
+    way: readonly [number, number, number, number, number, number],
+    wide: number,
+    fill: string,
+    rim = dark,
+  ) => {
+    const [ax, ay, mx, my, bx, by] = way;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(x + ax * w, top + ay * w);
+    c.quadraticCurveTo(x + mx * w, top + my * w, x + bx * w, top + by * w);
+    c.strokeStyle = rim;
+    c.lineWidth = wide * w + edge;
+    c.stroke();
+    c.strokeStyle = fill;
+    c.lineWidth = wide * w;
+    c.stroke();
+  };
+  limb([1.5, 2, 1.1, 1.6, 0.95, 1.42], 0.46, ink.teal, shade(ink.teal, -0.45));
+  limb([0.88, 1.3, 0.7, 1.05, 0.34, 0.72], 0.5, skin);
+  phone(c, x, top, w, { screen: () => page(c, w, p) });
+  const lift = p.holds ? 0 : 0.05;
+  limb([0.74, 1.12, 0.68, 0.66, 0.2, 0.68 - lift], 0.2, skin);
+  // No line where the thumb grows out of the hand.
+  circle(c, x + 0.77 * w, top + 1.13 * w, 0.125 * w, skin);
+  // Its nail.
+  at(c, x + 0.17 * w, top + (0.675 - lift) * w, { turn: 4 }, () =>
+    oval(c, 0, 0, 0.055 * w, 0.045 * w, '#f0c9a4', dark, 1.4),
+  );
 }
 /** Your own desk at the lower edge. */
 function ownDesk(c: C) {
