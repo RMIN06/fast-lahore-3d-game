@@ -2,12 +2,242 @@
  {
   "game": "futsal",
   "tongue": "ur",
+  "name": "welcome-0",
+  "text": "Assalam o alaikum! Futsal ki shaam, aur main Zubair!",
+  "say": "अस्सलाम ओ अलैकुम! फ़ुटसल की शाम, और मैं ज़ुबैर!",
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "welcome-1",
+  "text": "Roshni, josh, FAST Lahore... aaj futsal hai!",
+  "say": "रोशनी, जोश, फ़ास्ट लाहौर... आज फ़ुटसल है!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "welcome-2",
+  "text": "Jaali ke peeche dost jama hain... aur yahan Zubair hai!",
+  "say": "जाली के पीछे दोस्त जमा हैं... और यहाँ ज़ुबैर है!",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "welcome+-0",
+  "text": "Chhota court, tez khel... saans lene ka waqt nahi milega!",
+  "say": "छोटा कोर्ट, तेज़ खेल... साँस लेने का वक़्त नहीं मिलेगा!",
+  "mood": "calm",
+  "style": "lively and quick, enjoying the match",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
   "name": "welcome+-1",
   "text": "Main goal ginne ke liye ungliyan garam kar raha hoon!",
   "say": "मैं गोल गिनने के लिए उँगलियाँ गरम कर रहा हूँ!",
   "mood": "calm",
   "style": "lively and quick, enjoying the match",
   "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "kickoff-0",
+  "text": "Seeti baji... aur gend chal pari!",
+  "say": "सीटी बजी... और गेंद चल पड़ी!",
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "kickoff-1",
+  "text": "Chaliye ji, khel shuru! Nazar mat hataiye!",
+  "say": "चलिए जी, खेल शुरू! नज़र मत हटाइए!",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "kickoff-2",
+  "text": "Beech mein gend... dono taraf josh... aur shuru!",
+  "say": "बीच में गेंद... दोनों तरफ़ जोश... और शुरू!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "kickoff-3",
+  "text": "Intezaar khatam! Ab sirf paaon bolenge!",
+  "say": "इंतज़ार ख़त्म! अब सिर्फ़ पाँव बोलेंगे!",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 10
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "second-half-0",
+  "text": "Doosra half! Ab ghalati ki gunjaish nahi!",
+  "say": "दूसरा हाफ़! अब ग़लती की गुंजाइश नहीं!",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "second-half-1",
+  "text": "Sides badal gayin... iraade wahi hain! Phir shuru!",
+  "say": "साइड्स बदल गईं... इरादे वही हैं! फिर शुरू!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "second-half-2",
+  "text": "Thak gaye? Abhi nahi! Aadha match baaqi hai!",
+  "say": "थक गए? अभी नहीं! आधा मैच बाक़ी है!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "golden-0",
+  "text": "Ab jo goal karega... woh jeetega! Bas ek goal!",
+  "say": "अब जो गोल करेगा... वो जीतेगा! बस एक गोल!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "golden-1",
+  "text": "Golden goal! Ek ghalati... aur kahani khatam!",
+  "say": "गोल्डन गोल! एक ग़लती... और कहानी ख़त्म!",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "build-0",
+  "text": "Idhar... phir udhar... koi jaldi nahi.",
+  "say": "इधर... फिर उधर... कोई जल्दी नहीं।",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "build-1",
+  "text": "Gend ghuma rahe hain... raasta dhoond rahe hain...",
+  "say": "गेंद घुमा रहे हैं... रास्ता ढूँढ रहे हैं...",
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "build-2",
+  "text": "Ek pass... ek aur... sabr se khel rahe hain.",
+  "say": "एक पास... एक और... सब्र से खेल रहे हैं।",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "build-3",
+  "text": "Peeche se dobara... aaram se bana rahe hain.",
+  "say": "पीछे से दोबारा... आराम से बना रहे हैं।",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 10
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "build-4",
+  "text": "Chhote chhote pass... gend pairon se chipki hui.",
+  "say": "छोटे छोटे पास... गेंद पैरों से चिपकी हुई।",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 11
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "build-5",
+  "text": "Sar utha ke khel rahe hain... samajhdari se.",
+  "say": "सर उठा के खेल रहे हैं... समझदारी से।",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 12
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "build-6",
+  "text": "Doosri team daur rahi hai... gend nahi mil rahi.",
+  "say": "दूसरी टीम दौड़ रही है... गेंद नहीं मिल रही।",
+  "mood": "calm",
+  "style": "lively and quick, enjoying the match",
+  "seed": 13
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "attack-0",
+  "text": "Aage barha... aur aage...",
+  "say": "आगे बढ़ा... और आगे...",
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "attack-1",
+  "text": "Jagah mili... aur chala...",
+  "say": "जगह मिली... और चला...",
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "attack-2",
+  "text": "Goal saamne hai...",
+  "say": "गोल सामने है...",
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 9
  },
  {
   "game": "futsal",
@@ -22,12 +252,142 @@
  {
   "game": "futsal",
   "tongue": "ur",
+  "name": "attack-4",
+  "text": "Khatra... khatra hai...",
+  "say": "ख़तरा... ख़तरा है...",
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 11
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "attack-5",
+  "text": "Nikla... nikal gaya...",
+  "say": "निकला... निकल गया...",
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 12
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "attack-6",
+  "text": "Keeper, sambhal ja...",
+  "say": "कीपर, सँभल जा...",
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 13
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "feint-0",
+  "text": "Arrey! Kidhar gaya woh?",
+  "say": "अरे! किधर गया वो?",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "feint-1",
+  "text": "Idhar tha... udhar nikla!",
+  "say": "इधर था... उधर निकला!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "feint-2",
+  "text": "Dhoondta reh gaya!",
+  "say": "ढूँढता रह गया!",
+  "mood": "calm",
+  "style": "lively and quick, enjoying the match",
+  "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "feint-3",
+  "text": "Chakma! Kya chakma!",
+  "say": "चकमा! क्या चकमा!",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 10
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "feint-4",
+  "text": "Peeche chhor diya usay!",
+  "say": "पीछे छोड़ दिया उसे!",
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 11
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "feint-5",
+  "text": "Pairon ka kamaal hai!",
+  "say": "पैरों का कमाल है!",
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 12
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "shoot-0",
+  "text": "Maara...",
+  "say": "मारा...",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "shoot-1",
+  "text": "Shot...",
+  "say": "शॉट...",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
   "name": "shoot-2",
   "text": "Chala di...",
   "say": "चला दी...",
   "mood": "shout",
   "style": "shouting with joy at the top of his voice, wildly excited",
   "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "shoot-3",
+  "text": "Goal par...",
+  "say": "गोल पर...",
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 10
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "shoot-4",
+  "text": "Yeh lo...",
+  "say": "ये लो...",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 11
  },
  {
   "game": "futsal",
@@ -42,12 +402,882 @@
  {
   "game": "futsal",
   "tongue": "ur",
+  "name": "long-shot-0",
+  "text": "Door se...",
+  "say": "दूर से...",
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "long-shot-1",
+  "text": "Wahin se...",
+  "say": "वहीं से...",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "long-shot-2",
+  "text": "Itni door se...",
+  "say": "इतनी दूर से...",
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "long-shot-3",
+  "text": "Lamba shot...",
+  "say": "लंबा शॉट...",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 10
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-us-0",
+  "text": "Goal! Goal! Goal! Neeli team ne jaal hila diya!",
+  "say": "गोल! गोल! गोल! नीली टीम ने जाल हिला दिया!",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-us-1",
+  "text": "Andar! Andar hai! Apne larkon ka goal!",
+  "say": "अंदर! अंदर है! अपने लड़कों का गोल!",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-us-2",
+  "text": "Gend jaal mein... aur neeli team ki khushi dekho! Goal!",
+  "say": "गेंद जाल में... और नीली टीम की ख़ुशी देखो! गोल!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-us-3",
+  "text": "Likh do board par! Neeli team ka goal!",
+  "say": "लिख दो बोर्ड पर! नीली टीम का गोल!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 10
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-us-4",
+  "text": "Dekha? Dekha aap ne? Yeh hota hai goal!",
+  "say": "देखा? देखा आप ने? ये होता है गोल!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 11
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-us-5",
+  "text": "Haan bhai haan! Neeli team, goal! Kya baat hai!",
+  "say": "हाँ भाई हाँ! नीली टीम, गोल! क्या बात है!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 12
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-us-6",
+  "text": "Isi ka intezaar tha... isi ka! Goal!",
+  "say": "इसी का इंतज़ार था... इसी का! गोल!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 13
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-us-7",
+  "text": "Shor barhao! Neeli shirt walon ne goal maar diya!",
+  "say": "शोर बढ़ाओ! नीली शर्ट वालों ने गोल मार दिया!",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 14
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-them-0",
+  "text": "Nahi... nahi... goal ho gaya. Laal team khush hai.",
+  "say": "नहीं... नहीं... गोल हो गया। लाल टीम ख़ुश है।",
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-them-1",
+  "text": "Laal team ka goal! Ab jawab dena parega!",
+  "say": "लाल टीम का गोल! अब जवाब देना पड़ेगा!",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-them-2",
+  "text": "Dil baith gaya... gend jaal mein hai. Laal team ka goal.",
+  "say": "दिल बैठ गया... गेंद जाल में है। लाल टीम का गोल।",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-them-3",
+  "text": "Defence so gaya tha kya? Laal team ne goal kar diya!",
+  "say": "डिफ़ेंस सो गया था क्या? लाल टीम ने गोल कर दिया!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 10
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-them-4",
+  "text": "Maanna parega, acha goal tha! Laal team ka.",
+  "say": "मानना पड़ेगा, अच्छा गोल था! लाल टीम का।",
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 11
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-them-5",
+  "text": "Oho... rok nahi sake. Goal, laal shirt walon ka.",
+  "say": "ओहो... रोक नहीं सके। गोल, लाल शर्ट वालों का।",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 12
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-late-0",
+  "text": "Aakhri lamhon mein... goal! Yeh kya ho gaya!",
+  "say": "आख़िरी लम्हों में... गोल! ये क्या हो गया!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-late-1",
+  "text": "Ghari dekho! Ghari dekho! Is waqt goal!",
+  "say": "घड़ी देखो! घड़ी देखो! इस वक़्त गोल!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-late-2",
+  "text": "Waqt khatam ho raha tha... aur goal aa gaya! Goal!",
+  "say": "वक़्त ख़त्म हो रहा था... और गोल आ गया! गोल!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-late-3",
+  "text": "Seeti munh mein thi referee ke... aur goal! Goal!",
+  "say": "सीटी मुँह में थी रेफ़री के... और गोल! गोल!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 10
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-long-0",
+  "text": "Wahan se koi maarta hai? Goal! Goal!",
+  "say": "वहाँ से कोई मारता है? गोल! गोल!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-long-1",
+  "text": "Door se chali... aur seedhi jaal mein! Goal!",
+  "say": "दूर से चली... और सीधी जाल में! गोल!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-long-2",
+  "text": "Rocket tha yeh, rocket! Door se goal!",
+  "say": "रॉकेट था ये, रॉकेट! दूर से गोल!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-long-3",
+  "text": "Keeper sochta reh gaya... itni door ka goal!",
+  "say": "कीपर सोचता रह गया... इतनी दूर का गोल!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 10
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-header-or-volley-0",
+  "text": "Aati hui gend par... seedha goal! Lajawab!",
+  "say": "आती हुई गेंद पर... सीधा गोल! लाजवाब!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-header-or-volley-1",
+  "text": "Hawa mein mili... aur jaal mein bheji! Goal!",
+  "say": "हवा में मिली... और जाल में भेजी! गोल!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-header-or-volley-2",
+  "text": "Kya timing hai yaar! Urti hui gend... aur goal!",
+  "say": "क्या टाइमिंग है यार! उड़ती हुई गेंद... और गोल!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-header-or-volley-3",
+  "text": "Rokna kaisa? Ek hi touch... aur goal!",
+  "say": "रोकना कैसा? एक ही टच... और गोल!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 10
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-equal-0",
+  "text": "Hisaab barabar! Na koi aage, na koi peeche!",
+  "say": "हिसाब बराबर! न कोई आगे, न कोई पीछे!",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-equal-1",
+  "text": "Goal! Score barabar! Match phir se khul gaya!",
+  "say": "गोल! स्कोर बराबर! मैच फिर से खुल गया!",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-equal-2",
+  "text": "Wapas aa gaye! Wapas aa gaye! Dono barabar!",
+  "say": "वापस आ गए! वापस आ गए! दोनों बराबर!",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-equal-3",
+  "text": "Tarazu seedha ho gaya! Goal... aur barabari!",
+  "say": "तराज़ू सीधा हो गया! गोल... और बराबरी!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 10
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-own-0",
+  "text": "Arrey! Apne hi goal mein! Yeh kya kar diya!",
+  "say": "अरे! अपने ही गोल में! ये क्या कर दिया!",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-own-1",
+  "text": "Haye bechara... apni hi team ke khilaaf goal.",
+  "say": "हाय बेचारा... अपनी ही टीम के ख़िलाफ़ गोल।",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-own-2",
+  "text": "Ghalat taraf! Ghalat taraf bhai! Own goal!",
+  "say": "ग़लत तरफ़! ग़लत तरफ़ भाई! ओन गोल!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-us-again-0",
+  "text": "Phir neeli team! Phir goal! Koi rok ke dikhaye!",
+  "say": "फिर नीली टीम! फिर गोल! कोई रोक के दिखाए!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-us-again-1",
+  "text": "Abhi jashn khatam nahi hua tha... ek aur goal!",
+  "say": "अभी जश्न ख़त्म नहीं हुआ था... एक और गोल!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-us-again-2",
+  "text": "Ruk hi nahi rahe yeh larke! Neeli team, goal!",
+  "say": "रुक ही नहीं रहे ये लड़के! नीली टीम, गोल!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal-us-again-3",
+  "text": "Goal par goal! Neeli team ne darwaza tor diya!",
+  "say": "गोल पर गोल! नीली टीम ने दरवाज़ा तोड़ दिया!",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 10
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal+-0",
+  "text": "Dobara chalao bhai! Main ne palak jhapak li thi!",
+  "say": "दोबारा चलाओ भाई! मैं ने पलक झपक ली थी!",
+  "mood": "calm",
+  "style": "lively and quick, enjoying the match",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal+-1",
+  "text": "Yeh goal main apne bachon ko sunaunga!",
+  "say": "ये गोल मैं अपने बच्चों को सुनाऊँगा!",
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal+-2",
+  "text": "Keeper se mat poochhna abhi... bas mat poochhna.",
+  "say": "कीपर से मत पूछना अभी... बस मत पूछना।",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal+-3",
+  "text": "Jaal abhi tak hil raha hai, dekhiye!",
+  "say": "जाल अभी तक हिल रहा है, देखिए!",
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 10
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal+-4",
+  "text": "Itni si jagah thi... aur gend nikal gayi!",
+  "say": "इतनी सी जगह थी... और गेंद निकल गई!",
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 11
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal+-5",
+  "text": "Poora campus sun le... yahan goal hua hai!",
+  "say": "पूरा कैंपस सुन ले... यहाँ गोल हुआ है!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 12
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "goal+-6",
+  "text": "Mera gala gaya... lekin goal ke liye sab maaf!",
+  "say": "मेरा गला गया... लेकिन गोल के लिए सब माफ़!",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 13
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "save-dive-0",
+  "text": "Ur gaya keeper! Ur gaya! Bacha liya!",
+  "say": "उड़ गया कीपर! उड़ गया! बचा लिया!",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "save-dive-1",
+  "text": "Goal tha yeh! Goal tha... magar keeper nahi maana!",
+  "say": "गोल था ये! गोल था... मगर कीपर नहीं माना!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "save-dive-2",
+  "text": "Poora khinch gaya... ungliyan laga deen! Kya save hai!",
+  "say": "पूरा खिंच गया... उँगलियाँ लगा दीं! क्या सेव है!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "save-dive-3",
+  "text": "Nahi jaane di! Keeper ne jaan laga di!",
+  "say": "नहीं जाने दी! कीपर ने जान लगा दी!",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 10
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "save-dive-4",
+  "text": "Kahan se aaya yeh haath? Kahan se? Bacha liya!",
+  "say": "कहाँ से आया ये हाथ? कहाँ से? बचा लिया!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 11
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "save-dive-5",
+  "text": "Cheetay ki chhalaang! Zabardast save!",
+  "say": "चीते की छलाँग! ज़बरदस्त सेव!",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 12
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "save-dive-6",
+  "text": "Main goal bolne hi wala tha... keeper ne rok li!",
+  "say": "मैं गोल बोलने ही वाला था... कीपर ने रोक ली!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 13
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "save-catch-0",
+  "text": "Aaram se haathon mein. Keeper ka roz ka kaam.",
+  "say": "आराम से हाथों में। कीपर का रोज़ का काम।",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "save-catch-1",
+  "text": "Pakar ke seene se laga li! Gend keeper ki!",
+  "say": "पकड़ के सीने से लगा ली! गेंद कीपर की!",
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "save-catch-2",
+  "text": "Thaam li keeper ne... jaise phool pakra ho.",
+  "say": "थाम ली कीपर ने... जैसे फूल पकड़ा हो।",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "save-catch-3",
+  "text": "Keeper jagah par tha. Gend haathon mein band.",
+  "say": "कीपर जगह पर था। गेंद हाथों में बंद।",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 10
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "save-catch-4",
+  "text": "Chipak gayi haathon se! Chhootne wali nahi!",
+  "say": "चिपक गई हाथों से! छूटने वाली नहीं!",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 11
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "save-feet-0",
+  "text": "Pair se! Pair se rok li keeper ne!",
+  "say": "पैर से! पैर से रोक ली कीपर ने!",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "save-feet-1",
+  "text": "Haath nahi, to taang sahi! Bacha liya!",
+  "say": "हाथ नहीं, तो टाँग सही! बचा लिया!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "save-feet-2",
+  "text": "Keeper ne taang ara di! Goal nahi hoga!",
+  "say": "कीपर ने टाँग अड़ा दी! गोल नहीं होगा!",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "save-feet-3",
+  "text": "Joote ne kaam dikha diya! Keeper ne bacha li!",
+  "say": "जूते ने काम दिखा दिया! कीपर ने बचा ली!",
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 10
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "save+-0",
+  "text": "Is keeper ka aaj khana meri taraf se!",
+  "say": "इस कीपर का आज खाना मेरी तरफ़ से!",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "save+-1",
+  "text": "Striker ko yaqeen nahi aa raha... mujhe bhi nahi!",
+  "say": "स्ट्राइकर को यक़ीन नहीं आ रहा... मुझे भी नहीं!",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "save+-2",
+  "text": "Kehte hain keeper aadhi team hai... yeh to poori hai!",
+  "say": "कहते हैं कीपर आधी टीम है... ये तो पूरी है!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "save+-3",
+  "text": "Goal bachana bhi goal karne jaisa hai bhai!",
+  "say": "गोल बचाना भी गोल करने जैसा है भाई!",
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 10
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "post-0",
+  "text": "Post! Post se lagi! Itna qareeb!",
+  "say": "पोस्ट! पोस्ट से लगी! इतना क़रीब!",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "post-1",
+  "text": "Loha bol utha! Post ne bacha liya!",
+  "say": "लोहा बोल उठा! पोस्ट ने बचा लिया!",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "post-2",
+  "text": "Keeper haar gaya tha... post nahi haari!",
+  "say": "कीपर हार गया था... पोस्ट नहीं हारी!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "post-3",
+  "text": "Ek inch andar hoti... to goal tha! Post!",
+  "say": "एक इंच अंदर होती... तो गोल था! पोस्ट!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 10
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "post-4",
+  "text": "Uff yeh post! Dil tor diya is ne!",
+  "say": "उफ़ ये पोस्ट! दिल तोड़ दिया इस ने!",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 11
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "wide-0",
+  "text": "Bahar! Nishana zara sa chook gaya!",
+  "say": "बाहर! निशाना ज़रा सा चूक गया!",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "wide-1",
+  "text": "Goal wahan tha bhai... gend kahin aur gayi!",
+  "say": "गोल वहाँ था भाई... गेंद कहीं और गई!",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "wide-2",
+  "text": "Post ke bahar se nikal gayi... haye!",
+  "say": "पोस्ट के बाहर से निकल गई... हाय!",
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "wide-3",
+  "text": "Shot acha tha... raasta ghalat tha. Bahar.",
+  "say": "शॉट अच्छा था... रास्ता ग़लत था। बाहर।",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 10
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "wide-4",
+  "text": "Mauqa mila... aur mauqa nikal gaya! Bahar!",
+  "say": "मौक़ा मिला... और मौक़ा निकल गया! बाहर!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 11
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "over-0",
+  "text": "Oopar se! Goal ke oopar se nikal gayi!",
+  "say": "ऊपर से! गोल के ऊपर से निकल गई!",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "over-1",
+  "text": "Zara neeche rakhni thi... bar ke oopar chali gayi!",
+  "say": "ज़रा नीचे रखनी थी... बार के ऊपर चली गई!",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
   "name": "over-2",
   "text": "Goal neeche hai bhai! Gend oopar chali gayi!",
   "say": "गोल नीचे है भाई! गेंद ऊपर चली गई!",
   "mood": "calm",
   "style": "lively and quick, enjoying the match",
   "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "over-3",
+  "text": "Cricket mein chhakka hota... yahan kuch nahi!",
+  "say": "क्रिकेट में छक्का होता... यहाँ कुछ नहीं!",
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 10
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "over-4",
+  "text": "Keeper ne sirf nazar uthai... gend oopar se gayi!",
+  "say": "कीपर ने सिर्फ़ नज़र उठाई... गेंद ऊपर से गई!",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 11
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "miss+-0",
+  "text": "Aise mauqe roz nahi milte yaar... roz nahi milte!",
+  "say": "ऐसे मौक़े रोज़ नहीं मिलते यार... रोज़ नहीं मिलते!",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "miss+-1",
+  "text": "Raat ko neend mein yeh shot yaad aayega!",
+  "say": "रात को नींद में ये शॉट याद आएगा!",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "miss+-2",
+  "text": "Koi baat nahi... dobara maaro, dobara!",
+  "say": "कोई बात नहीं... दोबारा मारो, दोबारा!",
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "miss+-3",
+  "text": "Sar pakar liya? Chhoro bhai, agla andar jayega!",
+  "say": "सर पकड़ लिया? छोड़ो भाई, अगला अंदर जाएगा!",
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 10
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "block-0",
+  "text": "Beech mein aa gaya! Jism se rok li!",
+  "say": "बीच में आ गया! जिस्म से रोक ली!",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 7
  },
  {
   "game": "futsal",
@@ -538,6 +1768,76 @@
   "mood": "calm",
   "style": "warm, relaxed and amused, close to the microphone",
   "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "quiet-0",
+  "text": "Floodlights ke neeche... lambe lambe saaye.",
+  "say": "फ़्लडलाइट्स के नीचे... लंबे लंबे साए।",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "quiet-1",
+  "text": "Jaali ke peeche sab dam saadhe khare hain.",
+  "say": "जाली के पीछे सब दम साधे खड़े हैं।",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "quiet-2",
+  "text": "Taangein bhaari ho rahi hain... dikh raha hai.",
+  "say": "टाँगें भारी हो रही हैं... दिख रहा है।",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "quiet-3",
+  "text": "Campus ki shaam... aur beech mein yeh chhota sa court.",
+  "say": "कैंपस की शाम... और बीच में ये छोटा सा कोर्ट।",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 10
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "quiet-4",
+  "text": "Class mein itni tawajjo dete... to topper hote!",
+  "say": "क्लास में इतनी तवज्जो देते... तो टॉपर होते!",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 11
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "quiet-5",
+  "text": "Khamoshi hai zara... kuch hone wala hai.",
+  "say": "ख़ामोशी है ज़रा... कुछ होने वाला है।",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 12
+ },
+ {
+  "game": "futsal",
+  "tongue": "ur",
+  "name": "quiet-6",
+  "text": "Jooton ki awaaz suniye... court bol raha hai.",
+  "say": "जूतों की आवाज़ सुनिए... कोर्ट बोल रहा है।",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 13
  },
  {
   "game": "futsal",
@@ -1672,6 +2972,76 @@
  {
   "game": "futsal",
   "tongue": "en",
+  "name": "save-dive-0",
+  "text": "Saved! Full stretch!",
+  "say": "Saved! Full stretch!",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "en",
+  "name": "save-dive-1",
+  "text": "That's in... no! He's got a hand to it!",
+  "say": "That's in... no! He's got a hand to it!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "en",
+  "name": "save-dive-2",
+  "text": "Fingertips! Brilliant save!",
+  "say": "Fingertips! Brilliant save!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "en",
+  "name": "save-dive-3",
+  "text": "He flies! He actually flies. Saved!",
+  "say": "He flies! He actually flies. Saved!",
+  "mood": "shout",
+  "style": "shouting with joy at the top of his voice, wildly excited",
+  "seed": 10
+ },
+ {
+  "game": "futsal",
+  "tongue": "en",
+  "name": "save-dive-4",
+  "text": "Quick as a cat! What a save!",
+  "say": "Quick as a cat! What a save!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 11
+ },
+ {
+  "game": "futsal",
+  "tongue": "en",
+  "name": "save-dive-5",
+  "text": "Goal... not goal! Oh, what a stop!",
+  "say": "Goal... not goal! Oh, what a stop!",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 12
+ },
+ {
+  "game": "futsal",
+  "tongue": "en",
+  "name": "save-dive-6",
+  "text": "How did he reach that? How?",
+  "say": "How did he reach that? How?",
+  "mood": "shout",
+  "style": "live commentary: starts low and tense, then screams with joy at the end",
+  "seed": 13
+ },
+ {
+  "game": "futsal",
+  "tongue": "en",
   "name": "save-catch-0",
   "text": "Into the gloves. Good night.",
   "say": "Into the gloves. Good night.",
@@ -2488,6 +3858,76 @@
   "mood": "calm",
   "style": "lively and quick, enjoying the match",
   "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "en",
+  "name": "quiet-0",
+  "text": "Quiet by the fence. Too quiet...",
+  "say": "Quiet by the fence. Too quiet...",
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 7
+ },
+ {
+  "game": "futsal",
+  "tongue": "en",
+  "name": "quiet-1",
+  "text": "Floodlights humming... legs getting heavy.",
+  "say": "Floodlights humming... legs getting heavy.",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 8
+ },
+ {
+  "game": "futsal",
+  "tongue": "en",
+  "name": "quiet-2",
+  "text": "Catching their breath. I'll catch mine.",
+  "say": "Catching their breath. I'll catch mine.",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 9
+ },
+ {
+  "game": "futsal",
+  "tongue": "en",
+  "name": "quiet-3",
+  "text": "Lovely evening for it... if you're not the one running.",
+  "say": "Lovely evening for it... if you're not the one running.",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 10
+ },
+ {
+  "game": "futsal",
+  "tongue": "en",
+  "name": "quiet-4",
+  "text": "You can hear every footstep out there.",
+  "say": "You can hear every footstep out there.",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 11
+ },
+ {
+  "game": "futsal",
+  "tongue": "en",
+  "name": "quiet-5",
+  "text": "Somewhere on campus... someone's missing this for homework.",
+  "say": "Somewhere on campus... someone's missing this for homework.",
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 12
+ },
+ {
+  "game": "futsal",
+  "tongue": "en",
+  "name": "quiet-6",
+  "text": "Not much happening. That's usually when it happens.",
+  "say": "Not much happening. That's usually when it happens.",
+  "mood": "calm",
+  "style": "warm, relaxed and amused, close to the microphone",
+  "seed": 13
  },
  {
   "game": "futsal",

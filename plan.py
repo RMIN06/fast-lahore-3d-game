@@ -12,7 +12,7 @@ for lines, out, game in (("futsal5", "vox-futsal", "futsal"), ("set5", "vox-cric
             for i, x in enumerate(all_):
                 if not x: continue
                 f = C / out / tongue / f"{slot}-{i}.wav"; n = len(x["text"])
-                if f.exists():
+                if f.exists() and '--all' not in sys.argv:
                     with wave.open(str(f)) as w: s = w.getnframes() / w.getframerate()
                     if 0.03 * n <= s <= 1.8 + 0.15 * n: continue
                     print("again", game, tongue, f.name, round(s, 1), "s for", n)
