@@ -13,7 +13,6 @@ export type StoryStart = (ctx: MiniGameContext, mode: string) => Session;
 
 /** Stands in for a story until its module has arrived. */
 class Arriving implements Session {
-  readonly freeMovement = true;
   private inner?: Session;
   private failed = false;
   private gone = false;
@@ -39,8 +38,20 @@ class Arriving implements Session {
     );
   }
 
+  get freeMovement() {
+    return this.inner?.freeMovement ?? true;
+  }
   get ownsCamera() {
     return this.inner?.ownsCamera ?? false;
+  }
+  get quit() {
+    return this.inner?.quit;
+  }
+  escape() {
+    return this.inner?.escape?.() ?? false;
+  }
+  whileCard(dt: number) {
+    this.inner?.whileCard?.(dt);
   }
   update(dt: number) {
     this.inner?.update(dt);
@@ -76,10 +87,12 @@ const story = (
   title: string,
   modes: MiniGameDef['modes'],
   load: () => Promise<{ start: StoryStart }>,
+  card?: MiniGameDef['card'],
 ): MiniGameDef => ({
   id,
   title,
   modes,
+  ...(card ? { card } : {}),
   start: (ctx, mode) => new Arriving(ctx, mode, load),
 });
 
@@ -92,6 +105,14 @@ export const fypdemo = story(
     { id: 'plant', label: 'Plant robot' },
   ],
   () => import('./fypdemo/story'),
+  {
+    goal: 'Repair the machine before the judges reach your table.',
+    keys: [
+      ['Mouse', 'grab, pull and turn the parts'],
+      ['1 2 3', 'answer the judges'],
+    ],
+    picture: '/games/cards/fypdemo.webp',
+  },
 );
 
 export const examweek = story(
@@ -102,6 +123,15 @@ export const examweek = story(
     { id: 'new', label: 'Start the week again' },
   ],
   () => import('./examweek/story'),
+  {
+    goal: 'Read at night, run in the morning, write what you remember.',
+    keys: [
+      ['Mouse', 'mark, grab and write'],
+      ['Space', 'head up, jump, slide'],
+      ['A D', 'run to the side'],
+    ],
+    picture: '/games/cards/examweek.webp',
+  },
 );
 
 export const rumours = story(

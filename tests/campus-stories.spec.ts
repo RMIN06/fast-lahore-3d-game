@@ -10,12 +10,16 @@ test.use({ viewport: { width: 800, height: 450 } });
 // Where each happens: the rooms near the player come and go with their walls,
 // so the count of what is left behind only holds at the place itself.
 const STORIES = [
-  ['fypdemo', 'bus', 'space:D-G-BENCHES'],
   ['radio', 'show', 'space:F-G-CAFE'],
-  ['examweek', 'new', 'area:lawns-central'],
   ['rumours', 'today', 'area:lawns-central'],
   ['societyweek', 'poems', 'area:lawns-central'],
   ['farewell', 'walk', 'area:lawns-central'],
+] as const;
+
+/** Remade stories: a start card first, then a world of their own. */
+const FILMED = [
+  ['fypdemo', 'bus', 'space:D-G-BENCHES', /^work:0:on/],
+  ['examweek', 'new', 'space:E-G-LIBRARY', /^day1:night:read/],
 ] as const;
 
 async function setup(page: Page) {
@@ -93,8 +97,42 @@ test('every story starts from the phone, and Esc puts everything back', async ({
   await expect(offer).toContainText('Exam week', { timeout: 60_000 });
   await page.keyboard.press('KeyY');
   await expect(page.getByTestId('mg-id')).toHaveText('examweek:go');
+  // On the start card Esc leaves at once.
+  await expect(page.getByTestId('start-card')).toBeVisible();
   await page.keyboard.press('Escape');
   await expectClean(page, 'examweek', 'exited');
+  expect(errors).toEqual([]);
+});
+
+test('exam week and project demo: card, keys, Esc menu, nothing left behind', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const errors = await setup(page);
+  for (const [id, mode, place, state] of FILMED) {
+    await goToPlace(page, place);
+    await page.waitForTimeout(2500);
+    await play(page, id, mode);
+    const card = page.getByTestId('start-card');
+    await expect(card).toBeVisible();
+    await page.waitForTimeout(2000);
+    await page.getByTestId('card-start').click();
+    await expect(card).toBeHidden();
+    await expect(page.getByTestId('minigame-hud')).toHaveAttribute(
+      'data-state',
+      state,
+      { timeout: 20_000 },
+    );
+    await expect(page.getByTestId('goal-line')).not.toBeEmpty();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('game-esc')).toBeVisible();
+    await page.keyboard.press('Digit1');
+    await expect(page.getByTestId('game-esc')).toBeHidden();
+    await page.waitForTimeout(700);
+    await page.keyboard.press('Escape');
+    await page.getByTestId('esc-leave').click();
+    await expectClean(page, id, 'exited');
+  }
   expect(errors).toEqual([]);
 });
 

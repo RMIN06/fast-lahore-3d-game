@@ -1,115 +1,84 @@
 {
-  "version": 1,
+  "version": 2,
   "hall": "D-G-BENCHES",
-  "hallLabel": "Block D, ground floor",
-  "seconds": { "table": 46, "wrong": 6 },
   "people": {
     "team": [
       {
         "id": "zoya",
         "name": "Zoya",
-        "body": "female",
-        "about": "your team: hardware, snacks"
+        "body": "female"
       },
       {
         "id": "hamza",
         "name": "Hamza",
-        "body": "male",
-        "about": "your team: slides, worry"
+        "body": "male"
       }
     ],
     "rivals": [
       {
         "id": "mahnoor",
         "name": "Mahnoor",
-        "body": "female",
-        "about": "next table"
+        "body": "female"
       },
       {
         "id": "daniyal",
         "name": "Daniyal",
-        "body": "male",
-        "about": "next table"
+        "body": "male"
       },
-      { "id": "saad", "name": "Saad", "body": "male", "about": "last table" },
-      { "id": "anum", "name": "Anum", "body": "female", "about": "last table" }
+      {
+        "id": "saad",
+        "name": "Saad",
+        "body": "male"
+      },
+      {
+        "id": "anum",
+        "name": "Anum",
+        "body": "female"
+      }
     ],
     "judges": [
       {
         "id": "kyunke",
         "name": "Dr. Kyunke",
-        "body": "female",
-        "role": "faculty",
-        "about": "judge, asks why"
+        "body": "female"
       },
       {
         "id": "kitna",
         "name": "Sir Kitna",
-        "body": "male",
-        "role": "faculty",
-        "about": "judge, asks how much"
+        "body": "male"
       },
       {
         "id": "shabash",
         "name": "Ms. Shabash",
-        "body": "female",
-        "role": "faculty",
-        "about": "guest judge from industry"
+        "body": "female"
       }
     ]
   },
-  "intro": {
-    "card": "Thursday, five past ten. Three tables, three judges, one extension board. Somebody has printed the poster twice, to be safe.",
-    "arrive": "There you are! We have a table, a poster and electricity. By the standards of this hall, that is already an A.",
-    "worry": "The demo worked perfectly last night. Then I changed one small thing at 3 a.m. Actually, three small things.",
-    "plan": "The judges take the other two tables first. Look at the screen, find what is wrong, fix the line. I will stand here and look confident."
-  },
-  "quips": {
-    "fixed": [
-      "It works! Nobody touch it. Nobody breathe near it.",
-      "One line. Three weeks of my life, and it was one line.",
-      "I am writing the date on the wall. Hamza's bug, found.",
-      "See? I always said it was that line. Quietly. In my head."
-    ],
-    "healthy": [
-      "That part is fine. Please do not repair the only thing that works.",
-      "No, that one I tested on my grandmother. It is correct."
-    ],
-    "line": [
-      "That line is innocent. Look at the screen again.",
-      "Hmm, no. Changing that would give us a second bug to keep the first one company."
-    ],
-    "ready": [
-      "All three found! Quick, everybody look relaxed.",
-      "That was the last one. I can feel my shoulders again."
-    ]
-  },
-  "neighbour": {
-    "who": "mahnoor",
-    "text": "Sorry, one second? Our extension board has died and the judges come to us next. Do you have a spare socket?",
-    "options": [
-      "Take ours, we have battery (8 seconds)",
-      "We are drowning too. Try Saad's table?"
-    ],
-    "yes": "You are a legend! By the way: we watched your screen from here. \"{part}\" looks strange to us.",
-    "no": "Fair enough. Good luck! We will all need it."
-  },
-  "overheard": [
-    [
-      "Dr. Kyunke, at the first table: \"And why does the app need my location to add two numbers?\"",
-      "Mahnoor, at the first table: \"That is version two, ma'am. Version two solves everything.\""
-    ],
-    [
-      "Sir Kitna, at the last table: \"What happens when the light goes?\" Saad: \"We also go home, sir.\"",
-      "Ms. Shabash, at the last table: \"I like it. Does it always make that sound?\" Anum: \"Only since this morning.\""
-    ]
+  "start": [
+    "It worked at home! I swear it worked at home!",
+    "Switch it off first. Then the red tags, one by one."
   ],
-  "coming": "They are walking over here. Hands out of the wires, everybody!",
+  "spark": ["OFF first! Always OFF first!", "Haath hatao! The switch!"],
+  "fixed": [
+    "Done! Next!",
+    "Zabardast. Next one.",
+    "That sits.",
+    "Shabash. Go, go!"
+  ],
+  "near": [
+    "They are coming closer…",
+    "They are at the middle table!",
+    "Next is us. NEXT IS US."
+  ],
+  "ready": "All repaired! Switch it ON!",
+  "forced": "No time. Switch it on. Fingers crossed!",
+  "stops": ["Interesting. Why?", "Hmm. And how much?", "Lovely colours!"],
+  "arrive": "Good morning. Show us.",
   "projects": [
     {
       "id": "chai",
       "title": "Chai Kab?",
-      "line": "It counts the queue at the canteen and tells you when to go.",
+      "line": "It counts the queue and pours your chai when it is your turn.",
       "poster": [
         "Is the queue long?",
         "Is there time before class?",
@@ -119,22 +88,46 @@
         "Kitab Khoj: finds lost library books",
         "Cooler Watch: which water cooler is cold"
       ],
-      "openings": [
+      "jobs": [
         {
-          "text": "\"You have ten minutes between classes. Chai Kab tells you if ten minutes are enough.\"",
-          "score": 2,
-          "reply": "Ten minutes. I know that problem personally. Go on."
+          "verb": "plug",
+          "part": "heater",
+          "fault": "The heater is not plugged in",
+          "how": "Push the plug into the socket"
         },
         {
-          "text": "\"It uses a camera, a database, a cloud, a second cloud, and React.\"",
-          "score": 0,
-          "reply": "I heard five nouns. What does it do for a hungry person?"
+          "verb": "tape",
+          "part": "hose",
+          "fault": "The hose leaks",
+          "how": "Pull tape over the crack"
         },
         {
-          "text": "\"It is a small app, but the queue it measures is very big.\"",
-          "score": 1,
-          "reply": "Ha. All right. Show me the big queue."
+          "verb": "screw",
+          "part": "spout",
+          "fault": "The spout is loose",
+          "how": "Turn the screw: circles with the mouse"
+        },
+        {
+          "verb": "turn",
+          "part": "valve",
+          "fault": "The valve is open too far",
+          "how": "Turn the valve to the green mark"
+        },
+        {
+          "verb": "press",
+          "part": "lid",
+          "fault": "The lid is not on",
+          "how": "Hold it down, let go in the green"
         }
+      ],
+      "good": [
+        "Six cups. Not one drop on the table.",
+        "It pours like my mother. Better, maybe."
+      ],
+      "bad": [
+        "Chai rain!",
+        "My glasses! I see only chai.",
+        "It is… good chai, actually."
       ],
       "questions": [
         {
@@ -232,22 +225,46 @@
         "Parchi: every form in one place",
         "Neend: an alarm that checks your timetable"
       ],
-      "openings": [
+      "jobs": [
         {
-          "text": "\"Every morning, two hundred people ask one question in one group chat. We answer it.\"",
-          "score": 2,
-          "reply": "I am in such a group. My phone dies by nine. Please continue."
+          "verb": "plug",
+          "part": "battery",
+          "fault": "The battery is not connected",
+          "how": "Push the plug into the socket"
         },
         {
-          "text": "\"It is like the big taxi apps, only for buses, and it works less.\"",
-          "score": 0,
-          "reply": "You were very close to a good sentence."
+          "verb": "screw",
+          "part": "wheel",
+          "fault": "A wheel is loose",
+          "how": "Turn the screw: circles with the mouse"
         },
         {
-          "text": "\"Our driver, Chacha Rafiq, tested it for three weeks. He says it is all right.\"",
-          "score": 2,
-          "reply": "A real tester with a real bus. I am listening."
+          "verb": "turn",
+          "part": "speed",
+          "fault": "The speed is set to 200",
+          "how": "Turn the knob to the green mark"
+        },
+        {
+          "verb": "tape",
+          "part": "bridge",
+          "fault": "The road has a crack",
+          "how": "Pull tape over the crack"
+        },
+        {
+          "verb": "press",
+          "part": "sensor",
+          "fault": "The stop sensor hangs out",
+          "how": "Hold it down, let go in the green"
         }
+      ],
+      "good": [
+        "On time. A bus in Lahore, on time!",
+        "It stopped at the stop. It really stopped."
+      ],
+      "bad": [
+        "Where is it going?!",
+        "It has left the route. And the table.",
+        "Is it in my handbag?"
       ],
       "questions": [
         {
@@ -345,22 +362,46 @@
         "Light Off: switches off forgotten fans",
         "Dhobi: whose shirt is this?"
       ],
-      "openings": [
+      "jobs": [
         {
-          "text": "\"In the last holidays, eleven plants in our corridor died. This is Paani Bot, and that is Gulabo, who lived.\"",
-          "score": 2,
-          "reply": "I am sorry for the eleven. Hello, Gulabo."
+          "verb": "plug",
+          "part": "sensor",
+          "fault": "The soil sensor is not connected",
+          "how": "Push the plug into the socket"
         },
         {
-          "text": "\"It is an IoT smart green solution for the future.\"",
-          "score": 0,
-          "reply": "Which of those words is the plant?"
+          "verb": "tape",
+          "part": "hose",
+          "fault": "The hose leaks",
+          "how": "Pull tape over the crack"
         },
         {
-          "text": "\"It is a tap with an opinion.\"",
-          "score": 2,
-          "reply": "Ha! I will steal that. What is its opinion?"
+          "verb": "turn",
+          "part": "timer",
+          "fault": "The timer says: water for 9 hours",
+          "how": "Turn the knob to the green mark"
+        },
+        {
+          "verb": "screw",
+          "part": "arm",
+          "fault": "The arm is loose",
+          "how": "Turn the screw: circles with the mouse"
+        },
+        {
+          "verb": "press",
+          "part": "lid",
+          "fault": "The tank is open",
+          "how": "Hold it down, let go in the green"
         }
+      ],
+      "good": [
+        "She lifted her head! Did you see?",
+        "Gulabo is drinking. I may cry."
+      ],
+      "bad": [
+        "Is it supposed to do that?",
+        "She took my reading glasses!",
+        "Gulabo, no! Sit!"
       ],
       "questions": [
         {
@@ -446,63 +487,26 @@
       ]
     }
   ],
-  "show": {
-    "ask": "May I see one thing live? Show me \"{part}\".",
-    "good": [
-      "It simply works. Do you know how rare that is on demo day?",
-      "Smooth. I tried to surprise it and it was not surprised."
-    ],
-    "broken": "Hm. {wrong} Is that supposed to happen?",
-    "options": [
-      {
-        "text": "\"No. That is a bug. I know roughly where it is, and I can explain it.\"",
-        "score": 1,
-        "reply": "Good. A person who can point at the fault can also mend it."
-      },
-      {
-        "text": "\"That is a feature.\"",
-        "score": 0,
-        "reply": "I have been teaching for a long time. It is never a feature."
-      },
-      {
-        "text": "Change to the slides, quickly",
-        "score": 0,
-        "reply": "Nice slides. I would still like to see it."
-      }
-    ]
-  },
-  "endings": {
-    "wait": "The judges stand together near the stairs and whisper. Somebody has brought samosas. For the first time in a week, nobody is typing.",
-    "tiers": [
-      {
-        "from": 15,
-        "title": "Best project of the day",
-        "text": "\"And the best project of the day…\" Dr. Kyunke looks at her paper much longer than needed. It is yours. Hamza claps before he understands. Zoya has already taken a picture of the exact line that was wrong.",
-        "summary": "Best project of the day"
-      },
-      {
-        "from": 11,
-        "title": "Best live demo",
-        "text": "You win \"best live demo\". There is a certificate, and your name on it is spelled almost correctly. Ms. Shabash leaves her card on the table and says: \"Call me when you can sleep again.\"",
-        "summary": "Best live demo"
-      },
-      {
-        "from": 7,
-        "title": "A solid day",
-        "text": "No prize, but Sir Kitna comes back alone, without his paper, and asks to see it once more. \"For myself,\" he says. That is not nothing. That is quite a lot, actually.",
-        "summary": "No prize, but a judge came back for a second look"
-      },
-      {
-        "from": 0,
-        "title": "It ran, for a moment",
-        "text": "It crashed, you laughed, and you explained why it crashed. On the way out, Mahnoor says: \"Ours did that yesterday, only nobody was watching.\" Tomorrow you will fix it in ten minutes. Everybody always does.",
-        "summary": "The demo crashed with dignity"
-      }
-    ],
-    "kind": "And Mahnoor's team, with your extension board, waves from the first table.",
-    "friends": [
-      "Zoya: \"We are keeping the poster. My mother wants it.\"",
-      "Hamza: \"I will delete the 3 a.m. version now. Slowly. With ceremony.\""
-    ]
-  }
+  "endings": [
+    {
+      "from": 12,
+      "title": "Best project of the day",
+      "text": "Dr. Kyunke looks at her paper much longer than needed. It is yours. Hamza claps before he understands."
+    },
+    {
+      "from": 8,
+      "title": "Best live demo",
+      "text": "There is a certificate. Your name on it is spelled almost correctly."
+    },
+    {
+      "from": 4,
+      "title": "A brave demo",
+      "text": "No prize, but Sir Kitna comes back alone and asks to see it once more. \"For myself,\" he says."
+    },
+    {
+      "from": 0,
+      "title": "Everybody will remember it",
+      "text": "It did not work. But nobody in this hall will ever forget your table."
+    }
+  ]
 }
