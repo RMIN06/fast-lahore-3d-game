@@ -1194,7 +1194,11 @@ export class RushScene implements Scene {
     const state = useTaskStore.getState().doors.doors.get(door.id);
     if (to < 22 && this.ends < 0) {
       this.goal =
-        to < 5.4 ? 'SPACE! Slide!' : 'The door is closing! Space: slide';
+        this.slide >= 0
+          ? 'Into the hall!'
+          : to < 5.4
+            ? 'SPACE! Slide!'
+            : 'The door is closing! Space: slide';
       this.guard.look.copy(this.you.at).setY(this.you.at.y + 1.4);
       if (!this.called) {
         this.called = true;

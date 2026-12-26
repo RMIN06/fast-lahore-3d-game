@@ -101,8 +101,9 @@ export class PenHands {
   /** The tip of the pen goes to a place; `rate` per second. */
   write(dt: number, x: number, y: number, z: number, rate: number) {
     this.point(dt);
-    // Far to the right the arm comes from the side: a little more room for the words.
-    const back = this.back + Math.min(0.15, Math.max(0, x)) * 0.13;
+    // Far to the right the arm comes from the side: more room for the words.
+    // Far to the left it is stretched, and the hand comes nearer to the pen.
+    const back = this.back + Math.min(0.15, Math.max(-0.15, x)) * 0.13;
     const a = this.bx * back,
       b = HOLD.up,
       c = this.bz * back;
