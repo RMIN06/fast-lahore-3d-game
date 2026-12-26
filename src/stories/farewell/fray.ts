@@ -46,6 +46,9 @@ export interface Landing {
 
 const DOTS = 26,
   STEP = 0.045;
+/** The middle of a shirt, and from where on a look means the head (m over the ground). */
+const SHIRT = 1.12,
+  HEADSHOT = 1.8;
 /** From letting go to leaving the hand (s). */
 const RELEASE = 0.11;
 const m = new Matrix4(),
@@ -162,7 +165,11 @@ export class Fray {
     if (near) {
       b.x += (near.at.x - b.x) * 0.8;
       b.z += (near.at.z - b.z) * 0.8;
-      b.y = Math.min(near.at.y + 1.5, Math.max(near.at.y + 0.7, b.y));
+      // Colour and eggs belong on the shirt, unless one clearly looks at the
+      // head or over it. A garland goes over the head.
+      const high = b.y - near.at.y,
+        top = this.load === 'garland' || high > HEADSHOT ? 1.5 : SHIRT;
+      b.y = near.at.y + Math.min(top, Math.max(0.7, high));
       const time = Math.hypot(b.x - a.x, b.z - a.z) / s + RELEASE;
       b.x += near.athlete.vx * time * 0.8;
       b.z += near.athlete.vz * time * 0.8;

@@ -547,10 +547,11 @@ class Farewell {
     const { s, live, data, fray, friends, at } = this;
     live.chapter('Farewell day', 'Colour');
     const [a, b] = [friends[2]!, friends[3]!];
+    // A cut: a glide from the start card would go through the head of the player.
     live.film((eye, target) => {
       eye.set(at[0] + 1.2, at[1] + 1.6, at[2] + 2.2);
       target.set(at[0] + 0.3, at[1] + 1.4, at[2] - 2);
-    }, 1);
+    });
     yield* s.wait(1);
     a.play(EXPLAIN);
     yield* live.says(a.name, data.begin[0]!);
@@ -1084,6 +1085,12 @@ class Farewell {
     live.chapter('Farewell day', 'Shirts');
     lookTo({ black: 1 }, 0.3);
     yield* s.wait(0.35);
+    // Everybody wiped the cream off; a little stays on the cheek.
+    for (const p of [you, ...friends])
+      if (p.stains.creamed) {
+        p.faceAt(v);
+        p.stains.cream(v.set(v.x + 0.045, v.y - 0.08, v.z + 0.01), 0.04);
+      }
     this.circle();
     mate.stand(STILL);
     mate.put(at[0], at[2] + 1.2, 0);
@@ -1237,7 +1244,7 @@ class Farewell {
       p.stand(EASY);
       if (i < friends.length - 1) p.hidden = true;
     }
-    for (const p of friends) p.hidden = false;
+    // The others wrote on the same two spots: they come back in the dark of the next part.
     yield* s.wait(0.5);
     live.goal = '';
     you.stand(EASY);
