@@ -36,6 +36,25 @@ const MARK_LIFE = 45;
 const GLOWS = 24;
 const SHADES = 12;
 
+/** Light round a lamp: a round spot with a small bright middle. */
+function halo(): THREE.DataTexture {
+  const n = 64,
+    data = new Uint8Array(n * n * 4);
+  for (let i = 0; i < n * n; i += 1) {
+    const r = Math.hypot(
+      ((i % n) + 0.5) / (n / 2) - 1,
+      (Math.floor(i / n) + 0.5) / (n / 2) - 1,
+    );
+    const k = Math.max(0, 1 - r),
+      v = 255 * Math.min(1, 0.55 * k * k + 0.9 * k ** 6);
+    data.set([v, v, v, 255], i * 4);
+  }
+  const t = new THREE.DataTexture(data, n, n);
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
 interface Tread {
   x: number;
   z: number;
@@ -83,6 +102,7 @@ export class DriveEffects {
   private glows = 0;
   private readonly shade: THREE.InstancedMesh;
   private readonly soft = softEdge();
+  private readonly halo = halo();
   private shades = 0;
   private time = 0;
   private wait = 0;
@@ -136,8 +156,8 @@ export class DriveEffects {
     this.glow = new THREE.Points(
       lamps,
       new THREE.PointsMaterial({
-        size: 0.75,
-        map: this.soft,
+        size: 0.95,
+        map: this.halo,
         vertexColors: true,
         transparent: true,
         depthWrite: false,
@@ -392,6 +412,7 @@ export class DriveEffects {
     (this.shade.material as THREE.Material).dispose();
     this.shade.dispose();
     this.soft.dispose();
+    this.halo.dispose();
   }
 }
 const size = new THREE.Vector3();

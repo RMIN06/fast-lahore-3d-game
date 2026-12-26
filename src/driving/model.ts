@@ -170,13 +170,13 @@ class CarModel implements VehicleModel {
       const mesh = new THREE.Mesh(g, material);
       this.body.add(mesh);
       if (part !== 'back') {
-        const box = g.boundingBox!;
+        const middle = lensMiddle(g);
         for (const side of [1, -1])
           this.lenses.push(
             new THREE.Vector3(
-              part === 'head' ? box.max.x - 0.1 : box.min.x + 0.03,
-              (box.min.y + box.max.y) / 2,
-              side * box.max.z * 0.8,
+              middle.x + (part === 'head' ? 0.06 : -0.08),
+              middle.y,
+              side * middle.z,
             ),
           );
       }
@@ -240,6 +240,22 @@ class CarModel implements VehicleModel {
     this.own.forEach((o) => o.dispose());
     for (const m of Object.values(this.lamps)) m.dispose();
   }
+}
+
+/** Middle of the lamp on the right; the third brake light is not one of a pair. */
+function lensMiddle(g: THREE.BufferGeometry): THREE.Vector3 {
+  const p = g.getAttribute('position');
+  const wide = g.boundingBox!.max.z * 0.5;
+  const sum = new THREE.Vector3();
+  let n = 0;
+  for (let i = 0; i < p.count; i += 1) {
+    if (p.getZ(i) < wide) continue;
+    sum.x += p.getX(i);
+    sum.y += p.getY(i);
+    sum.z += p.getZ(i);
+    n += 1;
+  }
+  return sum.divideScalar(Math.max(1, n));
 }
 
 /** The driver's door turns here (frame of the body). */

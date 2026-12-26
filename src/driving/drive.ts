@@ -134,9 +134,11 @@ export class Drive {
   private scrape = 0;
   private stuck = 0;
   private started = false;
+  private wasDark = false;
   /** The view on foot, for afterwards, and the one the driver likes. */
   private viewBefore: 'first' | 'third' | undefined;
   private inside = false;
+  private wasInside = false;
   /** The ends of the car ramp, and the way one takes now. */
   private readonly ends: RampEnd[];
   private readonly signs: RampSigns;
@@ -300,6 +302,8 @@ export class Drive {
     this.rider ??= new Rider(this.avatar);
     this.vehicle = v;
     this.fleet.free(v);
+    // The boxes that went must not push it away in the next picture.
+    this.world.step();
     if (!v.model) this.show(v);
     const m = v.motion;
     m.settleNow(this.around);
@@ -309,6 +313,7 @@ export class Drive {
     this.phase = 'walk';
     this.t = 0;
     this.seconds = 0;
+    this.wasDark = false;
     this.seat.at = [feet[0], feet[1], feet[2]];
     this.seat.yaw = ref.player.yaw();
     this.seat.walks = true;
@@ -436,6 +441,7 @@ export class Drive {
       driver.rig?.setBody(yaw);
     } else if (this.alive()) this.world.step();
     gameInput.consume('jump');
+    gameInput.consume('interact');
   }
 
   // ---- every picture ----
@@ -514,6 +520,8 @@ export class Drive {
     keys.hand = false;
     const listens = !useAppStore.getState().overlay;
     let sits = 1;
+    // An impatient second E on the way in or out means nothing.
+    if (this.phase !== 'drive') gameInput.consume('interact');
 
     if (this.phase === 'walk') {
       this.toDoor(v, dt);
@@ -524,6 +532,8 @@ export class Drive {
       v.door = bike ? 0 : hump(sits, 0, 0.16, 0.8, 0.98);
       if (this.crossed(sits, dt / long, 0.02) && !bike)
         fxPlay('fx-drive-door-open', { at: [m.x, m.y + 0.8, m.z] });
+      // It gives a little on its springs under the driver.
+      if (this.crossed(sits, dt / long, 0.55) && !bike) m.shove(0.22, -0.04);
       if (this.crossed(sits, dt / long, 0.95) && !bike)
         fxPlay('fx-drive-door-shut', { at: [m.x, m.y + 0.8, m.z] });
       if (this.crossed(sits, dt / long, 0.9) && bike)
@@ -547,9 +557,10 @@ export class Drive {
         if (v.engine) {
           keys.gas = Math.max(0, axes.forward);
           keys.brake = Math.max(0, -axes.forward);
-        } else keys.brake = 1;
+          // S would mean backwards here, so the handbrake holds it.
+        } else keys.hand = true;
         keys.steer = -axes.right;
-        keys.hand = gameInput.isHeld('handbrake');
+        keys.hand ||= gameInput.isHeld('handbrake');
         if (gameInput.consume('headlights')) {
           v.lights = !v.lights;
           fxPlay('fx-drive-gear', { gain: 1 });
@@ -562,7 +573,7 @@ export class Drive {
       const { mode } = usePlayerStore.getState();
       if (mode !== 'free') this.inside = mode === 'first';
     } else if (this.phase === 'stop') {
-      keys.brake = m.ahead > 0.4 ? 1 : 0;
+      keys.brake = m.ahead > 0.6 ? 1 : 0;
       keys.hand = m.speed > 0.2;
       if (m.speed < 0.35 || this.t > 4) {
         const at = this.placeToStand(v);
@@ -584,6 +595,7 @@ export class Drive {
       sits = 1 - k;
       v.door = bike ? 0 : hump(k, 0, 0.18, 0.78, 1);
       if (bike) v.stand = smooth(k / 0.25);
+      if (this.crossed(k, dt / long, 0.45) && !bike) m.shove(-0.2, 0.04);
       if (this.crossed(k, dt / long, 0.03))
         fxPlay(bike ? 'fx-drive-stand' : 'fx-drive-door-open', {
           at: [m.x, m.y + 0.6, m.z],
@@ -603,13 +615,17 @@ export class Drive {
     );
     if (m.speed > cap) {
       keys.gas = 0;
-      if (m.ahead > 0) keys.brake = 1;
+      if (m.ahead > 0.6) keys.brake = 1;
+      else if (m.ahead > 0) keys.hand = true;
       const k = Math.max(cap / m.speed, 1 - (16 * dt) / Math.max(m.speed, 0.5));
       m.vx *= k;
       m.vz *= k;
     }
-    const pieces = Math.ceil(dt * 60 - 0.01);
-    for (let i = 0; i < pieces; i += 1) m.step(dt / pieces, keys, this.around);
+    if (this.phase === 'drive' || this.phase === 'stop') {
+      const pieces = Math.ceil(dt * 60 - 0.01);
+      for (let i = 0; i < pieces; i += 1)
+        m.step(dt / pieces, keys, this.around);
+    } else m.rest(dt);
     this.knocks(v, dt);
 
     if (listens && this.phase === 'drive')
@@ -705,8 +721,12 @@ export class Drive {
   }
 
   private touchLights(v: Vehicle): void {
-    const dark = air.uDay.value < 0.45;
-    if (this.t < 1 && dark && !v.lights && v.engine) v.lights = true;
+    // By themselves when it gets dark; F is for those who know better.
+    const dark = air.uDay.value < 0.45 || v.motion.y < -1;
+    if (v.engine && dark !== this.wasDark) {
+      if (dark) v.lights = true;
+      this.wasDark = dark;
+    }
   }
 
   /** R: on its wheels, on free ground. */
@@ -1037,11 +1057,19 @@ export class Drive {
       m.yaw -
       Math.PI / 2 +
       (m.ahead > 1 ? Math.max(-0.5, Math.min(0.5, drift)) * 0.55 : 0);
+    // On a motorbike one sees the handlebar and the own hands.
+    const down = inside ? (bike ? -0.38 : -0.08) : -0.17;
+    if (inside !== this.wasInside) {
+      this.wasInside = inside;
+      if (this.phase !== 'out') {
+        look.yaw = behind;
+        look.pitch = down;
+      }
+    }
     if (this.phase !== 'out' && this.idle > (inside ? 1.6 : 1.2)) {
       const k = blend(sitting && m.speed > 0.6 ? 3 : 1.6, dt);
       look.yaw += wrap(behind - look.yaw) * k;
-      look.pitch +=
-        ((inside ? (bike ? -0.24 : -0.08) : -0.17) - look.pitch) * k;
+      look.pitch += (down - look.pitch) * k;
     }
     this.seenYaw = look.yaw;
     this.seenPitch = look.pitch;

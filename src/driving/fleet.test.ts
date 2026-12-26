@@ -4,22 +4,30 @@ import { readFileSync } from 'node:fs';
 import type { Manifest } from '../realism/manifest';
 import { parkedField } from '../realism/vehicles';
 import { campusBounds } from '../systems/campus-geometry';
-import { FurnitureSwitch } from '../systems/furniture-colliders';
+import {
+  FurnitureSwitch,
+  PAST_FURNITURE,
+} from '../systems/furniture-colliders';
+import { pickFocus } from '../systems/interaction';
 import { createPhysicsWorld, initRapier } from '../systems/physics';
-import type { World } from '../systems/physics';
+import type { Rapier, World } from '../systems/physics';
 import { loadedCampus } from '../world/campus';
 import { campusPhysics, interiorLayouts } from '../world/interiors';
+import { Around } from './around';
+import { pushOut } from './dodge';
+import { exitPlace } from './exit';
 import { Fleet } from './fleet';
+import { vehicleLines } from './walls';
 import { driver } from './hook';
 
 // Parked vehicles become real ones: the box of the one goes, the others stay.
 
 let fleet: Fleet, world: World, furniture: FurnitureSwitch;
 const gone: number[] = [];
-let shape: RAPIER.Ball;
+let shape: RAPIER.Ball, rapier: Rapier;
 beforeAll(async () => {
   const { campus } = loadedCampus;
-  const R = await initRapier();
+  const R = (rapier = await initRapier());
   const bounds = campusBounds(campus),
     p = campusPhysics(campus),
     colliders = new Map<string, RAPIER.Collider>();
@@ -133,5 +141,104 @@ describe('the vehicles of the campus', () => {
     fleet.remove(v);
     expect(world.colliders.len()).toBe(n);
     expect(world.bodies.len()).toBe(bodies);
+  });
+});
+
+describe('getting out where one got in', () => {
+  test('works at every parked vehicle, on free ground', () => {
+    const { campus } = loadedCampus;
+    const around = new Around(
+      rapier,
+      world,
+      undefined,
+      vehicleLines(campus, interiorLayouts(campus)),
+    );
+    const none: string[] = [];
+    const slid: string[] = [];
+    let far = 0;
+    for (const p of [...fleet.parked]) {
+      if (p.gone) continue;
+      if (p.y < -1) furniture.update([p.x, p.y, p.z]);
+      const v = fleet.take(p);
+      world.step();
+      // Nobody touches a pedal: it stays where it was parked.
+      v.motion.settleNow(around);
+      for (let i = 0; i < 40; i += 1)
+        v.motion.step(
+          1 / 60,
+          { gas: 0, brake: 0, steer: 0, hand: false },
+          around,
+        );
+      const moved = Math.hypot(v.motion.x - p.x, v.motion.z - p.z);
+      if (moved > 0.12)
+        slid.push(
+          `${p.id} ${p.kind} ${moved.toFixed(2)} ${v.motion.hits.map((h) => `${h.what}@${(h.x - p.x).toFixed(1)},${(h.z - p.z).toFixed(1)}`).join(' ')}`,
+        );
+      v.motion.put(p);
+      const at = exitPlace(v.spec, p, around);
+      if (!at) none.push(`${p.id} ${p.kind}`);
+      else {
+        expect(around.free(at.x, at.y, at.z)).toBe(true);
+        expect(
+          pushOut({ ...p, spec: v.spec }, at.x, at.z, 0.2),
+        ).toBeUndefined();
+        far = Math.max(far, Math.hypot(at.x - p.x, at.z - p.z));
+      }
+      // Left there again, as in the game.
+      fleet.settle(v);
+    }
+    expect(none).toEqual([]);
+    expect(slid).toEqual([]);
+    expect(far).toBeLessThan(5);
+  });
+});
+
+describe('E at every parked vehicle', () => {
+  test('somebody can stand beside it, and it is the one that E means', () => {
+    const { campus } = loadedCampus;
+    const around = new Around(
+      rapier,
+      world,
+      undefined,
+      vehicleLines(campus, interiorLayouts(campus)),
+    );
+    const never: string[] = [];
+    for (const p of fleet.parked) {
+      if (p.gone) continue;
+      if (p.y < -1) {
+        furniture.update([p.x, p.y, p.z]);
+        world.step();
+      }
+      let ok = false;
+      for (let r = 0.8; r < 3.4 && !ok; r += 0.2)
+        for (let k = 0; k < 16 && !ok; k += 1) {
+          const a = (k * Math.PI) / 8,
+            x = p.x + Math.cos(a) * r,
+            z = p.z + Math.sin(a) * r;
+          if (!around.free(x, p.y, z)) continue;
+          const yaw = Math.atan2(x - p.x, z - p.z);
+          const list = fleet.near([x, p.y, z], () => undefined);
+          const eye = { x, y: p.y + 1.5, z };
+          const f = pickFocus([x, p.y, z], yaw, list, (c) => {
+            const to = {
+              x: c.position[0] - eye.x,
+              y: c.position[1] + c.height - eye.y,
+              z: c.position[2] - eye.z,
+            };
+            const d = Math.hypot(to.x, to.y, to.z);
+            const hit = world.castRay(
+              new rapier.Ray(eye, { x: to.x / d, y: to.y / d, z: to.z / d }),
+              d,
+              true,
+              undefined,
+              PAST_FURNITURE,
+            );
+            return Boolean(hit && hit.timeOfImpact < d - 0.35);
+          });
+          ok = f?.id === `drive:${p.id}`;
+        }
+      if (!ok) never.push(`${p.id} ${p.kind}`);
+    }
+    expect(never).toEqual([]);
   });
 });
