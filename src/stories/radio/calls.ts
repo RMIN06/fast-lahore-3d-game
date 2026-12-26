@@ -73,7 +73,14 @@ export const recordings = () => (recorded ??= voicesSchema.parse(voices));
 export const wordsOf = (text: string): string =>
   text.replace(/\s*\|\s*/g, ' ').trim();
 
-/** Three callers who wait: first one of each tongue, nobody twice. */
+/** Lines of a call that were recorded. */
+const voiced = (c: Call): number =>
+  Object.keys(recordings()[c.id]?.lines ?? {}).length;
+
+/**
+ * Three callers who wait: first one of each tongue, nobody twice, and those
+ * with a voice before those who only murmur.
+ */
 export function waiting(
   all: readonly Call[],
   heard: ReadonlySet<string>,
@@ -83,7 +90,9 @@ export function waiting(
   const from = fresh.length >= 3 ? fresh : [...all];
   const out: Call[] = [];
   for (const tongue of shuffle(['Urdu', 'English', 'Mixed'] as const)) {
-    const [one] = shuffle(from.filter((c) => c.tongue === tongue));
+    const [one] = shuffle(from.filter((c) => c.tongue === tongue)).sort(
+      (a, b) => voiced(b) - voiced(a),
+    );
     if (one) out.push(one);
   }
   for (const c of shuffle(from))

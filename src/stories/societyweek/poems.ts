@@ -30,7 +30,7 @@ import { fixturesAt } from '../kit/places';
 import { Props, SIGN, TEXT } from '../kit/props';
 import { Bodies, Forge, own, visit } from '../kit/scene';
 import type { Script, Stage, Step } from '../kit/stage';
-import { Acting, Frame, missionDone, Words } from './club';
+import { Acting, aside, Frame, missionDone, Words } from './club';
 import type { Club } from './club';
 import type { SocietyData } from './data';
 import { BEATS, Line, meets, Mood, NEAR, wordsOf } from './verse';
@@ -47,7 +47,7 @@ const STEP = 3.3;
 const FLIGHT = 1.15;
 const MOST = 28;
 /** The board with the words: width, height, middle above the floor, distance. */
-const BOARD = { w: 5.6, h: 1.12, y: 2.68, z: -4.4 };
+const BOARD = { w: 6.2, h: 1.2, y: 2.5, z: -3.7 };
 const PX = 1400;
 const CROWD: readonly (readonly [string, 'male' | 'female'])[] = [
   ['Hamza', 'male'],
@@ -71,6 +71,32 @@ const CROWD: readonly (readonly [string, 'male' | 'female'])[] = [
   ['Rehan', 'male'],
   ['Tooba', 'female'],
 ];
+
+/** Where the duff is played, and where it is held before the body. */
+const PARTNER = { x: -2.05, z: -0.6, yaw: -0.55 };
+const SKIN = { x: -0.06, y: 1.22, z: -0.37, r: 0.19 };
+const striking = (): Stance & { tracks: { handR: number[][] } } => ({
+  width: 0.16,
+  stagger: 0.1,
+  hold: false,
+  splay: 0.2,
+  tracks: {
+    handL: [[0, SKIN.x - 0.03, SKIN.y - SKIN.r, SKIN.z]],
+    handR: [[0, SKIN.x, SKIN.y, SKIN.z]],
+    elbowL: [[0, -0.8, -0.6, 0.1]],
+    elbowR: [[0, 0.8, -0.35, 0.3]],
+    curl: [[0, 0.6, 0.1]],
+  },
+});
+/** How far the hand is from the skin when it is struck at 0, 1, 2 … `last` beats. */
+const away = (beats: number, last: number) =>
+  Math.sin(
+    Math.PI *
+      Math.min(
+        0.5,
+        Math.abs(beats - Math.max(0, Math.min(last, Math.round(beats)))),
+      ),
+  );
 
 const speaking = (): Stance & {
   tracks: { hip: number[][]; handR: number[][]; spine: number[][] };
@@ -124,8 +150,6 @@ export function stageOf(data: SocietyData) {
       back: front - ahead(f.position),
       side: across(f.position) - middle,
     }))
-    // The very first row stays free: nobody sits under the camera's nose.
-    .filter((q) => q.back > 0.5)
     .sort(
       (a, b) =>
         a.back * 1.6 + Math.abs(a.side) - (b.back * 1.6 + Math.abs(b.side)),
@@ -145,8 +169,14 @@ export class Poems implements Club {
   private readonly acting: Acting;
   private readonly you: Athlete;
   private readonly pose = speaking();
+  /** Holds the duff on the left of the stage. */
+  private readonly partner: Athlete;
+  private readonly beating = striking();
+  /** 0 the hand lies on the skin … 1 far from it. */
+  private swing = 1;
   private readonly nimra: Actor;
   private readonly crowd: Actor[] = [];
+  private readonly throwers: Actor[] = [];
   readonly mouse: Pointing;
   private view: 'card' | 'stage' | 'end' = 'card';
   private dt = 0;
@@ -200,13 +230,20 @@ export class Poems implements Club {
         a.nameless = true;
         a.put([...seat.position], seat.yaw, true);
         this.crowd.push(a);
+        const [x, , z] = frame.at;
+        // From the first row it would only be handed over.
+        if (Math.hypot(seat.position[0] - x, seat.position[2] - z) > 2.2)
+          this.throwers.push(a);
       });
     this.nimra = s.cast.add(data.helper);
-    this.nimra.put(frame.free(-2.35, 0.1, 0.8), frame.yaw);
+    this.nimra.put(frame.free(2.15, -0.45, 0.8), frame.yaw);
     this.nimra.face = frame.world(0, 0, -0.6);
     const bodies = new Bodies(s, this.root);
     this.you = bodies.you(this.pose);
     this.you.place(0, 0, 0, 0);
+    const { partner: d1 } = d;
+    this.partner = bodies.add(d1.id, d1.body, d1.shirt, this.beating);
+    this.partner.place(PARTNER.x, 0, PARTNER.z, PARTNER.yaw);
     if (s.drawn) this.art = this.draw();
     this.mouse = new Pointing(s.ctx, {
       press: () => this.speak(),
@@ -330,8 +367,39 @@ export class Poems implements Club {
         new MeshBasicMaterial({ color: '#ff7a2e', toneMapped: false }),
       ),
     );
-    ball.position.set(0, BOARD.y, BOARD.z + 0.1);
+    // Always in front of the board.
+    ball.material.depthTest = false;
+    ball.material.transparent = true;
+    ball.renderOrder = 9;
     root.add(ball);
+    // The duff: a wooden ring with a pale skin, seen from its right side.
+    const duff = new Group();
+    const ring = new Forge();
+    ring.add(
+      'satin',
+      new CylinderGeometry(SKIN.r, SKIN.r, 0.055, 40, 1, true),
+      '#8a4b24',
+      [0, 0, 0],
+      [0, 0, Math.PI / 2],
+    );
+    ring.add(
+      'satin',
+      new CylinderGeometry(SKIN.r * 0.975, SKIN.r * 0.975, 0.02, 40),
+      '#efdfbd',
+      [0.016, 0, 0],
+      [0, 0, Math.PI / 2],
+    );
+    for (let i = 0; i < 10; i += 1) {
+      const a = (i / 10) * Math.PI * 2;
+      ring.add('metal', new SphereGeometry(0.008, 8, 6), '#c9a24a', [
+        0,
+        Math.sin(a) * SKIN.r,
+        Math.cos(a) * SKIN.r,
+      ]);
+    }
+    ring.into(s, duff);
+    duff.rotation.y = PARTNER.yaw + 0.2;
+    root.add(duff);
     // The poem in the hand.
     const page = props.picture(0.15, 0.21, 96, (g, w, h) => {
       g.fillStyle = '#fbf8ef';
@@ -393,6 +461,7 @@ export class Poems implements Club {
     return {
       board,
       ball,
+      duff,
       page: page.mesh,
       paper,
       shade,
@@ -484,7 +553,7 @@ export class Poems implements Club {
   // ------------------------------------------------------------------ paper
 
   private throw_(low = false, x = this.x) {
-    const from = this.s.pick(this.crowd);
+    const from = this.s.pick(this.throwers);
     const [px, , pz] = from.position;
     const { at, yaw } = this.frame;
     const c = Math.cos(yaw),
@@ -603,7 +672,25 @@ export class Poems implements Club {
       art.page.position.copy(this.at).add(this.size.set(0.03, 0.07, 0.0));
       art.page.rotation.set(-0.5, 0.15, 0);
       this.hop(art.ball);
+      this.play(dt, art.duff);
     }
+  }
+
+  /** The hand of the partner comes down exactly on the beat. */
+  private play(dt: number, duff: Group) {
+    const hand = this.beating.tracks.handR[0]!;
+    const out = 0.03 + 0.2 * this.swing;
+    hand[1] = SKIN.x + 0.93 * out;
+    hand[2] = SKIN.y + 0.12 * out;
+    hand[3] = SKIN.z - 0.2 * out;
+    const { partner } = this;
+    partner.look.set(this.x, 1.5, 0.2);
+    partner.update(dt);
+    partner.palm(0, this.at);
+    duff.position.copy(this.at);
+    duff.position.y += SKIN.r;
+    // The skin gives a little.
+    duff.scale.setScalar(1 + 0.05 * Math.max(0, 1 - this.swing * 4));
   }
 
   /** The ball hops from word to word and lands exactly when it is said. */
@@ -641,6 +728,7 @@ export class Poems implements Club {
       eye.set(1.9 + t * 0.4, 1.75, -3.3);
       look.set(-0.5, 1.2, 0.2);
       fov = 58;
+      aside(eye, look, -0.5);
     } else if (view === 'stage') {
       eye.set(this.x * 0.55, 2.02, 2.2);
       look.set(this.x * 0.35, 1.72, -4);
@@ -725,7 +813,7 @@ export class Poems implements Club {
 
   /** The duff: open on one and three of the poem, at the rim while the hall answers. */
   private duff(i: number) {
-    const at = this.frame.world(-2.35, 0.9, 0.1);
+    const at = this.frame.world(PARTNER.x, 1.2, PARTNER.z);
     fxPlay(
       i < BEATS && i % 2 === 0 ? 'fx-societyweek-dum' : 'fx-societyweek-tak',
       {
@@ -750,6 +838,7 @@ export class Poems implements Club {
       const dt = yield;
       this.t += dt;
       const { t } = this;
+      this.swing = away(t / beat, BEATS * 2 - 2);
       while (struck < BEATS * 2 - 2 && t >= (struck + 1) * beat) {
         struck += 1;
         this.duff(struck);
