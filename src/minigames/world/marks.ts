@@ -43,7 +43,7 @@ const RING = /* glsl */ `
   a = smoothstep(0.78, 0.9, r) * smoothstep(1.0, 0.95, r) + 0.16 * smoothstep(1.0, 0.2, r) * (0.75 + 0.25 * sin(uClock * 2.4));`;
 /** Soft at its sides, and gone for somebody who comes close or stands in it. */
 const COLUMN = /* glsl */ `
-  a = smoothstep(0.05, 0.85, vFace) * smoothstep(3.0, 9.0, vFar) * pow(1.0 - vAt.y, 2.2) * (0.72 + 0.28 * sin(vAt.y * 26.0 - uClock * 3.0));`;
+  a = smoothstep(0.05, 0.85, vFace) * smoothstep(3.0, 9.0, vFar) * pow(1.0 - clamp(vAt.y, 0.0, 1.0), 2.2) * (0.72 + 0.28 * sin(vAt.y * 26.0 - uClock * 3.0));`;
 /** A chevron: two bars that meet in front. */
 const ARROW = /* glsl */ `
   float side = abs(vAt.x - 0.5), y = vAt.y - 0.75 + side * 1.1;
