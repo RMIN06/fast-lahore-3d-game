@@ -19,6 +19,10 @@
   :is(.hud-task, .hud-location, .controls-hint, .interact-prompt, .crosshair) {
   display: none;
 }
+/* One runs through many blocks: no dark blink at each of their doors. */
+.playing-rush .entry-fade {
+  visibility: hidden;
+}
 /* The book hunt still needs the hint of the shelf in front. */
 .playing-hunt .hud-task {
   display: none;

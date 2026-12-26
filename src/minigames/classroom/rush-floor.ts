@@ -33,6 +33,11 @@ export class WetFloor {
   /** The sign falls: speed and angle. */
   private tip = 0;
   private spin = 0;
+  /** The same for the bucket, and to which side it goes. */
+  private roll = 0;
+  private push = 0;
+  private readonly away: number;
+  private readonly bucketAt: Vec3;
 
   constructor(
     parent: Object3D,
@@ -133,8 +138,12 @@ export class WetFloor {
       0.2,
       0,
     );
-    things.position.set(-side * (w - 0.35), 0, -l - 0.35);
+    // Close to the wall, where nobody can run; in a hall beside the water.
+    things.position.set(-side * Math.min(mark.edge + 0.1, w + 0.35), 0, -l);
+    things.rotation.order = 'YXZ';
     this.things = things;
+    this.away = -side;
+    this.bucketAt = this.world(things.position.x, things.position.z);
     group.add(things);
     parent.add(group);
   }
@@ -206,8 +215,18 @@ export class WetFloor {
       ? Infinity
       : Math.hypot(p[0]! - this.at[0], p[2]! - this.at[2]);
   }
-  /** True once: a foot has met the sign. */
+  /** True once each: a foot has met the sign, or the bucket. */
   kick(p: readonly number[]): boolean {
+    const { bucketAt: b } = this;
+    if (
+      !this.roll &&
+      !this.push &&
+      Math.abs(p[1]! - b[1]) < 1 &&
+      Math.hypot(p[0]! - b[0], p[2]! - b[2]) < 0.4
+    ) {
+      this.push = 5;
+      return true;
+    }
     if (this.tip || this.spin) return false;
     if (
       Math.abs(p[1]! - this.signAt[1]) > 1 ||
@@ -218,6 +237,16 @@ export class WetFloor {
     return true;
   }
   update(dt: number) {
+    if (this.push) {
+      // Over it goes, and away from the runner.
+      this.push += this.roll * 8 * dt;
+      this.roll = Math.min(1.42, this.roll + this.push * dt);
+      const { rotation, position } = this.things;
+      rotation.z = -this.away * this.roll;
+      position.x += this.away * dt * 1.6;
+      position.y = 0.14 * Math.sin(this.roll);
+      if (this.roll >= 1.42) this.push = 0;
+    }
     if (!this.spin) return;
     this.spin += this.tip * 9 * dt;
     this.tip = Math.min(1.38, this.tip + this.spin * dt);

@@ -891,6 +891,7 @@ export class PersonRig {
     p.prayer = input.prayer ?? 0;
     p.act = input.act;
     p.actTime = input.actTime;
+    p.lively = input.lively ?? false;
     if (input.table !== undefined) this.lift = input.table - TABLE_TOP;
     if (input.seat !== undefined) this.seat = input.seat;
     if (!this.motion || p.dt < POSE_EVERY[this.level]) return;
