@@ -123,6 +123,15 @@ describe('the arm of the player', () => {
     const look = new Vector3(),
       to = new Vector3(),
       dt = 0.04;
+    // What is aimed at a body lands on the shirt, not in the face.
+    let heads = 0;
+    const real = d.fray['landed'];
+    Object.assign(d.fray, {
+      landed: (l: Parameters<typeof real>[0]) => {
+        if (l.by.id === 'you' && l.hit?.head) heads += 1;
+        real(l);
+      },
+    });
     let held = 0;
     for (let t = 0; t < 60 && d.tally.total < EGGS; t += dt) {
       ctx.input.frame(t * 1000, dt);
@@ -148,6 +157,7 @@ describe('the arm of the player', () => {
     }
     expect(d.tally.total).toBe(EGGS);
     expect(d.fray.thrown).toBeLessThan(24);
+    expect(heads).toBeLessThanOrEqual(EGGS / 2);
     session.dispose();
   });
 });
