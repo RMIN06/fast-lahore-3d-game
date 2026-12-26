@@ -139,6 +139,8 @@ export function MiniGameHost() {
       useMiniGameStore.setState({
         request: undefined,
         card,
+        // Nothing of the round before stands behind the start card.
+        hud: undefined,
         menu: false,
         active: {
           id: request.id,
