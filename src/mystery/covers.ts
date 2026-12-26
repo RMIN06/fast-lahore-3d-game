@@ -484,7 +484,7 @@ function booksCover(): CoverThing {
 export const CHAIR_GRIP = {
   at: [0.12, 0.92, 0.3] as [number, number, number],
   curl: 0.45,
-  twist: 1.2,
+  twist: 0.7,
   wrist: -0.15,
 };
 /** Both hands pull the chair away to the left. */
