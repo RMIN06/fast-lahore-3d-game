@@ -203,3 +203,7 @@ Items 1, 2 and 28–30 are now answered by imagery: orientation is a 180° rotat
 
 86. **Ramp to the basement car park.** Where cars drive down is a guess; the game fades to the parking level there. Where is it really, and is it one ramp or two?
 87. **Switch boxes.** The four boxes of Campus after dark stand at guessed places on the outside walls.
+
+## Buildings after the photos — 2026-12-26
+
+88. **North side of F Block, left part.** No photo shows the wall left of the balconies. The game repeats a bay with a balcony there, as on the front (placeholder). What is there really?

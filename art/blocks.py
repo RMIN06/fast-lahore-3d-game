@@ -873,7 +873,13 @@ def balcony_side(block, st):
     arch_bay(w.at(c), (a, x1 - c), st, True, -0.02, F + 0.02, 0.0); open_doorway(w.at(c), F, -0.02); threshold(w.at(c), OPEN + 0.3, OUTER - 0.05, F)
     lx, lz = w.world(c, OUTER - 1.2)
     MAN["lamps"].append([round(lx, 2), round(F + 3.1, 2), round(lz, 2)])
-    corner_panel(w, st, 0, left, 1); balcony_centre(w, st, x1, L, F)
+    # As on the photographed part: a corner panel beside the arch, and a bay with a balcony where the wall goes on.
+    bay = left - d["panel"]
+    if bay > 4:
+        w.front("paint", 0, 0.5, st["plinth"], st["wall"], OUTER, CREAM); loggia_bay(w.at((bay + 0.5) / 2), (bay - 0.5) / 2, st)
+        for z in st["bands"]:
+            teal(w, 0, 0.5, z, OUTER)
+    corner_panel(w, st, bay if bay > 4 else 0, left, 1); balcony_centre(w, st, x1, L, F)
     plinth(w, st, -0.30 * w.t0, L, [2.4]); w.front("paint", -0.30 * w.t0, 0, st["plinth"], st["wall"], OUTER, CREAM)
     cornice(w, st, 0, x1, w.t0, 0.0, (False, True)); w.front("paint", 0, x1, st["top"] - 0.6, st["top"], 0.05, CREAM, back=True)
     # West part, a little further back: the return wall of the jog, the second arch and the other corner panel.
@@ -1065,7 +1071,7 @@ def entrance_steps(w, block, d):
 def modern_portal(w, p, st, edge, block):
     """Red brick mass with a segmental glass arch and nested square frames."""
     H, hw, y0, F = p["height"], p["half"], -1.15, block["floor"]
-    r, zs, rise = hw - 1.45, p["spring"], p["rise"]
+    r, zs, rise = hw - p["pier"], p["spring"], p["rise"]
     pts = [(r * math.cos(math.pi * i / 20), zs + rise * math.sin(math.pi * i / 20) ** 0.86) for i in range(21)]
     bands = st["bands"]
     for s in (-1, 1):
@@ -1081,48 +1087,63 @@ def modern_portal(w, p, st, edge, block):
     r = pts[0][0]
     w.front(B, -hw, hw, H - 0.6, H, y0 - 0.08, 0.95, header=H - 0.6); w.flat(B, -hw, hw, y0 - 0.08, y0, H - 0.6, -1, 0.5)
     w.front(B, -hw, hw, st["top"] - 1, H, 5.0, back=True); w.flat("paint", -hw, hw, y0 - 0.08, 5.0, H, 1, tint("roof"))
-    # Inner brick block with stepped square frames round the loggia and the doors.
-    t1, yb, (lo, hi) = p["inner"], y0 + 0.25, p["loggia"]
-    h1 = r - 0.45
+    # Inner brick block: a back layer, the main block that stands forward of it, and square frames that step back in
+    # to the loggia and the doors. block = [half width, top, face] from the outside in.
+    layers, (lo, hi) = [tuple(v) for v in p["block"]], p["loggia"]
+    (h1, t1, _), g, yb = layers[0], layers[-1][0], min(v[2] for v in layers)
     # Sill and arch glass run in behind that block but leave its middle free: people walk in there.
     q = h1 - 0.15
     w.front(B, -r, -q, F - 0.1, sill, deep - 0.02, 0.85); w.front(B, q, r, F - 0.1, sill, deep - 0.02, 0.85)
-    glaze(w, [(-r, sill), (-q, sill), (-q, t1 - 0.15), (q, t1 - 0.15), (q, sill), (r, sill), *pts], deep, 12, 11)
-    frames = [(h1, t1), (h1 - 1.0, t1 - 1.0), (h1 - 1.9, t1 - 1.95), (3.1, hi)]
-    w.side(B, -h1, yb, deep, 0, t1, -1, 0.7); w.side(B, h1, yb, deep, 0, t1, 1, 0.7); w.flat(B, -h1, h1, yb, deep, t1, 1)
-    for s in (-1, 1):
-        for z in bands:
-            teal_side(w, s * h1, yb, deep, z, s)
-    for i, ((h, t), (h2, t2)) in enumerate(zip(frames, frames[1:])):
-        yk, col = yb + i * 0.3, 1.0 - 0.07 * i
-        # Tan brick ends along the inner edge of every frame, and along the corners of the block itself.
-        o = h if i else h - QUOIN
+    glaze(w, [(-r, sill), (-q, sill), (-q, t1 - 0.15), (q, t1 - 0.15), (q, sill), (r, sill), *pts], deep, 14, 12)
+    before = deep
+    for i, (h, t, yk) in enumerate(layers[:-1]):
+        h2, t2, yn = layers[i + 1]
+        col, o = (0.9, 1.0, 0.86)[min(i, 2)], h if yk > before else h - QUOIN
+        if yk < before:                            # it stands forward: its own sides and top
+            for s in (-1, 1):
+                w.side(B, s * h, yk, before, 0, t, s, 0.72)
+                for z in bands:
+                    if z < t:
+                        teal_side(w, s * h, yk, before, z, s)
+            w.flat(B, -h, h, yk, before, t, 1, 0.9)
+        hole = min(h2, h) if yn > yk else h2 - 0.05   # behind the next layer when that one stands in front
+        ht = t2 if yn > yk else t2 - 0.05
         for s in (-1, 1):
-            w.quoin(*sorted((s * h2, s * (h2 + QUOIN))), 0, t2, yk, col); w.front(B, *sorted((s * (h2 + QUOIN), s * o)), 0, t2, yk, col)
-            w.quoin(*sorted((s * o, s * h)), 0, t, yk, col)
-        w.front(B, -o, o, t2, t2 + 2 * HEADER, yk, TOOTH(col), header=t2); w.front(B, -o, o, t2 + 2 * HEADER, t, yk, col)
-        yn = yk + (0.3 if i < 2 else 0.6)
+            if yn > yk:                            # tan brick ends along the edge of an opening
+                w.quoin(*sorted((s * hole, s * (hole + QUOIN))), 0, ht, yk, col)
+            w.front(B, *sorted((s * (hole + QUOIN * (yn > yk)), s * o)), 0, ht, yk, col)
+            if o < h:
+                w.quoin(*sorted((s * o, s * h)), 0, t, yk, col)
+        w.front(B, -o, o, ht, ht + 2 * HEADER, yk, TOOTH(col), header=ht); w.front(B, -o, o, ht + 2 * HEADER, t - 2 * HEADER, yk, col)
+        w.front(B, -o, o, t - 2 * HEADER, t, yk, TOOTH(col), header=t - 2 * HEADER)
         for z in bands:
-            if z < t2:
-                teal(w, -h, -h2, z, yk); teal(w, h2, h, z, yk); teal_side(w, -h2, yk, yn, z, 1); teal_side(w, h2, yk, yn, z, -1)
-        for s in (-1, 1):
-            w.side(B, s * h2, yk, yn, 0, t2, -s, 0.6)
-        w.flat(B, -h2, h2, yk, yn, t2, -1, 0.42)
-    yk, yg = yb + 0.6, yb + 1.2
-    box_glass(w, -3.1, 3.1, lo, hi, yg, 6, 1)
-    for x in (-1.55, 1.55):
+            if z < ht:
+                teal(w, -h, -hole, z, yk); teal(w, hole, h, z, yk)
+        if yn > yk:
+            end = yn if i < len(layers) - 2 else yn + 0.6
+            for s in (-1, 1):
+                w.side(B, s * h2, yk, end, 0, t2, -s, 0.62)
+                for z in bands:
+                    if z < t2:
+                        teal_side(w, s * h2, yk, end, z, -s)
+            w.flat(B, -h2, h2, yk, end, t2, -1, 0.42)
+        before = yk
+    yk = layers[-1][2]
+    yg = yk + 0.6
+    box_glass(w, -g, g, lo, hi, yg, 6, 1)
+    for x in (-g / 2, g / 2):
         w.box("paint", x - 0.16, x + 0.16, yg - 0.3, yg, lo, hi, tint("maroon_f"), skip="KTB")
-    w.box("paint", -3.1, 3.1, yk + 0.05, yg, lo - 0.55, lo, tint("maroon_f"), skip="KLR")
-    rail(w, [(-3.08, yk + 0.12, lo), (3.08, yk + 0.12, lo)], 0.95, 1.2, 4)
+    w.box("paint", -g, g, yk + 0.05, yg, lo - 0.55, lo, tint("maroon_f"), skip="KLR")
+    rail(w, [(-g + 0.02, yk + 0.12, lo), (g - 0.02, yk + 0.12, lo)], 0.95, 1.2, 4)
     # The door line stands on the traced outline, where the passage into the hall starts.
     yd, d, zt = -0.02, OPEN + 0.12, F + OPEN_H + 0.09
-    box_glass(w, -3.1, -d, F, zt, yd, 2, 1); box_glass(w, d, 3.1, F, zt, yd, 2, 1)
-    box_glass(w, -3.1, 3.1, zt, lo - 0.55, yd, 6, 3)
+    box_glass(w, -g, -d, F, zt, yd, 2, 1); box_glass(w, d, g, F, zt, yd, 2, 1)
+    box_glass(w, -g, g, zt, lo - 0.55, yd, 6, 3)
     open_doorway(w, F, yd, out=True)
-    w.flat("marble", -3.1, 3.1, yk - 0.6, 0.05, F + 0.006)
-    pier_solids(w, [(3.1, 4.2, yk, 0.3), (4.2, 5.1, yk - 0.3, 0.3), (5.1, hw, yb, 0.3)])
-    block_sign(w, p["signSide"] * (h1 - 0.5), F + 2.3, yb, p["sign"])
-    MAN["lamps"] += [lantern(w, s * (h1 - 0.5), F + 3.2, yb) for s in (-1, 1)]
+    w.flat("marble", -g, g, yk - 0.6, 0.05, F + 0.006)
+    pier_solids(w, [(b[0], a[0], a[2], 0.3) for a, b in zip(layers[1:], layers[2:])] + [(layers[1][0], hw, y0 + 0.25, 0.3)])
+    block_sign(w, p["signSide"] * (layers[1][0] - 0.75), F + 2.75, yb, p["sign"])
+    MAN["lamps"] += [lantern(w, s * (layers[1][0] - 0.75), F + 3.75, yb) for s in (-1, 1)]
     entrance_steps(w, block, block["entrance"])
 
 
@@ -1812,11 +1833,13 @@ def far_portal(w, p, st, block):
     H, hw, y = p["height"], p["half"], -0.45
     w.box(B, -hw, hw, y, 3.0, 0, H, 1.0, skip="B")
     if p["kind"] == "modern":
-        r, i, F = hw - 1.8, p["inner"], block["floor"]
-        pts = [(-r, F), (r, F), *arc(0, p["spring"], r, p["rise"] - 0.4, 5, 0)]
+        r, F, layers = hw - p["pier"] - 0.5, block["floor"], p["block"]
+        (h1, i, _), g = layers[1], layers[-1][0]
+        pts = [(-r, F), (r, F), *[(r * math.cos(math.pi * k / 10), p["spring"] + (p["rise"] - 0.5) * math.sin(math.pi * k / 10) ** 0.86) for k in range(11)]]
         put("glass_green", w.m, [(x, y - 0.04, z) for x, z in pts], (0, -1, 0), 1.0, [((x + r) / 1.1, z / 1.5) for x, z in pts])
-        w.front(B, -r + 0.7, r - 0.7, 0, i, y - 0.08); box_glass(w, -3.1, 3.1, F, p["loggia"][1], y - 0.12, 6, 6)
-        w.front("paint", -3.1, 3.1, p["loggia"][0] - 0.55, p["loggia"][0], y - 0.15, tint("maroon_f"))
+        w.box(B, -h1, h1, y - 0.7, y, 0, i, 1.0, skip="KB")
+        w.front(B, -layers[2][0], layers[2][0], 0, layers[2][1], y - 0.72, 0.6); box_glass(w, -g, g, F, p["loggia"][1], y - 0.76, 6, 6)
+        w.front("paint", -g, g, p["loggia"][0] - 0.55, p["loggia"][0], y - 0.79, tint("maroon_f"))
         return
     if p["kind"] == "court3":
         rx, nz, zs = hw * 0.7, COURT3["arch"], COURT3["spring"]

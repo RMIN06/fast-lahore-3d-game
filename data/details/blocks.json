@@ -733,11 +733,17 @@
             [106.57, 201.73]
           ],
           "half": 8.6,
-          "height": 20.0,
+          "height": 20.6,
+          "pier": 1.0,
           "spring": 11.6,
-          "rise": 5.6,
-          "inner": 13.9,
-          "loggia": [8.3, 10.7],
+          "rise": 6.5,
+          "block": [
+            [5.95, 13.9, -0.9],
+            [5.3, 13.2, -1.5],
+            [3.5, 11.85, -1.1],
+            [2.6, 10.7, -0.7]
+          ],
+          "loggia": [8.6, 10.7],
           "sign": "BLOCK F",
           "signSide": -1,
           "door": 3.0,
@@ -782,6 +788,7 @@
           [92.94, 160.86]
         ],
         "arch": 6.5,
+        "panel": 4.6,
         "centre": 17.4,
         "confidence": "placeholder",
         "note": "Photo set3-24: two stacked balconies between two arched glass walls. Its place on the north side is the most likely one, not confirmed (docs/OPEN_QUESTIONS.md)."
