@@ -507,3 +507,9 @@
     display: none;
   }
 }
+/* In a narrow window the result of a game steps aside for the letter. */
+@media (max-width: 1200px) {
+  :root:has(.dc-notice) .minigame-hud--result {
+    margin-left: -110px;
+  }
+}
