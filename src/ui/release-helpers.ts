@@ -16,7 +16,23 @@ const ACTION_LABEL: Partial<Record<InputAction, string>> = {
   pause: 'Pause menu · leave a mini-game',
   primary: 'Kick, swing, shoot (hold for power)',
   secondary: 'Pass',
+  handbrake: 'Handbrake (hold)',
+  horn: 'Horn',
+  headlights: 'Headlights',
+  reset: 'Stuck: back on free ground',
 };
+/** The same key does something else at the wheel. */
+const AT_THE_WHEEL: Partial<Record<InputAction, string>> = {
+  moveForward: 'Gas',
+  moveBack: 'Brake, then reverse',
+  moveLeft: 'Steer left',
+  moveRight: 'Steer right',
+  toggleCamera: 'View from inside or from behind',
+  interact: 'Get out (E beside a vehicle gets in)',
+  pause: 'Pause menu',
+};
+/** These mean nothing while one drives across the campus. */
+const NOT_AT_THE_WHEEL: InputAction[] = ['sprint', 'primary', 'secondary'];
 
 const KEY_LABEL = (code: string) =>
   code
@@ -59,16 +75,19 @@ function moveRow(context: InputContext, arrowsTurn: boolean) {
 
 /** Bindings per context, grouped by action, from INPUT_MAP. */
 export function controlsTable(context: InputContext, arrowsTurn = false) {
+  const drive = context === 'drive';
   const byAction = new Map<InputAction, string[]>();
   for (const [code, action] of Object.entries(INPUT_MAP[context])) {
-    if (action.startsWith('choice') || MOVES.includes(action)) continue;
+    if (action.startsWith('choice')) continue;
+    if (drive ? NOT_AT_THE_WHEEL.includes(action) : MOVES.includes(action))
+      continue;
     const keys = byAction.get(action) ?? [];
-    const label = KEY_LABEL(code);
+    const label = ARROWS[code] ?? KEY_LABEL(code);
     if (!keys.includes(label)) keys.push(label);
     byAction.set(action, keys);
   }
   const rows = [...byAction].map(([action, keys]) => ({
-    action: ACTION_LABEL[action] ?? action,
+    action: (drive && AT_THE_WHEEL[action]) || (ACTION_LABEL[action] ?? action),
     keys: keys.join(' / '),
   }));
   const turnKeys = Object.keys(TURN_KEYS)
