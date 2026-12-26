@@ -22,7 +22,7 @@ import { ChaiGlass, Kit, lamp, markerPen, shutBook } from '../scene/things';
 import { Book, PAGE, roundTexture, TOP } from './book';
 import type { ExamDay } from './data';
 import { clockText, Drowsy, GLASSES, HOUR, NIGHT } from './rules';
-import { PenHands } from './pen';
+import { nearer, PenHands } from './pen';
 import type { Night } from './rules';
 import type { Scene, World } from './scene';
 
@@ -129,7 +129,7 @@ export class NightScene implements Scene {
     this.you.root.visible = true;
     this.you.stand(SEATED);
     // Whoever writes with the right hand has the book a little to the left.
-    root.localToWorld(this.tmp.set(ASIDE, 0, 0.04));
+    root.localToWorld(this.tmp.set(ASIDE, 0, 0.04 - nearer(this.you)));
     this.you.place(this.tmp.x, seat.position[1], this.tmp.z, seat.yaw);
     this.hands = new PenHands(this.you, root, markerPen(kit), 0.069, [
       0.13,

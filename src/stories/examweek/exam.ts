@@ -36,7 +36,7 @@ import type { ExamDay, Fact } from './data';
 import { Tracer } from './letters';
 import type { Point } from './letters';
 import { SEATED } from './night';
-import { PenHands } from './pen';
+import { nearer, PenHands } from './pen';
 import {
   Drowsy,
   energyOf,
@@ -168,13 +168,15 @@ export class ExamScene implements Scene {
 
     const { root } = this;
     root.name = 'exam-desk';
+    // The paper is in the middle of the picture: loud words go above it.
+    globalThis.document?.documentElement?.classList.add('playing-exam');
     root.position.set(this.seat.x, 0, this.seat.z);
     stage.frame.add(root);
     stage.frame.updateMatrixWorld(true);
     this.you = w.you;
     this.you.root.visible = true;
     this.you.stand(SEATED);
-    root.localToWorld(this.tmp.set(0.12, 0, 0.03));
+    root.localToWorld(this.tmp.set(0.12, 0, 0.03 - nearer(this.you)));
     this.you.place(this.tmp.x, spot[1], this.tmp.z, room.yaw);
     this.hands = new PenHands(this.you, root, ballPen(this.kit), 0.0605, [
       0.13,
@@ -950,6 +952,7 @@ export class ExamScene implements Scene {
     this.party?.dispose();
     this.you.root.visible = false;
     headless(this.you, false);
+    globalThis.document?.documentElement?.classList.remove('playing-exam');
     this.w.set.roll = 0;
     this.root.removeFromParent();
     this.stage.dispose();

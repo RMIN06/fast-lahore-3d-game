@@ -2,3 +2,6 @@
 .playing-story .entry-fade {
   display: none;
 }
+.playing-exam .class-hud__toast {
+  top: 13%;
+}
