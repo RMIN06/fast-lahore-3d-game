@@ -185,7 +185,11 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
 
 /** Keeps only what hangs on the arms and legs, in one small mesh. */
 export function cutLimbs(
-  { geometry, ranges }: Pick<PersonAsset, 'geometry' | 'ranges'>,
+  {
+    geometry,
+    ranges,
+    joints,
+  }: Pick<PersonAsset, 'geometry' | 'ranges' | 'joints'>,
   names: readonly string[],
 ): BufferGeometry {
   const keep = names.map((n) =>
@@ -260,6 +264,152 @@ export function cutLimbs(
   });
   out.setAttribute('skinWeight', new BufferAttribute(weight, 4));
   out.setIndex(tri);
+  return closeEnds(out, tri, joints, names);
+}
+
+/**
+ * The cut at shoulder and hip is ragged. A smooth piece of sleeve or trouser
+ * goes on from it, away from the hand, and is closed at its end.
+ */
+function closeEnds(
+  from: BufferGeometry,
+  tri: readonly number[],
+  joints: ArrayLike<number>,
+  names: readonly string[],
+): BufferGeometry {
+  const at = from.getAttribute('position'),
+    si = from.getAttribute('skinIndex'),
+    sw = from.getAttribute('skinWeight');
+  const place = (n: string) =>
+    new Vector3().fromArray(joints as number[], names.indexOf(n) * 3);
+  // Corners at the same place are one corner: the seams of the cloth are no edge.
+  const same = new Map<string, number>();
+  const id = Array.from({ length: at.count }, (_, i) => {
+    const key = [at.getX(i), at.getY(i), at.getZ(i)]
+      .map((x) => Math.round(x * 5000))
+      .join();
+    const known = same.get(key);
+    if (known === undefined) same.set(key, i);
+    return known ?? i;
+  });
+  const edges = new Map<string, [number, number]>();
+  for (let i = 0; i < tri.length; i += 3)
+    for (let k = 0; k < 3; k += 1) {
+      const u = tri[i + k]!,
+        v = tri[i + ((k + 1) % 3)]!;
+      if (id[u] === id[v]) continue;
+      const back = `${id[v]}:${id[u]}`;
+      if (edges.has(back)) edges.delete(back);
+      else edges.set(`${id[u]}:${id[v]}`, [u, v]);
+    }
+  const ends = (
+    ['upperarm_l', 'upperarm_r', 'thigh_l', 'thigh_r'] as const
+  ).map((name) => {
+    const arm = name.startsWith('upper');
+    const top = place(name),
+      next = place(
+        name.replace('upperarm', 'lowerarm').replace('thigh', 'calf'),
+      );
+    const long = next.distanceTo(top);
+    return {
+      bone: names.indexOf(name),
+      family: arm ? /^(upperarm|lowerarm)_/ : /^(thigh|calf)_/,
+      side: name.at(-1)!,
+      top,
+      dir: top.clone().sub(next).normalize(),
+      // Sleeves go on far behind the picture, trousers only up to the belt.
+      more: arm ? 0.34 : 0.12,
+      low: -0.45 * long,
+      rim: [] as [number, number][],
+    };
+  });
+  const p = new Vector3();
+  const along = (i: number, e: (typeof ends)[number]) =>
+    p
+      .fromBufferAttribute(at as BufferAttribute, i)
+      .sub(e.top)
+      .dot(e.dir);
+  const boneOf = (i: number) => {
+    let best = 0;
+    for (let k = 1; k < 4; k += 1)
+      if (sw.getComponent(i, k) > sw.getComponent(i, best)) best = k;
+    return names[si.getComponent(i, best)]!;
+  };
+  for (const edge of edges.values()) {
+    const bone = boneOf(edge[0]);
+    const end = ends.find((e) => e.family.test(bone) && bone.at(-1) === e.side);
+    if (end && along(edge[0], end) > end.low && along(edge[1], end) > end.low)
+      end.rim.push(edge);
+  }
+  // New corners: copies of the rim, pushed out along the bone, and one for the end.
+  const copy: { of: number; at: Vector3; normal: Vector3; bone: number }[] = [];
+  const more = [...tri];
+  const first = at.count;
+  for (const end of ends) {
+    if (!end.rim.length) continue;
+    const ring = new Map<string, number>();
+    const add = (of: number, far: number, wide: number) => {
+      const d = along(of, end);
+      const round = p.clone().addScaledVector(end.dir, -d);
+      const normal = round.clone().normalize();
+      if (wide < 1)
+        normal.addScaledVector(end.dir, 1.2 * (1 - wide)).normalize();
+      copy.push({
+        of,
+        at: end.top
+          .clone()
+          .addScaledVector(end.dir, far)
+          .addScaledVector(round, wide),
+        normal,
+        bone: end.bone,
+      });
+      return first + copy.length - 1;
+    };
+    const corner = (i: number, step: number) => {
+      const key = `${id[i]}:${step}`;
+      let n = ring.get(key);
+      if (n === undefined) {
+        n = step === 0 ? add(i, end.more * 0.8, 0.95) : add(i, end.more, 0.6);
+        ring.set(key, n);
+      }
+      return n;
+    };
+    const tip = add(end.rim[0]![0], end.more * 1.05, 0);
+    copy.at(-1)!.normal.copy(end.dir);
+    for (const [u, v] of end.rim) {
+      const a0 = corner(u, 0),
+        b0 = corner(v, 0),
+        a1 = corner(u, 1),
+        b1 = corner(v, 1);
+      more.push(v, u, a0, v, a0, b0);
+      more.push(b0, a0, a1, b0, a1, b1);
+      more.push(b1, a1, tip);
+    }
+  }
+  if (!copy.length) return from;
+  const out = new BufferGeometry();
+  for (const name of Object.keys(from.attributes)) {
+    const old = from.getAttribute(name) as BufferAttribute,
+      n = old.itemSize;
+    const array = new (old.array.constructor as Float32ArrayConstructor)(
+      (first + copy.length) * n,
+    );
+    array.set(old.array as Float32Array);
+    copy.forEach(({ of }, i) => {
+      for (let k = 0; k < n; k += 1)
+        array[(first + i) * n + k] = old.array[of * n + k]!;
+    });
+    out.setAttribute(name, new BufferAttribute(array, n, old.normalized));
+  }
+  copy.forEach((c, i) => {
+    const n = first + i;
+    out.getAttribute('position').setXYZ(n, c.at.x, c.at.y, c.at.z);
+    out.getAttribute('normal').setXYZ(n, c.normal.x, c.normal.y, c.normal.z);
+    out.getAttribute('skinIndex').setXYZW(n, c.bone, 0, 0, 0);
+    out.getAttribute('skinWeight').setXYZW(n, 1, 0, 0, 0);
+  });
+  out.setIndex(more);
+  from.dispose();
   return out;
 }
 

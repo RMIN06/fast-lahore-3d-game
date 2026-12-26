@@ -1260,6 +1260,7 @@ export class RepairSession implements Session {
   /** Puts the bike on its line. */
   private along(steer: number) {
     const { place, here } = this;
+    this.model.parked = false;
     this.lap.at(this.way, here);
     const [x, , z] = place.point(here.x, here.z);
     this.stand.position.set(x, this.root.position.y, z);
@@ -1325,6 +1326,7 @@ export class RepairSession implements Session {
     this.setHorn(false);
     this.phase = 'end';
     this.t = 0;
+    this.model.parked = true;
     this.cut = true;
     this.view = 'whole';
     this.way = this.rolled = this.lean = 0;
