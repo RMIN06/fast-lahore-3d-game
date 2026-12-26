@@ -815,6 +815,20 @@ export class PaperThrow implements Session {
     return this.next?.goal ?? '';
   }
 
+  /** What a hand can do now; under the eyes of the teacher only wait. */
+  private keys(): ClassroomHud['keys'] {
+    if (this.phase !== 'play') return [];
+    const aim = { key: 'Mouse or arrows', label: 'aim' };
+    const down = { key: 'Q', label: 'put the arm down' };
+    if (this.held >= 0)
+      return this.teacher.facing
+        ? [down]
+        : [{ key: 'Let go of Space', label: 'throw' }, aim, down];
+    return this.teacher.facing || this.sheets <= 0
+      ? [aim]
+      : [aim, { key: 'Hold Space', label: 'more power' }];
+  }
+
   hud() {
     const live = this.phase === 'play' || this.phase === 'caught';
     const classroom: ClassroomHud = {
@@ -853,15 +867,7 @@ export class PaperThrow implements Session {
         : [],
       captions: this.stage.talk.shown,
       toast: this.stage.talk.toast,
-      keys:
-        this.phase === 'play'
-          ? this.held >= 0
-            ? [
-                { key: 'let go', label: 'throw' },
-                { key: 'Q', label: 'put it down' },
-              ]
-            : [{ key: 'Space', label: 'hold to throw' }]
-          : [],
+      keys: this.keys(),
       compact: true,
       watched: live && this.held >= 0 ? Math.min(1, this.seen) : 0,
       state: [
