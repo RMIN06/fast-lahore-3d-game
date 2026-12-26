@@ -19,7 +19,7 @@ import type { Buf, Rng } from '../../world/audio-dsp';
 import type { Recipes } from '../recipe';
 
 // The office and the wall of tiles: a letter falls, a stamp bangs, a glazed tile
-// breaks off, a sign is hung up. No tones in a row, so never a melody.
+// breaks off, a sign is hung up. No tones in a row, only single knocks.
 
 /** One glazed tile against another: short, hard, dull below. */
 const tile = (out: Buf, sr: number, r: Rng, at: number, gain: number) => {

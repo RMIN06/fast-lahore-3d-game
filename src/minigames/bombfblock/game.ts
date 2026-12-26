@@ -882,7 +882,7 @@ export class BombGame extends WorldGame {
       playSound('crowd-roar', { strength: 0.8 });
     }
     if (at(LATE + 4.4))
-      this.crowd.forEach((p) => (p.body.act ??= 'crowd.applaud'));
+      this.crowd.forEach((p) => (p.body.doing ??= 'crowd.applaud'));
   }
   private hear(rate = 1, gain = 1) {
     const list = this.cues,

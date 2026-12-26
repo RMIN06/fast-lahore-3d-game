@@ -134,7 +134,7 @@ export class ClassStage {
   /** What the class does with its hands; undefined: only listens. */
   work: Work | undefined;
   /** Everybody looks at `attention`, nobody into the notes. */
-  stare = false;
+  allEyes = false;
   /** Notebooks lie on the desks. */
   notes = true;
   /** The class stops in the middle of its movement; the others go on. */
@@ -601,11 +601,11 @@ export class ClassStage {
     if (m.turn > 0) m.look.copy(m.turnTo);
     else if (
       m.bored ||
-      (!this.work && !this.stare && beat > 0.55 - m.habit * 0.4)
+      (!this.work && !this.allEyes && beat > 0.55 - m.habit * 0.4)
     )
       m.look.set(m.seat.x + 0.05, 0.75, m.seat.z - 0.62);
     else m.look.copy(this.attention);
-    this.twist(m, act === undefined && m.turn <= 0 && this.stare, dt);
+    this.twist(m, act === undefined && m.turn <= 0 && this.allEyes, dt);
     // The head belongs to the clip while there is one.
     m.rig.lookAt = act ? undefined : m.look;
     const { moving } = this;

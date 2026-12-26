@@ -880,7 +880,7 @@ export class Presentation implements Session {
     const { stage, eye, phase } = this;
     const { fear } = this.nerves;
     const front = phase !== 'called' && phase !== 'walk';
-    stage.stare = front ? fear > 0.3 : phase === 'walk';
+    stage.allEyes = front ? fear > 0.3 : phase === 'walk';
     if (front) stage.attention.copy(eye);
     // Hands that hold on to the wood, and tremble.
     const shiver = front ? Math.max(0, this.lens - 0.25) * 0.011 : 0;

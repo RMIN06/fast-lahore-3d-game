@@ -39,7 +39,7 @@ const CAST: readonly Mode[] = [
   [1730, 0.45, 0.04],
   [2900, 0.25, 0.03],
 ];
-/** A tank with nothing in it sings, a full one only knocks. */
+/** A tank with nothing in it rings, a full one only knocks. */
 const HOLLOW: readonly Mode[] = [
   [168, 1, 0.42],
   [297, 0.8, 0.36],

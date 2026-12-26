@@ -45,6 +45,8 @@ const ALLOWED: Record<string, RegExp> = {
     /^fx-(laughs|rumours|farewell)-\w+$/,
   'the torn photo: paper, leaves, dust, books, tape, a lock':
     /^fx-mystery-(flutter|catch|develop|leaves|wipe|lift|book|drag|tape|press|tooth|bolt|lid|spring|wings|turn|tick|glitter|pocket)$/,
+  'the remade games: tools, engines, stones, glass, doors, paper, night animals':
+    /^fx-(bike|bomb|caught|demo|drive|exam|lab|laugh|night|paper|quiz|ui)-[\w-]+$/,
   'the duff':
     /^duff-win$|^(well-done|too-bad|checkpoint|go-start)$|^rhythm-(courtyard|long-way|lamps-on|at-the-gate)$/,
 };

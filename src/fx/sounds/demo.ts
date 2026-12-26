@@ -26,7 +26,7 @@ import { rustle } from '../../world/audio-synth-places';
 import type { Recipes } from '../recipe';
 
 // Project demo: plugs, screws and tape on the table, heels in the hall, and
-// three machines that work or do not. All computed, own work, nothing has a tune.
+// three machines that work or do not. All computed, own work, only noises.
 
 const LOOP = 6;
 

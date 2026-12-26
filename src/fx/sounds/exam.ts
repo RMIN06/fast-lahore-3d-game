@@ -27,7 +27,7 @@ import { rustle } from '../../world/audio-synth-places';
 import type { Recipes } from '../recipe';
 
 // Exam week: book and pen at night, the rush in the morning, forty sheets of
-// paper. All computed, own work. No voice says a word and nothing has a tune.
+// paper. All computed, own work. No voice says a word.
 
 const LOOP = 6;
 

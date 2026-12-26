@@ -1301,11 +1301,11 @@ export class AttendanceRush implements Session {
       // Everybody turns to the one who comes in.
       teacher.stay(teacher.x, teacher.z, px, pz);
       stage.attention.set(px, phase === 'in' ? 1.1 : 1.5, pz);
-      stage.stare = true;
+      stage.allEyes = true;
       stage.work = undefined;
     } else {
       stage.attention.set(teacher.x, 1.5, teacher.z);
-      stage.stare = false;
+      stage.allEyes = false;
       stage.work = 'write';
     }
     teacher.update(dt, px, pz);

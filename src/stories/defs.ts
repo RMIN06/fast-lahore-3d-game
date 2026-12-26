@@ -51,6 +51,7 @@ class Arriving implements Session {
   escape() {
     return this.inner?.escape?.() ?? false;
   }
+  /** Behind the start card and the Esc menu. */
   whileCard(dt: number) {
     this.inner?.whileCard?.(dt);
   }
@@ -76,13 +77,6 @@ class Arriving implements Session {
   }
   act(id: string) {
     this.inner?.act?.(id);
-  }
-  /** Behind the start card and the Esc menu. */
-  whileCard(dt: number) {
-    this.inner?.whileCard?.(dt);
-  }
-  escape() {
-    return this.inner?.escape?.() ?? false;
   }
   get pace() {
     return this.inner?.pace;

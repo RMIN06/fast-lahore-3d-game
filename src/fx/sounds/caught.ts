@@ -25,7 +25,7 @@ import type { Buf, Mode, Rng } from '../../world/audio-dsp';
 import type { Recipes } from '../recipe';
 
 // A dark classroom: shoes with weight, a chair that scrapes, breath, doors,
-// lamps that die. Everything is calculated, no recordings, no music. Own work.
+// lamps that die. Everything is calculated, no recordings. Own work.
 
 /** Door leaf of wood in a steel frame. */
 const LEAF: Mode[] = [

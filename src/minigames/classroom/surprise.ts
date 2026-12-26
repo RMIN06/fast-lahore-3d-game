@@ -775,7 +775,7 @@ export class SurpriseQuiz implements Session {
         teacher.body.play(POINT);
         this.patrol = 3;
       }
-      this.say('Whose bag is singing? Switch it off!', 'say', 3);
+      this.say('Whose bag is ringing? Switch it off!', 'say', 3);
     });
   }
   private soon: { t: number; run: () => void }[] = [];

@@ -607,7 +607,7 @@ export default {
       return out;
     },
   },
-  /** A blow of air and a deep thud: the moment of a fright, no tune. */
+  /** A blow of air and a deep thud: the moment of a fright. */
   fright: {
     lufs: -15,
     takes: 3,

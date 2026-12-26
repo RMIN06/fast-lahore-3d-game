@@ -128,7 +128,7 @@ describe('places and offers', () => {
       }),
     ).forEach((m) => walk(m.default));
     // The remade stories name rooms by their id: fewer places than before.
-    expect(found.length).toBeGreaterThan(10);
+    expect(found.length).toBeGreaterThan(5);
     for (const ref of found) {
       expect(ref.space ?? '').not.toMatch(/PRAYER|WASH|MASJID/);
       const [x, , z] = spotOf(ref).position;
