@@ -251,6 +251,7 @@ export class AudioEngine {
   private echo = 0;
   private duck = 1;
   private calm = 1;
+  private held = false;
   private space?: SpaceKind;
   private echoReady = 0;
   private voices: Voice[] = [];
@@ -388,16 +389,33 @@ export class AudioEngine {
     if (v.master !== was.master)
       this.master.gain.setTargetAtTime(v.master, t, 0.05);
     for (const id of BUSES) {
-      if (v[id] === was[id]) continue;
-      const bus = this.buses[id];
-      bus.volume.gain.setTargetAtTime(v[id] * DESK[id], t, 0.05);
-      bus.send.gain.setTargetAtTime(
-        v[id] * DESK[id] * (id === 'steps' ? STEP_ECHO : 1),
-        t,
-        0.05,
-      );
+      if (v[id] !== was[id]) this.turn(id, v[id], t);
     }
     Object.assign(this.volumes, v);
+  }
+  private turn(id: BusId, volume: number, t: number) {
+    const bus = this.buses![id];
+    const level = id === 'effects' && this.held ? 0 : volume * DESK[id];
+    bus.volume.gain.setTargetAtTime(level, t, 0.05);
+    bus.send.gain.setTargetAtTime(
+      level * (id === 'steps' ? STEP_ECHO : 1),
+      t,
+      0.05,
+    );
+  }
+
+  /**
+   * The game waits behind a menu: its effects, engines and voices are silent
+   * until it goes on. Interface, campus and recitation are not touched.
+   */
+  setHeld(held: boolean) {
+    if (held === this.held) return;
+    this.held = held;
+    const t = this.out?.currentTime,
+      { effects } = this.volumes;
+    // Below zero: the volumes have not been set yet.
+    if (t !== undefined && this.buses && effects >= 0)
+      this.turn('effects', effects, t);
   }
 
   /**
