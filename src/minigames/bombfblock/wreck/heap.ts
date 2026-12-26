@@ -13,15 +13,17 @@ export interface Heap {
   nz: number;
   /** nx × nz heights, along x first. */
   high: Float32Array;
+  /** Up to where the pieces really reach there, spikes and all. */
+  raw: Float32Array;
 }
-const STEP = 0.8;
+const STEP = 0.5;
 /** Ruins roll this far beyond the walls (m). */
 const ROUND = 21;
 /**
- * Rise for each metre along x or z. Both together make a slope of 38 degrees;
+ * Rise for each metre along x or z. Both together make a slope of 35 degrees;
  * a player climbs 40 (player-controller.ts).
  */
-export const STEEP = 0.55;
+export const STEEP = 0.5;
 /** The net around the ruins lies this far under the ground (m): no step at the foot. */
 const UNDER = 0.02;
 
@@ -41,7 +43,12 @@ export function heapOf(
     for (let i = 0; i < nx; i += 1) {
       const px = x + i * STEP,
         pz = z + k * STEP;
-      if (px > x0 && px < x1 && pz > z0 && pz < z1) high[k * nx + i] = base;
+      // The lowest floor lies on a plinth: a ramp leads up to it on every side.
+      const out = Math.hypot(
+        Math.max(x0 - px, 0, px - x1),
+        Math.max(z0 - pz, 0, pz - z1),
+      );
+      high[k * nx + i] = Math.max(0, base - out * STEEP);
     }
   const last = (film.frames - 1) * film.count * 7,
     at = new Float32Array(3 * 64);
@@ -85,8 +92,9 @@ export function heapOf(
         }
       }
   }
+  const raw = high.slice();
   gentle(high, nx, nz);
-  return { x, z, step: STEP, nx, nz, high };
+  return { x, z, step: STEP, nx, nz, high, raw };
 }
 
 /** No height is more than a climb above its neighbour: two sweeps are enough. */

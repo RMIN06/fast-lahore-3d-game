@@ -127,6 +127,7 @@ test('heights of the ruins are read between the points of the net', () => {
     nx: 3,
     nz: 2,
     high: new Float32Array([0, 1, 2, 0, 1, 2]),
+    raw: new Float32Array(6),
   };
   expect(heightAt(heap, 0.5, 0.5)).toBeCloseTo(0.5);
   expect(heightAt(heap, 9, 9)).toBe(0);
