@@ -787,7 +787,7 @@ class AfterDark extends WorldGame {
         p.y + EYES,
         p.z + Math.cos(this.board.rotation.y + Math.PI) * 2.2,
       );
-    this.glare = 1;
+    this.glare = 0.6;
     this.lookAt(at);
     this.shot(eye, face, 0.45);
     yield 1.5;
@@ -916,6 +916,7 @@ class AfterDark extends WorldGame {
     fxPlay('fx-night-click', { at: [face.x, face.y, face.z] });
     lookTo({ black: 0 }, 0.05);
     this.stranger = true;
+    this.goal = 'Who is that?!';
     this.message('KAUN HAI?!', GUARD, 1.8);
     this.voice('boo', [face.x, face.y, face.z], true);
     if (this.scare) {
@@ -1411,7 +1412,7 @@ class AfterDark extends WorldGame {
         .addScaledVector(this.ahead, 3.4)
         .sub(light.at)
         .normalize();
-      light.strength = 9;
+      light.strength = 3.6;
       light.shine();
       return;
     }
@@ -1623,6 +1624,7 @@ class AfterDark extends WorldGame {
       case 'cord':
         return 'Hold E: pull the cord out · let go: it runs back';
       default:
+        if (this.cinema) return 'Look!';
         return this.near
           ? 'E: open the box'
           : 'W A S D: walk · Shift: run · Mouse: look';

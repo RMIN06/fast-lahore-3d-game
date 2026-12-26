@@ -219,6 +219,20 @@ export function cutLimbs(
     return mine > 0.55 ? of : undefined;
   };
   const { start, count } = ranges[0]!;
+  // The tail of a long shirt hangs on the thighs: without its body it is only a
+  // rag, so the legs come without it. Unless the trousers are of the same cloth.
+  const mask = geometry.getAttribute('mask');
+  const dyed = (v: readonly number[]) =>
+    v.every((x) => mask.getComponent(x, 2) > 0.5);
+  let plain = 0,
+    shins = 0;
+  for (let i = start; i < start + count; i += 3) {
+    const v = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    if (!v.every((x) => /^calf_/.test(names[si.getX(x)]!))) continue;
+    shins += 1;
+    if (!dyed(v)) plain += 1;
+  }
+  const bare = plain > shins * 0.5;
   const map = new Map<number, number>(),
     order: number[] = [],
     tri: number[] = [];
@@ -226,6 +240,7 @@ export function cutLimbs(
     const v = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
     const of = own(v[0]!);
     if (!of || own(v[1]!) !== of || own(v[2]!) !== of) continue;
+    if (bare && of.startsWith('true') && dyed(v)) continue;
     for (const x of v) {
       let to = map.get(x);
       if (to === undefined) {
@@ -319,7 +334,7 @@ function closeEnds(
       dir: top.clone().sub(next).normalize(),
       // Sleeves go on far behind the picture, trousers only up to the belt.
       more: arm ? 0.34 : 0.12,
-      low: -0.45 * long,
+      low: (arm ? -0.45 : -0.95) * long,
       rim: [] as [number, number][],
     };
   });
@@ -366,7 +381,8 @@ function closeEnds(
       return first + copy.length - 1;
     };
     const corner = (i: number, step: number) => {
-      const key = `${id[i]}:${step}`;
+      // Of its own for each corner of the cloth, or its pattern smears.
+      const key = `${i}:${step}`;
       let n = ring.get(key);
       if (n === undefined) {
         n = step === 0 ? add(i, end.more * 0.8, 0.95) : add(i, end.more, 0.6);
@@ -374,8 +390,6 @@ function closeEnds(
       }
       return n;
     };
-    const tip = add(end.rim[0]![0], end.more * 1.05, 0);
-    copy.at(-1)!.normal.copy(end.dir);
     for (const [u, v] of end.rim) {
       const a0 = corner(u, 0),
         b0 = corner(v, 0),
@@ -383,6 +397,8 @@ function closeEnds(
         b1 = corner(v, 1);
       more.push(v, u, a0, v, a0, b0);
       more.push(b0, a0, a1, b0, a1, b1);
+      const tip = add(u, end.more * 1.05, 0);
+      copy.at(-1)!.normal.copy(end.dir);
       more.push(b1, a1, tip);
     }
   }

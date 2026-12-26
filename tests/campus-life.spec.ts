@@ -22,10 +22,13 @@ async function play(page: Page, id: string, mode: string) {
   await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
   await expect(page.getByTestId('minigame-hud')).toBeVisible();
   // The game itself is downloaded now.
-  await expect(page.getByTestId('minigame-hud')).not.toContainText(
-    'One moment',
-    { timeout: 30_000 },
-  );
+  // A game with a start card shows that first; the screen behind it waits.
+  await expect(
+    page
+      .getByTestId('card-start')
+      .or(page.getByTestId('minigame-hud').filter({ hasNotText: 'One moment' }))
+      .first(),
+  ).toBeVisible({ timeout: 30_000 });
 }
 async function leave(page: Page, id: string) {
   await page.keyboard.press('Escape');

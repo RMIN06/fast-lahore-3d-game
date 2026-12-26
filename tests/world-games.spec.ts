@@ -162,6 +162,9 @@ test('Esc leaves every game, and everything is as it was', async ({ page }) => {
           );
       }
       await page.keyboard.press('Escape');
+      // A game with a start card asks first, once it has begun.
+      if (play && id === 'afterdark')
+        await page.getByTestId('esc-leave').click();
       await expectBack(page, id, 'exited', before, false);
     }
   }

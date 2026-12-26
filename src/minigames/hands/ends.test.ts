@@ -32,7 +32,7 @@ function sleeve() {
   }
   g.setAttribute('skinIndex', new BufferAttribute(si, 4));
   g.setAttribute('skinWeight', new BufferAttribute(sw, 4));
-  g.setAttribute('mask', new BufferAttribute(new Float32Array(n), 1));
+  g.setAttribute('mask', new BufferAttribute(new Float32Array(n * 4), 4));
   return g;
 }
 
