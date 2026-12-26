@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { useRoomStore, wire } from '../store';
-import { Gate } from './gate';
+import { Gate, LEAD_FRAMES } from './gate';
 import { askForMicrophone, canSpeak, release, speak } from './microphone';
 
 // Your microphone and what you hear. Nothing is recorded or kept, and the
@@ -59,6 +59,8 @@ export const useVoiceStore = create<VoiceState>((set, get) => {
           get().turnOff();
           set({ mic: 'missing' });
         },
+        // Holding the key: nothing from before the key goes out.
+        () => (get().mode === 'open' ? LEAD_FRAMES : 0),
       );
       if (late()) return stop();
       close = stop;

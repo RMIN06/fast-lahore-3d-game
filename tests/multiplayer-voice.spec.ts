@@ -163,7 +163,7 @@ test('A holds Z and B hears it; let go and nothing travels', async () => {
   );
   expect(middle).toBeLessThan(600);
   // The first piece may be shorter, the others join without a click.
-  expect(await b.evaluate(() => window.__voice.seams)).toBeLessThan(2);
+  expect(await b.evaluate(() => window.__voice.holes)).toBeLessThan(3);
   expect(delays.length).toBeGreaterThan(caught.length * 0.8);
 });
 

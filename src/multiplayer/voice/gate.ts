@@ -5,9 +5,11 @@
  * ponytail: one fixed level; the browser evens out the microphone before it.
  * Follow the noise of the room if quiet microphones do not open it.
  */
-export const OPEN_AT = 0.012;
-/** Pieces of 20 ms it stays open after the last sound: 0.4 s. */
-export const HOLD_FRAMES = 20;
+export const OPEN_AT = 0.01;
+/** Pieces of 20 ms it stays open after the last sound: 0.6 s, or ends of words are cut. */
+export const HOLD_FRAMES = 30;
+/** Pieces from before it opened that go along: the soft beginning of a word. */
+export const LEAD_FRAMES = 8;
 
 export class Gate {
   private left = 0;

@@ -8,7 +8,9 @@ const CODE: AudioEncoderConfig = {
   codec: 'opus',
   sampleRate: RATE,
   numberOfChannels: 1,
-  bitrate: 24_000,
+  bitrate: 32_000,
+  // Tuned for speech.
+  opus: { application: 'voip', signal: 'voice' } as OpusEncoderConfig,
 };
 
 /** Runs beside the page, where sound is not disturbed by the pictures. */
@@ -57,6 +59,8 @@ export async function speak(
   wanted: (samples: Float32Array) => boolean,
   send: (packet: Uint8Array) => void,
   broken: () => void,
+  /** Pieces from just before that go along when somebody begins to talk. */
+  lead: () => number = () => 0,
 ): Promise<() => void> {
   const { ctx } = openDesk();
   const code = URL.createObjectURL(
@@ -93,9 +97,19 @@ export async function speak(
     channelCount: 1,
     channelCountMode: 'explicit',
   });
+  let before: Float32Array[] = [];
   collector.port.onmessage = ({ data }: MessageEvent<Float32Array>) => {
     // A begun packet is always filled, so nothing old waits for the next word.
-    if (!wanted(data) && taken % FRAMES === 0) return;
+    if (!wanted(data) && taken % FRAMES === 0) {
+      before.push(data);
+      if (before.length > lead()) before = before.slice(before.length - lead());
+      return;
+    }
+    for (const piece of before) take(piece);
+    before = [];
+    take(data);
+  };
+  const take = (data: Float32Array) => {
     if (encoder.state !== 'configured') return;
     if (seen) seen.caught[taken & 0xffff] = Date.now() - FRAME_MS;
     const sound = new AudioData({

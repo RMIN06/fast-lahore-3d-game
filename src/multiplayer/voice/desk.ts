@@ -5,7 +5,7 @@ import { useAppStore } from '../../state/app-store';
 
 export const RATE = 48_000;
 /** Voices, against the campus around them. */
-const LOUD = 1.4;
+const LOUD = 0.9;
 
 interface Desk {
   ctx: AudioContext;
@@ -20,8 +20,10 @@ export const seen = import.meta.env.DEV
   ? {
       caught: [] as number[],
       played: [] as number[],
-      /** Pieces that did not join the one before exactly. */
-      seams: 0,
+      /** Times a voice began or went on after a hole. */
+      holes: 0,
+      /** Pieces that were left out to catch up. */
+      left: 0,
       packets: 0,
       bytes: 0,
       meter: undefined as AnalyserNode | undefined,
@@ -36,12 +38,15 @@ export function openDesk(): Desk {
   if (!desk) {
     const ctx = new AudioContext({
       sampleRate: RATE,
-      latencyHint: 'interactive',
+      // The smallest buffers run dry while the campus is drawn, and crackle.
+      latencyHint: 0.06,
     });
     const voices = ctx.createGain();
-    // Three at once must not crackle.
+    // Three at once must not crackle; one alone passes as it is.
     const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -9;
+    limiter.threshold.value = -6;
+    limiter.knee.value = 6;
+    limiter.release.value = 0.15;
     voices.connect(limiter).connect(ctx.destination);
     const follow = () =>
       voices.gain.setTargetAtTime(
