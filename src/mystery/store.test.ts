@@ -14,6 +14,7 @@ import {
   ALL_POINTS,
   firstTab,
   huntById,
+  isOwed,
   messages,
   targetNow,
   FIND_REST_MS,
@@ -298,4 +299,31 @@ test('no other game calls within 20 s after a hidden thing was found', () => {
   expect(offer(card, found + FIND_REST_MS - 1)).toBe(false);
   expect(offer(card, Date.now() + FIND_REST_MS)).toBe(true);
   resetInvites();
+});
+
+test('all things on the shelf without their mission: the reward is owed, once', () => {
+  expect(isOwed()).toBe(false);
+  for (const i of ITEMS) s().find(i.id);
+  expect(points().missions).toContain('hidden-things');
+  expect(isOwed()).toBe(false);
+  // WASTED takes the mission, but the things stay on the shelf.
+  useConductStore.setState({ progress: structuredClone(NONE) });
+  expect(s().find(ITEMS[0]!.id)).toBe(false);
+  expect(isOwed()).toBe(true);
+  s().reap();
+  expect(points()).toEqual({
+    missions: ['hidden-things'],
+    points: ALL_POINTS,
+    bombs: 1,
+  });
+  expect(isOwed()).toBe(false);
+});
+
+test('back to the title: the photo goes into the pocket', () => {
+  useAppStore.setState({ screen: 'game' });
+  s().start('story');
+  s().solve();
+  useAppStore.getState().exitToTitle();
+  expect(s().hunt).toBeUndefined();
+  expect(s().resting).toMatchObject({ id: 'story', step: 1 });
 });

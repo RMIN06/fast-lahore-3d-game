@@ -1,13 +1,18 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { beforeAll, describe, expect, test } from 'vitest';
-import { DEFAULT_PLAYER } from '../../../systems/player-controller';
+import {
+  DEFAULT_PLAYER,
+  PlayerController,
+} from '../../../systems/player-controller';
+import { cupPlace, openRuins } from '../ruins';
 import { takeApart } from './cut';
 import type { Pieces, Plan } from './cut';
 import { makeClouds, puffAt } from './clouds';
 import { BIG, CORNERS, fall, FPS } from './fall';
 import type { Film } from './fall';
-import { heapOf, netOf, STEEP } from './heap';
+import { heapOf, heightAt, netOf, STEEP } from './heap';
 import type { Heap } from './heap';
+import type { Block } from './show';
 
 // A small house instead of the whole block: floors and columns, nobody's address.
 const plan: Plan = {
@@ -86,7 +91,76 @@ describe('a house falls', () => {
         z = u[0]! * v[1]! - u[1]! * v[0]!;
       slope = Math.max(slope, Math.atan2(Math.hypot(x, z), Math.abs(y)));
     }
-    expect((slope * 180) / Math.PI).toBeLessThan(maxSlopeDeg);
+    expect((slope * 180) / Math.PI).toBeLessThan(maxSlopeDeg - 2);
+  });
+  test('from sixteen sides one walks and runs to the cup, whatever stood there', () => {
+    const block: Block = {
+      id: 'test',
+      footprint: [],
+      frame: { origin: [5, -3], u: [0.8, 0.6], v: [-0.6, 0.8] },
+      plan,
+    };
+    const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+    world.createCollider(
+      RAPIER.ColliderDesc.cuboid(200, 0.5, 200).setTranslation(0, -0.5, 0),
+    );
+    // What a campus has: the floor of the house, walls, rails, trunks, tables.
+    const old = [
+      RAPIER.ColliderDesc.cuboid(12, 0.6, 9).setTranslation(12, 0.6, -9),
+      RAPIER.ColliderDesc.cuboid(12, 4, 0.1).setTranslation(12, 5, -18),
+      RAPIER.ColliderDesc.cuboid(0.05, 0.5, 9).setTranslation(-0.6, 0.5, -9),
+      RAPIER.ColliderDesc.cuboid(9, 0.5, 0.05).setTranslation(12, 0.5, 0.8),
+      RAPIER.ColliderDesc.cylinder(2, 0.2).setTranslation(12, 2, -19),
+      RAPIER.ColliderDesc.cuboid(0.7, 0.7, 0.02).setTranslation(16, 3, -9),
+    ].map((d) => {
+      const { x, y, z } = d.translation;
+      d.setTranslation(5 + x * 0.8 - z * 0.6, y, -3 + x * 0.6 + z * 0.8);
+      // The frame of the house is turned.
+      const half = Math.atan2(-0.6, 0.8) / 2;
+      return world.createCollider(
+        d.setRotation({ x: 0, y: Math.sin(half), z: 0, w: Math.cos(half) }),
+      );
+    });
+    const player = new PlayerController(RAPIER, world, [0, 0, 60]);
+    const close = openRuins(RAPIER, world, block, heap, player.collider);
+    const [cx, cy, cz] = cupPlace(block, heap);
+    expect(cy).toBeGreaterThan(0);
+    for (const sprint of [false, true])
+      for (let side = 0; side < 16; side += 1) {
+        const a = (side / 16) * 2 * Math.PI,
+          name = `side ${side}, ${sprint ? 'running' : 'walking'}`;
+        player.teleport([cx + Math.cos(a) * 34, 0.05, cz + Math.sin(a) * 34]);
+        let feet = player.feet(),
+          left = 34;
+        for (let n = 0; n < 60 * 34 && left > 0.8; n += 1) {
+          player.step(1 / 60, {
+            forward: 1,
+            right: 0,
+            sprint,
+            jump: false,
+            yaw: Math.atan2(feet[0] - cx, feet[2] - cz),
+          });
+          const now = player.feet();
+          // No step on the way: a frame lifts one no more than the slope does.
+          expect(Math.abs(now[1] - feet[1]), name).toBeLessThan(0.2);
+          feet = now;
+          left = Math.hypot(feet[0] - cx, feet[2] - cz);
+        }
+        expect(left, name).toBeLessThan(0.8);
+      }
+    close();
+    expect(old.every((c) => c.isEnabled())).toBe(true);
+    world.free();
+  }, 60_000);
+  test('a ramp leads up to the lowest floor, and it lies on no step', () => {
+    const [x0, , z0, z1] = plan.room;
+    for (let out = 0; out < 5; out += 0.5)
+      expect(
+        Math.abs(
+          heightAt(heap, x0 - out, (z0 + z1) / 2) -
+            heightAt(heap, x0 - out - 0.2, (z0 + z1) / 2),
+        ),
+      ).toBeLessThan(0.2);
   });
 });
 

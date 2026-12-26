@@ -285,6 +285,7 @@ export class SneakGame implements Session {
     const { fright, teacher, director } = this;
     clearFx(0.2);
     fright.door.release();
+    fright.cloak.off();
     fright.gloom.shine(0, 0, 0, 0, 0, 1, 0);
     fright.air(1, 0);
     fright.ticking = true;

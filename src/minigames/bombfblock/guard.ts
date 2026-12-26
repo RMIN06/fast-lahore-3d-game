@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { air } from '../../realism/atmosphere';
 import type { MiniGameContext, Vec3 } from '../types';
+import { loadPerson } from '../../realism/people';
 import { Somebody } from '../world/people';
 import { pointAlong, wayLength } from '../world/routes';
 
@@ -63,6 +64,33 @@ gl_FragColor = vec4(mix(vec3(1.0, 0.93, 0.72), vec3(1.0, 0.3, 0.16), uWarn) * a,
   );
 }
 
+/** What of his own torch comes back from the ground to him, when one is near. */
+const GLOW = { value: 0.2 };
+
+/** The cloth and skin of everybody, but this one is not a black shape beside his own lamp. */
+function litByTorch(shared: THREE.MeshStandardMaterial) {
+  const m = shared.clone();
+  const { onBeforeCompile } = shared,
+    key = shared.customProgramCacheKey();
+  m.onBeforeCompile = (s, r) => {
+    onBeforeCompile.call(m, s, r);
+    s.uniforms.uGlow = GLOW;
+    s.fragmentShader = s.fragmentShader
+      .replace('void main() {', 'uniform float uGlow;\nvoid main() {')
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+        { // From the side one looks from and a little from below; gone at 13 m.
+          float near = 1.0 - smoothstep(5.0, 13.0, length(vViewPosition));
+          float facing = 0.3 + 0.7 * max(dot(normal, normalize(vec3(0.35, -0.25, 1.0))), 0.0);
+          reflectedLight.directDiffuse += (diffuseColor.rgb + 0.01) * vec3(1.0, 0.93, 0.8) * uGlow * near * facing;
+        }`,
+      );
+  };
+  m.customProgramCacheKey = () => `${key}|glow`;
+  return m;
+}
+
 export interface GuardPlan {
   pace: number;
   sees: number;
@@ -78,6 +106,8 @@ export class Guard {
   private swing = 0;
   private way: 'round' | 'after' = 'round';
   private readonly ray;
+  private cloth?: THREE.MeshStandardMaterial | undefined;
+  private gone = false;
   /** Yaw of his torch. */
   yaw = 0;
   /** 0..1: how sure he is; at 1 he has seen the player. */
@@ -100,6 +130,21 @@ export class Guard {
     this.light.renderOrder = 18;
     parent.add(this.light);
     this.ray = new ctx.R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
+    void this.dress();
+  }
+  private async dress() {
+    const { rig } = this.body;
+    try {
+      const asset = await loadPerson(rig.person);
+      // The rig waits for the same file and may be served a little later.
+      for (let i = 0; i < 40 && !rig.ready && !this.gone; i += 1)
+        await new Promise((r) => setTimeout(r, 50));
+      if (this.gone || !rig.ready) return;
+      this.cloth = litByTorch(asset.material);
+      rig.wear(asset, this.cloth);
+    } catch {
+      // Without the file nobody is drawn at all; the rig says so itself.
+    }
   }
   get at(): Vec3 {
     return this.body.at;
@@ -213,7 +258,9 @@ export class Guard {
   }
   dispose() {
     air.uTorch.value.set(0, -1000, 0, 0);
+    this.gone = true;
     this.body.dispose();
+    this.cloth?.dispose();
     this.light.removeFromParent();
     this.light.geometry.dispose();
     (this.light.material as THREE.Material).dispose();

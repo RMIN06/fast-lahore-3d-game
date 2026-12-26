@@ -306,6 +306,7 @@ class AfterDark extends WorldGame {
       clearFx(0);
     });
 
+    this.comeBack();
     this.place(from, spots[0]!.at);
     if (typeof window !== 'undefined') this.listen();
     this.story = this.night();

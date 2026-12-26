@@ -109,14 +109,18 @@
         },
         {
           "task": "Say the age",
-          "code": ["age = 19", "print(\"You are \" + age)"],
-          "line": 2,
+          "code": [
+            "age = 19",
+            "print(\"Next year:\", age + 1)",
+            "print(\"You are \" + age)"
+          ],
+          "line": 3,
           "fixes": [
             "print(\"You are\", age)",
             "print(\"You are \" * age)",
             "print(\"You are\" - age)"
           ],
-          "want": ["You are 19"],
+          "want": ["Next year: 20", "You are 19"],
           "why": "+ joins text only with text"
         },
         {
@@ -262,14 +266,18 @@
         },
         {
           "task": "Print the seats",
-          "code": ["students = 42", "print(\"Seats:\", student)"],
-          "line": 2,
+          "code": [
+            "students = 42",
+            "print(\"Students:\", students)",
+            "print(\"Seats:\", student)"
+          ],
+          "line": 3,
           "fixes": [
             "print(\"Seats:\", students)",
             "print(\"Seats:\", \"students\")",
             "print(\"Seats:\", Students)"
           ],
-          "want": ["Seats: 42"],
+          "want": ["Students: 42", "Seats: 42"],
           "why": "one letter was missing in the name"
         },
         {

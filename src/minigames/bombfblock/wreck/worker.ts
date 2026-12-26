@@ -48,6 +48,10 @@ function work({ skins, plan }: Order): void {
     }
     const film = step.value,
       heap = heapOf(pieces, film, plan);
-    tell({ kind: 'film', film, heap }, [film.track.buffer, heap.high.buffer]);
+    tell({ kind: 'film', film, heap }, [
+      film.track.buffer,
+      heap.high.buffer,
+      heap.raw.buffer,
+    ]);
   });
 }

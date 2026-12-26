@@ -11,9 +11,15 @@ export function fxWant(...topics: string[]): void {
   for (const t of topics) audioEngine.bank?.want(`fx-${t}`, true);
 }
 
-/** Once: `fxPlay('fx-heart-beat', { at, gain, rate, delay })`. False: not heard. */
+/**
+ * Once: `fxPlay('fx-heart-beat', { at, gain, rate, delay })`. False: not heard.
+ * Letters, stamps and WASTED (`fx-ui-…`) are heard over an open menu too.
+ */
 export const fxPlay = (name: string, options: PlayOptions = {}): boolean =>
-  audioEngine.play(name, { bus: 'effects', ...options });
+  audioEngine.play(name, {
+    bus: name.startsWith('fx-ui-') ? 'ui' : 'effects',
+    ...options,
+  });
 
 export interface LoopState {
   /** 0..1 and above; 1 = the level of the library at `ref` metres. */

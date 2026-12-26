@@ -13,6 +13,8 @@ const PACE = 15,
 /** The pause for the sound button (s). */
 export const PAUSE = 1;
 const MOUTH = 12;
+/** A recording later than this is not waited for: the murmur speaks (s). */
+export const WAITS = 2;
 
 const spokenFor = (text: string) =>
   text.length / PACE + (text.match(/\.\.\./g)?.length ?? 0) * DOTS;
@@ -82,6 +84,13 @@ export class Caller {
 
   update(dt: number): void {
     if (!this.spoken) return;
+    if (this.waits > 0) {
+      // The line stands still until it is heard: its pause must not pass before.
+      this.waits -= dt;
+      if (this.waits > 0) return;
+      this.turn += 1;
+      this.mumble();
+    }
     this.t += dt;
     if (this.t < this.long && !this.playing) this.play();
     if (this.sound && !this.sound.over && this.began !== undefined) {
@@ -94,12 +103,15 @@ export class Caller {
     });
   }
   private began: number | undefined;
+  /** Seconds left for the recording to come; 0: nothing is waited for. */
+  private waits = 0;
 
   private play() {
     this.playing = true;
     const turn = ++this.turn;
     const { file, spoken, t } = this;
     if (!file || !spoken) return this.mumble();
+    this.waits = WAITS;
     void fxVoice(file, {
       phone: true,
       gain: 1.25,
@@ -107,6 +119,7 @@ export class Caller {
       long: Math.max(0.05, spoken.long - t),
     }).then((v) => {
       if (turn !== this.turn) return v?.stop(0.01);
+      this.waits = 0;
       if (!v) return this.mumble();
       this.sound = v;
       this.began = t;
@@ -152,6 +165,7 @@ export class Caller {
   /** The Esc menu is open: silence now, and go on from here later. */
   hold(): void {
     this.turn += 1;
+    this.waits = 0;
     this.playing = false;
     this.sound?.stop();
     this.sound = undefined;

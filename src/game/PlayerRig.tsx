@@ -121,15 +121,17 @@ function standClear(
 function findFocus(s: Sim, feet: Vec3, yaw: number): Interactable | undefined {
   const { fixtures } = taskData();
   // A desk or bench someone is using belongs to them: talk to the person.
-  const taken = useTaskStore.getState().engine.occupied();
+  let taken: Set<string> | undefined;
   const near: Interactable[] = [];
   for (const f of fixtures) {
-    if (taken.has(f.id) || sitsHere(f, npcFeet)) continue;
+    // The distance first: it leaves a few of some thousand for the rest.
     if (
       Math.abs(f.position[0] - feet[0]) > 3 ||
       Math.abs(f.position[2] - feet[2]) > 3
     )
       continue;
+    taken ??= useTaskStore.getState().engine.occupied();
+    if (taken.has(f.id) || sitsHere(f, npcFeet)) continue;
     near.push({
       id: f.id,
       type: 'fixture',
@@ -394,14 +396,32 @@ export function PlayerRig() {
     const blur = () => input.clear();
     // The click that ends a game must not catch the mouse again: the result card has buttons.
     let pressedInGame = false;
+    // A menu, the start card of a game or its Esc menu: their buttons need the mouse.
+    const signs = () => {
+      const { card, menu } = useMiniGameStore.getState();
+      return Boolean(useAppStore.getState().overlay || card || menu);
+    };
     const click = () => {
       if (pressedInGame && !useMiniGameStore.getState().active) return;
-      if (
-        usePlayerStore.getState().mode !== 'free' &&
-        !useAppStore.getState().overlay
-      )
+      if (usePlayerStore.getState().mode !== 'free' && !signs())
         takeMouse(canvas);
     };
+    // Start and "Go on" take the mouse as a click on the picture would. Not where
+    // one points with a free mouse, nor where the answers are buttons.
+    let asked = false;
+    const unwatch = useMiniGameStore.subscribe((now, before) => {
+      if (!(before.card || before.menu) || !now.active || now.request) return;
+      if (
+        !gives ||
+        usePlayerStore.getState().mode === 'free' ||
+        signs() ||
+        now.active.id === 'presentation' ||
+        document.documentElement.classList.contains('free-mouse')
+      )
+        return;
+      asked = true;
+      takeMouse(canvas);
+    });
     // While the browser holds the mouse for us it keeps Esc to itself: all we see is the
     // mouse coming back. That does what the key would have done, with one press.
     const esc = new OneEsc();
@@ -414,7 +434,8 @@ export function PlayerRig() {
       had = Boolean(document.pointerLockElement);
       if (had) {
         gives = true;
-        if (app.overlay) freeMouse(); // a click from just before the menu opened
+        asked = false;
+        if (signs()) freeMouse(); // a click from just before the menu opened
         return;
       }
       if (freedOnPurpose() || never) return;
@@ -442,7 +463,9 @@ export function PlayerRig() {
     // Where the browser refuses the mouse, every click counts.
     let gives = false;
     const refused = () => {
-      gives = false;
+      // Just after Esc no browser gives it: the first click asks again.
+      if (!asked) gives = false;
+      asked = false;
     };
     const onlyCatches = (event: MouseEvent) =>
       gives &&
@@ -482,6 +505,7 @@ export function PlayerRig() {
     document.addEventListener('pointerlockerror', refused);
     document.addEventListener('mousemove', move);
     return () => {
+      unwatch();
       window.removeEventListener('mousedown', press);
       window.removeEventListener('mouseup', release);
       window.removeEventListener('contextmenu', menu);

@@ -108,6 +108,27 @@ describe('surprise quiz', () => {
     game.dispose();
     useConductStore.getState().again();
   });
+  test('fast typing: every number is for its own question, in order', () => {
+    const ctx = roomContext('C-1-CS1', 1);
+    const game = new SurpriseQuiz(ctx);
+    const press = presser(ctx);
+    const phase = () => game.hud().classroom.state.split('|')[0];
+    for (let t = 0; t < 60 && phase() !== 'write'; t += DT) {
+      if (t % 1 < DT) press('KeyE');
+      game.update(DT);
+    }
+    for (let t = 0; t < 1; t += DT) game.update(DT);
+    const typed = [3, 0, 2, 1, 1, 2, 0];
+    for (const n of typed) {
+      press(`Digit${n + 1}`);
+      for (let i = 0; i < 5; i += 1) game.update(DT);
+    }
+    for (let t = 0; t < 12; t += DT) game.update(DT);
+    expect(phase()).toBe('write');
+    expect(game.answers.tick.slice(0, 7)).toEqual(typed);
+    expect(game.answers.done).toBe(7);
+    game.dispose();
+  });
   test('who touches no key gets an empty paper back, not a dead end', () => {
     expect(play(5, 0, true)).toMatchObject({ correct: 0, caught: 0 });
   });
@@ -344,6 +365,34 @@ describe('attendance rush', () => {
       expect(slow.present).toBe(0);
       expect(slow.phases).toContain('lost');
     }
+  });
+  test('without arrows the view goes up and down with the mouse, no farther', () => {
+    const ctx = roomContext('C-1-CS1', 1);
+    let pitch = -0.9; // looked at the floor before the game
+    let yaw = 0;
+    ctx.player.pitch = () => pitch;
+    ctx.player.yaw = () => yaw;
+    ctx.player.setYaw = (to) => {
+      yaw = to;
+      pitch = 0;
+    };
+    const game = new AttendanceRush(ctx, 'memory');
+    const seen = () => (game as unknown as { pitch: number }).pitch;
+    for (let i = 0; i < 300 && game.phase !== 'run'; i += 1) game.update(DT);
+    expect(game.phase).toBe('run');
+    const move = (by: number) => {
+      pitch += by;
+      for (let i = 0; i < 10; i += 1) game.update(DT);
+    };
+    move(0);
+    expect(seen()).toBe(0);
+    move(0.1);
+    expect(seen()).toBeCloseTo(0.1);
+    move(-0.25);
+    expect(seen()).toBeCloseTo(-0.15);
+    move(3);
+    expect(seen()).toBeCloseTo(0.45);
+    game.dispose();
   });
   test('without the walking map there is no next class, and no error', () => {
     const ctx = roomContext('C-1-CS1', 4);
