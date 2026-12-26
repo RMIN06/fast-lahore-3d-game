@@ -130,7 +130,7 @@ const CHOOSE = 8,
   COMPUTER_THINKS = 1.2,
   RESERVE = 4;
 /** The others see a ball so much later than the batter (s). */
-const BEHIND = 0.7;
+const BEHIND = 1.1;
 /** The swing begins so long before the ball is there (s). */
 const EARLY = 0.25;
 /** After the call is known a ball is not followed for longer (s). */
@@ -489,6 +489,8 @@ export class SharedStreet extends StreetSession {
     const { turns, turn } = this;
     if (this.batting) turns.decide(turn, letterOf(c));
     const letter = turns.log[turn];
+    // His call is on its way: no other one is shown before it. Asked again at once.
+    if (!letter && !this.batting) return;
     super.called(letter ? callOf(letter) : c);
   }
 

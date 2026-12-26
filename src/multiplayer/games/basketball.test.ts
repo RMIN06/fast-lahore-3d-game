@@ -158,9 +158,10 @@ describe('free throws', () => {
     r.run(40, r.play);
     expect(r.list[1]!.game.turn).toBeGreaterThan(3);
     r.list[0]!.asleep = false;
-    r.run(20, r.play);
+    r.run(5, r.play);
     r.list[1]!.cut = true;
-    r.run(20, r.play);
+    // Back before the end: after it the room has closed the match for all.
+    r.run(12, r.play);
     r.list[1]!.cut = false;
     r.run(900, r.play);
     same(r);
