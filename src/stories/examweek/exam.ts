@@ -766,18 +766,15 @@ export class ExamScene implements Scene {
         texture.needsUpdate = true;
       }
       fxPlay('fx-exam-tick', { gain: 1.2 });
-      set.talk.cheer(
+      // On the sign above, so that no answer is covered.
+      this.goal =
         this.mark >= 9
           ? `${this.mark} of 10. MashaAllah!`
           : this.mark >= 6
             ? `${this.mark} of 10. Ammi will be happy.`
             : this.mark >= 3
               ? `${this.mark} of 10. It is a number.`
-              : `${this.mark} of 10. The name was correct.`,
-        this.mark >= 5,
-        2.8,
-      );
-      this.goal = 'Your mark';
+              : `${this.mark} of 10. The name was correct.`;
       this.tell(this.mark);
     }
     if (this.t < 6.2) return;
