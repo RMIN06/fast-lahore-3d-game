@@ -110,9 +110,10 @@ export function CreditsPanel({ onClose }: { onClose: () => void }) {
       <h3>Art and sound</h3>
       <p>
         Buildings, gardens, vehicles and furniture were modelled for this game
-        in Blender. All sound except the footsteps and the salams is made in
-        code. Everyone on campus is invented: no real student was photographed
-        or copied.
+        in Blender. The match commentators and the callers of the campus radio
+        are invented people with computer voices. All other sound except the
+        footsteps and the salams is made in code. Everyone on campus is
+        invented: no real student was photographed or copied.
       </p>
       <ul>
         <li>People: MakeHuman and MPFB (CC0)</li>
