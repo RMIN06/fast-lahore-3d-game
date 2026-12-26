@@ -1048,6 +1048,7 @@ export class AttendanceRush implements Session {
     this.slid = 0;
     this.rush = slide ? 6.4 : 3.2;
     this.dived = slide;
+    this.round = false;
     this.stun = 0;
     this.steps?.stop(0.4);
     this.steps = undefined;
@@ -1061,6 +1062,8 @@ export class AttendanceRush implements Session {
     this.go('dive');
   }
   private dived = false;
+  /** The lens already looks through the door. */
+  private round = false;
 
   private entering(dt: number) {
     const { from, through, inside, stage, teacher, who, roll, talk } = this;
@@ -1081,11 +1084,7 @@ export class AttendanceRush implements Session {
       ]);
       const [x, y, z] = this.ctx.player.feet();
       this.feet.set(x, y, z);
-      // Round the door frame the picture cuts: swinging, it would hit the back.
-      const { x: wx, z: wz } = this.way;
       this.way.set(q.x - p.x, 0, q.z - p.z).normalize();
-      if (this.phase === 'dive' && wx * this.way.x + wz * this.way.z < 0.8)
-        this.cut = true;
       // Nobody closes a door on somebody who is under way.
       if (this.phase === 'dive') this.swing(Math.max(this.open, 0.5));
       if (this.phase === 'dive' && !first && s > 0.25) {
@@ -1540,7 +1539,21 @@ export class AttendanceRush implements Session {
         break;
       }
       case 'dive': {
-        const yaw = Math.atan2(-this.way.x, -this.way.z);
+        const { through, inside, way } = this;
+        const dx = inside.x - through.x,
+          dz = inside.z - through.z;
+        // Just before the door frame the picture cuts to the view through the
+        // door: along the wall there is no room behind the back any more.
+        if (
+          !this.round &&
+          Math.hypot(through.x - feet.x, through.z - feet.z) < 0.8
+        ) {
+          this.round = true;
+          this.cut ||= way.x * dx + way.z * dz < 0.8 * Math.hypot(dx, dz);
+        }
+        const yaw = this.round
+          ? Math.atan2(-dx, -dz)
+          : Math.atan2(-way.x, -way.z);
         aim.set(feet.x, feet.y + (this.dived ? 0.62 : 1.1), feet.z);
         this.shot(dt, yaw, 0.03, 2.3, 74, 16);
         break;

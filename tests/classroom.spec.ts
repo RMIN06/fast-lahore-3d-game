@@ -153,7 +153,11 @@ test('sit down, choose a game with a number, Esc leaves every one cleanly', asyn
       await page.getByTestId('esc-leave').click();
       // The late one has stood up and is on the way.
       if (id === 'attendance') {
-        await expectClean(page, id, 'exited', before);
+        // So the card of the chair is gone, and with it the one key it hears.
+        await expectClean(page, id, 'exited', {
+          ...before,
+          listeners: before.listeners - 1,
+        });
         break;
       }
     } else {
