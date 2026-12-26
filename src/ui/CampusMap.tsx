@@ -282,6 +282,7 @@ export function CampusMap({ large = false }: { large?: boolean }) {
 
 /** Names beside the large map: which sign belongs to which department. */
 export function MapLegend() {
+  const looking = useExtrasStore((s) => s.circles.length > 0);
   const { campus } = loadedCampus;
   const blocks = campus.buildings
     .map((b) => ({ letter: signLetter(b.id), label: b.label }))
@@ -303,6 +304,11 @@ export function MapLegend() {
         <li>
           <i className="mark mark--goal" /> Your task
         </li>
+        {looking && (
+          <li>
+            <i className="mark mark--look" /> Look around here
+          </li>
+        )}
         <li>
           <i className="mark mark--gate" /> Gate
         </li>
