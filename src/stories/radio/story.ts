@@ -18,7 +18,7 @@ import { beside } from '../kit/props';
 import { Bodies, headless, SceneSession, visit } from '../kit/scene';
 import type { Script, Stage, Step } from '../kit/stage';
 import { Air, LATE } from './air';
-import { Booth, BUTTONS } from './booth';
+import { Booth, BUTTONS, WALL } from './booth';
 import type { Target } from './booth';
 import { callData, CUES, waiting } from './calls';
 import type { Call, Cue, LineId } from './calls';
@@ -222,18 +222,35 @@ class Show {
     this.say(this.zara, this.s.pick(this.data.talk[kind]), 3.2);
     if (act) this.play(this.zara, act, 2.6);
   }
+  /**
+   * Somebody on the lawn says something. From the chair only those in the middle
+   * of the window: their bubbles never lie on the monitor or beyond the frame.
+   */
+  private lawnSays(list: readonly string[], seconds: number) {
+    const { s, booth } = this;
+    const seat = this.view === 'seat';
+    const near = this.lawn.filter((a) => {
+      if (a.says || a.walking) return false;
+      if (!seat) return true;
+      booth.local(a.position, this.spot);
+      const { x, z } = this.spot;
+      const k = (WALL - EYE.z) / (z - EYE.z);
+      const at = EYE.x + (x - EYE.x) * k;
+      return at > -1.6 && at < -0.33;
+    });
+    if (!near.length) return;
+    const a = s.pick(near);
+    a.through = seat;
+    this.say(a, s.pick(list), seconds);
+  }
   /** A share of the lawn laughs, one of them says something. */
   private laughter(share: number, talk = true) {
     const { s } = this;
-    let said = !talk;
     for (const a of this.lawn) {
       if (a.walking || s.random() > share) continue;
       this.play(a, s.pick(LAUGHS), 2.6, s.random() * 0.5);
-      if (!said && !a.says) {
-        said = true;
-        this.say(a, s.pick(this.data.lawn.laugh), 2.8);
-      }
     }
+    if (talk) this.lawnSays(this.data.lawn.laugh, 2.8);
     if (share > 0.2)
       for (let i = 0; i < 1 + Math.round(share * 2); i += 1) {
         const a = this.lawn[Math.floor(s.random() * this.lawn.length)];
@@ -291,8 +308,7 @@ class Show {
     } else if (result === 'wrong') {
       this.word('Wrong button', 'bad');
       this.zaraSays('wrong', 'crowd.sitOhNo');
-      const a = s.pick(this.lawn);
-      if (!a.says) this.say(a, s.pick(this.data.lawn.odd), 2.6);
+      this.lawnSays(this.data.lawn.odd, 2.6);
     }
   }
 
@@ -324,10 +340,9 @@ class Show {
     this.word('THE red button!', 'bad');
     this.say(this.zara, s.pick(data.talk.howl), 3);
     this.play(this.zara, 'crowd.sitOhNo', 3);
-    this.lawn.forEach((a, i) => {
-      this.play(a, 'crowd.ohNo', 3, s.random() * 0.3);
-      if (i % 3 === 0) this.say(a, s.pick(data.lawn.ears), 2.6);
-    });
+    for (const a of this.lawn) this.play(a, 'crowd.ohNo', 3, s.random() * 0.3);
+    this.lawnSays(data.lawn.ears, 2.6);
+    this.lawnSays(data.lawn.ears, 2.6);
     if (!this.notice) dcNotice('Pressed the forbidden button on air');
     this.notice = true;
   }
@@ -391,8 +406,7 @@ class Show {
       if (this.nextGuest <= 0 && this.lawn.length < air.crowd) {
         this.nextGuest = 3.5;
         this.guest(true);
-        const a = this.lawn.at(-1)!;
-        if (s.random() < 0.6) this.say(a, s.pick(this.data.lawn.come), 3.5);
+        if (s.random() < 0.6) this.lawnSays(this.data.lawn.come, 3.5);
       }
       this.quiet += dt;
       if (this.quiet > 9) {
@@ -556,6 +570,7 @@ class Show {
     fxPlay('fx-radio-applause', { gain: 0.8, delay: 1.7 });
     this.lawn.forEach((a, i) => {
       a.stop();
+      a.through = false;
       this.play(
         a,
         i % 2 ? 'crowd.applaud' : 'crowd.cheer',
