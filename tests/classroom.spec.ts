@@ -149,7 +149,13 @@ async function finish(
   const end = Date.now() + 200_000;
   while (Date.now() < end) {
     const s = await state(page);
-    if (s[0] === 'end' || !s[0]) break;
+    if (s[0] === 'end') break;
+    if (!s[0]) {
+      // Between two scenes nothing may be there for a moment.
+      await page.waitForTimeout(500);
+      if (!(await state(page))[0]) break;
+      continue;
+    }
     if (s[0] === 'intro' || s[0] === 'report') await page.keyboard.press(go);
     else await act(s);
     await page.waitForTimeout(30);

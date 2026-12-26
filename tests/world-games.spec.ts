@@ -288,7 +288,12 @@ test('photo hunt: the same place and view give full points', async ({
       );
       if (at > i) break;
       await inside(page, 'game.zoom = game.spot.zoom');
+      const shots = await inside<number>(page, 'return game?.shots ?? 99');
       await page.mouse.click(480, 300);
+      // A slow computer needs longer than a moment for its next picture.
+      await expect
+        .poll(() => inside<number>(page, 'return game?.shots ?? 99'))
+        .toBeGreaterThan(Math.min(shots, 98));
       await page.waitForTimeout(400);
     }
   }
