@@ -121,7 +121,7 @@
 }
 .live__big {
   position: absolute;
-  top: 27%;
+  top: 32%;
   left: 50%;
   width: max-content;
   max-width: 80%;
@@ -276,4 +276,6 @@
 /* The goal hangs below the sign of the place, not over it. */
 :root:has(.live) .goal-line {
   top: 102px;
+  /* One line: arrow and bar hang right below it. */
+  max-width: 640px;
 }
