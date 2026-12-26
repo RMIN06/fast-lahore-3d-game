@@ -192,7 +192,9 @@ function room(friends: number, { lag = [0.06, 0.06], seed }: Options = {}) {
             f.robot.frame(f.game);
           }
           const { phase, match, at } = f.game;
-          expect(f.game.turnSign()?.now ?? 'over').toBeTruthy();
+          const sign = f.game.turnSign();
+          if (sign && f.game.log === '' && friends === 2)
+            expect(sign.next).toBe('the teams change sides in 12 balls');
           if (phase === 'result' || phase === 'end')
             f.scores.set(
               at,

@@ -983,7 +983,11 @@ export class SharedCricket extends Cricket {
       later += '0';
       balls += 1;
       then = isOver(later) ? undefined : rolesOf(room.match, later);
-    } while (then && then.bat === r.bat && then.bowl === r.bowl);
+    } while (
+      then?.side === r.side &&
+      then.bat === r.bat &&
+      then.bowl === r.bowl
+    );
     const name = (m: Member) => room.nameOf(m);
     const change = !then
       ? 'the match ends'
