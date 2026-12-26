@@ -108,7 +108,10 @@ async function setUp(page: Page) {
   const button = phone.getByTestId('play-futsal-quick');
   await expect(button).toBeEnabled();
   await button.click();
-  await expect(page.getByTestId('futsal-setup')).toBeVisible();
+  // On a slow line the screen itself takes a moment.
+  await expect(page.getByTestId('futsal-setup')).toBeVisible({
+    timeout: 30_000,
+  });
   await page.addStyleTag({
     content: '.dev-overlay { pointer-events: none; opacity: 0; }',
   });
@@ -221,7 +224,7 @@ test('on a slow line: only what is chosen, and he speaks before all of it is her
   await startNewGame(page);
   // The code of the game is there already: only the voices are slow.
   await page.evaluate(async () => {
-    await import('/src/minigames/futsal/match.ts' as string);
+    await import('/src/minigames/futsal/game.ts' as string);
   });
   const line = await page.context().newCDPSession(page);
   await line.send('Network.enable');
