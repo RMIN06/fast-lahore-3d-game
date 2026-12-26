@@ -2,6 +2,7 @@ import { heartbeat, lookTo } from '../../fx/screen';
 import { fxLoop, fxPlay, fxWant } from '../../fx/sound';
 import type { FxLoop } from '../../fx/sound';
 import type { PlayOptions } from '../../world/audio-engine';
+import { Cloak } from './cloak';
 import { Doorway } from './doorway';
 import { PROWL } from './fright-poses';
 import { Gloom } from './gloom';
@@ -28,6 +29,7 @@ export interface Shot {
 export class Fright {
   readonly gloom: Gloom;
   readonly door: Doorway;
+  readonly cloak: Cloak;
   readonly shot: Shot = {
     on: false,
     x: 0,
@@ -49,6 +51,7 @@ export class Fright {
     fxWant('caught', 'heart', 'laugh');
     this.gloom = new Gloom(stage);
     this.door = new Doorway(stage);
+    this.cloak = new Cloak(stage);
     this.hush = fxLoop('fx-caught-hush', { gain: 1 });
     this.dark = fxLoop('fx-caught-dark', { gain: 0 });
     stage.onEnd(() => {
@@ -82,6 +85,7 @@ export class Fright {
   update(dt: number, louder = 1) {
     this.gloom.update(dt);
     this.door.update();
+    this.cloak.update();
     if (!this.ticking) return;
     this.second += dt;
     if (this.second < 1) return;

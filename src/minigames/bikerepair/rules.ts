@@ -167,7 +167,12 @@ export class Bike {
     }
     if (this.plugWet) return { sound: 'kick', text: 'Nothing. Not one bang.' };
     if (!fuel)
-      return { sound: 'kick', text: 'Nothing, and no smell of petrol at all.' };
+      return {
+        sound: 'kick',
+        text: fresh
+          ? 'Nothing yet: it sucks the petrol down the pipe. Once more!'
+          : 'Nothing, and no smell of petrol at all.',
+      };
     if (this.soot > 0.5)
       return {
         sound: 'cough',
@@ -278,7 +283,7 @@ export class Bike {
       part !== 'throttle' &&
       part !== 'horn'
     )
-      return no('Fingers off while it runs! Kick it once more to stop it.');
+      return no('Fingers off while it runs! Space: get on.');
     switch (part) {
       case 'key':
         this.key = !this.key;
@@ -388,8 +393,13 @@ export class Bike {
     }
     if (!this.running)
       return no('First the engine has to give a sign of life.');
-    if (!this.chainOn)
-      return no('It roars, something rattles, and nobody goes anywhere.');
+    if (!this.chainOn) {
+      // It dies again: on a running bike nobody could reach the chain.
+      this.running = false;
+      return no(
+        'It roars, something rattles at the back, and it dies. Not one metre!',
+      );
+    }
     if (!this.lidOn) return no('Shut the tank first, or you smell for a week.');
     this.rolls = true;
     return yes('It pulls! It goes!');
@@ -399,13 +409,6 @@ export class Bike {
   hint(): { part: Part; text: string } {
     const h = (part: Part, text: string) => ({ part, text });
     if (this.running) {
-      if (!this.chainOn)
-        return this.kicks
-          ? h(
-              'kick',
-              'It runs but does not pull. Stop it and look at the chain.',
-            )
-          : h('chain', 'Look at the chain.');
       return this.lidOn
         ? h('gear', 'It runs! Get on!')
         : h('lid', 'Shut the tank before you go.');

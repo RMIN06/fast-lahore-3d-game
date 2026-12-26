@@ -30,12 +30,13 @@ import { venueOf } from '../../minigames/venue';
 import { loadedCampus } from '../../world/campus';
 import { interiorLayouts } from '../../world/interiors';
 import { A4, Papers } from '../scene/papers';
-import { clamp, handTo, headless, pose, smooth } from '../scene/set';
+import { clamp, headless, smooth } from '../scene/set';
 import { ballPen, Kit } from '../scene/things';
 import type { ExamDay, Fact } from './data';
 import { Tracer } from './letters';
 import type { Point } from './letters';
-import { GRIP, SEATED } from './night';
+import { SEATED } from './night';
+import { PenHands } from './pen';
 import {
   Drowsy,
   energyOf,
@@ -52,6 +53,8 @@ import type { Scene, World } from './scene';
 // writes what the night has left in the head.
 
 const DESK = 0.762;
+/** At most so many others sit in the hall. */
+const CLASS = 48;
 const SHEET = { x: -0.03, z: -0.47, px: 1024, py: 1448 };
 const LINE = { w: 0.172, px: 768, py: 176, base: 132, tall: 96, x: 24 };
 const UNIT = LINE.w / LINE.px;
@@ -92,12 +95,7 @@ export class ExamScene implements Scene {
   private readonly root = new Group();
   private readonly kit: Kit;
   private readonly you: Athlete;
-  private readonly pen: Group;
-  private readonly hand: [number, number, number, number] = [0, 0.2, 0.8, -0.3];
-  private readonly other: [number, number, number, number] = [
-    0, -0.2, 0.8, -0.3,
-  ];
-  private readonly motion;
+  private readonly hands: PenHands;
   private readonly sheet = new Group();
   private readonly note: Strip;
   private readonly drowsy = new Drowsy();
@@ -149,7 +147,13 @@ export class ExamScene implements Scene {
     this.kit = new Kit(set);
     const { room } = stage;
     this.seat = pickSeat(room);
-    this.mates = fillSeats(room, this.seat, 24, `exam:${number}`);
+    // At an exam nobody is missing. Those who sit near are drawn best.
+    const { x, z } = this.seat;
+    this.mates = fillSeats(room, undefined, CLASS, `exam:${number}`, [
+      this.seat,
+    ]).sort(
+      (a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z),
+    );
     stage.fill(this.mates);
     const spot = stage.world(this.seat.x, 0, this.seat.z);
     set.bring(...spot);
@@ -172,19 +176,13 @@ export class ExamScene implements Scene {
     this.you.stand(SEATED);
     root.localToWorld(this.tmp.set(0.12, 0, 0.03));
     this.you.place(this.tmp.x, spot[1], this.tmp.z, room.yaw);
-    this.pen = ballPen(this.kit);
-    for (const o of this.pen.children) o.position.y += GRIP.tip - 0.06;
-    this.you.holdThing(this.pen);
-    this.motion = pose(
-      {
-        handR: [this.hand],
-        handL: [this.other],
-        dir: [GRIP.dir],
-        face: [GRIP.face],
-      },
-      0.12,
-    );
-    this.you.play(this.motion);
+    this.hands = new PenHands(this.you, root, ballPen(this.kit), 0.0605, [
+      0.13,
+      DESK + 0.008,
+      -0.46,
+    ]);
+    this.hands.back = 0.112;
+    this.you.play(this.hands.motion);
 
     const asked = questionsOf(day.facts, night.read, random);
     this.questions = asked.map((k) => {
@@ -458,7 +456,7 @@ export class ExamScene implements Scene {
     this.teacher.update(dt, this.seat.x, this.seat.z);
     if (this.teacher.body.footfall)
       stage.sound('step-tile', this.teacher.x, 0, this.teacher.z, 0.6);
-    this.hands(dt);
+    this.arms(dt);
     this.camera(dt);
     stage.update(dt);
     const lids = part === 'write' ? this.drowsy.lids * 0.93 : 0;
@@ -759,7 +757,7 @@ export class ExamScene implements Scene {
       if (g && texture) {
         g.strokeStyle = g.fillStyle = '#d3261f';
         g.lineWidth = 7;
-        g.font = `700 92px ${HAND}`;
+        g.font = `700 ${this.mark > 9 ? 74 : 92}px ${HAND}`;
         g.textAlign = 'center';
         g.fillText(`${this.mark}/10`, 150, 124);
         g.beginPath();
@@ -768,18 +766,15 @@ export class ExamScene implements Scene {
         texture.needsUpdate = true;
       }
       fxPlay('fx-exam-tick', { gain: 1.2 });
-      set.talk.cheer(
+      // On the sign above, so that no answer is covered.
+      this.goal =
         this.mark >= 9
           ? `${this.mark} of 10. MashaAllah!`
           : this.mark >= 6
             ? `${this.mark} of 10. Ammi will be happy.`
             : this.mark >= 3
               ? `${this.mark} of 10. It is a number.`
-              : `${this.mark} of 10. The name was correct.`,
-        this.mark >= 5,
-        2.8,
-      );
-      this.goal = 'Your mark';
+              : `${this.mark} of 10. The name was correct.`;
       this.tell(this.mark);
     }
     if (this.t < 6.2) return;
@@ -808,60 +803,45 @@ export class ExamScene implements Scene {
     this.done = true;
   }
 
-  private hands(dt: number) {
-    const { you, hand, other, tmp, root, at } = this;
-    const k = 1 - Math.exp(-28 * dt),
-      calm = 1 - Math.exp(-7 * dt);
-    const reach = (
-      row: [number, number, number, number],
-      x: number,
-      y: number,
-      z: number,
-      f: number,
-    ) => {
-      const [, a, b, c] = row;
-      root.localToWorld(tmp.set(x, y, z));
-      handTo(you, row, tmp.x, tmp.y, tmp.z);
-      row[1] = a + (row[1] - a) * f;
-      row[2] = b + (row[2] - b) * f;
-      row[3] = c + (row[3] - c) * f;
-    };
+  private arms(dt: number) {
+    const { hands, at } = this;
     if (this.part === 'write' && this.ink <= 0)
-      reach(
-        hand,
-        0.12 +
+      // The dry pen is shaken over the paper.
+      hands.write(
+        dt,
+        0.05 +
           Math.sin(this.time * 34) *
             0.02 *
             (this.t - this.lastRattle < 0.3 ? 1 : 0),
-        DESK + 0.17,
-        -0.42,
-        k,
+        DESK + 0.12,
+        this.line + 0.02,
+        24,
       );
     else if (this.part === 'write') {
       const wild = this.shaky * 0.0045;
-      // From the tip of the pen back to the fingers.
-      reach(
-        hand,
-        clamp(at.x, -0.2, 0.3) -
-          GRIP.dir[1]! * GRIP.tip +
-          Math.sin(this.time * 31) * wild,
-        DESK + 0.002 - GRIP.dir[2]! * GRIP.tip + (this.down ? 0 : 0.014),
-        clamp(at.z, -0.7, -0.25) -
-          GRIP.dir[3]! * GRIP.tip +
-          Math.cos(this.time * 37) * wild,
-        k,
+      hands.write(
+        dt,
+        clamp(at.x, -0.2, 0.3) + Math.sin(this.time * 31) * wild,
+        DESK + 0.002 + (this.down ? 0 : 0.014),
+        clamp(at.z, -0.7, -0.25) + Math.cos(this.time * 37) * wild,
+        28,
       );
     } else if (this.part === 'turn' && this.flipped)
-      reach(
-        hand,
-        SHEET.x + 0.1 - 0.2 * smooth(this.own),
+      hands.empty(
+        dt,
+        SHEET.x + 0.16 - 0.2 * smooth(this.own),
         DESK + 0.12,
-        -0.42,
-        k,
+        -0.34,
+        28,
+        0.5,
+        DESK,
       );
-    else reach(hand, 0.24, DESK + 0.04, -0.34, calm);
-    reach(other, -0.2, DESK + 0.03, -0.4, calm);
-    you.root.visible = !['down', 'mark', 'party', 'over'].includes(this.part);
+    else hands.empty(dt, 0.26, DESK + 0.035, -0.26, 7, 1, DESK);
+    hands.other(dt, -0.23, DESK + 0.035, -0.32, 7);
+    this.you.root.visible = !['down', 'mark', 'party', 'over'].includes(
+      this.part,
+    );
+    hands.pen.visible = this.you.root.visible;
   }
 
   private camera(dt: number) {
@@ -965,7 +945,6 @@ export class ExamScene implements Scene {
     this.penLoop.stop();
     this.pens.stop();
     this.party?.dispose();
-    this.pen.visible = false;
     this.you.root.visible = false;
     headless(this.you, false);
     this.w.set.roll = 0;

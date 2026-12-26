@@ -115,10 +115,7 @@ const act = (page: Page, id: string) =>
     }
     // Paper throw.
     const state = () => game().hud().classroom.state.split('|');
-    await new Promise((r) => setTimeout(r, 900));
-    key('keydown', 'Space');
-    key('keyup', 'Space');
-    // The teacher may turn round in between: then once more.
+    // Held for 0.4 s. The teacher may turn round in between: then once more.
     for (let i = 0; i < 6 && !game().flying.length; i += 1) {
       await until(() => state()[0] === 'play' && state()[2] === 'write');
       await new Promise((r) => setTimeout(r, 300));

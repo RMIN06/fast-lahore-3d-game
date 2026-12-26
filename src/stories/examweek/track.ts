@@ -129,3 +129,69 @@ export function pillarOf(
   }
   return best;
 }
+
+/** Something that stands on the way: how far along it, how far beside its middle. */
+export interface Pot {
+  s: number;
+  off: number;
+}
+/** Plants close together, too close to run between them. */
+export interface Block {
+  from: number;
+  to: number;
+  left: number;
+  right: number;
+}
+/** So far from the middle of a plant one runs past it. */
+export const ROUND = 0.95;
+/** So many metres before it one begins to turn aside. */
+const TURN = 3.5;
+
+export function blocksOf(plants: readonly Pot[]): Block[] {
+  const out: Block[] = [];
+  for (const p of [...plants].sort((a, b) => a.s - b.s || a.off - b.off)) {
+    const b = out.find(
+      (o) =>
+        p.s - o.to < TURN &&
+        p.off < o.right + 2 * ROUND &&
+        p.off > o.left - 2 * ROUND,
+    );
+    if (!b) out.push({ from: p.s, to: p.s, left: p.off, right: p.off });
+    else {
+      b.to = p.s;
+      b.left = Math.min(b.left, p.off);
+      b.right = Math.max(b.right, p.off);
+    }
+  }
+  return out;
+}
+
+/**
+ * Where to run at `s` metres when one wants to be `off` beside the middle and
+ * plants stand there. `left` and `right`: the room there is on both sides.
+ */
+export function round(
+  blocks: readonly Block[],
+  s: number,
+  off: number,
+  left: number,
+  right: number,
+): number {
+  let to = off;
+  for (const b of blocks) {
+    const away = Math.max(b.from - s, s - b.to, 0);
+    const d = Math.min(1, (TURN - away) / (TURN - 0.8));
+    const lo = b.left - ROUND,
+      hi = b.right + ROUND;
+    if (d <= 0 || to <= lo || to >= hi) continue;
+    const fitsRight = right >= hi,
+      fitsLeft = left >= -lo;
+    const goRight = fitsRight === fitsLeft ? to >= (lo + hi) / 2 : fitsRight;
+    // From the edge of the block one is pushed out, more the nearer it is.
+    const half = ((hi - lo) / 2) * d * d * (3 - 2 * d);
+    to = goRight
+      ? Math.max(to, (lo + hi) / 2 + half)
+      : Math.min(to, (lo + hi) / 2 - half);
+  }
+  return to;
+}

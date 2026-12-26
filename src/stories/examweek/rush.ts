@@ -10,6 +10,8 @@ import type { Vec3 } from '../../minigames/types';
 import { ground } from '../../minigames/world/routes';
 import { walkMap } from '../../state/npc-store';
 import { taskData, useTaskStore } from '../../state/task-store';
+import { campusFurniture } from '../../systems/fixtures';
+import { loadedCampus } from '../../world/campus';
 import { cameraArmLength } from '../../systems/player-controller';
 import type { SoundId } from '../../systems/audio-events';
 import { footingAt } from '../../world/footing';
@@ -35,11 +37,13 @@ import {
   smooth,
 } from '../scene/set';
 import { Kit, schoolBag, shutBook } from '../scene/things';
+import { CharacterRig } from '../../world/character-mesh';
+import { npcLook } from '../../world/npc-meshes';
 import type { ExamDay, Piece } from './data';
 import { doorOpen } from './rules';
 import type { Scene, World } from './scene';
-import { pillarOf, Track } from './track';
-import type { Place } from './track';
+import { blocksOf, pillarOf, round, Track } from './track';
+import type { Block, Place, Pot } from './track';
 
 // 7:56 in the morning. Everybody runs. The way is the way people really walk
 // from the library to the room; what happens on it comes from the data.
@@ -47,6 +51,15 @@ import type { Place } from './track';
 const RUN = 6.3;
 /** Metres before a set piece where it starts. */
 const CROWD = 11;
+/** The camera follows so far behind you. */
+const BEHIND = 2.75;
+/** You stop so far before the two who fall. */
+const STAND = 2.9;
+/** The two who fall need a longer way to be seen: metres before, seconds until. */
+const COLLIDE = 13.5;
+const HIT = 2;
+/** So many sit in the hall where the door opens. */
+const SEATED = 8;
 /** Papers one must catch for a look at somebody's notes. */
 export const CATCH = 8;
 const TOO_HIGH = 2.75;
@@ -75,6 +88,8 @@ interface Runner {
   off: number;
   want: number;
   speed: number;
+  /** How fast it really was in the last frame. */
+  pace: number;
   /** Seconds that they still stagger. */
   hurt: number;
   bag: Group;
@@ -115,6 +130,7 @@ export class RushScene implements Scene {
   private readonly spots: Spot[] = [];
   private readonly root = new Group();
   private readonly lanes: Float32Array;
+  private plants: Block[] = [];
   private readonly here: Place = { x: 0, y: 0, z: 0, tx: 0, tz: 1 };
   private readonly p: Place = { x: 0, y: 0, z: 0, tx: 0, tz: 1 };
   private readonly eye = new Vector3();
@@ -126,6 +142,8 @@ export class RushScene implements Scene {
   // The scene that is on now.
   private on: Spot | undefined;
   private at = 0;
+  /** How far you have come to the free side while two lie on the floor. */
+  private apart = 0;
   private caught = 0;
   private wanted = CATCH;
   private readonly cast: Athlete[] = [];
@@ -146,6 +164,16 @@ export class RushScene implements Scene {
   private ends = -1;
   private readonly guard: Athlete;
   private called = false;
+  /** Everybody else sits already. */
+  private readonly hall: CharacterRig[] = [];
+  private readonly writes = {
+    state: 'sit' as const,
+    distance: 0,
+    dt: 0,
+    act: 'study.write' as const,
+    table: 0.76,
+    seat: 0.45,
+  };
 
   constructor(
     private readonly w: World,
@@ -174,6 +202,7 @@ export class RushScene implements Scene {
       s: track.length - 2,
     };
     this.lanes = this.measure();
+    this.plants = blocksOf(this.pots());
     this.plan();
     this.pillar = this.spots.some((p) => p.kind === 'reader')
       ? this.pillarHere()
@@ -201,7 +230,8 @@ export class RushScene implements Scene {
     this.you.root.visible = true;
     headless(this.you, false);
     this.you.stand(EASY);
-    this.s = Math.min(3, track.length * 0.04);
+    // Not between the plants of the library.
+    this.s = Math.min(5.5, track.length * 0.05);
     track.at(this.s, this.here);
     this.you.place(this.here.x, this.high(this.here), this.here.z, this.yaw());
 
@@ -222,6 +252,7 @@ export class RushScene implements Scene {
         off: 0,
         want: 0,
         speed: 4,
+        pace: 4,
         hurt: 0,
         bag,
         close: false,
@@ -302,8 +333,38 @@ export class RushScene implements Scene {
       lanes[(i + 2) * 2 + side]!,
     );
   }
-  private lane = (s: number, off: number) =>
-    clamp(off, -this.free(s, 0), this.free(s, 1));
+  private lane = (s: number, off: number) => {
+    const left = this.free(s, 0),
+      right = this.free(s, 1);
+    return clamp(round(this.plants, s, off, left, right), -left, right);
+  };
+  /** Plants on the way: how far along it and how far beside its middle. */
+  private pots() {
+    const { layouts } = taskData();
+    const way = Array.from(
+      { length: Math.floor(this.track.length * 2) },
+      (_, i) => {
+        const at: Place = { x: 0, y: 0, z: 0, tx: 0, tz: 0 };
+        this.track.at(i / 2, at);
+        return at;
+      },
+    );
+    const out: Pot[] = [];
+    for (const f of campusFurniture(loadedCampus.campus, layouts)) {
+      if (!f.model.startsWith('plant')) continue;
+      let least = 1.6,
+        best = { s: -1, off: 0 };
+      for (const [i, at] of way.entries()) {
+        const dx = f.position[0] - at.x,
+          dz = f.position[2] - at.z;
+        const d = Math.hypot(dx, dz);
+        if (d < least && Math.abs(f.position[1] - at.y) < 1)
+          [least, best] = [d, { s: i / 2, off: dz * at.tx - dx * at.tz }];
+      }
+      if (best.s >= 0) out.push(best);
+    }
+    return out;
+  }
   /** The side with more room: 1 or −1. */
   private roomy = (s: number) => (this.free(s, 1) >= this.free(s, 0) ? 1 : -1);
   private wide = (s: number) => this.free(s, 0) + this.free(s, 1);
@@ -464,7 +525,7 @@ export class RushScene implements Scene {
   update(dt: number) {
     this.t += dt;
     if (this.ends < 0) this.left = Math.max(0, this.left - dt);
-    this.begin();
+    this.begin(dt);
     if (this.on) this.play(dt);
     this.run(dt);
     this.others(dt);
@@ -497,9 +558,13 @@ export class RushScene implements Scene {
     this.trip = Math.max(0, this.trip - dt);
     let top = this.trip > 0 ? 1.6 : RUN;
     if (busy) {
-      // Come to a stop before the two on the floor.
-      const rest = this.on!.s - 3.1 - this.s;
-      top = this.at > 1.7 && this.isOver ? RUN : clamp(rest * 2.2, 0, RUN);
+      // Come to a stop before the two on the floor, as legs can do it.
+      const rest = Math.max(0, this.on!.s - STAND - this.s);
+      top =
+        this.at > HIT + 0.45 && this.isOver
+          ? RUN
+          : Math.min(RUN, Math.sqrt(2 * 3.7 * rest));
+      this.speed = Math.min(this.speed, top + 0.3);
     } else if (this.on?.kind === 'copier') top = RUN * 0.55;
     if (this.slide >= 0) top = RUN * 0.95;
     else if (door.s - this.s < 6 && this.s < door.s) {
@@ -516,7 +581,7 @@ export class RushScene implements Scene {
     this.side +=
       (((right ? 1 : 0) - (left ? 1 : 0)) * 3.1 - this.side) *
       Math.min(1, dt * 9);
-    if (busy || this.slide >= 0) this.side = 0;
+    if (busy || this.slide >= 0 || this.s < this.past) this.side = 0;
     this.off = this.lane(this.s, this.off + this.side * dt);
     if (this.s > door.s - 5) this.off += (0 - this.off) * Math.min(1, dt * 5);
     track.at(this.s, this.here);
@@ -555,8 +620,8 @@ export class RushScene implements Scene {
   private get isOver() {
     return (
       this.caught >= this.wanted + 4 ||
-      this.at > 13 ||
-      (this.at > 5 && this.papers.count('air') === 0)
+      this.at > HIT + 11.5 ||
+      (this.at > HIT + 3.75 && this.papers.count('air') === 0)
     );
   }
 
@@ -583,28 +648,32 @@ export class RushScene implements Scene {
       r.hurt = Math.max(0, r.hurt - dt);
       let v = r.hurt > 0 ? 0.8 * Math.sign(r.speed) : r.speed;
       // They stop and stare when something happens before them, each in a place of their own.
+      // Who comes from behind stops behind the camera, who comes towards you
+      // stands on the other side and looks.
       const n = this.crowd.indexOf(r);
-      const gap = 3.9 + (n % 4) * 0.7;
+      const gap = (r.speed > 0 ? 6.6 : 3) + (n % 4) * 0.7;
       for (const o of this.spots) {
         if (o.kind !== 'collide' || (o.begun && this.on !== o)) continue;
         const to = (o.s - r.s) * Math.sign(r.speed);
-        if (to < gap && to > 2.2) {
+        if (to < gap && to > gap - 1) {
           v = 0;
-          r.want = (n % 2 ? 1 : -1) * (1.5 + (n % 3) * 0.4);
+          if (r.pace) r.want = (n % 2 ? 1 : -1) * (1.4 + (n % 3) * 0.4);
         }
       }
       if (r.speed > 0 && r.s > this.door.s - 5.5) {
         // In through the door before you.
         r.want = 0;
         v *= 1.5;
-        if (r.s > this.door.s + 0.8 || (this.ends >= 0 && !this.late)) {
+        if (r.s > this.door.s + 1.8 || (this.ends >= 0 && !this.late)) {
           r.who.root.visible = r.bag.visible = r.close = false;
           continue;
         }
       }
       // Nobody runs over somebody who slides.
-      if (r.speed > 0 && this.s > this.door.s - 6 && r.s < this.s)
-        v = Math.min(v, Math.max(0, r.s > this.s - 1.6 ? 0 : this.speed * 0.7));
+      if (r.speed > 0 && this.s > this.door.s - 14 && r.s < this.s)
+        v = Math.min(v, r.s > this.s - 3.8 ? 0 : this.speed * 0.8);
+      v = this.apartFrom(r, n, v, dt);
+      r.pace = v;
       r.s += v * dt;
       const ds = r.s - this.s,
         off = r.off - this.off;
@@ -634,7 +703,7 @@ export class RushScene implements Scene {
       r.bag.rotation.set(-0.12, yaw + Math.PI, 0, 'YXZ');
       // While papers fall, nobody stands between the camera and you.
       const near =
-        (this.on?.kind === 'collide' ? 2.4 : 1.15) + (r.close ? 0.2 : 0);
+        (this.on?.kind === 'collide' ? 1.5 : 1.15) + (r.close ? 0.2 : 0);
       r.close = Math.hypot(x - this.eye.x, z - this.eye.z) < near;
       r.who.root.visible = r.bag.visible = !r.close;
       if (
@@ -658,27 +727,83 @@ export class RushScene implements Scene {
     }
   }
 
+  /** Nobody runs or stands inside another: the one behind waits and goes aside. */
+  private apartFrom(r: Runner, n: number, v: number, dt: number) {
+    const dir = Math.sign(r.speed);
+    for (let i = 0; i < this.crowd.length; i += 1) {
+      const o = this.crowd[i]!;
+      if (o === r || !(o.who.root.visible || o.close)) continue;
+      const ahead = (o.s - r.s) * dir,
+        side = r.off - o.off;
+      if (ahead > 1.3 || ahead < -0.3 || Math.abs(side) > 0.62) continue;
+      if (ahead < 0 && i > n) continue;
+      const to = side === 0 ? (n % 2 ? 1 : -1) : Math.sign(side);
+      r.want = this.lane(r.s, r.want + to * dt * 3);
+      // The way is narrow: one after the other.
+      if (Math.sign(o.speed) === dir && ahead < 0.95)
+        v = dir * Math.min(Math.abs(v), Math.abs(o.pace) * 0.85);
+    }
+    return v;
+  }
+
   // -------------------------------------------------------------- the pieces
 
-  private begin() {
+  private begin(dt: number) {
     if (this.on) return;
     const next = this.spots.find((p) => !p.begun);
     if (!next) return;
     const ahead = next.s - this.s;
-    if (ahead > CROWD + 9) return;
+    const near = next.kind === 'collide' ? COLLIDE : CROWD;
+    if (ahead > near + 9) return;
     if (!this.cast.length) this.dress(next);
-    if (ahead > CROWD) return;
+    if (next.kind === 'collide') this.approach(next.s, ahead, dt);
+    if (ahead > near) return;
     next.begun = true;
     this.on = next;
     this.at = 0;
     this.caught = 0;
     this.wanted = next.kind === 'copier' ? 4 : CATCH;
     if (next.kind === 'collide') {
-      for (const r of this.crowd)
-        if (Math.abs(r.s - next.s) < 3.4)
-          r.who.root.visible = r.bag.visible = r.close = false;
+      // Whoever is just there gets through before it happens.
+      for (const r of this.crowd) {
+        const to = next.s - r.s;
+        if (r.speed > 0 && to > -1.5 && to < 6.6) r.speed = 6.8;
+        else if (r.speed < 0 && to > -3 && to < 3) r.speed = -5;
+        else continue;
+        r.want = this.roomy(next.s) * 1.5;
+      }
+      this.apart = this.off;
       this.goal = 'Oh no…';
     }
+  }
+
+  /** The two who will meet are on their way before you see why it matters. */
+  private approach(s: number, ahead: number, dt: number) {
+    const [a, b] = this.cast;
+    if (!a || !b) return;
+    const more = Math.max(0, ahead - COLLIDE);
+    const mid = this.middle(s);
+    this.beside(s + 8.5 + more * 0.7, mid, this.tmp);
+    a.follow(dt, this.tmp.x, this.tmp.z);
+    a.at.y = this.tmp.y;
+    this.pile(a);
+    this.beside(s - 6 - more * 0.55, mid * 1.5, this.tmp);
+    b.follow(dt, this.tmp.x, this.tmp.z);
+    b.at.y = this.tmp.y;
+    b.face(dt, this.yaw(this.p), 6);
+    this.pile(b);
+  }
+  /** Where they meet: on the free side of the way, so that you get past. */
+  private middle = (s: number) => {
+    const side = this.roomy(s);
+    return side * Math.min(0.6, this.free(s, side > 0 ? 1 : 0) * 0.45);
+  };
+  /** The papers in their arms. */
+  private pile(who: Athlete) {
+    const pile = who.root.userData.pile as Group;
+    pile.visible = true;
+    who.world(this.tmp.set(0, 1.14, -0.31), pile.position);
+    pile.rotation.y = who.yaw;
   }
 
   private actor(id: string, shirt: string, stance = EASY) {
@@ -701,10 +826,12 @@ export class RushScene implements Scene {
     if (kind === 'collide') {
       const a = this.actor('tall', '#e3ded0', CARRIES),
         b = this.actor('short', '#a8452f', CARRIES);
-      this.beside(s + 7.5, 0.2, tmp);
+      const more = Math.max(0, s - this.s - COLLIDE);
+      const mid = this.middle(s);
+      this.beside(s + 8.5 + more * 0.7, mid, tmp);
       a.place(tmp.x, tmp.y, tmp.z, this.yaw(this.p) + Math.PI);
-      this.beside(s, this.free(s, 1) + 1.2, tmp);
-      b.place(tmp.x, tmp.y, tmp.z, this.yaw(this.p) + Math.PI / 2);
+      this.beside(s - 6 - more * 0.55, mid * 1.5, tmp);
+      b.place(tmp.x, tmp.y, tmp.z, this.yaw(this.p));
       for (const who of [a, b]) {
         const pile = new Group();
         kit.add(pile, kit.box(0.21, 0.16, 0.29), '#f6f2e6');
@@ -815,7 +942,7 @@ export class RushScene implements Scene {
     sign.mesh.rotation.y = Math.PI;
     sign.mesh.position.set(0, 0.47, -0.304);
     g.add(sign.mesh);
-    return g;
+    return kit.fuse(g);
   }
 
   private play(dt: number) {
@@ -837,35 +964,42 @@ export class RushScene implements Scene {
     this.goal = 'Run! The door closes at eight';
   }
   private readonly gone: Athlete[] = [];
+  /** Until here the two on the floor are beside you. */
+  private past = -1;
 
   private collide(dt: number, before: number) {
     const [a, b] = this.cast as [Athlete, Athlete];
     const { s } = this.on!;
-    const HIT = 1.25;
     const { tmp } = this;
     // You step aside: the camera sees both on the ground past your shoulder.
-    const place = this.lane(this.s, -0.75 * this.roomy(s));
-    this.off += (place - this.off) * Math.min(1, dt * 3);
-    this.beside(s, 0, tmp);
+    const side = this.roomy(s);
+    const place = this.lane(this.s, -0.75 * side);
+    this.apart += clamp(place - this.apart, -0.7 * dt, 0.7 * dt);
+    this.off = this.lane(this.s, this.apart);
+    const mid = this.middle(s);
+    this.beside(s, mid, tmp);
     const mx = tmp.x,
       my = tmp.y,
       mz = tmp.z;
     for (const [i, who] of [a, b].entries()) {
-      const pile = who.root.userData.pile as Group;
       if (this.at < HIT) {
         // Both are exactly there when it happens.
         const left = Math.max(0.05, HIT - this.at);
         const stop = i
-          ? this.beside(s, 0.34, tmp)
-          : this.beside(s + 0.34, 0, tmp);
+          ? this.beside(s - 0.28, mid + 0.2 * side, tmp)
+          : this.beside(s + 0.3, mid - 0.2 * side, tmp);
         const x = who.at.x + (stop.x - who.at.x) * Math.min(1, dt / left),
           z = who.at.z + (stop.z - who.at.z) * Math.min(1, dt / left);
         who.follow(dt, x, z);
         who.at.y = my;
-        pile.visible = true;
-        who.world(tmp.set(0, 1.14, -0.31), pile.position);
-        pile.rotation.y = who.yaw;
-      } else pile.visible = false;
+        // Not quite face to face: both backs and both faces can be seen.
+        who.face(
+          dt,
+          this.yaw() + (i ? -0.45 * side : Math.PI - 0.45 * side),
+          5,
+        );
+        this.pile(who);
+      } else (who.root.userData.pile as Group).visible = false;
       if (who.footfall && this.at < HIT)
         this.w.set.sound(
           'run-concrete' as SoundId,
@@ -893,11 +1027,15 @@ export class RushScene implements Scene {
       fxPlay('fx-exam-thud', { at: [mx, my, mz] });
     if (this.at > HIT + 0.6 && !this.isOver) {
       this.goal = `Click the papers out of the air! ${Math.min(this.caught, CATCH)} of ${CATCH}`;
-      if (before < 5 && this.at >= 5)
+      if (before < HIT + 3.75 && this.at >= HIT + 3.75)
         this.w.set.say('Hamid', 'Pakro, pakro! Chapter 7!', b, 'shout');
     }
-    if (this.isOver && this.at > 5) {
+    if (this.isOver && this.at > HIT + 3.75) {
       if (this.grabFor <= 0) {
+        // You run past them on your side; those who looked go on, on theirs.
+        this.past = s + 1.8;
+        for (const r of this.crowd)
+          if (Math.abs(r.s - s) < 9) r.want = side * 1.4;
         this.w.set.say(
           'Usman',
           this.caught >= CATCH
@@ -1056,10 +1194,15 @@ export class RushScene implements Scene {
     const state = useTaskStore.getState().doors.doors.get(door.id);
     if (to < 22 && this.ends < 0) {
       this.goal =
-        to < 5.4 ? 'SPACE! Slide!' : 'The door is closing! Space: slide';
+        this.slide >= 0
+          ? 'Into the hall!'
+          : to < 5.4
+            ? 'SPACE! Slide!'
+            : 'The door is closing! Space: slide';
       this.guard.look.copy(this.you.at).setY(this.you.at.y + 1.4);
       if (!this.called) {
         this.called = true;
+        this.fillHall();
         w.set.say(
           'Invigilator',
           'Eight o’clock. Door band!',
@@ -1075,10 +1218,10 @@ export class RushScene implements Scene {
       );
       this.shut += (open - this.shut) * Math.min(1, dt * 6);
     }
+    this.writes.dt = dt;
+    for (const rig of this.hall) rig.move(this.writes);
     if (this.slide >= 0) {
       this.slide += dt;
-      if (this.slide > 1.25 && this.you.motion === SLIDE)
-        this.you.motion = undefined;
     }
     const { x, y, z } = { x: door.at[0], y: door.at[1], z: door.at[2] };
     if (this.ends < 0 && this.s >= door.s + 0.45) {
@@ -1136,6 +1279,32 @@ export class RushScene implements Scene {
       )
         who.root.visible = false;
   }
+  private fillHall() {
+    if (!this.w.set.drawn) return;
+    const [x, , z] = this.door.at;
+    const far = (p: Vec3) => Math.hypot(p[0] - x, p[2] - z);
+    const seats = taskData()
+      .fixtures.filter((f) => f.kind === 'seat' && f.spaceId === this.day.room)
+      .sort((a, b) => far(a.position) - far(b.position))
+      .slice(0, SEATED);
+    for (const [i, seat] of seats.entries()) {
+      const { body, look } = npcLook({
+        id: `hall:${this.day.day}:${i}`,
+        archetype: 'student',
+        body: i % 3 === 1 ? 'female' : 'male',
+        spawn: [0, 0, 0],
+        spawnAt: 0,
+        activities: [],
+      });
+      const rig = new CharacterRig(body, look);
+      rig.minLevel = 1;
+      rig.castShadow = false;
+      rig.group.position.set(...seat.position);
+      rig.group.rotation.y = seat.yaw;
+      this.root.add(rig.group);
+      this.hall.push(rig);
+    }
+  }
   private waited = 0;
   private inside = false;
 
@@ -1150,18 +1319,22 @@ export class RushScene implements Scene {
       rate = 7;
     const bob = Math.sin(this.t * 11) * 0.02 * pace;
     const y = you.at.y;
-    if (on?.kind === 'collide' && this.at > 0.5) {
-      // Over your shoulder, and up to where the papers are.
-      track.at(this.s - 2.3, p);
+    if (on?.kind === 'collide' && this.at > 1) {
+      // Beside your shoulder, and up to where the papers are: you stand at the
+      // edge of the picture and both on the ground in the middle.
       const up =
-        smooth((this.at - 1.1) / 0.5) * (1 - smooth((this.at - 4.8) / 1.8));
-      // To the free side of the way; both on the ground stay in the picture.
-      const o = this.lane(this.s - 2.3, 1.1 * this.roomy(on.s));
-      eye.set(p.x - p.tz * o, y + 1.78, p.z + p.tx * o);
+        smooth((this.at - HIT + 0.05) / 0.5) *
+        (1 - smooth((this.at - HIT - 3.5) / 1.8));
+      const side = this.roomy(on.s);
+      const free = this.free(this.s, side > 0 ? 1 : 0) + 0.3;
+      const o = side * Math.max(Math.min(free, 1.5), side * this.off + 1.15);
+      const back = clamp(Math.abs(o - this.off) * 0.75, 0.75, 1.6);
+      track.at(this.s - back, p);
+      eye.set(p.x - p.tz * o, y + 1.72, p.z + p.tx * o);
       this.clear();
       track.at(on.s, p);
       aim.set(p.x, y + lerp(1.05, 2.35, up), p.z);
-      fov = lerp(58, 70, up);
+      fov = lerp(53, 68, up);
       rate = 5;
     } else if (this.ends >= 0 && !this.late) {
       // From inside the hall: you on the floor, and the door that falls shut.
@@ -1193,14 +1366,17 @@ export class RushScene implements Scene {
       fov = 62;
       rate = 6;
     } else {
-      track.at(this.s - 2.75, p);
-      const o = this.lane(this.s - 2.75, this.off * 0.75);
-      eye.set(
-        p.x - p.tz * o,
-        Math.max(p.y, y - 1.1) + 1.92 + bob,
-        p.z + p.tx * o,
-      );
+      // Behind you on the way itself; round a corner so near that one sees you.
+      let back = BEHIND;
+      for (; back > 1; back -= 0.35) {
+        this.follow(back, y + bob);
+        if (this.arm() > 0.98) break;
+      }
+      this.back +=
+        (back - this.back) * Math.min(1, dt * (back < this.back ? 14 : 2.5));
+      this.follow(this.back, y + bob);
       this.clear();
+      rate = lerp(16, 7, smooth((this.back - 1.4) / (BEHIND - 1.4)));
       track.at(this.s + 3.6, p);
       aim.set(
         p.x - p.tz * this.off * 0.6,
@@ -1224,26 +1400,35 @@ export class RushScene implements Scene {
     set.bring(here.x, here.y + 0.02, here.z);
     this.kitLook(pace);
   }
+  private back = BEHIND;
+  private follow(back: number, y: number) {
+    const { p, eye } = this;
+    this.track.at(this.s - back, p);
+    // In a door the camera goes through the middle.
+    const room = smooth((this.wide(this.s - back) - 1.2) / 1.6);
+    const o = this.lane(this.s - back, this.off * 0.75 * room);
+    eye.set(p.x - p.tz * o, Math.max(p.y, y - 1.1) + 1.92, p.z + p.tx * o);
+  }
   /** No wall between the camera and the runner. */
   private clear() {
     const { eye, you } = this;
+    const k = this.arm();
+    if (k >= 1) return;
+    this.tmp.set(you.at.x, you.at.y + 1.55, you.at.z);
+    eye.lerpVectors(this.tmp, eye, k);
+  }
+  /** The free share of the line from the runner to the camera, 0..1. */
+  private arm(): number {
+    const { eye, you } = this;
     const { R, world, player } = this.w.set.ctx;
-    if (!walkMap.query) return;
+    if (!walkMap.query) return 1;
     const pivot: Vec3 = [you.at.x, you.at.y + 1.55, you.at.z];
     const dx = eye.x - pivot[0],
       dy = eye.y - pivot[1],
       dz = eye.z - pivot[2];
     const l = Math.hypot(dx, dy, dz) || 1;
     const back: Vec3 = [dx / l, dy / l, dz / l];
-    const arm = Math.max(
-      0.9,
-      cameraArmLength(R, world, pivot, back, l, player.collider),
-    );
-    eye.set(
-      pivot[0] + back[0] * arm,
-      pivot[1] + back[1] * arm,
-      pivot[2] + back[2] * arm,
-    );
+    return cameraArmLength(R, world, pivot, back, l, player.collider) / l;
   }
   private kitLook(pace: number) {
     const hurry = this.left < 8 && this.ends < 0 ? 0.35 : 0;
@@ -1277,6 +1462,13 @@ export class RushScene implements Scene {
       { key: 'Space', label: 'Jump' },
     ];
   }
+  /** Tests and films: the runners one can see, and the two who fall. */
+  get people(): { crowd: Athlete[]; cast: readonly Athlete[] } {
+    return {
+      crowd: this.crowd.filter((r) => r.who.root.visible).map((r) => r.who),
+      cast: this.cast,
+    };
+  }
   get state() {
     return `rush:${this.on?.kind ?? 'run'}:${this.s.toFixed(0)}`;
   }
@@ -1286,6 +1478,7 @@ export class RushScene implements Scene {
     this.air.stop();
     this.rumble?.stop();
     this.papers.dispose();
+    for (const rig of this.hall) rig.dispose();
     this.root.removeFromParent();
     const { set } = this.w;
     for (const a of [
