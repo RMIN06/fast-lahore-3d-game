@@ -477,7 +477,8 @@ export class RushScene implements Scene {
     if (code !== 'Space') return false;
     const to = this.door.s - this.s;
     if (to < 5.4 && to > 0.7 && this.slide < 0) {
-      if (this.ends >= 0) return true;
+      // Nobody slides through a door that is shut.
+      if (this.ends >= 0 || this.late) return true;
       this.slide = 0;
       this.you.play(SLIDE);
       fxPlay('fx-exam-slide');
@@ -1193,12 +1194,13 @@ export class RushScene implements Scene {
     const to = door.s - this.s;
     const state = useTaskStore.getState().doors.doors.get(door.id);
     if (to < 22 && this.ends < 0) {
-      this.goal =
-        this.slide >= 0
-          ? 'Into the hall!'
-          : to < 5.4
-            ? 'SPACE! Slide!'
-            : 'The door is closing! Space: slide';
+      if (!this.late)
+        this.goal =
+          this.slide >= 0
+            ? 'Into the hall!'
+            : to < 5.4
+              ? 'SPACE! Slide!'
+              : 'The door is closing! Space: slide';
       this.guard.look.copy(this.you.at).setY(this.you.at.y + 1.4);
       if (!this.called) {
         this.called = true;
@@ -1456,6 +1458,7 @@ export class RushScene implements Scene {
   get keys() {
     if (this.on?.kind === 'collide')
       return [{ key: 'Click', label: 'Catch a paper' }];
+    if (this.late) return [];
     if (this.door.s - this.s < 24) return [{ key: 'Space', label: 'Slide' }];
     return [
       { key: 'A D', label: 'Past people' },
