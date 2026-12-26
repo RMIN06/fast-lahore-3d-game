@@ -19,7 +19,8 @@ async function setup(page: Page) {
       EventTarget.prototype;
     const seen = new WeakMap<object, Set<string>>();
     EventTarget.prototype.addEventListener = function (type, fn, opts) {
-      if (fn) {
+      // React hears the loading of every picture and lets it go with it.
+      if (fn && !(this instanceof HTMLImageElement)) {
         const set = seen.get(fn) ?? new Set<string>();
         if (!set.has(type)) w.__listeners += 1;
         seen.set(fn, set.add(type));
@@ -68,8 +69,7 @@ const world = (page: Page) =>
 const CARDS = ['sneakphone', 'paperthrow'];
 async function start(page: Page) {
   await expect(page.getByTestId('card-start')).toBeVisible();
-  // With its picture the card may be higher than this small window.
-  await page.getByTestId('card-start').dispatchEvent('click');
+  await page.keyboard.press('KeyE');
   // The card stands in front of the panel of the game until then.
   await expect
     .poll(async () => (await state(page))[0])
@@ -172,7 +172,8 @@ test('sit down, choose a game with a number, Esc leaves every one cleanly', asyn
       await expect(menu).toBeHidden();
       await page.waitForTimeout(1200);
       await page.keyboard.press('Escape');
-      await page.getByTestId('esc-leave').dispatchEvent('click');
+      await expect(page.getByTestId('esc-leave')).toBeVisible();
+      await page.keyboard.press('Digit3');
     } else {
       await expect.poll(async () => (await state(page))[0]).toBe('intro');
       await expect(menu).toBeHidden();
