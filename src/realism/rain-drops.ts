@@ -48,7 +48,7 @@ void main(){
       : /* glsl */ `
   // Never thinner than a pixel: far drops get fainter instead.
   float wide = max(real * 1.5, far * uPixel * 0.8);
-  vA = min(1.0, pow(real * 1.5 / wide, 0.75)) * mix(0.3, 0.62, size) * smoothstep(1.2, 2.6, far) * smoothstep(11.0, 7.0, far);`
+  vA = min(1.0, pow(real * 1.5 / wide, 0.75)) * mix(0.26, 0.5, size) * smoothstep(1.5, 3.8, far) * smoothstep(11.0, 7.0, far);`
   }
   vA *= openAt(p) * besideShelter(p);
   vAt = vec2(position.x, position.y);
@@ -213,7 +213,7 @@ void main(){
   at = mod(at - low, 16.0) + low;
   float known = roofKnown(at) ? 1.0 : 0.0, ground = known > 0.0 ? roofAt(at) : 0.0, far = distance(uEye, vec3(at.x, ground, at.y));
   float fat = hash(vec2(turn, seed.x * 77.0)); fat *= fat;
-  vA = known * smoothstep(8.0, 4.5, distance(uEye.xz, at)) * step(ground, uEye.y - 0.3) * step(uEye.y - 5.0, ground) * (0.45 + 0.5 * fat);
+  vA = known * smoothstep(8.0, 4.5, distance(uEye.xz, at)) * step(ground, uEye.y - 0.3) * step(uEye.y - 5.0, ground) * (0.3 + 0.4 * fat);
   float size = mix(0.014, 0.046, fat);
   size = max(size, far * uPixel * 1.8);
   vAt = vec2(position.x, position.y); vSeed = fract(seed.x * 7.0 + turn * 0.37);
@@ -270,7 +270,7 @@ void main(){
   vec3 p = vec3(edge.x + uWind.x * blow, edge.y - down, edge.z + uWind.y * blow);
   vec3 toEye = uEye - p; float far = length(toEye);
   vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), toEye));
-  vA = t < 0.0 ? 0.0 : smoothstep(24.0, 12.0, far) * smoothstep(0.03, 0.3, flow) * 0.75;
+  vA = t < 0.0 ? 0.0 : smoothstep(24.0, 12.0, far) * smoothstep(0.03, 0.3, flow) * smoothstep(0.8, 3.5, far) * 0.52;
   vAt = position.xy;
   vC = vA < 0.01 ? vec3(0.0) : dropLight(p) * 1.1;
   if (vHit > 0.0) p += side * position.x * 0.06 + vec3(0.0, position.y * 0.09 + 0.004, 0.0);

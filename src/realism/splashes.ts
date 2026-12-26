@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { onRing, onSplash } from '../fx/water';
+import { onRing, onSplash, waterAt } from '../fx/water';
 import type { Splash, SplashKind } from '../fx/water';
 import {
   FINISH_GLSL,
@@ -114,11 +114,14 @@ void main(){
 const RING_FRAGMENT = /* glsl */ `
 varying vec2 vAt; varying float vLife; varying vec3 vC;
 void main(){
-  // Bright on one side of each wave and dark on the other.
+  // Bright on one side of each wave and dark on the other; never the same all round.
   float r = length(vAt), run = sqrt(vLife) * 0.92, off = r - run;
-  float wave = sin(off * 40.0) * exp(-abs(off) * 12.0) * (1.0 - vLife) * smoothstep(1.0, 0.9, r) * step(r, run + 0.12);
+  float turn = atan(vAt.y, vAt.x);
+  off += 0.012 * sin(turn * 3.0 + run * 5.0) + 0.007 * sin(turn * 7.0);
+  float wave = sin(off * 46.0) * exp(-abs(off) * 8.0) * (1.0 - vLife) * (1.0 - vLife) * smoothstep(1.0, 0.8, r) * smoothstep(run + 0.14, run + 0.02, r);
+  wave *= 0.55 + 0.45 * sin(turn + 0.8) * sin(turn * 2.0 + 0.3);
   float bright = step(0.0, wave);
-  gl_FragColor = vec4(mix(vec3(0.01), vC, bright), abs(wave) * 0.55);
+  gl_FragColor = vec4(mix(vec3(0.01), vC, bright), abs(wave) * mix(0.3, 0.42, bright));
 ${FINISH_GLSL}
 }`;
 
@@ -241,7 +244,9 @@ export class Splashes {
       );
     }
     this.from.needsUpdate = this.go.needsUpdate = this.kind.needsUpdate = true;
-    for (let n = 0; n < k.rings; n += 1)
+    // Rings run over water, not over stones that are only wet.
+    const pool = waterAt(s.x, s.z, s.y).puddle;
+    for (let n = 0; n < k.rings && pool > 0.25; n += 1)
       this.oneRing(
         s,
         n * 0.12,

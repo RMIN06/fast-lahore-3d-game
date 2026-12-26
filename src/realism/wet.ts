@@ -59,6 +59,9 @@ export const WET_GLSL = /* glsl */ `
 #if defined(USE_FOG) && !defined(STAYS_DRY)
   float wetShine = 0.0, wetPool = 0.0, wetSkin = 0.0;
   vec2 wetRipple = vec2(0.0);
+  // How much ground one pixel holds (m): waves smaller than that would only sparkle, so they turn into blur.
+  vec2 wetStepX = dFdx(vFogWorld.xz), wetStepY = dFdy(vFogWorld.xz);
+  float wetPixel = max(length(wetStepX), length(wetStepY)), wetBlur = smoothstep(0.02, 0.12, wetPixel);
   if (uWeather.z > 0.0 || uPools[0].w > 0.0) {
     vec3 wetN = inverseTransformDirection(normal, viewMatrix);
     float wetUp = smoothstep(0.55, 0.92, wetN.y), wetFar = distance(vFogWorld, cameraPosition);
@@ -76,7 +79,11 @@ export const WET_GLSL = /* glsl */ `
     float wetFilm = smoothstep(wetFrom, wetFrom + 0.25, uWeather.z) * wetOpen;
     if (vFogWorld.y < 0.24 && wetN.y > 0.5) {
       #ifndef SOFT_GROUND
-      if (wetOpen > 0.0) wetPool = puddleAt(wetAt, uWeather.z) * wetOpen;
+      if (wetOpen > 0.0) {
+        wetPool = puddleAt(wetAt, uWeather.z);
+        // Its shore is one soft line, also where a crown or a roof keeps some rain away.
+        if (wetPool > 0.0) wetPool = max(0.0, wetPool - 1.0 + smoothstep(0.2, 0.85, openAt(wetAt + (vec2(wetWide, nValue(wetAt * 1.3 + 40.0)) - 0.5) * 0.9, vFogWorld.y + 0.7)));
+      }
       #endif
       for (int i = 0; i < 4; i++) {
         if (uPools[i].w <= 0.0) break;
@@ -89,19 +96,21 @@ export const WET_GLSL = /* glsl */ `
     if (wetPool > 0.0) {
       // Small waves of the wind, and the rings of the drops near the eye.
       vec2 wetWind = wetAt * 5.0 + vec2(uRain.y * 1.7, uRain.y * 1.1);
-      wetRipple = (vec2(nValue(wetWind), nValue(wetWind + 19.0)) - 0.5) * (0.012 + 0.05 * uRain.z * uRain.x);
-      float wetNear = smoothstep(17.0, 6.0, wetFar) * min(1.0, uRain.x * 3.0);
+      wetRipple = (vec2(nValue(wetWind), nValue(wetWind + 19.0)) - 0.5) * (0.012 + 0.05 * uRain.z * uRain.x) * (1.0 - wetBlur);
+      float wetNear = smoothstep(17.0, 6.0, wetFar) * smoothstep(0.022, 0.008, wetPixel) * min(1.0, uRain.x * 3.0);
       if (wetNear > 0.0) wetRipple += (dropRing(wetAt, 0.23, 0.0) + dropRing(wetAt, 0.37, 1.0) + dropRing(wetAt, 0.15, 2.0) * 0.7) * 0.26 * wetNear * step(0.5, wetOpen);
     }
     vec3 wetFlat = (viewMatrix * vec4(wetRipple.x, 1.0, wetRipple.y, 0.0)).xyz;
-    normal = normalize(mix(normal, wetFlat, max(wetPool * 0.98, wetFilm * 0.45 * step(vFogWorld.y, 1.2))));
+    // A little water already hides the edges of the stones: else the shore is full of black specks.
+    float wetOverStone = smoothstep(0.0, 0.4, wetPool);
+    normal = normalize(mix(normal, wetFlat, max(wetOverStone * 0.98, wetFilm * 0.45 * step(vFogWorld.y, 1.2))));
     // Water in the pores: darker and deeper in colour. In a puddle some mud as well.
     float wetGrey = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
     diffuseColor.rgb = mix(vec3(wetGrey), diffuseColor.rgb, 1.0 + 0.2 * wetFilm) * (1.0 - 0.46 * wetFilm - 0.2 * wetSide);
     diffuseColor.rgb = mix(max(diffuseColor.rgb, 0.0), vec3(0.052, 0.045, 0.036), wetPool * 0.62);
     roughnessFactor = mix(roughnessFactor, 0.26, wetFilm * 0.85);
     roughnessFactor = mix(roughnessFactor, 0.5, wetSide * 0.4);
-    roughnessFactor = mix(roughnessFactor, 0.03, smoothstep(0.1, 0.6, wetPool));
+    roughnessFactor = mix(roughnessFactor, 0.03, smoothstep(0.0, 0.4, wetPool));
     wetSkin = max(wetPool, wetFilm * 0.85);
     #ifdef SOFT_GROUND
     wetSkin *= 0.35; // earth and grass drink the water
@@ -120,7 +129,7 @@ export const MIRROR_GLSL = /* glsl */ `
     // The mirror sees exactly what the screen sees; only waves look past its edge.
     wetUv = clamp(wetUv, 0.004, 0.996);
     float wetSharp = smoothstep(0.15, 0.7, wetPool);
-    vec3 wetSeen = textureLod(uMirror, wetUv, mix(2.5, 0.0, wetSharp)).rgb;
+    vec3 wetSeen = textureLod(uMirror, wetUv, mix(2.5, 2.2 * wetBlur, wetSharp)).rgb;
     // A thin film smears everything up and down, as wet roads do.
     if (wetSharp < 0.99) {
       vec3 wetLong = wetSeen;
