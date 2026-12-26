@@ -156,8 +156,8 @@ function Bar({ id, rows }: { id: MiniGameId; rows: KeyRow[] }) {
                 <div>
                   <span className="keys-bar__words">
                     <span key={r.does}>
-                      {r.hold && <em>hold </em>}
-                      {r.release && <em>let go </em>}
+                      {r.hold && <em>hold: </em>}
+                      {r.release && <em>let go: </em>}
                       {r.does}
                     </span>
                   </span>
