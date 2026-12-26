@@ -138,6 +138,7 @@ export class Drive {
   /** The view on foot, for afterwards, and the one the driver likes. */
   private viewBefore: 'first' | 'third' | undefined;
   private inside = false;
+  private wasInside = false;
   /** The ends of the car ramp, and the way one takes now. */
   private readonly ends: RampEnd[];
   private readonly signs: RampSigns;
@@ -1056,11 +1057,19 @@ export class Drive {
       m.yaw -
       Math.PI / 2 +
       (m.ahead > 1 ? Math.max(-0.5, Math.min(0.5, drift)) * 0.55 : 0);
+    // On a motorbike one sees the handlebar and the own hands.
+    const down = inside ? (bike ? -0.38 : -0.08) : -0.17;
+    if (inside !== this.wasInside) {
+      this.wasInside = inside;
+      if (this.phase !== 'out') {
+        look.yaw = behind;
+        look.pitch = down;
+      }
+    }
     if (this.phase !== 'out' && this.idle > (inside ? 1.6 : 1.2)) {
       const k = blend(sitting && m.speed > 0.6 ? 3 : 1.6, dt);
       look.yaw += wrap(behind - look.yaw) * k;
-      look.pitch +=
-        ((inside ? (bike ? -0.24 : -0.08) : -0.17) - look.pitch) * k;
+      look.pitch += (down - look.pitch) * k;
     }
     this.seenYaw = look.yaw;
     this.seenPitch = look.pitch;
