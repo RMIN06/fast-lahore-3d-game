@@ -15,12 +15,26 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: presentation
-            what: tests/classroom.spec.ts -g "presentation day" --repeat-each=4
-          - name: stories
-            what: tests/campus-stories.spec.ts --retries=1
-          - name: part8
-            what: --shard=8/10 --retries=1
+          - name: bomb
+            what: tests/bombfblock.spec.ts --retries=1
+          - name: inside
+            what: tests/interiors.spec.ts --retries=1
+          - name: passages
+            what: tests/passages.spec.ts --retries=1
+          - name: walk
+            what: tests/player.spec.ts tests/smoke.spec.ts --retries=1
+          - name: picture
+            what: tests/realism.spec.ts --retries=1
+          - name: seats
+            what: tests/seats.spec.ts tests/small-faults.spec.ts --retries=1
+          - name: driving
+            what: tests/driving.spec.ts --retries=1
+          - name: release
+            what: tests/release.spec.ts tests/tasks.spec.ts --retries=1
+          - name: world
+            what: tests/world-games.spec.ts --retries=1
+          - name: people
+            what: tests/npcs.spec.ts tests/stuck-line.spec.ts tests/group-photo.spec.ts --retries=1
     name: ${{ matrix.name }}
     runs-on: macos-15
     timeout-minutes: 45
