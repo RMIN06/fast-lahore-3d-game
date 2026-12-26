@@ -606,7 +606,8 @@ export class PaperThrow implements Session {
       },
     };
     react[t.id]();
-    if (!first) return;
+    // Hit again: it may have been the last sheet.
+    if (!first) return this.check();
     const n = this.targets.filter((q) => q.hit).length;
     stage.talk.cheer(`${n} of ${this.targets.length}`);
     this.check();
