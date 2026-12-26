@@ -44,6 +44,8 @@ export interface Figure {
   solver: BodySolver;
   /** False while the body is still on its way. */
   readonly ready?: boolean;
+  /** Part of the shape that is drawn from close by (`setDrawRange`). */
+  readonly nearest?: { start: number; count: number } | undefined;
   /** Per-frame work of the character itself (eyes). */
   tick?: (dt: number) => void;
   dispose: () => void;
@@ -135,13 +137,37 @@ function standIn(): Bone[] {
 const NO_FINGERS = { ...PEOPLE_JOINTS };
 delete NO_FINGERS.fingers;
 
-interface Kit extends Outfit {
+export interface Kit extends Outfit {
   users: number;
   /** Shirt without the shadow of the bag; undefined = the shared material. */
   clean: MeshStandardMaterial | undefined;
 }
 /** Bodies made ready for sport, shared by everybody with the same face. */
 const kits = new WeakMap<PersonAsset, Kit>();
+
+/** The body of this person made ready; `leaveKit` when it is not worn any more. */
+export function takeKit(asset: PersonAsset, names: readonly string[]): Kit {
+  const { joints } = asset;
+  let shape = kits.get(asset);
+  if (!shape) {
+    const o = forSport(
+      asset,
+      (name, k) => joints[names.indexOf(name) * 3 + k]!,
+    );
+    const clean = o.bag ? cleanShirt(asset.material, asset) : undefined;
+    shape = { ...o, users: 0, clean };
+    kits.set(asset, shape);
+  }
+  shape.users += 1;
+  return shape;
+}
+export function leaveKit(asset: PersonAsset, shape: Kit) {
+  shape.users -= 1;
+  if (shape.users > 0) return;
+  if (shape.geometry !== asset.geometry) shape.geometry.dispose();
+  shape.clean?.map?.dispose();
+  shape.clean?.dispose();
+}
 
 /** A dive reaches further than somebody standing. */
 const BOUNDS = new Sphere(new Vector3(0, 0.9, 0), 1.9);
@@ -181,6 +207,10 @@ class PersonFigure implements Figure {
     return this.skeleton !== undefined;
   }
 
+  get nearest() {
+    return this.shape?.ranges[0];
+  }
+
   async load(): Promise<void> {
     const clips = await loadClips();
     const asset = await loadPerson(this.person);
@@ -192,18 +222,7 @@ class PersonFigure implements Figure {
     const { joints } = asset;
     asset.users += 1;
     this.asset = asset;
-    let shape = kits.get(asset);
-    if (!shape) {
-      const o = forSport(
-        asset,
-        (name, k) => joints[names.indexOf(name) * 3 + k]!,
-      );
-      const clean = o.bag ? cleanShirt(asset.material, asset) : undefined;
-      shape = { ...o, users: 0, clean };
-      kits.set(asset, shape);
-    }
-    shape.users += 1;
-    this.shape = shape;
+    const shape = (this.shape = takeKit(asset, names));
     const bones = skeletonOf(
       names,
       (i) => parents[i]!,
@@ -295,13 +314,7 @@ class PersonFigure implements Figure {
     this.skeleton?.dispose();
     const { asset } = this;
     if (!asset) return;
-    const shape = this.shape!;
-    shape.users -= 1;
-    if (shape.users === 0) {
-      if (shape.geometry !== asset.geometry) shape.geometry.dispose();
-      shape.clean?.map?.dispose();
-      shape.clean?.dispose();
-    }
+    leaveKit(asset, this.shape!);
     asset.users -= 1;
     if (asset.users > 0) return;
     // As PersonRig does: the files stay in memory, the graphics copies go.

@@ -25,30 +25,30 @@
         {
           "title": "Straight lines",
           "line": "The derivative of 5x is only 5.",
-          "ask": "d/dx of 5x = ?",
-          "answer": "5",
-          "wrong": ["x", "50"]
+          "ask": "The derivative of 5x is …",
+          "answer": "only 5",
+          "wrong": ["also x", "500 x"]
         },
         {
           "title": "The way back",
           "line": "An integral ends with + C. Always.",
-          "ask": "∫ 2x dx = x² + ?",
-          "answer": "C",
-          "wrong": ["D", "tax"]
+          "ask": "∫ 2x dx = ?",
+          "answer": "x² + C",
+          "wrong": ["x² + D", "x² tax"]
         },
         {
           "title": "Limits",
-          "line": "Near 0, sin x over x goes to 1.",
+          "line": "Near 0, sin x over x goes to one.",
           "ask": "lim sin x / x at 0 = ?",
-          "answer": "1",
-          "wrong": ["0", "home"]
+          "answer": "one",
+          "wrong": ["two", "home"]
         },
         {
           "title": "Logarithms",
           "line": "The log of 1 is 0 in every base.",
-          "ask": "log 1 = ?",
-          "answer": "0",
-          "wrong": ["1", "wood"]
+          "ask": "In which base is log 1 = 0?",
+          "answer": "every",
+          "wrong": ["only 2", "none"]
         }
       ]
     },

@@ -16,7 +16,8 @@ import { campusPhysics, interiorLayouts } from '../world/interiors';
 import { Around } from './around';
 import { pushOut } from './dodge';
 import { exitPlace } from './exit';
-import { Fleet } from './fleet';
+import { Fleet, placeInView } from './fleet';
+import { SPECS } from './specs';
 import { vehicleLines } from './walls';
 import { driver } from './hook';
 
@@ -194,6 +195,36 @@ describe('getting out where one got in', () => {
 });
 
 describe('E at every parked vehicle', () => {
+  test('who has just got out and looks along the car gets in again with E', () => {
+    const spec = SPECS.sedan;
+    for (const turn of [0, 0.8, 2.5, -1.9]) {
+      const v = { x: 5, z: -3, yaw: turn };
+      const [ax, az] = spec.door;
+      const feet: [number, number, number] = [
+        v.x + Math.cos(turn) * ax + Math.sin(turn) * az,
+        0,
+        v.z - Math.sin(turn) * ax + Math.cos(turn) * az,
+      ];
+      const sees = (look: number) => {
+        const [x, z] = placeInView(spec, v, feet, look);
+        return pickFocus(feet, look, [
+          {
+            id: 'car',
+            type: 'fixture',
+            position: [x, 0, z],
+            height: 1,
+            label: '',
+            verb: '',
+          },
+        ]);
+      };
+      // Along the nose, at the car, and to the tail; not with the back to it.
+      expect(sees(turn - Math.PI / 2)).toBeDefined();
+      expect(sees(turn)).toBeDefined();
+      expect(sees(turn + Math.PI)).toBeUndefined();
+    }
+  });
+
   test('somebody can stand beside it, and it is the one that E means', () => {
     const { campus } = loadedCampus;
     const around = new Around(

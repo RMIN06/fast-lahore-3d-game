@@ -21,7 +21,7 @@ import {
 import type { Night } from './rules';
 import { RushScene } from './rush';
 import { ExamWeek } from './story';
-import { pillarOf, Track } from './track';
+import { blocksOf, pillarOf, round, Track } from './track';
 
 const data = examData();
 const store = new Map<string, string>();
@@ -136,6 +136,30 @@ describe('the way to the hall', () => {
     const st = way.stairs()!;
     expect(st.foot).toBeLessThan(st.top);
   });
+  test('goes round the plants in the middle of a hall', () => {
+    // Three beside each other, as in the foyer of Block C.
+    const row = [
+      { s: 20, off: -0.75 },
+      { s: 20, off: 0 },
+      { s: 20, off: 0.75 },
+    ];
+    for (const from of [-0.4, 0, 0.4]) {
+      let off = from,
+        jump = 0;
+      for (let s = 10; s < 30; s += 0.1) {
+        const to = round(blocksOf(row), s, off, 2.4, 2.4);
+        jump = Math.max(jump, Math.abs(to - off));
+        off = to;
+        for (const p of row)
+          expect(Math.hypot(p.s - s, p.off - off)).toBeGreaterThan(0.6);
+      }
+      expect(jump).toBeLessThan(0.5);
+    }
+    // A wall at the right: past it on the left.
+    const one = blocksOf([{ s: 5, off: 0.2 }]);
+    expect(round(one, 5, 0.5, 2, 0.6)).toBeLessThan(-0.7);
+    expect(round(blocksOf(row), 5, 0.3, 2, 2)).toBe(0.3);
+  });
   test('finds a pillar beside it to walk into', () => {
     const solids = [
       [10, 9, 0, 0.5, 0.5, 4, 0],
@@ -223,7 +247,7 @@ function week(lazy: boolean) {
       } else if (s.book.done) {
         mouse(undefined);
         if (pause <= 0) key('KeyD');
-      } else mouse(s.target().clone());
+      } else mouse(s.target(0.008).clone());
     } else if (s instanceof RushScene) {
       mouse(undefined);
       if (pause <= 0) key('Space');
@@ -234,12 +258,15 @@ function week(lazy: boolean) {
       if (pause <= 0) key('Space');
     }
   };
+  let read = 0;
   while (!game.result()) {
     seconds += dt;
     pause -= dt;
     if (seconds > 900) throw new Error(`Still at ${states.at(-1)}`);
     if (!lazy) act();
     game.update(dt);
+    if (game.scene instanceof NightScene)
+      read = Math.max(read, game.scene.result.read.length);
     const hud = game.hud();
     const state = hud.classroom!.state.split(':').slice(0, 2).join(':');
     if (states.at(-1) !== state) states.push(state);
@@ -253,15 +280,67 @@ function week(lazy: boolean) {
     texts,
     states,
     seconds,
+    read,
     bodies: bodies(),
     left: ctx.scene.children.length,
   };
 }
 
+test('two fall in the middle of the picture, and nobody stands inside another', () => {
+  const { ctx } = testContext('exam');
+  const game = new ExamWeek(ctx, 'new');
+  const at = new Vector3();
+  const inPicture = (p: Vector3) => {
+    ctx.camera.updateMatrixWorld();
+    return at.set(p.x, p.y + 0.6, p.z).project(ctx.camera);
+  };
+  let seen = 0,
+    inside = 0,
+    frames = 0;
+  const act = () => {
+    const s = game.scene;
+    if (s instanceof NightScene) {
+      const doing = s.state.split(':')[1];
+      if (doing !== 'read') s.key('Space');
+      return;
+    }
+    if (!(s instanceof RushScene)) return;
+    const { crowd, cast } = s.people;
+    frames += 1;
+    if (
+      crowd.some((a, i) =>
+        crowd.some(
+          (b, k) => k > i && Math.hypot(a.at.x - b.at.x, a.at.z - b.at.z) < 0.3,
+        ),
+      )
+    )
+      inside += 1;
+    if (!s.state.startsWith('rush:collide')) return;
+    seen += 1;
+    if (seen < 95 || cast.length < 2) return;
+    // You are at the edge and both on the floor are in the middle.
+    for (const who of cast) {
+      const p = inPicture(who.at);
+      expect(p.z).toBeLessThan(1);
+      expect(Math.abs(p.x)).toBeLessThan(0.45);
+      expect(Math.abs(p.y)).toBeLessThan(0.8);
+    }
+  };
+  for (let t = 0; t < 220 && !(game.scene instanceof ExamScene); t += 1 / 30) {
+    act();
+    game.update(1 / 30);
+  }
+  expect(seen).toBeGreaterThan(100);
+  expect(inside / frames).toBeLessThan(0.06);
+  game.dispose();
+}, 60_000);
+
 describe('a whole week', () => {
   test('a good student reads, runs, writes, and gets good marks', () => {
     const w = week(false);
     expect(w.result.score.days).toBe(3);
+    // Not by lucky guesses: the book has been read.
+    expect(w.read).toBeGreaterThan(3);
     expect(w.result.score.marks).toBeGreaterThan(15);
     for (const act of ['night', 'rush', 'exam'])
       for (const d of [1, 2, 3]) expect(w.states).toContain(`day${d}:${act}`);

@@ -28,6 +28,8 @@ export class WetFloor {
   private readonly sign = new Group();
   private readonly owned: { dispose(): void }[] = [];
   private readonly signAt: Vec3;
+  /** Bucket and mop. Hidden while the picture of a fall looks past them. */
+  readonly things: Group;
   /** The sign falls: speed and angle. */
   private tip = 0;
   private spin = 0;
@@ -132,6 +134,7 @@ export class WetFloor {
       0,
     );
     things.position.set(-side * (w - 0.35), 0, -l - 0.35);
+    this.things = things;
     group.add(things);
     parent.add(group);
   }

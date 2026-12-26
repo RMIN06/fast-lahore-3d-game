@@ -11,12 +11,17 @@ import {
 } from 'three';
 import type { Object3D, Scene, WebGLRenderer } from 'three';
 import { air, TORCH_FAR, TORCH_NEAR } from '../../../realism/atmosphere';
+import { roomUniforms } from '../../../realism/rooms-materials';
 import { lathe, piece, rot, Workshop } from '../../sports/props';
 
 /** Cosine of the edge of its light. */
 const EDGE = 0.86;
 /** Sharpness of the shadow picture (px). */
 const FINE = 1024;
+/** Pictures of the game for one of the shadow. */
+const EVERY = 2;
+/** Share of its light on walls and floors indoors: they are paler than the ones outside. */
+const INSIDE = 0.55;
 const AHEAD = new Vector3(0, 0, -1);
 
 /** A steel torch that lies along −z; its lens is at 0, 0, −0.075. */
@@ -69,9 +74,9 @@ export function torchModel(shop: Workshop) {
     piece(
       lathe(
         [
-          [0, 0.0045],
-          [0.005, 0.0045],
           [0.006, 0],
+          [0.005, 0.0045],
+          [0, 0.0045],
         ],
         14,
       ),
@@ -92,9 +97,9 @@ export function torchModel(shop: Workshop) {
     shop.own(
       lathe(
         [
-          [0, 0.0755],
-          [0.018, 0.075],
           [0.0245, 0.073],
+          [0.018, 0.075],
+          [0, 0.0755],
         ],
         24,
       ).applyMatrix4(turned),
@@ -142,7 +147,8 @@ export class TorchLight {
     // Before the first thing of the picture is drawn, once a frame.
     hook.onBeforeRender = (renderer, scene, camera) => {
       const { frame } = renderer.info.render;
-      if (frame === this.seen || !this.on) return;
+      // Every second picture is enough: the light moves like a hand.
+      if (!this.on || (frame >= this.seen && frame < this.seen + EVERY)) return;
       this.seen = frame;
       this.draw(renderer as WebGLRenderer, scene as Scene, camera);
     };
@@ -173,6 +179,8 @@ export class TorchLight {
     const { light, at, dir } = this;
     air.uTorch.value.set(at.x, at.y, at.z, this.strength);
     air.uTorchDir.value.set(dir.x, dir.y, dir.z, EDGE);
+    // The way leads through the halls of the blocks: their walls see it as well.
+    roomUniforms.uTorchIn.value = this.strength > 0 ? INSIDE : 0;
     if (!this.on) air.uTorchShade.value = 0;
     light.position.copy(at);
     light.target.position.copy(at).add(dir);
@@ -187,6 +195,7 @@ export class TorchLight {
     air.uTorch.value.set(0, -1000, 0, 0);
     air.uTorchShade.value = 0;
     air.uTorchMap.value = null;
+    roomUniforms.uTorchIn.value = 0;
     this.light.shadow.dispose();
     this.light.dispose();
     this.hook.geometry.dispose();

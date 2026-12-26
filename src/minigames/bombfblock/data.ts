@@ -29,6 +29,8 @@ export const bombSchema = z.strictObject({
         name: z.string(),
         /** Which end of the long and of the short side of the rooms. */
         end: z.tuple([end, end]),
+        /** Where a tower stands out of the wall: farther away than the others. */
+        beside: z.number().positive().optional(),
       }),
     )
     .length(4),

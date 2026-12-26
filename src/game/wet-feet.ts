@@ -27,11 +27,13 @@ export class WetFeet {
     people: readonly (readonly [number, number, number])[],
     water: typeof waterAt,
     throwUp: typeof splash,
+    /** The player sits in a vehicle: its wheels splash, no feet. */
+    rides = false,
   ): void {
     const [x, y, z] = feet,
       { own } = this;
     const moved = Math.hypot(x - own.x, z - own.z);
-    if (moved > 3) own.way = 0;
+    if (moved > 3 || rides) own.way = 0;
     else own.way += moved;
     own.x = x;
     own.z = z;

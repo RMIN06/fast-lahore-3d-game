@@ -481,6 +481,12 @@ function booksCover(): CoverThing {
   };
 }
 
+export const CHAIR_GRIP = {
+  at: [0.12, 0.92, 0.3] as [number, number, number],
+  curl: 0.45,
+  twist: 0.7,
+  wrist: -0.15,
+};
 /** Both hands pull the chair away to the left. */
 function chairCover(): CoverThing {
   const group = new THREE.Group();
@@ -494,7 +500,7 @@ function chairCover(): CoverThing {
   const v = new THREE.Vector3();
   return {
     group,
-    eye: new THREE.Vector3(0, 1.3, 0.78),
+    eye: new THREE.Vector3(0, 1.24, 0.68),
     along: -0.22,
     move(p, _dt, hands, sound) {
       const { n, f } = strokeAt(p);
@@ -510,11 +516,14 @@ function chairCover(): CoverThing {
       seat.updateMatrix();
       for (const s of [0, 1] as const) {
         const hand = hands[s];
-        v.set(s ? 0.17 : -0.17, 0.875, 0.245).applyMatrix4(seat.matrix);
+        // The wrist is behind the back rest, the fingers lie over its edge.
+        v.set(...CHAIR_GRIP.at);
+        if (!s) v.x = -v.x;
+        v.applyMatrix4(seat.matrix);
         hand.at.copy(v);
-        hand.curl = 0.72;
-        hand.twist = 1.2;
-        hand.wrist = 0.25;
+        hand.curl = CHAIR_GRIP.curl;
+        hand.twist = CHAIR_GRIP.twist;
+        hand.wrist = CHAIR_GRIP.wrist;
       }
     },
     dispose() {

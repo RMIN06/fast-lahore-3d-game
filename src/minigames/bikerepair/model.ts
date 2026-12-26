@@ -341,7 +341,9 @@ const PANEL = [
 ] as const;
 
 /** Fixed parts, and those that turn with the handlebar. */
-function frameParts(): { fixed: G[]; steer: G[] } {
+/** Hinge of the centre stand. */
+const HINGE = [-0.1, 0.24, 0] as const;
+function frameParts(): { fixed: G[]; steer: G[]; prop: G[] } {
   const out: G[] = [],
     steer: G[] = [];
   const f = (points: readonly P3[], r = 0.014) =>
@@ -624,13 +626,13 @@ function frameParts(): { fixed: G[]; steer: G[] } {
       ),
     ]),
   );
-  out.push(
-    // Centre stand, folded down.
+  /** Centre stand, folded down; from its hinge. */
+  const prop = [
     bar(
       [
-        [-0.1, 0.24, -0.07],
-        [-0.16, 0.12, -0.115],
-        [-0.18, 0.012, -0.15],
+        [0.0, 0.0, -0.07],
+        [-0.06, -0.12, -0.115],
+        [-0.08, -0.228, -0.15],
       ],
       0.011,
       BLACK,
@@ -639,9 +641,9 @@ function frameParts(): { fixed: G[]; steer: G[] } {
     ),
     bar(
       [
-        [-0.1, 0.24, 0.07],
-        [-0.16, 0.12, 0.115],
-        [-0.18, 0.012, 0.15],
+        [0.0, 0.0, 0.07],
+        [-0.06, -0.12, 0.115],
+        [-0.08, -0.228, 0.15],
       ],
       0.011,
       BLACK,
@@ -650,14 +652,16 @@ function frameParts(): { fixed: G[]; steer: G[] } {
     ),
     bar(
       [
-        [-0.16, 0.12, -0.11],
-        [-0.16, 0.12, 0.11],
+        [-0.06, -0.12, -0.11],
+        [-0.06, -0.12, 0.11],
       ],
       0.008,
       BLACK,
       0.45,
       0.2,
     ),
+  ];
+  out.push(
     // Horn under the lamp, chain adjusters, rod of the back brake.
     piece(
       lathe(
@@ -867,7 +871,7 @@ function frameParts(): { fixed: G[]; steer: G[] } {
         5,
       ),
     );
-  return { fixed: out, steer };
+  return { fixed: out, steer, prop };
 }
 
 function engineParts(): G[] {
@@ -898,11 +902,11 @@ function engineParts(): G[] {
     piece(
       lathe(
         [
-          [0, 0.03],
-          [0.05, 0.03],
-          [0.072, 0.022],
-          [0.082, 0],
           [0.082, -0.02],
+          [0.082, 0],
+          [0.072, 0.022],
+          [0.05, 0.03],
+          [0, 0.03],
         ],
         40,
       ),
@@ -939,11 +943,11 @@ function engineParts(): G[] {
     piece(
       lathe(
         [
-          [0, 0.03],
-          [0.06, 0.03],
-          [0.085, 0.02],
-          [0.095, 0],
           [0.095, -0.02],
+          [0.095, 0],
+          [0.085, 0.02],
+          [0.06, 0.03],
+          [0, 0.03],
         ],
         40,
       ),
@@ -1549,6 +1553,7 @@ export class CloseBike {
   readonly front: THREE.Mesh;
   /** Things that hands take: each one is moved as a whole. */
   readonly lever = new THREE.Group();
+  private readonly prop = new THREE.Group();
   readonly lid = new THREE.Group();
   readonly tap = new THREE.Group();
   readonly key = new THREE.Group();
@@ -1638,8 +1643,11 @@ export class CloseBike {
       return x;
     };
 
-    const { fixed, steer } = frameParts();
+    const { fixed, steer, prop } = frameParts();
     add([...fixed, ...engineParts()]);
+    this.prop.position.set(...HINGE);
+    root.add(this.prop);
+    add(prop, this.prop);
     root.add(this.steer);
     add(steer, this.steer);
     this.front = add(wheel(false), this.steer);
@@ -1981,20 +1989,21 @@ export class CloseBike {
         piece(
           lathe(
             [
-              [0, 0.017],
-              [0.012, 0.017],
-              [0.027, 0.013],
-              [0.0345, 0.006],
-              [0.0345, -0.004],
               [0.031, -0.005],
+              [0.0345, -0.004],
+              [0.0345, 0.006],
+              [0.027, 0.013],
+              [0.012, 0.017],
+              [0, 0.017],
             ],
             32,
           ),
-          CHROME,
-          0.14,
-          1,
+          // Not a full mirror: that shows only the dark roof.
+          0xd9dbdd,
+          0.3,
+          0.7,
         ),
-        soft([0.05, 0.008, 0.011], 0.003, [0, 0.019, 0], CHROME, 0.2, 1),
+        soft([0.05, 0.008, 0.011], 0.003, [0, 0.019, 0], BLACK, 0.5),
         cyl(0.024, 0.024, 0.008, [0, -0.007, 0], RUBBER, 0.8),
       ],
       this.lid,
@@ -2511,6 +2520,10 @@ export class CloseBike {
   /** Turns only the back wheel, by hand or by the engine. */
   spin(angle: number) {
     this.turn += angle;
+  }
+  /** Standing on its centre stand, or the stand folded up to roll. */
+  set parked(on: boolean) {
+    this.prop.rotation.z = on ? 0 : -1.3;
   }
   /** How far the lever is down (0…1). */
   get down() {

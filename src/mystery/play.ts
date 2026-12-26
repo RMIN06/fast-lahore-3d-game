@@ -87,6 +87,8 @@ const v = new THREE.Vector3(),
   back = new THREE.Matrix4();
 const UP = new THREE.Vector3(0, 1, 0);
 const DEEP = -0.75;
+/** The eye is above the lock: a number is read a little higher (teeth). */
+const SEEN_FROM_ABOVE = 0.35;
 
 export class MysteryPlay {
   /** Hangs on the camera. */
@@ -216,6 +218,11 @@ export class MysteryPlay {
       this.phase !== 'none' && this.phase !== 'walk' && this.phase !== 'take'
     );
   }
+  /** A press of E during a scene, also one that is shorter than a picture. */
+  readonly tap = () => {
+    if (this.phase === 'gift' && this.t > 1) this.tapped = true;
+  };
+  private tapped = false;
   /** The thing of this name is in the hand already. */
   holds(item: string): boolean {
     return this.giftId === item;
@@ -252,7 +259,7 @@ export class MysteryPlay {
       this.box.group.rotation.y = this.yaw0;
       this.world.add(this.box.group);
       for (let i = 0; i < WHEELS; i += 1) {
-        this.wheels[i] = wheelTurn(0);
+        this.wheels[i] = wheelTurn(-SEEN_FROM_ABOVE);
         this.box.parts[`wheel${i}`]!.rotation.x = this.wheels[i]!;
       }
     }
@@ -295,6 +302,7 @@ export class MysteryPlay {
     this.giftFrom.set(...spot.position);
     this.giftFrom.y += 0.1;
     this.leaving = 0;
+    this.tapped = false;
     this.armed();
     this.go('gift');
     useMysteryStore.setState({ doing: 'watch', up: false });
@@ -502,7 +510,7 @@ export class MysteryPlay {
     if (shows && this.spot) {
       const k = walking ? near : 1 - this.t;
       this.halo.position.set(...this.spot.position);
-      this.halo.position.y += this.cover?.eye.y === 1.3 ? 0.55 : 0.16;
+      this.halo.position.y += (this.cover?.eye.y ?? 0) > 1 ? 0.55 : 0.16;
       this.halo.scale.setScalar(0.7 + 0.9 * k);
       this.halo.material.opacity =
         Math.max(0, k) ** 2 * (this.still ? 0.55 : 0.3 + 0.55 * fx.heart.pulse);
@@ -1135,7 +1143,9 @@ export class MysteryPlay {
       }
       // It falls into the tooth instead of gliding.
       const soft = tooth + smooth((turned - tooth) * 1.6 - 0.3);
-      box.parts[`wheel${i}`]!.rotation.x = wheelTurn(k >= 1 ? way : soft);
+      box.parts[`wheel${i}`]!.rotation.x = wheelTurn(
+        (k >= 1 ? way : soft) - SEEN_FROM_ABOVE,
+      );
     }
     if (this.once(BOLT)) {
       fxPlay('fx-mystery-bolt', { at: this.spot!.position, vital: true });
@@ -1147,7 +1157,7 @@ export class MysteryPlay {
     // Gold comes out of the box.
     this.atBox(0, 0.1 + 0.08 * open, 0.02, this.halo.position);
     this.halo.scale.setScalar(0.4 + 1.1 * open);
-    this.halo.material.opacity = 0.62 * open;
+    this.halo.material.opacity = 0.5 * open;
     this.halo.material.rotation = this.still ? 0 : this.t * 0.2;
     const rise = smooth((this.t - LID - 0.9) / 1.3);
     this.treasure(this.surprise === 'samosa' ? 0 : rise);
@@ -1455,18 +1465,20 @@ export class MysteryPlay {
     if (
       this.t > COME + 0.7 &&
       !this.leaving &&
-      (gameInput.isHeld('interact') ||
+      (this.tapped ||
+        gameInput.isHeld('interact') ||
         gameInput.axes().forward !== 0 ||
         this.t > 9)
     ) {
       this.leaving = 0.0001;
+      this.tapped = false;
       fxPlay('fx-mystery-pocket');
       s.hush();
     }
     if (this.leaving) this.leaving += dt;
     const go = smooth(this.leaving / 0.45);
     // From its place into the hand, then into the pocket.
-    const middle = v2.set(0.015, -0.02 - 0.5 * go, -0.5);
+    const middle = v2.set(0.015, 0.012 - 0.5 * go, -0.5);
     v.copy(this.giftFrom)
       .applyMatrix4(this.view)
       .divideScalar(NEAR_EYES)
@@ -1486,7 +1498,7 @@ export class MysteryPlay {
     this.sparkle(v, k * (1 - go), 1);
     // An open palm below it.
     const { goal } = hands;
-    goal[1].at.set(0.05, -0.165 - 0.45 * (1 - k) - 0.5 * go, -0.47);
+    goal[1].at.set(0.05, -0.133 - 0.45 * (1 - k) - 0.5 * go, -0.47);
     goal[1].curl = 0.22;
     goal[1].twist = -1.45;
     goal[1].wrist = -0.25;
@@ -1655,11 +1667,11 @@ const copyPose = (to: Pose, from: Pose) => {
 /** Paper between thumb and fingers: the wrist from its edge, and the fingers. */
 export const GRIP = {
   out: 0.05,
-  down: 0.02,
+  down: 0.035,
   near: 0.055,
   curl: 0.35,
-  twist: -0.2,
-  wrist: 0.9,
+  twist: 0,
+  wrist: -0.45,
 };
 const hold = (hand: HandGoal) => {
   hand.curl = GRIP.curl;

@@ -1,5 +1,13 @@
-import type { Light, Object3D, Scene } from 'three';
-import { air } from '../../realism/atmosphere';
+import type {
+  Light,
+  Mesh,
+  MeshStandardMaterial,
+  Object3D,
+  Scene,
+  Texture,
+} from 'three';
+import { DataTexture, Matrix4 } from 'three';
+import { air, TORCH_NEAR } from '../../realism/atmosphere';
 import { roomUniforms } from '../../realism/rooms-materials';
 import { ease } from './stage';
 import type { ClassStage } from './stage';
@@ -8,6 +16,9 @@ import type { ClassStage } from './stage';
 // picture is drawn all lights are turned down, one lamp and one beam are put
 // where the scene needs them, and right after it everything is as it was. No
 // light is added, so no shader has to be built in the middle of a scene.
+
+/** Metres of the shadow test for one metre across the plane. */
+const STEEP = 0.05;
 
 interface Beam {
   /** Room frame: where it stands and what it looks at. */
@@ -20,6 +31,8 @@ interface Beam {
   power: number;
   /** Cosine of its edge: 0.9 a torch, −1.2 shines to all sides. */
   edge: number;
+  /** Behind this plane there is no light of it (room frame); see `cut`. */
+  plane: { x: number; y: number; z: number; d: number } | undefined;
 }
 
 export class Gloom {
@@ -42,6 +55,7 @@ export class Gloom {
     toZ: -1,
     power: 0,
     edge: 0.8,
+    plane: undefined,
   };
   /** The light goes on and off by itself, less than three times a second. */
   private blink = 0;
@@ -52,6 +66,9 @@ export class Gloom {
 
   private readonly lights: Light[] = [];
   private readonly power: number[] = [];
+  /** Furniture has a sky of its own, which the scene does not turn down. */
+  private readonly shiny: MeshStandardMaterial[] = [];
+  private readonly shine0: number[] = [];
   private readonly scene: Scene | undefined;
   private readonly kept = {
     env: 1,
@@ -64,18 +81,28 @@ export class Gloom {
     lamps: Array.from({ length: 8 }, () => [0, 0, 0, 0]),
     torch: [0, 0, 0, 0],
     aim: [0, 0, 0, 0],
+    map: null as Texture | null,
+    shade: 0,
+    at: new Matrix4(),
   };
+  /** An empty depth picture: whatever is behind the plane is in the shade. */
+  private readonly shade: Texture;
   private changed = false;
   /** Lamps and beam were moved for this picture, too. */
   private moved = false;
 
   constructor(private readonly stage: ClassStage) {
+    this.shade = stage.own(new DataTexture(new Uint8Array(4), 1, 1));
+    this.shade.needsUpdate = true;
     let top: Object3D = stage.ctx.scene;
     while (top.parent) top = top.parent;
     if (!(top as Scene).isScene || typeof document === 'undefined') return;
     const scene = (this.scene = top as Scene);
     scene.traverse((o) => {
       if ((o as Light).isLight) this.lights.push(o as Light);
+      const m = (o as Mesh).material as MeshStandardMaterial | undefined;
+      if (m?.envMap && m.name === 'furniture' && !this.shiny.includes(m))
+        this.shiny.push(m);
     });
     const before = scene.onBeforeRender,
       after = scene.onAfterRender;
@@ -119,6 +146,18 @@ export class Gloom {
     edge = 0.8,
   ) {
     Object.assign(this.beam, { x, y, z, toX, toY, toZ, power, edge });
+    this.beam.plane = undefined;
+  }
+  /**
+   * Cuts the beam: beyond the plane through this place, on the side where the
+   * direction points, everything stays dark. Set after `shine`.
+   */
+  cut(x: number, y: number, z: number, nx: number, ny: number, nz: number) {
+    const n = Math.hypot(nx, ny, nz) || 1;
+    nx /= n;
+    ny /= n;
+    nz /= n;
+    this.beam.plane = { x: nx, y: ny, z: nz, d: nx * x + ny * y + nz * z };
   }
 
   update(dt: number) {
@@ -150,6 +189,11 @@ export class Gloom {
       const l = this.lights[i]!;
       this.power[i] = l.intensity;
       l.intensity *= people;
+    }
+    for (let i = 0; i < this.shiny.length; i += 1) {
+      const m = this.shiny[i]!;
+      this.shine0[i] = m.envMapIntensity;
+      m.envMapIntensity *= people;
     }
     uPanel.value.toArray(kept.panel);
     uDayL.value.toArray(kept.dayL);
@@ -188,6 +232,32 @@ export class Gloom {
       uTorch.value.set(a[0], a[1], a[2], beam.power);
       uTorchDir.value.set(dx / d, dy / d, dz / d, beam.edge);
     } else uTorch.value.w = 0;
+    kept.map = air.uTorchMap.value;
+    kept.shade = air.uTorchShade.value;
+    kept.at.copy(air.uTorchAt.value);
+    air.uTorchShade.value = 0;
+    const { plane } = beam;
+    if (beam.power > 0 && plane) {
+      // The torch's shadow test, fed with a plane instead of a depth picture:
+      // its "distance" passes the only depth there is where the plane is.
+      const o = stage.world(0, 0, 0),
+        p = stage.world(plane.x, plane.y, plane.z);
+      const nx = (p[0] - o[0]) * STEEP,
+        ny = (p[1] - o[1]) * STEEP,
+        nz = (p[2] - o[2]) * STEEP;
+      const w =
+        (TORCH_NEAR + 0.03) / 0.985 -
+        plane.d * STEEP -
+        (nx * o[0] + ny * o[1] + nz * o[2]);
+      air.uTorchAt.value.set(
+        ...[0.5 * nx, 0.5 * ny, 0.5 * nz, 0.5 * w],
+        ...[0.5 * nx, 0.5 * ny, 0.5 * nz, 0.5 * w],
+        ...[0, 0, 0, 0],
+        ...[nx, ny, nz, w],
+      );
+      air.uTorchMap.value = this.shade;
+      air.uTorchShade.value = 1;
+    }
   }
 
   private back() {
@@ -198,6 +268,8 @@ export class Gloom {
     scene!.environmentIntensity = kept.env;
     for (let i = 0; i < this.lights.length; i += 1)
       this.lights[i]!.intensity = this.power[i]!;
+    for (let i = 0; i < this.shiny.length; i += 1)
+      this.shiny[i]!.envMapIntensity = this.shine0[i]!;
     uPanel.value.fromArray(kept.panel);
     uDayL.value.fromArray(kept.dayL);
     uSunL.value.fromArray(kept.sun);
@@ -211,6 +283,9 @@ export class Gloom {
         lamps[i]!.fromArray(kept.lamps[i]!);
       air.uTorch.value.fromArray(kept.torch);
       air.uTorchDir.value.fromArray(kept.aim);
+      air.uTorchMap.value = kept.map;
+      air.uTorchShade.value = kept.shade;
+      air.uTorchAt.value.copy(kept.at);
     }
   }
 }

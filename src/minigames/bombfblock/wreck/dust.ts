@@ -20,14 +20,15 @@ void main(){
   vUv = (cell + position.xy * 0.494 + 0.5) / ${SIDE}.0;
   vec4 eye = modelViewMatrix * vec4(iPlace.xyz, 1.0);
   vec2 off = mat2(c, s, -s, c) * position.xy * iPlace.w * 0.5;
-  // Nobody sees a flat picture pass his nose.
-  float near = smoothstep(1.0, 7.0, -eye.z - iPlace.w * 0.12);
+  // Nobody sees a flat picture pass his nose, and what would fill the whole
+  // picture is too dear: there the haze of the air takes over.
+  float near = smoothstep(2.0, 13.0, -eye.z - iPlace.w * 0.16);
 
   eye.xy += off;
   vWorld = vFogWorld = cameraPosition + eye.xyz * mat3(viewMatrix);
   vLook = vec4(iLook.z * near, iLook.w, 0.0, 0.0); vKind = iKind;
   vSun = mat3(viewMatrix) * uSunDir; vUp = mat3(viewMatrix) * vec3(0.0, 1.0, 0.0);
-  gl_Position = vLook.x < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * eye;
+  gl_Position = vLook.x < 0.012 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * eye;
 }`;
 const FRAGMENT = /* glsl */ `
 uniform sampler2D uPuffs; uniform float fogDensity; uniform vec3 fogColor;
@@ -41,7 +42,7 @@ void main(){
   float a = p.a * smoothstep(vKind.y, vKind.y + 0.4, p.a * (0.62 + 0.6 * fray)) * vLook.x;
   // It lies on the ground softly.
   a *= smoothstep(-0.35, 1.5, vWorld.y);
-  if (a < 0.006) discard;
+  if (a < 0.01) discard;
   vec2 q = p.xy * 2.0 - 1.0;
   vec3 n = vec3(mat2(vTurn.x, vTurn.y, -vTurn.y, vTurn.x) * q, 0.0);
   n.z = sqrt(max(0.05, 1.0 - dot(n.xy, n.xy)));
@@ -102,11 +103,16 @@ export class Dust {
     g.setAttribute(
       'position',
       new THREE.Float32BufferAttribute(
-        [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0],
+        // Eight corners: the empty ones of a square cost as much as the full.
+        Array.from({ length: 8 }, (_, i) => {
+          const a = ((i + 0.5) * Math.PI) / 4,
+            r = 1 / Math.cos(Math.PI / 8);
+          return [Math.cos(a) * r, Math.sin(a) * r, 0];
+        }).flat(),
         3,
       ),
     );
-    g.setIndex([0, 1, 2, 0, 2, 3]);
+    g.setIndex(Array.from({ length: 6 }, (_, i) => [0, i + 1, i + 2]).flat());
     const fresh = (size: number) =>
       new THREE.InstancedBufferAttribute(
         new Float32Array(n * size),

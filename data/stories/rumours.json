@@ -7,15 +7,15 @@
     { "area": "cricket-ground", "at": [0.75, 0.5] }
   ],
   "cast": [
-    { "id": "bilal", "name": "Bilal", "body": "male", "shirt": "#5b8fb0" },
-    { "id": "hamza", "name": "Hamza", "body": "male", "shirt": "#b5673e" },
-    { "id": "usman", "name": "Usman", "body": "male", "shirt": "#6d7f4e" },
-    { "id": "danish", "name": "Danish", "body": "male", "shirt": "#8b4a5e" },
-    { "id": "saad", "name": "Saad", "body": "male", "shirt": "#d2b98a" },
-    { "id": "ayesha", "name": "Ayesha", "body": "female", "shirt": "#3f8f86" },
-    { "id": "hira", "name": "Hira", "body": "female", "shirt": "#a9637f" },
-    { "id": "zara", "name": "Zara", "body": "female", "shirt": "#d08b3c" },
-    { "id": "mahnoor", "name": "Mahnoor", "body": "female", "shirt": "#6a6aa8" }
+    { "id": "bilal", "name": "Bilal", "body": "male", "shirt": "#5b8fb0", "person": "student_m2" },
+    { "id": "hamza", "name": "Hamza", "body": "male", "shirt": "#b5673e", "person": "student_m5" },
+    { "id": "usman", "name": "Usman", "body": "male", "shirt": "#6d7f4e", "person": "student_m1" },
+    { "id": "danish", "name": "Danish", "body": "male", "shirt": "#8b4a5e", "person": "student_m4" },
+    { "id": "saad", "name": "Saad", "body": "male", "shirt": "#d2b98a", "person": "student_m2" },
+    { "id": "ayesha", "name": "Ayesha", "body": "female", "shirt": "#3f8f86", "person": "student_f3" },
+    { "id": "hira", "name": "Hira", "body": "female", "shirt": "#a9637f", "person": "student_f4" },
+    { "id": "zara", "name": "Zara", "body": "female", "shirt": "#d08b3c", "person": "student_f2" },
+    { "id": "mahnoor", "name": "Mahnoor", "body": "female", "shirt": "#6a6aa8", "person": "student_f3" }
   ],
   "rumours": [
     {

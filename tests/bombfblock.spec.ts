@@ -83,6 +83,7 @@ test('four boxes, an empty block, a button, ruins to walk in, and F Block stands
   await expect
     .poll(() => game<boolean>('return Boolean(g.cup)'), { timeout: 15_000 })
     .toBe(true);
+  const back = await game<number[]>('return [...g.at.back]');
   await game(
     'const c = g.cup.at; g.ctx.player.teleport([c[0] + 1, c[1] + 1, c[2]]);',
   );
@@ -109,5 +110,19 @@ test('four boxes, an empty block, a button, ruins to walk in, and F Block stands
       }),
     )
     .toEqual([0, true, 0, false]);
+  // Outside, not in a room or a wall of the block that stands again.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        async ([x, z]) => {
+          const at = (p: string) => import(/* @vite-ignore */ p);
+          const { usePlayerStore } = await at('/src/state/player-store.ts');
+          const p = usePlayerStore.getState().position;
+          return Math.hypot(p[0] - x!, p[2] - z!) < 3;
+        },
+        [back[0]!, back[2]!],
+      ),
+    )
+    .toBe(true);
   expect(errors).toEqual([]);
 });

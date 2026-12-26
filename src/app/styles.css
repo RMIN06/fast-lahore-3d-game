@@ -1952,6 +1952,7 @@ input[type='range']::-moz-range-thumb {
 .time-panel,
 .dialogue,
 .phone,
+.minigame-hud,
 .map-overlay__side {
   zoom: var(--ui);
 }

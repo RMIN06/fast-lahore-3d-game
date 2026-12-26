@@ -114,3 +114,40 @@ describe('farewell day', () => {
     expect(day(false).result.summary).toBeTruthy();
   });
 });
+
+describe('the arm of the player', () => {
+  it('hits more often than not when one looks at a friend', () => {
+    const { ctx } = testContext('farewell');
+    const session = start(ctx, 'day-1');
+    const d = now.it!;
+    const look = new Vector3(),
+      to = new Vector3(),
+      dt = 0.04;
+    let held = 0;
+    for (let t = 0; t < 60 && d.tally.total < EGGS; t += dt) {
+      ctx.input.frame(t * 1000, dt);
+      session.update(dt);
+      if (!session.hud().story!.live!.aim) continue;
+      const f = ctx.player.feet();
+      const p = [...d.fray.targets]
+        .filter((q) => q.id !== 'you')
+        .sort((a, b) => a.far(f[0], f[2]) - b.far(f[0], f[2]))[0]!;
+      // Turn until the friend is under the point in the middle.
+      ctx.camera.getWorldDirection(look);
+      to.set(p.at.x, 0, p.at.z).sub(ctx.camera.position);
+      const off = Math.atan2(-to.x, -to.z) - Math.atan2(-look.x, -look.z);
+      ctx.player.setYaw(
+        ctx.player.yaw() + Math.atan2(Math.sin(off), Math.cos(off)),
+      );
+      held += dt;
+      if (held > 0.05 && held <= 0.09) ctx.input.down('Mouse0');
+      else if (held > 0.5) {
+        ctx.input.up('Mouse0');
+        if (held > 0.9) held = 0;
+      }
+    }
+    expect(d.tally.total).toBe(EGGS);
+    expect(d.fray.thrown).toBeLessThan(24);
+    session.dispose();
+  });
+});

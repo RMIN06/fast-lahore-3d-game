@@ -33,6 +33,8 @@ export interface Places {
   toBlock: number;
   /** In front of the gate: where one stands when the siren begins. */
   gate: Vec3;
+  /** Where one stands again when the dust has settled. */
+  back: Vec3;
   /** Doors through which people come out, with their ways to the line. */
   outs: Vec3[];
   middle: Vec3;
@@ -53,21 +55,23 @@ export function placesOf(campus: Campus, query: NavMeshQuery): Places {
     [x0, x1, z0, z1] = block.plan.room;
   const spot = (x: number, z: number, reach = 6) =>
     onGround(query, outOf(block, x, 0, z), reach);
-  const corners = bombData.corners.map(({ name, end: [a, b] }): Corner => {
-    const sx = a ? 1 : -1,
-      sz = b ? 1 : -1;
-    const at = spot(
-      (a ? x1 : x0) + sx * bombData.beside,
-      (b ? z1 : z0) + sz * bombData.beside,
-      9,
-    );
-    const inside = outOf(block, a ? x1 - 3 : x0 + 3, 0, b ? z1 - 3 : z0 + 3);
-    return {
-      name,
-      at,
-      yaw: Math.atan2(-(inside[0] - at[0]), -(inside[2] - at[2])),
-    };
-  });
+  const corners = bombData.corners.map(
+    ({ name, end: [a, b], beside = bombData.beside }): Corner => {
+      const sx = a ? 1 : -1,
+        sz = b ? 1 : -1;
+      const at = spot(
+        (a ? x1 : x0) + sx * beside,
+        (b ? z1 : z0) + sz * beside,
+        9,
+      );
+      const inside = outOf(block, a ? x1 - 3 : x0 + 3, 0, b ? z1 - 3 : z0 + 3);
+      return {
+        name,
+        at,
+        yaw: Math.atan2(-(inside[0] - at[0]), -(inside[2] - at[2])),
+      };
+    },
+  );
   // Round the block, through the middles of the sides as well.
   const w = bombData.guard.beside,
     stops = (
@@ -110,6 +114,7 @@ export function placesOf(campus: Campus, query: NavMeshQuery): Places {
     line,
     toBlock: Math.atan2(-(middle[0] - line[0]), -(middle[2] - line[2])),
     gate: spot((x0 + x1) / 2 - 2, z0 - 17),
+    back: spot((x0 + x1) / 2 - 1, z0 - 27),
     outs: outs.length ? outs : [spot((x0 + x1) / 2, z0 - 6)],
     middle,
     round4: (
