@@ -31,7 +31,11 @@ describe('the motorbike', () => {
     expect(b.kick().text).toMatch(/no smell/);
     expect(b.look('tap')).toMatch(/across.*empty/);
     b.use('tap');
-    expect(b.kick().sound).toBe('kick'); // fills the bowl
+    // Fills the bowl, and says so: petrol is on its way.
+    expect(b.kick()).toMatchObject({
+      sound: 'kick',
+      text: expect.stringMatching(/petrol down the pipe/),
+    });
     expect(b.kick().sound).toBe('start');
   });
   it('sooty plug: coughs every time, shows no spark, runs after cleaning', () => {
@@ -76,9 +80,10 @@ describe('the motorbike', () => {
   it('chain off: runs but does not go', () => {
     const b = new Bike(['chain']);
     expect(b.kick().sound).toBe('start');
-    expect(b.gear().ok).toBe(false);
     expect(b.use('chain').ok).toBe(false); // not while it runs
-    b.kick();
+    // Getting on shows it, and stops it: now one can reach the chain.
+    expect(b.gear().ok).toBe(false);
+    expect(b.running).toBe(false);
     b.use('chain');
     b.kick();
     expect(b.gear().ok).toBe(true);

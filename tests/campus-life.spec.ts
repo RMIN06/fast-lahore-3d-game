@@ -20,7 +20,10 @@ async function play(page: Page, id: string, mode: string) {
   await button.click();
   await expect(phone).toBeHidden();
   await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
-  await expect(page.getByTestId('minigame-hud')).toBeVisible();
+  // Under a start card there is no score yet.
+  await expect(
+    page.getByTestId('minigame-hud').or(page.getByTestId('card-start')).first(),
+  ).toBeVisible();
   // The game itself is downloaded now.
   // A game with a start card shows that first; the screen behind it waits.
   await expect(
@@ -142,6 +145,7 @@ test('the three games in the bike yard', async ({ page }) => {
   // Bilal's tap: kick, look, open it with the hand, kick again.
   await play(page, 'bikerepair', 'friends');
   await page.getByTestId('card-start').click();
+  await expect(page.getByTestId('minigame-hud')).toBeVisible();
   await expect.poll(() => part(page, 0)).toBe('work');
   await page.keyboard.press('Space');
   await page.waitForTimeout(2500);
@@ -206,10 +210,13 @@ test('each game starts with E at its own place', async ({ page }) => {
     }
     await expect(focus).toHaveText(`game:${id}`);
     await page.keyboard.press('KeyE');
+    const card = page.getByTestId('card-start');
+    await expect(page.getByTestId('mg-question').or(card).first()).toBeVisible({
+      timeout: 30_000,
+    });
+    // The score comes with the game, not with its card.
+    if (await card.isVisible()) await card.click();
     await expect(page.getByTestId('minigame-hud')).toBeVisible();
-    await expect(
-      page.getByTestId('mg-question').or(page.getByTestId('card-start')),
-    ).toBeVisible();
     await leave(page, id);
   }
   expect(errors).toEqual([]);
