@@ -988,7 +988,8 @@ export class BombGame extends WorldGame {
     if (live.hold !== undefined) return;
     if (t < REPLAY.to && !(this.s > 0.6 && this.ctx.input.consume('interact')))
       return;
-    this.bang = REPLAY.to;
+    // Everything lies still when one walks in: no second fall of the last pillar.
+    this.bang = LONG;
     lookTo({ black: 1 }, 0.4);
     this.go('ruins');
   }
@@ -1075,7 +1076,7 @@ export class BombGame extends WorldGame {
       }
     this.cup = new Cup(this.root, outOf(block, cx, heightAt(heap, cx, cz), cz));
     this.film(false);
-    this.place(this.at.gate, this.cup.at);
+    this.place(this.at.back, this.cup.at);
     lookTo({ black: 0 }, 0.9);
   }
 

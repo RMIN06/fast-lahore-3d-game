@@ -55,7 +55,7 @@ function beam(far: number, wide: number): THREE.Mesh {
 void main(){ vFar = -position.z / ${far.toFixed(1)}; vec4 e = modelViewMatrix * vec4(position, 1.0);
 vEdge = abs(dot(normalize(normalMatrix * normal), normalize(e.xyz))); gl_Position = projectionMatrix * e; }`,
       fragmentShader: `uniform float uWarn; varying float vFar; varying float vEdge;
-void main(){ float a = pow(1.0 - clamp(vFar, 0.0, 1.0), 1.6) * smoothstep(0.0, 0.7, vEdge) * 0.2;
+void main(){ float a = pow(1.0 - clamp(vFar, 0.0, 1.0), 1.6) * smoothstep(0.0, 0.7, vEdge) * 0.42;
 gl_FragColor = vec4(mix(vec3(1.0, 0.93, 0.72), vec3(1.0, 0.3, 0.16), uWarn) * a, a);
 #include <colorspace_fragment>
 }`,

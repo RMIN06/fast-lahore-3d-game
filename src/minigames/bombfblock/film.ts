@@ -79,11 +79,11 @@ export function shotsOf(block: Block, line: Vec3, yaw: number): Shot[] {
     // Near and low: the wave of dust comes over the camera.
     {
       from: BIG + 1.75,
-      eye: p(mx - 13, 1.1, z0 - 27),
-      aim: p(mx + 2, 7.5, z0),
-      fov: 62,
-      eye2: p(mx - 14, 1.2, z0 - 31),
-      aim2: p(mx + 2, 5.5, z0),
+      eye: p(mx - 0.5, 1.3, z0 - 22),
+      aim: p(mx + 1, 8.5, z0),
+      fov: 64,
+      eye2: p(mx - 1, 1.5, z0 - 27),
+      aim2: p(mx + 1, 6, z0),
     },
     {
       from: BIG + 4.15,
@@ -96,11 +96,11 @@ export function shotsOf(block: Block, line: Vec3, yaw: number): Shot[] {
     // Everybody believes that it is over.
     {
       from: LATE - 1.1,
-      eye: p(mx + 9, 2.4, z0 - 33),
-      aim: p(mx - 1, 6, z0),
-      fov: 46,
-      eye2: p(mx + 9, 2, z0 - 34),
-      aim2: p(mx - 1, 4, z0),
+      eye: p(mx - 1, 2.1, z0 - 31),
+      aim: p(mx, 6.5, z0),
+      fov: 48,
+      eye2: p(mx - 1, 1.9, z0 - 33),
+      aim2: p(mx, 4, z0),
     },
     {
       from: LATE + 3.3,
@@ -240,11 +240,11 @@ export function kiteView(block: Block, s: number, out: View): void {
     mx = (x0 + x1) / 2,
     mz = (z0 + z1) / 2,
     a = mix(-2.35, -1.05, s),
-    far = mix(68, 60, s);
+    far = mix(74, 70, s);
   const e = outOf(
       block,
       mx + Math.cos(a) * far,
-      mix(24, 38, s),
+      mix(27, 42, s),
       mz + Math.sin(a) * far,
     ),
     l = outOf(block, mx, mix(6, 2, s), mz - 3);
