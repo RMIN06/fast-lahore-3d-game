@@ -259,7 +259,7 @@ export const sport: RallySport = {
   },
   camera(g, dt) {
     const { stage } = g;
-    const b = stage.b(g.players[0].at.x, g.players[0].at.z);
+    const b = stage.b(g.viewer.at.x, g.viewer.at.z);
     stage.p(-3.95, b * 0.3 + 0.95, 2.3, at);
     stage.p(0.55, b * 0.1 + 0.05, 0.72, look);
     stage.film(dt, at, look, 47, 2.6, 2.6);

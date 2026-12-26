@@ -141,7 +141,7 @@ export class RallyGame implements Session {
   private since = 0;
   protected meet: Meet | undefined;
   /** Ball held in the hand before a serve. */
-  private held = true;
+  protected held = true;
   /** Counts down to the moment the racket meets the ball. */
   protected hitIn = Infinity;
   protected after:
@@ -162,7 +162,7 @@ export class RallyGame implements Session {
   private readonly ringLook: MeshBasicMaterial;
   protected done: MiniGameResult | undefined;
   /** Where each player is going. */
-  private readonly goal: [Vector3, Vector3] = [new Vector3(), new Vector3()];
+  protected readonly goal: [Vector3, Vector3] = [new Vector3(), new Vector3()];
 
   constructor(
     readonly ctx: MiniGameContext,
@@ -171,7 +171,7 @@ export class RallyGame implements Session {
   ) {
     this.rules = { ...sport.rules, target };
     this.random = ctx.random;
-    const stage = (this.stage = new Stage(ctx, sport.court(ctx), 3));
+    const stage = (this.stage = new Stage(ctx, sport.court(ctx), 5));
     stage.hidePlayer();
     stage.watch(sport.name);
     stage.equip(sport.name, () => ({
@@ -306,7 +306,7 @@ export class RallyGame implements Session {
 
   /** The ball is met: it gets a new path. */
   protected strike(side: Side) {
-    const { sport, flight: f, stage, launch } = this;
+    const { sport, flight: f, launch } = this;
     const { after } = this;
     this.after = undefined;
     this.hitIn = Infinity;
@@ -339,9 +339,16 @@ export class RallyGame implements Session {
     }
     f.launch(...launch.v, ...launch.spin);
     sport.struck(this, side, after.good ? after.hard : 0.4);
-    // The one who has hit goes back to the middle.
-    const g = signOf(side);
-    stage.p(g * sport.home, 0, 0, this.goal[side]);
+    this.rest(side);
+  }
+
+  /** The one who has hit goes back to the middle. */
+  protected rest(side: Side) {
+    this.stage.p(signOf(side) * this.sport.home, 0, 0, this.goal[side]);
+  }
+  /** Whom the camera goes with. */
+  get viewer(): Athlete {
+    return this.players[0];
   }
 
   /** What the computer will make of the shot that is on its way. */
@@ -368,7 +375,7 @@ export class RallyGame implements Session {
     );
   }
 
-  private facing(side: Side) {
+  protected facing(side: Side) {
     return this.stage.yaw + (side ? Math.PI : 0);
   }
 
@@ -517,7 +524,7 @@ export class RallyGame implements Session {
     this.hitIn = left + dt;
   }
 
-  private move(dt: number) {
+  protected move(dt: number) {
     const { sport } = this;
     for (const s of [0, 1] as const) {
       const m = this.players[s],

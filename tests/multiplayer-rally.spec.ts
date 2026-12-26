@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import type { SharedRally } from '../src/multiplayer/games/rally';
 import {
-  playerAt,
+  hitter,
   rallyOf,
   striker,
 } from '../src/multiplayer/games/rally-rules';
@@ -243,7 +243,8 @@ class Plain {
   private next(n: number, wait: number) {
     const p = this.log.length;
     if (!this.match) return;
-    const m = playerAt(this.match.teams, striker(this.rally.server, n), p);
+    const how = this.game === 'badminton' ? 'halves' : 'turns';
+    const m = hitter(this.match.teams, how, this.rally, p, n);
     if (!('id' in m && m.id === this.you)) return;
     setTimeout(() => {
       if (p !== this.log.length) return;

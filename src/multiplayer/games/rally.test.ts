@@ -14,7 +14,7 @@ import type { Match, Member } from '../protocol';
 import { hiddenFriends } from '../scene/hidden';
 import { secondCourt, withoutPlayer } from '../server/teams';
 import { SharedRally, rallyEvent, startRally } from './rally';
-import { merge, playerAt, rallyOf, resultOf, turnsTo } from './rally-rules';
+import { hitter, merge, rallyOf, resultOf } from './rally-rules';
 
 // Whole matches between computers that are only simulated: every friend has a
 // session of his own, a line with a delay, and his own frame rate.
@@ -227,25 +227,35 @@ beforeAll(() => {
 });
 
 describe('the order', () => {
-  test('1 to 8 players: everybody plays the same number of points, within one', () => {
-    for (let n = 1; n <= 8; n += 1) {
-      const ids = Array.from({ length: n }, (_, i) => `p${i + 1}`);
-      const teams = secondCourt(ids)!;
-      for (const team of [0, 1] as const) {
-        const count = new Map(teams[team].map((m) => [m, 0]));
-        for (let p = 0; p < 37; p += 1) {
-          const m = playerAt(teams, team, p);
-          count.set(m, count.get(m)! + 1);
-          expect(turnsTo(teams[team].indexOf(m), teams[team].length, p)).toBe(
-            0,
-          );
-        }
-        const all = [...count.values()];
-        expect(Math.max(...all) - Math.min(...all)).toBeLessThanOrEqual(1);
-      }
-    }
-    expect(turnsTo(0, 4, 3)).toBe(1);
-    expect(turnsTo(2, 4, 3)).toBe(3);
+  const teams: Match['teams'] = [
+    [{ id: 'a' }, { id: 'b' }],
+    [{ id: 'c' }, { id: 'd' }],
+  ];
+  const who = (how: 'halves' | 'turns', log: string, n: number, b?: number) => {
+    const rules = how === 'turns' ? TABLE_TENNIS : BADMINTON;
+    const m = hitter(teams, how, rallyOf(log, rules), log.length, n, b);
+    return 'id' in m ? m.id : '';
+  };
+  test('table tennis: partners hit in turns, and everybody serves', () => {
+    expect([0, 1, 2, 3, 4].map((n) => who('turns', '', n))).toEqual([
+      'a',
+      'c',
+      'b',
+      'd',
+      'a',
+    ]);
+    const servers = [0, 2, 4, 6].map((p) =>
+      who('turns', '01'.repeat(p / 2), 0),
+    );
+    expect(new Set(servers).size).toBe(4);
+  });
+  test('badminton: whoever has the half takes it', () => {
+    expect(who('halves', '', 0)).toBe('a');
+    expect(who('halves', '0', 0)).toBe('b');
+    expect(who('halves', '', 1, 0.5)).toBe('c');
+    expect(who('halves', '', 1, -0.5)).toBe('d');
+    expect(who('halves', '', 2, -0.5)).toBe('a');
+    expect(who('halves', '', 2, 0.5)).toBe('b');
   });
 
   test('the word of the chief counts, and nothing comes after the end', () => {
@@ -257,7 +267,7 @@ describe('the order', () => {
 
 describe('a match together', () => {
   for (const sport of ['badminton', 'tabletennis'] as const) {
-    for (const n of [1, 2, 3, 8])
+    for (const n of [1, 2, 3, 4])
       test(`${sport}, ${n} friends, 150 ms: the same points everywhere`, () => {
         const r = room(n, sport);
         let strokes = 0;
@@ -310,7 +320,7 @@ describe('nobody waits for ever', () => {
   }, 60_000);
 
   test('the host leaves in the middle of a rally', () => {
-    for (const n of [2, 5]) {
+    for (const n of [2, 4]) {
       const r = room(n, 'badminton');
       r.run(60, () => r.list[0]!.game.stroke === 2);
       r.leave('p1');
@@ -349,8 +359,8 @@ test('words out of turn, twice, late or without sense change nothing', () => {
   const r = room(4, 'badminton');
   r.run(20, () => r.list.every((f) => f.game.stroke === 1));
   const { teams } = r.match();
-  const server = playerAt(teams, 0, 0),
-    receiver = playerAt(teams, 1, 0);
+  const server = teams[0][0]!;
+  const receiver = r.list[0]!.game['memberAt'](0, 1);
   if (!('id' in server && 'id' in receiver)) throw new Error('no friends');
   const rest = r.list.filter((f) => f.id !== server.id && f.id !== receiver.id);
   const f = rest.at(-1)!;

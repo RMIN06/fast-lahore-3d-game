@@ -26,13 +26,36 @@ export function clean(log: string, rules: RallyRules): string {
 export const merge = (mine: string, his: string, rules: RallyRules) =>
   clean(his + mine.slice(his.length), rules);
 
-/** Who plays a point: after every point the next one of each team, in order. */
-export const playerAt = (teams: Match['teams'], team: Team, p: number) =>
-  teams[team][p % teams[team].length] ?? ({ bot: 1 } satisfies Member);
+/** Badminton: everybody has his half. Table tennis: partners hit in turns. */
+export type Doubles = 'halves' | 'turns';
 
-/** Points until it is the turn of number `place` in a team of `size`; 0 is now. */
-export const turnsTo = (place: number, size: number, p: number) =>
-  (((place - p) % size) + size) % size;
+/** Number 0 of a team has the left half, as he sees it, number 1 the right one. */
+export const halfOf = (team: Team, b: number): 0 | 1 =>
+  (team ? b > 0 : b < 0) ? 0 : 1;
+
+/**
+ * Who makes stroke `n` of point `p`. `b`: where the ball before it went across
+ * the court, as Team A sees it. Everybody of a team is on the court all the time.
+ */
+export function hitter(
+  teams: Match['teams'],
+  how: Doubles,
+  { server, score }: Rally,
+  p: number,
+  n: number,
+  b?: number,
+): Member {
+  const team = striker(server, n);
+  const list = teams[team];
+  const i =
+    how === 'turns'
+      ? // The service goes round, and so does the one who gets it.
+        Math.floor(n / 2) + Math.floor(p / (n % 2 ? 2 : 4))
+      : n && b !== undefined
+        ? halfOf(team, b)
+        : score[server] % 2;
+  return list[i % list.length] ?? { bot: 1 };
+}
 
 /** The team that makes stroke `n` of a point; 0 is the serve. */
 export const striker = (server: Team, n: number): Team =>
