@@ -13,14 +13,17 @@ type Row = [number, number, number, number];
 
 /** How the hand lies on the paper. Metres and radians. */
 export const HOLD = {
-  /** From the tip of the pen to the wrist: right, up, towards you. */
-  wrist: [0.072, 0.04, 0.125],
-  /** Where the end of the pen points to. */
-  lean: [0.36, 0.8, 0.48],
+  /** From the tip of the pen to the wrist: along the forearm, and up. */
+  back: 0.142,
+  up: 0.05,
+  /** The elbow on the table: the hand points from here to the tip. */
+  elbow: [0.42, 0.02],
+  /** Where the end of the pen points to: back along the arm, and up. */
+  lean: [0.62, 0.8],
   /** The palm turned down, the wrist bent, the fingers closed. */
-  twist: 0.7,
-  bend: 0.1,
-  curl: 0.5,
+  twist: 1,
+  bend: 0,
+  curl: 0.44,
 };
 const DOWN = new Vector3(0, -1, 0);
 
@@ -36,6 +39,9 @@ export class PenHands {
   private readonly rest = new Vector3();
   private readonly now = new Vector3();
   private readonly lean = new Vector3();
+  /** From the tip along the arm (unit): right and towards you. */
+  private bx = 0.5;
+  private bz = 0.86;
   private readonly turn = new Quaternion();
   private readonly tmp = new Vector3();
 
@@ -80,7 +86,13 @@ export class PenHands {
 
   /** The tip of the pen goes to a place; `rate` per second. */
   write(dt: number, x: number, y: number, z: number, rate: number) {
-    const [a, b, c] = HOLD.wrist as [number, number, number];
+    const [ex, ez] = HOLD.elbow as [number, number];
+    const l = Math.hypot(ex - x, ez - z) || 1;
+    this.bx = (ex - x) / l;
+    this.bz = (ez - z) / l;
+    const a = this.bx * HOLD.back,
+      b = HOLD.up,
+      c = this.bz * HOLD.back;
     this.reach(this.right, x + a, y + b, z + c, 1 - Math.exp(-rate * dt));
     this.shape(HOLD.twist, HOLD.bend, HOLD.curl, Math.min(1, dt * 9));
     this.laid = Math.max(0, this.laid - dt * 5);
@@ -119,9 +131,9 @@ export class PenHands {
   }
   private place(laid: number) {
     const { pen, lean } = this;
-    const [a, b, c] = HOLD.lean as [number, number, number];
+    const [back, up] = HOLD.lean as [number, number];
     pen.position.copy(this.now).lerp(this.rest, laid);
-    lean.set(a + 0.2 * laid, b * (1 - laid) + 0.01, c + 0.3 * laid);
+    lean.set(this.bx * back, up * (1 - laid) + 0.01, this.bz * back);
     pen.quaternion.copy(this.turn.setFromUnitVectors(DOWN, lean.normalize()));
   }
 }

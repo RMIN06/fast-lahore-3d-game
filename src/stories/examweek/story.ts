@@ -62,9 +62,12 @@ export class ExamWeek implements Session {
     this.set = new FilmSet(ctx);
     this.set.group.add(this.eyes.mesh);
     const { set } = this;
+    // Cheers stand low: there is always something to read or to catch in the middle.
+    const page = globalThis.document?.documentElement;
+    page?.classList.add('playing-rush');
     set.onEnd(() => {
       this.time.release();
-      globalThis.document?.documentElement.classList.remove('playing-rush');
+      page?.classList.remove('playing-rush');
     });
     this.point = new Pointing(ctx, {
       move: (ray) => this.scene?.move?.(ray),
@@ -138,9 +141,6 @@ export class ExamWeek implements Session {
     this.act_ = act;
     this.set.talk.clear();
     this.set.cut();
-    // Cheers stand low while there is something to read in the middle.
-    const page = globalThis.document?.documentElement;
-    page?.classList.toggle('playing-rush', act !== 'rush');
     const { world, day } = this;
     if (act === 'night') {
       this.notes = [];

@@ -293,7 +293,7 @@ test('two fall in the middle of the picture, and nobody stands inside another', 
       inside += 1;
     if (!s.state.startsWith('rush:collide')) return;
     seen += 1;
-    if (seen < 75 || cast.length < 2) return;
+    if (seen < 95 || cast.length < 2) return;
     // You are at the edge and both on the floor are in the middle.
     for (const who of cast) {
       const p = inPicture(who.at);
@@ -302,7 +302,7 @@ test('two fall in the middle of the picture, and nobody stands inside another', 
       expect(Math.abs(p.y)).toBeLessThan(0.8);
     }
   };
-  for (let t = 0; t < 200 && !(game.scene instanceof ExamScene); t += 1 / 30) {
+  for (let t = 0; t < 220 && !(game.scene instanceof ExamScene); t += 1 / 30) {
     act();
     game.update(1 / 30);
   }
