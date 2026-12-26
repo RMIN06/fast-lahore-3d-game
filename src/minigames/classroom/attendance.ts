@@ -21,6 +21,8 @@ import { npcCurtain, walkMap } from '../../state/npc-store';
 import { taskData, useTaskStore } from '../../state/task-store';
 import { playSound } from '../../systems/audio-events';
 import type { DoorState } from '../../systems/doors';
+import { campusFurniture } from '../../systems/fixtures';
+import { furnitureColliders } from '../../systems/furniture-colliders';
 import { cameraArmLength } from '../../systems/player-controller';
 import type { Pace } from '../../systems/player-controller';
 import { DEFAULT_AVATAR } from '../../systems/save';
@@ -63,7 +65,7 @@ import {
   WINDMILL,
   fallHop,
 } from './rush-body';
-import { freeAt, planCourse } from './rush-course';
+import { clearOf, freeAt, planCourse } from './rush-course';
 import type { Course } from './rush-course';
 import { WetFloor } from './rush-floor';
 import { Papers } from './rush-papers';
@@ -392,7 +394,19 @@ export class AttendanceRush implements Session {
       }
       return false;
     };
-    this.course = planCourse(this.path, walkMap.query, ctx.random, inside);
+    // What stands in the corridors: bins, benches, plants.
+    const clear = clearOf(
+      furnitureColliders(
+        campusFurniture(loadedCampus.campus, layouts).filter((f) => !f.spaceId),
+      ),
+    );
+    this.course = planCourse(
+      this.path,
+      walkMap.query,
+      ctx.random,
+      inside,
+      clear,
+    );
     const crowds = this.course.marks.filter((m) => m.kind === 'crowd');
     this.passers = new Passers(ctx.scene, this.body, this.path, crowds);
     this.floors = this.course.marks
@@ -543,6 +557,7 @@ export class AttendanceRush implements Session {
   /** Behind the start card: somebody has just understood what time it is. */
   whileCard(dt: number) {
     this.clock += dt;
+    this.stage?.warmOnCard(this.clock);
     this.place(false);
     this.you.stand(LATE);
     this.you.push(dt, 0, 0);
