@@ -84,10 +84,11 @@ export const writingStance = (seated: boolean): Stance => ({
           toe: [[0, 0, 0]],
         }
       : {}),
-    spine: [[0, 0.3, 0, 0]],
+    // Standing at a desk one bends over the sheet, or the arm is too short.
+    spine: [[0, seated ? 0.3 : 0.5, 0, 0]],
     handL: [[0, -0.16, 0.8, -0.34]],
     handR: [[0, 0.14, 0.8, -0.36]],
-    elbowL: [[0, -0.75, -0.45, 0.4]],
+    elbowL: [[0, ...(seated ? [-0.75, -0.45, 0.4] : [-1, -0.2, 0.2])]],
     elbowR: [[0, 0.75, -0.45, 0.4]],
     dir: [[0, 0, 0, -1]],
     face: [[0, 0, -1, 0]],
@@ -221,7 +222,8 @@ export class WritingHand {
     // A small table on the chair has no room for it: it lies on the lap.
     if (this.lap) onDesk(desk, -0.5, 1.5, -0.1, other);
     else if (this.seated) onDesk(desk, -0.62, 0.92, 0.04, other);
-    else onDesk(desk, -0.33, 0.8, 0.03, other);
+    // Far up the sheet: a steep arm would hide the hand under its sleeve.
+    else onDesk(desk, -0.4, 0.36, 0.03, other);
     this.row(tracks.handL![0]!, other);
     // Flat on the paper that is moved, round the pen while writing.
     tracks.curl![0]![2] = 0.62 - 0.42 * this.away;
