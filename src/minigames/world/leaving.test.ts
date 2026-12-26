@@ -6,6 +6,8 @@ import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import campusJson from '../../../data/campus.json';
 import { useConductStore } from '../../state/conduct-store';
 import { walkMap } from '../../state/npc-store';
+import { initRapier } from '../../systems/physics';
+import type { Rapier } from '../../systems/physics';
 import { loadedCampus } from '../../world/campus';
 import { loadCampus } from '../../world/campus-loader';
 import { createNpcSim } from '../../world/npc-world';
@@ -44,7 +46,9 @@ vi.mock('../bombfblock/wreck/show', () => ({
 }));
 
 const before = { query: walkMap.query, campus: loadedCampus.campus };
+let R: Rapier;
 beforeAll(async () => {
+  R = await initRapier();
   await init();
   const bytes = readFileSync(
     new URL('../../../public/navmesh/campus.bin', import.meta.url),
@@ -68,26 +72,10 @@ function walker() {
   scene.add(ctx.scene);
   let feet: Vec3 = [...HOME],
     yaw = YAW;
-  const thing = { len: () => 0 };
   return {
     ...ctx,
-    world: {
-      bodies: thing,
-      createRigidBody: () => ({}),
-      createCollider: () => ({}),
-      removeRigidBody: () => {},
-      removeCollider: () => {},
-    } as never,
-    // Every description of a body answers every question with itself.
-    R: new Proxy(
-      {},
-      {
-        get: () =>
-          new Proxy(function () {}, {
-            get: (_, key, self) => (key === 'prototype' ? {} : () => self),
-          }),
-      },
-    ) as never,
+    R,
+    world: new R.World({ x: 0, y: -9.81, z: 0 }),
     player: {
       ...ctx.player,
       feet: () => feet,
