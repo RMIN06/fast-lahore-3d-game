@@ -593,7 +593,7 @@ export class ClassStage {
     )
       m.look.set(m.seat.x + 0.05, 0.75, m.seat.z - 0.62);
     else m.look.copy(this.attention);
-    this.twist(m, act === undefined && m.turn <= 0 && this.stare, dt);
+    this.twist(m, act === undefined && this.stare, dt);
     // The head belongs to the clip while there is one.
     m.rig.lookAt = act ? undefined : m.look;
     const { moving } = this;

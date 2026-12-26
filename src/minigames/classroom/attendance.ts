@@ -424,6 +424,7 @@ export class AttendanceRush implements Session {
     const free = walkMap.query && ground(walkMap.query, goal, 1.5);
     this.inside.set(free?.[0] ?? goal[0], room.y, free?.[2] ?? goal[2]);
     this.closing = -1;
+    this.ready = 0;
     this.pushed = false;
 
     this.people();
@@ -953,7 +954,7 @@ export class AttendanceRush implements Session {
     const d = this.toDoor();
     const { door } = this;
     if (door!.state && !this.pushed) {
-      if (this.closing < 0 && d < CLOSING && this.distance < CLOSING + 6) {
+      if (this.closing < 0 && d < CLOSING && this.leads(d)) {
         this.closing = 0;
         fxPlay('fx-class-closing', { at: this.high(door!.at), gain: 1.3 });
         this.talk.say('Zain', 'The door! THE DOOR!', 'right', 'shout', 2);
@@ -968,12 +969,26 @@ export class AttendanceRush implements Session {
     }
     if (this.within([this.feet.x, this.feet.y, this.feet.z], 0.15))
       return this.enter(false);
-    if (d < SLIDE_FROM && this.distance < SLIDE_FROM + 5 && this.space()) {
-      if (this.open > 0.08 && this.speed > 2) return this.enter(true);
-      this.spaced = false;
+    if (d < CLOSING && this.leads(d)) {
+      // Pressed a little early counts as well.
+      if (this.space()) this.ready = 1.2;
+      this.ready -= dt;
+      if (
+        this.ready > 0 &&
+        d < SLIDE_FROM &&
+        this.open > 0.08 &&
+        this.speed > 2
+      )
+        return this.enter(true);
     }
     if (d < 0.95 && this.open < 0.45 && door!.state && !this.pushed)
       this.go('push');
+  }
+  private ready = 0;
+  /** Is it this side of the door, and not a wall or a floor away from it? */
+  private leads(d: number) {
+    const { length, width } = this.room;
+    return this.distance < d * 1.4 + Math.hypot(length, width) / 2 + 1.5;
   }
   private high([x, y, z]: Vec3): Vec3 {
     return [x, y + 1.3, z];
@@ -1404,15 +1419,36 @@ export class AttendanceRush implements Session {
       }
       this.fov += (fov - this.fov) * ease(4.5, dt);
     }
+    if ((ctx.R as unknown) && (ctx.world as unknown)) this.keepOff(yaw);
     camera.position.copy(this.eye);
     camera.up.set(0, 1, 0);
     camera.lookAt(aim);
     this.lean *= Math.exp(-dt * 5);
     camera.rotateZ(this.lean + this.side);
-    if (Math.abs(camera.fov - this.fov) > 0.02 || camera.near !== 0.06) {
+    if (Math.abs(camera.fov - this.fov) > 0.02 || camera.near !== 0.04) {
       camera.fov = this.fov;
-      camera.near = 0.06;
+      camera.near = 0.04;
       camera.updateProjectionMatrix();
+    }
+  }
+
+  /** A wide lens so near a wall would look behind it: a hand's width off. */
+  private keepOff(yaw: number) {
+    const { ctx, eye } = this;
+    for (let s = -1; s < 2; s += 2) {
+      const x = Math.cos(yaw) * s,
+        z = -Math.sin(yaw) * s;
+      const hit = ctx.world.castRay(
+        new ctx.R.Ray({ x: eye.x, y: eye.y, z: eye.z }, { x, y: 0, z }),
+        0.28,
+        true,
+        undefined,
+        undefined,
+        ctx.player.collider,
+      );
+      if (!hit) continue;
+      eye.x -= x * (0.28 - hit.timeOfImpact);
+      eye.z -= z * (0.28 - hit.timeOfImpact);
     }
   }
 
@@ -1690,7 +1726,7 @@ export class AttendanceRush implements Session {
       case 'run': {
         const { feet } = this;
         const at: Vec3 = [feet.x, feet.y, feet.z];
-        if (this.toDoor() < CLOSING && this.distance < CLOSING + 6)
+        if (this.toDoor() < CLOSING && this.leads(this.toDoor()))
           return this.closing >= 0 && !this.pushed
             ? 'The door is closing! Press Space to slide in'
             : `Into ${this.room.label}!`;
