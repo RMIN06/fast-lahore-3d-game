@@ -74,11 +74,13 @@ function follow(
           '#include <common>\nuniform float uSettled;',
         )
         .replace(
-          '#include <color_fragment>',
-          /* glsl */ `#include <color_fragment>
+          // Last of all: some of these materials paint their bricks after the colour.
+          '#include <lights_physical_fragment>',
+          /* glsl */ `
   float dUp = inverseTransformDirection(normalize(vNormal), viewMatrix).y;
   float dGrain = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.445, 0.365) * (0.94 + 0.12 * dGrain), uSettled * clamp(0.3 + 0.6 * smoothstep(0.05, 0.7, dUp), 0.0, 0.88));`,
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.445, 0.365) * (0.8 + 0.12 * dGrain + 0.5 * dot(diffuseColor.rgb, vec3(0.33))), uSettled * clamp(0.3 + 0.6 * smoothstep(0.05, 0.7, dUp), 0.0, 0.88));
+#include <lights_physical_fragment>`,
         );
     }
     // Stains and grain stay on their piece while it turns.

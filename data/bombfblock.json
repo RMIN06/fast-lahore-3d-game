@@ -46,13 +46,23 @@
     }
   ],
   "corners": [
-    { "id": "north", "name": "the corner by the tuck shop", "end": [1, 1] },
-    { "id": "west", "name": "the corner by the ramp", "end": [1, 0] },
+    {
+      "id": "north",
+      "name": "the corner by the tuck shop",
+      "end": [1, 1],
+      "beside": 3.7
+    },
+    {
+      "id": "west",
+      "name": "the corner by the ramp",
+      "end": [1, 0],
+      "beside": 4
+    },
     { "id": "south", "name": "the corner by Gate 3", "end": [0, 0] },
     { "id": "east", "name": "the corner at the back", "end": [0, 1] }
   ],
   "cars": { "ref": "area:car-parking" },
-  "beside": 2.2,
-  "line": { "ref": "area:cricket-ground", "aside": [32, 8] },
+  "beside": 2.6,
+  "line": { "ref": "area:cricket-ground", "aside": [41, 5] },
   "guard": { "beside": 6.5, "pace": 1.7, "sees": 12, "wide": 21 }
 }
