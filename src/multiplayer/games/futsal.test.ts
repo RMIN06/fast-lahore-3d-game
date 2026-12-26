@@ -336,7 +336,9 @@ describe('one pitch, several computers', () => {
             .map((f) => `${Math.round(f.sent.bytes / r.now())} B/s`)
             .join(' and '),
       );
-      if (n > 1) expect(Number(at(0.95))).toBeLessThan(0.7);
+      // A man runs 4 m/s and is seen about 0.15 s late: 0.6 m. How the match goes
+      // moves this between 0.45 and 0.72 m with the same code.
+      if (n > 1) expect(Number(at(0.95))).toBeLessThan(0.8);
       expect(ball / (looks || 1)).toBeLessThan(0.1);
       r.list.forEach((f) => f.game.dispose());
     }, 120_000);
