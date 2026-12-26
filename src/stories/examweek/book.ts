@@ -348,7 +348,7 @@ export class Book {
       const px = ((x - (side * PAGE.w) / 2) / PAGE.w + 0.5) * PX - r.x,
         py = (z / PAGE.h + 0.5) * PY - (r.y - BIG * 0.3);
       const here = have - before;
-      if (Math.abs(py) > 62 || px < here - 8 || px > here + 150) return false;
+      if (Math.abs(py) > 62 || px < here - 8 || px > here + 340) return false;
       const to = Math.min(r.w, here + (most / PAGE.w) * PX, px);
       if (to <= here) return false;
       let share = (before + to) / all;

@@ -919,10 +919,11 @@ export class NightScene implements Scene {
     return `night:${this.doing}:${this.result.read.length}:${this.hour.toFixed(1)}`;
   }
   /** Tests and films: where the mouse has to be (local, on the table). */
-  target() {
+  /** Where the marker has to go on; `ahead` metres further along the row. */
+  target(ahead = 0) {
     this.book.spot(this.spot);
     return this.root.localToWorld(
-      this.tmp.set(this.spot.x, TABLE + TOP, this.spot.z + BOOK_Z),
+      this.tmp.set(this.spot.x + ahead, TABLE + TOP, this.spot.z + BOOK_Z),
     );
   }
 
