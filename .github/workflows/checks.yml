@@ -1,0 +1,17 @@
+# Types, lint, unit tests, campus data, build and size on GitHub's computers.
+# Runs only when the branch feature/checks is pushed.
+name: Checks
+on:
+  push:
+    branches: [feature/checks]
+permissions:
+  contents: read
+concurrency:
+  group: checks
+  cancel-in-progress: true
+jobs:
+  unit:
+    strategy:
+      fail-fast: false
+      matrix:
+      
