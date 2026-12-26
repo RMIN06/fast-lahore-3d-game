@@ -74,7 +74,7 @@ Each task: id, title, description, location anchor(s), time window, steps, compl
 - Arrive by bike/car: enter via Gate-3 (motorbikes) or Gate-2 (cars) and park (Basement-2 student car parking, bike parking).
 - Campus explorer: visit named landmarks (no rewards, just a checklist in the phone).
 
-## 7. Mini-games (all session-only scoring)
+## 7. Mini-games
 - **Futsal / football** (futsal court): 3v3 or 5v5 vs NPCs, two halves of 45 seconds, 2, 5 or 10 minutes, three levels, all chosen on one screen; penalty shootout variant. A ball wholly over the line is a kick-in, a corner or a goal clearance. Hold the left mouse and let go in the green to shoot at the mark (header or volley when the ball is in the air), right mouse pass to the named friend, Space feint, F tackle, Shift + F slide, E change player, Shift sprint, Esc pause.
 - **Cricket** (cricket ground): chase a target or defend one (2, 5 or 10 overs, three levels, target chosen or random), or a whole match with a toss. Everything is set on one screen before the teams walk in. Batting: a bar runs from the hand of the bowler; turn the arrow to the green side and click in the green: left is a four, right is a six; the wrong side is left to luck. Eight kinds of balls. Bowling: set the mark, hold for the run-up, let go in the green; every batter has a ball he likes least, and a tip names it. The landing spot shows from the run-up (hard: only at its end). Two invented commentators speak English and Urdu, both, one or none. Esc pauses: resume, restart, commentary, leave.
 - **Basketball** (court): free-throw and 60-second shootout.
@@ -85,10 +85,17 @@ Each task: id, title, description, location anchor(s), time window, steps, compl
 - **Chai rush** (F Block cafe, behind the counter): tea, samosas, parathas and cold drinks for people who lose patience, with exact change; a week of faster days, a Friday rush, or calm practice.
 - **Free your motorbike** (bike parking, place not confirmed): a sliding puzzle with bikes and carts, each yard with a known shortest solution, undo and hints.
 - **Street cricket** (bike parking, place not confirmed): tape ball in three short rounds with house rules: on the full to a wall is out, one hand after one bounce is out, a lost ball counts three.
-- **The bike won't start** (bike parking, place not confirmed): find the fault of a friend's motorbike by looking, listening and testing.
-- **Library book hunt**, **CS lab debugging puzzle**, **class quiz**: described under tasks.
-- **Campus stories** (phone, Games; or the offer at the place): final-year demo in Block D, exam week (three days, goes on later), rumours (a new one each day), campus radio in the F Block cafe (also in the phone), society week, farewell day. Each holds its own hour and weather and puts the player's back at the end or at Esc. All people, societies and events are invented.
-- **Around the campus** (from the phone anywhere, or offered when it fits; best results are kept in the browser): **Rain dash** (carry an assignment from cover to cover), **Picture hunt** (find the place of five pictures and take the same photograph), **Lost in the fog** (find a friend by voice and claps, three rounds), **Ghost race** (three routes against your own best run), **Kites** (F-Block ground, three rivals, by day or at sunset), **Campus after dark** (four breakers, four puzzles, one torch).
+- **The bike won't start** (bike parking, place not confirmed): kick a friend's dead motorbike, listen, look, repair it by hand, then ride a lap of honour.
+- **Library book hunt**: described under tasks. **CS lab**: repair small programs against the clock. **Class quiz**: a paper on the desk, with a neighbour who may be wrong.
+- **Class games**: **Don’t get caught** (use the phone while the teacher writes), **Paper throw** (one seat, five targets), **Presentation day** (hold your nerve before the class), **Attendance rush** (run to the class before your name is called).
+- **Campus stories** (phone, Games; or the offer at the place): project demo in Block D, exam week (three days, goes on later), Catch the whisper, campus radio with prank calls, society week, farewell day. Each holds its own hour and weather and puts the player's back at the end or at Esc. All people, societies and events are invented.
+- **Mystery**: the pieces of a torn photo and twenty hidden things on the whole campus.
+- **Bomb F Block**: a film scene with an empty block, a safe line and a big fall. Uses the bombs earned elsewhere.
+- **Driving**: E at any parked car or motorbike; C changes the view.
+- **Around the campus** (from the phone anywhere, or offered when it fits; best results are kept in the browser): **Rain dash** (carry an assignment from cover to cover), **Picture hunt** (find the place of five pictures and take the same photograph), **Lost in the fog** (find a friend by voice and claps, three rounds), **Ghost race** (three routes against your own best run), **Kites** (F-Block ground, three rivals, by day or at sunset), **Campus after dark** (four switch boxes repaired by hand, one torch).
+**Start, goal and Esc:** a start card, one goal line at the top, and Esc with Go on, Start again and Leave.
+**Confidence and progress:** each DC notice takes a third of the confidence; the third in one visit is WASTED and takes missions, points and bombs. Name, settings, photos and bookmarks stay.
+
 Each mini-game is an isolated module under `src/minigames/<name>/` with a start/stop interface, its own input layer, and its own tests for rule logic.
 
 ## 8. NPCs
