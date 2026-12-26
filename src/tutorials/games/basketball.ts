@@ -163,27 +163,6 @@ function watchers(
     });
 }
 
-/** The post is painted black and white. */
-function post(c: C, cam: Camera) {
-  const z = -14.9,
-    w = 0.27 * cam.px(0, 1, z);
-  for (let i = 0; i < 6; i += 1) {
-    const [x, y] = cam.at(0, i * 0.44, z),
-      [, y2] = cam.at(0, (i + 1) * 0.44, z);
-    box(
-      c,
-      x - w / 2,
-      y2,
-      w,
-      y - y2,
-      2,
-      i % 2 ? '#23262e' : '#f4f2ec',
-      ink.dark,
-      2,
-    );
-  }
-}
-
 /** Ground, lines, fence, people and the ring. `side`: seen from the side line. */
 function place(
   c: C,
@@ -263,12 +242,11 @@ function place(
       c,
       cam,
       t,
-      (i, girl) => [(girl ? 2.3 : -4.1) + i * 0.85, 0, -17.8],
+      (i, girl) => [(girl ? 5.9 : -4.1) + i * 0.85, 0, -17.8],
       joy,
     );
     fence(c, cam, [-10.4, 0, -17], [10.4, 0, -17], 7);
   }
-  post(c, cam);
   hoop(c, cam, -1, shake);
 }
 
@@ -370,13 +348,21 @@ function bar(
   zone: Zone | undefined,
   k: number,
   held: boolean,
-  how: { x?: number; y?: number; w?: number; show?: number } = {},
+  how: {
+    x?: number;
+    y?: number;
+    w?: number;
+    show?: number;
+    /** Says nothing: the shot was blocked. */
+    quiet?: boolean;
+  } = {},
 ) {
-  const { x = 480, y = 492, w = 500, show = 1 } = how;
+  const { x = 480, y = 492, w = 500, show = 1, quiet = false } = how;
   if (show <= 0) return;
   const none: Zone = { green: [0, 0], fair: [0, 0] };
-  const { word, mark } =
-    !held && k === 0
+  const { word, mark } = quiet
+    ? { word: '', mark: '' }
+    : !held && k === 0
       ? { word: zone ? '' : 'Aim at the ring', mark: '' }
       : held
         ? callOf(k, zone ?? none)
@@ -416,7 +402,7 @@ function bar(
     }
     c.restore();
     text(c, 'Early', left + 52, 1, { size: 18, color: '#101a33' });
-    if ((zone?.fair[1] ?? 0) < 0.88)
+    if ((zone?.fair[1] ?? 0) < 0.95)
       text(c, 'Late', -left - 32, 1, { size: 18, color: '#101a33' });
     circle(c, left + k * w, 0, 21, 'rgba(12,16,44,.35)');
     ball(c, 'basketball', left + k * w, 0, 19);
@@ -506,7 +492,7 @@ function cut(c: C, t: number, when: number) {
 
 // ---- 1: what it is about
 
-const BEHIND = look([0.9, 4.9, 0.6], [0, 1.35, -11.2], 43);
+const BEHIND = look([1.6, 3.8, 8], [0.1, 2.1, -10], 42);
 function aimOfGame(c: C, t: number) {
   // A shot from near, then one from outside the arc.
   const near = [-1.7, -8.6] as const,
@@ -527,8 +513,8 @@ function aimOfGame(c: C, t: number) {
   // The two parts of the ground.
   const three = t > 3.1;
   cam.arc(c, 0, RIM[2], 6.75, three ? ink.yellow : '#ffffff', 0.16, 12, 168);
-  const two = cam.at(2.4, 0, -9.4),
-    far = cam.at(-3.4, 0, -4.2);
+  const two = cam.at(4.1, 0, -9.4),
+    far: Point = [130, 496];
   label(c, '2 points', two[0], two[1], {
     size: 24,
     show: pop(t, 0.25),
@@ -596,7 +582,7 @@ function aimOfGame(c: C, t: number) {
     { t },
   );
   if (before) drawBall(c, p, b, t);
-  if (t < 0.9) pointer(c, ...cam.at(x, 2, z), t);
+  if (t < 0.9) pointer(c, ...cam.at(x, 1.8, z), t);
   if (t < 1.4) {
     const [rx, ry] = cam.at(...RIM);
     ring(c, rx, ry, 40, t, { show: during(t, 0.1, 1.4) });
@@ -673,9 +659,6 @@ function sideShot(
   const [bx, by] = cam.at(...b),
     r = BALL * cam.px(...b);
   const holds = s < end;
-  if (good || s < lands) {
-    // On the way it is in front of the board; through the net it is behind it.
-  }
   put(
     c,
     p,
@@ -724,12 +707,11 @@ function inGreen(c: C, t: number) {
   const { after } = sideShot(c, t, s, RIGHT);
   const k = held ? s / SLOW : s < 0 ? 0 : RIGHT;
   bar(c, FREE, k, held, { x: 560 });
-  button(c, 254, 480, held ? 1 : 0);
-  if (s < 0)
-    label(c, 'Hold …', 254, 408, { show: pop(t, 0.3), back: '#8a4a1c' });
-  else if (held) label(c, 'keep holding', 254, 408, { back: '#8a4a1c' });
+  button(c, 80, 478, held ? 1 : 0);
+  if (s < 0) label(c, 'Hold', 80, 404, { show: pop(t, 0.3), back: '#8a4a1c' });
+  else if (held) label(c, 'Hold …', 80, 404, { back: '#8a4a1c' });
   else
-    label(c, 'Let go!', 254, 408, {
+    label(c, 'Let go!', 80, 404, {
       show: 1 - between(s, end + 0.9, end + 1.1),
       back: '#15803f',
     });
@@ -747,7 +729,7 @@ function wrong(c: C, t: number) {
     held = s >= 0 && s < end;
   const { after } = sideShot(c, t, s, now.at);
   bar(c, FREE, held ? s / SLOW : s < 0 ? 0 : now.at, held, { x: 560 });
-  button(c, 254, 480, held ? 1 : 0);
+  button(c, 80, 478, held ? 1 : 0);
   const early = now === EARLY,
     [rx, ry] = SIDE.cam.at(...RIM);
   stamp(c, 'cross', rx + 104, ry + 60, pop(after, 0.1), 38);
@@ -761,7 +743,7 @@ function wrong(c: C, t: number) {
 
 // ---- 4: he stands in the way
 
-const GAME = look([0.95, 2.85, -1.7], [0.1, 1.42, -11], 47);
+const GAME = look([-3, 2.6, 4], [0.1, 1.35, -10], 49);
 const TIGHT = easy(6.2, 0.95),
   OPEN = easy(3.6, 0);
 const GATE = {
@@ -809,9 +791,9 @@ function past(c: C, t: number) {
       m = shooting(s, len);
     const hit = s - len;
     place(c, t, p);
-    const x = 0.05,
+    const x = 0.4,
       z = -6.2,
-      hx = 0,
+      hx = -0.2,
       hz = -7.05;
     put(
       c,
@@ -832,18 +814,18 @@ function past(c: C, t: number) {
         : hit < 0.12
           ? flight(
               [x + 0.12, 2.42, z - 0.3],
-              [0.1, 2.62, hz + 0.25],
+              [0.3, 2.62, hz + 0.25],
               0,
               hit / 0.12,
             )
-          : falls([0.1, 2.62, hz + 0.25], hit - 0.12, 1.5, 1.1);
+          : falls([0.3, 2.62, hz + 0.25], hit - 0.12, 1.5, 1.1);
     const front = b[2] > z;
     if (!front) drawBall(c, p, b, hit > 0 ? hit : 0);
     put(c, p, YOU, x, z, 270, s < 0 ? ready : s < len + 0.75 ? m.pose : sad, {
       t,
     });
     if (front) drawBall(c, p, b, hit);
-    const [hx2, hy2] = cam.at(0.1, 2.62, hz + 0.25);
+    const [hx2, hy2] = cam.at(0.3, 2.62, hz + 0.25);
     burst(c, hx2, hy2, between(hit, 0.1, 0.5), 60);
     bar(
       c,
@@ -852,6 +834,7 @@ function past(c: C, t: number) {
       s > 0 && s < len,
       {
         show: pop(t, 0.35),
+        quiet: hit >= 0,
       },
     );
     if (t < 2) {
@@ -861,8 +844,8 @@ function past(c: C, t: number) {
         back: '#8a4a1c',
       });
     }
-    stamp(c, 'cross', 720, 150, pop(hit, 0.35));
-    label(c, 'Blocked!', 720, 214, {
+    stamp(c, 'cross', 720, 112, pop(hit, 0.35));
+    label(c, 'Blocked!', 720, 176, {
       show: pop(hit, 0.4),
       size: 28,
       back: ink.red,
@@ -927,7 +910,7 @@ function past(c: C, t: number) {
   // He went with the first hand and comes too late.
   const fooled = between(t, GATE.cross + 0.05, GATE.cross + 0.5);
   const him = {
-    x: lerp(-0.05, -0.95, fooled) + 0.5 * between(t, 5.2, 6.4),
+    x: lerp(-0.05, -0.95, fooled) - 0.3 * between(t, 5.2, 6.4),
     z: -7.1 - 0.5 * between(t, 5.2, 6.4),
   };
   const drawHim = () =>
@@ -1010,7 +993,7 @@ function past(c: C, t: number) {
     show: pop(t, a) * (1 - between(t, e - 0.4, e - 0.25)),
     back: '#15803f',
   });
-  stamp(c, 'tick', 720, 150, pop(t, inAt + 0.15));
+  stamp(c, 'tick', 720, 112, pop(t, inAt + 0.15));
   shout(c, 'Swish!', t, inAt + 0.1, 9.5);
   cut(c, t, GATE.till);
 }
@@ -1035,7 +1018,7 @@ function stop(c: C, t: number) {
         [2.7, 0.75],
       ]);
     const x = way(t),
-      yours = way(t - 0.16) * 0.94,
+      yours = way(t - 0.16) * 0.94 - 0.4,
       z = -5.6,
       yz = -6.75;
     const s = t - 3.15,
@@ -1070,7 +1053,7 @@ function stop(c: C, t: number) {
           : block(between(t, JUMP - 0.1, JUMP + 0.75, ease.linear)),
       { t, mood: hit > 0.1 ? 'happy' : 'plain' },
     );
-    if (t < 2.9) pointer(c, ...cam.at(yours, 2, yz), t);
+    if (t < 2.9) pointer(c, ...cam.at(yours, 1.8, yz), t);
     const from: Spot = [x + 0.1, 2.42, z - 0.3];
     const b: Spot =
       s < 0
@@ -1094,27 +1077,27 @@ function stop(c: C, t: number) {
       back: '#15803f',
       show: pop(t, 3.15, 0.2) * (1 - between(t, 4.1, 4.3)),
     });
-    stamp(c, 'tick', 720, 150, pop(hit, 0.3));
-    label(c, 'Blocked!', 720, 214, {
+    stamp(c, 'tick', 720, 112, pop(hit, 0.3));
+    label(c, 'Blocked!', 720, 176, {
       show: pop(hit, 0.35),
       size: 28,
       back: BLUE,
     });
   } else {
     // The ball is his while it is in the hand, anybody's when it is down.
-    const x = -0.35,
+    const x = 0.35,
       z = -5.6,
-      yz = -6.55,
-      yx = 0.2;
+      yz = -6.45,
+      yx = -0.45;
     const s = t - GRAB,
       got = s > 0;
     // Down at the ground exactly when F is pressed.
     const up = bounce(t - GRAB + 0.41, 0.82),
       down = !got && up < 0.32;
-    const mine: Spot = [yx + 0.35, 1.1, yz + 0.35];
+    const mine: Spot = [yx + 0.05, 1.1, yz + 0.3];
     const b: Spot = got
-      ? flight([x + 0.42, BALL, z - 0.2], mine, 0.25, between(s, 0, 0.4))
-      : [x + 0.42, lerp(BALL, 0.95, up), z - 0.2];
+      ? flight([x - 0.42, BALL, z - 0.2], mine, 0.25, between(s, 0, 0.4))
+      : [x - 0.42, lerp(BALL, 0.95, up), z - 0.2];
     const [hx, hy] = cam.at(...b);
     put(
       c,
@@ -1150,30 +1133,30 @@ function stop(c: C, t: number) {
         : ready,
       {
         t,
-        ...(!got && b[1] > 0.6 ? { hands: { right: [hx, hy - 8] } } : {}),
+        ...(!got && b[1] > 0.6 ? { hands: { left: [hx, hy - 8] } } : {}),
       },
     );
     if (s <= 0.2) drawBall(c, p, b, t);
     if (!got)
-      ring(c, ...cam.at(x + 0.42, 0, z - 0.2), 40, t, {
+      ring(c, ...cam.at(x - 0.42, 0, z - 0.2), 40, t, {
         color: down ? '#4cf08a' : '#ff8a6a',
       });
-    label(c, down ? 'Now!' : 'wait …', 640, 440, {
+    label(c, down ? 'Now!' : 'wait …', 720, 440, {
       size: 27,
       back: down ? '#15803f' : '#6d5a50',
       show: pop(t, TILL + 0.3) * (got ? 0 : 1),
     });
-    burst(c, ...cam.at(x + 0.42, 0.2, z - 0.2), between(s, 0, 0.35), 50);
-    stamp(c, 'tick', 720, 150, pop(s, 0.4));
-    label(c, 'Stolen!', 720, 214, { show: pop(s, 0.45), size: 28, back: BLUE });
+    burst(c, ...cam.at(x - 0.42, 0.2, z - 0.2), between(s, 0, 0.35), 50);
+    stamp(c, 'tick', 720, 112, pop(s, 0.4));
+    label(c, 'Stolen!', 720, 176, { show: pop(s, 0.45), size: 28, back: BLUE });
   }
   cut(c, t, TILL);
 }
 
 // ---- 6: free throws and the shootout
 
-const LINE = look([1, 2.3, -4.5], [0.05, 2.02, -12.4], 47),
-  RACK = look([1.1, 2.3, -1.9], [0.05, 1.95, -12.4], 40);
+const LINE = look([2, 2.6, 2], [0.25, 1.4, -12.4], 49),
+  RACK = look([2.3, 2.6, 4.4], [0.35, 1.4, -12.4], 49);
 /** The green of the free throws and of the arc, as shooting.ts works it out on Easy. */
 const THROW: Zone = { green: [0.55, 0.73], fair: [0.52, 0.75] },
   LONG: Zone = { green: [0.8, 0.97], fair: [0.78, 0.99] };
@@ -1186,17 +1169,12 @@ function rack(c: C, { cam }: Place, x: number, z: number, balls: number) {
   };
   for (const e of [-0.6, 0.6]) {
     for (const s of [-0.2, 0.2])
-      bar2([x + s, 0, z + e], [x + s * 0.4, 0.78, z + e], 4, '#4a4f5c');
+      bar2([x + e, 0, z + s], [x + e, 0.78, z + s * 0.4], 4, '#4a4f5c');
   }
   for (const s of [-0.09, 0.09])
-    bar2([x + s, 0.78, z - 0.6], [x + s, 0.78, z + 0.6], 5, RED);
+    bar2([x - 0.6, 0.78, z + s], [x + 0.6, 0.78, z + s], 5, RED);
   for (let i = 0; i < balls; i += 1)
-    drawBall(
-      c,
-      { cam, far: 0 },
-      [x, 0.92, z + 0.42 - 0.28 * (balls - 1 - i)],
-      i * 0.13,
-    );
+    drawBall(c, { cam, far: 0 }, [x - 0.42 + 0.28 * i, 0.92, z], i * 0.13);
 }
 function alone(c: C, t: number) {
   const free = t < NEXT;
@@ -1234,7 +1212,7 @@ function alone(c: C, t: number) {
         : falls(RIM, after, free ? -0.5 : 0.3, 0.5);
   if (free)
     // The friend under the ring gives the balls back.
-    put(c, p, FRIEND, -2.1, -11.2, 60, after > 0 ? cheer : ready, {
+    put(c, p, FRIEND, 2.3, -11.2, 120, after > 0 ? cheer : ready, {
       t,
       mood: 'happy',
     });
@@ -1250,7 +1228,7 @@ function alone(c: C, t: number) {
   put(c, p, YOU, 0, z, 270, s < 0 ? ready : s < end + 0.75 ? m.pose : stand, {
     t,
   });
-  if (!free) rack(c, p, 0.95, z - 0.1, 3);
+  if (!free) rack(c, p, 1.75, z - 0.1, 3);
   // The yellow circle goes where the mouse goes.
   const [rx, ry] = cam.at(...RIM);
   const off = free
@@ -1316,7 +1294,7 @@ const tutorial: Tutorial = {
   steps: [
     {
       title: 'Throw it into the ring',
-      text: 'The ball must fall through the ring from above: 2 points, or 3 from outside the white arc. In 1 v 1 the first to 11 wins.',
+      text: 'The ball must fall through the ring from above: 2 points, or 3 from outside the big arc. In 1 v 1 the first to 11 wins.',
       seconds: 8,
       draw: aimOfGame,
     },
