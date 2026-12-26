@@ -50,7 +50,8 @@ const SEAT: Stance['tracks'] = {
 export const SEATED: Stance = {
   width: 0.13,
   stagger: 0,
-  hold: false,
+  // The right hand is turned by PenHands.
+  hold: true,
   tracks: { ...SEAT, handR: [[0, 0.2, 0.8, -0.3]], curl: [[0, 0.2, 0.5]] },
 };
 
@@ -897,6 +898,11 @@ export class NightScene implements Scene {
     return this.root.localToWorld(
       this.tmp.set(this.spot.x + ahead, TABLE + TOP, this.spot.z + BOOK_Z),
     );
+  }
+
+  /** After the bodies have moved. */
+  after() {
+    if (this.you.root.visible) this.hands.grip();
   }
 
   dispose() {

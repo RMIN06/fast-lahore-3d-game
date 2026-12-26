@@ -105,7 +105,7 @@ export const writingStance = (seated: boolean): Stance => ({
  * fingers (body.ts, `digits`), and where the tip of the pen is seen from the
  * wrist: along the fingers, out of the palm, to the thumb side (m).
  */
-const PEN = {
+export const PEN = {
   fingers: new Vector3(-0.644, 0.417, -0.642),
   palm: new Vector3(-0.636, -0.758, 0.145),
   bends: [
@@ -122,7 +122,7 @@ const PEN = {
   rests: new Vector3(-0.03, 0.012, 0.022),
 };
 /** From the wrist to the point of the palm that the solver leads (body.ts). */
-const PALM = [0.075, 0.03] as const;
+export const PALM = [0.075, 0.03] as const;
 
 /** The same two for a hand that lies on a sheet and moves it. */
 const FLAT = [new Vector3(-0.25, -0.08, -1), new Vector3(0, -1, 0)] as const;
