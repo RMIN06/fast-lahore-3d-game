@@ -124,7 +124,7 @@ const quranApi: Plugin = (() => {
   };
 })();
 
-/** The notes in data/ name private photos; players get the data without them. (The workers are built without these plugins; they read no data.) */
+/** The notes in data/ name private photos; players get the data without them. (The workers are built without this one; they read no data.) */
 const privateNotes: Plugin = {
   name: 'private-notes',
   apply: 'build',
@@ -137,6 +137,8 @@ const privateNotes: Plugin = {
 
 export default defineConfig({
   plugins: [react(), pack, physicsFile, privateNotes, quranApi],
+  // The worker of Bomb F Block uses the same physics file as the game, not a second copy.
+  worker: { format: 'es', plugins: () => [physicsFile] },
   define: {
     __GAME_FILES__: JSON.stringify(marks),
     __GAME_BYTES__: JSON.stringify(bytes),
