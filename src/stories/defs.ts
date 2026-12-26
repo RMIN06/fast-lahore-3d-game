@@ -1,3 +1,4 @@
+import { useAppStore } from '../state/app-store';
 import type {
   GameCard,
   MiniGameContext,
@@ -182,8 +183,12 @@ export const farewell = story(
   'Farewell day',
   [{ id: 'walk', label: 'The last day' }],
   () => import('./farewell/story'),
-  {
-    picture: '/games/cards/farewell.webp',
+  () => ({
+    // The friends of the day are of the player's own kind.
+    picture:
+      useAppStore.getState().profile?.avatar.body === 'female'
+        ? '/games/cards/farewell-women.webp'
+        : '/games/cards/farewell.webp',
     goal: 'Colour, eggs and cake with your friends, a shirt to write on, one photo, and the last bus. Hit them before they hit you.',
     keys: [
       ['Hold click', 'Throw: longer is farther'],
@@ -192,7 +197,7 @@ export const farewell = story(
       ['F', 'Duck'],
       ['Space', 'Jump in the photo'],
     ],
-  },
+  }),
 );
 
 const SOCIETY_CARDS: Record<string, GameCard> = {
