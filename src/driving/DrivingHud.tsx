@@ -11,7 +11,7 @@ const KEYS = [
   ['H', 'horn'],
   ['F', 'lights'],
   ['C', 'view'],
-  ['R', 'back on the road'],
+  ['R', 'get unstuck'],
   ['E', 'get out'],
 ] as const;
 

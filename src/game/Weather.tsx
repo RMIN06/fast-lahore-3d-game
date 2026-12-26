@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import type { Mesh, Object3D, PerspectiveCamera } from 'three';
 import { rainNow, splash, stepRain, waterAt } from '../fx/water';
+import { driver } from '../driving/hook';
 import { Lightning } from '../realism/lightning';
 import { GroundMirror, mirrorSize } from '../realism/mirror';
 import { Rain } from '../realism/rain';
@@ -92,7 +93,14 @@ export function Weather() {
     const player = usePlayerStore.getState(),
       wet = now.wet > 0.05;
     if (!wet || inside) return own.mirror.off();
-    own.feet.update(dt, player.position, npcFeet, waterAt, splash);
+    own.feet.update(
+      dt,
+      player.position,
+      npcFeet,
+      waterAt,
+      splash,
+      driver.seat?.walks === false,
+    );
     const [x, , z] = player.position;
     own.mirror.update(gl, scene, eye, {
       ...mirrorSize(quality),
