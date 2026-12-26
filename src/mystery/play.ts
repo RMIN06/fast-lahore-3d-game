@@ -749,6 +749,7 @@ export class MysteryPlay {
 
   private toHands(size: number) {
     this.handSize = size;
+    if (size !== 1) this.armed().elbows();
     const { goal } = this.armed();
     goal[0].at.set(-0.32, DEEP, -0.25);
     goal[1].at.set(0.32, DEEP, -0.25);
@@ -771,6 +772,7 @@ export class MysteryPlay {
       .addScaledVector(right, cover.along * 0.8 * this.p)
       .addScaledVector(away, eye.y > 1 ? 0.2 : 0.03);
     this.aimGoal.y += eye.y > 1 ? 0.45 : this.box ? 0.1 : 0.02;
+    this.armed().elbows(cover.elbow);
     this.fov = eye.y > 1 ? 68 : 58;
     this.quick = 6;
     if (this.phase === 'kneel') this.weight = smooth(this.t / 0.7);
@@ -1107,6 +1109,7 @@ export class MysteryPlay {
     box.group.updateMatrixWorld(true);
     this.stand.copy(box.group.matrixWorld);
     this.sweepAside(dt);
+    hands.elbows();
     const FIRST = 0.7,
       EACH = 0.62,
       BOLT = FIRST + EACH * 4 + 0.15,
@@ -1303,7 +1306,7 @@ export class MysteryPlay {
       if (this.once(0.1)) {
         fxPlay('fx-mystery-flutter');
         chime('found');
-        s.say('A letter', 'It has waited for you for years.');
+        s.say('A letter', 'It has waited for you for years.', true);
       }
       end(2.6);
       return;
@@ -1320,6 +1323,7 @@ export class MysteryPlay {
         s.say(
           'Paper butterflies!',
           'Somebody folded all of them in a boring lecture.',
+          true,
         );
       }
       // The eye goes up with them a little.
@@ -1366,6 +1370,7 @@ export class MysteryPlay {
         s.say(
           'Shabash!',
           "He has waited in there since morning. The medal is yours, the samosa isn't.",
+          true,
         );
       }
       end(4.6);
@@ -1405,7 +1410,7 @@ export class MysteryPlay {
       SNAP = 5.75;
     if (this.once(1.1)) {
       fxPlay('fx-mystery-catch');
-      s.say('Wait. That is you!', 'From behind. Taken this very minute.');
+      s.say('Wait. That is you!', 'From behind. Taken this very minute.', true);
     }
     if (this.once(MEW)) {
       s.hush();
@@ -1491,7 +1496,8 @@ export class MysteryPlay {
     holder.scale.setScalar(
       own * (0.24 / NEAR_EYES + (0.19 - 0.24 / NEAR_EYES) * k),
     );
-    holder.rotation.y = this.still ? 0.4 : this.t * 1.15;
+    // To both sides, never quite round: cards and tickets have an empty back.
+    holder.rotation.y = this.still ? 0.4 : Math.sin(this.t * 1.15) * 0.8;
     const beat = this.gift!.parts.beat;
     if (beat && !this.still)
       beat.scale.setScalar(1 + Math.sin(this.t * 5) * 0.06);

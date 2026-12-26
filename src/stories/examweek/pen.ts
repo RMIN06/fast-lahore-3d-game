@@ -25,6 +25,9 @@ export const HOLD = {
 };
 const DOWN = new Vector3(0, -1, 0);
 
+/** Shorter arms: so much nearer (m) somebody sits, that the pen stays in the hand. */
+export const nearer = (you: Athlete) => Math.max(0, 1 - you.solver.scale) * 1.3;
+
 export class PenHands {
   readonly motion: Motion;
   /** A thin pen sits deeper in the hand than a marker. */

@@ -62,7 +62,7 @@ function CaptionLine() {
   return (
     <p
       key={caption.id}
-      className="mystery-caption"
+      className={`mystery-caption${caption.top ? ' is-top' : ''}`}
       role="status"
       data-testid="mystery-caption"
     >
@@ -106,7 +106,8 @@ export default function MysteryHud() {
     : seeking || doing === 'hold'
       ? thingsGoal(doing, count, thing)
       : undefined;
-  usePageClass('has-goal', on && Boolean(goal));
+  // The name of the place makes room for the goal, and for the words over a box.
+  usePageClass('has-goal', on && (Boolean(goal) || doing === 'watch'));
   if (!on) return null;
   const help = hunt && nextHelp(hunt);
   const wanted = !hunt && thing ? itemById.get(thing) : undefined;

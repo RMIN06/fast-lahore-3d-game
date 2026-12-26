@@ -36,6 +36,8 @@ export interface CoverThing {
   readonly eye: THREE.Vector3;
   /** The eye moves so far to the right during the search (m). */
   readonly along: number;
+  /** How far to the side the elbows point, where it is not the usual way. */
+  readonly elbow?: number;
   dispose: () => void;
 }
 
@@ -482,10 +484,12 @@ function booksCover(): CoverThing {
 }
 
 export const CHAIR_GRIP = {
-  at: [0.12, 0.92, 0.3] as [number, number, number],
+  at: [0.225, 0.88, 0.24] as [number, number, number],
   curl: 0.45,
-  twist: 0.7,
-  wrist: -0.15,
+  twist: 0.2,
+  wrist: -0.3,
+  elbow: 0.15,
+  eye: new THREE.Vector3(0, 1.26, 0.7),
 };
 /** Both hands pull the chair away to the left. */
 function chairCover(): CoverThing {
@@ -500,8 +504,11 @@ function chairCover(): CoverThing {
   const v = new THREE.Vector3();
   return {
     group,
-    eye: new THREE.Vector3(0, 1.24, 0.68),
+    eye: CHAIR_GRIP.eye,
     along: -0.22,
+    get elbow() {
+      return CHAIR_GRIP.elbow;
+    },
     move(p, _dt, hands, sound) {
       const { n, f } = strokeAt(p);
       // Four pulls, each with its own jerk.
@@ -516,7 +523,7 @@ function chairCover(): CoverThing {
       seat.updateMatrix();
       for (const s of [0, 1] as const) {
         const hand = hands[s];
-        // The wrist is behind the back rest, the fingers lie over its edge.
+        // Beside the back rest: thumb and fingers hold its edge.
         v.set(...CHAIR_GRIP.at);
         if (!s) v.x = -v.x;
         v.applyMatrix4(seat.matrix);
