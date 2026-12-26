@@ -152,17 +152,17 @@ export class Fray {
     b.copy(camera.position).addScaledVector(look, far);
     const s = speedOf(power);
     // An arm throws a little ahead of somebody who runs, by itself, and finds
-    // most of the way to somebody one looks at. How high is up to you.
+    // most of the way to somebody one looks at.
     if (near) {
-      b.x += (near.at.x - b.x) * 0.65;
-      b.z += (near.at.z - b.z) * 0.65;
-      const time = far / s + RELEASE;
+      b.x += (near.at.x - b.x) * 0.8;
+      b.z += (near.at.z - b.z) * 0.8;
+      b.y = Math.min(near.at.y + 1.5, Math.max(near.at.y + 0.7, b.y));
+      const time = Math.hypot(b.x - a.x, b.z - a.z) / s + RELEASE;
       b.x += near.athlete.vx * time * 0.8;
       b.z += near.athlete.vz * time * 0.8;
     }
-    // The thrower gives it a little height, as a hand does; strength decides the rest.
-    out.copy(b).sub(a).normalize().multiplyScalar(s);
-    out.y += (GRAVITY / 2) * Math.min(0.55, far / 13);
+    // Strength: how fast it flies, so how far it gets and how little time there is to duck.
+    lob(a, b, s, out);
     return out;
   }
 

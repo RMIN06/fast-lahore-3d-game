@@ -14,7 +14,7 @@ import {
   LEAP,
   OUT_OF_BREATH,
 } from '../../minigames/sports/motion-futsal';
-import { DISMAY } from '../../minigames/sports/motion';
+import { DISMAY, EASY } from '../../minigames/sports/motion';
 import {
   CLAP,
   EXPLAIN,
@@ -397,6 +397,7 @@ class Whisperer {
   private *chase(from: Vec3, to: Vec3, level: number): Step {
     const { s, live, rumour, case_ } = this;
     const { player, input } = s.ctx;
+    this.rest();
     const teller = this.person(rumour.tellings[level - 1]!.who);
     const path = route(from, to);
     const long = wayLength(path);
@@ -803,6 +804,15 @@ class Whisperer {
     fxPlay('fx-rumours-freeze', { gain: 0.6 });
   }
 
+  /** Down from bicycles and out of poses: the scene is over. */
+  private rest(): void {
+    for (const p of this.troupe.people) {
+      p.lift = 0;
+      p.quiet = false;
+      p.stand(EASY);
+    }
+  }
+
   // ---- the one who began it ----
 
   private *starter(to: Vec3): Step {
@@ -852,6 +862,7 @@ class Whisperer {
     path.push(...route(to, this.places[1]!).slice(1));
     const long = wayLength(path);
     const crowd = this.troupe.people.filter((p) => p !== who && p !== this.you);
+    this.rest();
     crowd.forEach((p, i) => {
       const { at: q, yaw } = pointAlong(path, 9 + i * 7.5);
       const side = (i % 2 ? 1 : -1) * (0.55 + (i % 3) * 0.35);
