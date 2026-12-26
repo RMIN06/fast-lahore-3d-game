@@ -1186,7 +1186,7 @@ export class SurpriseQuiz implements Session {
     const l = this.lean;
     stage.film(
       dt,
-      (seat.x + l * 0.2) * u + (desk.x + (p.x - 0.5) * 0.09) * d,
+      (seat.x + l * 0.12) * u + (desk.x + (p.x - 0.5) * 0.09) * d,
       (1.3 - Math.abs(l) * 0.04) * u + (desk.top + 0.42) * d,
       (seat.z - 0.13 + Math.abs(l) * 0.14) * u +
         (desk.z + (p.y - 0.5) * 0.2 + 0.18) * d,
@@ -1298,8 +1298,9 @@ export class SurpriseQuiz implements Session {
 function onPaper(dt: number, stage: ClassStage, d: Desk, x: number, y: number) {
   const c = Math.cos(d.yaw);
   const lx = (x - 0.5) * 0.09,
-    lz = (y - 0.5) * 0.2 + 0.18;
-  stage.film(dt, d.x + c * lx, d.top + 0.42, d.z + c * lz, d.yaw, -1.16, 33, 9);
+    // The whole page is in the picture, so the camera stays in front of the head.
+    lz = (y - 0.5) * 0.04 + 0.13;
+  stage.film(dt, d.x + c * lx, d.top + 0.41, d.z + c * lz, d.yaw, -1.26, 42, 9);
 }
 
 /** The notebook of the player (own-desk.ts): its left half folds over. */

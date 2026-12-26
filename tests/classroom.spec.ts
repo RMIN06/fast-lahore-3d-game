@@ -203,12 +203,13 @@ async function begin(page: Page, id: string, mode: string) {
   await expect(phone).toBeHidden();
   await expect(page.getByTestId('start-card')).toBeVisible();
   // No clock and no game behind the card.
-  await expect.poll(async () => (await state(page))[0]).toBeTruthy();
-  const waiting = await state(page);
-  await page.waitForTimeout(600);
-  expect((await state(page))[0]).toBe(waiting[0]);
+  await page.waitForTimeout(1500);
+  expect((await state(page))[0]).toBeFalsy();
   await page.keyboard.press('KeyE');
   await expect(page.getByTestId('start-card')).toBeHidden();
+  await expect
+    .poll(async () => (await state(page))[0], { timeout: 30_000 })
+    .toBeTruthy();
   return before;
 }
 

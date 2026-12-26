@@ -11,6 +11,7 @@ const def = lazyGame({
   modes: [{ id: MODE, label: 'Five programs' }],
   card: {
     goal: 'Get three of five programs to run. A wrong repair burns the computer.',
+    picture: '/games/cards/labdebug.webp',
     keys: [
       ['Mouse', 'point and click on the screen'],
       ['1 2 3', 'choose the new line'],

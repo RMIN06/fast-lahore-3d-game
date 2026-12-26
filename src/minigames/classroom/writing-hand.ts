@@ -122,7 +122,7 @@ export class WritingHand {
     stage: ClassStage,
     private readonly body: Athlete,
     readonly desk: Desk,
-    seated: boolean,
+    private readonly seated: boolean,
     color = '#1d3f94',
   ) {
     const stance = writingStance(seated);
@@ -163,7 +163,9 @@ export class WritingHand {
     if (!this.reach && this.away < 0.02) this.far.copy(hand);
     hand.lerp(this.far, this.away);
     this.row(tracks.handR![0]!, hand);
-    onDesk(desk, -0.33, 0.8, 0.03, other);
+    // The other one beside the sheet, so that every word can be read.
+    if (this.seated) onDesk(desk, -0.62, 0.92, 0.04, other);
+    else onDesk(desk, -0.33, 0.8, 0.03, other);
     this.row(tracks.handL![0]!, other);
     // Flat on the paper that is moved, round the pen while writing.
     tracks.curl![0]![2] = 0.62 - 0.42 * this.away;

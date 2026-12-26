@@ -12,6 +12,7 @@ const def = lazyGame({
   modes: [{ id: MODE, label: 'Ten questions' }],
   card: {
     goal: 'Tick five of ten boxes right before the papers are collected.',
+    picture: '/games/cards/quiz.webp',
     keys: [
       ['1 2 3 4', 'tick a box (or click it)'],
       ['A D', 'hold: ask a neighbour'],
