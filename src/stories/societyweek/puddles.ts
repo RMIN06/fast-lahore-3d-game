@@ -69,6 +69,8 @@ const FORCE = 2.4,
   RIVAL = 2.2;
 /** How long the winner waits for the others (s). */
 const PATIENCE = 14;
+/** After this the race is over, also when a boat hangs somewhere (s). */
+const LONGEST = 240;
 const RINGS = 46,
   PUFFS = 26;
 
@@ -935,7 +937,7 @@ export class Puddles implements Club {
     this.words.say(s.pick(data.puddles.says.go), 'good', 2.2);
     fxPlay('fx-societyweek-whistle');
     let after = 0;
-    while (!you.place && after < PATIENCE * 2) {
+    while (!you.place && after < PATIENCE * 2 && this.time < LONGEST) {
       const dt = Math.min(0.05, yield);
       this.race(dt, true);
       if (this.placed >= 3) after += dt;
@@ -943,7 +945,7 @@ export class Puddles implements Club {
     }
     // The race goes on behind the finish for a moment.
     this.blowing = false;
-    const place = you.place || 4;
+    const place = this.place();
     this.view = 'end';
     s.goal = place === 1 ? 'You won the puddle' : 'Everybody is wet';
     this.words.say(
