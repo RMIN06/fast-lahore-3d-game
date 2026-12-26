@@ -127,8 +127,19 @@ describe('places and offers', () => {
         eager: true,
       }),
     ).forEach((m) => walk(m.default));
-    // The remade stories name rooms by their id: fewer places than before.
+    // The remade stories name rooms by their id: fewer places than before, so
+    // the ids are looked for in all data and code of the stories.
     expect(found.length).toBeGreaterThan(5);
+    const files = ['data/stories', 'src/stories'].flatMap((dir) =>
+      readdirSync(dir, { recursive: true, encoding: 'utf8' })
+        .filter((f) => /\.(json|tsx?)$/.test(f) && !/\.test\./.test(f))
+        .map((f) => `${dir}/${f}`),
+    );
+    expect(files.length).toBeGreaterThan(20);
+    for (const f of files)
+      expect(readFileSync(f, 'utf8'), f).not.toMatch(
+        /[A-Z]-\w+-\w*(PRAYER|WASH|MASJID)/,
+      );
     for (const ref of found) {
       expect(ref.space ?? '').not.toMatch(/PRAYER|WASH|MASJID/);
       const [x, , z] = spotOf(ref).position;
