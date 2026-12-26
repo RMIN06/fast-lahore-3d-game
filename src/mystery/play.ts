@@ -6,7 +6,7 @@ import { gameInput, physicsRef } from '../state/minigame-store';
 import { usePlayerStore } from '../state/player-store';
 import { useTaskStore } from '../state/task-store';
 import { buildCover, SEARCH_S } from './covers';
-import type { CoverThing, HandSound } from './covers';
+import type { CoverThing, HandGoal, HandSound } from './covers';
 import { boxById, clueById, itemById } from './data';
 import { framed } from './frame';
 import { Hands } from './hands';
@@ -332,7 +332,7 @@ export class MysteryPlay {
       this.lastX = feet[0];
       this.lastZ = feet[2];
     }
-    this.act(step, camera, gl, all);
+    this.act(step, gl, all);
     this.see(step, camera);
     // The rig hangs on the camera as it is now.
     this.rig.position.copy(camera.position);
@@ -511,12 +511,7 @@ export class MysteryPlay {
 
   // ---- what happens ----
 
-  private act(
-    dt: number,
-    camera: THREE.PerspectiveCamera,
-    gl: THREE.WebGLRenderer,
-    all: THREE.Scene,
-  ) {
+  private act(dt: number, gl: THREE.WebGLRenderer, all: THREE.Scene) {
     const s = useMysteryStore.getState();
     switch (this.phase) {
       case 'none':
@@ -662,13 +657,11 @@ export class MysteryPlay {
     for (const s of [0, 1] as const) {
       const hand = goal[s];
       if (s || raised) {
-        v2.set((s ? 1 : -1) * (w + 0.008), -low, 0.012)
+        v2.set((s ? 1 : -1) * (w + GRIP.out), -low - GRIP.down, GRIP.near)
           .applyQuaternion(q)
           .add(v);
         hand.at.copy(v2);
-        hand.curl = 0.58;
-        hand.twist = 0.15;
-        hand.wrist = 0.1;
+        hold(hand);
       } else {
         hand.at.set(-0.34, DEEP, -0.2);
         hand.curl = 0.3;
@@ -1050,19 +1043,18 @@ export class MysteryPlay {
       const out = x ? 1 : -1,
         hand = goal[x];
       hand.at.set(
-        out * (PIECE_W * SIZE + 0.016 + 0.13 * free),
+        out * (PIECE_W * SIZE + GRIP.out + 0.13 * free),
         middle.y - 0.08 - 0.5 * (1 - grip) - 0.05 * free,
-        middle.z + 0.012,
+        middle.z + GRIP.near,
       );
+      hold(hand);
+      if (!x || !busy) continue;
       // The right hand draws the tape.
-      if (x && busy)
-        hand.at.lerp(
-          v2.copy(this.roll!.group.position).setZ(middle.z + 0.05),
-          0.9,
-        );
-      hand.curl = 0.58;
-      hand.twist = 0.15;
-      hand.wrist = 0.1;
+      v2.copy(this.roll!.group.position);
+      hand.at.lerp(v2.setZ(v2.z + 0.09).setY(v2.y - 0.05), 0.9);
+      hand.curl = 0.6;
+      hand.twist = 0.2;
+      hand.wrist = 0.2;
     }
     if (this.t > END) {
       this.clearPlace();
@@ -1219,7 +1211,7 @@ export class MysteryPlay {
     goal: [
       { at: new THREE.Vector3(), curl: 0, twist: 0, wrist: 0 },
       { at: new THREE.Vector3(), curl: 0, twist: 0, wrist: 0 },
-    ] as [import('./covers').HandGoal, import('./covers').HandGoal],
+    ] as [HandGoal, HandGoal],
   };
 
   /** What the box kept rises and turns in the light. */
@@ -1659,6 +1651,20 @@ const copyPose = (to: Pose, from: Pose) => {
   to.at.copy(from.at);
   to.turn.copy(from.turn);
   to.size = from.size;
+};
+/** Paper between thumb and fingers: the wrist from its edge, and the fingers. */
+export const GRIP = {
+  out: 0.05,
+  down: 0.02,
+  near: 0.055,
+  curl: 0.35,
+  twist: -0.2,
+  wrist: 0.9,
+};
+const hold = (hand: HandGoal) => {
+  hand.curl = GRIP.curl;
+  hand.twist = GRIP.twist;
+  hand.wrist = GRIP.wrist;
 };
 /** The short way round. */
 const turnTo = (from: number, to: number, k: number) =>

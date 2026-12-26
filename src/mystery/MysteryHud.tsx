@@ -4,7 +4,7 @@ import { useMiniGameStore } from '../state/minigame-store';
 import { boxById, clueById, itemById, ITEMS } from './data';
 import { HELP_COSTS, isTold, nextHelp } from './hunt';
 import type { Progress } from './hunt';
-import { Pips } from './parts';
+import { Pips, usePageClass } from './parts';
 import { targetNow, useMysteryStore } from './store';
 import type { Doing } from './store';
 import '../ui/start-card.css';
@@ -99,13 +99,14 @@ export default function MysteryHud() {
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, [hunting]);
-  if (!on) return null;
   const target = targetNow(hunt);
   const goal = hunt
     ? huntGoal(hunt, doing, near, here)
     : seeking || doing === 'hold'
       ? thingsGoal(doing, count, thing)
       : undefined;
+  usePageClass('has-goal', on && Boolean(goal));
+  if (!on) return null;
   const help = hunt && nextHelp(hunt);
   const wanted = !hunt && thing ? itemById.get(thing) : undefined;
   return (
@@ -113,7 +114,7 @@ export default function MysteryHud() {
       {goal && (
         <p
           key={goal}
-          className="goal-line mystery-goal"
+          className="goal-line"
           role="status"
           data-testid="mystery-goal"
         >

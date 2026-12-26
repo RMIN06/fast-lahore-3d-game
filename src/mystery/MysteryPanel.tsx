@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAppStore } from '../state/app-store';
-import { BadgeMark, Paper } from './parts';
+import { BadgeMark, Keys, Paper, Sign } from './parts';
 import { CASES, CAT, ITEMS, STORY } from './data';
 import { deal, HELP_COSTS, PIECES } from './hunt';
 import type { Badge } from './hunt';
@@ -84,14 +84,14 @@ function Card({ id }: { id: string }) {
   );
   const title = things ? 'Hidden things' : titleOf(id);
   return (
-    <section
-      className="start-card"
-      role="dialog"
-      aria-label={title}
-      data-testid="mystery-card"
-    >
-      <img src="/games/cards/mystery.webp" alt="" />
-      <h2>{title}</h2>
+    <Sign title={title} testId="mystery-card">
+      <img
+        className="start-card__picture"
+        src="/games/cards/mystery.webp"
+        alt=""
+        width={640}
+        height={360}
+      />
       <p>
         {things
           ? `${ITEMS.length} small things glitter somewhere on the campus. Find them all.${items ? ` You have ${items}.` : ''}`
@@ -99,23 +99,20 @@ function Card({ id }: { id: string }) {
             ? `Find the places on the torn photo, then open the brass box. You have ${Math.min(PIECES, resting.step + 1)} of the ${PIECES} pieces already.`
             : 'Find the four places on a torn photo, then open the brass box.'}
       </p>
-      <dl>
-        {(things ? KEYS_THINGS : KEYS_PHOTO).map(([key, does]) => (
-          <div key={key}>
-            <dt>
-              <kbd>{key}</kbd>
-            </dt>
-            <dd>{does}</dd>
-          </div>
-        ))}
-      </dl>
-      <button data-testid="card-start" onClick={begin}>
-        {goesOn ? 'Go on' : 'Start'} <kbd>E</kbd>
-      </button>
-      <button className="leave" onClick={close}>
-        Leave <kbd>Esc</kbd>
-      </button>
-    </section>
+      <Keys keys={things ? KEYS_THINGS : KEYS_PHOTO} />
+      <div className="menu start-card__go">
+        <button className="primary" data-testid="card-start" onClick={begin}>
+          {goesOn ? 'Go on' : 'Start'} <kbd>E</kbd>
+        </button>
+        <button
+          className="start-card__leave"
+          data-testid="card-leave"
+          onClick={close}
+        >
+          Leave <kbd>Esc</kbd>
+        </button>
+      </div>
+    </Sign>
   );
 }
 
@@ -148,28 +145,29 @@ function EscMenu() {
     ),
   );
   return (
-    <section
-      className="start-card start-card--menu"
-      role="dialog"
-      aria-label={`${title}: paused`}
-      data-testid="mystery-esc"
-    >
-      <h2>{title}</h2>
-      <button data-testid="mystery-esc-on" onClick={close}>
-        Go on <kbd>1</kbd>
-      </button>
-      {hunt && (
-        <button data-testid="mystery-esc-again" onClick={again}>
-          Start again <kbd>2</kbd>
+    <Sign title={title} label={`${title}: paused`} testId="mystery-esc" small>
+      <p>Nothing you found is lost.</p>
+      <div className="menu start-card__choices">
+        <button
+          className="primary"
+          data-testid="mystery-esc-on"
+          onClick={close}
+        >
+          <kbd>1</kbd> Go on
         </button>
-      )}
-      <button data-testid="mystery-esc-leave" className="leave" onClick={out}>
-        Leave <kbd>3</kbd>
-      </button>
-      <button data-testid="mystery-esc-game" onClick={game}>
-        Settings and more <kbd>4</kbd>
-      </button>
-    </section>
+        {hunt && (
+          <button data-testid="mystery-esc-again" onClick={again}>
+            <kbd>2</kbd> Start again
+          </button>
+        )}
+        <button data-testid="mystery-esc-leave" className="leave" onClick={out}>
+          <kbd>3</kbd> Leave
+        </button>
+        <button data-testid="mystery-esc-game" onClick={game}>
+          <kbd>4</kbd> Settings and more
+        </button>
+      </div>
+    </Sign>
   );
 }
 
