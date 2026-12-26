@@ -103,7 +103,7 @@ export class Whisper {
           'attribute vec2 share; varying vec2 vS; void main() { vS = share; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: `uniform float uTime, uShine; uniform vec3 uTint; varying vec2 vS;
           void main() {
-            float d = abs(vS.y), tail = pow(1.0 - vS.x, 1.3);
+            float d = abs(vS.y), tail = pow(1.0 - clamp(vS.x, 0.0, 1.0), 1.3);
             float pulse = 0.75 + 0.25 * sin(vS.x * 46.0 + uTime * 16.0);
             float core = smoothstep(0.16, 0.05, d), halo = exp(-d * d * 7.0) * (1.0 - smoothstep(0.8, 1.0, d));
             vec3 c = mix(uTint, vec3(1.0, 0.97, 0.88), core * 0.85);

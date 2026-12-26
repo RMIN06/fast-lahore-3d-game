@@ -17,6 +17,7 @@ import { useClockStore } from '../state/clock-store';
 import { film as filmPass } from '../state/film';
 import { powerAt, pretend, skyMinutes } from '../state/pretend';
 import { air } from '../realism/atmosphere';
+import { onlyValidColours } from '../realism/glow';
 import { nearestLamps } from '../realism/lamps';
 import { time } from '../realism/materials';
 import { coloursReady, loadDetails } from '../realism/pictures';
@@ -323,6 +324,7 @@ function Film({
       composer.addPass(corners);
     }
     const glow = new UnrealBloomPass(new Vector2(1, 1), 0.2, 0.55, 1.05);
+    onlyValidColours(glow);
     composer.addPass(glow);
     composer.addPass(new OutputPass());
     return { composer, corners, glow };
