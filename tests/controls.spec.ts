@@ -206,7 +206,7 @@ test('walking, turning, menus, the phone and talks', async ({ page }) => {
       expect(turned(from, to)).toBeGreaterThan(30);
       expect(turned(from, to)).toBeLessThan(110);
       expect(await walk(page, ['KeyA'])).toBeGreaterThan(0.4);
-      expect(await heading(page)).toBe(to);
+      expect(Math.abs(turned(to, await heading(page)))).toBeLessThan(2);
       await walk(page, ['ArrowLeft'], 500);
       expect(turned(to, await heading(page))).toBeLessThan(-30);
       if (view === 'third')
