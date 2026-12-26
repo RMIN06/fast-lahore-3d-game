@@ -1,5 +1,12 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import {
+  canSay,
+  MOST_BALLS,
+  MOST_RUNS,
+  needText,
+} from '../src/minigames/cricket/commentary-need';
 import { startNewGame } from './helpers';
 
 // The cricket match in the real game: questions, bowling with the bar, batting
@@ -286,3 +293,143 @@ test('a match starts with questions; batting has aim, plan and calls', async ({
   );
   expect(errors).toEqual([]);
 });
+
+/** A recorded line that the page really started. */
+interface Heard {
+  /** Mark of its bytes, see `mark`. */
+  mark: string;
+  /** Seconds of sound in it. */
+  seconds: number;
+  /** What stood on the strip meanwhile. */
+  caption: string;
+}
+type Listening = Window & { heard: Heard[] };
+
+/** Bytes to a short name (FNV-1a); the page counts the same way. */
+const mark = (bytes: Uint8Array) => {
+  let h = 2166136261;
+  for (const b of bytes) h = Math.imul(h ^ b, 16777619);
+  return `${bytes.length}:${h >>> 0}`;
+};
+
+/** Notes every Ogg line that is unpacked and then started, as the browser gets it. */
+const listen = (page: Page) =>
+  page.addInitScript(() => {
+    const w = window as unknown as Listening;
+    w.heard = [];
+    const marks = new WeakMap<AudioBuffer, string>();
+    const context = BaseAudioContext.prototype;
+    const unpack = context.decodeAudioData;
+    context.decodeAudioData = async function (data: ArrayBuffer) {
+      const bytes = new Uint8Array(data.slice(0));
+      const buffer = await unpack.call(this, data);
+      if (String.fromCharCode(...bytes.subarray(0, 4)) === 'OggS') {
+        let h = 2166136261;
+        for (const b of bytes) h = Math.imul(h ^ b, 16777619);
+        marks.set(buffer, `${bytes.length}:${h >>> 0}`);
+      }
+      return buffer;
+    };
+    const source = AudioBufferSourceNode.prototype;
+    const start = source.start;
+    source.start = function (...at: [number?, number?, number?]) {
+      start.apply(this, at);
+      const mark = this.buffer && marks.get(this.buffer);
+      if (!mark) return;
+      const seconds = this.buffer!.duration;
+      setTimeout(() => {
+        const caption =
+          document.querySelector('[data-testid="cricket-talk-text"]')
+            ?.textContent ?? '';
+        w.heard.push({ mark, seconds, caption });
+      }, 150);
+    };
+  });
+
+/** The recordings of one voice: the line of each by its mark, with its words. */
+function recordings(style: string, tongue: 'en' | 'ur') {
+  const sheet = JSON.parse(
+    readFileSync('src/world/commentary-sheet.json', 'utf8'),
+  ) as Record<
+    string,
+    { file: string; cues: Record<string, [number, number, number]> }
+  >;
+  const words = JSON.parse(
+    readFileSync('src/minigames/cricket/commentary-words.json', 'utf8'),
+  ) as Record<string, Record<string, string[]>>;
+  const text = new Map<string, string>();
+  for (const [slot, lines] of Object.entries(words[tongue]!))
+    lines.forEach((t, i) => text.set(`${slot}-${i}`, t));
+  for (let b = 1; b <= MOST_BALLS; b += 1)
+    for (let r = 1; r <= MOST_RUNS; r += 1)
+      if (canSay(r, b)) text.set(`need-${r}-${b}`, needText[tongue](r, b));
+  const own = sheet[`cricket-${style}-${tongue}`];
+  expect(own, `cricket ${style} ${tongue} is recorded`).toBeDefined();
+  // Every line of the game has its recording, and no recording is left over.
+  expect(Object.keys(own!.cues).sort()).toEqual([...text.keys()].sort());
+  const file = readFileSync(`public/${own!.file}`);
+  return new Map(
+    Object.entries(own!.cues).map(([id, [from, bytes, seconds]]) => [
+      mark(file.subarray(from, from + bytes)),
+      { id, seconds, text: text.get(id)! },
+    ]),
+  );
+}
+
+for (const [option, tongue, language] of [
+  [1, 'en', 'English'],
+  [2, 'ur', 'Urdu'],
+] as const)
+  test(`the Standard voice speaks ${language}: its file, its lines, the same words on the strip`, async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    const lines = recordings('standard', tongue);
+    const files: string[] = [];
+    page.on('response', (r) => {
+      const name = /commentary-[\w-]+\.bin/.exec(r.url())?.[0];
+      if (name) files.push(`${name} ${r.status()}`);
+    });
+    await listen(page);
+    const { errors } = await begin(page, 'batting');
+    const style = page.getByRole('radio', { name: 'Standard', exact: true });
+    await style.click();
+    await expect(style).toHaveAttribute('aria-checked', 'true');
+    const voice = page.getByTestId(`set-voice-${option}`);
+    await expect(voice).toHaveText(language);
+    await voice.click();
+    await expect(voice).toHaveAttribute('aria-checked', 'true');
+    await expect
+      .poll(() => files, { timeout: 30_000 })
+      .toContain(`commentary-cricket-standard-${tongue}.bin 200`);
+    await settings(page);
+
+    const heard = () =>
+      page.evaluate(() => (window as unknown as Listening).heard);
+    // The player only stands there: greeting, run-up, a miss or a wicket.
+    await expect
+      .poll(async () => new Set((await heard()).map((h) => h.mark)).size, {
+        timeout: 120_000,
+      })
+      .toBeGreaterThanOrEqual(6);
+    const all = await heard();
+    console.info(
+      all.map((h) => lines.get(h.mark)?.id ?? `? ${h.caption}`).join(', '),
+    );
+    for (const h of all) {
+      const line = lines.get(h.mark);
+      expect(line, `"${h.caption}" comes from this file`).toBeDefined();
+      expect(h.caption).toBe(line!.text);
+      expect(Math.abs(h.seconds - line!.seconds)).toBeLessThan(0.1);
+    }
+
+    await page.keyboard.press('Escape');
+    await expect(
+      page.getByRole('button', { name: 'Voices: Standard' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Leave match' }).click();
+    await expect(page.getByTestId('mg-leaks')).toHaveText(
+      'bodies 0 colliders 0 objects 0',
+    );
+    expect(errors).toEqual([]);
+  });
