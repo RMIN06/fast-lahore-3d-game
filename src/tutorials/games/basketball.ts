@@ -482,9 +482,9 @@ function score(c: C, you: number, him: number, bump = 0, y = 20) {
     color: '#101a33',
   });
 }
-/** Dark for a moment: another try begins. */
+/** A short, light dip: another try begins. */
 function cut(c: C, t: number, when: number) {
-  const k = during(t, when - 0.22, when + 0.22, 0.2);
+  const k = 0.35 * during(t, when - 0.075, when + 0.075, 0.07);
   if (k <= 0) return;
   c.fillStyle = `rgba(34,22,18,${k})`;
   c.fillRect(-20, -20, 1000, 580);
