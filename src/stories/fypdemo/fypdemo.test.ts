@@ -39,6 +39,15 @@ function play(mode: string, repairs: number, answer = 0) {
     if (demo.act_ === 'ask') demo.choose(answer);
     demo.update(dt);
     const hud = demo.hud();
+    if (demo.act_ === 'work' && !demo.grabbed) {
+      const { first, parts } = demo.machine;
+      const arrows = parts.filter((p) => p.tag.visible);
+      // The arrows show what is next, and nobody asks for what is repaired.
+      if (demo.on && demo.fixed < 5)
+        expect([first.visible, arrows.length]).toEqual([true, 0]);
+      for (const p of parts)
+        if (p.done) expect(hud.goal).not.toContain(p.job.fault);
+    }
     if (acts.at(-1) !== demo.act_) acts.push(demo.act_);
     for (const t of [
       hud.goal,

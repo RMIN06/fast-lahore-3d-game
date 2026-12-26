@@ -539,7 +539,16 @@ export class ProjectDemo implements Session {
       this.judges.update(dt, act_ === 'greet');
       this.play(dt);
     }
-    this.machine.update(dt, this.grabbed);
+    // First the switch, then the parts, then the switch again.
+    this.machine.update(
+      dt,
+      this.grabbed,
+      this.act_ !== 'work' || this.called
+        ? undefined
+        : this.on || this.fixed === 5
+          ? 'switch'
+          : 'parts',
+    );
     this.bench.update(dt);
     this.steam.update(dt);
     this.drops.update(dt);
@@ -840,7 +849,8 @@ export class ProjectDemo implements Session {
       return this.on ? 'Ready!' : 'Everything is repaired. Switch it on!';
     if (this.on) return 'First of all: click the red switch, power off';
     if (p) return p.job.how;
-    if (hot && hot !== 'switch') return `${hot.job.fault}. ${hot.job.how}`;
+    if (hot && hot !== 'switch' && !hot.done)
+      return `${hot.job.fault}. ${hot.job.how}`;
     const left = 5 - this.fixed;
     return left === 1
       ? 'One red arrow is left. Repair it'

@@ -70,6 +70,8 @@ export abstract class Machine {
   protected readonly kit: Kit;
   protected readonly red;
   protected time = 0;
+  /** The arrow over the red switch: it is the first and the last thing to do. */
+  readonly first: Group;
   /** Undone parts when the show begins. */
   broken = 0;
 
@@ -80,6 +82,8 @@ export abstract class Machine {
     this.kit = new Kit(set);
     this.group.name = `machine:${project.id}`;
     this.red = this.kit.paint('#d3261f', 0.4);
+    this.first = this.tag(SWITCH, 0.05);
+    this.first.scale.setScalar(1.5);
   }
 
   protected job(verb: Job['verb']): Job {
@@ -293,15 +297,25 @@ export abstract class Machine {
     });
   }
 
+  private hover(tag: Group) {
+    tag.position.y =
+      tag.userData.y + 0.012 * Math.sin(this.time * 5 + tag.position.x * 9);
+    tag.rotation.y = this.time * 2;
+  }
   /** Puts everything where the work of the hands has brought it. */
-  update(dt: number, now?: Part) {
+  update(dt: number, now?: Part, turn?: 'switch' | 'parts') {
     this.time += dt;
+    this.first.visible = turn === 'switch';
+    this.hover(this.first);
     for (const p of this.parts) {
       const { tag, thing } = p;
-      tag.visible = !p.done && p !== now && this.broken === 0 && !this.shown;
-      tag.position.y =
-        tag.userData.y + 0.012 * Math.sin(this.time * 5 + p.at.x * 9);
-      tag.rotation.y = this.time * 2;
+      tag.visible =
+        turn === 'parts' &&
+        !p.done &&
+        p !== now &&
+        this.broken === 0 &&
+        !this.shown;
+      this.hover(tag);
       if (p.screw) {
         thing.position.z = p.at.z + 0.013 * (1 - p.screw.share);
         thing.rotation.z =
