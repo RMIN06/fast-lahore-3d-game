@@ -60,8 +60,18 @@ export default function MysteryScene() {
       )
         show({ kind: 'esc' });
     });
+    // Nobody is called to another game while a photo is out or both hands are full.
+    const { hush } = useInviteStore.getState();
+    const quiet = () => {
+      const { hunt, doing } = useMysteryStore.getState();
+      hush(Boolean(hunt) || doing !== 'walk');
+    };
+    quiet();
+    const loud = useMysteryStore.subscribe(quiet);
     return () => {
       off();
+      loud();
+      hush(false);
       live.current = undefined;
       delete stage.current;
       world.dispose();
