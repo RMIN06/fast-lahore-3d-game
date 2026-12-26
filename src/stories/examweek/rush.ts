@@ -1119,6 +1119,7 @@ export class RushScene implements Scene {
         who.root.visible = false;
   }
   private waited = 0;
+  private inside = false;
 
   // ------------------------------------------------------------------ camera
 
@@ -1144,6 +1145,27 @@ export class RushScene implements Scene {
       aim.set(p.x, y + lerp(1.05, 2.35, up), p.z);
       fov = lerp(58, 70, up);
       rate = 5;
+    } else if (this.ends >= 0 && !this.late) {
+      // From inside the hall: you on the floor, and the door that falls shut.
+      if (!this.inside) {
+        this.inside = true;
+        set.cut();
+      }
+      track.at(this.door.s, p);
+      const far = 3.1 + this.ends * 0.25;
+      eye.set(
+        p.x + p.tx * far - p.tz * 0.75,
+        this.door.at[1] + 1.25,
+        p.z + p.tz * far + p.tx * 0.75,
+      );
+      this.clear();
+      aim.set(
+        lerp(p.x, you.at.x, 0.5),
+        this.door.at[1] + 0.85,
+        lerp(p.z, you.at.z, 0.5),
+      );
+      fov = 60;
+      rate = 6;
     } else if (this.slide >= 0 || this.ends >= 0) {
       // Low behind the shoes, through the gap.
       track.at(Math.min(this.s, this.door.s + 0.9) - 2.5, p);

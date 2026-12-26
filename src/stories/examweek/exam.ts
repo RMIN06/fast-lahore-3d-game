@@ -453,7 +453,7 @@ export class ExamScene implements Scene {
     else if (part === 'turn') this.turning(dt);
     else if (part === 'write') this.writing(dt);
     else if (part === 'down') this.pensDown(dt);
-    else if (part === 'mark') this.marking(dt);
+    else if (part === 'mark') this.marking();
     else if (part === 'party') this.feast(dt);
     this.teacher.update(dt, this.seat.x, this.seat.z);
     if (this.teacher.body.footfall)
@@ -722,7 +722,7 @@ export class ExamScene implements Scene {
     }));
   }
 
-  private marking(_dt: number) {
+  private marking() {
     const { set } = this.w;
     const step = Math.floor((this.t - 0.7) / 0.75);
     if (step >= this.marks && this.marks < 3) {
@@ -890,8 +890,9 @@ export class ExamScene implements Scene {
       look.set(-0.45, 1.02, -1.6);
       fov = 54;
     } else if (this.part === 'mark') {
-      eye.set(SHEET.x, 1.25 - 0.012 * this.t, SHEET.z + 0.12);
-      look.set(SHEET.x, DESK, SHEET.z - 0.004);
+      // The mark is written at the top: keep it below the lines of the HUD.
+      eye.set(SHEET.x, 1.27 - 0.012 * this.t, SHEET.z + 0.05);
+      look.set(SHEET.x, DESK, SHEET.z - 0.055);
       fov = 40;
     } else {
       // From beside the board: the whole class and the papers over it.

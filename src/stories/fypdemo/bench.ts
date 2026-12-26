@@ -24,6 +24,9 @@ export class Bench {
   private readonly rocker = new Group();
   private readonly lamp: MeshStandardMaterial;
   private readonly spin = new Group();
+  readonly roll = new Group();
+  /** The tip is at its zero, the handle towards +z. */
+  readonly driver = new Group();
   private readonly shelf: Mesh[] = [];
   private t = 0;
 
@@ -191,33 +194,33 @@ export class Bench {
       Math.PI / 2,
     ]);
     // Tools, tape, a cold glass: a table before a demo.
+    // Both go into the hand when they are needed.
     kit.add(
-      g,
+      this.roll,
       new TorusGeometry(0.036, 0.013, 10, 26),
       kit.paint('#d9a21b', 0.45),
-      -0.72,
-      0.013,
-      0.24,
-      [Math.PI / 2, 0, 0],
     );
+    const lie: [number, number, number] = [Math.PI / 2, 0, 0];
     kit.add(
-      g,
+      this.driver,
       kit.pipe(0.011, 0.1),
       kit.paint('#e0532b', 0.4),
-      -0.62,
-      0.011,
-      0.28,
-      [Math.PI / 2, 0, 0.5],
+      0,
+      0,
+      0.16,
+      lie,
     );
     kit.add(
-      g,
+      this.driver,
       kit.pipe(0.003, 0.11),
       kit.paint('#b9bec4', 0.3, 0.8),
-      -0.57,
-      0.011,
-      0.19,
-      [Math.PI / 2, 0, 0.5],
+      0,
+      0,
+      0.055,
+      lie,
     );
+    g.add(this.roll, this.driver);
+    this.tools(1, undefined, undefined, 0);
     kit.add(
       g,
       kit.box(0.19, 0.006, 0.14),
@@ -332,6 +335,19 @@ export class Bench {
       [0.22, 0, 0],
     );
   }
+
+  /** Tape and screwdriver go to where they work (table top frame), or home. */
+  tools(k: number, tape?: Vector3, screw?: Vector3, turn = 0) {
+    const { roll, driver } = this;
+    if (tape) roll.position.lerp(tape, k);
+    else roll.position.lerp(this.spot.set(-0.72, 0.013, 0.24), k);
+    roll.rotation.x += ((tape ? 0 : Math.PI / 2) - roll.rotation.x) * k;
+    if (screw) driver.position.lerp(screw, k);
+    else driver.position.lerp(this.spot.set(-0.543, 0.012, 0.142), k);
+    driver.rotation.y += ((screw ? 0 : -0.507) - driver.rotation.y) * k;
+    driver.rotation.z = turn;
+  }
+  private readonly spot = new Vector3();
 
   update(dt: number) {
     this.t += dt;

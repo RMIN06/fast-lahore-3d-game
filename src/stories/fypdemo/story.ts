@@ -24,7 +24,7 @@ import type { FxLoop } from '../../fx/sound';
 import { clearFx, heartbeat, lookTo, shake } from '../../fx/screen';
 import { freeRow } from '../kit/hall';
 import type { StoryStart } from '../defs';
-import { FilmSet, facing, handTo, headless, pose } from '../scene/set';
+import { FilmSet, facing, handTo, headless, pose, smooth } from '../scene/set';
 import { Drops } from '../scene/tube';
 import { Bench, TABLE } from './bench';
 import { BusMachine } from './bus';
@@ -89,6 +89,7 @@ export class ProjectDemo implements Session {
   private readonly last = new Vector3();
   private readonly tmp = new Vector3();
   private readonly tmp2 = new Vector3();
+  private readonly tool = new Vector3();
   private readonly plane = new Plane();
   private bodyX = 0.1;
   private zoom = 0;
@@ -276,8 +277,9 @@ export class ProjectDemo implements Session {
   }
   private placeYou() {
     const p = this.root.localToWorld(this.tmp.set(this.bodyX, -SUNK, 0.6));
-    this.you.place(p.x, p.y, p.z, this.root.rotation.y);
+    // `place` stops every motion: the working hands come after it.
     const { motion } = this.you;
+    this.you.place(p.x, p.y, p.z, this.root.rotation.y);
     if (motion) this.you.play(motion);
   }
 
@@ -509,12 +511,16 @@ export class ProjectDemo implements Session {
       this.judge(stop, data.stops[stop]!);
       this.rivals[stop === 0 ? 0 : 2]?.play(EXPLAIN);
       this.warn = 3.2;
+      this.glance = 2.1;
       this.warning = data.near[stop]!;
     }
     if (stop === 2) heartbeat(92, 0.6);
     if (stop === 3) heartbeat(0, 0);
   }
   private warn = 0;
+  /** Seconds left of a look at the judges. */
+  private glance = 0;
+  private turned = 0;
   private warning = '';
 
   // ------------------------------------------------------------------- frame
@@ -559,9 +565,25 @@ export class ProjectDemo implements Session {
         const a = p.screw ? -p.screw.turned : (p.knob?.off ?? 0);
         want
           .copy(p.at)
-          .add(this.tmp.set(0.012 * Math.cos(a), 0.012 * Math.sin(a), 0.06));
+          .add(
+            this.tmp.set(
+              0.012 * Math.cos(a),
+              0.012 * Math.sin(a),
+              p.screw ? 0.17 : 0.06,
+            ),
+          );
       }
     } else want.copy(mouse).setY(0.13);
+    this.bench.tools(
+      1 - Math.exp(-16 * dt),
+      p?.ends
+        ? this.tool.copy(want).add(this.tmp.set(0, -0.015, 0))
+        : undefined,
+      p?.screw
+        ? this.tool.copy(p.at).add(this.tmp.set(0, 0, 0.012))
+        : undefined,
+      p?.screw ? -p.screw.turned : 0,
+    );
     if (this.jerk > 0)
       want.add(
         this.tmp.set(
@@ -597,11 +619,20 @@ export class ProjectDemo implements Session {
     // The picture leans in to what the hand does; the hall stays in sight.
     const close = p ? (p.home || p.ends ? 0.16 : 0.3) : 0;
     this.zoom += (close - this.zoom) * Math.min(1, dt * 5);
-    this.eye.set(this.bodyX * 0.35, 0.97, 1.05).lerp(this.focus, this.zoom);
+    this.eye.set(this.bodyX * 0.4, 0.9, 0.78).lerp(this.focus, this.zoom);
     this.look
-      .set(this.bodyX * 0.45, 0.36, -0.35)
+      .set(this.bodyX * 0.5, 0.3, -0.35)
       .lerp(this.focus, this.zoom * 1.5);
-    this.film(dt, 60, 6);
+    // The judges are at a neighbour's table: a look over the shoulder.
+    if (p) this.glance = 0;
+    else if (this.glance > 0) this.glance = Math.max(0, this.glance - dt);
+    const aside = this.glance > 0.45 ? 1 : 0;
+    this.turned += (aside - this.turned) * Math.min(1, dt * (p ? 12 : 5));
+    if (this.turned > 0.01) {
+      this.top.worldToLocal(this.tmp.copy(judges.at));
+      this.look.lerp(this.tmp.setY(0.45), 0.93 * smooth(this.turned));
+    }
+    this.film(dt, 62, 6);
     if (judges.leg === 3 && judges.stands) {
       this.forced = !(this.on && this.fixed === 5);
       this.release();

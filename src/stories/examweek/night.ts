@@ -385,7 +385,7 @@ export class NightScene implements Scene {
       shake(0.012, 0.25);
       this.sinking = false;
     } else if (this.doing === 'lie') this.slap();
-    else if (this.doing === 'alarm' && this.t > 0.5) this.stopAlarm();
+    else if (this.doing === 'alarm' && this.t > 0.7) this.stopAlarm();
   }
 
   private drink() {
@@ -413,7 +413,12 @@ export class NightScene implements Scene {
         ? this.drowsy.lids * 0.93
         : this.doing === 'lie'
           ? 0.3
-          : eyes.lids;
+          : this.doing === 'alarm'
+            ? // One eye opens, falls shut, opens again.
+              this.t > 0.55 && this.t < 0.8
+              ? 0.8
+              : 0.18
+            : eyes.lids;
     const rate = this.doing === 'read' && lids < eyes.lids ? 7 : 5;
     if (this.doing !== 'fall' && this.doing !== 'sleep')
       eyes.lids += (lids - eyes.lids) * Math.min(1, dt * rate);
