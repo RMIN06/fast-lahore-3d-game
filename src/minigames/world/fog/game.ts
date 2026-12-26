@@ -9,12 +9,13 @@ import { walkMap } from '../../../state/npc-store';
 import { pretend, skyMinutes } from '../../../state/pretend';
 import { loadedCampus } from '../../../world/campus';
 import { outdoorBaseAt } from '../../../world/interiors';
-import type { MiniGameContext, Vec3, WorldHud } from '../../types';
+import type { MiniGameContext, MiniGameHud, Vec3, WorldHud } from '../../types';
 import { bestOf, clockText, noteBest, stars } from '../best';
 import { placeAt, worldGames } from '../data';
 import { WorldGame } from '../flow';
 import { Somebody } from '../people';
 import { ground, walk, wayLength } from '../routes';
+import { fogKeys } from './keys';
 import {
   ANSWER_S,
   castOf,
@@ -106,17 +107,19 @@ class FogFriend extends WorldGame {
   constructor(ctx: MiniGameContext) {
     const best = bestOf(KEY);
     super(ctx, {
-      goal: 'Your friend Zain is somewhere in the fog. Find him by his voice.',
+      goal: 'The fog hides your friend Zain. You cannot see him, but you can hear him: walk to his voice.',
       steps: [
-        'Zain calls "Oye! Idhar!" or claps once, then twice quickly. Listen: this is him.',
-        'Left ear, right ear: turn until he is in front. Behind you sounds duller.',
-        'Others call too. Ask the wrong person and you lose 10 seconds.',
-        'Three rounds: more voices, thicker fog, and Zain does not stand still.',
+        'Listen, this is Zain: he calls "Oye! Idhar!" or claps once, then twice quickly.',
+        'Louder in the left ear: he is on your left. Louder in the right ear: on your right. Dull: behind you.',
+        'Turn until both ears hear him the same. Now he is in front of you: walk there and ask him.',
+        'Others call too. Ask the wrong person and you lose 10 seconds. Find Zain three times.',
       ],
       keys: [
+        ['Mouse', 'turn to his voice'],
+        ['W A S D', 'walk, Shift: run'],
         ['Click', 'shout: he answers'],
         ['E', 'stand close and ask: Zain?'],
-        ['1', 'captions with direction'],
+        ['1', 'no sound? The calls as words with an arrow'],
       ],
       best: `Headphones help. ${best ? `Your best: ${best} points` : 'No sound? Switch on the captions (1).'}`,
     });
@@ -341,6 +344,17 @@ class FogFriend extends WorldGame {
     return this.phase === 'play' && this.nearest()
       ? 'E: ask "Zain?"'
       : `Click: shout for Zain · E: ask somebody near you · 1: captions ${this.captions ? 'off' : 'on'} · Esc: leave`;
+  }
+  override hud(): MiniGameHud {
+    return {
+      ...super.hud(),
+      keys: fogKeys({
+        near: Boolean(this.nearest()),
+        ready: this.shout <= 0,
+        pause: this.pause > 0,
+        captions: this.captions,
+      }),
+    };
   }
   protected extra() {
     const friend = this.callers[0];

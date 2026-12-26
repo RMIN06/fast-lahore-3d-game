@@ -35,6 +35,7 @@ import { ground, progressOn, walkVia, wayLength } from '../routes';
 import { crownCover, dryUnderTrees } from './cover';
 import type { Crown } from './cover';
 import { Folder } from './folder';
+import { rainKeys } from './keys';
 import {
   closing,
   drench,
@@ -876,7 +877,12 @@ class RainDash extends WorldGame {
       : `Fetch the last page from ${this.names.friend} at ${this.route.viaName}`;
   }
   override hud(): MiniGameHud {
-    return { ...super.hud(), goal: this.goalLine() };
+    return { ...super.hud(), goal: this.goalLine(), keys: this.keys() };
+  }
+  private keys() {
+    if (this.stage === 'play')
+      return rainKeys(this.dash, this.storm, this.tight);
+    return this.stageT > 1 ? ([['E', 'go on']] as const) : [];
   }
   protected score() {
     return clockText(Math.max(0, this.closes - this.dash.time), false);
