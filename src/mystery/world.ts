@@ -53,7 +53,6 @@ interface Shine {
 
 const near = (p: P3, x: number, y: number, z: number, r: number) =>
   Math.abs(p[1] - y) < 12 && Math.hypot(p[0] - x, p[2] - z) < r;
-const nothing = () => undefined;
 
 export class MysteryWorld {
   readonly group = new THREE.Group();
@@ -320,7 +319,7 @@ export class MysteryWorld {
             height: 1.5,
             verb: '',
             label: '',
-            use: nothing,
+            use: this.play.tap,
           },
         ]
       : targets;

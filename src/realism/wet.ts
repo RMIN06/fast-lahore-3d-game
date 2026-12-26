@@ -57,7 +57,7 @@ export const WET_PARS_GLSL = /* glsl */ `
 /** Before three.js reads colour and roughness. Leaves `wetShine`, `wetPool` and `wetRipple` for the mirror. */
 export const WET_GLSL = /* glsl */ `
 #if defined(USE_FOG) && !defined(STAYS_DRY)
-  float wetShine = 0.0, wetPool = 0.0;
+  float wetShine = 0.0, wetPool = 0.0, wetSkin = 0.0;
   vec2 wetRipple = vec2(0.0);
   if (uWeather.z > 0.0 || uPools[0].w > 0.0) {
     vec3 wetN = inverseTransformDirection(normal, viewMatrix);
@@ -102,7 +102,11 @@ export const WET_GLSL = /* glsl */ `
     roughnessFactor = mix(roughnessFactor, 0.26, wetFilm * 0.85);
     roughnessFactor = mix(roughnessFactor, 0.5, wetSide * 0.4);
     roughnessFactor = mix(roughnessFactor, 0.03, smoothstep(0.1, 0.6, wetPool));
-    wetShine = max(wetPool, wetFilm * 0.85) * smoothstep(0.3, 0.12, abs(vFogWorld.y - uMirrorInfo.z));
+    wetSkin = max(wetPool, wetFilm * 0.85);
+    #ifdef SOFT_GROUND
+    wetSkin *= 0.35; // earth and grass drink the water
+    #endif
+    wetShine = wetSkin * smoothstep(0.3, 0.12, abs(vFogWorld.y - uMirrorInfo.z));
   }
 #endif
 `;
@@ -138,6 +142,25 @@ export const MIRROR_GLSL = /* glsl */ `
     float wetOver = min(1.0, wetShine * 1.15);
     radiance *= 1.0 - wetOver;
     reflectedLight.indirectSpecular += wetSeen * min(0.85, wetFresnel) * wetOver;
+  }
+  // Lamps are too small for the blurred picture: each draws its own long streak
+  // on the wet stones, and a round spot in a puddle.
+  if (wetSkin > 0.01 && uDay < 0.7) {
+    vec3 wetBack = normalize(vFogWorld - cameraPosition);
+    vec3 wetGo = reflect(wetBack, normalize(vec3(wetRipple.x * 0.6, 1.0, wetRipple.y * 0.6)));
+    float wetStill = smoothstep(0.15, 0.7, wetPool), wetGrain = 0.45 + 1.1 * nValue(vFogWorld.xz * 15.0);
+    float wetEdgeOn = 0.04 + 0.96 * pow(1.0 - clamp(-wetBack.y, 0.0, 1.0), 3.6);
+    float wetLight = 0.0;
+    for (int i = 0; i < 8; i++) {
+      if (uLamps[i].w <= 0.0) continue;
+      vec3 wetTo = uLamps[i].xyz - vFogWorld;
+      float wetDist = length(wetTo);
+      wetTo /= wetDist;
+      float wetSide1 = (wetGo.x * wetTo.z - wetGo.z * wetTo.x) / max(0.05, length(wetTo.xz) * length(wetGo.xz)), wetUp1 = wetGo.y - wetTo.y;
+      if (dot(wetGo.xz, wetTo.xz) < 0.0) continue;
+      wetLight += uLamps[i].w * exp(-wetSide1 * wetSide1 * mix(420.0, 2600.0, wetStill) - wetUp1 * wetUp1 * mix(16.0, 2200.0, wetStill)) / (1.0 + 0.05 * wetDist);
+    }
+    reflectedLight.indirectSpecular += vec3(1.0, 0.72, 0.43) * wetLight * wetEdgeOn * wetSkin * mix(wetGrain * 1.25, 4.0, wetStill) * (1.0 - smoothstep(0.35, 0.7, uDay));
   }
 #endif
 `;

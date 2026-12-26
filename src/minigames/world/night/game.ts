@@ -21,6 +21,7 @@ import {
   lookTo,
   mayScare,
   shake,
+  slowMotion,
 } from '../../../fx/screen';
 import { useAppStore } from '../../../state/app-store';
 import { reward } from '../../../state/conduct-store';
@@ -153,6 +154,12 @@ class AfterDark extends WorldGame {
   private flash: { t: number; zone: number }[] = [];
   private mopT = -1;
   private boardT = -1;
+  /** The torch in a close view: weaker, or it burns the picture white. */
+  private glare = 0.42;
+  /** The guard holds his torch in front of himself, and both can laugh. */
+  private friendly = false;
+  /** The lamp of the way behind the camera in the last picture. */
+  private fill = false;
   private behind = 0;
   private stopped = 0;
   private last: Vec3;
@@ -461,15 +468,14 @@ class AfterDark extends WorldGame {
   /** Slowly over the quiet campus while the card is read. */
   whileCard(dt: number) {
     this.cardT += dt;
-    const box = this.boxes[1]!,
-      a = this.cardT * 0.05 + 0.6;
-    const middle = this.middle(this.w);
-    this.now.look.copy(middle).setY(box.at[1] + 5);
-    this.now.at.set(
-      middle.x + Math.sin(a) * 46,
-      box.at[1] + 19,
-      middle.z + Math.cos(a) * 46,
-    );
+    // Up from the gate, over the way and its lamps.
+    const [x, y, z] = this.last,
+      yaw = this.ctx.player.yaw() + Math.sin(this.cardT * 0.13) * 0.22;
+    const rise = 2.4 + Math.sin(this.cardT * 0.1) * 0.6;
+    this.now.at.set(x + Math.sin(yaw) * 1.5, y + rise, z + Math.cos(yaw) * 1.5);
+    this.now.look
+      .copy(this.now.at)
+      .add(this.w.set(-Math.sin(yaw) * 10, -0.2, -Math.cos(yaw) * 10));
     const camera = this.ctx.camera as PerspectiveCamera;
     camera.position.copy(this.now.at);
     camera.lookAt(this.now.look);
@@ -670,7 +676,7 @@ class AfterDark extends WorldGame {
   }
   private *pull(i: number): Story {
     const box = this.boxes[i]!;
-    this.inBox(box, [-0.2, 1.42, -1.12], [-0.42, 1.0, -0.1], 0.55);
+    this.inBox(box, [-0.3, 1.42, -0.98], [-0.47, 1.0, -0.12], 0.55);
     this.hands = 'lever';
     this.goal = 'Pull the big lever down: hold E.';
     this.todo = 'lever';
@@ -689,7 +695,7 @@ class AfterDark extends WorldGame {
     yield 0.35;
     // Look round: the lamps of this part come on.
     this.hands = 'none';
-    this.inBox(box, [0.35, 1.75, -1.25], [-3, 2.8, -14], 0.8);
+    this.inBox(box, [0.3, 3.1, -1.7], [-1.5, 2.2, -14], 1);
     yield 0.45;
     this.flash.push({ t: 0, zone: i });
     fxPlay('fx-night-block', { at: box.at, gain: 1 });
@@ -710,7 +716,7 @@ class AfterDark extends WorldGame {
     const { bin } = this,
       p = bin.group.position,
       at: Vec3 = [p.x, p.y, p.z];
-    yield () => this.away(at) < 5.2 || this.away(this.boxes[1]!.at) < 6;
+    yield () => this.away(at) < 4.4 || this.away(this.boxes[1]!.at) < 6;
     this.goal = 'What was that?';
     this.loops.crickets.set({ gain: 0 });
     if (this.scare) {
@@ -729,23 +735,19 @@ class AfterDark extends WorldGame {
     const dx = f[0] - at[0],
       dz = f[2] - at[2],
       d = Math.max(0.5, Math.hypot(dx, dz));
-    // Across right before your feet, and a few steps on.
-    const over: Vec3 = [
-      at[0] + dx * 0.92 + dz * 0.12,
-      0,
-      at[2] + dz * 0.92 - dx * 0.12,
-    ];
-    const side = Math.min(3.2, d);
+    // Straight at you, past your ear, and there it sits down.
+    const over: Vec3 = [f[0] - dz * 0.1, 0, f[2] + dx * 0.1];
     const away: Vec3 = [
-      at[0] + dx * 0.55 + (dz / d) * side,
+      f[0] - (dx / d) * 0.9 + (dz / d) * 2,
       0,
-      at[2] + dz * 0.55 - (dx / d) * side,
+      f[2] - (dz / d) * 0.9 - (dx / d) * 2,
     ];
     this.cat.leap(
       [at[0], 0, at[2]],
       over,
       ground(walkMap.query!, away, 1.2) ?? away,
     );
+    if (this.scare) slowMotion(0.45, 0.5);
     if (this.scare) {
       shake(0.12, 0.4);
       fxPlay('fx-night-fright', { gain: 0.7 });
@@ -774,8 +776,21 @@ class AfterDark extends WorldGame {
     this.goal = 'Somebody stands at the box.';
     yield () => this.away(at) < 3.2 || this.away(this.boxes[1]!.at) < 1.6;
     this.message('Assalam o alaikum, sir … ?', undefined, 2);
+    // Your eyes stay on him, two steps away.
+    const f = this.ctx.player.feet(),
+      face = new Vector3(p.x, p.y + 1.35, p.z),
+      eye = new Vector3(f[0], f[1] + EYES, f[2]),
+      far = Math.hypot(f[0] - p.x, f[2] - p.z);
+    if (far < 1.9)
+      eye.set(
+        p.x + Math.sin(this.board.rotation.y + Math.PI) * 2.2,
+        p.y + EYES,
+        p.z + Math.cos(this.board.rotation.y + Math.PI) * 2.2,
+      );
+    this.glare = 0.6;
     this.lookAt(at);
-    yield 1.3;
+    this.shot(eye, face, 0.45);
+    yield 1.5;
     this.boardT = 0;
     if (this.scare) shake(0.04, 0.3);
     yield 0.62;
@@ -783,13 +798,16 @@ class AfterDark extends WorldGame {
     this.voice('gasp');
     heartbeat(0);
     yield 0.9;
+    this.shot(eye, new Vector3(p.x, p.y + 0.5, p.z), 0.5);
     this.message(
       'Cardboard! From the open house. I said salam to cardboard.',
       undefined,
       4,
     );
     this.voice('laugh');
-    yield 0.8;
+    yield 1.6;
+    yield* this.home(0.4);
+    this.glare = 0.42;
   }
 
   private *mopFalls(): Story {
@@ -898,6 +916,7 @@ class AfterDark extends WorldGame {
     fxPlay('fx-night-click', { at: [face.x, face.y, face.z] });
     lookTo({ black: 0 }, 0.05);
     this.stranger = true;
+    this.goal = 'Who is that?!';
     this.message('KAUN HAI?!', GUARD, 1.8);
     this.voice('boo', [face.x, face.y, face.z], true);
     if (this.scare) {
@@ -910,6 +929,7 @@ class AfterDark extends WorldGame {
     this.voice('gasp', undefined, undefined, 0.15);
     yield 1.5;
     heartbeat(0);
+    this.friendly = true;
     this.guard.play(FRIGHT);
     this.message('AAAH! … Oh. It is only you, beta.', GUARD, 3.4);
     this.voice('gasp', [face.x, face.y, face.z], true);
@@ -921,11 +941,12 @@ class AfterDark extends WorldGame {
     this.voice('laugh', undefined, undefined, 0.3);
     yield 1.9;
     this.message(
-      'The battery is dead, I held it wrong. Pull, beta, I give you light.',
+      'Your battery is dead, beta. Pull again, I give you light.',
       GUARD,
       5,
     );
     this.guard.look.copy(box.world(gx, 0.4, gz, new Vector3()));
+    this.friendly = false;
     this.inBox(box, [gx - 0.18, 1.5, -1.3], [gx - 0.06, 0.42, gz - 0.12], 0.8);
     this.hands = 'cord';
     this.goal = MAKE.generator;
@@ -962,9 +983,16 @@ class AfterDark extends WorldGame {
     const high = box.world(0, 0, -2, new Vector3());
     high.lerp(middle, -0.35).setY(box.at[1] + 30);
     this.has = false;
-    this.shot(high, middle.setY(box.at[1] + 2), 3.4);
+    middle.setY(box.at[1] + 2);
+    // A blink, not a flight through the roofs. Then slowly nearer.
+    lookTo({ black: 1 }, 0.12);
+    yield 0.35;
+    this.shot(high, middle, 0);
+    yield 0.02;
+    this.shot(high.clone().lerp(middle, 0.16), middle, 9);
+    lookTo({ black: 0 }, 0.5);
     this.goal = 'Look!';
-    yield 2.2;
+    yield 1.6;
     for (const i of [3, 0, 2, 1]) {
       this.flash.push({ t: 0, zone: i });
       this.boxes[i]!.light(true);
@@ -982,8 +1010,15 @@ class AfterDark extends WorldGame {
     this.stranger = false;
     this.guard.stand(LIGHTS);
     this.friend.stand(EASY);
-    this.shot(cam, box.world(0.05, 1.12, -1.6, new Vector3()), 2.4);
-    yield 1.9;
+    lookTo({ black: 1 }, 0.2);
+    yield 0.4;
+    const group = box.world(0.05, 1.12, -1.6, new Vector3());
+    this.shot(cam.clone().lerp(group, -0.25), group, 0);
+    this.fill = true;
+    yield 0.02;
+    this.shot(cam, group, 4);
+    lookTo({ black: 0 }, 0.4);
+    yield 0.6;
     this.friend.play(CHEER);
     this.voice('laugh', box.at);
     this.message('Four boxes, one cat and one mop. Shabash!', GUARD, 4);
@@ -1364,6 +1399,23 @@ class AfterDark extends WorldGame {
 
   private shine(dt: number) {
     const { light, torch, open: box } = this;
+    if (this.fill) {
+      const eye = this.axes();
+      torch.group.visible = false;
+      light.at
+        .copy(eye)
+        .addScaledVector(this.ahead, -1.2)
+        .addScaledVector(this.right, -1)
+        .setY(eye.y + 0.9);
+      light.dir
+        .copy(eye)
+        .addScaledVector(this.ahead, 3.4)
+        .sub(light.at)
+        .normalize();
+      light.strength = 3.6;
+      light.shine();
+      return;
+    }
     if (this.stranger) return this.strangerShines(dt);
     const eye = this.axes();
     const left = this.hands !== 'walk';
@@ -1396,7 +1448,7 @@ class AfterDark extends WorldGame {
           ? 1
           : 0.08
         : 1;
-    const near = this.cinema ? 0.62 : 1;
+    const near = this.cinema ? this.glare : 1;
     light.strength =
       this.torchOn && this.dark
         ? TORCH * shaky * near * (1 + this.boost * 2)
@@ -1417,9 +1469,21 @@ class AfterDark extends WorldGame {
       .addScaledVector(this.right, -0.24)
       .addScaledVector(this.up, -0.5)
       .addScaledVector(this.ahead, 0.36);
-    const chin = this.hands === 'empty' && !guard.busy;
+    const chin = this.hands === 'empty';
     guardTorch.group.updateWorldMatrix(true, false);
-    if (chin) {
+    if (this.friendly) {
+      // He nearly dropped it: now it shines at him from the side, and shakes.
+      const s = guard.busy ? 0.05 : 0.015;
+      this.w.set(
+        0.55 + s * Math.sin(this.t * 19),
+        1.28 + s * Math.sin(this.t * 23),
+        -1.05,
+      );
+      guard.world(this.w, light.at);
+      this.w.set(0, 1.36, 0);
+      guard.world(this.w, this.w).sub(light.at);
+      light.strength = 2.4;
+    } else if (chin) {
       this.w.set(0.04, 1.36, -0.27);
       guard.world(this.w, light.at);
       this.w.set(0, 1.62, -0.06);
@@ -1560,6 +1624,7 @@ class AfterDark extends WorldGame {
       case 'cord':
         return 'Hold E: pull the cord out · let go: it runs back';
       default:
+        if (this.cinema) return 'Look!';
         return this.near
           ? 'E: open the box'
           : 'W A S D: walk · Shift: run · Mouse: look';
@@ -1578,7 +1643,7 @@ class AfterDark extends WorldGame {
         state:
           i < this.done ? 'on' : i === this.done && this.dark ? 'now' : 'next',
       })),
-      ...(this.dark && box && !this.cinema
+      ...(this.torchOn && box && !this.cinema && this.todo !== 'watch'
         ? {
             arrow: {
               angle: this.toward(box.at),

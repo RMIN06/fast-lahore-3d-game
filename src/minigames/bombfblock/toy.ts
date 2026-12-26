@@ -85,10 +85,10 @@ export class ToyKit {
     if (canvas && g) {
       canvas.width = canvas.height = 64;
       const soft = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-      soft.addColorStop(0, 'rgba(255,255,255,1)');
-      soft.addColorStop(0.12, 'rgba(255,170,140,.85)');
-      soft.addColorStop(0.4, 'rgba(255,60,30,.22)');
-      soft.addColorStop(1, 'rgba(255,40,20,0)');
+      soft.addColorStop(0, 'rgba(255,120,90,.9)');
+      soft.addColorStop(0.12, 'rgba(255,60,36,.6)');
+      soft.addColorStop(0.4, 'rgba(255,30,14,.16)');
+      soft.addColorStop(1, 'rgba(255,20,10,0)');
       g.fillStyle = soft;
       g.fillRect(0, 0, 64, 64);
       glow = new THREE.CanvasTexture(canvas);
@@ -118,7 +118,7 @@ export class ToyBox {
   constructor(parent: THREE.Object3D, kit: ToyKit) {
     this.lamp = new THREE.MeshStandardMaterial({
       color: 0x5a0d08,
-      emissive: 0xff2412,
+      emissive: 0xff1206,
       emissiveIntensity: 0,
       roughness: 0.25,
     });
@@ -160,7 +160,7 @@ export class ToyBox {
   /** The lamp: `on` 0..1, and how big its light looks from afar. */
   light(on: number, size = 0.7) {
     this.lit = on;
-    this.lamp.emissiveIntensity = on * 5;
+    this.lamp.emissiveIntensity = on * 1.5;
     this.halo.visible = on > 0.02;
     this.halo.scale.setScalar(size * (0.35 + 0.65 * on));
   }

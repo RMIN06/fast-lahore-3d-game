@@ -17,6 +17,8 @@ import { lathe, piece, rot, Workshop } from '../../sports/props';
 const EDGE = 0.86;
 /** Sharpness of the shadow picture (px). */
 const FINE = 1024;
+/** Pictures of the game for one of the shadow. */
+const EVERY = 2;
 const AHEAD = new Vector3(0, 0, -1);
 
 /** A steel torch that lies along −z; its lens is at 0, 0, −0.075. */
@@ -142,7 +144,8 @@ export class TorchLight {
     // Before the first thing of the picture is drawn, once a frame.
     hook.onBeforeRender = (renderer, scene, camera) => {
       const { frame } = renderer.info.render;
-      if (frame === this.seen || !this.on) return;
+      // Every second picture is enough: the light moves like a hand.
+      if (!this.on || (frame >= this.seen && frame < this.seen + EVERY)) return;
       this.seen = frame;
       this.draw(renderer as WebGLRenderer, scene as Scene, camera);
     };

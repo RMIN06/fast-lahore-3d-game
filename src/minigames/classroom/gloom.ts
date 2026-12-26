@@ -1,4 +1,4 @@
-import type { Light, Object3D, Scene } from 'three';
+import type { Light, Mesh, MeshStandardMaterial, Object3D, Scene } from 'three';
 import { air } from '../../realism/atmosphere';
 import { roomUniforms } from '../../realism/rooms-materials';
 import { ease } from './stage';
@@ -52,6 +52,9 @@ export class Gloom {
 
   private readonly lights: Light[] = [];
   private readonly power: number[] = [];
+  /** Furniture has a sky of its own, which the scene does not turn down. */
+  private readonly shiny: MeshStandardMaterial[] = [];
+  private readonly shine0: number[] = [];
   private readonly scene: Scene | undefined;
   private readonly kept = {
     env: 1,
@@ -76,6 +79,9 @@ export class Gloom {
     const scene = (this.scene = top as Scene);
     scene.traverse((o) => {
       if ((o as Light).isLight) this.lights.push(o as Light);
+      const m = (o as Mesh).material as MeshStandardMaterial | undefined;
+      if (m?.envMap && m.name === 'furniture' && !this.shiny.includes(m))
+        this.shiny.push(m);
     });
     const before = scene.onBeforeRender,
       after = scene.onAfterRender;
@@ -151,6 +157,11 @@ export class Gloom {
       this.power[i] = l.intensity;
       l.intensity *= people;
     }
+    for (let i = 0; i < this.shiny.length; i += 1) {
+      const m = this.shiny[i]!;
+      this.shine0[i] = m.envMapIntensity;
+      m.envMapIntensity *= people;
+    }
     uPanel.value.toArray(kept.panel);
     uDayL.value.toArray(kept.dayL);
     uSunL.value.toArray(kept.sun);
@@ -198,6 +209,8 @@ export class Gloom {
     scene!.environmentIntensity = kept.env;
     for (let i = 0; i < this.lights.length; i += 1)
       this.lights[i]!.intensity = this.power[i]!;
+    for (let i = 0; i < this.shiny.length; i += 1)
+      this.shiny[i]!.envMapIntensity = this.shine0[i]!;
     uPanel.value.fromArray(kept.panel);
     uDayL.value.fromArray(kept.dayL);
     uSunL.value.fromArray(kept.sun);

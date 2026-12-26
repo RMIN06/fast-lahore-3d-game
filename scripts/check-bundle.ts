@@ -5,6 +5,10 @@ import { join } from 'node:path';
 // (ARCHITECTURE §7: < 40 MB). Run after `npm run build`.
 
 const BUDGET = 40 * 1024 * 1024;
+/** All files together, so that games do not grow without end either. */
+const ALL = 50 * 1024 * 1024;
+/** Only loaded when its game or card opens: spoken commentary, callers of the radio, photos of the hunt, pictures of the start cards. */
+const LATER = /\/(audio\/(commentary-|radio\/)|mystery\/|games\/cards\/)/;
 const walk = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)],
@@ -16,16 +20,21 @@ try {
   const files = all
     .filter((f) => !all.includes(`${f}.gz`))
     .map((f) => ({ f, bytes: statSync(f).size }));
-  const total = files.reduce((s, x) => s + x.bytes, 0);
+  const everything = files.reduce((s, x) => s + x.bytes, 0);
+  const later = files
+    .filter(({ f }) => LATER.test(f.replaceAll('\\', '/')))
+    .reduce((s, x) => s + x.bytes, 0);
+  const total = everything - later;
   for (const { f, bytes } of files
     .sort((a, b) => b.bytes - a.bytes)
     .slice(0, 6))
     console.log(`${(bytes / 1024 / 1024).toFixed(2).padStart(7)} MB  ${f}`);
+  const mb = (n: number) => (n / 1024 / 1024).toFixed(2);
   console.log(
-    `dist total: ${(total / 1024 / 1024).toFixed(2)} MB of ${BUDGET / 1024 / 1024} MB budget (${files.length} files).`,
+    `first download: ${mb(total)} of ${mb(BUDGET)} MB; with what comes later: ${mb(everything)} of ${mb(ALL)} MB (${files.length} files).`,
   );
-  if (total > BUDGET) {
-    console.error('Initial download is over budget.');
+  if (total > BUDGET || everything > ALL) {
+    console.error('The download is over budget.');
     process.exitCode = 1;
   }
 } catch (error) {

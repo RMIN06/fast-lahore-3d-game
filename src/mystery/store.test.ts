@@ -6,6 +6,7 @@ import { CASES, ITEMS, STORY } from './data';
 import { contradictions } from './detective';
 import { helperLine } from './helpers';
 import { PHOTO_POINTS, PIECES, TOLD_AFTER } from './hunt';
+import { stage } from './photo';
 import { positionOf } from './spots';
 import {
   ALL_POINTS,
@@ -262,4 +263,23 @@ test('three friends tell the truth, Danish never does', () => {
 
 test('nothing is there to use before the world is loaded', () => {
   expect(extras.targets).toEqual([]);
+});
+
+test('only a search that goes on takes the mouse, leaving does not', () => {
+  const requestPointerLock = vi.fn();
+  stage.current = {
+    gl: { domElement: { requestPointerLock } },
+  } as unknown as NonNullable<typeof stage.current>;
+  s().ask('story');
+  s().close();
+  expect(requestPointerLock).not.toHaveBeenCalled();
+  s().ask('story');
+  s().start('story');
+  s().close();
+  expect(requestPointerLock).toHaveBeenCalledTimes(1);
+  s().show({ kind: 'esc' });
+  s().leave();
+  s().close();
+  expect(requestPointerLock).toHaveBeenCalledTimes(1);
+  stage.current = undefined;
 });

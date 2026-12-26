@@ -237,6 +237,15 @@ export class Passers {
     for (let i = 0; i < this.all.length; i += 1) this.all[i]!.update(dt, you);
   }
 
+  /** Who stands in the lens is not drawn: one runs past, not through them. */
+  clearLens(eye: { x: number; y: number; z: number }) {
+    for (const p of this.all)
+      if (p.used)
+        p.rig.group.visible =
+          Math.hypot(p.at[0] - eye.x, p.at[2] - eye.z) > 0.62 ||
+          Math.abs(p.at[1] + 1 - eye.y) > 1.2;
+  }
+
   /** The nearest places get people first. */
   private share(you: readonly number[]) {
     const far = (c: Crowd) => {

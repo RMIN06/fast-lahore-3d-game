@@ -78,6 +78,8 @@ interface Runner {
   /** Seconds that they still stagger. */
   hurt: number;
   bag: Group;
+  /** In front of the lens: there, but not drawn. */
+  close: boolean;
 }
 interface Trap {
   s: number;
@@ -222,6 +224,7 @@ export class RushScene implements Scene {
         speed: 4,
         hurt: 0,
         bag,
+        close: false,
       };
       this.crowd.push(r);
       this.send(r, 5 + i * 3.4);
@@ -301,6 +304,8 @@ export class RushScene implements Scene {
   }
   private lane = (s: number, off: number) =>
     clamp(off, -this.free(s, 0), this.free(s, 1));
+  /** The side with more room: 1 or −1. */
+  private roomy = (s: number) => (this.free(s, 1) >= this.free(s, 0) ? 1 : -1);
   private wide = (s: number) => this.free(s, 0) + this.free(s, 1);
 
   /** The ground under a place of the way. */
@@ -390,6 +395,7 @@ export class RushScene implements Scene {
     while (this.quiet(s) && s < this.door.s) s += 2;
     const show = s < this.door.s - 6 && s > this.s + 3;
     r.who.root.visible = r.bag.visible = show;
+    r.close = false;
     r.s = s;
     r.speed = random() < 0.25 ? -2.6 : 3.3 + random() * 1.9;
     r.off = r.want = this.lane(s, (random() - 0.5) * 3.4);
@@ -570,10 +576,10 @@ export class RushScene implements Scene {
       if (r.s < this.s - 6 || r.s > this.s + 46) {
         // Only while there is room before the door.
         if (this.s < this.door.s - 26) this.send(r, 22 + this.w.random() * 14);
-        else r.who.root.visible = r.bag.visible = false;
+        else r.who.root.visible = r.bag.visible = r.close = false;
         continue;
       }
-      if (!r.who.root.visible) continue;
+      if (!r.who.root.visible && !r.close) continue;
       r.hurt = Math.max(0, r.hurt - dt);
       let v = r.hurt > 0 ? 0.8 * Math.sign(r.speed) : r.speed;
       // They stop and stare when something happens before them, each in a place of their own.
@@ -592,10 +598,13 @@ export class RushScene implements Scene {
         r.want = 0;
         v *= 1.5;
         if (r.s > this.door.s + 0.8 || (this.ends >= 0 && !this.late)) {
-          r.who.root.visible = r.bag.visible = false;
+          r.who.root.visible = r.bag.visible = r.close = false;
           continue;
         }
       }
+      // Nobody runs over somebody who slides.
+      if (r.speed > 0 && this.s > this.door.s - 6 && r.s < this.s)
+        v = Math.min(v, Math.max(0, r.s > this.s - 1.6 ? 0 : this.speed * 0.7));
       r.s += v * dt;
       const ds = r.s - this.s,
         off = r.off - this.off;
@@ -623,6 +632,11 @@ export class RushScene implements Scene {
         z + Math.cos(yaw) * 0.2,
       );
       r.bag.rotation.set(-0.12, yaw + Math.PI, 0, 'YXZ');
+      // While papers fall, nobody stands between the camera and you.
+      const near =
+        (this.on?.kind === 'collide' ? 2.4 : 1.15) + (r.close ? 0.2 : 0);
+      r.close = Math.hypot(x - this.eye.x, z - this.eye.z) < near;
+      r.who.root.visible = r.bag.visible = !r.close;
       if (
         r.hurt <= 0 &&
         this.trip <= 0 &&
@@ -662,7 +676,7 @@ export class RushScene implements Scene {
     if (next.kind === 'collide') {
       for (const r of this.crowd)
         if (Math.abs(r.s - next.s) < 3.4)
-          r.who.root.visible = r.bag.visible = false;
+          r.who.root.visible = r.bag.visible = r.close = false;
       this.goal = 'Oh no…';
     }
   }
@@ -829,6 +843,9 @@ export class RushScene implements Scene {
     const { s } = this.on!;
     const HIT = 1.25;
     const { tmp } = this;
+    // You step aside: the camera sees both on the ground past your shoulder.
+    const place = this.lane(this.s, -0.75 * this.roomy(s));
+    this.off += (place - this.off) * Math.min(1, dt * 3);
     this.beside(s, 0, tmp);
     const mx = tmp.x,
       my = tmp.y,
@@ -1139,7 +1156,7 @@ export class RushScene implements Scene {
       const up =
         smooth((this.at - 1.1) / 0.5) * (1 - smooth((this.at - 4.8) / 1.8));
       // To the free side of the way; both on the ground stay in the picture.
-      const o = this.lane(this.s - 1.5, this.off > 0 ? -1.7 : 1.7);
+      const o = this.lane(this.s - 2.3, 1.1 * this.roomy(on.s));
       eye.set(p.x - p.tz * o, y + 1.78, p.z + p.tx * o);
       this.clear();
       track.at(on.s, p);

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { face } from '../live/faces';
 import json from '../../../data/stories/farewell.json';
 
 const text = z.string().min(1);
@@ -8,7 +9,9 @@ const place = z.strictObject({
   /** Share of the area's box where the search for open ground begins. */
   at: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]),
 });
-const friends = z.array(z.strictObject({ id: text, name: text })).length(5);
+const friends = z
+  .array(z.strictObject({ id: text, name: text, person: face }))
+  .length(5);
 
 export const farewellSchema = z.strictObject({
   version: z.literal(2),

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { fxPlay, fxWant } from '../fx/sound';
 import type { Badge } from './hunt';
+import { usePageClass } from './page-class';
 
 /** A handwritten note. */
 export function Paper({ text }: { text: string }) {
@@ -35,16 +36,6 @@ export function Pips({ digits, step }: { digits: number[]; step: number }) {
       </i>
     </span>
   );
-}
-
-/** A class on the page while a sign hangs there: the clock and compass make room (start-card.css). */
-export function usePageClass(name: string, on: boolean) {
-  useEffect(() => {
-    if (!on) return;
-    const page = document.documentElement;
-    page.classList.add(name);
-    return () => page.classList.remove(name);
-  }, [name, on]);
 }
 
 /** The same sign on two chains that every small game has before and in the play. */
