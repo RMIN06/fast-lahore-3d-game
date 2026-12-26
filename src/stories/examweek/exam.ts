@@ -861,7 +861,7 @@ export class ExamScene implements Scene {
       );
     else reach(hand, 0.24, DESK + 0.04, -0.34, calm);
     reach(other, -0.2, DESK + 0.03, -0.4, calm);
-    you.root.visible = this.part !== 'mark' && this.part !== 'party';
+    you.root.visible = !['down', 'mark', 'party', 'over'].includes(this.part);
   }
 
   private camera(dt: number) {

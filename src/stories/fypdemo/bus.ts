@@ -20,7 +20,7 @@ const RX = 0.52,
 /** Round of the road where the stop is, and where the bus waits (turns). */
 const HOME = 0.25,
   STOP = 0.735;
-const BAG = new Vector3(0.62, -0.78 + 0.2, -1.42);
+const BAG = new Vector3(0.62, -0.78 + 0.12, -1.02);
 
 export class BusMachine extends Machine {
   readonly seconds = 11;
@@ -513,9 +513,10 @@ export class BusMachine extends Machine {
       look.set(0.25, 0.3, -1.05);
       return 56;
     }
-    eye.set(0.35, 0.35, -0.35);
-    look.set(BAG.x, BAG.y + 0.42, BAG.z);
-    return 52;
+    // Down on the floor, before her shoes.
+    eye.set(-0.05, -0.12, -0.5);
+    look.set(BAG.x, BAG.y + 0.14, BAG.z);
+    return 46;
   }
 
   stop() {

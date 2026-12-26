@@ -549,6 +549,7 @@ export class ProjectDemo implements Session {
 
   private work(dt: number) {
     const { judges, grabbed: p, want, mouse } = this;
+    this.you.root.visible = true;
     judges.update(dt);
     if (this.jerk > 0) this.jerk -= dt;
     // The hand: at the mouse, or exactly on what it holds.
@@ -811,6 +812,8 @@ export class ProjectDemo implements Session {
   /** Behind the start card the camera looks at the machine. */
   whileCard(dt: number) {
     const a = (this.t += dt);
+    // Your own head would hide the machine.
+    this.you.root.visible = false;
     this.eye.set(Math.sin(a * 0.2) * 0.5, 0.72, 1.15);
     this.look.set(0, 0.24, -0.1);
     this.film(dt, 46, 3);

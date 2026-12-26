@@ -53,7 +53,10 @@ export class Kit {
     );
     m.position.set(x, y, z);
     if (turn) m.rotation.set(...turn);
-    m.castShadow = m.receiveShadow = true;
+    m.receiveShadow = true;
+    // Nobody sees the shadow of a screw, but it costs as much as a table's.
+    shape.computeBoundingSphere();
+    m.castShadow = shape.boundingSphere!.radius > 0.045;
     to.add(m);
     return m;
   }

@@ -223,7 +223,7 @@ function week(lazy: boolean) {
       } else if (s.book.done) {
         mouse(undefined);
         if (pause <= 0) key('KeyD');
-      } else mouse(s.target().clone());
+      } else mouse(s.target(0.008).clone());
     } else if (s instanceof RushScene) {
       mouse(undefined);
       if (pause <= 0) key('Space');
@@ -234,12 +234,15 @@ function week(lazy: boolean) {
       if (pause <= 0) key('Space');
     }
   };
+  let read = 0;
   while (!game.result()) {
     seconds += dt;
     pause -= dt;
     if (seconds > 900) throw new Error(`Still at ${states.at(-1)}`);
     if (!lazy) act();
     game.update(dt);
+    if (game.scene instanceof NightScene)
+      read = Math.max(read, game.scene.result.read.length);
     const hud = game.hud();
     const state = hud.classroom!.state.split(':').slice(0, 2).join(':');
     if (states.at(-1) !== state) states.push(state);
@@ -253,6 +256,7 @@ function week(lazy: boolean) {
     texts,
     states,
     seconds,
+    read,
     bodies: bodies(),
     left: ctx.scene.children.length,
   };
@@ -262,6 +266,8 @@ describe('a whole week', () => {
   test('a good student reads, runs, writes, and gets good marks', () => {
     const w = week(false);
     expect(w.result.score.days).toBe(3);
+    // Not by lucky guesses: the book has been read.
+    expect(w.read).toBeGreaterThan(3);
     expect(w.result.score.marks).toBeGreaterThan(15);
     for (const act of ['night', 'rush', 'exam'])
       for (const d of [1, 2, 3]) expect(w.states).toContain(`day${d}:${act}`);
