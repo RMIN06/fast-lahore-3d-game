@@ -1,0 +1,46 @@
+# The browser tests on GitHub's own computers, many at the same time.
+# Runs only when the branch feature/browser-tests is pushed.
+name: Browser tests
+on:
+  push:
+    branches: [feature/browser-tests]
+permissions:
+  contents: read
+concurrency:
+  group: browser-tests
+  cancel-in-progress: true
+jobs:
+  try:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Which graphics
+        shell: bash
+        run: |
+          cat > gl.mjs <<'X'
+          import { chromium } from '@playwright/test';
+          const b = await chromium.launch({ channel: 'chromium', args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=default'] });
+          const p = await b.newPage();
+          console.log(await p.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2'); const e = g?.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'no webgl2'; }));
+          await b.close();
+          X
+          node gl.mjs
+      - name: Three tests
+        run: npx playwright test tests/smoke.spec.ts tests/phone.spec.ts tests/classroom.spec.ts --reporter=list
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: failed-${{ matrix.os }}
+          path: test-results
+          retention-days: 3
