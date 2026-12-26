@@ -1,4 +1,5 @@
-import { describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
+import { useConductStore } from '../../state/conduct-store';
 import { rng } from '../../systems/npc';
 import {
   BLIND,
@@ -10,8 +11,8 @@ import {
   sight,
   tickWatch,
 } from './mind';
-import { EXACT, Parathas, START_WIDTH, worth } from './parathas';
-import { SneakGame } from './sneak';
+import { COURSES, COURSE_SECONDS, Registration } from './courses';
+import { CLASS_SECONDS, SneakGame } from './sneak';
 import { TEACHERS } from './teachers';
 import { roomContext } from './testing';
 
@@ -63,28 +64,33 @@ test('every teacher turns, the first turns always come with a sign', () => {
   }
 });
 
-describe('Paratha Stack', () => {
-  const until = (g: Parathas, x: number) => {
-    for (let i = 0; i < 2000 && Math.abs(g.now.x - x) > 0.01; i += 1)
-      g.update(1 / 240);
-  };
-  test('an exact drop keeps the width, a crooked one is cut, a miss starts again', () => {
-    const g = new Parathas(rng(2));
-    until(g, 0.5);
-    expect(g.drop()).toBe('good');
-    until(g, g.pile[1]!.x);
-    expect(g.drop()).toBe('perfect');
-    expect(g.now.w).toBeCloseTo(START_WIDTH, 2);
-    until(g, g.pile[2]!.x + 0.1);
-    expect(g.drop()).toBe('good');
-    expect(g.now.w).toBeLessThan(START_WIDTH - 0.08);
-    expect(g.crumbs.length).toBe(1);
-    until(g, 1);
-    expect(g.drop()).toBe('miss');
-    expect(g.drop()).toBeUndefined();
-    for (let i = 0; i < 60; i += 1) g.update(1 / 30);
-    expect(g.height).toBe(0);
-    expect(worth('perfect', 1)).toBeGreaterThan(worth('good', 0));
+describe('course registration', () => {
+  const total = COURSE_SECONDS.reduce((n, s) => n + s, 0);
+  test('holding saves all five, with time to spare for hiding', () => {
+    const page = new Registration();
+    let t = 0,
+      saved = 0;
+    while (!page.complete && t < 200) {
+      if (page.update(DT, true) === 'saved') saved += 1;
+      t += DT;
+    }
+    expect(saved).toBe(COURSES.length);
+    expect(t).toBeCloseTo(total, 0);
+    expect(total).toBeLessThan(CLASS_SECONDS * 0.45);
+  });
+  test('a short break costs nothing, a long one a little, a saved course stays', () => {
+    const page = new Registration();
+    while (page.done < 1) page.update(DT, true);
+    for (let i = 0; i < 60; i += 1) page.update(DT, true);
+    const { part } = page;
+    for (let i = 0; i < 60; i += 1) page.update(DT, false);
+    expect(page.part).toBe(part);
+    for (let i = 0; i < 3000; i += 1) page.update(DT, false);
+    expect(page.part).toBe(0);
+    expect(page.done).toBe(1);
+    // Only the teacher can take it away again.
+    page.lose();
+    expect(page.done).toBe(0);
   });
 });
 
@@ -92,68 +98,67 @@ describe('Paratha Stack', () => {
 function play(mode: string, seed: number, reaction: number, careless = false) {
   const ctx = roomContext('C-1-CS1', seed);
   const game = new SneakGame(ctx, mode);
-  // Pressed at what the last picture showed.
-  let now = 0;
-  const press = (code: string) => {
-    ctx.input.down(code, now);
-    ctx.input.up(code, now);
-  };
-  ctx.input.frame(now, 0);
-  let danger = 0,
+  let now = 0,
+    down = false,
+    danger = 0,
     calm = 0,
-    stats = { points: 0, stars: 0, caught: 0 };
-  for (let i = 0; i < 30 * 600 && !game.result(); i += 1) {
-    const { state } = game.hud().classroom;
-    const [phase, , doing, phone] = state.split('|');
-    if (phase === 'class') {
-      const bad = doing !== 'write';
-      danger = bad ? danger + DT : 0;
-      calm = bad ? 0 : calm + DT;
-      const out = phone === 'out';
-      if (!careless && out && danger > reaction) press('Mouse2');
-      if (!out && (careless || calm > reaction + 0.3)) press('Mouse2');
-      if (game.hud().classroom.keys[0]?.label.startsWith('reject'))
-        press('KeyE');
-      // A fair player: near the middle, not exactly on it.
-      const g = (game as unknown as { game: Parathas }).game;
-      const top = g.pile[g.pile.length - 1]!;
-      if (Math.abs(g.now.x - top.x) < EXACT * (i % 3 ? 1 : 2.4)) press('Space');
-    } else if (phase === 'end') press('Digit2');
-    else if (phase !== 'caught' && i % 5 === 0) press('Space');
+    scenes = 0,
+    last = '';
+  ctx.input.frame(now, 0);
+  for (let i = 0; i < 30 * 400 && !game.result(); i += 1) {
+    const [phase, , doing] = game.hud().classroom.state.split('|');
+    if (phase === 'caught' && last !== phase) scenes += 1;
+    last = phase!;
+    const bad = doing !== 'write';
+    danger = bad ? danger + DT : 0;
+    calm = bad ? 0 : calm + DT;
+    const want: boolean =
+      phase === 'class' &&
+      (careless || (down ? danger < reaction : calm > reaction + 0.3));
+    if (want !== down) {
+      down = want;
+      if (down) ctx.input.down('Space', now);
+      else ctx.input.up('Space', now);
+    }
+    if (game.hud().classroom.keys[0]?.key === 'E') {
+      ctx.input.down('KeyE', now);
+      ctx.input.up('KeyE', now);
+    }
     now += DT * 1000;
     ctx.input.frame(now, DT);
     game.update(DT);
   }
-  stats = game.result()!.score as typeof stats;
+  // There is always an end.
+  const { score } = game.result()!;
   game.dispose();
   expect(ctx.scene.children.length).toBe(0);
-  return stats;
+  return { ...(score as Record<string, number>), scenes } as {
+    saved: number;
+    caught: number;
+    won: number;
+    scenes: number;
+  };
 }
 
 describe("don't get caught, played by a robot", () => {
+  beforeEach(() => useConductStore.setState({ notices: 0 }));
   const seeds = [1, 2, 3, 4, 5, 6];
-  const all = (mode: string, reaction: number, careless = false) =>
-    seeds.map((s) => play(mode, s, reaction, careless));
-  const mean = (list: { points: number }[]) =>
-    list.reduce((n, s) => n + s.points, 0) / list.length;
-
-  test.each(TEACHERS.map((t) => t.id))(
-    '%s: careful players get through, careless ones do not',
+  test.each(['day', ...TEACHERS.map((t) => t.id)])(
+    '%s: careful players save everything, careless ones are sent out',
     (id) => {
-      const careful = all(id, 0.35),
-        careless = all(id, 9, true);
-      if (process.env.SHOW)
-        console.log(id, JSON.stringify(careful), JSON.stringify(careless));
-      expect(careful.reduce((n, s) => n + s.caught, 0)).toBeLessThanOrEqual(2);
-      expect(careless.every((s) => s.caught === 3)).toBe(true);
-      expect(mean(careful)).toBeGreaterThan(mean(careless));
-      expect(careless.every((s) => s.stars <= 1)).toBe(true);
-      expect(careful.every((s) => s.stars >= 1)).toBe(true);
+      const careful = seeds.map((s) => play(id, s, 0.4));
+      if (process.env.SHOW) console.log(id, JSON.stringify(careful));
+      expect(careful.reduce((n, s) => n + s.won, 0)).toBeGreaterThanOrEqual(
+        // Hard is hard, but it can be done.
+        id === 'radar' ? 2 : 4,
+      );
+      expect(careful.reduce((n, s) => n + s.caught, 0)).toBeLessThanOrEqual(3);
+      // Nobody gets a notice for a warning.
+      expect(useConductStore.getState().notices).toBe(0);
+      const careless = play(id, 1, 9, true);
+      if (process.env.SHOW) console.log(id, JSON.stringify(careless));
+      expect(careless).toMatchObject({ caught: 3, won: 0, scenes: 3 });
+      expect(useConductStore.getState().notices).toBe(1);
     },
   );
-  test('the day has three classes and one result', () => {
-    const s = play('day', 9, 0.35);
-    expect(s.stars).toBeLessThanOrEqual(9);
-    expect(s.points).toBeGreaterThan(60);
-  });
 });

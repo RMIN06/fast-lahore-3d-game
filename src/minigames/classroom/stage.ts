@@ -137,6 +137,8 @@ export class ClassStage {
   stare = false;
   /** Notebooks lie on the desks. */
   notes = true;
+  /** The class stops in the middle of its movement; the others go on. */
+  frozen = false;
   private readonly hands: HeldThings;
   private readonly clock: WallClock | undefined;
   private readonly keys = new Set<string>();
@@ -373,6 +375,15 @@ export class ClassStage {
       }
   }
 
+  /** Everybody stops working and looks at one place, for so long (s). */
+  stare(x: number, y: number, z: number, seconds: number) {
+    for (const m of this.mates) {
+      m.act = undefined;
+      m.turn = seconds;
+      m.turnTo.set(x, y, z);
+    }
+  }
+
   /** Up to `count` people who are free do this, one after the other. */
   react(act: ActName, count: number, seconds: number, random: () => number) {
     const free = this.mates.filter((m) => !m.act);
@@ -517,6 +528,7 @@ export class ClassStage {
     pitch: number,
     fov: number,
     rate = 14,
+    roll = 0,
   ) {
     const camera = this.ctx.camera as PerspectiveCamera;
     this.eye.set(x, y, z);
@@ -546,14 +558,14 @@ export class ClassStage {
     const p = worldOf(this.room, this.eyeNow.x, this.eyeNow.y, this.eyeNow.z);
     camera.position.set(p[0], p[1], p[2]);
     camera.rotation.order = 'YXZ';
-    camera.rotation.set(pitch, this.room.yaw - yaw, 0);
+    camera.rotation.set(pitch, this.room.yaw - yaw, roll);
   }
 
   // ------------------------------------------------------------------- frame
 
   /** Everybody's body in this frame; call after the game has moved them. */
   update(dt: number) {
-    this.time += dt;
+    if (!this.frozen) this.time += dt;
     if (!this.guest) this.mouse();
     this.talk.update(dt);
     for (let i = 0; i < this.athletes.length; i += 1) {
@@ -564,7 +576,7 @@ export class ClassStage {
     const { frame, hands } = this;
     hands.begin();
     for (let i = 0; i < this.mates.length; i += 1)
-      this.live(this.mates[i]!, dt);
+      this.live(this.mates[i]!, this.frozen ? 0 : dt);
     hands.end();
     frame.updateMatrixWorld();
   }
@@ -632,6 +644,11 @@ export class ClassStage {
       m.look.y,
       m.seat.z - Math.cos(a) * 3,
     );
+  }
+
+  /** For things that a game changes outside of its own room. */
+  onEnd(undo: () => void) {
+    this.undo.push(undo);
   }
 
   /** Where a speaker is on the screen, for the captions. */

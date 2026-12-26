@@ -1,12 +1,16 @@
 /* Film tricks over the 3D picture and under every word of a game. */
-.screen-fx,
+/* No layer of its own: red light can only mix with what is in the same layer. */
+.screen-fx {
+  display: contents;
+}
+.screen-fx[hidden] {
+  display: none;
+}
 .screen-fx i {
   position: fixed;
+  z-index: 1;
   inset: 0;
   pointer-events: none;
-}
-.screen-fx {
-  z-index: 1;
 }
 .screen-fx__red {
   background: #a00808;
