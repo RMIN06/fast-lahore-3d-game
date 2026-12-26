@@ -1,129 +1,167 @@
 import { useEffect } from 'react';
 import { useAppStore } from '../state/app-store';
 import { useMiniGameStore } from '../state/minigame-store';
-import { useTaskStore } from '../state/task-store';
-import { clueById } from './data';
-import { HINT_AFTER, nextHintName, hintsReady, WARMTH_WORDS } from './hunt';
+import { boxById, clueById, itemById, ITEMS } from './data';
+import { HELP_COSTS, isTold, nextHelp } from './hunt';
 import type { Progress } from './hunt';
-import { hintPicture } from './hint-pictures';
-import { Pips } from './parts';
+import { Pips, usePageClass } from './parts';
 import { targetNow, useMysteryStore } from './store';
-import { minutes, titleOf } from './words';
-import type { Deed } from './schema';
+import type { Doing } from './store';
+import '../ui/start-card.css';
 import './mystery.css';
 
-/** What to do at a place where no key helps. */
-const HOW: Partial<Record<Deed, string>> = {
-  look: 'Stand on the mark and look straight up.',
-  still: 'Stand on the mark and do not move.',
-  circle: 'Walk around it once, all the way.',
-};
-
-/** Asks for the next hint, or says when there will be one. */
-function askHint() {
-  const { hunt, hint } = useMysteryStore.getState();
-  if (!hunt) return;
-  if (hunt.hints >= 3)
-    useTaskStore.getState().notify('You have all three hints for this one.');
-  else if (hunt.hints < hintsReady(hunt.seconds)) hint();
-  else
-    useTaskStore
-      .getState()
-      .notify(
-        `Look a little longer. The next hint comes in ${minutes(HINT_AFTER[hunt.hints]! - hunt.seconds)}.`,
-      );
+/** The one line at the top: what to do now. */
+function huntGoal(
+  hunt: Progress,
+  doing: Doing,
+  near: number,
+  here: boolean,
+): string | undefined {
+  const target = targetNow(hunt);
+  if (!target || doing === 'watch') return undefined;
+  if (doing === 'hold') return 'E puts it into your pocket';
+  if (doing === 'search') return 'Hold E: move it aside';
+  if (here) return 'It is here. Press E and search';
+  if (near > 0.55) return 'Very close. Look for the glow';
+  if (near > 0) return 'Follow your heartbeat';
+  if (isTold(hunt))
+    return `Go to: ${(clueById.get(target.id) ?? boxById.get(target.id))!.area}`;
+  return target.box
+    ? 'Find the box: it is at the place on the photo'
+    : 'Where is this? Walk to the place on the photo';
 }
 
-function HintLine({ hunt }: { hunt: Progress }) {
-  if (hunt.hints >= 3) return <>All hints used</>;
-  const ready = hunt.hints < hintsReady(hunt.seconds);
+function thingsGoal(
+  doing: Doing,
+  count: number,
+  thing: string | undefined,
+): string | undefined {
+  if (doing === 'watch') return undefined;
+  if (doing === 'hold') return 'E puts it into your pocket';
+  if (count === ITEMS.length) return 'You have them all. Shabash!';
+  return thing
+    ? 'It glitters in the circle on your map (M)'
+    : `Find what glitters: ${count} of ${ITEMS.length}`;
+}
+
+/** Words under a scene; they are read, then they go. */
+function CaptionLine() {
+  const caption = useMysteryStore((s) => s.caption);
+  const id = caption?.id;
+  const long = 3.2 + (caption?.text?.length ?? 0) * 0.055;
+  useEffect(() => {
+    if (id === undefined) return;
+    const timer = window.setTimeout(() => {
+      const s = useMysteryStore.getState();
+      if (s.caption?.id === id && s.doing !== 'hold') s.hush();
+    }, long * 1000);
+    return () => window.clearTimeout(timer);
+  }, [id, long]);
+  if (!caption) return null;
   return (
-    <span data-ready={ready}>
-      <kbd>H</kbd>{' '}
-      {ready
-        ? nextHintName(hunt)
-        : `hint in ${minutes(HINT_AFTER[hunt.hints]! - hunt.seconds)}`}
-    </span>
+    <p
+      key={caption.id}
+      className="mystery-caption"
+      role="status"
+      data-testid="mystery-caption"
+    >
+      <b>{caption.title}</b>
+      {caption.text && <span>{caption.text}</span>}
+    </p>
   );
 }
 
-/** The riddle in the corner while a hunt is on, with the phone that gets warm. */
+const leave = () => useMysteryStore.getState().leave();
+
+/** What one sees while a photo or the search for hidden things is on. */
 export default function MysteryHud() {
   const hunt = useMysteryStore((s) => s.hunt);
-  const folded = useMysteryStore((s) => s.folded);
-  const warm = useMysteryStore((s) => s.warm);
+  const seeking = useMysteryStore((s) => s.seeking);
+  const thing = useMysteryStore((s) => s.thing);
+  const count = useMysteryStore((s) => s.items.length);
+  const doing = useMysteryStore((s) => s.doing);
+  const near = useMysteryStore((s) => s.near);
+  const here = useMysteryStore((s) => s.here);
   const share = useMysteryStore((s) => s.share);
-  const buzzes = useMysteryStore((s) => s.buzzes);
+  const up = useMysteryStore((s) => s.up);
   const hidden = useAppStore((s) => s.overlay !== null);
   const playing = useMiniGameStore((s) => Boolean(s.active));
-  const on = Boolean(hunt) && !hidden && !playing;
+  const on = !hidden && !playing;
+  const hunting = Boolean(hunt) && on;
   useEffect(() => {
-    if (!on) return;
+    if (!hunting) return;
     const key = (e: KeyboardEvent) => {
-      if (e.repeat) return;
-      if (e.code === 'KeyH') askHint();
-      if (e.code === 'KeyJ') useMysteryStore.getState().fold();
+      const s = useMysteryStore.getState();
+      if (e.repeat || s.doing !== 'walk') return;
+      if (e.code === 'KeyH') s.help();
+      if (e.code === 'KeyJ') s.lift();
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [on]);
+  }, [hunting]);
   const target = targetNow(hunt);
-  if (!on || !hunt || !target) return null;
-  const clue = target.box ? undefined : clueById.get(target.id);
-  const riddle = target.box
-    ? target.hunt.boxRiddle
-    : target.hunt.steps[hunt.step]!.riddle;
-  const how = clue && HOW[clue.do];
+  const goal = hunt
+    ? huntGoal(hunt, doing, near, here)
+    : seeking || doing === 'hold'
+      ? thingsGoal(doing, count, thing)
+      : undefined;
+  usePageClass('has-goal', on && Boolean(goal));
+  if (!on) return null;
+  const help = hunt && nextHelp(hunt);
+  const wanted = !hunt && thing ? itemById.get(thing) : undefined;
   return (
-    <aside className="mystery-hud" data-testid="mystery-hud" data-warm={warm}>
-      <header>
-        <strong>{titleOf(hunt.id)}</strong>
-        <Pips digits={target.hunt.steps.map((s) => s.digit)} step={hunt.step} />
-      </header>
-      {!folded && (
-        <>
-          <p className="mystery-hud__riddle" data-testid="mystery-riddle">
-            {riddle}
-          </p>
-          {hunt.hints >= 1 && clue && (
-            <p className="mystery-hud__easy">{clue.easy}</p>
-          )}
-          {hunt.hints >= 2 && (
-            <img
-              className="mystery-hud__picture"
-              src={hintPicture(target.id)}
-              alt="A blurred picture of the place"
-            />
-          )}
-          {(hunt.hints >= 3 || target.box) && (
-            <p className="mystery-hud__easy">
-              There is a circle on your map <kbd>M</kbd>
-            </p>
-          )}
-        </>
-      )}
-      {how && warm === 5 && (
-        <p className="mystery-hud__how">
-          {how}
-          <i style={{ transform: `scaleX(${share})` }} />
+    <>
+      {goal && (
+        <p
+          key={goal}
+          className="goal-line"
+          role="status"
+          data-testid="mystery-goal"
+        >
+          {goal}
         </p>
       )}
-      <footer>
-        <span
-          className="mystery-hud__warm"
-          key={warm > 0 ? buzzes : 'cold'}
-          data-testid="mystery-warm"
-        >
-          {[1, 2, 3, 4, 5].map((n) => (
-            <i key={n} data-on={n <= warm} />
-          ))}
-          <b>{WARMTH_WORDS[warm]}</b>
-        </span>
-        <HintLine hunt={hunt} />
-        <span>
-          <kbd>J</kbd> {folded ? 'show' : 'hide'}
-        </span>
-      </footer>
-    </aside>
+      {doing === 'search' && (
+        <i className="mystery-share" aria-hidden>
+          <i style={{ transform: `scaleX(${share})` }} />
+        </i>
+      )}
+      <CaptionLine />
+      {(hunt || seeking) && (
+        <aside className="mystery-hud" data-testid="mystery-hud">
+          {hunt && target ? (
+            <Pips
+              digits={target.hunt.steps.map((s) => s.digit)}
+              step={hunt.step}
+            />
+          ) : (
+            <strong>
+              {count} of {ITEMS.length}
+            </strong>
+          )}
+          {wanted && <p className="mystery-hud__whisper">{wanted.whisper}</p>}
+          {hunt && doing === 'walk' && (
+            <p>
+              <kbd>J</kbd> {up ? 'photo down' : 'photo up'}
+            </p>
+          )}
+          {doing === 'walk' && help && (
+            <p>
+              <kbd>H</kbd>{' '}
+              {help === 'clear' ? 'clear picture' : 'tell me the place'}{' '}
+              <small>−{HELP_COSTS}</small>
+            </p>
+          )}
+          {doing === 'walk' && (!hunt || isTold(hunt)) && (
+            <p>
+              <kbd>M</kbd> circle on the map
+            </p>
+          )}
+          <button className="leave" onClick={leave} data-testid="mystery-leave">
+            Leave <kbd>Esc</kbd>
+          </button>
+        </aside>
+      )}
+    </>
   );
 }

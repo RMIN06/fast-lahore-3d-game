@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Shown } from './schema';
 
 /**
- * Every small thing of the mystery, built in code: clues, the brass box and the
+ * The small things of the mystery, built in code: papers, the brass box and the
  * twenty things to find. Sizes are metres and a little larger than life, so that
  * a paper on a bench can be seen. Own work, no files.
  *
@@ -20,7 +20,7 @@ export interface Thing {
   dispose: () => void;
 }
 
-type Paint = {
+export type Paint = {
   color: string;
   rough?: number;
   metal?: number;
@@ -33,7 +33,7 @@ type Paint = {
 };
 
 /** Collects meshes and frees everything it made. */
-class Maker {
+export class Maker {
   readonly group = new THREE.Group();
   readonly parts: Record<string, THREE.Object3D> = {};
   private readonly trash: { dispose: () => void }[] = [];
@@ -183,27 +183,27 @@ function plain(m: THREE.Mesh, back: THREE.Matrix4): THREE.BufferGeometry {
   return g.applyMatrix4(back.clone().multiply(m.matrixWorld));
 }
 
-const BRASS: Paint = { color: '#c99a3f', rough: 0.32, metal: 0.85 };
+export const BRASS: Paint = { color: '#c99a3f', rough: 0.32, metal: 0.85 };
 const OLD_BRASS: Paint = { color: '#8f6a2a', rough: 0.5, metal: 0.8 };
 const DARK: Paint = { color: '#23201d', rough: 0.6 };
 const PAPER = '#efe5cb';
 
-const rounded = (w: number, h: number, d: number, r: number, n = 3) =>
+export const rounded = (w: number, h: number, d: number, r: number, n = 3) =>
   new RoundedBoxGeometry(w, h, d, n, r);
-const tube = (points: [number, number, number][], r: number, n = 24) =>
+export const tube = (points: [number, number, number][], r: number, n = 24) =>
   new THREE.TubeGeometry(
     new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))),
     n,
     r,
     8,
   );
-const lathe = (points: [number, number][], n = 32) =>
+export const lathe = (points: [number, number][], n = 32) =>
   new THREE.LatheGeometry(
     points.map(([x, y]) => new THREE.Vector2(x, y)),
     n,
   );
 /** Five points, or as many as asked for. */
-function starShape(r: number, inner = 0.42, points = 5): THREE.Shape {
+export function starShape(r: number, inner = 0.42, points = 5): THREE.Shape {
   const s = new THREE.Shape();
   for (let i = 0; i < points * 2; i += 1) {
     const a = (i * Math.PI) / points + Math.PI / 2,
@@ -293,7 +293,7 @@ function handStar(
 
 // ---- clues ----
 
-const CLUE: Record<Shown, (m: Maker, upright: boolean) => void> = {
+const CLUE: Record<Shown, (m: Maker) => void> = {
   note(m) {
     const map = m.picture(256, 256, (c, w, h) => {
       age(c, w, h);
@@ -360,252 +360,12 @@ const CLUE: Record<Shown, (m: Maker, upright: boolean) => void> = {
       [-Math.PI / 2, 0, 0],
     );
   },
-  tag(m) {
-    const disc = new THREE.CylinderGeometry(0.058, 0.058, 0.009, 36);
-    m.add(disc, BRASS, [0, 0.064, 0], [Math.PI / 2, 0, 0]);
-    m.add(
-      new THREE.TorusGeometry(0.055, 0.005, 8, 40),
-      OLD_BRASS,
-      [0, 0.064, 0.003],
-    );
-    m.add(
-      new THREE.ExtrudeGeometry(starShape(0.036), {
-        depth: 0.004,
-        bevelEnabled: false,
-      }),
-      OLD_BRASS,
-      [0, 0.06, 0.004],
-    );
-    m.add(new THREE.TorusGeometry(0.012, 0.0028, 8, 20), BRASS, [0, 0.13, 0]);
-    m.add(
-      tube(
-        [
-          [0, 0.14, 0],
-          [0.012, 0.175, -0.004],
-          [-0.004, 0.21, -0.012],
-          [0.01, 0.25, -0.02],
-        ],
-        0.003,
-      ),
-      { color: '#c23b2e' },
-    );
-  },
-  chalk(m, upright) {
-    const map = m.picture(256, 256, (c, w, h) => {
-      c.clearRect(0, 0, w, h);
-      c.strokeStyle = '#ffffff';
-      handStar(c, 128, 132, 92, 13);
-      c.globalCompositeOperation = 'destination-out';
-      // Rough like chalk on stone.
-      for (let i = 0; i < 1500; i += 1) {
-        c.globalAlpha = 0.5;
-        c.fillRect((i * 71.3) % w, (i * 37.9) % h, 2 + (i % 3), 2);
-      }
-    });
-    const flat = m.keep(
-      new THREE.MeshStandardMaterial({
-        map,
-        transparent: true,
-        depthWrite: false,
-        roughness: 1,
-        emissive: '#ffffff',
-        emissiveMap: map,
-        emissiveIntensity: 0.35,
-        polygonOffset: true,
-        polygonOffsetFactor: -4,
-        polygonOffsetUnits: -4,
-        side: THREE.DoubleSide,
-      }),
-    );
-    const mesh = m.add(
-      new THREE.PlaneGeometry(0.46, 0.46),
-      flat,
-      upright ? [0, 0, 0.012] : [0, 0.012, 0],
-      [upright ? 0 : -Math.PI / 2, 0, 0],
-    );
-    mesh.castShadow = false;
-    m.parts.decal = mesh;
-  },
-  star(m) {
-    const map = m.picture(256, 256, (c, w, h) => {
-      c.clearRect(0, 0, w, h);
-      c.strokeStyle = '#ffd98a';
-      c.lineWidth = 7;
-      c.beginPath();
-      c.arc(128, 128, 116, 0, 7);
-      c.stroke();
-      c.lineWidth = 2.5;
-      c.beginPath();
-      c.arc(128, 128, 101, 0, 7);
-      c.stroke();
-      handStar(c, 128, 130, 70, 8);
-    });
-    const flat = m.keep(
-      new THREE.MeshBasicMaterial({
-        map,
-        transparent: true,
-        opacity: 0.75,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -4,
-        polygonOffsetUnits: -4,
-      }),
-    );
-    const mesh = m.add(
-      new THREE.PlaneGeometry(0.9, 0.9),
-      flat,
-      [0, 0.014, 0],
-      [-Math.PI / 2, 0, 0],
-    );
-    mesh.castShadow = false;
-    m.parts.decal = mesh;
-  },
-  book(m) {
-    const spine = m.picture(64, 256, (c, w, h) => {
-      c.fillStyle = '#7d1f22';
-      c.fillRect(0, 0, w, h);
-      c.fillStyle = '#d9b45c';
-      c.fillRect(0, 22, w, 5);
-      c.fillRect(0, 226, w, 5);
-      // On its head, of course.
-      c.save();
-      c.translate(w / 2, h / 2);
-      c.rotate(-Math.PI / 2);
-      c.font = '700 25px Georgia, serif';
-      c.textAlign = 'center';
-      c.fillText('FIRST BATCH', 0, 9);
-      c.restore();
-      c.strokeStyle = '#d9b45c';
-      handStar(c, 32, 48, 11, 2.5);
-    });
-    const cover: Paint = { color: '#7d1f22', rough: 0.55 };
-    m.add(rounded(0.05, 0.27, 0.19, 0.006), cover, [0, 0.135, -0.03]);
-    m.add(
-      new THREE.BoxGeometry(0.038, 0.254, 0.186),
-      { color: PAPER },
-      [0, 0.135, -0.038],
-    );
-    m.add(
-      new THREE.PlaneGeometry(0.046, 0.262),
-      { color: '#ffffff', map: spine, rough: 0.5 },
-      [0, 0.135, 0.0665],
-    );
-    m.add(
-      tube(
-        [
-          [0.004, 0.02, 0.06],
-          [0.012, -0.02, 0.075],
-          [0.004, -0.06, 0.078],
-        ],
-        0.0035,
-      ),
-      { color: '#e0b24a' },
-    );
-  },
-  chair(m) {
-    const plastic: Paint = { color: '#e9e5da', rough: 0.45 };
-    m.add(rounded(0.44, 0.035, 0.42, 0.015), plastic, [0, 0.44, 0]);
-    m.add(
-      rounded(0.42, 0.4, 0.03, 0.014),
-      plastic,
-      [0, 0.68, -0.21],
-      [-0.16, 0, 0],
-    );
-    for (const x of [-1, 1]) {
-      for (const z of [-1, 1])
-        m.add(
-          new THREE.CylinderGeometry(0.021, 0.016, 0.44, 10),
-          plastic,
-          [x * 0.2, 0.22, z * 0.18],
-          [z * 0.09, 0, -x * 0.07],
-        );
-      m.add(rounded(0.045, 0.025, 0.4, 0.011), plastic, [
-        x * 0.235,
-        0.64,
-        -0.02,
-      ]);
-      m.add(new THREE.CylinderGeometry(0.017, 0.017, 0.2, 8), plastic, [
-        x * 0.235,
-        0.54,
-        0.16,
-      ]);
-    }
-    const ribbon: Paint = {
-      color: '#c81f2b',
-      rough: 0.4,
-      both: true,
-      glow: '#50060b',
-      glowing: 0.5,
-    };
-    m.add(
-      rounded(0.45, 0.05, 0.045, 0.008),
-      ribbon,
-      [0, 0.74, -0.222],
-      [-0.16, 0, 0],
-    );
-    for (const x of [-1, 1]) {
-      const loop = m.add(
-        new THREE.TorusGeometry(0.045, 0.014, 8, 20),
-        ribbon,
-        [x * 0.05, 0.75, -0.255],
-        [-0.16, 0, x * 0.5],
-      );
-      loop.scale.set(1.2, 0.7, 1);
-      m.add(
-        new THREE.PlaneGeometry(0.035, 0.16),
-        ribbon,
-        [x * 0.03, 0.66, -0.25],
-        [-0.1, 0, x * 0.25],
-      );
-    }
-    m.add(new THREE.SphereGeometry(0.02, 12, 10), ribbon, [0, 0.75, -0.26]);
-  },
 };
 
-/** `upright`: a drawing on a wall or trunk instead of the floor. */
-export function buildClue(show: Shown, upright = false): Thing {
+export function buildClue(show: Shown): Thing {
   const m = new Maker();
-  CLUE[show](m, upright);
+  CLUE[show](m);
   m.group.name = `mystery-${show}`;
-  return m.done();
-}
-
-/** Star with a number, painted high up: seen from below. */
-export function buildAnswer(digit: number): Thing {
-  const m = new Maker();
-  const map = m.picture(256, 256, (c, w, h) => {
-    const glow = c.createRadialGradient(128, 128, 10, 128, 128, 126);
-    glow.addColorStop(0, 'rgba(255,214,120,.75)');
-    glow.addColorStop(1, 'rgba(255,190,80,0)');
-    c.fillStyle = glow;
-    c.fillRect(0, 0, w, h);
-    c.strokeStyle = '#fff1c4';
-    handStar(c, 128, 132, 100, 9);
-    c.fillStyle = '#5b2a08';
-    c.strokeStyle = '#fff6dc';
-    c.lineWidth = 8;
-    c.font = '700 92px Georgia, serif';
-    c.textAlign = 'center';
-    c.strokeText(String(digit), 128, 164);
-    c.fillText(String(digit), 128, 164);
-  });
-  const material = m.keep(
-    new THREE.MeshBasicMaterial({
-      map,
-      transparent: true,
-      depthWrite: false,
-      fog: false,
-      opacity: 0,
-    }),
-  );
-  const mesh = m.add(
-    new THREE.PlaneGeometry(1.1, 1.1),
-    material,
-    [0, 0, 0],
-    [Math.PI / 2, 0, 0],
-  );
-  mesh.castShadow = false;
-  m.parts.star = mesh;
   return m.done();
 }
 
@@ -855,7 +615,7 @@ export function buildBox(inside: 'key' | 'letter' | 'medal'): Thing {
     );
   } else if (inside === 'letter') {
     const letter = new Maker();
-    CLUE.envelope(letter, false);
+    CLUE.envelope(letter);
     const made = letter.done();
     m.keep(made);
     treasure.add(made.group);

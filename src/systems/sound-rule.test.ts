@@ -43,6 +43,8 @@ const ALLOWED: Record<string, RegExp> = {
     /^fx-societyweek-(crease|sheet|throw|wind|land|tape|fry|dum|tak|wah|mutter|word|ball|bonk|shoe|blow|inhale|water|frog|plop|splash|bump|gurgle|whistle)$/,
   'rumours and farewell: laughing people, whispers, powder, eggs, an old bus':
     /^fx-(laughs|rumours|farewell)-\w+$/,
+  'the torn photo: paper, leaves, dust, books, tape, a lock':
+    /^fx-mystery-(flutter|catch|develop|leaves|wipe|lift|book|drag|tape|press|tooth|bolt|lid|spring|wings|turn|tick|glitter|pocket)$/,
   'the duff':
     /^duff-win$|^(well-done|too-bad|checkpoint|go-start)$|^rhythm-(courtyard|long-way|lamps-on|at-the-gate)$/,
 };
@@ -216,9 +218,7 @@ describe('clicks, knocks and the duff hold no notes', () => {
 
   test("the mystery's own sounds: a known list, never two notes", () => {
     expect(Object.keys(MYSTERY).sort()).toEqual(
-      'buzz found glint hollow item knock locked mew open purr shutter write wheel wrong'
-        .split(' ')
-        .sort(),
+      'buzz found glint item mew purr shutter write wrong'.split(' ').sort(),
     );
     for (const [id, sound] of Object.entries<Sound>(MYSTERY)) {
       const steady = (sound.notes ?? []).filter((n) => !n.to && n.f > 250);

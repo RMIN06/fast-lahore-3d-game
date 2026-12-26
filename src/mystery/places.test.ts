@@ -79,9 +79,9 @@ beforeAll(async () => {
   full.step();
 }, 60_000);
 
-test('every clue and box has its blurred picture', () => {
+test('every clue and box has its picture', () => {
   for (const { id } of [...CLUES, ...BOXES])
-    expect(existsSync(`public/mystery/hints/${id}.webp`), id).toBe(true);
+    expect(existsSync(`public/mystery/photos/${id}.webp`), id).toBe(true);
 });
 
 test('ids are unique', () => {
@@ -141,24 +141,7 @@ describe.each(all.map((p) => [p.id, p] as const))('%s', (_, p) => {
         ? near.point
         : undefined;
     };
-    const clue = CLUES.find((c) => c.id === p.id);
-    if (clue?.do === 'circle') {
-      // Nothing to use: the whole way around has to be free.
-      for (let i = 0; i < 16; i += 1) {
-        const a = (i * Math.PI) / 8;
-        const free = [0.95, 0.85, 0.75, 0.65, 0.55].some((k) =>
-          standing(
-            x + Math.cos(a) * clue.radius! * k,
-            z + Math.sin(a) * clue.radius! * k,
-          ),
-        );
-        expect(free, `${i} of 16`).toBe(true);
-      }
-      return;
-    }
-    // Deeds without a key are done on the spot itself.
-    const onSpot = clue?.do === 'look' || clue?.do === 'still';
-    const places = (onSpot ? [0, 0.5, 0.9] : [0.7, 1.2, 1.7, 2]).flatMap((r) =>
+    const places = [0.7, 1.2, 1.7, 2].flatMap((r) =>
       Array.from({ length: 16 }, (_, i) => [
         x + Math.cos((i * Math.PI) / 8) * r,
         z + Math.sin((i * Math.PI) / 8) * r,
@@ -167,7 +150,6 @@ describe.each(all.map((p) => [p.id, p] as const))('%s', (_, p) => {
     const usable = places.some(([px, pz]) => {
       const feet = standing(px!, pz!);
       if (!feet || Math.hypot(feet.x - x, feet.z - z) > REACH) return false;
-      if (onSpot) return true;
       // The same look as in the game: eyes at 1.5 m, only walls in the way.
       const to = {
           x: x - feet.x,
@@ -192,9 +174,8 @@ describe.each(all.map((p) => [p.id, p] as const))('%s', (_, p) => {
   test('is not stuck in a wall or in furniture', () => {
     const spot = spotAt(p.at),
       [x, y, z] = spot.position;
-    const clue = CLUES.find((c) => c.id === p.id);
-    // What lies on a bench or shelf is inside its rough box; rings go round things.
-    if (p.person || y - spot.floor > 0.1 || clue?.do === 'circle') return;
+    // What lies on a bench or shelf is inside its rough box.
+    if (p.person || y - spot.floor > 0.1) return;
     let seen = 0;
     for (const far of [1.1, 1.5, 1.9])
       for (let i = 0; i < 16; i += 1) {

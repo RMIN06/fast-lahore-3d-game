@@ -68,42 +68,6 @@ export const SOUNDS = {
     ],
     duff: [[0.24, 0.8]],
   },
-  knock: {
-    notes: [{ f: 190, to: 120, at: 0, long: 0.09, gain: 0.7 }],
-    puffs: [{ f: 900, q: 1.2, at: 0, long: 0.05, gain: 0.7 }],
-  },
-  hollow: {
-    notes: [
-      { f: 128, to: 92, at: 0, long: 0.3, gain: 0.8 },
-      { f: 331, at: 0, long: 0.16, gain: 0.2 },
-    ],
-    puffs: [{ f: 520, q: 1.5, at: 0, long: 0.09, gain: 0.7 }],
-  },
-  /** A number wheel falls into its next tooth. */
-  wheel: {
-    notes: [{ f: 1900, to: 1500, at: 0, long: 0.03, gain: 0.22 }],
-    puffs: [{ f: 4200, q: 2, at: 0, long: 0.02, gain: 0.5 }],
-  },
-  locked: {
-    notes: [
-      { f: 240, to: 170, at: 0, long: 0.1, gain: 0.35, type: 'triangle' },
-    ],
-    puffs: [
-      { f: 1500, q: 2, at: 0, long: 0.05, gain: 0.6 },
-      { f: 1300, q: 2, at: 0.11, long: 0.05, gain: 0.5 },
-    ],
-  },
-  open: {
-    notes: [{ f: 1250, to: 1700, at: 0, long: 0.05, gain: 0.3 }],
-    puffs: [
-      { f: 2600, q: 2, at: 0, long: 0.05, gain: 0.7 },
-      { f: 420, q: 5, at: 0.12, long: 0.5, gain: 0.35 },
-    ],
-    duff: [
-      [0.7, 0.6],
-      [1.0, 0.85],
-    ],
-  },
   wrong: {
     notes: [
       { f: 120, to: 84, at: 0, long: 0.12, gain: 0.6 },

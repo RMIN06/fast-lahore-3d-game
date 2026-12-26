@@ -1,16 +1,20 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { useAppStore } from '../state/app-store';
+import { useConductStore } from '../state/conduct-store';
 import { extras, useExtrasStore } from '../state/extras-store';
 import { CASES, ITEMS, STORY } from './data';
 import { contradictions } from './detective';
 import { helperLine } from './helpers';
-import { codeOf, HINT_AFTER } from './hunt';
+import { PHOTO_POINTS, PIECES, TOLD_AFTER } from './hunt';
 import { positionOf } from './spots';
 import {
+  ALL_POINTS,
   firstTab,
   huntById,
   messages,
   targetNow,
+  THINGS,
+  THINGS_POINTS,
   today,
   TRIES,
   useMysteryStore,
@@ -18,62 +22,89 @@ import {
 
 const s = () => useMysteryStore.getState();
 
+const points = () => useConductStore.getState().progress;
+const NONE = structuredClone(useConductStore.getState().progress);
+
 beforeEach(() => {
   useMysteryStore.setState({
     told: false,
     hunt: undefined,
+    resting: undefined,
+    seeking: false,
+    thing: undefined,
     won: {},
     items: [],
     cases: {},
     caseId: undefined,
     diary: [],
     view: undefined,
-    prize: undefined,
     last: undefined,
-    knocks: 0,
+    caption: undefined,
   });
   useAppStore.setState({ overlay: null });
   useExtrasStore.setState({ circles: [], messages: [] });
+  useConductStore.setState({ progress: structuredClone(NONE) });
 });
 
-test('a whole hunt: four clues, the right code only, and a badge', () => {
+test('a card stands before every photo; nothing runs until Start', () => {
+  s().ask('story');
+  expect(s().view).toEqual({ kind: 'card', id: 'story' });
+  expect(useAppStore.getState().overlay).toBe('mystery');
+  expect(s().hunt).toBeUndefined();
+  s().tick(40);
+  s().close();
+  expect(s().hunt).toBeUndefined();
+  s().ask('nonsense');
+  expect(s().view).toBeUndefined();
+});
+
+test('a whole photo: four pieces, the box, points and a bomb', () => {
   s().start('story');
   const hunt = huntById('story')!;
-  for (let i = 0; i < 4; i += 1) {
+  for (let i = 0; i < PIECES; i += 1) {
     expect(targetNow(s().hunt)).toMatchObject({
       id: hunt.steps[i]!.clue,
       box: false,
     });
-    expect(s().tryCode(codeOf(hunt))).toBe(false);
+    // The box does not open before its time.
+    s().finish();
+    expect(s().hunt).toBeDefined();
     s().solve();
-    expect(s().view).toMatchObject({
-      kind: 'found',
-      digit: hunt.steps[i]!.digit,
-      last: i === 3,
-    });
-    expect(useAppStore.getState().overlay).toBe('mystery');
-    s().close();
   }
   expect(targetNow(s().hunt)).toMatchObject({ id: hunt.box, box: true });
-  // The last area is on the map, and the box is inside but not in the middle.
-  const [c] = useExtrasStore.getState().circles;
-  const [x, , z] = positionOf(hunt.box);
-  const off = Math.hypot(c!.x - x, c!.z - z);
-  expect(off).toBeLessThan(c!.r);
-  expect(off).toBeGreaterThan(2);
-  expect(s().tryCode('9999')).toBe(false);
-  expect(s().tryCode(codeOf(hunt))).toBe(true);
+  s().solve();
+  expect(s().hunt!.step).toBe(PIECES);
+  s().finish();
   expect(s().hunt).toBeUndefined();
+  expect(s().resting).toBeUndefined();
   expect(s().won.story).toMatchObject({ badge: 'gold' });
+  expect(s().view).toMatchObject({
+    kind: 'prize',
+    badge: 'gold',
+    points: PHOTO_POINTS,
+  });
+  expect(points().missions).toContain('mystery');
+  expect(points().bombs).toBe(NONE.bombs + 1);
+  expect(points().points).toBe(NONE.points + PHOTO_POINTS);
   expect(useExtrasStore.getState().circles).toEqual([]);
-  // Esc closes the box while its lid opens: the prize comes all the same, once.
-  useAppStore.setState({ overlay: null });
-  s().showPrize();
-  expect(useAppStore.getState().overlay).toBe('mystery');
-  expect(s().view).toMatchObject({ kind: 'prize', badge: 'gold' });
-  s().close();
-  s().showPrize();
-  expect(useAppStore.getState().overlay).toBeNull();
+  // The same photo again is for fun: no points a second time.
+  s().start('story');
+  for (let i = 0; i < PIECES; i += 1) s().solve();
+  s().finish();
+  expect(points().points).toBe(NONE.points + PHOTO_POINTS);
+});
+
+test('leaving keeps every piece; Start goes on, and once more begins anew', () => {
+  s().start('story');
+  s().solve();
+  s().solve();
+  s().leave();
+  expect(s().hunt).toBeUndefined();
+  expect(s().resting).toMatchObject({ id: 'story', step: 2 });
+  s().start('story');
+  expect(s().hunt).toMatchObject({ id: 'story', step: 2 });
+  s().start('story', true);
+  expect(s().hunt).toMatchObject({ id: 'story', step: 0 });
 });
 
 test('the app opens on what was done last', () => {
@@ -81,52 +112,59 @@ test('the app opens on what was done last', () => {
   expect(firstTab()).toBe('Cases');
   s().start('story');
   expect(firstTab()).toBe('Hunt');
-  const hunt = huntById('story')!;
-  for (let i = 0; i < 4; i += 1) s().solve();
-  expect(s().tryCode(codeOf(hunt))).toBe(true);
-  // The case is still open, but the hunt was the last thing.
+  for (let i = 0; i < PIECES; i += 1) s().solve();
+  s().finish();
+  // The case is still open, but the photo was the last thing.
   expect(s().caseId).toBe(CASES[0]!.id);
   expect(firstTab()).toBe('Hunt');
+  s().start(THINGS);
+  expect(firstTab()).toBe('Shelf');
+  s().leave();
   // After the game was opened again nobody knows: the open case is on the table.
   useMysteryStore.setState({ last: undefined });
   expect(firstTab()).toBe('Cases');
 });
 
-test('the third hint draws the circle; hints cost the gold badge', () => {
-  s().start(`daily:${today()}`);
-  s().hint();
-  expect(s().hunt!.hints).toBe(0);
-  s().tick(HINT_AFTER[2]);
-  s().hint();
-  s().hint();
+test('the second H, or patience, draws the area on the map', () => {
+  const id = `daily:${today()}`;
+  s().start(id);
+  s().help();
   expect(useExtrasStore.getState().circles).toHaveLength(0);
-  s().hint();
+  s().help();
+  const [c] = useExtrasStore.getState().circles;
+  const [x, , z] = positionOf(huntById(id)!.steps[0]!.clue);
+  const off = Math.hypot(c!.x - x, c!.z - z);
+  // The place is inside, but not in the middle.
+  expect(off).toBeLessThan(c!.r);
+  expect(off).toBeGreaterThan(2);
+  expect(s().hunt!.used).toBe(2);
+  s().solve();
+  expect(useExtrasStore.getState().circles).toHaveLength(0);
+  s().tick(TOLD_AFTER);
   expect(useExtrasStore.getState().circles).toHaveLength(1);
-  expect(s().hunt!.used).toBe(3);
-  s().giveUp();
-  expect(s().hunt).toBeUndefined();
-  expect(s().won).toEqual({});
+  expect(s().hunt!.used).toBe(2);
+  s().leave();
   expect(useExtrasStore.getState().circles).toHaveLength(0);
 });
 
-test('one hunt at a time; three knocks solve a hollow place', () => {
-  s().start('story');
-  s().start(`daily:${today()}`);
-  expect(s().hunt!.id).toBe('story');
-  s().knock();
-  s().knock();
-  expect(s().hunt!.step).toBe(0);
-  s().knock();
-  expect(s().hunt!.step).toBe(1);
-});
-
-test('all twenty things bring the last message', () => {
+test('hidden things: circles, points for every five, a bomb for all', () => {
   s().tell();
   messages();
   expect(useExtrasStore.getState().messages).toHaveLength(1);
-  for (const item of ITEMS) s().find(item.id);
-  s().find(ITEMS[0]!.id);
+  s().start(THINGS);
+  expect(useExtrasStore.getState().circles).toHaveLength(ITEMS.length);
+  s().seek(ITEMS[3]!.id);
+  expect(useExtrasStore.getState().circles).toHaveLength(1);
+  ITEMS.forEach((item, i) => {
+    expect(s().find(item.id)).toBe(true);
+    if (i === 4) expect(points().points).toBe(NONE.points + THINGS_POINTS);
+  });
+  expect(s().find(ITEMS[0]!.id)).toBe(false);
   expect(s().items).toHaveLength(20);
+  expect(s().thing).toBeUndefined();
+  expect(points().missions).toContain('hidden-things');
+  expect(points().bombs).toBe(NONE.bombs + 1);
+  expect(points().points).toBe(NONE.points + 3 * THINGS_POINTS + ALL_POINTS);
   expect(useExtrasStore.getState().messages[0]!.text).toBe(STORY.final.message);
 });
 
@@ -174,8 +212,12 @@ test('a record from when there was ludo loses that note and nothing else', async
   try {
     const fresh = await import('./store');
     const now = () => fresh.useMysteryStore.getState();
+    // Nobody is thrown into a hunt: it waits.
+    expect(now().hunt).toBeUndefined();
+    expect(now().resting).toEqual(old.hunt);
     expect(now()).toMatchObject({
       ...old,
+      hunt: undefined,
       cases: {
         ...old.cases,
         drone: { notes: ['fahad-1', 'gatebook'], tries: 1 },

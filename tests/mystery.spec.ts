@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { startNewGame } from './helpers';
 
-// The mystery in the real game: the story hunt from the app to the open box, a
-// thing for the shelf, a case with its notebook, and the cat of the day.
+// The mystery in the real game: the torn photo from its card to the open box, a
+// hidden thing, a case with its notebook, and the cat of the day.
 
 type Kind = 'clue' | 'box' | 'item' | 'cat' | 'suspect' | 'fact';
 
@@ -62,83 +62,85 @@ async function openApp(page: Page, tab: string) {
   await page.getByTestId(`mystery-tab-${tab}`).click();
 }
 
-test('the story hunt: five steps, a lock with four wheels, and the shelf', async ({
+const doing = (page: Page) =>
+  page.evaluate(async () => {
+    const path = '/src/mystery/store.ts';
+    const { useMysteryStore } = await import(/* @vite-ignore */ path);
+    const { doing, hunt } = useMysteryStore.getState();
+    return { doing, step: hunt?.step as number | undefined };
+  });
+
+/** E, then E held until the hands are through. */
+async function search(page: Page, then: { step?: number }) {
+  await page.keyboard.press('KeyE');
+  await expect(page.getByTestId('mystery-goal')).toContainText('Hold E');
+  await page.keyboard.down('KeyE');
+  await expect
+    .poll(async () => (await doing(page)).doing, { timeout: 30_000 })
+    .toBe('watch');
+  await page.keyboard.up('KeyE');
+  if (then.step === undefined) return;
+  await expect
+    .poll(() => doing(page), { timeout: 60_000 })
+    .toEqual({ doing: 'walk', step: then.step });
+}
+
+test('the torn photo: card, four places, tape, the box, and a hidden thing', async ({
   page,
 }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(420_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await startNewGame(page, { name: 'Sara' });
 
+  // The card comes first; Esc leaves it and nothing has begun.
   await openApp(page, 'hunt');
   await page.getByTestId('mystery-start-story').click();
-  const riddle = page.getByTestId('mystery-riddle');
-  await expect(riddle).toContainText('campus whispers');
-  // A hint has to be waited for.
-  await page.keyboard.press('KeyH');
-  await expect(page.getByTestId('task-notice')).toContainText('longer');
-
-  // 1. The book on its head.
-  await goTo(page, 'clue', 'upside-down-book', 'Take');
-  await expect(page.getByTestId('mystery-warm')).toContainText('Very hot');
+  const card = page.getByTestId('mystery-card');
+  await expect(card).toContainText('torn photo');
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+  await expect(page.getByTestId('mystery-hud')).toHaveCount(0);
+  await openApp(page, 'hunt');
+  await page.getByTestId('mystery-start-story').click();
   await page.keyboard.press('KeyE');
-  await expect(page.getByTestId('mystery-digit')).toHaveText('4');
-  await page.keyboard.press('Enter');
+  const goal = page.getByTestId('mystery-goal');
+  await expect(goal).toContainText('Where is this?');
 
-  // 2. The star on the floor: looking up is the whole deed.
-  await expect(riddle).toContainText('look up');
-  await stand(page, 'clue', 'dome', 0, 0.1);
-  await page.waitForTimeout(1500);
-  await page.mouse.click(640, 360);
-  await page.waitForTimeout(600);
-  await page.mouse.move(640, 60, { steps: 8 });
-  await page.mouse.move(640, -400, { steps: 8 });
-  await expect(page.getByTestId('mystery-digit')).toHaveText('1', {
-    timeout: 20_000,
-  });
-  await page.keyboard.press('Enter');
+  // Leaving and going on keeps the photo.
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('mystery-esc')).toBeVisible();
+  await page.keyboard.press('Digit3');
+  await expect(page.getByTestId('mystery-hud')).toHaveCount(0);
+  await openApp(page, 'hunt');
+  await page.getByTestId('mystery-go-on-hunt').click();
+  await page.getByTestId('card-start').click();
+  await expect(page.getByTestId('mystery-leave')).toBeVisible();
 
-  // 3. and 4. The angry chair and the birdhouse.
-  await goTo(page, 'clue', 'odd-chair', 'Take');
-  await page.keyboard.press('KeyE');
-  await expect(page.getByTestId('mystery-digit')).toHaveText('7');
-  await page.keyboard.press('Enter');
-  await goTo(page, 'clue', 'birdhouse', 'Take');
-  await page.keyboard.press('KeyE');
-  await expect(page.getByTestId('mystery-digit')).toHaveText('2');
-  await page.keyboard.press('Enter');
-
-  // It goes on after a visit to the title, and the search area is on the map.
-  await expect(riddle).toContainText('three pine trees');
-  await page.keyboard.press('KeyM');
-  await expect(page.getByTestId('map-circle').first()).toBeVisible();
-  await page.keyboard.press('KeyM');
-
-  // 5. The box: a wrong code first, then the right one.
-  await goTo(page, 'box', 'box-library-corner', 'Open');
-  await page.keyboard.press('KeyE');
-  const box = page.getByTestId('mystery-box');
-  await expect(box).toBeVisible();
-  await page.keyboard.press('Enter');
-  await expect(box).toContainText('does not move');
-  await page.keyboard.press('ArrowUp');
-  await expect(page.getByTestId('wheel-1')).toHaveText('1');
-  await page.keyboard.type('4172');
-  await page.keyboard.press('Enter');
-  await expect(box).toHaveAttribute('data-open', 'true');
-  await expect(page.getByTestId('mystery-prize')).toContainText(
-    'The Batch Key',
-    { timeout: 15_000 },
-  );
-  await expect(page.getByTestId('mystery-prize')).toContainText('Gold');
+  const places = ['upside-down-book', 'dome', 'odd-chair', 'birdhouse'];
+  for (const [i, id] of places.entries()) {
+    await goTo(page, 'clue', id, 'Search');
+    await expect(goal).toContainText('It is here');
+    await search(page, { step: i + 1 });
+  }
+  await goTo(page, 'box', 'box-library-corner', 'Search');
+  await search(page, {});
+  const prize = page.getByTestId('mystery-prize');
+  await expect(prize).toContainText('The Batch Key', { timeout: 60_000 });
+  await expect(prize).toContainText('Gold');
+  await expect(page.getByTestId('mystery-points')).toHaveText('+100 points');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('mystery-hud')).toHaveCount(0);
 
   // A thing for the shelf, still there after a new visit.
   await goTo(page, 'item', 'old-id-card', 'Pick up');
   await page.keyboard.press('KeyE');
-  await expect(page.getByTestId('mystery-item')).toContainText('1 of 20');
-  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('mystery-caption')).toContainText(
+    'Old ID card',
+  );
+  await page.waitForTimeout(1500);
+  await page.keyboard.press('KeyE');
+  await expect(page.getByTestId('mystery-caption')).toHaveCount(0);
   const kept = await page.evaluate(() =>
     localStorage.getItem('fast-lahore.keep.mystery.v1'),
   );
@@ -147,6 +149,7 @@ test('the story hunt: five steps, a lock with four wheels, and the shelf', async
     won: { story: { badge: 'gold' } },
   });
   await openApp(page, 'shelf');
+  await expect(page.getByRole('button', { name: 'A shadow' })).toHaveCount(19);
   await page.getByRole('button', { name: 'Old ID card' }).click();
   await expect(page.getByTestId('item-view')).toBeVisible();
   expect(errors).toEqual([]);
