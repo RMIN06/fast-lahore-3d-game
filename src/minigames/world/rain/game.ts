@@ -545,8 +545,8 @@ class RainDash extends WorldGame {
     shake(safe ? 0.03 : 0.08, 0.4);
     if (safe) this.say('The umbrella took it. Zabardast!', 'good', 2);
     else {
-      this.say('Drenched!', 'bad', 1.6);
-      lookTo({ blur: 5 }, 0);
+      this.say(reach > 0.4 ? 'Drenched!' : 'Splashed!', 'bad', 1.6);
+      lookTo({ blur: 2 + 3 * reach }, 0);
       lookTo({ blur: 0 }, 0.9);
     }
   }
