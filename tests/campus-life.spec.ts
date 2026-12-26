@@ -37,6 +37,11 @@ async function leave(page: Page, id: string) {
   await page.keyboard.press('Escape');
   // Games with a start card ask first.
   const sure = page.getByTestId('esc-leave');
+  await expect(
+    sure
+      .or(page.getByTestId('mg-last').filter({ hasText: `${id}:exited` }))
+      .first(),
+  ).toBeVisible();
   if (await sure.isVisible()) await sure.click();
   await expect(page.getByTestId('mg-last')).toHaveText(`${id}:exited`);
   await expect(page.getByTestId('mg-leaks')).toHaveText(
