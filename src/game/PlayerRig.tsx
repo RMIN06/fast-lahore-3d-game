@@ -405,14 +405,19 @@ export function PlayerRig() {
     // While the browser holds the mouse for us it keeps Esc to itself: all we see is the
     // mouse coming back. That does what the key would have done, with one press.
     const esc = new OneEsc();
+    let had = Boolean(document.pointerLockElement);
     const lockChange = (event: Event) => {
       const app = useAppStore.getState();
-      if (document.pointerLockElement) {
+      // P just after Start: taken and given back before the first report comes. Then
+      // two reports find no mouse, and only the first is known to be on purpose.
+      const never = !had;
+      had = Boolean(document.pointerLockElement);
+      if (had) {
         gives = true;
         if (app.overlay) freeMouse(); // a click from just before the menu opened
         return;
       }
-      if (freedOnPurpose()) return;
+      if (freedOnPurpose() || never) return;
       if (!esc.first('mouse', event.timeStamp)) return;
       // Another window came in front: the game waits.
       if (!document.hasFocus()) {
