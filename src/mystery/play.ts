@@ -87,6 +87,8 @@ const v = new THREE.Vector3(),
   back = new THREE.Matrix4();
 const UP = new THREE.Vector3(0, 1, 0);
 const DEEP = -0.75;
+/** The eye is above the lock: a number is read a little higher (teeth). */
+const SEEN_FROM_ABOVE = 0.35;
 
 export class MysteryPlay {
   /** Hangs on the camera. */
@@ -252,7 +254,7 @@ export class MysteryPlay {
       this.box.group.rotation.y = this.yaw0;
       this.world.add(this.box.group);
       for (let i = 0; i < WHEELS; i += 1) {
-        this.wheels[i] = wheelTurn(0);
+        this.wheels[i] = wheelTurn(-SEEN_FROM_ABOVE);
         this.box.parts[`wheel${i}`]!.rotation.x = this.wheels[i]!;
       }
     }
@@ -1135,7 +1137,9 @@ export class MysteryPlay {
       }
       // It falls into the tooth instead of gliding.
       const soft = tooth + smooth((turned - tooth) * 1.6 - 0.3);
-      box.parts[`wheel${i}`]!.rotation.x = wheelTurn(k >= 1 ? way : soft);
+      box.parts[`wheel${i}`]!.rotation.x = wheelTurn(
+        (k >= 1 ? way : soft) - SEEN_FROM_ABOVE,
+      );
     }
     if (this.once(BOLT)) {
       fxPlay('fx-mystery-bolt', { at: this.spot!.position, vital: true });
@@ -1147,7 +1151,7 @@ export class MysteryPlay {
     // Gold comes out of the box.
     this.atBox(0, 0.1 + 0.08 * open, 0.02, this.halo.position);
     this.halo.scale.setScalar(0.4 + 1.1 * open);
-    this.halo.material.opacity = 0.62 * open;
+    this.halo.material.opacity = 0.5 * open;
     this.halo.material.rotation = this.still ? 0 : this.t * 0.2;
     const rise = smooth((this.t - LID - 0.9) / 1.3);
     this.treasure(this.surprise === 'samosa' ? 0 : rise);
@@ -1655,11 +1659,11 @@ const copyPose = (to: Pose, from: Pose) => {
 /** Paper between thumb and fingers: the wrist from its edge, and the fingers. */
 export const GRIP = {
   out: 0.05,
-  down: 0.02,
+  down: 0.035,
   near: 0.055,
   curl: 0.35,
-  twist: -0.2,
-  wrist: 0.9,
+  twist: 0,
+  wrist: -0.45,
 };
 const hold = (hand: HandGoal) => {
   hand.curl = GRIP.curl;
