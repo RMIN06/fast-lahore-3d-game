@@ -9,7 +9,7 @@ const CODE: AudioEncoderConfig = {
   sampleRate: RATE,
   numberOfChannels: 1,
   bitrate: 32_000,
-  // Tuned for speech.
+  // Set for speech.
   opus: { application: 'voip', signal: 'voice' } as OpusEncoderConfig,
 };
 
