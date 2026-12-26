@@ -100,18 +100,48 @@
 .futsal-screen.is-side {
   --above: 74px;
 }
-.futsal-screen.is-side .tv-board {
-  height: 40px;
-  zoom: 0.86;
+.futsal-screen.is-side .tv-board.is-duel {
+  left: var(--edge);
+  width: auto;
+  height: 42px;
+  transform: none;
+}
+.is-side .is-duel > strong {
+  min-width: 54px;
+  padding: 0 14px;
+  font-size: 28px;
+}
+.is-side .is-duel .tv-title {
+  min-width: 0;
+  padding: 0 14px;
+}
+.is-side .is-duel .tv-title b {
+  font-size: 16px;
+}
+.is-side .is-duel .tv-title span,
+.is-side .is-duel > .tv-marks {
+  display: none;
+}
+.is-side .tv-need {
+  min-width: 84px;
+  padding: 0 12px;
+}
+.is-side .tv-need b {
+  font-size: 20px;
+  line-height: 1.05;
+}
+.is-side .tv-need span {
+  font-size: 12px;
+  line-height: 1.1;
 }
 .futsal-screen .tv-keys {
   align-items: flex-end;
   gap: 16px;
 }
 .futsal-screen.is-side .tv-keys {
-  position: fixed;
+  position: absolute;
   right: var(--edge);
-  bottom: var(--edge);
+  bottom: calc(var(--edge) + 4px);
 }
 .futsal-screen .tv-keys span {
   gap: 9px;

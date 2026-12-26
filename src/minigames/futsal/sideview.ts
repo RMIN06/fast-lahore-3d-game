@@ -9,8 +9,8 @@ import type { Side } from './control';
 // always means the same. The fence on its side is left out of the picture.
 
 /** Metres behind the side line and above the ground. */
-const FAR = 10.6,
-  HIGH = 7.5;
+const FAR = 9.8,
+  HIGH = 7.2;
 /** Opening angle, and at most when ball and player are far apart. */
 const FOV = 35,
   WIDE = 45;

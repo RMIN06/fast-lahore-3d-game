@@ -880,6 +880,13 @@ export class FutsalMatch implements Session {
   }
 
   /** The way a team attacks: +1 or −1 along the court. */
+  /**
+   * From the side you attack to the right all the time: one thing less to
+   * think of. (At the other side line trees would stand before the camera.)
+   */
+  private fixEnds() {
+    if (this.side) this.match.ends = -1;
+  }
   private dir(team: Team) {
     return attacks(this.match, team);
   }
@@ -932,6 +939,7 @@ export class FutsalMatch implements Session {
 
   /** Everybody to their places for a kick-off. */
   private lineUp() {
+    this.fixEnds();
     const { stage, ball, match, ctx, half } = this;
     const team = match.kickoff;
     this.letGo();
@@ -3727,12 +3735,15 @@ export class FutsalMatch implements Session {
       });
       if (a !== b) this.feel(a > b ? 0 : 1);
     } else if (event === 'halftime' || event === 'extra') {
+      this.fixEnds();
       this.letGo();
       this.whistle(0.8, true);
       this.say(
         event === 'extra'
           ? 'Level! The next goal wins'
-          : 'Half-time. Change of ends',
+          : this.side
+            ? 'Half-time. The others kick off'
+            : 'Half-time. Change of ends',
         'plain',
         3,
       );

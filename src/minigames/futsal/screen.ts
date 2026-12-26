@@ -69,8 +69,12 @@ export class FutsalScreen extends DuelScreen {
 
   /** From the side the strip is small and the keys stand in the corner. */
   side(on: boolean) {
-    if (this.root && this.is('side', String(on)))
-      this.root.classList.toggle('is-side', on);
+    if (!this.root || !this.is('side', String(on))) return;
+    this.root.classList.toggle('is-side', on);
+    // Down in the corner, not in the middle of the court.
+    const keys = this.parts.get('keys')!;
+    if (on) this.root.append(keys);
+    else this.parts.get('word')!.after(keys);
   }
   override keys(list: readonly Key[]) {
     if (!this.root) return;

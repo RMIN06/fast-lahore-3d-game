@@ -32,7 +32,7 @@ const at = (g: FutsalMatch, p: { x: number; z: number }) =>
 
 describe('running', () => {
   test('every key runs that way on the screen, in both halves', () => {
-    for (const ends of [1, -1] as const)
+    for (const half of [1, 2] as const)
       for (const [forward, right] of [
         [1, 0],
         [-1, 0],
@@ -42,8 +42,8 @@ describe('running', () => {
       ] as const) {
         const { match: g, robot, ctx } = open();
         robot.frame(g);
-        if (ends < 0) {
-          // The second half: the camera is at the other line now.
+        if (half === 2) {
+          // The second half: you still attack to the right.
           alone(robot, g, 0, 0);
           g.match.clock = 0.01;
           run(robot, g, 4);
@@ -64,7 +64,7 @@ describe('running', () => {
         expect(from.z).toBeLessThan(1);
         const dx = now.x - back.x,
           dy = now.y - back.y;
-        const what = `${ends}: ${forward},${right}`;
+        const what = `${half}: ${forward},${right}`;
         if (right) expect(dx * right, what).toBeGreaterThan(0.02);
         else expect(Math.abs(dx), what).toBeLessThan(0.02);
         if (forward) expect(dy * forward, what).toBeGreaterThan(0.02);
@@ -149,10 +149,10 @@ describe('the ball', () => {
       alone(robot, g, 0, 0);
       const mates = g.men.filter((m) => m.team === 0 && !m.you && !m.keeper);
       for (const m of mates) m.cool = 0;
-      put(robot, g, mates[0]!, 5, -5);
-      put(robot, g, mates[1]!, 5, 5);
-      put(robot, g, mates[2]!, -8, 0);
-      g.drop(0.4, 0);
+      put(robot, g, mates[0]!, -5, 5);
+      put(robot, g, mates[1]!, -5, -5);
+      put(robot, g, mates[2]!, 8, 0);
+      g.drop(-0.4, 0);
       run(robot, g, 0.3);
       robot.walk(up, 1);
       run(robot, g, 0.15);
@@ -163,7 +163,7 @@ describe('the ball', () => {
       }
       expect(g.tally.passes).toBe(1);
       const who = g.you;
-      // The camera is at +b: up on the screen is -b.
+      // The camera is at -b: up on the screen is +b.
       expect(who, `up ${up}`).toBe(up > 0 ? mates[0] : mates[1]);
       robot.walk();
       run(robot, g, 1.6);
@@ -174,13 +174,13 @@ describe('the ball', () => {
 
   test('K shoots at the goal: the held key chooses the corner', () => {
     for (const [forward, side] of [
-      [1, -1],
-      [-1, 1],
+      [1, 1],
+      [-1, -1],
     ] as const) {
       const { match: g, robot } = open();
       robot.frame(g);
-      alone(robot, g, 9, 0);
-      g.drop(9.4, 0);
+      alone(robot, g, -9, 0);
+      g.drop(-9.4, 0);
       run(robot, g, 0.3);
       robot.walk(forward, 0);
       robot.charge(robot.now, 0.5, 'KeyK');
@@ -188,7 +188,7 @@ describe('the ball', () => {
       for (const end = robot.now + 2; robot.now < end;) {
         robot.frame(g);
         const [a, c] = at(g, g.ball);
-        if (a > g.pitch.half) break;
+        if (-a > g.pitch.half) break;
         b = c;
       }
       expect(g.tally.shots).toBe(1);
@@ -202,8 +202,8 @@ describe('the ball', () => {
   test('on Easy a bar held to the end still goes on goal', () => {
     const { match: g, robot } = open();
     robot.frame(g);
-    alone(robot, g, 8, 2);
-    g.drop(8.4, 2);
+    alone(robot, g, -8, -2);
+    g.drop(-8.4, -2);
     run(robot, g, 0.3);
     robot.charge(robot.now, 1.6, 'KeyK');
     run(robot, g, 3);
@@ -218,11 +218,11 @@ describe('without the ball', () => {
     for (let seed = 1; seed <= 10; seed += 1) {
       const { match: g, robot } = open({}, { seed });
       robot.frame(g);
-      alone(robot, g, -4, 0);
+      alone(robot, g, 4, 0);
       const foe = g.men.find((m) => m.team === 1 && !m.keeper)!;
       foe.cool = 0;
-      put(robot, g, foe, 1, 1);
-      g.drop(0.6, 1);
+      put(robot, g, foe, -1, -1);
+      g.drop(-0.6, -1);
       run(robot, g, 0.3);
       expect(g.owner).toBe(foe);
       // He carries it on and thinks of nothing else.
@@ -241,13 +241,13 @@ describe('without the ball', () => {
   test('the game gives you the one who can defend, L another one', () => {
     const { match: g, robot } = open({ size: 5 });
     robot.frame(g);
-    alone(robot, g, 10, 0);
+    alone(robot, g, -10, 0);
     const near = g.men.find((m) => m.team === 0 && !m.you && !m.keeper)!;
     const foe = g.men.find((m) => m.team === 1 && !m.keeper)!;
-    put(robot, g, near, -7, 0);
-    put(robot, g, foe, -3, 0);
+    put(robot, g, near, 7, 0);
+    put(robot, g, foe, 3, 0);
     foe.cool = 0;
-    g.drop(-3.4, 0);
+    g.drop(3.4, 0);
     run(robot, g, 0.3);
     expect(g.you).toBe(near);
     robot.press(robot.now, 'KeyL');
