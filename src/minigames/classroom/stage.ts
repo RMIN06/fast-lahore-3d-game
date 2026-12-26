@@ -1,4 +1,13 @@
-import { Group, MathUtils, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import {
+  Group,
+  HalfFloatType,
+  MathUtils,
+  Mesh,
+  MeshStandardMaterial,
+  PerspectiveCamera as Lens,
+  Vector3,
+  WebGLRenderTarget,
+} from 'three';
 import type { Look, Press } from '../../systems/input-map';
 import type {
   BufferGeometry,
@@ -562,6 +571,40 @@ export class ClassStage {
   }
 
   // ------------------------------------------------------------------- frame
+
+  /**
+   * Draws the whole class once into a tiny picture that nobody sees: shaders,
+   * shapes and textures are ready before the lens turns to them, so the first
+   * look at thirty people does not freeze the game. For the start card.
+   */
+  warm() {
+    const { renderer } = this.ctx;
+    if (!renderer) return;
+    let top: Object3D = this.frame;
+    while (top.parent) top = top.parent;
+    const { frame, room } = this;
+    const shown = frame.visible;
+    frame.visible = true;
+    const lens = new Lens(95, 16 / 9, 0.05, 60);
+    lens.position.set(...worldOf(room, 0, 1.9, 0.2));
+    lens.lookAt(...worldOf(room, 0, 0.9, room.depth * 0.6));
+    lens.updateMatrixWorld();
+    // The same kind of picture as the film the game is drawn into.
+    const small = new WebGLRenderTarget(64, 36, { type: HalfFloatType });
+    const before = renderer.getRenderTarget();
+    renderer.setRenderTarget(small);
+    renderer.render(top, lens);
+    renderer.setRenderTarget(before);
+    small.dispose();
+    frame.visible = shown;
+  }
+  /** `warm` twice on the start card: the bodies may come a moment later. */
+  warmOnCard(clock: number) {
+    if (this.warmed > 1 || clock < (this.warmed ? 1.6 : 0.4)) return;
+    this.warmed += 1;
+    this.warm();
+  }
+  private warmed = 0;
 
   /** Everybody's body in this frame; call after the game has moved them. */
   update(dt: number) {
