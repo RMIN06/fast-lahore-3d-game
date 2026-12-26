@@ -1812,6 +1812,36 @@ export class AttendanceRush implements Session {
     }
   }
 
+  /** What a hand can do now: at the door, at a wet floor, and on the way. */
+  private keys(): ClassroomHud['keys'] {
+    const { feet, roll } = this;
+    switch (this.phase) {
+      case 'run': {
+        const run = { key: 'W + Shift', label: 'run' };
+        if (this.wayToDoor() < CLOSING && this.leads(this.toDoor()))
+          return this.closing >= 0 && !this.pushed
+            ? [{ key: 'Space', label: 'slide in' }, run]
+            : [run];
+        const at: Vec3 = [feet.x, feet.y, feet.z];
+        const wet = this.floors.some((f) => !f.used && f.far(at) < 11);
+        return [
+          wet ? { key: 'Let go of Shift', label: 'walk, wet floor' } : run,
+          { key: 'A D', label: 'dodge' },
+          { key: 'E', label: '"Side please!"' },
+          ...(roll.excused ? [] : [{ key: 'F', label: 'Zain asks for time' }]),
+        ];
+      }
+      case 'slip':
+        return [{ key: this.tips < 0 ? 'D' : 'A', label: 'keep your balance' }];
+      case 'in':
+        return this.t > 1.5
+          ? [{ key: 'Space', label: `"Present, ${this.title}!"` }]
+          : [];
+      default:
+        return [];
+    }
+  }
+
   hud() {
     const { phase, roll } = this;
     const live =
@@ -1843,20 +1873,7 @@ export class AttendanceRush implements Session {
       captions: this.talk.shown,
       toast: this.talk.toast,
       card: this.card(),
-      keys:
-        phase === 'run'
-          ? [
-              { key: 'Shift', label: 'run' },
-              { key: 'E', label: '"Side please!"' },
-              ...(roll.excused
-                ? []
-                : [{ key: 'F', label: 'once: Zain finds an excuse' }]),
-            ]
-          : phase === 'slip'
-            ? [{ key: this.tips < 0 ? 'D' : 'A', label: 'keep your balance' }]
-            : phase === 'in' && this.t > 1.5
-              ? [{ key: 'Space', label: `"Present, ${this.title}!"` }]
-              : [],
+      keys: this.keys(),
       state: [
         phase,
         this.room.id,
