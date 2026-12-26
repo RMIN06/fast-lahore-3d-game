@@ -223,7 +223,7 @@ function read(c: C, t: number) {
           [(x + to) / 2 + 4, -26],
           [to, -8],
         ],
-        { color, width: 5, dash: 0, head: 13, show: Math.min(1, k) },
+        { color, width: 5, dash: 0, head: true, show: Math.min(1, k) },
       );
       at(c, to, 24, { size: k }, () => {
         if (words === 'the shelf') sign(c, 0, -2, 'C4', 1.1);
@@ -314,7 +314,7 @@ function plan(c: C, t: number) {
     [mid, 290],
     [colX(4), 284],
   ];
-  path(c, way, { color: ink.white, width: 7, t, head: 20 });
+  path(c, way, { color: ink.white, width: 7, t, head: true });
   const [x, y] = walkThrough(t, [
     [GO[0], mid, 428],
     [3.6, mid, 286],

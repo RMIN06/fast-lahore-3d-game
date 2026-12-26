@@ -194,7 +194,7 @@ function toFront(c: C, t: number) {
       [1.5, 0.8],
     ] as const
   ).map(([a, b]) => cam.at(a, 0.02, b));
-  path(c, way, { color: ink.yellow, width: 6, t, show: 1, head: 18 });
+  path(c, way, { color: ink.yellow, width: 6, t, show: 1, head: true });
   const stands = () => {
     const [lx, ly] = cam.at(1.85, 0, 1.25);
     lectern(c, lx, ly, 1.02 * cam.px(1.85, 0.5, 1.25));
@@ -264,7 +264,7 @@ function breathe(c: C, t: number) {
             color: '#e9fbff',
             width: 5,
             dash: 0,
-            head: 16,
+            head: true,
             show: into,
           },
         );
@@ -336,7 +336,7 @@ function slide(c: C, x: number, y: number, told: number) {
             [px - 20, ground - 82],
             [px - 46, ground - 82],
           ],
-          { color: '#9aa0b4', width: 3, dash: 0, head: 9 },
+          { color: '#9aa0b4', width: 3, dash: 0, head: true },
         );
     },
   );
