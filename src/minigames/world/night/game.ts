@@ -154,6 +154,8 @@ class AfterDark extends WorldGame {
   private flash: { t: number; zone: number }[] = [];
   private mopT = -1;
   private boardT = -1;
+  /** It comes to lie on the steps behind it: their slope (radians). */
+  private boardUp = 0;
   /** The torch in a close view: weaker, or it burns the picture white. */
   private glare = 0.42;
   /** The guard holds his torch in front of himself, and both can laugh. */
@@ -219,6 +221,7 @@ class AfterDark extends WorldGame {
     this.light = new TorchLight(this.root);
     this.undo.push(() => this.light.dispose());
     this.limbs = new OwnLimbs(avatar);
+    this.limbs.thin = 0.84;
     this.root.add(this.limbs.root, this.torch.group);
     this.torch.group.visible = false;
     this.undo.push(() => this.limbs.dispose());
@@ -395,7 +398,17 @@ class AfterDark extends WorldGame {
     }
     at ??= box.at;
     this.board.position.set(at[0], drawnGroundAt(at[0], at[2]), at[2]);
-    this.board.rotation.y = yawTo(at, from);
+    const yaw = (this.board.rotation.y = yawTo(at, from));
+    for (let d = 0.35; d < 1.85; d += 0.1) {
+      const y = drawnGroundAt(
+        at[0] + Math.sin(yaw) * d,
+        at[2] + Math.cos(yaw) * d,
+      );
+      this.boardUp = Math.max(
+        this.boardUp,
+        Math.atan((y - this.board.position.y) / d),
+      );
+    }
   }
   /** Somebody stands at a place of a box, looking at another one. */
   private put(a: Athlete, box: Cabinet, x: number, z: number, look: Vector3) {
@@ -614,13 +627,70 @@ class AfterDark extends WorldGame {
     this.goal = `Go to switch box ${i + 1}.`;
     this.todo = 'walk';
   }
+  /** From somewhere round the player: metres ahead, to the right and up. */
+  private around(ahead: number, right: number, high = 0): Vec3 {
+    const [x, y, z] = this.ctx.player.feet(),
+      yaw = this.ctx.player.yaw();
+    return [
+      x - Math.sin(yaw) * ahead + Math.cos(yaw) * right,
+      y + high,
+      z - Math.cos(yaw) * ahead - Math.sin(yaw) * right,
+    ];
+  }
+  /** What happens on the way to a box, at a share of the way: no way is empty. */
+  private onTheWay(i: number): [share: number, () => void][] {
+    const owl = () =>
+      fxPlay('fx-night-owl', { at: this.around(9, -6, 7), gain: 1 });
+    if (i === 0)
+      return [
+        [
+          0.22,
+          () => {
+            owl();
+            this.message('An owl. At least somebody is awake.', undefined, 3.5);
+          },
+        ],
+        [
+          0.58,
+          () => {
+            for (const delay of [0, 0.7, 1.3])
+              fxPlay('fx-night-keys', { at: this.around(-9, 5, 1), delay });
+            this.message('Keys? Chacha? … Nobody there.', undefined, 3.5);
+          },
+        ],
+      ];
+    if (i === 3)
+      return [
+        [
+          0.3,
+          () => this.message('That was my stomach. I swear.', this.friendName),
+        ],
+        [
+          0.62,
+          () => {
+            owl();
+            this.message(
+              'Hai! What was … an owl. It laughs at us.',
+              this.friendName,
+              4,
+            );
+            this.friend.play(FRIGHT);
+          },
+        ],
+      ];
+    return [];
+  }
   /** Until the player stands before the box and opens it. */
   private *walkTo(i: number): Story {
     const box = this.boxes[i]!;
     this.next(i);
     this.ctx.input.consume('interact');
+    const beats = this.onTheWay(i),
+      far = this.away(box.at);
     yield () => {
       this.near = this.away(box.at) < REACH;
+      if (beats[0] && 1 - this.away(box.at) / far > beats[0][0])
+        beats.shift()![1]();
       this.todo = this.near ? 'open' : 'walk';
       this.goal = this.near
         ? 'Press E to open the box.'
@@ -689,6 +759,7 @@ class AfterDark extends WorldGame {
     fxPlay('fx-night-clunk', { at: box.at, gain: 1.1 });
     shake(0.05, 0.25);
     this.todo = 'watch';
+    this.goal = 'Look at the lamps!';
     this.done += 1;
     if (i === 3) return;
     box.light(true);
@@ -707,6 +778,15 @@ class AfterDark extends WorldGame {
     this.lever = undefined;
     this.ctx.player.setYaw(box.yaw);
     this.open = undefined;
+    // The friend who came from behind makes room.
+    if (i === 2)
+      this.put(
+        this.friend,
+        box,
+        -1.5,
+        -1.7,
+        box.world(0, 1.5, STAND, new Vector3()),
+      );
     yield* this.home(0.6);
   }
 
@@ -798,14 +878,26 @@ class AfterDark extends WorldGame {
     this.voice('gasp');
     heartbeat(0);
     yield 0.9;
-    this.shot(eye, new Vector3(p.x, p.y + 0.5, p.z), 0.5);
+    // Over his feet: he smiles at the sky, as flat as a poster.
+    const yaw = this.board.rotation.y,
+      lying = (far: number, high: number) =>
+        new Vector3(
+          p.x + Math.sin(yaw) * far,
+          p.y + high,
+          p.z + Math.cos(yaw) * far,
+        );
+    this.shot(
+      lying(-0.55, 1.75),
+      lying(0.95, 0.95 * Math.tan(this.boardUp)),
+      0.6,
+    );
     this.message(
       'Cardboard! From the open house. I said salam to cardboard.',
       undefined,
       4,
     );
     this.voice('laugh');
-    yield 1.6;
+    yield 2.1;
     yield* this.home(0.4);
     this.glare = 0.42;
   }
@@ -916,6 +1008,8 @@ class AfterDark extends WorldGame {
     fxPlay('fx-night-click', { at: [face.x, face.y, face.z] });
     lookTo({ black: 0 }, 0.05);
     this.stranger = true;
+    // Without scary scenes his lamp shines at him from the side at once.
+    this.friendly = !this.scare;
     this.goal = 'Who is that?!';
     this.message('KAUN HAI?!', GUARD, 1.8);
     this.voice('boo', [face.x, face.y, face.z], true);
@@ -1101,7 +1195,11 @@ class AfterDark extends WorldGame {
       box.open += (this.swing - box.open) * (1 - Math.exp(-dt * 4.5));
       this.work(box, dt);
     }
-    for (const b of this.boxes) b.update(dt);
+    for (const b of this.boxes) {
+      // Doors fall shut behind you.
+      if (b !== box && b.open) b.open *= Math.exp(-dt * 4.5);
+      b.update(dt);
+    }
     this.crank(dt);
     this.shine(dt);
     this.arms(dt);
@@ -1326,7 +1424,7 @@ class AfterDark extends WorldGame {
       this.boardT += dt;
       const s = Math.min(1, (this.boardT / 0.62) ** 2.2);
       this.board.rotation.order = 'YXZ';
-      this.board.rotation.x = s * 1.54;
+      this.board.rotation.x = s * (1.54 - this.boardUp);
       this.board.position.y =
         drawnGroundAt(this.board.position.x, this.board.position.z) + s * 0.03;
     }
@@ -1383,7 +1481,7 @@ class AfterDark extends WorldGame {
     const yaw = this.ctx.player.yaw();
     fxPlay('fx-night-steps', {
       at: [f[0] + Math.sin(yaw) * 6, f[1], f[2] + Math.cos(yaw) * 6],
-      gain: 0.7,
+      gain: this.scare ? 0.7 : 0.35,
     });
   }
 
