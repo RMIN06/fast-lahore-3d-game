@@ -845,7 +845,7 @@ export class BombGame extends WorldGame {
     share = 1,
   ) {
     this.crowd.forEach((p, i) => {
-      if ((i * 0.618) % 1 < share) p.body.act = act;
+      if ((i * 0.618) % 1 < share) p.body.doing = act;
     });
   }
   /** What the body feels at certain moments. */

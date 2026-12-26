@@ -20,7 +20,7 @@ export class Somebody {
   /** Turns towards this (yaw) while standing. */
   private want: number;
   /** What they do while standing (src/realism/acts). */
-  act?: ActName | undefined;
+  doing?: ActName | undefined;
 
   constructor(
     parent: Object3D,
@@ -90,7 +90,7 @@ export class Somebody {
     m.distance = moved;
     m.dt = dt;
     if (this.acting > 0) this.acting -= dt;
-    else m.act = moved > 0 ? undefined : this.act;
+    else m.act = moved > 0 ? undefined : this.doing;
     this.rig.move(m);
   }
   dispose() {

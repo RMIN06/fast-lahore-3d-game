@@ -1,7 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import type { StoryHud } from '../../minigames/types';
 import { useMiniGameStore } from '../../state/minigame-store';
 import './story.css';
+
+const AirPanel = lazy(() => import('../radio/AirPanel'));
 
 /** Goal, conversation, notebook and scene cards of a story. */
 export default function StoryPanel({
@@ -12,6 +14,12 @@ export default function StoryPanel({
   story: StoryHud;
 }) {
   const { talk, veil, toast, way, prompts, meters, notes, table } = story;
+  if (story.air)
+    return (
+      <Suspense fallback={null}>
+        <AirPanel title={title} air={story.air} />
+      </Suspense>
+    );
   return (
     <div
       className="story"

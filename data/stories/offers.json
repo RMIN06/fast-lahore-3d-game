@@ -39,7 +39,7 @@
       "to": "17:00",
       "days": [0, 1, 2, 3, 4],
       "title": "The red lamp is on",
-      "text": "The campus radio needs a voice. Sit down at the microphone?"
+      "text": "The campus radio has a cabin on the south lawn today, and the telephone rings already. Take the calls?"
     },
     {
       "game": "societyweek",
@@ -49,7 +49,7 @@
       "to": "17:00",
       "days": [0, 1, 2, 3, 4],
       "title": "Society week",
-      "text": "Nimra has a cash box and an idea about paper planes. Found a society with her?"
+      "text": "Nimra has a stack of old exam papers and a measuring tape. How far does yours fly?"
     },
     {
       "game": "farewell",

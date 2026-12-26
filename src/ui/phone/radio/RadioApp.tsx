@@ -59,7 +59,7 @@ export default function RadioApp({ close }: PhoneAppProps) {
       {playing && (
         <p className="radio__card" role="status">
           <small>Read out in between</small>
-          {news.text}
+          {news}
         </p>
       )}
       <button

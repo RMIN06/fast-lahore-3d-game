@@ -110,6 +110,28 @@ export interface StoryHud {
   toast?: { id: number; text: string };
   /** The whole screen between two scenes. */
   veil?: { title: string; text: string; open: boolean; flash?: boolean };
+  /** Campus radio, on air (src/stories/radio/AirPanel.tsx). */
+  air?: AirHud;
+}
+
+/** The screen of the campus radio: the studio itself is the 3D scene. */
+export interface AirHud {
+  /** Who speaks now, and how much of it has been said (letters). */
+  line?: { id: number; who: string; text: string; said: number; you?: boolean };
+  /** What to say next; `left` 1..0 is the time for it. */
+  answers?: { id: number; options: string[]; left: number; chosen: number };
+  /** Telephone lines that wait. */
+  calls?: { who: string; tag: string; tongue: string }[];
+  /** 0..1 */
+  meter: number;
+  listeners: number;
+  combo: number;
+  /** A word about the last button. */
+  flash?: { id: number; text: string; tone: 'good' | 'bad' | 'plain' };
+  /** The button that is wanted now: its key and word, for those who look here. */
+  cue?: { key: string; word: string; now: boolean };
+  /** Exact state for tests. */
+  state: string;
 }
 
 /** What a game around the campus (src/minigames/world) shows besides score and status. */
