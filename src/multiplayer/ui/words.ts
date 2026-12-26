@@ -1,6 +1,7 @@
 import { MINIGAMES } from '../../minigames/registry';
 import type { MiniGameId } from '../../minigames/schema';
-import { titleOf } from '../games';
+import type { GameCard } from '../../minigames/types';
+import { SHARED_GAMES, titleOf } from '../games';
 import type { Member } from '../protocol';
 import { NAME_LENGTH, nameSchema, PHRASE_IDS } from '../protocol';
 import type { PhraseId } from '../protocol';
@@ -53,6 +54,16 @@ export const modeLabel = (id: MiniGameId, mode: string): string =>
   FRIENDS[`${id} ${mode}`] ??
   MINIGAMES[id].modes.find((m) => m.id === mode)?.label ??
   '';
+
+/**
+ * What the start card of the game says. Friends begin at the same moment and
+ * so never see that card. Not for teams: their match has its own rules and help.
+ */
+export function howTo(id: MiniGameId, mode: string): GameCard | undefined {
+  if (SHARED_GAMES.find((g) => g.id === id)?.sides !== 'each') return undefined;
+  const { card } = MINIGAMES[id];
+  return typeof card === 'function' ? card(mode) : card;
+}
 
 /** Title and mode of a game that came over the line; it may be unknown here. */
 export function gameWords(game: string, mode: string) {

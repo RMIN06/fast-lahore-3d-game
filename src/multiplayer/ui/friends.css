@@ -152,6 +152,22 @@
   color: var(--marble);
   pointer-events: auto;
 }
+.friends-how dl {
+  display: grid;
+  gap: 3px;
+  margin: 6px 0;
+  font-size: 14px;
+}
+.friends-how dl > div {
+  display: flex;
+  gap: 8px;
+}
+.friends-how dt {
+  flex: none;
+}
+.friends-how dd {
+  margin: 0;
+}
 .friends-card h2 {
   font-size: 20px;
 }

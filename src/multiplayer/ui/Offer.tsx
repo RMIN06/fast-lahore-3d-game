@@ -3,10 +3,12 @@ import { useAppStore } from '../../state/app-store';
 import { useGuideStore } from '../../state/guide-store';
 import { useMiniGameStore } from '../../state/minigame-store';
 import { keepsKey } from '../../ui/arrow-focus';
+import { keyCaps } from '../../ui/conduct-words';
+import type { MiniGameId } from '../../minigames/schema';
 import type { Match, Offer } from '../protocol';
 import { useRoomStore } from '../store';
 import { useVenue } from './venue';
-import { gameWords, memberName } from './words';
+import { gameWords, howTo, memberName } from './words';
 
 const useNameOf = () => {
   const peers = useRoomStore((s) => s.peers);
@@ -14,6 +16,29 @@ const useNameOf = () => {
   return (id: string) =>
     id === you ? 'You' : (peers.find((p) => p.id === id)?.name ?? 'Somebody');
 };
+
+/** The aim of the game and its keys, to read while the others answer and at the start. */
+function HowTo({ id, mode }: { id: MiniGameId; mode: string }) {
+  const card = howTo(id, mode);
+  if (!card) return null;
+  return (
+    <div className="friends-how" data-testid="friends-how">
+      <p>{card.goal}</p>
+      <dl>
+        {card.keys.map(([key, does]) => (
+          <div key={key + does}>
+            <dt>
+              {keyCaps(key).map((k) => (
+                <kbd key={k}>{k}</kbd>
+              ))}
+            </dt>
+            <dd>{does}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
 
 /** The leader's offer, for everybody in the room. `keys`: Y and N answer; a game may need them itself. */
 export function OfferCard({ offer, keys }: { offer: Offer; keys: boolean }) {
@@ -90,6 +115,7 @@ function Card(p: {
       {joined && !leads && <p>You are in. Waiting for the others.</p>}
       {joined && leads && !ready && <p>Your friends see this card now.</p>}
       {playing && !joined && <p>Your own game ends when you join.</p>}
+      {joined && <HowTo id={words.id} mode={offer.mode} />}
       <div className="friends-card__do">
         {yes && (
           <button className="primary" onClick={yes}>
@@ -114,24 +140,28 @@ function Card(p: {
   );
 }
 
-const TEAMS_MS = 7000;
+const TEAMS_MS = 7000,
+  HOW_MS = 14_000;
 
-/** Who plays with whom, for the first seconds of a match. */
+/** The first seconds of a match: who plays with whom, or how the game is played. */
 export function Teams({ match }: { match: Match }) {
   const nameOf = useNameOf();
   const you = useRoomStore((s) => s.you);
   const overlay = useAppStore((s) => s.overlay !== null);
   const [seen, setSeen] = useState(false);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setSeen(true), TEAMS_MS);
-    return () => window.clearTimeout(timer);
-  }, []);
   const words = gameWords(match.game, match.mode);
+  const how = words && howTo(words.id, match.mode);
+  const long = how ? HOW_MS : TEAMS_MS;
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSeen(true), long);
+    return () => window.clearTimeout(timer);
+  }, [long]);
   const mine = match.teams.some((t) =>
     t.some((m) => 'id' in m && m.id === you),
   );
-  if (seen || overlay || !words || !mine) return null;
-  const teams = match.sides === 'two' ? match.teams : [match.teams[0]];
+  // Side by side: the table names everybody already.
+  const teams = match.sides === 'two';
+  if (seen || overlay || !words || !mine || !(teams || how)) return null;
   return (
     <section
       className="friends-card"
@@ -140,20 +170,23 @@ export function Teams({ match }: { match: Match }) {
       data-testid="friends-teams"
     >
       <h2>{words.title}</h2>
-      <div className="friends-teams">
-        {teams.map((team, i) => (
-          <div key={i}>
-            <h3>{teams.length > 1 ? `Team ${'AB'[i]}` : 'Everybody plays'}</h3>
-            <ul>
-              {team.map((m) => (
-                <li key={'bot' in m ? `bot${m.bot}` : m.id}>
-                  {memberName(m, nameOf)}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
+      {teams && (
+        <div className="friends-teams">
+          {match.teams.map((team, i) => (
+            <div key={i}>
+              <h3>Team {'AB'[i]}</h3>
+              <ul>
+                {team.map((m) => (
+                  <li key={'bot' in m ? `bot${m.bot}` : m.id}>
+                    {memberName(m, nameOf)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+      <HowTo id={words.id} mode={match.mode} />
     </section>
   );
 }

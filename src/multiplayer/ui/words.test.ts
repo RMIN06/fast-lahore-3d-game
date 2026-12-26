@@ -4,6 +4,7 @@ import { PHRASE_IDS } from '../protocol';
 import {
   firstName,
   gameWords,
+  howTo,
   inviteLink,
   memberName,
   modeLabel,
@@ -36,6 +37,12 @@ describe('words of the friends screens', () => {
     expect(phraseOf('Digit0')).toBe(PHRASE_IDS[9]);
     expect(phraseOf('Equal')).toBe(PHRASE_IDS[11]);
     expect(phraseOf('KeyW')).toBeUndefined();
+  });
+
+  it('tells how a game is played, but not for teams with their own rules', () => {
+    expect(howTo('raindash', 'gate-library')?.keys.length).toBeGreaterThan(0);
+    expect(howTo('societyweek', 'poems')?.goal).toBeTruthy();
+    expect(howTo('cricket', 'match')).toBeUndefined();
   });
 
   it('makes a link and names games and members', () => {
