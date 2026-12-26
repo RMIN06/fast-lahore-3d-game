@@ -15,7 +15,6 @@ import type {
 } from '../types';
 import { Arrival } from '../sports/athlete';
 import { basketballCourt } from '../sports/courts';
-import { DuelScreen } from '../sports/duel';
 import { BALLS, Flight, solveLaunch } from '../sports/flight';
 import { Path } from '../sports/keeping';
 import {
@@ -34,7 +33,7 @@ import {
 } from '../sports/motion-basketball';
 import { Pause } from '../sports/pause';
 import { Stage, clamp } from '../sports/stage';
-import type { Key, Tone } from '../sports/tv';
+import type { Tone } from '../sports/tv';
 import {
   LEVELS,
   basket,
@@ -51,6 +50,18 @@ import {
 import type { DuelMatch, Level, LevelPlan, ShotKind, Side } from './duel-rules';
 import { Entrance } from './entrance';
 import { Hoop, inside } from './hoop';
+import {
+  ATTACK,
+  BLOCK_NOW,
+  CLEAR,
+  GUARD,
+  LOOSE,
+  NONE,
+  SHOOTS,
+  SKIP,
+  STEAL_NOW,
+} from './keys';
+import type { Keys } from './keys';
 import type { Cross } from './hooper';
 import { Man } from './man';
 import type { Shot } from './man';
@@ -59,6 +70,7 @@ import { bodyOf } from './body';
 import { FOES } from './people';
 import type { Foe } from './people';
 import { Replay } from './replay';
+import { HoopScreen } from './screen';
 
 // One against one on the half court. You run and dribble, beat the defender,
 // shoot with the bar; then you defend. The ball is always a real one: in a
@@ -120,12 +132,6 @@ const KIND_WORD: Record<ShotKind, string> = {
   layup: 'Layup',
   floater: 'Floater',
 };
-const TIMING = {
-  perfect: ['Perfect timing', 'good'],
-  good: ['Good timing', 'good'],
-  early: ['Too early', 'bad'],
-  late: ['Too late', 'bad'],
-} as const;
 
 export class Duel implements Session {
   readonly freeMovement = false;
@@ -149,7 +155,7 @@ export class Duel implements Session {
   /** Everything worth a word goes through here (commentary later). */
   onMoment?: (m: Moment) => void;
 
-  private readonly screen = new DuelScreen('basketball');
+  private readonly screen = new HoopScreen('basketball');
   private readonly pause: Pause;
   private readonly entrance: Entrance;
   private readonly arrival = new Arrival();
@@ -437,12 +443,6 @@ export class Duel implements Session {
         else playSound('applause', { strength: 0.35 });
         break;
       }
-      case 'shot':
-        if (mine) {
-          const [word] = TIMING[m.timing];
-          this.say(word, 1.3);
-        }
-        break;
       case 'miss':
         crowd?.gasp();
         break;
@@ -552,6 +552,7 @@ export class Duel implements Session {
     const { stage, hoop } = this;
     this.phase = 'check';
     this.t = 0;
+    this.screen.forget();
     this.toldFor = 0;
     this.attack = ball;
     this.cleared = true;
@@ -1030,6 +1031,8 @@ export class Duel implements Session {
         else if (!input.isHeld('primary')) shot.at = now;
       }
       if (now > 0.985) shot.at = 1;
+      if (shot.at !== undefined && m === this.you)
+        this.screen.letGo(shot.at, shot.zone);
       // He hangs in the air until the hand opens.
       if (shot.at === undefined && who.t > contact - 0.02) {
         who.t = contact - 0.01;
@@ -1643,6 +1646,7 @@ export class Duel implements Session {
     this.t += dt;
     this.toldFor -= dt;
     this.hintFor -= dt;
+    this.screen.tick(dt);
     for (const m of this.men) m.update(dt);
     if (this.place !== 'held') {
       this.planIn -= dt;
@@ -1835,26 +1839,31 @@ export class Duel implements Session {
 
   // ----------------------------------------------------------------- screen
 
-  private keys(): readonly Key[] {
-    const { you, them, owner } = this;
-    if (this.phase !== 'live' || this.t < 0 || you.shot) return NONE;
-    if (owner === you) return this.cleared ? ATTACK : CLEAR;
-    if (owner === them) {
-      const open =
-        !them.h.inHand &&
-        Math.hypot(this.f.x - you.at.x, this.f.z - you.at.z) < 1.25;
-      return them.shot ? GUARD_SHOT : open ? GUARD_NOW : GUARD;
-    }
-    return LOOSE;
+  /** What works now, for the sign at the edge. */
+  private keys(): Keys {
+    const { you, them, owner, phase } = this;
+    if (phase === 'check') return this.attack === 'you' ? ATTACK : GUARD;
+    if (phase !== 'live') return SKIP;
+    if (owner === you) return you.shot ? SHOOTS : this.cleared ? ATTACK : CLEAR;
+    return owner === them ? GUARD : LOOSE;
+  }
+  /** The key for exactly this moment, in the middle of the picture. */
+  private tip() {
+    const { you, them, owner, f } = this;
+    if (this.phase !== 'live' || owner !== them || you.who.busy) return NONE;
+    if (them.shot) return flat(them.at, you.at) < 2.2 ? BLOCK_NOW : NONE;
+    const open =
+      !them.h.inHand && Math.hypot(f.x - you.at.x, f.z - you.at.z) < 1.25;
+    return open && you.stun <= 0 && you.calm <= 0 ? STEAL_NOW : NONE;
   }
   private words() {
     const { screen, match, you, foe, owner, phase } = this;
     if (phase === 'menu') {
       screen.duel(undefined);
       screen.keys(NONE);
-      screen.word('');
       screen.big('');
-      screen.bar(undefined);
+      screen.forget();
+      screen.shot(undefined, 0);
       return;
     }
     screen.duel({
@@ -1889,28 +1898,19 @@ export class Duel implements Session {
       );
     else screen.big('');
     const shot = you.shot;
-    const bar = shot && owner === you;
-    screen.bar(
-      bar
-        ? {
-            green: shot.zone.green,
-            fair: shot.zone.fair,
-            needle: Math.min(1, shot.at ?? shot.t / you.bar),
-          }
-        : undefined,
-    );
-    screen.word(
+    const holds = shot && owner === you && shot.at === undefined;
+    screen.shot(
+      holds ? shot.zone : undefined,
+      holds ? clamp(shot.t / you.bar, 0.001, 1) : 0,
       phase === 'walk'
         ? 'Click to skip'
-        : bar && shot.at === undefined
-          ? 'Let go in the green'
-          : this.hintFor > 0
-            ? this.hint
-            : phase === 'live' && owner === you && !this.cleared
-              ? 'Take it behind the arc'
-              : '',
+        : this.hintFor > 0
+          ? this.hint
+          : phase === 'live' && owner === you && !this.cleared
+            ? 'Take it behind the arc'
+            : '',
     );
-    screen.keys(this.keys());
+    screen.keys(this.tip());
   }
 
   hud(): MiniGameHud {
@@ -1931,6 +1931,7 @@ export class Duel implements Session {
       own: true,
       score: `${this.match.you} – ${this.match.them}`,
       status: `First to ${this.match.to} · ${this.attack === 'you' ? 'your ball' : `${this.foe.name} has the ball`}`,
+      keys: this.keys(),
       help: 'WASD run · Shift burst · Space crossover, in defence jump · Hold left mouse to shoot, let go in the green · Right mouse fake · F steal · Esc pause',
     };
   }
@@ -1957,30 +1958,3 @@ function turn(f: Flight, x: number, y: number, z: number) {
   f.qz *= n;
   f.qw *= n;
 }
-
-const NONE: readonly Key[] = [];
-const ATTACK: readonly Key[] = [
-  { key: 'left', text: 'hold: shoot' },
-  { key: 'right', text: 'fake' },
-  { key: 'Space', text: 'crossover' },
-  { key: 'Shift', text: 'burst' },
-];
-const CLEAR: readonly Key[] = [
-  { key: 'WASD', text: 'run' },
-  { key: 'Space', text: 'crossover' },
-  { key: 'Shift', text: 'burst' },
-];
-const GUARD: readonly Key[] = [
-  { key: 'WASD', text: 'stay in front' },
-  { key: 'Space', text: 'jump' },
-  { key: 'F', text: 'steal' },
-  { key: 'Shift', text: 'run back' },
-];
-const GUARD_NOW: readonly Key[] = GUARD.map((k) =>
-  k.key === 'F' ? { ...k, tip: true } : k,
-);
-const GUARD_SHOT: readonly Key[] = [{ key: 'Space', text: 'block', tip: true }];
-const LOOSE: readonly Key[] = [
-  { key: 'WASD', text: 'get the ball' },
-  { key: 'Space', text: 'jump' },
-];
