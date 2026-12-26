@@ -630,7 +630,9 @@ export class RushScene implements Scene {
         z + Math.cos(yaw) * 0.2,
       );
       r.bag.rotation.set(-0.12, yaw + Math.PI, 0, 'YXZ');
-      const near = r.close ? 1.35 : 1.15;
+      // While papers fall, nobody stands between the camera and you.
+      const near =
+        (this.on?.kind === 'collide' ? 2.4 : 1.15) + (r.close ? 0.2 : 0);
       r.close = Math.hypot(x - this.eye.x, z - this.eye.z) < near;
       r.who.root.visible = r.bag.visible = !r.close;
       if (
