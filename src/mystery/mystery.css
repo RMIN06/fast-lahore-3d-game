@@ -126,6 +126,12 @@
   text-align: center;
   white-space: pre-line;
 }
+/* Over the open box: its lock stays in sight. */
+.mystery-caption.is-top {
+  top: 14px;
+  bottom: auto;
+  max-width: 390px;
+}
 .mystery-caption b {
   color: var(--sun);
   font: 700 20px/1.2 var(--sign);

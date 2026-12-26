@@ -68,6 +68,8 @@ export interface Caption {
   id: number;
   title: string;
   text?: string;
+  /** At the top of the picture: below is what one looks at. */
+  top?: boolean;
 }
 /** What the player is doing, for the goal line and the keys. */
 export type Doing =
@@ -151,7 +153,7 @@ interface MysteryState extends Kept {
   solve: () => void;
   /** The box is open and its surprise is over: reward and words. */
   finish: () => void;
-  say: (title: string, text?: string) => void;
+  say: (title: string, text?: string, top?: boolean) => void;
   hush: () => void;
   seek: (thing?: string) => void;
   /** True when it was a new one. */
@@ -328,12 +330,13 @@ export const useMysteryStore = create<MysteryState>((set, get) => {
       });
       get().show(prizeOf(now.id, badge, points));
     },
-    say: (title, text) =>
+    say: (title, text, top) =>
       set((s) => ({
         caption: {
           id: (s.caption?.id ?? 0) + 1,
           title,
           ...(text ? { text } : {}),
+          ...(top ? { top } : {}),
         },
       })),
     hush: () => set({ caption: undefined }),
