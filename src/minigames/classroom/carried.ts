@@ -250,7 +250,10 @@ export function* carried(v: Thrower): Scene {
   });
   door.open = 1;
   // ---- one swing, and away
-  body.play(THROW);
+  // Under the cloak the arms stay still: no hand comes through the cloth.
+  const woman = teacher.who.body === 'female';
+  if (woman) body.stand(STILL);
+  else body.play(THROW);
   const at = { x: shot.x, y: shot.y, z: shot.z };
   yield* over(0.28, (k) => {
     shot.z = at.z - 0.22 * k;
@@ -280,7 +283,7 @@ export function* carried(v: Thrower): Scene {
   fright.play('land', { vital: true });
   shake(0.12, 0.5);
   lookTo({ black: 0.35, edges: 0.6 }, 0.04);
-  body.stand(teacher.who.body === 'female' ? STILL : STERN);
+  body.stand(woman ? STILL : STERN);
   const aim = { z: shot.z };
   yield* over(0.7, (k, dt) => {
     // A little slide on the tiles, and the head comes up.
@@ -295,7 +298,7 @@ export function* carried(v: Thrower): Scene {
   });
   lookTo({ black: 0, edges: 0.3 }, 0.3);
   // ---- hands clean, a word, the door
-  body.play(DUST);
+  if (!woman) body.play(DUST);
   for (const d of [0.25, 0.5, 0.75]) fright.play('cloth', { delay: d });
   yield* over(1.1, (_k, dt) =>
     fright.hold(teacher, dt, shot.x, shot.y, shot.z),

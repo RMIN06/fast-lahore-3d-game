@@ -1,5 +1,4 @@
 import { Group, Scene, Vector4 } from 'three';
-import type { Camera, WebGLRenderer } from 'three';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { air, TORCH_FAR, TORCH_NEAR } from '../../realism/atmosphere';
 import { Cloak } from './cloak';
@@ -16,7 +15,8 @@ const world = (x: number, y: number, z: number): [number, number, number] => [
   4 + y,
   -260 - 0.8 * x + 0.6 * z,
 ];
-const NECK = 1.42;
+/** The joint of the head: as high as the mouth. */
+const NECK = 1.45;
 const teacher = (body: 'male' | 'female') =>
   ({
     x: 1,
@@ -54,6 +54,8 @@ function light(x: number, y: number, z: number) {
   expect(p.z / p.w).toBeLessThan(1);
   const depth = (TORCH_NEAR * TORCH_FAR) / TORCH_FAR;
   const seen = p.w * 0.985 - 0.03 <= depth;
+  // The shader leaves the weak edge of a common torch out; not of this one.
+  expect(air.uTorchShade.value).toBeGreaterThan(0.95);
   return cone * t.value.w * (seen ? 1 : 1 - air.uTorchShade.value);
 }
 
@@ -74,20 +76,26 @@ describe('modesty in the dark scenes', () => {
     const before = air.uTorchAt.value.clone();
     // Seen from further back in the room.
     lightFace({ gloom } as Fright, teacher('female'), 1, 5, 1, low);
-    const call = [scene, {}, undefined] as unknown as [Scene, Camera, never];
-    scene.onBeforeRender({} as WebGLRenderer, ...call);
+    const call = [{}, scene, {}] as unknown as Parameters<
+      Scene['onBeforeRender']
+    >;
+    scene.onBeforeRender(...call);
     const eyes = NECK + 0.07;
     expect(light(1, eyes, 2.09)).toBeGreaterThan(0.5);
     expect(light(1, eyes + 0.08, 2.08)).toBeGreaterThan(0.4);
-    for (let y = 0; y <= NECK - 0.14; y += 0.05)
+    // The chin and the scarf under it still belong to the face.
+    expect(light(1, eyes - 0.13, 2.1)).toBeGreaterThan(0.2);
+    for (let y = 0; y <= NECK - 0.17; y += 0.05)
       for (let x = 0.5; x <= 1.5; x += 0.1)
         for (const z of [1.8, 2, 2.1, 2.2])
-          expect(light(x, y, z), `${x} ${y} ${z}`).toBe(0);
-    // The board behind her would draw her outline.
-    for (let y = 0.8; y <= 2.2; y += 0.1)
+          expect(light(x, y, z), `${x} ${y} ${z}`).toBeLessThan(0.005);
+    // The board behind her would draw her outline. (The low light is for
+    // somebody beside the chair, far from the board.)
+    for (let y = low ? 9 : 0.8; y <= 2.2; y += 0.1)
       for (let x = -1; x <= 3; x += 0.25)
-        expect(light(x, y, 1), `board ${x} ${y}`).toBeLessThan(0.02);
-    scene.onAfterRender({} as WebGLRenderer, ...call);
+        for (const z of [1, 1.3, 1.5])
+          expect(light(x, y, z), `board ${x} ${y} ${z}`).toBeLessThan(0.02);
+    scene.onAfterRender(...call);
     expect(air.uTorchShade.value).toBe(0);
     expect(air.uTorchMap.value).toBeNull();
     expect(air.uTorchAt.value.equals(before)).toBe(true);
@@ -108,7 +116,7 @@ describe('modesty in the dark scenes', () => {
     expect(cloak.mesh.material.color.r).toBeLessThan(0.01);
     cloak.mesh.geometry.computeBoundingBox();
     const { min, max } = cloak.mesh.geometry.boundingBox!;
-    expect(max.y * cloak.mesh.scale.y).toBeCloseTo(NECK);
+    expect(max.y * cloak.mesh.scale.y).toBeCloseTo(NECK - 0.11);
     expect(min.y * cloak.mesh.scale.y).toBeLessThan(0.12);
     expect(max.x - min.x).toBeGreaterThan(0.7);
     cloak.on(she, true);

@@ -62,23 +62,17 @@ export function lightFace(
     dz = (z - f.z) / d;
   fright.gloom.shine(
     f.x + dx * 0.62,
-    f.y + (low ? -0.3 : 0.46),
+    f.y + (low ? -0.3 : 0.52),
     f.z + dz * 0.62,
     f.x,
     f.y + 0.05,
     f.z,
     power,
-    0.92,
+    // So narrow that a board right behind the head stays dark too.
+    low ? 0.92 : 0.94,
   );
-  // From under the chin up to behind the crown.
-  fright.gloom.cut(
-    f.x + dx * 0.13,
-    f.y - 0.17,
-    f.z + dz * 0.13,
-    -dx * 0.29,
-    -0.33,
-    -dz * 0.29,
-  );
+  // From the collar in front up to behind the crown.
+  fright.gloom.cut(f.x, f.y - 0.18, f.z, -dx * 0.3, -0.45, -dz * 0.3);
 }
 
 const eyes = (v: Victim) => ({ x: v.seat.x, y: 1.17, z: v.seat.z - 0.13 });
@@ -398,6 +392,7 @@ export function* third(v: Victim): Scene {
   yield* over(0.3, (k) => {
     door.open = 1 - k;
   });
+  fright.gloom.shine(0, 0, 0, 0, 0, 1, 0);
   teacher.body.root.visible = false;
   door.open = 0;
   fright.play('slam', { vital: true }, door.x, 1.2, door.z);

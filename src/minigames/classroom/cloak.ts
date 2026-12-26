@@ -13,16 +13,18 @@ import type { TeacherActor } from './teacher';
 // in these scenes: from the neck down there is only cloth that hangs.
 
 const ROUND = 72;
+/** The joint of the head is as high as the mouth; the cloth begins below (m). */
+const COLLAR = 0.11;
 /** Height as a part of the neck's, half width, half depth (m), folds. */
 const CUT = [
-  [1.0, 0.075, 0.075, 0],
-  [0.97, 0.13, 0.105, 0],
-  [0.935, 0.205, 0.135, 0.01],
-  [0.87, 0.262, 0.17, 0.02],
+  [1.0, 0.07, 0.07, 0],
+  [0.985, 0.15, 0.1, 0],
+  [0.95, 0.22, 0.135, 0.01],
+  [0.88, 0.262, 0.172, 0.02],
   [0.74, 0.292, 0.212, 0.035],
   [0.55, 0.32, 0.252, 0.05],
   [0.3, 0.348, 0.29, 0.062],
-  [0.07, 0.372, 0.318, 0.07],
+  [0.035, 0.372, 0.318, 0.07],
 ] as const;
 
 function shape(): BufferGeometry {
@@ -69,7 +71,9 @@ export class Cloak {
     if (t.who.body !== 'female') return;
     this.who = t;
     t.body.root.add(this.mesh);
-    this.mesh.material.color.copy(lit ? new Color(t.who.shirt) : BLACK);
+    this.mesh.material.color.copy(
+      lit ? new Color(t.who.shirt).multiplyScalar(0.8) : BLACK,
+    );
     this.mesh.visible = true;
     this.update();
   }
@@ -83,7 +87,7 @@ export class Cloak {
     const at = this.who?.body.solver.joints.get('head')?.at;
     if (!at) return;
     this.mesh.position.set(at.x * 0.6, 0, at.z * 0.6);
-    this.mesh.scale.y = at.y;
+    this.mesh.scale.y = at.y - COLLAR;
   }
 }
 
