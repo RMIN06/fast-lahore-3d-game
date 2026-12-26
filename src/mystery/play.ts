@@ -1470,7 +1470,7 @@ export class MysteryPlay {
     if (this.leaving) this.leaving += dt;
     const go = smooth(this.leaving / 0.45);
     // From its place into the hand, then into the pocket.
-    const middle = v2.set(0.015, -0.02 - 0.5 * go, -0.5);
+    const middle = v2.set(0.015, 0.012 - 0.5 * go, -0.5);
     v.copy(this.giftFrom)
       .applyMatrix4(this.view)
       .divideScalar(NEAR_EYES)
@@ -1490,7 +1490,7 @@ export class MysteryPlay {
     this.sparkle(v, k * (1 - go), 1);
     // An open palm below it.
     const { goal } = hands;
-    goal[1].at.set(0.05, -0.165 - 0.45 * (1 - k) - 0.5 * go, -0.47);
+    goal[1].at.set(0.05, -0.133 - 0.45 * (1 - k) - 0.5 * go, -0.47);
     goal[1].curl = 0.22;
     goal[1].twist = -1.45;
     goal[1].wrist = -0.25;

@@ -243,20 +243,21 @@
   width: 100%;
   height: 66px;
   padding: 0;
-  border: 1px dashed #f3eee433;
+  border: 1px solid #aab4ff66;
   border-image: none;
   border-radius: 8px;
-  background: none;
+  background: radial-gradient(75% 80% at 50% 45%, #a9b4e8, #5663a8);
   box-shadow: none;
   color: var(--marble-dim);
   font-size: 22px;
 }
 .phone__app .mystery-shelf button[data-found='true'] {
   border-color: transparent;
+  background: none;
 }
 /* A shadow until it is found; then the colour comes. */
 .mystery-shelf img {
-  filter: brightness(0) opacity(0.62) drop-shadow(0 0 1px #aab4ff);
+  filter: brightness(0) opacity(0.78);
   transition: filter 1.4s ease 0.3s;
 }
 .mystery-shelf button[data-found='true'] img {
