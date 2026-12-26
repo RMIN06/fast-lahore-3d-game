@@ -24,9 +24,9 @@ import type { Habits, Teacher } from './teachers';
 // the phone that closes with the bell. Hold to work, let go to hide. What
 // happens to somebody who is seen is told in scare.ts.
 
-export const CLASS_SECONDS = 95;
+export const CLASS_SECONDS = 108;
 /** The strictest teacher leaves less time to work, so the class is longer. */
-const LONG_CLASS = 115;
+const LONG_CLASS = 128;
 const CALLERS = ['Ammi', 'Abbu', 'Chachu'];
 /** A phone that rings this long is heard at the board (s). */
 const RING = 3;

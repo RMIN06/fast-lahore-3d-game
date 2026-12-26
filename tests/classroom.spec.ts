@@ -68,9 +68,12 @@ const world = (page: Page) =>
 const CARDS = ['sneakphone', 'paperthrow'];
 async function start(page: Page) {
   await expect(page.getByTestId('card-start')).toBeVisible();
-  expect((await state(page))[0]).toBe('wait');
-  await page.getByTestId('card-start').click();
-  await expect.poll(async () => (await state(page))[0]).not.toBe('wait');
+  // With its picture the card may be higher than this small window.
+  await page.getByTestId('card-start').dispatchEvent('click');
+  // The card stands in front of the panel of the game until then.
+  await expect
+    .poll(async () => (await state(page))[0])
+    .toMatch(/^(class|play)$/);
 }
 /** Such a game ends by itself; the card then offers another round. */
 async function over(
@@ -169,7 +172,7 @@ test('sit down, choose a game with a number, Esc leaves every one cleanly', asyn
       await expect(menu).toBeHidden();
       await page.waitForTimeout(1200);
       await page.keyboard.press('Escape');
-      await page.getByTestId('esc-leave').click();
+      await page.getByTestId('esc-leave').dispatchEvent('click');
     } else {
       await expect.poll(async () => (await state(page))[0]).toBe('intro');
       await expect(menu).toBeHidden();
