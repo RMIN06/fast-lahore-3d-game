@@ -3,18 +3,18 @@
   "place": { "area": "cricket-ground", "at": [0.5, 0.5] },
   "road": { "area": "bike-parking", "at": [0.5, 0.5] },
   "men": [
-    { "id": "talha", "name": "Talha" },
-    { "id": "ahmed", "name": "Ahmed" },
-    { "id": "faizan", "name": "Faizan" },
-    { "id": "moiz", "name": "Moiz" },
-    { "id": "daud", "name": "Daud" }
+    { "id": "talha", "name": "Talha", "person": "student_m2" },
+    { "id": "ahmed", "name": "Ahmed", "person": "student_m5" },
+    { "id": "faizan", "name": "Faizan", "person": "student_m1" },
+    { "id": "moiz", "name": "Moiz", "person": "student_m4" },
+    { "id": "daud", "name": "Daud", "person": "student_m2" }
   ],
   "women": [
-    { "id": "sana", "name": "Sana" },
-    { "id": "amna", "name": "Amna" },
-    { "id": "rabia", "name": "Rabia" },
-    { "id": "noor", "name": "Noor" },
-    { "id": "iqra", "name": "Iqra" }
+    { "id": "sana", "name": "Sana", "person": "student_f1" },
+    { "id": "amna", "name": "Amna", "person": "student_f3" },
+    { "id": "rabia", "name": "Rabia", "person": "student_f2" },
+    { "id": "noor", "name": "Noor", "person": "student_f4" },
+    { "id": "iqra", "name": "Iqra", "person": "student_f1" }
   ],
   "colours": ["#e5308a", "#f5a800", "#19a7c9", "#5fb52a", "#8a3fd1", "#ef4b2d"],
   "begin": [

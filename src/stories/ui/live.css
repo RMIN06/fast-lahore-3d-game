@@ -38,7 +38,7 @@
 }
 .live__top {
   position: absolute;
-  top: 108px;
+  top: 144px;
   left: 50%;
   display: grid;
   justify-items: center;
@@ -271,4 +271,8 @@
   .live__title {
     animation-name: live-in;
   }
+}
+/* The goal hangs below the sign of the place, not over it. */
+:root:has(.live) .goal-line {
+  top: 102px;
 }

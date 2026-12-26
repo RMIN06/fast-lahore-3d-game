@@ -151,8 +151,11 @@ export class Fray {
     }
     b.copy(camera.position).addScaledVector(look, far);
     const s = speedOf(power);
-    // An arm throws a little ahead of somebody who runs, by itself.
+    // An arm throws a little ahead of somebody who runs, by itself, and finds
+    // most of the way to somebody one looks at. How high is up to you.
     if (near) {
+      b.x += (near.at.x - b.x) * 0.65;
+      b.z += (near.at.z - b.z) * 0.65;
       const time = far / s + RELEASE;
       b.x += near.athlete.vx * time * 0.8;
       b.z += near.athlete.vz * time * 0.8;
