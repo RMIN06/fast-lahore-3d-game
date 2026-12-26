@@ -218,6 +218,11 @@ export class MysteryPlay {
       this.phase !== 'none' && this.phase !== 'walk' && this.phase !== 'take'
     );
   }
+  /** A press of E during a scene, also one that is shorter than a picture. */
+  readonly tap = () => {
+    if (this.phase === 'gift' && this.t > 1) this.tapped = true;
+  };
+  private tapped = false;
   /** The thing of this name is in the hand already. */
   holds(item: string): boolean {
     return this.giftId === item;
@@ -297,6 +302,7 @@ export class MysteryPlay {
     this.giftFrom.set(...spot.position);
     this.giftFrom.y += 0.1;
     this.leaving = 0;
+    this.tapped = false;
     this.armed();
     this.go('gift');
     useMysteryStore.setState({ doing: 'watch', up: false });
@@ -504,7 +510,7 @@ export class MysteryPlay {
     if (shows && this.spot) {
       const k = walking ? near : 1 - this.t;
       this.halo.position.set(...this.spot.position);
-      this.halo.position.y += this.cover?.eye.y === 1.3 ? 0.55 : 0.16;
+      this.halo.position.y += (this.cover?.eye.y ?? 0) > 1 ? 0.55 : 0.16;
       this.halo.scale.setScalar(0.7 + 0.9 * k);
       this.halo.material.opacity =
         Math.max(0, k) ** 2 * (this.still ? 0.55 : 0.3 + 0.55 * fx.heart.pulse);
@@ -1459,11 +1465,13 @@ export class MysteryPlay {
     if (
       this.t > COME + 0.7 &&
       !this.leaving &&
-      (gameInput.isHeld('interact') ||
+      (this.tapped ||
+        gameInput.isHeld('interact') ||
         gameInput.axes().forward !== 0 ||
         this.t > 9)
     ) {
       this.leaving = 0.0001;
+      this.tapped = false;
       fxPlay('fx-mystery-pocket');
       s.hush();
     }
