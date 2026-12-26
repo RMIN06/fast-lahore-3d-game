@@ -610,8 +610,11 @@ export class ClassStage {
     m.rig.lookAt = act ? undefined : m.look;
     const { moving } = this;
     const place = m.rig.group.position;
-    place.z += (m.seat.z - (m.up ? 0.3 : 0) - place.z) * ease(6, dt);
-    moving.state = m.up ? 'idle' : 'sit';
+    // On the chair until the applause has reached this row.
+    const up = m.up && !(m.act && m.actTime < 0);
+    place.z += (m.seat.z - (up ? 0.3 : 0) - place.z) * ease(6, dt);
+    moving.state = up ? 'idle' : 'sit';
+    moving.lively = up;
     moving.dt = dt;
     moving.act = act;
     moving.actTime = act && act === m.act ? m.actTime : undefined;
