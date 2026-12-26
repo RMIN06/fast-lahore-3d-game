@@ -952,6 +952,7 @@ class AfterDark extends WorldGame {
     this.voice('gasp', undefined, undefined, 0.12);
     yield 1.15;
     heartbeat(0);
+    this.goal = `It is only ${this.friendName}.`;
     friend.stand(EASY);
     friend.play(LAUGH);
     this.voice('laugh', [face.x, face.y, face.z]);
@@ -992,6 +993,7 @@ class AfterDark extends WorldGame {
     this.flicker = 0.5;
     yield 0.45;
     this.torchOn = false;
+    this.goal = 'The torch is dead!';
     fxPlay('fx-night-click');
     if (this.scare) {
       lookTo({ black: 0.75 }, 0.05);
@@ -1024,6 +1026,7 @@ class AfterDark extends WorldGame {
     yield 1.5;
     heartbeat(0);
     this.friendly = true;
+    this.goal = 'It is only the guard.';
     this.guard.play(FRIGHT);
     this.message('AAAH! … Oh. It is only you, beta.', GUARD, 3.4);
     this.voice('gasp', [face.x, face.y, face.z], true);
