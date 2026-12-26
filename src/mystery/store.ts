@@ -225,7 +225,10 @@ export const useMysteryStore = create<MysteryState>((set, get) => {
     },
     close: () => {
       set({ view: undefined });
-      if (stage.current) takeMouse(stage.current.gl.domElement);
+      // Only a search that goes on takes the mouse. After leaving, the next key is
+      // often P, and a mouse that comes and goes at once would count as an Esc.
+      if (stage.current && (get().hunt || get().seeking))
+        takeMouse(stage.current.gl.domElement);
       if (useAppStore.getState().overlay === 'mystery')
         useAppStore.getState().setOverlay(null);
     },

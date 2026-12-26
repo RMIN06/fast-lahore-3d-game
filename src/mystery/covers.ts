@@ -482,10 +482,10 @@ function booksCover(): CoverThing {
 }
 
 export const CHAIR_GRIP = {
-  at: [0.13, 0.93, 0.35] as [number, number, number],
-  curl: 0.5,
+  at: [0.12, 0.92, 0.3] as [number, number, number],
+  curl: 0.45,
   twist: 1.2,
-  wrist: 0.4,
+  wrist: -0.15,
 };
 /** Both hands pull the chair away to the left. */
 function chairCover(): CoverThing {
@@ -500,7 +500,7 @@ function chairCover(): CoverThing {
   const v = new THREE.Vector3();
   return {
     group,
-    eye: new THREE.Vector3(0, 1.42, 0.94),
+    eye: new THREE.Vector3(0, 1.24, 0.68),
     along: -0.22,
     move(p, _dt, hands, sound) {
       const { n, f } = strokeAt(p);
