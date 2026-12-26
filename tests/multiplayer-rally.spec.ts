@@ -276,7 +276,8 @@ for (const id of ['badminton', 'tabletennis'] as const)
       () => window.__room!.store.getState().peers.length === 1,
     );
     await page.evaluate(
-      (game) => window.__room!.store.getState().offerGame(game, 'quick', 'two'),
+      (game) =>
+        window.__room!.store.getState().offerGame(game, 'quick', 'two', 2),
       id,
     );
     await expect.poll(() => stateOf(page), { timeout: 60_000 }).toBeTruthy();
@@ -338,7 +339,8 @@ for (const [id, target] of [
     const errors = complaints(friends.pages);
     for (const page of friends.pages) await prepare(page);
     await host.evaluate(
-      (game) => window.__room!.store.getState().offerGame(game, 'quick', 'two'),
+      (game) =>
+        window.__room!.store.getState().offerGame(game, 'quick', 'two', 2),
       id,
     );
     await guest.waitForFunction(() => window.__room!.store.getState().offer);

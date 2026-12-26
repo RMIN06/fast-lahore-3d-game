@@ -95,6 +95,7 @@ function room(friends: number, { lag = [0.06, 0.06], seed }: Options = {}) {
       all.filter((_, i) => i % 2 === 0),
       all.filter((_, i) => i % 2 === 1),
     ],
+    captains: [null, null],
     host: 'p1',
   };
   let now = 0;

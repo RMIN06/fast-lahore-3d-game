@@ -10,7 +10,7 @@ import { DEFAULT_AVATAR } from '../../systems/save';
 import { loadCampus } from '../../world/campus-loader';
 import type { SharedContext } from '../contract';
 import type { Match, Member } from '../protocol';
-import { makeTeams } from '../server/teams';
+import { secondCourt } from '../server/teams';
 import { SharedFutsal } from './futsal';
 import {
   Age,
@@ -33,7 +33,7 @@ const names = (n: number) => Array.from({ length: n }, (_, i) => `p${i + 1}`);
 describe('who moves which man', () => {
   for (let n = 1; n <= 8; n += 1)
     test(`${n} friends`, () => {
-      const teams = makeTeams(names(n), 'two', 5);
+      const teams = secondCourt(names(n))!;
       const match = { mode: '3v3', teams };
       const size = sizeOf(match);
       expect(size).toBe(n > 6 ? 5 : n > 2 ? 3 : 2);
@@ -50,9 +50,7 @@ describe('who moves which man', () => {
       });
     });
   test('5 v 5 stays 5 v 5 with two friends', () => {
-    expect(sizeOf({ mode: '5v5', teams: makeTeams(names(2), 'two', 1) })).toBe(
-      5,
-    );
+    expect(sizeOf({ mode: '5v5', teams: secondCourt(names(2))! })).toBe(5);
   });
 });
 
@@ -125,6 +123,7 @@ function room(friends: number, { lag = 0.05, mode = 'quick' } = {}) {
     sides: 'two',
     seed: 3,
     teams: [[], []],
+    captains: [null, null],
     host: 'p1',
   };
   names(friends).forEach((id, i) => match.teams[(i % 2) as 0 | 1].push({ id }));

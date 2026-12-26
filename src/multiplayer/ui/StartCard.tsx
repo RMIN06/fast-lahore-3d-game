@@ -3,7 +3,7 @@ import { MINIGAMES } from '../../minigames/registry';
 import type { MiniGameId } from '../../minigames/schema';
 import { useTaskStore } from '../../state/task-store';
 import { keepsKey } from '../../ui/arrow-focus';
-import { SHARED_GAMES, titleOf } from '../games';
+import { placesOf, SHARED_GAMES, titleOf } from '../games';
 import { useFriendsStore } from '../open';
 import { useRoomStore } from '../store';
 import { useFreeMouse } from './mouse';
@@ -32,7 +32,9 @@ export function StartCard({ game, mode }: { game: MiniGameId; mode: string }) {
           .map((m) => ({
             label: `With friends: ${modeLabel(game, m.id)}`,
             act: () =>
-              useRoomStore.getState().offerGame(game, m.id, shared.sides),
+              useRoomStore
+                .getState()
+                .offerGame(game, m.id, shared.sides, placesOf(game)),
           }))
       : [];
   const wish =
@@ -87,7 +89,9 @@ export function StartCard({ game, mode }: { game: MiniGameId; mode: string }) {
           : !shared
             ? 'This one is only for one player so far.'
             : leads
-              ? 'Everybody in the room gets a card to join.'
+              ? shared.sides === 'two'
+                ? 'Everybody gets a card to join. Then you make the teams.'
+                : 'Everybody in the room gets a card to join.'
               : `${name} is the leader and starts the games for all.`}
       </p>
       <div className="friends-card__do friends-card__list">

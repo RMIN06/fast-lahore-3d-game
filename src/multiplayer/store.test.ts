@@ -31,6 +31,7 @@ const match = (id: number, host = 'p2', first = 'p1'): Match => ({
   sides: 'two',
   seed: 1,
   teams: [[{ id: first }], [{ id: 'p2' }]],
+  captains: [first, 'p2'],
   host,
 });
 const welcome = (on?: Match) =>

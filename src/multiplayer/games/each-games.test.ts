@@ -60,6 +60,7 @@ function friends(game: string, mode: string, space?: string) {
     sides: 'each',
     seed: SEED,
     teams: [ids.map((id) => ({ id })), []],
+    captains: [null, null],
     host: 'p1',
   };
   const heard = new Map<string, (from: string, event: unknown) => void>();

@@ -5,7 +5,7 @@ import { DEFAULT_AVATAR } from '../../systems/save';
 import type { SharedContext } from '../contract';
 import { MAX_EVENT } from '../protocol';
 import type { Match, Member } from '../protocol';
-import { makeTeams, withoutPlayer } from '../server/teams';
+import { secondCourt, withoutPlayer } from '../server/teams';
 
 // A room of friends without browser and server, for unit tests: every friend
 // has a session of his own, his own frame rate, and a line with delay and loss.
@@ -38,7 +38,8 @@ export function friendsRoom<S extends Session>(
     mode: game.mode,
     sides: 'two',
     seed,
-    teams: makeTeams(ids, 'two', seed),
+    teams: secondCourt(ids)!,
+    captains: ['p1', ids[1] ?? null],
     host: 'p1',
   };
   let now = 0;

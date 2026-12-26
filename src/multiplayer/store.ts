@@ -1,3 +1,4 @@
+import { isIn } from './games/court';
 import { create } from 'zustand';
 import { useAppStore } from '../state/app-store';
 import type { RoomState, RoomWire } from './contract';
@@ -14,7 +15,6 @@ import {
 import type {
   ClientMessage,
   GroupSize,
-  Match,
   Peer,
   Sample,
   ServerMessage,
@@ -39,9 +39,6 @@ let beat: ReturnType<typeof setInterval> | undefined;
 let hiddenSince: number | undefined;
 /** The match this player left or ended: said again until the server has heard it. */
 let out: { id: number; done: boolean } | undefined;
-
-const isIn = (match: Match, you: string | undefined) =>
-  match.teams.flat().some((m) => 'id' in m && m.id === you);
 
 const ALONE = {
   status: 'off',
@@ -233,9 +230,13 @@ export const useRoomStore = create<RoomState>((set, get) => {
     say: (phrase) => send({ t: 'say', phrase }),
     remove: (id) => send({ t: 'remove', id }),
     lead: (id) => send({ t: 'lead', id }),
-    offerGame: (game, mode, sides) => {
+    offerGame: (game, mode, sides, most) => {
       set({ problem: undefined });
-      send({ t: 'offer', game, mode, sides });
+      send({ t: 'offer', game, mode, sides, most });
+    },
+    arrange: ({ teams, captains, spare }) => {
+      const { offer } = get();
+      if (offer) send({ t: 'teams', offer: offer.id, teams, captains, spare });
     },
     wish: (game) => send({ t: 'wish', game }),
     begin: () => {

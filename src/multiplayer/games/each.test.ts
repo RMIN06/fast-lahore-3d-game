@@ -106,6 +106,7 @@ function friends(count: number, game: Partial<EachGame> = {}) {
     sides: 'each',
     seed: 5,
     teams: [ids.map((id) => ({ id })), []],
+    captains: [null, null],
     host: 'p1',
   };
   const here = new Set(ids);

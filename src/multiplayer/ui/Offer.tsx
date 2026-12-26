@@ -5,8 +5,12 @@ import { useMiniGameStore } from '../../state/minigame-store';
 import { keepsKey } from '../../ui/arrow-focus';
 import { keyCaps } from '../../ui/conduct-words';
 import type { MiniGameId } from '../../minigames/schema';
-import type { Match, Offer } from '../protocol';
+import { isIn } from '../games/court';
+import type { Match, Member, Offer } from '../protocol';
 import { useRoomStore } from '../store';
+import { useFreeMouse } from './mouse';
+import { led, moved, planOf } from './plan';
+import type { Place } from './plan';
 import { useVenue } from './venue';
 import { gameWords, howTo, memberName } from './words';
 
@@ -78,6 +82,15 @@ function Card(p: {
     answer(true);
   };
   const ready = offer.joined.length > 1;
+  const two = offer.sides === 'two';
+  const waits = useRoomStore((s) => s.peers)
+    .filter(
+      (f) =>
+        !f.away &&
+        !offer.joined.includes(f.id) &&
+        !offer.declined.includes(f.id),
+    )
+    .map((f) => f.name);
   const yes = joined ? (leads && ready ? begin : undefined) : join;
   // The leader's no takes the whole offer back.
   const no = () => answer(false);
@@ -97,7 +110,7 @@ function Card(p: {
 
   return (
     <section
-      className="friends-card"
+      className={two ? 'friends-card friends-card--teams' : 'friends-card'}
       aria-label={`Play together: ${words.title}`}
       data-testid="friends-offer"
     >
@@ -112,8 +125,18 @@ function Card(p: {
         Joined: {offer.joined.map(nameOf).join(', ') || 'nobody yet'} ·{' '}
         <span data-testid="offer-left">{Math.ceil(left / 1000)} s</span>
       </p>
-      {joined && !leads && <p>You are in. Waiting for the others.</p>}
+      {waits.length > 0 && <p>No answer yet: {waits.join(', ')}</p>}
+      {joined && !leads && (
+        <p>
+          {two
+            ? 'You are in. The leader makes the teams and starts.'
+            : 'You are in. Waiting for the others.'}
+        </p>
+      )}
       {joined && leads && !ready && <p>Your friends see this card now.</p>}
+      {two && offer.joined.length > 0 && (
+        <TeamBoard offer={offer} leads={leads && joined} />
+      )}
       {playing && !joined && <p>Your own game ends when you join.</p>}
       {joined && <HowTo id={words.id} mode={offer.mode} />}
       <div className="friends-card__do">
@@ -121,7 +144,9 @@ function Card(p: {
           <button className="primary" onClick={yes}>
             {p.keys && <kbd>Y</kbd>}{' '}
             {joined
-              ? 'Start now'
+              ? two
+                ? 'Start with these teams'
+                : 'Start now'
               : here || playing
                 ? 'Join'
                 : 'Take me there and join'}
@@ -140,7 +165,83 @@ function Card(p: {
   );
 }
 
-const TEAMS_MS = 7000,
+const MouseForButtons = () => {
+  useFreeMouse();
+  return null;
+};
+
+/** Who plays with whom. The leader changes it with the buttons, everybody sees it. */
+function TeamBoard({ offer, leads }: { offer: Offer; leads: boolean }) {
+  const nameOf = useNameOf();
+  const plan = planOf(offer);
+  const { arrange } = useRoomStore.getState();
+  const { most, second } = offer;
+  const few = offer.joined.length > most * 2;
+  const row = (m: Member, at: Place) => {
+    if ('bot' in m)
+      return (
+        <li key={`bot${m.bot}`}>
+          <i>Computer</i>
+        </li>
+      );
+    const name = nameOf(m.id);
+    const captain = at !== 'spare' && offer.captains[at] === m.id;
+    const places = ([0, 1, ...(few ? ['spare'] : [])] as Place[]).filter(
+      (to) => to !== at,
+    );
+    return (
+      <li key={m.id}>
+        <b>{name}</b> {captain && <small>Captain</small>}
+        {leads && (
+          <span className="friends-moves">
+            {places.map((to) => (
+              <button
+                key={to}
+                aria-label={`${name} to ${to === 'spare' ? 'the second court' : `Team ${'AB'[to]}`}`}
+                onClick={() => arrange(moved(plan, m.id, to, most))}
+              >
+                {to === 'spare' ? 'To court 2' : `To Team ${'AB'[to]}`}
+              </button>
+            ))}
+            {at !== 'spare' && !captain && (
+              <button
+                aria-label={`${name} is captain`}
+                onClick={() => arrange(led(plan, m.id))}
+              >
+                Make captain
+              </button>
+            )}
+          </span>
+        )}
+      </li>
+    );
+  };
+  return (
+    <div data-testid="team-board">
+      {leads && <MouseForButtons />}
+      <div className="friends-teams">
+        {([0, 1] as const).map((i) => (
+          <div key={i} data-testid={`team-${'ab'[i]}`}>
+            <h3>Team {'AB'[i]}</h3>
+            <ul>{offer.teams[i].map((m) => row(m, i))}</ul>
+          </div>
+        ))}
+      </div>
+      {second && (
+        <div data-testid="team-second">
+          <h3>Court 2, at the same time</h3>
+          <div className="friends-teams">
+            {second.map((team, i) => (
+              <ul key={i}>{team.map((m) => row(m, 'spare'))}</ul>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const TEAMS_MS = 9000,
   HOW_MS = 14_000;
 
 /** The first seconds of a match: who plays with whom, or how the game is played. */
@@ -156,9 +257,10 @@ export function Teams({ match }: { match: Match }) {
     const timer = window.setTimeout(() => setSeen(true), long);
     return () => window.clearTimeout(timer);
   }, [long]);
-  const mine = match.teams.some((t) =>
-    t.some((m) => 'id' in m && m.id === you),
-  );
+  const mine = isIn(match, you);
+  const beside =
+    isIn(match, you) && !isIn({ ...match, second: undefined }, you);
+  const shown = beside ? match.second! : match.teams;
   // Side by side: the table names everybody already.
   const teams = match.sides === 'two';
   if (seen || overlay || !words || !mine || !(teams || how)) return null;
@@ -170,15 +272,19 @@ export function Teams({ match }: { match: Match }) {
       data-testid="friends-teams"
     >
       <h2>{words.title}</h2>
+      {beside && <p>You play on court 2 at the same time.</p>}
       {teams && (
         <div className="friends-teams">
-          {match.teams.map((team, i) => (
+          {shown.map((team, i) => (
             <div key={i}>
               <h3>Team {'AB'[i]}</h3>
               <ul>
                 {team.map((m) => (
                   <li key={'bot' in m ? `bot${m.bot}` : m.id}>
                     {memberName(m, nameOf)}
+                    {'id' in m && match.captains.includes(m.id) && (
+                      <small> Captain</small>
+                    )}
                   </li>
                 ))}
               </ul>

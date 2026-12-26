@@ -12,6 +12,8 @@ import type {
   Sides,
 } from './protocol';
 
+import type { Plan } from './server/teams';
+
 // What the parts of multiplayer know of each other. Without a room nothing of
 // this runs: see docs/MULTIPLAYER.md.
 
@@ -42,7 +44,9 @@ export interface RoomState {
   /** Leader only. */
   remove: (id: string) => void;
   lead: (id: string) => void;
-  offerGame: (game: string, mode: string, sides: Sides) => void;
+  offerGame: (game: string, mode: string, sides: Sides, most: number) => void;
+  /** Leader only: who plays with whom. */
+  arrange: (plan: Plan) => void;
   /** Not the leader: asks the leader for this game. */
   wish: (game: string) => void;
   begin: () => void;
@@ -89,5 +93,7 @@ export interface SharedGame {
   modes: readonly string[];
   /** 'two' teams against each other, or everybody for the same score table. */
   sides: Sides;
+  /** Places in a team; more friends play on a court of their own. */
+  most?: number;
   start: (ctx: SharedContext) => Session;
 }

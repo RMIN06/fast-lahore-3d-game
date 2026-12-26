@@ -160,7 +160,7 @@ const until = (
 async function begin(pages: Page[]) {
   const [leader, ...others] = pages;
   await leader!.evaluate(() =>
-    window.__room!.store.getState().offerGame('cricket', 'match', 'two'),
+    window.__room!.store.getState().offerGame('cricket', 'match', 'two', 8),
   );
   for (const page of others) {
     await page.waitForFunction(() => window.__room!.store.getState().offer);
@@ -247,7 +247,13 @@ class Plain {
     return this.leader !== '' && this.leader === this.you;
   }
   offer() {
-    this.send({ t: 'offer', game: 'cricket', mode: 'match', sides: 'two' });
+    this.send({
+      t: 'offer',
+      game: 'cricket',
+      mode: 'match',
+      sides: 'two',
+      most: 8,
+    });
   }
   quit() {
     if (this.match) this.send({ t: 'quit', match: this.match.id });

@@ -365,7 +365,7 @@ async function against(browser: Browser, leads: 'page' | 'friend') {
   );
   if (leads === 'page') {
     await page.evaluate(() =>
-      window.__room!.store.getState().offerGame('futsal', '3v3', 'two'),
+      window.__room!.store.getState().offerGame('futsal', '3v3', 'two', 5),
     );
     await play(page, plain);
   } else {
@@ -374,7 +374,13 @@ async function against(browser: Browser, leads: 'page' | 'friend') {
       lead(peers[0]!.id);
     });
     await expect.poll(() => plain.leader).toBe(plain.you);
-    plain.send({ t: 'offer', game: 'futsal', mode: '3v3', sides: 'two' });
+    plain.send({
+      t: 'offer',
+      game: 'futsal',
+      mode: '3v3',
+      sides: 'two',
+      most: 5,
+    });
     await page.waitForFunction(() => window.__room!.store.getState().offer);
     await page.evaluate(() => window.__room!.store.getState().answer(true));
     await play(plain, page);
@@ -408,7 +414,7 @@ test('two pages on one pitch', async ({ browser }) => {
   const errors = complaints(friends.pages);
   for (const page of friends.pages) await prepare(page);
   await host.evaluate(() =>
-    window.__room!.store.getState().offerGame('futsal', '3v3', 'two'),
+    window.__room!.store.getState().offerGame('futsal', '3v3', 'two', 5),
   );
   await guest.waitForFunction(() => window.__room!.store.getState().offer);
   await guest.evaluate(() => window.__room!.store.getState().answer(true));

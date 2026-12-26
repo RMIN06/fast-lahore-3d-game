@@ -12,7 +12,7 @@ import { interiorLayouts } from '../../world/interiors';
 import type { SharedContext } from '../contract';
 import type { Match, Member } from '../protocol';
 import { hiddenFriends } from '../scene/hidden';
-import { makeTeams, withoutPlayer } from '../server/teams';
+import { secondCourt, withoutPlayer } from '../server/teams';
 import { SharedRally, rallyEvent, startRally } from './rally';
 import { merge, playerAt, rallyOf, resultOf, turnsTo } from './rally-rules';
 
@@ -58,7 +58,8 @@ function room(friends: number, sport: Sport, lag: () => number = () => 0.15) {
     mode: 'quick',
     sides: 'two',
     seed: 40 + friends,
-    teams: makeTeams(ids, 'two', 40 + friends),
+    teams: secondCourt(ids)!,
+    captains: [null, null],
     host: 'p1',
   };
   let now = 0;
@@ -229,7 +230,7 @@ describe('the order', () => {
   test('1 to 8 players: everybody plays the same number of points, within one', () => {
     for (let n = 1; n <= 8; n += 1) {
       const ids = Array.from({ length: n }, (_, i) => `p${i + 1}`);
-      const teams = makeTeams(ids, 'two', n);
+      const teams = secondCourt(ids)!;
       for (const team of [0, 1] as const) {
         const count = new Map(teams[team].map((m) => [m, 0]));
         for (let p = 0; p < 37; p += 1) {

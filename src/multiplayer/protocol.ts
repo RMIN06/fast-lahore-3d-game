@@ -10,7 +10,7 @@ import {
 // check what they get with these schemas; whatever does not fit is dropped.
 // Nothing in here is a roll number, a department or anything of a saved game.
 
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 
 /** The leader picks one when the room is made. */
 export const GROUP_SIZES = [5, 8] as const;
@@ -110,7 +110,7 @@ export const playerIdSchema = z.string().regex(/^p\d{1,6}$/);
 /** A member of a team: a friend, or a player the computer moves. */
 export const memberSchema = z.union([
   z.strictObject({ id: playerIdSchema }),
-  z.strictObject({ bot: z.number().int().min(1).max(8) }),
+  z.strictObject({ bot: z.number().int().min(1).max(32) }),
 ]);
 export type Member = z.infer<typeof memberSchema>;
 
@@ -121,7 +121,17 @@ const modeId = z.string().regex(/^[a-z0-9-]{1,32}$/);
 export const SIDES = ['two', 'each'] as const;
 export type Sides = (typeof SIDES)[number];
 
-/** The leader proposed a game; it starts when all have answered or the time is up. */
+const teams = z.tuple([z.array(memberSchema), z.array(memberSchema)]);
+/** One of each team, or nobody where only the computer plays. */
+const captains = z.tuple([
+  playerIdSchema.nullable(),
+  playerIdSchema.nullable(),
+]);
+
+/**
+ * The leader proposed a game. It starts when all have answered or the time is
+ * up; with two teams the leader puts them together and starts it.
+ */
 export const offerSchema = z.strictObject({
   id: z.number().int(),
   game: gameId,
@@ -129,6 +139,13 @@ export const offerSchema = z.strictObject({
   sides: z.enum(SIDES),
   joined: z.array(playerIdSchema),
   declined: z.array(playerIdSchema),
+  /** Places in a team. */
+  most: z.number().int().min(1).max(8),
+  /** As it would start now; with 'each' everybody is in the first one. */
+  teams,
+  captains,
+  /** More friends than places: these play on a court of their own. */
+  second: teams.optional(),
   /** Milliseconds left when it was sent. */
   left: z.number().int(),
 });
@@ -142,7 +159,9 @@ export const matchSchema = z.strictObject({
   /** Same luck for everybody. */
   seed: z.number().int().min(0),
   /** With 'each' everybody is in the first one. */
-  teams: z.tuple([z.array(memberSchema), z.array(memberSchema)]),
+  teams,
+  captains,
+  second: teams.optional(),
   /** The player whose computer decides what is not decided by the rules. */
   host: playerIdSchema,
 });
@@ -194,6 +213,18 @@ export const clientMessage = z.discriminatedUnion('t', [
     game: gameId,
     mode: modeId,
     sides: z.enum(SIDES),
+    most: z.number().int().min(1).max(8),
+  }),
+  /** The leader puts the teams together. */
+  z.strictObject({
+    t: z.literal('teams'),
+    offer: z.number().int(),
+    teams: z.tuple([
+      z.array(playerIdSchema).max(8),
+      z.array(playerIdSchema).max(8),
+    ]),
+    captains,
+    spare: z.array(playerIdSchema).max(8),
   }),
   /** Not the leader: he would like this game; the leader is told. */
   z.strictObject({ t: z.literal('wish'), game: gameId }),
@@ -293,6 +324,8 @@ export const speakerByte = (id: string): number => Number(id.slice(1)) % 256;
 
 /** How long an offer waits for answers, and a lost player's place is kept (ms). */
 export const OFFER_MS = 60_000;
+/** The same where the leader puts teams together. */
+export const TEAMS_MS = 180_000;
 export const AWAY_MS = 45_000;
 /** How often the host of a match gives a sign of life (ms). */
 export const BEAT_MS = 4000;

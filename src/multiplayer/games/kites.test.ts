@@ -6,7 +6,7 @@ import { walkMap } from '../../state/npc-store';
 import { rng } from '../../systems/npc';
 import { loadedCampus } from '../../world/campus';
 import { createNpcSim } from '../../world/npc-world';
-import { makeTeams } from '../server/teams';
+import { secondCourt } from '../server/teams';
 import { friendsRoom } from './friends-room';
 import type { Friend } from './friends-room';
 import { FLY_S, pointsOf, rowOf, SharedKites, startKites } from './kites';
@@ -87,7 +87,7 @@ function same(r: Room) {
 test('the row: the teams mixed, and room for all', () => {
   for (let n = 1; n <= 8; n += 1) {
     const ids = Array.from({ length: n }, (_, i) => `p${i + 1}`);
-    const row = rowOf(makeTeams(ids, 'two', n));
+    const row = rowOf(secondCourt(ids)!);
     expect(row).toHaveLength(n + (n % 2));
     row.forEach((f, i) => {
       if (i) {

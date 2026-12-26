@@ -1,4 +1,4 @@
-import { AWAY_MS, OFFER_MS, speakerByte } from '../protocol';
+import { AWAY_MS, OFFER_MS, speakerByte, TEAMS_MS } from '../protocol';
 import type {
   ClientMessage,
   GroupSize,
@@ -9,8 +9,16 @@ import type {
   Refusal,
   Sample,
   ServerMessage,
+  Sides,
 } from '../protocol';
-import { makeTeams, playersOf, withoutPlayer } from './teams';
+import {
+  arrange,
+  filled,
+  playersOf,
+  secondCourt,
+  withoutPlayer,
+} from './teams';
+import type { Plan } from './teams';
 
 // The rules of one room, without network and without a clock of its own.
 
@@ -37,7 +45,13 @@ export interface RoomData {
   /** Last player number and last number of an offer or match. */
   players: number;
   games: number;
-  offer?: (Omit<Offer, 'left'> & { until: number }) | undefined;
+  offer?:
+    | (Omit<Offer, 'left' | 'teams' | 'captains' | 'second'> & {
+        until: number;
+      })
+    | undefined;
+  /** The teams the leader wants; they stay for the next game. */
+  plan?: Plan | undefined;
   match?: Match | undefined;
   /** Since when nobody is connected. */
   empty?: number | undefined;
@@ -198,7 +212,8 @@ export class Room {
           sides: m.sides,
           joined: [id],
           declined: [],
-          until: now + OFFER_MS,
+          most: m.most,
+          until: now + (m.sides === 'two' ? TEAMS_MS : OFFER_MS),
         };
         this.tellOffer(now);
         return this.checkOffer(now);
@@ -219,13 +234,20 @@ export class Room {
         this.tellOffer(now);
         return this.checkOffer(now);
       }
+      case 'teams': {
+        if (!leads || data.offer?.id !== m.offer) return;
+        this.changed = true;
+        const { teams, captains, spare } = m;
+        data.plan = { teams, captains, spare };
+        return this.tellOffer(now);
+      }
       case 'begin':
         if (leads && data.offer?.id === m.offer) this.start();
         return;
       case 'play': {
         const { match } = data;
         if (match?.id !== m.match) return;
-        const players = playersOf(match.teams);
+        const players = allOf(match);
         if (!players.includes(id)) return;
         this.checkAwake(match, id, now);
         for (const p of players)
@@ -280,7 +302,28 @@ export class Room {
   private offerAt(now: number): Offer | undefined {
     if (!this.data.offer) return undefined;
     const { until, ...offer } = this.data.offer;
-    return { ...offer, left: Math.max(0, until - now) };
+    return {
+      ...offer,
+      ...this.lineUp(offer, offer.joined),
+      left: Math.max(0, until - now),
+    };
+  }
+  private lineUp(
+    { sides, most }: { sides: Sides; most: number },
+    joined: string[],
+  ) {
+    if (sides === 'each')
+      return {
+        teams: [joined.map((id) => ({ id })), []] as Match['teams'],
+        captains: [null, null] as Match['captains'],
+      };
+    const plan = arrange(joined, most, this.data.plan);
+    const second = secondCourt(plan.spare);
+    return {
+      teams: filled(plan.teams),
+      captains: plan.captains,
+      ...(second && { second }),
+    };
   }
   private tellOffer(now: number) {
     this.all({ t: 'offer', offer: this.offerAt(now) });
@@ -301,7 +344,9 @@ export class Room {
         !offer.joined.includes(s.id) &&
         !offer.declined.includes(s.id),
     );
-    if (!waiting || now >= offer.until) this.start();
+    // Teams wait for the leader, unless there is nobody to play with.
+    const ready = offer.sides === 'each' || offer.joined.length < 2;
+    if ((!waiting && ready) || now >= offer.until) this.start();
   }
 
   /** Those who joined and are here play; a player who is away can only watch. */
@@ -324,7 +369,7 @@ export class Room {
       mode,
       sides,
       seed,
-      teams: makeTeams(players, sides, seed),
+      ...this.lineUp(offer, players),
       host: players.includes(data.leader)
         ? data.leader
         : this.firstHere(players)!,
@@ -341,10 +386,14 @@ export class Room {
 
   private quit(id: string) {
     const { match } = this.data;
-    if (!match || !playersOf(match.teams).includes(id)) return;
+    if (!match || !allOf(match).includes(id)) return;
     this.changed = true;
     match.teams = withoutPlayer(match.teams, id, match.sides);
-    const left = playersOf(match.teams);
+    if (match.second) match.second = withoutPlayer(match.second, id, 'two');
+    match.captains = match.captains.map((c, i) =>
+      c === id ? (playersOf([match.teams[i as 0 | 1]])[0] ?? null) : c,
+    ) as Match['captains'];
+    const left = allOf(match);
     if (!left.length) return this.endMatch();
     if (match.host === id) {
       match.host = this.firstHere(left) ?? left[0]!;
@@ -374,7 +423,7 @@ export class Room {
   private checkHost() {
     const { match } = this.data;
     if (!match || this.present(match.host)) return;
-    const next = this.firstHere(playersOf(match.teams));
+    const next = this.firstHere(allOf(match));
     if (!next) return;
     this.changed = true;
     match.host = next;
@@ -382,6 +431,9 @@ export class Room {
     this.all({ t: 'match', match });
   }
 }
+
+/** Everybody of a match, on both courts. */
+const allOf = (m: Match) => playersOf([...m.teams, ...(m.second ?? [])]);
 
 const peerOf = ({ id, name, look, away, last }: Seat): Peer => ({
   id,

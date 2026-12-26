@@ -31,6 +31,7 @@ import type { Match, Peer } from '../protocol';
 import { useRoomStore, wire } from '../store';
 import { hiddenFriends } from '../scene/hidden';
 import { placeAside } from './aside';
+import { courtOf, isIn } from './court';
 import { SHARED_GAMES, titleOf } from './index';
 
 // Runs the game that friends play together, like src/game/MiniGameHost.tsx
@@ -45,9 +46,6 @@ const HOST_ENDS_MS = 3000;
 const LEAVE_MS = 10_000;
 /** Friends are drawn again when the news has come that they stepped aside. */
 const ASIDE_MS = 1000;
-
-const isIn = (match: Match, id: string) =>
-  match.teams.some((t) => t.some((m) => 'id' in m && m.id === id));
 
 class Host {
   readonly root = new Group();
@@ -73,6 +71,8 @@ class Host {
   private readonly known = new Map<string, Peer>();
   private seen: { peers?: readonly Peer[]; match?: Match | undefined } = {};
   private there: ReadonlySet<string> = new Set();
+  /** The match of the own court, of this moment. */
+  private court: Match | undefined;
 
   constructor(
     private readonly camera: Camera,
@@ -85,7 +85,8 @@ class Host {
     const { match } = useRoomStore.getState();
     if (!match) return;
     this.take(match);
-    if (this.over) return;
+    this.look();
+    if (this.over || !this.court || !isIn(this.court, from)) return;
     if (this.listener) this.listener(from, event);
     else if (this.queue.length < 500) this.queue.push([from, event]);
   };
@@ -100,16 +101,17 @@ class Host {
     this.listener = undefined;
   }
 
-  private present = (): ReadonlySet<string> => {
+  private look() {
     const { peers, match, you } = useRoomStore.getState();
-    if (peers !== this.seen.peers || match !== this.seen.match) {
-      this.seen = { peers, match };
-      this.there = new Set(
-        [you!, ...peers.filter((p) => !p.away).map((p) => p.id)].filter(
-          (id) => match && isIn(match, id),
-        ),
-      );
-    }
+    if (peers === this.seen.peers && match === this.seen.match) return;
+    this.seen = { peers, match };
+    const here = [you!, ...peers.filter((p) => !p.away).map((p) => p.id)];
+    const court = match && courtOf(match, you!, (id) => here.includes(id));
+    this.court = court;
+    this.there = new Set(here.filter((id) => court && isIn(court, id)));
+  }
+  private present = (): ReadonlySet<string> => {
+    this.look();
     return this.there;
   };
 
@@ -126,6 +128,7 @@ class Host {
     const { session } = this.runner;
     const hidden = [...hiddenFriends];
     this.runner.stop();
+    hiddenFriends.clear();
     if (aside && hidden.length && session && !session.freeMovement)
       this.stepAside(hidden);
   }
@@ -195,9 +198,11 @@ class Host {
     if (!this.over) this.begin(match);
     else if (this.finished) {
       const waited = performance.now() - this.finished;
-      if (waited > (match.host === you ? HOST_ENDS_MS : LEAVE_MS)) {
+      // With a second court nobody ends it for the others.
+      const ends = match.host === you && !match.second;
+      if (waited > (ends || match.second ? HOST_ENDS_MS : LEAVE_MS)) {
         this.finished = 0;
-        if (match.host === you) room.endMatch();
+        if (ends) room.endMatch();
         else room.quitMatch();
       }
     }
@@ -259,13 +264,15 @@ class Host {
       ...(spot ? { spot } : {}),
     };
     this.show();
-    this.place = match.teams
+    this.look();
+    const court = this.court!;
+    this.place = [...match.teams, ...(match.second ?? [])]
       .flat()
       .findIndex((m) => 'id' in m && m.id === useRoomStore.getState().you);
     let session;
     try {
       session = this.runner.start(
-        { ...def, title, start: (ctx) => game.start(this.shared(ctx, match)) },
+        { ...def, title, start: (ctx) => game.start(this.shared(ctx, court)) },
         match.mode,
         base,
       );
@@ -276,6 +283,9 @@ class Host {
       return this.giveUp('The game could not be started.');
     }
     sessionRef.current = session;
+    // Those of the other court play at the same place, unseen from here.
+    for (const p of useRoomStore.getState().peers)
+      if (match.second && isIn(match, p.id)) hiddenFriends.add(p.id);
     useMiniGameStore.setState({
       request: undefined,
       last: undefined,
@@ -301,6 +311,8 @@ class Host {
     const remember = () => {
       for (const p of useRoomStore.getState().peers) known.set(p.id, p);
     };
+    const look = () => this.look();
+    const now = () => this.court;
     known.clear();
     remember();
     let match = first;
@@ -308,12 +320,15 @@ class Host {
       ...ctx,
       /** With the host and the teams of this moment. */
       get match() {
-        const now = useRoomStore.getState().match;
-        if (now?.id === first.id) match = now;
+        look();
+        if (now()?.id === first.id) match = now()!;
         return match;
       },
       you,
-      isHost: () => useRoomStore.getState().match?.host === you,
+      isHost: () => {
+        look();
+        return now()?.host === you;
+      },
       present,
       nameOf: (m) => {
         if (!('id' in m)) return 'Computer player';

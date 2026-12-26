@@ -162,7 +162,7 @@ test('eight players: join, full, moves, phrase, voice, remove', async () => {
 test('a lost player comes back to his place, and the host changes', async () => {
   const [a, b, c] = (await group(3)) as [Player, Player, Player];
   const { code, token } = a.welcome;
-  a.send({ ...offer, sides: 'two' });
+  a.send({ ...offer, sides: 'two', most: 8 });
   const { offer: open } = await b.next('offer');
   b.send({ t: 'answer', offer: open!.id, yes: true });
   c.send({ t: 'answer', offer: open!.id, yes: true });
@@ -204,7 +204,7 @@ for (const [n, sizes] of [
 ] as const)
   test(`${n} players make fair teams, the same for everybody`, async () => {
     const all = await group(n);
-    all[0]!.send({ ...offer, sides: 'two' });
+    all[0]!.send({ ...offer, sides: 'two', most: 8 });
     for (const p of all.slice(1)) {
       const { offer: open } = await p.next('offer');
       p.send({ t: 'answer', offer: open!.id, yes: true });
@@ -341,7 +341,7 @@ test('two games in one room, a way back after a loss, and no server', async ({
   const offerOf = () => b.evaluate(() => window.__room!.store.getState().offer);
   await inGame(true);
   await a.evaluate(() =>
-    window.__room!.store.getState().offerGame('cricket', 'match', 'two'),
+    window.__room!.store.getState().offerGame('cricket', 'match', 'two', 8),
   );
   await expect(b.getByTestId('friends-offer')).toBeVisible({ timeout: 30_000 });
   await b.keyboard.press('n');

@@ -227,6 +227,26 @@
   gap: 12px;
   margin-top: 8px;
 }
+/* The teams need more room than an answer. */
+.friends-side:has(.friends-card--teams) {
+  top: 110px;
+  width: 460px;
+}
+.friends-moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 3px 0 6px;
+}
+.friends-card .friends-moves button {
+  width: auto;
+  min-height: 26px;
+  padding: 1px 7px;
+  font-size: 13px;
+}
+.friends-teams small {
+  color: var(--sun);
+}
 .friends-line {
   margin: 0;
   padding: 6px 12px;

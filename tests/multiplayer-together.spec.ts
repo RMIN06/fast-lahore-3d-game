@@ -98,7 +98,7 @@ const matchOf = (page: Page) =>
 /** The leader offers, the friend says yes, both have the game and its table. */
 async function begin([a, b]: [Page, Page], game: string, mode: string) {
   await a.evaluate(
-    ([g, m]) => window.__room!.store.getState().offerGame(g!, m!, 'each'),
+    ([g, m]) => window.__room!.store.getState().offerGame(g!, m!, 'each', 8),
     [game, mode],
   );
   await b.waitForFunction(() => window.__room!.store.getState().offer);

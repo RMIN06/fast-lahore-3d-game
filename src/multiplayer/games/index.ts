@@ -35,6 +35,10 @@ export const later =
 export const titleOf = (id: MiniGameId): string =>
   SHARED_GAMES.find((g) => g.id === id)?.title ?? MINIGAMES[id].title;
 
+/** Places in a team of this game. */
+export const placesOf = (game: string): number =>
+  SHARED_GAMES.find((g) => g.id === game)?.most ?? 8;
+
 /** Everybody for himself, in all its modes or only in some of them. */
 const each = (id: MiniGameId, ...some: string[]): SharedGame => ({
   id,
@@ -47,6 +51,7 @@ const rally = (id: 'badminton' | 'tabletennis'): SharedGame => ({
   id,
   modes: ['game', 'quick'],
   sides: 'two',
+  most: 2,
   start: later(id, () => import('./rally').then((m) => m.startRally(id))),
 });
 
@@ -63,6 +68,7 @@ export const SHARED_GAMES: readonly SharedGame[] = [
     id: 'futsal',
     modes: ['3v3', '5v5', 'quick'],
     sides: 'two',
+    most: 5,
     start: later('futsal', () => import('./futsal').then((m) => m.startFutsal)),
   },
   {

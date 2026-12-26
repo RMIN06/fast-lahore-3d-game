@@ -82,14 +82,15 @@ const pass = (ms: number) => {
   now += ms;
   hub.tick();
 };
-const offer = (p: Player, sides: 'two' | 'each' = 'two') => {
-  p.says({ t: 'offer', game: 'cricket', mode: 'quick', sides });
+const offer = (p: Player, sides: 'two' | 'each' = 'each') => {
+  p.says({ t: 'offer', game: 'cricket', mode: 'quick', sides, most: 8 });
   return p.last('offer')?.offer?.id ?? 0;
 };
 /** All of them play. */
 const play = (all: Player[], sides: 'two' | 'each' = 'two') => {
   const id = offer(all[0]!, sides);
   for (const p of all.slice(1)) p.says({ t: 'answer', offer: id, yes: true });
+  if (sides === 'two') all[0]!.says({ t: 'begin', offer: id });
   return all[0]!.last('match')!.match!;
 };
 
@@ -306,7 +307,13 @@ describe('moves, phrases and voice', () => {
 describe('games', () => {
   it('starts when all have answered', () => {
     const [a, b, c] = group(3);
-    b.says({ t: 'offer', game: 'cricket', mode: 'quick', sides: 'two' });
+    b.says({
+      t: 'offer',
+      game: 'cricket',
+      mode: 'quick',
+      sides: 'two',
+      most: 8,
+    });
     expect(a.last('offer')).toBeUndefined();
     const id = offer(a);
     expect(b.last('offer')!.offer).toMatchObject({
@@ -320,6 +327,43 @@ describe('games', () => {
     expect(matchSchema.parse(match).host).toBe(a.id);
     expect(match!.teams.flat()).toHaveLength(2);
     expect(c.last('offer')!.offer).toBeUndefined();
+  });
+  it('two teams: the leader puts them together and starts', () => {
+    const [a, b, c] = group(3);
+    const id = offer(a, 'two');
+    b.says({ t: 'answer', offer: id, yes: true });
+    c.says({ t: 'answer', offer: id, yes: true });
+    expect(b.last('match')).toBeUndefined();
+    const plan = {
+      t: 'teams' as const,
+      offer: id,
+      teams: [[c.id], [a.id, b.id]] as [string[], string[]],
+      captains: [null, b.id] as [null, string],
+      spare: [],
+    };
+    b.says({ ...plan, teams: [[a.id], [b.id, c.id]] });
+    a.says(plan);
+    expect(c.last('offer')!.offer).toMatchObject({
+      teams: [
+        [{ id: c.id }, { bot: 1 }],
+        [{ id: a.id }, { id: b.id }],
+      ],
+      captains: [c.id, b.id],
+    });
+    b.says({ t: 'begin', offer: id });
+    expect(b.last('match')).toBeUndefined();
+    a.says({ t: 'begin', offer: id });
+    const { match } = b.last('match')!;
+    expect(matchSchema.parse(match)).toMatchObject({
+      teams: [
+        [{ id: c.id }, { bot: 1 }],
+        [{ id: a.id }, { id: b.id }],
+      ],
+      captains: [c.id, b.id],
+    });
+    // The other one of the team is captain when the captain has gone.
+    b.says({ t: 'quit', match: id });
+    expect(c.last('match')!.match!.captains).toEqual([c.id, a.id]);
   });
   it('starts when the time is up, with those who joined', () => {
     const [a, b] = group(3);

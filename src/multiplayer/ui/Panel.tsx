@@ -6,7 +6,7 @@ import type { MiniGameId } from '../../minigames/schema';
 import { MINIGAMES } from '../../minigames/registry';
 import { keepsKey } from '../../ui/arrow-focus';
 import type { SharedGame } from '../contract';
-import { SHARED_GAMES, titleOf } from '../games';
+import { placesOf, SHARED_GAMES, titleOf } from '../games';
 import { useFriendsStore } from '../open';
 import { CODE_LENGTH, codeSchema, GROUP_SIZES, NAME_LENGTH } from '../protocol';
 import type { GroupSize } from '../protocol';
@@ -416,7 +416,9 @@ function Game({ game, off }: { game: SharedGame; off: boolean }) {
               className="primary"
               disabled={off}
               onClick={() => {
-                useRoomStore.getState().offerGame(game.id, m.id, game.sides);
+                useRoomStore
+                  .getState()
+                  .offerGame(game.id, m.id, game.sides, placesOf(game.id));
                 close();
               }}
             >
