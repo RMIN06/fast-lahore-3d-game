@@ -1,16 +1,17 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import type { SharedRally } from '../src/multiplayer/games/rally';
-import {
-  hitter,
-  rallyOf,
-  striker,
-} from '../src/multiplayer/games/rally-rules';
+import { hitter, rallyOf, striker } from '../src/multiplayer/games/rally-rules';
 import { PROTOCOL, serverMessage } from '../src/multiplayer/protocol';
 import type { ClientMessage, Match } from '../src/multiplayer/protocol';
 import { BADMINTON, TABLE_TENNIS } from '../src/minigames/rally';
 import { OUTFIT_COLORS, SKIN_TONES } from '../src/systems/save';
-import { ROOMS, openFriends, startRooms } from './multiplayer-helpers';
+import {
+  ROOMS,
+  openFriends,
+  startRooms,
+  startTeams,
+} from './multiplayer-helpers';
 
 // Badminton and table tennis with friends: two real pages against each other,
 // in a room of the real server on this computer. Two campuses at once need more
@@ -281,6 +282,7 @@ for (const id of ['badminton', 'tabletennis'] as const)
         window.__room!.store.getState().offerGame(game, 'quick', 'two', 2),
       id,
     );
+    await startTeams(page, 2);
     await expect.poll(() => stateOf(page), { timeout: 60_000 }).toBeTruthy();
     const { team } = (await stateOf(page))!;
     await page.waitForFunction(
@@ -346,6 +348,7 @@ for (const [id, target] of [
     );
     await guest.waitForFunction(() => window.__room!.store.getState().offer);
     await guest.evaluate(() => window.__room!.store.getState().answer(true));
+    await startTeams(host, 2);
     for (const page of friends.pages)
       await expect.poll(() => stateOf(page), { timeout: 60_000 }).toBeTruthy();
     expect((await stateOf(host))!.team).not.toBe((await stateOf(guest))!.team);

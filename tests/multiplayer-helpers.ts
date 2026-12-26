@@ -180,3 +180,12 @@ export async function enterRoom(
     )
     .toBe('in');
 }
+
+/** Two teams: the leader starts when `n` have said yes. */
+export async function startTeams(leader: Page, n: number) {
+  await leader.waitForFunction(
+    (n) => (window.__room!.store.getState().offer?.joined.length ?? 0) >= n,
+    n,
+  );
+  await leader.evaluate(() => window.__room!.store.getState().begin());
+}

@@ -273,6 +273,9 @@ html:is([data-photo], [data-camera]) .friends-turn {
   top: 110px;
   width: 460px;
 }
+.friends-card h3 {
+  margin-top: 12px;
+}
 .friends-moves {
   display: flex;
   flex-wrap: wrap;

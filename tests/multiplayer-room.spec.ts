@@ -18,6 +18,7 @@ import {
   enterRoom,
   openFriends,
   startRooms,
+  startTeams,
 } from './multiplayer-helpers';
 
 // Players without a picture against the real room server on this computer.
@@ -166,6 +167,8 @@ test('a lost player comes back to his place, and the host changes', async () => 
   const { offer: open } = await b.next('offer');
   b.send({ t: 'answer', offer: open!.id, yes: true });
   c.send({ t: 'answer', offer: open!.id, yes: true });
+  await b.next('offer', (m) => m.offer?.joined.length === 3);
+  a.send({ t: 'begin', offer: open!.id });
   const { match } = await b.next('match');
   expect(match!.host).toBe(a.id);
 
@@ -209,6 +212,11 @@ for (const [n, sizes] of [
       const { offer: open } = await p.next('offer');
       p.send({ t: 'answer', offer: open!.id, yes: true });
     }
+    const { offer: full } = await all[0]!.next(
+      'offer',
+      (m) => m.offer?.joined.length === n,
+    );
+    all[0]!.send({ t: 'begin', offer: full!.id });
     const seen = [];
     for (const p of all)
       seen.push((await p.next('match', (m) => !!m.match)).match);
@@ -352,6 +360,7 @@ test('two games in one room, a way back after a loss, and no server', async ({
   // The leader ends a match that he has left.
   await inGame(false);
   await b.evaluate(() => window.__room!.store.getState().answer(true));
+  await startTeams(a, 2);
   const matchOf = (page: Page) => () =>
     page.evaluate(() => window.__room!.store.getState().match?.id);
   await expect.poll(matchOf(b), { timeout: 30_000 }).toBeDefined();

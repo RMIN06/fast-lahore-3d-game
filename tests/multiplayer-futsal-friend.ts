@@ -82,6 +82,12 @@ export class Plain implements Side {
     else if (m.t === 'leader') this.leader = m.id;
     else if (m.t === 'offer' && m.offer && !m.offer.joined.includes(this.you))
       this.send({ t: 'answer', offer: m.offer.id, yes: true });
+    else if (
+      m.t === 'offer' &&
+      this.leader === this.you &&
+      (m.offer?.joined.length ?? 0) > 1
+    )
+      this.send({ t: 'begin', offer: m.offer!.id });
     else if (m.t === 'match') {
       this.match = m.match;
       if (m.match && !this.game) this.start();

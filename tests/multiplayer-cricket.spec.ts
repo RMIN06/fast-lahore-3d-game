@@ -11,7 +11,12 @@ import {
 import { PROTOCOL, serverMessage } from '../src/multiplayer/protocol';
 import type { ClientMessage, Match } from '../src/multiplayer/protocol';
 import { OUTFIT_COLORS, SKIN_TONES } from '../src/systems/save';
-import { ROOMS, openFriends, startRooms } from './multiplayer-helpers';
+import {
+  ROOMS,
+  openFriends,
+  startRooms,
+  startTeams,
+} from './multiplayer-helpers';
 
 // Cricket with friends: a real page, the real room server on this computer. The
 // page plays by itself with mouse and keys, as a person would. Two campuses at
@@ -166,6 +171,7 @@ async function begin(pages: Page[]) {
     await page.waitForFunction(() => window.__room!.store.getState().offer);
     await page.evaluate(() => window.__room!.store.getState().answer(true));
   }
+  await startTeams(leader!, pages.length);
   for (const page of pages) await until(page, {});
 }
 
@@ -271,7 +277,10 @@ class Plain {
     } else if (m.t === 'leader') this.leader = m.id;
     else if (m.t === 'offer' && m.offer && !m.offer.joined.includes(this.you))
       this.send({ t: 'answer', offer: m.offer.id, yes: true });
-    else if (m.t === 'match') {
+    else if (m.t === 'offer' && m.offer && this.leads) {
+      if (m.offer.joined.length > 1)
+        this.send({ t: 'begin', offer: m.offer.id });
+    } else if (m.t === 'match') {
       if (m.match && m.match.id !== this.match?.id) this.log = '';
       this.match = m.match;
       this.act('');

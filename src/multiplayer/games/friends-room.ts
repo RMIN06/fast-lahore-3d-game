@@ -2,7 +2,7 @@ import type { Session } from '../../minigames/types';
 import { bareContext } from '../../minigames/board/testing';
 import { rng } from '../../systems/npc';
 import { DEFAULT_AVATAR } from '../../systems/save';
-import type { SharedContext } from '../contract';
+import type { SharedContext, SharedSession } from '../contract';
 import { MAX_EVENT } from '../protocol';
 import type { Match, Member } from '../protocol';
 import { secondCourt, withoutPlayer } from '../server/teams';
@@ -123,6 +123,8 @@ export function friendsRoom<S extends Session>(
           f.next = now + f.frame;
           play(f);
           f.game.update(dt);
+          // As the host does it: a sign that throws would stop the picture.
+          (f.game as SharedSession).turnSign?.();
         }
         if (until?.() || list.every((f) => f.gone || f.game.result())) return;
       }

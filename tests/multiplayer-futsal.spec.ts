@@ -4,7 +4,12 @@ import { createServer } from 'vite';
 import type { ViteDevServer } from 'vite';
 import type { SharedFutsal } from '../src/multiplayer/games/futsal';
 import type { Moment, Plain, Side } from './multiplayer-futsal-friend';
-import { ROOMS, openFriends, startRooms } from './multiplayer-helpers';
+import {
+  ROOMS,
+  openFriends,
+  startRooms,
+  startTeams,
+} from './multiplayer-helpers';
 
 // Futsal with friends in a room of the real server on this computer. Two
 // campuses at once need too much memory: so one page plays with a friend who
@@ -367,6 +372,7 @@ async function against(browser: Browser, leads: 'page' | 'friend') {
     await page.evaluate(() =>
       window.__room!.store.getState().offerGame('futsal', '3v3', 'two', 5),
     );
+    await startTeams(page, 2);
     await play(page, plain);
   } else {
     await page.evaluate(() => {
@@ -418,6 +424,7 @@ test('two pages on one pitch', async ({ browser }) => {
   );
   await guest.waitForFunction(() => window.__room!.store.getState().offer);
   await guest.evaluate(() => window.__room!.store.getState().answer(true));
+  await startTeams(host, 2);
   await play(host, guest);
   expect(errors).toEqual([]);
   await friends.close();

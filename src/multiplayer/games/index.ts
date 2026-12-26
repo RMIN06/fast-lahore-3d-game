@@ -3,7 +3,7 @@ import { patient } from '../../minigames/ahead';
 import { LazySession } from '../../minigames/lazy';
 import type { MiniGameId } from '../../minigames/schema';
 import type { Session } from '../../minigames/types';
-import type { SharedContext, SharedGame } from '../contract';
+import type { SharedContext, SharedGame, SharedSession } from '../contract';
 import { useRoomStore } from '../store';
 
 // The games that friends can play together. SharedGameHost runs them.
@@ -11,9 +11,10 @@ import { useRoomStore } from '../store';
 /** The code of a game comes when it starts; events wait in the host meanwhile. */
 export const later =
   (id: MiniGameId, load: () => Promise<(ctx: SharedContext) => Session>) =>
-  (ctx: SharedContext): Session => {
+  (ctx: SharedContext): SharedSession => {
     const about = { id, title: '', modes: [] };
-    return new LazySession(
+    let game: SharedSession | undefined;
+    const lazy = new LazySession(
       {
         ...about,
         about: '',
@@ -23,12 +24,14 @@ export const later =
             useRoomStore.getState().quitMatch();
             throw error;
           });
-          return { ...about, start: () => start(ctx) };
+          return { ...about, start: () => (game = start(ctx)) };
         },
       },
       ctx,
       ctx.match.mode,
     );
+    // What only games with friends have goes through to the game itself.
+    return Object.assign(lazy, { turnSign: () => game?.turnSign?.() });
   };
 
 /** What the game is called among friends. */
