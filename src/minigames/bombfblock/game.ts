@@ -1063,10 +1063,23 @@ export class BombGame extends WorldGame {
       }
       const { x, y, z } = c.translation();
       const [u, , v] = into(block, [x, y, z]);
-      if (u < x0 - 2.5 || u > x1 + 3.5 || v < z0 - 3.5 || v > z1 + 2.5) return;
+      const half = c.halfExtents() as {
+        x: number;
+        y: number;
+        z: number;
+      } | null;
+      if (!half) return;
+      const near =
+        u >= x0 - 2.5 && u <= x1 + 3.5 && v >= z0 - 3.5 && v <= z1 + 2.5;
       // Floors, steps and the ground stay.
-      const h = (c.halfExtents() as { y: number } | null)?.y;
-      if (h === undefined || y + h < base + 0.35) return;
+      const wall = near && y + half.y >= base + 0.35;
+      // Rails in front of the block lie under the ruins now.
+      const rail =
+        Math.min(half.x, half.z) <= 0.2 &&
+        half.y < 1 &&
+        y + half.y > 0.35 &&
+        heightAt(heap, u, v) > 0.1;
+      if (!wall && !rail) return;
       c.setEnabled(false);
       shut.push(c);
     });
