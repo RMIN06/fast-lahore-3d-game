@@ -166,7 +166,7 @@ npm run typecheck
 npm run lint
 npm test
 npm run validate:campus
-npm run check:bundle     # after npm run build: total size against the 40 MB limit
+npm run check:bundle     # after npm run build: first download against 40 MB, everything against 50 MB
 npx playwright install chromium   # once, before the browser tests
 npm run test:e2e
 ```
