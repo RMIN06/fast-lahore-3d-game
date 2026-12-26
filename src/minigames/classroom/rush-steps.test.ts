@@ -4,7 +4,7 @@ import type { Figure } from '../sports/players';
 import { Players } from '../sports/players';
 import { Athlete } from '../sports/athlete';
 import { LATE } from './rush-body';
-import { LateRunner, strideAt } from './rush-steps';
+import { LateRunner } from './rush-steps';
 
 const figure = (): Figure =>
   new Players().figure({ id: 'you', body: 'male', shirt: '#ffffff' });
@@ -55,15 +55,6 @@ test('the legs of a student, not of a sprinter', () => {
   for (const speed of [1.2, 2, 2.8, 3.6, 4.5, 5.4]) {
     const you = run(new LateRunner(figure(), LATE), speed);
     const court = run(new Athlete(figure(), LATE), speed);
-    if (process.env.SHOW)
-      process.stderr.write(
-        JSON.stringify({
-          speed,
-          you,
-          court,
-          s: strideAt(speed, Number(speed > 3)),
-        }) + '\n',
-      );
     // Never wider than legs open that carry somebody, and less than on a court.
     expect(you.wide).toBeLessThan(0.98);
     if (speed > 2.5) expect(you.wide).toBeLessThan(court.wide);

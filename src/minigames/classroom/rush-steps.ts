@@ -35,10 +35,10 @@ export class LateSteps extends Steps {
   /** How high the body flies between two steps (m). */
   hop = 0;
   /** Place, turn and height of the feet in the world. */
-  private readonly fx = [0, 0];
-  private readonly fz = [0, 0];
-  private readonly ft = [0, 0];
-  private readonly fh = [0, 0];
+  private readonly footX = [0, 0];
+  private readonly footZ = [0, 0];
+  private readonly footTurn = [0, 0];
+  private readonly footUp = [0, 0];
   /** Where the foot left the floor, seen from the body; and how it was bent. */
   private readonly rx = [0, 0];
   private readonly rz = [0, 0];
@@ -48,7 +48,7 @@ export class LateSteps extends Steps {
   /** A step to the side of somebody who stands: 0…1. */
   private readonly aside = [1, 1];
   private force = 0;
-  private going = false;
+  private onWay = false;
 
   constructor(private readonly size: number) {
     super(size);
@@ -65,10 +65,10 @@ export class LateSteps extends Steps {
     for (const s of [0, 1] as const) {
       const dx = (s ? 1 : -1) * width * this.size,
         dz = (s ? stagger : -stagger) * this.size * 0.5;
-      this.fx[s] = px + Math.cos(yaw) * dx + Math.sin(yaw) * dz;
-      this.fz[s] = pz - Math.sin(yaw) * dx + Math.cos(yaw) * dz;
-      this.ft[s] = yaw;
-      this.fh[s] = 0;
+      this.footX[s] = px + Math.cos(yaw) * dx + Math.sin(yaw) * dz;
+      this.footZ[s] = pz - Math.sin(yaw) * dx + Math.cos(yaw) * dz;
+      this.footTurn[s] = yaw;
+      this.footUp[s] = 0;
       this.air[s] = false;
       this.aside[s] = 1;
     }
@@ -77,9 +77,9 @@ export class LateSteps extends Steps {
 
   private lift(s: 0 | 1, px: number, pz: number) {
     this.air[s] = true;
-    this.rx[s] = this.fx[s]! - px;
-    this.rz[s] = this.fz[s]! - pz;
-    this.rt[s] = this.ft[s]!;
+    this.rx[s] = this.footX[s]! - px;
+    this.rz[s] = this.footZ[s]! - pz;
+    this.rt[s] = this.footTurn[s]!;
     this.rp[s] = this.pitch[s];
   }
 
@@ -110,14 +110,14 @@ export class LateSteps extends Steps {
     const { cycle, duty, front } = strideAt(speed, run, size);
     const ux = moving ? vx / speed : 0,
       uz = moving ? vz / speed : 0;
-    if (moving && !this.going) {
+    if (moving && !this.onWay) {
       // Set off with the foot that is further behind.
       const behind = (s: 0 | 1) =>
-        (this.fx[s]! - px) * ux + (this.fz[s]! - pz) * uz;
+        (this.footX[s]! - px) * ux + (this.footZ[s]! - pz) * uz;
       const s = behind(1) < behind(0) ? 1 : 0;
       this.phase = (duty - s * 0.5 + 1) % 1;
     }
-    this.going = moving;
+    this.onWay = moving;
     if (moving) this.phase = (this.phase + dt / cycle) % 1;
     /** 1 straight ahead, −1 backwards. */
     const ahead = moving ? -(ux * sin + uz * cos) : 1;
@@ -144,11 +144,11 @@ export class LateSteps extends Steps {
             this.air[s] = false;
             this.landed = 1 + run;
             const ago = front - speed * Math.min(lp * cycle, dt);
-            this.fx[s] = px + hx + ux * ago;
-            this.fz[s] = pz + hz + uz * ago;
-            this.ft[s] = want;
+            this.footX[s] = px + hx + ux * ago;
+            this.footZ[s] = pz + hz + uz * ago;
+            this.footTurn[s] = want;
           }
-          this.fh[s] = 0;
+          this.footUp[s] = 0;
           // Flat at once, then up on the ball of the foot.
           const e = clamp((lp / duty - 0.5) / 0.5, 0, 1);
           const flat = Math.min(0, this.pitch[s]) * Math.exp(-dt * 30);
@@ -165,13 +165,13 @@ export class LateSteps extends Steps {
           const on =
             -(u3 - 2 * u2 + u) * Math.min(pace * 0.6, 0.85 * size) -
             (u3 - u2) * Math.min(pace * 0.6, 0.85 * size);
-          this.fx[s] =
+          this.footX[s] =
             px + this.rx[s]! * (1 - k) + (hx + ux * front) * k + ux * on;
-          this.fz[s] =
+          this.footZ[s] =
             pz + this.rz[s]! * (1 - k) + (hz + uz * front) * k + uz * on;
-          this.ft[s] = this.rt[s]! + (want - this.rt[s]!) * k;
+          this.footTurn[s] = this.rt[s]! + (want - this.rt[s]!) * k;
           const high = lerp(0.07, 0.1 + 0.034 * speed, run) * size;
-          this.fh[s] =
+          this.footUp[s] =
             Math.sin(Math.PI * u ** lerp(1, 0.78, run)) *
             high *
             Math.min(1, speed);
@@ -195,14 +195,14 @@ export class LateSteps extends Steps {
         ? 4 * f * (1 - f) * ((GRAVITY * (flight * cycle) ** 2) / 8) * run
         : 0;
     for (const s of [0, 1] as const) {
-      const x = this.fx[s]! - px,
-        z = this.fz[s]! - pz;
+      const x = this.footX[s]! - px,
+        z = this.footZ[s]! - pz;
       this.at[s].set(
         cos * x - sin * z,
-        this.fh[s]! - this.hop,
+        this.footUp[s]! - this.hop,
         sin * x + cos * z,
       );
-      this.yaw[s] = this.ft[s]! - yaw;
+      this.yaw[s] = this.footTurn[s]! - yaw;
     }
     // The arm goes with the leg of the other side, the hips sink on each step.
     this.swing =
@@ -226,27 +226,28 @@ export class LateSteps extends Steps {
   ) {
     const other = s ? 0 : 1;
     this.pitch[s] *= 1 - Math.min(1, dt * 12);
-    const far = Math.hypot(this.fx[s]! - hx, this.fz[s]! - hz) / this.size;
+    const far =
+      Math.hypot(this.footX[s]! - hx, this.footZ[s]! - hz) / this.size;
     if (
       this.aside[s] === 1 &&
       (this.air[s] ||
         (this.aside[other] === 1 &&
           !this.air[other] &&
-          (far > 0.075 || Math.abs(this.ft[s]! - want) > 0.3)))
+          (far > 0.075 || Math.abs(this.footTurn[s]! - want) > 0.3)))
     ) {
       this.lift(s, px, pz);
       this.aside[s] = 0;
     }
     if (this.aside[s] === 1) {
-      this.fh[s] = 0;
+      this.footUp[s] = 0;
       return;
     }
     const a = (this.aside[s] = Math.min(1, this.aside[s]! + dt / 0.24));
     const k = smooth(a);
-    this.fx[s] = px + this.rx[s]! * (1 - k) + (hx - px) * k;
-    this.fz[s] = pz + this.rz[s]! * (1 - k) + (hz - pz) * k;
-    this.ft[s] = this.rt[s]! + (want - this.rt[s]!) * k;
-    this.fh[s] = Math.sin(Math.PI * a) * 0.05 * this.size;
+    this.footX[s] = px + this.rx[s]! * (1 - k) + (hx - px) * k;
+    this.footZ[s] = pz + this.rz[s]! * (1 - k) + (hz - pz) * k;
+    this.footTurn[s] = this.rt[s]! + (want - this.rt[s]!) * k;
+    this.footUp[s] = Math.sin(Math.PI * a) * 0.05 * this.size;
     if (a === 1) this.air[s] = false;
   }
 }
