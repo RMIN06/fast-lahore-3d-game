@@ -53,6 +53,8 @@ const state = async (page: Page) =>
 const part = async (page: Page, i: number) => (await state(page)).split('|')[i];
 
 async function begin(page: Page) {
+  // Files saved while a test runs must not reload its page.
+  await page.routeWebSocket(/.*/, () => {});
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
