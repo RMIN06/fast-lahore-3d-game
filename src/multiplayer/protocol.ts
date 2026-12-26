@@ -53,13 +53,20 @@ export const POSE_STATES = [
   'kick',
   'swing',
   'pray',
+  // At the wheel: the place and direction are those of the vehicle.
+  'bike',
+  'hatch',
+  'sedan',
+  'van',
+  'suv',
 ] as const;
 export type PoseState = (typeof POSE_STATES)[number];
 
 const metres = z.number().min(-2000).max(2000);
 /**
  * One moment of a player: milliseconds since the sender joined, feet x y z (m),
- * the way the body faces (radians), index into POSE_STATES.
+ * the way the body faces (radians), index into POSE_STATES, and at the wheel the
+ * colour of the vehicle.
  */
 export const sampleSchema = z.tuple([
   z.number().int().min(0),
@@ -72,6 +79,7 @@ export const sampleSchema = z.tuple([
     .int()
     .min(0)
     .max(POSE_STATES.length - 1),
+  z.number().int().min(0).max(0xffffff).optional(),
 ]);
 export type Sample = z.infer<typeof sampleSchema>;
 

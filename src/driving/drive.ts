@@ -197,6 +197,7 @@ export class Drive {
     return {
       id: v.id,
       kind: v.spec.kind,
+      colour: v.colour,
       position: [m.x, m.y, m.z],
       yaw: m.yaw,
       speed: m.speed,
@@ -256,6 +257,7 @@ export class Drive {
       best = {
         id: p.id,
         kind: p.kind,
+        colour: p.colour,
         position: [p.x, p.y, p.z],
         yaw: p.yaw,
         speed: 0,

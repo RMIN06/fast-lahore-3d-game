@@ -7,6 +7,8 @@ export interface TrackPoint {
   z: number;
   yaw: number;
   state: PoseState;
+  /** Of the vehicle, at the wheel. */
+  colour?: number | undefined;
 }
 
 /** Friends are shown this far in the past: one bundle and some unsteadiness of the net. */
@@ -82,6 +84,7 @@ export class Track {
     const turn = to[4] - a[4];
     out.yaw = a[4] + Math.atan2(Math.sin(turn), Math.cos(turn)) * f;
     out.state = POSE_STATES[f > 0.5 ? to[5] : a[5]]!;
+    out.colour = f > 0.5 ? to[6] : a[6];
     if (
       !b &&
       this.shown > a[0] + STALE_MS &&
