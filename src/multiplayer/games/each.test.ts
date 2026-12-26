@@ -1,8 +1,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import campusJson from '../../../data/campus.json';
 import minigamesJson from '../../../data/minigames.json';
-import { quiz } from '../../minigames/quiz/game';
-import type { Session } from '../../minigames/types';
+import type { MiniGameContext, Session } from '../../minigames/types';
 import { rng } from '../../systems/npc';
 import { InputState } from '../../systems/input-map';
 import { loadCampus } from '../../world/campus-loader';
@@ -57,6 +56,44 @@ describe('the table', () => {
   });
 });
 
+/** The smallest game with a score: five questions, one key each. */
+class Five implements Session {
+  readonly freeMovement = false;
+  readonly ownsCamera = false;
+  private readonly list: typeof minigamesJson.quiz;
+  private at = 0;
+  private right = 0;
+  constructor(private readonly ctx: MiniGameContext) {
+    const from = Math.floor(ctx.random() * (minigamesJson.quiz.length - 5));
+    this.list = minigamesJson.quiz.slice(from, from + 5);
+  }
+  update() {
+    const q = this.list[this.at];
+    if (!q) return;
+    for (const n of [1, 2, 3, 4] as const)
+      if (this.ctx.input.consume(`choice${n}`)) {
+        this.right += Number(n - 1 === q.answer);
+        this.at += 1;
+        return;
+      }
+  }
+  hud() {
+    const q = this.list[this.at];
+    return {
+      score: `${this.right} / 5`,
+      status: '',
+      help: '',
+      ...(q ? { question: { text: q.text, options: q.options } } : {}),
+    };
+  }
+  result() {
+    return this.at < 5
+      ? undefined
+      : { summary: `${this.right} of 5`, score: { correct: this.right } };
+  }
+  dispose() {}
+}
+
 const at = { n: 0, over: false, at: [1, 0, 2] };
 
 /** Friends with a quiz each, and a line between them. */
@@ -98,7 +135,7 @@ function friends(count: number, game: Partial<EachGame> = {}) {
         void heard.set(you, fn),
     } as unknown as SharedContext;
     const session = new SharedEach(ctx, {
-      open: async (c, mode): Promise<Session> => quiz.start(c, mode),
+      open: async (c): Promise<Session> => new Five(c),
       place,
       ...game,
     });

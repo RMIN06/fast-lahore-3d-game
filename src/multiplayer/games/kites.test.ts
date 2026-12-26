@@ -206,9 +206,11 @@ test('the start waits for the walking map', async () => {
   const r = room(1);
   const s = startKites(r.list[0]!.ctx);
   expect(s.ownsCamera).toBe(true);
-  await Promise.resolve();
-  s.update(0.1);
-  s.update(0.1);
+  // The code of the game is loaded with some patience.
+  for (let i = 0; i < 50 && !s.hud().score; i += 1) {
+    await new Promise((r) => setTimeout(r, 5));
+    s.update(0.1);
+  }
   expect(s.hud().score).toBe('Your team 0 – 0');
   s.dispose();
   r.list[0]!.game.dispose();

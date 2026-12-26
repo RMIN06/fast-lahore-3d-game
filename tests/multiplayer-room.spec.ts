@@ -332,6 +332,8 @@ test('two games in one room, a way back after a loss, and no server', async ({
               mode: 'first',
               freeMovement: false,
               ownsCamera: false,
+              venue: { id: '', label: '', center: [0, 0], y: 0 } as never,
+              card: false,
             }
           : undefined,
       });
