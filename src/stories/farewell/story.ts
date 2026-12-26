@@ -82,6 +82,7 @@ import {
   EGGS,
   FULL,
   looksAt,
+  MERCY,
   PATIENCE,
   photoWord,
   stirs,
@@ -145,6 +146,8 @@ class Farewell {
   private readonly blots: Blots | undefined;
   private readonly minds = new Map<Person, Mind>();
   private mode: Mode | undefined;
+  /** So long nobody throws at you: a breath after each throw, a longer one after a hit (s). */
+  private calm = 0;
   tally = new Tally();
   private curtain: Vec3;
   private readonly loops = new Set<FxLoop>();
@@ -301,6 +304,7 @@ class Farewell {
   private think(dt: number): void {
     const { mode, at, s, you } = this;
     if (!mode) return;
+    this.calm -= dt;
     let winding = 0;
     for (const m of this.minds.values()) if (m.wind > 0) winding += 1;
     for (const [p, m] of this.minds) {
@@ -318,15 +322,22 @@ class Farewell {
             you.at.y + 1.25 + (s.random() - 0.5) * 0.5,
             you.at.z + vz * time * 0.55 + (s.random() - 0.5) * 0.55,
           );
+          // Who has had enough hears every other one fly past.
+          if (this.tally.got >= MERCY && s.random() < 0.5) {
+            const side = s.random() < 0.5 ? -0.95 : 0.95;
+            v.x += Math.cos(p.yaw) * side;
+            v.z -= Math.sin(p.yaw) * side;
+          }
           this.fray.throwAt(p, mode, m.dye, v, 9.5 + s.random() * 2);
           this.fray.hold(p, undefined);
           m.next = 7 + s.random() * 6;
+          this.calm = Math.max(this.calm, 2.4);
         }
         continue;
       }
       m.next -= dt;
       m.roam -= dt;
-      if (m.next < 0 && winding < 2 && !p.athlete.busy) {
+      if (m.next < 0 && !winding && this.calm < 0 && !p.athlete.busy) {
         winding += 1;
         m.wind = 0.85;
         m.dye = mode === 'egg' ? '#ffffff' : s.pick(this.data.colours);
@@ -402,6 +413,7 @@ class Farewell {
     }
     if (target.id === 'you') {
       tally.got += 1;
+      this.calm = 5;
       this.sum.got += 1;
       if (kind === 'powder') this.glass.powder(dye);
       else this.glass.egg();
@@ -775,7 +787,7 @@ class Farewell {
       plate.position.y += 0.03;
     });
     let smashed = false;
-    this.free('Go to him with the cake. When he looks round: stand still!', 0);
+    this.free('', 0);
     const him = this.her ? 'her' : 'him',
       he = this.her ? 'she' : 'he';
     lookTo({ black: 0 }, 0.4);
@@ -1268,12 +1280,12 @@ class Farewell {
     row.forEach((p, i) => {
       p.stand(EASY);
       p.hidden = false;
-      p.put(at[0] - 1.9 + i * 1.35, at[2] - 0.5 - (i % 2) * 0.3, Math.PI);
+      p.put(at[0] - 1.65 + i * 1.12, at[2] - 0.5 - (i % 2) * 0.22, Math.PI);
     });
     host.stand(EASY);
-    host.put(at[0] + 3.1, at[2] + 0.7, 1.1);
+    host.put(at[0] + 2.75, at[2] + 0.1, 1.1);
     host.watch(at[0], at[1] + 1.4, at[2] - 2);
-    player.teleport([at[0], at[1], at[2] + 2.3]);
+    player.teleport([at[0] - 0.35, at[1], at[2] + 1.75]);
     player.setYaw(0);
     // What each of them always does.
     const eat = eats();
@@ -1315,6 +1327,9 @@ class Farewell {
     });
     this.free('', 0);
     s.still = true;
+    // Nearer than in a fight: here one looks at what each of them does.
+    const near = { far: 1.45, side: 0.72, up: 1.6 };
+    live.shoulder(near);
     lookTo({ black: 0 }, 0.4);
     fray.targets = row;
     const winners = { sleep: sleeper, phone: caller, eat: eater };
@@ -1373,7 +1388,15 @@ class Farewell {
       s.sound('applause', 0.7);
       this.laugh(host);
       live.big('And the prize goes to... yes!', 'good');
+      // The winner fills the picture for the words of thanks.
+      const px = p.at.x,
+        pz = p.at.z;
+      live.film((eye, target) => {
+        eye.set(px + 0.4, at[1] + 1.55, pz + 1.9);
+        target.set(px + 0.05, at[1] + 1.32, pz);
+      }, 0.45);
       yield* live.says(p.name, data.awarded[i]!, 0.2);
+      if (i < data.awards.length - 1) live.shoulder({ ...near, glide: 0.5 });
     }
     act();
     if (things) for (const o of Object.values(things)) o.visible = false;

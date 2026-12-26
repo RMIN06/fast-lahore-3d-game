@@ -45,6 +45,7 @@ import type { Person } from '../live/troupe';
 import { rumourData } from './data';
 import type { Rumour } from './data';
 import { noticeBoard } from './props';
+import { START, TAP } from './poses';
 import { Case, choose } from './rules';
 import { makeSet } from './sets';
 import type { Kit, RumourSet } from './sets/base';
@@ -1011,17 +1012,17 @@ class Whisperer {
       target.set(x + ax * stand * 0.4, y + 1.3, zz + az * stand * 0.4);
     });
     if (same) {
-      you.play(POINT, 1.3);
+      you.play(TAP);
       yield* s.wait(0.42);
       fxPlay('fx-rumours-tap', {
         at: [x, y + 1.4, zz],
         vital: true,
         gain: 1.2,
       });
-      who.play(LEAP);
+      who.play(START);
       live.big('Caught!', 'good');
     } else {
-      who.play(LEAP);
+      who.play(START);
       fxPlay('fx-laughs-yelp', { at: [x, y + 1.5, zz], vital: true });
       live.big('Stopped!', 'good');
       yield* s.wait(0.3);
