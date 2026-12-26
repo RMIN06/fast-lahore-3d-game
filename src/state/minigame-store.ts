@@ -179,7 +179,12 @@ export const useMiniGameStore = create<MiniGameState>((set, get) => ({
     gameInput.consume('jump');
     set({ card: undefined });
   },
-  openMenu: () => set({ menu: true }),
+  openMenu: () => {
+    // A number typed in the game before must not answer the menu.
+    for (const choice of ['choice1', 'choice2', 'choice3'] as const)
+      gameInput.consume(choice);
+    set({ menu: true });
+  },
   closeMenu: () => set({ menu: false }),
   again: () => {
     const { active } = get();
