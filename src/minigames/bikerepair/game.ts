@@ -378,6 +378,7 @@ export class RepairSession implements Session {
     );
     this.undoBody = hideBody(ctx.scene);
     this.limbs = new OwnLimbs(avatar);
+    this.limbs.thin = 0.8;
     ctx.scene.add(this.limbs.root);
     this.fixer = new Fixer(this.model, this.limbs, this.stand);
     this.fixer.onCue = (cue, at) => this.cue(cue, at);
@@ -784,7 +785,14 @@ export class RepairSession implements Session {
         this.sound('moto-chain', AT.chain, 1);
         this.friendSays(SAID.chain);
         this.look('chain');
-      } else playSound('ui-error', { strength: 0.3 });
+        return;
+      }
+      playSound('ui-error', { strength: 0.3 });
+      // The open tank is all that is left: the eyes go there.
+      if (!bike.lidOn) {
+        this.view = 'tank';
+        this.near = this.hover = 'lid';
+      }
       return;
     }
     this.fixer.stop();
@@ -1196,7 +1204,9 @@ export class RepairSession implements Session {
       ease(p.t, STAMP - 0.12, STAMP) - ease(p.t, STAMP + 0.12, STAMP + 0.5);
     model.down = down;
     const leg = limbs.legs.r;
-    leg.on = p.t > 0.12;
+    // Only when the eyes are over the bike: from aside it would be a leg without a body.
+    this.world(...VIEWS.kick.at, this.w);
+    leg.on = this.w.distanceTo(this.ctx.camera.position) < 0.3;
     const lift =
       0.16 * (1 - ease(p.t, 0.15, 0.42)) +
       0.12 * ease(p.t, STAMP + 0.35, STAMP + 0.7);
@@ -1290,7 +1300,8 @@ export class RepairSession implements Session {
     const extra = kickSays(p.kick, this.lines);
     if (extra) this.friendSays(extra);
     else if (f && bike.kicks === 1) this.friendSays(SAID[f], 6);
-    else if (!f) this.friendSays(PUSH.cough[0]);
+    else if (!f)
+      this.friendSays(p.kick.sound === 'cough' ? PUSH.cough[0] : 'Once more!');
     else this.friendSays(DEAD);
     // Twice in vain: your friend points at what is odd.
     if (f && bike.kicks >= 2 && bike.plugIn && p.from === 'whole') {
@@ -1653,6 +1664,8 @@ export class RepairSession implements Session {
       return 'It runs! Once round the yard. W: more gas, H: horn.';
     if (this.phase !== 'work') return undefined;
     if (this.splash.on) return 'Wipe your face.';
+    if (!bike.lidOn && (bike.running || bike.wants))
+      return 'Shut the tank first: hold the mouse on its lid.';
     if (bike.running) return 'It runs! Get on: Space.';
     if (bike.wants) return `Get on, ${name} pushes: Space.`;
     if (this.stall > 0) return 'It runs, but nothing moves …';

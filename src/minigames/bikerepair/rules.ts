@@ -167,7 +167,12 @@ export class Bike {
     }
     if (this.plugWet) return { sound: 'kick', text: 'Nothing. Not one bang.' };
     if (!fuel)
-      return { sound: 'kick', text: 'Nothing, and no smell of petrol at all.' };
+      return {
+        sound: 'kick',
+        text: fresh
+          ? 'Nothing yet: it sucks the petrol down the pipe. Once more!'
+          : 'Nothing, and no smell of petrol at all.',
+      };
     if (this.soot > 0.5)
       return {
         sound: 'cough',
