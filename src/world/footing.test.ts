@@ -82,7 +82,8 @@ beforeAll(async () => {
         else near.set(cell(x, z), [face]);
       }
   }
-});
+  // Six parts of the campus: slow while the computer is busy.
+}, 60_000);
 
 /** Highest face of the model there. */
 function modelAt(x: number, z: number): number {

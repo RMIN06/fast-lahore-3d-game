@@ -142,7 +142,12 @@ test('audio payload: footsteps and salams (300 KB); the commentary of cricket co
   const size = (files: string[]) =>
     files.reduce((sum, f) => sum + statSync(f).size, 0);
   const spoken = all.filter((f) => f.includes('commentary-'));
-  const audio = all.filter((f) => !spoken.includes(f));
+  /** The people who ring the campus radio: only with that game. */
+  const callers = all.filter((f) =>
+    f.startsWith(join('public', 'audio', 'radio')),
+  );
+  expect(size(callers)).toBeLessThan(200 * 1024);
+  const audio = all.filter((f) => !spoken.includes(f) && !callers.includes(f));
   expect(size(audio)).toBeLessThan(300 * 1024);
   const sets = new Set(spoken.map((f) => f.replace(/-(en|ur)\.bin$/, '')));
   expect(sets).toContain(join('public', 'audio', 'commentary-cricket-funky'));
