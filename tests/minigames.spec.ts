@@ -40,8 +40,9 @@ async function setup(page: Page) {
     const add = EventTarget.prototype.addEventListener;
     const remove = EventTarget.prototype.removeEventListener;
     const seen = new WeakMap<object, Set<string>>();
+    // A picture's own "load" and "error" (React adds them) go with the picture.
     EventTarget.prototype.addEventListener = function (type, fn, opts) {
-      if (fn) {
+      if (fn && !(this instanceof HTMLImageElement)) {
         const set = seen.get(fn) ?? new Set<string>();
         const key = `${type}`;
         if (!set.has(key)) {
