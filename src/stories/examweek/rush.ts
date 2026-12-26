@@ -1360,11 +1360,12 @@ export class RushScene implements Scene {
       fov = 60;
       rate = 6;
     } else if (this.slide >= 0 || this.ends >= 0) {
-      // Low behind the shoes, through the gap.
-      track.at(Math.min(this.s, this.door.s + 0.9) - 2.5, p);
-      eye.set(p.x, y + (this.ends > 0.5 ? 1.3 : 0.5), p.z);
-      track.at(this.s + 1.6, p);
-      aim.set(p.x, y + 0.65, p.z);
+      // Behind the shoes, through the gap, and over the bin beside the door.
+      track.at(Math.min(this.s, this.door.s + 0.9) - 2.2, p);
+      eye.set(p.x, y + 1.6, p.z);
+      this.clear();
+      track.at(this.s + 1.2, p);
+      aim.set(p.x, y + 0.55, p.z);
       fov = 62;
       rate = 6;
     } else {
