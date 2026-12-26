@@ -41,6 +41,7 @@ import {
   FALL_S,
   gain,
   gustOf,
+  missing,
   newDash,
   newStorm,
   PAGES,
@@ -231,6 +232,7 @@ class RainDash extends WorldGame {
     }
     this.drum = fxLoop('fx-rain-umbrella', { gain: 0 });
     this.undo.push(() => this.drum.stop(0.3));
+    this.comeBack();
     this.place(this.from, way[1] ?? this.via);
     this.lag = ctx.player.yaw();
     this.folder.show(this.dash.pages, 0);
@@ -803,6 +805,7 @@ class RainDash extends WorldGame {
     const d = this.dash;
     const n = there ? rate(d, this.target) : 0;
     const p = there ? points(d, this.target) : 0;
+    const why = missing(d, this.target, (s) => clockText(s, false));
     const best = there && noteBest(this.key, p);
     if (there) {
       playSound('well-done');
@@ -823,9 +826,9 @@ class RainDash extends WorldGame {
           : 'The assignment is soup. Better luck with the next cloud!',
       score: { pages: d.pages, time: d.time, points: p, stars: n },
       details: [
+        ...(why ? [why] : []),
         `${p} points${best ? ' · your best so far' : ''}`,
         `${times(d.turned, 'time', 'times')} the umbrella turned over, ${times(d.slips, 'fall', 'falls')}, ${times(d.drenched, 'splash from the van', 'splashes from the van')}.`,
-        `Three stars: 4 dry pages within ${clockText(this.target, false)}.`,
       ],
     });
   }

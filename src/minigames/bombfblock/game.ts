@@ -6,6 +6,7 @@ import { lookTo, shake } from '../../fx/screen';
 import type { PersonId } from '../../realism/people';
 import { audioEngine } from '../../state/audio-store';
 import { reward, useConductStore } from '../../state/conduct-store';
+import { FOV } from '../../state/camera-store';
 import { walkMap } from '../../state/npc-store';
 import { playSound } from '../../systems/audio-events';
 import { FAIR } from '../../systems/weather';
@@ -45,7 +46,7 @@ import { mostHeld, NEED, URDU } from './rules';
 import { SafeLine } from './safe';
 import { ToyBox, ToyKit } from './toy';
 import { BIG, CORNERS, LATE, LONG } from './wreck/fall';
-import { heightAt, netOf } from './wreck/heap';
+import { cupPlace, openRuins } from './ruins';
 import { Show } from './wreck/show';
 
 // Bomb F Block. The university wants the old block gone and took the cheapest
@@ -101,6 +102,8 @@ const SHIRTS = [
 const DOOR_SHOT = 5;
 /** So long it stays black between the evening and the next day (s). */
 const NIGHT = 3.4;
+/** So long the fall may give no news before the game gives up (s). */
+const PATIENCE = 60;
 const COUNT = 10;
 const REACH = 2.6;
 
@@ -164,17 +167,19 @@ export class BombGame extends WorldGame {
   private shots: Shot[] = [];
   private cues: Cue[] = [];
   private cue = 0;
+  /** Seconds without news from the fall that is being worked out. */
   private waited = 0;
+  private share = 0;
   private warm = 0;
   private cup?: Cup;
   private lines: { key: number; who?: string; text: string; until: number }[] =
     [];
   private key = 0;
   private readonly view1: View = { eye: [0, 0, 0], aim: [0, 0, 0], fov: 50 };
-  private readonly fov: number;
   private own = false;
   private readonly page = globalThis.document?.documentElement;
   private paid = false;
+  private sign?: ReturnType<typeof useConductStore.getState>['won'];
 
   constructor(ctx: MiniGameContext) {
     super(ctx, { goal: '', steps: [], keys: [] });
@@ -183,7 +188,6 @@ export class BombGame extends WorldGame {
     this.undo.push(() => {
       if (live.game === this) live.game = undefined;
     });
-    this.fov = (ctx.camera as THREE.PerspectiveCamera).fov ?? 60;
     fxWant('bomb');
     const { campus } = loadedCampus;
     this.at = placesOf(campus, walkMap.query!);
@@ -208,8 +212,9 @@ export class BombGame extends WorldGame {
       this.cup?.dispose();
       Object.values(this.loops).forEach((l) => l.stop(0.4));
       audioEngine.setCalm(1);
+      this.showWon();
       this.page?.classList.remove('playing-film');
-      this.lens(this.fov);
+      this.lens(FOV.first);
     });
     this.have = mostHeld(useConductStore.getState().progress.bombs);
     this.rings = this.at.corners.map((c) => {
@@ -220,6 +225,7 @@ export class BombGame extends WorldGame {
     });
     if (this.have < NEED) this.hide();
     const look = this.have < NEED ? this.hidden[0]!.at : this.at.middle;
+    this.comeBack();
     this.place(this.at.start, look);
     this.tell(
       'The university wants F Block gone and took the cheapest offer. Us.',
@@ -252,7 +258,8 @@ export class BombGame extends WorldGame {
   private film(on: boolean) {
     this.own = on;
     this.page?.classList.toggle('playing-film', on);
-    if (!on) this.lens(this.fov);
+    // It is played with one's own eyes, whatever the view was before.
+    if (!on) this.lens(FOV.first);
   }
   /**
    * Where a low camera sees `at` without a wall, tree or car between: the way
@@ -569,16 +576,11 @@ export class BombGame extends WorldGame {
       this.film(true);
     }
     const { show } = this;
-    if (show.failed) {
-      lookTo({ black: 0 }, 0.5);
-      this.finish({
-        summary: 'The boxes only said "pop". Please try once more.',
-        score: { caught: this.caught },
-      });
-      return;
-    }
     if (!show.ready) {
+      if (show.share !== this.share) this.waited = 0;
+      this.share = show.share;
       this.waited += dt;
+      if (this.waited > PATIENCE) this.dud();
       return;
     }
     // Everything is drawn once behind the black: no hitch later.
@@ -588,6 +590,14 @@ export class BombGame extends WorldGame {
     }
     if (this.s < NIGHT) return;
     this.rush();
+  }
+  /** Without the fall there is nothing to play for: say so at once. */
+  private dud() {
+    lookTo({ black: 0 }, 0.5);
+    this.finish({
+      summary: 'The boxes only said "pop". Please try once more.',
+      score: { caught: this.caught },
+    });
   }
   /** Table, tape, people: all of it while it is black. */
   private stage() {
@@ -733,7 +743,6 @@ export class BombGame extends WorldGame {
     this.safe!.update(dt, this.t, true);
     if (this.away(this.at.line) > REACH || !this.ctx.input.consume('interact'))
       return;
-    for (let i = 0; i < NEED; i += 1) useConductStore.getState().takeBomb();
     this.go('count');
     this.film(true);
     this.lines = [];
@@ -862,6 +871,7 @@ export class BombGame extends WorldGame {
       }
     });
     if (at(BIG)) {
+      this.earn();
       lookTo({ white: 0.55 }, 0);
       lookTo({ white: 0 }, 0.5);
       shake(0.42, 5.2, 17);
@@ -946,7 +956,7 @@ export class BombGame extends WorldGame {
       if (t > LONG && before <= LONG) lookTo({ black: 1 }, 0.6);
       return;
     }
-    this.earn();
+    this.showWon();
     this.go('again');
     this.bang = REPLAY.from;
     this.cue = this.cues.findIndex((c) => c.t >= REPLAY.from);
@@ -963,15 +973,28 @@ export class BombGame extends WorldGame {
       [x, , z] = into(block, eye);
     return Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
   }
-  /** The block is down: this counts, also when somebody leaves now. */
+  /**
+   * The big blast: the four bombs are used up and the mission counts, both at
+   * once. Whoever leaves before keeps the bombs, whoever leaves after has won.
+   */
   private earn() {
     if (this.paid) return;
     this.paid = true;
+    const store = useConductStore;
+    for (let i = 0; i < NEED; i += 1) store.getState().takeBomb();
+    const { won } = store.getState();
     reward({
       mission: 'bombfblock',
       points: 50,
       text: 'F Block is gone: 50 points',
     });
+    // The picture belongs to the block now: the sign comes when it is down.
+    this.sign = store.getState().won;
+    store.setState({ won });
+  }
+  private showWon() {
+    if (this.sign) useConductStore.setState({ won: this.sign });
+    this.sign = undefined;
   }
   private replay(dt: number) {
     const slow = paceAt(this.bang);
@@ -1036,81 +1059,14 @@ export class BombGame extends WorldGame {
   private open() {
     const { ctx } = this,
       { block } = this.at,
-      [x0, x1, z0, z1] = block.plan.room,
       heap = this.show.heap!;
-    const base = block.plan.levels[0]!;
-    const shut: { setEnabled(on: boolean): void }[] = [];
-    ctx.world.forEachCollider((c) => {
-      if (!c.isEnabled() || c.handle === ctx.player.collider.handle) return;
-      // Round pillars and walls are nets: they stand where their corners are.
-      const corners = c.vertices() as Float32Array | null | undefined;
-      if (corners?.length) {
-        let top = -Infinity;
-        for (let i = 0; i < corners.length; i += 3) {
-          const [u, , v] = into(block, [
-            corners[i]!,
-            corners[i + 1]!,
-            corners[i + 2]!,
-          ]);
-          if (u < x0 - 2.5 || u > x1 + 3.5 || v < z0 - 3.5 || v > z1 + 2.5)
-            return;
-          top = Math.max(top, corners[i + 1]!);
-        }
-        if (top < base + 0.35) return;
-        c.setEnabled(false);
-        shut.push(c);
-        return;
-      }
-      const { x, y, z } = c.translation();
-      const [u, , v] = into(block, [x, y, z]);
-      const half = c.halfExtents() as {
-        x: number;
-        y: number;
-        z: number;
-      } | null;
-      if (!half) return;
-      const near =
-        u >= x0 - 2.5 && u <= x1 + 3.5 && v >= z0 - 3.5 && v <= z1 + 2.5;
-      // Floors, steps and the ground stay.
-      const wall = near && y + half.y >= base + 0.35;
-      // Rails in front of the block lie under the ruins now.
-      const rail =
-        Math.min(half.x, half.z) <= 0.2 &&
-        half.y < 1 &&
-        y + half.y > 0.35 &&
-        heightAt(heap, u, v) > 0.1;
-      if (!wall && !rail) return;
-      c.setEnabled(false);
-      shut.push(c);
-    });
+    const close = openRuins(ctx.R, ctx.world, block, heap, ctx.player.collider);
     this.undo.push(() => {
-      shut.forEach((c) => c.setEnabled(true));
+      close();
       // The walls are back: nobody may stand in the middle of a room or a wall.
       this.place(this.at.back, this.at.middle);
     });
-    const { points, index } = netOf(heap, (x, y, z) => outOf(block, x, y, z));
-    const net = ctx.world.createCollider(
-      ctx.R.ColliderDesc.trimesh(points, index).setFriction(0.9),
-    );
-    this.undo.push(() => ctx.world.removeCollider(net, false));
-    // Not far from the front, on a place where one can stand well.
-    let best = Infinity,
-      cx = (x0 + x1) / 2,
-      cz = z0 + 9;
-    for (let x = x0 + 14; x < x1 - 14; x += 1)
-      for (let z = z0 + 5; z < z0 + 15; z += 1) {
-        const y = heightAt(heap, x, z),
-          tilt =
-            Math.abs(heightAt(heap, x + 1, z) - heightAt(heap, x - 1, z)) +
-            Math.abs(heightAt(heap, x, z + 1) - heightAt(heap, x, z - 1));
-        const bad = tilt * 3 + Math.abs(x - (x0 + x1) / 2) * 0.05 - y * 0.15;
-        if (bad < best) {
-          best = bad;
-          cx = x;
-          cz = z;
-        }
-      }
-    this.cup = new Cup(this.root, outOf(block, cx, heightAt(heap, cx, cz), cz));
+    this.cup = new Cup(this.root, cupPlace(block, heap));
     this.film(false);
     this.place(this.at.back, this.cup.at);
     lookTo({ black: 0 }, 0.9);
@@ -1119,6 +1075,7 @@ export class BombGame extends WorldGame {
   // ---- every frame
 
   protected play(dt: number) {
+    if (this.show.failed) return this.dud();
     this.s += dt;
     if (this.lines.some((l) => l.until <= this.t))
       this.lines = this.lines.filter((l) => l.until > this.t);

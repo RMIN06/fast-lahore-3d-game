@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useDriveStore } from '../../driving/store';
 import { inviteOf, offerFor } from '../../minigames/world/offers';
 import { useAppStore } from '../../state/app-store';
 import { useInviteStore } from '../../state/invite-store';
@@ -29,6 +30,7 @@ export function WorldOffers() {
         now < next ||
         useAppStore.getState().overlay ||
         useTaskStore.getState().seated ||
+        useDriveStore.getState().on ||
         useInviteStore.getState().invite
       )
         return;

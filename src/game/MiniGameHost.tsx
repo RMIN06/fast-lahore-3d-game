@@ -8,7 +8,7 @@ import { gamesTables } from '../systems/fixtures';
 import { clearFx, gameSpeed } from '../fx/screen';
 import { rng, hash } from '../systems/npc';
 import { gameClock } from '../state/clock-store';
-import { useAppStore } from '../state/app-store';
+import { PAUSING, useAppStore } from '../state/app-store';
 import {
   gameInput,
   gameSpotsHere,
@@ -24,8 +24,6 @@ import { interiorLayouts } from '../world/interiors';
 // M11: runs the active mini-game session inside the 3D scene. Sessions draw
 // under one group; the runner reports leaks (bodies, colliders, objects)
 // after every exit.
-
-const PAUSING = ['pause', 'settings', 'wasted'];
 
 export function MiniGameHost() {
   const { camera, gl } = useThree();
@@ -159,7 +157,7 @@ export function MiniGameHost() {
     const session = runner.session;
     if (!session) return;
     const overlay = useAppStore.getState().overlay;
-    if (overlay && PAUSING.includes(overlay)) return;
+    if (PAUSING.includes(overlay)) return;
     if (store.card || store.menu) {
       if (store.card) {
         if (gameInput.consume('interact') || gameInput.consume('jump'))
