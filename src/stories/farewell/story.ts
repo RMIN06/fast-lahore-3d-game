@@ -413,7 +413,7 @@ class Farewell {
     }
     if (target.id === 'you') {
       tally.got += 1;
-      this.calm = 5;
+      this.calm = 5 + Math.min(4, tally.got);
       this.sum.got += 1;
       if (kind === 'powder') this.glass.powder(dye);
       else this.glass.egg();
@@ -577,6 +577,7 @@ class Farewell {
     fray.dye = data.colours[dye]!;
     fray.hold(this.you, 'powder', fray.dye);
     this.mode = 'powder';
+    this.calm = 3;
     let thrown = fray.thrown;
     const ids = friends.map((f) => f.id);
     yield* this.until(() => {
@@ -609,6 +610,7 @@ class Farewell {
     fray.rest();
     // All of it into the air at once.
     live.goal = '';
+    live.chips = [];
     live.say(friends[0]!.name, data.together, 2.6);
     this.ring(1.7);
     s.still = true;
@@ -736,6 +738,7 @@ class Farewell {
     live.aim = undefined;
     live.keys = [];
     live.goal = '';
+    live.chips = [];
     live.big('Omelette for everybody!', 'good');
     fxPlay('fx-laughs-crowd', {
       at: at as [number, number, number],
@@ -1027,6 +1030,7 @@ class Farewell {
     live.meter = undefined;
     live.keys = [];
     this.glass.clear();
+    live.goal = '';
     live.big('There they are!', 'good');
     for (const p of friends) p.play(this.s.pick([GIGGLE, CLAP, CHEER]));
     fxPlay('fx-laughs-crowd', { vital: true });
@@ -1235,6 +1239,7 @@ class Farewell {
     }
     for (const p of friends) p.hidden = false;
     yield* s.wait(0.5);
+    live.goal = '';
     you.stand(EASY);
   }
 

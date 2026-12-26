@@ -10,11 +10,11 @@
     { "id": "daud", "name": "Daud", "person": "student_m2" }
   ],
   "women": [
-    { "id": "sana", "name": "Sana", "person": "student_f3" },
-    { "id": "amna", "name": "Amna", "person": "student_f2" },
-    { "id": "rabia", "name": "Rabia", "person": "student_f3" },
-    { "id": "noor", "name": "Noor", "person": "student_f4" },
-    { "id": "iqra", "name": "Iqra", "person": "student_f2" }
+    { "id": "sana", "name": "Sana", "person": "student_f2" },
+    { "id": "amna", "name": "Amna", "person": "student_f3" },
+    { "id": "rabia", "name": "Rabia", "person": "student_f4" },
+    { "id": "noor", "name": "Noor", "person": "student_f2" },
+    { "id": "iqra", "name": "Iqra", "person": "student_f4" }
   ],
   "colours": ["#e5308a", "#f5a800", "#19a7c9", "#5fb52a", "#8a3fd1", "#ef4b2d"],
   "begin": [
