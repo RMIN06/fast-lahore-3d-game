@@ -1698,6 +1698,26 @@ export class RallyGame implements Session {
     ];
     return this.keyList;
   }
+  /**
+   * What the strip under the picture leaves out: the strokes stand there, over
+   * the bar, because one has to read them while the ball comes.
+   */
+  private around(): NonNullable<MiniGameHud['keys']> {
+    switch (this.phase) {
+      case 'walk':
+        return SKIP;
+      case 'replay':
+        return SKIP_REPLAY;
+      case 'point':
+        return this.rally.over ? GO_ON : NEXT;
+      case 'end':
+        return GO_ON;
+      case 'serve-them':
+        return PAUSE;
+      default:
+        return AIM;
+    }
+  }
   private readonly serveKeys: readonly Key[];
   private keysFor: Meet | undefined;
   private keyList: readonly Key[] = [];
@@ -1733,6 +1753,7 @@ export class RallyGame implements Session {
               : phase === 'to-you' && !this.fallen
                 ? 'Your turn: hit when the needle is in the green'
                 : `Rally ${this.length}`,
+      keys: this.around(),
       help: 'Hit when the needle is in the green: left, right mouse or Space are three strokes · aim with the mouse or A and D · Esc: pause',
     };
   }
@@ -1768,6 +1789,14 @@ export class RallyGame implements Session {
     this.stage.dispose();
   }
 }
+
+type KeyLines = NonNullable<MiniGameHud['keys']>;
+const PAUSE: KeyLines = [['Esc', 'pause']];
+const AIM: KeyLines = [['Mouse', 'aim'], ['A / D', 'aim to a side'], ...PAUSE];
+const SKIP: KeyLines = [['Click', 'skip'], ...PAUSE];
+const SKIP_REPLAY: KeyLines = [['Click', 'skip the replay'], ...PAUSE];
+const NEXT: KeyLines = [['Click', 'next rally'], ...PAUSE];
+const GO_ON: KeyLines = [['Click', 'go on'], ...PAUSE];
 
 const KEY: Readonly<Record<Button, string>> = {
   left: 'left',
