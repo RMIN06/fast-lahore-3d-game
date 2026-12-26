@@ -5,8 +5,7 @@ import type { FutsalMatch } from './match';
 // He knows what the picture shows (himself, the ball, the goal, the people and
 // the bar over his head) and nothing of the inside: no paths, no chances.
 
-const KEYS = ['pass', 'shoot'] as const;
-type Hold = (typeof KEYS)[number];
+type Hold = 'pass' | 'shoot';
 const CODE: Record<Hold, string> = { pass: 'KeyJ', shoot: 'KeyK' };
 
 export class Beginner {

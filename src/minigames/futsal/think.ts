@@ -25,18 +25,18 @@ export interface Skill {
 
 export const SKILLS: Record<Level, Skill> = {
   easy: {
-    run: 2.8,
-    chase: 3.1,
+    run: 3,
+    chase: 3.2,
     tackle: 0.8,
-    think: 0.5,
+    think: 0.42,
     aim: 0.95,
     pass: 0.12,
     doubt: 0.3,
-    slow: 0.08,
+    slow: 0.04,
   },
   normal: {
-    run: 3.4,
-    chase: 3.8,
+    run: 3.5,
+    chase: 3.9,
     tackle: 0.5,
     think: 0.3,
     aim: 0.62,

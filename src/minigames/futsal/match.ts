@@ -2288,7 +2288,7 @@ export class FutsalMatch implements Session {
       dt,
       ball.x + foe.who.vx * ahead,
       ball.z + foe.who.vz * ahead,
-      PACES[this.level].sprint * (far > 0.9 ? 1 : 0.75),
+      PACES[this.level].sprint * (far > 0.9 ? 0.9 : 0.75),
       false,
     );
     const near = far < 1.15 && ball.y - stage.court.y < 0.55;

@@ -61,7 +61,7 @@ export const HELP: Record<
 > = {
   easy: {
     grace: 1.1,
-    tackle: 0.05,
+    tackle: 0.32,
     soft: 0.42,
     over: false,
     corner: 0.8,
@@ -69,7 +69,7 @@ export const HELP: Record<
   },
   normal: {
     grace: 0.35,
-    tackle: 0.16,
+    tackle: 0.34,
     soft: 0.25,
     over: true,
     corner: 0.5,
@@ -77,7 +77,7 @@ export const HELP: Record<
   },
   hard: {
     grace: 0,
-    tackle: 0.28,
+    tackle: 0.42,
     soft: 0.15,
     over: true,
     corner: 0.15,
