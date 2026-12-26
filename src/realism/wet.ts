@@ -160,7 +160,7 @@ export const MIRROR_GLSL = /* glsl */ `
       if (dot(wetGo.xz, wetTo.xz) < 0.0) continue;
       wetLight += uLamps[i].w * exp(-wetSide1 * wetSide1 * mix(420.0, 2600.0, wetStill) - wetUp1 * wetUp1 * mix(16.0, 2200.0, wetStill)) / (1.0 + 0.05 * wetDist);
     }
-    reflectedLight.indirectSpecular += vec3(1.0, 0.72, 0.43) * wetLight * wetEdgeOn * wetSkin * mix(wetGrain * 1.6, 5.0, wetStill) * (1.0 - smoothstep(0.35, 0.7, uDay));
+    reflectedLight.indirectSpecular += vec3(1.0, 0.72, 0.43) * wetLight * wetEdgeOn * wetSkin * mix(wetGrain * 1.25, 4.0, wetStill) * (1.0 - smoothstep(0.35, 0.7, uDay));
   }
 #endif
 `;
