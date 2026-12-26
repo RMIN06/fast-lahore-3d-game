@@ -3,12 +3,32 @@
   "note": "Games around the campus (src/minigames/world). Places are ids of campus.json: gate:<id>, entry:<building>/<entry>, area:<id>; `aside` moves away from it in metres (east, south). Routes follow the walking map between them.",
   "rain": [
     {
+      "id": "gate3-c",
+      "label": "Gate-3 to C Block",
+      "from": {
+        "ref": "gate:G3",
+        "aside": [-1.3, -3.8]
+      },
+      "via": {
+        "ref": "entry:F/main"
+      },
+      "viaName": "F Block",
+      "to": {
+        "ref": "entry:C/main"
+      },
+      "end": "C Block"
+    },
+    {
       "id": "gate-library",
       "label": "Gate-5 to the Library",
       "from": {
         "ref": "gate:G5",
         "aside": [2, 4]
       },
+      "via": {
+        "ref": "entry:D/main"
+      },
+      "viaName": "D Block",
       "to": {
         "ref": "entry:E/main"
       },
@@ -20,22 +40,14 @@
       "from": {
         "ref": "entry:E/main"
       },
+      "via": {
+        "ref": "entry:C/main"
+      },
+      "viaName": "C Block",
       "to": {
         "ref": "entry:F/main"
       },
       "end": "F Block"
-    },
-    {
-      "id": "gate3-c",
-      "label": "Gate-3 to C Block",
-      "from": {
-        "ref": "gate:G3",
-        "aside": [-1.3, -3.8]
-      },
-      "to": {
-        "ref": "entry:C/main"
-      },
-      "end": "C Block"
     }
   ],
   "fog": {

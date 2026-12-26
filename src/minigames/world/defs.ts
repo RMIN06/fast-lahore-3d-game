@@ -8,6 +8,17 @@ export const raindash = lazyGame({
   id: 'raindash',
   title: 'Rain dash',
   modes: data.rain.map(({ id, label }) => ({ id, label })),
+  card: {
+    goal: 'Carry your assignment through the storm and hand it in with a dry page left.',
+    keys: [
+      ['W A S D', 'walk'],
+      ['Shift', 'run (never through deep puddles)'],
+      ['Mouse', 'hold it down in a gust: umbrella tight'],
+      ['E', 'turn the umbrella back, three times'],
+      ['Space', 'jump over water'],
+    ],
+    picture: '/games/cards/raindash.webp',
+  },
   load: () => import('./rain/game'),
 });
 export const photohunt = lazyGame({

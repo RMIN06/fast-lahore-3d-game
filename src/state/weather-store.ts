@@ -119,6 +119,18 @@ export function advanceWeather(delta: number): void {
   }
 }
 
+/**
+ * A game wants a lightning now, `far` metres away. Never two within 1.4 s, so
+ * the picture never flashes more than three times a second. False: too soon.
+ */
+export function strike(far: number): boolean {
+  if (weatherLook.flashAt && seconds - weatherLook.flashAt < 1.4) return false;
+  weatherLook.flashAt = seconds;
+  weatherLook.flashFar = far;
+  nextFlash = Math.max(nextFlash, seconds + 6);
+  return true;
+}
+
 let sheltering = false;
 /** Is it raining so that one looks for a roof? A little slow to change its mind. */
 export function isWet(): boolean {

@@ -174,8 +174,8 @@ export function Environment() {
       air.uWeather.value.x = l.fog;
       // Fog stands higher than the everyday haze over the ground.
       air.uWeather.value.y = 0.11 - 0.08 * Math.min(1, l.fog / 0.003);
-      // Rooms stay dry; what one sees of the garden through a window hardly shows it.
-      air.uWeather.value.z = inside ? 0 : w.wet;
+      // Rooms stay dry: the picture from above says where the roofs are (rain.ts).
+      air.uWeather.value.z = w.wet;
       air.uHorizon.value.setRGB(...l.horizon);
       air.uMiddle.value.setRGB(...l.middle);
       air.uZenith.value.setRGB(...l.zenith);

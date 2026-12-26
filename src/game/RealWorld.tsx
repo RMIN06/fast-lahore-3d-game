@@ -14,6 +14,7 @@ import { useWorldStore } from '../state/world-store';
 import { presetOf } from '../systems/presets';
 import { skyAt } from '../systems/sky';
 import { useClockStore } from '../state/clock-store';
+import { film as filmPass } from '../state/film';
 import { powerAt, pretend, skyMinutes } from '../state/pretend';
 import { air } from '../realism/atmosphere';
 import { nearestLamps } from '../realism/lamps';
@@ -147,6 +148,7 @@ export function RealWorld({ visible }: { visible: boolean }) {
   const filmed = useRef(false);
   useEffect(() => {
     filmed.current = film;
+    filmPass.on = film;
   }, [film]);
   const timer = useMemo(() => ({ lamps: 0 }), []);
 

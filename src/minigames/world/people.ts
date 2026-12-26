@@ -1,5 +1,6 @@
 import { CharacterRig } from '../../world/character-mesh';
 import type { PersonId } from '../../realism/people';
+import type { ActName } from '../../realism/acts';
 import type { MotionInput } from '../../realism/people-motion';
 import { DEFAULT_AVATAR } from '../../systems/save';
 import type { Object3D } from 'three';
@@ -15,6 +16,7 @@ export class Somebody {
   private long = 0;
   private gone = 0;
   private pace = 1.4;
+  private acting = 0;
   /** Turns towards this (yaw) while standing. */
   private want: number;
 
@@ -40,6 +42,11 @@ export class Somebody {
   }
   get walking() {
     return Boolean(this.way);
+  }
+  /** One act (docs/ACTS.md), once. */
+  act(name: ActName) {
+    this.motion.act = name;
+    this.acting = 1.2;
   }
   face(target: readonly number[]) {
     const { x, z } = this.rig.group.position;
@@ -80,6 +87,8 @@ export class Somebody {
     m.state = moved > 0 ? (this.pace > 2.6 ? 'run' : 'walk') : 'idle';
     m.distance = moved;
     m.dt = dt;
+    if (this.acting > 0) this.acting -= dt;
+    else m.act = undefined;
     this.rig.move(m);
   }
   dispose() {

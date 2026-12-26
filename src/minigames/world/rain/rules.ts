@@ -1,44 +1,89 @@
 /**
- * Rain dash: carry an assignment across the campus and keep it dry. One gets
- * wet under the open sky, dries slowly under cover, and a step in a puddle
- * splashes. The wetter the bag, the more pages are lost. Pure rules.
+ * Rain dash: carry an assignment through a storm. Pure rules, metres and
+ * seconds. The umbrella keeps most of the rain off, but gusts bend it until it
+ * turns over; who holds it tight is safe and slow. In a cloudburst the rain
+ * comes from the side and only a roof helps. The wetter the bag, the more pages
+ * are lost.
  */
 export const PAGES = 5;
 /** Wetness (0..100) at which the first, second ... page is lost. */
 export const LOST_AT = [28, 46, 64, 82, 100] as const;
 
-/** Full rain on somebody who stands still takes this long to soak everything (s). */
-const SOAK_S = 30;
+/** Full rain on somebody without an umbrella soaks everything in this time (s). */
+const SOAK_S = 54;
 /** Running into the rain one meets more of it. */
-const RUNNING = 1.12,
+const RUNNING = 1.15,
   SPRINT = 4.8;
 /** Under a good roof the bag dries this much in a second. */
-const DRY = 5.5;
+const DRY = 6;
 /** Less water than this only wets the shoes. */
 const DEEP = 0.6;
-const SPLASH = 4,
+const SPLASH = 3,
   /** Time between two splashes of the same puddle (s). */
-  STEP_S = 0.8;
+  STEP_S = 0.7;
+
+/** What the umbrella keeps off: whole and calm, and what bending and side rain take from it. */
+const CLOTH = 0.88,
+  BENT = 0.3,
+  SIDE = 0.42,
+  TURNED = 0.2;
+/** A gust weaker than this only makes the cloth flap. */
+const CALM = 0.42;
+/** Presses of E that turn the umbrella back. */
+export const TURNS = 3;
+
+/** Nobody slips slower than this (m/s), and not again for a while (s). */
+const FAST = 4,
+  SLIP_AGAIN = 7,
+  /** Turning on wet tiles faster than this (rad/s) while running. */
+  SHARP = 5.5;
+export const FALL_S = 1.7;
+/** Wetness from a fall and from a car that drives through a pool beside one. */
+const FALL = 6,
+  DRENCH = 15;
 
 export interface Dash {
   wet: number;
   /** Highest wetness so far; it decides about the pages. */
   worst: number;
   pages: number;
+  /** Pages the rain has taken. */
+  lost: number;
   time: number;
   splashes: number;
   sincePuddle: number;
   /** Seconds without cover. */
   open: number;
+  /** 0 round .. 1 about to turn over. */
+  strain: number;
+  over: boolean;
+  /** Presses still needed to turn it back. */
+  toTurn: number;
+  /** How often it turned over. */
+  turned: number;
+  /** Seconds left on the ground. */
+  down: number;
+  slips: number;
+  sinceSlip: number;
+  drenched: number;
 }
 export const newDash = (): Dash => ({
   wet: 0,
   worst: 0,
-  pages: PAGES,
+  pages: PAGES - 1,
+  lost: 0,
   time: 0,
   splashes: 0,
   sincePuddle: 9,
   open: 0,
+  strain: 0,
+  over: false,
+  toTurn: 0,
+  turned: 0,
+  down: 0,
+  slips: 0,
+  sinceSlip: 9,
+  drenched: 0,
 });
 
 export interface Surroundings {
@@ -48,10 +93,42 @@ export interface Surroundings {
   rain: number;
   /** m/s over the ground. */
   speed: number;
-  /** Depth of the water under the feet 0..1; 0 while in the air. */
+  /** How fast the way one runs changes its direction (rad/s). */
+  turning: number;
+  /** Water under the feet 0..1; 0 while in the air. */
   puddle: number;
+  /** Smooth wet paving under the feet. */
+  smooth: boolean;
+  /** 0..1 */
+  gust: number;
+  /** The umbrella is held with both hands. */
+  tight: boolean;
 }
-export type DashEvent = 'splash' | 'page' | 'soaked';
+export type DashEvent =
+  'splash' | 'page' | 'soaked' | 'over' | 'slip' | 'up' | 'creak';
+
+/** Share of the rain that the umbrella keeps off now. */
+export const shelter = (
+  d: Pick<Dash, 'over' | 'strain' | 'down'>,
+  gust: number,
+  tight: boolean,
+): number => {
+  if (d.over || d.down > 0) return TURNED;
+  // Held low and tight it stands better against rain from the side.
+  const side = Math.max(0, gust - 0.35) * SIDE * (tight ? 0.55 : 1);
+  return CLOTH - BENT * d.strain - side;
+};
+
+function count(d: Dash, events: DashEvent[]) {
+  d.wet = Math.max(0, Math.min(100, d.wet));
+  d.worst = Math.max(d.worst, d.wet);
+  const lost = LOST_AT.filter((at) => d.worst >= at).length;
+  if (lost > d.lost) {
+    d.pages = Math.max(0, d.pages - (lost - d.lost));
+    d.lost = lost;
+    events.push(d.pages ? 'page' : 'soaked');
+  }
+}
 
 /** One frame. Returns what happened, for sounds and words. */
 export function stepDash(
@@ -61,31 +138,98 @@ export function stepDash(
 ): readonly DashEvent[] {
   d.time += dt;
   d.sincePuddle += dt;
+  d.sinceSlip += dt;
   const events: DashEvent[] = [];
-  const falling = (1 - s.cover) * Math.min(1, s.rain / 0.75);
+
+  // The umbrella. Under a roof hardly any wind reaches it.
+  const wind = s.gust * (1 - 0.8 * s.cover);
+  if (!d.over) {
+    const before = d.strain;
+    if (d.down > 0 || s.tight) d.strain -= 1.1 * dt;
+    else if (wind > CALM) d.strain += (wind - CALM + 0.12) * 1.05 * dt;
+    else d.strain -= 0.45 * dt;
+    d.strain = Math.max(0, Math.min(1, d.strain));
+    if (before < 0.55 && d.strain >= 0.55) events.push('creak');
+    if (d.strain >= 1) {
+      d.over = true;
+      d.toTurn = TURNS;
+      d.turned += 1;
+      events.push('over');
+    }
+  }
+
+  const falling = (1 - s.cover) * Math.min(1, s.rain);
   if (s.cover < 0.5) d.open += dt;
   const run = 1 + (RUNNING - 1) * Math.min(1, s.speed / SPRINT);
-  d.wet += (falling * run * 100 * dt) / SOAK_S;
+  d.wet +=
+    (falling * run * (1 - shelter(d, wind, s.tight)) * 100 * dt) / SOAK_S;
   d.wet -= Math.max(0, s.cover - 0.55) * (DRY / 0.45) * dt;
-  if (s.puddle > DEEP && s.speed > 0.8 && d.sincePuddle > STEP_S) {
-    d.sincePuddle = 0;
-    d.splashes += 1;
-    d.wet += SPLASH * Math.min(1, 0.45 + s.speed / 9);
-    events.push('splash');
+
+  if (d.down > 0) {
+    d.down -= dt;
+    if (d.down <= 0) {
+      d.down = 0;
+      events.push('up');
+    }
+  } else {
+    if (s.puddle > DEEP && s.speed > 0.8 && d.sincePuddle > STEP_S) {
+      d.sincePuddle = 0;
+      d.splashes += 1;
+      d.wet += SPLASH * Math.min(1, 0.35 + s.speed / 9);
+      events.push('splash');
+    }
+    if (
+      s.speed > FAST &&
+      s.smooth &&
+      d.sinceSlip > SLIP_AGAIN &&
+      s.cover < 0.9 &&
+      (s.puddle > 0.85 || s.turning > SHARP)
+    ) {
+      d.sinceSlip = 0;
+      d.slips += 1;
+      d.down = FALL_S;
+      d.wet += FALL;
+      events.push('slip');
+    }
   }
-  d.wet = Math.max(0, Math.min(100, d.wet));
-  d.worst = Math.max(d.worst, d.wet);
-  const left = PAGES - LOST_AT.filter((at) => d.worst >= at).length;
-  if (left < d.pages) {
-    d.pages = left;
-    events.push(left ? 'page' : 'soaked');
-  }
+  count(d, events);
   return events;
 }
 
-/** Fair time for a way of this many metres: sprinting, with stops under roofs. */
+/** E was pressed: the ribs go back one after the other. True when it is whole again. */
+export function turnBack(d: Dash): boolean {
+  if (!d.over || d.down > 0) return false;
+  d.toTurn -= 1;
+  if (d.toTurn > 0) return false;
+  d.over = false;
+  d.strain = 0.25;
+  return true;
+}
+
+/** A sheet of water from a car: `reach` 0..1 of it arrives; an umbrella held tight takes most. */
+export function drench(
+  d: Dash,
+  reach: number,
+  tight: boolean,
+): readonly DashEvent[] {
+  if (reach <= 0) return [];
+  const events: DashEvent[] = [];
+  d.drenched += 1;
+  d.wet += DRENCH * reach * (tight && !d.over ? 0.25 : 1);
+  count(d, events);
+  return events;
+}
+
+/** The friend on the way gives a dry page. */
+export function gain(d: Dash): void {
+  d.pages = Math.min(PAGES, d.pages + 1);
+}
+
+/** Fair time for a way of this many metres: running, with stops under roofs. */
 export const targetTime = (metres: number): number =>
-  Math.round((metres / SPRINT) * 1.4 + 3);
+  Math.round((metres / 3.4) * 1.15 + 10);
+/** The office shuts after this time. */
+export const closing = (target: number): number => Math.round(target * 2 + 15);
 
 export function rate(
   d: Pick<Dash, 'pages' | 'time'>,
@@ -102,3 +246,91 @@ export const points = (d: Pick<Dash, 'pages' | 'time'>, target: number) =>
     ? d.pages * 100 +
       Math.round(100 * Math.max(0, Math.min(1, 2 - d.time / target)))
     : 0;
+
+// ---- the storm ----
+
+/** Seconds of warning before a gust and before a cloudburst. */
+export const GUST_WARNING = 1.3,
+  BURST_WARNING = 4;
+export type StormEvent = 'gust-soon' | 'gust' | 'burst-soon' | 'burst' | 'lull';
+export interface Storm {
+  /** 0..1, what falls now. */
+  rain: number;
+  /** Seconds of the cloudburst still to come. */
+  burst: number;
+  /** Seconds until the next one. */
+  nextBurst: number;
+  nextGust: number;
+  /** A gust that blows now: seconds left, whole length, strength. */
+  gustLeft: number;
+  gustLong: number;
+  gustHard: number;
+  warned: boolean;
+  warnedBurst: boolean;
+  gusts: number;
+}
+const LIGHT = 0.55;
+export const newStorm = (): Storm => ({
+  rain: LIGHT,
+  burst: 0,
+  nextBurst: 19,
+  nextGust: 6,
+  gustLeft: 0,
+  gustLong: 1,
+  gustHard: 0,
+  warned: false,
+  warnedBurst: false,
+  gusts: 0,
+});
+
+/** Strength of the game's gust now: it comes fast and goes slowly. */
+export const gustOf = (s: Storm): number => {
+  if (s.gustLeft <= 0) return 0;
+  const k = s.gustLeft / s.gustLong;
+  return s.gustHard * Math.min(1, (1 - k) * 6, k * 4);
+};
+
+/** The storm goes on: gusts with a warning, cloudbursts between lulls. */
+export function stepStorm(
+  s: Storm,
+  dt: number,
+  random: () => number,
+): readonly StormEvent[] {
+  const events: StormEvent[] = [];
+  if (s.gustLeft > 0) s.gustLeft -= dt;
+  s.nextGust -= dt;
+  if (!s.warned && s.nextGust <= GUST_WARNING) {
+    s.warned = true;
+    events.push('gust-soon');
+  }
+  if (s.nextGust <= 0) {
+    s.gusts += 1;
+    s.gustHard = Math.min(1, 0.8 + 0.05 * s.gusts + 0.1 * random());
+    s.gustLeft = s.gustLong = 2.8 + 0.8 * random();
+    s.nextGust = s.gustLong + 5 + 4 * random();
+    s.warned = false;
+    events.push('gust');
+  }
+  if (s.burst > 0) {
+    s.burst -= dt;
+    if (s.burst <= 0) {
+      s.burst = 0;
+      s.nextBurst = 17 + 5 * random();
+      s.warnedBurst = false;
+      events.push('lull');
+    }
+  } else {
+    s.nextBurst -= dt;
+    if (!s.warnedBurst && s.nextBurst <= BURST_WARNING) {
+      s.warnedBurst = true;
+      events.push('burst-soon');
+    }
+    if (s.nextBurst <= 0) {
+      s.burst = 7 + 2 * random();
+      events.push('burst');
+    }
+  }
+  const goal = s.burst > 0 ? 1 : LIGHT;
+  s.rain += (goal - s.rain) * Math.min(1, dt * 1.6);
+  return events;
+}

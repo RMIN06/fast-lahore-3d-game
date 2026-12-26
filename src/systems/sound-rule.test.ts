@@ -21,6 +21,7 @@ const ALLOWED: Record<string, RegExp> = {
   'bells and whistles of real things': /^bell$|^whistle(-long)?$/,
   'weather, water, air':
     /^(air|leaves|rain|room-rain|thunder|fountain|jets|puddle)$/,
+  'rain, an umbrella and wet cars': /^fx-rain-\w+$/,
   'rooms and machines': /^(room|corridor|hush|fans|ceiling-fan|ac|sizzle)$/,
   'the street': /^(traffic|car|bike|rickshaw|horn)$|^moto-\w+$/,
   animals:
@@ -33,6 +34,7 @@ const ALLOWED: Record<string, RegExp> = {
     /^tea-(pour|boil|flame|fry|bottle|coins|till)$|^(sip|blow)$/,
   'clicks and knocks':
     /^ui-(click|toggle|confirm|back|error)$|^phone-(open|close|message|tap|sizzle|miss|buzz)$|^talk-(open|next|close)$|^(notice|your-turn|go-tick)$/,
+  "the heart in one's ears": /^fx-heart-beat$/,
   'the duff':
     /^duff-win$|^(well-done|too-bad|checkpoint|go-start)$|^rhythm-(courtyard|long-way|lamps-on|at-the-gate)$/,
 };
