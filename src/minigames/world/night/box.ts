@@ -35,7 +35,7 @@ type P3 = readonly [number, number, number];
 export type Job = 'cables' | 'fuses' | 'generator';
 
 const PAINT = 0x5f7a72,
-  IN = 0xb9b7aa,
+  IN = 0x8f8d80,
   IRON = 0x3a3f42,
   STEEL = 0x9ba0a3,
   BRASS = 0xb08a3c,
@@ -129,8 +129,8 @@ const sign = (number: number) =>
 
 /** Where the clamps, the loose ends and the fuses are: right of the middle as one sees it, and height. */
 const across = (i: number, n: number, gap: number) => (i - (n - 1) / 2) * gap;
-const CLAMP_Y = 1.2,
-  LOOSE_Y = 0.86,
+const CLAMP_Y = 1.12,
+  LOOSE_Y = 0.8,
   FUSE_Y = 1.14,
   TRAY_Y = 0.7;
 export const LEVER = { x: -0.53, y: 1.02, z: -0.04, long: 0.36 } as const;
@@ -534,7 +534,7 @@ export class Cabinet {
           tube(
             [
               [x, CLAMP_Y + 0.07, 0.085],
-              [x * 0.95, CLAMP_Y + 0.15, 0.1],
+              [x * 0.98, CLAMP_Y + 0.17, 0.105],
               [x * 0.6, 1.46, 0.11],
             ],
             0.0095,
@@ -574,7 +574,7 @@ export class Cabinet {
       );
       m.scale.setScalar(0.62);
       m.scale.x = 1;
-      m.position.set(0, CLAMP_Y + 0.125, 0.11);
+      m.position.set(0, CLAMP_Y + 0.128, 0.068);
       m.rotation.y = Math.PI;
       group.add(m);
     }

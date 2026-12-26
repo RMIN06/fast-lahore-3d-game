@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { roof } from '../systems/roof-map';
 import type { RoofMap } from '../systems/roof-map';
 import { advanceWeather, strike, weatherLook } from '../state/weather-store';
+import { levelAhead } from '../realism/mirror';
 import { edgesOf } from '../realism/rain';
 import {
   addPool,
@@ -77,6 +78,19 @@ describe('water for every game', () => {
     }
     expect(struck).toBeLessThanOrEqual(3);
     expect(struck).toBeGreaterThan(1);
+  });
+  test('the mirror lies on the floor in view, not on the step under the feet', () => {
+    // A step 0.12 m high, then a terrace.
+    const ground = (x: number) => (x < 1 ? 0.12 : 0.45);
+    expect(levelAhead(ground, 0, 0, 1, 0, 1.8, 0.12)).toBe(0.45);
+    // Looking away from it: the path below.
+    expect(levelAhead(ground, 0, 0, -1, 0, 1.8, 0.45)).toBe(0.12);
+    // A floor higher than the eye mirrors nothing.
+    expect(levelAhead(() => 3, 0, 0, 1, 0, 1.8, 0)).toBe(3);
+    // Half and half: it stays where it was.
+    const half = (x: number) => (x < 5 ? 0 : 0.3);
+    expect(levelAhead(half, 0, 0, 1, 0, 1.8, 0)).toBe(0);
+    expect(levelAhead(half, 0, 0, 1, 0, 1.8, 0.3)).toBe(0.3);
   });
   test('water drips from the edge of the roof and nowhere else', () => {
     let k = 0;

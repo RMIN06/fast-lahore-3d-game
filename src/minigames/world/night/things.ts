@@ -547,7 +547,7 @@ export class NightCat {
       m.speed = 3.2;
       // Out of the bin in one high jump, then low and fast.
       this.lift =
-        s < 0.4 ? Math.sin((s / 0.4) * Math.PI) * 0.75 + (0.4 - s) * 0.9 : 0;
+        s < 0.78 ? Math.sin((s / 0.78) * Math.PI) * 1.2 + (0.78 - s) * 0.5 : 0;
     } else {
       m.speed = 0;
       this.lift = 0;

@@ -48,7 +48,7 @@ function red(v: Thrower, power: number) {
   const dx = v.seat.x - x,
     dz = v.seat.z - z,
     d = Math.hypot(dx, dz) || 1;
-  // Nearly straight down, or the board would be lit as well.
+  // Nearly straight down and without spill, or the board would be lit as well.
   fright.gloom.shine(
     x + (dx / d) * 0.46,
     2.72,
@@ -104,7 +104,7 @@ export function* carried(v: Thrower): Scene {
   const way = wrap(to - from) || Math.PI;
   heartbeat(98, 1);
   yield* over(2.3, (k, dt) => {
-    red(v, 4.6);
+    red(v, 3.9);
     const a = from + way * k;
     // The neck first; the shoulders come when it cannot go further.
     if (Math.abs(wrap(a - body.yaw)) > 0.95) body.face(dt, a, 1.6);
@@ -120,7 +120,7 @@ export function* carried(v: Thrower): Scene {
   });
   heartbeat(118, 1);
   yield* over(0.8, (_k, dt) => {
-    red(v, 4.6);
+    red(v, 3.9);
     body.face(dt, to, 3);
     fright.hold(teacher, dt, seat.x, 1.2, seat.z);
     follow(v, dt, 4);
@@ -145,10 +145,10 @@ export function* carried(v: Thrower): Scene {
     ],
     2.05,
     (dt) => {
-      red(v, 4.6);
+      red(v, 3.9);
       follow(v, dt, 7);
       const left = Math.hypot(sx - teacher.x, sz - teacher.z);
-      shot.fov = wide + (58 - wide) * (1 - Math.min(1, left / reach));
+      shot.fov = wide + (47 - wide) * (1 - Math.min(1, left / reach));
       if (body.footfall) {
         step += 1;
         shake(0.012 + step * 0.0028, 0.24);
@@ -161,17 +161,17 @@ export function* carried(v: Thrower): Scene {
   body.stand(STERN);
   const face = Math.atan2(-(seat.x - sx), -(seat.z - 0.13 - sz));
   yield* over(0.75, (_k, dt) => {
-    red(v, 4.6);
+    red(v, 3.9);
     body.face(dt, face, 6);
     fright.hold(teacher, dt, shot.x, shot.y, shot.z);
-    follow(v, dt, 8);
+    follow(v, dt, 8, -0.06);
   });
   // ---- up
   body.play(GRAB);
   yield* over(0.4, (_k, dt) => {
-    red(v, 4.6);
+    red(v, 3.9);
     fright.hold(teacher, dt, shot.x, shot.y, shot.z);
-    follow(v, dt, 8, 0.12);
+    follow(v, dt, 8, -0.06);
   });
   fright.play('grab', { vital: true });
   fright.play('chair', { vital: true, delay: 0.1 });
@@ -180,9 +180,9 @@ export function* carried(v: Thrower): Scene {
   v.body(false);
   const low = { ...shot };
   yield* over(0.75, (k, dt) => {
-    red(v, 4.6);
+    red(v, 3.9);
     fright.hold(teacher, dt, shot.x, shot.y, shot.z);
-    follow(v, dt, 9, 0.05);
+    follow(v, dt, 9, -0.04);
     shot.y = low.y + 0.62 * k;
     shot.roll = 0.22 * Math.sin(k * Math.PI);
   });

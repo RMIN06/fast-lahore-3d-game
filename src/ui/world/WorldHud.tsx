@@ -47,10 +47,16 @@ function Brief({
   );
 }
 
-function Panel({ panel }: { panel: NonNullable<World['panel']> }) {
+function Panel({
+  panel,
+  low,
+}: {
+  panel: NonNullable<World['panel']>;
+  low?: boolean | undefined;
+}) {
   return (
     <section
-      className="world-panel"
+      className={`world-panel${low ? ' is-low' : ''}`}
       aria-label={panel.title}
       data-testid="world-panel"
     >
@@ -216,7 +222,9 @@ export default function WorldHud({
           ))}
         </ul>
       )}
-      {world.panel && !world.brief && <Panel panel={world.panel} />}
+      {world.panel && !world.brief && (
+        <Panel panel={world.panel} low={world.low} />
+      )}
       {world.brief ? (
         <Brief title={title} brief={world.brief} />
       ) : (
