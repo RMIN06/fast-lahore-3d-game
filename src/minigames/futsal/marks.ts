@@ -24,6 +24,9 @@ export class Marks {
   private readonly you: Mesh;
   private readonly spot: Mesh;
   private readonly away: Mesh;
+  private readonly hero: Mesh;
+  private readonly glow: Mesh;
+  private readonly line: Mesh;
   private time = 0;
 
   constructor(
@@ -38,6 +41,10 @@ export class Marks {
     this.mate = this.add(ring(0.5, 0.6), GREEN, 0.9);
     this.you = this.add(ring(0.36, 0.41), WHITE, 0.45);
     this.spot = this.add(ring(0.3, 0.42), YELLOW, 0.9);
+    // You, seen from the side line: never to be missed.
+    this.hero = this.add(ring(0.42, 0.52), WHITE, 0.95);
+    this.glow = this.add(ring(0, 0.42), WHITE, 0.2);
+    this.line = this.add(new PlaneGeometry(1, 1), GREEN, 0.4);
     this.away = this.add(ring(away - 0.05, away, 64), WHITE, 0.4);
   }
 
@@ -74,6 +81,7 @@ export class Marks {
     this.time += dt;
     this.aimed.visible = this.dot.visible = this.mate.visible = false;
     this.you.visible = this.spot.visible = this.away.visible = false;
+    this.hero.visible = this.glow.visible = this.line.visible = false;
   }
   private flat(m: Mesh, x: number, y: number, z: number, size = 1) {
     m.visible = true;
@@ -106,6 +114,37 @@ export class Marks {
   }
   me(x: number, floor: number, z: number) {
     this.flat(this.you, x, floor, z);
+  }
+  /** You, big; yellow while the ball is yours. */
+  star(x: number, floor: number, z: number, ball: boolean) {
+    for (const m of [this.hero, this.glow]) {
+      this.flat(m, x, floor, z);
+      (m.material as MeshBasicMaterial).color.setHex(ball ? YELLOW : WHITE);
+    }
+  }
+  /** A line on the ground from the ball to where it would go. */
+  way(
+    x0: number,
+    z0: number,
+    x1: number,
+    z1: number,
+    floor: number,
+    short: number,
+    shot: boolean,
+  ) {
+    const dx = x1 - x0,
+      dz = z1 - z0,
+      l = Math.hypot(dx, dz) || 1;
+    const long = l - 0.3 - short;
+    if (long < 0.2) return;
+    const { line } = this;
+    this.flat(line, x0, floor, z0);
+    const mid = (0.3 + long / 2) / l;
+    line.position.x += dx * mid;
+    line.position.z += dz * mid;
+    line.rotation.z = Math.atan2(-dz, dx);
+    line.scale.set(long, 0.07, 1);
+    (line.material as MeshBasicMaterial).color.setHex(shot ? YELLOW : GREEN);
   }
   /** Where the ball is put; `keepOff` also shows how far to stay away. */
   place(x: number, floor: number, z: number, keepOff: boolean) {

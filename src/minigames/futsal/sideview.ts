@@ -1,0 +1,161 @@
+import { Vector3 } from 'three';
+import south from '../../../data/details/south.json';
+import type { Stage } from '../sports/stage';
+import { clamp } from '../sports/stage';
+import type { Side } from './control';
+
+// The view of a television camera: high beside the court, always looking
+// straight across it, following the ball softly. It never turns, so that a key
+// always means the same. The fence on its side is left out of the picture.
+
+/** Metres behind the side line and above the ground. */
+const FAR = 10.6,
+  HIGH = 7.5;
+/** Opening angle, and at most when ball and player are far apart. */
+const FOV = 35,
+  WIDE = 45;
+/** The camera stops so far before the goal line. */
+const STOP = 7.2;
+/** It looks this far ahead of the ball (s), and towards the goal you attack (m). */
+const AHEAD = 0.42,
+  FORWARD = 1.3;
+/** How quickly it follows (1/s). */
+const FOLLOW = 3.6;
+
+export interface Seen {
+  /** Ball: court metres and speed along the court. */
+  a: number;
+  b: number;
+  va: number;
+  /** You. */
+  ya: number;
+  yb: number;
+}
+
+export class SideView {
+  side: Side = 1;
+  private a = 0;
+  private b = 0;
+  private speedA = 0;
+  private speedB = 0;
+  fov = FOV;
+  private restore: (() => void) | undefined;
+  private open: Side | 0 = 0;
+
+  constructor(private readonly stage: Stage) {}
+
+  /** To the other side line; the picture jumps there. */
+  turn(side: Side, seen: Seen) {
+    this.side = side;
+    this.speedA = this.speedB = 0;
+    this.a = this.wantA(seen);
+    this.b = this.wantB(seen);
+    this.fov = FOV;
+  }
+
+  private wantA({ a, va, ya }: Seen) {
+    const most = Math.max(0, this.stage.court.length / 2 - STOP);
+    return clamp(
+      a * 0.78 + ya * 0.22 + clamp(va * AHEAD, -4, 4) + FORWARD * this.side,
+      -most,
+      most,
+    );
+  }
+  private wantB({ b, yb }: Seen) {
+    return clamp(b * 0.24 + yb * 0.08, -2, 2);
+  }
+
+  update(dt: number, seen: Seen) {
+    // A spring without swinging: it never jerks when the ball is hit.
+    const n = Math.max(1, Math.ceil(dt / 0.02)),
+      h = dt / n;
+    const a = this.wantA(seen),
+      b = this.wantB(seen);
+    for (let i = 0; i < n; i += 1) {
+      this.speedA +=
+        ((a - this.a) * FOLLOW * FOLLOW - 2 * FOLLOW * this.speedA) * h;
+      this.speedB += ((b - this.b) * 4 - 4 * this.speedB) * h;
+      this.a += this.speedA * h;
+      this.b += this.speedB * h;
+    }
+    const apart = Math.max(
+      Math.abs(seen.a - this.a),
+      Math.abs(seen.ya - this.a),
+    );
+    const want = clamp(FOV + (apart - 7.5) * 2.4, FOV, WIDE);
+    this.fov += (want - this.fov) * (1 - Math.exp(-2.5 * dt));
+  }
+
+  place(from: Vector3, to: Vector3) {
+    const { stage, side, a, b } = this;
+    const line = stage.court.width / 2;
+    stage.p(a, side * (line + FAR) + b * 0.35, HIGH, from);
+    stage.p(a, b - side * 0.2, 0.3, to);
+  }
+
+  /** The fence and the roofs of the benches between camera and court go away. */
+  clear(on: boolean) {
+    const want = on ? this.side : 0;
+    if (want === this.open) return;
+    this.restore?.();
+    this.restore = undefined;
+    this.open = want;
+    if (!want) return;
+    const { stage } = this;
+    const { edge, y } = stage.court;
+    const mine = edge.filter(([x, z]) => stage.b(x, z) * want > 0);
+    const [p, q] = mine;
+    if (!p || !q) return;
+    const dx = q[0] - p[0],
+      dz = q[1] - p[1],
+      l = Math.hypot(dx, dz);
+    const high = south.futsal.fence.h;
+    const undo = [
+      stage.cut(
+        'south',
+        ['fence', 'galv'],
+        [
+          {
+            center: [(p[0] + q[0]) / 2, y + high / 2 + 0.1, (p[1] + q[1]) / 2],
+            u: [dx / l, dz / l],
+            half: [l / 2 + 0.3, high / 2 + 0.4, 0.2],
+          },
+        ],
+        `futsal-side-${want}`,
+      ),
+      stage.cut(
+        'south',
+        // Paint without a picture is joined to one mesh, `plain`.
+        ['sign', 'blue', 'plain'],
+        south.futsal.shelters
+          .filter(([s]) => {
+            const r = s === 'n' ? 0 : 2;
+            const e = edge[r]!;
+            return stage.b(e[0], e[1]) * want > 0;
+          })
+          .map(([s, share]) => {
+            const [e, f] =
+              s === 'n' ? [edge[0]!, edge[1]!] : [edge[3]!, edge[2]!];
+            const t = Number(share);
+            const x = e[0] + (f[0] - e[0]) * t,
+              z = e[1] + (f[1] - e[1]) * t;
+            const b = stage.b(x, z);
+            return stage.box(
+              stage.a(x, z),
+              b - Math.sign(b) * 0.95,
+              y + 1.75,
+              [2.2, 1.05, 1.15],
+            );
+          }),
+        `futsal-roofs-${want}`,
+      ),
+    ];
+    this.restore = () => undo.forEach((fn) => fn());
+  }
+
+  dispose() {
+    this.restore?.();
+    this.restore = undefined;
+    this.open = 0;
+  }
+}

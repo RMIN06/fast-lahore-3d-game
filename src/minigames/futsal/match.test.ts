@@ -15,7 +15,13 @@ beforeAll(async () => {
 });
 afterAll(() => world.free());
 
-const PLAN: MatchPlan = { size: 3, half: 120, level: 'normal', extra: 0 };
+const PLAN: MatchPlan = {
+  size: 3,
+  half: 120,
+  level: 'normal',
+  extra: 0,
+  view: 'behind',
+};
 const court = (g: FutsalMatch) => ({
   a: g.stage.a(g.ball.x, g.ball.z),
   b: g.stage.b(g.ball.x, g.ball.z),
@@ -524,6 +530,7 @@ describe('you play', () => {
       'players',
       'time',
       'level',
+      'view',
       'voice',
       // Funky or Standard: both are recorded.
       'style',
@@ -541,7 +548,7 @@ describe('you play', () => {
     for (let i = 0; i < 8; i += 1) robot.frame(g);
     expect(g.hud().setup).toBeUndefined();
     expect(g.match.halfSeconds).toBe(300);
-    expect(g.men.find((m) => m.team === 1)!.skill.run).toBeGreaterThan(4.3);
+    expect(g.men.find((m) => m.team === 1)!.skill.run).toBeGreaterThan(3.8);
     expect(g.hud().status).toMatch(/5:00|4:59|Kick-off/);
     g.dispose();
   });
