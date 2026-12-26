@@ -672,3 +672,4 @@
 - **Sun on the blue tiles** may shine but never turns them white.
 - **Room windows of F Block** stand 18 cm deep instead of 34: their black frames came through the glass outside.
 - **Blocks A to E** keep their shape: piers, bands, windows and portals were compared with the photos and fit.
+- **Two voice sets for futsal and cricket:** Funky and Standard, chosen in the commentary menu; Funky stays the default. Standard is VoxCPM2 (Apache-2.0), both men invented. Every line was recorded on GitHub machines and compared with its text by speech recognition; lines with long pauses were recorded again and stray sounds behind the last word cut. The credits say that the voices are computer voices.
