@@ -1530,7 +1530,12 @@ export class RepairSession implements Session {
     }
     if (this.phase === 'end' && !still) {
       const a = -Math.PI / 2 + 0.35 * Math.sin(this.t * 0.3);
-      shot.at.set(Math.cos(a) * 2.6, 1.25, Math.sin(a) * 2.6);
+      // The menu stands in the middle: bike and friend beside it, at the left.
+      const x = Math.cos(a),
+        z = Math.sin(a);
+      shot.at.set(x * 3.3, 1.3, z * 3.3);
+      shot.look.x += z * 1.25;
+      shot.look.z -= x * 1.25;
     }
     shot.at.applyMatrix4(this.root.matrixWorld);
     shot.look.applyMatrix4(this.root.matrixWorld);

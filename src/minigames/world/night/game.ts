@@ -154,6 +154,12 @@ class AfterDark extends WorldGame {
   private flash: { t: number; zone: number }[] = [];
   private mopT = -1;
   private boardT = -1;
+  /** The torch in a close view: weaker, or it burns the picture white. */
+  private glare = 0.42;
+  /** The guard holds his torch in front of himself, and both can laugh. */
+  private friendly = false;
+  /** The lamp of the way behind the camera in the last picture. */
+  private fill = false;
   private behind = 0;
   private stopped = 0;
   private last: Vec3;
@@ -770,8 +776,21 @@ class AfterDark extends WorldGame {
     this.goal = 'Somebody stands at the box.';
     yield () => this.away(at) < 3.2 || this.away(this.boxes[1]!.at) < 1.6;
     this.message('Assalam o alaikum, sir … ?', undefined, 2);
+    // Your eyes stay on him, two steps away.
+    const f = this.ctx.player.feet(),
+      face = new Vector3(p.x, p.y + 1.35, p.z),
+      eye = new Vector3(f[0], f[1] + EYES, f[2]),
+      far = Math.hypot(f[0] - p.x, f[2] - p.z);
+    if (far < 1.9)
+      eye.set(
+        p.x + Math.sin(this.board.rotation.y + Math.PI) * 2.2,
+        p.y + EYES,
+        p.z + Math.cos(this.board.rotation.y + Math.PI) * 2.2,
+      );
+    this.glare = 1;
     this.lookAt(at);
-    yield 1.3;
+    this.shot(eye, face, 0.45);
+    yield 1.5;
     this.boardT = 0;
     if (this.scare) shake(0.04, 0.3);
     yield 0.62;
@@ -779,13 +798,16 @@ class AfterDark extends WorldGame {
     this.voice('gasp');
     heartbeat(0);
     yield 0.9;
+    this.shot(eye, new Vector3(p.x, p.y + 0.5, p.z), 0.5);
     this.message(
       'Cardboard! From the open house. I said salam to cardboard.',
       undefined,
       4,
     );
     this.voice('laugh');
-    yield 0.8;
+    yield 1.6;
+    yield* this.home(0.4);
+    this.glare = 0.42;
   }
 
   private *mopFalls(): Story {
@@ -906,6 +928,7 @@ class AfterDark extends WorldGame {
     this.voice('gasp', undefined, undefined, 0.15);
     yield 1.5;
     heartbeat(0);
+    this.friendly = true;
     this.guard.play(FRIGHT);
     this.message('AAAH! … Oh. It is only you, beta.', GUARD, 3.4);
     this.voice('gasp', [face.x, face.y, face.z], true);
@@ -917,11 +940,12 @@ class AfterDark extends WorldGame {
     this.voice('laugh', undefined, undefined, 0.3);
     yield 1.9;
     this.message(
-      'The battery is dead, I held it wrong. Pull, beta, I give you light.',
+      'Your battery is dead, beta. Pull again, I give you light.',
       GUARD,
       5,
     );
     this.guard.look.copy(box.world(gx, 0.4, gz, new Vector3()));
+    this.friendly = false;
     this.inBox(box, [gx - 0.18, 1.5, -1.3], [gx - 0.06, 0.42, gz - 0.12], 0.8);
     this.hands = 'cord';
     this.goal = MAKE.generator;
@@ -958,9 +982,16 @@ class AfterDark extends WorldGame {
     const high = box.world(0, 0, -2, new Vector3());
     high.lerp(middle, -0.35).setY(box.at[1] + 30);
     this.has = false;
-    this.shot(high, middle.setY(box.at[1] + 2), 3.4);
+    middle.setY(box.at[1] + 2);
+    // A blink, not a flight through the roofs. Then slowly nearer.
+    lookTo({ black: 1 }, 0.12);
+    yield 0.35;
+    this.shot(high, middle, 0);
+    yield 0.02;
+    this.shot(high.clone().lerp(middle, 0.16), middle, 9);
+    lookTo({ black: 0 }, 0.5);
     this.goal = 'Look!';
-    yield 2.2;
+    yield 1.6;
     for (const i of [3, 0, 2, 1]) {
       this.flash.push({ t: 0, zone: i });
       this.boxes[i]!.light(true);
@@ -978,8 +1009,15 @@ class AfterDark extends WorldGame {
     this.stranger = false;
     this.guard.stand(LIGHTS);
     this.friend.stand(EASY);
-    this.shot(cam, box.world(0.05, 1.12, -1.6, new Vector3()), 2.4);
-    yield 1.9;
+    lookTo({ black: 1 }, 0.2);
+    yield 0.4;
+    const group = box.world(0.05, 1.12, -1.6, new Vector3());
+    this.shot(cam.clone().lerp(group, -0.25), group, 0);
+    this.fill = true;
+    yield 0.02;
+    this.shot(cam, group, 4);
+    lookTo({ black: 0 }, 0.4);
+    yield 0.6;
     this.friend.play(CHEER);
     this.voice('laugh', box.at);
     this.message('Four boxes, one cat and one mop. Shabash!', GUARD, 4);
@@ -1360,6 +1398,23 @@ class AfterDark extends WorldGame {
 
   private shine(dt: number) {
     const { light, torch, open: box } = this;
+    if (this.fill) {
+      const eye = this.axes();
+      torch.group.visible = false;
+      light.at
+        .copy(eye)
+        .addScaledVector(this.ahead, -1.2)
+        .addScaledVector(this.right, -1)
+        .setY(eye.y + 0.9);
+      light.dir
+        .copy(eye)
+        .addScaledVector(this.ahead, 3.4)
+        .sub(light.at)
+        .normalize();
+      light.strength = 9;
+      light.shine();
+      return;
+    }
     if (this.stranger) return this.strangerShines(dt);
     const eye = this.axes();
     const left = this.hands !== 'walk';
@@ -1392,7 +1447,7 @@ class AfterDark extends WorldGame {
           ? 1
           : 0.08
         : 1;
-    const near = this.cinema ? 0.42 : 1;
+    const near = this.cinema ? this.glare : 1;
     light.strength =
       this.torchOn && this.dark
         ? TORCH * shaky * near * (1 + this.boost * 2)
@@ -1413,9 +1468,21 @@ class AfterDark extends WorldGame {
       .addScaledVector(this.right, -0.24)
       .addScaledVector(this.up, -0.5)
       .addScaledVector(this.ahead, 0.36);
-    const chin = this.hands === 'empty' && !guard.busy;
+    const chin = this.hands === 'empty';
     guardTorch.group.updateWorldMatrix(true, false);
-    if (chin) {
+    if (this.friendly) {
+      // He nearly dropped it: now it shines at him from the side, and shakes.
+      const s = guard.busy ? 0.05 : 0.015;
+      this.w.set(
+        0.55 + s * Math.sin(this.t * 19),
+        1.28 + s * Math.sin(this.t * 23),
+        -1.05,
+      );
+      guard.world(this.w, light.at);
+      this.w.set(0, 1.36, 0);
+      guard.world(this.w, this.w).sub(light.at);
+      light.strength = 2.4;
+    } else if (chin) {
       this.w.set(0.04, 1.36, -0.27);
       guard.world(this.w, light.at);
       this.w.set(0, 1.62, -0.06);
