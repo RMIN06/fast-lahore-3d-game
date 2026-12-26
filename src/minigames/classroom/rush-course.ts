@@ -34,7 +34,15 @@ export type Mark =
       aside: number;
       people: Walker[];
     }
-  | { kind: 'wet'; at: number; long: number; lat: number; wide: number };
+  | {
+      kind: 'wet';
+      at: number;
+      long: number;
+      lat: number;
+      wide: number;
+      /** From the middle of it to where a runner cannot come any more (m). */
+      edge: number;
+    };
 
 export interface Course {
   path: Vec3[];
@@ -120,6 +128,7 @@ export function planCourse(
       long: WET_LONG,
       lat: (right - left) / 2,
       wide: Math.min(3.6, wide + 0.5),
+      edge: wide / 2,
     });
     last = at;
     wet += 1;
