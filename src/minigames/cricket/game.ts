@@ -38,7 +38,7 @@ import {
 import type { Choice } from './commentary';
 import type { Slot } from './commentary-lines';
 import { Entrance } from './entrance';
-import { BAT, BOWL, LET_GO, MORE, NONE, RUN as RUNS, SKIP } from './keys';
+import { BAT, BOWL as BOWLING, LET_GO, MORE, NONE, RUN as RUNS, SKIP } from './keys';
 import type { Keys } from './keys';
 import { LiveCall } from './live';
 import { Arrival } from '../sports/athlete';
@@ -2555,7 +2555,7 @@ export class Cricket implements Session {
     if (phase === 'result' || phase === 'break' || phase === 'end')
       return this.wait < this.skipAt ? SKIP : NONE;
     if (!this.batting)
-      return phase === 'ready' ? BOWL : phase === 'runup' ? LET_GO : NONE;
+      return phase === 'ready' ? BOWLING : phase === 'runup' ? LET_GO : NONE;
     if (phase === 'ready' || phase === 'runup') return BAT;
     if (phase !== 'play') return NONE;
     if (!play.stroke) return play.phase === 'flight' ? BAT : NONE;
