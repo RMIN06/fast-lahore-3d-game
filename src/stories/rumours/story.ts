@@ -529,16 +529,22 @@ class Whisperer {
         this.thread?.burst(head, 14, 2);
       } else if (grab) fxPlay('fx-farewell-throw', { gain: 0.4 });
       live.goal =
-        heard >= 2
-          ? 'It is getting tired. Catch it now!'
-          : 'Run after the whisper!';
+        near > 22
+          ? 'Run after the whisper: follow the arrow!'
+          : heard >= 2
+            ? 'It is getting tired. Catch it now!'
+            : 'Run after the whisper!';
       live.chips = [
         ['Ears', `${heard} of 3`],
         ['Telling', `${level} of 3`],
       ];
       live.way = {
         metres: Math.round(near),
-        turn: bearing(feet, player.yaw(), [head.x, 0, head.z]),
+        turn: bearing(
+          feet,
+          player.yaw(),
+          ahead(path, feet, near, [head.x, 0, head.z]),
+        ),
       };
       live.aim = heard >= 2 && near < GRAB ? { on: true } : undefined;
       live.meter = {
@@ -901,7 +907,7 @@ class Whisperer {
       ...(same ? ([['E', 'Tap on the shoulder']] as [string, string][]) : []),
     ];
     let d = 0,
-      puff = 6.5,
+      puff = 7.5,
       spent = 0,
       gaveUp = false;
     for (;;) {
@@ -927,7 +933,8 @@ class Whisperer {
         const tired = Math.min(1, spent / BREATH_S);
         const speed =
           puff < 0 ? 1.7 : (6.3 - 2.3 * tired) * (near > 14 ? 0.6 : 1);
-        d = Math.min(long, progressOn(path, who.at.x, who.at.z).along + 1.6);
+        // So far ahead that nobody brakes for it: full speed needs three metres.
+        d = Math.min(long, progressOn(path, who.at.x, who.at.z).along + 3.4);
         const { at: p } = pointAlong(path, d);
         who.go(p[0], p[2], speed);
         gaveUp = spent > BREATH_S || d > long - 2;
@@ -955,11 +962,15 @@ class Whisperer {
         }
       live.way = {
         metres: Math.round(near),
-        turn: bearing(f, player.yaw(), [who.at.x, 0, who.at.z]),
+        turn: bearing(
+          f,
+          player.yaw(),
+          ahead(path, f, near, [who.at.x, 0, who.at.z]),
+        ),
       };
       live.chips = [['Running away', who.name]];
       // In front: the way of the runner and the way to the player are the same.
-      const ahead =
+      const before =
         (-Math.sin(who.yaw) * (f[0] - who.at.x) -
           Math.cos(who.yaw) * (f[2] - who.at.z)) /
         Math.max(near, 0.1);
@@ -977,7 +988,7 @@ class Whisperer {
           break;
       } else {
         live.goal = `${who.name} began it. Get in front and block the way!`;
-        if (near < 2.4 && (ahead > 0.35 || gaveUp)) break;
+        if (near < 2.4 && (before > 0.35 || gaveUp)) break;
       }
       if (near > 3) {
         input.consume('interact');
@@ -1082,6 +1093,7 @@ class Whisperer {
     }
     you.play(GIGGLE);
     who.play(DISMAY);
+    live.goal = '';
     fxPlay('fx-laughs-crowd', { at: [x, y + 1.5, zz], vital: true, gain: 1.2 });
     this.laugh(crowd[0]!);
     s.sound('well-done', 0.8);
@@ -1124,6 +1136,13 @@ class Whisperer {
       ],
     };
   }
+}
+
+/** Where the arrow points: far away along the paths, not through walls and beds. */
+function ahead(path: Vec3[], feet: Vec3, near: number, there: Vec3): Vec3 {
+  if (near < 9) return there;
+  const { along } = progressOn(path, feet[0], feet[2]);
+  return pointAlong(path, along + 6).at;
 }
 
 const apartFrom = (a: Person, b: Person) =>
