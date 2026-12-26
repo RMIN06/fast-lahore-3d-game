@@ -441,6 +441,8 @@ export class OwnLimbs {
   readonly legs = { l: new Tread(), r: new Tread() };
   /** How far the shoulders are below, behind and beside the eyes (m). */
   readonly shoulders = { down: 0.3, back: 0.1, side: 0.24 };
+  /** Below 1 the arms are thinner (and shorter): a wide sleeve is huge right before the eyes. */
+  thin = 1;
   private hands: Record<Side, Hand> | undefined;
   private feet: Record<Side, Limb> | undefined;
   private asset: PersonAsset | undefined;
@@ -700,7 +702,10 @@ export class OwnLimbs {
       .addScaledVector(this.ahead, -shoulders.back);
     a.subVectors(arm.wrist, c);
     // Too far: the arm grows by a fifth, which nobody sees; then the shoulder comes along.
-    const big = Math.min(STRETCH, Math.max(1, a.length() / reach));
+    const big = Math.min(
+      STRETCH * this.thin,
+      Math.max(this.thin, a.length() / reach),
+    );
     hand.one.scale.setScalar(big);
     hand.end.scale.setScalar(1 / big);
     if (a.length() > reach * big)
