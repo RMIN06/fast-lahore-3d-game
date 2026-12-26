@@ -34,3 +34,11 @@ test('an offer for once does not come back when it was let pass, but does when i
   dismiss();
   expect(offer(card('fog'), QUIET_MS + 1)).toBe(true);
 });
+
+test('after a rest offers come again by themselves', () => {
+  const { offer, rest } = useInviteStore.getState();
+  rest(20_000, 1000);
+  rest(5_000, 1000); // a shorter one does not end the longer one
+  expect(offer(card('rain'), 20_999)).toBe(false);
+  expect(offer(card('rain'), 21_000)).toBe(true);
+});

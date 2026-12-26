@@ -2,6 +2,8 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { useAppStore } from '../state/app-store';
 import { useConductStore } from '../state/conduct-store';
 import { extras, useExtrasStore } from '../state/extras-store';
+import { gameClock } from '../state/clock-store';
+import { resetInvites, useInviteStore } from '../state/invite-store';
 import { CASES, ITEMS, STORY } from './data';
 import { contradictions } from './detective';
 import { helperLine } from './helpers';
@@ -15,6 +17,7 @@ import {
   isOwed,
   messages,
   targetNow,
+  FIND_REST_MS,
   THINGS,
   THINGS_POINTS,
   today,
@@ -283,6 +286,19 @@ test('only a search that goes on takes the mouse, leaving does not', () => {
   s().close();
   expect(requestPointerLock).toHaveBeenCalledTimes(1);
   stage.current = undefined;
+});
+
+test('no other game calls within 20 s after a hidden thing was found', () => {
+  resetInvites();
+  useInviteStore.setState({ hushed: false });
+  gameClock.day = 0; // not Friday: offers also rest at Jummah
+  const { offer } = useInviteStore.getState();
+  const card = { id: 'race', title: 'Race', text: 'Race', accept: vi.fn() };
+  const found = Date.now();
+  expect(s().find(ITEMS[0]!.id)).toBe(true);
+  expect(offer(card, found + FIND_REST_MS - 1)).toBe(false);
+  expect(offer(card, Date.now() + FIND_REST_MS)).toBe(true);
+  resetInvites();
 });
 
 test('all things on the shelf without their mission: the reward is owed, once', () => {
