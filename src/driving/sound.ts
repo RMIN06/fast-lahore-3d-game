@@ -35,6 +35,8 @@ export class VehicleSound {
   private road: FxLoop | undefined;
   private grass: FxLoop | undefined;
   private squeal: FxLoop | undefined;
+  private slowing = 0;
+  private last = 0;
   private horn: FxLoop | undefined;
   private alarm: FxLoop | undefined;
   private readonly at: [number, number, number] = [0, 0, 0];
@@ -94,6 +96,14 @@ export class VehicleSound {
     const v = m.speed,
       soft = m.surface === 'grass' || m.surface === 'dirt';
     const touch = m.airborne ? 0 : 1;
+    // The pads sing for a moment where a firm stop ends.
+    const drop = dt > 0 ? (this.last - v) / dt : 0;
+    this.last = v;
+    this.slowing = drop > 3 && drop < 25 ? this.slowing + dt : 0;
+    if (this.slowing > 0.4 && v < 1.5) {
+      this.slowing = -9;
+      fxPlay('fx-drive-brakes', { at, gain: 0.8 });
+    }
     this.road?.set({
       at,
       gain: touch * Math.min(1.1, (v / 17) ** 1.5),

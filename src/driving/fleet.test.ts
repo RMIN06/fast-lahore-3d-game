@@ -4,7 +4,11 @@ import { readFileSync } from 'node:fs';
 import type { Manifest } from '../realism/manifest';
 import { parkedField } from '../realism/vehicles';
 import { campusBounds } from '../systems/campus-geometry';
-import { FurnitureSwitch } from '../systems/furniture-colliders';
+import {
+  FurnitureSwitch,
+  PAST_FURNITURE,
+} from '../systems/furniture-colliders';
+import { pickFocus } from '../systems/interaction';
 import { createPhysicsWorld, initRapier } from '../systems/physics';
 import type { Rapier, World } from '../systems/physics';
 import { loadedCampus } from '../world/campus';
@@ -186,5 +190,55 @@ describe('getting out where one got in', () => {
     expect(none).toEqual([]);
     expect(slid).toEqual([]);
     expect(far).toBeLessThan(5);
+  });
+});
+
+describe('E at every parked vehicle', () => {
+  test('somebody can stand beside it, and it is the one that E means', () => {
+    const { campus } = loadedCampus;
+    const around = new Around(
+      rapier,
+      world,
+      undefined,
+      vehicleLines(campus, interiorLayouts(campus)),
+    );
+    const never: string[] = [];
+    for (const p of fleet.parked) {
+      if (p.gone) continue;
+      if (p.y < -1) {
+        furniture.update([p.x, p.y, p.z]);
+        world.step();
+      }
+      let ok = false;
+      for (let r = 0.8; r < 3.4 && !ok; r += 0.2)
+        for (let k = 0; k < 16 && !ok; k += 1) {
+          const a = (k * Math.PI) / 8,
+            x = p.x + Math.cos(a) * r,
+            z = p.z + Math.sin(a) * r;
+          if (!around.free(x, p.y, z)) continue;
+          const yaw = Math.atan2(x - p.x, z - p.z);
+          const list = fleet.near([x, p.y, z], () => undefined);
+          const eye = { x, y: p.y + 1.5, z };
+          const f = pickFocus([x, p.y, z], yaw, list, (c) => {
+            const to = {
+              x: c.position[0] - eye.x,
+              y: c.position[1] + c.height - eye.y,
+              z: c.position[2] - eye.z,
+            };
+            const d = Math.hypot(to.x, to.y, to.z);
+            const hit = world.castRay(
+              new rapier.Ray(eye, { x: to.x / d, y: to.y / d, z: to.z / d }),
+              d,
+              true,
+              undefined,
+              PAST_FURNITURE,
+            );
+            return Boolean(hit && hit.timeOfImpact < d - 0.35);
+          });
+          ok = f?.id === `drive:${p.id}`;
+        }
+      if (!ok) never.push(`${p.id} ${p.kind}`);
+    }
+    expect(never).toEqual([]);
   });
 });

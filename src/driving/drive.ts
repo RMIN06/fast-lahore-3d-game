@@ -556,9 +556,10 @@ export class Drive {
         if (v.engine) {
           keys.gas = Math.max(0, axes.forward);
           keys.brake = Math.max(0, -axes.forward);
-        } else keys.brake = 1;
+          // S would mean backwards here, so the handbrake holds it.
+        } else keys.hand = true;
         keys.steer = -axes.right;
-        keys.hand = gameInput.isHeld('handbrake');
+        keys.hand ||= gameInput.isHeld('handbrake');
         if (gameInput.consume('headlights')) {
           v.lights = !v.lights;
           fxPlay('fx-drive-gear', { gain: 1 });
@@ -571,7 +572,7 @@ export class Drive {
       const { mode } = usePlayerStore.getState();
       if (mode !== 'free') this.inside = mode === 'first';
     } else if (this.phase === 'stop') {
-      keys.brake = m.ahead > 0.4 ? 1 : 0;
+      keys.brake = m.ahead > 0.6 ? 1 : 0;
       keys.hand = m.speed > 0.2;
       if (m.speed < 0.35 || this.t > 4) {
         const at = this.placeToStand(v);
@@ -613,7 +614,8 @@ export class Drive {
     );
     if (m.speed > cap) {
       keys.gas = 0;
-      if (m.ahead > 0) keys.brake = 1;
+      if (m.ahead > 0.6) keys.brake = 1;
+      else if (m.ahead > 0) keys.hand = true;
       const k = Math.max(cap / m.speed, 1 - (16 * dt) / Math.max(m.speed, 0.5));
       m.vx *= k;
       m.vz *= k;
