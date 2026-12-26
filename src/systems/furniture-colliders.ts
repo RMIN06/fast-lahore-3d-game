@@ -6,6 +6,7 @@ import { floorAt, insideInterior, toWorld } from './interior';
 import type { InteriorLayout } from './interior';
 import type { Rapier, World } from './physics';
 import type { PlayerConfig, Vec3 } from './player-controller';
+import { razed } from '../state/razed';
 
 // Big indoor furniture blocks the player: one simple box per piece, built from
 // the same list that is drawn (fixtures.ts). Loose and small things (chairs,
@@ -216,8 +217,11 @@ export class FurnitureSwitch {
     const layout = this.layouts.find((l) =>
       insideInterior(l, [feet[0], feet[2]]),
     );
+    // Over the ruins of a block one walks through the air of its rooms.
     const key =
-      layout && `${layout.buildingId}:${floorAt(layout, feet[1]).floorId}`;
+      layout && !razed.has(layout.buildingId)
+        ? `${layout.buildingId}:${floorAt(layout, feet[1]).floorId}`
+        : undefined;
     if (key === this.on) return;
     this.build(key);
   }

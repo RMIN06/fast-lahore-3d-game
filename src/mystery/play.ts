@@ -28,7 +28,7 @@ import type { Spot } from './places';
 import { buildRoll, buildSamosa, buildToyCamera, PaperSwarm } from './props';
 import { chime } from './sounds';
 import { spotOf } from './spots';
-import { huntById, targetNow, useMysteryStore } from './store';
+import { huntById, isOwed, targetNow, useMysteryStore } from './store';
 import {
   loadPicture,
   PIECE_H,
@@ -89,6 +89,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 const DEEP = -0.75;
 /** The eye is above the lock: a number is read a little higher (teeth). */
 const SEEN_FROM_ABOVE = 0.35;
+/** Seconds of play before an old reward for the hidden things is given. */
+const OWED_AFTER = 6;
 
 export class MysteryPlay {
   /** Hangs on the camera. */
@@ -164,6 +166,11 @@ export class MysteryPlay {
   private readonly giftFrom = new THREE.Vector3();
   private leaving = 0;
 
+  /** Third person before the hunt: the player gets it back. */
+  private third = false;
+  /** Asked once for each visit, so never right after WASTED. */
+  private owed = isOwed();
+  private played = 0;
   private beating = false;
   private walked = 0;
   private lastX = 0;
@@ -342,6 +349,12 @@ export class MysteryPlay {
     const step = busy ? 0 : dt;
     this.before = this.t;
     this.t += step;
+    if (!this.hunt && this.phase === 'none') this.back();
+    this.played += step;
+    if (this.owed && this.played > OWED_AFTER) {
+      this.owed = false;
+      if (isOwed()) s.reap();
+    }
     if (this.fov0 === 0 && this.weight === 0) this.fov0 = camera.fov;
     this.heart(feet, busy);
     if (!busy) {
@@ -442,9 +455,17 @@ export class MysteryPlay {
       n.at.set(-0.1, 0.55, -1);
       n.size = 1;
     });
-    if (usePlayerStore.getState().mode === 'third')
+    if (usePlayerStore.getState().mode === 'third') {
+      this.third = true;
       usePlayerStore.getState().setMode('first');
+    }
     this.go('take');
+  }
+  /** The hunt is over: the view is the one from before. */
+  private back() {
+    if (this.third && usePlayerStore.getState().mode === 'first')
+      usePlayerStore.getState().setMode('third');
+    this.third = false;
   }
 
   /** Ends whatever scene runs; the camera is the player's again. */
@@ -1644,6 +1665,7 @@ export class MysteryPlay {
   dispose() {
     this.rest();
     this.stop();
+    this.back();
     this.photo?.dispose();
     this.hands?.dispose();
     this.tapeShape.dispose();

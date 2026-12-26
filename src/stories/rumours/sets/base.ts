@@ -255,6 +255,12 @@ export abstract class RumourSet {
         size = Math.max(size, box.getSize(w).length() * s);
         const hit = local.intersectBox(box, v);
         if (!hit) continue;
+        // A giant's box covers what stands beside it: there only its real shape counts.
+        if (box.getSize(w).length() * s > 2.5) {
+          const real = caster.intersectObject(m, false)[0];
+          if (real) near = Math.min(near, real.distance);
+          continue;
+        }
         near = Math.min(
           near,
           hit.applyMatrix4(m.matrixWorld).distanceTo(caster.ray.origin),

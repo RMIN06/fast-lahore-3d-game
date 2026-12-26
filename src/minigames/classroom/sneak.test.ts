@@ -162,3 +162,35 @@ describe("don't get caught, played by a robot", () => {
     },
   );
 });
+
+test('a scene that is skipped takes the black cloak away again', () => {
+  const { id } = TEACHERS.find((t) => t.body === 'female')!;
+  play(id, 1, 9, true); // every scene has been seen once
+  const ctx = roomContext('C-1-CS1', 1);
+  const game = new SneakGame(ctx, id);
+  const { cloak } = (
+    game as unknown as { fright: { cloak: { mesh: { visible: boolean } } } }
+  ).fright;
+  let now = 0,
+    down = false,
+    skipped = false;
+  const space = (to: boolean) => {
+    if (to === down) return;
+    down = to;
+    if (to) ctx.input.down('Space', now);
+    else ctx.input.up('Space', now);
+  };
+  for (let i = 0; i < 30 * 200 && !skipped; i += 1) {
+    const phase = () => game.hud().classroom.state.split('|')[0];
+    const scene = phase() === 'caught';
+    const black = scene && cloak.mesh.visible;
+    space(scene ? black && !down : true);
+    now += DT * 1000;
+    ctx.input.frame(now, DT);
+    game.update(DT);
+    skipped = black && phase() !== 'caught' && !game.result();
+  }
+  expect(skipped).toBe(true);
+  expect(cloak.mesh.visible).toBe(false);
+  game.dispose();
+});

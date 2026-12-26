@@ -115,7 +115,7 @@
   display: grid;
   gap: 4px;
   width: max-content;
-  max-width: min(560px, calc(var(--screen-w) - 600px));
+  max-width: min(560px, max(420px, calc(var(--screen-w) - 600px)));
   margin: 0;
   padding: 10px 20px 12px;
   transform: translateX(-50%);
@@ -125,6 +125,15 @@
   line-height: 1.4;
   text-align: center;
   white-space: pre-line;
+}
+/* In a small window the words stay low, so that the thing in the hand is seen. */
+@media (max-height: 560px) {
+  .mystery-caption {
+    bottom: 3%;
+    padding: 6px 14px 8px;
+    font-size: 14px;
+    line-height: 1.3;
+  }
 }
 /* Over the open box: its lock stays in sight. */
 .mystery-caption.is-top {

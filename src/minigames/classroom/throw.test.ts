@@ -118,6 +118,50 @@ test('the last sheet is the end, without a notice', () => {
   expect(useConductStore.getState().notices).toBe(0);
 });
 
+test('the last sheet in a bin that was hit before is the end, too', () => {
+  let t = 0;
+  let aim: { power: number; yaw: number; pitch: number } | undefined;
+  const { score, summary } = run(5, (g, doing) => {
+    aim ??= intoTheBin(g);
+    t += 1;
+    if (doing !== 'write' || t % 20) return;
+    const { sheets } = g as unknown as { sheets: number };
+    if (sheets === SHEETS || sheets === 1) g.throwIt(aim.power, aim);
+    else g.throwIt(0.05, { yaw: 1.2, pitch: -0.6 });
+  });
+  expect(score.throws).toBe(SHEETS);
+  expect(summary).toBe('No paper left');
+});
+/** A throw that lands in the bin when nobody is in the way. */
+function intoTheBin(g: PaperThrow) {
+  const inside = g as unknown as {
+    start: (o: object, power: number, view: object) => never;
+    stage: { room: ReturnType<typeof read> };
+    air: Air;
+  };
+  const { room } = inside.stage;
+  const mates = g.people.filter((p) => p.id !== 'teacher');
+  const straight = Math.atan2(g.bin.x - g.seat.x, g.seat.z - g.bin.z);
+  for (let power = 0.05; power <= 1; power += 0.05)
+    for (let pitch = -0.4; pitch <= 0.5; pitch += 0.06)
+      for (let side = -0.1; side <= 0.1; side += 0.04) {
+        const yaw = straight + side;
+        const flight = new Flight(
+          inside.start({ x: 0, y: 0, z: 0 }, power, { yaw, pitch }),
+          room,
+          room.boxes,
+          mates,
+          g.bin,
+          inside.air,
+        );
+        let hit = false;
+        while (!flight.over)
+          flight.update(1 / 120, (h) => (hit ||= h.what === 'bin'));
+        if (hit) return { power, yaw, pitch };
+      }
+  throw new Error('No way into the bin');
+}
+
 test('paper on the teacher: carried out, one notice', () => {
   let t = 0;
   const { summary } = run(5, (g, doing) => {

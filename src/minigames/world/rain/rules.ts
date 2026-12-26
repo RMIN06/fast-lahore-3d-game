@@ -26,7 +26,9 @@ const SPLASH = 3,
 const CLOTH = 0.88,
   BENT = 0.3,
   SIDE = 0.42,
-  TURNED = 0.2;
+  TURNED = 0.2,
+  /** Inside out it pours the rain into the bag: so much faster it soaks. */
+  FUNNEL = 1.5;
 /** A gust weaker than this only makes the cloth flap. */
 const CALM = 0.42;
 /** Presses of E that turn the umbrella back. */
@@ -161,8 +163,8 @@ export function stepDash(
   const falling = (1 - s.cover) * Math.min(1, s.rain);
   if (s.cover < 0.5) d.open += dt;
   const run = 1 + (RUNNING - 1) * Math.min(1, s.speed / SPRINT);
-  d.wet +=
-    (falling * run * (1 - shelter(d, wind, s.tight)) * 100 * dt) / SOAK_S;
+  const soak = run * (1 - shelter(d, wind, s.tight)) * (d.over ? FUNNEL : 1);
+  d.wet += (falling * soak * 100 * dt) / SOAK_S;
   d.wet -= Math.max(0, s.cover - 0.55) * (DRY / 0.45) * dt;
 
   if (d.down > 0) {
@@ -231,14 +233,33 @@ export const targetTime = (metres: number): number =>
 /** The office shuts after this time. */
 export const closing = (target: number): number => Math.round(target * 2 + 15);
 
-export function rate(
-  d: Pick<Dash, 'pages' | 'time'>,
-  target: number,
-): 0 | 1 | 2 | 3 {
+type Run = Pick<Dash, 'pages' | 'time' | 'slips'>;
+/** What two and three stars ask for: dry pages, falls, and time against the target. */
+const STARS = {
+  2: { name: 'Two stars', pages: 3, falls: 4, time: 1.5 },
+  3: { name: 'Three stars', pages: 4, falls: 1, time: 1 },
+} as const;
+const earned = (d: Run, target: number, n: 2 | 3) => {
+  const { pages, falls, time } = STARS[n];
+  return d.pages >= pages && d.slips <= falls && d.time <= target * time;
+};
+export function rate(d: Run, target: number): 0 | 1 | 2 | 3 {
   if (!d.pages) return 0;
-  if (d.pages >= 4 && d.time <= target) return 3;
-  if (d.pages >= 3 && d.time <= target * 1.5) return 2;
-  return 1;
+  return earned(d, target, 3) ? 3 : earned(d, target, 2) ? 2 : 1;
+}
+/** Why the next star is missing, in one plain line; nothing with three stars. */
+export function missing(
+  d: Run,
+  target: number,
+  clock: (seconds: number) => string,
+): string | undefined {
+  const n = rate(d, target);
+  if (n === 3) return undefined;
+  const { name, pages, falls, time } = STARS[n === 2 ? 3 : 2];
+  if (d.pages < pages) return `${name}: bring at least ${pages} dry pages.`;
+  if (d.slips > falls)
+    return `${name}: fall at most ${falls === 1 ? 'once' : `${falls} times`}. You fell ${d.slips} times.`;
+  return `${name}: be there within ${clock(target * time)}.`;
 }
 /** One number to compare rounds: pages first, then time. */
 export const points = (d: Pick<Dash, 'pages' | 'time'>, target: number) =>

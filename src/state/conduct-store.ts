@@ -70,7 +70,9 @@ export const useConductStore = create<Conduct>((set, get) => ({
     });
   },
   reward: ({ mission, points = 0, bombs = 0, text }) => {
-    const { progress, won } = get();
+    const { progress, won, wasted } = get();
+    // Behind WASTED nothing new begins: that is for the next start.
+    if (wasted) return;
     const old = mission !== undefined && progress.missions.includes(mission);
     set({
       progress: keep({

@@ -266,6 +266,10 @@ export class Poems implements Club {
   hold() {
     this.presses = 0;
   }
+  /** What was pressed in the menu is no word of the poem. */
+  go() {
+    this.presses = 0;
+  }
 
   // ------------------------------------------------------------------ things
 

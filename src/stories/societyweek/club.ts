@@ -15,6 +15,8 @@ export interface Club {
   play_(): Script;
   /** The card or the Esc menu is open. */
   hold(): void;
+  /** The game goes on. */
+  go?(): void;
   score(): string;
   status(): string;
   help: string;

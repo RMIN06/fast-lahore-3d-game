@@ -20,6 +20,8 @@ export const INVITE_MS = 12_000,
 const shown = new Map<string, number>();
 /** Offers that were taken: these may come again after a while. */
 const taken = new Set<string>();
+/** No offer comes before this time (ms). */
+let restUntil = 0;
 
 interface InviteState {
   invite: Invite | undefined;
@@ -31,6 +33,8 @@ interface InviteState {
   dismiss: () => void;
   /** Silence, also for the offer that is up; or offers may come again. */
   hush: (on: boolean) => void;
+  /** Silence for so many ms from now, for a moment somebody should enjoy. */
+  rest: (ms: number, now?: number) => void;
 }
 export const useInviteStore = create<InviteState>((set, get) => ({
   invite: undefined,
@@ -39,7 +43,7 @@ export const useInviteStore = create<InviteState>((set, get) => ({
     const last = shown.get(invite.id);
     // At the time of Jummah nobody is called away; the offer may come again later.
     if (atJummah(gameClock.day, gameClock.minutes)) return false;
-    if (get().hushed) return false;
+    if (get().hushed || now < restUntil) return false;
     if (get().invite || (last !== undefined && now - last < QUIET_MS))
       return false;
     if (invite.once && last !== undefined && !taken.has(invite.id))
@@ -60,11 +64,15 @@ export const useInviteStore = create<InviteState>((set, get) => ({
     if (hushed !== get().hushed)
       set(hushed ? { hushed, invite: undefined } : { hushed });
   },
+  rest: (ms, now = Date.now()) => {
+    restUntil = Math.max(restUntil, now + ms);
+  },
 }));
 
 /** Tests, and a new game: every offer may come again. */
 export const resetInvites = (): void => {
   shown.clear();
   taken.clear();
+  restUntil = 0;
   useInviteStore.setState({ invite: undefined });
 };

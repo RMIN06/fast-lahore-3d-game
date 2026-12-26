@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { useAppStore } from '../state/app-store';
 import { useExtrasStore } from '../state/extras-store';
 import type { MapCircle } from '../state/extras-store';
+import { useInviteStore } from '../state/invite-store';
 import { reward, useConductStore } from '../state/conduct-store';
 import { takeMouse } from '../state/mouse-lock';
 import { BOXES, CASES, CLUES, clueById, itemById, ITEMS, STORY } from './data';
@@ -62,6 +63,8 @@ export const THINGS = 'things';
 export const THINGS_STEP = 5,
   THINGS_POINTS = 25,
   ALL_POINTS = 100;
+/** After a find nobody is called to another game for so long (ms). */
+export const FIND_REST_MS = 20_000;
 
 /** Words under a scene: what one found, and what is written on it. */
 export interface Caption {
@@ -158,6 +161,8 @@ interface MysteryState extends Kept {
   seek: (thing?: string) => void;
   /** True when it was a new one. */
   find: (item: string) => boolean;
+  /** The reward for all hidden things. */
+  reap: () => void;
   openCase: (id: string | undefined) => void;
   note: (id: string) => void;
   accuse: (who: string, notes: [string, string]) => Verdict;
@@ -349,16 +354,12 @@ export const useMysteryStore = create<MysteryState>((set, get) => {
       if (items.includes(id) || !itemById.has(id)) return false;
       const all = [...items, id];
       keep({ items: all });
+      useInviteStore.getState().rest(FIND_REST_MS);
       if (thing === id) set({ thing: undefined });
       circle();
       if (all.length === ITEMS.length) {
         messages();
-        reward({
-          mission: 'hidden-things',
-          points: ALL_POINTS,
-          bombs: 1,
-          text: `All ${ITEMS.length} hidden things: +${ALL_POINTS} points, +1 bomb`,
-        });
+        get().reap();
       } else if (all.length % THINGS_STEP === 0)
         reward({
           points: THINGS_POINTS,
@@ -366,6 +367,13 @@ export const useMysteryStore = create<MysteryState>((set, get) => {
         });
       return true;
     },
+    reap: () =>
+      reward({
+        mission: 'hidden-things',
+        points: ALL_POINTS,
+        bombs: 1,
+        text: `All ${ITEMS.length} hidden things: +${ALL_POINTS} points, +1 bomb`,
+      }),
     openCase: (caseId) => {
       keep({ caseId });
       set({ last: 'case' });
@@ -438,6 +446,21 @@ export function targetNow(hunt: Progress | undefined):
 /** Radius of the search areas on the map (m). */
 const CLUE_CIRCLE = 13,
   THING_CIRCLE = 10;
+
+/**
+ * All things are on the shelf, but their mission is not done: WASTED took it, or
+ * they were found before there were missions. They never lie out there again.
+ */
+export const isOwed = (): boolean =>
+  useMysteryStore.getState().items.length === ITEMS.length &&
+  !useConductStore.getState().progress.missions.includes('hidden-things');
+
+// Back to the title with a photo in the hand: it waits, as after "Leave".
+useAppStore.subscribe((now, was) => {
+  if (was.screen !== 'game' || now.screen === 'game') return;
+  const { hunt, seeking, leave } = useMysteryStore.getState();
+  if (hunt || seeking) leave();
+});
 
 /** People to ask and things to look at in the open case. */
 const CASE_CIRCLE = 5;

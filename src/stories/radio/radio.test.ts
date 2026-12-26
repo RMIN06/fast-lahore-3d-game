@@ -236,3 +236,30 @@ describe('the show', () => {
     expect(useConductStore.getState().notices).toBe(before + 1);
   });
 });
+
+test('behind the Esc menu the buttons of the studio do nothing', () => {
+  const { ctx } = testContext('menu');
+  const session = new RadioSession(ctx);
+  const air = () => session.hud().story!.air!;
+  const cue = () => air().state.split(' ')[5];
+  session.whileCard(0.1);
+  const until = (there: () => boolean) => {
+    for (let i = 0; i < 4000 && !there(); i += 1) session.update(1 / 20);
+    expect(there()).toBe(true);
+  };
+  until(() => cue() !== undefined && cue() !== '-');
+  const { notices } = useConductStore.getState();
+  const wanted = cue()!,
+    before = air().state;
+  session.whileCard(0.1);
+  session.act(`cue:${wanted}`);
+  session.act('red');
+  session.act('red');
+  expect(air().state).toBe(before);
+  expect(useConductStore.getState().notices).toBe(notices);
+  // And after it they work again.
+  session.update(1 / 20);
+  session.act(`cue:${wanted}`);
+  expect(air().state).not.toBe(before);
+  session.dispose();
+});

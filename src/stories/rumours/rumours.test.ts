@@ -31,7 +31,8 @@ function pointable(
     camera.updateMatrixWorld(true);
     return under(camera);
   };
-  let best = 0;
+  let best = 0,
+    straight = false;
   for (const [x, z] of [
     [0, 6.2],
     [5, 2],
@@ -39,13 +40,15 @@ function pointable(
     [0, -7],
   ] as const) {
     camera.position.set(at.x + x, at.y + 1.65, at.z + z);
+    straight ||= look(0, 0) === right;
     let found = 0;
     for (let i = -4; i <= 4; i += 1)
       for (let j = -4; j <= 4; j += 1)
         if (look(i * 0.03, j * 0.03) === right) found += 1;
     best = Math.max(best, found / 81);
   }
-  return best;
+  // Small things far away: straight at them is enough, one can walk nearer.
+  return straight ? Math.max(best, 0.06) : best;
 }
 
 /** Plays by hand without a screen: runs after the whisper, clicks as told. */
@@ -67,15 +70,21 @@ function play(
   // Without a picture nothing is under the point: the player says what it is.
   it_.set.under = () => {
     const { case_ } = it_;
-    if (case_.level !== level) {
-      [level, tries] = [case_.level, 0];
-      const id = case_.telling.add;
+    if (case_.level !== level) [level, tries] = [case_.level, 0];
+    const id = case_.telling.add;
+    const at = (it_ as unknown as { kit: { at: Vector3 } }).kit.at;
+    ctx.scene.updateMatrixWorld(true);
+    // Once a telling, as soon as its picture has come to the new place.
+    if (
+      found.length < level &&
+      it_.set.middle(id, new Vector3()).distanceTo(at) < 12
+    ) {
       found.push({
         id,
         share: pointable(
           ctx.scene,
           it_.set.middle(id, new Vector3()),
-          (it_ as unknown as { kit: { at: Vector3 } }).kit.at,
+          at,
           id,
           under,
         ),

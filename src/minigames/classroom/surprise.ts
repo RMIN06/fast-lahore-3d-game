@@ -162,6 +162,10 @@ export class SurpriseQuiz implements Session {
   private wantHand = false;
   /** Seconds until the pen goes on to the next question. */
   private goOn = Infinity;
+  /** Numbers typed while the pen was still busy, in their order. */
+  private readonly typed: number[] = [];
+  /** When the last of them came. */
+  private typedAt = 0;
   private leaning: Mate | undefined;
   private leanFor = 0;
   private lean = 0;
@@ -395,6 +399,13 @@ export class SurpriseQuiz implements Session {
     if (w.t >= GO) paper.touch(w.question);
     if (k < 1) return;
     this.ticking = undefined;
+    // What is typed from now on is meant for the next question; the pen follows.
+    const next = answers.empty(answers.at);
+    if (next === undefined) {
+      this.typed.length = 0;
+      return;
+    }
+    answers.at = next;
     this.goOn = 0.45;
   }
 
@@ -599,11 +610,22 @@ export class SurpriseQuiz implements Session {
     this.left = Math.max(0, this.left - dt);
     this.happen(dt);
     this.ask(dt);
+    for (let i = 0; i < 4; i += 1) {
+      if (!ctx.input.consume(`choice${(i + 1) as 1 | 2 | 3 | 4}`)) continue;
+      // The page still turned: the same number once more is not for the next one.
+      const again =
+        this.ticking?.option === i &&
+        !this.byMouse &&
+        !this.typed.length &&
+        this.t - this.typedAt > GO + TICK + 0.1;
+      if (again) continue;
+      this.typed.push(i);
+      this.typedAt = this.t;
+    }
     if (this.ticking) this.writeTick(dt);
     else if (this.t > 0.7) {
-      for (let i = 0; i < 4; i += 1)
-        if (ctx.input.consume(`choice${(i + 1) as 1 | 2 | 3 | 4}`))
-          this.tick(answers.at, i);
+      const typed = this.typed.shift();
+      if (typed !== undefined) this.tick(answers.at, typed);
       const clicked = ctx.input.consume('primary');
       if (clicked && !this.headUp) {
         const { x, y } = this.penAt;
@@ -625,11 +647,9 @@ export class SurpriseQuiz implements Session {
     this.goOn -= dt;
     if (this.goOn <= 0) {
       this.goOn = Infinity;
-      const next = answers.empty(answers.at);
       // A pen that a mouse leads stays where it is, on the same page.
-      if (next === undefined) return;
-      if (this.byMouse && Math.floor(next / 5) === this.page) answers.at = next;
-      else this.toQuestion(next);
+      if (!this.byMouse || Math.floor(answers.at / 5) !== this.page)
+        this.toQuestion(answers.at);
     }
     if (this.left <= 60 && this.lastTick > 60) {
       this.lastTick = 60;
