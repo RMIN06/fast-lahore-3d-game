@@ -1120,7 +1120,7 @@ def modern_portal(w, p, st, edge, block):
             if z < ht:
                 teal(w, -h, -hole, z, yk); teal(w, hole, h, z, yk)
         if yn > yk:
-            end = yn if i < len(layers) - 2 else yn + 0.6
+            end = yn if i < len(layers) - 2 else 0.02  # to the door glass, without a gap
             for s in (-1, 1):
                 w.side(B, s * h2, yk, end, 0, t2, -s, 0.62)
                 for z in bands:
@@ -1133,7 +1133,7 @@ def modern_portal(w, p, st, edge, block):
     box_glass(w, -g, g, lo, hi, yg, 6, 1)
     for x in (-g / 2, g / 2):
         w.box("paint", x - 0.16, x + 0.16, yg - 0.3, yg, lo, hi, tint("maroon_f"), skip="KTB")
-    w.box("paint", -g, g, yk + 0.05, yg, lo - 0.55, lo, tint("maroon_f"), skip="KLR")
+    w.box("paint", -g, g, yk + 0.05, 0.02, lo - 0.55, lo, tint("maroon_f"), skip="KLR")
     rail(w, [(-g + 0.02, yk + 0.12, lo), (g - 0.02, yk + 0.12, lo)], 0.95, 1.2, 4)
     # The door line stands on the traced outline, where the passage into the hall starts.
     yd, d, zt = -0.02, OPEN + 0.12, F + OPEN_H + 0.09
