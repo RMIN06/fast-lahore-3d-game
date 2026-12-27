@@ -295,3 +295,33 @@ test('a thousand balls bowled at the computer: runs, and every way to get out', 
   expect(over).toBeGreaterThan(5);
   expect(over).toBeLessThan(12);
 });
+
+test('who runs on YES is not told to go back; who runs on NO is', () => {
+  const r = rng(11);
+  const told = (call: 'YES' | 'NO') => {
+    let ran = 0,
+      back = 0;
+    for (let i = 0; i < 80; i += 1) {
+      const d = chooseBall(ground, BOWLERS[i % 4]!, 'normal', FREE, [], r);
+      const p = new Play({ ...base, delivery: { ...d, noball: false } });
+      p.swing(p.plan.bat, (r() - 0.5) * 2, 'ground');
+      let late = false;
+      while (p.phase !== 'dead' && !p.legs) {
+        p.step();
+        if (!p.running && p.steps % 24 === 0 && callFor(p.spare()) === call)
+          p.call(p.t, 'run');
+        late ||= p.late;
+      }
+      if (!p.inputs.some((x) => x.do === 'run')) continue;
+      ran += 1;
+      back += Number(late);
+    }
+    return { ran, share: back / ran };
+  };
+  const yes = told('YES'),
+    no = told('NO');
+  expect(yes.ran).toBeGreaterThan(20);
+  expect(yes.share).toBeLessThan(0.05);
+  expect(no.ran).toBeGreaterThan(10);
+  expect(no.share).toBeGreaterThan(0.5);
+});

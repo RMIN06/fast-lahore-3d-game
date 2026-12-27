@@ -18,6 +18,8 @@ export interface Ground extends Pitch {
 }
 /** Seconds in hand from which the partner says yes: time to hear it, too. */
 export const SURE = 0.4;
+/** From here on nobody turns round any more (share of a run). */
+const HALFWAY = 0.55;
 /** Fences nearer to the bat than this give only one run (m). */
 export const NEAR = 38;
 
@@ -796,8 +798,17 @@ export class Play {
 
   // ----------------------------------------------------------------- running
 
-  private order(what: 'run' | 'back') {
+  /** How much of this run is behind them, 0..1. */
+  private gone() {
     const { crease } = this.setup.ground;
+    const { legs } = this;
+    return Math.max(
+      ...this.runners.map((r) =>
+        r.legs > legs ? 1 : 1 - Math.abs(r.end * crease - r.x) / (2 * crease),
+      ),
+    );
+  }
+  private order(what: 'run' | 'back') {
     if (what === 'run') {
       const was = this.wanted;
       this.wanted = Math.min(3, Math.max(this.wanted, this.legs + 1));
@@ -809,14 +820,9 @@ export class Play {
       return;
     }
     if (!this.running) return;
-    const legs = this.legs;
-    const gone = Math.max(
-      ...this.runners.map((r) =>
-        r.legs > legs ? 1 : 1 - Math.abs(r.end * crease - r.x) / (2 * crease),
-      ),
-    );
-    this.wanted = legs + (gone > 0.55 ? 1 : 0);
-    if (gone > 0.55 || !this.moving) return;
+    const far = this.gone() > HALFWAY;
+    this.wanted = this.legs + (far ? 1 : 0);
+    if (far || !this.moving) return;
     // Turn round: the same end as before.
     for (const r of this.runners) {
       r.end = -r.end as 1 | -1;
@@ -861,8 +867,11 @@ export class Play {
     if (this.running) for (const r of this.runners) r.v *= 0.25;
   }
 
-  /** Seconds in hand if they ran one more now: the partner's call. */
-  spare(): number {
+  /**
+   * Seconds in hand if they ran one more now: the partner's call. Without
+   * `more`, for the run that they are on.
+   */
+  spare(more = true): number {
     if (this.phase !== 'live') return -9;
     const { half, crease } = this.setup.ground;
     const slow = Math.min(...this.setup.legs);
@@ -870,7 +879,7 @@ export class Play {
       ? Math.max(this.left(this.runners[0]), this.left(this.runners[1]))
       : 0;
     const again = (2 * crease - REACH - (this.legs ? 0 : 0.9)) / slow + 0.38;
-    const need = begun + again;
+    const need = begun + (more ? again : 0);
     if (this.flying) return this.due - this.t - need;
     let from: { x: number; z: number },
       at = 0;
@@ -937,6 +946,14 @@ export class Play {
       this.wanted < 3 &&
       this.spare() > SURE
     );
+  }
+
+  /** They run and will not get there, but S still helps. */
+  get late() {
+    if (!this.running || this.phase !== 'live') return false;
+    const extra = this.wanted > this.legs + 1;
+    if (!extra && this.moving && this.gone() > HALFWAY) return false;
+    return this.spare(extra || !this.moving) < 0;
   }
 
   // ---------------------------------------------------------------- the end
