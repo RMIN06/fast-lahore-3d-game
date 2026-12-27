@@ -75,7 +75,8 @@ test('an accident: WASTED in soot, awake at the Medical Centre, nothing lost', a
   test.setTimeout(180_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await startNewGame(page);
+  // The start of the CS department is the place where one wakes up.
+  await startNewGame(page, { department: 'civil' });
   await expect(page.getByTestId('health')).toBeAttached({ timeout: 30_000 });
   await page.evaluate(async (path) => {
     const { reward } = (await import(/* @vite-ignore */ path)) as Conduct;
