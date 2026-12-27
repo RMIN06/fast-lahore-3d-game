@@ -84,6 +84,8 @@ interface Mate {
   /** Height of the chair (m). */
   readonly height: number;
   readonly body: 'male' | 'female';
+  /** Casts a shadow. */
+  shade: boolean;
   /** Who sits on the next chair: men whisper with men, women with women. */
   friend: { side: 'L' | 'R'; first: boolean; habit: number } | undefined;
 }
@@ -113,6 +115,9 @@ const earlier = (a: Press | undefined, b: Press | undefined) =>
 
 /** `rate` of `film` for a cut to another place. */
 export const CUT = 1000;
+
+/** Frames that a face of the class may take to load. */
+const PATIENCE = 240;
 
 /** Stages in use, until they are disposed. */
 const open = new Set<ClassStage>();
@@ -166,6 +171,8 @@ export class ClassStage {
   private filming = false;
   private fov = 0;
   private time = 0;
+  /** What is still made for the class, a piece in each frame; true = once more. */
+  private readonly coming: (() => boolean | void)[] = [];
   /** The same object for everybody, every frame. */
   private readonly moving: Parameters<CharacterRig['move']>[0] = {
     state: 'sit',
@@ -303,17 +310,24 @@ export class ClassStage {
     return a;
   }
 
-  /** The rest of the class: cheap people who sit, look and write. */
+  /**
+   * The rest of the class: cheap people who sit, look and write. They are there
+   * at once, but come into the picture one face after the other (`arrive`): to
+   * get all of them ready in one frame stopped the game for seconds.
+   */
   fill(seats: readonly Seat[]) {
     if (typeof document === 'undefined') return;
+    const faces = new Map<PersonId, CharacterRig[]>();
     seats.forEach((seat, i) => {
       const { body, look } = mateLook(seat);
       const rig = new CharacterRig(body, look);
-      this.undo.push(bagDown(rig));
+      const same = faces.get(rig.person);
+      if (same) same.push(rig);
+      else faces.set(rig.person, [rig]);
+      rig.group.visible = false;
       rig.group.name = `classmate:${i}`;
       rig.group.position.set(seat.x, 0, seat.z);
       rig.minLevel = i < 4 ? 0 : 1;
-      rig.castShadow = i < 6;
       rig.lookAt = new Vector3();
       this.frame.add(rig.group);
       this.mates.push({
@@ -329,6 +343,7 @@ export class ClassStage {
         turn: 0,
         turnTo: new Vector3(),
         body,
+        shade: i < 6,
         height: seatAt(worldOf(this.room, seat.x, 0, seat.z))?.height ?? 0.46,
         friend: undefined,
       });
@@ -347,6 +362,59 @@ export class ClassStage {
           a.friend = { side: 'R', first: habit < 0.5, habit };
           b.friend = { side: 'L', first: habit >= 0.5, habit };
         }
+    for (const rigs of faces.values()) {
+      this.coming.push(() => {
+        for (const rig of rigs) this.undo.push(bagDown(rig));
+      });
+      // The files may still be on their way; nobody waits for them for ever.
+      let left = PATIENCE;
+      this.coming.push(() => {
+        if (!rigs.every((r) => r.ready) && (left -= 1) > 0) return true;
+        this.upload(rigs[0]!);
+        for (const rig of rigs) rig.group.visible = true;
+        return false;
+      });
+    }
+  }
+
+  /** The pictures of a body go to the graphics chip before it is drawn. */
+  private upload(rig: CharacterRig) {
+    const { renderer } = this.ctx;
+    if (!renderer) return;
+    rig.group.traverse((o) => {
+      const m = (o as Partial<Mesh>).material as
+        MeshStandardMaterial | undefined;
+      if (m?.map) renderer.initTexture(m.map);
+      if (m?.normalMap) renderer.initTexture(m.normalMap);
+    });
+  }
+
+  /** The class is complete. */
+  get here() {
+    return this.coming.length === 0;
+  }
+
+  /**
+   * One more piece of the class. `update` and `warmOnCard` do it; a game whose
+   * class is not drawn yet calls it itself.
+   */
+  arrive() {
+    const next = this.coming[0];
+    if (next && !next()) this.coming.shift();
+  }
+
+  /**
+   * Only those who sit nearest to this place are drawn in full (`fine`) and
+   * cast a shadow (`shades`): each shadow draws the body a second time.
+   */
+  nearest(x: number, z: number, fine: number, shades: number) {
+    const far = (m: Mate) => Math.hypot(m.seat.x - x, m.seat.z - z);
+    [...this.mates]
+      .sort((a, b) => far(a) - far(b))
+      .forEach((m, i) => {
+        m.rig.minLevel = i < fine ? 0 : 1;
+        m.shade = i < shades;
+      });
   }
 
   /**
@@ -355,6 +423,9 @@ export class ClassStage {
    */
   bring(seats: readonly Seat[]) {
     if (typeof document === 'undefined') return;
+    this.coming.push(() => this.lay(seats));
+  }
+  private lay(seats: readonly Seat[]) {
     const { room } = this;
     const shape = clutterShape(
       room.pc
@@ -613,16 +684,27 @@ export class ClassStage {
     }
     frame.visible = shown;
   }
-  /** `warm` twice on the start card: the bodies may come a moment later. */
+  /**
+   * For every frame of the start card: the class comes in, then `warm`, twice:
+   * a teacher or a friend may come a moment later.
+   */
   warmOnCard(clock: number) {
-    if (this.warmed > 1 || clock < (this.warmed ? 1.6 : 0.4)) return;
+    this.onCard = true;
+    if (!this.here) return this.arrive();
+    if (this.warmed > 1 || clock < this.warmAt) return;
     this.warmed += 1;
+    this.warmAt = clock + 1.2;
     this.warm();
   }
   private warmed = 0;
+  private warmAt = 0.4;
+  /** `warmOnCard` was called in this frame. */
+  private onCard = false;
 
   /** Everybody's body in this frame; call after the game has moved them. */
   update(dt: number) {
+    if (!this.onCard) this.arrive();
+    this.onCard = false;
     if (!this.frozen) this.time += dt;
     if (!this.guest) this.mouse();
     this.talk.update(dt);
@@ -682,6 +764,8 @@ export class ClassStage {
     moving.seat = m.height;
     moving.activity = m.bored ? 'phone' : 'none';
     m.rig.move(moving);
+    // Every frame: the body may have come only now.
+    m.rig.castShadow = m.shade;
     this.hands.add(
       m.rig,
       this.notes && !this.room.pc && !m.up ? NOTEBOOK : undefined,
@@ -722,6 +806,7 @@ export class ClassStage {
 
   dispose() {
     open.delete(this);
+    this.coming.length = 0;
     for (let i = this.undo.length - 1; i >= 0; i -= 1) this.undo[i]!();
     this.undo.length = 0;
     for (const m of this.mates) m.rig.dispose();

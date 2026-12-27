@@ -112,8 +112,6 @@ const SLIP_LONG = 1.5;
 /** Faster than this the shoes lose the wet floor (m/s). */
 const CAREFUL = 3;
 const TOUCH = 0.52;
-/** So many of the class throw a shadow. */
-const SHADED = 6;
 /** Looks for a straight line along the way, the longest first (m). */
 const LOOKS = [2.4, 1.5, 0.9, 0.5, 0.25] as const;
 
@@ -581,6 +579,8 @@ export class AttendanceRush implements Session {
     this.play(dt);
     this.move(dt);
     this.lesson(dt);
+    // The class is not drawn yet, but it goes on coming in.
+    if (!this.stage?.frame.visible) this.stage?.arrive();
     this.passers?.update(dt, this.ctx.player.feet());
     for (const f of this.floors) {
       f.things.visible = this.phase !== 'fall';
@@ -1368,9 +1368,6 @@ export class AttendanceRush implements Session {
     }
     teacher.update(dt, px, pz);
     stage.update(dt);
-    // No sun comes in to those behind the first rows.
-    for (let i = SHADED; i < stage.mates.length; i += 1)
-      stage.mates[i]!.rig.castShadow = false;
   }
 
   // -------------------------------------------------------------- what is felt

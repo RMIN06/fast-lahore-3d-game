@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
+import { installStandIns, realClips } from '../../realism/people-fixture';
 import { useConductStore } from '../../state/conduct-store';
 import { npcCurtain, walkMap } from '../../state/npc-store';
 import { AttendanceRush } from './attendance';
@@ -19,6 +20,7 @@ import {
   walkFear,
 } from './presentation-rules';
 import { drawingsOf } from './slide-art';
+import { fillSeats } from './room';
 import { ClassStage, mateLook, onStage } from './stage';
 import { SurpriseQuiz } from './surprise';
 import { TOPICS } from './talks';
@@ -448,4 +450,98 @@ test('a game that fails while it starts leaves nothing behind', () => {
   ).toThrow('no chalk');
   expect(ctx.scene.children.length).toBe(0);
   expect(npcCurtain.current).toBeUndefined();
+});
+
+describe('a class that comes in piece by piece', () => {
+  beforeAll(() => {
+    installStandIns(realClips());
+    // A picture that takes every line and draws nothing.
+    const pen: unknown = new Proxy(() => pen, {
+      get: (_, key) => (key === 'measureText' ? () => ({ width: 1 }) : pen),
+      set: () => true,
+      apply: () => undefined,
+    });
+    vi.stubGlobal('document', {
+      createElement: () => ({ getContext: () => pen }),
+    });
+  });
+  afterAll(() => {
+    vi.unstubAllGlobals();
+  });
+  const start = () => {
+    const ctx = roomContext('C-1-CS1', 3);
+    const stage = new ClassStage(ctx);
+    const seats = fillSeats(stage.room, undefined, 22, 'test');
+    stage.fill(seats);
+    stage.bring(seats);
+    return { ctx, stage, seats };
+  };
+  const shown = (stage: ClassStage) =>
+    stage.mates.filter((m) => m.rig.group.visible).length;
+  const things = (stage: ClassStage) =>
+    stage.frame.getObjectByName('class-things');
+  const soon = () => new Promise((r) => setTimeout(r));
+
+  test('in the end everybody is there, on the same seat with the same look', async () => {
+    const { ctx, stage, seats } = start();
+    expect(stage.mates.map((m) => m.seat)).toEqual(seats);
+    expect([shown(stage), stage.here]).toEqual([0, false]);
+    let frames = 0,
+      most = 0,
+      last = 0;
+    for (; !stage.here && frames < 200; frames += 1) {
+      stage.update(DT);
+      await soon();
+      const now = shown(stage);
+      // One face after the other; people with the same face share the work.
+      most = Math.max(most, now - last);
+      last = now;
+    }
+    expect(stage.here).toBe(true);
+    expect(frames).toBeGreaterThan(8);
+    expect(frames).toBeLessThan(40);
+    expect(shown(stage)).toBe(seats.length);
+    expect(most).toBeLessThan(10);
+    expect(things(stage)).toBeDefined();
+    for (const m of stage.mates) expect(m.body).toBe(mateLook(m.seat).body);
+    stage.dispose();
+    expect(ctx.scene.children.length).toBe(0);
+  });
+  test('only so many cast a shadow, also those who came later', async () => {
+    const { stage } = start();
+    for (let i = 0; i < 60 && !stage.here; i += 1) {
+      stage.update(DT);
+      await soon();
+    }
+    const count = () => {
+      stage.update(DT);
+      let n = 0;
+      for (const m of stage.mates)
+        m.rig.group.traverse((o) => {
+          if (o.name.startsWith('person:') && o.castShadow) n += 1;
+        });
+      return n;
+    };
+    expect(count()).toBe(6);
+    const { x, z } = stage.mates[9]!.seat;
+    stage.nearest(x, z, 2, 3);
+    expect(count()).toBe(3);
+    expect(stage.mates[9]!.shade).toBe(true);
+    expect(stage.mates.filter((m) => m.rig.minLevel === 0).length).toBe(2);
+    stage.dispose();
+  });
+  test('leaving in the middle leaves nothing, and nothing comes later', async () => {
+    const { ctx, stage } = start();
+    for (let i = 0; i < 5; i += 1) {
+      stage.update(DT);
+      await soon();
+    }
+    expect(stage.here).toBe(false);
+    stage.dispose();
+    await soon();
+    stage.arrive();
+    expect(stage.mates.length).toBe(0);
+    expect(things(stage)).toBeUndefined();
+    expect(ctx.scene.children.length).toBe(0);
+  });
 });

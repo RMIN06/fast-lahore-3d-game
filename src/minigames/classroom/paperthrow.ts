@@ -130,6 +130,7 @@ export class PaperThrow implements Session {
   private rise = 0;
   private seen = 0;
   private hideHead = false;
+  private onCard = 0;
   private bodyThere = true;
   private carriedOut = false;
   /** What stands in the notice. */
@@ -206,6 +207,8 @@ export class PaperThrow implements Session {
     stage.work = 'write';
     stage.fill(crowd);
     stage.bring(crowd);
+    // Sixteen people round the thrower: only the nearest need all of it.
+    stage.nearest(seat.x, seat.z, 2, 3);
     for (const s of [...crowd, ...parts])
       this.people.push({
         x: s.x,
@@ -289,6 +292,7 @@ export class PaperThrow implements Session {
   // ------------------------------------------------------------------- frame
 
   whileCard(dt: number) {
+    this.stage.warmOnCard((this.onCard += dt));
     if (this.phase === 'wait') this.frame(dt);
     else this.look(dt);
   }
