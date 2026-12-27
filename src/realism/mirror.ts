@@ -11,8 +11,10 @@ import { air } from './atmosphere';
 /** Width of the picture, and it is new every n-th frame. 0: only the sky is mirrored. */
 export function mirrorSize(q: Quality): { width: number; every: number } {
   if (q.scale < 0.8) return { width: 0, every: 1 };
-  if (q.scale < 1) return { width: 352, every: 3 };
-  if (!q.post) return { width: 512, every: 2 };
+  // Each new picture costs a small graphics chip about 10 ms, whatever is in it or how wide
+  // it is. An old one still lies right on the ground: only what moves by itself lags a little.
+  if (q.scale < 1) return { width: 352, every: 4 };
+  if (!q.post) return { width: 512, every: 4 };
   return { width: q.mirror >= 1024 ? 1024 : 720, every: q.ao ? 1 : 2 };
 }
 

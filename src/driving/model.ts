@@ -6,7 +6,8 @@ import { makeCabin, makeSteering, wheelPlace } from './cabin';
 import { catchesDash, Dials } from './dash';
 import { takeApart } from './cut';
 import type { Part } from './cut';
-import type { Dent, Glass } from './damage';
+import { WHOLE } from './damage';
+import type { Dent, Glass, Panes } from './damage';
 import type { Motion } from './motion';
 import type { VehicleSpec } from './specs';
 import { SPECS } from './specs';
@@ -17,7 +18,7 @@ import { SPECS } from './specs';
 /** What has happened to one, as far as one sees it. */
 export interface Look {
   dents: readonly Dent[];
-  glass: Glass;
+  glass: Panes;
   /** A burnt wreck: black all over. */
   burnt: boolean;
   /** One of its head lamps is dark. */
@@ -47,6 +48,7 @@ const DENT = `
     n += to / max(r, 0.02) * k * 22.0 * f * (1.0 - f);
   }`;
 const FOUR = [0, 1, 2, 3];
+const BROKE: Record<Glass, number> = { whole: 0, cracked: 1, gone: 2 };
 
 /** @param name how the four are called: attributes of an instance, or uniforms. */
 function dented(vertex: string, head: string, name: (i: number) => string) {
@@ -129,8 +131,11 @@ function makeSkin(from: THREE.BufferGeometry, most: number): Skin {
   return { geometry, dents: addDents(geometry, most) };
 }
 
-/** Windows. Whole and cracked ones are drawn by the same program. */
-function glassOf(cracked: boolean): THREE.MeshStandardMaterial {
+/**
+ * Windows. Whole and broken ones are drawn by the same program.
+ * @param panes front, back, right, left: 0 whole, 1 cracked, 2 gone
+ */
+function glassOf(panes = new THREE.Vector4()): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({
     name: 'car-glass',
     color: 0x10181a,
@@ -143,18 +148,24 @@ function glassOf(cracked: boolean): THREE.MeshStandardMaterial {
     envMapIntensity: 1.2,
   });
   m.onBeforeCompile = (s) => {
-    s.uniforms.uCrack = { value: cracked ? 1 : 0 };
+    s.uniforms.uPanes = { value: panes };
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vPane;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec3 vPane; varying float vLooks;',
+      )
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nvPane = position;',
+        `#include <begin_vertex>
+        vPane = position;
+        // The way it looks: to a side, or to the front or the back.
+        vLooks = abs(normal.z);`,
       );
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
-        varying vec3 vPane; uniform float uCrack;
+        varying vec3 vPane; varying float vLooks; uniform vec4 uPanes;
         vec2 crackAt(vec2 c) { return fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)))) * 43758.5); }
         float crackLine(vec2 p) {
           vec2 c = floor(p); float a = 9.0, b = 9.0;
@@ -168,7 +179,9 @@ function glassOf(cracked: boolean): THREE.MeshStandardMaterial {
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-        if (uCrack > 0.5) {
+        float crack = vLooks > 0.7 ? (vPane.z > 0.0 ? uPanes.z : uPanes.w) : (vPane.x > 0.0 ? uPanes.x : uPanes.y);
+        if (crack > 1.5) discard;
+        if (crack > 0.5) {
           vec2 pane = vec2(vPane.z + 0.9 * vPane.x, vPane.y * 1.3);
           float line = max(crackLine(pane * 5.0), 0.7 * crackLine(pane * 13.0 + 3.7));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.86, 0.88), 0.12 + 0.8 * line);
@@ -214,8 +227,7 @@ class Kit {
       metalness: 0,
     }),
   );
-  readonly glass = glassOf(false);
-  readonly cracked = glassOf(true);
+  readonly glass = glassOf();
   /** Cabin of a wreck. */
   readonly soot = catchesDash(
     new THREE.MeshStandardMaterial({
@@ -261,7 +273,6 @@ class Kit {
     this.paint.dispose();
     this.inside.dispose();
     this.glass.dispose();
-    this.cracked.dispose();
     this.soot.dispose();
   }
 }
@@ -320,6 +331,9 @@ class CarModel implements VehicleModel {
     uDark: { value: 0 },
   };
   private readonly firstLens = new THREE.Vector3();
+  /** Its windows once one of them is broken; the program is that of the whole ones. */
+  private readonly broke = new THREE.Vector4();
+  private readonly broken = glassOf(this.broke);
 
   constructor(
     private readonly kit: Kit,
@@ -455,9 +469,12 @@ class CarModel implements VehicleModel {
     for (const mesh of this.cabin)
       mesh.material = l.burnt ? kit.soot : kit.inside;
     this.dials.group.visible = !l.burnt;
+    this.broke.fromArray(l.glass.map((g) => BROKE[g]));
     for (const mesh of this.panes) {
-      mesh.visible = l.glass !== 'gone' && !l.burnt;
-      mesh.material = l.glass === 'cracked' ? kit.cracked : kit.glass;
+      mesh.visible = !l.burnt;
+      mesh.material = l.glass.some((g) => g !== 'whole')
+        ? this.broken
+        : kit.glass;
     }
   }
 
@@ -504,6 +521,7 @@ class CarModel implements VehicleModel {
     this.own.forEach((o) => o.dispose());
     for (const [part, skin] of this.skins) this.kit.giveBack(part, skin);
     for (const m of Object.values(this.lamps)) m.dispose();
+    this.broken.dispose();
   }
 }
 
@@ -619,7 +637,7 @@ class BikeModel implements VehicleModel {
       o.geometry.dispose();
       o.material.dispose();
     }
-    this.look({ dents: [], glass: 'whole', burnt: false, dark: false });
+    this.look({ dents: [], glass: WHOLE, burnt: false, dark: false });
     this.free(this.place);
   }
 }

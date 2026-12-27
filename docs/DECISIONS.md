@@ -797,3 +797,9 @@
 - **The plan of the day is never changed:** a fight is a way beside it, like the jump away from a car.
 - **The view changes to third person** at the first blow and back three seconds after the fight, because the own body is hidden in first person.
 - **All movements are own work;** the CC0 punches of the plan were not needed.
+
+## M23 driving: windows, flames, wet ground — 2026-12-27
+
+- **A window breaks on the side that was hit.** The others crack only with heavy damage (from 60) or in the explosion.
+- **The picture in the wet ground is new every fourth frame** on medium and low (before: every second and every third). Each new one costs a small graphics chip about 10 ms, whatever is in it. High is unchanged.
+- **Flames come by the clock, not by the frame,** so that a slow computer shows as many.

@@ -109,6 +109,31 @@ describe('one vehicle', () => {
     expect(c.glass).toBe('whole');
     expect(c.dents.length).toBeGreaterThan(0);
   });
+  test('a window breaks on the side of the hit, the others with heavy damage', () => {
+    const [hx, hz] = SPECS.sedan.half;
+    const after = (speed: number, x: number, z: number) => {
+      const c = new Condition('a', SPECS.sedan);
+      c.hit(speed, 1, x, z);
+      return c.panes;
+    };
+    // A bump with the front at 36 km/h: whoever sits behind looks through a whole one.
+    expect(after(9.9, hx, 0.2)).toEqual(['cracked', 'whole', 'whole', 'whole']);
+    expect(after(10.1, hx, 0)).toEqual(['gone', 'whole', 'whole', 'whole']);
+    expect(after(8, -hx, 0)).toEqual(['whole', 'cracked', 'whole', 'whole']);
+    expect(after(8, 0.3, hz)).toEqual(['whole', 'whole', 'cracked', 'whole']);
+    expect(after(8, 0.3, -hz)).toEqual(['whole', 'whole', 'whole', 'cracked']);
+
+    const c = new Condition('a', SPECS.sedan);
+    c.hit(10, 1, hx, 0);
+    c.hit(10, 1, hx, 0);
+    expect(c.damage).toBeLessThan(60);
+    expect(c.panes[1]).toBe('whole');
+    for (let i = 0; i < 2; i += 1) c.hit(10, 1, hx, 0);
+    expect(c.damage).toBeGreaterThanOrEqual(60);
+    expect(c.panes).toEqual(['gone', 'cracked', 'cracked', 'cracked']);
+    c.update(GLASS_BACK + 1, false);
+    expect(c.glass).toBe('whole');
+  });
   test('the light one of two gets more', () => {
     expect(share(1, 1)).toBe(1);
     expect(share(1.2, 0.17)).toBeLessThan(0.3);
