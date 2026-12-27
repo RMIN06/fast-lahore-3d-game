@@ -152,27 +152,11 @@ test('two friends press every button', async ({ browser }) => {
     await a.keyboard.press('2');
     await expect(a.getByTestId('friends-said')).toContainText('You:');
     await openPanel(a);
-    const go = panel(a).getByTestId('shared-cricket');
-    await go.getByRole('button', { name: 'Show the way' }).click();
-    await expect(a.getByTestId('guide')).toBeVisible();
-    await openPanel(a);
-    await go.getByRole('button', { name: 'Take me there' }).click();
-    await expect(a.getByTestId('hud-location')).toContainText('F-Block');
-    await openPanel(a);
-    await a.waitForTimeout(1000);
-    await a.screenshot({ path: `${SHOTS}/screens-together.png` });
-    // Alone in the room the computer is the other team.
-    await go
-      .getByRole('button', { name: /^Offer/ })
-      .first()
-      .click();
-    await expect(a.getByTestId('friends-teams')).toContainText(
-      'Computer player',
+    // Alone in the room there is nobody to play with yet, so no list of games.
+    await expect(panel(a)).toContainText(
+      'You choose the games here as soon as a friend is in the room.',
     );
-    await a.screenshot({ path: `${SHOTS}/screens-teams.png` });
-    await a.evaluate(() => window.__room!.store.getState().endMatch());
-    await expect(a.getByTestId('friends-teams')).toHaveCount(0);
-    await openPanel(a);
+    await expect(panel(a).getByTestId('shared-cricket')).toHaveCount(0);
 
     // The link starts the game normally, then the panel has the code.
     const b = await newPage(browser, link);
@@ -228,6 +212,10 @@ test('two friends press every button', async ({ browser }) => {
     // A game: the leader goes there and offers, the friend goes there and joins.
     await openPanel(a);
     const cricket = panel(a).getByTestId('shared-cricket');
+    await a.screenshot({ path: `${SHOTS}/screens-together.png` });
+    await cricket.getByRole('button', { name: 'Show the way' }).click();
+    await expect(a.getByTestId('guide')).toBeVisible();
+    await openPanel(a);
     const offer = () =>
       cricket
         .getByRole('button', { name: /^Offer/ })
@@ -247,16 +235,21 @@ test('two friends press every button', async ({ browser }) => {
     await expect(b.getByTestId('guide')).toBeVisible();
     await b.keyboard.press('n');
     await expect(card(b)).toHaveCount(0);
-    await expect(a.getByTestId('friends-teams')).toContainText(
-      'Computer player',
-    );
-    await a.evaluate(() => window.__room!.store.getState().endMatch());
+    // The only friend does not come: no game against the computer instead.
+    await expect(card(a)).toHaveCount(0);
+    await expect(a.getByText('Nobody joined').first()).toBeVisible();
     await expect(a.getByTestId('friends-teams')).toHaveCount(0);
 
     await openPanel(a);
     await offer();
     await expect(card(b)).toBeVisible();
     await b.keyboard.press('y');
+    // The leader sees both teams on the card and starts.
+    await expect(card(a).getByTestId('team-board')).toContainText('Bilal K');
+    await a.screenshot({ path: `${SHOTS}/screens-teams.png` });
+    await card(a)
+      .getByRole('button', { name: 'Start with these teams' })
+      .click();
     await expect(a.getByTestId('friends-teams')).toContainText('Bilal K');
     await expect(b.getByTestId('friends-teams')).toContainText('Ayesha');
     await a.evaluate(() => window.__room!.store.getState().endMatch());
