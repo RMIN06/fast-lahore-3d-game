@@ -10,6 +10,7 @@ export const CLIP_NAMES = [
   'Walk',
   'Jog',
   'Run',
+  'Sprint',
   'Talk',
   'Phone',
   'SitIdle',
