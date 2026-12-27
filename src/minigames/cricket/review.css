@@ -1,0 +1,258 @@
+/*
+ * The review over the match: same plates, slant and colours as the strip
+ * (sports/tv.css). A colour never stands alone, there is always a word on it.
+ */
+
+/* The strip with the score stays; everything else makes room. */
+:root:has(.cricket-review:not([hidden]))
+  :is(.tv-plan, .tv-big, .tv-low, .tv-call, .tv-talk, .keys-bar),
+:root:has(.cricket-ask:not([hidden])) :is(.tv-big, .tv-low, .tv-call) {
+  visibility: hidden;
+}
+
+/* ---- the question */
+.cricket-ask > strong {
+  position: absolute;
+  top: 13%;
+  left: 50%;
+  padding: 4px 64px 10px;
+  font: 700 104px/1 var(--sign, sans-serif);
+  white-space: nowrap;
+  clip-path: polygon(24px 0, 100% 0, calc(100% - 24px) 100%, 0 100%);
+  translate: -50% 0;
+}
+.cricket-ask > .is-out {
+  background: var(--leather);
+}
+.cricket-ask > .is-not {
+  background: var(--kit);
+}
+.ask-body {
+  position: absolute;
+  bottom: calc(var(--above) + 30px);
+  left: 50%;
+  min-width: 420px;
+  color: var(--ink);
+  filter: drop-shadow(0 6px 14px #0006);
+  translate: -50% 0;
+}
+.ask-body::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--chalk);
+  transform: skewX(var(--slant));
+}
+.ask-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 30px;
+  white-space: nowrap;
+}
+.ask-row kbd {
+  min-width: 42px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--chalk);
+  font: 700 26px/42px var(--sign, sans-serif);
+  text-align: center;
+}
+.ask-row b {
+  font: 700 30px/1.1 var(--sign, sans-serif);
+}
+.ask-row span {
+  margin-left: auto;
+  font-size: 17px;
+}
+.ask-time {
+  display: block;
+  height: 8px;
+  background: var(--leather);
+  transform-origin: 0 50%;
+}
+
+/* ---- what is reviewed */
+.review-head {
+  position: absolute;
+  top: var(--edge);
+  left: calc(var(--edge) + 6px);
+  display: flex;
+  font: 600 22px/44px var(--sign, sans-serif);
+  filter: drop-shadow(0 4px 10px #0006);
+}
+.review-head > * {
+  position: relative;
+  z-index: 0;
+  padding: 0 24px;
+}
+.review-head > *::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--chalk);
+  transform: skewX(var(--slant));
+}
+.review-head > b {
+  font-weight: 700;
+}
+.review-head > b::before {
+  background: var(--kit);
+}
+.review-head > span {
+  color: var(--ink);
+}
+
+/* ---- the sound at the bat */
+.review-edge {
+  position: absolute;
+  bottom: calc(var(--above) + 4px);
+  left: 50%;
+  width: 640px;
+  background: #101a33eb;
+  box-shadow: 0 6px 18px #0007;
+  translate: -50% 0;
+}
+.review-edge canvas {
+  display: block;
+  width: 640px;
+  height: 118px;
+}
+.review-edge-top {
+  display: flex;
+  justify-content: space-between;
+  height: 38px;
+  background: var(--chalk);
+  color: var(--ink);
+  font: 600 20px/38px var(--sign, sans-serif);
+}
+.review-edge-top > * {
+  padding: 0 18px;
+}
+.review-edge-top > .is-bat {
+  background: var(--lamp);
+  font-weight: 700;
+}
+
+/* ---- the way of the ball */
+.review-path {
+  position: absolute;
+  top: 50%;
+  right: calc(var(--edge) + 8px);
+  display: grid;
+  gap: 8px;
+  width: 340px;
+  color: var(--ink);
+  font-family: var(--sign, sans-serif);
+  filter: drop-shadow(0 6px 14px #0006);
+  translate: 0 -50%;
+}
+.review-path > b {
+  justify-self: start;
+  padding: 0 26px 0 22px;
+  background: var(--kit);
+  color: var(--chalk);
+  clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+  font: 700 22px/40px var(--sign, sans-serif);
+}
+.review-path > div {
+  display: grid;
+  grid-template-columns: 122px 1fr;
+  height: 56px;
+  background: var(--chalk);
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  font-size: 20px;
+  line-height: 56px;
+}
+.review-path span {
+  padding-left: 22px;
+}
+.review-path strong {
+  background: #dfe0e2;
+  font-size: 25px;
+  text-align: center;
+  white-space: nowrap;
+}
+.review-path .is-in {
+  background: var(--leather);
+  color: var(--chalk);
+}
+.review-path .is-call {
+  background: var(--lamp);
+}
+.review-path .is-out {
+  background: var(--kit);
+  color: var(--chalk);
+}
+
+/* ---- the last word */
+.review-verdict {
+  position: absolute;
+  top: 13%;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  translate: -50% 0;
+}
+.review-verdict strong {
+  padding: 4px 64px 10px;
+  background: var(--kit);
+  font: 700 118px/1 var(--sign, sans-serif);
+  white-space: nowrap;
+  clip-path: polygon(24px 0, 100% 0, calc(100% - 24px) 100%, 0 100%);
+}
+.review-verdict.is-out strong {
+  background: var(--leather);
+}
+.review-verdict.is-call strong {
+  background: var(--lamp);
+  color: var(--ink);
+  font-size: 92px;
+}
+.review-verdict span {
+  margin-top: 10px;
+  font: 600 27px/1.25 var(--sign, sans-serif);
+  text-shadow:
+    0 0 3px #000,
+    0 1px 10px #000c;
+}
+.review-verdict em {
+  margin-top: 8px;
+  padding: 0 24px;
+  background: var(--chalk);
+  color: var(--ink);
+  font: 600 21px/38px var(--sign, sans-serif);
+  transform: skewX(var(--slant));
+}
+
+@media (max-width: 1000px) {
+  .cricket-ask > strong,
+  .review-verdict strong {
+    padding: 2px 40px 6px;
+    font-size: 64px;
+  }
+  .review-verdict.is-call strong {
+    font-size: 54px;
+  }
+  .review-edge,
+  .review-edge canvas {
+    width: 480px;
+  }
+  .review-edge canvas {
+    height: 88px;
+  }
+  .review-path {
+    width: 270px;
+  }
+  .review-path > div {
+    grid-template-columns: 96px 1fr;
+    height: 44px;
+    font-size: 17px;
+    line-height: 44px;
+  }
+  .review-path strong {
+    font-size: 19px;
+  }
+}
