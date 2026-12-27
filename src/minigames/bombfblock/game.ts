@@ -49,7 +49,7 @@ import type { Hide, Places } from './places';
 import { mostHeld, NEED, URDU } from './rules';
 import { SafeLine, TABLE } from './safe';
 import { beepPause, NEAR, pick, Search } from './search';
-import { Thud, ToyBox, ToyKit } from './toy';
+import { melt, part, Thud, ToyBox, ToyKit } from './toy';
 import { BIG, CORNERS, LATE, LONG } from './wreck/fall';
 import { cupPlace, openRuins } from './ruins';
 import { Show } from './wreck/show';
@@ -115,8 +115,13 @@ const REACH = 2.6;
 const LOYAL = 8;
 /** The hero stands so far in front of the point of the line, at the table (m). */
 const AT_TABLE = TABLE - 0.62;
-/** Turning to the table when the button works (s). */
-const TURN = 0.8;
+/** When the button works the view goes to the table once (s), and one stands so far from it (m). */
+const TURN = 0.9,
+  BEFORE_TABLE = 1.9;
+/** The cup stands on a heap of bricks: in view, not at one's feet (m). */
+const PLINTH = 0.55;
+/** One look at the cup before the end (s). */
+const SIP = 1.5;
 /** In the ruins the dust is this old at once, and ages this much faster at first (s). */
 const DUST = { from: 21, faster: 2.2, until: 6 } as const;
 
@@ -193,8 +198,21 @@ export class BombGame extends WorldGame {
   private beepAt = 0;
   /** Way from the box in the countdown to its camera. */
   private near4?: readonly [number, number];
-  /** The view turns to the table: from this yaw, by so much. */
-  private turn?: { from: number; by: number } | undefined;
+  /** The view goes to the table. */
+  private turn?:
+    | {
+        eye: THREE.Vector3;
+        look: THREE.Quaternion;
+        /** Where one stands then, and what one sees from there. */
+        at: Vec3;
+        eye1: THREE.Vector3;
+        look1: THREE.Quaternion;
+      }
+    | undefined;
+  /** Brought to the table: held keys do not run on past the button. */
+  private stays = false;
+  /** Seconds since the cup was taken, and the way from it to the eyes. */
+  private sip?: { t: number; way: readonly [number, number] } | undefined;
   private glow?: THREE.Sprite;
   /** Seconds since the first blast. */
   private bang = -1;
@@ -623,7 +641,7 @@ export class BombGame extends WorldGame {
       if (p.t >= PLANT) {
         this.placed[p.corner] = p.box;
         p.box.squeeze(0);
-        p.box.put([p.box.at[0], c.at[1], p.box.at[2]], c.yaw);
+        p.box.put([p.box.at[0], c.at[1], p.box.at[2]], p.box.group.rotation.y);
         this.up();
         this.have -= 1;
         const n = this.placed.filter(Boolean).length;
@@ -668,7 +686,15 @@ export class BombGame extends WorldGame {
         ),
       };
       this.hero.show(true);
-      this.hero.plant(c.at, c.yaw, box);
+      // The star looks a little towards the camera.
+      const [ex, ez] = this.planting.eye,
+        off = Math.atan2(ex, ez) - c.yaw;
+      this.hero.plant(
+        c.at,
+        c.yaw,
+        box,
+        0.55 * Math.sin(Math.atan2(Math.sin(off), Math.cos(off))),
+      );
       this.film(true);
     }
   }
@@ -808,7 +834,7 @@ export class BombGame extends WorldGame {
       body.rig.group.visible = false;
       this.crowd.push({
         body,
-        wait: i * 0.62 + this.ctx.random() * 0.3,
+        wait: i * 0.5 + this.ctx.random() * 0.3,
         way,
         inside: true,
       });
@@ -857,6 +883,7 @@ export class BombGame extends WorldGame {
   // ---- everybody out
 
   private rush() {
+    this.lines = [];
     this.go('out');
     const { gate, line } = this.at;
     this.place(gate, line);
@@ -875,7 +902,7 @@ export class BombGame extends WorldGame {
         p.inside = false;
         this.inside -= 1;
         p.body.rig.group.visible = true;
-        p.body.goto(p.way, 3.5 + this.ctx.random() * 0.8);
+        p.body.goto(p.way, 4.7 + this.ctx.random() * 0.9);
         if (this.inside === 0) {
           this.tell('F Block is empty. I counted twice.', VOICE, 6);
           fxPlay('fx-bomb-click', { gain: 1.2 });
@@ -912,10 +939,40 @@ export class BombGame extends WorldGame {
     delete this.loops.siren;
     this.tell('You carried the boxes. You press it.', FRIEND, 6);
     // The table comes into view by itself, except for those who want a calm picture.
-    const { button } = this.safe!,
-      by = -this.toward([button.x, button.y, button.z]);
-    if (Math.abs(by) > 0.25 && useAppStore.getState().settings.shake !== false)
-      this.turn = { from: this.ctx.player.yaw(), by };
+    this.toTable();
+  }
+  private toTable() {
+    if (useAppStore.getState().settings.shake === false) return;
+    const { line, toBlock } = this.at,
+      { camera, player } = this.ctx,
+      feet = player.feet();
+    const at = ground(
+      walkMap.query!,
+      lineView(line, toBlock, 0, 0, TABLE - BEFORE_TABLE),
+      1,
+    );
+    if (!at) return;
+    // From behind oneself there is no way of the camera: one simply stands there.
+    this.stays = true;
+    if (usePlayerStore.getState().mode === 'third')
+      return this.place(at, this.table());
+    const tall = Math.max(1.4, Math.min(1.9, camera.position.y - feet[1])),
+      eye1 = new THREE.Vector3(at[0], at[1] + tall, at[2]),
+      { button } = this.safe!;
+    this.turn = {
+      eye: camera.position.clone(),
+      look: camera.quaternion.clone(),
+      at,
+      eye1,
+      // Level, as one stands there afterwards.
+      look1: new THREE.Quaternion().setFromRotationMatrix(
+        new THREE.Matrix4().lookAt(
+          eye1,
+          new THREE.Vector3(button.x, eye1.y, button.z),
+          camera.up,
+        ),
+      ),
+    };
   }
 
   // ---- the button
@@ -924,15 +981,22 @@ export class BombGame extends WorldGame {
     this.run(dt);
     this.blink(dt);
     this.safe!.update(dt, this.t, true);
-    if (this.turn) {
-      const k = Math.min(1, this.s / TURN);
-      this.ctx.player.setYaw(
-        this.turn.from + this.turn.by * k * k * (3 - 2 * k),
-      );
-      if (k >= 1) this.turn = undefined;
+    const { turn } = this;
+    let early = false;
+    if (turn) {
+      const k = Math.min(1, this.s / TURN),
+        s = k * k * (3 - 2 * k),
+        { camera } = this.ctx;
+      camera.position.lerpVectors(turn.eye, turn.eye1, s);
+      camera.quaternion.slerpQuaternions(turn.look, turn.look1, s);
+      camera.updateMatrixWorld();
+      // Whoever presses on the way there need not wait.
+      early = this.pressed();
+      if (k < 1 && !early) return;
+      this.turn = undefined;
+      this.place(turn.at, this.table());
     }
-    if (this.away(this.table()) > REACH || !this.pressed()) return;
-    this.turn = undefined;
+    if (this.away(this.table()) > REACH || !(early || this.pressed())) return;
     this.go('count');
     this.film(true);
     this.lines = [];
@@ -1207,12 +1271,50 @@ export class BombGame extends WorldGame {
     // Everything lies still when one walks in, and most of the dust has gone.
     this.bang = Math.max(LONG, DUST.from);
     lookTo({ black: 1 }, 0.4);
+    this.lines = [];
     this.go('ruins');
   }
 
   // ---- in the ruins
 
   private walkable = false;
+  /** Bricks under the cup, laid by the fall itself. */
+  private plinth([x, y, z]: Vec3) {
+    const { random } = this.ctx,
+      rows = 5,
+      high = (PLINTH + 0.25) / rows;
+    const bricks = Array.from({ length: rows * 4 }, (_, i) => {
+      const r = Math.floor(i / 4),
+        wide = 0.27 + 0.05 * (rows - r);
+      return part(
+        new THREE.BoxGeometry(wide, high * 0.94, wide * 0.9),
+        [0xa4573f, 0x8f4833, 0xb7a68c][i % 3]!,
+        [
+          ((i % 2) - 0.5) * wide * 1.02,
+          -0.25 + (r + 0.5) * high,
+          ((Math.floor(i / 2) % 2) - 0.5) * wide * 0.92,
+        ],
+        [0, (random() - 0.5) * 0.3, 0],
+      );
+    });
+    const heap = new THREE.Mesh(melt(bricks), this.skin);
+    heap.position.set(x, y, z);
+    heap.castShadow = heap.receiveShadow = true;
+    this.root.add(heap);
+  }
+  /** One look at it from near: that is what stayed. */
+  private look2(dt: number) {
+    const now = this.sip!,
+      [x, y, z] = this.cup!.at;
+    now.t += dt;
+    const d = 1 - 0.32 * Math.min(1, now.t / SIP);
+    this.look(
+      [x + now.way[0] * d, y + 0.78, z + now.way[1] * d],
+      [x, y + 0.46, z],
+      46,
+    );
+    if (now.t >= SIP) this.won();
+  }
   private ruins(dt: number) {
     if (!this.walkable) {
       if (this.s < 0.5) return;
@@ -1232,6 +1334,7 @@ export class BombGame extends WorldGame {
     const cup = this.cup!;
     cup.update(this.t);
     this.glow!.scale.setScalar(1.5 + 0.18 * Math.sin(this.t * 2.6));
+    if (this.sip) return this.look2(dt);
     if (this.s > 2 && this.s - dt <= 2)
       this.tell(
         'Something still steams in there. Find the cup in the rubble.',
@@ -1240,18 +1343,26 @@ export class BombGame extends WorldGame {
       );
     if (this.away(cup.at) < REACH && this.pressed()) {
       playSound('piece-lift', { strength: 0.8 });
-      this.finish({
-        summary: 'F Block is gone. One cup of chai survived, still hot.',
-        score: { points: 50, caught: this.caught },
-        details: [
-          'Four boxes, four corners, one button.',
-          this.caught
-            ? `${GUARD} saw you ${this.caught === 1 ? 'once' : `${this.caught} times`}.`
-            : `${GUARD} never saw you.`,
-          'Nobody was inside. F Block stands again when you look the next time.',
-        ],
-      });
+      const f = this.ctx.player.feet(),
+        dx = f[0] - cup.at[0],
+        dz = f[2] - cup.at[2],
+        far = Math.hypot(dx, dz) || 1;
+      this.sip = { t: 0, way: [(dx / far) * 1.05, (dz / far) * 1.05] };
+      this.film(true);
     }
+  }
+  private won() {
+    this.finish({
+      summary: 'F Block is gone. One cup of chai survived, still hot.',
+      score: { points: 50, caught: this.caught },
+      details: [
+        'Four boxes, four corners, one button.',
+        this.caught
+          ? `${GUARD} saw you ${this.caught === 1 ? 'once' : `${this.caught} times`}.`
+          : `${GUARD} never saw you.`,
+        'Nobody was inside. F Block stands again when you look the next time.',
+      ],
+    });
   }
   /** The walls no longer stop anybody; the heap carries the player. */
   private enter() {
@@ -1264,7 +1375,9 @@ export class BombGame extends WorldGame {
       // The walls are back: nobody may stand in the middle of a room or a wall.
       this.place(this.at.back, this.at.middle);
     });
-    this.cup = new Cup(this.root, cupPlace(block, heap));
+    const [x, y, z] = cupPlace(block, heap);
+    this.plinth([x, y, z]);
+    this.cup = new Cup(this.root, [x, y + PLINTH, z]);
     const glow = (this.glow = new THREE.Sprite(this.kit.warm));
     glow.userData.shared = true;
     glow.position.set(...this.cup.at);
@@ -1319,9 +1432,11 @@ export class BombGame extends WorldGame {
    * through here once a frame; cars, once they come, open and close here too.
    */
   private free() {
-    this.ownsCamera = this.own || live.eye !== undefined;
+    this.ownsCamera =
+      this.own || this.turn !== undefined || live.eye !== undefined;
     this.freeMovement =
       !this.own &&
+      !(this.step === 'button' && this.stays) &&
       this.chasing === 0 &&
       this.step !== 'dark' &&
       (this.step !== 'ruins' || this.walkable);
@@ -1352,7 +1467,7 @@ export class BombGame extends WorldGame {
     switch (this.step) {
       case 'find': {
         const h = this.hidden[0];
-        if (!h) return 'Got it';
+        if (!h || this.taking) return 'Got it!';
         return h.search.alone
           ? `One box is ${h.hide.where}. Listen, look behind and under things`
           : `Find ${NEED - this.have} more: one box is ${h.hide.where}`;
@@ -1375,7 +1490,7 @@ export class BombGame extends WorldGame {
             ? 'F Block is empty. Wait until everybody is here'
             : 'F Block is empty. Go behind the safe line';
       case 'button':
-        return this.away(this.table()) > REACH
+        return !this.turn && this.away(this.table()) > REACH
           ? 'Go to the table with the red button'
           : 'Press the red button: E';
       case 'count':
@@ -1384,6 +1499,7 @@ export class BombGame extends WorldGame {
       case 'again':
         return 'E: go on';
       case 'ruins':
+        if (this.sip) return 'Still hot!';
         return this.cup && this.away(this.cup.at) < REACH
           ? 'Take the cup: E'
           : 'Find the cup in the rubble';
