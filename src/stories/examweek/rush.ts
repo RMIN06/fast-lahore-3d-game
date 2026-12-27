@@ -44,6 +44,7 @@ import { doorOpen } from './rules';
 import type { Scene, World } from './scene';
 import { blocksOf, pillarOf, round, Track } from './track';
 import type { Block, Place, Pot } from './track';
+import { coveredLook } from '../covered';
 
 // 7:56 in the morning. Everybody runs. The way is the way people really walk
 // from the library to the room; what happens on it comes from the data.
@@ -1218,7 +1219,7 @@ export class RushScene implements Scene {
             ? 'Into the hall!'
             : to < SLIDES
               ? 'SPACE! Slide!'
-              : 'The door is closing! Space: slide';
+              : 'The door is closing! Space right in front of it';
       this.guard.look.copy(this.you.at).setY(this.you.at.y + 1.4);
       if (!this.called) {
         this.called = true;
@@ -1308,14 +1309,16 @@ export class RushScene implements Scene {
       .sort((a, b) => far(a.position) - far(b.position))
       .slice(0, SEATED);
     for (const [i, seat] of seats.entries()) {
-      const { body, look } = npcLook({
-        id: `hall:${this.day.day}:${i}`,
-        archetype: 'student',
-        body: i % 3 === 1 ? 'female' : 'male',
-        spawn: [0, 0, 0],
-        spawnAt: 0,
-        activities: [],
-      });
+      const { body, look } = coveredLook(
+        npcLook({
+          id: `hall:${this.day.day}:${i}`,
+          archetype: 'student',
+          body: i % 3 === 1 ? 'female' : 'male',
+          spawn: [0, 0, 0],
+          spawnAt: 0,
+          activities: [],
+        }),
+      );
       const rig = new CharacterRig(body, look);
       rig.minLevel = 1;
       rig.castShadow = false;

@@ -22,6 +22,7 @@ import { Athlete } from '../../minigames/sports/athlete';
 import type { Motion, Stance } from '../../minigames/sports/athlete';
 import { Players } from '../../minigames/sports/players';
 import type { MiniGameContext, Vec3 } from '../../minigames/types';
+import { coveredPerson } from '../covered';
 
 // A film set on the campus for the exam week and the project demo: people who
 // are moved joint by joint in world coordinates, one camera, and a dispose()
@@ -153,13 +154,14 @@ export class FilmSet {
       known.root.visible = true;
       return known;
     }
+    const person = more.you ? more.person : coveredPerson(body, more.person);
     const a = new Athlete(
       this.players.figure({
         id,
         body: more.you ? this.avatar.body : body,
         shirt,
         avatar: more.you ? this.avatar : undefined,
-        ...(more.person ? { person: more.person } : {}),
+        ...(person ? { person } : {}),
       }),
       stance,
     );

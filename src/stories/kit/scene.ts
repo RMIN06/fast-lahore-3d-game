@@ -27,6 +27,7 @@ import { usePlayerStore } from '../../state/player-store';
 import { DEFAULT_AVATAR } from '../../systems/save';
 import { StorySession } from './stage';
 import type { Script, Stage } from './stage';
+import { coveredPerson } from '../covered';
 
 // For stories that are one filmed scene with a start card (campus radio,
 // society week): the card's camera, things merged into a few draws, the
@@ -214,7 +215,11 @@ export class Bodies {
     shirt: string,
     stance: Stance,
   ): Athlete {
-    const a = new Athlete(this.players.figure({ id, body, shirt }), stance);
+    const person = coveredPerson(body);
+    const a = new Athlete(
+      this.players.figure({ id, body, shirt, ...(person ? { person } : {}) }),
+      stance,
+    );
     this.all.push(a);
     this.parent.add(a.root);
     return a;

@@ -25,6 +25,7 @@ import { clockText, Drowsy, GLASSES, HOUR, NIGHT } from './rules';
 import { nearer, PenHands } from './pen';
 import type { Night } from './rules';
 import type { Scene, World } from './scene';
+import { coveredLook } from '../covered';
 
 // The night before: an open book under a lamp, a marker, chai, a mosquito.
 
@@ -220,20 +221,17 @@ export class NightScene implements Scene {
 
     if (set.drawn) {
       const own = set.avatar.body;
-      const { body, look } = npcLook({
-        id: `exam:${this.mate.name.toLowerCase()}`,
-        archetype: 'student',
-        body: own,
-        spawn: [0, 0, 0],
-        spawnAt: 0,
-        activities: [],
-      });
-      this.friend = new CharacterRig(
-        body,
-        own === 'female'
-          ? { ...look, hair: 'covered', person: 'student_f4' }
-          : look,
+      const { body, look } = coveredLook(
+        npcLook({
+          id: `exam:${this.mate.name.toLowerCase()}`,
+          archetype: 'student',
+          body: own,
+          spawn: [0, 0, 0],
+          spawnAt: 0,
+          activities: [],
+        }),
       );
+      this.friend = new CharacterRig(body, look);
       this.friend.group.position.set(w.across[0], w.across[1], w.across[2]);
       this.friend.group.rotation.y = w.acrossYaw;
       set.group.add(this.friend.group);
