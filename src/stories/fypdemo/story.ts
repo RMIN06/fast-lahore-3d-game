@@ -659,8 +659,10 @@ export class ProjectDemo implements Session {
     const close = p ? (p.home || p.ends ? 0.16 : 0.3) : 0;
     this.zoom += (close - this.zoom) * Math.min(1, dt * 5);
     this.eye.set(this.bodyX * 0.4, 0.9, 0.74).lerp(this.focus, this.zoom);
+    // Low enough that the knob at the front edge is in the picture, and the
+    // sockets lie above the keys in the corner.
     this.look
-      .set(this.bodyX * 0.5, 0.22, -0.35)
+      .set(this.bodyX * 0.5, 0.1, -0.2)
       .lerp(this.focus, this.zoom * 1.5);
     // The judges are at a neighbour's table: a look over the shoulder.
     if (p) this.glance = 0;

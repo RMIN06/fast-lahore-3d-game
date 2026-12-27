@@ -1,4 +1,4 @@
-import type { PersonId } from '../realism/people-info';
+import type { PersonId } from '../realism/people';
 import type { npcLook } from '../world/npc-meshes';
 
 // Every woman in the stories has her head covered (owner's rule, 27 December

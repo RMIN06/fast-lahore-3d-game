@@ -2,10 +2,11 @@ import { BALLS, Flight, solveLaunch, STEP } from '../sports/flight';
 import type { BallSpec } from '../sports/flight';
 import type { Vec3 } from '../types';
 import { DEG, LEAD, stroke, TOO_SOON, yourStroke } from './batting';
-import type { Aid, How, Stroke } from './batting';
+import type { Aid, How, Manner, Stroke } from './batting';
 import { Bowled, forecast, WICKET } from './bowling';
 import type { Delivery, Forecast, Pitch } from './bowling';
 import type { BallResult } from './match';
+import type { Appeal } from './review';
 
 // One ball from the hand until it is dead: flight, bat, fielders, throws and
 // the two who run. Fixed steps, no luck and no pictures: the same clicks give
@@ -110,7 +111,7 @@ export interface News {
 }
 
 type Input =
-  | { at: number; do: 'swing'; aim: number; how: How }
+  | ({ at: number; do: 'swing'; aim: number; how: How } & Manner)
   | { at: number; do: 'run' | 'back' };
 
 export interface Done extends BallResult {
@@ -119,6 +120,8 @@ export interface Done extends BallResult {
   stroke?: Stroke | undefined;
   /** How high the ball went over the rope (m). */
   over?: number | undefined;
+  /** What the fielders can ask the umpire for, whether or not it is out. */
+  appeal?: Appeal | undefined;
 }
 
 const PLAN = 12;
@@ -248,8 +251,15 @@ export class Play {
 
   // ------------------------------------------------------------------- inputs
 
-  swing(at: number, aim: number, how: How) {
-    this.input({ at, do: 'swing', aim, how });
+  swing(at: number, aim: number, how: How, { foot, special }: Manner = {}) {
+    this.input({
+      at,
+      do: 'swing',
+      aim,
+      how,
+      ...(foot && { foot }),
+      ...(special && { special }),
+    });
   }
   call(at: number, what: 'run' | 'back') {
     this.input({ at, do: what });

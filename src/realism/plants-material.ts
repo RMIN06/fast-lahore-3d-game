@@ -1,5 +1,11 @@
 import * as THREE from 'three';
-import { air, HAZE_GLSL, LAMP_GLSL, TORCH_GLSL } from './atmosphere';
+import {
+  air,
+  FLOOD_GLSL,
+  HAZE_GLSL,
+  LAMP_GLSL,
+  TORCH_GLSL,
+} from './atmosphere';
 import type { LeafCut } from './leaves-out';
 import { patch } from './materials';
 import info from './plants-layers.json';
@@ -202,7 +208,7 @@ const CORNER_USES = /* glsl */ `
 #include <lights_pars_begin>
 vec3 vFogWorld;
 #ifdef USE_FOG
-uniform vec3 fogColor, uSunColor; uniform float fogDensity, uDay; uniform vec4 uWeather, uLamps[8];
+uniform vec3 fogColor, uSunColor; uniform float fogDensity, uDay; uniform vec4 uWeather, uLamps[8], uFlood;
 #endif
 #ifdef USE_ENVMAP
   #define ENVMAP_TYPE_CUBE_UV
@@ -247,7 +253,8 @@ const CORNER_LIGHT = /* glsl */ `
   #ifdef USE_FOG
   if (uDay < 0.7) {
     ${LAMP_GLSL}
-    vSky.rgb += vec3(1.0, 0.72, 0.43) * lampSum * (0.75 * hollow * 6.5 * PI); // little of it gets into a crown
+    ${FLOOD_GLSL}
+    vSky.rgb += (vec3(1.0, 0.72, 0.43) * lampSum * 6.5 + floodLight) * (0.75 * hollow * PI); // little of it gets into a crown
   }
   ${HAZE_GLSL}
   vHaze = vec4(hazeColor, clamp(hazeAmount, 0.0, 0.94));

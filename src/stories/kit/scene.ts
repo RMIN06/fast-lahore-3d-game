@@ -228,9 +228,11 @@ export class Bodies {
   /** The player; without a head when seen from their own eyes. */
   you(stance: Stance): Athlete {
     const avatar = avatarOf();
+    const person = coveredPerson(avatar.body);
     const a = new Athlete(
       this.players.figure({
         id: 'you',
+        ...(person ? { person } : {}),
         body: avatar.body,
         shirt: avatar.outfitColor,
         avatar,

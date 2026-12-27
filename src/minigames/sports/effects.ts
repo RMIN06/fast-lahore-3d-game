@@ -9,6 +9,7 @@ import {
   Points,
   ShaderMaterial,
   Vector3,
+  Vector4,
 } from 'three';
 import type { Camera, Object3D } from 'three';
 import { air } from '../../realism/atmosphere';
@@ -16,8 +17,25 @@ import { air } from '../../realism/atmosphere';
 // Small effects around the ball: soft contact shadows, dust and turf crumbs,
 // and a faint streak behind fast balls. Fixed pools, nothing made per frame.
 
-const SHADOW_VERT = `varying vec2 vU; void main(){ vU = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-const SHADOW_FRAG = `varying vec2 vU; uniform float uStrength; void main(){ float r = length(vU); float a = (1.0 - smoothstep(0.0, 1.0, r)); gl_FragColor = vec4(0.0, 0.0, 0.0, a * a * uStrength); }`;
+const SHADOW_VERT = `varying vec2 vU; uniform float uReach; void main(){ vU = (uv * 2.0 - 1.0) * uReach; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+// Under floodlights a player has four faint long shadows, one away from each side of the ground.
+const SHADOW_FRAG = `varying vec2 vU; uniform float uStrength, uReach; uniform vec4 uArms[2];
+float arm(vec2 to){ float along = dot(vU, to), far = along / uReach, wide = mix(0.34, 0.62, far); return along < 0.0 ? 0.0 : (1.0 - smoothstep(wide * 0.35, wide, abs(vU.x * to.y - vU.y * to.x))) * (1.0 - smoothstep(0.25, 1.0, far)); }
+void main(){ float r = length(vU); float a = 1.0 - smoothstep(0.0, 1.0, r); a *= a * uStrength;
+if (uReach > 1.0) a = 1.0 - (1.0 - a) * (1.0 - 0.3 * arm(uArms[0].xy)) * (1.0 - 0.3 * arm(uArms[0].zw)) * (1.0 - 0.3 * arm(uArms[1].xy)) * (1.0 - 0.3 * arm(uArms[1].zw));
+gl_FragColor = vec4(0.0, 0.0, 0.0, a); }`;
+/** Length of those shadows (m); as long as the low masts would make them they only clutter the picture. */
+const ARM = 2.4;
+
+/** 0..1: how far a place lies in the light of the floodlights. */
+function flooded(x: number, z: number): number {
+  const f = air.uFlood.value;
+  if (f.w <= 0 || air.uDay.value >= 0.7) return 0;
+  const d = Math.hypot(x - f.x, z - f.y);
+  return (
+    Math.min(1, f.w) * Math.max(0, Math.min(1, (f.z * 1.7 - d) / (f.z * 0.7)))
+  );
+}
 
 /** Dark soft spots right under balls and feet; the sun shadow is too coarse for them. */
 export class Spots {
@@ -31,7 +49,11 @@ export class Spots {
         new ShaderMaterial({
           vertexShader: SHADOW_VERT,
           fragmentShader: SHADOW_FRAG,
-          uniforms: { uStrength: { value: 0 } },
+          uniforms: {
+            uStrength: { value: 0 },
+            uReach: { value: 1 },
+            uArms: { value: [new Vector4(), new Vector4()] },
+          },
           transparent: true,
           depthWrite: false,
           polygonOffset: true,
@@ -61,8 +83,34 @@ export class Spots {
     const k = dark / (1 + (h / (r * 5)) ** 2);
     m.visible = k > 0.02;
     m.position.set(x, floor + 0.004, z);
-    m.scale.setScalar(r * 1.35 + h * 0.16);
-    m.material.uniforms.uStrength!.value = k * (0.55 + 0.45 * air.uDay.value);
+    const wide = r * 1.35 + h * 0.16,
+      flood = flooded(x, z),
+      u = m.material.uniforms;
+    // Something as large as a person: the four shadows of the masts.
+    const reach = flood > 0.3 && r > 0.2 ? ARM / wide : 1;
+    m.scale.setScalar(wide * reach);
+    u.uReach!.value = reach;
+    if (reach > 1) this.arms(u.uArms!.value as Vector4[], x, z);
+    u.uStrength!.value =
+      k * (0.55 + 0.45 * Math.max(air.uDay.value, flood)) * (1 + 0.35 * flood);
+  }
+  /** Directions away from four masts round the ground, as (x, −z): the way `uv` runs. */
+  private arms(out: Vector4[], x: number, z: number) {
+    const f = air.uFlood.value;
+    for (let i = 0; i < 4; i += 1) {
+      const a = Math.PI / 4 + (i * Math.PI) / 2;
+      const dx = x - f.x - Math.cos(a) * f.z,
+        dz = z - f.y - Math.sin(a) * f.z,
+        l = Math.max(1e-3, Math.hypot(dx, dz)),
+        slot = out[i >> 1]!;
+      if (i % 2) {
+        slot.z = dx / l;
+        slot.w = -dz / l;
+      } else {
+        slot.x = dx / l;
+        slot.y = -dz / l;
+      }
+    }
   }
   hide(i: number) {
     this.list[i]!.visible = false;
@@ -111,16 +159,17 @@ export class Dust {
           uHeight: { value: 720 },
           uDay: air.uDay,
           uSunColor: air.uSunColor,
+          uFlood: air.uFlood,
         },
         vertexShader: `
           attribute vec3 look, tint; varying vec3 vTint; varying vec2 vLook; uniform float uHeight;
           void main(){ vTint = tint; vLook = look.yz; vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p;
           gl_PointSize = clamp(look.x * projectionMatrix[1][1] * uHeight * 0.5 / max(-p.z, 0.1), 0.0, 240.0); }`,
         fragmentShader: `
-          varying vec3 vTint; varying vec2 vLook; uniform float uDay; uniform vec3 uSunColor;
+          varying vec3 vTint; varying vec2 vLook; uniform float uDay; uniform vec3 uSunColor; uniform vec4 uFlood;
           void main(){ float r = length(gl_PointCoord - 0.5) * 2.0;
           float a = vLook.x * mix(1.0 - smoothstep(0.7, 1.0, r), pow(max(1.0 - r, 0.0), 1.6), vLook.y); if (a < 0.004) discard;
-          gl_FragColor = vec4(vTint * mix(vec3(0.05), uSunColor, uDay), a);
+          gl_FragColor = vec4(vTint * (mix(vec3(0.05), uSunColor, uDay) + 0.8 * uFlood.w * (1.0 - uDay)), a);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           }`,

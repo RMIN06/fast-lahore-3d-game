@@ -60,6 +60,8 @@ export const air = {
   uTorchMap: { value: null as THREE.Texture | null },
   uTorchAt: { value: new THREE.Matrix4() },
   uTorchShade: { value: 0 },
+  /** Floodlights over a sports ground at night: its middle (x, z), radius, strength (0: off, as everywhere but in a night match). */
+  uFlood: { value: new THREE.Vector4(0, 0, 0, 0) },
   /** Parts of the campus with their own fuse box: x, z, power 0..1, in use. */
   uPower: {
     value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 1, 0)),
@@ -113,6 +115,22 @@ export const LAMP_GLSL = /* glsl */ `
       // The hood of the lantern keeps its light off what is above it.
       lampFade *= mix(0.3, 1.0, smoothstep(-0.75, -0.05, toLamp.y * lampR));
       lampSum += uLamps[i].w * lampFade * lampFade / (lampD2 + 1.2) * max(dot(lampN, toLamp * lampR) * 0.85 + 0.15, 0.0);
+    }
+`;
+
+/** Colour of the floodlights: white with a breath of blue, as on television. */
+const FLOOD_COLOR = 'vec3(0.96, 1.0, 1.0)';
+
+/**
+ * Light of the floodlights (floodLight) on the same surface: even over the ground, soft at its edge and
+ * weaker above the masts. Near the ground it takes the place of the orange lamps (lampSum).
+ */
+export const FLOOD_GLSL = /* glsl */ `
+    vec3 floodLight = vec3(0.0);
+    if (uFlood.w > 0.0) {
+      float floodOn = (1.0 - smoothstep(uFlood.z, uFlood.z * 1.7, distance(vFogWorld.xz, uFlood.xy))) * (1.0 - 0.85 * smoothstep(5.0, 16.0, vFogWorld.y));
+      floodLight = ${FLOOD_COLOR} * uFlood.w * floodOn * (0.6 + 0.4 * lampN.y);
+      lampSum *= 1.0 - 0.85 * floodOn * min(uFlood.w, 1.0);
     }
 `;
 
@@ -178,6 +196,7 @@ export function installHaze(): void {
   uniform vec3 uSunColor;
   uniform float uDay;
   uniform vec4 uLamps[8];
+  uniform vec4 uFlood;
   uniform vec4 uTorch;
   uniform vec4 uTorchDir;
   uniform sampler2D uTorchMap;
@@ -202,12 +221,19 @@ ${WET_PARS_GLSL}
     );
   // Warm pools of light under the lamps, only computed after sunset.
   THREE.ShaderChunk.lights_fragment_end += `
+#define FLOOD_KEY 0.34
 #ifdef USE_FOG
   if (uDay < 0.7) {
     vec3 lampN = inverseTransformDirection(normal, viewMatrix);
-${LAMP_GLSL}    #ifdef LAMP_SHARE
+${LAMP_GLSL}${FLOOD_GLSL}    #ifdef LAMP_SHARE
       lampSum *= LAMP_SHARE; // plants-material.ts: little of it gets into a crown
+      floodLight *= LAMP_SHARE;
     #endif
+    #if NUM_DIR_LIGHTS > 0
+      // The shadow of the moon, already looked up, serves as the one of the strongest mast.
+      if (uFlood.w > 0.0) floodLight *= mix(1.0 - FLOOD_KEY, 1.0, clamp(directLight.color.g / max(directionalLights[0].color.g, 1e-4), 0.0, 1.0));
+    #endif
+    reflectedLight.directDiffuse += diffuseColor.rgb * floodLight;
     reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.72, 0.43) * lampSum * 6.5;
     if (uTorch.w > 0.0) {
 ${TORCH_GLSL}      reflectedLight.directDiffuse += diffuseColor.rgb * torchLight;

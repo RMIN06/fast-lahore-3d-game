@@ -13,7 +13,7 @@ type Card = GameCard | ((mode: string) => GameCard);
 const bat: GameCard = {
   goal: 'Hit the ball when the needle is in the green, and run.',
   keys: [
-    ['Mouse', 'turn the arrow to a gap (or A D)'],
+    ['Mouse', 'turn the arrow until it is green (or A D)'],
     ['Left click', 'hit along the ground, for a four'],
     ['Right click', 'hit high, for a six'],
     ['Space', 'block'],

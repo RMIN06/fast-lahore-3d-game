@@ -35,7 +35,11 @@ export class Commentary extends Commentator<Slot> {
 export const shotSlot = (shot: ShotName, up: number): Slot => {
   if (shot === 'block') return 'block';
   if (up > 0.3) return 'high';
-  if (shot === 'cut' || shot === 'late cut') return 'cut';
+  if (shot === 'cut' || shot === 'late cut' || shot === 'upper cut')
+    return 'cut';
+  if (shot === 'flick') return 'glance';
+  if (shot === 'slog sweep') return 'sweep';
+  if (shot === 'hook') return 'pull';
   if (shot === 'pull' || shot === 'sweep' || shot === 'glance') return shot;
   return 'drive';
 };

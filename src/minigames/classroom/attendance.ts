@@ -1802,7 +1802,7 @@ export class AttendanceRush implements Session {
           ? 'You tip to the left: press D'
           : 'You tip to the right: press A';
       case 'push':
-        return 'Shut! Push';
+        return 'The door is shut. You push it open...';
       case 'in':
         return this.t > 1.5
           ? `Press Space: "Present, ${this.title}!"`
