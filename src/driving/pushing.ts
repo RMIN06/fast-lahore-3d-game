@@ -41,10 +41,9 @@ function ways(): [number, number][] {
       g.position[1],
     ]),
     ...campus.buildings.flatMap((b) =>
-      (b.entries ?? []).map((e): [number, number] => [
-        e.position[0],
-        e.position[1],
-      ]),
+      (b.entries ?? []).flatMap((e): [number, number][] =>
+        e.position ? [[e.position[0], e.position[1]]] : [],
+      ),
     ),
     [mouth.x, mouth.z],
   ];

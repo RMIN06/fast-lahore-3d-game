@@ -575,7 +575,7 @@ describe('on the campus', () => {
     fleet.remove(v);
     view.car = undefined;
     const m = fleet.moved.get(p)!,
-      door = campus.buildings.find((b) => b.id === 'F')!.entries![0]!.position;
+      door = campus.buildings.find((b) => b.id === 'F')!.entries![0]!.position!;
     [m.x, m.z] = [door[0], door[1]];
     [p.x, p.z] = [door[0], door[1]];
     camera.position.set(door[0], 1.6, door[1]);
