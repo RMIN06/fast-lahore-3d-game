@@ -42,14 +42,17 @@ const inject = (s: { fragmentShader: string }, chunk: string, code: string) => {
 /** Large-scale noise breaks up texture tiling; walls also get damp, dusty feet. */
 const weather =
   (amount: number, wall: boolean): Patch =>
-  (s) =>
+  (s) => {
+    // Not written into the shader: materials that differ in nothing else share one.
+    s.uniforms.uStains = { value: amount };
+    inject(s, 'common', 'uniform float uStains;');
     inject(
       s,
       'map_fragment',
       `
     vec2 wUv = ${wall ? 'vec2(vW.x + vW.z, vW.y)' : 'vW.xz'};
     float wN = nFbm(wUv * 0.35) + 0.5 * nFbm(wUv * 1.9);
-    diffuseColor.rgb *= 1.0 + (wN - 0.72) * ${amount.toFixed(2)};
+    diffuseColor.rgb *= 1.0 + (wN - 0.72) * uStains;
     ${
       wall
         ? `float damp = smoothstep(1.3, 0.0, vW.y + nFbm(vec2(wUv.x * 1.3, 3.0)) * 0.9);
@@ -58,6 +61,7 @@ const weather =
         : ''
     }`,
     );
+  };
 
 type Row = [
   set: string,
@@ -380,7 +384,9 @@ export function worldMaterial(
         roughness: 0.55,
         envMapIntensity: 0.55,
       });
-    patch(m, `w-${name}`, (s) => {
+    // The driver builds each shader for half a second: what looks alike is built once.
+    const kind = extra ? name : !amount ? 'even' : wall ? 'wall' : 'ground';
+    patch(m, `w-${kind}`, (s) => {
       if (name === 'grass' || name === 'grass_dry') {
         inject(s, 'packing', LAWN_GLSL);
         // A lawn does not mirror the sky at low angles as a flat floor would; same as the blades.
