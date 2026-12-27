@@ -1,9 +1,10 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import type { Venue } from '../venue';
 import { Robot } from '../sports/robot';
 import type { Brain, RobotOptions } from '../sports/robot';
 import { DEG, SIDES, wayFor } from './batting';
 import { batPlane, KINDS } from './bowling';
+import { FieldEditor } from './field-editor';
 import { cricket } from './game';
 import type { Cricket } from './game';
 import { JOINED } from './joined';
@@ -150,6 +151,60 @@ describe('a cricket match from the first question to the last ball', () => {
       },
       { at: 0.5, do: 'swing', aim: 0, how: 'ground' },
     ]);
+  }, 30_000);
+
+  test('the match stands still while the field is set; Esc keeps the old one', () => {
+    JOINED.field = true;
+    let answer: 'open' | 'saved' | 'left' = 'open';
+    const spies = [
+      vi.spyOn(FieldEditor.prototype, 'start').mockImplementation(function (
+        this: FieldEditor,
+      ) {
+        this.open = true;
+        answer = 'open';
+      }),
+      vi.spyOn(FieldEditor.prototype, 'leave').mockImplementation(() => {
+        answer = 'left';
+      }),
+      vi.spyOn(FieldEditor.prototype, 'update').mockImplementation(function (
+        this: FieldEditor,
+      ) {
+        this.open = answer === 'open';
+        return answer;
+      }),
+    ];
+    try {
+      const robot = new Robot({ seed: 3, fps: 60, timing: 0, reaction: 0 });
+      const game = cricket.start(robot.context(venue), 'bowling') as Cricket;
+      const inner = game as unknown as { editor: FieldEditor; field: string };
+      const go = (seconds: number, brain: Brain<Cricket> = () => {}) =>
+        robot.play(game, brain, seconds);
+      game.act('go');
+      go(20);
+      expect(game.phase).toBe('ready');
+      const open = (n: number) =>
+        go(0.3, (r) => r.once('field', n, () => r.press(r.now, 'KeyF')));
+      open(1);
+      expect(inner.editor.open).toBe(true);
+      const at = game.wait;
+      go(2);
+      expect(game.wait).toBe(at);
+      expect(game.escape()).toBe(true);
+      go(2);
+      expect([inner.editor.open, inner.field]).toEqual([false, 'normal']);
+      expect(game.hud().question).toBeUndefined();
+      open(2);
+      answer = 'saved';
+      go(2);
+      expect([inner.editor.open, inner.field]).toEqual([false, 'own']);
+      expect(game.phase).toBe('ready');
+      game.escape();
+      expect(game.hud().question?.options).toContain('Set the field');
+      game.dispose();
+    } finally {
+      JOINED.field = false;
+      for (const s of spies) s.mockRestore();
+    }
   }, 30_000);
 
   test('the light is a row of the setup once it is joined', () => {
