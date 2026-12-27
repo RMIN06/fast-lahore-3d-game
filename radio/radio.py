@@ -1,6 +1,6 @@
 """New voices for two callers of the campus radio, invented by the computer (VoxCPM2): men, about 100 to 150 Hz.
 python radio/radio.py voice <call> <share> <shares>   takes of line 1, each with a voice of its own
-python radio/radio.py lines <call> <line>             the best take becomes the voice; one more line with it
+python radio/radio.py lines <call> <line>             one more line with the chosen voice, radio/<call>-1.wav
 Every take is checked: pitch, length, the words by speech recognition, cut-off tops."""
 import difflib, json, pathlib, shutil, subprocess, sys, unicodedata, wave
 import numpy as np
@@ -45,8 +45,8 @@ if what == "voice":
         v = d["voices"][k % len(d["voices"])]; got.append(take(call, "1", f"{v}, {d['lines']['1'][0]}", 200 + k, None, out / f"{call}-1.{k}.wav"))
     name = f"voice-{call}-{share}"
 else:
-    n = sys.argv[3]; all_ = [x for f in pathlib.Path("in").glob(f"**/voice-{call}-*.json") for x in json.loads(f.read_text(encoding="utf8"))]
-    best = max(all_, key=lambda x: x["score"]); ref = next(pathlib.Path("in").glob(f"**/{best['file']}")); print("voice", best, flush=True)
+    # One take is the voice of a call for all its lines: radio/<call>-1.wav, chosen after the job "voice".
+    n = sys.argv[3]; ref = pathlib.Path(f"radio/{call}-1.wav")
     for k in range(12):
         x = take(call, n, d["lines"][n][0], 300 + k, ref, out / f"{call}-{n}.{k}.wav"); got.append(x)
         if x and x["score"] >= (0.95 if d["tongue"] == "en" else 0.8) or k > 6 and max(y["score"] for y in got if y) >= (0.88 if d["tongue"] == "en" else 0.7): break

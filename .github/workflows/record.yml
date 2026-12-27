@@ -77,9 +77,9 @@ jobs:
           name: voices-funky
           path: out
           retention-days: 3
-  # Two callers of the campus radio, runs when the commit speaks of the radio: first a voice, then the lines with it.
+  # Two callers of the campus radio, runs when the commit speaks of the radio: "radio voice" makes takes of a voice, "radio lines" the lines with the chosen one.
   voice:
-    if: ${{ contains(github.event.head_commit.message, 'radio') }}
+    if: ${{ contains(github.event.head_commit.message, 'radio voice') }}
     strategy:
       fail-fast: false
       matrix:
@@ -112,12 +112,12 @@ jobs:
           path: out
           retention-days: 3
   lines:
-    needs: voice
+    if: ${{ contains(github.event.head_commit.message, 'radio lines') }}
     strategy:
       fail-fast: false
       matrix:
-        call: [rickshaw, samosa]
-        line: ['2a', '2b', '3a', '3b', '4', '5a', '5b']
+        call: [samosa]
+        line: ['3a', '3b']
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
@@ -137,10 +137,6 @@ jobs:
           echo "b09cd3afab454f23922632fd474aa0d5d667e128e8bf36e81e77ec7e71fac64b  model/lm.gguf" | sha256sum -c
           echo "2d0be367461d11e12a8544487491936a8f1d61d70d5313bb25dd50a4693be2ee  model/mm.gguf" | sha256sum -c
           ls llama | head -40
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: voice-${{ matrix.call }}-*
-          path: in
       - run: LD_LIBRARY_PATH=llama python radio/radio.py lines ${{ matrix.call }} ${{ matrix.line }}
       - if: always()
         uses: actions/upload-artifact@v4
