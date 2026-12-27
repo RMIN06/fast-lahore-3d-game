@@ -103,6 +103,9 @@ async function read(file: string, response: Response): Promise<ArrayBuffer> {
 const urgent = () =>
   [...jobs.values()].some((j) => !j.here && turnOf(j) < LATER);
 
+/** Has everything arrived that play cannot begin without? */
+const allHere = () => needed(GAME_BYTES).every((file) => complete.has(file));
+
 /** Files that can wait are held back no longer than this for `fetchBetween` (ms). */
 const HOLD_AT_MOST = 15_000;
 
@@ -117,8 +120,7 @@ export function fetchBetween(work: () => Promise<unknown>): void {
 
 function next(): void {
   // What can wait does not take a share of a slow line from what cannot.
-  const urgently = urgent();
-  for (const work of urgently || !jobs.size ? [] : between.splice(0)) {
+  for (const work of between.length && allHere() ? between.splice(0) : []) {
     holding += 1;
     let held = true;
     const release = () => {
@@ -131,7 +133,7 @@ function next(): void {
     const late = setTimeout(release, HOLD_AT_MOST);
     void work().then(release, release);
   }
-  const hurry = urgently || holding > 0;
+  const hurry = holding > 0 || urgent();
   while (running < AT_ONCE) {
     let best: Job | undefined,
       turn = Infinity;

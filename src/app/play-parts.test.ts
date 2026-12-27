@@ -3,7 +3,9 @@ import { expect, test } from 'vitest';
 
 const importsOf = (file: string) =>
   [
-    ...readFileSync(file, 'utf8').matchAll(/import\(\s*'(\.\.\/[^']+)',?\s*\)/g),
+    ...readFileSync(file, 'utf8').matchAll(
+      /import\(\s*'(\.\.\/[^']+)',?\s*\)/g,
+    ),
   ].map((m) => m[1]!);
 
 test('everything GameScreen adds when the campus stands is fetched just before', () => {
