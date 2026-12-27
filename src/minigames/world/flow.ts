@@ -1,5 +1,6 @@
 import { Group, InstancedMesh } from 'three';
 import { playSound } from '../../systems/audio-events';
+import { useMiniGameStore } from '../../state/minigame-store';
 import { usePlayerStore } from '../../state/player-store';
 import { yawTo } from '../kit';
 import type {
@@ -165,6 +166,12 @@ export abstract class WorldGame implements Session {
     return Math.hypot(f[0] - target[0]!, f[2] - target[2]!);
   }
 
+  /** Esc in the play opens the menu; while one still reads it leaves at once. */
+  escape(): boolean {
+    if (this.phase !== 'play') return false;
+    useMiniGameStore.getState().openMenu();
+    return true;
+  }
   hud(): MiniGameHud {
     const brief = this.phase === 'brief' && this.brief;
     const { text, tone, key, until } = this.note;
