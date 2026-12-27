@@ -43,6 +43,8 @@ What the campus itself got later also stays on the own computer:
 - **Fights:** only with people of the campus, never with a friend. The others see neither the blows nor the man who fights, nor the guard.
 - **Round map:** it shows no friends.
 
+"Lost in the fog" is one search for all (`games/fogfriend.ts`): the same Zain, a stranger who was asked is ruled out for everybody, a thing that was found shows everybody the way, and whoever finds Zain finds him for the group.
+
 "Campus after dark" is one night for all (`games/afterdark.ts`): three boxes in any order and by anybody, also two friends at one box, and a generator that needs the pulls of all who are there. Everybody repeats all he knows, and it only ever grows.
 
 In basketball one against one everybody moves his own body and sends it. Only the computer of whoever had the ball last says what becomes of it, every such word has a number, and the others ask it (`games/basketball-duel.ts`). With more than two friends the next pair comes on after every basket.

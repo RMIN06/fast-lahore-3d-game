@@ -345,38 +345,6 @@ describe('round the campus', () => {
     expect(table[2]).toBe('2. Friend: 0 points');
   });
 
-  test('fogfriend: the voices stand at the same places in every round', async () => {
-    const m = friends('fogfriend', 'rounds');
-    await m.open();
-    type Fog = {
-      round: number;
-      callers: { who: { at: Vec3 } }[];
-      used: number;
-    };
-    const places = m.all.map(() => new Map<number, Vec3[]>());
-    const { seconds, table } = await m.end((f) => {
-      read(f);
-      const { round, callers, used } = inside<Fog>(f);
-      const mine = places[m.all.indexOf(f)]!;
-      if (round < 0 || !callers.length) return;
-      if (!mine.has(round))
-        mine.set(
-          round,
-          callers.map((c) => [...c.who.at]),
-        );
-      // One finds him after ten seconds, the other one never does.
-      if (f === m.a && used > 10) {
-        f.ctx.player.teleport([...callers[0]!.who.at]);
-        f.press('KeyE');
-      }
-    });
-    expect(places[0]!.size).toBe(3);
-    expect(places[1]).toEqual(places[0]);
-    expect(m.a.points).toBeGreaterThan(200);
-    expect(seconds).toBeLessThan(500);
-    expect(table[2]).toBe('2. Friend: 0 points');
-  });
-
   test.each(['gate5-f', 'garden-loop', 'gate3-cafe'])(
     'ghostrace %s: the same jogger, and rings count on the way',
     async (mode) => {

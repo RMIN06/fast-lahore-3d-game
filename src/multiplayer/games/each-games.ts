@@ -165,8 +165,6 @@ const GAMES: Partial<Record<MiniGameId, EachGame>> = {
     unit: 'points',
     limit: 480,
   },
-  // Three rounds of 2, 2.5 and 3 minutes at most.
-  fogfriend: { open: same('fogfriend'), unit: 'points', limit: 500 },
   ghostrace: {
     open: same('ghostrace'),
     // A hundred for each ring, and ten for each second before the ghost goes home.

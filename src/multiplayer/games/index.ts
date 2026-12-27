@@ -128,7 +128,14 @@ export const SHARED_GAMES: readonly SharedGame[] = [
   each('sneakphone', 'khansi', 'achanak', 'radar'),
   each('raindash'),
   each('photohunt'),
-  each('fogfriend'),
+  {
+    id: 'fogfriend',
+    modes: MINIGAMES.fogfriend.modes.map((m) => m.id),
+    sides: 'each',
+    start: later('fogfriend', () =>
+      import('./fogfriend').then((m) => m.startFog),
+    ),
+  },
   each('ghostrace'),
   {
     id: 'afterdark',
