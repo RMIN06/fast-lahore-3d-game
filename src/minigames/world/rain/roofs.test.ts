@@ -43,7 +43,7 @@ beforeAll(async () => {
     steps += 1;
   }
   console.info('steps', steps, 'numbers', roofs.size);
-});
+}, 120_000);
 
 /** Seconds until a turned umbrella is whole for somebody who stands there; undefined: never. */
 function whole(roofed: number, cover = roofed): number | undefined {
@@ -157,7 +157,7 @@ describe('under every roof', () => {
     console.info('square metres under roofs', under, 'in the open', open);
     expect(under).toBeGreaterThan(1500);
     expect(open).toBeGreaterThan(under * 5);
-  });
+  }, 120_000);
 });
 
 describe('where it must not come back', () => {

@@ -63,7 +63,8 @@ export class Roofs {
   /** All of them are in the index. */
   ready = false;
   /** Corners of what lies over a head: x y z of three points each. */
-  private readonly cells = new Map<number, number[]>();
+  private readonly cells = new Map<number, Float32Array>();
+  private readonly lists = new Map<number, number[]>();
   private readonly work: Generator<void, void>;
 
   constructor(meshes: readonly Mesh[]) {
@@ -102,6 +103,11 @@ export class Roofs {
         this.add(...p);
       }
     }
+    yield;
+    // Packed, it takes half the memory.
+    for (const [key, list] of this.lists)
+      this.cells.set(key, new Float32Array(list));
+    this.lists.clear();
   }
 
   private add(a: Vector3, b: Vector3, c: Vector3) {
@@ -114,8 +120,8 @@ export class Roofs {
     for (let x = Math.floor(Math.min(a.x, b.x, c.x) / CELL); x <= x1; x += 1)
       for (let z = Math.floor(Math.min(a.z, b.z, c.z) / CELL); z <= z1; z++) {
         const key = keyOf(x, z);
-        let list = this.cells.get(key);
-        if (!list) this.cells.set(key, (list = []));
+        let list = this.lists.get(key);
+        if (!list) this.lists.set(key, (list = []));
         list.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
       }
   }
