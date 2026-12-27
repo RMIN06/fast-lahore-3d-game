@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import type { SharedCricket } from '../src/multiplayer/games/cricket';
+import type { z } from 'zod';
+import type {
+  SharedCricket,
+  cricketEvent,
+} from '../src/multiplayer/games/cricket';
 import { now, overs, scoreOf } from '../src/minigames/cricket/match';
 import {
   isOver,
@@ -162,7 +166,7 @@ const until = (
   );
 
 /** The leader offers, the others say yes, everybody stands on the ground. */
-async function begin(pages: Page[]) {
+async function begin(pages: Page[], players = pages.length) {
   const [leader, ...others] = pages;
   await leader!.evaluate(() =>
     window.__room!.store.getState().offerGame('cricket', 'match', 'two', 8),
@@ -171,7 +175,8 @@ async function begin(pages: Page[]) {
     await page.waitForFunction(() => window.__room!.store.getState().offer);
     await page.evaluate(() => window.__room!.store.getState().answer(true));
   }
-  await startTeams(leader!, pages.length);
+  // Alone there are no teams to make: the room starts by itself.
+  if (players > 1) await startTeams(leader!, players);
   for (const page of pages) await until(page, {});
 }
 
@@ -214,6 +219,8 @@ class Plain {
   match: Match | undefined;
   you = '';
   private leader = '';
+  /** So many have to say yes to his offer. */
+  private wanted = 2;
   private busy = '';
   private set = -1;
   /** Seconds from the hand of the bowler to the bat. */
@@ -252,7 +259,8 @@ class Plain {
   get leads() {
     return this.leader !== '' && this.leader === this.you;
   }
-  offer() {
+  offer(wanted: number) {
+    this.wanted = wanted;
     this.send({
       t: 'offer',
       game: 'cricket',
@@ -261,13 +269,18 @@ class Plain {
       most: 8,
     });
   }
+  /** Goes out of the room for good. */
+  leave() {
+    this.send({ t: 'leave' });
+  }
   quit() {
     if (this.match) this.send({ t: 'quit', match: this.match.id });
   }
   private send(m: ClientMessage) {
     this.socket.send(JSON.stringify(m));
   }
-  private play(e: unknown) {
+  /** Typed: the page drops words that are not exactly those of the game. */
+  private play(e: z.input<typeof cricketEvent>) {
     if (this.match) this.send({ t: 'play', match: this.match.id, e });
   }
   private hear(m: ReturnType<typeof serverMessage.parse>) {
@@ -278,7 +291,7 @@ class Plain {
     else if (m.t === 'offer' && m.offer && !m.offer.joined.includes(this.you))
       this.send({ t: 'answer', offer: m.offer.id, yes: true });
     else if (m.t === 'offer' && m.offer && this.leads) {
-      if (m.offer.joined.length > 1)
+      if (m.offer.joined.length >= this.wanted)
         this.send({ t: 'begin', offer: m.offer.id });
     } else if (m.t === 'match') {
       if (m.match && m.match.id !== this.match?.id) this.log = '';
@@ -319,6 +332,7 @@ class Plain {
       (mine(batter) || 'bot' in batter || heard === 'set') &&
       once('bowl')
     ) {
+      this.play({ k: 'up', b });
       this.later(1500, () =>
         this.play({ k: 'run', b, on: true, field: 'normal' }),
       );
@@ -333,6 +347,7 @@ class Plain {
           time: 0.74,
           noball: false,
           hits: [],
+          own: [],
           slip: 0,
         });
         this.act('bowl');
@@ -343,7 +358,12 @@ class Plain {
       if (this.busy === `bat${b}`) return;
       this.busy = `bat${b}`;
       // One run every time; the others follow that, whatever they have seen.
-      const swing = { at: this.flight, do: 'swing', aim: 0.4, how: 'ground' };
+      const swing = {
+        at: this.flight,
+        do: 'swing',
+        aim: 0.4,
+        how: 'ground',
+      } as const;
       const hit = Math.ceil(this.flight * 10);
       for (let k = 1; k <= 30; k += 1)
         this.later(200 + k * 100, () =>
@@ -409,7 +429,7 @@ test('a page and a friend play a whole match: the same score after every ball', 
   await prepare(page);
   const friend = new Plain(friends.code, 'Friend 2');
   await peers(page, 1);
-  await begin([page]);
+  await begin([page], 2);
   const first = await firstOnPage(page);
   // The seed says which comes first.
   await Promise.all([
@@ -466,7 +486,8 @@ test('three friends and a computer player: the host leaves, the others play on',
     host.you,
   );
   await expect.poll(() => host.leads).toBe(true);
-  host.offer();
+  // Everybody has to be in: who misses the offer would only watch.
+  host.offer(3);
   await page.waitForFunction(() => window.__room!.store.getState().offer);
   await page.evaluate(() => window.__room!.store.getState().answer(true));
   await until(page, {});
@@ -477,17 +498,17 @@ test('three friends and a computer player: the host leaves, the others play on',
   expect(match.host).toBe(host.you);
   await until(page, { role: 'watch', phase: 'play', live: true });
   await shoot(page, 'watcher');
-  await until(page, { at: 3, phase: 'ready' });
 
+  // In the middle of a ball, whoever bats or bowls it.
   host.quit();
   await expect.poll(async () => (await matchOf(page))?.host).not.toBe(host.you);
-  // Past the next change of players: everybody has had a turn.
+  // Past the next change of players, which comes every six balls.
   const from = (await seen(page))!.at;
-  await until(page, { at: from + 7, phase: 'ready' });
+  await until(page, { at: from + 6, phase: 'ready' });
   const { log } = (await seen(page))!;
   expect(third.log.slice(0, log.length)).toBe(log);
   expect(agree(await scoresOf(page), third.log, first)).toBeGreaterThan(
-    from + 5,
+    from + 4,
   );
   host.close();
   third.close();
@@ -572,20 +593,25 @@ test('alone against the computer: batting and bowling, and a second match', asyn
   const friends = await openFriends(browser, 1);
   const page = friends.pages[0]!;
   await prepare(page);
+  // The panel offers games as soon as a friend is in the room.
+  const friend = new Plain(friends.code, 'Friend 2');
+  await peers(page, 1);
   // From the panel, where the mouse is free: the game takes it by itself.
   const panel = page.getByTestId('friends-panel');
   const row = panel.getByTestId('shared-cricket');
   const locked = () =>
     page.evaluate(() => Boolean(document.pointerLockElement));
   await page.keyboard.press('o');
-  await row.getByRole('button', { name: 'Take me there' }).click();
-  await expect(panel).toHaveCount(0);
-  await page.keyboard.press('o');
   const offer = row.getByRole('button', { name: /^Offer/ });
   await expect(offer).toBeEnabled();
   expect(await locked()).toBe(false);
   await offer.click();
+  await expect(panel).toHaveCount(0);
+  // The friend goes home before the start: the computer plays for him.
+  friend.leave();
+  await peers(page, 0);
   await until(page, {});
+  expect((await matchOf(page))!.teams.flat()).toContainEqual({ bot: 1 });
   await expect.poll(locked).toBe(true);
   await Promise.all(
     ['bat', 'bowl'].map((role) =>
