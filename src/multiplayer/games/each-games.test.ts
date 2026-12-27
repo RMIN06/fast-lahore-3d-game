@@ -636,4 +636,27 @@ describe('stories', () => {
       expect(await ends(m, {}, {})).toHaveLength(3);
     },
   );
+  test.each([
+    ['planes', { metres: 8.2 }, { metres: 8.7 }, '87', '82'],
+    ['poems', { wahs: 3 }, { wahs: 5 }, '5', '3'],
+    // The fourth place is not better than the first.
+    [
+      'puddles',
+      { place: 4, seconds: 90 },
+      { place: 1, seconds: 60 },
+      '600',
+      '570',
+    ],
+  ])(
+    'societyweek %s: the better one wins',
+    async (mode, a, b, first, second) => {
+      const m = friends('societyweek', mode);
+      await m.open();
+      expect(await ends(m, a, b)).toEqual([
+        'Everybody:',
+        `1. Friend: ${first} points`,
+        `2. You: ${second} points`,
+      ]);
+    },
+  );
 });

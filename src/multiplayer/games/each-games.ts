@@ -273,7 +273,15 @@ const GAMES: Partial<Record<MiniGameId, EachGame>> = {
     'points',
     1200,
   ),
-  societyweek: story('societyweek', undefined, 'points', 660),
+  societyweek: {
+    ...story('societyweek', undefined, 'points', 660),
+    // Ten for each metre of the plane, the seconds the boat had left, or the
+    // lines the hall liked: on the way the sign shows a place or no points.
+    final: ({ score: { metres, seconds, wahs = 0 } }) => {
+      if (metres !== undefined) return metres * 10;
+      return seconds === undefined ? wahs : left(660, seconds);
+    },
+  },
   bombfblock: {
     ...story(
       'bombfblock',
