@@ -327,7 +327,7 @@ export default {
     },
   },
   glass: {
-    lufs: -18,
+    lufs: -21,
     takes: 3,
     out: 0.3,
     make: (sr, r): Buf => {

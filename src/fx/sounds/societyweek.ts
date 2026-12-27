@@ -301,7 +301,7 @@ export default {
   },
   /** Something fries. */
   fry: {
-    lufs: -30,
+    lufs: -31,
     takes: 1,
     loop: true,
     make: (sr, r) => {
@@ -414,7 +414,7 @@ export default {
     },
   },
   blow: {
-    lufs: -26,
+    lufs: -30,
     takes: 1,
     loop: true,
     make: (sr, r) => breath(sr, r, true, 5.5, 1250),
@@ -524,25 +524,29 @@ export default {
   },
   /** Two fingers in the mouth: go! */
   whistle: {
-    lufs: -22,
+    lufs: -25,
     takes: 1,
     out: 0.03,
     make: (sr, r) => {
       const n = seconds(sr, 0.75);
       const out = buf(n);
-      let p = 0;
+      let p = 0,
+        air = 0;
       for (let i = 0; i < n; i += 1) {
         const k = i / n;
         const f =
           k < 0.3
-            ? 1700 + 1500 * (k / 0.3)
+            ? 1500 + 1100 * (k / 0.3)
             : k < 0.55
-              ? 3200 - 1500 * ((k - 0.3) / 0.25)
-              : 1700 + 1700 * ((k - 0.55) / 0.45);
+              ? 2600 - 1100 * ((k - 0.3) / 0.25)
+              : 1500 + 1250 * ((k - 0.55) / 0.45);
         p += f / sr;
-        out[i] = Math.sin(TAU * p) * (0.85 + 0.15 * r());
+        // Two lips and some breath: the edge is off.
+        air = air * 0.55 + (r() * 2 - 1) * 0.45;
+        out[i] =
+          Math.sin(TAU * p) + 0.35 * Math.sin(TAU * p * 0.982) + 0.3 * air;
       }
-      return shape(out, attackDecay(sr, 0.02, 2.4));
+      return shape(out, attackDecay(sr, 0.045, 2.4));
     },
   },
 } satisfies Recipes;

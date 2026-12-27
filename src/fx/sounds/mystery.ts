@@ -70,7 +70,7 @@ export default {
   },
   /** ... and is caught between two fingers. */
   catch: {
-    lufs: -21,
+    lufs: -23,
     takes: 3,
     out: 0.03,
     make: (sr, r) => {
@@ -124,7 +124,7 @@ export default {
   },
   /** One hand through a heap of dry leaves. */
   leaves: {
-    lufs: -20,
+    lufs: -22,
     takes: 5,
     out: 0.08,
     make: (sr, r) => {
@@ -234,7 +234,7 @@ export default {
   },
   /** Plastic legs over stone. */
   drag: {
-    lufs: -19,
+    lufs: -21,
     takes: 3,
     out: 0.08,
     make: (sr, r) => {
@@ -272,7 +272,7 @@ export default {
   },
   /** Tape off the roll: RRRIP. */
   tape: {
-    lufs: -17,
+    lufs: -23,
     takes: 3,
     out: 0.03,
     make: (sr, r) => {
@@ -299,11 +299,12 @@ export default {
       const n = seconds(sr, long);
       mix(
         out,
-        shape(band(white(n, r), sr, 4200, 0.6), (i) => 0.5 * (i / n)),
+        shape(band(white(n, r), sr, 2600, 0.6), (i) => 0.4 * (i / n)),
       );
       // Torn off at the end.
-      burst(out, sr, r, long + 0.004, 0.05, 'band', 2900, 0.7, 1.3, 0.0008);
-      return out;
+      burst(out, sr, r, long + 0.004, 0.05, 'band', 2000, 0.7, 1.1, 0.002);
+      // Warm and close, without the scream of the glue.
+      return low(low(out, sr, 4000), sr, 4000);
     },
   },
   /** Two torn edges meet; a thumb presses the tape down. */
@@ -503,7 +504,7 @@ export default {
   },
   /** Something small waits close by: tick. */
   tick: {
-    lufs: -31,
+    lufs: -34,
     takes: 4,
     out: 0.015,
     make: (sr, r) => {
@@ -514,8 +515,8 @@ export default {
         0.002,
         vary(
           [
-            [1650, 0.7, 0.016],
-            [2980, 0.5, 0.012],
+            [1150, 0.7, 0.016],
+            [2100, 0.35, 0.012],
           ],
           r,
           0.05,
@@ -523,7 +524,7 @@ export default {
         1,
         0.0005,
       );
-      return burst(out, sr, r, 0.002, 0.014, 'band', 4300, 1, 0.3, 0.0004);
+      return burst(out, sr, r, 0.002, 0.014, 'band', 2400, 1, 0.25, 0.001);
     },
   },
   /** Glitter: hundreds of very small grains falling on glass. */
