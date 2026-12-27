@@ -195,7 +195,8 @@
   top: 68px;
   right: 34px;
   box-sizing: border-box;
-  width: min(460px, calc(100% - 770px));
+  /* Your player stands at two thirds of the picture: the board begins behind his arm. */
+  width: min(460px, calc(28% - 34px));
   padding: 18px 22px 14px;
   border-left: 6px solid var(--lamp);
   background: #070c1ad1;
@@ -327,10 +328,30 @@
   }
   .ground__keys {
     right: 22px;
-    width: min(440px, calc(100% - 660px));
+    width: calc(28% - 22px);
   }
   .ground h2 {
     font-size: 62px;
+  }
+}
+/* Six rows of choices also fit into 768 lines, and into 1080 drawn larger. */
+@media (max-height: 860px), (min-width: 1600px) and (max-height: 1130px) {
+  .ground h2 {
+    font-size: 56px;
+  }
+  .ground__rows {
+    gap: 10px;
+    margin: 18px 0 20px;
+  }
+  .ground__row button {
+    height: 40px;
+  }
+  .ground .ground__go {
+    height: 58px;
+    font-size: 26px;
+  }
+  .ground__help {
+    margin-top: 10px;
   }
 }
 @media (max-height: 720px) {
