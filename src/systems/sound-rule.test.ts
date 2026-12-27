@@ -47,6 +47,10 @@ const ALLOWED: Record<string, RegExp> = {
     /^fx-mystery-(flutter|catch|develop|leaves|wipe|lift|book|drag|tape|press|tooth|bolt|lid|spring|wings|turn|tick|glitter|pocket)$/,
   'the remade games: tools, engines, stones, glass, doors, paper, night animals':
     /^fx-(bike|bomb|caught|demo|drive|exam|lab|laugh|night|paper|quiz|ui)-[\w-]+$/,
+  'driving into things: leaves and twigs, panes of glass':
+    /^fx-(bush|shatter)-[\w-]+$/,
+  'an accident: a dull hit, a fall, one breath':
+    /^fx-accident-(hit|thud|breath)$/,
   'the duff':
     /^duff-win$|^(well-done|too-bad|checkpoint|go-start)$|^rhythm-(courtyard|long-way|lamps-on|at-the-gate)$/,
 };
