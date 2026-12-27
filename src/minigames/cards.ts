@@ -142,8 +142,9 @@ const parkingpuzzle: GameCard = {
     ['Arrows', 'push the chosen one (or WASD)'],
     ['Q / E', 'choose another one'],
     ['U', 'take a move back'],
-    ['H', 'help'],
+    ['H', 'show the next move'],
     ['R', 'start the yard again'],
+    ['N / B', 'next yard, yard before'],
   ],
 };
 const streetcricket: GameCard = {
