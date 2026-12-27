@@ -2,6 +2,7 @@ import type { VehicleKind } from '../realism/manifest';
 import type { Vec3 } from '../systems/player-controller';
 import type { Circle } from './parts';
 import type { Drive } from './drive';
+import type { Vehicle } from './fleet';
 
 // What other games may ask of driving (the escape from F Block, the friend with
 // the motorbike). Everything is safe to call at any time; before driving has been
@@ -28,6 +29,8 @@ export interface VehicleNow {
   /** Along the nose, negative backwards (m/s). */
   ahead: number;
 }
+/** A vehicle as those see it who sit in it. */
+export type Cabin = Pick<Vehicle, 'spec' | 'motion' | 'model'>;
 export interface PlacedVehicle {
   readonly id: string;
   now(): VehicleNow;
@@ -55,6 +58,8 @@ export function whenReady(f: () => void): void {
 
 /** The vehicle the player sits in; undefined on foot. */
 export const current = (): VehicleNow | undefined => drive?.now();
+/** For friends who sit in it: how it moves and the body they belong to. */
+export const cabin = (): Cabin | undefined => drive?.cabin();
 /** Is the player at the wheel, and are the keys those of the vehicle? */
 export const isDriving = (): boolean => drive?.driving ?? false;
 

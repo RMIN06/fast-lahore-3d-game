@@ -172,6 +172,7 @@ function findFocus(s: Sim, feet: Vec3, yaw: number): Interactable | undefined {
       near.push(t);
   // Parked cars and motorbikes.
   if (driver.near) near.push(...driver.near(feet));
+  if (driver.friends) near.push(...driver.friends.near(feet));
   const eye = { x: feet[0], y: feet[1] + 1.5, z: feet[2] };
   return pickFocus(feet, yaw, near, (c) => {
     const to = {
@@ -340,6 +341,7 @@ export function PlayerRig() {
               // still wants to put the player back.
               if (!sim.current) return;
               driver.drop?.();
+              driver.friends?.drop();
               player.teleport(feet);
               lastFeet.current = undefined;
             },
@@ -576,6 +578,7 @@ export function PlayerRig() {
     if (input.consume('toggleCamera')) state.setMode(toggledMode(state.mode));
     if (state.teleport) {
       driver.drop?.();
+      driver.friends?.drop();
       if (tasks.seated) tasks.setSeated(undefined);
       s.furniture.update(state.teleport.position);
       s.player.teleport(state.teleport.position);
