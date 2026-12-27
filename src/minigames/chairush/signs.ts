@@ -117,7 +117,7 @@ export const SIGNS: readonly Sign[] = [
 const PAD = 0.3,
   CAP = 1.15,
   GAP = 0.28,
-  LETTER = 0.56,
+  LETTER = 0.61,
   HIGH = 1.5;
 /** Width and height of a sign (m). */
 export const signSize = (s: {
@@ -171,7 +171,10 @@ export function usable(c: Counter, id: string): boolean {
 
 /** Letters on the canvas (px). */
 const INK = 54;
-export const signCanvas = (s: Sign): readonly [number, number] => {
+export const signCanvas = (s: {
+  word: string;
+  size: number;
+}): readonly [number, number] => {
   const [w, h] = signSize(s);
   return [Math.ceil((w / s.size) * INK), Math.ceil((h / s.size) * INK)];
 };
@@ -192,7 +195,7 @@ export function drawSign(
 ) {
   const size = bright || lit ? INK : INK * 0.72,
     cap = CAP * size,
-    room = word ? GAP * size + w - (2 * PAD + CAP + GAP) * INK : 0;
+    room = w - (2 * PAD + CAP + GAP) * INK;
   g.globalAlpha = bright || lit ? 1 : 0.8;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
