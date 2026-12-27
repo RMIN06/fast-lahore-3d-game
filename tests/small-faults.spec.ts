@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { startNewGame } from './helpers';
+import { leaveByMenu, startCard, startNewGame } from './helpers';
 
 // Small faults that were found while playing, so that they do not come back.
 
@@ -71,6 +71,7 @@ test('Esc needs one press, and no menu opens over a game', async ({ page }) => {
       useMiniGameStore.getState().start('chess', 'easy');
     });
     await expect(page.getByTestId('mg-id')).toHaveText('chess:easy');
+    await startCard(page);
     await expect.poll(() => locked(page)).toBe(false);
     // The browser says yes to a click from before the game only now.
     await page.evaluate(async () => {
@@ -79,7 +80,8 @@ test('Esc needs one press, and no menu opens over a game', async ({ page }) => {
     await expect.poll(() => locked(page)).toBe(false);
     await page.waitForTimeout(500);
     expect(await overlay(page)).toBeNull();
-    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('minigame-hud')).toBeVisible();
+    await leaveByMenu(page);
     await expect(page.getByTestId('minigame-hud')).toBeHidden();
     expect(await overlay(page)).toBeNull();
   });
