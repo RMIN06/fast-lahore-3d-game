@@ -79,6 +79,24 @@ export const HINTS: Record<Step, readonly (readonly [string, string])[]> = {
   done: [],
 };
 
+/** The first game: short, played with the mouse alone, and men play with men, women with women. */
+export const firstGame = (woman: boolean) =>
+  woman
+    ? ({
+        id: 'armwrestling',
+        mode: 'easy',
+        ask: 'Quick arm wrestling? Best of three.',
+      } as const)
+    : ({
+        id: 'streetcricket',
+        mode: 'three',
+        ask: 'Street cricket? Three quick rounds.',
+      } as const);
+
+/** Is the goal still ahead: nobody else asks or greets meanwhile. */
+export const isLearning = (step: Step): boolean =>
+  step === 'walk' || step === 'meet' || step === 'play';
+
 /** Invented first names. */
 const MEN = ['Bilal', 'Hamza', 'Usman', 'Saad', 'Zain', 'Umer', 'Talha'],
   WOMEN = ['Hira', 'Maryam', 'Zainab', 'Sana', 'Iqra', 'Noor', 'Amna'];

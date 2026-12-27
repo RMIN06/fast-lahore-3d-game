@@ -5,6 +5,8 @@ import { audioEngine } from '../state/audio-store';
 import { useCameraStore } from '../state/camera-store';
 import { gameClock } from '../state/clock-store';
 import { curtainOpen } from '../state/curtain';
+import { useFirstStepsStore } from '../state/first-steps-store';
+import { isLearning } from '../systems/first-steps';
 import { useFaithStore } from '../state/faith-store';
 import { heardGreeting } from '../state/greeting-store';
 import { crowd, playerBody, useSalamStore } from '../state/salam-store';
@@ -218,7 +220,10 @@ class Greeters {
       focus?.fixture?.kind === 'counter'
     )
       void this.voices.load();
-    if (!this.toPlayer(near, now, manner)) this.toFriends(near, now, manner);
+    // A new student has one salam to say: to the friend who waits (src/ui/FirstSteps.tsx).
+    const learning = isLearning(useFirstStepsStore.getState().step);
+    if (learning || !this.toPlayer(near, now, manner))
+      this.toFriends(near, now, manner);
   }
 
   private toPlayer(

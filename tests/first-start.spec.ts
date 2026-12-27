@@ -14,7 +14,11 @@ const watch = (page: Page) => {
   return errors;
 };
 
-async function begin(page: Page, department: string, body: 'Male' | 'Female') {
+async function register(
+  page: Page,
+  department: string,
+  body: 'Male' | 'Female',
+) {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/');
   await page.getByRole('button', { name: 'New game' }).click();
@@ -24,7 +28,24 @@ async function begin(page: Page, department: string, body: 'Male' | 'Female') {
   await page.getByRole('radio', { name: body, exact: true }).check();
   await page.getByRole('button', { name: 'Start' }).click();
   await waitForGame(page);
-  await expect(page.getByTestId('first-goal')).toBeVisible({ timeout: 30_000 });
+}
+
+async function begin(page: Page, department: string, body: 'Male' | 'Female') {
+  await register(page, department, body);
+  const goal = page.getByTestId('first-goal');
+  const alone = page.getByTestId('first-invite');
+  await expect(goal.or(alone)).toBeVisible({ timeout: 30_000 });
+  if (await alone.isVisible()) {
+    // The very first load of a cold server: the people came too late to invite, and the
+    // game was offered without them. Once more as a new student, with everything at hand.
+    await expect(alone).toContainText('Nobody is close by');
+    await page.evaluate(() => {
+      window.addEventListener('pagehide', () => localStorage.clear());
+      localStorage.clear();
+    });
+    await register(page, department, body);
+  }
+  await expect(goal).toBeVisible({ timeout: 30_000 });
 }
 
 /** People in the first view, nearer than 25 m, and the one who invites. */
@@ -74,6 +95,14 @@ async function walkToGuide(page: Page) {
   await page.keyboard.up('KeyW');
 }
 
+const whereIs = (page: Page) =>
+  page.evaluate(async () => {
+    const at = (p: string) => import(/* @vite-ignore */ p);
+    const { usePlayerStore } = await at('/src/state/player-store.ts');
+    const [x, , z] = usePlayerStore.getState().position;
+    return [x, z] as [number, number];
+  });
+
 test('a new student by day: the goal, the walk, the salam and a game', async ({
   page,
 }) => {
@@ -95,7 +124,8 @@ test('a new student by day: the goal, the walk, the salam and a game', async ({
   await expect(page.getByTestId('first-prompt')).toContainText('Say salam');
   await page.keyboard.press('e');
   const invitation = page.getByTestId('first-invite');
-  await expect(invitation).toContainText('street cricket');
+  await expect(invitation).toContainText('Street cricket');
+  const home = await whereIs(page);
   await page.keyboard.press('y');
   await expect(page.getByTestId('start-card')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId('start-card')).toContainText('Street cricket');
@@ -105,6 +135,13 @@ test('a new student by day: the goal, the walk, the salam and a game', async ({
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('start-card')).toHaveCount(0);
   await expect(page.getByTestId('first-hint')).toContainText('your phone');
+  // And back to where the friend asked.
+  await expect
+    .poll(async () => {
+      const [x, z] = await whereIs(page);
+      return Math.hypot(x - home[0], z - home[1]);
+    })
+    .toBeLessThan(2);
   await page.keyboard.press('p');
   await expect(page.getByRole('dialog', { name: 'Phone' })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -155,5 +192,19 @@ test('who opens the phone at once is left alone', async ({ page }) => {
   await expect(page.getByTestId('first-goal')).toHaveCount(0);
   await expect(page.getByTestId('first-hint')).toHaveCount(0);
   await expect(page.getByTestId('task-line')).toContainText('Open your phone');
+  expect(errors).toEqual([]);
+});
+
+test('a woman is asked to a game against a woman', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors = watch(page);
+  await begin(page, 'cs', 'Female');
+  await walkToGuide(page);
+  await page.keyboard.press('e');
+  await expect(page.getByTestId('first-invite')).toContainText('arm wrestling');
+  await page.keyboard.press('y');
+  await expect(page.getByTestId('start-card')).toContainText('Arm wrestling', {
+    timeout: 20_000,
+  });
   expect(errors).toEqual([]);
 });

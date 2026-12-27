@@ -1,5 +1,13 @@
 import { expect, test } from 'vitest';
-import { chooseGuide, HINTS, nameOf, nextStep, STEPS } from './first-steps';
+import {
+  firstGame,
+  isLearning,
+  chooseGuide,
+  HINTS,
+  nameOf,
+  nextStep,
+  STEPS,
+} from './first-steps';
 import type { Seen, Step } from './first-steps';
 
 const NOTHING: Seen = {
@@ -89,4 +97,13 @@ test('each hint has few keys, and no fight among them', () => {
 test('the same student always has the same name', () => {
   expect(nameOf('student-7', false)).toBe(nameOf('student-7', false));
   expect(nameOf('student-7', true)).not.toBe(nameOf('student-7', false));
+});
+
+test('men are asked to a game of men, women to one against a woman', () => {
+  expect(firstGame(false).id).toBe('streetcricket');
+  expect(firstGame(true).id).toBe('armwrestling');
+});
+
+test('others greet and ask again once the first game is behind the player', () => {
+  expect(STEPS.filter(isLearning)).toEqual(['walk', 'meet', 'play']);
 });
