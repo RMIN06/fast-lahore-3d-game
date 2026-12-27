@@ -2,7 +2,7 @@
 name: Friends
 on:
   push:
-    branches: [feature/friends-check]
+    branches: [feature/friends-linux]
 permissions:
   contents: read
 jobs:
@@ -18,7 +18,7 @@ jobs:
           - name: together
             what: tests/multiplayer-together.spec.ts
     name: friends-${{ matrix.name }}
-    runs-on: macos-14
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
       WRANGLER: ${{ github.workspace }}/../wr/node_modules/wrangler/bin/wrangler.js
