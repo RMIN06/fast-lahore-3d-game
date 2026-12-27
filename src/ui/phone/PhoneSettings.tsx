@@ -50,6 +50,15 @@ export function PhoneSettings() {
         />
         Show new class messages
       </label>
+      <label className="phone-setting phone-setting--check">
+        <input
+          type="checkbox"
+          data-testid="phone-minimap"
+          checked={settings.miniMap ?? true}
+          onChange={(e) => setSettings({ miniMap: e.target.checked })}
+        />
+        Mini-map while walking
+      </label>
       <ClockChoice name="clock-phone" />
       <button onClick={() => setOverlay('settings')}>
         Picture and all settings
