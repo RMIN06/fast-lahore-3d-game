@@ -10,11 +10,16 @@ import type { VehicleKind } from '../realism/manifest';
 import { takeAway } from '../realism/furniture';
 import { loadedCampus } from '../world/campus';
 import { interiorLayouts } from '../world/interiors';
+import type { Loose, LooseVehicles } from './around';
+import { boxOf, boxOnBox } from './boxes';
+import { isDead } from './burn';
 import { driver } from './hook';
-import { Motion } from './motion';
+import { LIES, Motion } from './motion';
+import type { Contact, Pose } from './motion';
 import type { VehicleModel } from './model';
 import { SPECS } from './specs';
 import type { VehicleSpec } from './specs';
+import type { Box2 } from './walls';
 
 // Every vehicle of the campus: those that only stand there (drawn by
 // realism/vehicles.ts and furniture.ts) and those somebody has driven.
@@ -32,7 +37,32 @@ export interface Parked {
   /** Name of the piece of furniture in a basement. */
   model?: string;
   gone: boolean;
+  /** A motorbike that has fallen leans so far (rad). */
+  lean?: number;
 }
+
+/** One that slides because something has pushed it. */
+export interface Awake extends Loose {
+  id: string;
+  motion: Motion;
+  /** One of the two: still a picture in a row, or a real one. */
+  parked: Parked | undefined;
+  real: Vehicle | undefined;
+  /** Seconds since it was pushed by the driver, and since it stands. */
+  age: number;
+  still: number;
+  /** Seconds until it tells the next hit. */
+  quiet: number;
+  /** The hardest push since the last look: change of its speed (m/s), where, which way, by whom. */
+  felt: number;
+  x: number;
+  z: number;
+  nx: number;
+  nz: number;
+  by: string | undefined;
+}
+/** Not more than these slide at once; the next one stands like a wall. */
+export const MOST = 6;
 
 /** One that is real: driven now, or left where somebody got out. */
 export interface Vehicle {
@@ -64,6 +94,8 @@ const KIND: Readonly<Record<string, VehicleKind>> = {
   bike: 'bike',
 };
 const REACH = 2.2;
+/** A motorbike that lies is no higher than a step, so nobody on foot is stopped (m). */
+const LOW = 0.27;
 
 /** The point of the box round a vehicle that is nearest to (x, z). */
 export function nearestPoint(
@@ -121,11 +153,32 @@ export function placeInView(
   return least < CONE ? out : best;
 }
 
-export class Fleet {
+const there: Box2 = { x: 0, z: 0, yaw: 0, hx: 0, hz: 0 };
+const touch: Contact = { nx: 0, nz: 0, depth: 0, px: 0, pz: 0, what: '' };
+const boxAt = (
+  spec: VehicleSpec,
+  at: { x: number; z: number; yaw: number },
+): Box2 => ({
+  x: at.x,
+  z: at.z,
+  yaw: at.yaw,
+  hx: spec.half[0],
+  hz: spec.half[1],
+});
+
+export class Fleet implements LooseVehicles {
   readonly parked: Parked[] = [];
   readonly real: Vehicle[] = [];
   private readonly owner = new Map<number, Parked[]>();
-  private readonly bodies: RAPIER.RigidBody[] = [];
+  readonly awake: Awake[] = [];
+  /** Motorbikes that lie and rest. */
+  readonly low: Loose[] = [];
+  driven: Loose | undefined;
+  /** Parked ones that were pushed: how they move, and where they stood at the start. */
+  readonly moved = new Map<Parked, Motion>();
+  private readonly starts = new Map<Parked, Pose>();
+  /** Boxes have come or gone since the last step of the world. */
+  private stale = false;
   /** Brings the picture of a piece of furniture back. */
   private readonly undo = new Map<Parked, () => void>();
   /** A box of its own that only waits while the vehicle is away. */
@@ -134,7 +187,7 @@ export class Fleet {
   private readonly things = new Set<number>();
   /** Boxes of the campus that are switched off, and those made here. */
   private readonly off: number[] = [];
-  private readonly own = new Set<number>();
+  private readonly own = new Map<number, RAPIER.RigidBody>();
   private count = 0;
 
   constructor(
@@ -209,11 +262,15 @@ export class Fleet {
   private box(
     spec: VehicleSpec,
     p: { x: number; y: number; z: number; yaw: number },
+    lean = 0,
   ) {
     const { R, world } = this;
+    this.stale = true;
+    const high = Math.abs(lean) > LIES ? LOW / 2 : spec.height / 2 - 0.05;
+    const up = Math.abs(lean) > LIES ? high : spec.height / 2 + 0.05;
     const body = world.createRigidBody(
       R.RigidBodyDesc.fixed()
-        .setTranslation(p.x, p.y + spec.height / 2 + 0.05, p.z)
+        .setTranslation(p.x, p.y + up, p.z)
         .setRotation({
           x: 0,
           y: Math.sin(p.yaw / 2),
@@ -223,11 +280,9 @@ export class Fleet {
     );
     const wide = spec.kind === 'bike' ? 0.27 : spec.half[1];
     const c = world.createCollider(
-      R.ColliderDesc.cuboid(
-        spec.half[0],
-        spec.height / 2 - 0.05,
-        wide,
-      ).setCollisionGroups(FURNITURE_GROUPS),
+      R.ColliderDesc.cuboid(spec.half[0], high, wide).setCollisionGroups(
+        FURNITURE_GROUPS,
+      ),
       body,
     );
     return { body, handle: c.handle };
@@ -244,33 +299,233 @@ export class Fleet {
       );
       driver.rig?.clearFurniture(p.model, p.x, p.z);
     }
-    for (const [handle, list] of this.owner) {
-      if (!list.includes(p)) continue;
-      this.world.getCollider(handle)?.setEnabled(false);
-      if (!this.own.has(handle)) this.off.push(handle);
-      this.owner.delete(handle);
-      if (list.length === 1) this.empty.set(p, handle);
-      // The others of the row each get their own.
-      for (const other of list)
-        if (other !== p && !other.gone) this.ownBox(other);
-    }
+    this.unbox(p);
     const v = this.add(p.kind, p, p.colour);
     v.home = p.id;
     v.stand = p.kind === 'bike' ? 1 : 0;
+    v.motion.down = v.motion.lean = p.lean ?? 0;
+    this.unlist(p.id);
+    const a = this.awake.find((q) => q.parked === p);
+    if (a) {
+      // It slides on as a real one.
+      const m = v.motion;
+      m.vx = a.motion.vx;
+      m.vz = a.motion.vz;
+      m.spin = a.motion.spin;
+      a.id = v.id;
+      a.motion = m;
+      a.parked = undefined;
+      a.real = v;
+    }
     return v;
   }
   private ownBox(p: Parked): void {
-    const made = this.box(SPECS[p.kind], p);
-    this.bodies.push(made.body);
+    const made = this.box(SPECS[p.kind], p, p.lean);
     this.owner.set(made.handle, [p]);
-    this.own.add(made.handle);
+    this.own.set(made.handle, made.body);
+  }
+  private handleOf(p: Parked): number | undefined {
+    for (const [handle, list] of this.owner)
+      if (list.includes(p)) return handle;
+    return undefined;
+  }
+  /** Switches a box of the campus off. */
+  private shut(handle: number): void {
+    this.world.getCollider(handle)?.setEnabled(false);
+    this.off.push(handle);
+    this.owner.delete(handle);
+    this.stale = true;
+  }
+  split(handle: number): boolean {
+    const list = this.owner.get(handle);
+    if (!list || list.length < 2) return false;
+    this.shut(handle);
+    for (const p of list) if (!p.gone) this.ownBox(p);
+    return true;
+  }
+  /** Nothing stands where it stood; the others of its row keep a box each. */
+  private unbox(p: Parked): void {
+    let handle = this.handleOf(p);
+    if (handle === undefined) return;
+    if (this.split(handle)) handle = this.handleOf(p);
+    // It was gone already when the row was split.
+    if (handle === undefined) return;
+    const mine = this.own.get(handle);
+    if (mine) {
+      this.world.removeRigidBody(mine);
+      this.own.delete(handle);
+      this.owner.delete(handle);
+      this.stale = true;
+    } else {
+      this.shut(handle);
+      this.empty.set(p, handle);
+    }
+  }
+  /** A step, if boxes have come or gone: only then are they found. */
+  fresh(): void {
+    if (this.stale) this.world.step();
+    this.stale = false;
   }
 
-  /** The parking place `id` has its vehicle again; the real one is gone already. */
+  // ---- pushed ----
+
+  private unlist(id: string): void {
+    const i = this.low.findIndex((b) => b.id === id);
+    if (i >= 0) this.low.splice(i, 1);
+  }
+
+  wake(id: string): Awake | undefined {
+    const known = this.awake.find((a) => a.id === id);
+    if (known) return known;
+    if (this.awake.length >= MOST) return undefined;
+    const real = this.real.find((v) => v.id === id && v.body);
+    const parked = real
+      ? undefined
+      : this.parked.find(
+          (p) => p.id === id && p.field !== undefined && !p.gone,
+        );
+    let motion = real?.motion;
+    if (real) this.open(real);
+    else if (parked) {
+      const { x, y, z, yaw } = parked;
+      motion = this.moved.get(parked);
+      if (!motion) {
+        this.starts.set(parked, { x, y, z, yaw });
+        this.moved.set(parked, (motion = new Motion(SPECS[parked.kind])));
+        motion.put({ x, y, z, yaw });
+      }
+      this.unbox(parked);
+    }
+    if (!motion) return undefined;
+    this.unlist(id);
+    motion.hits.length = 0;
+    const a: Awake = {
+      id,
+      motion,
+      parked,
+      real,
+      age: 0,
+      still: 0,
+      quiet: 0,
+      felt: 0,
+      x: 0,
+      z: 0,
+      nx: 0,
+      nz: 0,
+      by: undefined,
+    };
+    this.awake.push(a);
+    return a;
+  }
+
+  /** It stands or lies where it is now, with a box again. Then `fresh`. */
+  sleep(a: Awake): void {
+    const i = this.awake.indexOf(a);
+    if (i >= 0) this.awake.splice(i, 1);
+    const m = a.motion;
+    m.vx = m.vz = m.spin = 0;
+    m.lean = m.down;
+    m.nod = 0;
+    if (a.real) {
+      this.settle(a.real);
+      return;
+    }
+    this.show(a);
+    this.ownBox(a.parked!);
+    if (m.lies) this.low.push(a);
+  }
+
+  /** The picture of a parked one goes to where it slides now. */
+  show(a: Awake): void {
+    const { motion: m, parked: p } = a;
+    if (!p) return;
+    p.x = m.x;
+    p.y = m.y;
+    p.z = m.z;
+    p.yaw = m.yaw;
+    p.lean = m.down;
+    parkedField.current?.move(
+      p.field!,
+      m.x,
+      m.z,
+      m.yaw,
+      m.lean + m.bank,
+      m.y + m.heave,
+      m.nod + m.slope,
+    );
+  }
+
+  gave(k: Contact, jx: number, jz: number, v: Motion): void {
+    if (this.driven?.id === k.id) {
+      this.driven!.motion.give(k.px, k.pz, jx, jz);
+      return;
+    }
+    const a = this.awake.find((b) => b.id === k.id);
+    if (!a) return;
+    a.motion.give(k.px, k.pz, jx, jz);
+    const j = Math.hypot(jx, jz);
+    if (v === this.driven?.motion) a.age = 0;
+    const felt = j / a.motion.spec.mass;
+    if (felt <= a.felt) return;
+    a.felt = felt;
+    a.x = k.px;
+    a.z = k.pz;
+    a.nx = jx / (j || 1);
+    a.nz = jz / (j || 1);
+    a.by = this.nameFor(v);
+  }
+  /** The name that stays (`Vehicle.home`) of whoever moves so. */
+  private nameFor(m: Motion): string | undefined {
+    const v = this.real.find((r) => r.motion === m);
+    return v ? (v.home ?? v.id) : this.awake.find((a) => a.motion === m)?.id;
+  }
+
+  /** Where one that was pushed stood at the start. */
+  startOf(p: Parked): Readonly<Pose> | undefined {
+    return this.starts.get(p);
+  }
+  /** Those that were pushed onto the parking place `id`. */
+  onStart(id: string): Parked[] {
+    const p = this.parked.find((q) => q.id === id);
+    if (!p) return [];
+    const mine = boxAt(SPECS[p.kind], this.starts.get(p) ?? p);
+    return [...this.moved.keys()].filter(
+      (q) =>
+        q !== p && !q.gone && boxOnBox(mine, boxAt(SPECS[q.kind], q), touch),
+    );
+  }
+  /** Is the parking place of this one free again? */
+  freeStart(p: Parked): boolean {
+    const at = this.starts.get(p);
+    if (!at) return true;
+    const mine = boxAt(SPECS[p.kind], at);
+    return (
+      !this.onStart(p.id).length &&
+      !this.real.some((v) => {
+        boxOf(v.motion, there);
+        return boxOnBox(mine, there, touch);
+      })
+    );
+  }
+
+  /**
+   * The parking place `id` has its vehicle again: one that was pushed away, or one
+   * somebody drove; that real one is gone already.
+   */
   back(id: string): void {
     const p = this.parked.find((q) => q.id === id);
-    if (!p?.gone) return;
+    if (!p || (!p.gone && !this.moved.has(p))) return;
+    const i = this.awake.findIndex((a) => a.parked === p);
+    if (i >= 0) this.awake.splice(i, 1);
+    this.unlist(id);
+    if (!p.gone) this.unbox(p);
+    const at = this.starts.get(p);
+    if (at) Object.assign(p, at);
+    this.starts.delete(p);
+    this.moved.delete(p);
+    p.lean = 0;
     p.gone = false;
+    this.stale = true;
     if (p.field !== undefined) parkedField.current?.back(p.field);
     this.undo.get(p)?.();
     this.undo.delete(p);
@@ -285,7 +540,7 @@ export class Fleet {
 
   /** Boxes made here for the vehicles of the campus, not for those of a game. */
   boxes(): { bodies: number; colliders: number } {
-    let n = this.bodies.length;
+    let n = this.own.size;
     for (const v of this.real) if (v.body && v.home !== undefined) n += 1;
     return { bodies: n, colliders: n };
   }
@@ -318,14 +573,30 @@ export class Fleet {
 
   /** Nobody drives it: it stands there like a wall. */
   settle(v: Vehicle): void {
-    this.free(v);
+    // It gets its box when it stands.
+    if (this.awake.some((a) => a.real === v)) return;
+    this.open(v);
     const m = v.motion;
-    const made = this.box(v.spec, m);
+    const made = this.box(v.spec, m, m.down);
     v.body = made.body;
     v.handle = made.handle;
+    if (Math.abs(m.down) > LIES) this.low.push({ id: v.id, motion: m });
   }
+  /** Somebody takes it: no box, on its wheels, and it slides no more. */
   free(v: Vehicle): void {
-    if (v.body) this.world.removeRigidBody(v.body);
+    this.open(v);
+    const i = this.awake.findIndex((a) => a.real === v);
+    if (i >= 0) {
+      this.awake.splice(i, 1);
+      v.motion.vx = v.motion.vz = v.motion.spin = 0;
+    }
+    v.motion.down = 0;
+  }
+  private open(v: Vehicle): void {
+    this.unlist(v.id);
+    if (!v.body) return;
+    this.world.removeRigidBody(v.body);
+    this.stale = true;
     v.body = undefined;
     v.handle = -1;
   }
@@ -394,7 +665,8 @@ export class Fleet {
       });
     };
     for (const p of this.parked) if (!p.gone) add(p.id, SPECS[p.kind], p, p);
-    for (const v of this.real) add(v.id, v.spec, v.motion, v);
+    for (const v of this.real)
+      if (!isDead(v.motion)) add(v.id, v.spec, v.motion, v);
     return out;
   }
 
@@ -404,7 +676,7 @@ export class Fleet {
       for (const handle of this.off)
         this.world.getCollider(handle)?.setEnabled(true);
       for (const v of this.real) this.free(v);
-      for (const b of this.bodies) this.world.removeRigidBody(b);
+      for (const b of this.own.values()) this.world.removeRigidBody(b);
     }
     for (const v of this.real) v.model?.dispose();
     this.undo.forEach((u) => u());
