@@ -48,7 +48,10 @@ test('a match against the easy opponent', async ({ page }) => {
   await expect(focus).toHaveText('game:armwrestling');
   await shot('place');
   await page.keyboard.press('KeyE');
-  await expect(page.getByTestId('mg-question')).toBeVisible();
+  // For a moment the card and the line of the game are both there; one of them asks.
+  await expect(
+    page.getByTestId('mg-question').filter({ hasText: /\S/ }).first(),
+  ).toBeVisible();
   await page.keyboard.press('Digit1');
   const hud = page.getByTestId('minigame-hud');
   await expect(hud).toHaveAttribute('data-state', /^(ready|play)\|easy/, {

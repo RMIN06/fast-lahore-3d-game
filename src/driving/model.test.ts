@@ -5,13 +5,18 @@ import {
   InstancedMesh,
   Mesh,
   MeshStandardMaterial,
+  Points,
   ShaderLib,
 } from 'three';
 import { afterEach, expect, test, vi } from 'vitest';
+import type { Object3D } from 'three';
 import type { VehicleKind } from '../realism/manifest';
 import { WHOLE } from './damage';
+import { DriveEffects } from './effects';
 import { Garage } from './model';
 import type { Look } from './model';
+import { Motion } from './motion';
+import { SPECS } from './specs';
 
 // Every car has dents of its own although all of a kind share their corners.
 
@@ -184,3 +189,41 @@ test('the paint knows dents from the start, so the first one builds nothing', as
   expect(skin(a.group).material).toBe(paint);
   expect(paint.customProgramCacheKey()).toBe(key);
 });
+
+/** Every buffer of a tree, and how often it was sent to the graphics chip. */
+const sent = (o: Object3D) => {
+  const all = new Map<BufferAttribute, number>();
+  o.traverse((c) => {
+    if (!(c instanceof Mesh || c instanceof Points)) return;
+    const list = Object.values((c.geometry as BufferGeometry).attributes);
+    if (c instanceof InstancedMesh) list.push(c.instanceMatrix);
+    for (const a of list)
+      all.set(a as BufferAttribute, (a as BufferAttribute).version);
+  });
+  return all;
+};
+
+test.each(['sedan', 'bike'] as const)(
+  'a %s that drives writes no buffer: that made the graphics chip wait',
+  async (kind) => {
+    garage = new Garage();
+    const model = await make(kind),
+      effects = new DriveEffects(),
+      m = new Motion(SPECS[kind]);
+    const drive = () => {
+      m.x += 1;
+      m.roll += 1;
+      model.set(m, { head: 1, tail: 1, brake: 1, back: 0, blink: 0 }, 0, 0);
+      effects.begin(0.016);
+      effects.under(m);
+      effects.lamp(m.x, 1, 0, 1, 1, 1);
+      effects.end(0.016);
+    };
+    drive();
+    const before = [sent(garage.root), sent(effects.root)];
+    drive();
+    expect(model.group.position.x).toBe(2);
+    expect([sent(garage.root), sent(effects.root)]).toEqual(before);
+    effects.dispose();
+  },
+);
