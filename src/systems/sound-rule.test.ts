@@ -25,7 +25,7 @@ const ALLOWED: Record<string, RegExp> = {
   'rooms and machines': /^(room|corridor|hush|fans|ceiling-fan|ac|sizzle)$/,
   'the street': /^(traffic|car|bike|rickshaw|horn)$|^moto-\w+$/,
   animals:
-    /^(sparrow|myna|crow|bulbul|dove|kite|parakeet|flutter|crickets|cricket-near|meow|owl)$/,
+    /^((sparrow|myna|crow|bulbul|dove|parakeet)(-[23])?|flutter|crickets|cricket-near|kite|meow|owl)$/,
   'people: voices, claps, coughs':
     /^(murmur|applause|whisper)$|^crowd-(hum|roar|ooh)$|^cricket-appeal$|^cough-(low|high)$|^call-(friend|deep|seller|high|you)$|^clap-(friend|other)$/,
   'games: balls, bats, wood, paper':

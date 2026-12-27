@@ -21,6 +21,7 @@ import {
   sideFit,
   stroke,
   wayFor,
+  windows,
   wrap,
 } from './batting';
 import { HUGE, JUST } from './commentary';
@@ -274,6 +275,24 @@ describe('the keeper', () => {
       const [from, to] = SIDES[wayFor(p.plan)];
       p.swing(p.moment, (from + to > 0 ? -70 : 75) * DEG, 'ground');
       expect(out(p)).toMatchObject({ runs: 4, boundary: 4 });
+    }
+  });
+  test('a late edge finds the keeper on every level', () => {
+    const x = batPlane(ground) - 4.5;
+    for (const window of [2, 1.5, 0.9]) {
+      const p = new Play({
+        ...base,
+        delivery: delivery(ground, 'fast', x, markFor(ground, 'fast', x, 0)),
+        aid: { window, luck: 0.5 },
+      });
+      const { good, edge } = windows(p.setup.aid!);
+      const last = Math.min(edge, p.plan.stumps - p.moment);
+      p.swing(p.moment + good + (last - good) * 0.8, 0, 'ground');
+      while (p.phase !== 'dead') p.step();
+      expect(p.done, `window ${window}`).toMatchObject({
+        out: 'caught',
+        by: 'keeper',
+      });
     }
   });
   test('a swing behind the ball is called too late, no swing is left alone', () => {

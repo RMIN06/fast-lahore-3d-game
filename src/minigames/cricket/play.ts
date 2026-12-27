@@ -337,7 +337,14 @@ export class Play {
     }
     if (error < -TOO_SOON) return;
     const s = aid
-      ? yourStroke(error, i.aim, i.how, plan, aid, i)
+      ? yourStroke(
+          error,
+          i.aim,
+          i.how,
+          plan,
+          { ...aid, last: plan.stumps - this.moment },
+          i,
+        )
       : stroke(error, i.aim, i.how, plan, power, i);
     this.stroke = s;
     const { ground } = this.setup;

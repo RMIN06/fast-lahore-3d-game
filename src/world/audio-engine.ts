@@ -87,7 +87,7 @@ const RANGES: readonly [RegExp, number, number][] = [
   [/^sparrow|^bulbul|^dove/, 11, 110],
   [/^myna|^parakeet/, 12, 150],
   [/^thunder/, 900, 6000],
-  [/^crow/, 15, 200],
+  [/^crow(-|$)/, 15, 200],
   [/^kite/, 32, 240],
   [/^flutter/, 2.5, 25],
   [/^(car|bike|rickshaw|horn)$/, 14, 320],

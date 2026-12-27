@@ -3,6 +3,7 @@ import {
   buf,
   burst,
   grains,
+  low,
   mix,
   pink,
   range,
@@ -124,14 +125,14 @@ export default {
       return shape(out, (i) => 0.15 + 0.85 * (i / n) ** 1.3);
     },
   },
-  /** Something in the case goes: a hard crack and a spray of sparks. */
+  /** Something in the case goes: a dull crack and a few sparks. */
   sparks: {
-    lufs: -13,
+    lufs: -21,
     takes: 2,
     out: 0.12,
     make: (sr, r) => {
       const out = buf(seconds(sr, 1.5));
-      burst(out, sr, r, 0.002, 0.05, 'high', 900, 0.7, 1.6, 0.0004);
+      burst(out, sr, r, 0.002, 0.05, 'band', 1100, 0.6, 0.8, 0.003);
       strike(
         out,
         sr,
@@ -140,8 +141,8 @@ export default {
           [95, 1.2, 0.12],
           [210, 0.8, 0.08],
         ],
-        1.3,
-        0.001,
+        0.4,
+        0.004,
       );
       // Mains hum that is torn into pieces.
       const n = seconds(sr, 0.7);
@@ -150,11 +151,11 @@ export default {
         buzz[i] =
           (Math.sin((TAU * 100 * i) / sr) > 0.55 ? buzz[i]! : 0) *
           Math.exp(-i / sr / 0.24);
-      mix(out, buzz, seconds(sr, 0.05), 0.5);
-      return grains(out, sr, r, 0.03, 1.4, (t) => 340 * Math.exp(-t / 0.4), {
-        f: [2600, 9000],
-        length: [0.0008, 0.004],
-        gain: 0.8,
+      mix(out, low(buzz, sr, 2200), seconds(sr, 0.05), 0.5);
+      return grains(out, sr, r, 0.03, 1.4, (t) => 130 * Math.exp(-t / 0.4), {
+        f: [1800, 4800],
+        length: [0.0015, 0.005],
+        gain: 0.35,
       });
     },
   },

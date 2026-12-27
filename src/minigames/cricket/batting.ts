@@ -289,6 +289,8 @@ export function stroke(
 
 /** What helps the player: a wider moment, and the luck of this ball. */
 export interface Aid {
+  /** How late a ball can still be hit: it reaches the stumps then (s). */
+  last?: number;
   /** Times the windows of the computer's batters. */
   window: number;
   /** 0..1, drawn once for each ball. */
@@ -386,12 +388,16 @@ export function yourStroke(
       : shotFor(aim, how, ball));
   const own = footOf(shot, ball.length);
   const base = { shot, fit, error, foot: foot ?? own };
-  const { perfect, edge, ...bar } = windows(aid);
+  const { perfect, ...bar } = windows(aid);
   const good =
     foot && foot !== own
       ? perfect + (bar.good - perfect) * WRONG_FOOT
       : bar.good;
   const early = error < 0;
+  // Late ends at the stumps, so the thin edge for the keeper lies before them.
+  const edge = early
+    ? bar.edge
+    : Math.max(good + 0.01, Math.min(bar.edge, aid.last ?? Infinity));
   if (e > edge)
     return {
       ...base,

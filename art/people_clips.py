@@ -36,18 +36,22 @@ speed = {"Walk": lock_feet(walk)}
 left_first(walk)
 CLIPS["Walk"] = walk
 
-# UAL's jog is a 6 m/s sprint with huge steps. Two calmer versions share its timing, so they blend.
-for name, legs_k, lean in (("Jog", 0.42, 0.3), ("Run", 0.58, 0.5)):
+# UAL's jog is a 6 m/s sprint with huge steps: arms and chest come from it, calmer. The legs are planned (run_legs), so
+# that they stand, push off and swing as at that speed, without the crouch and the bounce of a slowed-down sprint.
+RUNS = {  # m/s, seconds for two steps, how much arms and chest move, the legs
+    "Jog": (2.8, 0.74, 0.55, 0.3, dict(duty=0.318, front=0.17, lift=54, thigh=32, knee=90, knee_on=13, knee_off=12, soft=0.8)),
+    "Run": (4.8, 2 / 3, 0.65, 0.35, dict(duty=0.25, front=0.24, lift=66, thigh=43, knee=104, knee_on=15, knee_off=14, soft=0.85)),
+    "Sprint": (6.5, 0.62, 0.75, 0.42, dict(duty=0.21, front=0.262, lift=66, thigh=53, knee=116, knee_on=16, knee_off=15, soft=0.9)),
+}
+for name, (pace, cycle, arms, lean, legs) in RUNS.items():
     jog = take("Jog_Fwd_Loop")
     relax_hands(jog, 0.35)
-    calm(jog, legs_k, LEGS)
-    calm(jog, 0.6, [f"{b}_{s}" for b in ("upperarm", "lowerarm", "hand") for s in "lr"] + ["pelvis"])
+    calm(jog, arms, [f"{b}_{s}" for b in ("upperarm", "lowerarm", "hand") for s in "lr"])
     for b in TRUNK:  # less forward lean
         jog.D[:, I[b]] = qslerp(np.tile([1.0, 0, 0, 0], (len(jog), 1)), jog.D[:, I[b]], lean + 0.25 * (b[0] in "nhjel"))
-    jog.move[:, 2] = jog.move[:-1, 2].mean() * legs_k + (jog.move[:, 2] - jog.move[:-1, 2].mean()) * legs_k
-    ground(jog, True)
-    speed[name] = lock_feet(jog, 0.03)
     left_first(jog)
+    jog = retime(jog, cycle, 60, 0.05)
+    speed[name] = run_legs(jog, pace, **legs)
     CLIPS[name] = jog
 
 chat = take("Idle_Talking_Loop")
