@@ -56,6 +56,43 @@ test('a match against the easy opponent', async ({ page }) => {
   });
   await page.waitForTimeout(1200);
   await shot('ready');
+  // One line at the top; everything else stands at the hands.
+  const line = (await hud.boundingBox())!;
+  expect(line.height).toBeLessThan(60);
+  expect(Math.abs(line.x + line.width / 2 - 500)).toBeLessThan(20);
+  await expect(hud).toContainText(/You 0 : 0 \w+/);
+  // Every real press lights its cap: keys and mouse, five times each.
+  const bar = page.getByTestId('keys-bar');
+  await expect(bar).toBeVisible({ timeout: 20_000 });
+  await page.mouse.move(420, 330);
+  for (let i = 0; i < 20; i += 1) {
+    const [code, down, up] = (
+      [
+        [
+          'Space',
+          () => page.keyboard.down('Space'),
+          () => page.keyboard.up('Space'),
+        ],
+        [
+          'KeyF',
+          () => page.keyboard.down('KeyF'),
+          () => page.keyboard.up('KeyF'),
+        ],
+        ['Mouse0', () => page.mouse.down(), () => page.mouse.up()],
+        [
+          'Mouse2',
+          () => page.mouse.down({ button: 'right' }),
+          () => page.mouse.up({ button: 'right' }),
+        ],
+      ] as const
+    )[i % 4]!;
+    const cap = bar.locator(`[data-codes~="${code}"]`);
+    await down();
+    await expect(cap, `${code}, press ${i}`).toHaveAttribute('data-down', '');
+    await up();
+    await expect(cap).not.toHaveAttribute('data-down', '');
+  }
+  // This robot invents mouse events: the game hears them, the caps do not.
   await page.evaluate(() => {
     const canvas = document.querySelector('canvas')!;
     const send = (type: string, button: number) =>
@@ -91,10 +128,16 @@ test('a match against the easy opponent', async ({ page }) => {
     await page.waitForTimeout(1300);
     await shot(`play-${i}`);
   }
+  await expect(hud).toHaveAttribute('data-state', /^down\|/, {
+    timeout: 120_000,
+  });
+  await shot('slam');
+  // The twenty blind presses may have cost a round; two are needed all the same.
   await expect(hud).toHaveAttribute('data-state', /^ask\|easy\|2-/, {
     timeout: 120_000,
   });
-  await shot('won');
+  await shot('shake');
+  await expect(page.getByTestId('mg-option-3')).toBeVisible();
   await page.keyboard.press('Digit3');
   await expect(page.getByTestId('mg-result')).toContainText('1 of 1 match won');
   await expect(page.getByTestId('mg-leaks')).toHaveText(
