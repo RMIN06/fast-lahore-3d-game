@@ -45,14 +45,13 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - driving-damage driving-glass driving-bush driving-push accident class-speed smoke minimap
-          - campus-life campus-stories cafe-moves audio voices women-voices acts body-styles tracer
-          - world-games classroom fight player
-          - multiplayer-cricket
-          - multiplayer-together
-          - multiplayer-futsal
+          - driving-damage driving-bush driving class-speed smoke minimap accident
+          - cricket cricket-field cricket-night cricket-review cricket-shots stuck-line
+          - futsal-match futsal-voices minigames chai-rush arm-wrestling mystery fog rain-umbrella footsteps no-ludo
+          - covered characters npcs passages phone faith-apps group-photo controls exact-input game-controls keys-bar respect registration release tasks menus
+          - multiplayer-together multiplayer-room multiplayer-five multiplayer-friends multiplayer-bodies multiplayer-screens multiplayer-rally multiplayer-voice
     runs-on: macos-15
-    timeout-minutes: 75
+    timeout-minutes: 100
     env:
       WRANGLER: ${{ github.workspace }}/../wr/node_modules/wrangler/bin/wrangler.js
     steps:
