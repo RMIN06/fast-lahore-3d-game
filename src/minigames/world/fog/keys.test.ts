@@ -15,4 +15,7 @@ it('shows asking only beside somebody, and shouting only with breath', () => {
   expect(names({ near: true })).toHaveLength(6);
   expect(names({ ready: false })).not.toContain('Click');
   expect(names({ near: true, pause: true })).not.toContain('E');
+  expect(rowsOf(fogKeys({ ...at, film: true })).map((r) => r.id)).toEqual([
+    'E',
+  ]);
 });
