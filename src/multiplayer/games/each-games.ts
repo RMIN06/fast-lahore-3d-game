@@ -124,8 +124,8 @@ const GAMES: Partial<Record<MiniGameId, EachGame>> = {
   quiz: lesson('quiz', 600),
   labdebug: lesson('labdebug', 600),
   bookhunt: { open: same('bookhunt'), place: placeInRoom },
-  // One class: 70 s, and three times a scolding.
-  sneakphone: lesson('sneakphone', 150),
+  // One class: 128 s at most, one scolding and the way to the office.
+  sneakphone: lesson('sneakphone', 200),
   // Fourteen sheets, and nobody is in a hurry.
   paperthrow: lesson('paperthrow', 240),
   presentation: lesson('presentation', 300),

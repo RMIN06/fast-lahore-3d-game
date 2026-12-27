@@ -293,10 +293,11 @@ export class SneakGame implements Session {
     stage.bring(others);
     ownDesk(stage, seat);
     stage.limit.yaw = 2.5;
-    this.callAt = 24 + ctx.random() * 22;
+    const odd = ctx.luck?.('moments') ?? ctx.random;
+    this.callAt = 24 + odd() * 22;
     this.oddAt = {
-      wall: this.length * within([0.28, 0.5], ctx.random),
-      dark: this.length * within([0.58, 0.8], ctx.random),
+      wall: this.length * within([0.28, 0.5], odd),
+      dark: this.length * within([0.58, 0.8], odd),
       behind: true,
     };
     this.victim = {

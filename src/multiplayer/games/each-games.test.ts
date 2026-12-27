@@ -263,6 +263,15 @@ describe('in the classroom', () => {
 describe('round the campus', () => {
   beforeAll(async () => {
     await init();
+    // Two friends load a game at once: outside of a browser the second one may
+    // get a file that is not read to its end.
+    await Promise.all([
+      import('../../minigames/world/fog/game'),
+      import('../../minigames/world/photo/game'),
+      import('../../minigames/world/race/game'),
+      import('../../minigames/world/night/game'),
+      import('../../minigames/world/rain/game'),
+    ]);
     const bytes = readFileSync(
       new URL('../../../public/navmesh/campus.bin', import.meta.url),
     );
@@ -295,6 +304,15 @@ describe('round the campus', () => {
   test('bombfblock: the boom counts, and every time the guard was faster', async () => {
     const m = friends('bombfblock', 'boom');
     await m.open();
+    type Bomb = { hide(): void; hidden: { at: Vec3 }[] };
+    const [one, two] = m.all.map((f) => {
+      if (f === m.b) f.ctx.random();
+      const g = inside<Bomb>(f);
+      if (!g.hidden.length) g.hide();
+      return g.hidden.map((h) => h.at);
+    });
+    expect(one!.length).toBeGreaterThan(0);
+    expect(two).toEqual(one);
     expect(await ends(m, { points: 50, caught: 1 }, { caught: 3 })).toEqual([
       'Everybody:',
       '1. You: 90 points',
