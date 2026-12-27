@@ -1,3 +1,4 @@
+import type { Struck } from './events';
 import type { VehicleSpec } from './specs';
 
 // How a car or motorbike moves: an arcade model with weight. It lives on the
@@ -22,6 +23,20 @@ export interface Contact {
   pz: number;
   /** What it is: '' a wall, 'person', or the id of a parked vehicle. */
   what: string;
+  /** More about what has no name; undefined: a wall. */
+  kind?: Struck | undefined;
+  /** Without a mass the other one is infinitely heavy; else `Motion.weight` there (t). */
+  mass?: number | undefined;
+  /** Its speed at that point (m/s). */
+  vx?: number | undefined;
+  vz?: number | undefined;
+  /** Which of the vehicles that slide it is. */
+  id?: string | undefined;
+}
+/** The lists are used again: nothing of the contact before may stay. */
+export function plainContact(k: Contact): void {
+  k.what = '';
+  k.kind = k.mass = k.vx = k.vz = k.id = undefined;
 }
 /** The world as the vehicle feels it. */
 export interface Surroundings {
@@ -31,6 +46,8 @@ export interface Surroundings {
   contacts(v: Motion, out: Contact[]): number;
   /** 0 dry … 1 wet. */
   wet: number;
+  /** `v` has pushed the vehicle `k.id` with this impulse (t·m/s) at (k.px, k.pz). */
+  gave?(k: Contact, jx: number, jz: number, v: Motion): void;
 }
 export interface Controls {
   /** 0..1: W and S. */
@@ -45,13 +62,28 @@ export interface Hit {
   speed: number;
   x: number;
   z: number;
+  /** Out of the obstacle. */
+  nx: number;
+  nz: number;
   what: string;
+  kind: Struck | undefined;
+  /** What the hit did to its own speed (m/s): little when the other one is light. */
+  felt?: number;
 }
 
 /** More than this up or down within PROBE metres is a stair, a wall or an edge: no way. */
 export const STEP_UP = 0.3,
   STEP_DOWN = 0.36;
 const PROBE = [0.35, 0.7, 1.05];
+/** Two vehicles that overlap move apart by this share at once, and never by more (m). */
+const APART = 0.8,
+  APART_MOST = 0.12;
+/** So long after a touch a wall still backs a vehicle (s). */
+const BACKED = 0.12;
+/** What lies on its side brakes by scraping (m/s²). */
+const SCRAPE = 5.5;
+/** Leaning more than this, a motorbike lies (rad). */
+export const LIES = 0.7;
 /** One step of movement is never longer than this (m), so nothing thin is jumped over. */
 const STRIDE = 0.1;
 const HOLD: Record<SurfaceKind, number> = {
@@ -152,6 +184,13 @@ export class Motion {
   private readonly trail: Pose[] = [];
   private trailIn = 0;
   private lost = 0;
+  /** A motorbike that has fallen: how far it leans in the end (rad, right side down is positive). */
+  down = 0;
+  /** Out of the wall it touched last, and for how long that still counts. */
+  private backX = 0;
+  private backZ = 0;
+  private backed = 0;
+  private slid = false;
 
   constructor(readonly spec: VehicleSpec) {}
 
@@ -169,7 +208,7 @@ export class Motion {
     this.nod = this.lean = this.heave = 0;
     this.nodV = this.leanV = this.heaveV = 0;
     this.airborne = false;
-    this.lost = 0;
+    this.lost = this.down = this.backed = 0;
     this.trail.length = 0;
     this.under.fill(at.y);
     this.slope = this.bank = 0;
@@ -190,10 +229,15 @@ export class Motion {
   }
   /** A picture further while nobody drives it. */
   rest(dt: number): void {
+    // One that slides has had its springs already.
+    if (this.slid) {
+      this.slid = false;
+      return;
+    }
     if (
       Math.abs(this.leanV) +
         Math.abs(this.nodV) +
-        Math.abs(this.lean) +
+        Math.abs(this.lean - this.down) +
         Math.abs(this.nod) <
       0.002
     )
@@ -207,6 +251,68 @@ export class Motion {
   }
   worldZ(ax: number, az: number): number {
     return this.z - Math.sin(this.yaw) * ax + Math.cos(this.yaw) * az;
+  }
+
+  get lies(): boolean {
+    return Math.abs(this.lean) > LIES;
+  }
+  private get inertia(): number {
+    const { half, mass } = this.spec;
+    return (mass * (half[0] ** 2 + half[1] ** 2)) / 2.2;
+  }
+  /** How heavy it feels to somebody who pushes there along n (t): off its middle it turns away. */
+  weight(px: number, pz: number, nx: number, nz: number): number {
+    const arm = (pz - this.z) * nx - (px - this.x) * nz;
+    return 1 / (1 / this.spec.mass + (arm * arm) / this.inertia);
+  }
+  /** Somebody pushes it there (t·m/s). */
+  give(px: number, pz: number, jx: number, jz: number): void {
+    const { mass } = this.spec;
+    this.vx += jx / mass;
+    this.vz += jz / mass;
+    const turn = ((pz - this.z) * jx - (px - this.x) * jz) / this.inertia;
+    this.spin = clamp(this.spin + turn, -3.2, 3.2);
+  }
+  /** Is there a wall that keeps it from going along (dx, dz)? */
+  backedBy(dx: number, dz: number): boolean {
+    return this.backed > 0 && this.backX * dx + this.backZ * dz < -0.3;
+  }
+
+  /** Nobody is at the wheel and something has pushed it: it slides until it stands. */
+  skid(dt: number, env: Surroundings): void {
+    if (dt <= 0) return;
+    this.slid = true;
+    const n = clamp(Math.ceil((this.speed * dt) / STRIDE), 1, 12);
+    for (let i = 0; i < n; i += 1) this.glide(dt / n, env);
+  }
+  private glide(dt: number, env: Surroundings): void {
+    const before = this.ahead;
+    const v = this.speed;
+    if (!this.airborne) {
+      const hold =
+        this.spec.grip * HOLD[this.surface] * (1 - 0.28 * env.wet) * GRAVITY;
+      if (v > 0) {
+        // The handbrake holds the back wheels; sideways all four tyres grip.
+        const along =
+          Math.abs(
+            this.vx * Math.cos(this.yaw) - this.vz * Math.sin(this.yaw),
+          ) / v;
+        const stop = this.lies ? SCRAPE : hold * (0.7 - 0.25 * along);
+        const k = Math.max(0, 1 - (stop * dt) / v);
+        this.vx *= k;
+        this.vz *= k;
+      }
+      this.spin = near(this.spin, 0, (this.lies ? 3 : 5) * dt);
+    }
+    const { x, z, yaw } = this;
+    if (this.move(dt, env) && this.wedged(env)) {
+      // Between two that do not give way: rather not at all than into one of them.
+      this.x = x;
+      this.z = z;
+      this.yaw = yaw;
+      this.vx = this.vz = this.spin = 0;
+    }
+    this.springs((this.ahead - before) / dt, 0, dt);
   }
 
   step(dt: number, c: Controls, env: Surroundings): void {
@@ -300,24 +406,7 @@ export class Motion {
     // New direction, same speed over the ground: that is what makes it slide.
     this.vx = f * cos + s * sin;
     this.vz = -f * sin + s * cos;
-    this.dt = dt;
-    this.x += this.vx * dt;
-    this.z += this.vz * dt;
-    this.yaw += this.spin * dt;
-
-    this.clear += dt;
-    if (!this.airborne) this.edges(env);
-    for (let pass = 0; pass < 3; pass += 1) {
-      const n = env.contacts(this, list);
-      if (!n) break;
-      for (let i = 0; i < n; i += 1) this.push(list[i]!, pass === 0);
-    }
-    this.settle(env, dt);
-
-    const c1 = Math.cos(this.yaw),
-      s1 = Math.sin(this.yaw);
-    this.ahead = this.vx * c1 - this.vz * s1;
-    this.side = this.vx * s1 + this.vz * c1;
+    this.move(dt, env);
     const way = this.ahead * dt;
     this.roll += way / spec.wheel;
     this.rollBack += c.hand
@@ -325,6 +414,51 @@ export class Motion {
       : (way + this.scrub * (c.gas > 0.9 ? 6 * dt : 0)) / spec.wheel;
     this.springs((this.ahead - before) / dt, this.ahead * this.spin, dt);
     this.remember(dt);
+  }
+
+  /** Is it still in a wall or in somebody's place, after all has pushed it out? */
+  private wedged(env: Surroundings): boolean {
+    const n = env.contacts(this, list);
+    for (let i = 0; i < n; i += 1) {
+      const k = list[i]!;
+      if ((k.what === 'person' || k.what === '') && k.depth > 0.02) return true;
+    }
+    return false;
+  }
+
+  /**
+   * On by one small step, out of all it touches, and down to the ground. True: the
+   * last look still found something.
+   */
+  private move(dt: number, env: Surroundings): boolean {
+    this.dt = dt;
+    this.x += this.vx * dt;
+    this.z += this.vz * dt;
+    this.yaw += this.spin * dt;
+
+    this.clear += dt;
+    this.backed = Math.max(0, this.backed - dt);
+    if (!this.airborne) this.edges(env);
+    let tight = true;
+    for (let pass = 0; pass < 3; pass += 1) {
+      const n = env.contacts(this, list);
+      if (!n) {
+        tight = false;
+        break;
+      }
+      // Walls come first in the list. Where vehicles push each other they have the last word.
+      let back = this.slid;
+      for (let i = 0; i < n; i += 1) back ||= list[i]!.mass !== undefined;
+      for (let i = 0; i < n; i += 1)
+        this.push(list[back ? n - 1 - i : i]!, pass === 0, env);
+    }
+    this.settle(env, dt);
+
+    const c1 = Math.cos(this.yaw),
+      s1 = Math.sin(this.yaw);
+    this.ahead = this.vx * c1 - this.vz * s1;
+    this.side = this.vx * s1 + this.vz * c1;
+    return tight;
   }
 
   private engine(f: number, dt: number, c: Controls, gas: number): void {
@@ -416,43 +550,70 @@ export class Motion {
     // Back out of what this small step went into it.
     const into = this.vx * nx + this.vz * nz;
     step.depth = Math.min(0.12, -into * this.dt);
-    this.push(step, true);
+    this.push(step, true, env);
     return true;
   }
 
-  private push(k: Contact, first: boolean): void {
-    this.x += k.nx * k.depth;
-    this.z += k.nz * k.depth;
+  private push(k: Contact, first: boolean, env: Surroundings): void {
+    const heavy = k.mass === undefined;
+    const out = heavy ? k.depth : Math.min(k.depth * APART, APART_MOST);
+    this.x += k.nx * out;
+    this.z += k.nz * out;
+    if (heavy) {
+      this.backX = k.nx;
+      this.backZ = k.nz;
+      this.backed = BACKED;
+    }
     this.clear = 0;
     const rx = k.px - this.x,
       rz = k.pz - this.z;
     // The point there moves with the vehicle and its turning.
-    const vx = this.vx + this.spin * rz,
-      vz = this.vz - this.spin * rx;
+    const ux = k.vx ?? 0,
+      uz = k.vz ?? 0;
+    const vx = this.vx + this.spin * rz - ux,
+      vz = this.vz - this.spin * rx - uz;
     const into = vx * k.nx + vz * k.nz;
     if (into >= 0) return;
-    const { half, mass } = this.spec;
-    const inertia = (mass * (half[0] ** 2 + half[1] ** 2)) / 2.2;
+    const { mass } = this.spec,
+      { inertia } = this;
     const arm = rz * k.nx - rx * k.nz;
     const person = k.what === 'person';
     const bounce = person ? 0 : into < -2 ? 0.22 : 0;
-    const j = (-(1 + bounce) * into) / (1 / mass + (arm * arm) / inertia);
+    const j =
+      (-(1 + bounce) * into) /
+      (1 / mass + (arm * arm) / inertia + (heavy ? 0 : 1 / k.mass!));
     this.vx += (j * k.nx) / mass;
     this.vz += (j * k.nz) / mass;
     this.spin = clamp(this.spin + (arm * j) / inertia, -3.2, 3.2);
     // Scraping along costs speed.
     const tx = -k.nz,
       tz = k.nx,
-      along = this.vx * tx + this.vz * tz,
+      along = (this.vx - ux) * tx + (this.vz - uz) * tz,
       rub = near(along, 0, (0.18 * j) / mass) - along;
     this.vx += tx * rub;
     this.vz += tz * rub;
-    if (first) this.hit(-into, k.px, k.pz, k.what);
+    if (!heavy)
+      env.gave?.(
+        k,
+        -j * k.nx - tx * rub * mass,
+        -j * k.nz - tz * rub * mass,
+        this,
+      );
+    if (first) this.hit(-into, j / mass, k);
   }
 
-  private hit(speed: number, x: number, z: number, what: string): void {
+  private hit(speed: number, felt: number, k: Contact): void {
     if (speed < 0.35 || this.hits.length > 7) return;
-    this.hits.push({ speed, x, z, what });
+    this.hits.push({
+      speed,
+      x: k.px,
+      z: k.pz,
+      nx: k.nx,
+      nz: k.nz,
+      what: k.what,
+      kind: k.kind,
+      felt,
+    });
   }
 
   /** Height and slope from the ground under the wheels. */
@@ -523,7 +684,9 @@ export class Motion {
     if (bike) {
       // A bike lies into the curve: the left side goes down in a left turn.
       const want = -clamp(Math.atan(turn / GRAVITY) * 1.08, -0.72, 0.72);
-      this.lean += (want - this.lean) * ease(9, dt);
+      this.lean += this.down
+        ? (this.down - this.lean) * ease(6, dt)
+        : (want - this.lean) * ease(9, dt);
       return;
     }
     const want = clamp(turn, -11, 11) * spec.roll;

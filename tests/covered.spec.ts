@@ -141,11 +141,9 @@ async function play(page: Page, id: string, mode: string) {
 async function startCard(page: Page) {
   const card = page.getByTestId('start-card');
   await expect(card).toBeVisible({ timeout: 30_000 });
-  // A press while the card is still coming down is lost: then once more.
-  await expect(async () => {
-    if (await card.isVisible()) await page.keyboard.press('KeyE');
-    await expect(card).toBeHidden({ timeout: 3000 });
-  }).toPass({ timeout: 20_000 });
+  await page.waitForTimeout(1500);
+  await page.getByTestId('card-start').click();
+  await expect(card).toBeHidden();
 }
 async function leave(page: Page) {
   await page.keyboard.press('Escape');
@@ -157,6 +155,8 @@ async function leave(page: Page) {
 
 test('the avatar page: four scarves, no hair to choose', async ({ page }) => {
   test.setTimeout(150_000);
+  // The figure stands beside the form only on a page that is high and wide enough.
+  await page.setViewportSize({ width: 1000, height: 640 });
   const errors = await setup(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'New game' }).click();
@@ -164,7 +164,7 @@ test('the avatar page: four scarves, no hair to choose', async ({ page }) => {
   const scarf = page.getByLabel('Scarf');
   await expect(scarf.getByRole('option')).toHaveText([
     'Hijab',
-    'Dupatta',
+    'Wide hijab',
     'Long hijab',
     'Hijab and glasses',
   ]);

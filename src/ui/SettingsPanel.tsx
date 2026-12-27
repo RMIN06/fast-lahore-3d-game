@@ -168,6 +168,15 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
       <p className="panel__hint">
         Without scary scenes the same moments are bright and short.
       </p>
+      <label className="check">
+        <input
+          type="checkbox"
+          data-testid="set-minimap"
+          checked={settings.miniMap ?? true}
+          onChange={(event) => setSettings({ miniMap: event.target.checked })}
+        />
+        Mini-map
+      </label>
       <label>
         Mouse speed {Math.round((settings.mouse ?? 1) * 100)}%
         <input

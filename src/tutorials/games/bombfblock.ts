@@ -847,7 +847,7 @@ const tutorial: Tutorial = {
   steps: [
     {
       title: 'Find four toy boxes',
-      text: 'The arrow leads you near. Then look behind and under things: the box beeps faster when you are close. Press E beside it.',
+      text: 'The arrow leads you near. Then look behind and under things: the box beeps faster when you are close. Press E beside it. Too far? E also takes a car.',
       seconds: 6.6,
       keys: [
         { key: 'WASD', down: [[0.4, 3.3]] },
@@ -874,7 +874,7 @@ const tutorial: Tutorial = {
     },
     {
       title: 'Run behind the safe line',
-      text: 'Next day everybody has to leave. Hold Shift and run to the tape. The lamp on the table turns green when the button works.',
+      text: 'Next day everybody has to leave. Hold Shift and run to the tape, or drive and stop behind it. The lamp on the table turns green when the button works.',
       seconds: 6.8,
       keys: [
         { key: 'WASD', down: [[0.5, 4.4]] },

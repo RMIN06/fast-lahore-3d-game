@@ -18,7 +18,8 @@ import type { View } from './film';
 import { COUGH, Guard, seen } from './guard';
 import { bareContext } from '../board/testing';
 import type { Vec3 } from '../types';
-import { mostHeld, NEED, URDU } from './rules';
+import { carSafe, mayRide, mostHeld, NEED, URDU } from './rules';
+import type { Step } from './rules';
 import { BIG, CORNERS, LATE, LONG } from './wreck/fall';
 import { heightAt, STEEP } from './wreck/heap';
 
@@ -195,5 +196,34 @@ describe('a block that is gone', () => {
     back();
     expect(razed.count).toBe(0);
     expect(razed.plant(5, 6, 5)).toBe(false);
+  });
+});
+
+describe('cars', () => {
+  test('are open on the search and on the way to the line only, and never in a film', () => {
+    const all: Step[] = [
+      'find',
+      'plant',
+      'dark',
+      'out',
+      'button',
+      'count',
+      'show',
+      'again',
+      'ruins',
+    ];
+    expect(all.filter((s) => mayRide(s, false))).toEqual(['find', 'out']);
+    expect(all.some((s) => mayRide(s, true))).toBe(false);
+  });
+  test('stand behind the tape, among the people or far away before the blast', () => {
+    // Yaw 0 looks along -z: the block is 40 m ahead of the line.
+    const safe = (x: number, z: number) =>
+      carSafe(x, z, [0, 0, 0], 0, [0, 0, -40]);
+    expect(safe(0, 6)).toBe(true);
+    expect(safe(20, 5)).toBe(true);
+    expect(safe(3, -7)).toBe(true);
+    expect(safe(0, -15)).toBe(false);
+    expect(safe(20, -10)).toBe(false);
+    expect(safe(0, -120)).toBe(true);
   });
 });

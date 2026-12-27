@@ -137,7 +137,9 @@ function Card() {
   const card = useMiniGameStore((s) => s.card);
   const name = useMiniGameStore((s) => s.active?.title);
   const [title, setTitle] = useState(name ?? '');
-  const wasted = useAppStore((s) => s.overlay === 'wasted');
+  const wasted = useAppStore(
+    (s) => s.overlay === 'wasted' || s.overlay === 'accident',
+  );
   const { seen, lifted } = useLifted(card);
   useEffect(() => {
     if (card && name) setTitle(name);
@@ -208,7 +210,9 @@ export function GameEscMenu() {
   const active = useMiniGameStore((s) => s.active);
   // Games with a page of their own before the start have no card.
   const works = useMiniGameStore((s) => (s.menu ? s.hud?.keys : undefined));
-  const wasted = useAppStore((s) => s.overlay === 'wasted');
+  const wasted = useAppStore(
+    (s) => s.overlay === 'wasted' || s.overlay === 'accident',
+  );
   if (!open || !active || wasted) return null;
   const { closeMenu, again, exit } = useMiniGameStore.getState();
   const keys = cardOf(MINIGAMES[active.id], active.mode)?.keys ?? works;

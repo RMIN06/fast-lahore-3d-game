@@ -1,15 +1,18 @@
 import * as THREE from 'three';
+import { flat as pressed } from '../state/flat';
 import { razed } from '../state/razed';
 import { breathe } from '../systems/slices';
 import { PLANT_KINDS, type PlantKind, type PlantSpot } from './manifest';
 import { Mesher } from './plants-build';
 import { SPECIES, type Species } from './plants-kinds';
 import {
+  bend,
   FAR,
   fullness,
   GONE,
   inWedge,
   lodOf,
+  lowered,
   MID,
   NEAR,
   orderFor,
@@ -317,12 +320,13 @@ class Batch {
     this.mesh.receiveShadow = true;
     this.mesh.count = 0;
   }
-  add(matrix: Float32Array, color: Float32Array, i: number): void {
+  /** `from`: its number in `matrix`, where that is another list. */
+  add(matrix: Float32Array, color: Float32Array, i: number, from = i): void {
     if (!this.mesh.count) this.mesh.renderOrder = 0.1 + turn++ * 1e-3; // after the buildings: leaves behind a wall are never shaded
     const n = this.mesh.count++,
       m = this.mesh.instanceMatrix.array,
       c = this.mesh.instanceColor!.array;
-    for (let k = 0; k < 16; k++) m[n * 16 + k] = matrix[i * 16 + k]!;
+    for (let k = 0; k < 16; k++) m[n * 16 + k] = matrix[from * 16 + k]!;
     for (let k = 0; k < 3; k++) c[n * 3 + k] = color[i * 3 + k]!;
   }
   flush(): void {
@@ -574,6 +578,11 @@ export function makePlants(
     away = new Float32Array(n),
     byDistance = (a: number, b: number) => away[a]! - away[b]!;
   farCards.mesh.renderOrder = 0.5; // after the close plants, before the ground
+  // One that lies flat under a vehicle: its matrix, that of its shadow and its card.
+  pressed.grow(list);
+  const bent = new Float32Array(16),
+    bentBlock = new Float32Array(16),
+    bentCard = new Float32Array(16);
   let far0 = reach(detail),
     dirty = true;
   const sortedAt = new THREE.Vector3(Infinity, 0, 0),
@@ -598,6 +607,8 @@ export function makePlants(
 
   /** Blocks that a game has taken away, as last drawn. */
   let blocksGone = 0;
+  /** Plants that lie flat, as last drawn. */
+  let pressedSeen = pressed.count;
   const update = (camera: THREE.Camera) => {
     if (!group.visible) return;
     camera.updateWorldMatrix(true, false);
@@ -605,6 +616,10 @@ export function makePlants(
     camera.getWorldDirection(dir);
     if (razed.count !== blocksGone) {
       blocksGone = razed.count;
+      dirty = true;
+    }
+    if (pressed.count !== pressedSeen) {
+      pressedSeen = pressed.count;
       dirty = true;
     }
     if (!dirty && at.distanceToSquared(eye) < 4 && dir.dot(view) > 0.99) return;
@@ -648,12 +663,28 @@ export function makePlants(
         razed.plant(place[i * 4]!, matrix[i * 16 + 13]!, place[i * 4 + 1]!)
       )
         continue;
+      const low = pressed.at(i);
+      let stands: Float32Array = matrix,
+        card = cards,
+        from = i;
+      if (low) {
+        stands = bend(matrix, i, low.down, low.yaw, bent);
+        from = 0;
+        if (!s.box) {
+          card = bentCard;
+          for (let k = 0; k < 16; k++) card[k] = cards[i * 16 + k]!;
+          card[5]! *= lowered(low.down);
+        }
+      }
       if (d < SHADOW_REACH) {
         if (s.box) {
           const to = blocks++ * 16,
-            out = block.instanceMatrix.array;
-          for (let k = 0; k < 16; k++) out[to + k] = blockAt[i * 16 + k]!;
-        } else shade.add(cards, i);
+            out = block.instanceMatrix.array,
+            shape = low
+              ? bend(blockAt, i, low.down, low.yaw, bentBlock)
+              : blockAt;
+          for (let k = 0; k < 16; k++) out[to + k] = shape[from * 16 + k]!;
+        } else shade.add(card, from);
       }
       if (!inWedge(dx, dz, r, fx, fz, half)) continue;
       if (l === NEAR) {
@@ -667,9 +698,9 @@ export function makePlants(
               r * matrix[a + 5]!,
             ),
           );
-        batch.add(matrix, color, i);
-      } else if (l === MID || s.box) mid[m]!.add(matrix, color, i);
-      else if (l === FAR) farCards.add(cards, i);
+        batch.add(stands, color, i, from);
+      } else if (l === MID || s.box) mid[m]!.add(stands, color, i, from);
+      else if (l === FAR) farCards.add(card, from);
     }
     for (const b of batches) b.flush();
     farCards.flush();

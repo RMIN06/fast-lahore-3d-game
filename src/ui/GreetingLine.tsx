@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useFightStore } from '../fight/store';
 import { useAppStore } from '../state/app-store';
 import { useSalamStore } from '../state/salam-store';
 import { useMiniGameStore } from '../state/minigame-store';
@@ -14,7 +15,9 @@ export function GreetingLine() {
   const line = useSalamStore((s) => s.line);
   const overlay = useAppStore((s) => s.overlay);
   const playing = useMiniGameStore((s) => Boolean(s.active));
-  const hidden = playing || (overlay !== null && overlay !== 'dialogue');
+  const fights = useFightStore((s) => s.on);
+  const hidden =
+    playing || fights || (overlay !== null && overlay !== 'dialogue');
   const open =
     line !== undefined &&
     !line.answered &&

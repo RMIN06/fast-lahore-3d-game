@@ -187,6 +187,7 @@ export class SurpriseQuiz implements Session {
   private lastTick = 99;
   private marking = -1;
   private hideHead = false;
+  private onCard = 0;
   private nudged = false;
   private shutting = false;
   /** Since then the bundle waits at the player's desk (s, of the phase). */
@@ -434,6 +435,7 @@ export class SurpriseQuiz implements Session {
 
   /** Under the start card: the lesson goes on, nothing has begun. */
   whileCard(dt: number) {
+    this.stage.warmOnCard((this.onCard += dt));
     this.scene(dt);
   }
 

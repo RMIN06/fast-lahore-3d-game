@@ -32,6 +32,8 @@ import type { Habits, Teacher, Tell } from './teachers';
 export const CLASS_SECONDS = 108;
 /** The strictest teacher leaves less time to work, so the class is longer. */
 const LONG_CLASS = 128;
+/** The second teacher leaves less time than the easy one. */
+const SHORT_CLASS = 99;
 const CALLERS = ['Ammi', 'Abbu', 'Chachu'];
 /** A phone that rings this long is heard at the board (s). */
 const RING = 3;
@@ -49,23 +51,36 @@ type Phase = 'wait' | 'class' | 'caught' | 'safe' | 'bell';
 /** The same people as in the other games, but nobody laughs in this class. */
 const STRICT: Record<
   string,
-  { name: string; walk: number; talk: string[]; look: string[] }
+  {
+    name: string;
+    walk: number;
+    /** Sees a phone so many times quicker than in the other games. */
+    eyes: number;
+    /** Seconds for a turn, when it is quicker than in the other games. */
+    turn?: number;
+    talk: string[];
+    look: string[];
+  }
 > = {
   khansi: {
     name: 'Sir Khamosh',
     walk: 0.3,
+    eyes: 1,
     talk: ['Write this down.', 'Nobody speaks.', 'The next line.'],
     look: ['Quiet.', 'I am listening.'],
   },
   achanak: {
     name: "Ma'am Saaya",
     walk: 0.36,
+    eyes: 2.8,
+    turn: 0.7,
     talk: ['Copy this.', 'Not a sound.', 'One more line.'],
     look: ['Eyes on the board.', 'I hear something.'],
   },
   radar: {
     name: 'Sir Nazar',
     walk: 0.42,
+    eyes: 2.6,
     talk: ['Write.', 'No questions now.', 'Continue.'],
     look: ['I see all of you.', 'Somebody is not writing.'],
   },
@@ -92,8 +107,6 @@ export const SHORT_SIGN: Range = [0.45, 0.62];
 /** Walking speed, new for each walk (m/s). */
 const PACE: Range = [0.7, 1.6],
   CALM_PACE: Range = [0.8, 1.1];
-/** The two hard teachers see this much better than in the other games. */
-const SHARPER = 1.1;
 const within = ([a, b]: Range, random: () => number) => a + (b - a) * random();
 
 /**
@@ -255,7 +268,12 @@ export class SneakGame implements Session {
     const calm = (this.calm = first || base.id === 'khansi');
     const habits: Habits = calm
       ? { ...TEACHERS[0]!.habits, walk: STRICT.khansi!.walk }
-      : { ...base.habits, walk: own.walk, eyes: base.habits.eyes * SHARPER };
+      : {
+          ...base.habits,
+          walk: own.walk,
+          eyes: base.habits.eyes * own.eyes,
+          turn: own.turn ?? base.habits.turn,
+        };
     const who: Teacher = {
       ...base,
       name: own.name,
@@ -263,7 +281,11 @@ export class SneakGame implements Session {
       look: own.look,
       habits,
     };
-    this.length = this.left = id === 'radar' ? LONG_CLASS : CLASS_SECONDS;
+    this.length = this.left = calm
+      ? CLASS_SECONDS
+      : id === 'radar'
+        ? LONG_CLASS
+        : SHORT_CLASS;
     this.habits = who.habits;
     this.mind = this.plan();
     this.you = stage.athlete(

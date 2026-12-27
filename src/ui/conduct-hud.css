@@ -11,6 +11,15 @@
   pointer-events: none;
   zoom: var(--ui);
 }
+/* Left of the mini-map; in a narrow window a little lower, beside the place sign. */
+:root.has-map .conduct {
+  left: min(calc(50% + 208px), calc(100% - var(--map-size) - 168px));
+}
+@media (max-width: 980px) {
+  :root.has-map .conduct {
+    top: 56px;
+  }
+}
 .conduct p {
   display: grid;
   margin: 0;
@@ -72,6 +81,9 @@
     won-out 0.35s ease-in 5.2s forwards;
   zoom: var(--ui);
 }
+:root.has-map .won {
+  top: var(--corner);
+}
 .won p {
   max-width: 250px;
   margin: 0 0 4px;
@@ -112,6 +124,9 @@
   pointer-events: none;
   animation: won-fly 1.05s cubic-bezier(0.55, 0, 0.75, 0.4) both;
   zoom: var(--ui);
+}
+:root.has-map .won-fly {
+  top: calc(var(--corner) + 26px);
 }
 .won-fly strong {
   font: 700 34px/1 var(--sign);

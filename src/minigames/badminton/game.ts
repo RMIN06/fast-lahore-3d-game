@@ -418,7 +418,7 @@ const sport: RallySport = {
     menu(g, eye, look) {
       g.stage.p(-5.4, 0.9, 1.5, eye);
       g.stage.p(0, -0.35, 1.05, look);
-      return 38;
+      return 40;
     },
     walk(g, t, eye, look) {
       // Along the net while they come, closer for the handshake.
@@ -452,8 +452,8 @@ const sport: RallySport = {
     },
   },
   poses: [
-    [-1.35, -0.95],
-    [0.75, 0.15],
+    [-0.9, 0.82],
+    [0.66, 0.02],
   ],
   meeting: { a: 0.55, b: 0, from: 4.6, shake: SHAKE_OVER },
   canFetch: (a, b) => a > 0.35 && a < 7.4 && Math.abs(b) < 3.4,

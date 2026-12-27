@@ -61,6 +61,30 @@ function halo(): THREE.DataTexture {
   return t;
 }
 
+/** Pieces of car windows; they lie for a while and are gone. */
+const SHARDS = 40,
+  SHARD_LIFE = 9;
+
+/** Clouds that thin out before the eyes: whoever stands in the smoke still sees. */
+function thinNear(p: Puffs): Puffs {
+  const m = p.points.material;
+  m.vertexShader = m.vertexShader.replace(
+    'vLook = look.yz;',
+    'vLook = vec2(look.y * smoothstep(0.6, 3.0, -p.z), look.z);',
+  );
+  return p;
+}
+
+/** Flames lick round the metal: drawn half a metre nearer, no bonnet hides them. */
+function inFront(p: Puffs): Puffs {
+  const m = p.points.material;
+  m.vertexShader = m.vertexShader.replace(
+    'gl_Position = projectionMatrix * p;',
+    'p.xyz *= max(0.5, 1.0 - 0.5 / length(p.xyz)); gl_Position = projectionMatrix * p;',
+  );
+  return p;
+}
+
 interface Tread {
   x: number;
   z: number;
@@ -86,6 +110,24 @@ export class DriveEffects {
     to: 1,
     thick: 0.3,
   };
+  // Of a burning vehicle: one at a time, and no draw call while nothing burns.
+  private readonly soot = thinNear(new Puffs(60, '#17140f', 0.45));
+  private readonly flames = inFront(thinNear(new Puffs(50, '#ff7a1c', 0.5)));
+  private readonly blazeGlow: THREE.Points<
+    THREE.BufferGeometry,
+    THREE.PointsMaterial
+  >;
+  private hot = 0;
+  private flash = 0;
+  private flameWait = 0;
+  private sootWait = 0;
+  private readonly pieces: THREE.InstancedMesh<
+    THREE.BufferGeometry,
+    THREE.MeshStandardMaterial
+  >;
+  /** x, y, z, vx, vy, vz, ground, turn of every piece. */
+  private readonly fly = new Float32Array(SHARDS * 8);
+  private pieceTime = SHARD_LIFE;
   private readonly marks: THREE.Mesh<
     THREE.BufferGeometry,
     THREE.ShaderMaterial
@@ -179,6 +221,56 @@ export class DriveEffects {
     this.glow.frustumCulled = false;
     this.glow.renderOrder = 7;
 
+    this.flames.points.material.blending = THREE.AdditiveBlending;
+    this.soot.points.renderOrder = 5;
+    this.blazeGlow = new THREE.Points(
+      new THREE.BufferGeometry().setAttribute(
+        'position',
+        new THREE.BufferAttribute(new Float32Array(3), 3),
+      ),
+      new THREE.PointsMaterial({
+        size: 6,
+        color: 0,
+        map: this.halo,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        fog: false,
+      }),
+    );
+    this.blazeGlow.frustumCulled = false;
+    this.blazeGlow.renderOrder = 7;
+    this.blazeGlow.visible = false;
+    const piece = new THREE.BufferGeometry();
+    piece.setAttribute(
+      'position',
+      new THREE.BufferAttribute(
+        new Float32Array([-0.03, 0, -0.02, 0.035, 0, -0.012, 0, 0, 0.036]),
+        3,
+      ),
+    );
+    piece.setAttribute(
+      'normal',
+      new THREE.BufferAttribute(
+        new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0]),
+        3,
+      ),
+    );
+    this.pieces = new THREE.InstancedMesh(
+      piece,
+      new THREE.MeshStandardMaterial({
+        name: 'car-shards',
+        color: 0xb9c9c8,
+        roughness: 0.08,
+        metalness: 0.4,
+        side: THREE.DoubleSide,
+        envMapIntensity: 1.4,
+      }),
+      SHARDS,
+    );
+    this.pieces.frustumCulled = false;
+    this.pieces.visible = false;
+
     this.shade = new THREE.InstancedMesh(
       new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({
@@ -199,6 +291,10 @@ export class DriveEffects {
       this.marks,
       this.dust.points,
       this.smoke.points,
+      this.soot.points,
+      this.flames.points,
+      this.blazeGlow,
+      this.pieces,
       this.glow,
       this.shade,
     );
@@ -220,6 +316,10 @@ export class DriveEffects {
       .multiplyScalar(light);
     this.dust.update(dt);
     this.smoke.update(dt);
+    this.soot.update(dt);
+    this.flames.update(dt);
+    this.shine(dt);
+    this.fall(dt);
     this.marks.material.uniforms.uNow!.value = this.time;
     this.glow.geometry.setDrawRange(0, this.glows);
     this.glow.visible = this.glows > 0;
@@ -406,6 +506,199 @@ export class DriveEffects {
     }
   }
 
+  /** Grey smoke out of the bonnet. `bad` 0..1. */
+  fumes(x: number, y: number, z: number, bad: number): void {
+    const { puff } = this;
+    puff.x = x + (Math.random() - 0.5) * 0.3;
+    puff.y = y;
+    puff.z = z + (Math.random() - 0.5) * 0.3;
+    puff.vx = (Math.random() - 0.5) * 0.3;
+    puff.vz = (Math.random() - 0.5) * 0.3;
+    puff.vy = 0.9 + 0.5 * bad;
+    puff.life = 1.8 + 0.8 * bad;
+    puff.from = 0.25;
+    puff.to = 1.3 + 0.8 * bad;
+    puff.thick = 0.32 + 0.2 * bad;
+    this.smoke.emit(puff);
+  }
+
+  /** Flames and black smoke over a burning vehicle. `rise` 0..1: how far it has got. */
+  blaze(
+    at: { x: number; y: number; z: number; yaw: number },
+    spec: VehicleSpec,
+    rise: number,
+    dt: number,
+  ): void {
+    const { puff } = this;
+    const cos = Math.cos(at.yaw),
+      sin = Math.sin(at.yaw);
+    // First only the front, then as far as the seats.
+    const place = () => {
+      const long = spec.half[0] * (0.8 - Math.random() * (0.3 + 1.1 * rise)),
+        wide = (Math.random() - 0.5) * 1.3 * spec.half[1];
+      puff.x = at.x + cos * long + sin * wide;
+      puff.z = at.z - sin * long + cos * wide;
+      // Out of the bonnet, or over the roof.
+      const top = long > 0.2 * spec.half[0] || spec.kind === 'bike' ? 0.66 : 1;
+      puff.y = at.y + spec.height * (top + 0.1 * Math.random());
+      puff.vx = (Math.random() - 0.5) * 0.5;
+      puff.vz = (Math.random() - 0.5) * 0.5;
+    };
+    this.flameWait -= dt;
+    if (this.flameWait <= 0) {
+      this.flameWait = 0.022;
+      place();
+      puff.vy = 1.5 + Math.random() * 1.3;
+      puff.life = 0.45 + 0.45 * Math.random();
+      puff.from = 0.5 + 0.5 * rise;
+      puff.to = 0.3;
+      puff.thick = 0.45 + 0.45 * rise;
+      this.flames.emit(puff);
+    }
+    this.sootWait -= dt;
+    if (this.sootWait <= 0) {
+      this.sootWait = 0.055;
+      place();
+      puff.y += 0.7;
+      puff.vy = 2.1 + Math.random();
+      puff.life = 2.1 + Math.random();
+      puff.from = 0.5;
+      puff.to = 2 + 1.4 * rise;
+      puff.thick = 0.25 + 0.4 * rise;
+      this.soot.emit(puff);
+    }
+    // It flickers a little, slowly enough for everybody's eyes.
+    this.hot =
+      rise *
+      (0.5 + 0.08 * Math.sin(this.time * 9) + 0.05 * Math.sin(this.time * 5.3));
+    this.blazeGlow.position.set(
+      at.x + cos * spec.half[0] * 0.4,
+      at.y + spec.height * 1.05,
+      at.z - sin * spec.half[0] * 0.4,
+    );
+  }
+
+  /** It goes up: a flash of a moment, a black cloud, a ring of dust. */
+  boom(x: number, y: number, z: number): void {
+    const { puff } = this;
+    this.flash = 0.16;
+    this.blazeGlow.position.set(x, y + 0.6, z);
+    const throwOut = (k: number, n: number, v: number) => {
+      const a = (k / n) * Math.PI * 2 + Math.random() * 0.3;
+      puff.x = x + Math.cos(a) * 0.5;
+      puff.z = z + Math.sin(a) * 0.5;
+      puff.vx = Math.cos(a) * v;
+      puff.vz = Math.sin(a) * v;
+    };
+    for (let i = 0; i < 26; i += 1) {
+      throwOut(i, 26, 1 + Math.random() * 3.5);
+      puff.y = y + Math.random();
+      puff.vy = 1.5 + Math.random() * 4.5;
+      puff.life = 0.5 + Math.random() * 0.4;
+      puff.from = 0.9;
+      puff.to = 2.6;
+      puff.thick = 0.75;
+      this.flames.emit(puff);
+    }
+    for (let i = 0; i < 30; i += 1) {
+      throwOut(i, 30, 0.6 + Math.random() * 2.6);
+      puff.y = y + 0.4 + Math.random();
+      puff.vy = 1.6 + Math.random() * 4;
+      puff.life = 2.4 + Math.random() * 2;
+      puff.from = 1;
+      puff.to = 4 + Math.random() * 1.5;
+      puff.thick = 0.62;
+      this.soot.emit(puff);
+    }
+    for (let i = 0; i < 28; i += 1) {
+      throwOut(i, 28, 7);
+      puff.y = y - 0.25;
+      puff.vy = 0.25;
+      puff.life = 1.8 + Math.random() * 0.6;
+      puff.from = 0.5;
+      puff.to = 2.6;
+      puff.thick = 0.3;
+      this.dust.emit(puff);
+    }
+  }
+  private shine(dt: number): void {
+    this.flash = Math.max(0, this.flash - dt);
+    const power = Math.max(this.hot, this.flash * 7);
+    this.hot = 0;
+    this.blazeGlow.visible = power > 0.01;
+    if (!this.blazeGlow.visible) return;
+    const { material } = this.blazeGlow;
+    // By day the sun is stronger.
+    const k = power * (this.flash > 0 ? 1 : 1 - 0.55 * air.uDay.value);
+    material.color.setRGB(k, k * 0.5, k * 0.16);
+    material.size = this.flash > 0 ? 13 : 6;
+  }
+
+  /** The windows of a car fall out. */
+  shards(
+    at: { x: number; z: number; y: number; yaw: number },
+    half: readonly [number, number],
+    y: number,
+    vx: number,
+    vz: number,
+  ): void {
+    const cos = Math.cos(at.yaw),
+      sin = Math.sin(at.yaw);
+    for (let i = 0; i < SHARDS; i += 1) {
+      const long = (Math.random() - 0.5) * 1.3 * half[0],
+        wide = (Math.random() < 0.5 ? -1 : 1) * half[1] * 0.95;
+      this.fly.set(
+        [
+          at.x + cos * long + sin * wide,
+          y - Math.random() * 0.25,
+          at.z - sin * long + cos * wide,
+          vx * Math.random() + sin * Math.sign(wide) * Math.random(),
+          0.5 + Math.random(),
+          vz * Math.random() + cos * Math.sign(wide) * Math.random(),
+          at.y + 0.03,
+          Math.random() * 6.3,
+        ],
+        i * 8,
+      );
+    }
+    this.pieceTime = 0;
+    this.pieces.visible = true;
+  }
+  private fall(dt: number): void {
+    if (!this.pieces.visible) return;
+    this.pieceTime += dt;
+    if (this.pieceTime > SHARD_LIFE) {
+      this.pieces.visible = false;
+      return;
+    }
+    // All of them lie still: nothing to write until they shrink away.
+    if (this.pieceTime > 2 && this.pieceTime < SHARD_LIFE - 1) return;
+    const { fly } = this,
+      small = Math.min(1, SHARD_LIFE - this.pieceTime);
+    for (let i = 0; i < SHARDS; i += 1) {
+      const k = i * 8;
+      if (fly[k + 1]! > fly[k + 6]!) {
+        fly[k + 4]! -= 9.8 * dt;
+        for (let c = 0; c < 3; c += 1) fly[k + c]! += fly[k + 3 + c]! * dt;
+        fly[k + 7]! += 9 * dt;
+        if (fly[k + 1]! <= fly[k + 6]!) {
+          fly[k + 1] = fly[k + 6]!;
+          // Flat on the ground.
+          fly[k + 7] = Math.PI * 2 * i;
+        }
+      }
+      const turn = fly[k + 7]!,
+        lies = fly[k + 1]! <= fly[k + 6]!;
+      this.m.makeRotationFromEuler(
+        spun.set(lies ? 0 : turn, i * 2.4, lies ? 0 : turn * 0.7),
+      );
+      this.m.scale(size.setScalar(small * (0.7 + 0.6 * ((i * 0.618) % 1))));
+      this.m.setPosition(fly[k]!, fly[k + 1]!, fly[k + 2]!);
+      this.pieces.setMatrixAt(i, this.m);
+    }
+    this.pieces.instanceMatrix.needsUpdate = true;
+  }
+
   private mark(
     t: Tread,
     x: number,
@@ -451,6 +744,13 @@ export class DriveEffects {
     this.root.removeFromParent();
     this.dust.dispose();
     this.smoke.dispose();
+    this.soot.dispose();
+    this.flames.dispose();
+    this.blazeGlow.geometry.dispose();
+    this.blazeGlow.material.dispose();
+    this.pieces.geometry.dispose();
+    this.pieces.material.dispose();
+    this.pieces.dispose();
     this.marks.geometry.dispose();
     this.marks.material.dispose();
     this.glow.geometry.dispose();
@@ -462,4 +762,5 @@ export class DriveEffects {
     this.halo.dispose();
   }
 }
-const size = new THREE.Vector3();
+const size = new THREE.Vector3(),
+  spun = new THREE.Euler();

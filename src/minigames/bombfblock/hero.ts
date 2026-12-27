@@ -215,6 +215,8 @@ export class Hero {
   private readonly players = new Players();
   private readonly body: Athlete;
   private carried?: ToyBox | undefined;
+  /** So far the box is turned out of the direction of the body. */
+  private twist = 0;
   private clock = 0;
 
   constructor(parent: Object3D) {
@@ -239,7 +241,8 @@ export class Hero {
     this.body.place(x, y, z, yaw);
   }
   /** Begins to put the box down on the ground in front. */
-  plant([x, y, z]: Vec3, yaw: number, box: ToyBox) {
+  plant([x, y, z]: Vec3, yaw: number, box: ToyBox, twist = 0) {
+    this.twist = twist;
     this.body.stand(CARRY);
     this.body.place(x, y, z, yaw);
     this.body.play(SET_DOWN);
@@ -260,7 +263,7 @@ export class Hero {
     if (!box) return;
     this.clock += dt;
     if (this.clock > DOWN) {
-      box.group.rotation.set(0, this.body.yaw, 0);
+      box.group.rotation.set(0, this.body.yaw + this.twist, 0);
       box.group.position.y = this.body.at.y;
       this.carried = undefined;
       return;
@@ -271,7 +274,7 @@ export class Hero {
     left.add(right).multiplyScalar(0.5);
     left.y = Math.max(this.body.at.y, left.y - 0.14);
     box.group.position.copy(left);
-    box.group.rotation.set(0, this.body.yaw, 0);
+    box.group.rotation.set(0, this.body.yaw + this.twist, 0);
   }
   dispose() {
     this.body.root.removeFromParent();
@@ -353,7 +356,7 @@ export class Hands {
     const up = soft(TAKE.open * 0.7, TAKE.chest, t),
       come = soft(0, TAKE.open, t);
     chest
-      .set(0, -0.3 - 0.45 * (1 - come), -0.66)
+      .set(0, -0.2 - 0.5 * (1 - come), -0.68)
       .applyQuaternion(eye.quaternion)
       .add(eye.position);
     // The hands go out for it as far as arms are, and come back with it.

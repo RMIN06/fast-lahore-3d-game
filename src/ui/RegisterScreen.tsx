@@ -27,7 +27,7 @@ const HAIR_NAME: Record<Avatar['hair'], string> = {
 /** Every woman has her head covered: for her the same choice is the scarf. */
 const SCARF_NAME: Record<Avatar['hair'], string> = {
   short: 'Hijab',
-  long: 'Dupatta',
+  long: 'Wide hijab',
   tied: 'Long hijab',
   covered: 'Hijab and glasses',
 };
