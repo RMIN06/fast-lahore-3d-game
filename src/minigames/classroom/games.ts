@@ -127,6 +127,7 @@ export const presentation: MiniGameDef = wholeGame({
       ['W', 'hold: walk to the front'],
       ['1 2 3', 'say a sentence'],
       ['Space', 'hold: breathe, when you cannot read'],
+      ['Click, C or E', 'wake the one who sleeps'],
     ],
     picture: '/games/cards/presentation.webp',
   },
