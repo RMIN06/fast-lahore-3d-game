@@ -330,7 +330,11 @@ export class Play {
     const { plan } = this;
     const { aid, power } = this.setup;
     const error = i.at - this.moment;
-    if (this.phase !== 'flight' || this.stroke || this.passed) return;
+    if (this.phase !== 'flight' || this.stroke) return;
+    if (this.passed) {
+      this.tooLate = true;
+      return;
+    }
     if (error < -TOO_SOON) return;
     const s = aid
       ? yourStroke(error, i.aim, i.how, plan, aid, i)
@@ -446,13 +450,15 @@ export class Play {
     }
   }
 
+  /** He swung, but the ball was already behind him. */
+  private tooLate = false;
   private missed(): Done {
     const { plan, stroke: s } = this;
     if (!s && isWide(plan))
       return { runs: 0, extra: 'wide', word: 'Wide ball' };
     return {
       runs: 0,
-      word: !s ? 'Left alone' : 'Swing and a miss',
+      word: s ? 'Swing and a miss' : this.tooLate ? 'Too late!' : 'Left alone',
       // So near that they ask: did he touch it?
       appeal:
         (s?.gap ?? 9) < CLOSE ? { kind: 'behind', touched: false } : undefined,

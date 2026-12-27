@@ -204,3 +204,23 @@ test('the English words under a high ball are short enough to be said in time', 
       ).toBeLessThanOrEqual(0.9),
     );
 });
+
+test('without the floodlights nobody praises them', () => {
+  const said = (lamps: boolean) => {
+    const all = new Set<string>();
+    for (const tongue of ['en', 'ur'] as const) {
+      const c = new Commentary(tongue, quiet);
+      c.lamps = lamps;
+      for (let i = 0; i < 80; i += 1)
+        for (const slot of ['intro', 'intro+', 'high', 'end+'] as const) {
+          expect(c.say(slot, { now: true })).toBe(true);
+          // The second man waits a moment before he answers.
+          for (let k = 0; k < 20 && !c.caption; k += 1) c.update(0.05);
+          all.add(c.caption!.text);
+        }
+    }
+    return [...all].filter((t) => /lights/i.test(t));
+  };
+  expect(said(true).length).toBeGreaterThan(3);
+  expect(said(false)).toEqual([]);
+});

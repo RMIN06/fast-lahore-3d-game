@@ -184,6 +184,32 @@
     0 1px 2px #060a28;
 }
 
+/* The eye of the silent class: beside the hand with the phone. */
+.class-eye {
+  position: absolute;
+  bottom: 22px;
+  left: 33%;
+  width: 34px;
+  height: 34px;
+  zoom: var(--ui, 1);
+}
+.class-eye svg {
+  display: block;
+  filter: drop-shadow(0 0 2px #04061a) drop-shadow(0 1px 3px #04061a);
+}
+.class-eye__lash {
+  fill: none;
+  stroke: var(--marble);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.class-eye__white {
+  fill: #e9e4d6;
+}
+.class-eye__iris {
+  fill: #7a5a34;
+}
+
 /* --- voices ---- */
 .class-hud__talk {
   position: absolute;

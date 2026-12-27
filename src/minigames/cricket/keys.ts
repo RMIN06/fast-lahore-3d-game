@@ -28,6 +28,7 @@ export const BOWL: Keys = [
   ['Mouse or WASD', 'where it lands'],
   ['1–8', 'which ball'],
   ['9', 'move the fielders'],
+  ['F', 'set the field'],
   ['Hold left mouse', 'run in'],
   PAUSE,
 ];

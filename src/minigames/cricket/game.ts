@@ -112,7 +112,7 @@ import {
 } from './bowling';
 import type { Delivery } from './bowling';
 import { FieldEditor } from './field-editor';
-import { nextField, spotsOf } from './fields';
+import { loadOwn, nextField, spotsOf } from './fields';
 import { groundOf } from './ground';
 import { JOINED } from './joined';
 import {
@@ -597,8 +597,9 @@ export class Cricket implements Session {
     return lightOf(this.chosen.light, isNight());
   }
   private lamps() {
-    if (JOINED.light)
-      this.lampsOff = lightUp(this.ground, this.light, this.stage.root);
+    if (!JOINED.light) return;
+    this.lampsOff = lightUp(this.ground, this.light, this.stage.root);
+    this.talk.lamps = this.light === 'lit';
   }
   /** A choice of the setup screen, or its button. */
   act(id: string) {
@@ -763,7 +764,10 @@ export class Cricket implements Session {
     this.announcer.met.clear();
     this.past = [];
     this.hits = [];
-    this.field = 'normal';
+    // Whoever has drawn a field of his own bowls to it from the first ball.
+    const bowls = now(this.match!).side !== 'you';
+    this.field =
+      JOINED.field && bowls && loadOwn(this.ground) ? 'own' : 'normal';
     this.asking.innings(this.match!.rules.overs);
     this.bodies.seats = new Map();
     this.bowlers = orderOf(BOWLERS, this.ctx.random);
@@ -1314,7 +1318,7 @@ export class Cricket implements Session {
     for (let i = 0; i < KINDS.length; i += 1)
       if (input.consume(`choice${(i + 1) as 1}`)) this.kind = i;
     if (input.consume('choice9')) {
-      this.field = nextField(this.field);
+      this.field = nextField(this.field, this.ground);
       this.play = this.newPlay();
     }
     if (JOINED.field && input.consume('tackle')) return this.setField();
@@ -2193,7 +2197,8 @@ export class Cricket implements Session {
         bat: true,
         fair: [w(-good), w(good)],
         green: [w(-perfect), w(perfect)],
-        over: w(edge),
+        // Behind the stumps nothing can be hit any more, however wide the bar.
+        over: w(Math.min(edge, play.plan.stumps - play.moment)),
         needle: w(
           this.barAt ??
             (phase === 'play' || phase === 'result'

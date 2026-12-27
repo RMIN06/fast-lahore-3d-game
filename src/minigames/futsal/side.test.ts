@@ -172,6 +172,49 @@ describe('the ball', () => {
     }
   });
 
+  test('on Easy a red player beside the way of the pass does not get it', () => {
+    for (let seed = 1; seed <= 6; seed += 1) {
+      const { match: g, robot } = open({}, { seed });
+      let mate = g.you;
+      // The kick-off may still be on its way: until the ball is yours.
+      for (let i = 0; i < 6 && (i === 0 || g.owner !== g.you); i += 1) {
+        run(robot, g, 0.3);
+        alone(robot, g, 0, 0);
+        mate = g.men.find((m) => m.team === 0 && !m.you && !m.keeper)!;
+        mate.cool = 0;
+        put(robot, g, mate, -5, 5);
+        g.drop(-0.4, 0);
+        run(robot, g, 0.3);
+      }
+      expect(g.owner, `${seed}`).toBe(g.you);
+      robot.walk(1, 1);
+      run(robot, g, 0.15);
+      const { passes } = g.tally;
+      robot.press(robot.now, 'KeyJ');
+      for (const end = robot.now + 0.8; robot.now < end;) {
+        robot.frame(g);
+        if (g.tally.passes > passes) break;
+      }
+      expect(g.tally.passes).toBe(passes + 1);
+      robot.walk();
+      // He stands a foot beside the way of the ball, half-way to the mate.
+      const { ball, stage } = g;
+      const { x, z } = mate.who.at;
+      const v = Math.hypot(ball.vx, ball.vz),
+        half = Math.hypot(x - ball.x, z - ball.z) / 2,
+        px = ball.x + (ball.vx * half - ball.vz * 0.35) / v,
+        pz = ball.z + (ball.vz * half + ball.vx * 0.35) / v;
+      const foe = g.men.find((m) => m.team === 1 && !m.keeper)!;
+      put(robot, g, foe, stage.a(px, pz), stage.b(px, pz));
+      foe.stun = 9;
+      foe.cool = 0;
+      for (const end = robot.now + 2; robot.now < end && !g.owner;)
+        robot.frame(g);
+      expect(g.owner?.id, `${seed}`).toBe(mate.id);
+      g.dispose();
+    }
+  });
+
   test('K shoots at the goal: the held key chooses the corner', () => {
     for (const [forward, side] of [
       [1, 1],

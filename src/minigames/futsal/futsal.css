@@ -176,7 +176,12 @@
 }
 .futsal-screen .tv-keys kbd.is-cross {
   display: grid;
-  grid-template: '. w .' 'a s d' / repeat(3, 24px);
+  /* Only the four inside are caps. */
+  height: auto;
+  border-image: none;
+  grid-template-areas: '. w .' 'a s d';
+  grid-template-columns: repeat(3, 24px);
+  place-items: stretch;
   gap: 5px 3px;
   padding: 0;
   background: none;

@@ -71,7 +71,7 @@ const DIVES = [
 
 /** The other keeper is slower or quicker (s), their shots too (times). */
 const HARD: Record<Level, { late: number; air: number }> = {
-  easy: { late: 0.07, air: 1.14 },
+  easy: { late: 0.13, air: 1.14 },
   normal: { late: 0, air: 1 },
   hard: { late: -0.045, air: 0.93 },
 };
@@ -87,7 +87,7 @@ const YOURS: readonly Key[] = [
 /** The keys move the ring so fast (m/s), and never off the goal. */
 const RING = { across: 2, up: 1.4 } as const,
   INSIDE = 0.24;
-const AIMING = 'Your kick: aim, then hold K up to the green';
+const AIMING = 'Your kick: aim beside him, then hold K up to the green';
 const DIVING: readonly Key[] = [
   { key: 'A', text: 'Dive left' },
   { key: 'D', text: 'Dive right' },
@@ -578,6 +578,8 @@ export class Penalties implements Session {
     }
     const { ctx, stage, you, keeper, shooter, ball } = this;
     this.talk.update(dt);
+    // At once: hud() comes ten times a second only, later than the voice.
+    this.booth.write(this.screen);
     this.t += dt;
     const yours = this.phase === 'aim' || this.phase === 'flight';
     for (const who of stage.athletes) {
@@ -911,7 +913,7 @@ export class Penalties implements Session {
       );
     }
     screen.side(true);
-    screen.keys(pending || round > 2 ? [] : dives ? DIVING : YOURS);
+    screen.keys(pending ? [] : dives ? DIVING : YOURS);
     return {
       own: true,
       score,

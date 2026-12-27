@@ -3,8 +3,8 @@
  * played as before. Tests of a part may turn it on for themselves.
  */
 export const JOINED = {
-  light: false,
-  field: false,
+  light: true,
+  field: true,
   review: true,
   bodies: true,
 };

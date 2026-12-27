@@ -57,6 +57,8 @@ export const HELP: Record<
     over: boolean;
     /** Without a key the shot goes this far from the middle, away from the keeper (0..1). */
     corner: number;
+    /** Their reach for a pass of yours that is on its way (times). */
+    cut: number;
     /** The ball is not run over the side line. */
     lines: boolean;
   }
@@ -68,6 +70,7 @@ export const HELP: Record<
     soft: 0.42,
     over: false,
     corner: 0.8,
+    cut: 0.4,
     lines: true,
   },
   normal: {
@@ -77,6 +80,7 @@ export const HELP: Record<
     soft: 0.25,
     over: true,
     corner: 0.5,
+    cut: 0.75,
     lines: true,
   },
   hard: {
@@ -86,6 +90,7 @@ export const HELP: Record<
     soft: 0.15,
     over: true,
     corner: 0.15,
+    cut: 1,
     lines: false,
   },
 };

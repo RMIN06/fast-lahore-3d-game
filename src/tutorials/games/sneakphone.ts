@@ -29,7 +29,6 @@ import type { Tutorial } from '../types';
 import {
   FAR_ROW,
   NEAR_ROW,
-  bars,
   blinkOut,
   classroom,
   gaze,
@@ -38,13 +37,12 @@ import {
   slip,
   stiff,
   teacher,
-  watched,
   writing,
 } from './class/room';
 
 // Don't get caught (src/minigames/classroom/sneak.ts): hold Space and the phone
 // saves courses, let go and it is hidden. The numbers are those of the game: a
-// quarter of a second to hide, three seconds of ringing, three warnings.
+// quarter of a second to hide, three seconds of ringing, seen twice and it is over.
 
 const COURSES = [
   'Operating Systems',
@@ -232,7 +230,50 @@ function lesson(c: C, s: Scene) {
   ownDesk(c);
   return sir;
 }
-const warned = (n: number) => '●'.repeat(n) + '○'.repeat(3 - n);
+/** The small eye beside the phone, as ClassHud.tsx draws it: it opens in four steps. */
+function eye(c: C, seen: number, x = 322, y = 510) {
+  const step = seen < 0.03 ? 0 : Math.min(4, Math.ceil(seen * 4)),
+    h = [0, 5, 9.5, 14.5, 20][step]!;
+  at(c, x, y, { size: 1.05 }, () => {
+    circle(c, 0, 0, 34, 'rgba(8,10,30,.62)');
+    const lids = () => {
+      c.beginPath();
+      c.moveTo(-26, 0);
+      c.quadraticCurveTo(0, -h * 1.9, 26, 0);
+      c.quadraticCurveTo(0, h * 1.9, -26, 0);
+      c.closePath();
+    };
+    c.lineCap = 'round';
+    c.lineWidth = 4;
+    c.strokeStyle = ink.white;
+    if (!step) {
+      c.beginPath();
+      c.moveTo(-24, -4);
+      c.quadraticCurveTo(0, 13, 24, -4);
+      for (const [ax, ay, bx, by] of [
+        [-15, 4, -19, 12],
+        [0, 6, 0, 15],
+        [15, 4, 19, 12],
+      ] as const) {
+        c.moveTo(ax, ay);
+        c.lineTo(bx, by);
+      }
+      c.stroke();
+      return;
+    }
+    c.save();
+    lids();
+    c.fillStyle = '#e9e4d6';
+    c.fill();
+    c.clip();
+    circle(c, 0, 0, 13, '#7a5a34');
+    circle(c, 0, 0, 6, ink.dark);
+    c.restore();
+    lids();
+    c.stroke();
+  });
+}
+const warned = (n: number) => '●'.repeat(n) + '○'.repeat(2 - n);
 const panel = (
   c: C,
   left: number,
@@ -246,7 +287,7 @@ const panel = (
     { left, of: 108, words: 'to the bell' },
     [
       ['Saved', `${done} of 5`],
-      ['Warnings', warned(warnings), hot],
+      ['Seen', warned(warnings), hot],
     ],
     hop,
   );
@@ -294,7 +335,7 @@ function holdIt(c: C, t: number) {
     holds,
   });
   panel(c, 96 - t, saved ? 1 : 0, 0, false, pop(t, 4.4) - between(t, 4.7, 5));
-  bars(c, [['Noticed', 0]]);
+  eye(c, 0);
   stamp(c, 'tick', 620, 330, pop(t, 4.45) * (1 - between(t, 5, 5.2)), 32);
   label(c, 'Phone out', 300, 452, {
     show: during(t, OUT + 0.1, IN, 0.2),
@@ -337,10 +378,9 @@ function tooLate(c: C, t: number) {
     holds,
   });
   const seen = first ? between(t, 1.95, 3.3, ease.linear) : 0;
-  watched(c, first ? between(t, 1.9, 2.5) : 0);
   const n = t > 3.3 ? 1 : 0;
   panel(c, 80 - t, n ? 0 : 1, n, n > 0, during(t, 3.3, 3.8, 0.15));
-  bars(c, [['Noticed', seen]]);
+  eye(c, seen);
   stamp(c, 'cross', 480, 230, t < 4.4 ? pop(t, 3.35) : 0, 58);
   blinkOut(c, t, 4.4);
   if (first) return;
@@ -374,7 +414,7 @@ function signs(c: C, t: number) {
     holds,
   });
   panel(c, 61 - t, 2);
-  bars(c, [['Noticed', 0]]);
+  eye(c, 0);
   const show = 1 - between(t, 3.4, 3.6);
   if (t > 1.55 && t < 3.6) {
     speech(c, 'Ahem …', sir.head[0], sir.head[1] - 18, {
@@ -387,7 +427,7 @@ function signs(c: C, t: number) {
     for (const x of [112, 848])
       ring(c, x, 236, 58, t, { flat: 1, show: show * between(t, 1.8, 2) });
   }
-  label(c, 'He turns now!', 262, 452, {
+  label(c, 'A sound: let go!', 262, 452, {
     show: pop(t, 1.9) * (1 - between(t, 2.7, 2.9)),
     back: '#c9482f',
     size: 26,
@@ -424,7 +464,7 @@ function calls(c: C, t: number) {
     call: rings,
   });
   panel(c, 44 - t, 3);
-  bars(c, [['Noticed', 0]]);
+  eye(c, 0);
   if (t > 1.2 && t < 3.5) {
     const k = 1 - (t - 1.2) / 3;
     at(c, 262, 452, { size: pop(t, 1.25) * (1 - between(t, 3.3, 3.5)) }, () => {
@@ -463,7 +503,7 @@ function bell(c: C, t: number) {
     left: 12 - t,
   });
   panel(c, Math.max(0, 12 - t * 2.7), 5);
-  if (t < rung) bars(c, [['Noticed', 0]]);
+  if (t < rung) eye(c, 0);
   label(c, 'Keep still …', 480, 452, {
     show: during(t, 1.4, rung, 0.25),
     back: '#5c6aa0',
@@ -494,14 +534,14 @@ const tutorial: Tutorial = {
     },
     {
       title: 'Hold Space: the phone is out',
-      text: 'Hold Space while the teacher writes: the bar fills and the course is saved. Let go, and the phone is hidden.',
+      text: 'Hold Space while the marker writes: the bar fills and the course is saved. Let go, and the phone is hidden.',
       seconds: 7,
       keys: [{ key: 'Hold Space', down: [[OUT, IN]] }],
       draw: holdIt,
     },
     {
-      title: 'Let go before he looks',
-      text: 'The teacher turns round? Let go at once. Too late is a warning and costs a course. Three warnings: you are out.',
+      title: 'Seen twice: the office',
+      text: 'The small eye opens while somebody sees the phone. Seen once, you lose a course. Seen twice: you go to the office.',
       seconds: 8.6,
       keys: [
         {
@@ -515,8 +555,8 @@ const tutorial: Tutorial = {
       draw: tooLate,
     },
     {
-      title: 'Know the signs',
-      text: 'He coughs or stops writing, and the class sits up straight: he turns in a moment. Let go now, not later.',
+      title: 'Listen: every look has a sound',
+      text: 'A cough, a shoe, or the marker stops: let go at that moment. The class sits up straight only now and then, sometimes for nothing.',
       seconds: 8.4,
       keys: [
         {

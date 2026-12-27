@@ -214,7 +214,7 @@ const tutorial: Tutorial = {
   steps: [
     {
       title: 'Score more goals',
-      text: 'You are blue and always play to the right. The yellow arrow shows which player is yours.',
+      text: 'You are blue and always play to the right. The arrow over a head shows which player is yours.',
       seconds: 6,
       draw(c, t) {
         const view = scene(

@@ -687,3 +687,4 @@
 - **A click always goes on:** from the result to the next ball without the replay, from the review to its last word. The bowler is there within two and a half seconds.
 - **The right moment stands at the bat** as a ring that closes; the bar is large only on the easy level.
 - **W and S are the feet until the ball is hit, then they run.** Holding a key over the hit does not send anybody off.
+- Cricket, light and field: the light is a row of the start screen, by day a night match too. Lines about floodlights are only spoken when these are on. Your own field stands from the first ball when you bowl; key 9 offers it as well.
