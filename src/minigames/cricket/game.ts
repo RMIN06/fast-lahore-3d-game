@@ -1802,7 +1802,10 @@ export class Cricket implements Session {
           );
       this.bodies.pair[real.partner ? 1 : 0]!.play(DISMAY, 0, 0.9);
       if (d.out === 'caught')
-        stage.sound('cricket-appeal', this.bodies.men[play.holder]!.at);
+        stage.sound(
+          'cricket-appeal',
+          (holder ?? this.bodies.men[play.bowler]!).at,
+        );
       this.roar('crowd-roar', batting ? 0.75 : 1, 0.1);
     } else if (real.boundary) {
       umpire.play(real.boundary === 6 ? SIGNAL_SIX : SIGNAL_FOUR);
