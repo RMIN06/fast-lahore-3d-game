@@ -272,6 +272,8 @@ const setupSchema = z.object({
 /** The people round the ground stay behind the commentators (share). */
 const CROWD = 0.3;
 
+const KEEP_HOLDING = 'Keep holding until the needle is in the green';
+
 export class Cricket implements Session {
   readonly freeMovement = false;
   readonly ownsCamera = true;
@@ -1416,7 +1418,13 @@ export class Cricket implements Session {
     if (this.wait >= 0) return;
     // Held a little too early: he runs in as soon as he may.
     const e = input.take('primary', 0.6);
-    if (!e || (e.ago > -this.wait && !input.isHeld('primary'))) return;
+    if (!e) return;
+    if (!input.isHeld('primary')) {
+      // A click, or a tap on a touchpad: too short to run in. One that came
+      // before he was ready was meant for something else.
+      if (e.ago <= -this.wait) this.word = KEEP_HOLDING;
+      return;
+    }
     this.phase = 'runup';
     this.clock = -RUNUP + Math.min(e.ago, -this.wait);
     this.word = '';
@@ -1445,7 +1453,7 @@ export class Cricket implements Session {
       this.wait = 0.25;
       this.clock = -RUNUP;
       this.place();
-      this.word = 'Keep holding until the needle is in the green';
+      this.word = KEEP_HOLDING;
       return;
     }
     const l = letGo(slip);
