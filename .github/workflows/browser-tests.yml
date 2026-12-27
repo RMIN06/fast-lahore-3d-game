@@ -45,10 +45,16 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - smoke characters player realism interiors time minimap fight
-          - driving-damage driving-glass driving-bush driving-push accident class-speed classroom
+          - driving-damage driving-glass driving-bush driving-push accident class-speed smoke minimap
+          - campus-life campus-stories cafe-moves audio voices women-voices acts body-styles tracer
+          - world-games classroom fight player
+          - multiplayer-cricket
+          - multiplayer-together
+          - multiplayer-futsal
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 75
+    env:
+      WRANGLER: ${{ github.workspace }}/../wr/node_modules/wrangler/bin/wrangler.js
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -57,6 +63,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - if: startsWith(matrix.part, 'multiplayer')
+        run: mkdir ../wr && cd ../wr && npm init -y && npm i wrangler@4.177.0
       - run: npx playwright test $(for t in ${{ matrix.part }}; do echo tests/$t.spec.ts; done) --retries=1 --reporter=list
       - uses: actions/upload-artifact@v5
         if: failure()
