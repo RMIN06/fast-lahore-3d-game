@@ -183,6 +183,32 @@ async function ends(
   return (await m.end()).table;
 }
 
+// Two friends load a game at once: a browser waits for the whole file, but here
+// the second one may get it half read ("start is not a function"). One after the
+// other, before anything begins.
+beforeAll(async () => {
+  await import('../../minigames/classroom/sneak');
+  await import('../../minigames/classroom/paperthrow');
+  await import('../../minigames/classroom/attendance');
+  await import('../../minigames/classroom/presentation');
+  await import('../../minigames/classroom/surprise');
+  await import('../../minigames/chairush/game');
+  await import('../../minigames/parkingpuzzle/game');
+  await import('../../minigames/bikerepair/game');
+  await import('../../minigames/bombfblock/game');
+  await import('../../minigames/world/rain/game');
+  await import('../../minigames/world/photo/game');
+  await import('../../minigames/world/fog/game');
+  await import('../../minigames/world/race/game');
+  await import('../../minigames/world/night/game');
+  await import('../../stories/fypdemo/story');
+  await import('../../stories/examweek/story');
+  await import('../../stories/rumours/story');
+  await import('../../stories/radio/story');
+  await import('../../stories/farewell/story');
+  await import('../../stories/societyweek/story');
+}, 240_000);
+
 afterEach(() => usePlayerStore.getState().requestTeleport(undefined));
 
 describe('in the classroom', () => {
@@ -263,15 +289,6 @@ describe('in the classroom', () => {
 describe('round the campus', () => {
   beforeAll(async () => {
     await init();
-    // Two friends load a game at once: outside of a browser the second one may
-    // get a file that is not read to its end.
-    await Promise.all([
-      import('../../minigames/world/fog/game'),
-      import('../../minigames/world/photo/game'),
-      import('../../minigames/world/race/game'),
-      import('../../minigames/world/night/game'),
-      import('../../minigames/world/rain/game'),
-    ]);
     const bytes = readFileSync(
       new URL('../../../public/navmesh/campus.bin', import.meta.url),
     );
@@ -600,8 +617,6 @@ describe('stories', () => {
   test.each(['planes', 'poems', 'puddles'])(
     'societyweek %s: both play it to the table',
     async (mode) => {
-      // Both load it at once: outside of a browser it has to be there first.
-      await import('../../stories/societyweek/story');
       const m = friends('societyweek', mode);
       await m.open();
       expect(hud(m.b).help).toBe(hud(m.a).help);
