@@ -1,0 +1,34 @@
+# Multiplayer in the browser on GitHub's computers, on two kinds of machine.
+name: Friends
+on:
+  push:
+    branches: [feature/friends-check]
+permissions:
+  contents: read
+jobs:
+  friends:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: cricket
+            what: tests/multiplayer-cricket.spec.ts
+          - name: five
+            what: tests/multiplayer-five.spec.ts tests/multiplayer-friends.spec.ts
+          - name: together
+            what: tests/multiplayer-together.spec.ts
+    name: friends-${{ matrix.name }}
+    runs-on: macos-14
+    timeout-minutes: 60
+    env:
+      WRANGLER: ${{ github.workspace }}/../wr/node_modules/wrangler/bin/wrangler.js
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: mkdir ../wr && cd ../wr && npm init -y && npm i wrangler@4.177.0
+      - run: npx playwright test ${{ matrix.what }} --reporter=list --retries=1
