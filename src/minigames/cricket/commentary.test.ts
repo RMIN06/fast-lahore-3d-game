@@ -190,3 +190,17 @@ test('a match begins with what stands first in the files', () => {
     expect(cues[names[slots]!]![0]! / all, id).toBeLessThan(0.25);
   }
 });
+
+test('the English words under a high ball are short enough to be said in time', () => {
+  const packs = sheet as unknown as Record<
+    string,
+    { cues: Record<string, number[]> }
+  >;
+  for (const style of ['funky', 'standard'])
+    LINES.en.under.forEach((text, i) =>
+      expect(
+        packs[`cricket-${style}-en`]!.cues[`under-${i}`]![2],
+        `${style}: ${text}`,
+      ).toBeLessThanOrEqual(0.9),
+    );
+});
