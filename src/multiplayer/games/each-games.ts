@@ -289,7 +289,8 @@ async function begin(
 ): Promise<Session> {
   const back = keepAside();
   try {
-    const { seed } = ctx.match;
+    const { seed, teams } = ctx.match;
+    const ids = teams[0].flatMap((m) => ('id' in m ? [m.id] : []));
     const session = await game.open(
       // A plain object: some games hand on a copy of it.
       {
@@ -297,6 +298,7 @@ async function begin(
         venue,
         from: [venue.center[0], venue.y, venue.center[1]],
         luck: (what) => rng(hash(`${seed}:${what}`)),
+        friends: { count: ids.length, index: ids.indexOf(ctx.you) },
       },
       mode,
     );

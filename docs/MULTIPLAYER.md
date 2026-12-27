@@ -43,6 +43,8 @@ What the campus itself got later also stays on the own computer:
 - **Fights:** only with people of the campus, never with a friend. The others see neither the blows nor the man who fights, nor the guard.
 - **Round map:** it shows no friends.
 
+In the class games what one does helps or troubles the others (`forFriends` and `fromFriend` of a `Session`, carried by `games/each.ts`): one quiz paper that all tick, five lab programs that are split up, one registration on the phone where a question for the teacher (F) covers the friends and a caught friend makes the teacher look, one block of paper and one list of targets, a talk where a sentence that failed for one is crossed out for all, and a friend in the class who wins four seconds for those who still run.
+
 "Lost in the fog" is one search for all (`games/fogfriend.ts`): the same Zain, a stranger who was asked is ruled out for everybody, a thing that was found shows everybody the way, and whoever finds Zain finds him for the group.
 
 "Campus after dark" is one night for all (`games/afterdark.ts`): three boxes in any order and by anybody, also two friends at one box, and a generator that needs the pulls of all who are there. Everybody repeats all he knows, and it only ever grows.

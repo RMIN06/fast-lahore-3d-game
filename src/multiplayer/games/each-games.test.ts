@@ -126,6 +126,7 @@ function friends(game: string, mode: string, space?: string) {
     a,
     b,
     all,
+    step,
     async open() {
       for (let i = 0; i < 400 && !(a.game && b.game); i += 1) {
         // Games load their own files.
@@ -263,6 +264,134 @@ describe('in the classroom', () => {
       '1. Friend: 7 points',
       '2. You: 2 points',
     ]);
+  });
+
+  const until = async (m: ReturnType<typeof friends>, ok: () => boolean) => {
+    for (let i = 0; i < 100 && !ok(); i += 1) await m.step();
+    expect(ok()).toBe(true);
+  };
+
+  test('quiz: what one ticks stands on the paper of all, and nothing is overwritten', async () => {
+    const m = friends('quiz', 'surprise', 'C-1-CS1');
+    await m.open();
+    type Quiz = {
+      phase: string;
+      answers: {
+        tick: (number | undefined)[];
+        write(q: number, o: number): void;
+      };
+    };
+    const [a, b] = m.all.map((f) => inside<Quiz>(f)) as [Quiz, Quiz];
+    a.phase = b.phase = 'write';
+    a.answers.write(3, 1);
+    await until(m, () => b.answers.tick[3] === 1);
+    b.answers.write(3, 2);
+    b.answers.write(4, 0);
+    await until(m, () => a.answers.tick[4] === 0);
+    expect(a.answers.tick[3]).toBe(1);
+    m.all.forEach((f) => f.session.dispose());
+  });
+
+  test('labdebug: a program that runs for one runs for all', async () => {
+    const m = friends('labdebug', 'lab', 'C-1-CS1');
+    await m.open();
+    type Lab = {
+      phase: string;
+      index: number;
+      fixed: number;
+      puzzles: { state: string }[];
+      next(): void;
+    };
+    const [a, b] = m.all.map((f) => inside<Lab>(f)) as [Lab, Lab];
+    expect([a.index, b.index]).toEqual([0, 1]);
+    b.phase = 'find';
+    a.puzzles[1]!.state = 'fixed';
+    await until(m, () => b.fixed === 1 && b.index === 2);
+    for (const i of [2, 3, 4]) b.puzzles[i]!.state = 'fixed';
+    b.next();
+    // Round to the first one again.
+    expect(b.index).toBe(0);
+    await until(m, () => a.fixed === 4);
+    a.puzzles[0]!.state = 'fixed';
+    a.next();
+    expect(a.phase).toBe('end');
+    await until(m, () => b.phase === 'end' && b.fixed === 5);
+    m.all.forEach((f) => f.session.dispose());
+  });
+
+  test('sneakphone: one registration, one question for the teacher, and one who is caught', async () => {
+    const m = friends('sneakphone', 'khansi', 'C-1-CS1');
+    await m.open();
+    type Sneak = {
+      phase: string;
+      page: { done: number; part: number };
+      facts: number[];
+      watch: { suspicion: number };
+      teacher: { doing: string };
+      stage: { fresh: Set<string> };
+      wasCaught(): void;
+    };
+    const [a, b] = m.all.map((f) => inside<Sneak>(f)) as [Sneak, Sneak];
+    await until(m, () => a.phase === 'class' && b.phase === 'class');
+    b.page.part = 0.5;
+    a.page.done = 1;
+    a.facts.push(0);
+    await until(m, () => b.page.done === 1);
+    expect(b.page.part).toBeGreaterThan(0.3);
+    a.stage.fresh.add('KeyF');
+    await until(m, () => a.facts.some((x) => x >= 200));
+    expect(a.teacher.doing).toBe('look');
+    await until(m, () => b.teacher.doing === 'write');
+    a.wasCaught();
+    await until(m, () => b.watch.suspicion > 0.1);
+    m.all.forEach((f) => f.session.dispose());
+  });
+
+  test('paperthrow: twenty sheets and five targets for all', async () => {
+    const m = friends('paperthrow', 'round', 'C-1-CS1');
+    await m.open();
+    type Paper = {
+      phase: string;
+      sheets: number;
+      targets: { hit: boolean }[];
+      scored(t: unknown): void;
+    };
+    const [a, b] = m.all.map((f) => inside<Paper>(f)) as [Paper, Paper];
+    await until(m, () => a.phase === 'play' && b.phase === 'play');
+    expect([a.sheets, b.sheets]).toEqual([10, 10]);
+    a.scored(a.targets[1]);
+    await until(m, () => b.targets[1]!.hit);
+    b.targets.forEach((t) => t.hit || b.scored(t));
+    await until(m, () => a.phase === 'end' && b.phase === 'end');
+    m.all.forEach((f) => f.session.dispose());
+  });
+
+  test('presentation: a sentence that failed for one is crossed out for all', async () => {
+    const m = friends('presentation', 'talk', 'C-1-CS1');
+    await m.open();
+    type Talk = {
+      choices: { text: string; right: boolean }[];
+      struck: number[];
+      slide: number;
+      phase: string;
+      talkNow: { slides: { right: string; wrong: string[] }[] };
+      say(i: number): void;
+    };
+    const [a, b] = m.all.map((f) => inside<Talk>(f)) as [Talk, Talk];
+    const { right, wrong } = a.talkNow.slides[0]!;
+    a.choices = [...wrong, right].map((text) => ({
+      text,
+      right: text === right,
+    }));
+    b.choices = [right, ...wrong].map((text) => ({
+      text,
+      right: text === right,
+    }));
+    a.phase = b.phase = 'slide';
+    a.say(1);
+    await until(m, () => b.struck.length === 1);
+    expect(b.choices[b.struck[0]!]!.text).toBe(wrong[1]);
+    m.all.forEach((f) => f.session.dispose());
   });
 
   test.each(['arrows', 'memory'])(

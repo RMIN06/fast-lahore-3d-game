@@ -9,6 +9,8 @@ const spot = z.number().min(-2000).max(2000);
 export const eachEvent = z.strictObject({
   n: z.number().int().min(0).max(9999),
   over: z.boolean(),
+  /** What helps or troubles the others (`Session.forFriends`). */
+  news: z.array(z.number().int().min(0).max(999)).max(120).optional(),
   /** Where he stands: a game without a place of its own begins at the host. */
   at: z.tuple([spot, spot, spot]).optional(),
   /** The room where he stands; that of the host is the room for all. */
