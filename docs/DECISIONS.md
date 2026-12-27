@@ -837,3 +837,12 @@
 - **Attendance rush: the lens gives way to plants** (`rush-view.ts`): closer down to 1.3 m, then up to 0.7 m higher, then 0.4 m to the side. Plants are not hidden. The sizes of the leaves are a table, compared with the models in a test.
 - **Nothing that moves in every frame is an `InstancedMesh`** in these games: writing its buffer makes the graphics chip wait. The eleven arrows of Attendance rush are small meshes now (same place, no limit of 60: from about 73 to 147-208 pictures a second), also the dots of the throw.
 - **`warm` draws hidden things too**, once, into a tiny picture: a ring or a light that is seen for the first time in the middle of a game stopped it for 0.3 s.
+
+## M24 the first five minutes — 2026-12-28
+
+- **New players begin with the fast day** (owner's decision). Before, an evening visit began on a dark and empty campus. Lahore time stays a choice. Whoever has a saved game or stored settings keeps their clock.
+- **Only the very first visit begins at 11:04** (`FIRST_START`) and looks away from the door: between two classes 5 to 9 people are in sight at every department. Every other new game begins at 08:30 in front of the door as before.
+- **Three students are asked to wait there** (`npcWaits`), instead of a scene of its own: they are people of the campus and go on with their day afterwards. Where nobody can wait, a student who is near is chosen.
+- **The first game is street cricket:** short, for everybody, and played with the mouse.
+- **The long bar with all keys is not shown on the first visit.** Punch, kick and dodge are told once, the first time a fight could start.
+- **Best results of the sports are kept in this browser** (owner's decision; the small progression of rule 4 stays as it is: no levels, no ranking, no accounts). One record for each way to play, whatever the level or the number of overs, because the results do not tell them. A futsal match that penalties decided does not count as a win by goals.
