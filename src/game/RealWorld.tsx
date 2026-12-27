@@ -32,6 +32,7 @@ import {
 import { loadWorld, PARTS, swingGate } from '../realism/world';
 import type { World } from '../realism/world';
 import { loadFurniture } from '../realism/furniture';
+import { worldSample } from '../realism/world-shaders';
 import { roomSamples } from '../realism/rooms-materials';
 import {
   openShell,
@@ -158,10 +159,10 @@ export function RealWorld({ visible }: { visible: boolean }) {
     const filmOn = () => filmed.current;
     const ask = shaderQueue(gl, scene, camera, filmOn);
     const aniso = Math.min(8, gl.capabilities.getMaxAnisotropy());
-    // The driver builds the shaders of rooms and people while the campus is on its way.
+    // The driver builds the shaders of rooms, people and walls while the campus is on its way.
     const samples = { rooms: roomSamples(aniso), person: personSample() };
     samples.rooms.add(shellSample());
-    for (const sample of Object.values(samples))
+    for (const sample of [...Object.values(samples), worldSample(aniso), scene])
       void ask(sample).catch(() => undefined);
     // Pictures of what has come go to the graphics chip while the rest is on its way.
     let sent: Promise<unknown> = Promise.resolve();
@@ -208,6 +209,7 @@ export function RealWorld({ visible }: { visible: boolean }) {
         new Promise((enough) => {
           void notNear.then((far) => far.has(part) && enough(undefined));
         }),
+      (thing) => void ask(thing).catch(() => undefined),
     )
       .then(async (w) => {
         // Not fatal: without it things are only prepared when first seen.
