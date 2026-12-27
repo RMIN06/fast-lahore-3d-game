@@ -38,6 +38,7 @@ export class Entrance {
   private captains: Walker[] = [];
   private met = false;
   private greeted = false;
+  private men = true;
 
   constructor(
     private readonly stage: Stage,
@@ -45,8 +46,14 @@ export class Entrance {
   ) {}
 
   /** Two files, side by side; the first of each is the captain. */
-  begin(ours: readonly Athlete[], theirs: readonly Athlete[]) {
+  begin(
+    ours: readonly Athlete[],
+    theirs: readonly Athlete[],
+    /** Both captains are men: they shake hands. */
+    men = this.stage.avatar.body === 'male',
+  ) {
     const { stage } = this;
+    this.men = men;
     this.t = 0;
     this.met = this.greeted = false;
     this.walkers.length = 0;
@@ -87,9 +94,8 @@ export class Entrance {
       })
     ) {
       this.met = this.greeted = true;
-      const men = stage.avatar.body === 'male';
       for (const c of this.captains)
-        c.who.play(men ? SHAKE_HANDS : HAND_ON_HEART);
+        c.who.play(this.men ? SHAKE_HANDS : HAND_ON_HEART);
       this.walkers.forEach((w, i) => {
         if (i && !this.captains.includes(w)) w.who.play(CLAP, (i % 4) * 0.12);
       });
