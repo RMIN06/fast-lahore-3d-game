@@ -187,6 +187,19 @@ export class Cord {
   pulls = 0;
   private full = false;
   private armed = true;
+  /** `each`: how much one pull brings; several who pull need more pulls. */
+  constructor(private readonly each = EACH) {}
+  /** A pull, your own or a friend's. */
+  kick(): Kicked {
+    this.pulls += 1;
+    this.wheel += this.each;
+    if (this.wheel >= 1) {
+      this.wheel = 1;
+      this.runs = true;
+      return 'start';
+    }
+    return this.pulls > 1 ? 'cough' : 'pull';
+  }
   update(dt: number, pulls: boolean): Kicked {
     if (this.runs) {
       this.p = Math.max(0, this.p - dt * 2.4);
@@ -208,14 +221,7 @@ export class Cord {
     this.full = true;
     if (!this.armed || before === 1) return 'weak';
     this.armed = false;
-    this.pulls += 1;
-    this.wheel += EACH;
-    if (this.wheel >= 1) {
-      this.wheel = 1;
-      this.runs = true;
-      return 'start';
-    }
-    return this.wheel > EACH * 1.2 ? 'cough' : 'pull';
+    return this.kick();
   }
 }
 
