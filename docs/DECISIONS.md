@@ -803,3 +803,13 @@
 - **A window breaks on the side that was hit.** The others crack only with heavy damage (from 60) or in the explosion.
 - **The picture in the wet ground is new every fourth frame** on medium and low (before: every second and every third). Each new one costs a small graphics chip about 10 ms, whatever is in it. High is unchanged.
 - **Flames come by the clock, not by the frame,** so that a slow computer shows as many.
+
+## M23 class games: the class comes in piece by piece — 2026-12-27
+
+- **`ClassStage.fill` gives all seats at once, but one face after the other gets ready**, one piece in each frame (`arrive`): people with the same face share the body without the bag. Behind the start card; whoever starts at once sees the rest come within half a second. `stage.here` tells when it is complete.
+- **Shaders are built with `renderer.compile` and asked for once a frame** (`build`) while the things of the game are hidden. Before, the first picture waited for them, up to 2.5 s.
+- **All class games call `warmOnCard`.** The start card is drawn first, then the class is made.
+- **At most six classmates cast a shadow, in Paper throw the three nearest.** Before, all of them did: the switch was set before the body was loaded, and was lost.
+- **Attendance rush: the lens gives way to plants** (`rush-view.ts`): closer down to 1.3 m, then up to 0.7 m higher, then 0.4 m to the side. Plants are not hidden. The sizes of the leaves are a table, compared with the models in a test.
+- **Nothing that moves in every frame is an `InstancedMesh`** in these games: writing its buffer makes the graphics chip wait. The eleven arrows of Attendance rush are small meshes now (same place, no limit of 60: from about 73 to 147-208 pictures a second), also the dots of the throw.
+- **`warm` draws hidden things too**, once, into a tiny picture: a ring or a light that is seen for the first time in the middle of a game stopped it for 0.3 s.
