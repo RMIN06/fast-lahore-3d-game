@@ -124,7 +124,13 @@ const GAMES: Partial<Record<MiniGameId, EachGame>> = {
   // The sign counts ticks; what is right shows when the papers come back.
   quiz: { ...lesson('quiz', 600), final: (r) => r.score.correct ?? 0 },
   labdebug: lesson('labdebug', 600),
-  bookhunt: { open: same('bookhunt'), place: placeInRoom },
+  bookhunt: {
+    open: same('bookhunt'),
+    place: placeInRoom,
+    // One list for all; the table shows who found how many.
+    points: (s) => (s.forFriends?.() ?? []).filter((f) => f < 100).length,
+    unit: 'books',
+  },
   // One class: 128 s at most, one scolding and the way to the office.
   sneakphone: lesson('sneakphone', 200),
   // Fourteen sheets, and nobody is in a hurry.
@@ -162,6 +168,9 @@ const GAMES: Partial<Record<MiniGameId, EachGame>> = {
   photohunt: {
     open: same('photohunt'),
     place: placeAtHost,
+    // One album; the table shows what everybody gave to it.
+    points: (s) =>
+      (s.forFriends?.() ?? []).reduce((sum, f) => sum + (f % 1000), 0),
     unit: 'points',
     limit: 480,
   },
@@ -182,7 +191,7 @@ const GAMES: Partial<Record<MiniGameId, EachGame>> = {
       return new game.ParkingSession(ctx, mode as ParkingMode);
     },
     // One yard after the other until the time is over.
-    points: (s) => (s as ParkingSession).solved.size,
+    points: (s) => (s as ParkingSession).forFriends().length,
     unit: 'yards',
     hides: true,
   },

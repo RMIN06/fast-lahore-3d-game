@@ -43,6 +43,8 @@ What the campus itself got later also stays on the own computer:
 - **Fights:** only with people of the campus, never with a friend. The others see neither the blows nor the man who fights, nor the guard.
 - **Round map:** it shows no friends.
 
+Seven more games for one are shared through the same hooks (`forFriends`, `fromFriend`): **book hunt** (one list, three more books for each friend, a wrong shelf costs all of them 5 s), **photo hunt** (one album, a photograph of 70 points or more counts for all), **chai rush** (one till and one goal; who leaves a friend hungry makes the others impatient), **bike repair** (one row of bikes), **parking puzzle** (one car park, everybody begins at another yard), **rain dash** (who is there keeps the office open 10 s longer) and **ghost race** (a ring before the jogger is 1 s less for all). The table shows what everybody did himself.
+
 Friends ride in one vehicle (`scene/passengers.ts`): E beside the slow car of a friend, three beside and behind the driver, one on a motorbike, E again to get out. Every page puts them into the vehicle as it is seen there; over the line goes only "sits with p3 on seat 1" in the sample that is there already (`scene/taken.ts`), so the rooms server stays as it is.
 
 In the class games what one does helps or troubles the others (`forFriends` and `fromFriend` of a `Session`, carried by `games/each.ts`): one quiz paper that all tick, five lab programs that are split up, one registration on the phone where a question for the teacher (F) covers the friends and a caught friend makes the teacher look, one block of paper and one list of targets, a talk where a sentence that failed for one is crossed out for all, and a friend in the class who wins four seconds for those who still run.

@@ -459,7 +459,9 @@ describe('round the campus', () => {
     };
     const spots = m.all.map((f) => inside<Hunt>(f).spots.map((s) => s.title));
     expect(new Set(spots[0]).size).toBe(5);
-    expect(spots[1]).toEqual(spots[0]);
+    // One album: everybody begins with another picture of it.
+    expect([...spots[1]!].sort()).toEqual([...spots[0]!].sort());
+    expect(spots[1]![0]).not.toBe(spots[0]![0]);
     const { table } = await m.end((f) => {
       read(f);
       const { spots: all, round } = inside<Hunt>(f);
@@ -505,7 +507,7 @@ describe('round the campus', () => {
 });
 
 describe('in the bike yard and at the cafe', () => {
-  test('parkingpuzzle: the same yard, and every free bike counts', async () => {
+  test('parkingpuzzle: one car park, and every free bike counts for all', async () => {
     const m = friends('parkingpuzzle', 'first');
     await m.open();
     type Yard = {
@@ -515,17 +517,18 @@ describe('in the bike yard and at the cafe', () => {
       push(k: number, by: number): boolean;
     };
     type Hint = { vehicle: number; to: number };
-    expect(inside<Yard>(m.b).game.puzzle).toEqual(
+    expect(inside<Yard>(m.b).game.puzzle).not.toEqual(
       inside<Yard>(m.a).game.puzzle,
     );
     const { seconds, table } = await m.end((f) => {
       const g = inside<Yard>(f);
-      if (g.solved.size >= (f === m.a ? 3 : 1)) return;
+      if (f.points >= (f === m.a ? 3 : 1)) return;
       if (g.phase === 'won') return f.press('Digit1');
       if (g.phase !== 'play') return;
       const h = g.game.hint()!;
       g.push(h.vehicle, Math.sign(h.to - g.game.at[h.vehicle]!));
     });
+    for (const f of m.all) expect(inside<Yard>(f).solved.size).toBe(4);
     expect(seconds).toBeLessThan(310);
     expect(table).toEqual([
       'Everybody:',
@@ -535,20 +538,23 @@ describe('in the bike yard and at the cafe', () => {
   });
 
   test.each(['friends', 'mystery'])(
-    'bikerepair %s: the same bikes in the same order',
+    'bikerepair %s: one row of bikes, and nobody takes the bike of a friend',
     async (mode) => {
       const m = friends('bikerepair', mode);
       await m.open();
-      type Repair = { round: number; next(): { faults: unknown } };
-      const jobs = m.all.map((f) =>
-        [0, 1, 2].map((round) => {
-          const g = inside<Repair>(f);
-          if (f === m.b) f.ctx.random();
-          g.round = round;
-          return g.next().faults;
-        }),
-      );
-      expect(jobs[1]).toEqual(jobs[0]);
+      type Repair = {
+        number: number;
+        pick(): number;
+        forFriends(): number[];
+        fromFriend(bike: number, name: string): boolean;
+      };
+      const [a, b] = m.all.map((f) => inside<Repair>(f)) as [Repair, Repair];
+      expect(b.number).not.toBe(a.number);
+      if (mode === 'friends') {
+        // Whoever has done the bikes of the others too leaves none for them.
+        b.fromFriend(b.number, 'Ali');
+        expect(b.pick()).not.toBe(b.number);
+      }
       expect(await ends(m, { repaired: 3 }, { repaired: 1 })).toEqual([
         'Everybody:',
         '1. You: 3 bikes',
