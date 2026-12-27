@@ -136,6 +136,8 @@ function Bar({ id, rows }: { id: MiniGameId; rows: KeyRow[] }) {
         <ul>
           {shown.map(({ row: r, goes }, i) => {
             const name = `${id}|${r.id}|${r.does}`;
+            // Not two of them in one line.
+            const colon = r.does.includes(':') ? '' : ':';
             return (
               <li
                 key={goes ? `${r.id}|goes` : r.id}
@@ -156,8 +158,8 @@ function Bar({ id, rows }: { id: MiniGameId; rows: KeyRow[] }) {
                 <div>
                   <span className="keys-bar__words">
                     <span key={r.does}>
-                      {r.hold && <em>hold: </em>}
-                      {r.release && <em>let go: </em>}
+                      {r.hold && <em>hold{colon} </em>}
+                      {r.release && <em>let go{colon} </em>}
                       {r.does}
                     </span>
                   </span>
