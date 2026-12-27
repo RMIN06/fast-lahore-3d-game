@@ -64,10 +64,10 @@ const duel: GameCard = {
   goal: 'One against one. Get free, then let go of the shot in the green.',
   keys: [
     ['WASD', 'run'],
-    ['Shift', 'burst'],
+    ['Shift', 'run faster'],
     ['Hold left mouse', 'shoot, let go in the green'],
     ['Right click', 'fake a shot'],
-    ['Space', 'crossover; in defence jump'],
+    ['Space', 'dribble past him; in defence jump'],
     ['F', 'in defence: steal the ball'],
   ],
 };
