@@ -692,11 +692,26 @@ export class ClassStage {
    * look at thirty people does not freeze the game. For the start card.
    */
   warm() {
+    if (!this.ctx.renderer) return;
     const { frame } = this;
-    const shown = frame.visible;
-    frame.visible = true;
+    // Also what comes later, such as the ring round a goal: whatever is drawn
+    // for the first time in the middle of the game stops it.
+    const hidden: Object3D[] = [];
+    const culled: Object3D[] = [];
+    frame.traverse((o) => {
+      if (o.visible) return;
+      hidden.push(o);
+      o.visible = true;
+    });
+    for (const h of hidden)
+      h.traverse((o) => {
+        if (!o.frustumCulled) return;
+        culled.push(o);
+        o.frustumCulled = false;
+      });
     this.apart((top, lens) => this.ctx.renderer!.render(top, lens));
-    frame.visible = shown;
+    for (const o of hidden) o.visible = false;
+    for (const o of culled) o.frustumCulled = true;
   }
   /** Something for the renderer that nobody sees, set up as for a real picture. */
   private apart(what: (top: Object3D, lens: Lens) => void) {

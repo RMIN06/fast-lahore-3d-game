@@ -62,7 +62,7 @@ test('player walks, sprints, jumps, switches camera and cannot leave through a g
     .toBe('true');
 
   // V switches to third person instantly (character visible, no crosshair) and back.
-  const canvas = page.locator('canvas');
+  const canvas = page.locator('canvas[data-engine]');
   const firstPerson = await canvas.screenshot(canvasOnly);
   await page.keyboard.press('KeyV');
   await expect(page.getByTestId('player-mode')).toHaveText('third');

@@ -560,6 +560,19 @@ describe('a class that comes in piece by piece', () => {
     ready = true;
     card(a);
     expect([a.frame.visible, builds]).toEqual([true, 1]);
+    // The first picture nobody sees has everything in it, then all is as before.
+    const flags = () => {
+      const all: boolean[] = [];
+      a.frame.traverse((o) => all.push(o.visible, o.frustumCulled));
+      return all;
+    };
+    const before = flags();
+    let drawn: boolean[] = [];
+    renderer.render = () => ((drawn = flags()), undefined);
+    a.warm();
+    expect(before).toContain(false);
+    expect(drawn.filter((_, i) => i % 2 === 0)).not.toContain(false);
+    expect(flags()).toEqual(before);
     a.dispose();
     // The player starts at once; the menu later hides nothing.
     ready = false;

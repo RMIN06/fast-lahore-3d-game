@@ -1,8 +1,6 @@
 import {
   CylinderGeometry,
   Group,
-  InstancedMesh,
-  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -53,7 +51,6 @@ const wave = (t: number) => {
   const k = (t / CHARGE) % 2;
   return k < 1 ? k : 2 - k;
 };
-const m4 = new Matrix4();
 const was = { x: 0, y: 0, z: 0 };
 
 type Phase = 'wait' | 'play' | 'caught' | 'carried' | 'end';
@@ -99,7 +96,7 @@ export class PaperThrow implements Session {
   private readonly shapes: BufferGeometry[];
   private readonly paper: Material;
   private readonly inHand: Mesh;
-  private readonly dots: InstancedMesh;
+  private readonly dots = new Group();
   private readonly ring: Mesh;
   private readonly bottle: Group | undefined;
   private bottleFalls = -1;
@@ -165,14 +162,11 @@ export class PaperThrow implements Session {
         depthWrite: false,
       }),
     );
-    this.dots = new InstancedMesh(
-      stage.own(new SphereGeometry(0.014, 8, 6)),
-      glow,
-      DOTS,
-    );
-    this.dots.frustumCulled = false;
+    // Not instances: a buffer that is written in every frame makes the graphics
+    // chip wait (see also realism/held).
+    const dot = stage.own(new SphereGeometry(0.014, 8, 6));
+    for (let i = 0; i < DOTS; i += 1) this.dots.add(new Mesh(dot, glow));
     this.dots.visible = false;
-    stage.own(this.dots);
     stage.frame.add(this.dots);
     this.ring = new Mesh(
       stage.own(new RingGeometry(0.93, 1, 48)),
@@ -778,10 +772,10 @@ export class PaperThrow implements Session {
       for (let j = 0; j < 7; j += 1) fly(b, this.still, 0.0085);
       // Those far away are what one aims with: they are not the smallest.
       const s = 0.5 + i * 0.055;
-      m4.makeScale(s, s, s).setPosition(b.x, b.y, b.z);
-      this.dots.setMatrixAt(i, m4);
+      const dot = this.dots.children[i]!;
+      dot.scale.setScalar(s);
+      dot.position.set(b.x, b.y, b.z);
     }
-    this.dots.instanceMatrix.needsUpdate = true;
   }
 
   /** A soft ring round what is next. */
