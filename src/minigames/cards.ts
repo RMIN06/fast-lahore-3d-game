@@ -85,7 +85,7 @@ const badminton: GameCard = {
   goal: 'Hit the shuttle when the needle is in the green. You run by yourself.',
   keys: [
     ['Mouse', 'aim left or right (or A D)'],
-    ['Left click', 'the safe stroke: clear, drive, lift'],
+    ['Left click', 'serve; the safe stroke: clear, drive, lift'],
     ['Right click', 'smash, only when it comes high'],
     ['Space', 'the soft one: drop, net shot'],
   ],
@@ -94,7 +94,7 @@ const tabletennis: GameCard = {
   goal: 'Hit the ball when the needle is in the green. You move by yourself.',
   keys: [
     ['Mouse', 'aim left or right (or A D)'],
-    ['Left click', 'topspin, the safe stroke'],
+    ['Left click', 'serve; topspin, the safe stroke'],
     ['Right click', 'smash, only when it comes high'],
     ['Space', 'the soft one: block, push'],
     ['Hold S', 'with a stroke: lob, when nothing else helps'],
