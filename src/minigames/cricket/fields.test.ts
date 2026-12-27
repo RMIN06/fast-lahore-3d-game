@@ -60,7 +60,8 @@ describe('what is allowed', () => {
     ['Too close to the bat', with_([60, 3])],
     ['Nobody may stand on the pitch', with_([0, 12])],
     ['In the way of the bowler', with_([0, 24])],
-    ['Too close to the keeper', with_([150, 5])],
+    ['Too close to the keeper', with_([170, 7])],
+    ['Too close to the keeper', with_([140, 4.1])],
     ['Too close to the bowler', with_([7, 16.5])],
     ['Two men too close together', with_([27, 22.5])],
     [

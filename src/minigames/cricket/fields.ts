@@ -3,6 +3,7 @@ import { readKept, writeKept } from '../../systems/keep';
 import { CRICKET } from '../sports/courts';
 import type { State } from './ai';
 import { DEG } from './batting';
+import { KINDS } from './bowling';
 import type { Ground } from './play';
 
 // Where the fielders stand.
@@ -65,12 +66,16 @@ export const RULES = {
 const SLACK = 0.05;
 
 type At = readonly [x: number, z: number];
-/** The two men who have their place already. */
-export const fixedMen = (g: Ground) =>
-  [
-    { name: 'keeper', at: [g.half + 2.6, -0.3] },
-    { name: 'bowler', at: [2.4 - g.half, -1.1] },
-  ] as const satisfies readonly { name: string; at: At }[];
+/** So far behind the stumps the keeper can stand, the usual place first. */
+const BACKS = [...new Set(KINDS.map((k) => k.back))].sort((a, b) => b - a);
+/**
+ * The two men who have their place already, the usual one first: the keeper
+ * comes up to the stumps for slow balls.
+ */
+export const fixedMen = (g: Ground): { name: string; at: readonly At[] }[] => [
+  { name: 'keeper', at: BACKS.map((back) => [g.half + back, -0.3] as const) },
+  { name: 'bowler', at: [[2.4 - g.half, -1.1]] },
+];
 
 /** From degrees and metres to the ground, wherever that is. */
 export const atOf = (g: Ground, [deg, m]: Spot): [number, number] => [
@@ -131,7 +136,9 @@ export function faults(field: OwnField, g: Ground): Fault[] {
       if (x >= -g.half) say('Nobody may stand on the pitch');
       else if (x > -g.half - RULES.run) say('In the way of the bowler');
     for (const f of fixedMen(g))
-      if (Math.hypot(x - f.at[0], z - f.at[1]) < RULES.apart - SLACK)
+      if (
+        f.at.some((p) => Math.hypot(x - p[0], z - p[1]) < RULES.apart - SLACK)
+      )
         say(`Too close to the ${f.name}`);
     for (let k = 0; k < i; k += 1)
       if (Math.hypot(x - men[k]![0], z - men[k]![1]) < RULES.apart - SLACK)

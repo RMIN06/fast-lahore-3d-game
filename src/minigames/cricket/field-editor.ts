@@ -329,7 +329,7 @@ class Page {
     };
     fixed(crease, 0, 'Batter');
     for (const { name, at } of fixedMen(ground))
-      fixed(at[0], at[1], name[0]!.toUpperCase() + name.slice(1));
+      fixed(at[0]![0], at[0]![1], name[0]!.toUpperCase() + name.slice(1));
     const ways = draw('g', plan);
     const men = draw('g', plan);
     this.editor.places.now.forEach((_, i) => {
