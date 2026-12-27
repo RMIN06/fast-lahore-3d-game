@@ -10,7 +10,8 @@ import { SPECS } from './specs';
 
 // A hit is told once, to those who listen, and with the names that stay.
 
-const GAS: Controls = { gas: 1, brake: 0, steer: 0, hand: false };
+const GAS: Controls = { gas: 1, brake: 0, steer: 0, hand: false },
+  FREE: Controls = { gas: 0, brake: 0, steer: 0, hand: false };
 /** Flat ground and a wall across the way at x = 12. */
 const wall = (what: string, kind?: Contact['kind']): Surroundings => ({
   wet: 0,
@@ -43,8 +44,11 @@ function setup() {
   const effects = { crash: () => undefined } as unknown as DriveEffects;
   const knocks = new Knocks(fleet, effects, new Map(), () => undefined);
   const drive = (env: Surroundings, seconds: number) => {
+    // Off the gas after the hit: it bounces, and would come back for a second one.
+    let hit = false;
     for (let i = 0; i < seconds * 60; i += 1) {
-      motion.step(1 / 60, GAS, env);
+      motion.step(1 / 60, hit ? FREE : GAS, env);
+      hit ||= motion.hits.length > 0;
       knocks.driven(v as unknown as Vehicle, 1 / 60, 1);
     }
   };

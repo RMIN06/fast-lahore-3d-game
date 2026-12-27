@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import type { PerspectiveCamera } from 'three';
 import { fxPlay } from '../fx/sound';
-import { shake } from '../fx/screen';
+import { gameSpeed, shake } from '../fx/screen';
 import { air } from '../realism/atmosphere';
 import { vehiclesHome } from '../realism/vehicles';
 import type { VehicleKind } from '../realism/manifest';
@@ -25,6 +25,7 @@ import { interiorLayouts } from '../world/interiors';
 import { gamePeople, letDrive, mayDrive, mayUseKey } from './api';
 import type { PlacedVehicle, VehicleNow } from './api';
 import { Around } from './around';
+import { HURRY_OUT, isBurning, isDead } from './burn';
 import { bushes } from './bushes';
 import { RideCamera, wrap } from './camera';
 import type { RideNow } from './camera';
@@ -306,7 +307,10 @@ export class Drive {
     if (useMiniGameStore.getState().active && !mayUseKey()) return [];
     const list = this.fleet.near(
       feet,
-      (v) => this.begin('gone' in v ? this.fleet.take(v) : v),
+      (v) => {
+        if ('gone' in v) this.begin(this.fleet.take(v));
+        else if (!isDead(v.motion)) this.begin(v);
+      },
       driver.rig?.look().yaw,
     );
     if (list.length && !this.started) {
@@ -481,7 +485,9 @@ export class Drive {
   update(delta: number): void {
     const app = useAppStore.getState();
     if (app.screen !== 'game') return;
-    const dt = PAUSING.includes(app.overlay) ? 0 : Math.min(delta, 0.1);
+    const dt = PAUSING.includes(app.overlay)
+      ? 0
+      : Math.min(delta, 0.1) * gameSpeed();
     const game = Boolean(useMiniGameStore.getState().active);
     if (this.inGame && !game) letDrive(false);
     this.inGame = game;
@@ -526,7 +532,8 @@ export class Drive {
     for (const [id, s] of crowd.people) {
       const p = s.npc.position;
       if (Math.abs(p[0] - at[0]) > 40 || Math.abs(p[2] - at[2]) > 40) continue;
-      const aside = this.people.of(id);
+      // Those who run from a fire as well: burn.ts answers here too.
+      const aside = driver.dodge?.(id);
       const prays = s.motion.activity === 'pray';
       const sits = s.motion.state === 'sit';
       put(
@@ -562,8 +569,16 @@ export class Drive {
     keys.hand = false;
     const listens = !useAppStore.getState().overlay;
     let sits = 1;
-    // An impatient second E on the way in or out means nothing.
-    if (this.phase !== 'drive') gameInput.consume('interact');
+    // An impatient second E on the way in or out means nothing, but away from a fire.
+    if (
+      this.phase !== 'drive' &&
+      gameInput.consume('interact') &&
+      isBurning(m) &&
+      (this.phase === 'walk' || this.phase === 'in')
+    ) {
+      this.leave(true);
+      return;
+    }
 
     if (this.phase === 'walk') {
       this.toDoor(v, dt);
@@ -589,7 +604,8 @@ export class Drive {
         if (this.inside && mode === 'third') setMode('first');
       }
     } else if (this.phase === 'drive') {
-      if (!v.engine && this.t > (bike ? 0.42 : 0.62)) {
+      if (isDead(m)) v.engine = false;
+      else if (!v.engine && this.t > (bike ? 0.42 : 0.62)) {
         v.engine = true;
         sound.runs(m);
         shake(0.006, 0.25, 40);
@@ -620,7 +636,7 @@ export class Drive {
     } else if (this.phase === 'stop') {
       keys.brake = m.ahead > 0.6 ? 1 : 0;
       keys.hand = m.speed > 0.2;
-      if (m.speed < 0.35 || this.t > 4) {
+      if (m.speed < 0.35 || this.t > 4 || isBurning(m)) {
         const at = this.placeToStand(v);
         if (at) {
           m.vx = m.vz = m.spin = 0;
@@ -630,12 +646,13 @@ export class Drive {
           v.engine = false;
           sound.off();
         } else {
+          if (isBurning(m)) return this.leave(true);
           this.phase = 'drive';
           this.hint('No room to get out here. Drive a little further.');
         }
       }
     } else {
-      const long = bike ? OUT.bike : OUT.car;
+      const long = isBurning(m) ? HURRY_OUT : bike ? OUT.bike : OUT.car;
       const k = Math.min(1, this.t / long);
       sits = 1 - k;
       v.door = bike ? 0 : hump(k, 0, 0.18, 0.78, 1);

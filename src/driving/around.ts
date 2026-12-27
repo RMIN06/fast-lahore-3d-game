@@ -206,8 +206,11 @@ export class Around implements Surroundings, ExitWorld {
       o.px = k.point1.x;
       o.pz = k.point1.z;
       const furniture = c.collisionGroups() === FURNITURE_GROUPS;
-      o.what = furniture ? this.nameOf(c.handle, o.px, o.pz) : '';
-      if (!o.what && (furniture || this.isThing(c.handle))) o.kind = 'thing';
+      const hedge = soft.isHedge(c.handle);
+      o.what = furniture && !hedge ? this.nameOf(c.handle, o.px, o.pz) : '';
+      if (hedge) o.kind = 'bush';
+      else if (!o.what && (furniture || this.isThing(c.handle)))
+        o.kind = 'thing';
       if (o.what && this.loose && closing(v, o) >= WAKE) {
         if (this.loose.split(c.handle)) {
           // Which one of the row is it? Ask again with a box for each.

@@ -13,7 +13,7 @@ export interface Dodge {
   z: number;
   /** Look at the vehicle from here (three.js yaw); undefined: as they were. */
   yaw: number | undefined;
-  state: 'jump' | 'walk' | 'idle' | undefined;
+  state: 'jump' | 'run' | 'walk' | 'idle' | undefined;
   /** Ground covered in this picture (m). */
   moved: number;
 }

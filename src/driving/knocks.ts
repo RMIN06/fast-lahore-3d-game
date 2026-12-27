@@ -88,7 +88,7 @@ export class Knocks {
       this.tell(v, h);
       if (this.scrape > 0) continue;
       this.scrape = 0.16;
-      const power = Math.min(1, h.speed / 9);
+      const power = Math.min(1, (h.felt ?? h.speed) / 9);
       const at: Vec3 = [h.x, m.y + 0.6, h.z];
       fxPlay(bike ? 'fx-drive-clank' : 'fx-drive-bump', {
         at,
