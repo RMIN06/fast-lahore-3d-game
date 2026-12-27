@@ -218,7 +218,7 @@ afterEach(() => {
   off();
   (crowd.people as Map<string, unknown>).clear();
   driver.dodge = undefined;
-  useMiniGameStore.setState({ active: null });
+  useMiniGameStore.setState({ active: undefined });
 });
 
 describe('the part of driving', () => {

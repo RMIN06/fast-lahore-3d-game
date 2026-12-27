@@ -45,7 +45,7 @@ export function quietPlaces(
         ? [a.polygon]
         : [],
     ),
-    mats: campusFixtures(campus, layouts).flatMap((f) =>
+    mats: campusFixtures(campus, layouts as InteriorLayout[]).flatMap((f) =>
       f.kind === 'prayer'
         ? [{ x: f.position[0], y: f.position[1], z: f.position[2] }]
         : [],
