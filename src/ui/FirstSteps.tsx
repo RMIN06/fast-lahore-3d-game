@@ -46,6 +46,12 @@ export function FirstSteps() {
     !driving &&
     !going;
 
+  // However short the phone was open: they have found it.
+  const phone = useAppStore((s) => s.overlay === 'phone');
+  useEffect(() => {
+    if (phone) useFirstStepsStore.getState().see({ phone: true });
+  }, [phone]);
+
   // Nobody else asks for anything meanwhile, also while the campus still loads.
   const learning = step !== 'done';
   useEffect(() => {

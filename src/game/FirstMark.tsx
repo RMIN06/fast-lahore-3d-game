@@ -35,8 +35,8 @@ const LOST = 45;
 /** Who passes the goal by for so long does not want it (s). */
 const PASSED_BY = 150;
 /** At the start the student stands this far off, with friends, a little to the side (m, rad). */
-const PLACES = [6, 7, 8, 5, 9.5, 11] as const,
-  SIDES = [0.12, -0.12, 0.3, -0.3, 0.5, -0.5] as const;
+const PLACES = [4.7, 5.5, 6.5, 7.5, 9, 11] as const,
+  SIDES = [0, -0.14, 0.14, -0.3, 0.3, -0.5, 0.5] as const;
 /** The friends: across the way to the player, and behind (m). */
 const FRIENDS = [
   [-0.75, 0.55],
@@ -267,7 +267,6 @@ function Mark() {
     const steps = useFirstStepsStore.getState();
     const app = useAppStore.getState();
     const games = useMiniGameStore.getState();
-    if (app.overlay === 'phone') return steps.see({ phone: true });
     // With friends, at the wheel or in another game the first goal is over.
     if (
       games.active ||

@@ -33,6 +33,44 @@ beforeAll(async () => {
 const gap = (a: Vec3, b: Vec3) =>
   Math.abs(a[1] - b[1]) > 1 ? Infinity : Math.hypot(a[0] - b[0], a[2] - b[2]);
 
+test('who waits for the player stands at the place, and goes on to class from there', () => {
+  const { sim, crowd } = createNpcSim(navMesh, campus);
+  const observer: Vec3 = [40, 0, 95];
+  const run = (from: number, to: number) => {
+    for (let m = from; m < to; m += 0.1)
+      sim.update(0.1, { day: 0, minutes: m }, observer);
+  };
+  run(664, 665);
+  const walks = sim.present.filter(
+    (n) =>
+      n.day.archetype === 'student' &&
+      n.status === 'travel' &&
+      n.agent &&
+      gap(n.position, observer) < 40,
+  );
+  const [one, two] = walks;
+  const place = sim.present.find((n) => n !== one && n !== two && n.agent)!;
+  const at: Vec3 = [...place.position];
+  const stays: Vec3 = [...two!.position];
+  sim.waiting = new Map([
+    [one!.day.id, at],
+    [two!.day.id, undefined],
+  ]);
+  run(665, 680);
+  expect(gap(one!.position, at)).toBe(0);
+  expect(gap(two!.position, stays)).toBeLessThan(0.3);
+  expect(one!.speed).toBe(0);
+  sim.waiting = new Map();
+  const before = { ...one!.position };
+  run(680, 682);
+  // No jump back to where they came from.
+  expect(gap(one!.position, before)).toBeLessThan(5);
+  run(682, 760);
+  for (const n of [one!, two!])
+    expect(gap(n.position, n === one ? at : stays)).toBeGreaterThan(5);
+  crowd.destroy();
+});
+
 test('people who work side by side each have their own spot', () => {
   for (let day = 0; day < 7; day += 1) {
     const posts = planDay(info, day)
