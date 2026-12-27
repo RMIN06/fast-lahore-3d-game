@@ -15,12 +15,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: room-voice
-            what: tests/multiplayer-room.spec.ts tests/multiplayer-voice.spec.ts
-          - name: rally
-            what: tests/multiplayer-rally.spec.ts
-          - name: bodies
-            what: tests/multiplayer-bodies.spec.ts
+          - name: futsal
+            what: tests/multiplayer-futsal.spec.ts
+          - name: screens
+            what: tests/multiplayer-screens.spec.ts
     name: friends-${{ matrix.name }}
     runs-on: macos-15
     timeout-minutes: 60
