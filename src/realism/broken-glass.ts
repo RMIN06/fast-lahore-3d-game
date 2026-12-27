@@ -53,9 +53,9 @@ const CRACKS = /* glsl */ `
     float i = floor(s);
     for (float k = -1.0; k < 2.5; k += 1.0) {
       float id = mod(i + k + N, N), at = i + k + 0.7 * (h1(id) - 0.5);
-      float long = h1(id + 31.0) > 0.45 ? 9.0 : 0.16 + 0.5 * h1(id + 57.0);
+      float reach = h1(id + 31.0) > 0.45 ? 9.0 : 0.16 + 0.5 * h1(id + 57.0);
       float d = abs(s - at) / N * 6.28319 * r;
-      near = min(near, d + 9.0 * step(long, r));
+      near = min(near, d + 9.0 * step(reach, r));
       if (s >= at) { own = id; from = at; } else to = min(to, at);
     }
     float middle = (0.5 * (from + to) - s) / N * 6.28319;
