@@ -1,6 +1,7 @@
 import { lookTo, mayScare, shake } from '../fx/screen';
 import { fxLoop, fxPlay } from '../fx/sound';
 import type { FxLoop } from '../fx/sound';
+import { parkedField } from '../realism/vehicles';
 import { physicsRef, useMiniGameStore } from '../state/minigame-store';
 import { useHealthStore } from '../state/health-store';
 import type { Hurt } from '../state/health-store';
@@ -519,7 +520,9 @@ export class Wearing implements DrivePart {
       if (Math.hypot(m.x - px, m.z - pz) < HIDDEN) continue;
       const p = fleet.parked.find((q) => q.id === v.home);
       // Pushed away it stays what it is, or it would jump back.
-      if (!p || Math.hypot(p.x - m.x, p.z - m.z) > 0.3) continue;
+      if (!p) continue;
+      const own = parkedField.current?.spots[p.field ?? -1] ?? p;
+      if (Math.hypot(own.x - m.x, own.z - m.z) > 0.3) continue;
       this.mine.delete(v);
       fleet.remove(v);
       fleet.back(p.id);
