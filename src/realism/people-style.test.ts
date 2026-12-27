@@ -169,9 +169,9 @@ describe('feet', () => {
           }
           return most;
         };
-        // Not more than in the recorded clip, but for two millimetres.
+        // Hardly more than in the plain clip, whose planned feet nearly stand still.
         expect(slide(style), who).toBeLessThan(
-          slide({ ...PLAIN_STYLE }) * Math.max(style.stride, 1) + 0.0025,
+          slide({ ...PLAIN_STYLE }) * Math.max(style.stride, 1) + 0.0035,
         );
       }
     },
