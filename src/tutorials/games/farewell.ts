@@ -591,12 +591,12 @@ function smashing(c: C, t: number): void {
       aside: 30,
       up: 34,
     });
-  label(c, 'He looks: stand still!', 400, 214, {
+  label(c, 'Looks round: stand still!', 400, 214, {
     back: ink.red,
     show: pop(t, 2.7) * (1 - between(t, 3.9, 4.1)),
     size: 26,
   });
-  label(c, 'He talks: go', 300, 214, {
+  label(c, 'Talks: go', 300, 214, {
     back: ink.green,
     show: Math.max(
       pop(t, 0.7) * (1 - between(t, 2.3, 2.45)),
@@ -1246,7 +1246,7 @@ const tutorial: Tutorial = {
     },
     {
       title: 'Arm up? Duck or run!',
-      text: 'A friend lifts his arm before he throws. Hold F to duck, or run aside. You can throw only when you stand up again.',
+      text: 'A friend lifts an arm before every throw. Hold F to duck, or run aside. You can throw only when you stand up again.',
       seconds: 7,
       keys: [
         { key: 'Hold F', down: [DUCK] },
@@ -1256,7 +1256,7 @@ const tutorial: Tutorial = {
     },
     {
       title: 'The cake surprise',
-      text: 'Walk up behind him with W while he talks. Stop when he looks round. Close to him, hold the button and let go: smash!',
+      text: 'Walk up behind your friend with W during the talk. Stop when the head turns. When you are close, hold the button and let go: smash!',
       seconds: 8.2,
       keys: [
         { key: 'W', down: [SIDEWAYS, AGAIN] },
@@ -1265,8 +1265,8 @@ const tutorial: Tutorial = {
       draw: smashing,
     },
     {
-      title: 'Wipe your eyes, sign a shirt',
-      text: 'You get cream too: wipe it off with the mouse. Then hold the button and write on his back. F is the next colour, E ends it.',
+      title: 'Wipe, then sign',
+      text: 'Cream in your eyes? Move the mouse. Then hold the button and write on the shirt. F: next colour. E: done.',
       seconds: 8,
       keys: [
         { key: 'Mouse', down: [[0.5, 2.8]] },
@@ -1277,14 +1277,14 @@ const tutorial: Tutorial = {
     },
     {
       title: 'Who gets the garland?',
-      text: 'Listen to the prize and find the friend it fits. Throw the garland over his head. The wrong one gives it back: try again.',
+      text: 'Listen to the prize and find the friend it fits. Throw the garland over that head. The wrong one gives it back: try again.',
       seconds: 8,
       keys: [{ key: 'Hold left mouse', down: [NO, YES] }],
       draw: prizes,
     },
     {
       title: 'Into the photo',
-      text: 'E starts the timer. Run into the gap with W and Shift. The beeps get fast: now jump with Space, so that you fly in the picture.',
+      text: 'E starts the timer. Run into the gap. Fast beeps? Jump!',
       seconds: 8.6,
       keys: [
         { key: 'E', down: [tap(START)] },

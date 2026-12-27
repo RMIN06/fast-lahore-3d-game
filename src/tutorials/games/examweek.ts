@@ -1638,7 +1638,7 @@ const tutorial: Tutorial = {
     },
     {
       title: 'Catch papers, slide in',
-      text: 'Click papers out of the air: eight show you one more page. At the closing door press Space late, right in front of it.',
+      text: 'Click papers out of the air. As many as the sign says, and you know one more page. At the closing door press Space late, right in front of it.',
       seconds: 8.6,
       keys: [
         { key: 'Left click', down: CLICKS.map(tap) },
@@ -1657,8 +1657,8 @@ const tutorial: Tutorial = {
       draw: exam,
     },
     {
-      title: 'Guess, and shake the pen',
-      text: 'Not read it? Guess with 1, 2 or 3. A dry pen writes again after Space three times. At "Pens down!" let go.',
+      title: 'Guess and shake',
+      text: 'Not read it? Guess: 1, 2 or 3. Is the pen dry? Space three times. "Pens down!": let go.',
       seconds: 8.8,
       keys: [
         { key: '1–3', down: [tap(GUESS)] },
