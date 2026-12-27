@@ -16,6 +16,7 @@ import type {
   Material,
   Object3D,
   PerspectiveCamera,
+  Scene,
   Texture,
 } from 'three';
 import { useAppStore } from '../../state/app-store';
@@ -404,7 +405,7 @@ export class ClassStage {
     if (!renderer) return () => true;
     let used = new Set<Material>();
     this.apart((top, lens) => {
-      used = renderer.compile(what, lens, top);
+      used = renderer.compile(what, lens, top as Scene);
     });
     return () => {
       for (const m of used) {
