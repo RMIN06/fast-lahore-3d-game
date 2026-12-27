@@ -269,7 +269,7 @@ test('it stays in Bomb F Block and goes at a table and in a story', async ({
   await leaveGame(page);
   await expect(map).toBeVisible({ timeout: 20_000 });
 
-  await startGame(page, 'rumours', 'story');
+  await startGame(page, 'rumours', 'today');
   await expect(page.getByTestId('start-card')).toBeVisible({ timeout: 30_000 });
   await expect(map).toBeHidden();
   await page.getByTestId('card-start').click();
