@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 import { solveDialogue } from '../src/systems/dialogue';
 import type { DialogueTree } from '../src/systems/task-schema';
 import { goToPlace } from './helpers';
-import { openFriends, startRooms } from './multiplayer-helpers';
+import { openFriends, startRooms, startTeams } from './multiplayer-helpers';
 
 // Games that everybody plays for himself beside the others, and the ordinary
 // day on the campus with a friend: cafe, class, phone, prayer, gates, photo.
@@ -15,9 +15,6 @@ const json = <T>(path: string) =>
   JSON.parse(
     readFileSync(new URL(`../data/${path}`, import.meta.url), 'utf8'),
   ) as T;
-const { quiz } = json<{
-  quiz: { text: string; options: string[]; answer: number }[];
-}>('minigames.json');
 const ORDER = solveDialogue(json<DialogueTree>('dialogue/order.json'))!;
 
 /** Moments in Lahore, as UTC. */
@@ -95,87 +92,179 @@ const table = (page: Page) => page.getByTestId('shared-table');
 const matchOf = (page: Page) =>
   page.evaluate(() => window.__room!.store.getState().match);
 
-/** The leader offers, the friend says yes, both have the game and its table. */
-async function begin([a, b]: [Page, Page], game: string, mode: string) {
+/** The leader offers, the friend says yes, both are in the game. */
+async function begin(
+  [a, b]: [Page, Page],
+  game: string,
+  mode: string,
+  sides: 'each' | 'two',
+) {
   await a.evaluate(
-    ([g, m]) => window.__room!.store.getState().offerGame(g!, m!, 'each', 8),
-    [game, mode],
+    ([g, m, s]) => window.__room!.store.getState().offerGame(g, m, s, 8),
+    [game, mode, sides] as const,
   );
   await b.waitForFunction(() => window.__room!.store.getState().offer);
   await b.evaluate(() => window.__room!.store.getState().answer(true));
+  // Two teams wait for the word of the leader.
+  if (sides === 'two') await startTeams(a, 2);
   for (const page of [a, b]) {
-    await expect(table(page)).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByTestId('mg-score')).not.toHaveText('One moment…', {
+    if (sides === 'each')
+      await expect(table(page)).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('mg-score')).toHaveText(/\d/, {
+      timeout: 60_000,
+    });
+    await expect(page.getByTestId('mg-status')).not.toContainText('Waiting', {
       timeout: 60_000,
     });
   }
 }
 
-test('quiz: the same questions, both scores on both screens, one final table', async ({
+/** Looks into the game that runs, below everything that wraps it. */
+const inGame = <T>(page: Page, look: string) =>
+  page.evaluate(async (what) => {
+    const path = '/src/state/minigame-store.ts';
+    const { sessionRef } = await import(/* @vite-ignore */ path);
+    let game = sessionRef.current;
+    while (game?.inner) game = game.inner;
+    if (!game) return undefined;
+    return new Function('game', `return ${what}`)(game) as unknown;
+  }, look) as Promise<T | undefined>;
+
+/** The friend is drawn again, and nobody stands in the other one. */
+async function apartAgain([a, b]: [Page, Page]) {
+  for (const page of [a, b])
+    await expect
+      .poll(async () => (await seen(page))?.visible, { timeout: 15_000 })
+      .toBe(true);
+  await expect
+    .poll(async () => apart((await own(a)).position, (await own(b)).position))
+    .toBeGreaterThan(0.6);
+  // Also where he is drawn, a moment later.
+  for (const page of [a, b])
+    await expect
+      .poll(async () =>
+        apart((await own(page)).position, (await seen(page))!.position),
+      )
+      .toBeGreaterThan(0.6);
+}
+
+const inClass = (page: Page) =>
+  page.evaluate(() =>
+    (
+      document
+        .querySelector('[data-testid=minigame-hud]')
+        ?.getAttribute('data-state') ?? ''
+    ).split('|'),
+  );
+const rowOf = (page: Page, who: string) =>
+  table(page).locator('tr', { hasText: who });
+
+/** Writes the paper: the first `right` answers are right. Stops after `until` ticks, else hands it in. */
+async function writePaper(page: Page, right: number, until = Infinity) {
+  let began = false;
+  await expect
+    .poll(
+      async () => {
+        const [phase, , at, done, answer, , here] = await inClass(page);
+        if (!phase) return began;
+        began = true;
+        if (Number(done) >= until) return true;
+        if (phase === 'write' && done !== '10') {
+          const good = Number(done) < right;
+          await page.keyboard.press(
+            `Digit${1 + ((Number(answer) + Number(!good)) % 4)}`,
+          );
+          // The pen writes, then goes to the next question.
+          await expect
+            .poll(async () => {
+              const s = await inClass(page);
+              return s[0] !== 'write' || s[2] !== at || s[3] === '10';
+            })
+            .toBe(true);
+        } else if (phase !== 'deal' || here === 'here')
+          await page.keyboard.press('KeyE');
+        return false;
+      },
+      { timeout: 240_000, intervals: [250] },
+    )
+    .toBe(true);
+}
+
+test('quiz: the same paper, both scores on both screens, one final table', async ({
   browser,
 }) => {
-  test.setTimeout(480_000);
+  test.setTimeout(600_000);
   const { pages, errors, close } = await open(browser, SUNDAY_TEN);
   const [a, b] = pages;
-  await begin(pages, 'quiz', 'five');
-  const [first, second] = await Promise.all(pages.map(own));
-  expect(first!.room).toBeTruthy();
+  await begin(pages, 'quiz', 'surprise', 'each');
+  expect((await own(a)).room).toBeTruthy();
   await expect.poll(async () => (await own(b)).room).toBe((await own(a)).room);
   expect(
     apart((await own(a)).position, (await own(b)).position),
   ).toBeGreaterThan(0.6);
-  expect(second).toBeDefined();
+  // The same ten questions, with the same boxes in the same order.
+  const paper = (page: Page) =>
+    inGame<{ text: string; options: string[] }[]>(
+      page,
+      'game.answers.questions.map(({ text, options }) => ({ text, options }))',
+    );
+  expect(await paper(a)).toHaveLength(10);
+  expect(await paper(b)).toEqual(await paper(a));
 
-  const asked: string[][] = [[], []];
-  const answer = async (i: 0 | 1, right: boolean) => {
-    const page = pages[i];
-    const text = await page.getByTestId('mg-question').innerText();
-    asked[i]!.push(text);
-    const q = quiz.find((x) => x.text === text)!;
-    await page.keyboard.press(
-      `Digit${1 + (right ? q.answer : (q.answer + 1) % 4)}`,
-    );
-    await expect(page.getByText(text, { exact: true })).toBeHidden();
-  };
-  for (let n = 0; n < 3; n += 1)
-    await Promise.all([answer(0, true), answer(1, n === 0)]);
-  for (const [page, mine, other] of [
-    [a, 3, 1],
-    [b, 1, 3],
-  ] as const) {
-    await expect(table(page).locator('tr', { hasText: 'You' })).toHaveText(
-      `You${mine}`,
-    );
-    await expect(
-      table(page).locator('tr', { hasText: 'Friend' }),
-    ).toContainText(String(other));
-  }
-  // Table and teams stand beside the answers, also on a small screen.
+  // One hands in while the other one has only begun.
+  await Promise.all([writePaper(b, 4, 3), writePaper(a, 10, 3)]);
+  // The table stands beside the slip and the keys, also on a small screen.
   for (const [width, height] of [
     [1366, 768],
     [960, 540],
   ] as const) {
     await a.setViewportSize({ width, height });
     await a.waitForTimeout(1000);
-    const side = (await a.getByTestId('friends-side').boundingBox())!;
-    const sign = (await a.getByTestId('minigame-hud').boundingBox())!;
-    expect(side.x + side.width).toBeLessThanOrEqual(sign.x);
+    const side = (await table(a).boundingBox())!;
+    expect(side.x).toBeGreaterThanOrEqual(0);
+    expect(side.y + side.height).toBeLessThanOrEqual(height);
+    for (const part of ['.class-hud__slip', '.keys-bar']) {
+      const box = await a.locator(part).first().boundingBox();
+      if (!box) continue;
+      const beside =
+        side.x + side.width <= box.x ||
+        box.x + box.width <= side.x ||
+        side.y + side.height <= box.y ||
+        box.y + box.height <= side.y;
+      expect(beside, `the table lies over ${part} at ${width}`).toBe(true);
+    }
     await a.screenshot({ path: `${SHOTS}/together-quiz-${width}.png` });
   }
-  await b.screenshot({ path: `${SHOTS}/together-quiz-b.png` });
-  for (let n = 0; n < 2; n += 1) await answer(0, true);
+  await writePaper(a, 10);
   await expect(a.getByTestId('mg-status')).toContainText(
     'You are done. Waiting for Friend 2',
   );
   await expect(a.getByTestId('mg-result')).toBeHidden();
-  for (let n = 0; n < 2; n += 1) await answer(1, false);
-  expect(asked[1]).toEqual(asked[0]);
+  // Both see both, and the same.
+  await expect(rowOf(a, 'You')).toContainText('10');
+  await expect(rowOf(b, 'Friend 1')).toContainText('10');
+  const number = async (page: Page, who: string) =>
+    /\d+$/.exec(await rowOf(page, who).innerText())![0];
+  await expect
+    .poll(
+      async () => (await number(a, 'Friend 2')) === (await number(b, 'You')),
+    )
+    .toBe(true);
+  await b.screenshot({ path: `${SHOTS}/together-quiz-b.png` });
+  await writePaper(b, 4);
 
-  await expect(a.getByTestId('mg-result')).toContainText('1. You: 5');
-  await expect(a.getByTestId('mg-result')).toContainText('2. Friend 2: 1');
-  await expect(b.getByTestId('mg-result')).toContainText('1. Friend 1: 5');
-  await expect(b.getByTestId('mg-result')).toContainText('2. You: 1');
-  await expect(table(b)).toHaveCount(0);
+  // Right answers count, not ticks: everybody has ticked ten boxes.
+  await expect(a.getByTestId('mg-result')).toContainText('10 of 10 right');
+  await expect(b.getByTestId('mg-result')).toContainText('4 of 10 right');
+  await expect(a.getByTestId('mg-result')).toContainText('1. You: 10 points');
+  await expect(a.getByTestId('mg-result')).toContainText(
+    '2. Friend 2: 4 points',
+  );
+  await expect(b.getByTestId('mg-result')).toContainText(
+    '1. Friend 1: 10 points',
+  );
+  await expect(b.getByTestId('mg-result')).toContainText('2. You: 4 points');
+  for (const page of pages) await expect(table(page)).toHaveCount(0);
   await a.screenshot({ path: `${SHOTS}/together-quiz-end.png` });
   // The host ends it for the room, and nothing of it is saved.
   for (const page of pages)
@@ -184,29 +273,41 @@ test('quiz: the same questions, both scores on both screens, one final table', a
         timeout: 15_000,
       })
       .toBe(true);
+  await apartAgain(pages);
   expect(errors).toEqual([]);
   await close();
 });
 
-test('basketball: ten throws each, side by side', async ({ browser }) => {
-  test.setTimeout(480_000);
+test('basketball: two teams at one hoop, the same score after every throw', async ({
+  browser,
+}) => {
+  test.setTimeout(600_000);
   const { pages, errors, close } = await open(browser, SUNDAY_TEN);
-  await begin(pages, 'basketball', 'freethrows');
+  await begin(pages, 'basketball', 'freethrows', 'two');
   for (const [i, page] of pages.entries())
     await page.evaluate(async (power) => {
       const path = '/src/state/minigame-store.ts';
       const { sessionRef } = await import(/* @vite-ignore */ path);
       const press = (type: string) =>
         window.dispatchEvent(new MouseEvent(type, { button: 0 }));
+      const scores: Record<number, string> = {};
+      Object.assign(window, { __throws: scores });
       let down = false;
       const tick = () => {
-        const game = sessionRef.current?.inner?.inner;
-        if (!game) return;
+        const game = sessionRef.current?.inner;
+        if (!game?.turns) return;
         requestAnimationFrame(tick);
-        if (down && game.charger.value >= power) {
+        // Before a throw the sign shows all that were made before it.
+        if (game.turn === game.turns.log.length)
+          scores[game.turn] ??= game.score().join('-');
+        const yours =
+          game.turns.isYou(game.memberAt(game.turn)) &&
+          game.turns.log.length === game.turn;
+        if (down && (!yours || game.charger.value >= power)) {
           press('mouseup');
           down = false;
         } else if (
+          yours &&
           !down &&
           game.balls.some((x: { place: string }) => x.place === 'you')
         ) {
@@ -216,69 +317,111 @@ test('basketball: ten throws each, side by side', async ({ browser }) => {
       };
       tick();
     }, [0.6, 0.2][i]!);
-  // The friend stands on the same spot and is not drawn there.
+  // Everybody stands at one hoop: the walking friend is not drawn there.
   for (const page of pages) expect((await seen(page))!.visible).toBe(false);
   await pages[0].waitForTimeout(12_000);
   for (const [i, page] of pages.entries())
     await page.screenshot({ path: `${SHOTS}/together-basketball-${i}.png` });
   for (const page of pages)
     await expect(page.getByTestId('mg-result')).toBeVisible({
-      timeout: 240_000,
+      timeout: 400_000,
     });
-  const [x, y] = await Promise.all(
+  const throws = await Promise.all(
+    pages.map((p) =>
+      p.evaluate(
+        () =>
+          (window as unknown as { __throws: Record<number, string> }).__throws,
+      ),
+    ),
+  );
+  console.log(throws);
+  expect(Object.keys(throws[0]!)).toHaveLength(20);
+  expect(throws[1]).toEqual(throws[0]);
+  // One result for both, told from both sides.
+  const ends = await Promise.all(
     pages.map((p) => p.getByTestId('mg-result').innerText()),
   );
-  console.log(x, y);
-  const points = (text: string, who: string) =>
-    Number(new RegExp(`\\d\\. ${who}: (\\d+)$`, 'm').exec(text)![1]);
-  expect(points(x!, 'You')).toBe(points(y!, 'Friend 1'));
-  expect(points(y!, 'You')).toBe(points(x!, 'Friend 2'));
+  const teams = (text: string) =>
+    ['A', 'B'].map((t) =>
+      Number(new RegExp(`^Team ${t}: (\\d+) · `, 'm').exec(text)![1]),
+    );
+  expect(teams(ends[1]!)).toEqual(teams(ends[0]!));
+  const [us, them] = teams(ends[0]!) as [number, number];
+  const word = (n: number) => (n === 0 ? 'a draw' : n > 0 ? 'won' : 'lost');
+  // The leader is in team A or B, as his own line says.
+  const first = /^Team A: \d+ · You/m.test(ends[0]!) ? 1 : -1;
+  expect(ends[0]).toContain(word((us - them) * first));
+  expect(ends[1]).toContain(word((them - us) * first));
   // Afterwards they see each other again, not one in the other.
-  await expect
-    .poll(async () => (await seen(pages[0]))?.visible, { timeout: 15_000 })
-    .toBe(true);
-  await expect
-    .poll(async () =>
-      apart((await own(pages[0])).position, (await own(pages[1])).position),
-    )
-    .toBeGreaterThan(0.6);
-  // Also where he is drawn, a moment later.
-  await expect
-    .poll(async () =>
-      apart((await own(pages[0])).position, (await seen(pages[0]))!.position),
-    )
-    .toBeGreaterThan(1);
-  await pages[0].waitForTimeout(1500);
+  await apartAgain(pages);
   await pages[0].screenshot({ path: `${SHOTS}/together-basketball-end.png` });
   expect(errors).toEqual([]);
   await close();
 });
 
 // One place for each pair of pages: three places in a row fill the graphics memory.
-for (const [game, mode] of [
-  ['labdebug', 'four'],
-  ['bookhunt', 'timed'],
-  ['streetcricket', 'three'],
+for (const [game, mode, sides] of [
+  ['labdebug', 'lab', 'each'],
+  ['bookhunt', 'timed', 'each'],
+  ['streetcricket', 'three', 'two'],
 ] as const)
   test(`${game}: starts for both and lets them go`, async ({ browser }) => {
     test.setTimeout(480_000);
     const { pages, errors, close } = await open(browser, SUNDAY_TEN);
     const [a, b] = pages;
-    await begin(pages, game, mode);
+    await begin(pages, game, mode, sides);
     await a.waitForTimeout(3000);
     const [p, q] = [await own(a), await own(b)];
     if (game === 'streetcricket') {
       expect((await seen(a))!.visible).toBe(false);
-      for (const page of pages) await page.keyboard.press('Digit1');
-      await expect(a.getByTestId('mg-status')).toContainText('balls left');
+      // The one who bowls chooses the ball; both see the same call.
+      const calls = (page: Page) => inGame<string>(page, 'game.turns.log');
+      await expect
+        .poll(
+          async () => {
+            for (const page of pages) await page.keyboard.press('Digit1');
+            return (await calls(a))?.length && (await calls(b))?.length;
+          },
+          { timeout: 90_000 },
+        )
+        .toBeGreaterThan(0);
+      const [x, y] = [(await calls(a))!, (await calls(b))!];
+      const both = Math.min(x.length, y.length);
+      expect(y.slice(0, both)).toBe(x.slice(0, both));
     } else {
       expect(q.room).toBe(p.room);
       expect(apart(p.position, q.position)).toBeGreaterThan(0.6);
-      expect(await b.getByTestId('mg-status').innerText()).toContain(
-        game === 'labdebug' ? 'Question 1 of 4' : 'Find ',
-      );
+    }
+    if (game === 'labdebug') {
+      const programs = (page: Page) =>
+        inGame<unknown[]>(page, 'game.puzzles.map((p) => p.program)');
+      expect(await programs(a)).toHaveLength(5);
+      expect(await programs(b)).toEqual(await programs(a));
+      await expect(b.getByTestId('mg-status')).toContainText('Program 1 of 5');
+      // The first one repairs a program: both screens count it.
+      await expect
+        .poll(
+          async () => {
+            const [phase, , line, right, fixed] = await inClass(a);
+            if (phase === 'find' && fixed === '0')
+              await a.keyboard.press(`Digit${line}`);
+            else if (phase === 'fix') {
+              await a.keyboard.press(`Digit${right}`);
+              await a.waitForTimeout(1600);
+              await a.keyboard.press('KeyR');
+            }
+            return fixed;
+          },
+          { timeout: 90_000 },
+        )
+        .toBe('1');
+      await expect(rowOf(a, 'You')).toHaveText('You1');
+      await expect(rowOf(b, 'Friend 1')).toHaveText('Friend 11');
+      await expect(rowOf(a, 'Friend 2')).toHaveText('Friend 20');
+      await expect(rowOf(b, 'You')).toHaveText('You0');
     }
     if (game === 'bookhunt') {
+      expect(await b.getByTestId('mg-status').innerText()).toContain('Find ');
       const book = async (page: Page) =>
         /Find \S+/.exec(await page.getByTestId('mg-status').innerText())![0];
       expect(await book(b)).toBe(await book(a));
@@ -300,8 +443,8 @@ for (const [game, mode] of [
     await expect(a.getByTestId('mg-result')).toContainText(
       'You left the game.',
     );
-    await expect(table(b)).toContainText('(left)');
-    if (game === 'streetcricket') {
+    if (sides === 'each') await expect(table(b)).toContainText('(left)');
+    else {
       // Who leaves does not stay on the spot where the other one plays on.
       await expect.poll(async () => (await seen(b))!.visible).toBe(true);
       await b.waitForTimeout(1000);
@@ -318,6 +461,7 @@ for (const [game, mode] of [
         .poll(async () => (await matchOf(page)) === undefined)
         .toBe(true);
     }
+    await apartAgain(pages);
     expect(errors).toEqual([]);
     await close();
   });
@@ -506,7 +650,7 @@ test('a day together: cafe, class, phone, camera, prayer, gates and the group ph
   await b.screenshot({ path: `${SHOTS}/together-class.png` });
   await b.keyboard.press('KeyV');
   // A quiz from here: who already sits in the class keeps the chair.
-  await begin(pages, 'quiz', 'five');
+  await begin(pages, 'quiz', 'surprise', 'each');
   expect((await own(a)).seated).toBe(seats[0].id);
   expect((await own(b)).seated).toBe(seats[1].id);
   await b.screenshot({ path: `${SHOTS}/together-class-quiz.png` });
