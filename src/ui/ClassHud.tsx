@@ -99,6 +99,8 @@ export default function ClassHud({
         </div>
       )}
 
+      {hud.eye !== undefined && <Eye open={hud.eye} />}
+
       {(['top', 'left', 'right'] as const).map((side) => (
         <ul key={side} className={`class-hud__talk is-${side}`} role="status">
           {hud.captions
@@ -187,6 +189,51 @@ export default function ClassHud({
 
       {card && <ReportCard card={card} />}
     </section>
+  );
+}
+
+/** Half the height of the open lids, for each of its steps. */
+const LIDS = [0, 2.6, 5, 7.6, 10.4] as const;
+/** Shut: nobody has seen anything. No word, no number: it says how much, never when. */
+function Eye({ open }: { open: number }) {
+  const step = open < 0.03 ? 0 : Math.min(4, Math.ceil(open * 4));
+  const h = LIDS[step]!;
+  const lid = (way: 1 | -1) => `Q17 ${17 + way * h * 1.9} 31 17`;
+  return (
+    <div
+      className="class-eye"
+      role="meter"
+      aria-label="Noticed"
+      aria-valuenow={Math.round(open * 100)}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      data-testid="mg-meter-suspicion"
+      data-step={step}
+    >
+      <svg viewBox="0 0 34 34" aria-hidden>
+        {step === 0 ? (
+          <path
+            className="class-eye__lash"
+            d="M4 15Q17 24 30 15M9 19l-2 4M17 20.500v4M25 19l2 4"
+          />
+        ) : (
+          <>
+            <clipPath id="class-eye">
+              <path d={`M3 17${lid(-1)}Q17 ${17 + h * 1.9} 3 17Z`} />
+            </clipPath>
+            <g clipPath="url(#class-eye)">
+              <path className="class-eye__white" d="M0 0h34v34H0z" />
+              <circle className="class-eye__iris" cx="17" cy="17" r="7" />
+              <circle cx="17" cy="17" r="3.200" />
+            </g>
+            <path
+              className="class-eye__lash"
+              d={`M3 17${lid(-1)}M3 17${lid(1)}`}
+            />
+          </>
+        )}
+      </svg>
+    </div>
   );
 }
 

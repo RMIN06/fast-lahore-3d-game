@@ -60,7 +60,7 @@ export const sneakphone = lazyGame(
   () => import('./sneak').then((m) => m.startSneak),
   {
     card: {
-      goal: 'Save five courses on your phone before the bell. If the teacher sees the phone three times, you are out.',
+      goal: 'Save five courses on your phone before the bell. Listen: every look is heard first. Seen twice, you go to the office.',
       keys: [
         ['Hold Space', 'phone out: it saves'],
         ['Let go', 'hide the phone'],
