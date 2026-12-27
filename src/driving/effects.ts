@@ -66,11 +66,11 @@ const SHARDS = 40,
   SHARD_LIFE = 9;
 
 /** Clouds that thin out before the eyes: whoever stands in the smoke still sees. */
-function thinNear(p: Puffs): Puffs {
+function thinNear(p: Puffs, near = 0.6, far = 3): Puffs {
   const m = p.points.material;
   m.vertexShader = m.vertexShader.replace(
     'vLook = look.yz;',
-    'vLook = vec2(look.y * smoothstep(0.6, 3.0, -p.z), look.z);',
+    `vLook = vec2(look.y * smoothstep(${near.toFixed(1)}, ${far.toFixed(1)}, -p.z), look.z);`,
   );
   return p;
 }
@@ -112,7 +112,10 @@ export class DriveEffects {
   };
   // Of a burning vehicle: one at a time, and no draw call while nothing burns.
   private readonly soot = thinNear(new Puffs(60, '#17140f', 0.45));
-  private readonly flames = inFront(thinNear(new Puffs(50, '#ff7a1c', 0.5)));
+  private readonly flames = inFront(
+    // From the seat one has to see them on the bonnet.
+    thinNear(new Puffs(80, '#ff7a1c', 0.5), 0.3, 1.3),
+  );
   private readonly blazeGlow: THREE.Points<
     THREE.BufferGeometry,
     THREE.PointsMaterial
@@ -532,32 +535,57 @@ export class DriveEffects {
     const { puff } = this;
     const cos = Math.cos(at.yaw),
       sin = Math.sin(at.yaw);
-    // First only the front, then as far as the seats.
-    const place = () => {
-      const long = spec.half[0] * (0.8 - Math.random() * (0.3 + 1.1 * rise)),
-        wide = (Math.random() - 0.5) * 1.3 * spec.half[1];
+    const bike = spec.kind === 'bike';
+    /** Metres to the front and to the side of its middle, and over the ground. */
+    const put = (long: number, wide: number, high: number) => {
       puff.x = at.x + cos * long + sin * wide;
       puff.z = at.z - sin * long + cos * wide;
-      // Out of the bonnet, or over the roof.
-      const top = long > 0.2 * spec.half[0] || spec.kind === 'bike' ? 0.66 : 1;
-      puff.y = at.y + spec.height * (top + 0.1 * Math.random());
+      puff.y = at.y + high;
       puff.vx = (Math.random() - 0.5) * 0.5;
       puff.vz = (Math.random() - 0.5) * 0.5;
     };
-    this.flameWait -= dt;
-    if (this.flameWait <= 0) {
-      this.flameWait = 0.022;
+    /** The engine burns: out of the gaps round the bonnet, the grille, late the roof. */
+    const place = () => {
+      const [half, side] = spec.half,
+        r = Math.random(),
+        edge = Math.random() < 0.5 ? -1 : 1;
+      if (bike) return put((Math.random() - 0.5) * half, 0, spec.height * 0.6);
+      if (r < 0.2) {
+        put(half * 1.02, (Math.random() - 0.5) * 1.2 * side, spec.height * 0.4);
+        puff.vx += cos * 0.7;
+        puff.vz -= sin * 0.7;
+      } else if (r < 0.55)
+        put(
+          half * (0.45 + 0.5 * Math.random()),
+          edge * side * 0.8,
+          spec.height * 0.66,
+        );
+      else if (r < 1 - 0.2 * rise)
+        put(
+          half * (0.4 + 0.5 * Math.random()),
+          (Math.random() - 0.5) * 1.3 * side,
+          spec.height * 0.66,
+        );
+      else put(half * 0.1 * edge, (Math.random() - 0.5) * side, spec.height);
+    };
+    // By the clock and not by the picture: on a slow computer it burns as well.
+    this.flameWait = Math.max(-0.09, this.flameWait - dt);
+    while (this.flameWait <= 0) {
+      this.flameWait += 0.018;
       place();
-      puff.vy = 1.5 + Math.random() * 1.3;
+      // Half of them lick along the metal, or it would burn in the air over it.
+      const low = Math.random() < 0.55;
+      if (low) puff.y -= 0.14;
+      puff.vy = low ? 0.2 + Math.random() * 0.5 : 1.5 + Math.random() * 1.3;
       puff.life = 0.45 + 0.45 * Math.random();
-      puff.from = 0.5 + 0.5 * rise;
+      puff.from = (low ? 0.35 : 0.5) + 0.5 * rise;
       puff.to = 0.3;
       puff.thick = 0.45 + 0.45 * rise;
       this.flames.emit(puff);
     }
-    this.sootWait -= dt;
-    if (this.sootWait <= 0) {
-      this.sootWait = 0.055;
+    this.sootWait = Math.max(-0.12, this.sootWait - dt);
+    while (this.sootWait <= 0) {
+      this.sootWait += 0.055;
       place();
       puff.y += 0.7;
       puff.vy = 2.1 + Math.random();
@@ -572,9 +600,9 @@ export class DriveEffects {
       rise *
       (0.5 + 0.08 * Math.sin(this.time * 9) + 0.05 * Math.sin(this.time * 5.3));
     this.blazeGlow.position.set(
-      at.x + cos * spec.half[0] * 0.4,
-      at.y + spec.height * 1.05,
-      at.z - sin * spec.half[0] * 0.4,
+      at.x + cos * spec.half[0] * 0.65,
+      at.y + spec.height * 0.85,
+      at.z - sin * spec.half[0] * 0.65,
     );
   }
 

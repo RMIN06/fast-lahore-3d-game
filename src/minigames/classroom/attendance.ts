@@ -1,12 +1,9 @@
 import {
   BoxGeometry,
   Group,
-  InstancedMesh,
-  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
-  Quaternion,
   Shape,
   ShapeGeometry,
   Vector3,
@@ -100,7 +97,6 @@ const ARROWS = 11,
   GAP = 1.5;
 /** The class moves when the player is this near (m). */
 const OPEN = 34;
-const UP = new Vector3(0, 1, 0);
 export const PACE: Pace = { walk: 2, sprint: 5.4 };
 const STILL: Pace = { walk: 0, sprint: 0 };
 /** The door begins to close here, and falls shut so many seconds later. */
@@ -139,7 +135,7 @@ export class AttendanceRush implements Session {
   private readonly who: Teacher;
   private readonly me: string;
   private readonly body: 'male' | 'female';
-  private readonly arrows: InstancedMesh | undefined;
+  private readonly arrows: Group | undefined;
   private readonly players = new Players();
   private readonly you: LateRunner;
   private readonly papers: Papers;
@@ -210,10 +206,7 @@ export class AttendanceRush implements Session {
   private readonly goalAt = new Vector3();
 
   private readonly spot = { x: 0, y: 0, z: 0, yaw: 0 };
-  private readonly m = new Matrix4();
-  private readonly q = new Quaternion();
   private readonly p = new Vector3();
-  private readonly s = new Vector3(1, 1, 1);
 
   constructor(
     private readonly ctx: MiniGameContext,
@@ -301,6 +294,11 @@ export class AttendanceRush implements Session {
     add(0.215, 0.3, 0.018, '#f4f2ea');
     return g;
   }
+  /**
+   * Eleven small meshes. As instances their places are a buffer, written while
+   * the graphics chip still reads the last picture from it; the wait for that
+   * took half of every frame (see also realism/held).
+   */
   private chevrons() {
     const v = new Shape();
     v.moveTo(-0.3, -0.12);
@@ -309,9 +307,9 @@ export class AttendanceRush implements Session {
     v.lineTo(0.3, -0.28);
     v.lineTo(0, 0.04);
     v.lineTo(-0.3, -0.28);
-    const arrows = new InstancedMesh(
-      // Lies on the floor, the tip to −z.
-      new ShapeGeometry(v).rotateX(-Math.PI / 2),
+    // Lies on the floor, the tip to −z.
+    const shape = this.own(new ShapeGeometry(v).rotateX(-Math.PI / 2));
+    const paint = this.own(
       new MeshBasicMaterial({
         color: '#ffc978',
         transparent: true,
@@ -320,10 +318,10 @@ export class AttendanceRush implements Session {
         // Seen from above only. Both sides of something see-through would be drawn
         // twice, and three.js looks up the shader anew each time.
       }),
-      ARROWS,
     );
+    const arrows = new Group();
+    for (let i = 0; i < ARROWS; i += 1) arrows.add(new Mesh(shape, paint));
     arrows.name = 'arrows';
-    arrows.frustumCulled = false;
     arrows.visible = false;
     this.ctx.scene.add(arrows);
     return arrows;
@@ -1466,7 +1464,8 @@ export class AttendanceRush implements Session {
     if ((ctx.R as unknown) && (ctx.world as unknown)) this.keepOff(yaw);
     camera.position.copy(this.outOfLeaves(dt, jump));
     camera.up.set(0, 1, 0);
-    camera.lookAt(aim);
+    // Above a bush the lens still looks along the way, not down at the grass.
+    camera.lookAt(aim.x, aim.y + 0.5 * this.leaves.lift, aim.z);
     this.lean *= Math.exp(-dt * 5);
     camera.rotateZ(this.lean + this.side);
     if (Math.abs(camera.fov - this.fov) > 0.02 || camera.near !== 0.04) {
@@ -1731,20 +1730,19 @@ export class AttendanceRush implements Session {
     const flow = (this.clock * 1.4) % GAP;
     for (let i = 0; i < ARROWS; i += 1) {
       const ahead = gone + 1.4 + i * GAP + flow;
-      if (along(path, ahead, spot)) {
-        this.p.set(spot.x, spot.y + 0.05, spot.z);
+      const arrow = arrows.children[i]!;
+      arrow.visible = along(path, ahead, spot);
+      if (arrow.visible) {
+        arrow.position.set(spot.x, spot.y + 0.05, spot.z);
         const edge = Math.min(
           1,
           (ARROWS - i - flow / GAP) / 3,
           i + flow / GAP + 0.3,
         );
-        this.s.setScalar(Math.max(0.01, edge));
-      } else this.s.setScalar(0);
-      this.q.setFromAxisAngle(UP, spot.yaw);
-      this.m.compose(this.p, this.q, this.s);
-      arrows.setMatrixAt(i, this.m);
+        arrow.scale.setScalar(Math.max(0.01, edge));
+        arrow.rotation.y = spot.yaw;
+      }
     }
-    arrows.instanceMatrix.needsUpdate = true;
   }
 
   // --------------------------------------------------------------------- hud
@@ -1957,11 +1955,7 @@ export class AttendanceRush implements Session {
     camera.fov = this.lens.fov;
     camera.near = this.lens.near;
     camera.updateProjectionMatrix();
-    if (!this.arrows) return;
-    this.arrows.removeFromParent();
-    this.arrows.geometry.dispose();
-    (this.arrows.material as MeshBasicMaterial).dispose();
-    this.arrows.dispose();
+    this.arrows?.removeFromParent();
   }
 }
 

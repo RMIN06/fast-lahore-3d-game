@@ -9,6 +9,7 @@ import {
 } from 'three';
 import { afterEach, expect, test, vi } from 'vitest';
 import type { VehicleKind } from '../realism/manifest';
+import { WHOLE } from './damage';
 import { Garage } from './model';
 import type { Look } from './model';
 
@@ -76,7 +77,7 @@ const HIT: Look = {
     { x: 2.29, y: 0.58, z: 0.2, depth: 0.1, side: false },
     { x: 0.5, y: 0.58, z: -0.89, depth: 0.05, side: true },
   ],
-  glass: 'cracked',
+  glass: ['cracked', 'whole', 'whole', 'whole'],
   burnt: false,
   dark: true,
 };
@@ -124,11 +125,16 @@ test('two cars of a kind: only the one that was hit has dents', async () => {
   expect(a.lenses[0]!.y).toBeLessThan(-100);
   expect(b.lenses[0]!.y).toBeGreaterThan(0);
 
-  a.look({ dents: [], glass: 'gone', burnt: true, dark: true });
+  a.look({
+    dents: [],
+    glass: ['gone', 'gone', 'gone', 'gone'],
+    burnt: true,
+    dark: true,
+  });
   expect(pane(a.group)?.visible).toBe(false);
   expect(dent(s, 0)[3]).toBe(1);
 
-  a.look({ dents: [], glass: 'whole', burnt: false, dark: false });
+  a.look({ dents: [], glass: WHOLE, burnt: false, dark: false });
   expect(pane(a.group).visible).toBe(true);
   expect(pane(a.group).material).toBe(pane(b.group).material);
   expect(a.lenses[0]!.y).toBeGreaterThan(0);

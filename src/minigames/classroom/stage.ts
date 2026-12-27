@@ -34,7 +34,7 @@ import { CharacterRig } from '../../world/character-mesh';
 import { npcLook } from '../../world/npc-meshes';
 import { actSpec } from '../../realism/acts';
 import type { ActName, HeldSpec } from '../../realism/acts';
-import { HeldThings } from '../../realism/held';
+import { heldMaker, HeldThings } from '../../realism/held';
 import type { PersonId } from '../../realism/people';
 import { Athlete } from '../sports/athlete';
 import type { Stance } from '../sports/athlete';
@@ -692,11 +692,26 @@ export class ClassStage {
    * look at thirty people does not freeze the game. For the start card.
    */
   warm() {
+    if (!this.ctx.renderer) return;
     const { frame } = this;
-    const shown = frame.visible;
-    frame.visible = true;
+    // Also what comes later, such as the ring round a goal: whatever is drawn
+    // for the first time in the middle of the game stops it.
+    const hidden: Object3D[] = [];
+    const culled: Object3D[] = [];
+    frame.traverse((o) => {
+      if (o.visible) return;
+      hidden.push(o);
+      o.visible = true;
+    });
+    for (const h of hidden)
+      h.traverse((o) => {
+        if (!o.frustumCulled) return;
+        culled.push(o);
+        o.frustumCulled = false;
+      });
     this.apart((top, lens) => this.ctx.renderer!.render(top, lens));
-    frame.visible = shown;
+    for (const o of hidden) o.visible = false;
+    for (const o of culled) o.frustumCulled = true;
   }
   /** Something for the renderer that nobody sees, set up as for a real picture. */
   private apart(what: (top: Object3D, lens: Lens) => void) {
@@ -736,6 +751,7 @@ export class ClassStage {
     this.onCard = true;
     const { frame } = this;
     if (!this.built) {
+      this.standIn();
       this.built = this.build(frame);
       this.hid = frame.visible;
       frame.visible = false;
@@ -757,6 +773,28 @@ export class ClassStage {
     this.warmed += 1;
     this.warmAt = clock + 1.2;
     this.warm();
+  }
+  /**
+   * Books and pens are made when a hand takes the first one, in the middle of a
+   * picture that then waits a second for their shader. A notebook that nobody
+   * sees, of the same kind (realism/held), has it built with the rest.
+   */
+  private standIn() {
+    const shape = this.ctx.renderer && heldMaker('study.notebook')?.();
+    if (!shape) return;
+    const mesh = new Mesh(
+      this.own(shape),
+      this.own(
+        new MeshStandardMaterial({
+          name: 'held',
+          vertexColors: true,
+          roughness: 0.7,
+        }),
+      ),
+    );
+    mesh.receiveShadow = true;
+    mesh.visible = false;
+    this.frame.add(mesh);
   }
   private unhide() {
     this.waits = 0;

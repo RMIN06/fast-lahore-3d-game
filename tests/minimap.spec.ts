@@ -11,6 +11,7 @@ const SIZES = [
   [1280, 720],
   [1366, 768],
   [1920, 1080],
+  [1180, 700],
   [1024, 640],
 ] as const;
 
@@ -280,6 +281,7 @@ test('it stays in Bomb F Block and goes at a table and in a story', async ({
 
   await goToPlace(page, 'space:A-G-STUDENTCENTRE');
   await startGame(page, 'chess', 'easy');
+  await page.getByTestId('card-start').click({ timeout: 30_000 });
   await expect(page.locator('.board-panel')).toBeVisible({ timeout: 30_000 });
   await atEverySize(page, 'chess', false);
 });

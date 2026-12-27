@@ -77,14 +77,21 @@ test('one man is hit, one blow is dodged, a guard comes, one notice, all walk on
   await expect(page.getByTestId('fight-hud')).toContainText('dodge');
   await expect(page.getByTestId('fight-bar')).toBeVisible();
 
-  await page.keyboard.press('z');
-  await expect
-    .poll(() =>
-      page.evaluate(() =>
-        (window as Handle).__fight!.fight.own?.act.startsWith('fight.dodge'),
-      ),
-    )
-    .toBe(true);
+  // Z once the own blow is over (the game forgets a key that comes earlier);
+  // the jump is short, so every picture is looked at.
+  const jumped = await page.evaluate(async () => {
+    const { fight } = (window as Handle).__fight!;
+    const frame = () => new Promise((r) => requestAnimationFrame(r));
+    const until = performance.now() + 5000;
+    while (!fight.free && performance.now() < until) await frame();
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyZ' }));
+    while (performance.now() < until) {
+      if (fight.own?.act.startsWith('fight.dodge')) return true;
+      await frame();
+    }
+    return false;
+  });
+  expect(jumped).toBe(true);
 
   await expect.poll(() => notices(page), { timeout: 90_000 }).toBe(1);
   expect(await on(page)).toBe(false);

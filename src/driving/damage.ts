@@ -66,6 +66,13 @@ export interface Dent {
   side: boolean;
 }
 export type Glass = 'whole' | 'cracked' | 'gone';
+/** Windows by the side they look to: front, back, right (+z), left. */
+export type Panes = readonly [Glass, Glass, Glass, Glass];
+export const WHOLE: Panes = ['whole', 'whole', 'whole', 'whole'];
+const LEVELS: readonly Glass[] = ['whole', 'cracked', 'gone'];
+/** Is a place (frame of the vehicle) in a side, or in the front or the back? */
+const inSide = ([hx, hz]: readonly [number, number], x: number, z: number) =>
+  hz - Math.abs(z) < hx - Math.abs(x);
 export type State = 'new' | 'dented' | 'battered' | 'smoking' | 'finished';
 
 export const stateOf = (damage: number): State =>
@@ -93,7 +100,10 @@ export const share = (mine: number, other: number): number =>
 export class Condition {
   damage = 0;
   readonly dents: Dent[] = [];
-  glass: Glass = 'whole';
+  readonly panes: [Glass, Glass, Glass, Glass] = [...WHOLE];
+  /** Counts windows that got worse, for the sound; and how bad the last was. */
+  broke = 0;
+  last: Glass = 'whole';
   /** Seconds until the windows are whole again. */
   glassLeft = 0;
   /** The engine is gone for good. */
@@ -110,12 +120,24 @@ export class Condition {
     readonly spec: VehicleSpec,
   ) {}
 
+  /** The worst of its windows. */
+  get glass(): Glass {
+    return LEVELS[Math.max(...this.panes.map((g) => LEVELS.indexOf(g)))]!;
+  }
   /** @returns how much worse it is now. */
   hit(speed: number, part: number, x: number, z: number): number {
     const v = speed * part;
     if (!this.burnt) {
-      if (v >= 10) this.breakGlass('gone');
-      else if (v >= 6 && this.glass === 'whole') this.breakGlass('cracked');
+      // Only the window on the side of the hit; the others come with heavy damage.
+      const pane = inSide(this.spec.half, x, z)
+        ? z > 0
+          ? 2
+          : 3
+        : x > 0
+          ? 0
+          : 1;
+      if (v >= 10) this.breakGlass(pane, 'gone');
+      else if (v >= 6) this.breakGlass(pane, 'cracked');
     }
     const n = Math.min(
       FINISHED - this.damage,
@@ -131,21 +153,25 @@ export class Condition {
     this.damage = Math.max(this.damage, Math.min(most, this.damage + n));
     if (stateOf(this.damage) === before) return;
     this.looks += 1;
-    if (this.damage >= BATTERED && this.glass === 'whole' && !this.burnt)
-      this.breakGlass('cracked');
+    if (this.damage >= SMOKES) this.crackAll();
   }
-  private breakGlass(to: Glass): void {
+  /** A blast, or one bump too many: no window stays whole. */
+  crackAll(): void {
+    if (!this.burnt)
+      this.panes.forEach((_, i) => this.breakGlass(i, 'cracked'));
+  }
+  /** Never better than it is. */
+  private breakGlass(pane: number, to: Glass): void {
     this.glassLeft = GLASS_BACK;
-    if (this.glass === to) return;
-    this.glass = to;
+    if (LEVELS.indexOf(to) <= LEVELS.indexOf(this.panes[pane]!)) return;
+    this.panes[pane] = this.last = to;
+    this.broke += 1;
     this.looks += 1;
   }
   /** On the skin of the box nearest to (x, z); near an old one that gets deeper. */
   private dent(x: number, z: number, depth: number): void {
     const [hx, hz] = this.spec.half;
-    const ex = hx - Math.abs(x),
-      ez = hz - Math.abs(z);
-    const side = ez < ex;
+    const side = inSide(this.spec.half, x, z);
     const at: Dent = {
       x: side ? Math.max(-hx, Math.min(hx, x)) : Math.sign(x || 1) * hx,
       y: this.spec.kind === 'bike' ? 0.55 : 0.58,
@@ -174,7 +200,7 @@ export class Condition {
     if (this.glass === 'whole' || this.burnt) return;
     this.glassLeft -= dt;
     if (this.glassLeft > 0 || seen) return;
-    this.glass = 'whole';
+    this.panes.fill('whole');
     this.looks += 1;
   }
   finish(burnt: boolean): void {
@@ -183,7 +209,7 @@ export class Condition {
     this.looks += 1;
     if (!burnt) return;
     this.burnt = true;
-    this.glass = 'gone';
+    this.panes.fill('gone');
   }
   /** Time to stand whole at its place again? */
   repaired(away: number): boolean {
@@ -329,7 +355,7 @@ export class Wearing implements DrivePart {
       c.driven && c.other !== undefined
         ? this.find(c.other, this.otherFound)
         : undefined;
-    const glass = [this.glassOf(c.vehicle), this.glassOf(c.other)];
+    const broke = [this.brokeOf(c.vehicle), this.brokeOf(c.other)];
     const did = this.ledger.crash(
       c.speed,
       { id: c.vehicle, spec: a.spec, ...into(a.at, c.x, c.z) },
@@ -342,21 +368,22 @@ export class Wearing implements DrivePart {
         at: [c.x, c.y + 0.6, c.z],
         gain: Math.min(1.1, 0.35 + c.speed / 16),
       });
-    this.shatter(c.vehicle, a, glass[0]!, c.nx, c.nz);
-    if (b) this.shatter(c.other!, b, glass[1]!, -c.nx, -c.nz);
+    this.shatter(c.vehicle, a, broke[0]!, c.nx, c.nz);
+    if (b) this.shatter(c.other!, b, broke[1]!, -c.nx, -c.nz);
   }
-  private glassOf(id: string | undefined): Glass {
-    return (id !== undefined && this.ledger.get(id)?.glass) || 'whole';
+  private brokeOf(id: string | undefined): number {
+    return (id !== undefined && this.ledger.get(id)?.broke) || 0;
   }
   private shatter(
     id: string,
     v: Found,
-    was: Glass,
+    was: number,
     nx: number,
     nz: number,
   ): void {
-    const now = this.glassOf(id);
-    if (v.spec.kind === 'bike' || now === was || now === 'whole') return;
+    const c = this.ledger.get(id);
+    if (v.spec.kind === 'bike' || !c || c.broke === was) return;
+    const now = c.last;
     const y = v.at.y + v.spec.height * 0.72;
     fxPlay('fx-drive-window', {
       at: [v.at.x, y, v.at.z],
@@ -371,7 +398,9 @@ export class Wearing implements DrivePart {
     const reach = (id: string, spec: VehicleSpec, at: Place) => {
       if (id === b.vehicle || Math.abs(at.y - b.y) > 3) return;
       if (Math.hypot(at.x - b.x, at.z - b.z) > BLAST_AT) return;
-      this.ledger.of(id, spec).add(BLAST_DOES, FINISHED - 1);
+      const c = this.ledger.of(id, spec);
+      c.add(BLAST_DOES, FINISHED - 1);
+      c.crackAll();
     };
     for (const v of this.d.fleet.real) reach(v.home ?? v.id, v.spec, v.motion);
     for (const p of this.d.fleet.parked)
@@ -443,7 +472,7 @@ export class Wearing implements DrivePart {
     this.drawn.set(model, c.looks);
     model.look({
       dents: c.dents,
-      glass: c.glass,
+      glass: c.panes,
       burnt: c.burnt,
       dark: c.damage > 0,
     });
@@ -830,7 +859,7 @@ export class Wearing implements DrivePart {
       wears.delete(v.motion);
       // One that a game has placed stays: whole again.
       if (v.model) {
-        v.model.look({ dents: [], glass: 'whole', burnt: false, dark: false });
+        v.model.look({ dents: [], glass: WHOLE, burnt: false, dark: false });
         this.drawn.delete(v.model);
       }
     }

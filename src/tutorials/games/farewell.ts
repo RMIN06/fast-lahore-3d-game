@@ -18,6 +18,7 @@ import {
   fingers,
   fly,
   hand,
+  hands,
   hills,
   ink,
   label,
@@ -31,7 +32,7 @@ import {
   onPhone,
   oval,
   path,
-  person,
+  person as drawPerson,
   pointer,
   pop,
   poses,
@@ -58,7 +59,8 @@ import {
   wash,
   wave,
 } from '../kit';
-import type { C, Look, Point } from '../kit';
+import type { C, Look, Person, Point } from '../kit';
+import { useAppStore } from '../../state/app-store';
 import type { Tutorial } from '../types';
 
 // The last day: colour, eggs, cake, a shirt to write on, garlands, one photo
@@ -81,11 +83,33 @@ const friend = (look: Look): Look => ({
   top: '#fbfaf4',
   bottom: '#46648f',
 });
-const ALI = friend(looks.boy),
+const ALI = friend({ ...looks.boy, beard: true }),
   BILAL = friend(looks.boyTwo),
-  SAAD = friend(looks.boyThree),
-  UMAR = friend({ ...looks.boy, skin: '#e3ae82', glasses: true }),
+  SAAD = friend({ ...looks.boyThree, beard: true }),
+  UMAR = friend({ ...looks.boy, skin: '#e3ae82', glasses: true, beard: true }),
   HAMZA = friend({ ...looks.boyThree, skin: '#c48a5e', beard: true });
+
+// As in the story, men are among men and women among women: a player with a
+// female figure sees the same film with girls only.
+const girl = (look: Look, scarf: string): Look => ({
+  ...look,
+  top: '#fbfaf4',
+  bottom: '#e6e2d8',
+  scarf,
+});
+const GIRLS = new Map<Look, Look>([
+  [looks.you, looks.youGirl],
+  [ALI, girl(looks.girl, '#c8577a')],
+  [BILAL, girl(looks.girlTwo, '#4a7f6b')],
+  [SAAD, girl(looks.girlThree, '#5b63a8')],
+  [UMAR, girl(looks.girl, '#d9b45f')],
+  [HAMZA, girl(looks.girlTwo, '#8c6bb0')],
+]);
+const herFilm = () => useAppStore.getState().profile?.avatar.body === 'female';
+const cast = (look: Look): Look =>
+  herFilm() ? (GIRLS.get(look) ?? look) : look;
+const person = (c: C, p: Person & { look: Look }) =>
+  drawPerson(c, { ...p, look: cast(p.look) });
 
 /** The cricket ground on the last afternoon: flags, banner, table. */
 function ground(
@@ -517,11 +541,12 @@ function smashing(c: C, t: number): void {
   );
   const moving =
     (t > SIDEWAYS[0] && t < SIDEWAYS[1]) || (t > AGAIN[0] && t < AGAIN[1]);
+  hands(cast(looks.you), cast(BILAL));
   const him = person(c, {
     x: 610,
     y: 506,
     h: 236,
-    look: { ...BILAL, top: '#f0e9d6' },
+    look: BILAL,
     t,
     turn: looksBack > 0 ? 180 * looksBack : 0,
     pose:
@@ -733,7 +758,8 @@ function curveOn(s: readonly Point[], k: number): Point {
 }
 function shirt(c: C, t: number): void {
   ground(c, t);
-  // His back, close by.
+  // A friend's back, close by.
+  hands(cast(looks.you), cast(SAAD));
   shape(
     c,
     [
@@ -776,11 +802,34 @@ function shirt(c: C, t: number): void {
     ink.dark,
     3,
   );
-  box(c, 424, 84, 92, 76, 24, '#c48a5e', ink.dark, 3);
-  box(c, 398, 132, 144, 26, 12, '#f1eee3', ink.dark, 3);
-  circle(c, 470, 40, 74, '#2b2320', ink.dark, 3);
-  oval(c, 392, 52, 13, 21, '#c48a5e', ink.dark, 3);
-  oval(c, 548, 52, 13, 21, '#c48a5e', ink.dark, 3);
+  if (herFilm()) {
+    // The scarf covers head, neck and shoulders.
+    const cloth = cast(SAAD).scarf!;
+    shape(
+      c,
+      [
+        [396, 30],
+        [544, 30],
+        [574, 128],
+        [640, 176],
+        [470, 208],
+        [300, 176],
+        [366, 128],
+      ],
+      cloth,
+      ink.dark,
+      3,
+    );
+    circle(c, 470, 34, 82, cloth);
+    for (const q of [-1, 1])
+      line(c, 470 + q * 34, 96, 470 + q * 66, 182, shade(cloth, -0.25), 4);
+  } else {
+    box(c, 424, 84, 92, 76, 24, '#c48a5e', ink.dark, 3);
+    box(c, 398, 132, 144, 26, 12, '#f1eee3', ink.dark, 3);
+    circle(c, 470, 40, 74, '#2b2320', ink.dark, 3);
+    oval(c, 392, 52, 13, 21, '#c48a5e', ink.dark, 3);
+    oval(c, 548, 52, 13, 21, '#c48a5e', ink.dark, 3);
+  }
   for (let i = 0; i < 3; i += 1)
     line(c, 320 + i * 150, 480, 312 + i * 156, 560, 'rgba(120,120,130,.25)', 4);
   // What others have already written.
@@ -977,6 +1026,7 @@ function prizes(c: C, t: number): void {
     pose: t < from - 0.1 ? stand : throwOver(k),
     mood: t > right + 0.8 ? 'happy' : refuse > 0 ? 'oh' : 'plain',
   });
+  hands(cast(looks.you), cast(second ? SAAD : ALI));
   const start: Point = [330, 306],
     neck = second ? s : p,
     end: Point = [neck.head[0], neck.head[1] + 34];
@@ -988,7 +1038,7 @@ function prizes(c: C, t: number): void {
     garland(c, x, y, 29, t * 300);
   } else if (q >= 1 && second) garland(c, end[0], end[1] + 2, 25, 0, 0.74);
   else if (q >= 1 && !second) {
-    // He throws it back.
+    // It comes back.
     const r = clamp((t - wrong - 1) / 0.8);
     if (r < 1) {
       const [x, y] = fly(r, end, [300, 460], 80);

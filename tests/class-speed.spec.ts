@@ -35,26 +35,27 @@ const seen = (page: Page) =>
       name: string;
       castShadow: boolean;
     }
-    const { sessionRef } = (await import(path)) as {
-      sessionRef: {
-        current?: {
-          real?: {
-            stage?: {
-              here: boolean;
-              mates: {
-                rig: {
-                  group: {
-                    visible: boolean;
-                    traverse: (f: (o: Part) => void) => void;
-                  };
-                };
-              }[];
+    interface Game {
+      stage?: {
+        here: boolean;
+        mates: {
+          rig: {
+            group: {
+              visible: boolean;
+              traverse: (f: (o: Part) => void) => void;
             };
           };
-        };
+        }[];
+      };
+    }
+    const { sessionRef } = (await import(path)) as {
+      sessionRef: {
+        // Attendance rush comes with another loader than the seated games.
+        current?: { real?: Game; inner?: Game };
       };
     };
-    const stage = sessionRef.current?.real?.stage;
+    const { current } = sessionRef;
+    const stage = (current?.real ?? current?.inner)?.stage;
     if (!stage) return undefined;
     let shades = 0;
     for (const m of stage.mates)

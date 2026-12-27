@@ -118,6 +118,16 @@ export const team = (color: string, more: Look = {}): Look => ({
   ...more,
 });
 
+/**
+ * Something goes from one person to another, or one touches the other: only
+ * between men or between women. While developing and in the tests (which draw
+ * every film) anything else is an error; for a player it changes nothing.
+ */
+export function hands(from: Look, to: Look): void {
+  if (import.meta.env.DEV && Boolean(from.woman) !== Boolean(to.woman))
+    throw new Error('Handed over between a man and a woman');
+}
+
 export type Mood = 'happy' | 'plain' | 'oh' | 'angry' | 'sad';
 
 export interface Person {

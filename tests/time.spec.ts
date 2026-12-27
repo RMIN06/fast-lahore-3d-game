@@ -104,7 +104,7 @@ test('time panel, day/night lighting, weekday gate schedule and budget', async (
   await setTime('Mon', '12:00');
   await page.keyboard.press('KeyT');
   await page.waitForTimeout(1500);
-  const canvas = page.locator('canvas');
+  const canvas = page.locator('canvas[data-engine]');
   const noon = await brightness(page, canvas);
   const calls = Number(await page.getByTestId('draw-calls').textContent());
   expect(calls).toBeGreaterThan(10);

@@ -473,14 +473,14 @@ function visitors(c: C, t: number) {
       [1.5, 712],
       [3.1, 238],
       [4.5, 238],
-      [5.4, 214],
+      [5.4, 190],
     ],
     ease.linear,
   );
   const goes = (t > 1.5 && t < 3.1) || (t > 4.5 && t < 5.4);
   const front = between(t, 4.5, 5.4, ease.linear);
   JUDGES.forEach((look, i) => {
-    const x = goal - i * (62 + 14 * front),
+    const x = goal - i * (62 + 2 * front),
       h = lerp(150, 176, front),
       left = t > 1.5 && t < 3.1;
     person(c, {
@@ -513,8 +513,8 @@ function hall(c: C, t: number) {
   board3(c, 820, '#3f7a45', 'Cooler');
   // The neighbours.
   for (const [x, a, b] of [
-    [140, looks.girlThree, looks.boyThree],
-    [820, looks.boy, looks.girl],
+    [140, looks.boyThree, looks.boy],
+    [820, looks.girlThree, looks.girlTwo],
   ] as const) {
     person(c, { x: x - 50, y: 392, h: 146, look: a, turn: 80, t: t + x });
     person(c, { x: x + 52, y: 392, h: 146, look: b, turn: 100, t: t + x + 1 });
@@ -540,7 +540,7 @@ function hall(c: C, t: number) {
   // Your table with the machine; two friends and you behind it.
   const worry = change(stand, { armR: [116, 24, 116], armL: [112, 24, 118] });
   person(c, {
-    x: 262,
+    x: 286,
     y: 470,
     h: 200,
     look: looks.boyTwo,
@@ -550,7 +550,7 @@ function hall(c: C, t: number) {
     pose: worry,
   });
   person(c, {
-    x: 704,
+    x: 742,
     y: 470,
     h: 194,
     look: looks.girl,
@@ -560,7 +560,7 @@ function hall(c: C, t: number) {
     pose: worry,
   });
   person(c, {
-    x: 576,
+    x: 560,
     y: 474,
     h: 210,
     look: looks.you,
