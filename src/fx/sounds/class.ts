@@ -22,6 +22,7 @@ import {
   white,
 } from '../../world/audio-dsp';
 import type { Buf, Rng } from '../../world/audio-dsp';
+import { company, laugh } from '../laugh-voice';
 import type { Recipe, Recipes } from '../recipe';
 
 // Sounds of the presentation and of the attendance rush. Voices are only the
@@ -142,51 +143,6 @@ function babble(
     );
   return high(low(out, sr, 4600, 0.7), sr, 130, 0.7);
 }
-
-/** "Ha-ha-ha" of one person, added into `out`. */
-function laugh(
-  out: Buf,
-  sr: number,
-  r: Rng,
-  from: number,
-  until: number,
-  v: Voice,
-  gain: number,
-) {
-  let t = from,
-    n = 0;
-  const every = range(r, 0.15, 0.21);
-  const vowel = r() < 0.6 ? A : r() < 0.5 ? E : I;
-  while (t < until) {
-    const f = v.f * (1.75 - n * 0.045) * range(r, 0.95, 1.06);
-    mix(
-      out,
-      syllable(
-        sr,
-        r,
-        every * 0.62,
-        [f * 1.08, f * 0.86],
-        vowel,
-        vowel,
-        v.size,
-        0.35,
-      ),
-      t * sr,
-      gain * Math.max(0.15, 1 - n * 0.075),
-    );
-    t += every * range(r, 0.92, 1.1);
-    n += 1;
-    // Out of breath: in again.
-    if (n > 9) {
-      n = 2;
-      t += 0.25;
-    }
-  }
-}
-const someone = (r: Rng): Voice =>
-  r() < 0.5
-    ? { f: range(r, 105, 150), size: range(r, 0.95, 1.03) }
-    : { f: range(r, 185, 240), size: range(r, 1.1, 1.2) };
 
 /** One pair of hands. */
 const palms = (
@@ -310,9 +266,14 @@ export default {
   ),
   /** Three or four behind their hands. */
   giggle: once(-27, 4, (sr, r) => {
-    const out = buf(seconds(sr, 1.7));
+    const out = buf(seconds(sr, 2));
     for (let k = 0; k < 4; k += 1)
-      laugh(out, sr, r, range(r, 0.02, 0.4), range(r, 0.9, 1.3), someone(r), 1);
+      laugh(out, sr, r, {
+        at: k ? range(r, 0.1, 0.6) : 0,
+        long: range(r, 0.9, 1.35),
+        kind: k === 1 ? 'snort' : 'giggle',
+        gain: range(r, 0.5, 1),
+      });
     return low(out, sr, 2600, 0.7);
   }),
   /** The whole class. */
@@ -320,18 +281,8 @@ export default {
     -20,
     3,
     (sr, r) => {
-      const out = buf(seconds(sr, 3.5));
-      for (let k = 0; k < 15; k += 1)
-        laugh(
-          out,
-          sr,
-          r,
-          0.02 + range(r, 0, 0.5) ** 1.5,
-          range(r, 1.5, 2.9),
-          someone(r),
-          range(r, 0.35, 1),
-        );
-      return blur(out, sr, 0.55, 0.22);
+      const [out] = company(sr, r, { many: 15, long: 3.5, late: 0.9 }) as [Buf];
+      return blur(out, sr, 0.55, 0.2);
     },
     0.3,
   ),
@@ -499,14 +450,14 @@ export default {
   ),
   /** All of them clap, and they mean it. */
   ovation: {
-    lufs: -19,
+    lufs: -25,
     takes: 1,
     loop: true,
     make: (sr, r): Buf => {
       const long = 6;
       const out = buf(seconds(sr, long));
       for (let k = 0; k < 34; k += 1) {
-        const f = range(r, 800, 2200),
+        const f = range(r, 650, 1500),
           g = 0.25 + 0.75 * r();
         // Whole numbers of claps, so that the loop has no seam.
         const claps = Math.round(long / range(r, 0.19, 0.29));
@@ -523,7 +474,7 @@ export default {
             true,
           );
       }
-      return blur(
+      const hall = blur(
         high(out, sr, 320, undefined, true),
         sr,
         0.6,
@@ -531,12 +482,20 @@ export default {
         0.4,
         true,
       );
+      // Many hands far away: warm, never sharp.
+      return low(
+        low(hall, sr, 2400, undefined, true),
+        sr,
+        2400,
+        undefined,
+        true,
+      );
     },
   },
 
   // ---- the run ----
   /** Rubber sole on wet tiles: it shrieks and lets go. */
-  slip: once(-19, 4, (sr, r) => {
+  slip: once(-23, 4, (sr, r) => {
     const out = buf(seconds(sr, 0.6));
     const n = seconds(sr, 0.34);
     const from = range(r, 1250, 1500);
@@ -549,7 +508,7 @@ export default {
     }
     mix(out, shape(band(x, sr, 2100, 1.2), hump(n, 0.7)));
     burst(out, sr, r, 0.1, 0.34, 'band', 3200, 0.7, 0.3, 0.08);
-    return out;
+    return low(low(out, sr, 2800), sr, 2800);
   }),
   /** A whole student lands on the floor. */
   fall: once(-17, 3, (sr, r) => {
@@ -596,17 +555,17 @@ export default {
         range(r, 0.1, 0.3),
         0.02,
       );
-    return out;
+    return low(out, sr, 4500, 0.7);
   }),
-  bump: once(-19, 5, (sr, r) => {
+  bump: once(-22, 5, (sr, r) => {
     const out = buf(seconds(sr, 0.45));
     burst(out, sr, r, 0.002, 0.13, 'low', range(r, 190, 280), 0.9, 1.2, 0.004);
     burst(out, sr, r, 0.01, 0.16, 'band', 1500, 0.6, 0.2, 0.02);
-    return out;
+    return low(out, sr, 4500, 0.7);
   }),
   /** Trousers over tiles. */
   skid: once(
-    -21,
+    -24,
     3,
     (sr, r) => {
       const n = seconds(sr, 1.25);
@@ -618,7 +577,7 @@ export default {
         0.8,
       );
       return shape(
-        x,
+        low(low(x, sr, 3000), sr, 3000),
         (i) => Math.min(1, i / sr / 0.03) * Math.max(0, 1 - i / n) ** 1.3,
       );
     },
@@ -649,7 +608,7 @@ export default {
         );
         t += range(r, 0.009, 0.013) * (1 + 0.6 * Math.sin(k * 9) ** 2);
       }
-      return out;
+      return low(out, sr, 4500, 0.7);
     },
     0.1,
   ),

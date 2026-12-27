@@ -15,7 +15,7 @@ import { drawnGroundAt } from '../../world/footing';
 import type { Hit, Person, Troupe } from '../live/troupe';
 import type { PropShop } from '../live/shop';
 import { flown, GRAVITY, lob, speedOf } from './rules';
-import { garland, handful, oneEgg } from './props';
+import { garland, garlandRing, handful, oneEgg } from './props';
 
 // Throwing by hand: hold the click for strength, aim with the view, let go. The
 // same for the friends, who aim at where somebody will be. Every thing flies in
@@ -56,6 +56,8 @@ const m = new Matrix4(),
   b = new Vector3(),
   c = new Vector3(),
   look = new Vector3();
+/** Waits with something that leaves a hand (a throw, not only words). */
+const leaving = (w: { leaves: boolean }) => w.leaves;
 const SIZE: Record<Load, number> = { powder: 0.16, egg: 0.085, garland: 0.24 };
 
 export class Fray {
@@ -72,10 +74,12 @@ export class Fray {
   private readonly shots: Shot[] = [];
   private readonly pool = new Map<string, Mesh[]>();
   private readonly dots: InstancedMesh | undefined;
-  private readonly waiting: { in: number; go: () => void }[] = [];
+  private readonly waiting: { in: number; go: () => void; leaves: boolean }[] =
+    [];
   private readonly held = new Map<string, Mesh>();
-  /** Where the throw of the player is meant to land. */
-  private readonly goal = new Vector3();
+  /** Where the throw of the player is meant to land, and at whom. */
+  readonly goal = new Vector3();
+  meant: Person | undefined;
 
   constructor(
     private readonly ctx: MiniGameContext,
@@ -106,9 +110,11 @@ export class Fray {
     parent.add(this.dots);
   }
 
-  private mesh(kind: Load, dye: string): Mesh | undefined {
+  private mesh(kind: Load, dye: string, flies = false): Mesh | undefined {
     if (!this.drawn) return undefined;
-    const key = kind === 'powder' ? dye : kind;
+    // A garland hangs from the hand and opens to a ring in the air.
+    const ring = flies && kind === 'garland';
+    const key = kind === 'powder' ? dye : ring ? 'ring' : kind;
     const free = this.pool.get(key)?.pop();
     if (free) {
       free.visible = true;
@@ -120,7 +126,9 @@ export class Fray {
         ? handful(shop, dye)
         : kind === 'egg'
           ? oneEgg(shop)
-          : garland(shop);
+          : ring
+            ? garlandRing(shop)
+            : garland(shop);
     made.userData.key = key;
     this.parent.add(made);
     return made;
@@ -174,6 +182,7 @@ export class Fray {
       b.x += near.athlete.vx * time * 0.8;
       b.z += near.athlete.vz * time * 0.8;
     }
+    this.meant = near;
     // Strength: how fast it flies, so how far it gets and how little time there is to duck.
     this.goal.copy(b);
     lob(a, b, s, out);
@@ -203,11 +212,15 @@ export class Fray {
       const to = this.goal.clone(),
         speed = speedOf(shot.power);
       you.athlete.playFor(THROW, RELEASE);
-      this.later(RELEASE, () => {
-        // The hand is in front now, no longer drawn back: from there it goes.
-        you.athlete.palm(1, a);
-        this.launch(kind, dye, you, a, lob(a, to, speed, new Vector3()));
-      });
+      this.later(
+        RELEASE,
+        () => {
+          // The hand is in front now, no longer drawn back: from there it goes.
+          you.athlete.palm(1, a);
+          this.launch(kind, dye, you, a, lob(a, to, speed, new Vector3()));
+        },
+        true,
+      );
     }
     const power = holding ? this.charger.value : 0;
     if (this.dots) {
@@ -228,8 +241,9 @@ export class Fray {
     }
     return holding ? power : 0;
   }
-  later(seconds: number, go: () => void): void {
-    this.waiting.push({ in: seconds, go });
+  /** `leaves`: something goes out of a hand then, and is not drawn in it before. */
+  later(seconds: number, go: () => void, leaves = false): void {
+    this.waiting.push({ in: seconds, go, leaves });
   }
 
   /** A friend throws at a point after winding up. */
@@ -242,13 +256,17 @@ export class Fray {
   ): void {
     who.athlete.playFor(THROW, RELEASE);
     const to = target.clone();
-    this.later(RELEASE, () => {
-      who.athlete.palm(1, a);
-      this.launch(kind, dye, who, a, lob(a, to, speed, new Vector3()));
-    });
+    this.later(
+      RELEASE,
+      () => {
+        who.athlete.palm(1, a);
+        this.launch(kind, dye, who, a, lob(a, to, speed, new Vector3()));
+      },
+      true,
+    );
   }
   launch(kind: Load, dye: string, by: Person, from: Vector3, v: Vector3): void {
-    const mesh = this.mesh(kind, dye);
+    const mesh = this.mesh(kind, dye, true);
     this.shots.push({
       kind,
       mesh,
@@ -277,6 +295,16 @@ export class Fray {
     const mesh = this.mesh(kind, dye);
     if (mesh) this.held.set(who.id, mesh);
   }
+  /** Does something of somebody else fly towards this person? */
+  comesTo(p: Person): boolean {
+    for (const s of this.shots) {
+      if (s.by === p) continue;
+      const x = p.at.x - s.p.x,
+        z = p.at.z - s.p.z;
+      if (Math.hypot(x, z) < 8 && x * s.v.x + z * s.v.z > 0) return true;
+    }
+    return false;
+  }
   get flying(): number {
     return this.shots.length + this.waiting.length;
   }
@@ -296,7 +324,7 @@ export class Fray {
       // Not twice: it has left the hand.
       mesh.visible =
         !who.hidden &&
-        !this.waiting.length &&
+        !this.waiting.some(leaving) &&
         !(
           who.athlete.busy &&
           !who.athlete.waiting &&
@@ -312,7 +340,11 @@ export class Fray {
       if (s.mesh) {
         s.mesh.position.copy(s.p);
         if (s.kind === 'garland')
-          s.mesh.rotation.set(0.5 * Math.sin(s.t * 5), s.t * 7 + s.spin, 0.3);
+          s.mesh.rotation.set(
+            0.3 + 0.22 * Math.sin(s.t * 6),
+            s.t * 6 + s.spin,
+            0.16 * Math.cos(s.t * 5),
+          );
         else s.mesh.rotation.set(s.t * 11, s.spin, s.t * 5);
       }
       let hit: Hit | undefined;
@@ -354,6 +386,8 @@ export class Fray {
   /** Hands empty, nothing in the air. */
   rest(): void {
     this.load = undefined;
+    // The button may still be down: the arm does not stay up.
+    this.troupe.you?.athlete.relax();
     for (const s of this.shots.splice(0)) this.back(s.mesh);
     this.waiting.length = 0;
     for (const mesh of this.held.values()) this.back(mesh);

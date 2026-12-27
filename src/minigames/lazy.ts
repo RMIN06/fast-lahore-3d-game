@@ -1,5 +1,5 @@
 import { freeMouse } from '../state/mouse-lock';
-import { fetchAhead } from './ahead';
+import { fetchAhead, patient } from './ahead';
 import type {
   MiniGameContext,
   MiniGameDef,
@@ -11,7 +11,7 @@ import type {
 // A game that is downloaded when somebody plays it, so the first load of the
 // campus stays small. Until it is there the player stands still and reads how
 // it is played. Started with E there is no way chosen yet (ASK): the player
-// picks one with the number keys first.
+// picks one first, on the start card, or here when the game has none.
 
 /** Mode for "ask the player". */
 export const ASK = 'ask';
@@ -21,8 +21,8 @@ export interface LazyGame {
   title: string;
   modes: MiniGameDef['modes'];
   card?: MiniGameDef['card'];
-  /** Rules in a sentence or two, read while choosing. */
-  about: string;
+  /** Rules in a sentence or two, read while choosing. Not needed with a card. */
+  about?: string;
   load: () => Promise<MiniGameDef>;
 }
 
@@ -30,7 +30,8 @@ const LEAVE = 'Leave';
 
 export class LazySession implements Session {
   private inner?: Session;
-  private error?: unknown;
+  /** Why it does not run. */
+  error?: unknown;
   private gone = false;
   private chosen?: string;
 
@@ -51,9 +52,18 @@ export class LazySession implements Session {
     });
   }
 
+  /** The ways to play, while none is chosen yet: buttons of the start card. */
+  get asks(): MiniGameDef['modes'] {
+    return this.chosen ? [] : this.game.modes;
+  }
+  pick(index: number) {
+    const mode = this.asks[index];
+    if (mode) this.begin(mode.id);
+  }
+
   private begin(mode: string) {
     this.chosen = mode;
-    this.game.load().then(
+    patient(this.game.load).then(
       (def) => {
         if (this.gone) return;
         try {
@@ -112,12 +122,13 @@ export class LazySession implements Session {
       };
     if (this.chosen)
       return { score: 'One moment…', status: 'Setting up', help: 'Esc leaves' };
+    const about = this.game.about ?? '';
     return {
       score: 'How do you want to play?',
-      status: this.game.about,
+      status: about,
       help: 'Press a number to choose · Esc leaves',
       question: {
-        text: this.game.about,
+        text: about,
         menu: this.game.title,
         options: [...this.game.modes.map((m) => m.label), LEAVE],
       },
@@ -147,10 +158,10 @@ export const lazyGame = (game: LazyGame): MiniGameDef => {
 };
 
 /** Games that were there before: the same question when they start with E. */
-export const askFirst = (def: MiniGameDef, about: string): MiniGameDef => ({
+export const askFirst = (def: MiniGameDef): MiniGameDef => ({
   ...def,
   start: (ctx, mode) =>
     mode === ASK
-      ? new LazySession({ ...def, about, load: async () => def }, ctx, mode)
+      ? new LazySession({ ...def, load: async () => def }, ctx, mode)
       : def.start(ctx, mode),
 });

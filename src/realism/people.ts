@@ -1,6 +1,7 @@
 import {
   BufferAttribute,
   BufferGeometry,
+  Color,
   DataTexture,
   DetachedBindMode,
   DoubleSide,
@@ -16,7 +17,7 @@ import {
   Texture,
   Vector3,
 } from 'three';
-import type { Camera, Color, Object3D } from 'three';
+import type { Camera, Object3D } from 'three';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { patch } from './materials';
@@ -42,10 +43,18 @@ import { onLap } from './people-lap';
 import { prayerClip } from './people-prayer';
 import { ArmReach, TABLE_TOP } from './people-reach';
 import { SEAT, SeatFit } from './people-seat';
-import { parseSocks, parseVeils, withoutShoes } from './people-socks';
-import type { Body, SockSet, VeilSet } from './people-socks';
+import { parseSocks, withoutShoes } from './people-socks';
+import type { Body, SockSet } from './people-socks';
 import { loadFile } from '../world/packed';
 import manifest from './people.json';
+import {
+  covered,
+  isCovered,
+  isWoman,
+  OWN_SCARF,
+  scarfOf,
+  STAND_BY,
+} from './people-covered';
 import { markScalp, SCALP } from './people-scalp';
 
 // Realistic people (art/people.py). One skinned draw call per person: the three
@@ -108,10 +117,14 @@ export const LOD_DISTANCES = [0, 7, 22] as const;
 export const POSE_EVERY = [0, 1 / 15, 1 / 8] as const;
 const BONE_TEXELS = 16; // 16 x 16: 59 bones x 4 texels, then the two tints
 const TINT_AT = 15 * BONE_TEXELS * 4;
+/** The colour of the scarf comes after those of cloth and skin. */
+export const SCARF_AT = TINT_AT + 8;
 /** The grey that tinted cloth was baked in (art/people.py NEUTRAL). */
 const NEUTRAL = 0.72;
 
 export interface PersonAsset {
+  /** Whose body this is; not the one asked for when a scarf could not be loaded. */
+  person?: PersonId;
   geometry: BufferGeometry;
   material: MeshStandardMaterial;
   ranges: readonly { start: number; count: number }[];
@@ -125,7 +138,7 @@ export interface PersonAsset {
   acts?: Map<string, Clip>;
   /** Sitting with the hands on top of these clothes, made for the first who has this body. */
   seated?: Pick<ClipSet['clips'], 'SitIdle' | 'SitTalk'>;
-  /** The same body in socks (and with the head covered), made when somebody first takes the shoes off. */
+  /** The same body in socks, made when somebody first takes the shoes off. */
   barefoot?: Body;
 }
 
@@ -137,6 +150,7 @@ const files = {
   clips: async (): Promise<ClipSet> => {
     return parseClips(await loadFile('world/people/clips.glb'));
   },
+  /** Comes back only with the head covered (people-covered.ts). */
   person: async (id: PersonId, clips: ClipSet): Promise<PersonAsset> => {
     loader ??= new GLTFLoader().setDRACOLoader(
       new DRACOLoader().setDecoderPath(`${base}draco/`),
@@ -145,19 +159,16 @@ const files = {
       await loadFile(`world/people/${id}.glb`),
       '',
     );
-    return readPerson(scene, clips);
+    return covered(id, readPerson(scene, clips));
   },
   socks: async (clips: ClipSet): Promise<SockSet> =>
     parseSocks(await loadFile('world/people/socks.glb'), clips.skeleton.names),
-  veils: async (clips: ClipSet): Promise<VeilSet> =>
-    parseVeils(await loadFile('world/people/veils.glb'), clips.skeleton.names),
 };
 /** Where people come from; tests replace this. */
 export const peopleSource = { ...files };
 
 let clipSet: Promise<ClipSet> | undefined;
 let sockSet: Promise<SockSet> | undefined;
-let veilSet: Promise<VeilSet> | undefined;
 const assets = new Map<PersonId, Promise<PersonAsset>>();
 let warned = false;
 
@@ -176,28 +187,22 @@ const loadSocks = (): Promise<SockSet> =>
       throw error;
     }));
 
-/** Women without a scarf in daily life: they draw a dupatta over the head to pray (art/people_veils.py). */
-export const VEILED: ReadonlySet<PersonId> = new Set([
-  'student_f1',
-  'student_f2',
-  'student_f3',
-]);
-/** Their dupattas, one small file; asked for when the first of them prays. */
-const loadVeils = (): Promise<VeilSet> =>
-  (veilSet ??= loadClips()
-    .then((clips) => patiently(() => peopleSource.veils(clips)))
-    .catch((error: unknown) => {
-      veilSet = undefined;
-      throw error;
-    }));
-
+/**
+ * The only door through which bodies come into the game. A woman who cannot be covered
+ * is not shown: another woman takes her place, or nobody.
+ */
 export function loadPerson(id: PersonId): Promise<PersonAsset> {
   let asset = assets.get(id);
   if (!asset) {
     asset = loadClips()
       .then((clips) => patiently(() => peopleSource.person(id, clips)))
+      .then((body) => {
+        if (isWoman(id) && !isCovered(body)) throw new Error(`${id}: no scarf`);
+        return body;
+      })
       .catch((error: unknown) => {
         assets.delete(id);
+        if (isWoman(id) && id !== STAND_BY) return loadPerson(STAND_BY);
         throw error;
       });
     assets.set(id, asset);
@@ -308,14 +313,19 @@ export function mergeLevels(
 
 /** How much denser hair gets with every halving of its picture. */
 const HAIR_STAYS = 0.35;
-/** Plain charcoal socks and an undyed cotton dupatta (linear). */
+/** Plain charcoal socks; undyed cotton for a scarf nobody chose a colour for (linear). */
 const SOCK = 'vec3(0.045, 0.047, 0.055)';
-const VEIL = 'vec3(0.66, 0.61, 0.53)';
+const UNDYED = 'vec3(0.66, 0.61, 0.53)';
+/** The colour in which all scarves were baked (art/people_data.py). */
+const BAKED = new Color('#d9cbb8')
+  .toArray()
+  .map((v) => v.toFixed(3))
+  .join(', ');
 
 /**
  * Skin, cloth and hair in one material. The mask says what a vertex is
- * (r roughness, g skin, b tinted cloth, a put on to pray: a sock, or with b the
- * shade of a dupatta); the two tints travel in the bone texture, so people in different colours still share one material.
+ * (r roughness, g skin, b tinted cloth, a 1 for a sock, less than a half for a scarf). The three tints travel in the bone
+ * texture, so people in different colours still share one material.
  */
 export function personSurface(
   map: Texture | null,
@@ -337,24 +347,27 @@ export function personSurface(
       .replace(
         '#include <common>',
         `#include <common>
-        attribute vec4 mask; varying vec4 vMask; varying vec3 vCloth; varying vec3 vSkinTone;`,
+        attribute vec4 mask; varying vec4 vMask; varying vec3 vCloth; varying vec3 vSkinTone; varying vec3 vScarf;`,
       )
       .replace(
         '#include <skinning_vertex>',
         `#include <skinning_vertex>
-        vMask = mask; vCloth = vec3(1.0); vSkinTone = vec3(1.0);
+        vMask = mask; vCloth = vec3(1.0); vSkinTone = vec3(1.0); vScarf = ${UNDYED};
         #ifdef USE_SKINNING
           vec4 cloth = texelFetch(boneTexture, ivec2(0, 15), 0);
           vCloth = cloth.rgb;
           transformed.y = max(transformed.y, cloth.a * (${ON_MAT.toFixed(3)} + ${FOLDS} * max(transformed.y + ${DEEPEST}, 0.0)));
           vSkinTone = texelFetch(boneTexture, ivec2(1, 15), 0).rgb;
+          vec3 scarf = texelFetch(boneTexture, ivec2(2, 15), 0).rgb;
+          float chosen = scarf.r + scarf.g + scarf.b; // all 0 or all 1: whoever made these bones knows no scarf
+          if (chosen > 0.001 && chosen < 2.999) vScarf = scarf;
         #endif`,
       );
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
-        varying vec4 vMask; varying vec3 vCloth; varying vec3 vSkinTone;`,
+        varying vec4 vMask; varying vec3 vCloth; varying vec3 vSkinTone; varying vec3 vScarf;`,
       )
       .replace(
         '#include <map_fragment>',
@@ -371,8 +384,10 @@ export function personSurface(
         // The scalp (people-scalp.ts) keeps only the shade of the hair above it.
         float scalp = vMask.g > 0.5 ? saturate((1.0 - vMask.g) / ${(1 - SCALP / 255).toFixed(3)}) : 0.0;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b))), scalp);
-        diffuseColor.rgb *= mix(vec3(1.0), vCloth, vMask.b * (1.0 - vMask.a)) * mix(vec3(1.0), vSkinTone, vMask.g);
-        diffuseColor = mix(diffuseColor, vec4(vMask.b > 0.1 ? ${VEIL} * vMask.b : ${SOCK}, 1.0), vMask.a);`,
+        float added = step(0.7, vMask.a), scarfed = step(${(OWN_SCARF / 510).toFixed(3)}, vMask.a) * (1.0 - added);
+        diffuseColor.rgb *= mix(vec3(1.0), vCloth, vMask.b * (1.0 - added)) * mix(vec3(1.0), vSkinTone, vMask.g);
+        diffuseColor.rgb *= mix(vec3(1.0), vScarf / vec3(${BAKED}), scarfed);
+        diffuseColor = mix(diffuseColor, vec4(${SOCK}, 1.0), added);`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
@@ -498,6 +513,11 @@ export class PersonRig {
 
   private mesh: SkinnedMesh | undefined;
   private asset: PersonAsset | undefined;
+  private colours: Parameters<PersonRig['tint']> | undefined;
+  /** Whose body it is: another one than asked for when her scarf could not be loaded. */
+  private get body(): PersonId {
+    return this.asset?.person ?? this.person;
+  }
   /** What is drawn: the body with shoes or the one in socks. */
   private shown: Body | undefined;
   private socksOn = false;
@@ -615,12 +635,13 @@ export class PersonRig {
     const n = names.length;
     asset.users += 1;
     this.asset = this.shown = asset;
+    if (this.colours && this.body !== this.person) this.tint(...this.colours);
     this.clips = clips;
     this.pose = createPose(n);
     this.points = new Float32Array(n * 3);
     this.turns = new Float32Array(n * 4);
     this.offsets = new Float32Array(n * 3);
-    this.tuck = Math.sin((personInfo(this.person).arms * Math.PI) / 360);
+    this.tuck = Math.sin((personInfo(this.body).arms * Math.PI) / 360);
     for (let i = 0; i < n * 3; i += 1) {
       const p = parents[Math.floor(i / 3)]!;
       this.offsets[i] =
@@ -704,7 +725,7 @@ export class PersonRig {
       this.tuck,
     );
 
-    this.seating = new SeatFit(this.person, set, {
+    this.seating = new SeatFit(this.body, set, {
       offsets: this.offsets,
       legScale: this.legScale,
       hipDrop: this.hipDrop,
@@ -767,13 +788,9 @@ export class PersonRig {
 
   private async fetchSocks(asset: PersonAsset): Promise<void> {
     try {
-      const [socks, veils] = await Promise.all([
-        loadSocks(),
-        VEILED.has(this.person) ? loadVeils() : undefined,
-      ]);
-      const own = socks.get(this.person);
+      const own = (await loadSocks()).get(asset.person ?? this.person);
       if (!own) return;
-      asset.barefoot ??= withoutShoes(asset, own, veils?.get(this.person));
+      asset.barefoot ??= withoutShoes(asset, own);
       // Meanwhile the prayer may be over, or this person gone.
       if (this.asset === asset) this.change();
     } catch (error) {
@@ -856,10 +873,20 @@ export class PersonRig {
     this.range(this.level);
   }
 
-  /** Colours: `outfit` for the tinted cloth, `skin` as a tone; `amount` how far skin moves to it. */
-  tint(outfit: Color, skin: Color, amount = 1): void {
+  /**
+   * Colours: `outfit` for the tinted cloth, `skin` as a tone; `amount` how far skin moves
+   * to it. A scarf gets a colour that suits both, unless one is chosen.
+   */
+  tint(
+    outfit: Color,
+    skin: Color,
+    amount = 1,
+    scarf: Readonly<Color> = scarfOf(this.person, outfit, skin),
+  ): void {
     const { data } = this.bones;
-    const own = personInfo(this.person).skin;
+    this.colours = [outfit, skin, amount, scarf];
+    const own = personInfo(this.body).skin;
+    scarf.toArray(data, SCARF_AT);
     [outfit.r, outfit.g, outfit.b].forEach((v, k) => {
       data[TINT_AT + k] = v / NEUTRAL;
     });

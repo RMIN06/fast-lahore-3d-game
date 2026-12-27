@@ -4,6 +4,7 @@ import {
   crossing,
   decide,
   fly,
+  handsNow,
   heightOf,
   LINE,
   newKite,
@@ -140,5 +141,40 @@ describe('a duel', () => {
     // Whoever only watches loses against the best.
     const idle = Array.from({ length: 12 }, (_, i) => duel(2, i + 1, false));
     expect(idle.filter((e) => e === 'lost').length).toBeGreaterThan(8);
+  });
+});
+
+describe('what the keys do now', () => {
+  const words = (k: Partial<Kite>, touching = false) =>
+    handsNow({ ...newKite(), ...k }, touching);
+  test('turn, pull, give; an empty spool gives nothing', () => {
+    expect(words({}).map(([key]) => key)).toEqual([
+      'A D',
+      'W or click',
+      'S or right click',
+    ]);
+    expect(words({ line: LINE.most }).map(([key]) => key)).toEqual([
+      'A D',
+      'W or click',
+    ]);
+  });
+  test('lines that touch: let it run; empty: pull', () => {
+    expect(words({}, true)[0]![0]).toBe('S or right click');
+    expect(words({ line: LINE.most }, true)[0]![0]).toBe('W or click');
+  });
+  test('danger comes first', () => {
+    expect(words({ tension: 0.95 }, true)).toEqual([
+      ['Let go of W or click', 'before it snaps!'],
+    ]);
+    expect(words({ up: 0.1, nose: 3 })[0]![0]).toBe('A D');
+    expect(words({ up: 0.1, nose: 0 })[0]![0]).toBe('W or click');
+  });
+  test('few words, at most six keys', () => {
+    for (const touching of [true, false])
+      for (const line of [30, LINE.most])
+        for (const tension of [0.3, 1])
+          for (const up of [0.05, 0.7])
+            for (const [, does] of words({ line, tension, up }, touching))
+              expect(does.split(' ').length).toBeLessThanOrEqual(4);
   });
 });

@@ -1,0 +1,186 @@
+/*
+ * The round mini-map (MiniMap.tsx): dark blue enamel, a brass rim, the campus in
+ * flat, loud colours. Its size and place come from corner.css. No shadow and no
+ * filter on anything that turns.
+ */
+.mini-map {
+  position: fixed;
+  top: 20px;
+  right: var(--corner-right);
+  z-index: 7;
+  width: var(--map-size);
+  height: var(--map-size);
+  border-radius: 50%;
+  background: conic-gradient(
+    from 210deg,
+    #8c6426,
+    #f2d28a 12%,
+    #b98a3c 24%,
+    #7d571f 42%,
+    #e8c273 58%,
+    #a87a30 74%,
+    #f6dc9c 86%,
+    #8c6426
+  );
+  box-shadow:
+    inset 0 0 0 1px #4a3210,
+    0 3px 0 #070b26,
+    0 9px 18px #00000080;
+  pointer-events: none;
+  user-select: none;
+  zoom: var(--ui);
+}
+.mini-map[hidden] {
+  display: none;
+}
+.mini-map__glass {
+  position: absolute;
+  inset: 5px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #1f2a6a;
+  isolation: isolate;
+}
+/* A thin light line and the dark edge of the enamel, over the picture. */
+.mini-map__glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 2.5px #131a48,
+    inset 0 0 0 3.5px #f3eee499,
+    inset 0 0 14px 3px #0a0f33b3;
+}
+.mini-map__sheet {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.mini-map__sheet canvas {
+  position: absolute;
+  max-width: none;
+}
+.mini-map__land {
+  top: 0;
+  left: 0;
+}
+.mini-map:not(.is-inside) .mini-map__floor {
+  display: none;
+}
+.mini-map.is-inside .mini-map__land {
+  opacity: 0.5;
+}
+.mini-map.is-below .mini-map__land {
+  opacity: 0.16;
+}
+
+/* --- what stays upright --- */
+:is(.mini-map__letter, .mini-map__goal, .mini-map__car, .mini-map__north) {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  will-change: transform;
+}
+:is(
+  .mini-map__sheet,
+  .mini-map__letter,
+  .mini-map__goal,
+  .mini-map__car,
+  .mini-map__north
+) {
+  transition: transform 0.06s linear;
+}
+.mini-map__letter {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  margin: -8.5px;
+  border-radius: 3px;
+  background: #1f2a6a;
+  box-shadow: 0 0 0 1px var(--marble);
+  color: #fff;
+  font: 700 13px/1 var(--sign);
+}
+.mini-map__letter[data-here] {
+  display: none;
+}
+.mini-map__north {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin: -8px;
+  border-radius: 50%;
+  background: #131a48;
+  box-shadow: 0 0 0 1px #f2d28a;
+  color: #fff;
+  font: 700 12px/1 var(--sign);
+}
+.mini-map__goal {
+  width: 13px;
+  height: 13px;
+  margin: -6.5px;
+  border-radius: 50%;
+  background: #ff4fa0;
+  box-shadow:
+    inset 0 0 0 3px #ff4fa0,
+    inset 0 0 0 7px #fff,
+    0 0 0 1.5px #3a0a2c;
+}
+/* Further away than the rim: the same mark, smaller. */
+.mini-map__goal.is-far {
+  width: 10px;
+  height: 10px;
+  margin: -5px;
+}
+.mini-map__car {
+  width: 9px;
+  height: 9px;
+  margin: -4.5px;
+  border-radius: 3px;
+  background: #4fe0ff;
+  box-shadow: 0 0 0 1.5px #0b1440;
+}
+.mini-map__car[hidden] {
+  display: none;
+}
+.mini-map__you {
+  position: absolute;
+  top: calc(50% - 10px);
+  left: calc(50% - 10px);
+  width: 20px;
+  height: 20px;
+}
+.mini-map__you path {
+  fill: var(--sun);
+  stroke: #10163c;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+/* The floor, on a small plate under the arrow. The rim itself is the bar of health's. */
+.mini-map__storey {
+  position: absolute;
+  bottom: 26px;
+  left: 50%;
+  min-width: 22px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: #1f2a6a;
+  box-shadow: 0 0 0 1px #f2d28a;
+  color: #fff;
+  font: 700 13px/1 var(--sign);
+  text-align: center;
+  transform: translateX(-50%);
+}
+
+/* A film runs: only the picture. */
+.playing-film .mini-map {
+  visibility: hidden;
+}

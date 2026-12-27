@@ -16,7 +16,7 @@ test('realistic campus and the data view behind it stay within budget without br
   await teleport(page, 'gate:origin');
   await expect(page.getByTestId('hud-clock')).toBeVisible();
   await expect(page.getByTestId('hud-location')).toHaveText('Gate-5');
-  const canvas = page.locator('canvas');
+  const canvas = page.locator('canvas[data-engine]');
   await expect(canvas).toBeVisible();
   // The M3 overview is the free debug camera from M4 onwards.
   await expect(page.getByTestId('player-mode')).toHaveText('first');

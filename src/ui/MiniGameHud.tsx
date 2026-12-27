@@ -2,9 +2,12 @@ import { lazy, Suspense, useEffect, useRef } from 'react';
 import type { MouseEvent } from 'react';
 import type { BoardHud, MiniGameHud as Hud } from '../minigames/types';
 import { WORLD_GAMES } from '../minigames/schema';
+import type { MiniGameId } from '../minigames/schema';
+import { useAppStore } from '../state/app-store';
 import { useConductStore } from '../state/conduct-store';
 import { useMiniGameStore } from '../state/minigame-store';
 import { useTaskStore } from '../state/task-store';
+import { KeysBar } from './KeysBar';
 import { MatchBoard } from './MatchBoard';
 import './minigame-hud.css';
 
@@ -18,6 +21,8 @@ const StoryPanel = lazy(() => import('../stories/ui/StoryPanel'));
 
 /** The screen of the games around the campus, fetched with the first of them. */
 const WorldHud = lazy(() => import('./world/WorldHud'));
+
+const NO_KEYS: NonNullable<Hud['keys']> = [];
 
 /** The game that runs, or the offer beside a classroom chair. */
 export function MiniGameHud() {
@@ -41,30 +46,52 @@ function GameHud() {
   const hud = useMiniGameStore((s) => s.hud);
   const card = useMiniGameStore((s) => Boolean(s.card));
   const wasted = useConductStore((s) => s.wasted);
+  const accident = useAppStore((s) => s.overlay === 'accident');
   const last = useMiniGameStore((s) => s.last);
   if (active && hud?.board)
-    return <BoardPanel title={active.title} hud={hud} board={hud.board} />;
+    return (
+      <BoardPanel
+        id={active.id}
+        title={active.title}
+        hud={hud}
+        board={hud.board}
+      />
+    );
   if (active && hud?.classroom)
     return (
       <Suspense fallback={null}>
         <ClassHud
+          id={active.id}
           title={active.title}
           score={hud.score}
           status={hud.status}
           hud={hud.classroom}
+          keys={hud.keys}
+          help={hud.help}
         />
       </Suspense>
     );
   if (active && hud?.story)
     return (
       <Suspense fallback={null}>
-        <StoryPanel title={active.title} story={hud.story} />
+        <StoryPanel
+          id={active.id}
+          title={active.title}
+          story={hud.story}
+          keys={hud.keys}
+          help={hud.help}
+        />
       </Suspense>
     );
   if (active && hud?.world)
     return (
       <Suspense fallback={null}>
-        <WorldHud title={active.title} hud={hud} world={hud.world} />
+        <WorldHud
+          id={active.id}
+          title={active.title}
+          hud={hud}
+          world={hud.world}
+        />
       </Suspense>
     );
   if (active && hud?.own && (hud.setup || hud.question))
@@ -96,10 +123,17 @@ function GameHud() {
           </div>
         )}
         {hud?.question && <Question question={hud.question} />}
-        <p className="panel__hint">{hud?.help}</p>
+        {hud && (
+          // A game that draws its keys itself says so with `own`.
+          <KeysBar
+            id={active.id}
+            keys={hud.keys ?? (hud.own ? NO_KEYS : undefined)}
+            help={hud.help}
+          />
+        )}
       </section>
     );
-  if (!last || wasted) return null;
+  if (!last || wasted || accident) return null;
   return (
     <section
       className="minigame-hud minigame-hud--result"
@@ -183,10 +217,12 @@ function Question({ question }: { question: NonNullable<Hud['question']> }) {
 
 /** Beside the board: who plays, what happened, and the buttons. */
 function BoardPanel({
+  id,
   title,
   hud,
   board,
 }: {
+  id: MiniGameId;
   title: string;
   hud: Hud;
   board: BoardHud;
@@ -213,9 +249,9 @@ function BoardPanel({
       <h2>{title}</h2>
       {board.players.length > 0 && (
         <ul className="board-panel__players">
-          {board.players.map((p) => (
+          {board.players.map((p, i) => (
             <li
-              key={p.name}
+              key={i}
               className={p.active ? 'is-active' : undefined}
               aria-current={p.active || undefined}
             >
@@ -259,7 +295,7 @@ function BoardPanel({
           ))}
         </div>
       )}
-      <p className="board-panel__help">{hud.help}</p>
+      <KeysBar id={id} keys={hud.keys} help={hud.help} />
       <p className="gone" role="status" aria-live="polite">
         {board.say}
       </p>

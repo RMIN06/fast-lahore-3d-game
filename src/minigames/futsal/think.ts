@@ -23,30 +23,42 @@ export interface Skill {
   slow: number;
 }
 
+/** Your friends, on every level: normal students. */
+export const FRIENDS: Skill = {
+  run: 3.5,
+  chase: 3.9,
+  tackle: 0.5,
+  think: 0.3,
+  aim: 0.62,
+  pass: 0.06,
+  doubt: 0.14,
+  slow: -0.06,
+};
+/** The others. */
 export const SKILLS: Record<Level, Skill> = {
   easy: {
-    run: 3.5,
-    chase: 3.8,
+    run: 3,
+    chase: 3.2,
     tackle: 0.8,
-    think: 0.5,
+    think: 0.42,
     aim: 0.95,
     pass: 0.12,
     doubt: 0.3,
-    slow: 0.08,
+    slow: 0.04,
   },
   normal: {
-    run: 4.1,
-    chase: 4.4,
-    tackle: 0.5,
-    think: 0.3,
-    aim: 0.62,
-    pass: 0.06,
-    doubt: 0.14,
-    slow: -0.06,
+    run: 3.7,
+    chase: 4.05,
+    tackle: 0.42,
+    think: 0.26,
+    aim: 0.52,
+    pass: 0.045,
+    doubt: 0.1,
+    slow: -0.085,
   },
   hard: {
-    run: 4.5,
-    chase: 4.8,
+    run: 3.9,
+    chase: 4.2,
     tackle: 0.36,
     think: 0.22,
     aim: 0.42,

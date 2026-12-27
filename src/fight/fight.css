@@ -1,0 +1,91 @@
+.fight-hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+/* Its place comes from FightScene.tsx: the point over his head. */
+.fight-bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 112px;
+  margin: -26px 0 0 -56px;
+  visibility: hidden;
+  will-change: transform;
+}
+.fight-bar b {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgb(22 18 12 / 82%);
+  color: #ffd27a;
+  font-size: 13px;
+  line-height: 1;
+}
+.fight-bar i {
+  flex: 1;
+  height: 9px;
+  padding: 2px;
+  border-radius: 6px;
+  background: rgb(22 18 12 / 78%);
+}
+.fight-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: #f0a63a;
+  transition: width 0.18s ease-out;
+}
+.fight-bar.warns b {
+  background: #f0a63a;
+  color: #1c1508;
+  font-weight: 800;
+  transform: scale(1.35);
+}
+.fight-keys {
+  position: absolute;
+  left: 50%;
+  bottom: 26px;
+  display: flex;
+  gap: 18px;
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: rgb(14 17 20 / 62%);
+  color: #fff;
+  font-size: 14px;
+  transform: translateX(-50%);
+}
+.fight-keys kbd {
+  display: inline-block;
+  min-width: 1.5em;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: #f4efe4;
+  color: #1d1a15;
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+}
+.fight-keys .now {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.fight-keys .now kbd {
+  background: #f0a63a;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fight-bar span {
+    transition: none;
+  }
+  .fight-bar.warns b {
+    transform: none;
+  }
+}

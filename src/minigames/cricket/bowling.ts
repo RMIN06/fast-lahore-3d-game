@@ -18,8 +18,12 @@ export interface Kind {
   turn: number;
   /** How high it jumps. */
   bounce: number;
+  /** Slow enough to go down the pitch to it. */
+  slow?: boolean;
   /** Its own length: 1 is at the feet, −1 short; left out: anywhere. */
   up?: number;
+  /** The keeper stands this far behind the stumps for it (m). */
+  back: number;
   /** How much harder it is to read for a batter. */
   hard?: number;
   hint: string;
@@ -31,62 +35,73 @@ const PACE = 0xffe9e0,
   TURNS_IN = 0xffcf3a,
   TURNS_AWAY = 0xff9f2e,
   DANGER = 0xff6a5a;
+/** Where the keeper stands: back for the quick ones, up for spin. */
+const BACK = 5,
+  UP = 1.6;
 export const KINDS: readonly Kind[] = [
   {
     id: 'fast',
+    back: BACK,
     name: 'Fast',
-    time: 0.74,
+    time: 0.7,
     swing: 0,
     turn: 0,
-    bounce: 1.12,
+    bounce: 1,
     hint: 'straight and quick',
     tint: PACE,
   },
   {
     id: 'swing',
+    back: BACK,
     name: 'Swing',
     time: 0.84,
-    swing: -1.7,
+    swing: -3,
     turn: 0,
-    bounce: 1,
+    bounce: 0.92,
     hint: 'bends away in the air',
     tint: BENDS,
   },
   {
     id: 'offspin',
+    slow: true,
+    back: UP,
     name: 'Off spin',
-    time: 1.06,
+    time: 1.1,
     swing: 0,
-    turn: 0.07,
-    bounce: 0.92,
+    turn: 0.085,
+    bounce: 0.8,
     hint: 'turns in to the bat',
     tint: TURNS_IN,
   },
   {
     id: 'legspin',
+    slow: true,
+    back: UP,
     name: 'Leg spin',
-    time: 1.1,
+    time: 1.15,
     swing: 0,
-    turn: -0.085,
+    turn: -0.1,
     bounce: 0.98,
     hint: 'turns away from the bat',
     tint: TURNS_AWAY,
   },
   {
     id: 'yorker',
+    back: BACK,
     name: 'Yorker',
-    time: 0.72,
+    time: 0.68,
     swing: 0,
     turn: 0,
-    bounce: 1,
+    bounce: 0.95,
     up: 0.78,
     hint: 'fast, right at the feet',
     tint: DANGER,
   },
   {
     id: 'bouncer',
+    back: BACK,
     name: 'Bouncer',
-    time: 0.76,
+    time: 0.72,
     swing: 0,
     turn: 0,
     bounce: 1.5,
@@ -97,22 +112,26 @@ export const KINDS: readonly Kind[] = [
   },
   {
     id: 'slower',
+    slow: true,
+    back: BACK,
     name: 'Slower ball',
-    time: 1,
+    time: 1.04,
     swing: 0,
     turn: 0.02,
-    bounce: 0.95,
+    bounce: 0.75,
     hard: 1.25,
     hint: 'looks fast and comes late',
     tint: PACE,
   },
   {
     id: 'googly',
+    slow: true,
+    back: UP,
     name: 'Googly',
-    time: 1.1,
+    time: 1.15,
     swing: 0,
-    turn: 0.08,
-    bounce: 1,
+    turn: 0.095,
+    bounce: 0.9,
     hard: 1.3,
     hint: 'looks like leg spin, turns the other way',
     tint: TURNS_AWAY,
@@ -126,6 +145,12 @@ export interface Pitch {
   half: number;
   crease: number;
 }
+/** Farther from the stumps than this at the bat, nobody can reach it (m). */
+export const WIDE = { off: -0.95, leg: 0.62 };
+/** This much inside of it a ball let go in the green stays (m). */
+const SAFE = 0.04;
+export const isWide = (f: Pick<Forecast, 'line'>) =>
+  f.line < WIDE.off || f.line > WIDE.leg;
 /** Where the bat meets the ball: a little before the crease. */
 export const batPlane = (p: Pitch) => p.crease - 0.35;
 /** The hand lets go here. */
@@ -158,10 +183,26 @@ export function lengthOf(p: Pitch, x: number): Length {
         ? 'good'
         : 'short';
 }
-/** Height at the bat (m): full ones stay low, short ones climb. */
+/** Height at the stumps (m) by the share of the way at which it lands. */
+const RISE: readonly (readonly [before: number, height: number])[] = [
+  [0, 0.26],
+  [0.06, 0.33],
+  [0.15, 0.48],
+  [FULL, 0.6],
+  [SHORT, 0.75],
+  [0.56, 1.15],
+];
+/** Full ones stay low, a good length meets the top of the stumps, short ones climb over. */
 export function heightAt(p: Pitch, x: number, bounce: number) {
   const before = (batPlane(p) - x) / (batPlane(p) - release(p)[0]);
-  return Math.min(1.5, Math.max(0.2, (0.24 + before * 1.55) * bounce));
+  const i = Math.max(
+    1,
+    RISE.findIndex(([b]) => b >= before),
+  );
+  const [b0, h0] = RISE[i - 1]!,
+    [b1, h1] = RISE[i]!;
+  const k = Math.min(1, Math.max(0, (before - b0) / (b1 - b0)));
+  return (h0 + (h1 - h0) * k) * bounce;
 }
 
 export function delivery(
@@ -169,10 +210,14 @@ export function delivery(
   kind: BallKind,
   x: number,
   z: number,
-  { time = 1, noball = false }: { time?: number; noball?: boolean } = {},
+  {
+    time = 1,
+    noball = false,
+    grade,
+  }: { time?: number; noball?: boolean; grade?: Let['grade'] | undefined } = {},
 ): Delivery {
   const k = kindOf(kind);
-  return {
+  const d: Delivery = {
     kind,
     // Nothing lands behind the bat: from there on it is a full toss.
     x: Math.min(x, batPlane(p) + 0.4),
@@ -182,6 +227,40 @@ export function delivery(
     turn: k.turn,
     noball,
   };
+  return grade === 'perfect' || grade === 'good' ? kept(p, d) : d;
+}
+/**
+ * Let go in the green: the bowler has counted in what the ball does. It lands
+ * on the mark all the same, but bends only as far as the batter can reach.
+ */
+function kept(p: Pitch, d: Delivery): Delivery {
+  if (!isWide(forecast(p, d))) return d;
+  const z = Math.min(WIDE.leg - SAFE, Math.max(WIDE.off + SAFE, d.z));
+  const bends = (share: number, turn = 0): Delivery => ({
+    ...d,
+    z,
+    swing: d.swing * share,
+    turn: d.turn * share + turn,
+  });
+  const straight = forecast(p, bends(0));
+  if (isWide(straight)) {
+    // It would go on past him: this one straightens off the pitch.
+    let turn = 0;
+    for (let i = 0; i < 4; i += 1) {
+      const { line } = forecast(p, bends(0, turn));
+      const goal = straight.line < 0 ? WIDE.off + SAFE : WIDE.leg - SAFE;
+      turn += (goal - line) / Math.max(0.5, batPlane(p) - d.x);
+    }
+    return bends(0, turn);
+  }
+  let low = 0,
+    high = 1;
+  for (let i = 0; i < 7; i += 1) {
+    const middle = (low + high) / 2;
+    if (isWide(forecast(p, bends(middle)))) high = middle;
+    else low = middle;
+  }
+  return bends(low);
 }
 
 /** Speed kept along the pitch when the ball lands. */
@@ -241,13 +320,24 @@ export class Bowled {
     ball.rolling = false;
     ball.vx = vx * KEEP;
     ball.vz = vz * KEEP + ball.vx * Math.tan(d.turn);
-    const left = Math.max(0.05, (batPlane(pitch) - ball.x) / ball.vx);
-    ball.vy = Math.min(
-      5.4,
-      Math.max(0.6, (this.tall - ball.y + 4.905 * left * left) / left),
-    );
+    // As fast upwards as it takes to be that high at the stumps.
+    let up = 3;
+    for (let i = 0; i < 4; i += 1) {
+      after.spec = ball.spec;
+      after.copy(ball);
+      after.vy = up;
+      let n = 0;
+      while (after.x < pitch.half && n < 400) {
+        after.step(STEP);
+        n += 1;
+      }
+      up += (this.tall - after.y) / Math.max(0.05, n * STEP);
+      up = Math.min(7, Math.max(0.6, up));
+    }
+    ball.vy = up;
   }
 }
+const after = new Flight(BALLS.cricket);
 const speed: Vec3 = [0, 0, 0],
   spin: Vec3 = [0, 0, 0];
 
@@ -265,6 +355,8 @@ export interface Forecast {
   /** Would it hit the wicket? */
   hits: boolean;
   length: Length;
+  /** Spin, or a slower ball. */
+  slow: boolean;
 }
 
 const probe = new Flight(BALLS.cricket);
@@ -284,6 +376,7 @@ export function forecast(pitch: Pitch, d: Delivery): Forecast {
     land: undefined,
     hits: false,
     length: 'toss',
+    slow: kindOf(d.kind).slow ?? false,
   };
   for (let n = 0; n < 900; n += 1) {
     const x = probe.x,

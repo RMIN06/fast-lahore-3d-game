@@ -124,41 +124,32 @@
   ],
   "under": [
     {
-      "text": "Will he catch it?",
-      "beats": [{ "s": "Will he catch it?", "t": "rise" }]
+      "text": "Catch?",
+      "beats": [{ "s": "Catch?", "t": "rise" }]
     },
     {
-      "text": "Can he get there? Can he?",
-      "beats": [
-        { "s": "Can he get there?", "t": "rise" },
-        { "s": "Can he?", "t": "low" }
-      ]
+      "text": "Got it?",
+      "beats": [{ "s": "Got it?", "t": "fast" }]
     },
     {
-      "text": "He thinks he's got it...",
-      "beats": [{ "s": "He thinks he's got it...", "t": "low" }]
+      "text": "Is he there?",
+      "beats": [{ "s": "Is he there?", "t": "fast" }]
     },
     {
-      "text": "Hold your breath...",
-      "beats": [{ "s": "Hold your breath...", "t": "low" }]
+      "text": "Under it...",
+      "beats": [{ "s": "Under it...", "t": "low" }]
     },
     {
-      "text": "Is it his? Is it?",
-      "beats": [
-        { "s": "Is it his?", "t": "fast" },
-        { "s": "Is it?", "t": "hold" }
-      ]
+      "text": "His?",
+      "beats": [{ "s": "His?", "t": "fast" }]
     },
     {
-      "text": "One man, one ball...",
-      "beats": [{ "s": "One man, one ball...", "t": "low" }]
+      "text": "Hands ready...",
+      "beats": [{ "s": "Hands ready...", "t": "low" }]
     },
     {
-      "text": "Steady, man... steady...",
-      "beats": [
-        { "s": "Steady, man...", "t": "low" },
-        { "s": "steady...", "t": "hold" }
-      ]
+      "text": "Safe?",
+      "beats": [{ "s": "Safe?", "t": "rise" }]
     }
   ],
   "six-huge": [
@@ -2674,6 +2665,254 @@
       "beats": [
         { "s": "Nobody left after this one.", "t": "low" },
         { "s": "Come on, Ahsan.", "t": "rise" }
+      ]
+    }
+  ],
+  "caught-behind": [
+    {
+      "text": "Nick... and the keeper's got it! Behind!",
+      "beats": [
+        { "s": "Nick...", "t": "low" },
+        { "s": "and the keeper's got it!", "t": "burst" },
+        { "s": "Behind!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Thin edge... safe gloves! Taken behind!",
+      "beats": [
+        { "s": "Thin edge...", "t": "low" },
+        { "s": "safe gloves!", "t": "rise" },
+        { "s": "Taken behind!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "That took the edge! The keeper wasn't asleep!",
+      "beats": [
+        { "s": "That took the edge!", "t": "burst" },
+        { "s": "The keeper wasn't asleep!", "t": "fall" }
+      ]
+    }
+  ],
+  "lbw-notout": [
+    {
+      "text": "Big shout... but the umpire says no! Not out.",
+      "beats": [
+        { "s": "Big shout...", "t": "rise" },
+        { "s": "but the umpire says no!", "t": "fast" },
+        { "s": "Not out.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "They're all asking... the finger stays down. Not out!",
+      "beats": [
+        { "s": "They're all asking...", "t": "rise" },
+        { "s": "the finger stays down.", "t": "low" },
+        { "s": "Not out!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Loud appeal! Cold answer. Not out.",
+      "beats": [
+        { "s": "Loud appeal!", "t": "burst" },
+        { "s": "Cold answer.", "t": "low" },
+        { "s": "Not out.", "t": "fall" }
+      ]
+    }
+  ],
+  "review-ask": [
+    {
+      "text": "Hang on... they want another look. Review!",
+      "beats": [
+        { "s": "Hang on...", "t": "low" },
+        { "s": "they want another look.", "t": "rise" },
+        { "s": "Review!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Somebody's not happy! That's a review.",
+      "beats": [
+        { "s": "Somebody's not happy!", "t": "fast" },
+        { "s": "That's a review.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Let's ask the cameras, shall we? Review taken.",
+      "beats": [
+        { "s": "Let's ask the cameras, shall we?", "t": "calm" },
+        { "s": "Review taken.", "t": "fall" }
+      ]
+    }
+  ],
+  "review-edge": [
+    {
+      "text": "There's a sound! He's touched it!",
+      "beats": [
+        { "s": "There's a sound!", "t": "burst" },
+        { "s": "He's touched it!", "t": "hold" }
+      ]
+    },
+    {
+      "text": "Look at that... a little spike. He's hit it!",
+      "beats": [
+        { "s": "Look at that...", "t": "low" },
+        { "s": "a little spike.", "t": "rise" },
+        { "s": "He's hit it!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Listen... there! That's bat, no doubt.",
+      "beats": [
+        { "s": "Listen...", "t": "low" },
+        { "s": "there!", "t": "burst" },
+        { "s": "That's bat, no doubt.", "t": "fall" }
+      ]
+    }
+  ],
+  "review-noedge": [
+    {
+      "text": "Nothing... not a whisper. No bat.",
+      "beats": [
+        { "s": "Nothing...", "t": "low" },
+        { "s": "not a whisper.", "t": "calm" },
+        { "s": "No bat.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Flat line... flat as a cafe roti! No edge.",
+      "beats": [
+        { "s": "Flat line...", "t": "low" },
+        { "s": "flat as a cafe roti!", "t": "rise" },
+        { "s": "No edge.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Daylight between them! He never touched it.",
+      "beats": [
+        { "s": "Daylight between them!", "t": "burst" },
+        { "s": "He never touched it.", "t": "fall" }
+      ]
+    }
+  ],
+  "review-hitting": [
+    {
+      "text": "Watch it... straight on... hitting the stumps!",
+      "beats": [
+        { "s": "Watch it...", "t": "low" },
+        { "s": "straight on...", "t": "rise" },
+        { "s": "hitting the stumps!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Oh, that's crashing in! Hitting the stumps!",
+      "beats": [
+        { "s": "Oh, that's crashing in!", "t": "fast" },
+        { "s": "Hitting the stumps!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "On the line... and hitting. No arguing with that.",
+      "beats": [
+        { "s": "On the line...", "t": "low" },
+        { "s": "and hitting.", "t": "burst" },
+        { "s": "No arguing with that.", "t": "fall" }
+      ]
+    }
+  ],
+  "review-missing": [
+    {
+      "text": "Going... going... past the stumps! Missing!",
+      "beats": [
+        { "s": "Going... going...", "t": "low" },
+        { "s": "past the stumps!", "t": "rise" },
+        { "s": "Missing!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Follow the ball... no! It misses the stumps.",
+      "beats": [
+        { "s": "Follow the ball...", "t": "low" },
+        { "s": "no!", "t": "burst" },
+        { "s": "It misses the stumps.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "The stumps can relax. That's missing.",
+      "beats": [
+        { "s": "The stumps can relax.", "t": "fast" },
+        { "s": "That's missing.", "t": "fall" }
+      ]
+    }
+  ],
+  "review-umpire": [
+    {
+      "text": "Clipping... only just! Umpire's call!",
+      "beats": [
+        { "s": "Clipping...", "t": "rise" },
+        { "s": "only just!", "t": "fast" },
+        { "s": "Umpire's call!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Too close to change. Umpire's call, it stays.",
+      "beats": [
+        { "s": "Too close to change.", "t": "low" },
+        { "s": "Umpire's call, it stays.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Half a ball, half an answer... umpire's call!",
+      "beats": [
+        { "s": "Half a ball, half an answer...", "t": "low" },
+        { "s": "umpire's call!", "t": "burst" }
+      ]
+    }
+  ],
+  "review-out": [
+    {
+      "text": "The answer is in... Out! Off you go!",
+      "beats": [
+        { "s": "The answer is in...", "t": "rise" },
+        { "s": "Out!", "t": "burst" },
+        { "s": "Off you go!", "t": "fall" }
+      ]
+    },
+    {
+      "text": "No more questions. That's out!",
+      "beats": [
+        { "s": "No more questions.", "t": "low" },
+        { "s": "That's out!", "t": "burst" }
+      ]
+    },
+    {
+      "text": "Three looks, one answer... Out!",
+      "beats": [
+        { "s": "Three looks, one answer...", "t": "low" },
+        { "s": "Out!", "t": "burst" }
+      ]
+    }
+  ],
+  "review-notout": [
+    {
+      "text": "The verdict... Not out! He can breathe again.",
+      "beats": [
+        { "s": "The verdict...", "t": "rise" },
+        { "s": "Not out!", "t": "burst" },
+        { "s": "He can breathe again.", "t": "fall" }
+      ]
+    },
+    {
+      "text": "Not out! Unpack your bag, you're staying!",
+      "beats": [
+        { "s": "Not out!", "t": "burst" },
+        { "s": "Unpack your bag, you're staying!", "t": "calm" }
+      ]
+    },
+    {
+      "text": "Final answer... not out. Carry on, everybody.",
+      "beats": [
+        { "s": "Final answer...", "t": "low" },
+        { "s": "not out.", "t": "burst" },
+        { "s": "Carry on, everybody.", "t": "fall" }
       ]
     }
   ]

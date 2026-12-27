@@ -24,6 +24,13 @@ const HAIR_NAME: Record<Avatar['hair'], string> = {
   tied: 'Tied back',
   covered: 'Covered',
 };
+/** Every woman has her head covered: for her the same choice is the scarf. */
+const SCARF_NAME: Record<Avatar['hair'], string> = {
+  short: 'Hijab',
+  long: 'Wide hijab',
+  tied: 'Long hijab',
+  covered: 'Hijab and glasses',
+};
 
 /** Registration (GAMEPLAY_SPEC §1): fictional, local only. */
 export function RegisterScreen() {
@@ -37,6 +44,7 @@ export function RegisterScreen() {
   const tilt = useTilt<HTMLDivElement>();
   const warning = rollNumber.trim() ? rollNumberWarning(rollNumber) : undefined;
   const ready = rollNumber.trim().length > 0 && departmentId !== '';
+  const woman = avatar.body === 'female';
   const height = playerConfigFor(avatar.body).height;
   const department = departments.find((d) => d.id === departmentId)?.name;
 
@@ -113,14 +121,14 @@ export function RegisterScreen() {
               ))}
             </div>
             <label className="avatar__hair">
-              Hair
+              {woman ? 'Scarf' : 'Hair'}
               <select
                 value={avatar.hair}
                 onChange={(e) => pick('hair', e.target.value as Avatar['hair'])}
               >
                 {HAIR_STYLES.map((h) => (
                   <option key={h} value={h}>
-                    {HAIR_NAME[h]}
+                    {(woman ? SCARF_NAME : HAIR_NAME)[h]}
                   </option>
                 ))}
               </select>

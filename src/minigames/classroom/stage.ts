@@ -6,14 +6,17 @@ import {
   MeshStandardMaterial,
   PerspectiveCamera as Lens,
   Vector3,
+  Vector4,
   WebGLRenderTarget,
 } from 'three';
+import { film } from '../../state/film';
 import type { Look, Press } from '../../systems/input-map';
 import type {
   BufferGeometry,
   Material,
   Object3D,
   PerspectiveCamera,
+  Scene,
   Texture,
 } from 'three';
 import { useAppStore } from '../../state/app-store';
@@ -31,7 +34,7 @@ import { CharacterRig } from '../../world/character-mesh';
 import { npcLook } from '../../world/npc-meshes';
 import { actSpec } from '../../realism/acts';
 import type { ActName, HeldSpec } from '../../realism/acts';
-import { HeldThings } from '../../realism/held';
+import { heldMaker, HeldThings } from '../../realism/held';
 import type { PersonId } from '../../realism/people';
 import { Athlete } from '../sports/athlete';
 import type { Stance } from '../sports/athlete';
@@ -82,6 +85,8 @@ interface Mate {
   /** Height of the chair (m). */
   readonly height: number;
   readonly body: 'male' | 'female';
+  /** Casts a shadow. */
+  shade: boolean;
   /** Who sits on the next chair: men whisper with men, women with women. */
   friend: { side: 'L' | 'R'; first: boolean; habit: number } | undefined;
 }
@@ -111,6 +116,9 @@ const earlier = (a: Press | undefined, b: Press | undefined) =>
 
 /** `rate` of `film` for a cut to another place. */
 export const CUT = 1000;
+
+/** Frames that a face of the class, or the shaders, may take. */
+const PATIENCE = 240;
 
 /** Stages in use, until they are disposed. */
 const open = new Set<ClassStage>();
@@ -164,6 +172,8 @@ export class ClassStage {
   private filming = false;
   private fov = 0;
   private time = 0;
+  /** What is still made for the class, a piece in each frame; true = once more. */
+  private readonly coming: (() => boolean | void)[] = [];
   /** The same object for everybody, every frame. */
   private readonly moving: Parameters<CharacterRig['move']>[0] = {
     state: 'sit',
@@ -301,17 +311,24 @@ export class ClassStage {
     return a;
   }
 
-  /** The rest of the class: cheap people who sit, look and write. */
+  /**
+   * The rest of the class: cheap people who sit, look and write. They are there
+   * at once, but come into the picture one face after the other (`arrive`): to
+   * get all of them ready in one frame stopped the game for seconds.
+   */
   fill(seats: readonly Seat[]) {
     if (typeof document === 'undefined') return;
+    const faces = new Map<PersonId, CharacterRig[]>();
     seats.forEach((seat, i) => {
       const { body, look } = mateLook(seat);
       const rig = new CharacterRig(body, look);
-      this.undo.push(bagDown(rig));
+      const same = faces.get(rig.person);
+      if (same) same.push(rig);
+      else faces.set(rig.person, [rig]);
+      rig.group.visible = false;
       rig.group.name = `classmate:${i}`;
       rig.group.position.set(seat.x, 0, seat.z);
       rig.minLevel = i < 4 ? 0 : 1;
-      rig.castShadow = i < 6;
       rig.lookAt = new Vector3();
       this.frame.add(rig.group);
       this.mates.push({
@@ -327,6 +344,7 @@ export class ClassStage {
         turn: 0,
         turnTo: new Vector3(),
         body,
+        shade: i < 6,
         height: seatAt(worldOf(this.room, seat.x, 0, seat.z))?.height ?? 0.46,
         friend: undefined,
       });
@@ -345,6 +363,88 @@ export class ClassStage {
           a.friend = { side: 'R', first: habit < 0.5, habit };
           b.friend = { side: 'L', first: habit >= 0.5, habit };
         }
+    for (const rigs of faces.values()) {
+      this.coming.push(() => {
+        for (const rig of rigs) this.undo.push(bagDown(rig));
+      });
+      // The files may still be on their way; nobody waits for them for ever.
+      let left = PATIENCE;
+      let built: (() => boolean) | undefined;
+      this.coming.push(() => {
+        if (!rigs.every((r) => r.ready) && (left -= 1) > 0) return true;
+        if (!built) {
+          this.upload(rigs[0]!);
+          built = this.build(rigs[0]!.group);
+        }
+        if (!built() && (left -= 1) > 0) return true;
+        for (const rig of rigs) rig.group.visible = true;
+        return false;
+      });
+    }
+  }
+
+  /** The pictures of a body go to the graphics chip before it is drawn. */
+  private upload(rig: CharacterRig) {
+    const { renderer } = this.ctx;
+    if (!renderer) return;
+    rig.group.traverse((o) => {
+      const m = (o as Partial<Mesh>).material as
+        MeshStandardMaterial | undefined;
+      if (m?.map) renderer.initTexture(m.map);
+      if (m?.normalMap) renderer.initTexture(m.normalMap);
+    });
+  }
+
+  /**
+   * Lets the graphics chip build the shaders of these things beside the game,
+   * which goes on; the answer tells whether they are ready. Whoever draws a
+   * thing before that waits for its shaders: half a second for each.
+   */
+  private build(what: Object3D): () => boolean {
+    const { renderer } = this.ctx;
+    if (!renderer) return () => true;
+    let used = new Set<Material>();
+    this.apart((top, lens) => {
+      used = renderer.compile(what, lens, top as Scene);
+    });
+    return () => {
+      for (const m of used) {
+        const { currentProgram } = renderer.properties.get(m) as {
+          currentProgram?: { isReady(): boolean };
+        };
+        if (currentProgram && !currentProgram.isReady()) return false;
+        used.delete(m);
+      }
+      return true;
+    };
+  }
+
+  /** The class is complete. */
+  get here() {
+    return this.coming.length === 0;
+  }
+
+  /**
+   * One more piece of the class. `update` and `warmOnCard` do it; a game whose
+   * class is not drawn yet calls it itself.
+   */
+  arrive() {
+    const next = this.coming[0];
+    if (next && !next()) this.coming.shift();
+  }
+
+  /**
+   * Only those who sit nearest to this place are drawn in full (`fine`) and
+   * cast a shadow (`shades`): each shadow draws the body a second time.
+   */
+  nearest(x: number, z: number, fine: number, shades: number) {
+    const far = (m: Mate) => Math.hypot(m.seat.x - x, m.seat.z - z);
+    [...this.mates]
+      .sort((a, b) => far(a) - far(b))
+      .forEach((m, i) => {
+        m.rig.minLevel = i < fine ? 0 : 1;
+        m.shade = i < shades;
+      });
   }
 
   /**
@@ -353,6 +453,9 @@ export class ClassStage {
    */
   bring(seats: readonly Seat[]) {
     if (typeof document === 'undefined') return;
+    this.coming.push(() => this.lay(seats));
+  }
+  private lay(seats: readonly Seat[]) {
     const { room } = this;
     const shape = clutterShape(
       room.pc
@@ -368,7 +471,15 @@ export class ClassStage {
     );
     mesh.name = 'class-things';
     mesh.castShadow = mesh.receiveShadow = true;
+    mesh.visible = false;
     this.frame.add(mesh);
+    const built = this.build(mesh);
+    let left = PATIENCE;
+    this.coming.push(() => {
+      if (!built() && (left -= 1) > 0) return true;
+      mesh.visible = true;
+      return false;
+    });
   }
 
   /** This one does something once, `delay` seconds from now. */
@@ -581,36 +692,136 @@ export class ClassStage {
    * look at thirty people does not freeze the game. For the start card.
    */
   warm() {
+    if (!this.ctx.renderer) return;
+    const { frame } = this;
+    // Also what comes later, such as the ring round a goal: whatever is drawn
+    // for the first time in the middle of the game stops it.
+    const hidden: Object3D[] = [];
+    const culled: Object3D[] = [];
+    frame.traverse((o) => {
+      if (o.visible) return;
+      hidden.push(o);
+      o.visible = true;
+    });
+    for (const h of hidden)
+      h.traverse((o) => {
+        if (!o.frustumCulled) return;
+        culled.push(o);
+        o.frustumCulled = false;
+      });
+    this.apart((top, lens) => this.ctx.renderer!.render(top, lens));
+    for (const o of hidden) o.visible = false;
+    for (const o of culled) o.frustumCulled = true;
+  }
+  /** Something for the renderer that nobody sees, set up as for a real picture. */
+  private apart(what: (top: Object3D, lens: Lens) => void) {
     const { renderer } = this.ctx;
     if (!renderer) return;
     let top: Object3D = this.frame;
     while (top.parent) top = top.parent;
-    const { frame, room } = this;
-    const shown = frame.visible;
-    frame.visible = true;
+    const { room } = this;
     const lens = new Lens(95, 16 / 9, 0.05, 60);
     lens.position.set(...worldOf(room, 0, 1.9, 0.2));
     lens.lookAt(...worldOf(room, 0, 0.9, room.depth * 0.6));
     lens.updateMatrixWorld();
-    // The same kind of picture as the film the game is drawn into.
-    const small = new WebGLRenderTarget(64, 36, { type: HalfFloatType });
-    const before = renderer.getRenderTarget();
-    renderer.setRenderTarget(small);
-    renderer.render(top, lens);
-    renderer.setRenderTarget(before);
-    small.dispose();
-    frame.visible = shown;
+    if (film.on) {
+      // The same kind of picture as the film the game is drawn into.
+      const small = new WebGLRenderTarget(64, 36, { type: HalfFloatType });
+      const before = renderer.getRenderTarget();
+      renderer.setRenderTarget(small);
+      what(top, lens);
+      renderer.setRenderTarget(before);
+      small.dispose();
+    } else {
+      // Without film the game draws straight to the screen, with other shaders:
+      // those of the film would have to be built, all of them, for a minute. A
+      // corner of the screen, before the real picture of this frame covers it.
+      const view = renderer.getViewport(new Vector4());
+      renderer.setViewport(0, 0, 64, 36);
+      what(top, lens);
+      renderer.setViewport(view);
+    }
   }
-  /** `warm` twice on the start card: the bodies may come a moment later. */
+  /**
+   * For every frame of the start card: the shaders are built while the things
+   * of the game are still hidden, the class comes in, then `warm`, twice: a
+   * teacher or a friend may come a moment later.
+   */
   warmOnCard(clock: number) {
-    if (this.warmed > 1 || clock < (this.warmed ? 1.6 : 0.4)) return;
+    this.onCard = true;
+    const { frame } = this;
+    if (!this.built) {
+      this.standIn();
+      this.built = this.build(frame);
+      this.hid = frame.visible;
+      frame.visible = false;
+    }
+    if (this.waits > 0) {
+      this.waits = this.built() ? 0 : this.waits - 1;
+      if (this.waits > 0) return;
+      this.unhide();
+    }
+    if (!this.here) return this.arrive();
+    if (this.warmed > 1 || clock < this.warmAt) return;
+    // Bodies that came after the first look at the shaders have their own.
+    if (!this.late) {
+      this.late = this.build(frame);
+      this.lateLeft = PATIENCE;
+    }
+    if (!this.late() && (this.lateLeft -= 1) > 0) return;
+    this.late = undefined;
     this.warmed += 1;
+    this.warmAt = clock + 1.2;
     this.warm();
   }
+  /**
+   * Books and pens are made when a hand takes the first one, in the middle of a
+   * picture that then waits a second for their shader. A notebook that nobody
+   * sees, of the same kind (realism/held), has it built with the rest.
+   */
+  private standIn() {
+    const shape = this.ctx.renderer && heldMaker('study.notebook')?.();
+    if (!shape) return;
+    const mesh = new Mesh(
+      this.own(shape),
+      this.own(
+        new MeshStandardMaterial({
+          name: 'held',
+          vertexColors: true,
+          roughness: 0.7,
+        }),
+      ),
+    );
+    mesh.receiveShadow = true;
+    mesh.visible = false;
+    this.frame.add(mesh);
+  }
+  private unhide() {
+    this.waits = 0;
+    if (this.hid) this.frame.visible = true;
+    this.hid = false;
+  }
+  private built: (() => boolean) | undefined;
+  /** Frames left to wait for the shaders, and whether `frame` is hidden for it. */
+  private waits = PATIENCE;
+  private hid = false;
+  private late: (() => boolean) | undefined;
+  private lateLeft = 0;
   private warmed = 0;
+  private warmAt = 0.4;
+  /** `warmOnCard` was called in this frame. */
+  private onCard = false;
 
   /** Everybody's body in this frame; call after the game has moved them. */
   update(dt: number) {
+    if (!this.onCard) {
+      // Started before all was ready: then it is shown as it is, and the menu
+      // of a running game hides nothing.
+      this.built ??= () => true;
+      if (this.waits > 0) this.unhide();
+      this.arrive();
+    }
+    this.onCard = false;
     if (!this.frozen) this.time += dt;
     if (!this.guest) this.mouse();
     this.talk.update(dt);
@@ -670,6 +881,8 @@ export class ClassStage {
     moving.seat = m.height;
     moving.activity = m.bored ? 'phone' : 'none';
     m.rig.move(moving);
+    // Every frame: the body may have come only now.
+    m.rig.castShadow = m.shade;
     this.hands.add(
       m.rig,
       this.notes && !this.room.pc && !m.up ? NOTEBOOK : undefined,
@@ -710,6 +923,7 @@ export class ClassStage {
 
   dispose() {
     open.delete(this);
+    this.coming.length = 0;
     for (let i = this.undo.length - 1; i >= 0; i -= 1) this.undo[i]!();
     this.undo.length = 0;
     for (const m of this.mates) m.rig.dispose();

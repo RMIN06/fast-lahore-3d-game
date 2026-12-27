@@ -10,12 +10,12 @@ export const raindash = lazyGame({
   title: 'Rain dash',
   modes: data.rain.map(({ id, label }) => ({ id, label })),
   card: {
-    goal: 'Carry your assignment through the storm and hand it in with a dry page left.',
+    goal: 'Carry your assignment through the storm, fetch the last page from your friend and hand it in dry.',
     keys: [
       ['W A S D', 'walk'],
       ['Shift', 'run (never through deep puddles)'],
-      ['Mouse', 'hold it down in a gust: umbrella tight'],
-      ['E', 'turn the umbrella back, three times'],
+      ['Hold left mouse', 'in a gust: umbrella tight'],
+      ['E', 'three times, or a roof: umbrella back'],
       ['Space', 'jump over water'],
     ],
     picture: '/games/cards/raindash.webp',
@@ -32,6 +32,16 @@ export const fogfriend = lazyGame({
   id: 'fogfriend',
   title: 'Lost in the fog',
   modes: [{ id: 'rounds', label: 'Three rounds' }],
+  card: {
+    goal: 'Your friend Zain is lost in the evening fog. Listen where he calls, walk to him and ask his name. Find him three times.',
+    keys: [
+      ['Mouse', 'turn to his voice'],
+      ['W A S D', 'walk, Shift: run'],
+      ['Click', 'shout: he answers'],
+      ['E', 'stand close and ask: Zain?'],
+      ['1', 'the calls as words, with an arrow'],
+    ],
+  },
   load: () => import('./fog/game'),
 });
 export const ghostrace = lazyGame({

@@ -19,7 +19,7 @@ test('realistic campus at medium quality: budget holds from every side', async (
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await startNewGame(page, { graphics: 'medium' });
   await page.getByRole('checkbox', { name: 'Labels' }).uncheck();
-  const canvas = page.locator('canvas');
+  const canvas = page.locator('canvas[data-engine]');
 
   // Department spawn (outside C block) in third person, at noon.
   await page.keyboard.press('KeyV');

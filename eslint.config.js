@@ -18,6 +18,7 @@ export default tseslint.config(
       'unreal/*/Binaries/**',
       'unreal/*/Intermediate/**',
       'public/draco',
+      '**/.wrangler/**', // work files of the room server
     ],
   },
   js.configs.recommended,

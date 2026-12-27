@@ -27,3 +27,17 @@ export function startFetching(
     clearTimeout(timer);
   };
 }
+
+/** A line that is gone for a moment does not cost the game: four tries. */
+export async function patient<T>(
+  load: () => Promise<T>,
+  wait = 1500,
+): Promise<T> {
+  for (let left = 3; ; left -= 1)
+    try {
+      return await load();
+    } catch (error) {
+      if (!left) throw error;
+      await new Promise((go) => setTimeout(go, wait));
+    }
+}

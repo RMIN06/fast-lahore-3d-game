@@ -1,5 +1,6 @@
 import { useAppStore } from '../state/app-store';
 import { plainNames } from '../ui/plain-names';
+import { useFireStore } from './burn';
 import { useDriveStore } from './store';
 import './driving.css';
 
@@ -15,13 +16,50 @@ const KEYS = [
   ['E', 'get out'],
 ] as const;
 
+/** Fire! The ring runs down while there is time. Also for who is out already. */
+function FireSign() {
+  const show = useFireStore((f) => f.show);
+  const left = useFireStore((f) => f.left);
+  if (!show) return null;
+  if (show === 'dead')
+    return (
+      <p className="drive-fire dead" role="status" data-testid="drive-dead">
+        The engine is dead. Get out: <kbd>E</kbd>
+      </p>
+    );
+  return (
+    <div className="drive-fire" role="alert" data-testid="drive-fire">
+      <svg viewBox="0 0 40 40" aria-hidden>
+        <circle cx="20" cy="20" r="16" pathLength="1" />
+        <circle
+          cx="20"
+          cy="20"
+          r="16"
+          pathLength="1"
+          strokeDasharray={`${left} 1`}
+        />
+      </svg>
+      {show === 'in' ? (
+        <strong>
+          Fire! Get out: <kbd>E</kbd>
+        </strong>
+      ) : (
+        <strong>Fire! Get away from the car!</strong>
+      )}
+    </div>
+  );
+}
+
 /** Speed and keys while driving. */
 export default function DrivingHud() {
   const s = useDriveStore();
   const overlay = useAppStore((a) => a.overlay);
-  if (!s.on || overlay) return null;
+  const damage = useFireStore((f) => f.damage);
+  if (overlay) return null;
+  if (!s.on) return <FireSign />;
   return (
     <div className="drive-hud" data-testid="drive-hud">
+      <FireSign />
       {s.hint && (
         <p className="drive-hint" role="status" data-testid="drive-hint">
           {s.hint}
@@ -59,6 +97,12 @@ export default function DrivingHud() {
           title="Handbrake"
         >
           P
+        </span>
+        <span
+          className={`drive-lamp engine${damage >= 60 ? ' on' : ''}`}
+          title="Engine"
+        >
+          !
         </span>
       </div>
     </div>

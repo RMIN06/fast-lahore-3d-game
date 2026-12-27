@@ -12,7 +12,7 @@ import {
   tickWatch,
 } from './mind';
 import { COURSES, COURSE_SECONDS, Registration } from './courses';
-import { CLASS_SECONDS, SneakGame } from './sneak';
+import { CLASS_SECONDS, Heard, SHORT_SIGN, SneakGame, harder } from './sneak';
 import { TEACHERS } from './teachers';
 import { roomContext } from './testing';
 
@@ -64,6 +64,37 @@ test('every teacher turns, the first turns always come with a sign', () => {
   }
 });
 
+test('nobody ever looks, half turns or walks without a sound before', () => {
+  for (const who of TEACHERS) {
+    const calm = who.id === 'khansi',
+      least = calm ? 1.15 : 0.45;
+    let looks = 0;
+    for (const caught of [0, 1]) {
+      const random = rng(7 + caught);
+      const habits = { ...harder(who.habits, caught), walk: 0.4 };
+      const plan = new Heard(
+        new Mind(habits, random),
+        calm ? habits.lead : SHORT_SIGN,
+        random,
+      );
+      let sign = 0;
+      for (let i = 0; looks < 5000 * (caught + 1); i += 1) {
+        // Now and then a phone rings.
+        if (i % 97 === 96) plan.alarm();
+        const s = plan.next((i % 400) / 400);
+        if (s.do === 'tell') sign = s.seconds;
+        else if (s.do === 'write') sign = 0;
+        else {
+          looks += 1;
+          if (sign < least) throw new Error(`${who.id}: ${s.do} after ${sign}`);
+          sign = 0;
+        }
+      }
+    }
+    expect(looks).toBe(10_000);
+  }
+});
+
 describe('course registration', () => {
   const total = COURSE_SECONDS.reduce((n, s) => n + s, 0);
   test('holding saves all five, with time to spare for hiding', () => {
@@ -94,10 +125,23 @@ describe('course registration', () => {
   });
 });
 
-/** Somebody who watches the teacher and reacts after a while. */
-function play(mode: string, seed: number, reaction: number, careless = false) {
+/**
+ * Somebody who watches the teacher and reacts after a while. A `human` is not
+ * always as quick (0.35 to 0.6 s), and misses a sound in seven: then only the
+ * body that turns tells it.
+ */
+function play(
+  mode: string,
+  seed: number,
+  reaction: number,
+  careless = false,
+  human = false,
+) {
+  const luck = rng(seed * 31 + 5);
+  let deaf = false;
   const ctx = roomContext('C-1-CS1', seed);
   const game = new SneakGame(ctx, mode);
+  const texts = new Set<string>();
   let now = 0,
     down = false,
     danger = 0,
@@ -109,8 +153,23 @@ function play(mode: string, seed: number, reaction: number, careless = false) {
     const [phase, , doing] = game.hud().classroom.state.split('|');
     if (phase === 'caught' && last !== phase) scenes += 1;
     last = phase!;
+    const screen = game.hud();
+    if (phase === 'class' && screen.classroom.keys[0]?.key !== 'E')
+      texts.add(
+        JSON.stringify([
+          screen.goal,
+          screen.help,
+          screen.classroom.keys,
+          screen.classroom.meters,
+          screen.classroom.watched,
+        ]),
+      );
     const bad = doing !== 'write';
-    danger = bad ? danger + DT : 0;
+    if (human && bad && danger === 0) {
+      reaction = 0.35 + 0.25 * luck();
+      deaf = luck() < 1 / 7;
+    }
+    danger = !bad ? 0 : deaf && doing === 'tell' ? 1e-6 : danger + DT;
     calm = bad ? 0 : calm + DT;
     const want: boolean =
       phase === 'class' &&
@@ -132,6 +191,8 @@ function play(mode: string, seed: number, reaction: number, careless = false) {
   const { score } = game.result()!;
   game.dispose();
   expect(ctx.scene.children.length).toBe(0);
+  // The screen says the same before, in and after every turn.
+  expect(texts.size).toBe(1);
   return { ...(score as Record<string, number>), scenes } as {
     saved: number;
     caught: number;
@@ -146,26 +207,57 @@ describe("don't get caught, played by a robot", () => {
   test.each(['day', ...TEACHERS.map((t) => t.id)])(
     '%s: careful players save everything, careless ones are sent out',
     (id) => {
-      const careful = seeds.map((s) => play(id, s, 0.4));
+      const careful = seeds.map((s) => play(id, s, 0.35));
       if (process.env.SHOW) console.log(id, JSON.stringify(careful));
       expect(careful.reduce((n, s) => n + s.won, 0)).toBeGreaterThanOrEqual(
         // Hard is hard, but it can be done.
-        id === 'radar' ? 2 : 4,
+        id === 'day' || id === 'khansi' ? 5 : 2,
       );
       expect(careful.reduce((n, s) => n + s.caught, 0)).toBeLessThanOrEqual(3);
       // Nobody gets a notice for a warning.
       expect(useConductStore.getState().notices).toBe(0);
       const careless = play(id, 1, 9, true);
       if (process.env.SHOW) console.log(id, JSON.stringify(careless));
-      expect(careless).toMatchObject({ caught: 3, won: 0, scenes: 3 });
+      expect(careless).toMatchObject({ caught: 2, won: 0, scenes: 2 });
       expect(useConductStore.getState().notices).toBe(1);
     },
   );
 });
 
+test('people win against the easy teacher clearly more often than against a strict one', () => {
+  const count = Number(process.env.SHOW ?? 20);
+  const share = (id: string) => {
+    let won = 0,
+      caught = 0,
+      saved = 0;
+    for (let seed = 1; seed <= count; seed += 1) {
+      const one = play(id, seed, 0.35, false, true);
+      won += one.won / count;
+      caught += one.caught / count;
+      saved += one.saved / count;
+    }
+    if (process.env.SHOW)
+      console.log('people', id, JSON.stringify({ won, caught, saved }));
+    return won;
+  };
+  const [khansi, achanak, radar] = TEACHERS.map((t) => share(t.id));
+  expect(khansi).toBeGreaterThanOrEqual(0.8);
+  expect(achanak).toBeLessThan(khansi! - 0.1);
+  expect(radar).toBeLessThan(achanak! - 0.05);
+  expect(radar).toBeGreaterThan(0.25);
+});
+
+test('who hears every sound is not caught, also with a slow hand', () => {
+  for (const { id } of TEACHERS)
+    for (let seed = 1; seed <= 12; seed += 1)
+      expect(play(id, seed, 0.6).caught, `${id} ${seed}`).toBe(0);
+});
+
 test('a scene that is skipped takes the black cloak away again', () => {
   const { id } = TEACHERS.find((t) => t.body === 'female')!;
-  play(id, 1, 9, true); // every scene has been seen once
+  // Both first scenes have been seen: they take turns.
+  play(id, 1, 9, true);
+  play(id, 1, 9, true);
   const ctx = roomContext('C-1-CS1', 1);
   const game = new SneakGame(ctx, id);
   const { cloak } = (

@@ -6,12 +6,193 @@ import { makeCabin, makeSteering, wheelPlace } from './cabin';
 import { catchesDash, Dials } from './dash';
 import { takeApart } from './cut';
 import type { Part } from './cut';
+import { WHOLE } from './damage';
+import type { Dent, Glass, Panes } from './damage';
 import type { Motion } from './motion';
 import type { VehicleSpec } from './specs';
 import { SPECS } from './specs';
 
 // What one sees of a vehicle somebody drives or has driven: its own wheels that
 // turn and steer, a body on springs, lamps, a door that opens, a cabin.
+
+/** What has happened to one, as far as one sees it. */
+export interface Look {
+  dents: readonly Dent[];
+  glass: Panes;
+  /** A burnt wreck: black all over. */
+  burnt: boolean;
+  /** One of its head lamps is dark. */
+  dark: boolean;
+}
+
+/**
+ * Dents: up to four places (xyz in the frame of the vehicle) where the skin is
+ * pushed in. `w` is the depth, negative in a side; one more: the wreck is burnt.
+ * All vehicles of a kind share their corners, so this is done while drawing. It
+ * is part of the paint from the start, so nothing is built at the first dent.
+ */
+const DENT = `
+  void dentIn(vec4 d, vec3 at, inout vec3 p, inout float worn) {
+    float k = abs(d.w); if (k > 0.5) k -= 1.0;
+    if (k < 0.002) return;
+    float f = 1.0 - smoothstep(0.0, 0.62, distance(at, d.xyz));
+    worn = max(worn, f * k * 8.3);
+    f *= 0.76 + 0.24 * sin(at.x * 23.0 + at.y * 31.0 + at.z * 19.0);
+    p += (d.w > 0.0 ? vec3(-sign(d.x), 0.0, 0.0) : vec3(0.0, 0.0, -sign(d.z))) * k * f;
+  }
+  void dentTurn(vec4 d, vec3 at, inout vec3 n) {
+    float k = abs(d.w); if (k > 0.5) k -= 1.0;
+    if (k < 0.002) return;
+    vec3 to = d.xyz - at; float r = length(to);
+    float f = 1.0 - smoothstep(0.0, 0.62, r);
+    n += to / max(r, 0.02) * k * 22.0 * f * (1.0 - f);
+  }`;
+const FOUR = [0, 1, 2, 3];
+const BROKE: Record<Glass, number> = { whole: 0, cracked: 1, gone: 2 };
+
+/** @param name how the four are called: attributes of an instance, or uniforms. */
+function dented(vertex: string, head: string, name: (i: number) => string) {
+  return vertex
+    .replace('#include <common>', `#include <common>\n${head}\n${DENT}`)
+    .replace(
+      '#include <morphnormal_vertex>',
+      `#include <morphnormal_vertex>\n${FOUR.map((i) => `dentTurn(${name(i)}, position, objectNormal);`).join('\n')}`,
+    )
+    .replace(
+      '#include <morphtarget_vertex>',
+      `#include <morphtarget_vertex>\nfloat worn = 0.0;\n${FOUR.map((i) => `dentIn(${name(i)}, position, transformed, worn);`).join('\n')}`,
+    );
+}
+
+type Shader = { vertexShader: string; fragmentShader: string };
+/** Paint that knows dents, scratches and soot; from attributes of the instance. */
+function wears(s: Shader): void {
+  s.vertexShader = dented(
+    s.vertexShader,
+    `${FOUR.map((i) => `attribute vec4 aDent${i};`).join(' ')} varying vec3 vWear;`,
+    (i) => `aDent${i}`,
+  ).replace(
+    'float worn = 0.0;',
+    'float worn = 0.0; vWear = vec3(0.0, step(0.5, abs(aDent0.w)), position.x);',
+  );
+  s.vertexShader = s.vertexShader.replace(
+    '#include <project_vertex>',
+    'vWear.x = min(1.0, worn);\n#include <project_vertex>',
+  );
+  s.fragmentShader = s.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vWear;')
+    .replace(
+      '#include <normal_fragment_begin>',
+      `if (vWear.x > 0.01) {
+        float scratch = step(0.84, fract(sin(floor((vLook.w + 0.13 * vWear.z) * 95.0)) * 437.5)) * smoothstep(0.2, 0.75, vWear.x);
+        diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - 0.5 * vWear.x), vec3(0.42, 0.41, 0.4), scratch * 0.7);
+        roughnessFactor = mix(roughnessFactor, 0.7, vWear.x);
+      }
+      if (vWear.y > 0.5) {
+        float ash = nFbm(vW.xz * 5.0 + vW.y * 7.0);
+        diffuseColor.rgb = mix(vec3(0.012, 0.011, 0.01), vec3(0.085, 0.06, 0.045), ash * ash);
+        roughnessFactor = 0.96; metalnessFactor = 0.0;
+      }
+      #include <normal_fragment_begin>`,
+    );
+}
+
+/** The four places as the shader wants them. */
+function writeDents(
+  look: Look,
+  put: (i: number, x: number, y: number, z: number, w: number) => void,
+): void {
+  for (const i of FOUR) {
+    const d = look.dents[i];
+    const deep = (d?.depth ?? 0) + (look.burnt ? 1 : 0);
+    put(i, d?.x ?? 0, d?.y ?? 0, d?.z ?? 0, d?.side ? -deep : deep);
+  }
+}
+function addDents(g: THREE.BufferGeometry, most: number) {
+  return FOUR.map((i) => {
+    const a = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4);
+    g.setAttribute(`aDent${i}`, a);
+    return a;
+  });
+}
+
+/** One piece of one car: the corners of its kind and dents of its own. */
+interface Skin {
+  geometry: THREE.BufferGeometry;
+  dents: THREE.InstancedBufferAttribute[];
+}
+function makeSkin(from: THREE.BufferGeometry, most: number): Skin {
+  const geometry = new THREE.BufferGeometry();
+  for (const [name, a] of Object.entries(from.attributes))
+    geometry.setAttribute(name, a);
+  geometry.setIndex(from.index);
+  geometry.boundingSphere = from.boundingSphere;
+  geometry.boundingBox = from.boundingBox;
+  return { geometry, dents: addDents(geometry, most) };
+}
+
+/**
+ * Windows. Whole and broken ones are drawn by the same program.
+ * @param panes front, back, right, left: 0 whole, 1 cracked, 2 gone
+ */
+function glassOf(panes = new THREE.Vector4()): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({
+    name: 'car-glass',
+    color: 0x10181a,
+    roughness: 0.04,
+    metalness: 0.75,
+    transparent: true,
+    opacity: 0.3,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    envMapIntensity: 1.2,
+  });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uPanes = { value: panes };
+    s.vertexShader = s.vertexShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec3 vPane; varying float vLooks;',
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vPane = position;
+        // The way it looks: to a side, or to the front or the back.
+        vLooks = abs(normal.z);`,
+      );
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vPane; varying float vLooks; uniform vec4 uPanes;
+        vec2 crackAt(vec2 c) { return fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)))) * 43758.5); }
+        float crackLine(vec2 p) {
+          vec2 c = floor(p); float a = 9.0, b = 9.0;
+          for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) {
+            vec2 o = c + vec2(float(i), float(j)); float d = distance(p, o + crackAt(o));
+            if (d < a) { b = a; a = d; } else b = min(b, d);
+          }
+          return 1.0 - smoothstep(0.015, 0.06, b - a);
+        }`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        float crack = vLooks > 0.7 ? (vPane.z > 0.0 ? uPanes.z : uPanes.w) : (vPane.x > 0.0 ? uPanes.x : uPanes.y);
+        if (crack > 1.5) discard;
+        if (crack > 0.5) {
+          vec2 pane = vec2(vPane.z + 0.9 * vPane.x, vPane.y * 1.3);
+          float line = max(crackLine(pane * 5.0), 0.7 * crackLine(pane * 13.0 + 3.7));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.86, 0.88), 0.12 + 0.8 * line);
+          diffuseColor.a = 0.4 + 0.45 * line;
+          roughnessFactor = mix(roughnessFactor, 0.7, line);
+        }`,
+      );
+  };
+  m.customProgramCacheKey = () => 'car-glass';
+  return m;
+}
 
 /** The same paint as on the parked ones, and a grey lining on the inside. */
 function lined(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
@@ -20,19 +201,15 @@ function lined(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
   m.shadowSide = THREE.FrontSide;
   m.onBeforeCompile = (s, r) => {
     before(s, r);
-    s.fragmentShader = s.fragmentShader
-      .replace(
-        '#include <roughnessmap_fragment>',
-        `#include <roughnessmap_fragment>`,
-      )
-      .replace(
-        '#include <normal_fragment_begin>',
-        `if (!gl_FrontFacing) {
-          diffuseColor.rgb = vec3(0.17, 0.165, 0.155);
-          roughnessFactor = 0.95; metalnessFactor = 0.0;
-        }
-        #include <normal_fragment_begin>`,
-      );
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <normal_fragment_begin>',
+      `if (!gl_FrontFacing) {
+        diffuseColor.rgb = vec3(0.17, 0.165, 0.155);
+        roughnessFactor = 0.95; metalnessFactor = 0.0;
+      }
+      #include <normal_fragment_begin>`,
+    );
+    wears(s);
   };
   m.customProgramCacheKey = () => 'vehicle-lined';
   return m;
@@ -50,17 +227,20 @@ class Kit {
       metalness: 0,
     }),
   );
-  readonly glass = new THREE.MeshStandardMaterial({
-    name: 'car-glass',
-    color: 0x10181a,
-    roughness: 0.04,
-    metalness: 0.75,
-    transparent: true,
-    opacity: 0.3,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    envMapIntensity: 1.2,
-  });
+  readonly glass = glassOf();
+  /** Cabin of a wreck. */
+  readonly soot = catchesDash(
+    new THREE.MeshStandardMaterial({
+      name: 'cabin',
+      color: 0x1b1816,
+      vertexColors: true,
+      roughness: 0.95,
+      metalness: 0,
+    }),
+  );
+  /** Pieces that no car uses now. They share buffers, so they go all at once. */
+  private readonly free = new Map<string, Skin[]>();
+  private readonly skins: Skin[] = [];
   constructor(
     readonly spec: VehicleSpec,
     readonly parts: Map<Part, THREE.BufferGeometry>,
@@ -69,13 +249,31 @@ class Kit {
     this.cabin = makeCabin(spec);
     this.steering = makeSteering(wheelPlace(spec).r);
   }
+  skin(part: Part, most: number): Skin {
+    const waits = this.free.get(part)?.pop();
+    if (waits) return waits;
+    const made = makeSkin(this.parts.get(part)!, most);
+    this.skins.push(made);
+    return made;
+  }
+  giveBack(part: Part, skin: Skin): void {
+    for (const a of skin.dents) {
+      a.array.fill(0);
+      a.needsUpdate = true;
+    }
+    const list = this.free.get(part);
+    if (list) list.push(skin);
+    else this.free.set(part, [skin]);
+  }
   dispose() {
+    for (const s of this.skins) s.geometry.dispose();
     for (const g of this.parts.values()) g.dispose();
     this.cabin.dispose();
     this.steering.dispose();
     this.paint.dispose();
     this.inside.dispose();
     this.glass.dispose();
+    this.soot.dispose();
   }
 }
 
@@ -95,6 +293,8 @@ export interface VehicleModel {
   /** What sways on the springs; the driver sits in it. */
   readonly body: THREE.Object3D;
   set(m: Motion, lamps: Lamps, stand: number, door: number): void;
+  /** Dents, windows, soot: called when something has changed. */
+  look(l: Look): void;
   /** Lets the dials light up what is round them (cars only). */
   shine?(): void;
   /** Lens positions in the frame of `body`: head right, head left, tail right, tail left. */
@@ -121,6 +321,19 @@ class CarModel implements VehicleModel {
     Record<'head' | 'tail' | 'back', THREE.MeshStandardMaterial>
   > = {};
   private readonly own: THREE.InstancedMesh[] = [];
+  private readonly skins: [Part, Skin][] = [];
+  private readonly cabin: THREE.Mesh[] = [];
+  private readonly panes: THREE.Mesh[] = [];
+  /** Shared by the lamps of this car. */
+  private readonly worn = {
+    uDents: { value: FOUR.map(() => new THREE.Vector4()) },
+    /** 1: the right head lamp is dark, 2: all of them. */
+    uDark: { value: 0 },
+  };
+  private readonly firstLens = new THREE.Vector3();
+  /** Its windows once one of them is broken; the program is that of the whole ones. */
+  private readonly broke = new THREE.Vector4();
+  private readonly broken = glassOf(this.broke);
 
   constructor(
     private readonly kit: Kit,
@@ -130,12 +343,10 @@ class CarModel implements VehicleModel {
     this.group.name = `drive:${spec.kind}`;
     this.group.add(this.tilt);
     this.tilt.add(this.body);
-    const painted = (
-      g: THREE.BufferGeometry,
-      n: number,
-      to: THREE.Object3D,
-    ) => {
-      const mesh = new THREE.InstancedMesh(g, kit.paint, n);
+    const painted = (part: Part, n: number, to: THREE.Object3D) => {
+      const skin = kit.skin(part, n);
+      this.skins.push([part, skin]);
+      const mesh = new THREE.InstancedMesh(skin.geometry, kit.paint, n);
       for (let i = 0; i < n; i += 1) {
         mesh.setMatrixAt(i, m1.identity());
         mesh.setColorAt(i, tint.setHex(colour));
@@ -147,16 +358,14 @@ class CarModel implements VehicleModel {
       this.own.push(mesh);
       return mesh;
     };
-    painted(parts.get('body')!, 1, this.body);
+    painted('body', 1, this.body);
     const hinge = doorHinge(spec);
     this.door.position.copy(hinge);
     this.body.add(this.door);
-    const leaf = parts.get('door');
-    if (leaf) painted(leaf, 1, this.door).position.copy(hinge).negate();
-    for (const part of ['wheelL', 'wheelR'] as const) {
-      const g = parts.get(part);
-      if (g) this.wheels.push(painted(g, 2, this.tilt));
-    }
+    if (parts.has('door'))
+      painted('door', 1, this.door).position.copy(hinge).negate();
+    for (const part of ['wheelL', 'wheelR'] as const)
+      if (parts.has(part)) this.wheels.push(painted(part, 2, this.tilt));
     for (const [part, colourOf] of [
       ['head', WHITE],
       ['tail', RED],
@@ -172,6 +381,7 @@ class CarModel implements VehicleModel {
         emissive: colourOf,
         emissiveIntensity: 0,
       });
+      this.wearLamp(material, part === 'head');
       this.lamps[part] = material;
       const mesh = new THREE.Mesh(g, material);
       this.body.add(mesh);
@@ -187,6 +397,7 @@ class CarModel implements VehicleModel {
           );
       }
     }
+    if (this.lenses[0]) this.firstLens.copy(this.lenses[0]);
     const inside = new THREE.Mesh(kit.cabin, kit.inside);
     inside.receiveShadow = true;
     this.body.add(inside);
@@ -195,6 +406,7 @@ class CarModel implements VehicleModel {
     this.steering.position.set(w.x, w.y, w.z);
     this.steering.rotation.order = 'ZYX';
     this.body.add(this.steering);
+    this.cabin.push(inside, this.steering);
     this.dials = new Dials(spec, this.body);
     for (const [part, to] of [
       ['glass', this.body],
@@ -206,6 +418,63 @@ class CarModel implements VehicleModel {
       if (to === this.door) mesh.position.copy(hinge).negate();
       mesh.renderOrder = 2;
       to.add(mesh);
+      this.panes.push(mesh);
+    }
+  }
+
+  /** A lamp goes in with the metal round it, and one of them can be dark. */
+  private wearLamp(m: THREE.MeshStandardMaterial, head: boolean): void {
+    m.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, this.worn, { uHead: { value: head ? 1 : 0 } });
+      s.vertexShader = dented(
+        s.vertexShader,
+        'uniform vec4 uDents[4]; varying float vSide;',
+        (i) => `uDents[${i}]`,
+      ).replace('float worn = 0.0;', 'float worn = 0.0; vSide = position.z;');
+      s.fragmentShader = s.fragmentShader
+        .replace(
+          '#include <common>',
+          '#include <common>\nvarying float vSide; uniform float uDark, uHead;',
+        )
+        .replace(
+          '#include <emissivemap_fragment>',
+          `#include <emissivemap_fragment>
+          if (uDark > 1.5 || (uDark > 0.5 && uHead > 0.5 && vSide > 0.0)) {
+            totalEmissiveRadiance *= 0.0; diffuseColor.rgb *= uDark > 1.5 ? 0.06 : 0.35;
+          }`,
+        );
+    };
+    m.customProgramCacheKey = () => 'car-lamp';
+  }
+
+  look(l: Look): void {
+    const { kit } = this;
+    for (const [part, skin] of this.skins) {
+      const wheel = part === 'wheelL' || part === 'wheelR';
+      writeDents(l, (i, x, y, z, w) => {
+        const a = skin.dents[i]!;
+        // Wheels turn: they only get black.
+        for (let n = 0; n < a.count; n += 1)
+          a.setXYZW(n, x, y, z, wheel ? (l.burnt ? 1 : 0) : w);
+        a.needsUpdate = true;
+      });
+    }
+    writeDents(l, (i, x, y, z, w) =>
+      this.worn.uDents.value[i]!.set(x, y, z, w),
+    );
+    this.worn.uDark.value = l.burnt ? 2 : l.dark ? 1 : 0;
+    // No glow before the dark one: its place goes under the ground.
+    this.lenses[0]?.copy(this.firstLens);
+    if (l.dark && this.lenses[0]) this.lenses[0].y = -900;
+    for (const mesh of this.cabin)
+      mesh.material = l.burnt ? kit.soot : kit.inside;
+    this.dials.group.visible = !l.burnt;
+    this.broke.fromArray(l.glass.map((g) => BROKE[g]));
+    for (const mesh of this.panes) {
+      mesh.visible = !l.burnt;
+      mesh.material = l.glass.some((g) => g !== 'whole')
+        ? this.broken
+        : kit.glass;
     }
   }
 
@@ -250,7 +519,9 @@ class CarModel implements VehicleModel {
     this.group.removeFromParent();
     this.dials.dispose();
     this.own.forEach((o) => o.dispose());
+    for (const [part, skin] of this.skins) this.kit.giveBack(part, skin);
     for (const m of Object.values(this.lamps)) m.dispose();
+    this.broken.dispose();
   }
 }
 
@@ -309,6 +580,7 @@ class BikeModel implements VehicleModel {
     private readonly bikes: Bikes,
     private readonly place: number,
     colour: number,
+    private readonly dents: readonly THREE.InstancedBufferAttribute[],
     private readonly free: (place: number) => void,
   ) {
     this.group.name = 'drive:bike';
@@ -320,8 +592,23 @@ class BikeModel implements VehicleModel {
     bikes.mesh.instanceColor!.needsUpdate = true;
   }
 
+  look(l: Look): void {
+    writeDents(l, (i, x, y, z, w) => {
+      this.dents[i]!.setXYZW(this.place, x, y, z, w);
+      this.dents[i]!.needsUpdate = true;
+    });
+    // It has only one: weak, and gone with the fire.
+    this.shines = l.burnt ? 0 : l.dark ? 0.45 : 1;
+  }
+  private shines = 1;
+
   set(m: Motion, lamps: Lamps, stand: number): void {
-    this.group.position.set(m.x, m.y, m.z);
+    // Fallen over it lies on bars and pegs.
+    this.group.position.set(
+      m.x,
+      m.y + 0.1 * Math.min(1, Math.abs(m.down)),
+      m.z,
+    );
     this.group.rotation.set(0, m.yaw, 0);
     // On its side stand it leans to the left, as the parked ones do.
     this.body.rotation.set(m.lean - stand * 0.131, 0, m.slope + m.nod);
@@ -336,7 +623,7 @@ class BikeModel implements VehicleModel {
     );
     this.lamp.material.color
       .setRGB(1, 0.94, 0.8)
-      .multiplyScalar(lamps.head * 2.5 + lamps.blink);
+      .multiplyScalar((lamps.head * 2.5 + lamps.blink) * this.shines);
     this.stop.material.color
       .setRGB(1, 0.04, 0.02)
       .multiplyScalar(lamps.tail * 0.6 + lamps.brake * 2.4 + lamps.blink);
@@ -350,20 +637,26 @@ class BikeModel implements VehicleModel {
       o.geometry.dispose();
       o.material.dispose();
     }
+    this.look({ dents: [], glass: WHOLE, burnt: false, dark: false });
     this.free(this.place);
   }
 }
+
+/** The one of this visit, for damage.ts. */
+export const garages: { current: Garage | undefined } = { current: undefined };
 
 /** Makes models; what the kinds share is loaded once. */
 export class Garage {
   readonly root = new THREE.Group();
   private readonly kits = new Map<VehicleKind, Promise<Kit>>();
   private bikes: Promise<Bikes> | undefined;
+  private bikeDents: THREE.InstancedBufferAttribute[] = [];
   private readonly places: boolean[] = [];
   private gone = false;
 
   constructor() {
     this.root.name = 'driving';
+    garages.current = this;
   }
 
   private kit(kind: VehicleKind): Promise<Kit> {
@@ -393,6 +686,13 @@ export class Garage {
   private allBikes(): Promise<Bikes> {
     this.bikes ??= loadVehicle('bike').then(({ geometry, material }) => {
       const bikes = new Bikes(geometry, material, MOST_BIKES);
+      this.bikeDents = addDents(geometry, MOST_BIKES);
+      const before = material.onBeforeCompile.bind(material);
+      material.onBeforeCompile = (s, r) => {
+        before(s, r);
+        wears(s);
+      };
+      material.customProgramCacheKey = () => 'vehicle-moves-worn';
       bikes.mesh.count = MOST_BIKES;
       const away = new THREE.Matrix4().makeScale(0, 0, 0);
       for (let i = 0; i < MOST_BIKES; i += 1) bikes.set(i, away, 0, 0, 0);
@@ -413,7 +713,7 @@ export class Garage {
       if (place < 0) place = this.places.length;
       if (place >= MOST_BIKES) return undefined;
       this.places[place] = true;
-      model = new BikeModel(bikes, place, colour, (i) => {
+      model = new BikeModel(bikes, place, colour, this.bikeDents, (i) => {
         this.places[i] = false;
         bikes.set(i, new THREE.Matrix4().makeScale(0, 0, 0), 0, 0, 0);
       });
@@ -428,6 +728,7 @@ export class Garage {
 
   dispose(): void {
     this.gone = true;
+    if (garages.current === this) garages.current = undefined;
     this.root.removeFromParent();
     for (const k of this.kits.values())
       void k.then(

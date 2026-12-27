@@ -1,0 +1,715 @@
+import { Vector3 } from 'three';
+import type { Object3D } from 'three';
+import type { Athlete, Motion } from '../sports/athlete';
+import { CRICKET } from '../sports/courts';
+import { catchFor } from '../sports/keeping';
+import {
+  BAT_DRIVE,
+  BAT_LOFT,
+  BAT_READY,
+  BOWL,
+  CATCH,
+  CHEER,
+  CROUCH,
+  DISMAY,
+  DIVE_LEFT,
+  DIVE_RIGHT,
+  FIELD_READY,
+  PICK_UP,
+  THROW,
+} from '../sports/motion';
+import {
+  APPEAL,
+  BAT_BLOCK,
+  BAT_CUT,
+  BAT_GLANCE,
+  BAT_PULL,
+  BAT_SWEEP,
+  DUCK,
+  FREE_HANDS,
+  KNEE_STOP,
+  LEAVE,
+  LOOK_BACK,
+  RUN_WITH_BAT,
+} from '../sports/motion-cricket';
+import {
+  BAT_FLICK,
+  BAT_HOOK,
+  BAT_PUNCH,
+  BAT_SLIDE,
+  BAT_SLOG_SWEEP,
+  BAT_STEP_OUT,
+  BAT_UPPER_CUT,
+  clean,
+  CREASE_TURN,
+  FULL_DIVE,
+  GLOVE_DIVE_LEFT,
+  GLOVE_DIVE_RIGHT,
+  jarred,
+  join,
+  KEEPER_TAKE,
+  ONE_HAND_LEFT,
+  ONE_HAND_RIGHT,
+  REVIEW_SIGN,
+  SIGNAL_TV,
+  SLIDE_STOP_LEFT,
+  SLIDE_STOP_RIGHT,
+  THROW_ON_RUN,
+  THROW_SIDE,
+  WIND_UP,
+} from '../sports/motion-cricket-more';
+import { clamp } from '../sports/stage';
+import type { Length, ShotName, Stroke } from './batting';
+import { batPlane, RUNUP } from './bowling';
+import type { Cricket } from './game';
+import { JOINED } from './joined';
+import { now } from './match';
+import type { Play, Runner } from './play';
+
+// The people of a match: who is on the ground, and how they run, bowl, catch
+// and bat. They only follow: `Play` says when and where (play.ts).
+
+export const CLAY = 0xb8a079;
+const SPEED = 5.4;
+
+export const MOTIONS: Record<ShotName, Motion> = {
+  'straight drive': BAT_DRIVE,
+  'cover drive': BAT_DRIVE,
+  'on drive': BAT_DRIVE,
+  'big hit': BAT_LOFT,
+  cut: BAT_CUT,
+  'late cut': BAT_CUT,
+  pull: BAT_PULL,
+  sweep: BAT_SWEEP,
+  glance: BAT_GLANCE,
+  block: BAT_BLOCK,
+  'back-foot punch': BAT_PUNCH,
+  flick: BAT_FLICK,
+  'slog sweep': BAT_SLOG_SWEEP,
+  hook: BAT_HOOK,
+  'upper cut': BAT_UPPER_CUT,
+  'lofted drive': BAT_STEP_OUT,
+};
+
+/** The foot the bat is wound up on: back only when the ball is short. */
+export const footFor = (length: Length): keyof typeof WIND_UP =>
+  length === 'short' ? 'back' : 'front';
+/** What the body does for a stroke: a drive at a short ball is a punch. */
+export const strokeFor = (shot: ShotName, length: Length): Motion =>
+  length === 'short' && MOTIONS[shot] === BAT_DRIVE ? BAT_PUNCH : MOTIONS[shot];
+const kept = {
+  clean: new Map<Motion, Motion>(),
+  jarred: new Map<Motion, Motion>(),
+};
+/** A clean hit swings right through; a bad one stops with the bat askew. */
+export function shaped(motion: Motion, s: Pick<Stroke, 'grade' | 'shot'>) {
+  if (s.shot === 'block' || (s.grade !== 'perfect' && s.grade !== 'edge'))
+    return motion;
+  const how = s.grade === 'perfect' ? 'clean' : 'jarred';
+  let m = kept[how].get(motion);
+  if (!m) kept[how].set(motion, (m = { clean, jarred }[how](motion)));
+  return m;
+}
+
+/** How far ahead of a runner his bat comes down (m). */
+const AHEAD = new Map<Motion, number>([
+  [CREASE_TURN, 1.49],
+  [BAT_SLIDE, 1.46],
+  [FULL_DIVE, 2.02],
+]);
+/** So far behind the line it comes down (m). */
+const OVER = 0.25;
+/** On the ground after the ball: a throw may come straight out of it. */
+const DOWN: readonly Motion[] = [
+  KNEE_STOP,
+  SLIDE_STOP_LEFT,
+  SLIDE_STOP_RIGHT,
+  GLOVE_DIVE_LEFT,
+  GLOVE_DIVE_RIGHT,
+  ONE_HAND_LEFT,
+  ONE_HAND_RIGHT,
+];
+/** Further to the side than this the keeper has to dive; for one hand (m). */
+const DIVES = 0.75,
+  STRETCH = 1.15;
+/** The keeper's motion for a ball `side` metres to the right, `h` high. */
+export function gloveFor(side: number, h: number): Motion {
+  const far = Math.abs(side);
+  if (far > STRETCH) return side > 0 ? ONE_HAND_RIGHT : ONE_HAND_LEFT;
+  if (far > DIVES) return side > 0 ? GLOVE_DIVE_RIGHT : GLOVE_DIVE_LEFT;
+  return h > 0.3 && h < 1.25 ? KEEPER_TAKE : catchFor(h);
+}
+
+/** Metres the bowler still has to run, `t` seconds after he set off. */
+const RUN = (() => {
+  const list: number[] = [];
+  const gather = RUNUP - BOWL.contact;
+  const speed = (t: number) =>
+    t < gather
+      ? SPEED * Math.min(1, (t / 0.75) ** 0.8)
+      : SPEED + (2.3 - SPEED) * Math.min(1, (t - gather) / 0.42);
+  let d = 0;
+  for (let t = RUNUP; t > -0.01; t -= 0.01) {
+    list.push(d);
+    d += speed(Math.max(0, t - 0.005)) * 0.01;
+  }
+  return list;
+})();
+/** Metres before the crease, `before` seconds before the ball should leave. */
+export function runLeft(before: number) {
+  const i = clamp(before / 0.01, 0, RUN.length - 1);
+  const k = Math.min(RUN.length - 2, Math.floor(i));
+  return RUN[k]! + (RUN[k + 1]! - RUN[k]!) * (i - k);
+}
+
+const p = new Vector3();
+
+export class Bodies {
+  readonly you: Athlete;
+  /** You, two of yours; two of theirs. */
+  readonly ours: Athlete[] = [];
+  readonly theirs: Athlete[] = [];
+  seats = new Map<number, Athlete>();
+  readonly fielders: Athlete[] = [];
+  readonly keeper: Athlete;
+  readonly theirBowler: Athlete;
+  readonly umpire: Athlete;
+  /** In the order of `play.men`, and of `play.runners`. */
+  men: Athlete[] = [];
+  pair: Athlete[] = [];
+  readonly gear: Object3D[] = [];
+  geared = true;
+  /** Beaten: he shakes his head when the bat is down. */
+  sighs = false;
+  /** Where the ball was last heard or seen: they look there. */
+  readonly seen = new Vector3();
+
+  constructor(private readonly g: Cricket) {
+    const { stage } = g;
+    const { shop } = stage;
+    // ---- people
+    const batter = (id: string, shirt: string, cap: number, you = false) => {
+      const who = stage.athlete(
+        `cricket-${id}`,
+        shirt,
+        RUN_WITH_BAT,
+        you ? 'you' : 'other',
+      );
+      const bat = shop.bat(you ? 0x8c2a22 : 0x2a4a7a);
+      const helmet = shop.helmet(0.104, cap);
+      who.holdThing(bat);
+      who.wear(helmet, 'head', undefined, new Vector3(0, 0.062, -0.002));
+      const pads = this.pads(who);
+      if (you) this.gear.push(bat, helmet, ...pads);
+      return who;
+    };
+    this.you = batter('you', stage.avatar.outfitColor, 0x16324f, true);
+    this.ours.push(
+      this.you,
+      batter('ours-1', '#5f86a8', 0x16324f),
+      batter('ours-2', '#3f6d8f', 0x16324f),
+    );
+    this.theirs.push(
+      batter('theirs-1', '#a34a3c', 0x5a1c18),
+      batter('theirs-2', '#b8663f', 0x5a1c18),
+    );
+    const whites = '#e8e6dc';
+    for (let i = 0; i < CRICKET.fields.normal.length; i += 1)
+      this.fielders.push(
+        stage.athlete(`cricket-field-${i}`, whites, FIELD_READY),
+      );
+    this.keeper = stage.athlete('cricket-keeper', whites, CROUCH);
+    this.pads(this.keeper, true);
+    this.theirBowler = stage.athlete('cricket-bowler', whites, FREE_HANDS);
+    this.umpire = stage.athlete('cricket-umpire', '#2b3138', FREE_HANDS);
+  }
+
+  pads(who: Athlete, keeps = false): Object3D[] {
+    const { shop } = this.g.stage;
+    const list: Object3D[] = [];
+    for (const [s, k] of [
+      ['l', -1],
+      ['r', 1],
+    ] as const) {
+      const pad = shop.pad(0.43, k),
+        glove = keeps ? shop.keeperGlove(k) : shop.glove(k);
+      who.wear(pad, `calf_${s}`, `foot_${s}`);
+      who.wear(glove, `hand_${s}`, `middle_01_${s}`);
+      list.push(pad, glove);
+    }
+    return list;
+  }
+
+  /** Bat, pads and helmet come off while you bowl. */
+  dress(on: boolean) {
+    if (on && !this.geared) for (const o of this.gear) o.visible = true;
+    this.geared = on;
+  }
+  /** Who of the drawn people is which batter. */
+  seat() {
+    const m = this.g.match;
+    if (!m) {
+      this.pair = [this.ours[0]!, this.ours[1]!];
+      return;
+    }
+    const i = now(m);
+    const pool = this.g.batting ? this.ours : this.theirs;
+    const two = [i.striker, i.other];
+    for (const n of this.seats.keys())
+      if (!two.includes(n)) this.seats.delete(n);
+    for (const n of two) {
+      if (this.seats.has(n)) continue;
+      const taken = [...this.seats.values()];
+      const free = pool.filter(
+        (a) =>
+          !taken.includes(a) &&
+          (!this.g.batting || (a === this.you) === (n === 0)),
+      );
+      this.seats.set(n, free[0]!);
+    }
+    this.pair = two.map((n) => this.seats.get(n)!);
+  }
+
+  /** A motion that was put together from others, and what it is. */
+  private readonly origin = new WeakMap<Motion, Motion>();
+  private plays(who: Athlete): Motion | undefined {
+    return who.motion && (this.origin.get(who.motion) ?? who.motion);
+  }
+  /** Goes on with `to` out of the pose that `from` had at `was`. */
+  private turns(who: Athlete, from: Motion, was: number, to: Motion) {
+    const m = join(from, was, to, who.t);
+    this.origin.set(m, this.origin.get(to) ?? to);
+    who.motion = m;
+  }
+  /** `playFor`, but out of the present pose, however low that is. */
+  private next(who: Athlete, motion: Motion, seconds: number) {
+    const { motion: from, t } = who;
+    who.playFor(motion, seconds);
+    if (from) this.turns(who, from, t, motion);
+  }
+
+  /** The batter, or the bowler, asks for the pictures: arms make a T. */
+  asks(batter: boolean) {
+    const who = batter ? this.pair[0]! : this.men[this.g.play.bowler]!;
+    who.play(REVIEW_SIGN);
+  }
+  /** The umpire draws a screen in the air. */
+  screens() {
+    this.umpire.play(SIGNAL_TV);
+  }
+
+  /** Bowler and keeper ask the umpire, arms out. */
+  appeals() {
+    for (const k of [this.g.play.bowler, this.g.play.keeper]) {
+      const who = this.men[k]!;
+      if (!who.busy || k === this.g.play.bowler) who.play(APPEAL);
+    }
+  }
+  /** Who took the wicket, and for how long they have been glad (s). */
+  hero: Athlete | undefined;
+  joy = 0;
+  /** After a wicket everybody runs to the one who took it. */
+  rejoice(dt: number) {
+    const { hero } = this;
+    const { stage } = this.g;
+    if (!hero || this.g.phase !== 'result') {
+      if (hero) for (const who of this.men) who.hop = 0;
+      this.hero = undefined;
+      return false;
+    }
+    this.joy += dt;
+    this.men.forEach((who, k) => {
+      if (who === hero) {
+        who.push(dt, 0, 0);
+        who.hop =
+          Math.max(0, 0.26 * Math.sin(this.joy * 7)) * Number(this.joy < 1.8);
+        if (!who.busy) who.play(CHEER);
+        return;
+      }
+      const turn = (k / this.men.length) * Math.PI * 2;
+      const x = hero.at.x + Math.cos(turn) * 1.35,
+        z = hero.at.z + Math.sin(turn) * 1.35;
+      const left = who.go(dt, x, z, 5.6, 9);
+      who.stand(FREE_HANDS);
+      who.face(
+        dt,
+        Math.atan2(-(hero.at.x - who.at.x), -(hero.at.z - who.at.z)),
+        8,
+      );
+      who.hop = left < 3 ? Math.max(0, 0.2 * Math.sin(this.joy * 6.5 + k)) : 0;
+      if (!who.busy && left < 4) who.play(CHEER, 0.1 * (k % 3));
+    });
+    this.bats(dt);
+    if (!this.umpire.busy) this.umpire.push(dt, 0, 0);
+    for (const who of stage.athletes) stage.p(0, 0, 1.4, who.look);
+    for (const who of this.men) who.look.copy(hero.at).setY(hero.at.y + 1.5);
+    return true;
+  }
+
+  /** Puts everybody where the play has them, without running there. */
+  settlePeople() {
+    const { stage, play } = this.g;
+    play.men.forEach((m, k) => {
+      stage.p(m.x, m.z, 0, p);
+      const who = this.men[k]!;
+      who.place(p.x, stage.court.y, p.z, who.yaw);
+    });
+  }
+
+  // ------------------------------------------------------------------- people
+
+  update(dt: number) {
+    // They walk by themselves (src/minigames/cricket/entrance.ts).
+    if (this.g.phase === 'walk' || this.g.phase === 'toss') return;
+    if (this.rejoice(dt)) return;
+    const { seen } = this;
+    const { stage, play, ground } = this.g;
+    const { ball } = play;
+    const before = this.g.phase === 'ready' || this.g.phase === 'runup';
+    const bowler = this.men[play.bowler]!;
+    if (before || this.g.phase === 'menu')
+      seen.copy(bowler.at).setY(stage.court.y + 1.3);
+    else stage.p(ball.x, ball.z, ball.y, seen);
+    for (const who of stage.athletes) who.look.copy(seen);
+    if (before || this.g.phase === 'menu')
+      stage.p(ground.crease, 0, 1.4, bowler.look);
+    for (let k = 0; k < this.men.length; k += 1)
+      if (k === play.bowler) this.bowls(dt, bowler);
+      else this.fields(dt, k);
+    this.bats(dt);
+    // After a boundary they turn to the people in front of them.
+    if (this.g.phase === 'result' && play.done?.boundary)
+      for (const who of this.pair) who.face(dt, stage.yaw + Math.PI, 5);
+    if (!this.umpire.busy) this.umpire.push(dt, 0, 0);
+  }
+
+  /** Runs in, bowls, follows through; then he is a fielder like the others. */
+  bowls(dt: number, who: Athlete) {
+    const { stage, play, ground } = this.g;
+    if (this.g.phase === 'menu') return who.push(dt, 0, 0);
+    // Counted from the moment the ball should have left.
+    const arm = this.g.clock + (this.g.phase === 'runup' ? 0 : this.g.slip);
+    const m = play.men[play.bowler]!;
+    const k = clamp(arm, 0, 1);
+    const a =
+      -ground.crease -
+      runLeft(Math.max(0, -arm)) +
+      (m.home[0] + ground.crease) * (1 - (1 - k) ** 2) +
+      (m.x - m.home[0]);
+    const b = -0.75 + (m.home[1] + 0.75) * k + (m.z - m.home[1]);
+    stage.p(a, b, 0, p);
+    who.follow(dt, p.x, p.z);
+    if (this.g.phase === 'runup' && !who.busy && arm >= -BOWL.contact)
+      who.play(BOWL, arm + BOWL.contact);
+    if (arm < 1 || play.phase === 'flight') who.face(dt, stage.yaw);
+    else this.acts(dt, play.bowler, who);
+    if (arm < 0 && who.footfall > 1.4)
+      stage.dust.puff(
+        who.at.x,
+        stage.court.y,
+        who.at.z,
+        0.16,
+        CLAY,
+        0,
+        0,
+        this.g.ctx.random,
+      );
+  }
+
+  fields(dt: number, k: number) {
+    const { stage, play } = this.g;
+    const who = this.men[k]!,
+      m = play.men[k]!;
+    stage.p(m.x, m.z, 0, p);
+    // A new field: they walk there.
+    if (Math.hypot(p.x - who.at.x, p.z - who.at.z) > 0.7)
+      who.go(dt, p.x, p.z, 7);
+    else who.follow(dt, p.x, p.z);
+    if (k === play.keeper && this.g.phase !== 'ready')
+      who.stand(this.g.clock > 0.35 ? FIELD_READY : CROUCH);
+    this.acts(dt, k, who);
+  }
+
+  /** Turning, catching, picking up and throwing. */
+  acts(dt: number, k: number, who: Athlete) {
+    const { stage, play, ground } = this.g;
+    const { ball } = play;
+    const left = play.due - play.t;
+    const speed = Math.hypot(who.vx, who.vz);
+    const { seen } = this;
+    const toBall = Math.atan2(-(seen.x - who.at.x), -(seen.z - who.at.z));
+    const mine = k === play.chaser && play.holder < 0 && !play.flying;
+    // Down again after a jump.
+    who.hop = Math.max(0, who.hop - 2.4 * dt);
+    if (play.holder === k && play.away) {
+      stage.p((play.due - play.t < 2 ? 1 : -1) * ground.half, 0, 0, p);
+      who.face(dt, Math.atan2(-(p.x - who.at.x), -(p.z - who.at.z)), 8);
+      // Straight up from the knee, when it has to go fast.
+      const was = this.plays(who);
+      const on = JOINED.bodies;
+      const low = was && (DOWN.includes(was) || (on && was === PICK_UP));
+      const up = low && who.untilContact < (was === PICK_UP ? -0.1 : -0.3);
+      let throws = THROW;
+      if (on && speed > 2.5) throws = THROW_ON_RUN;
+      // Near, and the ball is low in the hand: from the side, no time lost.
+      else if (on && low && p.distanceTo(who.at) < 22) throws = THROW_SIDE;
+      if ((!who.busy || up) && left < throws.contact)
+        if (up && on) this.next(who, throws, Math.max(0.05, left));
+        else who.playFor(throws, Math.max(0.05, left));
+      return;
+    }
+    who.face(
+      dt,
+      speed > 1.4 && !(mine && left < 0.45)
+        ? Math.atan2(-who.vx, -who.vz)
+        : toBall,
+      speed > 1.4 ? 9 : 5,
+    );
+    if (play.phase === 'dead' && play.done?.out) return;
+    let motion: Motion | undefined,
+      due = left;
+    if (play.phase === 'live' && mine && play.catching) {
+      const h = Math.max(0.1, ball.y + ball.vy * left - 4.9 * left * left);
+      const side = this.sideOf(who);
+      motion =
+        JOINED.bodies && k === play.keeper
+          ? gloveFor(
+              play.diving
+                ? Math.sign(side) * Math.max(0.8, Math.abs(side))
+                : side,
+              h,
+            )
+          : play.diving
+            ? side > 0
+              ? DIVE_RIGHT
+              : DIVE_LEFT
+            : catchFor(h);
+      // Over the head: off the ground for it.
+      if (motion === CATCH && h > 1.9 && left < 0.3)
+        who.hop = Math.max(who.hop, 0.34 * (1 - (left / 0.3) ** 2));
+    } else if (play.phase === 'live' && mine) {
+      if (left > -0.1 && ball.y < 1.2)
+        // Once he is down he stays with it, however slow the ball gets.
+        motion =
+          who.motion === KNEE_STOP || (!who.busy && ball.speed > 9)
+            ? KNEE_STOP
+            : PICK_UP;
+      // Across the way of the ball at a run, or at full stretch: he slides.
+      if (
+        JOINED.bodies &&
+        motion &&
+        !who.busy &&
+        (play.diving || (speed > 3.2 && ball.speed > 6))
+      )
+        motion = this.sideOf(who) > 0 ? SLIDE_STOP_RIGHT : SLIDE_STOP_LEFT;
+    } else if (play.flying) {
+      const end = play.flying === 1 ? play.keeper : play.bowler;
+      if (k === end) motion = CATCH;
+    } else if (
+      k === play.keeper &&
+      play.phase === 'flight' &&
+      ball.x > batPlane(ground) - 1 &&
+      play.stroke?.grade !== 'perfect' &&
+      play.hitAt === Infinity
+    ) {
+      due = (play.men[k]!.x - 0.45 - ball.x) / Math.max(2, ball.vx);
+      const h = Math.max(0.1, ball.y + ball.vy * due - 4.9 * due * due);
+      if (JOINED.bodies) {
+        stage.p(ball.x + ball.vx * due, ball.z + ball.vz * due, 0, p);
+        motion = gloveFor(who.local(p, p).x, h);
+      } else motion = catchFor(h);
+    }
+    if (!motion) return;
+    // Whoever is down on one side does not change it for a few centimetres.
+    const now = this.plays(who);
+    if (now && now !== motion && now !== KNEE_STOP && DOWN.includes(now))
+      motion = now;
+    if (!who.busy && due < motion.contact)
+      who.playFor(motion, Math.max(0.05, due));
+    if (who.motion !== motion) return;
+    who.aiming = true;
+    const t = Math.max(0, due);
+    stage.p(
+      ball.x + ball.vx * t,
+      ball.z + ball.vz * t,
+      Math.max(
+        0.05,
+        ball.rolling ? ball.y : ball.y + ball.vy * t - 4.9 * t * t,
+      ),
+      who.aim,
+    );
+  }
+  /** Is the ball to the right of somebody (+) or to the left? */
+  sideOf(who: Athlete) {
+    const { ball } = this.g.play;
+    const t = Math.max(0, this.g.play.due - this.g.play.t);
+    this.g.stage.p(ball.x + ball.vx * t, ball.z + ball.vz * t, 0, p);
+    return who.local(p, p).x;
+  }
+
+  /** Whose stroke the striker's body has begun already. */
+  private struck: Play | undefined;
+  /** The bat as it was before the click. */
+  private wound: Motion | undefined;
+  /** Who lies or slides at the line, and how far he is with it. */
+  private readonly low = new Map<
+    Athlete,
+    { motion: Motion; t: number; sad?: boolean }
+  >();
+
+  /** Out after a dive: he gets up first, then he is sorry. */
+  private rises(who: Athlete) {
+    const now = this.plays(who);
+    const was = this.low.get(who);
+    if (now === FULL_DIVE || now === BAT_SLIDE) {
+      if (now === FULL_DIVE && who.untilContact < -0.5) who.rate = 1.4;
+      this.low.set(who, {
+        motion: who.motion!,
+        t: who.t,
+        sad: was?.sad ?? false,
+      });
+    } else if (was && now === DISMAY && !was.sad) {
+      who.play(was.motion, was.t);
+      was.sad = true;
+    } else if (was) {
+      this.low.delete(who);
+      if (was.sad && !now && this.g.phase === 'result')
+        who.play(DISMAY, 0, 0.9);
+    }
+  }
+
+  /** Puts the right feet, and the quality of the hit, into the stroke. */
+  private strikes(who: Athlete) {
+    const { play } = this.g;
+    if (play.phase === 'flight' && who.waiting) this.wound = who.motion;
+    const s = play.stroke;
+    if (!s || this.struck === play) return;
+    this.struck = play;
+    const from = this.wound;
+    this.wound = undefined;
+    if (who.motion !== MOTIONS[s.shot]) return;
+    const m = shaped(strokeFor(s.shot, play.plan.length), s);
+    if (from) this.turns(who, from, who.t, m);
+    else who.motion = m;
+  }
+
+  /** The bat over the line: turning, sliding, or the whole body after it. */
+  private grounds(who: Athlete, r: Runner & { slide?: boolean }) {
+    const { play, ground } = this.g;
+    const now = this.plays(who);
+    if (now && AHEAD.has(now)) return;
+    if (play.phase !== 'live' || r.v < 2.5) return;
+    const d = Math.abs(r.end * ground.crease - r.x);
+    const until = (m: Motion) => (d - AHEAD.get(m)! + OVER) / r.v;
+    const more = play.wanted > play.legs + 1;
+    let m: Motion | undefined;
+    if (more) m = CREASE_TURN;
+    else {
+      const there = play.flying ? play.due - play.t : Infinity;
+      const close = play.flying === r.end && there < until(FULL_DIVE) + 0.35;
+      if (close) m = FULL_DIVE;
+      else if (r.slide || play.flying || play.holder >= 0) m = BAT_SLIDE;
+    }
+    if (!m) return;
+    const left = until(m);
+    // Too late for it: he is as good as in.
+    if (left <= m.contact && left > 0.12) who.playFor(m, left);
+  }
+
+  bats(dt: number) {
+    const { stage, play, ground } = this.g;
+    const { seen } = this;
+    const [striker, partner] = this.pair as [Athlete, Athlete];
+    const { crease } = ground;
+    if (this.g.taking) {
+      // From the edge of the pitch to the two ends.
+      for (const [who, a, b] of [
+        [striker, crease - 0.02, 0.36],
+        [partner, -crease - 0.15, 1.5],
+      ] as const) {
+        stage.p(a, b, 0, p);
+        const left = who.go(dt, p.x, p.z, 2.4, 6);
+        const bat = stage.yaw + (who === striker ? Math.PI / 2 : 0);
+        who.face(
+          dt,
+          left > 0.5 ? Math.atan2(-(p.x - who.at.x), -(p.z - who.at.z)) : bat,
+          6,
+        );
+        if (left < 0.3 && who === striker) who.stand(BAT_READY);
+      }
+      return;
+    }
+    if (JOINED.bodies) {
+      this.strikes(striker);
+      this.rises(striker);
+      this.rises(partner);
+    }
+    if (this.sighs && this.g.phase === 'result' && !striker.busy) {
+      this.sighs = false;
+      striker.play(LOOK_BACK);
+    }
+    if (play.phase === 'flight' || this.g.phase === 'menu') {
+      if (
+        this.g.lets &&
+        this.g.phase === 'play' &&
+        !striker.busy &&
+        !play.passed &&
+        this.g.clock > play.plan.bat - 0.42
+      )
+        // Under a bouncer at the body, otherwise the bat out of the way.
+        striker.playFor(
+          play.plan.height > 1.05 && Math.abs(play.plan.line) < 0.4
+            ? DUCK
+            : LEAVE,
+          play.plan.bat - this.g.clock,
+        );
+      if (
+        this.g.phase === 'play' &&
+        !striker.busy &&
+        !play.stroke &&
+        !this.g.lets &&
+        !play.passed &&
+        this.g.clock > play.plan.bat - 0.62
+      )
+        // High at the back, so that the click brings a whole swing down.
+        striker.windUp(
+          JOINED.bodies ? WIND_UP[footFor(play.plan.length)] : BAT_DRIVE,
+          0.2,
+        );
+      if (play.passed) striker.relax();
+      striker.push(dt, 0, 0);
+      // The partner backs up while the ball is on its way.
+      const out = clamp((this.g.clock - 0.1) / 0.6, 0, 1) * 0.9;
+      stage.p(-crease - 0.15 + out, 1.5, 0, p);
+      partner.follow(dt, p.x, p.z);
+      return;
+    }
+    play.runners.forEach((r, i) => {
+      const who = i ? partner : striker;
+      const runs = r.v > 0.6;
+      const lane = i ? 1.6 : 0.95;
+      const b0 = stage.b(who.at.x, who.at.z);
+      const b = runs ? b0 + clamp(lane - b0, -2.2 * dt, 2.2 * dt) : b0;
+      stage.p(r.x - (i ? 0.15 : 0.02), b, 0, p);
+      who.follow(dt, p.x, p.z);
+      if (runs) {
+        who.stand(RUN_WITH_BAT);
+        // Whatever the arms were doing, the legs have to go now.
+        const m = this.plays(who);
+        if (
+          m &&
+          m !== DISMAY &&
+          m !== BAT_SLIDE &&
+          m !== FULL_DIVE &&
+          who.untilContact < (m === CREASE_TURN ? -0.2 : -0.12)
+        )
+          who.t = Math.max(who.t, who.motion!.seconds - 0.3);
+        if (JOINED.bodies) this.grounds(who, r);
+        stage.p(r.end * ground.half, lane, 0, p);
+        who.face(dt, Math.atan2(-(p.x - who.at.x), -(p.z - who.at.z)), 11);
+      } else if (!who.busy && (i || play.legs)) {
+        who.face(dt, Math.atan2(-(seen.x - who.at.x), -(seen.z - who.at.z)), 5);
+      }
+    });
+  }
+}

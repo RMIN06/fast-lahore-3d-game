@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Group } from 'three';
+import { vehicleBoxes } from '../driving/api';
+import { cardOf, hasSetupScreen } from '../minigames/cards';
+import { LazySession } from '../minigames/lazy';
 import { MINIGAMES } from '../minigames/registry';
 import { MiniGameRunner } from '../minigames/runner';
 import { nearestSpot } from '../minigames/spots';
@@ -20,6 +23,7 @@ import {
 import { taskData, useTaskStore } from '../state/task-store';
 import { loadedCampus } from '../world/campus';
 import { interiorLayouts } from '../world/interiors';
+import { useTutorialStore } from '../tutorials/store';
 
 // M11: runs the active mini-game session inside the 3D scene. Sessions draw
 // under one group; the runner reports leaks (bodies, colliders, objects)
@@ -38,6 +42,7 @@ export function MiniGameHost() {
         () => physicsRef.current?.world,
         root,
         () => physicsRef.current?.furniture?.() ?? 0,
+        vehicleBoxes,
       ),
     [root],
   );
@@ -131,8 +136,9 @@ export function MiniGameHost() {
         ...(spot ? { spot } : {}),
       });
       sessionRef.current = session;
-      const card =
-        typeof def.card === 'function' ? def.card(request.mode) : def.card;
+      const card = hasSetupScreen(def.id)
+        ? undefined
+        : cardOf(def, request.mode);
       clearFx(0);
       // A key pressed in the round before would start this one behind its card.
       gameInput.clear();
@@ -158,10 +164,24 @@ export function MiniGameHost() {
     if (!session) return;
     const overlay = useAppStore.getState().overlay;
     if (PAUSING.includes(overlay)) return;
+    // A tutorial lies over the game: its clock stands still, its keys sleep.
+    if (useTutorialStore.getState().open) {
+      gameInput.clear();
+      if (store.card || store.menu) session.whileCard?.(Math.min(delta, 0.25));
+      return;
+    }
     if (store.card || store.menu) {
       if (store.card) {
-        if (gameInput.consume('interact') || gameInput.consume('jump'))
+        const ways = session instanceof LazySession ? session.asks.length : 0;
+        let way =
+          gameInput.consume('interact') || gameInput.consume('jump') ? 0 : -1;
+        for (let i = 0; i < ways; i += 1)
+          if (gameInput.consume(`choice${(i + 1) as 1}`)) way = i;
+        if (way >= 0) {
+          // Started with E at its place: the card also asks how to play.
+          if (ways) (session as LazySession).pick(way);
           store.begin();
+        }
       } else if (gameInput.consume('choice1')) store.closeMenu();
       else if (gameInput.consume('choice2')) store.again();
       else if (gameInput.consume('choice3')) store.exit();

@@ -31,7 +31,7 @@ export interface Moment {
   name: string;
   clip: ClipName | 'Pray';
   at: number;
-  hands?: 'chest' | 'mouth' | 'desk';
+  hands?: 'chest' | 'mouth' | 'desk' | 'up';
 }
 const spread = (clip: ClipName, ...at: number[]): Moment[] =>
   at.map((t) => ({ name: `${clip} ${t}`, clip, at: t }));
@@ -44,6 +44,7 @@ export const MOMENTS: readonly Moment[] = [
   ...spread('Walk', 0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875),
   ...spread('Jog', 0, 0.25, 0.5, 0.75),
   ...spread('Run', 0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875),
+  ...spread('Sprint', 0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875),
   ...spread('Talk', 0.3, 0.7),
   ...spread('Phone', 0.5),
   ...spread('SitDown', 0.3, 0.5, 0.7),
@@ -78,6 +79,13 @@ export const MOMENTS: readonly Moment[] = [
   { name: 'Cup at the mouth, sitting', clip: 'SitIdle', at: 0, hands: 'mouth' },
   { name: 'Hands on a desk', clip: 'SitIdle', at: 0, hands: 'desk' },
 ];
+/** Both arms straight up: cheering, a ball above the head. */
+export const ARMS_UP: Moment = {
+  name: 'Arms up',
+  clip: 'Idle',
+  at: 0,
+  hands: 'up',
+};
 if (MOMENTS.some((m) => m.clip !== 'Pray' && !CLIP_NAMES.includes(m.clip)))
   throw new Error('unknown clip');
 
@@ -262,7 +270,9 @@ export class Mannequin {
     const at = (n: string) => new Vector3().fromArray(inner.points, id(n) * 3);
     const turn = (i: number) => new Quaternion().fromArray(inner.turns, i * 4);
     const size = this.asset.joints[id('head') * 3 + 1]! / 1.55;
-    for (const side of where === 'desk' ? ['l', 'r'] : ['r']) {
+    for (const side of where === 'desk' || where === 'up'
+      ? ['l', 'r']
+      : ['r']) {
       const s = side === 'l' ? -1 : 1;
       const chest = at('spine_03');
       const head = at('head');
@@ -273,7 +283,11 @@ export class Mannequin {
             ? head
                 .clone()
                 .add(new Vector3(0.05, -0.03, -0.2).multiplyScalar(size))
-            : new Vector3(s * 0.17 * size, 0.78, chest.z - 0.36 * size);
+            : where === 'up'
+              ? head
+                  .clone()
+                  .add(new Vector3(s * 0.24, 0.36, -0.04).multiplyScalar(size))
+              : new Vector3(s * 0.17 * size, 0.78, chest.z - 0.36 * size);
       // Two turns, repeated: elbow by the length needed, then the shoulder towards the goal.
       for (let n = 0; n < 30; n += 1)
         for (const joint of [`lowerarm_${side}`, `upperarm_${side}`]) {
@@ -369,14 +383,14 @@ export function axes({ turn, up }: View) {
   };
 }
 
-const PIXEL = 0.006;
+export const PIXEL = 0.006;
 const W = 330,
   H = 330;
 /** Cloth this close behind (m) is what the inner thing should be under. */
 const BEHIND = 0.07;
 
 /** A plain depth buffer per layer. */
-class Lens {
+export class Lens {
   readonly sx: Float32Array;
   readonly sy: Float32Array;
   readonly sz: Float32Array;

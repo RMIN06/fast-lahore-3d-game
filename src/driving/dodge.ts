@@ -23,6 +23,12 @@ export interface Mover {
   vz: number;
 }
 
+/** Vehicles somebody has pushed: people jump away from those that slide and walk round the others. */
+export const pushed: { sliding: Mover[]; standing: Mover[] } = {
+  sliding: [],
+  standing: [],
+};
+
 interface Aside extends Dodge {
   /** Way of the jump, and where it leads to. */
   fromX: number;
@@ -35,6 +41,8 @@ interface Aside extends Dodge {
   t: number;
   /** jump, look after it, walk back. */
   phase: 'jump' | 'look' | 'back';
+  /** What they jumped away from; undefined: the one that drives. */
+  from: Mover | undefined;
   seen: number;
 }
 
@@ -77,36 +85,37 @@ export class Crowd {
       let a = this.aside.get(p.id);
       const x = p.at[0] + (a?.x ?? 0),
         z = p.at[2] + (a?.z ?? 0);
-      if (
-        car &&
-        speed > 1.2 &&
-        !p.stays &&
-        a?.phase !== 'jump' &&
-        Math.abs(p.at[1] - car.y) < 1.3
-      ) {
-        const jump = this.escape(car, speed, x, p.at[1], z);
+      for (let i = -1; i < pushed.sliding.length; i += 1) {
+        const from = i < 0 ? car : pushed.sliding[i];
+        if (!from || p.stays || a?.phase === 'jump') continue;
+        const fast = i < 0 ? speed : Math.hypot(from.vx, from.vz);
+        if (fast <= 1.2 || Math.abs(p.at[1] - from.y) >= 1.3) continue;
+        const jump = this.escape(from, fast, x, p.at[1], z);
         if (jump) {
           a ??= this.start(p.id);
+          a.from = i < 0 ? undefined : from;
           a.fromX = x;
           a.fromZ = z;
           a.toX = jump[0];
           a.toZ = jump[1];
           a.t = 0;
           a.phase = 'jump';
-          a.yaw = turnTo(car.x - x, car.z - z);
+          a.yaw = turnTo(from.x - x, from.z - z);
           this.onShout(p.id, x, p.at[1], z);
         }
       }
       let px = 0,
         pz = 0;
       if (!a || a.phase !== 'jump')
-        for (const v of all) {
-          if (Math.abs(p.at[1] - v.y) > 1.3) continue;
-          const out = pushOut(v, x, z, 0.36);
-          if (!out) continue;
-          px += out[0];
-          pz += out[1];
-        }
+        for (const list of [all, pushed.sliding, pushed.standing])
+          for (const v of list) {
+            if (Math.abs(p.at[1] - v.y) > 1.3) continue;
+            if (Math.abs(x - v.x) > 4 || Math.abs(z - v.z) > 4) continue;
+            const out = pushOut(v, x, z, 0.36);
+            if (!out) continue;
+            px += out[0];
+            pz += out[1];
+          }
       if ((px || pz) && !p.stays) {
         a ??= this.start(p.id);
         if (a.phase === 'back') a.moved = 0;
@@ -138,6 +147,7 @@ export class Crowd {
       wasZ: 0,
       t: 0,
       phase: 'back',
+      from: undefined,
       moved: 0,
       seen: this.clock,
     };
@@ -149,9 +159,11 @@ export class Crowd {
     p: Walker,
     a: Aside,
     dt: number,
-    car: Mover | undefined,
-    speed: number,
+    driven: Mover | undefined,
+    drives: number,
   ): void {
+    const car = a.from ?? driven,
+      speed = a.from ? Math.hypot(a.from.vx, a.from.vz) : drives;
     a.seen = this.clock;
     a.moved = 0;
     a.t += dt;
@@ -276,6 +288,11 @@ export function safeSpeed(
   const ux = car.vx / speed,
     uz = car.vz / speed;
   const [hx, hz] = car.spec.half;
+  // How long and how wide it is along its way: what is pushed also goes sideways.
+  const c = Math.abs(ux * Math.cos(car.yaw) - uz * Math.sin(car.yaw)),
+    s = Math.sqrt(Math.max(0, 1 - c * c));
+  const long = hx * c + hz * s,
+    wide = hx * s + hz * c;
   let least = Infinity;
   for (const p of people) {
     if (Math.abs(p.y - car.y) > 1.3) continue;
@@ -283,8 +300,8 @@ export function safeSpeed(
       dz = p.z - car.z;
     const ahead = dx * ux + dz * uz,
       side = Math.abs(dx * -uz + dz * ux);
-    if (ahead < 0 || side > hz + p.r + 0.12) continue;
-    const gap = ahead - hx - p.r - 0.25;
+    if (ahead < 0 || side > wide + p.r + 0.12) continue;
+    const gap = ahead - long - p.r - 0.25;
     if (gap > 14) continue;
     least = Math.min(least, Math.sqrt(2 * 9 * Math.max(0, gap)));
   }

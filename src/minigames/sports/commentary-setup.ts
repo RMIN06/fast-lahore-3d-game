@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { readKept, writeKept } from '../../systems/keep';
 import type { CommentaryVoice } from '../../world/commentary-voice';
 import type { SetupHud } from '../types';
-import { CHOICES, STYLES } from './commentary';
+import { CHOICES, STYLES, tonguesOf } from './commentary';
 import type { Caption, Choice, Style } from './commentary';
 import type { Pick } from './pause';
 
@@ -27,7 +27,7 @@ export const savedStyle = (ways: readonly Style[]): Style => {
 
 const ALL = Object.keys(CHOICES) as Choice[];
 /** The people round the court stay behind the commentators (share). */
-const CROWD = 0.4;
+const CROWD = 0.28;
 
 /** As much of a commentator as the menus need. */
 interface Speaker {
@@ -123,9 +123,12 @@ export class Booth {
     writeKept(STYLE_KEY, next);
     this.fetch();
   }
+  /** Only what is chosen; what was chosen before is given up. */
   private fetch() {
-    const { choice } = this.talk;
-    for (const t of ['en', 'ur'] as const)
-      if (choice === 'both' || choice === t) void this.voice.load(t);
+    this.voice.want(tonguesOf(this.talk.choice));
+  }
+  /** The game is over: voices that are still on their way are not needed. */
+  leave() {
+    this.voice.leave();
   }
 }

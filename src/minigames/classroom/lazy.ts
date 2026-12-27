@@ -1,10 +1,21 @@
-import { fetchAhead } from '../ahead';
+import { fetchAhead, patient } from '../ahead';
 import type { MiniGameContext, MiniGameDef, Session } from '../types';
 
 // The classroom games arrive when one is started, so they cost nothing at the
 // start of the game. Until then the session below keeps the place.
 
 type Start = (ctx: MiniGameContext, mode: string) => Session;
+
+/**
+ * After two pictures: the start card is on the screen by then, so that nobody
+ * looks at a black page while the class is made. A hidden page draws none.
+ */
+const painted = () =>
+  new Promise<void>((done) => {
+    if (typeof requestAnimationFrame === 'undefined') return done();
+    requestAnimationFrame(() => requestAnimationFrame(() => done()));
+    setTimeout(done, 300);
+  });
 
 export class LazySession implements Session {
   private real: Session | undefined;
@@ -18,8 +29,9 @@ export class LazySession implements Session {
     readonly freeMovement: boolean,
     readonly ownsCamera: boolean,
   ) {
-    load()
-      .then((start) => {
+    patient(load)
+      .then(async (start) => {
+        await painted();
         if (!this.gone) this.real = start(ctx, mode);
       })
       .catch((error: unknown) => {

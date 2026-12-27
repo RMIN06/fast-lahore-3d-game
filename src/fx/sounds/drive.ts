@@ -135,7 +135,9 @@ function horn(
     }
   }
   band(out, sr, bright, 0.55, true);
-  return softClip(out, 0.6);
+  softClip(out, 0.6);
+  // It warns, but it does not hurt.
+  return low(low(out, sr, 2500, 0.7, true), sr, 2500, 0.7, true);
 }
 
 const SHEET: readonly Mode[] = [
@@ -446,19 +448,19 @@ export default {
     },
   },
   'horn-car': {
-    lufs: -17,
+    lufs: -21,
     takes: 1,
     loop: true,
     make: (sr, r): Buf => horn(sr, r, [415, 522], 5.2, 1500),
   },
   'horn-van': {
-    lufs: -17,
+    lufs: -21,
     takes: 1,
     loop: true,
     make: (sr, r): Buf => horn(sr, r, [350, 440], 5.2, 1250),
   },
   'horn-bike': {
-    lufs: -18,
+    lufs: -24,
     takes: 1,
     loop: true,
     make: (sr, r): Buf => horn(sr, r, [545], 5.2, 2300),
@@ -612,7 +614,7 @@ export default {
   },
   /** The alarm of a parked car: its horn, on and off. */
   alarm: {
-    lufs: -20,
+    lufs: -24,
     takes: 1,
     loop: true,
     make: (sr, r): Buf => {
@@ -626,6 +628,176 @@ export default {
       const out = buf(seconds(sr, 0.86 * 6));
       for (let k = 0; k < 6; k += 1) mix(out, tone, seconds(sr, 0.86 * k));
       return out;
+    },
+  },
+  /** Loose tin that shakes with the engine. */
+  rattle: {
+    lufs: -30,
+    takes: 1,
+    loop: true,
+    make: (sr, r): Buf => {
+      const n = seconds(sr, 5.6),
+        out = buf(n),
+        taps = 99;
+      for (let k = 0; k < taps; k += 1) {
+        const tap = buf(seconds(sr, 0.09));
+        strike(
+          tap,
+          sr,
+          0,
+          [
+            [range(r, 230, 290), 1, 0.05],
+            [range(r, 520, 640), 0.6, 0.035],
+            [range(r, 1050, 1300), 0.25, 0.02],
+          ],
+          range(r, 0.3, 1),
+          0.0022,
+        );
+        const at = Math.round(((k + range(r, -0.3, 0.3)) * n) / taps);
+        mix(out, tap, (at + n) % n, 1, true);
+      }
+      return low(out, sr, 1800, 0.7, true);
+    },
+  },
+  /** A fire that has taken hold: a low roar, and it crackles. */
+  fire: {
+    lufs: -25,
+    takes: 1,
+    loop: true,
+    make: (sr, r): Buf => {
+      const n = seconds(sr, 6.8);
+      const out = low(pink(n, r, true), sr, 420, 0.7, true);
+      const gusts = drift(n, sr, 2.6, r);
+      shape(out, (i) => 0.55 + 0.9 * gusts[i]!);
+      for (let k = 0; k < 90; k += 1) {
+        const long = seconds(sr, range(r, 0.012, 0.05));
+        const snap = shape(
+          band(white(long, r), sr, range(r, 500, 1500), 0.9),
+          attackDecay(sr, 0.0015, range(r, 0.006, 0.02)),
+        );
+        mix(out, snap, Math.floor(r() * n), range(r, 0.3, 1.6), true);
+      }
+      return low(out, sr, 2400, 0.7, true);
+    },
+  },
+  /** Get out! Short and clear, not shrill. */
+  beep: {
+    lufs: -23,
+    takes: 1,
+    out: 0.03,
+    make: (sr): Buf => {
+      const n = seconds(sr, 0.13),
+        out = buf(n);
+      for (let i = 0; i < n; i += 1) {
+        const t = i / sr;
+        out[i] =
+          (Math.sin(TAU * 880 * t) + 0.22 * Math.sin(TAU * 1760 * t)) *
+          Math.min(1, t * 160) *
+          Math.min(1, (n - i) / (sr * 0.03));
+      }
+      return out;
+    },
+  },
+  /** The tank goes: a deep push, a roll after it, and pieces that come down. */
+  blast: {
+    lufs: -13,
+    takes: 2,
+    out: 0.4,
+    make: (sr, r): Buf => {
+      const n = seconds(sr, 2.6),
+        out = buf(n);
+      let phase = 0;
+      for (let i = 0; i < n; i += 1) {
+        const t = i / sr;
+        phase += (34 + 62 * Math.exp(-t * 9)) / sr;
+        out[i] =
+          Math.sin(TAU * phase) *
+          Math.min(1, t * 240) *
+          Math.exp(-t * 4.2) *
+          1.3;
+      }
+      const roll = shape(
+        low(pink(n, r), sr, 620, 0.7),
+        attackDecay(sr, 0.006, 1.5),
+      );
+      mix(out, roll, 0, 1.5);
+      const push = seconds(sr, 0.3);
+      mix(
+        out,
+        shape(band(white(push, r), sr, 900, 0.5), attackDecay(sr, 0.002, 0.13)),
+        0,
+        0.7,
+      );
+      for (let k = 0; k < 7; k += 1)
+        strike(
+          out,
+          sr,
+          range(r, 0.6, 1.8),
+          SHEET.map(([f, g, t]) => [f * range(r, 1.2, 2), g, t * 0.6] as const),
+          range(r, 0.05, 0.16),
+          0.003,
+        );
+      return softClip(low(out, sr, 3000), 0.7);
+    },
+  },
+  /** Bodywork that folds, under the bump of a hard hit. */
+  crunch: {
+    lufs: -18,
+    takes: 4,
+    out: 0.08,
+    make: (sr, r): Buf => {
+      const out = buf(seconds(sr, 0.7));
+      // Many small folds, close together at first.
+      for (let k = 0; k < 16; k += 1)
+        strike(
+          out,
+          sr,
+          0.42 * (k / 16) ** 1.7 + range(r, 0, 0.015),
+          SHEET.map(
+            ([f, g, t]) => [f * range(r, 0.9, 2.1), g, t * 0.35] as const,
+          ),
+          (1 - k / 18) * range(r, 0.4, 1),
+          0.003,
+        );
+      const n = seconds(sr, 0.4);
+      mix(
+        out,
+        shape(band(pink(n, r), sr, 620, 0.6), attackDecay(sr, 0.004, 0.16)),
+        0,
+        0.8,
+      );
+      return low(out, sr, 2300);
+    },
+  },
+  /** Safety glass: it breaks into crumbs, a soft rush and not a high ring. */
+  window: {
+    lufs: -23,
+    takes: 3,
+    out: 0.1,
+    make: (sr, r): Buf => {
+      const out = buf(seconds(sr, 0.8));
+      const n = seconds(sr, 0.3);
+      mix(
+        out,
+        shape(band(white(n, r), sr, 1500, 0.6), attackDecay(sr, 0.002, 0.07)),
+        0,
+        1,
+      );
+      for (let k = 0; k < 42; k += 1) {
+        const f = range(r, 1300, 2300);
+        strike(
+          out,
+          sr,
+          0.02 + 0.6 * r() ** 2,
+          [
+            [f, 1, 0.02],
+            [f * 1.47, 0.3, 0.012],
+          ],
+          range(r, 0.04, 0.2),
+          0.001,
+        );
+      }
+      return low(out, sr, 2800);
     },
   },
   /** "Oye!" of a man and of a woman, and other short calls. */

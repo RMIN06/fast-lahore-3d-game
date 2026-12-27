@@ -15,11 +15,20 @@ import { outdoorBaseAt } from '../../world/interiors';
 import { createNpcSim } from '../../world/npc-world';
 import type { Vec3 } from '../types';
 import { placeAt, worldGames } from './data';
-import { fogSpots } from './fog/game';
+import { byWall, fogSpots } from './fog/game';
 import { placeAll, ROUNDS } from './fog/rules';
+import { FROM_ZAIN, signPlaces } from './fog/signs';
+import { insideBuilding } from './rain/van';
 import { spotsOf } from './photo/spots';
 import { gatesOf } from './race/rules';
-import { ground, pointAlong, walk, walkVia, wayLength } from './routes';
+import {
+  ground,
+  pointAlong,
+  progressOn,
+  walk,
+  walkVia,
+  wayLength,
+} from './routes';
 
 // Every place the games use, checked on the real walking map.
 
@@ -83,6 +92,45 @@ describe('lost in the fog', () => {
         expect(all, `${plan.others} others, seed ${seed}`).toBeDefined();
         expect(apart(all![0]!, from)).toBeGreaterThanOrEqual(plan.near);
       }
+  });
+  test('nobody stands in a building or close to its wall', () => {
+    loadedCampus.campus = campus;
+    const from = ground(query, placeAt(campus, worldGames.fog.start))!;
+    const wrong = fogSpots(from).filter(([x, , z]) => {
+      for (let a = 0; a < 6.28; a += 0.2)
+        if (
+          insideBuilding(campus, x + Math.sin(a) * 1.3, z + Math.cos(a) * 1.3)
+        )
+          return true;
+      return insideBuilding(campus, x, z);
+    });
+    expect(wrong).toEqual([]);
+  });
+  test('his things lie on the way, never close to him', () => {
+    loadedCampus.campus = campus;
+    const from = ground(query, placeAt(campus, worldGames.fog.start))!;
+    const free = (p: Vec3) =>
+      Boolean(ground(query, p, 0.3)) &&
+      groundTypeAt(groundJson as GroundMap, p[0], p[2]) !== PLANTED &&
+      !byWall(p[0], p[2]);
+    const spots = fogSpots(from);
+    let all = 0,
+      rounds = 0;
+    for (const plan of ROUNDS)
+      for (let seed = 1; seed < 15; seed += 1) {
+        const [zain] = placeAll(plan, from, spots, rng(seed))!;
+        const way = walk(query, from, zain!)!;
+        const places = signPlaces(way, free);
+        rounds += 1;
+        all += places.length;
+        for (const { at } of places) {
+          expect(apart(at, zain!)).toBeGreaterThanOrEqual(FROM_ZAIN);
+          expect(free(at)).toBe(true);
+          expect(progressOn(way, at[0], at[2]).aside).toBeLessThan(0.8);
+        }
+      }
+    // Now and then a way has room for two only.
+    expect(all / rounds).toBeGreaterThan(2.4);
   });
 });
 

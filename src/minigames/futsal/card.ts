@@ -1,0 +1,35 @@
+import type { GameCard } from '../types';
+import type { View } from './control';
+
+const KEYS: Readonly<Record<View, GameCard['keys']>> = {
+  side: [
+    ['W A S D', 'run (or the arrow keys)'],
+    ['J', 'pass; without the ball hold it to win the ball'],
+    ['K', 'hold and let go: shoot; without the ball slide'],
+    ['Space', 'trick'],
+    ['Shift', 'sprint'],
+    ['L', 'change player'],
+  ],
+  behind: [
+    ['W A S D', 'run'],
+    ['Mouse', 'look around and aim'],
+    ['Right click', 'pass, or ask for the ball'],
+    ['Hold left mouse', 'shoot, let go in the green'],
+    ['Space', 'trick'],
+    ['Shift', 'sprint'],
+    ['F', 'tackle, with Shift slide'],
+    ['E', 'change player'],
+  ],
+};
+
+let view: View = 'side';
+/** The view that is chosen on the setup screen: its keys stand beside it. */
+export const showKeysOf = (chosen: View): void => void (view = chosen);
+
+/** Beside the setup screen and the pause menu. */
+export const card: GameCard = {
+  goal: 'Futsal on the campus court. Pass to your friends, get past the others and score more goals than they do.',
+  get keys() {
+    return KEYS[view];
+  },
+};

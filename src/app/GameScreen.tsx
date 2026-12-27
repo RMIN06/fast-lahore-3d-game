@@ -41,6 +41,7 @@ import { CameraFx, CameraRest } from '../fx/CameraFx';
 import { ScreenFx } from '../fx/ScreenFx';
 import { GameEscMenu, GoalLine, StartCard } from '../ui/StartCard';
 import { Overlays } from '../ui/Overlays';
+import '../ui/corner.css';
 import { usePlayerStore } from '../state/player-store';
 import { useAppStore } from '../state/app-store';
 import { useDebugStore } from '../state/debug-store';
@@ -48,15 +49,24 @@ import { useSceneStore } from '../state/scene-store';
 import { loadedCampus } from '../world/campus';
 import { campusCamera } from '../systems/campus-geometry';
 import { workBeside } from '../systems/slices';
+import { FriendsButton, useFriendsStore } from '../multiplayer/open';
 
 // Asked for after the campus stands, so the way into the game stays as short.
 const Mystery = lazy(() => import('../mystery/MysteryScene'));
 const MysteryHud = lazy(() => import('../mystery/MysteryHud'));
 const GroupPhoto = lazy(() => import('../group-photo/GroupPhotoScene'));
 const GroupPhotoHud = lazy(() => import('../group-photo/GroupPhotoHud'));
+// Only once the player opens it: playing alone asks for nothing of it.
+const MultiplayerScene = lazy(() => import('../multiplayer/MultiplayerScene'));
+const MultiplayerHud = lazy(() => import('../multiplayer/MultiplayerHud'));
 const Driving = lazy(() => import('../driving/Driving'));
 const DrivingHud = lazy(() => import('../driving/DrivingHud'));
+const Fight = lazy(() => import('../fight/FightScene'));
+const FightHud = lazy(() => import('../fight/FightHud'));
 const ConductHud = lazy(() => import('../ui/ConductHud'));
+const HealthHud = lazy(() => import('../ui/HealthHud'));
+const Accident = lazy(() => import('../ui/Accident'));
+const MiniMap = lazy(() => import('../ui/MiniMap'));
 
 const DevOverlay = import.meta.env.DEV
   ? lazy(() => import('../dev/DevOverlay'))
@@ -78,6 +88,7 @@ export function GameScreen() {
   const placeholders = useDebugStore((s) => s.confidenceColors);
   const scale = useSceneStore((s) => s.scale);
   const worldReady = useSceneStore((s) => s.worldReady);
+  const friends = useFriendsStore((s) => s.on);
   const [webgl] = useState(webglAvailable);
 
   // Before the start everything waits for the page in front.
@@ -156,6 +167,12 @@ export function GameScreen() {
                   <Mystery />
                   <GroupPhoto />
                   <Driving />
+                  <Fight />
+                </Suspense>
+              )}
+              {worldReady && friends && (
+                <Suspense fallback={null}>
+                  <MultiplayerScene />
                 </Suspense>
               )}
               <CameraFx />
@@ -180,6 +197,7 @@ function Screens() {
   const mode = usePlayerStore((s) => s.mode);
   const worldReady = useSceneStore((s) => s.worldReady);
   const overlay = useAppStore((s) => s.overlay);
+  const friends = useFriendsStore((s) => s.on);
   // Only in the published game: in development every file is a request of its own.
   useEffect(
     () => (worldReady && import.meta.env.PROD ? startFetching() : undefined),
@@ -210,7 +228,17 @@ function Screens() {
           <MysteryHud />
           <GroupPhotoHud />
           <DrivingHud />
+          <FightHud />
           <ConductHud />
+          <MiniMap />
+          <HealthHud />
+          <Accident />
+        </Suspense>
+      )}
+      {worldReady && <FriendsButton />}
+      {worldReady && friends && (
+        <Suspense fallback={null}>
+          <MultiplayerHud />
         </Suspense>
       )}
       <WorldOffers />

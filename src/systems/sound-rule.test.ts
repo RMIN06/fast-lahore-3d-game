@@ -25,7 +25,7 @@ const ALLOWED: Record<string, RegExp> = {
   'rooms and machines': /^(room|corridor|hush|fans|ceiling-fan|ac|sizzle)$/,
   'the street': /^(traffic|car|bike|rickshaw|horn)$|^moto-\w+$/,
   animals:
-    /^(sparrow|myna|crow|bulbul|dove|kite|parakeet|flutter|crickets|cricket-near|meow|owl)$/,
+    /^((sparrow|myna|crow|bulbul|dove|parakeet)(-[23])?|flutter|crickets|cricket-near|kite|meow|owl)$/,
   'people: voices, claps, coughs':
     /^(murmur|applause|whisper)$|^crowd-(hum|roar|ooh)$|^cricket-appeal$|^cough-(low|high)$|^call-(friend|deep|seller|high|you)$|^clap-(friend|other)$/,
   'games: balls, bats, wood, paper':
@@ -47,6 +47,12 @@ const ALLOWED: Record<string, RegExp> = {
     /^fx-mystery-(flutter|catch|develop|leaves|wipe|lift|book|drag|tape|press|tooth|bolt|lid|spring|wings|turn|tick|glitter|pocket)$/,
   'the remade games: tools, engines, stones, glass, doors, paper, night animals':
     /^fx-(bike|bomb|caught|demo|drive|exam|lab|laugh|night|paper|quiz|ui)-[\w-]+$/,
+  'driving into things: leaves and twigs, panes of glass':
+    /^fx-(bush|shatter)-[\w-]+$/,
+  'two students push each other: cloth, a dull hit, a breath, a shoe':
+    /^fx-fight-(cloth|tup|thud|breath|shoe)$/,
+  'an accident: a dull hit, a fall, one breath':
+    /^fx-accident-(hit|thud|breath)$/,
   'the duff':
     /^duff-win$|^(well-done|too-bad|checkpoint|go-start)$|^rhythm-(courtyard|long-way|lamps-on|at-the-gate)$/,
 };

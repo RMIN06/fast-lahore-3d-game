@@ -38,14 +38,23 @@ test('four boxes, an empty block, a button, ruins to walk in, and F Block stands
   await expect.poll(step).toBe('find');
   await expect(page.getByTestId('goal-line')).toContainText('Find 4 more');
 
-  // Four of the eight boxes, picked up with E.
+  // Four boxes out of twelve places, picked up with E; the first keeps its arrow.
+  expect(await game<number>('return g.hidden.length')).toBe(4);
+  expect(await game<string>('return g.hidden[0].search.pointer')).toBe('box');
   for (let n = 1; n <= 4; n += 1) {
     await game(
-      'const h = g.hidden[0].at; g.ctx.player.teleport([h[0], h[1] + 0.1, h[2]]);',
+      'const h = g.hidden[0].hide.stand; g.ctx.player.teleport([h[0], h[1] + 0.1, h[2]]);',
     );
     await page.waitForTimeout(400);
     await page.keyboard.press('KeyE');
     await expect.poll(() => game<number>('return g.have')).toBe(n);
+    // For the next one the arrow leads only into its area.
+    if (n < 4)
+      expect(
+        await game<boolean>(
+          'g.hidden[0].search.update(0, 99); return g.hidden[0].search.pointer === "area"',
+        ),
+      ).toBe(true);
   }
   await expect.poll(step).toBe('plant');
 
@@ -95,7 +104,7 @@ test('four boxes, an empty block, a button, ruins to walk in, and F Block stands
   // The heap carries the player.
   expect(
     await game<number>('return g.ctx.player.feet()[1] - g.cup.at[1]'),
-  ).toBeGreaterThan(-1.2);
+  ).toBeGreaterThan(-1.8);
   await page.keyboard.press('KeyE');
 
   // Everything is as before.

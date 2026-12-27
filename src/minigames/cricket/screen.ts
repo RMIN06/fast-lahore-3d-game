@@ -1,6 +1,7 @@
 import type { Ground, Play } from './play';
 import { Tv, jump } from '../sports/tv';
-import type { Tone } from '../sports/tv';
+import type { Bar, Tone } from '../sports/tv';
+import './cricket.css';
 
 export type { Bar, Key, Tone } from '../sports/tv';
 
@@ -130,6 +131,11 @@ export class Screen extends Tv {
           ? 'is-out'
           : '';
     super.big(word, sub, tone, sort);
+  }
+  /** `small`: only at the edge of the eye, the ball itself shows the moment. */
+  bar(b: Bar | undefined, small = false) {
+    super.bar(b);
+    this.root?.classList.toggle('is-small-bar', small);
   }
   /** Exact state for tests: seconds until the ball is at the bat. */
   due(seconds: number | undefined, way = '', fit = '') {

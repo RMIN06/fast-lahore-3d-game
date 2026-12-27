@@ -1,15 +1,18 @@
 import type { Surface } from '../systems/audio';
+import type { Bird } from '../systems/audio-scene';
 import type { BallKind, BounceSurface } from '../systems/audio-events';
 import type { Recipe } from '../fx/recipe';
 import { TOPICS } from '../fx/sounds';
 import { RHYTHMS } from '../systems/duff';
 import { level, seeded, tidy } from './audio-dsp';
 import type { Buf } from './audio-dsp';
+import { turnsOf } from './audio-birds';
 import * as cafe from './audio-synth-cafe';
 import * as crowd from './audio-synth-crowd';
 import * as duff from './audio-synth-duff';
 import * as games from './audio-synth-games';
 import * as life from './audio-synth-life';
+import * as insects from './audio-synth-insects';
 import * as nature from './audio-synth-nature';
 import * as room from './audio-synth-classroom';
 import * as places from './audio-synth-places';
@@ -129,7 +132,7 @@ const HALF = { half: true };
     once(-35, 3, (sr, r) => games.tap(sr, r, 1650, 0.0008)),
   );
   add('air', loop(-38.5, nature.openAir, true));
-  add('leaves', loop(-38, nature.leaves));
+  add('leaves', loop(-38, nature.leaves, true));
   for (const s of SURFACES)
     add(
       `run-${s}`,
@@ -236,43 +239,46 @@ const HALF = { half: true };
 }
 {
   const add = within('birds');
-  add('sparrow', once(-31, 6, nature.sparrow));
-  add('myna', once(-28.5, 6, nature.myna, HALF));
-  add('crow', once(-26.5, 5, nature.crow, HALF));
-  add('bulbul', once(-30.5, 5, nature.bulbul, HALF));
-  add('dove', once(-33, 4, nature.dove, HALF));
-  add('kite', once(-32, 3, nature.kite, HALF));
-  add('parakeet', once(-30, 3, nature.parakeet));
+  // Several names for one bird: the director takes turns with them, so that no
+  // call comes again within half a minute (audio-birds.ts).
+  const bird = (
+    name: Bird,
+    takes: number,
+    lufs: number,
+    make: Recipe['make'],
+  ) =>
+    turnsOf(name).forEach((turn) => add(turn, once(lufs, takes, make, HALF)));
+  bird('sparrow', 3, -34, nature.sparrow);
+  bird('myna', 3, -30, nature.myna);
+  bird('crow', 2, -28, nature.crow);
+  bird('bulbul', 3, -31, nature.bulbul);
+  bird('dove', 3, -32, nature.dove);
+  bird('kite', 2, -33, nature.kite);
+  bird('parakeet', 2, -33, nature.parakeet);
   add('flutter', once(-39, 3, nature.flutter));
 }
 {
   const add = within('night');
-  add('crickets', loop(-38, nature.nightBed, true));
-  add(
-    'cricket-near',
-    loop(
-      -36,
-      (sr, r, t) => nature.cricket(sr, r, 7.3 + 1.9 * t, t === 2),
-      true,
-      3,
-    ),
-  );
+  // Averages over a loop full of rests: a chirp itself is about 8 dB louder.
+  add('crickets', loop(-44, insects.nightBed, true));
+  add('cricket-near', loop(-48, insects.nearCricket, true));
 }
 {
   const add = within('rain');
-  add('rain', loop(-30, nature.rain));
+  add('rain', loop(-30, nature.rain, true));
   add('room-rain', loop(-36, nature.rainRoof, true));
+  add('step-wet', once(-44, 6, nature.wetStep));
   add('thunder', once(-25, 3, nature.thunder, { out: 1.2, ...HALF }));
 }
 {
   const add = within('water');
   add(
     'fountain',
-    loop(-32, (sr, r) => nature.fountain(sr, r, 9.7, true)),
+    loop(-32, (sr, r) => nature.fountain(sr, r, 31, true), true),
   );
   add(
     'jets',
-    loop(-36, (sr, r) => nature.fountain(sr, r, 7.9, false)),
+    loop(-36, (sr, r) => nature.fountain(sr, r, 37, false), true),
   );
 }
 {
@@ -332,15 +338,15 @@ const HALF = { half: true };
   add('swing', once(-31, 4, games.swing));
   add(
     'whistle',
-    once(-26, 2, (sr, r) => games.whistle(sr, r, 0.38)),
+    once(-29, 2, (sr, r) => games.whistle(sr, r, 0.38)),
   );
   add(
     'whistle-long',
-    once(-26, 2, (sr, r) => games.whistle(sr, r, 1.15)),
+    once(-29, 2, (sr, r) => games.whistle(sr, r, 1.15)),
   );
   add('applause', once(-27, 3, games.applause, { out: 0.2 }));
   add('crowd-hum', once(-25, 3, crowd.crowdHum, { out: 0.2, half: true }));
-  add('crowd-roar', once(-17, 3, crowd.crowdRoar, { out: 0.2 }));
+  add('crowd-roar', once(-19, 3, crowd.crowdRoar, { out: 0.2 }));
   add('crowd-ooh', once(-21, 2, crowd.crowdOoh, { out: 0.2 }));
   add('cricket-appeal', once(-19, 3, crowd.appeal, { out: 0.1 }));
   for (const b of BALLS)
@@ -479,7 +485,9 @@ for (const { topic, recipes: made } of TOPICS) {
     add(`fx-${topic}-${name}`, recipe);
 }
 
-export const namesOf = (group: Group): readonly string[] => groups.get(group)!;
+/** Nothing for a topic nobody has made: a missing sound must not stop the game. */
+export const namesOf = (group: Group): readonly string[] =>
+  groups.get(group) ?? [];
 export const SOUND_NAMES: readonly string[] = [...recipes.keys()];
 export const recipeOf = (name: string) => recipes.get(name);
 export const isLoop = (name: string) => Boolean(recipes.get(name)?.loop);

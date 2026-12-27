@@ -173,6 +173,7 @@ test('each place really plays its own sounds, with steps, clicks and echo', asyn
   const end = await playing(page);
   expect(end.dropped).toBe(0);
   expect(end.voices).toBeLessThanOrEqual(30);
-  expect(end.megabytes).toBeLessThan(120);
+  // Every group once, never more: 122 since the birds have more recordings (27 December).
+  expect(end.megabytes).toBeLessThan(130);
   expect(errors).toEqual([]);
 });

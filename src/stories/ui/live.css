@@ -182,19 +182,6 @@
   color: var(--sun);
   font: 600 20px/1.2 var(--sign);
 }
-.live__keys {
-  position: absolute;
-  bottom: 5%;
-  left: 50%;
-  display: flex;
-  gap: 20px;
-  padding: 7px 16px !important;
-  border-radius: 9px;
-  background: #0c1130c4;
-  font: 600 16px/1.3 var(--sign);
-  white-space: nowrap;
-  transform: translateX(-50%);
-}
 .live__photo {
   position: absolute;
   bottom: 24px;

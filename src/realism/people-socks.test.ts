@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import type { BufferGeometry, SkinnedMesh } from 'three';
-import { PEOPLE, peopleSource, PersonRig, VEILED } from './people';
+import { peopleSource, PersonRig } from './people';
 import type { PersonAsset, PersonId } from './people';
 import type { ClipSet } from './people-clips';
 import {
@@ -10,7 +10,7 @@ import {
   realClips,
 } from './people-fixture';
 import { parseSocks, shoesOf, withoutShoes } from './people-socks';
-import type { SockSet, VeilSet } from './people-socks';
+import type { SockSet } from './people-socks';
 import { HAIR_STYLES, SKIN_TONES } from '../systems/save';
 import { personFor } from '../world/character-mesh';
 import { WORSHIPPERS } from '../world/npc-meshes';
@@ -31,7 +31,6 @@ const MAT = 0.015;
 
 let clips: ClipSet;
 let socks: SockSet;
-let veils: VeilSet;
 let realPerson: (id: PersonId) => PersonAsset;
 const bodies = new Map<PersonId, PersonAsset>();
 
@@ -39,7 +38,6 @@ beforeAll(async () => {
   clips = realClips();
   installStandIns(clips);
   socks = await peopleSource.socks(clips);
-  veils = await peopleSource.veils(clips);
   realPerson = await openBodies(clips);
   for (const id of WHO) bodies.set(id, realPerson(id));
 }, 60_000);
@@ -98,7 +96,9 @@ describe('socks', () => {
       );
       expect(kept.some((v) => isShoe(v))).toBe(false);
       expect(after.filter((v) => v >= old)).toHaveLength(index.length);
-      for (const v of after) expect(mask[v * 4 + 3]).toBe(v < old ? 0 : 255);
+      const worn = body.geometry.getAttribute('mask').array;
+      for (const v of after)
+        expect(mask[v * 4 + 3]).toBe(v < old ? worn[v * 4 + 3] : 255);
     });
   });
 
@@ -146,65 +146,6 @@ describe('socks', () => {
   });
 });
 
-describe('a dupatta over the head', () => {
-  test('for every woman without a scarf, in one small file', () => {
-    expect([...veils.keys()].sort()).toEqual([...VEILED].sort());
-    for (const id of WHO.filter((w) => w.startsWith('student_f')))
-      expect(VEILED.has(id) || id === 'student_f4', id).toBe(true);
-    expect(personFile('veils').byteLength).toBeLessThan(220_000);
-  });
-
-  test.each([...VEILED])('%s: hair, bag and neck go, the face stays', (id) => {
-    const body = bodies.get(id)!;
-    const isHair = (mask: ArrayLike<number>, v: number) =>
-      Math.abs(mask[v * 4]! - 0.68 * 255) < 3 && mask[v * 4 + 1]! < 128;
-    const { geometry, ranges } = withoutShoes(
-      body,
-      socks.get(id)!,
-      veils.get(id)!,
-    );
-    const mask = geometry.getAttribute('mask').array;
-    const position = geometry.getAttribute('position').array;
-    ranges.forEach((range, level) => {
-      const all = corners(geometry, range);
-      expect(all.some((v) => isHair(mask, v))).toBe(false);
-      const veil = all.filter(
-        (v) => mask[v * 4 + 3] === 255 && mask[v * 4 + 2]! > 0,
-      );
-      expect(veil).toHaveLength(veils.get(id)![level]!.index.length);
-      const y = veil.map((v) => position[v * 3 + 1]!);
-      const { height } = PEOPLE[id];
-      expect(Math.max(...y)).toBeGreaterThan(height - 0.02);
-      expect(Math.max(...y)).toBeLessThan(height + 0.06);
-      expect(Math.min(...y)).toBeLessThan(height * 0.76);
-      const face = all.filter(
-        (v) =>
-          mask[v * 4 + 1]! > 127 &&
-          position[v * 3 + 1]! > height - 0.25 &&
-          position[v * 3 + 2]! < -0.05,
-      );
-      expect(face.length).toBeGreaterThan([600, 200, 40][level]!);
-    });
-  });
-
-  test('she draws it on for the prayer and takes it off again', async () => {
-    const rig = new PersonRig('student_f2', 0.3);
-    const body = realPerson('student_f2');
-    rig.attach(body, clips);
-    rig.shoesOff = true;
-    await new Promise((done) => setTimeout(done, 20));
-    const mesh = rig.group.children[0] as SkinnedMesh;
-    const before = body.geometry.getAttribute('position').count;
-    const extra = [...socks.get('student_f2')!, ...veils.get('student_f2')!];
-    expect(mesh.geometry.getAttribute('position').count).toBe(
-      before + extra.reduce((n, p) => n + p.position.length / 3, 0),
-    );
-    rig.shoesOff = false;
-    expect(mesh.geometry).toBe(body.geometry);
-    rig.dispose();
-  });
-});
-
 describe('taking the shoes off', () => {
   const settle = () => new Promise((done) => setTimeout(done, 20));
   const meshOf = (rig: PersonRig) => rig.group.children[0] as SkinnedMesh;
@@ -234,7 +175,7 @@ describe('taking the shoes off', () => {
 
   test('people without socks keep their shoes on, and a short prayer leaves no socks behind', async () => {
     const guard = new PersonRig('guard', 0.3);
-    guard.attach(realPerson('student_m1'), clips);
+    guard.attach({ ...realPerson('student_m1'), person: 'guard' }, clips);
     guard.shoesOff = true;
     await settle();
     expect(guard.shoesOff).toBe(false);

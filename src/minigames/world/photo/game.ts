@@ -2,7 +2,7 @@ import type { PerspectiveCamera } from 'three';
 import { playSound } from '../../../systems/audio-events';
 import { WEATHERS } from '../../../systems/weather';
 import { loadedCampus } from '../../../world/campus';
-import type { MiniGameContext } from '../../types';
+import type { MiniGameContext, MiniGameHud } from '../../types';
 import { bestOf, noteBest, stars } from '../best';
 import { WorldGame } from '../flow';
 import {
@@ -30,6 +30,8 @@ import type { Spot } from './spots';
 export const start = (ctx: MiniGameContext) => new PhotoHunt(ctx);
 
 const KEY = 'photohunt';
+/** Closer than this, direction and zoom begin to count (m). */
+const HERE = 9;
 const STEPS = ['choice1', 'choice2', 'choice3'] as const;
 
 class PhotoHunt extends WorldGame {
@@ -53,6 +55,8 @@ class PhotoHunt extends WorldGame {
         `You have ${TRIES} tries for each picture; the best one counts.`,
       ],
       keys: [
+        ['W A S D', 'walk (Shift: run)'],
+        ['Mouse', 'aim the camera'],
         ['Click', 'take the photo'],
         ['Wheel', 'zoom (or 1 2 3)'],
         ['E', `show the way (−${HINT_COST})`],
@@ -71,7 +75,7 @@ class PhotoHunt extends WorldGame {
     });
     this.spots = chooseSpots(
       spotsOf(loadedCampus.campus),
-      ctx.player.feet(),
+      ctx.from ?? ctx.player.feet(),
       ctx.random,
     );
     ctx.listen(window, 'wheel', (e) => {
@@ -173,6 +177,36 @@ class PhotoHunt extends WorldGame {
   protected help() {
     return `Click: photo · Wheel or 1 2 3: zoom · E: show the way (−${HINT_COST}) · Right click: skip · Esc: leave`;
   }
+  override hud(): MiniGameHud {
+    return { ...super.hud(), keys: this.keys() };
+  }
+  /** Far away one walks; close by one aims, zooms and takes the photo. */
+  private keys(): NonNullable<MiniGameHud['keys']> {
+    if (!this.spot) return [];
+    const { round, match } = this,
+      left = TRIES - round.tries;
+    const tries = `photo (${left} ${left === 1 ? 'try' : 'tries'} left)`;
+    const way = round.hint
+      ? []
+      : ([['E', `show the way (−${HINT_COST})`]] as const);
+    const skip = ['Right click', 'skip this picture'] as const;
+    if (match.distance >= HERE)
+      return [
+        ['W A S D', round.hint ? 'follow the arrow' : 'walk to the place'],
+        ['Shift', 'run'],
+        ['Click', tries],
+        ...way,
+        skip,
+      ];
+    return [
+      ['W A S D', 'small steps'],
+      ['Mouse', 'aim like the picture'],
+      ['Wheel', 'zoom (or 1 2 3)'],
+      ['Click', photoScore(match) >= 90 ? 'now: take it!' : tries],
+      ...way,
+      skip,
+    ];
+  }
   protected extra() {
     const { spot, match, round } = this;
     const near = warmth(match.distance),
@@ -184,7 +218,7 @@ class PhotoHunt extends WorldGame {
           ? ('warn' as const)
           : ('bad' as const);
     // Direction and zoom would only confuse somebody at the wrong end of the campus.
-    const here = match.distance < 9;
+    const here = match.distance < HERE;
     return {
       ...(spot
         ? {

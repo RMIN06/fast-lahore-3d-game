@@ -1,12 +1,9 @@
 import {
   BoxGeometry,
   Group,
-  InstancedMesh,
-  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
-  Quaternion,
   Shape,
   ShapeGeometry,
   Vector3,
@@ -17,6 +14,7 @@ import type { FxLoop } from '../../fx/sound';
 import { heartbeat, shake, slowMotion } from '../../fx/screen';
 import { useAppStore } from '../../state/app-store';
 import { reward } from '../../state/conduct-store';
+import { flat } from '../../state/flat';
 import { npcCurtain, walkMap } from '../../state/npc-store';
 import { taskData, useTaskStore } from '../../state/task-store';
 import { playSound } from '../../systems/audio-events';
@@ -28,12 +26,12 @@ import type { Pace } from '../../systems/player-controller';
 import { DEFAULT_AVATAR } from '../../systems/save';
 import { loadedCampus } from '../../world/campus';
 import { interiorLayouts } from '../../world/interiors';
-import { Athlete } from '../sports/athlete';
 import { HEAD_HANDS } from '../sports/motion-basketball';
 import { KNEE_SLIDE, SHOULDER, SHOULDER_L } from '../sports/motion-futsal';
 import { Players } from '../sports/players';
 import type { MiniGameContext, MiniGameResult, Session, Vec3 } from '../types';
 import { ground, pointAlong } from '../world/routes';
+import { insideBuilding } from '../world/rain/van';
 import { venueOf } from '../venue';
 import type { Venue } from '../venue';
 import { Talk } from './hud';
@@ -72,6 +70,8 @@ import { Papers } from './rush-papers';
 import { Passers } from './rush-people';
 import type { Passer } from './rush-people';
 import { RushPhone } from './rush-phone';
+import { LateRunner } from './rush-steps';
+import { LeafLens, leafMapOf } from './rush-view';
 import { CUT, ClassStage, clamp, ease, wrap } from './stage';
 import { TeacherActor } from './teacher';
 import { TEACHERS } from './teachers';
@@ -97,7 +97,6 @@ const ARROWS = 11,
   GAP = 1.5;
 /** The class moves when the player is this near (m). */
 const OPEN = 34;
-const UP = new Vector3(0, 1, 0);
 export const PACE: Pace = { walk: 2, sprint: 5.4 };
 const STILL: Pace = { walk: 0, sprint: 0 };
 /** The door begins to close here, and falls shut so many seconds later. */
@@ -112,10 +111,11 @@ const TOUCH = 0.52;
 /** Looks for a straight line along the way, the longest first (m). */
 const LOOKS = [2.4, 1.5, 0.9, 0.5, 0.25] as const;
 
+/** Zain only says what is true: somebody is late, and runs. */
 const EXCUSES = [
-  'Sir, still parking the bike!',
-  'Sir, just now I saw them at the stairs!',
-  'Sir, one minute, the lace is open!',
+  'Sir, they are running here, one minute please!',
+  'Sir, late, yes. But faster than the bus!',
+  'Sir, no good reason. Only very fast legs!',
 ];
 const BUMPED = [
   'Oye! Dekh ke, yaar!',
@@ -135,9 +135,9 @@ export class AttendanceRush implements Session {
   private readonly who: Teacher;
   private readonly me: string;
   private readonly body: 'male' | 'female';
-  private readonly arrows: InstancedMesh | undefined;
+  private readonly arrows: Group | undefined;
   private readonly players = new Players();
-  private readonly you: Athlete;
+  private readonly you: LateRunner;
   private readonly papers: Papers;
   private readonly owned: { dispose(): void }[] = [];
   private readonly undo: (() => void)[] = [];
@@ -206,10 +206,7 @@ export class AttendanceRush implements Session {
   private readonly goalAt = new Vector3();
 
   private readonly spot = { x: 0, y: 0, z: 0, yaw: 0 };
-  private readonly m = new Matrix4();
-  private readonly q = new Quaternion();
   private readonly p = new Vector3();
-  private readonly s = new Vector3(1, 1, 1);
 
   constructor(
     private readonly ctx: MiniGameContext,
@@ -236,7 +233,7 @@ export class AttendanceRush implements Session {
       useTaskStore.getState().setSeated(undefined);
       if (free) ctx.player.teleport(free);
     }
-    this.you = new Athlete(
+    this.you = new LateRunner(
       this.players.figure({
         id: 'you',
         body: avatar.body,
@@ -297,6 +294,11 @@ export class AttendanceRush implements Session {
     add(0.215, 0.3, 0.018, '#f4f2ea');
     return g;
   }
+  /**
+   * Eleven small meshes. As instances their places are a buffer, written while
+   * the graphics chip still reads the last picture from it; the wait for that
+   * took half of every frame (see also realism/held).
+   */
   private chevrons() {
     const v = new Shape();
     v.moveTo(-0.3, -0.12);
@@ -305,20 +307,21 @@ export class AttendanceRush implements Session {
     v.lineTo(0.3, -0.28);
     v.lineTo(0, 0.04);
     v.lineTo(-0.3, -0.28);
-    const arrows = new InstancedMesh(
-      // Lies on the floor, the tip to −z.
-      new ShapeGeometry(v).rotateX(-Math.PI / 2),
+    // Lies on the floor, the tip to −z.
+    const shape = this.own(new ShapeGeometry(v).rotateX(-Math.PI / 2));
+    const paint = this.own(
       new MeshBasicMaterial({
         color: '#ffc978',
         transparent: true,
         opacity: 0.8,
         depthWrite: false,
-        side: 2,
+        // Seen from above only. Both sides of something see-through would be drawn
+        // twice, and three.js looks up the shader anew each time.
       }),
-      ARROWS,
     );
+    const arrows = new Group();
+    for (let i = 0; i < ARROWS; i += 1) arrows.add(new Mesh(shape, paint));
     arrows.name = 'arrows';
-    arrows.frustumCulled = false;
     arrows.visible = false;
     this.ctx.scene.add(arrows);
     return arrows;
@@ -346,7 +349,7 @@ export class AttendanceRush implements Session {
     const rooms = layouts
       .flatMap((l) => l.floors.flatMap((f) => f.rooms))
       .filter((r) => r.kind === 'classroom');
-    const from = ctx.player.feet();
+    const from = ctx.from ?? ctx.player.feet();
     let best: { venue: Venue; path: Vec3[]; off: number } | undefined;
     for (let i = 0; i < 18 && best?.off !== 0; i += 1) {
       const r = rooms[Math.floor(ctx.random() * rooms.length)]!;
@@ -574,6 +577,8 @@ export class AttendanceRush implements Session {
     this.play(dt);
     this.move(dt);
     this.lesson(dt);
+    // The class is not drawn yet, but it goes on coming in.
+    if (!this.stage?.frame.visible) this.stage?.arrive();
     this.passers?.update(dt, this.ctx.player.feet());
     for (const f of this.floors) {
       f.things.visible = this.phase !== 'fall';
@@ -1433,6 +1438,7 @@ export class AttendanceRush implements Session {
         : far;
     p.set(back[0], back[1], back[2]).multiplyScalar(arm).add(aim);
     const camera = ctx.camera as PerspectiveCamera;
+    const jump = this.cut;
     if (this.cut) {
       this.eye.copy(p);
       this.fov = fov;
@@ -1456,9 +1462,10 @@ export class AttendanceRush implements Session {
       this.fov += (fov - this.fov) * ease(4.5, dt);
     }
     if ((ctx.R as unknown) && (ctx.world as unknown)) this.keepOff(yaw);
-    camera.position.copy(this.eye);
+    camera.position.copy(this.outOfLeaves(dt, jump));
     camera.up.set(0, 1, 0);
-    camera.lookAt(aim);
+    // Above a bush the lens still looks along the way, not down at the grass.
+    camera.lookAt(aim.x, aim.y + 0.5 * this.leaves.lift, aim.z);
     this.lean *= Math.exp(-dt * 5);
     camera.rotateZ(this.lean + this.side);
     if (Math.abs(camera.fov - this.fov) > 0.02 || camera.near !== 0.04) {
@@ -1509,6 +1516,39 @@ export class AttendanceRush implements Session {
     return this.lane;
   }
   private lane = 0.34;
+
+  /** No bush and no crown between the lens and the runner (rush-view.ts). */
+  private outOfLeaves(dt: number, jump: boolean) {
+    const { ctx, aim, eye, leaves, lensAt, lensTo } = this;
+    aim.toArray(lensTo);
+    eye.toArray(lensAt);
+    leaves.move(
+      dt,
+      lensTo,
+      lensAt,
+      !insideBuilding(loadedCampus.campus, aim.x, aim.z),
+      jump,
+    );
+    const { p } = this;
+    p.fromArray(lensAt);
+    if (!(leaves.lift || leaves.side) || !(ctx.R as unknown)) return p;
+    // Higher or to the side there may be a wall.
+    p.sub(aim);
+    const d = p.length();
+    p.divideScalar(d);
+    const free = cameraArmLength(
+      ctx.R,
+      ctx.world,
+      lensTo,
+      [p.x, p.y, p.z],
+      d,
+      ctx.player.collider,
+    );
+    return p.multiplyScalar(Math.min(d, free)).add(aim);
+  }
+  private readonly leaves = new LeafLens(leafMapOf(flat.plants));
+  private readonly lensAt: Vec3 = [0, 0, 0];
+  private readonly lensTo: Vec3 = [0, 0, 0];
 
   private camera(dt: number) {
     const { feet, phase, aim, you } = this;
@@ -1690,20 +1730,19 @@ export class AttendanceRush implements Session {
     const flow = (this.clock * 1.4) % GAP;
     for (let i = 0; i < ARROWS; i += 1) {
       const ahead = gone + 1.4 + i * GAP + flow;
-      if (along(path, ahead, spot)) {
-        this.p.set(spot.x, spot.y + 0.05, spot.z);
+      const arrow = arrows.children[i]!;
+      arrow.visible = along(path, ahead, spot);
+      if (arrow.visible) {
+        arrow.position.set(spot.x, spot.y + 0.05, spot.z);
         const edge = Math.min(
           1,
           (ARROWS - i - flow / GAP) / 3,
           i + flow / GAP + 0.3,
         );
-        this.s.setScalar(Math.max(0.01, edge));
-      } else this.s.setScalar(0);
-      this.q.setFromAxisAngle(UP, spot.yaw);
-      this.m.compose(this.p, this.q, this.s);
-      arrows.setMatrixAt(i, this.m);
+        arrow.scale.setScalar(Math.max(0.01, edge));
+        arrow.rotation.y = spot.yaw;
+      }
     }
-    arrows.instanceMatrix.needsUpdate = true;
   }
 
   // --------------------------------------------------------------------- hud
@@ -1795,13 +1834,43 @@ export class AttendanceRush implements Session {
           ? 'You tip to the left: press D'
           : 'You tip to the right: press A';
       case 'push':
-        return 'Shut! Push';
+        return 'The door is shut. You push it open...';
       case 'in':
         return this.t > 1.5
           ? `Press Space: "Present, ${this.title}!"`
           : undefined;
       default:
         return undefined;
+    }
+  }
+
+  /** What a hand can do now: at the door, at a wet floor, and on the way. */
+  private keys(): ClassroomHud['keys'] {
+    const { feet, roll } = this;
+    switch (this.phase) {
+      case 'run': {
+        const run = { key: 'W + Shift', label: 'run' };
+        if (this.wayToDoor() < CLOSING && this.leads(this.toDoor()))
+          return this.closing >= 0 && !this.pushed
+            ? [{ key: 'Space', label: 'slide in' }, run]
+            : [run];
+        const at: Vec3 = [feet.x, feet.y, feet.z];
+        const wet = this.floors.some((f) => !f.used && f.far(at) < 11);
+        return [
+          wet ? { key: 'Let go of Shift', label: 'walk, wet floor' } : run,
+          { key: 'A D', label: 'dodge' },
+          { key: 'E', label: '"Side please!"' },
+          ...(roll.excused ? [] : [{ key: 'F', label: 'Zain asks for time' }]),
+        ];
+      }
+      case 'slip':
+        return [{ key: this.tips < 0 ? 'D' : 'A', label: 'keep your balance' }];
+      case 'in':
+        return this.t > 1.5
+          ? [{ key: 'Space', label: `"Present, ${this.title}!"` }]
+          : [];
+      default:
+        return [];
     }
   }
 
@@ -1836,20 +1905,7 @@ export class AttendanceRush implements Session {
       captions: this.talk.shown,
       toast: this.talk.toast,
       card: this.card(),
-      keys:
-        phase === 'run'
-          ? [
-              { key: 'Shift', label: 'run' },
-              { key: 'E', label: '"Side please!"' },
-              ...(roll.excused
-                ? []
-                : [{ key: 'F', label: 'once: Zain finds an excuse' }]),
-            ]
-          : phase === 'slip'
-            ? [{ key: this.tips < 0 ? 'D' : 'A', label: 'keep your balance' }]
-            : phase === 'in' && this.t > 1.5
-              ? [{ key: 'Space', label: `"Present, ${this.title}!"` }]
-              : [],
+      keys: this.keys(),
       state: [
         phase,
         this.room.id,
@@ -1899,11 +1955,7 @@ export class AttendanceRush implements Session {
     camera.fov = this.lens.fov;
     camera.near = this.lens.near;
     camera.updateProjectionMatrix();
-    if (!this.arrows) return;
-    this.arrows.removeFromParent();
-    this.arrows.geometry.dispose();
-    (this.arrows.material as MeshBasicMaterial).dispose();
-    this.arrows.dispose();
+    this.arrows?.removeFromParent();
   }
 }
 

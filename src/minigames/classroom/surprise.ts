@@ -187,6 +187,7 @@ export class SurpriseQuiz implements Session {
   private lastTick = 99;
   private marking = -1;
   private hideHead = false;
+  private onCard = 0;
   private nudged = false;
   private shutting = false;
   /** Since then the bundle waits at the player's desk (s, of the phase). */
@@ -239,9 +240,11 @@ export class SurpriseQuiz implements Session {
     this.book = Book.of(stage);
     this.pencil = stage.frame.getObjectByName('own-desk')?.children[1];
 
-    this.set = nextSet('quiz', quizSets().length, ctx.random);
+    this.set = ctx.luck
+      ? Math.floor(ctx.luck('set')() * quizSets().length)
+      : nextSet('quiz', quizSets().length, ctx.random);
     const set = quizSets()[this.set]!;
-    this.answers = new Answers(paperOf(set, ctx.random));
+    this.answers = new Answers(paperOf(set, ctx.luck?.('paper') ?? ctx.random));
     const { profile } = useAppStore.getState();
     this.paper = new QuizPaper(stage, this.answers, {
       set: set.name,
@@ -432,6 +435,7 @@ export class SurpriseQuiz implements Session {
 
   /** Under the start card: the lesson goes on, nothing has begun. */
   whileCard(dt: number) {
+    this.stage.warmOnCard((this.onCard += dt));
     this.scene(dt);
   }
 
@@ -1311,6 +1315,42 @@ export class SurpriseQuiz implements Session {
     }
   }
 
+  /** The keys that do something now. */
+  private get keys(): ClassroomHud['keys'] {
+    const { answers, phase, t } = this;
+    const e = (label: string) => ({ key: 'E', label });
+    const turn = { key: 'Space', label: 'turn the sheet' };
+    switch (phase) {
+      case 'books':
+        return this.shutting ? [] : [e('close your book')];
+      case 'deal':
+        return this.got === 0 && !this.taking && waits(this.mine)
+          ? [e('take one paper')]
+          : [];
+      case 'write': {
+        const tick = { key: '1–4 or click', label: 'tick a box' };
+        const rest = [
+          turn,
+          { key: 'A D', label: 'hold: ask a neighbour' },
+          { key: 'W', label: 'hold: look up' },
+        ];
+        return answers.full
+          ? [e('hand it in'), tick, ...rest]
+          : [tick, ...rest, e(this.wantHand ? 'hand in anyway' : 'hand in')];
+      }
+      case 'collect':
+        return this.got > 0 && !this.taking && waits(this.mine)
+          ? [e('hand your paper in')]
+          : [];
+      case 'mark':
+        return t > 0.8 && this.marking < COUNT ? [e('mark it faster')] : [];
+      case 'back':
+        return t > 0.8 ? [e('stand up'), turn] : [];
+      default:
+        return [];
+    }
+  }
+
   hud() {
     const { phase, stage, answers } = this;
     const live = phase === 'write';
@@ -1334,21 +1374,7 @@ export class SurpriseQuiz implements Session {
           : [],
       captions: stage.talk.shown,
       toast: stage.talk.toast,
-      keys: live
-        ? [
-            { key: '1 – 4', label: 'or click: tick' },
-            { key: 'Space', label: 'turn the sheet' },
-            { key: 'W', label: 'hold: look up' },
-            { key: 'A D', label: 'hold: ask a neighbour' },
-          ]
-        : phase === 'back'
-          ? [
-              { key: 'E', label: 'stand up' },
-              { key: 'Space', label: 'turn the sheet' },
-            ]
-          : phase === 'mark'
-            ? [{ key: 'E', label: 'mark it faster' }]
-            : [],
+      keys: this.keys,
       compact: true,
       reads: true,
       watched: live && this.leaning ? Math.min(1, this.seen) : 0,

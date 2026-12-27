@@ -150,10 +150,6 @@
 .board-panel .minigame-hud__question button {
   justify-content: flex-start;
 }
-.board-panel__help {
-  font-size: 12.5px;
-  line-height: 1.4;
-}
 /* At the table the mouse is free, and nothing may cover the board. */
 :root:has(.board-panel)
   :is(.crosshair, .hud-heading, .hud-location, .hud-task) {
@@ -168,8 +164,7 @@
     gap: 6px;
     padding: 8px 10px;
   }
-  .board-panel h2,
-  .board-panel__help {
+  .board-panel h2 {
     display: none;
   }
   .board-panel__now strong {

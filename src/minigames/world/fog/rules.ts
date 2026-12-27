@@ -18,10 +18,33 @@ export interface RoundPlan {
   limit: number;
   /** How far one sees (m). */
   sight: number;
+  /** How wrong the arc at the edge of the picture may be (radians); none: no arc. */
+  arc?: number;
+  /** The way to the friend is at most this many times the straight line: no block stands between. */
+  direct?: number;
+  /** Tells whether one gets closer. */
+  warm?: boolean;
 }
 export const ROUNDS: readonly RoundPlan[] = [
-  { others: 1, near: 38, far: 60, limit: 120, sight: 30 },
-  { others: 3, near: 55, far: 85, limit: 150, sight: 24, strolls: 32 },
+  {
+    others: 1,
+    near: 38,
+    far: 60,
+    limit: 120,
+    sight: 30,
+    arc: 0.26,
+    direct: 1.15,
+    warm: true,
+  },
+  {
+    others: 3,
+    near: 55,
+    far: 85,
+    limit: 150,
+    sight: 24,
+    strolls: 32,
+    arc: 0.61,
+  },
   {
     others: 4,
     near: 70,
@@ -48,8 +71,10 @@ export interface Voice {
   /** What the call means, for captions. */
   words: string;
   clapWords?: string;
-  /** What a stranger says when one taps the shoulder. */
+  /** What a stranger says when one asks for Zain. */
   oops: string;
+  /** Knows nothing and points anywhere. */
+  liar?: boolean;
 }
 export const FRIEND: Voice = {
   name: 'Zain',
@@ -85,6 +110,7 @@ export const OTHERS: readonly Voice[] = [
     words: 'Haan? Kaun?',
     clapWords: 'clap-clap … clap',
     oops: 'Nice clapping, right? But I am not Zain.',
+    liar: true,
   },
 ];
 
@@ -100,12 +126,14 @@ export function placeAll<T extends readonly number[]>(
   from: readonly number[],
   spots: readonly T[],
   random: () => number,
+  /** Where the friend may stand; else anywhere. */
+  friends: readonly T[] = spots,
 ): T[] | undefined {
   const away = (a: readonly number[], b: readonly number[]) =>
     Math.hypot(a[0]! - b[0]!, a[2]! - b[2]!);
   const pick = (list: readonly T[]) => list[Math.floor(random() * list.length)];
   const friend = pick(
-    spots.filter(
+    friends.filter(
       (s) => away(s, from) >= plan.near && away(s, from) <= plan.far,
     ),
   );
@@ -128,6 +156,38 @@ export function placeAll<T extends readonly number[]>(
 /** When somebody calls next (s from now). They never all shout at once. */
 export const pauseOf = (friend: boolean, random: () => number): number =>
   friend ? 6.5 + 2.5 * random() : 7 + 6 * random();
+
+/** Which way the arc shows for a call from `angle`; undefined: this round has none. */
+export function arcFor(
+  plan: Pick<RoundPlan, 'arc'>,
+  angle: number,
+  exact: boolean,
+  random: () => number,
+): number | undefined {
+  if (exact) return angle;
+  if (plan.arc === undefined) return undefined;
+  return angle + (random() * 2 - 1) * plan.arc;
+}
+
+/**
+ * Do strangers point the right way? Two of three do, in an order nobody can
+ * learn; the copycat never does.
+ */
+export class Pointers {
+  private readonly bag: boolean[] = [];
+  constructor(private readonly random: () => number) {}
+  right(voice: Pick<Voice, 'liar'>): boolean {
+    if (voice.liar) return false;
+    if (!this.bag.length) {
+      this.bag.push(true, true);
+      this.bag.splice(Math.floor(this.random() * 3), 0, false);
+    }
+    return this.bag.pop()!;
+  }
+}
+
+/** A thing of Zain's found on the way. */
+export const SIGN_POINTS = 10;
 
 /** Points of a round: 100 at once, 40 at the last moment, 0 when it is over. */
 export const roundPoints = (used: number, limit: number): number =>

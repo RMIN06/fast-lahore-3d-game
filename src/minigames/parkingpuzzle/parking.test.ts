@@ -103,6 +103,8 @@ describe('parking session', () => {
   it('plays a yard with hints, leaves, and cleans up', () => {
     const ctx = bareContext();
     const s = new ParkingSession(ctx, 'first');
+    // Your own bike stands at the left kerb: only the way to the right is free.
+    expect(s.hud().keys).toContainEqual(['→', 'roll the yellow one']);
     for (let i = 0; i < 40 && s.phase === 'play'; i += 1) {
       const m = s.game.hint()!;
       const by = Math.sign(m.to - s.game.at[m.vehicle]!);
@@ -114,6 +116,7 @@ describe('parking session', () => {
     for (let i = 0; i < 60; i += 1) s.update(0.1);
     expect(s.phase).toBe('won');
     expect(s.hud().question!.text).toMatch(/fewer/);
+    expect(s.hud().keys).toEqual([['1–3', 'choose']]);
     ctx.input.down('Digit3');
     s.update(0.1);
     expect(s.result()).toMatchObject({ score: { solved: 1, perfect: 1 } });

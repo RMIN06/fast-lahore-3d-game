@@ -312,7 +312,10 @@ test('lost in the fog: three rounds, a wrong person, captions', async ({
   const before = await world(page);
   await open(page, 'fogfriend');
   await begin(page);
-  await page.keyboard.press('Digit1');
+  // The film of the beginning; E skips it. The first round has captions.
+  await expect.poll(() => state(page)).toContain('film opening');
+  await page.keyboard.press('KeyE');
+  await expect.poll(() => state(page)).toContain('film -');
   await page.mouse.click(480, 300);
   await expect(page.getByTestId('world-captions')).toContainText(
     /Zain|Oye|clap/,
