@@ -169,6 +169,8 @@ export interface Shot {
   at: number;
   aim: number;
   how: How;
+  /** Down the pitch, or a big sweep. */
+  special?: boolean;
 }
 
 /**
@@ -254,7 +256,7 @@ export function chooseShot(
     score = -Infinity;
   for (let deg = -150; deg <= 150; deg += 6) {
     const angle = deg * DEG;
-    const fit = fitOf(shotFor(angle, 'ground', f.length), f.length, f.line);
+    const fit = fitOf(shotFor(angle, 'ground', f), f.length, f.line);
     const far = reachOf(g, angle) > NEAR;
     let low = 40,
       high = 40;
@@ -293,12 +295,14 @@ export function chooseShot(
       how = 'loft';
     }
   }
-  const fit = fitOf(shotFor(aim, how, f.length), f.length, f.line);
+  const fit = fitOf(shotFor(aim, how, f), f.length, f.line);
   if (how === 'ground' && danger) {
     if (fit === 'wrong' && random() > want) how = 'block';
     else if (before < 0.1 && random() > 0.35 + want) how = 'block';
   }
-  return { at, aim: aim + bell(random, 0.05), how };
+  aim += bell(random, 0.05);
+  // Slow and to be hit high: he goes down the pitch, or down on his knee.
+  return { at, aim, how, special: how === 'loft' && f.slow };
 }
 
 /**

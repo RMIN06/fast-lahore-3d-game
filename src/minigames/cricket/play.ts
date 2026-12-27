@@ -3,7 +3,7 @@ import type { BallSpec } from '../sports/flight';
 import type { Vec3 } from '../types';
 import { DEG, LEAD, stroke, TOO_SOON, yourStroke } from './batting';
 import type { Aid, How, Manner, Stroke } from './batting';
-import { batPlane, Bowled, forecast, kindOf, WICKET } from './bowling';
+import { batPlane, Bowled, forecast, isWide, kindOf, WICKET } from './bowling';
 import type { Delivery, Forecast, Pitch } from './bowling';
 import type { BallResult } from './match';
 import type { Appeal, Touch } from './review';
@@ -84,7 +84,8 @@ export interface Setup {
 
 export type Event =
   | { type: 'land'; speed: number }
-  | { type: 'swing'; stroke: Stroke; in: number }
+  /** `x`: where along the pitch bat and ball meet. */
+  | { type: 'swing'; stroke: Stroke; in: number; x: number }
   | { type: 'hit'; stroke: Stroke }
   | { type: 'pads' }
   | { type: 'stumps'; end: 1 | -1; line: number }
@@ -138,6 +139,8 @@ const GAP = PLAN * STEP;
 const MOST = 200;
 /** Seconds the bat needs when the click comes with the ball. */
 const BAT = 0.028;
+/** Down the pitch the ball is met this much earlier (m): BAT_STEP_OUT. */
+export const STEPS_OUT = 0.3;
 /** The bat may be this far short of the crease (m). */
 const REACH = 0.95;
 /** A picked up ball leaves the hand after this (s); breaking the wicket. */
@@ -159,7 +162,7 @@ const PADS = [0, 0.46] as const;
 const CLOSE = 0.2;
 
 /** How fast an edge may go away to the side for a diving keeper (m/s). */
-const gloves = (hands: number) => 1.45 + 0.11 * hands;
+const gloves = (hands: number) => 1.58 + 0.11 * hands;
 
 /** How far a man at full stretch stops a ball along the ground (m). */
 const STRETCH = 1.4;
@@ -330,19 +333,22 @@ export class Play {
     if (this.phase !== 'flight' || this.stroke || this.passed) return;
     if (error < -TOO_SOON) return;
     const s = aid
-      ? yourStroke(error, i.aim, i.how, plan, aid)
-      : stroke(error, i.aim, i.how, plan, power);
+      ? yourStroke(error, i.aim, i.how, plan, aid, i)
+      : stroke(error, i.aim, i.how, plan, power, i);
     this.stroke = s;
-    if (s.grade !== 'miss')
-      // Late ones are met further back, but still before the stumps.
-      this.hitAt = Math.min(
-        Math.max(plan.bat, i.at + BAT),
-        plan.stumps - 3 * STEP,
-      );
+    const { ground } = this.setup;
+    const pace = (ground.half - batPlane(ground)) / (plan.stumps - plan.bat);
+    // Down the pitch he meets it earlier, before it can turn.
+    const first = plan.bat - (s.shot === 'lofted drive' ? STEPS_OUT / pace : 0);
+    // Late ones are met further back, but still before the stumps.
+    const meets = Math.min(Math.max(first, i.at + BAT), plan.stumps - 3 * STEP);
+    if (s.grade !== 'miss') this.hitAt = meets;
+    const t = Math.min(meets, first + BAT);
     this.on?.({
       type: 'swing',
       stroke: s,
-      in: Math.max(0.03, Math.min(this.hitAt, plan.bat + BAT) - this.t),
+      in: Math.max(0.03, t - this.t),
+      x: batPlane(ground) + (Math.min(meets, plan.stumps) - plan.bat) * pace,
     });
   }
 
@@ -442,7 +448,7 @@ export class Play {
 
   private missed(): Done {
     const { plan, stroke: s } = this;
-    if (!s && (plan.line < -0.95 || plan.line > 0.62))
+    if (!s && isWide(plan))
       return { runs: 0, extra: 'wide', word: 'Wide ball' };
     return {
       runs: 0,

@@ -17,7 +17,6 @@ export type ShotName =
   | 'glance'
   | 'block'
   | 'big hit'
-  // Not played yet: `shotFor` does not know them.
   | 'back-foot punch'
   | 'flick'
   | 'slog sweep'
@@ -56,17 +55,56 @@ const FITS: Record<Fit, { window: number; speed: number }> = {
   wrong: { window: 0.72, speed: 0.8 },
 };
 
-/** The shot that belongs to a direction and a length. */
-export function shotFor(aim: number, how: How, length: Length): ShotName {
+/** Heights at the bat (m): from the first it is punched, from the second hooked. */
+const RISES = 0.72,
+  CHEST = 1.2;
+const isLong = (l: Length) => l === 'full' || l === 'toss';
+/** Too high for a straight front-foot drive. */
+const rises = ({ length, height = 0 }: Meets) =>
+  length === 'short' || (length === 'good' && height > RISES);
+const over = ({ length, height = 0 }: Meets) =>
+  length === 'short' && height > CHEST;
+
+/** The shot that belongs to a direction and a ball. */
+export function shotFor(aim: number, how: How, ball: Meets): ShotName {
   if (how === 'block') return 'block';
+  const { length, line } = ball;
   const d = wrap(aim) / DEG;
   if (Math.abs(d) <= 60 && how === 'loft') return 'big hit';
-  if (Math.abs(d) <= 18) return 'straight drive';
+  if (Math.abs(d) <= 18)
+    return rises(ball) ? 'back-foot punch' : 'straight drive';
   if (d > 0) return d <= 58 ? 'cover drive' : d <= 118 ? 'cut' : 'late cut';
-  if (d >= -50) return 'on drive';
-  if (d >= -128) return length === 'full' ? 'sweep' : 'pull';
+  if (d >= -50) return length !== 'short' && line > 0.12 ? 'flick' : 'on drive';
+  if (d >= -128)
+    return length === 'full' ? 'sweep' : over(ball) ? 'hook' : 'pull';
   return 'glance';
 }
+
+/**
+ * The special stroke for a ball, if there is one: over the short wall on the
+ * off side, a big sweep, or down the pitch to a slow one.
+ */
+export function specialFor(aim: number, ball: Meets): ShotName | undefined {
+  const { length, line, slow } = ball;
+  const d = wrap(aim) / DEG;
+  if (length === 'short') return line < -0.2 && d > 0 ? 'upper cut' : undefined;
+  if (!slow || Math.abs(d) > 60) return undefined;
+  return isLong(length) && d < -10 ? 'slog sweep' : 'lofted drive';
+}
+
+const BACK_FOOT: readonly ShotName[] = [
+  'back-foot punch',
+  'cut',
+  'late cut',
+  'pull',
+  'hook',
+  'upper cut',
+];
+/** The foot a stroke is played from, if the player does not choose. */
+export const footOf = (shot: ShotName, length: Length): 'front' | 'back' =>
+  BACK_FOOT.includes(shot) || length === 'short' ? 'back' : 'front';
+/** On the wrong foot this much of the good part is left; the green stays. */
+const WRONG_FOOT = 0.55;
 
 /**
  * Does the shot suit the ball? Full: drive or sweep. Short: cut or pull. A
@@ -78,20 +116,35 @@ export function fitOf(shot: ShotName, length: Length, line: number): Fit {
     shot === 'straight drive' ||
     shot === 'cover drive' ||
     shot === 'on drive' ||
+    shot === 'flick' ||
+    shot === 'lofted drive' ||
     shot === 'big hit';
   let v: number;
   if (shot === 'block') v = 1;
+  else if (shot === 'back-foot punch') v = 0;
   else if (drive)
     v = length === 'full' || length === 'toss' ? 1 : length === 'good' ? 0 : -1;
-  else if (shot === 'sweep') v = 1;
-  else if (shot === 'cut' || shot === 'pull')
+  else if (shot === 'sweep' || shot === 'slog sweep') v = 1;
+  else if (
+    shot === 'cut' ||
+    shot === 'upper cut' ||
+    shot === 'pull' ||
+    shot === 'hook'
+  )
     v = length === 'short' ? 1 : length === 'full' ? -1 : 0;
   // Fine ones only use the pace of the ball.
   else v = length === 'full' ? 0 : 0.5;
-  const off = shot === 'cut' || shot === 'late cut' || shot === 'cover drive';
+  const off =
+    shot === 'cut' ||
+    shot === 'upper cut' ||
+    shot === 'late cut' ||
+    shot === 'cover drive';
   const leg =
     shot === 'pull' ||
+    shot === 'hook' ||
+    shot === 'flick' ||
     shot === 'sweep' ||
+    shot === 'slog sweep' ||
     shot === 'glance' ||
     shot === 'on drive';
   if (off && line > 0.12) v -= 1;
@@ -121,6 +174,8 @@ export interface Stroke {
   thin?: boolean | undefined;
   /** How well an edge is heard: 0 a whisper, 1 a crack. */
   loud?: number | undefined;
+  /** The foot it is played from. */
+  foot?: 'front' | 'back' | undefined;
   /** Missed: the bat went by this far from the ball (m). */
   gap?: number | undefined;
 }
@@ -128,6 +183,9 @@ export interface Stroke {
 export interface Meets {
   length: Length;
   line: number;
+  /** Height at the bat (m). */
+  height?: number;
+  slow?: boolean;
 }
 
 /** What a click `error` seconds after the right moment does. */
@@ -137,9 +195,13 @@ export function stroke(
   how: How,
   ball: Meets,
   power = 1,
+  { foot, special }: Manner = {},
 ): Stroke {
   const e = Math.abs(error);
-  const shot = shotFor(aim, how, ball.length);
+  // The computer's special is only another way of the same big hit.
+  const shot =
+    (special && how === 'loft' && specialFor(aim, ball)) ||
+    shotFor(aim, how, ball);
   const fit = fitOf(shot, ball.length, ball.line);
   const { window, speed: share } = FITS[fit];
   const wide = window * (how === 'block' ? 1.45 : 1);
@@ -147,7 +209,7 @@ export function stroke(
     good = GOOD * wide,
     edge = EDGE * wide;
   const early = error < 0;
-  const base = { shot, fit, error };
+  const base = { shot, fit, error, foot: foot ?? footOf(shot, ball.length) };
   if (e > edge)
     return {
       ...base,
@@ -256,24 +318,44 @@ export function sideFit(aim: number, ball: Meets): Fit {
   const beside = Math.max(from - d, d - to);
   return beside <= 0 ? 'right' : beside <= BESIDE ? 'fair' : 'wrong';
 }
-/** What a good eye tells the batter about this ball, in a few words. */
-export function adviceFor(ball: Meets): string {
+/**
+ * The stroke for a ball on its right side, and how a good eye says it. One
+ * place for both: the words before the ball and the name after it agree.
+ */
+export function planFor(ball: Meets): { shot: ShotName; words: string } {
   const way = wayFor(ball);
-  const long = ball.length === 'full' || ball.length === 'toss';
+  const long = isLong(ball.length);
   if (ball.length === 'short')
     return way === 'off'
-      ? 'Short and wide: cut it right'
-      : 'Short: pull it left';
+      ? { shot: 'cut', words: 'Short and wide: cut it right' }
+      : over(ball)
+        ? { shot: 'hook', words: 'Up at the chest: hook it left' }
+        : { shot: 'pull', words: 'Short: pull it left' };
   if (way === 'off')
-    return long
-      ? 'Full and wide: drive it right'
-      : 'Outside off: play it right';
+    return {
+      shot: 'cover drive',
+      words: long
+        ? 'Full and wide: drive it right'
+        : 'Outside off: drive it right',
+    };
   if (way === 'leg')
-    return long
-      ? 'Full at the legs: flick it left'
-      : 'At the legs: play it left';
-  return long ? 'Full: drive it straight' : 'Good length: play it straight';
+    return {
+      shot: 'flick',
+      words: long
+        ? 'Full at the legs: flick it left'
+        : 'At the legs: flick it left',
+    };
+  if (rises(ball))
+    return {
+      shot: 'back-foot punch',
+      words: 'It climbs: punch it straight',
+    };
+  return {
+    shot: 'straight drive',
+    words: long ? 'Full: drive it straight' : 'Good length: drive it straight',
+  };
 }
+export const adviceFor = (ball: Meets): string => planFor(ball).words;
 /** Half widths of the player's bar (s). */
 export const windows = (aid: Pick<Aid, 'window'>) => ({
   perfect: PERFECT * aid.window,
@@ -288,17 +370,27 @@ export function yourStroke(
   how: How,
   ball: Meets,
   aid: Aid,
+  { foot, special }: Manner = {},
 ): Stroke {
-  if (how === 'block') return stroke(error / aid.window, aim, how, ball);
+  if (how === 'block')
+    return stroke(error / aid.window, aim, how, ball, 1, { foot });
   const e = Math.abs(error);
-  const { perfect, good, edge } = windows(aid);
   const fit = sideFit(aim, ball);
-  const pulled = wayFor(ball) === 'leg' && aim < -10 * DEG;
+  const plan = planFor(ball).shot;
+  const extra = special && fit !== 'wrong' ? specialFor(aim, ball) : undefined;
+  if (extra) how = 'loft';
   const shot =
-    pulled && ball.length !== 'full' && ball.length !== 'toss'
-      ? 'pull'
-      : shotFor(aim, how, ball.length);
-  const base = { shot, fit, error };
+    extra ??
+    (fit === 'right' && (how === 'ground' || plan === 'pull' || plan === 'hook')
+      ? plan
+      : shotFor(aim, how, ball));
+  const own = footOf(shot, ball.length);
+  const base = { shot, fit, error, foot: foot ?? own };
+  const { perfect, edge, ...bar } = windows(aid);
+  const good =
+    foot && foot !== own
+      ? perfect + (bar.good - perfect) * WRONG_FOOT
+      : bar.good;
   const early = error < 0;
   if (e > edge)
     return {
@@ -338,6 +430,12 @@ export function yourStroke(
           ? 0.015 + 0.08 * k
           : 0.015,
   };
+  if (shot === 'upper cut') {
+    // Behind square, where the wall is near: clean over it, else against it.
+    s.angle = (112 + 8 * side * k) * DEG;
+    s.speed = 19;
+    s.up = (timed === 'perfect' ? 44 : 14) * DEG;
+  }
   if (timed === 'perfect' && fit === 'right') {
     s.sure = how === 'loft' ? 6 : 4;
     s.clean = 1 - e / perfect;
