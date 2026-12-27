@@ -256,10 +256,18 @@ async function play(host: Side, guest: Side) {
   let k = 0;
   for (const m of theirs!) {
     while (k + 1 < ours!.length && ours![k + 1]!.t <= m.t) k += 1;
-    if (Math.abs(ours![k]!.t - m.t) > 60) continue;
+    // Where ours stood at this very moment, between two pictures: with 16
+    // pictures a second a runner is 40 cm further from one to the next.
+    const from = ours![k]!,
+      to = ours![k + 1];
+    if (!to || from.t > m.t || to.t - from.t > 120) continue;
+    const part = (m.t - from.t) / (to.t - from.t || 1);
     m.men.forEach(([x, z], i) => {
-      const [ox, oz] = ours![k]!.men[i]!;
-      far.push(Math.hypot(x - ox, z - oz));
+      const [ax, az] = from.men[i]!,
+        [bx, bz] = to.men[i]!;
+      far.push(
+        Math.hypot(x - ax - (bx - ax) * part, z - az - (bz - az) * part),
+      );
     });
   }
   far.sort((a, b) => a - b);
