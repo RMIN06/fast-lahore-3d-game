@@ -15,15 +15,27 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: bomb
-            what: tests/bombfblock.spec.ts
-          - name: bomb-again
-            what: tests/bombfblock.spec.ts
+          - name: menus
+            what: tests/menus.spec.ts --retries=1
+          - name: signs
+            what: tests/keys-bar.spec.ts tests/tutorials.spec.ts tests/no-ludo.spec.ts --retries=1
+          - name: classroom
+            what: tests/classroom.spec.ts --retries=1
+          - name: controls
+            what: tests/controls.spec.ts tests/game-controls.spec.ts tests/small-faults.spec.ts tests/minigames.spec.ts tests/exact-input.spec.ts --retries=1
+          - name: sports
+            what: tests/sports.spec.ts tests/cricket.spec.ts tests/arm-wrestling.spec.ts --retries=1
+          - name: futsal
+            what: tests/futsal-match.spec.ts tests/futsal-voices.spec.ts --retries=1
+          - name: stories
+            what: tests/campus-stories.spec.ts --retries=1
+          - name: life
+            what: tests/campus-life.spec.ts --retries=1
           - name: world
-            what: tests/world-games.spec.ts --retries=1
+            what: tests/world-games.spec.ts tests/bombfblock.spec.ts --retries=1
     name: ${{ matrix.name }}
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
