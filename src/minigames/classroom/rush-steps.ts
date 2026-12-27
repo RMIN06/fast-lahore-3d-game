@@ -205,8 +205,10 @@ export class LateSteps extends Steps {
       this.yaw[s] = this.footTurn[s]! - yaw;
     }
     // The arm goes with the leg of the other side, the hips sink on each step.
+    // Short steps turn the chest less than a sprint does.
     this.swing =
       Math.cos((this.phase - lerp(0.05, -0.07, run)) * Math.PI * 2) *
+      (1 - 0.3 * run) *
       this.force;
     this.bob =
       -(0.5 + 0.5 * Math.cos((this.phase - duty / 2) * Math.PI * 4)) *
