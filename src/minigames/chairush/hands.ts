@@ -124,14 +124,15 @@ function handParts(skin: string, sleeve: string, side: 0 | 1) {
     piece(new THREE.SphereGeometry(0.0115, 8, 6), tone, 0.62, 0, thumb[2]),
     piece(rod([0, 0.016, 0.066], [0, 0.036, 0.13], 0.025, 14), tone, 0.62),
   );
-  const arm = new THREE.CylinderGeometry(0.055, 0.037, 0.42, 16, 1, true);
+  // Long enough to leave the picture at the bottom, also from the ledge.
+  const arm = new THREE.CylinderGeometry(0.075, 0.037, 1.7, 16, 1, true);
   arm.rotateX(Math.PI / 2);
   const cuff = new THREE.CylinderGeometry(0.0395, 0.0395, 0.024, 16);
   cuff.rotateX(Math.PI / 2);
   // It rises towards the elbow.
-  for (const g of [arm, cuff]) g.rotateX(-0.3);
+  for (const g of [arm, cuff]) g.rotateX(-0.15);
   parts.push(
-    piece(arm, cloth, 0.85, 0, [0, 0.092, 0.315]),
+    piece(arm, cloth, 0.85, 0, [0, 0.158, 0.955]),
     piece(cuff, dark, 0.85, 0, [0, 0.033, 0.122]),
   );
   return parts;

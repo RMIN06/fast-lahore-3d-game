@@ -1024,7 +1024,9 @@ export class RushSession implements Session {
   }
   private enter(body: Athlete, place: number, id: string) {
     const side = PLACE_X[place]! < 0 ? -1 : 1;
-    const from = this.world(side * 2.9, 0, -2.3);
+    // Two who have to wait there do not stand in each other.
+    const far = Math.abs(PLACE_X[place]!) < 0.5 ? 3.6 : 2.9,
+      from = this.world(side * far, 0, -2.3);
     body.root.visible = true;
     body.place(
       from.x,
@@ -1043,14 +1045,33 @@ export class RushSession implements Session {
   private leave(body: Athlete, place: number, id: string) {
     const side = PLACE_X[place]! < 0 ? -1 : 1;
     this.walks.set(body, {
-      to: this.world(side * 3.3, 0, -2.6),
+      to: this.world(side * 3.3, 0, -3.4),
       leaves: true,
       side,
       id,
     });
   }
+  /** How far to the right of the counter's middle they stand. */
+  private across(body: Athlete) {
+    return this.hit.copy(body.root.position).applyMatrix4(this.toLocal).x;
+  }
+  /** Somebody goes out on this side and has not passed yet. */
+  private crossing(side: number) {
+    for (const [body, w] of this.walks)
+      if (w.leaves && w.side === side && this.across(body) * side < 2.2)
+        return true;
+    return false;
+  }
   private walk(dt: number) {
     for (const [body, w] of this.walks) {
+      if (
+        !w.leaves &&
+        this.across(body) * w.side > 2.7 &&
+        this.crossing(w.side)
+      ) {
+        body.update(dt);
+        continue;
+      }
       // Glad or sad first, then away.
       if (w.leaves && (this.tastes.has(w.id) || (body.busy && body.t < 0.9))) {
         body.update(dt);
@@ -1132,11 +1153,7 @@ export class RushSession implements Session {
       done: () => {
         for (const h of all) h.landed = true;
         const taste = this.tastes.get(id);
-        if (taste && taste.t < 0 && taste.what.landed) {
-          taste.t = 0;
-          const drinks = isTea(taste.what.food) || taste.what.food === 'drink';
-          this.people.get(id)!.play(drinks ? SIP : NOD);
-        }
+        if (taste && taste.t < 0 && taste.what.landed) taste.t = 0;
       },
     });
   }
@@ -1167,6 +1184,15 @@ export class RushSession implements Session {
   private taste(dt: number) {
     for (const [id, x] of this.tastes) {
       if (x.t < 0) continue;
+      if (!x.t) {
+        // Served on the way to the counter: first they arrive.
+        const body = this.people.get(id)!,
+          way = this.walks.get(body);
+        if (way && !way.leaves && body.root.position.distanceTo(way.to) > 0.4)
+          continue;
+        const drinks = isTea(x.what.food) || x.what.food === 'drink';
+        body.play(drinks ? SIP : NOD);
+      }
       x.t += dt;
       if (x.t > TASTE.grab) x.what.held = true;
       if (x.t < TASTE.over) continue;

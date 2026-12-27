@@ -185,14 +185,18 @@ function parathaParts(at: XYZ, r: number, burnt = false) {
       at[2] + Math.sin(a) * r * 0.9 * t,
     ] as const;
   });
-  parts.push(piece(tube(spiral, r * 0.022, false, 90, 5), 0xf3cd84, 0.5));
-  for (let i = 0; i < 15; i += 1) {
+  parts.push(piece(tube(spiral, r * 0.034, false, 90, 5), 0xc08038, 0.5));
+  for (let i = 0; i < 9; i += 1) {
     const a = i * 2.39996,
-      d = r * 0.86 * Math.sqrt((i + 0.5) / 15),
-      s = r * (0.07 + 0.09 * ((i * 0.37) % 1));
+      d = r * 0.84 * Math.sqrt((i + 0.6) / 9),
+      s = r * (0.06 + 0.06 * ((i * 0.37) % 1)),
+      blot = new THREE.CircleGeometry(s, 10);
+    // Long along the layers: no slices on top of a bread.
+    blot.scale(2.1, 0.8, 1);
+    blot.rotateZ(Math.PI / 2 - a);
     parts.push(
       piece(
-        new THREE.CircleGeometry(s, 9),
+        blot,
         SPOT,
         0.6,
         0,
@@ -789,19 +793,19 @@ function foamParts() {
       piece(b, ink(i), 0.45, 0, [Math.cos(a) * r, 0.114, Math.sin(a) * r]),
     );
   }
-  // It runs down outside and lies round the foot.
+  // It runs down outside, each drop a different way.
   for (const [k, a] of [0.25, 0.75, 1.15, 2.05, 2.5, 3, 4.2].entries()) {
     const c = Math.cos(a),
       s = Math.sin(a),
-      low = [-0.03, 0.03, -0.03, -0.03, 0.045, -0.03, 0.01][k]!;
+      low = [0.074, 0.05, 0.082, 0.03, 0.072, 0.06, 0.04][k]!;
     parts.push(
       piece(
         tube(
           [
             [c * 0.104, 0.112, s * 0.104],
-            [c * 0.116, 0.1, s * 0.116],
-            [c * 0.113, 0.06, s * 0.113],
-            [c * 0.112, low, s * 0.112],
+            [c * 0.114, 0.103, s * 0.114],
+            [c * 0.112, (low + 0.1) / 2, s * 0.112],
+            [c * 0.111, low, s * 0.111],
           ],
           0.0085,
           false,
@@ -812,9 +816,9 @@ function foamParts() {
         0.4,
       ),
     );
-    const end = new THREE.SphereGeometry(low < 0 ? 0.024 : 0.0105, 10, 7);
-    if (low < 0) end.scale(1.3, 0.18, 1);
-    parts.push(piece(end, ink(k), 0.4, 0, [c * 0.116, low, s * 0.116]));
+    const end = new THREE.SphereGeometry(0.011, 10, 7);
+    end.scale(1, 1.3, 1);
+    parts.push(piece(end, ink(k), 0.4, 0, [c * 0.111, low, s * 0.111]));
   }
   return parts;
 }
