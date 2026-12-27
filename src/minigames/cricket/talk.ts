@@ -58,7 +58,9 @@ export class Announcer {
     const { stroke } = d;
     if (d.out && !real.out) talk.say('saved', { now: true });
     else if (real.out) {
-      talk.say(real.out, { now: true });
+      // Behind the bat it has words of its own, which never say "out".
+      const behind = real.out === 'caught' && d.by === 'keeper';
+      talk.say(behind ? 'caught-behind' : real.out, { now: true });
       talk.say('wicket+', { fresh: 7 });
     } else if (d.extra) talk.say(d.extra, { now: true });
     else if (real.boundary) {
