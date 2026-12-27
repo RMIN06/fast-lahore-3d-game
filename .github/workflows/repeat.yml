@@ -15,10 +15,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: cricket2
-            what: tests/cricket-shots.spec.ts --retries=1
-          - name: classroom
-            what: tests/classroom.spec.ts --retries=1
+          - name: fog
+            what: tests/fog.spec.ts tests/world-games.spec.ts --retries=1
+          - name: rain
+            what: tests/rain-umbrella.spec.ts --retries=1
+          - name: arm
+            what: tests/arm-wrestling.spec.ts --retries=1
+          - name: women
+            what: tests/covered.spec.ts --retries=1
     name: ${{ matrix.name }}
     runs-on: macos-15
     timeout-minutes: 75
