@@ -11,14 +11,13 @@ import {
   sweep,
 } from '../../world/audio-dsp';
 import type { Buf, Rng } from '../../world/audio-dsp';
+import { company, laugh, laugher } from '../laugh-voice';
 import type { Recipes } from '../recipe';
 
 // People who laugh, gasp and cheer: breath and throat, nobody real (own work).
 
 type Vowel = readonly [number, number, number];
-const HA: Vowel = [760, 1220, 2550],
-  HE: Vowel = [540, 1780, 2600],
-  HO: Vowel = [480, 860, 2400],
+const HE: Vowel = [540, 1780, 2600],
   AH: Vowel = [700, 1120, 2500],
   EE: Vowel = [330, 2150, 2900],
   OH: Vowel = [450, 820, 2450];
@@ -74,50 +73,6 @@ function voice(out: Buf, sr: number, r: Rng, s: Syllable): void {
   mix(out, x, s.t * sr, s.gain);
 }
 
-/** "Hahaha…": every ha falls, the last ones are only breath. */
-function laugh(
-  out: Buf,
-  sr: number,
-  r: Rng,
-  from: number,
-  base: number,
-  gain: number,
-  most = 9,
-) {
-  const kind = r();
-  const vowel = kind < 0.6 ? HA : kind < 0.8 ? HE : HO;
-  const times = Math.round(range(r, most * 0.55, most));
-  let t = from;
-  const high_ = range(r, 1.25, 1.6);
-  if (r() < 0.45) {
-    // Breath drawn in first.
-    voice(out, sr, r, {
-      t,
-      long: 0.2,
-      pitch: [base, base],
-      vowel: HE,
-      gain: gain * 0.35,
-      air: 1,
-      puff: 0.2,
-    });
-    t += 0.2;
-  }
-  for (let i = 0; i < times; i += 1) {
-    const k = i / times;
-    const p = base * (high_ - k * 0.42) * range(r, 0.95, 1.05);
-    const long = range(r, 0.105, 0.145) * (1 + (i === times - 1 ? 0.9 : 0));
-    voice(out, sr, r, {
-      t,
-      long,
-      pitch: [p * 1.08, p * 0.8],
-      vowel,
-      gain: gain * (1 - k * 0.6) * range(r, 0.85, 1),
-      air: 0.35 + k * 0.5,
-      puff: 0.026,
-    });
-    t += long + range(r, 0.035, 0.065) + k * 0.03;
-  }
-}
 const outdoors = (x: Buf, sr: number) => {
   high(x, sr, 150, 0.7);
   low(x, sr, 6500, 0.7);
@@ -131,8 +86,9 @@ export default {
     takes: 6,
     out: 0.08,
     make: (sr, r) => {
-      const out = buf(seconds(sr, 2.1));
-      laugh(out, sr, r, 0.01, range(r, 118, 165), 1);
+      const long = range(r, 1.7, 2.4);
+      const out = buf(seconds(sr, long + 0.05));
+      laugh(out, sr, r, { long, kind: 'open', who: laugher(r, false) });
       return outdoors(out, sr);
     },
   },
@@ -141,8 +97,9 @@ export default {
     takes: 6,
     out: 0.08,
     make: (sr, r) => {
-      const out = buf(seconds(sr, 2.1));
-      laugh(out, sr, r, 0.01, range(r, 215, 285), 1, 10);
+      const long = range(r, 1.7, 2.4);
+      const out = buf(seconds(sr, long + 0.05));
+      laugh(out, sr, r, { long, kind: 'open', who: laugher(r, true) });
       return outdoors(out, sr);
     },
   },
@@ -152,17 +109,7 @@ export default {
     takes: 3,
     out: 0.4,
     make: (sr, r) => {
-      const out = buf(seconds(sr, 4.6));
-      for (let i = 0; i < 26; i += 1)
-        laugh(
-          out,
-          sr,
-          r,
-          range(r, 0, i < 14 ? 0.4 : 2.3),
-          r() < 0.6 ? range(r, 112, 175) : range(r, 205, 300),
-          range(r, 0.25, 0.8),
-          12,
-        );
+      const [out] = company(sr, r, { many: 26, long: 4.6, late: 2 }) as [Buf];
       outdoors(out, sr);
       const n = out.length;
       shape(out, (i) => Math.min(1, (n - i) / (sr * 1.3)));
