@@ -36,10 +36,9 @@ function ways(): [number, number][] {
   const { campus } = loadedCampus;
   const mouth = rampMouth();
   return [
-    ...campus.gates.map((g): [number, number] => [
-      g.position[0],
-      g.position[1],
-    ]),
+    ...campus.gates.flatMap((g): [number, number][] =>
+      g.position ? [[g.position[0], g.position[1]]] : [],
+    ),
     ...campus.buildings.flatMap((b) =>
       (b.entries ?? []).flatMap((e): [number, number][] =>
         e.position ? [[e.position[0], e.position[1]]] : [],

@@ -664,7 +664,7 @@ export function makePlants(
       )
         continue;
       const low = pressed.at(i);
-      let stands = matrix,
+      let stands: Float32Array = matrix,
         card = cards,
         from = i;
       if (low) {
