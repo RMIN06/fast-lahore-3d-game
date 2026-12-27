@@ -154,7 +154,10 @@ export class FilmSet {
       known.root.visible = true;
       return known;
     }
-    const person = more.you ? more.person : coveredPerson(body, more.person);
+    const person = coveredPerson(
+      more.you ? this.avatar.body : body,
+      more.person,
+    );
     const a = new Athlete(
       this.players.figure({
         id,

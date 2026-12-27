@@ -109,7 +109,7 @@ export class Person {
     this.body = spec.body;
     const person = coveredPerson(spec.body, spec.person);
     this.athlete = new Athlete(
-      players.figure(person && !spec.avatar ? { ...spec, person } : spec),
+      players.figure(person ? { ...spec, person } : spec),
       EASY,
     );
     this.athlete.root.name = `npc:live:${spec.id}`;
