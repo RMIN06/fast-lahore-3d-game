@@ -1474,7 +1474,8 @@ export class FutsalMatch implements Session {
     }
     if (owner && owner.team !== m.team) {
       // Not through the other one's body.
-      if (d > this.distance(owner) + 0.7)
+      const reach = m.you && this.side ? HELP[this.level].reach : 0.7;
+      if (d > this.distance(owner) + reach)
         return this.tell({
           type: 'missed-tackle',
           by: m.id,
@@ -2296,18 +2297,19 @@ export class FutsalMatch implements Session {
   private press(dt: number, foe: Man) {
     const { you, ball, stage } = this;
     const far = this.distance(you);
-    const ahead = clamp(far * 0.22, 0, 0.5);
+    // Past his shoulder to the ball, not into his back.
+    const ahead = clamp(far * 0.3, 0, 0.5);
     this.toPlace(
       dt,
       ball.x + foe.who.vx * ahead,
       ball.z + foe.who.vz * ahead,
-      PACES[this.level].sprint * (far > 0.9 ? 0.9 : 0.75),
+      PACES[this.level].sprint * (far > 0.9 ? 1 : 0.8),
       false,
     );
-    const near = far < 1.15 && ball.y - stage.court.y < 0.55;
+    const { reach, tackle } = HELP[this.level];
+    const near = far < 0.45 + reach * 0.9 && ball.y - stage.court.y < 0.55;
     this.atBall = near ? this.atBall + dt : 0;
-    if (this.atBall < HELP[this.level].tackle || you.kicking || you.cool > 0)
-      return;
+    if (this.atBall < tackle || you.kicking || you.cool > 0) return;
     this.atBall = 0;
     this.swing(you, 'inside', 'tackle', 0.1, ball.x, ball.y, ball.z, 0);
   }

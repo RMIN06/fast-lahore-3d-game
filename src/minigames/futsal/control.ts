@@ -50,6 +50,8 @@ export const HELP: Record<
     grace: number;
     /** So long you must be at the ball before the key takes it (s). */
     tackle: number;
+    /** You reach the ball past the other one's body when it is so much nearer to him (m). */
+    reach: number;
     /** A shot is never weaker than this, and never goes over the bar. */
     soft: number;
     over: boolean;
@@ -62,6 +64,7 @@ export const HELP: Record<
   easy: {
     grace: 1.1,
     tackle: 0.32,
+    reach: 1,
     soft: 0.42,
     over: false,
     corner: 0.8,
@@ -70,6 +73,7 @@ export const HELP: Record<
   normal: {
     grace: 0.35,
     tackle: 0.34,
+    reach: 0.82,
     soft: 0.25,
     over: true,
     corner: 0.5,
@@ -78,6 +82,7 @@ export const HELP: Record<
   hard: {
     grace: 0,
     tackle: 0.42,
+    reach: 0.7,
     soft: 0.15,
     over: true,
     corner: 0.15,
