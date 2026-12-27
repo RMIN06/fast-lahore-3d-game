@@ -3,6 +3,7 @@ import {
   buf,
   burst,
   grains,
+  low,
   range,
   seconds,
   strike,
@@ -23,7 +24,7 @@ const PANE: readonly Mode[] = [
 ];
 /** A piece of glass on stone: small, hard, soon over. */
 const clink = (out: Buf, sr: number, r: Rng, at: number, gain: number) => {
-  const f = range(r, 1900, 3600);
+  const f = range(r, 1500, 2600);
   strike(
     out,
     sr,
@@ -32,7 +33,7 @@ const clink = (out: Buf, sr: number, r: Rng, at: number, gain: number) => {
       [
         [f, 1, 0.09],
         [f * 1.63, 0.5, 0.06],
-        [f * 2.41, 0.2, 0.035],
+        [f * 2.41, 0.08, 0.03],
       ],
       r,
       0.06,
@@ -68,10 +69,10 @@ export default {
     make: (sr, r) => {
       const out = buf(seconds(sr, 1.5));
       strike(out, sr, 0.003, vary(PANE, r, 0.1), 1.2, 0.0008);
-      burst(out, sr, r, 0.003, 0.09, 'band', 1700, 0.6, 1, 0.001);
-      burst(out, sr, r, 0.02, 0.22, 'band', 3000, 0.6, 0.4, 0.006);
+      burst(out, sr, r, 0.003, 0.09, 'band', 1300, 0.6, 1, 0.001);
+      burst(out, sr, r, 0.02, 0.22, 'band', 2000, 0.7, 0.35, 0.006);
       grains(out, sr, r, 0.03, 0.9, (t) => 520 * Math.exp(-t * 4), {
-        f: [1500, 5200],
+        f: [1200, 3400],
         length: [0.001, 0.006],
         gain: 0.45,
       });
@@ -79,7 +80,8 @@ export default {
         const t = 0.16 + 0.95 * r() ** 1.4;
         clink(out, sr, r, t, (0.34 * (0.4 + r())) / (1 + 2 * t));
       }
-      return blur(out, sr, 0.4, 0.12, 0.55);
+      // Glass, but never sharp in the ear.
+      return blur(low(out, sr, 2100), sr, 0.4, 0.12, 0.55);
     },
   },
 } satisfies Recipes;
