@@ -76,7 +76,26 @@ export function shaderSamples(root: Object3D): Object3D[] {
 /** Asked for at once: three.js looks for the lights of the whole scene each time. */
 const BATCH = 5;
 const LONGEST_WAIT = 20_000;
+
+/**
+ * Shaders the driver may have in hand at a time while something else needs the processor,
+ * too. It gives each one a thread; with dozens at once every other part of the browser
+ * stood still for seconds, downloads and the registration form included.
+ */
+export const BESIDE = Math.max(
+  2,
+  Math.floor((globalThis.navigator?.hardwareConcurrency ?? 4) / 2),
+);
+/** A driver that never says that it is done is not waited for again. */
+let silent = false;
 const pause = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
+
+type Program = { isReady?: () => boolean };
+/** Shaders the driver is still working on. */
+const unfinished = (gl: WebGLRenderer): number =>
+  ((gl.info?.programs ?? []) as unknown as Program[]).filter(
+    (p) => !(p.isReady?.() ?? true),
+  ).length;
 
 /**
  * Asks for every shader of `root`, which need not be in `scene` yet. The driver builds
@@ -89,6 +108,8 @@ export async function askShaders(
   root: Object3D,
   /** The film pass draws into an image, which needs its own shaders. */
   film: boolean,
+  /** How many the driver may have in hand; asked each time. */
+  atMost: () => number = () => Infinity,
 ): Promise<void> {
   const image = film
     ? new WebGLRenderTarget(1, 1, { type: HalfFloatType })
@@ -102,6 +123,11 @@ export async function askShaders(
     gl.compile(batch, camera, scene);
     gl.setRenderTarget(before);
     await breathe();
+    const from = performance.now();
+    while (!silent && unfinished(gl) >= atMost()) {
+      silent = performance.now() - from > LONGEST_WAIT;
+      await pause(20);
+    }
   }
   image?.dispose();
 }
@@ -117,6 +143,7 @@ export function shaderQueue(
   camera: Camera,
   /** Is there a film pass? Asked each time: the player may choose one meanwhile. */
   film: () => boolean,
+  atMost?: () => number,
 ): (root: Object3D) => Promise<void> {
   const sky = async () => {
     // Reflections of the sky are part of nearly every shader: Environment makes
@@ -127,7 +154,7 @@ export function shaderQueue(
   return (root) =>
     (asked = asked
       .catch(() => undefined)
-      .then(() => askShaders(gl, scene, camera, root, film())));
+      .then(() => askShaders(gl, scene, camera, root, film(), atMost)));
 }
 
 /** Resolves when the driver has built every shader asked for so far. */
@@ -135,10 +162,7 @@ export async function shadersReady(gl: WebGLRenderer): Promise<void> {
   const from = performance.now();
   // Some drivers never report that they are done; play starts anyway.
   while (performance.now() - from < LONGEST_WAIT) {
-    const programs = (gl.info.programs ?? []) as unknown as {
-      isReady?: () => boolean;
-    }[];
-    if (programs.every((p) => p.isReady?.() ?? true)) return;
+    if (!unfinished(gl)) return;
     await pause(20);
   }
 }

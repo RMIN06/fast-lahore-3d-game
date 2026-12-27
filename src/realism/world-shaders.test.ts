@@ -20,7 +20,9 @@ test('the shaders asked for beforehand are those of the outdoor models', () => {
     const { meshes, materials, accessors } = JSON.parse(
       file.subarray(20, 20 + file.readUInt32LE(12)).toString(),
     ) as Model;
-    for (const { material, attributes } of meshes.flatMap((m) => m.primitives)) {
+    for (const { material, attributes } of meshes.flatMap(
+      (m) => m.primitives,
+    )) {
       const look = materials[material]!.name,
         colour = attributes.COLOR_0;
       // Simple colours are joined; paint and the artificial grass have looks of their own.
