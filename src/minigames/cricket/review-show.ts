@@ -611,8 +611,8 @@ export class ReviewShow {
     page.look('edge-word', bat ? 'is-bat' : '');
     if (!g) return;
     const X = (time: number) => ((time - from) / (to - from)) * WIDE,
-      mid = HIGH * 0.56,
-      tall = HIGH * 0.4;
+      mid = HIGH * 0.5,
+      tall = HIGH * 0.31;
     g.setTransform(2, 0, 0, 2, 0, 0);
     g.clearRect(0, 0, WIDE, HIGH);
     g.font = "600 15px Bahnschrift, 'DIN Alternate', sans-serif";
