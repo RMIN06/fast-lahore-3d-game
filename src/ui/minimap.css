@@ -114,14 +114,14 @@
 .mini-map__north {
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
-  margin: -9px;
+  width: 16px;
+  height: 16px;
+  margin: -8px;
   border-radius: 50%;
   background: #131a48;
-  box-shadow: 0 0 0 1.5px #f2d28a;
+  box-shadow: 0 0 0 1px #f2d28a;
   color: #fff;
-  font: 700 13px/1 var(--sign);
+  font: 700 12px/1 var(--sign);
 }
 .mini-map__goal {
   width: 13px;
@@ -164,13 +164,13 @@
   stroke-width: 1.8;
   stroke-linejoin: round;
 }
-/* The floor, on a small plate at the lower rim. */
+/* The floor, on a small plate under the arrow. The rim itself is the bar of health's. */
 .mini-map__storey {
   position: absolute;
-  bottom: -5px;
+  bottom: 26px;
   left: 50%;
-  min-width: 26px;
-  padding: 3px 7px;
+  min-width: 22px;
+  padding: 2px 5px;
   border-radius: 4px;
   background: #1f2a6a;
   box-shadow: 0 0 0 1px #f2d28a;
