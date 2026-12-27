@@ -387,7 +387,7 @@ test('sports and chess: arrows play the game', async ({ page }) => {
   };
 
   for (const [place, id, mode, free] of [
-    ['area:futsal', 'futsal', 'quick', true],
+    ['area:futsal', 'futsal', 'quick', false],
     ['area:futsal', 'futsal', 'penalties', false],
     ['area:cricket-ground', 'cricket', 'batting', false],
     ['area:basketball', 'basketball', 'freethrows', false],
