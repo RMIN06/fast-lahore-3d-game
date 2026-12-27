@@ -91,7 +91,7 @@ export class Roofs {
       const g = mesh.geometry,
         at = g.getAttribute('position') as BufferAttribute,
         index = g.index!;
-      g.boundingBox ?? g.computeBoundingBox();
+      if (!g.boundingBox) g.computeBoundingBox();
       if (box.copy(g.boundingBox!).applyMatrix4(mesh.matrixWorld).max.y < LOW)
         continue;
       for (let i = 0; i + 2 < index.count; i += 3) {
