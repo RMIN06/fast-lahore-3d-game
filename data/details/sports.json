@@ -20,7 +20,7 @@
     },
     "fields": {
       "confidence": "placeholder",
-      "note": "Three fields for the bowling side. Every place is [degrees, metres] as the striker sees it from the crease: 0 is straight over the bowler, + the off side, - the leg side. Nobody stands outside the boundary, so the near fence pulls them in.",
+      "note": "Four fields for the bowling side; the player can set a fifth of his own. Every place is [degrees, metres] as the striker sees it from the crease: 0 is straight over the bowler, + the off side, - the leg side. Nobody stands outside the boundary, so the near fence pulls them in.",
       "attack": [
         [60, 6.5],
         [27, 21],
@@ -41,6 +41,13 @@
         [7, 54],
         [-19, 52],
         [-64, 10]
+      ],
+      "leg": [
+        [29, 26],
+        [-8, 52],
+        [-26, 25],
+        [-43, 43],
+        [-66, 9]
       ]
     }
   },
