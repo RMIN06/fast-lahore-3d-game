@@ -16,6 +16,8 @@ export interface Brew {
   boil: { value: number };
   /** Round these two places (x, z, x, z) it bubbles in any case; far away: nowhere. */
   round: { value: Vector4 };
+  /** Leaves that lie in the cold milk: 0 none … 1 one spoon … 2; they stain it. */
+  leaf: { value: number };
 }
 
 /** `clock` is shared by all. `size`: bubbles across a metre. */
@@ -27,9 +29,15 @@ export function brew(
 ): Brew {
   const material = new MeshStandardMaterial({ color, roughness: 0.14 });
   const boil = { value: 0 },
-    round = { value: new Vector4(9, 9, 9, 9) };
+    round = { value: new Vector4(9, 9, 9, 9) },
+    leaf = { value: 0 };
   material.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uClock: clock, uBoil: boil, uRound: round });
+    Object.assign(s.uniforms, {
+      uClock: clock,
+      uBoil: boil,
+      uRound: round,
+      uLeaf: leaf,
+    });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vAt;')
       .replace(
@@ -40,7 +48,7 @@ export function brew(
       .replace(
         '#include <common>',
         `#include <common>
-        varying vec2 vAt; uniform float uClock, uBoil; uniform vec4 uRound;
+        varying vec2 vAt; uniform float uClock, uBoil, uLeaf; uniform vec4 uRound;
         float brRough = 0.0;
         vec2 brHash(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.55); }
         // x: skin of a bubble, y: its bright spot, z: inside of one.
@@ -64,6 +72,19 @@ export function brew(
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
+        if (uLeaf > 0.0) {
+          // Brown runs out of the leaves and turns slowly with the milk.
+          float far = length(vAt) / ${rim.toFixed(4)};
+          float a = atan(vAt.y, vAt.x) + far * 3.6 - uClock * 0.22;
+          float arm = 0.5 + 0.5 * sin(a * 3.0 + 1.6 * sin(far * 9.0 + uClock * 0.5));
+          float stain = smoothstep(0.62 - 0.22 * uLeaf, 0.95, arm + 0.5 * (1.0 - far)) * smoothstep(1.0, 0.8, far);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.254, 0.084, 0.019), stain * min(0.85, 0.75 * uLeaf));
+        }
+        {
+          // A skin that never lies quite still, and a clear edge at the wall.
+          float skin = length(vAt) / ${rim.toFixed(4)} + 0.012 * sin(atan(vAt.y, vAt.x) * 5.0 + uClock * 1.7);
+          diffuseColor.rgb *= 1.0 - 0.16 * smoothstep(0.035, 0.0, abs(skin - 0.86)) * (1.0 - uBoil) * ${rim < 0.12 ? '1.0' : '0.0'};
+        }
         {
           float edge = smoothstep(${(rim * 0.72).toFixed(4)}, ${rim.toFixed(4)}, length(vAt));
           float near = max(smoothstep(0.075, 0.03, distance(vAt, uRound.xy)), smoothstep(0.075, 0.03, distance(vAt, uRound.zw)));
@@ -85,7 +106,7 @@ export function brew(
       );
   };
   material.customProgramCacheKey = () => `brew-${size}-${rim}`;
-  return { material, boil, round };
+  return { material, boil, round, leaf };
 }
 
 /** Half sizes of what stands at (x, z); `dark` 0..1. */

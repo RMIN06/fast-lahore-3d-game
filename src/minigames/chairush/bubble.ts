@@ -1,5 +1,5 @@
 import { FONT } from '../free/tag';
-import { TEA_COLOR } from './stall';
+import { SAUCER, TEA_COLOR } from './steps';
 import type { Customer, Food } from './rules';
 
 // The card over a customer: what they want, what they have, how long they wait.
@@ -70,9 +70,7 @@ export function drawFood(
     // A glass of tea; the saucer shows which.
     c.beginPath();
     c.ellipse(0, 30, 34, 7, 0, 0, 7);
-    c.fillStyle = { chai: '#f2efe6', karak: '#c33a26', pheeki: '#3f8f5a' }[
-      food
-    ];
+    c.fillStyle = hex(SAUCER[food]);
     c.fill();
     c.stroke();
     c.beginPath();
