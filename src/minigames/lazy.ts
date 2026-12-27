@@ -105,6 +105,13 @@ export class LazySession implements Session {
   act(id: string) {
     this.inner?.act?.(id);
   }
+  forFriends() {
+    return this.inner?.forFriends?.() ?? [];
+  }
+  fromFriend(fact: number, name: string) {
+    if (!this.inner) return false;
+    return this.inner.fromFriend?.(fact, name) ?? true;
+  }
   escape() {
     return this.inner?.escape?.() ?? false;
   }

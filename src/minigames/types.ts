@@ -309,6 +309,8 @@ export interface MiniGameContext {
   luck?: ((what: string) => () => number) | undefined;
   /** The place from which the ways of all these friends are measured. */
   from?: Vec3 | undefined;
+  /** How many friends play this together, and which of them you are (from 0). */
+  friends?: { count: number; index: number } | undefined;
 }
 
 export interface Session {
@@ -328,6 +330,10 @@ export interface Session {
   readonly quit?: boolean | undefined;
   /** Every frame while the start card or the Esc menu is open: camera only, no clock. */
   whileCard?(dt: number): void;
+  /** With friends: what you have done so far that helps or troubles them; it only grows. */
+  forFriends?(): readonly number[];
+  /** A friend did this. False: not now, ask again. */
+  fromFriend?(fact: number, name: string): boolean;
   /** Remove everything the session created (bodies, colliders, objects). */
   dispose(): void;
   /** The player moves freely (futsal, book hunt) or is placed (batting…). */

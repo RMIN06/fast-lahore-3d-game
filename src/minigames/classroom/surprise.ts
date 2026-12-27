@@ -372,6 +372,41 @@ export class SurpriseQuiz implements Session {
     this.goOn = Infinity;
     this.wantHand = false;
   }
+  /** One paper for all friends: every tick, also those scribbled out. */
+  forFriends() {
+    const { tick, struck } = this.answers;
+    return tick.flatMap((t, q) =>
+      [...struck[q]!, ...(t === undefined ? [] : [t])].map((o) => q * 4 + o),
+    );
+  }
+  fromFriend(fact: number, name: string) {
+    const { answers, paper, stage } = this;
+    if (this.phase !== 'write')
+      return !['books', 'deal', 'count'].includes(this.phase);
+    if (this.ticking) return false;
+    const question = Math.floor(fact / 4),
+      option = fact % 4;
+    const mine = answers.tick[question];
+    if (question >= COUNT || mine === option) return true;
+    if (answers.struck[question]!.includes(option)) return true;
+    if (mine !== undefined) {
+      stage.talk.cheer(
+        `${name} says ${option + 1} at question ${question + 1}. Which one is right?`,
+        false,
+        3,
+      );
+      return true;
+    }
+    answers.write(question, option);
+    paper.touch(question);
+    fxPlay('fx-quiz-tick', this.atDesk());
+    stage.talk.cheer(`${name} ticked question ${question + 1}`, true, 1.4);
+    if (answers.at === question) {
+      const next = answers.empty(question);
+      if (next !== undefined) this.toQuestion(next);
+    }
+    return true;
+  }
   private writeTick(dt: number) {
     const w = this.ticking!;
     const { answers, paper } = this;
@@ -596,7 +631,8 @@ export class SurpriseQuiz implements Session {
         this.page = 0;
         this.papers.show(false);
         this.stage.work = 'write';
-        this.toQuestion(0);
+        // Friends begin at different questions of one paper.
+        this.toQuestion(((this.ctx.friends?.index ?? 0) * 2) % COUNT);
         this.patrol = 5;
         this.go('write');
       }

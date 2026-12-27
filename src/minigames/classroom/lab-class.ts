@@ -181,6 +181,7 @@ export class LabDebug implements Session {
       : nextSet('labdebug', debugSets().length, ctx.random);
     const set = debugSets()[this.set]!;
     for (const p of set.programs) this.puzzles.push(new Puzzle(p, ctx.random));
+    this.index = (ctx.friends?.index ?? 0) % COUNT;
     this.sheet = new LabSheet(stage, set.name, this.puzzles);
     this.teacher = new TeacherActor(stage, TEACHERS[0]!, ctx.random);
     this.teacher.board.ask(
@@ -192,6 +193,24 @@ export class LabDebug implements Session {
     this.editor.boot([]);
   }
 
+  /** Friends split the programs up: what runs for one, runs for all. */
+  forFriends() {
+    return this.puzzles.flatMap((p, i) => (p.state === 'fixed' ? [i] : []));
+  }
+  fromFriend(fact: number, name: string) {
+    const p = this.puzzles[fact];
+    if (!p || p.state === 'fixed' || this.outcome) return true;
+    const { phase } = this;
+    if (fact === this.index && ['type', 'run', 'good', 'crash'].includes(phase))
+      return false;
+    p.state = 'fixed';
+    this.sheet.draw();
+    this.stage.sound('ui-confirm', undefined, 0, 0, 0.5);
+    this.stage.talk.cheer(`${name} repaired program ${fact + 1}`);
+    if (phase !== 'end' && fact === this.index) this.next();
+    else if (phase !== 'end') this.draw();
+    return true;
+  }
   get puzzle() {
     return this.puzzles[Math.min(this.index, COUNT - 1)]!;
   }
@@ -386,11 +405,11 @@ export class LabDebug implements Session {
   }
 
   private onStart() {
-    const { stage, editor, index } = this;
+    const { stage, editor } = this;
     if (this.step === 0) {
       this.step = 1;
       fxPlay('fx-lab-boot', this.onScreen);
-      if (!index)
+      if (this.puzzles.every((p) => p.state === 'open'))
         stage.talk.say(
           this.teacher.who.name,
           'Five programs, and none of them runs. Five minutes!',
@@ -526,9 +545,12 @@ export class LabDebug implements Session {
   private next() {
     // Only a computer that was off has to start again.
     const crashed = this.puzzle.state === 'crashed';
-    this.index += 1;
     this.keyed = undefined;
-    if (this.index >= COUNT) this.finish(false);
+    // The next one that nobody has done; alone that is simply the next.
+    const open = this.puzzles.map((_, i) => (this.index + 1 + i) % COUNT);
+    const next = open.find((i) => this.puzzles[i]!.state === 'open');
+    if (next !== undefined) this.index = next;
+    if (next === undefined) this.finish(false);
     else this.go(crashed ? 'start' : 'find');
   }
 
