@@ -1,13 +1,16 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
+import { rng } from '../../systems/npc';
+import { STEP } from '../sports/flight';
 import { CRICKET, cricketCourt } from '../sports/courts';
 import type { Venue } from '../venue';
-import { placeField } from './ai';
+import { chooseBall, chooseShot, placeField } from './ai';
 import type { Spot } from './ai';
 import { batPlane, delivery } from './bowling';
 import { groundOf } from './ground';
+import { BOWLERS, THEM } from './people';
 import { FIELDING, Play } from './play';
-import { judge, traceOf } from './review';
+import { decide, judge, placeAt, settled, traceOf, umpire } from './review';
 import type { Appeal } from './review';
 import {
   ReviewAsk,
@@ -23,6 +26,7 @@ const field = placeField(
   ground,
   CRICKET.fields.normal as unknown as readonly Spot[],
 );
+const FREE = { needed: undefined, balls: 30, wicketsLeft: 5 };
 /** One ball to its end, and the appeal it brings. */
 function ball(back: number, z: number, late?: number) {
   const p = new Play({
@@ -204,6 +208,110 @@ describe('the words', () => {
         0,
       ),
     ).toMatchObject({ word: 'NOT OUT', review: 'Review lost, 0 left' });
+  });
+});
+
+describe('real appeals', () => {
+  /** Balls of a match, both sides batting; those that somebody asks for. */
+  const appeals = () => {
+    const r = rng(31);
+    const list: { p: Play; a: Appeal }[] = [];
+    for (let i = 0; i < 6000; i += 1) {
+      const you = i % 2 === 0;
+      const d = {
+        ...chooseBall(ground, BOWLERS[i % 4]!, 'normal', FREE, [], r),
+        noball: false,
+      };
+      const p = new Play({
+        ground,
+        field,
+        legs: [6.4, 6.4],
+        skill: FIELDING.normal,
+        delivery: d,
+        aid: you ? { window: 1.5, luck: r() } : undefined,
+      });
+      if (you) {
+        if (i % 6) p.swing(p.moment + (r() - 0.3) * 0.4, r() - 0.5, 'ground');
+      } else {
+        const s = chooseShot(
+          THEM[i % 5]!,
+          'normal',
+          ground,
+          p.plan,
+          d,
+          p.men,
+          FREE,
+          [],
+          r,
+        );
+        if (s) p.swing(s.at, s.aim, s.how);
+      }
+      while (p.phase !== 'dead' && p.t < 25) p.step();
+      if (p.done?.appeal) list.push({ p, a: p.done.appeal });
+    }
+    return list;
+  };
+
+  test('the picture agrees with the ball: edge, pitch, line and stumps', () => {
+    const r = rng(4);
+    const seen: Record<string, number> = {};
+    let wrong = 0,
+      overturned = 0;
+    const list = appeals();
+    for (const { p, a } of list) {
+      const { contacts, real, ahead } = traceOf(p);
+      const bat = contacts.find((c) => c.what === 'bat'),
+        pad = contacts.find((c) => c.what === 'pad');
+      // The sound line has the spike if, and only if, he touched it.
+      expect(!!bat).toBe(a.touched);
+      if (a.bat) expect(bat!.t).toBeCloseTo(a.bat.t, 9);
+      expect(!!pad).toBe(!!a.pad);
+      if (a.pad) {
+        expect(pad!.t).toBeCloseTo(a.pad.t, 9);
+        a.pad.at.forEach((v, k) => expect(pad!.at[k]).toBeCloseTo(v, 9));
+        // The dashes begin where the red line ends.
+        const n = Math.round(a.pad.t / STEP) - 1;
+        expect(real[n]).toEqual(ahead[n]);
+      }
+      const { land, atStumps, stumps } = p.plan;
+      const end = placeAt(ahead, stumps, [0, 0, 0]);
+      expect(end[1]).toBeCloseTo(atStumps.height, 3);
+      expect(end[2]).toBeCloseTo(atStumps.line, 3);
+      if (land && (!a.pad || land.t <= a.pad.t)) {
+        const ground = contacts.find((c) => c.what === 'ground')!;
+        expect(ground.t).toBeCloseTo(land.t, 9);
+        expect(ground.at[2]).toBeCloseTo(land.z, 9);
+      }
+      // Whatever the umpire said, right or wrong: the same picture and truth.
+      const yes = judge(a, p.plan, true),
+        no = judge(a, p.plan, false);
+      expect(wordsOf(yes, p)).toEqual(wordsOf(no, p));
+      if (yes.reason !== "umpire's call") {
+        expect(yes.out).toBe(no.out);
+        expect(yes.out).toBe(p.done!.out !== undefined);
+      }
+      const said = umpire(a, p.plan, r() * 2 - 1);
+      const last = judge(a, p.plan, said);
+      if (last.changed) {
+        wrong += 1;
+        const { out } = settled(p.done!, decide(a, said, last));
+        expect(out).toBe(p.done!.out);
+        overturned += 1;
+      }
+      seen[last.reason] = (seen[last.reason] ?? 0) + 1;
+    }
+    const told = `${list.length} appeals, ${wrong} wrong: ${JSON.stringify(seen)}`;
+    for (const reason of [
+      'edge',
+      'no edge',
+      'missing',
+      'hitting',
+      "umpire's call",
+    ])
+      expect(seen[reason] ?? 0, told).toBeGreaterThan(0);
+    expect(overturned, told).toBeGreaterThan(0);
+    expect(wrong / list.length, told).toBeLessThan(0.15);
+    if (process.env.TELL) writeFileSync(process.env.TELL, told);
   });
 });
 
