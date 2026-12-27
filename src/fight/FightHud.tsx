@@ -1,6 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { z } from 'zod';
 import { useAppStore } from '../state/app-store';
+import { useFirstStepsStore } from '../state/first-steps-store';
+import { usePlayerStore } from '../state/player-store';
+import { crowd, playerBody } from '../state/salam-store';
+import { readKept, writeKept } from '../systems/keep';
 import { fighting } from './hook';
+import { whyNot } from './now';
 import { useFightStore } from './store';
 import './fight.css';
 
@@ -9,6 +15,57 @@ const KEYS = [
   ['C', 'kick'],
   ['Z', 'dodge'],
 ] as const;
+
+const KEPT = 'fight-keys',
+  keptSchema = z.object({ told: z.boolean() });
+const LOOK_MS = 500,
+  TOLD_MS = 8000;
+/** A fight could start with somebody this near, this far off the look (m, rad). */
+const CLOSE = 1.8,
+  FRONT = 0.7;
+
+/** Does another man stand within reach, where fists are not forbidden? */
+function couldFight(): boolean {
+  if (playerBody() !== 'male') return false;
+  const { position, yaw } = usePlayerStore.getState();
+  const [x, y, z] = position;
+  for (const { npc } of crowd.people.values()) {
+    if (npc.day.body !== 'male' || npc.day.archetype !== 'student') continue;
+    const dx = npc.position[0] - x,
+      dz = npc.position[2] - z;
+    if (Math.hypot(dx, dz) > CLOSE || Math.abs(npc.position[1] - y) > 1)
+      continue;
+    const off = Math.atan2(-dx, -dz) - yaw;
+    if (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < FRONT)
+      return whyNot('male', position) === undefined;
+  }
+  return false;
+}
+
+/** Punch, kick and dodge are told once: the first time a fight could start. */
+function useFirstTelling(): boolean {
+  const learning = useFirstStepsStore((s) => s.step !== 'done');
+  const [told, setTold] = useState(
+    () => readKept(KEPT, keptSchema, { told: false }).told,
+  );
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (told || learning) return;
+    const timer = window.setInterval(() => {
+      if (!couldFight()) return;
+      writeKept(KEPT, { told: true });
+      setTold(true);
+      setShown(true);
+    }, LOOK_MS);
+    return () => window.clearInterval(timer);
+  }, [told, learning]);
+  useEffect(() => {
+    if (!shown) return;
+    const timer = window.setTimeout(() => setShown(false), TOLD_MS);
+    return () => window.clearTimeout(timer);
+  }, [shown]);
+  return shown;
+}
 
 /** The opponent's bar over his head, and the three keys while a fight goes on. */
 export default function FightHud() {
@@ -23,6 +80,20 @@ export default function FightHud() {
       fighting.bar = undefined;
     };
   }, [shown]);
+  const first = useFirstTelling();
+  if (!shown && first && !overlay)
+    return (
+      <div className="fight-hud">
+        <p className="fight-keys" data-testid="fight-first">
+          <span>If there is ever a fight:</span>
+          {KEYS.map(([key, does]) => (
+            <span key={key}>
+              <kbd>{key}</kbd> {does}
+            </span>
+          ))}
+        </p>
+      </div>
+    );
   if (!shown) return null;
   return (
     <div className="fight-hud" data-testid="fight-hud">

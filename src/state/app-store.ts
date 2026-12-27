@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import {
   DEFAULT_SETTINGS,
+  NEW_PLAYER_SETTINGS,
   deleteSave,
   readSave,
   readSettings,
@@ -16,9 +17,10 @@ import type {
 import { departmentSpawn } from '../systems/campus-geometry';
 import { outdoorGroundAt } from '../world/interiors';
 import { standingSpot } from '../world/standing-spot';
-import { START } from '../systems/time';
+import { FIRST_START, START } from '../systems/time';
 import { loadedCampus } from '../world/campus';
 import { gameClock, heldTime, useClockStore } from './clock-store';
+import { firstStepsWait, useFirstStepsStore } from './first-steps-store';
 import { usePlayerStore } from './player-store';
 
 // App flow (PRD §5): Title → Register → Game, with Continue from a local save.
@@ -60,15 +62,32 @@ const hasStoredSettings = () => {
     return false;
   }
 };
+const earlierSave = () => {
+  try {
+    const storage = browserStorage();
+    return storage && readSave(storage);
+  } catch {
+    return undefined;
+  }
+};
 const loadSettings = (): Settings => {
   try {
     const text = browserStorage()?.getItem(SETTINGS_KEY);
     if (text) return readSettings(JSON.parse(text));
   } catch {
     // Fall back to defaults on unreadable settings.
+    return DEFAULT_SETTINGS;
   }
-  return DEFAULT_SETTINGS;
+  const save = earlierSave();
+  if (!save) return NEW_PLAYER_SETTINGS;
+  // Somebody who has played before keeps the clock of the saved game.
+  const clock = save.ok ? save.save.settings.clock : undefined;
+  return { ...DEFAULT_SETTINGS, clock: clock ?? 'lahore' };
 };
+/** Nothing of an earlier visit when the page was opened: a new student. */
+const newcomer = !hasStoredSettings() && !earlierSave();
+/** Their first game: by day, among people, with one goal. */
+const firstVisit = () => newcomer && firstStepsWait();
 
 interface AppState {
   screen: Screen;
@@ -155,23 +174,29 @@ export const useAppStore = create<AppState>((set, get) => ({
       outdoorGroundAt(...spawn.position),
       spawn.position[1],
     ];
-    gameClock.setDay(START.day);
-    gameClock.setTime(START.minutes);
+    const first = firstVisit();
+    // The start is in front of the door. A new student looks the other way, at the people.
+    const yaw = first ? spawn.yaw + Math.PI : spawn.yaw;
+    const start = first ? FIRST_START : START;
+    gameClock.setDay(start.day);
+    gameClock.setTime(start.minutes);
     gameClock.setSpeed(1);
     gameClock.paused = false;
     applyClock(get().settings);
     usePlayerStore.getState().publish({
       position,
-      yaw: spawn.yaw,
+      yaw,
       grounded: false,
       sprinting: false,
     });
     usePlayerStore.getState().setMode('first');
+    if (first) useFirstStepsStore.getState().begin();
+    else useFirstStepsStore.getState().leave();
     set((s) => ({
       profile,
       spawn: {
         position,
-        yaw: spawn.yaw,
+        yaw,
       },
       screen: 'game',
       overlay: null,
@@ -190,7 +215,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     gameClock.setTime(save.time.minutes);
     gameClock.paused = false;
     // Settings changed on the title screen are newer than the ones in the save.
-    if (!hasStoredSettings()) get().setSettings(save.settings);
+    if (!hasStoredSettings())
+      get().setSettings({ clock: 'lahore', ...save.settings });
+    useFirstStepsStore.getState().leave();
     applyClock(get().settings);
     const { x, y, z } = save.position;
     const start = departmentSpawn(
@@ -232,7 +259,14 @@ export const useAppStore = create<AppState>((set, get) => ({
       session: s.session + 1,
     }));
   },
-  expectGame: () => applyClock(get().settings),
+  expectGame: () => {
+    // Before the first game the people are planned for the hour it begins.
+    if (get().session === 0 && firstVisit()) {
+      gameClock.setDay(FIRST_START.day);
+      gameClock.setTime(FIRST_START.minutes);
+    }
+    applyClock(get().settings);
+  },
   saveNow: () => {
     const { profile, settings, screen } = get();
     const storage = browserStorage();

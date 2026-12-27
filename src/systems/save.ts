@@ -147,6 +147,11 @@ export const DEFAULT_SETTINGS: Settings = {
   volume: 0.8,
   audio: DEFAULT_MIX,
 };
+/** Nothing is stored yet: a new player begins by day, whatever the hour in Lahore is. */
+export const NEW_PLAYER_SETTINGS: Settings = {
+  ...DEFAULT_SETTINGS,
+  clock: 'fast',
+};
 export const DEFAULT_AVATAR: Avatar = {
   body: 'male',
   skinTone: SKIN_TONES[1],

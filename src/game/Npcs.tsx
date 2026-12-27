@@ -56,7 +56,13 @@ import { usePlayerStore } from '../state/player-store';
 import { walkers } from '../state/steps-store';
 import type { Walker } from '../state/steps-store';
 import { PhaseSteps } from '../systems/footsteps';
-import { npcCurtain, npcFeet, useNpcStore, walkMap } from '../state/npc-store';
+import {
+  npcCurtain,
+  npcFeet,
+  npcWaits,
+  useNpcStore,
+  walkMap,
+} from '../state/npc-store';
 import { walkRef } from '../state/guide-store';
 import { pretend } from '../state/pretend';
 import { isWet } from '../state/weather-store';
@@ -285,6 +291,7 @@ export function Npcs() {
         if (disposed) return;
         const { navMesh } = importNavMesh(bytes);
         const sim = createNpcSim(navMesh, loadedCampus.campus);
+        sim.sim.waiting = npcWaits;
         await inSlices(
           sim.sim.prepare(() => gameClock),
           () => !disposed,
