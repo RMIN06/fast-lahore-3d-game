@@ -439,6 +439,48 @@ test('a thousand balls bowled at the computer: runs, and every way to get out', 
   expect(over).toBeLessThan(12);
 });
 
+test('fielders dive for the ball and need longer to throw; runners slide when it is close', () => {
+  const r = rng(29);
+  const wait = { dive: [] as number[], stand: [] as number[] };
+  let slid = 0,
+    ran = 0;
+  for (let i = 0; i < 500; i += 1) {
+    const d = chooseBall(ground, BOWLERS[i % 4]!, 'normal', FREE, [], r);
+    const p = new Play({ ...base, delivery: { ...d, noball: false } });
+    p.swing(p.plan.bat + 0.05, (r() * 2 - 1) * 1.1, 'ground');
+    let at = -1,
+      down = false;
+    p.on = (e) => {
+      if (e.type === 'pick' && !e.air) {
+        at = p.t;
+        down = !!e.dive;
+        expect(p.diving).toBe(down);
+      }
+      if (e.type === 'throw' && at >= 0) {
+        wait[down ? 'dive' : 'stand'].push(p.t - at);
+        at = -1;
+      }
+    };
+    while (p.phase !== 'dead' && p.t < 25) {
+      if (p.steps % 24 === 0 && wantsRun(p, 0.8)) p.call(p.t, 'run');
+      const before = p.runners.map((x) => x.slide);
+      p.step();
+      p.runners.forEach((x, k) => {
+        if (!x.slide || before[k]) return;
+        slid += 1;
+        // Still on the way, near enough to see how it will end.
+        expect(Math.abs(x.end * ground.crease - x.x)).toBeLessThan(4.7);
+      });
+    }
+    ran += p.legs;
+  }
+  const mean = (a: number[]) => a.reduce((n, x) => n + x, 0) / a.length;
+  expect(wait.dive.length).toBeGreaterThan(5);
+  expect(mean(wait.dive)).toBeGreaterThan(mean(wait.stand) + 0.35);
+  expect(slid).toBeGreaterThan(20);
+  expect(slid).toBeLessThan(ran * 2);
+});
+
 test('who runs on YES is not told to go back; who runs on NO is', () => {
   const r = rng(11);
   const told = (call: 'YES' | 'NO') => {

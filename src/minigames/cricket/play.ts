@@ -50,6 +50,8 @@ export interface Runner {
   /** End he goes to or stands at: 1 is the striker's end, −1 the bowler's. */
   end: 1 | -1;
   legs: number;
+  /** It will be close: he slides the bat over the line. */
+  slide?: boolean;
 }
 export interface Skill {
   /** Speed of the fielders (m/s). */
@@ -159,6 +161,15 @@ const CLOSE = 0.2;
 /** How fast an edge may go away to the side for a diving keeper (m/s). */
 const gloves = (hands: number) => 1.45 + 0.11 * hands;
 
+/** How far a man at full stretch stops a ball along the ground (m). */
+const STRETCH = 1.4;
+/** Seconds until he is up again, and what it must save to be worth it. */
+const RISE = 0.55,
+  WORTH = 1;
+/** From here on a runner makes up his mind about sliding: metres to go, time. */
+const SLIDE = 4.6,
+  NARROW = 0.4;
+
 /** How far to the side a man stops a ball along the ground (m). */
 const stopsAt = (v: number) =>
   0.75 - 0.4 * Math.min(1, Math.max(0, v - 9) / 13);
@@ -196,7 +207,7 @@ export class Play {
   /** When bat and ball meet. */
   hitAt = Infinity;
   private next = 0;
-  /** The chaser goes for a catch; he has to dive for it. */
+  /** The chaser goes for a catch; he has to dive for the ball. */
   catching = false;
   diving = false;
   /** End a throw is on its way to. */
@@ -630,7 +641,8 @@ export class Play {
             ? 0.6
             : 0.42
         : 0.1;
-      let mine = Infinity;
+      let mine = Infinity,
+        flat = Infinity;
       for (let i = 1; i < wayEnd; i += 1) {
         const x = way[i * 3]!,
           y = way[i * 3 + 1]!,
@@ -655,14 +667,28 @@ export class Play {
         }
         const j = Math.min(i + 1, wayEnd - 1) * 3 - 3;
         const v = Math.hypot(way[j + 3]! - way[j]!, way[j + 5]! - way[j + 2]!);
+        // Flat on the ground he would have it here; is it worth it?
+        if (
+          flat === Infinity &&
+          y < 0.5 &&
+          v / GAP > 5 &&
+          need(STRETCH) <= t &&
+          k !== this.bowler
+        )
+          flat = t;
         if (y > 1.3 || need(stopsAt(v / GAP)) > t) continue;
         mine = t;
-        if (t < best && !(air && t > best - 0.6)) {
-          best = t;
-          who = k;
-          air = dive = false;
-        }
         break;
+      }
+      if (!(air && who === k)) {
+        const down = flat + RISE + WORTH < mine;
+        if (down) mine = flat;
+        if (mine < best && !(air && mine > best - 0.6)) {
+          best = mine;
+          who = k;
+          air = false;
+          dive = down;
+        }
       }
       if (mine < later && k !== who) {
         later = mine;
@@ -691,7 +717,8 @@ export class Play {
     this.due = this.t + best;
     const goes = men[who]!;
     goes.job = air ? 'catch' : 'chase';
-    this.aim(goes, way[at * 3]!, way[at * 3 + 2]!, 0.42);
+    const short = dive && !air ? STRETCH - 0.3 : 0.42;
+    this.aim(goes, way[at * 3]!, way[at * 3 + 2]!, short);
     men.forEach((m, k) => {
       if (k === who) return;
       if (k === this.keeper) {
@@ -777,13 +804,16 @@ export class Play {
     }
     if (
       ball.y < 1.35 &&
-      (this.t >= this.due ? d < 1.45 : d < 0.75 && ball.speed < 7)
+      (this.t >= this.due
+        ? d < (this.diving ? 1.9 : 1.45)
+        : d < 0.75 && ball.speed < 7)
     ) {
       this.holder = this.chaser;
       this.on?.({
         type: 'pick',
         man: this.chaser,
         air: false,
+        dive: this.diving,
         glove: this.holder === this.keeper,
       });
       m.job = 'hold';
@@ -791,6 +821,7 @@ export class Play {
       this.due =
         this.t +
         HOLD +
+        (this.diving ? RISE : 0) +
         Math.min(0.2, ball.speed * 0.012) +
         TURN * Math.hypot(m.vx, m.vz);
       return;
@@ -932,8 +963,12 @@ export class Play {
     if (!this.moving && this.legs < this.wanted) {
       this.moving = true;
       this.home = false;
-      for (const r of this.runners) r.end = -r.end as 1 | -1;
+      for (const r of this.runners) {
+        r.end = -r.end as 1 | -1;
+        r.slide = false;
+      }
     }
+    const last = this.moving && this.wanted === this.legs + 1;
     let ready = true;
     this.runners.forEach((r, i) => {
       const to = r.end * crease;
@@ -946,6 +981,8 @@ export class Play {
         r.v += Math.max(-14 * STEP, Math.min(9 * STEP, v - r.v));
         r.x += Math.sign(d) * Math.min(Math.abs(d), r.v * STEP);
       } else r.v = 0;
+      if (last && !r.slide && Math.abs(d) < SLIDE)
+        r.slide = this.spare(false) < NARROW;
       if (Math.abs(to - r.x) > REACH) ready = false;
     });
     if (!ready) return;
@@ -988,6 +1025,7 @@ export class Play {
       const far = Math.hypot(from.x - m.x, from.z - m.z);
       const v = Math.min(this.skill.speed, 5 * Math.max(0, far - 0.42));
       at = Math.max(0, this.due - this.t) + HOLD + 0.08 + TURN * v;
+      if (this.diving) at += RISE;
       if (this.catching && this.phase === 'live') return -5;
     } else return 5;
     const near = Math.min(
