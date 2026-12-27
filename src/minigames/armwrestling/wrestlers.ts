@@ -320,12 +320,12 @@ export class Wrestler {
     if (rub > 0) at.addScaledVector(this.rubbed, rub);
     p.hands[0].copy(at).divideScalar(k);
     p.elbows[0].set(
-      -0.9,
-      -0.35 * lies - 0.2 * cheer - 0.25 * rub,
+      -0.65 * lies - 0.9 * (1 - lies),
+      -0.65 * lies - 0.2 * cheer - 0.25 * rub,
       0.5 * lies + 0.15 * cheer + 0.4 * rub,
     );
     p.twist[0] = 1.45 * lies + 1.2 * rub;
-    p.wrist[0] = -0.35 * lies * (1 - 0.4 * e) + 0.25 * rub;
+    p.wrist[0] = -0.08 * lies + 0.25 * rub;
     p.curl[0] = 0.1 * lies + 0.42 * e + 0.95 * cheer + 0.5 * rub;
     p.curl[1] = 0.9 * cheer + 0.12 * rest + 0.3 * rub;
 
@@ -357,8 +357,8 @@ export class Wrestler {
     const { face, solver } = this;
     if (!face) return;
     for (const lid of face.lids)
-      lid.quaternion.x = Math.min(lid.quaternion.x, -(0.045 + 0.085 * squint));
-    if (face.jaw) face.jaw.quaternion.x = -0.035 * open;
+      lid.quaternion.x = Math.min(lid.quaternion.x, -(0.045 + 0.13 * squint));
+    if (face.jaw) face.jaw.quaternion.x = -0.06 * open;
     // What the neck does not reach, the eyes do.
     v.copy(this.gaze).applyQuaternion(q.copy(solver.joint('head').q).invert());
     const side = Math.max(-0.35, Math.min(0.35, Math.atan2(-v.x, -v.z))),

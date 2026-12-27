@@ -43,7 +43,7 @@ const SHIRTS = { easy: '#4d7fa8', medium: '#7a5b3a', strong: '#3c4a3f' };
 /** From the right: your face from the side, the other one's from the front. */
 const VIEW = {
   look: new THREE.Vector3(-0.02, 1.17, -0.02),
-  from: new THREE.Vector3(0.62, 0.38, 0.8).normalize(),
+  from: new THREE.Vector3(0.62, 0.34, 0.8).normalize(),
   far: 1.72,
   near: 1.36,
   fov: 52,
@@ -51,7 +51,7 @@ const VIEW = {
 /** The most the picture leans to the losing side (rad). */
 const TILT = 0.07;
 /** Where the sign hangs: over the hands, between the two heads. */
-const SIGN_AT = new THREE.Vector3(-0.12, 1.44, 0);
+const SIGN_AT = new THREE.Vector3(-0.17, 1.41, 0);
 const RING = 0.17,
   WIDE = 0.42;
 const WORDS: Record<Hit, string> = {
@@ -79,6 +79,8 @@ const KEYS = [
 /** Longest wait for a body that is still being downloaded (s). */
 const PATIENCE = 20;
 const HANDS = 'Hands together';
+/** The sign says who won for so long (s). */
+const SAID = 1.15;
 /** Fingers begin to close (s). */
 const CLOSE = 0.45;
 
@@ -371,7 +373,8 @@ export class ArmSession implements Session {
       if (round.beat.kind === 'hold') {
         this.message = `${this.name} is about to push: hold!`;
         this.sound('go-tick', 0.6);
-      } else if (round.beat.kind === 'push') this.message = '';
+      } else if (round.beat.kind === 'push' || this.message.endsWith('hold!'))
+        this.message = '';
     }
     if (round.attacked && !this.wasAttacked) this.sound('swing', 0.5);
     this.wasAttacked = round.attacked;
@@ -495,7 +498,11 @@ export class ArmSession implements Session {
   private write() {
     const { sign, phase, round } = this;
     const { sprite } = sign;
-    sprite.visible = phase !== 'ask' && phase !== 'done';
+    // It makes room for the arms of the winner.
+    sprite.visible =
+      phase === 'ready' ||
+      phase === 'play' ||
+      (phase === 'down' && this.t < SAID);
     if (!sprite.visible) return;
     const now = read(round, phase === 'play', this.holding);
     const line =

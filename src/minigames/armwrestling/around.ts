@@ -101,8 +101,9 @@ export function aside(places: Place[], root: THREE.Object3D): Place[] {
   const v = new THREE.Vector3();
   return places.map((p) => {
     root.worldToLocal(v.set(p.x, p.y, p.z));
-    if (v.z > -0.5 || v.x < 0.2 || v.x > 0.8) return p;
-    v.x += 0.35;
+    if (v.z > -0.5 || v.x < 0.4) return p;
+    v.x = Math.max(v.x, 1.15);
+    v.z = Math.min(v.z, -1.2);
     root.localToWorld(v);
     return { ...p, x: v.x, z: v.z };
   });
@@ -113,7 +114,7 @@ export function lively(crowd: Watchers, near: number, time: number) {
   for (const { rig, place, habit, act, wait } of crowd.people) {
     const { group } = rig;
     group.rotation.order = 'YXZ';
-    group.rotation.x = -0.13 * near * (0.5 + 0.5 * habit);
+    group.rotation.x = -0.08 * near * (0.5 + 0.5 * habit);
     const hops = act?.endsWith('cheer') && wait <= 0;
     group.position.y =
       place.y + (hops ? 0.09 * Math.abs(Math.sin(time * 7 + habit * 6)) : 0);
