@@ -1074,7 +1074,7 @@ function ride(c: C, t: number) {
       t: t + i,
     });
   };
-  wait(96, looks.girlTwo, 1);
+  wait(96, looks.boyThree, 1);
   wait(236, FRIEND, 0);
   moped(c, b);
   rider(c, b, t, {

@@ -15,6 +15,8 @@ import type { Drive } from './drive';
 
 export interface VehicleNow {
   id: string;
+  /** Its parking place, for `home(id)`; undefined when a game placed it. */
+  home?: string | undefined;
   kind: VehicleKind;
   /** On the ground, under its middle. */
   position: Vec3;

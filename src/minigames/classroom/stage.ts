@@ -471,7 +471,15 @@ export class ClassStage {
     );
     mesh.name = 'class-things';
     mesh.castShadow = mesh.receiveShadow = true;
+    mesh.visible = false;
     this.frame.add(mesh);
+    const built = this.build(mesh);
+    let left = PATIENCE;
+    this.coming.push(() => {
+      if (!built() && (left -= 1) > 0) return true;
+      mesh.visible = true;
+      return false;
+    });
   }
 
   /** This one does something once, `delay` seconds from now. */
@@ -739,6 +747,13 @@ export class ClassStage {
     }
     if (!this.here) return this.arrive();
     if (this.warmed > 1 || clock < this.warmAt) return;
+    // Bodies that came after the first look at the shaders have their own.
+    if (!this.late) {
+      this.late = this.build(frame);
+      this.lateLeft = PATIENCE;
+    }
+    if (!this.late() && (this.lateLeft -= 1) > 0) return;
+    this.late = undefined;
     this.warmed += 1;
     this.warmAt = clock + 1.2;
     this.warm();
@@ -752,6 +767,8 @@ export class ClassStage {
   /** Frames left to wait for the shaders, and whether `frame` is hidden for it. */
   private waits = PATIENCE;
   private hid = false;
+  private late: (() => boolean) | undefined;
+  private lateLeft = 0;
   private warmed = 0;
   private warmAt = 0.4;
   /** `warmOnCard` was called in this frame. */

@@ -59,6 +59,7 @@ export function carFor(options: CarOptions = {}): GameCar {
     riding = now !== undefined;
     if (!now) return;
     has = true;
+    if (now.home) used.add(now.home);
     spot[0] = now.position[0];
     spot[1] = now.position[2];
   };

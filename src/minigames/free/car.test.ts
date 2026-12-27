@@ -80,6 +80,15 @@ describe('a car in a small game', () => {
     car.forget();
     expect(car.last).toBeUndefined();
   });
+  test('a car used before the game goes back to its parking place too', () => {
+    const car = carFor();
+    car.update(true);
+    // Its name is another one since somebody drove it in free play.
+    look('drive:real:3', () => void (drive.now = { ...at, home: 'yard:9' }));
+    expect(car.take()).toBe(true);
+    car.dispose();
+    expect(drive.calls).toContain('home yard:9');
+  });
   test('leaving the game leaves nothing behind', () => {
     const accident = () => {};
     const car = carFor({ people: () => [], accident });

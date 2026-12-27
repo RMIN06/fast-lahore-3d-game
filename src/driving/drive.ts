@@ -203,6 +203,7 @@ export class Drive {
     const m = v.motion;
     return {
       id: v.id,
+      home: v.home,
       kind: v.spec.kind,
       position: [m.x, m.y, m.z],
       yaw: m.yaw,
