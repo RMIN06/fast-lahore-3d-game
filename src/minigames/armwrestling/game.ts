@@ -51,7 +51,7 @@ const VIEW = {
 /** The most the picture leans to the losing side (rad). */
 const TILT = 0.07;
 /** Where the sign hangs: over the hands, between the two heads. */
-const SIGN_AT = new THREE.Vector3(-0.17, 1.41, 0);
+const SIGN_AT = new THREE.Vector3(-0.17, 1.385, 0);
 const RING = 0.17,
   WIDE = 0.42;
 const WORDS: Record<Hit, string> = {

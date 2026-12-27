@@ -5,7 +5,7 @@ import type { Hit, Round } from './rules';
 // is left. It shows the numbers of the round and nothing invented. Drawn on
 // one canvas, only when something in it has changed.
 
-export const SIGN = { w: 640, h: 292 } as const;
+export const SIGN = { w: 640, h: 268 } as const;
 /** Width in a picture of 720 lines (px); a bigger picture gets a bigger sign. */
 export const WIDE_AT_720 = 296;
 /** Smallest letters on the canvas (px). */
@@ -72,10 +72,10 @@ const PAPER = '#f3eee4',
   DIM = '#f3eee433';
 const DIAL = {
   x: 320,
-  y: 214,
+  y: 212,
   r: 176,
-  from: Math.PI * 1.13,
-  to: Math.PI * 1.87,
+  from: Math.PI * 1.17,
+  to: Math.PI * 1.83,
 };
 
 /** Where the needle stands: your side is on the left. */
@@ -138,14 +138,14 @@ export function drawSign(
     fit(r.word, 74, 230);
     c.fillStyle = r.word === 'PUSH' ? GREEN : BLUE;
     c.globalAlpha = r.lit || r.word === 'HOLD' ? 1 : 0.72;
-    c.fillText(r.word, DIAL.x, 124);
+    c.fillText(r.word, DIAL.x, 102);
     c.globalAlpha = 1;
   }
   if (line) {
     fit(line, r.word ? 36 : 40, 300, 600);
     c.fillStyle =
       r.hit === 'early' || r.hit === 'late' ? RED : r.hit ? GREEN : PAPER;
-    c.fillText(line, DIAL.x, r.word ? 182 : 178);
+    c.fillText(line, DIAL.x, r.word ? 160 : 156);
   }
 
   // Two short bars: strength in your colour, the push in theirs.
@@ -160,15 +160,15 @@ export function drawSign(
     c.textAlign = right ? 'right' : 'left';
     fit(label, LETTERS, wide, 600);
     c.fillStyle = PAPER;
-    c.fillText(label, right ? x + wide : x, 228);
+    c.fillText(label, right ? x + wide : x, 204);
     c.beginPath();
-    c.roundRect(x, 250, wide, 18, 9);
+    c.roundRect(x, 226, wide, 18, 9);
     c.fillStyle = DIM;
     c.fill();
     if (v < 0.02) return;
     const long = Math.max(18, wide * v);
     c.beginPath();
-    c.roundRect(right ? x + wide - long : x, 250, long, 18, 9);
+    c.roundRect(right ? x + wide - long : x, 226, long, 18, 9);
     c.fillStyle = color;
     c.fill();
   };
