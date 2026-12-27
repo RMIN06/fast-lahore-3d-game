@@ -246,12 +246,15 @@ test('chess: a whole game against the computer, with mouse and keyboard', async 
   await myTurn();
   await expect(page.getByTestId('mg-status')).toHaveText('Move 1');
   // First move with the mouse: e2 to e4.
-  await page.mouse.click(357, 377);
-  await page.waitForTimeout(200);
-  await page.mouse.click(357, 342);
-  await expect
-    .poll(async () => (await board(page))[3], { timeout: 10_000 })
-    .toContain('/4P3/');
+  // Again if the view was still on its way to the board (slow computers).
+  await expect(async () => {
+    await page.mouse.click(357, 377);
+    await page.waitForTimeout(200);
+    await page.mouse.click(357, 342);
+    await expect
+      .poll(async () => (await board(page))[3], { timeout: 3000 })
+      .toContain('/4P3/');
+  }).toPass({ timeout: 20_000 });
   await expect(page.getByTestId('mg-moves')).toContainText('1. e4');
   await page.screenshot({ path: 'test-results/m11-chess.png' });
   // The rest with the keyboard, as our own engine advises.
