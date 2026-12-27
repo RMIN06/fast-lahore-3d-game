@@ -2,7 +2,11 @@ import { useEffect, useState } from 'react';
 import { fighting } from '../fight/hook';
 import { useFightStore } from '../fight/store';
 import { useAppStore } from '../state/app-store';
-import { friendsFirst, useMiniGameStore } from '../state/minigame-store';
+import {
+  friendsFirst,
+  gameInput,
+  useMiniGameStore,
+} from '../state/minigame-store';
 import { useTaskStore } from '../state/task-store';
 import { keepsKey } from '../ui/arrow-focus';
 import { mayOpen, useFriendsStore } from './open';
@@ -77,6 +81,8 @@ export default function MultiplayerHud() {
       if (e.ctrlKey || e.altKey || e.metaKey) return;
       // In a fight C is a kick.
       if (useFightStore.getState().on) return;
+      // At the wheel it is the view.
+      if (gameInput.context === 'drive') return;
       e.preventDefault();
       useFriendsStore.setState({ view: 'phrases' });
     };

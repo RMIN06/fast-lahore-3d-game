@@ -29,7 +29,7 @@ A room for 5 or 8 friends on the same campus, by code or invite link. One of the
 - **Crowd:** every computer moves its own students, so they differ from friend to friend. Friends walk through each other.
 - **Games:** the leader offers, everybody says yes or not now. In a game of two teams the leader then makes the teams, names the captains and starts; an empty place gets a computer player, and who finds no place (badminton and table tennis take two a side) plays on a second court at the same time (`server/teams.ts`, `ui/Offer.tsx`). A computer that leaves hands its work to the next friend.
 - **Turns:** a game with turns says who plays now and who is next (`turnSign`, `ui/TurnCard.tsx`). A captain puts in somebody else with B: the message `pick` goes to the room server, which adds it to the match for all (`games/order.ts`).
-- **Keys C and Z** belong to two things. In a room C opens the phrases and Z talks, as before; a fight then starts with R only. While a fight goes on, C kicks and Z jumps aside, and there is no talking by key (`friends` in `fight/hook.ts`). Outside a room nothing changes.
+- **Keys C and Z** belong to two things. In a room C opens the phrases and Z talks, as before; a fight then starts with R only. While a fight goes on, C kicks and Z jumps aside, and there is no talking by key (`friends` in `fight/hook.ts`). At the wheel C is the view, so there are no phrases there. Outside a room nothing changes.
 - **Vehicles:** the pose of a friend says bike or kind of car; `scene/ride.ts` draws it. The parked car he took still stands there for the others: parking places are not shared.
 
 ## What friends do not have yet
