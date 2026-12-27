@@ -32,6 +32,16 @@ export const fogfriend = lazyGame({
   id: 'fogfriend',
   title: 'Lost in the fog',
   modes: [{ id: 'rounds', label: 'Three rounds' }],
+  card: {
+    goal: 'Your friend Zain is lost in the evening fog. Listen where he calls, walk to him and ask his name. Find him three times.',
+    keys: [
+      ['Mouse', 'turn to his voice'],
+      ['W A S D', 'walk, Shift: run'],
+      ['Click', 'shout: he answers'],
+      ['E', 'stand close and ask: Zain?'],
+      ['1', 'the calls as words, with an arrow'],
+    ],
+  },
   load: () => import('./fog/game'),
 });
 export const ghostrace = lazyGame({

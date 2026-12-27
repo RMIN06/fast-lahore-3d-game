@@ -9,7 +9,10 @@ export function fogKeys(now: {
   /** Between two rounds. */
   pause: boolean;
   captions: boolean;
+  /** The film of the beginning. */
+  film?: boolean;
 }): readonly KeyLine[] {
+  if (now.film) return [['E', 'skip']];
   const words: KeyLine = [
     '1',
     now.captions ? 'captions off' : 'show the calls',

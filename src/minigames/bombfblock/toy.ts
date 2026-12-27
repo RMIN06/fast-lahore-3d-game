@@ -183,13 +183,19 @@ function tin(): THREE.BufferGeometry {
 }
 
 /** Turns round and round upwards. */
-class Curl extends THREE.Curve<THREE.Vector3> {
-  override getPoint(t: number, out = new THREE.Vector3()) {
-    const a = t * Math.PI * 2 * 4.5,
-      r = 0.026 - 0.008 * t;
-    return out.set(Math.cos(a) * r + t * t * 0.03, t * 0.13, Math.sin(a) * r);
-  }
-}
+const curl = () =>
+  new THREE.CatmullRomCurve3(
+    Array.from({ length: 41 }, (_, i) => {
+      const t = i / 40,
+        a = t * Math.PI * 2 * 4.5,
+        r = 0.026 - 0.008 * t;
+      return new THREE.Vector3(
+        Math.cos(a) * r + t * t * 0.03,
+        t * 0.13,
+        Math.sin(a) * r,
+      );
+    }),
+  );
 
 const CLOCK: Vec3 = [-0.095, HIGH + 0.082, 0.035],
   LEAN = -0.22,
@@ -268,7 +274,7 @@ export class ToyKit {
         [Math.PI / 2, 0, 0],
       ),
       // The spring and its ball.
-      part(new THREE.TubeGeometry(new Curl(), 54, 0.0058, 5), 0xb9bec4, SPRING),
+      part(new THREE.TubeGeometry(curl(), 54, 0.0058, 5), 0xb9bec4, SPRING),
       part(new THREE.SphereGeometry(0.021, 12, 8), 0x35b6a8, [
         SPRING[0] + 0.048,
         SPRING[1] + 0.142,

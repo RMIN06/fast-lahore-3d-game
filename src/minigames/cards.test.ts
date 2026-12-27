@@ -6,7 +6,7 @@ import { MINIGAMES } from './registry';
 // Nobody has to guess the keys: every game says them before it starts.
 
 /** Their first screen is their own and has the keys (minigames/world/flow.ts). */
-const OWN_SCREEN = new Set(['photohunt', 'fogfriend', 'ghostrace', 'kites']);
+const OWN_SCREEN = new Set(['photohunt', 'ghostrace', 'kites']);
 
 describe('the controls before a game', () => {
   it.each(Object.values(MINIGAMES).map((def) => [def.id, def] as const))(

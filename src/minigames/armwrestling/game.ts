@@ -381,7 +381,7 @@ export class ArmSession implements Session {
     if (!round.winner) return;
     const won = round.winner > 0;
     this.wins[won ? 0 : 1] += 1;
-    this.ended = this.turn;
+    this.ended = this.tilt;
     this.phase = 'down';
     this.t = 0;
     this.message = won ? 'Down! Your round.' : `Down. ${this.name}’s round.`;
@@ -404,7 +404,7 @@ export class ArmSession implements Session {
       playSound(won ? 'well-done' : 'too-bad', { strength: 0.6 });
   }
   /** How far the hands are over to the left now (rad), without the trembling. */
-  private get turn() {
+  private get tilt() {
     return turnOf(Math.min(0.999, Math.max(-0.999, this.lean)));
   }
 
@@ -435,7 +435,7 @@ export class ArmSession implements Session {
       busy * 0.01 * (Math.sin(this.time * 41) + 0.6 * Math.sin(this.time * 67));
     const turn = over
       ? this.ended + (turnOf(won ? 1 : -1) - this.ended) * falling(this.t)
-      : this.turn + shake;
+      : this.tilt + shake;
     handsAt(turn, hands);
 
     const waits = this.message.endsWith('is coming…');

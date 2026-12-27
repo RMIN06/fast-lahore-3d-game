@@ -45,6 +45,8 @@ const next = (page: Page, w: Wanted) =>
     const late = want.late <= 1 ? want.late * good : good + (last - good) * 0.8;
     play.swing(play.moment + late, want.aim, 'ground');
     await until(() => play.phase === 'dead' && g.phase !== 'play');
+    // A soft edge he may miss, by chance: here he hears it.
+    if (g.asking.step === 'think') g.asking.onField = true;
     const { shot, grade, foot, angle } = play.stroke;
     const { runs, out, by } = play.done;
     return { shot, grade, foot, angle, runs, out, by };
@@ -104,6 +106,14 @@ test('a catch of the keeper, a flick and a punch in the real match', async ({
   const edge = await next(page, { before: 0.25, line: 0, aim: 0, late: 2 });
   await picture('keeper');
   expect(edge).toMatchObject({ grade: 'edge', out: 'caught', by: 'keeper' });
+  // The umpire gives it out, and the batter may ask for the pictures. The match
+  // counts the wicket and says the word only after he has let it go.
+  await expect(page.getByTestId('review-said')).toHaveText('OUT');
+  await expect(page.getByTestId('review-ask-left')).toContainText('1 left');
+  await expect(page.getByTestId('cricket-score')).toHaveText('8/0');
+  await page.mouse.click(400, 300);
   await expect(page.getByTestId('cricket-big-word')).toContainText('CAUGHT');
+  await expect(page.getByTestId('cricket-ask')).toBeHidden();
+  await expect(page.getByTestId('cricket-score')).toHaveText('8/1');
   expect(errors).toEqual([]);
 });
