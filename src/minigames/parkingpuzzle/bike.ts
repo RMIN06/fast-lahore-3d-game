@@ -34,8 +34,13 @@ export function partOf(x: number, y: number, z: number): number {
   return FIXED;
 }
 
-const HEAD = `
-  attribute float aPart; attribute vec3 aPose;
+// Place and pose are uniforms, not instance buffers: a buffer that is written in
+// every picture makes the graphics chip wait (20 ms for a picture instead of 10).
+const head = (most: number) => `
+  uniform mat4 uBikeAt[${most}]; uniform vec3 uBikePose[${most}];
+  #define instanceMatrix uBikeAt[gl_InstanceID]
+  #define aPose uBikePose[gl_InstanceID]
+  attribute float aPart;
   void bikeTurn(inout vec3 p, inout vec3 n) {
     if (aPart < 0.5) return;
     if (aPart < 2.5) {
@@ -54,9 +59,9 @@ const HEAD = `
       p.xy = o + mat2(c, s, -s, c) * (p.xy - o); p.z += 0.05 * smoothstep(0.0, 1.3, -aPose.z);
     }
   }`;
-const vertex = (code: string, normal: boolean) =>
+const vertex = (code: string, normal: boolean, most: number) =>
   code
-    .replace('#include <common>', `#include <common>\n${HEAD}`)
+    .replace('#include <common>', `#include <common>\n${head(most)}`)
     .replace(
       normal ? '#include <beginnormal_vertex>' : '#include <begin_vertex>',
       normal
@@ -77,7 +82,8 @@ export class Bikes {
     THREE.MeshStandardMaterial
   >;
   /** Turn of the wheels, of the bars, of the stand; for every bike. */
-  private readonly pose: THREE.InstancedBufferAttribute;
+  private readonly pose: THREE.Vector3[];
+  private readonly at: THREE.Matrix4[];
   private readonly shadow: THREE.MeshDepthMaterial;
 
   /** Takes over what loadVehicle('bike') gave. */
@@ -92,25 +98,27 @@ export class Bikes {
     for (let i = 0; i < p.count; i += 1)
       part[i] = partOf(p.getX(i), p.getY(i), p.getZ(i));
     geometry.setAttribute('aPart', new THREE.BufferAttribute(part, 1));
-    this.pose = new THREE.InstancedBufferAttribute(
-      new Float32Array(most * 3),
-      3,
-    );
-    this.pose.setUsage(THREE.DynamicDrawUsage);
-    geometry.setAttribute('aPose', this.pose);
+    this.pose = Array.from({ length: most }, () => new THREE.Vector3());
+    this.at = Array.from({ length: most }, () => new THREE.Matrix4());
+    const moves = {
+      uBikeAt: { value: this.at },
+      uBikePose: { value: this.pose },
+    };
     const before = material.onBeforeCompile.bind(material);
     material.onBeforeCompile = (s, r) => {
       before(s, r);
-      s.vertexShader = vertex(s.vertexShader, true);
+      Object.assign(s.uniforms, moves);
+      s.vertexShader = vertex(s.vertexShader, true, most);
     };
-    material.customProgramCacheKey = () => 'vehicle-moves';
+    material.customProgramCacheKey = () => `vehicle-moves-${most}`;
     this.shadow = new THREE.MeshDepthMaterial({
       depthPacking: THREE.RGBADepthPacking,
     });
     this.shadow.onBeforeCompile = (s) => {
-      s.vertexShader = vertex(s.vertexShader, false);
+      Object.assign(s.uniforms, moves);
+      s.vertexShader = vertex(s.vertexShader, false, most);
     };
-    this.shadow.customProgramCacheKey = () => 'vehicle-moves-depth';
+    this.shadow.customProgramCacheKey = () => `vehicle-moves-depth-${most}`;
     this.mesh = new THREE.InstancedMesh(geometry, material, most);
     this.mesh.customDepthMaterial = this.shadow;
     this.mesh.castShadow = this.mesh.receiveShadow = true;
@@ -120,10 +128,8 @@ export class Bikes {
 
   /** @param roll way of the wheels (m, forward). `stand`: 1 down … 0 folded. */
   set(i: number, at: THREE.Matrix4, roll: number, bars: number, stand: number) {
-    this.mesh.setMatrixAt(i, at);
-    this.mesh.instanceMatrix.needsUpdate = true;
-    this.pose.setXYZ(i, -roll / WHEEL, bars, -1.35 * (1 - stand));
-    this.pose.needsUpdate = true;
+    this.at[i]!.copy(at);
+    this.pose[i]!.set(-roll / WHEEL, bars, -1.35 * (1 - stand));
   }
 
   dispose() {

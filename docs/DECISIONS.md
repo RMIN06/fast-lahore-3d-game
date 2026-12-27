@@ -826,6 +826,7 @@
 - **A window breaks on the side that was hit.** The others crack only with heavy damage (from 60) or in the explosion.
 - **The picture in the wet ground is new every fourth frame** on medium and low (before: every second and every third). Each new one costs a small graphics chip about 10 ms, whatever is in it. High is unchanged.
 - **Flames come by the clock, not by the frame,** so that a slow computer shows as many.
+- **Nothing that moves with a vehicle is written into a buffer in every picture:** wheels and shadows are objects, the glow of the lamps and the motorbikes are uniforms. The graphics chip waited for each such buffer. At night in the rain (Intel, medium, 1280 x 720): car 56 to 59 pictures a second instead of 36 to 40, motorbike 58 to 59 instead of 35 to 39. A test in `src/driving/model.test.ts` watches over it.
 
 ## M23 class games: the class comes in piece by piece — 2026-12-27
 
