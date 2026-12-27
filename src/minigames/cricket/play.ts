@@ -122,7 +122,9 @@ export interface News {
 
 type Input =
   | ({ at: number; do: 'swing'; aim: number; how: How } & Manner)
-  | { at: number; do: 'run' | 'back' };
+  | { at: number; do: 'run' | 'back' }
+  /** A friend helps his fielder: he clicked at `said` on his own screen. */
+  | { at: number; do: 'field'; man: number; said: number };
 
 export interface Done extends BallResult {
   /** What happened, in words for the big line. */
@@ -152,6 +154,9 @@ const TURN = 0.075;
 /** The keeper sees where the ball goes after this (s), and moves this fast. */
 const SEES = 0.22,
   SIDEWAYS = 2.8;
+/** The same when a friend clicks while his man runs for it. Wide, because he sees the ball later (s). */
+const QUICK = 0.18,
+  READY = 3;
 /** The bat of a computer batter starts this long before his moment (s). */
 const AHEAD = 0.04;
 /** Share of its speed that a ball keeps off the edge of the bat. */
@@ -218,6 +223,9 @@ export class Play {
   private stop = Infinity;
   /** The ball is past the bat. */
   passed = false;
+  /** When friends clicked for their men, and when the ball was picked up. */
+  private readonly clicked = new Map<number, number>();
+  private picked = Infinity;
   /** Where the bat touched the ball. */
   private touch: Touch | undefined;
   private readonly way = new Float32Array(MOST * 3);
@@ -294,6 +302,9 @@ export class Play {
 
   // ------------------------------------------------------------------- inputs
 
+  field(at: number, man: number, said: number) {
+    this.input({ at, do: 'field', man, said });
+  }
   swing(at: number, aim: number, how: How, { foot, special }: Manner = {}) {
     this.input({
       at,
@@ -322,6 +333,14 @@ export class Play {
     return i.do === 'swing' && !this.setup.aid ? AHEAD : 0;
   }
   private act(i: Input) {
+    if (i.do === 'field') {
+      // One click for each man and ball: hammering the button helps nobody.
+      if (this.clicked.has(i.man)) return;
+      this.clicked.set(i.man, i.said);
+      if (this.holder === i.man && this.helps(i.man, this.picked))
+        this.due = Math.min(this.due, Math.max(this.t, this.picked + QUICK));
+      return;
+    }
     if (i.do !== 'swing') {
       if (this.phase === 'live') this.order(i.do);
       else if (i.do === 'run' && this.hitAt < Infinity) this.wanted = 1;
@@ -792,7 +811,8 @@ export class Play {
         this.diving &&
         (this.chaser === this.keeper
           ? Math.abs(ball.vz) > gloves(hands)
-          : ball.speed > hands);
+          : ball.speed > hands) &&
+        !this.helps(this.chaser, this.due);
       if (hard) {
         this.on?.({ type: 'spill', man: this.chaser });
         ball.launch(ball.vx * 0.2, 0.8, ball.vz * 0.2);
@@ -836,10 +856,11 @@ export class Play {
         glove: this.holder === this.keeper,
       });
       m.job = 'hold';
+      this.picked = this.t;
       // A ball that is still rolling fast costs a moment more.
       this.due =
         this.t +
-        HOLD +
+        (this.helps(this.chaser, this.t) ? QUICK : HOLD) +
         (this.diving ? RISE : 0) +
         Math.min(0.2, ball.speed * 0.012) +
         TURN * Math.hypot(m.vx, m.vz);
@@ -938,6 +959,11 @@ export class Play {
 
   // ----------------------------------------------------------------- running
 
+  /** His friend clicked in time for what happens at `at`. */
+  private helps(man: number, at: number) {
+    const said = this.clicked.get(man);
+    return said !== undefined && said > at - READY && said < at + 0.3;
+  }
   /** How much of this run is behind them, 0..1. */
   private gone() {
     const { crease } = this.setup.ground;

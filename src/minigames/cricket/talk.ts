@@ -31,9 +31,9 @@ export class Announcer {
       talk.say('lastover', { fresh: 2 });
     else if (n !== undefined && left <= 5) talk.need(n, left);
     // Who comes on: a bowler of theirs with the over, a batter of theirs when he comes in.
-    else if (this.g.batting && balls % 6 === 0)
+    else if (this.g.named && this.g.batting && balls % 6 === 0)
       talk.say(`by-${this.g.bowlerNow.name}` as Slot, { fresh: 3 });
-    else if (!this.g.batting && !this.met.has(striker)) {
+    else if (this.g.named && !this.g.batting && !this.met.has(striker)) {
       this.met.add(striker);
       talk.say(`in-${THEM[striker]!.name}` as Slot, { fresh: 3 });
     } else if (n !== undefined && balls % 6 === 4)

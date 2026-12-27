@@ -178,6 +178,8 @@ export class Bodies {
   men: Athlete[] = [];
   pair: Athlete[] = [];
   readonly gear: Object3D[] = [];
+  /** What every batter wears and holds. */
+  readonly kit = new Map<Athlete, Object3D[]>();
   geared = true;
   /** Beaten: he shakes his head when the bat is down. */
   sighs = false;
@@ -186,32 +188,15 @@ export class Bodies {
 
   constructor(private readonly g: Cricket) {
     const { stage } = g;
-    const { shop } = stage;
-    // ---- people
-    const batter = (id: string, shirt: string, cap: number, you = false) => {
-      const who = stage.athlete(
-        `cricket-${id}`,
-        shirt,
-        RUN_WITH_BAT,
-        you ? 'you' : 'other',
-      );
-      const bat = shop.bat(you ? 0x8c2a22 : 0x2a4a7a);
-      const helmet = shop.helmet(0.104, cap);
-      who.holdThing(bat);
-      who.wear(helmet, 'head', undefined, new Vector3(0, 0.062, -0.002));
-      const pads = this.pads(who);
-      if (you) this.gear.push(bat, helmet, ...pads);
-      return who;
-    };
-    this.you = batter('you', stage.avatar.outfitColor, 0x16324f, true);
+    this.you = this.batter('you', stage.avatar.outfitColor, 0x16324f, true);
     this.ours.push(
       this.you,
-      batter('ours-1', '#5f86a8', 0x16324f),
-      batter('ours-2', '#3f6d8f', 0x16324f),
+      this.batter('ours-1', '#5f86a8', 0x16324f),
+      this.batter('ours-2', '#3f6d8f', 0x16324f),
     );
     this.theirs.push(
-      batter('theirs-1', '#a34a3c', 0x5a1c18),
-      batter('theirs-2', '#b8663f', 0x5a1c18),
+      this.batter('theirs-1', '#a34a3c', 0x5a1c18),
+      this.batter('theirs-2', '#b8663f', 0x5a1c18),
     );
     const whites = '#e8e6dc';
     for (let i = 0; i < CRICKET.fields.normal.length; i += 1)
@@ -224,6 +209,25 @@ export class Bodies {
     this.umpire = stage.athlete('cricket-umpire', '#2b3138', FREE_HANDS);
   }
 
+  /** Somebody with bat, helmet and pads. */
+  batter(id: string, shirt: string, cap: number, you = false) {
+    const { stage } = this.g;
+    const { shop } = stage;
+    const who = stage.athlete(
+      `cricket-${id}`,
+      shirt,
+      RUN_WITH_BAT,
+      you ? 'you' : 'other',
+    );
+    const bat = shop.bat(you ? 0x8c2a22 : 0x2a4a7a);
+    const helmet = shop.helmet(0.104, cap);
+    who.holdThing(bat);
+    who.wear(helmet, 'head', undefined, new Vector3(0, 0.062, -0.002));
+    const kit = [bat, helmet, ...this.pads(who)];
+    this.kit.set(who, kit);
+    if (you) this.gear.push(...kit);
+    return who;
+  }
   pads(who: Athlete, keeps = false): Object3D[] {
     const { shop } = this.g.stage;
     const list: Object3D[] = [];
