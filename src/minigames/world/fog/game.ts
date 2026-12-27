@@ -571,6 +571,8 @@ class FogFriend extends WorldGame {
     if (this.pause > 0) {
       this.pause -= dt;
       if (this.pause > 0) return;
+      // Never below zero: the next round would have no end.
+      this.pause = 0;
       if (this.round + 1 >= ROUNDS.length) this.end();
       else this.newRound();
       return;
