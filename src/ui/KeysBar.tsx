@@ -158,7 +158,7 @@ function Bar({ id, rows }: { id: MiniGameId; rows: KeyRow[] }) {
                 {...(goes ? {} : { 'data-line': name })}
                 {...(r.hold ? { 'data-hold': '' } : {})}
                 {...(r.caps.some((c) => c.join === '+')
-                  ? { 'data-chord': '1' }
+                  ? { 'data-pair': '1' }
                   : {})}
               >
                 <div>
