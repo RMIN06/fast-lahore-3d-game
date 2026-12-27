@@ -571,8 +571,6 @@ class FogFriend extends WorldGame {
     if (this.pause > 0) {
       this.pause -= dt;
       if (this.pause > 0) return;
-      // Never below zero: the next round would have no end.
-      this.pause = 0;
       if (this.round + 1 >= ROUNDS.length) this.end();
       else this.newRound();
       return;
@@ -606,7 +604,7 @@ class FogFriend extends WorldGame {
     this.lead(dt, friend);
     if (plan.warm) this.warm(dt, friend);
     if (input.consume('interact')) this.ask();
-    if (!this.pause && this.used >= plan.limit) {
+    if (this.pause <= 0 && this.used >= plan.limit) {
       this.say('Time is over: Zain comes to you. Next round!', 'bad', 3);
       playSound('too-bad');
       this.pause = 4;

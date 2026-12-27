@@ -333,7 +333,7 @@ export class SneakGame implements Session {
   }
 
   private plan() {
-    // Friends in one class see the same teacher.
+    // Friends all have the same teacher.
     const random = this.ctx.luck?.('teacher') ?? this.ctx.random;
     return new Heard(
       new Mind(this.habits, random),

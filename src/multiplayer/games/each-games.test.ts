@@ -340,6 +340,10 @@ describe('round the campus', () => {
   test('photohunt: the same five pictures, wherever a friend stands', async () => {
     vi.stubGlobal('window', new EventTarget());
     onTestFinished(() => void vi.unstubAllGlobals());
+    // Read once before: two friends who ask at the same moment get half a file
+    // from the test runner. A browser waits until it is whole.
+    await import('../../minigames/world/photo/game');
+    await import('../../minigames/world/race/game');
     const m = friends('photohunt', 'round');
     m.b.ctx.player.teleport([60, 0, 60]);
     await m.open();

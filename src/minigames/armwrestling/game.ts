@@ -150,7 +150,7 @@ export class ArmSession implements Session {
   private shove = 0;
   private answer = 0;
   /** Turn of the hands when the round ended (rad). */
-  private ended = 0;
+  protected ended = 0;
   private slammed = false;
   /** Shake of the picture (m), and how close the lens is, 0..1. */
   private kick = 0;
@@ -256,6 +256,10 @@ export class ArmSession implements Session {
 
   protected get name(): string {
     return NAMES[this.body][this.opponent];
+  }
+  /** Friends: the names on the sign, near side first. */
+  protected get sides(): readonly [string, string] | undefined {
+    return undefined;
   }
   private invite() {
     return new Wrestler(
@@ -409,7 +413,7 @@ export class ArmSession implements Session {
       playSound(won ? 'well-done' : 'too-bad', { strength: 0.6 });
   }
   /** How far the hands are over to the left now (rad), without the trembling. */
-  private get tilt() {
+  protected get tilt() {
     return turnOf(Math.min(0.999, Math.max(-0.999, this.lean)));
   }
 
@@ -516,9 +520,9 @@ export class ArmSession implements Session {
         : now.hit
           ? WORDS[now.hit]
           : this.message;
-    const { name } = this;
-    sign.draw(keyOf(now, line, name), (c) =>
-      drawSign(c, now, line, name, [MINE, THEIRS[this.opponent]]),
+    const { name, sides } = this;
+    sign.draw(keyOf(now, line, sides?.join() ?? name), (c) =>
+      drawSign(c, now, line, name, [MINE, THEIRS[this.opponent]], sides),
     );
   }
 

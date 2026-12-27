@@ -89,6 +89,8 @@ export function drawSign(
   line: string,
   name: string,
   colours: readonly [mine: string, theirs: string],
+  /** Friends: only who sits on which side, no bars. */
+  sides?: readonly [mine: string, theirs: string],
 ) {
   const { w, h } = SIGN;
   c.beginPath();
@@ -172,6 +174,16 @@ export function drawSign(
     c.fillStyle = color;
     c.fill();
   };
+  if (sides) {
+    c.fillStyle = PAPER;
+    c.textAlign = 'left';
+    fit(sides[0], 40, 270, 600);
+    c.fillText(sides[0], 26, 222);
+    c.textAlign = 'right';
+    fit(sides[1], 40, 270, 600);
+    c.fillText(sides[1], w - 26, 222);
+    return;
+  }
   bar(26, 'Your strength', r.mine, r.mine < 0.3 ? RED : colours[0], false);
   bar(w - 296, `${name}’s push`, r.theirs, colours[1], true);
 }
