@@ -15,7 +15,7 @@ import {
   realClips,
 } from '../../realism/people-fixture';
 import { OWN_SCARF, SCARVES } from '../../realism/people-covered';
-import { parseSocks, SHADE, withoutShoes } from '../../realism/people-socks';
+import { parseSocks, withoutShoes } from '../../realism/people-socks';
 import { ARMS_UP, axes, Inspector, Mannequin, MOMENTS } from './cloth';
 import type { Dressed, Fault, Moment, View } from './cloth';
 
@@ -254,16 +254,13 @@ function paint(
               ]),
             );
         const m = mixed(body.mask, 4, 2) / 255;
-        const veil = scarf.toArray();
         const dyed = body.mask[ids[0] * 4 + 3] === OWN_SCARF;
         const c = on
-          ? (m > 0.05 ? veil.map((g) => (g * m) / SHADE) : SOCK).map(
-              (g) => g * light,
-            )
+          ? SOCK.map((g) => g * light)
           : dyed
-            ? veil.map(
-                (g, j) => (g * lin(tex.data[o + j]!) * light) / BAKED[j]!,
-              )
+            ? scarf
+                .toArray()
+                .map((g, j) => (g * lin(tex.data[o + j]!) * light) / BAKED[j]!)
             : [tint.r, tint.g, tint.b].map(
                 (g, j) =>
                   lin(tex.data[o + j]!) * (1 + (g / 0.72 - 1) * m) * light,
