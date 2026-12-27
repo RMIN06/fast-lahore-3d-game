@@ -36,14 +36,14 @@ A room for 5 or 8 friends on the same campus, by code or invite link. One of the
 
 Cricket, futsal, badminton, table tennis, the free throws and the shootout, and Bomb F Block run the same match as for one player: the class for friends extends the one in `src/minigames/`, so what comes there later comes to friends too. What friends miss (28 December 2026):
 
-- **Basketball:** one against one.
-
 What the campus itself got later also stays on the own computer:
 
 - **Vehicles:** a car that was pushed, dented or burnt, a fallen motorbike, flattened hedges and the broken glass of the buildings. A friend sees the car another one drives, always whole.
 - **Health:** the arc at the round map is your own. Friends do not see that somebody is hurt, has an accident or wakes up at the Medical Centre.
 - **Fights:** only with people of the campus, never with a friend. The others see neither the blows nor the man who fights, nor the guard.
 - **Round map:** it shows no friends.
+
+In basketball one against one everybody moves his own body and sends it. Only the computer of whoever had the ball last says what becomes of it, every such word has a number, and the others ask it (`games/basketball-duel.ts`). With more than two friends the next pair comes on after every basket.
 
 In cricket the umpire sees the same on all screens (`chance` in `games/cricket.ts`). Whoever lost his decision may ask for a review, and his word (`ask`) goes to everybody. The bowler sends the five places of his field, so his own field works too.
 

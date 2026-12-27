@@ -163,7 +163,7 @@ export class Duel implements Session {
   /** Everything worth a word goes through here (commentary later). */
   onMoment?: (m: Moment) => void;
 
-  private readonly screen = new HoopScreen('basketball');
+  protected readonly screen = new HoopScreen('basketball');
   private readonly pause: Pause;
   protected readonly entrance: Entrance;
   private readonly arrival = new Arrival();
@@ -182,7 +182,7 @@ export class Duel implements Session {
   /** Seconds that nobody has got the ball. */
   private lost = 0;
   protected from: { man: Man; shot: Shot; points: number } | undefined;
-  private touched = false;
+  protected touched = false;
   /** For tests: 0 the good shot could not go in, 1 it touches, 2 clean. */
   tested = 2;
   /** The ball goes over from the air into the hands. */
@@ -298,7 +298,7 @@ export class Duel implements Session {
   protected man(s: Side) {
     return s === 'you' ? this.you : this.them;
   }
-  private rival(m: Man) {
+  protected rival(m: Man) {
     return m === this.you ? this.them : this.you;
   }
 
@@ -1211,7 +1211,7 @@ export class Duel implements Session {
     });
   }
   /** Loose, or a shot that has come off the ring. */
-  private get toGet() {
+  protected get toGet() {
     return (
       this.place === 'loose' ||
       (this.place === 'shot' && this.touched && this.flying > 0.5)

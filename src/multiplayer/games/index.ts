@@ -76,7 +76,7 @@ export const SHARED_GAMES: readonly SharedGame[] = [
   },
   {
     id: 'basketball',
-    modes: ['freethrows', 'shootout'],
+    modes: ['duel', 'freethrows', 'shootout'],
     sides: 'two',
     start: later('basketball', () =>
       import('./basketball').then((m) => m.startBasketball),

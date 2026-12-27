@@ -16,6 +16,7 @@ import { aimWithMouse } from '../../state/mouse-lock';
 import { rng } from '../../systems/npc';
 import type { SharedContext } from '../contract';
 import type { Member } from '../protocol';
+import { SharedDuel } from './basketball-duel';
 import { does, placeFor } from './order';
 import type { TurnSign } from './order';
 import { TEAM, other } from './rally-rules';
@@ -501,7 +502,9 @@ export class SharedShooting extends Shooting {
 }
 
 export const startBasketball = (ctx: SharedContext): Session =>
-  new SharedShooting(
-    ctx,
-    ctx.match.mode === 'shootout' ? 'shootout' : 'freethrows',
-  );
+  ctx.match.mode === 'duel'
+    ? new SharedDuel(ctx)
+    : new SharedShooting(
+        ctx,
+        ctx.match.mode === 'shootout' ? 'shootout' : 'freethrows',
+      );
