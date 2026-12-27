@@ -77,6 +77,8 @@ const HAND = { ahead: 0.415, right: 0.156, up: 2.04 },
 const LEAVE = 0.24;
 /** A shot let go this long before the ball is in your hands still counts (s). */
 const KEEP = 0.35;
+/** So much longer in the air, until it clears the ring. */
+const HIGHER = [1.03, 1.07, 1.12, 1.18, 1.26];
 /** Height of your eyes (m). */
 const EYES = 1.62;
 /** Seconds from an empty to a full bar. */
@@ -130,6 +132,8 @@ export class Shooting implements Session {
   private readonly charger = new Charger(FULL);
   /** The shot being made: power and view of the moment you let go. */
   private fired: Shot | undefined;
+  /** It was let go in the green. */
+  private green = false;
   /** Seconds until it leaves the hands. */
   private leave = 0;
   /** Seconds at this place, for the camera. */
@@ -463,6 +467,7 @@ export class Shooting implements Session {
     this.leaves(b.f, this.fired!);
     this.off.sub(q.set(b.f.x, b.f.y, b.f.z));
     this.steady(b.f);
+    if (this.green) this.sure(b.f);
     this.launched.set(b.f.vx, b.f.vy, b.f.vz);
     b.place = 'shot';
     this.fired = undefined;
@@ -496,10 +501,24 @@ export class Shooting implements Session {
     f.vx += ex * k;
     f.vz += ez * k;
   }
+  /**
+   * What was let go in the green goes in. From far away the ball comes down so
+   * flat that it hits the front of the ring: then it flies a little higher.
+   */
+  private sure(f: Flight) {
+    if (this.hoop.tries(f) !== 'out') return;
+    const { vx, vy, vz } = f;
+    const time = this.lands(f, 1 / 120);
+    const spin: Vec3 = [f.wx, f.wy, f.wz];
+    for (const more of HIGHER) {
+      solveLaunch(f, this.hoop.rim, time * more, v, spin);
+      f.launch(...v, ...spin);
+      if (this.hoop.tries(f) !== 'out') return;
+    }
+    f.launch(vx, vy, vz, ...spin);
+  }
   /** The part of the bar that is good for the way you look now. */
-  private zones() {
-    const yaw = this.ctx.player.yaw(),
-      pitch = this.ctx.player.pitch();
+  private zones(yaw = this.ctx.player.yaw(), pitch = this.ctx.player.pitch()) {
     const key = yaw * 131 + pitch * 1777 + this.spot;
     if (Math.abs(key - this.zoneFor) < 0.05) return;
     this.zoneFor = key;
@@ -808,6 +827,9 @@ export class Shooting implements Session {
     const shot = this.charger.fire(ctx.input, Boolean(mine) && near, KEEP);
     if (!shot) return;
     this.fired = shot;
+    this.zones(shot.yaw, shot.pitch);
+    const [from, to] = this.zone.green;
+    this.green = shot.power >= from && shot.power <= to;
     this.screen.letGo(shot.power, this.zone);
     // An early one starts when the ball is there.
     this.leave = LEAVE - Math.min(shot.ago, dt);
