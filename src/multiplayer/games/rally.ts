@@ -1,11 +1,15 @@
 import { z } from 'zod';
 import { Mesh, MeshBasicMaterial, RingGeometry } from 'three';
 import type { Vector3 } from 'three';
-import { RallyGame, signOf } from '../match/rally-game';
-import type { RallySport, Side } from '../match/rally-game';
-import { sport as badminton } from '../match/badminton/game';
-import { sport as tabletennis } from '../match/tabletennis/game';
+import { sport as badminton } from '../../minigames/badminton/game';
+import { BUTTONS } from '../../minigames/racket-tactics';
+import type { Choice } from '../../minigames/racket-tactics';
+import { Tape } from '../../minigames/racket-tape';
+import { RallyGame, signOf } from '../../minigames/rally-game';
+import type { Call, Foe, RallySport, Side } from '../../minigames/rally-game';
 import type { Athlete } from '../../minigames/sports/athlete';
+import { LOOK_STRINGS, NOD } from '../../minigames/sports/racket-reactions';
+import { sport as tabletennis } from '../../minigames/tabletennis/game';
 import type { MiniGameHud, Session } from '../../minigames/types';
 import { rng } from '../../systems/npc';
 import { DEFAULT_AVATAR, OUTFIT_COLORS } from '../../systems/save';
@@ -15,7 +19,6 @@ import type { Member } from '../protocol';
 import { hiddenFriends } from '../scene/hidden';
 import { Names } from './names';
 import {
-  TEAM,
   hitter,
   merge,
   other,
@@ -26,9 +29,10 @@ import {
 import type { Doubles, Team } from './rally-rules';
 
 // Badminton and table tennis for two teams, one or two a side, all of them on
-// the court all the time. Every computer plays the game for
-// one, with its own team on the near side, and this session puts in from
-// outside what the others do. A stroke is decided where it is made: a click
+// the court all the time. Every computer plays the game for one
+// (src/minigames/rally-game.ts: its strokes, serves, bar, pictures and repeats),
+// with its own team on the near side, and this session puts in from outside
+// what the others do. A stroke is decided where it is made: a click
 // becomes a word, and with the same luck the ball flies the same way
 // everywhere. Who misses says so, and that is the point. The ball that flies to
 // a friend is a little slower on the other screens, by the time his answer
@@ -37,7 +41,6 @@ import type { Doubles, Team } from './rally-rules';
 
 /** Time to serve; then the computer serves. */
 const SERVE = 8;
-const COMPUTER_THINKS = 1.2;
 /** No word about a ball for so long: it is lost. */
 const LOST = 5;
 /** Nothing heard from a friend for so long: the computer plays for him. */
@@ -56,26 +59,22 @@ const about = {
   /** Seconds of flight he had seen when he decided. */
   seen: z.number().min(0).max(10),
 };
-const hit = {
-  ...about,
-  k: z.literal('hit'),
-  /** The racket meets the ball so long after the best moment (s). */
-  off: z.number().min(-1).max(1),
-  /** Where it goes across the court, from the ring he aimed at; as Team A sees it. */
-  b: z.number().min(-1).max(1),
-};
 export const rallyEvent = z.union([
   z.strictObject({
-    ...hit,
-    good: z.literal(true),
-    hard: z.number().min(0).max(1),
-  }),
-  z.strictObject({
-    ...hit,
-    good: z.literal(false),
-    kind: z.enum(['net', 'out']),
+    ...about,
+    k: z.literal('hit'),
+    /** The racket meets the ball so long after the best moment (s). */
+    off: z.number().min(-1).max(1),
+    /** Where it goes across the court, from the ring he aimed at; as Team A sees it. */
+    b: z.number().min(-1).max(1),
+    /** Which of the strokes (or serves), and how well it was met. */
+    c: z.enum(['left', 'right', 'soft', 'lob']),
+    q: z.number().min(0).max(1),
+    kind: z.enum(['good', 'loose', 'net', 'out', 'cord']),
   }),
   z.strictObject({ ...about, k: z.literal('miss') }),
+  /** He goes back from the table for this ball. */
+  z.strictObject({ ...about, k: z.literal('back') }),
   /** From everybody, always again: I am here, and this is what I know. */
   z.strictObject({
     k: z.literal('here'),
@@ -86,8 +85,11 @@ export const rallyEvent = z.union([
   }),
 ]);
 type RallyEvent = z.infer<typeof rallyEvent>;
-type Word = Exclude<RallyEvent, { k: 'here' }>;
+type Word = Exclude<RallyEvent, { k: 'here' | 'back' }>;
+const isGood = (w: Word) =>
+  w.k === 'hit' && (w.kind === 'good' || w.kind === 'loose');
 
+const plain = ({ bib, pants }: Partial<Foe>) => ({ bib: bib!, pants: pants! });
 const COMPUTER_LOOK: Avatar = {
   ...DEFAULT_AVATAR,
   outfitColor: OUTFIT_COLORS[3],
@@ -96,6 +98,8 @@ const nothing = () => undefined;
 const key = (p: number, n: number) => p * 1000 + n;
 
 export class SharedRally extends RallyGame {
+  /** Nobody can skip what all of them see. */
+  protected override readonly leave = '';
   /** Every point that is decided, as far as this computer knows. */
   log = '';
   /** The point on this screen, and its next stroke. */
@@ -112,6 +116,9 @@ export class SharedRally extends RallyGame {
   /** Marks your own figure where there are two. */
   private readonly mark: Mesh | undefined;
   private readonly words = new Map<number, Word>();
+  /** Balls for which somebody has stepped back. */
+  private readonly backs = new Set<number>();
+  private readonly allMen: boolean;
   private readonly heard = new Map<string, number>();
   private readonly lags = new Map<string, number>();
   private readonly hidden: string[];
@@ -130,6 +137,10 @@ export class SharedRally extends RallyGame {
     const near = teams[mine][0]!,
       far = teams[other(mine)][0]!;
     const luck = { next: rng(room.match.seed) };
+    // The colours of the teams are the same on every screen.
+    const kits = [sport.you, sport.foes[0]!] as const;
+    const { bib, pants } = kits[mine],
+      foe = { ...sport.foes[0]!, ...plain(kits[other(mine)]), likes: {} };
     super(
       {
         ...room,
@@ -146,9 +157,14 @@ export class SharedRally extends RallyGame {
                 : (JSON.parse(id) as Member),
           ),
       },
-      sport,
+      {
+        ...sport,
+        you: { bib: bib!, pants: pants! },
+        foes: [{ ...foe, id: `${sport.name}-opponent`, skill: 0 }],
+      },
       target,
     );
+    this.chosen = { ...this.chosen, level: 1, foe: 0 };
     this.luck = luck;
     this.team = mine;
     this.how = sport.name === 'badminton' ? 'halves' : 'turns';
@@ -157,10 +173,16 @@ export class SharedRally extends RallyGame {
       teams[this.teamOf(s)].forEach((m, i) => {
         let man = this.players[s];
         if (i) {
-          const { stage } = this;
-          const shirt = s ? sport.opponent : COMPUTER_LOOK.outfitColor;
-          man = stage.athlete(JSON.stringify(m), shirt, sport.stance);
-          man.holdThing(sport.racket(stage, s));
+          const { bib, pants } = kits[this.teamOf(s)];
+          man = this.stage.athlete(
+            JSON.stringify(m),
+            bib!.color,
+            sport.stances.ready,
+            'other',
+            { ...bib!, number: bib!.number + 1 },
+            pants,
+          );
+          this.arm(man, s);
         }
         this.sides[s].push(man);
         this.goals.set(man, this.goal[s].clone());
@@ -184,11 +206,28 @@ export class SharedRally extends RallyGame {
       this.mark.renderOrder = 4;
       this.stage.root.add(this.mark);
     }
+    const men = this.sides.flat();
+    // Partners take turns in `players`: the slow repeat needs all of them.
+    if (men.length > 2)
+      this.tape = new Tape(men, [this.shown, ...men.map(this.racketOf)]);
+    this.allMen = teams
+      .flat()
+      .every((m) => (room.lookOf(m)?.body ?? 'male') === 'male');
     // Team A serves first, and that may be the far side.
     this.come(true);
+    this.walkIn();
     this.hidden = this.friends().filter((id) => id !== room.you);
     this.hidden.forEach((id) => hiddenFriends.add(id));
     room.onEvent((id, event) => this.hear(id, event));
+  }
+
+  /** No menu before it, no pause in it, no skipping: the others play on. */
+  protected override open() {}
+  override escape() {
+    return false;
+  }
+  protected override get skips() {
+    return false;
   }
 
   // ----------------------------------------------------------------- friends
@@ -244,6 +283,7 @@ export class SharedRally extends RallyGame {
     if (e.p !== this.log.length || this.words.has(key(e.p, e.n))) return;
     // Only one of those who may hit it now has a word.
     if (!trusted && !this.may(id, e.p, e.n)) return;
+    if (e.k === 'back') return void this.backs.add(key(e.p, e.n));
     if (e.p === this.at && e.n === this.stroke && e.n > 0) {
       const lag = this.time - this.struckAt - e.seen,
         way = this.wayTo(id),
@@ -260,9 +300,12 @@ export class SharedRally extends RallyGame {
     const { server, over } = rallyOf(this.log, this.rules);
     if (over) return;
     this.words.set(key(w.p, w.n), w);
-    if (w.k === 'miss' || !w.good) this.log += other(striker(server, w.n));
+    if (isGood(w)) return;
+    // A ball that trips over the net wins the point.
+    const team = striker(server, w.n);
+    this.log += w.k === 'hit' && w.kind === 'cord' ? team : other(team);
   }
-  private tell(w: Word) {
+  private spread(w: Word) {
     this.learn(w);
     this.room.send(w);
   }
@@ -333,8 +376,16 @@ export class SharedRally extends RallyGame {
     this.players[side] = man;
     this.goal[side] = this.goals.get(man)!;
   }
-  protected override rest(side: Side) {
-    this.home(side, this.players[side], this.goal[side]);
+  protected override get mine() {
+    return this.players[0] === this.viewer;
+  }
+  override get men() {
+    return this.allMen;
+  }
+  protected override sideName(side: Side) {
+    return this.room.match.teams[this.teamOf(side)]
+      .map((m) => ('id' in m ? this.room.nameOf(m) : 'Computer'))
+      .join(' + ');
   }
   override get viewer(): Athlete {
     const { teams } = this.room.match;
@@ -343,6 +394,9 @@ export class SharedRally extends RallyGame {
   }
 
   /** The next point comes up on this screen. */
+  protected override next(jump = false) {
+    this.come(jump);
+  }
   private come(first = false) {
     this.nameAll();
     const { log, rules } = this;
@@ -350,6 +404,7 @@ export class SharedRally extends RallyGame {
     this.at = log.length - (rallyOf(log, rules).over ? 1 : 0);
     for (const k of this.words.keys())
       if (k < key(this.at, 0)) this.words.delete(k);
+    this.backs.clear();
     this.count();
     const { server } = this.rally;
     this.takes(server, this.memberAt(this.at, 0));
@@ -365,8 +420,44 @@ export class SharedRally extends RallyGame {
         const to = this.goals.get(man)!;
         if (this.sides[s].length > 1) this.home(s, man, to);
         if (first) man.place(to.x, stage.court.y, to.z, this.facing(s));
-        man.stand(this.sport.stance);
+        man.stand(this.sport.stances.ready);
       }
+  }
+  /** The others are already at the next point. */
+  private get behind() {
+    return (
+      !this.rally.over &&
+      (this.log.length > this.at + 1 || this.words.has(key(this.at + 1, 0)))
+    );
+  }
+  protected override walks(dt: number) {
+    this.greeting.update(dt);
+    if (this.greeting.over || this.words.size || this.log) this.start();
+  }
+  protected override rests(dt: number) {
+    if (this.behind && this.t > 0.6) this.come(true);
+    else super.rests(dt);
+  }
+  protected override repeats(dt: number) {
+    if (this.behind) this.t = Infinity;
+    super.repeats(dt);
+  }
+  /** The ball goes to the one who serves next, not to his partner. */
+  protected override fetch() {
+    const p = this.at + 1,
+      { server } = this.rally;
+    if (this.log.length >= p) {
+      this.takes(server, this.memberAt(p, 0));
+      this.takes(other(server), this.memberAt(p, 1));
+    }
+    return super.fetch();
+  }
+  protected override ends(dt: number) {
+    super.ends(dt);
+    if (!this.done) return;
+    const all = rallyOf(this.log.slice(0, this.at + 1), this.rules);
+    const [a, b] = all.score;
+    this.done = { summary: resultOf(all, this.rules), score: { a, b } };
   }
 
   /** The score before this point, from the log and seen from the near side. */
@@ -377,38 +468,36 @@ export class SharedRally extends RallyGame {
     this.rally.server = this.team === 0 ? server : other(server);
   }
 
-  protected override fall(winner: Side, why: string) {
+  protected override fall(call: Call) {
     // The ball may have come to a stand while it waited for a word.
     this.rate = Math.max(this.rate, SLOWEST);
-    super.fall(winner, why);
+    super.fall(call);
+  }
+  /** Decided, and nobody here knows how. */
+  private unknown(side: Side) {
+    const winner = other(side);
+    this.fall({ winner, how: 'missed', stroke: '', why: '', wait: 1.5 });
+  }
+  protected override missed(side: Side) {
+    return super.missed(side, this.nameAt(this.stroke));
+  }
+  private nameAt(n: number) {
+    return this.room.nameOf(this.memberAt(this.at, n));
   }
 
-  protected override award(winner: Side) {
+  protected override award(call: Call) {
     this.rate = 1;
     this.count();
     const won = this.log[this.at];
-    if (won) winner = (Number(won) === this.team ? 0 : 1) as Side;
-    super.award(winner, '');
-    const last =
-      this.words.get(key(this.at, this.stroke)) ??
-      this.words.get(key(this.at, this.stroke - 1));
-    const who = last && this.room.nameOf(this.memberAt(last.p, last.n));
-    const did =
-      last?.k === 'miss'
-        ? 'missed it'
-        : last?.good === false
-          ? last.kind === 'net'
-            ? 'hit the net'
-            : 'hit it out'
-          : undefined;
-    this.message =
-      `Point for ${TEAM[this.teamOf(winner)]}` +
-      (did ? ` · ${who} ${did}` : '');
-    if (!this.done) return;
-    this.room.send({ k: 'here', log: this.log });
-    const all = rallyOf(this.log.slice(0, this.at + 1), this.rules);
-    const [a, b] = all.score;
-    this.done = { summary: resultOf(all, this.rules), score: { a, b } };
+    const winner = won
+      ? ((Number(won) === this.team ? 0 : 1) as Side)
+      : call.winner;
+    super.award({ ...call, winner });
+    for (const s of [0, 1] as const)
+      for (const man of this.sides[s])
+        if (man !== this.players[s])
+          man.play(s === winner ? NOD : LOOK_STRINGS);
+    if (this.rally.over) this.room.send({ k: 'here', log: this.log });
   }
 
   // ----------------------------------------------------------------- strokes
@@ -419,11 +508,21 @@ export class SharedRally extends RallyGame {
     this.luck.next = rng(seed + key(this.at, this.stroke) * 7919);
     const to = other(side);
     if (this.after?.good) {
+      const last = this.players[to];
       this.takes(to, this.memberAt(this.at, this.stroke + 1));
+      // The partner has not hit just now: he comes from his place.
+      if (last !== this.players[to])
+        this.posts[to] = [this.sport.home, 0, this.beat - 9];
       super.strike(side);
       this.makeRoom(to);
-    } else super.strike(side);
-    if (side === 1) this.answer();
+      if (side === 1) this.decide(this.lastShot!, 1);
+    } else {
+      const name = this.nameAt(this.stroke);
+      super.strike(side);
+      if (this.fallen && name !== 'You')
+        this.fallen.why = `${name}: ${this.fallen.why}`;
+    }
+    this.home(side, this.players[side], this.goal[side]);
     this.stroke += 1;
     this.struckAt = this.time;
     this.rate = 1;
@@ -457,6 +556,7 @@ export class SharedRally extends RallyGame {
       this.sides[s].forEach((man) => {
         if (man === this.players[s]) return;
         const to = this.goals.get(man)!;
+        man.hop = 0;
         man.go(dt, to.x, to.z, sport.run * 0.7);
         man.face(dt, this.facing(s));
         man.look.copy(this.players[s].look);
@@ -474,20 +574,13 @@ export class SharedRally extends RallyGame {
     this.mark?.position.set(at.x, stage.court.y + 0.014, at.z);
   }
 
-  protected override decide(dt: number) {
+  protected override turns(dt: number) {
     const { phase, at, stroke } = this;
-    // Only who plays has something to aim at.
-    if (this.players[0] !== this.viewer) this.ring.visible = false;
-    if (phase === 'point') {
-      if (this.t > 1.4) this.come();
-      return;
-    }
     if (this.after || this.fallen) return;
     const side: Side = phase === 'serve-you' || phase === 'to-you' ? 0 : 1;
     const word = this.words.get(key(at, stroke));
     if (word) return this.replay(side, word, dt);
-    // Decided, and nobody here knows how.
-    if (this.log.length > at) return this.fall(side ? 0 : 1, '');
+    if (this.log.length > at) return this.unknown(side);
     const m = this.memberAt(at, stroke);
     const by = this.whose(m);
     const waited = this.time - this.struckAt;
@@ -496,12 +589,12 @@ export class SharedRally extends RallyGame {
       this.rate = 1;
       if (!this.isYou(m) || (!stroke && waited > SERVE))
         this.computer(side, dt);
-      else super.decide(dt);
+      else super.turns(dt);
     } else if (!stroke) {
-      if (chief && waited > SERVE + 3) this.computer(side, dt);
+      if (chief && waited > SERVE + 6) this.computer(side, dt);
     } else {
       this.watch(side, by);
-      if (chief && waited > LOST) this.fall(side ? 0 : 1, '');
+      if (chief && waited > LOST) this.fall(this.missed(side));
     }
     this.report(dt);
   }
@@ -510,17 +603,34 @@ export class SharedRally extends RallyGame {
   private report(dt: number) {
     const { after, meet, t } = this;
     const about = { p: this.at, n: this.stroke, seen: Math.min(t, 10) };
-    if (this.fallen) this.tell({ k: 'miss', ...about });
+    const now = key(this.at, this.stroke);
+    if (this.fled && !this.backs.has(now)) {
+      this.backs.add(now);
+      this.room.send({ k: 'back', ...about });
+    }
+    if (this.fallen) this.spread({ k: 'miss', ...about });
     else if (after) {
       const off = this.stroke && meet ? t + this.hitIn - dt - meet.time : 0;
-      this.tell({
+      const { choice, b, quality } = after.good
+        ? after.shot
+        : { ...after, quality: 0 };
+      this.spread({
         k: 'hit',
         ...about,
-        ...after,
-        b: this.turned(after.b),
+        c: this.buttonOf(choice),
+        q: quality,
+        kind: !after.good ? after.kind : after.shot.loose ? 'loose' : 'good',
+        b: this.turned(b),
         off: Math.max(-1, Math.min(1, off)),
       });
     }
+  }
+  private buttonOf(choice: Choice) {
+    const { serves, table } = this.sport;
+    const row = this.meet && table[this.meet.coming]!;
+    return (
+      BUTTONS.find((k) => (row ? row[k] : serves[k].choice) === choice) ?? 'lob'
+    );
   }
   /** Team B sees the court from the other end. */
   private turned = (b: number) => (this.team ? -b : b);
@@ -528,17 +638,18 @@ export class SharedRally extends RallyGame {
   /** The computer plays as the opponent in the game for one. */
   private computer(side: Side, dt: number) {
     if (this.stroke) this.theirTurn(dt, side);
-    else if (this.t > COMPUTER_THINKS)
-      this.serve(side, 0.3, (this.random() * 2 - 1) * 0.7, 0, dt);
+    else this.theirServe(dt, side);
   }
 
   /** The ball flies to a friend, and his word is still on the way. */
   private watch(side: Side, by: string) {
+    if (this.backs.has(key(this.at, this.stroke)) && !this.fled)
+      this.flee(side);
     const { meet, t, sport } = this;
     if (!meet) return;
     const lag =
       Math.max(0, this.lags.get(this.wayTo(by)) ?? LAG.guess) + LAG.spare;
-    const late = Math.min(1, Math.max(0, t - meet.time) / sport.window);
+    const late = Math.min(1, Math.max(0, t - meet.time) / (sport.window + 0.12));
     // Past the racket it almost stands: he may still have reached it.
     this.rate =
       (meet.time / (meet.time + Math.min(lag, LAG.most))) * (1 - late * late);
@@ -550,26 +661,40 @@ export class SharedRally extends RallyGame {
 
   /** Does what was decided about this stroke, here or far away. */
   private replay(side: Side, w: Word, dt: number) {
-    const { meet } = this;
+    const { meet, sport } = this;
     if (!this.stroke) {
-      if (w.k === 'hit' && w.good)
-        this.serve(side, w.hard, this.turned(w.b), 0, dt);
-      else this.fall(side ? 0 : 1, '');
-      return;
+      if (w.k === 'miss' || w.c === 'lob') return this.unknown(side);
+      // He stood there already when he served.
+      if (!this.placed)
+        for (const s of [0, 1] as const) {
+          const { x, z } = this.goal[s];
+          this.players[s].place(x, this.stage.court.y, z, this.facing(s));
+        }
+      return this.serve(side, sport.serves[w.c], this.turned(w.b), 0, dt);
     }
     if (!meet) return;
     this.rate = Math.max(this.rate, SLOWEST);
-    const miss = w.k === 'miss' ? 0.17 : 0;
+    const late = w.k === 'miss' ? 0.17 : 0;
     const flight = meet.time + (w.k === 'hit' ? w.off : 0) - this.t;
     const left = flight / this.rate;
-    if (left > meet.motion.contact - miss) return;
-    this.players[side].playFor(meet.motion, Math.max(left + miss, 0.06));
-    if (w.k === 'miss') return this.fall(side ? 0 : 1, '');
-    this.pressure = w.good ? w.hard : 0;
-    const b = this.turned(w.b);
-    this.after = w.good
-      ? { good: true, hard: w.hard, b }
-      : { good: false, kind: w.kind, b };
+    if (left > meet.motion.contact + 0.05) return;
+    const row = sport.table[meet.coming]!;
+    const choice =
+      w.k === 'miss' ? row.left : w.c === 'lob' ? sport.lob! : row[w.c];
+    this.players[side].playFor(
+      sport.move(this, side, choice, meet),
+      Math.max(left + late, 0.06),
+    );
+    if (w.k === 'miss') return this.fall(this.missed(side));
+    const { kind, q: quality } = w,
+      b = this.turned(w.b);
+    this.after =
+      kind === 'good' || kind === 'loose'
+        ? {
+            good: true,
+            shot: { choice, b, quality, loose: kind === 'loose', serve: false },
+          }
+        : { good: false, kind, b, choice };
     this.hitIn = Math.max(0, flight + dt);
   }
 
@@ -586,45 +711,33 @@ export class SharedRally extends RallyGame {
 
   // --------------------------------------------------------------------- hud
 
+  /** Whose ball it is stands over the bar. */
+  protected override prompt() {
+    const { phase, stroke } = this;
+    if (phase === 'point' || this.after || this.fallen) return '';
+    const m = this.memberAt(this.at, stroke);
+    const doubles = this.sides[0].length + this.sides[1].length > 2;
+    if (this.isYou(m))
+      return stroke ? (doubles ? 'YOUR ball!' : '') : 'Your serve';
+    if (!stroke) return `${this.nameAt(0)} serves`;
+    return doubles && phase === 'to-you'
+      ? `${this.nameAt(stroke)} takes it`
+      : '';
+  }
+
   override hud(): MiniGameHud {
-    const { room, at, team, phase } = this;
-    const { teams } = room.match;
     const [near, far] = this.rally.score;
-    const [a, b] = team === 0 ? [near, far] : [far, near];
-    const list = (t: Team) =>
-      teams[t]
-        .map((m) => ('id' in m ? room.nameOf(m) : 'Computer'))
-        .join(' + ');
+    const [a, b] = this.team === 0 ? [near, far] : [far, near];
     const base = super.hud();
-    const m = this.memberAt(at, this.stroke);
-    const yours = this.isYou(m);
-    const partner = teams[team].find((o) => !this.isYou(o));
-    const status =
-      phase === 'point' || this.fallen
-        ? this.message
-        : !this.stroke
-          ? yours
-            ? base.status
-            : `${room.nameOf(m)} serves…`
-          : yours
-            ? this.isYou(m) &&
-              phase === 'to-you' &&
-              base.status.startsWith('Too')
-              ? base.status
-              : 'YOUR ball! Hit it as it reaches you'
-            : `${room.nameOf(m)} takes it…`;
-    const { charge, ...rest } = base;
-    const doubles =
-      partner &&
-      (this.how === 'turns'
-        ? `You and ${'id' in partner ? room.nameOf(partner) : 'the computer'} hit in turns`
-        : `You have the ${teams[team].findIndex((o) => this.isYou(o)) ? 'right' : 'left'} half`);
     return {
-      ...rest,
+      ...base,
       score: `A ${a} – ${b} B`,
-      status,
-      help: `${list(team)} against ${list(other(team))} · ${doubles ? `${doubles} · ` : ''}Left mouse to hit when it reaches you, the ring shows where to · Esc exit`,
-      ...(charge !== undefined && yours ? { charge } : {}),
+      status: this.prompt() || base.status,
+      keys: [
+        ['Mouse', 'aim'],
+        ['Esc', 'leave'],
+      ],
+      help: 'Hit when the needle is in the green: left, right mouse or Space are three strokes · aim with the mouse or A and D · Esc: leave',
     };
   }
 

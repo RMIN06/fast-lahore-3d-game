@@ -110,8 +110,10 @@ async function prepare(page: Page) {
       };
       const ready =
         g.phase === 'serve-you'
-          ? t > 1
-          : g.phase === 'to-you' && meet && t > meet.time + wish;
+          ? t > 1 && g['placed']
+          : g.phase === 'to-you' &&
+            meet &&
+            t > meet.time - g.sport.ahead + wish;
       if (!ready || clicked) return;
       clicked = true;
       press('mouseup');
@@ -222,24 +224,26 @@ class Plain {
     else if (m.t === 'match') {
       const first = !this.match;
       this.match = m.match;
-      if (first) this.next(0, 6000);
+      if (first) this.next(0, 12000);
     } else if (m.t === 'play') {
-      const e = m.e as { k: string; p: number; n: number; good?: boolean };
-      if (e.k === 'here' || e.p !== this.log.length) return;
-      if (e.good) this.next(e.n + 1, GAMES[this.game].answer * 1000);
-      else this.lost(e.n);
+      const e = m.e as { k: string; p: number; n: number; kind?: string };
+      if (/here|back/.test(e.k) || e.p !== this.log.length) return;
+      if (e.kind === 'good' || e.kind === 'loose')
+        this.next(e.n + 1, GAMES[this.game].answer * 1000);
+      else this.lost(e.n, e.kind === 'cord');
     }
   }
   private get rally() {
     return rallyOf(this.log, GAMES[this.game].rules);
   }
   /** Stroke `n` of this point was a bad one. */
-  private lost(n: number) {
-    this.log += striker(this.rally.server, n) ? '0' : '1';
+  private lost(n: number, wins = false) {
+    const team = striker(this.rally.server, n);
+    this.log += wins ? team : team ? 0 : 1;
     const { score, over } = this.rally;
     this.scores[this.log.length - 1] = `A ${score[0]} – ${score[1]} B`;
     if (over) return;
-    this.next(0, 4000);
+    this.next(0, 9000);
   }
   private next(n: number, wait: number) {
     const p = this.log.length;
@@ -255,7 +259,7 @@ class Plain {
         this.lost(n);
       } else
         this.say({
-          ...{ k: 'hit', ...about, good: true, off: 0, hard: 0.4 },
+          ...{ k: 'hit', ...about, kind: 'good', c: 'left', off: 0, q: 0.7 },
           b: Math.random() - 0.5,
         });
     }, wait);
@@ -300,9 +304,8 @@ for (const id of ['badminton', 'tabletennis'] as const)
       return { scores, strokes, stood, memory: [memory[0]!, memory.at(-1)!] };
     });
     console.log(id, 'team', team, plain.scores, { strokes, stood, memory });
-    // The last point ends the game in the same picture.
     const all = Object.keys(plain.scores).length;
-    expect(Object.keys(scores).length).toBe(all - 1);
+    expect(Object.keys(scores).length).toBe(all);
     expect(plain.scores).toMatchObject(scores);
     expect(stood).toBeLessThan(0.5);
     // A long match does not fill the graphics memory.
@@ -386,8 +389,7 @@ for (const [id, target] of [
       ),
     );
     console.log(id, a, b);
-    // The last point ends the game in the same picture.
-    expect(Object.keys(a!.scores).length).toBeGreaterThanOrEqual(target - 1);
+    expect(Object.keys(a!.scores).length).toBeGreaterThanOrEqual(target);
     expect(b!.scores).toEqual(a!.scores);
     for (const r of [a!, b!]) {
       expect(r.stood).toBeLessThan(0.5);
