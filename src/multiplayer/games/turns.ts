@@ -55,6 +55,9 @@ export interface TurnRules<W> {
   hear: (p: number, word: W, from: string) => void;
 }
 
+/** Whoever leaves first steps aside, then he is seen again (s). */
+const ASIDE = 1;
+
 export class Turns<W> {
   log = '';
   /** Decided once by the chief, for games that need more than the seed. */
@@ -67,6 +70,8 @@ export class Turns<W> {
   private readonly heard = new Map<string, number>();
   private readonly logs = new Map<string, string>();
   private readonly answered = new Set<string>();
+  /** When each was last in the match (s): who has left is drawn again. */
+  private readonly lastHere = new Map<string, number>();
   private nextHere = 0;
   private cut = false;
   private begun = false;
@@ -195,6 +200,14 @@ export class Turns<W> {
 
   tick(dt: number) {
     this.time += dt;
+    const here = this.room.present();
+    for (const id of this.ids)
+      if (id === this.room.you) continue;
+      else if (here.has(id)) {
+        hiddenFriends.add(id);
+        this.lastHere.set(id, this.time);
+      } else if (this.time > (this.lastHere.get(id) ?? 0) + ASIDE)
+        hiddenFriends.delete(id);
     if (this.fullAt === undefined && this.rules.over(this.log))
       this.fullAt = this.time;
     if (this.time < this.nextHere) return;
