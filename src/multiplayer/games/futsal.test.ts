@@ -468,6 +468,30 @@ describe('one pitch, several computers', () => {
     expect(guest!.game['owner']?.n).toBe(n);
   });
 
+  test('five a side, a guest passes to a computer player of his team', () => {
+    const r = room(2, { mode: '5v5' });
+    r.run(8);
+    const [host, guest] = r.list;
+    const g = host!.game;
+    const { team } = own(guest!);
+    const s = g['dir'](team);
+    const mate = g.men.find((m) => m.team === team && !m.keeper && !m.you)!;
+    r.run(1.5, () => {
+      clear(r);
+      stand(host!, -s * 9, -6);
+      stand(guest!, 0, 0);
+      facing(guest!, 6 * s, 4);
+      g.stage.p(6 * s, 4, 0, mate.who.at);
+      mate.goal.copy(mate.who.at);
+      mate.cool = 0;
+      g.drop(s * 0.6, 0);
+    });
+    tap(guest!, 'Mouse2');
+    let got = false;
+    r.run(2, () => (got ||= g.feet === mate));
+    expect(got).toBe(true);
+  });
+
   test('a guest takes the ball away with F', () => {
     const r = room(2);
     r.run(2);

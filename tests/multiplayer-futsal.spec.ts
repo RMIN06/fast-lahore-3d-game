@@ -195,7 +195,10 @@ const says = (side: Side, text: RegExp) =>
     )
     .toMatch(text);
 
-/** The whole match of two: `host` leads, `guest` does the playing. */
+/**
+ * The whole match of two: `host` leads, `guest` does the playing. Five a side:
+ * in '3v3' only friends play, so a guest would have nobody but his keeper to pass to.
+ */
 async function play(host: Side, guest: Side) {
   const sides = [host, guest];
   for (const page of sides)
@@ -370,7 +373,7 @@ async function against(browser: Browser, leads: 'page' | 'friend') {
   );
   if (leads === 'page') {
     await page.evaluate(() =>
-      window.__room!.store.getState().offerGame('futsal', '3v3', 'two', 5),
+      window.__room!.store.getState().offerGame('futsal', '5v5', 'two', 5),
     );
     await startTeams(page, 2);
     await play(page, plain);
@@ -383,7 +386,7 @@ async function against(browser: Browser, leads: 'page' | 'friend') {
     plain.send({
       t: 'offer',
       game: 'futsal',
-      mode: '3v3',
+      mode: '5v5',
       sides: 'two',
       most: 5,
     });
@@ -420,7 +423,7 @@ test('two pages on one pitch', async ({ browser }) => {
   const errors = complaints(friends.pages);
   for (const page of friends.pages) await prepare(page);
   await host.evaluate(() =>
-    window.__room!.store.getState().offerGame('futsal', '3v3', 'two', 5),
+    window.__room!.store.getState().offerGame('futsal', '5v5', 'two', 5),
   );
   await guest.waitForFunction(() => window.__room!.store.getState().offer);
   await guest.evaluate(() => window.__room!.store.getState().answer(true));
