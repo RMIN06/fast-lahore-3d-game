@@ -17,7 +17,10 @@ import type { Person3 } from './burn';
 
 const DT = 1 / 60;
 /** Runs until it ends; `near(t)`: somebody is close. */
-function burn(near: (t: number) => boolean, quiet = (_t: number) => false) {
+function burn(
+  near: (t: number) => boolean,
+  quiet: (t: number) => boolean = () => false,
+) {
   const b = new Burn();
   for (let i = 0; i < 60 * 30; i += 1) {
     const end = b.update(DT, near(b.t), quiet(b.t));
