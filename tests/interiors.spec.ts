@@ -87,7 +87,7 @@ for (const id of enabled) {
 
     // Placeholders are flagged in the debug view: the generated layout (walls)
     // changes colour with the confidence toggle.
-    const canvas = page.locator('canvas');
+    const canvas = page.locator('canvas[data-engine]');
     await page.getByRole('checkbox', { name: 'Confidence colors' }).check();
     await page.waitForTimeout(500);
     const flagged = await canvas.screenshot(canvasOnly);

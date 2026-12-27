@@ -13,7 +13,7 @@ test('character preview: both avatars play every animation; three LODs', async (
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.goto('/dev/characters');
-  const canvas = page.locator('canvas');
+  const canvas = page.locator('canvas[data-engine]');
   await expect(page.getByTestId('preview-animation')).toHaveText('idle');
   await page.waitForTimeout(800);
   const idle = await canvas.screenshot(canvasOnly);
@@ -67,7 +67,7 @@ test('in game the player character walks, runs, jumps, sits, kicks and swings', 
   await expect(animation).toHaveText('idle');
 
   // First person hides the body; third person shows the character.
-  const canvas = page.locator('canvas');
+  const canvas = page.locator('canvas[data-engine]');
   const first = await canvas.screenshot(canvasOnly);
   await page.keyboard.press('KeyV');
   await expect(page.getByTestId('player-mode')).toHaveText('third');
