@@ -165,7 +165,7 @@ export class Around implements Surroundings {
  * The one place where a fight and the health of the player meet: what the
  * opponent does goes to the store, and a dodge is asked for before every hit.
  */
-export function joinHealth(fight: () => Fight | undefined): {
+function joinHealth(fight: () => Fight | undefined): {
   hurt: Deeds['hurt'];
   leave: () => void;
 } {
