@@ -76,6 +76,10 @@
 .field-plan .is-small {
   font-size: 1.8px;
   text-anchor: start;
+  /* The ground is narrow here: readable across its edge too. */
+  paint-order: stroke;
+  stroke: var(--ink);
+  stroke-width: 0.5;
 }
 .field-plan .is-man {
   fill: #fff;
@@ -288,11 +292,14 @@
     display: none;
   }
   .field-ready button {
+    gap: 5px;
     height: 30px;
+    padding: 0 7px 0 4px;
     font-size: 14px;
   }
   .field-side .field-ready kbd {
     min-width: 0;
+    padding: 0 5px;
   }
   .field-men button {
     min-height: 42px;

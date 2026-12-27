@@ -80,7 +80,6 @@ export class FieldEditor {
     this.answer = undefined;
     this.chosen = 0;
     this.stand(field);
-    this.before = this.men.map((m) => [...m] as const);
     if (globalThis.document?.body) this.page ??= new Page(this);
     this.page?.show(true);
     this.draw();
@@ -120,7 +119,7 @@ export class FieldEditor {
   get faults() {
     return faults(this.field, this.ground);
   }
-  /** Where the men stand now, and where they stood when the plan opened. */
+  /** Where the men stand now, and where this field had them at first. */
   get places() {
     return { now: this.men, before: this.before };
   }
@@ -142,6 +141,7 @@ export class FieldEditor {
 
   private stand(field: OwnField) {
     this.men = field.map((s) => inside(this.ground, atOf(this.ground, s)));
+    this.before = this.men.map((m) => [...m] as const);
   }
   private keys(dt: number, input: InputState) {
     for (let i = 0; i < 9; i += 1)
@@ -309,7 +309,7 @@ class Page {
     };
     corner(left + 15, 'Off side', 'the side of his bat');
     corner(-left - 12, 'Leg side', 'the side of his legs');
-    const fixed = (x: number, z: number, name: string, to: 1 | -1) => {
+    const fixed = (x: number, z: number, name: string) => {
       draw('circle', plan, {
         cx: across(z),
         cy: down(x),
@@ -320,16 +320,16 @@ class Page {
         'text',
         plan,
         {
-          x: across(z + to * 1.6),
+          x: across(z + 1.6),
           y: (-x + 0.55).toFixed(2),
-          class: `is-small ${to > 0 ? '' : 'is-left'}`,
+          class: 'is-small',
         },
         name,
       );
     };
-    fixed(crease, 0, 'Batter', 1);
+    fixed(crease, 0, 'Batter');
     for (const { name, at } of fixedMen(ground))
-      fixed(at[0], at[1], name[0]!.toUpperCase() + name.slice(1), 1);
+      fixed(at[0], at[1], name[0]!.toUpperCase() + name.slice(1));
     const ways = draw('g', plan);
     const men = draw('g', plan);
     this.editor.places.now.forEach((_, i) => {
