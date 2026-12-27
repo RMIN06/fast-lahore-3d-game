@@ -20,7 +20,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  max-height: calc(var(--screen-h) - 56px);
+  max-height: calc(var(--screen-h) - 36px);
   padding: 7px;
   border-radius: 9px;
   background:

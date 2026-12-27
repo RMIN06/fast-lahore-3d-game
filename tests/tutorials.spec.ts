@@ -71,6 +71,7 @@ test('from the start card through the film into the game', async ({ page }) => {
   await expect(page.getByTestId('start-card')).toBeVisible();
 
   await page.keyboard.press('KeyT');
+  await expect(dialog).toHaveAttribute('data-step', '1');
   for (let step = 2; step <= 5; step += 1) {
     await page.keyboard.press('ArrowRight');
     await expect(dialog).toHaveAttribute('data-step', String(step));
