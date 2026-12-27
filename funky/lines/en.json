@@ -14,7 +14,7 @@
    "beats": [
     {
      "s": "Got it?",
-     "t": "rise"
+     "t": "fast"
     }
    ]
   },
@@ -41,7 +41,7 @@
    "beats": [
     {
      "s": "His?",
-     "t": "rise"
+     "t": "fast"
     }
    ]
   },
@@ -213,14 +213,14 @@
  ],
  "review-edge": [
   {
-   "text": "There's a sound! Bat touched it!",
+   "text": "There's a sound! He's touched it!",
    "beats": [
     {
      "s": "There's a sound!",
      "t": "burst"
     },
     {
-     "s": "Bat touched it!",
+     "s": "He's touched it!",
      "t": "hold"
     }
    ]
@@ -243,14 +243,14 @@
    ]
   },
   {
-   "text": "Listen... tick! That's bat, no doubt.",
+   "text": "Listen... there! That's bat, no doubt.",
    "beats": [
     {
      "s": "Listen...",
      "t": "low"
     },
     {
-     "s": "tick!",
+     "s": "there!",
      "t": "burst"
     },
     {
@@ -270,7 +270,7 @@
     },
     {
      "s": "not a whisper.",
-     "t": "low"
+     "t": "calm"
     },
     {
      "s": "No bat.",
@@ -349,7 +349,7 @@
     },
     {
      "s": "and hitting.",
-     "t": "hold"
+     "t": "burst"
     },
     {
      "s": "No arguing with that.",
@@ -524,7 +524,7 @@
     },
     {
      "s": "Unpack your bag, you're staying!",
-     "t": "fast"
+     "t": "calm"
     }
    ]
   },
@@ -537,7 +537,7 @@
     },
     {
      "s": "not out.",
-     "t": "hold"
+     "t": "burst"
     },
     {
      "s": "Carry on, everybody.",

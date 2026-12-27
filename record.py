@@ -20,12 +20,12 @@ def heard(p, tongue):
 report = []
 for k, x in enumerate(todo):
     out = pathlib.Path("out") / x["game"] / x["tongue"]; out.mkdir(parents=True, exist_ok=True)
-    best = None; t = time.time()
+    best = None; t = time.time(); says = x.get("says", [x["say"]])
     for turn in range(x.get("tries", 7)):
         p = out / f"{x['name']}.{turn}.tmp.wav"
         try:
             r = subprocess.run(["llama/llama-tts", "-m", "model/lm.gguf", "-mm", "model/mm.gguf", "-t", "4", "--seed", str(x["seed"] + 100 * turn),
-                "--tts-speaker-file", f"voices/{x['tongue']}-{x['mood']}.wav", "-p", f"({x['style']}){x['say']}", "--output", str(p)],
+                "--tts-speaker-file", f"voices/{x['tongue']}-{x['mood']}.wav", "-p", f"({x['style']}){says[turn % len(says)]}", "--output", str(p)],
                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=420)
         except subprocess.TimeoutExpired: print("too slow", x["name"], flush=True); p.unlink(missing_ok=True); continue
         if r.returncode or not p.exists() or p.stat().st_size < 8000: print("ERR", r.stderr[-600:].decode("utf8", "replace"), flush=True); continue
@@ -37,7 +37,7 @@ for k, x in enumerate(todo):
             if best: best[1].unlink()
             best = (score, p, s, match, text)
         else: p.unlink()
-        if fits and match >= (0.7 if x["tongue"] == "en" else 0.55): break
+        if fits and match >= x.get("need", 0.7 if x["tongue"] == "en" else 0.55): break
     if not best: report.append({**x, "failed": True}); continue
     best[1].replace(out / f"{x['name']}.wav")
     report.append({"game": x["game"], "tongue": x["tongue"], "name": x["name"], "say": x["say"], "heard": best[4], "match": round(best[3], 2), "seconds": round(best[2], 2), "tries": turn + 1, "score": round(best[0], 2)})

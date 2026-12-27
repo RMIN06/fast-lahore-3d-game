@@ -2,72 +2,15 @@
  {
   "game": "cricket",
   "tongue": "ur",
-  "name": "caught-behind-0",
-  "text": "Kinara... aur keeper ne pakar li! Peeche catch!",
-  "say": "किनारा... और कीपर ने पकड़ ली! पीछे कैच!",
-  "mood": "shout",
-  "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 7
- },
- {
-  "game": "cricket",
-  "tongue": "ur",
-  "name": "caught-behind-1",
-  "text": "Halki si awaaz... aur gend keeper ke haath mein!",
-  "say": "हल्की सी आवाज़... और गेंद कीपर के हाथ में!",
-  "mood": "shout",
-  "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 8
- },
- {
-  "game": "cricket",
-  "tongue": "ur",
-  "name": "caught-behind-2",
-  "text": "Balle ko chhoo kar gayi! Keeper jaag raha tha!",
-  "say": "बल्ले को छू कर गई! कीपर जाग रहा था!",
-  "mood": "shout",
-  "style": "shouting with joy at the top of his voice, wildly excited",
-  "seed": 9
- },
- {
-  "game": "cricket",
-  "tongue": "ur",
   "name": "lbw-notout-0",
   "text": "Zor ki appeal... magar umpire nahi maana! Not out!",
   "say": "ज़ोर की अपील... मगर अंपायर नहीं माना! नॉट आउट!",
   "mood": "shout",
   "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 7
- },
- {
-  "game": "cricket",
-  "tongue": "ur",
-  "name": "lbw-notout-1",
-  "text": "Sab chillaye... ungli neeche hi rahi. Not out.",
-  "say": "सब चिल्लाए... उँगली नीचे ही रही। नॉट आउट।",
-  "mood": "calm",
-  "style": "tense and expectant, the pitch rises towards the end",
-  "seed": 8
- },
- {
-  "game": "cricket",
-  "tongue": "ur",
-  "name": "lbw-notout-2",
-  "text": "Appeal garam... jawab thanda! Not out!",
-  "say": "अपील गरम... जवाब ठंडा! नॉट आउट!",
-  "mood": "shout",
-  "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 9
- },
- {
-  "game": "cricket",
-  "tongue": "ur",
-  "name": "review-ask-0",
-  "text": "Ruko zara... dobara dekhenge! Review!",
-  "say": "रुको ज़रा... दोबारा देखेंगे! रिव्यू!",
-  "mood": "shout",
-  "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 7
+  "seed": 7,
+  "need": 0.85,
+  "tries": 14,
+  "limit": 4
  },
  {
   "game": "cricket",
@@ -75,9 +18,11 @@
   "name": "review-ask-1",
   "text": "Faisla manzoor nahi! Review maang liya!",
   "say": "फ़ैसला मंज़ूर नहीं! रिव्यू माँग लिया!",
-  "mood": "shout",
-  "style": "shouting with joy at the top of his voice, wildly excited",
-  "seed": 8
+  "mood": "calm",
+  "style": "tense and expectant, the pitch rises towards the end",
+  "seed": 8,
+  "need": 0.8,
+  "tries": 14
  },
  {
   "game": "cricket",
@@ -87,7 +32,9 @@
   "say": "चलो, कैमरे से पूछते हैं... रिव्यू!",
   "mood": "calm",
   "style": "tense and expectant, the pitch rises towards the end",
-  "seed": 9
+  "seed": 9,
+  "need": 0.8,
+  "tries": 14
  },
  {
   "game": "cricket",
@@ -97,57 +44,9 @@
   "say": "आवाज़ आई! बल्ला लगा है!",
   "mood": "shout",
   "style": "shouting with joy at the top of his voice, wildly excited",
-  "seed": 7
- },
- {
-  "game": "cricket",
-  "tongue": "ur",
-  "name": "review-edge-1",
-  "text": "Yeh dekho... halki si lakeer uthi! Kinara hai!",
-  "say": "ये देखो... हल्की सी लकीर उठी! किनारा है!",
-  "mood": "shout",
-  "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 8
- },
- {
-  "game": "cricket",
-  "tongue": "ur",
-  "name": "review-edge-2",
-  "text": "Tik! Suna aap ne? Balle ko lagi hai!",
-  "say": "टिक! सुना आपने? बल्ले को लगी है!",
-  "mood": "shout",
-  "style": "shouting with joy at the top of his voice, wildly excited",
-  "seed": 9
- },
- {
-  "game": "cricket",
-  "tongue": "ur",
-  "name": "review-noedge-0",
-  "text": "Khamoshi... bilkul khamoshi. Balla nahi laga.",
-  "say": "ख़ामोशी... बिल्कुल ख़ामोशी। बल्ला नहीं लगा।",
-  "mood": "calm",
-  "style": "warm, relaxed and amused, close to the microphone",
-  "seed": 7
- },
- {
-  "game": "cricket",
-  "tongue": "ur",
-  "name": "review-noedge-1",
-  "text": "Lakeer so rahi hai... koi kinara nahi!",
-  "say": "लकीर सो रही है... कोई किनारा नहीं!",
-  "mood": "shout",
-  "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 8
- },
- {
-  "game": "cricket",
-  "tongue": "ur",
-  "name": "review-noedge-2",
-  "text": "Balla yahan, gend wahan... mulaqat hi nahi hui!",
-  "say": "बल्ला यहाँ, गेंद वहाँ... मुलाक़ात ही नहीं हुई!",
-  "mood": "calm",
-  "style": "tense and expectant, the pitch rises towards the end",
-  "seed": 9
+  "seed": 7,
+  "need": 0.85,
+  "tries": 14
  },
  {
   "game": "cricket",
@@ -157,37 +56,10 @@
   "say": "सीधी जा रही है... सीधी... स्टंप्स पर!",
   "mood": "shout",
   "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 7
- },
- {
-  "game": "cricket",
-  "tongue": "ur",
-  "name": "review-hitting-1",
-  "text": "Lag rahi hai! Stumps par lag rahi hai!",
-  "say": "लग रही है! स्टंप्स पर लग रही है!",
-  "mood": "shout",
-  "style": "shouting with joy at the top of his voice, wildly excited",
-  "seed": 8
- },
- {
-  "game": "cricket",
-  "tongue": "ur",
-  "name": "review-hitting-2",
-  "text": "Rasta saaf... aur danda saamne! Stumps ko lagegi.",
-  "say": "रास्ता साफ़... और डंडा सामने! स्टंप्स को लगेगी।",
-  "mood": "calm",
-  "style": "tense and expectant, the pitch rises towards the end",
-  "seed": 9
- },
- {
-  "game": "cricket",
-  "tongue": "ur",
-  "name": "review-missing-0",
-  "text": "Ja rahi hai... ja rahi hai... stumps se bahar!",
-  "say": "जा रही है... जा रही है... स्टंप्स से बाहर!",
-  "mood": "shout",
-  "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 7
+  "seed": 7,
+  "need": 0.8,
+  "tries": 14,
+  "limit": 3.8
  },
  {
   "game": "cricket",
@@ -197,77 +69,9 @@
   "say": "नहीं लगेगी! स्टंप्स बच गए!",
   "mood": "shout",
   "style": "shouting with joy at the top of his voice, wildly excited",
-  "seed": 8
- },
- {
-  "game": "cricket",
-  "tongue": "ur",
-  "name": "review-missing-2",
-  "text": "Gend ka rasta dekho... stumps ko chhuegi bhi nahi!",
-  "say": "गेंद का रास्ता देखो... स्टंप्स को छुएगी भी नहीं!",
-  "mood": "calm",
-  "style": "tense and expectant, the pitch rises towards the end",
-  "seed": 9
- },
- {
-  "game": "cricket",
-  "tongue": "ur",
-  "name": "review-umpire-0",
-  "text": "Bas zara si lag rahi hai... umpire's call!",
-  "say": "बस ज़रा सी लग रही है... अंपायर्स कॉल!",
-  "mood": "shout",
-  "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 7
- },
- {
-  "game": "cricket",
-  "tongue": "ur",
-  "name": "review-umpire-1",
-  "text": "Faisla umpire ka hi rahega! Umpire's call.",
-  "say": "फ़ैसला अंपायर का ही रहेगा! अंपायर्स कॉल।",
-  "mood": "calm",
-  "style": "lively and quick, enjoying the match",
-  "seed": 8
- },
- {
-  "game": "cricket",
-  "tongue": "ur",
-  "name": "review-umpire-2",
-  "text": "Aadhi andar, aadhi bahar... umpire ki baat chalegi!",
-  "say": "आधी अंदर, आधी बाहर... अंपायर की बात चलेगी!",
-  "mood": "shout",
-  "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 9
- },
- {
-  "game": "cricket",
-  "tongue": "ur",
-  "name": "review-out-0",
-  "text": "Faisla aa gaya... out! Ab jaana hoga!",
-  "say": "फ़ैसला आ गया... आउट! अब जाना होगा!",
-  "mood": "shout",
-  "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 7
- },
- {
-  "game": "cricket",
-  "tongue": "ur",
-  "name": "review-out-1",
-  "text": "Ab koi sawaal nahi... out hai!",
-  "say": "अब कोई सवाल नहीं... आउट है!",
-  "mood": "shout",
-  "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 8
- },
- {
-  "game": "cricket",
-  "tongue": "ur",
-  "name": "review-out-2",
-  "text": "Baar baar dekha, jawab ek hi... out!",
-  "say": "बार बार देखा, जवाब एक ही... आउट!",
-  "mood": "shout",
-  "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 9
+  "seed": 8,
+  "need": 0.8,
+  "tries": 14
  },
  {
   "game": "cricket",
@@ -277,87 +81,10 @@
   "say": "फ़ैसला आ गया... नॉट आउट! साँस ले लो भाई!",
   "mood": "shout",
   "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 7
- },
- {
-  "game": "cricket",
-  "tongue": "ur",
-  "name": "review-notout-1",
-  "text": "Not out! Bag wapas rakh do, khelna hai abhi!",
-  "say": "नॉट आउट! बैग वापस रख दो, खेलना है अभी!",
-  "mood": "shout",
-  "style": "shouting with joy at the top of his voice, wildly excited",
-  "seed": 8
- },
- {
-  "game": "cricket",
-  "tongue": "ur",
-  "name": "review-notout-2",
-  "text": "Aakhri jawab... not out. Khel jaari hai.",
-  "say": "आख़िरी जवाब... नॉट आउट। खेल जारी है।",
-  "mood": "calm",
-  "style": "tense and expectant, the pitch rises towards the end",
-  "seed": 9
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "under-0",
-  "text": "Catch?",
-  "say": "Catch?",
-  "mood": "calm",
-  "style": "very quick and tense, one short breath",
   "seed": 7,
-  "limit": 0.95,
-  "tries": 16
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "under-1",
-  "text": "Got it?",
-  "say": "Got it?",
-  "mood": "calm",
-  "style": "very quick and tense, one short breath",
-  "seed": 8,
-  "limit": 0.95,
-  "tries": 16
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "under-2",
-  "text": "Is he there?",
-  "say": "Is he there?",
-  "mood": "calm",
-  "style": "very quick and tense, one short breath",
-  "seed": 9,
-  "limit": 0.95,
-  "tries": 16
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "under-3",
-  "text": "Under it...",
-  "say": "Under it...",
-  "mood": "calm",
-  "style": "very quick and tense, one short breath",
-  "seed": 10,
-  "limit": 0.95,
-  "tries": 16
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "under-4",
-  "text": "His?",
-  "say": "His?",
-  "mood": "calm",
-  "style": "very quick and tense, one short breath",
-  "seed": 11,
-  "limit": 0.95,
-  "tries": 16
+  "need": 0.8,
+  "tries": 14,
+  "limit": 4.2
  },
  {
   "game": "cricket",
@@ -369,169 +96,37 @@
   "style": "very quick and tense, one short breath",
   "seed": 12,
   "limit": 0.95,
-  "tries": 16
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "under-6",
-  "text": "Safe?",
-  "say": "Safe?",
-  "mood": "calm",
-  "style": "very quick and tense, one short breath",
-  "seed": 13,
-  "limit": 0.95,
-  "tries": 16
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "caught-behind-0",
-  "text": "Nick... and the keeper's got it! Behind!",
-  "say": "Nick... and the keeper's got it! Behind!",
-  "mood": "shout",
-  "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 7
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "caught-behind-1",
-  "text": "Thin edge... safe gloves! Taken behind!",
-  "say": "Thin edge... safe gloves! Taken behind!",
-  "mood": "shout",
-  "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 8
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "caught-behind-2",
-  "text": "That took the edge! The keeper wasn't asleep!",
-  "say": "That took the edge! The keeper wasn't asleep!",
-  "mood": "shout",
-  "style": "shouting with joy at the top of his voice, wildly excited",
-  "seed": 9
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "lbw-notout-0",
-  "text": "Big shout... but the umpire says no! Not out.",
-  "say": "Big shout... but the umpire says no! Not out.",
-  "mood": "calm",
-  "style": "tense and expectant, the pitch rises towards the end",
-  "seed": 7
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "lbw-notout-1",
-  "text": "They're all asking... the finger stays down. Not out!",
-  "say": "They're all asking... the finger stays down. Not out!",
-  "mood": "shout",
-  "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 8
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "lbw-notout-2",
-  "text": "Loud appeal! Cold answer. Not out.",
-  "say": "Loud appeal! Cold answer. Not out.",
-  "mood": "shout",
-  "style": "shouting with joy at the top of his voice, wildly excited",
-  "seed": 9
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "review-ask-0",
-  "text": "Hang on... they want another look. Review!",
-  "say": "Hang on... they want another look. Review!",
-  "mood": "shout",
-  "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 7
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "review-ask-1",
-  "text": "Somebody's not happy! That's a review.",
-  "say": "Somebody's not happy! That's a review.",
-  "mood": "calm",
-  "style": "lively and quick, enjoying the match",
-  "seed": 8
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "review-ask-2",
-  "text": "Let's ask the cameras, shall we? Review taken.",
-  "say": "Let's ask the cameras, shall we? Review taken.",
-  "mood": "calm",
-  "style": "warm, relaxed and amused, close to the microphone",
-  "seed": 9
+  "tries": 24,
+  "says": [
+   "Hands ready!",
+   "Hands ready?",
+   "Hands ready"
+  ],
+  "need": 0.8
  },
  {
   "game": "cricket",
   "tongue": "en",
   "name": "review-edge-0",
-  "text": "There's a sound! Bat touched it!",
-  "say": "There's a sound! Bat touched it!",
+  "text": "There's a sound! He's touched it!",
+  "say": "There's a sound! He's touched it!",
   "mood": "shout",
   "style": "shouting with joy at the top of his voice, wildly excited",
-  "seed": 7
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "review-edge-1",
-  "text": "Look at that... a little spike. He's hit it!",
-  "say": "Look at that... a little spike. He's hit it!",
-  "mood": "shout",
-  "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 8
+  "seed": 7,
+  "need": 0.95,
+  "tries": 14
  },
  {
   "game": "cricket",
   "tongue": "en",
   "name": "review-edge-2",
-  "text": "Listen... tick! That's bat, no doubt.",
-  "say": "Listen... tick! That's bat, no doubt.",
+  "text": "Listen... there! That's bat, no doubt.",
+  "say": "Listen... there! That's bat, no doubt.",
   "mood": "shout",
   "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 9
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "review-noedge-0",
-  "text": "Nothing... not a whisper. No bat.",
-  "say": "Nothing... not a whisper. No bat.",
-  "mood": "calm",
-  "style": "warm, relaxed and amused, close to the microphone",
-  "seed": 7
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "review-noedge-1",
-  "text": "Flat line... flat as a cafe roti! No edge.",
-  "say": "Flat line... flat as a cafe roti! No edge.",
-  "mood": "calm",
-  "style": "tense and expectant, the pitch rises towards the end",
-  "seed": 8
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "review-noedge-2",
-  "text": "Daylight between them! He never touched it.",
-  "say": "Daylight between them! He never touched it.",
-  "mood": "shout",
-  "style": "shouting with joy at the top of his voice, wildly excited",
-  "seed": 9
+  "seed": 9,
+  "need": 0.95,
+  "tries": 14
  },
  {
   "game": "cricket",
@@ -541,146 +136,9 @@
   "say": "Watch it... straight on... hitting the stumps!",
   "mood": "shout",
   "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 7
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "review-hitting-1",
-  "text": "Oh, that's crashing in! Hitting the stumps!",
-  "say": "Oh, that's crashing in! Hitting the stumps!",
-  "mood": "shout",
-  "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 8
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "review-hitting-2",
-  "text": "On the line... and hitting. No arguing with that.",
-  "say": "On the line... and hitting. No arguing with that.",
-  "mood": "calm",
-  "style": "tense and expectant, the pitch rises towards the end",
-  "seed": 9
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "review-missing-0",
-  "text": "Going... going... past the stumps! Missing!",
-  "say": "Going... going... past the stumps! Missing!",
-  "mood": "shout",
-  "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 7
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "review-missing-1",
-  "text": "Follow the ball... no! It misses the stumps.",
-  "say": "Follow the ball... no! It misses the stumps.",
-  "mood": "shout",
-  "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 8
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "review-missing-2",
-  "text": "The stumps can relax. That's missing.",
-  "say": "The stumps can relax. That's missing.",
-  "mood": "calm",
-  "style": "lively and quick, enjoying the match",
-  "seed": 9
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "review-umpire-0",
-  "text": "Clipping... only just! Umpire's call!",
-  "say": "Clipping... only just! Umpire's call!",
-  "mood": "shout",
-  "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 7
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "review-umpire-1",
-  "text": "Too close to change. Umpire's call, it stays.",
-  "say": "Too close to change. Umpire's call, it stays.",
-  "mood": "calm",
-  "style": "warm, relaxed and amused, close to the microphone",
-  "seed": 8
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "review-umpire-2",
-  "text": "Half a ball, half an answer... umpire's call!",
-  "say": "Half a ball, half an answer... umpire's call!",
-  "mood": "shout",
-  "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 9
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "review-out-0",
-  "text": "The answer is in... Out! Off you go!",
-  "say": "The answer is in... Out! Off you go!",
-  "mood": "shout",
-  "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 7
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "review-out-1",
-  "text": "No more questions. That's out!",
-  "say": "No more questions. That's out!",
-  "mood": "shout",
-  "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 8
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "review-out-2",
-  "text": "Three looks, one answer... Out!",
-  "say": "Three looks, one answer... Out!",
-  "mood": "shout",
-  "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 9
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "review-notout-0",
-  "text": "The verdict... Not out! He can breathe again.",
-  "say": "The verdict... Not out! He can breathe again.",
-  "mood": "shout",
-  "style": "live commentary: starts low and tense, then screams with joy at the end",
-  "seed": 7
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "review-notout-1",
-  "text": "Not out! Unpack your bag, you're staying!",
-  "say": "Not out! Unpack your bag, you're staying!",
-  "mood": "shout",
-  "style": "shouting with joy at the top of his voice, wildly excited",
-  "seed": 8
- },
- {
-  "game": "cricket",
-  "tongue": "en",
-  "name": "review-notout-2",
-  "text": "Final answer... not out. Carry on, everybody.",
-  "say": "Final answer... not out. Carry on, everybody.",
-  "mood": "calm",
-  "style": "tense and expectant, the pitch rises towards the end",
-  "seed": 9
+  "seed": 7,
+  "need": 0.95,
+  "tries": 14,
+  "limit": 4
  }
 ]
