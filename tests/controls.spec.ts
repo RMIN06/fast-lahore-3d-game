@@ -122,10 +122,11 @@ test('walking, turning, menus, the phone and talks', async ({ page }) => {
   test.setTimeout(300_000);
   const errors = watch(page);
   await startNewGame(page);
-  await teleport(page, 'gate:origin');
+  // Shown for the first seconds only, so look before anything else.
   await expect(page.getByTestId('controls-hint')).toContainText(
     'or arrows to walk',
   );
+  await teleport(page, 'gate:origin');
 
   await test.step('walk and run, alone and mixed with W A S D', async () => {
     const start = await heading(page);
