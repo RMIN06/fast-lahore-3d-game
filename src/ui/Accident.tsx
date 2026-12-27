@@ -30,11 +30,14 @@ export default function Accident() {
   useEffect(() => () => scene.current?.stop(), []);
 
   // Keys and clicks belong to the scene: the game under it must not hear them.
-  const busy = step === 'falls' || step === 'dark';
+  // While the eyes open one may walk already, but no menu comes over them.
+  const wakes = step === 'opens';
+  const busy = step === 'falls' || step === 'dark' || wakes;
   useEffect(() => {
     if (!busy) return;
+    const walk = /^(Key[WASD]|Arrow.+|Shift.+)$/;
     const key = (e: KeyboardEvent) => {
-      if (/^F\d+$/.test(e.code)) return;
+      if (/^F\d+$/.test(e.code) || (wakes && walk.test(e.code))) return;
       e.stopImmediatePropagation();
       if (e.code === 'Tab') return;
       e.preventDefault();
@@ -42,6 +45,7 @@ export default function Accident() {
         scene.current?.skip();
     };
     const click = (e: MouseEvent) => {
+      if (wakes) return;
       e.stopImmediatePropagation();
       scene.current?.skip();
     };
@@ -51,9 +55,8 @@ export default function Accident() {
       window.removeEventListener('keydown', key, true);
       window.removeEventListener('mousedown', click, true);
     };
-  }, [busy]);
+  }, [busy, wakes]);
 
-  const wakes = step === 'opens';
   useEffect(() => {
     if (!wakes || useAppStore.getState().settings.shake === false) return;
     const { classList } = document.documentElement;
