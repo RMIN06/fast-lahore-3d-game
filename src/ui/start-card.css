@@ -122,17 +122,22 @@
 .start-card__keys dt {
   align-items: center;
 }
+/* Nothing is pressed here: no line that fills. */
+.start-card__keys .caps.is-hold::after {
+  content: none;
+}
 .start-card__plate > .tutorial-button {
   margin-top: 13px;
   color: var(--marble);
 }
 .start-card__ways {
   flex: none;
-  gap: 8px;
-  margin-top: 16px;
+  gap: 7px;
+  margin-top: 13px;
+  margin-bottom: 0;
 }
 .start-card__ways button {
-  min-height: 44px;
+  min-height: 42px;
   font-size: 19px;
   text-align: left;
 }
@@ -141,8 +146,8 @@
 }
 .start-card__go.is-only-leave {
   justify-items: end;
-  margin-top: 8px;
-  margin-bottom: 14px;
+  margin-top: 3px;
+  margin-bottom: 6px;
 }
 .start-card__go {
   grid-template-columns: 1fr auto;

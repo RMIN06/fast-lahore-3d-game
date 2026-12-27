@@ -44,8 +44,14 @@ async function setup(page: Page) {
     const remove = EventTarget.prototype.removeEventListener;
     const seen = new WeakMap<object, Set<string>>();
     // A picture's own "load" and "error" (React adds them) go with the picture.
+    // On the body React listens once and for good, when the first sign with keys
+    // or tutorial is drawn there; the game itself adds nothing to it.
     EventTarget.prototype.addEventListener = function (type, fn, opts) {
-      if (fn && !(this instanceof HTMLImageElement)) {
+      if (
+        fn &&
+        !(this instanceof HTMLImageElement) &&
+        !(this instanceof HTMLBodyElement)
+      ) {
         const set = seen.get(fn) ?? new Set<string>();
         const key = `${type}`;
         if (!set.has(key)) {
