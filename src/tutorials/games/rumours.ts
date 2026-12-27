@@ -1263,7 +1263,7 @@ const tutorial: Tutorial = {
     },
     {
       title: 'Catch who began it',
-      text: 'After three stories the first teller runs away. Come close and press E. If you see no E, get in front and block the way.',
+      text: 'The first teller runs away. Come close and press E. No E to see? Get in front and block the way.',
       seconds: 9,
       keys: [
         {

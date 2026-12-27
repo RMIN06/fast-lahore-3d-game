@@ -1321,8 +1321,8 @@ const tutorial: Tutorial = {
       draw: wrong,
     },
     {
-      title: 'Get past him, then shoot',
-      text: 'When he stands close, the green is tiny and he blocks. Run at him, press Space to dribble past, then shoot when you are free.',
+      title: 'Get past him',
+      text: 'Close to him the green is tiny. Run at him, Space takes you past, then shoot.',
       seconds: 9,
       keys: [
         { key: 'WASD', down: [[3.65, 5.4]] },
@@ -1333,7 +1333,7 @@ const tutorial: Tutorial = {
     },
     {
       title: 'His ball: stop him',
-      text: 'Stay between him and the ring. Press Space when he shoots. Press F to steal the ball when it is down at the ground.',
+      text: 'Stay before the ring. Space when he shoots. F when his ball is at the ground.',
       seconds: 8.8,
       keys: [
         { key: 'WASD', down: [[0.4, 2.8]] },

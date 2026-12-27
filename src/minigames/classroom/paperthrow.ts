@@ -764,15 +764,16 @@ export class PaperThrow implements Session {
     this.inHand.visible = this.thrown > 0.55 && this.sheets > 0;
   }
 
-  /** The way of the ball, in still air: the rest is feeling. */
+  /** The way of the ball for a second (a bin far away is as long), in still air: the rest is feeling. */
   private arc() {
     const on = this.held >= 0;
     this.dots.visible = on;
     if (!on) return;
     const b = this.start(this.dot, wave(this.held));
     for (let i = 0; i < DOTS; i += 1) {
-      for (let j = 0; j < 5; j += 1) fly(b, this.still, 0.0085);
-      const s = 1.15 - i * 0.045;
+      for (let j = 0; j < 7; j += 1) fly(b, this.still, 0.0085);
+      // Those far away are what one aims with: they are not the smallest.
+      const s = 0.5 + i * 0.055;
       m4.makeScale(s, s, s).setPosition(b.x, b.y, b.z);
       this.dots.setMatrixAt(i, m4);
     }

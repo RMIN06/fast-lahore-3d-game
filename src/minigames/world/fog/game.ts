@@ -109,10 +109,10 @@ class FogFriend extends WorldGame {
     super(ctx, {
       goal: 'The fog hides your friend Zain. You cannot see him, but you can hear him: walk to his voice.',
       steps: [
-        'Listen, this is Zain: he calls "Oye! Idhar!" or claps once, then twice quickly.',
+        'Zain calls "Oye! Idhar!" or claps: once, then twice.',
         'Louder in the left ear: he is on your left. Louder in the right ear: on your right. Dull: behind you.',
-        'Turn until both ears hear him the same. Now he is in front of you: walk there and ask him.',
-        'Others call too. Ask the wrong person and you lose 10 seconds. Find Zain three times.',
+        'Turn until both ears hear him the same: walk there and ask.',
+        'Others call too. A wrong person costs 10 seconds.',
       ],
       keys: [
         ['Mouse', 'turn to his voice'],
@@ -121,7 +121,7 @@ class FogFriend extends WorldGame {
         ['E', 'stand close and ask: Zain?'],
         ['1', 'no sound? The calls as words with an arrow'],
       ],
-      best: `Headphones help. ${best ? `Your best: ${best} points` : 'No sound? Switch on the captions (1).'}`,
+      best: `Find Zain three times. Headphones help.${best ? ` Your best: ${best} points` : ''}`,
     });
     this.pretend({
       weather: { ...WEATHERS.fog, sight: ROUNDS[0]!.sight },

@@ -125,6 +125,10 @@ test('title pages, from the first picture into the game', async ({ page }) => {
     ),
   );
   await page.goto('/');
+  // The very first picture may take long; the focus comes with it.
+  await strict(page.getByRole('button', { name: 'New game' })).toBeFocused({
+    timeout: 60_000,
+  });
   await opens(page, 'New game', 'title');
   await press(page, 'ArrowDown');
   await at(page, 'Controls');
@@ -146,7 +150,11 @@ test('title pages, from the first picture into the game', async ({ page }) => {
   await press(page, 'ArrowUp', 'Enter');
   await opens(page, /Roll number/, 'register');
   await page.keyboard.type('23L-1234');
-  await press(page, 'Tab', 'Tab', 'ArrowDown', 'Tab');
+  await press(page, 'Tab', 'Tab');
+  // By its first letters: on a Mac the arrows only open the list.
+  await page.keyboard.type('Comp');
+  await strict(page.getByLabel('Department')).toHaveValue('cs');
+  await press(page, 'Tab');
   await reach(page, 'Tab', page.getByRole('button', { name: 'Start' }), 60);
   await press(page, 'Space');
   await waitForGame(page);
@@ -199,6 +207,8 @@ test('pause, settings, time, controls and a talk', async ({ page }) => {
 
   await test.step('which game: E at a pitch', async () => {
     await strict(page.getByTestId('play-prompt')).toBeVisible();
+    // The keys belong to the walk again a few frames after the menu has gone.
+    await page.waitForTimeout(500);
     await press(page, 'KeyE');
     await opens(page, /1 /, 'chooser');
     await press(page, 'ArrowDown');

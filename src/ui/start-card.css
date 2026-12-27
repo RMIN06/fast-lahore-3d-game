@@ -20,7 +20,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  max-height: calc(var(--screen-h) - 56px);
+  max-height: calc(var(--screen-h) - 36px);
   padding: 7px;
   border-radius: 9px;
   background:
@@ -177,7 +177,10 @@
   margin-left: 5px;
 }
 .start-card--menu {
-  width: 330px;
+  width: 436px;
+}
+.start-card--menu .start-card__plate {
+  max-height: calc(var(--screen-h) - 28px);
 }
 .start-card--menu .start-card__plate > h2 {
   font-size: 30px;

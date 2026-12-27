@@ -14,6 +14,7 @@ import { seatAt, seatMissing } from '../../state/seats';
 import type { Under } from '../../systems/seats';
 import { clearNear, groundAt } from './ground';
 import type { PersonInfo } from './schema';
+import { coveredLook } from '../covered';
 
 // The people of a story. Where they are and what they do is plain data (tests
 // run it without a screen); the bodies are the invented people of the game.
@@ -315,7 +316,7 @@ export class Cast {
     const actor = new Actor(info);
     this.actors.push(actor);
     if (this.bodies) {
-      const { body, look, key } = wears ?? this.lookOf(info);
+      const { body, look, key } = coveredLook(wears ?? this.lookOf(info));
       actor.rig = new CharacterRig(body, look, this.cache.get(body, look, key));
       actor.rig.group.name = `npc:story:${info.id}`;
       actor.tag = new NameTag(info.name);

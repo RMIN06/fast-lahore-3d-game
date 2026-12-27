@@ -129,6 +129,18 @@ test('walking, turning, menus, the phone and talks', async ({ page }) => {
   await teleport(page, 'gate:origin');
 
   await test.step('walk and run, alone and mixed with W A S D', async () => {
+    // The numbers of the overlay follow the jump a moment later.
+    let at = await playerPosition(page);
+    await expect
+      .poll(
+        async () => {
+          const before = at;
+          at = await playerPosition(page);
+          return distance(before, at);
+        },
+        { intervals: [600] },
+      )
+      .toBeLessThan(0.02);
     const start = await heading(page);
     const walked = await walk(page, ['ArrowUp'], 1200);
     expect(walked).toBeGreaterThan(0.9);
@@ -387,7 +399,7 @@ test('sports and chess: arrows play the game', async ({ page }) => {
   };
 
   for (const [place, id, mode, free] of [
-    ['area:futsal', 'futsal', 'quick', true],
+    ['area:futsal', 'futsal', 'quick', false],
     ['area:futsal', 'futsal', 'penalties', false],
     ['area:cricket-ground', 'cricket', 'batting', false],
     ['area:basketball', 'basketball', 'freethrows', false],

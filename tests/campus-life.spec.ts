@@ -21,7 +21,9 @@ async function play(page: Page, id: string, mode: string) {
   await expect(phone).toBeHidden();
   await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
   // Its keys first; the screen behind the card waits.
-  await expect(page.locator('.start-card__keys .cap').first()).toBeVisible();
+  await expect(
+    page.locator('.start-card__keys').locator('.cap, .cap-mouse').first(),
+  ).toBeVisible();
   await startCard(page);
   // The game itself is downloaded now.
   await expect(

@@ -1403,7 +1403,10 @@ class Farewell {
     lookTo({ black: 0 }, 0.4);
     fray.targets = row;
     const winners = { sleep: sleeper, phone: caller, eat: eater };
-    live.keys = [['Hold click', 'throw the garland']];
+    live.keys = [
+      ['Mouse', 'aim'],
+      ['Hold click', 'throw the garland'],
+    ];
     // First the name of the chapter, then the first prize.
     yield* s.wait(1.9);
     for (const [i, prize] of data.awards.entries()) {

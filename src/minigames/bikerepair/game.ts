@@ -725,6 +725,8 @@ export class RepairSession implements Session {
     const left = bike.faults.length;
     if (left < bad && !left && bike.plugIn && bike.capOn) {
       this.fine = true;
+      // The sign would offer to undo it, and the next step is a kick.
+      this.hover = undefined;
       this.friendSays(HAAN, 6);
     }
   }

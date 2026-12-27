@@ -35,6 +35,7 @@ import * as F from '../sports/motion-futsal';
 import { Pause } from '../sports/pause';
 import { Stage, clamp, ease } from '../sports/stage';
 import type { Key } from '../sports/tv';
+import { showKeysOf } from './card';
 import { gifted, OURS, THEIRS } from './cast';
 import { KEEPER_COLORS, kitOf, TEAM_COLORS } from './colors';
 import { Commentary } from './commentary';
@@ -689,6 +690,7 @@ export class FutsalMatch implements Session {
     this.pause.close();
     this.myself();
     this.sets = true;
+    showKeysOf(VIEWS[this.chosen.view]!);
     this.intro = false;
     this.party = undefined;
     this.screen.again(false);
@@ -747,6 +749,7 @@ export class FutsalMatch implements Session {
     else if (row === 'level' && LEVELS[i]) this.chosen.level = i;
     else if (row === 'view' && VIEWS[i]) this.chosen.view = i;
     else return;
+    showKeysOf(VIEWS[this.chosen.view]!);
     writeKept(SETUP, this.chosen);
   }
   /** Everything is set: walk in, then the first kick-off. */

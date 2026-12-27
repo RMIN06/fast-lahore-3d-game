@@ -822,7 +822,7 @@ function snap(c: C, t: number) {
       0,
     ),
   );
-  if (red) ring(c, 183, 66, 172, t, { color: '#ff8a70', flat: 0.36 });
+  if (red) ring(c, 210, 66, 206, t, { color: '#ff8a70', flat: 0.3 });
   stamp(
     c,
     'cross',

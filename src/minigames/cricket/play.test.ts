@@ -308,9 +308,9 @@ test('who runs on YES is not told to go back; who runs on NO is', () => {
       let late = false;
       while (p.phase !== 'dead' && !p.legs) {
         p.step();
-        if (!p.running && p.steps % 24 === 0 && callFor(p.spare()) === call)
-          p.call(p.t, 'run');
         late ||= p.late;
+        if (p.phase !== 'live' || p.running || p.steps % 24) continue;
+        if (callFor(p.spare()) === call) p.call(p.t, 'run');
       }
       if (!p.inputs.some((x) => x.do === 'run')) continue;
       ran += 1;

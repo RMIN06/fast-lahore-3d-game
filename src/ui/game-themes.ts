@@ -246,17 +246,15 @@ export const GAME_THEMES: Record<MiniGameId, GameTheme> = {
   // At a table: the panel of the game stands at the right.
   chess: theme('brass', { at: 'left' }),
   carrom: theme('brass', {
-    at: 'left',
     ground: '#4b2a14',
     trim: '#d8a55a',
   }),
   armwrestling: theme('wood'),
   parkingpuzzle: theme('stripes', {
-    at: 'left',
     ground: '#23303c',
     trim: '#e9edf0',
   }),
-  chairush: theme('tin', { at: 'left', ground: '#7a2418', trim: '#f3cf7a' }),
+  chairush: theme('tin', { ground: '#7a2418', trim: '#f3cf7a' }),
   bikerepair: theme('tin', { at: 'left' }),
   // Around the campus.
   streetcricket: theme('tape'),
