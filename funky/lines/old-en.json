@@ -1,0 +1,51 @@
+{
+ "edge": [
+  {
+   "text": "Edged it...",
+   "beats": [
+    {
+     "s": "Edged it...",
+     "t": "burst"
+    }
+   ]
+  }
+ ],
+ "lbw": [
+  {
+   "text": "Big shout! He's thinking... finger's up! Out!",
+   "beats": [
+    {
+     "s": "Big shout!",
+     "t": "rise"
+    },
+    {
+     "s": "He's thinking...",
+     "t": "low"
+    },
+    {
+     "s": "finger's up! Out!",
+     "t": "burst"
+    }
+   ]
+  }
+ ],
+ "caught": [
+  {
+   "text": "Taken! Oh, he's taken it! And off he goes.",
+   "beats": [
+    {
+     "s": "Taken!",
+     "t": "burst"
+    },
+    {
+     "s": "Oh, he's taken it!",
+     "t": "hold"
+    },
+    {
+     "s": "And off he goes.",
+     "t": "fall"
+    }
+   ]
+  }
+ ]
+}

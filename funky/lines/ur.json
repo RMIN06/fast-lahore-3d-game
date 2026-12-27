@@ -1,0 +1,468 @@
+{
+ "caught-behind": [
+  {
+   "text": "Kinara... aur keeper ne pakar li! Peeche catch!",
+   "beats": [
+    {
+     "s": "किनारा...",
+     "t": "low"
+    },
+    {
+     "s": "और कीपर ने पकड़ ली!",
+     "t": "burst"
+    },
+    {
+     "s": "पीछे कैच!",
+     "t": "hold"
+    }
+   ]
+  },
+  {
+   "text": "Halki si awaaz... aur gend keeper ke haath mein!",
+   "beats": [
+    {
+     "s": "हल्की सी आवाज़...",
+     "t": "low"
+    },
+    {
+     "s": "और गेंद कीपर के हाथ में!",
+     "t": "burst"
+    }
+   ]
+  },
+  {
+   "text": "Balle ko chhoo kar gayi! Keeper jaag raha tha!",
+   "beats": [
+    {
+     "s": "बल्ले को छू कर गई!",
+     "t": "burst"
+    },
+    {
+     "s": "कीपर जाग रहा था!",
+     "t": "fall"
+    }
+   ]
+  }
+ ],
+ "lbw-notout": [
+  {
+   "text": "Zor ki appeal... magar umpire nahi maana! Not out!",
+   "beats": [
+    {
+     "s": "ज़ोर की अपील...",
+     "t": "rise"
+    },
+    {
+     "s": "मगर अंपायर नहीं माना!",
+     "t": "fast"
+    },
+    {
+     "s": "नॉट आउट!",
+     "t": "burst"
+    }
+   ]
+  },
+  {
+   "text": "Sab chillaye... ungli neeche hi rahi. Not out.",
+   "beats": [
+    {
+     "s": "सब चिल्लाए...",
+     "t": "rise"
+    },
+    {
+     "s": "उँगली नीचे ही रही।",
+     "t": "low"
+    },
+    {
+     "s": "नॉट आउट।",
+     "t": "fall"
+    }
+   ]
+  },
+  {
+   "text": "Appeal garam... jawab thanda! Not out!",
+   "beats": [
+    {
+     "s": "अपील गरम...",
+     "t": "rise"
+    },
+    {
+     "s": "जवाब ठंडा!",
+     "t": "fall"
+    },
+    {
+     "s": "नॉट आउट!",
+     "t": "burst"
+    }
+   ]
+  }
+ ],
+ "review-ask": [
+  {
+   "text": "Ruko zara... dobara dekhenge! Review!",
+   "beats": [
+    {
+     "s": "रुको ज़रा...",
+     "t": "low"
+    },
+    {
+     "s": "दोबारा देखेंगे!",
+     "t": "rise"
+    },
+    {
+     "s": "रिव्यू!",
+     "t": "burst"
+    }
+   ]
+  },
+  {
+   "text": "Faisla manzoor nahi! Review maang liya!",
+   "beats": [
+    {
+     "s": "फ़ैसला मंज़ूर नहीं!",
+     "t": "burst"
+    },
+    {
+     "s": "रिव्यू माँग लिया!",
+     "t": "fast"
+    }
+   ]
+  },
+  {
+   "text": "Chalo, camere se poochte hain... review!",
+   "beats": [
+    {
+     "s": "चलो, कैमरे से पूछते हैं...",
+     "t": "low"
+    },
+    {
+     "s": "रिव्यू!",
+     "t": "rise"
+    }
+   ]
+  }
+ ],
+ "review-edge": [
+  {
+   "text": "Awaaz aayi! Balla laga hai!",
+   "beats": [
+    {
+     "s": "आवाज़ आई!",
+     "t": "burst"
+    },
+    {
+     "s": "बल्ला लगा है!",
+     "t": "hold"
+    }
+   ]
+  },
+  {
+   "text": "Yeh dekho... halki si lakeer uthi! Kinara hai!",
+   "beats": [
+    {
+     "s": "ये देखो...",
+     "t": "low"
+    },
+    {
+     "s": "हल्की सी लकीर उठी!",
+     "t": "rise"
+    },
+    {
+     "s": "किनारा है!",
+     "t": "burst"
+    }
+   ]
+  },
+  {
+   "text": "Tik! Suna aap ne? Balle ko lagi hai!",
+   "beats": [
+    {
+     "s": "टिक!",
+     "t": "burst"
+    },
+    {
+     "s": "सुना आपने?",
+     "t": "low"
+    },
+    {
+     "s": "बल्ले को लगी है!",
+     "t": "fall"
+    }
+   ]
+  }
+ ],
+ "review-noedge": [
+  {
+   "text": "Khamoshi... bilkul khamoshi. Balla nahi laga.",
+   "beats": [
+    {
+     "s": "ख़ामोशी...",
+     "t": "low"
+    },
+    {
+     "s": "बिल्कुल ख़ामोशी।",
+     "t": "low"
+    },
+    {
+     "s": "बल्ला नहीं लगा।",
+     "t": "fall"
+    }
+   ]
+  },
+  {
+   "text": "Lakeer so rahi hai... koi kinara nahi!",
+   "beats": [
+    {
+     "s": "लकीर सो रही है...",
+     "t": "low"
+    },
+    {
+     "s": "कोई किनारा नहीं!",
+     "t": "burst"
+    }
+   ]
+  },
+  {
+   "text": "Balla yahan, gend wahan... mulaqat hi nahi hui!",
+   "beats": [
+    {
+     "s": "बल्ला यहाँ, गेंद वहाँ...",
+     "t": "rise"
+    },
+    {
+     "s": "मुलाक़ात ही नहीं हुई!",
+     "t": "fall"
+    }
+   ]
+  }
+ ],
+ "review-hitting": [
+  {
+   "text": "Seedhi ja rahi hai... seedhi... stumps par!",
+   "beats": [
+    {
+     "s": "सीधी जा रही है...",
+     "t": "low"
+    },
+    {
+     "s": "सीधी...",
+     "t": "rise"
+    },
+    {
+     "s": "स्टंप्स पर!",
+     "t": "burst"
+    }
+   ]
+  },
+  {
+   "text": "Lag rahi hai! Stumps par lag rahi hai!",
+   "beats": [
+    {
+     "s": "लग रही है!",
+     "t": "burst"
+    },
+    {
+     "s": "स्टंप्स पर लग रही है!",
+     "t": "hold"
+    }
+   ]
+  },
+  {
+   "text": "Rasta saaf... aur danda saamne! Stumps ko lagegi.",
+   "beats": [
+    {
+     "s": "रास्ता साफ़...",
+     "t": "low"
+    },
+    {
+     "s": "और डंडा सामने!",
+     "t": "rise"
+    },
+    {
+     "s": "स्टंप्स को लगेगी।",
+     "t": "fall"
+    }
+   ]
+  }
+ ],
+ "review-missing": [
+  {
+   "text": "Ja rahi hai... ja rahi hai... stumps se bahar!",
+   "beats": [
+    {
+     "s": "जा रही है...",
+     "t": "low"
+    },
+    {
+     "s": "जा रही है...",
+     "t": "rise"
+    },
+    {
+     "s": "स्टंप्स से बाहर!",
+     "t": "burst"
+    }
+   ]
+  },
+  {
+   "text": "Nahi lagegi! Stumps bach gaye!",
+   "beats": [
+    {
+     "s": "नहीं लगेगी!",
+     "t": "burst"
+    },
+    {
+     "s": "स्टंप्स बच गए!",
+     "t": "fall"
+    }
+   ]
+  },
+  {
+   "text": "Gend ka rasta dekho... stumps ko chhuegi bhi nahi!",
+   "beats": [
+    {
+     "s": "गेंद का रास्ता देखो...",
+     "t": "low"
+    },
+    {
+     "s": "स्टंप्स को छुएगी भी नहीं!",
+     "t": "rise"
+    }
+   ]
+  }
+ ],
+ "review-umpire": [
+  {
+   "text": "Bas zara si lag rahi hai... umpire's call!",
+   "beats": [
+    {
+     "s": "बस ज़रा सी लग रही है...",
+     "t": "rise"
+    },
+    {
+     "s": "अंपायर्स कॉल!",
+     "t": "burst"
+    }
+   ]
+  },
+  {
+   "text": "Faisla umpire ka hi rahega! Umpire's call.",
+   "beats": [
+    {
+     "s": "फ़ैसला अंपायर का ही रहेगा!",
+     "t": "fast"
+    },
+    {
+     "s": "अंपायर्स कॉल।",
+     "t": "fall"
+    }
+   ]
+  },
+  {
+   "text": "Aadhi andar, aadhi bahar... umpire ki baat chalegi!",
+   "beats": [
+    {
+     "s": "आधी अंदर, आधी बाहर...",
+     "t": "low"
+    },
+    {
+     "s": "अंपायर की बात चलेगी!",
+     "t": "burst"
+    }
+   ]
+  }
+ ],
+ "review-out": [
+  {
+   "text": "Faisla aa gaya... out! Ab jaana hoga!",
+   "beats": [
+    {
+     "s": "फ़ैसला आ गया...",
+     "t": "rise"
+    },
+    {
+     "s": "आउट!",
+     "t": "burst"
+    },
+    {
+     "s": "अब जाना होगा!",
+     "t": "fall"
+    }
+   ]
+  },
+  {
+   "text": "Ab koi sawaal nahi... out hai!",
+   "beats": [
+    {
+     "s": "अब कोई सवाल नहीं...",
+     "t": "low"
+    },
+    {
+     "s": "आउट है!",
+     "t": "burst"
+    }
+   ]
+  },
+  {
+   "text": "Baar baar dekha, jawab ek hi... out!",
+   "beats": [
+    {
+     "s": "बार बार देखा, जवाब एक ही...",
+     "t": "low"
+    },
+    {
+     "s": "आउट!",
+     "t": "burst"
+    }
+   ]
+  }
+ ],
+ "review-notout": [
+  {
+   "text": "Faisla aa gaya... not out! Saans le lo bhai!",
+   "beats": [
+    {
+     "s": "फ़ैसला आ गया...",
+     "t": "rise"
+    },
+    {
+     "s": "नॉट आउट!",
+     "t": "burst"
+    },
+    {
+     "s": "साँस ले लो भाई!",
+     "t": "fall"
+    }
+   ]
+  },
+  {
+   "text": "Not out! Bag wapas rakh do, khelna hai abhi!",
+   "beats": [
+    {
+     "s": "नॉट आउट!",
+     "t": "burst"
+    },
+    {
+     "s": "बैग वापस रख दो, खेलना है अभी!",
+     "t": "fast"
+    }
+   ]
+  },
+  {
+   "text": "Aakhri jawab... not out. Khel jaari hai.",
+   "beats": [
+    {
+     "s": "आख़िरी जवाब...",
+     "t": "low"
+    },
+    {
+     "s": "नॉट आउट।",
+     "t": "hold"
+    },
+    {
+     "s": "खेल जारी है।",
+     "t": "fall"
+    }
+   ]
+  }
+ ]
+}

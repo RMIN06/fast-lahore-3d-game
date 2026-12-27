@@ -1,0 +1,55 @@
+{
+ "edge": [
+  {
+   "text": "Kinara...",
+   "beats": [
+    {
+     "s": "किनारा...",
+     "t": "hold"
+    }
+   ]
+  }
+ ],
+ "lbw": [
+  {
+   "text": "Umpire soch raha hai... de diya! De diya! Out!",
+   "beats": [
+    {
+     "s": "अंपायर सोच रहा है...",
+     "t": "low"
+    },
+    {
+     "s": "दे दिया!",
+     "t": "burst"
+    },
+    {
+     "s": "दे दिया!",
+     "t": "burst"
+    },
+    {
+     "s": "आउट!",
+     "t": "hold"
+    }
+   ]
+  }
+ ],
+ "caught": [
+  {
+   "text": "Pakar liya! Pakar liya! Out!",
+   "beats": [
+    {
+     "s": "पकड़ लिया!",
+     "t": "burst"
+    },
+    {
+     "s": "पकड़ लिया!",
+     "t": "burst"
+    },
+    {
+     "s": "आउट!",
+     "t": "hold"
+    }
+   ]
+  }
+ ]
+}

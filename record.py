@@ -21,7 +21,7 @@ report = []
 for k, x in enumerate(todo):
     out = pathlib.Path("out") / x["game"] / x["tongue"]; out.mkdir(parents=True, exist_ok=True)
     best = None; t = time.time()
-    for turn in range(7):
+    for turn in range(x.get("tries", 7)):
         p = out / f"{x['name']}.{turn}.tmp.wav"
         try:
             r = subprocess.run(["llama/llama-tts", "-m", "model/lm.gguf", "-mm", "model/mm.gguf", "-t", "4", "--seed", str(x["seed"] + 100 * turn),

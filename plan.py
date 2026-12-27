@@ -1,9 +1,23 @@
-"""Writes lines/todo.json: every line that has no good recording yet, futsal first."""
+"""Writes lines/todo.json: every line that has no good recording yet, futsal first.
+python plan.py --round <folder>   only the lines of that folder (en.json, ur.json), all of cricket, and the same lines for funky/"""
 import json, pathlib, re, sys, wave
 C = pathlib.Path("C:/fast 3d game/assets-src/commentary")
 src = (C / "vox/rec.py").read_text(encoding="utf8"); ns = {}
 exec(src[src.index("def how"):src.index("items = ")], ns); how = ns["how"]
 todo = []
+if "--round" in sys.argv:
+    new = pathlib.Path(sys.argv[sys.argv.index("--round") + 1]); lines = pathlib.Path("funky/lines"); lines.mkdir(parents=True, exist_ok=True)
+    for tongue in ("ur", "en"):
+        d = json.loads((new / f"{tongue}.json").read_text(encoding="utf8"))
+        (lines / f"{tongue}.json").write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf8")
+        for slot, all_ in d.items():
+            for i, x in enumerate(all_):
+                mood, style = how(x["beats"])
+                one = {"game": "cricket", "tongue": tongue, "name": f"{slot}-{i}", "text": x["text"], "say": " ".join(b["s"] for b in x["beats"]), "mood": mood, "style": style, "seed": 7 + i}
+                # The ball is in the air: a word or two, no longer than 0.9 s.
+                if slot == "under": one |= {"style": "very quick and tense, one short breath", "limit": 0.95, "tries": 16}
+                todo.append(one)
+    pathlib.Path("lines/todo.json").write_text(json.dumps(todo, ensure_ascii=False, indent=1), encoding="utf8"); sys.exit(print(len(todo)))
 for lines, out, game in (("futsal5", "vox-futsal", "futsal"), ("set5", "vox-cricket", "cricket")):
     per = []
     for tongue in ("ur", "en"):

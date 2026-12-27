@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        share: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+        share: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     runs-on: ubuntu-24.04
     timeout-minutes: 330
     steps:
@@ -30,10 +30,48 @@ jobs:
           echo "b09cd3afab454f23922632fd474aa0d5d667e128e8bf36e81e77ec7e71fac64b  model/lm.gguf" | sha256sum -c
           echo "2d0be367461d11e12a8544487491936a8f1d61d70d5313bb25dd50a4693be2ee  model/mm.gguf" | sha256sum -c
           ls llama | head -40
-      - run: LD_LIBRARY_PATH=llama timeout 300m python record.py ${{ matrix.share }} 20
+      - run: LD_LIBRARY_PATH=llama timeout 300m python record.py ${{ matrix.share }} 10
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: voices-${{ matrix.share }}
+          path: out
+          retention-days: 3
+  # The Funky voices: Kokoro, spoken beat by beat. The same files as those of the lines in the game.
+  funky:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: |
+          set -e
+          pip install -q numpy==2.5.1 scipy==1.18.0 onnxruntime==1.27.0 protobuf==7.35.1 piper-tts==1.9.2 faster-whisper
+          K=funky/kokoro/node_modules
+          M=$K/@huggingface/transformers/.cache/onnx-community/Kokoro-82M-v1.0-ONNX
+          B=https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231
+          mkdir -p $M/onnx $K/kokoro-js funky/piper
+          curl -sfL --retry 8 --retry-all-errors -o $M/onnx/model_quantized.onnx $B/onnx/model_quantized.onnx
+          curl -sfL --retry 8 --retry-all-errors -o $M/tokenizer.json $B/tokenizer.json
+          curl -sfL --retry 8 --retry-all-errors https://registry.npmjs.org/kokoro-js/-/kokoro-js-1.2.1.tgz | tar xz -C $K/kokoro-js --strip-components=1 package/voices
+          sha256sum -c <<'EOF'
+          fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478  funky/kokoro/node_modules/@huggingface/transformers/.cache/onnx-community/Kokoro-82M-v1.0-ONNX/onnx/model_quantized.onnx
+          77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34  funky/kokoro/node_modules/@huggingface/transformers/.cache/onnx-community/Kokoro-82M-v1.0-ONNX/tokenizer.json
+          c27989f741f7ee34d273a39d8a595cc0837d35f5ced9a29b7cc162614616df43  funky/kokoro/node_modules/kokoro-js/voices/am_fenrir.bin
+          b02d9222d9ed00ce26b302173a862c2c93f96cc40b5c422b8d14910b9ff34137  funky/kokoro/node_modules/kokoro-js/voices/hm_omega.bin
+          EOF
+      - run: |
+          set -e
+          for t in en ur; do
+            ACT_THREADS=4 python funky/act.py funky/lines/$t.json $t out/cricket-funky/$t
+            ACT_THREADS=4 python funky/act.py funky/lines/old-$t.json $t out/old-$t
+          done
+          python funky/hear.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: voices-funky
           path: out
           retention-days: 3
