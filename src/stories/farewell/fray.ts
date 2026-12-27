@@ -56,6 +56,8 @@ const m = new Matrix4(),
   b = new Vector3(),
   c = new Vector3(),
   look = new Vector3();
+/** Waits with something that leaves a hand (a throw, not only words). */
+const leaving = (w: { leaves: boolean }) => w.leaves;
 const SIZE: Record<Load, number> = { powder: 0.16, egg: 0.085, garland: 0.24 };
 
 export class Fray {
@@ -72,7 +74,8 @@ export class Fray {
   private readonly shots: Shot[] = [];
   private readonly pool = new Map<string, Mesh[]>();
   private readonly dots: InstancedMesh | undefined;
-  private readonly waiting: { in: number; go: () => void }[] = [];
+  private readonly waiting: { in: number; go: () => void; leaves: boolean }[] =
+    [];
   private readonly held = new Map<string, Mesh>();
   /** Where the throw of the player is meant to land, and at whom. */
   readonly goal = new Vector3();
@@ -209,11 +212,15 @@ export class Fray {
       const to = this.goal.clone(),
         speed = speedOf(shot.power);
       you.athlete.playFor(THROW, RELEASE);
-      this.later(RELEASE, () => {
-        // The hand is in front now, no longer drawn back: from there it goes.
-        you.athlete.palm(1, a);
-        this.launch(kind, dye, you, a, lob(a, to, speed, new Vector3()));
-      });
+      this.later(
+        RELEASE,
+        () => {
+          // The hand is in front now, no longer drawn back: from there it goes.
+          you.athlete.palm(1, a);
+          this.launch(kind, dye, you, a, lob(a, to, speed, new Vector3()));
+        },
+        true,
+      );
     }
     const power = holding ? this.charger.value : 0;
     if (this.dots) {
@@ -234,8 +241,9 @@ export class Fray {
     }
     return holding ? power : 0;
   }
-  later(seconds: number, go: () => void): void {
-    this.waiting.push({ in: seconds, go });
+  /** `leaves`: something goes out of a hand then, and is not drawn in it before. */
+  later(seconds: number, go: () => void, leaves = false): void {
+    this.waiting.push({ in: seconds, go, leaves });
   }
 
   /** A friend throws at a point after winding up. */
@@ -248,10 +256,14 @@ export class Fray {
   ): void {
     who.athlete.playFor(THROW, RELEASE);
     const to = target.clone();
-    this.later(RELEASE, () => {
-      who.athlete.palm(1, a);
-      this.launch(kind, dye, who, a, lob(a, to, speed, new Vector3()));
-    });
+    this.later(
+      RELEASE,
+      () => {
+        who.athlete.palm(1, a);
+        this.launch(kind, dye, who, a, lob(a, to, speed, new Vector3()));
+      },
+      true,
+    );
   }
   launch(kind: Load, dye: string, by: Person, from: Vector3, v: Vector3): void {
     const mesh = this.mesh(kind, dye, true);
@@ -312,7 +324,7 @@ export class Fray {
       // Not twice: it has left the hand.
       mesh.visible =
         !who.hidden &&
-        !this.waiting.length &&
+        !this.waiting.some(leaving) &&
         !(
           who.athlete.busy &&
           !who.athlete.waiting &&
