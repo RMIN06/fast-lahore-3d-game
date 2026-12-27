@@ -128,7 +128,7 @@ describe('a match together', () => {
       const [x, y] = [a, b].map((g) => g['hits'].map((h) => h.length).join());
       if (a.phase !== 'play' || b.phase !== 'play' || x !== y) return false;
       if (a['hits'][0].length !== a['hits'][1].length) return false;
-      if (a.turn !== b.turn || !a.round.lean || !b.round.lean) return false;
+      if (a.nth !== b.nth || !a.round.lean || !b.round.lean) return false;
       seen += 1;
       return false;
     });
@@ -183,7 +183,7 @@ describe('nobody waits for ever', () => {
 
   test('a page that sleeps, and a line that is cut', () => {
     const r = open(4);
-    r.run(60, r.play, () => r.list[0]!.game.turn === 1);
+    r.run(60, r.play, () => r.list[0]!.game.nth === 1);
     r.list[0]!.asleep = true;
     r.run(30, r.play);
     r.list[0]!.asleep = false;

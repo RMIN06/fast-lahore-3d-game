@@ -600,7 +600,11 @@ export function PlayerRig() {
       right = still ? 0 : axes.right;
     const sprint = !still && input.isHeld('sprint');
     if (app.overlay || current === 'free' || ride) arrowTurn.stop();
-    else look.current.yaw += arrowTurn.step(input.turn(), delta);
+    else
+      look.current.yaw += arrowTurn.step(
+        input.turn(),
+        Math.min(delta, MAX_FRAME),
+      );
     // Seated: any movement key (or jump) stands up; otherwise stay put.
     if (tasks.seated && (forward !== 0 || right !== 0 || jump)) {
       standClear(s, tasks.seated.yaw);

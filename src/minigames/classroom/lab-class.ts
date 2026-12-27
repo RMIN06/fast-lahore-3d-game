@@ -791,6 +791,37 @@ export class LabDebug implements Session {
     }
   }
 
+  /** The keys that do something now. */
+  private get keysNow(): ClassroomHud['keys'] {
+    const { phase, puzzle, t } = this;
+    const look = { key: 'Space', label: 'hold: look round' };
+    switch (phase) {
+      case 'find':
+        return [
+          { key: 'Click', label: 'click the wrong line' },
+          { key: `1–${puzzle.code.length}`, label: 'or its number' },
+          { key: '↑ ↓ E', label: 'or with arrows' },
+          look,
+        ];
+      case 'fix':
+        return puzzle.picked === undefined
+          ? [{ key: '1 2 3 or click', label: 'choose the new line' }, look]
+          : [
+              { key: 'R', label: 'run it' },
+              { key: '1 2 3', label: 'take another line' },
+              look,
+            ];
+      case 'good':
+        return t > 0.6 ? [{ key: 'E', label: 'next program' }] : [];
+      case 'crash':
+        return t > BLUE + 0.8 ? [{ key: 'E', label: 'start it again' }] : [];
+      case 'end':
+        return t > 0.8 ? [{ key: 'E', label: 'stand up' }] : [];
+      default:
+        return [];
+    }
+  }
+
   hud() {
     const { phase, stage, puzzle } = this;
     const live = phase === 'find' || phase === 'fix';
@@ -805,21 +836,7 @@ export class LabDebug implements Session {
       meters: [],
       captions: stage.talk.shown,
       toast: stage.talk.toast,
-      keys:
-        phase === 'find'
-          ? [
-              { key: 'Click', label: 'a line' },
-              { key: '↑ ↓ E', label: 'the same with keys' },
-              { key: 'Space', label: 'hold: look round' },
-            ]
-          : phase === 'fix'
-            ? [
-                { key: '1 2 3', label: 'new line' },
-                { key: 'R', label: 'run it' },
-              ]
-            : phase === 'end'
-              ? [{ key: 'E', label: 'stand up' }]
-              : [],
+      keys: this.keysNow,
       compact: true,
       reads: true,
       watched: 0,

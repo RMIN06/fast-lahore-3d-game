@@ -75,7 +75,7 @@ function fall(sr: number, r: Rng, long: number, f: number, grit: number): Buf {
 export default {
   /** The thread itself: near it one hears it whisper. */
   thread: {
-    lufs: -25,
+    lufs: -30,
     takes: 1,
     loop: true,
     make: (sr, r) => {
@@ -102,13 +102,13 @@ export default {
   },
   /** Caught in the hand: a small bright flutter that ends. */
   caught: {
-    lufs: -20,
+    lufs: -25,
     takes: 2,
     out: 0.1,
     make: (sr, r) => {
       const out = buf(seconds(sr, 0.8));
       const x = white(out.length, r);
-      sweep(x, sr, 'band', (i) => 1200 + 5200 * (i / x.length) ** 0.6, 3);
+      sweep(x, sr, 'band', (i) => 1000 + 2200 * (i / x.length) ** 0.6, 2);
       shape(
         x,
         (i) =>
@@ -121,7 +121,7 @@ export default {
   },
   /** The air is drawn into the story; and time stands still. */
   swirl: {
-    lufs: -19,
+    lufs: -24,
     takes: 2,
     out: 0.3,
     make: (sr, r) => {
@@ -131,7 +131,7 @@ export default {
         x,
         sr,
         'band',
-        (i) => 260 * Math.pow(14, Math.sin((Math.PI * i) / n)),
+        (i) => 260 * Math.pow(8, Math.sin((Math.PI * i) / n)),
         1.6,
       );
       shape(x, hump(n, 1.4));
@@ -139,7 +139,7 @@ export default {
     },
   },
   freeze: {
-    lufs: -20,
+    lufs: -21.5,
     takes: 1,
     out: 0.5,
     make: (sr, r) => {
@@ -205,22 +205,22 @@ export default {
     },
   },
   crunch: {
-    lufs: -20,
+    lufs: -25,
     takes: 4,
     out: 0.05,
     make: (sr, r) => {
       const x = buf(seconds(sr, 0.45));
       grains(x, sr, r, 0, 0.4, (t) => 900 * Math.exp(-t * 7), {
-        f: [900, 6000],
+        f: [700, 3200],
         length: [0.002, 0.012],
         gain: 0.8,
       });
-      burst(x, sr, r, 0, 0.08, 'band', 480, 0.8, 0.7);
+      burst(x, sr, r, 0, 0.08, 'band', 480, 0.8, 0.9);
       return x;
     },
   },
   splosh: {
-    lufs: -18,
+    lufs: -20,
     takes: 4,
     out: 0.12,
     make: (sr, r) => {
@@ -247,18 +247,19 @@ export default {
   },
   /** Water shoots up without an end. */
   jet: {
-    lufs: -20,
+    lufs: -27,
     takes: 1,
     loop: true,
     make: (sr, r) => {
       const n = seconds(sr, 6);
       const x = pink(n, r, true);
       const y = white(n, r);
-      band(y, sr, 3300, 0.6, true);
+      band(y, sr, 1700, 0.6, true);
       mix(x, y, 0, 0.35);
       const gust = drift(n, sr, 5, r);
       shape(x, (i) => 0.65 + 0.5 * gust[i]!);
-      return high(x, sr, 260, 0.7, true);
+      high(x, sr, 220, 0.7, true);
+      return low(x, sr, 2300, 0.7, true);
     },
   },
   /** The robot: motors and iron feet. */
@@ -419,7 +420,7 @@ export default {
     },
   },
   bell: {
-    lufs: -22,
+    lufs: -27,
     takes: 2,
     out: 0.15,
     make: (sr, r) => {
@@ -433,15 +434,14 @@ export default {
           t,
           vary(
             [
-              [2480, 0.5, 0.5],
-              [3960, 0.4, 0.35],
-              [5650, 0.25, 0.2],
+              [1300, 0.6, 0.34],
+              [1900, 0.35, 0.24],
             ],
             r,
             0.004,
           ),
           0.5,
-          0.0005,
+          0.0012,
         );
       }
       return x;

@@ -14,11 +14,15 @@ export const CHOICES: Record<Choice, string> = {
   off: 'Off',
 };
 
+/** Whose recordings that needs, the one who begins first. */
+export const tonguesOf = (choice: Choice): Tongue[] =>
+  choice === 'both' ? ['ur', 'en'] : choice === 'off' ? [] : [choice];
+
 /** Plays recordings; without them the words stand on the screen only. */
 export interface Mouth {
   /** Seconds the recordings last together; undefined when there are none. */
   say(tongue: Tongue, ids: readonly string[]): number | undefined;
-  /** Seconds one recording lasts; undefined when there is none. */
+  /** Seconds one recording lasts; undefined when there is none, or not yet. */
   length?(tongue: Tongue, id: string): number | undefined;
   hush(): void;
 }
@@ -80,7 +84,8 @@ export class Commentator<Slot extends string> {
   /**
    * Says a line of this slot. `now` cuts in; a slot that ends in `+` is the
    * answer of the second man. Of several slots any line will do. What was heard
-   * lately waits until two thirds of the others have had their turn. `within`: only a
+   * lately waits until two thirds of the others have had their turn. While the voices
+   * are still arriving, a line that can be heard already goes first. `within`: only a
    * line that is over after so many seconds. False when there was none.
    */
   say(
@@ -107,7 +112,13 @@ export class Commentator<Slot extends string> {
       );
     if (!lines.length) return false;
     const rested = Math.ceil(lines.length / 3);
-    const { id, text } = lines[Math.floor(this.random() * rested)]!;
+    const here = lines.filter(
+      ({ id }, i) =>
+        (i < rested || !last(id)) &&
+        this.mouth.length?.(tongue, id) !== undefined,
+    );
+    const turn = (here.length ? here : lines).slice(0, rested);
+    const { id, text } = turn[Math.floor(this.random() * turn.length)]!;
     this.heard.set(`${tongue}:${id}`, Math.max(0, ...this.heard.values()) + 1);
     this.add({ tongue, text, ids: [id], answer }, how);
     return true;

@@ -60,7 +60,7 @@ export const sneakphone = lazyGame(
   () => import('./sneak').then((m) => m.startSneak),
   {
     card: {
-      goal: 'Save five courses on your phone before the bell. If the teacher sees the phone three times, you are out.',
+      goal: 'Save five courses on your phone before the bell. Listen: every look is heard first. Seen twice, you go to the office.',
       keys: [
         ['Hold Space', 'phone out: it saves'],
         ['Let go', 'hide the phone'],
@@ -81,7 +81,7 @@ export const paperthrow = lazyGame(
     card: {
       goal: 'Hit everything with a ball of paper: bin, sleeper, bottle, fan and a hand. Never hit the teacher.',
       keys: [
-        ['Mouse', 'aim'],
+        ['Mouse', 'aim (or the arrow keys)'],
         ['Hold Space', 'more power'],
         ['Let go', 'throw'],
         ['Q', 'put the arm down'],
@@ -108,6 +108,7 @@ export const attendance: MiniGameDef = wholeGame({
       ['A D', 'dodge people, keep your balance'],
       ['E', '"Side please!"'],
       ['Space', 'slide through the door, say "Present!"'],
+      ['F', 'once: Zain asks for more time'],
     ],
     picture: '/games/cards/attendance.webp',
   }),
@@ -126,6 +127,7 @@ export const presentation: MiniGameDef = wholeGame({
       ['W', 'hold: walk to the front'],
       ['1 2 3', 'say a sentence'],
       ['Space', 'hold: breathe, when you cannot read'],
+      ['Click, C or E', 'wake the one who sleeps'],
     ],
     picture: '/games/cards/presentation.webp',
   },

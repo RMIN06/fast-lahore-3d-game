@@ -24,7 +24,7 @@ export type Moment =
   | { what: 'miss'; by: Side; kind: ShotKind; timing: Timing }
   | { what: 'block'; by: Side }
   | { what: 'steal'; by: Side }
-  | { what: 'reach'; by: Side }
+  | { what: 'reach'; by: Side; why: 'far' | 'unlucky' | 'early' }
   | { what: 'rebound'; by: Side; own: boolean }
   | { what: 'clear'; by: Side }
   | { what: 'over'; won: boolean; you: number; them: number }

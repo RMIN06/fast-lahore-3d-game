@@ -6,6 +6,7 @@ import {
   Round,
 } from '../../minigames/armwrestling/rules';
 import type { Hit } from '../../minigames/armwrestling/rules';
+import { END } from '../../minigames/armwrestling/strain';
 import { Wrestler } from '../../minigames/armwrestling/wrestlers';
 import type { Fighter } from '../../minigames/armwrestling/wrestlers';
 import type {
@@ -224,7 +225,7 @@ export class SharedArm extends ArmSession {
   // Not there yet while the game for one is being made.
   readonly turns!: Turns<ArmWord>;
   /** The round on this screen, counted over the whole match. */
-  turn = 0;
+  nth = 0;
   bouts: Bout[] = [];
   private plan = '';
   private seated = -1;
@@ -286,7 +287,13 @@ export class SharedArm extends ArmSession {
   }
   protected override get name(): string {
     if (!this.turns) return super.name;
-    return this.called(this.fighter(this.turn, other(this.near)));
+    return this.called(this.fighter(this.nth, other(this.near)));
+  }
+
+  protected override get sides(): readonly [string, string] | undefined {
+    // Asked while the game for one is being made as well.
+    if (!this.bouts?.length) return undefined;
+    return [this.called(this.fighter(this.nth, this.near)), this.name];
   }
 
   /** The two of this bout sit down, own team on the near side. */
@@ -306,7 +313,7 @@ export class SharedArm extends ArmSession {
       if (look) who.avatar = look;
       return new Wrestler(this.players, who, side, this.root);
     };
-    this.root.remove(this.you.athlete.root, this.other.athlete.root);
+    this.root.remove(this.you.root, this.other.root);
     this.you = sit(this.near, 1);
     this.other = sit(other(this.near), -1);
   }
@@ -333,10 +340,10 @@ export class SharedArm extends ArmSession {
   protected override next() {
     const { turns } = this;
     if (!turns) return super.next();
-    this.turn = turns.log.length;
+    this.nth = turns.log.length;
     for (const k of this.rows.keys())
-      if (k < this.turn * 2) this.rows.delete(k);
-    this.hits = [this.rowOf(this.turn, 0), this.rowOf(this.turn, 1)];
+      if (k < this.nth * 2) this.rows.delete(k);
+    this.hits = [this.rowOf(this.nth, 0), this.rowOf(this.nth, 1)];
     this.since = this.toldAt = 0;
     this.pushed[0] = this.pushed[1] = 0;
     const now = standing(turns.log, this.bouts);
@@ -345,8 +352,8 @@ export class SharedArm extends ArmSession {
     super.next();
     const mine = this.hits[this.near],
       his = this.hits[other(this.near)];
-    const yours = turns.isYou(this.fighter(this.turn, this.near));
-    const random = rng(this.room.match.seed + this.turn * 7919);
+    const yours = turns.isYou(this.fighter(this.nth, this.near));
+    const random = rng(this.room.match.seed + this.nth * 7919);
     this.round = new Rings(
       // Smaller and smaller, the same for both.
       () => Math.max(0.7, 1.15 - mine.length * 0.015) + 0.2 * random(),
@@ -359,11 +366,11 @@ export class SharedArm extends ArmSession {
   }
   private tellRow(side: Team) {
     this.toldAt = this.since;
-    this.turns.say(this.turn, { side, hits: this.hits[side] });
+    this.turns.say(this.nth, { side, hits: this.hits[side] });
   }
 
   protected override after() {
-    if (this.turns.log.length > this.turn && !this.over) this.next();
+    if (this.turns.log.length > this.nth && !this.over) this.next();
   }
   private get over() {
     return (
@@ -376,7 +383,7 @@ export class SharedArm extends ArmSession {
   private computers() {
     const { hits, turns, pushed } = this;
     for (const side of [0, 1] as const) {
-      const m = this.fighter(this.turn, side);
+      const m = this.fighter(this.nth, side);
       if (turns.isYou(m) || !turns.decides(m)) continue;
       const row = hits[side];
       if (
@@ -393,7 +400,7 @@ export class SharedArm extends ArmSession {
   }
 
   protected override play(dt: number) {
-    const { turns, hits, turn, near } = this;
+    const { turns, hits, nth: turn, near } = this;
     const round = this.round as Rings;
     this.since += dt;
     round.update(dt);
@@ -416,13 +423,12 @@ export class SharedArm extends ArmSession {
     const letter = turns.log[turn];
     if (!letter) return;
     const won = Number(letter) === near;
+    this.ended = this.turn;
     round.verdict = won ? 1 : -1;
     round.lean = round.verdict;
     this.wins[won ? 0 : 1] += 1;
     this.phase = 'down';
     this.t = 0;
-    this.crowd.react(won ? 0 : 1, true);
-    this.sound('desk-slap', 0.8);
     const m = this.fighter(turn, won ? near : other(near));
     this.message = turns.isYou(m)
       ? 'Down! Your round.'
@@ -430,7 +436,7 @@ export class SharedArm extends ArmSession {
   }
 
   override push() {
-    if (this.turns.isYou(this.fighter(this.turn, this.near))) super.push();
+    if (this.turns.isYou(this.fighter(this.nth, this.near))) super.push();
   }
 
   override update(dt: number) {
@@ -441,7 +447,7 @@ export class SharedArm extends ArmSession {
     this.arrange();
     if (
       turns.ended &&
-      ((this.phase === 'down' && this.t > 2) || turns.after > 3)
+      ((this.phase === 'down' && this.t > END.next) || turns.after > 3)
     ) {
       this.end = this.finish();
       return;
@@ -502,7 +508,7 @@ export class SharedArm extends ArmSession {
   }
 
   override hud(): MiniGameHud {
-    const { turns, near, bouts, turn } = this;
+    const { turns, near, bouts, nth: turn } = this;
     const now = standing(turns.log.slice(0, turn), bouts);
     const { score } = standing(turns.log, bouts);
     const me = this.fighter(turn, near);
@@ -551,7 +557,7 @@ export class SharedArm extends ArmSession {
       say,
       state: [
         phase,
-        this.turn,
+        this.nth,
         this.wins.join('-'),
         round.lean.toFixed(2),
       ].join('|'),

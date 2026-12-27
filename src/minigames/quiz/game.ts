@@ -17,6 +17,7 @@ const def = lazyGame({
       ['1 2 3 4', 'tick a box (or click it)'],
       ['A D', 'hold: ask a neighbour'],
       ['W', 'hold: look up'],
+      ['Space', 'turn the sheet'],
       ['E', 'hand in'],
     ],
   },

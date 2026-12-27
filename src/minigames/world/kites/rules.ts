@@ -119,6 +119,36 @@ export function fly(
   return heightOf(k) < GROUND ? 'ground' : undefined;
 }
 
+/** Lower than this somebody should do something about it (m). */
+const LOW = 8;
+/** What the keys do for a kite right now, in words for the screen. */
+export function handsNow(
+  k: Kite,
+  touching: boolean,
+): (readonly [key: string, does: string])[] {
+  const turn = 'A D',
+    pull = 'W or click',
+    give = 'S or right click';
+  if (k.tension > 0.93) return [[`Let go of ${pull}`, 'before it snaps!']];
+  const empty = k.line > LINE.most - 3;
+  if (touching)
+    return empty
+      ? [[pull, 'pull: cut the line!']]
+      : [
+          [give, 'give fast: it cuts!'],
+          [pull, 'or pull hard'],
+        ];
+  if (heightOf(k) < LOW)
+    return Math.cos(k.nose) > 0.5
+      ? [[pull, 'pull it up, quick!']]
+      : [[turn, 'turn the nose up!']];
+  return [
+    [turn, 'turn the nose'],
+    [pull, empty ? 'pull the line in' : 'pull: shoots ahead'],
+    ...(empty ? [] : [[give, 'give line: turns fast'] as const]),
+  ];
+}
+
 /** A point of the line seen along the wind: metres to the right and up. */
 export const flat = (
   hand: number,

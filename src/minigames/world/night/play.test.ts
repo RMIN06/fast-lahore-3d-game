@@ -38,6 +38,7 @@ interface Inside {
   boxes: Cabinet[];
   open: Cabinet | undefined;
   pointer: { set(x: number, y: number): void };
+  step(by: number): void;
   bin: { group: { position: { x: number; y: number; z: number } } };
   board: { position: { x: number; y: number; z: number } };
 }
@@ -65,7 +66,7 @@ function context(seed: number) {
   return { ctx, solids: () => solids, go: (to: Vec3) => (feet = to) };
 }
 
-function playNight(seed: number, clumsy: boolean) {
+function playNight(seed: number, clumsy: boolean, keys = false) {
   const { ctx, solids, go } = context(seed);
   const s = start(ctx),
     g = s as unknown as Inside;
@@ -90,6 +91,11 @@ function playNight(seed: number, clumsy: boolean) {
       go([p.x, b.at[1], p.z]);
     } else if (g.todo === 'open') key(true);
     else if (g.todo.startsWith('do ')) {
+      if (keys) {
+        // See first what the last press has changed.
+        s.update(STEP);
+        if (!g.todo.startsWith('do ')) continue;
+      }
       const spots = g.open!.targets();
       const right = Number(g.todo.slice(3));
       const n =
@@ -97,7 +103,14 @@ function playNight(seed: number, clumsy: boolean) {
           ? Math.floor(ctx.random() * spots.length)
           : right;
       const spot = spots[n];
-      if (spot) g.pointer.set(-spot.x, spot.y);
+      // A and D alone reach everything too.
+      if (keys) {
+        for (let i = 0; i < spots.length && g.picked !== n; i += 1) {
+          g.step(1);
+          s.update(STEP);
+        }
+        expect(g.picked).toBe(n);
+      } else if (spot) g.pointer.set(-spot.x, spot.y);
       s.update(STEP);
       // What to do next may have changed with the last press.
       if (clumsy || g.todo === `do ${n}`) key(true);
@@ -131,6 +144,13 @@ describe('campus after dark', () => {
     expect([...seen].sort()).toEqual(
       ['cord', 'do', 'lever', 'open', 'walk', 'watch'].sort(),
     );
+  });
+  it('the hand reaches every cable and fuse with D alone', () => {
+    for (const seed of [1, 2, 3]) {
+      const { result, wrongs, state } = playNight(seed, false, true);
+      expect(result?.summary, state).toContain('shines again');
+      expect(wrongs).toBe(0);
+    }
   });
   it('wrong cables and a weak arm never end it', () => {
     for (const seed of [1, 2, 5]) {

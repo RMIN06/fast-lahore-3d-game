@@ -6,7 +6,6 @@ import {
   burst,
   drift,
   grains,
-  high,
   hump,
   low,
   mix,
@@ -187,24 +186,24 @@ export default {
   },
   /** Tape comes off the roll as long as one pulls. */
   tape: {
-    lufs: -23,
+    lufs: -30,
     takes: 1,
     loop: true,
     make: (sr, r) => {
       const n = seconds(sr, LOOP);
       const out = buf(n);
       grains(out, sr, r, 0, LOOP - 0.02, () => 260, {
-        f: [1500, 5200],
+        f: [800, 2700],
         length: [0.002, 0.007],
         gain: 1,
       });
-      mix(out, band(white(n, r), sr, 3000, 0.7, true), 0, 0.12);
+      mix(out, band(white(n, r), sr, 1900, 0.7, true), 0, 0.12);
       return out;
     },
   },
   /** Torn off. */
   tear: {
-    lufs: -22,
+    lufs: -23,
     takes: 3,
     make: (sr, r) => {
       const n = seconds(sr, 0.22);
@@ -267,14 +266,14 @@ export default {
   },
   /** Do not touch it while it is on. */
   spark: {
-    lufs: -18,
+    lufs: -24,
     takes: 3,
     make: (sr, r) => {
       const out = buf(seconds(sr, 0.7));
-      burst(out, sr, r, 0.002, 0.05, 'high', 1800, 0.7, 1.4, 0.0006);
-      grains(out, sr, r, 0.01, 0.5, (t) => 190 * Math.exp(-t * 6), {
-        f: [2500, 8000],
-        length: [0.001, 0.004],
+      burst(out, sr, r, 0.002, 0.05, 'band', 1500, 0.6, 1.2, 0.001);
+      grains(out, sr, r, 0.01, 0.5, (t) => 110 * Math.exp(-t * 6), {
+        f: [1700, 4600],
+        length: [0.0015, 0.005],
         gain: 1,
       });
       const n = seconds(sr, 0.32);
@@ -398,7 +397,7 @@ export default {
   },
   /** Chai or water hits a person. */
   splash: {
-    lufs: -20,
+    lufs: -22,
     takes: 4,
     make: (sr, r) => {
       const n = seconds(sr, 0.7);
@@ -420,12 +419,13 @@ export default {
   },
   /** A hose has jumped off and hisses. */
   hiss: {
-    lufs: -21,
+    lufs: -29,
     takes: 1,
     loop: true,
     make: (sr, r) => {
       const n = seconds(sr, LOOP);
-      const out = high(white(n, r), sr, 1500, 0.7, true);
+      const out = band(white(n, r), sr, 1100, 0.5, true);
+      low(out, sr, 2400, 0.7, true);
       const w = drift(n, sr, 7, r);
       shape(out, (i) => 0.55 + w[i]!);
       return mix(out, band(pink(n, r, true), sr, 700, 1.4, true), 0, 0.6);

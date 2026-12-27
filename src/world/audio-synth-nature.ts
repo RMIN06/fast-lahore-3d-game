@@ -4,6 +4,7 @@ import {
   biquad,
   blur,
   buf,
+  burst,
   db,
   drift,
   grains,
@@ -19,7 +20,6 @@ import {
   scale,
   seconds,
   shape,
-  spinner,
   strike,
   sweep,
   TAU,
@@ -28,7 +28,7 @@ import {
 import type { Buf, Rng } from './audio-dsp';
 
 // Outdoor sounds, all synthesised (own work): the birds of a Lahore garden,
-// night crickets, wind in leaves, fountains and the traffic behind the wall.
+// wind in leaves, fountains and the traffic behind the wall.
 
 // ---- birds ----
 
@@ -96,16 +96,16 @@ const curve =
 export function sparrow(sr: number, r: Rng): Buf {
   const count = 3 + Math.floor(r() * 7);
   const out = buf(seconds(sr, 0.3 + count * 0.5));
-  const base = range(r, 3000, 3700);
+  const base = range(r, 2700, 3250);
   let t = 0.01;
   for (let i = 0; i < count; i += 1) {
     const k = range(r, 0.94, 1.06) * base;
     const len = range(r, 0.055, 0.095);
-    note(out, sr, r, t, len, curve(k * 0.95, k * 1.42, k * 1.12, k * 0.86), {
+    note(out, sr, r, t, len, curve(k * 0.95, k * 1.3, k * 1.1, k * 0.88), {
       gain: range(r, 0.6, 1),
-      harmonics: [1, 0.32, 0.1],
-      edge: 0.45,
-      breath: 0.08,
+      harmonics: [1, 0.14, 0.03],
+      edge: 0.9,
+      breath: 0.04,
     });
     if (r() < 0.45)
       note(
@@ -115,7 +115,7 @@ export function sparrow(sr: number, r: Rng): Buf {
         t + len + 0.012,
         len * 0.7,
         curve(k * 1.1, k * 1.24, k * 0.92),
-        { gain: 0.5, harmonics: [1, 0.25], edge: 0.5 },
+        { gain: 0.4, harmonics: [1, 0.1], edge: 0.9 },
       );
     t += range(r, 0.2, 0.55);
   }
@@ -152,10 +152,10 @@ export function myna(sr: number, r: Rng): Buf {
         // Harsh "chake".
         note(out, sr, r, t, 0.12, curve(820, 900, 760), {
           harmonics: [0.3, 0.5, 0.9, 1, 0.7, 0.4, 0.2],
-          rough: [95, 0.5],
-          breath: 0.4,
-          edge: 0.4,
-          gain: 0.5,
+          rough: [95, 0.4],
+          breath: 0.25,
+          edge: 0.8,
+          gain: 0.35,
         });
         t += range(r, 0.2, 0.28);
       } else {
@@ -298,103 +298,22 @@ export function parakeet(sr: number, r: Rng): Buf {
     const f = range(r, 1350, 1650);
     const at = 0.02 + (i + r() * 0.7) * (2.2 / calls);
     note(out, sr, r, at, range(r, 0.1, 0.15), curve(f, f * 1.28, f * 0.9), {
-      harmonics: [0.5, 1, 0.75, 0.4, 0.2],
-      rough: [range(r, 90, 120), 0.45],
-      breath: 0.15,
-      edge: 0.35,
+      harmonics: [0.8, 1, 0.4, 0.14, 0.05],
+      rough: [range(r, 90, 120), 0.35],
+      breath: 0.08,
+      edge: 0.8,
       gain: range(r, 0.35, 1),
     });
   }
   return high(out, sr, 1100);
 }
 
-// ---- night ----
-
-/** One field cricket close by: chirps of three or four pulses, loops. */
-export function cricket(
-  sr: number,
-  r: Rng,
-  length: number,
-  trill: boolean,
-): Buf {
-  const out = buf(seconds(sr, length));
-  const f = trill ? range(r, 5100, 5700) : range(r, 4300, 4750);
-  const pulse = trill ? 0.0125 : 0.017;
-  const period = trill ? 0.0185 : 0.0285;
-  let t = 0.05;
-  const end = length - 0.25;
-  while (t < end) {
-    const pulses = trill ? 45 + Math.floor(r() * 60) : 3 + Math.floor(r() * 2);
-    for (let p = 0; p < pulses && t < end; p += 1) {
-      const n = seconds(sr, pulse);
-      const g = trill
-        ? Math.min(1, p / 12, (pulses - p) / 12)
-        : 0.55 + (0.45 * p) / pulses;
-      const start = Math.round(t * sr);
-      const k = f * (1 + 0.006 * (r() - 0.5));
-      for (let i = 0; i < n; i += 1) {
-        const u = i / n;
-        // The file runs over the scraper: pitch falls slightly in each pulse.
-        const ph = (TAU * k * (1.012 - 0.024 * u) * i) / sr;
-        out[start + i] =
-          out[start + i]! +
-          g *
-            Math.pow(Math.sin(Math.PI * u), 0.8) *
-            (Math.sin(ph) + 0.06 * Math.sin(2 * ph));
-      }
-      t += period;
-    }
-    t += trill ? range(r, 0.5, 1.8) : range(r, 0.24, 0.4);
-    if (!trill && r() < 0.1) t += range(r, 0.6, 1.6);
-  }
-  return out;
-}
-
-/** Many insects far away: a soft shimmering bed (stereo loop). */
-export function nightBed(sr: number, r: Rng): Buf[] {
-  const n = seconds(sr, 11);
-  const l = buf(n),
-    right = buf(n);
-  for (let k = 0; k < 16; k += 1) {
-    const f = logRange(r, 3300, 6400);
-    const rate = range(r, 2, 3.4),
-      pulses = range(r, 28, 58);
-    // Whole numbers of cycles so the loop closes.
-    const cyc = Math.round((f * n) / sr),
-      cr = Math.round((rate * n) / sr),
-      cp = Math.round((pulses * n) / sr);
-    const life = drift(n, sr, 0.5, r);
-    const pan = r(),
-      g = Math.pow(r(), 1.5) * 0.4 + 0.08,
-      p0 = r();
-    const a = Math.cos((pan * Math.PI) / 2) * g,
-      b = Math.sin((pan * Math.PI) / 2) * g;
-    const tone = spinner(cyc, n, 0),
-      slow = spinner(cr, n, TAU * p0),
-      quick = spinner(cp, n, 0);
-    for (let i = 0; i < n; i += 1) {
-      const chirp = Math.max(0, slow() - 0.25);
-      const y = tone() * chirp * (0.5 + 0.5 * quick()) * life[i]!;
-      l[i] = l[i]! + y * a;
-      right[i] = right[i]! + y * b;
-    }
-  }
-  const air = (seedGain: number) =>
-    scale(
-      low(high(pink(n, r, true), sr, 180, 0.7, true), sr, 900, 0.7, true),
-      seedGain,
-    );
-  return [
-    blur(mix(l, air(0.12)), sr, 0.9, 0.45, 0.4, true),
-    blur(mix(right, air(0.12)), sr, 0.9, 0.45, 0.4, true),
-  ];
-}
-
 // ---- wind and leaves ----
+// These beds run for more than half a minute, so nobody hears them come round.
 
-/** Leaves moving in light gusts: thousands of small touches (stereo loop). */
+/** Leaves moving in light gusts: thousands of small touches (stereo loop, half rate). */
 export function leaves(sr: number, r: Rng): Buf[] {
-  const length = 17;
+  const length = 33;
   const n = seconds(sr, length);
   const gust = drift(n, sr, 0.42, r);
   const wind = (t: number) => {
@@ -424,7 +343,7 @@ export function leaves(sr: number, r: Rng): Buf[] {
       0,
       length,
       (t) => 25 + 850 * Math.pow(wind(t), 1.7),
-      { f: [1800, 8200], length: [0.0015, 0.009], q: 1.1, gain: 0.42 },
+      { f: [1500, 6000], length: [0.002, 0.01], q: 1.1, gain: 0.36 },
       true,
     );
     return out;
@@ -434,7 +353,7 @@ export function leaves(sr: number, r: Rng): Buf[] {
 
 /** The open air of a garden: low, slow wind (stereo loop, half rate). */
 export function openAir(sr: number, r: Rng): Buf[] {
-  const n = seconds(sr, 19);
+  const n = seconds(sr, 37);
   const gust = drift(n, sr, 0.3, r);
   const side = () => {
     const x = sweep(
@@ -504,9 +423,9 @@ export function fountain(
 
 // ---- rain and thunder ----
 
-/** Steady rain on leaves, paving and puddles: a soft hiss made of thousands of drops (stereo loop). */
+/** Steady rain on leaves, paving and puddles: a soft hiss made of thousands of drops (stereo loop, half rate). */
 export function rain(sr: number, r: Rng): Buf[] {
-  const length = 13;
+  const length = 31;
   const n = seconds(sr, length);
   const swell = drift(n, sr, 0.35, r);
   const side = (): Buf => {
@@ -541,7 +460,7 @@ export function rain(sr: number, r: Rng): Buf[] {
 
 /** Rain on the roof above: a dull drumming (loop, half rate). */
 export function rainRoof(sr: number, r: Rng): Buf {
-  const length = 11;
+  const length = 33;
   const n = seconds(sr, length);
   const out = band(pink(n, r, true), sr, 420, 0.4, true);
   low(out, sr, 1400, 0.6, true);
@@ -557,6 +476,20 @@ export function rainRoof(sr: number, r: Rng): Buf {
     true,
   );
   return out;
+}
+
+/** What a shoe adds on wet paving: a soft press of water and two or three drops. */
+export function wetStep(sr: number, r: Rng): Buf {
+  const out = buf(seconds(sr, 0.42));
+  burst(out, sr, r, 0.004, 0.13, 'band', range(r, 620, 900), 0.7, 0.8, 0.014);
+  burst(out, sr, r, 0.02, 0.2, 'band', range(r, 1500, 2000), 0.7, 0.35, 0.03);
+  grains(out, sr, r, 0.06, 0.34, (t) => 60 * Math.exp(-5 * t), {
+    f: [700, 2200],
+    length: [0.006, 0.02],
+    q: 5,
+    gain: 0.4,
+  });
+  return low(out, sr, 2600);
 }
 
 /** Far thunder: a crack that is already dull, then rolls from cloud to cloud. */

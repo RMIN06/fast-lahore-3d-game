@@ -1,0 +1,28 @@
+/* The sign with the keys stands over the small field at the right. */
+:root:has(.cricket-screen) .keys-bar {
+  bottom: 292px;
+}
+@media (max-width: 1400px) {
+  :root:has(.cricket-screen) .keys-bar {
+    bottom: 260px;
+  }
+}
+@media (max-width: 1000px) {
+  :root:has(.cricket-screen) .keys-bar {
+    bottom: 194px;
+  }
+}
+/* From the second level on the ring at the bat shows the moment. */
+.cricket-screen.is-small-bar .tv-bar.is-bat {
+  width: 260px;
+  height: 10px;
+  opacity: 0.8;
+}
+.cricket-screen.is-small-bar .tv-bar.is-bat .is-needle {
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+}
+.cricket-screen.is-small-bar .tv-bar.is-bat b {
+  display: none;
+}

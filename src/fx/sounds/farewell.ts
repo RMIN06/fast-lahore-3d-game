@@ -59,15 +59,15 @@ export default {
   },
   /** Shell cracks, the wet inside slaps. */
   egg: {
-    lufs: -18.5,
+    lufs: -21.5,
     takes: 6,
     out: 0.06,
     make: (sr, r) => {
       const x = buf(seconds(sr, 0.55));
       grains(x, sr, r, 0, 0.05, () => 1100, {
-        f: [2200, 8000],
+        f: [1400, 4200],
         length: [0.001, 0.005],
-        gain: 0.9,
+        gain: 0.6,
       });
       const wet = white(seconds(sr, 0.35), r);
       sweep(wet, sr, 'band', (i) => 1700 * Math.exp((-i / sr) * 13) + 330, 1.5);
@@ -101,13 +101,13 @@ export default {
   },
   /** A whole cake in the face. */
   cake: {
-    lufs: -15.5,
+    lufs: -18.5,
     takes: 3,
     out: 0.12,
     make: (sr, r) => {
       const x = buf(seconds(sr, 1.1));
       const wet = white(seconds(sr, 0.8), r);
-      sweep(wet, sr, 'low', (i) => 2600 * Math.exp((-i / sr) * 9) + 240, 1.4);
+      sweep(wet, sr, 'low', (i) => 1900 * Math.exp((-i / sr) * 9) + 240, 1.4);
       shape(wet, attackDecay(sr, 0.006, 0.6));
       mix(x, wet, 0, 1.3);
       strike(x, sr, 0.001, [[96, 1.4, 0.2]], 1.1, 0.008);
@@ -141,7 +141,7 @@ export default {
   },
   /** A felt pen on cloth while it moves. */
   pen: {
-    lufs: -31,
+    lufs: -32,
     takes: 1,
     loop: true,
     make: (sr, r) => {

@@ -44,12 +44,26 @@ export interface Cloth {
   strain: number;
   /** 0 as it should be .. 1 inside out. */
   over: number;
+  /** 0 .. 1: under a roof the turned ribs snap back one after the other. */
+  back: number;
   /** 0 open .. 1 folded together. */
   shut: number;
   gust: number;
   /** Where the wind blows to, in the frame of the umbrella (rad, 0 = +x, to +z). */
   wind: number;
   time: number;
+}
+
+/** 0 still turned .. 1 back: rib `i` of the eight has its own moment. */
+export const ribBack = (back: number, i: number): number =>
+  smooth((back * (PANELS + 1.6) - (i % PANELS)) / 1.6);
+/** The same between two ribs, where the cloth hangs. */
+function snapped(back: number, a: number): number {
+  if (back <= 0) return 0;
+  const at = (a / (Math.PI * 2)) * PANELS,
+    i = Math.floor(at + 1e-6),
+    k = Math.max(0, at - i);
+  return ribBack(back, i) * (1 - k) + ribBack(back, i + 1) * k;
 }
 
 /** One point of the cloth: `u` 0 tip .. 1 edge, `a` angle. Pure; writes into `out`. */
@@ -61,7 +75,7 @@ export function clothAt(
 ): void {
   const into = -Math.cos(a - c.wind); // 1: the side the wind comes from
   // Ribs on the side of the wind go first.
-  const f = smooth(c.over * 1.7 - 0.35 * (1 - into));
+  const f = smooth(c.over * 1.7 - 0.35 * (1 - into)) * (1 - snapped(c.back, a));
   const between = Math.sin(((a / (Math.PI * 2)) * PANELS * Math.PI) % Math.PI);
   const flat = 1 - 0.075 * between * between * u * u;
   let r = u * RADIUS * flat,
@@ -148,6 +162,7 @@ export class Umbrella {
   readonly cloth: Cloth = {
     strain: 0,
     over: 0,
+    back: 0,
     shut: 0,
     gust: 0,
     wind: 0,
@@ -262,6 +277,7 @@ export class Umbrella {
   /** Cloth, ribs and struts for the numbers in `cloth`. */
   shape(): void {
     const { p, cloth } = this,
+      turned = cloth.over * (1 - cloth.back),
       at = this.at.array as Float32Array,
       no = this.normals.array as Float32Array,
       row = SEGS + 1;
@@ -298,14 +314,14 @@ export class Umbrella {
           z /= long;
         }
         const k = (r * row + s) * 3,
-          sign = y < 0 && cloth.over < 0.5 && cloth.shut < 0.5 ? -1 : 1;
+          sign = y < 0 && turned < 0.5 && cloth.shut < 0.5 ? -1 : 1;
         no[k] = x * sign;
         no[k + 1] = y * sign;
         no[k + 2] = z * sign;
       }
     this.at.needsUpdate = this.normals.needsUpdate = true;
     let i = 0;
-    const low = SHAFT - 0.27 + 0.06 * cloth.over - 0.2 * cloth.shut;
+    const low = SHAFT - 0.27 + 0.06 * turned - 0.2 * cloth.shut;
     for (let rib = 0; rib < PANELS; rib += 1) {
       const a = (rib / PANELS) * Math.PI * 2;
       for (let part = 0; part < 3; part += 1) {
@@ -333,22 +349,31 @@ export class Umbrella {
     this.ribs.setMatrixAt(i, m.compose(a, q, s));
   }
 
+  /** It snaps back: the water on it flies off all round. */
+  shake(): void {
+    for (let i = 0; i < 24; i += 1) this.drop(i % PANELS);
+  }
+  /** One drop leaves the end of a rib. */
+  private drop(rib: number) {
+    const { fall } = this,
+      k = this.next * 5;
+    this.next = (this.next + 1) % DROPS;
+    this.edge(0.8 + 0.2 * Math.random(), (rib / PANELS) * Math.PI * 2, this.a);
+    this.group.localToWorld(this.a);
+    fall[k] = this.a.x;
+    fall[k + 1] = this.a.y;
+    fall[k + 2] = this.a.z;
+    fall[k + 3] = 0;
+    fall[k + 4] = this.a.y - 1.9;
+  }
+
   /** Water that runs off the ends of the ribs; world space, so it stays behind when one runs. */
   drip(dt: number, rain: number, wx: number, wz: number): void {
     const { fall, m } = this;
     this.wait -= dt * rain;
     if (this.wait < 0 && this.cloth.shut < 0.5) {
       this.wait = 0.035;
-      const k = this.next * 5;
-      this.next = (this.next + 1) % DROPS;
-      const rib = Math.floor(Math.random() * PANELS);
-      this.edge(1, (rib / PANELS) * Math.PI * 2, this.a);
-      this.group.localToWorld(this.a);
-      fall[k] = this.a.x;
-      fall[k + 1] = this.a.y;
-      fall[k + 2] = this.a.z;
-      fall[k + 3] = 0;
-      fall[k + 4] = this.a.y - 1.9;
+      this.drop(Math.floor(Math.random() * PANELS));
     }
     for (let i = 0; i < DROPS; i += 1) {
       const k = i * 5;

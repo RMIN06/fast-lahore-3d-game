@@ -142,15 +142,18 @@ test('bowling: two overs with the bar, to the end', async ({ page }) => {
   let n = 0;
   let exact = 0;
   let during = '';
+  let releases = '';
   const stop = Date.now() + 300_000;
   while (Date.now() < stop && !(await page.getByTestId('mg-result').count())) {
     const now = await word.textContent({ timeout: 800 }).catch(() => '');
     if (now?.startsWith('Set the mark')) {
       await shot(page, `bowl-${n}-a`);
       const { held, slip, said, longest } = await bowl(page, n);
-      // The needle shows the real time the button was held. (The game goes
-      // slower than the clock while a picture takes longer than 0.1 s.)
-      if (longest < 0.09) {
+      // The needle shows the real time the button was held. (Only a
+      // picture of more than 0.25 s makes the game slower than the clock:
+      // MiniGameHost.)
+      releases += `${slip.toFixed(3)} (picture ${longest.toFixed(3)}); `;
+      if (longest < 0.2) {
         expect(Math.abs(held - 1.9 - slip)).toBeLessThan(0.02);
         exact += 1;
       }
@@ -166,7 +169,7 @@ test('bowling: two overs with the bar, to the end', async ({ page }) => {
   }
   test.info().annotations.push({
     type: 'played',
-    description: `${n} balls: ${[...words].join(' | ')}\nbefore ${before}\nwhile playing ${during}`,
+    description: `${n} balls: ${[...words].join(' | ')}\nbefore ${before}\nwhile playing ${during}\nreleases ${releases}`,
   });
   console.info(test.info().annotations.at(-1)!.description);
   expect(exact).toBeGreaterThan(0);

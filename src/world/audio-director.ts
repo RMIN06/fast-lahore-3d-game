@@ -34,6 +34,7 @@ import type { Manifest } from '../realism/manifest';
 import { WORLD_GAMES } from '../minigames/schema';
 import { hasDoorLeaf } from '../systems/interior';
 import type { RoomLayout } from '../systems/interior';
+import { BirdTurns, NearCricket, SHARE } from './audio-birds';
 import type { Group } from './audio-library';
 import { loadedCampus } from './campus';
 import { fileUrl } from './packed';
@@ -140,7 +141,11 @@ class CampusDirector implements Director {
   private readonly talk: Loop[];
   private readonly fry: Loop;
   private readonly hum: Loop;
-  private readonly chirps: Loop[];
+  private readonly chirp: Loop;
+  private readonly cricket = new NearCricket();
+  private readonly turns = new BirdTurns();
+  /** Own steps already heard, for the water under them. */
+  private stepped = 0;
   private readonly off: (() => void)[] = [];
 
   private asleep = false;
@@ -212,7 +217,7 @@ class CampusDirector implements Director {
     this.talk = [engine.loop('murmur', 0), engine.loop('murmur', 1)];
     this.fry = engine.loop('sizzle');
     this.hum = engine.loop('ac');
-    this.chirps = [0, 1, 2].map((take) => engine.loop('cricket-near', take));
+    this.chirp = engine.loop('cricket-near');
     this.listen();
     void this.loadWaters();
   }
@@ -279,6 +284,7 @@ class CampusDirector implements Director {
       this.feet.z = p[2];
     }
     this.steps();
+    this.splashes();
     if (now >= this.nextPlace) this.look(now);
     if (now >= this.nextLoops) {
       this.nextLoops = now + 0.1;
@@ -310,7 +316,8 @@ class CampusDirector implements Director {
     this.busy = busyness(this.day, this.minutes);
     birdCalls(this.minutes, this.rates);
     // In the rain birds sit still.
-    for (const bird of BIRDS) this.rates[bird] *= 1 - 0.85 * weatherLook.rain;
+    for (const bird of BIRDS)
+      this.rates[bird] *= SHARE[bird] * (1 - 0.85 * weatherLook.rain);
 
     const here = whereIs(this.places, this.layouts, x, y + 0.2, z, this.here);
     const inside = Boolean(here.layout);
@@ -351,7 +358,7 @@ class CampusDirector implements Director {
     this.edges = this.places.edges
       .filter((e) => {
         const d = Math.hypot(e.x - x, e.z - z);
-        return d > 4 && d < 26;
+        return d < 26;
       })
       .sort((a, b) => near(a, x, y, z) - near(b, x, y, z));
     for (const kind of WATER_KINDS)
@@ -475,13 +482,14 @@ class CampusDirector implements Director {
     else this.fry.point(0, 0, 0, 0, 1, 1);
 
     // Night insects.
-    loops.crickets.bed(inside ? 0.75 * night : night);
-    this.chirps.forEach((loop, i) => {
-      const e = this.edges[i * 2];
-      if (e && night > 0.05)
-        loop.point(e.x, e.y, e.z, night * (0.9 - 0.2 * i), 3.5, 40);
-      else loop.point(0, 0, 0, 0, 1, 1);
-    });
+    loops.crickets.bed((inside ? 0.75 : 1) * night * (1 - 0.8 * wet));
+    const chirps =
+      night > 0.05 &&
+      wet < 0.3 &&
+      this.cricket.update(this.feet, this.edges, this.last);
+    const e = this.cricket.place;
+    if (e && chirps) this.chirp.point(e.x, e.y, e.z, night * 0.9, 3.5, 40);
+    else this.chirp.point(0, 0, 0, 0, 1, 1);
 
     // Rooms.
     const kind = here.room?.kind;
@@ -622,7 +630,12 @@ class CampusDirector implements Director {
       const far = high || bird === 'crow' || bird === 'parakeet';
       const spot = far ? undefined : this.perch(7, 48);
       const angle = Math.random() * Math.PI * 2;
-      const r = high ? between(25, 90) : between(24, 85);
+      // A crow is only pleasant from far away.
+      const r = high
+        ? between(25, 90)
+        : bird === 'crow'
+          ? between(55, 110)
+          : between(24, 85);
       const at: Vec3 = spot
         ? [spot.x, spot.y, spot.z]
         : [
@@ -631,10 +644,12 @@ class CampusDirector implements Director {
             this.feet.z + Math.sin(angle) * r,
           ];
       if (!spot && !far) continue; // no tree near enough to sit in
+      const name = this.turns.next(bird, this.last);
+      if (!name) continue;
       const flies =
         bird === 'parakeet' || (bird === 'crow' && Math.random() < 0.3);
       const speed = flies ? between(5, 9) : 0;
-      this.engine.play(bird, {
+      this.engine.play(name, {
         bus: 'ambience',
         at,
         gain: between(0.55, 1.15),
@@ -649,8 +664,10 @@ class CampusDirector implements Director {
           : {}),
       });
       // A neighbour answers.
-      if (!high && Math.random() < 0.4)
-        this.engine.play(bird, {
+      const answer =
+        !high && Math.random() < 0.4 && this.turns.next(bird, this.last);
+      if (answer)
+        this.engine.play(answer, {
           bus: 'ambience',
           at: [at[0] + between(-9, 9), at[1], at[2] + between(-9, 9)],
           gain: between(0.4, 0.9),
@@ -921,6 +938,20 @@ class CampusDirector implements Director {
       const [x, y, z] = w.at;
       this.engine.otherStep(this.under(x, y, z), w.gait, w.at, OTHERS_RANGE);
     }
+  }
+  /** On wet paving a little water moves under every own step. */
+  private splashes() {
+    const { footsteps, lastSurface } = this.engine.stats;
+    if (footsteps === this.stepped) return;
+    this.stepped = footsteps;
+    const { wet } = weatherLook;
+    if (wet < 0.25 || this.here.layout) return;
+    if (this.surface(lastSurface as Surface) === 'grass') return;
+    this.engine.play('step-wet', {
+      bus: 'steps',
+      gain: Math.min(1, 0.4 + 0.7 * wet) * between(0.75, 1.1),
+      rate: between(0.92, 1.1),
+    });
   }
   private readonly away = (i: number) => {
     const [x, y, z] = walkers[i]!.at;

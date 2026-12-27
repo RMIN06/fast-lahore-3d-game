@@ -23,6 +23,8 @@ export interface MiniGameHud {
   status: string;
   /** Controls reminder. */
   help: string;
+  /** The keys that do something now, drawn as keycaps (src/ui/KeysBar.tsx); without them `help` is taken apart. */
+  keys?: readonly (readonly [key: string, does: string])[] | undefined;
   /** One short line at the top: what to do now (src/ui/StartCard.tsx). */
   goal?: string | undefined;
   /** Numbered choices (quiz, lab puzzle): 1–9 answer. */

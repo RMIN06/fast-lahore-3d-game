@@ -16,6 +16,7 @@ const def = lazyGame({
       ['Mouse', 'point and click on the screen'],
       ['1 2 3', 'choose the new line'],
       ['R', 'run it'],
+      ['Space', 'hold: look round'],
     ],
   },
   about: 'Find the wrong line, write it new, and run the program.',

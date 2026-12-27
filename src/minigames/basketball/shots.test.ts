@@ -94,4 +94,33 @@ describe('basketball', () => {
     },
     60_000,
   );
+  test.each(['freethrows', 'shootout'] as const)(
+    '%s: what is let go anywhere in the green goes in',
+    (mode) => {
+      for (const share of [0.03, 0.3, 0.97]) {
+        const robot = new Robot({ seed: 3, reaction: 0, timing: 0, aim: 0 });
+        const game = new Shooting(robot.context(venue, { seed: 2 }), mode);
+        game.act('go');
+        const { result } = robot.play(
+          game,
+          (r, g) => {
+            const { ready, attempts, zone } = g.seen;
+            const [from, to] = zone.green;
+            if (!ready || to <= from) return;
+            // A full bar takes 1.1 s.
+            r.once('shot', attempts, () => {
+              r.charge(r.now, (from + (to - from) * share) * 1.1);
+            });
+          },
+          120,
+        );
+        game.dispose();
+        const { made, attempts } = result!.score;
+        expect(attempts).toBeGreaterThan(9);
+        // The last one of the shootout may still be in the air.
+        expect(made, `${share}`).toBeGreaterThanOrEqual(attempts! - 1);
+      }
+    },
+    60_000,
+  );
 });

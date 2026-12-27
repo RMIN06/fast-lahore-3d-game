@@ -6,7 +6,7 @@ import { useWorldStore } from '../../../state/world-store';
 import { loadedCampus } from '../../../world/campus';
 import { groundTypeAt, PLANTED, SOFT } from '../../../world/ground-map';
 import type { GroundMap } from '../../../world/ground-map';
-import type { MiniGameContext, Vec3 } from '../../types';
+import type { MiniGameContext, MiniGameHud, Vec3 } from '../../types';
 import { clockText, stars } from '../best';
 import { placeAt, worldGames } from '../data';
 import { Countdown, WorldGame } from '../flow';
@@ -88,8 +88,9 @@ class GhostRace extends WorldGame {
         'Your best run is kept in this browser and is the next one to beat.',
       ],
       keys: [
-        ['W A S D', 'run'],
-        ['Shift', 'faster'],
+        ['W A S D', 'go'],
+        ['Hold Shift', 'run, all the way'],
+        ['Mouse', 'look and steer'],
         ['Space', 'jump'],
       ],
       best: `${Math.round(metres)} metres · 3 stars under ${clockText(threeStars(metres), false)}`,
@@ -266,6 +267,26 @@ class GhostRace extends WorldGame {
   }
   protected help() {
     return 'Shift: run · follow the arrows to the next ring · Esc: leave';
+  }
+  override hud(): MiniGameHud {
+    return { ...super.hud(), keys: this.keys() };
+  }
+  /** Whoever walks loses against everybody: Shift comes first. */
+  private keys(): NonNullable<MiniGameHud['keys']> {
+    if (this.count.running)
+      return [
+        ['Hold Shift + W', 'run at “Go!”'],
+        ['Mouse', 'look along the arrows'],
+      ];
+    return [
+      [
+        'Hold Shift',
+        this.ctx.input.isHeld('sprint') ? 'run' : 'run, or you lose',
+      ],
+      ['W A S D', this.onLawn ? 'back to the path!' : 'follow the arrows'],
+      ['Mouse', 'steer'],
+      ['Space', 'jump'],
+    ];
   }
   protected extra() {
     const n = this.splits.length;

@@ -14,12 +14,9 @@ import {
   personFile,
   realClips,
 } from '../../realism/people-fixture';
-import {
-  parseSocks,
-  parseVeils,
-  withoutShoes,
-} from '../../realism/people-socks';
-import { axes, Inspector, Mannequin, MOMENTS } from './cloth';
+import { OWN_SCARF, SCARVES } from '../../realism/people-covered';
+import { parseSocks, SHADE, withoutShoes } from '../../realism/people-socks';
+import { ARMS_UP, axes, Inspector, Mannequin, MOMENTS } from './cloth';
 import type { Dressed, Fault, Moment, View } from './cloth';
 
 const clips = realClips();
@@ -129,6 +126,7 @@ function paint(
   view: View,
   tex: Texture,
   tint: Color,
+  scarf: Color,
   faults?: Uint8Array,
   zoom = 1,
 ): void {
@@ -256,12 +254,20 @@ function paint(
               ]),
             );
         const m = mixed(body.mask, 4, 2) / 255;
+        const veil = scarf.toArray();
+        const dyed = body.mask[ids[0] * 4 + 3] === OWN_SCARF;
         const c = on
-          ? (m > 0.1 ? VEIL.map((g) => g * m) : SOCK).map((g) => g * light)
-          : [tint.r, tint.g, tint.b].map(
-              (g, j) =>
-                lin(tex.data[o + j]!) * (1 + (g / 0.72 - 1) * m) * light,
-            );
+          ? (m > 0.05 ? veil.map((g) => (g * m) / SHADE) : SOCK).map(
+              (g) => g * light,
+            )
+          : dyed
+            ? veil.map(
+                (g, j) => (g * lin(tex.data[o + j]!) * light) / BAKED[j]!,
+              )
+            : [tint.r, tint.g, tint.b].map(
+                (g, j) =>
+                  lin(tex.data[o + j]!) * (1 + (g / 0.72 - 1) * m) * light,
+              );
         if (faults?.[t]) c.splice(0, 3, 1, 0.02, 0.02);
 
         colour.set(c, i * 3);
@@ -283,20 +289,19 @@ function paint(
       }
 }
 
-/** The colours of what is put on to pray, as in the shader of src/realism/people.ts. */
+/** As in the shader of src/realism/people.ts. */
 const SOCK = [0.045, 0.047, 0.055];
-const VEIL = [0.66, 0.61, 0.53];
+const BAKED = new Color('#d9cbb8').toArray();
 
-/** The bodies of the game; with PRAYING=1 in socks and with the head covered. */
+/** The bodies of the game; with PRAYING=1 in socks. */
 async function bodies(): Promise<(id: PersonId) => PersonAsset> {
   const open = await openBodies(clips);
   if (!process.env.PRAYING) return open;
   const { names } = clips.skeleton;
   const socks = parseSocks(personFile('socks'), names);
-  const veils = parseVeils(personFile('veils'), names);
   return (id) => {
     const body = open(id);
-    return { ...body, ...withoutShoes(body, socks.get(id)!, veils.get(id)) };
+    return { ...body, ...withoutShoes(body, socks.get(id)!) };
   };
 }
 
@@ -314,7 +319,7 @@ export async function sheet(
   const open = await bodies();
   const cells: { id: PersonId; moment: Moment }[] = ids.flatMap((id) =>
     names
-      .flatMap((n) => MOMENTS.filter((m) => m.name === n))
+      .flatMap((n) => [...MOMENTS, ARMS_UP].filter((m) => m.name === n))
       .map((moment) => ({ id, moment })),
   );
   const [w, h] = CELL;
@@ -343,6 +348,7 @@ export async function sheet(
         view,
         who!.tex,
         new Color(PEOPLE[id].tint[0]!),
+        new Color(SCARVES[ALL.indexOf(id) % SCARVES.length]),
         marks ? who!.inspector.faults : undefined,
         zoom,
       ),

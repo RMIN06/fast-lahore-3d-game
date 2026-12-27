@@ -1,0 +1,41 @@
+/* Quiet on every ground: a line of text with a small screen before it. */
+button.tutorial-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  align-self: start;
+  gap: 8px;
+  width: max-content;
+  min-height: 0;
+  height: auto;
+  padding: 4px 6px 4px 0;
+  border: 0;
+  border-image: none;
+  border-radius: 4px;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: 600 17px/1.2 var(--sign, sans-serif);
+  text-shadow: none;
+  cursor: pointer;
+}
+.tutorial-button svg {
+  width: 22px;
+  height: 22px;
+  fill: var(--sun, #ffc978);
+  fill-rule: evenodd;
+  transition: transform 0.16s var(--out, ease-out);
+}
+button.tutorial-button:hover {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.tutorial-button:hover svg {
+  transform: scale(1.14);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-button svg {
+    transition: none;
+  }
+}

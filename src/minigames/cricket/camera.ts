@@ -1,0 +1,182 @@
+import { Vector3 } from 'three';
+import type { Athlete } from '../sports/athlete';
+import { clamp } from '../sports/stage';
+import { DEG } from './batting';
+import { runLeft } from './bodies';
+import { RUNUP } from './bowling';
+import { reachOf } from './fields';
+import type { Cricket } from './game';
+
+// Where the picture is taken from.
+
+/** Seconds in which the field is taken before the first ball. */
+export const TAKE = 3.4;
+
+const at = new Vector3(),
+  look = new Vector3();
+
+export class Lens {
+  /** Seconds since the game was started: the camera flies in. */
+  flown = 0;
+  cutIn = Infinity;
+  /** The field is being taken: another place for the camera. */
+  took = false;
+  /** Who the camera looks at after a boundary or a wicket. */
+  starred: Athlete | undefined;
+
+  constructor(private readonly g: Cricket) {}
+
+  /** Your player beside the menu, which has the left of the picture. */
+  portrait(from: Vector3, to: Vector3) {
+    const { stage, ground, batting } = this.g;
+    const t = Math.min(1, this.flown / 9);
+    const drift = 0.5 * (1 - (1 - t) ** 2);
+    const [a, b] = batting
+      ? [ground.crease - 0.02, 0.36]
+      : [-ground.crease - runLeft(RUNUP), -0.75];
+    if (batting) {
+      stage.p(a - 3.6 + drift, b + 2.3 - drift, 1.05, from);
+      stage.p(a + 0.35, b - 1.65, 1.12, to);
+    } else {
+      stage.p(a + 3.6 - drift, b - 2.1 + drift, 1.2, from);
+      stage.p(a - 0.4, b + 1.65, 1.2, to);
+    }
+  }
+
+  /** The place the ball is played from: behind the striker or the bowler. */
+  view(from: Vector3, to: Vector3) {
+    const { stage, ground } = this.g;
+    const { half } = ground;
+    if (this.g.taking && this.g.phase === 'ready') {
+      // Over the stumps: the batters come towards us, the others run out.
+      const k = clamp((this.g.wait - this.g.pauseBefore) / TAKE, 0, 1);
+      stage.p(half + 3.6, 2.9 - 1.2 * k, 1.35 + 0.5 * k, from);
+      stage.p(half - 7, 0.7, 1.3, to);
+    } else if (this.g.phase === 'menu') this.portrait(from, to);
+    else if (this.g.intro) this.g.entrance.view(from, to);
+    else if (this.g.phase === 'replay') {
+      const out = this.g.play.done?.out ?? this.g.last?.word;
+      if (out === 'BOWLED!' || out === 'bowled') {
+        stage.p(half + 2.2, 1.5, 1, from);
+        stage.p(half - 3, 0, 0.7, to);
+      } else {
+        stage.p(half - 6.5, 4.6, 1.5, from);
+        // The gloves are further back than the bat.
+        const behind = this.g.play.done?.by ?? this.g.last?.by;
+        stage.p(half + (behind ? 1.5 : -1), 0, 1, to);
+      }
+    } else if (this.g.batting) {
+      // Over the keeper's head at a spinner, before him at a quick one.
+      stage.p(half + 4.7, 0.95, 2.9, from);
+      stage.p(half - 9.5, -0.1, 0.3, to);
+    } else {
+      stage.p(-half - 6.4, -1.5, 3.7, from);
+      stage.p(half - 5.5, -0.1, 0.4, to);
+    }
+  }
+
+  film(dt: number) {
+    const { stage, play, ground, shown } = this.g;
+    this.view(at, look);
+    let fov =
+        this.g.phase === 'menu'
+          ? 34
+          : this.g.intro
+            ? 44
+            : this.g.batting
+              ? 42
+              : 28,
+      gaze = 3;
+    if (this.g.intro) return stage.film(dt, at, look, fov, 5, 5);
+    if (this.g.taking !== this.took) {
+      this.took = this.g.taking;
+      stage.cutTo(at, look);
+    }
+    if (this.g.taking) return stage.film(dt, at, look, 46, 4, 4);
+    const s = play.stroke;
+    const after =
+      (this.g.phase === 'play' ||
+        this.g.phase === 'result' ||
+        this.g.phase === 'appeal' ||
+        this.g.phase === 'end' ||
+        this.g.phase === 'break') &&
+      play.phase !== 'flight' &&
+      s &&
+      s.grade !== 'miss' &&
+      s.shot !== 'block';
+    if (this.g.phase === 'runup' && !this.g.batting) {
+      // Along with the bowler, a little.
+      const run = runLeft(RUNUP) - runLeft(Math.max(0, -this.g.clock));
+      stage.p(-ground.half - 6.4 + run * 0.2, -1.5, 3.7, at);
+    } else if (this.g.phase === 'play' && !this.g.batting && !after) {
+      stage.p(-ground.half - 4.2, -1.5, 3.7, at);
+    } else if (this.g.phase === 'replay') {
+      if (play.phase !== 'flight') {
+        look.copy(shown.position);
+        gaze = 7;
+      }
+      fov = 38;
+    } else if (after) {
+      // From the other side of the bat, so the ball runs away into the picture.
+      const back = s.angle + Math.PI;
+      const room = Math.min(7.5, reachOf(ground, back) - 1.2);
+      if (
+        Math.abs(s.angle) > 75 * DEG &&
+        play.t < this.cutIn &&
+        this.cutIn < 99
+      )
+        this.view(at, look);
+      else {
+        // The trees behind the wicket hang low: from there no higher than the
+        // place you bat from.
+        const under = Math.cos(s.angle) > 0;
+        const d = clamp(room, 2.6, under ? 6 : 7.5);
+        stage.p(
+          ground.crease - Math.cos(back) * d,
+          -Math.sin(back) * d,
+          under ? 2.6 : 3.5,
+          at,
+        );
+        look.copy(shown.position);
+        look.y = Math.max(look.y, stage.court.y + 0.4);
+        const far = Math.hypot(look.x - at.x, look.z - at.z);
+        const high = s.up > 0.3;
+        fov = clamp(54 - far * 0.65, high ? 38 : 26, 50);
+        // A high ball stays in the upper half: the ground is never lost.
+        look.y = Math.min(
+          look.y,
+          at.y + far * Math.tan(((fov / 2 - 5) * Math.PI) / 180),
+        );
+        gaze = 6;
+        if (this.cutIn < 99 && this.cutIn > 0) {
+          this.cutIn = -1;
+          stage.cutTo(at, look);
+        }
+      }
+    } else if (this.g.phase === 'result' && play.done?.out === 'bowled') {
+      stage.p(ground.half + 0.4, 0, 0.45, look);
+      fov = 30;
+    }
+    // The last look belongs to the one who did it: the face, not the back.
+    const star =
+      this.g.phase === 'result' &&
+      this.g.wait < (this.g.bodies.hero ? 2.3 : 1.9)
+        ? (this.g.bodies.hero ??
+          (play.done?.boundary ? this.g.bodies.pair[0] : undefined))
+        : undefined;
+    if (star) {
+      const a = stage.a(star.at.x, star.at.z),
+        b = stage.b(star.at.x, star.at.z);
+      // From the middle of the ground, where nothing stands in the way.
+      const side = a > -8 ? -1 : 1;
+      const d = this.g.bodies.hero ? 5.2 : 3.6;
+      stage.p(a + side * d, b - 1.2 * Math.sign(b || 1), 1.75, at);
+      stage.p(a, b, 1.3, look);
+      if (this.starred !== star) stage.cutTo(at, look);
+      fov = 40;
+      gaze = 6;
+    }
+    this.starred = star;
+    stage.film(dt, at, look, fov, 3, gaze);
+  }
+}

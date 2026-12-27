@@ -1,0 +1,40 @@
+/*
+ * Arm wrestling: the panel of the table games becomes one line at the top; what
+ * matters stands at the hands (sign.ts). At the end it grows for the question.
+ */
+.board-panel[aria-label='Arm wrestling'] {
+  top: 16px;
+  right: auto;
+  left: 50%;
+  width: auto;
+  max-width: min(420px, 60vw);
+  padding: 7px 20px 8px;
+  border-radius: 999px;
+  transform: translateX(-50%);
+}
+.board-panel[aria-label='Arm wrestling'] h2,
+.board-panel[aria-label='Arm wrestling'] .board-panel__now p {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.board-panel[aria-label='Arm wrestling'] .board-panel__now strong {
+  font-size: 23px;
+  white-space: nowrap;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+/* At the end: beside the two, so that one sees them shake hands. */
+.board-panel[aria-label='Arm wrestling']:has(.minigame-hud__question) {
+  top: 20px;
+  right: 20px;
+  left: auto;
+  width: 292px;
+  max-width: none;
+  padding: 14px 16px;
+  border-radius: 10px;
+  transform: none;
+}

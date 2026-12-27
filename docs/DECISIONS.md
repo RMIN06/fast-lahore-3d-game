@@ -687,6 +687,21 @@
 - **Blocks A to E** keep their shape: piers, bands, windows and portals were compared with the photos and fit.
 - **Two voice sets for futsal and cricket:** Funky and Standard, chosen in the commentary menu; Funky stays the default. Standard is VoxCPM2 (Apache-2.0), both men invented. Every line was recorded on GitHub machines and compared with its text by speech recognition; lines with long pauses were recorded again and stray sounds behind the last word cut. The credits say that the voices are computer voices.
 
+## M23 commentary on a slow line — 2026-12-27
+
+- **Only the chosen voices are fetched** (`src/world/voice-stream.ts`), from the moment the setup screen opens, beside the queue of the campus files. Another choice, or leaving the game, gives up what is still on its way.
+- **A line is spoken as soon as it has arrived.** The files begin with what a match begins with, then one line for every moment, then the second ones (`python -I scripts/build-commentary.py order`); the sound of every line is unchanged.
+- **A cut or silent connection goes on by itself where it stopped;** until then the words stand on the screen. A page that stood still for a while is not taken for a silent connection.
+
+## M23 cricket: appeals and reviews — 2026-12-27
+
+- **The umpire can be wrong,** seldom and only in close cases. Whoever loses the decision may ask once an innings (twice in ten overs); a review is kept when the decision changes or it is the umpire's call. The pictures show only the ball as it was played.
+- **A ball is counted once, after the last word.** While the umpire or a player thinks, nothing is added.
+- **A click always goes on:** from the result to the next ball without the replay, from the review to its last word. The bowler is there within two and a half seconds.
+- **The right moment stands at the bat** as a ring that closes; the bar is large only on the easy level.
+- **W and S are the feet until the ball is hit, then they run.** Holding a key over the hit does not send anybody off.
+- Cricket, light and field: the light is a row of the start screen, by day a night match too. Lines about floodlights are only spoken when these are on. Your own field stands from the first ball when you bowl; key 9 offers it as well.
+
 ## Multiplayer on the version of 26 December — 2026-12-26
 
 - **Team sports with friends keep the match code they were tested with** (`src/multiplayer/match/`: cricket, futsal, basketball, badminton, table tennis), on the common parts in `src/minigames/sports/`. The rebuilt matches of `src/minigames/` are for one player so far; their 1v1, referee, replay and commentary do not come to friends yet. This replaces "the mini-games are not copied" for these five; all other games are still the sessions of `src/minigames/`.

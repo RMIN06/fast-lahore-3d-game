@@ -32,6 +32,7 @@ import type { Place } from '../places';
 import { lookSpeed } from '../../state/look-speed';
 import { aimWithMouse, freeMouse } from '../../state/mouse-lock';
 import type { Venue } from '../venue';
+import { streetKeys } from './keys';
 import {
   count,
   finished,
@@ -1001,6 +1002,7 @@ export class StreetSession implements Session {
       'Fence or bikes on the full: out. Over the fence: out. One hand, one bounce: out. Past the line 1, fence or bikes 2, lost behind the bikes 3, far fence 4.';
     const help =
       'Mouse or A D: where to. Left click or Space: hit hard. Right click, or Shift and Space: soft push. Swing when the ball is at the bat, the arrow turns green. Early goes up, late goes aside. Esc leaves.';
+    const keys = streetKeys(this.phase, this.swungAt !== undefined);
     if (this.phase === 'round') {
       const b = this.before,
         was = ROUNDS[this.round - 1];
@@ -1013,6 +1015,7 @@ export class StreetSession implements Session {
               : `${b.runs} of ${was.target}. New round, new luck.`
             : `${level.bowler} bowls. No running today: the walls count.`,
         help,
+        keys,
         question: {
           text: `Make ${level.target} in ${level.balls} balls.\n${rules}`,
           options: ['Take guard', 'Leave'],
@@ -1026,6 +1029,7 @@ export class StreetSession implements Session {
         ? `${call.label}${call.label.endsWith('!') ? '' : '.'} “${call.shout}”`
         : `${level.balls - s.balls} balls left · ${level.wickets - s.wickets} chances left`,
       help: `${rules} ${help}`,
+      keys,
     };
   }
 

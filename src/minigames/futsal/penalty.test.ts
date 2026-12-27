@@ -171,6 +171,62 @@ describe('penalty shootout', () => {
   });
 });
 
+describe('with the keys alone', () => {
+  /** A shootout: the ring to a corner, K for `hold` seconds, A or D when it goes. */
+  const keys = (seed: number, level: 'easy' | 'normal', hold: number) => {
+    const robot = new Robot({ seed, reaction: 0.25, fps: [30, 60] });
+    const game = new Penalties(robot.context(venue, { seed }), level);
+    robot.play(
+      game,
+      (r, g) => {
+        const { phase, kicks, mark, since } = g.state;
+        const n = kicks.length;
+        if (phase === 'aim') {
+          r.once('kick', n, () => r.charge(r.now + 0.7, hold, 'KeyK'));
+          r.walk(-1, n % 4 ? -1 : 1);
+        } else r.walk();
+        if (phase === 'flight') {
+          expect(Math.abs(mark.b)).toBeLessThan(1.4);
+          expect(Math.abs(mark.b)).toBeGreaterThan(1);
+        }
+        if (phase === 'their-flight')
+          r.once('dive', n, () =>
+            r.press(r.now - since + 0.3, mark.b > 0 ? 'KeyA' : 'KeyD', 0.2),
+          );
+      },
+      200,
+    );
+    game.dispose();
+    const { kicks } = game.state;
+    return [
+      kicks.filter((k) => k.team === 0 && k.scored).length,
+      kicks.filter((k) => k.team === 0).length,
+    ] as const;
+  };
+  test('the ring goes to a corner and stays between the posts', () => {
+    let goals = 0,
+      all = 0;
+    for (const seed of [1, 2, 3, 4]) {
+      const [a, b] = keys(seed, 'normal', 0.7);
+      goals += a;
+      all += b;
+    }
+    expect(goals / all).toBeGreaterThan(0.55);
+  });
+  test('on Easy a tap or a bar held too long still scores', () => {
+    for (const hold of [0.1, 1.5]) {
+      let goals = 0,
+        all = 0;
+      for (const seed of [1, 2, 3, 4]) {
+        const [a, b] = keys(seed, 'easy', hold);
+        goals += a;
+        all += b;
+      }
+      expect(goals / all, `${hold}`).toBeGreaterThan(0.6);
+    }
+  });
+});
+
 describe('before the first kick', () => {
   test('from the phone it asks for the level; Begin starts the kicks', () => {
     const robot = new Robot({ seed: 1 });
