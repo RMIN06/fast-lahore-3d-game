@@ -125,8 +125,20 @@ describe('course registration', () => {
   });
 });
 
-/** Somebody who watches the teacher and reacts after a while. */
-function play(mode: string, seed: number, reaction: number, careless = false) {
+/**
+ * Somebody who watches the teacher and reacts after a while. A `human` is not
+ * always as quick (0.35 to 0.6 s), and misses a sound in seven: then only the
+ * body that turns tells it.
+ */
+function play(
+  mode: string,
+  seed: number,
+  reaction: number,
+  careless = false,
+  human = false,
+) {
+  const luck = rng(seed * 31 + 5);
+  let deaf = false;
   const ctx = roomContext('C-1-CS1', seed);
   const game = new SneakGame(ctx, mode);
   const texts = new Set<string>();
@@ -153,7 +165,11 @@ function play(mode: string, seed: number, reaction: number, careless = false) {
         ]),
       );
     const bad = doing !== 'write';
-    danger = bad ? danger + DT : 0;
+    if (human && bad && danger === 0) {
+      reaction = 0.35 + 0.25 * luck();
+      deaf = luck() < 1 / 7;
+    }
+    danger = !bad ? 0 : deaf && doing === 'tell' ? 1e-6 : danger + DT;
     calm = bad ? 0 : calm + DT;
     const want: boolean =
       phase === 'class' &&
@@ -206,6 +222,35 @@ describe("don't get caught, played by a robot", () => {
       expect(useConductStore.getState().notices).toBe(1);
     },
   );
+});
+
+test('people win against the easy teacher clearly more often than against a strict one', () => {
+  const count = Number(process.env.SHOW ?? 20);
+  const share = (id: string) => {
+    let won = 0,
+      caught = 0,
+      saved = 0;
+    for (let seed = 1; seed <= count; seed += 1) {
+      const one = play(id, seed, 0.35, false, true);
+      won += one.won / count;
+      caught += one.caught / count;
+      saved += one.saved / count;
+    }
+    if (process.env.SHOW)
+      console.log('people', id, JSON.stringify({ won, caught, saved }));
+    return won;
+  };
+  const [khansi, achanak, radar] = TEACHERS.map((t) => share(t.id));
+  expect(khansi).toBeGreaterThanOrEqual(0.8);
+  expect(achanak).toBeLessThan(khansi! - 0.1);
+  expect(radar).toBeLessThan(achanak! - 0.05);
+  expect(radar).toBeGreaterThan(0.25);
+});
+
+test('who hears every sound is not caught, also with a slow hand', () => {
+  for (const { id } of TEACHERS)
+    for (let seed = 1; seed <= 12; seed += 1)
+      expect(play(id, seed, 0.6).caught, `${id} ${seed}`).toBe(0);
 });
 
 test('a scene that is skipped takes the black cloak away again', () => {
