@@ -386,6 +386,8 @@ export class Fray {
   /** Hands empty, nothing in the air. */
   rest(): void {
     this.load = undefined;
+    // The button may still be down: the arm does not stay up.
+    this.troupe.you?.athlete.relax();
     for (const s of this.shots.splice(0)) this.back(s.mesh);
     this.waiting.length = 0;
     for (const mesh of this.held.values()) this.back(mesh);
