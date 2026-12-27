@@ -5,11 +5,15 @@ import type {
   Session,
 } from './types';
 import {
+  MISS_PENALTY,
   answer,
+  foundByFriend,
+  missedByFriend,
   newHunt,
   newRounds,
   pickQuestions,
   search,
+  shareHunt,
   tickHunt,
   tickRounds,
 } from './rounds';
@@ -195,6 +199,10 @@ export class QuestionGame implements Session {
   }
 }
 
+/** More books for each friend who helps, and from here on the facts are wrong shelves. */
+const MORE_BOOKS = 3,
+  MISSES = 100;
+
 export class BookHunt implements Session {
   readonly freeMovement = true;
   readonly ownsCamera = false;
@@ -203,6 +211,9 @@ export class BookHunt implements Session {
   private view: HuntView | undefined;
   private gone = false;
   private message = '';
+  /** The call numbers as all friends have them, and what you did for the others. */
+  private readonly list: readonly string[];
+  private readonly facts: number[] = [];
   private done?: MiniGameResult;
 
   constructor(
@@ -211,7 +222,15 @@ export class BookHunt implements Session {
     seconds: number,
     scene?: Scene<HuntView, Hunt>,
   ) {
-    this.hunt = newHunt(ctx.shelves, books, seconds, ctx.random);
+    const { count, index } = ctx.friends ?? { count: 1, index: 0 };
+    this.hunt = newHunt(
+      ctx.shelves,
+      books + (count - 1) * MORE_BOOKS,
+      seconds,
+      ctx.random,
+    );
+    this.list = this.hunt.targets.map((t) => t.call);
+    shareHunt(this.hunt, index, count);
     this.seconds = seconds;
     bring(
       scene,
@@ -230,7 +249,10 @@ export class BookHunt implements Session {
     const f = this.ctx.focus();
     if (this.ctx.input.consume('interact')) {
       if (f?.kind === 'shelf' && f.code) {
+        const wanted = h.targets[h.found]?.call ?? '';
         const r = search(h, f.code);
+        if (r === 'found') this.facts.push(this.list.indexOf(wanted));
+        if (r === 'wrong') this.facts.push(MISSES + h.misses);
         news = { shelf: f.code, found: r === 'found' };
         this.message =
           r === 'found'
@@ -252,6 +274,19 @@ export class BookHunt implements Session {
           misses: h.misses,
         },
       };
+  }
+
+  forFriends() {
+    return this.facts;
+  }
+  fromFriend(fact: number, name: string) {
+    const h = this.hunt;
+    if (fact >= MISSES) {
+      missedByFriend(h);
+      this.message = `${name} was at a wrong shelf (−${MISS_PENALTY} s for all)`;
+    } else if (foundByFriend(h, this.list[fact] ?? ''))
+      this.message = `${name} found ${this.list[fact]}`;
+    return true;
   }
 
   hud(): MiniGameHud {

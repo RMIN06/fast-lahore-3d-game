@@ -91,6 +91,9 @@ export function start(ctx: MiniGameContext, mode: string) {
   return new RainDash(ctx, route, { from, via, to }, way);
 }
 
+/** A friend who is there keeps the office open so long for the others (s). */
+const HOLDS = 10;
+
 type Stage = 'play' | 'handed' | 'soaked' | 'late';
 
 class RainDash extends WorldGame {
@@ -104,7 +107,8 @@ class RainDash extends WorldGame {
 
   private readonly from: Vec3;
   private readonly target: number;
-  private readonly closes: number;
+  private closes: number;
+  private readonly facts: number[] = [];
   private readonly goal: Beacon;
   private readonly dry: GroundMarks;
   private readonly count = new Countdown((s) => this.say(s, 'plain', 0.9));
@@ -305,6 +309,21 @@ class RainDash extends WorldGame {
 
   // ---- one frame ----
 
+  forFriends() {
+    return this.facts;
+  }
+  fromFriend(_fact: number, name: string) {
+    if (this.phase === 'brief') return false;
+    this.closes += HOLDS;
+    if (this.stage === 'play')
+      this.say(
+        `${name} is there and keeps the door open: +${HOLDS} s`,
+        'good',
+        2.4,
+      );
+    return true;
+  }
+
   protected play(dt: number) {
     this.goal.update(dt);
     this.dry.update(dt);
@@ -380,7 +399,10 @@ class RainDash extends WorldGame {
     const left = this.closes - dash.time;
     heartbeat(left < 15 ? 130 : 0, 0.8);
     if (!this.met && this.away(this.via) < ARRIVED) this.meet();
-    else if (this.met && this.away(this.to) < ARRIVED) this.go('handed');
+    else if (this.met && this.away(this.to) < ARRIVED) {
+      this.facts.push(1);
+      this.go('handed');
+    }
   }
 
   private move(dt: number, feet: Vec3) {

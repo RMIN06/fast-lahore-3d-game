@@ -229,6 +229,11 @@ export class Counter {
   at(place: number): Customer | undefined {
     return this.customers.find((c) => c.place === place && c.state !== 'gone');
   }
+  /** What is heard at the counter changes how long the others wait. */
+  mood(by: number) {
+    for (const c of this.customers)
+      c.patience = Math.max(1, Math.min(c.most, c.patience + by));
+  }
   /** The one whose change is being counted. */
   get paying(): Customer | undefined {
     return this.customers.find((c) => c.state === 'paying');

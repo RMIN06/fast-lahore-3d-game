@@ -34,6 +34,9 @@ import type { Run } from './rules';
 
 const GROUND = groundJson as GroundMap;
 
+/** So many seconds less for a ring that a friend passes before the jogger. */
+const PULL = 1;
+
 export function start(ctx: MiniGameContext, mode: string) {
   const { campus } = loadedCampus;
   const query = walkMap.query!;
@@ -57,6 +60,8 @@ class GhostRace extends WorldGame {
   private readonly count = new Countdown((s) => this.say(s, 'plain', 0.9));
   private readonly recorder = new Recorder();
   private readonly splits: number[] = [];
+  /** Rings where you were before the jogger: that helps your friends. */
+  private readonly facts: number[] = [];
   private readonly runner = { at: [0, 0, 0] as Vec3, speed: 0, yaw: 0 };
   /** The clock of the race: lawn and flower beds make it run faster. */
   private time = 0;
@@ -218,10 +223,26 @@ class GhostRace extends WorldGame {
     if (this.splits.length === this.gates.length) return this.end();
     playSound('checkpoint', { strength: 0.8 });
     const d = this.time - (this.rival.splits[i] ?? this.time);
+    if (d <= 0) this.facts.push(i);
     this.say(deltaText(d), d <= 0 ? 'good' : 'bad', 1.4);
     const next = this.gates[i + 1]!;
     this.beacon.move(next.at);
     if (i + 2 === this.gates.length) this.beacon.color(0x8fe08a);
+  }
+
+  forFriends() {
+    return this.facts;
+  }
+  /** Whoever is before the jogger pulls the others along. */
+  fromFriend(ring: number, name: string) {
+    if (this.phase !== 'play' || this.count.running) return false;
+    this.time = Math.max(this.splits.at(-1) ?? 0, this.time - PULL);
+    this.say(
+      `${name} leads at ring ${ring + 1}: −${PULL} s for all`,
+      'good',
+      1.8,
+    );
+    return true;
   }
 
   private end() {

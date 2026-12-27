@@ -175,3 +175,24 @@ export function tickHunt(h: Hunt, dt: number) {
   h.clock = Math.max(0, h.clock - dt);
   if (h.clock === 0) h.over = true;
 }
+
+/** With friends everybody begins with another book of the one list. */
+export function shareHunt(h: Hunt, index: number, count: number) {
+  const first = Math.floor((index * h.targets.length) / count);
+  h.targets.push(...h.targets.splice(0, first));
+}
+/** A friend has this book: nobody has to look for it any more. False: it was found already. */
+export function foundByFriend(h: Hunt, call: string): boolean {
+  const i = h.targets.findIndex((t) => t.call === call);
+  if (h.over || i < h.found) return false;
+  h.targets.splice(h.found, 0, ...h.targets.splice(i, 1));
+  h.found += 1;
+  if (h.found >= h.targets.length) h.over = true;
+  return true;
+}
+/** A friend was at a wrong shelf: that costs all of them time. */
+export function missedByFriend(h: Hunt) {
+  if (h.over) return;
+  h.clock = Math.max(0, h.clock - MISS_PENALTY);
+  if (h.clock === 0) h.over = true;
+}
