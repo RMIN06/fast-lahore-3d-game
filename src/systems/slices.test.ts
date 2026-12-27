@@ -28,6 +28,18 @@ test('pauses only when a piece has lasted long enough', async () => {
   expect(pause).toHaveBeenCalledTimes(1);
 });
 
+test('work that comes late may ask for shorter pieces while the player walks', async () => {
+  let now = 5000;
+  vi.spyOn(performance, 'now').mockImplementation(() => (now += 20));
+  const pause = vi.spyOn(globalThis, 'setTimeout');
+  await inSlices(counting(1, []));
+  pause.mockClear();
+  await inSlices(counting(4, []), undefined, () => 100_000);
+  expect(pause).not.toHaveBeenCalled();
+  await inSlices(counting(4, []), undefined, () => 9);
+  expect(pause).toHaveBeenCalledTimes(4);
+});
+
 test('runs work to its end, at once or in pieces, and stops when nobody wants it', async () => {
   const all: number[] = [];
   expect(atOnce(counting(3, all))).toBe('done');

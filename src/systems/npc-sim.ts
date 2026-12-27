@@ -4,7 +4,8 @@ import type { CafeFloor } from './npc-cafe';
 import { prayerPlaces } from './npc-prayer';
 import type { PrayerPlace } from './npc-prayer';
 import { studyRooms } from './npc-rooms';
-import { entryGates, lunchSpots, planDay, WALK_SPEED } from './npc';
+import { entryGates, lunchSpots, planDaySteps, WALK_SPEED } from './npc';
+import { atOnce } from './slices';
 import type { Activity, NpcDay, NpcWorldInfo, Vec3 } from './npc';
 
 // M9 NPC simulation. The nearest NPCs (≤ ACTIVE_CAP) are DetourCrowd agents
@@ -286,11 +287,15 @@ export class NpcSim {
     yield;
     const { day, minuteSeconds } = now();
     this.setMinute(minuteSeconds);
-    if (day !== this.day) this.setDay(day);
+    if (day !== this.day) yield* this.daySteps(day);
   }
 
   /** Start a new day's plans (also called at midnight). */
   setDay(day: number) {
+    atOnce(this.daySteps(day));
+  }
+
+  private *daySteps(day: number): Generator<undefined, void> {
     for (const npc of this.npcs) this.deactivate(npc);
     this.day = day;
     this.lastMinutes = undefined;
@@ -310,7 +315,7 @@ export class NpcSim {
     }
     this.mats ??= this.findMats();
     this.rooms ??= this.findRooms();
-    this.npcs = planDay(
+    const plans = yield* planDaySteps(
       {
         ...this.info,
         travel: this.travel,
@@ -321,7 +326,8 @@ export class NpcSim {
         prayerPlaces: this.mats,
       },
       day,
-    ).map((plan) => ({
+    );
+    this.npcs = plans.map((plan) => ({
       day: plan,
       status: 'off',
       index: -1,

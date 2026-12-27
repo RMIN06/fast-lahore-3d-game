@@ -31,7 +31,7 @@ import { RUN_FROM, WALK_FROM } from '../systems/character';
 import { ACTIVE_CAP, ACTIVE_RADIUS } from '../systems/npc-sim';
 import type { NpcState } from '../systems/npc-sim';
 import { hash, rng } from '../systems/npc';
-import { inSlices } from '../systems/slices';
+import { BESIDE, inSlices } from '../systems/slices';
 import type { Vec3 } from '../systems/npc';
 import {
   NEIGHBOURS,
@@ -288,6 +288,8 @@ export function Npcs() {
         await inSlices(
           sim.sim.prepare(() => gameClock),
           () => !disposed,
+          // Who comes late is planned while the player already walks.
+          () => (curtainOpen() ? BESIDE : undefined),
         );
         if (disposed) {
           sim.crowd.destroy();

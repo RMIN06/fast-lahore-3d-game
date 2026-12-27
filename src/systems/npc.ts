@@ -12,6 +12,7 @@ import type { PrayerPlace } from './npc-prayer';
 import { Chairs, CLASS_SIZE, dealt, SMALL_CLASS } from './npc-rooms';
 import type { StudyRoom } from './npc-rooms';
 import { JUMMAH_BEGINS } from './prayer-times';
+import { atOnce } from './slices';
 import { DAYS, parseTime } from './time';
 
 // M9 NPC population and daily plans (GAMEPLAY_SPEC §8). Pure and seeded:
@@ -706,7 +707,14 @@ function behindCounter({ position, yaw }: Seat, colleague: number): Vec3 {
 }
 
 /** Every NPC's plan for one day (weekday from M5's clock). */
-export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
+export const planDay = (info: NpcWorldInfo, day: number): NpcDay[] =>
+  atOnce(planDaySteps(info, day));
+
+/** The same in small steps, for `inSlices`: a pause after every person. */
+export function* planDaySteps(
+  info: NpcWorldInfo,
+  day: number,
+): Generator<undefined, NpcDay[]> {
   const { campus } = info;
   const gates = entryGates(campus);
   const origin = gateSpawn(campus);
@@ -787,8 +795,7 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
     );
     if (realTime(info))
       addVisits(npcs, rings, (name) => rng(hash(`${name}:${day}`))());
-    addPrayers(info, day, npcs, info.prayerPlaces ?? []);
-    return npcs;
+    return addPrayers(info, day, npcs, info.prayerPlaces ?? []);
   };
   // Nobody stands or sits inside someone else: redraw a spot that is taken.
   const taken: Vec3[] = [];
@@ -915,6 +922,7 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
         },
       ],
     });
+    yield;
   }
   for (const area of campus.areas.filter(
     (a) => a.kind === 'shop' && a.polygon,
@@ -962,6 +970,7 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
             ]),
       ],
     });
+    yield;
   }
 
   const departments = campus.departments;
@@ -995,6 +1004,7 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
       studies,
       lunchWish: LUNCH_FROM + between(r, 0, 30),
     });
+    yield;
   }
   // On a fast day the guests of the cafe have their classes in its block.
   const chosen = cafe ? chooseGuests(info, day, students, cafe) : [];
@@ -1043,6 +1053,7 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
       from: Math.min(start, known?.from ?? Infinity),
       size: (known?.size ?? 0) + 1,
     });
+    yield;
   }
   const office = roomById(info, 'F-1-FACULTYOFFICES')?.room.anchor;
   // On a fast day the way to the other blocks takes hours: the near classes first.
@@ -1174,6 +1185,7 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
       spawnAt: spawnFor(info, gate, offices.room.anchor, arrive, 10),
       activities,
     });
+    yield;
   }
 
   // Students: gate → their block → class → lunch → class/library → leave.
@@ -1239,7 +1251,10 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
       },
     };
   };
-  if (!cafe) return finish();
+  if (!cafe) {
+    yield* finish();
+    return npcs;
+  }
   const guests = cafeGuests(info, day, chosen, { cafe, library }, chairs.lunch);
   /** Places left in the circles of friends outside, by where and who. */
   const circles = new Map<string, Seat[]>();
@@ -1639,9 +1654,11 @@ export function planDay(info: NpcWorldInfo, day: number): NpcDay[] {
       ),
       activities,
     });
+    yield;
   }
   if (real) meetInBreaks();
-  return finish();
+  yield* finish();
+  return npcs;
 }
 
 const centroidXZ = (polygon: Vec2[]): Vec3 => {
