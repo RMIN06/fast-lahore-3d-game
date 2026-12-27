@@ -762,6 +762,11 @@
 - **Bomb F Block, guard:** a little faster (1.85 m/s) and sees further (13.5 m). After two boxes he coughs and looks back. After two catches he gets easier (1.7 m/s, 12 m).
 - **Bomb F Block, red button:** when everybody is out, the view goes to the table by itself and the player stays there until E. Before, held running keys carried people past the table. With calm motion on, one walks there. The lamp is orange while waiting and green when the button works.
 - **Bomb F Block, ruins:** the dust clears within about six seconds. The cup stands on a small heap of bricks with a warm glow, and the result comes after one look at it.
+- **Bomb F Block, cars:** one may drive while searching for the boxes and on the way to the safe line, nowhere else. Every car or motorbike that stands there can be taken with E; no extra car is placed, because all parking places are taken. Within 3 m of a box E means the box.
+- **Bomb F Block, guard and cars:** the guard walks only while the boxes are put down, and there driving is closed. So he needs no rule for cars.
+- **Bomb F Block, safe line:** the button waits until the car one came with stands behind the tape, among the people or at least 70 m from the block. After 25 seconds it goes on anyway, because a car may be stuck or burnt out.
+- **Bomb F Block, accident:** one stands again at the start of the step, with the boxes found so far. During films nobody can be hurt.
+- **Cars in small games** go through `src/minigames/free/car.ts`: it passes E on, brakes for the runners of the game, and gives everything back.
 
 ## M23 arm wrestling: strength one can see — 2026-12-27
 
