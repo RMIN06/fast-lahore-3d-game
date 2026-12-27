@@ -6,7 +6,7 @@ import type { Food, Pan, Tea } from './rules';
 
 type RGB = number;
 export const TEA_COLOR: Record<Tea, RGB> = {
-  chai: 0xbb7434,
+  chai: 0xb1692b,
   karak: 0x6e3010,
   pheeki: 0xe2b984,
 };
@@ -88,7 +88,7 @@ export function breadOf(g: { side: 0 | 1; t: number }, out: Bread): Bread {
   }
   return out;
 }
-export const DOUGH = 0xfaf0d6,
+export const DOUGH = 0xe9cf96,
   GOLD = 0xdf9a3c,
   SPOT = 0x7c3d14,
   COAL = 0x17100d;

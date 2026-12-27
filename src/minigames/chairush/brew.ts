@@ -91,7 +91,7 @@ export function brew(
           float hot = clamp(max(uBoil * (0.55 + 0.6 * edge), near), 0.0, 1.0);
           vec3 a = brBubbles(vAt * ${size.toFixed(1)}, hot * 0.9, 1.7);
           vec3 b = brBubbles(vAt * ${(size * 2.1).toFixed(1)} + 5.3, hot, 2.4);
-          vec3 pale = mix(diffuseColor.rgb, vec3(1.0, 0.93, 0.80), 0.55);
+          vec3 pale = mix(diffuseColor.rgb, vec3(1.0, 0.90, 0.72), 0.36);
           // Froth gathers at the wall of the pan.
           diffuseColor.rgb = mix(diffuseColor.rgb, pale, edge * uBoil * 0.7);
           diffuseColor.rgb = mix(diffuseColor.rgb, pale, clamp(a.x * 0.75 + b.x * 0.55, 0.0, 0.85));

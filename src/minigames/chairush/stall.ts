@@ -228,6 +228,8 @@ function breadLook() {
       c = mix(c, brown, spots * smoothstep(0.12, 0.5, done) * 0.92);
       float burnt = clamp(done - 1.0, 0.0, 1.0);
       c = mix(c, coal, smoothstep(0.0, 0.25, burnt * 1.25 - 0.55 * (1.0 - far) - 0.5 * (1.0 - spots) + burnt * burnt * 0.45) * smoothstep(0.02, 0.4, burnt));
+      // Even coal has edges: ash and a little brown on the layers.
+      c += burnt * ridge * vec3(0.075, 0.04, 0.022);
       diffuseColor.rgb = c;
       rough = mix(0.85, 0.42, baked);
       high = 0.0012 * ridge;`,
@@ -775,36 +777,45 @@ const spoon = (heap: number) => {
 /** Foam that has climbed over the edge of a pot and runs down. */
 function foamParts() {
   const parts: THREE.BufferGeometry[] = [];
-  const blob = (x: number, y: number, z: number, r: number, i: number) =>
+  const ink = (i: number) => [0x8f5d31, 0x7d4d27, 0xa8764a][i % 3]!;
+  const thick = new THREE.TorusGeometry(0.101, 0.014, 9, 40);
+  parts.push(piece(thick, 0x85552c, 0.5, 0, [0, 0.105, 0], rot(Math.PI / 2)));
+  for (let i = 0; i < 46; i += 1) {
+    const a = i * 2.39996,
+      r = 0.093 + 0.017 * ((i * 0.618) % 1),
+      b = new THREE.SphereGeometry(0.008 + 0.007 * ((i * 0.37) % 1), 8, 6);
+    b.scale(1, 0.7, 1);
     parts.push(
-      piece(
-        new THREE.SphereGeometry(r, 9, 7),
-        i % 3 ? 0x7a4a26 : 0xb98a5c,
-        0.55,
-        0,
-        [x, y, z],
-      ),
-    );
-  for (let i = 0; i < 22; i += 1) {
-    const a = (i / 22) * Math.PI * 2,
-      r = 0.095 + 0.01 * Math.sin(i * 5);
-    blob(
-      Math.cos(a) * r,
-      0.106,
-      Math.sin(a) * r,
-      0.017 + 0.006 * Math.sin(i * 7),
-      i,
+      piece(b, ink(i), 0.45, 0, [Math.cos(a) * r, 0.114, Math.sin(a) * r]),
     );
   }
-  for (const [k, a] of [0.35, 1.1, 2.1, 2.85, 4].entries())
-    for (let i = 0; i < 7; i += 1)
-      blob(
-        Math.cos(a) * (0.113 + (i > 5 ? 0.02 : 0)),
-        Math.max(-0.028, 0.095 - i * (0.013 + 0.003 * (k % 3))),
-        Math.sin(a) * (0.113 + (i > 5 ? 0.02 : 0)),
-        0.012 - i * 0.0006,
-        i + k,
-      );
+  // It runs down outside and lies round the foot.
+  for (const [k, a] of [0.25, 0.75, 1.15, 2.05, 2.5, 3, 4.2].entries()) {
+    const c = Math.cos(a),
+      s = Math.sin(a),
+      low = [-0.03, 0.03, -0.03, -0.03, 0.045, -0.03, 0.01][k]!;
+    parts.push(
+      piece(
+        tube(
+          [
+            [c * 0.104, 0.112, s * 0.104],
+            [c * 0.116, 0.1, s * 0.116],
+            [c * 0.113, 0.06, s * 0.113],
+            [c * 0.112, low, s * 0.112],
+          ],
+          0.0085,
+          false,
+          12,
+          7,
+        ),
+        ink(k),
+        0.4,
+      ),
+    );
+    const end = new THREE.SphereGeometry(low < 0 ? 0.024 : 0.0105, 10, 7);
+    if (low < 0) end.scale(1.3, 0.18, 1);
+    parts.push(piece(end, ink(k), 0.4, 0, [c * 0.116, low, s * 0.116]));
+  }
   return parts;
 }
 function toolParts(tool: Tool): THREE.BufferGeometry[] {

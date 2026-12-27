@@ -72,7 +72,7 @@ const LEDGE = 300,
   FRONT = 498;
 const shelfAt = (i: number): Point => [86 + i * 94, SHELF];
 
-const TEA = '#bb7434',
+const TEA = '#b1692b',
   MILK = '#fdf9ee';
 
 /** A food that stands at x, y. */
