@@ -43,6 +43,26 @@ describe('carrom session', () => {
     expect(ctx.scene.children).toHaveLength(0);
   });
 
+  test('the bar shows the keys that work now', () => {
+    const s = new CarromSession(bareContext(3), undefined);
+    const keys = () => s.hud().keys!.map(([key]) => key);
+    ready(s);
+    expect(keys()).toContain('Hold left mouse');
+    expect(keys().length).toBeLessThanOrEqual(6);
+    const press = (code: string) =>
+      (
+        s.chair as unknown as { handlers: { key(code: string): boolean } }
+      ).handlers.key(code);
+    press('Space');
+    expect(s.phase).toBe('charge');
+    expect(keys()[0]).toBe('Let go of Space');
+    s.letGo();
+    expect(keys()).not.toContain('Enter');
+    s.phase = 'over';
+    expect(keys()).toEqual(['1', '2']);
+    s.dispose();
+  });
+
   test('the board stands on the table it was started at', () => {
     const table = (x: number, seats: number) => ({
       id: `t${x}`,

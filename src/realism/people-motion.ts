@@ -97,6 +97,12 @@ const IDLES: readonly ClipName[] = ['Idle', 'IdleShift', 'Idle', 'IdleLook'];
 const LAYERS = 4;
 /** Where a gait starts from standing: legs passing each other. */
 const FIRST_STEP = 0.2;
+/**
+ * Walking goes over into jogging between these speeds (m/s, legs of the usual
+ * length). A short way: half walking, half jogging, no foot stands quite still.
+ */
+const JOG_FROM = 1.9,
+  JOG_FULL = 2.4;
 /** Fastest change of pace shown (m/s per second). */
 const PICK_UP = 9;
 /** Slower than this on the spot does not need steps (rad/s). */
@@ -457,27 +463,28 @@ export class PersonMotion {
     return FREE_FEET.has(clip.name) && !clip.loop ? 1 : tempo;
   }
 
-  /** Share of jog and run in the current gait. */
+  /** Share of jog, run and sprint in the current gait. */
   private jog(): number {
-    const { Walk, Jog } = this.set.clips;
-    return between(
-      this.speed / this.scale,
-      Walk.speed * 1.75,
-      Jog.speed * 0.98,
-    );
+    return between(this.speed / this.scale, JOG_FROM, JOG_FULL);
   }
   private run(): number {
     const { Jog, Run } = this.set.clips;
     return between(this.speed / this.scale, Jog.speed, Run.speed);
   }
+  private sprint(): number {
+    const { Run, Sprint } = this.set.clips;
+    return between(this.speed / this.scale, Run.speed, Sprint.speed);
+  }
 
   /** Ground covered by one full cycle (m) at the current speed. */
   stride(): number {
-    const { Walk, Jog, Run } = this.set.clips;
+    const { Walk, Jog, Run, Sprint } = this.set.clips;
     const walk = Walk.speed * Walk.duration;
     const jog = Jog.speed * Jog.duration;
     const run = Run.speed * Run.duration;
-    const fast = jog + (run - jog) * this.run();
+    const sprint = Sprint.speed * Sprint.duration;
+    const fast =
+      jog + (run - jog) * this.run() + (sprint - run) * this.sprint();
     return (walk + (fast - walk) * this.jog()) * this.scale * this.style.stride;
   }
 
@@ -506,18 +513,21 @@ export class PersonMotion {
         mixClip(out, layer.clip, layer.time, k);
         continue;
       }
-      const { Walk, Jog, Run } = this.set.clips;
+      const { Walk, Jog, Run, Sprint } = this.set.clips;
       const jog = this.jog();
       const run = this.run();
+      const sprint = this.sprint();
       // Nested blends: each gait over the one below, all under this layer's weight.
       if (k >= 1) {
         if (jog < 1) mixClip(out, Walk, this.phase * Walk.duration, 1);
-        mixClip(out, Jog, this.phase * Jog.duration, jog);
-        mixClip(out, Run, this.phase * Run.duration, run);
+        if (run < 1) mixClip(out, Jog, this.phase * Jog.duration, jog);
+        if (sprint < 1) mixClip(out, Run, this.phase * Run.duration, run);
+        mixClip(out, Sprint, this.phase * Sprint.duration, sprint);
       } else {
         mixClip(out, Walk, this.phase * Walk.duration, k);
         mixClip(out, Jog, this.phase * Jog.duration, k * jog);
         mixClip(out, Run, this.phase * Run.duration, k * run);
+        mixClip(out, Sprint, this.phase * Sprint.duration, k * sprint);
       }
     }
     this.sits = sits;

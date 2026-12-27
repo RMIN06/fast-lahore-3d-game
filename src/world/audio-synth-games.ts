@@ -2,17 +2,16 @@ import type { BallKind, BounceSurface } from '../systems/audio-events';
 import {
   attackDecay,
   band,
-  biquad,
   buf,
   burst,
   drift,
   grains,
   high,
   hump,
+  low,
   mix,
   pink,
   range,
-  run,
   seconds,
   shape,
   strike,
@@ -505,7 +504,7 @@ export function basketNet(sr: number, r: Rng): Buf {
 export function whistle(sr: number, r: Rng, length: number): Buf {
   const n = seconds(sr, length);
   const out = buf(n + seconds(sr, 0.05));
-  const f = range(r, 2820, 2980);
+  const f = range(r, 2350, 2480);
   const pea = drift(n, sr, 6, r);
   let a = 0,
     b = 0,
@@ -513,20 +512,21 @@ export function whistle(sr: number, r: Rng, length: number): Buf {
     air = 0;
   for (let i = 0; i < n; i += 1) {
     const t = i / sr;
-    const blow = Math.min(1, t / 0.025, (length - t) / 0.05);
+    const blow = Math.min(1, t / 0.04, (length - t) / 0.07);
     const k = 1 + 0.02 * (blow - 1);
     a += (TAU * f * k) / sr;
     b += (TAU * (f * 1.069) * k) / sr;
     p += (TAU * (34 + 8 * pea[i]!)) / sr;
     air = air * 0.3 + (r() * 2 - 1) * 0.7;
-    const chop = 0.62 + 0.38 * Math.sin(p);
+    const chop = 0.7 + 0.3 * Math.sin(p);
     out[i] =
       blow *
       ((Math.sin(a) + 0.7 * Math.sin(b)) * chop +
-        0.1 * Math.sin(2 * a) +
-        0.05 * air);
+        0.04 * Math.sin(2 * a) +
+        0.16 * air);
   }
-  return run(out, biquad('peak', sr, f, 1.5, 3));
+  // The breath around the tone, without the edge above it.
+  return low(out, sr, 3600, 0.7);
 }
 
 /** A dozen people clap for a moment; each pair of hands has its own tone. */

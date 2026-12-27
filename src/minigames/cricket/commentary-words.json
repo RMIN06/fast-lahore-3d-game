@@ -28,13 +28,13 @@
       "Not down yet... not yet..."
     ],
     "under": [
-      "Will he catch it?",
-      "Can he get there? Can he?",
-      "He thinks he's got it...",
-      "Hold your breath...",
-      "Is it his? Is it?",
-      "One man, one ball...",
-      "Steady, man... steady..."
+      "Catch?",
+      "Got it?",
+      "Is he there?",
+      "Under it...",
+      "His?",
+      "Hands ready...",
+      "Safe?"
     ],
     "six-huge": [
       "Gone! Six! Right out of the campus! Bye-bye.",
@@ -531,6 +531,56 @@
     "in-Ahsan": [
       "Ahsan. The last man. It's all on him now...",
       "Nobody left after this one. Come on, Ahsan."
+    ],
+    "caught-behind": [
+      "Nick... and the keeper's got it! Behind!",
+      "Thin edge... safe gloves! Taken behind!",
+      "That took the edge! The keeper wasn't asleep!"
+    ],
+    "lbw-notout": [
+      "Big shout... but the umpire says no! Not out.",
+      "They're all asking... the finger stays down. Not out!",
+      "Loud appeal! Cold answer. Not out."
+    ],
+    "review-ask": [
+      "Hang on... they want another look. Review!",
+      "Somebody's not happy! That's a review.",
+      "Let's ask the cameras, shall we? Review taken."
+    ],
+    "review-edge": [
+      "There's a sound! He's touched it!",
+      "Look at that... a little spike. He's hit it!",
+      "Listen... there! That's bat, no doubt."
+    ],
+    "review-noedge": [
+      "Nothing... not a whisper. No bat.",
+      "Flat line... flat as a cafe roti! No edge.",
+      "Daylight between them! He never touched it."
+    ],
+    "review-hitting": [
+      "Watch it... straight on... hitting the stumps!",
+      "Oh, that's crashing in! Hitting the stumps!",
+      "On the line... and hitting. No arguing with that."
+    ],
+    "review-missing": [
+      "Going... going... past the stumps! Missing!",
+      "Follow the ball... no! It misses the stumps.",
+      "The stumps can relax. That's missing."
+    ],
+    "review-umpire": [
+      "Clipping... only just! Umpire's call!",
+      "Too close to change. Umpire's call, it stays.",
+      "Half a ball, half an answer... umpire's call!"
+    ],
+    "review-out": [
+      "The answer is in... Out! Off you go!",
+      "No more questions. That's out!",
+      "Three looks, one answer... Out!"
+    ],
+    "review-notout": [
+      "The verdict... Not out! He can breathe again.",
+      "Not out! Unpack your bag, you're staying!",
+      "Final answer... not out. Carry on, everybody."
     ]
   },
   "ur": {
@@ -1063,6 +1113,56 @@
     "in-Ahsan": [
       "Aakhri batsman... Ahsan. Ab sab kuch... in par hai.",
       "Is ke baad koi nahi... Ahsan, ab tum ho!"
+    ],
+    "caught-behind": [
+      "Kinara... aur keeper ne pakar li! Peeche catch!",
+      "Halki si awaaz... aur gend keeper ke haath mein!",
+      "Balle ko chhoo kar gayi! Keeper jaag raha tha!"
+    ],
+    "lbw-notout": [
+      "Zor ki appeal... magar umpire nahi maana! Not out!",
+      "Sab chillaye... ungli neeche hi rahi. Not out.",
+      "Appeal garam... jawab thanda! Not out!"
+    ],
+    "review-ask": [
+      "Ruko zara... dobara dekhenge! Review!",
+      "Faisla manzoor nahi! Review maang liya!",
+      "Chalo, camere se poochte hain... review!"
+    ],
+    "review-edge": [
+      "Awaaz aayi! Balla laga hai!",
+      "Yeh dekho... halki si lakeer uthi! Kinara hai!",
+      "Tik! Suna aap ne? Balle ko lagi hai!"
+    ],
+    "review-noedge": [
+      "Khamoshi... bilkul khamoshi. Balla nahi laga.",
+      "Lakeer so rahi hai... koi kinara nahi!",
+      "Balla yahan, gend wahan... mulaqat hi nahi hui!"
+    ],
+    "review-hitting": [
+      "Seedhi ja rahi hai... seedhi... stumps par!",
+      "Lag rahi hai! Stumps par lag rahi hai!",
+      "Rasta saaf... aur danda saamne! Stumps ko lagegi."
+    ],
+    "review-missing": [
+      "Ja rahi hai... ja rahi hai... stumps se bahar!",
+      "Nahi lagegi! Stumps bach gaye!",
+      "Gend ka rasta dekho... stumps ko chhuegi bhi nahi!"
+    ],
+    "review-umpire": [
+      "Bas zara si lag rahi hai... umpire's call!",
+      "Faisla umpire ka hi rahega! Umpire's call.",
+      "Aadhi andar, aadhi bahar... umpire ki baat chalegi!"
+    ],
+    "review-out": [
+      "Faisla aa gaya... out! Ab jaana hoga!",
+      "Ab koi sawaal nahi... out hai!",
+      "Baar baar dekha, jawab ek hi... out!"
+    ],
+    "review-notout": [
+      "Faisla aa gaya... not out! Saans le lo bhai!",
+      "Not out! Bag wapas rakh do, khelna hai abhi!",
+      "Aakhri jawab... not out. Khel jaari hai."
     ]
   }
 }

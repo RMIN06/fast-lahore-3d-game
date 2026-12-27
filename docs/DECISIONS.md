@@ -696,3 +696,17 @@
 - **Five friends in a game for four:** the fifth plays against the computer on a second court at the same time. The leader decides who.
 - **Badminton and table tennis:** all four stand on the court. In badminton each has a half, in table tennis partners hit in turns, as in the real rules.
 - **Fielding in cricket** is a small version: a friend walks to his place before the ball, his man runs by himself, and one click makes the hands sure and the throw quick. Free running after the ball would need the ball to be decided on more than one computer.
+## M23 commentary on a slow line — 2026-12-27
+
+- **Only the chosen voices are fetched** (`src/world/voice-stream.ts`), from the moment the setup screen opens, beside the queue of the campus files. Another choice, or leaving the game, gives up what is still on its way.
+- **A line is spoken as soon as it has arrived.** The files begin with what a match begins with, then one line for every moment, then the second ones (`python -I scripts/build-commentary.py order`); the sound of every line is unchanged.
+- **A cut or silent connection goes on by itself where it stopped;** until then the words stand on the screen. A page that stood still for a while is not taken for a silent connection.
+
+## M23 cricket: appeals and reviews — 2026-12-27
+
+- **The umpire can be wrong,** seldom and only in close cases. Whoever loses the decision may ask once an innings (twice in ten overs); a review is kept when the decision changes or it is the umpire's call. The pictures show only the ball as it was played.
+- **A ball is counted once, after the last word.** While the umpire or a player thinks, nothing is added.
+- **A click always goes on:** from the result to the next ball without the replay, from the review to its last word. The bowler is there within two and a half seconds.
+- **The right moment stands at the bat** as a ring that closes; the bar is large only on the easy level.
+- **W and S are the feet until the ball is hit, then they run.** Holding a key over the hit does not send anybody off.
+- Cricket, light and field: the light is a row of the start screen, by day a night match too. Lines about floodlights are only spoken when these are on. Your own field stands from the first ball when you bowl; key 9 offers it as well.

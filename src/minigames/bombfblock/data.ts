@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import json from '../../../data/bombfblock.json';
 import { place } from '../world/data';
+import { COVERS } from './covers';
 
 // data/bombfblock.json: places by ids of campus.json, never by coordinates.
 
@@ -19,9 +20,13 @@ export const bombSchema = z.strictObject({
         /** "One is hidden …" */
         where: z.string(),
         at: place,
+        /** What it is hidden under or behind (covers.ts). */
+        cover: z.enum(COVERS),
+        /** So high above the ground, on a low wall (m). */
+        lift: z.number().min(0.4).max(1.2).optional(),
       }),
     )
-    .min(8),
+    .min(12),
   corners: z
     .array(
       z.strictObject({
@@ -48,6 +53,11 @@ export const bombSchema = z.strictObject({
     /** How far his torch shows somebody (m), and half its angle (degrees). */
     sees: z.number().positive(),
     wide: z.number().positive(),
+    /** After two catches in one run he walks and sees like this. */
+    easy: z.strictObject({
+      pace: z.number().positive(),
+      sees: z.number().positive(),
+    }),
   }),
 });
 export type BombData = z.infer<typeof bombSchema>;

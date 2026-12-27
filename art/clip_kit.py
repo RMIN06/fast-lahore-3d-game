@@ -247,6 +247,129 @@ def left_first(c):
     c.D, c.move = c.D[ids].copy(), c.move[ids].copy()
 
 
+def retime(c, seconds, fps=60, shift=0.0):
+    """A loop played in `seconds`, `fps` pictures a second (an even number), beginning `shift` of a cycle earlier."""
+    n = 2 * round(seconds * fps / 2)
+    at = ((np.arange(n + 1) / n - shift) % 1) * (len(c) - 1)
+    a = np.minimum(at.astype(int), len(c) - 2)
+    k = at - a
+    out = Clip(qslerp(c.D[a], c.D[a + 1], np.repeat(k[:, None], N, 1)), c.move[a] * (1 - k[:, None]) + c.move[a + 1] * k[:, None], n / seconds, True)
+    out.D[-1], out.move[-1] = out.D[0], out.move[0]
+    return out
+
+
+def through(u, keys):
+    """A smooth curve through (time, value, slope); u may be an array."""
+    u = np.asarray(u, float)
+    t, y, m = (np.array(k, float) for k in zip(*keys))
+    i = np.clip(np.searchsorted(t, u, "right") - 1, 0, len(t) - 2)
+    h = t[i + 1] - t[i]
+    x = np.clip((u - t[i]) / h, 0, 1)
+    return (y[i] * (1 + 2 * x) * (1 - x) ** 2 + y[i + 1] * x * x * (3 - 2 * x)
+            + h * (m[i] * x * (1 - x) ** 2 + m[i + 1] * x * x * (x - 1)))
+
+
+def run_legs(c, speed, duty, front, knee_on, knee_off, lift, thigh, knee, heel=6.0, land=0.045, track=0.055, toe_out=5.0, thigh_at=0.68, knee_at=0.38, soft=1.0):
+    """Give a running loop new hips and legs. The feet are planned first, so none of them slides at `speed` (m/s).
+
+    `duty`: share of the cycle one foot stands; `front`: ankle before the hips when it lands (m); `knee_on`,
+    `knee_off`: least bend of the knee when the foot lands and leaves; `lift`: how far the heel is up at that moment; `thigh`, `knee`: most
+    forward thigh and most bent knee of the free leg; `heel`: how far the toes are up at landing (all degrees);
+    `land`: where in the cycle the left foot lands; `track`: feet beside the middle line (m); `thigh_at`,
+    `knee_at`: when in the free part that is; `soft`: less than 1 bounces less than free fall asks.
+    Phases: down on the heel or the flat foot, the sole stays, then rolls over the ball; the free leg folds, swings
+    through and comes back to the ground a little before it lands, as the ground does."""
+    n = len(c) - 1
+    cycle = n / c.fps
+    land, duty = round(land * n) / n, round(duty * n) / n
+    way = speed * cycle * duty
+    drop = soft * 9.81 * (cycle / 2 / (2 * np.pi)) ** 2  # half of the bounce: free fall at the top of it
+    rad = np.radians
+    wave = lambda p, k, at: np.cos(2 * np.pi * k * (p - land - at))
+    # Pelvis: turns with the leg in front, sinks a little on the side of the free leg.
+    pelvis = lambda p: qmul(qmul(qaxis(UP, rad(-5) * wave(p, 1, 0)), qaxis(FWD, rad(-3) * wave(p, 1, duty / 2))), qaxis(LEFT, np.full(np.shape(p), rad(4))))
+    legs = {}
+    for s, sign, half in (("l", 1, 0.0), ("r", -1, 0.5)):
+        t, k, f, b = (I[f"{x}_{s}"] for x in ("thigh", "calf", "foot", "ball"))
+        la, lb = np.linalg.norm(REF[k] - REF[t]), np.linalg.norm(REF[f] - REF[k])
+        yaw = qaxis(UP, rad(sign * toe_out))
+        to_ball = qrot(yaw, np.array([0, REF[b, 1] - REF[f, 1], REF[b, 2] - REF[f, 2]]))
+        to_heel = qrot(yaw, np.array([0, 0.045, -REF[f, 2]]))
+        legs[s] = (sign, half, t, k, f, b, la, lb, yaw, to_ball, to_heel)
+
+    def hip(p, up, t):
+        q = pelvis(p)
+        at = REF[I["pelvis"]] + np.stack([0.008 * wave(p, 1, duty / 2), 0 * p, up - drop * wave(p, 2, duty / 2)], -1)
+        return at + qrot(q, REF[t] - REF[I["pelvis"]])
+
+    def pitch(x):  # of the foot while it stands; the heel up is positive
+        return -rad(heel) * (1 - smooth(x, 0, 0.2)) + rad(lift) * np.clip((x - 0.38) / 0.62, 0, None) ** 1.9
+
+    def standing(x, leg):  # ankle at a share of the stand
+        sign, _, _, _, f, _, _, _, _, to_ball, to_heel = leg
+        flat = np.stack([np.full_like(x, sign * track), -(front - way * x), np.full_like(x, REF[f, 2])], -1)
+        a = pitch(x)
+        arm = np.where((a < 0)[..., None], to_heel, to_ball)
+        return flat + arm - qrot(qaxis(LEFT, a), arm)
+
+    def bend(ankle, H, la, lb):  # thigh forward, knee bent: seen from the side
+        y, z = -(ankle - H)[..., 1], (ankle - H)[..., 2]
+        d2 = np.minimum(y * y + z * z, ((la + lb) * 0.9995) ** 2)
+        kn = np.arccos(np.clip((d2 - la * la - lb * lb) / (2 * la * lb), -1, 1))
+        return np.arctan2(y, -z) + np.arctan2(lb * np.sin(kn), la + lb * np.cos(kn)), kn
+
+    # Hips as high as the leg allows that lands or leaves the ground.
+    lo, hi = -0.25, 0.1
+    leg = legs["l"]
+    for _ in range(40):
+        up = (lo + hi) / 2
+        x = np.array([0.0, 1.0])
+        H, a = hip(land + x * duty, up, leg[2]), standing(x, leg)
+        far = np.linalg.norm((a - H)[:, 1:], axis=1) >= leg[6] + leg[7]
+        straight = far.any() or (bend(a, H, leg[6], leg[7])[1] < rad([knee_on, knee_off])).any()
+        lo, hi = (lo, up) if straight else (up, hi)
+
+    P = np.arange(n + 1) / n
+    c.move[:] = np.stack([0.008 * wave(P, 1, duty / 2), 0 * P, up - drop * wave(P, 2, duty / 2)], 1)
+    c.D[:, I["pelvis"]] = pelvis(P)
+    for s, leg in legs.items():
+        sign, half, t, k, f, b, la, lb, yaw, _, _ = leg
+        # Angles of thigh, knee and ankle while standing, also a little before and after.
+        def angles(x):
+            th, kn = bend(standing(x, leg), hip(land + half + x * duty, up, t), la, lb)
+            return np.stack([th, kn, pitch(x) - (kn - th)])
+        e = 1e-3
+        off, on = angles(np.array([1.0]))[:, 0], angles(np.array([0.0]))[:, 0]
+        to_u = (1 - duty) / duty / e
+        d_off = (off - angles(np.array([1 - e]))[:, 0]) * to_u
+        # The leg swings back so fast that the foot meets the ground at the speed of the ground.
+        first = hip(np.array([land + half]), up, t)[0] - standing(np.array([0.0]), leg)[0]
+        meet = speed * cycle * (1 - duty) / first[2]
+        p = (P - land - half + 1e-9) % 1
+        stands = p <= duty + 1e-6
+        u = np.clip((p - duty) / (1 - duty), 0, 1)
+        # The thigh goes on behind for a moment, the knee stretches a last bit; before landing the leg opens and comes back.
+        th = through(u, [(0, off[0], d_off[0]), (0.09, off[0] - rad(5), 0), (thigh_at, rad(thigh), 0), (1, on[0], -meet)])
+        kn = through(u, [(0, off[1], np.clip(d_off[1], -2, 0)), (0.05, off[1] - rad(1), 0), (knee_at, rad(knee), 0), (0.92, on[1] - rad(1), 0), (1, on[1], 0)])
+        an = through(u, [(0, off[2], 0), (0.22, rad(8), 0), (0.58, rad(-14), 0), (1, on[2], 0)])
+        H = hip(P, up, t)
+        free = H + np.stack([0 * P, -(la * np.sin(th) + lb * np.sin(th - kn)), -(la * np.cos(th) + lb * np.cos(th - kn))], 1)
+        free[:, 0] = sign * track
+        x = np.clip(p / duty, 0, 1)
+        ankle = np.where(stands[:, None], standing(x, leg), free)
+        a = np.where(stands, pitch(x), an + kn - th)
+        toes = np.where(stands, np.minimum(a, 0), a * smooth(u, 0, 0.3))
+        c.D[:, f], c.D[:, b] = qmul(qaxis(LEFT, a), yaw), qmul(qaxis(LEFT, toes), yaw)
+        c.D[:, t] = c.D[:, k] = [1, 0, 0, 0]
+        aim = FWD + LEFT * sign * 0.06
+        leg_ik(c, s, ankle, None, aim)
+        c.D[:, k] = c.D[:, t]  # the shin turns with the thigh, then bends
+        leg_ik(c, s, ankle, None, aim)
+    c.D[-1], c.move[-1] = c.D[0], c.move[0]
+    return speed
+
+
+
 def stretch(c, seconds):
     """Repeat a loop to a new length."""
     n = len(c) - 1

@@ -42,6 +42,32 @@ import { pointsOf, SHOCK, TIME } from './rules';
 
 type Act = 'work' | 'greet' | 'show' | 'faces' | 'ask' | 'reply' | 'over';
 type Row = [number, number, number, number];
+type Keys = NonNullable<MiniGameHud['keys']>;
+/** The keys that do something now, for each kind of repair and each moment. */
+const HOLD = 'Hold left mouse';
+const REPAIR: Readonly<Record<Part['job']['verb'], Keys>> = {
+  plug: [[HOLD, 'pull to the socket']],
+  tape: [[HOLD, 'pull along the crack']],
+  screw: [[HOLD, 'circle clockwise']],
+  turn: [
+    [HOLD, 'turn it'],
+    ['Let go', 'on the green mark'],
+  ],
+  press: [
+    [HOLD, 'press it down'],
+    ['Let go', 'in the green'],
+  ],
+};
+const KEYS = {
+  none: [],
+  off: [['Left click', 'red switch: power off']],
+  find: [
+    ['Mouse', 'go to an arrow'],
+    [HOLD, 'repair it'],
+  ],
+  start: [['Left click', 'red switch: power on']],
+  answer: [['1–3', 'give your answer']],
+} as const satisfies Record<string, Keys>;
 /** The mouse takes what is this near to it (m). */
 const NEAR = 0.075;
 /** The body stands lower than the floor: only the arms are in the picture. */
@@ -347,7 +373,9 @@ export class ProjectDemo implements Session {
       p.thing.rotation.z = 0;
       const s = p.lift!;
       if (
-        Math.hypot(p.thing.position.x - s.x, p.thing.position.z - s.z) < 0.04
+        // Wide enough for a hand that points at the picture of the socket,
+        // which lies a little under the plug.
+        Math.hypot(p.thing.position.x - s.x, p.thing.position.z - s.z) < 0.07
       ) {
         p.thing.position.copy(s);
         this.finish(p, 'plug');
@@ -635,8 +663,10 @@ export class ProjectDemo implements Session {
     const close = p ? (p.home || p.ends ? 0.16 : 0.3) : 0;
     this.zoom += (close - this.zoom) * Math.min(1, dt * 5);
     this.eye.set(this.bodyX * 0.4, 0.9, 0.74).lerp(this.focus, this.zoom);
+    // Low enough that the knob at the front edge is in the picture, and the
+    // sockets lie above the keys in the corner.
     this.look
-      .set(this.bodyX * 0.5, 0.22, -0.35)
+      .set(this.bodyX * 0.5, 0.1, -0.2)
       .lerp(this.focus, this.zoom * 1.5);
     // The judges are at a neighbour's table: a look over the shoulder.
     if (p) this.glance = 0;
@@ -864,6 +894,16 @@ export class ProjectDemo implements Session {
       : `Repair what the ${left} red arrows show`;
   }
 
+  private get keys(): Keys {
+    const { act_, grabbed, hot } = this;
+    if (act_ === 'ask') return KEYS.answer;
+    if (act_ !== 'work' || this.called) return KEYS.none;
+    if (this.fixed === 5) return this.on ? KEYS.none : KEYS.start;
+    if (this.on) return KEYS.off;
+    const p = grabbed ?? (hot === 'switch' ? undefined : hot);
+    return p && !p.done ? REPAIR[p.job.verb] : KEYS.find;
+  }
+
   hud(): MiniGameHud {
     const { act_, judges, set } = this;
     const { talk } = set;
@@ -895,7 +935,7 @@ export class ProjectDemo implements Session {
           }
         : {}),
       toast: talk.toast,
-      keys: works ? [{ key: 'Mouse', label: 'Grab, pull, turn' }] : [],
+      keys: [],
       compact: true,
       state:
         act_ === 'work' ? `work:${this.fixed}:${this.on ? 'on' : 'off'}` : act_,
@@ -905,6 +945,7 @@ export class ProjectDemo implements Session {
       status: this.project.title,
       help: 'Esc pauses',
       goal: this.goal,
+      keys: this.keys,
       classroom,
     };
   }

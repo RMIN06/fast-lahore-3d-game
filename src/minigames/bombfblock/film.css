@@ -2,7 +2,7 @@
 .playing-film
   :is(
     .world-plate,
-    .world-help,
+    .keys-bar,
     .world-arrow,
     .hud-heading,
     .hud-clock,

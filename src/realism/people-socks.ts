@@ -4,8 +4,8 @@ import { readGlb } from './people-clips';
 // Nobody prays with shoes on. art/people_socks.py makes plain socks for the few
 // people who pray; here the shoes are left out of a finished body and the socks
 // are added to it. Body, clothes, picture, bones and the single draw call stay
-// as they are. The women who wear no scarf in daily life get a dupatta drawn over
-// the head in the same way (art/people_veils.py). Unit tested.
+// as they are. The scarves of the women (art/people_veils.py) are put on in the same
+// way, but always and inside the loader (people-covered.ts). Unit tested.
 
 /** A body: its levels of detail are ranges of one geometry (people.ts). */
 export interface Body {
@@ -170,6 +170,27 @@ function lowestOf(
   return (v) => low.get(find(point(v))) ?? -9;
 }
 
+/** Which vertices are hair. */
+export function hairOf(geometry: BufferGeometry): (vertex: number) => boolean {
+  const mask = geometry.getAttribute('mask').array;
+  return (v) =>
+    Math.abs(mask[v * 4]! - HAIR) < 3 &&
+    mask[v * 4 + 1]! < 128 &&
+    mask[v * 4 + 3]! < 128;
+}
+
+/** Undyed cloth of a scarf that is in the file of the body itself (art/people.py), out of 255. */
+const SCARF = 0.88 * 255;
+export function headCloth(
+  geometry: BufferGeometry,
+): (vertex: number) => boolean {
+  const mask = geometry.getAttribute('mask').array;
+  return (v) =>
+    Math.abs(mask[v * 4]! - SCARF) < 2 &&
+    mask[v * 4 + 1] === 0 &&
+    mask[v * 4 + 2] === 0;
+}
+
 /** Which vertices a dupatta over the head covers or takes the place of. */
 function hiddenBy(
   geometry: BufferGeometry,
@@ -197,22 +218,69 @@ function hiddenBy(
 }
 
 /**
- * The same body in socks, with a dupatta over the head if there is one. The fourth
- * number of `mask` tells the shader which part is new; the third is the shade of
- * the dupatta and zero for socks.
+ * The shade of a scarf is kept in the third number of `mask`, out of this: under a half,
+ * so that nobody takes the scarf for a dyed shirt (bibs, sport). The shader of people.ts
+ * makes it whole again.
  */
-export function withoutShoes(
-  body: Body,
-  socks: readonly Socks[],
-  veils: readonly Veil[] = [],
-): Body {
-  const { geometry, ranges } = body;
-  const isShoe = shoesOf(geometry);
-  const before = geometry.getAttribute('position').count;
-  const added = [...socks, ...veils].reduce(
-    (n, s) => n + s.position.length / 3,
-    0,
+export const SHADE = 0.49;
+
+/** The same body in socks. */
+export function withoutShoes(body: Body, socks: readonly Socks[]): Body {
+  const isShoe = shoesOf(body.geometry);
+  return rebuilt(body, socks, () => isShoe);
+}
+
+/**
+ * The same body with a scarf over the head. Hair and what else the scarf takes the place
+ * of are gone for good, points included: no code after this can draw them.
+ */
+export function withVeil(body: Body, veils: readonly Veil[]): Body {
+  const { geometry } = body;
+  return compact(
+    rebuilt(body, veils, (level) => hiddenBy(geometry, veils[level]!)),
   );
+}
+
+/** Leaves out the points that no triangle uses. */
+function compact({ geometry, ranges }: Body): Body {
+  const index = geometry.getIndex()!.array;
+  const to = new Int32Array(geometry.getAttribute('position').count).fill(-1);
+  const kept: number[] = [];
+  const small = Array.from(index, (v) => {
+    if (to[v]! < 0) to[v] = kept.push(v) - 1;
+    return to[v]!;
+  });
+  const out = new BufferGeometry();
+  for (const [name, a] of Object.entries(geometry.attributes)) {
+    const { array, itemSize, normalized } = a as BufferAttribute;
+    const less = array.slice(0, kept.length * itemSize);
+    kept.forEach((v, i) => {
+      for (let k = 0; k < itemSize; k += 1)
+        less[i * itemSize + k] = array[v * itemSize + k]!;
+    });
+    out.setAttribute(name, new BufferAttribute(less, itemSize, normalized));
+  }
+  out.setIndex(
+    new BufferAttribute(
+      kept.length > 65535 ? new Uint32Array(small) : new Uint16Array(small),
+      1,
+    ),
+  );
+  return { geometry: out, ranges };
+}
+
+/**
+ * The body without the triangles that `gone` names at each level, and with one new piece
+ * at each. The fourth number of `mask` tells the shader which part is new; the third is
+ * the shade of a scarf and zero for socks.
+ */
+function rebuilt(
+  { geometry, ranges }: Body,
+  pieces: readonly (Omit<Socks, 'shoes'> & { shade?: Uint8Array })[],
+  gone: (level: number) => (vertex: number) => boolean,
+): Body {
+  const before = geometry.getAttribute('position').count;
+  const added = pieces.reduce((n, s) => n + s.position.length / 3, 0);
   const total = before + added;
   const out = new BufferGeometry();
   const grow = <T extends Float32Array | Int8Array | Uint8Array | Uint16Array>(
@@ -234,7 +302,7 @@ export function withoutShoes(
   const source = geometry.getIndex()!.array;
   const index: number[] = [];
   let v0 = before;
-  const add = (piece: Omit<Socks, 'shoes'>, shade?: Uint8Array) => {
+  const add = (piece: (typeof pieces)[number]) => {
     for (const i of piece.index) index.push(v0 + i);
     position.set(piece.position, v0 * 3);
     skinIndex.set(piece.skinIndex, v0 * 4);
@@ -243,23 +311,20 @@ export function withoutShoes(
     for (let i = 0; i < n; i += 1) {
       normal.set(piece.normal.subarray(i * 3, i * 3 + 3), (v0 + i) * 4);
       mask[(v0 + i) * 4] = ROUGH;
-      mask[(v0 + i) * 4 + 2] = shade?.[i] ?? 0;
+      mask[(v0 + i) * 4 + 2] = Math.round((piece.shade?.[i] ?? 0) * SHADE);
       mask[(v0 + i) * 4 + 3] = 255;
     }
     v0 += n;
   };
   const cut = ranges.map(({ start, count }, level) => {
     const from = index.length;
-    const veil = veils[level];
-    const hidden = veil ? hiddenBy(geometry, veil) : () => false;
+    const hidden = gone(level);
     for (let i = start; i < start + count; i += 3) {
       const [a, b, c] = [source[i]!, source[i + 1]!, source[i + 2]!];
-      if (isShoe(a) && isShoe(b) && isShoe(c)) continue;
       if (hidden(a) && hidden(b) && hidden(c)) continue;
       index.push(a, b, c);
     }
-    add(socks[level]!);
-    if (veil) add(veil, veil.shade);
+    add(pieces[level]!);
     return { start: from, count: index.length - from };
   });
   out.setIndex(

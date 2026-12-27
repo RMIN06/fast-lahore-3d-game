@@ -1,5 +1,5 @@
 import type { Vector3 } from 'three';
-import type { Vec3, WorldHud } from '../../minigames/types';
+import type { MiniGameHud, Vec3, WorldHud } from '../../minigames/types';
 import type { ActName } from '../../realism/acts';
 import { reward } from '../../state/conduct-store';
 import type { Actor } from '../kit/cast';
@@ -20,6 +20,8 @@ export interface Club {
   score(): string;
   status(): string;
   help: string;
+  /** What works now. */
+  keys(): NonNullable<MiniGameHud['keys']>;
   world(): WorldHud;
 }
 

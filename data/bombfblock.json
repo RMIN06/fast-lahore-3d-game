@@ -7,42 +7,76 @@
     {
       "id": "tuck",
       "where": "behind the tuck shop",
-      "at": { "ref": "area:tuck-shop", "aside": [-4, 5] }
+      "at": { "ref": "area:tuck-shop", "aside": [-4, 5] },
+      "cover": "crate"
     },
     {
       "id": "gate",
       "where": "beside Gate 3",
-      "at": { "ref": "gate:G3", "aside": [-6, -4] }
+      "at": { "ref": "gate:G3", "aside": [-6, -4] },
+      "cover": "cone"
     },
     {
       "id": "bikes",
       "where": "behind the motorbikes",
-      "at": { "ref": "area:bike-parking", "aside": [0, 5] }
+      "at": { "ref": "area:bike-parking", "aside": [0, 5] },
+      "cover": "cloth"
     },
     {
       "id": "cricket",
       "where": "at the edge of the cricket ground",
-      "at": { "ref": "area:cricket-ground", "aside": [24, -22] }
+      "at": { "ref": "area:cricket-ground", "aside": [24, -22] },
+      "cover": "carton"
     },
     {
       "id": "hoop",
       "where": "under the basketball hoop",
-      "at": { "ref": "area:basketball", "aside": [-10, 0] }
+      "at": { "ref": "area:basketball", "aside": [-10, 0] },
+      "cover": "cloth"
     },
     {
       "id": "fountain",
       "where": "by the fountain",
-      "at": { "ref": "area:fountain-1", "aside": [6, 2] }
+      "at": { "ref": "area:fountain-1", "aside": [6, 2] },
+      "cover": "pot",
+      "lift": 0.5
     },
     {
       "id": "door",
       "where": "next to the door of D Block",
-      "at": { "ref": "entry:D/highway", "aside": [4, 3] }
+      "at": { "ref": "entry:D/highway", "aside": [4, 3] },
+      "cover": "buckets"
     },
     {
       "id": "cars",
       "where": "between the parked cars",
-      "at": { "ref": "area:car-parking", "aside": [-8, -18] }
+      "at": { "ref": "area:car-parking", "aside": [-8, -18] },
+      "cover": "carton"
+    },
+    {
+      "id": "futsal",
+      "where": "beside the futsal court",
+      "at": { "ref": "area:futsal", "aside": [-14, 12] },
+      "cover": "crate"
+    },
+    {
+      "id": "yard",
+      "where": "in the yard of the gym",
+      "at": { "ref": "area:gym-yard" },
+      "cover": "pot",
+      "lift": 0.8
+    },
+    {
+      "id": "e-door",
+      "where": "next to the door of E Block",
+      "at": { "ref": "entry:E/main", "aside": [-5, 3] },
+      "cover": "buckets"
+    },
+    {
+      "id": "gate2",
+      "where": "beside Gate 2",
+      "at": { "ref": "gate:G2", "aside": [-9, -5] },
+      "cover": "cone"
     }
   ],
   "corners": [
@@ -64,5 +98,11 @@
   "cars": { "ref": "area:car-parking" },
   "beside": 2.6,
   "line": { "ref": "area:cricket-ground", "aside": [41, 5] },
-  "guard": { "beside": 6.5, "pace": 1.7, "sees": 12, "wide": 21 }
+  "guard": {
+    "beside": 6.5,
+    "pace": 1.85,
+    "sees": 13.5,
+    "wide": 21,
+    "easy": { "pace": 1.7, "sees": 12 }
+  }
 }

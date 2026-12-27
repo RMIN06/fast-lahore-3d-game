@@ -79,6 +79,29 @@ describe('photo hunt', () => {
 });
 
 describe('lost in the fog', () => {
+  test('the arc: never wrong by much in round 1, none in round 3', () => {
+    const random = rng(3);
+    for (let i = 0; i < 200; i += 1) {
+      const a = -3 + i * 0.03;
+      const one = fog.arcFor(ROUNDS[0]!, a, false, random)!;
+      expect(Math.abs(one - a)).toBeLessThan((15.1 * Math.PI) / 180);
+      const two = fog.arcFor(ROUNDS[1]!, a, false, random)!;
+      expect(Math.abs(two - a)).toBeLessThan((35.1 * Math.PI) / 180);
+      expect(fog.arcFor(ROUNDS[2]!, a, false, random)).toBeUndefined();
+      // After one of his things it is exact in every round.
+      expect(fog.arcFor(ROUNDS[2]!, a, true, random)).toBe(a);
+    }
+  });
+  test('two of three strangers point the right way, the copycat never', () => {
+    const p = new fog.Pointers(rng(9));
+    const copycat = OTHERS.find((o) => o.clap)!;
+    let right = 0;
+    for (let i = 0; i < 300; i += 1) {
+      if (p.right(OTHERS[i % 3]!)) right += 1;
+      expect(p.right(copycat)).toBe(false);
+    }
+    expect(right).toBe(200);
+  });
   test('rounds get harder, the copycat comes last', () => {
     for (let i = 1; i < 3; i += 1) {
       expect(ROUNDS[i]!.others).toBeGreaterThan(ROUNDS[i - 1]!.others);

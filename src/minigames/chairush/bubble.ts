@@ -1,5 +1,5 @@
 import { FONT } from '../free/tag';
-import { TEA_COLOR } from './stall';
+import { SAUCER, TEA_COLOR } from './steps';
 import type { Customer, Food } from './rules';
 
 // The card over a customer: what they want, what they have, how long they wait.
@@ -37,19 +37,34 @@ export function drawFood(
     c.fillStyle = '#e2b46c';
     c.fill();
     c.stroke();
-    c.fillStyle = '#8f501f';
-    for (const [a, b, r] of [
-      [-18, -4, 5],
-      [6, -8, 4],
-      [20, 6, 5],
-      [-4, 12, 5],
-      [-22, 12, 3],
-      [10, 20, 3],
+    // The layers run round in a spiral, with a few brown places on them.
+    c.save();
+    c.translate(0, 4);
+    c.scale(1, 0.71);
+    c.lineCap = 'round';
+    c.beginPath();
+    for (let i = 0; i <= 60; i += 1) {
+      const a = i * 0.29,
+        r = (i / 60) * 31;
+      c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    c.lineWidth = 2.6;
+    c.strokeStyle = '#b9762f';
+    c.stroke();
+    c.lineWidth = 7;
+    c.strokeStyle = '#8f501f';
+    for (const [r, a, l] of [
+      [27, 0.3, 0.32],
+      [25, 2.2, 0.36],
+      [27, 4.1, 0.3],
+      [14, 5.4, 0.45],
+      [15, 3, 0.4],
     ] as const) {
       c.beginPath();
-      c.arc(a, b, r, 0, 7);
-      c.fill();
+      c.arc(0, 0, r, a, a + l);
+      c.stroke();
     }
+    c.restore();
   } else if (food === 'drink') {
     c.beginPath();
     c.moveTo(-6, -38);
@@ -70,9 +85,7 @@ export function drawFood(
     // A glass of tea; the saucer shows which.
     c.beginPath();
     c.ellipse(0, 30, 34, 7, 0, 0, 7);
-    c.fillStyle = { chai: '#f2efe6', karak: '#c33a26', pheeki: '#3f8f5a' }[
-      food
-    ];
+    c.fillStyle = hex(SAUCER[food]);
     c.fill();
     c.stroke();
     c.beginPath();
@@ -187,44 +200,4 @@ export function drawBubble(
       g.stroke();
     }
   });
-}
-
-/** Round gauge: how far something is, when it is ready, when it burns. */
-export function drawGauge(
-  g: CanvasRenderingContext2D,
-  size: number,
-  now: number,
-  ready: number,
-  burnt: number,
-  word: string,
-) {
-  const m = size / 2,
-    r = m - 10,
-    top = -Math.PI / 2;
-  g.beginPath();
-  g.arc(m, m, m - 3, 0, 7);
-  g.fillStyle = '#0c1130e6';
-  g.fill();
-  const done = now >= ready;
-  const share = done
-    ? Math.min(1, (now - ready) / (burnt - ready))
-    : Math.min(1, now / ready);
-  g.lineWidth = 10;
-  g.beginPath();
-  g.arc(m, m, r, 0, 7);
-  g.strokeStyle = done ? '#3d9950' : '#ffffff2e';
-  g.stroke();
-  if (share > 0) {
-    g.beginPath();
-    g.arc(m, m, r, top, top + share * Math.PI * 2);
-    g.strokeStyle = done ? '#d3341f' : '#ffc978';
-    g.stroke();
-  }
-  g.fillStyle = '#f3eee4';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  let s = 26;
-  do g.font = `700 ${s}px ${FONT}`;
-  while (g.measureText(word).width > r * 2 - 12 && (s -= 1) > 10);
-  g.fillText(word, m, m + 2);
 }

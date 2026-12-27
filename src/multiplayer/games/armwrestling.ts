@@ -306,7 +306,7 @@ export class SharedArm extends ArmSession {
       if (look) who.avatar = look;
       return new Wrestler(this.players, who, side, this.root);
     };
-    this.root.remove(this.you.athlete.root, this.other.athlete.root);
+    this.root.remove(this.you.root, this.other.root);
     this.you = sit(this.near, 1);
     this.other = sit(other(this.near), -1);
   }

@@ -461,9 +461,10 @@ class Whisperer {
       caught = false;
     const head = this.whisperAt;
     live.big('Run!', 'plain');
+    // It cannot be had before two have heard it: the key for it comes then.
     live.keys = [
       ['W + Shift', 'Run'],
-      ['E or click', 'Grab it'],
+      ['Mouse', 'Steer'],
     ];
     while (d < long && !caught) {
       const dt = yield;
@@ -491,6 +492,11 @@ class Whisperer {
         if (rest > EAR_S && (gap < 17 || rest > 9)) {
           next.done = true;
           heard += 1;
+          if (heard === 2)
+            live.keys = [
+              ['W + Shift', 'Run'],
+              ['E or click', 'Grab it'],
+            ];
           rest = 0;
           p.play(s.pick([HANDS_ON_HEAD, GIGGLE, POINT]));
           next.friend.play(GIGGLE);

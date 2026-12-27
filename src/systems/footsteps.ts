@@ -12,7 +12,7 @@ export type Gait = 'walk' | 'run';
  */
 export const CONTACTS: Record<Gait, readonly [number, number]> = {
   walk: [0.97, 0.46],
-  run: [0.99, 0.49],
+  run: [0.03, 0.53],
 };
 /** Faster than this is running (m/s), as in systems/character.ts. */
 const RUNS_FROM = 3;
@@ -43,7 +43,7 @@ export class PhaseSteps {
 
 /** Ground one step covers (m): longer the faster someone goes. */
 export const stepLength = (speed: number) =>
-  Math.min(1.7, Math.max(0.5, 0.34 + 0.2625 * speed));
+  Math.min(2.05, Math.max(0.5, 0.34 + 0.2625 * speed));
 
 export interface OwnMove {
   /** Ground really covered since the last frame (m). */
