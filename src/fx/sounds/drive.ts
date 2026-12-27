@@ -636,9 +636,9 @@ export default {
     takes: 1,
     loop: true,
     make: (sr, r): Buf => {
-      const n = seconds(sr, 4.2),
+      const n = seconds(sr, 5.6),
         out = buf(n),
-        taps = 74;
+        taps = 99;
       for (let k = 0; k < taps; k += 1) {
         const tap = buf(seconds(sr, 0.09));
         strike(

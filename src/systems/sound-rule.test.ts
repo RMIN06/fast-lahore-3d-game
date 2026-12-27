@@ -49,6 +49,8 @@ const ALLOWED: Record<string, RegExp> = {
     /^fx-(bike|bomb|caught|demo|drive|exam|lab|laugh|night|paper|quiz|ui)-[\w-]+$/,
   'driving into things: leaves and twigs, panes of glass':
     /^fx-(bush|shatter)-[\w-]+$/,
+  'two students push each other: cloth, a dull hit, a breath, a shoe':
+    /^fx-fight-(cloth|tup|thud|breath|shoe)$/,
   'an accident: a dull hit, a fall, one breath':
     /^fx-accident-(hit|thud|breath)$/,
   'the duff':

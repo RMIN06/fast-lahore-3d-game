@@ -136,7 +136,7 @@ export const MINIGAMES: Record<MiniGameId, MiniGameDef> = {
       keys: [
         ['WASD', 'walk'],
         ['Shift', 'run'],
-        ['E', 'pick up a box, press the button'],
+        ['E', 'pick up a box, take a car, press the button'],
         ['Hold E', 'put a box down'],
       ],
       picture: '/games/cards/bombfblock.webp',

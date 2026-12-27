@@ -57,6 +57,8 @@ const GroupPhoto = lazy(() => import('../group-photo/GroupPhotoScene'));
 const GroupPhotoHud = lazy(() => import('../group-photo/GroupPhotoHud'));
 const Driving = lazy(() => import('../driving/Driving'));
 const DrivingHud = lazy(() => import('../driving/DrivingHud'));
+const Fight = lazy(() => import('../fight/FightScene'));
+const FightHud = lazy(() => import('../fight/FightHud'));
 const ConductHud = lazy(() => import('../ui/ConductHud'));
 const HealthHud = lazy(() => import('../ui/HealthHud'));
 const Accident = lazy(() => import('../ui/Accident'));
@@ -160,6 +162,7 @@ export function GameScreen() {
                   <Mystery />
                   <GroupPhoto />
                   <Driving />
+                  <Fight />
                 </Suspense>
               )}
               <CameraFx />
@@ -214,6 +217,7 @@ function Screens() {
           <MysteryHud />
           <GroupPhotoHud />
           <DrivingHud />
+          <FightHud />
           <ConductHud />
           <MiniMap />
           <HealthHud />

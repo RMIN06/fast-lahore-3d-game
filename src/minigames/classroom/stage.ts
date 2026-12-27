@@ -16,6 +16,7 @@ import type {
   Material,
   Object3D,
   PerspectiveCamera,
+  Scene,
   Texture,
 } from 'three';
 import { useAppStore } from '../../state/app-store';
@@ -116,7 +117,7 @@ const earlier = (a: Press | undefined, b: Press | undefined) =>
 /** `rate` of `film` for a cut to another place. */
 export const CUT = 1000;
 
-/** Frames that a face of the class may take to load. */
+/** Frames that a face of the class, or the shaders, may take. */
 const PATIENCE = 240;
 
 /** Stages in use, until they are disposed. */
@@ -368,9 +369,14 @@ export class ClassStage {
       });
       // The files may still be on their way; nobody waits for them for ever.
       let left = PATIENCE;
+      let built: (() => boolean) | undefined;
       this.coming.push(() => {
         if (!rigs.every((r) => r.ready) && (left -= 1) > 0) return true;
-        this.upload(rigs[0]!);
+        if (!built) {
+          this.upload(rigs[0]!);
+          built = this.build(rigs[0]!.group);
+        }
+        if (!built() && (left -= 1) > 0) return true;
         for (const rig of rigs) rig.group.visible = true;
         return false;
       });
@@ -387,6 +393,30 @@ export class ClassStage {
       if (m?.map) renderer.initTexture(m.map);
       if (m?.normalMap) renderer.initTexture(m.normalMap);
     });
+  }
+
+  /**
+   * Lets the graphics chip build the shaders of these things beside the game,
+   * which goes on; the answer tells whether they are ready. Whoever draws a
+   * thing before that waits for its shaders: half a second for each.
+   */
+  private build(what: Object3D): () => boolean {
+    const { renderer } = this.ctx;
+    if (!renderer) return () => true;
+    let used = new Set<Material>();
+    this.apart((top, lens) => {
+      used = renderer.compile(what, lens, top as Scene);
+    });
+    return () => {
+      for (const m of used) {
+        const { currentProgram } = renderer.properties.get(m) as {
+          currentProgram?: { isReady(): boolean };
+        };
+        if (currentProgram && !currentProgram.isReady()) return false;
+        used.delete(m);
+      }
+      return true;
+    };
   }
 
   /** The class is complete. */
@@ -654,13 +684,19 @@ export class ClassStage {
    * look at thirty people does not freeze the game. For the start card.
    */
   warm() {
+    const { frame } = this;
+    const shown = frame.visible;
+    frame.visible = true;
+    this.apart((top, lens) => this.ctx.renderer!.render(top, lens));
+    frame.visible = shown;
+  }
+  /** Something for the renderer that nobody sees, set up as for a real picture. */
+  private apart(what: (top: Object3D, lens: Lens) => void) {
     const { renderer } = this.ctx;
     if (!renderer) return;
     let top: Object3D = this.frame;
     while (top.parent) top = top.parent;
-    const { frame, room } = this;
-    const shown = frame.visible;
-    frame.visible = true;
+    const { room } = this;
     const lens = new Lens(95, 16 / 9, 0.05, 60);
     lens.position.set(...worldOf(room, 0, 1.9, 0.2));
     lens.lookAt(...worldOf(room, 0, 0.9, room.depth * 0.6));
@@ -670,7 +706,7 @@ export class ClassStage {
       const small = new WebGLRenderTarget(64, 36, { type: HalfFloatType });
       const before = renderer.getRenderTarget();
       renderer.setRenderTarget(small);
-      renderer.render(top, lens);
+      what(top, lens);
       renderer.setRenderTarget(before);
       small.dispose();
     } else {
@@ -679,23 +715,43 @@ export class ClassStage {
       // corner of the screen, before the real picture of this frame covers it.
       const view = renderer.getViewport(new Vector4());
       renderer.setViewport(0, 0, 64, 36);
-      renderer.render(top, lens);
+      what(top, lens);
       renderer.setViewport(view);
     }
-    frame.visible = shown;
   }
   /**
-   * For every frame of the start card: the class comes in, then `warm`, twice:
-   * a teacher or a friend may come a moment later.
+   * For every frame of the start card: the shaders are built while the things
+   * of the game are still hidden, the class comes in, then `warm`, twice: a
+   * teacher or a friend may come a moment later.
    */
   warmOnCard(clock: number) {
     this.onCard = true;
+    const { frame } = this;
+    if (!this.built) {
+      this.built = this.build(frame);
+      this.hid = frame.visible;
+      frame.visible = false;
+    }
+    if (this.waits > 0) {
+      this.waits = this.built() ? 0 : this.waits - 1;
+      if (this.waits > 0) return;
+      this.unhide();
+    }
     if (!this.here) return this.arrive();
     if (this.warmed > 1 || clock < this.warmAt) return;
     this.warmed += 1;
     this.warmAt = clock + 1.2;
     this.warm();
   }
+  private unhide() {
+    this.waits = 0;
+    if (this.hid) this.frame.visible = true;
+    this.hid = false;
+  }
+  private built: (() => boolean) | undefined;
+  /** Frames left to wait for the shaders, and whether `frame` is hidden for it. */
+  private waits = PATIENCE;
+  private hid = false;
   private warmed = 0;
   private warmAt = 0.4;
   /** `warmOnCard` was called in this frame. */
@@ -703,7 +759,13 @@ export class ClassStage {
 
   /** Everybody's body in this frame; call after the game has moved them. */
   update(dt: number) {
-    if (!this.onCard) this.arrive();
+    if (!this.onCard) {
+      // Started before all was ready: then it is shown as it is, and the menu
+      // of a running game hides nothing.
+      this.built ??= () => true;
+      if (this.waits > 0) this.unhide();
+      this.arrive();
+    }
     this.onCard = false;
     if (!this.frozen) this.time += dt;
     if (!this.guest) this.mouse();

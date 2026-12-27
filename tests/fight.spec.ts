@@ -28,37 +28,42 @@ const notices = (page: Page) =>
 const on = (page: Page) =>
   page.evaluate(() => (window as Handle).__fight!.fight.on);
 
-/** In front of a man who stands where one may fight; again until one is there. */
-async function besideAMan(page: Page) {
-  await expect
-    .poll(
-      () =>
-        page.evaluate(async () => {
-          const path = '/src/state/player-store.ts';
-          const m = (await import(/* @vite-ignore */ path)) as {
-            usePlayerStore: typeof import('../src/state/player-store').usePlayerStore;
-          };
-          const f = (window as Handle).__fight;
-          const man = f
-            ?.men()
-            .find((p) => p.still && f.why([...p.at]) === undefined);
-          if (!man) return false;
-          const [x, y, z] = man.at;
-          // On the side he looks to.
-          m.usePlayerStore.getState().requestTeleport({
-            position: [
-              x - Math.sin(man.yaw) * 0.75,
-              y,
-              z - Math.cos(man.yaw) * 0.75,
-            ],
-            yaw: man.yaw + Math.PI,
-          });
-          return true;
-        }),
-      { timeout: 90_000 },
-    )
-    .toBe(true);
-}
+/** Comes up to a man where one may fight and hits him; most of them walk, so in one go. */
+const hitAMan = (page: Page) =>
+  page.evaluate(async () => {
+    const path = '/src/state/player-store.ts';
+    const m = (await import(/* @vite-ignore */ path)) as {
+      usePlayerStore: typeof import('../src/state/player-store').usePlayerStore;
+    };
+    const frames = async (n: number) => {
+      for (let i = 0; i < n; i += 1)
+        await new Promise((r) => requestAnimationFrame(r));
+    };
+    const f = (window as Handle).__fight!;
+    const until = performance.now() + 90_000;
+    while (!f.fight.on && performance.now() < until) {
+      const man = f.men().find((p) => f.why([...p.at]) === undefined);
+      if (!man) {
+        await frames(5);
+        continue;
+      }
+      const [x, y, z] = man.at;
+      // On the side he looks to.
+      m.usePlayerStore.getState().requestTeleport({
+        position: [
+          x - Math.sin(man.yaw) * 0.85,
+          y,
+          z - Math.cos(man.yaw) * 0.85,
+        ],
+        yaw: man.yaw + Math.PI,
+      });
+      await frames(2);
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR' }));
+      const next = performance.now() + 700;
+      while (!f.fight.on && performance.now() < next) await frames(1);
+    }
+    return f.fight.on;
+  });
 
 test('one man is hit, one blow is dodged, a guard comes, one notice, all walk on', async ({
   page,
@@ -67,11 +72,8 @@ test('one man is hit, one blow is dodged, a guard comes, one notice, all walk on
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await startNewGame(page, { body: 'Male' });
-  await expect(async () => {
-    await besideAMan(page);
-    await page.keyboard.press('r');
-    await expect.poll(() => on(page), { timeout: 2_000 }).toBe(true);
-  }).toPass({ timeout: 120_000 });
+  await page.waitForFunction(() => Boolean((window as Handle).__fight));
+  expect(await hitAMan(page)).toBe(true);
   await expect(page.getByTestId('fight-hud')).toContainText('dodge');
   await expect(page.getByTestId('fight-bar')).toBeVisible();
 

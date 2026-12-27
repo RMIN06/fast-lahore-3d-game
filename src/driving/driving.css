@@ -147,12 +147,13 @@
   font-size: 17px;
   background: rgb(12 14 16 / 80%);
 }
-.drive-fire kbd {
-  padding: 1px 8px;
-  border-radius: 5px;
-  background: #ffd479;
-  color: #20180a;
-  font: inherit;
+/* The key cap of the whole game, as big as the words beside it. */
+.drive-fire strong kbd {
+  min-width: 38px;
+  height: 38px;
+  margin-left: 4px;
+  font-size: 21px;
+  vertical-align: middle;
 }
 .drive-fire svg {
   width: 46px;
