@@ -28,15 +28,10 @@ import {
   STYLE_KEY,
   VOICE_KEY,
 } from '../sports/commentary-setup';
-import {
-  CHOICES,
-  Commentary,
-  fourSlots,
-  shotSlot,
-  sixSlots,
-} from './commentary';
+import { CHOICES, Commentary, shotSlot } from './commentary';
+import { Bodies, CLAY, MOTIONS, runLeft } from './bodies';
+import { Lens, TAKE } from './camera';
 import type { Choice } from './commentary';
-import type { Slot } from './commentary-lines';
 import { Entrance } from './entrance';
 import {
   BAT,
@@ -50,40 +45,23 @@ import {
 import type { Keys } from './keys';
 import { LiveCall } from './live';
 import { Arrival } from '../sports/athlete';
-import type { Athlete, Motion, Stance } from '../sports/athlete';
+import type { Athlete, Stance } from '../sports/athlete';
 import { CRICKET, VOLLEYBALL_NET, cricketCourt } from '../sports/courts';
 import { BALLS, STEP } from '../sports/flight';
-import { Debris, catchFor } from '../sports/keeping';
+import { Debris } from '../sports/keeping';
 import {
-  BAT_DRIVE,
-  BAT_LOFT,
   BAT_READY,
-  BOWL,
-  CATCH,
   CHEER,
   CROUCH,
   DISMAY,
-  DIVE_LEFT,
-  DIVE_RIGHT,
   FIELD_READY,
-  PICK_UP,
   SIGNAL_FOUR,
   SIGNAL_OUT,
   SIGNAL_SIX,
-  THROW,
 } from '../sports/motion';
 import {
   APPEAL,
-  BAT_BLOCK,
-  BAT_CUT,
-  BAT_GLANCE,
-  BAT_PULL,
-  BAT_SWEEP,
-  DUCK,
   FREE_HANDS,
-  KNEE_STOP,
-  LEAVE,
-  LOOK_BACK,
   RAISE_BAT,
   RUN_WITH_BAT,
   SIGNAL_NOBALL,
@@ -102,12 +80,11 @@ import {
   moveField,
   placeField,
   tipFor,
-  reachOf,
   nerveOf,
   orderOf,
   wantsRun,
 } from './ai';
-import type { FieldName, Level, Memory, Spot, State } from './ai';
+import type { FieldName, Level, Memory, State } from './ai';
 import {
   DEG,
   SIDES,
@@ -119,7 +96,7 @@ import {
   windows,
   wrap,
 } from './batting';
-import type { Fit, How, ShotName, Stroke, Way } from './batting';
+import type { Fit, How, Stroke, Way } from './batting';
 import {
   batPlane,
   delivery,
@@ -132,7 +109,10 @@ import {
   RUNUP,
 } from './bowling';
 import type { Delivery } from './bowling';
+import { FieldEditor } from './field-editor';
+import { nextField, spotsOf } from './fields';
 import { groundOf } from './ground';
+import { JOINED } from './joined';
 import {
   ballsLeft,
   count,
@@ -151,13 +131,18 @@ import {
   verdict,
 } from './match';
 import type { Match, Side } from './match';
+import { isNight, lightOf, lightRow, lightUp } from './night';
+import type { Light } from './night';
 import { BOWLERS, THEM, US } from './people';
 import type { Batter, Bowler } from './people';
 import { FIELDING, Play } from './play';
-import type { Done, Event, Ground, Setup } from './play';
+import type { Event, Ground, Setup } from './play';
+import { decide, reviewable, settled, umpire } from './review';
+import type { Decision } from './review';
 import { Screen } from './screen';
 import type { Bar, Tone } from './screen';
 import { lighterPicture } from './sharpness';
+import { Announcer } from './talk';
 
 // Cricket on the cricket ground: a short match against another side. You bat
 // (aim with the mouse, click when the ball is at the bat, call the runs) and
@@ -166,26 +151,9 @@ import { lighterPicture } from './sharpness';
 
 /** The view turns the aim: this much more, so all sides are in reach. */
 const GAIN = 1.7;
-const CLAY = 0xb8a079;
-const SPEED = 5.4;
 /** Share of the normal speed in a replay. */
 const SLOW = 0.4;
 
-const MOTIONS: Record<ShotName, Motion> = {
-  'straight drive': BAT_DRIVE,
-  'cover drive': BAT_DRIVE,
-  'on drive': BAT_DRIVE,
-  'big hit': BAT_LOFT,
-  cut: BAT_CUT,
-  'late cut': BAT_CUT,
-  pull: BAT_PULL,
-  sweep: BAT_SWEEP,
-  glance: BAT_GLANCE,
-  block: BAT_BLOCK,
-};
-
-/** Seconds in which the field is taken before the first ball. */
-const TAKE = 3.4;
 /** Where the green of the bar lies (share of its width); the ball leaves at 0. */
 const GREEN_AT = 0.74;
 /** The arrow says whether the direction suits the ball. */
@@ -197,33 +165,13 @@ const ARROW: Record<Fit | 'open', number> = {
 };
 /** On the hard level the landing spot shows this long before he lets go (s). */
 const HARD_EYE = 0.5;
+/** The umpire thinks before he answers an appeal (s). */
+const UMPIRE = 1.2;
 /** Seconds to find the mouse again after the pause. */
 const CATCH_UP = 1.3;
 /** Runs an over to choose from; the first answer is a surprise. */
 const RATES = [6, 9, 12, 15, 18] as const;
 const OVERS = [2, 5, 10] as const;
-
-/** Metres the bowler still has to run, `t` seconds after he set off. */
-const RUN = (() => {
-  const list: number[] = [];
-  const gather = RUNUP - BOWL.contact;
-  const speed = (t: number) =>
-    t < gather
-      ? SPEED * Math.min(1, (t / 0.75) ** 0.8)
-      : SPEED + (2.3 - SPEED) * Math.min(1, (t - gather) / 0.42);
-  let d = 0;
-  for (let t = RUNUP; t > -0.01; t -= 0.01) {
-    list.push(d);
-    d += speed(Math.max(0, t - 0.005)) * 0.01;
-  }
-  return list;
-})();
-/** Metres before the crease, `before` seconds before the ball should leave. */
-function runLeft(before: number) {
-  const i = clamp(before / 0.01, 0, RUN.length - 1);
-  const k = Math.min(RUN.length - 2, Math.floor(i));
-  return RUN[k]! + (RUN[k + 1]! - RUN[k]!) * (i - k);
-}
 
 type Phase =
   | 'menu'
@@ -232,6 +180,7 @@ type Phase =
   | 'ready'
   | 'runup'
   | 'play'
+  | 'appeal'
   | 'result'
   | 'replay'
   | 'break'
@@ -245,19 +194,10 @@ interface Ask {
 }
 
 const p = new Vector3(),
-  q = new Vector3(),
   at = new Vector3(),
   look = new Vector3();
 const turned = new Quaternion();
 const UP = new Vector3(0, 1, 0);
-
-const FIELDS: readonly { id: FieldName; name: string }[] = [
-  { id: 'attack', name: 'Close field' },
-  { id: 'normal', name: 'Normal field' },
-  { id: 'defend', name: 'Deep field' },
-];
-const spotsOf = (f: FieldName) =>
-  CRICKET.fields[f] as unknown as readonly Spot[];
 
 /** What the player chose the last time. */
 const MANNERS = stylesOf('cricket');
@@ -268,6 +208,7 @@ const setupSchema = z.object({
   level: upTo(2),
   overs: upTo(OVERS.length - 1),
   goal: upTo(RATES.length),
+  light: z.string().optional(),
 });
 /** The people round the ground stay behind the commentators (share). */
 const CROWD = 0.3;
@@ -282,14 +223,11 @@ export class Cricket implements Session {
   readonly stage: Stage;
   readonly ground: Ground;
   private readonly screen: Screen;
+  private readonly editor: FieldEditor;
+  private lampsOff: (() => void) | undefined;
   private readonly voice = new CommentaryVoice('cricket', savedStyle(MANNERS));
-  private readonly talk = new Commentary(
-    savedVoice(),
-    this.voice,
-    undefined,
-    true,
-  );
-  private readonly live = new LiveCall(this.talk);
+  readonly talk = new Commentary(savedVoice(), this.voice, undefined, true);
+  readonly live = new LiveCall(this.talk);
 
   phase: Phase = 'menu';
   level: Level = 'normal';
@@ -308,11 +246,15 @@ export class Cricket implements Session {
   private ask: Ask | undefined;
   /** The setup screen is open. */
   private sets = false;
-  private chosen = readKept(SETUP_KEY, setupSchema, {
-    level: 0,
-    overs: 0,
-    goal: 0,
-  });
+  private chosen: z.infer<typeof setupSchema> = readKept(
+    SETUP_KEY,
+    setupSchema,
+    {
+      level: 0,
+      overs: 0,
+      goal: 0,
+    },
+  );
   /** Esc: the match stands still behind this menu. */
   private paused: Ask | undefined;
   /** Seconds until it goes on after the pause. */
@@ -322,9 +264,9 @@ export class Cricket implements Session {
   private again: (() => void) | undefined;
   /** What a shot to the wrong side brings on this ball. */
   private luck = 0;
-  private wait = 0;
+  wait = 0;
   private share = 0;
-  private bowlerNow: Bowler = BOWLERS[0]!;
+  bowlerNow: Bowler = BOWLERS[0]!;
   /** In which order they bowl in this innings. */
   private bowlers: readonly Bowler[] = BOWLERS;
   private next: Delivery | undefined;
@@ -337,7 +279,7 @@ export class Cricket implements Session {
   readonly mark = { x: 0, z: 0 };
   private keyAim = 0;
   /** How far from the right moment your hand let go. */
-  private slip = 0;
+  slip = 0;
   private home = 0;
   private word = '';
   private told: { word: string; sub: string; tone: Tone } | undefined;
@@ -347,11 +289,8 @@ export class Cricket implements Session {
   private tapped = false;
   /** Before the first ball of an innings: fielders run out, batters walk in. */
   taking = false;
-  private took = false;
   /** The computer's batter does not play at this one. */
-  private lets = false;
-  /** Beaten: he shakes his head when the bat is down. */
-  private sighs = false;
+  lets = false;
   /** Speed out of the hand (km/h). */
   private speed = 0;
   /** How bold their batters run on this ball. */
@@ -361,30 +300,17 @@ export class Cricket implements Session {
   private done: MiniGameResult | undefined;
 
   // ---- what is drawn
-  private readonly shown: Object3D;
+  readonly shown: Object3D;
   private readonly streak: Streak;
   private readonly wickets: Debris[] = [];
-  private readonly you: Athlete;
-  /** You, two of yours; two of theirs. */
-  private readonly ours: Athlete[] = [];
-  private readonly theirs: Athlete[] = [];
-  private seats = new Map<number, Athlete>();
-  private readonly fielders: Athlete[] = [];
-  private readonly keeper: Athlete;
-  private readonly theirBowler: Athlete;
-  private readonly umpire: Athlete;
-  /** In the order of `play.men`, and of `play.runners`. */
-  private men: Athlete[] = [];
+  readonly bodies: Bodies;
+  private readonly lens = new Lens(this);
+  private readonly announcer = new Announcer(this);
   private readonly arrival = new Arrival();
-  private readonly entrance: Entrance;
-  /** Seconds since the game was started: the camera flies in. */
-  private flown = 0;
+  readonly entrance: Entrance;
   /** What follows when they have walked in, or when the coin is down. */
   private then: (() => void) | undefined;
   private coming = false;
-  private pair: Athlete[] = [];
-  private readonly gear: Object3D[] = [];
-  private geared = true;
   /** Way from the worked-out ball to the drawn one: hands are never exact. */
   private readonly off = new Vector3();
   private carried = false;
@@ -395,9 +321,6 @@ export class Cricket implements Session {
   private readonly closing: Mesh<RingGeometry, MeshBasicMaterial>;
   /** The right side for a ball, drawn on the ground. */
   private readonly fans: Record<Way, Mesh<RingGeometry, MeshBasicMaterial>>;
-  private cutIn = Infinity;
-  /** Who the camera looks at after a boundary or a wicket. */
-  private starred: Athlete | undefined;
   private readonly sharpAgain = lighterPicture();
 
   constructor(
@@ -408,6 +331,7 @@ export class Cricket implements Session {
     const { shop, court } = stage;
     this.ground = groundOf(court);
     this.screen = new Screen(this.ground);
+    this.editor = new FieldEditor(this.ground);
     this.fetchVoices();
     stage.hidePlayer();
     stage.watch('cricket');
@@ -462,42 +386,8 @@ export class Cricket implements Session {
     this.streak = stage.streak(BALLS.cricket.radius, 0xffe9e0);
     this.streak.strength = 0.32;
 
-    // ---- people
-    const batter = (id: string, shirt: string, cap: number, you = false) => {
-      const who = stage.athlete(
-        `cricket-${id}`,
-        shirt,
-        RUN_WITH_BAT,
-        you ? 'you' : 'other',
-      );
-      const bat = shop.bat(you ? 0x8c2a22 : 0x2a4a7a);
-      const helmet = shop.helmet(0.104, cap);
-      who.holdThing(bat);
-      who.wear(helmet, 'head', undefined, new Vector3(0, 0.062, -0.002));
-      const pads = this.pads(who);
-      if (you) this.gear.push(bat, helmet, ...pads);
-      return who;
-    };
-    this.you = batter('you', stage.avatar.outfitColor, 0x16324f, true);
-    this.ours.push(
-      this.you,
-      batter('ours-1', '#5f86a8', 0x16324f),
-      batter('ours-2', '#3f6d8f', 0x16324f),
-    );
-    this.theirs.push(
-      batter('theirs-1', '#a34a3c', 0x5a1c18),
-      batter('theirs-2', '#b8663f', 0x5a1c18),
-    );
-    const whites = '#e8e6dc';
-    for (let i = 0; i < CRICKET.fields.normal.length; i += 1)
-      this.fielders.push(
-        stage.athlete(`cricket-field-${i}`, whites, FIELD_READY),
-      );
-    this.keeper = stage.athlete('cricket-keeper', whites, CROUCH);
-    this.pads(this.keeper, true);
-    this.theirBowler = stage.athlete('cricket-bowler', whites, FREE_HANDS);
-    this.umpire = stage.athlete('cricket-umpire', '#2b3138', FREE_HANDS);
-    this.entrance = new Entrance(stage, this.umpire);
+    this.bodies = new Bodies(this);
+    this.entrance = new Entrance(stage, this.bodies.umpire);
 
     // ---- marks on the ground
     const flat = (color: number, opacity: number) =>
@@ -557,9 +447,10 @@ export class Cricket implements Session {
     // A click beside a menu must not take the mouse away from it.
     if (typeof document !== 'undefined')
       ctx.listen(document, 'pointerlockchange', () => {
-        if (this.asks || this.sets) freeMouse();
+        if (this.asks || this.sets || this.editor.open) freeMouse();
       });
 
+    this.lamps();
     this.begin();
   }
 
@@ -570,22 +461,6 @@ export class Cricket implements Session {
   /** The menu that is open. */
   private get asks(): Ask | undefined {
     return this.paused ?? this.ask;
-  }
-
-  private pads(who: Athlete, keeps = false): Object3D[] {
-    const { shop } = this.stage;
-    const list: Object3D[] = [];
-    for (const [s, k] of [
-      ['l', -1],
-      ['r', 1],
-    ] as const) {
-      const pad = shop.pad(0.43, k),
-        glove = keeps ? shop.keeperGlove(k) : shop.glove(k);
-      who.wear(pad, `calf_${s}`, `foot_${s}`);
-      who.wear(glove, `hand_${s}`, `middle_01_${s}`);
-      list.push(pad, glove);
-    }
-    return list;
   }
 
   // ------------------------------------------------------------ before a match
@@ -608,6 +483,7 @@ export class Cricket implements Session {
     const { mode, chosen } = this;
     const o = OVERS[chosen.overs]!;
     const bats = mode !== 'bowling';
+    const { lights } = this;
     const choices = Object.keys(CHOICES) as Choice[];
     return {
       title:
@@ -645,6 +521,16 @@ export class Cricket implements Session {
                 at: chosen.goal,
               },
             ]),
+        ...(lights.length
+          ? [
+              {
+                id: 'light',
+                label: 'Light',
+                options: lights.map((l) => l.label),
+                at: lights.findIndex((l) => l.id === this.light),
+              },
+            ]
+          : []),
         {
           id: 'voice',
           label: 'Commentary',
@@ -674,6 +560,17 @@ export class Cricket implements Session {
       },
     };
   }
+  /** The lights to choose from; none before they are joined. */
+  private get lights() {
+    return JOINED.light ? lightRow(isNight()) : [];
+  }
+  private get light(): Light {
+    return lightOf(this.chosen.light, isNight());
+  }
+  private lamps() {
+    if (JOINED.light)
+      this.lampsOff = lightUp(this.ground, this.light, this.stage.root);
+  }
   /** A choice of the setup screen, or its button. */
   act(id: string) {
     if (!this.sets || this.paused) return;
@@ -682,6 +579,13 @@ export class Cricket implements Session {
     const i = Number(to);
     if (row === 'voice') return this.voices(i);
     if (row === 'style') return this.manner(i);
+    if (row === 'light') {
+      const light = this.lights[i]?.id;
+      if (!light) return;
+      this.chosen = { ...this.chosen, light };
+      writeKept(SETUP_KEY, this.chosen);
+      return this.lamps();
+    }
     if (row !== 'level' && row !== 'overs' && row !== 'goal') return;
     this.chosen = { ...this.chosen, [row]: i };
     writeKept(SETUP_KEY, this.chosen);
@@ -733,9 +637,9 @@ export class Cricket implements Session {
     this.then = then;
     this.phase = 'walk';
     this.told = { word: title, sub: 'The teams walk in', tone: 'plain' };
-    const { you, ours, theirs, fielders, keeper, theirBowler } = this;
+    const { you, ours, theirs, fielders, keeper, theirBowler } = this.bodies;
     const mates = ours.slice(1);
-    this.dress(bats !== false);
+    this.bodies.dress(bats !== false);
     if (bats === undefined)
       this.entrance.begin(
         [you, ...mates, ...fielders.slice(0, 2)],
@@ -825,14 +729,12 @@ export class Cricket implements Session {
     this.newInnings();
     this.talk.say('start', { now: true });
   }
-  /** Batters of theirs who were introduced. */
-  private readonly met = new Set<number>();
   private newInnings() {
-    this.met.clear();
+    this.announcer.met.clear();
     this.past = [];
     this.hits = [];
     this.field = 'normal';
-    this.seats = new Map();
+    this.bodies.seats = new Map();
     this.bowlers = orderOf(BOWLERS, this.ctx.random);
     this.nextBall();
   }
@@ -842,6 +744,10 @@ export class Cricket implements Session {
   /** Esc: the match waits; a second Esc goes on. */
   escape(): boolean {
     if (this.done) return false;
+    if (this.editor.open) {
+      this.editor.leave();
+      return true;
+    }
     if (this.paused) {
       this.resume();
       return true;
@@ -876,6 +782,9 @@ export class Cricket implements Session {
           this.pauseMenu();
         },
       ],
+      ...(JOINED.field && this.match && !asked && !this.batting
+        ? [['Set the field', () => this.setField()] as [string, () => void]]
+        : []),
       ...(MANNERS.length > 1
         ? [
             [
@@ -895,6 +804,18 @@ export class Cricket implements Session {
       options: picks.map(([name]) => name),
       pick: (i) => picks[i]![1](),
     };
+  }
+  /** The plan of the field opens; the match stands still. */
+  private setField() {
+    this.paused = undefined;
+    this.editor.start(spotsOf(this.field, this.ground));
+    if (this.editor.open) freeMouse();
+    else this.resume();
+  }
+  private fieldSet(saved: boolean) {
+    if (saved) this.field = 'own';
+    this.resume();
+    if (saved && this.phase === 'ready') this.play = this.newPlay();
   }
   private resume() {
     this.paused = undefined;
@@ -946,7 +867,7 @@ export class Cricket implements Session {
     const m = this.match;
     const i = m && now(m);
     const team = this.team();
-    const spots = spotsOf(this.field);
+    const spots = spotsOf(this.field, this.ground);
     return {
       ground: this.ground,
       delivery: this.next!,
@@ -975,7 +896,7 @@ export class Cricket implements Session {
     this.batting = i.side === 'you';
     this.balls += 1;
     this.live.begin();
-    this.before(m);
+    this.announcer.before(m);
     if (this.batting) {
       this.bowlerNow = bowlerOf(Math.floor(i.balls / 6), this.bowlers);
       this.field = chooseField(this.state);
@@ -997,7 +918,7 @@ export class Cricket implements Session {
     this.phase = 'ready';
     this.taking = i.marks.length === 0;
     this.wait = this.pauseBefore + (this.taking ? TAKE : 0);
-    this.lets = this.sighs = false;
+    this.lets = this.bodies.sighs = false;
     this.clock = -RUNUP;
     this.slip = 0;
     this.told = this.taking
@@ -1012,7 +933,7 @@ export class Cricket implements Session {
     this.barAt = undefined;
     this.replayed = false;
     this.tapped = false;
-    this.hero = undefined;
+    this.bodies.hero = undefined;
     this.keyAim = this.keyLong = 0;
     this.calls = '';
     this.ranAt = -9;
@@ -1023,84 +944,9 @@ export class Cricket implements Session {
   }
 
   /** Seconds before he may run in. */
-  private get pauseBefore() {
+  get pauseBefore() {
     return this.batting ? 1.3 : 0.25;
   }
-  /** Before the ball: how the match stands, when nobody speaks. */
-  private before(m: Match) {
-    const { talk } = this;
-    talk.turn();
-    talk.clear();
-    const left = ballsLeft(m),
-      n = needed(m);
-    const { balls, freeHit, striker } = now(m);
-    if (freeHit) return;
-    if (left === 1) {
-      talk.say('lastball', { fresh: 2 });
-      if (n !== undefined) talk.need(n, 1);
-    } else if (left === 6 && m.rules.overs > 1)
-      talk.say('lastover', { fresh: 2 });
-    else if (n !== undefined && left <= 5) talk.need(n, left);
-    // Who comes on: a bowler of theirs with the over, a batter of theirs when he comes in.
-    else if (this.batting && balls % 6 === 0)
-      talk.say(`by-${this.bowlerNow.name}` as Slot, { fresh: 3 });
-    else if (!this.batting && !this.met.has(striker)) {
-      this.met.add(striker);
-      talk.say(`in-${THEM[striker]!.name}` as Slot, { fresh: 3 });
-    } else if (n !== undefined && balls % 6 === 4)
-      talk.say(
-        n <= 6
-          ? 'near'
-          : n / left > 1.6
-            ? 'tight'
-            : n / left < 0.8
-              ? 'easy'
-              : 'near',
-      );
-    // Else a word while he runs in, not before every ball.
-    else if (balls % 2) talk.say('runup', { fresh: 2 });
-  }
-  /** What the ball before brought: two in a row are worth a word. */
-  private hitBefore: 4 | 6 | undefined;
-  /** After the ball: what came of it, what was bowled, and the answer. */
-  private callBall(d: Done, real: ReturnType<typeof count>, kind: Slot) {
-    const { talk } = this;
-    const m = this.match!;
-    const { stroke } = d;
-    if (d.out && !real.out) talk.say('saved', { now: true });
-    else if (real.out) {
-      talk.say(real.out, { now: true });
-      talk.say('wicket+', { fresh: 7 });
-    } else if (d.extra) talk.say(d.extra, { now: true });
-    else if (real.boundary) {
-      const four = real.boundary === 4;
-      const again = this.hitBefore === real.boundary;
-      if (stroke)
-        talk.say(
-          four
-            ? fourSlots(stroke, again)
-            : sixSlots(stroke, d.over ?? 8, again),
-        );
-      else talk.say(four ? 'four' : 'six');
-      talk.say(four ? 'four+' : 'six+', { fresh: 6 });
-    } else if (this.live.close) talk.say('home');
-    else if (real.runs)
-      talk.say(real.runs === 1 ? 'one' : real.runs === 2 ? 'two' : 'three');
-    else {
-      // A good one has its name; a quiet ball needs few words, or none.
-      const missed = stroke?.grade === 'miss';
-      const turn = this.balls % 3;
-      if (missed) talk.say('beaten', { now: true });
-      if (missed || turn === 0) talk.say(kind, { fresh: 3 });
-      else if (turn === 1) talk.say('dot');
-      else talk.say('dot+', { fresh: 2.6 });
-    }
-    this.hitBefore = real.boundary;
-    const { balls } = now(m);
-    if (balls % 6 === 0 && balls && !inningsOver(m))
-      talk.say('over', { fresh: 5 });
-  }
-
   private myBall(let_?: ReturnType<typeof letGo>): Delivery {
     const { mark, ground } = this;
     return delivery(
@@ -1137,74 +983,62 @@ export class Cricket implements Session {
       who.root.visible = true;
     };
     for (const who of stage.athletes) who.root.visible = false;
-    this.seat();
+    this.bodies.seat();
     // Side-on: the bat's side (−x of the body) towards the bowler.
     const [a0, b0] = this.taking ? [crease - 7.6, 2.1] : [crease - 0.02, 0.36];
     const [a1, b1] = this.taking ? [-crease - 7, 2.6] : [-crease - 0.15, 1.5];
     if (this.taking) {
-      put(this.pair[0]!, a0, b0, stage.yawTo(a0, b0, crease, 0), RUN_WITH_BAT);
-      put(this.pair[1]!, a1, b1, stage.yawTo(a1, b1, -crease, 1), RUN_WITH_BAT);
+      put(
+        this.bodies.pair[0]!,
+        a0,
+        b0,
+        stage.yawTo(a0, b0, crease, 0),
+        RUN_WITH_BAT,
+      );
+      put(
+        this.bodies.pair[1]!,
+        a1,
+        b1,
+        stage.yawTo(a1, b1, -crease, 1),
+        RUN_WITH_BAT,
+      );
     } else {
-      put(this.pair[0]!, a0, b0, away + Math.PI / 2, BAT_READY);
-      put(this.pair[1]!, a1, b1, away, RUN_WITH_BAT);
+      put(this.bodies.pair[0]!, a0, b0, away + Math.PI / 2, BAT_READY);
+      put(this.bodies.pair[1]!, a1, b1, away, RUN_WITH_BAT);
     }
-    put(this.umpire, -half - 1.7, 0.95, away, FREE_HANDS);
-    this.men = [
-      ...this.fielders,
-      this.keeper,
-      this.batting ? this.theirBowler : this.you,
+    put(this.bodies.umpire, -half - 1.7, 0.95, away, FREE_HANDS);
+    this.bodies.men = [
+      ...this.bodies.fielders,
+      this.bodies.keeper,
+      this.batting ? this.bodies.theirBowler : this.bodies.you,
     ];
     play.men.forEach((m, k) => {
       if (k === play.bowler)
-        put(this.men[k]!, -crease - runLeft(RUNUP), -0.75, away, FREE_HANDS);
+        put(
+          this.bodies.men[k]!,
+          -crease - runLeft(RUNUP),
+          -0.75,
+          away,
+          FREE_HANDS,
+        );
       else
         put(
-          this.men[k]!,
+          this.bodies.men[k]!,
           m.x,
           m.z,
           k === play.keeper ? home : stage.yawTo(m.x, m.z, crease, 0),
           k === play.keeper ? CROUCH : FIELD_READY,
         );
     });
-    this.dress(this.batting);
+    this.bodies.dress(this.batting);
     this.wickets.forEach((w) => w.reset());
     this.carried = true;
     this.off.set(0, 0, 0);
     this.streak.clear();
-    this.cutIn = Infinity;
-    this.view(at, look);
+    this.lens.cutIn = Infinity;
+    this.lens.view(at, look);
     stage.cutTo(at, look);
   }
-  /** Bat, pads and helmet come off while you bowl. */
-  private dress(on: boolean) {
-    if (on && !this.geared) for (const o of this.gear) o.visible = true;
-    this.geared = on;
-  }
-  /** Who of the drawn people is which batter. */
-  private seat() {
-    const m = this.match;
-    if (!m) {
-      this.pair = [this.ours[0]!, this.ours[1]!];
-      return;
-    }
-    const i = now(m);
-    const pool = this.batting ? this.ours : this.theirs;
-    const two = [i.striker, i.other];
-    for (const n of this.seats.keys())
-      if (!two.includes(n)) this.seats.delete(n);
-    for (const n of two) {
-      if (this.seats.has(n)) continue;
-      const taken = [...this.seats.values()];
-      const free = pool.filter(
-        (a) =>
-          !taken.includes(a) &&
-          (!this.batting || (a === this.you) === (n === 0)),
-      );
-      this.seats.set(n, free[0]!);
-    }
-    this.pair = two.map((n) => this.seats.get(n)!);
-  }
-
   // ------------------------------------------------------------------ the hands
 
   /** Direction of the shot for a view; 0 straight, + the off side. */
@@ -1265,6 +1099,11 @@ export class Cricket implements Session {
 
   update(dt: number) {
     if (this.done || this.left) return;
+    if (this.editor.open) {
+      const s = this.editor.update(dt, this.ctx.input);
+      if (s !== 'open') this.fieldSet(s === 'saved');
+      return;
+    }
     if (this.paused) return this.choose(this.paused);
     if (this.resumeIn > 0) {
       this.resumeIn -= dt;
@@ -1282,11 +1121,11 @@ export class Cricket implements Session {
     this.steer(dt);
     this.coming =
       this.phase === 'ready' &&
-      this.arrival.waits(dt, this.men, this.ctx.renderer);
+      this.arrival.waits(dt, this.bodies.men, this.ctx.renderer);
     if (!this.coming) this.wait -= dt;
     switch (this.phase) {
       case 'menu':
-        this.flown += dt;
+        this.lens.flown += dt;
         break;
       case 'walk':
       case 'toss':
@@ -1305,6 +1144,11 @@ export class Cricket implements Session {
         this.hands();
         this.go(this.clock);
         this.live.follow(this.play.news());
+        break;
+      case 'appeal':
+        this.clock += d;
+        this.go(this.clock);
+        if (this.wait < 0) this.decides();
         break;
       case 'result':
         this.clock += d;
@@ -1334,12 +1178,13 @@ export class Cricket implements Session {
         break;
     }
     if (this.done) return;
-    this.people(d);
+    this.bodies.update(d);
     for (const w of this.wickets) w.update(d);
     this.stage.update(d, this.shown.position);
-    if (!this.geared) for (const o of this.gear) o.visible = false;
+    if (!this.bodies.geared)
+      for (const o of this.bodies.gear) o.visible = false;
     this.draw(d);
-    this.film(dt);
+    this.lens.film(dt);
     this.tell(dt);
   }
   /** Seconds until the next piece of the crowd's hum. */
@@ -1400,7 +1245,7 @@ export class Cricket implements Session {
     const { input } = this.ctx;
     if (this.taking && this.takesField()) return;
     if (this.batting) {
-      const striker = this.pair[0]!;
+      const striker = this.bodies.pair[0]!;
       if (this.wait < 1.2 && !this.tapped) {
         this.tapped = true;
         striker.play(TAP);
@@ -1414,10 +1259,10 @@ export class Cricket implements Session {
     for (let i = 0; i < KINDS.length; i += 1)
       if (input.consume(`choice${(i + 1) as 1}`)) this.kind = i;
     if (input.consume('choice9')) {
-      const i = FIELDS.findIndex((f) => f.id === this.field);
-      this.field = FIELDS[(i + 1) % FIELDS.length]!.id;
+      this.field = nextField(this.field);
       this.play = this.newPlay();
     }
+    if (JOINED.field && input.consume('tackle')) return this.setField();
     if (this.wait >= 0) return;
     // Held a little too early: he runs in as soon as he may.
     const e = input.take('primary', 0.6);
@@ -1498,8 +1343,8 @@ export class Cricket implements Session {
     this.phase = 'play';
     this.speed = Math.round(this.play.ball.speed * 3.6);
     this.streak.tint(kindOf(this.play.setup.delivery.kind).tint);
-    if (this.play.setup.delivery.noball) this.umpire.play(SIGNAL_NOBALL);
-    this.stage.sound('swing', this.men[this.play.bowler]!.at, {
+    if (this.play.setup.delivery.noball) this.bodies.umpire.play(SIGNAL_NOBALL);
+    this.stage.sound('swing', this.bodies.men[this.play.bowler]!.at, {
       strength: 0.3,
     });
     this.thinkIn = 0;
@@ -1562,7 +1407,7 @@ export class Cricket implements Session {
     const { stage } = this;
     const { ball } = play;
     const live = this.phase === 'play';
-    const where = stage.p(ball.x, ball.z, ball.y, q);
+    const where = stage.p(ball.x, ball.z, ball.y, this.bodies.seen);
     // Seconds this frame is already past the event.
     const late = Math.max(0, this.clock - play.t);
     switch (e.type) {
@@ -1574,7 +1419,7 @@ export class Cricket implements Session {
         if (live && play.bounces === 1) this.live.landed();
         break;
       case 'swing': {
-        const who = this.pair[0]!;
+        const who = this.bodies.pair[0]!;
         const s = e.stroke;
         const inTime = Math.max(0.03, e.in - late);
         stage.sound('swing', who.at, { strength: 0.6 });
@@ -1617,14 +1462,15 @@ export class Cricket implements Session {
         // A clean one: they know it at once.
         if (live && s.grade === 'perfect' && s.shot !== 'block')
           this.roar('crowd-ooh', 0.5, 0.15);
-        this.cutIn = Math.abs(s.angle) > 75 * DEG ? play.t + 0.16 : Infinity;
+        this.lens.cutIn =
+          Math.abs(s.angle) > 75 * DEG ? play.t + 0.16 : Infinity;
         break;
       }
       case 'pads':
         stage.sound('ball-catch', where, { strength: 0.8 });
         if (live) {
           stage.sound('cricket-appeal', where, { delay: 0.12 });
-          this.appeals();
+          this.bodies.appeals();
         }
         break;
       case 'stumps':
@@ -1711,9 +1557,29 @@ export class Cricket implements Session {
     w.knock(4, 1.2 + r(), 2.2 + r(), 0.5 + r(), 9, 12 * r(), 13);
   }
 
-  /** The ball is dead: count it and say what it was. */
+  /** What the umpire says to the appeal for this ball. */
+  private onField = false;
+  /** The ball is dead: count it, or ask the umpire first. */
   private over(play: Play) {
+    const { appeal, extra } = play.done!;
+    const { freeHit } = now(this.match!);
+    if (
+      !JOINED.review ||
+      !reviewable(appeal, { freeHit, noball: extra === 'noball' })
+    )
+      return this.settle(play);
+    this.onField = umpire(appeal, play.plan, this.ctx.random() * 2 - 1);
+    this.phase = 'appeal';
+    this.wait = UMPIRE;
+  }
+  private decides() {
+    const { play } = this;
+    this.settle(play, decide(play.done!.appeal!, this.onField));
+  }
+  /** The last word about the ball: count it, once, and say what it was. */
+  private settle(play: Play, decision?: Decision) {
     const m = this.match!;
+    if (decision) play.done = settled(play.done!, decision);
     const d = play.done!;
     const free = now(m).freeHit;
     const real = count(m, d);
@@ -1750,84 +1616,41 @@ export class Cricket implements Session {
       sub,
       tone: good === undefined ? 'plain' : good ? 'good' : 'bad',
     };
-    this.callBall(d, real, b.kind);
+    this.announcer.callBall(d, real, b.kind);
     this.phase = 'result';
     this.wait = real.out ? 3.2 : real.boundary ? 2.8 : 1.5;
     this.skipAt = this.wait - 0.6;
     this.calls = '';
     if (good !== undefined) stage.crowd?.react(good ? 0 : 1, true);
     else if (real.runs) stage.crowd?.react(batting ? 0 : 1);
-    const { umpire } = this;
-    this.sighs = !real.out && d.stroke?.grade === 'miss';
+    const { umpire } = this.bodies;
+    this.bodies.sighs = !real.out && d.stroke?.grade === 'miss';
     if (d.extra === 'wide') umpire.play(SIGNAL_WIDE);
     if (real.out) {
       umpire.play(SIGNAL_OUT);
-      const holder = this.men[play.holder];
-      this.hero = d.out === 'caught' && holder ? holder : this.men[play.bowler];
-      this.joy = 0;
-      for (const f of this.men)
+      const holder = this.bodies.men[play.holder];
+      this.bodies.hero =
+        d.out === 'caught' && holder ? holder : this.bodies.men[play.bowler];
+      this.bodies.joy = 0;
+      for (const f of this.bodies.men)
         if (f !== holder && !f.busy)
-          f.play(f === this.hero ? APPEAL : CHEER, this.ctx.random() * 0.2);
-      this.pair[real.partner ? 1 : 0]!.play(DISMAY, 0, 0.9);
+          f.play(
+            f === this.bodies.hero ? APPEAL : CHEER,
+            this.ctx.random() * 0.2,
+          );
+      this.bodies.pair[real.partner ? 1 : 0]!.play(DISMAY, 0, 0.9);
       if (d.out === 'caught')
-        stage.sound('cricket-appeal', this.men[play.holder]!.at);
+        stage.sound('cricket-appeal', this.bodies.men[play.holder]!.at);
       this.roar('crowd-roar', batting ? 0.75 : 1, 0.1);
     } else if (real.boundary) {
       umpire.play(real.boundary === 6 ? SIGNAL_SIX : SIGNAL_FOUR);
-      for (const who of this.pair) {
+      for (const who of this.bodies.pair) {
         who.stand(RUN_WITH_BAT);
         who.play(RAISE_BAT);
       }
-      this.men[play.bowler]!.play(DISMAY, 0, 0.9);
+      this.bodies.men[play.bowler]!.play(DISMAY, 0, 0.9);
     }
     this.replayed = !(real.out || real.boundary === 6);
-  }
-
-  /** Bowler and keeper ask the umpire, arms out. */
-  private appeals() {
-    for (const k of [this.play.bowler, this.play.keeper]) {
-      const who = this.men[k]!;
-      if (!who.busy || k === this.play.bowler) who.play(APPEAL);
-    }
-  }
-  /** Who took the wicket, and for how long they have been glad (s). */
-  private hero: Athlete | undefined;
-  private joy = 0;
-  /** After a wicket everybody runs to the one who took it. */
-  private rejoice(dt: number) {
-    const { hero, stage } = this;
-    if (!hero || this.phase !== 'result') {
-      if (hero) for (const who of this.men) who.hop = 0;
-      this.hero = undefined;
-      return false;
-    }
-    this.joy += dt;
-    this.men.forEach((who, k) => {
-      if (who === hero) {
-        who.push(dt, 0, 0);
-        who.hop =
-          Math.max(0, 0.26 * Math.sin(this.joy * 7)) * Number(this.joy < 1.8);
-        if (!who.busy) who.play(CHEER);
-        return;
-      }
-      const turn = (k / this.men.length) * Math.PI * 2;
-      const x = hero.at.x + Math.cos(turn) * 1.35,
-        z = hero.at.z + Math.sin(turn) * 1.35;
-      const left = who.go(dt, x, z, 5.6, 9);
-      who.stand(FREE_HANDS);
-      who.face(
-        dt,
-        Math.atan2(-(hero.at.x - who.at.x), -(hero.at.z - who.at.z)),
-        8,
-      );
-      who.hop = left < 3 ? Math.max(0, 0.2 * Math.sin(this.joy * 6.5 + k)) : 0;
-      if (!who.busy && left < 4) who.play(CHEER, 0.1 * (k % 3));
-    });
-    this.bats(dt);
-    if (!this.umpire.busy) this.umpire.push(dt, 0, 0);
-    for (const who of stage.athletes) stage.p(0, 0, 1.4, who.look);
-    for (const who of this.men) who.look.copy(hero.at).setY(hero.at.y + 1.5);
-    return true;
   }
 
   private after() {
@@ -1844,7 +1667,7 @@ export class Cricket implements Session {
     const play = (this.play = new Play(old.setup));
     play.on = (e) => this.hear(e, play);
     for (const i of old.inputs)
-      if (i.do === 'swing') play.swing(i.at, i.aim, i.how);
+      if (i.do === 'swing') play.swing(i.at, i.aim, i.how, i);
       else play.call(i.at, i.do);
     // A run out is worth seeing at its end, everything else at the bat.
     const from =
@@ -1855,20 +1678,10 @@ export class Cricket implements Session {
     this.go(from);
     this.carried = false;
     this.wait = old.done?.boundary ? 3.4 : 3;
-    this.settlePeople();
-    this.view(at, look);
+    this.bodies.settlePeople();
+    this.lens.view(at, look);
     this.stage.cutTo(at, look);
   }
-  /** Puts everybody where the play has them, without running there. */
-  private settlePeople() {
-    const { stage, play } = this;
-    play.men.forEach((m, k) => {
-      stage.p(m.x, m.z, 0, p);
-      const who = this.men[k]!;
-      who.place(p.x, stage.court.y, p.z, who.yaw);
-    });
-  }
-
   private onwards() {
     const m = this.match!;
     this.word = '';
@@ -1897,7 +1710,7 @@ export class Cricket implements Session {
         tone: 'plain',
       };
       this.phase = 'break';
-      this.hitBefore = undefined;
+      this.announcer.hitBefore = undefined;
       this.talk.say('break', { now: true });
       this.wait = 5;
       this.skipAt = this.wait - 0.8;
@@ -1935,241 +1748,6 @@ export class Cricket implements Session {
     };
   }
 
-  // ------------------------------------------------------------------- people
-
-  private people(dt: number) {
-    // They walk by themselves (src/minigames/cricket/entrance.ts).
-    if (this.phase === 'walk' || this.phase === 'toss') return;
-    if (this.rejoice(dt)) return;
-    const { stage, play, ground } = this;
-    const { ball } = play;
-    const before = this.phase === 'ready' || this.phase === 'runup';
-    const bowler = this.men[play.bowler]!;
-    if (before || this.phase === 'menu')
-      q.copy(bowler.at).setY(stage.court.y + 1.3);
-    else stage.p(ball.x, ball.z, ball.y, q);
-    for (const who of stage.athletes) who.look.copy(q);
-    if (before || this.phase === 'menu')
-      stage.p(ground.crease, 0, 1.4, bowler.look);
-    for (let k = 0; k < this.men.length; k += 1)
-      if (k === play.bowler) this.bowls(dt, bowler);
-      else this.fields(dt, k);
-    this.bats(dt);
-    // After a boundary they turn to the people in front of them.
-    if (this.phase === 'result' && play.done?.boundary)
-      for (const who of this.pair) who.face(dt, stage.yaw + Math.PI, 5);
-    if (!this.umpire.busy) this.umpire.push(dt, 0, 0);
-  }
-
-  /** Runs in, bowls, follows through; then he is a fielder like the others. */
-  private bowls(dt: number, who: Athlete) {
-    const { stage, play, ground } = this;
-    if (this.phase === 'menu') return who.push(dt, 0, 0);
-    // Counted from the moment the ball should have left.
-    const arm = this.clock + (this.phase === 'runup' ? 0 : this.slip);
-    const m = play.men[play.bowler]!;
-    const k = clamp(arm, 0, 1);
-    const a =
-      -ground.crease -
-      runLeft(Math.max(0, -arm)) +
-      (m.home[0] + ground.crease) * (1 - (1 - k) ** 2) +
-      (m.x - m.home[0]);
-    const b = -0.75 + (m.home[1] + 0.75) * k + (m.z - m.home[1]);
-    stage.p(a, b, 0, p);
-    who.follow(dt, p.x, p.z);
-    if (this.phase === 'runup' && !who.busy && arm >= -BOWL.contact)
-      who.play(BOWL, arm + BOWL.contact);
-    if (arm < 1 || play.phase === 'flight') who.face(dt, stage.yaw);
-    else this.acts(dt, play.bowler, who);
-    if (arm < 0 && who.footfall > 1.4)
-      stage.dust.puff(
-        who.at.x,
-        stage.court.y,
-        who.at.z,
-        0.16,
-        CLAY,
-        0,
-        0,
-        this.ctx.random,
-      );
-  }
-
-  private fields(dt: number, k: number) {
-    const { stage, play } = this;
-    const who = this.men[k]!,
-      m = play.men[k]!;
-    stage.p(m.x, m.z, 0, p);
-    // A new field: they walk there.
-    if (Math.hypot(p.x - who.at.x, p.z - who.at.z) > 0.7)
-      who.go(dt, p.x, p.z, 7);
-    else who.follow(dt, p.x, p.z);
-    if (k === play.keeper && this.phase !== 'ready')
-      who.stand(this.clock > 0.35 ? FIELD_READY : CROUCH);
-    this.acts(dt, k, who);
-  }
-
-  /** Turning, catching, picking up and throwing. */
-  private acts(dt: number, k: number, who: Athlete) {
-    const { stage, play, ground } = this;
-    const { ball } = play;
-    const left = play.due - play.t;
-    const speed = Math.hypot(who.vx, who.vz);
-    const toBall = Math.atan2(-(q.x - who.at.x), -(q.z - who.at.z));
-    const mine = k === play.chaser && play.holder < 0 && !play.flying;
-    // Down again after a jump.
-    who.hop = Math.max(0, who.hop - 2.4 * dt);
-    if (play.holder === k && play.away) {
-      stage.p((play.due - play.t < 2 ? 1 : -1) * ground.half, 0, 0, p);
-      who.face(dt, Math.atan2(-(p.x - who.at.x), -(p.z - who.at.z)), 8);
-      // Straight up from the knee, when it has to go fast.
-      const up = who.motion === KNEE_STOP && who.untilContact < -0.3;
-      if ((!who.busy || up) && left < THROW.contact)
-        who.playFor(THROW, Math.max(0.05, left));
-      return;
-    }
-    who.face(
-      dt,
-      speed > 1.4 && !(mine && left < 0.45)
-        ? Math.atan2(-who.vx, -who.vz)
-        : toBall,
-      speed > 1.4 ? 9 : 5,
-    );
-    if (play.phase === 'dead' && play.done?.out) return;
-    let motion: Motion | undefined,
-      due = left;
-    if (play.phase === 'live' && mine && play.catching) {
-      const h = Math.max(0.1, ball.y + ball.vy * left - 4.9 * left * left);
-      const side = this.sideOf(who);
-      motion = play.diving ? (side > 0 ? DIVE_RIGHT : DIVE_LEFT) : catchFor(h);
-      // Over the head: off the ground for it.
-      if (motion === CATCH && h > 1.9 && left < 0.3)
-        who.hop = Math.max(who.hop, 0.34 * (1 - (left / 0.3) ** 2));
-    } else if (play.phase === 'live' && mine) {
-      if (left > -0.1 && ball.y < 1.2)
-        // Once he is down he stays with it, however slow the ball gets.
-        motion =
-          who.motion === KNEE_STOP || (!who.busy && ball.speed > 9)
-            ? KNEE_STOP
-            : PICK_UP;
-    } else if (play.flying) {
-      const end = play.flying === 1 ? play.keeper : play.bowler;
-      if (k === end) motion = CATCH;
-    } else if (
-      k === play.keeper &&
-      play.phase === 'flight' &&
-      ball.x > batPlane(ground) - 1 &&
-      play.stroke?.grade !== 'perfect' &&
-      play.hitAt === Infinity
-    ) {
-      due = (play.men[k]!.x - 0.45 - ball.x) / Math.max(2, ball.vx);
-      motion = catchFor(
-        Math.max(0.1, ball.y + ball.vy * due - 4.9 * due * due),
-      );
-    }
-    if (!motion) return;
-    if (!who.busy && due < motion.contact)
-      who.playFor(motion, Math.max(0.05, due));
-    if (who.motion !== motion) return;
-    who.aiming = true;
-    const t = Math.max(0, due);
-    stage.p(
-      ball.x + ball.vx * t,
-      ball.z + ball.vz * t,
-      Math.max(
-        0.05,
-        ball.rolling ? ball.y : ball.y + ball.vy * t - 4.9 * t * t,
-      ),
-      who.aim,
-    );
-  }
-  /** Is the ball to the right of somebody (+) or to the left? */
-  private sideOf(who: Athlete) {
-    const { ball } = this.play;
-    const t = Math.max(0, this.play.due - this.play.t);
-    this.stage.p(ball.x + ball.vx * t, ball.z + ball.vz * t, 0, p);
-    return who.local(p, p).x;
-  }
-
-  private bats(dt: number) {
-    const { stage, play, ground } = this;
-    const [striker, partner] = this.pair as [Athlete, Athlete];
-    const { crease } = ground;
-    if (this.taking) {
-      // From the edge of the pitch to the two ends.
-      for (const [who, a, b] of [
-        [striker, crease - 0.02, 0.36],
-        [partner, -crease - 0.15, 1.5],
-      ] as const) {
-        stage.p(a, b, 0, p);
-        const left = who.go(dt, p.x, p.z, 2.4, 6);
-        const bat = stage.yaw + (who === striker ? Math.PI / 2 : 0);
-        who.face(
-          dt,
-          left > 0.5 ? Math.atan2(-(p.x - who.at.x), -(p.z - who.at.z)) : bat,
-          6,
-        );
-        if (left < 0.3 && who === striker) who.stand(BAT_READY);
-      }
-      return;
-    }
-    if (this.sighs && this.phase === 'result' && !striker.busy) {
-      this.sighs = false;
-      striker.play(LOOK_BACK);
-    }
-    if (play.phase === 'flight' || this.phase === 'menu') {
-      if (
-        this.lets &&
-        this.phase === 'play' &&
-        !striker.busy &&
-        !play.passed &&
-        this.clock > play.plan.bat - 0.42
-      )
-        // Under a bouncer at the body, otherwise the bat out of the way.
-        striker.playFor(
-          play.plan.height > 1.05 && Math.abs(play.plan.line) < 0.4
-            ? DUCK
-            : LEAVE,
-          play.plan.bat - this.clock,
-        );
-      if (
-        this.phase === 'play' &&
-        !striker.busy &&
-        !play.stroke &&
-        !this.lets &&
-        !play.passed &&
-        this.clock > play.plan.bat - 0.62
-      )
-        // High at the back, so that the click brings a whole swing down.
-        striker.windUp(BAT_DRIVE, 0.2);
-      if (play.passed) striker.relax();
-      striker.push(dt, 0, 0);
-      // The partner backs up while the ball is on its way.
-      const out = clamp((this.clock - 0.1) / 0.6, 0, 1) * 0.9;
-      stage.p(-crease - 0.15 + out, 1.5, 0, p);
-      partner.follow(dt, p.x, p.z);
-      return;
-    }
-    play.runners.forEach((r, i) => {
-      const who = i ? partner : striker;
-      const runs = r.v > 0.6;
-      const lane = i ? 1.6 : 0.95;
-      const b0 = stage.b(who.at.x, who.at.z);
-      const b = runs ? b0 + clamp(lane - b0, -2.2 * dt, 2.2 * dt) : b0;
-      stage.p(r.x - (i ? 0.15 : 0.02), b, 0, p);
-      who.follow(dt, p.x, p.z);
-      if (runs) {
-        who.stand(RUN_WITH_BAT);
-        // Whatever the arms were doing, the legs have to go now.
-        if (who.motion && who.motion !== DISMAY && who.untilContact < -0.12)
-          who.t = Math.max(who.t, who.motion.seconds - 0.3);
-        stage.p(r.end * ground.half, lane, 0, p);
-        who.face(dt, Math.atan2(-(p.x - who.at.x), -(p.z - who.at.z)), 11);
-      } else if (!who.busy && (i || play.legs)) {
-        who.face(dt, Math.atan2(-(q.x - who.at.x), -(q.z - who.at.z)), 5);
-      }
-    });
-  }
-
   // ------------------------------------------------------------------ pictures
 
   private draw(dt: number) {
@@ -2185,9 +1763,9 @@ export class Cricket implements Session {
     const intro = this.intro || this.taking;
     const waits = this.phase === 'ready' || this.phase === 'runup' || intro;
     const hand = waits
-      ? this.men[play.bowler]
+      ? this.bodies.men[play.bowler]
       : play.holder >= 0
-        ? this.men[play.holder]
+        ? this.bodies.men[play.holder]
         : undefined;
     if (hand) {
       hand.palm(1, p);
@@ -2301,7 +1879,7 @@ export class Cricket implements Session {
     return this.phase === 'play' && this.play.phase === 'flight';
   }
   /** Before the first ball. */
-  private get intro() {
+  get intro() {
     return (
       this.phase === 'menu' || this.phase === 'walk' || this.phase === 'toss'
     );
@@ -2309,148 +1887,6 @@ export class Cricket implements Session {
   /** A ring closes round the right moment, too. */
   private get helped() {
     return this.level !== 'hard';
-  }
-
-  /** Your player beside the menu, which has the left of the picture. */
-  private portrait(from: Vector3, to: Vector3) {
-    const { stage, ground, batting } = this;
-    const t = Math.min(1, this.flown / 9);
-    const drift = 0.5 * (1 - (1 - t) ** 2);
-    const [a, b] = batting
-      ? [ground.crease - 0.02, 0.36]
-      : [-ground.crease - runLeft(RUNUP), -0.75];
-    if (batting) {
-      stage.p(a - 3.6 + drift, b + 2.3 - drift, 1.05, from);
-      stage.p(a + 0.35, b - 1.65, 1.12, to);
-    } else {
-      stage.p(a + 3.6 - drift, b - 2.1 + drift, 1.2, from);
-      stage.p(a - 0.4, b + 1.65, 1.2, to);
-    }
-  }
-
-  /** The place the ball is played from: behind the striker or the bowler. */
-  private view(from: Vector3, to: Vector3) {
-    const { stage, ground } = this;
-    const { half } = ground;
-    if (this.taking && this.phase === 'ready') {
-      // Over the stumps: the batters come towards us, the others run out.
-      const k = clamp((this.wait - this.pauseBefore) / TAKE, 0, 1);
-      stage.p(half + 3.6, 2.9 - 1.2 * k, 1.35 + 0.5 * k, from);
-      stage.p(half - 7, 0.7, 1.3, to);
-    } else if (this.phase === 'menu') this.portrait(from, to);
-    else if (this.intro) this.entrance.view(from, to);
-    else if (this.phase === 'replay') {
-      const out = this.play.done?.out ?? this.last?.word;
-      if (out === 'BOWLED!' || out === 'bowled') {
-        stage.p(half + 2.2, 1.5, 1, from);
-        stage.p(half - 3, 0, 0.7, to);
-      } else {
-        stage.p(half - 6.5, 4.6, 1.5, from);
-        stage.p(half - 1, 0, 1, to);
-      }
-    } else if (this.batting) {
-      stage.p(half + 5.3, 0.95, 2.75, from);
-      stage.p(half - 9.5, -0.1, 0.72, to);
-    } else {
-      stage.p(-half - 6.4, -1.5, 3.7, from);
-      stage.p(half - 5.5, -0.1, 0.4, to);
-    }
-  }
-
-  private film(dt: number) {
-    const { stage, play, ground, shown } = this;
-    this.view(at, look);
-    let fov =
-        this.phase === 'menu' ? 34 : this.intro ? 44 : this.batting ? 42 : 28,
-      gaze = 3;
-    if (this.intro) return stage.film(dt, at, look, fov, 5, 5);
-    if (this.taking !== this.took) {
-      this.took = this.taking;
-      stage.cutTo(at, look);
-    }
-    if (this.taking) return stage.film(dt, at, look, 46, 4, 4);
-    const s = play.stroke;
-    const after =
-      (this.phase === 'play' ||
-        this.phase === 'result' ||
-        this.phase === 'end' ||
-        this.phase === 'break') &&
-      play.phase !== 'flight' &&
-      s &&
-      s.grade !== 'miss' &&
-      s.shot !== 'block';
-    if (this.phase === 'runup' && !this.batting) {
-      // Along with the bowler, a little.
-      const run = runLeft(RUNUP) - runLeft(Math.max(0, -this.clock));
-      stage.p(-ground.half - 6.4 + run * 0.2, -1.5, 3.7, at);
-    } else if (this.phase === 'play' && !this.batting && !after) {
-      stage.p(-ground.half - 4.2, -1.5, 3.7, at);
-    } else if (this.phase === 'replay') {
-      if (play.phase !== 'flight') {
-        look.copy(shown.position);
-        gaze = 7;
-      }
-      fov = 38;
-    } else if (after) {
-      // From the other side of the bat, so the ball runs away into the picture.
-      const back = s.angle + Math.PI;
-      const room = Math.min(7.5, reachOf(ground, back) - 1.2);
-      if (
-        Math.abs(s.angle) > 75 * DEG &&
-        play.t < this.cutIn &&
-        this.cutIn < 99
-      )
-        this.view(at, look);
-      else {
-        // The trees behind the wicket hang low: from there no higher than the
-        // place you bat from.
-        const under = Math.cos(s.angle) > 0;
-        const d = clamp(room, 2.6, under ? 6 : 7.5);
-        stage.p(
-          ground.crease - Math.cos(back) * d,
-          -Math.sin(back) * d,
-          under ? 2.6 : 3.5,
-          at,
-        );
-        look.copy(shown.position);
-        look.y = Math.max(look.y, stage.court.y + 0.4);
-        const far = Math.hypot(look.x - at.x, look.z - at.z);
-        const high = s.up > 0.3;
-        fov = clamp(54 - far * 0.65, high ? 38 : 26, 50);
-        // A high ball stays in the upper half: the ground is never lost.
-        look.y = Math.min(
-          look.y,
-          at.y + far * Math.tan(((fov / 2 - 5) * Math.PI) / 180),
-        );
-        gaze = 6;
-        if (this.cutIn < 99 && this.cutIn > 0) {
-          this.cutIn = -1;
-          stage.cutTo(at, look);
-        }
-      }
-    } else if (this.phase === 'result' && play.done?.out === 'bowled') {
-      stage.p(ground.half + 0.4, 0, 0.45, look);
-      fov = 30;
-    }
-    // The last look belongs to the one who did it: the face, not the back.
-    const star =
-      this.phase === 'result' && this.wait < (this.hero ? 2.3 : 1.9)
-        ? (this.hero ?? (play.done?.boundary ? this.pair[0] : undefined))
-        : undefined;
-    if (star) {
-      const a = stage.a(star.at.x, star.at.z),
-        b = stage.b(star.at.x, star.at.z);
-      // From the middle of the ground, where nothing stands in the way.
-      const side = a > -8 ? -1 : 1;
-      const d = this.hero ? 5.2 : 3.6;
-      stage.p(a + side * d, b - 1.2 * Math.sign(b || 1), 1.75, at);
-      stage.p(a, b, 1.3, look);
-      if (this.starred !== star) stage.cutTo(at, look);
-      fov = 40;
-      gaze = 6;
-    }
-    this.starred = star;
-    stage.film(dt, at, look, fov, 3, gaze);
   }
 
   // -------------------------------------------------------------------- words
@@ -2681,6 +2117,8 @@ export class Cricket implements Session {
   }
 
   dispose() {
+    this.lampsOff?.();
+    this.editor.dispose();
     this.sharpAgain();
     this.talk.silence();
     this.voice.leave();

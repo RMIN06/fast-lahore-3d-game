@@ -6,7 +6,9 @@ import { DEG, SIDES, wayFor } from './batting';
 import { batPlane, KINDS } from './bowling';
 import { cricket } from './game';
 import type { Cricket } from './game';
+import { JOINED } from './joined';
 import { target } from './match';
+import { Play } from './play';
 
 const venue = { id: 'x', label: 'x', y: 0, center: [0, 0] } as unknown as Venue;
 
@@ -78,6 +80,94 @@ describe('a cricket match from the first question to the last ball', () => {
         }
       }
   }, 180_000);
+
+  /** Every ball of a match must be counted exactly once. */
+  const counted = (seed: number, each?: (g: Cricket) => void) => {
+    const robot = new Robot({ seed, fps: 30, timing: 0.05 });
+    const game = cricket.start(
+      robot.context(venue, { seed }),
+      'match',
+    ) as Cricket;
+    const phases = new Set<string>();
+    let wrong = 0;
+    const marks = () =>
+      game.match?.innings.reduce((n, i) => n + i.marks.length, 0) ?? 0;
+    robot.play(game, player(1), 1500, (g) => {
+      phases.add(g.phase);
+      each?.(g);
+      // Not yet while it flies, or while the umpire thinks; then once.
+      const open = ['ready', 'runup', 'play', 'appeal'].includes(g.phase);
+      if (g.match && marks() !== g.balls - Number(open)) wrong += 1;
+    });
+    expect(game.result()).toBeDefined();
+    expect(marks()).toBe(game.balls);
+    expect(wrong).toBe(0);
+    game.dispose();
+    return phases;
+  };
+  test('every ball is counted once', () => {
+    for (const seed of [1, 2, 3, 4])
+      expect(counted(seed).has('appeal')).toBe(false);
+  }, 60_000);
+
+  test('an appeal waits for the umpire, and still counts once', () => {
+    JOINED.review = true;
+    try {
+      // Made by hand until `Play` tells of appeals: every ball that got by.
+      const phases = counted(2, ({ play }) => {
+        const { on } = play;
+        if ((play as { asked?: boolean }).asked) return;
+        (play as { asked?: boolean }).asked = true;
+        play.on = (e) => {
+          if (e.type === 'dead' && !play.stroke)
+            play.done!.appeal = {
+              kind: 'lbw',
+              touched: false,
+              pad: { at: [play.plan.bat, 0.4, play.plan.line], t: play.t },
+            };
+          on?.(e);
+        };
+      });
+      expect(phases.has('appeal')).toBe(true);
+    } finally {
+      JOINED.review = false;
+    }
+  }, 60_000);
+
+  test('the foot and the special stroke go into the replay', () => {
+    const { game } = run('batting', 1, { fps: 30 });
+    const play = new Play(game.play.setup);
+    play.swing(0.4, 0, 'ground', { foot: 'back', special: true });
+    play.swing(0.5, 0, 'ground');
+    expect(play.inputs).toEqual([
+      {
+        at: 0.4,
+        do: 'swing',
+        aim: 0,
+        how: 'ground',
+        foot: 'back',
+        special: true,
+      },
+      { at: 0.5, do: 'swing', aim: 0, how: 'ground' },
+    ]);
+  }, 30_000);
+
+  test('the light is a row of the setup once it is joined', () => {
+    JOINED.light = true;
+    try {
+      const robot = new Robot({ seed: 1 });
+      const game = cricket.start(robot.context(venue), 'batting') as Cricket;
+      const row = () => game.hud().setup!.rows.find((r) => r.id === 'light')!;
+      expect(row().options.length).toBeGreaterThan(1);
+      game.act(`light:${row().options.length - 1}`);
+      expect(row().at).toBe(row().options.length - 1);
+      game.act('light:0');
+      expect(row().at).toBe(0);
+      game.dispose();
+    } finally {
+      JOINED.light = false;
+    }
+  });
 
   test('the same hands play the same match at 20, 60 and uneven pictures', () => {
     const marks = ([20, 60, [20, 144]] as const).map((fps) => {

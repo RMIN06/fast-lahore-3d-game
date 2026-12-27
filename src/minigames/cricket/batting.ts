@@ -16,7 +16,21 @@ export type ShotName =
   | 'sweep'
   | 'glance'
   | 'block'
-  | 'big hit';
+  | 'big hit'
+  // Not played yet: `shotFor` does not know them.
+  | 'back-foot punch'
+  | 'flick'
+  | 'slog sweep'
+  | 'hook'
+  | 'upper cut'
+  | 'lofted drive';
+/** What the player may ask for besides the direction. */
+export interface Manner {
+  /** Without it the length of the ball decides. */
+  foot?: 'front' | 'back' | undefined;
+  /** The special stroke for this ball. */
+  special?: boolean | undefined;
+}
 export type Fit = 'right' | 'fair' | 'wrong';
 export type Grade = 'perfect' | 'good' | 'edge' | 'miss';
 
