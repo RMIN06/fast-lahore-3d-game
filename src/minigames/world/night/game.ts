@@ -342,13 +342,20 @@ class AfterDark extends WorldGame {
       if (e.code === 'KeyS' || e.code === 'ArrowDown') this.step(-1);
     });
   }
+  /** A cable that is in and a clamp that is taken want no hand any more. */
+  private wants(i: number) {
+    const c = this.open?.cables;
+    if (!c) return true;
+    return c.hand === undefined ? c.in[i] === undefined : !c.used(i);
+  }
   /** The keyboard moves the hand from one thing to the next, left to right. */
   private step(by: number) {
     const spots = this.open?.targets() ?? [];
-    if (!spots.length) return;
     const order = spots
       .map((p, i) => ({ i, x: -p.x + (p.y < 0.8 ? 5 : 0) }))
+      .filter(({ i }) => this.wants(i))
       .sort((a, b) => a.x - b.x);
+    if (!order.length) return;
     const at = order.findIndex((o) => o.i === this.picked);
     const next =
       order[
@@ -1259,10 +1266,7 @@ class AfterDark extends WorldGame {
       far = 0.115;
     spots.forEach((p, i) => {
       const d = Math.hypot(-p.x - this.pointer.x, p.y - this.pointer.y);
-      const taken = box.cables?.hand !== undefined && box.cables.used(i);
-      const empty =
-        box.cables?.hand === undefined && box.cables?.in[i] !== undefined;
-      if (d < far && !taken && !empty) [best, far] = [i, d];
+      if (d < far && this.wants(i)) [best, far] = [i, d];
     });
     this.picked = best;
     const spot = spots[best];
