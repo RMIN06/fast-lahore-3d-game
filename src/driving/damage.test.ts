@@ -223,17 +223,36 @@ afterEach(() => {
 
 describe('the part of driving', () => {
   test('both of a crash are damaged, and one hit told twice counts once', () => {
-    const { part } = s;
+    const { part, d } = s;
+    d.car = s.fleet.take(s.parked[0]!);
     driveEvents.crash(crash({ what: 'vehicle', other: 'yard:1' }));
     const a = part.ledger.get('yard:0')!.damage;
     expect(a).toBeCloseTo(35.2);
     expect(part.ledger.get('yard:1')!.damage).toBeCloseTo(35.2);
     driveEvents.crash(
-      crash({ vehicle: 'yard:1', other: 'yard:0', what: 'vehicle' }),
+      crash({
+        vehicle: 'yard:1',
+        driven: false,
+        other: 'yard:0',
+        what: 'vehicle',
+      }),
     );
+    expect(part.ledger.get('yard:1')!.damage).toBe(a);
     expect(part.ledger.get('yard:0')!.damage).toBe(a);
     driveEvents.crash(crash({ what: 'bush' }));
     expect(part.ledger.get('yard:0')!.damage).toBe(a);
+    // One that slides into the next: each tells its own.
+    driveEvents.crash(
+      crash({
+        vehicle: 'yard:2',
+        driven: false,
+        other: 'yard:3',
+        what: 'vehicle',
+        speed: 8,
+      }),
+    );
+    expect(part.ledger.get('yard:2')!.damage).toBeCloseTo(8.8);
+    expect(part.ledger.get('yard:3')).toBeUndefined();
   });
 
   test('damaged ones close by get a model, three at most, and give it back', () => {
