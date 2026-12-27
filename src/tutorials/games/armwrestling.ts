@@ -178,6 +178,8 @@ interface Look {
   mood?: Mood;
   /** The friends throw their arms up: 0..1. */
   joy?: number;
+  /** Nobody stands on the left: signs hang there. */
+  room?: boolean;
   /** Drawn on the table, under the arms. */
   marks?: (c: C) => void;
 }
@@ -195,6 +197,7 @@ function scene(c: C, t: number, look: Look): Point {
       );
   wall(c);
   FRIENDS.forEach(([x, who, turn], i) => {
+    if (look.room && x < X) return;
     const hop = joy * Math.abs(Math.sin(t * 6 + i)) * 0.03;
     person(c, {
       x,
@@ -531,6 +534,7 @@ function block(c: C, t: number) {
   const p = scene(c, t, {
     lean,
     work: pushes ? 1 : 0.3,
+    room: true,
     mood: pushes
       ? 'angry'
       : t > 6
@@ -614,6 +618,7 @@ function letGo(c: C, t: number) {
   const p = scene(c, t, {
     lean,
     work: pushes ? 1 : 0.3,
+    room: true,
     mood: pushes ? 'angry' : t > 3.8 && t < 5.6 ? 'happy' : 'plain',
   });
   blockRing(c, t, p, TIRED, holds);
