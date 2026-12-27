@@ -196,7 +196,7 @@ class Page {
       'p',
       side,
       'field-lead',
-      'The match waits. Put your five men where you want them.',
+      'The match waits. Put your five men where you want them, not on the red.',
     );
     const ready = put('div', side, 'field-ready');
     put('span', ready, '', 'Start from');
@@ -229,7 +229,7 @@ class Page {
     back.append('Back');
     const help = put('div', side, 'field-help');
     for (const [key, does] of [
-      ['W A S D or arrows', 'move the yellow man'],
+      ['W A S D or arrows', 'move the man'],
       ['Shift', 'faster'],
       ['E', 'next man'],
       ['Mouse', 'drag a man'],
@@ -277,6 +277,7 @@ class Page {
     draw('polygon', clip, { points: line });
     draw('polygon', plan, { points: line, class: 'is-grass' });
     const grass = draw('g', plan, { 'clip-path': 'url(#field-edge)' });
+    draw('polygon', plan, { points: line, class: 'is-edge' });
     const bat = { cx: 0, cy: down(crease) };
     draw('circle', grass, { ...bat, r: RULES.deep, class: 'is-near' });
     // Where nobody may stand.
@@ -298,8 +299,8 @@ class Page {
     const word = (x: number, y: number, text: string, cls = 'is-word') =>
       draw('text', plan, { x, y, class: cls }, text);
     word(0, 34, 'Straight');
-    word(-21, 22.5, 'In front');
-    word(21, 22.5, 'In front');
+    word(-15, 25, 'In front');
+    word(15, 25, 'In front');
     word(0, RULES.deep - crease + 2.6, 'Deep: outside this ring', 'is-ring');
     word(0, top + 3, 'Behind the bat', 'is-out');
     const corner = (z: number, name: string, what: string) => {
