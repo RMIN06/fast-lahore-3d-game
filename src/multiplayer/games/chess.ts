@@ -405,6 +405,8 @@ export class SharedChess extends ChessSession {
           ? base.score
           : `${check}${turns.yours ? 'Your turn' : `${room.nameOf(player)} plays`}: ${turns.left} s`,
       status,
+      // No hints and nothing back; at the end nobody chooses.
+      keys: over ? [] : base.keys?.filter(([key]) => key !== 'H'),
       board: {
         ...board,
         players: board.players.map((p, i) => ({

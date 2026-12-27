@@ -38,7 +38,7 @@ import { hiddenFriends } from '../scene/hidden';
 import { placeAside } from './aside';
 import { courtOf, isIn } from './court';
 import { SHARED_GAMES, titleOf } from './index';
-import { hideTurn, showTurn } from './order';
+import { hideTurn, notesOf, showNote, showTurn } from './order';
 
 // Runs the game that friends play together, like src/game/MiniGameHost.tsx
 // runs the games for one: the same HUD, camera and Esc. It never pauses, the
@@ -404,7 +404,10 @@ class Host {
       useMiniGameStore.getState().hud?.charge !== undefined ? 0.03 : 0.1;
     if (this.hudTimer < quick) return;
     this.hudTimer = 0;
-    useMiniGameStore.setState({ hud: session.hud() });
+    const hud = session.hud();
+    useMiniGameStore.setState({ hud });
+    // Games for one, and those that name their keys, have words of their own.
+    showNote(this.court?.sides === 'two' && !hud.keys ? notesOf(hud.help) : '');
     const { you, pick } = useRoomStore.getState();
     if (this.court && you)
       showTurn((session as SharedSession).turnSign?.(), this.court, you, pick);

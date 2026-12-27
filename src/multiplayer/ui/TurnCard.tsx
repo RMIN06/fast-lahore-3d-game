@@ -5,7 +5,7 @@ import { useRoomStore } from '../store';
 
 /** Who plays now and who is next, for everybody; the captain chooses here. */
 export function TurnCard() {
-  const { sign, team, wanted } = useTurnStore();
+  const { sign, note, team, wanted } = useTurnStore();
   const peers = useRoomStore((s) => s.peers);
   const you = useRoomStore((s) => s.you);
   const chooses = Boolean(sign?.pick && sign.pick.size > 1);
@@ -21,7 +21,12 @@ export function TurnCard() {
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
   }, [chooses]);
-  if (!sign) return null;
+  if (!sign)
+    return note ? (
+      <p className="friends-turn" data-testid="friends-note">
+        {note}
+      </p>
+    ) : null;
   const nameOf = (i: number) => {
     const m = team[i];
     if (!m || 'bot' in m) return 'the computer';
@@ -49,6 +54,7 @@ export function TurnCard() {
           <b>Next</b> {sign.next}
         </p>
       )}
+      {note && <p data-testid="friends-note">{note}</p>}
       {pick && chooses && (
         <p className="friends-turn__captain">
           <b>Captain</b> <kbd>B</kbd> change who {pick.does}:{' '}

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { Match, Member, TurnPick } from '../protocol';
+import { parseHelp } from '../../ui/keys-parse';
 import type { Team } from './rally-rules';
 
 // Who is next. In a team everybody has his turn in order; the captain can put
@@ -42,8 +43,19 @@ export interface TurnSign {
   };
 }
 
+/**
+ * The part of the help sentence that names no key: your team, your place, when
+ * you play. The bar of keys (src/ui/KeysBar.tsx) leaves it out.
+ */
+export const notesOf = (help: string): string =>
+  help
+    .split(/ · |(?<=\.) (?=\p{Lu})/u)
+    .filter((part) => !/^Esc /.test(part) && !parseHelp(part).length)
+    .join(' · ');
+
 interface TurnState {
   sign: TurnSign | undefined;
+  note: string;
   /** The members of the own team, for the names. */
   team: readonly Member[];
   /** Chosen by the captain, not sent yet. */
@@ -51,6 +63,7 @@ interface TurnState {
 }
 export const useTurnStore = create<TurnState>(() => ({
   sign: undefined,
+  note: '',
   team: [],
   wanted: undefined,
 }));
@@ -89,8 +102,11 @@ export function showTurn(
     if (wanted !== shown.pick.who) send({ ...shown.pick.order, who: wanted });
   }
 }
+export function showNote(note: string) {
+  if (useTurnStore.getState().note !== note) useTurnStore.setState({ note });
+}
 export const hideTurn = () =>
-  useTurnStore.setState({ sign: undefined, wanted: undefined });
+  useTurnStore.setState({ sign: undefined, note: '', wanted: undefined });
 
 /** "You bowl", "Ali bowls". */
 export const does = (name: string, verb: string) =>

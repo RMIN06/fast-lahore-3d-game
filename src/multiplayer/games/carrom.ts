@@ -369,6 +369,8 @@ export class SharedCarrom extends CarromSession {
     const board = base.board!;
     return {
       ...base,
+      // At the end nobody chooses the next board.
+      keys: this.phase === 'over' ? [] : base.keys,
       board: {
         ...board,
         players: board.players.map((p, i) => ({

@@ -120,6 +120,13 @@
   top: auto;
   bottom: 24px;
 }
+/* Some games have their keys in that corner: then on the other side. */
+html:has(.keys-bar.at-left):not(:has(.board-panel))
+  .friends-side[data-playing='true'] {
+  right: 22px;
+  left: auto;
+  justify-items: end;
+}
 /* The sign with the answers stands in the middle, 520px wide: beside it, not over it. */
 @media (max-width: 1160px) {
   .friends-side[data-playing='true'] {
@@ -264,6 +271,10 @@
   color: #7be495;
   font-style: normal;
   font-weight: 700;
+}
+/* A board has its panel at that edge. */
+html:has(.board-panel) .friends-turn {
+  right: 306px;
 }
 html:is([data-photo], [data-camera]) .friends-turn {
   display: none;
