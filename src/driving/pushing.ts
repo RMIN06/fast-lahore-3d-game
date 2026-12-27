@@ -1,4 +1,5 @@
 import { fxPlay } from '../fx/sound';
+import { usePlayerStore } from '../state/player-store';
 import type { Vec3 } from '../systems/player-controller';
 import { loadedCampus } from '../world/campus';
 import { pushed, safeSpeed } from './dodge';
@@ -161,7 +162,13 @@ export const pushing: MakePart = (d) => {
       fleet.driven = car && { id: car.id, motion: car.motion };
   };
 
+  const self = { x: 0, y: 0, z: 0, r: 0.4 };
   const slide = (dt: number, v: DriveView) => {
+    if (!v.car) {
+      // Who has just got out is no longer inside: it stops before the player too.
+      [self.x, self.y, self.z] = usePlayerStore.getState().position;
+      around.people.push(self);
+    }
     const pieces = Math.max(1, Math.ceil(dt * 60 - 0.01));
     for (let i = 0; i < pieces; i += 1)
       for (const { motion: m } of fleet.awake) {
@@ -174,6 +181,7 @@ export const pushing: MakePart = (d) => {
         }
         m.skid(dt / pieces, around);
       }
+    if (!v.car) around.people.pop();
     for (let i = fleet.awake.length - 1; i >= 0; i -= 1) {
       const a = fleet.awake[i]!,
         m = a.motion;

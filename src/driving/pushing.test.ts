@@ -5,6 +5,7 @@ import { PerspectiveCamera } from 'three';
 import type { InstancedMesh } from 'three';
 import type { Manifest } from '../realism/manifest';
 import { makeVehicles, parkedField } from '../realism/vehicles';
+import { usePlayerStore } from '../state/player-store';
 import { campusBounds } from '../systems/campus-geometry';
 import { createPhysicsWorld, initRapier } from '../systems/physics';
 import type { Rapier, World } from '../systems/physics';
@@ -521,6 +522,39 @@ describe('on the campus', () => {
     expect(real.body).toBeDefined();
     fleet.remove(real);
     fleet.back(p.id);
+    home();
+  });
+
+  test('a pushed car stops before the player on foot', () => {
+    const p = yard().find((q) => q.kind === 'sedan')!;
+    const a = fleet.wake(p.id)!,
+      m = a.motion;
+    let far = 9;
+    const b = box(),
+      k = contact();
+    for (let i = 0; i < 16; i += 1) {
+      // Where it has room to slide to: along or across, whatever is free.
+      const way = (i * Math.PI) / 8,
+        x = p.x + Math.cos(way) * 3.2,
+        z = p.z + Math.sin(way) * 3.2;
+      if (!around.free(x, 0.1, z)) continue;
+      usePlayerStore.setState({ position: [x, 0.05, z] });
+      m.give(
+        m.x,
+        m.z,
+        Math.cos(way) * 7 * m.spec.mass,
+        Math.sin(way) * 7 * m.spec.mass,
+      );
+      for (let f = 0; f < 120; f += 1) {
+        around.people.length = 0;
+        part.update(1 / 60, view);
+        boxOf(m, b);
+        expect(boxOnCircle(b, x, z, 0.38, k)).toBe(false);
+        far = Math.min(far, Math.hypot(m.x - x, m.z - z));
+      }
+      break;
+    }
+    expect(far).toBeLessThan(3.2);
     home();
   });
 
