@@ -62,7 +62,11 @@ export async function startRooms(): Promise<() => Promise<void>> {
   const atExit = () => kill();
   // Also when the test process ends without coming to its last step.
   process.once('exit', atExit);
+  let stopped = false;
   const stop = async () => {
+    // A test that ends the server itself stops it once more at its end.
+    if (stopped) return;
+    stopped = true;
     process.off('exit', atExit);
     kill();
     // A server that lost its parent; the port was free before, so it is ours.
