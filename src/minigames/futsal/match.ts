@@ -2581,6 +2581,11 @@ export class FutsalMatch implements Session {
       this.owner = undefined;
     const old = this.owner;
     const mine = old ? this.distance(old) : Infinity;
+    // A pass of yours: they only get it when it comes right to their feet.
+    const cut =
+      this.side && !old && this.guide.pass && this.passer?.team === 0
+        ? HELP[this.level].cut
+        : 1;
     let best: Man | undefined,
       least = Infinity;
     for (const m of men) {
@@ -2599,7 +2604,9 @@ export class FutsalMatch implements Session {
       // A fast ball is only met by a foot that is right there.
       const rel = Math.hypot(ball.vx - m.who.vx, ball.vz - m.who.vz);
       const meets = this.first[m.team] === m || !this.ai(m);
-      const reach = CONTROL - (meets ? 0.03 : 0.07) * Math.max(0, rel - 3);
+      const reach =
+        (CONTROL - (meets ? 0.03 : 0.07) * Math.max(0, rel - 3)) *
+        (m.team === 1 ? cut : 1);
       if (d < reach && d < least) {
         least = d;
         best = m;
@@ -3702,6 +3709,8 @@ export class FutsalMatch implements Session {
       return;
     }
     this.talk.update(dt, match.phase === 'play', this.running);
+    // At once: hud() comes ten times a second only, later than the voice.
+    this.booth.write(this.screen);
     if (this.intro) return this.walkIn(dt);
     this.smallThings(dt);
     if (this.party && !this.celebrate(dt)) return;
