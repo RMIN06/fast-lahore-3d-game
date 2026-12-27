@@ -771,3 +771,24 @@
 - **Only the picture runs slowly after the slam,** never the rules, and not with less movement asked for in the system: then there is no tilt and no shake either.
 - **The stone table does not jump, two glasses of tea on it do:** the table is part of the campus model.
 - **Faces** have only eyes, lids, a jaw and the colour of the skin; there are no muscles in the models.
+
+## M23 driving, damage, health, mini-map (part 3) — 2026-12-27
+
+- **Pushed vehicles:** a hit from 1.2 m/s on moves a parked vehicle; at most six slide at once, the next one stands like a wall. They stay pictures in their row (no draw call) and stay where they are for the visit. One that blocks a gate, a door or the ramp goes home when the player is more than 40 m away from it and from its place.
+- **Motorbikes** fall from a push of 2.5 m/s on, to 72°, or lean on what stands beside them. Who gets on lifts them up. On foot one steps over them.
+- **Basement:** vehicles that stand there are pieces of furniture and cannot be drawn elsewhere, so they stay hard. Only those somebody has driven there are pushed.
+- **Bushes (part 3):** 39 hedge boxes, found from the data, give way from 2 m/s on and take 1.5 m/s from a car and 3 m/s from a motorbike, once per hedge. Flowers, low palms and clipped balls lie down under the wheels; cycads, columns and topiary only shake. At most 120 lie; they get up after 60 s when nobody looks or everybody is 15 m away, and never under a vehicle. People on foot are still stopped, and the navmesh is unchanged. Nothing is saved.
+- **Damage of vehicles:** 0 to 100 for one visit, never saved. Dents are pushed in while drawing, the shadow stays whole. At most three damaged ones get a model besides the driven one.
+- **Fire:** a warning of 7 s, then it waits up to 6 s for people; if somebody is still within 9 m it goes out without a blast. Never within 25 m of a place of prayer or of people who pray or sit, never in a basement, never in a game that did not ask for driving. One fire at a time. A blast lights no other vehicle.
+- **Mini-map:** drawn from `data/details/ground.json` and `data/campus.json` only. It turns with the player, N walks round the rim. Hidden at tables, in stories, TV sports, films, menus, under the big tree and with a camera up. Setting `miniMap`, missing means on. In a basement it shows B1 or B2, not B: B is the sign of the Admin Block.
+- **Health** is for one visit and never saved. At 0 comes an accident with a WASTED of its own: missions, points and notices stay, and one wakes up at the Medical Centre. The WASTED of the third notice is unchanged and wins when both come at once.
+- **A crash is told once** for each thing that is hit (`src/driving/events.ts`), with the name of the parking place, so that damage stays with a vehicle that is taken and left again.
+
+## M23 punch, kick, dodge (part 4) — 2026-12-27
+
+- **Punch, kick, dodge (R, C, Z)** only between men, and only students who stand or walk. At women, teachers, guards, staff and people who sit or pray the fist does not start. Not within 15 m of a place of prayer, not at the times of prayer, not in classes, library, Medical Centre, games or vehicles.
+- **One fight, one notice** ("Hit a student"), however many blows. It comes when the guard stands between the two, or when the player has run 45 m away. Who hit nobody gets none.
+- **No blood, nobody lies still:** at the end of his strength the other one sits on the ground for four seconds, gets up and leaves.
+- **The plan of the day is never changed:** a fight is a way beside it, like the jump away from a car.
+- **The view changes to third person** at the first blow and back three seconds after the fight, because the own body is hidden in first person.
+- **All movements are own work;** the CC0 punches of the plan were not needed.
