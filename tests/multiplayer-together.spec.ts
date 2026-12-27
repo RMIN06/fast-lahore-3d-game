@@ -426,7 +426,8 @@ for (const [game, mode, sides] of [
       expect(await b.getByTestId('mg-status').innerText()).toContain('Find ');
       const book = async (page: Page) =>
         /Find \S+/.exec(await page.getByTestId('mg-status').innerText())![0];
-      expect(await book(b)).toBe(await book(a));
+      // One list for all, and everybody begins at another book.
+      expect(await book(b)).not.toBe(await book(a));
       // Out of the match without Esc, as after a long time in a hidden tab.
       await b.evaluate(() => window.__room!.store.getState().quitMatch());
       await expect(b.getByTestId('mg-result')).toContainText(
