@@ -22,6 +22,9 @@ import type {
   Vec3,
   WorldHud,
 } from '../types';
+import { nearest } from '../../driving/api';
+import type { Circle } from '../../driving/parts';
+import { carFor } from '../free/car';
 import { WorldGame } from '../world/flow';
 import { Beacon } from '../world/marks';
 import { Somebody } from '../world/people';
@@ -46,7 +49,17 @@ import { Guard } from './guard';
 import { DOWN, Hands, Hero, LIT, PLANT, PULL, SLAM, TAKE } from './hero';
 import { placesOf } from './places';
 import type { Hide, Places } from './places';
-import { mostHeld, NEED, URDU } from './rules';
+import {
+  BOX_FIRST,
+  CAR_WAIT,
+  carSafe,
+  isFilm,
+  mayRide,
+  mostHeld,
+  NEED,
+  URDU,
+} from './rules';
+import type { Step } from './rules';
 import { SafeLine, TABLE } from './safe';
 import { beepPause, NEAR, pick, Search } from './search';
 import { melt, part, Thud, ToyBox, ToyKit } from './toy';
@@ -57,17 +70,6 @@ import { Show } from './wreck/show';
 // Bomb F Block. The university wants the old block gone and took the cheapest
 // offer: the students. Four toy boxes, four corners, one guard whom nobody told;
 // next day everybody is sent out, a button, a countdown, and the block comes down.
-
-export type Step =
-  | 'find'
-  | 'plant'
-  | 'dark'
-  | 'out'
-  | 'button'
-  | 'count'
-  | 'show'
-  | 'again'
-  | 'ruins';
 
 /** For films and browser tests: the running game, a camera and a moment to stop at. */
 export const live: {
@@ -190,6 +192,15 @@ export class BombGame extends WorldGame {
   private safe?: SafeLine;
   private readonly crowd: Runner[] = [];
   private inside = PEOPLE;
+  /** The same people from above, for the brakes; the last one is the table. */
+  private readonly circles: Circle[] = [];
+  private readonly car = carFor({
+    people: () => this.fromAbove(),
+    accident: () => this.stand(),
+    safe: () => this.own || isFilm(this.step),
+  });
+  /** Seconds that everybody has waited for the car. */
+  private carWait = 0;
   private readonly loops: Partial<
     Record<'siren' | 'rumble' | 'alarm', FxLoop>
   > = {};
@@ -285,6 +296,8 @@ export class BombGame extends WorldGame {
     if (this.have < NEED) this.hide();
     const look = this.have < NEED ? this.hidden[0]!.at : this.at.middle;
     this.comeBack();
+    // Out of the car before the player stands where they stood.
+    this.undo.push(() => this.car.dispose());
     this.place(this.at.start, look);
     this.tell(
       'The university wants F Block gone and took the cheapest offer. Us.',
@@ -489,7 +502,16 @@ export class BombGame extends WorldGame {
       this.told = true;
       this.tell('It beeps. Look behind and under things.', FRIEND, 6);
     }
-    if (close && !this.taking && this.pressed()) {
+    if (
+      this.s > 7 &&
+      this.s - dt <= 7 &&
+      !this.car.riding &&
+      nearest(this.ctx.player.feet(), 60)
+    )
+      this.tell('Far to walk? Take a car or a motorbike: E.', FRIEND, 6);
+    if (!close && !this.taking && this.car.offer() && this.pressed())
+      this.car.take();
+    if (close && !this.car.riding && !this.taking && this.pressed()) {
       this.hidden.splice(this.hidden.indexOf(close), 1);
       this.found1 = true;
       this.near();
@@ -772,6 +794,8 @@ export class BombGame extends WorldGame {
         hold: true,
         empty: true,
       });
+      // The next day the cars stand at their places again.
+      this.car.tidy();
       this.stage();
       this.film(true);
     }
@@ -931,15 +955,64 @@ export class BombGame extends WorldGame {
       this.film(false);
       this.say('Run!', 'plain', 1.4);
     }
-    const there = this.away(this.at.line) < 4;
+    if (this.car.offer() && this.pressed()) this.car.take();
+    const there = !this.car.riding && this.away(this.at.line) < 4;
     if (this.inside > 0 || this.crowd.some((p) => p.body.walking) || !there)
       return;
+    // Not for ever: it may be stuck, or burnt out.
+    if (!this.carBack() && (this.carWait += dt) < CAR_WAIT) return;
     this.go('button');
     this.loops.siren?.stop(1.6);
     delete this.loops.siren;
     this.tell('You carried the boxes. You press it.', FRIEND, 6);
     // The table comes into view by itself, except for those who want a calm picture.
     this.toTable();
+  }
+  /** Is the car that one came with out of the way of the block? */
+  private carBack(): boolean {
+    const { last } = this.car,
+      { line, toBlock, middle } = this.at;
+    return !last || carSafe(last[0], last[1], line, toBlock, middle);
+  }
+  /** Everybody who is out, and the table. */
+  private fromAbove(): readonly Circle[] {
+    const list = this.circles;
+    let n = 0;
+    const put = (x: number, y: number, z: number, r: number) => {
+      const c = (list[n] ??= { x, y, z, r });
+      c.x = x;
+      c.y = y;
+      c.z = z;
+      c.r = r;
+      n += 1;
+    };
+    for (const p of this.crowd)
+      if (!p.inside) put(p.body.at[0], p.body.at[1], p.body.at[2], 0.4);
+    if (this.safe) {
+      const { button } = this.safe;
+      put(button.x, this.at.line[1], button.z, 0.8);
+    }
+    list.length = n;
+    return list;
+  }
+  /** After an accident: at the start of the step, with everything found so far. */
+  private stand() {
+    const { start, middle, gate, line, back } = this.at;
+    this.car.forget();
+    this.carWait = 0;
+    if (this.step === 'find')
+      this.place(start, this.hidden[0]?.at ?? this.at.middle);
+    if (this.step === 'plant') {
+      if (this.planting) {
+        this.planting.box.dispose();
+        this.up();
+      }
+      this.place(start, middle);
+      this.guard?.again(start);
+    }
+    if (this.step === 'out') this.place(gate, line);
+    if (this.step === 'button') this.place(line, this.table());
+    if (this.step === 'ruins') this.place(back, middle);
   }
   private toTable() {
     if (useAppStore.getState().settings.shake === false) return;
@@ -1428,8 +1501,8 @@ export class BombGame extends WorldGame {
     if (e) this.look(e.slice(0, 3), e.slice(3, 6), e[6] ?? 60);
   }
   /**
-   * Who holds the camera and the legs: the player or the film. Every step goes
-   * through here once a frame; cars, once they come, open and close here too.
+   * Who holds the camera and the legs: the player, the film or a car. Every step
+   * goes through here once a frame.
    */
   private free() {
     this.ownsCamera =
@@ -1440,6 +1513,10 @@ export class BombGame extends WorldGame {
       this.chasing === 0 &&
       this.step !== 'dark' &&
       (this.step !== 'ruins' || this.walkable);
+    this.car.update(
+      mayRide(this.step, this.own),
+      !this.taking && !this.hidden.some((h) => this.away(h.at) < BOX_FIRST),
+    );
   }
   /** For films and tests: straight to a step, with everything it needs. */
   jump(to: 'plant' | 'dark') {
@@ -1486,9 +1563,13 @@ export class BombGame extends WorldGame {
       case 'out':
         return this.inside > 0
           ? `Run to the safe line. Still inside F Block: ${this.inside}`
-          : this.away(this.at.line) < 4
-            ? 'F Block is empty. Wait until everybody is here'
-            : 'F Block is empty. Go behind the safe line';
+          : this.car.riding && this.away(this.at.line) < 12
+            ? 'Stop here and get out: E'
+            : this.away(this.at.line) < 4 && !this.carBack()
+              ? 'Move the car back too, behind the tape'
+              : this.away(this.at.line) < 4
+                ? 'F Block is empty. Wait until everybody is here'
+                : 'F Block is empty. Go behind the safe line';
       case 'button':
         return !this.turn && this.away(this.table()) > REACH
           ? 'Go to the table with the red button'
@@ -1535,15 +1616,21 @@ export class BombGame extends WorldGame {
       return this.inside ? 'people still inside' : 'nobody inside';
     return this.step === 'ruins' ? 'points' : '';
   }
+  private rideHelp(walk: string) {
+    const to = this.car.offer();
+    return to ? `E: ${to} · ${walk}` : walk;
+  }
   /** The key that helps now stands first, and only where it works. */
   protected help() {
     if (this.step === 'again') return 'E: go on';
-    if (this.own) return '';
+    // A vehicle shows its own keys.
+    if (this.own || this.car.riding) return '';
     const walk = 'WASD: walk · Shift: run';
     if (this.step === 'find')
       return this.hidden.some((h) => this.away(h.at) < REACH)
         ? `E: pick the box up · ${walk}`
-        : walk;
+        : this.rideHelp(walk);
+    if (this.step === 'out') return this.rideHelp(walk);
     const to = this.target();
     if (!to || this.away(to) > REACH) return walk;
     if (this.step === 'plant')
