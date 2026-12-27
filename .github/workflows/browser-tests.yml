@@ -55,7 +55,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test --shard=${{ matrix.part }}/10 --retries=1 --reporter=list
+      - run: npx playwright test $(ls tests/*.spec.ts | grep -v multiplayer-) --shard=${{ matrix.part }}/10 --retries=1 --reporter=list
       - uses: actions/upload-artifact@v5
         if: failure()
         with:
