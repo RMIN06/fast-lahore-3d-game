@@ -1,5 +1,6 @@
 import {
   band,
+  biquad,
   blur,
   burst,
   buf,
@@ -9,6 +10,7 @@ import {
   mix,
   pick,
   range,
+  run,
   seconds,
   shape,
   sweep,
@@ -174,8 +176,11 @@ export function crowdRoar(sr: number, r: Rng): Buf {
       rough: range(r, 0.4, 1),
     });
   }
-  breath(out, sr, r, 0.5, 4.2, 1.1);
-  hands(out, sr, r, 24, 4.2, 0.5);
+  breath(out, sr, r, 0.5, 4.2, 0.75);
+  hands(out, sr, r, 24, 4.2, 0.3);
+  // The chests of many people, not their teeth.
+  run(out, biquad('peak', sr, 520, 0.6, 5));
+  low(out, sr, 3000, 0.6);
   return outdoors(out, sr);
 }
 /** So close! Everybody at once, falling. */
