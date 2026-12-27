@@ -19,6 +19,10 @@ it('puts the key first that helps now', () => {
   expect(gust.caps[0]!.cap.codes).toEqual(['Mouse0']);
   const over = rows({ over: true, toTurn: TURNS })[0]!;
   expect([over.id, over.does]).toEqual(['E', 'umbrella back: 3 ×']);
+  // Under a roof nobody has to press anything.
+  const dry = rows({ over: true, toTurn: 2, sheltered: true });
+  expect(dry[0]!.does).toBe('walk');
+  expect(dry.map((r) => r.does)).toContain('back sooner: 2 ×');
   expect(rows({}, { gustLeft: 1 }, true)[0]!.release).toBe(true);
   expect(rows({}, { burst: 5 })[0]!.does).toBe('to a blue ring');
   expect(rows({ down: 1 })).toEqual([]);

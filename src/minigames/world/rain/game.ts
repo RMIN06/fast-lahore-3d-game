@@ -36,10 +36,12 @@ import { crownCover, dryUnderTrees } from './cover';
 import type { Crown } from './cover';
 import { Folder } from './folder';
 import { rainKeys } from './keys';
+import { builtMeshes, Roofs } from './roofs';
 import {
   closing,
   drench,
   FALL_S,
+  folding,
   gain,
   gustOf,
   missing,
@@ -123,6 +125,9 @@ class RainDash extends WorldGame {
   private stageT = 0;
   private met = false;
   private cover = 0;
+  /** The same without the trees: only a roof brings the umbrella back. */
+  private roofed = 0;
+  private readonly roofs: Roofs;
   private mapped: unknown;
   private last: Vec3;
   private speed = 0;
@@ -190,6 +195,7 @@ class RainDash extends WorldGame {
     while (top.parent) top = top.parent;
     const plants = top.getObjectByName('plants');
     this.crowns = (plants?.userData.crowns as Crown[] | undefined) ?? [];
+    this.roofs = new Roofs(builtMeshes(top));
     this.trees = dryUnderTrees(walkMap.query!, this.crowns, APART);
 
     const avatar = useAppStore.getState().profile?.avatar ?? DEFAULT_AVATAR;
@@ -337,12 +343,16 @@ class RainDash extends WorldGame {
         (Math.max(seen, crownCover(this.crowns, feet[0], feet[2])) -
           this.cover) *
         Math.min(1, dt * 7);
+    this.roofed +=
+      ((inside ? 1 : this.roofs.over(feet)) - this.roofed) *
+      Math.min(1, dt * 7);
     const floor = drawnGroundAt(feet[0], feet[2]);
     const steps = feet[1] - floor < 0.12;
     const water =
       inside || !steps ? 0 : waterAt(feet[0], feet[2], feet[1]).puddle;
     const events = stepDash(dash, dt, {
       cover: this.cover,
+      roofed: this.roofed,
       rain: weatherLook.rain,
       speed: this.speed,
       turning: this.turning,
@@ -439,7 +449,22 @@ class RainDash extends WorldGame {
       else if (e === 'over') {
         fxPlay('fx-rain-over');
         shake(0.05, 0.35);
-        this.say('It turned over! Press E three times', 'bad', 3);
+        this.say(
+          dash.sheltered
+            ? 'It turned over! Press E three times'
+            : 'It turned over! E three times, or get under a roof',
+          'bad',
+          3,
+        );
+      } else if (e === 'folds') {
+        fxPlay('fx-rain-flap', { gain: 0.45, rate: 1.3 });
+        fxPlay('fx-rain-flap', { gain: 0.55, rate: 1.45, delay: 0.45 });
+        this.say('Dry here: it folds back', 'good', 1.6);
+      } else if (e === 'back') {
+        fxPlay('fx-rain-back');
+        fxPlay('fx-rain-shake', { gain: 0.6, delay: 0.12 });
+        this.umbrella.shake();
+        this.say('Back in shape', 'good', 1.2);
       } else if (e === 'slip') {
         fxPlay('fx-rain-slip');
         fxPlay('fx-rain-flop', { delay: 0.42 });
@@ -471,6 +496,7 @@ class RainDash extends WorldGame {
     if (this.dash.down > 0) return;
     if (turnBack(this.dash)) {
       fxPlay('fx-rain-back');
+      this.umbrella.shake();
       this.say('Back in shape', 'good', 1.2);
     } else fxPlay('fx-rain-flap', { gain: 0.8, rate: 1.2 });
     shake(0.02, 0.15);
@@ -569,6 +595,9 @@ class RainDash extends WorldGame {
     c.strain = ease(c.strain, dash.strain, 14);
     // Each press brings it a third of the way back.
     c.over = ease(c.over, dash.over ? 0.55 + 0.15 * dash.toTurn : 0, 11);
+    // Under a roof the ribs go back one by one; they stay there while it swings up again.
+    if (dash.over) c.back = ease(c.back, folding(dash), 24);
+    else if (c.over < 0.02) c.back = 0;
     // The view turns, the arm follows a moment later.
     const yaw = this.ctx.player.yaw();
     this.lag += turnTo(this.lag, yaw) * Math.min(1, dt * 11);
@@ -836,6 +865,7 @@ class RainDash extends WorldGame {
 
   /** A new picture from above: where is it dry around here? */
   private lookAround() {
+    this.roofs.step();
     const { map } = roof;
     if (!map || map === this.mapped) return;
     this.mapped = map;
@@ -871,7 +901,10 @@ class RainDash extends WorldGame {
   private goalLine() {
     if (this.stage === 'handed') return 'Hand it in';
     if (this.stage !== 'play') return 'Too late for this one';
-    if (this.dash.over) return 'Press E to turn the umbrella back';
+    if (this.dash.over)
+      return this.dash.sheltered
+        ? 'Wait a moment: the umbrella recovers'
+        : 'Press E three times, or get under a roof';
     return this.met
       ? `Take the assignment to ${this.route.end}`
       : `Fetch the last page from ${this.names.friend} at ${this.route.viaName}`;
@@ -891,6 +924,7 @@ class RainDash extends WorldGame {
     const { dash } = this;
     if (this.stage !== 'play') return '';
     if (dash.down > 0) return 'You slipped';
+    if (dash.over && dash.sheltered) return 'Dry here: the umbrella folds back';
     if (dash.over) return `Umbrella inside out: E ${dash.toTurn} times`;
     if (this.cover > 0.85) return 'Dry here: the file is drying';
     if (this.storm.burst > 0) return 'Cloudburst: find a roof!';
@@ -902,7 +936,9 @@ class RainDash extends WorldGame {
     return 'Shift: run · hold the mouse: umbrella tight · Space: jump over water';
   }
   protected extra() {
-    const { wet, pages, time, strain, over } = this.dash;
+    const { wet, pages, time, strain, over, sheltered } = this.dash;
+    // From red to green while the roof brings it back.
+    const bent = over ? 1 - folding(this.dash) : strain;
     const goal = this.met ? this.to : this.via;
     const name = this.met ? this.route.end : this.route.viaName;
     const said = this.caption && this.t < this.caption.until;
@@ -922,14 +958,20 @@ class RainDash extends WorldGame {
         },
         {
           label: 'Umbrella',
-          value: over ? 1 : strain,
+          value: bent,
           tone:
-            over || strain > 0.7
+            bent > 0.7
               ? ('bad' as const)
-              : strain > 0.35
+              : bent > 0.35
                 ? ('warn' as const)
                 : ('good' as const),
-          note: over ? 'inside out' : strain > 0.35 ? 'bending' : 'fine',
+          note: over
+            ? sheltered
+              ? 'folds back'
+              : 'inside out'
+            : strain > 0.35
+              ? 'bending'
+              : 'fine',
         },
       ],
       marks: Array.from({ length: PAGES }, (_, i) => ({
@@ -955,7 +997,7 @@ class RainDash extends WorldGame {
             ],
           }
         : {}),
-      state: `${this.stage} wet ${wet.toFixed(1)} pages ${pages} cover ${this.cover.toFixed(2)} time ${time.toFixed(1)} strain ${strain.toFixed(2)}${over ? ' over' : ''}${this.met ? ' met' : ''}`,
+      state: `${this.stage} wet ${wet.toFixed(1)} pages ${pages} cover ${this.cover.toFixed(2)} roof ${this.roofed.toFixed(2)} time ${time.toFixed(1)} strain ${strain.toFixed(2)}${over ? ' over' : ''}${this.met ? ' met' : ''}`,
     };
   }
 }
