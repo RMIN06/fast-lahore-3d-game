@@ -7,6 +7,7 @@ import { useAppStore } from '../state/app-store';
 import { useConductStore } from '../state/conduct-store';
 import { useMiniGameStore } from '../state/minigame-store';
 import { useTaskStore } from '../state/task-store';
+import { keepsBest } from '../systems/best-results';
 import { KeysBar } from './KeysBar';
 import { MatchBoard } from './MatchBoard';
 import './minigame-hud.css';
@@ -142,13 +143,17 @@ function GameHud() {
     >
       <h2>{last.title}</h2>
       <strong>{last.finished ? last.summary : 'You left the game.'}</strong>
+      {last.best && (
+        <p className="minigame-hud__best" data-testid="mg-best">
+          {last.best.isNew ? <b>New best!</b> : 'Your best so far:'}{' '}
+          {last.best.best.text}
+        </p>
+      )}
       {last.details?.map((line) => (
         <p key={line}>{line}</p>
       ))}
-      {!last.details && !WORLD_GAMES.has(last.id) && (
-        <p className="panel__hint">
-          Scores are for this session only: nothing is kept.
-        </p>
+      {!last.details && !WORLD_GAMES.has(last.id) && !keepsBest(last.id) && (
+        <p className="panel__hint">The score of this game is not kept.</p>
       )}
       {last.mode !== undefined && (
         <button
