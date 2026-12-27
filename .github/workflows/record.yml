@@ -1,4 +1,4 @@
-# Records the second set of commentary lines of the game. Runs only when this branch is pushed.
+# Records the second set of commentary lines of the game. Runs only when this branch is pushed; a commit that speaks of the radio records its callers instead.
 name: Record
 on:
   push:
@@ -7,6 +7,7 @@ permissions:
   contents: read
 jobs:
   record:
+    if: ${{ !contains(github.event.head_commit.message, 'radio') }}
     strategy:
       fail-fast: false
       matrix:
@@ -39,6 +40,7 @@ jobs:
           retention-days: 3
   # The Funky voices: Kokoro, spoken beat by beat. The same files as those of the lines in the game.
   funky:
+    if: ${{ !contains(github.event.head_commit.message, 'radio') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -73,5 +75,76 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: voices-funky
+          path: out
+          retention-days: 3
+  # Two callers of the campus radio, runs when the commit speaks of the radio: first a voice, then the lines with it.
+  voice:
+    if: ${{ contains(github.event.head_commit.message, 'radio') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        call: [rickshaw, samosa]
+        share: [0, 1, 2, 3, 4, 5]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: |
+          set -e
+          mkdir -p model llama
+          B=https://huggingface.co/ggml-org/VoxCPM2-GGUF/resolve/7ea3060b0878d56dc14325b24daadd18de7a943c
+          pip install -q faster-whisper scipy numpy &
+          curl -sfL --retry 8 --retry-all-errors -o model/lm.gguf $B/VoxCPM2-Q8_0.gguf &
+          curl -sfL --retry 8 --retry-all-errors -o model/mm.gguf $B/mmproj-VoxCPM2-BF16.gguf &
+          curl -sfL --retry 8 --retry-all-errors https://github.com/ggml-org/llama.cpp/releases/download/b13712/llama-b13712-bin-ubuntu-x64.tar.gz | tar xz -C llama --strip-components=1
+          wait
+          echo "b09cd3afab454f23922632fd474aa0d5d667e128e8bf36e81e77ec7e71fac64b  model/lm.gguf" | sha256sum -c
+          echo "2d0be367461d11e12a8544487491936a8f1d61d70d5313bb25dd50a4693be2ee  model/mm.gguf" | sha256sum -c
+          ls llama | head -40
+      - run: LD_LIBRARY_PATH=llama python radio/radio.py voice ${{ matrix.call }} ${{ matrix.share }} 6
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: voice-${{ matrix.call }}-${{ matrix.share }}
+          path: out
+          retention-days: 3
+  lines:
+    needs: voice
+    strategy:
+      fail-fast: false
+      matrix:
+        call: [rickshaw, samosa]
+        line: ['2a', '2b', '3a', '3b', '4', '5a', '5b']
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: |
+          set -e
+          mkdir -p model llama
+          B=https://huggingface.co/ggml-org/VoxCPM2-GGUF/resolve/7ea3060b0878d56dc14325b24daadd18de7a943c
+          pip install -q faster-whisper scipy numpy &
+          curl -sfL --retry 8 --retry-all-errors -o model/lm.gguf $B/VoxCPM2-Q8_0.gguf &
+          curl -sfL --retry 8 --retry-all-errors -o model/mm.gguf $B/mmproj-VoxCPM2-BF16.gguf &
+          curl -sfL --retry 8 --retry-all-errors https://github.com/ggml-org/llama.cpp/releases/download/b13712/llama-b13712-bin-ubuntu-x64.tar.gz | tar xz -C llama --strip-components=1
+          wait
+          echo "b09cd3afab454f23922632fd474aa0d5d667e128e8bf36e81e77ec7e71fac64b  model/lm.gguf" | sha256sum -c
+          echo "2d0be367461d11e12a8544487491936a8f1d61d70d5313bb25dd50a4693be2ee  model/mm.gguf" | sha256sum -c
+          ls llama | head -40
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: voice-${{ matrix.call }}-*
+          path: in
+      - run: LD_LIBRARY_PATH=llama python radio/radio.py lines ${{ matrix.call }} ${{ matrix.line }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lines-${{ matrix.call }}-${{ matrix.line }}
           path: out
           retention-days: 3

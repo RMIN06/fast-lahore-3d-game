@@ -1,0 +1,84 @@
+{
+ "rickshaw": {
+  "tongue": "ur",
+  "voices": [
+   "A very deep, low-pitched South Asian man in his fifties, bass voice, rough and warm",
+   "A deep-voiced South Asian male rickshaw driver in his fifties, low resonant chest voice, relaxed"
+  ],
+  "lines": {
+   "1": [
+    "proud and calm like an airline pilot on the loudspeaker, low deep voice",
+    "अटेंशन प्लीज़! रिक्शा नंबर सात, लाहौर से मरी, उड़ान के लिए तैयार है! सीट बेल्ट नहीं है... लेकिन रस्सी है!"
+   ],
+   "2a": [
+    "proud and pleased",
+    "उड़ता है जी, बिल्कुल उड़ता है! स्पीड ब्रेकर पर पूरा आधा सेकंड हवा में! उसी में आप को चाय भी पेश की जाती है।"
+   ],
+   "2b": [
+    "amused, boasting, low chuckling voice",
+    "खिड़की? भाई साहब, ये पूरा खिड़की है! दरवाज़ा भी खिड़की है! कल एक सवारी खिड़की से उतरी... अभी तक चल रही है।"
+   ],
+   "3a": [
+    "calm and philosophical, then amused",
+    "लैंडिंग हम नहीं करते... लैंडिंग ख़ुद हो जाती है। पिछली दफ़ा हलवाई की दुकान में हुई थी। जलेबी अभी तक इंजन में है।"
+   ],
+   "3b": [
+    "a little embarrassed, then proud",
+    "लाइसेंस? लाइसेंस की फ़ोटो है। फ़ोटो मेरी नहीं है... लेकिन मूँछ बिल्कुल सेम है!"
+   ],
+   "4": [
+    "announcing firmly, then disappointed, then giving orders",
+    "उड़ान का वक़्त हो गया। इंजन स्टार्ट!... नहीं हुआ। दोबारा! सब सवारियाँ नीचे उतरें, और धक्का लगाएँ!"
+   ],
+   "5a": [
+    "hushed in alarm, then proud",
+    "आहिस्ता बोलो! वो सुन लेगा! गधा इंजन के अंदर नहीं, इंजन के आगे है। हाइब्रिड है जनाब!"
+   ],
+   "5b": [
+    "friendly and businesslike, then amused",
+    "टिकट वापस? ज़रूर! वापसी की फ़्लाइट कल है, रिक्शा नंबर आठ। वो भी धक्का स्टार्ट है!"
+   ]
+  }
+ },
+ "samosa": {
+  "tongue": "en",
+  "voices": [
+   "A low-pitched British male television reporter in his forties, deep resonant chest voice",
+   "A deep-voiced British man in his forties, baritone news reporter, grave and calm"
+  ],
+  "lines": {
+   "1": [
+    "grave breaking news, low serious voice, tense",
+    "I am live at the cafe, where only minutes ago... a samosa fell on the floor. The mood here is very, very tense."
+   ],
+   "2a": [
+    "grave and concerned news voice",
+    "It is in one piece, but it is not talking. Its friends, the chutneys, are standing by. One of them is very green."
+   ],
+   "2b": [
+    "tense and urgent, then a hushed low voice",
+    "Eleven seconds! The five-second rule ended six seconds ago! And a man in a blue shirt is still... looking at it."
+   ],
+   "3a": [
+    "professional reporter, then deeply moved",
+    "I have a witness here. Sir, what did you see?... He says: I saw nothing, I was eating. Powerful words."
+   ],
+   "3b": [
+    "firm orders to a crowd, then deeply moved",
+    "Stand back, everybody! Give it air! A lady is fanning it with a menu. A boy has offered his own chair. What a campus!"
+   ],
+   "4": [
+    "sudden excitement held back, faster and faster, low voice",
+    "Wait. Something is moving! From the left, it is... a cat! A cat! She looks at the samosa, she looks at me, she looks at the samosa!"
+   ],
+   "5a": [
+    "amazed and happy, then moved to tears, low voice",
+    "She's got it! She's out of the door! The fastest thing on this campus! Unbelievable! Back to you, I am crying."
+   ],
+   "5b": [
+    "triumphant, then ashamed and quiet",
+    "I've got it! I saved it! I... I have eaten it. I am sorry. I panicked. Back to the studio."
+   ]
+  }
+ }
+}
