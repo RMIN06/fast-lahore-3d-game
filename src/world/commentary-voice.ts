@@ -15,7 +15,13 @@ interface Sheet {
   /** Where each line stands in the file (bytes) and how long it is (s). */
   cues: Record<string, readonly [from: number, bytes: number, seconds: number]>;
 }
-const LEVEL = 1.1;
+/** Measured with all recordings: the limiter of the desk hardly has to work. */
+const LEVEL = 0.65;
+/**
+ * The highest sample of a line may come to this: 1.7 of the desk x 0.8 of the
+ * usual volume then stay just under full scale. Three lines need it.
+ */
+const MOST = 0.73;
 /** Between two lines that belong together (s). */
 const JOIN = 0.04;
 
@@ -33,6 +39,13 @@ export const stylesOf = (sport: Sport): Style[] =>
 const files = new Map<string, VoiceStream>();
 /** The mark of the one who last said which voices are wanted. */
 let owner: object | undefined;
+
+/** How loud a line is played: `LEVEL`, or less when it has a high peak. */
+export function levelFor(samples: Float32Array): number {
+  let peak = 0;
+  for (const v of samples) peak = Math.max(peak, Math.abs(v));
+  return Math.min(LEVEL, MOST / Math.max(peak, 1e-6));
+}
 
 export class CommentaryVoice {
   private playing: { source: AudioBufferSourceNode; gain: GainNode }[] = [];
@@ -115,7 +128,7 @@ export class CommentaryVoice {
     const source = ctx.createBufferSource();
     const gain = ctx.createGain();
     source.buffer = buffer;
-    gain.gain.value = LEVEL;
+    gain.gain.value = levelFor(buffer.getChannelData(0));
     source.connect(gain).connect(port);
     const one = { source, gain };
     source.onended = () => {

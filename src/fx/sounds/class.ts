@@ -450,7 +450,7 @@ export default {
   ),
   /** All of them clap, and they mean it. */
   ovation: {
-    lufs: -22,
+    lufs: -25,
     takes: 1,
     loop: true,
     make: (sr, r): Buf => {
@@ -474,7 +474,7 @@ export default {
             true,
           );
       }
-      return blur(
+      const hall = blur(
         high(out, sr, 320, undefined, true),
         sr,
         0.6,
@@ -482,12 +482,20 @@ export default {
         0.4,
         true,
       );
+      // Many hands far away: warm, never sharp.
+      return low(
+        low(hall, sr, 2400, undefined, true),
+        sr,
+        2400,
+        undefined,
+        true,
+      );
     },
   },
 
   // ---- the run ----
   /** Rubber sole on wet tiles: it shrieks and lets go. */
-  slip: once(-22, 4, (sr, r) => {
+  slip: once(-23, 4, (sr, r) => {
     const out = buf(seconds(sr, 0.6));
     const n = seconds(sr, 0.34);
     const from = range(r, 1250, 1500);
@@ -500,7 +508,7 @@ export default {
     }
     mix(out, shape(band(x, sr, 2100, 1.2), hump(n, 0.7)));
     burst(out, sr, r, 0.1, 0.34, 'band', 3200, 0.7, 0.3, 0.08);
-    return low(out, sr, 4500, 0.7);
+    return low(low(out, sr, 2800), sr, 2800);
   }),
   /** A whole student lands on the floor. */
   fall: once(-17, 3, (sr, r) => {
@@ -569,7 +577,7 @@ export default {
         0.8,
       );
       return shape(
-        x,
+        low(low(x, sr, 3000), sr, 3000),
         (i) => Math.min(1, i / sr / 0.03) * Math.max(0, 1 - i / n) ** 1.3,
       );
     },

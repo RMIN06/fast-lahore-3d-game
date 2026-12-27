@@ -38,7 +38,6 @@ const SHARPER: Record<string, readonly [most: number, why: string]> = {
   'fx-bomb-rumble': [-32.5, 'the building shakes, a few seconds'],
   'fx-bomb-siren': [-31.5, 'a siren has to warn'],
   'fx-bomb-alarm': [-31.5, 'an alarm has to warn'],
-  'fx-class-ovation': [-29, 'a whole hall claps, once at the end'],
   'fx-demo-pour': [-29.0, 'water poured close by, a few seconds'],
 };
 

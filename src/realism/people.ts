@@ -43,13 +43,12 @@ import { onLap } from './people-lap';
 import { prayerClip } from './people-prayer';
 import { ArmReach, TABLE_TOP } from './people-reach';
 import { SEAT, SeatFit } from './people-seat';
-import { parseSocks, parseVeils, SHADE, withoutShoes } from './people-socks';
-import type { Body, SockSet, VeilSet } from './people-socks';
+import { parseSocks, withoutShoes } from './people-socks';
+import type { Body, SockSet } from './people-socks';
 import { loadFile } from '../world/packed';
 import manifest from './people.json';
 import {
   covered,
-  COVERED_BODIES,
   isCovered,
   isWoman,
   OWN_SCARF,
@@ -153,9 +152,6 @@ const files = {
   },
   /** Comes back only with the head covered (people-covered.ts). */
   person: async (id: PersonId, clips: ClipSet): Promise<PersonAsset> => {
-    const veils =
-      COVERED_BODIES[id] === 'veil' ? veilsOf(clips) : Promise.resolve();
-    veils.catch(() => undefined); // told below, when the body is there
     loader ??= new GLTFLoader().setDRACOLoader(
       new DRACOLoader().setDecoderPath(`${base}draco/`),
     );
@@ -163,19 +159,16 @@ const files = {
       await loadFile(`world/people/${id}.glb`),
       '',
     );
-    return covered(id, readPerson(scene, clips), (await veils) ?? undefined);
+    return covered(id, readPerson(scene, clips));
   },
   socks: async (clips: ClipSet): Promise<SockSet> =>
     parseSocks(await loadFile('world/people/socks.glb'), clips.skeleton.names),
-  veils: async (clips: ClipSet): Promise<VeilSet> =>
-    parseVeils(await loadFile('world/people/veils.glb'), clips.skeleton.names),
 };
 /** Where people come from; tests replace this. */
 export const peopleSource = { ...files };
 
 let clipSet: Promise<ClipSet> | undefined;
 let sockSet: Promise<SockSet> | undefined;
-let veilSet: Promise<VeilSet> | undefined;
 const assets = new Map<PersonId, Promise<PersonAsset>>();
 let warned = false;
 
@@ -194,17 +187,9 @@ const loadSocks = (): Promise<SockSet> =>
       throw error;
     }));
 
-/** The scarves, one small file; asked for together with the first woman who needs it. */
-function veilsOf(clips: ClipSet): Promise<VeilSet> {
-  return (veilSet ??= peopleSource.veils(clips).catch((error: unknown) => {
-    veilSet = undefined; // loadPerson tries again
-    throw error;
-  }));
-}
-
 /**
  * The only door through which bodies come into the game. A woman who cannot be covered
- * is not shown: somebody whose scarf is in her own file takes her place, or nobody.
+ * is not shown: another woman takes her place, or nobody.
  */
 export function loadPerson(id: PersonId): Promise<PersonAsset> {
   let asset = assets.get(id);
@@ -330,8 +315,8 @@ export function mergeLevels(
 const HAIR_STAYS = 0.35;
 /** Plain charcoal socks; undyed cotton for a scarf nobody chose a colour for (linear). */
 const SOCK = 'vec3(0.045, 0.047, 0.055)';
-const VEIL = 'vec3(0.66, 0.61, 0.53)';
-/** The colour in which a scarf of the body's own file was baked (art/people_data.py). */
+const UNDYED = 'vec3(0.66, 0.61, 0.53)';
+/** The colour in which all scarves were baked (art/people_data.py). */
 const BAKED = new Color('#d9cbb8')
   .toArray()
   .map((v) => v.toFixed(3))
@@ -339,8 +324,7 @@ const BAKED = new Color('#d9cbb8')
 
 /**
  * Skin, cloth and hair in one material. The mask says what a vertex is
- * (r roughness, g skin, b tinted cloth, a put on later: a sock, or with b the
- * shade of a scarf; less than a half: a scarf in the picture itself). The three tints travel in the bone
+ * (r roughness, g skin, b tinted cloth, a 1 for a sock, less than a half for a scarf). The three tints travel in the bone
  * texture, so people in different colours still share one material.
  */
 export function personSurface(
@@ -368,7 +352,7 @@ export function personSurface(
       .replace(
         '#include <skinning_vertex>',
         `#include <skinning_vertex>
-        vMask = mask; vCloth = vec3(1.0); vSkinTone = vec3(1.0); vScarf = ${VEIL};
+        vMask = mask; vCloth = vec3(1.0); vSkinTone = vec3(1.0); vScarf = ${UNDYED};
         #ifdef USE_SKINNING
           vec4 cloth = texelFetch(boneTexture, ivec2(0, 15), 0);
           vCloth = cloth.rgb;
@@ -403,7 +387,7 @@ export function personSurface(
         float added = step(0.7, vMask.a), scarfed = step(${(OWN_SCARF / 510).toFixed(3)}, vMask.a) * (1.0 - added);
         diffuseColor.rgb *= mix(vec3(1.0), vCloth, vMask.b * (1.0 - added)) * mix(vec3(1.0), vSkinTone, vMask.g);
         diffuseColor.rgb *= mix(vec3(1.0), vScarf / vec3(${BAKED}), scarfed);
-        diffuseColor = mix(diffuseColor, vec4(vMask.b > 0.05 ? vScarf * vMask.b / ${SHADE} : ${SOCK}, 1.0), added);`,
+        diffuseColor = mix(diffuseColor, vec4(${SOCK}, 1.0), added);`,
       )
       .replace(
         '#include <roughnessmap_fragment>',

@@ -23,25 +23,25 @@ import {
   installStandIns,
   openBodies,
   openFiles,
-  personFile,
   realClips,
   standIn,
 } from './people-fixture';
-import { hairOf, parseVeils } from './people-socks';
-import type { VeilSet } from './people-socks';
+import { hairOf, headCloth } from './people-socks';
+import { cutLimbs } from '../minigames/hands/limbs';
+import { forSport } from '../minigames/sports/outfit';
 import { SKIN_TONES } from '../systems/save';
 
 // No uncovered woman can appear in this game (owner's rule). Three nets, each on its
 // own; the fourth looks at the running game (tests/covered.spec.ts).
 
+/** Roughness of hair in the files, out of 255. */
+const HAIR = 173;
 const WOMEN = (Object.keys(PEOPLE) as PersonId[]).filter(isWoman);
 let clips: ClipSet;
-let veils: VeilSet;
 let files: (id: PersonId) => PersonAsset;
 let open: (id: PersonId) => PersonAsset;
 beforeAll(async () => {
   clips = realClips();
-  veils = parseVeils(personFile('veils'), clips.skeleton.names);
   files = await openFiles(clips);
   open = await openBodies(clips);
 }, 60_000);
@@ -52,19 +52,16 @@ afterEach(() => {
 
 describe('1: the register', () => {
   test('every female body stands in it, and nobody else', () => {
-    expect(Object.keys(COVERED_BODIES).sort()).toEqual([...WOMEN].sort());
+    expect([...COVERED_BODIES].sort()).toEqual([...WOMEN].sort());
     const ids = readdirSync('public/world/people')
       .filter((f) => f.startsWith('student_f'))
       .map((f) => f.replace('.glb', ''));
     expect(ids.sort()).toEqual([...WOMEN].sort());
-    const needed = WOMEN.filter((id) => COVERED_BODIES[id] === 'veil');
-    expect([...veils.keys()].sort()).toEqual(needed.sort());
-    expect(personFile('veils').byteLength).toBeLessThan(220_000);
   });
 
   test('a new body without an entry is refused', () => {
     expect(() =>
-      covered('student_f9' as PersonId, files('student_f1'), veils),
+      covered('student_f9' as PersonId, files('student_f1')),
     ).toThrow(/COVERED_BODIES/);
   });
 });
@@ -107,15 +104,81 @@ describe('2: what the loader gives back', () => {
     180_000,
   );
 
-  test('the file itself has hair: the tests above look at the right thing', () => {
-    for (const id of WOMEN.filter((w) => COVERED_BODIES[w] === 'veil')) {
-      const raw = files(id);
-      const isHair = hairOf(raw.geometry);
-      expect(raw.geometry.getIndex()!.array.some((v) => isHair(v))).toBe(true);
-      const eye = new Modesty(new Mannequin(id, raw, clips), 0);
-      expect(eye.hair).toBeGreaterThan(300);
-      expect(eye.look(MOMENTS[0]!).skin).toBeGreaterThan(20);
+  test('the test above sees hair and bare arms when there are any', () => {
+    const body = files('student_f2');
+    const mask = body.geometry.getAttribute('mask').array;
+    const isScarf = headCloth(body.geometry);
+    const at = body.geometry.getAttribute('position').array;
+    for (let v = 0; v < at.length / 3; v += 1)
+      if (isScarf(v)) mask[v * 4] = HAIR;
+      else if (Math.abs(at[v * 3]!) > 0.4) mask[v * 4 + 1] = 255;
+    const eye = new Modesty(new Mannequin('student_f2', body, clips), 0);
+    expect(eye.hair).toBeGreaterThan(300);
+    expect(eye.look(MOMENTS[0]!).skin).toBeGreaterThan(20);
+  });
+
+  test.each(WOMEN)('%s: loose clothes, long kameez over wide shalwar', (id) => {
+    const { geometry, ranges, joints } = open(id);
+    const { names } = clips.skeleton;
+    const joint = (name: string, k: number) =>
+      joints[names.indexOf(name) * 3 + k]!;
+    const at = geometry.getAttribute('position').array;
+    const index = geometry.getIndex()!.array;
+    const mask = geometry.getAttribute('mask').array;
+    for (const { start, count } of ranges.slice(0, 2)) {
+      const cloth = [...index.slice(start, start + count)].filter(
+        (v) => mask[v * 4 + 2]! > 127,
+      );
+      const wide = (from: number, to: number, k: 0 | 2) => {
+        const x = cloth
+          .filter(
+            (v) =>
+              at[v * 3]! > 0 && at[v * 3 + 1]! > from && at[v * 3 + 1]! < to,
+          )
+          .map((v) => at[v * 3 + k]!);
+        return Math.max(...x) - Math.min(...x);
+      };
+      // One leg in the middle of the shin, where a leg is about 0.1 m wide.
+      const shin = (joint('calf_l', 1) + joint('foot_l', 1)) / 2;
+      if (process.env.SHOW)
+        console.warn(
+          id,
+          [0, 2].map((k) => wide(shin - 0.07, shin + 0.07, k as 0 | 2)),
+        );
+      expect(wide(shin - 0.07, shin + 0.07, 0)).toBeGreaterThan(0.135);
+      expect(wide(shin - 0.07, shin + 0.07, 2)).toBeGreaterThan(0.135);
     }
+  });
+
+  test.each(WOMEN)('%s: dressed for sport the whole scarf stays', (id) => {
+    const body = open(id);
+    const { names } = clips.skeleton;
+    const mask = body.geometry.getAttribute('mask').array;
+    const scarf = ({
+      geometry,
+      ranges,
+    }: Pick<PersonAsset, 'geometry' | 'ranges'>) =>
+      ranges.map(
+        ({ start, count }) =>
+          geometry
+            .getIndex()!
+            .array.slice(start, start + count)
+            .filter((v) => mask[v * 4 + 3] === OWN_SCARF).length,
+      );
+    const cut = forSport(
+      body,
+      (name, k) => body.joints[names.indexOf(name) * 3 + k]!,
+    );
+    expect(cut.bag).toBe(false);
+    expect(scarf(cut)).toEqual(scarf(body));
+    expect(Math.min(...scarf(body))).toBeGreaterThan(100);
+  });
+
+  test.each(WOMEN)('%s: her own arms and legs come without hair', (id) => {
+    const geometry = cutLimbs(open(id), clips.skeleton.names);
+    const isHair = hairOf(geometry);
+    const points = geometry.getAttribute('position').count;
+    for (let v = 0; v < points; v += 1) expect(isHair(v)).toBe(false);
   });
 });
 
@@ -143,18 +206,36 @@ describe('3: there is no second way in', () => {
   });
 });
 
-describe('when a scarf cannot be loaded', () => {
+describe('when a woman cannot be loaded, or not covered', () => {
   type People = typeof import('./people');
   /** The loader as on a new page: nobody is in its memory yet. */
   const newPage = (): Promise<People> => {
     vi.resetModules();
     return import('./people');
   };
-  /** As in people.ts, with the files of this folder. */
-  const real = (people: People, withVeils: () => VeilSet | undefined) => {
+  /** The loader of people.ts with the files of this folder; `spoil` breaks one. */
+  const real = (
+    people: People,
+    spoil: (id: PersonId, body: PersonAsset) => void = () => undefined,
+  ) => {
     people.peopleSource.clips = () => Promise.resolve(clips);
-    people.peopleSource.person = async (id) =>
-      covered(id, files(id), withVeils());
+    people.peopleSource.person = async (id) => {
+      const body = files(id);
+      spoil(id, body);
+      return covered(id, body);
+    };
+  };
+  /** Changes the scarf of one level into something else. */
+  const lose = (
+    { geometry, ranges }: PersonAsset,
+    level: number,
+    to: number,
+  ) => {
+    const isScarf = headCloth(geometry);
+    const mask = geometry.getAttribute('mask').array;
+    const { start, count } = ranges[level]!;
+    for (const v of geometry.getIndex()!.array.slice(start, start + count))
+      if (isScarf(v)) mask[v * 4] = to;
   };
   const wait = async <T>(what: Promise<T>) => {
     vi.useFakeTimers();
@@ -166,15 +247,16 @@ describe('when a scarf cannot be loaded', () => {
     return (await done) as { value?: T; error?: unknown };
   };
 
-  test('somebody whose scarf is in her own file comes instead', async () => {
+  test('another woman comes instead, and she herself the next time', async () => {
     const people = await newPage();
-    real(people, () => undefined);
+    real(people, (id, body) => {
+      if (id === 'student_f1') lose(body, 0, 200);
+    });
     const { value } = await wait(people.loadPerson('student_f1'));
     expect(value!.person).toBe('student_f4');
     expect(isCovered(value!)).toBe(true);
-    // The next time her scarf is there, and so is she.
     vi.useRealTimers();
-    real(people, () => veils);
+    real(people);
     expect((await people.loadPerson('student_f1')).person).toBe('student_f1');
   });
 
@@ -195,13 +277,17 @@ describe('when a scarf cannot be loaded', () => {
     quiet.mockRestore();
   });
 
-  test('a scarf that lacks a level counts as none', () => {
-    const half = new Map([
-      ['student_f2', veils.get('student_f2')!.slice(0, 2)],
-    ]);
-    expect(() => covered('student_f2', files('student_f2'), half)).toThrow(
-      /no scarf/,
-    );
+  test('no scarf or any hair in one level is enough to refuse a body', () => {
+    for (const level of [0, 1, 2]) {
+      const bald = files('student_f2');
+      lose(bald, level, 200);
+      expect(() => covered('student_f2', bald)).toThrow(/no scarf/);
+      const loose = files('student_f2');
+      const { start } = loose.ranges[level]!;
+      const v = loose.geometry.getIndex()!.array[start]!;
+      loose.geometry.getAttribute('mask').array.set([HAIR, 0, 0, 0], v * 4);
+      expect(() => covered('student_f2', loose)).toThrow(/hair/);
+    }
   });
 
   test('she keeps her own colours, on the skin of the body that is shown', () => {

@@ -5,8 +5,8 @@ import { mergeLevels, peopleSource } from './people';
 import type { PersonAsset, PersonId } from './people';
 import { parseClips, readGlb } from './people-clips';
 import type { ClipSet } from './people-clips';
-import { covered, isWoman, markCovered } from './people-covered';
-import { parseSocks, parseVeils } from './people-socks';
+import { covered, markCovered } from './people-covered';
+import { parseSocks } from './people-socks';
 
 // Test helper: the real animation file and a stand-in body (one small
 // triangle fan per joint), so rigs can be tested without a browser.
@@ -71,17 +71,14 @@ export function installStandIns(clips: ClipSet, size = 1): void {
   peopleSource.person = () => Promise.resolve(standIn(clips, size));
   peopleSource.socks = () =>
     Promise.resolve(parseSocks(personFile('socks'), clips.skeleton.names));
-  peopleSource.veils = () =>
-    Promise.resolve(parseVeils(personFile('veils'), clips.skeleton.names));
 }
 
-/** Reads finished people as the game has them, women with their scarf, but without the picture. */
+/** Reads finished people as the game has them, women with their scarf marked, but without the picture. */
 export async function openBodies(
   clips: ClipSet,
 ): Promise<(id: PersonId) => PersonAsset> {
   const open = await openFiles(clips);
-  const veils = parseVeils(personFile('veils'), clips.skeleton.names);
-  return (id) => covered(id, open(id), isWoman(id) ? veils : undefined);
+  return (id) => covered(id, open(id));
 }
 
 /** What is in the files themselves, before anybody is covered: only to test the loader. */
