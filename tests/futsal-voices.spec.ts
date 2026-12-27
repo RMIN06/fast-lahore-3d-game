@@ -27,7 +27,7 @@ interface Line {
   /** The loudest moment of the recording, 0 to 1. */
   peak: number;
   running: boolean;
-  /** What stood on the screen a moment later; empty when it was cut off by then. */
+  /** What stood on the screen at the moment it started. */
   text: string;
 }
 type Listening = Window & { lines: Line[] };
@@ -62,16 +62,14 @@ const listen = (page: Page) =>
           .getChannelData(0)
           .reduce((most, x) => Math.max(most, Math.abs(x)), 0),
         running: this.context.state === 'running',
-        text: '',
+        // Read here and not a moment later: on a slow computer that moment can be
+        // so long that the next line stands there already.
+        text:
+          document.querySelector('[data-testid="futsal-talk-text"]')
+            ?.textContent ?? '',
       };
       started.set(this, line);
       w.lines.push(line);
-      setTimeout(() => {
-        if (line.to < from + line.seconds) return;
-        line.text =
-          document.querySelector('[data-testid="futsal-talk-text"]')
-            ?.textContent ?? '';
-      }, 100);
     };
     const stop = AudioScheduledSourceNode.prototype.stop;
     AudioScheduledSourceNode.prototype.stop = function (when = 0) {
@@ -125,7 +123,6 @@ async function hears(page: Page, tongue: Tongue) {
   await page.waitForTimeout(300);
   const heard = await lines(page);
   const { cues } = sheet[`futsal-standard-${tongue}`]!;
-  let compared = 0;
   heard.forEach((line, i) => {
     // Two lines may be equally long in bytes: then either will do.
     const names = Object.keys(cues).filter((n) => cues[n]![1] === line.bytes);
@@ -138,15 +135,12 @@ async function hears(page: Page, tongue: Tongue) {
     expect(line.peak).toBeGreaterThan(0.05);
     // Never two voices at once; a line that is cut off fades for a moment.
     if (i) expect(line.from).toBeGreaterThan(heard[i - 1]!.to - 0.2);
-    if (!line.text) return;
-    compared += 1;
     const texts = names.map((n) => {
       const at = n.lastIndexOf('-');
       return words[tongue][n.slice(0, at)]![Number(n.slice(at + 1))];
     });
     expect(texts).toContain(line.text);
   });
-  expect(compared).toBeGreaterThanOrEqual(3);
   await expect(page.getByTestId('futsal-talk-who')).toHaveText(
     tongue === 'en' ? 'Edward' : 'Zubair',
   );
