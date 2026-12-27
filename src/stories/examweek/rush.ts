@@ -58,6 +58,8 @@ const STAND = 2.9;
 /** The two who fall need a longer way to be seen: metres before, seconds until. */
 const COLLIDE = 13.5;
 const HIT = 2;
+/** So near the door a slide gets one in (m). */
+const SLIDES = 5.4;
 /** So many sit in the hall where the door opens. */
 const SEATED = 8;
 /** Papers one must catch for a look at somebody's notes. */
@@ -476,14 +478,19 @@ export class RushScene implements Scene {
   key(code: string): boolean {
     if (code !== 'Space') return false;
     const to = this.door.s - this.s;
-    if (to < 5.4 && to > 0.7 && this.slide < 0) {
+    if (to < SLIDES && to > 0.7 && this.slide < 0) {
       // Nobody slides through a door that is shut.
       if (this.ends >= 0 || this.late) return true;
       this.slide = 0;
       this.you.play(SLIDE);
       fxPlay('fx-exam-slide');
       slowMotion(0.4, 1.1);
-    } else if (this.jump < 0 && this.trip <= 0 && this.slide < 0 && to > 5.4) {
+    } else if (
+      this.jump < 0 &&
+      this.trip <= 0 &&
+      this.slide < 0 &&
+      to > SLIDES
+    ) {
       this.jump = 0;
       this.step(1.2);
     }
@@ -1209,7 +1216,7 @@ export class RushScene implements Scene {
         this.goal =
           this.slide >= 0
             ? 'Into the hall!'
-            : to < 5.4
+            : to < SLIDES
               ? 'SPACE! Slide!'
               : 'The door is closing! Space: slide';
       this.guard.look.copy(this.you.at).setY(this.you.at.y + 1.4);
@@ -1476,13 +1483,18 @@ export class RushScene implements Scene {
   }
   get keys() {
     if (this.on?.kind === 'collide')
-      return [{ key: 'Click', label: 'Catch a paper' }];
-    if (this.late) return [];
-    if (this.door.s - this.s < 24) return [{ key: 'Space', label: 'Slide' }];
-    return [
-      { key: 'A D', label: 'Past people' },
-      { key: 'Space', label: 'Jump' },
-    ];
+      return [{ key: 'Click', label: 'catch a paper' }];
+    if (this.late || this.ends >= 0) return [];
+    const to = this.door.s - this.s;
+    // Only while it works: before that Space jumps.
+    if (to < SLIDES)
+      return to > 0.7 && this.slide < 0
+        ? [{ key: 'Space', label: 'slide!' }]
+        : [];
+    const aside = { key: 'A D', label: 'run to the side' };
+    return this.on?.kind === 'copier'
+      ? [{ key: 'Click', label: 'catch a paper' }, aside]
+      : [aside, { key: 'Space', label: 'jump over bags' }];
   }
   /** Tests and films: the runners one can see, and the two who fall. */
   get people(): { crowd: Athlete[]; cast: readonly Athlete[] } {

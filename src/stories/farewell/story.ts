@@ -605,9 +605,9 @@ class Farewell {
     this.tally = new Tally();
     this.free('Colour every friend: hold the click, aim, let go.');
     live.keys = [
-      ['Hold click', 'Throw: longer is farther'],
+      ['Hold click', 'throw: longer, farther'],
       ['W A S D', 'Run'],
-      ['F', 'Duck'],
+      ['Hold F', 'duck'],
     ];
     fray.load = 'powder';
     let dye = 0;
@@ -752,7 +752,7 @@ class Farewell {
     this.mode = 'egg';
     live.keys = [
       ['Hold click', 'Throw an egg'],
-      ['F', 'Duck'],
+      ['Hold F', 'duck'],
       ['W A S D', 'Dodge'],
     ];
     let eggs = 30;
@@ -841,7 +841,7 @@ class Farewell {
     live.say(mate.name, data.cake[this.her ? 1 : 0]!, 3.4);
     live.keys = [
       ['W', `Behind ${him}`],
-      ['Hold click', 'Raise the cake, let go: smash!'],
+      ['Hold click', 'raise, let go: smash'],
     ];
     let t = 0,
       part = 0,
@@ -1403,7 +1403,7 @@ class Farewell {
     lookTo({ black: 0 }, 0.4);
     fray.targets = row;
     const winners = { sleep: sleeper, phone: caller, eat: eater };
-    live.keys = [['Hold click', 'Throw the garland over the head']];
+    live.keys = [['Hold click', 'throw the garland']];
     // First the name of the chapter, then the first prize.
     yield* s.wait(1.9);
     for (const [i, prize] of data.awards.entries()) {
