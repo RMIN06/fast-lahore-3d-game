@@ -159,3 +159,29 @@ test('a silent line is asked again, a slow one is left alone', async () => {
     vi.useRealTimers();
   }
 });
+
+test('the rest of the program comes after what play needs and before what can wait', async () => {
+  vi.resetModules();
+  vi.stubGlobal('__GAME_BYTES__', {
+    'world/north.glb': 9,
+    'world/tex/lawn-c.webp': 9,
+  });
+  d = await import('./downloads');
+  const { asked, answer } = slowLine();
+  let ask = 0,
+    fail!: (error: Error) => void;
+  d.fetchBetween(() => {
+    ask += 1;
+    return new Promise((_, failed) => (fail = failed));
+  });
+  d.fetchAhead(['world/north.glb', 'world/tex/lawn-c.webp']);
+  await settle();
+  expect([ask, asked]).toEqual([0, ['world/north.glb']]);
+  await answer();
+  expect([ask, asked.length]).toEqual([1, 1]);
+  fail(new Error('the line dropped')); // GameScreen asks again when it needs it
+  await settle();
+  expect(asked.slice(1)).toEqual(['world/tex/lawn-c.webp']);
+  await answer();
+  expect(ask).toBe(1);
+});

@@ -206,13 +206,13 @@ function withPrayer(
   ];
 }
 
-/** Give some people of today's plan a prayer at Zuhr, Asr and Maghrib. */
-export function addPrayers(
+/** Give some people of today's plan a prayer at Zuhr, Asr and Maghrib, in small steps. */
+export function* addPrayers(
   info: NpcWorldInfo,
   day: number,
   npcs: NpcDay[],
   places: readonly PrayerPlace[],
-): void {
+): Generator<undefined, void> {
   if (!places.length) return;
   const real = (info.minute ?? 1) > 10;
   for (const [name, start] of Object.entries(congregationTimes())) {
@@ -274,6 +274,7 @@ export function addPrayers(
       const mat = group.row[group.who.length]!;
       const early = rng(hash(`early:${name}:${npc.id}:${day}`))() * 2;
       const activities = withPrayer(info, npc, group, mat, early);
+      yield;
       if (!activities) continue;
       busy.add(npc);
       group.who.push([npc, activities]);

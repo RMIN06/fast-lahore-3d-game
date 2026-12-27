@@ -182,3 +182,32 @@ test('a picture that follows during play never shows up half done', async () => 
   // For a graphics context restored later.
   expect(texture.image).toBe(picture);
 });
+
+test('the driver gets no more shaders at a time than it may have, unless it never answers', async () => {
+  vi.useFakeTimers();
+  const programs: { isReady: () => boolean; done: boolean }[] = [];
+  const gl = {
+    info: { programs },
+    getRenderTarget: () => null,
+    setRenderTarget: () => undefined,
+    compile: (o: Group) =>
+      o.children.forEach(() => {
+        const one = { done: false, isReady: () => one.done };
+        programs.push(one);
+      }),
+  } as unknown as WebGLRenderer;
+  const walls = new Group();
+  for (let i = 0; i < 15; i += 1)
+    walls.add(new Mesh(new BoxGeometry(), new MeshStandardMaterial()));
+  let ended = false;
+  void askShaders(gl, {} as Scene, {} as Camera, walls, false, () => 4).then(
+    () => (ended = true),
+  );
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(programs).toHaveLength(5);
+  programs.slice(0, 2).forEach((p) => (p.done = true));
+  await vi.advanceTimersByTimeAsync(100);
+  expect(programs).toHaveLength(10);
+  await vi.advanceTimersByTimeAsync(25_000);
+  expect([programs.length, ended]).toEqual([15, true]);
+});

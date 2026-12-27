@@ -35,6 +35,9 @@ const jobs = new Map<string, Job>();
 const arrived = new Map<string, number>();
 const complete = new Set<string>();
 let running = 0;
+/** See `fetchBetween`. */
+const between: (() => Promise<unknown>)[] = [];
+let holding = 0;
 let parts: ReadonlySet<string> = partsAtStart([]);
 /** For the speed of the line: bytes, and the time in which anything was on its way (ms). */
 const line = { bytes: 0, busy: 0, since: 0 };
@@ -100,9 +103,37 @@ async function read(file: string, response: Response): Promise<ArrayBuffer> {
 const urgent = () =>
   [...jobs.values()].some((j) => !j.here && turnOf(j) < LATER);
 
+/** Has everything arrived that play cannot begin without? */
+const allHere = () => needed(GAME_BYTES).every((file) => complete.has(file));
+
+/** Files that can wait are held back no longer than this for `fetchBetween` (ms). */
+const HOLD_AT_MOST = 15_000;
+
+/**
+ * Fetches something that is not in this line, such as parts of the program, once everything
+ * play cannot begin without has arrived and before all that can wait.
+ */
+export function fetchBetween(work: () => Promise<unknown>): void {
+  between.push(work);
+  next();
+}
+
 function next(): void {
   // What can wait does not take a share of a slow line from what cannot.
-  const hurry = urgent();
+  for (const work of between.length && allHere() ? between.splice(0) : []) {
+    holding += 1;
+    let held = true;
+    const release = () => {
+      if (!held) return;
+      held = false;
+      holding -= 1;
+      clearTimeout(late);
+      next();
+    };
+    const late = setTimeout(release, HOLD_AT_MOST);
+    void work().then(release, release);
+  }
+  const hurry = holding > 0 || urgent();
   while (running < AT_ONCE) {
     let best: Job | undefined,
       turn = Infinity;
