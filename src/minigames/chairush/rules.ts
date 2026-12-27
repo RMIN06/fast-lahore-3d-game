@@ -208,6 +208,8 @@ export class Counter {
     private readonly random: () => number,
     /** Nobody loses patience. */
     readonly calm = false,
+    /** What they pay with; apart from `random`, it does not change who comes next. */
+    private readonly coins = random,
   ) {}
 
   /** What happened since the last call. */
@@ -413,7 +415,7 @@ export class Counter {
     if (quirk === 'exact') c.paid = sum;
     else if (quirk === 'bignote') c.paid = sum < 500 ? 500 : next(1000);
     else {
-      const r = this.random();
+      const r = this.coins();
       c.paid = r < 0.25 ? sum : r < 0.65 ? next(50) : next(100);
     }
     c.due = c.paid - sum;

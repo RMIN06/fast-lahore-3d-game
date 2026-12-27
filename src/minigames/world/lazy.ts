@@ -1,3 +1,4 @@
+import { patient } from '../ahead';
 import { walkMap } from '../../state/npc-store';
 import type {
   GameCard,
@@ -39,7 +40,7 @@ class LazySession implements Session {
     private readonly ctx: MiniGameContext,
     private readonly mode: string,
   ) {
-    def.load().then(
+    patient(def.load).then(
       (file) => {
         if (!this.gone) this.file = file;
       },

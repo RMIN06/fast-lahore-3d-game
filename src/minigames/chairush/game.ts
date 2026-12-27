@@ -348,8 +348,9 @@ export class RushSession implements Session {
     this.counter = new Counter(
       day,
       REGULARS,
-      this.ctx.random,
+      this.ctx.luck?.('guests') ?? this.ctx.random,
       this.mode === 'calm',
+      this.ctx.luck?.('coins'),
     );
     this.goalMet = false;
     this.message = '';

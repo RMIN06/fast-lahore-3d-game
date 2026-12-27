@@ -16,7 +16,7 @@
 | Tests | Vitest (unit), Playwright (smoke + screenshot) |
 | Hosting | Vercel (static) |
 
-No backend, except `api/weather.ts` (the current weather) and `api/quran.ts` (the text of the Quran), which get nothing about the player. Persistence is `localStorage`.
+No backend for playing alone, except `api/weather.ts` (the current weather) and `api/quran.ts` (the text of the Quran), which get nothing about the player. Persistence is `localStorage`. Playing with friends has a room server of its own: `MULTIPLAYER.md`.
 
 ## 2. Repo layout
 ```

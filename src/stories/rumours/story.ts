@@ -1167,9 +1167,10 @@ export const start: StoryStart = (ctx, mode) => {
   const i = choose(
     rumours.map((r) => r.id),
     dayNumber(Date.now()),
-    before || undefined,
+    // Friends have the same rumour, whatever each of them has heard before.
+    ctx.luck ? undefined : before || undefined,
     mode === 'old',
-    ctx.random,
+    ctx.luck?.('rumour') ?? ctx.random,
   );
   const rumour = asked ?? rumours[i]!;
   return new LiveSession(ctx, (s, live) => {

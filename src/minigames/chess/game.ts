@@ -6,8 +6,8 @@ import type { Spot as Stool } from '../board/friends';
 import { TableLight } from '../board/light';
 import { Hands } from '../board/motion';
 import { Steam } from '../board/puffs';
-import { BETWEEN, keepClear, REACH, Rival } from '../board/rival';
-import type { Spot } from '../board/rival';
+import { BETWEEN, keepClear, REACH, Rival, sitterOf } from '../board/rival';
+import type { RivalLook, Spot } from '../board/rival';
 import { Seat } from '../board/seat';
 import { bringTable, makeMat, MAT, release, tableFor } from '../board/table';
 import {
@@ -66,7 +66,7 @@ const LEVEL_NAMES: Record<Level, string> = {
   hard: 'Hard',
 };
 /** Invented students; the moves are the computer's. */
-const RIVAL = {
+export const RIVAL = {
   easy: { id: 'Omer', body: 'male', shirt: '#4d7fa8', person: 'student_m2' },
   medium: {
     id: 'Mahnoor',
@@ -117,29 +117,30 @@ export class ChessSession implements Session {
   selected?: number;
   private cursor = squareAt(4, 1);
   private showCursor = false;
-  private readonly hands = new Hands();
+  protected readonly hands = new Hands();
   private readonly light: TableLight;
   private readonly mat: THREE.Mesh;
   private readonly table?: THREE.Group;
-  private readonly computer = new ComputerPlayer();
+  protected readonly computer = new ComputerPlayer();
   private asked = false;
   private wantsHint = false;
   private hint?: Move;
   private wait = 0;
-  readonly rival: Rival;
+  /** Who sits across now; friends take turns there. */
+  rival: Rival;
   readonly friends: Friends;
   private readonly players = new Players();
   private readonly undoCrowd: () => void;
   private readonly things: THREE.Mesh;
   private readonly clock: ChessClock;
   private readonly steam: Steam;
-  private readonly casters: THREE.Mesh[];
+  protected readonly casters: THREE.Mesh[];
   private readonly focus = new THREE.Vector3();
   /** The move the hand is on its way to make, and in how many seconds. */
-  private coming?: { move: Move; in: number; byHand: boolean };
+  protected coming?: { move: Move; in: number; byHand: boolean };
   private steps: Step[] = [];
-  private pendingPromotion?: [from: number, to: number, quick: boolean];
-  private drag?: {
+  protected pendingPromotion?: [from: number, to: number, quick: boolean];
+  protected drag?: {
     piece: Piece;
     x: number;
     y: number;
@@ -147,12 +148,12 @@ export class ChessSession implements Session {
     again: boolean;
   };
   private notice = '';
-  private noticeFor = 0;
-  private say = 'Choose your side.';
+  protected noticeFor = 0;
+  protected say = 'Choose your side.';
   private score = { played: 0, won: 0, drawn: 0 };
 
   constructor(
-    private readonly ctx: MiniGameContext,
+    protected readonly ctx: MiniGameContext,
     readonly level: Level,
   ) {
     const spot = tableFor(ctx, 2);
@@ -181,10 +182,7 @@ export class ChessSession implements Session {
     // Somebody sits across, friends look on, and the table is lived at.
     const [x, y, z] = spot.top;
     this.undoCrowd = keepClear(x, y, z);
-    this.rival = new Rival(this.players, RIVAL[level], this.seat.root, {
-      left: [0.16, 0.036, -0.292],
-      right: [-0.12, 0.034, -0.292],
-    });
+    this.rival = this.sit(RIVAL[level]);
     this.friends = new Friends(ctx, this.seat.root, STOOLS, 3, RIVAL[level]);
     const put = (g: THREE.BufferGeometry, px: number, pz: number, turn = 0) =>
       g.rotateY(turn).translate(px, MAT.thick, pz);
@@ -205,6 +203,14 @@ export class ChessSession implements Session {
     this.seat.root.add(this.things, this.clock.group, this.steam.puffs.points);
     this.casters = [...this.set.casters, this.things, ...this.rival.shadows];
     this.seat.reveal((renderer, first) => this.set.board.draw(renderer, first));
+  }
+
+  /** Somebody on the stool across the table. */
+  protected sit(look: RivalLook) {
+    return new Rival(this.players, sitterOf(this.ctx, look), this.seat.root, {
+      left: [0.16, 0.036, -0.292],
+      right: [-0.12, 0.034, -0.292],
+    });
   }
 
   // ------------------------------------------------------------ new game
@@ -493,7 +499,7 @@ export class ChessSession implements Session {
     }
   }
 
-  private question(level: Level): Question {
+  protected question(level: Level): Question {
     return {
       fen: this.game.fen,
       moves: this.game.moves.map((m) => coordinates(m.move)),
@@ -589,7 +595,7 @@ export class ChessSession implements Session {
     }
   }
 
-  private finish() {
+  protected finish() {
     const end = this.game.end;
     if (!end || this.phase === 'over') return;
     this.phase = 'over';
@@ -630,7 +636,7 @@ export class ChessSession implements Session {
 
   // ------------------------------------------------------------ the people
 
-  get name() {
+  get name(): string {
     return RIVAL[this.level].id;
   }
 
@@ -644,7 +650,7 @@ export class ChessSession implements Session {
   }
 
   /** The other one's hand goes home, and what it was about to do is off. */
-  private letGo() {
+  protected letGo() {
     this.coming = undefined;
     this.rival.drop();
   }
@@ -667,7 +673,7 @@ export class ChessSession implements Session {
   }
 
   /** The hand sets off; the move itself is played when it has arrived. */
-  private reachFor(m: Move) {
+  protected reachFor(m: Move) {
     const { set, rival } = this;
     const a = from(m),
       z = to(m),
@@ -731,7 +737,7 @@ export class ChessSession implements Session {
     this.seat.update(dt);
   }
 
-  private think(dt: number) {
+  protected think(dt: number) {
     if (this.wantsHint) {
       const reply = this.computer.poll();
       if (!reply) return;
@@ -816,7 +822,7 @@ export class ChessSession implements Session {
     }
   }
 
-  private asking(): { text: string; options: string[] } | undefined {
+  protected asking(): { text: string; options: string[] } | undefined {
     if (this.phase === 'side')
       return {
         text: 'Which pieces do you take?',
@@ -845,7 +851,7 @@ export class ChessSession implements Session {
   }
 
   /** Lights up the squares. */
-  private marks(over?: number) {
+  protected marks(over?: number) {
     const { board } = this.set;
     board.clearMarks();
     const mark = (s: number, m: Parameters<typeof board.mark>[2]) =>
@@ -891,7 +897,7 @@ export class ChessSession implements Session {
     });
   }
 
-  private tell(text: string, seconds: number) {
+  protected tell(text: string, seconds: number) {
     this.notice = text;
     this.noticeFor = seconds;
     this.say = text;

@@ -409,7 +409,9 @@ export class BombGame extends WorldGame {
   // ---- find
 
   private hide() {
-    const { R, world, random } = this.ctx;
+    const { R, world, luck } = this.ctx;
+    // Friends look for the same boxes.
+    const random = luck?.('boxes') ?? this.ctx.random;
     for (const hide of pick(this.at.hides, NEED - this.have, random)) {
       const box = new ToyBox(this.root, this.kit),
         { at, foot, yaw, lift, cover } = hide;

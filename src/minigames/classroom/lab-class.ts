@@ -176,7 +176,9 @@ export class LabDebug implements Session {
     this.editor = new Editor(stage, seat);
     this.screens = new LabScreens(stage, seat, others);
     this.smoke = new Crash(stage, TOP, ctx.random);
-    this.set = nextSet('labdebug', debugSets().length, ctx.random);
+    this.set = ctx.luck
+      ? Math.floor(ctx.luck('set')() * debugSets().length)
+      : nextSet('labdebug', debugSets().length, ctx.random);
     const set = debugSets()[this.set]!;
     for (const p of set.programs) this.puzzles.push(new Puzzle(p, ctx.random));
     this.sheet = new LabSheet(stage, set.name, this.puzzles);

@@ -1,0 +1,13 @@
+{
+  // The room server for playing with friends (docs/MULTIPLAYER.md).
+  "name": "fast-lahore-rooms",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": {
+    "bindings": [{ "name": "HUBS", "class_name": "RoomHub" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomHub"] }],
+  // Nothing about players is written down.
+  "observability": { "enabled": false },
+  "vars": { "ALLOWED_ORIGINS": "https://fast-lahore-3d-game.vercel.app" },
+}

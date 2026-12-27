@@ -163,7 +163,9 @@ export class Presentation implements Session {
     fxWant('class', 'heart');
     const stage = (this.stage = new ClassStage(ctx));
     const { room } = stage;
-    this.topic = Math.floor(ctx.random() * TOPICS.length);
+    this.topic = Math.floor(
+      (ctx.luck?.('topic') ?? ctx.random)() * TOPICS.length,
+    );
     this.slides = new Slides(stage, TOPICS);
     const { lectern } = room;
     this.eye.set(lectern.x, STANDING, lectern.z - 0.5);

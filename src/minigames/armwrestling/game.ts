@@ -106,16 +106,17 @@ export class ArmSession implements Session {
   /** Matches won and played against each opponent. */
   readonly record = { won: 0, played: 0 };
   private best = -1;
-  private readonly root = new THREE.Group();
+  /** Protected parts are for friends who play together. */
+  protected readonly root = new THREE.Group();
   private readonly marks = new THREE.Group();
-  private readonly players = new Players();
-  private readonly you: Wrestler;
-  private other: Wrestler;
+  protected readonly players = new Players();
+  protected you: Wrestler;
+  protected other: Wrestler;
   private readonly body: 'male' | 'female';
   private readonly pointing: Pointing;
   private readonly undoBody: () => void;
   private readonly undoCrowd: () => void;
-  private readonly crowd: Watchers;
+  protected readonly crowd: Watchers;
   private readonly ringShape = new THREE.RingGeometry(0.93, 1, 72);
   private readonly target: THREE.Mesh<
     THREE.RingGeometry,
@@ -141,7 +142,7 @@ export class ArmSession implements Session {
   private readonly back = new THREE.Quaternion();
   private readonly held = { mouse: false, key: false };
   private lean = 0;
-  private t = 0;
+  protected t = 0;
   private time = 0;
   private stamp = 0;
   private flash = 0;
@@ -149,12 +150,12 @@ export class ArmSession implements Session {
   private shove = 0;
   private answer = 0;
   /** Turn of the hands when the round ended (rad). */
-  private ended = 0;
+  protected ended = 0;
   private slammed = false;
   /** Shake of the picture (m), and how close the lens is, 0..1. */
   private kick = 0;
   private close = 0;
-  private message = '';
+  protected message = '';
   private wasAttacked = false;
   private beat: unknown;
 
@@ -253,8 +254,12 @@ export class ArmSession implements Session {
     };
   }
 
-  private get name() {
+  protected get name(): string {
     return NAMES[this.body][this.opponent];
+  }
+  /** Friends: the names on the sign, near side first. */
+  protected get sides(): readonly [string, string] | undefined {
+    return undefined;
   }
   private invite() {
     return new Wrestler(
@@ -272,7 +277,7 @@ export class ArmSession implements Session {
   // ----------------------------------------------------------------- playing
 
   /** Hands together for the next round. */
-  private next() {
+  protected next() {
     this.round = new Round(OPPONENTS[this.opponent], this.ctx.random);
     this.phase = 'ready';
     this.t = 0;
@@ -301,7 +306,7 @@ export class ArmSession implements Session {
     if (!hit) return;
     this.tell(hit);
   }
-  private tell(hit: Hit) {
+  protected tell(hit: Hit) {
     this.round.last = undefined;
     this.message = WORDS[hit];
     this.flash = 1;
@@ -328,7 +333,7 @@ export class ArmSession implements Session {
     );
   }
 
-  private sound(id: SoundId, strength: number) {
+  protected sound(id: SoundId, strength: number) {
     const { x, y, z } = this.root.position;
     playSound(id, { at: [x, y + 1, z], strength });
   }
@@ -356,15 +361,19 @@ export class ArmSession implements Session {
       this.message = 'Go!';
       this.sound('go-start', 0.7);
     } else if (this.phase === 'play') this.play(dt);
-    else if (this.phase === 'down' && this.t > END.next) {
-      if (Math.max(...this.wins) >= ROUNDS_TO_WIN) this.phase = 'ask';
-      else this.next();
-    } else if (this.phase === 'ask' && chosen) this.choose(chosen);
+    else if (this.phase === 'down' && this.t > END.next) this.after();
+    else if (this.phase === 'ask' && chosen) this.choose(chosen);
     this.draw(dt);
     this.film(dt);
   }
 
-  private play(dt: number) {
+  /** The round is over and has been seen. */
+  protected after() {
+    if (Math.max(...this.wins) >= ROUNDS_TO_WIN) this.phase = 'ask';
+    else this.next();
+  }
+
+  protected play(dt: number) {
     const { round } = this;
     round.update(dt, this.holding);
     if (round.last) this.tell(round.last);
@@ -404,7 +413,7 @@ export class ArmSession implements Session {
       playSound(won ? 'well-done' : 'too-bad', { strength: 0.6 });
   }
   /** How far the hands are over to the left now (rad), without the trembling. */
-  private get tilt() {
+  protected get tilt() {
     return turnOf(Math.min(0.999, Math.max(-0.999, this.lean)));
   }
 
@@ -511,9 +520,9 @@ export class ArmSession implements Session {
         : now.hit
           ? WORDS[now.hit]
           : this.message;
-    const { name } = this;
-    sign.draw(keyOf(now, line, name), (c) =>
-      drawSign(c, now, line, name, [MINE, THEIRS[this.opponent]]),
+    const { name, sides } = this;
+    sign.draw(keyOf(now, line, sides?.join() ?? name), (c) =>
+      drawSign(c, now, line, name, [MINE, THEIRS[this.opponent]], sides),
     );
   }
 

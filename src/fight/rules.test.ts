@@ -1,5 +1,7 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
+import { gameInput } from '../state/minigame-store';
 import { INPUT_MAP } from '../systems/input-map';
+import { fighting } from './hook';
 import { HANDS, Hands } from './keys';
 import {
   BLOWS,
@@ -109,4 +111,34 @@ test('a press waits a moment for free hands, and then is forgotten', () => {
   expect(h.take(true, 1160)).toBeUndefined();
   h.press('kick', 2000);
   expect(h.take(true, 2400)).toBeUndefined();
+});
+
+test('in a room with friends C and Z are for talking until a fight goes on', () => {
+  const page = new EventTarget();
+  vi.stubGlobal('window', page);
+  vi.stubGlobal('Element', class {});
+  gameInput.setContext('explore');
+  let on = false;
+  const h = new Hands(() => on);
+  const stop = h.listen();
+  const press = (code: string) => {
+    page.dispatchEvent(Object.assign(new Event('keydown'), { code }));
+    return h.take(true);
+  };
+  expect(['KeyR', 'KeyC', 'KeyZ'].map(press)).toEqual([
+    'punch',
+    'kick',
+    'dodge',
+  ]);
+  fighting.friends = true;
+  expect(['KeyR', 'KeyC', 'KeyZ'].map(press)).toEqual([
+    'punch',
+    undefined,
+    undefined,
+  ]);
+  on = true;
+  expect(['KeyC', 'KeyZ'].map(press)).toEqual(['kick', 'dodge']);
+  fighting.friends = undefined;
+  stop();
+  vi.unstubAllGlobals();
 });

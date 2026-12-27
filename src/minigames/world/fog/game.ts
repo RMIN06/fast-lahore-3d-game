@@ -154,6 +154,8 @@ class FogFriend extends WorldGame {
   private readonly pointers: Pointers;
   private callers: Caller[] = [];
   private round = -1;
+  /** Where Zain began the last round: from there friends all measure the next. */
+  private zain: Vec3 | undefined;
   private used = 0;
   private found = 0;
   private total = 0;
@@ -394,8 +396,9 @@ class FogFriend extends WorldGame {
     this.used = 0;
     this.strolled = false;
     const plan = ROUNDS[this.round]!;
-    const { random, player } = this.ctx;
-    const feet = player.feet();
+    const { luck, player } = this.ctx;
+    const random = luck?.(`round ${this.round}`) ?? this.ctx.random;
+    const feet = luck ? (this.zain ?? this.from) : player.feet();
     let places: Vec3[] | undefined;
     // A beginner can walk straight to the voice.
     const query = walkMap.query!;
@@ -415,6 +418,7 @@ class FogFriend extends WorldGame {
           : placeAll(plan, feet, this.spots, random, straight);
     // Somebody may have run to the far end of the campus: then from the start again.
     places ??= placeAll(plan, this.from, this.spots, random) ?? [this.from];
+    this.zain = places[0];
     // Thicker from round to round; the weather goes there by itself.
     pretend.weather = { ...WEATHERS.fog, sight: plan.sight };
     pretend.minutes = eveningMinute(SUN_DOWN[this.round]!);
@@ -600,7 +604,7 @@ class FogFriend extends WorldGame {
     this.lead(dt, friend);
     if (plan.warm) this.warm(dt, friend);
     if (input.consume('interact')) this.ask();
-    if (!this.pause && this.used >= plan.limit) {
+    if (this.pause <= 0 && this.used >= plan.limit) {
       this.say('Time is over: Zain comes to you. Next round!', 'bad', 3);
       playSound('too-bad');
       this.pause = 4;
@@ -674,7 +678,9 @@ class FogFriend extends WorldGame {
       const d = Math.hypot(s[0] - at[0], s[2] - at[2]);
       return d > 9 && d < 26;
     });
-    const to = near[Math.floor(this.ctx.random() * near.length)];
+    const { luck } = this.ctx;
+    const random = luck?.(`stroll ${this.round}`) ?? this.ctx.random;
+    const to = near[Math.floor(random() * near.length)];
     const way = to && walk(walkMap.query!, at, to);
     if (way && wayLength(way) < 45) friend.who.goto(way, 1.35);
   }

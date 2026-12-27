@@ -4,6 +4,7 @@ import type { GamesTable } from '../systems/fixtures';
 import type { InputState } from '../systems/input-map';
 import type { Pace } from '../systems/player-controller';
 import type { Rapier, World } from '../systems/physics';
+import type { Avatar } from '../systems/save';
 import type { ClassroomHud } from './classroom/hud';
 import type { Venue } from './venue';
 
@@ -298,6 +299,16 @@ export interface MiniGameContext {
   spot?: { position: Vec3; yaw: number };
   /** Draws the scene; table games use it for close-up shadows. */
   renderer?: WebGLRenderer;
+  /** Friends play along: who is "you" on this screen, and who the others are. */
+  look?: Avatar | undefined;
+  cast?: ((athleteId: string) => Avatar | undefined) | undefined;
+  /**
+   * Friends play the same game side by side: random numbers for one thing,
+   * the same for all, whatever each of them has done before.
+   */
+  luck?: ((what: string) => () => number) | undefined;
+  /** The place from which the ways of all these friends are measured. */
+  from?: Vec3 | undefined;
 }
 
 export interface Session {

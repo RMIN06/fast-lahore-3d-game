@@ -1,0 +1,338 @@
+/* Play with friends: the plate is the game's own `.panel`; here are its rows and
+   the small cards at the left edge. */
+.panel.friends {
+  outline: none;
+}
+.friends input:not([type='radio']) {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #5a68b8;
+  border-top-color: #060a24;
+  border-radius: 7px;
+  background: #080c26;
+  box-shadow: inset 0 3px 6px #0009;
+  color: var(--marble);
+  font: 500 16px var(--sign);
+}
+.friends input::placeholder {
+  color: #8a93c4;
+}
+.friends input[aria-label='Room code'] {
+  flex: 1;
+  letter-spacing: 0.2em;
+}
+.friends fieldset {
+  margin: 0;
+}
+.friends__part {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #f3eee422;
+}
+.friends__part h3 {
+  margin-bottom: 8px;
+}
+.friends__part fieldset + button {
+  margin-top: 10px;
+}
+.friends__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.friends__problem {
+  color: #ffb3a1;
+}
+.friends__code b {
+  margin-left: 6px;
+  color: var(--sun);
+  font: 700 26px var(--sign);
+  letter-spacing: 0.14em;
+  user-select: text;
+}
+.friends__people,
+.friends__games {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.friends__people li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+.friends__people b,
+.friends__games b {
+  font: 600 17px var(--sign);
+  overflow-wrap: anywhere;
+}
+.friends__people small,
+.friends__games small {
+  color: var(--glaze-light);
+  font-size: 13px;
+}
+.friends__people small {
+  margin-right: auto;
+}
+.friends__people button {
+  min-height: 32px;
+  font-size: 14px;
+}
+.friends__people button[aria-pressed='true'] {
+  color: #ffb3a1;
+}
+.friends__games li {
+  padding: 8px 0;
+}
+.friends__games small {
+  display: block;
+}
+.friends__games .friends__line {
+  justify-content: start;
+  margin-top: 6px;
+}
+
+/* --- At the edge ----------------------------------------------------------- */
+.friends-side {
+  position: fixed;
+  top: 240px;
+  left: 22px;
+  z-index: 14;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  width: 290px;
+  pointer-events: none;
+  zoom: var(--ui);
+}
+/* Beside the plate, not behind it. */
+.friends-side[data-view='panel'] {
+  left: calc(clamp(20px, 5.2vw, 100px) + 490px);
+}
+/* The games have their signs at the upper left. */
+.friends-side[data-playing='true'] {
+  top: auto;
+  bottom: 24px;
+}
+/* Some games have their keys in that corner: then on the other side. */
+html:has(.keys-bar.at-left):not(:has(.board-panel))
+  .friends-side[data-playing='true'] {
+  right: 22px;
+  left: auto;
+  justify-items: end;
+}
+/* The sign with the answers stands in the middle, 520px wide: beside it, not over it. */
+@media (max-width: 1160px) {
+  .friends-side[data-playing='true'] {
+    left: 10px;
+    width: clamp(150px, calc(50vw - 280px), 290px);
+  }
+  .friends-side[data-playing='true'] .friends-card {
+    padding: 8px 10px;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+  .friends-side[data-playing='true'] .friends-teams {
+    gap: 8px;
+  }
+}
+.friends-side > div {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.friends-card {
+  width: 100%;
+  /* A low window still reaches the last button. */
+  max-height: calc(100vh - 150px);
+  overflow-y: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--keyline);
+  border-radius: 10px;
+  background: #0c1130ed;
+  color: var(--marble);
+  pointer-events: auto;
+}
+.friends-how dl {
+  display: grid;
+  gap: 3px;
+  margin: 6px 0;
+  font-size: 14px;
+}
+.friends-how dl > div {
+  display: flex;
+  gap: 8px;
+}
+.friends-how dt {
+  flex: none;
+}
+.friends-how dd {
+  margin: 0;
+}
+.friends-card h2 {
+  font-size: 20px;
+}
+.friends-card h2 small {
+  color: var(--glaze-light);
+  font-size: 15px;
+}
+.friends-card h3 {
+  color: var(--sun);
+  font-size: 16px;
+}
+.friends-card p {
+  margin: 4px 0 0;
+}
+.friends-card button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 3px 9px;
+  border: 1px solid #5a68b8;
+  border-radius: 6px;
+  background: var(--enamel);
+  color: inherit;
+  font: 600 15px/1.15 var(--sign);
+  text-align: left;
+  cursor: pointer;
+}
+.friends-card button:hover {
+  background: var(--cobalt);
+}
+.friends-card button.primary {
+  border-color: var(--glaze-light);
+  background: #0e5b66;
+}
+.friends-card__do {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.friends-phrases ol,
+.friends-teams ul {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.friends-phrases button {
+  min-height: 0;
+  padding: 1px 6px;
+}
+.friends-teams {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 8px;
+}
+/* Whose turn it is: at the right edge, where no game has its signs. */
+.friends-turn {
+  position: fixed;
+  top: 170px;
+  right: 22px;
+  z-index: 14;
+  width: 270px;
+  padding: 10px 14px;
+  border: 1px solid var(--keyline);
+  border-radius: 10px;
+  background: #0c1130e0;
+  color: var(--marble);
+  font-size: 15px;
+  pointer-events: none;
+  zoom: var(--ui);
+}
+.friends-turn p {
+  margin: 3px 0 0;
+}
+.friends-turn b {
+  color: var(--sun);
+}
+.friends-turn strong {
+  display: block;
+  font: 700 22px/1.1 var(--sign);
+}
+.friends-turn[data-you='now'] {
+  border-color: #7be495;
+  background: #0d4a35f0;
+}
+.friends-turn[data-you='next'] {
+  border-color: var(--sun);
+}
+.friends-turn em {
+  color: #7be495;
+  font-style: normal;
+  font-weight: 700;
+}
+/* A board has its panel at that edge. */
+html:has(.board-panel) .friends-turn {
+  right: 306px;
+}
+html:is([data-photo], [data-camera]) .friends-turn {
+  display: none;
+}
+/* The teams need more room than an answer. */
+.friends-side:has(.friends-card--teams) {
+  top: 110px;
+  width: 460px;
+}
+.friends-card h3 {
+  margin-top: 12px;
+}
+.friends-moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 3px 0 6px;
+}
+.friends-card .friends-moves button {
+  width: auto;
+  min-height: 26px;
+  padding: 1px 7px;
+  font-size: 13px;
+}
+.friends-teams small {
+  color: var(--sun);
+}
+.friends-line {
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 9px;
+  background: #0c1130d9;
+  color: #dfe3f7;
+  font-size: 15px;
+}
+.friends-line b {
+  color: #fff;
+}
+.friends-line i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--sun);
+}
+html:is([data-photo], [data-camera]) .friends-side {
+  display: none;
+}
+/* The clock and the task step back behind the plate, as with other menus. */
+:root:has(.panel.friends) .hud-clock {
+  opacity: 0;
+}
+
+/* One choice under the other, with its number. */
+.friends-card__list {
+  display: grid;
+}
+.friends-card__list button {
+  text-align: left;
+}

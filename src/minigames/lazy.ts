@@ -1,5 +1,5 @@
 import { freeMouse } from '../state/mouse-lock';
-import { fetchAhead } from './ahead';
+import { fetchAhead, patient } from './ahead';
 import type {
   MiniGameContext,
   MiniGameDef,
@@ -30,7 +30,8 @@ const LEAVE = 'Leave';
 
 export class LazySession implements Session {
   private inner?: Session;
-  private error?: unknown;
+  /** Why it does not run. */
+  error?: unknown;
   private gone = false;
   private chosen?: string;
 
@@ -62,7 +63,7 @@ export class LazySession implements Session {
 
   private begin(mode: string) {
     this.chosen = mode;
-    this.game.load().then(
+    patient(this.game.load).then(
       (def) => {
         if (this.gone) return;
         try {

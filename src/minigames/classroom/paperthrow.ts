@@ -196,7 +196,7 @@ export class PaperThrow implements Session {
     this.teacher = new TeacherActor(stage, who, ctx.random);
     this.teacher.board.fill(2);
     this.teacher.write(Infinity);
-    this.mind = new Mind(who.habits, ctx.random);
+    this.mind = new Mind(who.habits, ctx.luck?.('teacher') ?? ctx.random);
     this.wall = { x: 0, z: 0, r: 0.24, h: 1.76, id: 'teacher' };
 
     // ---- the class: nobody sits in the way of a throw

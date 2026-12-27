@@ -264,7 +264,11 @@ export class ProjectDemo implements Session {
       say: (who, text) => this.judge(who, text, 'shout'),
     };
     const q = project.questions;
-    this.asked = q[Math.floor(ctx.random() * q.length) % q.length]!;
+    this.asked =
+      q[
+        Math.floor((ctx.luck?.('question') ?? ctx.random)() * q.length) %
+          q.length
+      ]!;
     this.asker = Math.floor(ctx.random() * 3) % 3;
     this.bench.turn(true);
     this.point = new Pointing(ctx, {

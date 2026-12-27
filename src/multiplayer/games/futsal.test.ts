@@ -1,0 +1,853 @@
+import { Group, PerspectiveCamera } from 'three';
+import { describe, expect, test } from 'vitest';
+import campusJson from '../../../data/campus.json';
+import { resume } from '../match/futsal/rules';
+import type { MiniGameContext, Vec3 } from '../../minigames/types';
+import { venueOf } from '../../minigames/venue';
+import { InputState } from '../../systems/input-map';
+import { rng } from '../../systems/npc';
+import { DEFAULT_AVATAR } from '../../systems/save';
+import { loadCampus } from '../../world/campus-loader';
+import type { SharedContext } from '../contract';
+import type { Match, Member } from '../protocol';
+import { secondCourt } from '../server/teams';
+import { SharedFutsal } from './futsal';
+import {
+  Age,
+  FAST,
+  GUESS,
+  PER_SECOND,
+  canReach,
+  drivers,
+  futsalEvent,
+  glide,
+  sizeOf,
+  whole,
+} from './futsal-wire';
+
+const { campus } = loadCampus(campusJson, { mode: 'site-plan' });
+const venue = venueOf(campus, [], { area: 'futsal' })!;
+
+const names = (n: number) => Array.from({ length: n }, (_, i) => `p${i + 1}`);
+
+describe('who moves which man', () => {
+  for (let n = 1; n <= 8; n += 1)
+    test(`${n} friends`, () => {
+      const teams = secondCourt(names(n))!;
+      const match = { mode: '3v3', teams };
+      const size = sizeOf(match);
+      expect(size).toBe(n > 6 ? 5 : n > 2 ? 3 : 2);
+      const crew = drivers(match);
+      expect(crew).toHaveLength(2 * size);
+      expect(crew.filter(Boolean).sort()).toEqual(names(n));
+      // Everybody in his own team, and in front before in goal.
+      teams.forEach((team, t) => {
+        const own = crew.slice(t * size, (t + 1) * size);
+        const ids = team.flatMap((m) => ('id' in m ? m.id : []));
+        expect(own.filter(Boolean).sort()).toEqual([...ids].sort());
+        expect(own[0] !== undefined).toBe(ids.length === size);
+        if (ids.length) expect(own.at(-1)).toBe(ids[0]);
+      });
+    });
+  test('5 v 5 stays 5 v 5 with two friends', () => {
+    expect(sizeOf({ mode: '5v5', teams: secondCourt(names(2))! })).toBe(5);
+  });
+});
+
+describe('numbers on the way', () => {
+  test('hundredths, within limits and never minus zero', () => {
+    expect(whole(1.234, 6000)).toBe(123);
+    expect(whole(-99, 6000)).toBe(-6000);
+    expect(Object.is(whole(-0.001, 10), 0)).toBe(true);
+  });
+  test('the age of a message is what it took longer than the quickest', () => {
+    const age = new Age();
+    expect(age.of(10, 100)).toBe(0);
+    expect(age.of(11, 101.1)).toBeCloseTo(0.1, 1);
+    expect(age.of(12, 102)).toBeCloseTo(0, 2);
+    expect(age.of(13, 103.8)).toBe(GUESS);
+    // His page was loaded again: his clock starts anew.
+    expect(age.of(0, 104)).toBe(0);
+  });
+  test('a game that stood still is not old for longer than a second', () => {
+    const age = new Age();
+    const at = (i: number) => i / PER_SECOND;
+    for (let i = 0; i < 24; i += 1) age.of(at(i), at(i));
+    // His clock lost 0.2 s, and his messages come as quickly as before.
+    expect(age.of(at(24) - 0.2, at(24))).toBeCloseTo(0.2);
+    for (let i = 25; i < 36; i += 1) age.of(at(i) - 0.2, at(i));
+    expect(age.of(at(36) - 0.2, at(36))).toBeCloseTo(0);
+  });
+  test('gliding keeps up with a runner, closes a gap and never flies', () => {
+    let at = 1;
+    for (let i = 0; i < 60; i += 1) {
+      const goal = (4 * i) / 60;
+      at += glide(goal - at, 4, 1 / 60);
+    }
+    expect(Math.abs(at - 4)).toBeLessThan(0.1);
+    expect(glide(50, 15, 0.1)).toBeCloseTo(FAST * 0.1);
+  });
+  test('a kick needs the ball; a quick ball may have rolled on', () => {
+    expect(canReach(1.3, 0)).toBe(true);
+    expect(canReach(2.4, 0)).toBe(false);
+    expect(canReach(2.4, 9)).toBe(true);
+    expect(canReach(3, 40)).toBe(false);
+  });
+});
+
+interface Friend {
+  id: string;
+  game: SharedFutsal;
+  input: InputState;
+  feet: Vec3;
+  yaw: number;
+  pitch: number;
+  frame: number;
+  next: number;
+  last: number;
+  asleep: boolean;
+  gone: boolean;
+  /** 'lost' sends nothing; 'frozen' still takes everything, and it all comes in the end. */
+  line: 'up' | 'lost' | 'frozen';
+  match: Match;
+  sent: { count: number; bytes: number; most: number };
+}
+type Listener = (from: string, e: unknown) => void;
+
+/** Friends on simulated computers: a line with a delay, and frame rates of their own. */
+function room(friends: number, { lag = 0.05, mode = 'quick' } = {}) {
+  let match: Match = {
+    id: 1,
+    game: 'futsal',
+    mode,
+    sides: 'two',
+    seed: 3,
+    teams: [[], []],
+    captains: [null, null],
+    host: 'p1',
+  };
+  names(friends).forEach((id, i) => match.teams[(i % 2) as 0 | 1].push({ id }));
+  if (friends % 2) match.teams[1].push({ bot: 1 });
+  let now = 0;
+  type Letter = { at: number; to: Friend; from: Friend; text: string };
+  const post: Letter[] = [];
+  let stuck: Letter[] = [];
+  const list: Friend[] = [];
+  const listeners = new Map<string, Listener>();
+
+  const enter = (id: string): Friend => {
+    const input = new InputState();
+    input.setContext('minigame');
+    const me: Omit<Friend, 'game'> = {
+      id,
+      input,
+      feet: [0, 0, 0],
+      yaw: 0,
+      pitch: 0,
+      frame: [1 / 60, 1 / 30, 1 / 45, 1 / 20][Number(id.slice(1)) % 4]!,
+      next: now,
+      last: now,
+      asleep: false,
+      gone: false,
+      line: 'up',
+      match,
+      sent: { count: 0, bytes: 0, most: 0 },
+    };
+    const desc = { setTranslation: () => desc, setRotation: () => desc };
+    const ctx = {
+      R: { ColliderDesc: { cuboid: () => desc } },
+      world: { createCollider: () => ({}), removeCollider: () => {} },
+      scene: new Group(),
+      camera: new PerspectiveCamera(),
+      input,
+      player: {
+        feet: () => me.feet,
+        yaw: () => me.yaw,
+        pitch: () => me.pitch,
+        teleport: (to: Vec3) => (me.feet = [...to]),
+        setYaw: (yaw: number) => (me.yaw = yaw),
+      },
+      venue,
+      random: rng(9),
+      get match() {
+        return me.match;
+      },
+      you: id,
+      isHost: () => me.match.host === id,
+      // Who has lost the line has not heard who else is away.
+      present: () =>
+        new Set(
+          list
+            .filter((f) => !f.gone && (f.line !== 'lost' || me.line === 'lost'))
+            .map((f) => f.id),
+        ),
+      nameOf: (m: Member) => ('id' in m ? m.id : 'Computer player'),
+      lookOf: (m: Member) => ('id' in m ? DEFAULT_AVATAR : undefined),
+      send: (e: unknown) => {
+        expect(futsalEvent.safeParse(e).error).toBeUndefined();
+        if (me.line === 'lost') return false;
+        const text = JSON.stringify(e);
+        me.sent.count += 1;
+        me.sent.bytes += text.length;
+        me.sent.most = Math.max(me.sent.most, text.length);
+        for (const to of list)
+          if (to.id !== id && !to.gone)
+            post.push({ at: now + lag, to, from: me as Friend, text });
+        return true;
+      },
+      onEvent: (fn: Listener) => listeners.set(id, fn),
+    } as unknown as MiniGameContext as SharedContext;
+    const friend = Object.assign(me, { game: new SharedFutsal(ctx) });
+    const old = list.findIndex((f) => f.id === id);
+    if (old < 0) list.push(friend);
+    else list[old] = friend;
+    return friend;
+  };
+  names(friends).forEach(enter);
+
+  return {
+    list,
+    enter,
+    now: () => now,
+    patch: (change: Partial<Match>) => {
+      match = { ...match, ...change };
+      for (const f of list) if (f.line === 'up') f.match = match;
+    },
+    /** The line is good again; the news of the server comes first. */
+    back(f: Friend) {
+      f.line = 'up';
+      f.match = match;
+      post.push(...stuck.map((l) => ({ ...l, at: now + lag })));
+      stuck = [];
+    },
+    tell: (from: string, to: Friend, e: unknown) =>
+      listeners.get(to.id)!(from, e),
+    run(seconds: number, each?: (dt: number) => void) {
+      const end = now + seconds;
+      while (now < end - 1e-9) {
+        now += 1 / 120;
+        each?.(1 / 120);
+        while (post.length && post[0]!.at <= now) {
+          const letter = post.shift()!;
+          const { to, from, text } = letter;
+          if (to.gone || to.line === 'lost') continue;
+          if (to.line === 'frozen' || from.line === 'frozen')
+            stuck.push(letter);
+          else listeners.get(to.id)!(from.id, JSON.parse(text));
+        }
+        for (const f of list) {
+          if (f.asleep || f.gone || now < f.next) continue;
+          const dt = Math.min(0.25, now - f.last);
+          f.last = now;
+          f.next = now + f.frame;
+          f.input.frame(now * 1000, dt, { yaw: f.yaw, pitch: f.pitch });
+          f.game.update(dt);
+        }
+        if (list.every((f) => f.gone || f.game.result())) return;
+      }
+    },
+  };
+}
+
+const own = (f: Friend) => f.game['you'];
+const shown = (f: Friend) => f.game['shown'].position;
+const tap = (f: Friend, code: string) => {
+  f.input.down(code);
+  f.input.up(code);
+};
+/** Runs after the ball, shoots, passes, tackles and takes kick-ins, like somebody who plays. */
+function chase(f: Friend, dt: number) {
+  const { game } = f;
+  const { stage, pitch, match } = game;
+  const { phase, restart } = match;
+  if (phase !== 'play' && phase !== 'restart') return f.input.up('Mouse0');
+  const me = own(f);
+  const ball = shown(f);
+  const goal = stage.p(game['dir'](me.team) * pitch.half, 0);
+  const far = Math.hypot(ball.x - f.feet[0], ball.z - f.feet[2]);
+  const mine = game['owner'] === me;
+  const [tx, tz] = mine ? [goal.x, goal.z] : [ball.x, ball.z];
+  const dx = tx - f.feet[0],
+    dz = tz - f.feet[2],
+    d = Math.hypot(dx, dz) || 1;
+  const theirs = phase === 'restart' && restart?.team !== me.team;
+  if (d > 0.3 && !theirs) {
+    f.feet[0] += (dx / d) * 4 * dt;
+    f.feet[2] += (dz / d) * 4 * dt;
+  }
+  f.yaw = Math.atan2(-(goal.x - f.feet[0]), -(goal.z - f.feet[2]));
+  if (theirs) return;
+  if (phase === 'restart') {
+    if (restart!.ready && far < 1.2 && !me.kicking) tap(f, 'Mouse2');
+    return;
+  }
+  const other = game['owner'] && game['owner'].team !== me.team;
+  if (other && far < 1.2) tap(f, 'KeyF');
+  const near = Math.hypot(goal.x - f.feet[0], goal.z - f.feet[2]) < 9;
+  if (far < 1.1 && near) f.input.down('Mouse0');
+  else f.input.up('Mouse0');
+  if (game['charger'].value > 0.6) f.input.up('Mouse0');
+}
+const scores = (r: ReturnType<typeof room>) =>
+  r.list.filter((f) => !f.gone).map((f) => f.game.match.score.join('-'));
+
+describe('one pitch, several computers', () => {
+  for (const n of [1, 2, 3, 6, 8])
+    test(`${n} friends play a whole match and agree on the score`, () => {
+      const r = room(n);
+      const far: number[] = [];
+      let ball = 0,
+        looks = 0;
+      r.run(200, (dt) => {
+        for (const f of r.list) chase(f, dt);
+        const [host, ...others] = r.list;
+        if (host!.game.match.phase !== 'play') return;
+        for (const f of others) {
+          if (f.game.match.phase !== 'play') continue;
+          f.game.men.forEach((m, i) => {
+            const o = host!.game.men[i]!;
+            far.push(
+              Math.hypot(m.who.at.x - o.who.at.x, m.who.at.z - o.who.at.z),
+            );
+          });
+          looks += 1;
+          if (shown(f).distanceTo(shown(host!)) > 1.5) ball += 1;
+        }
+      });
+      const [first] = r.list;
+      for (const f of r.list) {
+        expect(f.game.match.score).toEqual(first!.game.match.score);
+        const { score } = f.game.result()!;
+        const [a, b] = first!.game.match.score;
+        expect(score).toEqual(
+          own(f).team ? { you: b, them: a } : { you: a, them: b },
+        );
+        expect(f.sent.most).toBeLessThan(1000);
+        expect(f.sent.count / r.now()).toBeLessThan(16);
+      }
+      far.sort((a, b) => a - b);
+      const at = (share: number) =>
+        (far[Math.floor(far.length * share)] ?? 0).toFixed(2);
+      console.log(
+        `${n}: ${scores(r)[0]}, men apart ${at(0.5)} m, 95% under ${at(0.95)} m, ball far off ${((100 * ball) / (looks || 1)).toFixed(1)}%, ` +
+          r.list
+            .slice(0, 2)
+            .map((f) => `${Math.round(f.sent.bytes / r.now())} B/s`)
+            .join(' and '),
+      );
+      // A man runs 4 m/s and is seen about 0.15 s late: 0.6 m. How the match goes
+      // moves this between 0.45 and 0.72 m with the same code.
+      if (n > 1) expect(Number(at(0.95))).toBeLessThan(0.8);
+      expect(ball / (looks || 1)).toBeLessThan(0.1);
+      r.list.forEach((f) => f.game.dispose());
+    }, 120_000);
+
+  /** Play goes on, and all men but the friends' stand far away. */
+  function clear(r: ReturnType<typeof room>) {
+    const g = r.list[0]!.game;
+    resume(g.match);
+    g['owner'] = g['holder'] = g['taker'] = undefined;
+    g['carried'] = g['homing'] = false;
+    let n = 0;
+    for (const m of g.men)
+      if (!r.list.some((f) => own(f).n === m.n)) {
+        g.stage.p(n * 1.2 - 15, 7.6, 0, m.who.at);
+        m.goal.copy(m.who.at);
+        m.cool = 9;
+        n += 1;
+      }
+  }
+  const stand = (f: Friend, a: number, b: number) => {
+    const spot = f.game.stage.p(a, b);
+    f.feet = [spot.x, spot.y, spot.z];
+  };
+  const facing = (f: Friend, a: number, b: number) => {
+    const to = f.game.stage.p(a, b);
+    f.yaw = Math.atan2(-(to.x - f.feet[0]), -(to.z - f.feet[2]));
+  };
+
+  test('two friends on one spot step out of each other, and only by themselves', () => {
+    const r = room(2);
+    r.run(2);
+    const [host, guest] = r.list;
+    const lay = () => {
+      clear(r);
+      host!.game.drop(12, -6);
+    };
+    const apart = () =>
+      Math.hypot(
+        host!.feet[0] - guest!.feet[0],
+        host!.feet[2] - guest!.feet[2],
+      );
+    r.run(1, () => {
+      lay();
+      stand(host!, 0, 0);
+      stand(guest!, 5, 0);
+    });
+    // Whoever is alone on his spot is not moved.
+    const spot = host!.game.stage.p(0, 0);
+    expect(host!.feet[0]).toBe(spot.x);
+    stand(guest!, 0, 0);
+    r.run(1.5, lay);
+    expect(apart()).toBeGreaterThan(0.5);
+    expect(apart()).toBeLessThan(1);
+    // One who runs on into the other does not get through him.
+    let least = 9;
+    r.run(1.5, (dt) => {
+      lay();
+      const [x, , z] = guest!.feet;
+      const d = apart();
+      guest!.feet[0] += ((host!.feet[0] - x) / d) * 4 * dt;
+      guest!.feet[2] += ((host!.feet[2] - z) / d) * 4 * dt;
+      least = Math.min(least, apart());
+    });
+    expect(least).toBeGreaterThan(0.3);
+  });
+
+  test('a guest shoots: the ball flies on both and the goal counts on both', () => {
+    const r = room(2);
+    r.run(2);
+    const [host, guest] = r.list;
+    const g = host!.game;
+    const s = g['dir'](own(guest!).team);
+    const lay = () => {
+      clear(r);
+      stand(host!, -s * 5, 5);
+      stand(guest!, s * (g.pitch.half - 5), 0);
+      facing(guest!, s * g.pitch.half, 0);
+      g.drop(s * (g.pitch.half - 4.4), 0);
+    };
+    r.run(1.5, lay);
+    expect(guest!.game['distance'](own(guest!))).toBeLessThan(1.3);
+    guest!.input.down('Mouse0');
+    r.run(0.5, lay);
+    guest!.input.up('Mouse0');
+    r.run(0.4);
+    expect(g.ball.speed).toBeGreaterThan(4);
+    expect(guest!.game.ball.speed).toBeGreaterThan(4);
+    r.run(1.2);
+    expect(scores(r)).toEqual(['0-1', '0-1']);
+    const [theirs, ours] = [host!.game.hud(), guest!.game.hud()];
+    expect(ours.match).toMatchObject({
+      you: 1,
+      them: 0,
+      text: 'GOAL! You scored',
+      tone: 'us',
+      colors: [...theirs.match!.colors].reverse(),
+    });
+    expect(theirs.match).toMatchObject({
+      you: 0,
+      them: 1,
+      text: 'Goal for them by p2',
+      tone: 'them',
+    });
+  });
+
+  test('a guest passes to the friend he looks at', () => {
+    const r = room(4);
+    r.run(2);
+    const [host, guest, , mate] = r.list;
+    const g = host!.game;
+    expect(own(mate!).team).toBe(own(guest!).team);
+    const lay = () => {
+      clear(r);
+      stand(host!, -8, -6);
+      stand(r.list[2]!, -9, -6);
+      stand(guest!, 0, 0);
+      stand(mate!, 6, 5);
+      facing(guest!, 6, 5);
+      g.drop(0.6, 0);
+    };
+    r.run(1.5, lay);
+    tap(guest!, 'Mouse2');
+    r.run(0.1, lay);
+    const n = own(mate!).n;
+    let got = false;
+    r.run(1.8, () => (got ||= g['owner']?.n === n));
+    expect(got).toBe(true);
+    expect(guest!.game['owner']?.n).toBe(n);
+  });
+
+  test('five a side, a guest passes to a computer player of his team', () => {
+    const r = room(2, { mode: '5v5' });
+    r.run(8);
+    const [host, guest] = r.list;
+    const g = host!.game;
+    const { team } = own(guest!);
+    const s = g['dir'](team);
+    const mate = g.men.find((m) => m.team === team && !m.keeper && !m.you)!;
+    r.run(1.5, () => {
+      clear(r);
+      stand(host!, -s * 9, -6);
+      stand(guest!, 0, 0);
+      facing(guest!, 6 * s, 4);
+      g.stage.p(6 * s, 4, 0, mate.who.at);
+      mate.goal.copy(mate.who.at);
+      mate.cool = 0;
+      g.drop(s * 0.6, 0);
+    });
+    tap(guest!, 'Mouse2');
+    let got = false;
+    r.run(2, () => (got ||= g.feet === mate));
+    expect(got).toBe(true);
+  });
+
+  test('a guest takes the ball away with F', () => {
+    const r = room(2);
+    r.run(2);
+    const [host, guest] = r.list;
+    const g = host!.game;
+    const lay = () => {
+      clear(r);
+      stand(host!, 0, 0);
+      stand(guest!, 1.4, 0);
+      facing(guest!, 0, 0);
+      g.drop(0.6, 0);
+      g['owner'] = g.men[own(host!).n];
+    };
+    r.run(1.5, lay);
+    tap(guest!, 'KeyF');
+    let took = false;
+    r.run(0.4, () => (took ||= g['owner']?.n === own(guest!).n));
+    expect(took).toBe(true);
+    expect(guest!.game['owner']).toBe(own(guest!));
+  });
+
+  for (const kind of ['kickin', 'corner', 'free'] as const)
+    test(`a guest takes a ${kind}: he goes there, kicks, and play goes on`, () => {
+      const r = room(2);
+      r.run(2);
+      const [host, guest] = r.list;
+      const g = host!.game;
+      const { team } = own(guest!);
+      const { lines } = g.pitch;
+      const s = g['dir'](team);
+      const a = kind === 'corner' ? s * lines.end : 2,
+        b = kind === 'free' ? 1 : lines.side;
+      clear(r);
+      stand(guest!, a - s * 0.5, b - 0.6);
+      g['award'](kind, team, a, b);
+      r.run(0.4);
+      const { match } = guest!.game;
+      expect(match.restart).toMatchObject({ kind, team });
+      expect(guest!.game.hud().match!.text).toMatch(/for you$|yellow ring$/);
+      expect(host!.game.hud().match!.text).toMatch(/for them$/);
+      let ready = 0;
+      r.run(6, () => {
+        if (match.restart?.ready) ready += 1 / 120;
+        facing(guest!, 0, 0);
+        if (ready > 0.5 && ready < 0.52) tap(guest!, 'Mouse2');
+      });
+      expect(g.tally.late).toBe(0);
+      expect(ready).toBeGreaterThan(0.5);
+      expect(ready).toBeLessThan(1.5);
+      expect(g.tally[kind]).toBeGreaterThan(0);
+    });
+
+  test('nobody takes a kick-in: after four seconds it is theirs', () => {
+    const r = room(4);
+    r.run(2);
+    const g = r.list[0]!.game;
+    for (const f of r.list) stand(f, -14, 0);
+    g['award']('kickin', 0, 5, g.pitch.lines.side);
+    r.run(14, () => r.list.forEach((f) => stand(f, -14, 0)));
+    expect(g.tally.late).toBe(1);
+    expect(g.match.restart?.team ?? 1).toBe(1);
+  });
+
+  for (const near of [true, false])
+    test(`a friend is the keeper and ${near ? 'stands in goal: he throws the clearance' : 'is away: the ball waits on its place, then it is theirs'}`, () => {
+      const r = room(6);
+      r.run(2);
+      const g = r.list[0]!.game;
+      const man = g.men[0]!;
+      const f = r.list.find((o) => own(o).n === 0)!;
+      expect(man.keeper && man.you).toBe(true);
+      const a = -g['dir'](0) * (near ? g.pitch.half - 1 : 0);
+      r.run(1, () => {
+        resume(g.match);
+        stand(f, a, 0);
+        g.drop(0, 5);
+      });
+      g['award']('clearance', 0, -g['dir'](0) * g.pitch.lines.end, 0);
+      let held = false;
+      r.run(near ? 5 : 16, () => {
+        stand(f, a, 0);
+        held ||= f.game['holder'] === own(f);
+      });
+      expect(held).toBe(near);
+      expect(g.tally.late).toBe(near ? 0 : 1);
+    });
+
+  test('who asks for the ball is heard by the leader', () => {
+    const r = room(4);
+    r.run(2);
+    const g = r.list[0]!.game;
+    const [, , third] = r.list;
+    r.run(1, () => {
+      clear(r);
+      stand(third!, 6, 5);
+      stand(r.list[0]!, 0, 0);
+      g.drop(0.5, 0);
+      g['owner'] = own(r.list[0]!);
+    });
+    tap(third!, 'Mouse2');
+    r.run(0.3);
+    expect(g['calling'](g.men[own(third!).n]!)).toBe(true);
+    r.run(1.6);
+    expect(g['calling'](g.men[own(third!).n]!)).toBe(false);
+  });
+
+  test('half-time changes the ends on every screen, a draw brings the golden goal', () => {
+    const r = room(2);
+    r.run(3);
+    const seen = r.list.map(() => new Set<string>());
+    const g = r.list[0]!.game;
+    r.run(200, () => {
+      g.match.score = [1, 1];
+      r.list.forEach((f, i) => {
+        const { half, text } = f.game.hud().match!;
+        seen[i]!.add(half).add(text);
+      });
+    });
+    for (const s of seen)
+      for (const what of [
+        '1st half',
+        'Half-time. Change of ends',
+        '2nd half',
+        'Level! The next goal wins',
+        'Golden goal',
+      ])
+        expect(s).toContain(what);
+    for (const f of r.list) {
+      expect(f.game.match.ends).toBe(-1);
+      expect(f.game.result()).toBeDefined();
+    }
+  });
+
+  test('E changes nobody, and the help does not offer it', () => {
+    const r = room(2);
+    r.run(3);
+    for (const f of r.list) {
+      const { n } = own(f);
+      tap(f, 'KeyE');
+      r.run(0.3);
+      expect(own(f).n).toBe(n);
+      expect(f.game.hud().help).not.toContain('E change');
+    }
+  });
+
+  for (const ready of [false, true])
+    test(`the host leaves while a kick-in ${ready ? 'lies ready' : 'is being fetched'}: play goes on`, () => {
+      const r = room(3);
+      r.run(3);
+      const [host, second] = r.list;
+      const g = host!.game;
+      g['award']('kickin', 1, 4, g.pitch.lines.side);
+      r.run(8, () => {
+        if (
+          g.match.restart?.kind === 'kickin' &&
+          g.match.restart.ready === ready
+        )
+          host!.gone = true;
+      });
+      expect(host!.gone).toBe(true);
+      r.patch({ host: 'p2' });
+      let played = 0;
+      r.run(14, (dt) => {
+        if (second!.game.match.phase === 'play') played += dt;
+      });
+      expect(second!.game['leading']).toBe(true);
+      expect(played).toBeGreaterThan(1);
+    });
+
+  test('the host leaves: the same score and clock go on', () => {
+    const r = room(3);
+    r.run(15, (dt) => r.list.forEach((f) => chase(f, dt)));
+    const [host, second, third] = r.list;
+    const before = scores(r)[0];
+    const { clock } = host!.game.match;
+    host!.gone = true;
+    r.patch({
+      host: 'p2',
+      teams: [
+        [{ bot: 2 }, { id: 'p3' }],
+        [{ id: 'p2' }, { bot: 1 }],
+      ],
+    });
+    r.run(0.3);
+    expect(scores(r)).toEqual([before, before]);
+    expect(Math.abs(second!.game.match.clock - clock + 0.3)).toBeLessThan(0.4);
+    r.run(200, (dt) => [second!, third!].forEach((f) => chase(f, dt)));
+    expect(second!.game.result()).toBeDefined();
+    expect(third!.game.match.score).toEqual(second!.game.match.score);
+  });
+
+  test('the page of the host sleeps: a friend leads until he is back', () => {
+    const r = room(3);
+    r.run(6);
+    const [host, ...others] = r.list;
+    host!.asleep = true;
+    r.run(10);
+    const [second, ...more] = others.filter((f) => f.game['leading']);
+    expect(more).toEqual([]);
+    const { clock } = second!.game.match;
+    expect(clock).toBeLessThan(45 - 6);
+    host!.asleep = false;
+    r.run(2);
+    expect(r.list.map((f) => f.game['leading'])).toEqual([true, false, false]);
+    expect(host!.game.match.clock).toBeLessThan(clock);
+    expect(new Set(scores(r)).size).toBe(1);
+    r.run(260);
+    expect(new Set(scores(r)).size).toBe(1);
+    expect(r.list.every((f) => f.game.result())).toBe(true);
+  });
+
+  // What the server does: a closed line names another host at once, a silent
+  // one after ten seconds, and a short loss it may not even see.
+  for (const n of [2, 3])
+    for (const [line, seconds, named] of [
+      ['lost', 7, 0],
+      ['lost', 7.5, undefined],
+      ['lost', 30, 0],
+      ['frozen', 12, 10],
+    ] as const)
+      test(`${n} friends, the line of the host is ${line} for ${seconds} s, ${named === undefined ? 'unseen' : `another host after ${named} s`}: the match of the others counts`, () => {
+        const r = room(n, { mode: '3v3' });
+        r.run(6);
+        const [host, ...others] = r.list;
+        host!.line = line;
+        if (named !== undefined) {
+          r.run(named);
+          r.patch({ host: 'p2' });
+        }
+        r.run(seconds - (named ?? 0) - 1);
+        const [leads, ...more] = others.filter((f) => f.game['leading']);
+        expect(more).toEqual([]);
+        leads!.game.match.score[1] += 5;
+        r.run(1);
+        const [a, b] = leads!.game.match.score;
+        r.back(host!);
+        r.run(1.5);
+        expect(new Set(scores(r)).size).toBe(1);
+        // Somebody may have scored since.
+        expect(host!.game.match.score[0] - a).toBeOneOf([0, 1]);
+        expect(host!.game.match.score[1] - b).toBeOneOf([0, 1]);
+        expect(r.list.filter((f) => f.game['leading'])).toHaveLength(1);
+        const clocks = r.list.map((f) => f.game.match.clock);
+        expect(Math.max(...clocks) - Math.min(...clocks)).toBeLessThan(0.5);
+      });
+
+  for (const line of ['lost', 'frozen'] as const)
+    test(`a guest whose line was ${line} comes back to the match of the host`, () => {
+      const r = room(2, { mode: '3v3' });
+      r.run(6);
+      const [host, guest] = r.list;
+      guest!.line = line;
+      r.run(8);
+      guest!.game.match.score[1] += 3;
+      r.run(1);
+      const { score } = host!.game.match;
+      const goals = score.join('-');
+      r.back(guest!);
+      r.run(1.5);
+      expect(scores(r)).toEqual([goals, goals]);
+      expect(r.list.map((f) => f.game['leading'])).toEqual([true, false]);
+    });
+
+  test('friends who do nothing: the computer players go for the ball', () => {
+    const r = room(2, { mode: '5v5' });
+    r.run(2);
+    const { game } = r.list[0]!;
+    let still = 0,
+      longest = 0;
+    r.run(20, (dt) => {
+      if (game.match.phase !== 'play') return;
+      still = game.ball.speed < 0.2 ? still + dt : 0;
+      longest = Math.max(longest, still);
+    });
+    expect(longest).toBeLessThan(5);
+  });
+
+  test('a silent friend is moved by the computer and gets his man back', () => {
+    const r = room(2);
+    r.run(3);
+    const [host, guest] = r.list;
+    const man = host!.game.men.at(-1)!;
+    expect(man.you).toBe(true);
+    guest!.asleep = true;
+    r.run(5);
+    expect(man.you).toBe(false);
+    guest!.asleep = false;
+    r.run(1);
+    expect(man.you).toBe(true);
+    // Also with a page that was loaded again and knows nothing.
+    guest!.game.dispose();
+    const back = r.enter('p2');
+    r.run(2);
+    expect(back.game.match.clock).toBeCloseTo(host!.game.match.clock, 0);
+    expect(back.game['leading']).toBe(false);
+    expect(man.you).toBe(true);
+    expect(man.who.at.distanceTo(own(back).who.at)).toBeLessThan(0.7);
+  });
+
+  test('a host who loads his page again does not start a new match', () => {
+    const r = room(2);
+    r.run(12);
+    r.list[0]!.game.dispose();
+    const back = r.enter('p1');
+    r.run(1);
+    expect(back.game.match.clock).toBeLessThan(45 - 10);
+    expect(r.list.map((f) => f.game['leading'])).toEqual([true, false]);
+  });
+
+  test('nobody waits for ever for a friend whose game does not load', () => {
+    const r = room(2);
+    r.list[1]!.asleep = true;
+    r.run(8);
+    expect(r.list[0]!.game.hud().status).toBe('Waiting for your friends…');
+    r.run(6);
+    expect(r.list[0]!.game['started']).toBe(true);
+    expect(r.list[0]!.game.hud().match!.clock).toMatch(/^0:4/);
+  });
+
+  test('words that make no sense, or come from the wrong one, change nothing', () => {
+    const r = room(4);
+    r.run(4);
+    const [host, guest] = r.list;
+    const g = host!.game;
+    const man = g.men[g['crew'].indexOf('p2')]!;
+    const { x, z } = man.who.at;
+    const me = { k: 'me', t: 9000, c: g['c'], p: [0, 0, 0, 0, 0] };
+    r.tell('p9', host!, me);
+    r.tell('p2', host!, { ...me, p: [0, 0, 0, 0, 99_999] });
+    r.tell('p2', host!, { ...me, c: 0 });
+    r.tell('p2', host!, 'hello');
+    // Far away from the ball nobody can kick it.
+    g.ball.place(x + 6, g.ball.y, z);
+    const kick = { k: 'shot', c: g['c'], to: [1500, 0, 100], v: 1600 };
+    r.tell('p2', host!, kick);
+    expect(man.kicking).toBe(false);
+    // Nor does he fly across the pitch.
+    r.tell('p2', host!, { ...me, p: [-1500, 0, 0, 0, 0] });
+    g.update(0.1);
+    expect(Math.hypot(man.who.at.x - x, man.who.at.z - z)).toBeLessThan(1.4);
+    // Only the leader says how the match stands.
+    const { score } = guest!.game.match;
+    const state = {
+      k: 's',
+      n: 1e6,
+      t: 1,
+      c: 1,
+      g: [9, 0, 1, 100, 0, 0, 0, 1, 1],
+      b: [0, 0, 0, 0, 0, 0, 0, 0, 0],
+      h: [0, 0, -1, -1, -1, 0, 0, 0],
+      r: null,
+      m: Array.from({ length: 6 }, () => [0, 0, 0, 0, 0, 0, 0]),
+      s: [],
+    };
+    expect(futsalEvent.safeParse(state).success).toBe(true);
+    r.tell('p3', guest!, state);
+    expect(guest!.game.match.score).toEqual(score);
+  });
+});

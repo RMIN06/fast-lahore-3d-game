@@ -240,9 +240,11 @@ export class SurpriseQuiz implements Session {
     this.book = Book.of(stage);
     this.pencil = stage.frame.getObjectByName('own-desk')?.children[1];
 
-    this.set = nextSet('quiz', quizSets().length, ctx.random);
+    this.set = ctx.luck
+      ? Math.floor(ctx.luck('set')() * quizSets().length)
+      : nextSet('quiz', quizSets().length, ctx.random);
     const set = quizSets()[this.set]!;
-    this.answers = new Answers(paperOf(set, ctx.random));
+    this.answers = new Answers(paperOf(set, ctx.luck?.('paper') ?? ctx.random));
     const { profile } = useAppStore.getState();
     this.paper = new QuizPaper(stage, this.answers, {
       set: set.name,

@@ -34,6 +34,8 @@ export const fighting: {
   person?: ((id: string) => Bout | undefined) | undefined;
   /** Undefined: walks and stands as always. */
   own?: OwnPart | undefined;
+  /** In a room with friends C and Z are for talking, until a fight goes on. */
+  friends?: boolean | undefined;
   /** The bar over the opponent, while it is on the screen. */
   bar?: HTMLElement | undefined;
 } = {};

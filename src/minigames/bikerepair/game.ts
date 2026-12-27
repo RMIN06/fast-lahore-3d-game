@@ -453,7 +453,7 @@ export class RepairSession implements Session {
 
   private next(): Job {
     return this.mode === 'mystery'
-      ? mystery(this.ctx.random)
+      ? mystery(this.ctx.luck?.(`bike ${this.round}`) ?? this.ctx.random)
       : JOBS[this.round % JOBS.length]!;
   }
   get name() {

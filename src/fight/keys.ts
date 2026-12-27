@@ -1,5 +1,6 @@
 import { gameInput } from '../state/minigame-store';
 import { keepsKey } from '../ui/arrow-focus';
+import { fighting } from './hook';
 
 // R, C and Z on the campus, like G for the salam: they mean this only in the
 // context `explore`. In games and at the wheel the same keys do something else.
@@ -23,6 +24,8 @@ export class Hands {
       const hand = HANDS[e.code];
       if (!hand || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if (gameInput.context !== 'explore' || keepsKey(e)) return;
+      // Friends say something with C and talk with Z; a fight starts with R then.
+      if (fighting.friends && hand !== 'punch' && !this.fights()) return;
       this.press(hand);
     };
     const mouse = (e: MouseEvent) => {

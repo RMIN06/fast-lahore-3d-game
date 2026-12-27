@@ -18,6 +18,7 @@ export interface VehicleNow {
   /** Its parking place, for `home(id)`; undefined when a game placed it. */
   home?: string | undefined;
   kind: VehicleKind;
+  colour: number;
   /** On the ground, under its middle. */
   position: Vec3;
   /** three.js rotation.y; the nose looks along (cos yaw, −sin yaw). */
