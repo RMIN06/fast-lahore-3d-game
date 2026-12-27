@@ -1,0 +1,180 @@
+import {
+  BufferAttribute,
+  BufferGeometry,
+  Group,
+  InstancedMesh,
+  Mesh,
+  MeshStandardMaterial,
+  ShaderLib,
+} from 'three';
+import { afterEach, expect, test, vi } from 'vitest';
+import type { VehicleKind } from '../realism/manifest';
+import { Garage } from './model';
+import type { Look } from './model';
+
+// Every car has dents of its own although all of a kind share their corners.
+
+vi.mock('./dash', () => ({
+  catchesDash: <T>(m: T) => m,
+  Dials: class {
+    group = new Group();
+    dispose() {}
+    set() {}
+    shine() {}
+  },
+}));
+/** One triangle each for the skin, a head lamp and the rear window. */
+function tiny(): BufferGeometry {
+  const g = new BufferGeometry();
+  const tri = (x: number, y: number, z: number) =>
+    [x, y, z, x + 0.05, y, z, x, y + 0.05, z] as const;
+  const at = [
+    ...tri(0, 0.5, 0.1),
+    ...tri(2.2, 0.6, 0.6),
+    ...tri(2.2, 0.6, -0.6),
+    ...tri(-1.2, 1.2, 0),
+  ];
+  const colour = [
+    [0.8, 0.8, 0.8],
+    [0.9, 0.9, 0.9],
+    [0.9, 0.9, 0.9],
+    [0.05, 0.05, 0.05],
+  ];
+  const metal = [0.1, 0.75, 0.75, 0.9];
+  const put = (name: string, data: number[], size: number) =>
+    g.setAttribute(name, new BufferAttribute(new Float32Array(data), size));
+  const three = [0, 1, 2];
+  put('position', at, 3);
+  put(
+    'normal',
+    metal.flatMap(() => three.flatMap(() => [0, 0, 1])),
+    3,
+  );
+  put(
+    'color',
+    colour.flatMap((c) => three.flatMap(() => [...c, 1])),
+    4,
+  );
+  put(
+    'aLook',
+    metal.flatMap((m) => three.flatMap(() => [0.5, m, 1])),
+    3,
+  );
+  g.setIndex(Array.from({ length: 12 }, (_, i) => i));
+  return g;
+}
+vi.mock('../realism/vehicles', () => ({
+  loadVehicle: () =>
+    Promise.resolve({
+      geometry: tiny(),
+      material: new MeshStandardMaterial({ vertexColors: true }),
+    }),
+}));
+
+const HIT: Look = {
+  dents: [
+    { x: 2.29, y: 0.58, z: 0.2, depth: 0.1, side: false },
+    { x: 0.5, y: 0.58, z: -0.89, depth: 0.05, side: true },
+  ],
+  glass: 'cracked',
+  burnt: false,
+  dark: true,
+};
+let garage: Garage;
+afterEach(() => garage.dispose());
+
+const make = async (kind: VehicleKind) => (await garage.make(kind, 0xffffff))!;
+const skin = (o: Group) => {
+  let found: InstancedMesh | undefined;
+  o.traverse((c) => {
+    if (c instanceof InstancedMesh) found ??= c;
+  });
+  return found!;
+};
+const pane = (o: Group) => {
+  const list: Mesh[] = [];
+  o.traverse((c) => {
+    if (
+      c instanceof Mesh &&
+      (c.material as MeshStandardMaterial).name === 'car-glass'
+    )
+      list.push(c);
+  });
+  return list[0]!;
+};
+const dent = (m: InstancedMesh, i: number) =>
+  Array.from(m.geometry.getAttribute(`aDent${i}`).array).map(
+    (v) => Math.round(v * 100) / 100,
+  );
+
+test('two cars of a kind: only the one that was hit has dents', async () => {
+  garage = new Garage();
+  const a = await make('sedan'),
+    b = await make('sedan');
+  a.look(HIT);
+  const [s, t] = [skin(a.group), skin(b.group)];
+  expect(s.geometry.getAttribute('position')).toBe(
+    t.geometry.getAttribute('position'),
+  );
+  expect(dent(s, 0)).toEqual([2.29, 0.58, 0.2, 0.1]);
+  // Negative: in a side.
+  expect(dent(s, 1)).toEqual([0.5, 0.58, -0.89, -0.05]);
+  expect(dent(t, 0)).toEqual([0, 0, 0, 0]);
+  expect(pane(a.group).material).not.toBe(pane(b.group).material);
+  expect(a.lenses[0]!.y).toBeLessThan(-100);
+  expect(b.lenses[0]!.y).toBeGreaterThan(0);
+
+  a.look({ dents: [], glass: 'gone', burnt: true, dark: true });
+  expect(pane(a.group)?.visible).toBe(false);
+  expect(dent(s, 0)[3]).toBe(1);
+
+  a.look({ dents: [], glass: 'whole', burnt: false, dark: false });
+  expect(pane(a.group).visible).toBe(true);
+  expect(pane(a.group).material).toBe(pane(b.group).material);
+  expect(a.lenses[0]!.y).toBeGreaterThan(0);
+});
+
+test('the pieces of a car that is gone are used again, without its dents', async () => {
+  garage = new Garage();
+  const a = await make('sedan');
+  a.look(HIT);
+  const { geometry } = skin(a.group);
+  a.dispose();
+  const b = await make('sedan');
+  expect(skin(b.group).geometry).toBe(geometry);
+  expect(dent(skin(b.group), 0)).toEqual([0, 0, 0, 0]);
+});
+
+test('a motorbike has its dents at its place in the one mesh of all', async () => {
+  garage = new Garage();
+  await make('bike');
+  const b = await make('bike');
+  b.look(HIT);
+  const all = dent(skin(garage.root), 0);
+  expect(all.slice(0, 4)).toEqual([0, 0, 0, 0]);
+  expect(all.slice(4, 8)).toEqual([2.29, 0.58, 0.2, 0.1]);
+  b.dispose();
+  expect(dent(skin(garage.root), 0).slice(4, 8)).toEqual([0, 0, 0, 0]);
+});
+
+test('the paint knows dents from the start, so the first one builds nothing', async () => {
+  garage = new Garage();
+  const a = await make('sedan');
+  const paint = skin(a.group).material as MeshStandardMaterial;
+  const key = paint.customProgramCacheKey();
+  const s = {
+    vertexShader: ShaderLib.standard.vertexShader,
+    fragmentShader: ShaderLib.standard.fragmentShader,
+    uniforms: {},
+  };
+  paint.onBeforeCompile(s as never, undefined as never);
+  for (let i = 0; i < 4; i += 1) {
+    expect(s.vertexShader).toContain(`dentIn(aDent${i}, position`);
+    expect(s.vertexShader).toContain(`dentTurn(aDent${i}, position`);
+  }
+  expect(s.vertexShader).toContain('vWear.x = min(1.0, worn);');
+  expect(s.fragmentShader).toContain('vWear.y > 0.5');
+  a.look(HIT);
+  expect(skin(a.group).material).toBe(paint);
+  expect(paint.customProgramCacheKey()).toBe(key);
+});
