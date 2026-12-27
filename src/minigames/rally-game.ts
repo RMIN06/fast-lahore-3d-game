@@ -1707,7 +1707,7 @@ export class RallyGame implements Session {
       case 'walk':
         return SKIP;
       case 'replay':
-        return SKIP_REPLAY;
+        return SKIP;
       case 'point':
         return this.rally.over ? GO_ON : NEXT;
       case 'end':
@@ -1792,10 +1792,10 @@ export class RallyGame implements Session {
 
 type KeyLines = NonNullable<MiniGameHud['keys']>;
 const PAUSE: KeyLines = [['Esc', 'pause']];
-const AIM: KeyLines = [['Mouse', 'aim'], ['A / D', 'aim to a side'], ...PAUSE];
+// Short words only: a wider bar would cover his points at the right end of the strip.
+const AIM: KeyLines = [['Mouse', 'aim'], ...PAUSE];
 const SKIP: KeyLines = [['Click', 'skip'], ...PAUSE];
-const SKIP_REPLAY: KeyLines = [['Click', 'skip the replay'], ...PAUSE];
-const NEXT: KeyLines = [['Click', 'next rally'], ...PAUSE];
+const NEXT: KeyLines = [['Click', 'next'], ...PAUSE];
 const GO_ON: KeyLines = [['Click', 'go on'], ...PAUSE];
 
 const KEY: Readonly<Record<Button, string>> = {

@@ -123,7 +123,10 @@ test('a whole quick match with kick-in, corner and final whistle', async ({
   let cornered = false;
   while (Date.now() - began < 600_000) {
     if (await page.getByTestId('mg-result').isVisible()) break;
-    const state = await screen.getAttribute('data-state').catch(() => '');
+    // The screen may go between two looks: do not wait for it for ever.
+    const state = await screen
+      .getAttribute('data-state', { timeout: 1500 })
+      .catch(() => '');
     if (!state) {
       // Penalties after a draw: one shot after the other, dive to one side.
       await page.keyboard.down('KeyD');

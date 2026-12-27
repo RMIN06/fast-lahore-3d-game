@@ -870,7 +870,7 @@ const tutorial: Tutorial = {
     },
     {
       title: 'Through every ring',
-      text: 'Follow the arrows on the ground and steer with the mouse. Run through each ring of light: only then the next one shines.',
+      text: 'Follow the arrows on the ground and steer with the mouse. Run through every ring of light, one after the other.',
       seconds: 8,
       keys: [
         { key: 'Shift', down: [[0.5, 7.9]] },

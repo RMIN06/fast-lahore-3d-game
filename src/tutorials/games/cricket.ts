@@ -1650,8 +1650,8 @@ const tutorial: Tutorial = {
       draw: timing,
     },
     {
-      title: 'Turn the arrow to the green',
-      text: 'The ring shows where the ball lands. Turn the arrow until it is green. Left click: low, for four. Right click: high, for six.',
+      title: 'Turn the arrow',
+      text: 'Green is the right way. Left click: low, for four. Right click: high, for six.',
       seconds: 9,
       keys: [
         {
@@ -1675,7 +1675,7 @@ const tutorial: Tutorial = {
     },
     {
       title: 'Now you bowl',
-      text: 'Choose a ball with 1 to 8 and put the ring in front of the stumps. Hold the button to run in, let go in the green.',
+      text: 'Choose a ball and move the ring to where it lands. Hold to run in, let go in the green.',
       seconds: 8.8,
       keys: [
         { key: '1–8', down: [[0.6, 0.9]] },

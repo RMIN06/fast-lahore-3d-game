@@ -268,7 +268,8 @@ export const GAME_THEMES: Record<MiniGameId, GameTheme> = {
     trim: '#b9c4c9',
     pressed: '#2b2413',
   }),
-  photohunt: theme('print'),
+  // The zoom stands in the lower right corner of the frame.
+  photohunt: theme('print', { at: 'left' }),
   ghostrace: theme('glow', { accent: '#b7f7c4', trim: '#4fae7c' }),
   kites: theme('kite'),
   afterdark: theme('glow', { accent: '#ffd98a', trim: '#8c6a2f' }),

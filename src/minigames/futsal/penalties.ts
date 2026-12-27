@@ -87,7 +87,7 @@ const YOURS: readonly Key[] = [
 /** The keys move the ring so fast (m/s), and never off the goal. */
 const RING = { across: 2, up: 1.4 } as const,
   INSIDE = 0.24;
-const AIMING = 'Your kick: aim with W A S D, hold K and let go in the green';
+const AIMING = 'Your kick: aim, then hold K up to the green';
 const DIVING: readonly Key[] = [
   { key: 'A', text: 'Dive left' },
   { key: 'D', text: 'Dive right' },
@@ -210,7 +210,7 @@ export class Penalties implements Session {
       side: DoubleSide,
     });
     this.ring = new Mesh(
-      stage.shop.own(new RingGeometry(0.1, 0.135, 28)),
+      stage.shop.own(new RingGeometry(0.13, 0.19, 32)),
       this.ringLook,
     );
     this.ring.rotation.y = stage.yaw;
@@ -824,7 +824,7 @@ export class Penalties implements Session {
     this.stage.p(this.half, m.b, m.h, ring.position);
     // Red: it would miss the goal.
     this.ringLook.color.set(
-      onGoal(m, ball.spec.radius) ? '#ffd98a' : '#ff6a5a',
+      onGoal(m, ball.spec.radius) ? '#ffcf3f' : '#ff6a5a',
     );
   }
 

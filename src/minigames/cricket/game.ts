@@ -2491,7 +2491,9 @@ export class Cricket implements Session {
           ? play.running
             ? play.more
               ? 'MORE'
-              : 'S: go back'
+              : play.late
+                ? 'BACK'
+                : 'RUN'
             : callFor(play.spare())
           : '';
     }
@@ -2504,10 +2506,14 @@ export class Cricket implements Session {
             ? 'Wait…'
             : this.calls === 'NO'
               ? 'NO, stay'
-              : this.calls,
-      this.calls === 'YES' || this.calls === 'MORE'
+              : this.calls === 'BACK'
+                ? 'Too short! Press S, go back'
+                : this.calls === 'RUN'
+                  ? 'Run!'
+                  : this.calls,
+      this.calls === 'YES' || this.calls === 'MORE' || this.calls === 'RUN'
         ? 'yes'
-        : this.calls === 'NO'
+        : this.calls === 'NO' || this.calls === 'BACK'
           ? 'no'
           : '',
     );
