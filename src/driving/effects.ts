@@ -75,6 +75,16 @@ function thinNear(p: Puffs): Puffs {
   return p;
 }
 
+/** Flames lick round the metal: drawn half a metre nearer, no bonnet hides them. */
+function inFront(p: Puffs): Puffs {
+  const m = p.points.material;
+  m.vertexShader = m.vertexShader.replace(
+    'gl_Position = projectionMatrix * p;',
+    'p.xyz *= max(0.5, 1.0 - 0.5 / length(p.xyz)); gl_Position = projectionMatrix * p;',
+  );
+  return p;
+}
+
 interface Tread {
   x: number;
   z: number;
@@ -102,7 +112,7 @@ export class DriveEffects {
   };
   // Of a burning vehicle: one at a time, and no draw call while nothing burns.
   private readonly soot = thinNear(new Puffs(60, '#17140f', 0.45));
-  private readonly flames = thinNear(new Puffs(50, '#ff7a1c', 0.5));
+  private readonly flames = inFront(thinNear(new Puffs(50, '#ff7a1c', 0.5)));
   private readonly blazeGlow: THREE.Points<
     THREE.BufferGeometry,
     THREE.PointsMaterial
@@ -508,7 +518,7 @@ export class DriveEffects {
     puff.life = 1.8 + 0.8 * bad;
     puff.from = 0.25;
     puff.to = 1.3 + 0.8 * bad;
-    puff.thick = 0.2 + 0.25 * bad;
+    puff.thick = 0.32 + 0.2 * bad;
     this.smoke.emit(puff);
   }
 
@@ -528,7 +538,9 @@ export class DriveEffects {
         wide = (Math.random() - 0.5) * 1.3 * spec.half[1];
       puff.x = at.x + cos * long + sin * wide;
       puff.z = at.z - sin * long + cos * wide;
-      puff.y = at.y + spec.height * (0.5 + 0.2 * Math.random());
+      // Out of the bonnet, or over the roof.
+      const top = long > 0.2 * spec.half[0] || spec.kind === 'bike' ? 0.66 : 1;
+      puff.y = at.y + spec.height * (top + 0.1 * Math.random());
       puff.vx = (Math.random() - 0.5) * 0.5;
       puff.vz = (Math.random() - 0.5) * 0.5;
     };
@@ -538,9 +550,9 @@ export class DriveEffects {
       place();
       puff.vy = 1.5 + Math.random() * 1.3;
       puff.life = 0.45 + 0.45 * Math.random();
-      puff.from = 0.45 + 0.45 * rise;
-      puff.to = 0.12;
-      puff.thick = 0.35 + 0.4 * rise;
+      puff.from = 0.5 + 0.5 * rise;
+      puff.to = 0.3;
+      puff.thick = 0.45 + 0.45 * rise;
       this.flames.emit(puff);
     }
     this.sootWait -= dt;
@@ -559,7 +571,11 @@ export class DriveEffects {
     this.hot =
       rise *
       (0.5 + 0.08 * Math.sin(this.time * 9) + 0.05 * Math.sin(this.time * 5.3));
-    this.blazeGlow.position.set(at.x, at.y + spec.height * 0.8, at.z);
+    this.blazeGlow.position.set(
+      at.x + cos * spec.half[0] * 0.4,
+      at.y + spec.height * 1.05,
+      at.z - sin * spec.half[0] * 0.4,
+    );
   }
 
   /** It goes up: a flash of a moment, a black cloud, a ring of dust. */
