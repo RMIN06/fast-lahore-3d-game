@@ -34,7 +34,7 @@ import { CharacterRig } from '../../world/character-mesh';
 import { npcLook } from '../../world/npc-meshes';
 import { actSpec } from '../../realism/acts';
 import type { ActName, HeldSpec } from '../../realism/acts';
-import { HeldThings } from '../../realism/held';
+import { heldMaker, HeldThings } from '../../realism/held';
 import type { PersonId } from '../../realism/people';
 import { Athlete } from '../sports/athlete';
 import type { Stance } from '../sports/athlete';
@@ -736,6 +736,7 @@ export class ClassStage {
     this.onCard = true;
     const { frame } = this;
     if (!this.built) {
+      this.standIn();
       this.built = this.build(frame);
       this.hid = frame.visible;
       frame.visible = false;
@@ -757,6 +758,28 @@ export class ClassStage {
     this.warmed += 1;
     this.warmAt = clock + 1.2;
     this.warm();
+  }
+  /**
+   * Books and pens are made when a hand takes the first one, in the middle of a
+   * picture that then waits a second for their shader. A notebook that nobody
+   * sees, of the same kind (realism/held), has it built with the rest.
+   */
+  private standIn() {
+    const shape = this.ctx.renderer && heldMaker('study.notebook')?.();
+    if (!shape) return;
+    const mesh = new Mesh(
+      this.own(shape),
+      this.own(
+        new MeshStandardMaterial({
+          name: 'held',
+          vertexColors: true,
+          roughness: 0.7,
+        }),
+      ),
+    );
+    mesh.receiveShadow = true;
+    mesh.visible = false;
+    this.frame.add(mesh);
   }
   private unhide() {
     this.waits = 0;

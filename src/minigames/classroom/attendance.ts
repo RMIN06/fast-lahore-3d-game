@@ -1466,7 +1466,8 @@ export class AttendanceRush implements Session {
     if ((ctx.R as unknown) && (ctx.world as unknown)) this.keepOff(yaw);
     camera.position.copy(this.outOfLeaves(dt, jump));
     camera.up.set(0, 1, 0);
-    camera.lookAt(aim);
+    // Above a bush the lens still looks along the way, not down at the grass.
+    camera.lookAt(aim.x, aim.y + 0.5 * this.leaves.lift, aim.z);
     this.lean *= Math.exp(-dt * 5);
     camera.rotateZ(this.lean + this.side);
     if (Math.abs(camera.fov - this.fov) > 0.02 || camera.near !== 0.04) {
