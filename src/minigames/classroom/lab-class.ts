@@ -796,7 +796,7 @@ export class LabDebug implements Session {
     switch (phase) {
       case 'find':
         return [
-          { key: 'Click', label: 'the wrong line' },
+          { key: 'Click', label: 'click the wrong line' },
           { key: `1–${puzzle.code.length}`, label: 'or its number' },
           { key: '↑ ↓ E', label: 'or with arrows' },
           look,
