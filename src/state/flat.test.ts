@@ -1,4 +1,6 @@
 import { beforeEach, expect, test } from 'vitest';
+import { Matrix4, Object3D, Vector3 } from 'three';
+import { bend } from '../realism/plants-lod';
 import { flat, LIE, MOST, RISE } from './flat';
 import type { Look } from './flat';
 
@@ -85,4 +87,30 @@ test('never too many: the oldest gets up first', () => {
   flat.home();
   expect(flat.lying).toBe(0);
   expect(flat.at(60)).toBeUndefined();
+});
+
+test('the picture: low, laid along the way, its foot where it was', () => {
+  const m = new Object3D();
+  m.position.set(4, 0.2, -3);
+  m.rotation.y = 0.7;
+  m.scale.set(1.1, 0.9, 1.1);
+  m.updateMatrix();
+  const from = new Float32Array([
+    ...new Array<number>(16).fill(0),
+    ...m.matrix.elements,
+  ]);
+  const out = new Matrix4().fromArray(
+    bend(from, 1, 1, 0, new Float32Array(16)),
+  );
+  const foot = new Vector3().applyMatrix4(out),
+    top = new Vector3(0, 1, 0).applyMatrix4(out);
+  [4, 0.2, -3].forEach((v, k) => expect(foot.toArray()[k]).toBeCloseTo(v, 5));
+  expect(top.y - foot.y).toBeCloseTo(0.9 * 0.2, 5);
+  // Yaw 0: along +x.
+  expect(top.x - foot.x).toBeGreaterThan(0.4);
+  expect(top.z - foot.z).toBeCloseTo(0, 5);
+  // Upright it is the same matrix.
+  bend(from, 1, 0, 2, new Float32Array(16)).forEach((v, k) =>
+    expect(v).toBeCloseTo(from[16 + k]!, 5),
+  );
 });

@@ -4,7 +4,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { Group, PerspectiveCamera } from 'three';
 import type { Manifest } from '../realism/manifest';
 import { flat } from '../state/flat';
-import { campusBounds } from '../systems/campus-geometry';
+import { campusBounds, pointInPolygon } from '../systems/campus-geometry';
 import { createPhysicsWorld, initRapier } from '../systems/physics';
 import type { Rapier, World } from '../systems/physics';
 import { loadedCampus } from '../world/campus';
@@ -90,8 +90,8 @@ afterAll(() => {
   driver.rig = undefined;
 });
 
-/** A hedge with free ground on both sides, and the way through it. */
-function crossing(kind: 'sedan' | 'bike') {
+/** Hedges with free ground on both sides, and a way through each. */
+function crossings(kind: 'sedan' | 'bike') {
   const spec = SPECS[kind];
   const list: Contact[] = Array.from({ length: 8 }, () => ({
     nx: 0,
@@ -101,7 +101,8 @@ function crossing(kind: 'sedan' | 'bike') {
     pz: 0,
     what: '',
   }));
-  for (const [id, mine] of hedgesAt) {
+  const ways = [];
+  hedge: for (const [id, mine] of hedgesAt) {
     const b = solids.find((s) => s.id === id)!;
     if (b.hx < 5) continue;
     for (const along of [0, 0.3, -0.3, 0.6, -0.6])
@@ -122,11 +123,14 @@ function crossing(kind: 'sedan' | 'bike') {
           m.put({ x: p.x, y: 0.2, z: p.z, yaw }, around);
           ok = Math.abs(m.y) < 0.3 && around.contacts(m, list) === 0;
         }
-        if (ok) return { id, plants: mine, box: b, start: at(-6), yaw };
+        if (!ok) continue;
+        ways.push({ id, plants: mine, box: b, start: at(-6), yaw });
+        continue hedge;
       }
   }
-  throw new Error('no hedge with free ground on both sides');
+  return ways;
 }
+const crossing = (kind: 'sedan' | 'bike') => crossings(kind)[0]!;
 
 /** Drives straight on, one picture after the other, as drive.ts does it. */
 function go(m: Motion, speed: number, seconds: number, gas = 0) {
@@ -234,3 +238,47 @@ test('what is no hedge stays hard at any speed', () => {
     if (!hedgesAt.has(b.id)) expect(soft.isSoft(c.handle, m)).toBe(false);
   }
 });
+
+test.each(['sedan', 'bike'] as const)(
+  'a %s that drives wild through the gardens enters no building and never falls',
+  (kind) => {
+    let seed = 11;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const ways = crossings(kind);
+    expect(ways.length).toBeGreaterThan(2);
+    const m = new Motion(SPECS[kind]);
+    Object.assign(view, {
+      car: { id: 'real:0', home: 'yard:1', spec: m.spec, motion: m },
+    });
+    let gas = 1,
+      steer = 0,
+      through = 0;
+    const off = driveEvents.onCrash(
+      (c) => (through += Number(c.what === 'bush')),
+    );
+    for (let i = 0; i < ways.length * 600; i += 1) {
+      if (i % 600 === 0) {
+        // From the next hedge: straight through it first.
+        const { start, yaw } = ways[i / 600]!;
+        m.put({ ...start, y: 0, yaw }, around);
+        steer = 0;
+        gas = 1;
+      }
+      if (i % 600 > 90 && i % 45 === 0) {
+        steer = Math.round(random() * 2 - 1);
+        gas = random() < 0.75 ? 1 : 0;
+      }
+      m.step(1 / 60, { gas, brake: 1 - gas, steer, hand: false }, around);
+      part.update(1 / 60, view);
+      m.hits.length = 0;
+      expect(m.y).toBeGreaterThan(-0.7);
+      expect(m.y).toBeLessThan(1.4);
+      expect(flat.lying).toBeLessThan(260);
+      for (const b of campus.buildings)
+        if (b.footprint)
+          expect(pointInPolygon([m.x, m.z], b.footprint), b.id).toBe(false);
+    }
+    off();
+    expect(through).toBeGreaterThanOrEqual(ways.length);
+  },
+);
