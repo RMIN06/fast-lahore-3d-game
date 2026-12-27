@@ -148,10 +148,21 @@ export class DriveEffects {
     THREE.BufferGeometry,
     THREE.PointsMaterial
   >;
-  private readonly glowAt: THREE.BufferAttribute;
-  private readonly glowInk: THREE.BufferAttribute;
+  // Uniforms and objects, no buffers: one that is written in every picture makes
+  // the graphics chip wait for the last picture (20 ms instead of 10).
+  private readonly glowAt = Array.from(
+    { length: GLOWS },
+    () => new THREE.Vector3(),
+  );
+  private readonly glowInk = Array.from(
+    { length: GLOWS },
+    () => new THREE.Vector3(),
+  );
   private glows = 0;
-  private readonly shade: THREE.InstancedMesh;
+  private readonly shade: THREE.Mesh<
+    THREE.BufferGeometry,
+    THREE.MeshBasicMaterial
+  >[];
   private readonly soft = softEdge();
   private readonly halo = halo();
   private shades = 0;
@@ -205,10 +216,18 @@ export class DriveEffects {
     this.marks.visible = false;
 
     const lamps = new THREE.BufferGeometry();
-    this.glowAt = new THREE.BufferAttribute(new Float32Array(GLOWS * 3), 3);
-    this.glowInk = new THREE.BufferAttribute(new Float32Array(GLOWS * 3), 3);
-    lamps.setAttribute('position', this.glowAt);
-    lamps.setAttribute('color', this.glowInk);
+    // Only its number: where it is and how bright say the uniforms.
+    lamps.setAttribute(
+      'position',
+      new THREE.BufferAttribute(
+        new Float32Array(GLOWS * 3).map((_, i) => (i % 3 ? 0 : i / 3)),
+        3,
+      ),
+    );
+    lamps.setAttribute(
+      'color',
+      new THREE.BufferAttribute(new Float32Array(GLOWS * 3).fill(1), 3),
+    );
     this.glow = new THREE.Points(
       lamps,
       new THREE.PointsMaterial({
@@ -221,6 +240,24 @@ export class DriveEffects {
         fog: false,
       }),
     );
+    this.glow.material.onBeforeCompile = (s) => {
+      s.uniforms.uGlowAt = { value: this.glowAt };
+      s.uniforms.uGlowInk = { value: this.glowInk };
+      s.vertexShader = s.vertexShader
+        .replace(
+          'void main() {',
+          `uniform vec3 uGlowAt[${GLOWS}], uGlowInk[${GLOWS}];\nvoid main() {`,
+        )
+        .replace(
+          '#include <color_vertex>',
+          '#include <color_vertex>\n  int glowNo = int(position.x + 0.5);\n  vColor.rgb = uGlowInk[glowNo];',
+        )
+        .replace(
+          '#include <begin_vertex>',
+          'vec3 transformed = uGlowAt[glowNo];',
+        );
+    };
+    this.glow.material.customProgramCacheKey = () => 'driving-glow';
     this.glow.frustumCulled = false;
     this.glow.renderOrder = 7;
 
@@ -274,9 +311,8 @@ export class DriveEffects {
     this.pieces.frustumCulled = false;
     this.pieces.visible = false;
 
-    this.shade = new THREE.InstancedMesh(
-      new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({
+    const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+      dark = new THREE.MeshBasicMaterial({
         color: 0x000000,
         alphaMap: this.soft,
         transparent: true,
@@ -286,10 +322,13 @@ export class DriveEffects {
         polygonOffsetFactor: -2,
         polygonOffsetUnits: -2,
         fog: false,
-      }),
-      SHADES,
-    );
-    this.shade.frustumCulled = false;
+      });
+    this.shade = Array.from({ length: SHADES }, () => {
+      const shade = new THREE.Mesh(flat, dark);
+      shade.matrixAutoUpdate = false;
+      shade.visible = false;
+      return shade;
+    });
     this.root.add(
       this.marks,
       this.dust.points,
@@ -299,7 +338,7 @@ export class DriveEffects {
       this.blazeGlow,
       this.pieces,
       this.glow,
-      this.shade,
+      ...this.shade,
     );
   }
 
@@ -326,17 +365,14 @@ export class DriveEffects {
     this.marks.material.uniforms.uNow!.value = this.time;
     this.glow.geometry.setDrawRange(0, this.glows);
     this.glow.visible = this.glows > 0;
-    this.glowAt.needsUpdate = this.glowInk.needsUpdate = true;
-    this.shade.count = this.shades;
-    this.shade.visible = this.shades > 0;
-    this.shade.instanceMatrix.needsUpdate = true;
+    this.shade.forEach((s, i) => (s.visible = i < this.shades));
   }
 
   /** Light round a lamp; `size` is part of the strength. */
   lamp(x: number, y: number, z: number, r: number, g: number, b: number): void {
     if (this.glows >= GLOWS) return;
-    this.glowAt.setXYZ(this.glows, x, y, z);
-    this.glowInk.setXYZ(this.glows, r, g, b);
+    this.glowAt[this.glows]!.set(x, y, z);
+    this.glowInk[this.glows]!.set(r, g, b);
     this.glows += 1;
   }
 
@@ -354,7 +390,9 @@ export class DriveEffects {
       Math.max(...m.under) * 0.5 + Math.min(...m.under) * 0.5 + 0.012,
       m.z,
     );
-    this.shade.setMatrixAt(this.shades, this.m);
+    const shade = this.shade[this.shades]!;
+    shade.matrix.copy(this.m);
+    shade.matrixWorldNeedsUpdate = true;
     this.shades += 1;
   }
 
@@ -783,9 +821,8 @@ export class DriveEffects {
     this.marks.material.dispose();
     this.glow.geometry.dispose();
     this.glow.material.dispose();
-    this.shade.geometry.dispose();
-    (this.shade.material as THREE.Material).dispose();
-    this.shade.dispose();
+    this.shade[0]!.geometry.dispose();
+    this.shade[0]!.material.dispose();
     this.soft.dispose();
     this.halo.dispose();
   }

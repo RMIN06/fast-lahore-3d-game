@@ -313,6 +313,11 @@ class CarModel implements VehicleModel {
   readonly body = new THREE.Group();
   readonly lenses: THREE.Vector3[] = [];
   private readonly tilt = new THREE.Group();
+  /**
+   * Left front, left rear, right front, right rear. Each is moved as an object: a
+   * buffer that is written in every picture makes the graphics chip wait (20 ms
+   * for a picture instead of 10).
+   */
   private readonly wheels: THREE.InstancedMesh[] = [];
   private readonly steering: THREE.Mesh;
   private readonly dials: Dials;
@@ -352,8 +357,6 @@ class CarModel implements VehicleModel {
         mesh.setColorAt(i, tint.setHex(colour));
       }
       mesh.castShadow = mesh.receiveShadow = true;
-      // The sphere of the geometry would not follow the wheels.
-      mesh.frustumCulled = n === 1;
       to.add(mesh);
       this.own.push(mesh);
       return mesh;
@@ -365,7 +368,12 @@ class CarModel implements VehicleModel {
     if (parts.has('door'))
       painted('door', 1, this.door).position.copy(hinge).negate();
     for (const part of ['wheelL', 'wheelR'] as const)
-      if (parts.has(part)) this.wheels.push(painted(part, 2, this.tilt));
+      if (parts.has(part))
+        for (let i = 0; i < 2; i += 1) {
+          const wheel = painted(part, 1, this.tilt);
+          wheel.matrixAutoUpdate = false;
+          this.wheels.push(wheel);
+        }
     for (const [part, colourOf] of [
       ['head', WHITE],
       ['tail', RED],
@@ -486,18 +494,17 @@ class CarModel implements VehicleModel {
     this.body.rotation.set(m.lean, 0, m.nod);
     // Round a point low between the wheels.
     this.body.position.set(m.nod * 0.3, m.heave, -m.lean * 0.3);
-    this.wheels.forEach((mesh, side) => {
-      const z = side ? spec.track : -spec.track;
-      for (let i = 0; i < 2; i += 1) {
-        const x = i ? spec.rear : spec.front;
-        m1.makeTranslation(x, spec.wheel, z);
-        if (!i) m1.multiply(m2.makeRotationY(m.steer));
-        m1.multiply(m2.makeRotationZ(-(i ? m.rollBack : m.roll)));
-        // The piece was cut out at the front axle.
-        m1.multiply(m2.makeTranslation(-spec.front, -spec.wheel, -z));
-        mesh.setMatrixAt(i, m1);
-      }
-      mesh.instanceMatrix.needsUpdate = true;
+    this.wheels.forEach((mesh, n) => {
+      const z = n > 1 ? spec.track : -spec.track,
+        rear = n % 2 === 1;
+      m1.makeTranslation(rear ? spec.rear : spec.front, spec.wheel, z);
+      if (!rear) m1.multiply(m2.makeRotationY(m.steer));
+      m1.multiply(m2.makeRotationZ(-(rear ? m.rollBack : m.roll)));
+      // The piece was cut out at the front axle.
+      mesh.matrix
+        .copy(m1)
+        .multiply(m2.makeTranslation(-spec.front, -spec.wheel, -z));
+      mesh.matrixWorldNeedsUpdate = true;
     });
     const w = wheelPlace(spec);
     // Top towards the nose; it turns about its own middle.
