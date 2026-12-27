@@ -1204,11 +1204,19 @@ export class BombGame extends WorldGame {
       return this.inside ? 'people still inside' : 'nobody inside';
     return this.step === 'ruins' ? 'points' : '';
   }
+  /** The key that helps now stands first, and only where it works. */
   protected help() {
-    if (this.step === 'find') return 'E picks a box up · Shift runs';
-    if (this.step === 'plant') return 'Hold E: put the box down · Shift runs';
-    if (this.step === 'ruins') return 'E takes it';
-    return 'Shift runs';
+    if (this.step === 'again') return 'E: go on';
+    if (this.own) return '';
+    const walk = 'WASD: walk · Shift: run';
+    const to = this.target();
+    if (!to || this.away(to) > REACH) return walk;
+    if (this.step === 'find') return `E: pick the box up · ${walk}`;
+    if (this.step === 'plant')
+      return this.chasing ? '' : `Hold E: put the box down · ${walk}`;
+    if (this.step === 'button') return `E: press the red button · ${walk}`;
+    if (this.step === 'ruins') return `E: take the cup · ${walk}`;
+    return walk;
   }
   protected extra(): Omit<WorldHud, 'brief' | 'flash'> {
     const to = this.target(),
