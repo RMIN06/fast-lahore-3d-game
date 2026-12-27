@@ -4,7 +4,7 @@
  */
 export const JOINED = {
   light: true,
-  field: false,
+  field: true,
   review: true,
   bodies: true,
 };

@@ -1675,7 +1675,7 @@ const tutorial: Tutorial = {
     },
     {
       title: 'Now you bowl',
-      text: 'Choose a ball and move the ring to where it lands. Hold to run in, let go in the green.',
+      text: 'Choose a ball and move the ring to where it lands. Hold to run in, let go in the green. F sets your own field.',
       seconds: 8.8,
       keys: [
         { key: '1–8', down: [[0.6, 0.9]] },

@@ -28,6 +28,7 @@ const bowl: GameCard = {
     ['Mouse', 'where the ball lands (or WASD)'],
     ['1–8', 'which ball'],
     ['9', 'where the fielders stand'],
+    ['F', 'draw a field of your own'],
     ['Hold left mouse', 'run in, let go in the green'],
   ],
 };
@@ -45,7 +46,7 @@ const cricket = (mode: string): GameCard =>
             ['Shift + click', 'batting: special stroke'],
             ['W / S', 'batting: front or back foot, then run or go back'],
             ['1–8', 'bowling: which ball'],
-            ['9', 'bowling: where the fielders stand'],
+            ['9 / F', 'bowling: move the fielders, or draw your own field'],
             ['Hold left mouse', 'bowling: run in, let go in the green'],
           ],
         }

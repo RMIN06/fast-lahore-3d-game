@@ -6,6 +6,7 @@ import { DEG, SIDES, wayFor } from './batting';
 import { batPlane, delivery, KINDS } from './bowling';
 import type { Delivery } from './bowling';
 import { FieldEditor } from './field-editor';
+import { saveOwn, spotsOf } from './fields';
 import { cricket } from './game';
 import type { Cricket } from './game';
 import { JOINED } from './joined';
@@ -330,7 +331,7 @@ describe('a cricket match from the first question to the last ball', () => {
       expect(game.hud().question?.options).toContain('Set the field');
       game.dispose();
     } finally {
-      JOINED.field = false;
+      JOINED.field = joined.field;
       for (const s of spies) s.mockRestore();
     }
   }, 30_000);
@@ -649,3 +650,23 @@ describe('a cricket match from the first question to the last ball', () => {
     for (const e of errors) expect(e).toBeLessThan(0.25);
   }, 30_000);
 });
+
+// Last in this file: the field stays kept for all matches after it.
+test('a field of his own stands from the first ball, when he bowls', () => {
+  const fieldOf = (mode: string) => {
+    const robot = new Robot({ seed: 3, fps: 60, timing: 0, reaction: 0 });
+    const game = cricket.start(robot.context(venue), mode) as Cricket;
+    game.act('go');
+    robot.play(game, () => {}, 20);
+    const { field } = game as unknown as { field: string };
+    const men = [...spotsOf('own', game.ground)];
+    game.dispose();
+    return { field, men };
+  };
+  const { field, men } = fieldOf('bowling');
+  expect(field).toBe('normal');
+  saveOwn(men);
+  expect(fieldOf('bowling').field).toBe('own');
+  // When he bats, their captain chooses.
+  expect(fieldOf('batting').field).not.toBe('own');
+}, 30_000);
