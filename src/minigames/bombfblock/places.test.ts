@@ -6,9 +6,10 @@ import campusJson from '../../../data/campus.json';
 import { pointInPolygon } from '../../systems/campus-geometry';
 import { loadCampus } from '../../world/campus-loader';
 import { createNpcSim } from '../../world/npc-world';
+import { placeAt } from '../world/data';
 import { walk, wayLength } from '../world/routes';
 import { bombData } from './data';
-import { placesOf } from './places';
+import { ASIDE, placesOf } from './places';
 import type { Places } from './places';
 
 // Every place of the game on the real walking map: no box that nobody can reach.
@@ -27,12 +28,24 @@ beforeAll(async () => {
 const holy = campus.areas.filter((a) => /masjid|prayer/.test(a.kind));
 
 describe('Bomb F Block: places', () => {
-  test('all boxes can be reached on foot, twice as many as one needs', () => {
-    expect(p.hides.length).toBeGreaterThanOrEqual(8);
+  test('all boxes can be reached on foot, three times as many as one needs', () => {
+    expect(p.hides.length).toBeGreaterThanOrEqual(12);
     const wrong: string[] = [];
     for (const h of p.hides) {
-      const way = walk(query, p.start, h.at);
-      if (!way) wrong.push(`${h.id}: no way to ${h.at}`);
+      const beside = (q: readonly number[]) =>
+        Math.hypot(q[0]! - h.at[0], q[2]! - h.at[2]);
+      if (!walk(query, p.start, h.stand))
+        wrong.push(`${h.id}: no way to ${h.stand}`);
+      if (beside(h.stand) > 2.6) wrong.push(`${h.id}: out of reach`);
+      if (beside(h.area) > ASIDE) wrong.push(`${h.id}: led astray`);
+      if (!walk(query, h.area, h.stand)) wrong.push(`${h.id}: cut off`);
+      if (
+        beside(placeAt(campus, bombData.hides.find((b) => b.id === h.id)!.at)) >
+        4
+      )
+        wrong.push(
+          `${h.id}: pushed ${beside(placeAt(campus, bombData.hides.find((b) => b.id === h.id)!.at)).toFixed(1)} m away`,
+        );
       if (
         holy.some(
           (a) => a.polygon && pointInPolygon([h.at[0], h.at[2]], a.polygon),
@@ -44,6 +57,12 @@ describe('Bomb F Block: places', () => {
           wrong.push(`${h.id} lies beside ${o.id}`);
     }
     expect(wrong).toEqual([]);
+  });
+  test('most boxes lie a few steps beside the end of the arrow', () => {
+    const aside = p.hides.filter(
+      (h) => Math.hypot(h.area[0] - h.at[0], h.area[2] - h.at[2]) > 3,
+    );
+    expect(aside.length).toBeGreaterThanOrEqual(10);
   });
   test('four corners, each beside the block and reachable', () => {
     const [x0, x1, z0, z1] = p.block.plan.room;

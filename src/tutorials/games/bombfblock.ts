@@ -75,13 +75,45 @@ const GROUND = 470,
   BAG = '#8a5a3b';
 const you = { ...looks.you, bag: BAG };
 
-/** The toy box: red, striped, a star that says BOOM and a lamp. */
+/** The toy box: red, striped, a star that says BOOM, a clock with a face, a spring and a lamp. */
 function toy(c: C, x: number, y: number, w: number, lamp = 0, onGround = true) {
   const h = w * 0.65;
   if (onGround) shadow(c, x, y, w * 0.62, w * 0.1);
-  if (lamp > 0) glow(c, x, y - h - w * 0.1, w * 1.1, '#ff4a2e', 0.75 * lamp);
+  if (lamp > 0)
+    glow(c, x + w * 0.24, y - h - w * 0.1, w * 1.1, '#ff4a2e', 0.75 * lamp);
+  // The curly spring, then the clock with its two bells.
   c.beginPath();
-  c.arc(x, y - h, w * 0.17, Math.PI, 0);
+  for (let i = 0; i <= 24; i += 1)
+    c.lineTo(
+      x + w * (0.02 + 0.045 * Math.sin(i * 1.05)),
+      y - h - (i / 24) * w * 0.3,
+    );
+  c.strokeStyle = ink.dark;
+  c.lineWidth = Math.max(1.4, w * 0.03);
+  c.stroke();
+  circle(c, x + w * 0.02, y - h - w * 0.33, w * 0.05, '#35b6a8', ink.dark, 1.6);
+  const cx = x - w * 0.24,
+    cy = y - h - w * 0.16;
+  for (const s of [-1, 1])
+    circle(
+      c,
+      cx + s * w * 0.12,
+      cy - w * 0.15,
+      w * 0.065,
+      '#d8372b',
+      ink.dark,
+      1.6,
+    );
+  circle(c, cx, cy, w * 0.18, '#fff4d8', ink.dark, 2.2);
+  if (w > 40) {
+    for (const s of [-1, 1])
+      circle(c, cx + s * w * 0.055, cy - w * 0.04, w * 0.018, ink.dark);
+    c.beginPath();
+    c.arc(cx, cy, w * 0.09, 0.15 * Math.PI, 0.85 * Math.PI);
+    c.stroke();
+  }
+  c.beginPath();
+  c.arc(x + w * 0.24, y - h, w * 0.17, Math.PI, 0);
   c.closePath();
   c.fillStyle = lamp > 0.5 ? '#ff6a4a' : '#8c2016';
   c.fill();
@@ -167,8 +199,18 @@ function find(c: C, t: number) {
         [x + 60, 492],
         [640, 492],
       ],
-      { t, color: ink.yellow, width: 5 },
+      {
+        t,
+        color: ink.yellow,
+        width: 5,
+        // It shows the area only: on the last metres one looks and listens.
+        show: 1 - between(t, 1.7, 2.1),
+      },
     );
+  label(c, 'Listen …', 480, 108, {
+    show: pop(t, 2) * (1 - between(t, 3.7, 3.9)),
+    back: '#5c6aa0',
+  });
   // Its beep is heard from far away.
   const bx = 706,
     taken = between(t, 3.95, 4.5);
@@ -180,7 +222,6 @@ function find(c: C, t: number) {
       color: '#ffe6d8',
       show: 1 - blink(t + 0.75) * 0.4,
     });
-    if (t > 0.3) pointer(c, bx, GROUND - 66, t);
   }
   const moving = t > 0.4 && t < 3.3;
   const body = poses(t, [
@@ -210,7 +251,15 @@ function find(c: C, t: number) {
       false,
     );
   }
-  // A bush in front of it: it was hidden.
+  // A bush, and a cardboard box over it that tips away: it was hidden.
+  {
+    const k = between(t, 3.75, 4.05);
+    at(c, 754, GROUND + 6, { turn: 100 * k }, () => {
+      box(c, -76, -92, 76, 92, 3, '#c0986a', ink.dark, 2.6);
+      box(c, -76, -92, 76, 16, 3, '#a9824f', ink.dark, 2.2);
+      box(c, -46, -92, 14, 16, 2, '#dcc59c');
+    });
+  }
   c.fillStyle = '#3f7043';
   c.strokeStyle = shade('#3f7043', -0.4);
   c.lineWidth = 4;
@@ -798,7 +847,7 @@ const tutorial: Tutorial = {
   steps: [
     {
       title: 'Find four toy boxes',
-      text: 'Follow the arrow and listen: every box beeps and its lamp blinks. Stand beside it and press E.',
+      text: 'The arrow leads you near. Then look behind and under things: the box beeps faster when you are close. Press E beside it.',
       seconds: 6.6,
       keys: [
         { key: 'WASD', down: [[0.4, 3.3]] },
@@ -815,7 +864,7 @@ const tutorial: Tutorial = {
     },
     {
       title: 'Stay out of his light',
-      text: 'The guard walks round the block. Wait until he has passed. If he sees you, you start again at the car park, with your boxes.',
+      text: 'Wait until the guard has passed. When he coughs he looks back once. If he sees you, you start again at the car park, with your boxes.',
       seconds: 8,
       keys: [
         { key: 'WASD', down: [[3.1, 5]] },
@@ -825,7 +874,7 @@ const tutorial: Tutorial = {
     },
     {
       title: 'Run behind the safe line',
-      text: 'Next day everybody has to leave. Hold Shift and run to the tape. The button works when nobody is inside.',
+      text: 'Next day everybody has to leave. Hold Shift and run to the tape. The lamp on the table turns green when the button works.',
       seconds: 6.8,
       keys: [
         { key: 'WASD', down: [[0.5, 4.4]] },
@@ -835,7 +884,7 @@ const tutorial: Tutorial = {
     },
     {
       title: 'Press the red button',
-      text: 'E starts the countdown, then F Block comes down. Walk into the ruins and look what is still standing there.',
+      text: 'E starts the countdown, then F Block comes down. Follow the arrow into the ruins and take the cup that survived: E.',
       seconds: 9,
       keys: [{ key: 'E', down: [[PRESS, PRESS + 0.35]] }],
       draw: boom,

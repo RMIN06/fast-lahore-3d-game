@@ -5,6 +5,39 @@ import type { Vec3 } from '../types';
 
 const POSTS = 9,
   GAP = 1.9;
+/** The table stands so far in front of the point of the line (m): near enough, and in view. */
+export const TABLE = 1.25;
+const WAIT = 0xff5a1e,
+  READY = 0x2bff6a;
+
+/** The board on the table: a sign, so that nobody looks for a button on a keyboard. */
+function sign(): THREE.CanvasTexture | undefined {
+  const canvas = globalThis.document?.createElement('canvas'),
+    g = canvas?.getContext('2d');
+  if (!canvas || !g) return undefined;
+  canvas.width = 512;
+  canvas.height = 144;
+  g.fillStyle = '#f1b51e';
+  g.fillRect(0, 0, 512, 144);
+  g.fillStyle = '#26272a';
+  for (let x = -40; x < 540; x += 58)
+    for (const y of [0, 120]) {
+      g.beginPath();
+      g.moveTo(x, y + 24);
+      g.lineTo(x + 22, y);
+      g.lineTo(x + 50, y);
+      g.lineTo(x + 28, y + 24);
+      g.fill();
+    }
+  g.font = '900 64px sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('RED BUTTON', 256, 75, 470);
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
 
 function tape(): THREE.CanvasTexture | undefined {
   const canvas = globalThis.document?.createElement('canvas'),
@@ -37,8 +70,11 @@ export class SafeLine {
     THREE.MeshStandardMaterial
   >;
   private readonly map;
+  private readonly board;
+  private readonly bulb: THREE.MeshStandardMaterial;
   private down = 0;
   private want = 0;
+  private ready = false;
   /** Top of the button in the world. */
   readonly button = new THREE.Vector3();
 
@@ -116,17 +152,17 @@ export class SafeLine {
       0.98,
       -ahead,
     );
-    add(new THREE.BoxGeometry(1.25, 0.045, 0.62), wood, 0, 0.74, -0.62);
+    add(new THREE.BoxGeometry(1.25, 0.045, 0.62), wood, 0, 0.74, -TABLE);
     for (const x of [-0.56, 0.56])
-      for (const z of [-0.86, -0.38])
+      for (const z of [-TABLE - 0.24, -TABLE + 0.24])
         add(new THREE.BoxGeometry(0.045, 0.72, 0.045), steel, x, 0.36, z);
-    add(new THREE.BoxGeometry(0.34, 0.1, 0.34), yellow, 0, 0.812, -0.62);
+    add(new THREE.BoxGeometry(0.34, 0.1, 0.34), yellow, 0, 0.812, -TABLE);
     add(
       new THREE.CylinderGeometry(0.128, 0.135, 0.03, 28),
       dark,
       0,
       0.876,
-      -0.62,
+      -TABLE,
     );
     this.cap = add(
       new THREE.CylinderGeometry(0.1, 0.108, 0.075, 28),
@@ -138,12 +174,54 @@ export class SafeLine {
       }),
       0,
       0.92,
-      -0.62,
+      -TABLE,
     ) as typeof this.cap;
+    // Its name hangs at the side where one stands, a lamp stands at its corner:
+    // orange while somebody is inside, green when the button works.
+    this.board = sign();
+    const plain = new THREE.MeshStandardMaterial({
+        roughness: 0.6,
+        ...(this.board ? { map: this.board } : { color: 0xf1b51e }),
+      }),
+      board = add(
+        new THREE.PlaneGeometry(1.16, 0.32),
+        plain,
+        0,
+        0.545,
+        -TABLE + 0.32,
+      );
+    board.rotation.x = -0.08;
+    add(
+      new THREE.CylinderGeometry(0.016, 0.016, 0.72, 8),
+      dark,
+      0.52,
+      1.12,
+      -TABLE - 0.2,
+    );
+    this.bulb = new THREE.MeshStandardMaterial({
+      color: 0x33302a,
+      emissive: WAIT,
+      emissiveIntensity: 1,
+      roughness: 0.3,
+    });
+    add(
+      new THREE.SphereGeometry(0.085, 18, 12),
+      this.bulb,
+      0.52,
+      1.53,
+      -TABLE - 0.2,
+    );
+    add(
+      new THREE.CylinderGeometry(0.07, 0.09, 0.05, 16),
+      dark,
+      0.52,
+      1.46,
+      -TABLE - 0.2,
+    );
     this.group.position.set(...at);
     this.group.rotation.y = yaw;
     this.group.updateMatrixWorld(true);
-    this.button.set(0, 0.95, -0.62).applyMatrix4(this.group.matrixWorld);
+    this.button.set(0, 0.95, -TABLE).applyMatrix4(this.group.matrixWorld);
     parent.add(this.group);
   }
   press(on: boolean) {
@@ -153,11 +231,17 @@ export class SafeLine {
   update(dt: number, t: number, calls: boolean) {
     this.down += (this.want - this.down) * Math.min(1, dt * 26);
     this.cap.position.y = 0.92 - 0.045 * this.down;
+    const beat = Math.sin(t * 5);
     this.cap.material.emissiveIntensity = calls
-      ? 0.9 + 0.8 * Math.sin(t * 5)
+      ? 0.9 + 0.8 * beat
       : 0.25 + this.down;
+    this.cap.scale.setScalar(calls ? 1.08 + 0.08 * beat : 1);
+    if (calls) this.ready = true;
+    this.bulb.emissive.setHex(this.ready ? READY : WAIT);
+    this.bulb.emissiveIntensity = this.ready ? 1.6 : 1 + 0.7 * beat;
   }
   dispose() {
     this.map?.dispose();
+    this.board?.dispose();
   }
 }
