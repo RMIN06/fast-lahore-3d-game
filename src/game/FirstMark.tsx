@@ -27,9 +27,12 @@ const REACH = 2.8,
   AHEAD = 1.1;
 /** Rather somebody who is seen at once: half the width of the view (rad). */
 const VIEW = 0.75;
-/** After so long also somebody who stands behind the player, and then nobody at all (s). */
+/**
+ * After so long also somebody who stands behind the player, and then nobody at all (s): on a
+ * slow line the people come 15 to 20 s into play, and the goal must not wait for them.
+ */
 const ANYWHERE = 3,
-  NOBODY = 14;
+  NOBODY = 6;
 /** Too far off by now: somebody else invites (m). */
 const LOST = 45;
 /** Who passes the goal by for so long does not want it (s). */
@@ -208,7 +211,7 @@ function Mark() {
     clock: 0,
     look: 0,
     choose: 0,
-    /** Since the people are there, and since the start (s). */
+    /** Without anybody who invites, and since the start (s). */
     waited: 0,
     since: 0,
     held: [] as string[],
@@ -315,9 +318,11 @@ function Mark() {
     }
     if (!person) {
       if (step === 'play') return;
-      if (useNpcStore.getState().status === 'loading') return;
       s.waited += dt;
       s.choose += dt;
+      // Still on their way, or an empty campus at night: the game is offered all the same.
+      if (s.waited > NOBODY) return steps.see({ talked: true });
+      if (useNpcStore.getState().status === 'loading') return;
       // On a slow line nobody appears in front of the eyes (src/state/first-look.ts).
       if (s.choose < CHOOSE_EVERY && s.waited > FIRST_MOMENT) return;
       s.choose = 0;
@@ -335,9 +340,6 @@ function Mark() {
         s.held = [guide.id, ...s.friends];
         if (!group) npcWaits.set(guide.id, undefined);
         useFirstStepsStore.setState({ guide });
-      } else if (s.waited > NOBODY) {
-        // An empty campus at night: the game is offered all the same.
-        steps.see({ talked: true });
       }
       return;
     }

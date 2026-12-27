@@ -846,3 +846,15 @@
 - **The first game is street cricket:** short, for everybody, and played with the mouse.
 - **The long bar with all keys is not shown on the first visit.** Punch, kick and dodge are told once, the first time a fight could start.
 - **Best results of the sports are kept in this browser** (owner's decision; the small progression of rule 4 stays as it is: no levels, no ranking, no accounts). One record for each way to play, whatever the level or the number of overs, because the results do not tell them. A futsal match that penalties decided does not count as a win by goals.
+- **The goal does not wait for the people.** On a slow line they come 15 to 20 s into play. When nobody can invite within 6 s, the game is offered without a student and the keys for walking stay beside it.
+
+## M24 faster first loading — 2026-12-28
+
+Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop, median of 3), from "Start" until the campus opens: at once 28.4 s before and 19.7 s now; after 15 s on the registration page 14.9 s before and 1.6 s now; a second visit 6.3 s and 5.9 s.
+
+- **The shaders of the campus are asked for while it is still on its way** (`world-shaders.ts`), with samples of its materials, and surfaces that look alike share one shader. Before, about 80 were asked for only when the models were there: 11 to 13 s.
+- **Until everything is unpacked the shaders get half of the processor** (`BESIDE`), or the line stands still beside them.
+- **Parts of the program come before the finer pictures** (`play-parts.ts`, `fetchBetween`). A test compares the list with `GameScreen.tsx`.
+- **A quick "Start" no longer stops the downloads in their order.**
+- **Late people are planned in small steps** while the player already walks.
+- Tried without a gain: other numbers of shaders at a time, finer pictures that wait for the driver. Not built: shaders without their part for rain first. It is the biggest cost left, but the picture in the rain could suffer.

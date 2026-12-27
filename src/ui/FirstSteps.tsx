@@ -6,7 +6,6 @@ import { playFirstGame } from '../state/first-game';
 import { useFirstStepsStore } from '../state/first-steps-store';
 import { useInviteStore } from '../state/invite-store';
 import { useMiniGameStore } from '../state/minigame-store';
-import { useNpcStore } from '../state/npc-store';
 import { usePlayerStore } from '../state/player-store';
 import { useSceneStore } from '../state/scene-store';
 import { HINTS } from '../systems/first-steps';
@@ -26,10 +25,10 @@ export function FirstSteps() {
   const guide = useFirstStepsStore((s) => s.guide);
   const near = useFirstStepsStore((s) => s.near);
   const going = useFirstStepsStore((s) => s.going);
-  // Like the loading screen: the first words must not pass behind it.
+  // The first words must not pass behind the loading screen. On a slow line the people
+  // come some seconds later: walking and looking can be learned before.
   const standing = usePlayerStore((s) => s.ready);
   const world = useSceneStore((s) => s.worldReady);
-  const people = useNpcStore((s) => s.status !== 'loading');
   const menu = useAppStore((s) => s.overlay !== null);
   // The last hint may stand below the result of the first game.
   const game = useMiniGameStore((s) =>
@@ -40,7 +39,6 @@ export function FirstSteps() {
     step !== 'done' &&
     standing &&
     world &&
-    people &&
     !menu &&
     !game &&
     !driving &&
@@ -73,7 +71,8 @@ export function FirstSteps() {
         see({ talked: true });
         useFirstStepsStore.setState({ near: false });
       } else if (e.code === 'KeyY' && step === 'play') playFirstGame();
-      else if (e.code === 'KeyX') see({ played: true });
+      else if (e.code === 'KeyX' && (guide || step === 'play'))
+        see({ played: true });
       else return;
       e.stopImmediatePropagation();
     };
@@ -92,6 +91,8 @@ export function FirstSteps() {
   }, [shown, step]);
 
   if (!shown) return null;
+  // Nobody was there to walk to: the keys for walking stay beside the invitation.
+  const keys = step !== 'play' ? step : guide ? undefined : 'walk';
   return (
     <>
       {step === 'play' ? (
@@ -106,14 +107,14 @@ export function FirstSteps() {
           <span>{guide.name}</span>
         </p>
       )}
-      {step !== 'play' && (
+      {keys && (
         <p
           className="controls-hint"
           data-testid="first-hint"
-          data-step={step}
-          key={step}
+          data-step={keys}
+          key={keys}
         >
-          {HINTS[step].map(([keys, does]) => (
+          {HINTS[keys].map(([keys, does]) => (
             <span key={keys}>
               {keys.split(' ').map((k) => (
                 <kbd key={k}>{k}</kbd>
