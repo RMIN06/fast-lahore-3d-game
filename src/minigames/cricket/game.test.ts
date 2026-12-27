@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { Venue } from '../venue';
 import { Robot } from '../sports/robot';
 import type { Brain, RobotOptions } from '../sports/robot';
@@ -13,6 +13,9 @@ import { target } from './match';
 import { Play } from './play';
 import { judge } from './review';
 import type { ReviewReason } from './review';
+
+const joined = { ...JOINED };
+afterEach(() => void Object.assign(JOINED, joined));
 
 const venue = { id: 'x', label: 'x', y: 0, center: [0, 0] } as unknown as Venue;
 
@@ -121,6 +124,8 @@ describe('a cricket match from the first question to the last ball', () => {
     return phases;
   };
   test('every ball is counted once', () => {
+    // Without the review, as it can be switched off.
+    JOINED.review = false;
     for (const seed of [1, 2, 3, 4])
       expect(counted(seed).has('appeal')).toBe(false);
   }, 60_000);
@@ -166,7 +171,7 @@ describe('a cricket match from the first question to the last ball', () => {
       expect(questions).toBeGreaterThan(0);
       expect(shows).toBeGreaterThan(0);
     } finally {
-      JOINED.review = false;
+      JOINED.review = joined.review;
     }
   }, 120_000);
 
@@ -252,7 +257,7 @@ describe('a cricket match from the first question to the last ball', () => {
         expect(seen.has('replay')).toBe(way === 'let go');
         game.dispose();
       } finally {
-        JOINED.review = false;
+        JOINED.review = joined.review;
       }
     },
     60_000,
@@ -585,6 +590,45 @@ describe('a cricket match from the first question to the last ball', () => {
     expect(wanted(0.25)).toBe(1);
     expect(wanted(0.95)).toBe(2);
   }, 60_000);
+
+  test('W and S are the feet before the hit and the legs after it', () => {
+    for (const [key, foot] of [
+      ['KeyW', 'front'],
+      ['KeyS', 'back'],
+    ] as const) {
+      const robot = new Robot({ seed: 1, fps: 60, timing: 0 });
+      const game = cricket.start(
+        robot.context(venue, { seed: 1 }),
+        'batting',
+      ) as Cricket;
+      const start = player(1);
+      let ran = false,
+        used: string | undefined;
+      robot.play(
+        game,
+        (r, g) => {
+          if (!g.match) return start(r, g);
+          if (g.balls !== 1 || g.phase !== 'play') return;
+          const { moment } = g.play;
+          r.once('ball', 1, () => {
+            const hit = r.now + moment - g.clock;
+            // Held over the hit: that alone does not send him off.
+            r.press(hit - 0.3, key, 0.8);
+            r.press(hit, 'Mouse0');
+          });
+        },
+        20,
+        (g) => {
+          if (g.balls !== 1 || g.phase !== 'play') return;
+          used ??= g.play.stroke?.foot;
+          ran ||= g.play.running;
+        },
+      );
+      expect(used).toBe(foot);
+      expect(ran).toBe(false);
+      game.dispose();
+    }
+  }, 30_000);
 
   test('a cricket ball let go on time lands on the mark', () => {
     const robot = new Robot({ seed: 2 });

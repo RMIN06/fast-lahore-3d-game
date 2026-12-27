@@ -1387,7 +1387,7 @@ export class Cricket implements Session {
       this.past,
       this.ctx.random,
     );
-    if (shot) this.play.swing(shot.at, shot.aim, shot.how);
+    if (shot) this.play.swing(shot.at, shot.aim, shot.how, shot);
     this.lets = !shot;
     this.nerve = nerveOf(who.risk, this.ctx.random);
     this.leaves();
@@ -1421,7 +1421,14 @@ export class Cricket implements Session {
         this.word = 'Wait: click when the needle is in the green';
         return;
       }
-      play.swing(e.t, this.aimOf(e.yaw), how);
+      const { input } = this.ctx;
+      // W and S are the feet as long as the ball is not hit; then they run.
+      const front = input.isHeld('moveForward'),
+        back = input.isHeld('moveBack');
+      play.swing(e.t, this.aimOf(e.yaw), how, {
+        foot: front === back ? undefined : front ? 'front' : 'back',
+        special: how !== 'block' && input.isHeld('sprint'),
+      });
     };
     if (play.phase === 'flight' && !play.stroke) {
       swing('primary', 'ground');
@@ -1486,13 +1493,13 @@ export class Cricket implements Session {
           });
         if (s.grade !== 'miss') {
           const { plan } = play;
-          const a = Math.min(
-            this.ground.half - 0.08,
-            batPlane(this.ground) +
-              Math.max(0, play.hitAt - plan.bat) * ball.vx,
-          );
           who.aiming = true;
-          stage.p(a, plan.line, plan.height, who.aim);
+          stage.p(
+            Math.min(this.ground.half - 0.08, e.x),
+            plan.line,
+            plan.height,
+            who.aim,
+          );
         }
         if (!live) break;
         if (this.batting) {

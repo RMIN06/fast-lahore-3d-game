@@ -10,8 +10,9 @@ export const BAT: Keys = [
   ['Mouse or A D', 'turn the arrow'],
   ['Left click', 'low, for four'],
   ['Right click', 'high, for six'],
+  ['Shift + click', 'special stroke'],
+  ['W / S', 'front or back foot'],
   ['Space', 'block'],
-  PAUSE,
 ];
 /** The ball is hit. */
 export const RUN: Keys = [

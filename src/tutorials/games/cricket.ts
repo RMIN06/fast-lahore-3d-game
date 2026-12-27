@@ -1651,7 +1651,7 @@ const tutorial: Tutorial = {
     },
     {
       title: 'Turn the arrow',
-      text: 'Green is the right way. Left click: low, for four. Right click: high, for six.',
+      text: 'Green is the right way. Left click: low, for four. Right click: high, for six. Shift + click: special stroke. W or S: front or back foot.',
       seconds: 9,
       keys: [
         {
