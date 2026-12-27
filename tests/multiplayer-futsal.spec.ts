@@ -253,6 +253,7 @@ async function play(host: Side, guest: Side) {
     sides.map((p) => p.evaluate(() => window.__futsal!.past)),
   );
   const far: number[] = [];
+  const each: number[][] = [];
   let k = 0;
   for (const m of theirs!) {
     while (k + 1 < ours!.length && ours![k + 1]!.t <= m.t) k += 1;
@@ -265,13 +266,22 @@ async function play(host: Side, guest: Side) {
     m.men.forEach(([x, z], i) => {
       const [ax, az] = from.men[i]!,
         [bx, bz] = to.men[i]!;
-      far.push(
-        Math.hypot(x - ax - (bx - ax) * part, z - az - (bz - az) * part),
+      const gap = Math.hypot(
+        x - ax - (bx - ax) * part,
+        z - az - (bz - az) * part,
       );
+      far.push(gap);
+      (each[i] ??= []).push(gap);
     });
   }
   far.sort((a, b) => a - b);
   const at = (share: number) => far[Math.floor(far.length * share)]!;
+  const men = each.map(
+    (l) => l.sort((a, b) => a - b)[Math.floor(l.length * 0.95)]!,
+  );
+  console.log(
+    `each man, 95% under: ${men.map((m) => m.toFixed(2)).join(' ')}; host is ${(await seen(host))!.you}, guest ${(await seen(guest))!.you}`,
+  );
   const fps = [ours!, theirs!].map((l) =>
     Math.round((1000 * l.length) / (l.at(-1)!.t - l[0]!.t)),
   );
