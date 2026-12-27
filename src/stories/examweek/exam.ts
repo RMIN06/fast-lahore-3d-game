@@ -524,6 +524,8 @@ export class ExamScene implements Scene {
     const { set } = this.w;
     const q = this.questions[this.now]!;
     this.left = Math.max(0, this.left - dt);
+    if (this.hush > 0 && (this.hush -= dt) <= 0)
+      set.say('Invigilator', 'Shh!', undefined, 'whisper');
     if (this.drowsy.update(dt, this.tired * 0.75 - 0.12)) {
       // Asleep on the paper for five seconds of the exam.
       fxPlay('fx-exam-thud');
@@ -657,9 +659,27 @@ export class ExamScene implements Scene {
         right,
         1.1,
       );
+      if (!right) this.amused();
     }
     return gain * Math.min(1, 0.4 + moved / Math.max(dt, 0.004) / 0.12);
   }
+
+  /** Whoever sits behind you has read the answer. Once in every exam. */
+  private amused() {
+    const behind = this.mates.find(
+      (s) => s.z > this.seat.z && Math.abs(s.x - this.seat.x) < 1.6,
+    );
+    if (this.snorted || !behind) return;
+    this.snorted = true;
+    fxPlay('fx-laugh-snort', {
+      at: this.stage.world(behind.x, 1.2, behind.z),
+      delay: 0.35,
+    });
+    this.hush = 1.3;
+  }
+  private snorted = false;
+  /** Seconds until the invigilator says "Shh!". */
+  private hush = 0;
 
   /** Time is over, or everything is written. */
   private stop() {
@@ -793,6 +813,8 @@ export class ExamScene implements Scene {
       slowMotion(0.45, 1.6);
       fxPlay('fx-exam-papersup', { gain: 1.2 });
       set.sound('crowd-roar', undefined, 0.6);
+      // Over before the marks of the week are shown.
+      fxPlay('fx-laugh-four', { gain: 1.3, delay: 0.6 });
       set.say('Everybody', 'EXAMS KHATAM!!!', undefined, 'shout');
       for (const s of [...this.mates, this.seat])
         this.party.burst(s.x, 1.2, s.z - 0.3, 0, 6, 4.6, 0.9);

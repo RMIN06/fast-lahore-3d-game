@@ -9,7 +9,7 @@ import {
   AdditiveBlending,
 } from 'three';
 import type { Ray } from 'three';
-import { fxLoop, fxPlay } from '../../fx/sound';
+import { fxLoop, fxPlay, fxWant } from '../../fx/sound';
 import type { FxLoop } from '../../fx/sound';
 import { lookTo, shake } from '../../fx/screen';
 import { Puffs } from '../../minigames/board/puffs';
@@ -111,6 +111,8 @@ export class NightScene implements Scene {
   /** Seconds since the hand went for the alarm, or below 0. */
   private hitAt = -1;
   private killed = false;
+  /** One laugh a night is enough. */
+  private laughed = false;
   private ring: FxLoop | undefined;
   private readonly phone = new Group();
 
@@ -237,6 +239,7 @@ export class NightScene implements Scene {
       set.group.add(this.friend.group);
     }
     this.rub = fxLoop('fx-exam-rub', { gain: 0 });
+    fxWant('laugh');
     set.cut();
     w.eyes.lids = 1;
     this.goal = 'Pull the marker along the big sentence';
@@ -817,6 +820,16 @@ export class NightScene implements Scene {
         this.w.set.talk.cheer('Khatam. Silence.', true, 1.4);
       } else {
         this.w.set.talk.say(this.mate.name, this.mate.wakes, 'top', 'whisper');
+        // The one who snored sits up, and somebody at the next table saw it.
+        if (!this.laughed) {
+          this.laughed = true;
+          const [x, y, z] = this.w.across;
+          fxPlay('fx-laugh-giggle', {
+            at: [x, y + 1.1, z],
+            gain: 1.2,
+            delay: 1.1,
+          });
+        }
       }
     }
     if (this.slapAt < 0.8) return;
