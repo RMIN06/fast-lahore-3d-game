@@ -13,13 +13,23 @@ import {
   wantsRun,
 } from './ai';
 import type { Spot } from './ai';
-import { DEG, SIDES, sideFit, stroke, wayFor, wrap } from './batting';
+import {
+  DEG,
+  EDGE,
+  GOOD,
+  SIDES,
+  sideFit,
+  stroke,
+  wayFor,
+  wrap,
+} from './batting';
 import { HUGE, JUST } from './commentary';
 import { batPlane, delivery, forecast, KINDS, letGo, release } from './bowling';
 import { groundOf } from './ground';
 import { BOWLERS, THEM } from './people';
 import { FIELDING, Play } from './play';
 import type { Setup } from './play';
+import { again, judge } from './review';
 
 const ground = groundOf(cricketCourt({ y: 0 } as Venue));
 const spots = CRICKET.fields.normal as unknown as readonly Spot[];
@@ -206,6 +216,139 @@ describe('your own shots', () => {
     expect(seen['CAUGHT!']).toBeGreaterThan(20);
     expect(seen['LUCKY FOUR!']).toBeGreaterThan(20);
     expect(seen['SIX!']).toBeUndefined();
+  });
+});
+
+describe('the keeper', () => {
+  /** A ball to the computer's batter, hit `late` seconds after his moment. */
+  const edged = (r: () => number, i: number, skill: Setup['skill']) => {
+    const d = chooseBall(ground, BOWLERS[i % 4]!, 'normal', FREE, [], r);
+    const aid = { window: 1, luck: r() };
+    const p = new Play({
+      ...base,
+      skill,
+      aid,
+      delivery: { ...d, noball: false },
+    });
+    // As people miss: just too late more often than far too late.
+    let late = 0;
+    while (late < GOOD + 0.001 || late > EDGE - 0.001) late = bell(r, 0.07);
+    p.swing(p.moment + late, 0, 'ground');
+    return p;
+  };
+  const out = (p: Play) => {
+    while (p.phase !== 'dead' && p.t < 25) p.step();
+    return p.done!;
+  };
+  test('holds more than half of the thin edges, more on a harder level', () => {
+    const held = (['easy', 'normal', 'hard'] as const).map((level) => {
+      const r = rng(31);
+      let n = 0;
+      for (let i = 0; i < 500; i += 1) {
+        const p = edged(r, i, FIELDING[level]);
+        const d = out(p);
+        expect(p.stroke).toMatchObject({ grade: 'edge', thin: true });
+        if (d.by !== 'keeper') continue;
+        n += 1;
+        expect(d.out).toBe('caught');
+        expect(p.holder).toBe(p.keeper);
+      }
+      return n / 500;
+    });
+    const [easy, normal, hard] = held as [number, number, number];
+    expect(normal, held.join(' ')).toBeGreaterThan(0.55);
+    expect(normal, held.join(' ')).toBeLessThan(0.7);
+    expect(easy).toBeLessThan(normal - 0.05);
+    expect(hard).toBeGreaterThan(normal + 0.05);
+  });
+  test('a lucky four gets past him, always', () => {
+    const r = rng(8);
+    for (let i = 0; i < 100; i += 1) {
+      const d = chooseBall(ground, BOWLERS[i % 4]!, 'normal', FREE, [], r);
+      const p = new Play({
+        ...base,
+        skill: FIELDING.hard,
+        delivery: { ...d, noball: false },
+        aid: { window: 1.5, luck: 0.95 },
+      });
+      const [from, to] = SIDES[wayFor(p.plan)];
+      p.swing(p.moment, (from + to > 0 ? -70 : 75) * DEG, 'ground');
+      expect(out(p)).toMatchObject({ runs: 4, boundary: 4 });
+    }
+  });
+  test('stands back for pace, up for spin, and is behind the ball in time', () => {
+    const r = rng(9);
+    for (let i = 0; i < 160; i += 1) {
+      const { id, turn } = KINDS[i % KINDS.length]!;
+      const x = batPlane(ground) - 1 - 7 * r();
+      const z = markFor(ground, id, x, r() * 1.4 - 0.8);
+      const p = new Play({ ...base, delivery: delivery(ground, id, x, z) });
+      const k = p.men[p.keeper]!;
+      const back = k.x - ground.half;
+      if (id === 'offspin' || id === 'legspin' || id === 'googly')
+        expect(back).toBeLessThan(2);
+      else expect(back, `${id} ${turn}`).toBeGreaterThan(4);
+      const others = p.men.filter((m) => m !== k).map((m) => [m.x, m.z]);
+      p.until(p.plan.stumps);
+      if (p.phase === 'dead') continue;
+      const { line } = p.plan.atStumps;
+      const there =
+        line + ((line - p.plan.line) * back) / (ground.half - batPlane(ground));
+      expect(Math.abs(k.z - there), `${id} ${line}`).toBeLessThan(0.3);
+      expect(p.men.filter((m) => m !== k).map((m) => [m.x, m.z])).toEqual(
+        others,
+      );
+    }
+  });
+  test('an appeal tells what the ball did, for every ball', () => {
+    const r = rng(41);
+    const seen = { lbw: 0, given: 0, edge: 0, near: 0 };
+    for (let i = 0; i < 1500; i += 1) {
+      const d = chooseBall(ground, BOWLERS[i % 4]!, 'normal', FREE, [], r);
+      const p = new Play({
+        ...base,
+        delivery: { ...d, noball: false },
+        aid: { window: 1, luck: r() },
+      });
+      if (r() < 0.8) p.swing(p.moment + bell(r, 0.12), 0, 'ground');
+      const heard: string[] = [];
+      let pad: unknown, bat: unknown;
+      p.on = (e) => {
+        heard.push(e.type);
+        if (e.type === 'pads') pad = p.t;
+        if (e.type === 'hit') bat = p.t;
+      };
+      const done = out(p);
+      const a = done.appeal;
+      expect(a?.kind === 'lbw').toBe(heard.includes('pads'));
+      if (done.by === 'keeper' && p.stroke?.thin) expect(a).toBeDefined();
+      if (!a) {
+        expect(done.out).not.toBe('lbw');
+        continue;
+      }
+      // Whoever is given out here is out for the third umpire too.
+      expect(judge(a, p.plan, true).out).toBe(!!done.out);
+      if (a.kind === 'lbw') {
+        seen.lbw += 1;
+        seen.given += Number(!!done.out);
+        expect(a.touched).toBe(false);
+        expect(a.pad!.t).toBe(pad);
+        // On the way that was foreseen.
+        const k = (a.pad!.t - p.plan.bat) / (p.plan.stumps - p.plan.bat);
+        const { line, atStumps } = p.plan;
+        const foreseen = line + (atStumps.line - line) * k;
+        expect(Math.abs(a.pad!.at[2] - foreseen)).toBeLessThan(0.03);
+      } else {
+        expect(a.touched).toBe(heard.includes('hit'));
+        expect(a.bat?.t).toBe(bat);
+        seen[a.touched ? 'edge' : 'near'] += 1;
+      }
+      const copy = again(p);
+      expect(out(copy)).toEqual(done);
+    }
+    for (const [what, n] of Object.entries(seen))
+      expect(n, what).toBeGreaterThan(3);
+    expect(seen.lbw).toBeGreaterThan(seen.given);
   });
 });
 

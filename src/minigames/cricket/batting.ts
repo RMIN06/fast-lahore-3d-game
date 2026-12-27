@@ -44,6 +44,8 @@ export const PERFECT = 0.045,
   EDGE = 0.145;
 /** A good, not perfect, one goes this far off the aim at most. */
 const OFF = 15 * DEG;
+/** A bat that is late or early by a second would be this far away (m). */
+const BESIDES = 4;
 /** Clicks earlier than this are not meant for this ball. */
 export const TOO_SOON = 0.36;
 
@@ -115,6 +117,12 @@ export interface Stroke {
   sure?: 4 | 6 | undefined;
   /** 0..1: how near the very middle of the perfect moment it was. */
   clean?: number | undefined;
+  /** Off the very edge of the bat, fast and fine: one for the keeper. */
+  thin?: boolean | undefined;
+  /** How well an edge is heard: 0 a whisper, 1 a crack. */
+  loud?: number | undefined;
+  /** Missed: the bat went by this far from the ball (m). */
+  gap?: number | undefined;
 }
 
 export interface Meets {
@@ -141,7 +149,14 @@ export function stroke(
   const early = error < 0;
   const base = { shot, fit, error };
   if (e > edge)
-    return { ...base, grade: 'miss', speed: 0, angle: wrap(aim), up: 0 };
+    return {
+      ...base,
+      grade: 'miss',
+      speed: 0,
+      angle: wrap(aim),
+      up: 0,
+      gap: (e - edge) * BESIDES,
+    };
   // The bat comes round from the off side to leg: too early is further to leg,
   // too late further to off.
   const side = early ? -1 : 1;
@@ -192,13 +207,15 @@ export function stroke(
       angle: wrap(aim - OFF - 0.5 * k),
       up: (how === 'loft' ? 58 : 40) * DEG,
     };
-  // Outside edge: thin and behind, the later the finer.
+  // Outside edge: thin and behind, the later the finer and the softer.
   return {
     ...base,
     grade: 'edge',
+    thin: true,
+    loud: 0.6 - 0.5 * k,
     speed: 15 + 3 * k,
-    angle: wrap((138 + 34 * k) * DEG),
-    up: how === 'loft' ? 0.3 : 0.1 - 0.14 * k,
+    angle: wrap((161 + 15 * k) * DEG),
+    up: 0.16 - 0.04 * k,
   };
 }
 
@@ -284,11 +301,20 @@ export function yourStroke(
   const base = { shot, fit, error };
   const early = error < 0;
   if (e > edge)
-    return { ...base, grade: 'miss', speed: 0, angle: wrap(aim), up: 0 };
+    return {
+      ...base,
+      grade: 'miss',
+      speed: 0,
+      angle: wrap(aim),
+      up: 0,
+      gap: (e - edge) * BESIDES,
+    };
   if (e > good) {
     // The edges of everybody.
     const s = stroke(
-      Math.sign(error) * (GOOD + ((e - good) / (edge - good)) * (EDGE - GOOD)),
+      Math.sign(error) *
+        (GOOD + ((e - good) / (edge - good)) * (EDGE - GOOD)) *
+        FITS.right.window,
       aim,
       how,
       { length: 'full', line: 0 },
@@ -331,7 +357,14 @@ function astray(
   const [miss, sky, thick] = clean ? [0.14, 0.44, 0.9] : [0.3, 0.62, 0.94];
   const side = aim < 0 ? 1 : -1;
   if (luck < miss)
-    return { ...base, grade: 'miss', speed: 0, angle: wrap(aim), up: 0 };
+    return {
+      ...base,
+      grade: 'miss',
+      speed: 0,
+      angle: wrap(aim),
+      up: 0,
+      gap: (0.3 * luck) / miss,
+    };
   if (luck < sky)
     // Off the top of the bat: high up, somebody runs under it.
     return {

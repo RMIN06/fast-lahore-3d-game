@@ -20,6 +20,8 @@ export interface Kind {
   bounce: number;
   /** Its own length: 1 is at the feet, −1 short; left out: anywhere. */
   up?: number;
+  /** The keeper stands this far behind the stumps for it (m). */
+  back: number;
   /** How much harder it is to read for a batter. */
   hard?: number;
   hint: string;
@@ -31,9 +33,13 @@ const PACE = 0xffe9e0,
   TURNS_IN = 0xffcf3a,
   TURNS_AWAY = 0xff9f2e,
   DANGER = 0xff6a5a;
+/** Where the keeper stands: back for the quick ones, up for spin. */
+const BACK = 5,
+  UP = 1.6;
 export const KINDS: readonly Kind[] = [
   {
     id: 'fast',
+    back: BACK,
     name: 'Fast',
     time: 0.74,
     swing: 0,
@@ -44,6 +50,7 @@ export const KINDS: readonly Kind[] = [
   },
   {
     id: 'swing',
+    back: BACK,
     name: 'Swing',
     time: 0.84,
     swing: -1.7,
@@ -54,6 +61,7 @@ export const KINDS: readonly Kind[] = [
   },
   {
     id: 'offspin',
+    back: UP,
     name: 'Off spin',
     time: 1.06,
     swing: 0,
@@ -64,6 +72,7 @@ export const KINDS: readonly Kind[] = [
   },
   {
     id: 'legspin',
+    back: UP,
     name: 'Leg spin',
     time: 1.1,
     swing: 0,
@@ -74,6 +83,7 @@ export const KINDS: readonly Kind[] = [
   },
   {
     id: 'yorker',
+    back: BACK,
     name: 'Yorker',
     time: 0.72,
     swing: 0,
@@ -85,6 +95,7 @@ export const KINDS: readonly Kind[] = [
   },
   {
     id: 'bouncer',
+    back: BACK,
     name: 'Bouncer',
     time: 0.76,
     swing: 0,
@@ -97,6 +108,7 @@ export const KINDS: readonly Kind[] = [
   },
   {
     id: 'slower',
+    back: BACK,
     name: 'Slower ball',
     time: 1,
     swing: 0,
@@ -108,6 +120,7 @@ export const KINDS: readonly Kind[] = [
   },
   {
     id: 'googly',
+    back: UP,
     name: 'Googly',
     time: 1.1,
     swing: 0,

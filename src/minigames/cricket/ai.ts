@@ -61,7 +61,7 @@ export const LEVELS: Record<
     scatter: 0.65,
     time: 0.95,
     eyes: 0.7,
-    window: 1.05,
+    window: 0.9,
     want: 0.12,
   },
 };

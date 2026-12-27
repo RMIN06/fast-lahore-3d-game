@@ -3,10 +3,10 @@ import type { BallSpec } from '../sports/flight';
 import type { Vec3 } from '../types';
 import { DEG, LEAD, stroke, TOO_SOON, yourStroke } from './batting';
 import type { Aid, How, Manner, Stroke } from './batting';
-import { Bowled, forecast, WICKET } from './bowling';
+import { batPlane, Bowled, forecast, kindOf, WICKET } from './bowling';
 import type { Delivery, Forecast, Pitch } from './bowling';
 import type { BallResult } from './match';
-import type { Appeal } from './review';
+import type { Appeal, Touch } from './review';
 
 // One ball from the hand until it is dead: flight, bat, fielders, throws and
 // the two who run. Fixed steps, no luck and no pictures: the same clicks give
@@ -76,7 +76,7 @@ export interface Setup {
   /** The player bats: the rules of `yourStroke`. */
   aid?: Aid | undefined;
   skill?: Skill;
-  /** The keeper stands this far behind the stumps. */
+  /** The keeper stands this far behind the stumps; left out: by the ball. */
   back?: number;
 }
 
@@ -88,9 +88,16 @@ export type Event =
   | { type: 'stumps'; end: 1 | -1; line: number }
   | { type: 'bounce'; speed: number }
   | { type: 'spill'; man: number }
-  | { type: 'pick'; man: number; air: boolean }
+  | {
+      type: 'pick';
+      man: number;
+      air: boolean;
+      /** With the whole body on the ground; with the keeper's gloves. */
+      dive?: boolean;
+      glove?: boolean;
+    }
   | { type: 'throw'; man: number; end: 1 | -1 }
-  | { type: 'take'; man: number }
+  | { type: 'take'; man: number; glove?: boolean }
   | { type: 'fence' }
   | { type: 'rope'; runs: 4 | 6 }
   | { type: 'run' }
@@ -137,6 +144,21 @@ const HOLD = 0.5,
 /** From a full run he has to stop and turn first (s for each m/s). */
 const TURN = 0.075;
 
+/** The keeper sees where the ball goes after this (s), and moves this fast. */
+const SEES = 0.22,
+  SIDEWAYS = 2.8;
+/** The bat of a computer batter starts this long before his moment (s). */
+const AHEAD = 0.04;
+/** Share of its speed that a ball keeps off the edge of the bat. */
+const THIN = 0.92;
+/** From where to where the pads stand, across the pitch (m). */
+const PADS = [0, 0.46] as const;
+/** A bat that goes by nearer than this is asked for (m). */
+const CLOSE = 0.2;
+
+/** How fast an edge may go away to the side for a diving keeper (m/s). */
+const gloves = (hands: number) => 1.45 + 0.11 * hands;
+
 /** How far to the side a man stops a ball along the ground (m). */
 const stopsAt = (v: number) =>
   0.75 - 0.4 * Math.min(1, Math.max(0, v - 9) / 13);
@@ -182,6 +204,8 @@ export class Play {
   private stop = Infinity;
   /** The ball is past the bat. */
   passed = false;
+  /** Where the bat touched the ball. */
+  private touch: Touch | undefined;
   private readonly way = new Float32Array(MOST * 3);
   private wayFrom = 0;
   private firstBounce = 0;
@@ -204,8 +228,13 @@ export class Play {
       tz: z,
     });
     for (const [x, z] of field) this.men.push(man(x, z));
-    this.keeper =
-      this.men.push(man(ground.half + (setup.back ?? 2.6), -0.3)) - 1;
+    const back = setup.back ?? kindOf(delivery.kind).back;
+    this.keeper = this.men.push(man(ground.half + back, -0.3)) - 1;
+    // He will be behind the ball when it comes.
+    const { line, atStumps } = this.plan;
+    this.men[this.keeper]!.tz =
+      atStumps.line +
+      ((atStumps.line - line) * back) / (ground.half - batPlane(ground));
     this.bowler = this.men.push(man(2.4 - ground.half, -1.1)) - 1;
     const c = ground.crease;
     this.runners = [
@@ -271,6 +300,13 @@ export class Play {
     while (k > this.next && this.inputs[k - 1]!.at > i.at) k -= 1;
     this.inputs.splice(k, 0, i);
   }
+  /**
+   * Computer batters know their moment ahead: the bat starts a little before
+   * it, and a late one still finds the edge. A very late one is bowled.
+   */
+  private early(i: Input) {
+    return i.do === 'swing' && !this.setup.aid ? AHEAD : 0;
+  }
   private act(i: Input) {
     if (i.do !== 'swing') {
       if (this.phase === 'live') this.order(i.do);
@@ -312,7 +348,8 @@ export class Play {
     const end = this.t + STEP;
     while (
       this.next < this.inputs.length &&
-      this.inputs[this.next]!.at < end - 1e-7
+      this.inputs[this.next]!.at - this.early(this.inputs[this.next]!) <
+        end - 1e-7
     )
       this.act(this.inputs[this.next++]!);
     this.steps += 1;
@@ -348,29 +385,38 @@ export class Play {
       const k = this.men[this.keeper]!;
       if (ball.x >= k.x - 0.45 || (ball.rolling && ball.speed < 0.6)) {
         this.holder = this.keeper;
-        this.on?.({ type: 'take', man: this.keeper });
+        this.on?.({ type: 'take', man: this.keeper, glove: true });
         this.finish(this.missed());
       }
       return;
     }
-    // The pads stand in the way of what comes on the leg side.
+    // The pads stand in the way: the front leg comes across to the ball.
     const pads = crease + 0.62;
     if (
       before < pads &&
       ball.x >= pads &&
       this.hitAt === Infinity &&
-      ball.z > 0 &&
-      ball.z < 0.46 &&
+      ball.z > PADS[0] &&
+      ball.z < PADS[1] &&
       ball.y < 0.62
     ) {
       this.passed = true;
+      const pad: Touch = { at: [ball.x, ball.y, ball.z], t: this.t };
+      const appeal: Appeal = { kind: 'lbw', touched: false, pad };
       this.on?.({ type: 'pads' });
       ball.spec = GRASS;
       ball.launch(-1.6, 0.6, ball.vz * 0.3 + 1.1);
-      const pitched = plan.land?.z ?? 0;
-      if (plan.hits && pitched < WICKET.half)
-        this.finish({ runs: 0, out: 'lbw', word: 'LBW! Leg before wicket' });
-      else this.finish({ runs: 0, word: 'Off the pads' });
+      // Out if it would have hit, met the pad in line with the stumps and did
+      // not land outside leg; touching the zone is enough (review.ts).
+      const out =
+        plan.hits &&
+        pad.at[2] < WICKET.half &&
+        (plan.land?.z ?? 0) <= WICKET.half - BALLS.cricket.radius;
+      this.finish(
+        out
+          ? { runs: 0, out: 'lbw', word: 'LBW! Leg before wicket', appeal }
+          : { runs: 0, word: 'Off the pads', appeal },
+      );
       return;
     }
     if (ball.x < half) return;
@@ -390,6 +436,9 @@ export class Play {
     return {
       runs: 0,
       word: !s ? 'Left alone' : 'Swing and a miss',
+      // So near that they ask: did he touch it?
+      appeal:
+        (s?.gap ?? 9) < CLOSE ? { kind: 'behind', touched: false } : undefined,
     };
   }
 
@@ -400,7 +449,11 @@ export class Play {
     let s = this.stroke!;
     this.hitAt = Infinity;
     this.phase = 'live';
+    this.touch = { at: [ball.x, ball.y, ball.z], t: this.t };
     if (s.sure) s = this.stroke = { ...s, ...this.boundary(s) };
+    // A thin edge hardly brakes the ball.
+    else if (s.thin)
+      s = this.stroke = { ...s, speed: Math.max(12, ball.speed * THIN) };
     const flat = s.speed * Math.cos(s.up);
     const dx = -Math.cos(s.angle),
       dz = -Math.sin(s.angle);
@@ -688,7 +741,12 @@ export class Play {
     if (this.catching) {
       if (this.t < this.due) return;
       if (d > 1.9 || ball.y > 2.7) return this.again();
-      const hard = this.diving && ball.speed > this.skill.hands;
+      const { hands } = this.skill;
+      const hard =
+        this.diving &&
+        (this.chaser === this.keeper
+          ? Math.abs(ball.vz) > gloves(hands)
+          : ball.speed > hands);
       if (hard) {
         this.on?.({ type: 'spill', man: this.chaser });
         ball.launch(ball.vx * 0.2, 0.8, ball.vz * 0.2);
@@ -696,8 +754,25 @@ export class Play {
         return this.again(0.55);
       }
       this.holder = this.chaser;
-      this.on?.({ type: 'pick', man: this.chaser, air: true });
-      this.finish({ runs: 0, out: 'caught', word: 'CAUGHT!' });
+      const glove = this.holder === this.keeper;
+      this.on?.({
+        type: 'pick',
+        man: this.chaser,
+        air: true,
+        dive: this.diving,
+        glove,
+      });
+      const s = this.stroke!;
+      this.finish({
+        runs: 0,
+        out: 'caught',
+        word: 'CAUGHT!',
+        by: glove ? 'keeper' : undefined,
+        appeal:
+          glove && s.thin
+            ? { kind: 'behind', touched: true, bat: this.touch, loud: s.loud }
+            : undefined,
+      });
       return;
     }
     if (
@@ -705,7 +780,12 @@ export class Play {
       (this.t >= this.due ? d < 1.45 : d < 0.75 && ball.speed < 7)
     ) {
       this.holder = this.chaser;
-      this.on?.({ type: 'pick', man: this.chaser, air: false });
+      this.on?.({
+        type: 'pick',
+        man: this.chaser,
+        air: false,
+        glove: this.holder === this.keeper,
+      });
       m.job = 'hold';
       // A ball that is still rolling fast costs a moment more.
       this.due =
@@ -779,7 +859,7 @@ export class Play {
     if (there) {
       this.holder = man;
       m.job = 'hold';
-      this.on?.({ type: 'take', man });
+      this.on?.({ type: 'take', man, glove: man === this.keeper });
     }
     const wait = there ? BREAK : 0;
     const out = this.away && this.left(r) > wait;
@@ -973,13 +1053,20 @@ export class Play {
     const dx = m.tx - m.x,
       dz = m.tz - m.z;
     const d = Math.hypot(dx, dz);
-    const top =
-      m.job === 'wait' ? 2 : m.job === 'back' ? 4.8 : this.skill.speed;
+    const flight = this.phase === 'flight';
+    const top = flight
+      ? SIDEWAYS
+      : m.job === 'wait'
+        ? 2
+        : m.job === 'back'
+          ? 4.8
+          : this.skill.speed;
     const grip = 13 * STEP;
-    const v =
-      this.phase === 'flight' || m.job === 'hold'
-        ? 0
-        : Math.min(top, Math.sqrt(11 * d), d / STEP);
+    // Until the ball is hit only the keeper moves.
+    const stays = flight
+      ? k !== this.keeper || this.t < SEES
+      : m.job === 'hold';
+    const v = stays ? 0 : Math.min(top, Math.sqrt(11 * d), d / STEP);
     const ax = (d > 1e-4 ? (dx / d) * v : 0) - m.vx,
       az = (d > 1e-4 ? (dz / d) * v : 0) - m.vz;
     const a = Math.hypot(ax, az),
