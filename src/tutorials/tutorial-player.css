@@ -219,7 +219,12 @@
 }
 
 /* ---- on and back */
+/* A step without keys leaves the first column empty. */
+.tutorial__words {
+  grid-column: 2;
+}
 .tutorial__side {
+  grid-column: 3;
   display: grid;
   gap: 15px;
 }

@@ -146,7 +146,8 @@ function Bar({ id, rows }: { id: MiniGameId; rows: KeyRow[] }) {
             const colon = r.does.includes(':') ? '' : ':';
             return (
               <li
-                key={goes ? `${r.id}|goes` : r.id}
+                // The same element while it leaves, so that its caps stay lit.
+                key={r.id}
                 className={[
                   goes && 'is-leaving',
                   !goes && fresh.includes(r.id) && 'is-fresh',
