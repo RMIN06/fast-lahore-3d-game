@@ -93,9 +93,19 @@ export class SideView {
     stage.p(a, b - side * 0.2, 0.3, to);
   }
 
-  /** The fence and the roofs of the benches between camera and court go away. */
+  /** Who watches from the camera's side would stand before the feet of the players. */
+  private people(want: Side | 0) {
+    const { crowd } = this.stage;
+    if (!crowd) return;
+    for (const { rig, place } of crowd.people)
+      rig.group.visible = this.stage.b(place.x, place.z) * want <= 0;
+  }
+
+  /** The fence, the roofs of the benches and the people between camera and court go away. */
   clear(on: boolean) {
     const want = on ? this.side : 0;
+    // Every time: they come a little later than the match.
+    this.people(want);
     if (want === this.open) return;
     this.restore?.();
     this.restore = undefined;
@@ -162,6 +172,7 @@ export class SideView {
   }
 
   dispose() {
+    this.people(0);
     this.restore?.();
     this.restore = undefined;
     this.open = 0;
