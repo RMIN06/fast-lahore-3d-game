@@ -256,7 +256,11 @@ describe('in the classroom', () => {
     const [a, b] = m.all.map((f) => inside<{ topic: number }>(f).topic);
     expect(a).toBeGreaterThanOrEqual(0);
     expect(b).toBe(a);
-    expect(await ends(m, { stars: 3 }, { stars: 1 })).toHaveLength(3);
+    expect(await ends(m, { stars: 1 }, { stars: 3 })).toEqual([
+      'Everybody:',
+      '1. Friend: 3 stars',
+      '2. You: 1 stars',
+    ]);
   });
 
   test('surprise quiz: one paper for all, whatever each has written before', async () => {
@@ -266,7 +270,12 @@ describe('in the classroom', () => {
     type Quiz = { set: number; answers: { questions?: unknown } };
     expect(inside<Quiz>(m.b).set).toBe(inside<Quiz>(m.a).set);
     expect(inside<Quiz>(m.b).answers).toEqual(inside<Quiz>(m.a).answers);
-    expect(await ends(m, { correct: 7 }, { correct: 2 })).toHaveLength(3);
+    // Right answers count, not ticks.
+    expect(await ends(m, { correct: 2 }, { correct: 7 })).toEqual([
+      'Everybody:',
+      '1. Friend: 7 points',
+      '2. You: 2 points',
+    ]);
   });
 
   test.each(['arrows', 'memory'])(
@@ -625,6 +634,29 @@ describe('stories', () => {
       await m.open();
       expect(hud(m.b).help).toBe(hud(m.a).help);
       expect(await ends(m, {}, {})).toHaveLength(3);
+    },
+  );
+  test.each([
+    ['planes', { metres: 8.2 }, { metres: 8.7 }, '87', '82'],
+    ['poems', { wahs: 3 }, { wahs: 5 }, '5', '3'],
+    // The fourth place is not better than the first.
+    [
+      'puddles',
+      { place: 4, seconds: 90 },
+      { place: 1, seconds: 60 },
+      '600',
+      '570',
+    ],
+  ])(
+    'societyweek %s: the better one wins',
+    async (mode, a, b, first, second) => {
+      const m = friends('societyweek', mode);
+      await m.open();
+      expect(await ends(m, a, b)).toEqual([
+        'Everybody:',
+        `1. Friend: ${first} points`,
+        `2. You: ${second} points`,
+      ]);
     },
   );
 });

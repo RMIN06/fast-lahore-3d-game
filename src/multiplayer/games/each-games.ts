@@ -121,14 +121,20 @@ const story = (
 ): EachGame => ({ open: same(id), place: placeAtHost, points, unit, limit });
 
 const GAMES: Partial<Record<MiniGameId, EachGame>> = {
-  quiz: lesson('quiz', 600),
+  // The sign counts ticks; what is right shows when the papers come back.
+  quiz: { ...lesson('quiz', 600), final: (r) => r.score.correct ?? 0 },
   labdebug: lesson('labdebug', 600),
   bookhunt: { open: same('bookhunt'), place: placeInRoom },
   // One class: 128 s at most, one scolding and the way to the office.
   sneakphone: lesson('sneakphone', 200),
   // Fourteen sheets, and nobody is in a hurry.
   paperthrow: lesson('paperthrow', 240),
-  presentation: lesson('presentation', 300),
+  // The sign shows the number of the slide.
+  presentation: {
+    ...lesson('presentation', 300),
+    final: (r) => r.score.stars ?? 0,
+    unit: 'stars',
+  },
   attendance: {
     open: same('attendance'),
     place: placeAtHost,
@@ -267,7 +273,15 @@ const GAMES: Partial<Record<MiniGameId, EachGame>> = {
     'points',
     1200,
   ),
-  societyweek: story('societyweek', undefined, 'points', 660),
+  societyweek: {
+    ...story('societyweek', undefined, 'points', 660),
+    // Ten for each metre of the plane, the seconds the boat had left, or the
+    // lines the hall liked: on the way the sign shows a place or no points.
+    final: ({ score: { metres, seconds, wahs = 0 } }) => {
+      if (metres !== undefined) return metres * 10;
+      return seconds === undefined ? wahs : left(660, seconds);
+    },
+  },
   bombfblock: {
     ...story(
       'bombfblock',

@@ -12,7 +12,8 @@ import { loadCampus } from '../../world/campus-loader';
 import type { SharedContext } from '../contract';
 import type { Match, Member } from '../protocol';
 import { SharedCricket, cricketEvent } from './cricket';
-import { isOver, scoreAfter } from './cricket-rules';
+import { isOver, rolesOf, scoreAfter } from './cricket-rules';
+import { withoutPlayer } from '../server/teams';
 
 // Whole matches between computers that are only simulated: every friend has a
 // session of his own, hands of his own (Robot), a line with a delay, and his
@@ -292,6 +293,58 @@ describe('cricket together', () => {
     expect(same(r).length).toBeGreaterThan(known);
     r.dispose();
   }, 120_000);
+
+  // The moment is one of the host's own screen, a few balls into the match.
+  const bot = (g: SharedCricket, who: 'batter' | 'bowler') =>
+    'bot' in rolesOf(g.room.match, g.log)[who];
+  const MOMENTS: Record<string, (g: SharedCricket) => boolean> = {
+    'before a ball': (g) => g.at > 1 && g.phase === 'ready',
+    'in the run-up': (g) => g.at > 1 && g.phase === 'runup',
+    'while the ball flies': (g) =>
+      g.at > 1 && g.phase === 'play' && g.play.phase === 'flight',
+    'while they run': (g) =>
+      g.at > 1 && g.phase === 'play' && g.play.phase === 'live',
+    'right after a ball': (g) => g.at > 1 && g.phase === 'result',
+    'between the innings': (g) => g.phase === 'break',
+    'while the computer is to bowl': (g) =>
+      g.phase === 'ready' && bot(g, 'bowler'),
+    'while the computer bats': (g) => g.phase === 'play' && bot(g, 'batter'),
+    'while he bats himself': (g) => g.phase === 'play' && g['yours'],
+    'while he bowls himself': (g) => g.phase === 'runup' && !g.batting,
+  };
+  for (const [moment, now] of Object.entries(MOMENTS))
+    test(`three friends and a computer player, the host leaves ${moment}`, () => {
+      // He says goodbye, or his line is cut and the room does not know it yet.
+      for (const quits of [true, false]) {
+        const r = room(3);
+        const host = r.list[0]!;
+        while (!now(host.game)) {
+          r.run(0.05);
+          expect(r.now()).toBeLessThan(600);
+        }
+        host.gone = true;
+        if (quits)
+          r.patch({
+            host: 'p2',
+            teams: withoutPlayer(r.match().teams, 'p1', 'two'),
+          });
+        // Never a long silence: the next three balls are decided soon.
+        const [, next, last] = r.list as [Friend, Friend, Friend];
+        const from = next.game.log.length;
+        while (next.game.log.length < from + 3 && !isOver(next.game.log)) {
+          const known = next.game.log.length,
+            since = r.now();
+          while (next.game.log.length === known) {
+            r.run(0.5);
+            expect(r.now() - since).toBeLessThan(40);
+          }
+        }
+        r.run(1);
+        const { log } = next.game;
+        expect(last.game.log.slice(0, log.length)).toBe(log);
+        r.dispose();
+      }
+    }, 120_000);
 
   test('nobody is left waiting for a page that sleeps, even the host', () => {
     for (const who of [0, 1]) {
