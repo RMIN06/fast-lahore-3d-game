@@ -88,7 +88,7 @@ export class Greeting {
       if (!there && this.t < 9) return;
       this.met = true;
       this.t = 0;
-      const men = stage.avatar.body === 'male';
+      const { men } = this.game;
       for (const p of players) p.play(men ? shake : HAND_ON_HEART);
       return;
     }
