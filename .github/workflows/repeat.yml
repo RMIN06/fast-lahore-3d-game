@@ -15,16 +15,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: women
-            what: tests/covered.spec.ts --retries=1
-          - name: fog
-            what: tests/fog.spec.ts tests/world-games.spec.ts --retries=1
+          - name: people
+            what: tests/covered.spec.ts tests/fight.spec.ts --retries=1
           - name: small
-            what: tests/rain-umbrella.spec.ts tests/arm-wrestling.spec.ts tests/chai-rush.spec.ts --retries=1
-          - name: health
-            what: tests/minimap.spec.ts tests/accident.spec.ts --retries=1
+            what: tests/fog.spec.ts tests/world-games.spec.ts tests/rain-umbrella.spec.ts tests/arm-wrestling.spec.ts tests/chai-rush.spec.ts --retries=1
           - name: drive
-            what: tests/driving-bush.spec.ts tests/driving-glass.spec.ts tests/driving-push.spec.ts --retries=1
+            what: tests/driving-bush.spec.ts tests/driving-glass.spec.ts tests/driving-push.spec.ts tests/driving-damage.spec.ts tests/bombfblock-car.spec.ts tests/minimap.spec.ts tests/accident.spec.ts --retries=1
     name: ${{ matrix.name }}
     runs-on: macos-15
     timeout-minutes: 75
