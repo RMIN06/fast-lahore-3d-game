@@ -423,7 +423,7 @@ export class SharedArm extends ArmSession {
     const letter = turns.log[turn];
     if (!letter) return;
     const won = Number(letter) === near;
-    this.ended = this.turn;
+    this.ended = this.tilt;
     round.verdict = won ? 1 : -1;
     round.lean = round.verdict;
     this.wins[won ? 0 : 1] += 1;
