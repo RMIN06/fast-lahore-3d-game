@@ -179,9 +179,12 @@ export class SharedDuel extends Duel {
       player: { ...room.player, teleport: nothing },
       cast: (id) => {
         const m = JSON.parse(id) as Member;
-        return (
-          room.lookOf(m) ?? { ...DEFAULT_AVATAR, outfitColor: OUTFIT_COLORS[3] }
-        );
+        const us = room.match.teams[teamOf(room)].some((o) => same(o, m));
+        // The sleeves under the shirt never have the colour of the other team.
+        return {
+          ...(room.lookOf(m) ?? DEFAULT_AVATAR),
+          outfitColor: us ? SLEEVES.us : SLEEVES.them,
+        };
       },
     });
     this.room = room;
@@ -805,6 +808,10 @@ export class SharedDuel extends Duel {
   }
 }
 
+const same = (a: Member, b: Member) =>
+  'id' in a ? 'id' in b && a.id === b.id : 'bot' in b && a.bot === b.bot;
+/** Blue and red, as the shirts. */
+const SLEEVES = { us: OUTFIT_COLORS[0], them: OUTFIT_COLORS[2] };
 const NO_ZONE: Shot['zone'] = { green: [0, 0], fair: [0, 0] };
 const howOf = (m: Man): z.infer<typeof shotStart> => {
   const { kind, metres, outside, pressure } = m.shot!;
