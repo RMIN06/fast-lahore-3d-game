@@ -206,10 +206,12 @@ function Card() {
 export function GameEscMenu() {
   const open = useMiniGameStore((s) => s.menu);
   const active = useMiniGameStore((s) => s.active);
+  // Games with a page of their own before the start have no card.
+  const works = useMiniGameStore((s) => (s.menu ? s.hud?.keys : undefined));
   const wasted = useAppStore((s) => s.overlay === 'wasted');
   if (!open || !active || wasted) return null;
   const { closeMenu, again, exit } = useMiniGameStore.getState();
-  const now = cardOf(MINIGAMES[active.id], active.mode);
+  const keys = cardOf(MINIGAMES[active.id], active.mode)?.keys ?? works;
   return (
     <Sign
       title={active.title}
@@ -219,7 +221,7 @@ export function GameEscMenu() {
       small
     >
       <p>The game waits.</p>
-      {now && <Keys keys={now.keys} />}
+      {keys && keys.length > 0 && <Keys keys={keys} />}
       <TutorialButton id={active.id} />
       <div className="menu start-card__choices">
         <button className="primary" data-testid="esc-on" onClick={closeMenu}>

@@ -51,6 +51,8 @@ FEEL = {
     "lastover": 0.35, "noball": 0.35, "three": 0.35, "yorker": 0.35, "bouncer": 0.35, "six+": 0.35,
     "googly": 0.3, "wicket+": 0.3, "four+": 0.25, "intro": 0.25, "start": 0.2, "two": 0.2, "tight": 0.2,
     "legspin": 0.2, "drive": 0.2, "cut": 0.2, "pull": 0.25, "sweep": 0.2, "edge": 0.3, "break": 0.2,
+    "caught-behind": 0.7, "lbw-notout": 0.45, "review-ask": 0.35, "review-edge": 0.45, "review-noedge": 0.25,
+    "review-hitting": 0.55, "review-missing": 0.5, "review-umpire": 0.4, "review-out": 0.8, "review-notout": 0.6,
     # futsal
     "goal-us": 0.95, "goal-us-again": 1, "goal-late": 1, "goal-long": 1, "goal-header-or-volley": 0.95,
     "goal-equal": 0.95, "goal-them": 0.7, "goal-own": 0.6, "goal+": 0.35, "golden": 0.5, "kickoff": 0.25,

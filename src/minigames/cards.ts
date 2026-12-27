@@ -16,9 +16,10 @@ const bat: GameCard = {
     ['Mouse', 'turn the arrow until it is green (or A D)'],
     ['Left click', 'hit along the ground, for a four'],
     ['Right click', 'hit high, for a six'],
+    ['Shift + click', 'special stroke for this ball'],
     ['Space', 'block'],
-    ['W', 'run'],
-    ['S', 'go back'],
+    ['W / S', 'before the hit: front or back foot'],
+    ['W', 'after the hit: run (S: go back)'],
   ],
 };
 const bowl: GameCard = {
@@ -41,7 +42,8 @@ const cricket = (mode: string): GameCard =>
             ['Left click', 'batting: for a four'],
             ['Right click', 'batting: for a six'],
             ['Space', 'batting: block'],
-            ['W / S', 'batting: run, go back'],
+            ['Shift + click', 'batting: special stroke'],
+            ['W / S', 'batting: front or back foot, then run or go back'],
             ['1–8', 'bowling: which ball'],
             ['9', 'bowling: where the fielders stand'],
             ['Hold left mouse', 'bowling: run in, let go in the green'],

@@ -281,12 +281,13 @@ export function settled<D extends BallResult & { word: string }>(
       ...done,
       runs: 0,
       out: d.by,
+      by: d.by === 'caught' ? ('keeper' as const) : undefined,
       // Whoever is out off the bat has not let a wide go by.
       extra: done.extra === 'wide' ? undefined : done.extra,
       word: d.by === 'lbw' ? 'LBW! Leg before wicket' : 'CAUGHT!',
     };
   if (!done.out && !d.reviewed) return done;
-  return { ...done, out: undefined, word: 'NOT OUT' };
+  return { ...done, out: undefined, by: undefined, word: 'NOT OUT' };
 }
 
 // ------------------------------------------------------ the way the ball went

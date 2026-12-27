@@ -1,7 +1,12 @@
-import { drawFood, drawGauge } from '../../minigames/chairush/bubble';
+import { drawFood } from '../../minigames/chairush/bubble';
 import { CUPS, DAYS, PRICE, TIME } from '../../minigames/chairush/rules';
 import type { Food } from '../../minigames/chairush/rules';
-import { drawKey } from '../../minigames/free/tag';
+import {
+  drawLabel,
+  drawSign,
+  labelCanvas,
+  signCanvas,
+} from '../../minigames/chairush/signs';
 import {
   at,
   between,
@@ -49,7 +54,7 @@ import type { C, Look, Mood, Point, Pose } from '../kit';
 import type { Tutorial } from '../types';
 
 // Chai rush, seen as in the game: from the kitchen side over the counter. The
-// food, the round gauges, the signs with the keys, prices, times and the goal
+// food, the words on the pots, the signs with the keys, prices, times and the goal
 // of Monday are the game's own (src/minigames/chairush).
 
 /** Where things stand on the picture, in the order of the real counter. */
@@ -57,8 +62,8 @@ const OIL = 132,
   PLATE = 308,
   PANS = [484, 636] as const,
   ICE = 826,
-  BIN = 62,
-  JARS = { milk: 418, leaves: 522, sugar: 628 },
+  BIN = 196,
+  JARS = { milk: 402, leaves: 514, sugar: 629 },
   CASH = [706, 772, 838, 904] as const,
   PLACES = [112, 330, 572, 790] as const;
 const LEDGE = 300,
@@ -67,8 +72,8 @@ const LEDGE = 300,
   FRONT = 498;
 const shelfAt = (i: number): Point => [86 + i * 94, SHELF];
 
-const TEA = '#b87842',
-  MILK = '#f8f1e0';
+const TEA = '#b1692b',
+  MILK = '#fdf9ee';
 
 /** A food that stands at x, y. */
 function food(c: C, what: Food, [x, y]: Point, size = 0.6) {
@@ -81,12 +86,14 @@ function sign(
   word: string,
   x: number,
   y: number,
-  w: number,
   lit = false,
 ) {
+  const [w, h] = signCanvas({ word, size: 1 }),
+    k = 31 / h;
   c.save();
-  c.translate(x - w / 2, y);
-  drawKey(c, w, 36, key, word, lit);
+  c.translate(x - (w * k) / 2, y);
+  c.scale(k, k);
+  drawSign(c, w, h, key, word, true, lit);
   c.restore();
 }
 
@@ -236,6 +243,8 @@ interface Kitchen {
   pours?: boolean;
   /** Signs that shine: 'D', 'R'. */
   lit?: string;
+  /** The tea in the first pan boils: its sign says so. */
+  pour?: boolean;
 }
 
 function steam(
@@ -269,11 +278,24 @@ function gauge(
   burnt: number,
   word: string,
 ) {
+  const [w, h] = labelCanvas(),
+    k = 0.5;
   c.save();
-  c.translate(x - 38, y - 38);
-  c.scale(0.79, 0.79);
+  c.translate(x - (w * k) / 2, y - (h * k) / 2);
+  c.scale(k, k);
   c.lineCap = 'butt';
-  drawGauge(c, 96, now, ready, burnt, word);
+  drawLabel(
+    c,
+    w,
+    h,
+    word,
+    now >= burnt
+      ? -1
+      : now >= ready
+        ? (now - ready) / (burnt - ready)
+        : now / ready,
+    now >= burnt ? 'spoilt' : now >= ready ? 'now' : 'plain',
+  );
   c.restore();
 }
 function burner(c: C, x: number, t: number, lit: boolean) {
@@ -323,7 +345,7 @@ function pan(c: C, x: number, p: Pan, t: number) {
   c.fillRect(x + 20, y, 40, 50);
   c.restore();
   oval(c, x, y, 54, 15, '#d5dadd', ink.dark, 3);
-  oval(c, x, y + 2, 48, 11.5, '#7d868d');
+  oval(c, x, y + 2, 48, 11.5, '#1b2024');
   if (milk > 0) {
     const cooked = lit ? between(heat, 0.6, TIME.boil * 0.9) : 0;
     const color = mix(MILK, TEA, cooked);
@@ -499,11 +521,11 @@ function milkJug(
         [-18, -53],
         [-18, -40],
       ],
-      '#c3cacf',
+      MILK,
       ink.dark,
       2.6,
     );
-    box(c, -14, -45, 6, 40, 3, 'rgba(255,255,255,.6)');
+    box(c, -19, -28, 38, 9, 1, '#2b62b4');
     oval(c, 2, -52, 18, 4, MILK);
   });
 }
@@ -552,11 +574,11 @@ function kitchen(c: C, t: number, k: Kitchen) {
   oval(c, PLATE, STOVE - 17, 57, 13, '#33383d');
   PANS.forEach((x, i) => pan(c, x, k.pans?.[i] ?? {}, t));
   ice(c);
-  sign(c, 'A', 'samosa', OIL, 410, 116, lit === 'A');
-  sign(c, 'S', 'paratha', PLATE, 410, 118, lit === 'S');
-  sign(c, 'R', 'light / pour', PANS[0], 410, 149, lit === 'R');
-  sign(c, 'T', 'light / pour', PANS[1], 410, 149, lit === 'T');
-  sign(c, 'D', 'cold drink', ICE, 410, 134, lit === 'D');
+  sign(c, 'A', 'samosa', OIL, 410, lit === 'A');
+  sign(c, 'S', 'paratha', PLATE, 410, lit === 'S');
+  sign(c, 'R', k.pour ? 'pour' : 'light', PANS[0], 410, lit === 'R');
+  sign(c, 'T', 'light', PANS[1], 410, lit === 'T');
+  sign(c, 'D', 'cold', ICE, 410, lit === 'D');
   // Before you: bin, jars, money.
   shape(
     c,
@@ -566,11 +588,11 @@ function kitchen(c: C, t: number, k: Kitchen) {
       [BIN + 21, FRONT],
       [BIN - 21, FRONT],
     ],
-    '#5d6b74',
+    '#3a4046',
     ink.dark,
     3,
   );
-  oval(c, BIN, FRONT - 44, 28, 7, '#2c343a', ink.dark, 3);
+  oval(c, BIN, FRONT - 44, 28, 7, '#2c343a', ink.red, 5);
   if (!k.pours) milkJug(c);
   jar(c, JARS.leaves, '#4a2c18', '#2a170b');
   jar(c, JARS.sugar, '#ffffff', '#ded6c4');
@@ -578,13 +600,11 @@ function kitchen(c: C, t: number, k: Kitchen) {
     box(c, x - 30, FRONT - 38, 60, 40, 5, '#7a4a30', ink.dark, 2.4);
     money(c, i, x, FRONT - 18);
   });
-  sign(c, 'X', 'throw away', BIN + 22, 502, 152, lit === 'X');
-  sign(c, 'Q', 'milk', JARS.milk, 502, 90, lit === 'Q');
-  sign(c, 'W', 'leaves', JARS.leaves, 502, 109, lit === 'W');
-  sign(c, 'E', 'sugar', JARS.sugar, 502, 100, lit === 'E');
-  CASH.forEach((x, i) =>
-    sign(c, 'UIOP'[i]!, '', x, 502, 40, lit === 'UIOP'[i]),
-  );
+  sign(c, 'X', 'bin', BIN, 502, lit === 'X');
+  sign(c, 'Q', 'milk', JARS.milk, 502, lit === 'Q');
+  sign(c, 'W', 'leaves', JARS.leaves, 502, lit === 'W');
+  sign(c, 'E', 'sugar', JARS.sugar, 502, lit === 'E');
+  CASH.forEach((x, i) => sign(c, 'UIOP'[i]!, '', x, 502, lit === 'UIOP'[i]));
   for (const g of k.guests ?? []) if ((g.card ?? 1) > 0) card(c, g);
 }
 /** Which sign shines now. */
@@ -805,6 +825,7 @@ function brew(c: C, t: number) {
         ['R', LIGHT],
         ['R', POUR],
       ]),
+      pour: heat !== undefined && heat >= TIME.boil,
       pans: [
         t < POUR + 0.25
           ? {
@@ -842,18 +863,18 @@ function brew(c: C, t: number) {
         },
       ],
     });
+    if (t > 3.6 && t < POUR + 0.2)
+      ring(c, PANS[0], 366, 62, t, { flat: 0.4, color: ink.green });
     if (heat !== undefined)
       gauge(
         c,
-        PANS[0] - 78,
-        342,
+        PANS[0],
+        388,
         heat,
         TIME.boil,
         TIME.over,
-        heat >= TIME.boil ? 'pour' : 'boil',
+        heat >= TIME.boil ? 'pour!' : 'wait',
       );
-    if (t > 3.6 && t < POUR + 0.2)
-      ring(c, PANS[0] - 78, 342, 42, t, { flat: 1, color: ink.green });
     [on, on2].forEach((to, i) => {
       const s = between(t, POUR + 0.05 + i * 0.08, POUR + 0.55 + i * 0.05);
       if (s > 0 && !cups) food(c, 'chai', fly(s, [PANS[0], 366], to, 46), 0.56);
@@ -934,10 +955,12 @@ function fry(c: C, t: number) {
         },
       ],
     });
+    if (t > 2.5 && t < OUT + 0.1)
+      ring(c, OIL, 366, 74, t, { flat: 0.4, color: ink.green });
     if (s !== undefined) {
       const word =
-        s >= TIME.samosaBurnt ? 'X' : s >= TIME.samosa ? 'lift' : 'oil';
-      gauge(c, OIL + 98, 336, s, TIME.samosa, TIME.samosaBurnt, word);
+        s >= TIME.samosaBurnt ? 'burnt' : s >= TIME.samosa ? 'lift!' : 'wait';
+      gauge(c, OIL, 390, s, TIME.samosa, TIME.samosaBurnt, word);
     }
     for (const i of [0, 1]) {
       const k = between(t, OUT + 0.05 + i * 0.06, OUT + 0.55);
@@ -964,8 +987,6 @@ function fry(c: C, t: number) {
             samosaTone(0),
           );
     }
-    if (t > 2.5 && t < OUT + 0.1)
-      ring(c, OIL + 98, 336, 42, t, { flat: 1, color: ink.green });
   });
   stamp(c, 'tick', 120, 150, pop(t, OUT + 0.6) * (1 - between(t, 4.5, 4.7)));
   label(c, 'golden', 226, 150, {
@@ -1192,7 +1213,7 @@ const tutorial: Tutorial = {
     },
     {
       title: 'Light it, then pour',
-      text: 'R lights the flame. When the ring says “pour”, press R again and serve. The second pan has the key T.',
+      text: 'R lights the flame. When the pot says “pour!”, press R again and serve. The second pan has the key T.',
       seconds: 8.2,
       keys: [
         {
@@ -1208,7 +1229,7 @@ const tutorial: Tutorial = {
     },
     {
       title: 'Golden, not burnt',
-      text: 'A fries two samosas. A lifts them out while the ring is green. Too late? X throws them away. S bakes a paratha: turn it once.',
+      text: 'A fries two samosas. A lifts them out while the label is green. Too late? X throws them away. S bakes a paratha: turn it once.',
       seconds: 8.6,
       keys: [
         {

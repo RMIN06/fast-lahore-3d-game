@@ -16,17 +16,26 @@ import { pretendNow } from '../world/conditions';
 import type { Ground } from './play';
 
 // A match at night: on the dark ground as the campus has it, or with all
-// floodlights on. The light itself is one number in the shaders that every
-// material shares (`air.uFlood`, atmosphere.ts), so nothing is compiled again.
+// floodlights on. The light itself is the torch that every material knows
+// already (`air.uTorch`, atmosphere.ts), hung high over the ground: no shader
+// gets longer for it, and nothing is compiled again.
 
 export type Light = 'dark' | 'lit' | 'outside';
 
 /** Hour of a night match that is played by day: the sky is black, the stars are out. */
 export const NIGHT = 21 * 60;
 /** How bright the ground gets. White paint in the midday sun is about 1.6 on this scale. */
-const STRENGTH = 0.65;
-/** The light reaches this far beyond the boundary before it fades (m). */
-const BEYOND = 6;
+const STRENGTH = 0.85;
+/**
+ * Height of the one lamp (m) and the cosine at the edge of its beam: from up there the light is even over
+ * the ground, half gone 25 m behind the boundary and dark after 60 m.
+ */
+const HIGH = 300,
+  BEAM = 0.93;
+/** Share of the light that comes from the sides, so that players are not only lit from above. */
+const AROUND = 0.55;
+/** What the shader makes of strength 1 in the middle of that beam. */
+const TAKEN = 1.25 / (1 + 0.028 * HIGH * HIGH);
 /** Masts farther than this from the middle of the ground belong to something else (m). */
 const MASTS = 70;
 
@@ -169,8 +178,19 @@ export function lightUp(
     );
   if (light === 'lit') {
     const [x, z, r] = lightCircle(ground);
-    air.uFlood.value.set(x, z, r + BEYOND, STRENGTH);
-    undo.push(() => air.uFlood.value.set(0, 0, 0, 0));
+    const { uTorch, uTorchDir, uTorchShade, uFlood } = air;
+    const was = [uTorch.value.clone(), uTorchDir.value.clone()] as const,
+      shade = uTorchShade.value;
+    uTorch.value.set(x, HIGH, z, STRENGTH / TAKEN);
+    uTorchDir.value.set(0, -1, 0, BEAM);
+    uTorchShade.value = -AROUND;
+    uFlood.value.set(x, z, r, STRENGTH);
+    undo.push(() => {
+      uTorch.value.copy(was[0]);
+      uTorchDir.value.copy(was[1]);
+      uTorchShade.value = shade;
+      uFlood.value.set(0, 0, 0, 0);
+    });
     if (root) {
       const m = glare(mastHeads(x, z));
       root.add(m);

@@ -57,7 +57,8 @@ import type { Tutorial } from '../types';
 
 // Rain dash: carry the assignment through the storm. The rules are those of
 // src/minigames/world/rain/rules.ts: hold the mouse in a gust, E three times
-// for an umbrella that turned over, blue rings are dry, Space over water.
+// for an umbrella that turned over (a roof brings it back as well), blue rings
+// are dry, Space over water.
 
 const GROUND = 470,
   H = 208;
@@ -696,6 +697,72 @@ function inside(c: C, t: number) {
 
 // ---- 5
 
+const UNDER = 2.7,
+  WHOLE = UNDER + 1.2;
+function roofed(c: C, t: number) {
+  const sx = 690,
+    from = 180;
+  storm(c, t);
+  tree(c, 60, 428, 220, { t });
+  wash2(c, sx);
+  shelter(c, sx, 446);
+  ring(c, sx, GROUND + 8, 92, t, { color: DRY });
+  const x = lerp(from, sx, between(t, 0.5, UNDER, ease.linear)),
+    moving = t > 0.5 && t < UNDER,
+    fold = between(t, UNDER + 0.3, WHOLE, ease.linear),
+    done = t > WHOLE;
+  const wet = through(
+    t,
+    [
+      [0, 0.3],
+      [UNDER, 0.52],
+      [7, 0.36],
+    ],
+    ease.linear,
+  );
+  you(c, x, {
+    t,
+    over: 1 - fold,
+    wet,
+    pose: moving ? run(steps(x - from, H, 'run')) : stand,
+    mood: done ? 'happy' : moving ? 'oh' : 'plain',
+  });
+  burst(c, x + 34, 224, between(t, WHOLE, WHOLE + 0.4), 80);
+  // No drop falls under the roof.
+  c.save();
+  c.beginPath();
+  c.rect(-20, -20, 1000, 580);
+  c.moveTo(sx - 168, 182);
+  c.lineTo(sx - 168, 540);
+  c.lineTo(sx + 168, 540);
+  c.lineTo(sx + 168, 182);
+  c.closePath();
+  c.clip('evenodd');
+  pours(c, t, 0.7);
+  c.restore();
+  meter(c, {
+    x: 760,
+    y: 62,
+    value: Math.max(0.06, 1 - fold),
+    color: fold < 0.3 ? ink.red : fold < 0.65 ? ink.orange : ink.green,
+    words: done
+      ? 'Umbrella: fine'
+      : fold > 0
+        ? 'Umbrella: folds back'
+        : 'Umbrella: inside out',
+    w: 210,
+  });
+  wetness(c, 150, 62, wet);
+  label(c, 'a roof does it, too', 330, 146, {
+    show: during(t, UNDER + 0.2, 6.9),
+    back: '#1b7f86',
+    size: 26,
+  });
+  stamp(c, 'tick', sx + 150, 146, pop(t, WHOLE + 0.1), 30);
+}
+
+// ---- 6
+
 const TRY = 4,
   JUMP = 5.55;
 /** 0..1 on the way down, and up again: feet away, on the back, stands. */
@@ -812,7 +879,7 @@ function jump(c: C, t: number) {
   c.fillRect(-20, -20, 1000, 580);
 }
 
-// ---- 6
+// ---- 7
 
 function star(c: C, x: number, y: number, r: number, show: number) {
   if (show <= 0) return;
@@ -967,6 +1034,16 @@ const tutorial: Tutorial = {
       seconds: 7,
       keys: [{ key: 'E', down: FLICK.map((f) => [f, f + 0.22] as const) }],
       draw: inside,
+    },
+    {
+      title: 'A roof brings it back, too',
+      text: 'Wait a moment in a block or under a roof: the umbrella folds back by itself. A tree keeps you dry, but it does not help here.',
+      seconds: 7,
+      keys: [
+        { key: 'WASD', down: [[0.5, UNDER]] },
+        { key: 'Shift', down: [[0.5, UNDER]] },
+      ],
+      draw: roofed,
     },
     {
       title: 'Jump over deep water',

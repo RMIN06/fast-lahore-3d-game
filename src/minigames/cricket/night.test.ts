@@ -29,6 +29,8 @@ const ground = groundOf(
 );
 const state = () => ({
   flood: air.uFlood.value.toArray(),
+  torch: [air.uTorch.value.toArray(), air.uTorchDir.value.toArray()],
+  shade: air.uTorchShade.value,
   pretend: structuredClone(pretend),
   sky: skyMinutes(),
   clock: gameClock.minutes,
@@ -67,6 +69,7 @@ test.each([
   for (const light of ['dark', 'lit', 'outside'] as const) {
     const undo = lightUp(ground, light, root);
     expect(air.uFlood.value.w > 0).toBe(light === 'lit');
+    expect(air.uTorch.value.w > 0).toBe(light === 'lit');
     expect(root.children.length).toBe(light === 'lit' ? 1 : 0);
     if (light !== 'outside') expect(isNight(skyMinutes())).toBe(true);
     else expect(skyMinutes()).toBe(minutes);

@@ -39,6 +39,13 @@ test('the keys of a game: they light up, fold and come back', async ({
   await page.keyboard.up('ShiftLeft');
   await expect(shift).not.toHaveAttribute('data-down', '');
 
+  // The arrows walk too.
+  const w = bar.locator('[data-codes~="KeyW"]').first();
+  await page.keyboard.down('ArrowUp');
+  await expect(w).toHaveAttribute('data-down', '');
+  await page.keyboard.up('ArrowUp');
+  await expect(w).not.toHaveAttribute('data-down', '');
+
   await page.keyboard.press('Slash');
   await expect(bar).toHaveClass(/is-slim/);
   await page.keyboard.press('Slash');
@@ -54,5 +61,9 @@ test('the keys of a game: they light up, fold and come back', async ({
   // Esc: the card or the way out has the keys, the bar goes.
   await page.keyboard.press('Escape');
   await expect(bar).toHaveCount(0);
+  // It has no start card, but its menu tells the keys.
+  await expect(
+    page.getByTestId('game-esc').locator('.start-card__keys'),
+  ).toContainText('Shift');
   expect(errors).toEqual([]);
 });

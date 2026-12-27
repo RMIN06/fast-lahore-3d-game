@@ -61,11 +61,14 @@ export class Lens {
         stage.p(half - 3, 0, 0.7, to);
       } else {
         stage.p(half - 6.5, 4.6, 1.5, from);
-        stage.p(half - 1, 0, 1, to);
+        // The gloves are further back than the bat.
+        const behind = this.g.play.done?.by ?? this.g.last?.by;
+        stage.p(half + (behind ? 1.5 : -1), 0, 1, to);
       }
     } else if (this.g.batting) {
-      stage.p(half + 5.3, 0.95, 2.75, from);
-      stage.p(half - 9.5, -0.1, 0.72, to);
+      // Over the keeper's head at a spinner, before him at a quick one.
+      stage.p(half + 4.7, 0.95, 2.9, from);
+      stage.p(half - 9.5, -0.1, 0.3, to);
     } else {
       stage.p(-half - 6.4, -1.5, 3.7, from);
       stage.p(half - 5.5, -0.1, 0.4, to);

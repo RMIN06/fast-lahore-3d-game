@@ -36,7 +36,6 @@ import {
   text,
   through,
   wash,
-  wide,
 } from '../kit';
 import type { C, Mood, Point } from '../kit';
 import type { Tutorial } from '../types';
@@ -56,7 +55,8 @@ const RING = 80,
 const WHITE = '#ffffff',
   GREEN = '#7dff9b',
   AMBER = '#ffb347',
-  RED = '#ff5a4a';
+  RED = '#ff5a4a',
+  BLUE = '#8fc0ff';
 const MINE = skins[1],
   HIS = '#94603c',
   SHIRT = '#8a6236';
@@ -285,40 +285,51 @@ function hoop(c: C, p: Point, r: number, color: string, show = 1) {
   circle(c, p[0], p[1], r, undefined, color, w);
   c.restore();
 }
-/** The sign over the hands: a key and its word. */
+/** The sign over the hands: who is ahead, the word, and its key. */
 function sign(c: C, p: Point, key: string, word: string, lit = false) {
-  const size = 24,
-    k = wide(c, key, size) + 18,
-    w = k + wide(c, word, size) + 34;
-  at(
-    c,
-    clamp(p[0], w / 2 + 10, 880 - w / 2),
-    Math.max(32, p[1] - 200),
-    {},
-    () => {
-      box(
-        c,
-        -w / 2,
-        -24,
-        w,
-        48,
-        12,
-        lit ? '#ffc978' : '#0c1130',
-        '#f3eee4',
-        2.5,
-      );
-      box(c, -w / 2 + 7, -17, k, 34, 7, lit ? '#0c1130' : '#f3eee4');
-      text(c, key, -w / 2 + 7 + k / 2, 1, {
-        size,
-        color: lit ? '#ffc978' : '#0c1130',
-      });
-      text(c, word, w / 2 - 14, 1, {
-        size,
-        align: 'right',
-        color: lit ? '#0c1130' : '#f3eee4',
-      });
-    },
-  );
+  const push = word === 'PUSH',
+    color = push ? GREEN : BLUE;
+  const lean = clamp((X - p[0]) / ARM, -1, 1);
+  at(c, clamp(p[0], 130, 750), Math.max(66, p[1] - 196), {}, () => {
+    box(
+      c,
+      -118,
+      -58,
+      236,
+      116,
+      18,
+      '#0c1130',
+      push && lit ? GREEN : '#f3eee4',
+      push && lit ? 4 : 2.5,
+    );
+    // Your side is on the left.
+    const arc = (from: number, to: number, colour: string) => {
+      c.beginPath();
+      c.arc(0, 92, 132, Math.min(from, to), Math.max(from, to));
+      c.lineWidth = 9;
+      c.lineCap = 'round';
+      c.strokeStyle = colour;
+      c.stroke();
+    };
+    const middle = -Math.PI / 2,
+      now = middle - lean * 0.66;
+    arc(middle - 0.66, middle + 0.66, 'rgba(243,238,228,.25)');
+    arc(middle, now, lean > 0 ? '#ff9d8a' : '#8cc4ee');
+    circle(
+      c,
+      Math.cos(now) * 132,
+      92 + Math.sin(now) * 132,
+      9,
+      '#f3eee4',
+      '#0c1130',
+      3,
+    );
+    c.save();
+    c.globalAlpha *= lit || !push ? 1 : 0.75;
+    text(c, word, 0, -4, { size: 40, color });
+    c.restore();
+    text(c, key, 0, 36, { size: 22, color: '#f3eee4' });
+  });
 }
 
 /** One white ring: begins, meets the hands at `meets`, and the click. */
@@ -345,7 +356,7 @@ function pushRing(c: C, t: number, p: Point, r: Push) {
       RING + WIDE * clamp(1 - (t - r.from) / (r.meets - r.from)),
       color,
     );
-  sign(c, p, 'Left click', 'push', near || (hit && r.well));
+  sign(c, p, 'left click', 'PUSH', near || (hit && r.well));
 }
 
 /** One push of the other one: orange warns, red pushes. */
@@ -367,7 +378,7 @@ function blockRing(c: C, t: number, p: Point, r: Attack, held: boolean) {
     RING * (1.15 + 0.6 * left) + (now ? 0 : 7 * Math.sin(t * 18)),
     held ? GREEN : color,
   );
-  sign(c, p, 'Right button', 'hold', held);
+  sign(c, p, 'right button', 'HOLD', held);
 }
 
 // ---- 1
@@ -706,7 +717,7 @@ const tutorial: Tutorial = {
     },
     {
       title: 'Wait for the green ring',
-      text: 'A white ring closes round the hands. When it meets the small ring, both turn green. Click then: that is your push.',
+      text: 'A white ring closes round the hands. When it meets the small ring, both turn green and PUSH lights up. Click then.',
       seconds: 6.5,
       keys: [{ key: 'Left click', down: [[3.75, 4.1]] }],
       draw: wait,
@@ -728,7 +739,7 @@ const tutorial: Tutorial = {
     },
     {
       title: 'Orange and red: block!',
-      text: 'Orange warns: a push is coming. Hold the right mouse button until the red ring is gone, and your hand stays where it is.',
+      text: 'Orange and HOLD warn you: a push is coming. Hold the right mouse button until the red ring is gone, and your hand stays.',
       seconds: 7.6,
       keys: [{ key: 'Hold right mouse', down: [HOLD] }],
       draw: block,

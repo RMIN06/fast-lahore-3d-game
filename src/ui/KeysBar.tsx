@@ -107,6 +107,7 @@ function Bar({ id, rows }: { id: MiniGameId; rows: KeyRow[] }) {
   useEffect(
     () =>
       watchKeys(root.current!, {
+        id,
         onUse: (line) => {
           const name = line.dataset.line!;
           const n = (uses.get(name) ?? 0) + 1;
@@ -125,7 +126,7 @@ function Bar({ id, rows }: { id: MiniGameId; rows: KeyRow[] }) {
           setSlim((s) => !s);
         },
       }),
-    [],
+    [id],
   );
 
   const shown = rows.map((row) => ({ row, goes: false }));

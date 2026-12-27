@@ -10,8 +10,9 @@ export const BAT: Keys = [
   ['Mouse or A D', 'turn the arrow'],
   ['Left click', 'low, for four'],
   ['Right click', 'high, for six'],
+  ['Shift + click', 'special stroke'],
+  ['W / S', 'front or back foot'],
   ['Space', 'block'],
-  PAUSE,
 ];
 /** The ball is hit. */
 export const RUN: Keys = [
@@ -33,4 +34,9 @@ export const BOWL: Keys = [
 export const LET_GO: Keys = [['Hold left mouse', 'until the green']];
 /** The way in, a repeat, after a ball. */
 export const SKIP: Keys = [['Left click', 'go on']];
+/** The umpire has decided against you. */
+export const REVIEW: Keys = [
+  ['E', 'review'],
+  ['Left click', 'go on'],
+];
 export const NONE: Keys = [];

@@ -91,6 +91,12 @@ function litByTorch(shared: THREE.MeshStandardMaterial) {
   return m;
 }
 
+/** Before he looks back he stands and coughs; then his light goes to and fro (s). */
+export const COUGH = 0.8,
+  LOOK_BACK = 1.6;
+/** So far to each side it goes then (degrees). */
+const SWING = 30;
+
 export interface GuardPlan {
   pace: number;
   sees: number;
@@ -101,8 +107,16 @@ export class Guard {
   readonly body: Somebody;
   private readonly light: THREE.Mesh;
   private readonly long: number;
+  /** Metres for which his light was made. */
+  private readonly reach: number;
   private along: number;
   private wait = 0;
+  /** Corners until he looks back; under 0 never. */
+  private due = -1;
+  /** Seconds left of looking back, the cough included. */
+  private back = 0;
+  /** He coughs: the one sign that he will turn round. */
+  onCough?: () => void;
   private swing = 0;
   private way: 'round' | 'after' = 'round';
   private readonly ray;
@@ -118,7 +132,7 @@ export class Guard {
     parent: THREE.Object3D,
     /** His round, closed. */
     private readonly round: readonly Vec3[],
-    private readonly plan: GuardPlan,
+    private plan: GuardPlan,
     from = 0,
   ) {
     this.long = wayLength(round);
@@ -126,6 +140,7 @@ export class Guard {
     const { at, yaw } = pointAlong(round, this.along);
     this.body = new Somebody(parent, 'guard', '#39424c', at, yaw);
     this.yaw = yaw;
+    this.reach = plan.sees;
     this.light = beam(plan.sees, plan.wide);
     this.light.renderOrder = 18;
     parent.add(this.light);
@@ -148,6 +163,18 @@ export class Guard {
   }
   get at(): Vec3 {
     return this.body.at;
+  }
+  get looksBack(): boolean {
+    return this.back > 0 && this.back <= LOOK_BACK;
+  }
+  /** Something is wrong here: he looks back once, `corners` corners from now. */
+  suspect(corners: number) {
+    this.due = corners;
+  }
+  /** Another pace and another reach of his light. */
+  change(plan: GuardPlan) {
+    this.plan = plan;
+    this.light.scale.setScalar(plan.sees / this.reach);
   }
   /** Anything between his lamp and the player? */
   private clear(p: readonly number[]): boolean {
@@ -192,7 +219,7 @@ export class Guard {
       }
     }
     this.along = best * this.long;
-    this.wait = 0;
+    this.wait = this.back = 0;
     this.body.put(pointAlong(this.round, this.along).at);
   }
 
@@ -223,16 +250,39 @@ export class Guard {
         body.goto([body.at, now.at], plan.pace);
         // At every corner he stands and looks around.
         const turn = Math.abs(Math.sin((now.yaw - before.yaw) / 2));
-        if (turn > 0.45) this.wait = 2.2;
+        if (turn > 0.45) {
+          this.wait = 2.2;
+          if (this.due === 0) {
+            this.wait = this.back = COUGH + LOOK_BACK;
+            this.onCough?.();
+          }
+          if (this.due >= 0) this.due -= 1;
+        }
       }
       const ahead = pointAlong(this.round, (this.along + 1.5) % this.long).yaw;
-      const want =
-        ahead +
-        Math.sin(this.swing * (this.wait > 0 ? 1.9 : 0.8)) *
-          (this.wait > 0 ? 0.75 : 0.22);
+      const looks = this.looksBack;
+      if (this.back > 0) {
+        this.back -= dt;
+        // His feet turn as well: one can see it from far away.
+        if (looks)
+          body.face([
+            body.at[0] + Math.sin(ahead),
+            0,
+            body.at[2] + Math.cos(ahead),
+          ]);
+      }
+      const want = looks
+        ? ahead +
+          Math.PI +
+          (Math.sin((1 - this.back / LOOK_BACK) * Math.PI * 2) *
+            (SWING * Math.PI)) /
+            180
+        : ahead +
+          Math.sin(this.swing * (this.wait > 0 ? 1.9 : 0.8)) *
+            (this.wait > 0 ? 0.75 : 0.22);
       this.yaw +=
         Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw)) *
-        Math.min(1, dt * 3.2);
+        Math.min(1, dt * (looks ? 8 : 3.2));
       const s = seen(body.at, this.yaw, player, plan.sees, plan.wide);
       this.sure =
         s > 0 && this.clear(player)

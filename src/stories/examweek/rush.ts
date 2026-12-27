@@ -4,6 +4,8 @@ import outdoor from '../../../data/details/outdoor.json';
 import { lookTo, shake, slowMotion } from '../../fx/screen';
 import { fxLoop, fxPlay } from '../../fx/sound';
 import type { FxLoop } from '../../fx/sound';
+import { audioEngine } from '../../state/audio-store';
+import type { PlayOptions } from '../../world/audio-engine';
 import type { Athlete } from '../../minigames/sports/athlete';
 import { DISMAY, EASY } from '../../minigames/sports/motion';
 import type { Vec3 } from '../../minigames/types';
@@ -1034,6 +1036,9 @@ export class RushScene implements Scene {
     }
     if (before < HIT + 0.55 && this.at >= HIT + 0.55)
       fxPlay('fx-exam-thud', { at: [mx, my, mz] });
+    // They sit in their papers, and the friends around them cannot help it.
+    if (before < HIT + 1.5 && this.at >= HIT + 1.5)
+      this.laughs('fx-laugh-four', { at: [mx, my + 1.5, mz] });
     if (this.at > HIT + 0.6 && !this.isOver) {
       this.goal = `Click the papers out of the air! ${Math.min(this.caught, CATCH)} of ${CATCH}`;
       if (before < HIT + 3.75 && this.at >= HIT + 3.75)
@@ -1055,6 +1060,11 @@ export class RushScene implements Scene {
         this.end();
       }
     }
+  }
+
+  /** Friends laugh, but never where people pray. */
+  private laughs(name: string, o: PlayOptions) {
+    if (!audioEngine.quiet()) fxPlay(name, o);
   }
 
   private reader(dt: number, before: number) {
@@ -1189,6 +1199,9 @@ export class RushScene implements Scene {
       this.bent = true;
       if (ahead > -2 && !this.you.busy && this.jump < 0) this.you.play(RUN_LOW);
     }
+    // Two hundred copies in the air: those in the queue laugh.
+    if (this.at >= START + 1.6 && this.at - dt < START + 1.6)
+      this.laughs('fx-laugh-one', { at: [x, y + 1.5, z] });
     if (this.at > START && this.at < STOP) {
       this.spit += dt * 34;
       const n = Math.floor(this.spit);

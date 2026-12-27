@@ -1,4 +1,5 @@
-import type { Motion } from './athlete';
+import { sample } from './athlete';
+import type { Motion, Tracks } from './athlete';
 import { BAT_DRIVE, mirrored } from './motion';
 import { BAT_CUT, RUN_WITH_BAT } from './motion-cricket';
 
@@ -777,6 +778,28 @@ export const GLOVE_DIVE_RIGHT: Motion = {
   },
 };
 export const GLOVE_DIVE_LEFT = mirrored(GLOVE_DIVE_RIGHT);
+/** Too wide for two hands: only the near glove goes to the ball. */
+export const ONE_HAND_RIGHT: Motion = {
+  ...GLOVE_DIVE_RIGHT,
+  meet: { with: 'handR' },
+  tracks: {
+    ...GLOVE_DIVE_RIGHT.tracks,
+    handL: [
+      [0, -0.1, 0.4, -0.42],
+      [0.16, 0.2, 0.7, -0.42],
+      [0.4, 0.85, 0.78, -0.4],
+      [0.6, 1.05, 0.42, -0.42],
+      [0.8, 1.2, 0.32, -0.42],
+      [1.1, 1.16, 0.34, -0.44],
+      [1.45, 0.8, 0.42, -0.44],
+      [1.9, 0.2, 0.66, -0.36],
+    ],
+  },
+};
+export const ONE_HAND_LEFT: Motion = {
+  ...mirrored(ONE_HAND_RIGHT),
+  meet: { with: 'handL' },
+};
 
 /** Fielder: feet first onto the right hip, both hands down on the ball. */
 export const SLIDE_STOP_RIGHT: Motion = {
@@ -1425,3 +1448,141 @@ export const STROKES: Record<
   upperCut: { motion: BAT_UPPER_CUT, foot: 'back' },
   stepOut: { motion: BAT_STEP_OUT, foot: 'front' },
 };
+
+// ------------------------------------------------- one motion out of others
+
+const rowAt = (rows: number[][], t: number, as = t) => [
+  as,
+  ...rows[0]!.slice(1).map((_, i) => sample(rows, t, i + 1)),
+];
+const tracksOf = (
+  m: Motion,
+  change: (rows: number[][], key: keyof Tracks) => number[][],
+) => {
+  const tracks: Tracks = {};
+  for (const [key, rows] of Object.entries(m.tracks) as [
+    keyof Tracks,
+    number[][],
+  ][])
+    tracks[key] = rows.length > 1 ? change(rows, key) : rows;
+  return tracks;
+};
+
+/** Seconds the finish of a clean stroke is held. */
+export const HELD = 0.35;
+/** A clean hit: the whole swing, and the end of it held high. */
+export function clean(m: Motion): Motion {
+  const { contact: c } = m;
+  const hand = m.tracks.handR!;
+  let top = c;
+  for (const [t, , y] of hand)
+    if (t! > c && t! < m.seconds - 0.3 && y! >= sample(hand, top, 2)) top = t!;
+  if (top === c) top = c + 0.2;
+  return {
+    ...m,
+    seconds: m.seconds + HELD,
+    tracks: tracksOf(m, (rows) => [
+      ...rows.filter(([t]) => t! < top),
+      rowAt(rows, top),
+      rowAt(rows, top, top + HELD),
+      ...rows.filter(([t]) => t! > top).map(([t, ...v]) => [t! + HELD, ...v]),
+    ]),
+  };
+}
+
+/** Seconds from a bad hit until the batter stands again. */
+const JARRED = 0.85;
+/** A bad hit: the bat turns in the hands and the swing stops there. */
+export function jarred(m: Motion): Motion {
+  const { contact: c } = m;
+  const end = Math.min(m.seconds, c + JARRED);
+  return {
+    ...m,
+    seconds: end,
+    tracks: tracksOf(m, (rows, key) => {
+      const list = [
+        ...rows.filter(([t]) => t! < c),
+        rowAt(rows, c),
+        rowAt(rows, c + 0.04, c + 0.1),
+        rowAt(rows, c + 0.06, c + 0.34),
+        [end, ...rows.at(-1)!.slice(1)],
+      ];
+      if (key === 'face')
+        for (const row of list.slice(-3, -1)) {
+          // Round the handle, by as much as a mishit wrings it.
+          const [t, x, y, z] = row as [number, number, number, number];
+          const d = rowAt(m.tracks.dir!, c + 0.05) as number[];
+          const [, a, b, e] = d as [number, number, number, number];
+          const l = Math.hypot(a, b, e) || 1;
+          const cos = Math.cos(0.8),
+            sin = Math.sin(0.8) / l;
+          row.splice(
+            0,
+            4,
+            t,
+            x * cos + (b * z - e * y) * sin,
+            y * cos + (e * x - a * z) * sin,
+            z * cos + (a * y - b * x) * sin,
+          );
+        }
+      return list;
+    }),
+  };
+}
+
+const FEET: readonly (keyof Tracks)[] = ['footL', 'footR', 'toe'];
+/**
+ * `to` from its second `at` on, out of the pose that `from` had at `was`: no
+ * jump of hands or feet, and everything is in place when the ball is met.
+ */
+export function join(
+  from: Motion,
+  was: number,
+  to: Motion,
+  at: number,
+): Motion {
+  const c = Math.max(to.contact, at + 0.05);
+  const tracks: Tracks = {};
+  const keys = new Set([
+    ...Object.keys(from.tracks),
+    ...Object.keys(to.tracks),
+  ]) as Set<keyof Tracks>;
+  for (const key of keys) {
+    const a = from.tracks[key],
+      b = to.tracks[key];
+    if (!a) {
+      tracks[key] = b!;
+      continue;
+    }
+    const start = rowAt(a, was, at);
+    if (!b) {
+      // Back to where it began; only the ground lets go of the feet later.
+      tracks[key] = [start, [c, ...a[0]!.slice(1)]];
+      continue;
+    }
+    if (key === 'step') {
+      const ends = b.filter(([t]) => t! > c);
+      const stay = rowAt(b, c);
+      tracks[key] = [
+        start,
+        [
+          c - 0.02,
+          Math.max(start[1]!, stay[1]!),
+          Math.max(start[2]!, stay[2]!),
+        ],
+        [c + 0.1, stay[1]!, stay[2]!],
+        ...ends.filter(([t]) => t! > c + 0.1),
+      ];
+      continue;
+    }
+    const first = FEET.includes(key) ? c : at + 0.07;
+    tracks[key] = [
+      start,
+      ...b.filter(([t]) => t! >= first && t! < c),
+      rowAt(b, c),
+      ...b.filter(([t]) => t! > c),
+    ];
+  }
+  // It is already under way: nothing to blend in.
+  return { ...to, fade: [0.001, to.fade?.[1] ?? 0.25], tracks };
+}

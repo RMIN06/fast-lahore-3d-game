@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest';
 import { capsOf } from '../../ui/keys-parse';
-import { BAT, BOWL, LET_GO, MORE, RUN, SKIP } from './keys';
+import { BAT, BOWL, LET_GO, MORE, REVIEW, RUN, SKIP } from './keys';
 
 it('has real keys and few words on every sign', () => {
-  for (const keys of [BAT, BOWL, LET_GO, MORE, RUN, SKIP]) {
+  for (const keys of [BAT, BOWL, LET_GO, MORE, REVIEW, RUN, SKIP]) {
     expect(keys.length).toBeLessThanOrEqual(6);
     for (const [key, does] of keys) {
       const { caps } = capsOf(key);
