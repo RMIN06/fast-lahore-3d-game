@@ -22,10 +22,10 @@ const SHADOW_VERT = `varying vec2 vU; uniform float uReach; void main(){ vU = (u
 const SHADOW_FRAG = `varying vec2 vU; uniform float uStrength, uReach; uniform vec4 uArms[2];
 float arm(vec2 to){ float along = dot(vU, to), far = along / uReach, wide = mix(0.34, 0.62, far); return along < 0.0 ? 0.0 : (1.0 - smoothstep(wide * 0.35, wide, abs(vU.x * to.y - vU.y * to.x))) * (1.0 - smoothstep(0.25, 1.0, far)); }
 void main(){ float r = length(vU); float a = 1.0 - smoothstep(0.0, 1.0, r); a *= a * uStrength;
-if (uReach > 1.0) a = 1.0 - (1.0 - a) * (1.0 - 0.3 * arm(uArms[0].xy)) * (1.0 - 0.3 * arm(uArms[0].zw)) * (1.0 - 0.3 * arm(uArms[1].xy)) * (1.0 - 0.3 * arm(uArms[1].zw));
+if (uReach > 1.0) a = 1.0 - (1.0 - a) * (1.0 - 0.42 * arm(uArms[0].xy)) * (1.0 - 0.42 * arm(uArms[0].zw)) * (1.0 - 0.42 * arm(uArms[1].xy)) * (1.0 - 0.42 * arm(uArms[1].zw));
 gl_FragColor = vec4(0.0, 0.0, 0.0, a); }`;
 /** Length of those shadows (m); as long as the low masts would make them they only clutter the picture. */
-const ARM = 2.4;
+const ARM = 3;
 
 /** 0..1: how far a place lies in the light of the floodlights. */
 function flooded(x: number, z: number): number {

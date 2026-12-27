@@ -24,7 +24,7 @@ export type Light = 'dark' | 'lit' | 'outside';
 /** Hour of a night match that is played by day: the sky is black, the stars are out. */
 export const NIGHT = 21 * 60;
 /** How bright the ground gets. White paint in the midday sun is about 1.6 on this scale. */
-const STRENGTH = 0.65;
+const STRENGTH = 0.85;
 /** The light reaches this far beyond the boundary before it fades (m). */
 const BEYOND = 6;
 /** Masts farther than this from the middle of the ground belong to something else (m). */

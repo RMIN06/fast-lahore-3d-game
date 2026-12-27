@@ -221,7 +221,7 @@ ${WET_PARS_GLSL}
     );
   // Warm pools of light under the lamps, only computed after sunset.
   THREE.ShaderChunk.lights_fragment_end += `
-#define FLOOD_KEY 0.34
+#define FLOOD_KEY 0.2
 #ifdef USE_FOG
   if (uDay < 0.7) {
     vec3 lampN = inverseTransformDirection(normal, viewMatrix);
