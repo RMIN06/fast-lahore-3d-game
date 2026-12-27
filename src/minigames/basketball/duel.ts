@@ -104,6 +104,14 @@ const TOP = 7.3;
 const BODY = 0.62;
 /** How exact your jump at his shot must be (s). */
 const WINDOW: Record<Level, number> = { easy: 0.21, normal: 0.16, hard: 0.12 };
+/** So long after the hint a steal still counts as in time (s). */
+const ANSWER = 0.25;
+/** Why you did not get the ball. */
+const REACHED = {
+  far: 'Too far away: get closer',
+  unlucky: 'So close! Try again',
+  early: 'Reach when the ball is at the ground',
+} as const;
 /** A layup leaves this far from the middle of the ring (m). */
 const UNDER = 1.05;
 /** Ways to throw the same shot, flat to high (share of the usual time). */
@@ -468,7 +476,7 @@ export class Duel implements Session {
         crowd?.react(mine ? 0 : 1);
         break;
       case 'reach':
-        if (mine) this.say('Reach when the ball is at the ground');
+        if (mine) this.say(REACHED[m.why]);
         break;
       case 'cross':
         if (mine && m.fooled) {
@@ -892,7 +900,10 @@ export class Duel implements Session {
     m.who.aiming = true;
     m.calm = 0.75;
     const d = Math.hypot(this.f.x - m.at.x, this.f.z - m.at.z);
-    const open = !o.h.inHand;
+    // The hint F may go out while your finger is on its way.
+    const open =
+      !o.h.inHand ||
+      (m === this.you && this.ctx.input.time - this.hinted < ANSWER);
     const { random } = this.ctx;
     const good =
       m === this.you
@@ -907,7 +918,11 @@ export class Duel implements Session {
       m.stun = 0.5;
       this.stuck = 0;
       if (m === this.you) this.mind = this.cleared ? 'drive' : 'clear';
-      this.moment({ what: 'reach', by: m.side });
+      this.moment({
+        what: 'reach',
+        by: m.side,
+        why: d >= 1.25 ? 'far' : open ? 'unlucky' : 'early',
+      });
       return;
     }
     // Knocked away, towards the one who was quicker.
@@ -1847,6 +1862,8 @@ export class Duel implements Session {
     if (owner === you) return you.shot ? SHOOTS : this.cleared ? ATTACK : CLEAR;
     return owner === them ? GUARD : LOOSE;
   }
+  /** When the hint to steal was last there. */
+  private hinted = -9;
   /** The key for exactly this moment, in the middle of the picture. */
   private tip() {
     const { you, them, owner, f } = this;
@@ -1854,7 +1871,9 @@ export class Duel implements Session {
     if (them.shot) return flat(them.at, you.at) < 2.2 ? BLOCK_NOW : NONE;
     const open =
       !them.h.inHand && Math.hypot(f.x - you.at.x, f.z - you.at.z) < 1.25;
-    return open && you.stun <= 0 && you.calm <= 0 ? STEAL_NOW : NONE;
+    if (!open || you.stun > 0 || you.calm > 0) return NONE;
+    this.hinted = this.ctx.input.time;
+    return STEAL_NOW;
   }
   private words() {
     const { screen, match, you, foe, owner, phase } = this;
