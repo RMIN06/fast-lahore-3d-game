@@ -13,6 +13,7 @@ import {
   cup,
   during,
   ease,
+  glow,
   hills,
   ink,
   label,
@@ -28,7 +29,6 @@ import {
   ring,
   shape,
   shout,
-  sky,
   sparkle,
   speech,
   stamp,
@@ -45,14 +45,14 @@ import {
 import type { C, Look } from '../kit';
 import type { Tutorial } from '../types';
 
-// Lost in the fog: nobody can be seen, but Zain can be heard. The whole film
+// Lost in the fog: an evening with all lamps on. Nobody can be seen, but Zain can be heard. The whole film
 // says one thing: turn until his voice is in front, then walk to it. ZAIN is
 // the colour of his voice in every step; other voices are grey. The rules are
 // those of src/minigames/world/fog/rules.ts.
 
 const ZAIN = '#ff9a3c',
   OTHER = '#8794a0',
-  FOG = '#d5dcda';
+  FOG = '#46556f';
 const GROUND = 474;
 /** In the game everybody wears a winter colour: nobody is known from afar. */
 const zain: Look = {
@@ -67,20 +67,50 @@ const listens = change(stand, { armR: [96, 26, 128], head: -4 });
 
 // ---- shared pictures
 
+/** The last blue of the evening. */
+function dusk(c: C, horizon: number) {
+  wash(c, 0, 0, 960, horizon + 2, '#26324a', '#5d6d88');
+}
+/** A lamp post with two lanterns and the fog that glows round them. */
+function lantern(c: C, x: number, y: number, h: number) {
+  line(c, x, y, x, y - h, '#1d232d', h * 0.03);
+  line(c, x - h * 0.1, y - h * 0.94, x + h * 0.1, y - h * 0.94, '#1d232d', 4);
+  for (const s of [-1, 1]) {
+    glow(c, x + s * h * 0.1, y - h * 0.88, h * 0.62, '#ffab4d', 0.55);
+    circle(c, x + s * h * 0.1, y - h * 0.88, h * 0.035, '#fff0cf');
+  }
+}
+/** The small white light that Zain holds. */
+function torch(c: C, x: number, y: number, show = 1) {
+  glow(c, x, y, 74, '#e6f3ff', 0.75 * show);
+  circle(c, x, y, 6 * show, '#ffffff');
+}
+/** The light at the edge of the picture that shows the side of a call. */
+function edge(c: C, right: boolean, show: number) {
+  if (show <= 0) return;
+  c.save();
+  c.translate(right ? 960 : 0, 270);
+  c.scale(0.34, 1);
+  glow(c, 0, 0, 290, '#ffb25c', show);
+  c.restore();
+}
+
 /** The lawns in the fog, from the side. */
 function lawns(c: C, t: number) {
-  sky(c, 'fog', t, 392);
-  hills(c, 392, '#a9b9b0', 5, 50);
-  land(c, 390, '#8fa98a');
+  dusk(c, 392);
+  hills(c, 392, '#43526a', 5, 50);
+  land(c, 390, '#44614f');
   building(c, 560, 402, 330, 190, {
     floors: 3,
     bays: 5,
-    lit: 0.25,
-    color: '#d8b79a',
+    lit: 0.45,
+    color: '#7d6a68',
   });
-  tree(c, 420, 408, 190, { t });
-  tree(c, 60, 414, 250, { t, kind: 'tall' });
-  c.fillStyle = 'rgba(226,220,200,.7)';
+  tree(c, 420, 408, 190, { t, color: '#34564a' });
+  tree(c, 60, 414, 250, { t, kind: 'tall', color: '#3d5a4a' });
+  lantern(c, 300, 446, 250);
+  lantern(c, 880, 440, 236);
+  c.fillStyle = 'rgba(150,146,142,.6)';
   c.beginPath();
   c.ellipse(480, 484, 620, 34, 0, 0, Math.PI * 2);
   c.fill();
@@ -107,9 +137,9 @@ function fogAbove(c: C, x: number, y: number, r: number) {
 }
 /** Grass and a paved way from above. */
 function lawnsAbove(c: C) {
-  wash(c, 0, 0, 960, 540, '#8fae88', '#83a37d');
+  wash(c, 0, 0, 960, 540, '#4c6a58', '#425d50');
   for (let i = 0; i < 90; i += 1) {
-    c.fillStyle = i % 2 ? 'rgba(60,96,66,.3)' : 'rgba(214,230,196,.35)';
+    c.fillStyle = i % 2 ? 'rgba(20,40,34,.35)' : 'rgba(150,180,150,.22)';
     c.fillRect(chance(i) * 960, chance(i + 200) * 540, 11, 3);
   }
 }
@@ -229,7 +259,8 @@ function idea(c: C, t: number) {
     pose: calls > 0.3 || t < 1 ? wave : stand,
   });
   fogAround(c, x, 130, 330, fog);
-  mist(c, t, fog);
+  mist(c, t, fog * 0.4);
+  torch(c, j.right[0], j.right[1], 0.4 + 0.6 * between(t, 5.4, 6.4));
   // The fog cannot stop his voice.
   if (calls > 0) {
     waves(c, 790, j.head[1], t, { to: 180, r: 230, color: ZAIN, show: calls });
@@ -412,6 +443,8 @@ function turnAndWalk(c: C, t: number) {
     size: 24,
   });
   stamp(c, 'tick', 724, 210, pop(t, 6.7), 38);
+  // He is on the right when it begins; the light says so.
+  edge(c, true, during(t, 0.3, 1.9, 0.3));
 }
 
 // ---- 4: shout
@@ -432,7 +465,7 @@ function call(c: C, t: number) {
     turn: 30,
   });
   fogAround(c, you, 150, 350);
-  mist(c, t, 1);
+  mist(c, t, 0.4);
   if (answer > 0) {
     waves(c, zx + 20, j.head[1], t, {
       to: 0,
@@ -536,15 +569,16 @@ function caption(
   );
 }
 function words(c: C, t: number) {
-  sky(c, 'fog', t, 300);
-  hills(c, 300, '#b4c1ba', 8, 40);
-  land(c, 298, '#93ab8f');
+  dusk(c, 300);
+  hills(c, 300, '#43526a', 8, 40);
+  land(c, 298, '#44614f');
   // The view turns to the left with the player.
   const turned = between(t, 4.3, 5.3),
     move = turned * 330;
-  tree(c, 700 + move, 340, 210, { t });
-  tree(c, 120 + move, 326, 150, { t, kind: 'tall' });
-  tree(c, -170 + move, 344, 220, { t });
+  tree(c, 700 + move, 340, 210, { t, color: '#34564a' });
+  tree(c, 120 + move, 326, 150, { t, kind: 'tall', color: '#3d5a4a' });
+  tree(c, -170 + move, 344, 220, { t, color: '#34564a' });
+  lantern(c, 560 + move, 350, 220);
   person(c, {
     x: 150 + move,
     y: 372,
@@ -554,8 +588,8 @@ function words(c: C, t: number) {
     pose: wave,
     alpha: 0.5 + 0.5 * turned,
   });
-  wash(c, 0, 0, 960, 540, clear(FOG, 0.5), clear(FOG, 0.32));
-  mist(c, t, 1);
+  wash(c, 0, 0, 960, 540, clear(FOG, 0.4), clear(FOG, 0.24));
+  mist(c, t, 0.4);
   if (t > 5.4)
     ring(c, 480, 372, 44, t, { color: ZAIN, show: between(t, 5.4, 5.8) });
   person(c, {
@@ -577,7 +611,54 @@ function words(c: C, t: number) {
   stamp(c, 'tick', 806, 118, pop(t, 6.2), 30);
 }
 
-// ---- 6: ask
+// ---- 6: his things on the way
+
+function things(c: C, t: number) {
+  lawns(c, t);
+  const x = through(
+      t,
+      [
+        [0.4, 110],
+        [2.4, 400],
+        [4.2, 400],
+        [6, 700],
+      ],
+      ease.linear,
+    ),
+    walks = (t > 0.4 && t < 2.4) || (t > 4.2 && t < 6);
+  // A bench with his scarf.
+  const seen = between(t, 2.3, 2.6);
+  for (const s of [0, 116]) box(c, 452 + s, 444, 9, 40, 2, '#1d232d');
+  box(c, 438, 432, 152, 13, 4, '#8a6440', ink.dark, 2.5);
+  for (let i = 0; i < 6; i += 1)
+    box(c, 492, 430 + i * 9, 34, 9, 1, i % 3 === 1 ? '#e6d9bd' : '#b52d33');
+  box(c, 492, 426, 34, 60, 3, 'rgba(0,0,0,0)', ink.dark, 2.5);
+  glow(c, 509, 440, 96, '#ffe0a0', 0.5 * (1 - seen));
+  fogAround(c, x, 190, 370);
+  mist(c, t, 0.4);
+  person(c, {
+    x,
+    y: GROUND + 10,
+    h: 216,
+    look: looks.you,
+    t,
+    mood: seen ? 'happy' : 'plain',
+    pose: walks ? walk(steps(x - 110, 216)) : t > 2.4 ? cheer : stand,
+  });
+  speech(c, "Zain's scarf!", 400, 262, { show: during(t, 2.5, 4.1), size: 26 });
+  label(c, '+10', 560, 380, {
+    show: pop(t, 2.5) * (1 - between(t, 4, 4.3)),
+    back: ink.green,
+    size: 28,
+  });
+  // The next call shows exactly where.
+  const calls = during(t, 4.1, 6.4);
+  edge(c, true, calls);
+  speech(c, CALL, 850, 240, { show: calls, size: 26, aside: -40, back: ZAIN });
+  stamp(c, 'tick', 700, 110, pop(t, 6.1), 38);
+}
+
+// ---- 7: ask
 
 const ASK = [1.7, 6.3] as const;
 function ask(c: C, t: number) {
@@ -616,8 +697,9 @@ function ask(c: C, t: number) {
     mood: end ? 'happy' : 'plain',
     pose: end ? wave : stand,
   });
+  torch(c, friend.right[0], friend.right[1]);
   fogAround(c, x, 190, 370, 1 - 0.8 * between(t, 6.8, 7.6));
-  mist(c, t, 1 - between(t, 6.8, 7.6));
+  mist(c, t, 0.4 - 0.4 * between(t, 6.8, 7.6));
   if (t > 3.9 && t < 6)
     waves(c, 780, friend.head[1], t, {
       to: 180,
@@ -648,7 +730,7 @@ function ask(c: C, t: number) {
       size: 28,
       aside: -30,
     });
-  speech(c, 'No, I am the chai wala!', man.head[0], man.head[1] - 14, {
+  speech(c, 'Not me! Over there!', man.head[0], man.head[1] - 14, {
     show: during(t, 2.3, 4),
     size: 24,
     aside: 60,
@@ -684,11 +766,11 @@ function ask(c: C, t: number) {
 
 const tutorial: Tutorial = {
   id: 'fogfriend',
-  theme: { back: '#39454d', main: ZAIN, accent: '#ffe2a8' },
+  theme: { back: '#1f2a3d', main: ZAIN, accent: '#ffe2a8' },
   steps: [
     {
       title: 'Find Zain by his voice',
-      text: 'The fog hides your friend Zain. You cannot see him, but you can hear him call. Walk to his voice.',
+      text: 'The evening fog hides your friend Zain. You cannot see him, but you can hear him call. Walk to his voice.',
       seconds: 9,
       draw: idea,
     },
@@ -700,7 +782,7 @@ const tutorial: Tutorial = {
     },
     {
       title: 'Turn first, then walk',
-      text: 'Turn with the mouse until both ears hear him the same. Now he is in front of you: walk straight on.',
+      text: 'A light at the edge shows his side in rounds 1 and 2. Turn until both ears hear him the same, then walk straight on.',
       seconds: 8,
       keys: [
         { key: 'Mouse', down: [TURN] },
@@ -717,7 +799,7 @@ const tutorial: Tutorial = {
     },
     {
       title: 'No headphones? Read it',
-      text: 'Press 1: every call is written on the screen, and an arrow shows its direction. Zain is the one who says “Oye! Idhar!”',
+      text: 'Every call is written with an arrow in round 1; key 1 turns the words on or off. Zain says “Oye! Idhar!”',
       seconds: 8,
       keys: [
         { key: '1', down: [[1, 1.25]] },
@@ -726,8 +808,23 @@ const tutorial: Tutorial = {
       draw: words,
     },
     {
+      title: 'Look for his things',
+      text: 'His scarf, his chai and a chalk arrow lie on the way. Each gives 10 points, and the next light shows exactly where he is.',
+      seconds: 7.5,
+      keys: [
+        {
+          key: 'WASD',
+          down: [
+            [0.4, 2.4],
+            [4.2, 6],
+          ],
+        },
+      ],
+      draw: things,
+    },
+    {
       title: 'Stand close and ask',
-      text: 'Press E beside somebody. The wrong person costs you 10 seconds. Find Zain in all three rounds before he gives up.',
+      text: 'Zain holds a white torch. Press E beside somebody. A wrong person costs 10 seconds and points the way, but is not always right.',
       seconds: 9,
       keys: [
         {
