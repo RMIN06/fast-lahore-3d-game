@@ -1,0 +1,170 @@
+/* The WASTED of an accident: written in soot over embers. No stamp and no
+   letter: those belong to the notices (conduct-hud.css). */
+.accident {
+  position: fixed;
+  inset: 0;
+  z-index: 58;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 18px;
+  overflow: hidden;
+  background: #070505;
+  color: #fff;
+  animation: accident-dark 0.28s ease-in;
+}
+/* The last glow, low in the picture. */
+.accident::before {
+  content: '';
+  position: absolute;
+  inset: 45% -10% -30%;
+  background: radial-gradient(closest-side, #7a2a0799, #3a120355 55%, #0000);
+  animation: accident-glow 1.7s ease-out both;
+}
+.accident h2 {
+  position: relative;
+  margin: 0;
+  background: linear-gradient(
+    #2b211d 12%,
+    #6e3517 40%,
+    #f07a1c 72%,
+    #ffc064 92%
+  );
+  background-clip: text;
+  color: transparent;
+  font: 700 clamp(84px, 15vw, 290px) / 1 var(--sign);
+  letter-spacing: 0.03em;
+  filter: url(#accident-soot);
+  animation: accident-word 0.7s 0.1s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+.accident p {
+  position: relative;
+  margin: 0;
+  color: #fff;
+  font: 600 25px/1.3 var(--sign);
+  animation: accident-in 0.3s 0.35s both;
+  zoom: var(--ui);
+}
+.accident small {
+  position: absolute;
+  right: 28px;
+  bottom: 24px;
+  color: #ffffffb8;
+  font: 500 15px/1.3 var(--sign);
+  animation: accident-in 0.3s 0.4s both;
+  zoom: var(--ui);
+}
+.accident small kbd {
+  margin-right: 8px;
+}
+@keyframes accident-dark {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes accident-glow {
+  from {
+    opacity: 0;
+    transform: translateY(20%);
+  }
+}
+@keyframes accident-word {
+  from {
+    opacity: 0;
+    transform: translateY(26px) scale(1.04);
+  }
+}
+@keyframes accident-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The eyes open: two lids that go apart. */
+.accident-lids {
+  position: fixed;
+  inset: 0;
+  z-index: 58;
+  pointer-events: none;
+}
+.accident-lids i {
+  position: absolute;
+  right: -12%;
+  left: -12%;
+  height: 62%;
+  background: #070505;
+}
+.accident-lids i:first-child {
+  top: 0;
+  border-radius: 0 0 50% 50% / 0 0 24% 24%;
+  animation: accident-lid-up 1s both;
+}
+.accident-lids i:last-child {
+  bottom: 0;
+  border-radius: 50% 50% 0 0 / 24% 24% 0 0;
+  animation: accident-lid-down 1s both;
+}
+@keyframes accident-lid-up {
+  30% {
+    transform: translateY(-28%);
+  }
+  44% {
+    transform: translateY(-14%);
+  }
+  to {
+    transform: translateY(-105%);
+  }
+}
+@keyframes accident-lid-down {
+  30% {
+    transform: translateY(28%);
+  }
+  44% {
+    transform: translateY(14%);
+  }
+  to {
+    transform: translateY(105%);
+  }
+}
+/* Up on one's feet: the picture comes from below and a little askew. */
+:root.accident-wakes main canvas {
+  animation: accident-stands 1.1s cubic-bezier(0.3, 0.1, 0.3, 1);
+}
+@keyframes accident-stands {
+  from {
+    transform: translateY(-9%) rotate(-3.5deg) scale(1.24);
+  }
+  55% {
+    transform: translateY(-2%) rotate(0.8deg) scale(1.07);
+  }
+}
+
+.accident-line {
+  position: fixed;
+  bottom: 21%;
+  left: 50%;
+  z-index: 20;
+  margin: 0;
+  padding: 8px 18px 9px;
+  border-radius: 7px;
+  background: #10163ce0;
+  color: #fff;
+  font: 600 18px/1.3 var(--sign);
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation:
+    accident-in 0.4s 0.5s backwards,
+    accident-out 0.4s 3.8s forwards;
+  zoom: var(--ui);
+}
+@keyframes accident-out {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root.accident-wakes main canvas {
+    animation: none;
+  }
+}
