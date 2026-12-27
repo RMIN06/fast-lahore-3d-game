@@ -1,0 +1,79 @@
+# All browser tests on GitHub's own computers, many at the same time.
+# Runs only when the branch feature/first-minutes-check is pushed. Macs, because they
+# have a real graphics chip; Linux and Windows there draw in software.
+name: Browser tests
+on:
+  push:
+    branches: [feature/first-minutes-check]
+permissions:
+  contents: read
+concurrency:
+  group: first-minutes-check
+  cancel-in-progress: true
+jobs:
+  unit:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --shard=${{ matrix.part }}/3
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run validate:campus
+      - run: npm run build
+      - run: npm run check:bundle
+  part:
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - accident campus-life cricket-night exact-input group-photo passages small-faults time
+          - acts campus-stories cricket-review faith-apps interiors phone smoke tracer
+          - arm-wrestling chai-rush cricket-shots fight keys-bar player soak tutorials
+          - audio characters cricket first-start menus rain-umbrella social-meetings voices
+          - best-scores class-speed driving-bush fog minigames realism social-moves women-voices
+          - body-styles classroom driving-damage footsteps minimap registration sports world-games
+          - bombfblock-car controls driving-glass futsal-match mystery release stuck-line
+          - bombfblock covered driving-push futsal-voices no-ludo respect study-moves
+          - cafe-moves cricket-field driving game-controls npcs seats tasks
+          - multiplayer-bodies multiplayer-five multiplayer-futsal multiplayer-room multiplayer-together
+          - multiplayer-cricket multiplayer-friends multiplayer-rally multiplayer-screens multiplayer-voice
+    runs-on: macos-15
+    timeout-minutes: 100
+    env:
+      WRANGLER: ${{ github.workspace }}/../wr/node_modules/wrangler/bin/wrangler.js
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - if: startsWith(matrix.part, 'multiplayer')
+        run: mkdir ../wr && cd ../wr && npm init -y && npm i wrangler@4.177.0
+      - run: npx playwright test $(for t in ${{ matrix.part }}; do echo tests/$t.spec.ts; done) --retries=1 --reporter=list
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: failed-${{ strategy.job-index }}
+          path: test-results
+          retention-days: 3
