@@ -34,11 +34,10 @@ A room for 5 or 8 friends on the same campus, by code or invite link. One of the
 
 ## What friends do not have yet
 
-Cricket, futsal, basketball, badminton and table tennis with friends run the older match code in `match/`. What came into `src/minigames/` later is only for one player so far (joined on 27 December 2026):
+Futsal, badminton, table tennis, the free throws and the shootout, and Bomb F Block run the same match as for one player: the class for friends extends the one in `src/minigames/`, so what comes there later comes to friends too. Cricket still runs the older match in `match/cricket/`. What friends miss (28 December 2026):
 
 - **Cricket:** appeals and reviews, the own field (F) and the leg side field, front and back foot, special strokes (Shift + click), eight kinds of balls (friends have four), the new keeper and dives, the choice of light and night match, commentary.
-- **Futsal:** view from the side with W A S D and J K L, help on Easy, referee, commentary.
-- **Basketball, badminton, table tennis:** one against one with the new bar, smash and soft strokes, commentary.
+- **Basketball:** one against one.
 
 What the campus itself got later also stays on the own computer:
 
@@ -47,7 +46,7 @@ What the campus itself got later also stays on the own computer:
 - **Fights:** only with people of the campus, never with a friend. The others see neither the blows nor the man who fights, nor the guard.
 - **Round map:** it shows no friends.
 
-To bring one over: first the rule in `match/`, then what it needs on the line. A review, for example, is a decision of one friend that all computers must hear before the next ball, and a field must be sent before the bowler runs in.
+To bring cricket over: let the class for friends extend `src/minigames/cricket/`, as `games/futsal.ts` does, then what it needs on the line. A review, for example, is a decision of one friend that all computers must hear before the next ball, and a field must be sent before the bowler runs in.
 
 A game says its keys in `keys` or in `help`. The bar shows only words with a key; all other words of `help` (your team, when you play) go to the card at the right (`notesOf` in `games/order.ts`).
 

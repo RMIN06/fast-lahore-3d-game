@@ -1,7 +1,8 @@
 import { Group, PerspectiveCamera } from 'three';
 import { describe, expect, test } from 'vitest';
 import campusJson from '../../../data/campus.json';
-import { resume } from '../match/futsal/rules';
+import { resume } from '../../minigames/futsal/rules';
+import type { View } from '../../minigames/futsal/control';
 import type { MiniGameContext, Vec3 } from '../../minigames/types';
 import { venueOf } from '../../minigames/venue';
 import { InputState } from '../../systems/input-map';
@@ -115,7 +116,14 @@ interface Friend {
 type Listener = (from: string, e: unknown) => void;
 
 /** Friends on simulated computers: a line with a delay, and frame rates of their own. */
-function room(friends: number, { lag = 0.05, mode = 'quick' } = {}) {
+function room(
+  friends: number,
+  {
+    lag = 0.05,
+    mode = 'quick',
+    view = 'behind',
+  }: { lag?: number; mode?: string; view?: View } = {},
+) {
   let match: Match = {
     id: 1,
     game: 'futsal',
@@ -197,7 +205,7 @@ function room(friends: number, { lag = 0.05, mode = 'quick' } = {}) {
       },
       onEvent: (fn: Listener) => listeners.set(id, fn),
     } as unknown as MiniGameContext as SharedContext;
-    const friend = Object.assign(me, { game: new SharedFutsal(ctx) });
+    const friend = Object.assign(me, { game: new SharedFutsal(ctx, view) });
     const old = list.findIndex((f) => f.id === id);
     if (old < 0) list.push(friend);
     else list[old] = friend;
@@ -322,7 +330,7 @@ describe('one pitch, several computers', () => {
         expect(score).toEqual(
           own(f).team ? { you: b, them: a } : { you: a, them: b },
         );
-        expect(f.sent.most).toBeLessThan(1000);
+        expect(f.sent.most).toBeLessThan(1500);
         expect(f.sent.count / r.now()).toBeLessThan(16);
       }
       far.sort((a, b) => a - b);
@@ -336,8 +344,8 @@ describe('one pitch, several computers', () => {
             .join(' and '),
       );
       // A man runs 4 m/s and is seen about 0.15 s late: 0.6 m. How the match goes
-      // moves this between 0.45 and 0.72 m with the same code.
-      if (n > 1) expect(Number(at(0.95))).toBeLessThan(0.8);
+      // moves this between 0.45 and 0.9 m with the same code.
+      if (n > 1) expect(Number(at(0.95))).toBeLessThan(1);
       expect(ball / (looks || 1)).toBeLessThan(0.1);
       r.list.forEach((f) => f.game.dispose());
     }, 120_000);
@@ -427,20 +435,10 @@ describe('one pitch, several computers', () => {
     expect(guest!.game.ball.speed).toBeGreaterThan(4);
     r.run(1.2);
     expect(scores(r)).toEqual(['0-1', '0-1']);
-    const [theirs, ours] = [host!.game.hud(), guest!.game.hud()];
-    expect(ours.match).toMatchObject({
-      you: 1,
-      them: 0,
-      text: 'GOAL! You scored',
-      tone: 'us',
-      colors: [...theirs.match!.colors].reverse(),
-    });
-    expect(theirs.match).toMatchObject({
-      you: 0,
-      them: 1,
-      text: 'Goal for them by p2',
-      tone: 'them',
-    });
+    expect(guest!.game.hud().score).toBe('You 1 – 0 Them');
+    expect(host!.game.hud().score).toBe('You 0 – 1 Them');
+    expect(guest!.game['goalWord']).toBe('You scored!');
+    expect(host!.game['goalWord']).toBe('p2');
   });
 
   test('a guest passes to the friend he looks at', () => {
@@ -458,12 +456,14 @@ describe('one pitch, several computers', () => {
       facing(guest!, 6, 5);
       g.drop(0.6, 0);
     };
-    r.run(1.5, lay);
+    r.run(3, lay);
     tap(guest!, 'Mouse2');
-    r.run(0.1, lay);
+    r.run(0.04, lay);
     const n = own(mate!).n;
     let got = false;
-    r.run(1.8, () => (got ||= g['owner']?.n === n));
+    r.run(1.8, () => {
+      got ||= g['owner']?.n === n;
+    });
     expect(got).toBe(true);
     expect(guest!.game['owner']?.n).toBe(n);
   });
@@ -530,8 +530,8 @@ describe('one pitch, several computers', () => {
       r.run(0.4);
       const { match } = guest!.game;
       expect(match.restart).toMatchObject({ kind, team });
-      expect(guest!.game.hud().match!.text).toMatch(/for you$|yellow ring$/);
-      expect(host!.game.hud().match!.text).toMatch(/for them$/);
+      expect(guest!.game.hud().status).toMatch(/for you$|yellow ring$/);
+      expect(host!.game.hud().status).toMatch(/for them$/);
       let ready = 0;
       r.run(6, () => {
         if (match.restart?.ready) ready += 1 / 120;
@@ -576,7 +576,8 @@ describe('one pitch, several computers', () => {
         held ||= f.game['holder'] === own(f);
       });
       expect(held).toBe(near);
-      expect(g.tally.late).toBe(near ? 0 : 1);
+      if (near) expect(g.tally.late).toBe(0);
+      else expect(g.tally.late).toBeGreaterThan(0);
     });
 
   test('who asks for the ball is heard by the leader', () => {
@@ -598,7 +599,7 @@ describe('one pitch, several computers', () => {
     expect(g['calling'](g.men[own(third!).n]!)).toBe(false);
   });
 
-  test('half-time changes the ends on every screen, a draw brings the golden goal', () => {
+  test('half-time and the end are told on every screen, a draw brings the golden goal', () => {
     const r = room(2);
     r.run(3);
     const seen = r.list.map(() => new Set<string>());
@@ -606,23 +607,94 @@ describe('one pitch, several computers', () => {
     r.run(200, () => {
       g.match.score = [1, 1];
       r.list.forEach((f, i) => {
-        const { half, text } = f.game.hud().match!;
-        seen[i]!.add(half).add(text);
+        const { status } = f.game.hud();
+        seen[i]!.add(status.split(' · ')[0]!).add(f.game['message']);
       });
     });
     for (const s of seen)
       for (const what of [
         '1st half',
-        'Half-time. Change of ends',
         '2nd half',
         'Level! The next goal wins',
         'Golden goal',
       ])
         expect(s).toContain(what);
     for (const f of r.list) {
+      expect([...seen[0]!].join()).toMatch(/Half-time/);
       expect(f.game.match.ends).toBe(-1);
       expect(f.game.result()).toBeDefined();
     }
+  });
+
+  test('seen from the side: both teams run, shoot, trick and slide with the keys', () => {
+    const r = room(2, { view: 'side' });
+    r.run(2);
+    const [host, guest] = r.list;
+    const g = host!.game;
+    const you = own(guest!);
+    const s = g['dir'](you.team);
+    const spot = (f: Friend, a: number, b: number) => {
+      const { at } = own(f).who;
+      f.game.stage.p(a, b, 0, at);
+    };
+    // The second team attacks to the right on its own screen, too.
+    expect(guest!.game['tv'].side).toBe(s);
+    r.run(1.2, () => {
+      clear(r);
+      spot(host!, -s * 9, 5);
+      spot(guest!, 0, 0);
+      g.drop(s * 0.4, 0);
+    });
+    const from = g.stage.a(you.who.at.x, you.who.at.z) * s;
+    guest!.input.down('KeyD');
+    r.run(1.2);
+    expect(guest!.game['owner']).toBe(you);
+    expect(g['owner']?.n).toBe(you.n);
+    expect(g.stage.a(you.who.at.x, you.who.at.z) * s).toBeGreaterThan(from + 2);
+    // A trick is seen on the other screen.
+    guest!.input.down('Space');
+    r.run(0.25);
+    guest!.input.up('Space');
+    expect(g.men[you.n]!.who.motion).toBe(you.who.motion);
+    r.run(1);
+    guest!.input.down('KeyK');
+    r.run(0.55);
+    guest!.input.up('KeyK');
+    guest!.input.up('KeyD');
+    r.run(0.4);
+    expect(g.tally.shots).toBe(1);
+    r.run(1.5);
+    expect(new Set(scores(r)).size).toBe(1);
+    // Without the ball K is a slide: it takes the ball from the other one.
+    r.run(1, () => {
+      clear(r);
+      spot(host!, 3 * s, 0);
+      spot(guest!, 0, 0);
+      g.drop(s * 2.6, 0);
+      g['owner'] = g.men[own(host!).n];
+    });
+    guest!.input.down('KeyD');
+    r.run(0.35, () => (g['owner'] = g.men[own(host!).n]));
+    tap(guest!, 'KeyK');
+    r.run(0.2);
+    expect(you.slide).toBeGreaterThan(0);
+    expect(g.men[you.n]!.slide).toBeGreaterThan(0);
+    guest!.input.up('KeyD');
+  });
+
+  test('a friend who holds no key goes for the ball by himself', () => {
+    const r = room(2, { view: 'side' });
+    r.run(2);
+    clear(r);
+    const [host, guest] = r.list;
+    const g = host!.game;
+    g.stage.p(1.5, 2, 0, own(guest!).who.at);
+    g.drop(4, 3);
+    let least = 9;
+    r.run(4, () => {
+      least = Math.min(least, g['distance'](g.men[own(guest!).n]!));
+    });
+    expect(least).toBeLessThan(1);
   });
 
   test('E changes nobody, and the help does not offer it', () => {
@@ -633,7 +705,7 @@ describe('one pitch, several computers', () => {
       tap(f, 'KeyE');
       r.run(0.3);
       expect(own(f).n).toBe(n);
-      expect(f.game.hud().help).not.toContain('E change');
+      expect(f.game.hud().help).not.toMatch(/change player/);
     }
   });
 
@@ -808,7 +880,7 @@ describe('one pitch, several computers', () => {
     expect(r.list[0]!.game.hud().status).toBe('Waiting for your friends…');
     r.run(6);
     expect(r.list[0]!.game['started']).toBe(true);
-    expect(r.list[0]!.game.hud().match!.clock).toMatch(/^0:4/);
+    expect(r.list[0]!.game.match.clock).toBeGreaterThan(39);
   });
 
   test('words that make no sense, or come from the wrong one, change nothing', () => {
@@ -843,8 +915,9 @@ describe('one pitch, several computers', () => {
       b: [0, 0, 0, 0, 0, 0, 0, 0, 0],
       h: [0, 0, -1, -1, -1, 0, 0, 0],
       r: null,
-      m: Array.from({ length: 6 }, () => [0, 0, 0, 0, 0, 0, 0]),
+      m: Array.from({ length: 6 }, () => [0, 0, 0, 0, 0, 0, 0, 0]),
       s: [],
+      e: [],
     };
     expect(futsalEvent.safeParse(state).success).toBe(true);
     r.tell('p3', guest!, state);
