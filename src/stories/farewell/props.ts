@@ -1,6 +1,7 @@
 import {
   BoxGeometry,
   BufferGeometry,
+  CatmullRomCurve3,
   CylinderGeometry,
   DoubleSide,
   Float32BufferAttribute,
@@ -284,31 +285,191 @@ export function pie(shop: PropShop): Group {
   return g;
 }
 
-/** A thick garland of marigolds and roses, hanging: the loop is 0.36 m wide. */
-export function garland(shop: PropShop): Mesh {
+/** A marigold head: a ball of crinkled petals, dark in the folds, as big as a real one (radius 1). */
+function blossom(seed: number): BufferGeometry {
+  const g = new IcosahedronGeometry(1, 3);
+  const pos = g.getAttribute('position');
+  const v = new Vector3();
+  const depth = new Float32Array(pos.count);
+  for (let i = 0; i < pos.count; i += 1) {
+    v.fromBufferAttribute(pos, i).normalize();
+    // The same for every corner that meets here, else the ball falls apart.
+    const n =
+      Math.sin(
+        Math.round(v.x * 50) * 12.9 +
+          Math.round(v.y * 50) * 78.2 +
+          Math.round(v.z * 50) * 37.7 +
+          seed * 3.1,
+      ) * 43758.5;
+    const up = n - Math.floor(n);
+    depth[i] = up;
+    v.multiplyScalar(0.84 + 0.3 * up);
+    // Flatter from top to bottom, as they sit on the thread.
+    pos.setXYZ(i, v.x, v.y * 0.82, v.z);
+  }
+  g.computeVertexNormals();
+  g.userData.depth = depth;
+  return g;
+}
+const MARIGOLD = [0xf07d06, 0xf07d06, 0xf07d06, 0xffb70f, 0xffb70f, 0xffb70f],
+  ROSE = 0xa30f26;
+/** Half the thickness of the rope of flowers (m). */
+const ROPE = 0.036;
+
+/** Flowers on a closed thread, one against the other; `last` hangs at its lowest point. */
+function strung(shop: PropShop, thread: Vector3[], last?: Vector3): Mesh {
   const parts: BufferGeometry[] = [];
-  const n = 46;
+  const line = new CatmullRomCurve3(thread, true, 'centripetal');
+  const n = Math.round(line.getLength() / (ROPE * 0.98));
+  const heads = [0, 1, 2].map(blossom);
+  const put = (p: Vector3, size: number, dye: number, i: number) => {
+    const head = heads[i % 3]!;
+    const g = piece(
+      head.clone().scale(size, size, size),
+      dye,
+      0.9,
+      0,
+      [p.x, p.y, p.z],
+      rot(i * 1.7, i * 2.3, i),
+    );
+    const depth = head.userData.depth as Float32Array,
+      col = g.getAttribute('color');
+    for (let k = 0; k < col.count; k += 1) {
+      const lit = 0.42 + 0.78 * depth[k]!;
+      // The folds are not only darker but redder.
+      col.setXYZ(
+        k,
+        col.getX(k) * (0.35 + 0.65 * lit),
+        col.getY(k) * lit,
+        col.getZ(k) * lit,
+      );
+    }
+    parts.push(g);
+  };
+  const at = line.getSpacedPoints(n);
   for (let i = 0; i < n; i += 1) {
-    const a = (i / n) * Math.PI * 2;
-    const x = Math.sin(a) * 0.15 * (1 - 0.18 * Math.cos(a)),
-      y = -Math.cos(a) * 0.24 - 0.22,
-      z =
-        -0.05 -
-        0.11 * Math.max(0, 0.5 + 0.5 * Math.cos(a)) +
-        0.13 * Math.max(0, -Math.cos(a));
-    const rose = i % 6 === 0;
-    parts.push(
-      piece(
-        new IcosahedronGeometry(rose ? 0.03 : 0.025, 1),
-        rose ? 0xb3122c : i % 2 ? 0xf59b0b : 0xffc21a,
-        0.85,
-        0,
-        [x, y, z],
-        rot(i, i * 2, 0),
+    const p = at[i]!;
+    // Never quite in one line.
+    p.x += Math.sin(i * 2.4) * 0.006;
+    p.y += Math.sin(i * 4.1) * 0.005;
+    const rose = i % 12 === 6;
+    put(
+      p,
+      ROPE * (rose ? 1.12 : 0.94 + 0.1 * Math.sin(i * 5.3)),
+      rose ? ROSE : MARIGOLD[i % 6]!,
+      i,
+    );
+  }
+  if (last) {
+    // The big rose at the bottom, with a short tail of flowers.
+    const p = last.clone();
+    p.y -= ROPE * 1.1;
+    put(p, ROPE * 1.45, ROSE, 1);
+    for (const [k, dye] of [0xffb70f, 0xf07d06, 0xf07d06].entries()) {
+      p.y -= ROPE * (k ? 1.25 : 1.9);
+      put(p, ROPE * (0.86 - k * 0.1), dye, k + 2);
+    }
+  }
+  heads.forEach((h) => h.dispose());
+  return shop.painted(parts);
+}
+
+/** Held by its top: a long loop that hangs from the hand. */
+export function garland(shop: PropShop): Mesh {
+  const thread: Vector3[] = [];
+  for (let i = 0; i < 18; i += 1) {
+    const a = (i / 18) * Math.PI * 2,
+      down = 0.5 - 0.5 * Math.cos(a);
+    thread.push(
+      new Vector3(
+        Math.sin(a) * 0.2 * (0.72 + 0.42 * down),
+        -0.7 * down,
+        0.012 * Math.sin(a * 2),
       ),
     );
   }
-  return shop.painted(parts);
+  return strung(shop, thread, new Vector3(0, -0.7, 0));
+}
+/** In the air the loop opens to a ring round its own middle. */
+export function garlandRing(shop: PropShop): Mesh {
+  const thread: Vector3[] = [];
+  for (let i = 0; i < 16; i += 1) {
+    const a = (i / 16) * Math.PI * 2;
+    thread.push(
+      new Vector3(
+        Math.sin(a) * 0.27,
+        0.035 * Math.sin(a * 2 + 0.6),
+        Math.cos(a) * 0.29,
+      ),
+    );
+  }
+  return strung(shop, thread);
+}
+
+/** What a garland round a neck has to know: where the clothes are, from the neck joint (m). */
+export interface Bust {
+  /** The front of the body `x` beside its middle and `y` over the neck joint (negative z). */
+  front(x: number, y: number): number;
+  /** The back of the neck. */
+  back: number;
+}
+/** Somebody of whom nothing is known. */
+export const ANYBODY: Bust = {
+  front: (_, y) => (y > -0.06 ? -0.1 : -0.17),
+  back: 0.08,
+};
+/** Reads it off the body at rest; `size` is its height against 1.75 m. */
+export function bustOf(
+  body: BufferGeometry,
+  neck: Vector3,
+  size: number,
+): Bust {
+  const pos = body.getAttribute('position');
+  const CELL = 0.03;
+  const near = new Map<number, number>();
+  const key = (x: number, y: number) =>
+    Math.round(Math.abs(x) / CELL) * 1000 + Math.round((y + 1) / CELL);
+  let back = 0.05;
+  for (let i = 0; i < pos.count; i += 1) {
+    const x = (pos.getX(i) - neck.x) / size,
+      y = (pos.getY(i) - neck.y) / size,
+      z = (pos.getZ(i) - neck.z) / size;
+    if (Math.abs(x) > 0.22 || y < -0.7 || y > 0.06) continue;
+    const k = key(x, y);
+    near.set(k, Math.min(near.get(k) ?? 0, z));
+    if (Math.abs(x) < 0.05 && y > -0.02) back = Math.max(back, z);
+  }
+  return {
+    front: (x, y) => near.get(key(x, y)) ?? ANYBODY.front(x, y),
+    back: Math.min(back, 0.13),
+  };
+}
+/** Round a neck: over the shoulders, on the chest, and down to the belt. */
+export function garlandWorn(shop: PropShop, bust: Bust = ANYBODY): Mesh {
+  const right: Vector3[] = [new Vector3(0.088, 0.042, 0.02)];
+  let out = 0;
+  for (const [x, y] of [
+    [0.118, -0.04],
+    [0.138, -0.14],
+    [0.14, -0.25],
+    [0.122, -0.36],
+    [0.08, -0.455],
+  ] as const) {
+    // From the highest point of the chest it hangs straight down.
+    out = Math.min(out + 0.012, bust.front(x, y), bust.front(x - 0.03, y));
+    right.push(new Vector3(x, y, out - ROPE * 0.62));
+  }
+  const low = new Vector3(
+    0,
+    -0.51,
+    Math.min(out, bust.front(0, -0.51)) - ROPE * 0.7,
+  );
+  const left = right.map((p) => new Vector3(-p.x, p.y, p.z)).reverse();
+  return strung(
+    shop,
+    [new Vector3(0, 0.05, bust.back + ROPE * 0.5), ...right, low, ...left],
+    low,
+  );
 }
 
 /** Phone on a tripod; the lens looks to −z at 1.45 m. */

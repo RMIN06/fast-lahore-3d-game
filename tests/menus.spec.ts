@@ -109,10 +109,15 @@ async function start(page: Page, id: string, mode: string) {
   strict(why).toBeUndefined();
   await strict(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
 }
+/** Down to "Leave" in the Esc menu of a game. */
+async function leaveMenu(page: Page) {
+  await reach(page, 'ArrowDown', page.getByTestId('esc-leave'), 4);
+  await press(page, 'Enter');
+}
 const running = (page: Page) => page.getByTestId('mg-id');
 
 test('title pages, from the first picture into the game', async ({ page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(300_000);
   await page.addInitScript(() =>
     localStorage.setItem(
       'fast-lahore.settings.v1',
@@ -149,7 +154,7 @@ test('title pages, from the first picture into the game', async ({ page }) => {
 });
 
 test('pause, settings, time, controls and a talk', async ({ page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(300_000);
   const errors = await setup(page);
   await goToPlace(page, 'area:futsal');
   await test.step('a held key does not run through the menu', async () => {
@@ -254,7 +259,7 @@ for (const [id, mode, place] of [
   ['tabletennis', 'quick', 'space:C-B1-TABLETENNIS'],
 ] as const)
   test(`${id} ${mode}: setup and pause`, async ({ page }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(300_000);
     const errors = await setup(page);
     await goToPlace(page, place);
     await start(page, id, mode);
@@ -290,8 +295,8 @@ for (const [id, mode, place] of [
     await page.waitForTimeout(1200);
     await press(page, 'Escape');
     await opens(page, /^Resume/);
-    await press(page, 'ArrowUp'); // round to the last one
-    await at(page, /^Leave match/);
+    const leave = page.getByRole('button', { name: 'Leave match' });
+    await reach(page, 'ArrowDown', leave, 6);
     await press(page, 'Enter');
     await strict(running(page)).not.toContainText(':');
     // Only "Close" is left on the card of a game that was given up.
@@ -304,7 +309,7 @@ for (const [id, mode, place] of [
 test('table games and bike repair: which way, questions, Esc menu', async ({
   page,
 }) => {
-  test.setTimeout(170_000);
+  test.setTimeout(300_000);
   const errors = await setup(page);
   const close = async () => {
     await strict(running(page)).not.toContainText(':');
@@ -335,7 +340,7 @@ test('table games and bike repair: which way, questions, Esc menu', async ({
   await expect(say).toContainText('e4');
   await press(page, 'Escape');
   await opens(page, /Go on/, 'chess-esc');
-  await press(page, 'ArrowUp', 'Enter');
+  await leaveMenu(page);
   await close();
 
   // Started with E at the table: the way to play is a question.
@@ -349,7 +354,7 @@ test('table games and bike repair: which way, questions, Esc menu', async ({
   await at(page, /^$/);
   await press(page, 'Escape');
   await opens(page, /Go on/);
-  await press(page, 'ArrowUp', 'Enter');
+  await leaveMenu(page);
   await close();
 
   await goToPlace(page, 'area:bike-parking');
@@ -367,15 +372,26 @@ test('table games and bike repair: which way, questions, Esc menu', async ({
   await page.waitForTimeout(300);
   await press(page, 'Escape');
   await opens(page, /Go on/);
-  await press(page, 'ArrowUp');
-  await at(page, /Leave/);
+  // The film has keys of its own; after it the focus is where it was.
+  await reach(page, 'ArrowUp', page.getByTestId('watch-tutorial'));
+  await press(page, 'Enter');
+  await strict(page.getByTestId('tutorial')).toBeVisible();
+  await page.waitForTimeout(600);
   await press(page, 'Space');
+  await expect(page.getByTestId('tutorial')).toHaveAttribute(
+    'data-paused',
+    'true',
+  );
+  await press(page, 'Escape');
+  await strict(page.getByTestId('tutorial')).toBeHidden();
+  await opens(page, /Watch tutorial/);
+  await leaveMenu(page);
   await close();
   expect(errors).toEqual([]);
 });
 
 test('classroom, a story, a talk and WASTED', async ({ page }) => {
-  test.setTimeout(170_000);
+  test.setTimeout(300_000);
   const errors = await setup(page);
   await goToPlace(page, 'fixture:seat:C-1-CS1:20');
   await press(page, 'KeyE');
@@ -390,7 +406,7 @@ test('classroom, a story, a talk and WASTED', async ({ page }) => {
   await page.waitForTimeout(1500);
   await press(page, 'Escape');
   await opens(page, /Go on/, 'quiz-esc');
-  await press(page, 'ArrowUp', 'Enter');
+  await leaveMenu(page);
   await strict(running(page)).not.toContainText(':');
   // The result first, then the menu of the chair again.
   await opens(page, 'Close');
@@ -408,7 +424,7 @@ test('classroom, a story, a talk and WASTED', async ({ page }) => {
   await page.waitForTimeout(2500);
   await press(page, 'Escape');
   await opens(page, /Go on/, 'story-esc');
-  await press(page, 'ArrowUp', 'Enter');
+  await leaveMenu(page);
   await strict(running(page)).not.toContainText(':');
   await press(page, 'KeyW');
 

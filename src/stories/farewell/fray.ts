@@ -15,7 +15,7 @@ import { drawnGroundAt } from '../../world/footing';
 import type { Hit, Person, Troupe } from '../live/troupe';
 import type { PropShop } from '../live/shop';
 import { flown, GRAVITY, lob, speedOf } from './rules';
-import { garland, handful, oneEgg } from './props';
+import { garland, garlandRing, handful, oneEgg } from './props';
 
 // Throwing by hand: hold the click for strength, aim with the view, let go. The
 // same for the friends, who aim at where somebody will be. Every thing flies in
@@ -74,8 +74,9 @@ export class Fray {
   private readonly dots: InstancedMesh | undefined;
   private readonly waiting: { in: number; go: () => void }[] = [];
   private readonly held = new Map<string, Mesh>();
-  /** Where the throw of the player is meant to land. */
-  private readonly goal = new Vector3();
+  /** Where the throw of the player is meant to land, and at whom. */
+  readonly goal = new Vector3();
+  meant: Person | undefined;
 
   constructor(
     private readonly ctx: MiniGameContext,
@@ -106,9 +107,11 @@ export class Fray {
     parent.add(this.dots);
   }
 
-  private mesh(kind: Load, dye: string): Mesh | undefined {
+  private mesh(kind: Load, dye: string, flies = false): Mesh | undefined {
     if (!this.drawn) return undefined;
-    const key = kind === 'powder' ? dye : kind;
+    // A garland hangs from the hand and opens to a ring in the air.
+    const ring = flies && kind === 'garland';
+    const key = kind === 'powder' ? dye : ring ? 'ring' : kind;
     const free = this.pool.get(key)?.pop();
     if (free) {
       free.visible = true;
@@ -120,7 +123,9 @@ export class Fray {
         ? handful(shop, dye)
         : kind === 'egg'
           ? oneEgg(shop)
-          : garland(shop);
+          : ring
+            ? garlandRing(shop)
+            : garland(shop);
     made.userData.key = key;
     this.parent.add(made);
     return made;
@@ -174,6 +179,7 @@ export class Fray {
       b.x += near.athlete.vx * time * 0.8;
       b.z += near.athlete.vz * time * 0.8;
     }
+    this.meant = near;
     // Strength: how fast it flies, so how far it gets and how little time there is to duck.
     this.goal.copy(b);
     lob(a, b, s, out);
@@ -248,7 +254,7 @@ export class Fray {
     });
   }
   launch(kind: Load, dye: string, by: Person, from: Vector3, v: Vector3): void {
-    const mesh = this.mesh(kind, dye);
+    const mesh = this.mesh(kind, dye, true);
     this.shots.push({
       kind,
       mesh,
@@ -276,6 +282,16 @@ export class Fray {
     if (!kind) return;
     const mesh = this.mesh(kind, dye);
     if (mesh) this.held.set(who.id, mesh);
+  }
+  /** Does something of somebody else fly towards this person? */
+  comesTo(p: Person): boolean {
+    for (const s of this.shots) {
+      if (s.by === p) continue;
+      const x = p.at.x - s.p.x,
+        z = p.at.z - s.p.z;
+      if (Math.hypot(x, z) < 8 && x * s.v.x + z * s.v.z > 0) return true;
+    }
+    return false;
   }
   get flying(): number {
     return this.shots.length + this.waiting.length;
@@ -312,7 +328,11 @@ export class Fray {
       if (s.mesh) {
         s.mesh.position.copy(s.p);
         if (s.kind === 'garland')
-          s.mesh.rotation.set(0.5 * Math.sin(s.t * 5), s.t * 7 + s.spin, 0.3);
+          s.mesh.rotation.set(
+            0.3 + 0.22 * Math.sin(s.t * 6),
+            s.t * 6 + s.spin,
+            0.16 * Math.cos(s.t * 5),
+          );
         else s.mesh.rotation.set(s.t * 11, s.spin, s.t * 5);
       }
       let hit: Hit | undefined;

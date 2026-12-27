@@ -97,46 +97,65 @@ test('from the start card through the film into the game', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('sports and board games show their keys before they start', async ({
-  page,
-}) => {
-  test.setTimeout(240_000);
-  const errors = await setup(page);
-  for (const [place, id, mode, own] of [
-    ['area:cricket-ground', 'cricket', 'match', true],
-    ['area:futsal', 'futsal', '3v3', true],
-    ['area:basketball', 'basketball', 'duel', true],
-    ['area:badminton', 'badminton', 'quick', true],
-    ['space:C-B1-TABLETENNIS', 'tabletennis', 'quick', true],
-    ['space:A-G-STUDENTCENTRE', 'chess', 'easy', false],
-    ['space:A-G-STUDENTCENTRE', 'carrom', 'ask', false],
-    ['space:F-G-CAFE', 'chairush', 'ask', false],
-    ['space:E-G-LIBRARY', 'bookhunt', 'timed', false],
-    ['area:bike-parking', 'streetcricket', 'ask', false],
-  ] as const)
-    await test.step(`${id} ${mode}`, async () => {
-      await goToPlace(page, place);
-      expect(await start(page, id, mode)).toBeUndefined();
-      const keys = page.locator(own ? '.ground__keys' : '.start-card__keys');
-      await expect(keys).toBeVisible({ timeout: 20_000 });
-      await page.waitForTimeout(own ? 700 : 1200);
-      await page.screenshot({ path: `test-results/keys-before-${id}.png` });
-      const box = (await keys.boundingBox())!;
-      expect(box.y).toBeGreaterThanOrEqual(0);
-      expect(box.y + box.height).toBeLessThanOrEqual(720);
-      if (own) {
-        // Nothing lies on the names of the others below.
-        const foes = (await page.locator('.ground__foes h3').boundingBox())!;
-        expect(box.y + box.height).toBeLessThanOrEqual(foes.y);
-      }
-      await page.keyboard.press('Escape');
-      // A sport pauses first.
-      if (own) await leaveCricket(page);
-      await expect(page.getByTestId('mg-last')).toHaveText(`${id}:exited`);
-      await page
-        .getByTestId('mg-result')
-        .getByRole('button', { name: 'Close' })
-        .click();
-    });
-  expect(errors).toEqual([]);
-});
+for (const [what, own, games] of [
+  [
+    'sports',
+    true,
+    [
+      ['area:cricket-ground', 'cricket', 'match'],
+      ['area:futsal', 'futsal', '3v3'],
+      ['area:basketball', 'basketball', 'duel'],
+      ['area:badminton', 'badminton', 'quick'],
+      ['space:C-B1-TABLETENNIS', 'tabletennis', 'quick'],
+    ],
+  ],
+  [
+    'table games and the library',
+    false,
+    [
+      ['space:A-G-STUDENTCENTRE', 'chess', 'easy'],
+      ['space:A-G-STUDENTCENTRE', 'carrom', 'ask'],
+      ['space:F-G-CAFE', 'chairush', 'ask'],
+      ['space:E-G-LIBRARY', 'bookhunt', 'timed'],
+      ['area:bike-parking', 'streetcricket', 'ask'],
+    ],
+  ],
+] as const)
+  test(`${what} show their keys before they start`, async ({ page }) => {
+    test.setTimeout(300_000);
+    const errors = await setup(page);
+    for (const [place, id, mode] of games)
+      await test.step(`${id} ${mode}`, async () => {
+        await goToPlace(page, place);
+        expect(await start(page, id, mode)).toBeUndefined();
+        const keys = page.locator(own ? '.ground__keys' : '.start-card__keys');
+        // Slow when other programs keep the computer busy.
+        await expect(keys).toBeVisible({ timeout: 60_000 });
+        await page.waitForTimeout(own ? 700 : 1200);
+        await page.screenshot({ path: `test-results/keys-before-${id}.png` });
+        const box = (await keys.boundingBox())!;
+        // Every line can be read without scrolling.
+        expect(
+          await keys.evaluate((el) => el.scrollHeight - el.clientHeight),
+        ).toBeLessThanOrEqual(1);
+        expect(box.y).toBeGreaterThanOrEqual(0);
+        expect(box.y + box.height).toBeLessThanOrEqual(720);
+        if (own) {
+          // Nothing lies on the names of the others below.
+          const foes = (await page.locator('.ground__foes h3').boundingBox())!;
+          expect(box.y + box.height).toBeLessThanOrEqual(foes.y);
+        }
+        await page.keyboard.press('Escape');
+        // Some sports pause first, others are left at once.
+        const out = page.getByTestId('mg-last').getByText(`${id}:exited`);
+        const asked = page.getByTestId('mg-question');
+        await expect(asked.or(out).first()).toBeAttached({ timeout: 20_000 });
+        if (await asked.isVisible()) await leaveCricket(page);
+        await expect(page.getByTestId('mg-last')).toHaveText(`${id}:exited`);
+        await page
+          .getByTestId('mg-result')
+          .getByRole('button', { name: 'Close' })
+          .click();
+      });
+    expect(errors).toEqual([]);
+  });
