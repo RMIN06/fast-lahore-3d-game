@@ -132,9 +132,12 @@ export const examweek = story(
   {
     goal: 'Read at night, run in the morning, write what you remember.',
     keys: [
-      ['Mouse', 'mark, grab and write'],
-      ['Space', 'head up, jump, slide'],
-      ['A D', 'run to the side'],
+      ['Hold click', 'mark the book, write the exam'],
+      ['Space', 'head up, slap, jump, slide'],
+      ['E', 'drink chai'],
+      ['Q', 'sleep when you have read enough'],
+      ['A D', 'run past the others'],
+      ['Click', 'catch flying papers'],
     ],
     picture: '/games/cards/examweek.webp',
   },
@@ -191,10 +194,11 @@ export const farewell = story(
         : '/games/cards/farewell.webp',
     goal: 'Colour, eggs and cake with your friends, a shirt to write on, one photo, and the last bus. Hit them before they hit you.',
     keys: [
-      ['Hold click', 'Throw: longer is farther'],
-      ['Mouse', 'Aim, write, wipe, wave'],
-      ['W A S D', 'Run and dodge'],
-      ['F', 'Duck'],
+      ['Mouse', 'Aim, wipe, wave'],
+      ['Hold click', 'Throw (longer is farther), write'],
+      ['W A S D', 'Walk and dodge, with Shift: run'],
+      ['F', 'Hold it to duck'],
+      ['E', 'Shirt finished, start the photo timer'],
       ['Space', 'Jump in the photo'],
     ],
   }),
@@ -204,9 +208,10 @@ const SOCIETY_CARDS: Record<string, GameCard> = {
   planes: {
     goal: 'Fold a paper plane, throw it, and fly behind it. The longest of three throws wins.',
     keys: [
-      ['Mouse', 'Fold along the line, then aim'],
-      ['Hold click', 'Throw: let go at the right power'],
-      ['A D', 'A little left or right in the air'],
+      ['Drag', 'Fold: orange ring to the green mark'],
+      ['Mouse', 'Aim'],
+      ['Hold click', 'Throw: let go in the green'],
+      ['A D', 'Turn in the air'],
       ['W S', 'Nose down or up'],
     ],
     picture: '/games/cards/societyweek.webp',
@@ -214,7 +219,7 @@ const SOCIETY_CARDS: Record<string, GameCard> = {
   poems: {
     goal: 'Say your verse in time with the duff. If they do not like it, paper flies: get out of its way.',
     keys: [
-      ['Space', 'Say the big word on the beat'],
+      ['Space', 'Say the orange word when the ball lands'],
       ['A D', 'Step aside'],
       ['S', 'Duck'],
     ],
@@ -223,7 +228,7 @@ const SOCIETY_CARDS: Record<string, GameCard> = {
   puddles: {
     goal: 'Blow your paper boat through all the puddles, before the other three.',
     keys: [
-      ['Mouse', 'Where you blow from'],
+      ['Mouse', 'Your mouth: behind the boat'],
       ['Hold click', 'Blow'],
       ['Let go', 'Breathe in'],
     ],

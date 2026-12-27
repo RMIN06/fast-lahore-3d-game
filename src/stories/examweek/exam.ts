@@ -929,12 +929,16 @@ export class ExamScene implements Scene {
   }
   get keys() {
     if (this.part === 'turn')
-      return [{ key: 'Click', label: 'Turn the paper' }];
+      return [{ key: 'Click', label: 'turn the paper' }];
+    if (this.part === 'down' && this.held && this.down && !this.yanked)
+      return [{ key: 'Let go', label: 'pen down' }];
     if (this.part !== 'write') return [];
-    if (this.question) return [{ key: '1 2 3', label: 'Guess' }];
+    if (this.ink <= 0) return [{ key: 'Space', label: 'shake the pen' }];
     return [
-      { key: 'Mouse', label: 'Write' },
-      { key: 'Space', label: this.ink > 0 ? 'Head up' : 'Shake the pen' },
+      this.question
+        ? { key: '1 2 3', label: 'guess the answer' }
+        : { key: 'Hold click', label: 'write along the letters' },
+      ...(this.drowsy.sleepy ? [{ key: 'Space', label: 'head up!' }] : []),
     ];
   }
   get state() {

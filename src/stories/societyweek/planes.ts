@@ -1261,6 +1261,26 @@ export class Planes implements Club {
     const { saad, iqra } = this.best;
     return `${Math.min(this.round + 1, THROWS)} of ${THROWS} · Iqra ${iqra ? iqra.toFixed(1) : '–'} · Saad ${saad ? saad.toFixed(1) : '–'}`;
   }
+  keys(): ReturnType<Club['keys']> {
+    const { phase } = this;
+    if (phase === 'fold')
+      return this.grip
+        ? [['Let go', 'on the green mark']]
+        : [['Drag', 'orange ring to green']];
+    if (phase === 'aim')
+      return [
+        ['Mouse', 'aim'],
+        ['Hold click', 'more power'],
+        ['Let go', 'in the green'],
+      ];
+    if (phase === 'fly' && !this.plane.down)
+      return [
+        ['A D', 'turn'],
+        ['S', 'nose up'],
+        ['W', 'nose down'],
+      ];
+    return [];
+  }
   world(): WorldHud {
     const { phase, plane: p, strength } = this;
     const { side, tail } = this.air;

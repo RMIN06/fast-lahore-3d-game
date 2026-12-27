@@ -44,6 +44,7 @@ export class SocietySession extends SceneSession {
       score: club.score(),
       status: club.status(),
       help: club.help,
+      keys: club.keys(),
       ...(hud.goal ? { goal: hud.goal } : {}),
       world: club.world(),
     };

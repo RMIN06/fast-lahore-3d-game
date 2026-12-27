@@ -894,18 +894,21 @@ export class NightScene implements Scene {
     ];
   }
   get keys() {
-    if (this.doing === 'lie') return [{ key: 'Space', label: 'Slap' }];
+    if (this.doing === 'lie')
+      return [{ key: 'Space', label: 'slap when it sits' }];
     if (this.doing === 'alarm')
-      return [{ key: 'Space', label: 'Hit the alarm' }];
+      return [{ key: 'Space', label: 'hit the alarm' }];
     if (this.doing !== 'read') return [];
+    const { book, drowsy, result } = this;
     return [
-      {
-        key: 'Mouse',
-        label: this.book.done && !this.book.last ? 'Turn the page' : 'Mark',
-      },
-      { key: 'Space', label: 'Head up' },
-      { key: 'E', label: 'Chai' },
-      { key: 'Q', label: 'Sleep' },
+      ...(!book.done
+        ? [{ key: 'Hold click', label: 'mark the sentence' }]
+        : book.last
+          ? []
+          : [{ key: 'Drag', label: 'page to the left' }]),
+      ...(drowsy.sleepy ? [{ key: 'Space', label: 'head up!' }] : []),
+      ...(result.glasses < GLASSES ? [{ key: 'E', label: 'drink chai' }] : []),
+      ...(result.read.length ? [{ key: 'Q', label: 'go to sleep' }] : []),
     ];
   }
   get state() {
