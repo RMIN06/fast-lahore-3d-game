@@ -79,6 +79,12 @@ class Arriving implements Session {
   act(id: string) {
     this.inner?.act?.(id);
   }
+  forFriends() {
+    return this.inner?.forFriends?.() ?? [];
+  }
+  fromFriend(fact: number, name: string) {
+    return this.inner?.fromFriend?.(fact, name) ?? false;
+  }
   get pace() {
     return this.inner?.pace;
   }

@@ -312,6 +312,16 @@ class Show {
     }
   }
 
+  fromFriend(fact: number, name: string) {
+    if (!this.booth.onAir) return false;
+    const good = this.air.friend(fact);
+    this.word(
+      good ? `${name}: right on air!` : `${name} missed one`,
+      good ? 'good' : 'bad',
+    );
+    return true;
+  }
+
   private redButton(at: Vec3) {
     const { booth, s, data } = this;
     if (booth.taped) {
@@ -801,6 +811,12 @@ export class RadioSession extends SceneSession {
   }
   act(id: string) {
     this.show.now?.act(id);
+  }
+  forFriends() {
+    return this.show.now?.air.facts ?? [];
+  }
+  fromFriend(fact: number, name: string) {
+    return this.show.now?.fromFriend(fact, name) ?? false;
   }
   override hud() {
     const hud = super.hud();

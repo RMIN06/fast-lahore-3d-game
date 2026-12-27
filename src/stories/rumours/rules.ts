@@ -19,12 +19,16 @@ export class Case {
   /** Whispers that were caught before the notice board. */
   caught = 0;
   private readonly tried = new Set<string>();
+  /** For friends with the same rumour: a hundred for the scene, and which thing. */
+  readonly facts: number[] = [];
+  private helped = false;
 
   constructor(readonly rumour: Rumour) {}
 
   next(): Rumour['tellings'][number] {
     this.level += 1;
     this.here = 0;
+    this.helped = false;
     this.tried.clear();
     return this.telling;
   }
@@ -48,13 +52,35 @@ export class Case {
   label(id: string): string | undefined {
     return this.rumour.things.find((t) => t.id === id)?.label;
   }
+  private tell(id: string) {
+    this.facts.push(
+      this.level * 100 + this.rumour.things.findIndex((t) => t.id === id),
+    );
+  }
+  /**
+   * What a friend accused: a wrong thing is crossed out for you too, the right
+   * one begins to shimmer. False: he is a scene ahead. Undefined: old news.
+   */
+  friend(fact: number): { id: string; right: boolean } | false | undefined {
+    const level = Math.floor(fact / 100);
+    if (level > this.level) return false;
+    const id = this.rumour.things[fact % 100]?.id;
+    if (level < this.level || !id) return undefined;
+    const right = id === this.telling.add;
+    if (right) this.helped = true;
+    else this.tried.add(id);
+    return { id, right };
+  }
   /** Undefined: this was accused before, it costs nothing again. */
   accuse(
     id: string,
   ): { verdict: Verdict; notice: boolean; line: string } | undefined {
-    if (id === this.telling.add)
+    if (id === this.telling.add) {
+      this.tell(id);
       return { verdict: 'right', notice: false, line: this.telling.why };
+    }
     if (this.tried.has(id)) return undefined;
+    this.tell(id);
     this.tried.add(id);
     const line = this.rumour.worse[this.wrong % this.rumour.worse.length]!;
     this.here += 1;
@@ -62,7 +88,7 @@ export class Case {
     return { verdict: 'wrong', notice: this.wrong === NOTICE_AT, line };
   }
   get hint(): boolean {
-    return this.here >= HINT_AT;
+    return this.helped || this.here >= HINT_AT;
   }
   /** Three stars for a clean game, never less than one. */
   get stars(): number {
