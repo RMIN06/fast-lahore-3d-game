@@ -4,6 +4,7 @@ import { Commentary, fourSlots, shotSlot, sixSlots } from './commentary';
 import type { Choice } from './commentary';
 import { canSay, LINES, NAMES } from './commentary-lines';
 import type { Slot } from './commentary-lines';
+import sheet from '../../world/commentary-sheet.json';
 
 const quiet = { say: () => undefined, hush: () => undefined };
 const run = (c: Commentary, seconds: number) => {
@@ -154,4 +155,38 @@ test('of the words for a six, none comes back before four others were heard', ()
   expect(new Set(said).size).toBe(
     LINES.ur['six-straight'].length + LINES.ur.six.length,
   );
+});
+
+test('while the voices arrive, a line that can be heard goes first, but not twice', () => {
+  const here = new Set(['won-2']);
+  const mouth = {
+    ...quiet,
+    length: (_: string, id: string) => (here.has(id) ? 1 : undefined),
+  };
+  const c = new Commentary('en', mouth, () => 0);
+  const next = () => {
+    c.say('won', { now: true });
+    return LINES.en.won.indexOf(run(c, 8)[0]!.split(': ')[1]!);
+  };
+  expect(next()).toBe(2);
+  // The only one that is here was just heard: the others have their turn, in words.
+  expect(next()).toBe(0);
+  here.add('won-3');
+  expect(next()).toBe(3);
+});
+
+test('a match begins with what stands first in the files', () => {
+  const first = ['intro', 'intro+', 'toss', 'start', 'runup'];
+  for (const [id, { cues }] of Object.entries(
+    sheet as unknown as Record<string, { cues: Record<string, number[]> }>,
+  )) {
+    if (!id.startsWith('cricket')) continue;
+    const names = Object.keys(cues);
+    expect(names.slice(0, first.length)).toEqual(first.map((s) => `${s}-0`));
+    // One line for every moment comes before the second of any.
+    const slots = Object.keys(LINES.en).length;
+    expect(names.slice(0, slots).every((n) => n.endsWith('-0'))).toBe(true);
+    const all = Object.values(cues).reduce((sum, [, n]) => sum + n!, 0);
+    expect(cues[names[slots]!]![0]! / all, id).toBeLessThan(0.25);
+  }
 });

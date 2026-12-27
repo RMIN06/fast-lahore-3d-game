@@ -1311,6 +1311,42 @@ export class SurpriseQuiz implements Session {
     }
   }
 
+  /** The keys that do something now. */
+  private get keys(): ClassroomHud['keys'] {
+    const { answers, phase, t } = this;
+    const e = (label: string) => ({ key: 'E', label });
+    const turn = { key: 'Space', label: 'turn the sheet' };
+    switch (phase) {
+      case 'books':
+        return this.shutting ? [] : [e('close your book')];
+      case 'deal':
+        return this.got === 0 && !this.taking && waits(this.mine)
+          ? [e('take one paper')]
+          : [];
+      case 'write': {
+        const tick = { key: '1–4 or click', label: 'tick a box' };
+        const rest = [
+          turn,
+          { key: 'A D', label: 'hold: ask a neighbour' },
+          { key: 'W', label: 'hold: look up' },
+        ];
+        return answers.full
+          ? [e('hand it in'), tick, ...rest]
+          : [tick, ...rest, e(this.wantHand ? 'hand in anyway' : 'hand in')];
+      }
+      case 'collect':
+        return this.got > 0 && !this.taking && waits(this.mine)
+          ? [e('hand your paper in')]
+          : [];
+      case 'mark':
+        return t > 0.8 && this.marking < COUNT ? [e('mark it faster')] : [];
+      case 'back':
+        return t > 0.8 ? [e('stand up'), turn] : [];
+      default:
+        return [];
+    }
+  }
+
   hud() {
     const { phase, stage, answers } = this;
     const live = phase === 'write';
@@ -1334,21 +1370,7 @@ export class SurpriseQuiz implements Session {
           : [],
       captions: stage.talk.shown,
       toast: stage.talk.toast,
-      keys: live
-        ? [
-            { key: '1 – 4', label: 'or click: tick' },
-            { key: 'Space', label: 'turn the sheet' },
-            { key: 'W', label: 'hold: look up' },
-            { key: 'A D', label: 'hold: ask a neighbour' },
-          ]
-        : phase === 'back'
-          ? [
-              { key: 'E', label: 'stand up' },
-              { key: 'Space', label: 'turn the sheet' },
-            ]
-          : phase === 'mark'
-            ? [{ key: 'E', label: 'mark it faster' }]
-            : [],
+      keys: this.keys,
       compact: true,
       reads: true,
       watched: live && this.leaning ? Math.min(1, this.seen) : 0,

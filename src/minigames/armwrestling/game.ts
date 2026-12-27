@@ -53,6 +53,12 @@ const WHITE = new THREE.Color('#ffffff'),
   AMBER = new THREE.Color('#ffb347'),
   RED = new THREE.Color('#ff5a4a');
 
+/** Two keys for the whole match: which one is wanted stands over the hands. */
+const KEYS = [
+  ['Left click / Space', 'push on green'],
+  ['Hold right mouse / F', 'block the push'],
+] as const;
+
 /** Longest wait for a body that is still being downloaded (s). */
 const PATIENCE = 20;
 const HANDS = 'Hands together. Elbows stay on the pads.';
@@ -439,6 +445,8 @@ export class ArmSession implements Session {
       score: `You ${a} – ${b} ${this.name}`,
       status: this.message || 'Click when the ring meets the hands.',
       help: 'Left click (Space) pushes when the ring closes round the hands. Right button (F) holds while the other one pushes; let go in between, holding makes tired. Esc leaves.',
+      // The question at the end has numbers of its own.
+      keys: this.phase === 'ask' || this.phase === 'done' ? [] : KEYS,
       ...(this.phase === 'ask'
         ? {
             question: {

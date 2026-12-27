@@ -50,6 +50,7 @@ import { Cabinet, LEVER } from './box';
 import type { Job } from './box';
 import { Cord, Lever, starsOf } from './jobs';
 import type { Did } from './jobs';
+import { nightKeys } from './keys';
 import { BHAO, CHUCKLE, FRIGHT, LAUGH, LIGHTS, UNDER_CHIN } from './moves';
 import { Bin, Dynamo, makeBoard, makeMop, NightCat } from './things';
 import { torchModel, TorchLight } from './torch';
@@ -1690,7 +1691,23 @@ class AfterDark extends WorldGame {
   // ------------------------------------------------------------------- words
 
   override hud(): MiniGameHud {
-    return { ...super.hud(), goal: this.goal };
+    return { ...super.hud(), goal: this.goal, keys: this.keys() };
+  }
+  private keys() {
+    const { open, lever, cord } = this;
+    return nightKeys({
+      hands: this.hands,
+      cinema: this.cinema,
+      near: this.near,
+      cables: open?.cables,
+      fuses: open?.fuses,
+      picked: this.picked,
+      pulls:
+        this.hands === 'lever'
+          ? !!lever && !lever.home
+          : this.todo === 'cord' && !cord?.runs,
+      out: (cord?.p ?? 0) >= 1,
+    });
   }
   protected score() {
     return `${this.done} of ${this.boxes.length} boxes`;

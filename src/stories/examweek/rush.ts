@@ -20,7 +20,6 @@ import {
   BONK,
   CARRIES,
   DOORMAN,
-  DUCK,
   READING,
   SIT_DOWN,
   SLIDE,
@@ -39,6 +38,7 @@ import {
 import { Kit, schoolBag, shutBook } from '../scene/things';
 import { CharacterRig } from '../../world/character-mesh';
 import { npcLook } from '../../world/npc-meshes';
+import { duckUnder, RUN_LOW } from '../kit/duck';
 import type { ExamDay, Piece } from './data';
 import { doorOpen } from './rules';
 import type { Scene, World } from './scene';
@@ -1139,6 +1139,8 @@ export class RushScene implements Scene {
     if (this.s > this.on!.s + 2.5) this.end();
   }
   private woken = false;
+  /** Has run under the paper rain. */
+  private bent = false;
 
   private erupt(dt: number) {
     const m = this.machine!;
@@ -1165,10 +1167,19 @@ export class RushScene implements Scene {
       fxPlay('fx-exam-eruption', { at: [x, y + 1, z], gain: 1.2 });
       shake(0.05, 0.6);
       slowMotion(0.5, 1.6);
-      this.cast.forEach((who) => who.play(DUCK));
+      // One after the other, each with the arm that is nearer.
+      this.cast.forEach((who, i) =>
+        who.play(duckUnder(i % 2 ? 0 : 1, 3.1 + i * 0.2), -0.07 * i),
+      );
       const [who] = this.cast;
       if (who)
         this.w.set.say('Queue', 'I pressed 2 copies, not 200!', who, 'shout');
+    }
+    // Under the paper rain one runs with a bent back.
+    const ahead = this.on!.s - this.s;
+    if (this.at > START && this.at < STOP + 1 && !this.bent && ahead < 4) {
+      this.bent = true;
+      if (ahead > -2 && !this.you.busy && this.jump < 0) this.you.play(RUN_LOW);
     }
     if (this.at > START && this.at < STOP) {
       this.spit += dt * 34;
@@ -1398,12 +1409,19 @@ export class RushScene implements Scene {
         aim.lerp(this.tmp.copy(this.machine.position).setY(y + 1.7), 0.4);
       }
     }
+    // The view goes down with the head, and comes up slowly.
+    const down = you.motion === RUN_LOW && you.t < RUN_LOW.seconds - 0.6;
+    this.low += ((down ? 1 : 0) - this.low) * Math.min(1, dt * (down ? 9 : 4));
+    eye.y -= 0.34 * this.low;
+    aim.y -= 0.2 * this.low;
     set.roll = -this.side * 0.012;
     set.film(dt, eye, aim, fov, rate);
     set.bring(here.x, here.y + 0.02, here.z);
     this.kitLook(pace);
   }
   private back = BEHIND;
+  /** How far the runner has ducked, 0..1. */
+  private low = 0;
   private follow(back: number, y: number) {
     const { p, eye } = this;
     this.track.at(this.s - back, p);

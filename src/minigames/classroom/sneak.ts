@@ -621,6 +621,25 @@ export class SneakGame implements Session {
     return `Hold Space to save your courses: ${page.done} of ${COURSES.length}`;
   }
 
+  /** What a hand can do now; while the teacher looks, nothing tempts it. */
+  private keys(): ClassroomHud['keys'] {
+    const { phase, watch, teacher } = this;
+    const look = { key: 'Mouse', label: 'look around' };
+    if (phase === 'safe') return [look];
+    if (phase === 'caught')
+      return this.caught < LIVES && scenes.has(this.caught)
+        ? [{ key: 'Space', label: 'skip' }]
+        : [];
+    if (phase !== 'class') return [];
+    if (this.ring >= 0)
+      return [{ key: 'E', label: `silence ${this.caller}'s call` }];
+    if (watch.wanted)
+      return [{ key: 'Let go of Space', label: 'hide the phone' }, look];
+    return teacher.facing || ['look', 'half', 'walk'].includes(teacher.doing)
+      ? [look]
+      : [{ key: 'Hold Space', label: 'save a course' }, look];
+  }
+
   hud() {
     const { watch, stage, teacher, phase } = this;
     const live = phase === 'class' || phase === 'safe';
@@ -657,19 +676,7 @@ export class SneakGame implements Session {
         : [],
       captions: stage.talk.shown,
       toast: stage.talk.toast,
-      keys:
-        phase === 'class'
-          ? this.ring >= 0
-            ? [{ key: 'E', label: `silence ${this.caller}'s call` }]
-            : [
-                {
-                  key: 'Space',
-                  label: watch.wanted ? 'let go to hide' : 'hold: phone out',
-                },
-              ]
-          : phase === 'caught' && this.caught < LIVES && scenes.has(this.caught)
-            ? [{ key: 'Space', label: 'skip' }]
-            : [],
+      keys: this.keys(),
       compact: true,
       watched: live && watch.phone > 0.15 ? Math.min(1, this.seen) : 0,
       state: [

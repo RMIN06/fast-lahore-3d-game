@@ -55,6 +55,16 @@ export const SEATED: Stance = {
   tracks: { ...SEAT, handR: [[0, 0.2, 0.8, -0.3]], curl: [[0, 0.2, 0.5]] },
 };
 
+/** Whoever sleeps over the books opposite: a man beside a man, a woman beside a woman. */
+export const FRIENDS = {
+  male: { name: 'Bilal', wakes: 'Kya hua?! Is it the exam?', pitch: 1 },
+  female: {
+    name: 'Rabia',
+    wakes: 'Kya hua?! Did I miss the exam?',
+    pitch: 1.32,
+  },
+} as const;
+
 type Doing = 'read' | 'fall' | 'lie' | 'sleep' | 'alarm' | 'over';
 
 export class NightScene implements Scene {
@@ -209,15 +219,21 @@ export class NightScene implements Scene {
     this.mosquito();
 
     if (set.drawn) {
+      const own = set.avatar.body;
       const { body, look } = npcLook({
-        id: 'exam:bilal',
+        id: `exam:${this.mate.name.toLowerCase()}`,
         archetype: 'student',
-        body: 'male',
+        body: own,
         spawn: [0, 0, 0],
         spawnAt: 0,
         activities: [],
       });
-      this.friend = new CharacterRig(body, look);
+      this.friend = new CharacterRig(
+        body,
+        own === 'female'
+          ? { ...look, hair: 'covered', person: 'student_f4' }
+          : look,
+      );
       this.friend.group.position.set(w.across[0], w.across[1], w.across[2]);
       this.friend.group.rotation.y = w.acrossYaw;
       set.group.add(this.friend.group);
@@ -229,6 +245,10 @@ export class NightScene implements Scene {
   }
 
   goal: string;
+  /** The friend on the other side of the table. */
+  get mate() {
+    return FRIENDS[this.w.set.avatar.body];
+  }
 
   private flask() {
     const g = new Group();
@@ -417,7 +437,12 @@ export class NightScene implements Scene {
     if ((this.snoreIn -= dt) < 0 && this.doing !== 'over') {
       this.snoreIn = 5.5 + this.w.random() * 5;
       const [x, y, z] = this.w.across;
-      fxPlay('fx-exam-snore', { at: [x, y + 0.9, z], gain: 0.7 });
+      const { pitch } = this.mate;
+      fxPlay('fx-exam-snore', {
+        at: [x, y + 0.9, z],
+        gain: 0.7 / pitch,
+        rate: pitch,
+      });
     }
     set.talk.update(0);
   }
@@ -793,12 +818,7 @@ export class NightScene implements Scene {
         this.result.deep = [1, 0.85, 0.7][this.rounds] ?? 0.6;
         this.w.set.talk.cheer('Khatam. Silence.', true, 1.4);
       } else {
-        this.w.set.talk.say(
-          'Bilal',
-          'Kya hua?! Is it the exam?',
-          'top',
-          'whisper',
-        );
+        this.w.set.talk.say(this.mate.name, this.mate.wakes, 'top', 'whisper');
       }
     }
     if (this.slapAt < 0.8) return;
@@ -874,18 +894,21 @@ export class NightScene implements Scene {
     ];
   }
   get keys() {
-    if (this.doing === 'lie') return [{ key: 'Space', label: 'Slap' }];
+    if (this.doing === 'lie')
+      return [{ key: 'Space', label: 'slap when it sits' }];
     if (this.doing === 'alarm')
-      return [{ key: 'Space', label: 'Hit the alarm' }];
+      return [{ key: 'Space', label: 'hit the alarm' }];
     if (this.doing !== 'read') return [];
+    const { book, drowsy, result } = this;
     return [
-      {
-        key: 'Mouse',
-        label: this.book.done && !this.book.last ? 'Turn the page' : 'Mark',
-      },
-      { key: 'Space', label: 'Head up' },
-      { key: 'E', label: 'Chai' },
-      { key: 'Q', label: 'Sleep' },
+      ...(!book.done
+        ? [{ key: 'Hold click', label: 'mark the sentence' }]
+        : book.last
+          ? []
+          : [{ key: 'Drag', label: 'page to the left' }]),
+      ...(drowsy.sleepy ? [{ key: 'Space', label: 'head up!' }] : []),
+      ...(result.glasses < GLASSES ? [{ key: 'E', label: 'drink chai' }] : []),
+      ...(result.read.length ? [{ key: 'Q', label: 'go to sleep' }] : []),
     ];
   }
   get state() {

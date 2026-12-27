@@ -28,7 +28,6 @@ import type { Pace } from '../../systems/player-controller';
 import { DEFAULT_AVATAR } from '../../systems/save';
 import { loadedCampus } from '../../world/campus';
 import { interiorLayouts } from '../../world/interiors';
-import { Athlete } from '../sports/athlete';
 import { HEAD_HANDS } from '../sports/motion-basketball';
 import { KNEE_SLIDE, SHOULDER, SHOULDER_L } from '../sports/motion-futsal';
 import { Players } from '../sports/players';
@@ -72,6 +71,7 @@ import { Papers } from './rush-papers';
 import { Passers } from './rush-people';
 import type { Passer } from './rush-people';
 import { RushPhone } from './rush-phone';
+import { LateRunner } from './rush-steps';
 import { CUT, ClassStage, clamp, ease, wrap } from './stage';
 import { TeacherActor } from './teacher';
 import { TEACHERS } from './teachers';
@@ -109,13 +109,16 @@ const SLIP_LONG = 1.5;
 /** Faster than this the shoes lose the wet floor (m/s). */
 const CAREFUL = 3;
 const TOUCH = 0.52;
+/** So many of the class throw a shadow. */
+const SHADED = 6;
 /** Looks for a straight line along the way, the longest first (m). */
 const LOOKS = [2.4, 1.5, 0.9, 0.5, 0.25] as const;
 
+/** Zain only says what is true: somebody is late, and runs. */
 const EXCUSES = [
-  'Sir, still parking the bike!',
-  'Sir, just now I saw them at the stairs!',
-  'Sir, one minute, the lace is open!',
+  'Sir, they are running here, one minute please!',
+  'Sir, late, yes. But faster than the bus!',
+  'Sir, no good reason. Only very fast legs!',
 ];
 const BUMPED = [
   'Oye! Dekh ke, yaar!',
@@ -137,7 +140,7 @@ export class AttendanceRush implements Session {
   private readonly body: 'male' | 'female';
   private readonly arrows: InstancedMesh | undefined;
   private readonly players = new Players();
-  private readonly you: Athlete;
+  private readonly you: LateRunner;
   private readonly papers: Papers;
   private readonly owned: { dispose(): void }[] = [];
   private readonly undo: (() => void)[] = [];
@@ -236,7 +239,7 @@ export class AttendanceRush implements Session {
       useTaskStore.getState().setSeated(undefined);
       if (free) ctx.player.teleport(free);
     }
-    this.you = new Athlete(
+    this.you = new LateRunner(
       this.players.figure({
         id: 'you',
         body: avatar.body,
@@ -313,7 +316,8 @@ export class AttendanceRush implements Session {
         transparent: true,
         opacity: 0.8,
         depthWrite: false,
-        side: 2,
+        // Seen from above only. Both sides of something see-through would be drawn
+        // twice, and three.js looks up the shader anew each time.
       }),
       ARROWS,
     );
@@ -1361,6 +1365,9 @@ export class AttendanceRush implements Session {
     }
     teacher.update(dt, px, pz);
     stage.update(dt);
+    // No sun comes in to those behind the first rows.
+    for (let i = SHADED; i < stage.mates.length; i += 1)
+      stage.mates[i]!.rig.castShadow = false;
   }
 
   // -------------------------------------------------------------- what is felt
@@ -1805,6 +1812,36 @@ export class AttendanceRush implements Session {
     }
   }
 
+  /** What a hand can do now: at the door, at a wet floor, and on the way. */
+  private keys(): ClassroomHud['keys'] {
+    const { feet, roll } = this;
+    switch (this.phase) {
+      case 'run': {
+        const run = { key: 'W + Shift', label: 'run' };
+        if (this.wayToDoor() < CLOSING && this.leads(this.toDoor()))
+          return this.closing >= 0 && !this.pushed
+            ? [{ key: 'Space', label: 'slide in' }, run]
+            : [run];
+        const at: Vec3 = [feet.x, feet.y, feet.z];
+        const wet = this.floors.some((f) => !f.used && f.far(at) < 11);
+        return [
+          wet ? { key: 'Let go of Shift', label: 'walk, wet floor' } : run,
+          { key: 'A D', label: 'dodge' },
+          { key: 'E', label: '"Side please!"' },
+          ...(roll.excused ? [] : [{ key: 'F', label: 'Zain asks for time' }]),
+        ];
+      }
+      case 'slip':
+        return [{ key: this.tips < 0 ? 'D' : 'A', label: 'keep your balance' }];
+      case 'in':
+        return this.t > 1.5
+          ? [{ key: 'Space', label: `"Present, ${this.title}!"` }]
+          : [];
+      default:
+        return [];
+    }
+  }
+
   hud() {
     const { phase, roll } = this;
     const live =
@@ -1836,20 +1873,7 @@ export class AttendanceRush implements Session {
       captions: this.talk.shown,
       toast: this.talk.toast,
       card: this.card(),
-      keys:
-        phase === 'run'
-          ? [
-              { key: 'Shift', label: 'run' },
-              { key: 'E', label: '"Side please!"' },
-              ...(roll.excused
-                ? []
-                : [{ key: 'F', label: 'once: Zain finds an excuse' }]),
-            ]
-          : phase === 'slip'
-            ? [{ key: this.tips < 0 ? 'D' : 'A', label: 'keep your balance' }]
-            : phase === 'in' && this.t > 1.5
-              ? [{ key: 'Space', label: `"Present, ${this.title}!"` }]
-              : [],
+      keys: this.keys(),
       state: [
         phase,
         this.room.id,

@@ -21,7 +21,7 @@ import type {
 import { playSound } from '../../systems/audio-events';
 import { readKept, writeKept } from '../../systems/keep';
 import { CommentaryVoice, stylesOf } from '../../world/commentary-voice';
-import { STYLES } from '../sports/commentary';
+import { STYLES, tonguesOf } from '../sports/commentary';
 import {
   savedStyle,
   savedVoice,
@@ -38,6 +38,16 @@ import {
 import type { Choice } from './commentary';
 import type { Slot } from './commentary-lines';
 import { Entrance } from './entrance';
+import {
+  BAT,
+  BOWL as BOWLING,
+  LET_GO,
+  MORE,
+  NONE,
+  RUN as RUNS,
+  SKIP,
+} from './keys';
+import type { Keys } from './keys';
 import { LiveCall } from './live';
 import { Arrival } from '../sports/athlete';
 import type { Athlete, Motion, Stance } from '../sports/athlete';
@@ -146,7 +156,7 @@ import type { Batter, Bowler } from './people';
 import { FIELDING, Play } from './play';
 import type { Done, Event, Ground, Setup } from './play';
 import { Screen } from './screen';
-import type { Bar, Key, Tone } from './screen';
+import type { Bar, Tone } from './screen';
 import { lighterPicture } from './sharpness';
 
 // Cricket on the cricket ground: a short match against another side. You bat
@@ -710,9 +720,7 @@ export class Cricket implements Session {
     this.fetchVoices();
   }
   private fetchVoices() {
-    const { choice } = this.talk;
-    for (const t of ['en', 'ur'] as const)
-      if (choice === 'both' || choice === t) void this.voice.load(t);
+    this.voice.want(tonguesOf(this.talk.choice));
   }
 
   /** Both teams walk in; then the toss or the first ball. */
@@ -2436,7 +2444,6 @@ export class Cricket implements Session {
     screen.talk(said?.who ?? '', said?.text ?? '');
     if (!m) {
       screen.board(undefined);
-      screen.keys([]);
       screen.plan(undefined, 1);
       screen.big(
         this.told?.word ?? '',
@@ -2530,7 +2537,6 @@ export class Cricket implements Session {
       wayFor(play.plan),
       sideFit(this.aimOf(this.ctx.player.yaw()), play.plan),
     );
-    screen.keys(this.keys(waits));
     screen.balls(
       !this.batting && waits
         ? KINDS.map((k, n) => ({
@@ -2550,36 +2556,20 @@ export class Cricket implements Session {
       `#${this.arrow.material.color.getHexString()}`,
     );
   }
-  /** Only what helps at this moment, and only in the first over. */
-  private keys(waits: boolean): Key[] {
+  /** What works now, for the sign at the edge. */
+  private keys(): Keys {
     const { play, phase } = this;
-    if (now(this.match!).balls >= 6) return [];
+    if (this.taking || phase === 'replay') return SKIP;
+    if (phase === 'result' || phase === 'break' || phase === 'end')
+      return this.wait < this.skipAt ? SKIP : NONE;
     if (!this.batting)
-      return waits
-        ? [
-            { key: 'left', text: 'Hold, let go in the green' },
-            {
-              key: '9',
-              text: FIELDS.find((f) => f.id === this.field)!.name,
-            },
-            { key: 'Esc', text: 'Pause' },
-          ]
-        : [];
-    if (phase === 'play' && play.phase === 'live')
-      return play.stroke?.sure
-        ? []
-        : [
-            { key: 'W', text: 'Run' },
-            { key: 'S', text: 'Go back' },
-          ];
-    if (!waits && !(phase === 'play' && play.phase === 'flight')) return [];
-    return [
-      { key: 'A D', text: 'Aim' },
-      { key: 'left', text: 'On the ground' },
-      { key: 'right', text: 'In the air' },
-      { key: 'Space', text: 'Block' },
-      { key: 'Esc', text: 'Pause' },
-    ];
+      return phase === 'ready' ? BOWLING : phase === 'runup' ? LET_GO : NONE;
+    if (phase === 'ready' || phase === 'runup') return BAT;
+    if (phase !== 'play') return NONE;
+    if (!play.stroke) return play.phase === 'flight' ? BAT : NONE;
+    // A sure four or six needs no legs, a missed ball gives no run.
+    if (play.stroke.sure || play.stroke.grade === 'miss') return NONE;
+    return play.running ? MORE : RUNS;
   }
   private bar(): Bar | undefined {
     const { phase } = this;
@@ -2656,6 +2646,7 @@ export class Cricket implements Session {
       own: true,
       score: scoreOf(i),
       status: `Over ${overs(i.balls)} of ${m.rules.overs} · ${this.told?.word ?? situation(m)}`,
+      keys: this.keys(),
       help: this.batting
         ? 'Mouse or A/D: turn the arrow until it is green · Click when the needle is in the green: left for a four, right for a six · Space: block · W: run · S: go back · Esc: pause'
         : 'Mouse or WASD: where it lands · 1–8 ball · 9 field · Hold left to run in, let go in the green · Esc: pause',
@@ -2669,6 +2660,7 @@ export class Cricket implements Session {
   dispose() {
     this.sharpAgain();
     this.talk.silence();
+    this.voice.leave();
     this.entrance.dispose();
     this.screen.dispose();
     for (const m of this.marks) {

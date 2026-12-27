@@ -1,0 +1,14 @@
+/* The sign with the keys stands over the small field at the right. */
+:root:has(.cricket-screen) .keys-bar {
+  bottom: 292px;
+}
+@media (max-width: 1400px) {
+  :root:has(.cricket-screen) .keys-bar {
+    bottom: 260px;
+  }
+}
+@media (max-width: 1000px) {
+  :root:has(.cricket-screen) .keys-bar {
+    bottom: 194px;
+  }
+}

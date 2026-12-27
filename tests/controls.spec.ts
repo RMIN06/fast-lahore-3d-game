@@ -2,10 +2,12 @@ import { expect as strict, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import {
   goToPlace,
+  hasCard,
   isRally,
   leaveCricket,
   playerPosition,
   startBasketball,
+  startCard,
   startCricket,
   hasPause,
   startFutsal,
@@ -73,9 +75,8 @@ test('registration: fields keep their arrows, buttons and choices use them', asy
 }) => {
   const errors = watch(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'New game' }).waitFor();
-  await press(page, 'ArrowDown');
-  expect(await focused(page)).toBe('New game');
+  // It has the focus from the start (tests/menus.spec.ts looks at every menu).
+  await expect(page.getByRole('button', { name: 'New game' })).toBeFocused();
   await press(page, 'ArrowDown');
   // The middle one of the three below the wide button.
   expect(await focused(page)).toBe('Controls');
@@ -156,8 +157,7 @@ test('walking, turning, menus, the phone and talks', async ({ page }) => {
     await press(page, 'Escape');
     const menu = page.getByRole('dialog', { name: 'Pause menu' });
     await expect(menu).toBeVisible();
-    await press(page, 'ArrowDown');
-    expect(await focused(page)).toBe('Resume');
+    await expect(menu.getByRole('button', { name: 'Resume' })).toBeFocused();
     await press(page, 'ArrowUp');
     expect(await focused(page)).toBe('Exit to title');
     await page.screenshot({ path: 'test-results/controls-pause.png' });
@@ -329,7 +329,6 @@ test('walking, turning, menus, the phone and talks', async ({ page }) => {
     const box = page.getByTestId('dialogue');
     await expect(box).toBeVisible();
     const line = await page.getByTestId('dialogue-text').textContent();
-    await press(page, 'ArrowDown');
     await expect(page.getByTestId('dialogue-option-1')).toBeFocused();
     await press(page, 'ArrowDown');
     await expect(page.getByTestId('dialogue-option-2')).toBeFocused();
@@ -375,12 +374,14 @@ test('sports and chess: arrows play the game', async ({ page }) => {
     if (id === 'futsal') await startFutsal(page);
     if (id === 'basketball') await startBasketball(page);
     if (isRally(id)) await startRally(page);
+    if (hasCard(id)) await startCard(page);
     await expect(page.getByTestId('mg-status')).not.toHaveText('Starting…');
     await page.waitForTimeout(500);
   };
   const leave = async (id = '') => {
     await press(page, 'Escape');
     if (hasPause(id)) await leaveCricket(page);
+    if (hasCard(id)) await page.getByTestId('esc-leave').click();
     await expect(page.getByTestId('mg-id')).not.toContainText(':');
   };
 
@@ -436,7 +437,7 @@ test('sports and chess: arrows play the game', async ({ page }) => {
     await expect(say).toContainText('e2');
     expect(distance(at, await playerPosition(page))).toBeLessThan(0.02);
     expect(await heading(page)).toBe(from);
-    await leave();
+    await leave('chess');
   });
   await pageStill(page, 'at the end');
   expect(errors).toEqual([]);

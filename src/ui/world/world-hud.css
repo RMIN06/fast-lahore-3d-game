@@ -219,22 +219,7 @@
   height: 20px;
 }
 
-.world-help {
-  position: absolute;
-  bottom: 20px;
-  left: 50%;
-  width: max-content;
-  max-width: min(760px, 92vw);
-  zoom: var(--ui, 1);
-  padding: 6px 14px;
-  border-radius: 8px;
-  background: #0c1130b8;
-  font-size: 14px;
-  line-height: 1.4;
-  text-align: center;
-  transform: translateX(-50%);
-}
-/* The usual key hints would lie under the help of the game. */
+/* The game has its own keys (keys-bar.css). */
 .playing-world .controls-hint {
   display: none;
 }
@@ -272,20 +257,33 @@
   font-size: 15.5px;
   line-height: 1.42;
 }
+/* The keys lie on the sign of the game (game-themes.ts). */
 .world-brief dl {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px 18px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 7px 14px;
   margin: 0;
+  padding: 11px 14px 9px;
+  border-radius: 8px;
+  background: var(--ground);
+  color: var(--ink);
 }
 .world-brief dl div {
+  display: contents;
+  font: 600 16px/1.25 var(--sign, sans-serif);
+}
+.world-brief dt {
   display: flex;
   align-items: center;
-  gap: 7px;
-  font-size: 14px;
 }
 .world-brief dd {
   margin: 0;
+}
+.world-hud .world-brief__film {
+  margin-top: 12px;
+  color: var(--marble, #f3eee4);
+  pointer-events: auto;
 }
 .world-brief__best {
   margin-top: 12px !important;
@@ -296,10 +294,18 @@
   margin-top: 15px !important;
   padding-top: 12px;
   border-top: 1px solid var(--keyline, #f3eee459);
+  display: flex;
+  align-items: center;
+  gap: 8px 20px;
   font-weight: 600;
 }
-.world-brief__go span {
-  float: right;
+.world-brief__go > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.world-brief__go > span:last-child {
+  margin-left: auto;
   color: var(--marble-dim, #b9bfdc);
   font-weight: 400;
   font-size: 14px;
@@ -539,10 +545,6 @@
   .world-brief__go {
     margin-top: 9px !important;
     padding-top: 8px;
-  }
-  .world-help {
-    bottom: 8px;
-    font-size: 12.5px;
   }
   .world-captions {
     bottom: 46px;

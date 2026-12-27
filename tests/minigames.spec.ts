@@ -2,10 +2,13 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { chooseMove } from '../src/minigames/chess/engine';
 import {
+  hasCard,
   hasPause,
   isRally,
+  leaveByMenu,
   leaveCricket,
   startBasketball,
+  startCard,
   startCricket,
   startFutsal,
   startNewGame,
@@ -95,6 +98,7 @@ async function play(page: Page, id: string, mode: string) {
   await expect(phone).toBeHidden();
   await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
   if (id === 'basketball') await startBasketball(page);
+  if (hasCard(id)) await startCard(page);
   await expect(page.getByTestId('minigame-hud')).toBeVisible();
   if (id === 'cricket') await startCricket(page);
   if (id === 'futsal') await startFutsal(page);
@@ -305,7 +309,8 @@ test('Esc always exits, from every game and mode, leaving nothing behind', async
     await goTo(page, VENUES[id]!);
     const before = await play(page, id, mode);
     await page.waitForTimeout(1500);
-    await page.keyboard.press('Escape');
+    if (hasCard(id)) await leaveByMenu(page);
+    else await page.keyboard.press('Escape');
     if (hasPause(id)) await leaveCricket(page);
     await expectClean(page, id, 'exited', before);
     // Esc left the game only: no pause menu opened.

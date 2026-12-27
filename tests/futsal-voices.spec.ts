@@ -108,7 +108,10 @@ async function setUp(page: Page) {
   const button = phone.getByTestId('play-futsal-quick');
   await expect(button).toBeEnabled();
   await button.click();
-  await expect(page.getByTestId('futsal-setup')).toBeVisible();
+  // On a slow line the screen itself takes a moment.
+  await expect(page.getByTestId('futsal-setup')).toBeVisible({
+    timeout: 30_000,
+  });
   await page.addStyleTag({
     content: '.dev-overlay { pointer-events: none; opacity: 0; }',
   });
@@ -209,5 +212,55 @@ test('Standard in English, kept from the last visit', async ({ page }) => {
   await hears(page, 'en');
   // From the first moment only these.
   expect(files).toEqual(['commentary-futsal-standard-en.bin']);
+  expect(errors).toEqual([]);
+});
+
+test('on a slow line: only what is chosen, and he speaks before all of it is here', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const errors = watch(page);
+  await listen(page);
+  await startNewGame(page);
+  // The code of the game is there already: only the voices are slow.
+  await page.evaluate(async () => {
+    await import('/src/minigames/futsal/game.ts' as string);
+  });
+  const line = await page.context().newCDPSession(page);
+  await line.send('Network.enable');
+  const names = new Map<string, string>();
+  const ends: string[] = [];
+  const nameOf = (id: string) => names.get(id) ?? '';
+  line.on('Network.requestWillBeSent', (e) => {
+    const name = /commentary-([\w-]+)\.bin/.exec(e.request.url)?.[1];
+    if (name) names.set(e.requestId, name);
+  });
+  line.on('Network.loadingFinished', (e) => {
+    if (names.has(e.requestId)) ends.push(`${nameOf(e.requestId)} whole`);
+  });
+  line.on('Network.loadingFailed', (e) => {
+    if (names.has(e.requestId)) ends.push(`${nameOf(e.requestId)} given up`);
+  });
+  await line.send('Network.emulateNetworkConditions', {
+    offline: false,
+    latency: 150,
+    downloadThroughput: 200_000 / 8,
+    uploadThroughput: 200_000 / 8,
+  });
+  await setUp(page);
+  await page.getByTestId('set-voice-2').click();
+  await page.getByTestId('set-style-0').click();
+  await expect
+    .poll(() => [...ends].sort())
+    .toEqual(['futsal-funky-en given up', 'futsal-funky-ur given up']);
+  await startFutsal(page);
+  await hears(page, 'ur');
+  // 1.2 MB at 25 KB a second: most of it is still on its way.
+  expect(ends).toHaveLength(2);
+  expect([...names.values()].sort()).toEqual([
+    'futsal-funky-en',
+    'futsal-funky-ur',
+    'futsal-standard-ur',
+  ]);
   expect(errors).toEqual([]);
 });

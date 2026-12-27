@@ -74,6 +74,23 @@ describe('chess session', () => {
     s.dispose();
   });
 
+  test('the bar shows the keys that work now', () => {
+    const { session: s } = start();
+    const keys = () => Object.fromEntries(s.hud().keys!);
+    expect(keys()).toHaveProperty('1–3');
+    s.choose(0);
+    expect(keys()['Click / drag']).toBe('pick your piece');
+    s.press(squareNamed('e2'));
+    expect(keys()['Click / drag']).toBe('move to a dot');
+    s.press(squareNamed('e4'));
+    expect(keys()).not.toHaveProperty('Enter');
+    waitForMe(s);
+    expect(keys()['Enter']).toBe('pick it');
+    s.act('resign');
+    expect(s.hud().keys).toHaveLength(2);
+    s.dispose();
+  });
+
   test('a click goes past a piece that cannot move to the one behind it', () => {
     const { session: s } = start();
     s.choose(0);

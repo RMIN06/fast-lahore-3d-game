@@ -4,13 +4,15 @@
   (speak them beat by beat, low, rising, held, shouted: one WAV for each line in
    <folder>/en and <folder>/ur, named after its id)
   python -I scripts/build-commentary.py <folder> <cricket|futsal> <standard|funky>
+  python -I scripts/build-commentary.py order      puts the finished files in order again
 
 Needs numpy, scipy and ffmpeg. The voices are made by a computer; both men are
 invented. How a line goes up and down is in the recording already, so here it only
 gets the sound of a man close to a broadcast microphone, is trimmed and brought to
 the loudness of its moment: a huge six is louder than a single. The lines of a
 language stand behind each other in one file, each an Ogg Opus file of its own;
-src/world/commentary-sheet.json tells where each begins. A recording of a real person can replace any line:
+src/world/commentary-sheet.json tells where each begins. A line can be heard as soon as
+it has arrived, so what a match begins with stands first (`turn`). A recording of a real person can replace any line:
 put it in the folder under the same name.
 """
 
@@ -61,6 +63,54 @@ FEEL = {
 LOUD = 3.5  # dB more with the greatest feeling
 
 
+# What is said first, in this order: the welcome, the toss, the first ball or kick.
+FIRST = {
+    "cricket": ["intro", "intro+", "toss", "start", "runup"],
+    "futsal": ["welcome", "welcome+", "kickoff", "pen-ready", "pen-last", "pen-goal", "pen-saved", "pen-missed"],
+}
+
+
+def turn(names: list[str], sport: str) -> list[str]:
+    """The lines as they stand in the file: one for every moment, then a second one for
+    every moment, and so on, so that on a slow line there is soon something to say for all
+    of them. The runs that are needed come last: they are for the end of a match."""
+    first = FIRST[sport]
+    slots = list(dict.fromkeys(n.rsplit("-", 1)[0] for n in names))
+
+    def place(name: str) -> tuple:
+        slot, i = name.rsplit("-", 1)
+        if slot.startswith("need-"):
+            return (1, int(i), int(slot[5:]), 0)
+        return (0, int(i), slot not in first, first.index(slot) if slot in first else slots.index(slot))
+
+    return sorted(names, key=place)
+
+
+def pack(kind: str, lines: dict[str, tuple[bytes, float]]) -> dict:
+    """Writes the file of one kind and language, and gives back its part of the sheet."""
+    cues, at = {}, 0
+    names = turn(list(lines), kind.split("-")[0])
+    for name in names:
+        packed, seconds = lines[name]
+        cues[name] = [at, len(packed), seconds]
+        at += len(packed)
+    file = f"audio/commentary-{kind}.bin"
+    (ROOT / "public" / file).write_bytes(b"".join(lines[n][0] for n in names))
+    return {"file": file, "cues": cues}
+
+
+def order(sheet: dict) -> None:
+    """No new sound: the same bytes for every line, in another place."""
+    for kind, old in sheet.items():
+        data = (ROOT / "public" / old["file"]).read_bytes()
+        lines = {n: (data[at:at + size], seconds) for n, (at, size, seconds) in old["cues"].items()}
+        sheet[kind] = new = pack(kind, lines)
+        again = (ROOT / "public" / new["file"]).read_bytes()
+        assert len(again) == len(data) and new["cues"].keys() == lines.keys()
+        assert all((again[at:at + size], s) == lines[n] for n, (at, size, s) in new["cues"].items())
+        print(f"{old['file']}: {len(lines)} lines, {len(data) / 1000:.0f} KB, every line as it was")
+
+
 def bell(x: np.ndarray, hz: float, db: float, q: float) -> np.ndarray:
     """One band of an equaliser."""
     a = 10 ** (db / 40)
@@ -99,25 +149,24 @@ def build(folder: pathlib.Path, tongue: str, kind: str) -> dict:
     with ProcessPoolExecutor(max(1, (os.cpu_count() or 2) // 3)) as pool:
         lines = list(pool.map(line, [folder / tongue / f"{n}.wav" for n in names],
                               [n.rsplit("-", 1)[0] for n in names], chunksize=8))
-    cues, at = {}, 0
-    for name, (packed, seconds) in zip(names, lines):
-        cues[name] = [at, len(packed), seconds]
-        at += len(packed)
-    file = f"audio/commentary-{kind}.bin"
-    (ROOT / "public" / file).write_bytes(b"".join(p for p, _ in lines))
+    part = pack(kind, dict(zip(names, lines)))
+    cues = part["cues"]
     long = max(cues, key=lambda k: cues[k][2])
-    print(f"{file}: {len(cues)} lines, {sum(c[2] for c in cues.values()):.0f} s, {at / 1000:.0f} KB; "
-          f"longest {long} {cues[long][2]} s")
-    return {"file": file, "cues": cues}
+    print(f"{part['file']}: {len(cues)} lines, {sum(c[2] for c in cues.values()):.0f} s, "
+          f"{sum(c[1] for c in cues.values()) / 1000:.0f} KB; longest {long} {cues[long][2]} s")
+    return part
 
 
 def main() -> None:
-    folder, kind = pathlib.Path(sys.argv[1]), "-".join(sys.argv[2:4])
     path = ROOT / "src/world/commentary-sheet.json"
     sheet = json.loads(path.read_text(encoding="utf8"))
-    for t in ("en", "ur"):
-        if (folder / t).is_dir():
-            sheet[f"{kind}-{t}"] = build(folder, t, f"{kind}-{t}")
+    if sys.argv[1:] == ["order"]:
+        order(sheet)
+    else:
+        folder, kind = pathlib.Path(sys.argv[1]), "-".join(sys.argv[2:4])
+        for t in ("en", "ur"):
+            if (folder / t).is_dir():
+                sheet[f"{kind}-{t}"] = build(folder, t, f"{kind}-{t}")
     path.write_text(json.dumps(sheet) + "\n", encoding="utf8", newline="\n")
 
 

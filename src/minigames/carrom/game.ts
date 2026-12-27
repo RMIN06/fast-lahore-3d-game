@@ -884,6 +884,7 @@ export class CarromSession implements Session {
         ? this.message || 'The coins are moving…'
         : 'Setting up the board…',
       help: 'Drag the striker along your line. Point to aim, hold the button for power, let go to flick. Keys: A D striker, ← → aim, ↑ ↓ power (Shift: finer), Enter flicks. Clear your colour, but win the queen first: pocket her, then cover her with your own coin. Esc leaves.',
+      keys: this.keys(),
       ...(ended
         ? {
             question: {
@@ -899,6 +900,43 @@ export class CarromSession implements Session {
         : {}),
       board: this.panel(),
     };
+  }
+
+  /** What works now, for the bar of keys. */
+  private keys(): NonNullable<MiniGameHud['keys']> {
+    if (this.phase === 'over')
+      return [
+        ['1', this.matchOver ? 'new match' : 'next board'],
+        ['2', 'leave the table'],
+      ];
+    if (this.phase === 'charge')
+      return [
+        [
+          this.byKey ? 'Let go of Space' : 'Let go of left mouse',
+          'flick at this power',
+        ],
+        ['Mouse / ← / →', 'aim'],
+      ];
+    if (this.phase === 'aim' && this.mine) {
+      if (this.grabbed)
+        return [
+          ['Drag', 'along your line'],
+          ['Let go of left mouse', 'leave it there'],
+        ];
+      return [
+        ['Drag / A / D', this.bad ? 'move off the coin' : 'move the striker'],
+        ['Mouse / ← / →', 'aim'],
+        ['Hold left mouse', 'power, then let go'],
+        ['↑ / ↓', 'set the power'],
+        ['Enter', 'flick'],
+        ['Shift', 'hold: aim finer'],
+      ];
+    }
+    return [
+      ['Right drag', 'turn the view'],
+      ['Wheel', 'zoom'],
+      ['C', 'look from above'],
+    ];
   }
 
   private panel(): BoardHud {

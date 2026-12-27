@@ -1,7 +1,11 @@
 import { useEffect, useRef } from 'react';
 import type { CSSProperties, MouseEvent } from 'react';
 import type { ClassroomHud, Card } from '../minigames/classroom/hud';
+import type { MiniGameId } from '../minigames/schema';
 import { useMiniGameStore } from '../state/minigame-store';
+import { Keycaps } from './Keycaps';
+import { KeysBar } from './KeysBar';
+import type { KeyLine } from './keys-parse';
 import './class-hud.css';
 
 // Screen of the classroom games: a report card, chalk-dust captions and one
@@ -10,16 +14,24 @@ import './class-hud.css';
 const share = (v: number) =>
   ({ '--share': Math.min(1, Math.max(0, v)).toFixed(3) }) as CSSProperties;
 
+const NO_KEYS: readonly KeyLine[] = [];
+
 export default function ClassHud({
+  id,
   title,
   score,
   status,
   hud,
+  keys,
+  help,
 }: {
+  id: MiniGameId;
   title: string;
   score: string;
   status: string;
   hud: ClassroomHud;
+  keys: readonly KeyLine[] | undefined;
+  help: string;
 }) {
   const choose = useMiniGameStore((s) => s.choose);
   const { clock, card, question, beat, toast } = hud;
@@ -163,15 +175,15 @@ export default function ClassHud({
 
       {hud.aim && <i className="class-hud__aim" aria-hidden />}
 
-      {hud.keys.length > 0 && (
-        <ul className="class-hud__keys">
-          {hud.keys.map((k) => (
-            <li key={k.key + k.label}>
-              <kbd>{k.key}</kbd> {k.label}
-            </li>
-          ))}
-        </ul>
-      )}
+      <KeysBar
+        id={id}
+        keys={
+          card
+            ? NO_KEYS
+            : (keys ?? hud.keys.map((k): KeyLine => [k.key, k.label]))
+        }
+        help={help}
+      />
 
       {card && <ReportCard card={card} />}
     </section>
@@ -262,7 +274,10 @@ function ReportCard({ card }: { card: Card }) {
         <ul className="class-card__keys">
           {card.keys.map((k) => (
             <li key={k.key}>
-              <kbd>{k.key}</kbd> {k.label}
+              <span>
+                <Keycaps name={k.key} />
+              </span>
+              {k.label}
             </li>
           ))}
         </ul>

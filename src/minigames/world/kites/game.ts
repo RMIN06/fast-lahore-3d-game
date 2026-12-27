@@ -6,7 +6,7 @@ import { playSound } from '../../../systems/audio-events';
 import { sunTimes } from '../../../systems/time';
 import { WEATHERS } from '../../../systems/weather';
 import { loadedCampus } from '../../../world/campus';
-import type { MiniGameContext, WorldHud } from '../../types';
+import type { MiniGameContext, MiniGameHud, WorldHud } from '../../types';
 import { bestOf, noteBest, stars } from '../best';
 import { placeAt, worldGames } from '../data';
 import { WorldGame } from '../flow';
@@ -18,6 +18,7 @@ import {
   cutPoints,
   decide,
   fly,
+  handsNow,
   heightOf,
   KITES,
   LINE,
@@ -452,6 +453,15 @@ class KiteDuel extends WorldGame {
   }
   protected help() {
     return 'A D: turn the nose · W or click: pull · S or right click: give line · Esc: leave';
+  }
+  override hud(): MiniGameHud {
+    return { ...super.hud(), keys: this.keys() };
+  }
+  /** The three keys of a kite, with what they are good for at this moment. */
+  private keys(): NonNullable<MiniGameHud['keys']> {
+    // The line is cut: nothing to hold until the next kite is up.
+    if (this.mine.loose) return [];
+    return handsNow(this.me, this.touching);
   }
   protected extra(): Omit<WorldHud, 'brief' | 'flash'> {
     const { me, he } = this;

@@ -657,6 +657,7 @@ export class ParkingSession implements Session {
           ? 'Chal pari! It runs.'
           : this.message || 'Bikes and carts roll only forwards and backwards.',
       help: 'Drag a bike with the mouse. Or: arrows (WASD) push the chosen one, arrows across it or Q E choose another. U takes back, H helps, R starts again. Esc leaves.',
+      keys: this.keysNow(),
       ...(this.phase === 'won'
         ? {
             question: {
@@ -671,6 +672,24 @@ export class ParkingSession implements Session {
         : {}),
       board: this.panel(best, game.moves),
     };
+  }
+  /** Take back, hint and the other yards have buttons with their keys. */
+  private keysNow(): [key: string, does: string][] {
+    if (this.phase === 'won') return [['1–3', 'choose']];
+    if (this.phase !== 'play') return [];
+    if (this.drag) return [['Drag', 'let go: it stays']];
+    const k = this.selected,
+      v = this.vehicles[k]!;
+    const [lo, hi] = this.game.range(k),
+      now = this.game.at[k]!;
+    const free = [
+      ...(lo < now ? [v.flat ? '←' : '↑'] : []),
+      ...(hi > now ? [v.flat ? '→' : '↓'] : []),
+    ].join(' / ');
+    const out: [string, string][] = [['Drag', 'roll a bike']];
+    if (free) out.push([free, 'roll the yellow one']);
+    out.push(['Q / E', 'choose another']);
+    return out;
   }
   private panel(best: number, moves: number): BoardHud {
     const mine = this.solved.get(this.level);

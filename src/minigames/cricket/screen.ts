@@ -1,6 +1,7 @@
 import type { Ground, Play } from './play';
 import { Tv, jump } from '../sports/tv';
 import type { Tone } from '../sports/tv';
+import './cricket.css';
 
 export type { Bar, Key, Tone } from '../sports/tv';
 

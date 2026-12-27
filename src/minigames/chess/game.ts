@@ -929,9 +929,39 @@ export class ChessSession implements Session {
       score,
       status,
       help: 'Click or drag a piece. Keys: arrows and Enter. Right drag turns the view, wheel zooms. Esc leaves.',
+      keys: this.keys(),
       ...(question ? { question } : {}),
       board: this.panel(thinking),
     };
+  }
+
+  /** What works now, for the bar of keys. */
+  private keys(): NonNullable<MiniGameHud['keys']> {
+    const view = [
+      ['Right drag', 'turn the view'],
+      ['Wheel', 'zoom'],
+    ] as const;
+    if (this.phase === 'side') return [['1–3', 'choose your side'], ...view];
+    if (this.phase === 'promote')
+      return [
+        ['1–4', 'choose the piece'],
+        ['5', 'take the move back'],
+      ];
+    if (this.phase === 'resign')
+      return [
+        ['1', 'yes, give up'],
+        ['2', 'no, play on'],
+      ];
+    if (this.phase !== 'play') return [['1–3', 'choose'], ...view];
+    if (!this.myTurn) return [...view, ['C', 'look from above']];
+    const held = this.selected !== undefined;
+    return [
+      ['Click / drag', held ? 'move to a dot' : 'pick your piece'],
+      ['Arrows', held ? 'go to a dot' : 'go to your piece'],
+      ['Enter', held ? 'move there' : 'pick it'],
+      ['H', 'show a good move'],
+      ...view,
+    ];
   }
 
   private panel(thinking: boolean): BoardHud {
