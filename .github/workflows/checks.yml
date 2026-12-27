@@ -1,0 +1,79 @@
+# Types, lint, unit tests, campus data, build and size on GitHub's computers.
+# Runs only when the branch feature/checks is pushed.
+name: Checks
+on:
+  push:
+    branches: [feature/checks]
+permissions:
+  contents: read
+concurrency:
+  group: checks
+  cancel-in-progress: true
+jobs:
+  unit:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --shard=${{ matrix.part }}/3
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run validate:campus
+      - run: npm run build
+      - run: npm run check:bundle
+  friends:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: bodies
+            what: tests/multiplayer-bodies.spec.ts
+          - name: cricket
+            what: tests/multiplayer-cricket.spec.ts
+          - name: five
+            what: tests/multiplayer-five.spec.ts tests/multiplayer-friends.spec.ts
+          - name: futsal
+            what: tests/multiplayer-futsal.spec.ts
+          - name: rally
+            what: tests/multiplayer-rally.spec.ts
+          - name: room
+            what: tests/multiplayer-room.spec.ts tests/multiplayer-screens.spec.ts
+          - name: together
+            what: tests/multiplayer-together.spec.ts
+          - name: voice
+            what: tests/multiplayer-voice.spec.ts
+          - name: smoke
+            what: tests/smoke.spec.ts tests/minigames.spec.ts
+    name: friends-${{ matrix.name }}
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      WRANGLER: ${{ github.workspace }}/../wr/node_modules/wrangler/bin/wrangler.js
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: mkdir ../wr && cd ../wr && npm init -y && npm i wrangler@4.177.0
+      - run: npx playwright test ${{ matrix.what }} --reporter=list --retries=1
