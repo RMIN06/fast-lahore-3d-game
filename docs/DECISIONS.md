@@ -850,7 +850,7 @@
 
 ## M24 faster first loading — 2026-12-28
 
-Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop, median of 3), from "Start" until the campus opens: at once 28.4 s before and 19.7 s now; after 15 s on the registration page 14.9 s before and 1.6 s now; a second visit 6.3 s and 5.9 s.
+Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop, median of 3), from "Start" until the campus opens: at once 28.4 s before and 19.7 s now; after 15 s on the registration page 14.9 s before and 1.6 s now; a second visit 6.3 s and 5.9 s. **On a fast line (50 Mbit/s) the gain is small:** at once 18.6 and 22.6 s before, 18.4 to 18.8 s now; after 15 s on the registration page 4.9 and 5.2 s before, 4.5 and 4.6 s now. There the graphics chip that builds the shaders is the limit, not the line. One stop of about 0.3 s remains in the first moment after opening.
 
 - **The shaders of the campus are asked for while it is still on its way** (`world-shaders.ts`), with samples of its materials, and surfaces that look alike share one shader. Before, about 80 were asked for only when the models were there: 11 to 13 s.
 - **Until everything is unpacked the shaders get half of the processor** (`BESIDE`), or the line stands still beside them.
