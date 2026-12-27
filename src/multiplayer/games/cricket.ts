@@ -21,6 +21,7 @@ import { Cricket } from '../../minigames/cricket/game';
 import type { Keys } from '../../minigames/cricket/keys';
 import { now, overs, situation } from '../../minigames/cricket/match';
 import type { Side } from '../../minigames/cricket/match';
+import { isNight } from '../../minigames/cricket/night';
 import { BOWLERS, US } from '../../minigames/cricket/people';
 import type { BallKind, Batter } from '../../minigames/cricket/people';
 import { FIELDING } from '../../minigames/cricket/play';
@@ -371,9 +372,9 @@ export class SharedCricket extends Cricket {
     };
     return [file(own, 0), file(own ? 0 : 1, 2), men.every(Boolean)];
   }
-  /** The light of the hour, for everybody. */
+  /** The same light for everybody; at night the lamps are on. */
   protected override lamps() {
-    this.chosen = { ...this.chosen, light: undefined };
+    this.chosen = { ...this.chosen, light: isNight() ? 'lit' : undefined };
     super.lamps();
   }
   /** No questions: the seed has tossed, and the first ball is in the constructor. */
