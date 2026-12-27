@@ -146,10 +146,10 @@ export class Duel implements Session {
   readonly ownsCamera = true;
   readonly stage: Stage;
   readonly hoop: Hoop;
-  readonly you: Man;
+  you: Man;
   /** The chosen one of `foes`. */
   them: Man;
-  private readonly foes: readonly Man[];
+  protected readonly foes: readonly Man[];
   readonly f = new Flight(BALLS.basketball);
   phase: Phase = 'menu';
   match: DuelMatch = newDuel(11);
@@ -165,30 +165,30 @@ export class Duel implements Session {
 
   private readonly screen = new HoopScreen('basketball');
   private readonly pause: Pause;
-  private readonly entrance: Entrance;
+  protected readonly entrance: Entrance;
   private readonly arrival = new Arrival();
   private readonly replay: Replay;
   private readonly path: Path;
   private readonly shown: Object3D;
   private chosen = readKept(KEY, schema, { level: 0, points: 1, foe: 0 });
-  private plan: LevelPlan = LEVELS.easy;
+  protected plan: LevelPlan = LEVELS.easy;
   /** Seconds in this phase. */
   private t = 0;
-  private done: MiniGameResult | undefined;
-  private away = 0;
+  protected done: MiniGameResult | undefined;
+  protected away = 0;
   private planIn = 0;
   /** Seconds since the shot left, who shot and what it is worth. */
-  private flying = 0;
+  protected flying = 0;
   /** Seconds that nobody has got the ball. */
   private lost = 0;
-  private from: { man: Man; shot: Shot; points: number } | undefined;
+  protected from: { man: Man; shot: Shot; points: number } | undefined;
   private touched = false;
   /** For tests: 0 the good shot could not go in, 1 it touches, 2 clean. */
   tested = 2;
   /** The ball goes over from the air into the hands. */
   private readonly caught = new Vector3();
   private glue = 0;
-  private next: Side = 'you';
+  protected next: Side = 'you';
   private repeat = false;
   /** Words on the screen, and how long they stay. */
   private told: { word: string; sub: string; tone: Tone; sort: string } = {
@@ -197,7 +197,7 @@ export class Duel implements Session {
     tone: 'plain',
     sort: '',
   };
-  private toldFor = 0;
+  protected toldFor = 0;
   private hint = '';
   private hintFor = 0;
   // ---- the computer's head
@@ -218,9 +218,9 @@ export class Duel implements Session {
   // ---- camera
   private readonly dir = new Vector3();
   private readonly focus = new Vector3();
-  private cut = true;
+  protected cut = true;
 
-  constructor(private readonly ctx: MiniGameContext) {
+  constructor(protected readonly ctx: MiniGameContext) {
     const court = basketballCourt(ctx.venue);
     const stage = (this.stage = new Stage(ctx, court, 5));
     stage.watch('basketball');
@@ -236,7 +236,32 @@ export class Duel implements Session {
     this.f.floor = court.y;
     this.f.onGround = (speed) => this.hoop.ground(this.f, speed);
     this.path = new Path(this.f);
-    this.you = new Man(
+    [this.you, this.foes] = this.people();
+    this.them = this.foes[this.chosen.foe] ?? this.foes[0]!;
+    for (const m of [this.you, ...this.foes])
+      m.h.onBounce = () =>
+        stage.sound('ball-bounce', this.f, {
+          ball: 'basketball',
+          surface: 'concrete',
+          strength: m.h.cross ? 0.42 : 0.32,
+        });
+    this.replay = new Replay();
+    this.entrance = new Entrance(stage, this.hoop.a - 5.4);
+    this.pause = new Pause(
+      ctx,
+      () => [
+        ['Play again', () => this.restart()],
+        ['Settings', () => this.menu()],
+      ],
+      () => this.phase !== 'menu',
+    );
+    this.menu();
+  }
+
+  /** You, and everybody who can stand against you. */
+  protected people(): [Man, readonly Man[]] {
+    const { stage, ctx } = this;
+    const you = new Man(
       'you',
       stage.athlete(
         'basketball-you',
@@ -248,7 +273,7 @@ export class Duel implements Session {
       ),
       ctx.random,
     );
-    this.foes = FOES.map(
+    const foes = FOES.map(
       (foe, i) =>
         new Man(
           'them',
@@ -264,31 +289,13 @@ export class Duel implements Session {
           ctx.random,
         ),
     );
-    this.them = this.foes[this.chosen.foe]!;
-    for (const m of [this.you, ...this.foes])
-      m.h.onBounce = () =>
-        stage.sound('ball-bounce', this.f, {
-          ball: 'basketball',
-          surface: 'concrete',
-          strength: m.h.cross ? 0.42 : 0.32,
-        });
-    this.replay = new Replay(this.you.who);
-    this.entrance = new Entrance(stage, this.hoop.a - 5.4);
-    this.pause = new Pause(
-      ctx,
-      () => [
-        ['Play again', () => this.restart()],
-        ['Settings', () => this.menu()],
-      ],
-      () => this.phase !== 'menu',
-    );
-    this.menu();
+    return [you, foes];
   }
 
-  private get men() {
+  protected get men() {
     return [this.you, this.them] as const;
   }
-  private man(s: Side) {
+  protected man(s: Side) {
     return s === 'you' ? this.you : this.them;
   }
   private rival(m: Man) {
@@ -297,7 +304,7 @@ export class Duel implements Session {
 
   // ------------------------------------------------------------------- menu
 
-  private menu() {
+  protected menu() {
     const { stage, you } = this;
     this.pause.close();
     this.phase = 'menu';
@@ -414,7 +421,7 @@ export class Duel implements Session {
 
   // ------------------------------------------------------------------ words
 
-  private tell(
+  protected tell(
     word: string,
     sub = '',
     tone: Tone = 'plain',
@@ -424,13 +431,13 @@ export class Duel implements Session {
     this.told = { word, sub, tone, sort };
     this.toldFor = s;
   }
-  private say(hint: string, s = 2) {
+  protected say(hint: string, s = 2) {
     this.hint = hint;
     this.hintFor = s;
   }
 
   /** The one way of everything that happens. */
-  private moment(m: Moment) {
+  protected moment(m: Moment) {
     this.onMoment?.(m);
     const { crowd } = this.stage;
     const mine = 'by' in m && m.by === 'you';
@@ -518,7 +525,7 @@ export class Duel implements Session {
   private toRing(m: { x: number; z: number }) {
     return Math.hypot(this.rim[0] - m.x, this.rim[2] - m.z);
   }
-  private isOutside(m: { x: number; z: number }) {
+  protected isOutside(m: { x: number; z: number }) {
     const { stage } = this;
     return outside(
       stage.a(m.x, m.z),
@@ -557,7 +564,7 @@ export class Duel implements Session {
   // ----------------------------------------------------------------- phases
 
   /** Both to the top; the one without the ball passes it over. */
-  private check(ball: Side) {
+  protected check(ball: Side) {
     const { stage, hoop } = this;
     this.phase = 'check';
     this.t = 0;
@@ -599,7 +606,7 @@ export class Duel implements Session {
     this.jumpAt = undefined;
     this.faked = 0;
     this.sees.copy(this.you.at);
-    this.replay.clear(this.them.who);
+    this.replay.clear(this.you.who, this.them.who);
     const { x, z } = this.you.at;
     this.ctx.player.teleport([x, stage.court.y, z]);
     this.moment({ what: 'check', ball });
@@ -657,7 +664,7 @@ export class Duel implements Session {
     }
   }
 
-  private score(by: Man, points: number) {
+  protected score(by: Man, points: number) {
     const { match, from } = this;
     basket(match, by.side, points);
     const other = this.rival(by);
@@ -708,7 +715,7 @@ export class Duel implements Session {
     }
     if (this.t > 2 || (this.t > 0.5 && this.skips())) this.goOn();
   }
-  private goOn() {
+  protected goOn() {
     const won = winnerOf(this.match);
     if (!won) {
       this.check(this.next);
@@ -815,7 +822,11 @@ export class Duel implements Session {
 
   // ----------------------------------------------------------------- tricks
 
-  private crossover(m: Man, how: Cross) {
+  /** The other one is moved by the computer; a friend decides for himself. */
+  protected get robot() {
+    return true;
+  }
+  protected crossover(m: Man, how: Cross) {
     const { h, who } = m;
     if (h.pose !== 'dribble' || h.cross) return;
     const old = h.side;
@@ -873,6 +884,7 @@ export class Duel implements Session {
     const { random } = this.ctx;
     this.faked += 1;
     const bit =
+      this.robot &&
       d < 2.6 &&
       guard.free &&
       random() < (this.plan.fooled + 0.12 * this.foe.block) / this.faked;
@@ -892,7 +904,7 @@ export class Duel implements Session {
     m.h.act(q.x < -0.1 ? BLOCK_LEFT : BLOCK);
     m.h.up = 0;
   }
-  private reach(m: Man) {
+  protected reach(m: Man) {
     const o = this.owner;
     if (!o || o === m) return;
     m.who.local(p.set(this.f.x, this.f.y, this.f.z), q);
@@ -926,8 +938,12 @@ export class Duel implements Session {
       });
       return;
     }
-    // Knocked away, towards the one who was quicker.
+    this.steals(m, o);
+  }
+  /** Knocked away, towards the one who was quicker. */
+  protected steals(m: Man, o: Man) {
     const { f } = this;
+    const { random } = this.ctx;
     const dx = m.at.x - o.at.x,
       dz = m.at.z - o.at.z,
       l = Math.hypot(dx, dz) || 1;
@@ -968,7 +984,7 @@ export class Duel implements Session {
     if (m === this.you) return this.plan.green;
     return this.foe.shot * (kind === 'layup' ? 1.1 : 1);
   }
-  private shoot(m: Man, plan?: number) {
+  protected shoot(m: Man, plan?: number) {
     const kind = this.kindOf(m);
     const d = this.toRing(m.at);
     const pressure = this.pressure(m);
@@ -1059,12 +1075,11 @@ export class Duel implements Session {
   }
 
   /** The ball leaves the hand (after the bodies of this frame were solved). */
-  private letGo(m: Man) {
+  protected letGo(m: Man) {
     const shot = m.shot!;
     if (shot.at === undefined || m.who.t < shot.motion.contact - 0.012) return;
     const { f, stage } = this;
     const { random } = this.ctx;
-    const guard = this.rival(m);
     const outcome = (shot.outcome = judge(
       shot.at,
       shot.zone,
@@ -1084,32 +1099,8 @@ export class Duel implements Session {
       outside: shot.outside,
     });
     // ---- a hand on it?
-    const jump = guard.blocks;
-    const gap = flat(guard.at, m.at);
-    const easy = guard === this.you ? WINDOW[this.level] : 0.1;
-    if (
-      jump !== undefined &&
-      Math.abs(jump - 0.36) < easy &&
-      gap < (shot.kind === 'fadeaway' ? 0.9 : 1.15) &&
-      (this.front(m, guard) > 0.1 || gap < 0.95)
-    ) {
-      const dx = m.at.x - guard.at.x,
-        dz = m.at.z - guard.at.z,
-        l = Math.hypot(dx, dz) || 1,
-        s = (random() - 0.5) * 4;
-      f.place(f.x, f.y, f.z);
-      f.launch(
-        (dx / l) * 3.4 - (dz / l) * s,
-        1.4,
-        (dz / l) * 3.4 + (dx / l) * s,
-        6,
-        0,
-        6,
-      );
-      this.place = 'loose';
-      this.from = undefined;
-      stage.sound('ball-catch', f, { strength: 1 });
-      this.moment({ what: 'block', by: guard.side });
+    if (this.stops(m, shot)) {
+      this.swat(m);
       return;
     }
     // ---- to the ring, short, or long
@@ -1144,6 +1135,43 @@ export class Duel implements Session {
     stage.sound('swing', f, { strength: 0.25 });
   }
 
+  /** The other one has jumped in time. */
+  protected stops(m: Man, shot: Shot): boolean {
+    const guard = this.rival(m);
+    const jump = guard.blocks;
+    const gap = flat(guard.at, m.at);
+    const easy = guard === this.you ? WINDOW[this.level] : 0.1;
+    return (
+      jump !== undefined &&
+      Math.abs(jump - 0.36) < easy &&
+      gap < (shot.kind === 'fadeaway' ? 0.9 : 1.15) &&
+      (this.front(m, guard) > 0.1 || gap < 0.95)
+    );
+  }
+  /** His hand is on the ball of `m`. */
+  protected swat(m: Man) {
+    const { f, stage } = this;
+    const { random } = this.ctx;
+    const guard = this.rival(m);
+    const dx = m.at.x - guard.at.x,
+      dz = m.at.z - guard.at.z,
+      l = Math.hypot(dx, dz) || 1,
+      s = (random() - 0.5) * 4;
+    f.place(f.x, f.y, f.z);
+    f.launch(
+      (dx / l) * 3.4 - (dz / l) * s,
+      1.4,
+      (dz / l) * 3.4 + (dx / l) * s,
+      6,
+      0,
+      6,
+    );
+    this.place = 'loose';
+    this.from = undefined;
+    stage.sound('ball-catch', f, { strength: 1 });
+    this.moment({ what: 'block', by: guard.side });
+  }
+
   // --------------------------------------------------------------- the ball
 
   private fly(dt: number) {
@@ -1172,7 +1200,7 @@ export class Duel implements Session {
     const low = f.y < this.rim[1] - 0.35 && f.vy < 0;
     if (low && this.flying > 0.3) this.missed();
   }
-  private missed() {
+  protected missed() {
     const { man, shot } = this.from!;
     this.place = 'loose';
     this.moment({
@@ -1189,7 +1217,7 @@ export class Duel implements Session {
       (this.place === 'shot' && this.touched && this.flying > 0.5)
     );
   }
-  private grabs(m: Man) {
+  protected grabs(m: Man) {
     if (this.owner || !this.toGet || m.shy > 0 || m.stun > 0 || this.away > 0)
       return;
     const { f, stage } = this;
@@ -1206,7 +1234,11 @@ export class Duel implements Session {
       m.who.t = 0.08;
       soft = 0.18;
     }
-    if (!soft) return;
+    if (soft) this.got(m, soft);
+  }
+  /** He has the loose ball. */
+  protected got(m: Man, soft: number) {
+    const { f, stage } = this;
     const shot = this.from;
     const own = shot?.man === m;
     if (shot && this.place === 'shot') this.missed();
@@ -1248,7 +1280,7 @@ export class Duel implements Session {
 
   // -------------------------------------------------------------------- you
 
-  private play(dt: number) {
+  protected play(dt: number) {
     const { you, them } = this;
     const { input } = this.ctx;
     const { forward, right } = input.axes();
@@ -1356,7 +1388,7 @@ export class Duel implements Session {
     const { random } = this.ctx;
     return (random() + random() + random() - 1.5) * 1.15;
   }
-  private think(dt: number) {
+  protected think(dt: number) {
     const { them, you } = this;
     const { who, h } = them;
     if (them.shot) {
@@ -1751,7 +1783,7 @@ export class Duel implements Session {
     this.words();
   }
 
-  private finish() {
+  protected finish() {
     const { you, them } = this.match;
     this.done = {
       summary: `You ${you > them ? 'won' : 'lost'} ${you}–${them} against ${this.foe.name}`,
@@ -1876,7 +1908,7 @@ export class Duel implements Session {
     this.hinted = this.ctx.input.time;
     return STEAL_NOW;
   }
-  private words() {
+  protected words() {
     const { screen, match, you, foe, owner, phase } = this;
     if (phase === 'menu') {
       screen.duel(undefined);
