@@ -237,6 +237,16 @@ export interface VehicleField {
   take: (index: number) => void;
   /** Leans one on its wheels (rad): sideways and nose up. A knock, an alarm. */
   rock: (index: number, roll: number, pitch: number) => void;
+  /** Somebody has pushed it: it is drawn here now. Does nothing yet. */
+  move: (
+    index: number,
+    x: number,
+    z: number,
+    yaw: number,
+    lean: number,
+  ) => void;
+  /** This one is at its place again. */
+  back: (index: number) => void;
   /** All of them back in their places. */
   home: () => void;
 }
@@ -271,6 +281,8 @@ export function makeVehicles(
       spots,
       take: () => {},
       rock: () => {},
+      move: () => {},
+      back: () => {},
       home: () => {},
     };
 
@@ -452,17 +464,22 @@ export function makeVehicles(
       o.updateMatrix();
       write(index, o.matrix);
     },
-    home() {
-      spots.forEach((s, i) => {
-        o.scale.set(SHADE[s.kind][0], 1, SHADE[s.kind][1]);
-        o.position.set(s.x, (s.y ?? 0.05) + 0.012, s.z);
-        o.rotation.set(0, s.r, 0);
-        o.updateMatrix();
-        shade.setMatrixAt(i, o.matrix);
-        o.scale.setScalar(1);
-        field.rock(i, 0, 0);
-      });
+    move() {},
+    back(index) {
+      const s = spots[index];
+      if (!s) return;
+      taken.delete(nameOf(s));
+      o.scale.set(SHADE[s.kind][0], 1, SHADE[s.kind][1]);
+      o.position.set(s.x, (s.y ?? 0.05) + 0.012, s.z);
+      o.rotation.set(0, s.r, 0);
+      o.updateMatrix();
+      shade.setMatrixAt(index, o.matrix);
       shade.instanceMatrix.needsUpdate = true;
+      o.scale.setScalar(1);
+      field.rock(index, 0, 0);
+    },
+    home() {
+      spots.forEach((_, i) => field.back(i));
     },
   };
   parkedField.current = field;

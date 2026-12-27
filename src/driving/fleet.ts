@@ -37,6 +37,8 @@ export interface Parked {
 /** One that is real: driven now, or left where somebody got out. */
 export interface Vehicle {
   id: string;
+  /** The parking place it came from (`Parked.id`); undefined: a game has placed it. */
+  home?: string | undefined;
   spec: VehicleSpec;
   motion: Motion;
   colour: number;
@@ -124,7 +126,12 @@ export class Fleet {
   readonly real: Vehicle[] = [];
   private readonly owner = new Map<number, Parked[]>();
   private readonly bodies: RAPIER.RigidBody[] = [];
-  private readonly undo: (() => void)[] = [];
+  /** Brings the picture of a piece of furniture back. */
+  private readonly undo = new Map<Parked, () => void>();
+  /** A box of its own that only waits while the vehicle is away. */
+  private readonly empty = new Map<Parked, number>();
+  /** Boxes that stand on the campus, vehicles or not. */
+  private readonly things = new Set<number>();
   /** Boxes of the campus that are switched off, and those made here. */
   private readonly off: number[] = [];
   private readonly own = new Set<number>();
@@ -174,6 +181,7 @@ export class Fleet {
     const yard = this.parked.filter((p) => p.field !== undefined);
     for (const [id, c] of colliders) {
       if (!id.startsWith('solid:')) continue;
+      this.things.add(c.handle);
       const size = c.halfExtents();
       if (!size || size.y < 0.4 || size.y > 1.1) continue;
       const at = c.translation(),
@@ -228,31 +236,58 @@ export class Fleet {
   /** A parked one becomes real; its picture there and its box go. */
   take(p: Parked): Vehicle {
     p.gone = true;
-    if (p.field !== undefined) {
-      parkedField.current?.take(p.field);
-      for (const [handle, list] of this.owner) {
-        if (!list.includes(p)) continue;
-        this.world.getCollider(handle)?.setEnabled(false);
-        if (!this.own.has(handle)) this.off.push(handle);
-        this.owner.delete(handle);
-        // The others of the row each get their own.
-        for (const other of list) {
-          if (other === p || other.gone) continue;
-          const made = this.box(SPECS[other.kind], other);
-          this.bodies.push(made.body);
-          this.owner.set(made.handle, [other]);
-          this.own.add(made.handle);
-        }
-      }
-    } else if (p.model) {
-      this.undo.push(
+    if (p.field !== undefined) parkedField.current?.take(p.field);
+    else if (p.model) {
+      this.undo.set(
+        p,
         takeAway(p.model as Parameters<typeof takeAway>[0], p.x, p.z),
       );
       driver.rig?.clearFurniture(p.model, p.x, p.z);
     }
+    for (const [handle, list] of this.owner) {
+      if (!list.includes(p)) continue;
+      this.world.getCollider(handle)?.setEnabled(false);
+      if (!this.own.has(handle)) this.off.push(handle);
+      this.owner.delete(handle);
+      if (list.length === 1) this.empty.set(p, handle);
+      // The others of the row each get their own.
+      for (const other of list)
+        if (other !== p && !other.gone) this.ownBox(other);
+    }
     const v = this.add(p.kind, p, p.colour);
+    v.home = p.id;
     v.stand = p.kind === 'bike' ? 1 : 0;
     return v;
+  }
+  private ownBox(p: Parked): void {
+    const made = this.box(SPECS[p.kind], p);
+    this.bodies.push(made.body);
+    this.owner.set(made.handle, [p]);
+    this.own.add(made.handle);
+  }
+
+  /** The parking place `id` has its vehicle again; the real one is gone already. */
+  back(id: string): void {
+    const p = this.parked.find((q) => q.id === id);
+    if (!p?.gone) return;
+    p.gone = false;
+    if (p.field !== undefined) parkedField.current?.back(p.field);
+    this.undo.get(p)?.();
+    this.undo.delete(p);
+    const handle = this.empty.get(p);
+    this.empty.delete(p);
+    if (handle === undefined) return this.ownBox(p);
+    this.world.getCollider(handle)?.setEnabled(true);
+    this.owner.set(handle, [p]);
+  }
+
+  readonly isThing = (handle: number): boolean => this.things.has(handle);
+
+  /** Boxes made here for the vehicles of the campus, not for those of a game. */
+  boxes(): { bodies: number; colliders: number } {
+    let n = this.bodies.length;
+    for (const v of this.real) if (v.body && v.home !== undefined) n += 1;
+    return { bodies: n, colliders: n };
   }
 
   add(

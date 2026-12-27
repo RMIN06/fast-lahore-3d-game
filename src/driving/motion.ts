@@ -1,3 +1,4 @@
+import type { Struck } from './events';
 import type { VehicleSpec } from './specs';
 
 // How a car or motorbike moves: an arcade model with weight. It lives on the
@@ -22,6 +23,20 @@ export interface Contact {
   pz: number;
   /** What it is: '' a wall, 'person', or the id of a parked vehicle. */
   what: string;
+  /** More about what has no name; undefined: a wall. */
+  kind?: Struck | undefined;
+  /** Without a mass (t) the other one is infinitely heavy. */
+  mass?: number | undefined;
+  /** Its speed (m/s). */
+  vx?: number | undefined;
+  vz?: number | undefined;
+  /** Which of the vehicles that slide it is. */
+  id?: string | undefined;
+}
+/** The lists are used again: nothing of the contact before may stay. */
+export function plainContact(k: Contact): void {
+  k.what = '';
+  k.kind = k.mass = k.vx = k.vz = k.id = undefined;
 }
 /** The world as the vehicle feels it. */
 export interface Surroundings {
@@ -45,7 +60,11 @@ export interface Hit {
   speed: number;
   x: number;
   z: number;
+  /** Out of the obstacle. */
+  nx: number;
+  nz: number;
   what: string;
+  kind: Struck | undefined;
 }
 
 /** More than this up or down within PROBE metres is a stair, a wall or an edge: no way. */
@@ -447,12 +466,20 @@ export class Motion {
       rub = near(along, 0, (0.18 * j) / mass) - along;
     this.vx += tx * rub;
     this.vz += tz * rub;
-    if (first) this.hit(-into, k.px, k.pz, k.what);
+    if (first) this.hit(-into, k);
   }
 
-  private hit(speed: number, x: number, z: number, what: string): void {
+  private hit(speed: number, k: Contact): void {
     if (speed < 0.35 || this.hits.length > 7) return;
-    this.hits.push({ speed, x, z, what });
+    this.hits.push({
+      speed,
+      x: k.px,
+      z: k.pz,
+      nx: k.nx,
+      nz: k.nz,
+      what: k.what,
+      kind: k.kind,
+    });
   }
 
   /** Height and slope from the ground under the wheels. */

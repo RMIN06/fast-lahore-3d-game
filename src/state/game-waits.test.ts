@@ -14,7 +14,13 @@ afterEach(() => {
 });
 
 test('a game stands still behind the pause menu and every page of it', () => {
-  for (const page of ['pause', 'settings', 'controls', 'wasted'] as const) {
+  for (const page of [
+    'pause',
+    'settings',
+    'controls',
+    'wasted',
+    'accident',
+  ] as const) {
     expect(PAUSING).toContain(page);
     useAppStore.setState({ overlay: page });
     expect(gameWaits(), page).toBe(true);

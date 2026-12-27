@@ -1,5 +1,6 @@
 import type { VehicleKind } from '../realism/manifest';
 import type { Vec3 } from '../systems/player-controller';
+import type { Circle } from './parts';
 import type { Drive } from './drive';
 
 // What other games may ask of driving (the escape from F Block, the friend with
@@ -85,3 +86,24 @@ export function leave(atOnce = false): void {
 /** The nearest vehicle one could take now, within `reach` metres. */
 export const nearest = (at: Vec3, reach = 30): VehicleNow | undefined =>
   drive?.nearest(at, reach);
+
+/** For drive.ts: see `alsoPeople`. */
+export const gamePeople = new Set<() => Iterable<Circle>>();
+/**
+ * Runners of a game, as circles: vehicles brake for them as for everybody else.
+ * Asked once per picture; the result takes them out again.
+ */
+export function alsoPeople(f: () => Iterable<Circle>): () => void {
+  gamePeople.add(f);
+  return () => void gamePeople.delete(f);
+}
+/**
+ * Boxes in the physics that belong to vehicles of the campus, for the count of
+ * what a game leaves behind. One that a game has placed itself is not in it.
+ */
+export const vehicleBoxes = (): { bodies: number; colliders: number } =>
+  drive?.boxes() ?? { bodies: 0, colliders: 0 };
+/** Every vehicle back at its place and whole, or only the one of the place `id`. */
+export function home(id?: string): void {
+  drive?.home(id);
+}

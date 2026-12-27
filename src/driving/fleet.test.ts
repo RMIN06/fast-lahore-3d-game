@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { readFileSync } from 'node:fs';
+import { Group } from 'three';
+import { MiniGameRunner } from '../minigames/runner';
+import type { MiniGameDef, Session } from '../minigames/types';
 import type { Manifest } from '../realism/manifest';
 import { parkedField } from '../realism/vehicles';
 import { campusBounds } from '../systems/campus-geometry';
@@ -17,6 +20,7 @@ import { Around } from './around';
 import { pushOut } from './dodge';
 import { exitPlace } from './exit';
 import { Fleet, placeInView } from './fleet';
+import type { Vehicle } from './fleet';
 import { SPECS } from './specs';
 import { vehicleLines } from './walls';
 import { driver } from './hook';
@@ -24,7 +28,8 @@ import { driver } from './hook';
 // Parked vehicles become real ones: the box of the one goes, the others stay.
 
 let fleet: Fleet, world: World, furniture: FurnitureSwitch;
-const gone: number[] = [];
+const gone: number[] = [],
+  here: number[] = [];
 let shape: RAPIER.Ball, rapier: Rapier;
 beforeAll(async () => {
   const { campus } = loadedCampus;
@@ -55,6 +60,7 @@ beforeAll(async () => {
           .vehicles ?? [],
     ),
     take: (i: number) => void gone.push(i),
+    back: (i: number) => void here.push(i),
     home: () => undefined,
   } as unknown as typeof parkedField.current;
   driver.rig = {
@@ -142,6 +148,63 @@ describe('the vehicles of the campus', () => {
     fleet.remove(v);
     expect(world.colliders.len()).toBe(n);
     expect(world.bodies.len()).toBe(bodies);
+  });
+
+  test('back at its place: picture and box, also out of a row and in a basement', () => {
+    const open = fleet.parked.filter((q) => !q.gone && q.y > -1);
+    const row = open.filter((q) => q.kind === 'bike'),
+      car = open.find((q) => q.kind === 'sedan')!,
+      low = fleet.parked.find(
+        (q) => !q.gone && q.kind === 'hatch' && q.y < -1,
+      )!;
+    furniture.update([low.x, low.y, low.z]);
+    for (const p of [row[row.length - 1]!, car, low])
+      // Twice: the second time it has the box of the first time.
+      for (let i = 0; i < 2; i += 1) {
+        const v = fleet.take(p);
+        expect(v.home).toBe(p.id);
+        fleet.remove(v);
+        world.step();
+        expect(blocked(p), `${p.id} away`).toBe(false);
+        fleet.back(p.id);
+        world.step();
+        expect(blocked(p), `${p.id} back`).toBe(true);
+        expect(p.gone).toBe(false);
+        if (p.field !== undefined) expect(here).toContain(p.field);
+      }
+  });
+
+  test('a car taken and left during a game is no leak, one of the game is', () => {
+    const runner = new MiniGameRunner(
+      () => world,
+      new Group(),
+      () => 0,
+      () => fleet.boxes(),
+    );
+    const session = {
+      result: () => undefined,
+      dispose: () => undefined,
+    } as unknown as Session;
+    const def = { start: () => session } as unknown as MiniGameDef;
+    const play = (what: () => void) => {
+      runner.start(def, '', {} as Parameters<typeof runner.start>[2]);
+      what();
+      const { bodies, colliders } = runner.stop()!;
+      return [bodies, colliders];
+    };
+    const row = fleet.parked.filter(
+      (q) => !q.gone && q.kind === 'bike' && q.y > -1,
+    );
+    const p = row[Math.floor(row.length / 3)]!;
+    expect(play(() => fleet.settle(fleet.take(p)))).toEqual([0, 0]);
+    let mine: Vehicle | undefined;
+    expect(
+      play(() => {
+        mine = fleet.add('van', { x: 0, y: 0, z: 0, yaw: 1 }, 0xffffff);
+        fleet.settle(mine);
+      }),
+    ).toEqual([1, 1]);
+    fleet.remove(mine!);
   });
 });
 

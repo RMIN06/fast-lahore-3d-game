@@ -41,6 +41,7 @@ import { CameraFx, CameraRest } from '../fx/CameraFx';
 import { ScreenFx } from '../fx/ScreenFx';
 import { GameEscMenu, GoalLine, StartCard } from '../ui/StartCard';
 import { Overlays } from '../ui/Overlays';
+import '../ui/corner.css';
 import { usePlayerStore } from '../state/player-store';
 import { useAppStore } from '../state/app-store';
 import { useDebugStore } from '../state/debug-store';
@@ -57,6 +58,9 @@ const GroupPhotoHud = lazy(() => import('../group-photo/GroupPhotoHud'));
 const Driving = lazy(() => import('../driving/Driving'));
 const DrivingHud = lazy(() => import('../driving/DrivingHud'));
 const ConductHud = lazy(() => import('../ui/ConductHud'));
+const HealthHud = lazy(() => import('../ui/HealthHud'));
+const Accident = lazy(() => import('../ui/Accident'));
+const MiniMap = lazy(() => import('../ui/MiniMap'));
 
 const DevOverlay = import.meta.env.DEV
   ? lazy(() => import('../dev/DevOverlay'))
@@ -211,6 +215,9 @@ function Screens() {
           <GroupPhotoHud />
           <DrivingHud />
           <ConductHud />
+          <MiniMap />
+          <HealthHud />
+          <Accident />
         </Suspense>
       )}
       <WorldOffers />

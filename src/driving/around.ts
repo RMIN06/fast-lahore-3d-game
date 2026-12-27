@@ -10,8 +10,10 @@ import {
 } from '../systems/furniture-colliders';
 import { boxOnCircle, boxOnLine } from './walls';
 import type { Box2, Line } from './walls';
+import { plainContact } from './motion';
 import type { Contact, GroundAt, Motion, Surroundings } from './motion';
 import type { ExitWorld, Spot } from './exit';
+import { soft } from './soft';
 import type { VehicleSpec } from './specs';
 
 // The campus as a vehicle meets it: rays down for the ground, a box for the
@@ -35,6 +37,8 @@ export class Around implements Surroundings, ExitWorld {
   readonly people: Person[] = [];
   /** Names a parked vehicle by its collider. */
   nameOf: (handle: number, x: number, z: number) => string = () => '';
+  /** Something that stands on the campus (bench, trunk, hedge), no wall of a building. */
+  isThing: (handle: number) => boolean = () => false;
   private readonly down: RAPIER.Ray;
   private readonly flat: RAPIER.Ray;
   private readonly near: Line[] = [];
@@ -90,6 +94,7 @@ export class Around implements Surroundings, ExitWorld {
     const { spec } = v;
     const { box, at, turn, found } = this;
     let n = 0;
+    for (const o of out) plainContact(o);
     box.hx = spec.half[0];
     box.hz = spec.half[1];
     box.yaw = v.yaw;
@@ -147,6 +152,7 @@ export class Around implements Surroundings, ExitWorld {
     );
     for (const c of found) {
       if (n >= out.length) break;
+      if (soft.isSoft(c.handle, v)) continue;
       const k = c.contactShape(shape, at, turn, 0.01);
       if (!k || k.distance > 0) continue;
       const { x, y, z } = k.normal1;
@@ -167,10 +173,9 @@ export class Around implements Surroundings, ExitWorld {
       o.depth = Math.min(0.25, -k.distance / flat);
       o.px = k.point1.x;
       o.pz = k.point1.z;
-      o.what =
-        c.collisionGroups() === FURNITURE_GROUPS
-          ? this.nameOf(c.handle, o.px, o.pz)
-          : '';
+      const furniture = c.collisionGroups() === FURNITURE_GROUPS;
+      o.what = furniture ? this.nameOf(c.handle, o.px, o.pz) : '';
+      if (!o.what && (furniture || this.isThing(c.handle))) o.kind = 'thing';
       n += 1;
     }
     return n;
