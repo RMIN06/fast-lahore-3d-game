@@ -597,8 +597,9 @@ export class Cricket implements Session {
     return lightOf(this.chosen.light, isNight());
   }
   private lamps() {
-    if (JOINED.light)
-      this.lampsOff = lightUp(this.ground, this.light, this.stage.root);
+    if (!JOINED.light) return;
+    this.lampsOff = lightUp(this.ground, this.light, this.stage.root);
+    this.talk.lamps = this.light === 'lit';
   }
   /** A choice of the setup screen, or its button. */
   act(id: string) {

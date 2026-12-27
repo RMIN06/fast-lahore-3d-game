@@ -335,7 +335,7 @@ describe('a cricket match from the first question to the last ball', () => {
     }
   }, 30_000);
 
-  test('the light is a row of the setup once it is joined', () => {
+  test('the light is a row of the setup; the voices praise only lamps that are on', () => {
     JOINED.light = true;
     try {
       const robot = new Robot({ seed: 1 });
@@ -344,11 +344,13 @@ describe('a cricket match from the first question to the last ball', () => {
       expect(row().options.length).toBeGreaterThan(1);
       game.act(`light:${row().options.length - 1}`);
       expect(row().at).toBe(row().options.length - 1);
+      expect(game.talk.lamps).toBe(true);
       game.act('light:0');
       expect(row().at).toBe(0);
+      expect(game.talk.lamps).toBe(false);
       game.dispose();
     } finally {
-      JOINED.light = false;
+      JOINED.light = joined.light;
     }
   });
 
@@ -488,6 +490,7 @@ describe('a cricket match from the first question to the last ball', () => {
       'level',
       'overs',
       'goal',
+      'light',
       'voice',
       'style',
     ]);
