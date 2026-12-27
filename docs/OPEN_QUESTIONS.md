@@ -207,3 +207,10 @@ Items 1, 2 and 28–30 are now answered by imagery: orientation is a 180° rotat
 ## Buildings after the photos — 2026-12-26
 
 88. **North side of F Block, left part.** No photo shows the wall left of the balconies. The game repeats a bay with a balcony there, as on the front (placeholder). What is there really?
+
+## Small games remade — 2026-12-27
+
+89. **Voice for a woman friend in Lost in the fog.** The plan has Areeba for a woman player, with the high voice of the cat seller. Does that voice sound right for a friend who calls, or is a recording needed? Until then everybody looks for Zain, and he only waves.
+90. **DC office in Don't get caught.** Corridor, room, desk and clerk are invented (placeholder). Where is the real office, and may the scene look like it?
+91. **Tea at the arm-wrestling table.** The two glasses of tea are invented (placeholder), as are the place and the form of the table (see "Arm-wrestling table" above).
+92. **Hiding places in Bomb F Block.** Four new places (beside the futsal court, in the yard of the gym, next to the door of E Block, beside Gate 2) and all covers (cartons, buckets, cloths, crates, cones, flower pots) are made up for the game (placeholder).
