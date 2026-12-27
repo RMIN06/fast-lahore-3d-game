@@ -284,7 +284,14 @@ describe('a whole match with these bodies', () => {
         after = play(mode, seed, true);
       expect(after.result, `${mode} ${seed}`).toEqual(before.result);
       expect(after.innings).toEqual(before.innings);
-      expect(before.seen.size).toBe(0);
+      // Without the new bodies only the new strokes have a new motion.
+      const others = [...before.seen.keys()].filter(
+        (n) =>
+          !(Object.values(MOTIONS) as unknown[]).includes(
+            more[n as keyof typeof more],
+          ),
+      );
+      expect(others).toEqual([]);
       expect(after.lying).toEqual([]);
       for (const [n, k] of after.seen) all.set(n, (all.get(n) ?? 0) + k);
     }
