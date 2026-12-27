@@ -190,7 +190,7 @@ async function writePaper(page: Page, right: number, until = Infinity) {
     .toBe(true);
 }
 
-test('quiz: the same paper, both scores on both screens, one final table', async ({
+test('quiz: one paper for both, both scores on both screens, one final table', async ({
   browser,
 }) => {
   test.setTimeout(600_000);
@@ -253,17 +253,17 @@ test('quiz: the same paper, both scores on both screens, one final table', async
   await b.screenshot({ path: `${SHOTS}/together-quiz-b.png` });
   await writePaper(b, 4);
 
-  // Right answers count, not ticks: everybody has ticked ten boxes.
+  // One paper: the ticks of the first are on that of the other one too.
   await expect(a.getByTestId('mg-result')).toContainText('10 of 10 right');
-  await expect(b.getByTestId('mg-result')).toContainText('4 of 10 right');
+  await expect(b.getByTestId('mg-result')).toContainText('10 of 10 right');
   await expect(a.getByTestId('mg-result')).toContainText('1. You: 10 points');
   await expect(a.getByTestId('mg-result')).toContainText(
-    '2. Friend 2: 4 points',
+    '1. Friend 2: 10 points',
   );
   await expect(b.getByTestId('mg-result')).toContainText(
     '1. Friend 1: 10 points',
   );
-  await expect(b.getByTestId('mg-result')).toContainText('2. You: 4 points');
+  await expect(b.getByTestId('mg-result')).toContainText('1. You: 10 points');
   for (const page of pages) await expect(table(page)).toHaveCount(0);
   await a.screenshot({ path: `${SHOTS}/together-quiz-end.png` });
   // The host ends it for the room, and nothing of it is saved.
@@ -397,8 +397,10 @@ for (const [game, mode, sides] of [
         inGame<unknown[]>(page, 'game.puzzles.map((p) => p.program)');
       expect(await programs(a)).toHaveLength(5);
       expect(await programs(b)).toEqual(await programs(a));
-      await expect(b.getByTestId('mg-status')).toContainText('Program 1 of 5');
-      // The first one repairs a program: both screens count it.
+      // They begin at different ones.
+      await expect(a.getByTestId('mg-status')).toContainText('Program 1 of 5');
+      await expect(b.getByTestId('mg-status')).toContainText('Program 2 of 5');
+      // The first one repairs a program: it runs for both.
       await expect
         .poll(
           async () => {
@@ -417,8 +419,8 @@ for (const [game, mode, sides] of [
         .toBe('1');
       await expect(rowOf(a, 'You')).toHaveText('You1');
       await expect(rowOf(b, 'Friend 1')).toHaveText('Friend 11');
-      await expect(rowOf(a, 'Friend 2')).toHaveText('Friend 20');
-      await expect(rowOf(b, 'You')).toHaveText('You0');
+      await expect(rowOf(a, 'Friend 2')).toHaveText('Friend 21');
+      await expect(rowOf(b, 'You')).toHaveText('You1');
     }
     if (game === 'bookhunt') {
       expect(await b.getByTestId('mg-status').innerText()).toContain('Find ');
