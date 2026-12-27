@@ -7,6 +7,9 @@ import type { InputAction, InputContext } from '../systems/input-map';
 const ACTION_LABEL: Partial<Record<InputAction, string>> = {
   sprint: 'Sprint (hold)',
   jump: 'Jump',
+  punch: 'Punch (men only)',
+  kick: 'Kick (men only)',
+  dodge: 'Jump aside',
   toggleCamera: 'First / third person',
   interact: 'Use, sit, talk, open doors',
   light: 'Phone light',
