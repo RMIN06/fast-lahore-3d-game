@@ -5,7 +5,7 @@
  */
 
 /* Everything of the match makes room. */
-:root:has(.cricket-field:not([hidden])) :is(.cricket-screen, .keys-bar) {
+:root:has(.cricket-field:not([hidden])) :is(.cricket-screen, .keys-bar, .conduct) {
   visibility: hidden;
 }
 .cricket-field {
