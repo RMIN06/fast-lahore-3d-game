@@ -14,6 +14,7 @@ import {
   ease,
   fingers,
   hand,
+  hands,
   ink,
   label,
   lerp,
@@ -338,8 +339,9 @@ function aim(c: C, t: number) {
 
 // ---- 2
 
+// The bundle goes from hand to hand: three of one kind.
 const ROW: readonly (readonly [x: number, look: Look])[] = [
-  [190, looks.girl],
+  [190, looks.boyTwo],
   [480, looks.you],
   [770, looks.boy],
 ];
@@ -448,7 +450,7 @@ function take(c: C, t: number) {
   backWall(c, t);
   // A row behind them.
   for (const [x, look] of [
-    [334, looks.boyThree],
+    [334, looks.girlThree],
     [628, looks.girlTwo],
   ] as const) {
     person(c, {
@@ -467,6 +469,7 @@ function take(c: C, t: number) {
     box(c, x - 76, 364, 152, 44, 2, '#7f5232', ink.dark, 2);
   }
   // The bundle goes from hand to hand.
+  ROW.slice(1).forEach(([, to], i) => hands(ROW[i]![1], to));
   const [bx, by] = walkThrough(t, [
     [2.1, -80, 404],
     [2.7, 236, 402],

@@ -3,7 +3,7 @@
 export * from './time';
 export * from './paint';
 export * from './poses';
-export { looks, person, personAbove, skins, team } from './person';
+export { hands, looks, person, personAbove, skins, team } from './person';
 export type { Joints, Look, Mood, Person, PersonAbove } from './person';
 export { hand, fingers, blendFingers } from './hand';
 export type { Fingers, Hand } from './hand';
