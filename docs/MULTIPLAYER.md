@@ -31,6 +31,18 @@ A room for 5 or 8 friends on the same campus, by code or invite link. One of the
 - **Turns:** a game with turns says who plays now and who is next (`turnSign`, `ui/TurnCard.tsx`). A captain puts in somebody else with B: the message `pick` goes to the room server, which adds it to the match for all (`games/order.ts`).
 - **Vehicles:** the pose of a friend says bike or kind of car; `scene/ride.ts` draws it. The parked car he took still stands there for the others: parking places are not shared.
 
+## What friends do not have yet
+
+Cricket, futsal, basketball, badminton and table tennis with friends run the older match code in `match/`. What came into `src/minigames/` later is only for one player so far (joined on 27 December 2026):
+
+- **Cricket:** appeals and reviews, the own field (F) and the leg side field, front and back foot, special strokes (Shift + click), eight kinds of balls (friends have four), the new keeper and dives, the choice of light and night match, commentary.
+- **Futsal:** view from the side with W A S D and J K L, help on Easy, referee, commentary.
+- **Basketball, badminton, table tennis:** one against one with the new bar, smash and soft strokes, commentary.
+
+To bring one over: first the rule in `match/`, then what it needs on the line. A review, for example, is a decision of one friend that all computers must hear before the next ball, and a field must be sent before the bowler runs in.
+
+A game says its keys in `keys` or in `help`. The bar shows only words with a key; all other words of `help` (your team, when you play) go to the card at the right (`notesOf` in `games/order.ts`).
+
 ## Trying it on one computer
 
 The room server needs no account for this. It is not in `package.json`, because the game itself does not need it.
