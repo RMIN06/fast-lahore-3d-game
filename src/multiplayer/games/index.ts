@@ -140,5 +140,12 @@ export const SHARED_GAMES: readonly SharedGame[] = [
   each('rumours'),
   each('farewell'),
   each('societyweek'),
-  each('bombfblock'),
+  {
+    id: 'bombfblock',
+    modes: ['boom'],
+    sides: 'each',
+    start: later('bombfblock', () =>
+      import('./bombfblock').then((m) => m.startBomb),
+    ),
+  },
 ];

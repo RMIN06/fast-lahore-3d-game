@@ -282,17 +282,6 @@ const GAMES: Partial<Record<MiniGameId, EachGame>> = {
       return seconds === undefined ? wahs : left(660, seconds);
     },
   },
-  bombfblock: {
-    ...story(
-      'bombfblock',
-      // A hundred for the boom, less for each time the guard caught you.
-      scored(({ points = 0, caught = 0 }) =>
-        points ? Math.max(10, 100 - caught * 10) : 0,
-      ),
-      'points',
-      900,
-    ),
-  },
   streetcricket: {
     open: async (ctx) => {
       const game = await import('../../minigames/streetcricket/game');

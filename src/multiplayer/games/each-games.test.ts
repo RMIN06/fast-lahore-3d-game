@@ -32,18 +32,6 @@ import { startEach } from './each-games';
 
 // Two friends in every game for one: the same start for both, and one table at the end.
 
-/** The fall of the block is worked out by the browser; here it is simply there. */
-vi.mock('../../minigames/bombfblock/wreck/show', () => ({
-  Show: class {
-    film = { hits: [] };
-    failed = false;
-    ready = true;
-    share = 1;
-    begin() {}
-    set() {}
-    dispose() {}
-  },
-}));
 /** The real physics, for the games outside. */
 let physics: Rapier | undefined;
 
@@ -195,7 +183,6 @@ beforeAll(async () => {
   await import('../../minigames/chairush/game');
   await import('../../minigames/parkingpuzzle/game');
   await import('../../minigames/bikerepair/game');
-  await import('../../minigames/bombfblock/game');
   await import('../../minigames/world/rain/game');
   await import('../../minigames/world/photo/game');
   await import('../../minigames/world/fog/game');
@@ -326,25 +313,6 @@ describe('round the campus', () => {
       ]);
     },
   );
-
-  test('bombfblock: the boom counts, and every time the guard was faster', async () => {
-    const m = friends('bombfblock', 'boom');
-    await m.open();
-    type Bomb = { hide(): void; hidden: { at: Vec3 }[] };
-    const [one, two] = m.all.map((f) => {
-      if (f === m.b) f.ctx.random();
-      const g = inside<Bomb>(f);
-      if (!g.hidden.length) g.hide();
-      return g.hidden.map((h) => h.at);
-    });
-    expect(one!.length).toBeGreaterThan(0);
-    expect(two).toEqual(one);
-    expect(await ends(m, { points: 50, caught: 1 }, { caught: 3 })).toEqual([
-      'Everybody:',
-      '1. You: 90 points',
-      '2. Friend: 0 points',
-    ]);
-  });
 
   test('photohunt: the same five pictures, wherever a friend stands', async () => {
     vi.stubGlobal('window', new EventTarget());
