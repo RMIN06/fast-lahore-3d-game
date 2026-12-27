@@ -369,7 +369,9 @@ export class ProjectDemo implements Session {
       p.thing.rotation.z = 0;
       const s = p.lift!;
       if (
-        Math.hypot(p.thing.position.x - s.x, p.thing.position.z - s.z) < 0.04
+        // Wide enough for a hand that points at the picture of the socket,
+        // which lies a little under the plug.
+        Math.hypot(p.thing.position.x - s.x, p.thing.position.z - s.z) < 0.07
       ) {
         p.thing.position.copy(s);
         this.finish(p, 'plug');
