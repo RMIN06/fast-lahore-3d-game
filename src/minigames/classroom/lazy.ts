@@ -6,6 +6,17 @@ import type { MiniGameContext, MiniGameDef, Session } from '../types';
 
 type Start = (ctx: MiniGameContext, mode: string) => Session;
 
+/**
+ * After two pictures: the start card is on the screen by then, so that nobody
+ * looks at a black page while the class is made. A hidden page draws none.
+ */
+const painted = () =>
+  new Promise<void>((done) => {
+    if (typeof requestAnimationFrame === 'undefined') return done();
+    requestAnimationFrame(() => requestAnimationFrame(() => done()));
+    setTimeout(done, 300);
+  });
+
 export class LazySession implements Session {
   private real: Session | undefined;
   private failed: string | undefined;
@@ -19,7 +30,8 @@ export class LazySession implements Session {
     readonly ownsCamera: boolean,
   ) {
     load()
-      .then((start) => {
+      .then(async (start) => {
+        await painted();
         if (!this.gone) this.real = start(ctx, mode);
       })
       .catch((error: unknown) => {

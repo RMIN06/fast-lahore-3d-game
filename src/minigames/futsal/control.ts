@@ -74,13 +74,13 @@ export const HELP: Record<
     lines: true,
   },
   normal: {
-    grace: 0.35,
-    tackle: 0.34,
+    grace: 0.2,
+    tackle: 0.37,
     reach: 0.76,
     soft: 0.25,
     over: true,
     corner: 0.5,
-    cut: 0.75,
+    cut: 0.9,
     lines: true,
   },
   hard: {

@@ -240,8 +240,11 @@ export default function FightScene() {
     // Behind a menu everything stands still, also a raised fist.
     if (gameWaits() || overlay !== null) {
       hands.clear();
-      if (useHealthStore.getState().down || useConductStore.getState().wasted)
+      if (useHealthStore.getState().down || useConductStore.getState().wasted) {
         fight.stop();
+        fighting.own = undefined;
+        tellFight(QUIET);
+      }
       return;
     }
     const hand = hands.take(fight.free);

@@ -585,7 +585,12 @@ class BikeModel implements VehicleModel {
   private shines = 1;
 
   set(m: Motion, lamps: Lamps, stand: number): void {
-    this.group.position.set(m.x, m.y, m.z);
+    // Fallen over it lies on bars and pegs.
+    this.group.position.set(
+      m.x,
+      m.y + 0.1 * Math.min(1, Math.abs(m.down)),
+      m.z,
+    );
     this.group.rotation.set(0, m.yaw, 0);
     // On its side stand it leans to the left, as the parked ones do.
     this.body.rotation.set(m.lean - stand * 0.131, 0, m.slope + m.nod);

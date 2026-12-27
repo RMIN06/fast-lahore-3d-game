@@ -48,7 +48,7 @@ const CRACKS = /* glsl */ `
   vec2 cracks(vec2 p, float px) {
     const float N = 13.0;
     float r = length(p) + 1e-4, a = atan(p.y, p.x) / 6.28319 + 0.5;
-    a += 0.012 * sin(r * 21.0 + vLook.y * 40.0);
+    a += 0.004 * sin(r * 15.0 + vLook.y * 40.0);
     float s = a * N, near = 9.0, own = 0.0, from = 0.0, to = 99.0;
     float i = floor(s);
     for (float k = -1.0; k < 2.5; k += 1.0) {
@@ -71,7 +71,7 @@ const CRACKS = /* glsl */ `
   }
   // How far the splinters along one side of the frame reach in.
   float teeth(float along, float side) {
-    float t = along / 0.13 + 7.0 * h1(side), i = floor(t), f = t - i, tip = 0.2 + 0.6 * h1(i + side * 19.0);
+    float t = along / 0.15 + 0.7 * sin(along * 9.0 + side * 5.0) + 7.0 * h1(side), i = floor(t), f = t - i, tip = 0.2 + 0.6 * h1(i + side * 19.0);
     float up = f < tip ? f / tip : (1.0 - f) / (1.0 - tip), l = h1(i + side * 41.0);
     return 0.018 + (0.03 + 0.24 * l * l) * up;
   }`;
@@ -119,7 +119,7 @@ function paneMaterial(): THREE.ShaderMaterial {
           float back = -1.3 / e.z, down = e.y < -0.001 ? (-half_.y - 0.5 - q.y) / e.y : 99.0;
           float aside = ((e.x > 0.0 ? half_.x + 0.9 : -half_.x - 0.9) - q.x) / (abs(e.x) < 0.001 ? 0.001 : e.x);
           float t = min(back, min(down, aside));
-          float shade = t == down ? 0.030 : t == back ? 0.012 : 0.018;
+          float shade = t == down ? 0.075 : t == back ? 0.026 : 0.040;
           vec3 room = vec3(1.0, 0.93, 0.84) * shade * (0.25 + 0.75 * uDay) * exp(-0.5 * t);
           float glass = smoothstep(-px, px, rim), edge = line(abs(rim), 0.002, px);
           o = mix(vec4(room, 1.0), vec4(pale, max(0.16, o.a * 0.7)), glass);

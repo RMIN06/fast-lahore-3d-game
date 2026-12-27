@@ -4,6 +4,7 @@ import type { Clip, ClipSet } from '../people-clips';
 import { patiently } from '../patiently';
 import { CAFE_ACTS } from './cafe';
 import { CROWD_ACTS } from './crowd';
+import { FIGHT_ACTS } from './fight';
 import { PHOTO_ACTS } from './photo';
 import { SOCIAL_ACTS } from './social';
 import { STUDY_ACTS } from './study';
@@ -48,6 +49,7 @@ for (const record of [
   CAFE_ACTS,
   STUDY_ACTS,
   CROWD_ACTS,
+  FIGHT_ACTS,
 ])
   registerActs(record);
 

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import type { Contact } from '../src/driving/motion';
 import type { Drive } from '../src/driving/drive';
 import { startNewGame } from './helpers';
 
@@ -7,7 +8,7 @@ import { startNewGame } from './helpers';
 
 test.use({ viewport: { width: 960, height: 540 } });
 type Handle = Window & {
-  __drive?: Drive & {
+  __drive?: Pick<Drive, 'now' | 'look' | 'place'> & {
     around: import('../src/driving/around').Around;
     fleet: import('../src/driving/fleet').Fleet;
   };
@@ -36,7 +37,7 @@ async function beforeAHedge(page: Page) {
       '/src/driving/specs.ts',
     );
     const drive = (window as Handle).__drive!;
-    const list = Array.from({ length: 8 }, () => ({
+    const list = Array.from({ length: 8 }, (): Contact => ({
       nx: 0,
       nz: 0,
       depth: 0,

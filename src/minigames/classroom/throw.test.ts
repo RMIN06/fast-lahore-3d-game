@@ -217,3 +217,40 @@ test('power and aim are those of the moment you let go, on every laptop', () => 
     slow[0]!.forEach((v, i) => expect(other[0]![i]).toBeCloseTo(v, 5));
   }
 });
+
+test('30 and 60 pictures per second throw the same', () => {
+  const room = read('C-1-CS1');
+  const game = new PaperThrow(roomContext('C-1-CS1', 5));
+  const { seat, people, bin, targets } = game;
+  const air: Air = { x: 0, z: 0, fans: room.fans };
+  const goal = targets[0]!;
+  const yaw = Math.atan2(goal.x - seat.x, seat.z - goal.z);
+  const end = (rate: number, power: number, up: number) => {
+    const flight = new Flight(
+      toss(seat.x, EYES, seat.z - 0.3, yaw, up, power),
+      room,
+      room.boxes,
+      people,
+      bin,
+      air,
+    );
+    const met: string[] = [];
+    for (let i = 0; i < rate * 12 && !flight.over; i += 1)
+      // As in PaperThrow.papers.
+      for (let left = 1 / rate; left > 1e-6 && !flight.over; left -= 1 / 120)
+        flight.update(Math.min(left, 1 / 120), (h) => met.push(h.what));
+    return { met, x: flight.ball.x, z: flight.ball.z };
+  };
+  let bins = 0;
+  for (let power = 0.1; power <= 1; power += 0.1)
+    for (const up of [-0.2, 0, 0.2, 0.4]) {
+      const a = end(30, power, up),
+        b = end(60, power, up);
+      expect(a.met).toEqual(b.met);
+      expect(a.x).toBeCloseTo(b.x, 4);
+      expect(a.z).toBeCloseTo(b.z, 4);
+      if (a.met.includes('bin')) bins += 1;
+    }
+  expect(bins).toBeGreaterThan(0);
+  game.dispose();
+});

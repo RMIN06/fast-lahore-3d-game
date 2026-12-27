@@ -3,6 +3,7 @@ import type { MouseEvent } from 'react';
 import type { BoardHud, MiniGameHud as Hud } from '../minigames/types';
 import { WORLD_GAMES } from '../minigames/schema';
 import type { MiniGameId } from '../minigames/schema';
+import { useAppStore } from '../state/app-store';
 import { useConductStore } from '../state/conduct-store';
 import { useMiniGameStore } from '../state/minigame-store';
 import { useTaskStore } from '../state/task-store';
@@ -45,6 +46,7 @@ function GameHud() {
   const hud = useMiniGameStore((s) => s.hud);
   const card = useMiniGameStore((s) => Boolean(s.card));
   const wasted = useConductStore((s) => s.wasted);
+  const accident = useAppStore((s) => s.overlay === 'accident');
   const last = useMiniGameStore((s) => s.last);
   if (active && hud?.board)
     return (
@@ -131,7 +133,7 @@ function GameHud() {
         )}
       </section>
     );
-  if (!last || wasted) return null;
+  if (!last || wasted || accident) return null;
   return (
     <section
       className="minigame-hud minigame-hud--result"

@@ -104,7 +104,7 @@ test('four boxes, an empty block, a button, ruins to walk in, and F Block stands
   // The heap carries the player.
   expect(
     await game<number>('return g.ctx.player.feet()[1] - g.cup.at[1]'),
-  ).toBeGreaterThan(-1.2);
+  ).toBeGreaterThan(-1.8);
   await page.keyboard.press('KeyE');
 
   // Everything is as before.

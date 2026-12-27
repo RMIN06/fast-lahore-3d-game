@@ -54,6 +54,11 @@
   background: #4a1512;
   color: #ff9d8f;
 }
+.drive-lamp.engine {
+  right: 74px;
+  background: #4a3208;
+  color: #ffb020;
+}
 .drive-lamp.on {
   display: grid;
 }
@@ -119,6 +124,48 @@
   background: rgb(14 17 20 / 66%);
   font-size: 19px;
   font-weight: 600;
+}
+.drive-fire {
+  position: fixed;
+  top: 22%;
+  left: 50%;
+  z-index: 5;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  padding: 12px 22px;
+  border-radius: 12px;
+  background: rgb(40 8 4 / 86%);
+  color: #fff;
+  font-size: 26px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.drive-fire.dead {
+  font-size: 17px;
+  background: rgb(12 14 16 / 80%);
+}
+.drive-fire kbd {
+  padding: 1px 8px;
+  border-radius: 5px;
+  background: #ffd479;
+  color: #20180a;
+  font: inherit;
+}
+.drive-fire svg {
+  width: 46px;
+  height: 46px;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke-width: 5;
+}
+.drive-fire circle:first-child {
+  stroke: rgb(255 255 255 / 22%);
+}
+.drive-fire circle:last-child {
+  stroke: #ff9a3c;
 }
 @media (prefers-reduced-motion: reduce) {
   .drive-keys {

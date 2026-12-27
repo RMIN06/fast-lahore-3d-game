@@ -214,3 +214,7 @@ Items 1, 2 and 28–30 are now answered by imagery: orientation is a 180° rotat
 90. **DC office in Don't get caught.** Corridor, room, desk and clerk are invented (placeholder). Where is the real office, and may the scene look like it?
 91. **Tea at the arm-wrestling table.** The two glasses of tea are invented (placeholder), as are the place and the form of the table (see "Arm-wrestling table" above).
 92. **Hiding places in Bomb F Block.** Four new places (beside the futsal court, in the yard of the gym, next to the door of E Block, beside Gate 2) and all covers (cartons, buckets, cloths, crates, cones, flower pots) are made up for the game (placeholder).
+
+## Driving, part 3 — 2026-12-27
+
+93. **Deep hedge box in the courtyard garden** (2.25 m). It is treated as a hard planter (placeholder). What stands there really?

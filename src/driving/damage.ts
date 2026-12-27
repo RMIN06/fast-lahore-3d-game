@@ -1,6 +1,7 @@
 import { lookTo, mayScare, shake } from '../fx/screen';
 import { fxLoop, fxPlay } from '../fx/sound';
 import type { FxLoop } from '../fx/sound';
+import { parkedField } from '../realism/vehicles';
 import { physicsRef, useMiniGameStore } from '../state/minigame-store';
 import { useHealthStore } from '../state/health-store';
 import type { Hurt } from '../state/health-store';
@@ -266,9 +267,6 @@ export class Wearing implements DrivePart {
   private tell = 0;
   private smokeWait = 0;
   private readonly smokers: string[] = [];
-  /** Pairs that have just met: the same hit may be told from both sides. */
-  private lastPair = '';
-  private pairLeft = 0;
   private flashLeft = 0;
   private before: ((id: string) => Dodge | undefined) | undefined;
   private wrapped = false;
@@ -322,14 +320,15 @@ export class Wearing implements DrivePart {
     if (c.what === 'bush') return;
     const a = this.find(c.vehicle);
     if (!a) return;
+    const { car } = this.d;
+    const driven = car && (car.home ?? car.id);
+    // The one that was hit tells it as well (pushing.ts): the crash of the driver
+    // counts for both. Two that nobody drives tell what each of them has got.
+    if (!c.driven && driven !== undefined && c.other === driven) return;
     const b =
-      c.other === undefined ? undefined : this.find(c.other, this.otherFound);
-    if (c.other !== undefined) {
-      const pair = [c.vehicle, c.other].sort().join();
-      if (this.pairLeft > 0 && pair === this.lastPair) return;
-      this.lastPair = pair;
-      this.pairLeft = 0.25;
-    }
+      c.driven && c.other !== undefined
+        ? this.find(c.other, this.otherFound)
+        : undefined;
     const glass = [this.glassOf(c.vehicle), this.glassOf(c.other)];
     const did = this.ledger.crash(
       c.speed,
@@ -383,7 +382,6 @@ export class Wearing implements DrivePart {
   // ---- every picture ----
 
   update(dt: number, d: DriveView): void {
-    this.pairLeft -= dt;
     if (!this.ledger.all.size) {
       if (useFireStore.getState().damage || useFireStore.getState().show)
         this.sign(d, true);
@@ -522,7 +520,9 @@ export class Wearing implements DrivePart {
       if (Math.hypot(m.x - px, m.z - pz) < HIDDEN) continue;
       const p = fleet.parked.find((q) => q.id === v.home);
       // Pushed away it stays what it is, or it would jump back.
-      if (!p || Math.hypot(p.x - m.x, p.z - m.z) > 0.3) continue;
+      if (!p) continue;
+      const own = parkedField.current?.spots[p.field ?? -1] ?? p;
+      if (Math.hypot(own.x - m.x, own.z - m.z) > 0.3) continue;
       this.mine.delete(v);
       fleet.remove(v);
       fleet.back(p.id);
