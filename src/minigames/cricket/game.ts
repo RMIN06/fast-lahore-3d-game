@@ -2174,6 +2174,7 @@ export class Cricket implements Session {
     const { phase } = this;
     if (
       phase === 'replay' ||
+      phase === 'appeal' ||
       phase === 'review' ||
       phase === 'break' ||
       phase === 'end' ||

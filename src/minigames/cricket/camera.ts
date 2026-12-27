@@ -66,8 +66,9 @@ export class Lens {
         stage.p(half + (behind ? 1.5 : -1), 0, 1, to);
       }
     } else if (this.g.batting) {
-      stage.p(half + 5.3, 0.95, 2.75, from);
-      stage.p(half - 9.5, -0.1, 0.72, to);
+      // Over the keeper's head at a spinner, before him at a quick one.
+      stage.p(half + 4.7, 0.95, 2.9, from);
+      stage.p(half - 9.5, -0.1, 0.3, to);
     } else {
       stage.p(-half - 6.4, -1.5, 3.7, from);
       stage.p(half - 5.5, -0.1, 0.4, to);

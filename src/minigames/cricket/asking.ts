@@ -64,8 +64,10 @@ export class Asking {
     const click = this.g.skips();
     this.wait -= dt;
     if (this.step === 'ask') {
-      if (this.g.ctx.input.consume('interact')) this.sign(SIGNS);
-      else if (!this.ask!.update(dt) || click) this.settle();
+      if (this.g.ctx.input.consume('interact')) {
+        this.ask!.open(this.onField, undefined, 'You ask for a review');
+        this.sign(SIGNS);
+      } else if (!this.ask!.update(dt) || click) this.settle();
     } else if (this.wait < 0 || click)
       if (this.step === 'think') this.decides();
       else this.starts();

@@ -5,6 +5,6 @@
 export const JOINED = {
   light: false,
   field: false,
-  review: false,
+  review: true,
   bodies: true,
 };
