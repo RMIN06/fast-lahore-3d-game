@@ -8,6 +8,7 @@ import { MINIGAMES } from '../minigames/registry';
 import { MiniGameRunner } from '../minigames/runner';
 import { nearestSpot } from '../minigames/spots';
 import { gamesTables } from '../systems/fixtures';
+import { noteFinished } from '../systems/best-results';
 import { clearFx, gameSpeed } from '../fx/screen';
 import { rng, hash } from '../systems/npc';
 import { gameClock } from '../state/clock-store';
@@ -209,9 +210,10 @@ export function MiniGameHost() {
       });
     const result = session.result();
     if (result) {
-      const id = store.active!.id;
+      const { id, mode } = store.active!;
       sessionRef.current = undefined;
       const leaks = runner.stop();
+      const best = noteFinished(id, mode, result);
       clearFx();
       useMiniGameStore.setState({
         active: undefined,
@@ -222,9 +224,8 @@ export function MiniGameHost() {
           title: MINIGAMES[id].title,
           summary: result.summary,
           finished: true,
-          ...(result.details
-            ? { details: result.details, mode: store.active!.mode }
-            : {}),
+          ...(result.details ? { details: result.details, mode } : {}),
+          ...(best ? { best } : {}),
           ...(leaks ? { leaks } : {}),
         },
       });
