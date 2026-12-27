@@ -3,13 +3,16 @@ import type { Venue } from '../venue';
 import { Robot } from '../sports/robot';
 import type { Brain, RobotOptions } from '../sports/robot';
 import { DEG, SIDES, wayFor } from './batting';
-import { batPlane, KINDS } from './bowling';
+import { batPlane, delivery, KINDS } from './bowling';
+import type { Delivery } from './bowling';
 import { FieldEditor } from './field-editor';
 import { cricket } from './game';
 import type { Cricket } from './game';
 import { JOINED } from './joined';
 import { target } from './match';
 import { Play } from './play';
+import { judge } from './review';
+import type { ReviewReason } from './review';
 
 const venue = { id: 'x', label: 'x', y: 0, center: [0, 0] } as unknown as Venue;
 
@@ -83,7 +86,11 @@ describe('a cricket match from the first question to the last ball', () => {
   }, 180_000);
 
   /** Every ball of a match must be counted exactly once. */
-  const counted = (seed: number, each?: (g: Cricket) => void) => {
+  const counted = (
+    seed: number,
+    each?: (g: Cricket) => void,
+    more?: Brain<Cricket>,
+  ) => {
     const robot = new Robot({ seed, fps: 30, timing: 0.05 });
     const game = cricket.start(
       robot.context(venue, { seed }),
@@ -93,11 +100,18 @@ describe('a cricket match from the first question to the last ball', () => {
     let wrong = 0;
     const marks = () =>
       game.match?.innings.reduce((n, i) => n + i.marks.length, 0) ?? 0;
-    robot.play(game, player(1), 1500, (g) => {
+    const hands = player(1);
+    const brain: Brain<Cricket> = (r, g) => {
+      hands(r, g);
+      more?.(r, g);
+    };
+    robot.play(game, brain, 1500, (g) => {
       phases.add(g.phase);
       each?.(g);
       // Not yet while it flies, or while the umpire thinks; then once.
-      const open = ['ready', 'runup', 'play', 'appeal'].includes(g.phase);
+      const open = ['ready', 'runup', 'play', 'appeal', 'review'].includes(
+        g.phase,
+      );
       if (g.match && marks() !== g.balls - Number(open)) wrong += 1;
     });
     expect(game.result()).toBeDefined();
@@ -111,29 +125,138 @@ describe('a cricket match from the first question to the last ball', () => {
       expect(counted(seed).has('appeal')).toBe(false);
   }, 60_000);
 
-  test('an appeal waits for the umpire, and still counts once', () => {
+  /** A match with the review, played by somebody who always or never asks. */
+  const asked = (seed: number, always: boolean) => {
+    const steps = new Map<string, number>();
+    let ball = 0,
+      was = '';
+    const phases = counted(
+      seed,
+      (g) => {
+        const step = g.phase === 'result' ? 'done' : g.asking.step;
+        if (g.balls !== ball) was = '';
+        ball = g.balls;
+        if (step !== was) steps.set(step, (steps.get(step) ?? 0) + 1);
+        was = step;
+        for (const n of Object.values(g.asking.left)) {
+          expect(n).toBeGreaterThanOrEqual(0);
+          expect(n).toBeLessThanOrEqual(1);
+        }
+      },
+      always
+        ? (r, g) => {
+            if (g.asking.step === 'ask')
+              r.once('ask', g.balls, () => r.press(r.now + 0.4, 'KeyE'));
+          }
+        : undefined,
+    );
+    return { phases, steps };
+  };
+  test('an appeal waits for the umpire, a review for the pictures; one count', () => {
     JOINED.review = true;
     try {
-      // Made by hand until `Play` tells of appeals: every ball that got by.
-      const phases = counted(2, ({ play }) => {
-        const { on } = play;
-        if ((play as { asked?: boolean }).asked) return;
-        (play as { asked?: boolean }).asked = true;
-        play.on = (e) => {
-          if (e.type === 'dead' && !play.stroke)
-            play.done!.appeal = {
-              kind: 'lbw',
-              touched: false,
-              pad: { at: [play.plan.bat, 0.4, play.plan.line], t: play.t },
-            };
-          on?.(e);
-        };
-      });
-      expect(phases.has('appeal')).toBe(true);
+      let shows = 0,
+        questions = 0;
+      for (const seed of [1, 2, 3, 4, 5, 6]) {
+        const { steps } = asked(seed, seed % 2 === 1);
+        shows += steps.get('show') ?? 0;
+        questions += steps.get('ask') ?? 0;
+        console.info(seed, JSON.stringify([...steps]));
+      }
+      expect(questions).toBeGreaterThan(0);
+      expect(shows).toBeGreaterThan(0);
     } finally {
       JOINED.review = false;
     }
-  }, 60_000);
+  }, 120_000);
+
+  /** A ball on the pads that the pictures call `reason`. */
+  const onPads = (g: Cricket, reason: ReviewReason) => {
+    for (const kind of ['fast', 'offspin', 'legspin', 'swing'] as const)
+      for (let back = 2; back < 7; back += 0.5)
+        for (let z = -0.6; z < 0.6; z += 0.02) {
+          const x = batPlane(g.ground) - back;
+          const ball = delivery(g.ground, kind, x, z);
+          const play = new Play({ ...g.play.setup, delivery: ball });
+          play.until(3);
+          const a = play.done?.appeal;
+          if (a?.pad && judge(a, play.plan, true).reason === reason)
+            return ball;
+        }
+    throw new Error(`no ball: ${reason}`);
+  };
+  test.each([
+    ['asked', 'missing', 0],
+    ['let go', 'missing', 1],
+    ['asked in vain', 'hitting', 1],
+    ['paused, then asked', 'missing', 0],
+  ] as const)(
+    'given out leg before, %s: %s',
+    (way, reason, out) => {
+      JOINED.review = true;
+      try {
+        const robot = new Robot({ seed: 3, fps: 30, timing: 0 });
+        const game = cricket.start(
+          robot.context(venue, { seed: 3 }),
+          'batting',
+        ) as Cricket;
+        const inner = game as unknown as {
+          next: Delivery;
+          newPlay: () => Play;
+        };
+        const start = player(1);
+        let forced = 0,
+          still = 0,
+          wickets = -1,
+          left = -1;
+        const seen = new Set<string>();
+        robot.play(
+          game,
+          (r, g) => {
+            if (!g.match) return start(r, g);
+            if (g.phase === 'runup' && !forced) {
+              forced = g.balls;
+              inner.next = onPads(g, reason);
+              g.play = inner.newPlay();
+            }
+            if (g.asking.step !== 'ask') return;
+            if (way.startsWith('paused'))
+              r.once('esc', 1, () => {
+                g.escape();
+                const { clock } = g;
+                for (let i = 0; i < 300; i += 1) g.update(1 / 30);
+                expect(g.clock).toBe(clock);
+                expect(g.asking.step).toBe('ask');
+                still += 1;
+                g.escape();
+              });
+            r.once('answer', g.balls, () =>
+              r.press(r.now + 2, way === 'let go' ? 'Mouse0' : 'KeyE'),
+            );
+          },
+          60,
+          (g) => {
+            if (!forced || g.balls !== forced) return;
+            seen.add(g.phase);
+            if (g.asking.step === 'think') g.asking.onField = true;
+            if (g.phase !== 'result' || wickets >= 0) return;
+            wickets = g.match!.innings[0]!.wickets;
+            left = g.asking.left.you;
+          },
+        );
+        expect(wickets).toBe(out);
+        expect(left).toBe(way === 'asked in vain' ? 0 : 1);
+        expect(still).toBe(Number(way.startsWith('paused')));
+        // The pictures of a review are enough: no replay after them.
+        expect(seen.has('review')).toBe(way !== 'let go');
+        expect(seen.has('replay')).toBe(way === 'let go');
+        game.dispose();
+      } finally {
+        JOINED.review = false;
+      }
+    },
+    60_000,
+  );
 
   test('the foot and the special stroke go into the replay', () => {
     const { game } = run('batting', 1, { fps: 30 });

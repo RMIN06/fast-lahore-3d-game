@@ -52,11 +52,19 @@ export class Announcer {
   /** What the ball before brought: two in a row are worth a word. */
   hitBefore: 4 | 6 | undefined;
   /** After the ball: what came of it, what was bowled, and the answer. */
-  callBall(d: Done, real: ReturnType<typeof count>, kind: Slot) {
+  callBall(
+    d: Done,
+    real: ReturnType<typeof count>,
+    kind: Slot,
+    /** The pictures have said it already. */
+    reviewed = false,
+  ) {
     const { talk } = this.g;
     const m = this.g.match!;
     const { stroke } = d;
-    if (d.out && !real.out) talk.say('saved', { now: true });
+    if (reviewed) {
+      if (real.out) talk.say('wicket+', { fresh: 4 });
+    } else if (d.out && !real.out) talk.say('saved', { now: true });
     else if (real.out) {
       // Behind the bat it has words of its own, which never say "out".
       const behind = real.out === 'caught' && d.by === 'keeper';
@@ -74,7 +82,9 @@ export class Announcer {
         );
       else talk.say(four ? 'four' : 'six');
       talk.say(four ? 'four+' : 'six+', { fresh: 6 });
-    } else if (this.g.live.close) talk.say('home');
+    } else if (d.appeal?.kind === 'lbw' && !real.runs)
+      talk.say('lbw-notout', { now: true });
+    else if (this.g.live.close) talk.say('home');
     else if (real.runs)
       talk.say(real.runs === 1 ? 'one' : real.runs === 2 ? 'two' : 'three');
     else {

@@ -33,4 +33,9 @@ export const BOWL: Keys = [
 export const LET_GO: Keys = [['Hold left mouse', 'until the green']];
 /** The way in, a repeat, after a ball. */
 export const SKIP: Keys = [['Left click', 'go on']];
+/** The umpire has decided against you. */
+export const REVIEW: Keys = [
+  ['E', 'review'],
+  ['Left click', 'go on'],
+];
 export const NONE: Keys = [];
