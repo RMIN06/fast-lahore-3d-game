@@ -7,8 +7,9 @@ import { useFirstStepsStore } from '../state/first-steps-store';
 import { useInviteStore } from '../state/invite-store';
 import { useMiniGameStore } from '../state/minigame-store';
 import { usePlayerStore } from '../state/player-store';
+import { playerBody } from '../state/salam-store';
 import { useSceneStore } from '../state/scene-store';
-import { HINTS } from '../systems/first-steps';
+import { firstGame, HINTS } from '../systems/first-steps';
 import { ANSWER } from '../systems/greetings';
 import { metresText } from '../systems/guide';
 import { keepsKey } from './arrow-focus';
@@ -158,12 +159,10 @@ function Invitation({ name }: { name: string | undefined }) {
   return (
     <section className="first-goal" role="status" data-testid="first-invite">
       <div>
-        {name && (
-          <small>
-            {name}: “{ANSWER}!”
-          </small>
-        )}
-        <strong>One quick round of street cricket?</strong>
+        <small>
+          {name ? `${name}: “${ANSWER}!”` : 'Nobody is close by right now.'}
+        </small>
+        <strong>{firstGame(playerBody() === 'female').ask}</strong>
       </div>
       <span className="first-goal__keys">
         <kbd>Y</kbd> play

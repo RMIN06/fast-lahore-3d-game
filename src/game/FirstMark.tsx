@@ -6,6 +6,7 @@ import { useFriendsStore } from '../multiplayer/open';
 import { actClock, forcedActs } from '../state/acts-store';
 import { useAppStore } from '../state/app-store';
 import { curtainOpen } from '../state/curtain';
+import { viewIsOpen } from '../state/first-look';
 import { useFirstStepsStore } from '../state/first-steps-store';
 import { physicsRef, useMiniGameStore } from '../state/minigame-store';
 import { npcCurtain, npcWaits, useNpcStore, walkMap } from '../state/npc-store';
@@ -32,20 +33,22 @@ const VIEW = 0.75;
  * slow line the people come 15 to 20 s into play, and the goal must not wait for them.
  */
 const ANYWHERE = 3,
-  NOBODY = 6;
+  NOBODY = 8;
 /** Too far off by now: somebody else invites (m). */
 const LOST = 45;
 /** Who passes the goal by for so long does not want it (s). */
 const PASSED_BY = 150;
 /** At the start the student stands this far off, with friends, a little to the side (m, rad). */
 const PLACES = [4.7, 5.5, 6.5, 7.5, 9, 11] as const,
-  SIDES = [0, -0.14, 0.14, -0.3, 0.3, -0.5, 0.5] as const;
+  SIDES = [0, -0.14, 0.14, -0.3, 0.3, -0.5, 0.5] as const,
+  /** Out of sight for those who come when the player already looks: the arrow leads there. */
+  BESIDE = [1.25, -1.25, 1.5, -1.5, 1.8, -1.8, 2.2, -2.2] as const;
 /** The friends: across the way to the player, and behind (m). */
 const FRIENDS = [
   [-0.75, 0.55],
   [0.75, 0.55],
 ] as const;
-/** They come from no further than this (m), and only in the first moment (s). */
+/** They come from no further than this (m), before the eyes only in the first moment (s). */
 const CALLED = 90,
   FIRST_MOMENT = 1.5;
 const EYES = 1.5,
@@ -124,12 +127,12 @@ function ground(x: number, y: number, z: number): At | undefined {
     ? [point.x, point.y, point.z]
     : undefined;
 }
-/** Places for the student and two friends in front of the player, open and easy to walk to. */
-function placesAhead(): At[] | undefined {
+/** Places for the student and two friends near the player, open and easy to walk to. */
+function placesNear(sides: readonly number[]): At[] | undefined {
   const { position, yaw } = usePlayerStore.getState();
   const [x, y, z] = position;
   for (const far of PLACES)
-    for (const side of SIDES) {
+    for (const side of sides) {
       const dx = -Math.sin(yaw + side),
         dz = -Math.cos(yaw + side);
       const at = ground(x + dx * far, y, z + dz * far);
@@ -150,14 +153,16 @@ function placesAhead(): At[] | undefined {
           at[2] + dz * behind + dx * across,
         ),
       );
-      if (friends.every((f) => f !== undefined)) return [at, ...friends];
+      if (!friends.every((f) => f !== undefined)) continue;
+      const all = [at, ...friends];
+      if (!all.some((p) => npcCurtain.current?.(p))) return all;
     }
   return undefined;
 }
 
-/** Three who are on their way between two classes meet in front of the player. */
-function gather() {
-  const places = placesAhead();
+/** Three who are on their way between two classes meet near the player. */
+function gather(sides: readonly number[]) {
+  const places = placesNear(sides);
   if (!places) return undefined;
   const { position } = usePlayerStore.getState();
   const body = playerBody();
@@ -318,7 +323,8 @@ function Mark() {
     }
     if (!person) {
       if (step === 'play') return;
-      s.waited += dt;
+      const open = viewIsOpen();
+      if (open) s.waited += dt;
       s.choose += dt;
       // Still on their way, or an empty campus at night: the game is offered all the same.
       if (s.waited > NOBODY) return steps.see({ talked: true });
@@ -327,11 +333,14 @@ function Mark() {
       if (s.choose < CHOOSE_EVERY && s.waited > FIRST_MOMENT) return;
       s.choose = 0;
       const outside = !useWorldStore.getState().location.buildingId;
+      const early = !open || s.since < FIRST_MOMENT;
+      // While nobody may appear before the player's eyes, they come from the side.
       const group =
-        outside && s.since < FIRST_MOMENT && !npcCurtain.current && gather();
+        outside &&
+        (npcCurtain.current ? gather(BESIDE) : early && gather(SIDES));
       const guide = group
         ? group.guide
-        : outside && s.since >= FIRST_MOMENT
+        : outside && !early
           ? choose(s.waited > ANYWHERE)
           : undefined;
       if (guide) {

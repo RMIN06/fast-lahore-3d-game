@@ -41,8 +41,13 @@ const here = (): Look => {
   return { x: position[0], z: position[2], yaw };
 };
 
+let opened = false;
+/** Has the loading page gone, so that the player sees the campus? */
+export const viewIsOpen = (): boolean => opened;
+
 /** Call it when play begins; does nothing when the people are there already. */
 export function keepFirstView(): void {
+  opened = true;
   if (useNpcStore.getState().status !== 'loading') return;
   if (npcCurtain.current) return;
   const first = here();
