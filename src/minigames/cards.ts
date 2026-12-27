@@ -118,7 +118,7 @@ const carrom: GameCard = {
     ['Drag', 'put the striker on your line (or A D)'],
     ['Mouse', 'aim (or ← →)'],
     ['Hold left mouse', 'power, let go to flick'],
-    ['↑ / ↓', 'power with the keys'],
+    ['↑ / ↓', 'power (with Shift: finer)'],
     ['Enter', 'flick'],
     ['C', 'look from above'],
   ],
