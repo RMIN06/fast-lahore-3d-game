@@ -244,7 +244,7 @@ test('quiz: the same paper, both scores on both screens, one final table', async
   await expect(rowOf(a, 'You')).toContainText('10');
   await expect(rowOf(b, 'Friend 1')).toContainText('10');
   const number = async (page: Page, who: string) =>
-    /\d+$/.exec(await rowOf(page, who).innerText())![0];
+    /(\d+|…)$/.exec(await rowOf(page, who).innerText())![0];
   await expect
     .poll(
       async () => (await number(a, 'Friend 2')) === (await number(b, 'You')),
@@ -651,14 +651,16 @@ test('a day together: cafe, class, phone, camera, prayer, gates and the group ph
   await b.keyboard.press('KeyV');
   // A quiz from here: who already sits in the class keeps the chair.
   await begin(pages, 'quiz', 'surprise', 'each');
-  expect((await own(a)).seated).toBe(seats[0].id);
-  expect((await own(b)).seated).toBe(seats[1].id);
+  expect((await own(b)).room).toBe((await own(a)).room);
   await b.screenshot({ path: `${SHOTS}/together-class-quiz.png` });
   for (const page of pages) await page.keyboard.press('Escape');
   for (const page of pages)
     await expect
       .poll(async () => (await matchOf(page)) === undefined)
       .toBe(true);
+  // The game has the bodies while it runs; afterwards each has his chair again.
+  await expect.poll(async () => (await own(a)).seated).toBe(seats[0].id);
+  await expect.poll(async () => (await own(b)).seated).toBe(seats[1].id);
 
   // Phone with the map, and the camera; the room stays open behind them.
   await b.keyboard.press('KeyP');
