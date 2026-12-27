@@ -147,6 +147,8 @@ test('the three games in the bike yard', async ({ page }) => {
   await leave(page, 'streetcricket');
 
   // Bilal's tap: kick, look, open it with the hand, kick again.
+  // The lane of street cricket ends outside the yard: there the phone only leads the way.
+  await goToPlace(page, 'area:bike-parking');
   await play(page, 'bikerepair', 'friends');
   await expect.poll(() => part(page, 0)).toBe('work');
   await page.keyboard.press('Space');
