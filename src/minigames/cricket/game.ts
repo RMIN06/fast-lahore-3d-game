@@ -272,6 +272,8 @@ const setupSchema = z.object({
 /** The people round the ground stay behind the commentators (share). */
 const CROWD = 0.3;
 
+/** A second press so soon after the first is not a second run (s). */
+const TWICE = 0.7;
 const KEEP_HOLDING = 'Keep holding until the needle is in the green';
 
 export class Cricket implements Session {
@@ -1013,6 +1015,7 @@ export class Cricket implements Session {
     this.hero = undefined;
     this.keyAim = this.keyLong = 0;
     this.calls = '';
+    this.ranAt = -9;
     this.home = this.stage.yaw + (this.batting ? Math.PI : 0);
     stagePlayer(this);
     this.forget();
@@ -1502,6 +1505,8 @@ export class Cricket implements Session {
     this.thinkIn = 0;
   }
 
+  /** When you last called for a run (s of this ball). */
+  private ranAt = -9;
   /** Clicks and calls while the ball is in play. */
   private hands() {
     if (!this.batting) {
@@ -1525,7 +1530,11 @@ export class Cricket implements Session {
     } else {
       for (const a of ['jump', 'moveForward'] as const) {
         const e = this.press(a);
-        if (e) play.call(e.t, 'run');
+        if (!e) continue;
+        // Pressed twice in the hurry: that is one run, not two.
+        if (play.running && e.t - this.ranAt < TWICE) continue;
+        this.ranAt = e.t;
+        play.call(e.t, 'run');
       }
     }
     const back = this.press('moveBack');

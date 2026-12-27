@@ -206,6 +206,40 @@ describe('a cricket match from the first question to the last ball', () => {
     }
   });
 
+  test('W pressed twice in the hurry is one run, later once more is two', () => {
+    const wanted = (gap: number) => {
+      const robot = new Robot({ seed: 3, fps: 60, timing: 0, reaction: 0 });
+      const game = cricket.start(robot.context(venue), 'batting') as Cricket;
+      let ran: number | undefined;
+      robot.play(
+        game,
+        (r) => {
+          if (game.phase === 'menu') game.act('go');
+          const { play, phase } = game;
+          if (phase !== 'play') return;
+          if (play.phase === 'flight' && !play.stroke)
+            r.once('hit', game.balls, () =>
+              r.press(r.now + play.moment - play.t + 0.1),
+            );
+          if (play.phase !== 'live' || play.stroke?.sure) return;
+          r.once('run', 1, () => {
+            r.press(r.now + 0.02, 'KeyW');
+            r.press(r.now + 0.02 + gap, 'KeyW');
+          });
+        },
+        60,
+        (g) => {
+          const runs = g.play.inputs.filter((i) => i.do === 'run').length;
+          if (g.phase === 'play' && runs) ran = Math.max(ran ?? 0, runs);
+        },
+      );
+      game.dispose();
+      return ran;
+    };
+    expect(wanted(0.25)).toBe(1);
+    expect(wanted(0.95)).toBe(2);
+  }, 60_000);
+
   test('a cricket ball let go on time lands on the mark', () => {
     const robot = new Robot({ seed: 2 });
     const game = cricket.start(robot.context(venue), 'bowling') as Cricket;
